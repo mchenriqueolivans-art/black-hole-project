@@ -1,0 +1,378 @@
+================================================================================
+  PLANO MESTRE — BLACK HOLE ESPORTS
+  Plataforma VOID CUP • Site + Bot Discord + Pagamentos + Multi-jogo
+================================================================================
+Versao do plano: 1.0
+Criado em: 10/11/2026
+Pasta do projeto: C:\Users\Henrique\Videos\Black-Hole-Cup\WinnersCup-Avancado
+Este arquivo e o GUIA OFICIAL do projeto. Toda sessao (Claude, Codex ou humano)
+deve ler este arquivo ANTES de alterar qualquer coisa e seguir as fases em ordem.
+
+Legenda de status usada abaixo:
+  [ ] pendente    [~] em andamento    [x] concluido    [!] bloqueado
+  CONFIRMADO / HISTORICO / PLANEJADO / NAO VERIFICADO / BLOQUEADO
+
+================================================================================
+PARTE 1 — REGRAS DE OURO (valem para TODAS as fases)
+================================================================================
+1.  PRESERVAR o que ja funciona. Nao reescrever o servidor inteiro de uma vez.
+2.  Banco SQLite real (data/winnerscup.sqlite) NUNCA e apagado ou recriado.
+    Antes de qualquer migracao: backup em _backups/ + teste de restauracao.
+3.  Migracoes so ADITIVAS (adicionar tabela/coluna). Nada de DROP em producao.
+4.  Mercado Pago continua DESLIGADO (MP_PAYMENTS_ENABLED=false) ate a Fase 11
+    ser homologada E o dono autorizar por escrito. Nenhuma cobranca real antes.
+5.  Retorno do checkout NAO e prova de pagamento. So o webhook autenticado vale.
+6.  Segredos (.env, tokens, Client Secret, Access Token) NUNCA em Git, logs,
+    relatorios ou frontend. .env.example so com nomes de variaveis.
+7.  Deploy na Square Cloud SO com autorizacao expressa do dono, a cada vez.
+8.  Nada de push para GitHub sem autorizacao. Trabalho em branch separada
+    (sugestao: redesign/v2), main fica estavel.
+9.  Cada fase termina com: npm test verde + npm run check verde + checklist da
+    fase marcado neste arquivo + entrada no CHANGELOG.md.
+10. Dados de jogos diferentes NUNCA se misturam (sempre filtrar por game_id).
+11. Permissao e checada NO SERVIDOR em toda rota. Esconder botao nao e seguranca.
+12. Animacoes: respeitar prefers-reduced-motion, pausar fora da tela, manter
+    60fps em celular medio. Efeito com sentido, nada de exagero.
+13. Imagens de jogos/membros so com direito de uso (fornecidas pelo dono).
+
+================================================================================
+PARTE 2 — ESTADO ATUAL (auditado em 10/11/2026)
+================================================================================
+CONFIRMADO:
+  - Git local, branch main, commit a9718fe. Sem remote (nao esta no GitHub).
+  - package.json v1.2.0, Node >= 22.13 (maquina local: Node 24.22.1).
+  - Dependencias: discord.js ^14.22.1, dotenv ^16.6.1. Sem framework web
+    (servidor HTTP proprio em src/http.js).
+  - npm test: 67/67 aprovados. npm run check: existe.
+  - Banco: SQLite em data/winnerscup.sqlite (schema em src/schema.sql).
+  - Bot Discord: aplicativo 1569139160286101555, servidor 1543646911444291637,
+    comandos /campeonato e /minha-inscricao (segundo LEIA-ME).
+  - Square Cloud (configs locais):
+      App principal  : ID 8f2e883d4bd0463391fddad4c57170f4, subdominio
+                       blackholecup-bot, MAIN=app-start.js, 768MB, autorestart.
+                       URL: https://blackholecup-bot.squareweb.app
+      App preview    : ID ef445baf28584d759a2977293c344a19, subdominio
+                       blackholecup-homolog, MAIN=site-homolog.js, 512MB.
+  - Cloudflare: cloudflare/worker.mjs (webhook Mercado Pago) + D1
+    blackholecup-webhook-events. Pagamentos: desligados.
+  - Modulos de codigo: src/ (index, discord, http, store, mercadopago,
+    reconciliation, bridge, webhook-processor, community, games, account-http,
+    site-registration, security, scoring, static-assets, config) e web/
+    (views, landing, home-motion, community, scoreboard, final, login, CSS).
+HISTORICO (relatado, nao reverificado nesta auditoria):
+  - Square Cloud "running" e smoke test PASS em 09/11.
+  - Webhook de cobranca responde 503 de proposito.
+NAO VERIFICADO / BLOQUEADO:
+  - Conta/e-mail da Square Cloud (precisa login do dono).
+  - Se o codigo hospedado = codigo local (comparar hashes na Fase 0).
+
+================================================================================
+PARTE 3 — VISAO DO PRODUTO FINAL
+================================================================================
+BLACK HOLE ESPORTS: organizacao/guilda de esports com plataforma propria.
+VOID CUP: marca das competicoes.
+
+Site publico (sem login obrigatorio para ver):
+  Home institucional -> quem somos -> membros -> comunidade -> recursos
+  -> 3 modulos de jogo no final: FATE TRIGGER | VALORANT | SUPERHERO
+Area de cada jogo: info, guildas, campeonatos, ranking, perfis de jogador.
+Conta (login SO via Discord OAuth, de forma contextual, sem botao "Entrar"
+  gigante no topo): minha conta, minhas guildas, inscricoes, compras.
+Guildas: criar (escolhendo o JOGO), membros, cargos, convites, historico.
+Torneios: criar, publicar, inscricoes, vagas, rodadas, resultados, ranking,
+  premiacao, CSV, auditoria.
+Perfil de jogador (referencia: goatroyale.com): estatisticas, historico,
+  conquistas, guildas, por jogo.
+Loja / Otimizador: venda por CODIGO gerado SO apos pagamento confirmado.
+Painel admin: tudo de campeonatos + financeiro (somente leitura de pagamento)
+  + auditoria.
+Bot Discord: espelho operacional da plataforma (publicar torneio, inscricao,
+  avisos, resgate/consulta de codigo, cargos).
+
+================================================================================
+PARTE 4 — DIRECAO VISUAL (referencias aprovadas para estudo)
+================================================================================
+Identidade: preto, branco, prata (+ dourado discreto como acento), premium,
+minimalista, tecnologico. Buraco negro como elemento central.
+Frase: "Boas-Vindas ao VOID".
+
+Referencias (videos em C:\Users\Henrique\Downloads):
+  R1 Glassy OTP Animation   -> cards de vidro escuro, input de codigo com
+                               estados animados (digitando/verificando/ok).
+                               USO: resgate de codigo, verificacoes, modais.
+  R2 Sites 3D imersivos     -> cena WebGL que reage ao scroll.
+     (PeachWeb/samanastudio)   USO: buraco negro 3D central na home.
+  R3 "Arrive like you mean it" -> revelacao cinematografica P&B/prata,
+                               metal liquido virando forma. USO: tom geral,
+                               transicoes entre secoes da home.
+  R4 goatroyale.com          -> layout de perfil de jogador. (analisar na Fase 7)
+Novas referencias podem ser adicionadas aqui (R5, R6...).
+
+IMPORTANTE: visual definitivo ainda depende de aprovacao do dono. Construir
+primeiro a BASE (tokens, componentes, motor de animacao) que serve para
+qualquer direcao, depois prototipo, depois aprovacao, depois aplicacao.
+
+================================================================================
+PARTE 5 — STACK TECNICA DECIDIDA
+================================================================================
+Backend (MANTIDO): Node.js + servidor HTTP proprio + SQLite + discord.js.
+  Motivo: ja funciona, tem 67 testes, roda na Square Cloud. Trocar por
+  framework agora so geraria risco.
+Frontend (EVOLUIDO, sem build obrigatorio):
+  - HTML renderizado no servidor (web/views.js) + ES Modules nativos.
+  - CSS com design tokens (custom properties) em web/tokens.css.
+  - Bibliotecas de animacao, versao FIXA, copiadas para web/vendor/
+    (servidas pelo proprio site -> compativel com a Content-Security-Policy
+    e com o allowlist de src/static-assets.js; sem depender de CDN):
+      * GSAP 3 + ScrollTrigger  -> revelacoes e timelines no scroll
+      * Lenis                    -> scroll suave
+      * Three.js                 -> buraco negro 3D (shader de disco de
+                                    acrecao + lente gravitacional simples)
+  - Fallback: sem WebGL ou com reduced-motion -> imagem/CSS estatico bonito.
+Pagamentos: Mercado Pago Checkout Pro + Cloudflare Worker (webhook) + D1.
+Hospedagem: Square Cloud (app principal + app preview para homologacao).
+Testes: node --test (existente) + testes novos por fase.
+Skills/ferramentas de apoio liberadas pelo dono: bibliotecas/skills do
+GitHub para animacao, desde que versao fixa, licenca compativel (MIT etc.)
+e registradas na secao "Dependencias de terceiros" do CHANGELOG.
+
+================================================================================
+PARTE 6 — FASES (executar EM ORDEM; cada uma termina testada)
+================================================================================
+
+--------------------------------------------------------------------------------
+FASE 0 — Preparacao segura                                       [x] 10/11/2026
+--------------------------------------------------------------------------------
+Objetivo: poder mexer sem medo.
+  [x] Backup completo em _backups/plano-mestre-fase0-20261110/ (codigo.tar.gz,
+      repo.bundle, winnerscup.sqlite). Banco: hash identico ao original,
+      integrity_check ok, 18 tabelas. ATENCAO: o tar contem o .env (privado).
+  [x] Branch redesign/v2 criada a partir de a9718fe.
+  [x] Producao x local: /health 200 e os 6 assets publicos (style, landing,
+      login, final .css; home-motion, scoreboard-client .js) com hash IGUAL.
+      Limite: codigo do servidor (src/) nao e comparavel por fora.
+  [x] .gitignore confere (.env, banco, _backups, _work ignorados).
+  [x] Script npm "verify" = test + check. Resultado: 67/67 e check ok.
+Pronto quando: branch criada, backup validado, verify verde.
+
+--------------------------------------------------------------------------------
+FASE 1 — Fundacao de dados multi-jogo                            [ ]
+--------------------------------------------------------------------------------
+Objetivo: banco preparado para tudo que vem (aditivo, sem quebrar nada).
+  [ ] Mapear schema real (src/schema.sql + migracoes em src/store.js).
+  [ ] Sistema de migracoes versionado (tabela schema_migrations) se nao houver.
+  [ ] Garantir tabela games (fate-trigger, valorant, superhero) e game_id em
+      guildas, torneios, inscricoes, partidas.
+  [ ] Tabela player_profiles (discord_id, game_id, apelido, id no jogo,
+      plataforma, regiao) separada da conta Discord.
+  [ ] Tabela player_match_stats (por partida, por jogo).
+  [ ] Indices e FKs; PRAGMA foreign_keys=ON; transacoes nas escritas criticas.
+  [ ] Rotina de backup automatico + teste de restauracao documentado.
+  [ ] Testes: isolamento por game_id, migracao em banco antigo, idempotencia.
+Pronto quando: banco antigo migra sem perda e testes novos passam.
+
+--------------------------------------------------------------------------------
+FASE 2 — Camada de API e organizacao do servidor                 [ ]
+--------------------------------------------------------------------------------
+Objetivo: separar src/http.js em modulos sem mudar URLs.
+  [ ] src/routes/public.js, account.js, admin.js, assets.js, auth.js, api.js.
+  [ ] API JSON estavel: /api/games, /api/games/:slug, /api/guilds,
+      /api/guilds/:id, /api/tournaments, /api/tournaments/:id,
+      /api/players/:id, /api/me.
+  [ ] Validacao de entrada centralizada (src/validate.js).
+  [ ] Respostas de erro padronizadas + log estruturado (sem dados pessoais).
+  [ ] Rate limit simples em rotas de escrita e login.
+  [ ] Testes de permissao em cada rota (anonimo / membro / lider / admin).
+Pronto quando: todas as rotas antigas continuam respondendo igual.
+
+--------------------------------------------------------------------------------
+FASE 3 — Autenticacao Discord contextual                        [ ]
+--------------------------------------------------------------------------------
+  [ ] Revisar OAuth: state anti-CSRF, cookie HttpOnly+Secure+SameSite=Lax,
+      expiracao, logout que invalida sessao no servidor.
+  [ ] Home e paginas publicas acessiveis SEM login.
+  [ ] Login so quando a acao precisa (criar guilda, inscrever, comprar).
+  [ ] Voltar para a pagina de origem apos login (somente caminhos internos,
+      sem open redirect).
+  [ ] Sincronizar avatar/nome do Discord; papel admin vindo de config/servidor.
+  [ ] Testes de seguranca (redirect externo bloqueado, CSRF, sessao expirada).
+
+--------------------------------------------------------------------------------
+FASE 4 — Design system e motor de animacao                       [ ]
+--------------------------------------------------------------------------------
+Objetivo: base visual reutilizavel para qualquer redesign.
+  [ ] web/tokens.css: cores (void-black, graphite, silver, white, gold-accent,
+      success, danger), tipografia, espacos, raios, sombras, blur do vidro,
+      duracoes e curvas de animacao.
+  [ ] Unificar style/landing/login/final.css usando tokens (sem mudar layout).
+  [ ] web/vendor/: GSAP, ScrollTrigger, Lenis, Three.js (versoes fixas) +
+      inclusao no allowlist de static-assets.js.
+  [ ] web/motion/core.js: inicializa Lenis+ScrollTrigger, respeita
+      reduced-motion, pausa fora da tela, API data-reveal="fade|rise|mask".
+  [ ] Componentes (funcoes de template em web/components/): header, footer,
+      botao, card de vidro (R1), card de jogo, card de guilda, card de torneio,
+      tabela de ranking, estado vazio, toast, modal, input de codigo (R1).
+  [ ] Pagina interna /_ui (so admin) mostrando todos os componentes.
+Pronto quando: /_ui renderiza tudo e Lighthouse mobile sem regressao.
+
+--------------------------------------------------------------------------------
+FASE 5 — Buraco negro 3D (peca central)                          [ ]
+--------------------------------------------------------------------------------
+  [ ] web/motion/blackhole.js com Three.js: esfera escura, disco de acrecao
+      (shader com ruido, tons prata/branco/dourado leve), distorcao/lente
+      simples, particulas discretas.
+  [ ] Reage ao scroll (camera aproxima, disco gira mais, "absorve" a secao)
+      e ao mouse de leve.
+  [ ] Orcamento: limitar pixel ratio, desligar fora da tela, qualidade
+      automatica em celular fraco.
+  [ ] Fallback estatico (imagem/CSS) sem WebGL ou com reduced-motion.
+
+--------------------------------------------------------------------------------
+FASE 6 — Nova Home (prototipo -> aprovacao -> producao)          [ ]
+--------------------------------------------------------------------------------
+  [ ] Prototipo em rota /preview/home (nao substitui a home ainda).
+  [ ] Secoes: Hero com buraco negro + "Boas-Vindas ao VOID" ->
+      Quem somos -> Identidade/valores -> Banner de membros ->
+      Comunidade/Discord -> Recursos da plataforma ->
+      3 MODULOS: FATE TRIGGER | VALORANT | SUPERHERO (cards com transicao R3).
+  [ ] Revelacoes no scroll (R3), parallax discreto, contadores reais (sem
+      numeros inventados).
+  [ ] Responsivo 360/390/768/1024/1440; teclado, foco, contraste, labels.
+  [ ] >>> PARADA OBRIGATORIA: dono aprova o prototipo antes de ir para "/" <<<
+  [ ] Trocar a home oficial mantendo URLs antigas.
+
+--------------------------------------------------------------------------------
+FASE 7 — Areas de jogo, guildas, torneios e perfis               [ ]
+--------------------------------------------------------------------------------
+  [ ] /jogo/:slug com abas: visao geral, guildas, campeonatos, ranking.
+  [ ] Configuracao por jogo em src/games/<slug>.js (tamanho de time,
+      reservas, formato, pontuacao). Novo jogo = novo arquivo + linha em games.
+  [ ] Guildas: criar escolhendo jogo, lider, membros, cargos, convites,
+      sair/expulsar, historico. Regras anti-duplicidade e trava de elenco
+      durante torneio.
+  [ ] Torneios: pagina publica, inscricao da guilda, vagas, chaves/rodadas,
+      resultados, ranking, premiacao.
+  [ ] Analisar goatroyale.com (R4) e criar /jogador/:id: stats por jogo,
+      historico, conquistas, guildas.
+  [ ] Estados vazios uteis (sem inventar dados).
+
+--------------------------------------------------------------------------------
+FASE 8 — Painel administrativo v2                                [ ]
+--------------------------------------------------------------------------------
+  [ ] Manter rotas existentes (/admin, /admin/criar, /admin/status,
+      /admin/resultado, /admin/export/:id) e evoluir layout com componentes.
+  [ ] Criar/editar torneio por jogo, abrir/fechar inscricoes, inscritos,
+      resultados, ranking, encerrar.
+  [ ] Financeiro SOMENTE LEITURA (admin nao aprova pagamento manualmente).
+  [ ] Gestao do Otimizador: produtos, precos, codigos emitidos, revogar codigo.
+  [ ] Toda acao critica registrada na trilha de auditoria (quem, quando, o que).
+
+--------------------------------------------------------------------------------
+FASE 9 — Bot Discord v2 (codigo; visual/embeds o dono ajusta depois)  [ ]
+--------------------------------------------------------------------------------
+  [ ] Inventario dos comandos atuais e eventos; nao duplicar.
+  [ ] Estrutura src/bot/commands/<nome>.js com registro automatico.
+  [ ] Comandos (subcomandos por jogo quando fizer sentido):
+        /campeonato publicar|listar|info|fechar
+        /minha-inscricao
+        /guilda criar|info|convidar|sair
+        /perfil [usuario] [jogo]
+        /codigo resgatar|status   (Otimizador)
+        /void (link do site / boas-vindas)
+  [ ] Bot chama a MESMA logica de src/ (sem duplicar regra de negocio).
+  [ ] Eventos do site -> Discord: torneio publicado, inscricao confirmada,
+      resultado lancado, compra confirmada (DM com codigo).
+  [ ] Cargos automaticos opcionais (membro da guilda, inscrito).
+  [ ] Tratamento de erros, respostas efemeras, logs, reconexao.
+  [ ] Textos/embeds centralizados em src/bot/messages.js (para o dono
+      personalizar o visual depois sem mexer na logica).
+
+--------------------------------------------------------------------------------
+FASE 10 — Loja / Otimizador por codigo                           [ ]
+--------------------------------------------------------------------------------
+Regra do dono: codigo NAO existe pronto. E gerado SO apos compra confirmada.
+  [ ] Tabelas: products, orders, license_codes (hash do codigo, order_id,
+      produto, status: ativo/usado/revogado, criado_em, resgatado_em/por).
+  [ ] Fluxo: usuario logado escolhe produto -> order "pendente" ->
+      Checkout Pro -> webhook AUTENTICADO confirma "approved" ->
+      transacao: order "paga" + gera codigo (crypto.randomBytes, formato
+      VOID-XXXX-XXXX-XXXX) -> salva SO o hash -> mostra uma vez na conta +
+      DM do bot.
+  [ ] Idempotencia: webhook repetido nunca gera segundo codigo.
+  [ ] Estorno/chargeback -> codigo revogado automaticamente.
+  [ ] Resgate/validacao so no servidor, com rate limit e auditoria.
+  [ ] Tela de resgate com o input animado (R1).
+  [ ] Testes: duplicidade, estorno, codigo invalido, forca bruta, corrida.
+
+--------------------------------------------------------------------------------
+FASE 11 — Pagamentos: homologacao completa (ainda SEM dinheiro real)  [ ]
+--------------------------------------------------------------------------------
+  [ ] Validar cadeia: Mercado Pago -> Worker Cloudflare (assinatura) ->
+      backend (BRIDGE_TOKEN) -> banco -> inscricao/codigo -> bot/site.
+  [ ] Ambientes separados (credenciais de teste x producao).
+  [ ] Testes com usuarios de teste do Mercado Pago: aprovado, recusado,
+      pendente, estorno, webhook duplicado, webhook fora de ordem, queda.
+  [ ] Reconciliacao periodica (src/reconciliation.js) cobrindo orders.
+  [ ] Dominio HTTPS definitivo (Square Cloud ou dominio proprio) e URLs de
+      retorno/notificacao finais.
+  [ ] >>> PARADA OBRIGATORIA: so ligar MP_PAYMENTS_ENABLED=true com
+      autorizacao escrita do dono <<<
+
+--------------------------------------------------------------------------------
+FASE 12 — Qualidade, seguranca e operacao                        [ ]
+--------------------------------------------------------------------------------
+  [ ] Auditoria de seguranca (headers, CSP, cookies, inputs, SQL, uploads).
+  [ ] Acessibilidade (teclado, leitor de tela, contraste) e performance
+      (Lighthouse mobile, peso das paginas, 3D).
+  [ ] Backups automaticos externos + restauracao testada.
+  [ ] Monitoracao: /health, logs de erro, alerta simples (ex.: canal Discord).
+  [ ] CI (quando houver GitHub): npm run verify em cada push.
+  [ ] Documentacao em docs/: CONTEXTO-GERAL, INFRAESTRUTURA-E-HOSPEDAGEM,
+      BOT-DISCORD, ARQUITETURA-MULTIJOGO, AUDITORIA-SEGURANCA.
+
+--------------------------------------------------------------------------------
+FASE 13 — Lancamento                                             [ ]
+--------------------------------------------------------------------------------
+  [ ] Deploy no app PREVIEW da Square Cloud -> testes de fumaca.
+  [ ] Aprovacao do dono.
+  [ ] Backup do banco de producao -> deploy no app principal (com autorizacao).
+  [ ] Smoke test pos-deploy, monitorar logs 24h.
+  [ ] Redefinir token do bot se ainda for o de testes.
+  [ ] Tag de versao 2.0.0 + CHANGELOG.
+
+================================================================================
+PARTE 7 — COMO CADA SESSAO DEVE TRABALHAR
+================================================================================
+1. Ler este arquivo inteiro + CHANGELOG.md + docs/ relevantes.
+2. Rodar "npm test" e "npm run check" ANTES de mexer (linha de base).
+3. Pegar a PRIMEIRA fase com itens [ ] e fazer em passos pequenos.
+4. Testar, marcar [x] aqui, registrar no CHANGELOG.md.
+5. Nas PARADAS OBRIGATORIAS, parar e pedir aprovacao do dono.
+6. Ao fim da sessao: resumo do que mudou, o que foi testado e o que falta.
+7. Nunca afirmar que algo funciona sem teste. Separar CONFIRMADO de suposicao.
+
+================================================================================
+PARTE 8 — PROMPT CURTO PARA INICIAR QUALQUER NOVA SESSAO
+================================================================================
+"Leia PLANO-MESTRE-BLACK-HOLE.txt na pasta WinnersCup-Avancado. Siga as
+ Regras de Ouro. Rode npm test e npm run check. Continue a partir da primeira
+ fase com itens pendentes, em passos pequenos e testados. Pare nas paradas
+ obrigatorias e me peca aprovacao. Responda em portugues."
+
+================================================================================
+PARTE 9 — REGISTRO DE PROGRESSO (atualizar a cada fase)
+================================================================================
+10/11/2026 - Plano Mestre v1.0 criado. Auditoria inicial: 67/67 testes,
+             commit a9718fe, pagamentos desligados. Referencias R1-R4
+             registradas. Proxima: FASE 0.
+10/11/2026 - FASE 0 concluida. Backup validado, branch redesign/v2, script
+             verify, producao online com assets iguais ao local. Tabelas
+             reais do banco: account_sessions, audit_logs,
+             esports_guild_members, esports_guilds, matches,
+             oauth_login_states, official_rounds, official_tournaments,
+             payment_events, player_claims, player_match_stats, players,
+             registrations, round_settings, tournaments, user_accounts,
+             webhook_events. Obs.: NAO existe tabela "games" (jogos ficam em
+             src/games.js) -> avaliar na Fase 1. Nada commitado ainda.
+             Proxima: FASE 1.
+================================================================================
