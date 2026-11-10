@@ -74,6 +74,9 @@ db.exec(`UPDATE players SET discord_id=(
  SELECT captain_discord_id FROM registrations WHERE registrations.id=players.registration_id
 ) WHERE role='capitão' AND discord_id IS NULL`);
 
+// A linha de base acima existe; daqui em diante o esquema evolui por migrações versionadas.
+require("./migrations").runMigrations(db);
+
 function account(discordId) {
   if(!ID.test(String(discordId||""))) return null;
   return store.row("SELECT * FROM user_accounts WHERE discord_id=?",String(discordId));

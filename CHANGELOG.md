@@ -1,5 +1,21 @@
 # Histórico de alterações
 
+## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
+
+### Fase 1 — Fundação de dados multi-jogo (10/11/2026)
+
+- `src/migrations.js`: migrações versionadas e transacionais, registradas em `schema_migrations`.
+- Migração 1: tabela `player_profiles` (perfil competitivo por conta Discord e por jogo).
+- Migração 2: índices de relacionamento para consultas de perfil e histórico.
+- `src/profiles.js`: criar, atualizar, consultar e remover perfis, sempre por jogo. Ainda sem rota.
+- `src/backup.js` e `npm run backup`: cópia consistente (VACUUM INTO), verificada e com rotação.
+- `npm test`: 77 testes passaram (10 novos em `test/foundation.test.js`); `npm run check` aprovado.
+- Não publicado. Ao publicar, as migrações 1 e 2 rodam no banco de produção no primeiro início.
+
+### Fase 0 — Preparação (10/11/2026)
+
+- `PLANO-MESTRE-BLACK-HOLE.txt` e script `npm run verify` (testes + checagem).
+
 ## 1.1.0 — Central de pontuação, quedas e MVP
 
 - Placar público: classificação por quedas, pontos, vitórias, kills e mortes.

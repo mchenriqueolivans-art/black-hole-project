@@ -156,19 +156,35 @@ Objetivo: poder mexer sem medo.
 Pronto quando: branch criada, backup validado, verify verde.
 
 --------------------------------------------------------------------------------
-FASE 1 — Fundacao de dados multi-jogo                            [ ]
+FASE 1 — Fundacao de dados multi-jogo                            [x] 10/11/2026
 --------------------------------------------------------------------------------
 Objetivo: banco preparado para tudo que vem (aditivo, sem quebrar nada).
-  [ ] Mapear schema real (src/schema.sql + migracoes em src/store.js).
-  [ ] Sistema de migracoes versionado (tabela schema_migrations) se nao houver.
-  [ ] Garantir tabela games (fate-trigger, valorant, superhero) e game_id em
-      guildas, torneios, inscricoes, partidas.
-  [ ] Tabela player_profiles (discord_id, game_id, apelido, id no jogo,
-      plataforma, regiao) separada da conta Discord.
-  [ ] Tabela player_match_stats (por partida, por jogo).
-  [ ] Indices e FKs; PRAGMA foreign_keys=ON; transacoes nas escritas criticas.
-  [ ] Rotina de backup automatico + teste de restauracao documentado.
-  [ ] Testes: isolamento por game_id, migracao em banco antigo, idempotencia.
+  [x] Schema real mapeado: linha de base = src/schema.sql + ensureColumn em
+      src/store.js + tabelas de contas/guildas em src/community.js.
+  [x] Migracoes versionadas: src/migrations.js + tabela schema_migrations.
+      Tudo NOVO de banco entra como nova versao la (nunca editar versao ja
+      publicada). Roda sozinho ao carregar src/community.js.
+  [x] game_id: ja existia em tournaments e esports_guilds. Inscricoes e
+      partidas herdam o jogo do torneio (nao duplicar coluna).
+      DECISAO: NAO criar tabela "games". O cadastro oficial de jogos continua
+      em src/games.js e toda escrita valida por requireGame(). Motivo: SQLite
+      nao adiciona FK em coluna existente sem reconstruir a tabela (proibido
+      pela Regra 3). Novo jogo = editar src/games.js.
+  [x] Tabela player_profiles (migracao 1) + src/profiles.js (saveProfile,
+      profile, profilesFor, profilesByGame, removeProfile).
+  [x] player_match_stats ja existia (kills/mortes por jogador por partida).
+  [x] Indices de relacionamento (migracao 2). foreign_keys=ON confirmado.
+  [x] Backup: src/backup.js (VACUUM INTO + verificacao + rotacao de 14) e
+      "npm run backup". Restaurar = parar o app, copiar o arquivo de backup
+      para o caminho de DB_PATH, iniciar. PENDENTE (Fase 12): agendar
+      execucao automatica e copia EXTERNA; hoje o backup fica no mesmo disco.
+  [x] Testes: test/foundation.test.js (10 testes) - banco v1.1 migra sem
+      perda, idempotencia, rollback de migracao, isolamento por jogo,
+      validacoes de perfil, backup/restauracao/rotacao. Total: 77/77.
+  NAO FEITO NESTA FASE: telas/rotas de perfil (ficam nas Fases 2 e 7). O
+  modulo profiles.js ainda nao e chamado por nenhuma rota.
+  ATENCAO DEPLOY: no primeiro inicio em producao as migracoes 1 e 2 serao
+  aplicadas no banco real. Fazer backup do banco de producao antes.
 Pronto quando: banco antigo migra sem perda e testes novos passam.
 
 --------------------------------------------------------------------------------
@@ -375,4 +391,8 @@ PARTE 9 — REGISTRO DE PROGRESSO (atualizar a cada fase)
              webhook_events. Obs.: NAO existe tabela "games" (jogos ficam em
              src/games.js) -> avaliar na Fase 1. Nada commitado ainda.
              Proxima: FASE 1.
+10/11/2026 - FASE 1 concluida na branch redesign/v2. Migracoes versionadas,
+             perfis por jogo, indices e backup verificado. 77/77 testes.
+             Banco local (vazio, so de testes) NAO foi migrado; ensaio feito
+             em copia. Producao nao foi tocada. Proxima: FASE 2.
 ================================================================================
