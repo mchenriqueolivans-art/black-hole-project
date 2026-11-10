@@ -276,6 +276,19 @@ html.lenis,html.lenis body{height:auto}
 .bh-bh.is-live::before,.bh-bh.is-live::after{opacity:0;transition:opacity 1.2s var(--bh-ease-out)}
 @media (prefers-reduced-motion:reduce){.bh-bh::before{filter:blur(16px) saturate(.9)}}
 
+/* ---- home (Fase 6) ------------------------------------------------------ */
+/* Ritmo vertical entre os blocos de uma seção, sem estilo inline. */
+.bh-section > .bh-wrap > * + *{margin-top:var(--bh-space-6)}
+.bh-preview-flag{position:sticky;top:0;z-index:calc(var(--bh-z-header) + 1);
+  padding:var(--bh-space-2) var(--bh-gutter);text-align:center;
+  background:var(--bh-gold);color:var(--bh-on-gold);font-stretch:var(--bh-label-stretch);font-weight:600;font-size:var(--bh-text-sm)}
+.bh-stats{display:grid;gap:var(--bh-space-5);grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));margin-top:var(--bh-space-5)}
+.bh-stat b{display:block;font-stretch:var(--bh-display-stretch);font-weight:800;font-size:var(--bh-text-4xl);line-height:1;color:var(--bh-white)}
+.bh-stat span{color:var(--bh-steel);font-size:var(--bh-text-sm)}
+.bh-member-card{align-items:flex-start}
+.bh-member-avatar{width:4rem;height:4rem;border-radius:50%;object-fit:cover;border:1px solid var(--bh-line-strong)}
+.bh-games-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))}
+
 /* ---- página de referência dos componentes (/admin/ui) ------------------- */
 .bh-spec{display:grid;gap:var(--bh-space-6);grid-template-columns:minmax(0,14rem) minmax(0,1fr);padding-block:var(--bh-space-7);border-top:1px solid var(--bh-line)}
 .bh-spec > header p{color:var(--bh-steel);font-size:var(--bh-text-sm);margin-top:var(--bh-space-2)}

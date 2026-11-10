@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 6 — Protótipo da nova home (10/11/2026)
+
+- `web/components/home.js`: nova home em `/admin/preview/home` (só organização), com o buraco negro 3D, seções institucionais e os 3 módulos de jogo.
+- Contadores e membros vêm do banco; rascunhos e dados de outro jogo não aparecem.
+- Conferida no navegador em desktop e mobile. **Não** substitui a home atual: aguarda aprovação.
+- `npm test`: 120 testes (4 novos).
+
 ### Fase 5 — Buraco negro 3D (10/11/2026)
 
 - `web/motion/blackhole.js`: cena Three.js com horizonte de eventos, anel de fótons e disco de acreção animado (shader).

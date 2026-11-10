@@ -354,18 +354,30 @@ FASE 5 — Buraco negro 3D (peca central)                          [x] 10/11/202
     de distorcao real (custaria mais desempenho). Pode evoluir se o dono quiser.
 
 --------------------------------------------------------------------------------
-FASE 6 — Nova Home (prototipo -> aprovacao -> producao)          [ ]
+FASE 6 — Nova Home (prototipo -> aprovacao -> producao)          [~] 10/11/2026
 --------------------------------------------------------------------------------
-  [ ] Prototipo em rota /preview/home (nao substitui a home ainda).
-  [ ] Secoes: Hero com buraco negro + "Boas-Vindas ao VOID" ->
-      Quem somos -> Identidade/valores -> Banner de membros ->
-      Comunidade/Discord -> Recursos da plataforma ->
-      3 MODULOS: FATE TRIGGER | VALORANT | SUPERHERO (cards com transicao R3).
-  [ ] Revelacoes no scroll (R3), parallax discreto, contadores reais (sem
-      numeros inventados).
-  [ ] Responsivo 360/390/768/1024/1440; teclado, foco, contraste, labels.
-  [ ] >>> PARADA OBRIGATORIA: dono aprova o prototipo antes de ir para "/" <<<
-  [ ] Trocar a home oficial mantendo URLs antigas.
+PROTOTIPO PRONTO. AGUARDANDO APROVACAO DO DONO antes da producao.
+  [x] Prototipo em /admin/preview/home (web/components/home.js). So a
+      organizacao ve; NAO substitui a home atual (que "/" ainda serve antiga).
+      Observacao: o plano citava /preview/home; ficou sob /admin/ para nao
+      expor um visual nao aprovado a visitantes.
+  [x] Secoes: Hero com buraco negro 3D + "Boas-Vindas ao VOID" ->
+      01 Quem somos (3 perfis: Competitivos/Casuais/Criadores) ->
+      02 Comunidade (membros reais ou estado vazio) ->
+      ponte "Cada guilda, seu jogo" (numeros reais) ->
+      03 Jogos: FATE TRIGGER | VALORANT | SUPERHERO (cards com sigla gigante).
+  [x] Revelacoes no scroll (data-reveal/-group), contadores REAIS do banco
+      (campeonatos publicados, inscricoes abertas), nada inventado.
+  [x] Conferido no navegador: desktop e mobile (375px) sem overflow; menu
+      compacto; hero e cards legiveis. Fallback do 3D visto (painel com
+      reduced-motion) e bonito.
+  [ ] >>> PARADA OBRIGATORIA: dono aprova o prototipo em /admin/preview/home
+      antes de qualquer troca da home "/" <<<  (PENDENTE)
+  [ ] Trocar a home oficial mantendo URLs antigas. (so apos aprovacao)
+  OBSERVACOES:
+  - Falta um teste de acessibilidade/Lighthouse formal (Fase 12).
+  - O texto e reaproveitado da home atual; o dono pode ajustar copy.
+  - Para o dono ver: entrar como organizacao e abrir /admin/preview/home.
 
 --------------------------------------------------------------------------------
 FASE 7 — Areas de jogo, guildas, torneios e perfis               [ ]
@@ -525,4 +537,8 @@ PARTE 9 — REGISTRO DE PROGRESSO (atualizar a cada fase)
              fallback estatico; conferida no navegador. 116/116 testes.
              Hero pronto, ainda nao usado em pagina publica. Proxima: FASE 6
              (nova home: prototipo -> aprovacao do dono -> producao).
+10/11/2026 - FASE 6: prototipo da nova home pronto em /admin/preview/home,
+             conferido no desktop e mobile. 120/120 testes. PARADA
+             OBRIGATORIA: aguardando o dono aprovar antes de trocar a home
+             publicada. Nada substituido, nada publicado.
 ================================================================================

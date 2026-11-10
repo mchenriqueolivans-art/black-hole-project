@@ -1,0 +1,77 @@
+"use strict";
+// Fase 6 do Plano Mestre: PROTÓTIPO da nova home em /admin/preview/home.
+// Garante que é só da organização, que NÃO substitui a home atual, que usa
+// dados reais (sem vazar rascunho/outro jogo) e que respeita a CSP (sem inline).
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const os=require("node:os");
+const path=require("node:path");
+const {once}=require("node:events");
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),"bhc-home-"));
+process.env.DB_PATH=path.join(temp,"home.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";
+process.env.DISCORD_CLIENT_ID="1111111111111111111";
+process.env.DISCORD_CLIENT_SECRET="discord-fake-secret-for-testing";
+process.env.DISCORD_GUILD_ID="3333333333333333333";
+process.env.BIND_HOST="127.0.0.1";
+process.env.PORT="0";
+process.env.PUBLIC_BASE_URL="https://blackholecup-bot.squareweb.app";
+
+const community=require("../src/community");
+const store=require("../src/store");
+const {createHttp}=require("../src/http");
+
+let server,base,sOrg,sMember;
+const get=(url,who)=>fetch(base+url,{redirect:"manual",headers:who?{Cookie:who.cookie}:{}});
+function signIn(id,name,admin){community.syncDiscordProfile({id,username:name,global_name:name,avatar:null});return {cookie:"winnerscup_session="+community.newSession(id,admin).token};}
+
+test.before(async()=>{
+  server=createHttp();
+  if(!server.listening)await once(server,"listening");
+  base="http://127.0.0.1:"+server.address().port;
+  sOrg=signIn("5555555555555555555","Org",true);
+  sMember=signIn("2222222222222222222","Ana",false);
+  const base2={guildId:"3333333333333333333",ownerId:"5555555555555555555",startsAt:"2027-01-01T00:00:00.000Z",mode:"squad",teamSize:4,capacity:16,feeCents:0,rounds:3};
+  const open=store.createTournament({...base2,title:"Copa Publicada VLR",gameId:"valorant"});
+  store.updateStatus(open.id,"open","5555555555555555555");
+  store.createTournament({...base2,title:"Copa Rascunho Secreta",gameId:"valorant"}); // fica como draft
+});
+test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
+
+test("o protótipo é só da organização e não toca a home atual",async()=>{
+  assert.equal((await get("/admin/preview/home")).status,302,"visitante vai ao login");
+  assert.equal((await get("/admin/preview/home",sMember)).status,403,"membro comum não entra");
+  const page=await get("/admin/preview/home",sOrg);
+  assert.equal(page.status,200);
+  // A home de verdade ("/") segue sendo a antiga (sem o buraco negro 3D).
+  const real=await (await get("/",sOrg)).text();
+  assert.doesNotMatch(real,/data-blackhole/,"a home publicada não mudou");
+});
+
+test("o protótipo mostra a pré-visualização, os 3 jogos e a cena 3D",async()=>{
+  const html=await (await get("/admin/preview/home",sOrg)).text();
+  assert.match(html,/ainda não publicada/,"tarja de pré-visualização");
+  assert.match(html,/Boas-Vindas/);
+  assert.match(html,/data-blackhole/);
+  assert.match(html,/type="module"[^>]*blackhole/);
+  for(const name of ["Fate Trigger","VALORANT","SuperHero"])assert.match(html,new RegExp(name),name);
+  assert.equal((html.match(/<h1[ >]/g)||[]).length,1,"um único h1");
+});
+
+test("usa dados reais: publica o que está aberto, esconde rascunho, isola por jogo",async()=>{
+  const html=await (await get("/admin/preview/home",sOrg)).text();
+  assert.match(html,/Copa Publicada VLR|1<\/b>|<b class="bh-num">1/,"conta o campeonato publicado");
+  assert.doesNotMatch(html,/Rascunho Secreta/,"rascunho nunca aparece");
+  // O card de Fate Trigger não deve contar o campeonato de Valorant.
+  const ft=/data-tag="FT"[\s\S]*?<\/a>/.exec(html);
+  assert.ok(ft&&/0<\/b>campeonato/.test(ft[0].replace(/\s+/g," ")),"Fate Trigger tem 0 campeonatos");
+});
+
+test("o protótipo respeita a CSP: sem estilo nem script inline",async()=>{
+  const res=await get("/admin/preview/home",sOrg);
+  const html=await res.text();
+  assert.doesNotMatch(html,/ style="/,"sem estilo inline");
+  assert.doesNotMatch(html,/ on[a-z]+="/,"sem manipulador inline");
+  assert.doesNotMatch(res.headers.get("content-security-policy"),/unsafe-inline/);
+});

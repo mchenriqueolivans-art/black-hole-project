@@ -12,6 +12,7 @@ const {parseLocalDate}=require("../security");
 const pages=require("../../web/views");
 const blackHoleFinal=require("../../web/final");
 const {uiGallery}=require("../../web/components/gallery");
+const {previewHome}=require("../../web/components/home");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial"]);
@@ -148,6 +149,8 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(u.pathname==="/admin"){send(res,200,pages.admin(sess));return true;}
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
+    // Protótipo da nova home (Fase 6): visível só para a organização até aprovação.
+    if(u.pathname==="/admin/preview/home"){send(res,200,previewHome());return true;}
     for(const [pattern,render] of GET_BY_TOURNAMENT){
       const match=pattern.exec(u.pathname);
       if(!match)continue;
