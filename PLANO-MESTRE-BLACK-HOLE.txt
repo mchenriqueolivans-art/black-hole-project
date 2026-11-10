@@ -503,7 +503,21 @@ FASE 12 — Qualidade, seguranca e operacao                        [ ]
       BOT-DISCORD, ARQUITETURA-MULTIJOGO, AUDITORIA-SEGURANCA.
 
 --------------------------------------------------------------------------------
-FASE 13 — Lancamento                                             [ ]
+FASE 13 — Lancamento                                             [~] parcial
+--------------------------------------------------------------------------------
+DEPLOY DE HOMOLOGACAO FEITO (10/11/2026, dono autorizou "Commit + Deploy"):
+  [x] App PREVIEW da Square Cloud (ID ef445baf...) atualizado com o visual novo
+      via `squarecloud app commit <id> --restart` (CLI v3.1.2, autenticada na
+      conta do dono). Pacote: so site (site-homolog.js, sem bot, sem segredos,
+      banco de preview proprio). Staging limpo, sem .env/dados/testes.
+      URL no ar: https://blackholecup-homolog.squareweb.app
+      Verificado: /health 200, / 200, /jogo/valorant 200, assets (three.js
+      completo, gsap, fonte) 200, brotli ativo, home com o visual novo.
+  PRODUCAO (app blackholecup-bot, ID 8f2e883d...) NAO foi tocada. Para ela:
+  backup do banco de producao ANTES (migracoes 1-3 rodam no 1o boot), decidir
+  processo unico bot+site, e autorizacao expressa do dono. Itens abaixo seguem.
+--------------------------------------------------------------------------------
+FASE 13 — Lancamento (producao)                                  [ ]
 --------------------------------------------------------------------------------
   [ ] Deploy no app PREVIEW da Square Cloud -> testes de fumaca.
   [ ] Aprovacao do dono.

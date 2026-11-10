@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Deploy de homologação (10/11/2026)
+
+- Visual novo publicado no app **Preview** da Square Cloud: https://blackholecup-homolog.squareweb.app (site sem bot, banco de preview).
+- Verificado no ar: páginas e assets (Three.js, GSAP, fonte) com 200 e compressão brotli.
+- **Produção não foi tocada.** Promover para produção exige backup do banco real e autorização.
+
 ### Fase 7 — Troca final: visual novo no ar (10/11/2026)
 
 - As rotas públicas passaram a usar o visual novo: `/`, `/jogo/:slug`, `/torneio/:id`, `/perfil/:id`, `/guilda/:id`, `/minha-conta`, `/guildas`.
