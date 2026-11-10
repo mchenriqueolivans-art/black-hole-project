@@ -13,6 +13,8 @@ const pages=require("../../web/views");
 const blackHoleFinal=require("../../web/final");
 const {uiGallery}=require("../../web/components/gallery");
 const {previewHome}=require("../../web/components/home");
+const {gameArea}=require("../../web/components/game");
+const {playerProfile}=require("../../web/components/profile");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial"]);
@@ -149,8 +151,12 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(u.pathname==="/admin"){send(res,200,pages.admin(sess));return true;}
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
-    // Protótipo da nova home (Fase 6): visível só para a organização até aprovação.
+    // Protótipos da nova interface (Fases 6-7): visíveis só para a organização até aprovação.
     if(u.pathname==="/admin/preview/home"){send(res,200,previewHome());return true;}
+    const previewGame=/^\/admin\/preview\/jogo\/([a-z0-9-]{1,40})$/.exec(u.pathname);
+    if(previewGame){send(res,200,gameArea(previewGame[1]));return true;}
+    const previewProfile=/^\/admin\/preview\/perfil\/(\d{16,22})$/.exec(u.pathname);
+    if(previewProfile){send(res,200,playerProfile(previewProfile[1]));return true;}
     for(const [pattern,render] of GET_BY_TOURNAMENT){
       const match=pattern.exec(u.pathname);
       if(!match)continue;

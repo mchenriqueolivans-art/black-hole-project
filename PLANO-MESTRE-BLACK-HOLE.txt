@@ -380,19 +380,35 @@ PROTOTIPO PRONTO. AGUARDANDO APROVACAO DO DONO antes da producao.
   - Para o dono ver: entrar como organizacao e abrir /admin/preview/home.
 
 --------------------------------------------------------------------------------
-FASE 7 — Areas de jogo, guildas, torneios e perfis               [ ]
+FASE 7 — Areas de jogo, guildas, torneios e perfis               [~] 10/11/2026
 --------------------------------------------------------------------------------
-  [ ] /jogo/:slug com abas: visao geral, guildas, campeonatos, ranking.
-  [ ] Configuracao por jogo em src/games/<slug>.js (tamanho de time,
-      reservas, formato, pontuacao). Novo jogo = novo arquivo + linha em games.
-  [ ] Guildas: criar escolhendo jogo, lider, membros, cargos, convites,
-      sair/expulsar, historico. Regras anti-duplicidade e trava de elenco
-      durante torneio.
-  [ ] Torneios: pagina publica, inscricao da guilda, vagas, chaves/rodadas,
-      resultados, ranking, premiacao.
-  [ ] Analisar goatroyale.com (R4) e criar /jogador/:id: stats por jogo,
-      historico, conquistas, guildas.
-  [ ] Estados vazios uteis (sem inventar dados).
+EM ANDAMENTO. Pecas novas ficam em /admin/preview/* ate a troca final.
+  [x] Area de jogo nova: /admin/preview/jogo/:slug (web/components/game.js).
+      Hero com sigla gigante + visao geral (stats reais), campeonatos,
+      guildas e ranking de jogadores (perfis). Isolado por jogo; rascunho
+      nao aparece; jogo invalido degrada com elegancia. Conferido no navegador.
+  [x] Perfil de jogador novo: /admin/preview/perfil/:discordId
+      (web/components/profile.js), inspirado no goatroyale (R4, analisado):
+      identidade + perfis por jogo (de profiles.js) + estatisticas agregadas
+      + guildas + historico SO homologado. Conferido no navegador.
+  [x] goatroyale.com analisado (memoria goatroyale-reference): plataforma BR
+      de battle royale, login Discord, ranking e perfis. Confirma a direcao.
+  [x] Estados vazios uteis em todas as telas novas (sem inventar dados).
+  PENDENTE nesta fase:
+  [ ] Diretorio /guildas e pagina /guilda/:id no visual novo (incl. formularios
+      de criar/editar/convite/sair, que ja existem em account-http.js).
+  [ ] Pagina /minha-conta no visual novo + UI para criar/editar perfil de jogo
+      (profiles.js ainda nao tem formulario ligado).
+  [ ] Pagina publica de torneio /torneio/:id no visual novo.
+  [ ] Configuracao por jogo em arquivo dedicado (hoje tudo em src/games.js;
+      avaliar src/games/<slug>.js so quando as regras divergirem de verdade).
+  [ ] TROCA FINAL: apontar as rotas publicas ("/","/jogo/:slug","/guilda/:id",
+      "/perfil/:id","/torneio/:id","/minha-conta","/guildas") para os
+      renderizadores novos, de uma vez, para o site nao ficar meio novo/meio
+      velho. Precisa de OK do dono (visual ja aprovado na Fase 6).
+  OBSERVACAO: backend de guildas/torneios/inscricoes NAO muda; so a camada
+  visual. As regras (anti-duplicidade, trava de elenco, permissoes) seguem
+  no store.js/community.js, ja testadas.
 
 --------------------------------------------------------------------------------
 FASE 8 — Painel administrativo v2                                [ ]

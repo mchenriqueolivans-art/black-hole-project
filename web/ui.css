@@ -289,6 +289,24 @@ html.lenis,html.lenis body{height:auto}
 .bh-member-avatar{width:4rem;height:4rem;border-radius:50%;object-fit:cover;border:1px solid var(--bh-line-strong)}
 .bh-games-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))}
 
+/* ---- área de jogo e perfil (Fase 7) ------------------------------------- */
+.bh-breadcrumb{font-size:var(--bh-text-sm);color:var(--bh-steel);margin-bottom:var(--bh-space-4)}
+.bh-breadcrumb a{color:var(--bh-silver);text-decoration:none}
+.bh-breadcrumb a:hover{color:var(--bh-white)}
+/* Hero da área de jogo: a sigla gigante vive atrás, como nos cards. */
+.bh-game-area-hero{min-height:auto;padding-block:var(--bh-space-8)}
+.bh-game-area-mark{position:absolute;inset:0;z-index:-1;overflow:hidden}
+.bh-game-area-mark::before{content:attr(data-tag);position:absolute;right:-.04em;bottom:-.28em;
+  font-stretch:var(--bh-display-stretch);font-weight:900;font-size:clamp(10rem,34vw,26rem);line-height:.8;letter-spacing:-.06em;
+  color:transparent;-webkit-text-stroke:1px var(--bh-line)}
+.bh-players-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}
+.bh-player-card,.bh-member-card{flex-direction:row;align-items:center}
+.bh-player-card .bh-member-avatar{width:3rem;height:3rem;flex:none}
+
+.bh-profile-hero{border-bottom:1px solid var(--bh-line)}
+.bh-profile-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--bh-space-5);margin-bottom:var(--bh-space-6)}
+.bh-profile-avatar{width:6rem;height:6rem;border-radius:50%;object-fit:cover;border:1px solid var(--bh-line-strong);flex:none}
+
 /* ---- página de referência dos componentes (/admin/ui) ------------------- */
 .bh-spec{display:grid;gap:var(--bh-space-6);grid-template-columns:minmax(0,14rem) minmax(0,1fr);padding-block:var(--bh-space-7);border-top:1px solid var(--bh-line)}
 .bh-spec > header p{color:var(--bh-steel);font-size:var(--bh-text-sm);margin-top:var(--bh-space-2)}

@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 7 — Área de jogo e perfil de jogador (em andamento, 10/11/2026)
+
+- `web/components/game.js`: área de cada jogo (`/admin/preview/jogo/:slug`) com visão geral, campeonatos, guildas e ranking — isolada por jogo.
+- `web/components/profile.js`: perfil de jogador (`/admin/preview/perfil/:id`) inspirado no goatroyale — perfis por jogo, estatísticas e histórico homologado.
+- Ambas em preview, só para a organização; dados reais; conferidas no navegador.
+- `npm test`: 124 testes (4 novos). Faltam guildas/conta/torneio e a troca final das rotas públicas.
+
 ### Fase 6 — Protótipo da nova home (10/11/2026)
 
 - `web/components/home.js`: nova home em `/admin/preview/home` (só organização), com o buraco negro 3D, seções institucionais e os 3 módulos de jogo.
