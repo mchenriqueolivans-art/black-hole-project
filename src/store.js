@@ -1,0 +1,703 @@
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const { DatabaseSync } = require("node:sqlite");
+const { config,requirePaymentsReady } = require("./config");
+const { cleanName, parseRoster } = require("./security");
+const games=require("./games");
+const { DEFAULT_PLACEMENT,integer,parsePlacement,scoringRules,computeScore } = require("./scoring");
+fs.mkdirSync(path.dirname(config.dbPath), { recursive:true });
+const db = new DatabaseSync(config.dbPath);
+db.exec(fs.readFileSync(path.join(__dirname,"schema.sql"),"utf8"));
+// Migração incremental: bancos da versão anterior continuam utilizáveis.
+function ensureColumn(table,col,definition) {
+  if(!db.prepare(`PRAGMA table_info(${table})`).all().some(c=>c.name===col))
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${definition}`);
+}
+ensureColumn("tournaments","death_penalty","INTEGER NOT NULL DEFAULT 0");
+ensureColumn("tournaments","scoring_rules",`TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_PLACEMENT)}'`);
+ensureColumn("matches","deaths","INTEGER NOT NULL DEFAULT 0");
+ensureColumn("matches","bonus","INTEGER NOT NULL DEFAULT 0");
+ensureColumn("matches","manual_score","INTEGER");
+ensureColumn("matches","note","TEXT NOT NULL DEFAULT ''");
+ensureColumn("matches","stats_source","TEXT NOT NULL DEFAULT 'team'");
+ensureColumn("payment_events","resource_type","TEXT NOT NULL DEFAULT 'payment'");
+ensureColumn("payment_events","resource_id","TEXT");
+ensureColumn("payment_events","status_detail","TEXT");
+ensureColumn("payment_events","fee_cents","INTEGER NOT NULL DEFAULT 0");
+ensureColumn("payment_events","net_cents","INTEGER");
+ensureColumn("payment_events","reconciliation_status","TEXT NOT NULL DEFAULT 'pending'");
+ensureColumn("webhook_events","requeue","INTEGER NOT NULL DEFAULT 0");
+ensureColumn("players","discord_id","TEXT");
+ensureColumn("registrations","esports_guild_id","INTEGER");
+ensureColumn("tournaments","game_id","TEXT NOT NULL DEFAULT 'legacy'");
+db.exec("CREATE INDEX IF NOT EXISTS tournaments_by_game ON tournaments(guild_id,game_id,status)");
+db.exec(`CREATE TABLE IF NOT EXISTS player_match_stats (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  match_id INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  kills INTEGER NOT NULL DEFAULT 0 CHECK(kills BETWEEN 0 AND 999),
+  deaths INTEGER NOT NULL DEFAULT 0 CHECK(deaths BETWEEN 0 AND 999),
+  UNIQUE(match_id,player_id)
+);
+CREATE INDEX IF NOT EXISTS player_match_stats_match ON player_match_stats(match_id);
+CREATE TABLE IF NOT EXISTS round_settings (
+ tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
+ round_no INTEGER NOT NULL CHECK(round_no BETWEEN 1 AND 50),
+ label TEXT NOT NULL,
+ map_name TEXT NOT NULL DEFAULT 'Livre',
+ status TEXT NOT NULL DEFAULT 'scheduled' CHECK(status IN ('scheduled','live','finished')),
+ scheduled_at TEXT,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(tournament_id,round_no)
+);`);
+
+// Publicação oficial é independente do encerramento de inscrições ou recebimento de pagamentos.
+// A base v1.1 recebe essas tabelas sem reconstruir dados existentes.
+db.exec(`CREATE TABLE IF NOT EXISTS official_rounds (
+  tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
+  round_no INTEGER NOT NULL,
+  published_by TEXT NOT NULL,
+  published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tournament_id,round_no)
+);
+CREATE TABLE IF NOT EXISTS official_tournaments (
+  tournament_id INTEGER PRIMARY KEY REFERENCES tournaments(id),
+  published_by TEXT NOT NULL,
+  published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);`);
+
+function row(sql,...args) { return db.prepare(sql).get(...args); }
+function all(sql,...args) { return db.prepare(sql).all(...args); }
+function run(sql,...args) { return db.prepare(sql).run(...args); }
+function tx(callback) {
+  db.exec("BEGIN IMMEDIATE");
+  try { const result = callback(); db.exec("COMMIT"); return result; }
+  catch(error) { db.exec("ROLLBACK"); throw error; }
+}
+function audit(event,entityId,actor,metadata="") {
+  run("INSERT INTO audit_logs(event,entity_id,actor,metadata) VALUES(?,?,?,?)",event,entityId || null,actor || null,String(metadata).slice(0,1000));
+}
+function webhookEvent(id) { return row("SELECT * FROM webhook_events WHERE id=?",id); }
+function enqueueWebhook({topic,resourceId,requestId,payload}) {
+  if(!["payment","order"].includes(topic)||!resourceId||!requestId) throw new Error("Evento de webhook inválido.");
+  const json=JSON.stringify(payload);
+  if(Buffer.byteLength(json)>12000) throw new Error("Payload de webhook excede o limite.");
+  return tx(()=>{
+    const existing=row("SELECT * FROM webhook_events WHERE topic=? AND resource_id=?",topic,String(resourceId));
+    if(!existing) {
+      const inserted=run(`INSERT INTO webhook_events(topic,resource_id,request_id,payload_json)
+        VALUES(?,?,?,?)`,topic,String(resourceId),String(requestId),json);
+      return {...webhookEvent(Number(inserted.lastInsertRowid)),deduplicated:false};
+    }
+    if(existing.status==="processing"&&existing.request_id!==String(requestId)) {
+      run(`UPDATE webhook_events SET request_id=?,payload_json=?,requeue=1,updated_at=CURRENT_TIMESTAMP
+        WHERE id=?`,String(requestId),json,existing.id);
+      return {...webhookEvent(existing.id),deduplicated:true,queuedAfterProcessing:true};
+    }
+    if(["processed","dead"].includes(existing.status)&&existing.request_id!==String(requestId)) {
+      run(`UPDATE webhook_events SET request_id=?,payload_json=?,status='pending',attempts=0,requeue=0,outcome=NULL,last_error=NULL,
+        next_attempt_at=0,updated_at=CURRENT_TIMESTAMP WHERE id=?`,String(requestId),json,existing.id);
+      return {...webhookEvent(existing.id),deduplicated:false,reopened:true};
+    }
+    return {...existing,deduplicated:true};
+  });
+}
+function claimWebhook(id,now=Date.now()) {
+  return tx(()=>{
+    const event=webhookEvent(id);
+    if(!event||!["pending","retry"].includes(event.status)||event.next_attempt_at>now) return null;
+    run("UPDATE webhook_events SET status='processing',attempts=attempts+1,updated_at=CURRENT_TIMESTAMP WHERE id=?",id);
+    return webhookEvent(id);
+  });
+}
+function completeWebhook(id,outcome) {
+  run(`UPDATE webhook_events SET status=CASE WHEN requeue=1 THEN 'pending' ELSE 'processed' END,
+    requeue=0,outcome=?,last_error=NULL,next_attempt_at=0,
+    updated_at=CURRENT_TIMESTAMP WHERE id=?`,String(outcome||"unchanged").slice(0,80),id);
+  return webhookEvent(id);
+}
+function failWebhook(id,error,delayMs=30000) {
+  const event=webhookEvent(id);
+  if(!event) return null;
+  const dead=event.attempts>=12;
+  run("UPDATE webhook_events SET status=?,last_error=?,next_attempt_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+    dead?"dead":"retry",String(error?.message||error||"Falha desconhecida").slice(0,500),dead?0:Date.now()+Math.max(0,delayMs),id);
+  return webhookEvent(id);
+}
+function recoverStaleWebhooks(now=Date.now(),staleMs=5*60*1000) {
+  const cutoff=Number(now)-Math.max(1000,Number(staleMs)||5*60*1000);
+  if(!Number.isFinite(cutoff)) throw new Error("Instante de recuperação inválido.");
+  const result=run(`UPDATE webhook_events SET status='retry',next_attempt_at=0,
+      last_error='Processamento interrompido: tentativa de recuperação',
+      updated_at=CURRENT_TIMESTAMP
+      WHERE status='processing' AND CAST(strftime('%s',updated_at) AS INTEGER)*1000 <= ?`,cutoff);
+  return result.changes;
+}
+function webhooksDue(now=Date.now(),limit=50) {
+  return all(`SELECT * FROM webhook_events WHERE status IN ('pending','retry') AND next_attempt_at<=?
+    ORDER BY next_attempt_at,id LIMIT ?`,now,Math.max(1,Math.min(100,Number(limit)||50)));
+}
+function officialState(tid) {
+  const published=row('SELECT published_at,published_by FROM official_tournaments WHERE tournament_id=?',tid);
+  const roundRows=all('SELECT round_no,published_at,published_by FROM official_rounds WHERE tournament_id=? ORDER BY round_no',tid);
+  return {published,rounds:roundRows};
+}
+function checkEditable(tid,round=null) {
+  if(row('SELECT 1 FROM official_tournaments WHERE tournament_id=?',tid))
+    throw new Error('Final homologada. Reabra a final no painel antes de alterar resultados ou regras.');
+  if(round!==null && row('SELECT 1 FROM official_rounds WHERE tournament_id=? AND round_no=?',tid,round))
+    throw new Error('Queda já homologada. Reabra a queda no painel antes de editar.');
+}
+function tournament(id) { return row("SELECT * FROM tournaments WHERE id=?",id); }
+function tournamentInGuild(id,guildId) { return row("SELECT * FROM tournaments WHERE id=? AND guild_id=?",id,guildId); }
+function tournaments(guildId=config.guildId) {
+  return all("SELECT * FROM tournaments WHERE guild_id=? ORDER BY id DESC LIMIT 100",guildId);
+}
+function tournamentsByGame(gameId,guildId=config.guildId){
+  const id=games.requireGame(gameId,{allowLegacy:true});
+  return all("SELECT * FROM tournaments WHERE guild_id=? AND game_id=? ORDER BY id DESC LIMIT 100",guildId,id);
+}
+function createTournament(data) {
+  const name = cleanName(data.title,80);
+  const gameId=games.requireGame(data.gameId||"legacy",{allowLegacy:true});
+  const result = run(`INSERT INTO tournaments (guild_id,owner_id,title,starts_at,mode,players_per_team,capacity,fee_cents,rounds,vehicle,prize_first,prize_second,prize_mvp,banner_url,game_id)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    data.guildId,data.ownerId,name,data.startsAt,data.mode,data.teamSize,data.capacity,data.feeCents,
+    data.rounds,cleanName(data.vehicle || "Livre",80),data.first || "A definir",data.second || "A definir",data.mvp || "A definir",data.banner || null,gameId);
+  const id=Number(result.lastInsertRowid);
+  audit("tournament.created",id,data.ownerId,name);
+  return tournament(id);
+}
+function requirePaidTournamentOpen(t) {
+  if(Number(t.fee_cents)<=0)return;
+  if(!config.paymentsEnabled)
+    throw new Error("Campeonato pago salvo como rascunho. Para abrir inscrições, precisamos homologar e ativar o Mercado Pago. Nenhuma cobrança foi iniciada.");
+  requirePaymentsReady();
+}
+function editTournament(id,data,actor) {
+  return tx(()=>{
+    const t=tournament(id);
+    if(!t) throw new Error("Campeonato não encontrado.");
+    if(t.status==="cancelled") throw new Error("Campeonato cancelado não pode ser editado.");
+    checkEditable(id);
+    if(officialState(id).rounds.length) throw new Error('Reabra todas as quedas homologadas antes de editar o campeonato.');
+    const any=row("SELECT COUNT(*) n FROM registrations WHERE tournament_id=?",id).n;
+    const title=cleanName(data.title,80), vehicle=cleanName(data.vehicle||"Livre",80);
+    const gameId=games.requireGame(data.gameId||t.game_id||"legacy",{allowLegacy:true});
+    const mode=data.mode||t.mode;
+    if(!["solo","duo","squad"].includes(mode)) throw new Error("Modo inválido.");
+    const teamSize=Number(data.teamSize),capacity=Number(data.capacity),feeCents=Number(data.feeCents),rounds=Number(data.rounds);
+    if(!Number.isInteger(teamSize)||teamSize<1||teamSize>10||mode==="solo"&&teamSize!==1||mode==="duo"&&teamSize!==2) throw new Error("Tamanho de equipe inválido.");
+    if(!Number.isInteger(capacity)||capacity<2||capacity>512) throw new Error("Número de vagas inválido.");
+    if(!Number.isInteger(feeCents)||feeCents<0||feeCents>10000000) throw new Error("Valor inválido.");
+    if(!Number.isInteger(rounds)||rounds<1||rounds>50) throw new Error("Rodadas inválidas.");
+    const maxRound=row("SELECT COALESCE(MAX(round_no),0) maxRound FROM matches WHERE tournament_id=?",id).maxRound;
+    if(rounds<maxRound) throw new Error(`Não é possível reduzir as quedas para ${rounds}: já existem resultados até a queda ${maxRound}. Exclua os resultados excedentes primeiro.`);
+    if(any&&(t.fee_cents!==feeCents||t.mode!==mode||t.players_per_team!==teamSize||t.capacity!==capacity||t.game_id!==gameId))
+      throw new Error("Não é possível alterar valor, formato ou vagas após a primeira inscrição. Crie outro campeonato.");
+    if(t.status==="open"&&feeCents>0) requirePaidTournamentOpen({fee_cents:feeCents});
+    run(`UPDATE tournaments SET title=?,starts_at=?,mode=?,players_per_team=?,capacity=?,fee_cents=?,rounds=?,vehicle=?,prize_first=?,prize_second=?,prize_mvp=?,banner_url=?,game_id=? WHERE id=?`,
+      title,data.startsAt,mode,teamSize,capacity,feeCents,rounds,vehicle,data.first||"A definir",data.second||"A definir",data.mvp||"A definir",data.banner||null,gameId,id);
+    audit("tournament.edited",id,actor,title);
+    return tournament(id);
+  });
+}
+function editRoster(registrationId,playerInput,actor) {
+  return tx(()=>{
+    const reg=registration(registrationId),t=reg&&tournament(reg.tournament_id);
+    if(!reg||!t||t.status==="cancelled") throw new Error("Inscrição indisponível.");
+    checkEditable(t.id);
+    if(officialState(t.id).rounds.length) throw new Error('Reabra as quedas homologadas antes de modificar as escalações.');
+    const players=parseRoster(playerInput,t.players_per_team,reg.captain_name);
+    if(t.mode==="solo"&&players.length!==1) throw new Error("Só um jogador permitido.");
+    const existing=playersForRegistration(registrationId);
+    for(let i=0;i<players.length;i++) {
+      if(existing[i]) run("UPDATE players SET game_name=?,role=? WHERE id=?",players[i],i===0?"capitão":"jogador",existing[i].id);
+      else run("INSERT INTO players(registration_id,game_name,role) VALUES(?,?,?)",registrationId,players[i],i===0?"capitão":"jogador");
+    }
+    for(let i=players.length;i<existing.length;i++) {
+      const used=row("SELECT 1 FROM player_match_stats WHERE player_id=? LIMIT 1",existing[i].id);
+      if(used) throw new Error("Não é possível remover jogador com estatísticas registradas. Edite o nome ou remova os resultados individuais antes.");
+      run("DELETE FROM players WHERE id=?",existing[i].id);
+    }
+    audit("roster.edited",registrationId,actor,players.join(" / "));
+    return registration(registrationId);
+  });
+}
+function updateStatus(id,status,actor) {
+  const t=tournament(id);
+  if(!t) throw new Error("Campeonato não encontrado.");
+  checkEditable(id);
+  if(!["draft","open","closed","cancelled"].includes(status)) throw new Error("Status inválido.");
+  if(t.status === "cancelled" && status !== "cancelled") throw new Error("Evento cancelado não pode ser reaberto.");
+  if(status==="open")requirePaidTournamentOpen(t);
+  if(status === "cancelled" && Number(sales(id).revenue)>0) throw new Error("Evento com pagamentos exige tratamento de reembolsos antes do cancelamento; use fechar.");
+  run("UPDATE tournaments SET status=? WHERE id=?",status,id);
+  audit("tournament.status",id,actor,`${t.status} => ${status}`);
+  return tournament(id);
+}
+function setAnnouncement(id,channelId,messageId) {
+  const t=tournament(id);
+  if(!t)throw new Error("Campeonato inexistente.");
+  requirePaidTournamentOpen(t);
+  checkEditable(id);
+  if(officialState(id).rounds.length) throw new Error('Não reabra as inscrições com quedas homologadas.');
+  run("UPDATE tournaments SET announcement_channel=?,announcement_message=?,status='open' WHERE id=?",channelId,messageId,id);
+}
+function registration(id) { return row("SELECT * FROM registrations WHERE id=?",id); }
+function activeRegistration(tid,userId) {
+  return row("SELECT * FROM registrations WHERE tournament_id=? AND captain_discord_id=? AND status IN ('pending','confirmed') ORDER BY id DESC LIMIT 1",tid,userId);
+}
+function registrations(tid,onlyConfirmed=false) {
+  const records=all(`SELECT * FROM registrations WHERE tournament_id=? ${onlyConfirmed?"AND status='confirmed'":""} ORDER BY CASE status WHEN 'confirmed' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,id`,tid);
+  return records.map(record=>({...record,players:all("SELECT game_name,role FROM players WHERE registration_id=? ORDER BY id",record.id)}));
+}
+function counts(tid) {
+  const numbers={pending:0,confirmed:0,expired:0,review:0,refunded:0,cancelled:0};
+  for(const r of all("SELECT status,COUNT(*) n FROM registrations WHERE tournament_id=? GROUP BY status",tid)) numbers[r.status]=r.n;
+  return numbers;
+}
+function expirePending(now=Date.now()) {
+  run("UPDATE registrations SET status='expired' WHERE status='pending' AND expires_at < ?",now);
+}
+function register(data) {
+  return tx(()=>{
+    expirePending();
+    const t=tournament(data.tournamentId);
+    if(!t || t.status!=="open") throw new Error("Inscrições fechadas ou campeonato indisponível.");
+    const old=activeRegistration(t.id,data.discordId);
+    if(old) return {registration:old,tournament:t,already:true};
+    const n=row("SELECT COUNT(*) n FROM registrations WHERE tournament_id=? AND status IN ('pending','confirmed')",t.id).n;
+    if(n>=t.capacity) throw new Error("Vagas esgotadas, incluindo reservas de pagamento.");
+    const teamName=cleanName(data.teamName,48);
+    const exists=row("SELECT id FROM registrations WHERE tournament_id=? AND team_name=? COLLATE NOCASE AND status IN ('pending','confirmed')",t.id,teamName);
+    if(exists) throw new Error("Já existe uma equipe inscrita com esse nome.");
+    const captain=cleanName(data.captain,40);
+    const guildId=data.esportsGuildId==null?null:Number(data.esportsGuildId);
+    if(guildId!==null) {
+      if(!Number.isSafeInteger(guildId)||guildId<1||
+        !row("SELECT 1 FROM esports_guild_members WHERE guild_id=? AND discord_id=?",guildId,String(data.discordId)))
+        throw new Error("Você não pertence à guilda selecionada.");
+      const selectedGuild=row("SELECT game_id FROM esports_guilds WHERE id=?",guildId);
+      if(!selectedGuild || selectedGuild.game_id!==t.game_id)
+        throw new Error("A guilda escolhida pertence a outro jogo.");
+    }
+    const players=parseRoster(data.players,t.players_per_team,captain);
+    if(t.mode==="solo" && players.length!==1) throw new Error("Evento solo aceita apenas um jogador.");
+    // Aceitamos escalações incompletas apenas se o dono informou explicitamente os jogadores disponíveis.
+    const expires=t.fee_cents ? Date.now()+25*60*1000 : null;
+    const status=t.fee_cents?"pending":"confirmed";
+    const inserted=run(`INSERT INTO registrations(tournament_id,captain_discord_id,captain_name,team_name,status,expires_at,esports_guild_id)
+      VALUES(?,?,?,?,?,?,?)`,t.id,data.discordId,captain,teamName,status,expires,guildId);
+    const id=Number(inserted.lastInsertRowid);
+    for(let i=0;i<players.length;i++) run("INSERT INTO players(registration_id,game_name,role,discord_id) VALUES(?,?,?,?)",id,players[i],i===0?"capitão":"jogador",i===0?String(data.discordId):null);
+    audit("registration.created",id,data.discordId,status);
+    return {registration:registration(id),tournament:t,already:false};
+  });
+}
+function checkoutSaved(id,preferenceId,url) {
+  run("UPDATE registrations SET checkout_id=?,checkout_url=? WHERE id=? AND status='pending'",preferenceId,url,id);
+}
+function cancelFreeRegistration(id,discordId) {
+  return tx(()=>{
+    id=Number(id);
+    if(!Number.isSafeInteger(id)||id<1) throw new Error("Inscrição inválida.");
+    const r=registration(id);
+    if(!r||r.captain_discord_id!==String(discordId)) throw new Error("Inscrição não encontrada para sua conta.");
+    const t=tournament(r.tournament_id);
+    if(!t||t.fee_cents!==0||r.payment_id||r.status!=="confirmed")
+      throw new Error("Somente inscrições gratuitas e ativas podem ser canceladas pelo site.");
+    if(t.status!=="open"||Date.parse(t.starts_at)<=Date.now())
+      throw new Error("Cancelamento não disponível após início ou encerramento das inscrições.");
+    if(row("SELECT 1 FROM matches WHERE registration_id=? LIMIT 1",id))
+      throw new Error("Inscrição com resultados registrados não pode ser cancelada.");
+    if(row("SELECT 1 FROM official_rounds WHERE tournament_id=? LIMIT 1",t.id))
+      throw new Error("Resultados homologados: solicite à organização.");
+    run("UPDATE registrations SET status='cancelled' WHERE id=? AND status='confirmed' AND payment_id IS NULL",id);
+    audit("registration.cancelled.free",id,discordId,"Cancelamento pelo capitão autenticado no site.");
+    return registration(id);
+  });
+}
+function cancelUnpaid(id,actor="system") {
+  const reg=registration(id);
+  if(!reg || reg.status!=="pending") return false;
+  run("UPDATE registrations SET status='cancelled' WHERE id=? AND status='pending'",id);
+  audit("registration.cancelled",id,actor,"Sem pagamento confirmado; validar eventuais pagamentos tardios");
+  return true;
+}
+function roundsForTournament(tid) {
+  const t=tournament(tid);
+  if(!t) throw new Error('Campeonato não encontrado.');
+  const stored=new Map(all('SELECT * FROM round_settings WHERE tournament_id=?',tid).map(r=>[r.round_no,r]));
+  return Array.from({length:t.rounds},(_,i)=>stored.get(i+1)||{tournament_id:tid,round_no:i+1,label:`Queda ${i+1}`,map_name:'Livre',status:'scheduled',scheduled_at:null});
+}
+function editRound(tid,round,data,actor) {
+  return tx(()=>{
+    const t=tournament(tid);
+    if(!t||t.status==='cancelled') throw new Error('Campeonato indisponível.');
+    round=integer(round,'Número da queda',1,t.rounds);
+    checkEditable(tid,round);
+    const label=cleanName(data.label,50),mapName=cleanName(data.mapName||'Livre',50);
+    const status=String(data.status||'scheduled');
+    if(!['scheduled','live','finished'].includes(status)) throw new Error('Estado da partida inválido.');
+    const scheduledAt=String(data.scheduledAt||'').trim();
+    if(scheduledAt) {
+      const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(scheduledAt);
+      if(!m) throw new Error('Data da queda inválida: informe data e horário.');
+      const d=new Date(scheduledAt+':00-03:00');
+      if(!Number.isFinite(d.getTime()) || new Date(d.getTime()-3*3600000).toISOString().slice(0,16)!==scheduledAt)
+        throw new Error('Data e horário da partida inválidos.');
+    }
+    run(`INSERT INTO round_settings(tournament_id,round_no,label,map_name,status,scheduled_at) VALUES(?,?,?,?,?,?)
+      ON CONFLICT(tournament_id,round_no) DO UPDATE SET label=excluded.label,map_name=excluded.map_name,
+      status=excluded.status,scheduled_at=excluded.scheduled_at,updated_at=CURRENT_TIMESTAMP`,tid,round,label,mapName,status,scheduledAt||null);
+    audit('round.edited',tid,actor,JSON.stringify({round,label,mapName,status,scheduledAt}));
+    return row('SELECT * FROM round_settings WHERE tournament_id=? AND round_no=?',tid,round);
+  });
+}
+function placementPoints(place) {return DEFAULT_PLACEMENT[place]||0;}
+function rules(tid) { const t=tournament(tid); if(!t) throw new Error("Campeonato não encontrado."); return scoringRules(t); }
+function recompute(tid) {
+  const t=tournament(tid);
+  for(const m of all("SELECT * FROM matches WHERE tournament_id=?",tid)) {
+    const score=computeScore(t,{...m,manualScore:m.manual_score}).score;
+    run("UPDATE matches SET score=? WHERE id=?",score,m.id);
+  }
+}
+function editScoring(tid,data,actor) {
+  return tx(()=>{
+    const t=tournament(tid);
+    if(!t||t.status==="cancelled") throw new Error("Campeonato indisponível.");
+    checkEditable(tid);
+    if(officialState(tid).rounds.length) throw new Error("Reabra todas as quedas homologadas antes de alterar as regras de pontuação.");
+    const killPoints=integer(data.killPoints,"Pontos por kill",0,100);
+    const deathPenalty=integer(data.deathPenalty,"Penalidade por morte",0,100);
+    const placements=parsePlacement(data.placements);
+    run("UPDATE tournaments SET kills_multiplier=?,death_penalty=?,scoring_rules=? WHERE id=?",killPoints,deathPenalty,JSON.stringify(placements),tid);
+    recompute(tid);
+    audit("scoring.rules",tid,actor,JSON.stringify({killPoints,deathPenalty,placements}));
+    return tournament(tid);
+  });
+}
+function result(tid,rid,round,placement,kills,actor,deaths=0,bonus=0,manualScore=null,note="") {
+  return tx(()=>{
+    const t=tournament(tid),r=registration(rid);
+    if(!t||!r||r.tournament_id!==tid||r.status!=="confirmed"||t.status==="cancelled") throw new Error("Equipe não confirmada ou campeonato indisponível.");
+    round=integer(round,"Queda",1,t.rounds);
+    checkEditable(tid,round);
+    placement=integer(placement,"Colocação",1,t.capacity);
+    kills=integer(kills,"Kills",0,999);
+    deaths=integer(deaths,"Mortes",0,999);
+    bonus=integer(bonus,"Bônus/ajuste",-1000,1000);
+    if(manualScore==="") manualScore=null;
+    if(manualScore!==null) manualScore=integer(manualScore,"Pontuação manual",-10000,100000);
+    note=String(note||"").trim();
+    if(note.length>300) throw new Error("Justificativa longa demais.");
+    if(manualScore!==null&&note.length<6) throw new Error("Informe justificativa com pelo menos 6 caracteres ao alterar a pontuação manual.");
+    const taken=row("SELECT registration_id FROM matches WHERE tournament_id=? AND round_no=? AND placement=? AND registration_id<>?",tid,round,placement,rid);
+    if(taken) throw new Error(`A colocação #${placement} da queda ${round} já foi atribuída a outra equipe.`);
+    const {score}=computeScore(t,{placement,kills,deaths,bonus,manualScore});
+    run(`INSERT INTO matches(tournament_id,registration_id,round_no,placement,kills,deaths,bonus,manual_score,note,stats_source,score)
+      VALUES(?,?,?,?,?,?,?,?,?,'team',?) ON CONFLICT(tournament_id,registration_id,round_no)
+      DO UPDATE SET placement=excluded.placement,kills=excluded.kills,deaths=excluded.deaths,bonus=excluded.bonus,
+        manual_score=excluded.manual_score,note=excluded.note,stats_source='team',score=excluded.score`,
+      tid,rid,round,placement,kills,deaths,bonus,manualScore,note,score);
+    const m=match(tid,rid,round);
+    run("DELETE FROM player_match_stats WHERE match_id=?",m.id);
+    audit("result.upsert",rid,actor,JSON.stringify({round,placement,kills,deaths,bonus,manualScore,score,note}));
+    return {score};
+  });
+}
+function match(tid,rid,round) {return row("SELECT * FROM matches WHERE tournament_id=? AND registration_id=? AND round_no=?",tid,rid,round);}
+function matchResults(tid) {
+  return all(`SELECT m.*,r.team_name,r.captain_name FROM matches m JOIN registrations r ON r.id=m.registration_id
+    WHERE m.tournament_id=? ORDER BY m.round_no,m.placement,m.registration_id`,tid);
+}
+function deleteResult(tid,rid,round,actor) {
+  return tx(()=>{
+    const t=tournament(tid),m=match(tid,rid,round);
+    if(!t||t.status==="cancelled"||!m) throw new Error("Resultado indisponível.");
+    checkEditable(tid,round);
+    run("DELETE FROM player_match_stats WHERE match_id=?",m.id);
+    run("DELETE FROM matches WHERE id=?",m.id);
+    audit("result.deleted",rid,actor,JSON.stringify({round,previous:m}));
+    return true;
+  });
+}
+function playersForRegistration(rid) {return all("SELECT id,game_name,role FROM players WHERE registration_id=? ORDER BY id",rid);}
+function playerResults(tid) {
+  return all(`SELECT p.id player_id,p.game_name,r.team_name,r.id registration_id,
+    COUNT(ps.id) games, COALESCE(SUM(ps.kills),0) kills, COALESCE(SUM(ps.deaths),0) deaths
+    FROM players p JOIN registrations r ON r.id=p.registration_id
+    LEFT JOIN player_match_stats ps ON ps.player_id=p.id
+    WHERE r.tournament_id=? AND r.status='confirmed'
+    GROUP BY p.id ORDER BY kills DESC, deaths ASC, p.game_name COLLATE NOCASE ASC`,tid);
+}
+function playerRoundStats(tid,rid,round) {
+  const m=match(tid,rid,round);if(!m) return [];
+  return all(`SELECT p.id player_id,p.game_name,COALESCE(ps.kills,0) kills,COALESCE(ps.deaths,0) deaths
+    FROM players p LEFT JOIN player_match_stats ps ON ps.player_id=p.id AND ps.match_id=?
+    WHERE p.registration_id=? ORDER BY p.id`,m.id,rid);
+}
+function setPlayerResult(tid,rid,round,playerId,kills,deaths,actor,replaceTeam=false) {
+  return tx(()=>{
+    const t=tournament(tid),m=match(tid,rid,round);
+    if(!t||!m||t.status==='cancelled') throw new Error('Registre a queda da equipe antes dos resultados individuais.');
+    checkEditable(tid,round);
+    const player=row('SELECT * FROM players WHERE id=? AND registration_id=?',playerId,rid);
+    if(!player) throw new Error('Jogador não pertence a esta equipe.');
+    kills=integer(kills,'Kills do jogador',0,999);
+    deaths=integer(deaths,'Mortes do jogador',0,999);
+    if(m.stats_source!=='players'&&(m.kills||m.deaths)&&!replaceTeam)
+      throw new Error('Marque a confirmação para substituir os kills e mortes lançados manualmente pelo somatório dos jogadores.');
+    run(`INSERT INTO player_match_stats(match_id,player_id,kills,deaths) VALUES(?,?,?,?)
+      ON CONFLICT(match_id,player_id) DO UPDATE SET kills=excluded.kills,deaths=excluded.deaths`,m.id,playerId,kills,deaths);
+    const sums=row('SELECT COALESCE(SUM(kills),0) kills,COALESCE(SUM(deaths),0) deaths FROM player_match_stats WHERE match_id=?',m.id);
+    const score=computeScore(t,{...m,kills:sums.kills,deaths:sums.deaths,manualScore:m.manual_score}).score;
+    run("UPDATE matches SET kills=?,deaths=?,score=?,stats_source='players' WHERE id=?",sums.kills,sums.deaths,score,m.id);
+    audit('player.result',rid,actor,JSON.stringify({round,playerId,kills,deaths,totalKills:sums.kills,totalDeaths:sums.deaths}));
+    return {score,kills:sums.kills,deaths:sums.deaths};
+  });
+}
+function standings(tid) {
+  return all(`SELECT r.id registration_id,r.team_name,r.captain_name,
+    COUNT(m.id) rounds_played,COALESCE(SUM(m.kills),0) kills,COALESCE(SUM(m.deaths),0) deaths,
+    COALESCE(SUM(m.score),0) points,COALESCE(SUM(CASE WHEN m.placement=1 THEN 1 ELSE 0 END),0) wins,
+    MIN(m.placement) best_placement,
+    ROUND(AVG(m.placement),2) average_placement,
+    COALESCE(SUM(m.bonus),0) bonuses
+    FROM registrations r LEFT JOIN matches m ON m.registration_id=r.id
+    WHERE r.tournament_id=? AND r.status='confirmed'
+    GROUP BY r.id ORDER BY points DESC,wins DESC,kills DESC,deaths ASC,r.created_at ASC`,tid);
+}
+function roundReport(tid,round) {
+  const t=tournament(tid);
+  if(!t) throw new Error('Campeonato não encontrado.');
+  round=integer(round,'Queda',1,t.rounds);
+  const meta=roundsForTournament(tid)[round-1];
+  const publication=row('SELECT published_at,published_by FROM official_rounds WHERE tournament_id=? AND round_no=?',tid,round);
+  const rows=all(`SELECT m.registration_id,r.team_name,r.captain_name,m.placement,m.kills,m.deaths,
+      m.bonus,m.score AS points,m.stats_source
+    FROM matches m JOIN registrations r ON r.id=m.registration_id
+    WHERE m.tournament_id=? AND m.round_no=? AND r.status='confirmed'
+    ORDER BY m.score DESC,m.placement ASC,m.kills DESC,m.deaths ASC,r.id ASC`,tid,round);
+  const topPlayer=row(`SELECT p.game_name,r.team_name,ps.kills,ps.deaths FROM player_match_stats ps
+    JOIN matches m ON m.id=ps.match_id JOIN players p ON p.id=ps.player_id
+    JOIN registrations r ON r.id=m.registration_id
+    WHERE m.tournament_id=? AND m.round_no=? AND r.status='confirmed'
+    ORDER BY ps.kills DESC,ps.deaths ASC,p.game_name COLLATE NOCASE ASC LIMIT 1`,tid,round);
+  return {tournament:t,meta,publication,rows,topPlayer,round,
+    playerStatsComplete:rows.length>0&&rows.every(r=>r.stats_source==='players')};
+}
+function finalReport(tid) {
+  const t=tournament(tid);
+  if(!t) throw new Error('Campeonato não encontrado.');
+  const publication=row('SELECT published_at,published_by FROM official_tournaments WHERE tournament_id=?',tid);
+  const tracked=playerResults(tid).filter(p=>p.games>0);
+  return {tournament:t,publication,rows:standings(tid),topPlayer:tracked[0]||null,
+    playerStatsComplete:matchResults(tid).length>0&&matchResults(tid).every(m=>m.stats_source==='players')};
+}
+function publishRound(tid,round,actor) {
+  return tx(()=>{
+    const report=roundReport(tid,round);
+    if(report.tournament.status!=='closed') throw new Error('Feche as inscrições antes de homologar resultados.');
+    if(counts(tid).pending) throw new Error('Resolva as reservas de pagamento pendentes antes de homologar.');
+    checkEditable(tid);
+    if(report.publication) throw new Error('Queda já homologada.');
+    if(report.meta.status!=='finished') throw new Error('Marque a partida como Encerrada antes de homologar.');
+    if(report.rows.length<2) throw new Error('Registre o resultado de ao menos duas equipes antes de homologar a queda.');
+    run('INSERT INTO official_rounds(tournament_id,round_no,published_by) VALUES(?,?,?)',tid,report.round,String(actor));
+    audit('official.round.published',tid,actor,JSON.stringify({round:report.round,teams:report.rows.length,winner:report.rows[0].team_name}));
+    return roundReport(tid,round);
+  });
+}
+function reopenRound(tid,round,actor) {
+  return tx(()=>{
+    const t=tournament(tid);
+    if(!t) throw new Error('Campeonato não encontrado.');
+    round=integer(round,'Queda',1,t.rounds);
+    checkEditable(tid);
+    if(!row('SELECT 1 FROM official_rounds WHERE tournament_id=? AND round_no=?',tid,round))
+      throw new Error('Queda ainda não homologada.');
+    run('DELETE FROM official_rounds WHERE tournament_id=? AND round_no=?',tid,round);
+    audit('official.round.reopened',tid,actor,String(round));
+    return roundReport(tid,round);
+  });
+}
+function publishFinal(tid,actor) {
+  return tx(()=>{
+    const report=finalReport(tid),t=report.tournament;
+    if(t.status!=='closed') throw new Error('Feche as inscrições antes de homologar a final.');
+    if(report.publication) throw new Error('Final já homologada.');
+    if(report.rows.filter(r=>r.rounds_played>0).length<2) throw new Error('Registre os resultados de pelo menos duas equipes.');
+    const rounds=roundsForTournament(tid);
+    for(const r of rounds) {
+      if(r.status!=='finished' || !row('SELECT 1 FROM official_rounds WHERE tournament_id=? AND round_no=?',tid,r.round_no))
+        throw new Error('Todas as quedas devem estar encerradas e homologadas antes da final. Verifique a queda '+r.round_no+'.');
+    }
+    run('INSERT INTO official_tournaments(tournament_id,published_by) VALUES(?,?)',tid,String(actor));
+    audit('official.final.published',tid,actor,JSON.stringify({winner:report.rows[0].team_name}));
+    return finalReport(tid);
+  });
+}
+function reopenFinal(tid,actor) {
+  return tx(()=>{
+    if(!row('SELECT 1 FROM official_tournaments WHERE tournament_id=?',tid)) throw new Error('Final ainda não homologada.');
+    run('DELETE FROM official_tournaments WHERE tournament_id=?',tid);
+    audit('official.final.reopened',tid,actor,'Ranking retorna a provisório; quedas permanecem homologadas.');
+    return finalReport(tid);
+  });
+}
+function scoreCsv(tid) {
+  const esc=x=>'"'+String(x??'').replace(/^[=+\-@	]/,"'").replace(/"/g,'""')+'"';
+  const values=[['Queda','Equipe','Colocação','Kills','Mortes','Bônus','Pontos','Pontuação manual','Justificativa']];
+  for(const m of matchResults(tid)) values.push([m.round_no,m.team_name,m.placement,m.kills,m.deaths,m.bonus,m.score,m.manual_score??'',m.note]);
+  return '\ufeff'+values.map(r=>r.map(esc).join(';')).join('\r\n');
+}
+function standingsCsv(tid) {
+  const esc=x=>'"'+String(x??'').replace(/^[=+\-@	]/,"'").replace(/"/g,'""')+'"';
+  const values=[['Posição','Equipe','Partidas','Vitórias','Kills','Mortes','Pontos','Melhor colocação']];
+  standings(tid).forEach((r,i)=>values.push([i+1,r.team_name,r.rounds_played,r.wins,r.kills,r.deaths,r.points,r.best_placement??'']));
+  return '\ufeff'+values.map(r=>r.map(esc).join(';')).join('\r\n');
+}
+function sales(tid) {
+  const r=row(`SELECT COUNT(*) paid_count,COALESCE(SUM(t.fee_cents),0) revenue FROM registrations r
+    JOIN tournaments t ON t.id=r.tournament_id
+    WHERE r.tournament_id=? AND r.status='confirmed' AND r.payment_id IS NOT NULL`,tid);
+  return {paid:r.paid_count,revenue:r.revenue};
+}
+function moneyCents(value) {
+  const cents=Math.round(Number(value)*100);
+  return Number.isSafeInteger(cents)?cents:null;
+}
+function logPayment(event) {
+  run(`INSERT INTO payment_events(payment_id,registration_id,resource_type,resource_id,status,status_detail,gross_cents,fee_cents,net_cents,reconciliation_status)
+    VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(payment_id) DO UPDATE SET
+    registration_id=excluded.registration_id,resource_type=excluded.resource_type,resource_id=excluded.resource_id,
+    status=excluded.status,status_detail=excluded.status_detail,gross_cents=excluded.gross_cents,
+    fee_cents=CASE WHEN excluded.fee_cents=0 THEN payment_events.fee_cents ELSE excluded.fee_cents END,
+    net_cents=COALESCE(excluded.net_cents,payment_events.net_cents),
+    reconciliation_status=excluded.reconciliation_status,last_seen_at=CURRENT_TIMESTAMP`,
+    event.paymentId,event.registrationId,event.resourceType,event.resourceId,event.status,event.statusDetail,event.grossCents,
+    event.feeCents,event.netCents,event.reconciliationStatus);
+}
+function markPaymentReview(r,t,paymentId,reason,metadata={}) {
+  if(["pending","expired","review"].includes(r.status)) run("UPDATE registrations SET status='review' WHERE id=?",r.id);
+  audit("payment.review",r.id,paymentId,JSON.stringify({reason,...metadata}));
+  return {kind:"review",reason,registration:registration(r.id),tournament:t};
+}
+function applyVerifiedPayment(payment,{resourceType="payment",resourceId=null}={}) {
+  const match=/^wc-reg-(\d+)$/.exec(String(payment.external_reference||""));
+  if(!match) return {kind:"ignored",reason:"unknown-reference"};
+  return tx(()=>{
+    const r=registration(Number(match[1]));
+    if(!r) return {kind:"review",reason:"unknown-registration"};
+    const t=tournament(r.tournament_id);
+    const paymentId=String(payment.id||"").trim();
+    const cents=moneyCents(payment.transaction_amount);
+    if(!/^[A-Za-z0-9_-]{1,96}$/.test(paymentId)) return markPaymentReview(r,t,paymentId,"bad-payment-id");
+    const previousPayment=row("SELECT status FROM payment_events WHERE payment_id=?",paymentId);
+    if(previousPayment&&["refunded","charged_back"].includes(previousPayment.status)&&
+        !["refunded","charged_back"].includes(payment.status)) {
+      return markPaymentReview(r,t,paymentId,"stale-after-reversal");
+    }
+    const feeCents=(Array.isArray(payment.fee_details)?payment.fee_details:[]).reduce((sum,fee)=>sum+(moneyCents(fee.amount)||0),0);
+    const netCents=moneyCents(payment.transaction_details?.net_received_amount);
+    const receiverId=String(payment.collector_id??payment.collector?.id??payment.user_id??"");
+    const expectedLive=config.mpCredentialMode==="production";
+    const receiverMismatch=Boolean(config.mpCollectorId)&&receiverId!==config.mpCollectorId;
+    const financialMismatch=!Number.isSafeInteger(cents)||cents!==t.fee_cents||payment.currency_id!=="BRL"||payment.live_mode!==expectedLive;
+    const baseEvent={paymentId,registrationId:r.id,resourceType,resourceId:String(resourceId||paymentId),
+      status:String(payment.status||"unknown"),statusDetail:String(payment.status_detail||""),grossCents:cents,
+      feeCents,netCents,reconciliationStatus:receiverMismatch||financialMismatch?"review":"verified"};
+    logPayment(baseEvent);
+    if(receiverMismatch) return markPaymentReview(r,t,paymentId,"receiver-mismatch",{receiverId});
+    if(financialMismatch) return markPaymentReview(r,t,paymentId,"amount-currency-or-mode",{cents,currency:payment.currency_id,live:payment.live_mode});
+    if(payment.status==="approved") {
+      if(r.status==="confirmed"&&r.payment_id===paymentId) return {kind:"unchanged",registration:r,tournament:t};
+      if(r.status!=="pending"||t.status==="cancelled"||(r.expires_at&&Date.now()>r.expires_at)||
+          (r.payment_id&&r.payment_id!==paymentId)) {
+        return markPaymentReview(r,t,paymentId,"late-or-duplicate");
+      }
+      run("UPDATE registrations SET status='confirmed',payment_id=? WHERE id=?",paymentId,r.id);
+      audit("payment.approved",r.id,paymentId,"Confirmado pela API");
+      return {kind:"confirmed",registration:registration(r.id),tournament:t};
+    }
+    if(["refunded","charged_back"].includes(payment.status)&&r.payment_id===paymentId&&r.status==="confirmed") {
+      run("UPDATE registrations SET status='refunded' WHERE id=?",r.id);
+      if(officialState(t.id).published || officialState(t.id).rounds.length) {
+        run('DELETE FROM official_tournaments WHERE tournament_id=?',t.id);
+        run('DELETE FROM official_rounds WHERE tournament_id=?',t.id);
+        audit('official.invalidate',t.id,'system','Estorno removeu a elegibilidade de equipe já publicada');
+      }
+      audit("payment.reversed",r.id,paymentId,payment.status);
+      return {kind:"reversed",registration:registration(r.id),tournament:t};
+    }
+    if(payment.status==="cancelled" && r.status==="pending") {
+      run("UPDATE registrations SET status='expired' WHERE id=?",r.id);
+      return {kind:"expired",registration:registration(r.id),tournament:t};
+    }
+    return {kind:"unchanged",registration:r,tournament:t};
+  });
+}
+function applyVerifiedOrder(order) {
+  const payment=Array.isArray(order?.transactions?.payments)?order.transactions.payments[0]:null;
+  if(!payment) return {kind:"review",reason:"order-without-payment"};
+  const orderStatus=String(order.status||"");
+  const status=orderStatus==="processed"&&["accredited","approved","processed",""]
+    .includes(String(order.status_detail||payment.status_detail||""))?"approved":
+    ["refunded","charged_back","cancelled"].includes(orderStatus)?orderStatus:String(payment.status||orderStatus||"unknown");
+  return applyVerifiedPayment({
+    id:payment.id||order.id,external_reference:order.external_reference,status,
+    status_detail:order.status_detail||payment.status_detail,currency_id:order.currency_id,
+    transaction_amount:payment.paid_amount??payment.amount??order.total_paid_amount??order.total_amount,
+    live_mode:order.live_mode,collector_id:order.user_id,fee_details:payment.fee_details,
+    transaction_details:payment.transaction_details
+  },{resourceType:"order",resourceId:order.id});
+}
+function financialEvents(tid) {
+  return all(`SELECT p.*,r.team_name,r.status registration_status FROM payment_events p
+    JOIN registrations r ON r.id=p.registration_id WHERE r.tournament_id=? ORDER BY p.last_seen_at DESC,p.payment_id DESC`,tid);
+}
+function financialSummary(tid) {
+  const c=counts(tid),events=financialEvents(tid);
+  const realized=events.filter(event=>event.reconciliation_status==="verified"&&
+    ["approved","refunded","charged_back"].includes(event.status));
+  return {
+    registrations:Object.values(c).reduce((sum,value)=>sum+Number(value||0),0),
+    confirmed:c.confirmed,pending:c.pending,review:c.review,
+    grossCents:realized.reduce((sum,event)=>sum+Number(event.gross_cents||0),0),
+    refundCents:realized.filter(event=>["refunded","charged_back"].includes(event.status)).reduce((sum,event)=>sum+Number(event.gross_cents||0),0),
+    feeCents:realized.reduce((sum,event)=>sum+Number(event.fee_cents||0),0),
+    netCents:realized.filter(event=>event.status==="approved").reduce((sum,event)=>sum+Number((event.net_cents??(event.gross_cents-event.fee_cents))||0),0)
+  };
+}
+function financialCsv(tid) {
+  const cell=value=>{
+    let text=String(value??"").replace(/[\r\n]+/g," ");
+    if(/^[=+\-@\t]/.test(text)) text="'"+text;
+    return text.includes(";")||text.includes('"')?'"'+text.replace(/"/g,'""')+'"':text;
+  };
+  const amount=cents=>(Number(cents||0)/100).toFixed(2).replace(".",",");
+  const rows=[["Pagamento ID","Recurso","Status","Bruto","Taxas","Líquido","Conciliação","Inscrição","Equipe","Atualizado em"]];
+  for(const event of financialEvents(tid)) rows.push([event.payment_id,event.resource_type,event.status,amount(event.gross_cents),amount(event.fee_cents),
+    amount(event.status==="approved"?(event.net_cents??event.gross_cents-event.fee_cents):0),event.reconciliation_status,event.registration_id,event.team_name,event.last_seen_at]);
+  return "\ufeff"+rows.map(columns=>columns.map(cell).join(";")).join("\r\n");
+}
+function csvRows(tid) {
+  const header=["ID inscrição","Time","Capitão","Discord ID","Jogadores","Status","Pagamento ID","Criado em"];
+  const escape=value=>{
+    let s=String(value==null?"":value).replace(/[\r\n]+/g," ");
+    if(/^[=+\-@\t]/.test(s)) s="'"+s; // Previne fórmulas em planilhas.
+    return '"'+s.replace(/"/g,'""')+'"';
+  };
+  const records=registrations(tid).map(r=>[r.id,r.team_name,r.captain_name,r.captain_discord_id,
+    r.players.map(p=>p.game_name).join(" / "),r.status,r.payment_id||"",r.created_at]);
+  return "\ufeff"+[header,...records].map(row=>row.map(escape).join(";")).join("\r\n");
+}
+module.exports={db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+  registration,activeRegistration,registrations,counts,expirePending,register,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
+  webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
+  placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,
+  playerResults,playersForRegistration,playerRoundStats,setPlayerResult,scoreCsv,standingsCsv,roundsForTournament,editRound};

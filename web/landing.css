@@ -1,0 +1,224 @@
+/* BLACK HOLE ESPORTS — immersive editorial homepage and three game worlds.
+   Original CSS art, no third-party imagery or external animation libraries. */
+body:has(.bh-home),body:has(.bh-gamepage){--accent:#bd8bff;--accent2:#d6b3ff;--bg:#090711;--panel:#171120;--line:#34263f;background:#0b0911}
+body:has(.bh-home) .topbar,body:has(.bh-gamepage) .topbar{background:#0b0913e8;border-color:#5a456044}
+body:has(.bh-home) .mark,body:has(.bh-gamepage) .mark{color:#b78afb}
+body:has(.bh-home) .container,body:has(.bh-gamepage) .container{max-width:1320px;padding-top:18px}
+body:has(.bh-home) footer,body:has(.bh-gamepage) footer{border-color:#342840}
+.bh-home,.bh-gamepage{color:#f5effe;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.bh-home a:hover,.bh-gamepage a:hover{color:#fff}
+.bh-home em,.bh-gamepage em{font-style:normal;color:#bf90ff}
+.bh-eyebrow{font-size:11px;letter-spacing:2.4px;color:#cda4ff;font-weight:800}
+.bh-reveal{transition:opacity .75s ease,transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:var(--delay,0ms)}
+.bh-motion-ready .bh-reveal:not(.bh-is-visible){opacity:0;transform:translate3d(0,32px,0)}
+.bh-btn,.bh-btn-ghost{display:inline-flex;justify-content:space-between;align-items:center;gap:18px;border-radius:10px;
+  padding:15px 19px;font-size:13px;font-weight:800;letter-spacing:.15px;white-space:nowrap;transition:transform .22s,box-shadow .22s}
+.bh-btn{background:linear-gradient(115deg,#e1beff,#a675ed);color:#160a24;box-shadow:0 16px 36px #4d236946}
+.bh-btn:hover{transform:translateY(-3px);box-shadow:0 18px 43px #8851d255;color:#160a24!important}
+.bh-btn-ghost{border:1px solid #7e658a70;color:#ddd0ef;background:#ffffff08}
+.bh-btn-ghost:hover{background:#ffffff12}
+.bh-inline-link{display:inline-flex;gap:14px;font-size:13px;font-weight:750;color:#e4c8ff;border-bottom:1px solid #8c66b5;padding:0 0 7px}
+.bh-home .bh-section{scroll-margin-top:80px;padding:92px 0 42px}
+.bh-section-caption{display:flex;gap:22px;align-items:center;margin:0 0 42px;font-size:10px;font-weight:800;letter-spacing:2.1px;color:#b2a4c3}
+.bh-section-caption span:first-child{color:#cd9fff}
+.bh-section-caption i{height:1px;flex:1;background:#b399c52c}
+.bh-hero{position:relative;min-height:660px;display:grid;grid-template-columns:1fr 1fr;align-items:center;isolation:isolate;
+  overflow:hidden;border:1px solid #75648e55;border-radius:26px;padding:64px 66px 73px;
+  background:radial-gradient(ellipse at 77% 44%,#2f1e44dd,transparent 49%),
+  linear-gradient(135deg,#120e1c 0%,#08070f 73%);box-shadow:0 22px 90px #0008}
+.bh-grid-overlay{position:absolute;inset:0;pointer-events:none;opacity:.32;
+  background-image:linear-gradient(#9f79ce13 1px,transparent 1px),linear-gradient(90deg,#9f79ce13 1px,transparent 1px);
+  background-size:73px 73px;mask-image:linear-gradient(90deg,transparent 4%,#000 72%)}
+.bh-hero-content{z-index:3;align-self:center}
+.bh-hero h1{font-size:clamp(60px,6vw,98px);line-height:1.02;margin:26px 0 27px;font-weight:900;letter-spacing:-.075em;max-width:710px}
+.bh-hero h1 em{background:linear-gradient(100deg,#fff0fe,#c196ff 75%,#9e6fe9);background-clip:text;-webkit-background-clip:text;color:transparent}
+.bh-hero-content p{max-width:415px;font-size:17px;line-height:1.8;color:#b8adca}
+.bh-hero-buttons{display:flex;flex-wrap:wrap;gap:13px;margin-top:32px}
+.bh-status-dot{display:inline-block;width:7px;height:7px;background:#d1a3ff;border-radius:50%;box-shadow:0 0 11px #c198ffb7;margin-right:10px}
+.bh-hero-base{position:absolute;bottom:32px;left:66px;right:66px;display:flex;justify-content:space-between;gap:16px;
+  border-top:1px solid #b995dc2b;padding-top:18px;font-size:9px;letter-spacing:2px;color:#9486a6}
+.bh-hero-base b{font-size:16px;color:#cba4ff}
+.bh-orbit-scene{position:relative;z-index:1;width:110%;aspect-ratio:1;display:grid;place-items:center;justify-self:center;max-width:580px}
+.bh-orbit{position:absolute;aspect-ratio:1;width:94%;border-radius:50%;border:1px solid #caa7fd16;
+  transform:rotateX(69deg) rotate(-12deg);animation:bh-ellipse 30s linear infinite}
+.bh-orbit.orbit-2{width:79%;border-color:#b89ce42c;animation-duration:47s;animation-direction:reverse}
+.bh-orbit.orbit-3{width:61%;border-color:#b89ce42a;animation-duration:26s}
+.bh-orbit-shadow{position:absolute;width:95%;aspect-ratio:1;border-radius:50%;transform:rotateX(70deg) rotate(-17deg);
+  background:conic-gradient(from 120deg,transparent,#ac70ee32,#d7b4ffdd,#a16fea6b,transparent,#b485ef91,#ece0ffce,transparent);
+  mask-image:radial-gradient(circle,transparent 0 27%,#000 34% 38%,transparent 49%);
+  filter:drop-shadow(0 0 22px #be83ff58);animation:bh-ellipse 19s linear infinite}
+.bh-eventhorizon{position:absolute;width:42%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 45% 38%,#030106 0 50%,#0b0513 73%,#542977b3 93%,#9662cf29);
+  box-shadow:0 0 0 1px #d9adff18,0 0 60px 20px #8d4fb550,inset 0 0 25px #050309;
+  animation:bh-core-pulse 7s ease-in-out infinite}
+.bh-orbit-caption{position:absolute;right:2%;top:24%;font-size:9px;letter-spacing:1.5px;color:#89779f}
+@keyframes bh-ellipse{to{transform:rotateX(69deg) rotate(348deg)}}
+@keyframes bh-core-pulse{50%{transform:scale(1.04);box-shadow:0 0 0 1px #d9adff23,0 0 73px 26px #8d4fb55c,inset 0 0 25px #050309}}
+.bh-marquee{overflow:hidden;margin:30px 0 8px;white-space:nowrap;border-top:1px solid #ffffff10;border-bottom:1px solid #ffffff10;padding:15px 0;color:#bd8ae9;font-size:11px;letter-spacing:4px;font-weight:800}
+.bh-marquee-track{display:flex;width:max-content;animation:bh-ticker 36s linear infinite}
+.bh-marquee span{padding-right:36px}
+@keyframes bh-ticker{to{transform:translateX(-50%)}}
+.bh-about-heading{display:grid;grid-template-columns:1fr .8fr;align-items:start;gap:60px}
+.bh-about h2,.bh-community h2,.bh-bridge h2,.bh-games-title h2{font-size:clamp(44px,5.3vw,78px);letter-spacing:-.065em;line-height:1.05;margin:0;font-weight:900}
+.bh-about-heading>div{padding-top:18px}
+.bh-about-heading p{color:#b5a8c6;line-height:1.85;margin:0 0 15px;font-size:16px}
+.bh-about-heading p strong{color:#f4eaff}
+.bh-about-heading .bh-inline-link{margin-top:19px}
+.bh-pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:58px}
+.bh-pillar{min-height:290px;border:1px solid #5c486b77;background:linear-gradient(140deg,#21182c,#100c18);border-radius:18px;padding:25px;
+  display:flex;flex-direction:column;transition:transform .3s,border-color .3s}
+.bh-pillar:hover{transform:translateY(-5px);border-color:#a975d4}
+.bh-pillar>span{font-size:11px;color:#bca0d5;letter-spacing:1px}
+.bh-pillar>strong{font-size:48px;margin:27px 0 18px;color:#c9a2fb;font-weight:450}
+.bh-pillar h3{font-size:18px;letter-spacing:1.4px;margin:0 0 8px}
+.bh-pillar p{color:#9f93b0;font-size:13px;line-height:1.8;margin:0}
+.bh-members-banner{position:relative;border:1px solid #77568e75;border-radius:23px;min-height:500px;overflow:hidden;padding:51px;
+  background:radial-gradient(ellipse 46% 85% at 94% 35%,#5a2d7560,transparent),
+    linear-gradient(120deg,#1b1428 0%,#100d19 67%,#1c112b);
+  box-shadow:0 22px 80px #0005}
+.bh-members-monogram{position:absolute;right:-70px;top:-160px;font-size:430px;font-weight:900;line-height:1;letter-spacing:-.13em;color:#d6afff0b;pointer-events:none}
+.bh-members-head{display:flex;align-items:center;justify-content:space-between;gap:20px;position:relative}
+.bh-members-head h2{font-size:clamp(33px,4.7vw,65px);margin:12px 0 0}
+.bh-members-counter{display:flex;flex-direction:column;text-align:right}
+.bh-members-counter strong{font-size:62px;font-weight:900;color:#c89aff}
+.bh-members-counter small{font-size:9px;letter-spacing:1.5px;color:#a99bbd}
+.bh-member-empty{margin-top:48px;max-width:580px}
+.bh-future-avatars{display:flex;padding-left:12px}
+.bh-future-avatars>span{width:70px;height:70px;display:grid;place-items:center;margin-left:-12px;border:2px solid #1d1527;
+  background:linear-gradient(135deg,#614477,#261938);border-radius:50%;color:#ddc9f5;font-size:13px;font-weight:800;box-shadow:0 5px 20px #0005}
+.bh-member-empty p{font-size:15px;color:#ae9fbe;line-height:1.7;margin:20px 0}
+.bh-members-list{display:flex;flex-wrap:wrap;gap:16px;margin-top:43px;position:relative}
+.bh-member{display:flex;flex:1 1 185px;max-width:260px;gap:12px;align-items:center;background:#160e24b0;border:1px solid #7c4d9970;
+  border-radius:14px;padding:12px}
+.bh-member img{width:57px;height:57px;border-radius:50%;object-fit:cover;border:2px solid #ba92e1}
+.bh-member span{min-width:0;display:flex;flex-direction:column;gap:4px}
+.bh-member small{font-size:9px;letter-spacing:1px;color:#a38db7}
+.bh-member strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-members-bottom{display:flex;justify-content:space-between;gap:20px;position:relative;border-top:1px solid #b993dd22;
+  margin-top:58px;padding-top:19px;font-size:10px;letter-spacing:1.4px;color:#b49bc5}
+.bh-members-bottom a{font-weight:800;color:#dcb6ff}
+.bh-bridge{text-align:center;padding:115px 0 75px!important;display:flex;align-items:center;flex-direction:column}
+.bh-bridge h2{margin:23px 0}
+.bh-bridge p{color:#b5a4c5;max-width:620px;line-height:1.9;font-size:17px}
+.bh-bridge-stats{display:flex;gap:70px;justify-content:center;margin-top:36px}
+.bh-bridge-stats span{display:flex;flex-direction:column;gap:2px;min-width:125px;text-align:center}
+.bh-bridge-stats strong{font-size:38px;color:#e1caff}
+.bh-bridge-stats small{color:#9285a3;font-size:11px}
+.bh-games-title{display:flex;align-items:end;justify-content:space-between;gap:30px;margin:0 0 32px}
+.bh-games-title h2{margin:16px 0 0}
+.bh-games-title>p{max-width:290px;color:#ad9fc0;line-height:1.75;font-size:15px}
+.bh-game-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.bh-game-card{position:relative;overflow:hidden;min-height:545px;display:flex;flex-direction:column;justify-content:space-between;
+  background:#17101e;border:1px solid #574268;border-radius:21px;transition:transform .3s,border-color .3s,box-shadow .3s}
+.bh-game-card:hover{transform:translateY(-8px);border-color:#b68ce6;box-shadow:0 20px 60px #0008}
+.bh-card-head{position:relative;z-index:2;display:flex;justify-content:space-between;padding:24px 27px;color:#d0badb;
+  font-weight:800;font-size:10px;letter-spacing:1.2px}
+.bh-card-head span:last-child{font-size:24px;line-height:1}
+.bh-card-copy{z-index:3;position:relative;margin-top:auto;padding:29px;background:linear-gradient(0deg,#130c1bec 0%,#110b1bbd 75%,transparent)}
+.bh-card-copy h3{font-size:clamp(30px,2.9vw,43px);font-weight:900;letter-spacing:-1.5px;margin:9px 0}
+.bh-card-copy p{color:#c3b4ca;font-size:13px;line-height:1.6;min-height:44px}
+.bh-kicker{font-size:10px;letter-spacing:1.5px;color:#dbbcff;font-weight:800}
+.bh-card-foot{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;margin-top:21px;padding-top:13px;border-top:1px solid #d4b0ff2f;color:#bfa7ce;font-size:10px}
+.bh-game-valorant{background:radial-gradient(circle at 60% 32%,#71243d88,transparent 60%),#1f0c17}
+.bh-game-fate-trigger{background:radial-gradient(circle at 50% 33%,#6f4b1c9c,transparent 64%),#19120b}
+.bh-game-superhero{background:radial-gradient(circle at 50% 30%,#44338c9c,transparent 65%),#131122}
+.bh-art{position:absolute;inset:45px 0 160px;display:grid;place-items:center;pointer-events:none;overflow:hidden}
+.bh-art:before{content:"";position:absolute;inset:0;opacity:.29;background-image:linear-gradient(#fff2 1px,transparent 1px),linear-gradient(90deg,#fff2 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle,#000,transparent 75%)}
+.bh-art-ring{position:absolute;width:68%;aspect-ratio:1;border-radius:50%;border:1px solid #e6bfff33;transform:rotateX(68deg) rotate(-26deg);animation:bh-ellipse 31s linear infinite}
+.bh-art-ring.two{width:87%;animation-duration:41s;animation-direction:reverse}
+.bh-art-core{width:40%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 29%,#ffc1ff55,transparent 46%),#0e0816;
+  box-shadow:0 0 40px 19px #b687ee44;animation:bh-core-pulse 7s ease-in-out infinite}
+.bh-art-shard{position:absolute;width:40%;height:5px;background:#e6b8ff88;transform:rotate(-35deg);filter:blur(2px)}
+.bh-art-shard.s1{left:7%;top:43%}.bh-art-shard.s2{right:3%;top:56%;transform:rotate(33deg)}
+.bh-art-cross{position:absolute;right:12%;top:19%;color:#a8a1b7;font-size:26px;font-weight:200}
+.bh-art-scan{position:absolute;bottom:13%;right:8%;font-size:9px;letter-spacing:1.5px;color:#c2afd1}
+.bh-art-valorant .bh-art-core{border-radius:13%;transform:rotate(45deg);box-shadow:0 0 40px 16px #ee426559;background:linear-gradient(140deg,#cc4b64,#3c111f)}
+.bh-art-valorant .bh-art-shard{background:#fe7685}
+.bh-art-valorant .bh-art-ring{border-color:#ee6a8a55}
+.bh-art-fate-trigger .bh-art-core{background:radial-gradient(circle at 35% 30%,#ffe0a7,#b66e1f 44%,#301709 77%);box-shadow:0 0 42px 20px #e5a34a50}
+.bh-art-fate-trigger .bh-art-shard{background:#ffca65}
+.bh-art-fate-trigger .bh-art-ring{border-color:#eabf7055}
+.bh-games-end{border-top:1px solid #bd99d53c;display:flex;justify-content:space-between;align-items:center;margin-top:35px;padding:18px 0;font-size:11px;font-weight:750;letter-spacing:2px;color:#a895ba}
+.bh-games-end span:last-child{color:#d3afff;font-size:25px}
+.bh-gamepage{padding-bottom:30px}
+.bh-breadcrumb{font-size:11px;letter-spacing:1px;color:#a88fba;display:flex;gap:12px;align-items:center;margin:18px 0 25px}
+.bh-game-hero{position:relative;min-height:405px;border:1px solid #624b7b;border-radius:23px;overflow:hidden;padding:56px;
+  background:radial-gradient(ellipse at 77% 30%,#4c2e6b8c,transparent 54%),#171020;
+  display:grid;align-items:center;grid-template-columns:1fr .8fr}
+.bh-game-hero>div:first-child{z-index:2}
+.bh-game-hero h1{font-size:clamp(44px,6vw,82px);font-weight:900;letter-spacing:-.065em;line-height:1}
+.bh-game-hero p{color:#c6b9d3;line-height:1.75;font-size:16px;margin:14px 0 25px;max-width:490px}
+.bh-game-hero .bh-art{position:relative;inset:auto;width:100%;height:320px;min-width:260px}
+.bh-gamepage.bh-game-valorant .bh-game-hero{background:radial-gradient(ellipse at 77% 30%,#6e294c80,transparent 60%),#1a0f18}
+.bh-gamepage.bh-game-fate-trigger .bh-game-hero{background:radial-gradient(ellipse at 77% 30%,#7e502e80,transparent 60%),#19130e}
+.bh-game-summary{display:flex;flex-wrap:wrap;gap:14px;margin:24px 0 65px}
+.bh-game-summary span{flex:1;display:flex;flex-direction:column;gap:5px;background:#1e172a;border:1px solid #4d3d5e;border-radius:13px;padding:20px;color:#a898bb;font-size:11px}
+.bh-game-summary b{font-size:32px;color:#e5cfff}
+.bh-game-list{scroll-margin-top:80px;margin:45px 0 65px}
+.bh-list-row{display:flex;align-items:center;gap:22px;border-bottom:1px solid #54416366;padding:19px 12px;transition:background .2s}
+.bh-list-row:hover{background:#35234655}
+.bh-list-row>div{flex:1;display:flex;flex-direction:column;gap:5px}
+.bh-list-row strong{font-size:16px;color:#faf6ff}
+.bh-list-row small{color:#ac9bbb;font-size:12px}
+.bh-list-state,.bh-tag{font-size:10px;letter-spacing:.7px;color:#dbc1f5;border:1px solid #7e5b996b;border-radius:7px;padding:8px 10px;min-width:98px;text-align:center}
+.bh-list-state{min-width:155px}
+.bh-no-results{border:1px dashed #806c9565;border-radius:14px;padding:30px;color:#d4c2df;display:flex;flex-direction:column;gap:9px}
+.bh-no-results small{color:#887a99}
+.bh-back{font-size:12px;letter-spacing:1px;color:#dbb1ff}
+.game-name-badge{color:#d9b0ff;font-weight:750}
+@media(max-width:1080px){.bh-hero{padding:46px 40px 70px;min-height:560px}.bh-hero-base{left:40px;right:40px}.bh-hero h1{font-size:clamp(50px,6vw,81px)}.bh-game-card{min-height:480px}}
+@media(max-width:760px){
+  .bh-hero{grid-template-columns:1fr;min-height:auto;padding:45px 29px 75px}
+  .bh-hero-content{position:relative;z-index:2}.bh-hero h1{font-size:clamp(52px,11vw,74px)}
+  .bh-hero-art{position:absolute;right:-20%;top:16%;width:70%;opacity:.5}
+  .bh-hero-content p{max-width:465px}.bh-hero-base{left:29px;right:29px;bottom:24px}
+  .bh-about-heading{grid-template-columns:1fr;gap:8px}.bh-pillars{grid-template-columns:1fr}
+  .bh-pillar{min-height:200px}.bh-members-banner{padding:29px}
+  .bh-game-grid{grid-template-columns:1fr}.bh-game-card{min-height:440px}
+  .bh-games-title{flex-direction:column;align-items:start}
+  .bh-game-hero{grid-template-columns:1fr;padding:36px 28px;min-height:360px}
+  .bh-game-hero .bh-art{position:absolute;right:-35%;top:-30px;width:75%;height:300px;opacity:.55}
+  .bh-game-hero>div:first-child{max-width:95%}
+}
+@media(max-width:500px){
+  .bh-hero h1{font-size:clamp(44px,12vw,58px)}.bh-hero-content p{font-size:14px}
+  .bh-home .bh-section{padding:66px 0 25px}.bh-about h2,.bh-community h2,.bh-bridge h2,.bh-games-title h2{font-size:clamp(35px,10vw,52px)}
+  .bh-hero-base{font-size:8px;letter-spacing:1px}.bh-hero-base span:last-child{display:none}
+  .bh-members-head{flex-direction:column;align-items:start}.bh-members-counter{align-items:start;text-align:left}
+  .bh-members-bottom{flex-direction:column}.bh-bridge-stats{gap:18px;flex-wrap:wrap}
+  .bh-bridge-stats span{min-width:80px}.bh-bridge-stats strong{font-size:28px}
+  .bh-hero-buttons{align-items:stretch}.bh-hero-buttons a{width:100%}
+  .bh-list-row{gap:9px;flex-wrap:wrap}.bh-list-state{min-width:auto}.bh-game-summary span{min-width:100px}
+}
+@media(prefers-reduced-motion:reduce){
+  .bh-reveal{opacity:1!important;transform:none!important;transition:none!important}
+  .bh-orbit,.bh-orbit-shadow,.bh-eventhorizon,.bh-art-ring,.bh-art-core,.bh-marquee-track{animation:none!important}
+}
+
+/* Narrow viewport hardening; motion and visual decoration never force horizontal overflow. */
+@media(max-width:760px){
+  .bh-home,.bh-gamepage,.bh-home *,.bh-gamepage *{min-width:0}
+  .bh-home .bh-hero{display:block;min-height:695px;padding:39px 24px 76px}
+  .bh-hero-content{position:relative;z-index:3;max-width:100%}
+  .bh-hero-content p{max-width:100%;overflow-wrap:anywhere}
+  .bh-hero h1{max-width:100%;font-size:clamp(42px,10.5vw,72px);letter-spacing:-.065em;overflow-wrap:normal}
+  .bh-hero-art{width:88%;max-width:440px;top:auto;right:-10%;bottom:17px;opacity:.35;z-index:0}
+  .bh-hero-base{z-index:4;left:24px;right:24px}
+  .bh-members-banner{max-width:100%;overflow:hidden}
+  .bh-bridge-stats{max-width:100%}
+  .bh-game-card,.bh-game-grid{max-width:100%}
+}
+@media(max-width:450px){
+  .bh-hero h1{font-size:clamp(39px,10.4vw,49px)}
+  .bh-home .bh-hero{min-height:670px}
+  .bh-hero-buttons a{max-width:100%}
+  .bh-games-title p,.bh-about-heading p{max-width:100%}
+  .bh-games-title h2{font-size:38px}
+}
+
+/* Animation timing lives in the trusted stylesheet, not in inline style attributes.
+   Keeps scroll reveals working under the default Content-Security-Policy. */
+.bh-pillars .bh-pillar:nth-child(2){--delay:100ms}
+.bh-pillars .bh-pillar:nth-child(3){--delay:200ms}
+.bh-game-grid .bh-game-card:nth-child(2){--delay:110ms}
+.bh-game-grid .bh-game-card:nth-child(3){--delay:220ms}

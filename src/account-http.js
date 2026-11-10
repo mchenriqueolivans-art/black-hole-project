@@ -1,0 +1,218 @@
+"use strict";
+// Rotas de conta/Discord OAuth: primeiro login cadastra, login futuro recupera.
+// Acessos persistentes no SQLite com cookie aleatorio cujo hash e salvo no banco.
+const crypto=require("node:crypto");
+const {URLSearchParams}=require("node:url");
+const {config}=require("./config");
+const community=require("./community");
+const social=require("../web/community");
+const store=require("./store");
+const siteRegistration=require("./site-registration");
+const games=require("./games");
+const API="https://discord.com/api/v10";
+const SESSION_COOKIE="winnerscup_session",STATE_COOKIE="winnerscup_oauth";
+const validId=x=>/^\d{16,22}$/.test(String(x||""));
+const htmlType="text/html; charset=utf-8";
+function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement}) {
+  const syncDiscordAnnouncement=tournamentId=>{
+    if(typeof refreshAnnouncement!=="function")return;
+    queueMicrotask(()=>Promise.resolve().then(()=>refreshAnnouncement(tournamentId))
+      .catch(error=>console.warn("[site registration announcement]",String(error?.message||"Erro").slice(0,160))));
+  };
+  const getSession=req=>community.getSession(cookies(req)[SESSION_COOKIE]);
+  const invalid=(res,message)=>errorPage(res,403,message);
+  async function begin(res,destination) {
+    if(!config.clientSecret || !config.clientId || !config.publicBaseUrl)
+      return errorPage(res,503,"Login Discord indisponivel; tente mais tarde.");
+    const state=community.oauthBegin(destination);
+    const params=new URLSearchParams({
+      client_id:config.clientId,
+      redirect_uri:config.publicBaseUrl+"/admin/callback",
+      response_type:"code",scope:"identify guilds",state
+    });
+    return redirect(res,"https://discord.com/oauth2/authorize?"+params,{
+      "Set-Cookie":cookie(STATE_COOKIE,state,300)
+    });
+  }
+  async function callback(req,res,u) {
+    const queryState=u.searchParams.get("state");
+    const expected=cookies(req)[STATE_COOKIE];
+    if(!queryState||!expected||!/^[a-f0-9]{64}$/.test(queryState)||!/^[a-f0-9]{64}$/.test(expected)||
+       !crypto.timingSafeEqual(Buffer.from(queryState),Buffer.from(expected)))
+      return invalid(res,"Autenticação expirada. Comece um novo login com Discord.");
+    const destination=community.oauthConsume(queryState);
+    if(!destination||!u.searchParams.get("code"))
+      return invalid(res,"Login expirado ou não autorizado. Entre novamente pelo Discord.");
+    const response=await fetch(API+"/oauth2/token",{
+      method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams({client_id:config.clientId,client_secret:config.clientSecret,
+        grant_type:"authorization_code",code:u.searchParams.get("code"),
+        redirect_uri:config.publicBaseUrl+"/admin/callback"}),
+      signal:AbortSignal.timeout(10000)
+    });
+    if(!response.ok) return invalid(res,"Discord não autorizou o login. Confira a configuração OAuth2.");
+    const auth=await response.json();
+    if(typeof auth.access_token!=="string") return invalid(res,"Resposta inválida do Discord.");
+    const discordHeaders={Authorization:"Bearer "+auth.access_token};
+    const userResponse=await fetch(API+"/users/@me",{headers:discordHeaders,signal:AbortSignal.timeout(10000)});
+    if(!userResponse.ok) return invalid(res,"Não foi possível verificar sua identidade no Discord.");
+    const user=await userResponse.json();
+    if(!validId(user?.id)||typeof user.username!=="string")
+      return invalid(res,"Identidade do Discord inválida.");
+    let isAdmin=config.adminIds.has(user.id);
+    // O acesso ao painel de organização depende de permissões do servidor,
+    // independentemente do direito de ter uma conta no site.
+    try {
+      const guildsResponse=await fetch(API+"/users/@me/guilds",{
+        headers:discordHeaders,signal:AbortSignal.timeout(10000)
+      });
+      if(guildsResponse.ok) {
+        const guilds=await guildsResponse.json();
+        const g=Array.isArray(guilds)?guilds.find(x=>x.id===config.guildId):null;
+        const perms=/^\d+$/.test(String(g?.permissions||""))?BigInt(g.permissions):0n;
+        isAdmin=isAdmin||Boolean(g&&(g.owner||(perms&0x20n)!==0n||(perms&0x8n)!==0n));
+      }
+    }catch {/* Contas normais continuam podendo entrar sem a lista de servidores. */}
+    community.syncDiscordProfile(user);
+    const authSession=community.newSession(user.id,isAdmin);
+    return redirect(res,destination==="admin"&&isAdmin?"/admin":"/",{
+      "Set-Cookie":[cookie(SESSION_COOKIE,authSession.token,14*86400),cookie(STATE_COOKIE,"",0)]
+    });
+  }
+  function checkCsrf(req,res,session,form) {
+    const token=form.get("csrf")||"";
+    if(!session||!/^[a-f0-9]{64}$/.test(token)||
+       !crypto.timingSafeEqual(Buffer.from(token,"hex"),Buffer.from(session.csrf,"hex"))) {
+      invalid(res,"Sessão ou token de segurança expirado. Entre novamente.");
+      return false;
+    }
+    if(req.headers["sec-fetch-site"]==="cross-site") {
+      invalid(res,"Solicitação externa não permitida.");
+      return false;
+    }
+    return true;
+  }
+  async function handle(req,res,u) {
+    const path=u.pathname;
+    const method=req.method;
+    if(method==="GET"&&["/entrar","/login","/cadastrar","/admin/login"].includes(path)) {
+      if(path!=="/admin/login"&&getSession(req))return redirect(res,"/"),true;
+      await begin(res,path==="/admin/login"?"admin":"account");
+      return true;
+    }
+    if(method==="GET"&&path==="/admin/callback"){await callback(req,res,u);return true;}
+    if(method==="GET"&&path==="/recuperar-conta"){send(res,200,social.recovery());return true;}
+    if(method==="GET"&&(path==="/sair"||path==="/admin/logout")) {
+      community.dropSession(cookies(req)[SESSION_COOKIE]);
+      redirect(res,"/",{"Set-Cookie":[cookie(SESSION_COOKIE,"",0),cookie(STATE_COOKIE,"",0)]});
+      return true;
+    }
+    const publicProfile=/^\/perfil\/(\d{16,22})$/.exec(path);
+    if(method==="GET"&&publicProfile){send(res,200,social.publicProfile(publicProfile[1]));return true;}
+    const publicGuild=/^\/guilda\/(\d+)$/.exec(path);
+    if(method==="GET"&&publicGuild) {
+      const g=community.guild(Number(publicGuild[1]));
+      if(!g){errorPage(res,404,"Guilda inexistente.");return true;}
+      send(res,200,social.guildPage(g,getSession(req)));return true;
+    }
+    const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
+    const isAccount=Boolean(siteSignup)||path==="/minha-conta"||path==="/guildas"||
+      ["/perfil/editar","/guildas/criar","/guildas/entrar",
+        "/guildas/convite","/guildas/sair","/guildas/remover",
+        "/guildas/editar","/guildas/transferir","/guildas/excluir",
+        "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
+        "/inscricao/confirmar","/inscricao/cancelar"].includes(path);
+    if(!isAccount)return false;
+    const session=getSession(req);
+    if(!session){redirect(res,"/entrar");return true;}
+    if(method==="GET") {
+      if(siteSignup) {
+        try {
+          const event=siteRegistration.findEvent(siteSignup[1]);
+          send(res,200,social.freeRegistrationPage(event,session));
+        }catch(error) {errorPage(res,404,String(error.message||"Campeonato indisponível."));}
+        return true;
+      }
+      if(path==="/minha-conta") {send(res,200,social.myAccount(session));return true;}
+      if(path==="/guildas") {send(res,200,social.guildDirectory(session,u.searchParams.get("game")));return true;}
+    }
+    if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
+    if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("application/x-www-form-urlencoded")) {
+      errorPage(res,415,"Formulário inválido.");return true;
+    }
+    const raw=await readBody(req,8000),form=new URLSearchParams(raw);
+    if(!checkCsrf(req,res,session,form))return true;
+    try {
+      const guildId=Number(form.get("id"));
+      if(path==="/inscricao/confirmar") {
+        const result=siteRegistration.enroll(session,form);
+        if(!result.already)syncDiscordAnnouncement(result.event.id);
+        redirect(res,"/inscricao/"+result.event.id);
+        return true;
+      }
+      if(path==="/inscricao/cancelar") {
+        const canceled=siteRegistration.cancel(session,form);
+        syncDiscordAnnouncement(canceled.tournament_id);
+        redirect(res,"/minha-conta");
+        return true;
+      }
+      if(path==="/jogador/solicitar") {
+        community.requestPlayerClaim(session.userId,form.get("registration_id"),form.get("game_name"));
+        redirect(res,"/minha-conta");return true;
+      }
+      if(path==="/jogador/aprovar"||path==="/jogador/rejeitar") {
+        community.decidePlayerClaim(session.userId,form.get("id"),path==="/jogador/aprovar");
+        redirect(res,"/minha-conta");return true;
+      }
+      if(path==="/jogador/cancelar") {
+        community.cancelPlayerClaim(session.userId,form.get("id"));
+        redirect(res,"/minha-conta");return true;
+      }
+      if(path==="/perfil/editar") {
+        community.editProfile(session.userId,{gameName:form.get("game_name"),bio:form.get("bio")});
+        redirect(res,"/minha-conta");return true;
+      }
+      if(path==="/guildas/criar") {
+        const created=community.createGuild(session.userId,form.get("name"),form.get("tag"),form.get("description"),games.requireGame(form.get("game")));
+        send(res,201,social.guildPage(created.guild,session,created.invite),htmlType);return true;
+      }
+      if(path==="/guildas/entrar") {
+        const result=community.joinGuild(session.userId,form.get("invite"));
+        redirect(res,"/guilda/"+result.guild.id);return true;
+      }
+      if(path==="/guildas/editar") {
+        community.editGuild(guildId,session.userId,{name:form.get("name"),tag:form.get("tag"),description:form.get("description"),gameId:games.requireGame(form.get("game"))});
+        redirect(res,"/guilda/"+guildId);return true;
+      }
+      if(path==="/guildas/transferir") {
+        community.transferGuild(guildId,session.userId,form.get("target"));
+        redirect(res,"/guilda/"+guildId);return true;
+      }
+      if(path==="/guildas/excluir") {
+        community.disbandGuild(guildId,session.userId,form.get("confirm_tag"));
+        redirect(res,"/guildas");return true;
+      }
+      if(path==="/guildas/convite") {
+        const invitation=community.rotateInvite(guildId,session.userId);
+        send(res,200,social.guildPage(community.guild(guildId),session,invitation),htmlType);return true;
+      }
+      if(path==="/guildas/sair") {
+        community.leaveGuild(guildId,session.userId);
+        redirect(res,"/guildas");return true;
+      }
+      if(path==="/guildas/remover") {
+        community.removeMember(guildId,session.userId,form.get("user"));
+        redirect(res,"/guilda/"+guildId);return true;
+      }
+    } catch(error) {
+      // Nao revelar stack, SQL ou tokens ao navegador.
+      const errorText=String(error.message||"Erro ao salvar.").slice(0,240);
+      errorPage(res,400,errorText);
+      return true;
+    }
+    errorPage(res,404,"Ação inexistente.");
+    return true;
+  }
+  return {handle,getSession};
+}
+module.exports={createAccountRoutes};

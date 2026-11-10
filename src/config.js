@@ -1,0 +1,82 @@
+"use strict";
+try { require("dotenv").config(); } catch (e) { if (e.code !== "MODULE_NOT_FOUND") throw e; }
+const path = require("node:path");
+const net = require("node:net");
+
+function productionHostAllowed(value) {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g,"");
+    if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||
+       net.isIP(host)||!host.includes(".")||!/^[a-z0-9.-]+$/.test(host)||host.includes("..")) return false;
+    const blocked=["localhost","local","internal","test","invalid","example",
+      "example.com","example.net","example.org","trycloudflare.com","ngrok.io","ngrok-free.app"];
+    return !blocked.some(suffix=>host===suffix||host.endsWith("."+suffix));
+  } catch { return false; }
+}
+
+function baseUrl(raw) {
+  if (!raw) return "";
+  const url = new URL(raw);
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new Error("PUBLIC_BASE_URL precisa ser HTTPS, sem usuário, query ou hash.");
+  }
+  return url.origin + url.pathname.replace(/\/+$/, "");
+}
+const config = Object.freeze({
+  botToken: process.env.DISCORD_TOKEN || "",
+  clientId: process.env.DISCORD_CLIENT_ID || "",
+  clientSecret: process.env.DISCORD_CLIENT_SECRET || "",
+  guildId: process.env.DISCORD_GUILD_ID || "",
+  adminIds: new Set((process.env.ADMIN_DISCORD_IDS || "").split(",").map(x => x.trim()).filter(Boolean)),
+  logChannel: process.env.STAFF_LOG_CHANNEL_ID || "",
+  mpToken: process.env.MP_ACCESS_TOKEN || "",
+  mpSecret: process.env.MP_WEBHOOK_SECRET || "",
+  mpWebhookUrl: String(process.env.MP_WEBHOOK_URL || "").trim(),
+  mpBridgeBaseUrl: String(process.env.MP_BRIDGE_BASE_URL || "").trim(),
+  mpBridgeToken: process.env.MP_BRIDGE_TOKEN || "",
+  mpCollectorId: String(process.env.MP_COLLECTOR_ID || "").trim(),
+  mpCredentialMode: String(process.env.MP_CREDENTIAL_MODE || "test").trim().toLowerCase(),
+  paymentsEnabled: process.env.MP_PAYMENTS_ENABLED === "true",
+  publicBaseUrl: baseUrl(process.env.PUBLIC_BASE_URL || ""),
+  port: Number(process.env.PORT || 3000),
+  bindHost: process.env.BIND_HOST || "127.0.0.1",
+  dbPath: path.resolve(process.env.DB_PATH || "./data/winnerscup.sqlite"),
+  brand: (process.env.BRAND_NAME || "BLACK HOLE CUP").slice(0,45),
+  subtitle: (process.env.BRAND_SUBTITLE || "Black Hole Esports").slice(0,90)
+});
+function paymentReadiness() {
+  if (!config.paymentsEnabled) return {ready:false,issues:["MP_PAYMENTS_ENABLED não está ativo."]};
+  const issues=[];
+  if (!config.mpToken) issues.push("MP_ACCESS_TOKEN ausente.");
+  if (!config.mpSecret) issues.push("MP_WEBHOOK_SECRET ausente.");
+  if (config.mpCredentialMode!=="production") issues.push("MP_CREDENTIAL_MODE não está em production.");
+  if (!/^\d{4,20}$/.test(config.mpCollectorId)) issues.push("MP_COLLECTOR_ID ausente ou inválido.");
+  if (config.mpWebhookUrl) {
+    if (!productionHostAllowed(config.mpWebhookUrl) || new URL(config.mpWebhookUrl).pathname!=="/webhooks/mercadopago")
+      issues.push("MP_WEBHOOK_URL invalida ou temporaria.");
+    if (!productionHostAllowed(config.mpBridgeBaseUrl) || !config.mpBridgeToken || config.mpBridgeToken.length<32)
+      issues.push("Ponte Cloudflare nao possui URL HTTPS e token privado configurados.");
+  }
+  if (!config.publicBaseUrl) issues.push("PUBLIC_BASE_URL HTTPS ausente.");
+  else if(!productionHostAllowed(config.publicBaseUrl)) {
+    issues.push("PUBLIC_BASE_URL não usa domínio HTTPS público permanente.");
+  }
+  return {ready:issues.length===0,issues};
+}
+function requirePaymentsReady() {
+  const readiness=paymentReadiness();
+  if(!readiness.ready) throw new Error("Pagamentos desativados: "+readiness.issues.join(" "));
+}
+function requireBotConfig() {
+  for (const [name, value] of [["DISCORD_TOKEN",config.botToken],["DISCORD_CLIENT_ID",config.clientId],["DISCORD_GUILD_ID",config.guildId]]) {
+    if (!value) throw new Error(`Configure ${name} no .env.`);
+  }
+  if (config.paymentsEnabled) {
+    const readiness=paymentReadiness();
+    if (!readiness.ready) throw new Error("Mercado Pago não está pronto: "+readiness.issues.join(" "));
+  }
+  if (config.clientSecret && !config.publicBaseUrl) throw new Error("Painel OAuth requer PUBLIC_BASE_URL HTTPS.");
+  if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) throw new Error("PORT inválida.");
+}
+module.exports = { config, productionHostAllowed, paymentReadiness, requirePaymentsReady, requireBotConfig };

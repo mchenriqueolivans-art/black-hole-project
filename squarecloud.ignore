@@ -1,0 +1,26 @@
+# BLACK HOLE CUP - evitar credenciais, dados pessoais e arquivos temporarios no deploy
+.env
+.env.*
+node_modules/
+.git/
+.github/
+.vscode/
+.superpowers/
+data/
+backups/
+_backups/
+logs/
+test/
+docs/
+cloudflare/
+*.log
+*.sqlite
+*.sqlite-*
+*.zip
+*.rar
+*.7z
+.DS_Store
+Dockerfile
+compose.yaml
+.dockerignore
+PREVIA-*

@@ -1,0 +1,21 @@
+{
+  "name": "winnerscup-avancado",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Bot Discord de campeonatos com times, escalações, resultados, painel web e Mercado Pago Checkout Pro",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/index.js && node --check src/discord.js && node --check src/http.js && node --check src/store.js && node --check src/mercadopago.js && node --check src/reconciliation.js && node --check src/bridge.js && node --check src/webhook-processor.js && node --check src/community.js && node --check src/static-assets.js && node --check src/games.js && node --check src/account-http.js && node --check src/site-registration.js && node --check web/community.js && node --check web/landing.js && node --check web/home-motion.js && node --check cloudflare/worker.mjs && node --check src/security.js && node --check src/scoring.js && node --check web/views.js && node --check web/scoreboard.js && node --check web/scoreboard-client.js && node --check web/final.js",
+    "preview": "node scripts/build-preview.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.22.1",
+    "dotenv": "^16.6.1"
+  }
+}
