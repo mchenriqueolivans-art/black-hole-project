@@ -2,6 +2,14 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 7 — Guildas, conta e torneio no visual novo (10/11/2026)
+
+- `web/components/account.js`: Minha conta nova com o **formulário de perfil por jogo** (novos endpoints `POST /perfil/jogo` e `/perfil/jogo/remover`).
+- `web/components/guilds.js`: diretório e página de guilda, com criar/entrar e os controles do líder.
+- `web/components/tournament.js`: página pública de torneio (vagas, premiação, classificação, equipes).
+- Tudo em `/admin/preview/*`, só para a organização; backend inalterado. `npm test`: 130 testes (6 novos).
+- Falta a troca final das rotas públicas (precisa do OK do dono).
+
 ### Fase 7 — Área de jogo e perfil de jogador (em andamento, 10/11/2026)
 
 - `web/components/game.js`: área de cada jogo (`/admin/preview/jogo/:slug`) com visão geral, campeonatos, guildas e ranking — isolada por jogo.

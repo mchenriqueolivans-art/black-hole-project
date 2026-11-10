@@ -9,6 +9,7 @@ const social=require("../web/community");
 const store=require("./store");
 const siteRegistration=require("./site-registration");
 const games=require("./games");
+const profiles=require("./profiles");
 const {safeReturnPath}=require("./validate");
 const API="https://discord.com/api/v10";
 const SESSION_COOKIE="winnerscup_session",STATE_COOKIE="winnerscup_oauth";
@@ -128,7 +129,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     }
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isAccount=Boolean(siteSignup)||path==="/minha-conta"||path==="/guildas"||
-      ["/perfil/editar","/guildas/criar","/guildas/entrar",
+      ["/perfil/editar","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
@@ -183,6 +184,16 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/perfil/editar") {
         community.editProfile(session.userId,{gameName:form.get("game_name"),bio:form.get("bio")});
+        redirect(res,"/minha-conta");return true;
+      }
+      // Perfil competitivo por jogo (Fase 7). A validacao real esta em profiles.js.
+      if(path==="/perfil/jogo") {
+        profiles.saveProfile(session.userId,form.get("game"),{nickname:form.get("nickname"),
+          ingameId:form.get("ingame_id"),platform:form.get("platform"),region:form.get("region")});
+        redirect(res,"/minha-conta");return true;
+      }
+      if(path==="/perfil/jogo/remover") {
+        profiles.removeProfile(session.userId,form.get("game"));
         redirect(res,"/minha-conta");return true;
       }
       if(path==="/guildas/criar") {

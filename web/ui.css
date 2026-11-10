@@ -307,6 +307,12 @@ html.lenis,html.lenis body{height:auto}
 .bh-profile-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--bh-space-5);margin-bottom:var(--bh-space-6)}
 .bh-profile-avatar{width:6rem;height:6rem;border-radius:50%;object-fit:cover;border:1px solid var(--bh-line-strong);flex:none}
 
+/* ---- formulário embutido (editar perfil/guilda) ------------------------- */
+.bh-inline-form summary{cursor:pointer;color:var(--bh-silver);padding-block:var(--bh-space-2)}
+.bh-inline-form summary:hover{color:var(--bh-white)}
+.bh-inline-form[open] summary{margin-bottom:var(--bh-space-3)}
+.bh-inline-form .bh-stack + form{margin-top:var(--bh-space-3)}
+
 /* ---- página de referência dos componentes (/admin/ui) ------------------- */
 .bh-spec{display:grid;gap:var(--bh-space-6);grid-template-columns:minmax(0,14rem) minmax(0,1fr);padding-block:var(--bh-space-7);border-top:1px solid var(--bh-line)}
 .bh-spec > header p{color:var(--bh-steel);font-size:var(--bh-text-sm);margin-top:var(--bh-space-2)}

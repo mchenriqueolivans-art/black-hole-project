@@ -394,18 +394,25 @@ EM ANDAMENTO. Pecas novas ficam em /admin/preview/* ate a troca final.
   [x] goatroyale.com analisado (memoria goatroyale-reference): plataforma BR
       de battle royale, login Discord, ranking e perfis. Confirma a direcao.
   [x] Estados vazios uteis em todas as telas novas (sem inventar dados).
+  [x] Diretorio /admin/preview/guildas e /admin/preview/guilda/:id no visual
+      novo (web/components/guilds.js), com criar/entrar/editar/convite/sair/
+      excluir e os controles do lider. Postam nos endpoints ja existentes.
+  [x] /admin/preview/conta no visual novo (web/components/account.js) +
+      FORMULARIO de perfil por jogo (faltava): novos endpoints POST
+      /perfil/jogo e /perfil/jogo/remover em account-http.js chamam
+      profiles.saveProfile/removeProfile (com CSRF). Conferido no navegador.
+  [x] Pagina publica de torneio /admin/preview/torneio/:id
+      (web/components/tournament.js): vagas, premiacao, classificacao,
+      equipes; inscricao gratuita quando aberto; rascunho nao abre.
   PENDENTE nesta fase:
-  [ ] Diretorio /guildas e pagina /guilda/:id no visual novo (incl. formularios
-      de criar/editar/convite/sair, que ja existem em account-http.js).
-  [ ] Pagina /minha-conta no visual novo + UI para criar/editar perfil de jogo
-      (profiles.js ainda nao tem formulario ligado).
-  [ ] Pagina publica de torneio /torneio/:id no visual novo.
   [ ] Configuracao por jogo em arquivo dedicado (hoje tudo em src/games.js;
       avaliar src/games/<slug>.js so quando as regras divergirem de verdade).
   [ ] TROCA FINAL: apontar as rotas publicas ("/","/jogo/:slug","/guilda/:id",
       "/perfil/:id","/torneio/:id","/minha-conta","/guildas") para os
       renderizadores novos, de uma vez, para o site nao ficar meio novo/meio
       velho. Precisa de OK do dono (visual ja aprovado na Fase 6).
+      Todas as pecas novas ja existem em /admin/preview/*; a troca e so
+      religar as rotas publicas a elas.
   OBSERVACAO: backend de guildas/torneios/inscricoes NAO muda; so a camada
   visual. As regras (anti-duplicidade, trava de elenco, permissoes) seguem
   no store.js/community.js, ja testadas.

@@ -15,6 +15,10 @@ const {uiGallery}=require("../../web/components/gallery");
 const {previewHome}=require("../../web/components/home");
 const {gameArea}=require("../../web/components/game");
 const {playerProfile}=require("../../web/components/profile");
+const {myAccount}=require("../../web/components/account");
+const {guildDirectory,guildPage}=require("../../web/components/guilds");
+const {tournamentPage}=require("../../web/components/tournament");
+const communityData=require("../community");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial"]);
@@ -157,6 +161,16 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(previewGame){send(res,200,gameArea(previewGame[1]));return true;}
     const previewProfile=/^\/admin\/preview\/perfil\/(\d{16,22})$/.exec(u.pathname);
     if(previewProfile){send(res,200,playerProfile(previewProfile[1]));return true;}
+    if(u.pathname==="/admin/preview/conta"){send(res,200,myAccount(sess));return true;}
+    if(u.pathname==="/admin/preview/guildas"){send(res,200,guildDirectory(sess,u.searchParams.get("game")||""));return true;}
+    const previewGuild=/^\/admin\/preview\/guilda\/(\d+)$/.exec(u.pathname);
+    if(previewGuild){
+      const g=communityData.guild(Number(previewGuild[1]));
+      if(!g)errorPage(res,404,"Guilda inexistente."); else send(res,200,guildPage(g,sess));
+      return true;
+    }
+    const previewTour=/^\/admin\/preview\/torneio\/(\d+)$/.exec(u.pathname);
+    if(previewTour){send(res,200,tournamentPage(previewTour[1]));return true;}
     for(const [pattern,render] of GET_BY_TOURNAMENT){
       const match=pattern.exec(u.pathname);
       if(!match)continue;
