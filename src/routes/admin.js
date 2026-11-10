@@ -1,0 +1,160 @@
+"use strict";
+// Painel da organização: páginas e ações de /admin (movido de src/http.js na
+// Fase 2, sem mudar URLs nem comportamento). Quem chama já garantiu que a
+// sessão existe e é de administrador; cada ação ainda confere CSRF e se o
+// campeonato pertence ao servidor configurado.
+const crypto=require("node:crypto");
+const {URLSearchParams}=require("node:url");
+const {config}=require("../config");
+const store=require("../store");
+const games=require("../games");
+const {parseLocalDate}=require("../security");
+const pages=require("../../web/views");
+const blackHoleFinal=require("../../web/final");
+
+const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
+  "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial"]);
+
+function eventForm(form,sess){
+  const mode=form.get("mode");
+  const teamSize=Number(form.get("team_size"));
+  const capacity=Number(form.get("capacity"));
+  const rounds=Number(form.get("rounds"));
+  const feeString=String(form.get("fee")||"").replace(",",".");
+  if(!/^\d+(?:\.\d{1,2})?$/.test(feeString)) throw new Error("Valor incorreto. Use reais com até 2 casas decimais.");
+  const feeCents=Math.round(Number(feeString)*100);
+  if(!["solo","duo","squad"].includes(mode)||!Number.isInteger(teamSize)||teamSize<1||teamSize>10||
+      (mode==="solo"&&teamSize!==1)||(mode==="duo"&&teamSize!==2)) throw new Error("Formato e quantidade de jogadores incompatíveis.");
+  if(!Number.isInteger(capacity)||capacity<2||capacity>512||!Number.isInteger(rounds)||rounds<1||rounds>50||
+      !Number.isSafeInteger(feeCents)||feeCents<0||feeCents>10000000) throw new Error("Vagas, rodadas ou valor inválidos.");
+  // Campeonatos pagos podem ser preparados como rascunho; abertura exige homologação financeira.
+  const banner=String(form.get("banner")||"").trim();
+  if(banner && (!/^https:\/\//i.test(banner)||banner.length>1000)) throw new Error("Banner deve ser URL HTTPS com até 1000 caracteres.");
+  return {guildId:config.guildId,gameId:games.requireGame(form.get("game")),ownerId:sess.userId,title:form.get("title"),startsAt:parseLocalDate(form.get("starts_at")),
+    mode,teamSize,capacity,feeCents,rounds,vehicle:form.get("vehicle")||"Livre",
+    first:String(form.get("first")||"A definir").slice(0,90),second:String(form.get("second")||"A definir").slice(0,90),
+    mvp:String(form.get("mvp")||"A definir").slice(0,90),banner:banner||null};
+}
+
+function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement}){
+  async function onPost(req,res,u,sess){
+    if(!ACTIONS.has(u.pathname)) return errorPage(res,404,"Ação não encontrada.");
+    const raw=await readBody(req,20000),form=new URLSearchParams(raw);
+    const presented=form.get("csrf")||"";
+    if(!/^[a-f0-9]{64}$/.test(presented)||!crypto.timingSafeEqual(Buffer.from(presented,"hex"),Buffer.from(sess.csrf,"hex"))) {
+      return errorPage(res,403,"Token de formulário inválido ou sessão expirada.");
+    }
+    const id=Number(form.get("id"));
+    if(u.pathname!=="/admin/criar"&&(!Number.isSafeInteger(id)||id<1)) return errorPage(res,400,"Identificador inválido.");
+    try {
+      if(u.pathname==="/admin/oficial") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato não encontrado neste servidor.");
+        const operation=String(form.get("operation")||"");
+        if(form.get("ack")!=="yes") throw new Error("Confirme a revisão do resultado antes de alterar a publicação oficial.");
+        const round=Number(form.get("round"));
+        if(operation==="publish-round") store.publishRound(id,round,sess.userId);
+        else if(operation==="reopen-round") store.reopenRound(id,round,sess.userId);
+        else if(operation==="publish-final") store.publishFinal(id,sess.userId);
+        else if(operation==="reopen-final") store.reopenFinal(id,sess.userId);
+        else throw new Error("Ação oficial desconhecida.");
+        await refreshAnnouncement(id);
+        return redirect(res,"/admin/torneio/"+id+"/pontuacao"+(Number.isInteger(round)&&round>0?"?queda="+round:""));
+      }
+      if(u.pathname==="/admin/criar") {
+        const event=store.createTournament(eventForm(form,sess));
+        return redirect(res,"/admin/torneio/"+event.id);
+      }
+      if(u.pathname==="/admin/editar") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato não encontrado.");
+        store.editTournament(id,eventForm(form,sess),sess.userId);
+        await refreshAnnouncement(id);
+        return redirect(res,"/admin/torneio/"+id);
+      }
+      if(u.pathname==="/admin/escalacao") {
+        const reg=store.registration(Number(form.get("registration_id")));
+        if(!reg||reg.tournament_id!==id||!store.tournamentInGuild(id,config.guildId)) throw new Error("Inscrição não pertence ao campeonato.");
+        store.editRoster(reg.id,form.get("players"),sess.userId);
+        return redirect(res,"/admin/torneio/"+id);
+      }
+      if(u.pathname==="/admin/status") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato inexistente.");
+        if(!["open","closed"].includes(form.get("status"))) throw new Error("Estado inválido.");
+        store.updateStatus(t.id,form.get("status"),sess.userId);
+        await refreshAnnouncement(t.id);
+        return redirect(res,"/admin/torneio/"+id);
+      }
+      if(u.pathname==="/admin/cancelar-inscricao") {
+        const reg=store.registration(id);
+        if(!reg||!store.tournamentInGuild(reg.tournament_id,config.guildId)) throw new Error("Inscrição não encontrada.");
+        if(!store.cancelUnpaid(reg.id,sess.userId)) throw new Error("Só é possível liberar reservas ainda pendentes; pagas exigem reembolso no Mercado Pago.");
+        await refreshAnnouncement(reg.tournament_id);
+        return redirect(res,"/admin/torneio/"+reg.tournament_id);
+      }
+      if(u.pathname.startsWith("/admin/pontuacao/")) {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato não encontrado neste servidor.");
+        const rid=Number(form.get("registration_id"));
+        const round=Number(form.get("round"));
+        if(u.pathname==="/admin/pontuacao/partida") {
+          store.editRound(id,round,{label:form.get("label"),mapName:form.get("map_name"),status:form.get("status"),scheduledAt:form.get("scheduled_at")},sess.userId);
+          return redirect(res,"/admin/torneio/"+id+"/pontuacao?queda="+round);
+        }
+        if(u.pathname==="/admin/pontuacao/regras") {
+          store.editScoring(id,{killPoints:form.get("kill_points"),deathPenalty:form.get("death_penalty"),placements:form.get("placements")},sess.userId);
+          return redirect(res,"/admin/torneio/"+id+"/pontuacao");
+        }
+        if(u.pathname==="/admin/pontuacao/resultado") {
+          store.result(id,rid,round,Number(form.get("placement")),Number(form.get("kills")),sess.userId,
+            Number(form.get("deaths")),Number(form.get("bonus")),form.get("manual_score"),form.get("note"));
+        } else if(u.pathname==="/admin/pontuacao/apagar") {
+          store.deleteResult(id,rid,round,sess.userId);
+        } else if(u.pathname==="/admin/pontuacao/jogador") {
+          store.setPlayerResult(id,rid,round,Number(form.get("player_id")),Number(form.get("kills")),Number(form.get("deaths")),sess.userId,form.get("replace_team")==="yes");
+        }
+        return redirect(res,"/admin/torneio/"+id+"/pontuacao?queda="+round);
+      }
+      if(u.pathname==="/admin/resultado") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato inexistente.");
+        store.result(t.id,Number(form.get("registration_id")),Number(form.get("round")),Number(form.get("placement")),Number(form.get("kills")),sess.userId);
+        return redirect(res,"/admin/torneio/"+id);
+      }
+    } catch(error) {return errorPage(res,400,error.message);}
+  }
+
+  const csv=(res,body,filename)=>send(res,200,body,"text/csv; charset=utf-8",{"Content-Disposition":`attachment; filename="${filename}"`});
+  // Páginas e exportações que recebem /admin/.../<id do campeonato>.
+  const GET_BY_TOURNAMENT=[
+    [/^\/admin\/torneio\/(\d+)$/,(res,t,s)=>send(res,200,pages.manageEvent(t,s))],
+    [/^\/admin\/torneio\/(\d+)\/resultado-final$/,(res,t,s,u)=>{
+      const round=u.searchParams.has("queda")?Number(u.searchParams.get("queda")):null;
+      send(res,200,blackHoleFinal.resultPage(round?store.roundReport(t.id,round):store.finalReport(t.id),{preview:true}));
+    }],
+    [/^\/admin\/torneio\/(\d+)\/pontuacao$/,(res,t,s,u)=>send(res,200,pages.scoreAdmin(t,s,u.searchParams.get("queda")))],
+    [/^\/admin\/score\/export\/(\d+)$/,(res,t)=>csv(res,store.scoreCsv(t.id),`quedas-${t.id}.csv`)],
+    [/^\/admin\/ranking\/export\/(\d+)$/,(res,t)=>csv(res,store.standingsCsv(t.id),`classificacao-${t.id}.csv`)],
+    [/^\/admin\/export\/(\d+)$/,(res,t)=>csv(res,store.csvRows(t.id),`inscritos-${t.id}.csv`)],
+    [/^\/admin\/export-financeiro\/(\d+)$/,(res,t)=>csv(res,store.financialCsv(t.id),`financeiro-${t.id}.csv`)]
+  ];
+
+  /** Trata /admin*. Retorna false quando nenhuma rota corresponde (o chamador responde 404). */
+  async function handle(req,res,u,sess){
+    if(req.method==="POST"){await onPost(req,res,u,sess);return true;}
+    if(req.method!=="GET")return false;
+    if(u.pathname==="/admin"){send(res,200,pages.admin(sess));return true;}
+    for(const [pattern,render] of GET_BY_TOURNAMENT){
+      const match=pattern.exec(u.pathname);
+      if(!match)continue;
+      const t=store.tournamentInGuild(Number(match[1]),config.guildId);
+      if(!t)errorPage(res,404,"Campeonato não encontrado.");
+      else render(res,t,sess,u);
+      return true;
+    }
+    return false;
+  }
+  return {handle};
+}
+module.exports={createAdminRoutes,eventForm};

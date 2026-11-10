@@ -2,6 +2,16 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 2 — API e organização do servidor (10/11/2026)
+
+- `src/http.js` passou a só rotear; rotas movidas sem mudar URLs para `src/routes/` (`public`, `admin`, `webhook`, `api`) e utilitários em `src/http-kit.js`.
+- API JSON nova: `/api/games`, `/api/guilds`, `/api/tournaments`, `/api/players/:id`, `/api/me` e `PUT`/`DELETE /api/me/profiles/:jogo`.
+- `src/validate.js`: validação de entrada e erros padronizados (`{"error","message"}`).
+- `src/rate-limit.js`: limite de login por IP e de escritas por conta, configuráveis no `.env`.
+- Removido o login de painel antigo em memória, que não era mais chamado por nenhuma rota.
+- `npm test`: 90 testes passaram (13 novos em `test/api.test.js`); `npm run check` aprovado.
+- O site continua exigindo login para tudo; abrir páginas públicas é a Fase 3.
+
 ### Fase 1 — Fundação de dados multi-jogo (10/11/2026)
 
 - `src/migrations.js`: migrações versionadas e transacionais, registradas em `schema_migrations`.

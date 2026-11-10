@@ -1,0 +1,87 @@
+"use strict";
+// Páginas de leitura do site e a API pública antiga (/api/public/*), movidas de
+// src/http.js na Fase 2 sem mudar URLs nem respostas.
+// Rascunhos nunca aparecem; resultados só depois de homologados pela organização.
+const {config}=require("../config");
+const store=require("../store");
+const games=require("../games");
+const pages=require("../../web/views");
+const blackHoleFinal=require("../../web/final");
+
+function createPublicRoutes({send,json,errorPage}){
+  const published=id=>{
+    const t=store.tournamentInGuild(Number(id),config.guildId);
+    return t&&t.status!=="draft"?t:null;
+  };
+  /** Retorna true quando a rota foi tratada. */
+  function handle(req,res,u){
+    if(req.method!=="GET")return false;
+    const path=u.pathname;
+    if(path.startsWith("/pagamento/")){
+      send(res,200,pages.message("Pagamento recebido para análise",
+        "Confira o Discord. A vaga só estará confirmada quando o Mercado Pago aprovar a cobrança e nosso sistema validar a transação."));
+      return true;
+    }
+    if(path==="/api/public/tournaments"){
+      const requestedGame=u.searchParams.get("game");
+      if(requestedGame&&!games.findGame(requestedGame,{includeLegacy:true})){json(res,400,{error:"invalid_game"});return true;}
+      const records=requestedGame?store.tournamentsByGame(requestedGame):store.tournaments();
+      const data=records.filter(t=>t.status!=="draft").map(t=>({
+        id:t.id,title:t.title,game_id:t.game_id||"legacy",
+        starts_at:t.starts_at,status:t.status,mode:t.mode,capacity:t.capacity,
+        confirmed:store.counts(t.id).confirmed,pending:store.counts(t.id).pending,fee_cents:t.fee_cents,
+        standings:store.standings(t.id).slice(0,20)
+      }));
+      json(res,200,{tournaments:data});
+      return true;
+    }
+    const gameRoute=/^\/jogo\/(fate-trigger|valorant|superhero|legacy)$/.exec(path);
+    if(gameRoute){send(res,200,pages.gameHub(gameRoute[1]));return true;}
+    const apiOfficial=/^\/api\/public\/tournaments\/(\d+)\/results$/.exec(path);
+    if(apiOfficial){
+      const t=published(apiOfficial[1]);
+      if(!t){errorPage(res,404,"Campeonato indisponível.");return true;}
+      const report=store.finalReport(t.id);
+      if(!report.publication){json(res,404,{error:"result_not_published"});return true;}
+      json(res,200,{tournament_id:t.id,title:t.title,official:true,published_at:report.publication.published_at,
+        teams:report.rows.map((r,i)=>({rank:i+1,team:r.team_name,points:r.points,kills:r.kills,deaths:r.deaths,games:r.rounds_played})),
+        mvp:report.topPlayer?{player:report.topPlayer.game_name,team:report.topPlayer.team_name,kills:report.topPlayer.kills}:null});
+      return true;
+    }
+    const finalUrl=/^\/torneio\/(\d+)\/resultado-final$/.exec(path);
+    if(finalUrl){
+      const t=published(finalUrl[1]);
+      if(!t){errorPage(res,404,"Campeonato indisponível.");return true;}
+      const report=store.finalReport(t.id);
+      if(!report.publication)errorPage(res,404,"Resultado final ainda não homologado.");
+      else send(res,200,blackHoleFinal.resultPage(report));
+      return true;
+    }
+    const roundUrl=/^\/torneio\/(\d+)\/queda\/(\d+)\/resultado$/.exec(path);
+    if(roundUrl){
+      const t=published(roundUrl[1]);
+      if(!t){errorPage(res,404,"Campeonato indisponível.");return true;}
+      const report=store.roundReport(t.id,Number(roundUrl[2]));
+      if(!report.publication)errorPage(res,404,"Resultado da queda ainda não homologado.");
+      else send(res,200,blackHoleFinal.resultPage(report));
+      return true;
+    }
+    const publicScores=/^\/torneio\/(\d+)\/pontuacao$/.exec(path);
+    if(publicScores){
+      const t=published(publicScores[1]);
+      if(!t)errorPage(res,404,"Campeonato não publicado.");
+      else send(res,200,pages.scorePublic(t));
+      return true;
+    }
+    const publicMatch=/^\/torneio\/(\d+)$/.exec(path);
+    if(publicMatch){
+      const t=published(publicMatch[1]);
+      if(!t)errorPage(res,404,"Campeonato não publicado.");
+      else send(res,200,pages.eventDetails(t));
+      return true;
+    }
+    return false;
+  }
+  return {handle};
+}
+module.exports={createPublicRoutes};

@@ -188,17 +188,47 @@ Objetivo: banco preparado para tudo que vem (aditivo, sem quebrar nada).
 Pronto quando: banco antigo migra sem perda e testes novos passam.
 
 --------------------------------------------------------------------------------
-FASE 2 — Camada de API e organizacao do servidor                 [ ]
+FASE 2 — Camada de API e organizacao do servidor                 [x] 10/11/2026
 --------------------------------------------------------------------------------
 Objetivo: separar src/http.js em modulos sem mudar URLs.
-  [ ] src/routes/public.js, account.js, admin.js, assets.js, auth.js, api.js.
-  [ ] API JSON estavel: /api/games, /api/games/:slug, /api/guilds,
-      /api/guilds/:id, /api/tournaments, /api/tournaments/:id,
-      /api/players/:id, /api/me.
-  [ ] Validacao de entrada centralizada (src/validate.js).
-  [ ] Respostas de erro padronizadas + log estruturado (sem dados pessoais).
-  [ ] Rate limit simples em rotas de escrita e login.
-  [ ] Testes de permissao em cada rota (anonimo / membro / lider / admin).
+  [x] src/http.js agora so roteia (341 -> 104 linhas). Rotas movidas SEM
+      mudar URL nem resposta para: src/routes/public.js (paginas de leitura
+      e /api/public/*), src/routes/admin.js (painel), src/routes/webhook.js
+      (Mercado Pago), src/http-kit.js (send/json/redirect/cookies/headers).
+      Conta, guildas e login continuam em src/account-http.js e assets em
+      src/static-assets.js (ja eram modulos; nao foram renomeados).
+      Removido codigo morto: login admin antigo em memoria (funcao
+      authorize), que nenhuma rota chamava desde o login via banco.
+  [x] API JSON nova em src/routes/api.js:
+        GET /api/games            GET /api/games/:slug
+        GET /api/guilds[?game=]   GET /api/guilds/:id
+        GET /api/tournaments[?game=]  GET /api/tournaments/:id
+        GET /api/players/:discordId   GET /api/me
+        PUT e DELETE /api/me/profiles/:jogo  (perfil de jogador por jogo)
+      Rascunhos nunca saem. Respostas so com campos escolhidos (sem
+      invite_hash, tokens ou pagamento).
+  [x] Validacao centralizada: src/validate.js (HttpError, ids, jogo, JSON).
+  [x] Erro padrao da API: {"error":"codigo","message":"texto"}; 404/405/415
+      em JSON; erro interno logado como [API] sem dados pessoais.
+  [x] Rate limit: src/rate-limit.js. Login por IP (padrao 120/min) e
+      escritas por conta (padrao 120/min), ajustaveis no .env
+      (RATE_LIMIT_LOGIN_PER_MINUTE, RATE_LIMIT_WRITE_PER_MINUTE, TRUST_PROXY).
+  [x] Testes: test/api.test.js (13 testes) - anonimo recebe 401 em tudo,
+      membro barrado no painel, organizacao entra, CSRF, isolamento entre
+      contas, limites, e conferencia das rotas antigas. Total: 90/90.
+  PENDENTE / OBSERVACOES:
+  - O site continua FECHADO para visitantes (portao de sessao em http.js).
+    Cada rota da API ja declara access "public" ou "member"; abrir o que e
+    publico e tarefa da FASE 3.
+  - Papel "lider de guilda" nao tem rota de API propria ainda (acoes de
+    guilda seguem nos formularios de account-http.js, ja testados).
+  - Limite de login e por IP. Atras do proxy da Square Cloud todos podem
+    aparecer com o mesmo IP; por isso o padrao e alto. Confirmar no deploy
+    se a Square Cloud envia X-Forwarded-For confiavel antes de ligar
+    TRUST_PROXY=true e reduzir o limite.
+  - Rate limit e em memoria: vale para instancia unica (caso atual).
+  - DEPLOY: a pasta src/routes/ e nova; conferir que o pacote enviado a
+    Square Cloud a inclui.
 Pronto quando: todas as rotas antigas continuam respondendo igual.
 
 --------------------------------------------------------------------------------
@@ -395,4 +425,9 @@ PARTE 9 — REGISTRO DE PROGRESSO (atualizar a cada fase)
              perfis por jogo, indices e backup verificado. 77/77 testes.
              Banco local (vazio, so de testes) NAO foi migrado; ensaio feito
              em copia. Producao nao foi tocada. Proxima: FASE 2.
+10/11/2026 - FASE 2 concluida na branch redesign/v2. Servidor dividido em
+             modulos de rota, API JSON nova, validacao, rate limit. 90/90
+             testes. Nada publicado. Proxima: FASE 3 (login contextual e
+             abertura das paginas publicas) - muda o que visitante ve,
+             entao confirmar com o dono antes de abrir o portao.
 ================================================================================

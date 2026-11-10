@@ -43,8 +43,16 @@ const config = Object.freeze({
   bindHost: process.env.BIND_HOST || "127.0.0.1",
   dbPath: path.resolve(process.env.DB_PATH || "./data/winnerscup.sqlite"),
   brand: (process.env.BRAND_NAME || "BLACK HOLE CUP").slice(0,45),
-  subtitle: (process.env.BRAND_SUBTITLE || "Black Hole Esports").slice(0,90)
+  subtitle: (process.env.BRAND_SUBTITLE || "Black Hole Esports").slice(0,90),
+  // Só confie em X-Forwarded-For quando o app estiver atrás de um proxy que o sobrescreve.
+  trustProxy: process.env.TRUST_PROXY === "true",
+  rateLoginPerMinute: positiveInt(process.env.RATE_LIMIT_LOGIN_PER_MINUTE, 120),
+  rateWritePerMinute: positiveInt(process.env.RATE_LIMIT_WRITE_PER_MINUTE, 120)
 });
+function positiveInt(raw, fallback) {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
 function paymentReadiness() {
   if (!config.paymentsEnabled) return {ready:false,issues:["MP_PAYMENTS_ENABLED não está ativo."]};
   const issues=[];
