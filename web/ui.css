@@ -307,6 +307,12 @@ html.lenis,html.lenis body{height:auto}
 .bh-profile-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--bh-space-5);margin-bottom:var(--bh-space-6)}
 .bh-profile-avatar{width:6rem;height:6rem;border-radius:50%;object-fit:cover;border:1px solid var(--bh-line-strong);flex:none}
 
+/* ---- formulário do painel (grade de dois) ------------------------------- */
+.bh-admin-form{display:grid;gap:var(--bh-space-4);grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:end}
+.bh-admin-form > .bh-field:first-child,.bh-admin-form > button{grid-column:1/-1}
+.bh-admin-form .bh-row{display:contents}
+.bh code{font-family:var(--bh-font);background:var(--bh-surface-3);padding:0 var(--bh-space-1);border-radius:var(--bh-radius-sm);font-size:.9em}
+
 /* ---- formulário embutido (editar perfil/guilda) ------------------------- */
 .bh-inline-form summary{cursor:pointer;color:var(--bh-silver);padding-block:var(--bh-space-2)}
 .bh-inline-form summary:hover{color:var(--bh-white)}

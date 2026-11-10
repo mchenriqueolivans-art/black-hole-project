@@ -18,6 +18,7 @@ const {playerProfile}=require("../../web/components/profile");
 const {myAccount}=require("../../web/components/account");
 const {guildDirectory,guildPage}=require("../../web/components/guilds");
 const {tournamentPage}=require("../../web/components/tournament");
+const {adminDashboard,adminTournament}=require("../../web/components/admin");
 const communityData=require("../community");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
@@ -136,7 +137,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
   const csv=(res,body,filename)=>send(res,200,body,"text/csv; charset=utf-8",{"Content-Disposition":`attachment; filename="${filename}"`});
   // Páginas e exportações que recebem /admin/.../<id do campeonato>.
   const GET_BY_TOURNAMENT=[
-    [/^\/admin\/torneio\/(\d+)$/,(res,t,s)=>send(res,200,pages.manageEvent(t,s))],
+    [/^\/admin\/torneio\/(\d+)$/,(res,t,s)=>send(res,200,adminTournament(t,s))], // Fase 8: visual novo
     [/^\/admin\/torneio\/(\d+)\/resultado-final$/,(res,t,s,u)=>{
       const round=u.searchParams.has("queda")?Number(u.searchParams.get("queda")):null;
       send(res,200,blackHoleFinal.resultPage(round?store.roundReport(t.id,round):store.finalReport(t.id),{preview:true}));
@@ -152,7 +153,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
   async function handle(req,res,u,sess){
     if(req.method==="POST"){await onPost(req,res,u,sess);return true;}
     if(req.method!=="GET")return false;
-    if(u.pathname==="/admin"){send(res,200,pages.admin(sess));return true;}
+    if(u.pathname==="/admin"){send(res,200,adminDashboard(sess));return true;} // Fase 8: visual novo
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
     // Protótipos da nova interface (Fases 6-7): visíveis só para a organização até aprovação.

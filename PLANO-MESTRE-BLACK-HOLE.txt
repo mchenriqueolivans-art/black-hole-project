@@ -429,15 +429,25 @@ EM ANDAMENTO. Pecas novas ficam em /admin/preview/* ate a troca final.
   no store.js/community.js, ja testadas.
 
 --------------------------------------------------------------------------------
-FASE 8 — Painel administrativo v2                                [ ]
+FASE 8 — Painel administrativo v2                                [~] 10/11/2026
 --------------------------------------------------------------------------------
-  [ ] Manter rotas existentes (/admin, /admin/criar, /admin/status,
-      /admin/resultado, /admin/export/:id) e evoluir layout com componentes.
-  [ ] Criar/editar torneio por jogo, abrir/fechar inscricoes, inscritos,
-      resultados, ranking, encerrar.
-  [ ] Financeiro SOMENTE LEITURA (admin nao aprova pagamento manualmente).
-  [ ] Gestao do Otimizador: produtos, precos, codigos emitidos, revogar codigo.
-  [ ] Toda acao critica registrada na trilha de auditoria (quem, quando, o que).
+  [x] /admin e /admin/torneio/:id no visual novo (web/components/admin.js:
+      adminDashboard e adminTournament). TODAS as rotas e endpoints antigos
+      mantidos: /admin/criar, /admin/status, /admin/resultado, /admin/editar,
+      /admin/escalacao, /admin/cancelar-inscricao, /admin/export*, /admin/oficial.
+  [x] Criar/editar torneio por jogo, abrir/fechar inscricoes, lista de
+      inscritos, registrar resultado, encerrar. Mesmas regras do backend.
+  [x] Financeiro SOMENTE LEITURA (tabela de eventos + CSV; o painel nao
+      aprova pagamento nem concede vaga).
+  [x] Testes: test/admin-ui.test.js (4) - so organizacao, dashboard/gestao no
+      design system, endpoints mantidos, acoes funcionam. Total: 134/134.
+  PENDENTE nesta fase:
+  [ ] Placar avancado (/admin/torneio/:id/pontuacao) e previa do podio seguem
+      no visual ANTIGO (web/scoreboard.js, web/final.js). Sao telas
+      especializadas; migrar depois.
+  [ ] Gestao do Otimizador (produtos/precos/codigos) -> depende da Fase 10.
+  [ ] Trilha de auditoria ja existe no backend (store.audit); falta uma TELA
+      de auditoria no painel (listar audit_logs). Avaliar aqui ou na Fase 12.
 
 --------------------------------------------------------------------------------
 FASE 9 — Bot Discord v2 (codigo; visual/embeds o dono ajusta depois)  [ ]

@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 8 — Painel administrativo no visual novo (10/11/2026)
+
+- `web/components/admin.js`: `/admin` (dashboard com stats, criar campeonato e lista) e `/admin/torneio/:id` (gestão) no design system.
+- Todos os endpoints mantidos; financeiro é só leitura; placar avançado segue no visual antigo por enquanto.
+- `test/admin-ui.test.js`: 4 testes (134 no total).
+
 ### Deploy de homologação (10/11/2026)
 
 - Visual novo publicado no app **Preview** da Square Cloud: https://blackholecup-homolog.squareweb.app (site sem bot, banco de preview).
