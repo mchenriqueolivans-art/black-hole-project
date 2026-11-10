@@ -1,0 +1,6 @@
+# Bibliotecas de terceiros e fontes: manter os bytes exatos (sem conversão de fim de linha).
+web/vendor/*.js  -text
+web/fonts/*.woff2 binary
+*.woff2 binary
+*.png binary
+*.sqlite binary

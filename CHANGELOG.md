@@ -2,6 +2,14 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 5 — Buraco negro 3D (10/11/2026)
+
+- `web/motion/blackhole.js`: cena Three.js com horizonte de eventos, anel de fótons e disco de acreção animado (shader).
+- Reage ao scroll e ao ponteiro; pausa fora da tela e com a aba oculta; limita o pixel ratio em telas fracas.
+- Sem WebGL ou com `prefers-reduced-motion`, mantém o disco estático desenhado em CSS, sem criar canvas.
+- `blackHoleHero()` e suporte a `<script type="module">` em `page()`; `.gitattributes` preserva os binários.
+- `npm test`: 116 testes (5 novos). Cena conferida no navegador; ainda não está em página pública.
+
 ### Fase 4 — Design system e motor de animação (10/11/2026)
 
 - `web/tokens.css` e `web/ui.css`: identidade BLACK HOLE (preto/prata/branco + dourado), fonte Archivo, componentes.

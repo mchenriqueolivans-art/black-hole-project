@@ -1,0 +1,232 @@
+/*
+ * BLACK HOLE — a cena 3D central (Plano Mestre, Fase 5)
+ *
+ * Módulo ES: importa Three.js (web/vendor/three.module.min.js). Monta um
+ * buraco negro — horizonte de eventos (esfera preta), anel de fótons e disco
+ * de acreção em prata/dourado — dentro de todo elemento [data-blackhole].
+ *
+ * Princípios do Plano Mestre:
+ *  - Reage ao scroll (aproxima e gira) e, de leve, ao ponteiro.
+ *  - Orçamento: limita o pixel ratio, cai de qualidade em telas fracas e
+ *    PARA quando sai da tela ou a aba fica oculta.
+ *  - Degrada com elegância: sem WebGL ou com prefers-reduced-motion, deixa
+ *    o fundo estático de CSS (classe .bh-bh-fallback) e não faz nada.
+ *
+ * A página NÃO depende desta cena para nada de conteúdo; é decoração.
+ */
+import * as THREE from "../vendor/three.module.min.js";
+
+const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function supportsWebGL(){
+  try{
+    const canvas=document.createElement("canvas");
+    return Boolean(window.WebGLRenderingContext&&(canvas.getContext("webgl2")||canvas.getContext("webgl")));
+  }catch(_){return false;}
+}
+
+// Disco de acreção: swirl de ruído em coordenadas polares, do interior quente
+// (branco/dourado) para a borda fria (prata), com um corte limpo no horizonte.
+const DISK_VERT=`
+  varying vec2 vUv;
+  void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
+`;
+const DISK_FRAG=`
+  precision highp float;
+  varying vec2 vUv;
+  uniform float uTime;
+  uniform vec3 uHot;      // interior
+  uniform vec3 uCool;     // borda
+  uniform float uIntensity;
+  // Ruído de valor simples (barato) + fbm.
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float noise(vec2 p){
+    vec2 i=floor(p),f=fract(p);
+    vec2 u=f*f*(3.0-2.0*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);
+  }
+  float fbm(vec2 p){
+    float v=0.0,a=0.5;
+    for(int i=0;i<5;i++){v+=a*noise(p);p*=2.02;a*=0.5;}
+    return v;
+  }
+  void main(){
+    // uv do RingGeometry: converte para raio (0 interno -> 1 externo) e ângulo.
+    vec2 c=vUv*2.0-1.0;
+    float r=length(c);
+    float ang=atan(c.y,c.x);
+    // Rotação diferencial: o interior gira mais rápido (como matéria caindo).
+    float swirl=ang*3.0 + uTime*(1.8-0.9*r) ;
+    float dens=fbm(vec2(swirl, r*7.0 - uTime*0.6));
+    dens=pow(dens,1.6);
+    // Brilho cai com o raio; borda interna incandescente.
+    float glow=smoothstep(1.0,0.25,r);
+    float inner=smoothstep(0.30,0.12,r);
+    vec3 col=mix(uCool,uHot,glow*0.8+inner*0.6);
+    float alpha=dens*glow*uIntensity;
+    alpha+=inner*0.9*uIntensity;              // anel quente interno
+    alpha*=smoothstep(0.08,0.16,r);           // recorte limpo no horizonte
+    if(alpha<0.01) discard;
+    gl_FragColor=vec4(col*(0.6+dens),alpha);
+  }
+`;
+
+function createScene(container,canvas){
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:"low-power"});
+  renderer.setClearColor(0x000000,0);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(42,1,0.1,100);
+  camera.position.set(0,0.9,6.2);
+  camera.lookAt(0,0,0);
+
+  const group=new THREE.Group();
+  // Leve inclinação: vemos o disco quase de lado, como nas referências.
+  group.rotation.x=-0.95;
+  scene.add(group);
+
+  // Horizonte de eventos: esfera preta fosca. Some com o fundo, mas ocupa o volume.
+  const horizon=new THREE.Mesh(new THREE.SphereGeometry(1.0,48,48),new THREE.MeshBasicMaterial({color:0x000000}));
+  group.add(horizon);
+
+  // Anel de fótons: um aro fino e brilhante bem rente ao horizonte.
+  const photon=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.012,16,120),
+    new THREE.MeshBasicMaterial({color:0xf4ecd8,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending}));
+  group.add(photon);
+
+  const diskUniforms={
+    uTime:{value:0},
+    uHot:{value:new THREE.Color(0xfff3d6)},
+    uCool:{value:new THREE.Color(0x9aa0aa)},
+    uIntensity:{value:1.0}
+  };
+  const diskMat=new THREE.ShaderMaterial({
+    vertexShader:DISK_VERT,fragmentShader:DISK_FRAG,uniforms:diskUniforms,
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide
+  });
+  const disk=new THREE.Mesh(new THREE.RingGeometry(1.08,3.4,128,1),diskMat);
+  group.add(disk);
+
+  // Poeira estelar discreta ao fundo (não concorre com o disco).
+  const starCount=320;
+  const positions=new Float32Array(starCount*3);
+  for(let i=0;i<starCount;i++){
+    const rad=14+Math.random()*26;
+    const a=Math.random()*Math.PI*2,b=Math.acos(2*Math.random()-1);
+    positions[i*3]=rad*Math.sin(b)*Math.cos(a);
+    positions[i*3+1]=rad*Math.sin(b)*Math.sin(a);
+    positions[i*3+2]=rad*Math.cos(b)-10;
+  }
+  const starGeo=new THREE.BufferGeometry();
+  starGeo.setAttribute("position",new THREE.BufferAttribute(positions,3));
+  const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xbfc3c9,size:0.05,transparent:true,opacity:0.6,sizeAttenuation:true}));
+  scene.add(stars);
+
+  const state={renderer,scene,camera,group,disk,diskUniforms,stars,horizon,photon,
+    geometries:[horizon.geometry,photon.geometry,disk.geometry,starGeo],
+    materials:[horizon.material,photon.material,diskMat,stars.material]};
+
+  state.resize=function(){
+    const rect=container.getBoundingClientRect();
+    const w=Math.max(1,rect.width),h=Math.max(1,rect.height);
+    // Telas pequenas/fracas: menos pixels para manter 60fps.
+    const weak=window.innerWidth<720||(navigator.hardwareConcurrency||8)<=4;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,weak?1.25:1.75));
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h;
+    camera.updateProjectionMatrix();
+  };
+  state.render=function(t,scroll,pointer){
+    diskUniforms.uTime.value=t;
+    // Rotação base + o scroll inclina o disco e aproxima de leve a câmera, sem
+    // mergulhar no horizonte (o que apagaria a cena).
+    group.rotation.z=t*0.08;
+    group.rotation.x=-0.95+scroll*0.3;
+    camera.position.z=6.2-scroll*0.8;
+    camera.position.y=0.9-scroll*0.12;
+    // Parallax suave do ponteiro.
+    camera.position.x+= (pointer.x*0.6 - camera.position.x)*0.05;
+    stars.rotation.y=t*0.01;
+    camera.lookAt(0,0,0);
+    renderer.render(scene,camera);
+  };
+  state.dispose=function(){
+    state.geometries.forEach(g=>g.dispose());
+    state.materials.forEach(m=>m.dispose());
+    renderer.dispose();
+  };
+  return state;
+}
+
+function mount(container){
+  if(container.dataset.blackholeReady)return;
+  container.dataset.blackholeReady="1";
+  // Sem WebGL ou com menos movimento: mantém o fundo estático de CSS.
+  if(reduceMotion||!supportsWebGL()){container.classList.add("is-static");return;}
+
+  const canvas=document.createElement("canvas");
+  canvas.className="bh-bh-canvas";
+  canvas.setAttribute("aria-hidden","true");
+  container.appendChild(canvas);
+
+  let scene;
+  try{scene=createScene(container,canvas);}
+  catch(_){container.classList.add("is-static");canvas.remove();return;}
+  container.classList.add("is-live");
+  scene.resize();
+  scene.render(0,0,{x:0,y:0});   // um quadro imediato, para nunca ficar preto antes do play()
+
+  // Scroll normalizado (0 no topo da seção, 1 quando ela saiu por cima).
+  let scroll=0;const pointer={x:0,y:0};
+  function readScroll(){
+    const rect=container.getBoundingClientRect();
+    const span=rect.height+window.innerHeight;
+    scroll=Math.min(1,Math.max(0,(window.innerHeight-rect.top)/span));
+  }
+  readScroll();
+
+  const start=performance.now();
+  const draw=()=>scene.render((performance.now()-start)/1000,scroll,pointer);
+  // Usa o ticker do GSAP só quando ele está REALMENTE ativo; senão, rAF próprio.
+  // (BHMotion.onFrame existe como stub mesmo com o motor desligado — não serve.)
+  const useGsap=()=>Boolean(window.BHMotion&&window.BHMotion.enabled&&window.BHMotion.onFrame);
+  let running=false,stopFrame=null,rafId=0;
+  function frame(){rafId=0;draw();if(running) rafId=requestAnimationFrame(frame);}
+  function play(){
+    if(running)return;running=true;
+    if(useGsap())stopFrame=window.BHMotion.onFrame(draw);
+    else rafId=requestAnimationFrame(frame);
+  }
+  function pause(){
+    running=false;
+    if(stopFrame){stopFrame();stopFrame=null;}
+    if(rafId){cancelAnimationFrame(rafId);rafId=0;}
+  }
+
+  // Só anima enquanto está visível na tela.
+  const io=new IntersectionObserver(entries=>{entries[0].isIntersecting?play():pause();},{threshold:0.01});
+  io.observe(container);
+  const onScroll=()=>readScroll();
+  const onPointer=e=>{pointer.x=(e.clientX/window.innerWidth)*2-1;pointer.y=(e.clientY/window.innerHeight)*2-1;};
+  const onResize=()=>{scene.resize();readScroll();};
+  const onVisibility=()=>{document.hidden?pause():play();};
+  window.addEventListener("scroll",onScroll,{passive:true});
+  window.addEventListener("pointermove",onPointer,{passive:true});
+  window.addEventListener("resize",onResize);
+  document.addEventListener("visibilitychange",onVisibility);
+
+  container.bhBlackhole={
+    destroy(){
+      pause();io.disconnect();
+      window.removeEventListener("scroll",onScroll);
+      window.removeEventListener("pointermove",onPointer);
+      window.removeEventListener("resize",onResize);
+      document.removeEventListener("visibilitychange",onVisibility);
+      scene.dispose();canvas.remove();
+      delete container.dataset.blackholeReady;
+    }
+  };
+}
+
+function boot(){document.querySelectorAll("[data-blackhole]").forEach(mount);}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+export {mount};

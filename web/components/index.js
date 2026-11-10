@@ -43,11 +43,13 @@ function footer(){
   return `<footer class="bh-footer"><div class="bh-wrap"><span>© ${new Date().getFullYear()} ${h(config.subtitle||config.brand)}</span><span>VOID CUP</span></div></footer>`;
 }
 const script=file=>`<script defer src="${assetUrl(file)}"></script>`;
+const moduleScript=file=>`<script type="module" src="${assetUrl(file)}"></script>`;
 /**
  * Documento completo no visual novo.
- * motion: carrega GSAP + Lenis + motor de animação. scripts: arquivos extras da lista pública.
+ * motion: carrega GSAP + Lenis + motor de animação. scripts: arquivos .js clássicos.
+ * modules: arquivos ES Module (ex.: motion/blackhole.js, que importa Three.js).
  */
-function page({title,description="",body,motion=true,scripts=[]}){
+function page({title,description="",body,motion=true,scripts=[],modules=[]}){
   const libs=motion?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js","vendor/lenis.min.js","motion/core.js"]:[];
   return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -57,7 +59,15 @@ function page({title,description="",body,motion=true,scripts=[]}){
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">
 </head><body class="bh"><a class="bh-skip" href="#conteudo">Pular para o conteúdo</a>
 ${header()}<main id="conteudo">${body}</main>${footer()}
-${[...libs,"ui/interactions.js",...scripts].map(script).join("")}</body></html>`;
+${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;
+}
+/**
+ * Hero com o buraco negro 3D ao fundo. Sem WebGL vira o fundo estático do CSS.
+ * `content` é HTML (título, botões). Quem usar deve passar modules:["motion/blackhole.js"].
+ */
+function blackHoleHero(content){
+  return `<section class="bh-bh-hero"><div class="bh-bh" data-blackhole aria-hidden="true"></div>
+    <div class="bh-wrap bh-bh-hero-inner" data-reveal="fade">${content}</div></section>`;
 }
 
 // ---- peças -----------------------------------------------------------------
@@ -141,4 +151,4 @@ function codeInput({name="code",label="Código",hint="",groups=[4,4,4]}={}){
     <p class="bh-code-message" aria-live="polite">${h(hint)}</p></div>`;
 }
 
-module.exports={page,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput};
+module.exports={page,blackHoleHero,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput};

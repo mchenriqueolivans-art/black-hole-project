@@ -27,6 +27,7 @@ const PUBLIC_FILES=Object.freeze({
   "tokens.css":CSS,
   "ui.css":CSS,
   "motion/core.js":JS,
+  "motion/blackhole.js":JS,
   "ui/code-input.js":JS,
   "ui/interactions.js":JS,
   "fonts/archivo-latin.woff2":"font/woff2",

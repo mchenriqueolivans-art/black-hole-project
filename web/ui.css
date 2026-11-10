@@ -253,6 +253,29 @@ html.lenis,html.lenis body{height:auto}
 .lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
 .lenis.lenis-stopped{overflow:clip}
 
+/* ---- hero com buraco negro 3D (Fase 5) ---------------------------------- */
+.bh-bh-hero{position:relative;isolation:isolate;overflow:hidden;min-height:min(92vh,56rem);
+  display:flex;align-items:center;padding-block:var(--bh-space-9)}
+.bh-bh{position:absolute;inset:0;z-index:-1;background:var(--bh-void)}
+.bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* Véu para o texto respirar sobre o disco, sem apagar o 3D. */
+.bh-bh-hero::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 40%,transparent 40%,rgba(0,0,0,.55) 100%),linear-gradient(to top,rgba(0,0,0,.6),transparent 30%)}
+.bh-bh-hero-inner{max-width:48rem}
+.bh-bh-hero-inner .bh-eyebrow{display:inline-block;font-stretch:var(--bh-label-stretch);font-weight:600;color:var(--bh-silver);letter-spacing:.12em;margin-bottom:var(--bh-space-4)}
+.bh-bh-hero h1{margin-bottom:var(--bh-space-4)}
+.bh-bh-hero .bh-lead{margin-bottom:var(--bh-space-6)}
+/* Fundo estático: um disco de acreção desenhado em CSS. Serve de base (sempre
+   visível atrás do canvas) e de fallback quando o 3D não roda. */
+.bh-bh::before{content:"";position:absolute;left:50%;top:48%;width:min(42rem,120vw);aspect-ratio:1;translate:-50% -50%;border-radius:50%;
+  background:radial-gradient(circle,#000 0 26%,transparent 27%),
+    conic-gradient(from 25deg,rgba(255,243,214,.95),rgba(214,178,106,.8) 14%,rgba(143,113,53,.2) 32%,transparent 48%,rgba(191,195,201,.3) 72%,rgba(255,243,214,.95));
+  filter:blur(16px);transform:rotateX(70deg) rotate(-10deg);opacity:.9}
+.bh-bh::after{content:"";position:absolute;left:50%;top:48%;width:9rem;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:#000;box-shadow:0 0 3rem 1rem #000}
+/* Quando o 3D assume, o desenho de CSS some suavemente. */
+.bh-bh.is-live::before,.bh-bh.is-live::after{opacity:0;transition:opacity 1.2s var(--bh-ease-out)}
+@media (prefers-reduced-motion:reduce){.bh-bh::before{filter:blur(16px) saturate(.9)}}
+
 /* ---- página de referência dos componentes (/admin/ui) ------------------- */
 .bh-spec{display:grid;gap:var(--bh-space-6);grid-template-columns:minmax(0,14rem) minmax(0,1fr);padding-block:var(--bh-space-7);border-top:1px solid var(--bh-line)}
 .bh-spec > header p{color:var(--bh-steel);font-size:var(--bh-text-sm);margin-top:var(--bh-space-2)}

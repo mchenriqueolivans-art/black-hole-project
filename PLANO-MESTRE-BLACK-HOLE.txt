@@ -316,16 +316,42 @@ Objetivo: base visual reutilizavel para qualquer redesign.
   - Falta a cena 3D (Fase 5) e o Lighthouse mobile formal (Fase 12).
 
 --------------------------------------------------------------------------------
-FASE 5 — Buraco negro 3D (peca central)                          [ ]
+FASE 5 — Buraco negro 3D (peca central)                          [x] 10/11/2026
 --------------------------------------------------------------------------------
-  [ ] web/motion/blackhole.js com Three.js: esfera escura, disco de acrecao
-      (shader com ruido, tons prata/branco/dourado leve), distorcao/lente
-      simples, particulas discretas.
-  [ ] Reage ao scroll (camera aproxima, disco gira mais, "absorve" a secao)
-      e ao mouse de leve.
-  [ ] Orcamento: limitar pixel ratio, desligar fora da tela, qualidade
-      automatica em celular fraco.
-  [ ] Fallback estatico (imagem/CSS) sem WebGL ou com reduced-motion.
+  [x] web/motion/blackhole.js (ES module, importa web/vendor/three.module.min):
+      horizonte de eventos (esfera preta), anel de fotons (torus brilhante) e
+      disco de acrecao via ShaderMaterial (ruido fbm em coordenadas polares,
+      rotacao diferencial, interior branco/dourado -> borda prata, additive
+      blending), mais poeira estelar discreta ao fundo.
+  [x] Reage ao scroll (inclina o disco e aproxima de leve a camera) e ao
+      ponteiro (parallax suave). Giro continuo de base.
+  [x] Orcamento: setPixelRatio limitado (1.25 em telas pequenas/fracas, 1.75
+      caso contrario), IntersectionObserver pausa fora da tela,
+      visibilitychange pausa com a aba oculta, dispose() libera a GPU.
+      Usa o ticker do GSAP quando ATIVO; senao, rAF proprio.
+  [x] Fallback: sem WebGL ou com prefers-reduced-motion, mantem o fundo
+      estatico de CSS (.bh-bh::before desenha um disco de acrecao) e nao
+      cria canvas. Hero: componente blackHoleHero() + page({modules:[...]}).
+  [x] page() ganhou suporte a <script type="module"> (modules:[]).
+  [x] CSP ajustada na Fase 4 ja cobre o 3D (worker-src blob:, connect-src).
+  [x] .gitattributes: mantem os bytes dos .min.js e .woff2 (sem conversao de
+      fim de linha), para os hashes de integridade baterem.
+  [x] Conferido no navegador (painel VISIVEL): cena renderiza (horizonte,
+      anel, disco dourado girando); fallback confirmado quando o painel esta
+      com reduced-motion. Ajustado: so usar o ticker do GSAP quando ativo
+      (antes o stub deixava o canvas preto) e scroll mais suave para nao
+      mergulhar no horizonte.
+  [x] Testes: test/blackhole.test.js (5) - entrega do modulo, hero+fallback,
+      <script type="module">, CSP, sanidade do codigo (import local do three,
+      export mount, reduced-motion, WebGL, pausa, pixel ratio, dispose).
+      Total: 116/116.
+  OBSERVACOES:
+  - O hero com a cena ainda NAO esta em nenhuma pagina publica; e usado na
+    montagem da home (Fase 6), apos o dono aprovar o prototipo.
+  - WebGL roda no navegador; os testes cobrem o servidor e a estrutura do
+    modulo, nao o render em si (conferido a olho).
+  - A "lente gravitacional" e sugerida pelo anel de fotons, nao e um efeito
+    de distorcao real (custaria mais desempenho). Pode evoluir se o dono quiser.
 
 --------------------------------------------------------------------------------
 FASE 6 — Nova Home (prototipo -> aprovacao -> producao)          [ ]
@@ -494,4 +520,9 @@ PARTE 9 — REGISTRO DE PROGRESSO (atualizar a cada fase)
              /admin/ui, campo de codigo do video R1 funcionando. 111/111
              testes, conferido no navegador. Base pronta; nenhuma pagina
              publica usa o visual novo ainda. Proxima: FASE 5 (buraco negro 3D).
+10/11/2026 - FASE 5 concluida na branch redesign/v2. Cena 3D do buraco negro
+             (Three.js) com disco de acrecao, orcamento de desempenho e
+             fallback estatico; conferida no navegador. 116/116 testes.
+             Hero pronto, ainda nao usado em pagina publica. Proxima: FASE 6
+             (nova home: prototipo -> aprovacao do dono -> producao).
 ================================================================================
