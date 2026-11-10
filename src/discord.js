@@ -8,6 +8,7 @@ const store=require("./store");
 const mp=require("./mercadopago");
 const { config,requirePaymentsReady }=require("./config");
 const { cleanName,parseLocalDate,fmtDate,money,publicName }=require("./security");
+const messages=require("./bot/messages");
 const client=new Client({intents:[GatewayIntentBits.Guilds]});
 const ephemeral={flags:MessageFlags.Ephemeral};
 const arg=(i,name)=>i.options.getString(name);
@@ -69,8 +70,27 @@ const commands=[
     .addIntegerOption(o=>o.setName("id").setDescription("ID do campeonato").setRequired(true)))
   .addSubcommand(s=>s.setName("listar").setDescription("Listar torneios deste servidor")),
   new SlashCommandBuilder().setName("minha-inscricao").setDescription("Ver sua inscrição")
-    .addIntegerOption(o=>o.setName("campeonato").setDescription("ID do campeonato").setRequired(true))
+    .addIntegerOption(o=>o.setName("campeonato").setDescription("ID do campeonato").setRequired(true)),
+  // Integração com o site novo (Fase 9). Qualquer pessoa pode usar.
+  new SlashCommandBuilder().setName("void").setDescription("Boas-vindas ao VOID e link do site"),
+  new SlashCommandBuilder().setName("perfil").setDescription("Ver o perfil de um jogador na BLACK HOLE")
+    .addUserOption(o=>o.setName("usuario").setDescription("Quem (vazio = você)"))
+    .addStringOption(o=>o.setName("jogo").setDescription("Focar num jogo")
+      .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"})),
+  new SlashCommandBuilder().setName("guilda").setDescription("Guildas da BLACK HOLE")
+    .addSubcommand(s=>s.setName("info").setDescription("Ver uma guilda pelo número")
+      .addIntegerOption(o=>o.setName("id").setDescription("Número da guilda").setRequired(true).setMinValue(1)))
+    .addSubcommand(s=>s.setName("listar").setDescription("Listar guildas de um jogo")
+      .addStringOption(o=>o.setName("jogo").setDescription("Jogo").setRequired(true)
+        .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"})))
 ].map(c=>c.toJSON());
+
+// Embrulha o resultado puro de messages.js num EmbedBuilder (o dono reestiliza em messages.js).
+function embedFrom(data){
+  const embed=new EmbedBuilder().setColor(data.color??0xd6b26a).setTitle(data.title).setDescription(data.lines.join("\n").slice(0,4000));
+  if(data.url) embed.setURL(data.url).setFooter({text:data.url});
+  return embed;
+}
 
 function buttons(t) {
   const row=new ActionRowBuilder().addComponents(
@@ -138,6 +158,19 @@ async function handleCommand(i) {
     if(!t) throw new Error("Campeonato não encontrado.");
     const r=store.activeRegistration(t.id,i.user.id)||store.row("SELECT * FROM registrations WHERE tournament_id=? AND captain_discord_id=? ORDER BY id DESC LIMIT 1",t.id,i.user.id);
     return i.reply({...ephemeral,content:r?`Inscrição **#${r.id}** • **${safe(r.team_name)}** • Estado: **${r.status}**${r.status==="pending"&&r.checkout_url?`\nPagamento: ${r.checkout_url}`:""}`:"Você não possui inscrição neste campeonato."});
+  }
+  // Comandos de integração com o site (qualquer pessoa, resposta efêmera para /perfil/guilda).
+  if(i.commandName==="void")
+    return i.reply({embeds:[embedFrom(messages.voidWelcome(config.publicBaseUrl))]});
+  if(i.commandName==="perfil") {
+    const target=i.options.getUser("usuario")||i.user;
+    return i.reply({...ephemeral,embeds:[embedFrom(messages.playerCard(target.id,{gameId:arg(i,"jogo"),publicBaseUrl:config.publicBaseUrl}))]});
+  }
+  if(i.commandName==="guilda") {
+    const sub=i.options.getSubcommand();
+    const data=sub==="info"?messages.guildInfo(num(i,"id"),{publicBaseUrl:config.publicBaseUrl})
+      :messages.guildList(arg(i,"jogo"),{publicBaseUrl:config.publicBaseUrl});
+    return i.reply({...ephemeral,embeds:[embedFrom(data)]});
   }
   if(i.commandName!=="campeonato") return;
   const sub=i.options.getSubcommand();

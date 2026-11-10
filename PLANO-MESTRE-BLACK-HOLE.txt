@@ -450,24 +450,38 @@ FASE 8 — Painel administrativo v2                                [~] 10/11/202
       de auditoria no painel (listar audit_logs). Avaliar aqui ou na Fase 12.
 
 --------------------------------------------------------------------------------
-FASE 9 — Bot Discord v2 (codigo; visual/embeds o dono ajusta depois)  [ ]
+FASE 9 — Bot Discord v2 (codigo; visual/embeds o dono ajusta depois)  [~] 10/11/2026
 --------------------------------------------------------------------------------
-  [ ] Inventario dos comandos atuais e eventos; nao duplicar.
-  [ ] Estrutura src/bot/commands/<nome>.js com registro automatico.
-  [ ] Comandos (subcomandos por jogo quando fizer sentido):
-        /campeonato publicar|listar|info|fechar
-        /minha-inscricao
-        /guilda criar|info|convidar|sair
-        /perfil [usuario] [jogo]
-        /codigo resgatar|status   (Otimizador)
-        /void (link do site / boas-vindas)
-  [ ] Bot chama a MESMA logica de src/ (sem duplicar regra de negocio).
-  [ ] Eventos do site -> Discord: torneio publicado, inscricao confirmada,
-      resultado lancado, compra confirmada (DM com codigo).
-  [ ] Cargos automaticos opcionais (membro da guilda, inscrito).
-  [ ] Tratamento de erros, respostas efemeras, logs, reconexao.
-  [ ] Textos/embeds centralizados em src/bot/messages.js (para o dono
-      personalizar o visual depois sem mexer na logica).
+  [x] Inventario feito: o bot (src/discord.js) JA e completo e JA reaproveita
+      store/community. Comandos existentes: /campeonato (criar, publicar,
+      fechar, reabrir, cancelar, inscritos, exportar, resultado, classificacao,
+      placar, divulgar-resultado, conferir, listar) e /minha-inscricao, mais
+      botoes (join/teams/ranking), modal de inscricao e fluxo de pagamento.
+      NAO duplicar nada disso.
+  [x] NOVOS comandos ligando o bot ao site novo (qualquer pessoa):
+        /void              boas-vindas + link do site
+        /perfil [usuario] [jogo]   perfil do jogador (perfis por jogo + stats)
+        /guilda info|listar        guilda pelo numero / guildas de um jogo
+  [x] Textos/embeds centralizados em src/bot/messages.js: FUNCOES PURAS
+      ({title,lines,url,color}) testaveis sem Discord. O dono reestiliza os
+      embeds mexendo SO nesse arquivo; src/discord.js so embrulha (embedFrom).
+  [x] Bot chama a MESMA logica (store/community/profiles). Regra de negocio
+      nao foi duplicada.
+  [x] Eventos site->Discord JA existiam: notifyPayment (DM + refresh do
+      anuncio + log da equipe) e refreshAnnouncement (torneio publicado/mudou).
+  [x] Tratamento de erro, respostas efemeras, log da equipe, reconexao: ja no
+      bot; os novos comandos seguem o mesmo padrao.
+  [x] Testes: test/bot-messages.test.js (7) - construtores puros. Total: 141/141.
+  DECISAO: NAO reescrevi o bot em src/bot/commands/<nome>.js com registro
+  automatico. O bot atual funciona, tem comandos testados e integra pagamento;
+  fatiar tudo agora seria risco alto sem forma de testar interativamente aqui.
+  src/bot/messages.js ja da ao dono o ponto unico para reestilizar.
+  PENDENTE nesta fase:
+  [ ] /codigo resgatar|status (Otimizador) -> depende da Fase 10.
+  [ ] Cargos automaticos opcionais (membro da guilda / inscrito).
+  [ ] DM com codigo na compra confirmada -> Fase 10.
+  OBS DEPLOY: os novos comandos so aparecem no Discord quando o bot reiniciar
+  em producao (startDiscord re-registra os slash commands no servidor).
 
 --------------------------------------------------------------------------------
 FASE 10 — Loja / Otimizador por codigo                           [ ]

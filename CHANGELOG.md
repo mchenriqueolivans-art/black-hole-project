@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 9 — Bot Discord: integração com o site novo (10/11/2026)
+
+- `src/bot/messages.js`: textos/embeds do bot como funções puras ({title, lines, url}), testáveis e o ponto único para reestilizar.
+- Novos comandos: `/void` (boas-vindas + site), `/perfil [usuario] [jogo]`, `/guilda info|listar` — reusando store/community/profiles.
+- Bot existente (`/campeonato`, `/minha-inscricao`, pagamento) mantido intacto.
+- `test/bot-messages.test.js`: 7 testes (141 no total). Os comandos aparecem no Discord quando o bot reiniciar.
+
 ### Fase 8 — Painel administrativo no visual novo (10/11/2026)
 
 - `web/components/admin.js`: `/admin` (dashboard com stats, criar campeonato e lista) e `/admin/torneio/:id` (gestão) no design system.
