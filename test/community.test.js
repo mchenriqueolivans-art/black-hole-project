@@ -85,17 +85,17 @@ test("assets usam hash do conteúdo e respeitam CSP e cache",async()=>{
   assert.equal(unversioned.status,200);
   assert.match(unversioned.headers.get("cache-control"),/must-revalidate/);
   assert.throws(()=>assetUrl("../../.env"),/não autorizado/);
-  // Fase 3: a home é pública; visitante recebe os mesmos assets versionados.
+  // Fase 7: a home é pública e usa o design system novo (tokens + ui).
   const visitorHome=await (await realFetch(base+"/")).text();
-  assert.ok(visitorHome.includes(assetUrl("style.css")));
-  assert.ok(visitorHome.includes(assetUrl("landing.css")));
+  assert.ok(visitorHome.includes(assetUrl("tokens.css")));
+  assert.ok(visitorHome.includes(assetUrl("ui.css")));
   const authenticated=await login(memberId,false);
   const homepage=await realFetch(base+"/",{headers:{Cookie:authenticated.cookie}});
   const html=await homepage.text();
-  assert.ok(html.includes(assetUrl("style.css")));
-  assert.ok(html.includes(assetUrl("landing.css")));
-  assert.ok(html.includes(assetUrl("home-motion.js")));
-  assert.doesNotMatch(html,/style="--delay:/,"a CSP bloqueia estilos inline");
+  assert.ok(html.includes(assetUrl("tokens.css")));
+  assert.ok(html.includes(assetUrl("ui.css")));
+  assert.ok(html.includes(assetUrl("motion/core.js")));
+  assert.doesNotMatch(html,/ style="/,"a CSP bloqueia estilos inline");
   const pageStyles=fs.readFileSync(path.join(__dirname,"..","web","landing.css"),"utf8");
   assert.match(pageStyles,/\.bh-game-grid \.bh-game-card:nth-child/);
 });
@@ -118,9 +118,9 @@ test("site aberto: visitante ve a home sem botao Entrar no cabecalho e areas de 
   const guest=await realFetch(base+"/",{redirect:"manual"});
   assert.equal(guest.status,200);
   const page=await guest.text();
-  assert.match(page,/Bem-vindo/);
-  const header=/<header class="topbar">[\s\S]*?<\/header>/.exec(page)[0];
-  assert.doesNotMatch(header,/Entrar|Cadastrar|href="\/sair"|href="\/admin"/,
+  assert.match(page,/Boas-Vindas|VOID/);
+  const header=/<header class="bh-header">[\s\S]*?<\/header>/.exec(page)[0];
+  assert.doesNotMatch(header,/Entrar|Cadastrar|action="\/sair"|href="\/admin"/,
     "cabecalho de visitante nao tem botao Entrar, Sair nem painel");
   assert.match(header,/href="\/minha-conta"/,"o acesso a conta e contextual");
   const styles=await realFetch(base+"/login.css");
@@ -159,7 +159,7 @@ test("primeiro login Discord cria conta e rejeita acesso admin para jogador comu
   const self=await realFetch(base+"/minha-conta",{headers:{Cookie:me.cookie}});
   assert.equal(self.status,200);
   const page=await self.text();
-  assert.match(page,/Meu histórico de partidas/);
+  assert.match(page,/Perfis por jogo|Minhas inscrições/,"minha conta no visual novo");
   assert.match(page,/avatars\/2222222222222222222/);
   const admin=await realFetch(base+"/admin",{redirect:"manual",headers:{Cookie:me.cookie}});
   assert.equal(admin.status,403,"jogador sem permissao nao ve financeiro/organizacao");
@@ -266,7 +266,7 @@ test("historico de partidas distingue resultados privados e oficiais",async()=>{
   assert.equal(official[0].team_kills,4);
   assert.equal(official[0].official,1);
   const page=await realFetch(base+"/perfil/"+memberId,{headers:{Cookie:user.cookie}});
-  assert.match(await page.text(),/Oficial/);
+  assert.match(await page.text(),/oficial/i,"perfil mostra o histórico oficial");
 });
 test("jogador da escalação vincula Discord somente com aprovação do capitão",async()=>{
   const captain=await login(ownerId,false);
@@ -301,8 +301,11 @@ test("jogador da escalação vincula Discord somente com aprovação do capitão
   assert.ok(player);
   store.setPlayerResult(t.id,r.id,1,player.id,2,1,ownerId,true);
   assert.equal(community.history(thirdId).find(x=>x.tournament_id===t.id).player_kills,2);
-  const personalPage=await realFetch(base+"/minha-conta",{headers:{Cookie:applicant.cookie}});
-  assert.match(await personalPage.text(),/Meus abates/);
+  // A estatística aparece no perfil público do jogador aprovado (visual novo: coluna "Abates").
+  const applicantProfile=await realFetch(base+"/perfil/"+thirdId);
+  assert.equal(applicantProfile.status,200);
+  assert.match(await applicantProfile.text(),/Abates/);
+  assert.equal((await realFetch(base+"/minha-conta",{headers:{Cookie:applicant.cookie}})).status,200);
 });
 test("organizador legitimamente autorizado usa painel; pagamentos seguem bloqueados",async()=>{
   const auth=await login(ownerId,true,"/admin/login");
@@ -537,10 +540,10 @@ test("universos filtram campeonatos e guildas sem misturar jogos",async()=>{
   const page=await home.text();
   for(const game of ["fate-trigger","valorant","superhero"])
     assert.match(page,new RegExp('href="/jogo/'+game+'"'));
-  assert.match(page,/NÃO É APENAS/);
-  assert.match(page,/PESSOAS REAIS/);
-  assert.match(page,/landing.css/);
-  assert.match(page,/home-motion.js/);
+  assert.match(page,/Não é apenas/,"seção quem somos");
+  assert.match(page,/Pessoas reais/,"seção comunidade");
+  assert.match(page,/ui\.css/);
+  assert.match(page,/motion\/core\.js/);
   assert.ok(store.tournamentsByGame("valorant").some(t=>t.id===vl.id));
   assert.ok(store.tournamentsByGame("fate-trigger").some(t=>t.id===ft.id));
   assert.throws(()=>store.createTournament({gameId:"counter-strike",title:"Evento inválido"}),/jogo válido/i);

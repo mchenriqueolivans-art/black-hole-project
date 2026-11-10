@@ -13,7 +13,7 @@ const {html:h}=require("../../src/security");
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const avatar=u=>community.avatarUrl({discord_id:u.discord_id,avatar_hash:u.avatar_hash});
 
-function guildDirectory(session,selectedGame=""){
+function guildDirectory(session,selectedGame="",{preview=false}={}){
   const game=findGame(selectedGame)?selectedGame:"";
   const mine=community.guildsFor(session.userId);
   const browse=(game?[findGame(game)]:GAMES).flatMap(g=>community.guildsByGame(g.id));
@@ -32,7 +32,7 @@ function guildDirectory(session,selectedGame=""){
       ${c.button({label:"Entrar na guilda",type:"submit"})}</form></div>`,{tone:"solid"});
   const filters=`<div class="bh-row"><a class="bh-tag" href="/guildas">Todos</a>${GAMES.map(g=>`<a class="bh-tag" href="/guildas?game=${h(g.id)}">${h(g.name)}</a>`).join("")}</div>`;
 
-  const body=`<div class="bh-preview-flag">Pré-visualização de Guildas — ainda não publicada</div>
+  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Guildas — ainda não publicada</div>':""}
   <section class="bh-section"><div class="bh-wrap">
     <div class="bh-stack" data-reveal><span class="bh-label">Comunidade</span><h1>Guildas do VOID</h1>
       <p class="bh-lead">Crie seu clã, escolha seu jogo e convide jogadores pelo Discord.</p></div>
@@ -45,8 +45,12 @@ function guildDirectory(session,selectedGame=""){
   return c.page({title:"Guildas",body});
 }
 
-function guildPage(g,session){
+function guildPage(g,session,{preview=false,invite=null}={}){
   const members=community.guildMembers(g.id);
+  // Convite recém-gerado: aparece UMA vez, logo após criar a guilda ou girar o código.
+  const invitePanel=invite?c.glassCard(`<div class="bh-stack"><h4>Convite criado — copie agora</h4>
+    <p class="bh-muted">Este código aparece só nesta tela. Compartilhe apenas com quem você quer convidar.</p>
+    <input class="bh-input" aria-label="Código privado de convite" readonly value="${h(invite)}"></div>`,{tone:"solid"}):"";
   const role=session?community.member(g.id,session.userId):null;
   const owner=session&&session.userId===g.owner_discord_id;
   const game=findGame(g.game_id,{includeLegacy:true});
@@ -77,13 +81,14 @@ function guildPage(g,session){
     <form method="post" action="/guildas/sair">${csrf(session)}<input type="hidden" name="id" value="${g.id}">${c.button({label:"Sair da guilda",variant:"ghost",type:"submit"})}</form></div></section>`:"";
   const joinHint=!role?`<section class="bh-section"><div class="bh-wrap">${c.emptyState({title:"Quer entrar?",text:"Peça ao líder o código de convite e entre pela página de guildas.",action:c.button({label:"Ir para guildas",href:"/guildas"})})}</div></section>`:"";
 
-  const body=`<div class="bh-preview-flag">Pré-visualização da guilda — ainda não publicada</div>
+  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da guilda — ainda não publicada</div>':""}
   <section class="bh-section bh-profile-hero"><div class="bh-wrap">
     <nav class="bh-breadcrumb"><a href="/guildas">Guildas</a> <span aria-hidden="true">/</span> ${h(game?.name||"Jogo")}</nav>
     <div class="bh-stack" data-reveal><div class="bh-row"><span class="bh-tag">${h(g.tag)}</span><h1>${h(g.name)}</h1></div>
       ${g.description?`<p class="bh-lead">${h(g.description)}</p>`:""}
       <p class="bh-muted">${h(game?.name||"Jogo")} · Líder ${h(g.owner_name)} · ${members.length} membro(s)</p></div>
   </div></section>
+  ${invitePanel?`<section class="bh-section"><div class="bh-wrap">${invitePanel}</div></section>`:""}
   <section class="bh-section"><div class="bh-wrap">
     <div class="bh-stack" data-reveal><span class="bh-label">Elenco</span><h2>Integrantes</h2></div>
     <div class="bh-grid" data-reveal-group>${memberRows}</div></div></section>

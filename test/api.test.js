@@ -97,12 +97,12 @@ test("visitante abre as páginas públicas; áreas de conta e painel levam ao lo
 });
 
 test("menu acompanha quem vê: visitante, membro e organização",async()=>{
-  const header=async who=>/<header class="topbar">[\s\S]*?<\/header>/.exec(await (await get("/",who)).text())[0];
+  const header=async who=>/<header class="bh-header">[\s\S]*?<\/header>/.exec(await (await get("/",who)).text())[0];
   const visitor=await header(null);
-  assert.doesNotMatch(visitor,/href="\/sair"|href="\/admin"|Entrar/);
+  assert.doesNotMatch(visitor,/action="\/sair"|href="\/admin"|Entrar/);
   assert.match(visitor,/href="\/minha-conta"/);
   const member=await header(sAna);
-  assert.match(member,/href="\/sair"/);
+  assert.match(member,/action="\/sair"/,"membro sai por formulário POST");
   assert.doesNotMatch(member,/href="\/admin"/,"membro comum não vê link do painel");
   assert.match(await header(sOrg),/href="\/admin"/);
 });

@@ -9,7 +9,7 @@ const {findGame}=require("../../src/games");
 const store=require("../../src/store");
 const {html:h,fmtDate,money}=require("../../src/security");
 
-function tournamentPage(id){
+function tournamentPage(id,{preview=false}={}){
   const t=store.tournament(Number(id));
   if(!t||t.status==="draft")return c.page({title:"Campeonato",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Campeonato indisponível",text:"Este campeonato não está publicado.",action:c.button({label:"Ver jogos",variant:"gold",href:"/#jogos"})})}</div></section>`});
@@ -29,7 +29,7 @@ function tournamentPage(id){
      <div class="bh-row">${r.players.map((p,i)=>`<span class="bh-tag">${i===0?"★ ":""}${h(p.game_name)}</span>`).join("")}</div></div>`,{tone:"solid"})).join("")}</div>`
     : c.emptyState({title:"Nenhuma equipe confirmada",text:"As equipes aparecem aqui conforme confirmam a inscrição."});
 
-  const body=`<div class="bh-preview-flag">Pré-visualização do campeonato — ainda não publicada</div>
+  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização do campeonato — ainda não publicada</div>':""}
   <section class="bh-section bh-profile-hero"><div class="bh-wrap">
     <nav class="bh-breadcrumb"><a href="/">BLACK HOLE</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(game?.id||"")}">${h(game?.name||"Jogo")}</a> <span aria-hidden="true">/</span> Campeonato</nav>
     <div class="bh-stack" data-reveal>${c.status(t.status)}<h1>${h(t.title)}</h1>

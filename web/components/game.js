@@ -18,7 +18,7 @@ function section(id,label,title,inner){
     <div data-reveal-group>${inner}</div></div></section>`;
 }
 
-function gameArea(gameId){
+function gameArea(gameId,{preview=false}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/#jogos"})})}</div></section>`});
@@ -60,7 +60,7 @@ function gameArea(gameId){
     : c.emptyState({title:"Ainda sem jogadores",text:`Crie seu perfil de ${game.name} para aparecer aqui e ser encontrado por guildas.`,
         action:c.button({label:"Minha conta",variant:"ghost",href:"/minha-conta"})});
 
-  const body=`<div class="bh-preview-flag">Pré-visualização da área de jogo — ainda não publicada</div>
+  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da área de jogo — ainda não publicada</div>':""}
     ${hero}
     ${section("campeonatos","Competição","Campeonatos",campeonatos)}
     ${section("guildas","Comunidade","Guildas",guildas)}

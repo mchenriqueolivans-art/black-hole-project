@@ -11,6 +11,10 @@ const siteRegistration=require("./site-registration");
 const games=require("./games");
 const profiles=require("./profiles");
 const {safeReturnPath}=require("./validate");
+// Fase 7: paginas publicas de conta/guildas/perfil no visual novo.
+const newAccount=require("../web/components/account");
+const newGuilds=require("../web/components/guilds");
+const newProfile=require("../web/components/profile");
 const API="https://discord.com/api/v10";
 const SESSION_COOKIE="winnerscup_session",STATE_COOKIE="winnerscup_oauth";
 const validId=x=>/^\d{16,22}$/.test(String(x||""));
@@ -120,12 +124,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       return true;
     }
     const publicProfile=/^\/perfil\/(\d{16,22})$/.exec(path);
-    if(method==="GET"&&publicProfile){send(res,200,social.publicProfile(publicProfile[1]));return true;}
+    if(method==="GET"&&publicProfile){send(res,200,newProfile.playerProfile(publicProfile[1]));return true;}
     const publicGuild=/^\/guilda\/(\d+)$/.exec(path);
     if(method==="GET"&&publicGuild) {
       const g=community.guild(Number(publicGuild[1]));
       if(!g){errorPage(res,404,"Guilda inexistente.");return true;}
-      send(res,200,social.guildPage(g,getSession(req)));return true;
+      send(res,200,newGuilds.guildPage(g,getSession(req)));return true;
     }
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isAccount=Boolean(siteSignup)||path==="/minha-conta"||path==="/guildas"||
@@ -147,8 +151,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         }catch(error) {errorPage(res,404,String(error.message||"Campeonato indisponível."));}
         return true;
       }
-      if(path==="/minha-conta") {send(res,200,social.myAccount(session));return true;}
-      if(path==="/guildas") {send(res,200,social.guildDirectory(session,u.searchParams.get("game")));return true;}
+      if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session));return true;}
+      if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
     }
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
     if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("application/x-www-form-urlencoded")) {
@@ -198,7 +202,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/guildas/criar") {
         const created=community.createGuild(session.userId,form.get("name"),form.get("tag"),form.get("description"),games.requireGame(form.get("game")));
-        send(res,201,social.guildPage(created.guild,session,created.invite),htmlType);return true;
+        send(res,201,newGuilds.guildPage(created.guild,session,{invite:created.invite}),htmlType);return true;
       }
       if(path==="/guildas/entrar") {
         const result=community.joinGuild(session.userId,form.get("invite"));
@@ -218,7 +222,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/guildas/convite") {
         const invitation=community.rotateInvite(guildId,session.userId);
-        send(res,200,social.guildPage(community.guild(guildId),session,invitation),htmlType);return true;
+        send(res,200,newGuilds.guildPage(community.guild(guildId),session,{invite:invitation}),htmlType);return true;
       }
       if(path==="/guildas/sair") {
         community.leaveGuild(guildId,session.userId);

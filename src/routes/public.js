@@ -7,6 +7,8 @@ const store=require("../store");
 const games=require("../games");
 const pages=require("../../web/views");
 const blackHoleFinal=require("../../web/final");
+const {gameArea}=require("../../web/components/game");
+const {tournamentPage}=require("../../web/components/tournament");
 
 function createPublicRoutes({send,json,errorPage}){
   const published=id=>{
@@ -35,8 +37,11 @@ function createPublicRoutes({send,json,errorPage}){
       json(res,200,{tournaments:data});
       return true;
     }
-    const gameRoute=/^\/jogo\/(fate-trigger|valorant|superhero|legacy)$/.exec(path);
-    if(gameRoute){send(res,200,pages.gameHub(gameRoute[1]));return true;}
+    // Fase 7: area de jogo no visual novo. 'legacy' continua no renderizador antigo
+    // (arquivo historico, sem area publica propria).
+    const gameRoute=/^\/jogo\/(fate-trigger|valorant|superhero)$/.exec(path);
+    if(gameRoute){send(res,200,gameArea(gameRoute[1]));return true;}
+    if(path==="/jogo/legacy"){send(res,200,pages.gameHub("legacy"));return true;}
     const apiOfficial=/^\/api\/public\/tournaments\/(\d+)\/results$/.exec(path);
     if(apiOfficial){
       const t=published(apiOfficial[1]);
@@ -77,7 +82,7 @@ function createPublicRoutes({send,json,errorPage}){
     if(publicMatch){
       const t=published(publicMatch[1]);
       if(!t)errorPage(res,404,"Campeonato não publicado.");
-      else send(res,200,pages.eventDetails(t));
+      else send(res,200,tournamentPage(t.id)); // Fase 7: visual novo
       return true;
     }
     return false;

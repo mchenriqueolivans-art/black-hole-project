@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 7 — Troca final: visual novo no ar (10/11/2026)
+
+- As rotas públicas passaram a usar o visual novo: `/`, `/jogo/:slug`, `/torneio/:id`, `/perfil/:id`, `/guilda/:id`, `/minha-conta`, `/guildas`.
+- A tarja de pré-visualização ficou só nas rotas `/admin/preview/*`.
+- Páginas especializadas (placar, resultado homologado, `/jogo/legacy`) e o painel `/admin/*` seguem no visual antigo (Fase 8).
+- Testes que checavam o visual antigo dessas rotas foram atualizados. `npm test`: 130 testes.
+
 ### Fase 7 — Guildas, conta e torneio no visual novo (10/11/2026)
 
 - `web/components/account.js`: Minha conta nova com o **formulário de perfil por jogo** (novos endpoints `POST /perfil/jogo` e `/perfil/jogo/remover`).

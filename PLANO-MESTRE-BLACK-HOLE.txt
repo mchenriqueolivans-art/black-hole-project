@@ -371,9 +371,8 @@ PROTOTIPO PRONTO. AGUARDANDO APROVACAO DO DONO antes da producao.
   [x] Conferido no navegador: desktop e mobile (375px) sem overflow; menu
       compacto; hero e cards legiveis. Fallback do 3D visto (painel com
       reduced-motion) e bonito.
-  [ ] >>> PARADA OBRIGATORIA: dono aprova o prototipo em /admin/preview/home
-      antes de qualquer troca da home "/" <<<  (PENDENTE)
-  [ ] Trocar a home oficial mantendo URLs antigas. (so apos aprovacao)
+  [x] >>> PARADA OBRIGATORIA: dono APROVOU o prototipo em 10/11/2026 <<<
+  [x] Home oficial trocada para o visual novo, mantendo URLs. Ver Fase 7.
   OBSERVACOES:
   - Falta um teste de acessibilidade/Lighthouse formal (Fase 12).
   - O texto e reaproveitado da home atual; o dono pode ajustar copy.
@@ -407,12 +406,24 @@ EM ANDAMENTO. Pecas novas ficam em /admin/preview/* ate a troca final.
   PENDENTE nesta fase:
   [ ] Configuracao por jogo em arquivo dedicado (hoje tudo em src/games.js;
       avaliar src/games/<slug>.js so quando as regras divergirem de verdade).
-  [ ] TROCA FINAL: apontar as rotas publicas ("/","/jogo/:slug","/guilda/:id",
-      "/perfil/:id","/torneio/:id","/minha-conta","/guildas") para os
-      renderizadores novos, de uma vez, para o site nao ficar meio novo/meio
-      velho. Precisa de OK do dono (visual ja aprovado na Fase 6).
-      Todas as pecas novas ja existem em /admin/preview/*; a troca e so
-      religar as rotas publicas a elas.
+  [x] TROCA FINAL FEITA (10/11/2026, dono autorizou): as rotas publicas agora
+      usam o visual novo:
+        "/"            -> home() (web/components/home.js)
+        "/jogo/:slug"  -> gameArea() (fate-trigger/valorant/superhero; legacy
+                          segue no renderizador antigo)
+        "/torneio/:id" -> tournamentPage()
+        "/perfil/:id"  -> playerProfile()
+        "/guilda/:id"  -> guildPage()  (convite recem-criado tambem no novo)
+        "/minha-conta" -> myAccount()  (com form de perfil por jogo)
+        "/guildas"     -> guildDirectory()
+      A tarja "pre-visualizacao" so aparece nas rotas /admin/preview/* (preview:true).
+      Testes antigos que conferiam marcadores do visual ANTIGO em "/", /jogo,
+      /perfil, /minha-conta foram atualizados para o novo. 130/130.
+  PAGINAS QUE SEGUEM NO VISUAL ANTIGO (especializadas; fora do escopo da Fase 7):
+    /torneio/:id/pontuacao (placar), /torneio/:id/resultado-final e /queda,
+    /jogo/legacy, e TODO o painel /admin/* (Fase 8). O cabecalho delas e o
+    antigo (web/views.js), entao ha diferenca visual ao navegar para essas.
+  PENDENTE: config por jogo em arquivo dedicado (so quando as regras divergirem).
   OBSERVACAO: backend de guildas/torneios/inscricoes NAO muda; so a camada
   visual. As regras (anti-duplicidade, trava de elenco, permissoes) seguem
   no store.js/community.js, ja testadas.

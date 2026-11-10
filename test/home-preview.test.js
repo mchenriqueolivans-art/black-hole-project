@@ -39,14 +39,16 @@ test.before(async()=>{
 });
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
-test("o protótipo é só da organização e não toca a home atual",async()=>{
+test("a rota de protótipo é só da organização; a home pública já usa o visual novo (Fase 7)",async()=>{
   assert.equal((await get("/admin/preview/home")).status,302,"visitante vai ao login");
   assert.equal((await get("/admin/preview/home",sMember)).status,403,"membro comum não entra");
   const page=await get("/admin/preview/home",sOrg);
   assert.equal(page.status,200);
-  // A home de verdade ("/") segue sendo a antiga (sem o buraco negro 3D).
-  const real=await (await get("/",sOrg)).text();
-  assert.doesNotMatch(real,/data-blackhole/,"a home publicada não mudou");
+  assert.match(await page.text(),/ainda não publicada/,"o preview mantém a tarja");
+  // Após a troca da Fase 7, a home pública ("/") tem o buraco negro, mas SEM a tarja de preview.
+  const real=await (await get("/")).text();
+  assert.match(real,/data-blackhole/,"a home publicada agora é a nova");
+  assert.doesNotMatch(real,/ainda não publicada/,"sem a tarja de preview na home pública");
 });
 
 test("o protótipo mostra a pré-visualização, os 3 jogos e a cena 3D",async()=>{

@@ -35,7 +35,7 @@ function profileForm(session,existing){
     ${c.button({label:existing?"Salvar perfil":"Criar perfil",variant:"gold",type:"submit"})}</form>`;
 }
 
-function myAccount(session){
+function myAccount(session,{preview=false}={}){
   const account=community.account(session.userId);
   const gameProfiles=profiles.profilesFor(session.userId);
   const guilds=community.guildsFor(session.userId);
@@ -56,7 +56,7 @@ function myAccount(session){
     <p class="bh-card-meta"><span>${h(findGame(r.game_id,{includeLegacy:true})?.name||"Jogo")}</span><span>Equipe: ${h(r.team_name)}</span></p></a>`).join("")}</div>`
     : c.emptyState({title:"Sem inscrições",text:"Você ainda não inscreveu uma equipe. Encontre um campeonato aberto.",action:c.button({label:"Ver jogos",variant:"ghost",href:"/#jogos"})});
 
-  const body=`<div class="bh-preview-flag">Pré-visualização de Minha conta — ainda não publicada</div>
+  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Minha conta — ainda não publicada</div>':""}
   <section class="bh-section bh-profile-hero"><div class="bh-wrap">
     <div class="bh-profile-head" data-reveal>
       <img class="bh-profile-avatar" src="${h(community.avatarUrl(account))}" alt="Sua foto" referrerpolicy="no-referrer">

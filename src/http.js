@@ -17,6 +17,7 @@ const {serveAsset}=require("./static-assets");
 const store=require("./store");
 const mp=require("./mercadopago");
 const pages=require("../web/views");
+const {home}=require("../web/components/home");
 const {refreshAnnouncement,notifyPayment}=require("./discord");
 const {createWebhookProcessor}=require("./webhook-processor");
 const {createAccountRoutes}=require("./account-http");
@@ -59,7 +60,8 @@ function tooMany(res,limit,isApi){
 async function route(req,res,u,current) {
   const method=req.method;
   const isApi=u.pathname.startsWith("/api/");
-  if(method==="GET"&&u.pathname==="/") return send(res,200,pages.home());
+  // Fase 7: a home publica agora usa o visual novo (design system + buraco negro 3D).
+  if(method==="GET"&&u.pathname==="/") return send(res,200,home());
   if(LOGIN_PATHS.has(u.pathname)) {
     const limit=loginLimiter.hit("login:"+clientIp(req,config.trustProxy));
     if(!limit.ok) return tooMany(res,limit,false);

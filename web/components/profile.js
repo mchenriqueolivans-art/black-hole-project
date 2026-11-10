@@ -23,7 +23,7 @@ function summarize(rows){
   return {matches:rows.length,tournaments:tournaments.size,kills,wins,best};
 }
 
-function playerProfile(discordId){
+function playerProfile(discordId,{preview=false}={}){
   const account=community.account(discordId);
   if(!account)return c.page({title:"Jogador",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Jogador não encontrado",text:"Ainda não existe um perfil vinculado a esta conta Discord.",action:c.button({label:"Ver guildas",variant:"gold",href:"/guildas"})})}</div></section>`});
@@ -74,7 +74,7 @@ function playerProfile(discordId){
   const block=(id,label,title,inner)=>`<section class="bh-section" id="${id}"><div class="bh-wrap">
     <div class="bh-stack" data-reveal><span class="bh-label">${h(label)}</span><h2>${h(title)}</h2></div><div>${inner}</div></div></section>`;
 
-  const body=`<div class="bh-preview-flag">Pré-visualização do perfil — ainda não publicada</div>
+  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização do perfil — ainda não publicada</div>':""}
     ${hero}
     ${block("perfis","Identidade competitiva","Perfis por jogo",perfis)}
     ${block("guildas","Comunidade","Guildas",guildas)}

@@ -42,7 +42,7 @@ function statRow(items){
     `<div class="bh-stat"><b class="bh-num">${h(value)}</b><span>${h(label)}</span></div>`).join("")}</div>`;
 }
 
-function previewHome(){
+function home({preview=false}={}){
   const published=store.tournaments().filter(t=>t.status!=="draft"&&t.status!=="cancelled");
   const openNow=published.filter(t=>t.status==="open").length;
 
@@ -87,9 +87,9 @@ function previewHome(){
       ${GAMES.map(game=>c.gameCard(game,gameStats(game.id))).join("")}</div>
   </div></section>`;
 
-  const body=`<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>
+  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>':""}
     ${hero}${sobre}${comunidade}${ponte}${jogos}`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,modules:["motion/blackhole.js"]});
 }
-module.exports={previewHome};
+module.exports={home,previewHome:()=>home({preview:true})};
