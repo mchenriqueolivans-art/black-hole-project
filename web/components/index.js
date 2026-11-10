@@ -1,0 +1,144 @@
+"use strict";
+/*
+ * BLACK HOLE — componentes de interface (Plano Mestre, Fase 4)
+ *
+ * Funções que devolvem HTML pronto. Regras:
+ *  - Todo texto vindo de fora passa por h() (escape). Parâmetros chamados
+ *    `html`/`body`/`content` são HTML já montado por outro componente.
+ *  - Nada de estilo ou script inline: a CSP do site bloqueia. Visual vem de
+ *    web/ui.css; comportamento, de web/ui/*.js via atributos data-*.
+ *  - Páginas novas usam page(); as antigas seguem em web/views.js até migrarem.
+ */
+const {html:h,money,fmtDate}=require("../../src/security");
+const {config}=require("../../src/config");
+const {assetUrl}=require("../../src/static-assets");
+const requestContext=require("../../src/request-context");
+const games=require("../../src/games");
+
+const attrs=map=>Object.entries(map).filter(([,v])=>v!==undefined&&v!==null&&v!==false)
+  .map(([k,v])=>v===true?` ${k}`:` ${k}="${h(v)}"`).join("");
+let serial=0;
+const uid=prefix=>`${prefix}-${++serial}`;
+
+// ---- estrutura da página ---------------------------------------------------
+function navLinks(){
+  const viewer=requestContext.current();
+  const session=viewer?.session||null;
+  const links=[["Início","/"],["Jogos","/#jogos"],["Guildas","/guildas"],[session?"Meu perfil":"Minha conta","/minha-conta"]];
+  if(session?.isAdmin)links.push(["Painel","/admin"]);
+  const items=links.map(([label,url])=>`<a href="${h(url)}">${h(label)}</a>`).join("");
+  // Sair é uma ação que muda estado: formulário POST com token, não um link.
+  const logout=session?`<form method="post" action="/sair"><input type="hidden" name="csrf" value="${h(session.csrf)}"><button type="submit">Sair</button></form>`:"";
+  return items+logout;
+}
+function header(){
+  const links=navLinks();
+  return `<header class="bh-header"><div class="bh-wrap bh-header-inner">
+    <a class="bh-brand" href="/"><span class="bh-mark" aria-hidden="true"></span>${h(config.subtitle||config.brand)}</a>
+    <nav class="bh-nav" aria-label="Principal">${links}</nav>
+    <details class="bh-menu"><summary aria-label="Abrir menu">Menu</summary><nav class="bh-nav" aria-label="Principal, versão compacta">${links}</nav></details>
+  </div></header>`;
+}
+function footer(){
+  return `<footer class="bh-footer"><div class="bh-wrap"><span>© ${new Date().getFullYear()} ${h(config.subtitle||config.brand)}</span><span>VOID CUP</span></div></footer>`;
+}
+const script=file=>`<script defer src="${assetUrl(file)}"></script>`;
+/**
+ * Documento completo no visual novo.
+ * motion: carrega GSAP + Lenis + motor de animação. scripts: arquivos extras da lista pública.
+ */
+function page({title,description="",body,motion=true,scripts=[]}){
+  const libs=motion?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js","vendor/lenis.min.js","motion/core.js"]:[];
+  return `<!doctype html><html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">${description?`<meta name="description" content="${h(description)}">`:""}
+<title>${h(title)} • ${h(config.brand)}</title>
+<link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">
+</head><body class="bh"><a class="bh-skip" href="#conteudo">Pular para o conteúdo</a>
+${header()}<main id="conteudo">${body}</main>${footer()}
+${[...libs,"ui/interactions.js",...scripts].map(script).join("")}</body></html>`;
+}
+
+// ---- peças -----------------------------------------------------------------
+/** Botão ou link com aparência de botão (quando recebe href). */
+function button({label,href,variant,size,type="button",block=false,disabled=false,data={}}){
+  const common={class:"bh-btn","data-variant":variant,"data-size":size,"data-block":block,...Object.fromEntries(Object.entries(data).map(([k,v])=>["data-"+k,v]))};
+  return href
+    ?`<a${attrs({...common,href,"aria-disabled":disabled?"true":undefined})}>${h(label)}</a>`
+    :`<button${attrs({...common,type,disabled})}>${h(label)}</button>`;
+}
+/** Cartão de vidro com cantos chanfrados. tone:"solid" para fundo opaco. */
+function glassCard(content,{tone,tag="div",id}={}){
+  return `<${tag}${attrs({class:"bh-glass",id,"data-tone":tone})}>${content}</${tag}>`;
+}
+const STATUS={draft:"Rascunho",open:"Inscrições abertas",closed:"Inscrições encerradas",cancelled:"Cancelado",live:"Ao vivo"};
+function status(state){
+  return `<span class="bh-status" data-state="${h(state)}">${h(STATUS[state]||state)}</span>`;
+}
+function gameCard(game,{tournaments=0,guilds=0}={}){
+  const plural=(n,one,many)=>`<span><b class="bh-num">${Number(n)}</b>${n===1?one:many}</span>`;
+  return `<a class="bh-game" href="/jogo/${h(game.id)}" data-tag="${h(game.tag)}">
+    <h3>${h(game.name)}</h3><p class="bh-muted">${h(game.intro)}</p>
+    <div class="bh-game-counts">${plural(tournaments,"campeonato","campeonatos")}${plural(guilds,"guilda","guildas")}</div></a>`;
+}
+function guildCard(g){
+  const game=games.findGame(g.game_id,{includeLegacy:true});
+  const members=Number(g.member_count)||0;
+  return `<a class="bh-card" href="/guilda/${Number(g.id)}">
+    <div class="bh-row"><span class="bh-tag">${h(g.tag)}</span><h4>${h(g.name)}</h4></div>
+    ${g.description?`<p class="bh-muted">${h(g.description)}</p>`:""}
+    <div class="bh-card-foot bh-card-meta"><span>${h(game?.name||"Jogo não definido")}</span><span class="bh-num">${members} ${members===1?"membro":"membros"}</span></div></a>`;
+}
+/** t: linha de torneio; counts: {confirmed,pending}. */
+function tournamentCard(t,counts={confirmed:0,pending:0}){
+  const taken=Number(counts.confirmed||0)+Number(counts.pending||0);
+  const capacity=Math.max(1,Number(t.capacity)||1);
+  const game=games.findGame(t.game_id,{includeLegacy:true});
+  const percent=Math.min(100,Math.round(100*taken/capacity));
+  return `<a class="bh-card" href="/torneio/${Number(t.id)}">
+    ${status(t.status)}<h4>${h(t.title)}</h4>
+    <div class="bh-card-meta"><span>${h(game?.name||"Jogo não definido")}</span><span>${h(fmtDate(t.starts_at))}</span><span>${h(String(t.mode||"").toUpperCase())}</span></div>
+    <div><div class="bh-row bh-card-meta"><span class="bh-num">${taken} de ${capacity} vagas</span></div>
+      <progress class="bh-visually-hidden" value="${taken}" max="${capacity}">${percent}%</progress>
+      <div class="bh-meter" aria-hidden="true" data-fill="${Math.round(percent/5)*5}"><span></span></div></div>
+    <div class="bh-card-foot"><span class="bh-label">${Number(t.fee_cents)>0?h(money(t.fee_cents)):"Inscrição gratuita"}</span></div></a>`;
+}
+/** rows: [{team_name,rounds_played,wins,kills,deaths,points}] já ordenadas. */
+function rankingTable(rows,{caption="Classificação"}={}){
+  if(!rows.length)return emptyState({title:"Ainda sem resultados",text:"A classificação aparece aqui assim que a organização lançar a primeira partida."});
+  const body=rows.map((r,i)=>`<tr data-rank="${i+1}"><td class="is-rank">${i+1}</td><td>${h(r.team_name)}</td>
+    <td class="is-num">${Number(r.rounds_played)}</td><td class="is-num">${Number(r.wins)}</td><td class="is-num">${Number(r.kills)}</td>
+    <td class="is-num">${Number(r.deaths)}</td><td class="is-num is-points">${Number(r.points)}</td></tr>`).join("");
+  return `<div class="bh-table-scroll" tabindex="0" role="region" aria-label="${h(caption)}"><table class="bh-table"><caption>${h(caption)}</caption>
+    <thead><tr><th scope="col">#</th><th scope="col">Equipe</th><th scope="col" class="is-num">Partidas</th><th scope="col" class="is-num">Vitórias</th>
+    <th scope="col" class="is-num">Abates</th><th scope="col" class="is-num">Mortes</th><th scope="col" class="is-num">Pontos</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+/** Tela vazia que diz o que fazer em seguida. action: HTML de um button(). */
+function emptyState({title,text,action=""}){
+  return `<div class="bh-empty"><h4>${h(title)}</h4><p>${h(text)}</p>${action}</div>`;
+}
+/** Modal nativo (<dialog>). Abre com <button data-bh-open="id">. */
+function modal({id,title,body,actions=""}){
+  return `<dialog class="bh-modal" id="${h(id)}" aria-labelledby="${h(id)}-titulo">${glassCard(
+    `<div class="bh-stack"><h3 id="${h(id)}-titulo">${h(title)}</h3>${body}</div><div class="bh-modal-actions">${actions}</div>`)}</dialog>`;
+}
+/**
+ * Campo de código em células. groups define os blocos (ex.: [4,4,4]).
+ * Sem JavaScript funciona como um campo de texto comum com o mesmo name.
+ */
+function codeInput({name="code",label="Código",hint="",groups=[4,4,4]}={}){
+  const id=uid("codigo");
+  const total=groups.reduce((a,b)=>a+b,0);
+  let position=0;
+  // Cada grupo de 4 fica num bloco que não se quebra; a quebra só acontece ENTRE grupos.
+  const cells=groups.map((size,g)=>(g?'<span class="bh-code-sep" aria-hidden="true"></span>':"")+
+    '<span class="bh-code-group">'+Array.from({length:size},()=>{position++;return `<input class="bh-code-cell" id="${id}-${position}" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Caractere ${position} de ${total}">`;}).join("")+'</span>').join("");
+  return `<div class="bh-code" data-bh-code data-state="idle">
+    <label class="bh-label" for="${id}">${h(label)}</label>
+    <input class="bh-input bh-code-plain" id="${id}" name="${h(name)}" required autocomplete="off" autocapitalize="characters" spellcheck="false" minlength="${total}" maxlength="${total+groups.length-1}">
+    <div class="bh-code-cells" role="group" aria-label="${h(label)}, ${total} caracteres" hidden>${cells}</div>
+    <p class="bh-code-message" aria-live="polite">${h(hint)}</p></div>`;
+}
+
+module.exports={page,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput};

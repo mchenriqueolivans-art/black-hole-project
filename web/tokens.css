@@ -1,0 +1,100 @@
+/*
+ * BLACK HOLE ESPORTS — design tokens (Plano Mestre, Fase 4)
+ *
+ * Fonte única da identidade visual. Componentes e páginas novas usam SOMENTE
+ * estas variáveis; para mudar a marca, muda-se aqui.
+ *
+ * Ideia: o buraco negro. Preto absoluto no fundo (o horizonte de eventos),
+ * cinzas neutros como superfícies, prata como a luz que ainda escapa e um
+ * dourado quente — o disco de acreção — reservado para UM destaque por tela.
+ */
+@font-face{
+  font-family:"Archivo";
+  src:url("/fonts/archivo-latin.woff2") format("woff2-variations");
+  font-weight:100 900;
+  font-stretch:62% 125%;
+  font-style:normal;
+  font-display:swap;
+}
+
+:root{
+  /* Cor — base */
+  --bh-void:#000000;          /* fundo da página */
+  --bh-surface-1:#0d0d0d;     /* faixas e seções */
+  --bh-surface-2:#161616;     /* cartões opacos */
+  --bh-surface-3:#1f1f1f;     /* campos, itens em foco */
+  --bh-line:#2b2b2b;          /* divisórias */
+  --bh-line-strong:#4a4d52;
+  --bh-steel:#7d828a;         /* texto de apoio */
+  --bh-silver:#bfc3c9;        /* texto secundário, bordas de vidro */
+  --bh-white:#ffffff;         /* texto principal */
+  /* Cor — sinais */
+  --bh-gold:#d6b26a;          /* disco de acreção: um destaque por tela */
+  --bh-gold-deep:#8f7135;
+  --bh-ok:#6fd6a0;
+  --bh-danger:#ff6b6b;
+  --bh-on-gold:#0d0d0d;
+
+  /* Vidro (cartões sobre o buraco negro ou sobre imagem) */
+  --bh-glass-fill:rgba(255,255,255,.045);
+  --bh-glass-fill-strong:rgba(255,255,255,.08);
+  --bh-glass-edge:linear-gradient(140deg,rgba(255,255,255,.55),rgba(191,195,201,.12) 38%,rgba(191,195,201,.04) 62%,rgba(255,255,255,.3));
+  --bh-glass-blur:22px;
+  --bh-cut:18px;              /* chanfro dos cantos do vidro */
+
+  /* Tipografia — uma família, duas vozes pela largura */
+  --bh-font:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --bh-display-stretch:125%;  /* títulos: expandida */
+  --bh-label-stretch:112%;    /* rótulos e botões */
+  --bh-text-stretch:100%;     /* leitura */
+  /* Escala clássica: 12 14 16 18 21 24 36 48 60 72 */
+  --bh-text-xs:.75rem;
+  --bh-text-sm:.875rem;
+  --bh-text-md:1rem;
+  --bh-text-lg:1.125rem;
+  --bh-text-xl:1.3125rem;
+  --bh-text-2xl:1.5rem;
+  --bh-text-3xl:clamp(1.75rem,1.2rem + 2.2vw,2.25rem);
+  --bh-text-4xl:clamp(2.1rem,1.2rem + 3.8vw,3rem);
+  --bh-text-5xl:clamp(2.5rem,1rem + 6vw,4.5rem);
+  --bh-leading-tight:1.04;
+  --bh-leading-snug:1.25;
+  --bh-leading-body:1.55;
+  --bh-measure:66ch;
+
+  /* Espaço (base 4px) */
+  --bh-space-1:.25rem;
+  --bh-space-2:.5rem;
+  --bh-space-3:.75rem;
+  --bh-space-4:1rem;
+  --bh-space-5:1.5rem;
+  --bh-space-6:2rem;
+  --bh-space-7:3rem;
+  --bh-space-8:4rem;
+  --bh-space-9:6rem;
+  --bh-space-10:9rem;
+  --bh-page:min(1200px,100% - 2 * var(--bh-gutter));
+  --bh-gutter:clamp(1rem,4vw,2.5rem);
+
+  /* Forma */
+  --bh-radius-sm:4px;
+  --bh-radius-md:10px;
+  --bh-radius-pill:999px;
+  --bh-shadow-lift:0 24px 60px -24px rgba(0,0,0,.9);
+  --bh-ring:0 0 0 2px var(--bh-void),0 0 0 4px var(--bh-white);
+
+  /* Movimento */
+  --bh-ease-out:cubic-bezier(.16,1,.3,1);
+  --bh-ease-in-out:cubic-bezier(.65,0,.35,1);
+  --bh-fast:140ms;
+  --bh-base:320ms;
+  --bh-slow:700ms;
+
+  --bh-z-header:40;
+  --bh-z-modal:60;
+  --bh-z-toast:70;
+}
+
+@media (prefers-reduced-motion:reduce){
+  :root{--bh-fast:0ms;--bh-base:0ms;--bh-slow:0ms}
+}

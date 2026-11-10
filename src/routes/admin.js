@@ -11,6 +11,7 @@ const games=require("../games");
 const {parseLocalDate}=require("../security");
 const pages=require("../../web/views");
 const blackHoleFinal=require("../../web/final");
+const {uiGallery}=require("../../web/components/gallery");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial"]);
@@ -145,6 +146,8 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(req.method==="POST"){await onPost(req,res,u,sess);return true;}
     if(req.method!=="GET")return false;
     if(u.pathname==="/admin"){send(res,200,pages.admin(sess));return true;}
+    // Referência interna do design system (Fase 4).
+    if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
     for(const [pattern,render] of GET_BY_TOURNAMENT){
       const match=pattern.exec(u.pathname);
       if(!match)continue;

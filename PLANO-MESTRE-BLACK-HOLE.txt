@@ -273,22 +273,47 @@ DECISAO DO DONO (10/11/2026): abrir o site ao publico.
   - O visual das paginas publicas ainda e o antigo; so o acesso mudou.
 
 --------------------------------------------------------------------------------
-FASE 4 — Design system e motor de animacao                       [ ]
+FASE 4 — Design system e motor de animacao                       [x] 10/11/2026
 --------------------------------------------------------------------------------
 Objetivo: base visual reutilizavel para qualquer redesign.
-  [ ] web/tokens.css: cores (void-black, graphite, silver, white, gold-accent,
-      success, danger), tipografia, espacos, raios, sombras, blur do vidro,
-      duracoes e curvas de animacao.
-  [ ] Unificar style/landing/login/final.css usando tokens (sem mudar layout).
-  [ ] web/vendor/: GSAP, ScrollTrigger, Lenis, Three.js (versoes fixas) +
-      inclusao no allowlist de static-assets.js.
-  [ ] web/motion/core.js: inicializa Lenis+ScrollTrigger, respeita
-      reduced-motion, pausa fora da tela, API data-reveal="fade|rise|mask".
-  [ ] Componentes (funcoes de template em web/components/): header, footer,
-      botao, card de vidro (R1), card de jogo, card de guilda, card de torneio,
-      tabela de ranking, estado vazio, toast, modal, input de codigo (R1).
-  [ ] Pagina interna /_ui (so admin) mostrando todos os componentes.
-Pronto quando: /_ui renderiza tudo e Lighthouse mobile sem regressao.
+  [x] web/tokens.css: paleta (void/surfaces/line/steel/silver/white + gold,
+      ok, danger), fonte Archivo (variavel), escala tipografica, espacos,
+      formas, vidro (blur/borda/chanfro) e movimento (curvas/duracoes).
+      Dourado = disco de acrecao, UM destaque por tela.
+  [x] web/vendor/ (versoes FIXAS, servidas pelo site, sem CDN): GSAP 3.13.0 +
+      ScrollTrigger, Lenis 1.3.4, Three.js 0.171.0 (module+core). Fonte
+      Archivo 5.2.5 em web/fonts. Licencas e SHA-256 em web/vendor/VENDOR.md.
+      Todos no allowlist de src/static-assets.js, agora com brotli/gzip,
+      ETag/304 e reescrita de url() do CSS para versionar a fonte.
+  [x] web/motion/core.js: Lenis + ScrollTrigger no mesmo relogio, respeita
+      prefers-reduced-motion e ausencia das libs (pagina funciona sem
+      animacao), API data-reveal="rise|fade|mask" e data-reveal-group,
+      scroll suave em ancoras, onFrame() para a cena 3D da Fase 5.
+  [x] Componentes em web/components/index.js: page/header/footer, button,
+      glassCard (R1), status, gameCard, guildCard, tournamentCard,
+      rankingTable, emptyState, modal, codeInput (R1). Comportamento em
+      web/ui/code-input.js (campo de codigo com estados idle/checking/ok/
+      error) e web/ui/interactions.js (modal nativo, toast, menu). Visual
+      em web/ui.css. Tudo sob body.bh, sem colidir com o CSS antigo.
+  [x] Galeria em /admin/ui (so organizacao) com todos os componentes.
+  [x] CSP ajustada 1x para todo o site: font-src 'self', worker-src
+      'self' blob: e connect-src 'self' (Three.js da Fase 5). Sem
+      unsafe-inline; nenhuma pagina afrouxada.
+  [x] Conferido no navegador: fonte, marca (anel), vidro com disco de
+      acrecao, botao dourado, cards de jogo com sigla gigante, e o campo de
+      codigo preenchendo + estado verde "valido" (efeito do video R1).
+  [x] Testes: test/design-system.test.js (11) - assets, compressao, 304,
+      versao da fonte, escape dos componentes, campo de codigo, page()/menu
+      e acesso a galeria. Total: 111/111.
+  OBSERVACOES:
+  - Isto e so a BASE. Nenhuma pagina publica usa o visual novo ainda; elas
+    continuam em style/landing/login/final.css. A migracao acontece nas
+    Fases 6 e 7, apos o dono aprovar o prototipo.
+  - style/landing/login/final.css NAO foram unificados nos tokens (seria
+    retrabalho antes do redesign). Serao substituidos, nao convertidos.
+  - Licenca GSAP: uso sem custo (standard "no charge"). Se algum dia precisar
+    de plugin do Club GreenSock, revisar antes.
+  - Falta a cena 3D (Fase 5) e o Lighthouse mobile formal (Fase 12).
 
 --------------------------------------------------------------------------------
 FASE 5 — Buraco negro 3D (peca central)                          [ ]
@@ -464,4 +489,9 @@ PARTE 9 — REGISTRO DE PROGRESSO (atualizar a cada fase)
              seguro, menu por perfil. 101/101 testes. Nada publicado: em
              producao o site continua fechado ate o proximo deploy.
              Proxima: FASE 4 (design system e motor de animacao).
+10/11/2026 - FASE 4 concluida na branch redesign/v2. Tokens, componentes,
+             motor de animacao (GSAP/Lenis/Three fixos no projeto), galeria
+             /admin/ui, campo de codigo do video R1 funcionando. 111/111
+             testes, conferido no navegador. Base pronta; nenhuma pagina
+             publica usa o visual novo ainda. Proxima: FASE 5 (buraco negro 3D).
 ================================================================================

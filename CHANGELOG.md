@@ -2,6 +2,15 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 4 — Design system e motor de animação (10/11/2026)
+
+- `web/tokens.css` e `web/ui.css`: identidade BLACK HOLE (preto/prata/branco + dourado), fonte Archivo, componentes.
+- `web/components/`: botões, card de vidro, cards de jogo/guilda/torneio, tabela, estado vazio, modal, campo de código.
+- `web/motion/core.js`: scroll suave (Lenis) e revelações (GSAP/ScrollTrigger), respeitando `prefers-reduced-motion`.
+- GSAP 3.13.0, Lenis 1.3.4, Three.js 0.171.0 e a fonte entram no projeto em versão fixa (sem CDN), servidos com brotli/gzip e cache longo.
+- Galeria interna em `/admin/ui`; CSP ganhou `font-src`, `worker-src blob:` e `connect-src` para o 3D, sem afrouxar o resto.
+- `npm test`: 111 testes (11 novos). Base conferida no navegador; páginas públicas ainda usam o visual antigo.
+
 ### Fase 3 — Site aberto e login contextual (10/11/2026)
 
 - Visitantes passam a ver home, jogos, torneios publicados, guildas, perfis e a API pública sem login.

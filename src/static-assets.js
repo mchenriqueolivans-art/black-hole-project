@@ -6,41 +6,100 @@
  *
  * This module owns only public, allowlisted static assets. It intentionally
  * never exposes .env, SQLite databases, backups or source files.
+ *
+ * Fase 4: bibliotecas de animação e fonte ficam em web/vendor e web/fonts
+ * (versões fixas, servidas pelo próprio site — sem CDN, compatível com a CSP).
+ * Arquivos de texto saem comprimidos (brotli/gzip) e respondem 304 por ETag.
  */
 const fs=require("node:fs");
 const path=require("node:path");
 const crypto=require("node:crypto");
+const zlib=require("node:zlib");
+const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8";
 const PUBLIC_FILES=Object.freeze({
-  "style.css":"text/css; charset=utf-8",
-  "landing.css":"text/css; charset=utf-8",
-  "login.css":"text/css; charset=utf-8",
-  "final.css":"text/css; charset=utf-8",
-  "home-motion.js":"text/javascript; charset=utf-8",
-  "scoreboard-client.js":"text/javascript; charset=utf-8"
+  "style.css":CSS,
+  "landing.css":CSS,
+  "login.css":CSS,
+  "final.css":CSS,
+  "home-motion.js":JS,
+  "scoreboard-client.js":JS,
+  // Design system (Fase 4)
+  "tokens.css":CSS,
+  "ui.css":CSS,
+  "motion/core.js":JS,
+  "ui/code-input.js":JS,
+  "ui/interactions.js":JS,
+  "fonts/archivo-latin.woff2":"font/woff2",
+  // Terceiros, versão fixa. Ver web/vendor/VENDOR.md.
+  "vendor/gsap.min.js":JS,
+  "vendor/ScrollTrigger.min.js":JS,
+  "vendor/lenis.min.js":JS,
+  "vendor/three.module.min.js":JS,
+  "vendor/three.core.min.js":JS
 });
 const files=new Map();
-for(const [file,type] of Object.entries(PUBLIC_FILES)){
-  const buffer=fs.readFileSync(path.join(__dirname,"..","web",file));
-  files.set("/"+file,Object.freeze({
-    type,content:buffer,
-    revision:crypto.createHash("sha256").update(buffer).digest("hex").slice(0,16)
+// Dentro de um CSS, url("/fonts/x.woff2") vira url("/fonts/x.woff2?v=<hash>") para
+// que a fonte também tenha cache longo. Só arquivos da lista acima são reescritos.
+function versionCssUrls(buffer){
+  return Buffer.from(buffer.toString("utf8").replace(/url\((["']?)(\/[^"')?#]+)\1\)/g,(whole,quote,target)=>{
+    const entry=files.get(target);
+    return entry?`url("${target}?v=${entry.revision}")`:whole;
   }));
+}
+// CSS por último: ele pode referenciar os demais arquivos.
+const ordered=Object.entries(PUBLIC_FILES).sort(([,a],[,b])=>(a===CSS)-(b===CSS));
+for(const [file,type] of ordered){
+  const raw=fs.readFileSync(path.join(__dirname,"..","web",file));
+  const buffer=type===CSS?versionCssUrls(raw):raw;
+  files.set("/"+file,{
+    type,content:buffer,
+    revision:crypto.createHash("sha256").update(buffer).digest("hex").slice(0,16),
+    // woff2 já é comprimido; arquivos minúsculos não compensam.
+    compressible:type!=="font/woff2"&&buffer.length>1024,
+    encoded:new Map()
+  });
 }
 function assetUrl(file){
   const entry=files.get("/"+String(file).replace(/^\//,""));
   if(!entry)throw new Error("Arquivo público não autorizado.");
   return "/"+file.replace(/^\//,"")+"?v="+entry.revision;
 }
+/** Versão comprimida, calculada uma vez por arquivo e guardada em memória. */
+function encodedBody(entry,encoding){
+  if(!entry.encoded.has(encoding)){
+    entry.encoded.set(encoding,encoding==="br"
+      ?zlib.brotliCompressSync(entry.content,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:9,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:entry.content.length}})
+      :zlib.gzipSync(entry.content,{level:9}));
+  }
+  return entry.encoded.get(encoding);
+}
+function pickEncoding(header){
+  const accepted=String(header||"").toLowerCase().split(",").map(part=>part.trim().split(";"));
+  const allows=name=>accepted.some(([token,q])=>token===name&&!/^q=0(\.0+)?$/.test((q||"").trim()));
+  return allows("br")?"br":allows("gzip")?"gzip":null;
+}
 function serveAsset(req,res,pathname,searchParams,send){
   if(req.method!=="GET"&&req.method!=="HEAD")return false;
   const entry=files.get(pathname);
   if(!entry)return false;
   const isVersioned=searchParams.get("v")===entry.revision;
-  send(res,200,req.method==="HEAD"?"":entry.content,entry.type,{
+  const etag='"'+entry.revision+'"';
+  const headers={
     "Cache-Control":isVersioned?"public, max-age=31536000, immutable":"no-cache, must-revalidate",
-    "ETag":'"'+entry.revision+'"',
+    "ETag":etag,
     "X-Content-Type-Options":"nosniff"
-  });
+  };
+  if(entry.compressible)headers.Vary="Accept-Encoding";
+  // Módulos que importam outro arquivo por caminho relativo chegam sem ?v;
+  // o 304 evita baixar o corpo de novo a cada visita.
+  if(String(req.headers["if-none-match"]||"").split(",").some(tag=>tag.trim().replace(/^W\//,"")===etag)){
+    send(res,304,"",entry.type,headers);
+    return true;
+  }
+  const encoding=entry.compressible?pickEncoding(req.headers["accept-encoding"]):null;
+  if(encoding)headers["Content-Encoding"]=encoding;
+  const body=encoding?encodedBody(entry,encoding):entry.content;
+  send(res,200,req.method==="HEAD"?"":body,entry.type,headers);
   return true;
 }
 module.exports={assetUrl,serveAsset};
