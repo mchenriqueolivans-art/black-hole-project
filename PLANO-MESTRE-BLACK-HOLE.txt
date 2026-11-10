@@ -232,16 +232,45 @@ Objetivo: separar src/http.js em modulos sem mudar URLs.
 Pronto quando: todas as rotas antigas continuam respondendo igual.
 
 --------------------------------------------------------------------------------
-FASE 3 — Autenticacao Discord contextual                        [ ]
+FASE 3 — Autenticacao Discord contextual                        [x] 10/11/2026
 --------------------------------------------------------------------------------
-  [ ] Revisar OAuth: state anti-CSRF, cookie HttpOnly+Secure+SameSite=Lax,
-      expiracao, logout que invalida sessao no servidor.
-  [ ] Home e paginas publicas acessiveis SEM login.
-  [ ] Login so quando a acao precisa (criar guilda, inscrever, comprar).
-  [ ] Voltar para a pagina de origem apos login (somente caminhos internos,
-      sem open redirect).
-  [ ] Sincronizar avatar/nome do Discord; papel admin vindo de config/servidor.
-  [ ] Testes de seguranca (redirect externo bloqueado, CSRF, sessao expirada).
+DECISAO DO DONO (10/11/2026): abrir o site ao publico.
+  [x] OAuth revisado e coberto por teste: state de uso unico e preso ao
+      navegador, cookies HttpOnly+Secure+SameSite=Lax, banco guarda so o
+      hash do token, sessao de 14 dias, privilegio de organizacao expira em
+      1h, logout apaga a sessao no servidor. Nada precisou ser corrigido.
+  [x] Site ABERTO: sem login o visitante ve a home, /jogo/:slug,
+      /torneio/:id (+pontuacao e resultados homologados), /guilda/:id,
+      /perfil/:id e a API publica. O portao geral de src/http.js foi
+      removido; cada grupo de rotas decide o acesso no servidor.
+      Rascunhos e resultados nao homologados continuam ocultos.
+  [x] Login contextual: /minha-conta, /guildas, /inscricao/:id e /admin
+      levam ao Discord e, depois, de volta para a mesma pagina.
+  [x] Retorno seguro: src/validate.js safeReturnPath() so aceita caminho
+      interno (validado ao gravar E ao ler). Migracao 3 adiciona a coluna
+      oauth_login_states.return_to. Jogador comum nunca e devolvido para
+      dentro de /admin.
+  [x] Menu por perfil (src/request-context.js + web/views.js): visitante
+      nao ve "Sair" nem painel e NAO ha botao "Entrar" (o acesso e pelo link
+      "Minha conta"); membro ve "Sair"; so a organizacao ve "Painel".
+  [x] Avatar/nome sincronizam a cada login e admin vem do servidor Discord
+      ou de ADMIN_DISCORD_IDS (ja existia; coberto por teste).
+  [x] Testes: test/auth.test.js (9 testes) + 2 novos em test/api.test.js.
+      Total: 101/101.
+  TESTES ANTIGOS ALTERADOS (porque conferiam o site fechado):
+  - test/community.test.js: "portal real exige conta Discord..." virou
+    "site aberto: visitante ve a home..."; perfil publico agora 200;
+    /inscricao sem conta agora vai para /entrar?next=...; home de visitante
+    usa landing.css em vez de login.css.
+  - test/api.test.js: "sem sessao toda a API responde 401" virou leitura
+    publica + 401 so em conta/escrita.
+  OBSERVACOES:
+  - web/login.js (tela de recepcao antiga) nao e mais usada por nenhuma
+    rota. Mantida no repositorio; decidir na Fase 6 se sai.
+  - Logout continua sendo GET /sair. Um site externo poderia forcar o
+    logout de alguem (incomodo, sem perda de dados). Trocar por POST com
+    CSRF quando o cabecalho for refeito na Fase 4.
+  - O visual das paginas publicas ainda e o antigo; so o acesso mudou.
 
 --------------------------------------------------------------------------------
 FASE 4 — Design system e motor de animacao                       [ ]
@@ -430,4 +459,9 @@ PARTE 9 — REGISTRO DE PROGRESSO (atualizar a cada fase)
              testes. Nada publicado. Proxima: FASE 3 (login contextual e
              abertura das paginas publicas) - muda o que visitante ve,
              entao confirmar com o dono antes de abrir o portao.
+10/11/2026 - FASE 3 concluida na branch redesign/v2 (dono autorizou abrir o
+             site). Paginas publicas abertas, login contextual com retorno
+             seguro, menu por perfil. 101/101 testes. Nada publicado: em
+             producao o site continua fechado ate o proximo deploy.
+             Proxima: FASE 4 (design system e motor de animacao).
 ================================================================================

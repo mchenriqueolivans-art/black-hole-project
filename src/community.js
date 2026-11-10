@@ -4,6 +4,7 @@
 const crypto=require("node:crypto");
 const store=require("./store");
 const games=require("./games");
+const {safeReturnPath}=require("./validate");
 const db=store.db;
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const random=bytes=>crypto.randomBytes(bytes).toString("hex");
@@ -100,21 +101,29 @@ function syncDiscordProfile(raw) {
     id,username,name,avatar);
   return account(id);
 }
-function oauthBegin(destination="account") {
+function oauthBegin(destination="account",returnTo=null) {
   if(!["account","admin"].includes(destination)) throw new Error("Destino invalido");
   const state=random(32);
   store.run("DELETE FROM oauth_login_states WHERE expires_at<?",Date.now());
-  store.run("INSERT INTO oauth_login_states(state_hash,destination,expires_at) VALUES(?,?,?)",hash(state),destination,Date.now()+300000);
+  // Só caminho interno validado é guardado; qualquer outra coisa vira NULL.
+  store.run("INSERT INTO oauth_login_states(state_hash,destination,expires_at,return_to) VALUES(?,?,?,?)",
+    hash(state),destination,Date.now()+300000,safeReturnPath(returnTo));
   return state;
 }
-function oauthConsume(state) {
+/** Consome o state (uso único). Devolve {destination,returnTo} ou null se inválido/expirado. */
+function oauthFinish(state) {
   if(!/^[a-f0-9]{64}$/.test(String(state||""))) return null;
   return store.tx(()=>{
     const key=hash(state);
-    const record=store.row("SELECT destination,expires_at FROM oauth_login_states WHERE state_hash=?",key);
+    const record=store.row("SELECT destination,expires_at,return_to FROM oauth_login_states WHERE state_hash=?",key);
     store.run("DELETE FROM oauth_login_states WHERE state_hash=?",key);
-    return record&&record.expires_at>Date.now()?record.destination:null;
+    if(!record||record.expires_at<=Date.now()) return null;
+    // Revalida na leitura: o banco não é tratado como fonte confiável para redirecionar.
+    return {destination:record.destination,returnTo:safeReturnPath(record.return_to)};
   });
+}
+function oauthConsume(state) {
+  return oauthFinish(state)?.destination||null;
 }
 function newSession(discordId,isAdmin=false) {
   if(!account(discordId)) throw new Error("Conta Discord nao encontrada.");
@@ -392,6 +401,6 @@ function cancelPlayerClaim(userId,claimId) {
     WHERE id=? AND discord_id=? AND status='pending'`,Number(claimId),userId);
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
-module.exports={account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,newSession,getSession,
+module.exports={account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
   dropSession,editProfile,guild,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   history,registrationsFor,guildsByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

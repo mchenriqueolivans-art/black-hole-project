@@ -85,8 +85,10 @@ test("assets usam hash do conteúdo e respeitam CSP e cache",async()=>{
   assert.equal(unversioned.status,200);
   assert.match(unversioned.headers.get("cache-control"),/must-revalidate/);
   assert.throws(()=>assetUrl("../../.env"),/não autorizado/);
-  const loginPage=await realFetch(base+"/");
-  assert.match(await loginPage.text(),new RegExp('href="'+assetUrl("login.css").replaceAll("?","\\?")+'"'));
+  // Fase 3: a home é pública; visitante recebe os mesmos assets versionados.
+  const visitorHome=await (await realFetch(base+"/")).text();
+  assert.ok(visitorHome.includes(assetUrl("style.css")));
+  assert.ok(visitorHome.includes(assetUrl("landing.css")));
   const authenticated=await login(memberId,false);
   const homepage=await realFetch(base+"/",{headers:{Cookie:authenticated.cookie}});
   const html=await homepage.text();
@@ -110,28 +112,37 @@ test("menu responsivo mostra apenas a navegação apropriada à tela",()=>{
   assert.match(sheet,/\.topbar>a\.brand strong\{white-space:nowrap/);
 });
 
-test("portal real exige conta Discord antes de abrir o site e nao exibe botao Entrar no cabecalho",async()=>{
+// Fase 3 (decisão do dono em 10/11/2026): o site deixou de ser um portal fechado.
+// Este teste substitui o antigo "portal real exige conta Discord antes de abrir o site".
+test("site aberto: visitante ve a home sem botao Entrar no cabecalho e areas de conta pedem login",async()=>{
   const guest=await realFetch(base+"/",{redirect:"manual"});
   assert.equal(guest.status,200);
   const page=await guest.text();
   assert.match(page,/Bem-vindo/);
-  assert.match(page,/Criar conta com Discord/);
-  assert.match(page,/href="\/cadastrar"/);
-  assert.match(page,/href="\/entrar"/);
-  assert.match(page,/rel="stylesheet" href="\/login\.css\?v=[a-f0-9]{16}"/);
-  assert.doesNotMatch(page,/<nav>/,"visitante nao recebe barra com links internos");
+  const header=/<header class="topbar">[\s\S]*?<\/header>/.exec(page)[0];
+  assert.doesNotMatch(header,/Entrar|Cadastrar|href="\/sair"|href="\/admin"/,
+    "cabecalho de visitante nao tem botao Entrar, Sair nem painel");
+  assert.match(header,/href="\/minha-conta"/,"o acesso a conta e contextual");
   const styles=await realFetch(base+"/login.css");
   assert.equal(styles.status,200);
   assert.match(await styles.text(),/prefers-reduced-motion/);
-  for(const target of ["/guildas","/minha-conta","/torneio/123","/perfil/"+memberId,"/admin",
-                        "/inscricao/123","/admin/export/123","/torneio/123/pontuacao"]){
+  // Areas que exigem conta levam ao login e guardam a pagina de origem.
+  for(const target of ["/guildas","/minha-conta","/inscricao/123"]){
     const blocked=await realFetch(base+target,{redirect:"manual"});
     assert.equal(blocked.status,302,target+" deve exigir conta");
-    assert.equal(blocked.headers.get("location"),"/",target+" volta para o portal");
+    assert.equal(blocked.headers.get("location"),"/entrar?next="+encodeURIComponent(target),target);
   }
+  for(const target of ["/admin","/admin/export/123"]){
+    const blocked=await realFetch(base+target,{redirect:"manual"});
+    assert.equal(blocked.status,302,target+" deve exigir organizacao");
+    assert.equal(blocked.headers.get("location"),"/admin/login?next="+encodeURIComponent(target),target);
+  }
+  // Leitura publica: perfil existe ou nao, torneio inexistente responde 404 (nao redireciona).
+  assert.equal((await realFetch(base+"/torneio/123",{redirect:"manual"})).status,404);
+  assert.equal((await realFetch(base+"/torneio/123/pontuacao",{redirect:"manual"})).status,404);
   const api=await realFetch(base+"/api/public/tournaments",{redirect:"manual"});
-  assert.equal(api.status,401,"API sem sessao nao expõe dados");
-  assert.equal((await api.json()).error,"authentication_required");
+  assert.equal(api.status,200,"lista publica de campeonatos fica aberta");
+  assert.ok(Array.isArray((await api.json()).tournaments));
   assert.equal((await realFetch(base+"/health")).status,200,"saude continua aberta");
   const begin=await realFetch(base+"/cadastrar",{redirect:"manual"});
   assert.equal(begin.status,302);
@@ -242,7 +253,10 @@ test("historico de partidas distingue resultados privados e oficiais",async()=>{
   store.result(t.id,other.id,1,2,1,ownerId);
   assert.equal(community.history(memberId).length,1);
   assert.equal(community.history(memberId,{publicOnly:true}).length,0);
-  assert.equal((await realFetch(base+"/perfil/"+memberId,{redirect:"manual"})).status,302);
+  // Fase 3: o perfil é público, mas visitante só enxerga o que foi homologado.
+  const visitorProfile=await realFetch(base+"/perfil/"+memberId,{redirect:"manual"});
+  assert.equal(visitorProfile.status,200);
+  assert.doesNotMatch(await visitorProfile.text(),/VOID BRAVO/,"resultado ainda não homologado não aparece para visitante");
   assert.equal((await post("/perfil/editar",user,{game_name:"Derrota"})).status,302);
   store.updateStatus(t.id,"closed",ownerId);
   store.editRound(t.id,1,{label:"Queda 1",mapName:"Arena",status:"finished"},ownerId);
@@ -337,7 +351,8 @@ test("inscrição grátis pelo site: Discord vinculado, guilda válida, confirma
   store.updateStatus(event.id,"open",ownerId);
   const unauth=await realFetch(base+"/inscricao/"+event.id,{redirect:"manual"});
   assert.equal(unauth.status,302);
-  assert.equal(unauth.headers.get("location"),"/");
+  assert.equal(unauth.headers.get("location"),"/entrar?next="+encodeURIComponent("/inscricao/"+event.id),
+    "sem conta: vai ao login e volta para a inscrição");
   const form=await realFetch(base+"/inscricao/"+event.id,{headers:{Cookie:captain.cookie}});
   assert.equal(form.status,200);
   assert.match(await form.text(),/Confirmar inscrição gratuita/);

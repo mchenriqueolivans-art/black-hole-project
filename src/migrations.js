@@ -41,6 +41,13 @@ const MIGRATIONS=Object.freeze([
     CREATE INDEX IF NOT EXISTS players_by_registration ON players(registration_id);
     CREATE INDEX IF NOT EXISTS matches_by_registration ON matches(registration_id);
     CREATE INDEX IF NOT EXISTS player_match_stats_by_player ON player_match_stats(player_id);`)
+  },
+  {
+    version:3,
+    name:"oauth_return_to",
+    // Fase 3: guarda, junto do state do OAuth, a página interna para onde a
+    // pessoa volta depois de entrar. O valor é validado antes de gravar e ao ler.
+    up:db=>db.exec("ALTER TABLE oauth_login_states ADD COLUMN return_to TEXT")
   }
 ]);
 

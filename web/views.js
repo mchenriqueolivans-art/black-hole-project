@@ -4,6 +4,7 @@ const {config}=require("../src/config");
 const {assetUrl}=require("../src/static-assets");
 const store=require("../src/store");
 const games=require("../src/games");
+const requestContext=require("../src/request-context");
 const {homePage,gamePage}=require("./landing");
 const scoreboard=require("./scoreboard");
 const h=html;
@@ -16,9 +17,18 @@ function gameSelect(selected="",{allowLegacy=false}={}){
   return '<select name="game" required>'+(!selected?'<option value="" disabled selected>Escolha o jogo</option>':"")+
     opts.map(g=>'<option value="'+h(g.id)+'" '+(g.selected?"selected":"")+'>'+h(g.name)+'</option>').join("")+'</select>';
 }
+// O menu acompanha quem está vendo a página. Visitante não vê "Sair" nem o
+// painel, e não há botão "Entrar": o login acontece ao abrir uma área que exige conta.
+function navItems(admin) {
+  const viewer=requestContext.current();
+  const common=[["Início","/"],["Jogos","/#jogos"],["Guildas","/guildas"]];
+  // Sem requisição em andamento (página renderizada direto): menu completo, como antes.
+  if(!viewer) return [...common,["Meu perfil","/minha-conta"],[admin?"Painel":"Organização","/admin"],["Sair","/sair"]];
+  if(!viewer.session) return [...common,["Minha conta","/minha-conta"]];
+  return [...common,["Meu perfil","/minha-conta"],...(viewer.session.isAdmin?[["Painel","/admin"]]:[]),["Sair","/sair"]];
+}
 function nav(admin=false) {
-  const links=[["Início","/"],["Jogos","/#jogos"],["Guildas","/guildas"],["Meu perfil","/minha-conta"],
-    [admin?"Painel":"Organização","/admin"],["Sair","/sair"]].map(([label,url])=>`<a href="${url}">${label}</a>`).join("");
+  const links=navItems(admin).map(([label,url])=>`<a href="${url}">${label}</a>`).join("");
   return `<header class="topbar"><a class="brand" href="/"><span class="mark">◉</span><strong>${h(config.brand)}</strong><span class="subbrand">${h(config.subtitle)}</span></a>
     <nav class="desktop-nav">${links}</nav><details class="bh-mobile-nav"><summary aria-label="Abrir menu de navegação">☰ <span>Menu</span></summary><nav>${links}</nav></details></header>`;
 }

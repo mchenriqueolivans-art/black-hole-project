@@ -56,20 +56,55 @@ test.before(async()=>{
 });
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
-test("sem sessão toda a API responde 401 e nenhuma página interna abre",async()=>{
+// Fase 3: site aberto. Visitante lê o que é público; conta e escrita exigem sessão.
+test("visitante lê a API pública, mas rotas de conta e escritas respondem 401",async()=>{
   for(const url of ["/api/games","/api/games/valorant","/api/guilds","/api/guilds/"+guildId,"/api/tournaments",
-    "/api/tournaments/"+openId,"/api/players/"+ana,"/api/me","/api/public/tournaments","/api/qualquer"]){
-    const r=await get(url);
-    assert.equal(r.status,401,url);
-    assert.equal((await r.json()).error,"authentication_required",url);
+    "/api/tournaments/"+openId,"/api/players/"+ana,"/api/public/tournaments"])
+    assert.equal((await get(url)).status,200,url);
+  assert.deepEqual((await (await get("/api/games/valorant")).json()).tournaments.map(t=>t.title),["Copa Aberta"]);
+  assert.equal((await get("/api/tournaments/"+draftId)).status,404,"rascunho não vaza para visitante");
+  const me=await get("/api/me");
+  assert.equal(me.status,401);
+  assert.equal((await me.json()).error,"authentication_required");
+  for(const method of ["PUT","DELETE"]){
+    const r=await fetch(base+"/api/me/profiles/valorant",{method,headers:{"Content-Type":"application/json","X-CSRF-Token":"0".repeat(64)},
+      body:method==="PUT"?'{"nickname":"Intruso"}':undefined});
+    assert.equal(r.status,401,method+" sem sessão");
   }
-  const put=await fetch(base+"/api/me/profiles/valorant",{method:"PUT",headers:{"Content-Type":"application/json"},body:"{}"});
-  assert.equal(put.status,401);
-  for(const url of ["/minha-conta","/guildas","/admin","/torneio/"+openId,"/jogo/valorant"]){
+  assert.equal(profiles.profile(ana,"valorant"),null);
+});
+
+test("visitante abre as páginas públicas; áreas de conta e painel levam ao login",async()=>{
+  for(const url of ["/","/jogo/valorant","/torneio/"+openId,"/torneio/"+openId+"/pontuacao","/guilda/"+guildId,"/perfil/"+ana])
+    assert.equal((await get(url)).status,200,url);
+  assert.equal((await get("/torneio/"+draftId)).status,404,"rascunho não é página pública");
+  assert.equal((await get("/guilda/99999")).status,404);
+  for(const [url,login] of [["/minha-conta","/entrar"],["/guildas?game=valorant","/entrar"],["/inscricao/"+openId,"/entrar"],
+    ["/admin","/admin/login"],["/admin/torneio/"+openId,"/admin/login"],["/admin/export-financeiro/"+openId,"/admin/login"]]){
     const r=await get(url);
     assert.equal(r.status,302,url);
-    assert.equal(r.headers.get("location"),"/",url);
+    assert.equal(r.headers.get("location"),login+"?next="+encodeURIComponent(url),url);
   }
+  // Visitante não executa nenhuma ação: formulários sem sessão só mandam para o login.
+  for(const url of ["/guildas/criar","/perfil/editar","/inscricao/confirmar","/admin/criar","/admin/status"]){
+    const r=await fetch(base+url,{method:"POST",redirect:"manual",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams({name:"Invasora",tag:"INV",game:"valorant",id:String(openId),status:"closed",csrf:"0".repeat(64)})});
+    assert.equal(r.status,302,url);
+    assert.match(r.headers.get("location"),/^\/(entrar|admin\/login)$/,url);
+  }
+  assert.equal(store.tournament(openId).status,"open");
+  assert.equal(store.row("SELECT COUNT(*) n FROM esports_guilds WHERE tag='INV'").n,0);
+});
+
+test("menu acompanha quem vê: visitante, membro e organização",async()=>{
+  const header=async who=>/<header class="topbar">[\s\S]*?<\/header>/.exec(await (await get("/",who)).text())[0];
+  const visitor=await header(null);
+  assert.doesNotMatch(visitor,/href="\/sair"|href="\/admin"|Entrar/);
+  assert.match(visitor,/href="\/minha-conta"/);
+  const member=await header(sAna);
+  assert.match(member,/href="\/sair"/);
+  assert.doesNotMatch(member,/href="\/admin"/,"membro comum não vê link do painel");
+  assert.match(await header(sOrg),/href="\/admin"/);
 });
 
 test("jogos, guildas e campeonatos saem filtrados por jogo e sem rascunhos",async()=>{

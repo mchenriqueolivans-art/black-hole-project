@@ -2,6 +2,14 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 3 — Site aberto e login contextual (10/11/2026)
+
+- Visitantes passam a ver home, jogos, torneios publicados, guildas, perfis e a API pública sem login.
+- Áreas de conta e o painel levam ao login Discord e devolvem a pessoa à página de origem.
+- `safeReturnPath` impede redirecionamento para fora do site; migração 3 guarda o destino junto do `state`.
+- Menu adapta-se a visitante, membro e organização; sem botão "Entrar" no cabeçalho.
+- `npm test`: 101 testes passaram (11 novos); testes que conferiam o portal fechado foram reescritos.
+
 ### Fase 2 — API e organização do servidor (10/11/2026)
 
 - `src/http.js` passou a só rotear; rotas movidas sem mudar URLs para `src/routes/` (`public`, `admin`, `webhook`, `api`) e utilitários em `src/http-kit.js`.

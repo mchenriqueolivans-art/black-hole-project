@@ -17,7 +17,6 @@ const {serveAsset}=require("./static-assets");
 const store=require("./store");
 const mp=require("./mercadopago");
 const pages=require("../web/views");
-const loginPage=require("../web/login");
 const {refreshAnnouncement,notifyPayment}=require("./discord");
 const {createWebhookProcessor}=require("./webhook-processor");
 const {createAccountRoutes}=require("./account-http");
@@ -26,10 +25,9 @@ const {createPublicRoutes}=require("./routes/public");
 const {createApiRoutes}=require("./routes/api");
 const {createWebhookRoute}=require("./routes/webhook");
 const {createLimiter}=require("./rate-limit");
+const requestContext=require("./request-context");
 const {send,json,redirect,errorPage,cookie,cookies,readBody,clientIp}=require("./http-kit");
 
-// Rotas abertas sem sessão: recepção e fluxo de login/logout.
-const AUTH_GATEWAY=new Set(["/entrar","/login","/cadastrar","/admin/login","/admin/callback","/recuperar-conta","/sair","/admin/logout"]);
 // Rotas que iniciam ou concluem OAuth (a conclusão faz chamadas ao Discord).
 const LOGIN_PATHS=new Set(["/entrar","/login","/cadastrar","/admin/login","/admin/callback"]);
 
@@ -49,48 +47,66 @@ function tooMany(res,limit,isApi){
   return send(res,429,pages.message("Não foi possível concluir","Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo."),undefined,retry);
 }
 
+/*
+ * Site aberto ao público (Fase 3): visitante vê a home, jogos, torneios,
+ * guildas e perfis. NÃO existe mais um portão geral; cada grupo de rotas
+ * decide o acesso no servidor:
+ *   - routes/public.js   leitura pública (nunca rascunho; resultado só homologado)
+ *   - routes/api.js      cada rota declara "public", "member" ou "admin"
+ *   - account-http.js    conta/guildas/inscrição exigem sessão -> login e volta
+ *   - /admin             exige sessão de organização
+ */
+async function route(req,res,u,current) {
+  const method=req.method;
+  const isApi=u.pathname.startsWith("/api/");
+  if(method==="GET"&&u.pathname==="/") return send(res,200,pages.home());
+  if(LOGIN_PATHS.has(u.pathname)) {
+    const limit=loginLimiter.hit("login:"+clientIp(req,config.trustProxy));
+    if(!limit.ok) return tooMany(res,limit,false);
+  }
+  // Formulários (conta, guildas, painel). As escritas da API JSON são limitadas em routes/api.js.
+  if(method==="POST"&&current&&!isApi) {
+    const limit=writeLimiter.hit("write:"+current.userId);
+    if(!limit.ok) return tooMany(res,limit,false);
+  }
+  if(publicRoutes.handle(req,res,u)) return;
+  if(await apiRoutes.handle(req,res,u)) return;
+  if(await accountRoutes.handle(req,res,u)) return;
+
+  if(u.pathname==="/admin"||u.pathname.startsWith("/admin/")) {
+    // Quem abre o painel sem sessão entra pelo Discord e volta para a mesma tela.
+    if(!current) return redirect(res,method==="GET"?"/admin/login?next="+encodeURIComponent(u.pathname+u.search):"/admin/login");
+    if(!current.isAdmin) return errorPage(res,403,"Acesso exclusivo da organização. Seu perfil pessoal está em Minha conta.");
+    if(await adminRoutes.handle(req,res,u,current)) return;
+  }
+  return errorPage(res,404,"Página não encontrada.");
+}
+
 function createHttp() {
   const server=http.createServer(async(req,res)=>{
+    let u;
     try {
-      const u=new URL(req.url,"http://localhost");
-      const method=req.method;
-      const isApi=u.pathname.startsWith("/api/");
-      if(method==="GET"&&u.pathname==="/health") return json(res,200,{status:"ok"});
+      u=new URL(req.url,"http://localhost");
+      if(req.method==="GET"&&u.pathname==="/health") return json(res,200,{status:"ok"});
       // One allowlisted handler for all versioned public CSS/JS files.
       if(serveAsset(req,res,u.pathname,u.searchParams,send))return;
-      if(method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);
-      // Portal privado: só a tela de recepção e o OAuth ficam abertos.
-      if(method==="GET"&&u.pathname==="/")
-        return send(res,200,session(req)?pages.home():loginPage.loginLanding());
-      const current=session(req);
-      if(!current&&!AUTH_GATEWAY.has(u.pathname)) {
-        if(isApi) return json(res,401,{error:"authentication_required"});
-        return redirect(res,"/");
-      }
-      if(LOGIN_PATHS.has(u.pathname)) {
-        const limit=loginLimiter.hit("login:"+clientIp(req,config.trustProxy));
-        if(!limit.ok) return tooMany(res,limit,false);
-      }
-      // Formulários (conta, guildas, painel). As escritas da API JSON são limitadas em routes/api.js.
-      if(method==="POST"&&current&&!isApi) {
-        const limit=writeLimiter.hit("write:"+current.userId);
-        if(!limit.ok) return tooMany(res,limit,false);
-      }
-      if(publicRoutes.handle(req,res,u)) return;
-      if(await apiRoutes.handle(req,res,u)) return;
-      if(await accountRoutes.handle(req,res,u)) return;
-
-      if(u.pathname.startsWith("/admin")) {
-        if(!current) return redirect(res,"/admin/login");
-        if(!current.isAdmin) return errorPage(res,403,"Acesso exclusivo da organização. Seu perfil pessoal está em Minha conta.");
-        if(await adminRoutes.handle(req,res,u,current)) return;
-      }
-      return errorPage(res,404,"Página não encontrada.");
+      if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);
     } catch(error) {
       console.error("[HTTP]",error.message);
-      if(!res.headersSent) return errorPage(res,error.status||500,error.status===413?error.message:"Houve uma falha ao processar a solicitação.");
+      if(!res.headersSent) return errorPage(res,400,"Requisição inválida.");
       return res.end();
     }
+    const current=session(req);
+    // O layout lê este contexto para montar o menu de visitante, membro ou organização.
+    await requestContext.run({session:current},async()=>{
+      try {
+        await route(req,res,u,current);
+      } catch(error) {
+        console.error("[HTTP]",error.message);
+        if(!res.headersSent) return errorPage(res,error.status||500,error.status===413?error.message:"Houve uma falha ao processar a solicitação.");
+        return res.end();
+      }
+    });
   });
   server.listen(config.port,config.bindHost,()=>console.info(`[HTTP] http://${config.bindHost}:${config.port}`));
   const clear=setInterval(()=>{

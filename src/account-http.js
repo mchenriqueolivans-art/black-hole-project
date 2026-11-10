@@ -9,6 +9,7 @@ const social=require("../web/community");
 const store=require("./store");
 const siteRegistration=require("./site-registration");
 const games=require("./games");
+const {safeReturnPath}=require("./validate");
 const API="https://discord.com/api/v10";
 const SESSION_COOKIE="winnerscup_session",STATE_COOKIE="winnerscup_oauth";
 const validId=x=>/^\d{16,22}$/.test(String(x||""));
@@ -21,10 +22,18 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   };
   const getSession=req=>community.getSession(cookies(req)[SESSION_COOKIE]);
   const invalid=(res,message)=>errorPage(res,403,message);
-  async function begin(res,destination) {
+  // Para onde ir depois do login. returnTo já chega validado como caminho interno.
+  // Quem não é da organização nunca é devolvido para dentro de /admin.
+  function afterLogin(destination,isAdmin,returnTo) {
+    const wantsAdmin=Boolean(returnTo)&&(returnTo==="/admin"||returnTo.startsWith("/admin/"));
+    if(isAdmin&&(destination==="admin"||wantsAdmin)) return wantsAdmin?returnTo:"/admin";
+    return returnTo&&!wantsAdmin?returnTo:"/";
+  }
+  const loginUrl=u=>"/entrar?next="+encodeURIComponent(u.pathname+u.search);
+  async function begin(res,destination,returnTo=null) {
     if(!config.clientSecret || !config.clientId || !config.publicBaseUrl)
       return errorPage(res,503,"Login Discord indisponivel; tente mais tarde.");
-    const state=community.oauthBegin(destination);
+    const state=community.oauthBegin(destination,returnTo);
     const params=new URLSearchParams({
       client_id:config.clientId,
       redirect_uri:config.publicBaseUrl+"/admin/callback",
@@ -40,9 +49,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(!queryState||!expected||!/^[a-f0-9]{64}$/.test(queryState)||!/^[a-f0-9]{64}$/.test(expected)||
        !crypto.timingSafeEqual(Buffer.from(queryState),Buffer.from(expected)))
       return invalid(res,"Autenticação expirada. Comece um novo login com Discord.");
-    const destination=community.oauthConsume(queryState);
-    if(!destination||!u.searchParams.get("code"))
+    const login=community.oauthFinish(queryState);
+    if(!login||!u.searchParams.get("code"))
       return invalid(res,"Login expirado ou não autorizado. Entre novamente pelo Discord.");
+    const {destination,returnTo}=login;
     const response=await fetch(API+"/oauth2/token",{
       method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},
       body:new URLSearchParams({client_id:config.clientId,client_secret:config.clientSecret,
@@ -75,7 +85,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     }catch {/* Contas normais continuam podendo entrar sem a lista de servidores. */}
     community.syncDiscordProfile(user);
     const authSession=community.newSession(user.id,isAdmin);
-    return redirect(res,destination==="admin"&&isAdmin?"/admin":"/",{
+    return redirect(res,afterLogin(destination,isAdmin,returnTo),{
       "Set-Cookie":[cookie(SESSION_COOKIE,authSession.token,14*86400),cookie(STATE_COOKIE,"",0)]
     });
   }
@@ -96,8 +106,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const path=u.pathname;
     const method=req.method;
     if(method==="GET"&&["/entrar","/login","/cadastrar","/admin/login"].includes(path)) {
-      if(path!=="/admin/login"&&getSession(req))return redirect(res,"/"),true;
-      await begin(res,path==="/admin/login"?"admin":"account");
+      const returnTo=safeReturnPath(u.searchParams.get("next"));
+      if(path!=="/admin/login"&&getSession(req))return redirect(res,returnTo||"/"),true;
+      await begin(res,path==="/admin/login"?"admin":"account",returnTo);
       return true;
     }
     if(method==="GET"&&path==="/admin/callback"){await callback(req,res,u);return true;}
@@ -124,7 +135,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         "/inscricao/confirmar","/inscricao/cancelar"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
-    if(!session){redirect(res,"/entrar");return true;}
+    // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
+    // Discord e volta para a mesma página. Um POST sem sessão não é repetido depois.
+    if(!session){redirect(res,method==="GET"?loginUrl(u):"/entrar");return true;}
     if(method==="GET") {
       if(siteSignup) {
         try {
