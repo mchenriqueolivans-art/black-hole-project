@@ -148,10 +148,12 @@ function createScene(container,canvas){
     // direita e cresce — vira uma meia-lua girando no canto direito da tela.
     group.rotation.z=t*0.08;
     group.rotation.x=-0.95+e*0.22;
-    group.position.x=e*3.6;              // desliza para a direita (metade sai da tela)
-    group.scale.setScalar(1+e*0.35);     // cresce ao parar no canto
-    // A câmera quase não mexe (o movimento principal é o deslize do disco).
-    camera.position.z=6.2-e*0.35;
+    // Ao rolar: DIMINUI e vai para o lado DIREITO, ficando pequeno e girando
+    // ali (sem sair da tela). No topo (e=0) continua grande e centralizado.
+    group.position.x=e*2.3;              // vai para a direita, mas para DENTRO da tela
+    group.scale.setScalar(1-e*0.5);      // encolhe para ~metade do tamanho
+    // A câmera quase não mexe (o movimento principal é o disco encolher e ir para o lado).
+    camera.position.z=6.2+e*0.3;
     camera.position.y=0.9-e*0.08;
     camera.position.x+= (pointer.x*0.4 - camera.position.x)*0.05;
     stars.rotation.y=t*0.01;
