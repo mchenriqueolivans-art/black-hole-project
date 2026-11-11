@@ -54,7 +54,25 @@ function backupDatabase({db,dir,keep=14,now=new Date()}={}){
   return {...report,removed:old.length};
 }
 
-module.exports={backupDatabase,verifyBackup};
+/**
+ * Agenda backups periódicos enquanto o app roda. Faz um backup logo após subir
+ * (atrasado alguns segundos) e depois a cada intervalo. Retorna stop().
+ * Atenção: os backups ficam no MESMO disco; cópia externa é item futuro.
+ */
+function scheduleBackups({db,dir,intervalHours,keep=14,log=console.info}={}){
+  const hours=Number(intervalHours);
+  if(!db||!dir||!Number.isFinite(hours)||hours<=0) return {stop(){}};
+  const run=()=>{
+    try{const r=backupDatabase({db,dir,keep});log(`[BACKUP] ${r.file} (${r.bytes} bytes, ${r.removed} removido(s))`);}
+    catch(error){console.error("[BACKUP] falhou:",error.message);}
+  };
+  const first=setTimeout(run,10000);          // logo após o boot
+  const timer=setInterval(run,hours*3600*1000);
+  first.unref&&first.unref();timer.unref&&timer.unref();
+  return {stop(){clearTimeout(first);clearInterval(timer);}};
+}
+
+module.exports={backupDatabase,verifyBackup,scheduleBackups};
 
 if(require.main===module){
   const {config}=require("./config");

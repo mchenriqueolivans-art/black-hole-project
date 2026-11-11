@@ -550,16 +550,28 @@ PENDENTE (operacao/homologacao real, precisa das credenciais de TESTE do dono):
   OBS: MP_PAYMENTS_ENABLED continua false. Nenhuma cobranca real foi iniciada.
 
 --------------------------------------------------------------------------------
-FASE 12 — Qualidade, seguranca e operacao                        [ ]
+FASE 12 — Qualidade, seguranca e operacao                        [~] 10/11/2026
 --------------------------------------------------------------------------------
-  [ ] Auditoria de seguranca (headers, CSP, cookies, inputs, SQL, uploads).
-  [ ] Acessibilidade (teclado, leitor de tela, contraste) e performance
-      (Lighthouse mobile, peso das paginas, 3D).
-  [ ] Backups automaticos externos + restauracao testada.
-  [ ] Monitoracao: /health, logs de erro, alerta simples (ex.: canal Discord).
-  [ ] CI (quando houver GitHub): npm run verify em cada push.
-  [ ] Documentacao em docs/: CONTEXTO-GERAL, INFRAESTRUTURA-E-HOSPEDAGEM,
-      BOT-DISCORD, ARQUITETURA-MULTIJOGO, AUDITORIA-SEGURANCA.
+  [x] Auditoria de seguranca: revisao do codigo novo (Fases 1-11) +
+      docs/AUDITORIA-SEGURANCA-2026-11-10.md (LOCAL; docs/ e gitignored).
+      Reforco de cabecalhos em src/http-kit.js: HSTS (1 ano),
+      Permissions-Policy (camera/mic/geo/payment off), COOP=same-origin
+      (ja havia CSP estrita, nosniff, X-Frame-Options, Referrer-Policy).
+  [x] Backup automatico agendado: src/backup.js scheduleBackups(), ligado em
+      createHttp (config BACKUP_INTERVAL_HOURS padrao 6, BACKUP_KEEP 14).
+      Cada copia e verificada (integrity_check). FALTA copia EXTERNA.
+  [x] CI pronto: .github/workflows/ci.yml roda npm run verify em push/PR
+      (ativa quando o projeto for para o GitHub).
+  [x] Testes: test/ops.test.js (3: cabecalhos, agendador, backup). 165/165.
+  PENDENTE:
+  [ ] Lighthouse/WCAG formal (precisa de navegador; componentes ja respeitam
+      foco, reduced-motion, contraste, rotulos).
+  [ ] Backup EXTERNO automatico (depende de storage do dono).
+  [ ] Logout por POST+CSRF (hoje GET /sair; risco baixo) ao migrar o placar.
+  [ ] Reconciliacao cobrir pedidos; monitoracao/alerta mais rico.
+  [ ] Documentos CONTEXTO-GERAL / INFRAESTRUTURA / BOT / MULTIJOGO: o
+      PLANO-MESTRE (este arquivo, versionado) ja consolida; criar os demais
+      em docs/ (local) se o dono quiser.
 
 --------------------------------------------------------------------------------
 FASE 13 — Lancamento                                             [~] parcial

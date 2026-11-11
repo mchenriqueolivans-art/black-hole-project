@@ -12,6 +12,11 @@ const CSP=["default-src 'none'","style-src 'self'","script-src 'self'","img-src 
 function headers(extra={}){
   return {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY",
     "Referrer-Policy":"no-referrer","Content-Security-Policy":CSP,
+    // Em produção o site é HTTPS (Square Cloud): força HTTPS por 1 ano.
+    "Strict-Transport-Security":"max-age=31536000; includeSubDomains",
+    // Reduz a superfície de APIs do navegador que o site nem usa.
+    "Permissions-Policy":"camera=(), microphone=(), geolocation=(), payment=()",
+    "Cross-Origin-Opener-Policy":"same-origin",
     ...extra};
 }
 function send(res,code,body,contentType="text/html; charset=utf-8",additional={}){

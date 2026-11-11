@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 12 — Segurança, backups e CI (10/11/2026)
+
+- Cabeçalhos reforçados: HSTS, Permissions-Policy, Cross-Origin-Opener-Policy (além da CSP estrita já existente).
+- Backup automático agendado do SQLite (verificado), configurável; CI (`.github/workflows/ci.yml`) roda `npm run verify`.
+- Auditoria de segurança do código novo (local em `docs/`). `test/ops.test.js` (3); total 165.
+
 ### Fase 11 — Pagamento do Otimizador, ligado ao fluxo (10/11/2026)
 
 - `mercadopago.checkoutOrder` + rota `POST /loja/comprar` (cria pedido + checkout; só com pagamentos ligados).

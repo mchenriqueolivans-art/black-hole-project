@@ -47,7 +47,10 @@ const config = Object.freeze({
   // Só confie em X-Forwarded-For quando o app estiver atrás de um proxy que o sobrescreve.
   trustProxy: process.env.TRUST_PROXY === "true",
   rateLoginPerMinute: positiveInt(process.env.RATE_LIMIT_LOGIN_PER_MINUTE, 120),
-  rateWritePerMinute: positiveInt(process.env.RATE_LIMIT_WRITE_PER_MINUTE, 120)
+  rateWritePerMinute: positiveInt(process.env.RATE_LIMIT_WRITE_PER_MINUTE, 120),
+  // Backup automatico do SQLite. 0 = desligado. Padrao: a cada 6 horas.
+  backupIntervalHours: Number.isFinite(Number(process.env.BACKUP_INTERVAL_HOURS))?Math.max(0,Number(process.env.BACKUP_INTERVAL_HOURS)):6,
+  backupKeep: positiveInt(process.env.BACKUP_KEEP, 14)
 });
 function positiveInt(raw, fallback) {
   const n = Number(raw);

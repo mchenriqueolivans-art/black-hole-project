@@ -117,6 +117,13 @@ function createHttp() {
     writeLimiter.sweep();
   },60000);
   clear.unref();
+  // Backup automatico do SQLite (Fase 12), se configurado.
+  const backups=require("./backup").scheduleBackups({
+    db:store.db,dir:require("node:path").join(require("node:path").dirname(config.dbPath),"backups"),
+    intervalHours:config.backupIntervalHours,keep:config.backupKeep
+  });
+  const close=server.close.bind(server);
+  server.close=cb=>{backups.stop();return close(cb);};
   return server;
 }
 module.exports={createHttp,processMercadoPagoEvent};

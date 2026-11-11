@@ -1,0 +1,23 @@
+name: CI
+
+# Verificação automática (Plano Mestre, Fase 12). Roda os testes e a checagem
+# de sintaxe em cada push/PR, quando o projeto estiver no GitHub.
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
+      - name: Instalar dependências
+        run: npm ci
+      - name: Testes + checagem (npm run verify)
+        run: npm run verify
+        env:
+          # A suíte usa bancos temporários; pagamentos ficam desligados.
+          MP_PAYMENTS_ENABLED: "false"
