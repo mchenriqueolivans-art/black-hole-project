@@ -20,6 +20,7 @@ const store=require("../store");
 const games=require("../games");
 const community=require("../community");
 const profiles=require("../profiles");
+const licensing=require("../licensing");
 const v=require("../validate");
 const {HttpError}=v;
 
@@ -108,6 +109,15 @@ function createApiRoutes({json,readBody,getSession,limiter}){
     if(!profiles.removeProfile(ctx.session.userId,v.gameId(ctx.params[0])))throw notFound("Perfil");
     return {removed:true};
   }
+  // Resgate do Otimizador por código (Fase 10). Validação real em licensing.js.
+  function redeemCode(ctx){
+    try{
+      const result=licensing.redeemCode(String(ctx.body.code||""),ctx.session.userId);
+      return {ok:true,product:result.product};
+    }catch(error){
+      throw new HttpError(400,"redeem_failed",String(error.message).slice(0,200));
+    }
+  }
 
   const ROUTES=[
     {method:"GET",pattern:/^\/api\/games$/,access:"public",run:listGames},
@@ -119,7 +129,8 @@ function createApiRoutes({json,readBody,getSession,limiter}){
     {method:"GET",pattern:/^\/api\/players\/(\d{16,22})$/,access:"public",run:showPlayer},
     {method:"GET",pattern:/^\/api\/me$/,access:"member",run:showMe},
     {method:"PUT",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:saveMyProfile},
-    {method:"DELETE",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:removeMyProfile}
+    {method:"DELETE",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:removeMyProfile},
+    {method:"POST",pattern:/^\/api\/me\/redeem$/,access:"member",write:true,run:redeemCode}
   ];
 
   function checkCsrf(req,session){

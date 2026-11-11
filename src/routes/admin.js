@@ -18,11 +18,13 @@ const {playerProfile}=require("../../web/components/profile");
 const {myAccount}=require("../../web/components/account");
 const {guildDirectory,guildPage}=require("../../web/components/guilds");
 const {tournamentPage}=require("../../web/components/tournament");
-const {adminDashboard,adminTournament}=require("../../web/components/admin");
+const {adminDashboard,adminTournament,adminShop}=require("../../web/components/admin");
 const communityData=require("../community");
+const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
-  "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial"]);
+  "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
+  "/admin/produto","/admin/produto/ativar","/admin/codigo/revogar"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -52,6 +54,28 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     const presented=form.get("csrf")||"";
     if(!/^[a-f0-9]{64}$/.test(presented)||!crypto.timingSafeEqual(Buffer.from(presented,"hex"),Buffer.from(sess.csrf,"hex"))) {
       return errorPage(res,403,"Token de formulário inválido ou sessão expirada.");
+    }
+    // Ações da loja do Otimizador (Fase 10). Produto não tem "id" numérico na criação.
+    if(u.pathname==="/admin/produto"){
+      try{
+        const price=String(form.get("price")||"").replace(",",".");
+        if(!/^\d+(?:\.\d{1,2})?$/.test(price)) throw new Error("Preço inválido.");
+        licensing.createProduct({slug:form.get("slug"),name:form.get("name"),description:form.get("description")||"",priceCents:Math.round(Number(price)*100)});
+        return redirect(res,"/admin/loja");
+      }catch(error){return errorPage(res,400,error.message);}
+    }
+    if(u.pathname==="/admin/produto/ativar"){
+      const pid=Number(form.get("id"));
+      if(!Number.isSafeInteger(pid)||pid<1) return errorPage(res,400,"Produto inválido.");
+      licensing.setProductActive(pid,form.get("active")==="1");
+      return redirect(res,"/admin/loja");
+    }
+    if(u.pathname==="/admin/codigo/revogar"){
+      const oid=Number(form.get("id"));
+      if(!Number.isSafeInteger(oid)||oid<1) return errorPage(res,400,"Pedido inválido.");
+      licensing.revokeForOrder(oid,"admin");
+      store.audit("license.revoked.admin",oid,sess.userId,"painel");
+      return redirect(res,"/admin/loja");
     }
     const id=Number(form.get("id"));
     if(u.pathname!=="/admin/criar"&&(!Number.isSafeInteger(id)||id<1)) return errorPage(res,400,"Identificador inválido.");
@@ -154,6 +178,8 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(req.method==="POST"){await onPost(req,res,u,sess);return true;}
     if(req.method!=="GET")return false;
     if(u.pathname==="/admin"){send(res,200,adminDashboard(sess));return true;} // Fase 8: visual novo
+    // Gestão do Otimizador (Fase 10).
+    if(u.pathname==="/admin/loja"){send(res,200,adminShop(sess));return true;}
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
     // Protótipos da nova interface (Fases 6-7): visíveis só para a organização até aprovação.

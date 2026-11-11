@@ -48,6 +48,46 @@ const MIGRATIONS=Object.freeze([
     // Fase 3: guarda, junto do state do OAuth, a página interna para onde a
     // pessoa volta depois de entrar. O valor é validado antes de gravar e ao ler.
     up:db=>db.exec("ALTER TABLE oauth_login_states ADD COLUMN return_to TEXT")
+  },
+  {
+    version:4,
+    name:"loja_otimizador",
+    // Fase 10: loja do Otimizador. O CÓDIGO não é guardado pronto — ele é
+    // gerado SÓ quando o pagamento é confirmado (pelo webhook autêntico), é de
+    // uso único e preso ao pedido. Guardamos apenas o HASH do código, nunca o
+    // texto. UNIQUE(order_id) em license_codes garante um código por pedido
+    // (idempotência contra webhook repetido).
+    up:db=>db.exec(`CREATE TABLE products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      price_cents INTEGER NOT NULL CHECK(price_cents >= 0 AND price_cents <= 10000000),
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL REFERENCES products(id),
+      discord_id TEXT NOT NULL REFERENCES user_accounts(discord_id),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','paid','refunded','cancelled')),
+      price_cents INTEGER NOT NULL,
+      payment_id TEXT UNIQUE,
+      checkout_url TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      paid_at TEXT
+    );
+    CREATE INDEX orders_by_account ON orders(discord_id,id);
+    CREATE TABLE license_codes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+      product_id INTEGER NOT NULL REFERENCES products(id),
+      code_hash TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','used','revoked')),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      redeemed_at TEXT,
+      redeemed_by TEXT
+    );`)
   }
 ]);
 

@@ -484,21 +484,39 @@ FASE 9 — Bot Discord v2 (codigo; visual/embeds o dono ajusta depois)  [~] 10/1
   em producao (startDiscord re-registra os slash commands no servidor).
 
 --------------------------------------------------------------------------------
-FASE 10 — Loja / Otimizador por codigo                           [ ]
+FASE 10 — Loja / Otimizador por codigo                           [~] 10/11/2026
 --------------------------------------------------------------------------------
 Regra do dono: codigo NAO existe pronto. E gerado SO apos compra confirmada.
-  [ ] Tabelas: products, orders, license_codes (hash do codigo, order_id,
-      produto, status: ativo/usado/revogado, criado_em, resgatado_em/por).
-  [ ] Fluxo: usuario logado escolhe produto -> order "pendente" ->
-      Checkout Pro -> webhook AUTENTICADO confirma "approved" ->
-      transacao: order "paga" + gera codigo (crypto.randomBytes, formato
-      VOID-XXXX-XXXX-XXXX) -> salva SO o hash -> mostra uma vez na conta +
-      DM do bot.
-  [ ] Idempotencia: webhook repetido nunca gera segundo codigo.
-  [ ] Estorno/chargeback -> codigo revogado automaticamente.
-  [ ] Resgate/validacao so no servidor, com rate limit e auditoria.
-  [ ] Tela de resgate com o input animado (R1).
-  [ ] Testes: duplicidade, estorno, codigo invalido, forca bruta, corrida.
+  [x] Tabelas (migracao 4): products, orders, license_codes. license_codes
+      guarda SO o code_hash (SHA-256), order_id UNICO (um codigo por pedido),
+      status ativo/usado/revogado, criado/resgatado_em, resgatado_por.
+  [x] src/licensing.js: toda a logica.
+      - confirmOrderPayment(orderId,paymentId): gera o codigo SO aqui, em
+        transacao; retorna o texto UMA vez. Idempotente (webhook repetido nao
+        gera segundo codigo). O texto nunca e persistido, so o hash.
+      - redeemCode: valida no servidor (formato, ativo, uso unico), marca usado.
+        Aceita com ou sem prefixo "VOID" e sem hifens.
+      - revokeForOrder/revokeForPayment: estorno revoga o codigo.
+      - produtos (criar/ativar), pedidos (createOrder/myOrders), inventario.
+      Codigo: VOID-XXXX-XXXX-XXXX, alfabeto sem 0/O/1/I/L.
+  [x] Resgate no site: /resgatar com o campo animado (R1) + web/ui/redeem.js
+      (POST /api/me/redeem, com CSRF). Fallback sem JS: POST /resgatar.
+      Conferido no navegador: colar o codigo -> 12 celulas verdes -> "Codigo
+      valido. Otimizador PRO liberado!".
+  [x] Loja /loja: lista produtos; compra desabilitada enquanto MP desligado.
+  [x] Painel /admin/loja: criar produto, ativar/desativar, inventario de
+      codigos (sem o texto) e revogar.
+  [x] Bot: /codigo resgatar|status (reaproveita licensing.redeemCode/myOrders).
+  [x] Auditoria: order.created, license.issued/redeemed/revoked.
+  [x] Testes: test/licensing.test.js (9: idempotencia, estorno, resgate unico,
+      invalido, so-hash) + test/shop-routes.test.js (6). Total: 156/156.
+  PENDENTE (depende da FASE 11 — pagamentos):
+  [ ] Checkout real: createOrder -> Checkout Pro (hoje a compra fica
+      desabilitada; createOrder existe mas sem gerar cobranca).
+  [ ] Ligar o webhook/reconciliacao do MP ao topico "order":
+      pagamento approved -> confirmOrderPayment; refunded -> revokeForPayment.
+  [ ] DM do bot com o codigo na compra confirmada (notifyPayment do pedido).
+  [ ] Rate limit dedicado no resgate (hoje usa o limite geral de escritas).
 
 --------------------------------------------------------------------------------
 FASE 11 — Pagamentos: homologacao completa (ainda SEM dinheiro real)  [ ]

@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 10 — Loja do Otimizador por código (10/11/2026)
+
+- Migração 4: `products`, `orders`, `license_codes` (guarda só o hash do código).
+- `src/licensing.js`: código gerado só na confirmação do pagamento, uso único, idempotente, estorno revoga; validação no servidor.
+- Site: `/loja` e `/resgatar` (com a animação do vídeo R1), API `POST /api/me/redeem`; painel `/admin/loja` (produtos, inventário, revogar); bot `/codigo`.
+- `test/licensing.test.js` (9) + `test/shop-routes.test.js` (6); total 156. Compra real e webhook ficam para a Fase 11.
+
 ### Fase 9 — Bot Discord: integração com o site novo (10/11/2026)
 
 - `src/bot/messages.js`: textos/embeds do bot como funções puras ({title, lines, url}), testáveis e o ponto único para reestilizar.

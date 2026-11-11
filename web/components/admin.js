@@ -63,7 +63,8 @@ function adminDashboard(session){
       <div class="bh-stat"><b class="bh-num">${confirmed}</b><span>inscrições confirmadas</span></div>
       <div class="bh-stat"><b class="bh-num">${h(money(revenue))}</b><span>receita bruta registrada</span></div>
       <div class="bh-stat"><b class="bh-num">${review}</b><span>pagamentos em revisão</span></div>
-    </div></div></section>
+    </div>
+    <div class="bh-row" data-reveal>${c.button({label:"Gerir Otimizador",variant:"ghost",href:"/admin/loja"})}</div></div></section>
   <section class="bh-section"><div class="bh-wrap">
     <div class="bh-stack" data-reveal><span class="bh-label">Criar</span><h2>Novo campeonato</h2></div>
     <div>${createForm(session)}</div></div></section>
@@ -157,4 +158,40 @@ function adminTournament(t,session){
       <tbody>${finRows||'<tr><td colspan="7">Nenhum evento financeiro.</td></tr>'}</tbody></table></div></div></section>`;
   return c.page({title:"Gestão · "+t.title,body,motion:true});
 }
-module.exports={adminDashboard,adminTournament};
+function adminShop(session){
+  const licensing=require("../../src/licensing");
+  const products=licensing.products();
+  const codes=licensing.issuedCodes({limit:100});
+  const prodRows=products.map(p=>`<tr><td>#${p.id} ${h(p.name)}<div class="bh-hint">${h(p.slug)}</div></td>
+    <td class="is-num">${h(money(p.price_cents))}</td><td>${p.active?"Ativo":"Inativo"}</td>
+    <td><form method="post" action="/admin/produto/ativar">${csrf(session)}<input type="hidden" name="id" value="${p.id}">
+      <input type="hidden" name="active" value="${p.active?"0":"1"}">${c.button({label:p.active?"Desativar":"Ativar",variant:"ghost",type:"submit"})}</form></td></tr>`).join("");
+  const codeRows=codes.map(x=>`<tr><td>#${x.id}</td><td>${h(x.product_name)}</td><td>${h(x.buyer||x.discord_id)}</td>
+    <td>${h({active:"ativo",used:"resgatado",revoked:"revogado"}[x.status]||x.status)}</td>
+    <td>${h(x.redeemed_at||"—")}</td>
+    <td>${x.status!=="revoked"?`<form method="post" action="/admin/codigo/revogar">${csrf(session)}<input type="hidden" name="id" value="${x.order_id}">${c.button({label:"Revogar",variant:"danger",type:"submit"})}</form>`:"—"}</td></tr>`).join("");
+
+  const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">
+    <nav class="bh-breadcrumb"><a href="/admin">Painel</a> <span aria-hidden="true">/</span> Otimizador</nav>
+    <div class="bh-stack" data-reveal><span class="bh-label">Loja</span><h1>Otimizador</h1>
+      <p class="bh-muted">Códigos são gerados só na confirmação do pagamento. O painel não gera código manualmente.</p></div></div></section>
+  <section class="bh-section"><div class="bh-wrap">
+    <div class="bh-stack" data-reveal><span class="bh-label">Produtos</span><h2>Catálogo</h2></div>
+    ${c.glassCard(`<form class="bh-admin-form" method="post" action="/admin/produto">${csrf(session)}
+      ${field("Nome",'<input class="bh-input" name="name" required minlength="2" maxlength="80" placeholder="Otimizador PRO">')}
+      ${field("Slug (a–z, 0–9, hífen)",'<input class="bh-input" name="slug" required placeholder="otimizador-pro">')}
+      ${field("Preço (R$)",'<input class="bh-input" name="price" type="number" min="0" step="0.01" value="0" required>')}
+      ${field("Descrição",'<input class="bh-input" name="description" maxlength="300">')}
+      ${c.button({label:"Criar produto",variant:"gold",type:"submit"})}</form>`,{tone:"solid"})}
+    <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Produtos"><table class="bh-table">
+      <thead><tr><th>Produto</th><th class="is-num">Preço</th><th>Situação</th><th>Ação</th></tr></thead>
+      <tbody>${prodRows||'<tr><td colspan="4">Nenhum produto ainda.</td></tr>'}</tbody></table></div></div></section>
+  <section class="bh-section"><div class="bh-wrap">
+    <div class="bh-stack" data-reveal><span class="bh-label">Emitidos</span><h2>Códigos</h2>
+      <p class="bh-muted">O texto do código nunca é guardado — só o hash. Aqui ficam situação e comprador.</p></div>
+    <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Códigos"><table class="bh-table">
+      <thead><tr><th>#</th><th>Produto</th><th>Comprador</th><th>Situação</th><th>Resgatado em</th><th>Ação</th></tr></thead>
+      <tbody>${codeRows||'<tr><td colspan="6">Nenhum código emitido ainda.</td></tr>'}</tbody></table></div></div></section>`;
+  return c.page({title:"Otimizador · Painel",body});
+}
+module.exports={adminDashboard,adminTournament,adminShop};

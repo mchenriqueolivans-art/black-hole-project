@@ -79,6 +79,8 @@
         var pasted=(event.clipboardData||window.clipboardData).getData("text");
         // Um código inteiro colado em qualquer célula preenche desde o início.
         var clean=pasted.toUpperCase().replace(/[^A-Z0-9]/g,"");
+        // Prefixo fixo "VOID" não entra nas células (elas são só a parte variável).
+        if(clean.length>cells.length&&clean.indexOf("VOID")===0)clean=clean.slice(4);
         fill(clean,clean.length>=cells.length?0:index);
       });
       cell.addEventListener("focus",function(){cell.select();});

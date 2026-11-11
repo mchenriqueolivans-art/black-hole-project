@@ -9,6 +9,7 @@ const mp=require("./mercadopago");
 const { config,requirePaymentsReady }=require("./config");
 const { cleanName,parseLocalDate,fmtDate,money,publicName }=require("./security");
 const messages=require("./bot/messages");
+const licensing=require("./licensing");
 const client=new Client({intents:[GatewayIntentBits.Guilds]});
 const ephemeral={flags:MessageFlags.Ephemeral};
 const arg=(i,name)=>i.options.getString(name);
@@ -82,7 +83,11 @@ const commands=[
       .addIntegerOption(o=>o.setName("id").setDescription("Número da guilda").setRequired(true).setMinValue(1)))
     .addSubcommand(s=>s.setName("listar").setDescription("Listar guildas de um jogo")
       .addStringOption(o=>o.setName("jogo").setDescription("Jogo").setRequired(true)
-        .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"})))
+        .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"}))),
+  new SlashCommandBuilder().setName("codigo").setDescription("Otimizador: resgatar ou consultar códigos")
+    .addSubcommand(s=>s.setName("resgatar").setDescription("Resgatar um código do Otimizador")
+      .addStringOption(o=>o.setName("codigo").setDescription("VOID-XXXX-XXXX-XXXX").setRequired(true).setMaxLength(32)))
+    .addSubcommand(s=>s.setName("status").setDescription("Ver seus pedidos e códigos"))
 ].map(c=>c.toJSON());
 
 // Embrulha o resultado puro de messages.js num EmbedBuilder (o dono reestiliza em messages.js).
@@ -171,6 +176,19 @@ async function handleCommand(i) {
     const data=sub==="info"?messages.guildInfo(num(i,"id"),{publicBaseUrl:config.publicBaseUrl})
       :messages.guildList(arg(i,"jogo"),{publicBaseUrl:config.publicBaseUrl});
     return i.reply({...ephemeral,embeds:[embedFrom(data)]});
+  }
+  if(i.commandName==="codigo") {
+    const sub=i.options.getSubcommand();
+    if(sub==="resgatar") {
+      // A validação (formato, uso único, revogação) está em licensing.redeemCode;
+      // erros viram resposta efêmera pelo tratador global.
+      const r=licensing.redeemCode(arg(i,"codigo"),i.user.id);
+      return i.reply({...ephemeral,content:`✅ Código válido! **${messages.safe(r.product.name)}** liberado para a sua conta.`});
+    }
+    const orders=licensing.myOrders(i.user.id).filter(o=>o.code_status);
+    return i.reply({...ephemeral,content:orders.length
+      ?orders.map(o=>`#${o.id} • ${messages.safe(o.product_name)} • ${({active:"código ativo",used:"resgatado",revoked:"revogado"})[o.code_status]||o.code_status}`).join("\n")
+      :"Você ainda não tem códigos do Otimizador. Veja a loja no site."});
   }
   if(i.commandName!=="campeonato") return;
   const sub=i.options.getSubcommand();

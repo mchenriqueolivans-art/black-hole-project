@@ -15,6 +15,8 @@ const {safeReturnPath}=require("./validate");
 const newAccount=require("../web/components/account");
 const newGuilds=require("../web/components/guilds");
 const newProfile=require("../web/components/profile");
+const newShop=require("../web/components/shop");
+const licensing=require("./licensing");
 const API="https://discord.com/api/v10";
 const SESSION_COOKIE="winnerscup_session",STATE_COOKIE="winnerscup_oauth";
 const validId=x=>/^\d{16,22}$/.test(String(x||""));
@@ -132,12 +134,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       send(res,200,newGuilds.guildPage(g,getSession(req)));return true;
     }
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
-    const isAccount=Boolean(siteSignup)||path==="/minha-conta"||path==="/guildas"||
+    const isAccount=Boolean(siteSignup)||path==="/minha-conta"||path==="/guildas"||path==="/loja"||path==="/resgatar"||
       ["/perfil/editar","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
-        "/inscricao/confirmar","/inscricao/cancelar"].includes(path);
+        "/inscricao/confirmar","/inscricao/cancelar","/resgatar"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
     // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
@@ -153,6 +155,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session));return true;}
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
+      if(path==="/loja") {send(res,200,newShop.shopPage(session));return true;}
+      if(path==="/resgatar") {send(res,200,newShop.redeemPage(session));return true;}
     }
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
     if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("application/x-www-form-urlencoded")) {
@@ -199,6 +203,13 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path==="/perfil/jogo/remover") {
         profiles.removeProfile(session.userId,form.get("game"));
         redirect(res,"/minha-conta");return true;
+      }
+      // Resgate sem JavaScript (fallback): valida no servidor e mostra o resultado.
+      // Erros de licensing.redeemCode caem no catch abaixo (errorPage 400).
+      if(path==="/resgatar") {
+        const result=licensing.redeemCode(form.get("code"),session.userId);
+        send(res,200,newShop.redeemDone(session,result.product?result.product.name:"Otimizador"));
+        return true;
       }
       if(path==="/guildas/criar") {
         const created=community.createGuild(session.userId,form.get("name"),form.get("tag"),form.get("description"),games.requireGame(form.get("game")));

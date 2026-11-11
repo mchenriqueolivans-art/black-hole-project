@@ -1,0 +1,186 @@
+"use strict";
+/*
+ * BLACK HOLE — loja do Otimizador / licenças por código (Plano Mestre, Fase 10).
+ *
+ * REGRA CENTRAL (anti-burla):
+ *  - O código NÃO existe pronto. É gerado SÓ quando o pagamento é confirmado
+ *    (confirmOrderPayment, chamada pelo webhook autêntico do Mercado Pago).
+ *  - Guardamos apenas o HASH do código (SHA-256), nunca o texto. O texto é
+ *    mostrado UMA vez (na geração) e some.
+ *  - Uso único, preso ao pedido. Webhook repetido NÃO gera segundo código
+ *    (UNIQUE(order_id) + verificação em transação).
+ *  - Estorno/chargeback revoga o código.
+ *  - Resgate e validação SÓ no servidor (redeemCode).
+ *
+ * Este módulo não fala com o Mercado Pago nem libera pagamento: ele recebe a
+ * confirmação já verificada e cuida do código. Pagamentos reais seguem
+ * desligados (MP_PAYMENTS_ENABLED=false) até a Fase 11.
+ */
+const crypto=require("node:crypto");
+const store=require("./store");
+const community=require("./community");
+
+// Alfabeto sem caracteres ambíguos (0/O, 1/I/L). 4-4-4 com prefixo VOID.
+const ALPHABET="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const GROUPS=3,PER_GROUP=4;
+
+function randomBlock(){
+  let out="";
+  for(let i=0;i<PER_GROUP;i++) out+=ALPHABET[crypto.randomInt(ALPHABET.length)];
+  return out;
+}
+function generatePlainCode(){
+  return "VOID-"+Array.from({length:GROUPS},randomBlock).join("-");
+}
+/** Normaliza para comparação: maiúsculas, só A–Z/0–9. "void-abcd..." == "VOIDABCD...". */
+function normalize(code){
+  return String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+}
+/**
+ * Parte significativa do código: os 12 caracteres, SEM o prefixo "VOID".
+ * O alfabeto exclui O/I, então um código de 12 nunca começa com "VOID";
+ * assim dá para aceitar o código com OU sem o prefixo ("VOID-XXXX..." ou só
+ * os 12 caracteres das células).
+ */
+function canonical(code){
+  const n=normalize(code);
+  return n.length>12&&n.startsWith("VOID")?n.slice(4):n;
+}
+function hashCode(code){
+  return crypto.createHash("sha256").update(canonical(code)).digest("hex");
+}
+const validShape=code=>/^[A-Z0-9]{12}$/.test(canonical(code));
+
+// ---- produtos --------------------------------------------------------------
+function createProduct({slug,name,description="",priceCents}){
+  const s=String(slug||"").toLowerCase().trim();
+  if(!/^[a-z0-9-]{2,40}$/.test(s)) throw new Error("Slug do produto inválido (2–40, a–z, 0–9, hífen).");
+  const nm=String(name||"").trim();
+  if(nm.length<2||nm.length>80) throw new Error("Nome do produto deve ter entre 2 e 80 caracteres.");
+  const price=Number(priceCents);
+  if(!Number.isInteger(price)||price<0||price>10000000) throw new Error("Preço inválido.");
+  const r=store.run("INSERT INTO products(slug,name,description,price_cents) VALUES(?,?,?,?)",s,nm,String(description||"").slice(0,500),price);
+  return product(Number(r.lastInsertRowid));
+}
+function product(idOrSlug){
+  return typeof idOrSlug==="number"
+    ? store.row("SELECT * FROM products WHERE id=?",idOrSlug)
+    : store.row("SELECT * FROM products WHERE slug=?",String(idOrSlug));
+}
+function products({activeOnly=false}={}){
+  return store.all(`SELECT * FROM products ${activeOnly?"WHERE active=1":""} ORDER BY id DESC`);
+}
+function setProductActive(id,active){
+  store.run("UPDATE products SET active=? WHERE id=?",active?1:0,Number(id));
+  return product(Number(id));
+}
+
+// ---- pedidos ---------------------------------------------------------------
+/** Cria um pedido PENDENTE. O pagamento (e o código) vêm depois, na confirmação. */
+function createOrder(discordId,slug){
+  if(!community.account(discordId)) throw new Error("Entre com Discord antes de comprar.");
+  const p=product(slug);
+  if(!p||!p.active) throw new Error("Produto indisponível.");
+  const r=store.run("INSERT INTO orders(product_id,discord_id,status,price_cents) VALUES(?,?, 'pending', ?)",p.id,String(discordId),p.price_cents);
+  const id=Number(r.lastInsertRowid);
+  store.audit("order.created",id,String(discordId),p.slug);
+  return order(id);
+}
+function order(id){ return store.row("SELECT * FROM orders WHERE id=?",Number(id)); }
+function attachCheckout(orderId,{paymentId=null,checkoutUrl=null}={}){
+  store.run("UPDATE orders SET payment_id=COALESCE(?,payment_id),checkout_url=COALESCE(?,checkout_url) WHERE id=?",
+    paymentId?String(paymentId):null,checkoutUrl?String(checkoutUrl):null,Number(orderId));
+  return order(orderId);
+}
+function myOrders(discordId){
+  return store.all(`SELECT o.*,p.name product_name,p.slug product_slug,
+    (SELECT status FROM license_codes WHERE order_id=o.id) code_status
+    FROM orders o JOIN products p ON p.id=o.product_id
+    WHERE o.discord_id=? ORDER BY o.id DESC LIMIT 50`,String(discordId));
+}
+
+/**
+ * Confirma o pagamento de um pedido e gera o código UMA vez (idempotente).
+ * Deve ser chamada só com uma confirmação JÁ verificada (webhook autêntico).
+ * Retorna {order, code, generated}. `code` (texto) só vem quando é gerado agora.
+ */
+function confirmOrderPayment(orderId,paymentId){
+  return store.tx(()=>{
+    const o=order(orderId);
+    if(!o) throw new Error("Pedido não encontrado.");
+    if(o.status==="refunded"||o.status==="cancelled") throw new Error("Pedido não está apto a receber código.");
+    // Idempotência: já existe código para este pedido? Então nada de novo.
+    const existing=store.row("SELECT status FROM license_codes WHERE order_id=?",o.id);
+    if(existing){
+      if(o.status!=="paid") store.run("UPDATE orders SET status='paid',paid_at=COALESCE(paid_at,CURRENT_TIMESTAMP) WHERE id=?",o.id);
+      return {order:order(o.id),code:null,generated:false};
+    }
+    // Gera um código único (tenta de novo no caso raríssimo de colisão de hash).
+    let plain,hash;
+    for(let attempt=0;attempt<5;attempt++){
+      plain=generatePlainCode();hash=hashCode(plain);
+      if(!store.row("SELECT 1 FROM license_codes WHERE code_hash=?",hash)) break;
+      plain=null;
+    }
+    if(!plain) throw new Error("Falha ao gerar código único. Tente de novo.");
+    store.run("UPDATE orders SET status='paid',payment_id=COALESCE(payment_id,?),paid_at=CURRENT_TIMESTAMP WHERE id=?",paymentId?String(paymentId):null,o.id);
+    store.run("INSERT INTO license_codes(order_id,product_id,code_hash) VALUES(?,?,?)",o.id,o.product_id,hash);
+    store.audit("license.issued",o.id,"system",String(paymentId||"").slice(0,80));
+    return {order:order(o.id),code:plain,generated:true};
+  });
+}
+
+/** Estorno/chargeback: revoga o código e marca o pedido como estornado. */
+function revokeForOrder(orderId,reason="refund"){
+  return store.tx(()=>{
+    const o=order(orderId);
+    if(!o) return false;
+    store.run("UPDATE orders SET status='refunded' WHERE id=?",o.id);
+    const changed=store.run("UPDATE license_codes SET status='revoked' WHERE order_id=? AND status!='revoked'",o.id).changes;
+    if(changed) store.audit("license.revoked",o.id,"system",String(reason).slice(0,80));
+    return changed>0;
+  });
+}
+function revokeForPayment(paymentId,reason="refund"){
+  const o=store.row("SELECT id FROM orders WHERE payment_id=?",String(paymentId));
+  return o?revokeForOrder(o.id,reason):false;
+}
+
+// ---- resgate ---------------------------------------------------------------
+/**
+ * Resgata um código. Valida no SERVIDOR, exige que esteja ativo, marca como
+ * usado. Idempotência não se aplica: um código só pode ser usado uma vez.
+ * Lança erro com mensagem amigável; nunca revela se o hash existe para outro estado.
+ */
+function redeemCode(plainCode,discordId){
+  if(!validShape(plainCode)) throw new Error("Código inválido. Confira o formato VOID-XXXX-XXXX-XXXX.");
+  if(!community.account(discordId)) throw new Error("Entre com Discord para resgatar.");
+  const hash=hashCode(plainCode);
+  return store.tx(()=>{
+    const code=store.row("SELECT lc.*,p.name product_name,p.slug product_slug FROM license_codes lc JOIN products p ON p.id=lc.product_id WHERE lc.code_hash=?",hash);
+    if(!code) throw new Error("Código inválido ou inexistente.");
+    if(code.status==="revoked") throw new Error("Este código foi revogado (ex.: estorno).");
+    if(code.status==="used") throw new Error("Este código já foi resgatado.");
+    store.run("UPDATE license_codes SET status='used',redeemed_at=CURRENT_TIMESTAMP,redeemed_by=? WHERE id=? AND status='active'",String(discordId),code.id);
+    store.audit("license.redeemed",code.order_id,String(discordId),code.product_slug);
+    return {product:{name:code.product_name,slug:code.product_slug},order_id:code.order_id};
+  });
+}
+
+/** Situação do código de um pedido (para a conta do comprador). */
+function codeStatusByOrder(orderId){
+  return store.row("SELECT status,created_at,redeemed_at FROM license_codes WHERE order_id=?",Number(orderId))||null;
+}
+/** Para o painel admin: lista códigos emitidos (sem o texto, que não é guardado). */
+function issuedCodes({limit=100}={}){
+  return store.all(`SELECT lc.id,lc.order_id,lc.status,lc.created_at,lc.redeemed_at,lc.redeemed_by,
+    p.name product_name,o.discord_id,a.display_name buyer
+    FROM license_codes lc JOIN products p ON p.id=lc.product_id
+    JOIN orders o ON o.id=lc.order_id LEFT JOIN user_accounts a ON a.discord_id=o.discord_id
+    ORDER BY lc.id DESC LIMIT ?`,Math.max(1,Math.min(500,Number(limit)||100)));
+}
+
+module.exports={generatePlainCode,normalize,hashCode,validShape,
+  createProduct,product,products,setProductActive,
+  createOrder,order,attachCheckout,myOrders,confirmOrderPayment,
+  revokeForOrder,revokeForPayment,redeemCode,codeStatusByOrder,issuedCodes};

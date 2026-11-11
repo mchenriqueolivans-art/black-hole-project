@@ -30,6 +30,7 @@ const PUBLIC_FILES=Object.freeze({
   "motion/blackhole.js":JS,
   "ui/code-input.js":JS,
   "ui/interactions.js":JS,
+  "ui/redeem.js":JS,
   "fonts/archivo-latin.woff2":"font/woff2",
   // Terceiros, versão fixa. Ver web/vendor/VENDOR.md.
   "vendor/gsap.min.js":JS,
