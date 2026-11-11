@@ -519,18 +519,35 @@ Regra do dono: codigo NAO existe pronto. E gerado SO apos compra confirmada.
   [ ] Rate limit dedicado no resgate (hoje usa o limite geral de escritas).
 
 --------------------------------------------------------------------------------
-FASE 11 — Pagamentos: homologacao completa (ainda SEM dinheiro real)  [ ]
+FASE 11 — Pagamentos: homologacao completa (ainda SEM dinheiro real)  [~] 10/11/2026
 --------------------------------------------------------------------------------
-  [ ] Validar cadeia: Mercado Pago -> Worker Cloudflare (assinatura) ->
-      backend (BRIDGE_TOKEN) -> banco -> inscricao/codigo -> bot/site.
-  [ ] Ambientes separados (credenciais de teste x producao).
-  [ ] Testes com usuarios de teste do Mercado Pago: aprovado, recusado,
-      pendente, estorno, webhook duplicado, webhook fora de ordem, queda.
-  [ ] Reconciliacao periodica (src/reconciliation.js) cobrindo orders.
-  [ ] Dominio HTTPS definitivo (Square Cloud ou dominio proprio) e URLs de
-      retorno/notificacao finais.
+FEITO (codigo, testavel sem MP ao vivo):
+  [x] Loja ligada ao pagamento: mercadopago.checkoutOrder (preferencia do
+      pedido, external_reference wc-order-<id>) e a rota POST /loja/comprar
+      (cria pedido + checkout). So funciona com MP_PAYMENTS_ENABLED=true;
+      desligado, bloqueia no servidor e o botao fica desabilitado.
+  [x] Webhook roteia por referencia: src/webhook-processor.js chama
+      licensing.applyVerifiedOrderPayment para wc-order-* e
+      store.applyVerifiedPayment para wc-reg-*. MESMAS checagens financeiras
+      (valor, moeda, modo test/producao, recebedor).
+      approved -> gera codigo (1 vez, idempotente); refunded/charged_back ->
+      revoga; valor/moeda/modo errado -> review (nao emite).
+  [x] DM do bot com o codigo na compra confirmada (discord.notifyPayment
+      estende para pedidos: code-issued -> DM; revoked/review -> log da equipe).
+  [x] Testes: test/optimizer-payment.test.js (6) - aprovado/idempotente,
+      estorno, valor/moeda/modo, referencia ignorada, roteamento do webhook,
+      inscricao segue o fluxo antigo. Total: 162/162.
+PENDENTE (operacao/homologacao real, precisa das credenciais de TESTE do dono):
+  [ ] Validar a cadeia completa com o Worker Cloudflare (assinatura) ->
+      backend (BRIDGE_TOKEN) -> banco, ponta a ponta.
+  [ ] Testes com usuarios de TESTE do Mercado Pago (aprovado, recusado,
+      pendente, estorno, webhook duplicado/fora de ordem) no ambiente real.
+  [ ] Reconciliacao periodica cobrir tambem pedidos (orders) - hoje
+      src/reconciliation.js cobre so inscricoes (wc-reg-).
+  [ ] Dominio HTTPS definitivo + URLs de retorno/notificacao finais.
   [ ] >>> PARADA OBRIGATORIA: so ligar MP_PAYMENTS_ENABLED=true com
-      autorizacao escrita do dono <<<
+      autorizacao ESCRITA do dono, apos homologar. NAO ligado. <<<
+  OBS: MP_PAYMENTS_ENABLED continua false. Nenhuma cobranca real foi iniciada.
 
 --------------------------------------------------------------------------------
 FASE 12 — Qualidade, seguranca e operacao                        [ ]

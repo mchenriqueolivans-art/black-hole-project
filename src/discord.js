@@ -135,6 +135,21 @@ async function logToStaff(message) {
   catch(error) { console.warn("[Staff log]",error.message); }
 }
 async function notifyPayment(result) {
+  // Otimizador (Fase 11): avisa o comprador e manda o código na DM UMA vez.
+  if(result.order) {
+    const o=result.order;
+    if(result.kind==="code-issued"&&result.code) {
+      try { await (await client.users.fetch(o.discord_id)).send({
+        content:`✅ Pagamento aprovado! Seu código do **Otimizador**:\n\n**${result.code}**\n\nResgate em ${config.publicBaseUrl?config.publicBaseUrl+"/resgatar":"nosso site"} ou com /codigo resgatar. Guarde-o: ele aparece só aqui.`}); }
+      catch { /* DM fechada: o código fica na conta do site */ }
+      await logToStaff(`🛒 Otimizador vendido • pedido #${o.id} • código emitido.`);
+    } else if(result.kind==="revoked") {
+      await logToStaff(`⚠️ Otimizador: pedido #${o.id} estornado, código revogado.`);
+    } else if(result.kind==="review") {
+      await logToStaff(`⚠️ Otimizador: pedido #${o.id} em revisão (${result.reason||""}). Checar no Mercado Pago.`);
+    }
+    return;
+  }
   if(!result.registration) return;
   const r=result.registration,t=result.tournament;
   if(result.kind==="confirmed") {

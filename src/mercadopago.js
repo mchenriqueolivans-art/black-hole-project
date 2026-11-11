@@ -52,6 +52,27 @@ async function checkout(tournament,registration) {
   if(!preference.id) throw new Error("Checkout sem identificador de preferência.");
   return {preferenceId:String(preference.id),url:checkoutUrl(preference)};
 }
+// Loja do Otimizador (Fase 11): checkout de um pedido (order), não de inscrição.
+function buildOrderPreference(product,orderRow){
+  return {idempotencyKey:`wc-order-pref-v1-${orderRow.id}`,body:{
+    items:[{id:`otimizador-${product.slug}`.slice(0,120),title:String(product.name).slice(0,150),
+      description:String(product.description||"Otimizador").slice(0,200),currency_id:"BRL",quantity:1,
+      unit_price:product.price_cents/100}],
+    external_reference:`wc-order-${orderRow.id}`,
+    metadata:{order_id:String(orderRow.id),product:product.slug},
+    notification_url:config.mpWebhookUrl || config.publicBaseUrl+"/webhooks/mercadopago",
+    back_urls:{success:config.publicBaseUrl+"/pagamento/sucesso",pending:config.publicBaseUrl+"/pagamento/pendente",failure:config.publicBaseUrl+"/pagamento/falha"},
+    auto_return:"approved",statement_descriptor:"BLACK HOLE"
+  }};
+}
+async function checkoutOrder(product,orderRow){
+  const readiness=paymentReadiness();
+  if(!readiness.ready) throw new Error("Pagamentos desativados: "+readiness.issues.join(" "));
+  const built=buildOrderPreference(product,orderRow);
+  const preference=await request("POST","/checkout/preferences",built.body,{idempotencyKey:built.idempotencyKey});
+  if(!preference.id) throw new Error("Checkout sem identificador de preferência.");
+  return {preferenceId:String(preference.id),url:checkoutUrl(preference)};
+}
 async function payment(id) {
   return request("GET","/v1/payments/"+resourceId("payment",id));
 }
@@ -64,4 +85,4 @@ async function searchByReference(ref) {
   const data=await request("GET","/v1/payments/search?"+q);
   return Array.isArray(data.results)?data.results:[];
 }
-module.exports={buildPreference,checkoutUrl,resourceId,checkout,payment,order,searchByReference};
+module.exports={buildPreference,checkoutUrl,resourceId,checkout,checkoutOrder,buildOrderPreference,payment,order,searchByReference};

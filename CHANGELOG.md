@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Fase 11 — Pagamento do Otimizador, ligado ao fluxo (10/11/2026)
+
+- `mercadopago.checkoutOrder` + rota `POST /loja/comprar` (cria pedido + checkout; só com pagamentos ligados).
+- Webhook roteia por referência: pedido do Otimizador → `licensing.applyVerifiedOrderPayment` (gera código na aprovação, revoga no estorno, revisão em divergência).
+- Bot manda o código na DM quando a compra é confirmada.
+- `test/optimizer-payment.test.js` (6); total 162. **Pagamentos seguem desligados**; homologação real e domínio final ficam pendentes.
+
 ### Fase 10 — Loja do Otimizador por código (10/11/2026)
 
 - Migração 4: `products`, `orders`, `license_codes` (guarda só o hash do código).

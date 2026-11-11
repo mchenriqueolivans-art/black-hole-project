@@ -19,6 +19,13 @@
 const crypto=require("node:crypto");
 const store=require("./store");
 const community=require("./community");
+const {config}=require("./config");
+
+const ORDER_REF=id=>`wc-order-${id}`;
+function moneyCents(value){
+  if(typeof value==="number"&&Number.isFinite(value)) return Math.round(value*100);
+  return null;
+}
 
 // Alfabeto sem caracteres ambíguos (0/O, 1/I/L). 4-4-4 com prefixo VOID.
 const ALPHABET="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -167,6 +174,47 @@ function redeemCode(plainCode,discordId){
   });
 }
 
+/**
+ * Aplica um PAGAMENTO JÁ VERIFICADO de um pedido do Otimizador (Fase 11).
+ * Chamada só pelo processador de webhook, com o recurso buscado na API.
+ * Faz as MESMAS checagens financeiras das inscrições (valor, moeda, modo,
+ * recebedor) antes de gerar/revogar o código. Idempotente.
+ * Retorna {kind, order, code}. 'code' (texto) só vem quando é gerado agora,
+ * para o bot mandar na DM.
+ */
+function applyVerifiedOrderPayment(payment){
+  const match=/^wc-order-(\d+)$/.exec(String(payment&&payment.external_reference||""));
+  if(!match) return {kind:"ignored",reason:"unknown-reference"};
+  // Sem transação externa aqui: confirmOrderPayment/revokeForOrder abrem a sua
+  // própria (e são idempotentes). As checagens abaixo são só leitura.
+  const o=order(Number(match[1]));
+  if(!o) return {kind:"review",reason:"unknown-order"};
+  const paymentId=String(payment.id||"").trim();
+  if(!/^[A-Za-z0-9_-]{1,96}$/.test(paymentId)){store.audit("order.payment.review",o.id,paymentId,"bad-payment-id");return {kind:"review",reason:"bad-payment-id",order:o};}
+  const cents=moneyCents(payment.transaction_amount);
+  const expectedLive=config.mpCredentialMode==="production";
+  const receiverId=String(payment.collector_id??(payment.collector&&payment.collector.id)??payment.user_id??"");
+  const receiverMismatch=Boolean(config.mpCollectorId)&&receiverId!==config.mpCollectorId;
+  const financialMismatch=!Number.isSafeInteger(cents)||cents!==o.price_cents||payment.currency_id!=="BRL"||payment.live_mode!==expectedLive;
+  if(receiverMismatch||financialMismatch){
+    store.audit("order.payment.review",o.id,paymentId,JSON.stringify({receiverMismatch,financialMismatch,cents}));
+    return {kind:"review",reason:receiverMismatch?"receiver-mismatch":"amount-currency-or-mode",order:order(o.id)};
+  }
+  if(payment.status==="approved"){
+    if(o.status==="refunded"||o.status==="cancelled"){store.audit("order.payment.review",o.id,paymentId,"stale-after-reversal");return {kind:"review",reason:"stale-after-reversal",order:o};}
+    // confirmOrderPayment é idempotente: webhook repetido não gera 2º código.
+    const res=confirmOrderPayment(o.id,paymentId);
+    return res.generated
+      ?{kind:"code-issued",order:res.order,code:res.code}
+      :{kind:"unchanged",order:res.order};
+  }
+  if(["refunded","charged_back"].includes(payment.status)){
+    const revoked=revokeForOrder(o.id,payment.status);
+    return {kind:revoked?"revoked":"unchanged",order:order(o.id)};
+  }
+  return {kind:"unchanged",order:o};
+}
+
 /** Situação do código de um pedido (para a conta do comprador). */
 function codeStatusByOrder(orderId){
   return store.row("SELECT status,created_at,redeemed_at FROM license_codes WHERE order_id=?",Number(orderId))||null;
@@ -183,4 +231,5 @@ function issuedCodes({limit=100}={}){
 module.exports={generatePlainCode,normalize,hashCode,validShape,
   createProduct,product,products,setProductActive,
   createOrder,order,attachCheckout,myOrders,confirmOrderPayment,
-  revokeForOrder,revokeForPayment,redeemCode,codeStatusByOrder,issuedCodes};
+  revokeForOrder,revokeForPayment,applyVerifiedOrderPayment,ORDER_REF,
+  redeemCode,codeStatusByOrder,issuedCodes};

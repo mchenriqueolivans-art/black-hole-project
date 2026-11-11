@@ -139,7 +139,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
-        "/inscricao/confirmar","/inscricao/cancelar","/resgatar"].includes(path);
+        "/inscricao/confirmar","/inscricao/cancelar","/resgatar","/loja/comprar"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
     // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
@@ -203,6 +203,17 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path==="/perfil/jogo/remover") {
         profiles.removeProfile(session.userId,form.get("game"));
         redirect(res,"/minha-conta");return true;
+      }
+      // Compra do Otimizador (Fase 11): cria pedido + checkout do Mercado Pago.
+      // Só funciona com pagamentos ligados (homologados); senão, bloqueia aqui.
+      if(path==="/loja/comprar") {
+        if(!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
+        const created=licensing.createOrder(session.userId,form.get("slug"));
+        const mp=require("./mercadopago");
+        const checkout=await mp.checkoutOrder(licensing.product(created.product_id),created);
+        licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:checkout.url});
+        redirect(res,checkout.url);
+        return true;
       }
       // Resgate sem JavaScript (fallback): valida no servidor e mostra o resultado.
       // Erros de licensing.redeemCode caem no catch abaixo (errorPage 400).
