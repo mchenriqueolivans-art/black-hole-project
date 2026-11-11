@@ -95,6 +95,5 @@
   --bh-z-toast:70;
 }
 
-@media (prefers-reduced-motion:reduce){
-  :root{--bh-fast:0ms;--bh-base:0ms;--bh-slow:0ms}
-}
+/* Durações só zeram quando a pessoa opta por reduzir (não pelo aviso do SO). */
+:root.bh-reduce{--bh-fast:0ms;--bh-base:0ms;--bh-slow:0ms}

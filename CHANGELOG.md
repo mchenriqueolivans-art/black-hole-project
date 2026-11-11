@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Correção — animações ligadas por padrão (10/11/2026)
+
+- As animações (buraco negro 3D e revelações no scroll) deixaram de depender do `prefers-reduced-motion` do sistema, que PCs otimizados reportam — por isso não apareciam no PC do dono.
+- Agora ficam **ligadas por padrão**; a redução só ocorre quando a pessoa escolhe (botão "Reduzir animações" no rodapé, salvo no navegador).
+- `test/motion-preference.test.js` (3); total 168. Conferido no navegador com o reduced-motion do sistema ligado: o 3D renderiza.
+
 ### Fase 12 — Segurança, backups e CI (10/11/2026)
 
 - Cabeçalhos reforçados: HSTS, Permissions-Policy, Cross-Origin-Opener-Policy (além da CSP estrita já existente).

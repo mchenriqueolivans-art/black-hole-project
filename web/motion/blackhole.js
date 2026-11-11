@@ -16,7 +16,12 @@
  */
 import * as THREE from "../vendor/three.module.min.js";
 
-const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Animação do buraco negro LIGADA por padrão, ignorando o prefers-reduced-motion
+// do sistema. core.js roda antes e marca html.bh-reduce se a pessoa optou por reduzir.
+const reduceMotion=(function(){
+  try{if(localStorage.getItem("bh-reduce")==="1")return true;}catch(e){}
+  return document.documentElement.classList.contains("bh-reduce");
+})();
 
 function supportsWebGL(){
   try{

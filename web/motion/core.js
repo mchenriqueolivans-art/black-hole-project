@@ -20,7 +20,11 @@
 (function(){
   "use strict";
   var root=document.documentElement;
-  var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Animações LIGADAS por padrão (não seguimos o prefers-reduced-motion do SO).
+  // Só reduz quando a própria pessoa escolheu, salvo em localStorage.
+  var reduced=false;
+  try{reduced=localStorage.getItem("bh-reduce")==="1";}catch(e){}
+  if(reduced)root.classList.add("bh-reduce");
   var hasGsap=typeof window.gsap!=="undefined"&&typeof window.ScrollTrigger!=="undefined";
   var api=window.BHMotion={reduced:reduced,enabled:false,lenis:null,refresh:function(){},onFrame:function(){return function(){};}};
   if(reduced||!hasGsap)return;

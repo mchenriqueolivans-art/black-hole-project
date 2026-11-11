@@ -69,5 +69,25 @@
       if(summary)summary.focus();
     });
   });
+  // Botão "Reduzir animações" (acessibilidade). As animações ficam LIGADAS por
+  // padrão, ignorando o aviso do sistema; aqui a pessoa pode desligar e isso
+  // fica salvo no navegador. Ao alternar, recarrega para o motor re-avaliar.
+  function motionReduced(){try{return localStorage.getItem("bh-reduce")==="1";}catch(_){return false;}}
+  function paintToggle(btn){
+    var on=motionReduced();
+    btn.setAttribute("aria-pressed",on?"true":"false");
+    btn.textContent=on?"Ativar animações":"Reduzir animações";
+  }
+  document.querySelectorAll("[data-bh-motion-toggle]").forEach(paintToggle);
+  document.addEventListener("click",function(event){
+    var btn=event.target.closest&&event.target.closest("[data-bh-motion-toggle]");
+    if(!btn)return;
+    try{
+      if(motionReduced())localStorage.removeItem("bh-reduce");
+      else localStorage.setItem("bh-reduce","1");
+    }catch(_){}
+    paintToggle(btn);
+    location.reload();
+  });
   window.BHUI={toast:toast};
 })();

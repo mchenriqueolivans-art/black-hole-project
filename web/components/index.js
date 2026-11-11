@@ -40,7 +40,12 @@ function header(){
   </div></header>`;
 }
 function footer(){
-  return `<footer class="bh-footer"><div class="bh-wrap"><span>© ${new Date().getFullYear()} ${h(config.subtitle||config.brand)}</span><span>VOID CUP</span></div></footer>`;
+  // Botão opcional de acessibilidade: a pessoa pode desligar as animações.
+  // O texto/estado é ajustado por web/ui/interactions.js conforme o localStorage.
+  return `<footer class="bh-footer"><div class="bh-wrap">
+    <span>© ${new Date().getFullYear()} ${h(config.subtitle||config.brand)}</span>
+    <button type="button" class="bh-motion-toggle" data-bh-motion-toggle aria-pressed="false">Reduzir animações</button>
+    <span>VOID CUP</span></div></footer>`;
 }
 const script=file=>`<script defer src="${assetUrl(file)}"></script>`;
 const moduleScript=file=>`<script type="module" src="${assetUrl(file)}"></script>`;
