@@ -28,6 +28,19 @@ test("o motor e o buraco negro leem a escolha salva (localStorage), não o match
   assert.doesNotMatch(bh,/matchMedia\([^)]*prefers-reduced-motion/,"blackhole.js não gate pelo SO");
 });
 
+test("o buraco negro usa palco fixo e desliza para o lado no scroll (estilo sites grandes)",()=>{
+  const bh=read("motion/blackhole.js");
+  assert.match(bh,/data-bh-stage/,"mede o progresso pelo palco fixo");
+  assert.match(bh,/group\.position\.x\s*=/,"desliza o buraco negro no eixo X");
+  const css=read("ui.css");
+  assert.match(css,/\.bh-void-stage/);
+  assert.match(css,/position:sticky/,"canvas/texto presos (sticky)");
+  const comp=fs.readFileSync(path.join(__dirname,"..","web","components","index.js"),"utf8");
+  assert.match(comp,/data-bh-stage/,"o hero alto cria o palco");
+  const home=fs.readFileSync(path.join(__dirname,"..","web","components","home.js"),"utf8");
+  assert.match(home,/\{tall:true\}/,"a home usa o palco fixo");
+});
+
 test("existe o botão de opt-out e o handler que salva e recarrega",()=>{
   const inter=read("ui/interactions.js");
   assert.match(inter,/data-bh-motion-toggle/);

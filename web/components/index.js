@@ -70,7 +70,19 @@ ${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(m
  * Hero com o buraco negro 3D ao fundo. Sem WebGL vira o fundo estático do CSS.
  * `content` é HTML (título, botões). Quem usar deve passar modules:["motion/blackhole.js"].
  */
-function blackHoleHero(content){
+/**
+ * Hero com o buraco negro 3D ao fundo. Sem WebGL vira o fundo estático do CSS.
+ * `content` é HTML (título, botões). Quem usar deve passar modules:["motion/blackhole.js"].
+ * tall=true: "palco fixo" (estilo sites grandes) — o canvas fica preso enquanto
+ * a pessoa rola e o buraco negro desliza para o canto direito.
+ */
+function blackHoleHero(content,{tall=false}={}){
+  if(tall){
+    return `<section class="bh-void-stage" data-bh-stage>
+      <div class="bh-bh" data-blackhole aria-hidden="true"></div>
+      <div class="bh-void-content"><div class="bh-wrap bh-bh-hero-inner" data-reveal="fade">${content}</div></div>
+    </section>`;
+  }
   return `<section class="bh-bh-hero"><div class="bh-bh" data-blackhole aria-hidden="true"></div>
     <div class="bh-wrap bh-bh-hero-inner" data-reveal="fade">${content}</div></section>`;
 }

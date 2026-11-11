@@ -142,15 +142,20 @@ function createScene(container,canvas){
   };
   state.render=function(t,scroll,pointer){
     diskUniforms.uTime.value=t;
-    // Rotação base + o scroll inclina o disco e aproxima de leve a câmera, sem
-    // mergulhar no horizonte (o que apagaria a cena).
+    // Ease suave (smoothstep) para a transição do scroll.
+    const e=scroll*scroll*(3-2*scroll);
+    // Efeito "sites grandes": conforme rola, o buraco negro DESLIZA para a
+    // direita e cresce — vira uma meia-lua girando no canto direito da tela.
     group.rotation.z=t*0.08;
-    group.rotation.x=-0.95+scroll*0.3;
-    camera.position.z=6.2-scroll*0.8;
-    camera.position.y=0.9-scroll*0.12;
-    // Parallax suave do ponteiro.
-    camera.position.x+= (pointer.x*0.6 - camera.position.x)*0.05;
+    group.rotation.x=-0.95+e*0.22;
+    group.position.x=e*3.6;              // desliza para a direita (metade sai da tela)
+    group.scale.setScalar(1+e*0.35);     // cresce ao parar no canto
+    // A câmera quase não mexe (o movimento principal é o deslize do disco).
+    camera.position.z=6.2-e*0.35;
+    camera.position.y=0.9-e*0.08;
+    camera.position.x+= (pointer.x*0.4 - camera.position.x)*0.05;
     stars.rotation.y=t*0.01;
+    stars.position.x=-e*1.2;             // estrelas puxam de leve para o lado oposto
     camera.lookAt(0,0,0);
     renderer.render(scene,camera);
   };
@@ -180,12 +185,22 @@ function mount(container){
   scene.resize();
   scene.render(0,0,{x:0,y:0});   // um quadro imediato, para nunca ficar preto antes do play()
 
-  // Scroll normalizado (0 no topo da seção, 1 quando ela saiu por cima).
+  // Progresso do scroll. Num "palco fixo" (data-bh-stage), o canvas fica preso
+  // (sticky) e o progresso é medido pelo palco alto que rola por baixo — assim o
+  // buraco negro persiste e desliza enquanto a pessoa rola. Fora do palco, usa a
+  // própria seção.
+  const stage=container.closest("[data-bh-stage]");
   let scroll=0;const pointer={x:0,y:0};
   function readScroll(){
-    const rect=container.getBoundingClientRect();
-    const span=rect.height+window.innerHeight;
-    scroll=Math.min(1,Math.max(0,(window.innerHeight-rect.top)/span));
+    if(stage){
+      const rect=stage.getBoundingClientRect();
+      const scrollable=Math.max(1,rect.height-window.innerHeight);
+      scroll=Math.min(1,Math.max(0,-rect.top/scrollable));
+    }else{
+      const rect=container.getBoundingClientRect();
+      const span=rect.height+window.innerHeight;
+      scroll=Math.min(1,Math.max(0,(window.innerHeight-rect.top)/span));
+    }
   }
   readScroll();
 

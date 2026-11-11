@@ -49,7 +49,7 @@ function home({preview=false}={}){
   const hero=c.blackHoleHero(`<span class="bh-eyebrow">BLACK HOLE ESPORTS · THE VOID</span>
     <h1>Boas-Vindas<br>ao VOID</h1>
     <p class="bh-lead">Mais que uma guilda: um universo para quem compete, cria e evolui nos games. Comunidade, guildas e campeonatos sob uma só identidade.</p>
-    <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",variant:"gold",size:"lg",href:"#sobre"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"#jogos"})}</div>`);
+    <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",variant:"gold",size:"lg",href:"#sobre"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"#jogos"})}</div>`,{tall:true});
 
   const sobre=`<section class="bh-section" id="sobre"><div class="bh-wrap">
     <div class="bh-stack" data-gap="lg" data-reveal>

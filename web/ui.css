@@ -257,6 +257,18 @@ html.lenis,html.lenis body{height:auto}
 .lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
 .lenis.lenis-stopped{overflow:clip}
 
+/* ---- palco fixo do buraco negro (estilo sites grandes) ------------------ */
+/* O palco é alto; o canvas e o texto ficam PRESOS (sticky) enquanto ele rola
+   por baixo. A cena 3D mede o progresso por este palco e desliza para a direita. */
+.bh-void-stage{position:relative;isolation:isolate;min-height:200vh;background:var(--bh-void)}
+.bh-void-stage > .bh-bh{position:sticky;top:0;height:100vh;z-index:0}
+.bh-void-content{position:sticky;top:0;height:100vh;display:flex;align-items:center;z-index:1;pointer-events:none}
+.bh-void-content > .bh-bh-hero-inner{pointer-events:auto}
+/* Véu à esquerda para o texto respirar sobre o disco. */
+.bh-void-content::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.35) 42%,transparent 70%)}
+@media (max-width:720px){.bh-void-stage{min-height:160vh}}
+
 /* ---- hero com buraco negro 3D (Fase 5) ---------------------------------- */
 .bh-bh-hero{position:relative;isolation:isolate;overflow:hidden;min-height:min(92vh,56rem);
   display:flex;align-items:center;padding-block:var(--bh-space-9)}
