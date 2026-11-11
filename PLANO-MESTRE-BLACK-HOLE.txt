@@ -598,6 +598,25 @@ FASE 13 — Lancamento (producao)                                  [ ]
   [ ] Tag de versao 2.0.0 + CHANGELOG.
 
 ================================================================================
+PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
+================================================================================
+[ ] AJUSTE DO BURACO NEGRO NA HOME (pedido do dono):
+    1. Estado inicial: MANTER como esta hoje no topo da pagina (buraco negro
+       grande, centralizado atras do titulo "Boas-Vindas ao VOID"). Nao mexer.
+    2. Ao rolar: ele deve DIMINUIR de tamanho e ir para o LADO DIREITO do site
+       (hoje ele vai para a direita mas CRESCE e sai da tela - esta errado).
+       Deve ficar pequeno, visivel e girando no lado direito.
+    Onde mexer: web/motion/blackhole.js, funcao state.render:
+       - group.scale.setScalar(1+e*0.35)  -> trocar por reducao, ex. 1-e*0.5
+       - group.position.x=e*3.6           -> reduzir (ex. e*2.4) para ele
+         parar DENTRO da tela, no lado direito, sem sair
+    Depois: conferir no navegador rolando a home, rodar npm run verify,
+    commit e republicar na homolog.
+[ ] Dono avalia que o site ainda esta longe das referencias (fragment.im,
+    mbidirectmail.com, videos R1-R3). Seguir refinando as animacoes AOS POUCOS,
+    um ajuste por vez, sempre mostrando o resultado para ele aprovar.
+
+================================================================================
 PARTE 7 — COMO CADA SESSAO DEVE TRABALHAR
 ================================================================================
 1. Ler este arquivo inteiro + CHANGELOG.md + docs/ relevantes.
