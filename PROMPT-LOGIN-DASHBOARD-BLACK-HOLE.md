@@ -8,8 +8,10 @@
 > **Dono:** Henrique · **Projeto:** BLACK HOLE ESPORTS (site + bot Discord) · **Branch:** `redesign/v2`
 > **Idioma de trabalho:** **sempre português.** · **Data deste prompt:** 11/11/2026
 >
-> Leia TAMBÉM, antes de começar: `PLANO-MESTRE-BLACK-HOLE.txt` (regras de ouro e histórico) e
-> `CHANGELOG.md`. Este arquivo NÃO substitui o Plano Mestre — ele é o recorte de LOGIN + DASHBOARD.
+> Leia TAMBÉM, antes de começar: `PLANO-MESTRE-BLACK-HOLE.txt` (regras de ouro e histórico),
+> `CHANGELOG.md` e **`COLABORACAO-CODEX-CHATGPT.md`** (como o Codex/ChatGPT trabalha junto com o Claude:
+> papéis, ferramentas e receita). Este arquivo NÃO substitui o Plano Mestre — é o recorte de
+> LOGIN + DASHBOARD.
 
 ---
 
