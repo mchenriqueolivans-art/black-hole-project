@@ -6,7 +6,7 @@
 
 - Novo briefing/passo a passo para Codex/ChatGPT: `PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md` e `COLABORACAO-CODEX-CHATGPT.md` (11/11).
 - `web/motion/blackhole.js`: a coreografia do scroll agora é **por tela** — tabela `MODES` (`home`, `login`, `dashboard`) lida de `data-bh-mode` no `[data-blackhole]`; sem atributo (ou nome desconhecido) é `home`. Login e dashboard, por enquanto, clonam a home. A curva da home manteve os mesmos números (encolhe até ~metade e vai para a direita). O modo resolvido fica em `data-bh-mode-resolved` / `container.bhBlackhole.mode`.
-- `test/blackhole-modes.test.js` (5); total 175. Conferido no navegador local (modo "home", sem erros no console). Aguardando aprovação do dono para o Passo 2.
+- `test/blackhole-modes.test.js` (5); total 174. Conferido no navegador local (modo "home", sem erros no console). Aguardando aprovação do dono para o Passo 2.
 
 ### Correção — animações ligadas por padrão (10/11/2026)
 

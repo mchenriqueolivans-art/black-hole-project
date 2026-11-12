@@ -278,7 +278,7 @@ passos correspondentes:
 - 12/11/2026 — **Passo 1 FEITO (Claude).** `blackhole.js` ganhou a tabela `MODES` (home / login /
   dashboard), lida de `data-bh-mode` no `[data-blackhole]` (sem atributo, ou nome desconhecido, =
   home). Login e dashboard por enquanto clonam a home. A curva da home ficou com os MESMOS números
-  (encolhe até ~metade, vai para a direita). Travado em `test/blackhole-modes.test.js` (175/175).
+  (encolhe até ~metade, vai para a direita). Travado em `test/blackhole-modes.test.js` (174/174).
   Conferido no navegador local: modo resolvido "home", nenhum erro no console, buraco negro grande e
   centralizado no topo e pequeno à direita ao rolar. O modo resolvido fica exposto em
   `data-bh-mode-resolved` e em `container.bhBlackhole.mode` para conferência.
