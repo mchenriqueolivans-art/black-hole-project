@@ -34,6 +34,8 @@ Repositório criado como privado: `https://github.com/mchenriqueolivans-art/blac
 
 O repositório informado `mchenriqueolivans-art/BLACK-HOLE` contém apenas um commit inicial com README e não será mesclado.
 
+Na verificação externa desta data, o workspace do Graphify ainda autoriza somente `mchenriqueolivans-art/BLACK-HOLE`; o novo repositório privado precisa ser habilitado em **Repositories** no Graphify antes da primeira indexação.
+
 ## Produção e integrações
 
 - Nenhum deploy será realizado nesta missão.
