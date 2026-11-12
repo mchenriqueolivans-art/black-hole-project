@@ -96,9 +96,30 @@ const MODES={
     s.camera.position.y=0.9-e*0.08;
     s.stars.position.x=-e*1.2;           // estrelas puxam de leve para o lado oposto
   },
-  // LOGIN e DASHBOARD (Passo 1 do PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md): por
-  // enquanto clonam a home. Ganham curva própria nos Passos 3 e 6.
-  login(s,t,e,pointer){MODES.home(s,t,e,pointer);},
+  // LOGIN (Passo 3 do PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md): rolar "puxa" a
+  // pessoa para DENTRO do buraco negro — a câmera mergulha, o disco e o giro
+  // aceleram, o anel de fótons e o disco brilham mais e as estrelas vêm ao
+  // encontro. O texto da tela fica preso por cima (.bh-void-stage[data-bh-overlay]).
+  login(s,t,e,pointer){
+    // Relógio próprio do disco: avança mais rápido conforme a pessoa rola. Somar
+    // dt (em vez de usar t*fator) evita o "pulo" de fase quando o fator muda.
+    const last=(s.lastT===undefined)?t:s.lastT;
+    const dt=Math.min(0.1,Math.max(0,t-last));
+    s.lastT=t;
+    s.clock=(s.clock||0)+dt*(1+e*1.6);
+    s.diskUniforms.uTime.value=s.clock;
+    s.group.rotation.z=s.clock*0.08;
+    s.group.rotation.x=-0.95+e*0.12;
+    s.group.position.x=e*0.7;              // leve deriva para a direita (texto à esquerda)
+    s.group.scale.setScalar(1);
+    s.diskUniforms.uIntensity.value=1+e*0.25;   // disco mais intenso
+    s.photon.material.opacity=0.8+e*0.2;        // anel de fótons brilha mais
+    s.camera.position.z=6.2-e*2.3;        // mergulho: de 6.2 para 3.9
+    s.camera.position.y=0.9-e*0.45;       // câmera baixa, visão mais rasante
+    s.stars.position.x=-e*0.4;
+    s.stars.position.z=e*4;               // estrelas vêm ao encontro
+  },
+  // DASHBOARD: por enquanto clona a home. Ganha curva própria no Passo 6.
   dashboard(s,t,e,pointer){MODES.home(s,t,e,pointer);}
 };
 function resolveMode(name){

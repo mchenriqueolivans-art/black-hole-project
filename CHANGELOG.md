@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Login + Dashboard — Passo 3: curva de scroll do login (12/11/2026)
+
+- `web/motion/blackhole.js`: o modo `login` ganhou curva própria — ao rolar, a câmera mergulha (z 6.2 → 3.9), o disco e o giro aceleram com um relógio próprio (soma `dt`, sem pulo de fase), o disco intensifica, o anel de fótons brilha mais, leve deriva para a direita e as estrelas vêm ao encontro. O texto da tela segue preso por cima. Dashboard continua clonando a home.
+- `test/blackhole-modes.test.js` atualizado (login tem curva própria; dashboard clona); total 178. Conferido no navegador local (topo / meio / fim, ~120 fps, sem erros). Aguardando o dono aprovar a sensação.
+
 ### Login + Dashboard — Passo 2: tela de login (estrutura, só preview) (12/11/2026)
 
 - `web/components/login.js`: nova tela "Entrar no VOID" — palco do buraco negro no modo `login` com o texto já SOBRE a cena desde o topo (variante `data-bh-overlay` do `blackHoleHero`), botão "Continuar com Discord" apontando para a rota do OAuth e preservando só um `?next=` interno, "Voltar ao início", nota de escopo (identify, guilds) e seção "Por que entrar".

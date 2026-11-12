@@ -25,9 +25,17 @@ test("existem os três modos: home, login e dashboard",()=>{
     assert.match(modes[1],new RegExp("^\\s*"+name+"\\(s,t,e,pointer\\)\\{","m"),"modo "+name+" com a assinatura (s,t,e,pointer)");
 });
 
-test("login e dashboard, por enquanto, clonam a home (Passo 1)",()=>{
-  assert.match(src,/login\(s,t,e,pointer\)\{MODES\.home\(s,t,e,pointer\);\}/);
-  assert.match(src,/dashboard\(s,t,e,pointer\)\{MODES\.home\(s,t,e,pointer\);\}/);
+test("login tem curva própria (Passo 3: mergulho); dashboard, por enquanto, clona a home",()=>{
+  const login=/login\(s,t,e,pointer\)\{([\s\S]*?)\n\s*\},/.exec(src);
+  assert.ok(login,"há a curva login");
+  const body=login[1];
+  assert.match(body,/s\.camera\.position\.z=6\.2-e\*/,"a câmera APROXIMA ao rolar (mergulho)");
+  assert.match(body,/s\.clock=\(s\.clock\|\|0\)\+dt\*\(1\+e\*/,"o disco acelera com relógio próprio (sem pulo de fase)");
+  assert.match(body,/s\.diskUniforms\.uTime\.value=s\.clock/,"o shader usa o relógio próprio");
+  assert.match(body,/s\.photon\.material\.opacity=0\.8\+e\*/,"o anel de fótons brilha mais");
+  assert.match(body,/s\.diskUniforms\.uIntensity\.value=1\+e\*/,"o disco intensifica");
+  assert.doesNotMatch(body,/MODES\.home/,"login não clona mais a home");
+  assert.match(src,/dashboard\(s,t,e,pointer\)\{MODES\.home\(s,t,e,pointer\);\}/,"dashboard ainda clona a home");
 });
 
 test("a curva da HOME continua a aprovada: encolhe até ~metade e vai para a direita",()=>{

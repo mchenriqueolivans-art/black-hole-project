@@ -216,8 +216,12 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
   → **FEITO 12/11/2026 (Claude).** `web/components/login.js` (+ `blackHoleHero` com `mode`/`overlay`),
   preview em `/admin/preview/login`, `test/login-screen.test.js`; conferido no navegador (desktop e
   celular). **Aguardando o dono aprovar o layout na PARADA.**
-- [ ] **Passo 3 — Interação de scroll do login.** Implementar a curva `login` em `blackhole.js`
+- [x] **Passo 3 — Interação de scroll do login.** Implementar a curva `login` em `blackhole.js`
   (aproximar/intensificar ao rolar). Ajustar `aos poucos` com o dono. **PARADA: aprovar a sensação.**
+  → **FEITO 12/11/2026 (Claude).** Curva `login` em `MODES` (mergulho da câmera 6.2 → 3.9, disco e
+  giro acelerando com relógio próprio, anel de fótons e disco mais brilhantes, estrelas vindo ao
+  encontro); travado em `test/blackhole-modes.test.js`; conferido no navegador (~120 fps, sem erros).
+  **Aguardando o dono aprovar a sensação na PARADA.**
 - [ ] **Passo 4 — Ligar a tela de login no fluxo real.** Fazer `GET /entrar` (e irmãs) **mostrarem**
   a tela nova em vez do redirect direto, com o botão disparando `begin()`. Preservar
   `state cookie`, `callback`, `afterLogin`, `next`. Testes de OAuth continuam passando.
@@ -295,3 +299,10 @@ passos correspondentes:
   garante o 302 para o Discord). `test/login-screen.test.js` (4) — 178/178. Conferido no navegador
   local, desktop e celular: título e botão visíveis no topo, sem erros no console.
   **Aguardando o dono aprovar o layout (PARADA) antes do Passo 3.**
+- 12/11/2026 — Passo 2 APROVADO pelo dono. **Passo 3 FEITO (Claude):** curva `login` própria em
+  `blackhole.js` (`MODES.login`): ao rolar, a câmera mergulha (z 6.2 → 3.9, y 0.9 → 0.45), o disco e
+  o giro aceleram com um relógio próprio (`s.clock += dt*(1+e*1.6)` — somar dt evita pulo de fase),
+  o disco intensifica (`uIntensity` 1 → 1.25), o anel de fótons brilha (opacidade 0.8 → 1), leve
+  deriva para a direita (x = e*0.7) e as estrelas vêm ao encontro (z = e*4). O texto segue preso por
+  cima. Dashboard continua clonando a home. 178/178. Conferido no navegador local: topo / meio / fim,
+  ~120 fps, sem erros no console. **Aguardando o dono aprovar a sensação (PARADA) antes do Passo 4.**
