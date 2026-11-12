@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Reabertura do site ao público (Claude) — revertido o "portal fechado" (12/11/2026)
+
+- A pedido do dono, revertido o "exige sessão no site" que o Codex havia introduzido: o site volta a ser **aberto ao público** (Fase 3). Visitante vê home, jogos, torneios, página de guilda e perfil; **as áreas de conta/admin continuam exigindo login** (login contextual), e as escritas seguem com CSRF.
+- `src/http.js`: removido o portão geral que redirecionava todo visitante ao login. `src/routes/api.js`: leituras de catálogo (`games`, `guilds`, `tournaments`, `players`) voltam a ser `public`. Mantidas as melhorias legítimas do Codex (logout por POST+CSRF, hook `data-login-discord`).
+- Removido `test/private-site.test.js`; revertidas as expectativas de "privado" em api/auth/community para "público". **215/215 + check.** Conferido no navegador: visitante abre home e perfil (200); `/minha-conta` e `/guildas` pedem login.
+
 ### Redesign do visual (Claude) — GUILDAS e PERFIL recriados (12/11/2026)
 
 - Mesma linguagem (preto e luz) aplicada às páginas públicas, substituindo os cartões de vidro prata e os eyebrows em caixa-alta. Novo `web/pages.css` (escopado `.bh-pg`, via `page({styles})`), compartilhado pelas duas telas.

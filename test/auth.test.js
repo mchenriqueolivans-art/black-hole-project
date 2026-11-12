@@ -250,9 +250,7 @@ test("sessão expirada ou inventada é tratada como visitante",async()=>{
   const account=await get("/minha-conta",session.cookie);
   assert.equal(account.headers.get("location"),"/entrar?next=%2Fminha-conta");
   assert.equal((await get("/api/me","winnerscup_session="+"f".repeat(64))).status,401);
-  const home=await get("/",session.cookie);
-  assert.equal(home.status,302,"sessão expirada também não abre a home");
-  assert.equal(home.headers.get("location"),"/entrar?next=%2F");
+  assert.equal((await get("/",session.cookie)).status,200,"páginas públicas seguem abertas");
 });
 
 test("quem já está logado e abre /entrar vai direto ao destino interno",async()=>{

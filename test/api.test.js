@@ -56,16 +56,13 @@ test.before(async()=>{
 });
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
-// Portal fechado: tanto a leitura quanto a escrita exigem sessão.
-test("visitante recebe JSON 401 nas APIs de leitura, conta e escrita",async()=>{
+// Fase 3: site aberto. Visitante lê o que é público; conta e escrita exigem sessão.
+test("visitante lê a API pública, mas rotas de conta e escritas respondem 401",async()=>{
   for(const url of ["/api/games","/api/games/valorant","/api/guilds","/api/guilds/"+guildId,"/api/tournaments",
-    "/api/tournaments/"+openId,"/api/players/"+ana,"/api/public/tournaments"]){
-    const response=await get(url);
-    assert.equal(response.status,401,url);
-    assert.equal((await response.json()).error,"authentication_required");
-  }
-  assert.deepEqual((await (await get("/api/games/valorant",sAna)).json()).tournaments.map(t=>t.title),["Copa Aberta"]);
-  assert.equal((await get("/api/tournaments/"+draftId,sAna)).status,404,"rascunho também não vaza para membro");
+    "/api/tournaments/"+openId,"/api/players/"+ana,"/api/public/tournaments"])
+    assert.equal((await get(url)).status,200,url);
+  assert.deepEqual((await (await get("/api/games/valorant")).json()).tournaments.map(t=>t.title),["Copa Aberta"]);
+  assert.equal((await get("/api/tournaments/"+draftId)).status,404,"rascunho não vaza para visitante");
   const me=await get("/api/me");
   assert.equal(me.status,401);
   assert.equal((await me.json()).error,"authentication_required");
@@ -77,12 +74,12 @@ test("visitante recebe JSON 401 nas APIs de leitura, conta e escrita",async()=>{
   assert.equal(profiles.profile(ana,"valorant"),null);
 });
 
-test("visitante é levado ao login antes das páginas e não executa ações",async()=>{
-  assert.equal((await get("/torneio/"+draftId,sAna)).status,404,"rascunho continua indisponível a membro");
-  assert.equal((await get("/guilda/99999",sAna)).status,404);
-  for(const [url,login] of [["/","/entrar"],["/jogo/valorant","/entrar"],["/torneio/"+openId,"/entrar"],
-    ["/torneio/"+openId+"/pontuacao","/entrar"],["/guilda/"+guildId,"/entrar"],["/perfil/"+ana,"/entrar"],
-    ["/minha-conta","/entrar"],["/guildas?game=valorant","/entrar"],["/inscricao/"+openId,"/entrar"],
+test("visitante abre as páginas públicas; áreas de conta e painel levam ao login",async()=>{
+  for(const url of ["/","/jogo/valorant","/torneio/"+openId,"/torneio/"+openId+"/pontuacao","/guilda/"+guildId,"/perfil/"+ana])
+    assert.equal((await get(url)).status,200,url);
+  assert.equal((await get("/torneio/"+draftId)).status,404,"rascunho não é página pública");
+  assert.equal((await get("/guilda/99999")).status,404);
+  for(const [url,login] of [["/minha-conta","/entrar"],["/guildas?game=valorant","/entrar"],["/inscricao/"+openId,"/entrar"],
     ["/admin","/admin/login"],["/admin/torneio/"+openId,"/admin/login"],["/admin/export-financeiro/"+openId,"/admin/login"]]){
     const r=await get(url);
     assert.equal(r.status,302,url);
@@ -99,11 +96,11 @@ test("visitante é levado ao login antes das páginas e não executa ações",as
   assert.equal(store.row("SELECT COUNT(*) n FROM esports_guilds WHERE tag='INV'").n,0);
 });
 
-test("visitante não recebe menu; membro e organização mantêm navegação apropriada",async()=>{
+test("menu acompanha quem vê: visitante, membro e organização",async()=>{
   const header=async who=>/<header class="bh-header">[\s\S]*?<\/header>/.exec(await (await get("/",who)).text())[0];
-  const visitor=await get("/");
-  assert.equal(visitor.status,302);
-  assert.equal(await visitor.text(),"","o portão não entrega navegação do site");
+  const visitor=await header(null);
+  assert.doesNotMatch(visitor,/action="\/sair"|href="\/admin"|Entrar/);
+  assert.match(visitor,/href="\/minha-conta"/);
   const member=await header(sAna);
   assert.match(member,/action="\/sair"/,"membro sai por formulário POST");
   assert.doesNotMatch(member,/href="\/admin"/,"membro comum não vê link do painel");
@@ -214,7 +211,7 @@ test("respostas da API carregam os cabeçalhos de segurança",async()=>{
 
 test("rotas antigas continuam iguais após a divisão do servidor",async()=>{
   assert.deepEqual(await (await get("/health")).json(),{status:"ok"});
-  assert.equal((await get("/",sAna)).status,200);
+  assert.equal((await get("/")).status,200);
   const old=await (await get("/api/public/tournaments?game=valorant",sAna)).json();
   assert.deepEqual(old.tournaments.map(t=>[t.id,t.title,t.confirmed]),[[openId,"Copa Aberta",0]]);
   assert.equal((await (await get("/api/public/tournaments?game=xadrez",sAna)).json()).error,"invalid_game");
