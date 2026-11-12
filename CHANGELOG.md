@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Login — Passo 7b: largura móvel, contraste e fallback (12/11/2026)
+
+- O fundo decorativo do login agora usa `overflow:clip` somente no contêiner da cena sobreposta. O disco de CSS de 120vw deixa de ampliar o documento, preservando o sticky e o foco/texto acima dele. Cabeçalho compacto permite quebra natural da marca e reserva espaço para o menu.
+- Cor do botão respeita `--btn-fg` no login: texto `#0d0d0d` sobre dourado `#d6b26a`, contraste calculado de **2,01:1 para 9,66:1**. OAuth, `next`, endpoints e backend preservados.
+- `npm run verify`: **209/209 + check**. Seis testes executam o módulo real em VM: WebGL ausente, contexto nulo, consulta que lança erro, redução salva, classe de redução com storage bloqueado e falha do renderer. Conferem fallback sem canvas/ticker/eventos, limpeza e idempotência. Revisão independente sem regressão concreta no CSS.
+- Navegador local com dados fictícios: em 390 px, clientWidth/scrollWidth passaram de 375/459 para 375/375; em 320 px, de 305/375 para 305/305, inclusive com menu aberto. Sticky preservado durante rolagem; opt-out removeu o canvas e foi restaurado. Ausência de WebGL simulada somente pelo servidor QA manteve fundo estático, canvas ausente e CTA com `next` em 390/320 px. Desktop 1440×1024 conferido com e sem WebGL; teclado abre/fecha o menu e foca seus links em 320 px. Sem avisos/erros de console. Subpasso **7b** entregue localmente; Passo 7 global continua aberto para comprovar 60fps em hardware fraco. Avaliação visual do dono continua futura; homologação do Passo 8 depende de autorização. Sem push/deploy ou alteração de banco real.
+
 ### Terminal VOID — Passo 7a: controles dos perfis (12/11/2026)
 
 - Criar e editar perfil ganharam Cancelar: restaura apenas o formulário correspondente, fecha seu painel e devolve o foco ao summary. Cancelar a edição também recolhe sua confirmação de remoção, sem alterar outros perfis.

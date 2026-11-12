@@ -658,8 +658,25 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
     Celular sem excesso horizontal/corte; console sem erros ou avisos.
     Apenas este subpasso 7a/UX entregue; Passo 7/global continua aberto.
     Sem push/deploy ou alteracao do banco real.
-    Polimento global pendente: excesso horizontal do LOGIN no celular e
-    teste dedicado do LOGIN sem WebGL. Dashboard ja conferido neste passo.
+    [x] Passo 7b FEITO localmente 12/11/2026: login movel sem excesso
+    horizontal. Fallback decorativo de 120vw recortado somente no no da cena
+    sobreposta com overflow:clip; sticky/texto/foco preservados. Cabecalho
+    compacto permite quebra da marca e reserva espaco para o menu.
+    CTA dourado respeita texto escuro: contraste calculado 2,01->9,66:1.
+    209/209 + check; seis testes VM do modulo real cobrem WebGL ausente,
+    contexto nulo/erro, opt-out salvo/classe com storage bloqueado e falha
+    do renderer, com limpeza de canvas e idempotencia. Revisao sem achados.
+    Navegador 390px: clientWidth/scrollWidth 375/459->375/375; em 320px,
+    305/375->305/305, inclusive menu aberto. Sticky preservado; opt-out da
+    UI remove canvas e foi restaurado. Ausencia de WebGL simulada so no
+    servidor QA manteve fundo estatico/canvas 0/CTA com next em 390/320px.
+    Desktop 1440x1024 conferido nos modos normal/fallback, sem excesso
+    horizontal (1425/1425). Teclado abre/fecha menu e foca links em 320px.
+    Login sem avisos/erros de console.
+    Sem push/deploy ou mudancas de backend/banco real.
+    Passo 7 global segue aberto: comprovar 60fps em hardware fraco.
+    Viewport pequeno nao e teste de dispositivo fisico. Avaliacao visual
+    do dono continua futura; homologacao do Passo 8 requer autorizacao.
 [ ] Coreografia do texto do heroi na home — ENGAVETADA em 12/11/2026 (nao
     commitada; guardada em "git stash": hero-choreography). Motivo, MEDIDO no
     navegador: no palco fixo o texto NAO esta visivel no topo — o bloco de

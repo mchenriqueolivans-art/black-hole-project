@@ -262,8 +262,16 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
     somente o formulário correspondente, fecha o painel e foca seu summary. Remoção tem confirmação
     nativa fechada por padrão; Voltar preserva o rascunho da edição. Sem formulários aninhados ou
     endpoints novos. **203/203 + check**; revisão independente sem achados. Navegador com banco
-    temporário desktop/celular passou. Este subpasso não conclui o Passo 7: excesso horizontal do login
-    no celular e teste dedicado do login sem WebGL continuam pendentes. Sem push/deploy.
+    temporário desktop/celular passou. Este subpasso não conclui o Passo 7; as pendências de largura
+    móvel/fallback do login foram tratadas no 7b abaixo. Sem push/deploy.
+  - [x] **7b — Login móvel, contraste e fallback (12/11/2026, Codex).** Decoração sobreposta recortada
+    com `overflow:clip`, sem criar contêiner de rolagem ou cortar texto/foco. Marca do cabeçalho compacto
+    pode quebrar e o menu mantém espaço. Botão dourado usa texto escuro, contraste calculado de 9,66:1.
+    **209/209 + check**; seis regressões em VM do módulo real cobrem ausência/falha de WebGL e opt-out.
+    Navegador em 390/320 px sem excesso horizontal, inclusive menu aberto; sticky, opt-out e fallback
+    sem WebGL simulado conferidos, com CTA/`next` preservados. Desktop e teclado também conferidos.
+    Passo 7 global permanece aberto para comprovar 60fps em hardware fraco; avaliação visual do dono
+    continua futura. Homologação do Passo 8 depende de autorização; sem push/deploy.
 - [ ] **Passo 8 — Deploy na homolog + revisão final do dono.** Publicar no app de homologação e
   conferir na URL. **Produção fica fora** até autorização explícita + backup.
 
@@ -414,3 +422,22 @@ passos correspondentes:
   confirmação com 305,6 px de largura, sem corte. Sem erros ou avisos no console.
   Somente o subpasso 7a/UX está entregue; Passo 7 global permanece aberto, com login móvel e teste
   dedicado do login sem WebGL pendentes. Nenhum push/deploy; homolog e produção não alteradas.
+- 12/11/2026 — **7b: LOGIN MÓVEL, CONTRASTE E FALLBACK (Codex), próximo passo solicitado pelo dono.**
+  RED no navegador: viewport 390 px com clientWidth 375/scrollWidth 459; viewport 320 px com 305/375,
+  incluindo menu fora da largura. O fallback decorativo de 120vw e o cabeçalho sem quebra eram as causas.
+  `overflow:clip` agora atua somente no nó decorativo da cena sobreposta; header compacto permite quebra
+  natural da marca e mantém menu com `flex:none`. GREEN: 375/375 em 390 px e 305/305 em 320 px, inclusive
+  menu aberto. Sticky continua em top 0 após scrollY 285,6; texto/foco não ficam no nó recortado.
+  CTA corrigido para respeitar a cor do botão: `#0d0d0d` sobre `#d6b26a`, contraste calculado 2,01→9,66:1.
+  **209/209 + check**. Seis testes em VM executam o módulo real nos cenários WebGL ausente, contexto
+  nulo, erro ao consultar contexto, opt-out salvo, classe de redução com storage bloqueado e falha
+  do renderer. Conferem canvas ausente/removido, nenhum ticker/evento de cena e montagem idempotente.
+  Navegador com SQLite temporário: opt-out da UI removeu canvas e foi restaurado. Servidor QA simulou
+  ausência de WebGL em 390/320 px: `.is-static`, nenhum canvas e CTA/`next` preservados. Essa simulação
+  não entrou no produto. Revisão independente do CSS sem achados concretos.
+  Desktop 1440×1024: clientWidth=scrollWidth=1425; fallback `.is-static` sem canvas e modo normal
+  `.is-live` com um canvas. Teclado em 320 px: Enter abre o menu, Tab foca Início e Enter recolhe o
+  summary, sem excesso horizontal. Nenhum aviso/erro de console no login.
+  7b entregue localmente; Passo 7 global continua aberto para comprovar 60fps em hardware fraco;
+  viewport reduzido não equivale a dispositivo físico. Avaliação visual do dono continua futura.
+  Homologação do Passo 8 exige autorização própria. Sem push/deploy, backend ou banco real alterados.
