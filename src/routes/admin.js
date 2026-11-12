@@ -16,6 +16,7 @@ const {previewHome}=require("../../web/components/home");
 const {gameArea}=require("../../web/components/game");
 const {playerProfile}=require("../../web/components/profile");
 const {myAccount}=require("../../web/components/account");
+const {loginScreen}=require("../../web/components/login");
 const {guildDirectory,guildPage}=require("../../web/components/guilds");
 const {tournamentPage}=require("../../web/components/tournament");
 const {adminDashboard,adminTournament,adminShop}=require("../../web/components/admin");
@@ -189,6 +190,8 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     const previewProfile=/^\/admin\/preview\/perfil\/(\d{16,22})$/.exec(u.pathname);
     if(previewProfile){send(res,200,playerProfile(previewProfile[1],{preview:true}));return true;}
     if(u.pathname==="/admin/preview/conta"){send(res,200,myAccount(sess,{preview:true}));return true;}
+    // Tela de login (Passo 2 do PROMPT-LOGIN-DASHBOARD): só preview até o Passo 4 ligar em /entrar.
+    if(u.pathname==="/admin/preview/login"){send(res,200,loginScreen({next:u.searchParams.get("next"),preview:true}));return true;}
     if(u.pathname==="/admin/preview/guildas"){send(res,200,guildDirectory(sess,u.searchParams.get("game")||"",{preview:true}));return true;}
     const previewGuild=/^\/admin\/preview\/guilda\/(\d+)$/.exec(u.pathname);
     if(previewGuild){

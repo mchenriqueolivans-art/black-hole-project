@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Login + Dashboard — Passo 2: tela de login (estrutura, só preview) (12/11/2026)
+
+- `web/components/login.js`: nova tela "Entrar no VOID" — palco do buraco negro no modo `login` com o texto já SOBRE a cena desde o topo (variante `data-bh-overlay` do `blackHoleHero`), botão "Continuar com Discord" apontando para a rota do OAuth e preservando só um `?next=` interno, "Voltar ao início", nota de escopo (identify, guilds) e seção "Por que entrar".
+- `blackHoleHero(content,{tall,mode,overlay})` ganhou `mode` (vira `data-bh-mode`) e `overlay`; a home não muda (sem atributo).
+- Servida só em `/admin/preview/login` (organização). **O fluxo real de `/entrar` não mudou** (continua indo direto ao Discord) — o Passo 4 faz a troca.
+- `test/login-screen.test.js` (4); total 178. Conferido no navegador local (desktop e celular): texto e botão visíveis no topo sobre o buraco negro, sem erros no console. Aguardando o dono aprovar o layout.
+
 ### Login + Dashboard com buraco negro interativo — Passo 1: cena por "modo" (12/11/2026)
 
 - Novo briefing/passo a passo para Codex/ChatGPT: `PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md` e `COLABORACAO-CODEX-CHATGPT.md` (11/11).

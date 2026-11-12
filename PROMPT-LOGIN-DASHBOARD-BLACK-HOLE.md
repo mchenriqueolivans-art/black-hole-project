@@ -209,10 +209,13 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
   existem. **PARADA: aprovar a refatoração (home continua idêntica).**
   → **FEITO 12/11/2026 (Claude).** Tabela `MODES` + `resolveMode()` em `blackhole.js`; teste
   `test/blackhole-modes.test.js`; conferido no navegador. **Aguardando o dono aprovar na PARADA.**
-- [ ] **Passo 2 — Tela de login (estrutura).** Criar componente `web/components/login.js` com
+- [x] **Passo 2 — Tela de login (estrutura).** Criar componente `web/components/login.js` com
   `loginScreen({next})` usando `page()` + um palco de buraco negro (`data-bh-mode="login"`) e o
   botão "Continuar com Discord" que preserva o `?next=`. Servir em um preview
   (ex.: `/admin/preview/login`) para testar sem mexer no fluxo real ainda. **PARADA: aprovar layout.**
+  → **FEITO 12/11/2026 (Claude).** `web/components/login.js` (+ `blackHoleHero` com `mode`/`overlay`),
+  preview em `/admin/preview/login`, `test/login-screen.test.js`; conferido no navegador (desktop e
+  celular). **Aguardando o dono aprovar o layout na PARADA.**
 - [ ] **Passo 3 — Interação de scroll do login.** Implementar a curva `login` em `blackhole.js`
   (aproximar/intensificar ao rolar). Ajustar `aos poucos` com o dono. **PARADA: aprovar a sensação.**
 - [ ] **Passo 4 — Ligar a tela de login no fluxo real.** Fazer `GET /entrar` (e irmãs) **mostrarem**
@@ -283,3 +286,12 @@ passos correspondentes:
   centralizado no topo e pequeno à direita ao rolar. O modo resolvido fica exposto em
   `data-bh-mode-resolved` e em `container.bhBlackhole.mode` para conferência.
   **Aguardando o dono aprovar (PARADA) antes do Passo 2.**
+- 12/11/2026 — Passo 1 APROVADO pelo dono. **Passo 2 FEITO (Claude):** tela de login em
+  `web/components/login.js` (`loginScreen({next,preview})`): palco no modo `login` com o texto já
+  sobre o buraco negro desde o topo (nova opção `overlay` do `blackHoleHero` → `data-bh-overlay`,
+  CSS `margin-top:-100vh` no bloco de texto), "Continuar com Discord" → `/entrar?next=` (só caminho
+  interno; externo é descartado), "Voltar ao início", nota de escopo e seção "Por que entrar".
+  Preview só da organização em `/admin/preview/login`. O fluxo real de `/entrar` NÃO mudou (teste
+  garante o 302 para o Discord). `test/login-screen.test.js` (4) — 178/178. Conferido no navegador
+  local, desktop e celular: título e botão visíveis no topo, sem erros no console.
+  **Aguardando o dono aprovar o layout (PARADA) antes do Passo 3.**

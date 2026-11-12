@@ -75,15 +75,19 @@ ${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(m
  * `content` é HTML (título, botões). Quem usar deve passar modules:["motion/blackhole.js"].
  * tall=true: "palco fixo" (estilo sites grandes) — o canvas fica preso enquanto
  * a pessoa rola e o buraco negro desliza para o canto direito.
+ * mode: coreografia de scroll da cena (data-bh-mode: home | login | dashboard);
+ * sem mode, a cena usa a da home. overlay=true (só com tall): o texto já começa
+ * SOBRE o buraco negro no topo, em vez de subir de baixo ao rolar.
  */
-function blackHoleHero(content,{tall=false}={}){
+function blackHoleHero(content,{tall=false,mode=null,overlay=false}={}){
+  const bh=`<div class="bh-bh" data-blackhole${mode?` data-bh-mode="${h(mode)}"`:""} aria-hidden="true"></div>`;
   if(tall){
-    return `<section class="bh-void-stage" data-bh-stage>
-      <div class="bh-bh" data-blackhole aria-hidden="true"></div>
+    return `<section class="bh-void-stage" data-bh-stage${overlay?" data-bh-overlay":""}>
+      ${bh}
       <div class="bh-void-content"><div class="bh-wrap bh-bh-hero-inner" data-reveal="fade">${content}</div></div>
     </section>`;
   }
-  return `<section class="bh-bh-hero"><div class="bh-bh" data-blackhole aria-hidden="true"></div>
+  return `<section class="bh-bh-hero">${bh}
     <div class="bh-wrap bh-bh-hero-inner" data-reveal="fade">${content}</div></section>`;
 }
 

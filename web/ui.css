@@ -264,6 +264,11 @@ html.lenis,html.lenis body{height:auto}
 .bh-void-stage > .bh-bh{position:sticky;top:0;height:100vh;z-index:0}
 .bh-void-content{position:sticky;top:0;height:100vh;display:flex;align-items:center;z-index:1;pointer-events:none}
 .bh-void-content > .bh-bh-hero-inner{pointer-events:auto}
+/* Variante "overlay" (data-bh-overlay — usada na tela de login): o texto já começa
+   SOBRE o buraco negro no topo. O bloco de texto sobe para cobrir o bloco do canvas
+   e os dois ficam presos juntos enquanto o palco rola por baixo. */
+.bh-void-stage[data-bh-overlay] > .bh-void-content{margin-top:-100vh}
+.bh-login-note{max-width:48ch;font-size:.875rem}
 /* Véu à esquerda para o texto respirar sobre o disco. */
 .bh-void-content::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.35) 42%,transparent 70%)}
