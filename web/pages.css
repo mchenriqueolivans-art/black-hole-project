@@ -85,6 +85,46 @@
 .bh-pg .bh-btn{border-radius:6px}
 .bh-pg-block--danger{border-color:rgba(255,107,107,.25)}
 
+/* ID de guilda: oito dígitos e confirmação visual automática. */
+.bh-invite-demo{position:relative;overflow:hidden;min-height:27rem;container-type:inline-size;
+  transition:border-color .35s ease,background-color .35s ease,box-shadow .35s ease}
+.bh-invite-stage{position:relative;min-height:18rem;padding-top:var(--bh-space-5)}
+.bh-invite-demo .bh-code{gap:var(--bh-space-5);transition:opacity .25s ease,transform .35s ease,visibility .35s step-end}
+.bh-invite-demo .bh-code-cells{justify-content:center;flex-wrap:nowrap;gap:.55rem}
+.bh-invite-demo .bh-code-group{gap:.55rem}
+.bh-invite-demo .bh-code-cell{width:clamp(2.35rem,3.4vw,3.2rem);height:4rem;border-radius:8px;
+  font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums;background:#161616}
+.bh-invite-demo .bh-code-sep{width:.8rem;background:var(--bh-gold);opacity:.5}
+.bh-invite-demo .bh-code-message{text-align:center;min-height:1.5rem;margin:0}
+.bh-invite-demo.is-verifying .bh-code-group:first-of-type{animation:bh-invite-left .9s cubic-bezier(.65,0,.25,1) both}
+.bh-invite-demo.is-verifying .bh-code-group:last-of-type{animation:bh-invite-right .9s cubic-bezier(.65,0,.25,1) both}
+.bh-invite-demo .bh-code[data-state="checking"] .bh-code-cell{animation:bh-invite-spin .9s cubic-bezier(.65,0,.25,1) both;border-color:var(--bh-gold)}
+.bh-invite-demo .bh-code[data-state="checking"] .bh-code-cell:nth-child(even){--invite-spin:-360deg}
+.bh-invite-demo .bh-code[data-state="checking"] .bh-code-cell:nth-child(odd){--invite-spin:360deg}
+@keyframes bh-invite-left{0%,18%{transform:none}62%{transform:translateX(42%) rotate(5deg) scale(.9)}100%{transform:none}}
+@keyframes bh-invite-right{0%,18%{transform:none}62%{transform:translateX(-42%) rotate(-5deg) scale(.9)}100%{transform:none}}
+@keyframes bh-invite-spin{0%,18%{transform:none}62%{transform:translateY(-.7rem) rotate(var(--invite-spin)) scale(.8)}100%{transform:none}}
+.bh-invite-demo.is-confirmed{border-color:rgba(111,214,160,.7);background-color:rgba(111,214,160,.055);
+  box-shadow:inset 0 0 0 1px rgba(111,214,160,.08),0 0 2.5rem rgba(111,214,160,.08)}
+.bh-invite-demo.is-confirmed>h3{color:var(--bh-ok)}
+.bh-invite-demo.is-confirmed .bh-code{opacity:0;visibility:hidden;transform:scale(.94)}
+.bh-invite-demo .bh-code[data-state="ok"] .bh-code-cell:focus{border-color:var(--bh-ok);box-shadow:0 0 0 3px rgba(111,214,160,.16)}
+.bh-invite-success{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  color:var(--bh-ok);text-align:center;animation:bh-invite-success .45s ease both}
+.bh-invite-success[hidden]{display:none}
+.bh-invite-success img{width:4rem;height:4rem;filter:invert(81%) sepia(18%) saturate(934%) hue-rotate(94deg) brightness(93%)}
+@keyframes bh-invite-success{from{opacity:0;transform:translateY(.5rem) scale(.95)}to{opacity:1;transform:none}}
+html.bh-reduce .bh-invite-demo,html.bh-reduce .bh-invite-demo *{animation:none!important;transition:none!important}
+@container(max-width:34rem){
+  .bh-invite-demo .bh-code-cells{flex-wrap:wrap;row-gap:.7rem}
+  .bh-invite-demo .bh-code-sep{flex-basis:100%;width:100%;height:0;background:none}
+  .bh-invite-demo .bh-code-cell{width:2.75rem;height:3.5rem}
+}
+@media(max-width:520px){
+  .bh-invite-demo{min-height:28rem}
+  .bh-invite-stage{min-height:19rem}
+}
+
 /* Convite recém-criado: destaque sóbrio (fio claro), não vidro. */
 .bh-pg-invite{border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-md);
   padding:var(--bh-space-5);background:var(--bh-surface-2)}

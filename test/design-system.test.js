@@ -130,6 +130,15 @@ test("campo de código: células conferem com o tamanho e guardam o mesmo name",
   assert.match(html,/class="bh-code-cells"[^>]*hidden/);
 });
 
+test("campo numérico anuncia oito dígitos e abre teclado de números",()=>{
+  const html=c.codeInput({name:"invite",label:"Código da guilda",groups:[4,4],mode:"numeric"});
+  assert.equal((html.match(/class="bh-code-cell"/g)||[]).length,8);
+  assert.match(html,/data-mode="numeric"/);
+  assert.match(html,/inputmode="numeric"/);
+  assert.match(html,/pattern="\[0-9\]\*"/);
+  assert.match(html,/aria-label="Código da guilda, 8 dígitos"/);
+});
+
 test("página montada por page() tem só um h1, idioma, viewport e carrega tokens antes de ui",()=>{
   const html=requestContext.run({session:null},()=>c.page({title:"Teste",body:"<h1>Único</h1><p>corpo</p>"}));
   assert.match(html,/<html lang="pt-BR">/);

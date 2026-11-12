@@ -81,9 +81,16 @@ test("minha conta tem o formulário de perfil por jogo e posta no endpoint certo
 
 test("guildas e guilda mostram os dados e os formulários do líder",async()=>{
   const dir=await (await get("/admin/preview/guildas",sOrg)).text();
-  assert.match(dir,/Guildas do VOID/);
+  assert.match(dir,/Criar ou entrar/);
   assert.match(dir,/action="\/guildas\/criar"/);
-  assert.match(dir,/Nebulosa/);
+  assert.match(dir,/data-guild-invite-demo/);
+  assert.doesNotMatch(dir,/action="\/guildas\/entrar"/,
+    "a etapa aprovada é apenas visual e não envia um ID fictício ao backend antigo");
+  assert.doesNotMatch(dir,/Guildas do VOID/);
+  assert.doesNotMatch(dir,/Minhas guildas/);
+  assert.doesNotMatch(dir,/Explorar guildas/);
+  assert.doesNotMatch(dir,/Nebulosa/,
+    "o diretório não antecipa guildas: essa listagem será movida para outra área");
   const page=await (await get("/admin/preview/guilda/"+guildId,sOrg)).text();
   assert.match(page,/Nebulosa/);
   assert.match(page,/Gerenciar guilda/,"org é dona: vê os controles");

@@ -99,3 +99,37 @@ final result: passed
 - Ciclo de saída conferido com sessão fictícia: helper QA abre a conta; Sair envia POST com CSRF e volta à nova tela. Em seguida `/minha-conta` exige login novamente. GET legado de saída mostra confirmação e não revoga sessão; isso também foi coberto em testes. Não houve autenticação com uma conta Discord real.
 - `npm run verify`: **227/227 + check**. RED observado no contrato standalone, portão e saída antes das correções; revisão independente sem achados concretos, incluindo a saída POST. Nenhum aviso/erro de console na tela. Viewport temporário restaurado, tab auxiliar de sessão fechada e prévia final mantida como entrega.
 - Somente SQLite temporário/credenciais fictícias. Sem push, deploy ou alteração do banco real. A tela raster independe de WebGL; comprovação de desempenho em hardware fraco continua fora desta validação de viewport no desktop.
+
+## ID visual de guilda — 12/11/2026
+
+final result: passed
+
+### Evidências
+
+- Verdade visual: vídeo `C:/Users/Henrique/Downloads/ssstik.io_1794331180894 (1).mp4`, 576×1024 px, 30 fps; frame de sucesso em `_work/invite-visual/reference-success.png`.
+- Implementação: `_work/invite-visual/desktop-final.png`, viewport CSS 1440×900, densidade 1; recorte do componente em `desktop-card-success.png`, 584×475 px.
+- Comparação conjunta aberta: `_work/invite-visual/qa-side-by-side.png`, com o cartão da referência recortado e escalado proporcionalmente para 475 px de altura ao lado do recorte da implementação, sem deformação.
+- Estado comparado: sucesso após oito dígitos; o layout foi adaptado à identidade preto/dourado/verde já existente, não copiado como cartão laranja translúcido.
+- Captura móvel: `_work/invite-visual/mobile-idle.png`, viewport CSS 390×844. Os grupos quebram em 4+4; largura do cartão 343,2 px, sem overflow horizontal.
+
+### Comparação e iterações
+
+1. A primeira implementação mantinha os oito números visíveis no sucesso e repetia “Entrada confirmada” no título, na mensagem do campo e no resultado. Classificado P2 por divergir da sequência do vídeo e poluir o estado final.
+2. A segunda captura removeu as repetições e o foco dourado persistente, mas ainda preservava os números. O teste cobriu o recolhimento da seleção do último campo.
+3. A captura final faz os grupos convergirem durante a verificação, recolhe os números e troca o conteúdo pelo escudo verde centralizado. O título passa a “Entrada confirmada” e a descrição informa uma única vez que o ID foi reconhecido.
+
+### Superfícies avaliadas
+
+- Tipografia: Archivo local e hierarquia do painel preservadas; tamanho do título e do apoio acompanha o cartão de criação.
+- Espaçamento/layout: oito células em linha no desktop, 4+4 no celular, dentro do painel direito e sem deslocar o cartão vizinho.
+- Cores/tokens: dourado durante foco/verificação e `--bh-ok` no sucesso; contraste conferido visualmente sobre fundo quase preto.
+- Assets: `shield-check.svg` oficial Phosphor já versionado no projeto; nenhum desenho improvisado ou asset remoto.
+- Conteúdo: ID de oito números, verificação automática e confirmação sem botão. O texto não promete rotação de dois minutos nem segurança de servidor nesta etapa visual.
+
+### Interações verificadas
+
+- Digitação sequencial e preenchimento dos oito números por um único campo; letras e símbolos são descartados nos testes do controlador real.
+- Estado `checking` observado no navegador com `animation-name: bh-invite-spin`; depois, `ok` com confirmação verde.
+- Redução de movimento: `bh-reduce=true`, `animation-name:none`, sucesso automático e nenhum overflow.
+- Mobile 390×844 e desktop 1440×900; console sem avisos ou erros.
+- O protótipo não envia formulário, não chama API e não entra em guilda. Sistema real, expiração de dois minutos e código inválido permanecem fora deste checkpoint.

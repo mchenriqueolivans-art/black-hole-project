@@ -9,20 +9,12 @@ const c=require("./index");
 const {GAMES,findGame}=require("../../src/games");
 const community=require("../../src/community");
 const {html:h}=require("../../src/security");
+const {assetUrl}=require("../../src/static-assets");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const avatar=u=>community.avatarUrl({discord_id:u.discord_id,avatar_hash:u.avatar_hash});
 const opt=(g,sel)=>`<option value="${h(g.id)}"${sel===g.id?" selected":""}>${h(g.name)}</option>`;
 
-function guildRow(g){
-  const game=findGame(g.game_id,{includeLegacy:true});
-  const members=Number(g.member_count)||0;
-  return `<a class="bh-pg-row" href="/guilda/${Number(g.id)}">
-    <span class="bh-pg-tag">${h(g.tag)}</span>
-    <span class="bh-pg-row-body"><span class="bh-pg-row-title">${h(g.name)}</span>
-      <span class="bh-pg-row-sub">${h(game?.name||"Jogo")}<span>${members} ${members===1?"membro":"membros"}</span></span></span>
-  </a>`;
-}
 function sectionHead(title,n){
   return `<div class="bh-pg-section-head"><h2>${h(title)}</h2>${n!=null?`<span class="bh-pg-count">${String(n).padStart(2,"0")}</span>`:""}</div>`;
 }
@@ -32,8 +24,6 @@ function empty(title,text,link){
 
 function guildDirectory(session,selectedGame="",{preview=false}={}){
   const game=findGame(selectedGame)?selectedGame:"";
-  const mine=community.guildsFor(session.userId);
-  const browse=(game?[findGame(game)]:GAMES).flatMap(g=>community.guildsByGame(g.id));
 
   const createBlock=`<div class="bh-pg-block"><h3>Criar guilda</h3>
     <p>Sua conta Discord será a líder. Até 3 guildas por líder.</p>
@@ -43,29 +33,25 @@ function guildDirectory(session,selectedGame="",{preview=false}={}){
       <div class="bh-field"><label for="g-game">Jogo</label><select class="bh-input" id="g-game" name="game" required><option value="" disabled${game?"":" selected"}>Escolha</option>${GAMES.map(x=>opt(x,game)).join("")}</select></div></div>
       <div class="bh-field"><label for="g-desc">Descrição</label><textarea class="bh-input" id="g-desc" name="description" rows="3" maxlength="300" placeholder="Apresente seu clã"></textarea></div>
       ${c.button({label:"Criar minha guilda",type:"submit"})}</form></div>`;
-  const joinBlock=`<div class="bh-pg-block"><h3>Entrar com convite</h3>
-    <p>Peça ao líder o código privado de convite.</p>
-    <form class="bh-stack" method="post" action="/guildas/entrar">${csrf(session)}
-      <div class="bh-field"><label for="g-inv">Código de convite</label><input class="bh-input" id="g-inv" name="invite" required minlength="32" maxlength="32" autocomplete="off" placeholder="Cole o convite"></div>
-      ${c.button({label:"Entrar na guilda",variant:"ghost",type:"submit"})}</form></div>`;
-  const filters=`<div class="bh-pg-filters"><a href="/guildas"${game?"":' aria-current="page"'}>Todos</a>${GAMES.map(g=>`<a href="/guildas?game=${h(g.id)}"${game===g.id?' aria-current="page"':""}>${h(g.name)}</a>`).join("")}</div>`;
-
-  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Guildas — ainda não publicada</div>':""}
-  <div class="bh-pg">
-    <section class="bh-pg-hero"><div class="bh-wrap" data-reveal="fade">
-      <h1 class="bh-pg-title">Guildas do VOID</h1>
-      <p class="bh-pg-lead">Crie seu clã, escolha seu jogo e convide jogadores pelo Discord.</p>
-    </div></section>
-    <div class="bh-wrap bh-pg-body">
-      <section class="bh-pg-section">${sectionHead("Minhas guildas",mine.length)}
-        <div class="bh-pg-list">${mine.map(guildRow).join("")||empty("Nenhuma guilda ainda","Crie a primeira abaixo ou entre com um convite.")}</div></section>
-      <section class="bh-pg-section">${sectionHead("Criar ou entrar")}
-        <div class="bh-pg-forms">${createBlock}${joinBlock}</div></section>
-      <section class="bh-pg-section">${sectionHead("Explorar guildas")}${filters}
-        <div class="bh-pg-list">${browse.map(guildRow).join("")||empty("Nenhuma guilda neste filtro","Seja a primeira guilda deste jogo.")}</div></section>
+  const joinBlock=`<div class="bh-pg-block bh-invite-demo" data-guild-invite-demo>
+    <h3 data-invite-title>Entrar com convite</h3>
+    <p data-invite-description>Digite o ID de 8 dígitos enviado pelo líder.</p>
+    <div class="bh-invite-stage">
+      ${c.codeInput({name:"invite",label:"ID da guilda",hint:"Digite os 8 números. A verificação começa automaticamente.",groups:[4,4],mode:"numeric"})}
+      <div class="bh-invite-success" data-invite-success role="status" aria-live="polite" hidden>
+        <img src="${assetUrl("vendor/phosphor/shield-check.svg")}" alt="" aria-hidden="true">
+        <span class="bh-visually-hidden">Entrada confirmada. O ID da guilda foi reconhecido.</span>
+      </div>
     </div>
   </div>`;
-  return c.page({title:"Guildas",body,styles:["pages.css"]});
+  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Guildas — ainda não publicada</div>':""}
+  <div class="bh-pg">
+    <div class="bh-wrap bh-pg-body">
+      <section class="bh-pg-section">${sectionHead("Criar ou entrar")}
+        <div class="bh-pg-forms">${createBlock}${joinBlock}</div></section>
+    </div>
+  </div>`;
+  return c.page({title:"Guildas",body,styles:["pages.css"],scripts:["ui/code-input.js","ui/guild-invite-demo.js"]});
 }
 
 function guildPage(g,session,{preview=false,invite=null}={}){
