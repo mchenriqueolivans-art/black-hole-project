@@ -30,7 +30,7 @@ Os scripts publicados usam uma allowlist explícita no `.gitignore`.
 
 ## GitHub
 
-Destino planejado: `https://github.com/mchenriqueolivans-art/black-hole-project` (privado). Este documento será atualizado após a criação e a verificação do SHA remoto.
+Repositório criado como privado: `https://github.com/mchenriqueolivans-art/black-hole-project`. O SHA da publicação deve ser conferido com `git ls-remote origin refs/heads/main` e comparado a `git rev-parse HEAD`; ele não é gravado aqui para evitar uma autorreferência obsoleta a cada atualização deste documento.
 
 O repositório informado `mchenriqueolivans-art/BLACK-HOLE` contém apenas um commit inicial com README e não será mesclado.
 
@@ -50,4 +50,4 @@ O repositório informado `mchenriqueolivans-art/BLACK-HOLE` contém apenas um co
 4. Configurar backup externo.
 5. Executar Lighthouse/WCAG e teste de desempenho em hardware fraco.
 6. Definir licença do código próprio.
-7. Conectar e testar a indexação do Graphify.
+7. Conectar e testar a indexação do Graphify; nenhum acesso ao repositório privado foi concedido nesta centralização.

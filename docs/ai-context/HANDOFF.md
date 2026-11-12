@@ -50,6 +50,8 @@ Nunca leia segredos para o chat nem os escreva em commits. Use `.env.example` co
 
 ## Graphify
 
+### Opção hospedada
+
 Depois que o repositório privado estiver publicado:
 
 1. conecte no Graphify a conta GitHub que possui `mchenriqueolivans-art/black-hole-project`;
@@ -59,7 +61,11 @@ Depois que o repositório privado estiver publicado:
 5. exclua da indexação qualquer artefato local fora do Git, especialmente `.env`, bancos e backups;
 6. após indexar, peça ao Graphify para identificar `src/index.js`, `src/http.js`, `src/discord.js` e `src/store.js` e compare a resposta com `ARCHITECTURE.md`.
 
-Os nomes exatos dos botões do Graphify não foram verificados nesta etapa e podem variar. Não conceda acesso a toda a conta se o produto oferecer escopo por repositório.
+Produto: `https://app.graphify.com/`. Os nomes exatos dos botões podem variar. Não conceda acesso a toda a conta se o produto oferecer escopo por repositório.
+
+### Opção local
+
+O projeto aberto `graphifyy` também pode gerar o grafo localmente, sem conceder acesso GitHub a um serviço externo. Consulte `https://www.graphiffy.com/docs`, instale conforme a documentação oficial e execute a análise na raiz deste repositório. Trate qualquer saída gerada como sensível porque ela representa a estrutura do código privado.
 
 ## Critério de confiança
 
