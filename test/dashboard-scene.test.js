@@ -147,6 +147,45 @@ test("a conta entrega arte local e navegação externa versionadas com CSP sem c
   assert.doesNotMatch(html,/<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i);
 });
 
+test("criação e edição permitem cancelar sem enviar o formulário",async()=>{
+  const html=await (await get("/minha-conta",member)).text();
+  const forms=profileForms(html).filter(form=>/action="\/perfil\/jogo"/.test(form));
+  assert.equal(forms.length,2,"a conta oferece criação e edição do perfil existente");
+  for(const form of forms){
+    const cancel=element(form,'button','\\bdata-account-cancel(?=[\\s=>])',
+      "cada formulário de perfil oferece cancelamento");
+    assert.match(cancel,/^<button\b[^>]*\btype="reset"/,"cancelar restaura os campos sem submeter o POST");
+    assert.match(cancel,/>Cancelar<\/button>/,"a ação de cancelar tem rótulo visível");
+    assert.equal((form.match(/\bdata-account-cancel(?=[\s=>])/g)||[]).length,1,
+      "cada formulário oferece uma única ação de cancelar");
+  }
+});
+
+test("remover um perfil exige abrir sua confirmação antes de enviar o POST",async()=>{
+  const html=await (await get("/minha-conta",member)).text();
+  const editPanel=classElement(html,'bh-console-edit',"o perfil mantém seu painel de edição");
+  const confirmation=element(editPanel,'details','class="(?:[^"]*\\s)?bh-console-remove(?:\\s[^"]*)?"',
+    "a remoção tem confirmação recolhível dentro da edição");
+  assert.doesNotMatch(confirmation.slice(0,confirmation.indexOf('>')+1),/\sopen(?:\s|=|>)/,
+    "a confirmação de remoção começa fechada");
+  assert.match(confirmation,/<summary\b[^>]*aria-label="Remover perfil de VALORANT"[^>]*>Remover perfil<\/summary>/,
+    "a confirmação abre sem JavaScript e identifica o jogo");
+  assert.match(confirmation,/Remover o perfil de VALORANT\?/,"a confirmação informa qual perfil será removido");
+  const removals=profileForms(html).filter(form=>/action="\/perfil\/jogo\/remover"/.test(form));
+  assert.equal(removals.length,1,"o perfil oferece um único formulário de remoção");
+  const remove=removals[0];
+  assert.ok(confirmation.includes(remove),"o POST de remoção só aparece dentro da confirmação");
+  assert.match(remove,/method="post"/);
+  assert.ok(remove.includes('name="csrf" value="'+member.csrf+'"'),"a confirmação preserva o CSRF da sessão");
+  assert.match(remove,/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bname="game")(?=[^>]*\bvalue="valorant")[^>]*>/,
+    "a remoção mantém o jogo do próprio perfil");
+  assert.match(remove,/>Confirmar remoção<\/button>/,"o envio destrutivo exige uma ação explícita");
+  const back=element(confirmation,'button','\\bdata-account-cancel-remove(?=[\\s=>])',
+    "a confirmação permite voltar sem remover");
+  assert.match(back,/^<button\b[^>]*\btype="button"/,"voltar não envia o formulário de remoção");
+  assert.match(back,/>Voltar<\/button>/);
+});
+
 test("os formulários preservam criação, edição e remoção com o CSRF da conta",async()=>{
   const html=await (await get("/minha-conta",member)).text();
   const forms=profileForms(html);
@@ -175,7 +214,7 @@ test("os formulários preservam criação, edição e remoção com o CSRF da co
   const editPanel=classElement(html,'bh-console-edit',"o perfil tem um painel de edição");
   assert.match(editPanel,/<summary\b[^>]*aria-label="Editar perfil de VALORANT"[^>]*>Editar<\/summary>/,
     "o nome acessível da edição identifica o jogo do perfil");
-  assert.match(remove,/>Remover perfil<\/button>/);
+  assert.match(remove,/>Confirmar remoção<\/button>/);
   const created=await submitRendered(create,member,{game:"fate-trigger",nickname:"Henrique FT",platform:"pc",region:"BR"});
   assert.equal(created.status,302);
   assert.equal(created.headers.get("location"),"/minha-conta");

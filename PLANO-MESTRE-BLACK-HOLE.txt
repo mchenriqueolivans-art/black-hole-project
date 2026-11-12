@@ -645,6 +645,19 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
     permanecem futuros; nao afirmar simulacao fisica 3D no cartao da conta.
     Home/login mantem Three.js; conta usa arte raster sem depender de WebGL.
     Previa local ficticia mantida; nada publicado ou enviado ao GitHub.
+    [x] Passo 7a/UX FEITO localmente 12/11/2026: Cancelar criar/editar
+    restaura somente o formulario correspondente, fecha o painel e foca
+    seu summary; cancelar edicao recolhe a confirmacao interna de remocao.
+    Remover exige confirmacao em details nativo, fechado por padrao;
+    Voltar preserva o rascunho da edicao. POSTs/CSRF existentes mantidos,
+    sem formularios aninhados, endpoints novos ou alteracoes de backend.
+    203/203 + check; revisao independente sem achados. Navegador com banco
+    temporario passou em desktop 1440x1024 e celular 390x844: cancelar
+    formulario invalido/reset/foco, Voltar preservando rascunho e ciclo
+    criar/remover isolado. Outros perfis, guilda e inscricao intactos.
+    Celular sem excesso horizontal/corte; console sem erros ou avisos.
+    Apenas este subpasso 7a/UX entregue; Passo 7/global continua aberto.
+    Sem push/deploy ou alteracao do banco real.
     Polimento global pendente: excesso horizontal do LOGIN no celular e
     teste dedicado do LOGIN sem WebGL. Dashboard ja conferido neste passo.
 [ ] Coreografia do texto do heroi na home — ENGAVETADA em 12/11/2026 (nao

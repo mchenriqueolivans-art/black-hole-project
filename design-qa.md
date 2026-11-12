@@ -59,3 +59,15 @@ final result: passed
 - Foco/semântica: deep link do novo perfil foca Jogo, e cada Editar anuncia o jogo. Ctrl/Meta/Shift/Alt e botões alternativos preservados em testes do JS real. Labels e formulários POST/CSRF continuam preservados.
 - Testes: **201/201 + check**, incluindo 14 regressões com `node:vm` do script real. Foco, cliques modificados e guarda do documento sem rolagem tiveram RED observado antes das correções. Revisão independente sem regressão concreta.
 - Nenhum erro de console. Preview local fictício mantido aberto; backend, home/login, pagamentos, banco original e hospedagem não alterados. Navegador sem suporte à timeline não foi simulado separadamente; o fallback é condicionado por `@supports` e mantém a arte/hover.
+
+## Controles de perfil — 12/11/2026
+
+final result: passed
+
+- A composição aprovada permanece como alvo. Comparação conjunta aberta em `_work/profile-editing/comparison-final.png`: referência `_work/console-redesign/reference-combined.png` e captura `_work/profile-editing/closed-desktop.png`, redimensionadas proporcionalmente à mesma largura. Nenhum novo P0/P1/P2; diferenças ornamentais já registradas permanecem P3.
+- Os estados condicionais de edição/confirmação não tinham mockup específico. Conferidos separadamente em `_work/profile-editing/removal-desktop.png` (página inteira, viewport CSS 1440×1024) e `removal-mobile.png` (390×844). Texto identifica o jogo, ação de remoção tem cor e rótulo próprios, botões se reorganizam sem corte. No celular, clientWidth=scrollWidth=375 px; caixa de confirmação com 305,6 px.
+- Cancelar edição foi testado com apelido inválido e plataforma/região alteradas: não bloqueou por validação, restaurou os valores originais, fechou edição/confirmação e devolveu o foco ao Editar daquele jogo. Cancelar criação restaurou jogo/apelido/região vazios e devolveu foco a Adicionar perfil. Cancelamento móvel também passou.
+- Voltar da confirmação fechou somente o painel de remoção, preservou o rascunho e devolveu foco a Remover perfil. A confirmação começa recolhida e usa details/summary nativos; sem JavaScript, o botão de reset restaura os campos, mas o fechamento automático e o retorno do foco dependem do módulo da conta.
+- Criado o perfil fictício PerfilQA/SuperHero e removido por Confirmar remoção, usando os POSTs reais com CSRF no SQLite temporário. Fate Trigger/VALORANT, guilda Nebulosa e inscrição confirmada permaneceram. Nenhum dado original foi usado ou alterado.
+- `npm run verify`: **203/203 + check**. Dois testes novos cobrem cancelamento nativo e semântica/POST/CSRF da confirmação; revisão independente sem achados concretos. Nenhum aviso/erro de console no navegador.
+- Captura da entrega em `_work/profile-editing/controls-final.png`, foco visível em Voltar; viewport temporário restaurado e prévia mantida como entrega. Sem publicação ou push. Polimento global do login continua pendente.

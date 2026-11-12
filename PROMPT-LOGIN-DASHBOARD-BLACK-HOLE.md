@@ -171,6 +171,9 @@ herói inicial** e, se agradar, reaproveitar na tela de login. **Decidir intensi
   com formulários nativos. A arte agora aproxima/gira discretamente ao scroll com CSS, separado
   do hover, e respeita o opt-out. No celular a aba acompanha a leitura; no desktop mantém o clique.
   Variações de contexto/cor por seção continuam como refinamento futuro.
+- Criar/editar têm Cancelar com reset restrito ao próprio formulário, fechamento do painel e foco
+  no seu summary. Remover usa confirmação nativa em details; Voltar preserva o rascunho da edição.
+  Os POSTs com CSRF continuam separados, sem formulários aninhados nem endpoints novos.
 
 ### O que "melhorar o dashboard" significa aqui
 Transformar em um **painel/cockpit** com o buraco negro como **fundo vivo que reage ao scroll**: ao
@@ -255,6 +258,12 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
 - [ ] **Passo 7 — Polimento + acessibilidade + desempenho.** Conferir teclado, foco, contraste,
   fallback sem WebGL, `bh-reduce`, 60fps em PC fraco e no celular. Atualizar
   `test/motion-preference.test.js` para travar os novos comportamentos.
+  - [x] **7a — UX dos controles de perfil (12/11/2026, Codex).** Cancelar criação/edição restaura
+    somente o formulário correspondente, fecha o painel e foca seu summary. Remoção tem confirmação
+    nativa fechada por padrão; Voltar preserva o rascunho da edição. Sem formulários aninhados ou
+    endpoints novos. **203/203 + check**; revisão independente sem achados. Navegador com banco
+    temporário desktop/celular passou. Este subpasso não conclui o Passo 7: excesso horizontal do login
+    no celular e teste dedicado do login sem WebGL continuam pendentes. Sem push/deploy.
 - [ ] **Passo 8 — Deploy na homolog + revisão final do dono.** Publicar no app de homologação e
   conferir na URL. **Produção fica fora** até autorização explícita + backup.
 
@@ -391,3 +400,17 @@ passos correspondentes:
   aba Guildas no fim móvel, deep link focando Jogo, teclado e editor sem excesso horizontal.
   QA visual comparou alvo e captura juntos e passou; nenhuma regressão concreta na revisão.
   6a concluído; cores/contexto por seção continuam futuros. Nada publicado ou enviado ao GitHub.
+- 12/11/2026 — **7a/UX: CONTROLES DE PERFIL (Codex), continuação solicitada pelo dono.** Cancelar
+  criação/edição usa reset restrito ao próprio formulário, fecha o painel e devolve foco ao summary;
+  ao cancelar edição, a confirmação interna de remoção também fica fechada. Remoção agora exige
+  abrir um details nativo, fechado por padrão, e confirmar o POST existente com CSRF. Voltar fecha
+  apenas a confirmação e mantém os dados digitados na edição. Formulários continuam separados,
+  sem aninhamento, novos endpoints ou alterações de backend/banco real.
+  **203/203 + check**; revisão independente sem achados. Navegador com banco temporário: desktop
+  1440×1024 e celular 390×844. Cancelar com apelido inválido de um caractere não acionou validação;
+  edição restaurou valores originais/foco e criação restaurou jogo/apelido/região antes de fechar.
+  Voltar preservou o rascunho. Criar PerfilQA em SuperHero e confirmar sua remoção manteve perfis
+  Fate Trigger/VALORANT, guilda e inscrição intactos. No celular clientWidth=scrollWidth=375 px;
+  confirmação com 305,6 px de largura, sem corte. Sem erros ou avisos no console.
+  Somente o subpasso 7a/UX está entregue; Passo 7 global permanece aberto, com login móvel e teste
+  dedicado do login sem WebGL pendentes. Nenhum push/deploy; homolog e produção não alteradas.

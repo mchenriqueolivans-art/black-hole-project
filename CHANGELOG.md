@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Terminal VOID — Passo 7a: controles dos perfis (12/11/2026)
+
+- Criar e editar perfil ganharam Cancelar: restaura apenas o formulário correspondente, fecha seu painel e devolve o foco ao summary. Cancelar a edição também recolhe sua confirmação de remoção, sem alterar outros perfis.
+- Remover perfil agora exige abrir uma confirmação nativa em details, fechada por padrão. Voltar fecha apenas essa confirmação e preserva o rascunho da edição. O POST com CSRF só ocorre ao confirmar; formulários separados, sem formulários aninhados nem endpoints novos.
+- `npm run verify`: **203/203 + check**. Revisão independente sem achados. Navegador com banco temporário: desktop 1440×1024 e celular 390×844; cancelamento de formulário inválido, reset/foco, preservação do rascunho e criação/remoção isolada conferidos. Sem excesso horizontal no celular ou erros/avisos de console. Entrega restrita ao subpasso **7a/UX**; Passo 7 global continua aberto, incluindo login no celular e teste dedicado do login sem WebGL. Nenhum push/deploy ou alteração de backend/banco real.
+
 ### Terminal VOID — movimento e usabilidade (12/11/2026)
 
 - Arte do buraco negro ganhou aproximação/giro discretos ligados ao scroll por CSS nativo, em wrapper separado do hover. Sem loop de JavaScript; fallback por `@supports` e opt-out completo. Corrigida a prioridade da regra que deixava o hover ativo mesmo com redução de movimento.

@@ -413,6 +413,17 @@ html.bh-reduce .bh-console .bh-console-art img{transform:none;transition:none}
 .bh-console-profiles .bh-label{color:#333b46}
 .bh-console-profiles :focus-visible{box-shadow:0 0 0 2px #dadde0,0 0 0 4px #252c36}
 .bh-console-profiles .bh-btn[data-variant="danger"]{--btn-fg:#a12530;--btn-line:#a12530}
+.bh-console-profiles .bh-btn[data-variant="ghost"]{--btn-fg:#29323f;--btn-line:#9099a5}
+.bh-console-profiles .bh-btn[data-variant="ghost"]:hover{--btn-bg:#c4cad2;--btn-line:#465262}
+.bh-console-form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bh-console-remove{margin-top:22px;padding-top:12px;border-top:1px solid #aab0b9}
+.bh-console .bh-console-remove>summary{color:#8c2632;font-size:13px;cursor:pointer;min-height:44px;padding-block:10px}
+.bh-console .bh-console-remove>summary:hover{color:#671923}
+.bh-console-confirmation{padding:18px;background:#eee5e6;border:1px solid #ba9298;border-radius:8px;color:#66252e}
+.bh-console-remove-title{font-size:14px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
+.bh-console-confirmation>p+p{margin-top:6px;font-size:12px;line-height:1.6;color:#764b51}
+.bh-console-remove-form{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.bh-console-remove-form .bh-btn{font-size:13px}
 .bh-console-add{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;margin-top:12px;
   background:linear-gradient(120deg,#e3c47f 0%,#d2ac60 48%,#b78e3f 100%);color:#11151a!important;border:1px solid #b89751;border-radius:7px;font-size:16px;font-weight:650;text-decoration:none;box-shadow:inset 0 1px 0 #fff7d399;cursor:pointer;list-style:none}
 .bh-console-add .bh-console-icon{filter:none;width:20px;height:20px;opacity:1}

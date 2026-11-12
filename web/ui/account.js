@@ -28,8 +28,23 @@
     else target.scrollIntoView({behavior:reduced?"instant":"smooth",block:"start"});
   }
   root.addEventListener("click",event=>{
+    if(event.defaultPrevented)return;
+    const cancel=event.target.closest("[data-account-cancel]")||event.target.closest("[data-account-cancel-remove]");
+    if(cancel){
+      event.preventDefault();
+      const panel=cancel.closest("details");
+      if(cancel.matches("[data-account-cancel]")){
+        cancel.form?.reset();
+        panel?.querySelectorAll("details.bh-console-remove").forEach(confirmation=>{confirmation.open=false;});
+      }
+      if(panel){
+        panel.open=false;
+        panel.querySelector(":scope > summary")?.focus();
+      }
+      return;
+    }
     // Preserva os comandos nativos de abrir em outra aba/janela.
-    if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
     const link=event.target.closest('a[href^="#"]');
     if(!link)return;
     const id=link.getAttribute("href").slice(1);

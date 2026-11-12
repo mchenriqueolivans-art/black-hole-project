@@ -34,7 +34,8 @@ function profileForm(session,existing){
       <div class="bh-field"><label for="platform-${h(p.game_id||"novo")}">Plataforma</label><select class="bh-input" id="platform-${h(p.game_id||"novo")}" name="platform"><option value="">—</option>${PLATFORMS.map(x=>opt(x,x.toUpperCase(),p.platform)).join("")}</select></div>
       <div class="bh-field"><label for="region-${h(p.game_id||"novo")}">Região</label><select class="bh-input" id="region-${h(p.game_id||"novo")}" name="region"><option value="">—</option>${REGIONS.map(x=>opt(x,x,p.region)).join("")}</select></div>
     </div>
-    ${c.button({label:existing?"Salvar perfil":"Criar perfil",variant:"gold",type:"submit"})}</form>`;
+    <div class="bh-console-form-actions">${c.button({label:existing?"Salvar perfil":"Criar perfil",variant:"gold",type:"submit"})}
+      <button class="bh-btn" data-variant="ghost" type="reset" data-account-cancel>Cancelar</button></div></form>`;
 }
 
 function myAccount(session,{preview=false}={}){
@@ -51,8 +52,14 @@ function myAccount(session,{preview=false}={}){
         <span class="bh-console-platform">${h(p.platform?p.platform.toUpperCase():"Plataforma não definida")}${p.region?" · "+h(p.region):""}</span></div>
       <details class="bh-inline-form bh-console-edit"><summary aria-label="Editar perfil de ${h(game?.name||"Jogo")}">Editar</summary>
         <div class="bh-console-editor">${profileForm(session,p)}
-          <form method="post" action="/perfil/jogo/remover">${csrf(session)}<input type="hidden" name="game" value="${h(p.game_id)}">
-            ${c.button({label:"Remover perfil",variant:"danger",type:"submit"})}</form></div>
+          <details class="bh-console-remove"><summary aria-label="Remover perfil de ${h(game?.name||"Jogo")}">Remover perfil</summary>
+            <div class="bh-console-confirmation"><p class="bh-console-remove-title">Remover o perfil de ${h(game?.name||"Jogo")}?</p>
+              <p>Os outros perfis não serão alterados.</p>
+              <form class="bh-console-remove-form" method="post" action="/perfil/jogo/remover">${csrf(session)}<input type="hidden" name="game" value="${h(p.game_id)}">
+                ${c.button({label:"Confirmar remoção",variant:"danger",type:"submit"})}
+                <button class="bh-btn" data-variant="ghost" type="button" data-account-cancel-remove>Voltar</button>
+              </form></div>
+          </details></div>
       </details></article>`;
   }).join("");
 
