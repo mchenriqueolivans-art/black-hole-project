@@ -6,7 +6,9 @@
  * de acreção em prata/dourado — dentro de todo elemento [data-blackhole].
  *
  * Princípios do Plano Mestre:
- *  - Reage ao scroll (aproxima e gira) e, de leve, ao ponteiro.
+ *  - Reage ao scroll e, de leve, ao ponteiro. A coreografia do scroll é POR
+ *    TELA ("modo"): data-bh-mode="home|login|dashboard" no [data-blackhole];
+ *    sem o atributo, é a home. (Ver PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md.)
  *  - Orçamento: limita o pixel ratio, cai de qualidade em telas fracas e
  *    PARA quando sai da tela ou a aba fica oculta.
  *  - Degrada com elegância: sem WebGL ou com prefers-reduced-motion, deixa
@@ -76,7 +78,35 @@ const DISK_FRAG=`
   }
 `;
 
-function createScene(container,canvas){
+// ---- modos de cena (coreografia de scroll POR TELA) --------------------------
+// O modo vem de data-bh-mode no elemento [data-blackhole]; sem atributo (ou com
+// um nome desconhecido) é "home". Cada curva recebe a cena (s), o tempo (t), o
+// progresso do scroll já suavizado (e, 0..1) e o ponteiro (-1..1), e posiciona
+// grupo, câmera e estrelas. O que é comum a todos os modos (parallax do
+// ponteiro, giro das estrelas, lookAt) fica no render.
+const MODES={
+  // HOME (aprovado pelo dono em 11/11/2026): no topo, grande e centralizado; ao
+  // rolar, ENCOLHE (até ~metade) e vai para o lado DIREITO, ficando dentro da tela.
+  home(s,t,e,pointer){
+    s.group.rotation.z=t*0.08;
+    s.group.rotation.x=-0.95+e*0.22;
+    s.group.position.x=e*2.3;            // para a direita, mas DENTRO da tela
+    s.group.scale.setScalar(1-e*0.5);    // encolhe para ~metade do tamanho
+    s.camera.position.z=6.2+e*0.3;       // a câmera quase não mexe
+    s.camera.position.y=0.9-e*0.08;
+    s.stars.position.x=-e*1.2;           // estrelas puxam de leve para o lado oposto
+  },
+  // LOGIN e DASHBOARD (Passo 1 do PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md): por
+  // enquanto clonam a home. Ganham curva própria nos Passos 3 e 6.
+  login(s,t,e,pointer){MODES.home(s,t,e,pointer);},
+  dashboard(s,t,e,pointer){MODES.home(s,t,e,pointer);}
+};
+function resolveMode(name){
+  const key=String(name||"").trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(MODES,key)?key:"home";
+}
+
+function createScene(container,canvas,mode){
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:"low-power"});
   renderer.setClearColor(0x000000,0);
   const scene=new THREE.Scene();
@@ -126,7 +156,7 @@ function createScene(container,canvas){
   const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xbfc3c9,size:0.05,transparent:true,opacity:0.6,sizeAttenuation:true}));
   scene.add(stars);
 
-  const state={renderer,scene,camera,group,disk,diskUniforms,stars,horizon,photon,
+  const state={mode:resolveMode(mode),renderer,scene,camera,group,disk,diskUniforms,stars,horizon,photon,
     geometries:[horizon.geometry,photon.geometry,disk.geometry,starGeo],
     materials:[horizon.material,photon.material,diskMat,stars.material]};
 
@@ -140,24 +170,16 @@ function createScene(container,canvas){
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
   };
+  const curve=MODES[state.mode];
   state.render=function(t,scroll,pointer){
     diskUniforms.uTime.value=t;
     // Ease suave (smoothstep) para a transição do scroll.
     const e=scroll*scroll*(3-2*scroll);
-    // Efeito "sites grandes": conforme rola, o buraco negro DESLIZA para a
-    // direita e cresce — vira uma meia-lua girando no canto direito da tela.
-    group.rotation.z=t*0.08;
-    group.rotation.x=-0.95+e*0.22;
-    // Ao rolar: DIMINUI e vai para o lado DIREITO, ficando pequeno e girando
-    // ali (sem sair da tela). No topo (e=0) continua grande e centralizado.
-    group.position.x=e*2.3;              // vai para a direita, mas para DENTRO da tela
-    group.scale.setScalar(1-e*0.5);      // encolhe para ~metade do tamanho
-    // A câmera quase não mexe (o movimento principal é o disco encolher e ir para o lado).
-    camera.position.z=6.2+e*0.3;
-    camera.position.y=0.9-e*0.08;
+    // A coreografia do scroll é a do modo desta tela (ver MODES acima).
+    curve(state,t,e,pointer);
+    // Comum a todos os modos: parallax leve do ponteiro e giro das estrelas.
     camera.position.x+= (pointer.x*0.4 - camera.position.x)*0.05;
     stars.rotation.y=t*0.01;
-    stars.position.x=-e*1.2;             // estrelas puxam de leve para o lado oposto
     camera.lookAt(0,0,0);
     renderer.render(scene,camera);
   };
@@ -181,9 +203,10 @@ function mount(container){
   container.appendChild(canvas);
 
   let scene;
-  try{scene=createScene(container,canvas);}
+  try{scene=createScene(container,canvas,container.dataset.bhMode);}
   catch(_){container.classList.add("is-static");canvas.remove();return;}
   container.classList.add("is-live");
+  container.dataset.bhModeResolved=scene.mode;   // para conferir no navegador
   scene.resize();
   scene.render(0,0,{x:0,y:0});   // um quadro imediato, para nunca ficar preto antes do play()
 
@@ -237,6 +260,7 @@ function mount(container){
   document.addEventListener("visibilitychange",onVisibility);
 
   container.bhBlackhole={
+    mode:scene.mode,
     destroy(){
       pause();io.disconnect();
       window.removeEventListener("scroll",onScroll);

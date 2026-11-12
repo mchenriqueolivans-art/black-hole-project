@@ -611,11 +611,18 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
     um ajuste por vez, sempre mostrando o resultado para ele aprovar.
 [ ] LOGIN + DASHBOARD com buraco negro INTERATIVO (scroll do mouse). Briefing e
     passo a passo completos (prontos para Codex/ChatGPT) em:
-    PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md (criado 11/11/2026). Comecar pelo Passo 1.
-[~] Coreografia do texto do heroi na home (sobe e some junto do buraco negro ao
-    rolar). Implementado e testado (170/170), mas AGUARDANDO o dono conferir no
-    navegador/homolog antes de commitar. Arquivos: web/motion/core.js
-    (heroChoreography), web/components/index.js (data-bh-hero-move), web/ui.css.
+    PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md (criado 11/11/2026).
+    Passo 1 (cena por "modo" home/login/dashboard) FEITO 12/11/2026, 175/175,
+    conferido no navegador; aguardando aprovacao do dono para o Passo 2.
+[ ] Coreografia do texto do heroi na home — ENGAVETADA em 12/11/2026 (nao
+    commitada; guardada em "git stash": hero-choreography). Motivo, MEDIDO no
+    navegador: no palco fixo o texto NAO esta visivel no topo — o bloco de
+    texto fica abaixo da dobra (comeca em 100vh) e SOBE para dentro da tela
+    conforme a pessoa rola; a coreografia (sumir ao rolar) apagava o texto
+    justamente enquanto ele chegava (opacidade ~0.22 a 90% do palco). Se o dono
+    quiser, refazer presa a secao SEGUINTE (texto some ao sair, nao ao chegar).
+    Decidir junto com os detalhes do PROMPT-LOGIN-DASHBOARD (secao 9). Hoje,
+    no topo da home, aparece SO o buraco negro; o titulo sobe ao rolar.
 
 ================================================================================
 PARTE 7 — COMO CADA SESSAO DEVE TRABALHAR

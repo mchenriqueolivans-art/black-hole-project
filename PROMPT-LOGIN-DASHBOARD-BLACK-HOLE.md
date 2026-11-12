@@ -203,10 +203,12 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
 > Faça **na ordem**. Depois de cada passo: `npm run verify` verde + conferir no navegador +
 > **mostrar ao dono** + esperar "pode seguir". Marque `[x]` aqui e registre no `CHANGELOG.md`.
 
-- [ ] **Passo 1 — Fundação da cena por "modo".** Em `blackhole.js`, ler `data-bh-mode` e extrair a
+- [x] **Passo 1 — Fundação da cena por "modo".** Em `blackhole.js`, ler `data-bh-mode` e extrair a
   curva de `render` atual para o modo `home` (sem mudar o visual da home). Criar stubs `login` e
   `dashboard` que, por ora, só clonam o comportamento base. Travar no teste que os três modos
   existem. **PARADA: aprovar a refatoração (home continua idêntica).**
+  → **FEITO 12/11/2026 (Claude).** Tabela `MODES` + `resolveMode()` em `blackhole.js`; teste
+  `test/blackhole-modes.test.js`; conferido no navegador. **Aguardando o dono aprovar na PARADA.**
 - [ ] **Passo 2 — Tela de login (estrutura).** Criar componente `web/components/login.js` com
   `loginScreen({next})` usando `page()` + um palco de buraco negro (`data-bh-mode="login"`) e o
   botão "Continuar com Discord" que preserva o `?next=`. Servir em um preview
@@ -273,3 +275,11 @@ passos correspondentes:
 - 11/11/2026 — Prompt criado por Claude (Opus). Mapeado: login = OAuth Discord via `begin()` (sem
   tela visual hoje); dashboard = `myAccount` em `web/components/account.js` (`/minha-conta`), sem
   buraco negro. Motor reaproveitável: `blackhole.js` + `core.js` + palco fixo. Próximo: Passo 1.
+- 12/11/2026 — **Passo 1 FEITO (Claude).** `blackhole.js` ganhou a tabela `MODES` (home / login /
+  dashboard), lida de `data-bh-mode` no `[data-blackhole]` (sem atributo, ou nome desconhecido, =
+  home). Login e dashboard por enquanto clonam a home. A curva da home ficou com os MESMOS números
+  (encolhe até ~metade, vai para a direita). Travado em `test/blackhole-modes.test.js` (175/175).
+  Conferido no navegador local: modo resolvido "home", nenhum erro no console, buraco negro grande e
+  centralizado no topo e pequeno à direita ao rolar. O modo resolvido fica exposto em
+  `data-bh-mode-resolved` e em `container.bhBlackhole.mode` para conferência.
+  **Aguardando o dono aprovar (PARADA) antes do Passo 2.**

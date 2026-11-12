@@ -1,0 +1,52 @@
+"use strict";
+// Passo 1 do PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md: a cena do buraco negro tem
+// uma coreografia de scroll POR TELA ("modo"), lida de data-bh-mode. Sem o
+// atributo é a home — e a curva da home continua EXATAMENTE a aprovada pelo
+// dono (encolhe até ~metade e vai para a direita, dentro da tela).
+// A cena em si só roda no navegador (WebGL); aqui travamos o contrato no fonte,
+// como os outros testes de animação fazem.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const src=fs.readFileSync(path.join(__dirname,"..","web","motion","blackhole.js"),"utf8");
+
+test("a cena lê o modo de data-bh-mode e cai para 'home' sem atributo",()=>{
+  assert.match(src,/createScene\(container,canvas,container\.dataset\.bhMode\)/,"lê data-bh-mode do [data-blackhole]");
+  assert.match(src,/function resolveMode\(/,"tem o resolvedor de modo");
+  assert.match(src,/\?key:"home"/,"sem atributo (ou modo desconhecido) vira 'home'");
+  assert.match(src,/dataset\.bhModeResolved=scene\.mode/,"expõe o modo resolvido para conferência");
+});
+
+test("existem os três modos: home, login e dashboard",()=>{
+  const modes=/const MODES=\{([\s\S]*?)\n\};/.exec(src);
+  assert.ok(modes,"há a tabela MODES");
+  for(const name of ["home","login","dashboard"])
+    assert.match(modes[1],new RegExp("^\\s*"+name+"\\(s,t,e,pointer\\)\\{","m"),"modo "+name+" com a assinatura (s,t,e,pointer)");
+});
+
+test("login e dashboard, por enquanto, clonam a home (Passo 1)",()=>{
+  assert.match(src,/login\(s,t,e,pointer\)\{MODES\.home\(s,t,e,pointer\);\}/);
+  assert.match(src,/dashboard\(s,t,e,pointer\)\{MODES\.home\(s,t,e,pointer\);\}/);
+});
+
+test("a curva da HOME continua a aprovada: encolhe até ~metade e vai para a direita",()=>{
+  const home=/home\(s,t,e,pointer\)\{([\s\S]*?)\n\s*\},/.exec(src);
+  assert.ok(home,"há a curva home");
+  const body=home[1];
+  assert.match(body,/s\.group\.rotation\.z=t\*0\.08/);
+  assert.match(body,/s\.group\.rotation\.x=-0\.95\+e\*0\.22/);
+  assert.match(body,/s\.group\.position\.x=e\*2\.3/,"vai para a direita, dentro da tela");
+  assert.match(body,/s\.group\.scale\.setScalar\(1-e\*0\.5\)/,"encolhe para ~metade");
+  assert.match(body,/s\.camera\.position\.z=6\.2\+e\*0\.3/);
+  assert.match(body,/s\.camera\.position\.y=0\.9-e\*0\.08/);
+  assert.match(body,/s\.stars\.position\.x=-e\*1\.2/);
+});
+
+test("o render usa a curva do modo e mantém o que é comum (ponteiro, estrelas, lookAt)",()=>{
+  assert.match(src,/const curve=MODES\[state\.mode\]/,"escolhe a curva pelo modo");
+  assert.match(src,/curve\(state,t,e,pointer\)/,"render chama a curva do modo");
+  assert.match(src,/camera\.position\.x\+= \(pointer\.x\*0\.4 - camera\.position\.x\)\*0\.05/,"parallax do ponteiro é comum");
+  assert.match(src,/stars\.rotation\.y=t\*0\.01/,"giro das estrelas é comum");
+  assert.match(src,/camera\.lookAt\(0,0,0\)/);
+});
