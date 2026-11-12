@@ -36,6 +36,10 @@ O servidor gera HTML. CSS e JavaScript progressivo adicionam movimento e intera�
 
 O novo GitHub recebe o histórico relevante existente. O estado atual do redesign será `main` remoto; a baseline local antiga será preservada com nome explícito, sem rebase ou squash.
 
+## Scripts operacionais por allowlist
+
+Somente scripts auditados e nomeados explicitamente no `.gitignore` são publicados. `scripts/configurar-mercado-pago.ps1`, `scripts/configurar-squarecloud-bot.js` e `scripts/homologar-assinatura-webhook.js` permanecem apenas locais porque os fluxos legados podem conservar controles financeiros incorretos, apontar para o aplicativo principal quando anunciam homologação ou deixar eventos sintéticos sem limpeza.
+
 ## Limites ainda abertos
 
 - o ID de guilda de oito dígitos é apenas visual até existir contrato de backend;

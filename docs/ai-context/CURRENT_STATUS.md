@@ -16,9 +16,17 @@ Fases 0 a 5 estão marcadas concluídas no plano mestre. Fases 6 a 12 têm imple
 
 ## Verificações
 
-Antes da documentação de centralização, `npm run verify` passou com 229 testes e checagem de sintaxe. Uma execução final será registrada antes do push.
+Após a documentação e a revisão independente, `npm run verify` passou com 229 testes e checagem de sintaxe. Todos os scripts PowerShell publicados passaram pelo parser, os scripts Node publicados passaram por `node --check` e a imagem Docker foi construída localmente com sucesso.
 
 A inspeção inicial de segredos encontrou candidatos somente no arquivo local ignorado `.env`. Nenhum candidato foi encontrado no histórico Git alcançável. Valores não foram exibidos nem copiados.
+
+Três scripts legados continuam preservados localmente, mas foram excluídos da publicação:
+
+- `scripts/configurar-mercado-pago.ps1`: a opção anunciada como teste não redefine todos os controles usados pela aplicação e poderia manter uma configuração anterior de produção;
+- `scripts/configurar-squarecloud-bot.js`: apresenta-se como homologação, mas aponta para o aplicativo principal da Square Cloud e altera variáveis remotas;
+- `scripts/homologar-assinatura-webhook.js`: promete remover o evento sintético, porém não executa limpeza e pode deixar dado de teste no Worker remoto.
+
+Os scripts publicados usam uma allowlist explícita no `.gitignore`.
 
 ## GitHub
 
