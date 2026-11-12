@@ -30,9 +30,14 @@ secrets/
 private/
 
 # Operational and design materials not yet reviewed for publication.
-docs/
+docs/*
+!docs/ai-context/
+!docs/ai-context/*.md
 scripts/*
 !scripts/build-preview.js
+!scripts/*.js
+!scripts/*.cjs
+!scripts/*.ps1
 PREVIA-*
 GUIA-*
 RELATORIO-*
