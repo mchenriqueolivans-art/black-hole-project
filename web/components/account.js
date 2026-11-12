@@ -49,7 +49,7 @@ function myAccount(session,{preview=false}={}){
       <div class="bh-console-profile-info"><span class="bh-console-game-tag">${h(game?.tag||"—")}</span>
         <div><h3>${h(game?.name||"Jogo")}</h3><p>${h(p.nickname)}</p></div>
         <span class="bh-console-platform">${h(p.platform?p.platform.toUpperCase():"Plataforma não definida")}${p.region?" · "+h(p.region):""}</span></div>
-      <details class="bh-inline-form bh-console-edit"><summary>Editar</summary>
+      <details class="bh-inline-form bh-console-edit"><summary aria-label="Editar perfil de ${h(game?.name||"Jogo")}">Editar</summary>
         <div class="bh-console-editor">${profileForm(session,p)}
           <form method="post" action="/perfil/jogo/remover">${csrf(session)}<input type="hidden" name="game" value="${h(p.game_id)}">
             ${c.button({label:"Remover perfil",variant:"danger",type:"submit"})}</form></div>
@@ -80,7 +80,7 @@ function myAccount(session,{preview=false}={}){
       <div class="bh-console-kicker"><span>TERMINAL <b>VOID</b></span><span>ÁREA DO JOGADOR</span></div>
       <div class="bh-console-layout">
         <aside class="bh-console-identity" aria-label="Sua identidade">
-          <div class="bh-console-art" aria-hidden="true"><img src="${assetUrl("images/void-observatory.png")}" width="1254" height="1254" alt=""></div>
+          <div class="bh-console-art" aria-hidden="true"><div class="bh-console-orbit"><img src="${assetUrl("images/void-observatory.png")}" width="1254" height="1254" alt=""></div></div>
           <div class="bh-console-identity-body"><div class="bh-console-person">${avatar}<div><p class="bh-console-name">${h(account.display_name)}</p><span>Conectado com Discord</span></div></div>
             <div class="bh-console-counts">
               <a href="#perfis">${icon("game-controller")}<span>${count(gameProfiles.length,"perfil","perfis")}</span>${icon("arrow-up-right")}</a>

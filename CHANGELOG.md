@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Terminal VOID — movimento e usabilidade (12/11/2026)
+
+- Arte do buraco negro ganhou aproximação/giro discretos ligados ao scroll por CSS nativo, em wrapper separado do hover. Sem loop de JavaScript; fallback por `@supports` e opt-out completo. Corrigida a prioridade da regra que deixava o hover ativo mesmo com redução de movimento.
+- Navegação acompanha rolagem manual no celular após debounce, preservando a escolha explícita no desktop com colunas simultâneas. Clique com Ctrl/Meta/Shift/Alt ou botão alternativo mantém o comportamento nativo; documento sem rolagem não pula para a última seção.
+- Novo perfil por deep link foca Jogo. Edições têm nome acessível específico, alvo de toque maior, metadados/nav mais legíveis e cards internos de comunidade moldurados.
+- `npm run verify`: **201/201 + check**. Revisão de código e QA visual/navegador em desktop/celular, teclado, formulário aberto e opt-out passaram. Detalhes em `design-qa.md`. Nenhuma publicação/push ou alteração de backend/banco real.
+
 ### Minha conta — recriação Terminal VOID aprovada (11/11/2026, data local)
 
 - Após rejeição da moldura inicial, o dono aprovou os conceitos Terminal VOID e editorial prata. A conta foi recriada combinando navegação lateral, identidade com arte do buraco negro, painel prata de perfis, inscrições como capitão e comunidade. Uma coluna com navegação horizontal no celular.

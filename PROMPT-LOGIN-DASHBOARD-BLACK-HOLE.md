@@ -168,7 +168,9 @@ herói inicial** e, se agradar, reaproveitar na tela de login. **Decidir intensi
   independente de WebGL, com hover desligável pelo opt-out. A conta não carrega o antigo canvas
   de fundo; home e login continuam com seu motor Three.js original.
 - `ui/account.js` controla âncoras, offset da barra e destino ativo; criar/editar/remover funcionam
-  com formulários nativos. A coreografia específica ao scroll deverá ser adaptada ao novo layout.
+  com formulários nativos. A arte agora aproxima/gira discretamente ao scroll com CSS, separado
+  do hover, e respeita o opt-out. No celular a aba acompanha a leitura; no desktop mantém o clique.
+  Variações de contexto/cor por seção continuam como refinamento futuro.
 
 ### O que "melhorar o dashboard" significa aqui
 Transformar em um **painel/cockpit** com o buraco negro como **fundo vivo que reage ao scroll**: ao
@@ -244,8 +246,12 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
   **Aguardando aprovação visual antes do Passo 6; sem publicação.**
   → **SUBSTITUÍDO por recriação visual aprovada (11/11/2026).** O dono rejeitou esta moldura e
   aprovou dois conceitos anexados; o Terminal VOID atual combina esses conceitos. Ver registro abaixo.
-- [ ] **Passo 6 — Interação de scroll do dashboard (replanejar para o Terminal VOID aprovado).** Implementar a curva `dashboard` (orbe no canto,
+- [~] **Passo 6 — Interação de scroll do dashboard (adaptado ao Terminal VOID aprovado).** Implementar a curva `dashboard` (orbe no canto,
   mudança de humor por seção). Refinar com o dono. **PARADA: aprovar a sensação.**
+  → **6a FEITO 12/11/2026 (Codex):** aproximação/giro ao scroll da arte contida, hover independente,
+  opt-out corrigido e navegação de leitura móvel. 201/201 + check; conferido no navegador.
+  A arte permanece raster; não foi implementada uma simulação física 3D nem troca de cor por seção.
+  O orbe fora do cartão foi substituído pela composição visual aprovada do Terminal VOID.
 - [ ] **Passo 7 — Polimento + acessibilidade + desempenho.** Conferir teclado, foco, contraste,
   fallback sem WebGL, `bh-reduce`, 60fps em PC fraco e no celular. Atualizar
   `test/motion-preference.test.js` para travar os novos comportamentos.
@@ -373,3 +379,15 @@ passos correspondentes:
   O buraco negro do cartão é arte raster com hover; não afirmar que a coreografia ao scroll está pronta.
   Home/login e backend de conta/OAuth/pagamentos/banco não alterados. Preview local com SQLite
   temporário e dados fictícios mantido para revisão. Homolog/produção e GitHub não alterados.
+- 12/11/2026 — **REFINO DO TERMINAL VOID (Codex), continuação solicitada pelo dono.** Wrapper da
+  arte ganhou CSS scroll timeline (zoom/translação/giro discretos), independente do hover, sem loop
+  de JS e com fallback @supports. Corrigido hover que sobrepunha o opt-out por especificidade.
+  Metadados e navegação mais legíveis, alvo de Editar maior, cards da comunidade com moldura.
+  Foco do novo perfil começa em Jogo e cada edição anuncia seu jogo. Cliques modificados preservados.
+  Navegação móvel acompanha leitura após debounce; desktop não arbitra entre colunas simultâneas.
+  Guarda impede escolher última seção em documento sem rolagem. Testes do script real observaram
+  RED de foco/modificadores/guarda antes das correções; **201/201 + check** ao final.
+  Navegador conferiu mudança de transformação ao scroll, matriz/animation none no opt-out sob hover,
+  aba Guildas no fim móvel, deep link focando Jogo, teclado e editor sem excesso horizontal.
+  QA visual comparou alvo e captura juntos e passou; nenhuma regressão concreta na revisão.
+  6a concluído; cores/contexto por seção continuam futuros. Nada publicado ou enviado ao GitHub.

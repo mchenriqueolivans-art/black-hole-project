@@ -37,7 +37,7 @@ final result: passed
 ## Polimento P3
 
 - Metadados/nav menores que a imagem gerada e moldura interna da comunidade simplificada. Ornamento do título Terminal mais discreto.
-- Coreografia própria ao scroll da conta continua como evolução futura, adaptada ao novo layout; não foi apresentada como implementada.
+- A interação básica de aproximação/giro ao scroll foi entregue no refino de 12/11/2026 abaixo. Variações de contexto/cor por seção continuam futuras.
 
 ## Checklist
 
@@ -46,3 +46,16 @@ final result: passed
 - [x] Desktop, celular e estados principais conferidos.
 - [x] Formulários/dados/autorização: `npm run verify`, 187 testes + check.
 - [x] Somente SQLite temporário e dados fictícios usados no navegador; nenhum deploy.
+
+## Refino — 12/11/2026
+
+final result: passed
+
+- Alvo visual preservado: `_work/console-redesign/reference-combined.png` (1487×1058). Captura atual: `_work/console-refinement/desktop-final.png` (1425×1013), viewport CSS 1440×1024. Comparação proporcional conjunta em `_work/console-refinement/comparison-final.png`, aberta após a captura. Sem novos P0/P1/P2; tipografia de metadados/nav ampliada e moldura interna da comunidade aproximada ao alvo.
+- Capturas móveis: `_work/console-refinement/mobile-final.png`, 390×844. Conteúdo e formulário expandido continuam com clientWidth=scrollWidth=375 px; edição por Enter funciona com o nome acessível específico de cada jogo.
+- Arte: wrapper CSS separado do hover, com escala/translação/giro ligados a `scroll(root block)` e protegidos por `@supports`. No navegador compatível, a matriz mudou de identidade para escala aproximada 1,11, rotação e translação de -7,6 px após rolagem, sem loop de JavaScript. A imagem continua raster, sem simulação física 3D.
+- Opt-out: revisão encontrou regra antiga de hover com prioridade maior que a redução. RED no navegador: `bh-reduce=true`, wrapper parado, imagem ainda transformada sob hover. Após correção de especificidade, GREEN: `animation-name:none` e `transform:none` mesmo com o ponteiro sobre o cartão. Preferência restaurada ao final.
+- Navegação: celular acompanha leitura após debounce. Conferido com End: `#guildas` ativo e documento no fim; desktop mantém seleção explícita para não escolher arbitrariamente entre colunas simultâneas. Documento móvel sem área de rolagem não é tratado como fim de página.
+- Foco/semântica: deep link do novo perfil foca Jogo, e cada Editar anuncia o jogo. Ctrl/Meta/Shift/Alt e botões alternativos preservados em testes do JS real. Labels e formulários POST/CSRF continuam preservados.
+- Testes: **201/201 + check**, incluindo 14 regressões com `node:vm` do script real. Foco, cliques modificados e guarda do documento sem rolagem tiveram RED observado antes das correções. Revisão independente sem regressão concreta.
+- Nenhum erro de console. Preview local fictício mantido aberto; backend, home/login, pagamentos, banco original e hospedagem não alterados. Navegador sem suporte à timeline não foi simulado separadamente; o fallback é condicionado por `@supports` e mantém a arte/hover.

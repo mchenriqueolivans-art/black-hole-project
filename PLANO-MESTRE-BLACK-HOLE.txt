@@ -638,7 +638,11 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
     perfis prata, inscricoes como capitao e comunidade. Formularios/dados
     preservados. 187/187 + check e QA visual passou (design-qa.md).
     Conferido criar/editar/remover, teclado, hash, mobile e conta vazia.
-    Coreografia ao scroll precisa ser adaptada ao novo layout (Passo 6).
+    Passo 6a FEITO 12/11/2026: arte raster aproxima/gira ao scroll por CSS,
+    hover independente e opt-out completo. Navegacao acompanha leitura no
+    celular, foco/clicks/labels acessiveis refinados; comunidade moldurada.
+    201/201 + check; QA visual/navegador passou. Cores/contexto por secao
+    permanecem futuros; nao afirmar simulacao fisica 3D no cartao da conta.
     Home/login mantem Three.js; conta usa arte raster sem depender de WebGL.
     Previa local ficticia mantida; nada publicado ou enviado ao GitHub.
     Polimento global pendente: excesso horizontal do LOGIN no celular e

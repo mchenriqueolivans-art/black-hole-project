@@ -18,7 +18,7 @@
     panel.open=true;
     if(focus){
       scrollTo(panel);
-      panel.querySelector("[name=nickname]")?.focus({preventScroll:true});
+      panel.querySelector("[name=game]")?.focus({preventScroll:true});
     }
   }
   function scrollTo(target){
@@ -28,6 +28,8 @@
     else target.scrollIntoView({behavior:reduced?"instant":"smooth",block:"start"});
   }
   root.addEventListener("click",event=>{
+    // Preserva os comandos nativos de abrir em outra aba/janela.
+    if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
     const link=event.target.closest('a[href^="#"]');
     if(!link)return;
     const id=link.getAttribute("href").slice(1);
@@ -48,5 +50,27 @@
     mark(location.hash.slice(1)||"visao-geral");
   }
   window.addEventListener("hashchange",readHash);
+  // No celular as seções formam uma leitura vertical. No desktop elas podem
+  // estar lado a lado: ali a seleção continua guiada pela intenção do clique.
+  let readingTimer;
+  function syncReading(){
+    if(!window.matchMedia("(max-width:760px)").matches)return;
+    const sections=["perfis","inscricoes","guildas"].map(id=>root.querySelector("#"+id)).filter(Boolean);
+    if(!sections.length)return;
+    const margin=parseFloat(getComputedStyle(sections[0]).scrollMarginTop)||152;
+    let current="visao-geral";
+    sections.forEach(section=>{if(section.getBoundingClientRect().top<=margin+24)current=section.id;});
+    const scroller=document.scrollingElement;
+    if(scroller&&scroller.scrollHeight>window.innerHeight+1&&window.scrollY+window.innerHeight>=scroller.scrollHeight-4)
+      current=sections[sections.length-1].id;
+    mark(current);
+  }
+  function scheduleReading(){
+    clearTimeout(readingTimer);
+    readingTimer=setTimeout(syncReading,160);
+  }
+  window.addEventListener("scroll",scheduleReading,{passive:true});
+  window.addEventListener("resize",scheduleReading);
+  window.addEventListener("pagehide",()=>clearTimeout(readingTimer));
   readHash();
 })();

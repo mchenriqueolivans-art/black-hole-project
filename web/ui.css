@@ -339,14 +339,14 @@ html.bh-reduce .bh-bh::before{filter:blur(16px) saturate(.9)}
 .bh-console-rail-brand img{width:100%;height:100%;object-fit:cover;transform:scale(1.7)}
 .bh-console-rail-links{display:flex;flex-direction:column;width:100%;gap:18px}
 .bh-console-rail-links a{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:15px 4px;
-  text-decoration:none;font-size:11px;color:#b9bdc5;transition:color var(--bh-fast),background var(--bh-fast)}
+  text-decoration:none;font-size:12px;color:#b9bdc5;transition:color var(--bh-fast),background var(--bh-fast)}
 .bh-console-rail-links .bh-console-icon{width:25px;height:25px}
 .bh-console-rail-links a:hover,.bh-console-rail-links a[aria-current]{color:#fff;background:#171612}
 .bh-console-rail-links a[aria-current]::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;background:var(--bh-gold)}
 .bh-console-rail-back{margin-top:auto;padding:12px}
 .bh-console-frame{width:100%;max-width:1600px;margin-inline:auto;padding:32px 32px 48px;min-width:0}
 .bh-console-kicker{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:38px;padding-bottom:22px;
-  border-bottom:1px solid #33312c;color:#aeb2ba;font-size:10px;letter-spacing:.23em}
+  border-bottom:1px solid #33312c;color:#aeb2ba;font-size:11px;letter-spacing:.23em}
 .bh-console-kicker>span:first-child{font-weight:600;letter-spacing:.35em;color:#e3e5e9}
 .bh-console-kicker b{color:var(--bh-gold);font-weight:600;margin-left:8px}
 .bh-console-layout{display:grid;grid-template-columns:minmax(210px,.9fr) minmax(360px,1.7fr) minmax(210px,.9fr);gap:24px;align-items:stretch}
@@ -357,9 +357,20 @@ html.bh-reduce .bh-bh::before{filter:blur(16px) saturate(.9)}
 .bh-console p{max-width:none}
 .bh-console-identity,.bh-console-community,.bh-console-signups{border:1px solid #4b4d51;border-radius:12px;background:#0d0e10;overflow:hidden}
 .bh-console-art{aspect-ratio:1.06;overflow:hidden;background:#000;position:relative}
+.bh-console-orbit{width:100%;height:100%;transform-origin:55% 50%}
+/* A linha do tempo é o scroll, sem relógio/loop de JavaScript. O wrapper faz
+   o mergulho; a imagem interna mantém a resposta independente ao ponteiro. */
+@keyframes bh-console-orbit{
+  from{transform:translateY(0) scale(1) rotate(0deg)}
+  to{transform:translateY(-8px) scale(1.12) rotate(-3deg)}
+}
+@supports (animation-timeline:scroll()){
+  .bh-console-orbit{animation:bh-console-orbit auto linear both;animation-timeline:scroll(root block)}
+}
+html.bh-reduce .bh-console-orbit{animation:none;transform:none}
 .bh-console-art img{width:100%;height:100%;object-fit:cover;transform:scale(1.06);transition:transform 1.2s var(--bh-ease-out)}
 .bh-console-identity:hover .bh-console-art img{transform:scale(1.13) rotate(-2deg)}
-html.bh-reduce .bh-console-art img{transform:none;transition:none}
+html.bh-reduce .bh-console .bh-console-art img{transform:none;transition:none}
 .bh-console-identity{display:flex;flex-direction:column}
 .bh-console-identity-body{padding:22px;display:flex;flex-direction:column;flex:1}
 .bh-console-person{display:flex;align-items:center;gap:13px;min-width:0}
@@ -386,10 +397,10 @@ html.bh-reduce .bh-console-art img{transform:none;transition:none}
 .bh-console-game-tag{font-size:24px;font-weight:800;font-stretch:110%;font-style:italic;letter-spacing:-.06em;color:#11151b}
 .bh-console-profile-info h3{font-size:19px}
 .bh-console-profile-info p{font-size:16px;color:#505762;margin-top:3px;overflow-wrap:anywhere;line-height:1.45}
-.bh-console-platform{font-size:13px;white-space:nowrap;color:#424a55}
+.bh-console-platform{font-size:14px;white-space:nowrap;color:#424a55}
 .bh-console-edit>summary{position:absolute;right:0;top:29px;color:#242b35;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;list-style:none}
 .bh-console-edit>summary::-webkit-details-marker{display:none}
-.bh-console .bh-console-edit>summary{color:#252e3b;font-size:14px;font-weight:550}
+.bh-console .bh-console-edit>summary{color:#252e3b;font-size:14px;font-weight:550;min-width:48px;min-height:44px;text-align:right}
 .bh-console .bh-console-edit>summary:hover{color:#080b10;text-decoration-thickness:2px}
 .bh-console-editor{padding:20px 0 8px;border-top:1px solid #aab0b9}
 .bh-console-editor>.bh-stack{gap:16px}
@@ -425,12 +436,14 @@ html.bh-reduce .bh-console-art img{transform:none;transition:none}
 .bh-console-status[data-status="cancelled"],.bh-console-status[data-status="expired"],.bh-console-status[data-status="refunded"]{color:#b4b9c2;background:#1b1e23;border-color:#484e57}
 .bh-console-community{padding:25px 22px;min-height:420px}
 .bh-console-community>.bh-console-section-title{margin-bottom:28px}
-.bh-console-guild+.bh-console-guild{border-top:1px solid #363a42;margin-top:24px;padding-top:24px}
+.bh-console-guild{padding:18px;border:1px solid #32363d;border-radius:10px;background:#101114}
+.bh-console-guild+.bh-console-guild{margin-top:16px}
+.bh-console-guild h3{font-size:19px}
 .bh-console-guild-heading{display:flex;align-items:center;gap:14px;min-width:0}
 .bh-console-guild-heading>div{min-width:0}
 .bh-console-guild-tag{display:flex;align-items:center;justify-content:center;flex:none;width:56px;height:60px;border:1px solid #66583d;border-radius:8px;
   color:#e3d8bf;font-weight:750;font-style:italic;font-stretch:115%;font-size:19px;letter-spacing:-.04em;overflow-wrap:anywhere}
-.bh-console-guild-heading p{font-size:11px;color:#a5aab4;line-height:1.5;margin-top:5px}
+.bh-console-guild-heading p{font-size:12px;color:#aeb4bf;line-height:1.5;margin-top:5px}
 .bh-console-guild-description{font-size:13px;color:#a5aab4;margin-top:18px!important;overflow-wrap:anywhere;line-height:1.6}
 .bh-console-text-link{display:inline-flex;align-items:center;gap:7px;color:#dfbe7c!important;font-size:14px;text-decoration:none;border-bottom:1px solid #6d5b37;padding-bottom:2px;margin-top:18px}
 .bh-console-text-link .bh-console-icon{width:15px;height:15px}
@@ -456,7 +469,7 @@ body:has(.bh-console) .bh-brand{font-size:19px}
   .bh-console-rail{top:64px;height:auto;min-height:0;padding:0;border-right:0;border-bottom:1px solid #303236;z-index:20}
   .bh-console-rail-brand,.bh-console-rail-back{display:none}
   .bh-console-rail-links{flex-direction:row;gap:0;justify-content:space-around}
-  .bh-console-rail-links a{flex:1;padding:12px 5px 10px;font-size:10px;gap:4px}
+  .bh-console-rail-links a{flex:1;padding:12px 5px 10px;font-size:11px;gap:4px}
   .bh-console-rail-links .bh-console-icon{width:20px;height:20px}
   .bh-console-rail-links a[aria-current]::before{left:24%;right:24%;top:auto;bottom:0;width:auto;height:2px}
   .bh-console-frame{padding:24px 16px 32px}
@@ -485,7 +498,7 @@ body:has(.bh-console) .bh-brand{font-size:19px}
   .bh-console-profiles{padding:22px 18px}
   .bh-console h2{font-size:20px}
   .bh-console-profile-info{grid-template-columns:38px minmax(0,1fr);gap:10px;padding:20px 45px 20px 0}
-  .bh-console-platform{grid-column:2;font-size:10px;margin-top:-7px}
+  .bh-console-platform{grid-column:2;font-size:12px;margin-top:-7px}
   .bh-console-game-tag{font-size:18px;grid-row:1/3;align-self:center}
   .bh-console-profile-info h3{font-size:15px}
   .bh-console-profile-info p{font-size:12px}

@@ -172,7 +172,9 @@ test("os formulários preservam criação, edição e remoção com o CSRF da co
   assert.match(edit,/<option value="pc" selected>/);
   assert.match(edit,/<option value="BR" selected>/);
   assert.doesNotMatch(create,/<option value="valorant"/,"não oferece duplicar um perfil existente");
-  assert.match(html,/<summary[^>]*>Editar<\/summary>/);
+  const editPanel=classElement(html,'bh-console-edit',"o perfil tem um painel de edição");
+  assert.match(editPanel,/<summary\b[^>]*aria-label="Editar perfil de VALORANT"[^>]*>Editar<\/summary>/,
+    "o nome acessível da edição identifica o jogo do perfil");
   assert.match(remove,/>Remover perfil<\/button>/);
   const created=await submitRendered(create,member,{game:"fate-trigger",nickname:"Henrique FT",platform:"pc",region:"BR"});
   assert.equal(created.status,302);
