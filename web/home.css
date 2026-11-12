@@ -33,6 +33,26 @@
 @media (min-width:960px){
   .bh-home > .bh-section > .bh-wrap{margin-left:0;margin-right:auto;max-width:min(62rem,74%)}
 }
+/* Botões da home no mesmo acabamento das outras telas. */
+.bh-home .bh-btn{border-radius:6px}
+
+/* "Quem somos": cartões limpos (reusa .bh-pg-block do pages.css), sem números. */
+.bh-home-grid{display:grid;gap:var(--bh-space-5);margin-top:var(--bh-space-6);
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+
+/* Comunidade: integrantes como linhas-cartão discretas. */
+.bh-home-members{display:grid;gap:var(--bh-space-4);margin-top:var(--bh-space-5);
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+.bh-home-member{display:flex;align-items:center;gap:.8rem;padding:.9rem 1rem;text-decoration:none;
+  border:1px solid var(--bh-line);border-radius:var(--bh-radius-md);background:var(--bh-surface-1);
+  transition:border-color var(--bh-fast) var(--bh-ease-out)}
+.bh-home-member:hover{border-color:var(--bh-line-strong)}
+.bh-home-member img{width:2.5rem;height:2.5rem;border-radius:50%;object-fit:cover;flex:none;
+  border:1px solid var(--bh-line-strong);background:var(--bh-surface-2)}
+.bh-home-member-body{min-width:0}
+.bh-home-member-role{display:block;color:var(--bh-steel);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+.bh-home-member-name{display:block;margin-top:.15rem;color:#fff;font-weight:600;overflow-wrap:anywhere}
+
 /* No celular o orbe ancora mais discreto atrás; o texto continua legível pelo véu. */
 @media (max-width:720px){
   .bh-home-scrim{background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,.72) 60%,#000 100%)}

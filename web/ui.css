@@ -90,14 +90,15 @@ body.bh{
 .bh-btn{
   --btn-bg:var(--bh-white);--btn-fg:var(--bh-void);--btn-line:transparent;
   display:inline-flex;align-items:center;justify-content:center;gap:var(--bh-space-2);
-  min-height:2.75rem;padding:0 var(--bh-space-5);border:1px solid var(--btn-line);border-radius:var(--bh-radius-pill);
+  min-height:2.75rem;padding:0 var(--bh-space-5);border:1px solid var(--btn-line);border-radius:6px;
   background:var(--btn-bg);color:var(--btn-fg);
   font:inherit;font-stretch:var(--bh-label-stretch);font-weight:650;font-size:var(--bh-text-sm);line-height:1;text-decoration:none;white-space:nowrap;
   cursor:pointer;transition:transform var(--bh-fast) var(--bh-ease-out),background-color var(--bh-fast) linear,border-color var(--bh-fast) linear,opacity var(--bh-fast) linear}
 .bh-btn:hover{--btn-bg:var(--bh-silver)}
 .bh-btn:active{transform:scale(.97)}
-.bh-btn[data-variant="gold"]{--btn-bg:var(--bh-gold);--btn-fg:var(--bh-on-gold)}
-.bh-btn[data-variant="gold"]:hover{--btn-bg:#e6c988}
+/* "gold" agora é branco sólido (o padrão): a ação primária do novo visual. */
+.bh-btn[data-variant="gold"]{--btn-bg:var(--bh-white);--btn-fg:var(--bh-void)}
+.bh-btn[data-variant="gold"]:hover{--btn-bg:var(--bh-silver)}
 .bh-btn[data-variant="ghost"]{--btn-bg:transparent;--btn-fg:var(--bh-white);--btn-line:var(--bh-line-strong)}
 .bh-btn[data-variant="ghost"]:hover{--btn-bg:var(--bh-glass-fill-strong);--btn-line:var(--bh-silver)}
 .bh-btn[data-variant="danger"]{--btn-bg:transparent;--btn-fg:var(--bh-danger);--btn-line:var(--bh-danger)}
@@ -110,28 +111,14 @@ body.bh{
 @keyframes bh-spin{to{transform:rotate(1turn)}}
 
 /* ---- vidro (assinatura: cantos chanfrados + borda de luz) --------------- */
+/* Antes um "cartão de vidro" prata com chanfro; agora um bloco limpo de fio,
+   no padrão preto-e-luz (reaproveitado por todas as telas que ainda usam glassCard). */
 .bh-glass{
-  --cut:var(--bh-cut);
   position:relative;padding:var(--bh-space-6);
-  background:var(--bh-glass-fill);backdrop-filter:blur(var(--bh-glass-blur)) saturate(120%);-webkit-backdrop-filter:blur(var(--bh-glass-blur)) saturate(120%);
-  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));
+  background:var(--bh-surface-1);border:1px solid var(--bh-line);border-radius:var(--bh-radius-md);
 }
-/* Borda de 1px que acompanha o chanfro: gradiente mascarado até sobrar só o contorno. */
-.bh-glass::before{
-  content:"";position:absolute;inset:0;padding:1px;pointer-events:none;
-  background:var(--bh-glass-edge);
-  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
-}
-/* O chanfro corta a máscara retangular; duas linhas fecham o contorno nos cantos. */
-.bh-glass::after{
-  content:"";position:absolute;inset:0;pointer-events:none;
-  background:
-    linear-gradient(to bottom right,transparent calc(50% - .6px),rgba(255,255,255,.5) 50%,transparent calc(50% + .6px)) top left/var(--cut) var(--cut) no-repeat,
-    linear-gradient(to bottom right,transparent calc(50% - .6px),rgba(255,255,255,.3) 50%,transparent calc(50% + .6px)) bottom right/var(--cut) var(--cut) no-repeat;
-}
-.bh-glass[data-tone="solid"]{background:var(--bh-surface-2);backdrop-filter:none;-webkit-backdrop-filter:none}
+.bh-glass::before,.bh-glass::after{content:none}
+.bh-glass[data-tone="solid"]{background:var(--bh-surface-2)}
 .bh-glass > *{position:relative}
 
 /* ---- cartões de conteúdo ------------------------------------------------ */

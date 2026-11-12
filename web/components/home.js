@@ -5,7 +5,8 @@
  * O buraco negro 3D é uma CENA FIXA que cobre a página inteira (data-bh-dock):
  * no topo aparece grande e centralizado atrás do "Boas-Vindas"; ao rolar, ancora
  * no canto direito mostrando ~metade e fica girando ali enquanto a pessoa lê o
- * resto. Visual específico em web/home.css.
+ * resto. Conteúdo no padrão preto-e-luz (web/home.css + web/pages.css): sem
+ * dourado, sem cartões de vidro, sem rótulos "01/02/03".
  */
 const c=require("./index");
 const {GAMES}=require("../../src/games");
@@ -19,66 +20,58 @@ function gameStats(id){
     open:events.filter(e=>e.status==="open").length};
 }
 
-// Banner de membros: nomes reais em destaque ou um estado vazio honesto.
 function membersBanner(){
   const members=community.featuredBhlMembers();
   if(!members.length){
-    return c.emptyState({title:"Os nomes por trás do VOID",
-      text:"Em breve, os integrantes da guilda BLACK HOLE aparecem aqui. Por enquanto, conheça as guildas da comunidade.",
-      action:c.button({label:"Explorar guildas",variant:"ghost",href:"/guildas"})});
+    return `<div class="bh-pg-empty"><strong>Os nomes por trás do VOID</strong>
+      <p>Em breve, os integrantes da guilda BLACK HOLE aparecem aqui. Por enquanto, <a href="/guildas">conheça as guildas da comunidade</a>.</p></div>`;
   }
-  const cards=members.map(u=>`<a class="bh-card bh-member-card" href="/perfil/${h(u.discord_id)}">
-    <img class="bh-member-avatar" loading="lazy" src="${h(community.avatarUrl(u))}" alt="Foto de ${h(u.display_name)}" referrerpolicy="no-referrer">
-    <span class="bh-label">${u.role==="owner"?"Liderança":"Integrante"}</span>
-    <h4>${h(u.game_name||u.display_name)}</h4></a>`).join("");
-  return `<div class="bh-grid" data-reveal-group>${cards}</div>`;
+  return `<div class="bh-home-members" data-reveal-group>${members.map(u=>`<a class="bh-home-member" href="/perfil/${h(u.discord_id)}">
+    <img loading="lazy" src="${h(community.avatarUrl(u))}" alt="Foto de ${h(u.display_name)}" referrerpolicy="no-referrer">
+    <span class="bh-home-member-body"><span class="bh-home-member-role">${u.role==="owner"?"Liderança":"Integrante"}</span>
+      <span class="bh-home-member-name">${h(u.game_name||u.display_name)}</span></span></a>`).join("")}</div>`;
 }
 
-function statRow(items){
-  return `<div class="bh-stats" data-reveal-group>${items.map(([value,label])=>
-    `<div class="bh-stat"><b class="bh-num">${h(value)}</b><span>${h(label)}</span></div>`).join("")}</div>`;
+function card(title,text){
+  return `<div class="bh-pg-block"><h3>${h(title)}</h3><p>${h(text)}</p></div>`;
 }
+function sectionHead(title){return `<div class="bh-pg-section-head"><h2>${h(title)}</h2></div>`;}
 
 function home({preview=false}={}){
   const published=store.tournaments().filter(t=>t.status!=="draft"&&t.status!=="cancelled");
   const openNow=published.filter(t=>t.status==="open").length;
 
-  const heroInner=`<span class="bh-eyebrow">BLACK HOLE ESPORTS · THE VOID</span>
-    <h1>Boas-Vindas<br>ao VOID</h1>
+  const heroInner=`<h1>Boas-Vindas<br>ao VOID</h1>
     <p class="bh-lead">Mais que uma guilda: um universo para quem compete, cria e evolui nos games. Comunidade, guildas e campeonatos sob uma só identidade.</p>
-    <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",variant:"gold",size:"lg",href:"#sobre"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"#jogos"})}</div>`;
+    <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",size:"lg",href:"#sobre"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"#jogos"})}</div>`;
 
   const sobre=`<section class="bh-section" id="sobre"><div class="bh-wrap">
-    <div class="bh-stack" data-gap="lg" data-reveal>
-      <span class="bh-label">01 — Quem somos</span>
-      <h2>Não é apenas um jogo.</h2>
-      <p class="bh-lead">A BLACK HOLE ESPORTS reúne jogadores competitivos, casuais e criadores de conteúdo sob uma só identidade. Cada pessoa constrói seu perfil, encontra uma guilda e vive campeonatos com sua comunidade.</p>
-    </div>
-    <div class="bh-grid" data-reveal-group>
-      <article class="bh-card" data-reveal><span class="bh-label">01</span><h4>Competitivos</h4><p class="bh-muted">Para quem vive o desafio de competir e evoluir queda após queda.</p></article>
-      <article class="bh-card" data-reveal><span class="bh-label">02</span><h4>Casuais</h4><p class="bh-muted">Para quem joga junto, fortalece conexões e faz parte da história.</p></article>
-      <article class="bh-card" data-reveal><span class="bh-label">03</span><h4>Criadores</h4><p class="bh-muted">Para quem compartilha ideias, conteúdo e dá voz à comunidade.</p></article>
+    <div class="bh-stack" data-reveal><h2>Não é apenas um jogo.</h2>
+      <p class="bh-lead">A BLACK HOLE ESPORTS reúne jogadores competitivos, casuais e criadores de conteúdo sob uma só identidade. Cada pessoa constrói seu perfil, encontra uma guilda e vive campeonatos com sua comunidade.</p></div>
+    <div class="bh-home-grid" data-reveal-group>
+      ${card("Competitivos","Para quem vive o desafio de competir e evoluir queda após queda.")}
+      ${card("Casuais","Para quem joga junto, fortalece conexões e faz parte da história.")}
+      ${card("Criadores","Para quem compartilha ideias, conteúdo e dá voz à comunidade.")}
     </div>
   </div></section>`;
 
   const comunidade=`<section class="bh-section" id="comunidade"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">02 — Nossa comunidade</span>
-      <h2>Pessoas reais. Uma identidade.</h2></div>
+    <div class="bh-stack" data-reveal>${sectionHead("Nossa comunidade")}<h2>Pessoas reais. Uma identidade.</h2></div>
     <div>${membersBanner()}</div>
   </div></section>`;
 
   const ponte=`<section class="bh-section"><div class="bh-wrap">
-    ${c.glassCard(`<div class="bh-stack" data-gap="lg" data-reveal>
-      <span class="bh-label">Um universo · diferentes arenas</span>
-      <h2>Cada guilda. Seu jogo.</h2>
+    <div class="bh-stack" data-reveal><h2>Cada guilda. Seu jogo.</h2>
       <p class="bh-lead">Do competitivo ao casual, os campeonatos e as guildas são organizados por jogo — para que cada comunidade encontre sua arena.</p>
-      ${statRow([[String(published.length),"campeonatos publicados"],[String(openNow),"inscrições abertas agora"],["03","jogos disponíveis"]])}
-    </div>`,{tone:"solid"})}
+      <div class="bh-pg-stats">
+        <div class="bh-pg-stat"><b>${String(published.length).padStart(2,"0")}</b><span>campeonatos publicados</span></div>
+        <div class="bh-pg-stat"><b>${String(openNow).padStart(2,"0")}</b><span>inscrições abertas agora</span></div>
+        <div class="bh-pg-stat"><b>03</b><span>jogos disponíveis</span></div>
+      </div></div>
   </div></section>`;
 
   const jogos=`<section class="bh-section" id="jogos"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">03 — Jogos</span>
-      <h2>Onde você quer competir?</h2>
+    <div class="bh-stack" data-reveal><h2>Onde você quer competir?</h2>
       <p class="bh-lead">Três universos, cada um com seus próprios campeonatos, guildas e equipes.</p></div>
     <div class="bh-grid bh-games-grid" data-reveal-group>
       ${GAMES.map(game=>c.gameCard(game,gameStats(game.id))).join("")}</div>
@@ -92,6 +85,6 @@ function home({preview=false}={}){
       ${sobre}${comunidade}${ponte}${jogos}
     </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
-    body,styles:["home.css"],modules:["motion/blackhole.js"]});
+    body,styles:["home.css","pages.css"],modules:["motion/blackhole.js"]});
 }
 module.exports={home,previewHome:()=>home({preview:true})};

@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Polimento geral — consistência preto-e-luz em todo o site (Claude) (12/11/2026)
+
+- **Home:** conteúdo recriado no padrão novo — sem botão dourado (→ branco), sem cartões de vidro (→ blocos de fio), sem rótulos "01/02/03" nem eyebrow com middot. Membros em cartões-linha discretos; estatísticas em números grandes. Mantém a cena fixa do buraco negro. `web/components/home.js` + `web/home.css` (reusa `pages.css`).
+- **Re-skin global (atinge TODAS as telas de uma vez, sem reescrever cada componente):** no `web/ui.css`, o `glassCard` deixou de ser o "vidro prata com chanfro" e virou um **bloco limpo de fio** (surface + borda + raio); o botão `variant="gold"` agora é **branco sólido** (a ação primária do novo visual); raio dos botões unificado em 6px. Com isso, jogo, torneio, loja/resgatar e painel admin herdam o padrão.
+- 222/222 + check. Conferido no navegador (home e loja), sem erros no console.
+
 ### Cabeçalho refinado (Claude) (12/11/2026)
 
 - O cabeçalho/menu (compartilhado por todas as páginas) foi alinhado ao padrão preto-e-luz, só no CSS (marcação e links inalterados): marca do "horizonte de eventos" **monocromática** (sem dourado), wordmark **"BLACK HOLE ESPORTS"** em maiúsculas espaçadas, nav discreta em cinza que acende no hover, blur/fio mais sutis. `web/ui.css`. 222/222 + check.
