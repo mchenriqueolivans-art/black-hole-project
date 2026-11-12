@@ -619,7 +619,15 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
     conferido no navegador (desktop e celular); APROVADO pelo dono.
     Passo 3 (curva de scroll do login: a camera mergulha, o disco acelera, o
     anel brilha) FEITO 12/11/2026, 178/178, conferido no navegador; aguardando
-    o dono aprovar a SENSACAO para o Passo 4.
+    o dono aprovar a SENSACAO para o Passo 4 (registro historico).
+    Passo 4 (tela de entrada ligada ao OAuth por /entrar/discord) FEITO
+    localmente 11/11/2026 por Codex, retomando as alteracoes de Claude.
+    182/182 + check; revisao independente sem achados no escopo. Conferido
+    no navegador com SQLite temporario e credenciais ficticias (desktop,
+    celular, teclado, opt-out e botao -> Discord). OAuth real nao executado.
+    Callback, begin e afterLogin preservados; destino admin e next seguros.
+    Aguardando revisao do dono antes do Passo 5; nada publicado.
+    Polimento pendente: sobra horizontal no celular e teste dedicado sem WebGL.
 [ ] Coreografia do texto do heroi na home — ENGAVETADA em 12/11/2026 (nao
     commitada; guardada em "git stash": hero-choreography). Motivo, MEDIDO no
     navegador: no palco fixo o texto NAO esta visivel no topo — o bloco de

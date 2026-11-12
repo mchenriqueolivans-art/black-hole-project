@@ -1,7 +1,5 @@
 "use strict";
-// Passo 2 do PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md: tela de login (estrutura).
-// Garante: é só preview da organização; o botão leva à rota do OAuth preservando
-// SÓ um ?next= interno; o fluxo real de /entrar NÃO mudou; a home continua igual.
+// Passo 4: tela pública antes do OAuth; o botão preserva o retorno seguro.
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -39,18 +37,18 @@ test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,f
 test("só caminho interno passa no ?next= da tela de login",()=>{
   assert.equal(safeNext("/loja"),"/loja");
   assert.equal(safeNext("/torneio/3?aba=times"),"/torneio/3?aba=times");
-  for(const bad of ["https://evil.example","//evil.example","javascript:alert(1)","/com espaço","",null,undefined,"loja"])
+  for(const bad of ["https://evil.example","//evil.example","javascript:alert(1)","/com espaço","",null,undefined,"loja","/\\evil.example","/..//evil.example","/entrar/discord?next=/loja","/api/me","/"+"a".repeat(300)])
     assert.equal(safeNext(bad),null,String(bad));
-  assert.equal(loginUrl("/loja"),"/entrar?next=%2Floja");
-  assert.equal(loginUrl("https://evil.example"),"/entrar");
-  assert.equal(loginUrl(null),"/entrar");
+  assert.equal(loginUrl("/loja"),"/entrar/discord?next=%2Floja");
+  assert.equal(loginUrl("https://evil.example"),"/entrar/discord");
+  assert.equal(loginUrl(null),"/entrar/discord");
 });
 
 test("a tela tem o palco no modo login, texto já sobre o buraco negro e o botão Continuar com Discord",()=>{
   const html=loginScreen({next:"/loja"});
   assert.match(html,/data-blackhole data-bh-mode="login"/,"cena no modo login");
   assert.match(html,/data-bh-stage data-bh-overlay/,"palco fixo com o texto já sobre o buraco negro");
-  assert.match(html,/href="\/entrar\?next=%2Floja"[^>]*>Continuar com Discord</,"botão leva ao OAuth preservando o next");
+  assert.match(html,/href="\/entrar\/discord\?next=%2Floja"[^>]*>Continuar com Discord</,"botão leva ao OAuth preservando o next");
   assert.match(html,/type="module"[^>]*blackhole/,"carrega a cena 3D");
   assert.match(html,/Entrar<br>no VOID/);
   assert.doesNotMatch(html,/<script>|<script[^>]*>[^<]|\sstyle="/,"CSP: nada inline");
@@ -65,15 +63,39 @@ test("/admin/preview/login é só da organização e mostra a tarja de preview",
   const html=await page.text();
   assert.match(html,/ainda não publicada/,"tarja de pré-visualização");
   assert.match(html,/data-bh-mode="login"/);
-  assert.match(html,/href="\/entrar\?next=%2Floja"/,"next interno preservado");
+  assert.match(html,/href="\/entrar\/discord\?next=%2Floja"/,"next interno preservado");
   const evil=await (await get("/admin/preview/login?next=https://evil.example",sOrg)).text();
-  assert.match(evil,/href="\/entrar"[^>]*>Continuar com Discord</,"next externo é descartado");
+  assert.match(evil,/href="\/entrar\/discord"[^>]*>Continuar com Discord</,"next externo é descartado");
 });
 
-test("o fluxo real de /entrar NÃO mudou (ainda vai direto ao Discord) e a home continua igual",async()=>{
-  const entrar=await get("/entrar");
-  assert.equal(entrar.status,302);
-  assert.match(entrar.headers.get("location")||"",/^https:\/\/discord\.com\/oauth2\/authorize\?/);
+test("rotas de entrada mostram a tela sem iniciar OAuth e o botão leva ao Discord",async()=>{
+  const before=store.row("SELECT COUNT(*) n FROM oauth_login_states").n;
+  for(const route of ["/entrar","/login","/cadastrar","/admin/login"]){
+    const entrar=await get(route+"?next="+encodeURIComponent("/guildas?game=valorant"));
+    assert.equal(entrar.status,200,route);
+    assert.match(entrar.headers.get("content-type"),/text\/html/);
+    assert.equal(entrar.headers.get("location"),null);
+    assert.equal(entrar.headers.get("set-cookie"),null,"a tela não emite state");
+    const html=await entrar.text();
+    assert.match(html,/data-bh-mode="login"/);
+    const target=/href="([^"]+)"[^>]*>Continuar com Discord</.exec(html)?.[1]?.replaceAll("&amp;","&");
+    assert.ok(target,route+" tem botão");
+    const button=new URL(target,base);
+    assert.equal(button.pathname,"/entrar/discord");
+    assert.equal(button.searchParams.get("next"),"/guildas?game=valorant");
+    assert.equal(button.searchParams.get("destination"),route==="/admin/login"?"admin":null);
+  }
+  assert.equal(store.row("SELECT COUNT(*) n FROM oauth_login_states").n,before,"só abrir a tela não cria state");
+  const oauth=await get("/entrar/discord?next=%2Floja");
+  assert.equal(oauth.status,302);
+  const discord=new URL(oauth.headers.get("location"));
+  assert.equal(discord.origin,"https://discord.com");
+  assert.equal(discord.pathname,"/oauth2/authorize");
+  assert.equal(discord.searchParams.get("scope"),"identify guilds");
+  assert.match(oauth.headers.get("set-cookie"),/winnerscup_oauth=[a-f0-9]{64}; Max-Age=300/);
+});
+
+test("a home continua com a mesma cena após ligar o login",async()=>{
   const home=await (await get("/")).text();
   assert.match(home,/<div class="bh-bh" data-blackhole aria-hidden="true"><\/div>/,"home sem data-bh-mode (= modo home)");
   assert.doesNotMatch(home,/data-bh-overlay/,"home sem overlay");

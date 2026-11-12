@@ -44,7 +44,7 @@ function jsonObject(raw){
 }
 
 // Caminhos que iniciam/encerram sessão: voltar para eles após o login criaria um laço.
-const NO_RETURN=["/entrar","/login","/cadastrar","/sair","/admin/login","/admin/callback","/admin/logout","/recuperar-conta"];
+const NO_RETURN=["/entrar","/entrar/discord","/login","/cadastrar","/sair","/admin/login","/admin/callback","/admin/logout","/recuperar-conta"];
 /**
  * Destino de retorno após o login. Só aceita caminho INTERNO do próprio site;
  * qualquer coisa que possa levar a outro domínio vira null (sem open redirect).

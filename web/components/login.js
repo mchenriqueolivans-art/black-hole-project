@@ -1,34 +1,33 @@
 "use strict";
 /*
- * Tela de LOGIN — Passo 2 do PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md.
+ * Tela de LOGIN — PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md (Passos 2 a 4).
  *
- * Hoje o login é só o OAuth do Discord: /entrar redireciona na hora para o
- * Discord (src/account-http.js, begin()). Esta tela é a CAMADA VISUAL que vai
- * na frente: o buraco negro no modo "login" + o botão "Continuar com Discord",
- * que aponta para a rota que dispara o OAuth preservando o ?next= (só caminho
- * interno). NÃO muda nada do fluxo de segurança (state cookie, callback,
- * afterLogin).
- *
- * Por enquanto é servida só no preview /admin/preview/login (organização).
- * O Passo 4 liga esta tela no fluxo real de /entrar.
+ * O login continua sendo só o OAuth do Discord. Esta tela é a CAMADA VISUAL na
+ * frente dele: GET /entrar (e /login, /cadastrar) mostra a tela com o buraco
+ * negro no modo "login"; o botão "Continuar com Discord" aponta para
+ * /entrar/discord, que é quem dispara o OAuth (src/account-http.js, begin()),
+ * levando o mesmo ?next= (só caminho interno). NADA do fluxo de segurança
+ * muda: state cookie, callback, afterLogin e a validação do next são os mesmos.
  */
 const c=require("./index");
+const {safeReturnPath}=require("../../src/validate");
 
 // Só caminho interno: começa com "/" (e não com "//"), sem espaço/controle.
 // Qualquer outra coisa é ignorada — nunca mandamos a pessoa para fora do site.
 function safeNext(next){
-  const s=String(next||"");
-  return /^\/(?!\/)[\x21-\x7e]{0,500}$/.test(s)?s:null;
+  return safeReturnPath(next);
 }
-// Rota que inicia o OAuth hoje (/entrar). O Passo 4 pode trocar por uma rota
-// dedicada; o ?next= continua sendo a única informação levada adiante.
-function loginUrl(next){
+// Rota que inicia o OAuth (o servidor valida o next de novo, com a regra dele).
+function loginUrl(next,destination="account"){
   const n=safeNext(next);
-  return n?"/entrar?next="+encodeURIComponent(n):"/entrar";
+  const params=new URLSearchParams();
+  if(n)params.set("next",n);
+  if(destination==="admin")params.set("destination","admin");
+  return "/entrar/discord"+(params.size?"?"+params:"");
 }
 
-function loginScreen({next=null,preview=false}={}){
-  const target=loginUrl(next);
+function loginScreen({next=null,destination="account",preview=false}={}){
+  const target=loginUrl(next,destination);
   const hero=c.blackHoleHero(`<span class="bh-eyebrow">BLACK HOLE ESPORTS · THE VOID</span>
     <h1>Entrar<br>no VOID</h1>
     <p class="bh-lead">Sua conta é a do Discord. Entre uma vez e o site reconhece você: perfil por jogo, guildas e campeonatos — sem senha para guardar.</p>

@@ -16,6 +16,7 @@ const newAccount=require("../web/components/account");
 const newGuilds=require("../web/components/guilds");
 const newProfile=require("../web/components/profile");
 const newShop=require("../web/components/shop");
+const {loginScreen}=require("../web/components/login");
 const licensing=require("./licensing");
 const API="https://discord.com/api/v10";
 const SESSION_COOKIE="winnerscup_session",STATE_COOKIE="winnerscup_oauth";
@@ -112,10 +113,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   async function handle(req,res,u) {
     const path=u.pathname;
     const method=req.method;
-    if(method==="GET"&&["/entrar","/login","/cadastrar","/admin/login"].includes(path)) {
+    if(method==="GET"&&["/entrar","/login","/cadastrar","/admin/login","/entrar/discord"].includes(path)) {
       const returnTo=safeReturnPath(u.searchParams.get("next"));
-      if(path!=="/admin/login"&&getSession(req))return redirect(res,returnTo||"/"),true;
-      await begin(res,path==="/admin/login"?"admin":"account",returnTo);
+      // Levar o destino administrativo até begin() não concede permissão:
+      // callback e afterLogin continuam verificando a identidade no Discord.
+      const destination=path==="/admin/login"||
+        (path==="/entrar/discord"&&u.searchParams.get("destination")==="admin")?"admin":"account";
+      if(destination!=="admin"&&getSession(req))return redirect(res,returnTo||"/"),true;
+      if(path==="/entrar/discord")await begin(res,destination,returnTo);
+      else send(res,200,loginScreen({next:returnTo,destination}));
       return true;
     }
     if(method==="GET"&&path==="/admin/callback"){await callback(req,res,u);return true;}

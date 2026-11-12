@@ -39,9 +39,26 @@ global.fetch=(url,options)=>{
 };
 const get=(url,cookie)=>realFetch(base+url,{redirect:"manual",headers:cookie?{Cookie:cookie}:{}});
 
-/** Inicia o login em `start` e devolve o state emitido para o Discord. */
-async function begin(start){
-  const r=await get(start);
+/** Abre a tela sem iniciar OAuth e segue o botão real renderizado pelo site. */
+async function loginButton(start,cookie){
+  const states=store.row("SELECT COUNT(*) n FROM oauth_login_states").n;
+  const page=await get(start,cookie);
+  assert.equal(page.status,200,start);
+  assert.equal(page.headers.get("location"),null,"a tela não redireciona ao Discord");
+  assert.ok(!page.headers.getSetCookie().some(c=>c.startsWith("winnerscup_oauth=")),"a tela não emite state");
+  assert.equal(store.row("SELECT COUNT(*) n FROM oauth_login_states").n,states,"a tela não cria state no banco");
+  const html=await page.text();
+  const href=/<a\b[^>]*href="([^"]+)"[^>]*>Continuar com Discord<\/a>/.exec(html)?.[1];
+  assert.ok(href,"a tela tem o botão do Discord");
+  const target=new URL(href.replace(/&amp;/g,"&"),base);
+  assert.equal(target.origin,base,"o botão continua no próprio site");
+  assert.equal(target.pathname,"/entrar/discord");
+  return target.pathname+target.search;
+}
+/** Inicia pelo botão da tela (ou pelo iniciador direto) e devolve o state. */
+async function begin(start,cookie){
+  const path=new URL(start,base).pathname==="/entrar/discord"?start:await loginButton(start,cookie);
+  const r=await get(path,cookie);
   assert.equal(r.status,302,start);
   const target=new URL(r.headers.get("location"));
   assert.equal(target.origin,"https://discord.com",start);
@@ -76,8 +93,16 @@ test("destino de retorno só aceita caminho interno do site",()=>{
     "/a b","/a\tb","/a\r\nLocation: https://evil.example","",null,undefined,42,{},"/"+"a".repeat(300)])
     assert.equal(safeReturnPath(evil),null,JSON.stringify(evil));
   // Voltar para rotas de login/logout criaria laço; a API não é página.
-  for(const loop of ["/entrar","/login","/cadastrar","/sair","/admin/login","/admin/callback?code=x","/admin/logout","/api/me","/recuperar-conta"])
+  for(const loop of ["/entrar","/login","/cadastrar","/entrar/discord","/entrar/discord?next=/minha-conta","/sair","/admin/login","/admin/callback?code=x","/admin/logout","/api/me","/recuperar-conta"])
     assert.equal(safeReturnPath(loop),null,loop);
+});
+
+test("aliases mostram a tela e preservam next no botão sem iniciar OAuth",async()=>{
+  for(const alias of ["/entrar","/login","/cadastrar","/admin/login"]){
+    const button=new URL(await loginButton(alias+"?next=%2Fguildas%3Fgame%3Dvalorant",null),base);
+    assert.equal(button.searchParams.get("next"),"/guildas?game=valorant",alias);
+    assert.equal(button.searchParams.get("destination"),alias==="/admin/login"?"admin":null,alias);
+  }
 });
 
 test("quem abre uma área de conta sem sessão entra pelo Discord e volta para a mesma página",async()=>{
@@ -103,6 +128,14 @@ test("login nunca redireciona para fora do site",async()=>{
   assert.equal((await finish(state)).headers.get("location"),"/");
 });
 
+test("retorno ao iniciador OAuth é descartado na tela e no acesso direto",async()=>{
+  for(const next of ["/entrar/discord","/entrar/discord?next=/minha-conta"]){
+    const query="?next="+encodeURIComponent(next);
+    assert.equal((await signIn("/entrar"+query)).landed,"/",next);
+    assert.equal((await signIn("/entrar/discord"+query)).landed,"/","iniciador direto: "+next);
+  }
+});
+
 test("jogador comum nunca é devolvido para dentro do painel; organização volta para a tela pedida",async()=>{
   const blocked=await get("/admin/torneio/7");
   assert.equal(blocked.headers.get("location"),"/admin/login?next="+encodeURIComponent("/admin/torneio/7"));
@@ -114,6 +147,9 @@ test("jogador comum nunca é devolvido para dentro do painel; organização volt
   const staff=await signIn(blocked.headers.get("location"),{who:staffId,staff:true});
   assert.equal(staff.landed,"/admin/torneio/7");
   assert.equal((await signIn("/admin/login",{who:staffId,staff:true})).landed,"/admin");
+  assert.equal((await signIn("/admin/login")).landed,"/","indicador admin não concede permissão");
+  assert.equal((await signIn("/admin/login?next=/minha-conta",{who:staffId,staff:true})).landed,"/admin","destino admin preservado com next público");
+  assert.equal((await signIn("/admin/login?next=/minha-conta")).landed,"/minha-conta","membro pode voltar à própria conta");
   assert.equal((await signIn("/entrar",{who:staffId,staff:true})).landed,"/","login comum da organização continua indo para a home");
   assert.equal((await signIn("/entrar?next=/minha-conta",{who:staffId,staff:true})).landed,"/minha-conta");
 });
@@ -161,6 +197,25 @@ test("quem já está logado e abre /entrar vai direto ao destino interno",async(
   assert.equal((await get("/entrar?next=/minha-conta",session.cookie)).headers.get("location"),"/minha-conta");
   assert.equal((await get("/entrar?next=https://evil.example",session.cookie)).headers.get("location"),"/");
   assert.equal((await get("/entrar",session.cookie)).headers.get("location"),"/");
+});
+
+test("iniciador de conta reutiliza sessão sem state e destino admin permite reautenticar",async()=>{
+  const session=await signIn("/entrar");
+  const states=store.row("SELECT COUNT(*) n FROM oauth_login_states").n;
+  for(const [start,want] of [["/entrar/discord?next=/minha-conta","/minha-conta"],
+    ["/entrar/discord?next=https://evil.example","/"],["/entrar/discord?next=%2Fentrar%2Fdiscord","/"],["/entrar/discord","/"]]){
+    const r=await get(start,session.cookie);
+    assert.equal(r.status,302,start);
+    assert.equal(r.headers.get("location"),want,start);
+    assert.ok(!r.headers.getSetCookie().some(c=>c.startsWith("winnerscup_oauth=")),start);
+    assert.equal(store.row("SELECT COUNT(*) n FROM oauth_login_states").n,states,"sessão existente não cria outro state");
+  }
+  const button=new URL(await loginButton("/admin/login",session.cookie),base);
+  assert.equal(button.searchParams.get("destination"),"admin");
+  const reauth=await begin(button.pathname+button.search,session.cookie);
+  assert.match(reauth.state,/^[a-f0-9]{64}$/,"conta logada ainda pode reautenticar no Discord para o painel");
+  assert.match(reauth.setCookie,/winnerscup_oauth=[a-f0-9]{64}/);
+  assert.equal((await finish(reauth.state)).headers.get("location"),"/","reautenticar não promove membro a organização");
 });
 
 test("privilégio de organização na sessão expira sozinho",async()=>{

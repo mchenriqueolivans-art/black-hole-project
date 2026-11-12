@@ -119,23 +119,25 @@ centralizado e, ao rolar, **encolhe e desliza para a direita** dentro de um "pal
 
 ## 4. ESTADO ATUAL — TELA DE LOGIN
 
-- **Não existe uma "tela" de login.** As rotas `GET /entrar`, `/login`, `/cadastrar` e
-  `/admin/login` chamam `begin()` em `src/account-http.js`, que **redireciona na hora** para
-  `https://discord.com/oauth2/authorize?...` (escopo `identify guilds`). O retorno cai em
-  `/admin/callback`.
+- **Passo 4 concluído localmente.** As rotas `GET /entrar`, `/login`, `/cadastrar` e
+  `/admin/login` mostram a tela com buraco negro. O botão **Continuar com Discord** chama
+  `/entrar/discord`, que inicia o mesmo `begin()` em `src/account-http.js` (escopo
+  `identify guilds`, retorno em `/admin/callback`). A tela sozinha não cria state nem cookie OAuth.
+  `/admin/login` transporta `destination=admin`; a permissão continua sendo verificada no callback.
 - É **login contextual**: ao abrir uma área que exige conta (ex.: `/minha-conta`, `/loja`), a pessoa
   é mandada para `/entrar?next=<caminho>` e, depois do Discord, volta para onde queria (`afterLogin`).
 - **Não há senha.** "Entrou com Discord. Nenhuma senha é guardada."
 
 ### O que "melhorar o login" significa aqui
-Criar uma **tela-intro de login** bonita (hoje inexistente) que aparece ANTES do salto para o
-Discord, com o buraco negro interativo e um botão **"Continuar com Discord"**. Ou seja: trocar o
-redirect silencioso por uma página de boas-vindas da marca.
+Uma **tela-intro de login** aparece ANTES do salto para o Discord, com o buraco negro interativo
+e um botão **"Continuar com Discord"**. O redirect silencioso foi substituído por essa página
+para visitantes, inclusive com `next`. Quem já tem sessão comum segue diretamente ao destino;
+a entrada administrativa permite reautenticação.
 
 > ⚠️ **Sem quebrar o OAuth:** o fluxo de segurança (state cookie, callback, `afterLogin`, `next`)
 > continua igual. A tela nova é só uma **camada visual** na frente: o botão "Continuar com Discord"
-> aponta para a rota que dispara `begin()` (preservando o `?next=`). Avaliar com o dono se a
-> intro aparece sempre ou só quando não há `next` (para não atrapalhar quem só quer logar rápido).
+> aponta para a rota que dispara `begin()` (preservando o `?next=`). O retorno usa o mesmo
+> validador no componente e no servidor; o próprio iniciador OAuth não pode ser usado como retorno.
 
 ### 💡 Conceito criativo da tela inicial (ideia do dono — liberdade total)
 Ideia que o dono lançou (e deu carta branca para recriar/ignorar/melhorar): **a pessoa abre o site e
@@ -222,10 +224,14 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
   giro acelerando com relógio próprio, anel de fótons e disco mais brilhantes, estrelas vindo ao
   encontro); travado em `test/blackhole-modes.test.js`; conferido no navegador (~120 fps, sem erros).
   **Aguardando o dono aprovar a sensação na PARADA.**
-- [ ] **Passo 4 — Ligar a tela de login no fluxo real.** Fazer `GET /entrar` (e irmãs) **mostrarem**
+- [x] **Passo 4 — Ligar a tela de login no fluxo real.** Fazer `GET /entrar` (e irmãs) **mostrarem**
   a tela nova em vez do redirect direto, com o botão disparando `begin()`. Preservar
   `state cookie`, `callback`, `afterLogin`, `next`. Testes de OAuth continuam passando.
   **PARADA OBRIGATÓRIA: mexe no caminho de login — aprovar antes.**
+  → **FEITO localmente 11/11/2026 (Codex, retomando o trabalho iniciado por Claude).**
+  Tela → `/entrar/discord` → `begin()`, com retorno seguro e destino administrativo preservados.
+  182/182 testes + check; conferido no navegador em desktop/celular, teclado e redução de animações.
+  **Aguardando revisão do dono antes do Passo 5; nada publicado na homolog ou produção.**
 - [ ] **Passo 5 — Dashboard (moldura com buraco negro).** Em `account.js`, envolver o conteúdo de
   `myAccount` num palco/fundo `data-bh-mode="dashboard"` sem alterar os dados. Testar no preview
   `/admin/preview/conta`. **PARADA: aprovar layout.**
@@ -262,8 +268,8 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
 Estas decisões o dono quis deixar "para seguir depois com os detalhes". Preencher antes/ durante os
 passos correspondentes:
 
-1. **Login:** a tela-intro aparece **sempre** ou só quando a pessoa clica em "Entrar" sem um `next`?
-   (Para não atrasar quem só quer logar.)
+1. **Login (implementado no Passo 4):** visitantes veem a intro também com `next`; sessão comum
+   já existente segue ao destino. A entrada administrativa continua permitindo novo OAuth.
 2. **Login:** texto/subtítulo da tela, e se entra algum selo ("THE VOID"), tagline ou contagem de
    membros reais.
 3. **Dashboard:** o buraco negro vira **orbe fixo no canto** o tempo todo, ou some depois do herói?
@@ -306,3 +312,20 @@ passos correspondentes:
   deriva para a direita (x = e*0.7) e as estrelas vêm ao encontro (z = e*4). O texto segue preso por
   cima. Dashboard continua clonando a home. 178/178. Conferido no navegador local: topo / meio / fim,
   ~120 fps, sem erros no console. **Aguardando o dono aprovar a sensação (PARADA) antes do Passo 4.**
+- 11/11/2026 (data local) — **Passo 4 FEITO (Codex).** Retomadas três alterações parciais deixadas
+  por Claude. Linha de base: 175/178 (expectativas antigas do botão e preview removido).
+  `/entrar`, `/login`, `/cadastrar`, `/admin/login` agora renderizam `loginScreen`; o botão inicia
+  o OAuth por `/entrar/discord`, protegido pelo limitador existente. `destination=admin` preserva
+  o destino/reautenticação da organização, sem conceder privilégios. `begin`, callback e
+  `afterLogin` mantidos; `safeNext` usa `safeReturnPath`, que também bloqueia retorno ao iniciador.
+  Preview administrativo mantido. Helpers de teste seguem o botão real; aliases, state somente
+  após clique, retorno contextual, destinos maliciosos, admin, sessão existente e rate limit cobertos.
+  `npm run verify`: **182/182 + check**, revisão independente sem achados no escopo.
+  Navegador local com SQLite temporário e credenciais fictícias: desktop/celular, rolagem, teclado,
+  opt-out (canvas removido) e botão → URL OAuth do Discord, sem erros de console no login.
+  **Não houve autenticação real com conta Discord.** A simulação de ausência de WebGL pela
+  ferramenta não foi suportada; conferir esse cenário no Passo 7. Observada sobra horizontal
+  de ~84 px no celular (390 px de viewport), mesmo com caixas de conteúdo dentro da tela;
+  registrar para o polimento do Passo 7, sem alterar CSS ou animação neste passo.
+  Prints e logs locais em `_work/codex-login-step4/` (ignorados pelo Git).
+  **PARADA antes do Passo 5 e de qualquer publicação; homolog e produção não alteradas.**

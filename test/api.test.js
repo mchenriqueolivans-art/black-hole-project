@@ -267,11 +267,11 @@ test("limite de escritas é por conta: quem abusa recebe 429, os demais seguem",
 
 test("limite de tentativas de login por IP devolve 429",async()=>{
   for(let i=1;i<=4;i++){
-    const r=await get("/entrar");
+    const r=await get("/entrar/discord");
     assert.equal(r.status,302,"tentativa "+i);
     assert.equal(new URL(r.headers.get("location")).hostname,"discord.com");
   }
-  const blocked=await get("/entrar");
+  const blocked=await get("/entrar/discord");
   assert.equal(blocked.status,429);
   assert.ok(Number(blocked.headers.get("retry-after"))>=1);
 });

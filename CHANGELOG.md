@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Login + Dashboard — Passo 4: tela ligada ao fluxo real (11/11/2026, data local)
+
+- `/entrar`, `/login`, `/cadastrar` e `/admin/login` mostram a tela de login; o botão inicia o mesmo OAuth em `/entrar/discord`. A tela sozinha não emite cookie/state. O destino administrativo via `destination=admin` preserva o retorno e a reautenticação sem conceder permissões.
+- `begin()`, callback e `afterLogin` preservados. Componente e servidor usam `safeReturnPath`; retorno ao próprio iniciador é recusado. Nova rota coberta pelo limite por IP. Preview administrativo mantido.
+- Testes seguem o botão real e cobrem aliases, retorno contextual/externo, state/cookies, sessão existente, organização e rate limit. `npm run verify`: **182/182 + check**. Revisão independente sem achados no escopo.
+- Conferido no navegador local com banco temporário e credenciais fictícias: desktop/celular, rolagem, teclado, opt-out e botão → Discord. Login com conta real e teste dedicado sem WebGL pendentes. Sobra horizontal no celular registrada para o Passo 7. Nada publicado na homolog ou produção.
+
 ### Login + Dashboard — Passo 3: curva de scroll do login (12/11/2026)
 
 - `web/motion/blackhole.js`: o modo `login` ganhou curva própria — ao rolar, a câmera mergulha (z 6.2 → 3.9), o disco e o giro aceleram com um relógio próprio (soma `dt`, sem pulo de fase), o disco intensifica, o anel de fótons brilha mais, leve deriva para a direita e as estrelas vêm ao encontro. O texto da tela segue preso por cima. Dashboard continua clonando a home.

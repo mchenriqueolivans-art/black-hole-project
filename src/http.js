@@ -30,7 +30,7 @@ const requestContext=require("./request-context");
 const {send,json,redirect,errorPage,cookie,cookies,readBody,clientIp}=require("./http-kit");
 
 // Rotas que iniciam ou concluem OAuth (a conclusão faz chamadas ao Discord).
-const LOGIN_PATHS=new Set(["/entrar","/login","/cadastrar","/admin/login","/admin/callback"]);
+const LOGIN_PATHS=new Set(["/entrar","/login","/cadastrar","/entrar/discord","/admin/login","/admin/callback"]);
 
 const loginLimiter=createLimiter({limit:config.rateLoginPerMinute});
 const writeLimiter=createLimiter({limit:config.rateWritePerMinute});

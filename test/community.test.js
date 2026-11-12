@@ -44,7 +44,16 @@ async function boot() {
 }
 async function login(discordId,admin=false,destination="/entrar") {
   identity=discordId;grantAdmin=admin;
-  const before=await realFetch(base+destination,{redirect:"manual"});
+  const page=await realFetch(base+destination,{redirect:"manual"});
+  assert.equal(page.status,200,"login começa pela tela visual");
+  assert.ok(!page.headers.getSetCookie().some(c=>c.startsWith("winnerscup_oauth=")),"a tela não inicia OAuth");
+  const html=await page.text();
+  const href=/<a\b[^>]*href="([^"]+)"[^>]*>Continuar com Discord<\/a>/.exec(html)?.[1];
+  assert.ok(href,"botão de login renderizado");
+  const button=new URL(href.replace(/&amp;/g,"&"),base);
+  assert.equal(button.origin,base);
+  assert.equal(button.pathname,"/entrar/discord");
+  const before=await realFetch(button,{redirect:"manual"});
   assert.equal(before.status,302);
   const u=new URL(before.headers.get("location"));
   assert.equal(u.hostname,"discord.com");
@@ -144,9 +153,10 @@ test("site aberto: visitante ve a home sem botao Entrar no cabecalho e areas de 
   assert.equal(api.status,200,"lista publica de campeonatos fica aberta");
   assert.ok(Array.isArray((await api.json()).tournaments));
   assert.equal((await realFetch(base+"/health")).status,200,"saude continua aberta");
-  const begin=await realFetch(base+"/cadastrar",{redirect:"manual"});
-  assert.equal(begin.status,302);
-  assert.match(begin.headers.get("location"),/^https:\/\/discord\.com\/oauth2\/authorize\?/);
+  const signup=await realFetch(base+"/cadastrar",{redirect:"manual"});
+  assert.equal(signup.status,200);
+  assert.ok(!signup.headers.getSetCookie().some(c=>c.startsWith("winnerscup_oauth=")));
+  assert.match(await signup.text(),/href="\/entrar\/discord"[^>]*>Continuar com Discord</);
   assert.equal((await realFetch(base+"/admin/callback?code=fake",{redirect:"manual"})).status,403,
     "OAuth sem state valido e rejeitado");
 });
