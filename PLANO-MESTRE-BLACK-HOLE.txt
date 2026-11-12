@@ -609,6 +609,13 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
 [ ] Dono avalia que o site ainda esta longe das referencias (fragment.im,
     mbidirectmail.com, videos R1-R3). Seguir refinando as animacoes AOS POUCOS,
     um ajuste por vez, sempre mostrando o resultado para ele aprovar.
+[ ] LOGIN + DASHBOARD com buraco negro INTERATIVO (scroll do mouse). Briefing e
+    passo a passo completos (prontos para Codex/ChatGPT) em:
+    PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md (criado 11/11/2026). Comecar pelo Passo 1.
+[~] Coreografia do texto do heroi na home (sobe e some junto do buraco negro ao
+    rolar). Implementado e testado (170/170), mas AGUARDANDO o dono conferir no
+    navegador/homolog antes de commitar. Arquivos: web/motion/core.js
+    (heroChoreography), web/components/index.js (data-bh-hero-move), web/ui.css.
 
 ================================================================================
 PARTE 7 — COMO CADA SESSAO DEVE TRABALHAR

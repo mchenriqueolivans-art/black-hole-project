@@ -1,0 +1,273 @@
+# PROMPT — LOGIN + DASHBOARD com BURACO NEGRO INTERATIVO (scroll)
+
+> **Para que serve este arquivo:** é o **briefing + prompt + passo a passo** que QUALQUER
+> assistente (Claude, **Codex**, **ChatGPT** ou um humano) deve ler ANTES de mexer nas telas de
+> **login** e **dashboard** do BLACK HOLE ESPORTS. Ele deixa tudo pronto para o trabalho seguir
+> em sessões curtas, um passo por vez, sem quebrar o backend.
+>
+> **Dono:** Henrique · **Projeto:** BLACK HOLE ESPORTS (site + bot Discord) · **Branch:** `redesign/v2`
+> **Idioma de trabalho:** **sempre português.** · **Data deste prompt:** 11/11/2026
+>
+> Leia TAMBÉM, antes de começar: `PLANO-MESTRE-BLACK-HOLE.txt` (regras de ouro e histórico) e
+> `CHANGELOG.md`. Este arquivo NÃO substitui o Plano Mestre — ele é o recorte de LOGIN + DASHBOARD.
+
+---
+
+## 0. COMO O CODEX / CHATGPT DEVE COMEÇAR (copie e cole)
+
+> "Leia `PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md` e `PLANO-MESTRE-BLACK-HOLE.txt` na pasta
+> `WinnersCup-Avancado`. Siga as REGRAS DE OURO. Rode `npm run verify` para ter a linha de base
+> (tem que passar 100%). Trabalhe na branch `redesign/v2`. Faça **um passo pequeno por vez** da
+> seção 7, testando com `npm run verify` e conferindo no navegador. **Pare em cada PARADA e peça
+> aprovação do dono antes de seguir.** NUNCA toque no backend (OAuth, pagamentos, banco, bot).
+> NUNCA publique em produção. Responda em português."
+
+Regra de convivência entre assistentes: **só um mexe no código por vez.** Quem pegar um passo,
+marca `[em andamento]` na seção 7; ao terminar e ser aprovado, marca `[x]`. Se achar algo fora do
+escopo, anota em "Perguntas em aberto" (seção 9) em vez de sair fazendo.
+
+---
+
+## 1. OBJETIVO (o que o dono quer)
+
+1. **Buraco negro interativo de verdade**, guiado pelo **scroll do mouse**: ao rolar a página para
+   baixo, a pessoa **interage** com a cena — o buraco negro reage (encolhe, desliza, gira mais
+   rápido, muda de intensidade) e conduz a narrativa visual. Referências que o dono curte:
+   `https://www.fragment.im/` e `https://www.mbidirectmail.com/` (e os vídeos R1–R3 do Plano Mestre).
+2. Aplicar essa linguagem em **duas telas**:
+   - **Tela de LOGIN** (hoje não existe tela nenhuma — ver seção 4).
+   - **Tela de DASHBOARD** (hoje é a página "Minha conta", `/minha-conta` — ver seção 5).
+3. **Pode recriar as duas telas do zero** se fizer sentido — desde que o backend continue intacto.
+4. Evoluir **aos poucos, um ajuste por vez, sempre mostrando o resultado** para o dono aprovar.
+
+O que já ficou pronto na HOME (serve de referência de qualidade): o buraco negro começa grande e
+centralizado e, ao rolar, **encolhe e desliza para a direita** dentro de um "palco fixo"
+(pinned stage). O objetivo agora é levar essa mesma sensação para login e dashboard.
+
+---
+
+## 2. REGRAS DE OURO (inquebráveis)
+
+1. **NÃO tocar no backend.** OAuth do Discord, rotas de API, banco (`node:sqlite`), bot
+   (`discord.js`), pagamentos e webhook **continuam funcionando exatamente como estão.** Este
+   trabalho é **só frontend/visual** (HTML gerado pelos componentes + CSS + JS de animação).
+2. **Pagamentos ficam DESLIGADOS.** `MP_PAYMENTS_ENABLED` continua `false`. Nada de cobrança real
+   sem autorização escrita do dono.
+3. **Segredos nunca entram no git.** Nada de `.env`, `DISCORD_TOKEN`, Access Token do Mercado Pago,
+   client secret. Não imprimir segredo em log nem em resposta.
+4. **Código do otimizador:** guardar **só o hash** (já é assim em `src/licensing.js`). Não mudar.
+5. **Produção só com autorização explícita do dono + backup do banco antes.** O trabalho padrão vai
+   para o app de **homologação** (preview), nunca para o app principal.
+6. **Animação LIGADA por padrão**, mesmo que o Windows/navegador peça redução. A redução só vale se
+   a PESSOA escolher (classe `html.bh-reduce` via `localStorage`, com botão de opt-out no rodapé).
+   **Nunca** voltar a usar `@media (prefers-reduced-motion)` para desligar animação.
+7. **Sem CDN.** Todas as libs (Three.js, GSAP, ScrollTrigger, Lenis) são **fixas em `web/vendor/`**
+   para respeitar a CSP. Não adicionar `<script src="https://cdn...">`.
+8. **Passos pequenos e testados.** `npm run verify` (testes + `node --check`) tem que passar **antes
+   e depois** de cada passo. Nunca afirmar que algo funciona sem conferir no navegador.
+9. **Acessibilidade:** a cena 3D é decorativa (`aria-hidden`). A tela tem que funcionar e ser
+   legível/navegável por teclado mesmo com a animação desligada ou sem WebGL.
+10. **Responder em português.**
+
+---
+
+## 3. CONTEXTO TÉCNICO (stack e onde as coisas ficam)
+
+- **Runtime:** Node.js + servidor HTTP próprio (sem framework) + `node:sqlite` + `discord.js`.
+- **Hospedagem:** SquareCloud. **Homolog** = `https://blackholecup-homolog.squareweb.app` (app de
+  preview, seguro para testar). **Produção** = app principal (NÃO publicar sem autorização).
+- **Design system** (reaproveite TUDO, não reinvente):
+  - `web/tokens.css` — variáveis de cor/espaço/tipo (ex.: `--bh-void`, `--bh-gold`, `--bh-space-*`).
+    Classe `:root.bh-reduce` zera as durações.
+  - `web/ui.css` — estilos dos componentes, do "palco fixo" (`.bh-void-stage`) e das revelações.
+  - `web/components/index.js` — funções que geram HTML no servidor. As principais:
+    - `page({title, body, description, modules})` — monta a página inteira (head, header, footer,
+      carrega os `modules` JS). **Todo screen novo passa por aqui.**
+    - `blackHoleHero(content, {tall})` — herói com buraco negro. `tall:true` cria o **palco fixo**
+      (`<section class="bh-void-stage" data-bh-stage>` + `[data-blackhole]` sticky + conteúdo).
+    - `button`, `glassCard`, `status`, `codeInput`, `header`, `footer`, etc.
+- **Motor de animação:**
+  - `web/motion/core.js` — script clássico. Liga GSAP + ScrollTrigger + Lenis (scroll suave).
+    Expõe `window.BHMotion = { enabled, reduced, lenis, refresh(), onFrame(fn), setup(scope),
+    heroChoreography(scope) }`. Faz as revelações (`data-reveal`, `data-reveal-group`) e a
+    coreografia do herói no palco fixo (`[data-bh-hero-move]`).
+  - `web/motion/blackhole.js` — módulo ES. Monta a cena Three.js dentro de **todo** elemento
+    `[data-blackhole]`. **É AQUI que mora a interatividade com o scroll.** Resumo do que já faz:
+    - Lê o progresso do scroll: se existir um ancestral `[data-bh-stage]`, mede `0→1` ao longo do
+      palco; senão usa a própria seção.
+    - `state.render(t, scroll, pointer)` recebe o tempo, o progresso do scroll (`0..1`) e o ponteiro
+      do mouse (`-1..1`). Hoje: `e = smoothstep(scroll)`; ao rolar, `group.scale = 1 - e*0.5`
+      (encolhe) e `group.position.x = e*2.3` (desliza p/ direita); a câmera reage de leve ao mouse.
+    - Orçamento de desempenho: limita pixel ratio, cai de qualidade em telas fracas, **para** quando
+      sai da tela (`IntersectionObserver`) ou a aba fica oculta.
+    - Degrada com elegância: sem WebGL ou com `bh-reduce`, mantém o fundo estático de CSS e não faz
+      nada.
+- **Libs fixas:** `web/vendor/three.module.min.js`, `web/vendor/gsap.min.js`,
+  `web/vendor/ScrollTrigger.min.js`, `web/vendor/lenis.min.js`.
+- **Testes:** `npm test` (usa `node --test`, arquivos em `test/*.test.js`). `npm run check`
+  (`node --check` em todos os arquivos). `npm run verify` roda os dois. Linha de base atual: **tudo
+  verde**. O comportamento da animação é "travado" no fonte por `test/motion-preference.test.js`
+  (não desligar pelo SO, usar palco fixo, ter botão de opt-out, etc.).
+- **Deploy homolog (como foi feito):** montar uma pasta limpa só com o necessário (`src`, `web`,
+  `package.json`, `package-lock.json`, `squarecloud.app`, `squarecloud.ignore` + launcher) e rodar
+  `squarecloud app commit <APP_ID_HOMOLOG> --restart`. O `APP_ID` do homolog está anotado no
+  histórico do Plano Mestre / na memória do projeto. **Conferir a URL do homolog no navegador depois.**
+
+---
+
+## 4. ESTADO ATUAL — TELA DE LOGIN
+
+- **Não existe uma "tela" de login.** As rotas `GET /entrar`, `/login`, `/cadastrar` e
+  `/admin/login` chamam `begin()` em `src/account-http.js`, que **redireciona na hora** para
+  `https://discord.com/oauth2/authorize?...` (escopo `identify guilds`). O retorno cai em
+  `/admin/callback`.
+- É **login contextual**: ao abrir uma área que exige conta (ex.: `/minha-conta`, `/loja`), a pessoa
+  é mandada para `/entrar?next=<caminho>` e, depois do Discord, volta para onde queria (`afterLogin`).
+- **Não há senha.** "Entrou com Discord. Nenhuma senha é guardada."
+
+### O que "melhorar o login" significa aqui
+Criar uma **tela-intro de login** bonita (hoje inexistente) que aparece ANTES do salto para o
+Discord, com o buraco negro interativo e um botão **"Continuar com Discord"**. Ou seja: trocar o
+redirect silencioso por uma página de boas-vindas da marca.
+
+> ⚠️ **Sem quebrar o OAuth:** o fluxo de segurança (state cookie, callback, `afterLogin`, `next`)
+> continua igual. A tela nova é só uma **camada visual** na frente: o botão "Continuar com Discord"
+> aponta para a rota que dispara `begin()` (preservando o `?next=`). Avaliar com o dono se a
+> intro aparece sempre ou só quando não há `next` (para não atrapalhar quem só quer logar rápido).
+
+### 💡 Conceito criativo da tela inicial (ideia do dono — liberdade total)
+Ideia que o dono lançou (e deu carta branca para recriar/ignorar/melhorar): **a pessoa abre o site e
+dá de cara com um buraco negro que "solta" as coisas para fora da singularidade** — as palavras de
+boas-vindas, e talvez até os **menus/CTAs**, **emergem do centro** como se fossem expelidos pelo
+buraco negro. Variações para explorar:
+- **Emissão (jato):** título, subtítulo e botões nascem do núcleo e se espalham para a posição final
+  (os menus "saem" do buraco negro).
+- **Reverso (atração):** ao rolar/sair, as palavras e menus são **sugados** de volta para o centro —
+  bom para a transição de saída ou para o momento de "entrar no VOID" (clicar em login).
+- **Híbrido:** emite ao entrar, suga ao rolar para a próxima seção (conecta com o palco fixo da home).
+Tecnicamente dá para fazer com GSAP (timeline a partir do centro, `scale/opacity/translate` dos
+blocos de texto) sincronizada com o `state.render` do buraco negro — tudo respeitando `bh-reduce`
+(sem movimento, o texto aparece normal e legível). Vale testar primeiro como **enriquecimento do
+herói inicial** e, se agradar, reaproveitar na tela de login. **Decidir intensidade com o dono.**
+
+---
+
+## 5. ESTADO ATUAL — TELA DE DASHBOARD (`/minha-conta`)
+
+- Rota: `GET /minha-conta` → `newAccount.myAccount(session)` em `web/components/account.js`.
+  (Há um preview sem login em `/admin/preview/conta` para testar o visual.)
+- Já usa o design system. Seções de cima para baixo:
+  1. **Herói do perfil** (`.bh-profile-hero`): avatar + nome do Discord + "Minha conta".
+  2. **Perfis por jogo** (criar/editar/remover — `POST /perfil/jogo`).
+  3. **Minhas guildas**.
+  4. **Minhas inscrições** em campeonatos.
+- Usa `data-reveal` (revelação ao rolar), mas **não tem buraco negro** nem palco fixo — é uma página
+  comum, estática no fundo.
+
+### O que "melhorar o dashboard" significa aqui
+Transformar em um **painel/cockpit** com o buraco negro como **fundo vivo que reage ao scroll**: ao
+descer pelas seções (perfis → guildas → inscrições), o buraco negro se transforma (vai para um canto
+virando um "orbe de comando", muda intensidade/cor por seção, acelera o giro). O conteúdo
+(dados REAIS da conta) continua o mesmo; muda a **moldura** e a **interatividade**.
+
+---
+
+## 6. A VISÃO DO BURACO NEGRO INTERATIVO (design de interação)
+
+Pense no scroll como a **linha do tempo** de uma cena. `scroll = 0` (topo) → estado "grande e
+centralizado". Conforme desce, a cena responde. Ferramenta já pronta: `state.render(t, scroll,
+pointer)` em `blackhole.js` — basta **parametrizar o comportamento por tela**.
+
+**Sugestão de arquitetura (limpa e testável):** dar um "modo" ao elemento, ex.:
+`<div data-blackhole data-bh-mode="login">` / `data-bh-mode="dashboard"` / `data-bh-mode="home"`.
+No `blackhole.js`, ler `container.dataset.bhMode` e escolher a curva de `render` correspondente.
+Assim cada tela tem sua coreografia sem `if` espalhado e sem quebrar a home.
+
+Ideias de reação ao scroll (a REFINAR com o dono, seção 9):
+- **Login:** cena quase em tela cheia; rolar "puxa" a pessoa para dentro do buraco (câmera aproxima,
+  disco acelera, anel de fótons brilha) e revela o botão "Continuar com Discord". Reage também ao
+  mouse (parallax leve).
+- **Dashboard:** buraco negro começa como fundo amplo; ao rolar para a 1ª seção ele encolhe para um
+  canto (orbe), e a cada seção muda de "humor" (cor do disco/intensidade) para marcar contexto
+  (identidade → comunidade → competição).
+
+**Não negociável na interação:** continua tudo desligável (`bh-reduce`), continua parando fora da
+tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento de pixel ratio).
+
+---
+
+## 7. PLANO PASSO A PASSO (um de cada vez, com PARADA para aprovar)
+
+> Faça **na ordem**. Depois de cada passo: `npm run verify` verde + conferir no navegador +
+> **mostrar ao dono** + esperar "pode seguir". Marque `[x]` aqui e registre no `CHANGELOG.md`.
+
+- [ ] **Passo 1 — Fundação da cena por "modo".** Em `blackhole.js`, ler `data-bh-mode` e extrair a
+  curva de `render` atual para o modo `home` (sem mudar o visual da home). Criar stubs `login` e
+  `dashboard` que, por ora, só clonam o comportamento base. Travar no teste que os três modos
+  existem. **PARADA: aprovar a refatoração (home continua idêntica).**
+- [ ] **Passo 2 — Tela de login (estrutura).** Criar componente `web/components/login.js` com
+  `loginScreen({next})` usando `page()` + um palco de buraco negro (`data-bh-mode="login"`) e o
+  botão "Continuar com Discord" que preserva o `?next=`. Servir em um preview
+  (ex.: `/admin/preview/login`) para testar sem mexer no fluxo real ainda. **PARADA: aprovar layout.**
+- [ ] **Passo 3 — Interação de scroll do login.** Implementar a curva `login` em `blackhole.js`
+  (aproximar/intensificar ao rolar). Ajustar `aos poucos` com o dono. **PARADA: aprovar a sensação.**
+- [ ] **Passo 4 — Ligar a tela de login no fluxo real.** Fazer `GET /entrar` (e irmãs) **mostrarem**
+  a tela nova em vez do redirect direto, com o botão disparando `begin()`. Preservar
+  `state cookie`, `callback`, `afterLogin`, `next`. Testes de OAuth continuam passando.
+  **PARADA OBRIGATÓRIA: mexe no caminho de login — aprovar antes.**
+- [ ] **Passo 5 — Dashboard (moldura com buraco negro).** Em `account.js`, envolver o conteúdo de
+  `myAccount` num palco/fundo `data-bh-mode="dashboard"` sem alterar os dados. Testar no preview
+  `/admin/preview/conta`. **PARADA: aprovar layout.**
+- [ ] **Passo 6 — Interação de scroll do dashboard.** Implementar a curva `dashboard` (orbe no canto,
+  mudança de humor por seção). Refinar com o dono. **PARADA: aprovar a sensação.**
+- [ ] **Passo 7 — Polimento + acessibilidade + desempenho.** Conferir teclado, foco, contraste,
+  fallback sem WebGL, `bh-reduce`, 60fps em PC fraco e no celular. Atualizar
+  `test/motion-preference.test.js` para travar os novos comportamentos.
+- [ ] **Passo 8 — Deploy na homolog + revisão final do dono.** Publicar no app de homologação e
+  conferir na URL. **Produção fica fora** até autorização explícita + backup.
+
+> Cada passo é pequeno de propósito. Se um passo ficar grande, **quebre em sub-passos** e peça
+> aprovação em cada parada.
+
+---
+
+## 8. CRITÉRIOS DE ACEITE (Definition of Done de cada tela)
+
+- Buraco negro **reage ao scroll** de forma clara e fluida (sensação das referências), e de leve ao
+  mouse.
+- A home **não muda** (a refatoração por "modo" não pode regredir a home).
+- Login: existe uma tela de marca com "Continuar com Discord"; o OAuth funciona igual; `?next=` é
+  respeitado; nenhum teste de login quebra.
+- Dashboard: mesmos dados reais da conta, com a moldura/fundo vivo; formulários (perfil por jogo,
+  guildas) continuam funcionando com CSRF.
+- `npm run verify` 100% verde. Conferido no navegador (print para o dono).
+- Funciona com animação desligada (`bh-reduce`) e sem WebGL. 60fps em máquina fraca.
+- Nada de segredo no git. Backend intacto. Nada publicado em produção sem OK.
+
+---
+
+## 9. PERGUNTAS EM ABERTO (DETALHES para o dono definir — seção que vamos preencher juntos)
+
+Estas decisões o dono quis deixar "para seguir depois com os detalhes". Preencher antes/ durante os
+passos correspondentes:
+
+1. **Login:** a tela-intro aparece **sempre** ou só quando a pessoa clica em "Entrar" sem um `next`?
+   (Para não atrasar quem só quer logar.)
+2. **Login:** texto/subtítulo da tela, e se entra algum selo ("THE VOID"), tagline ou contagem de
+   membros reais.
+3. **Dashboard:** o buraco negro vira **orbe fixo no canto** o tempo todo, ou some depois do herói?
+   Qual canto?
+4. **Dashboard:** cada seção muda a **cor do disco** (ex.: dourado → prata → vermelho)? Quais cores?
+5. **Intensidade da interação:** sutil e elegante (estilo fragment.im) ou mais "dramático"?
+6. **Celular:** a mesma interação de scroll ou uma versão simplificada (o 3D pesa mais no touch)?
+7. **Admin dashboard (`/admin`):** entra agora também, ou só "Minha conta" por enquanto?
+8. **Conceito "buraco negro soltando as palavras/menus":** aplicar? Em qual tela (herói inicial da
+   home, login, ou ambos)? **Emissão**, **reverso (atração)** ou **híbrido**? Quão intenso?
+
+---
+
+## 10. REGISTRO DE PROGRESSO (atualizar a cada passo)
+
+- 11/11/2026 — Prompt criado por Claude (Opus). Mapeado: login = OAuth Discord via `begin()` (sem
+  tela visual hoje); dashboard = `myAccount` em `web/components/account.js` (`/minha-conta`), sem
+  buraco negro. Motor reaproveitável: `blackhole.js` + `core.js` + palco fixo. Próximo: Passo 1.
