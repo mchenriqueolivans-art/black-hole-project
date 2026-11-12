@@ -9,7 +9,7 @@ const script=new vm.Script(fs.readFileSync(path.join(__dirname,"../web/ui/login.
 
 // Só as fronteiras do navegador são simuladas: cada evento executa login.js real.
 function login({saved=null,storageBlocked=false}={}){
-  const calls={reloads:0,navigation:[],storage:[]};
+  const calls={reloads:0,navigation:[],storage:[],motionEvents:[]};
   const storage=new Map(saved===null?[]:[["bh-reduce",saved]]);
   function node(text="",attributes={}){
     const attrs=new Map(Object.entries(attributes)),classes=new Set(),events=new Map();
@@ -34,6 +34,7 @@ function login({saved=null,storageBlocked=false}={}){
     };
   }
   const root=node(),html=node(),toggle=node("Reduzir animações",{"aria-pressed":"false"});
+  root.dispatchEvent=event=>calls.motionEvents.push([event.type,event.detail.reduced]);
   const discord=node("",{href:"/entrar/discord?next=%2Floja"});
   const label=node("Continuar com Discord"),status=node();
   const elements={"[data-bh-motion-toggle]":toggle,"[data-login-discord]":discord,
@@ -60,7 +61,8 @@ function login({saved=null,storageBlocked=false}={}){
       storage.delete(key);
     }
   };
-  script.runInContext(vm.createContext({window,location,localStorage,
+  class CustomEvent{constructor(type,options){this.type=type;this.detail=options.detail;}}
+  script.runInContext(vm.createContext({window,location,localStorage,CustomEvent,
     document:{querySelector:selector=>selector===".bh-login-page"?root:null,documentElement:html}}));
   function clickDiscord(overrides={}){
     const event={button:0,defaultPrevented:false,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false,
@@ -107,6 +109,14 @@ test("reduzir movimento continua funcionando com leitura e escrita de storage bl
   assertMotion(view,true);
   assert.doesNotThrow(()=>view.toggle.emit("click"));
   assertMotion(view,false);
+});
+
+test("o controle avisa a cena contínua ao carregar e alternar a preferência",()=>{
+  const view=login({saved:"1"});
+  view.toggle.emit("click");
+  view.toggle.emit("click");
+  assert.deepEqual(view.calls.motionEvents,[["bh:login-motion",true],["bh:login-motion",false],["bh:login-motion",true]]);
+  assert.equal(view.calls.reloads,0,"a cena pode responder sem recarregar o login");
 });
 
 test("clique comum informa conexão e preserva o envio nativo ao OAuth",()=>{

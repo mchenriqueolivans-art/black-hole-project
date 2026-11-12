@@ -68,9 +68,24 @@ test("o login é uma tela independente sem navegação de acesso ao site",()=>{
       "o login não oferece link de acesso ao restante do site: "+link.href);
   }
   assert.equal(oauthLink(html).href,"/entrar/discord?next=%2Floja","botão leva ao OAuth preservando o next");
-  assert.doesNotMatch(html,/data-bh-stage|data-bh-overlay|<script[^>]*\bsrc="[^"]*blackhole\.js/,"login independe do palco de scroll e do módulo WebGL");
+  assert.doesNotMatch(html,/data-bh-stage|data-bh-overlay|<script[^>]*\bsrc="[^"]*blackhole\.js/,"login independe do palco de scroll e do motor da home");
   assert.doesNotMatch(html,/<script>|<script[^>]*>[^<]|\sstyle="|\son(?:click|load)="/,"CSP: nada inline");
   assert.doesNotMatch(html,/ainda não publicada/,"sem tarja fora do preview");
+});
+
+test("a cena contínua é decorativa e usa módulo e textura locais versionados",()=>{
+  const html=loginScreen();
+  const scene=/<div\b(?=[^>]*\bdata-login-scene(?:[\s=>]))[^>]*>/.exec(html)?.[0];
+  assert.ok(scene,"a tela entrega um contêiner próprio para a cena contínua");
+  assert.match(scene,/\baria-hidden="true"/,"a decoração não entra na leitura do acesso");
+  assert.match(scene,/\bdata-scene-texture="\/images\/void-gateway\.png\?v=[a-f0-9]{16}"/,
+    "a textura é servida pela allowlist local e vinculada ao conteúdo");
+  assert.match(html,/<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="\/motion\/login-scene\.js\?v=[a-f0-9]{16}")[^>]*><\/script>/,
+    "a cena é carregada como módulo externo local compatível com a CSP");
+  assert.doesNotMatch(html,/<img\b[^>]*\bsrc="\/images\/void-gateway\.png(?:\?|"|\/)/,
+    "a arte não volta como uma imagem retangular na composição do acesso");
+  assert.doesNotMatch(html,/\bclass="[^"]*\bbh-login-art\b/,
+    "a moldura antiga da imagem foi substituída pela cena");
 });
 
 test("a entrada informa o vínculo com Discord e oferece controle próprio de animação",()=>{

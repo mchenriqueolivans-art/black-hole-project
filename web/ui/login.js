@@ -16,6 +16,7 @@
       toggle.setAttribute("aria-pressed",String(reduced));
       toggle.textContent=reduced?"Ativar animações":"Reduzir animações";
     }
+    root.dispatchEvent?.(new CustomEvent("bh:login-motion",{detail:{reduced}}));
   }
   paintMotion();
   root.classList.add("is-ready");

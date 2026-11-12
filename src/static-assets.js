@@ -28,6 +28,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui.css":CSS,
   "motion/core.js":JS,
   "motion/blackhole.js":JS,
+  "motion/login-scene.js":JS,
   "ui/code-input.js":JS,
   "ui/interactions.js":JS,
   "ui/redeem.js":JS,
