@@ -1,0 +1,109 @@
+/*
+ * BLACK HOLE ESPORTS — tela de ENTRADA (login).
+ *
+ * Porta de entrada do site. Documento isolado: carrega só tokens.css + este
+ * arquivo (não a ui.css inteira), para a composição ficar limpa e sem herança.
+ *
+ * Direção: um material só — preto e luz. Sem painéis, sem prata/dourado na
+ * interface; o calor vem apenas do disco de acreção no 3D. A tipografia é o
+ * elemento: "ENTRE NO VOID" monumental, usando o eixo de LARGURA do Archivo.
+ * Uma única ação (branca, sólida). O buraco negro é o único espetáculo.
+ */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+.bh-auth{
+  min-height:100dvh;background:var(--bh-void);color:var(--bh-white);
+  font-family:var(--bh-font);font-stretch:var(--bh-text-stretch);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  position:relative;overflow-x:hidden;
+}
+.bh-auth :focus-visible{outline:none;box-shadow:0 0 0 2px var(--bh-void),0 0 0 4px var(--bh-white);border-radius:4px}
+
+/* Pular para o conteúdo (acessibilidade), escondido até o foco. */
+.bh-auth-skip{position:absolute;left:-9999px;top:0;z-index:9}
+.bh-auth-skip:focus{left:var(--bh-gutter);top:var(--bh-gutter);background:#fff;color:#000;padding:.6rem .9rem;border-radius:4px}
+
+/* ---- cena 3D (fundo) ---------------------------------------------------- */
+/* Palco de altura exata da janela: a cena fica composta e PARADA no repouso
+   (o progresso de scroll é 0), girando devagar e reagindo ao mouse. */
+.bh-auth-scene{position:fixed;inset:0;height:100dvh;z-index:0;background:#000;overflow:hidden}
+.bh-auth-bh{position:absolute;inset:0}
+.bh-auth .bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* Sem WebGL (ou com animação reduzida): um céu profundo estático, nunca preto chapado. */
+.bh-auth-bh.is-static,.bh-auth-bh .bh-bh-fallback{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(42% 52% at 62% 46%,rgba(214,178,106,.10),transparent 60%),
+    radial-gradient(28% 34% at 61% 46%,rgba(0,0,0,.92),transparent 70%),
+    radial-gradient(130% 120% at 70% 40%,#0a0b10 0%,#000 70%);
+}
+/* Véu: escurece a esquerda para o texto respirar; vinheta inferior no celular. */
+.bh-auth-scrim{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.9) 26%,rgba(0,0,0,.5) 52%,rgba(0,0,0,0) 78%)}
+
+/* ---- marca (canto) ------------------------------------------------------ */
+.bh-auth-top{position:fixed;top:0;left:0;right:0;z-index:3;
+  padding:clamp(1.1rem,3vw,1.9rem) var(--bh-gutter);display:flex;align-items:center}
+.bh-auth-wordmark{font-size:.8rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#fff;font-stretch:112%}
+.bh-auth-wordmark span{margin-left:.5em;font-weight:500;color:var(--bh-steel)}
+
+/* ---- coluna de acesso --------------------------------------------------- */
+.bh-auth-main{position:relative;z-index:2;min-height:100dvh;display:flex;align-items:center;
+  padding:6rem var(--bh-gutter) 5.5rem}
+.bh-auth-col{width:100%;max-width:33rem}
+
+.bh-auth-title{
+  margin:0;font-stretch:125%;font-weight:800;text-transform:uppercase;
+  font-size:clamp(3rem,2rem + 7vw,6.5rem);line-height:.9;letter-spacing:-.02em;color:#fff;
+}
+.bh-auth-lead{margin:1.4rem 0 0;max-width:30rem;color:var(--bh-silver);
+  font-size:clamp(1.05rem,1rem + .5vw,1.3125rem);line-height:1.5;font-weight:420}
+
+/* Ação única: branca, sólida, decidida. */
+.bh-auth-cta{display:inline-flex;align-items:center;gap:.7rem;margin-top:2.2rem;
+  min-height:54px;padding:.9rem 1.5rem;background:#fff;color:#000;
+  font-family:inherit;font-size:1.0625rem;font-weight:650;font-stretch:112%;letter-spacing:.005em;
+  text-decoration:none;border-radius:6px;transition:background var(--bh-fast) var(--bh-ease-out)}
+.bh-auth-cta:hover{background:#e7e9ec}
+.bh-auth-cta-ico{width:1.3rem;height:1.3rem;background:currentColor;flex:none;
+  -webkit-mask:url("/vendor/phosphor/discord-logo.svg") center/contain no-repeat;
+  mask:url("/vendor/phosphor/discord-logo.svg") center/contain no-repeat}
+
+.bh-auth-note{margin:1.1rem 0 0;max-width:34rem;color:var(--bh-steel);font-size:.9rem;line-height:1.55}
+
+.bh-auth-disc{margin-top:1.3rem;max-width:40ch}
+.bh-auth-disc summary{color:var(--bh-silver);font-size:.85rem;cursor:pointer;min-height:40px;
+  display:flex;align-items:center;gap:.4rem;list-style:none;width:max-content}
+.bh-auth-disc summary::-webkit-details-marker{display:none}
+.bh-auth-disc summary::before{content:"";width:.5rem;height:.5rem;border-right:1.5px solid currentColor;
+  border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform var(--bh-fast) var(--bh-ease-out)}
+.bh-auth-disc[open] summary::before{transform:rotate(45deg)}
+.bh-auth-disc summary:hover{color:#fff}
+.bh-auth-disc p{margin:.6rem 0 0;color:var(--bh-steel);font-size:.85rem;line-height:1.6}
+.bh-auth-disc [lang="en"]{color:var(--bh-silver);font-variant:all-small-caps;letter-spacing:.04em}
+
+/* ---- rodapé mínimo ------------------------------------------------------ */
+.bh-auth-foot{position:fixed;bottom:0;left:0;right:0;z-index:3;
+  padding:clamp(1rem,3vw,1.6rem) var(--bh-gutter);display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  color:var(--bh-steel);font-size:.78rem}
+.bh-auth-motion{background:none;border:0;color:var(--bh-steel);font:inherit;font-size:.78rem;
+  cursor:pointer;min-height:40px;padding:.3rem 0;transition:color var(--bh-fast) var(--bh-ease-out)}
+.bh-auth-motion:hover{color:var(--bh-silver)}
+
+/* Tarja de pré-visualização (rota de organização). */
+.bh-auth-preview{position:fixed;top:0;left:0;right:0;z-index:5;text-align:center;
+  padding:.5rem 1rem;background:#fff;color:#000;font-size:.8rem;font-weight:650}
+.bh-auth-preview ~ .bh-auth-top{top:2rem}
+
+/* ---- celular ------------------------------------------------------------ */
+@media (max-width:760px){
+  /* O buraco negro ocupa o topo; o texto desce sobre um véu de baixo para cima. */
+  .bh-auth-scrim{background:
+    linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.15) 26%,rgba(0,0,0,.6) 56%,#000 86%)}
+  .bh-auth-main{align-items:flex-end;padding-bottom:6.5rem}
+  .bh-auth-cta{display:flex;width:100%;justify-content:center}
+  .bh-auth-foot{flex-direction:column;align-items:flex-start;gap:.3rem}
+}
+
+/* Com animação reduzida, nada se move. */
+:root.bh-reduce .bh-auth *{transition:none!important}

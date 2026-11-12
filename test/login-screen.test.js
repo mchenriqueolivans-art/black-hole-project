@@ -1,5 +1,8 @@
 "use strict";
-// Login independente antes do site privado; o botão preserva o retorno seguro.
+// Tela de ENTRADA (login) recriada: porta de entrada do site privado, com a
+// cena 3D real (motion/blackhole.js no modo "login"). O botão preserva o
+// retorno seguro e NADA do fluxo de OAuth muda. Mantém as garantias de
+// segurança/acessibilidade; as asserções de estrutura acompanham o novo visual.
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -57,7 +60,7 @@ test("só caminho interno passa no ?next= da tela de login",()=>{
   assert.equal(loginUrl("/loja","admin"),"/entrar/discord?next=%2Floja&destination=admin");
 });
 
-test("o login é uma tela independente sem navegação de acesso ao site",()=>{
+test("o login é uma tela independente, sem navegação para o resto do site",()=>{
   const html=loginScreen({next:"/loja"});
   assert.match(html,/<body\b[^>]*class="[^"]*\bbh-login-page\b[^"]*"/,"usa a estrutura própria de login");
   assert.match(html,/<main\b[^>]*id="conteudo"/,"conteúdo principal identificável");
@@ -68,24 +71,21 @@ test("o login é uma tela independente sem navegação de acesso ao site",()=>{
       "o login não oferece link de acesso ao restante do site: "+link.href);
   }
   assert.equal(oauthLink(html).href,"/entrar/discord?next=%2Floja","botão leva ao OAuth preservando o next");
-  assert.doesNotMatch(html,/data-bh-stage|data-bh-overlay|<script[^>]*\bsrc="[^"]*blackhole\.js/,"login independe do palco de scroll e do motor da home");
   assert.doesNotMatch(html,/<script>|<script[^>]*>[^<]|\sstyle="|\son(?:click|load)="/,"CSP: nada inline");
   assert.doesNotMatch(html,/ainda não publicada/,"sem tarja fora do preview");
 });
 
-test("a cena contínua é decorativa e usa módulo e textura locais versionados",()=>{
+test("a cena é o buraco negro 3D real (modo login), decorativo e sem arte raster pesada",()=>{
   const html=loginScreen();
-  const scene=/<div\b(?=[^>]*\bdata-login-scene(?:[\s=>]))[^>]*>/.exec(html)?.[0];
-  assert.ok(scene,"a tela entrega um contêiner próprio para a cena contínua");
-  assert.match(scene,/\baria-hidden="true"/,"a decoração não entra na leitura do acesso");
-  assert.match(scene,/\bdata-scene-texture="\/images\/void-gateway\.png\?v=[a-f0-9]{16}"/,
-    "a textura é servida pela allowlist local e vinculada ao conteúdo");
-  assert.match(html,/<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="\/motion\/login-scene\.js\?v=[a-f0-9]{16}")[^>]*><\/script>/,
-    "a cena é carregada como módulo externo local compatível com a CSP");
-  assert.doesNotMatch(html,/<img\b[^>]*\bsrc="\/images\/void-gateway\.png(?:\?|"|\/)/,
-    "a arte não volta como uma imagem retangular na composição do acesso");
-  assert.doesNotMatch(html,/\bclass="[^"]*\bbh-login-art\b/,
-    "a moldura antiga da imagem foi substituída pela cena");
+  const scene=/<div\b(?=[^>]*\bdata-blackhole\b)[^>]*>/.exec(html)?.[0];
+  assert.ok(scene,"a tela monta a cena 3D em um contêiner [data-blackhole]");
+  assert.match(scene,/\bdata-bh-mode="login"/,"a cena usa a coreografia do modo login");
+  assert.match(html,/<div\b[^>]*\bdata-bh-stage\b[^>]*\baria-hidden="true"/,"a cena é decoração, fora da leitura");
+  assert.match(html,/<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="\/motion\/blackhole\.js(?:\?v=[a-f0-9]{16})?")[^>]*><\/script>/,
+    "a cena é carregada como módulo externo local (CSP)");
+  assert.doesNotMatch(html,/void-gateway|void-observatory|bh-login-art|data-scene-texture/,
+    "sem a arte raster pesada nem a moldura de imagem anteriores");
+  assert.doesNotMatch(html,/<img\b/,"a composição não depende de nenhuma imagem retangular");
 });
 
 test("a entrada informa o vínculo com Discord e oferece controle próprio de animação",()=>{
@@ -94,7 +94,7 @@ test("a entrada informa o vínculo com Discord e oferece controle próprio de an
   oauthLink(html);
   assert.match(text,/perfil/i,"informa acesso ao perfil Discord");
   assert.match(text,/servidor(?:es)?/i,"informa acesso à lista de servidores");
-  assert.match(text,/primeira vez|conta (?:é|será) criada/i,"explica o primeiro acesso sem fluxo de senha falso");
+  assert.match(text,/primeira vez|conta (?:é|será) criada|criamos a sua conta/i,"explica o primeiro acesso sem fluxo de senha falso");
   assert.doesNotMatch(html,/<input\b[^>]*\btype="(?:email|password)"/i,"não pede credenciais que o site não autentica");
   assert.match(html,/<button\b(?=[^>]*\btype="button")(?=[^>]*\bdata-bh-motion-toggle)[^>]*>[\s\S]*?\S[\s\S]*?<\/button>/,
     "a tela independente mantém um controle próprio para reduzir movimento");

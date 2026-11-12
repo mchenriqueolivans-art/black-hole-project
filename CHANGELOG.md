@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Redesign do visual (Claude) — tela de LOGIN recriada (12/11/2026)
+
+- O dono considerou o visual anterior (painéis prata/dourado, arte PNG, muito ornamento) amador. Recriação com linguagem madura e minimalista: **um material só — preto e luz**. Sem prata/dourado na interface; o único calor vem do disco do buraco negro 3D real (não mais um PNG).
+- `web/components/login.js` reescrito: documento isolado que carrega só `tokens.css` + o novo `web/auth.css`, a cena `motion/blackhole.js` no modo `login` e um script mínimo de acessibilidade (`web/ui/auth.js`, só o controle de reduzir animações). Tipografia como protagonista — "ENTRE NO VOID" monumental usando o eixo de largura do Archivo; uma única ação branca "Continuar com Discord" (glifo recolorido por máscara CSS, sem CDN).
+- **Nada do fluxo de OAuth mudou:** botão → `/entrar/discord` com `?next=` interno; `begin()`/callback/afterLogin intactos. Hook `data-login-discord` preservado para os testes de integração.
+- O WIP anterior do Codex foi preservado na tag `visual-codex`. `test/login-screen.test.js` atualizado para a nova cena/estrutura; **236/236 + check**. Conferido no navegador (desktop e celular, sem erros no console). Aguardando o dono aprovar a direção antes de recriar o dashboard.
+
 ### Login independente + site privado (12/11/2026)
 
 - O dono rejeitou o login com herói de scroll e confirmou: **“Bloquear todo o site até entrar”**. Esta decisão substitui a abertura pública da Fase 3 e o visual anterior do login. A tela agora é independente, sem menu, marca com link ou caminhos para navegar pelo site; oferece uma única entrada real com Discord.

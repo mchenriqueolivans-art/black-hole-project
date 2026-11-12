@@ -26,6 +26,7 @@ const PUBLIC_FILES=Object.freeze({
   // Design system (Fase 4)
   "tokens.css":CSS,
   "ui.css":CSS,
+  "auth.css":CSS,
   "motion/core.js":JS,
   "motion/blackhole.js":JS,
   "motion/login-scene.js":JS,
@@ -34,6 +35,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/redeem.js":JS,
   "ui/account.js":JS,
   "ui/login.js":JS,
+  "ui/auth.js":JS,
   "login-gateway.css":CSS,
   "images/void-observatory.png":"image/png",
   "images/void-gateway.png":"image/png",
