@@ -117,4 +117,13 @@ function myAccount(session,{preview=false}={}){
   </div>`;
   return c.page({title:"Minha conta",body,modules:["ui/account.js"]});
 }
-module.exports={myAccount};
+function logoutConfirmation(session){
+  const body=`<section class="bh-section"><div class="bh-wrap bh-stack">
+    <h1>Sair da sua conta?</h1><p>Você precisará entrar com Discord novamente para acessar o site.</p>
+    <form class="bh-row" method="post" action="/sair">${csrf(session)}
+      ${c.button({label:"Confirmar saída",variant:"gold",type:"submit"})}
+      ${c.button({label:"Permanecer conectado",variant:"ghost",href:"/minha-conta"})}
+    </form></div></section>`;
+  return c.page({title:"Sair da conta",body,motion:false});
+}
+module.exports={myAccount,logoutConfirmation};

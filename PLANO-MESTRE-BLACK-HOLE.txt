@@ -12,6 +12,13 @@ Legenda de status usada abaixo:
   [ ] pendente    [~] em andamento    [x] concluido    [!] bloqueado
   CONFIRMADO / HISTORICO / PLANEJADO / NAO VERIFICADO / BLOQUEADO
 
+DECISAO ATUAL DO DONO — 12/11/2026:
+  Login anterior com heroi de scroll REJEITADO. Recriar como tela exclusiva
+  de acesso, sem navegacao para o site; dono confirmou expressamente:
+  "Bloquear todo o site ate entrar". Entrega local implementa esse portao
+  e substitui a abertura publica da Fase 3. Dashboard preservado.
+  227/227 + check; nada publicado, sem push ou alteracao de banco real.
+
 ================================================================================
 PARTE 1 — REGRAS DE OURO (valem para TODAS as fases)
 ================================================================================
@@ -72,7 +79,7 @@ PARTE 3 — VISAO DO PRODUTO FINAL
 BLACK HOLE ESPORTS: organizacao/guilda de esports com plataforma propria.
 VOID CUP: marca das competicoes.
 
-Site publico (sem login obrigatorio para ver):
+Site privado (sessao Discord obrigatoria, decisao de 12/11/2026):
   Home institucional -> quem somos -> membros -> comunidade -> recursos
   -> 3 modulos de jogo no final: FATE TRIGGER | VALORANT | SUPERHERO
 Area de cada jogo: info, guildas, campeonatos, ranking, perfis de jogador.
@@ -234,7 +241,9 @@ Pronto quando: todas as rotas antigas continuam respondendo igual.
 --------------------------------------------------------------------------------
 FASE 3 — Autenticacao Discord contextual                        [x] 10/11/2026
 --------------------------------------------------------------------------------
-DECISAO DO DONO (10/11/2026): abrir o site ao publico.
+DECISAO HISTORICA DO DONO (10/11/2026): abrir o site ao publico.
+  SUBSTITUIDA em 12/11/2026: site privado ate entrar com Discord. Ver
+  decisao atual no inicio e registro do login independente abaixo.
   [x] OAuth revisado e coberto por teste: state de uso unico e preso ao
       navegador, cookies HttpOnly+Secure+SameSite=Lax, banco guarda so o
       hash do token, sessao de 14 dias, privilegio de organizacao expira em
@@ -267,9 +276,8 @@ DECISAO DO DONO (10/11/2026): abrir o site ao publico.
   OBSERVACOES:
   - web/login.js (tela de recepcao antiga) nao e mais usada por nenhuma
     rota. Mantida no repositorio; decidir na Fase 6 se sai.
-  - Logout continua sendo GET /sair. Um site externo poderia forcar o
-    logout de alguem (incomodo, sem perda de dados). Trocar por POST com
-    CSRF quando o cabecalho for refeito na Fase 4.
+  - HISTORICO: logout era GET /sair. Corrigido em 12/11/2026: POST com
+    CSRF encerra sessao; GET antigo so apresenta confirmacao, sem mutar.
   - O visual das paginas publicas ainda e o antigo; so o acesso mudou.
 
 --------------------------------------------------------------------------------
@@ -609,9 +617,12 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
 [ ] Dono avalia que o site ainda esta longe das referencias (fragment.im,
     mbidirectmail.com, videos R1-R3). Seguir refinando as animacoes AOS POUCOS,
     um ajuste por vez, sempre mostrando o resultado para ele aprovar.
-[ ] LOGIN + DASHBOARD com buraco negro INTERATIVO (scroll do mouse). Briefing e
-    passo a passo completos (prontos para Codex/ChatGPT) em:
+[ ] LOGIN + DASHBOARD — redesign e polimento (historico abaixo).
+    Briefing e passo a passo completos em:
     PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md (criado 11/11/2026).
+    NOTA ATUAL (12/11): o login deixou o conceito de heroi/scroll abaixo.
+    O portal independente e o portao privado do subpasso 7c prevalecem;
+    registros anteriores preservados como historico. Dashboard mantido.
     Passo 1 (cena por "modo" home/login/dashboard) FEITO 12/11/2026, 174/174,
     conferido no navegador; APROVADO pelo dono.
     Passo 2 (tela de login em preview /admin/preview/login, texto ja sobre o
@@ -677,6 +688,30 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
     Passo 7 global segue aberto: comprovar 60fps em hardware fraco.
     Viewport pequeno nao e teste de dispositivo fisico. Avaliacao visual
     do dono continua futura; homologacao do Passo 8 requer autorizacao.
+    [x] Passo 7c FEITO localmente 12/11/2026: dono rejeitou login anterior
+    e confirmou "Bloquear todo o site ate entrar". Novo portal independente
+    sem header/menu/links de acesso ao site, marca nao linkada e um CTA
+    Discord real. Arte local void-gateway.png gerada com ImageGen,
+    1145x1374 px; quatro icones Phosphor locais, MIT. Orbitas, respiracao,
+    brilho e entrada suave em CSS, sem Three.js/Lenis/palco de scroll.
+    Opt-out instantaneo e persistido; detalhes de permissoes nativos.
+    Portao central protege paginas GET/HEAD e APIs para visitantes:
+    redirect contextual seguro ou 401 JSON. Login/OAuth, assets e endpoints
+    tecnicos preservados; papeis/CSRF/next/admin mantidos. Logout corrigido
+    para POST com CSRF; GET apenas confirma, sem encerrar sessao.
+    227/227 + check; revisoes independentes sem achados. Navegador com
+    SQLite temporario/credenciais ficticias: 390px 375/375, 320px 305/305,
+    CTA ate y498 em altura de 740px; desktops 1366x768 e 1440x1024 sem
+    excesso horizontal ou vertical. Em 1440px, largura 1440/1440 e altura
+    1024/1024. QA visual antes/depois passou; viewport restaurado e previa
+    entregue, captura em _work/login-gateway/desktop-final.png.
+    Rotas /, /guildas?game=valorant e /admin fechadas com retorno correto;
+    helper QA cria sessao fake, Sair por POST volta ao login e Minha conta
+    exige nova entrada. Teclado, details, opt-out persistido/restaurado
+    conferidos. Nao houve OAuth com conta real do dono.
+    Esta entrega substitui a abertura publica da Fase 3 e o visual antigo
+    do login. Passo 7 global continua aberto para hardware fraco.
+    Sem push/deploy ou alteracao do banco real; homolog exige autorizacao.
 [ ] Coreografia do texto do heroi na home — ENGAVETADA em 12/11/2026 (nao
     commitada; guardada em "git stash": hero-choreography). Motivo, MEDIDO no
     navegador: no palco fixo o texto NAO esta visivel no topo — o bloco de

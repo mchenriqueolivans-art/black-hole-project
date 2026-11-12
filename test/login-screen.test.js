@@ -1,5 +1,5 @@
 "use strict";
-// Passo 4: tela pública antes do OAuth; o botão preserva o retorno seguro.
+// Login independente antes do site privado; o botão preserva o retorno seguro.
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -24,6 +24,18 @@ const {loginScreen,safeNext,loginUrl}=require("../web/components/login");
 let server,base,sOrg,sMember;
 const get=(url,who)=>fetch(base+url,{redirect:"manual",headers:who?{Cookie:who.cookie}:{}});
 function signIn(id,name,admin){community.syncDiscordProfile({id,username:name,global_name:name,avatar:null});return {cookie:"winnerscup_session="+community.newSession(id,admin).token};}
+function links(html){
+  return Array.from(html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi),match=>({
+    href:/\bhref="([^"]*)"/i.exec(match[1])?.[1].replaceAll("&amp;","&"),
+    text:match[2].replace(/<[^>]*>/g,"").replace(/\s+/g," ").trim()
+  }));
+}
+function oauthLink(html){
+  const matches=links(html).filter(link=>/^\/entrar\/discord(?:\?|$)/.test(link.href||""));
+  assert.equal(matches.length,1,"uma única ação de entrada inicia o OAuth real");
+  assert.match(matches[0].text,/Continuar com Discord/i,"a ação identifica o provedor");
+  return matches[0];
+}
 
 test.before(async()=>{
   server=createHttp();
@@ -42,17 +54,35 @@ test("só caminho interno passa no ?next= da tela de login",()=>{
   assert.equal(loginUrl("/loja"),"/entrar/discord?next=%2Floja");
   assert.equal(loginUrl("https://evil.example"),"/entrar/discord");
   assert.equal(loginUrl(null),"/entrar/discord");
+  assert.equal(loginUrl("/loja","admin"),"/entrar/discord?next=%2Floja&destination=admin");
 });
 
-test("a tela tem o palco no modo login, texto já sobre o buraco negro e o botão Continuar com Discord",()=>{
+test("o login é uma tela independente sem navegação de acesso ao site",()=>{
   const html=loginScreen({next:"/loja"});
-  assert.match(html,/data-blackhole data-bh-mode="login"/,"cena no modo login");
-  assert.match(html,/data-bh-stage data-bh-overlay/,"palco fixo com o texto já sobre o buraco negro");
-  assert.match(html,/href="\/entrar\/discord\?next=%2Floja"[^>]*>Continuar com Discord</,"botão leva ao OAuth preservando o next");
-  assert.match(html,/type="module"[^>]*blackhole/,"carrega a cena 3D");
-  assert.match(html,/Entrar<br>no VOID/);
-  assert.doesNotMatch(html,/<script>|<script[^>]*>[^<]|\sstyle="/,"CSP: nada inline");
+  assert.match(html,/<body\b[^>]*class="[^"]*\bbh-login-page\b[^"]*"/,"usa a estrutura própria de login");
+  assert.match(html,/<main\b[^>]*id="conteudo"/,"conteúdo principal identificável");
+  assert.equal((html.match(/<h1\b/g)||[]).length,1,"um único título de entrada");
+  assert.doesNotMatch(html,/<nav\b|class="[^"]*\bbh-(?:header|footer|menu)\b/,"não entrega navegação ou rodapé globais");
+  for(const link of links(html)){
+    assert.ok(link.href?.startsWith("#")||/^\/entrar\/discord(?:\?|$)/.test(link.href||""),
+      "o login não oferece link de acesso ao restante do site: "+link.href);
+  }
+  assert.equal(oauthLink(html).href,"/entrar/discord?next=%2Floja","botão leva ao OAuth preservando o next");
+  assert.doesNotMatch(html,/data-bh-stage|data-bh-overlay|<script[^>]*\bsrc="[^"]*blackhole\.js/,"login independe do palco de scroll e do módulo WebGL");
+  assert.doesNotMatch(html,/<script>|<script[^>]*>[^<]|\sstyle="|\son(?:click|load)="/,"CSP: nada inline");
   assert.doesNotMatch(html,/ainda não publicada/,"sem tarja fora do preview");
+});
+
+test("a entrada informa o vínculo com Discord e oferece controle próprio de animação",()=>{
+  const html=loginScreen();
+  const text=html.replace(/<[^>]*>/g," ").replace(/\s+/g," ");
+  oauthLink(html);
+  assert.match(text,/perfil/i,"informa acesso ao perfil Discord");
+  assert.match(text,/servidor(?:es)?/i,"informa acesso à lista de servidores");
+  assert.match(text,/primeira vez|conta (?:é|será) criada/i,"explica o primeiro acesso sem fluxo de senha falso");
+  assert.doesNotMatch(html,/<input\b[^>]*\btype="(?:email|password)"/i,"não pede credenciais que o site não autentica");
+  assert.match(html,/<button\b(?=[^>]*\btype="button")(?=[^>]*\bdata-bh-motion-toggle)[^>]*>[\s\S]*?\S[\s\S]*?<\/button>/,
+    "a tela independente mantém um controle próprio para reduzir movimento");
 });
 
 test("/admin/preview/login é só da organização e mostra a tarja de preview",async()=>{
@@ -62,10 +92,10 @@ test("/admin/preview/login é só da organização e mostra a tarja de preview",
   assert.equal(page.status,200);
   const html=await page.text();
   assert.match(html,/ainda não publicada/,"tarja de pré-visualização");
-  assert.match(html,/data-bh-mode="login"/);
-  assert.match(html,/href="\/entrar\/discord\?next=%2Floja"/,"next interno preservado");
+  assert.match(html,/\bbh-login-page\b/);
+  assert.equal(oauthLink(html).href,"/entrar/discord?next=%2Floja","next interno preservado");
   const evil=await (await get("/admin/preview/login?next=https://evil.example",sOrg)).text();
-  assert.match(evil,/href="\/entrar\/discord"[^>]*>Continuar com Discord</,"next externo é descartado");
+  assert.equal(oauthLink(evil).href,"/entrar/discord","next externo é descartado");
 });
 
 test("rotas de entrada mostram a tela sem iniciar OAuth e o botão leva ao Discord",async()=>{
@@ -77,9 +107,8 @@ test("rotas de entrada mostram a tela sem iniciar OAuth e o botão leva ao Disco
     assert.equal(entrar.headers.get("location"),null);
     assert.equal(entrar.headers.get("set-cookie"),null,"a tela não emite state");
     const html=await entrar.text();
-    assert.match(html,/data-bh-mode="login"/);
-    const target=/href="([^"]+)"[^>]*>Continuar com Discord</.exec(html)?.[1]?.replaceAll("&amp;","&");
-    assert.ok(target,route+" tem botão");
+    assert.match(html,/\bbh-login-page\b/,route+" tem a tela independente");
+    const target=oauthLink(html).href;
     const button=new URL(target,base);
     assert.equal(button.pathname,"/entrar/discord");
     assert.equal(button.searchParams.get("next"),"/guildas?game=valorant");
@@ -95,8 +124,10 @@ test("rotas de entrada mostram a tela sem iniciar OAuth e o botão leva ao Disco
   assert.match(oauth.headers.get("set-cookie"),/winnerscup_oauth=[a-f0-9]{64}; Max-Age=300/);
 });
 
-test("a home continua com a mesma cena após ligar o login",async()=>{
-  const home=await (await get("/")).text();
+test("a home autenticada continua com a mesma cena após recriar o login",async()=>{
+  const response=await get("/",sMember);
+  assert.equal(response.status,200,"membro autenticado acessa a home");
+  const home=await response.text();
   assert.match(home,/<div class="bh-bh" data-blackhole aria-hidden="true"><\/div>/,"home sem data-bh-mode (= modo home)");
   assert.doesNotMatch(home,/data-bh-overlay/,"home sem overlay");
 });

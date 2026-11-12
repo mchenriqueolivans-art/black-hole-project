@@ -10,4 +10,6 @@ Unmodified **regular** SVG assets from the official `@phosphor-icons/core` packa
 
 The following files were copied byte for byte from `package/assets/regular/` in that archive: `house.svg`, `game-controller.svg`, `users-three.svg`, `trophy.svg`, `arrow-left.svg`, `arrow-up-right.svg`, `plus.svg`, and `sign-out.svg`.
 
+Login gateway (12 November 2026) also uses unmodified `discord-logo.svg`, `lock-key.svg`, `arrow-right.svg`, and `shield-check.svg` from the same pinned archive and license.
+
 No paths, colors, or SVG structure were changed. No package dependency was installed. The dashboard displays these local files through image elements; visual coloring is applied by the consuming CSS.

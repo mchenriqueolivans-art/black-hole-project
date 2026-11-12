@@ -2,6 +2,14 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Login independente + site privado (12/11/2026)
+
+- O dono rejeitou o login com herói de scroll e confirmou: **“Bloquear todo o site até entrar”**. Esta decisão substitui a abertura pública da Fase 3 e o visual anterior do login. A tela agora é independente, sem menu, marca com link ou caminhos para navegar pelo site; oferece uma única entrada real com Discord.
+- Novo cartão de acesso preto/dourado, arte local `void-gateway.png` gerada com ImageGen (1145×1374 px) e quatro ícones Phosphor locais, MIT. Órbitas, respiração, brilho e entrada suave usam CSS; o login não carrega Three.js, Lenis nem palco de scroll. A redução de movimento é instantânea e persiste sem recarregar.
+- Portão central no servidor: visitante recebe redirecionamento contextual nas páginas GET/HEAD e `401` JSON nas APIs. Login, início/callback OAuth, assets e endpoints técnicos de saúde/webhook continuam com seus contratos. Sessão, permissões, CSRF, `next` seguro e destino administrativo preservados. Sair agora usa POST com CSRF; GET antigo mostra confirmação sem encerrar a sessão.
+- `npm run verify`: **227/227 + check**. Testes cobrem a tela independente, acesso fechado/contextual, logout e seis comportamentos do script real de login. Revisões independentes sem achados concretos.
+- Navegador com SQLite temporário e credenciais fictícias: 390 px sem excesso horizontal (375/375), 320 px com 305/305 e CTA terminando em 498 px, dentro dos 740 px de altura; desktops 1366×768 e 1440×1024 sem excesso horizontal ou vertical. Rotas `/`, `/guildas?game=valorant` e `/admin` preservam retorno e destino; conta fictícia entra pelo helper QA, sai por POST e volta ao login. Permissões em details, teclado e redução persistida/restaurada conferidos. QA visual antes/depois passou (`design-qa.md`); viewport restaurado e prévia entregue. **Não houve OAuth com conta real do dono.** Sem push/deploy ou alteração de banco real; comprovação de desempenho em hardware fraco permanece pendente.
+
 ### Login — Passo 7b: largura móvel, contraste e fallback (12/11/2026)
 
 - O fundo decorativo do login agora usa `overflow:clip` somente no contêiner da cena sobreposta. O disco de CSS de 120vw deixa de ampliar o documento, preservando o sticky e o foco/texto acima dele. Cabeçalho compacto permite quebra natural da marca e reserva espaço para o menu.

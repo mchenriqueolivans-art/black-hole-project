@@ -46,7 +46,7 @@ test("a rota de protótipo é só da organização; a home pública já usa o vi
   assert.equal(page.status,200);
   assert.match(await page.text(),/ainda não publicada/,"o preview mantém a tarja");
   // Após a troca da Fase 7, a home pública ("/") tem o buraco negro, mas SEM a tarja de preview.
-  const real=await (await get("/")).text();
+  const real=await (await get("/",sMember)).text();
   assert.match(real,/data-blackhole/,"a home publicada agora é a nova");
   assert.doesNotMatch(real,/ainda não publicada/,"sem a tarja de preview na home pública");
 });

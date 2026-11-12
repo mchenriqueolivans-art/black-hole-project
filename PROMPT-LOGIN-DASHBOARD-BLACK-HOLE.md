@@ -15,13 +15,34 @@
 
 ---
 
+## DECISÃO ATUAL — 12/11/2026
+
+O dono rejeitou o login com herói de scroll e pediu uma tela exclusiva de acesso, com animações,
+sem navegação para o site. Ao esclarecer o alcance, confirmou: **“Bloquear todo o site até entrar”**.
+Essa decisão substitui a abertura pública da Fase 3 e a coreografia antiga do login descrita no
+histórico abaixo. O dashboard Terminal VOID permanece como está.
+
+- Login independente em `web/components/login.js`, `web/login-gateway.css` e `web/ui/login.js`:
+  cartão preto/dourado, imagem local do buraco negro, órbitas/respiração/brilho em CSS e uma única
+  ação **Continuar com Discord**. Sem menu, links para o site, Three.js, Lenis ou palco de scroll.
+- O portão central exige sessão nas páginas GET/HEAD e APIs do site, com retorno contextual seguro;
+  APIs respondem `401` JSON. Login/OAuth, assets e endpoints técnicos mantêm os contratos necessários.
+- A alteração de acesso e a correção de logout foram autorizadas neste pedido: POST com CSRF encerra
+  sessão; GET antigo apenas confirma. O protocolo OAuth, callback, `afterLogin`, permissões e validação
+  de `next` foram preservados. Isso não autoriza outras mudanças de backend fora do escopo.
+- Entrega local: **227/227 + check**, revisões sem achados concretos e navegador com dados fictícios.
+  Sem OAuth real do dono, push/deploy ou banco real alterado. Passo 7 de desempenho continua aberto.
+
+---
+
 ## 0. COMO O CODEX / CHATGPT DEVE COMEÇAR (copie e cole)
 
 > "Leia `PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md` e `PLANO-MESTRE-BLACK-HOLE.txt` na pasta
 > `WinnersCup-Avancado`. Siga as REGRAS DE OURO. Rode `npm run verify` para ter a linha de base
 > (tem que passar 100%). Trabalhe na branch `redesign/v2`. Faça **um passo pequeno por vez** da
 > seção 7, testando com `npm run verify` e conferindo no navegador. **Pare em cada PARADA e peça
-> aprovação do dono antes de seguir.** NUNCA toque no backend (OAuth, pagamentos, banco, bot).
+> aprovação do dono antes de seguir.** Preserve o backend; o portão privado e o logout autorizados
+> em 12/11 já estão implementados. Não alterar OAuth, pagamentos, banco ou bot fora do escopo.
 > NUNCA publique em produção. Responda em português."
 
 Regra de convivência entre assistentes: **só um mexe no código por vez.** Quem pegar um passo,
@@ -31,6 +52,9 @@ escopo, anota em "Perguntas em aberto" (seção 9) em vez de sair fazendo.
 ---
 
 ## 1. OBJETIVO (o que o dono quer)
+
+O briefing de scroll abaixo é histórico para o login. A tela atual segue a decisão de 12/11 acima;
+home e dashboard conservam suas direções próprias, sem reaplicar o antigo palco ao login.
 
 1. **Buraco negro interativo de verdade**, guiado pelo **scroll do mouse**: ao rolar a página para
    baixo, a pessoa **interage** com a cena — o buraco negro reage (encolhe, desliza, gira mais
@@ -50,9 +74,9 @@ centralizado e, ao rolar, **encolhe e desliza para a direita** dentro de um "pal
 
 ## 2. REGRAS DE OURO (inquebráveis)
 
-1. **NÃO tocar no backend.** OAuth do Discord, rotas de API, banco (`node:sqlite`), bot
-   (`discord.js`), pagamentos e webhook **continuam funcionando exatamente como estão.** Este
-   trabalho é **só frontend/visual** (HTML gerado pelos componentes + CSS + JS de animação).
+1. **Preservar o backend fora do escopo autorizado.** A decisão de 12/11 acrescentou o portão
+   privado e corrigiu o logout. OAuth do Discord, banco (`node:sqlite`), bot (`discord.js`),
+   pagamentos e webhook mantêm seus contratos. Não ampliar essa autorização para outras mudanças.
 2. **Pagamentos ficam DESLIGADOS.** `MP_PAYMENTS_ENABLED` continua `false`. Nada de cobrança real
    sem autorização escrita do dono.
 3. **Segredos nunca entram no git.** Nada de `.env`, `DISCORD_TOKEN`, Access Token do Mercado Pago,
@@ -61,7 +85,7 @@ centralizado e, ao rolar, **encolhe e desliza para a direita** dentro de um "pal
 5. **Produção só com autorização explícita do dono + backup do banco antes.** O trabalho padrão vai
    para o app de **homologação** (preview), nunca para o app principal.
 6. **Animação LIGADA por padrão**, mesmo que o Windows/navegador peça redução. A redução só vale se
-   a PESSOA escolher (classe `html.bh-reduce` via `localStorage`, com botão de opt-out no rodapé).
+   a PESSOA escolher (classe `html.bh-reduce` via `localStorage`, com controle próprio no login).
    **Nunca** voltar a usar `@media (prefers-reduced-motion)` para desligar animação.
 7. **Sem CDN.** Todas as libs (Three.js, GSAP, ScrollTrigger, Lenis) são **fixas em `web/vendor/`**
    para respeitar a CSP. Não adicionar `<script src="https://cdn...">`.
@@ -119,27 +143,33 @@ centralizado e, ao rolar, **encolhe e desliza para a direita** dentro de um "pal
 
 ## 4. ESTADO ATUAL — TELA DE LOGIN
 
-- **Passo 4 concluído localmente.** As rotas `GET /entrar`, `/login`, `/cadastrar` e
-  `/admin/login` mostram a tela com buraco negro. O botão **Continuar com Discord** chama
+- **Recriação independente concluída localmente em 12/11.** As rotas `GET /entrar`, `/login`,
+  `/cadastrar` e `/admin/login` mostram o portal exclusivo de acesso. Marca não linkada, cartão
+  de login e uma única ação Discord substituem o header/menu, o link Voltar e a seção institucional.
+  Arte raster local com animações CSS; sem WebGL, Three.js, Lenis ou herói de scroll.
+  O botão **Continuar com Discord** chama
   `/entrar/discord`, que inicia o mesmo `begin()` em `src/account-http.js` (escopo
   `identify guilds`, retorno em `/admin/callback`). A tela sozinha não cria state nem cookie OAuth.
   `/admin/login` transporta `destination=admin`; a permissão continua sendo verificada no callback.
-- É **login contextual**: ao abrir uma área que exige conta (ex.: `/minha-conta`, `/loja`), a pessoa
-  é mandada para `/entrar?next=<caminho>` e, depois do Discord, volta para onde queria (`afterLogin`).
+- É **site privado com login contextual**: qualquer página do site exige sessão. Visitantes seguem
+  para `/entrar?next=<caminho>` (admin preserva seu destino) e, depois do Discord, voltam para onde
+  queriam (`afterLogin`). APIs sem sessão recebem `401` JSON; endpoints técnicos são preservados.
 - **Não há senha.** "Entrou com Discord. Nenhuma senha é guardada."
+- A tela explica primeiro acesso e permissões em details nativo. Redução de movimento é aplicada
+  na hora, persiste e não recarrega. Clique OAuth mantém navegação nativa e informa a conexão;
+  retorno pelo cache do navegador limpa esse estado. Logout é POST com CSRF; GET só confirma.
 
 ### O que "melhorar o login" significa aqui
-Uma **tela-intro de login** aparece ANTES do salto para o Discord, com o buraco negro interativo
-e um botão **"Continuar com Discord"**. O redirect silencioso foi substituído por essa página
-para visitantes, inclusive com `next`. Quem já tem sessão comum segue diretamente ao destino;
-a entrada administrativa permite reautenticação.
+Uma **tela exclusiva de login**, bonita e independente, aparece antes do salto para o Discord.
+O foco é entrar: cartão de acesso legível, decoração animada e um botão **"Continuar com Discord"**, sem
+navegação institucional. Quem já tem sessão comum segue ao destino; admin permite reautenticação.
 
 > ⚠️ **Sem quebrar o OAuth:** o fluxo de segurança (state cookie, callback, `afterLogin`, `next`)
 > continua igual. A tela nova é só uma **camada visual** na frente: o botão "Continuar com Discord"
 > aponta para a rota que dispara `begin()` (preservando o `?next=`). O retorno usa o mesmo
 > validador no componente e no servidor; o próprio iniciador OAuth não pode ser usado como retorno.
 
-### 💡 Conceito criativo da tela inicial (ideia do dono — liberdade total)
+### 💡 Conceito criativo da tela inicial (histórico; não aplicado ao login atual)
 Ideia que o dono lançou (e deu carta branca para recriar/ignorar/melhorar): **a pessoa abre o site e
 dá de cara com um buraco negro que "solta" as coisas para fora da singularidade** — as palavras de
 boas-vindas, e talvez até os **menus/CTAs**, **emergem do centro** como se fossem expelidos pelo
@@ -166,7 +196,7 @@ herói inicial** e, se agradar, reaproveitar na tela de login. **Decidir intensi
   capitão e comunidade em painel separado. No celular vira uma coluna com navegação horizontal.
 - Componente `.bh-console`: dados reais e formulários POST/CSRF preservados. A arte raster é
   independente de WebGL, com hover desligável pelo opt-out. A conta não carrega o antigo canvas
-  de fundo; home e login continuam com seu motor Three.js original.
+  de fundo. A home mantém Three.js; o login atual usa arte raster e animações CSS independentes.
 - `ui/account.js` controla âncoras, offset da barra e destino ativo; criar/editar/remover funcionam
   com formulários nativos. A arte agora aproxima/gira discretamente ao scroll com CSS, separado
   do hover, e respeita o opt-out. No celular a aba acompanha a leitura; no desktop mantém o clique.
@@ -272,6 +302,13 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
     sem WebGL simulado conferidos, com CTA/`next` preservados. Desktop e teclado também conferidos.
     Passo 7 global permanece aberto para comprovar 60fps em hardware fraco; avaliação visual do dono
     continua futura. Homologação do Passo 8 depende de autorização; sem push/deploy.
+  - [x] **7c — Login independente + site privado (12/11/2026, Codex).** Após rejeição do herói,
+    o dono confirmou bloqueio de todo o site até entrar. Portal próprio sem navegação ao site,
+    arte local/órbitas CSS, controle instantâneo de movimento e entrada única com Discord.
+    Portão no servidor protege páginas/APIs, com `next` e destino admin preservados; logout usa
+    POST/CSRF e GET de confirmação sem mutação. **227/227 + check**, revisões sem achados e navegador
+    local com dados fictícios. Este subpasso substitui o visual de login dos Passos 2/3/7b e a
+    abertura pública da Fase 3; não conclui medição em hardware fraco nem autoriza publicação.
 - [ ] **Passo 8 — Deploy na homolog + revisão final do dono.** Publicar no app de homologação e
   conferir na URL. **Produção fica fora** até autorização explícita + backup.
 
@@ -282,8 +319,8 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
 
 ## 8. CRITÉRIOS DE ACEITE (Definition of Done de cada tela)
 
-- Buraco negro **reage ao scroll** de forma clara e fluida (sensação das referências), e de leve ao
-  mouse.
+- Na home/dashboard, preservar suas interações aprovadas. O login atual usa arte animada em CSS,
+  sem palco de scroll; a decoração não pode atrapalhar o cartão ou o acesso.
 - A home **não muda** (a refatoração por "modo" não pode regredir a home).
 - Login: existe uma tela de marca com "Continuar com Discord"; o OAuth funciona igual; `?next=` é
   respeitado; nenhum teste de login quebra.
@@ -291,7 +328,8 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
   guildas) continuam funcionando com CSRF.
 - `npm run verify` 100% verde. Conferido no navegador (print para o dono).
 - Funciona com animação desligada (`bh-reduce`) e sem WebGL. 60fps em máquina fraca.
-- Nada de segredo no git. Backend intacto. Nada publicado em produção sem OK.
+- Visitante não acessa páginas/APIs do site sem sessão; OAuth e endpoints técnicos preservados.
+- Nada de segredo no git. Backend preservado fora do portão/logout autorizados. Nada publicado sem OK.
 
 ---
 
@@ -441,3 +479,22 @@ passos correspondentes:
   7b entregue localmente; Passo 7 global continua aberto para comprovar 60fps em hardware fraco;
   viewport reduzido não equivale a dispositivo físico. Avaliação visual do dono continua futura.
   Homologação do Passo 8 exige autorização própria. Sem push/deploy, backend ou banco real alterados.
+- 12/11/2026 — **7c: LOGIN INDEPENDENTE + SITE PRIVADO (Codex).** O dono rejeitou o herói de
+  scroll e confirmou **“Bloquear todo o site até entrar”**. Portal novo com marca não linkada,
+  cartão de acesso e uma ação Discord, sem menu/links ao site. Arte local ImageGen de 1145×1374 px
+  e quatro ícones Phosphor MIT; órbitas, respiração, brilho e entrada suave em CSS. Sem Three.js,
+  Lenis ou palco de scroll no login. Opt-out instantâneo, persistido sem recarregar; permissões
+  em details nativo e estado de conexão limpo ao voltar pelo cache do navegador.
+  Portão no servidor protege páginas GET/HEAD e APIs; preserva login/OAuth, assets e endpoints
+  técnicos. Retorno seguro, destino admin, papéis e CSRF mantidos. POST /sair encerra sessão com
+  CSRF; GET antigo apenas confirma. Esta decisão substitui a abertura pública da Fase 3.
+  **227/227 + check**, revisões independentes sem achados. Navegador com SQLite temporário e
+  credenciais fictícias: 390 px com clientWidth=scrollWidth=375, 320 px com 305=305 e CTA até y498
+  dentro da altura de 740 px; desktops 1366×768 e 1440×1024 sem excesso horizontal ou vertical.
+  Em 1440 px, clientWidth=scrollWidth=1440 e altura=scrollHeight=1024. QA visual antes/depois passou,
+  com captura final em `_work/login-gateway/desktop-final.png`; viewport restaurado e prévia entregue.
+  Rotas protegidas conservam o destino,
+  conta fake via helper QA permite conferir saída por POST e retorno obrigatório ao gateway.
+  Teclado, permissões e redução persistida/restaurada conferidos. Não houve OAuth com conta real
+  do dono. Passo 7 global permanece aberto para desempenho em hardware fraco; sem push/deploy,
+  alteração de banco real ou autorização implícita de publicação.

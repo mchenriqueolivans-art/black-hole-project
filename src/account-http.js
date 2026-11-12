@@ -126,9 +126,20 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     }
     if(method==="GET"&&path==="/admin/callback"){await callback(req,res,u);return true;}
     if(method==="GET"&&path==="/recuperar-conta"){send(res,200,social.recovery());return true;}
-    if(method==="GET"&&(path==="/sair"||path==="/admin/logout")) {
+    if(path==="/sair"||path==="/admin/logout") {
+      const session=getSession(req);
+      if(!session){redirect(res,"/entrar");return true;}
+      // Links antigos continuam chegando a uma confirmação, sem mudar sessão
+      // por GET. O botão atual e a confirmação enviam o mesmo POST com CSRF.
+      if(method==="GET"){send(res,200,newAccount.logoutConfirmation(session));return true;}
+      if(method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
+      if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("application/x-www-form-urlencoded")){
+        errorPage(res,415,"Formulário inválido.");return true;
+      }
+      const form=new URLSearchParams(await readBody(req,8000));
+      if(!checkCsrf(req,res,session,form))return true;
       community.dropSession(cookies(req)[SESSION_COOKIE]);
-      redirect(res,"/",{"Set-Cookie":[cookie(SESSION_COOKIE,"",0),cookie(STATE_COOKIE,"",0)]});
+      redirect(res,"/entrar",{"Set-Cookie":[cookie(SESSION_COOKIE,"",0),cookie(STATE_COOKIE,"",0)]});
       return true;
     }
     const publicProfile=/^\/perfil\/(\d{16,22})$/.exec(path);

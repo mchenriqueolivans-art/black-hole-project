@@ -1,5 +1,11 @@
 # Arte do Terminal VOID
 
+## Login independente — 12/11/2026
+
+`void-gateway.png` — PNG 1145×1374, gerado com `image_gen__imagegen` built-in para a tela independente de entrada. A imagem `void-observatory.png` foi usada como referência de paleta e atmosfera. Nova composição vertical com horizonte escuro, anel luminoso dourado/prata e disco de acreção; sem texto, logo ou interface embutidos. Original preservado na pasta de imagens geradas do Codex, cópia servida pela allowlist local. A aproximação suave e as órbitas são efeitos CSS opcionais, não uma simulação física 3D.
+
+## Cartão da conta
+
 `void-observatory.png` — PNG 1254×1254, gerado com `image_gen__imagegen` built-in para o cartão de identidade de `web/components/account.js`. A direção visual preta, prata e dourada foi aprovada pelo dono. O original gerado foi preservado; esta cópia é servida localmente pela allowlist de assets, sem CDN.
 
 Prompt final:

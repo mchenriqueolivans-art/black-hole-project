@@ -38,6 +38,9 @@ global.fetch=(url,options)=>{
   return realFetch(url,options);
 };
 const get=(url,cookie)=>realFetch(base+url,{redirect:"manual",headers:cookie?{Cookie:cookie}:{}});
+const postForm=(url,cookie,fields={},extra={})=>realFetch(base+url,{method:"POST",redirect:"manual",
+  headers:{Cookie:cookie,"Content-Type":"application/x-www-form-urlencoded",...extra},
+  body:new URLSearchParams(fields)});
 
 /** Abre a tela sem iniciar OAuth e segue o botão real renderizado pelo site. */
 async function loginButton(start,cookie){
@@ -48,7 +51,7 @@ async function loginButton(start,cookie){
   assert.ok(!page.headers.getSetCookie().some(c=>c.startsWith("winnerscup_oauth=")),"a tela não emite state");
   assert.equal(store.row("SELECT COUNT(*) n FROM oauth_login_states").n,states,"a tela não cria state no banco");
   const html=await page.text();
-  const href=/<a\b[^>]*href="([^"]+)"[^>]*>Continuar com Discord<\/a>/.exec(html)?.[1];
+  const href=/<a\b(?=[^>]*\bdata-login-discord\b)[^>]*\bhref="([^"]+)"[^>]*>/.exec(html)?.[1];
   assert.ok(href,"a tela tem o botão do Discord");
   const target=new URL(href.replace(/&amp;/g,"&"),base);
   assert.equal(target.origin,base,"o botão continua no próprio site");
@@ -170,16 +173,74 @@ test("state do OAuth é de uso único e preso ao navegador que iniciou o login",
   assert.equal((await finish(fresh.state)).status,403,"repetir o mesmo state não cria outra sessão");
 });
 
-test("cookie de sessão é protegido e o logout invalida a sessão no servidor",async()=>{
+test("cookie de sessão é protegido e o logout POST invalida a sessão no servidor",async()=>{
   const session=await signIn("/entrar");
   assert.ok(session.cookies.some(c=>/^winnerscup_session=[a-f0-9]{64}; Max-Age=\d+; Path=\/; HttpOnly; Secure; SameSite=Lax$/.test(c)));
   assert.equal(store.row("SELECT COUNT(*) n FROM account_sessions WHERE token_hash=?",session.token).n,0,"o banco guarda só o hash do token");
   assert.equal((await get("/api/me",session.cookie)).status,200);
-  const out=await get("/sair",session.cookie);
+  const out=await postForm("/sair",session.cookie,{csrf:community.getSession(session.token).csrf});
   assert.equal(out.status,302);
+  assert.equal(out.headers.get("location"),"/entrar");
   assert.ok(out.headers.getSetCookie().some(c=>c.startsWith("winnerscup_session=; Max-Age=0")));
+  assert.ok(out.headers.getSetCookie().some(c=>c.startsWith("winnerscup_oauth=; Max-Age=0")));
   assert.equal((await get("/api/me",session.cookie)).status,401,"cookie antigo não vale mais");
   assert.equal(community.getSession(session.token),null);
+});
+
+test("GET dos aliases de saída só mostra confirmação e mantém a sessão",async()=>{
+  for(const url of ["/sair","/admin/logout"]){
+    const session=await signIn("/entrar");
+    const csrf=community.getSession(session.token).csrf;
+    const response=await get(url,session.cookie);
+    assert.equal(response.status,200,url);
+    assert.equal(response.headers.get("set-cookie"),null,"ler a confirmação não limpa cookies");
+    const html=await response.text();
+    const form=Array.from(html.matchAll(/<form\b(?=[^>]*\bmethod="post")(?=[^>]*\baction="\/sair")[^>]*>[\s\S]*?<\/form>/g),match=>match[0])
+      .find(candidate=>/>Confirmar saída<\/button>/.test(candidate));
+    assert.ok(form,url+" oferece POST para confirmar a saída");
+    assert.ok(form.includes('name="csrf" value="'+csrf+'"'),"usa o token da própria sessão");
+    assert.match(form,/>Confirmar saída<\/button>/);
+    assert.ok(community.getSession(session.token),"GET não revoga a sessão");
+    assert.equal((await get("/api/me",session.cookie)).status,200);
+  }
+});
+
+test("logout POST recusa CSRF ausente, incorreto ou externo sem revogar a sessão",async()=>{
+  const session=await signIn("/entrar");
+  const csrf=community.getSession(session.token).csrf;
+  for(const url of ["/sair","/admin/logout"]){
+    for(const [fields,headers] of [[{},{}],[{csrf:"f".repeat(64)},{}],[{csrf},{"Sec-Fetch-Site":"cross-site"}]]){
+      const response=await postForm(url,session.cookie,fields,headers);
+      assert.equal(response.status,403,url+" recusa envio sem proteção válida");
+      assert.equal(response.headers.get("set-cookie"),null,"recusa não altera cookies");
+      assert.ok(community.getSession(session.token),"recusa preserva sessão existente");
+      assert.equal((await get("/api/me",session.cookie)).status,200);
+    }
+  }
+});
+
+test("logout só aceita formulário urlencoded",async()=>{
+  const session=await signIn("/entrar");
+  for(const url of ["/sair","/admin/logout"]){
+    const response=await postForm(url,session.cookie,{csrf:community.getSession(session.token).csrf},
+      {"Content-Type":"application/json"});
+    assert.equal(response.status,415,url);
+    assert.ok(community.getSession(session.token),"tipo inválido não encerra sessão");
+  }
+});
+
+test("POST do alias administrativo revoga só a sessão atual e limpa os dois cookies",async()=>{
+  const current=await signIn("/entrar");
+  const other=await signIn("/entrar");
+  const response=await postForm("/admin/logout",current.cookie,{csrf:community.getSession(current.token).csrf});
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get("location"),"/entrar");
+  for(const name of ["winnerscup_session","winnerscup_oauth"])
+    assert.ok(response.headers.getSetCookie().some(value=>value.startsWith(name+"=; Max-Age=0")),name);
+  assert.equal(community.getSession(current.token),null);
+  assert.equal((await get("/api/me",current.cookie)).status,401);
+  assert.ok(community.getSession(other.token),"outra sessão do mesmo usuário permanece válida");
+  assert.equal((await get("/api/me",other.cookie)).status,200);
 });
 
 test("sessão expirada ou inventada é tratada como visitante",async()=>{
@@ -189,7 +250,9 @@ test("sessão expirada ou inventada é tratada como visitante",async()=>{
   const account=await get("/minha-conta",session.cookie);
   assert.equal(account.headers.get("location"),"/entrar?next=%2Fminha-conta");
   assert.equal((await get("/api/me","winnerscup_session="+"f".repeat(64))).status,401);
-  assert.equal((await get("/",session.cookie)).status,200,"páginas públicas seguem abertas");
+  const home=await get("/",session.cookie);
+  assert.equal(home.status,302,"sessão expirada também não abre a home");
+  assert.equal(home.headers.get("location"),"/entrar?next=%2F");
 });
 
 test("quem já está logado e abre /entrar vai direto ao destino interno",async()=>{
