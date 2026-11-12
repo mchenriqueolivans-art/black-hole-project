@@ -27,6 +27,7 @@ const PUBLIC_FILES=Object.freeze({
   "tokens.css":CSS,
   "ui.css":CSS,
   "auth.css":CSS,
+  "account.css":CSS,
   "motion/core.js":JS,
   "motion/blackhole.js":JS,
   "motion/login-scene.js":JS,

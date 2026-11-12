@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Redesign do visual (Claude) — DASHBOARD "Minha conta" recriado (12/11/2026)
+
+- Substitui o "Terminal VOID" (rail, painéis prata/dourado, arte PNG `void-observatory`) pela mesma linguagem do login: **preto e luz**. A identidade (o seu nome) vira o herói tipográfico sobre o buraco negro 3D real no modo `dashboard` (reage ao scroll); perfis, guildas e inscrições viram **listas limpas separadas por fios de 1px**, sem telhas.
+- `web/components/account.js` reescrito + novo `web/account.css` (escopado em `.bh-dash`, carregado por `page({styles})` — novo parâmetro). Botões primários usam o branco padrão do design system (sem dourado); inputs seguem os campos escuros padrão. Formulários de perfil (criar/editar/remover) preservados: POST com CSRF, confirmação de remoção como `<details>` nativo, cancelar via `type="reset"` — tudo funciona sem JavaScript.
+- Removidos o JS de navegação do console (`ui/account.js`) e seu teste (`account-interactions.test.js`), pois a navegação agora é por âncora nativa + scroll suave global. `test/dashboard-scene.test.js` reescrito para a nova estrutura, mantendo as garantias reais (dados escapados, sem vazamento entre contas, CSRF, criação/edição/remoção, controle de acesso ao preview, CSP sem inline). **222/222 + check.** Conferido no navegador (desktop e celular, sem erros no console). Aguardando aprovação do dono.
+
 ### Redesign do visual (Claude) — tela de LOGIN recriada (12/11/2026)
 
 - O dono considerou o visual anterior (painéis prata/dourado, arte PNG, muito ornamento) amador. Recriação com linguagem madura e minimalista: **um material só — preto e luz**. Sem prata/dourado na interface; o único calor vem do disco do buraco negro 3D real (não mais um PNG).

@@ -1,6 +1,9 @@
 "use strict";
-// O console da conta mantém composição guiada, dados e formulários reais.
-// SQLite isolado e sessões fictícias; nenhum Discord ou pagamento é chamado.
+// DASHBOARD ("Minha conta") recriado: identidade sobre o buraco negro 3D (modo
+// dashboard) e perfis/guildas/inscrições em listas limpas. Este teste trava os
+// COMPORTAMENTOS reais — dados escapados, sem vazamento entre contas, CSRF,
+// criação/edição/remoção, controle de acesso ao preview e CSP sem inline — com
+// a estrutura nova. SQLite isolado e sessões fictícias; nenhum Discord/pagamento.
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -49,22 +52,17 @@ function classElement(html,className,label){
 function dashboard(html){
   const main=/<main id="conteudo">([\s\S]*?)<\/main>/.exec(html)?.[1];
   assert.ok(main,"a conta usa a região principal de conteúdo");
-  const account=classElement(main,'bh-console',"a conta abre um console próprio");
-  const nav=element(account,'nav','aria-label="Navegação da conta"',"a conta oferece navegação identificável");
+  const account=classElement(main,'bh-dash',"a conta abre seu próprio painel");
+  // Herói: identidade sobre o buraco negro 3D real (modo dashboard), decorativo.
+  assert.match(account,/<div\b[^>]*\bdata-blackhole\b[^>]*\bdata-bh-mode="dashboard"/,"o herói monta a cena do buraco negro no modo dashboard");
+  assert.match(account,/<div\b[^>]*\bclass="[^"]*\bbh-dash-scene\b[^"]*"[^>]*\baria-hidden="true"/,"a cena é decoração, fora da leitura");
   for(const id of ['visao-geral','perfis','guildas','inscricoes']){
-    assert.match(nav,new RegExp('href="#'+id+'"'),"a navegação leva a "+id);
     assert.match(account,new RegExp('\\bid="'+id+'"'),"o destino "+id+" existe na conta");
   }
-  const layout=classElement(account,'bh-console-layout',"a conta organiza seus três painéis");
-  const identity=element(layout,'aside','',"a identidade tem uma região lateral");
-  assert.match(identity,/<img\b[^>]*src="\/images\/void-observatory\.png\?v=[a-f0-9]{16}"/,"a identidade usa arte local versionada");
-  const work=classElement(layout,'bh-console-work',"a coluna de trabalho agrupa perfis e inscrições");
-  assert.match(work,/\bid="perfis"/);
-  assert.match(work,/\bid="inscricoes"/);
-  const guilds=classElement(layout,'bh-console-community',"a comunidade tem seu próprio painel");
-  assert.match(guilds,/\bid="guildas"/);
-  assert.equal((main.match(/<h1[ >]/g)||[]).length,1,"mantém um título principal");
-  assert.match(account,/<h1\b[^>]*>Sua central de jogador<\/h1>/,"o título descreve a página sem ampliar o nome da conta");
+  for(const id of ['perfis','guildas','inscricoes']){
+    assert.match(account,new RegExp('href="#'+id+'"'),"um atalho leva a "+id);
+  }
+  assert.equal((main.match(/<h1[ >]/g)||[]).length,1,"mantém um único título principal");
   return account;
 }
 function profileForms(html){
@@ -101,12 +99,12 @@ test.before(async()=>{
 });
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
-test("a conta autenticada organiza identidade, perfis, guildas e inscrições em um console navegável",async()=>{
+test("a conta autenticada organiza identidade, perfis, guildas e inscrições",async()=>{
   const response=await get("/minha-conta",member);
   assert.equal(response.status,200);
   const html=await response.text();
   const content=dashboard(html);
-  assert.match(content,/Henrique &lt;VOID&gt; &amp; &quot;Capitão&quot;/);
+  assert.match(content,/<h1\b[^>]*>Henrique &lt;VOID&gt; &amp; &quot;Capitão&quot;<\/h1>/,"o nome da pessoa é o título");
   assert.match(content,/Hénrique &amp; &quot;VOID&quot;/);
   assert.match(content,/Nebulosa &amp; Órbita/);
   assert.match(content,new RegExp('href="/guilda/'+guildId+'"'));
@@ -118,29 +116,25 @@ test("a conta autenticada organiza identidade, perfis, guildas e inscrições em
   assert.doesNotMatch(content,/Órbita Admin/,"perfis de outra conta não vazam para o membro");
 });
 
-test("a conta entrega arte local e navegação externa versionadas com CSP sem código inline",async()=>{
+test("a conta entrega a cena e o estilo locais versionados, com CSP sem código inline",async()=>{
   const response=await get("/minha-conta",member);
   const html=await response.text();
-  const modules=[...html.matchAll(/<script\b[^>]*type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g)]
-    .map(match=>match[1]).filter(url=>url.startsWith("/ui/account.js?"));
-  assert.equal(modules.length,1,"a conta carrega uma única instância de sua navegação");
-  assert.match(modules[0],/^\/ui\/account\.js\?v=[a-f0-9]{16}$/);
-  const asset=await get(modules[0]);
+  const scene=[...html.matchAll(/<script\b[^>]*type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g)]
+    .map(match=>match[1]).filter(url=>url.startsWith("/motion/blackhole.js?"));
+  assert.equal(scene.length,1,"a conta carrega uma única instância da cena 3D");
+  assert.match(scene[0],/^\/motion\/blackhole\.js\?v=[a-f0-9]{16}$/);
+  const asset=await get(scene[0]);
   assert.equal(asset.status,200);
   assert.match(asset.headers.get("content-type"),/javascript/);
   assert.match(asset.headers.get("cache-control"),/immutable/);
-  const account=dashboard(html);
-  const art=/<img\b[^>]*src="(\/images\/void-observatory\.png\?v=[a-f0-9]{16})"/.exec(account)?.[1];
-  assert.ok(art,"a arte é carregada do próprio site");
-  const image=await get(art);
-  assert.equal(image.status,200);
-  assert.match(image.headers.get("content-type"),/image\/png/);
-  assert.match(image.headers.get("cache-control"),/immutable/);
-  assert.deepEqual(Buffer.from(await image.arrayBuffer()).subarray(0,8),Buffer.from([137,80,78,71,13,10,26,10]),"a rota serve a imagem PNG");
+  const style=/<link\b[^>]*rel="stylesheet"[^>]*href="(\/account\.css\?v=[a-f0-9]{16})"/.exec(html)?.[1];
+  assert.ok(style,"o estilo próprio do dashboard é servido pelo site");
+  assert.equal((await get(style)).status,200);
+  const content=dashboard(html);
+  assert.match(content,/\bdata-bh-mode="dashboard"/,"a cena reage ao scroll pelo modo dashboard");
   for(const script of html.matchAll(/<script\b[^>]*src="([^"]+)"/g)){
     assert.ok(script[1].startsWith('/')&&!script[1].startsWith('//'),"scripts são entregues pelo próprio site");
   }
-  assert.doesNotMatch(html,/data-blackhole\b/,"a conta não depende de uma cena WebGL");
   assert.match(response.headers.get("content-security-policy"),/script-src 'self'/);
   assert.doesNotMatch(response.headers.get("content-security-policy"),/unsafe-inline|unsafe-eval/);
   assert.doesNotMatch(html,/\s(?:style|on[a-z]+)\s*=/i);
@@ -163,8 +157,8 @@ test("criação e edição permitem cancelar sem enviar o formulário",async()=>
 
 test("remover um perfil exige abrir sua confirmação antes de enviar o POST",async()=>{
   const html=await (await get("/minha-conta",member)).text();
-  const editPanel=classElement(html,'bh-console-edit',"o perfil mantém seu painel de edição");
-  const confirmation=element(editPanel,'details','class="(?:[^"]*\\s)?bh-console-remove(?:\\s[^"]*)?"',
+  const editPanel=classElement(html,'bh-dash-edit',"o perfil mantém seu painel de edição");
+  const confirmation=element(editPanel,'details','class="(?:[^"]*\\s)?bh-dash-remove(?:\\s[^"]*)?"',
     "a remoção tem confirmação recolhível dentro da edição");
   assert.doesNotMatch(confirmation.slice(0,confirmation.indexOf('>')+1),/\sopen(?:\s|=|>)/,
     "a confirmação de remoção começa fechada");
@@ -180,10 +174,6 @@ test("remover um perfil exige abrir sua confirmação antes de enviar o POST",as
   assert.match(remove,/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bname="game")(?=[^>]*\bvalue="valorant")[^>]*>/,
     "a remoção mantém o jogo do próprio perfil");
   assert.match(remove,/>Confirmar remoção<\/button>/,"o envio destrutivo exige uma ação explícita");
-  const back=element(confirmation,'button','\\bdata-account-cancel-remove(?=[\\s=>])',
-    "a confirmação permite voltar sem remover");
-  assert.match(back,/^<button\b[^>]*\btype="button"/,"voltar não envia o formulário de remoção");
-  assert.match(back,/>Voltar<\/button>/);
 });
 
 test("os formulários preservam criação, edição e remoção com o CSRF da conta",async()=>{
@@ -199,7 +189,7 @@ test("os formulários preservam criação, edição e remoção com o CSRF da co
   const createPanel=element(html,'details','id="novo-perfil"',"a criação tem um painel recolhível e endereçável");
   assert.ok(createPanel.includes(create),"o formulário de criação fica no painel de novo perfil");
   assert.doesNotMatch(createPanel.slice(0,createPanel.indexOf('>')+1),/\sopen(?:\s|=|>)/,"a criação começa recolhida");
-  assert.match(html,/<summary class="bh-console-add">[\s\S]*?Adicionar perfil<\/summary>/,"a ação principal abre o formulário mesmo sem JavaScript");
+  assert.match(html,/<summary class="bh-dash-add">Adicionar perfil<\/summary>/,"a ação principal abre o formulário mesmo sem JavaScript");
   assert.equal((html.match(/Adicionar perfil<\/summary>/g)||[]).length,1,"não duplica a ação de adicionar perfil");
   for(const form of forms){
     assert.match(form,/method="post"/);
@@ -211,10 +201,9 @@ test("os formulários preservam criação, edição e remoção com o CSRF da co
   assert.match(edit,/<option value="pc" selected>/);
   assert.match(edit,/<option value="BR" selected>/);
   assert.doesNotMatch(create,/<option value="valorant"/,"não oferece duplicar um perfil existente");
-  const editPanel=classElement(html,'bh-console-edit',"o perfil tem um painel de edição");
+  const editPanel=classElement(html,'bh-dash-edit',"o perfil tem um painel de edição");
   assert.match(editPanel,/<summary\b[^>]*aria-label="Editar perfil de VALORANT"[^>]*>Editar<\/summary>/,
     "o nome acessível da edição identifica o jogo do perfil");
-  assert.match(remove,/>Confirmar remoção<\/button>/);
   const created=await submitRendered(create,member,{game:"fate-trigger",nickname:"Henrique FT",platform:"pc",region:"BR"});
   assert.equal(created.status,302);
   assert.equal(created.headers.get("location"),"/minha-conta");
@@ -244,10 +233,10 @@ test("visitante recebe login contextual e membro comum não abre o preview da co
   }
   const denied=await get("/admin/preview/conta",member);
   assert.equal(denied.status,403);
-  assert.doesNotMatch(await denied.text(),/bh-console-layout|Órbita Admin/,"a negativa não renderiza a conta da organização");
+  assert.doesNotMatch(await denied.text(),/bh-dash-hero|Órbita Admin/,"a negativa não renderiza a conta da organização");
 });
 
-test("a organização abre preview restrito com o console e dados da própria sessão",async()=>{
+test("a organização abre preview restrito com o painel e dados da própria sessão",async()=>{
   const response=await get("/admin/preview/conta",org);
   assert.equal(response.status,200);
   const html=await response.text();
@@ -259,6 +248,6 @@ test("a organização abre preview restrito com o console e dados da própria se
   const forms=profileForms(content);
   assert.equal(forms.length,3,"o preview mantém os formulários reais da organização");
   assert.ok(forms.every(form=>form.includes('name="csrf" value="'+org.csrf+'"')));
-  assert.match(html,/<script type="module" src="\/ui\/account\.js\?v=[a-f0-9]{16}"><\/script>/);
+  assert.match(html,/<script type="module" src="\/motion\/blackhole\.js\?v=[a-f0-9]{16}"><\/script>/);
   assert.doesNotMatch(html,/\s(?:style|on[a-z]+)\s*=/i);
 });

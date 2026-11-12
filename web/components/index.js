@@ -54,14 +54,14 @@ const moduleScript=file=>`<script type="module" src="${assetUrl(file)}"></script
  * motion: carrega GSAP + Lenis + motor de animação. scripts: arquivos .js clássicos.
  * modules: arquivos ES Module (ex.: motion/blackhole.js, que importa Three.js).
  */
-function page({title,description="",body,motion=true,scripts=[],modules=[]}){
+function page({title,description="",body,motion=true,scripts=[],modules=[],styles=[]}){
   const libs=motion?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js","vendor/lenis.min.js","motion/core.js"]:[];
   return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#000000">${description?`<meta name="description" content="${h(description)}">`:""}
 <title>${h(title)} • ${h(config.brand)}</title>
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">
+<link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}
 </head><body class="bh"><a class="bh-skip" href="#conteudo">Pular para o conteúdo</a>
 ${header()}<main id="conteudo">${body}</main>${footer()}
 ${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;

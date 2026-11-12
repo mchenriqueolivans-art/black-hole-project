@@ -1,0 +1,123 @@
+/*
+ * BLACK HOLE ESPORTS — DASHBOARD ("Minha conta").
+ *
+ * Mesma linguagem do login: um material só, preto e luz. Sem telhas de prata,
+ * sem painéis dourados, sem arte raster. A identidade (o seu nome) é o herói
+ * tipográfico, sobre o buraco negro 3D que reage ao scroll. Abaixo, as seções
+ * (perfis, guildas, inscrições) como listas limpas separadas por fios de 1px.
+ *
+ * Carregado por cima da ui.css (via page(styles)); por isso tudo fica escopado
+ * em .bh-dash para não vazar nem herdar o console antigo.
+ */
+
+/* ---- herói: identidade sobre o buraco negro ----------------------------- */
+.bh-dash-hero{position:relative;isolation:isolate;overflow:hidden;
+  min-height:min(78vh,44rem);display:flex;align-items:flex-end}
+.bh-dash-scene{position:absolute;inset:0;z-index:-2;background:var(--bh-void)}
+.bh-dash-bh{position:absolute;inset:0}
+.bh-dash .bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bh-dash-bh.is-static,.bh-dash-bh .bh-bh-fallback{position:absolute;inset:0;
+  background:
+    radial-gradient(40% 48% at 64% 44%,rgba(214,178,106,.10),transparent 60%),
+    radial-gradient(120% 120% at 70% 38%,#0a0b10 0%,#000 72%)}
+/* Véu: base escura para o nome e a navegação respirarem sobre a cena. */
+.bh-dash-scrim{position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(0deg,#000 0%,rgba(0,0,0,.72) 24%,rgba(0,0,0,.25) 58%,transparent 82%),
+             linear-gradient(90deg,rgba(0,0,0,.7) 0%,rgba(0,0,0,.2) 46%,transparent 72%)}
+.bh-dash-hero-inner{padding-block:var(--bh-space-8) var(--bh-space-7);width:100%}
+
+.bh-dash-person{display:flex;align-items:center;gap:.9rem}
+.bh-dash-avatar{width:3rem;height:3rem;border-radius:50%;object-fit:cover;
+  border:1px solid var(--bh-line-strong);background:var(--bh-surface-2)}
+.bh-dash-hello{color:var(--bh-silver);font-size:.9rem;letter-spacing:.01em}
+.bh-dash-name{margin:.5rem 0 0;font-stretch:125%;font-weight:800;color:#fff;
+  font-size:clamp(2.4rem,1.5rem + 5vw,5rem);line-height:.92;letter-spacing:-.02em;overflow-wrap:anywhere}
+.bh-dash-sub{margin:.9rem 0 0;color:var(--bh-steel);font-size:.95rem}
+
+/* Atalhos para as seções: fios discretos, números tabulares. */
+.bh-dash-jump{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.8rem}
+.bh-dash-jump a{display:inline-flex;align-items:baseline;gap:.5rem;padding:.5rem .85rem;
+  border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-pill);
+  color:var(--bh-silver);text-decoration:none;font-size:.85rem;
+  transition:border-color var(--bh-fast) var(--bh-ease-out),color var(--bh-fast) var(--bh-ease-out)}
+.bh-dash-jump a:hover{border-color:var(--bh-silver);color:#fff}
+.bh-dash-jump b{font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+
+/* ---- corpo: seções em lista -------------------------------------------- */
+.bh-dash-body{padding-bottom:var(--bh-space-9)}
+.bh-dash-sec{padding-block:var(--bh-space-7);border-top:1px solid var(--bh-line);scroll-margin-top:5rem}
+.bh-dash-sec:first-child{border-top:0}
+.bh-dash-sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:var(--bh-space-5)}
+.bh-dash-sec-head h2{margin:0;font-stretch:112%;font-weight:750;letter-spacing:-.01em;
+  font-size:clamp(1.5rem,1.2rem + 1.3vw,2rem);color:#fff}
+.bh-dash-count{color:var(--bh-steel);font-size:.85rem;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+
+/* Perfis: cada perfil é uma linha, não um cartão. */
+.bh-dash-profile{border-top:1px solid var(--bh-line)}
+.bh-dash-profile:first-child{border-top:0}
+.bh-dash-profile-main{display:flex;align-items:baseline;gap:.9rem;flex-wrap:wrap;padding:1.15rem 0}
+.bh-dash-tag{font-size:.7rem;letter-spacing:.14em;color:var(--bh-steel);
+  border:1px solid var(--bh-line-strong);border-radius:3px;padding:.18rem .42rem;line-height:1}
+.bh-dash-game{color:var(--bh-silver);font-size:.9rem}
+.bh-dash-nick{font-size:1.2rem;font-weight:650;color:#fff;overflow-wrap:anywhere}
+.bh-dash-meta{margin-left:auto;color:var(--bh-steel);font-size:.82rem;letter-spacing:.02em}
+
+/* Edição / remoção: disclosures nativos, sem painel. */
+.bh-dash-edit{padding:0 0 1.15rem}
+.bh-dash-edit>summary,.bh-dash-remove>summary,.bh-dash-add{cursor:pointer;list-style:none;
+  display:inline-flex;align-items:center;gap:.45rem;min-height:40px;color:var(--bh-silver);
+  font-size:.85rem;width:max-content}
+.bh-dash-edit>summary::-webkit-details-marker,.bh-dash-remove>summary::-webkit-details-marker,
+.bh-dash-add::-webkit-details-marker{display:none}
+.bh-dash-edit>summary::before,.bh-dash-remove>summary::before,.bh-dash-add::before{
+  content:"";width:.5rem;height:.5rem;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+  transform:rotate(-45deg);transition:transform var(--bh-fast) var(--bh-ease-out)}
+.bh-dash-edit[open]>summary::before,.bh-dash-remove[open]>summary::before,.bh-dash-add-wrap[open] .bh-dash-add::before{transform:rotate(45deg)}
+.bh-dash-edit>summary:hover,.bh-dash-remove>summary:hover,.bh-dash-add:hover{color:#fff}
+.bh-dash-remove>summary{color:var(--bh-danger)}
+
+.bh-dash-editor{max-width:40rem;padding:.4rem 0 1.4rem}
+.bh-dash-editor .bh-stack{gap:var(--bh-space-4)}
+.bh-dash-form-actions{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;margin-top:.4rem}
+.bh-dash .bh-btn{border-radius:6px}
+
+.bh-dash-remove{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--bh-line)}
+.bh-dash-remove-body{max-width:34rem;margin-top:.7rem}
+.bh-dash-remove-body p{margin:0;color:var(--bh-silver)}
+.bh-dash-remove-body p + p{margin-top:.3rem;color:var(--bh-steel);font-size:.85rem}
+.bh-dash-remove-form{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1rem}
+
+/* Botão "Adicionar perfil": uma linha de ação discreta, sem preenchimento. */
+.bh-dash-add{margin-top:1.1rem;color:#fff;font-size:.95rem}
+.bh-dash-complete{color:var(--bh-steel);margin-top:1.1rem}
+
+/* Guildas e inscrições: linhas-link limpas. */
+.bh-dash-row{display:flex;align-items:center;gap:1rem;padding:1.15rem 0;border-top:1px solid var(--bh-line);
+  color:inherit;text-decoration:none}
+.bh-dash-row:first-child{border-top:0}
+.bh-dash-list>.bh-dash-row:first-child{border-top:0}
+.bh-dash-row:hover .bh-dash-row-title{color:#fff}
+.bh-dash-row-tag{font-size:.7rem;letter-spacing:.14em;color:var(--bh-steel);
+  border:1px solid var(--bh-line-strong);border-radius:3px;padding:.18rem .42rem;line-height:1;flex:none}
+.bh-dash-row-body{min-width:0;flex:1}
+.bh-dash-row-title{display:block;font-size:1.1rem;font-weight:650;color:var(--bh-silver);overflow-wrap:anywhere;
+  transition:color var(--bh-fast) var(--bh-ease-out)}
+.bh-dash-row-sub{display:block;margin-top:.2rem;color:var(--bh-steel);font-size:.82rem}
+.bh-dash-row-sub span{margin-left:.5rem;color:var(--bh-line-strong)}
+.bh-dash-reg-state{flex:none;color:var(--bh-steel);font-size:.78rem;letter-spacing:.04em;text-transform:uppercase}
+.bh-dash-reg-state[data-status="confirmed"]{color:var(--bh-ok)}
+.bh-dash-reg-state[data-status="review"],.bh-dash-reg-state[data-status="pending"]{color:var(--bh-gold)}
+.bh-dash-arrow{flex:none;color:var(--bh-steel);font-size:1.1rem;line-height:1}
+.bh-dash-row:hover .bh-dash-arrow{color:#fff}
+
+/* Estado vazio: um convite para agir, não um enfeite. */
+.bh-dash-empty{padding:1.4rem 0;color:var(--bh-steel)}
+.bh-dash-empty strong{display:block;color:#fff;font-size:1.05rem;font-weight:600;margin-bottom:.3rem}
+.bh-dash-empty a{color:var(--bh-silver);text-decoration:none;border-bottom:1px solid var(--bh-line-strong)}
+.bh-dash-empty a:hover{color:#fff}
+
+/* Celular. */
+@media (max-width:760px){
+  .bh-dash-hero{min-height:min(70vh,36rem)}
+  .bh-dash-meta{margin-left:0;flex-basis:100%}
+}
