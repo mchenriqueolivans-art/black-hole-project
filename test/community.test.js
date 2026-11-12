@@ -94,10 +94,10 @@ test("assets usam hash do conteúdo e respeitam CSP e cache",async()=>{
   assert.equal(unversioned.status,200);
   assert.match(unversioned.headers.get("cache-control"),/must-revalidate/);
   assert.throws(()=>assetUrl("../../.env"),/não autorizado/);
-  // Fase 7: a home é pública e usa o design system novo (tokens + ui).
-  const visitorHome=await (await realFetch(base+"/")).text();
-  assert.ok(visitorHome.includes(assetUrl("tokens.css")));
-  assert.ok(visitorHome.includes(assetUrl("ui.css")));
+  // O portão recusa o visitante; a home autenticada mantém seus assets e visual.
+  const visitorHome=await realFetch(base+"/",{redirect:"manual"});
+  assert.equal(visitorHome.status,302);
+  assert.equal(visitorHome.headers.get("location"),"/entrar?next=%2F");
   const authenticated=await login(memberId,false);
   const homepage=await realFetch(base+"/",{headers:{Cookie:authenticated.cookie}});
   const html=await homepage.text();
@@ -121,21 +121,18 @@ test("menu responsivo mostra apenas a navegação apropriada à tela",()=>{
   assert.match(sheet,/\.topbar>a\.brand strong\{white-space:nowrap/);
 });
 
-// Fase 3 (decisão do dono em 10/11/2026): o site é aberto ao público.
-test("site aberto: visitante ve a home sem botao Entrar no cabecalho e areas de conta pedem login",async()=>{
+// Novo pedido do dono: a entrada Discord agora precede todo o conteúdo do site.
+test("portal fechado: visitante só abre login, assets e endpoints técnicos",async()=>{
   const guest=await realFetch(base+"/",{redirect:"manual"});
-  assert.equal(guest.status,200);
-  const page=await guest.text();
-  assert.match(page,/Boas-Vindas|VOID/);
-  const header=/<header class="bh-header">[\s\S]*?<\/header>/.exec(page)[0];
-  assert.doesNotMatch(header,/Entrar|Cadastrar|action="\/sair"|href="\/admin"/,
-    "cabecalho de visitante nao tem botao Entrar, Sair nem painel");
-  assert.match(header,/href="\/minha-conta"/,"o acesso a conta e contextual");
+  assert.equal(guest.status,302);
+  assert.equal(guest.headers.get("location"),"/entrar?next=%2F");
+  assert.equal(await guest.text(),"","a home não entrega conteúdo ao visitante");
   const styles=await realFetch(base+"/login.css");
   assert.equal(styles.status,200);
   assert.match(await styles.text(),/prefers-reduced-motion/);
-  // Areas que exigem conta levam ao login e guardam a pagina de origem.
-  for(const target of ["/guildas","/minha-conta","/inscricao/123"]){
+  // Toda página exige conta, inclusive caminhos inexistentes sem expor dados.
+  for(const target of ["/guildas","/minha-conta","/inscricao/123","/jogo/valorant",
+    "/torneio/123","/torneio/123/pontuacao","/perfil/"+memberId,"/guilda/123"]){
     const blocked=await realFetch(base+target,{redirect:"manual"});
     assert.equal(blocked.status,302,target+" deve exigir conta");
     assert.equal(blocked.headers.get("location"),"/entrar?next="+encodeURIComponent(target),target);
@@ -145,12 +142,9 @@ test("site aberto: visitante ve a home sem botao Entrar no cabecalho e areas de 
     assert.equal(blocked.status,302,target+" deve exigir organizacao");
     assert.equal(blocked.headers.get("location"),"/admin/login?next="+encodeURIComponent(target),target);
   }
-  // Leitura publica: torneio inexistente responde 404 (nao redireciona ao login).
-  assert.equal((await realFetch(base+"/torneio/123",{redirect:"manual"})).status,404);
-  assert.equal((await realFetch(base+"/torneio/123/pontuacao",{redirect:"manual"})).status,404);
   const api=await realFetch(base+"/api/public/tournaments",{redirect:"manual"});
-  assert.equal(api.status,200,"lista publica de campeonatos fica aberta");
-  assert.ok(Array.isArray((await api.json()).tournaments));
+  assert.equal(api.status,401,"a API antiga também exige sessão");
+  assert.equal((await api.json()).error,"authentication_required");
   assert.equal((await realFetch(base+"/health")).status,200,"saude continua aberta");
   const signup=await realFetch(base+"/cadastrar",{redirect:"manual"});
   assert.equal(signup.status,200);
@@ -264,10 +258,14 @@ test("historico de partidas distingue resultados privados e oficiais",async()=>{
   store.result(t.id,other.id,1,2,1,ownerId);
   assert.equal(community.history(memberId).length,1);
   assert.equal(community.history(memberId,{publicOnly:true}).length,0);
-  // Fase 3: o perfil é público, mas visitante só enxerga o que foi homologado.
+  // O portão exige sessão; outro membro ainda só enxerga o histórico homologado.
   const visitorProfile=await realFetch(base+"/perfil/"+memberId,{redirect:"manual"});
-  assert.equal(visitorProfile.status,200);
-  assert.doesNotMatch(await visitorProfile.text(),/VOID BRAVO/,"resultado ainda não homologado não aparece para visitante");
+  assert.equal(visitorProfile.status,302);
+  assert.equal(visitorProfile.headers.get("location"),"/entrar?next="+encodeURIComponent("/perfil/"+memberId));
+  const viewer=await login(ownerId,false);
+  const otherMemberProfile=await realFetch(base+"/perfil/"+memberId,{headers:{Cookie:viewer.cookie}});
+  assert.equal(otherMemberProfile.status,200);
+  assert.doesNotMatch(await otherMemberProfile.text(),/VOID BRAVO/,"resultado ainda não homologado não aparece para outro membro");
   assert.equal((await post("/perfil/editar",user,{game_name:"Derrota"})).status,302);
   store.updateStatus(t.id,"closed",ownerId);
   store.editRound(t.id,1,{label:"Queda 1",mapName:"Arena",status:"finished"},ownerId);
@@ -312,8 +310,8 @@ test("jogador da escalação vincula Discord somente com aprovação do capitão
   assert.ok(player);
   store.setPlayerResult(t.id,r.id,1,player.id,2,1,ownerId,true);
   assert.equal(community.history(thirdId).find(x=>x.tournament_id===t.id).player_kills,2);
-  // A estatística aparece no perfil público do jogador aprovado (visual novo: coluna "Abates").
-  const applicantProfile=await realFetch(base+"/perfil/"+thirdId);
+  // Outro membro autenticado vê a estatística do jogador aprovado (coluna "Abates").
+  const applicantProfile=await realFetch(base+"/perfil/"+thirdId,{headers:{Cookie:stranger.cookie}});
   assert.equal(applicantProfile.status,200);
   assert.match(await applicantProfile.text(),/Abates/);
   assert.equal((await realFetch(base+"/minha-conta",{headers:{Cookie:applicant.cookie}})).status,200);

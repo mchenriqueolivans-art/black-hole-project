@@ -27,6 +27,7 @@ const {createApiRoutes}=require("./routes/api");
 const {createWebhookRoute}=require("./routes/webhook");
 const {createLimiter}=require("./rate-limit");
 const requestContext=require("./request-context");
+const {safeReturnPath}=require("./validate");
 const {send,json,redirect,errorPage,cookie,cookies,readBody,clientIp}=require("./http-kit");
 
 // Rotas que iniciam ou concluem OAuth (a conclusão faz chamadas ao Discord).
@@ -49,17 +50,22 @@ function tooMany(res,limit,isApi){
 }
 
 /*
- * Site aberto ao público (Fase 3): visitante vê a home, jogos, torneios,
- * guildas e perfis. NÃO existe um portão geral; cada grupo de rotas decide o
- * acesso no servidor:
- *   - routes/public.js   leitura pública (nunca rascunho; resultado só homologado)
- *   - routes/api.js      cada rota declara "public", "member" ou "admin"
- *   - account-http.js    conta/guildas/inscrição exigem sessão -> login e volta
- *   - /admin             exige sessão de organização
+ * Portal fechado por solicitação do dono: só login/OAuth e assets ficam
+ * disponíveis antes da sessão. Saúde e webhook técnico são tratados antes
+ * deste portão; a ponte Cloudflare usa outro servidor e autenticação Bearer.
+ * Depois da sessão, cada grupo mantém seus controles de papel, CSRF e dados
+ * homologados. Uma escrita recusada nunca vira ação para repetir após login.
  */
 async function route(req,res,u,current) {
   const method=req.method;
   const isApi=u.pathname.startsWith("/api/");
+  if(!current&&!((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))){
+    if(isApi)return json(res,401,{error:"authentication_required",message:"Entre com Discord para continuar."});
+    const admin=u.pathname==="/admin"||u.pathname.startsWith("/admin/");
+    const login=admin?"/admin/login":"/entrar";
+    const next=(method==="GET"||method==="HEAD")?safeReturnPath(u.pathname+u.search):null;
+    return redirect(res,login+(next?"?next="+encodeURIComponent(next):""));
+  }
   // Fase 7: a home publica agora usa o visual novo (design system + buraco negro 3D).
   if(method==="GET"&&u.pathname==="/") return send(res,200,home());
   if(LOGIN_PATHS.has(u.pathname)) {

@@ -5,8 +5,8 @@
  * Contrato:
  *  - Sucesso: objeto JSON com a chave do recurso (ex.: {"guild":{...}}).
  *  - Erro:    {"error":"codigo_estavel","message":"texto para a pessoa"}.
- *  - Cada rota declara seu acesso: "public" (dados que qualquer visitante pode
- *    ver), "member" (exige sessão) ou "admin". A checagem é feita AQUI, no
+ *  - Cada rota declara seu acesso: "member" (exige sessão) ou "admin".
+ *    Leituras também exigem login no portal fechado. A checagem é feita AQUI, no
  *    servidor, independentemente do portão geral de src/http.js.
  *  - Escritas exigem JSON, cabeçalho X-CSRF-Token da sessão e mesma origem.
  *  - Só campos escolhidos saem nas respostas (nunca SELECT * direto): nada de
@@ -120,13 +120,13 @@ function createApiRoutes({json,readBody,getSession,limiter}){
   }
 
   const ROUTES=[
-    {method:"GET",pattern:/^\/api\/games$/,access:"public",run:listGames},
-    {method:"GET",pattern:/^\/api\/games\/([a-z0-9-]{1,40})$/,access:"public",run:showGame},
-    {method:"GET",pattern:/^\/api\/guilds$/,access:"public",run:listGuilds},
-    {method:"GET",pattern:/^\/api\/guilds\/(\d{1,15})$/,access:"public",run:showGuild},
-    {method:"GET",pattern:/^\/api\/tournaments$/,access:"public",run:listTournaments},
-    {method:"GET",pattern:/^\/api\/tournaments\/(\d{1,15})$/,access:"public",run:showTournament},
-    {method:"GET",pattern:/^\/api\/players\/(\d{16,22})$/,access:"public",run:showPlayer},
+    {method:"GET",pattern:/^\/api\/games$/,access:"member",run:listGames},
+    {method:"GET",pattern:/^\/api\/games\/([a-z0-9-]{1,40})$/,access:"member",run:showGame},
+    {method:"GET",pattern:/^\/api\/guilds$/,access:"member",run:listGuilds},
+    {method:"GET",pattern:/^\/api\/guilds\/(\d{1,15})$/,access:"member",run:showGuild},
+    {method:"GET",pattern:/^\/api\/tournaments$/,access:"member",run:listTournaments},
+    {method:"GET",pattern:/^\/api\/tournaments\/(\d{1,15})$/,access:"member",run:showTournament},
+    {method:"GET",pattern:/^\/api\/players\/(\d{16,22})$/,access:"member",run:showPlayer},
     {method:"GET",pattern:/^\/api\/me$/,access:"member",run:showMe},
     {method:"PUT",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:saveMyProfile},
     {method:"DELETE",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:removeMyProfile},
@@ -155,7 +155,7 @@ function createApiRoutes({json,readBody,getSession,limiter}){
       }
       const {route,match}=found;
       const session=getSession(req);
-      if(route.access!=="public"&&!session)throw new HttpError(401,"authentication_required","Entre com Discord para continuar.");
+      if(!session)throw new HttpError(401,"authentication_required","Entre com Discord para continuar.");
       if(route.access==="admin"&&!session.isAdmin)throw new HttpError(403,"forbidden","Acesso exclusivo da organização.");
       const ctx={params:match.slice(1),query:u.searchParams,session,body:null};
       if(route.write){

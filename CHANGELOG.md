@@ -2,18 +2,16 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Login obrigatório religado (Claude) (12/11/2026)
+
+- A pedido do dono, o site volta a **exigir login** em todo o conteúdo: reaplicado o portão de `src/http.js` que leva o visitante à entrada, e as leituras de catálogo em `src/routes/api.js` voltam a exigir sessão. Só login/OAuth, assets e `/health` ficam antes da sessão; conta/admin e escritas seguem com seus controles e CSRF. Reposto `test/private-site.test.js` e as expectativas de "privado" em api/auth/community.
+- Ambiente de teste passa a ser a **produção** (site novo, sem usuários), onde o Discord real permite o login — a homolog roda sem Discord. Produção publicada só com backup do banco antes.
+
 ### Home — buraco negro ancora no canto ao rolar (Claude) (12/11/2026)
 
 - A pedido do dono: o buraco negro deixa de sumir depois do herói. A cena virou **fixa e persistente** na página inteira (`data-bh-dock` em `web/motion/blackhole.js`, lê a rolagem da página): no topo, grande e centralizado atrás do "Boas-Vindas"; ao rolar ~uma tela, **ancora no canto direito mostrando ~metade e fica girando** enquanto a pessoa lê o resto.
 - `web/components/home.js` reestruturado (cena fixa + véu à esquerda + conteúdo puxado à esquerda no desktop, deixando a direita livre p/ o orbe) + novo `web/home.css`. A curva do modo `home` foi ajustada (ancora mais à direita, encolhe de leve, gira sempre).
 - Testes atualizados (`blackhole-modes`, `motion-preference`, `login-screen`). **215/215 + check.** Conferido no navegador (desktop e celular), sem erros no console.
-
-### Reabertura do site ao público (Claude) — revertido o "portal fechado" (12/11/2026)
-
-- A pedido do dono, revertido o "exige sessão no site" que o Codex havia introduzido: o site volta a ser **aberto ao público** (Fase 3). Visitante vê home, jogos, torneios, página de guilda e perfil; **as áreas de conta/admin continuam exigindo login** (login contextual), e as escritas seguem com CSRF.
-- `src/http.js`: removido o portão geral que redirecionava todo visitante ao login. `src/routes/api.js`: leituras de catálogo (`games`, `guilds`, `tournaments`, `players`) voltam a ser `public`. Mantidas as melhorias legítimas do Codex (logout por POST+CSRF, hook `data-login-discord`).
-- Removido `test/private-site.test.js`; revertidas as expectativas de "privado" em api/auth/community para "público". **215/215 + check.** Conferido no navegador: visitante abre home e perfil (200); `/minha-conta` e `/guildas` pedem login.
-
 ### Redesign do visual (Claude) — GUILDAS e PERFIL recriados (12/11/2026)
 
 - Mesma linguagem (preto e luz) aplicada às páginas públicas, substituindo os cartões de vidro prata e os eyebrows em caixa-alta. Novo `web/pages.css` (escopado `.bh-pg`, via `page({styles})`), compartilhado pelas duas telas.
