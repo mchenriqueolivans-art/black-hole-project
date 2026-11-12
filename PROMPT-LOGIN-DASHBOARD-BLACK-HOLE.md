@@ -160,16 +160,15 @@ herói inicial** e, se agradar, reaproveitar na tela de login. **Decidir intensi
 
 - Rota: `GET /minha-conta` → `newAccount.myAccount(session)` em `web/components/account.js`.
   (Há um preview restrito à organização em `/admin/preview/conta` para testar o visual.)
-- Já usa o design system. Seções de cima para baixo:
-  1. **Herói do perfil** (`.bh-profile-hero`): avatar + nome do Discord + "Minha conta".
-  2. **Perfis por jogo** (criar/editar/remover — `POST /perfil/jogo`).
-  3. **Minhas guildas**.
-  4. **Minhas inscrições** em campeonatos.
-- **Passo 5 concluído localmente:** conteúdo envolvido em `.bh-account-stage[data-bh-stage]`,
-  com uma única cena decorativa `data-bh-mode="dashboard"`, sticky durante a rolagem. O conteúdo
-  segue no fluxo normal em `.bh-account-content`, acima de um véu que preserva a leitura.
-  Os dados, formulários e `data-reveal` são os mesmos. A curva dashboard ainda clona a home;
-  a coreografia própria é o Passo 6.
+- **Visual recriado a pedido do dono**, após rejeição da moldura inicial do Passo 5 e aprovação
+  das referências Terminal VOID e editorial prata. O layout atual combina navegação lateral,
+  cartão de identidade com arte própria do buraco negro, perfis em painel prata, inscrições como
+  capitão e comunidade em painel separado. No celular vira uma coluna com navegação horizontal.
+- Componente `.bh-console`: dados reais e formulários POST/CSRF preservados. A arte raster é
+  independente de WebGL, com hover desligável pelo opt-out. A conta não carrega o antigo canvas
+  de fundo; home e login continuam com seu motor Three.js original.
+- `ui/account.js` controla âncoras, offset da barra e destino ativo; criar/editar/remover funcionam
+  com formulários nativos. A coreografia específica ao scroll deverá ser adaptada ao novo layout.
 
 ### O que "melhorar o dashboard" significa aqui
 Transformar em um **painel/cockpit** com o buraco negro como **fundo vivo que reage ao scroll**: ao
@@ -243,7 +242,9 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
   **187/187 + check**; navegador desktop/celular, rolagem, edição real em SQLite temporário,
   teclado, nomes longos, conta vazia, opt-out e fallback sem WebGL simulado.
   **Aguardando aprovação visual antes do Passo 6; sem publicação.**
-- [ ] **Passo 6 — Interação de scroll do dashboard.** Implementar a curva `dashboard` (orbe no canto,
+  → **SUBSTITUÍDO por recriação visual aprovada (11/11/2026).** O dono rejeitou esta moldura e
+  aprovou dois conceitos anexados; o Terminal VOID atual combina esses conceitos. Ver registro abaixo.
+- [ ] **Passo 6 — Interação de scroll do dashboard (replanejar para o Terminal VOID aprovado).** Implementar a curva `dashboard` (orbe no canto,
   mudança de humor por seção). Refinar com o dono. **PARADA: aprovar a sensação.**
 - [ ] **Passo 7 — Polimento + acessibilidade + desempenho.** Conferir teclado, foco, contraste,
   fallback sem WebGL, `bh-reduce`, 60fps em PC fraco e no celular. Atualizar
@@ -355,3 +356,20 @@ passos correspondentes:
   do código do produto. O cenário sem WebGL do login e o polimento global seguem no Passo 7.
   Prints/logs em `_work/codex-dashboard-step5/` (ignorados pelo Git).
   **PARADA para aprovação do layout antes do Passo 6. Nada publicado na homolog ou produção.**
+- 11/11/2026 (data local) — **RECRIAÇÃO VISUAL APROVADA E IMPLEMENTADA (Codex).** O dono rejeitou
+  a moldura inicial e aprovou as imagens Terminal VOID (rail/três colunas) e editorial (perfis prata).
+  Esses dois alvos foram combinados no componente real: identidade com arte própria, navegação,
+  painel prata de perfis, inscrições como capitão e guildas separadas. Sem inventar estatísticas.
+  Arte PNG gerada pelo ImageGen; 8 ícones Phosphor regular 2.1.1 locais, MIT, proveniência em
+  `web/vendor/phosphor/README.md`; allowlist explícita de assets e check do novo módulo.
+  `ui/account.js` respeita offsets do desktop/celular, abre o deep link do formulário e mantém
+  destino ativo. A criação usa summary nativo único, inclusive sem JS; labels associadas aos campos.
+  RED observado no contrato novo antes da implementação. Testes finais **187/187 + check**.
+  Revisão de código identificou offset/aba ativa/hover; corrigidos e conferidos no navegador.
+  QA visual comparou referência e captura juntas, corrigiu CTA duplicado e acabamento das superfícies,
+  recapturou e passou (`design-qa.md`). Polimento P3 restante: metadados/nav e ornamentos mais discretos.
+  Navegador: criar, editar, remover, hashes/deep link, teclado, opt-out, conta vazia e celular
+  390×844 sem excesso horizontal, inclusive formulário aberto. Sem erros de console.
+  O buraco negro do cartão é arte raster com hover; não afirmar que a coreografia ao scroll está pronta.
+  Home/login e backend de conta/OAuth/pagamentos/banco não alterados. Preview local com SQLite
+  temporário e dados fictícios mantido para revisão. Homolog/produção e GitHub não alterados.

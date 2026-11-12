@@ -9,10 +9,12 @@ const {GAMES,findGame}=require("../../src/games");
 const community=require("../../src/community");
 const profiles=require("../../src/profiles");
 const {PLATFORMS,REGIONS}=profiles;
-const {html:h,fmtDate}=require("../../src/security");
+const {html:h}=require("../../src/security");
+const {assetUrl}=require("../../src/static-assets");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const opt=(value,label,sel)=>`<option value="${h(value)}"${sel===value?" selected":""}>${h(label)}</option>`;
+const icon=name=>`<img class="bh-console-icon" src="${assetUrl("vendor/phosphor/"+name+".svg")}" width="24" height="24" alt="" aria-hidden="true">`;
 
 function profileForm(session,existing){
   const taken=new Set(profiles.profilesFor(session.userId).map(p=>p.game_id));
@@ -22,15 +24,15 @@ function profileForm(session,existing){
   const p=existing||{};
   const gameField=existing
     ? `<input type="hidden" name="game" value="${h(existing.game_id)}"><p class="bh-label">${h(findGame(existing.game_id)?.name||existing.game_id)}</p>`
-    : `<select class="bh-input" name="game" required><option value="" disabled selected>Escolha o jogo</option>${options.map(g=>opt(g.id,g.name)).join("")}</select>`;
+    : `<select class="bh-input" id="game-novo" name="game" required><option value="" disabled selected>Escolha o jogo</option>${options.map(g=>opt(g.id,g.name)).join("")}</select>`;
   return `<form class="bh-stack" method="post" action="/perfil/jogo">${csrf(session)}
-    <div class="bh-field"><label>Jogo</label>${gameField}</div>
+    <div class="bh-field"><label${existing?"":' for="game-novo"'}>Jogo</label>${gameField}</div>
     <div class="bh-field"><label for="nick-${h(p.game_id||"novo")}">Apelido no jogo</label>
       <input class="bh-input" id="nick-${h(p.game_id||"novo")}" name="nickname" required minlength="2" maxlength="32" value="${h(p.nickname||"")}" placeholder="Seu nome competitivo"></div>
-    <div class="bh-field"><label>ID no jogo (opcional)</label><input class="bh-input" name="ingame_id" maxlength="40" value="${h(p.ingame_id||"")}" placeholder="Ex.: Nome#BR1"></div>
+    <div class="bh-field"><label for="ingame-${h(p.game_id||"novo")}">ID no jogo (opcional)</label><input class="bh-input" id="ingame-${h(p.game_id||"novo")}" name="ingame_id" maxlength="40" value="${h(p.ingame_id||"")}" placeholder="Ex.: Nome#BR1"></div>
     <div class="bh-row">
-      <div class="bh-field"><label>Plataforma</label><select class="bh-input" name="platform"><option value="">—</option>${PLATFORMS.map(x=>opt(x,x.toUpperCase(),p.platform)).join("")}</select></div>
-      <div class="bh-field"><label>Região</label><select class="bh-input" name="region"><option value="">—</option>${REGIONS.map(x=>opt(x,x,p.region)).join("")}</select></div>
+      <div class="bh-field"><label for="platform-${h(p.game_id||"novo")}">Plataforma</label><select class="bh-input" id="platform-${h(p.game_id||"novo")}" name="platform"><option value="">—</option>${PLATFORMS.map(x=>opt(x,x.toUpperCase(),p.platform)).join("")}</select></div>
+      <div class="bh-field"><label for="region-${h(p.game_id||"novo")}">Região</label><select class="bh-input" id="region-${h(p.game_id||"novo")}" name="region"><option value="">—</option>${REGIONS.map(x=>opt(x,x,p.region)).join("")}</select></div>
     </div>
     ${c.button({label:existing?"Salvar perfil":"Criar perfil",variant:"gold",type:"submit"})}</form>`;
 }
@@ -43,43 +45,69 @@ function myAccount(session,{preview=false}={}){
 
   const profileCards=gameProfiles.map(p=>{
     const game=findGame(p.game_id,{includeLegacy:true});
-    return c.glassCard(`<div class="bh-stack"><div class="bh-row"><span class="bh-tag">${h(game?.tag||"—")}</span><h4>${h(p.nickname)}</h4></div>
-      <p class="bh-muted">${h(game?.name||"Jogo")}${p.region?" · "+h(p.region):""}${p.platform?" · "+h(p.platform.toUpperCase()):""}</p>
-      <details class="bh-inline-form"><summary class="bh-label">Editar</summary>${profileForm(session,p)}
-        <form method="post" action="/perfil/jogo/remover">${csrf(session)}<input type="hidden" name="game" value="${h(p.game_id)}">
-          ${c.button({label:"Remover perfil",variant:"danger",type:"submit"})}</form></details>`,{tone:"solid"});
+    return `<article class="bh-console-profile">
+      <div class="bh-console-profile-info"><span class="bh-console-game-tag">${h(game?.tag||"—")}</span>
+        <div><h3>${h(game?.name||"Jogo")}</h3><p>${h(p.nickname)}</p></div>
+        <span class="bh-console-platform">${h(p.platform?p.platform.toUpperCase():"Plataforma não definida")}${p.region?" · "+h(p.region):""}</span></div>
+      <details class="bh-inline-form bh-console-edit"><summary>Editar</summary>
+        <div class="bh-console-editor">${profileForm(session,p)}
+          <form method="post" action="/perfil/jogo/remover">${csrf(session)}<input type="hidden" name="game" value="${h(p.game_id)}">
+            ${c.button({label:"Remover perfil",variant:"danger",type:"submit"})}</form></div>
+      </details></article>`;
   }).join("");
 
   const addForm=profileForm(session,null);
-  const regRows=registrations.length?`<div class="bh-stack">${registrations.map(r=>`<a class="bh-card" href="/torneio/${Number(r.tournament_id)}">
-    ${c.status(r.status==="confirmed"?"open":"closed")}<h4>${h(r.title)}</h4>
-    <p class="bh-card-meta"><span>${h(findGame(r.game_id,{includeLegacy:true})?.name||"Jogo")}</span><span>Equipe: ${h(r.team_name)}</span></p></a>`).join("")}</div>`
-    : c.emptyState({title:"Sem inscrições",text:"Você ainda não inscreveu uma equipe. Encontre um campeonato aberto.",action:c.button({label:"Ver jogos",variant:"ghost",href:"/#jogos"})});
-
+  const states={confirmed:"Confirmada",pending:"Pagamento pendente",expired:"Expirada",review:"Em análise",refunded:"Estornada",cancelled:"Cancelada"};
+  const regRows=registrations.map(r=>`<a class="bh-console-registration" href="/torneio/${Number(r.tournament_id)}">
+    ${icon("trophy")}<div><h3>${h(r.title)}</h3><p>Equipe: ${h(r.team_name)}<span>${h(findGame(r.game_id,{includeLegacy:true})?.name||"Jogo")}</span></p></div>
+    <span class="bh-console-status" data-status="${h(r.status)}">${h(states[r.status]||"Consultar inscrição")}</span>${icon("arrow-up-right")}</a>`).join("");
+  const guildCards=guilds.map(g=>`<article class="bh-console-guild">
+    <div class="bh-console-guild-heading"><span class="bh-console-guild-tag">${h(g.tag)}</span><div><h3>${h(g.name)}</h3>
+      <p>${h(findGame(g.game_id,{includeLegacy:true})?.name||"Jogo")} · ${Number(g.member_count)||0} ${(Number(g.member_count)||0)===1?"membro":"membros"}</p></div></div>
+    ${g.description?`<p class="bh-console-guild-description">${h(g.description)}</p>`:""}
+    <a class="bh-console-text-link" href="/guilda/${Number(g.id)}">Abrir guilda ${icon("arrow-up-right")}</a></article>`).join("");
+  const navItems=[["visao-geral","house","Início"],["perfis","game-controller","Perfis"],["guildas","users-three","Guildas"],["inscricoes","trophy","Inscrições"]];
+  const count=(n,singular,plural)=>`${n} ${n===1?singular:plural}`;
+  const avatar=`<img class="bh-console-avatar" src="${h(community.avatarUrl(account))}" width="48" height="48" alt="Sua foto" referrerpolicy="no-referrer">`;
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Minha conta — ainda não publicada</div>':""}
-  <div class="bh-account-stage" data-bh-stage>
-  <div class="bh-bh" data-blackhole data-bh-mode="dashboard" aria-hidden="true"></div>
-  <div class="bh-account-content">
-  <section class="bh-section bh-profile-hero"><div class="bh-wrap">
-    <div class="bh-profile-head" data-reveal>
-      <img class="bh-profile-avatar" src="${h(community.avatarUrl(account))}" alt="Sua foto" referrerpolicy="no-referrer">
-      <div class="bh-stack"><span class="bh-label">Minha conta</span><h1>${h(account.display_name)}</h1>
-        <p class="bh-muted">Entrou com Discord. Nenhuma senha é guardada.</p></div></div>
-  </div></section>
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Identidade competitiva</span><h2>Perfis por jogo</h2>
-      <p class="bh-muted">Crie um perfil por jogo para aparecer no ranking e ser encontrado por guildas.</p></div>
-    <div class="bh-grid">${profileCards}</div>
-    ${addForm?c.glassCard(`<div class="bh-stack"><h4>Adicionar perfil de jogo</h4>${addForm}</div>`,{tone:"solid"}):'<p class="bh-muted">Você já tem perfil em todos os jogos disponíveis.</p>'}
-  </div></section>
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Comunidade</span><h2>Minhas guildas</h2></div>
-    <div>${guilds.length?`<div class="bh-grid">${guilds.map(c.guildCard).join("")}</div>`:c.emptyState({title:"Nenhuma guilda",text:"Crie uma guilda ou entre com um convite.",action:c.button({label:"Ir para guildas",variant:"gold",href:"/guildas"})})}</div>
-  </div></section>
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Competição</span><h2>Minhas inscrições</h2></div><div>${regRows}</div>
-  </div></section>
-  </div></div>`;
-  return c.page({title:"Minha conta",body,modules:["motion/blackhole.js"]});
+  <div class="bh-console">
+    <nav class="bh-console-rail" aria-label="Navegação da conta">
+      <a class="bh-console-rail-brand" href="/" aria-label="Black Hole Esports — início"><img src="${assetUrl("images/void-observatory.png")}" width="56" height="56" alt=""></a>
+      <div class="bh-console-rail-links">${navItems.map(([id,glyph,label],i)=>`<a href="#${id}" data-account-nav${i===0?' aria-current="location"':""}>${icon(glyph)}<span>${label}</span></a>`).join("")}</div>
+      <a class="bh-console-rail-back" href="/" aria-label="Voltar ao site">${icon("arrow-left")}</a>
+    </nav>
+    <div class="bh-console-frame" id="visao-geral">
+      <div class="bh-console-kicker"><span>TERMINAL <b>VOID</b></span><span>ÁREA DO JOGADOR</span></div>
+      <div class="bh-console-layout">
+        <aside class="bh-console-identity" aria-label="Sua identidade">
+          <div class="bh-console-art" aria-hidden="true"><img src="${assetUrl("images/void-observatory.png")}" width="1254" height="1254" alt=""></div>
+          <div class="bh-console-identity-body"><div class="bh-console-person">${avatar}<div><p class="bh-console-name">${h(account.display_name)}</p><span>Conectado com Discord</span></div></div>
+            <div class="bh-console-counts">
+              <a href="#perfis">${icon("game-controller")}<span>${count(gameProfiles.length,"perfil","perfis")}</span>${icon("arrow-up-right")}</a>
+              <a href="#guildas">${icon("users-three")}<span>${count(guilds.length,"guilda","guildas")}</span>${icon("arrow-up-right")}</a>
+              <a href="#inscricoes">${icon("trophy")}<span>${count(registrations.length,"inscrição como capitão","inscrições como capitão")}</span>${icon("arrow-up-right")}</a>
+            </div>
+            <a class="bh-console-return" href="/">${icon("arrow-left")} Voltar ao site</a>
+          </div>
+        </aside>
+        <div class="bh-console-work">
+          <header class="bh-console-heading"><h1>Sua central de jogador</h1><p>Tudo pronto para entrar em órbita.</p></header>
+          <section class="bh-console-profiles" id="perfis" aria-labelledby="perfis-title">
+            <div class="bh-console-section-title"><h2 id="perfis-title">Perfis por jogo</h2><span>${String(gameProfiles.length).padStart(2,"0")}</span></div>
+            <div class="bh-console-profile-list">${profileCards||'<div class="bh-console-empty"><h3>Sua jornada começa aqui.</h3><p>Adicione seu primeiro perfil e leve sua identidade para o jogo.</p></div>'}</div>
+            ${addForm?`<details class="bh-console-new" id="novo-perfil"><summary class="bh-console-add">${icon("plus")}Adicionar perfil</summary><div class="bh-console-editor">${addForm}</div></details>`:'<p class="bh-console-complete">Você já tem perfil em todos os jogos disponíveis.</p>'}
+          </section>
+          <section class="bh-console-signups" id="inscricoes" aria-labelledby="inscricoes-title"><div class="bh-console-section-title"><h2 id="inscricoes-title">Inscrições como capitão</h2></div>
+            ${regRows||'<div class="bh-console-empty"><h3>Seu próximo desafio está lá fora.</h3><p>Você ainda não inscreveu uma equipe.</p><a class="bh-console-text-link" href="/#jogos">Explorar campeonatos '+icon("arrow-up-right")+'</a></div>'}
+          </section>
+        </div>
+        <section class="bh-console-community" id="guildas" aria-labelledby="guildas-title"><div class="bh-console-section-title"><h2 id="guildas-title">Sua comunidade</h2></div>
+          ${guildCards||'<div class="bh-console-empty"><h3>Encontre sua equipe.</h3><p>Crie uma guilda ou entre com um convite.</p><a class="bh-console-text-link" href="/guildas">Ir para guildas '+icon("arrow-up-right")+'</a></div>'}
+          <div class="bh-console-community-note"><span>JUNTOS, MAIS LONGE.</span><p>Sua equipe faz parte da sua jornada.</p></div>
+        </section>
+      </div>
+    </div>
+  </div>`;
+  return c.page({title:"Minha conta",body,modules:["ui/account.js"]});
 }
 module.exports={myAccount};

@@ -1,0 +1,13 @@
+# Phosphor Icons
+
+Unmodified **regular** SVG assets from the official `@phosphor-icons/core` package, pinned to **2.1.1**.
+
+- Upstream: https://github.com/phosphor-icons/phosphor-core
+- Package: https://www.npmjs.com/package/@phosphor-icons/core/v/2.1.1
+- Source archive: https://registry.npmjs.org/@phosphor-icons/core/-/core-2.1.1.tgz
+- Archive integrity (SHA-512, verified before extraction): `sha512-v4ARvrip4qBCImOE5rmPUylOEK4iiED9ZyKjcvzuezqMaiRASCHKcRIuvvxL/twvLpkfnEODCOJp5dM4eZilxQ==`
+- License: MIT; the original package license is preserved in `LICENSE`.
+
+The following files were copied byte for byte from `package/assets/regular/` in that archive: `house.svg`, `game-controller.svg`, `users-three.svg`, `trophy.svg`, `arrow-left.svg`, `arrow-up-right.svg`, `plus.svg`, and `sign-out.svg`.
+
+No paths, colors, or SVG structure were changed. No package dependency was installed. The dashboard displays these local files through image elements; visual coloring is applied by the consuming CSS.

@@ -31,6 +31,16 @@ const PUBLIC_FILES=Object.freeze({
   "ui/code-input.js":JS,
   "ui/interactions.js":JS,
   "ui/redeem.js":JS,
+  "ui/account.js":JS,
+  "images/void-observatory.png":"image/png",
+  "vendor/phosphor/house.svg":"image/svg+xml",
+  "vendor/phosphor/game-controller.svg":"image/svg+xml",
+  "vendor/phosphor/users-three.svg":"image/svg+xml",
+  "vendor/phosphor/trophy.svg":"image/svg+xml",
+  "vendor/phosphor/arrow-left.svg":"image/svg+xml",
+  "vendor/phosphor/arrow-up-right.svg":"image/svg+xml",
+  "vendor/phosphor/plus.svg":"image/svg+xml",
+  "vendor/phosphor/sign-out.svg":"image/svg+xml",
   "fonts/archivo-latin.woff2":"font/woff2",
   // Terceiros, versão fixa. Ver web/vendor/VENDOR.md.
   "vendor/gsap.min.js":JS,
@@ -57,7 +67,7 @@ for(const [file,type] of ordered){
     type,content:buffer,
     revision:crypto.createHash("sha256").update(buffer).digest("hex").slice(0,16),
     // woff2 já é comprimido; arquivos minúsculos não compensam.
-    compressible:type!=="font/woff2"&&buffer.length>1024,
+    compressible:!["font/woff2","image/png"].includes(type)&&buffer.length>1024,
     encoded:new Map()
   });
 }

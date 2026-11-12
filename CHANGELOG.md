@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Minha conta — recriação Terminal VOID aprovada (11/11/2026, data local)
+
+- Após rejeição da moldura inicial, o dono aprovou os conceitos Terminal VOID e editorial prata. A conta foi recriada combinando navegação lateral, identidade com arte do buraco negro, painel prata de perfis, inscrições como capitão e comunidade. Uma coluna com navegação horizontal no celular.
+- Consultas, dados, endpoints e CSRF preservados. Formulários nativos de criação/edição/remoção; labels associadas. Novo módulo controla âncoras, barra fixa e aba ativa. O CTA de criação é um único summary, funcional sem JS.
+- Arte PNG própria gerada com ImageGen e ícones locais Phosphor 2.1.1 (MIT, licença/proveniência preservadas). Allowlist explícita e cache versionado; sem CDN. A conta usa arte raster com hover opcional; home/login e seu motor Three.js não mudam. Coreografia ao scroll continua futura.
+- `npm run verify`: **187/187 + check**. Conferido em navegador com banco temporário: criar/editar/remover, navegação/deep link, teclado, opt-out, mobile e estado vazio. QA visual com referência/captura juntas passou após ajustes; relatório `design-qa.md`. Nada publicado na homolog/produção ou GitHub.
+
 ### Login + Dashboard — Passo 5: moldura do dashboard (11/11/2026, data local)
 
 - `myAccount` usa um palco em grade sobreposta com cena decorativa `data-bh-mode="dashboard"`, sticky durante a rolagem, e conteúdo acima dela. O véu escuro preserva a leitura; a decoração não captura cliques. Sem mudar dados, formulários, CSRF, backend ou curva dashboard (Passo 6).

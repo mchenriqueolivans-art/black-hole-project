@@ -632,7 +632,15 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
     187/187 + check; revisao independente sem achados. Conferido desktop,
     celular (sem excesso horizontal na conta), rolagem, edicao de perfil,
     teclado, nomes longos, conta vazia, opt-out e fallback sem WebGL simulado.
-    Aguardando aprovacao VISUAL antes do Passo 6; nada publicado.
+    Visual inicial REJEITADO pelo dono. Recriacao do zero APROVADA com
+    referencias Terminal VOID e editorial prata: implementadas em conjunto.
+    Conta agora tem navegacao lateral/horizontal, identidade com arte PNG,
+    perfis prata, inscricoes como capitao e comunidade. Formularios/dados
+    preservados. 187/187 + check e QA visual passou (design-qa.md).
+    Conferido criar/editar/remover, teclado, hash, mobile e conta vazia.
+    Coreografia ao scroll precisa ser adaptada ao novo layout (Passo 6).
+    Home/login mantem Three.js; conta usa arte raster sem depender de WebGL.
+    Previa local ficticia mantida; nada publicado ou enviado ao GitHub.
     Polimento global pendente: excesso horizontal do LOGIN no celular e
     teste dedicado do LOGIN sem WebGL. Dashboard ja conferido neste passo.
 [ ] Coreografia do texto do heroi na home — ENGAVETADA em 12/11/2026 (nao
