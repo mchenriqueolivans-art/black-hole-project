@@ -328,6 +328,23 @@ html.bh-reduce .bh-bh::before{filter:blur(16px) saturate(.9)}
 .bh-profile-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--bh-space-5);margin-bottom:var(--bh-space-6)}
 .bh-profile-avatar{width:6rem;height:6rem;border-radius:50%;object-fit:cover;border:1px solid var(--bh-line-strong);flex:none}
 
+/* Minha conta: a cena acompanha o conteúdo sem prender os formulários.
+   A grade sobrepõe os dois blocos, sem acrescentar uma tela vazia antes deles.
+   Só a camada decorativa recorta o disco; o palco mantém o sticky funcionando. */
+.bh-account-stage{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr)}
+.bh-account-stage > .bh-bh{grid-area:1/1;position:sticky;inset:auto;top:0;align-self:start;
+  height:100vh;z-index:0;overflow:clip;pointer-events:none}
+.bh-account-content{grid-area:1/1;position:relative;z-index:1;min-width:0;
+  background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(0,0,0,.68) 65%,rgba(0,0,0,.3))}
+.bh-account-content > .bh-profile-hero{min-height:clamp(18rem,42vh,30rem);display:flex;align-items:center}
+.bh-account-content .bh-profile-head{margin-bottom:0}
+.bh-account-content .bh-profile-head > .bh-stack{min-width:0;max-width:100%}
+.bh-account-content h1,.bh-account-content h4{overflow-wrap:anywhere}
+@media (max-width:720px){
+  .bh-account-content{background:rgba(0,0,0,.76)}
+  .bh-account-content > .bh-profile-hero{min-height:auto;padding-block:var(--bh-space-7)}
+}
+
 /* ---- formulário do painel (grade de dois) ------------------------------- */
 .bh-admin-form{display:grid;gap:var(--bh-space-4);grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:end}
 .bh-admin-form > .bh-field:first-child,.bh-admin-form > button{grid-column:1/-1}

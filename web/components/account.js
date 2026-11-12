@@ -1,8 +1,8 @@
 "use strict";
 /*
- * Minha conta — PROTÓTIPO (Plano Mestre, Fase 7). /admin/preview/conta.
+ * Minha conta — conta real e preview da organização em /admin/preview/conta.
  * Inclui o formulário de PERFIL POR JOGO que faltava (posta em /perfil/jogo).
- * Só a própria pessoa vê sua conta; aqui no preview recebe uma sessão fixa.
+ * Só a própria pessoa vê sua conta; o preview usa a sessão da organização.
  */
 const c=require("./index");
 const {GAMES,findGame}=require("../../src/games");
@@ -57,6 +57,9 @@ function myAccount(session,{preview=false}={}){
     : c.emptyState({title:"Sem inscrições",text:"Você ainda não inscreveu uma equipe. Encontre um campeonato aberto.",action:c.button({label:"Ver jogos",variant:"ghost",href:"/#jogos"})});
 
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Minha conta — ainda não publicada</div>':""}
+  <div class="bh-account-stage" data-bh-stage>
+  <div class="bh-bh" data-blackhole data-bh-mode="dashboard" aria-hidden="true"></div>
+  <div class="bh-account-content">
   <section class="bh-section bh-profile-hero"><div class="bh-wrap">
     <div class="bh-profile-head" data-reveal>
       <img class="bh-profile-avatar" src="${h(community.avatarUrl(account))}" alt="Sua foto" referrerpolicy="no-referrer">
@@ -75,7 +78,8 @@ function myAccount(session,{preview=false}={}){
   </div></section>
   <section class="bh-section"><div class="bh-wrap">
     <div class="bh-stack" data-reveal><span class="bh-label">Competição</span><h2>Minhas inscrições</h2></div><div>${regRows}</div>
-  </div></section>`;
-  return c.page({title:"Minha conta",body});
+  </div></section>
+  </div></div>`;
+  return c.page({title:"Minha conta",body,modules:["motion/blackhole.js"]});
 }
 module.exports={myAccount};

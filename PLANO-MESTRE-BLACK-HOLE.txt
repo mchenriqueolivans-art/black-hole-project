@@ -626,8 +626,15 @@ PENDENCIAS DO DONO — FAZER PRIMEIRO NA PROXIMA SESSAO (anotado em 10/11/2026)
     no navegador com SQLite temporario e credenciais ficticias (desktop,
     celular, teclado, opt-out e botao -> Discord). OAuth real nao executado.
     Callback, begin e afterLogin preservados; destino admin e next seguros.
-    Aguardando revisao do dono antes do Passo 5; nada publicado.
-    Polimento pendente: sobra horizontal no celular e teste dedicado sem WebGL.
+    Passo 4 APROVADO pelo dono; Passo 5 (moldura do dashboard) FEITO
+    localmente 11/11/2026 por Codex. Cena dashboard sticky e decorativa,
+    conteudo/formularios preservados, CSS escopado e sem mudar backend.
+    187/187 + check; revisao independente sem achados. Conferido desktop,
+    celular (sem excesso horizontal na conta), rolagem, edicao de perfil,
+    teclado, nomes longos, conta vazia, opt-out e fallback sem WebGL simulado.
+    Aguardando aprovacao VISUAL antes do Passo 6; nada publicado.
+    Polimento global pendente: excesso horizontal do LOGIN no celular e
+    teste dedicado do LOGIN sem WebGL. Dashboard ja conferido neste passo.
 [ ] Coreografia do texto do heroi na home — ENGAVETADA em 12/11/2026 (nao
     commitada; guardada em "git stash": hero-choreography). Motivo, MEDIDO no
     navegador: no palco fixo o texto NAO esta visivel no topo — o bloco de

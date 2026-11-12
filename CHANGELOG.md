@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Login + Dashboard — Passo 5: moldura do dashboard (11/11/2026, data local)
+
+- `myAccount` usa um palco em grade sobreposta com cena decorativa `data-bh-mode="dashboard"`, sticky durante a rolagem, e conteúdo acima dela. O véu escuro preserva a leitura; a decoração não captura cliques. Sem mudar dados, formulários, CSRF, backend ou curva dashboard (Passo 6).
+- CSS restrito à conta, com recorte do fundo e quebra de nomes longos. Conta real e preview administrativo usam a mesma moldura, mantendo a restrição do preview.
+- Cinco testes novos cobrem estrutura, dados escapados/isolados, módulo/CSP, formulários reais com CSRF e autorização. `npm run verify`: **187/187 + check**. Revisão independente sem achados acionáveis.
+- Navegador com SQLite temporário e dados fictícios: desktop/celular, rolagem, salvar perfil, teclado, apelido longo, conta vazia, opt-out e ausência de WebGL simulada pelo servidor QA. Sem excesso horizontal na conta nos cenários verificados. Aguardando aprovação do layout antes do Passo 6; nenhuma publicação.
+
 ### Login + Dashboard — Passo 4: tela ligada ao fluxo real (11/11/2026, data local)
 
 - `/entrar`, `/login`, `/cadastrar` e `/admin/login` mostram a tela de login; o botão inicia o mesmo OAuth em `/entrar/discord`. A tela sozinha não emite cookie/state. O destino administrativo via `destination=admin` preserva o retorno e a reautenticação sem conceder permissões.

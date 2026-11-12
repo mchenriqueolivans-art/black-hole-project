@@ -159,14 +159,17 @@ herói inicial** e, se agradar, reaproveitar na tela de login. **Decidir intensi
 ## 5. ESTADO ATUAL — TELA DE DASHBOARD (`/minha-conta`)
 
 - Rota: `GET /minha-conta` → `newAccount.myAccount(session)` em `web/components/account.js`.
-  (Há um preview sem login em `/admin/preview/conta` para testar o visual.)
+  (Há um preview restrito à organização em `/admin/preview/conta` para testar o visual.)
 - Já usa o design system. Seções de cima para baixo:
   1. **Herói do perfil** (`.bh-profile-hero`): avatar + nome do Discord + "Minha conta".
   2. **Perfis por jogo** (criar/editar/remover — `POST /perfil/jogo`).
   3. **Minhas guildas**.
   4. **Minhas inscrições** em campeonatos.
-- Usa `data-reveal` (revelação ao rolar), mas **não tem buraco negro** nem palco fixo — é uma página
-  comum, estática no fundo.
+- **Passo 5 concluído localmente:** conteúdo envolvido em `.bh-account-stage[data-bh-stage]`,
+  com uma única cena decorativa `data-bh-mode="dashboard"`, sticky durante a rolagem. O conteúdo
+  segue no fluxo normal em `.bh-account-content`, acima de um véu que preserva a leitura.
+  Os dados, formulários e `data-reveal` são os mesmos. A curva dashboard ainda clona a home;
+  a coreografia própria é o Passo 6.
 
 ### O que "melhorar o dashboard" significa aqui
 Transformar em um **painel/cockpit** com o buraco negro como **fundo vivo que reage ao scroll**: ao
@@ -231,10 +234,15 @@ tela, continua caindo para fundo estático sem WebGL, continua 60fps (orçamento
   → **FEITO localmente 11/11/2026 (Codex, retomando o trabalho iniciado por Claude).**
   Tela → `/entrar/discord` → `begin()`, com retorno seguro e destino administrativo preservados.
   182/182 testes + check; conferido no navegador em desktop/celular, teclado e redução de animações.
-  **Aguardando revisão do dono antes do Passo 5; nada publicado na homolog ou produção.**
-- [ ] **Passo 5 — Dashboard (moldura com buraco negro).** Em `account.js`, envolver o conteúdo de
+  **APROVADO pelo dono; seguir para o Passo 5. Nada publicado na homolog ou produção.**
+- [x] **Passo 5 — Dashboard (moldura com buraco negro).** Em `account.js`, envolver o conteúdo de
   `myAccount` num palco/fundo `data-bh-mode="dashboard"` sem alterar os dados. Testar no preview
   `/admin/preview/conta`. **PARADA: aprovar layout.**
+  → **FEITO localmente 11/11/2026 (Codex).** Palco em grade sobreposta, cena sticky decorativa,
+  conteúdo legível e formulários no fluxo normal; mesmo componente na conta real e preview restrito.
+  **187/187 + check**; navegador desktop/celular, rolagem, edição real em SQLite temporário,
+  teclado, nomes longos, conta vazia, opt-out e fallback sem WebGL simulado.
+  **Aguardando aprovação visual antes do Passo 6; sem publicação.**
 - [ ] **Passo 6 — Interação de scroll do dashboard.** Implementar a curva `dashboard` (orbe no canto,
   mudança de humor por seção). Refinar com o dono. **PARADA: aprovar a sensação.**
 - [ ] **Passo 7 — Polimento + acessibilidade + desempenho.** Conferir teclado, foco, contraste,
@@ -329,3 +337,21 @@ passos correspondentes:
   registrar para o polimento do Passo 7, sem alterar CSS ou animação neste passo.
   Prints e logs locais em `_work/codex-login-step4/` (ignorados pelo Git).
   **PARADA antes do Passo 5 e de qualquer publicação; homolog e produção não alteradas.**
+- 11/11/2026 (data local) — Passo 4 APROVADO pelo dono. **Passo 5 FEITO (Codex).**
+  `myAccount` ganhou palco `.bh-account-stage[data-bh-stage]`, uma cena decorativa no modo
+  `dashboard`, e `.bh-account-content` acima dela. Grade sobreposta mantém a cena sticky sem
+  acrescentar espaço vazio; só a decoração é recortada e usa `pointer-events:none`. Véu escuro
+  mantém a leitura e as regras de largura/quebra de títulos ficam restritas à conta.
+  Nenhuma alteração em backend, dados, actions, CSRF ou curva do dashboard.
+  `test/dashboard-scene.test.js` (5 novos): dados escapados e isolados por sessão, estrutura da
+  cena, módulo/CSP, create/edit/remove com CSRF e acesso ao preview. RED observado antes do
+  frontend (3 falhas por ausência da cena/módulo); seletivos 11/11, **verify 187/187 + check**.
+  Revisão independente sem achados acionáveis. Navegador com dados fictícios/SQLite temporário:
+  topo, rolagem (cena fica em top=0 enquanto conteúdo sobe), salvar perfil, teclado, celular
+  390×844, formulário expandido, apelido de 32 caracteres sem espaços e conta sem guilda/inscrição.
+  Nenhuma rolagem horizontal nesses cenários (clientWidth=scrollWidth=375, descontada a barra).
+  Opt-out removeu canvas; simulação de `supportsWebGL()=false` no servidor QA temporário confirmou
+  `.is-static`, canvas ausente, conteúdo legível e nenhum erro no console. A simulação não faz parte
+  do código do produto. O cenário sem WebGL do login e o polimento global seguem no Passo 7.
+  Prints/logs em `_work/codex-dashboard-step5/` (ignorados pelo Git).
+  **PARADA para aprovação do layout antes do Passo 6. Nada publicado na homolog ou produção.**
