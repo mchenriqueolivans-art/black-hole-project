@@ -143,6 +143,6 @@ test("a home autenticada continua com a mesma cena após recriar o login",async(
   const response=await get("/",sMember);
   assert.equal(response.status,200,"membro autenticado acessa a home");
   const home=await response.text();
-  assert.match(home,/<div class="bh-bh" data-blackhole aria-hidden="true"><\/div>/,"home sem data-bh-mode (= modo home)");
+  assert.match(home,/data-blackhole[^>]*data-bh-mode="home"[^>]*data-bh-dock/,"a home monta a cena do buraco negro no modo home (cena fixa)");
   assert.doesNotMatch(home,/data-bh-overlay/,"home sem overlay");
 });

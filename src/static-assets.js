@@ -29,6 +29,7 @@ const PUBLIC_FILES=Object.freeze({
   "auth.css":CSS,
   "account.css":CSS,
   "pages.css":CSS,
+  "home.css":CSS,
   "motion/core.js":JS,
   "motion/blackhole.js":JS,
   "motion/login-scene.js":JS,

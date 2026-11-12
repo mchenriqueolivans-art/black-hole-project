@@ -1,0 +1,39 @@
+/*
+ * Home — cena FIXA do buraco negro (persiste na página inteira).
+ *
+ * O buraco negro não vive só no herói: a cena cobre a janela (position:fixed)
+ * atrás de todo o conteúdo. No topo, grande e centralizado; ao rolar ~uma tela
+ * ele ancora no canto DIREITO mostrando ~metade e fica girando ali. O conteúdo
+ * rola por cima, puxado à esquerda, deixando a direita livre para o orbe.
+ * Escopo .bh-home; carregado por page({styles}).
+ */
+.bh-home{position:relative;z-index:0}
+
+/* Cena fixa (atrás de tudo). */
+.bh-home-scene{position:fixed;inset:0;z-index:0;background:var(--bh-void);overflow:clip}
+.bh-home-bh{position:absolute;inset:0}
+.bh-home .bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bh-home-bh.is-static,.bh-home-bh .bh-bh-fallback{position:absolute;inset:0;
+  background:radial-gradient(38% 46% at 70% 44%,rgba(214,178,106,.12),transparent 60%),
+             radial-gradient(130% 120% at 76% 40%,#0a0b10 0%,#000 72%)}
+
+/* Véu: escurece a esquerda (onde fica o texto) e deixa a direita livre p/ o orbe. */
+.bh-home-scrim{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.82) 30%,rgba(0,0,0,.4) 56%,rgba(0,0,0,0) 80%)}
+
+/* Todo o conteúdo fica ACIMA da cena fixa. */
+.bh-home-hero,.bh-home > .bh-section{position:relative;z-index:1}
+.bh-home > .bh-section{background:transparent}
+
+/* Herói: primeira tela cheia, texto à esquerda sobre o buraco negro. */
+.bh-home-hero{min-height:100vh;display:flex;align-items:center;padding-block:var(--bh-space-8)}
+.bh-home-hero-inner{max-width:46rem}
+
+/* No desktop, o conteúdo puxa à esquerda e deixa a direita respirar para o orbe. */
+@media (min-width:960px){
+  .bh-home > .bh-section > .bh-wrap{margin-left:0;margin-right:auto;max-width:min(62rem,74%)}
+}
+/* No celular o orbe ancora mais discreto atrás; o texto continua legível pelo véu. */
+@media (max-width:720px){
+  .bh-home-scrim{background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,.72) 60%,#000 100%)}
+}

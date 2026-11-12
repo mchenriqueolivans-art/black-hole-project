@@ -38,7 +38,8 @@ test("o buraco negro usa palco fixo e desliza para o lado no scroll (estilo site
   const comp=fs.readFileSync(path.join(__dirname,"..","web","components","index.js"),"utf8");
   assert.match(comp,/data-bh-stage/,"o hero alto cria o palco");
   const home=fs.readFileSync(path.join(__dirname,"..","web","components","home.js"),"utf8");
-  assert.match(home,/\{tall:true\}/,"a home usa o palco fixo");
+  assert.match(home,/data-bh-dock/,"a home usa a cena FIXA que ancora o buraco negro no canto ao rolar");
+  assert.match(home,/data-bh-mode="home"/,"a home usa a coreografia do modo home");
 });
 
 test("existe o botão de opt-out e o handler que salva e recarrega",()=>{

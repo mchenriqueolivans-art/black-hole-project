@@ -38,17 +38,17 @@ test("login tem curva própria (Passo 3: mergulho); dashboard, por enquanto, clo
   assert.match(src,/dashboard\(s,t,e,pointer\)\{MODES\.home\(s,t,e,pointer\);\}/,"dashboard ainda clona a home");
 });
 
-test("a curva da HOME continua a aprovada: encolhe até ~metade e vai para a direita",()=>{
+test("a curva da HOME ancora o buraco negro no canto direito ao rolar, girando",()=>{
   const home=/home\(s,t,e,pointer\)\{([\s\S]*?)\n\s*\},/.exec(src);
   assert.ok(home,"há a curva home");
   const body=home[1];
-  assert.match(body,/s\.group\.rotation\.z=t\*0\.08/);
-  assert.match(body,/s\.group\.rotation\.x=-0\.95\+e\*0\.22/);
-  assert.match(body,/s\.group\.position\.x=e\*2\.3/,"vai para a direita, dentro da tela");
-  assert.match(body,/s\.group\.scale\.setScalar\(1-e\*0\.5\)/,"encolhe para ~metade");
-  assert.match(body,/s\.camera\.position\.z=6\.2\+e\*0\.3/);
-  assert.match(body,/s\.camera\.position\.y=0\.9-e\*0\.08/);
+  assert.match(body,/s\.group\.rotation\.z=t\*0\.08/,"gira sempre, independente do scroll");
+  assert.match(body,/s\.group\.position\.x=e\*3\.6/,"ancora na borda direita (metade pra fora)");
+  assert.match(body,/s\.group\.scale\.setScalar\(1-e\*0\.38\)/,"encolhe de leve");
   assert.match(body,/s\.stars\.position\.x=-e\*1\.2/);
+  // A cena da home é FIXA e lê a rolagem da página inteira (data-bh-dock).
+  assert.match(src,/const dock=container\.hasAttribute\("data-bh-dock"\)/,"há o modo de cena fixa ancorada");
+  assert.match(src,/window\.scrollY\/\(window\.innerHeight/,"o progresso vem da rolagem da página");
 });
 
 test("o render usa a curva do modo e mantém o que é comum (ponteiro, estrelas, lookAt)",()=>{

@@ -85,15 +85,16 @@ const DISK_FRAG=`
 // grupo, câmera e estrelas. O que é comum a todos os modos (parallax do
 // ponteiro, giro das estrelas, lookAt) fica no render.
 const MODES={
-  // HOME (aprovado pelo dono em 11/11/2026): no topo, grande e centralizado; ao
-  // rolar, ENCOLHE (até ~metade) e vai para o lado DIREITO, ficando dentro da tela.
+  // HOME: no topo, grande e centralizado (atrás do "Boas-Vindas"); ao rolar, ele
+  // ANCORA no canto DIREITO mostrando ~metade (parte pra fora), girando ali
+  // enquanto a pessoa lê o resto da página (cena fixa, ver data-bh-dock).
   home(s,t,e,pointer){
-    s.group.rotation.z=t*0.08;
-    s.group.rotation.x=-0.95+e*0.22;
-    s.group.position.x=e*2.3;            // para a direita, mas DENTRO da tela
-    s.group.scale.setScalar(1-e*0.5);    // encolhe para ~metade do tamanho
-    s.camera.position.z=6.2+e*0.3;       // a câmera quase não mexe
-    s.camera.position.y=0.9-e*0.08;
+    s.group.rotation.z=t*0.08;           // gira sempre (independe do scroll)
+    s.group.rotation.x=-0.95+e*0.2;
+    s.group.position.x=e*3.6;            // ancora na borda direita (metade pra fora)
+    s.group.scale.setScalar(1-e*0.38);   // encolhe de leve
+    s.camera.position.z=6.2+e*0.15;      // a câmera quase não mexe
+    s.camera.position.y=0.9-e*0.05;
     s.stars.position.x=-e*1.2;           // estrelas puxam de leve para o lado oposto
   },
   // LOGIN (Passo 3 do PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md): rolar "puxa" a
@@ -235,10 +236,16 @@ function mount(container){
   // (sticky) e o progresso é medido pelo palco alto que rola por baixo — assim o
   // buraco negro persiste e desliza enquanto a pessoa rola. Fora do palco, usa a
   // própria seção.
+  // data-bh-dock (home): a cena é FIXA e cobre a página inteira; o progresso vem
+  // da rolagem da página. Ao rolar ~uma tela, o buraco negro "ancora" no canto
+  // direito (metade pra fora) e fica girando ali enquanto a pessoa lê o resto.
+  const dock=container.hasAttribute("data-bh-dock");
   const stage=container.closest("[data-bh-stage]");
   let scroll=0;const pointer={x:0,y:0};
   function readScroll(){
-    if(stage){
+    if(dock){
+      scroll=Math.min(1,Math.max(0,window.scrollY/(window.innerHeight*0.9)));
+    }else if(stage){
       const rect=stage.getBoundingClientRect();
       const scrollable=Math.max(1,rect.height-window.innerHeight);
       scroll=Math.min(1,Math.max(0,-rect.top/scrollable));

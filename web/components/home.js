@@ -1,14 +1,11 @@
 "use strict";
 /*
- * Nova home — PROTÓTIPO (Plano Mestre, Fase 6).
+ * Home pública (/). Usa o design system e dados REAIS do banco.
  *
- * Servida só em /admin/preview/home (organização) ate o dono aprovar; NAO
- * substitui a home atual. Usa o design system (web/components) e os dados
- * REAIS do banco (contagens, membros) — nada de numero inventado.
- *
- * Ordem das secoes (conforme o brief): apresentacao institucional -> quem
- * somos -> comunidade/membros -> ponte "cada guilda, seu jogo" -> os 3
- * modulos de jogo no fim.
+ * O buraco negro 3D é uma CENA FIXA que cobre a página inteira (data-bh-dock):
+ * no topo aparece grande e centralizado atrás do "Boas-Vindas"; ao rolar, ancora
+ * no canto direito mostrando ~metade e fica girando ali enquanto a pessoa lê o
+ * resto. Visual específico em web/home.css.
  */
 const c=require("./index");
 const {GAMES}=require("../../src/games");
@@ -46,10 +43,10 @@ function home({preview=false}={}){
   const published=store.tournaments().filter(t=>t.status!=="draft"&&t.status!=="cancelled");
   const openNow=published.filter(t=>t.status==="open").length;
 
-  const hero=c.blackHoleHero(`<span class="bh-eyebrow">BLACK HOLE ESPORTS · THE VOID</span>
+  const heroInner=`<span class="bh-eyebrow">BLACK HOLE ESPORTS · THE VOID</span>
     <h1>Boas-Vindas<br>ao VOID</h1>
     <p class="bh-lead">Mais que uma guilda: um universo para quem compete, cria e evolui nos games. Comunidade, guildas e campeonatos sob uma só identidade.</p>
-    <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",variant:"gold",size:"lg",href:"#sobre"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"#jogos"})}</div>`,{tall:true});
+    <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",variant:"gold",size:"lg",href:"#sobre"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"#jogos"})}</div>`;
 
   const sobre=`<section class="bh-section" id="sobre"><div class="bh-wrap">
     <div class="bh-stack" data-gap="lg" data-reveal>
@@ -88,8 +85,13 @@ function home({preview=false}={}){
   </div></section>`;
 
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>':""}
-    ${hero}${sobre}${comunidade}${ponte}${jogos}`;
+    <div class="bh-home">
+      <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-bh" data-blackhole data-bh-mode="home" data-bh-dock></div></div>
+      <div class="bh-home-scrim" aria-hidden="true"></div>
+      <section class="bh-home-hero"><div class="bh-wrap bh-home-hero-inner" data-reveal="fade">${heroInner}</div></section>
+      ${sobre}${comunidade}${ponte}${jogos}
+    </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
-    body,modules:["motion/blackhole.js"]});
+    body,styles:["home.css"],modules:["motion/blackhole.js"]});
 }
 module.exports={home,previewHome:()=>home({preview:true})};

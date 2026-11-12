@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Home — buraco negro ancora no canto ao rolar (Claude) (12/11/2026)
+
+- A pedido do dono: o buraco negro deixa de sumir depois do herói. A cena virou **fixa e persistente** na página inteira (`data-bh-dock` em `web/motion/blackhole.js`, lê a rolagem da página): no topo, grande e centralizado atrás do "Boas-Vindas"; ao rolar ~uma tela, **ancora no canto direito mostrando ~metade e fica girando** enquanto a pessoa lê o resto.
+- `web/components/home.js` reestruturado (cena fixa + véu à esquerda + conteúdo puxado à esquerda no desktop, deixando a direita livre p/ o orbe) + novo `web/home.css`. A curva do modo `home` foi ajustada (ancora mais à direita, encolhe de leve, gira sempre).
+- Testes atualizados (`blackhole-modes`, `motion-preference`, `login-screen`). **215/215 + check.** Conferido no navegador (desktop e celular), sem erros no console.
+
 ### Reabertura do site ao público (Claude) — revertido o "portal fechado" (12/11/2026)
 
 - A pedido do dono, revertido o "exige sessão no site" que o Codex havia introduzido: o site volta a ser **aberto ao público** (Fase 3). Visitante vê home, jogos, torneios, página de guilda e perfil; **as áreas de conta/admin continuam exigindo login** (login contextual), e as escritas seguem com CSRF.
