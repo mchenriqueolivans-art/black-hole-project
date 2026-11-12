@@ -1,0 +1,113 @@
+/*
+ * BLACK HOLE ESPORTS — páginas de conteúdo (guildas e perfil).
+ *
+ * Mesma linguagem do login e do dashboard: um material só, preto e luz. Sem
+ * cartões de vidro prata, sem eyebrow em caixa-alta, sem telhas. Heróis
+ * tipográficos (com o buraco negro 3D nas páginas de identidade), seções
+ * separadas por fios de 1px e formulários limpos. Escopado em .bh-pg; carregado
+ * por cima da ui.css via page({styles}).
+ */
+
+/* ---- herói ------------------------------------------------------------- */
+.bh-pg-hero{padding-block:var(--bh-space-8) var(--bh-space-6)}
+.bh-pg-hero--scene{position:relative;isolation:isolate;overflow:hidden;
+  min-height:min(58vh,32rem);display:flex;align-items:flex-end;padding-top:var(--bh-space-9)}
+.bh-pg-scene{position:absolute;inset:0;z-index:-2;background:var(--bh-void)}
+.bh-pg-bh{position:absolute;inset:0}
+.bh-pg .bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bh-pg-bh.is-static,.bh-pg-bh .bh-bh-fallback{position:absolute;inset:0;
+  background:radial-gradient(40% 48% at 66% 42%,rgba(214,178,106,.10),transparent 60%),
+             radial-gradient(120% 120% at 70% 36%,#0a0b10 0%,#000 72%)}
+.bh-pg-scrim{position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(0deg,#000 0%,rgba(0,0,0,.7) 26%,rgba(0,0,0,.2) 60%,transparent 84%),
+             linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.2) 48%,transparent 74%)}
+
+.bh-pg-crumb{margin:0 0 1.2rem;color:var(--bh-steel);font-size:.85rem}
+.bh-pg-crumb a{color:var(--bh-silver);text-decoration:none}
+.bh-pg-crumb a:hover{color:#fff}
+.bh-pg-crumb span{margin:0 .5rem;color:var(--bh-line-strong)}
+.bh-pg-badge{display:inline-flex;align-items:center;gap:.6rem;margin-bottom:.8rem}
+.bh-pg-tag{font-size:.72rem;letter-spacing:.14em;color:var(--bh-steel);
+  border:1px solid var(--bh-line-strong);border-radius:3px;padding:.2rem .5rem;line-height:1}
+.bh-pg-title{margin:0;font-stretch:125%;font-weight:800;color:#fff;
+  font-size:clamp(2.4rem,1.5rem + 5vw,4.75rem);line-height:.94;letter-spacing:-.02em;overflow-wrap:anywhere}
+.bh-pg-lead{margin:1.1rem 0 0;max-width:42ch;color:var(--bh-silver);
+  font-size:clamp(1.02rem,1rem + .4vw,1.25rem);line-height:1.5}
+.bh-pg-meta{margin:1rem 0 0;color:var(--bh-steel);font-size:.9rem}
+.bh-pg-avatar{width:4.5rem;height:4.5rem;border-radius:50%;object-fit:cover;
+  border:1px solid var(--bh-line-strong);background:var(--bh-surface-2)}
+.bh-pg-head{display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap}
+
+/* ---- corpo: seções ----------------------------------------------------- */
+.bh-pg-body{padding-bottom:var(--bh-space-9)}
+.bh-pg-section{padding-block:var(--bh-space-7);border-top:1px solid var(--bh-line);scroll-margin-top:5rem}
+.bh-pg-section:first-child{border-top:0}
+.bh-pg-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:var(--bh-space-5)}
+.bh-pg-section-head h2{margin:0;font-stretch:112%;font-weight:750;letter-spacing:-.01em;
+  font-size:clamp(1.5rem,1.2rem + 1.3vw,2rem);color:#fff}
+.bh-pg-count{color:var(--bh-steel);font-size:.85rem;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+
+/* Linhas-link (guildas, etc.) */
+.bh-pg-row{display:flex;align-items:center;gap:1rem;padding:1.15rem 0;border-top:1px solid var(--bh-line);
+  color:inherit;text-decoration:none}
+.bh-pg-row:first-child{border-top:0}
+.bh-pg-row-title{display:block;font-size:1.15rem;font-weight:650;color:var(--bh-silver);overflow-wrap:anywhere;
+  transition:color var(--bh-fast) var(--bh-ease-out)}
+.bh-pg-row:hover .bh-pg-row-title{color:#fff}
+.bh-pg-row-body{min-width:0;flex:1}
+.bh-pg-row-sub{display:block;margin-top:.2rem;color:var(--bh-steel);font-size:.82rem}
+.bh-pg-row-sub span{margin-left:.5rem;color:var(--bh-line-strong)}
+
+/* Integrantes */
+.bh-pg-member{display:flex;align-items:center;gap:.9rem;padding:.9rem 0;border-top:1px solid var(--bh-line)}
+.bh-pg-member:first-child{border-top:0}
+.bh-pg-member-avatar{width:2.5rem;height:2.5rem;border-radius:50%;object-fit:cover;flex:none;
+  border:1px solid var(--bh-line-strong);background:var(--bh-surface-2)}
+.bh-pg-member-body{min-width:0;flex:1}
+.bh-pg-member-body a{color:#fff;text-decoration:none;font-weight:600}
+.bh-pg-member-body a:hover{text-decoration:underline}
+.bh-pg-member-role{display:block;margin-top:.1rem;color:var(--bh-steel);font-size:.8rem}
+.bh-pg-member form{flex:none}
+
+/* Filtros por jogo */
+.bh-pg-filters{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:var(--bh-space-5)}
+.bh-pg-filters a{padding:.4rem .8rem;border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-pill);
+  color:var(--bh-silver);text-decoration:none;font-size:.82rem}
+.bh-pg-filters a:hover,.bh-pg-filters a[aria-current="page"]{border-color:var(--bh-silver);color:#fff}
+
+/* Blocos de formulário (criar/entrar, gerenciar) — sem cartão de vidro. */
+.bh-pg-forms{display:grid;gap:var(--bh-space-6);grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}
+.bh-pg-block{border:1px solid var(--bh-line);border-radius:var(--bh-radius-md);padding:var(--bh-space-5);
+  background:var(--bh-surface-1)}
+.bh-pg-block h3{margin:0 0 .3rem;font-size:1.1rem;font-weight:700;color:#fff}
+.bh-pg-block>p{margin:0 0 1rem;color:var(--bh-steel);font-size:.88rem;line-height:1.5}
+.bh-pg-block .bh-stack{gap:var(--bh-space-4)}
+.bh-pg .bh-btn{border-radius:6px}
+.bh-pg-block--danger{border-color:rgba(255,107,107,.25)}
+
+/* Convite recém-criado: destaque sóbrio (fio claro), não vidro. */
+.bh-pg-invite{border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-md);
+  padding:var(--bh-space-5);background:var(--bh-surface-2)}
+.bh-pg-invite h3{margin:0 0 .3rem;color:#fff}
+.bh-pg-invite p{margin:0 0 1rem;color:var(--bh-steel);font-size:.88rem}
+
+/* Estatísticas do perfil: números grandes, rótulos discretos. */
+.bh-pg-stats{display:grid;gap:var(--bh-space-5) var(--bh-space-6);margin-top:var(--bh-space-6);
+  grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr))}
+.bh-pg-stat b{display:block;font-stretch:112%;font-weight:750;font-size:clamp(1.9rem,1.4rem + 1.6vw,2.6rem);
+  color:#fff;line-height:1;font-variant-numeric:tabular-nums}
+.bh-pg-stat span{display:block;margin-top:.35rem;color:var(--bh-steel);font-size:.8rem}
+
+/* Perfis por jogo (cartão-linha simples). */
+.bh-pg-chip{padding:1.1rem 0;border-top:1px solid var(--bh-line)}
+.bh-pg-chip:first-child{border-top:0}
+.bh-pg-chip-top{display:flex;align-items:baseline;gap:.8rem;flex-wrap:wrap}
+.bh-pg-chip-nick{font-size:1.15rem;font-weight:650;color:#fff}
+.bh-pg-chip-game{color:var(--bh-silver);font-size:.9rem}
+.bh-pg-chip-meta{color:var(--bh-steel);font-size:.82rem;margin-top:.3rem}
+
+/* Estado vazio. */
+.bh-pg-empty{padding:1.3rem 0;color:var(--bh-steel)}
+.bh-pg-empty strong{display:block;color:#fff;font-size:1.05rem;font-weight:600;margin-bottom:.3rem}
+.bh-pg-empty a{color:var(--bh-silver);border-bottom:1px solid var(--bh-line-strong);text-decoration:none}
+.bh-pg-empty a:hover{color:#fff}

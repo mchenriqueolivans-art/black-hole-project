@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Redesign do visual (Claude) — GUILDAS e PERFIL recriados (12/11/2026)
+
+- Mesma linguagem (preto e luz) aplicada às páginas públicas, substituindo os cartões de vidro prata e os eyebrows em caixa-alta. Novo `web/pages.css` (escopado `.bh-pg`, via `page({styles})`), compartilhado pelas duas telas.
+- **Guildas** (`web/components/guilds.js`): diretório com herói tipográfico "Guildas do VOID", guildas como listas-linha com fios, e "Criar / Entrar" como blocos de formulário limpos (sem vidro). Página da guilda com herói sobre o buraco negro 3D (modo `dashboard`), integrantes em linhas e o painel do líder (convite/editar/encerrar) em blocos. Endpoints e campos preservados.
+- **Perfil** (`web/components/profile.js`): identidade sobre o buraco negro, estatísticas em números grandes, perfis por jogo e guildas em listas, histórico oficial em tabela. Só dados homologados no público.
+- Formulários e dados reais preservados; sem código inline (CSP). **222/222 + check.** Conferido no navegador (diretório, página da guilda, perfil), sem erros no console. Aguardando aprovação do dono.
+
 ### Redesign do visual (Claude) — DASHBOARD "Minha conta" recriado (12/11/2026)
 
 - Substitui o "Terminal VOID" (rail, painéis prata/dourado, arte PNG `void-observatory`) pela mesma linguagem do login: **preto e luz**. A identidade (o seu nome) vira o herói tipográfico sobre o buraco negro 3D real no modo `dashboard` (reage ao scroll); perfis, guildas e inscrições viram **listas limpas separadas por fios de 1px**, sem telhas.
