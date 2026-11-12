@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Cabeçalho refinado (Claude) (12/11/2026)
+
+- O cabeçalho/menu (compartilhado por todas as páginas) foi alinhado ao padrão preto-e-luz, só no CSS (marcação e links inalterados): marca do "horizonte de eventos" **monocromática** (sem dourado), wordmark **"BLACK HOLE ESPORTS"** em maiúsculas espaçadas, nav discreta em cinza que acende no hover, blur/fio mais sutis. `web/ui.css`. 222/222 + check.
+
 ### Login obrigatório religado (Claude) (12/11/2026)
 
 - A pedido do dono, o site volta a **exigir login** em todo o conteúdo: reaplicado o portão de `src/http.js` que leva o visitante à entrada, e as leituras de catálogo em `src/routes/api.js` voltam a exigir sessão. Só login/OAuth, assets e `/health` ficam antes da sessão; conta/admin e escritas seguem com seus controles e CSRF. Reposto `test/private-site.test.js` e as expectativas de "privado" em api/auth/community.
