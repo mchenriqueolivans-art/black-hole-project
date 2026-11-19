@@ -1,60 +1,178 @@
 /*
- * Home — cena FIXA do buraco negro (persiste na página inteira).
+ * Home — uma cena só: o buraco negro VOID fixo atrás da página, conduzido pela
+ * rolagem (ui/home-scroll.js). Roxo e preto; o roxo fica só na luz.
  *
- * O buraco negro não vive só no herói: a cena cobre a janela (position:fixed)
- * atrás de todo o conteúdo. No topo, grande e centralizado; ao rolar ~uma tela
- * ele ancora no canto DIREITO mostrando ~metade e fica girando ali. O conteúdo
- * rola por cima, puxado à esquerda, deixando a direita livre para o orbe.
+ * Regra de leitura: tudo o que está aqui funciona SEM JavaScript (seções
+ * empilhadas, texto visível). As cenas presas e os estados escondidos só valem
+ * dentro de .bh-home.is-live, classe que o script coloca quando assume.
  * Escopo .bh-home; carregado por page({styles}).
  */
-.bh-home{position:relative;z-index:0}
+.bh-home{position:relative;z-index:0;color:var(--bh-white);
+  --home-measure:34rem;--home-soft:var(--bh-violet-soft);--home-mute:var(--bh-violet-mute)}
 
-/* Cena fixa (atrás de tudo). */
-.bh-home-scene{position:fixed;inset:0;z-index:0;background:var(--bh-void);overflow:clip}
-.bh-home-bh{position:absolute;inset:0}
-.bh-home .bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.bh-home-bh.is-static,.bh-home-bh .bh-bh-fallback{position:absolute;inset:0;
-  background:radial-gradient(38% 46% at 70% 44%,rgba(214,178,106,.12),transparent 60%),
-             radial-gradient(130% 120% at 76% 40%,#0a0b10 0%,#000 72%)}
+/* Cena fixa (atrás de tudo). O canvas é criado pelo void-hole.js. */
+.bh-home-scene{position:fixed;inset:0;height:100dvh;z-index:0;background:#000;overflow:clip;pointer-events:none}
+.bh-home-hole{position:absolute;inset:0}
+.bh-home-hole canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bh-home-dust{position:absolute;inset:0;width:100%;height:100%;display:block}
 
-/* Véu: escurece a esquerda (onde fica o texto) e deixa a direita livre p/ o orbe. */
-.bh-home-scrim{position:fixed;inset:0;z-index:0;pointer-events:none;
-  background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.82) 30%,rgba(0,0,0,.4) 56%,rgba(0,0,0,0) 80%)}
+/* Conteúdo acima da cena. */
+.bh-home > section,.bh-home > nav{position:relative;z-index:1}
 
-/* Todo o conteúdo fica ACIMA da cena fixa. */
-.bh-home-hero,.bh-home > .bh-section{position:relative;z-index:1}
-.bh-home > .bh-section{background:transparent}
+/* Tipografia contida: nada de letras gigantes. */
+.bh-home h1{font-size:clamp(2rem,1.25rem + 2.4vw,3.1rem);font-weight:750;letter-spacing:-.025em;line-height:1.05;max-width:16ch}
+.bh-home h2{font-size:clamp(1.5rem,1.1rem + 1.4vw,2.1rem);font-weight:700;letter-spacing:-.02em;line-height:1.12}
+.bh-home h3{font-size:clamp(1.3rem,1.05rem + .9vw,1.7rem);font-weight:700;letter-spacing:-.015em;line-height:1.15}
+.bh-home .bh-home-lead{margin:var(--bh-space-4) 0 var(--bh-space-6);max-width:var(--home-measure);
+  color:var(--home-soft);font-size:var(--bh-text-lg);line-height:1.5}
 
-/* Herói: primeira tela cheia, texto à esquerda sobre o buraco negro. */
-.bh-home-hero{min-height:100vh;display:flex;align-items:center;padding-block:var(--bh-space-8)}
-.bh-home-hero-inner{max-width:46rem}
+/* Botões no roxo da marca. */
+.bh-home .bh-btn{border-radius:8px}
+.bh-home .bh-btn:not([data-variant]){--btn-bg:var(--bh-violet);--btn-fg:var(--bh-white);
+  box-shadow:0 0 0 1px rgba(196,166,255,.35) inset,0 12px 32px -12px var(--bh-violet-glow)}
+.bh-home .bh-btn:not([data-variant]):hover{--btn-bg:var(--bh-violet-hover)}
+.bh-home .bh-btn[data-variant="ghost"]{--btn-line:rgba(196,166,255,.38);backdrop-filter:blur(6px)}
+.bh-home .bh-btn[data-variant="ghost"]:hover{--btn-bg:rgba(124,58,237,.16);--btn-line:var(--bh-violet-bright)}
+.bh-home :focus-visible{outline:none;box-shadow:0 0 0 2px #000,0 0 0 4px var(--bh-violet-bright);border-radius:8px}
+.bh-home .bh-home-link{display:inline-block;margin-top:var(--bh-space-5);color:var(--bh-violet-bright);font-weight:600;
+  text-decoration:underline;text-decoration-color:rgba(167,139,250,.4);text-underline-offset:.3em;
+  transition:text-decoration-color var(--bh-fast) ease,color var(--bh-fast) ease}
+.bh-home .bh-home-link:hover{color:var(--bh-white);text-decoration-color:currentColor}
 
-/* No desktop, o conteúdo puxa à esquerda e deixa a direita respirar para o orbe. */
-@media (min-width:960px){
-  /* Textos centralizados na página, por cima do buraco negro (que fica à direita). */
-  .bh-home > .bh-section > .bh-wrap{margin-left:auto;margin-right:auto;max-width:min(62rem,92%);padding-inline:var(--bh-gutter,1.5rem)}
-}
-/* Botões da home no mesmo acabamento das outras telas. */
-.bh-home .bh-btn{border-radius:6px;color:var(--btn-fg)}
+/* ---------- 1. Herói ---------- */
+.bh-home-hero .bh-home-pin{min-height:calc(100dvh - 4.5rem);display:flex;align-items:center;position:relative}
+.bh-home-hero .bh-wrap{width:var(--bh-page)}
+.bh-home-hero-copy{max-width:30rem}
+.bh-home-inside,.bh-home-cue,.bh-home-welcome{display:none}
 
-/* "Quem somos": cartões limpos (reusa .bh-pg-block do pages.css), sem números. */
-.bh-home-grid{display:grid;gap:var(--bh-space-5);margin-top:var(--bh-space-6);
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+/* ---------- 2. Três perfis ---------- */
+.bh-home-story .bh-home-pin{padding-block:var(--bh-space-9)}
+.bh-home-story-inner{max-width:31rem;margin-left:auto}
+.bh-home-story h2{color:var(--home-mute);font-size:var(--bh-text-md);font-weight:600;letter-spacing:0;margin-bottom:var(--bh-space-6)}
+.bh-home-steps{position:relative;display:grid;gap:var(--bh-space-7);padding-left:var(--bh-space-6)}
+.bh-home-rail{position:absolute;left:0;top:.35rem;bottom:.35rem;width:2px;background:rgba(167,139,250,.18);border-radius:2px;overflow:hidden}
+.bh-home-rail i{display:block;width:100%;height:100%;background:linear-gradient(var(--bh-violet-bright),var(--bh-violet));
+  transform-origin:top;transform:scaleY(1)}
+.bh-home .bh-home-step p{margin:var(--bh-space-3) 0 0;color:var(--home-soft);line-height:1.55;max-width:var(--home-measure)}
 
-/* Comunidade: integrantes como linhas-cartão discretas. */
-.bh-home-members{display:grid;gap:var(--bh-space-4);margin-top:var(--bh-space-5);
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
-.bh-home-member{display:flex;align-items:center;gap:.8rem;padding:.9rem 1rem;text-decoration:none;
-  border:1px solid var(--bh-line);border-radius:var(--bh-radius-md);background:var(--bh-surface-1);
-  transition:border-color var(--bh-fast) var(--bh-ease-out)}
-.bh-home-member:hover{border-color:var(--bh-line-strong)}
-.bh-home-member img{width:2.5rem;height:2.5rem;border-radius:50%;object-fit:cover;flex:none;
-  border:1px solid var(--bh-line-strong);background:var(--bh-surface-2)}
+/* ---------- 3. Manifesto ---------- */
+.bh-home-manifesto{padding-block:var(--bh-space-10)}
+.bh-home .bh-home-fill{margin:0;max-width:26ch;font-stretch:var(--bh-display-stretch);font-weight:650;
+  font-size:clamp(1.5rem,1rem + 2vw,2.5rem);line-height:1.22;letter-spacing:-.02em;color:var(--bh-white)}
+.bh-home-fill .w{color:rgba(216,204,255,.2);transition:color .35s ease}
+.bh-home-fill .w.on{color:var(--bh-white)}
+
+/* ---------- 4. Faixa dos jogos ---------- */
+.bh-home-marquee{overflow:clip;padding-block:var(--bh-space-6);
+  border-block:1px solid rgba(167,139,250,.16);background:rgba(0,0,0,.55);backdrop-filter:blur(8px)}
+.bh-home-marquee-track{display:flex;width:max-content;will-change:transform}
+.bh-home-marquee-group{display:flex;flex:none}
+.bh-home .bh-home-marquee a{flex:none;padding-inline:var(--bh-space-7);position:relative;white-space:nowrap;text-decoration:none;
+  font-stretch:var(--bh-display-stretch);font-weight:800;font-size:clamp(1.35rem,1rem + 1.6vw,2.2rem);letter-spacing:-.01em;
+  color:transparent;-webkit-text-stroke:1px rgba(196,166,255,.55);transition:color .25s ease,-webkit-text-stroke-color .25s ease}
+.bh-home .bh-home-marquee a::after{content:"";position:absolute;right:-.2rem;top:50%;width:.4rem;height:.4rem;border-radius:50%;
+  translate:0 -50%;background:var(--bh-violet)}
+.bh-home .bh-home-marquee a:hover,.bh-home .bh-home-marquee a:focus-visible{color:var(--bh-white);-webkit-text-stroke-color:transparent}
+
+/* ---------- 5. Comunidade ---------- */
+.bh-home-community{padding-block:var(--bh-space-10) var(--bh-space-9)}
+.bh-home .bh-home-empty{margin:var(--bh-space-4) 0 0;max-width:var(--home-measure);color:var(--home-soft);line-height:1.55}
+.bh-home .bh-home-empty a{color:var(--bh-violet-bright)}
+.bh-home-members{display:grid;gap:0;margin-top:var(--bh-space-6);max-width:44rem;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr));column-gap:var(--bh-space-6)}
+.bh-home-member{display:flex;align-items:center;gap:.85rem;padding:.85rem 0;text-decoration:none;
+  border-bottom:1px solid rgba(167,139,250,.16);transition:border-color var(--bh-fast) ease}
+.bh-home-member:hover{border-color:var(--bh-violet-bright)}
+.bh-home-member img{width:2.5rem;height:2.5rem;border-radius:50%;object-fit:cover;flex:none;background:#0d0a18;
+  box-shadow:0 0 0 1px rgba(196,166,255,.35)}
 .bh-home-member-body{min-width:0}
-.bh-home-member-role{display:block;color:var(--bh-steel);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
-.bh-home-member-name{display:block;margin-top:.15rem;color:#fff;font-weight:600;overflow-wrap:anywhere}
+.bh-home-member-name{display:block;color:var(--bh-white);font-weight:600;overflow-wrap:anywhere}
+.bh-home-member-role{display:block;margin-top:.1rem;color:var(--home-mute);font-size:var(--bh-text-sm)}
+.bh-home-stats{display:flex;flex-wrap:wrap;gap:var(--bh-space-6) var(--bh-space-8);margin-top:var(--bh-space-8)}
+.bh-home-stat b{display:block;font-stretch:var(--bh-display-stretch);font-weight:750;font-size:clamp(1.6rem,1.2rem + 1.4vw,2.2rem);
+  line-height:1;font-variant-numeric:tabular-nums;color:var(--bh-white)}
+.bh-home-stat span{display:block;margin-top:.45rem;color:var(--home-mute);font-size:var(--bh-text-sm)}
 
-/* No celular o orbe ancora mais discreto atrás; o texto continua legível pelo véu. */
-@media (max-width:720px){
-  .bh-home-scrim{background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,.72) 60%,#000 100%)}
+/* ---------- 6. Final ---------- */
+.bh-home-finale{min-height:100dvh;display:flex;align-items:center;text-align:center;padding-block:var(--bh-space-9)}
+.bh-home-finale .bh-wrap{display:flex;flex-direction:column;align-items:center;transform:translateY(-16vh)}
+.bh-home-finale .bh-home-lead{margin-inline:auto}
+.bh-home-finale .bh-row{justify-content:center}
+
+/* O rodapé fica por cima da cena fixa. */
+.bh-home ~ *,.bh:has(.bh-home) .bh-footer{position:relative;z-index:1}
+.bh:has(.bh-home) .bh-footer{background:rgba(0,0,0,.72);backdrop-filter:blur(8px);border-top-color:rgba(167,139,250,.16)}
+.bh:has(.bh-home) .bh-header{background:rgba(0,0,0,.55);backdrop-filter:blur(10px)}
+
+/* ================== COM o script (cenas presas) ================== */
+.bh-home.is-live .bh-home-hero{height:300vh}
+.bh-home.is-live .bh-home-hero .bh-home-pin{position:sticky;top:4.5rem;height:calc(100dvh - 4.5rem);min-height:0;overflow:clip}
+.bh-home.is-live .bh-home-hero-copy{will-change:transform,opacity}
+.bh-home.is-live .bh-home-inside{display:block;position:absolute;left:50%;top:calc(50% - 2.25rem);margin:0;
+  translate:-50% -50%;text-align:center;opacity:0;pointer-events:none;white-space:nowrap;text-shadow:0 0 26px #000,0 0 8px #000}
+.bh-home-inside span{display:block;color:var(--home-soft);font-size:clamp(.85rem,.7rem + .5vw,1.1rem);font-weight:500}
+.bh-home-inside strong{display:block;margin-top:.35rem;font-stretch:var(--bh-display-stretch);font-weight:800;
+  font-size:clamp(1.9rem,1rem + 3.6vw,3.9rem);line-height:1;letter-spacing:-.02em;color:var(--bh-white)}
+
+/* Terceiro tempo do herói: o que a pessoa encontra, item a item. */
+.bh-home.is-live .bh-home-welcome{display:block;position:absolute;inset:auto 0 12%;opacity:0;visibility:hidden;will-change:transform,opacity}
+.bh-home-welcome .bh-wrap{width:var(--bh-page);text-align:center}
+.bh-home .bh-home-welcome h2{margin-bottom:var(--bh-space-7)}
+.bh-home-find{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:left;
+  border-top:1px solid rgba(167,139,250,.22)}
+.bh-home-find li{border-left:1px solid rgba(167,139,250,.14)}
+.bh-home-find li:first-child{border-left:0}
+.bh-home .bh-home-find a{display:block;height:100%;padding:var(--bh-space-5) var(--bh-space-5) var(--bh-space-4);text-decoration:none;
+  position:relative;transition:background-color .25s ease}
+.bh-home-find a::before{content:"";position:absolute;left:0;right:0;top:-1px;height:1px;background:var(--bh-violet-bright);
+  transform:scaleX(0);transform-origin:left;transition:transform .45s var(--bh-ease-out)}
+.bh-home-find a:hover{background:rgba(124,58,237,.1)}
+.bh-home-find a:hover::before,.bh-home-find a:focus-visible::before{transform:scaleX(1)}
+.bh-home-find strong{display:block;font-stretch:var(--bh-display-stretch);font-weight:700;font-size:var(--bh-text-lg);color:var(--bh-white)}
+.bh-home-find span{display:block;margin-top:.4rem;color:var(--home-mute);font-size:var(--bh-text-sm);line-height:1.45}
+
+/* Títulos que entram letra por letra. */
+.bh-home.is-live [data-chars] .cw{display:inline-block;white-space:nowrap}
+.bh-home.is-live [data-chars] .ch{display:inline-block;opacity:0;transform:translateY(.55em);filter:blur(6px);
+  transition:opacity .5s ease,transform .7s var(--bh-ease-out),filter .5s ease;transition-delay:calc(var(--i,0) * 16ms)}
+.bh-home.is-live [data-chars].in .ch{opacity:1;transform:none;filter:none}
+.bh-home.is-live .bh-home-cue{display:block;position:absolute;left:50%;bottom:var(--bh-space-6);translate:-50% 0;
+  color:var(--home-mute);font-size:var(--bh-text-sm);padding-bottom:2.2rem}
+.bh-home.is-live .bh-home-cue::after{content:"";position:absolute;left:50%;bottom:0;width:1px;height:1.7rem;
+  background:linear-gradient(var(--bh-violet-bright),transparent);animation:bh-home-cue 1.8s ease-in-out infinite}
+@keyframes bh-home-cue{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}
+  51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+@media (min-width:900px){
+  .bh-home.is-live .bh-home-story{height:320vh}
+  .bh-home.is-live .bh-home-story .bh-home-pin{position:sticky;top:0;height:100dvh;padding-block:0;display:flex;align-items:center}
+  .bh-home.is-live .bh-home-story .bh-wrap{width:var(--bh-page)}
+  .bh-home.is-live .bh-home-steps{display:block;min-height:15rem}
+  .bh-home.is-live .bh-home-step{position:absolute;inset:0 0 auto var(--bh-space-6);opacity:0;transform:translateY(28px);
+    filter:blur(6px);pointer-events:none;transition:opacity .55s var(--bh-ease-out),transform .7s var(--bh-ease-out),filter .55s ease}
+  .bh-home.is-live .bh-home-step.is-past{transform:translateY(-28px)}
+  .bh-home.is-live .bh-home-step.is-on{opacity:1;transform:none;filter:none;pointer-events:auto}
+  .bh-home.is-live .bh-home-rail i{transform:scaleY(var(--rail,0))}
+}
+
+/* Tela larga: o texto fica no lado oposto ao do buraco negro em cada cena. */
+@media (min-width:900px){
+  .bh-home .bh-home-fill{max-width:min(24ch,54vw)}
+  .bh-home-community .bh-wrap > *{margin-left:40%}
+  .bh-home-community .bh-home-members{max-width:none}
+}
+
+/* Celular: sem cena presa nos perfis; o texto ganha um véu para ler sobre a luz. */
+@media (max-width:899px){
+  .bh-home-story-inner{margin-left:0}
+  .bh-home-hero .bh-home-pin{align-items:flex-end;padding-bottom:var(--bh-space-9)}
+  .bh-home.is-live .bh-home-hero{height:260vh}
+  .bh-home-find{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bh-home-find li:nth-child(odd){border-left:0}
+  .bh-home-find li:nth-child(n+3){border-top:1px solid rgba(167,139,250,.14)}
+  .bh-home .bh-home-find a{padding:var(--bh-space-4) var(--bh-space-3)}
+  .bh-home.is-live .bh-home-welcome{inset:auto 0 7%}
+  .bh-home .bh-home-welcome h2{margin-bottom:var(--bh-space-5)}
+  .bh-home-finale .bh-wrap{transform:translateY(-10vh)}
+  .bh-home-story,.bh-home-manifesto,.bh-home-community{background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.6) 12%,rgba(0,0,0,.6) 88%,rgba(0,0,0,0))}
 }

@@ -206,7 +206,7 @@ test("a home autenticada continua com a mesma cena após recriar o login",async(
   const response=await get("/",sMember);
   assert.equal(response.status,200,"membro autenticado acessa a home");
   const home=await response.text();
-  assert.match(home,/data-blackhole[^>]*data-bh-mode="home"[^>]*data-bh-dock/,"a home monta a cena do buraco negro no modo home (cena fixa)");
+  assert.match(home,/data-void-hole[^>]*data-home-hole/,"a home monta o buraco negro VOID fixo, conduzido pela rolagem");
   assert.doesNotMatch(home,/data-bh-overlay/,"home sem overlay");
   assert.doesNotMatch(home,/data-void-intro|void-intro\.js/,"a abertura é só do login");
 });

@@ -47,7 +47,7 @@ test("a rota de protótipo é só da organização; a home pública já usa o vi
   assert.match(await page.text(),/ainda não publicada/,"o preview mantém a tarja");
   // Após a troca da Fase 7, a home pública ("/") tem o buraco negro, mas SEM a tarja de preview.
   const real=await (await get("/",sMember)).text();
-  assert.match(real,/data-blackhole/,"a home publicada agora é a nova");
+  assert.match(real,/data-void-hole/,"a home publicada agora é a nova");
   assert.doesNotMatch(real,/ainda não publicada/,"sem a tarja de preview na home pública");
 });
 
@@ -55,8 +55,9 @@ test("o protótipo mostra a pré-visualização, os 3 jogos e a cena 3D",async()
   const html=await (await get("/admin/preview/home",sOrg)).text();
   assert.match(html,/ainda não publicada/,"tarja de pré-visualização");
   assert.match(html,/Boas-Vindas/);
-  assert.match(html,/data-blackhole/);
-  assert.match(html,/type="module"[^>]*blackhole/);
+  assert.match(html,/data-void-hole[^>]*data-home-hole/,"buraco negro VOID conduzido pela rolagem");
+  assert.match(html,/type="module"[^>]*void-hole/);
+  assert.match(html,/ui\/home-scroll\.js/,"motor de scroll da home");
   // Os três jogos saíram da home e têm página própria.
   assert.match(html,/href="\/jogos"/,"a home leva à página de jogos");
   const jogos=await (await get("/jogos",sOrg)).text();

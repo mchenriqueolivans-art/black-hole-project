@@ -43,8 +43,8 @@ test("o buraco negro usa palco fixo e desliza para o lado no scroll (estilo site
   const comp=fs.readFileSync(path.join(__dirname,"..","web","components","index.js"),"utf8");
   assert.match(comp,/data-bh-stage/,"o hero alto cria o palco");
   const home=fs.readFileSync(path.join(__dirname,"..","web","components","home.js"),"utf8");
-  assert.match(home,/data-bh-dock/,"a home usa a cena FIXA que ancora o buraco negro no canto ao rolar");
-  assert.match(home,/data-bh-mode="home"/,"a home usa a coreografia do modo home");
+  assert.match(home,/data-void-hole/,"a home usa o buraco negro VOID fixo atrás da página");
+  assert.match(read("ui/home-scroll.js"),/voidStage/,"a rolagem conduz o buraco negro da home");
 });
 
 test("não existe botão de reduzir animações em nenhuma tela do site novo",()=>{
@@ -52,6 +52,6 @@ test("não existe botão de reduzir animações em nenhuma tela do site novo",()
   assert.doesNotMatch(inter,/data-bh-motion-toggle|bh-reduce/,"sem handler do botão");
   const comp=fs.readFileSync(path.join(__dirname,"..","web","components","index.js"),"utf8");
   assert.doesNotMatch(comp,/data-bh-motion-toggle|Reduzir anima|Ativar anima/,"o rodapé não tem o botão");
-  for(const file of ["account.js","identity.js","parallax.js"])
+  for(const file of ["account.js","identity.js","parallax.js","home-scroll.js"])
     assert.doesNotMatch(read("ui/"+file),/bh-reduce/,"ui/"+file+" não depende do modo reduzido");
 });

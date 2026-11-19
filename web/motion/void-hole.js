@@ -1,5 +1,6 @@
 /*
- * VOID — buraco negro animado e FIXO (sem coreografia de scroll). Roxo e preto.
+ * VOID — buraco negro animado. Roxo e preto. Fixo por padrão; a home o conduz
+ * pela rolagem escrevendo container.voidStage (ver ui/home-scroll.js).
  *
  * Versão principal (WebGL): para cada pixel, a luz é seguida de trás para a
  * frente em volta do buraco negro (aproximação de Schwarzschild). A curvatura
@@ -354,7 +355,9 @@ function mountGL(container){
   const pointer={x:0,y:0,tx:0,ty:0};
   // Resolução interna (fração dos px CSS). Medido numa Intel Iris Xe integrada:
   // 1920×977 a .8 ≈ 7 ms/quadro; a qualidade adaptativa baixa se a máquina sofrer.
-  let W=1,H=1,spot={cx:0,cy:0,R:1},scale=.8;
+  // Resolução interna em px do APARELHO (até 1,5x): em telas com escala 125–150% o
+  // desenho sai nítido em vez de esticado. A qualidade adaptativa baixa se precisar.
+  let W=1,H=1,spot={cx:0,cy:0,R:1},scale=Math.min(window.devicePixelRatio||1,1.5);
   let running=false,raf=0,last=0,clock=0,fade=0,frames=0,acc=0,dead=false;
   let boost=0,boostTarget=0,dive=null;
 
@@ -374,7 +377,7 @@ function mountGL(container){
     const rect=container.getBoundingClientRect();
     W=Math.max(1,rect.width);H=Math.max(1,rect.height);
     spot=place(container,rect,true);
-    if(W<760)scale=Math.min(scale,.6);
+    if(W<760)scale=Math.min(scale,1);
     size();
   }
 
@@ -389,7 +392,11 @@ function mountGL(container){
     pointer.x+=(pointer.tx-pointer.x)*ease;
     pointer.y+=(pointer.ty-pointer.y)*ease;
     boost+=(boostTarget-boost)*Math.min(1,dt*3);
-    let dist=DIST,energy=boost;
+    // Palco conduzido por fora (home): container.voidStage={x,y,r,energy,tilt},
+    // com x,y em fração da área e r em fração do menor lado. Sem ele, fica fixo.
+    const st=container.voidStage;
+    if(st)spot={cx:st.x*W,cy:st.y*H,R:st.r*Math.min(W,H)};
+    let dist=DIST,energy=boost+(st?st.energy||0:0);
     if(dive){
       const p=Math.min(1,(performance.now()-dive.t0)/DIVE_MS);
       dist=DIST-(DIST-1.3)*Math.pow(p,2.4);   // acelera para dentro
@@ -397,7 +404,7 @@ function mountGL(container){
       if(p>=1)go();
     }
     clock+=Math.min(dt,.05)*(1+1.3*energy);   // o disco gira mais rápido com energia
-    const az=pointer.x*.06,el=ELEV+pointer.y*.035;
+    const az=pointer.x*.06,el=ELEV+pointer.y*.035+(st?st.tilt||0:0);
     const cam=[dist*Math.sin(az)*Math.cos(el),dist*Math.sin(el),-dist*Math.cos(az)*Math.cos(el)];
     const f=norm(sub([0,0,0],cam));
     const r=norm(cross(f,[0,1,0])),u=cross(r,f);
@@ -452,7 +459,10 @@ function mountGL(container){
 
   // Se os quadros ficam lentos, baixa a resolução interna; no limite, troca pela versão 2D.
   function measure(dt){
+    // Quadro muito espaçado = aba/painel em segundo plano (o navegador segura os
+    // quadros), não máquina lenta: descarta a amostra em vez de baixar a qualidade.
     if(dt<=0)return;
+    if(dt>.3||document.hidden){frames=0;acc=0;return;}
     frames++;acc+=dt;
     if(frames<45)return;
     const avg=acc/frames;frames=0;acc=0;
@@ -470,11 +480,11 @@ function mountGL(container){
   function loop(now){
     raf=0;
     if(!running)return;
-    const dt=Math.min(.1,last?(now-last)/1000:0);
+    const raw=last?(now-last)/1000:0,dt=Math.min(.1,raw);
     last=now;
     if(!introHolding())fade=Math.min(1,fade+dt/1.6);
     draw(dt);
-    if(!dive)measure(dt);
+    if(!dive)measure(raw);
     if(running)raf=requestAnimationFrame(loop);
   }
   function start(){
@@ -690,6 +700,8 @@ function mount2D(container){
 
   function draw(dt){
     const t=clock;
+    const stg=container.voidStage;   // palco conduzido por fora (home)
+    if(stg){cx=stg.x*W;cy=stg.y*H;R=stg.r*Math.min(W,H);}
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.globalCompositeOperation="source-over";
     ctx.globalAlpha=1;

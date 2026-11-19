@@ -2,6 +2,15 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Home conduzida pela rolagem, no tema roxo (Claude) (19/11/2026)
+
+- **Home nova** (`web/components/home.js`, `web/home.css`): sai o buraco negro 3D antigo e entra o VOID (`motion/void-hole.js`) FIXO atrás da página inteira, conduzido pela rolagem por `web/ui/home-scroll.js`. Títulos menores, sem cartões, botões roxos.
+- **Cenas:** abertura presa em três tempos (texto some; o buraco negro toma a tela com "Bem-vindo à BLACK HOLE" no centro; sobe para o topo e entram quatro atalhos); três perfis em cena presa; manifesto que acende palavra por palavra; faixa dos jogos que acelera com a rolagem; comunidade com números que contam; final com o buraco negro subindo por baixo. Depois da abertura ele alterna os lados e o texto fica no lado oposto.
+- **Como o scroll conduz o buraco negro:** cada `[data-scene]` vira pontos de passagem (posição, raio, energia, inclinação, brilho); o script interpola e escreve `container.voidStage`, que o `void-hole.js` lê a cada quadro. Sem `voidStage` (login) ele continua fixo.
+- **Poeira:** camada de ~1.300 partículas em canvas 2D, na resolução do aparelho, por cima do disco.
+- **Nitidez (vale também para o login):** o `void-hole.js` passou a desenhar em px do aparelho (até 1,5x) e deixou de tratar aba/painel em segundo plano como máquina lenta — antes isso derrubava a cena para a versão 2D de reserva.
+- Sem JavaScript a home aparece inteira, empilhada. No celular os três perfis não prendem. Testes da home atualizados. **291/291 + check.**
+
 ### Site de volta ao ar e junção com a produção (Claude) (19/11/2026)
 
 - O que estava em produção em 16/11 e só existia na pasta local de deploy entrou no repositório: loja de vidro, reforma das guildas (convites, cargos, logo), ficha do jogador e gráfico do perfil. Junção de três vias com o login VOID; o login VOID ficou.

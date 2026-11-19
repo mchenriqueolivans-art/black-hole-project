@@ -52,6 +52,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/career.js":JS,
   "ui/guildas.js":JS,
   "ui/parallax.js":JS,
+  "ui/home-scroll.js":JS,
   "login-gateway.css":CSS,
   "images/void-observatory.png":"image/png",
   "images/loja-singularidade.webp":"image/webp",
