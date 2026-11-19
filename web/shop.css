@@ -203,8 +203,8 @@
 @keyframes bh-shop-draw{to{stroke-dashoffset:0}}
 
 /* ---------- Cursor: a pena do P3ninha, só nesta página ----------
-   O ponto de clique fica na ponta da pena (canto de baixo, à esquerda), como uma
-   caneta. Campos de texto mantêm o cursor de digitação. */
-.bh-shop,.bh-shop a,.bh-shop button,.bh-shop label,.bh-shop-dialog,.bh-shop-dialog::backdrop{cursor:url("/images/cursor-p3ninha.png") 5 38,auto}
-.bh-shop a,.bh-shop button{cursor:url("/images/cursor-p3ninha.png") 5 38,pointer}
+   Pena pequena (28px, perto do tamanho da seta). O ponto de clique fica na ponta dela
+   (embaixo, à esquerda), como uma caneta. Campos de texto mantêm o cursor de digitação. */
+.bh-shop,.bh-shop a,.bh-shop button,.bh-shop label,.bh-shop-dialog,.bh-shop-dialog::backdrop{cursor:url("/images/cursor-p3ninha.png") 4 27,auto}
+.bh-shop a,.bh-shop button{cursor:url("/images/cursor-p3ninha.png") 4 27,pointer}
 .bh-shop input:not([type="checkbox"]),.bh-shop textarea{cursor:text}
