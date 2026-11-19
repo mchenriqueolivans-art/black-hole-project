@@ -2,6 +2,15 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Páginas de jogo refeitas (Claude) (19/11/2026)
+
+- **`/jogo/:id` recriada** (`web/components/game.js`, estilos novos em `web/game.css`): personagem oficial à esquerda do nome, painel de vidro com o campeonato do jogo (no GTA 6 o painel anuncia troca, leilão e mercado, ainda sem sistema por trás) e, abaixo, as guildas do jogo. Sem contadores e **sem lista de jogadores** (decisão do dono).
+- **Organizações:** barra de vidro "ORGANIZAÇÕES - <sigla>" com os botões de criar/entrar; fora dela, um cartão por guilda com logo, nome, TAG, descrição e líder. Logo que não carrega dá lugar à TAG (`data-bh-img-fallback` em `web/ui/interactions.js`).
+- **Cor por jogo:** variáveis `--ga-*` em `.bh-ga`; o padrão é roxo. **Fate Trigger é preto puro e branco**, com a Xiva (kit de artes enviado pelo dono), parada e sem efeitos.
+- **Menu sem "Guildas"**: as guildas são encontradas na página de cada jogo.
+- **Home:** "Conheça a BLACK HOLE" rola só até o mergulho das boas-vindas; links dos três perfis viraram botão de vidro.
+- SuperHero passou a "Battle royale". **291/291 + check.** Publicado no commit `768365a`.
+
 ### Página de jogos com capas oficiais e GTA 6 (Claude) (19/11/2026)
 
 - **Cartões com arte de capa** (`gameCard` em `web/components/index.js`, estilos em `web/ui.css`): cada jogo usa material OFICIAL em `web/images/jogo-<id>.webp`. Fate Trigger e SuperHero vêm do site antigo do dono; VALORANT é o retrato oficial da Jett montado sobre o vermelho do jogo; GTA 6 é o papel de parede "Jason e Lucia" da página de mídia da Rockstar. As artes pertencem às desenvolvedoras e entram só para identificar o jogo.
