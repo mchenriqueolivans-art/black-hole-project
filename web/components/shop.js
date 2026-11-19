@@ -71,13 +71,21 @@ const MERCH=[
   ["camisa-preta","Camisa Oficial Preta","vestuario","Jersey 2026 · frente e costas com o seu nick"],
   ["camisa-branca","Camisa Oficial Branca","vestuario","Jersey 2026 · frente e costas com o seu nick"],
   ["jaquetas","Jaqueta Oficial","vestuario","Preta e branca"],
-  ["linha-feminina","Linha Feminina","vestuario","Jaqueta, camisas, legging, shorts, saia, tênis e meias"],
+  ["linha-feminina","Linha Feminina Completa","feminino","Todas as peças da coleção"],
+  ["fem-jaqueta","Jaqueta Feminina","feminino","Linha feminina"],
+  ["fem-camisa-preta","Camisa Feminina Preta","feminino","Linha feminina"],
+  ["fem-camisa-branca","Camisa Feminina Branca","feminino","Linha feminina"],
+  ["fem-legging","Legging","feminino","Linha feminina"],
+  ["fem-shorts","Shorts","feminino","Linha feminina"],
+  ["fem-saia","Saia","feminino","Linha feminina"],
+  ["fem-tenis","Tênis","feminino","Linha feminina"],
+  ["fem-meias","Meias","feminino","Linha feminina"],
   ["garrafas","Garrafa Térmica","acessorios","Hydration Line 2026 · preta e branca"],
   ["mochilas","Mochila","acessorios","Preta e branca"],
   ["joias","Anel e Colar","acessorios","Joalheria BLACK HOLE"],
   ["kit-caixa","Kit na Caixa","kits","Camisa oficial na caixa de colecionador"]
 ];
-const MERCH_CATS=[["tudo","Tudo"],["vestuario","Vestuário"],["acessorios","Acessórios"],["kits","Kits"]];
+const MERCH_CATS=[["tudo","Tudo"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
 function merchCard([slug,name,cat,line]){
   return `<li class="bh-shop-prod" data-shop-cat="${cat}"><div class="bh-shop-prod-img"><img src="${assetUrl("images/loja/"+slug+".webp")}" alt="${h(name)}" width="1000" height="1000" loading="lazy"></div>
     <div class="bh-shop-prod-info"><h3>${h(name)}</h3><p>${h(line)}</p><span class="bh-shop-soon">Em breve</span></div></li>`;
