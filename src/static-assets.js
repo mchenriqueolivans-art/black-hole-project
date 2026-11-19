@@ -76,7 +76,6 @@ const PUBLIC_FILES=Object.freeze({
   "images/loja/camisa-preta.webp":"image/webp",
   "images/loja/camisa-branca.webp":"image/webp",
   "images/loja/jaquetas.webp":"image/webp",
-  "images/loja/linha-feminina.webp":"image/webp",
   "images/loja/fem-jaqueta.webp":"image/webp",
   "images/loja/fem-camisa-preta.webp":"image/webp",
   "images/loja/fem-camisa-branca.webp":"image/webp",

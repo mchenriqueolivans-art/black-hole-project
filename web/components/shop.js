@@ -71,7 +71,6 @@ const MERCH=[
   ["camisa-preta","Camisa Oficial Preta","vestuario","Jersey 2026 · frente e costas com o seu nick"],
   ["camisa-branca","Camisa Oficial Branca","vestuario","Jersey 2026 · frente e costas com o seu nick"],
   ["jaquetas","Jaqueta Oficial","vestuario","Preta e branca"],
-  ["linha-feminina","Linha Feminina Completa","feminino","Todas as peças da coleção"],
   ["fem-jaqueta","Jaqueta Feminina","feminino","Linha feminina"],
   ["fem-camisa-preta","Camisa Feminina Preta","feminino","Linha feminina"],
   ["fem-camisa-branca","Camisa Feminina Branca","feminino","Linha feminina"],
