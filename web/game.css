@@ -240,10 +240,39 @@
   background:linear-gradient(140deg,rgba(255,255,255,.1),rgba(255,255,255,.025) 42%,rgba(255,255,255,.06));
   border-color:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.5)}
 
+/* ---------- VALORANT: preto puro e roxo (decisão do dono, 19/11/2026) ----------
+   Fundo #000 chapado, sem névoa, grade nem brasas. O roxo fica só no que é traço:
+   anel atrás da Hush, botão, etiquetas e a borda dos vidros. */
+.bh-ga[data-game="valorant"] .bh-ga-hero::before,
+.bh-ga[data-game="valorant"] .bh-ga-fx,
+.bh-ga[data-game="valorant"] .bh-ga-glass::before{display:none}
+.bh-ga[data-game="valorant"] .bh-ga-tabs{background:#000;-webkit-backdrop-filter:none;backdrop-filter:none}
+.bh-ga[data-game="valorant"] .bh-btn:not([data-variant]){box-shadow:0 0 0 1px rgba(var(--ga-light-rgb),.35) inset}
+/* Hush grande, do rosto até as pernas, com um contorno de luz rosa-roxo e um flutuar
+   lento. A luz fica colada nela (drop-shadow), não vira névoa no fundo. */
+.bh-ga[data-game="valorant"] .bh-ga-figure.is-cut img{left:45%;top:-4%;height:158%;
+  filter:drop-shadow(0 0 1px rgba(255,190,245,.55)) drop-shadow(0 0 22px rgba(190,70,255,.38)) drop-shadow(0 26px 30px rgba(0,0,0,.8));
+  animation:bh-ga-float 8s ease-in-out infinite}
+/* Atrás dela: disco roxo profundo, mais claro no alto, com fio de luz na borda. */
+.bh-ga[data-game="valorant"] .bh-ga-figure.is-cut::before{left:44%;top:46%;width:min(35rem,124%);animation:none;
+  -webkit-mask-image:none;mask-image:none;
+  background:radial-gradient(circle at 50% 30%,rgba(124,58,237,.34),rgba(46,16,101,.5) 38%,#0b0614 70%),#0b0614;
+  box-shadow:0 0 0 1px rgb(var(--ga-bright-rgb)),0 0 0 7px #000,0 0 0 8px rgba(var(--ga-bright-rgb),.28),
+    inset 0 -60px 80px -30px #000}
+.bh-ga[data-game="valorant"] .bh-ga-figure.is-cut::after{left:44%;top:46%;width:min(39.5rem,140%)}
+@media (prefers-reduced-motion:reduce){.bh-ga[data-game="valorant"] .bh-ga-figure.is-cut img{animation:none}}
+.bh-ga[data-game="valorant"] .bh-ga-glass,
+.bh-ga[data-game="valorant"] .bh-ga-orgs-head{
+  background:linear-gradient(140deg,rgba(var(--ga-bright-rgb),.13),rgba(var(--ga-rgb),.03) 45%,rgba(var(--ga-bright-rgb),.06));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.5)}
+
 @media (max-width:899px){
   .bh-ga-hero-inner{grid-template-columns:1fr;gap:0;min-height:0}
   .bh-ga-figure{height:25rem;min-height:0}
   .bh-ga-figure.is-cut img{height:128%;top:4%}
+  .bh-ga[data-game="valorant"] .bh-ga-figure.is-cut img{height:120%;top:2%}
+  .bh-ga[data-game="valorant"] .bh-ga-figure.is-cut::before{width:min(21rem,92%)}
+  .bh-ga[data-game="valorant"] .bh-ga-figure.is-cut::after{width:min(25rem,108%)}
   .bh-ga-figure:not(.is-cut) img{
     -webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent 98%);mask-image:linear-gradient(to bottom,#000 55%,transparent 98%)}
   .bh-ga-copy{margin-block:-3rem calc(var(--bh-space-6) + 3.5rem);padding-left:var(--bh-space-4)}

@@ -25,7 +25,7 @@ const {assetUrl}=require("../../src/static-assets");
 // cut:true = imagem recortada, sem fundo (não recebe a máscara que funde no preto).
 const HERO_ART={
   "fate-trigger":{src:"images/heroi-fate-trigger.webp",w:1234,h:2000,cut:true}, // Xiva, do kit de artes que o dono enviou (19/11/2026)
-  valorant:{src:"images/heroi-valorant.webp",w:760,h:1280,cut:true},
+  valorant:{src:"images/heroi-valorant.webp",w:1472,h:2800,cut:true}, // Hush, retrato oficial da Riot (pedido do dono, 19/11/2026)
   superhero:{src:"images/heroi-superhero.webp",w:760,h:1520},
   "gta-vi":{src:"images/heroi-gta-vi.webp",w:810,h:1080}
 };
