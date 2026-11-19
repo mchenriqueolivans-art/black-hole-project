@@ -182,6 +182,22 @@ function guildsByGame(gameId){
     FROM esports_guilds g JOIN user_accounts a ON a.discord_id=g.owner_discord_id
     WHERE g.game_id=? ORDER BY member_count DESC,g.id DESC LIMIT 48`,selected);
 }
+/**
+ * Leitura: todas as guildas agrupadas por game_id, sem limite por jogo.
+ * Devolve {"fate-trigger":[...],valorant:[...],superhero:[...]} (e `legacy` com includeLegacy);
+ * todo jogo do registro vem como chave, com lista vazia se não houver guilda.
+ * Cada item: {id,name,tag,game_id,description,member_count}, mais membros primeiro.
+ */
+function guildsGroupedByGame({includeLegacy=false}={}){
+  const ids=games.GAMES.map(game=>game.id);
+  if(includeLegacy) ids.push(games.LEGACY.id);
+  const grouped=Object.fromEntries(ids.map(id=>[id,[]]));
+  const rows=store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,
+    (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count
+    FROM esports_guilds g ORDER BY member_count DESC,g.id DESC`);
+  for(const row of rows) if(Object.hasOwn(grouped,row.game_id)) grouped[row.game_id].push(row);
+  return grouped;
+}
 function featuredBhlMembers(){
   const guild=store.row(`SELECT id FROM esports_guilds
     WHERE lower(name) IN ('black hole','black hole esports')
@@ -403,4 +419,4 @@ function cancelPlayerClaim(userId,claimId) {
 }
 module.exports={account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
   dropSession,editProfile,guild,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
-  history,registrationsFor,guildsByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};
+  history,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

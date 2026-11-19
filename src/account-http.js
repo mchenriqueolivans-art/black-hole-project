@@ -184,8 +184,11 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     try {
       const guildId=Number(form.get("id"));
       if(path==="/inscricao/confirmar") {
-        const result=siteRegistration.enroll(session,form);
+        const result=await siteRegistration.enroll(session,form);
         if(!result.already)syncDiscordAnnouncement(result.event.id);
+        // Pago: redireciona ao checkout do Mercado Pago (link salvo/idempotente).
+        // Gratuito: volta para a página da inscrição (já confirmada).
+        if(result.checkoutUrl){redirect(res,result.checkoutUrl);return true;}
         redirect(res,"/inscricao/"+result.event.id);
         return true;
       }
