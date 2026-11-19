@@ -390,6 +390,11 @@ function peekInvite(code){
   return {id:g.id,name:g.name,tag:g.tag,logo:guildLogo(g),game:(games.findGame(g.game_id,{includeLegacy:true})||games.LEGACY).name,
     game_id:g.game_id,memberCount:store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n};
 }
+// Máximo de membros por guilda (o líder conta). Padrão 100; Fate Trigger tem 30 por
+// decisão do dono (19/11/2026). Vale para novas entradas: ninguém é removido.
+const GUILD_MEMBER_LIMIT=100;
+const GUILD_MEMBER_LIMITS=Object.freeze({"fate-trigger":30});
+function guildMemberLimit(gameId){return GUILD_MEMBER_LIMITS[gameId]||GUILD_MEMBER_LIMIT;}
 function joinByInvite(userId,code){
   if(!account(userId))throw new Error("Entre com Discord antes.");
   return store.tx(()=>{
@@ -398,8 +403,9 @@ function joinByInvite(userId,code){
     if(member(g.id,userId))return {guild:g,already:true};
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",userId).n>=10)
       throw new Error("Limite de 10 guildas por conta.");
-    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=100)
-      throw new Error("Guilda atingiu seu limite de 100 membros.");
+    const limit=guildMemberLimit(g.game_id);
+    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)
+      throw new Error(`Guilda atingiu seu limite de ${limit} membros.`);
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,userId);
     store.run("UPDATE esports_guild_invites SET uses=uses+1 WHERE id=?",invite.id);
     store.audit("esports.guild.joined",g.id,userId);
@@ -668,7 +674,7 @@ function cancelPlayerClaim(userId,claimId) {
     WHERE id=? AND discord_id=? AND status='pending'`,Number(claimId),userId);
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
-module.exports={account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
+module.exports={guildMemberLimit,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
   dropSession,editProfile,updateFicha,adminSetTitles,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

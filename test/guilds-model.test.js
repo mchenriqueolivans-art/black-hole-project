@@ -177,3 +177,14 @@ test("encerrar guilda remove seus convites sem afetar outras guildas",()=>{
   assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_invites WHERE guild_id=?",a.guild.id).n,0);
   assert.ok(community.peekInvite(b.invite));
 });
+test("guilda de Fate Trigger aceita no máximo 30 membros; os outros jogos seguem com 100",()=>{
+  assert.equal(community.guildMemberLimit("fate-trigger"),30);
+  assert.equal(community.guildMemberLimit("valorant"),100);
+  const owner=user();
+  const {guild}=community.createGuild(owner,"Limite FT","LFT","Equipe","fate-trigger","");
+  const {code}=community.createInvite(guild.id,owner,{});
+  for(let i=0;i<29;i++)assert.equal(community.joinByInvite(user(),code).already,false);
+  assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",guild.id).n,30);
+  assert.throws(()=>community.joinByInvite(user(),code),/limite de 30 membros/);
+  assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",guild.id).n,30);
+});
