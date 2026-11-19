@@ -292,12 +292,12 @@ function featuredBhlMembers(){
   return guildMembers(guild.id).slice(0,8);
 }
 function guildMembers(guildId) {
-  return store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,a.discord_id,a.display_name,a.username,a.avatar_hash,a.game_name
+  return store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,m.member_group,a.discord_id,a.display_name,a.username,a.avatar_hash,a.game_name
     FROM esports_guild_members m JOIN user_accounts a ON a.discord_id=m.discord_id
-    WHERE m.guild_id=? ORDER BY CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 ELSE 2 END,a.display_name`,guildId);
+    WHERE m.guild_id=? ORDER BY CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 WHEN m.member_group='code_vibe' THEN 2 WHEN m.member_group='streamer' THEN 3 ELSE 4 END,a.display_name`,guildId);
 }
 function member(guildId,userId) {
-  return store.row("SELECT role,custom_role,is_staff FROM esports_guild_members WHERE guild_id=? AND discord_id=?",Number(guildId),userId);
+  return store.row("SELECT role,custom_role,is_staff,member_group FROM esports_guild_members WHERE guild_id=? AND discord_id=?",Number(guildId),userId);
 }
 function normalizeGuildLogo(value){
   const logo=String(value??"").trim();
@@ -427,13 +427,20 @@ function listInvites(guildId,ownerId){
       THEN 1 ELSE 0 END active
     FROM esports_guild_invites WHERE guild_id=? ORDER BY active DESC,id DESC LIMIT 50`,new Date().toISOString(),g.id);
 }
-function setMemberRole(guildId,ownerId,targetId,{customRole="",isStaff=false}={}){
+// Grupos visuais da página da guilda, além de Liderança/Staff (is_staff) e Membros ('').
+const MEMBER_GROUPS=Object.freeze(["","code_vibe","streamer"]);
+function setMemberRole(guildId,ownerId,targetId,{customRole="",isStaff=false,memberGroup}={}){
   const g=requireGuildOwner(guildId,ownerId);
   if(!member(g.id,targetId))throw new Error("Jogador não é integrante desta guilda.");
   const role=String(customRole).trim();
   if(role.length>24||/[<>\r\n\x00-\x1f\x7f]/.test(role))throw new Error("Cargo inválido: até 24 caracteres, sem sinais < ou >.");
   if(typeof isStaff!=="boolean")throw new Error("Marcador de staff inválido.");
-  store.run("UPDATE esports_guild_members SET custom_role=?,is_staff=? WHERE guild_id=? AND discord_id=?",role,isStaff?1:0,g.id,targetId);
+  // memberGroup ausente = não mexe no grupo (chamadas antigas continuam valendo).
+  if(memberGroup!==undefined&&!MEMBER_GROUPS.includes(memberGroup))throw new Error("Grupo inválido.");
+  if(memberGroup===undefined)
+    store.run("UPDATE esports_guild_members SET custom_role=?,is_staff=? WHERE guild_id=? AND discord_id=?",role,isStaff?1:0,g.id,targetId);
+  else
+    store.run("UPDATE esports_guild_members SET custom_role=?,is_staff=?,member_group=? WHERE guild_id=? AND discord_id=?",role,isStaff?1:0,isStaff?"":memberGroup,g.id,targetId);
   store.audit("esports.guild.member.role",g.id,ownerId,String(targetId));
   return member(g.id,targetId);
 }

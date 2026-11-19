@@ -387,6 +387,13 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         ownedGuild(guildId,session.userId);
         const flag=form.get("is_staff")||"";
         if(!["","0","1","true","false","on"].includes(flag))throw new Error("Opção de staff inválida.");
+        // "section" (novo): membros | staff | code_vibe | streamer. Sem ele, vale o is_staff antigo.
+        const section=form.get("section");
+        if(section!==null&&section!==undefined&&section!==""){
+          if(!["membros","staff","code_vibe","streamer"].includes(section))throw new Error("Grupo inválido.");
+          community.setMemberRole(guildId,session.userId,form.get("target_id"),{customRole:form.get("custom_role"),
+            isStaff:section==="staff",memberGroup:section==="code_vibe"||section==="streamer"?section:""});
+        }else
         community.setMemberRole(guildId,session.userId,form.get("target_id"),{customRole:form.get("custom_role"),isStaff:["1","true","on"].includes(flag)});
         guildDone(req,res,"/guilda/"+guildId);return true;
       }

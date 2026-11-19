@@ -69,6 +69,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/jogo-valorant.webp":"image/webp",
   "images/jogo-superhero.webp":"image/webp",
   "images/jogo-gta-vi.webp":"image/webp",
+  "images/p3ninha-logo.webp":"image/webp",
   "images/icone-blackhole-64.png":"image/png",
   "images/icone-blackhole-192.png":"image/png",
   "images/heroi-fate-trigger.webp":"image/webp",

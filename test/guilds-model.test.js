@@ -33,7 +33,7 @@ test("migração v7 preserva hash legado e adiciona campos sem apagar dados",()=
   assert.deepEqual(runMigrations(db,[migration]),[]);
   db.close();
 });
-test("banco v6 com guilda e convite reais continua funcionando após v7, v8 e revogação",()=>{
+test("banco v6 com guilda e convite reais continua funcionando após v7, v8, v9 e revogação",()=>{
   const appRoot=path.resolve(__dirname,"..");
   const script=`const assert=require('node:assert/strict');
     const crypto=require('node:crypto'),path=require('node:path');
@@ -50,7 +50,7 @@ test("banco v6 com guilda e convite reais continua funcionando após v7, v8 e re
     store.run('INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(1,?,?)',owner,'owner');
     assert.equal(store.row('SELECT MAX(version) version FROM schema_migrations').version,6);
     migrations.runMigrations=original;
-    assert.deepEqual(original(store.db),[7,8]);
+    assert.deepEqual(original(store.db),[7,8,9]);
     assert.equal(store.row("SELECT photo_url FROM player_profiles LIMIT 1"),undefined);
     assert.equal(community.guild(1).description,'Dados preservados');
     assert.equal(community.guildMembers(1)[0].discord_id,owner);
@@ -187,4 +187,18 @@ test("guilda de Fate Trigger aceita no máximo 30 membros; os outros jogos segue
   assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",guild.id).n,30);
   assert.throws(()=>community.joinByInvite(user(),code),/limite de 30 membros/);
   assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",guild.id).n,30);
+});
+test("grupo CODE VIBE / Streamers: o líder define, staff tem prioridade e chamada antiga não mexe no grupo",()=>{
+  const {guild,owner}=fixture();const {code}=community.createInvite(guild.id,owner,{});
+  const a=user();community.joinByInvite(a,code);
+  assert.equal(community.member(guild.id,a).member_group,"");
+  assert.equal(community.setMemberRole(guild.id,owner,a,{customRole:"Dev",isStaff:false,memberGroup:"code_vibe"}).member_group,"code_vibe");
+  assert.equal(community.setMemberRole(guild.id,owner,a,{customRole:"Live",isStaff:false,memberGroup:"streamer"}).member_group,"streamer");
+  // chamada antiga (sem memberGroup) preserva o grupo
+  assert.equal(community.setMemberRole(guild.id,owner,a,{customRole:"Live",isStaff:false}).member_group,"streamer");
+  // staff tem prioridade: entra na liderança e sai do grupo
+  const staff=community.setMemberRole(guild.id,owner,a,{customRole:"Live",isStaff:true,memberGroup:"streamer"});
+  assert.equal(staff.is_staff,1);assert.equal(staff.member_group,"");
+  assert.throws(()=>community.setMemberRole(guild.id,owner,a,{memberGroup:"hacker"}),/Grupo inválido/);
+  assert.throws(()=>community.setMemberRole(guild.id,a,owner,{memberGroup:"streamer"}),/lider|líder/i);
 });

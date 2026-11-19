@@ -97,8 +97,12 @@
 .bh-gu-identity::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(110deg,transparent 34%,rgba(255,255,255,.07) 47%,transparent 60%);background-size:300% 100%;animation:bh-gu-sheen 12s ease-in-out infinite}
 .bh-gu-identity>*{position:relative;z-index:1}
 .bh-gu-identity-text{flex:1}
-.bh-gu-identity h1{font-size:clamp(2rem,4vw,3.7rem);font-weight:850;letter-spacing:-.04em;line-height:1.05;overflow-wrap:anywhere;margin:.7rem 0 .65rem}
-.bh-gu-identity-text>p{max-width:42rem;margin-top:.9rem;line-height:1.7;color:#c9ccd3;font-size:.94rem;white-space:pre-line;overflow-wrap:anywhere}
+/* Nome e TAG na mesma linha; o nome é menor para a logo e a bio respirarem. */
+.bh-gu-identity-title{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem .9rem;margin:.55rem 0 0}
+.bh-gu-identity h1{font-size:clamp(1.55rem,2.5vw,2.35rem);font-weight:850;letter-spacing:-.03em;line-height:1.1;overflow-wrap:anywhere;margin:0}
+.bh-gu-identity-title .bh-gu-tag{font-size:.76rem;padding:.3rem .65rem;letter-spacing:.14em}
+/* Bio: bloco curto, com fio à esquerda, em vez de uma linha solta sob o nome. */
+.bh-gu-identity-text>p.bh-gu-bio{max-width:36rem;margin-top:1rem;padding-left:.9rem;border-left:2px solid var(--gu-line-strong);line-height:1.6;color:#d6d9df;font-size:.95rem;white-space:pre-line;overflow-wrap:anywhere}
 .bh-gu-owner-actions{display:grid;gap:.7rem;align-self:flex-start}
 .bh-gu-info{margin-top:1rem;padding:1.5rem 1.8rem}
 .bh-gu-info h2{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gu-silver);margin-bottom:1.2rem}

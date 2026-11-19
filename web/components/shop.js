@@ -2,13 +2,15 @@
 /*
  * Loja do Otimizador + resgate de código (Plano Mestre, Fase 10).
  * /loja (produtos) e /resgatar (código, com a animação do vídeo R1).
- * Compra de verdade depende do Mercado Pago (Fase 11); por ora a loja mostra
- * os produtos e avisa que a compra está em homologação.
+ * O destaque é o P3ninha Otimizador, vendido no site do P3ninha (link externo com o
+ * desconto da BLACK HOLE). A compra interna por Mercado Pago (/loja/comprar) continua
+ * existindo no servidor, mas não aparece mais na vitrine.
  */
 const c=require("./index");
 const licensing=require("../../src/licensing");
 const {html:h,money,fmtDate}=require("../../src/security");
 const {config}=require("../../src/config");
+const {assetUrl}=require("../../src/static-assets");
 
 function redeemPage(session){
   const orders=licensing.myOrders(session.userId).filter(o=>o.code_status);
@@ -48,25 +50,25 @@ function productSoonCard(ico,p){
     <h3>${h(p.name)}</h3><p>${h(p.description||"Entrega por código.")}${price}</p><span class="bh-shop-soon">Em breve</span></article>`;
 }
 
+// Destaque da loja: P3ninha Otimizador. A compra é feita no site do P3ninha (link
+// com o desconto da BLACK HOLE, decisão do dono em 19/11/2026); aqui é só vitrine.
+const P3_CHECKOUT="https://p3ninha.com/checkout?escolher=1&ref=DESCONTO";
+// Recursos citados pelo dono. Sem números de ganho: nada de promessa que não podemos medir.
+const P3_FEATURES=[
+  ["Otimizador","O principal: prepara o PC para o jogo com poucos cliques."],
+  ["Mais FPS","Ajustes de sistema para o jogo rodar mais solto."],
+  ["Microfone","Otimiza o áudio do mic para a call e para a live."],
+  ["Drivers","Ajuda a manter os drivers do PC em ordem."],
+  ["App de call","Chamada de voz com a equipe, dentro do próprio app."],
+  ["Área de streamers","Um espaço pensado para quem cria conteúdo."]
+];
+const P3_TICKER=["P3ninha Otimizador","Desconto pela BLACK HOLE","Mais FPS","Microfone","Drivers","App de call","Área de streamers"];
+
 function shopPage(session){
   const products=licensing.products({activeOnly:true});
   const cat=p=>p.category||"otimizador";
-  const otimizadores=products.filter(p=>cat(p)==="otimizador");
   const itens=products.filter(p=>cat(p)==="item");
   const moedas=products.filter(p=>cat(p)==="moeda");
-  const primary=otimizadores[0]||null;
-
-  // Ação de compra do destaque: forma real de pedido quando o pagamento está
-  // ligado; senão "Compra em breve" (Mercado Pago segue desligado).
-  const buyAction=primary
-    ? (config.paymentsEnabled
-        ? `<form method="post" action="/loja/comprar"><input type="hidden" name="csrf" value="${h(session.csrf)}"><input type="hidden" name="slug" value="${h(primary.slug)}"><button class="bh-shop-btn bh-shop-btn--main" type="submit">Comprar o Otimizador</button></form>`
-        : `<button class="bh-shop-btn bh-shop-btn--main" type="button" disabled>Compra em breve</button>`)
-    : "";
-  const priceLine=primary&&primary.price_cents>0?`<p class="bh-shop-price">${h(money(primary.price_cents))}</p>`:"";
-  const featureNote=primary
-    ? (config.paymentsEnabled?"":`<p class="bh-shop-note">Pagamentos em homologação: a compra abre quando o Mercado Pago for ativado.</p>`)
-    : `<p class="bh-shop-note">O Otimizador está em preparação — em breve disponível aqui.</p>`;
 
   // Itens e moedas: produtos cadastrados aparecem como vitrine; sem produto,
   // mostra a vitrine-modelo (visual, sem preço inventado).
@@ -80,76 +82,61 @@ function shopPage(session){
     : soonCard("ico-coin","Moedas de jogo","Recarga de moedas dos jogos que você joga.")
       +soonCard("ico-gift","Gift cards","Créditos para as principais plataformas.")
       +soonCard("ico-star","Créditos BLACK HOLE","Saldo da casa para usar na loja e nos campeonatos.");
+  const ticker=P3_TICKER.map(t=>`<span>${h(t)}</span>`).join("");
+  const logo=assetUrl("images/p3ninha-logo.webp");
 
   const body=`<div class="bh-shop">
-    <section class="bh-shop-hero">
-      <div class="bh-shop-scene" aria-hidden="true">
-        <video class="bh-shop-video" autoplay loop muted playsinline poster="/images/buraco-negro-roxo-poster.webp">
-          <source src="/media/buraco-negro-roxo.webm" type="video/webm">
-          <source src="/media/buraco-negro-roxo.mp4" type="video/mp4">
-        </video>
-        <div class="bh-shop-scrim"></div>
-      </div>
-      <div class="bh-shop-hero-inner">
-        <div class="bh-shop-plate" data-reveal="fade">
-          <span class="bh-shop-chip">BLACK HOLE Esports</span>
-          <h1 class="bh-shop-word" data-text="LOJA">LOJA</h1>
-          <p class="bh-shop-lead">Otimizador, itens de jogos e moedas gamer num só lugar. Entrega por código, direto na sua conta.</p>
-          <nav class="bh-shop-tabs" aria-label="Categorias">
-            <a class="bh-shop-tab is-active" href="#otimizador">Otimizador</a>
-            <a class="bh-shop-tab" href="#itens">Itens de jogos</a>
-            <a class="bh-shop-tab" href="#moedas">Moedas gamer</a>
-            <a class="bh-shop-tab" href="#resgatar">Resgatar código</a>
-          </nav>
+    <div class="bh-shop-ticker" aria-hidden="true"><div class="bh-shop-ticker-track">${ticker}${ticker}${ticker}${ticker}</div></div>
+
+    <section class="bh-shop-hero" id="otimizador">
+      <div class="bh-shop-wrap bh-shop-hero-grid">
+        <div class="bh-shop-copy">
+          <span class="bh-shop-chip">Destaque principal</span>
+          <h1 class="bh-shop-title">P3ninha <span>Otimizador</span></h1>
+          <p class="bh-shop-lead">O app que deixa o seu PC pronto para o campeonato: otimizador, mais FPS, microfone, drivers, call e área de streamers num lugar só.</p>
+          <div class="bh-shop-actions">
+            <a class="bh-shop-btn bh-shop-btn--main" href="${P3_CHECKOUT}" target="_blank" rel="noopener">Garantir com desconto <i aria-hidden="true">↗</i></a>
+            <a class="bh-shop-btn" href="/resgatar">Já tenho um código</a>
+          </div>
+          <p class="bh-shop-note">A compra é finalizada no site do P3ninha, que abre em outra aba já com o desconto da BLACK HOLE.</p>
+        </div>
+
+        <div class="bh-shop-stage" aria-hidden="true">
+          <div class="bh-shop-halo"></div>
+          <img class="bh-shop-logo" src="${logo}" alt="" width="640" height="640">
+          <div class="bh-shop-window">
+            <div class="bh-shop-window-bar"><img src="${logo}" alt="" width="64" height="64"><b>P3ninha</b><span><i></i><i></i><i></i></span></div>
+            <div class="bh-shop-window-body">
+              <div class="bh-shop-gauge"><i></i><b>FPS</b></div>
+              <div class="bh-shop-meters">
+                <div class="bh-shop-meter"><span>Sistema</span><b class="m1"></b></div>
+                <div class="bh-shop-meter"><span>Microfone</span><b class="m2"></b></div>
+                <div class="bh-shop-meter"><span>Drivers</span><b class="m3"></b></div>
+                <div class="bh-shop-meter"><span>Rede</span><b class="m4"></b></div>
+              </div>
+            </div>
+            <div class="bh-shop-window-foot"><span class="bh-shop-run">Otimizar</span><span class="bh-shop-state"><i></i>PC pronto para jogar</span></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="bh-shop-section" id="otimizador">
+    <section class="bh-shop-section">
       <div class="bh-shop-wrap">
-        <article class="bh-shop-feature" data-reveal>
-          <div class="bh-shop-feature-body">
-            <span class="bh-shop-badge">Destaque principal</span>
-            <h2 class="bh-shop-feature-title">Otimizador <span>BLACK HOLE</span></h2>
-            <p class="bh-shop-text">Nosso aplicativo de otimização: mais FPS, menos travada e o PC pronto para o campeonato. Você compra, recebe um código único e ativa na sua conta.</p>
-            <ul class="bh-shop-points">
-              <li>Código gerado só após o pagamento confirmado</li>
-              <li>Vinculado à sua conta do Discord</li>
-              <li>Resgate em segundos em “Resgatar código”</li>
-            </ul>
-            ${priceLine}
-            <div class="bh-shop-actions">
-              ${buyAction}
-              <a class="bh-shop-btn" href="/resgatar">Já tenho um código</a>
-            </div>
-            ${featureNote}
-          </div>
-          <div class="bh-shop-feature-art" aria-hidden="true">
-            <div class="bh-shop-orb"></div>
-            <div class="bh-shop-window">
-              <div class="bh-shop-window-bar"><i></i><i></i><i></i></div>
-              <div class="bh-shop-meter"><span>FPS</span><b class="m1"></b></div>
-              <div class="bh-shop-meter"><span>Latência</span><b class="m2"></b></div>
-              <div class="bh-shop-meter"><span>Memória</span><b class="m3"></b></div>
-              <div class="bh-shop-window-foot">Singularity · otimizado</div>
-            </div>
-          </div>
-        </article>
+        <ul class="bh-shop-feats">${P3_FEATURES.map(([t,d])=>`<li><strong>${h(t)}</strong><span>${h(d)}</span></li>`).join("")}</ul>
+        <p class="bh-shop-more">E muito mais dentro do app.</p>
       </div>
     </section>
 
-    <section class="bh-shop-section" id="itens">
+    <section class="bh-shop-section" id="loja">
       <div class="bh-shop-wrap">
-        <header class="bh-shop-head" data-reveal><span class="bh-shop-chip">Categoria</span><h2>Itens de jogos</h2></header>
-        <div class="bh-shop-grid" data-reveal-group>${itensCards}</div>
-      </div>
-    </section>
-
-    <section class="bh-shop-section" id="moedas">
-      <div class="bh-shop-wrap">
-        <header class="bh-shop-head" data-reveal><span class="bh-shop-chip">Categoria</span><h2>Moedas gamer</h2></header>
-        <div class="bh-shop-grid" data-reveal-group>${moedasCards}</div>
-        <div class="bh-shop-redeem" id="resgatar" data-reveal>
+        <header class="bh-shop-head"><h2>Loja</h2>
+          <nav class="bh-shop-tabs" aria-label="Categorias"><a href="#itens">Itens de jogos</a><a href="#moedas">Moedas gamer</a><a href="#resgatar">Resgatar código</a></nav></header>
+        <h3 class="bh-shop-sub" id="itens">Itens de jogos</h3>
+        <div class="bh-shop-grid">${itensCards}</div>
+        <h3 class="bh-shop-sub" id="moedas">Moedas gamer</h3>
+        <div class="bh-shop-grid">${moedasCards}</div>
+        <div class="bh-shop-redeem" id="resgatar">
           <div><h3>Já tem um código?</h3><p>Resgate agora e libere o produto na sua conta.</p></div>
           <a class="bh-shop-btn bh-shop-btn--main" href="/resgatar">Resgatar código</a>
         </div>

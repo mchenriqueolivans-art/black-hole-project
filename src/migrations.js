@@ -135,6 +135,13 @@ const MIGRATIONS=Object.freeze([
     // Referência pública da foto específica daquele jogo. A validação de URL e
     // dos arquivos ocorre em profiles.js e player-profile-uploads.js.
     up:db=>db.exec("ALTER TABLE player_profiles ADD COLUMN photo_url TEXT NOT NULL DEFAULT ''")
+  },
+  {
+    version:9,
+    name:"guildas_grupos_code_vibe_streamers",
+    // Grupo visual do integrante na página da guilda: '' = Membros,
+    // 'code_vibe' = CODE VIBE, 'streamer' = Streamers. Liderança/Staff segue em is_staff.
+    up:db=>db.exec("ALTER TABLE esports_guild_members ADD COLUMN member_group TEXT NOT NULL DEFAULT '' CHECK(member_group IN ('','code_vibe','streamer'))")
   }
 ]);
 

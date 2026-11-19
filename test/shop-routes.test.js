@@ -48,11 +48,12 @@ test("loja e resgate exigem conta; admin da loja é só da organização",async(
   assert.equal((await get("/admin/loja",sOrg)).status,200);
 });
 
-test("a loja lista o produto e explica que a compra está em homologação",async()=>{
+test("a loja destaca o P3ninha Otimizador e manda a compra para o site dele",async()=>{
   const html=await (await get("/loja",sAna)).text();
-  assert.match(html,/Otimizador <span>BLACK HOLE<\/span>/,"a loja de vidro destaca o Otimizador");
-  assert.match(html,/R\$\s?15,00/);
-  assert.match(html,/homologação/i,"pagamentos desligados: avisa");
+  assert.match(html,/P3ninha <span>Otimizador<\/span>/,"o destaque é o P3ninha Otimizador");
+  assert.match(html,/href="https:\/\/p3ninha\.com\/checkout\?escolher=1&ref=DESCONTO" target="_blank" rel="noopener"/,"compra no site do P3ninha, em outra aba");
+  assert.match(html,/href="\/resgatar"/,"quem já tem código continua resgatando aqui");
+  assert.doesNotMatch(html,/\/loja\/comprar/,"a compra interna não aparece na vitrine");
   assert.doesNotMatch(html,/ style="/);
 });
 
