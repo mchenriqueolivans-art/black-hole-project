@@ -204,7 +204,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
-        "/inscricao/confirmar","/inscricao/cancelar","/resgatar","/loja/comprar"].includes(path);
+        "/inscricao/confirmar","/inscricao/cancelar","/resgatar","/loja/comprar","/loja/afiliado"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
     // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
@@ -221,7 +221,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:u.searchParams.get("career_error")||""}));return true;}
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
-      if(path==="/loja") {send(res,200,newShop.shopPage(session));return true;}
+      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado"}));return true;}
       if(path==="/resgatar") {send(res,200,newShop.redeemPage(session));return true;}
     }
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
@@ -327,6 +327,25 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         if(profiles.removeProfile(session.userId,form.get("game"))&&previous?.photo_url)
           playerProfileUploads.removePlayerProfilePhoto(previous.photo_url);
         redirect(res,"/minha-conta");return true;
+      }
+      // Pedido de afiliado do P3ninha: valida e o bot publica no canal da organização.
+      // WhatsApp e e-mail não são gravados no banco; só o registro de quem pediu.
+      if(path==="/loja/afiliado") {
+        const json=wantsJson(req);
+        try {
+          const affiliates=require("./affiliates");
+          const data=affiliates.validate({name:form.get("name"),social:form.get("social"),whatsapp:form.get("whatsapp"),email:form.get("email"),consent:form.get("consent")});
+          affiliates.checkCooldown(session.userId);
+          const who=community.account(session.userId);
+          await affiliates.send(data,{userId:session.userId,displayName:who?.display_name||""});
+          affiliates.markSent(session.userId);
+          store.audit("affiliate.application",0,session.userId);
+          if(json) guildJson(res,200,{ok:true}); else redirect(res,"/loja?afiliado=enviado");
+        } catch(error) {
+          const text=String(error?.message||"Não foi possível enviar. Tente novamente.").slice(0,200);
+          if(json) guildJson(res,400,{ok:false,error:text}); else errorPage(res,400,text);
+        }
+        return true;
       }
       // Compra do Otimizador (Fase 11): cria pedido + checkout do Mercado Pago.
       // Só funciona com pagamentos ligados (homologados); senão, bloqueia aqui.

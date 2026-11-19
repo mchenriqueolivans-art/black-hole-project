@@ -162,3 +162,49 @@
   .bh-shop-actions .bh-shop-btn{width:100%}
 }
 @media (min-width:600px) and (max-width:899px){.bh-shop-feats,.bh-shop-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- Afiliado: painel com a logo do P3ninha e o formulário ---------- */
+.bh-shop-flash{margin:0;padding:.7rem 1rem;text-align:center;background:#04140a;color:var(--sh-green);border-bottom:1px solid var(--sh-line);font-weight:700;font-size:.9rem}
+.bh-shop-dialog{width:min(30rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);margin:auto;padding:0;border:0;border-radius:22px;overflow:auto;overscroll-behavior:contain;
+  color:#fff;background:linear-gradient(160deg,rgba(57,255,136,.12),rgba(8,12,10,.96) 38%,#050806);
+  box-shadow:0 0 0 1px rgba(57,255,136,.35),inset 0 1px 0 rgba(255,255,255,.2),0 40px 90px -30px #000,0 0 60px -20px rgba(57,255,136,.5);scrollbar-width:thin}
+.bh-shop-dialog::backdrop{background:rgba(0,0,0,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.bh-shop-dialog[open]{animation:bh-shop-pop .4s var(--sh-ease) both}
+@keyframes bh-shop-pop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.bh-shop-dialog-in{position:relative;display:grid;justify-items:center;gap:.4rem;padding:1.6rem 1.6rem 1.7rem;text-align:center}
+.bh-shop-x{position:absolute;right:.9rem;top:.9rem;width:2.3rem;height:2.3rem;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.4);color:#fff;font-size:1.2rem;line-height:1;cursor:pointer}
+.bh-shop-x:hover{border-color:var(--sh-green);color:var(--sh-green)}
+.bh-shop-dialog-logo{width:6.2rem;height:auto;filter:drop-shadow(0 0 22px rgba(57,255,136,.45));animation:bh-shop-float 7s ease-in-out infinite}
+.bh-shop .bh-shop-dialog h2{margin:.3rem 0 0;font-stretch:var(--bh-display-stretch,125%);font-size:1.45rem;font-weight:900;text-transform:uppercase;letter-spacing:-.01em;line-height:1.15}
+.bh-shop-dialog-lead{margin:.2rem 0 0;max-width:24rem;color:var(--sh-soft);font-size:.9rem;line-height:1.5}
+.bh-shop-form{display:grid;gap:.85rem;width:100%;margin-top:1rem;text-align:left}
+.bh-shop-form[hidden],.bh-shop-sent[hidden],.bh-shop-form-msg[hidden]{display:none}
+.bh-shop-field{display:grid;gap:.35rem}
+.bh-shop-field span{font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sh-soft)}
+.bh-shop-field small{color:var(--sh-mute);font-size:.74rem}
+.bh-shop-input{width:100%;min-height:2.9rem;padding:.65rem .9rem;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.55);color:#fff;font:inherit;font-size:.95rem;
+  transition:border-color .2s,box-shadow .2s}
+.bh-shop-input::placeholder{color:#6f7d75}
+.bh-shop-input:focus{outline:none;border-color:var(--sh-green);box-shadow:0 0 0 3px rgba(57,255,136,.22)}
+.bh-shop-check{display:flex;align-items:flex-start;gap:.6rem;font-size:.82rem;color:var(--sh-soft);line-height:1.45}
+.bh-shop-check input{flex:none;width:1.1rem;height:1.1rem;margin-top:.15rem;accent-color:#39ff88}
+.bh-shop-form-msg{margin:0;padding:.6rem .8rem;border-radius:10px;border:1px solid rgba(255,118,142,.5);background:rgba(179,54,78,.16);color:#ffc2cd;font-size:.86rem}
+.bh-shop-form .bh-shop-btn{width:100%}
+.bh-shop-form .bh-shop-btn:disabled{opacity:.6;cursor:progress;transform:none}
+/* Confirmação: selo verde que se desenha. */
+.bh-shop-sent{display:grid;justify-items:center;gap:.5rem;width:100%;padding:1.2rem 0 .2rem}
+.bh-shop-sent strong{font-size:1.25rem;font-weight:850}
+.bh-shop-sent p{margin:0 0 .8rem;color:var(--sh-soft);font-size:.92rem}
+.bh-shop-sent-seal{width:6.5rem;height:6.5rem;overflow:visible;filter:drop-shadow(0 0 18px rgba(57,255,136,.75))}
+.bh-shop-sent-seal circle{fill:rgba(57,255,136,.1);stroke:#39ff88;stroke-width:5;stroke-linecap:round;stroke-dasharray:315;stroke-dashoffset:315;
+  transform:rotate(-90deg);transform-origin:60px 60px;animation:bh-shop-draw .7s .1s cubic-bezier(.6,0,.2,1) forwards}
+.bh-shop-sent-seal path{fill:none;stroke:#39ff88;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:70;stroke-dashoffset:70;
+  animation:bh-shop-draw .4s .65s cubic-bezier(.3,0,.2,1) forwards}
+@keyframes bh-shop-draw{to{stroke-dashoffset:0}}
+
+/* ---------- Cursor: a pena do P3ninha, só nesta página ----------
+   O ponto de clique fica na ponta da pena (canto de baixo, à esquerda), como uma
+   caneta. Campos de texto mantêm o cursor de digitação. */
+.bh-shop,.bh-shop a,.bh-shop button,.bh-shop label,.bh-shop-dialog,.bh-shop-dialog::backdrop{cursor:url("/images/cursor-p3ninha.png") 5 38,auto}
+.bh-shop a,.bh-shop button{cursor:url("/images/cursor-p3ninha.png") 5 38,pointer}
+.bh-shop input:not([type="checkbox"]),.bh-shop textarea{cursor:text}

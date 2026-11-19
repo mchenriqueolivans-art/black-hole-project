@@ -64,7 +64,7 @@ const P3_FEATURES=[
 ];
 const P3_TICKER=["P3ninha Otimizador","Desconto pela BLACK HOLE","Mais FPS","Microfone","Drivers","App de call","Área de streamers"];
 
-function shopPage(session){
+function shopPage(session,{affiliateSent=false}={}){
   const products=licensing.products({activeOnly:true});
   const cat=p=>p.category||"otimizador";
   const itens=products.filter(p=>cat(p)==="item");
@@ -85,7 +85,34 @@ function shopPage(session){
   const ticker=P3_TICKER.map(t=>`<span>${h(t)}</span>`).join("");
   const logo=assetUrl("images/p3ninha-logo.webp");
 
+  const field=(name,label,attrs,hint="")=>`<label class="bh-shop-field"><span>${h(label)}</span><input class="bh-shop-input" name="${name}" required ${attrs}>${hint?`<small>${h(hint)}</small>`:""}</label>`;
+  const affiliate=`<dialog class="bh-modal bh-shop-dialog" id="shop-afiliado" data-lenis-prevent aria-labelledby="shop-afiliado-title">
+    <div class="bh-shop-dialog-in">
+      <button type="button" class="bh-shop-x" data-bh-close aria-label="Fechar">×</button>
+      <img class="bh-shop-dialog-logo" src="${logo}" alt="Logo do P3ninha" width="640" height="640">
+      <h2 id="shop-afiliado-title">Seja afiliado do P3ninha</h2>
+      <p class="bh-shop-dialog-lead">Divulga o app e quer ganhar com isso? Deixe os seus contatos: a equipe recebe o pedido e fala com você.</p>
+      <form class="bh-shop-form" method="post" action="/loja/afiliado" data-affiliate-form>
+        <input type="hidden" name="csrf" value="${h(session.csrf)}">
+        ${field("name","Nome",'minlength="2" maxlength="60" autocomplete="name"')}
+        ${field("social","Rede social principal",'minlength="3" maxlength="100" placeholder="@seuperfil ou link"')}
+        ${field("whatsapp","WhatsApp para contato",'type="tel" inputmode="tel" maxlength="20" placeholder="(11) 91234-5678" autocomplete="tel"',"Com DDD.")}
+        ${field("email","Gmail / e-mail",'type="email" maxlength="120" placeholder="voce@gmail.com" autocomplete="email"')}
+        <label class="bh-shop-check"><input type="checkbox" name="consent" value="1" required><span>Concordo em enviar estes dados para a equipe da BLACK HOLE e do P3ninha entrar em contato.</span></label>
+        <p class="bh-shop-form-msg" data-affiliate-msg role="alert" hidden></p>
+        <button class="bh-shop-btn bh-shop-btn--main" type="submit">Enviar pedido</button>
+      </form>
+      <div class="bh-shop-sent" data-affiliate-done hidden role="status">
+        <svg class="bh-shop-sent-seal" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50"></circle><path d="M38 62 L54 78 L84 44"></path></svg>
+        <strong>Pedido enviado</strong>
+        <p>A equipe recebeu os seus dados e vai entrar em contato.</p>
+        <button class="bh-shop-btn" type="button" data-bh-close>Fechar</button>
+      </div>
+    </div>
+  </dialog>`;
+
   const body=`<div class="bh-shop">
+    ${affiliateSent?'<p class="bh-shop-flash" role="status">Pedido de afiliado enviado. A equipe vai entrar em contato.</p>':""}
     <div class="bh-shop-ticker" aria-hidden="true"><div class="bh-shop-ticker-track">${ticker}${ticker}${ticker}${ticker}</div></div>
 
     <section class="bh-shop-hero" id="otimizador">
@@ -96,7 +123,7 @@ function shopPage(session){
           <p class="bh-shop-lead">O app que deixa o seu PC pronto para o campeonato: otimizador, mais FPS, microfone, drivers, call e área de streamers num lugar só.</p>
           <div class="bh-shop-actions">
             <a class="bh-shop-btn bh-shop-btn--main" href="${P3_CHECKOUT}" target="_blank" rel="noopener">Garantir com desconto <i aria-hidden="true">↗</i></a>
-            <a class="bh-shop-btn" href="/resgatar">Já tenho um código</a>
+            <button class="bh-shop-btn" type="button" data-bh-open="shop-afiliado">Quero ser afiliado</button>
           </div>
           <p class="bh-shop-note">A compra é finalizada no site do P3ninha, que abre em outra aba já com o desconto da BLACK HOLE.</p>
         </div>
@@ -142,8 +169,9 @@ function shopPage(session){
         </div>
       </div>
     </section>
+    ${affiliate}
   </div>`;
-  return c.page({title:"Loja",body,styles:["shop.css"]});
+  return c.page({title:"Loja",body,styles:["shop.css"],scripts:["ui/afiliado.js"]});
 }
 function redeemDone(session,productName){
   const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">

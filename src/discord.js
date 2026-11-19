@@ -129,6 +129,20 @@ async function refreshAnnouncement(tid) {
     if(msg) await msg.edit({embeds:[eventEmbed(t)],components:[buttons(t)]});
   } catch(error) { console.warn("[Discord refresh]",error.message); }
 }
+// Publica um pedido de afiliado (loja) no canal da organização. Sem menções: o texto
+// vem de um formulário público. Erra alto para a loja avisar a pessoa se não chegou.
+async function sendAffiliateApplication(message,channelId) {
+  if(!client.isReady()) throw new Error("O bot do Discord está fora do ar. Tente de novo em instantes.");
+  let channel;
+  try { channel=await client.channels.fetch(channelId); }
+  catch(error) { console.warn("[Afiliado] canal",error.message); throw new Error("Não foi possível abrir o canal de afiliados no Discord."); }
+  if(!channel?.isTextBased()) throw new Error("O canal de afiliados não aceita mensagens.");
+  const embed=new EmbedBuilder().setColor(0x39ff88).setTitle(message.title)
+    .addFields(message.fields.map(([name,value])=>({name,value:String(value||"—").slice(0,1000)})))
+    .setFooter({text:message.footer}).setTimestamp(new Date());
+  try { await channel.send({embeds:[embed],allowedMentions:{parse:[]}}); }
+  catch(error) { console.warn("[Afiliado] envio",error.message); throw new Error("O bot não conseguiu publicar no canal de afiliados."); }
+}
 async function logToStaff(message) {
   if(!config.logChannel || !client.isReady()) return;
   try { const ch=await client.channels.fetch(config.logChannel); if(ch?.isTextBased()) await ch.send({content:message.slice(0,1800),allowedMentions:{parse:[]}}); }
@@ -373,4 +387,4 @@ async function startDiscord() {
   await client.login(config.botToken);
   return client;
 }
-module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed};
+module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication};

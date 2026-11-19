@@ -30,6 +30,9 @@ const config = Object.freeze({
   guildId: process.env.DISCORD_GUILD_ID || "",
   adminIds: new Set((process.env.ADMIN_DISCORD_IDS || "").split(",").map(x => x.trim()).filter(Boolean)),
   logChannel: process.env.STAFF_LOG_CHANNEL_ID || "",
+  // Canal do Discord que recebe os pedidos de afiliado do P3ninha (loja). O ID do
+  // canal não é segredo; dá para trocar pela variável AFFILIATE_CHANNEL_ID.
+  affiliateChannel: String(process.env.AFFILIATE_CHANNEL_ID || "1573092492323196928").trim(),
   mpToken: process.env.MP_ACCESS_TOKEN || "",
   mpSecret: process.env.MP_WEBHOOK_SECRET || "",
   mpWebhookUrl: String(process.env.MP_WEBHOOK_URL || "").trim(),
