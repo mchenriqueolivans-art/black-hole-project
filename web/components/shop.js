@@ -85,8 +85,17 @@ const MERCH=[
   ["kit-caixa","Kit na Caixa","kits","Camisa oficial na caixa de colecionador"]
 ];
 const MERCH_CATS=[["tudo","Tudo"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
-function merchCard([slug,name,cat,line]){
-  return `<li class="bh-shop-prod" data-shop-cat="${cat}"><div class="bh-shop-prod-img"><img src="${assetUrl("images/loja/"+slug+".webp")}" alt="${h(name)}" width="1000" height="1000" loading="lazy"></div>
+// O primeiro campo é a foto do produto. Para mais de um ângulo, use uma lista:
+// [["kit-branco","kit-branco-costas"],"Kit Branco","feminino","…"]. Com duas ou mais
+// fotos o cartão ganha as setas de esquerda/direita e os pontinhos (ui/loja.js).
+// Quinto campo opcional: "retrato" para foto em pé (modelo de corpo inteiro, 2:3).
+function merchCard([shots,name,cat,line,shape]){
+  const list=Array.isArray(shots)?shots:[shots],many=list.length>1;
+  const photos=list.map((slug,i)=>`<img src="${assetUrl("images/loja/"+slug+".webp")}" alt="${h(name)}${many?` — foto ${i+1} de ${list.length}`:""}" width="${shape==="retrato"?1024:1000}" height="${shape==="retrato"?1536:1000}" loading="lazy" data-shop-shot${i?" hidden":""}>`).join("");
+  const nav=many?`<button type="button" class="bh-shop-arrow is-prev" data-shop-step="-1" aria-label="Foto anterior de ${h(name)}">‹</button>
+      <button type="button" class="bh-shop-arrow is-next" data-shop-step="1" aria-label="Próxima foto de ${h(name)}">›</button>
+      <span class="bh-shop-dots" aria-hidden="true">${list.map((_,i)=>`<i${i?"":' class="is-on"'}></i>`).join("")}</span>`:"";
+  return `<li class="bh-shop-prod" data-shop-cat="${cat}"><div class="bh-shop-prod-img"${many?" data-shop-gallery":""}${shape==="retrato"?' data-shop-shape="retrato"':""}>${photos}${nav}</div>
     <div class="bh-shop-prod-info"><h3>${h(name)}</h3><p>${h(line)}</p><span class="bh-shop-soon">Em breve</span></div></li>`;
 }
 
@@ -217,4 +226,4 @@ function redeemDone(session,productName){
     </div></div></section>`;
   return c.page({title:"Código resgatado",body});
 }
-module.exports={redeemPage,shopPage,redeemDone};
+module.exports={redeemPage,shopPage,redeemDone,merchCard};

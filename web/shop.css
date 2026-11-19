@@ -231,3 +231,21 @@
 .bh-shop .bh-shop-head--sub h2{font-size:clamp(1.4rem,1rem + 1.4vw,2rem)}
 @media (max-width:1099px){.bh-shop-prods{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:699px){.bh-shop-prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem .7rem}}
+
+/* ---------- Mais de uma foto por produto: setas e pontinhos ---------- */
+.bh-shop-prod-img img[hidden]{display:none}
+.bh-shop-prod-img img:not([hidden]){animation:bh-shop-shot .35s var(--sh-ease) both}
+@keyframes bh-shop-shot{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
+.bh-shop-arrow{position:absolute;top:50%;z-index:2;display:grid;place-items:center;width:2.4rem;height:2.4rem;margin-top:-1.2rem;padding:0 0 .2rem;border-radius:50%;
+  border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.6);color:#fff;font-size:1.5rem;line-height:1;cursor:pointer;opacity:0;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:opacity .2s,background-color .2s,border-color .2s,color .2s,transform .3s var(--sh-ease)}
+.bh-shop-arrow.is-prev{left:.6rem}.bh-shop-arrow.is-next{right:.6rem}
+.bh-shop-prod:hover .bh-shop-arrow,.bh-shop-arrow:focus-visible{opacity:1}
+.bh-shop-arrow:hover{background:var(--sh-green);border-color:var(--sh-green);color:#00160a;transform:scale(1.08)}
+.bh-shop-dots{position:absolute;left:0;right:0;bottom:.7rem;z-index:2;display:flex;justify-content:center;gap:.4rem;pointer-events:none}
+.bh-shop-dots i{width:.42rem;height:.42rem;border-radius:50%;background:rgba(255,255,255,.35);transition:background-color .2s,transform .2s}
+.bh-shop-dots i.is-on{background:var(--sh-green);transform:scale(1.25);box-shadow:0 0 8px var(--sh-green)}
+/* Em tela de toque não existe "passar o mouse": as setas ficam sempre à mostra. */
+@media (hover:none){.bh-shop-arrow{opacity:1}}
+/* Foto em pé (modelo de corpo inteiro): o quadro fica 2:3 em vez de quadrado. */
+.bh-shop-prod-img[data-shop-shape="retrato"]{aspect-ratio:2/3}
