@@ -68,11 +68,12 @@ const P3_TICKER=["P3ninha Otimizador","Desconto pela BLACK HOLE","Mais FPS","Mic
 // do dono, como ele fez (web/images/loja/): nada de recortar peça nem de recriar por IA
 // (ele testou e não gostou). Sem preço e sem compra por enquanto: tudo "Em breve".
 const MERCH=[
+  [["kit-masc-preto-1","kit-masc-preto-2"],"Kit Masculino Preto","masculino","Camisa, shorts, meias e tênis","retrato"],
   ["garrafas","Garrafa Térmica","acessorios","Hydration Line 2026 · preta e branca"],
   ["mochilas","Mochila","acessorios","Preta e branca"],
   ["joias","Anel e Colar","acessorios","Joalheria BLACK HOLE"]
 ];
-const MERCH_CATS=[["tudo","Tudo"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
+const MERCH_CATS=[["tudo","Tudo"],["masculino","Masculino"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
 // O primeiro campo é a foto do produto. Para mais de um ângulo, use uma lista:
 // [["kit-branco","kit-branco-costas"],"Kit Branco","feminino","…"]. Com duas ou mais
 // fotos o cartão ganha as setas de esquerda/direita e os pontinhos (ui/loja.js).
