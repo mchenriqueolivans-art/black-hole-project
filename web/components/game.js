@@ -21,7 +21,7 @@ function section(id,label,title,inner){
 function gameArea(gameId,{preview=false}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
-    c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/#jogos"})})}</div></section>`});
+    c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/jogos"})})}</div></section>`});
 
   const tournaments=store.tournamentsByGame(game.id).filter(t=>t.status!=="draft"&&t.status!=="cancelled");
   const open=tournaments.filter(t=>t.status==="open").length;
@@ -30,7 +30,7 @@ function gameArea(gameId,{preview=false}={}){
 
   const hero=`<section class="bh-bh-hero bh-game-area-hero"><div class="bh-game-area-mark" data-tag="${h(game.tag)}" aria-hidden="true"></div>
     <div class="bh-wrap bh-bh-hero-inner" data-reveal="fade">
-      <nav class="bh-breadcrumb" aria-label="Você está em"><a href="/">BLACK HOLE</a> <span aria-hidden="true">/</span> <a href="/#jogos">Jogos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
+      <nav class="bh-breadcrumb" aria-label="Você está em"><a href="/">BLACK HOLE</a> <span aria-hidden="true">/</span> <a href="/jogos">Jogos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
       <span class="bh-eyebrow">${h(game.type)}</span>
       <h1>${h(game.name)}</h1>
       <p class="bh-lead">${h(game.intro)} Campeonatos, guildas e jogadores deste universo, em um só lugar.</p>

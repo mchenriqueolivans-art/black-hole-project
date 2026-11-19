@@ -3,16 +3,17 @@
  *
  * Mesma linguagem do login: um material só, preto e luz. Sem telhas de prata,
  * sem painéis dourados, sem arte raster. A identidade (o seu nome) é o herói
- * tipográfico, sobre o buraco negro 3D que reage ao scroll. Abaixo, as seções
- * (perfis, guildas, inscrições) como listas limpas separadas por fios de 1px.
+ * tipográfico, sobre o buraco negro 3D que reage ao scroll. Abaixo, a Ficha
+ * Profissional e o Histórico como listas limpas separadas por fios de 1px.
+ * O painel de configuração abre num modal (engrenagem), com o mesmo formulário.
  *
  * Carregado por cima da ui.css (via page(styles)); por isso tudo fica escopado
- * em .bh-dash para não vazar nem herdar o console antigo.
+ * em .bh-dash ou .bh-config-modal para não vazar nem herdar o console antigo.
  */
 
 /* ---- herói: identidade sobre o buraco negro ----------------------------- */
 .bh-dash-hero{position:relative;isolation:isolate;overflow:hidden;
-  min-height:min(78vh,44rem);display:flex;align-items:flex-end}
+  min-height:min(58vh,34rem);display:flex;align-items:flex-end}
 .bh-dash-scene{position:absolute;inset:0;z-index:-2;background:var(--bh-void)}
 .bh-dash-bh{position:absolute;inset:0}
 .bh-dash .bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -34,6 +35,11 @@
   font-size:clamp(2.4rem,1.5rem + 5vw,5rem);line-height:.92;letter-spacing:-.02em;overflow-wrap:anywhere}
 .bh-dash-sub{margin:.9rem 0 0;color:var(--bh-steel);font-size:.95rem}
 
+/* Bio no cartão: texto legível, quebras de linha respeitadas, largura confortável. */
+.bh-dash-bio{margin:var(--bh-space-4) 0 0;max-width:38rem;white-space:pre-line;overflow-wrap:anywhere;
+  color:var(--bh-silver);font-size:1rem;line-height:1.6}
+.bh-dash-bio.bh-muted{color:var(--bh-steel);font-size:.92rem}
+
 /* Atalhos para as seções: fios discretos, números tabulares. */
 .bh-dash-jump{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.8rem}
 .bh-dash-jump a{display:inline-flex;align-items:baseline;gap:.5rem;padding:.5rem .85rem;
@@ -51,6 +57,7 @@
 .bh-dash-sec-head h2{margin:0;font-stretch:112%;font-weight:750;letter-spacing:-.01em;
   font-size:clamp(1.5rem,1.2rem + 1.3vw,2rem);color:#fff}
 .bh-dash-count{color:var(--bh-steel);font-size:.85rem;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+
 
 /* Perfis: cada perfil é uma linha, não um cartão. */
 .bh-dash-profile{border-top:1px solid var(--bh-line)}
@@ -118,6 +125,140 @@
 
 /* Celular. */
 @media (max-width:760px){
-  .bh-dash-hero{min-height:min(70vh,36rem)}
+  .bh-dash-hero{min-height:min(58vh,30rem)}
   .bh-dash-meta{margin-left:0;flex-basis:100%}
 }
+
+/* ---- Histórico: campeonatos jogados, com foto e resultado do time -------- */
+.bh-dash-hist{display:grid}
+.bh-hist-row{display:grid;grid-template-columns:6rem minmax(0,1fr) auto;align-items:center;gap:1rem;
+  padding:.9rem 0;border-top:1px solid var(--bh-line);color:inherit;text-decoration:none;
+  transition:background-color var(--bh-fast) var(--bh-ease-out)}
+.bh-hist-row:first-child{border-top:0}
+.bh-hist-row:hover .bh-hist-title{color:#fff}
+.bh-hist-row:focus-visible{outline:2px solid var(--bh-gold);outline-offset:4px}
+/* Foto do campeonato: miniatura landscape de tamanho fixo (não estoura com imagem grande). */
+.bh-hist-photo{display:block;width:6rem;height:3.5rem;border-radius:6px;object-fit:cover;
+  border:1px solid var(--bh-line-strong);background:var(--bh-surface-2)}
+/* Sem foto: placeholder sutil, só gradiente com um leve brilho dourado no canto. */
+.bh-hist-photo--empty{background:
+  radial-gradient(60% 80% at 78% 30%,rgba(214,178,106,.14),transparent 70%),
+  linear-gradient(140deg,#1a1d24,#050608)}
+.bh-hist-body{min-width:0;display:grid;gap:.25rem}
+.bh-hist-title{font-size:1.02rem;font-weight:650;color:var(--bh-silver);overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  transition:color var(--bh-fast) var(--bh-ease-out)}
+.bh-hist-meta{color:var(--bh-steel);font-size:.8rem;letter-spacing:.02em}
+/* Badge de resultado: bate o olho. Vitória dourada, derrota apagada, pendente tracejado. */
+.bh-hist-result{justify-self:end;white-space:nowrap;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;
+  line-height:1;padding:.4rem .6rem;border:1px solid var(--bh-line-strong);border-radius:3px;color:var(--bh-silver)}
+.bh-hist-result[data-result="win"]{color:var(--bh-gold);border-color:var(--bh-gold-deep);background:rgba(214,178,106,.08)}
+.bh-hist-result[data-result="loss"]{color:var(--bh-steel);border-color:var(--bh-line)}
+.bh-hist-result[data-result="pending"]{color:var(--bh-steel);border:1px dashed var(--bh-line-strong);text-transform:none;letter-spacing:.02em;font-size:.76rem}
+/* Telas estreitas (320px e 375px): foto menor e o resultado desce para a segunda linha. */
+@media (max-width:480px){
+  .bh-hist-row{grid-template-columns:5rem minmax(0,1fr);gap:.8rem .9rem}
+  .bh-hist-photo{width:5rem;height:2.9rem}
+  .bh-hist-result{grid-column:2;justify-self:start}
+}
+
+/* ---- formulários: painel de configuração (modal) e edição de perfil ----- */
+/* Redes sociais: painel de vidro com legenda, sem a borda cinza do navegador. */
+.bh-dash-editor fieldset.bh-field,.bh-config-modal fieldset.bh-field{margin:0;min-width:0;padding:var(--bh-space-4) var(--bh-space-4) var(--bh-space-4);
+  gap:var(--bh-space-3);border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-sm);background:var(--bh-glass-fill)}
+.bh-dash-editor fieldset.bh-field>legend{padding:0 var(--bh-space-2);margin-left:calc(var(--bh-space-2) * -1);
+  background:var(--bh-void);font-size:var(--bh-text-sm);font-weight:600;color:var(--bh-silver);letter-spacing:.01em}
+.bh-config-modal fieldset.bh-field>legend{padding:0 var(--bh-space-2);margin-left:calc(var(--bh-space-2) * -1);
+  background:#141414;font-size:var(--bh-text-sm);font-weight:600;color:var(--bh-silver);letter-spacing:.01em}
+/* Campos: mesma altura, fundo e borda do painel; textarea com leitura confortável. */
+.bh-dash-editor .bh-input,.bh-config-modal .bh-input{font-size:1rem;line-height:1.4;background:var(--bh-surface-3);min-width:0}
+.bh-dash-editor textarea.bh-input,.bh-config-modal textarea.bh-input{min-height:6.5rem;line-height:1.5;resize:vertical}
+.bh-dash-editor .bh-input::placeholder,.bh-config-modal .bh-input::placeholder{color:var(--bh-steel);opacity:1}
+.bh-dash-editor .bh-input:focus-visible,.bh-config-modal .bh-input:focus-visible{outline:2px solid var(--bh-gold);outline-offset:2px;border-color:var(--bh-silver)}
+.bh-dash-editor input[type="date"],.bh-config-modal input[type="date"]{color-scheme:dark}
+.bh-dash-editor .bh-field>.bh-muted,.bh-config-modal .bh-field>.bh-muted{font-size:var(--bh-text-xs);line-height:1.5}
+/* Ícone de cada rede no rótulo: máscara com a cor do tema (SVGs da Phosphor, em /vendor/phosphor). */
+.bh-dash-editor label[for^="ficha-social-"],.bh-config-modal label[for^="ficha-social-"]{display:flex;align-items:center;gap:var(--bh-space-2)}
+.bh-dash-editor label[for^="ficha-social-"]::before,.bh-config-modal label[for^="ficha-social-"]::before{content:"";flex:none;width:1.05rem;height:1.05rem;background:var(--bh-silver);
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;
+  -webkit-mask-size:contain;mask-size:contain}
+.bh-dash-editor label[for="ficha-social-youtube"]::before,.bh-config-modal label[for="ficha-social-youtube"]::before{-webkit-mask-image:url(/vendor/phosphor/youtube-logo.svg);mask-image:url(/vendor/phosphor/youtube-logo.svg)}
+.bh-dash-editor label[for="ficha-social-tiktok"]::before,.bh-config-modal label[for="ficha-social-tiktok"]::before{-webkit-mask-image:url(/vendor/phosphor/tiktok-logo.svg);mask-image:url(/vendor/phosphor/tiktok-logo.svg)}
+.bh-dash-editor label[for="ficha-social-twitch"]::before,.bh-config-modal label[for="ficha-social-twitch"]::before{-webkit-mask-image:url(/vendor/phosphor/twitch-logo.svg);mask-image:url(/vendor/phosphor/twitch-logo.svg)}
+.bh-dash-editor label[for="ficha-social-instagram"]::before,.bh-config-modal label[for="ficha-social-instagram"]::before{-webkit-mask-image:url(/vendor/phosphor/instagram-logo.svg);mask-image:url(/vendor/phosphor/instagram-logo.svg)}
+.bh-dash-editor label[for="ficha-social-livepix"]::before,.bh-config-modal label[for="ficha-social-livepix"]::before{-webkit-mask-image:url(/vendor/phosphor/broadcast.svg);mask-image:url(/vendor/phosphor/broadcast.svg)}
+.bh-dash-editor label[for="ficha-social-discord"]::before,.bh-config-modal label[for="ficha-social-discord"]::before{-webkit-mask-image:url(/vendor/phosphor/discord-logo.svg);mask-image:url(/vendor/phosphor/discord-logo.svg)}
+/* Telas estreitas (320px e 375px): campos e ações ocupam a largura toda, alvos de toque de 44px. */
+@media (max-width:420px){
+  .bh-dash-editor .bh-dash-form-actions,.bh-config-modal .bh-dash-form-actions{flex-direction:column;align-items:stretch}
+  .bh-dash-editor .bh-dash-form-actions>*,.bh-config-modal .bh-dash-form-actions>*{width:100%;justify-content:center;text-align:center}
+  .bh-dash-editor fieldset.bh-field,.bh-config-modal fieldset.bh-field{padding:var(--bh-space-4) var(--bh-space-3)}
+}
+
+/* ---- modal de configuração do perfil ----------------------------------- */
+.bh-config-modal{width:min(44rem,calc(100% - 2rem));max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem);overflow:auto;
+  overscroll-behavior:contain}
+.bh-config-modal .bh-glass{padding-top:var(--bh-space-6)}
+.bh-config-modal h3{margin:0;font-size:var(--bh-text-xl)}
+.bh-config-modal .bh-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--bh-space-4)}
+.bh-config-modal .bh-row>.bh-field{min-width:0}
+
+/* Checkboxes de atuação: cartão de vidro com marca dourada no lugar do quadrado nativo. */
+.bh-config-modal .bh-check{display:inline-flex;align-items:center;gap:.65rem;min-height:44px;padding:.45rem .85rem;
+  width:auto;height:auto;filter:none;cursor:pointer;color:var(--bh-silver);font-size:var(--bh-text-sm);
+  border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-sm);background:var(--bh-glass-fill);
+  transition:border-color var(--bh-fast) var(--bh-ease-out),color var(--bh-fast) var(--bh-ease-out)}
+.bh-config-modal .bh-check:hover{border-color:var(--bh-silver)}
+.bh-config-modal .bh-check:has(input:checked){color:var(--bh-white);border-color:var(--bh-silver)}
+.bh-config-modal .bh-check input[type="checkbox"]{-webkit-appearance:none;appearance:none;flex:none;margin:0;
+  width:1.1rem;height:1.1rem;border:1px solid var(--bh-line-strong);border-radius:3px;background:var(--bh-surface-3);
+  display:grid;place-content:center;cursor:pointer;transition:border-color var(--bh-fast) var(--bh-ease-out)}
+.bh-config-modal .bh-check input[type="checkbox"]::before{content:"";width:.55rem;height:.55rem;transform:scale(0);
+  background:var(--bh-gold);clip-path:polygon(14% 44%,0 65%,50% 100%,100% 16%,80% 0%,43% 62%);
+  transition:transform var(--bh-fast) var(--bh-ease-out)}
+.bh-config-modal .bh-check input[type="checkbox"]:checked{border-color:var(--bh-gold-deep)}
+.bh-config-modal .bh-check input[type="checkbox"]:checked::before{transform:scale(1)}
+.bh-config-modal .bh-check input[type="checkbox"]:focus-visible{outline:2px solid var(--bh-gold);outline-offset:2px}
+.bh-check-row{display:flex;flex-wrap:wrap;gap:.6rem}
+
+/* Celular: o painel quase ocupa a tela, com rolagem interna se precisar. */
+@media (max-width:640px){
+  .bh-config-modal{width:calc(100% - 1rem);max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem)}
+  .bh-config-modal .bh-glass{padding-inline:var(--bh-space-4)}
+}
+@media (max-width:480px){
+  .bh-config-modal .bh-row{grid-template-columns:1fr}
+}
+
+/* Feedback do salvar (fica acima dos botões). O atributo hidden precisa vencer o display. */
+.bh-config-modal .bh-config-msg{margin:0;padding:.6rem .8rem;border-radius:var(--bh-radius-sm);
+  border:1px solid var(--bh-line-strong);background:var(--bh-glass-fill);color:var(--bh-silver);
+  font-size:var(--bh-text-sm);line-height:1.45;overflow-wrap:anywhere}
+.bh-config-modal .bh-config-msg[hidden]{display:none}
+.bh-config-modal .bh-config-msg[data-state="ok"]{color:var(--bh-ok);border-color:rgba(111,214,160,.45);background:rgba(111,214,160,.08)}
+.bh-config-modal .bh-config-msg[data-state="error"]{color:var(--bh-danger);border-color:rgba(255,107,107,.5);background:rgba(255,107,107,.08)}
+
+/* Contador da bio ("137/240"): discreto, alinhado à direita, sem disputar com o campo. */
+.bh-config-modal .bh-char-count{display:block;text-align:right;font-size:var(--bh-text-xs);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+
+/* ---- painel compacto de carreira --------------------------------------- */
+.bh-career-modal{width:min(39rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;overscroll-behavior:contain}
+.bh-career-modal .bh-glass{position:relative;padding-top:var(--bh-space-6)}
+.bh-career-modal h3{margin:0;font-size:var(--bh-text-xl)}
+.bh-career-list{display:grid;gap:.7rem}
+.bh-career-item{border:1px solid var(--bh-line);border-radius:var(--bh-radius-sm);padding:0 var(--bh-space-4);background:var(--bh-glass-fill)}
+.bh-career-item-head{display:flex;align-items:center;gap:.7rem;padding-top:var(--bh-space-3)}
+.bh-career-item-head img{width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid var(--bh-line-strong)}
+.bh-career-item-head div{display:grid;gap:.08rem}.bh-career-item-head strong{font-size:var(--bh-text-sm);color:var(--bh-white)}.bh-career-item-head span{font-size:var(--bh-text-xs);color:var(--bh-steel)}
+.bh-career-item .bh-dash-edit{padding-bottom:0}.bh-career-item .bh-dash-edit>summary{margin-top:.25rem}
+.bh-career-add{border-top:1px solid var(--bh-line);padding-top:var(--bh-space-4)}
+.bh-career-add>summary{cursor:pointer;list-style:none;color:var(--bh-white);font-weight:650;min-height:44px;display:flex;align-items:center}.bh-career-add>summary::-webkit-details-marker{display:none}
+.bh-career-add>summary::before{content:"+";font-size:1.2rem;margin-right:.5rem;color:var(--bh-silver)}
+.bh-career-photo{display:grid;gap:var(--bh-space-3)}
+.bh-career-photo-row{display:flex;align-items:center;gap:.75rem}.bh-career-photo-row>div{min-width:0}.bh-career-photo-row p{margin:0 0 .4rem;font-size:var(--bh-text-xs)}
+.bh-career-photo-preview{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;overflow:hidden;border:1px dashed var(--bh-line-strong);background:var(--bh-surface-3);color:var(--bh-steel)}
+.bh-career-photo-preview img{width:100%;height:100%;object-fit:cover}.bh-career-photo-actions{display:flex;flex-wrap:wrap;gap:.4rem}.bh-career-photo-actions .bh-btn{min-height:34px;padding:.35rem .55rem;font-size:var(--bh-text-xs)}
+.bh-career-photo [data-career-photo-panel]{display:grid;gap:.35rem}.bh-career-photo [data-career-photo-panel][hidden]{display:none}.bh-career-photo input[type="file"]{padding:.5rem}
+.bh-career-photo-msg{margin:0;padding:.6rem .8rem;border:1px solid rgba(255,107,107,.5);border-radius:var(--bh-radius-sm);color:var(--bh-danger);background:rgba(255,107,107,.08);font-size:var(--bh-text-sm)}.bh-career-photo-msg[hidden]{display:none}
+.bh-career-remove{margin-top:.15rem}
+@media (max-width:640px){.bh-career-modal{width:calc(100% - 1rem);max-height:calc(100dvh - 1rem)}.bh-career-modal .bh-glass{padding-inline:var(--bh-space-4)}}

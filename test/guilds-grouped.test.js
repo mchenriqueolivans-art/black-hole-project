@@ -12,7 +12,7 @@ process.env.MP_PAYMENTS_ENABLED="false";
 const community=require("../src/community");
 const owner="4444444444444444444";
 const other="5555555555555555555";
-const FIELDS=["description","game_id","id","member_count","name","tag"];
+const FIELDS=["description","game_id","id","logo_url","member_count","name","tag"];
 
 test.before(()=>{
   community.syncDiscordProfile({id:owner,username:"lider"});
@@ -37,7 +37,7 @@ test("agrupa por game_id com os campos publicos e a contagem de membros",()=>{
   assert.deepEqual(grouped.valorant.map(g=>g.id),[vlr.guild.id]);
   assert.deepEqual(grouped.superhero,[]);
   assert.deepEqual({...grouped["fate-trigger"][0]},{id:ft.guild.id,name:"Orbita",tag:"ORB",
-    game_id:"fate-trigger",description:"Time de Fate Trigger",member_count:2});
+    game_id:"fate-trigger",description:"Time de Fate Trigger",logo_url:"",member_count:2});
   for(const list of Object.values(grouped))
     for(const g of list) assert.deepEqual(Object.keys(g).sort(),FIELDS);
 

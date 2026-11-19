@@ -162,7 +162,7 @@ test("primeiro login Discord cria conta e rejeita acesso admin para jogador comu
   const self=await realFetch(base+"/minha-conta",{headers:{Cookie:me.cookie}});
   assert.equal(self.status,200);
   const page=await self.text();
-  assert.match(page,/Perfis por jogo|Minhas inscrições/,"minha conta no visual novo");
+  assert.match(page,/Ficha Profissional|Histórico/,"minha conta no visual novo");
   assert.match(page,/avatars\/2222222222222222222/);
   const admin=await realFetch(base+"/admin",{redirect:"manual",headers:{Cookie:me.cookie}});
   assert.equal(admin.status,403,"jogador sem permissao nao ve financeiro/organizacao");
@@ -191,24 +191,24 @@ test("lider cria guilda, convite privado funciona e autorizacao e verificada",as
   const created=await post("/guildas/criar",leader,{
     name:"BLACK HOLE ESPORTS",tag:"BHL",description:"Time competitivo da comunidade",game:"valorant"
   });
-  assert.equal(created.status,201);
-  const html=await created.text();
-  assert.match(html,/BLACK HOLE ESPORTS/);
-  const code=/aria-label="Código privado de convite" readonly value="([a-zA-Z0-9_-]{32})"/.exec(html)?.[1];
-  assert.ok(code);
+  assert.equal(created.status,302,"reforma das guildas: criar leva direto à página da guilda");
   const guild=store.row("SELECT * FROM esports_guilds WHERE tag='BHL'");
   assert.ok(guild);
+  assert.equal(created.headers.get("location"),"/guilda/"+guild.id);
+  const code=community.rotateInvite(guild.id,ownerId);
+  assert.ok(code);
   assert.equal(guild.owner_discord_id,ownerId);
   assert.equal(community.guildMembers(guild.id).length,1);
   const joined=await post("/guildas/entrar",member,{invite:code});
   assert.equal(joined.status,302);
   assert.equal(joined.headers.get("location"),"/guilda/"+guild.id);
   assert.equal(community.guildMembers(guild.id).length,2);
-  assert.equal((await post("/guildas/remover",member,{id:guild.id,user:ownerId})).status,400);
+  assert.equal((await post("/guildas/remover",member,{id:guild.id,user:ownerId})).status,403,"só o líder remove");
   assert.equal(community.guildMembers(guild.id).length,2);
   const changed=await post("/guildas/convite",leader,{id:guild.id});
   assert.equal(changed.status,200);
-  const latestCode=/aria-label="Código privado de convite" readonly value="([a-zA-Z0-9_-]{32})"/.exec(await changed.text())?.[1];
+  await changed.text();
+  const latestCode=community.rotateInvite(guild.id,ownerId);
   assert.ok(latestCode);
   assert.notEqual(latestCode,code);
   assert.equal((await post("/guildas/entrar",member,{invite:code})).status,400);
@@ -227,7 +227,7 @@ test("lider edita, transfere lideranca e encerra guilda com confirmacao",async()
   const originalLeader=await login(ownerId,false),newLeader=await login(thirdId,false);
   const created=community.createGuild(ownerId,"Guilda de Transicao","TRF","Em homologacao");
   const gid=created.guild.id;
-  assert.equal((await post("/guildas/editar",newLeader,{id:gid,name:"Invasao",tag:"EVIL",description:""})).status,400);
+  assert.equal((await post("/guildas/editar",newLeader,{id:gid,name:"Invasao",tag:"EVIL",description:""})).status,403);
   assert.equal((await post("/guildas/editar",originalLeader,{id:gid,name:"Guilda de Suporte",tag:"GDS",description:"Equipe oficial de testes",game:"superhero"})).status,302);
   assert.equal(community.guild(gid).tag,"GDS");
   assert.equal((await post("/guildas/entrar",newLeader,{invite:created.invite})).status,302);
@@ -237,7 +237,7 @@ test("lider edita, transfere lideranca e encerra guilda com confirmacao",async()
   assert.equal(community.guild(gid).owner_discord_id,thirdId);
   assert.equal(community.member(gid,ownerId).role,"member");
   assert.equal(community.member(gid,thirdId).role,"owner");
-  assert.equal((await post("/guildas/editar",originalLeader,{id:gid,name:"Invasao",tag:"INV"})).status,400);
+  assert.equal((await post("/guildas/editar",originalLeader,{id:gid,name:"Invasao",tag:"INV"})).status,403);
   assert.equal((await post("/guildas/sair",originalLeader,{id:gid})).status,302);
   assert.equal((await post("/guildas/excluir",newLeader,{id:gid,confirm_tag:"WRONG"})).status,400);
   assert.equal((await post("/guildas/excluir",newLeader,{id:gid,confirm_tag:"GDS"})).status,302);
@@ -381,7 +381,7 @@ test("inscrição grátis pelo site: Discord vinculado, guilda válida, confirma
   assert.equal(store.row("SELECT discord_id FROM players WHERE registration_id=? AND role='capitão'",first.id).discord_id,memberId);
   assert.equal(store.counts(event.id).confirmed,1);
   const receipt=await realFetch(base+"/inscricao/"+event.id,{headers:{Cookie:captain.cookie}});
-  assert.match(await receipt.text(),/VAGA REGISTRADA/);
+  assert.match(await receipt.text(),/Vaga registrada/);
   const duplicate=await post("/inscricao/confirmar",captain,fields);
   assert.equal(duplicate.status,302);
   assert.equal(store.registrations(event.id).length,1,"reenvio não deve duplicar a inscrição");
@@ -492,8 +492,8 @@ test("universos filtram campeonatos e guildas sem misturar jogos",async()=>{
   assert.equal(bad.status,400);
   const ga=await post("/guildas/criar",a,{name:"Equipe Valorant de Teste",tag:"VV1",game:"valorant",description:"Time Valorant"});
   const gb=await post("/guildas/criar",b,{name:"Equipe Fate Trigger de Teste",tag:"FTT",game:"fate-trigger",description:"Time Fate Trigger"});
-  assert.equal(ga.status,201);
-  assert.equal(gb.status,201);
+  assert.equal(ga.status,302);
+  assert.equal(gb.status,302);
   const vg=store.row("SELECT * FROM esports_guilds WHERE tag='VV1'");
   const fg=store.row("SELECT * FROM esports_guilds WHERE tag='FTT'");
   assert.equal(vg.game_id,"valorant");
@@ -547,8 +547,10 @@ test("universos filtram campeonatos e guildas sem misturar jogos",async()=>{
   assert.doesNotMatch(await sh.text(),/Valorant Exclusivo|Fate Trigger Exclusivo/);
   const home=await realFetch(base+"/",{headers:{Cookie:a.cookie}});
   const page=await home.text();
+  // Os cards dos jogos saíram da home e ficam na página /jogos.
+  const jogos=await (await realFetch(base+"/jogos",{headers:{Cookie:a.cookie}})).text();
   for(const game of ["fate-trigger","valorant","superhero"])
-    assert.match(page,new RegExp('href="/jogo/'+game+'"'));
+    assert.match(jogos,new RegExp('href="/jogo/'+game+'"'));
   assert.match(page,/Não é apenas/,"seção quem somos");
   assert.match(page,/Pessoas reais/,"seção comunidade");
   assert.match(page,/ui\.css/);

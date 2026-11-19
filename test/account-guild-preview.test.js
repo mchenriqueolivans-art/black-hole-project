@@ -73,7 +73,7 @@ test("as telas novas de conta/guildas/torneio são só da organização",async()
 
 test("minha conta tem o formulário de perfil por jogo e posta no endpoint certo",async()=>{
   const html=await (await get("/admin/preview/conta",sOrg)).text();
-  assert.match(html,/Perfis por jogo/);
+  assert.match(html,/Painel de carreira/);
   assert.match(html,/action="\/perfil\/jogo"/);
   assert.match(html,/name="nickname"/);
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
@@ -81,19 +81,14 @@ test("minha conta tem o formulário de perfil por jogo e posta no endpoint certo
 
 test("guildas e guilda mostram os dados e os formulários do líder",async()=>{
   const dir=await (await get("/admin/preview/guildas",sOrg)).text();
-  assert.match(dir,/Criar ou entrar/);
+  // Reforma das guildas: diretório com criar e entrar por convite de verdade.
+  assert.match(dir,/Sua equipe\./);
   assert.match(dir,/action="\/guildas\/criar"/);
-  assert.match(dir,/data-guild-invite-demo/);
-  assert.doesNotMatch(dir,/action="\/guildas\/entrar"/,
-    "a etapa aprovada é apenas visual e não envia um ID fictício ao backend antigo");
+  assert.match(dir,/action="\/guildas\/entrar"/);
   assert.doesNotMatch(dir,/Guildas do VOID/);
-  assert.doesNotMatch(dir,/Minhas guildas/);
-  assert.doesNotMatch(dir,/Explorar guildas/);
-  assert.doesNotMatch(dir,/Nebulosa/,
-    "o diretório não antecipa guildas: essa listagem será movida para outra área");
   const page=await (await get("/admin/preview/guilda/"+guildId,sOrg)).text();
   assert.match(page,/Nebulosa/);
-  assert.match(page,/Gerenciar guilda/,"org é dona: vê os controles");
+  assert.match(page,/Configurar guilda/,"org é dona: vê os controles");
   assert.match(page,/action="\/guildas\/excluir"/);
   assert.equal((await get("/admin/preview/guilda/99999",sOrg)).status,404);
 });

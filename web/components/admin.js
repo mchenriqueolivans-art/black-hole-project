@@ -162,7 +162,9 @@ function adminShop(session){
   const licensing=require("../../src/licensing");
   const products=licensing.products();
   const codes=licensing.issuedCodes({limit:100});
+  const catLabel={otimizador:"Otimizador",item:"Item de jogo",moeda:"Moeda gamer"};
   const prodRows=products.map(p=>`<tr><td>#${p.id} ${h(p.name)}<div class="bh-hint">${h(p.slug)}</div></td>
+    <td>${h(catLabel[p.category]||p.category||"Otimizador")}</td>
     <td class="is-num">${h(money(p.price_cents))}</td><td>${p.active?"Ativo":"Inativo"}</td>
     <td><form method="post" action="/admin/produto/ativar">${csrf(session)}<input type="hidden" name="id" value="${p.id}">
       <input type="hidden" name="active" value="${p.active?"0":"1"}">${c.button({label:p.active?"Desativar":"Ativar",variant:"ghost",type:"submit"})}</form></td></tr>`).join("");
@@ -180,12 +182,13 @@ function adminShop(session){
     ${c.glassCard(`<form class="bh-admin-form" method="post" action="/admin/produto">${csrf(session)}
       ${field("Nome",'<input class="bh-input" name="name" required minlength="2" maxlength="80" placeholder="Otimizador PRO">')}
       ${field("Slug (a–z, 0–9, hífen)",'<input class="bh-input" name="slug" required placeholder="otimizador-pro">')}
+      ${field("Categoria",`<select class="bh-input" name="category">${opt("otimizador","Otimizador")}${opt("item","Item de jogo")}${opt("moeda","Moeda gamer")}</select>`,"Itens e moedas aparecem como vitrine “Em breve” até a entrega ser definida.")}
       ${field("Preço (R$)",'<input class="bh-input" name="price" type="number" min="0" step="0.01" value="0" required>')}
       ${field("Descrição",'<input class="bh-input" name="description" maxlength="300">')}
       ${c.button({label:"Criar produto",variant:"gold",type:"submit"})}</form>`,{tone:"solid"})}
     <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Produtos"><table class="bh-table">
-      <thead><tr><th>Produto</th><th class="is-num">Preço</th><th>Situação</th><th>Ação</th></tr></thead>
-      <tbody>${prodRows||'<tr><td colspan="4">Nenhum produto ainda.</td></tr>'}</tbody></table></div></div></section>
+      <thead><tr><th>Produto</th><th>Categoria</th><th class="is-num">Preço</th><th>Situação</th><th>Ação</th></tr></thead>
+      <tbody>${prodRows||'<tr><td colspan="5">Nenhum produto ainda.</td></tr>'}</tbody></table></div></div></section>
   <section class="bh-section"><div class="bh-wrap">
     <div class="bh-stack" data-reveal><span class="bh-label">Emitidos</span><h2>Códigos</h2>
       <p class="bh-muted">O texto do código nunca é guardado — só o hash. Aqui ficam situação e comprador.</p></div>

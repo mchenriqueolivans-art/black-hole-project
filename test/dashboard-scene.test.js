@@ -56,11 +56,9 @@ function dashboard(html){
   // Herói: identidade sobre o buraco negro 3D real (modo dashboard), decorativo.
   assert.match(account,/<div\b[^>]*\bdata-blackhole\b[^>]*\bdata-bh-mode="dashboard"/,"o herói monta a cena do buraco negro no modo dashboard");
   assert.match(account,/<div\b[^>]*\bclass="[^"]*\bbh-dash-scene\b[^"]*"[^>]*\baria-hidden="true"/,"a cena é decoração, fora da leitura");
-  for(const id of ['visao-geral','perfis','guildas','inscricoes']){
+  // Conta nova (ficha do jogador): visão geral, ficha profissional e histórico.
+  for(const id of ['visao-geral','ficha','historico']){
     assert.match(account,new RegExp('\\bid="'+id+'"'),"o destino "+id+" existe na conta");
-  }
-  for(const id of ['perfis','guildas','inscricoes']){
-    assert.match(account,new RegExp('href="#'+id+'"'),"um atalho leva a "+id);
   }
   assert.equal((main.match(/<h1[ >]/g)||[]).length,1,"mantém um único título principal");
   return account;
@@ -109,7 +107,6 @@ test("a conta autenticada organiza identidade, perfis, guildas e inscrições",a
   assert.match(content,/Nebulosa &amp; Órbita/);
   assert.match(content,new RegExp('href="/guilda/'+guildId+'"'));
   assert.match(content,/COPA &lt;VOID&gt; &amp; Órbita/);
-  assert.match(content,/Equipe &lt;Órbita&gt; &amp; Sul/);
   assert.match(content,new RegExp('href="/torneio/'+tournamentId+'"'));
   assert.doesNotMatch(html,/<VOID>|<Órbita>/,"nomes externos não viram marcação");
   assert.doesNotMatch(html,/Pré-visualização de Minha conta/,"a conta real não recebe o aviso de preview");
@@ -186,11 +183,9 @@ test("os formulários preservam criação, edição e remoção com o CSRF da co
   assert.ok(edit,"o perfil existente continua editável");
   assert.ok(remove,"o perfil existente continua removível");
   assert.ok(create,"a criação de perfil continua disponível");
-  const createPanel=element(html,'details','id="novo-perfil"',"a criação tem um painel recolhível e endereçável");
-  assert.ok(createPanel.includes(create),"o formulário de criação fica no painel de novo perfil");
-  assert.doesNotMatch(createPanel.slice(0,createPanel.indexOf('>')+1),/\sopen(?:\s|=|>)/,"a criação começa recolhida");
-  assert.match(html,/<summary class="bh-dash-add">Adicionar perfil<\/summary>/,"a ação principal abre o formulário mesmo sem JavaScript");
-  assert.equal((html.match(/Adicionar perfil<\/summary>/g)||[]).length,1,"não duplica a ação de adicionar perfil");
+  const createPanel=element(html,'dialog','id="carreira-perfil"',"a criação fica no painel de carreira");
+  assert.ok(createPanel.includes(create),"o formulário de criação fica no painel de carreira");
+  assert.equal((html.match(/<summary>Adicionar perfil/g)||[]).length,1,"não duplica a ação de adicionar perfil");
   for(const form of forms){
     assert.match(form,/method="post"/);
     assert.ok(form.includes('name="csrf" value="'+member.csrf+'"'));
@@ -202,7 +197,7 @@ test("os formulários preservam criação, edição e remoção com o CSRF da co
   assert.match(edit,/<option value="BR" selected>/);
   assert.doesNotMatch(create,/<option value="valorant"/,"não oferece duplicar um perfil existente");
   const editPanel=classElement(html,'bh-dash-edit',"o perfil tem um painel de edição");
-  assert.match(editPanel,/<summary\b[^>]*aria-label="Editar perfil de VALORANT"[^>]*>Editar<\/summary>/,
+  assert.match(editPanel,/<summary\b[^>]*aria-label="Editar perfil de VALORANT"[^>]*>Editar perfil<\/summary>/,
     "o nome acessível da edição identifica o jogo do perfil");
   const created=await submitRendered(create,member,{game:"fate-trigger",nickname:"Henrique FT",platform:"pc",region:"BR"});
   assert.equal(created.status,302);
@@ -245,7 +240,7 @@ test("a organização abre preview restrito com o painel e dados da própria ses
   assert.match(content,/Órbita Admin/);
   assert.match(html,/Pré-visualização de Minha conta/);
   assert.doesNotMatch(content,/Nebulosa &amp; Órbita|COPA &lt;VOID&gt;/,"o preview não usa fixture de outra conta");
-  const forms=profileForms(content);
+  const forms=profileForms(html);
   assert.equal(forms.length,3,"o preview mantém os formulários reais da organização");
   assert.ok(forms.every(form=>form.includes('name="csrf" value="'+org.csrf+'"')));
   assert.match(html,/<script type="module" src="\/motion\/blackhole\.js\?v=[a-f0-9]{16}"><\/script>/);

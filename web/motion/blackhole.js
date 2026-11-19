@@ -56,19 +56,26 @@ const DISK_FRAG=`
     vec2 c=vUv*2.0-1.0;
     float r=length(c);
     float ang=atan(c.y,c.x);
-    // Rotação diferencial: o interior gira mais rápido (como matéria caindo).
-    float swirl=ang*3.0 + uTime*(1.8-0.9*r) ;
-    float dens=fbm(vec2(swirl, r*7.0 - uTime*0.6));
+    // Coordenadas periódicas no ângulo (sem costura/corte): 3 braços em espiral.
+    // O interior gira mais rápido (rotação diferencial, como matéria caindo).
+    float rot=uTime*(1.8-0.9*r);
+    vec2 q=vec2(cos(3.0*ang),sin(3.0*ang))*(2.0+4.0*r);
+    q=vec2(q.x*cos(rot)-q.y*sin(rot), q.x*sin(rot)+q.y*cos(rot));
+    float dens=fbm(q+vec2(0.0,-uTime*0.6));
     dens=pow(dens,1.6);
+    // Efeito Doppler: o lado que se aproxima fica mais dourado e brilhante; o outro, mais prateado.
+    float doppler=0.55+0.45*cos(ang-0.9);
     // Brilho cai com o raio; borda interna incandescente.
     float glow=smoothstep(1.0,0.25,r);
     float inner=smoothstep(0.30,0.12,r);
     vec3 col=mix(uCool,uHot,glow*0.8+inner*0.6);
-    float alpha=dens*glow*uIntensity;
+    float alpha=dens*glow*uIntensity*doppler;
     alpha+=inner*0.9*uIntensity;              // anel quente interno
+    // Halo suave ao redor da borda interna (um "bloom" barato, sem pós-processamento).
+    alpha+=exp(-pow((r-0.36)*6.0,2.0))*0.22*uIntensity;
     alpha*=smoothstep(0.08,0.16,r);           // recorte limpo no horizonte
     if(alpha<0.01) discard;
-    gl_FragColor=vec4(col*(0.6+dens),alpha);
+    gl_FragColor=vec4(col*(0.6+dens)*(0.8+0.4*doppler),alpha);
   }
 `;
 
@@ -85,8 +92,8 @@ const MODES={
   home(s,t,e,pointer){
     s.group.rotation.z=t*0.08;           // gira sempre (independe do scroll)
     s.group.rotation.x=-0.95+e*0.2;
-    s.group.position.x=e*3.6;            // ancora na borda direita (metade pra fora)
-    s.group.scale.setScalar(1-e*0.38);   // encolhe de leve
+    s.group.position.x=2.6+e*2.0;            // ancora na borda direita (metade pra fora)
+    s.group.scale.setScalar(0.86-e*0.24);   // encolhe de leve
     s.camera.position.z=6.2+e*0.15;      // a câmera quase não mexe
     s.camera.position.y=0.9-e*0.05;
     s.stars.position.x=-e*1.2;           // estrelas puxam de leve para o lado oposto
@@ -115,8 +122,19 @@ const MODES={
     s.stars.position.z=e*4;               // estrelas vêm ao encontro
   },
   // DASHBOARD: por enquanto clona a home. Ganha curva própria no Passo 6.
-  dashboard(s,t,e,pointer){MODES.home(s,t,e,pointer);}
+  dashboard(s,t,e,pointer){MODES.home(s,t,e,pointer);},
+  // RESGATE (/resgatar): buraco menor, parado na metade direita do hero, sem o efeito de rolagem.
+  redeem(s,t,e,pointer){
+    s.group.rotation.z=t*0.08;
+    s.group.rotation.x=-0.95;
+    s.group.position.set(REDEEM_X,REDEEM_Y,0);
+    s.group.scale.setScalar(REDEEM_SCALE);
+    s.camera.position.set(0,0.9,6.2);
+    s.stars.position.x=0;
+  }
 };
+// Tamanho e posição da cena de resgate (ajustáveis sem mexer nas outras telas).
+const REDEEM_SCALE=0.44, REDEEM_X=2.7, REDEEM_Y=0.95;
 function resolveMode(name){
   const key=String(name||"").trim().toLowerCase();
   return Object.prototype.hasOwnProperty.call(MODES,key)?key:"home";
@@ -143,6 +161,10 @@ function createScene(container,canvas,mode){
   const photon=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.012,16,120),
     new THREE.MeshBasicMaterial({color:0xf4ecd8,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending}));
   group.add(photon);
+  // Halo do anel de fótons: uma faixa larga e quase transparente em volta do aro.
+  const photonHaloMat=new THREE.MeshBasicMaterial({color:0xfff3d6,transparent:true,opacity:0.14,blending:THREE.AdditiveBlending,depthWrite:false});
+  const photonHalo=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.07,16,120),photonHaloMat);
+  group.add(photonHalo);
 
   const diskUniforms={
     uTime:{value:0},
@@ -173,8 +195,8 @@ function createScene(container,canvas,mode){
   scene.add(stars);
 
   const state={mode:resolveMode(mode),renderer,scene,camera,group,disk,diskUniforms,stars,horizon,photon,
-    geometries:[horizon.geometry,photon.geometry,disk.geometry,starGeo],
-    materials:[horizon.material,photon.material,diskMat,stars.material]};
+    geometries:[horizon.geometry,photon.geometry,photonHalo.geometry,disk.geometry,starGeo],
+    materials:[horizon.material,photon.material,photonHaloMat,diskMat,stars.material]};
 
   state.resize=function(){
     const rect=container.getBoundingClientRect();

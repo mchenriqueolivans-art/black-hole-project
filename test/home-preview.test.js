@@ -57,12 +57,15 @@ test("o protótipo mostra a pré-visualização, os 3 jogos e a cena 3D",async()
   assert.match(html,/Boas-Vindas/);
   assert.match(html,/data-blackhole/);
   assert.match(html,/type="module"[^>]*blackhole/);
-  for(const name of ["Fate Trigger","VALORANT","SuperHero"])assert.match(html,new RegExp(name),name);
+  // Os três jogos saíram da home e têm página própria.
+  assert.match(html,/href="\/jogos"/,"a home leva à página de jogos");
+  const jogos=await (await get("/jogos",sOrg)).text();
+  for(const name of ["Fate Trigger","VALORANT","SuperHero"])assert.match(jogos,new RegExp(name),name);
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1,"um único h1");
 });
 
 test("usa dados reais: publica o que está aberto, esconde rascunho, isola por jogo",async()=>{
-  const html=await (await get("/admin/preview/home",sOrg)).text();
+  const html=await (await get("/jogos",sOrg)).text();
   assert.match(html,/Copa Publicada VLR|1<\/b>|<b class="bh-num">1/,"conta o campeonato publicado");
   assert.doesNotMatch(html,/Rascunho Secreta/,"rascunho nunca aparece");
   // O card de Fate Trigger não deve contar o campeonato de Valorant.

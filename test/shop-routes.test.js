@@ -50,7 +50,7 @@ test("loja e resgate exigem conta; admin da loja é só da organização",async(
 
 test("a loja lista o produto e explica que a compra está em homologação",async()=>{
   const html=await (await get("/loja",sAna)).text();
-  assert.match(html,/Otimizador PRO/);
+  assert.match(html,/Otimizador <span>BLACK HOLE<\/span>/,"a loja de vidro destaca o Otimizador");
   assert.match(html,/R\$\s?15,00/);
   assert.match(html,/homologação/i,"pagamentos desligados: avisa");
   assert.doesNotMatch(html,/ style="/);

@@ -14,10 +14,12 @@ const http=require("node:http");
 const {URL}=require("node:url");
 const {config}=require("./config");
 const {serveAsset}=require("./static-assets");
+const {servePlayerProfilePhoto}=require("./player-profile-uploads");
 const store=require("./store");
 const mp=require("./mercadopago");
 const pages=require("../web/views");
 const {home}=require("../web/components/home");
+const {gamesPage}=require("../web/components/games");
 const {refreshAnnouncement,notifyPayment}=require("./discord");
 const {createWebhookProcessor}=require("./webhook-processor");
 const {createAccountRoutes}=require("./account-http");
@@ -43,8 +45,9 @@ const apiRoutes=createApiRoutes({json,readBody,getSession:req=>accountRoutes.get
 const onWebhook=createWebhookRoute({send,readBody,processMercadoPagoEvent});
 const session=req=>accountRoutes.getSession(req);
 
-function tooMany(res,limit,isApi){
+function tooMany(res,limit,isApi,isGuildAjax=false){
   const retry={"Retry-After":String(limit.retryAfter)};
+  if(isGuildAjax)return json(res,429,{ok:false,error:"Muitas requisições. Aguarde um minuto e tente novamente."},retry);
   if(isApi)return json(res,429,{error:"rate_limited",message:"Muitas requisições. Aguarde e tente de novo."},retry);
   return send(res,429,pages.message("Não foi possível concluir","Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo."),undefined,retry);
 }
@@ -59,7 +62,9 @@ function tooMany(res,limit,isApi){
 async function route(req,res,u,current) {
   const method=req.method;
   const isApi=u.pathname.startsWith("/api/");
+  const isGuildAjax=u.pathname.startsWith("/guildas/")&&String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
   if(!current&&!((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))){
+    if(isGuildAjax)return json(res,401,{ok:false,error:"Sua sessão expirou. Entre com Discord novamente."});
     if(isApi)return json(res,401,{error:"authentication_required",message:"Entre com Discord para continuar."});
     const admin=u.pathname==="/admin"||u.pathname.startsWith("/admin/");
     const login=admin?"/admin/login":"/entrar";
@@ -68,14 +73,15 @@ async function route(req,res,u,current) {
   }
   // Fase 7: a home publica agora usa o visual novo (design system + buraco negro 3D).
   if(method==="GET"&&u.pathname==="/") return send(res,200,home());
+  if(method==="GET"&&u.pathname==="/jogos") return send(res,200,gamesPage());
   if(LOGIN_PATHS.has(u.pathname)) {
     const limit=loginLimiter.hit("login:"+clientIp(req,config.trustProxy));
-    if(!limit.ok) return tooMany(res,limit,false);
+    if(!limit.ok) return tooMany(res,limit,false,isGuildAjax);
   }
   // Formulários (conta, guildas, painel). As escritas da API JSON são limitadas em routes/api.js.
   if(method==="POST"&&current&&!isApi) {
     const limit=writeLimiter.hit("write:"+current.userId);
-    if(!limit.ok) return tooMany(res,limit,false);
+    if(!limit.ok) return tooMany(res,limit,false,isGuildAjax);
   }
   if(publicRoutes.handle(req,res,u)) return;
   if(await apiRoutes.handle(req,res,u)) return;
@@ -96,6 +102,7 @@ function createHttp() {
     try {
       u=new URL(req.url,"http://localhost");
       if(req.method==="GET"&&u.pathname==="/health") return json(res,200,{status:"ok"});
+      if(servePlayerProfilePhoto(req,res,u.pathname))return;
       // One allowlisted handler for all versioned public CSS/JS files.
       if(serveAsset(req,res,u.pathname,u.searchParams,send))return;
       if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);

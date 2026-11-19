@@ -43,8 +43,8 @@ test("a curva da HOME ancora o buraco negro no canto direito ao rolar, girando",
   assert.ok(home,"há a curva home");
   const body=home[1];
   assert.match(body,/s\.group\.rotation\.z=t\*0\.08/,"gira sempre, independente do scroll");
-  assert.match(body,/s\.group\.position\.x=e\*3\.6/,"ancora na borda direita (metade pra fora)");
-  assert.match(body,/s\.group\.scale\.setScalar\(1-e\*0\.38\)/,"encolhe de leve");
+  assert.match(body,/s\.group\.position\.x=2\.6\+e\*2\.0/,"ancora na borda direita (metade pra fora)");
+  assert.match(body,/s\.group\.scale\.setScalar\(0\.86-e\*0\.24\)/,"encolhe de leve");
   assert.match(body,/s\.stars\.position\.x=-e\*1\.2/);
   // A cena da home é FIXA e lê a rolagem da página inteira (data-bh-dock).
   assert.match(src,/const dock=container\.hasAttribute\("data-bh-dock"\)/,"há o modo de cena fixa ancorada");

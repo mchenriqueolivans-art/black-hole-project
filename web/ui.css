@@ -255,7 +255,7 @@ html.lenis,html.lenis body{height:auto}
 /* Recorta só a decoração (inclusive o fallback 120vw), sem criar um contêiner
    de rolagem no palco ou cortar o texto/foco sobreposto. */
 .bh-void-stage[data-bh-overlay] > .bh-bh{overflow:clip}
-.bh-void-stage[data-bh-overlay] .bh-btn{color:var(--btn-fg)}
+.bh-void-stage[data-bh-overlay] .bh .bh-btn,.bh-btn{color:var(--btn-fg)}
 .bh-login-note{max-width:48ch;font-size:.875rem}
 /* Véu à esquerda para o texto respirar sobre o disco. */
 .bh-void-content::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
@@ -541,3 +541,118 @@ body:has(.bh-console) .bh-brand{font-size:19px}
   filter:blur(14px);transform:rotateX(64deg) rotate(-12deg)}
 .bh-stage > *{position:relative;max-width:26rem;margin-inline:auto}
 @media (max-width:820px){.bh-spec{grid-template-columns:1fr}}
+
+/* ---- Contagem regressiva do campeonato (preto e luz) ---------------------- */
+.bh-cd{margin-top:var(--bh-space-5);display:flex;flex-direction:column;gap:.75rem;max-width:40rem}
+.bh-cd-units{display:flex;flex-wrap:wrap;gap:clamp(.55rem,1.8vw,1rem)}
+.bh-cd-unit{display:flex;flex-direction:column;align-items:center;min-width:4.8rem;padding:.85rem .7rem .75rem;border:1px solid var(--bh-line);border-radius:14px;background:linear-gradient(160deg,rgba(255,255,255,.06) 0%,rgba(0,0,0,.45) 100%),rgba(9,10,14,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.bh-cd-unit b{font-stretch:112%;font-weight:750;font-size:clamp(1.9rem,1.4rem + 2.2vw,3rem);line-height:1;color:#fff;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.bh-cd-unit span{margin-top:.45rem;color:var(--bh-steel);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase}
+.bh-cd-date{margin:0;color:var(--bh-steel);font-size:.9rem}
+/* Já começou: some o contador e fica só o estado + a data. */
+.bh-cd[data-state="live"] .bh-cd-units{display:none}
+.bh-cd[data-state="live"] .bh-label{color:#fff3d6}
+/* Animação reduzida: sem contagem animada, só a data/hora estática. */
+
+/* Texto do botão: sempre a cor de contraste definida em --btn-fg (antes podia herdar branco e sumir no fundo branco). */
+.bh .bh-btn,.bh-btn{color:var(--btn-fg)}
+
+/* ---- Campeonato: hero em painel de vidro + GIF do buraco negro à direita ---- */
+.bh-tn-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(1.2rem,3vw,2.6rem);align-items:center}
+.bh-tn-glass{padding:clamp(1.4rem,2.6vw,2.2rem);border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.075) 0%,rgba(0,0,0,.42) 100%),rgba(9,10,14,.66);border:1px solid rgba(255,255,255,.1);box-shadow:0 40px 90px -30px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.1);-webkit-backdrop-filter:blur(22px) saturate(1.15);backdrop-filter:blur(22px) saturate(1.15)}
+.bh-tn-title{font-size:clamp(1.9rem,1.4rem + 1.8vw,2.8rem);line-height:1.08;font-stretch:112%;font-weight:750;letter-spacing:-.01em;margin:0}
+.bh-tn-art{display:grid;place-items:center;padding:clamp(.8rem,2vw,1.4rem);border-radius:26px;background:linear-gradient(160deg,rgba(255,255,255,.06) 0%,rgba(0,0,0,.4) 100%),rgba(9,10,14,.6);border:1px solid rgba(255,255,255,.09);box-shadow:0 40px 90px -30px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.08)}
+.bh-tn-art img{display:block;width:100%;height:auto;max-width:420px;border-radius:50%}
+@media (max-width:820px){
+  .bh-tn-hero{grid-template-columns:1fr}
+  .bh-tn-art{order:-1;max-width:280px;margin:0 auto;width:100%}
+}
+/* Animação reduzida: sem o GIF (o painel fica). */
+/* Inscrição paga: botão + aviso de reserva (texto só; o botão segue .bh-btn). */
+.bh-pay{display:grid;gap:var(--bh-space-3);justify-items:start}
+.bh-pay-note{display:flex;align-items:flex-start;gap:.6rem;max-width:34rem;margin:0;padding:.7rem .9rem;border:1px solid var(--bh-line-strong);border-radius:10px;background:var(--bh-glass-fill);color:var(--bh-silver);font-size:.9rem;line-height:1.5}
+.bh-pay-mark{flex:0 0 auto;width:.5rem;height:.5rem;margin-top:.45rem;border-radius:50%;background:var(--bh-gold);box-shadow:0 0 0 3px rgba(214,178,106,.18)}
+.bh-pay-note b{color:#fff}/* ---- Resgate: animação do buraco negro (círculo -> sucção -> sucesso) ---- */
+.bh-code.bh-redeem-play .bh-code-cells{position:relative;min-height:300px;display:block}
+.bh-code.bh-redeem-play .bh-code-sep{display:none}
+.bh-code.bh-redeem-play .bh-code-group{display:contents}
+/* Raio do anel e quanto ele gira antes de cair (--i = posição da célula, definida por JS via CSSOM). */
+.bh-code.bh-redeem-play{--r:120px;--spin:44deg}
+@media (max-width:520px){.bh-code.bh-redeem-play{--r:98px}}
+/* Cada célula sai do centro, forma o anel, orbita e espirala para dentro. Atraso leve por célula = rastro. */
+.bh-code.bh-redeem-play .bh-code-cell{position:absolute;left:50%;top:50%;margin:0;border-color:var(--bh-gold);color:#fff;box-shadow:0 0 14px 2px rgba(214,178,106,.45);animation:bh-suck calc(2.1s - var(--i)*16ms) linear calc(var(--i)*16ms) both}
+@keyframes bh-suck{
+  0%{opacity:0;transform:translate(-50%,-50%) rotate(calc(var(--i)*30deg)) translateY(0) rotate(calc(var(--i)*-30deg)) scale(.2);animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+  16%{opacity:1;transform:translate(-50%,-50%) rotate(calc(var(--i)*30deg)) translateY(calc(var(--r)*-1)) rotate(calc(var(--i)*-30deg)) scale(1);animation-timing-function:cubic-bezier(.4,0,.6,1)}
+  45%{opacity:1;transform:translate(-50%,-50%) rotate(calc(var(--i)*30deg + var(--spin))) translateY(calc(var(--r)*-1)) rotate(calc(var(--i)*-30deg - var(--spin))) scale(1);animation-timing-function:cubic-bezier(.6,0,.85,.4)}
+  100%{opacity:0;transform:translate(-50%,-50%) rotate(calc(var(--i)*30deg + var(--spin) + 900deg)) translateY(0) rotate(calc(var(--i)*-30deg - var(--spin) - 900deg)) scale(.03)}}
+.bh-code.bh-redeem-play .bh-code-cells::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;pointer-events:none;z-index:2;background:radial-gradient(circle,#050505 46%,var(--bh-gold) 58%,rgba(214,178,106,.18) 65%,transparent 70%);box-shadow:0 0 70px 20px rgba(214,178,106,.35),inset 0 0 22px rgba(0,0,0,.95);transform:translate(-50%,-50%) scale(0);opacity:0;animation:bh-hole 2.1s ease-in-out forwards}
+/* Disco de acreção: anel de faíscas douradas girando em volta do buraco. */
+.bh-code.bh-redeem-play .bh-code-cells::after{content:"";position:absolute;left:50%;top:50%;width:280px;height:280px;border-radius:50%;pointer-events:none;z-index:1;opacity:0;transform:translate(-50%,-50%) scale(.3);background:repeating-conic-gradient(from 0deg,rgba(255,226,160,.95) 0deg 1.3deg,rgba(214,178,106,0) 1.3deg 12deg);-webkit-mask:radial-gradient(circle,transparent 0,transparent 40%,#000 52%,#000 64%,transparent 72%);mask:radial-gradient(circle,transparent 0,transparent 40%,#000 52%,#000 64%,transparent 72%);filter:drop-shadow(0 0 6px rgba(214,178,106,.85));animation:bh-disk 2.1s ease-in-out forwards}
+@keyframes bh-disk{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(0deg)}
+  25%{opacity:.9;transform:translate(-50%,-50%) scale(1) rotate(120deg)}
+  80%{opacity:.85;transform:translate(-50%,-50%) scale(1.2) rotate(560deg)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.5) rotate(700deg)}}
+@keyframes bh-hole{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(0) rotate(0deg);filter:brightness(1)}
+  20%{opacity:1;transform:translate(-50%,-50%) scale(.8) rotate(120deg);filter:brightness(1)}
+  70%{opacity:1;transform:translate(-50%,-50%) scale(1.1) rotate(480deg);filter:brightness(1.1)}
+  90%{opacity:1;transform:translate(-50%,-50%) scale(1.9) rotate(640deg);filter:brightness(1.8)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(2.7) rotate(700deg);filter:brightness(1)}}
+.bh-redeem-fade{opacity:0;transition:opacity .25s ease;pointer-events:none}
+.bh-redeem-success{display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--bh-space-4);padding:var(--bh-space-5) 0;opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
+.bh-redeem-success.is-in{opacity:1;transform:none}
+.bh-redeem-actions{justify-content:center;flex-wrap:wrap}
+.bh-redeem-title{margin:0;color:#fff;font-size:clamp(1.6rem,1.2rem + 1.4vw,2.1rem)}
+.bh-redeem-sub{margin:0;color:var(--bh-silver)}
+.bh-check{width:96px;height:96px;filter:drop-shadow(0 0 16px rgba(58,208,122,.55))}
+.bh-check-ring{fill:none;stroke:#3ad07a;stroke-width:3;stroke-dasharray:151;stroke-dashoffset:151;animation:bh-check-ring .55s ease forwards}
+.bh-check-mark{fill:none;stroke:#3ad07a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:44;stroke-dashoffset:44;animation:bh-check-mark .4s .5s ease forwards}
+@keyframes bh-check-ring{to{stroke-dashoffset:0}}
+@keyframes bh-check-mark{to{stroke-dashoffset:0}}
+/* O form usa .bh-stack (display:flex), que anulava [hidden]: sem isso o formulário ficava na tela depois do resgate. */
+#bh-redeem[hidden]{display:none}
+/* ---- Resgate COMPACTO: o herói não precisa ser alto (o card é pequeno) ---- */
+.bh-redeem-hero{min-height:auto;padding-top:clamp(3.5rem,10vh,6.5rem);padding-bottom:var(--bh-space-6)}
+.bh-redeem-hero .bh-redeem-success{padding:var(--bh-space-3) 0;gap:var(--bh-space-3)}
+.bh-redeem-hero .bh-check{width:68px;height:68px}
+.bh-redeem-hero .bh-redeem-title{font-size:clamp(1.35rem,1.05rem + 1vw,1.75rem)}
+/* Verificar código: painel de vidro com cantos em L, cadeado dourado e título menor. */
+.bh-otp{
+  width:min(100%,44rem);margin:0 auto;padding:clamp(1.25rem,3vw,1.75rem);
+  display:grid;gap:var(--bh-space-3);justify-items:start;text-align:left;
+  background:linear-gradient(160deg,rgba(255,255,255,.08) 0%,rgba(255,255,255,.025) 55%,rgba(0,0,0,.3) 100%),var(--bh-glass-fill);
+  -webkit-backdrop-filter:blur(var(--bh-glass-blur)) saturate(1.1);backdrop-filter:blur(var(--bh-glass-blur)) saturate(1.1);
+  border:1px solid rgba(255,255,255,.14);border-radius:22px;
+  box-shadow:0 30px 70px -28px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.1);
+}
+.bh-otp::before,.bh-otp::after{content:"";position:absolute;width:26px;height:26px;pointer-events:none;border:0 solid var(--bh-gold)}
+.bh-otp::before{top:-1px;left:-1px;border-top-width:2px;border-left-width:2px;border-top-left-radius:22px}
+.bh-otp::after{bottom:-1px;right:-1px;border-bottom-width:2px;border-right-width:2px;border-bottom-right-radius:22px}
+.bh-otp-icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 auto;border-radius:50%;border:1px solid rgba(214,178,106,.45);background:radial-gradient(circle,rgba(214,178,106,.2),rgba(214,178,106,.02) 70%);box-shadow:0 0 22px rgba(214,178,106,.22)}
+.bh-otp-icon::after{content:"";width:22px;height:22px;background:var(--bh-gold);-webkit-mask:url("/vendor/phosphor/lock-key.svg") center/contain no-repeat;mask:url("/vendor/phosphor/lock-key.svg") center/contain no-repeat}
+.bh-otp .bh-eyebrow{display:block;margin:0;color:var(--bh-silver);letter-spacing:.12em}
+/* Cabeçalho do formulário: cadeado + eyebrow, título e linha de apoio (antes do resgate). */
+.bh-otp-head{display:grid;justify-items:start;gap:var(--bh-space-3)}
+.bh-otp .bh-otp-title{margin:0;color:#fff;font-size:clamp(1.3rem,1.1rem + .8vw,1.7rem);line-height:1.1}
+.bh-otp .bh-otp-sub{margin:0;color:var(--bh-steel);font-size:.92rem;line-height:1.45}
+/* Depois do resgate (JS põe bh-otp-done): some título e linha; o sucesso sobe e o cadeado vai para baixo. */
+.bh-otp.bh-otp-done > .bh-otp-title,.bh-otp.bh-otp-done > .bh-otp-sub{display:none}
+.bh-otp.bh-otp-done > .bh-redeem-success{order:1}
+.bh-otp.bh-otp-done > .bh-otp-head{order:2;display:flex;align-items:center;justify-content:center;gap:.7rem;justify-self:center}
+.bh-otp #bh-redeem{width:100%}
+/* As 12 células cabem numa linha só (antes quebravam em duas). */
+.bh-otp .bh-code-cell{width:2.5rem;height:3rem}
+.bh-otp .bh-code-cells{gap:.35rem}
+.bh-otp > .bh-redeem-success{width:100%;justify-self:stretch}
+@media (max-width:520px){.bh-otp{padding:1.1rem}}
+.bh-redeem-hero .bh-eyebrow{margin-bottom:0}
+/* Sucesso: desce um pouco e centraliza o conteudo dentro do card. */
+.bh-otp.bh-otp-done{justify-items:center;text-align:center;padding-top:clamp(2rem,5vh,3.5rem);padding-bottom:clamp(1.25rem,3vh,2.25rem)}
+.bh-otp.bh-otp-done > .bh-redeem-success{justify-self:center}
+/* Durante a animação de resgate: esconde título/linha e deixa a sucção menor. */
+.bh-otp.bh-otp-anim > .bh-otp-title,.bh-otp.bh-otp-anim > .bh-otp-sub{display:none}
+.bh-code.bh-redeem-play{--r:92px}
+.bh-code.bh-redeem-play .bh-code-cells{min-height:240px}
+.bh-code.bh-redeem-play .bh-code-cells::after{width:230px;height:230px}

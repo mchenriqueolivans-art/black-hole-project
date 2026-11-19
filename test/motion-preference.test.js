@@ -14,7 +14,7 @@ const read=p=>fs.readFileSync(path.join(WEB,p),"utf8");
 const MOTION=["motion/core.js","motion/blackhole.js","motion/void-hole.js"];
 
 test("o CSS do site novo não tem modo reduzido (nem pelo SO, nem por classe)",()=>{
-  for(const file of ["tokens.css","ui.css","pages.css","account.css","home.css","auth.css"]){
+  for(const file of ["tokens.css","ui.css","pages.css","account.css","home.css","auth.css","guildas.css","identity.css","player.css","shop.css"]){
     const css=read(file);
     assert.doesNotMatch(css,/@media\s*\(prefers-reduced-motion/,file+" não zera animação pelo @media do SO");
     assert.doesNotMatch(css,/\.bh-reduce/,file+" não tem modo reduzido por classe");
@@ -52,6 +52,6 @@ test("não existe botão de reduzir animações em nenhuma tela do site novo",()
   assert.doesNotMatch(inter,/data-bh-motion-toggle|bh-reduce/,"sem handler do botão");
   const comp=fs.readFileSync(path.join(__dirname,"..","web","components","index.js"),"utf8");
   assert.doesNotMatch(comp,/data-bh-motion-toggle|Reduzir anima|Ativar anima/,"o rodapé não tem o botão");
-  for(const file of ["account.js","guild-invite-demo.js"])
+  for(const file of ["account.js","identity.js","parallax.js"])
     assert.doesNotMatch(read("ui/"+file),/bh-reduce/,"ui/"+file+" não depende do modo reduzido");
 });

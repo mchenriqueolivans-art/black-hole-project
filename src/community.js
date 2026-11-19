@@ -78,9 +78,94 @@ db.exec(`UPDATE players SET discord_id=(
 // A linha de base acima existe; daqui em diante o esquema evolui por migrações versionadas.
 require("./migrations").runMigrations(db);
 
+// Ficha pública: idade (data de nascimento), títulos e redes sociais. Guardada em
+// user_accounts.profile_json como JSON validado na escrita (updateFicha). A leitura
+// devolve account.profile já como objeto; JSON corrompido vira {} (nunca lança).
+const SOCIAL_KEYS=Object.freeze(["youtube","tiktok","twitch","instagram","livepix","discord"]);
+function parseProfile(json){
+  try{const p=JSON.parse(json||"{}");return p&&typeof p==="object"&&!Array.isArray(p)?p:{};}
+  catch(_){return {};}
+}
 function account(discordId) {
   if(!ID.test(String(discordId||""))) return null;
-  return store.row("SELECT * FROM user_accounts WHERE discord_id=?",String(discordId));
+  const row=store.row("SELECT * FROM user_accounts WHERE discord_id=?",String(discordId));
+  if(row) row.profile=parseProfile(row.profile_json);
+  return row;
+}
+function httpsUrl(value){
+  if(typeof value!=="string")return "";
+  const s=value.trim();
+  if(!s||s.length>300)return "";
+  try{const u=new URL(s);return u.protocol==="https:"?u.href:"";}catch(_){return "";}
+}
+/** Normaliza títulos concedidos pelo ADM: [{title, year?, icon?}] saneado e limitado. */
+function sanitizeTitles(arr){
+  if(!Array.isArray(arr)) return [];
+  const nowY=new Date().getFullYear();
+  return arr.filter(t=>t&&typeof t.title==="string"&&t.title.trim()).slice(0,20)
+    .map(t=>{
+      const out={title:t.title.trim().slice(0,120)};
+      const y=Number(t.year);
+      if(Number.isInteger(y)&&y>=1970&&y<=nowY+1) out.year=y;
+      if(typeof t.icon==="string"&&/^[a-z0-9-]{1,40}$/.test(t.icon)) out.icon=t.icon;
+      return out;
+    });
+}
+/**
+ * Salva a ficha editável pelo jogador: idade (data AAAA-MM-DD, real e não futura) e
+ * redes (apenas URLs https). Campos vazios limpam esses itens. Os TÍTULOS NÃO são
+ * tocados aqui — são concedidos só pelo ADM (adminSetTitles) e ficam preservados.
+ */
+function updateFicha(discordId,values={}){
+  const current=account(discordId);
+  if(!current) throw new Error("Conta nao encontrada.");
+  const profile={};
+  const bd=String(values.birthdate||"").trim();
+  if(bd){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(bd)) throw new Error("Data de nascimento invalida: use AAAA-MM-DD.");
+    const [y,mo,d]=bd.split("-").map(Number);
+    const dt=new Date(Date.UTC(y,mo-1,d));
+    const real=dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d;
+    if(!real||y<1900) throw new Error("Data de nascimento invalida.");
+    if(dt.getTime()>Date.now()) throw new Error("Data de nascimento no futuro.");
+    profile.birthdate=bd;
+  }
+  // Títulos são do ADM: preserva os já concedidos (nunca vêm do formulário do jogador).
+  const kept=sanitizeTitles(current.profile&&current.profile.titles);
+  if(kept.length) profile.titles=kept;
+  const socials={};
+  const inSoc=values.socials&&typeof values.socials==="object"?values.socials:{};
+  for(const key of SOCIAL_KEYS){const url=httpsUrl(inSoc[key]);if(url)socials[key]=url;}
+  if(Object.keys(socials).length) profile.socials=socials;
+  // Ficha profissional: textos curtos saneados (aparelho/país/estado) e atuação.
+  const short=(v,max)=>String(v==null?"":v).replace(/[\r\n\t]+/g," ").trim().slice(0,max);
+  const device=short(values.device,48); if(device) profile.device=device;
+  const country=short(values.country,56); if(country) profile.country=country;
+  const state=short(values.state,56); if(state) profile.state=state;
+  const roles=[];
+  if(values.creator) roles.push("creator");
+  if(values.pro) roles.push("pro");
+  if(roles.length) profile.roles=roles;
+  // Biografia: coluna própria (texto livre, até 240). Só mexe quando o form enviou o campo.
+  if(values.bio!==undefined){
+    const bio=String(values.bio||"").replace(/\r\n/g,"\n").trim().slice(0,240);
+    store.run("UPDATE user_accounts SET bio=? WHERE discord_id=?",bio,discordId);
+  }
+  store.run("UPDATE user_accounts SET profile_json=? WHERE discord_id=?",JSON.stringify(profile),discordId);
+  return account(discordId);
+}
+/**
+ * Concede/atualiza os títulos de uma conta (uso do ADM; viram tags/símbolos no perfil).
+ * titles: array de {title, year?, icon?}. Lista vazia remove todos. Preserva idade e redes.
+ */
+function adminSetTitles(discordId,titles){
+  const current=account(discordId);
+  if(!current) throw new Error("Conta nao encontrada.");
+  const profile=parseProfile(current.profile_json);
+  const clean=sanitizeTitles(titles);
+  if(clean.length) profile.titles=clean; else delete profile.titles;
+  store.run("UPDATE user_accounts SET profile_json=? WHERE discord_id=?",JSON.stringify(profile),discordId);
+  return account(discordId);
 }
 function avatarUrl(user) {
   if(!user || !ID.test(String(user.discord_id))) return "";
@@ -169,14 +254,14 @@ function guild(id) {
     WHERE g.id=?`,Number(id));
 }
 function guildsFor(discordId) {
-  return store.all(`SELECT g.id,g.name,g.tag,g.description,g.game_id,g.owner_discord_id,m.role,m.joined_at,
+  return store.all(`SELECT g.id,g.name,g.tag,g.description,g.game_id,g.logo_url,g.owner_discord_id,m.role,m.joined_at,
     (SELECT COUNT(*) FROM esports_guild_members WHERE guild_id=g.id) member_count
     FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id
     WHERE m.discord_id=? ORDER BY m.joined_at DESC`,discordId);
 }
 function guildsByGame(gameId){
   const selected=games.requireGame(gameId,{allowLegacy:true});
-  return store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,g.owner_discord_id,
+  return store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,g.logo_url,g.owner_discord_id,
     a.display_name owner_name,
     (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count
     FROM esports_guilds g JOIN user_accounts a ON a.discord_id=g.owner_discord_id
@@ -192,7 +277,7 @@ function guildsGroupedByGame({includeLegacy=false}={}){
   const ids=games.GAMES.map(game=>game.id);
   if(includeLegacy) ids.push(games.LEGACY.id);
   const grouped=Object.fromEntries(ids.map(id=>[id,[]]));
-  const rows=store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,
+  const rows=store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,g.logo_url,
     (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count
     FROM esports_guilds g ORDER BY member_count DESC,g.id DESC`);
   for(const row of rows) if(Object.hasOwn(grouped,row.game_id)) grouped[row.game_id].push(row);
@@ -207,15 +292,30 @@ function featuredBhlMembers(){
   return guildMembers(guild.id).slice(0,8);
 }
 function guildMembers(guildId) {
-  return store.all(`SELECT m.role,m.joined_at,a.discord_id,a.display_name,a.username,a.avatar_hash,a.game_name
+  return store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,a.discord_id,a.display_name,a.username,a.avatar_hash,a.game_name
     FROM esports_guild_members m JOIN user_accounts a ON a.discord_id=m.discord_id
-    WHERE m.guild_id=? ORDER BY CASE m.role WHEN 'owner' THEN 0 ELSE 1 END,a.display_name`,guildId);
+    WHERE m.guild_id=? ORDER BY CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 ELSE 2 END,a.display_name`,guildId);
 }
 function member(guildId,userId) {
-  return store.row("SELECT role FROM esports_guild_members WHERE guild_id=? AND discord_id=?",Number(guildId),userId);
+  return store.row("SELECT role,custom_role,is_staff FROM esports_guild_members WHERE guild_id=? AND discord_id=?",Number(guildId),userId);
 }
-function createGuild(owner,name,tag,description="",gameId="legacy") {
+function normalizeGuildLogo(value){
+  const logo=String(value??"").trim();
+  if(!logo)return "";
+  if(logo.length>2048)throw new Error("Logo muito longo. Use um link HTTPS válido.");
+  if(/^\/uploads\/guildas\/[1-9]\d{0,14}-[a-f0-9]{32}\.(?:png|jpg|webp)$/.test(logo))return logo;
+  try{
+    const url=new URL(logo);
+    if(url.protocol==="https:"&&!url.username&&!url.password)return url.href;
+  }catch{}
+  throw new Error("Logo inválido. Use um link HTTPS ou envie uma imagem.");
+}
+function guildLogo(g){
+  try{return normalizeGuildLogo(g?.logo_url||"");}catch{return "";}
+}
+function createGuild(owner,name,tag,description="",gameId="legacy",logoUrl="") {
   const chosenGame=games.requireGame(gameId,{allowLegacy:true});
+  const logo=normalizeGuildLogo(typeof logoUrl==="object"?logoUrl?.logoUrl:logoUrl);
   if(!account(owner)) throw new Error("Entre com Discord antes de criar sua guilda.");
   name=String(name||"").trim().replace(/\s+/g," ");
   tag=String(tag||"").trim().toUpperCase();
@@ -227,10 +327,13 @@ function createGuild(owner,name,tag,description="",gameId="legacy") {
   if(current>=3) throw new Error("Cada conta pode liderar no maximo 3 guildas.");
   const invite=crypto.randomBytes(24).toString("base64url");
   const id=store.tx(()=>{
-    const inserted=store.run("INSERT INTO esports_guilds(owner_discord_id,name,tag,description,invite_hash,game_id) VALUES(?,?,?,?,?,?)",
-      owner,name,tag,description,hash(invite),chosenGame);
+    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",owner).n>=10)
+      throw new Error("Limite de 10 guildas por conta.");
+    const inserted=store.run("INSERT INTO esports_guilds(owner_discord_id,name,tag,description,invite_hash,game_id,logo_url) VALUES(?,?,?,?,?,?,?)",
+      owner,name,tag,description,hash(invite),chosenGame,logo);
     const id=Number(inserted.lastInsertRowid);
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'owner')",id,owner);
+    store.run("INSERT INTO esports_guild_invites(guild_id,code_hash,created_by) VALUES(?,?,?)",id,hash(invite),owner);
     return id;
   });
   return {guild:guild(id),invite};
@@ -239,21 +342,94 @@ function rotateInvite(guildId,userId) {
   const g=guild(guildId);
   if(!g||g.owner_discord_id!==userId) throw new Error("Somente o lider pode renovar o convite.");
   const invite=crypto.randomBytes(24).toString("base64url");
-  store.run("UPDATE esports_guilds SET invite_hash=? WHERE id=?",hash(invite),g.id);
+  store.tx(()=>{
+    store.run("UPDATE esports_guild_invites SET revoked=1 WHERE guild_id=? AND revoked=0",g.id);
+    store.run("UPDATE esports_guilds SET invite_hash=? WHERE id=?",hash(invite),g.id);
+    store.run("INSERT INTO esports_guild_invites(guild_id,code_hash,created_by) VALUES(?,?,?)",g.id,hash(invite),userId);
+    store.audit("esports.guild.invite.rotated",g.id,userId);
+  });
   return invite;
 }
-function joinGuild(userId,code) {
-  if(!account(userId)) throw new Error("Entre com Discord antes.");
-  if(!/^[a-zA-Z0-9_-]{32}$/.test(String(code||""))) throw new Error("Codigo de convite invalido.");
-  const g=store.row("SELECT * FROM esports_guilds WHERE invite_hash=?",hash(String(code)));
-  if(!g) throw new Error("Convite inexistente ou revogado.");
-  if(member(g.id,userId)) return {guild:g,already:true};
-  const memberships=store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",userId).n;
-  if(memberships>=10) throw new Error("Limite de 10 guildas por conta.");
-  const total=store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n;
-  if(total>=100) throw new Error("Guilda atingiu seu limite de membros.");
-  store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,userId);
-  return {guild:g,already:false};
+const INVITE_DURATIONS=Object.freeze({"5m":300,"10m":600,"30m":1800,"1h":3600,"24h":86400});
+function requireGuildOwner(guildId,ownerId){
+  const g=guild(guildId);
+  if(!g||g.owner_discord_id!==ownerId)throw new Error("Somente o líder pode gerenciar a guilda.");
+  return g;
+}
+function createInvite(guildId,ownerId,{expiresIn=null,singleUse=false}={}){
+  const g=requireGuildOwner(guildId,ownerId);
+  if(expiresIn!==null&&!Object.hasOwn(INVITE_DURATIONS,expiresIn))throw new Error("Tempo de expiração inválido.");
+  if(typeof singleUse!=="boolean")throw new Error("Opção de uso único inválida.");
+  const code=crypto.randomBytes(24).toString("base64url");
+  const now=new Date().toISOString();
+  const expiresAt=expiresIn===null?null:new Date(Date.now()+INVITE_DURATIONS[expiresIn]*1000).toISOString();
+  return store.tx(()=>{
+    const count=store.row(`SELECT COUNT(*) n FROM esports_guild_invites WHERE guild_id=? AND revoked=0
+      AND (expires_at IS NULL OR expires_at>?) AND (max_uses IS NULL OR uses<max_uses)`,g.id,now).n;
+    if(count>=5)throw new Error("Limite de 5 convites ativos. Revogue um convite antes de criar outro.");
+    const inserted=store.run("INSERT INTO esports_guild_invites(guild_id,code_hash,created_by,expires_at,max_uses) VALUES(?,?,?,?,?)",
+      g.id,hash(code),ownerId,expiresAt,singleUse?1:null);
+    store.audit("esports.guild.invite.created",g.id,ownerId,JSON.stringify({expiresIn,singleUse}));
+    return {id:Number(inserted.lastInsertRowid),code,guild_id:g.id,expires_at:expiresAt,max_uses:singleUse?1:null,uses:0};
+  });
+}
+function inviteRecord(code){
+  if(!/^[a-zA-Z0-9_-]{32}$/.test(String(code||"")))throw new Error("Código de convite inválido.");
+  // Todos os hashes antigos entram na tabela pela migração v7; não há fallback
+  // a invite_hash que pudesse contornar revogação, validade ou limite de uso.
+  const invite=store.row("SELECT * FROM esports_guild_invites WHERE code_hash=?",hash(String(code)));
+  if(!invite||invite.revoked||
+     (invite.expires_at!==null&&Date.parse(invite.expires_at)<=Date.now())||
+     (invite.max_uses!==null&&invite.uses>=invite.max_uses))
+    throw new Error("Convite inexistente, revogado, expirado ou esgotado.");
+  return invite;
+}
+function peekInvite(code){
+  const invite=inviteRecord(code),g=guild(invite.guild_id);
+  if(!g)throw new Error("Convite inexistente ou revogado.");
+  return {id:g.id,name:g.name,tag:g.tag,logo:guildLogo(g),game:(games.findGame(g.game_id,{includeLegacy:true})||games.LEGACY).name,
+    game_id:g.game_id,memberCount:store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n};
+}
+function joinByInvite(userId,code){
+  if(!account(userId))throw new Error("Entre com Discord antes.");
+  return store.tx(()=>{
+    const invite=inviteRecord(code),g=guild(invite.guild_id);
+    if(!g)throw new Error("Convite inexistente ou revogado.");
+    if(member(g.id,userId))return {guild:g,already:true};
+    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",userId).n>=10)
+      throw new Error("Limite de 10 guildas por conta.");
+    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=100)
+      throw new Error("Guilda atingiu seu limite de 100 membros.");
+    store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,userId);
+    store.run("UPDATE esports_guild_invites SET uses=uses+1 WHERE id=?",invite.id);
+    store.audit("esports.guild.joined",g.id,userId);
+    return {guild:g,already:false};
+  });
+}
+function joinGuild(userId,code){return joinByInvite(userId,code);}
+function revokeInvite(guildId,ownerId,inviteId){
+  const g=requireGuildOwner(guildId,ownerId);
+  if(!Number.isSafeInteger(Number(inviteId))||Number(inviteId)<1)throw new Error("Convite inválido.");
+  const changed=store.run("UPDATE esports_guild_invites SET revoked=1 WHERE id=? AND guild_id=?",Number(inviteId),g.id);
+  if(!changed.changes)throw new Error("Convite não encontrado nesta guilda.");
+  store.audit("esports.guild.invite.revoked",g.id,ownerId,String(inviteId));
+}
+function listInvites(guildId,ownerId){
+  const g=requireGuildOwner(guildId,ownerId);
+  return store.all(`SELECT id,guild_id,created_at,expires_at,max_uses,uses,revoked,
+    CASE WHEN revoked=0 AND (expires_at IS NULL OR expires_at>?) AND (max_uses IS NULL OR uses<max_uses)
+      THEN 1 ELSE 0 END active
+    FROM esports_guild_invites WHERE guild_id=? ORDER BY active DESC,id DESC LIMIT 50`,new Date().toISOString(),g.id);
+}
+function setMemberRole(guildId,ownerId,targetId,{customRole="",isStaff=false}={}){
+  const g=requireGuildOwner(guildId,ownerId);
+  if(!member(g.id,targetId))throw new Error("Jogador não é integrante desta guilda.");
+  const role=String(customRole).trim();
+  if(role.length>24||/[<>\r\n\x00-\x1f\x7f]/.test(role))throw new Error("Cargo inválido: até 24 caracteres, sem sinais < ou >.");
+  if(typeof isStaff!=="boolean")throw new Error("Marcador de staff inválido.");
+  store.run("UPDATE esports_guild_members SET custom_role=?,is_staff=? WHERE guild_id=? AND discord_id=?",role,isStaff?1:0,g.id,targetId);
+  store.audit("esports.guild.member.role",g.id,ownerId,String(targetId));
+  return member(g.id,targetId);
 }
 function leaveGuild(guildId,userId) {
   const g=guild(guildId);
@@ -275,6 +451,7 @@ function editGuild(guildId,ownerId,values) {
   const tag=String(values.tag||"").trim().toUpperCase();
   const description=String(values.description||"").trim();
   const gameId=games.requireGame(values.gameId||g.game_id,{allowLegacy:true});
+  const logoUrl=values.logoUrl===undefined?g.logo_url:normalizeGuildLogo(values.logoUrl);
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name))throw new Error("Nome invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag))throw new Error("TAG invalida: 2 a 6 letras/numeros.");
   if(description.length>300)throw new Error("Descricao muito longa.");
@@ -284,8 +461,8 @@ function editGuild(guildId,ownerId,values) {
   if(gameId!==g.game_id &&
      store.row("SELECT 1 FROM registrations WHERE esports_guild_id=? LIMIT 1",g.id))
     throw new Error("Uma guilda com inscrições vinculadas não pode mudar de jogo.");
-  store.run("UPDATE esports_guilds SET name=?,tag=?,description=?,game_id=? WHERE id=?",
-    name,tag,description,gameId,g.id);
+  store.run("UPDATE esports_guilds SET name=?,tag=?,description=?,game_id=?,logo_url=? WHERE id=?",
+    name,tag,description,gameId,logoUrl,g.id);
   store.audit("esports.guild.edited",g.id,ownerId,tag);
   return guild(g.id);
 }
@@ -336,6 +513,80 @@ function history(discordId,{publicOnly=false,limit=60}={}) {
       AND r.status='confirmed' AND (?=0 OR o.tournament_id IS NOT NULL)
     ORDER BY t.starts_at DESC,m.round_no DESC LIMIT ?`,discordId,discordId,publicOnly?1:0,
     Math.min(100,Math.max(1,Number(limit)||60)));
+}
+/**
+ * Histórico de campeonatos que a pessoa JOGOU (capitão ou jogador do elenco), por
+ * campeonato (não por queda). Devolve, do mais recente ao mais antigo:
+ *   { id, title, starts_at, banner_url(https|null), status, totalTeams,
+ *     official, placement(nº|null), result('campeao'|'derrota'|'pendente') }
+ * A colocação vem do standings (ordem oficial) e só aparece quando o campeonato
+ * foi homologado e tem resultado; senão fica 'pendente'.
+ */
+function championshipsFor(discordId){
+  if(!ID.test(String(discordId||""))) return [];
+  const id=String(discordId);
+  const regs=store.all(`SELECT DISTINCT r.id registration_id, r.tournament_id
+    FROM registrations r
+    LEFT JOIN players p ON p.registration_id=r.id AND p.discord_id=?
+    WHERE r.status='confirmed' AND (r.captain_discord_id=? OR p.id IS NOT NULL)`,id,id);
+  const out=[];
+  for(const reg of regs){
+    const t=store.row("SELECT id,title,starts_at,banner_url,status,game_id FROM tournaments WHERE id=?",reg.tournament_id);
+    if(!t) continue;
+    const official=!!store.row("SELECT 1 FROM official_tournaments WHERE tournament_id=?",t.id);
+    const table=store.standings(t.id);
+    const totalTeams=table.length;
+    const idx=table.findIndex(s=>Number(s.registration_id)===Number(reg.registration_id));
+    const hasResults=table.some(s=>Number(s.rounds_played)>0);
+    const placement=(official&&hasResults&&idx>=0)?idx+1:null;
+    const banner=(typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim()))?t.banner_url.trim():null;
+    out.push({
+      id:t.id,title:t.title,starts_at:t.starts_at,banner_url:banner,status:t.status,game_id:t.game_id,
+      totalTeams,official,placement,
+      result:placement===null?"pendente":(placement===1?"campeao":"derrota"),
+    });
+  }
+  out.sort((a,b)=>String(b.starts_at||"").localeCompare(String(a.starts_at||"")));
+  return out;
+}
+/** Saldo final homologado por jogo. Somente Lenda do Void consome este mapa. */
+function competitiveRecordsFor(discordId){
+  const records={};
+  for(const championship of championshipsFor(discordId)){
+    if(!championship.official||!championship.game_id||!["campeao","derrota"].includes(championship.result)) continue;
+    const record=records[championship.game_id]||(records[championship.game_id]={wins:0,losses:0,total:0,legendUnlocked:false});
+    if(championship.result==="campeao") record.wins++;
+    else record.losses++;
+    record.total++;
+    record.legendUnlocked=record.wins>record.losses;
+  }
+  return records;
+}
+/** Histórico da organização, apenas inscrições confirmadas do mesmo jogo. */
+function guildChampionships(guildId){
+  const g=guild(guildId);
+  if(!g)return [];
+  const regs=store.all(`SELECT r.id registration_id,t.id,t.title,t.starts_at,t.banner_url,t.status
+    FROM registrations r JOIN tournaments t ON t.id=r.tournament_id
+    WHERE r.esports_guild_id=? AND r.status='confirmed' AND t.game_id=?
+    ORDER BY t.starts_at DESC,t.id DESC,r.id`,g.id,g.game_id);
+  const grouped=new Map();
+  for(const reg of regs){
+    let item=grouped.get(reg.id);
+    if(!item){
+      const official=!!store.row("SELECT 1 FROM official_tournaments WHERE tournament_id=?",reg.id);
+      const table=store.standings(reg.id);
+      const hasResults=table.some(s=>Number(s.rounds_played)>0);
+      const banner=typeof reg.banner_url==="string"&&/^https:\/\//i.test(reg.banner_url.trim())?reg.banner_url.trim():null;
+      item={id:reg.id,title:reg.title,starts_at:reg.starts_at,banner_url:banner,status:reg.status,
+        totalTeams:table.length,official,placement:null,result:"pendente",table,hasResults};
+      grouped.set(reg.id,item);
+    }
+    const idx=item.table.findIndex(s=>Number(s.registration_id)===Number(reg.registration_id));
+    if(item.official&&item.hasResults&&idx>=0&&(item.placement===null||idx+1<item.placement))item.placement=idx+1;
+  }
+  return [...grouped.values()].map(({table,hasResults,...item})=>({...item,
+    result:item.placement===null?"pendente":item.placement===1?"campeao":"derrota"}));
 }
 function registrationsFor(discordId) {
   if(!ID.test(String(discordId||""))) return [];
@@ -418,5 +669,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  dropSession,editProfile,guild,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
-  history,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};
+  dropSession,editProfile,updateFicha,adminSetTitles,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
+  history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

@@ -1,0 +1,182 @@
+/*
+ * BLACK HOLE ESPORTS — LOJA (/loja) em vidro (tema preto e roxo).
+ *
+ * Hero: vídeo do buraco negro roxo (media/buraco-negro-roxo.webm|mp4, pôster
+ * webp) atrás de uma placa de vidro com a palavra LOJA. Destaque do Otimizador
+ * (produto real, com preço e compra) + categorias "Itens de jogos" e "Moedas
+ * gamer" como vitrine "Em breve". Portado da prévia docs/.../loja-vidro, agora
+ * escopado em .bh-shop (sem @font-face nem reset global: o site já serve a fonte
+ * e a base). CSP-safe: só url() local e gradientes; nada inline, nada externo.
+ * No celular fica mais leve.
+ */
+
+/* Só carrega na página da loja, então as variáveis ficam na raiz da loja. */
+.bh-shop{
+  --void:#000;--ink:#07050c;--silver:#bfc3c9;--steel:#7d828a;
+  --violet:#8f60cf;--violet-hi:#b794f6;--violet-deep:#3a1d6e;
+  --glass:rgba(255,255,255,.03);
+  --edge:linear-gradient(140deg,rgba(255,255,255,.6),rgba(183,148,246,.22) 34%,rgba(143,96,207,.06) 62%,rgba(255,255,255,.34));
+  --blur:26px;--r:22px;--ease:cubic-bezier(.16,1,.3,1);
+  --page:min(1200px,100% - 2*clamp(1rem,4vw,2.5rem));
+  position:relative;color:#fff;line-height:1.55;
+  /* Fundo preto (igual ao do topo da loja) com um brilho roxo bem sutil, só para
+     o vidro não virar um painel chapado. SEM imagem de buraco negro aqui — o único
+     buraco negro é o vídeo do topo (evita o "segundo buraco negro" e poluição). */
+  background:
+    radial-gradient(55% 40% at 85% 12%,rgba(143,96,207,.22),transparent 60%),
+    radial-gradient(50% 38% at 8% 40%,rgba(96,46,176,.2),transparent 62%),
+    radial-gradient(60% 40% at 70% 96%,rgba(143,96,207,.16),transparent 64%),
+    var(--void)}
+.bh-shop *{box-sizing:border-box}
+.bh-shop h1,.bh-shop h2,.bh-shop h3,.bh-shop p,.bh-shop ul{margin:0}
+.bh-shop a{color:inherit;text-decoration:none}
+
+/* ---- vidro: receita única, reutilizada em placa, cartões e faixas ---- */
+.bh-shop-feature,.bh-shop-card,.bh-shop-redeem,.bh-shop-window{
+  position:relative;border-radius:var(--r);
+  background:linear-gradient(160deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.02) 46%,rgba(143,96,207,.05) 100%),var(--glass);
+  -webkit-backdrop-filter:blur(var(--blur)) saturate(1.7);backdrop-filter:blur(var(--blur)) saturate(1.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.22),0 24px 60px -34px rgba(0,0,0,.6),0 0 70px -34px rgba(143,96,207,.55)}
+/* borda de vidro em degradê (máscara) */
+.bh-shop-feature::before,.bh-shop-card::before,.bh-shop-redeem::before,.bh-shop-window::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--edge);pointer-events:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+/* reflexo que atravessa o vidro */
+.bh-shop-feature::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.10) 46%,transparent 58%);
+  background-size:260% 100%;animation:bh-shop-sheen 9s var(--ease) infinite}
+@keyframes bh-shop-sheen{0%,55%{background-position:120% 0}100%{background-position:-60% 0}}
+
+/* ---- hero ---- */
+.bh-shop-hero{position:relative;isolation:isolate;overflow:hidden;min-height:min(82vh,44rem);display:flex;align-items:center}
+.bh-shop-scene{position:absolute;inset:0;z-index:-1;background:var(--void)}
+/* Buraco negro menor e puxado para a direita: escala < 1 deixa o fundo preto
+   aparecer em volta (a cena é preta), e o translate empurra para a direita. */
+.bh-shop-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;transform:scale(.72) translateX(17%);transform-origin:center}
+.bh-shop-scrim{position:absolute;inset:0;background:
+  linear-gradient(0deg,#000 0%,rgba(0,0,0,.55) 22%,transparent 60%),
+  linear-gradient(90deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.4) 42%,transparent 72%)}
+.bh-shop-hero-inner{width:var(--page);margin-inline:auto;padding-block:clamp(4rem,11vh,6.5rem) clamp(2rem,5vh,3.5rem)}
+/* Sem placa de vidro: a palavra LOJA e as abas ficam direto sobre o vídeo. */
+.bh-shop-plate{max-width:42rem;padding:0}
+.bh-shop-plate>*{position:relative;z-index:1}
+
+.bh-shop-chip{display:inline-flex;align-items:center;gap:.5rem;padding:.38rem .8rem;border-radius:999px;font-size:.72rem;font-weight:600;
+  letter-spacing:.18em;text-transform:uppercase;color:var(--violet-hi);background:rgba(143,96,207,.14);box-shadow:inset 0 0 0 1px rgba(183,148,246,.35)}
+.bh-shop-chip::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:var(--violet-hi);box-shadow:0 0 12px var(--violet-hi)}
+
+/* A palavra em vidro: preenchimento translúcido que deixa o buraco negro passar,
+   contorno claro, brilho de cima e um reflexo que corre pelas letras. */
+.bh-shop-word{position:relative;margin-top:1rem;font-size:clamp(4.2rem,2rem + 11vw,9.5rem);line-height:.86;font-weight:900;font-stretch:125%;letter-spacing:-.04em;
+  color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.62);
+  background:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.16) 42%,rgba(183,148,246,.30) 72%,rgba(143,96,207,.58) 100%);
+  -webkit-background-clip:text;background-clip:text;
+  filter:drop-shadow(0 0 26px rgba(143,96,207,.55)) drop-shadow(0 10px 22px rgba(0,0,0,.7))}
+.bh-shop-word::after{content:attr(data-text);position:absolute;inset:0;color:transparent;-webkit-text-stroke:0;
+  background:linear-gradient(110deg,transparent 38%,rgba(255,255,255,.95) 50%,transparent 62%);background-size:250% 100%;
+  -webkit-background-clip:text;background-clip:text;animation:bh-shop-sheen 6s var(--ease) infinite}
+.bh-shop-lead{margin-top:1.1rem;max-width:30rem;font-size:1.06rem;color:var(--silver)}
+
+.bh-shop-tabs{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.6rem}
+.bh-shop-tab{padding:.62rem 1rem;border-radius:999px;font-size:.86rem;font-weight:600;color:var(--silver);background:rgba(255,255,255,.05);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transition:background .3s var(--ease),color .3s var(--ease),box-shadow .3s var(--ease)}
+.bh-shop-tab:hover{color:#fff;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.bh-shop-tab.is-active{color:#fff;background:linear-gradient(180deg,rgba(183,148,246,.42),rgba(143,96,207,.22));
+  box-shadow:inset 0 0 0 1px rgba(183,148,246,.7),0 0 26px -6px rgba(143,96,207,.9)}
+
+/* ---- seções ---- */
+.bh-shop-section{position:relative;padding-block:clamp(2rem,5vw,3.5rem)}
+.bh-shop-section#otimizador{padding-top:clamp(.5rem,2vw,1.5rem)}
+.bh-shop-wrap{width:var(--page);margin-inline:auto}
+.bh-shop-head{display:grid;gap:.7rem;justify-items:start;margin-bottom:1.6rem}
+.bh-shop-head h2{font-size:clamp(1.7rem,1.1rem + 2.4vw,2.6rem);font-weight:800;font-stretch:125%;letter-spacing:-.025em;line-height:1.05}
+
+/* ---- destaque: Otimizador ---- */
+.bh-shop-feature{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(1.5rem,4vw,3rem);align-items:center;padding:clamp(1.5rem,4vw,3.25rem);overflow:hidden}
+.bh-shop-feature>*{position:relative;z-index:1}
+.bh-shop-badge{display:inline-block;padding:.36rem .8rem;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
+  color:#0b0614;background:linear-gradient(180deg,#d9c2ff,#a67cf0);box-shadow:0 0 28px -4px rgba(166,124,240,.9)}
+.bh-shop-feature-title{margin-top:1rem;font-size:clamp(2.1rem,1.2rem + 3.6vw,3.8rem);font-weight:800;font-stretch:125%;letter-spacing:-.03em;line-height:.98}
+.bh-shop-feature-title span{display:block;background:linear-gradient(180deg,#fff 0%,#d9c2ff 45%,#8f60cf 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bh-shop-text{margin-top:1rem;max-width:34rem;color:var(--silver);font-size:1.04rem}
+.bh-shop-points{list-style:none;padding:0;margin-top:1.1rem;display:grid;gap:.5rem;color:var(--silver);font-size:.95rem}
+.bh-shop-points li{position:relative;padding-left:1.5rem}
+.bh-shop-points li::before{content:"";position:absolute;left:0;top:.5em;width:.55rem;height:.55rem;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff,var(--violet-hi) 45%,var(--violet) 100%);box-shadow:0 0 12px rgba(183,148,246,.9)}
+/* preço real do produto em destaque */
+.bh-shop-price{margin-top:1.2rem;font-size:clamp(1.6rem,1rem + 1.8vw,2.3rem);font-weight:800;font-stretch:112%;letter-spacing:-.01em;
+  background:linear-gradient(180deg,#fff 0%,#d9c2ff 55%,#8f60cf 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bh-shop-note{margin-top:1rem;font-size:.85rem;color:var(--steel)}
+.bh-shop-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.4rem}
+.bh-shop-actions form{display:contents}
+.bh-shop-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:.7rem 1.3rem;border:0;border-radius:999px;font-weight:700;font-size:.92rem;letter-spacing:.02em;font-family:inherit;cursor:pointer;
+  color:#fff;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transition:transform .3s var(--ease),box-shadow .3s var(--ease),background .3s var(--ease)}
+.bh-shop-btn:hover{transform:translateY(-2px);background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+.bh-shop-btn--main{background:linear-gradient(180deg,#b794f6 0%,#8f60cf 55%,#6a3fb0 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.18),0 14px 40px -12px rgba(143,96,207,.95)}
+.bh-shop-btn--main:hover{background:linear-gradient(180deg,#c9adff 0%,#9d70dd 55%,#7648c0 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(255,255,255,.3),0 18px 50px -10px rgba(166,124,240,1)}
+.bh-shop-btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.bh-shop-btn:disabled:hover{transform:none}
+.bh-shop-btn:focus-visible,.bh-shop-tab:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+/* arte do destaque: janela do app em vidro sobre um orbe roxo */
+.bh-shop-feature-art{position:relative;min-height:17rem;display:grid;place-items:center}
+.bh-shop-orb{position:absolute;width:min(22rem,90%);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,#000 0 27%,rgba(183,148,246,.95) 30%,rgba(143,96,207,.55) 40%,rgba(58,29,110,.25) 58%,transparent 70%);
+  filter:blur(2px);animation:bh-shop-pulse 7s ease-in-out infinite alternate}
+@keyframes bh-shop-pulse{from{transform:scale(.94);opacity:.8}to{transform:scale(1.05);opacity:1}}
+.bh-shop-window{width:min(19rem,100%);padding:1rem 1.1rem 1.1rem;border-radius:18px;display:grid;gap:.8rem;transform:rotate(-3deg)}
+.bh-shop-window>*{position:relative;z-index:1}
+.bh-shop-window-bar{display:flex;gap:.35rem}
+.bh-shop-window-bar i{width:.5rem;height:.5rem;border-radius:50%;background:rgba(255,255,255,.35)}
+.bh-shop-meter{display:grid;gap:.3rem;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--silver)}
+.bh-shop-meter b{display:block;height:.5rem;border-radius:99px;background:rgba(255,255,255,.1);position:relative;overflow:hidden}
+.bh-shop-meter b::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#6a3fb0,#b794f6,#fff);transform-origin:left;animation:bh-shop-fill 3.6s var(--ease) infinite alternate}
+.bh-shop-meter .m1::after{width:92%}
+.bh-shop-meter .m2::after{width:34%;animation-delay:.4s}
+.bh-shop-meter .m3::after{width:58%;animation-delay:.8s}
+@keyframes bh-shop-fill{from{transform:scaleX(.35)}to{transform:scaleX(1)}}
+.bh-shop-window-foot{font-size:.72rem;color:var(--violet-hi);letter-spacing:.08em}
+
+/* ---- cartões de categoria ---- */
+.bh-shop-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.bh-shop-card{padding:1.4rem;display:grid;gap:.55rem;align-content:start;transition:transform .45s var(--ease),box-shadow .45s var(--ease)}
+.bh-shop-card>*{position:relative;z-index:1}
+.bh-shop-card:hover{transform:translateY(-6px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.4),0 34px 80px -28px rgba(0,0,0,.9),0 0 90px -24px rgba(143,96,207,1)}
+.bh-shop-card h3{font-size:1.15rem;font-weight:700;font-stretch:112%}
+.bh-shop-card p{color:var(--silver);font-size:.93rem}
+.bh-shop-soon{justify-self:start;margin-top:.5rem;padding:.3rem .7rem;border-radius:999px;font-size:.7rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--silver);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);background:rgba(255,255,255,.04)}
+
+/* ícones em vidro, só CSS (sem imagem): gema roxa com um símbolo simples */
+.bh-shop-ico{position:relative;width:3.4rem;height:3.4rem;border-radius:16px;margin-bottom:.4rem;
+  background:linear-gradient(150deg,rgba(255,255,255,.28),rgba(183,148,246,.22) 45%,rgba(58,29,110,.5));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.16),0 12px 30px -12px rgba(143,96,207,.9)}
+.bh-shop-ico::after{content:"";position:absolute;inset:0;margin:auto;background:#fff;filter:drop-shadow(0 0 8px rgba(255,255,255,.7))}
+.ico-coin::after{width:1.5rem;height:1.5rem;border-radius:50%;background:radial-gradient(circle,transparent 0 30%,#fff 31% 46%,transparent 47% 58%,#fff 59% 70%,transparent 71%)}
+.ico-skin::after{width:1.5rem;height:1.5rem;clip-path:polygon(50% 0,100% 38%,80% 100%,20% 100%,0 38%)}
+.ico-pass::after{width:1.7rem;height:1.15rem;clip-path:polygon(0 0,100% 0,100% 35%,88% 50%,100% 65%,100% 100%,0 100%,0 65%,12% 50%,0 35%)}
+.ico-box::after{width:1.45rem;height:1.45rem;clip-path:polygon(0 30%,50% 0,100% 30%,100% 100%,0 100%)}
+.ico-gift::after{width:1.5rem;height:1.5rem;clip-path:polygon(0 30%,42% 30%,42% 0,58% 0,58% 30%,100% 30%,100% 100%,58% 100%,58% 46%,42% 46%,42% 100%,0 100%)}
+.ico-star::after{width:1.7rem;height:1.7rem;clip-path:polygon(50% 0,61% 36%,98% 36%,68% 58%,79% 94%,50% 72%,21% 94%,32% 58%,2% 36%,39% 36%)}
+
+.bh-shop-redeem{margin-top:1.5rem;padding:1.3rem 1.5rem;display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}
+.bh-shop-redeem>*{position:relative;z-index:1}
+.bh-shop-redeem h3{font-size:1.15rem;font-weight:700}
+.bh-shop-redeem p{color:var(--silver);font-size:.93rem}
+
+/* ---- celular ---- */
+@media (max-width:820px){
+  .bh-shop-hero{min-height:min(92vh,46rem);align-items:flex-end}
+  .bh-shop-video{object-position:50% 40%;transform:scale(.9) translateX(6%)}
+  .bh-shop-scrim{background:linear-gradient(0deg,#000 0%,rgba(0,0,0,.7) 38%,rgba(0,0,0,.15) 75%)}
+  .bh-shop-feature{grid-template-columns:1fr}
+  .bh-shop-feature-art{order:-1;min-height:13rem}
+  .bh-shop-grid{grid-template-columns:1fr}
+  .bh-shop-actions .bh-shop-btn,.bh-shop-redeem .bh-shop-btn{flex:1 1 100%}
+  .bh-shop-plate,.bh-shop-feature,.bh-shop-card,.bh-shop-redeem,.bh-shop-window{--blur:14px}
+}
+/* ---- sem movimento ---- */
