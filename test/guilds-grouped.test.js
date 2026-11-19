@@ -20,7 +20,7 @@ test.before(()=>{
 });
 
 test("sem guildas: devolve uma lista vazia para cada jogo e omite legacy",()=>{
-  assert.deepEqual(community.guildsGroupedByGame(),{"fate-trigger":[],valorant:[],superhero:[]});
+  assert.deepEqual(community.guildsGroupedByGame(),{"fate-trigger":[],valorant:[],superhero:[],"gta-vi":[]});
 });
 
 test("agrupa por game_id com os campos publicos e a contagem de membros",()=>{
@@ -31,7 +31,7 @@ test("agrupa por game_id com os campos publicos e a contagem de membros",()=>{
   community.joinGuild(other,ft.invite);
 
   const grouped=community.guildsGroupedByGame();
-  assert.deepEqual(Object.keys(grouped),["fate-trigger","valorant","superhero"]);
+  assert.deepEqual(Object.keys(grouped),["fate-trigger","valorant","superhero","gta-vi"]);
   // Mais membros primeiro; cada guilda aparece so no proprio jogo.
   assert.deepEqual(grouped["fate-trigger"].map(g=>g.id),[ft.guild.id,ft2.guild.id]);
   assert.deepEqual(grouped.valorant.map(g=>g.id),[vlr.guild.id]);
@@ -42,7 +42,7 @@ test("agrupa por game_id com os campos publicos e a contagem de membros",()=>{
     for(const g of list) assert.deepEqual(Object.keys(g).sort(),FIELDS);
 
   const all=community.guildsGroupedByGame({includeLegacy:true});
-  assert.deepEqual(Object.keys(all),["fate-trigger","valorant","superhero","legacy"]);
+  assert.deepEqual(Object.keys(all),["fate-trigger","valorant","superhero","gta-vi","legacy"]);
   assert.deepEqual(all.legacy.map(g=>g.id),[old.guild.id]);
   assert.equal(all.legacy[0].member_count,1);
 });

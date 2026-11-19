@@ -105,11 +105,24 @@ const STATUS={draft:"Rascunho",open:"Inscrições abertas",closed:"Inscrições 
 function status(state){
   return `<span class="bh-status" data-state="${h(state)}">${h(STATUS[state]||state)}</span>`;
 }
+// Arte de capa de cada jogo, sempre a partir de material OFICIAL (pertence às
+// desenvolvedoras; serve só para identificar o jogo): Fate Trigger e SuperHero vêm do
+// site antigo do dono; VALORANT é o retrato oficial da Jett sobre o vermelho do jogo;
+// GTA 6 é o papel de parede "Jason e Lucia" da página de mídia da Rockstar.
+// Jogo sem arte continua com a sigla grande ao fundo e os contadores. Com arte, o
+// cartão fica só com nome e frase (decisão do dono, 19/11/2026): os números de
+// campeonatos e guildas aparecem na página do jogo.
+const GAME_ART={"fate-trigger":{src:"images/jogo-fate-trigger.webp",w:760,h:1072},
+  valorant:{src:"images/jogo-valorant.webp",w:900,h:1200},
+  superhero:{src:"images/jogo-superhero.webp",w:730,h:630},
+  "gta-vi":{src:"images/jogo-gta-vi.webp",w:810,h:1080}};
 function gameCard(game,{tournaments=0,guilds=0}={}){
   const plural=(n,one,many)=>`<span><b class="bh-num">${Number(n)}</b>${n===1?one:many}</span>`;
-  return `<a class="bh-game" href="/jogo/${h(game.id)}" data-tag="${h(game.tag)}">
+  const art=GAME_ART[game.id];
+  return `<a class="bh-game${art?" bh-game--art":""}" href="/jogo/${h(game.id)}" data-tag="${h(game.tag)}">
+    ${art?`<img class="bh-game-art" src="${assetUrl(art.src)}" alt="" width="${art.w}" height="${art.h}" decoding="async">`:""}
     <h3>${h(game.name)}</h3><p class="bh-muted">${h(game.intro)}</p>
-    <div class="bh-game-counts">${plural(tournaments,"campeonato","campeonatos")}${plural(guilds,"guilda","guildas")}</div></a>`;
+    ${art?"":`<div class="bh-game-counts">${plural(tournaments,"campeonato","campeonatos")}${plural(guilds,"guilda","guildas")}</div>`}</a>`;
 }
 function guildCard(g){
   const game=games.findGame(g.game_id,{includeLegacy:true});

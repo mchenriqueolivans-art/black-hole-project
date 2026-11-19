@@ -66,12 +66,17 @@ test("o protótipo mostra a pré-visualização, os 3 jogos e a cena 3D",async()
 });
 
 test("usa dados reais: publica o que está aberto, esconde rascunho, isola por jogo",async()=>{
-  const html=await (await get("/jogos",sOrg)).text();
-  assert.match(html,/Copa Publicada VLR|1<\/b>|<b class="bh-num">1/,"conta o campeonato publicado");
-  assert.doesNotMatch(html,/Rascunho Secreta/,"rascunho nunca aparece");
-  // O card de Fate Trigger não deve contar o campeonato de Valorant.
-  const ft=/data-tag="FT"[\s\S]*?<\/a>/.exec(html);
-  assert.ok(ft&&/0<\/b>campeonato/.test(ft[0].replace(/\s+/g," ")),"Fate Trigger tem 0 campeonatos");
+  // Os cartões de /jogos com arte de capa não mostram mais contadores; os dados
+  // reais ficam na página de cada jogo.
+  const cards=await (await get("/jogos",sOrg)).text();
+  assert.match(cards,/data-tag="FT"/);
+  assert.doesNotMatch(cards,/bh-game-counts/,"cartões com capa ficam só com nome e frase");
+  const valorant=await (await get("/jogo/valorant",sOrg)).text();
+  assert.match(valorant,/Copa Publicada VLR/,"o campeonato publicado aparece no jogo dele");
+  assert.doesNotMatch(valorant,/Rascunho Secreta/,"rascunho nunca aparece");
+  // A página de Fate Trigger não deve trazer o campeonato de Valorant.
+  const ft=await (await get("/jogo/fate-trigger",sOrg)).text();
+  assert.doesNotMatch(ft,/Copa Publicada VLR|Rascunho Secreta/,"Fate Trigger não mistura jogos");
 });
 
 test("o protótipo respeita a CSP: sem estilo nem script inline",async()=>{

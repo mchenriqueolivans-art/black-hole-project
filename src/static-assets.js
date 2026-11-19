@@ -64,6 +64,10 @@ const PUBLIC_FILES=Object.freeze({
   "images/player-award-america-2027.png":"image/png",
   "images/player-award-legend.png":"image/png",
   "images/void-gateway.png":"image/png",
+  "images/jogo-fate-trigger.webp":"image/webp",
+  "images/jogo-valorant.webp":"image/webp",
+  "images/jogo-superhero.webp":"image/webp",
+  "images/jogo-gta-vi.webp":"image/webp",
   // Tela de login, variante em vídeo (buraco negro do Kairogen). Ver components/login.js.
   "media/blackhole-login.mp4":"video/mp4",
   "media/buraco-negro-roxo.webm":"video/webm",

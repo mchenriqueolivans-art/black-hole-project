@@ -39,8 +39,9 @@ function createPublicRoutes({send,json,errorPage}){
     }
     // Fase 7: area de jogo no visual novo. 'legacy' continua no renderizador antigo
     // (arquivo historico, sem area publica propria).
-    const gameRoute=/^\/jogo\/(fate-trigger|valorant|superhero)$/.exec(path);
-    if(gameRoute){send(res,200,gameArea(gameRoute[1]));return true;}
+    // A lista vem do registro (src/games.js): jogo novo ganha página sem mexer aqui.
+    const gameRoute=/^\/jogo\/([a-z0-9-]{1,40})$/.exec(path);
+    if(gameRoute&&games.findGame(gameRoute[1])){send(res,200,gameArea(gameRoute[1]));return true;}
     if(path==="/jogo/legacy"){send(res,200,pages.gameHub("legacy"));return true;}
     const apiOfficial=/^\/api\/public\/tournaments\/(\d+)\/results$/.exec(path);
     if(apiOfficial){

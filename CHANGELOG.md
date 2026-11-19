@@ -2,6 +2,14 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Página de jogos com capas oficiais e GTA 6 (Claude) (19/11/2026)
+
+- **Cartões com arte de capa** (`gameCard` em `web/components/index.js`, estilos em `web/ui.css`): cada jogo usa material OFICIAL em `web/images/jogo-<id>.webp`. Fate Trigger e SuperHero vêm do site antigo do dono; VALORANT é o retrato oficial da Jett montado sobre o vermelho do jogo; GTA 6 é o papel de parede "Jason e Lucia" da página de mídia da Rockstar. As artes pertencem às desenvolvedoras e entram só para identificar o jogo.
+- **Quatro cartões por linha**, mais baixos, só com nome e frase. Os contadores de campeonatos e guildas saíram dos cartões com capa (decisão do dono) e continuam na página de cada jogo. Jogo sem capa mantém a sigla grande e os contadores.
+- **GTA 6 cadastrado** (`id: gta-vi`) em `src/games.js` e nas opções dos comandos do bot (`src/discord.js`).
+- **Correção:** a rota `/jogo/<id>` tinha a lista de jogos fixa e respondia 404 para jogo novo; agora segue o registro de `src/games.js`.
+- Testes atualizados. **291/291 + check.**
+
 ### Home conduzida pela rolagem, no tema roxo (Claude) (19/11/2026)
 
 - **Home nova** (`web/components/home.js`, `web/home.css`): sai o buraco negro 3D antigo e entra o VOID (`motion/void-hole.js`) FIXO atrás da página inteira, conduzido pela rolagem por `web/ui/home-scroll.js`. Títulos menores, sem cartões, botões roxos.

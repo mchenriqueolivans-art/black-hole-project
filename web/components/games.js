@@ -1,6 +1,6 @@
 "use strict";
 /*
- * Página "Jogos" (/jogos): aba própria, separada da home. Mostra os três jogos
+ * Página "Jogos" (/jogos): aba própria, separada da home. Mostra os jogos
  * com dados REAIS (campeonatos e guildas) usando os mesmos cards da home.
  * Fica como página própria para receber novos módulos sem poluir a home.
  */
@@ -18,7 +18,7 @@ function gameStats(id){
 function gamesPage(){
   const body=`<section class="bh-section"><div class="bh-wrap">
     <div class="bh-stack"><h2>Onde você quer competir?</h2>
-      <p class="bh-lead">Três universos, cada um com seus próprios campeonatos, guildas e equipes.</p></div>
+      <p class="bh-lead">Cada jogo tem seus próprios campeonatos, guildas e equipes.</p></div>
     <div class="bh-grid bh-games-grid" data-reveal-group>
       ${GAMES.map(game=>c.gameCard(game,gameStats(game.id))).join("")}</div>
   </div></section>`;
