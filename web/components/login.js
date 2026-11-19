@@ -31,8 +31,21 @@ function loginUrl(next,destination="account"){
   return "/entrar/discord"+(params.size?"?"+params:"");
 }
 
-function loginScreen({next=null,destination="account",preview=false}={}){
+// Fundo da tela de entrada: "3d" = cena Three.js (motion/blackhole.js, padrão);
+// "video" = vídeo do buraco negro (web/media/blackhole-login.mp4). A cena 3D
+// continua no código nas duas variantes; só deixa de ser carregada na "video".
+const LOGIN_VISUAL="video";
+
+function loginScreen({next=null,destination="account",preview=false,visual=LOGIN_VISUAL}={}){
   const target=loginUrl(next,destination);
+  const useVideo=visual==="video";
+  const scene=useVideo
+    ? `<div class="bh-auth-scene bh-auth-scene-video" aria-hidden="true">
+  <video class="bh-auth-video" src="${assetUrl("media/blackhole-login.mp4")}" autoplay muted loop playsinline preload="metadata"></video>
+</div>`
+    : `<div class="bh-auth-scene" data-bh-stage aria-hidden="true">
+  <div class="bh-auth-bh" data-blackhole data-bh-mode="login"></div>
+</div>`;
   return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#000000">
@@ -41,18 +54,22 @@ function loginScreen({next=null,destination="account",preview=false}={}){
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("auth.css")}">
 <script defer src="${assetUrl("ui/auth.js")}"></script>
-<script type="module" src="${assetUrl("motion/blackhole.js")}"></script>
+${useVideo?"":`<script type="module" src="${assetUrl("motion/blackhole.js")}"></script>`}
 </head><body class="bh bh-login-page bh-auth">
 <a class="bh-auth-skip" href="#conteudo">Pular para o acesso</a>
-<div class="bh-auth-scene" data-bh-stage aria-hidden="true">
-  <div class="bh-auth-bh" data-blackhole data-bh-mode="login"></div>
-</div>
+${scene}
 <div class="bh-auth-scrim" aria-hidden="true"></div>
 ${preview?'<div class="bh-auth-preview">Pré-visualização da tela de login — ainda não publicada</div>':""}
 <header class="bh-auth-top"><span class="bh-auth-wordmark">Black Hole<span>Esports</span></span></header>
 <main id="conteudo" class="bh-auth-main">
   <div class="bh-auth-col">
-    <h1 class="bh-auth-title">Entre no<br>VOID</h1>
+    <svg class="bh-auth-emblem" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="bh-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3d6"/><stop offset=".5" stop-color="#d6b26a"/><stop offset="1" stop-color="#9aa0aa"/></linearGradient></defs>
+      <circle cx="60" cy="60" r="50" fill="none" stroke="url(#bh-ring)" stroke-width="1.2" opacity=".45"/>
+      <circle cx="60" cy="60" r="38" fill="none" stroke="url(#bh-ring)" stroke-width="5" opacity=".95"/>
+      <circle cx="60" cy="60" r="31" fill="#000"/>
+    </svg>
+    <h1 class="bh-auth-title">Sua conta<br>no VOID</h1>
     <p class="bh-auth-lead">Uma conta para competir, criar e pertencer à BLACK HOLE ESPORTS.</p>
     <a class="bh-auth-cta" href="${h(target)}" data-login-discord><span class="bh-auth-cta-ico" aria-hidden="true"></span>Continuar com Discord</a>
     <p class="bh-auth-note">Sem senha — você entra pelo Discord. Criamos a sua conta na primeira vez.</p>
@@ -62,10 +79,6 @@ ${preview?'<div class="bh-auth-preview">Pré-visualização da tela de login —
     </details>
   </div>
 </main>
-<footer class="bh-auth-foot">
-  <span>© ${new Date().getFullYear()} Black Hole Esports</span>
-  <button type="button" class="bh-auth-motion" data-bh-motion-toggle aria-pressed="false">Reduzir animações</button>
-</footer>
 </body></html>`;
 }
 module.exports={loginScreen,safeNext,loginUrl};

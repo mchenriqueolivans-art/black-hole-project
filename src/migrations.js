@@ -88,6 +88,53 @@ const MIGRATIONS=Object.freeze([
       redeemed_at TEXT,
       redeemed_by TEXT
     );`)
+  },
+  {
+    version:5,
+    name:"perfil_ficha_redes",
+    // Ficha pública do jogador: idade (data de nascimento), títulos e redes sociais.
+    // Guardado como JSON validado no código (community.updateFicha). A leitura em
+    // community.account() devolve account.profile já como objeto. Coluna aditiva,
+    // com default '{}' para contas existentes.
+    up:db=>db.exec("ALTER TABLE user_accounts ADD COLUMN profile_json TEXT NOT NULL DEFAULT '{}'")
+  },
+  {
+    version:6,
+    name:"loja_categoria",
+    // Loja por categorias: otimizador | item | moeda. Aditiva, default
+    // 'otimizador' — todo produto existente é do Otimizador. A categoria só
+    // organiza a vitrine; itens e moedas ficam "Em breve" até a entrega existir.
+    up:db=>db.exec("ALTER TABLE products ADD COLUMN category TEXT NOT NULL DEFAULT 'otimizador'")
+  },
+  {
+    version:7,
+    name:"guildas_identidade_cargos_convites",
+    // Preserva os hashes existentes como convites revogáveis. Assim, revogar um
+    // convite legado nunca o reativa por uma consulta alternativa a invite_hash.
+    up:db=>db.exec(`ALTER TABLE esports_guilds ADD COLUMN logo_url TEXT NOT NULL DEFAULT '';
+    ALTER TABLE esports_guild_members ADD COLUMN custom_role TEXT NOT NULL DEFAULT '';
+    ALTER TABLE esports_guild_members ADD COLUMN is_staff INTEGER NOT NULL DEFAULT 0 CHECK(is_staff IN (0,1));
+    CREATE TABLE esports_guild_invites (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id INTEGER NOT NULL REFERENCES esports_guilds(id) ON DELETE CASCADE,
+      code_hash TEXT NOT NULL UNIQUE,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      expires_at TEXT,
+      max_uses INTEGER CHECK(max_uses IS NULL OR max_uses=1),
+      uses INTEGER NOT NULL DEFAULT 0 CHECK(uses>=0),
+      revoked INTEGER NOT NULL DEFAULT 0 CHECK(revoked IN (0,1))
+    );
+    CREATE INDEX esports_guild_invites_by_guild ON esports_guild_invites(guild_id);
+    INSERT INTO esports_guild_invites(guild_id,code_hash,created_by)
+      SELECT id,invite_hash,owner_discord_id FROM esports_guilds;`)
+  },
+  {
+    version:8,
+    name:"player_profile_photo",
+    // Referência pública da foto específica daquele jogo. A validação de URL e
+    // dos arquivos ocorre em profiles.js e player-profile-uploads.js.
+    up:db=>db.exec("ALTER TABLE player_profiles ADD COLUMN photo_url TEXT NOT NULL DEFAULT ''")
   }
 ]);
 

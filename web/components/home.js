@@ -43,7 +43,7 @@ function home({preview=false}={}){
 
   const heroInner=`<h1>Boas-Vindas<br>ao VOID</h1>
     <p class="bh-lead">Mais que uma guilda: um universo para quem compete, cria e evolui nos games. Comunidade, guildas e campeonatos sob uma só identidade.</p>
-    <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",size:"lg",href:"#sobre"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"#jogos"})}</div>`;
+    <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",size:"lg",href:"#sobre"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/jogos"})}</div>`;
 
   const sobre=`<section class="bh-section" id="sobre"><div class="bh-wrap">
     <div class="bh-stack" data-reveal><h2>Não é apenas um jogo.</h2>
@@ -70,19 +70,12 @@ function home({preview=false}={}){
       </div></div>
   </div></section>`;
 
-  const jogos=`<section class="bh-section" id="jogos"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><h2>Onde você quer competir?</h2>
-      <p class="bh-lead">Três universos, cada um com seus próprios campeonatos, guildas e equipes.</p></div>
-    <div class="bh-grid bh-games-grid" data-reveal-group>
-      ${GAMES.map(game=>c.gameCard(game,gameStats(game.id))).join("")}</div>
-  </div></section>`;
-
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>':""}
     <div class="bh-home">
       <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-bh" data-blackhole data-bh-mode="home" data-bh-dock></div></div>
       <div class="bh-home-scrim" aria-hidden="true"></div>
       <section class="bh-home-hero"><div class="bh-wrap bh-home-hero-inner" data-reveal="fade">${heroInner}</div></section>
-      ${sobre}${comunidade}${ponte}${jogos}
+      ${sobre}${comunidade}${ponte}
     </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["home.css","pages.css"],modules:["motion/blackhole.js"]});

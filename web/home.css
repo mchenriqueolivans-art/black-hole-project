@@ -31,10 +31,11 @@
 
 /* No desktop, o conteúdo puxa à esquerda e deixa a direita respirar para o orbe. */
 @media (min-width:960px){
-  .bh-home > .bh-section > .bh-wrap{margin-left:0;margin-right:auto;max-width:min(62rem,74%)}
+  /* Textos centralizados na página, por cima do buraco negro (que fica à direita). */
+  .bh-home > .bh-section > .bh-wrap{margin-left:auto;margin-right:auto;max-width:min(62rem,92%);padding-inline:var(--bh-gutter,1.5rem)}
 }
 /* Botões da home no mesmo acabamento das outras telas. */
-.bh-home .bh-btn{border-radius:6px}
+.bh-home .bh-btn{border-radius:6px;color:var(--btn-fg)}
 
 /* "Quem somos": cartões limpos (reusa .bh-pg-block do pages.css), sem números. */
 .bh-home-grid{display:grid;gap:var(--bh-space-5);margin-top:var(--bh-space-6);

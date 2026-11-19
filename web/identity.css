@@ -1,0 +1,206 @@
+/*
+ * BLACK HOLE ESPORTS — identidade do jogador (perfil público e Minha conta).
+ * Topo do cartão: medalhão (avatar + assinatura Singularity) > nome > "Membro
+ * desde" > guilda com "Ver guilda" > redes sociais. Sem nível nem jogo principal:
+ * o jogo aparece na seção "Perfis por jogo" da página.
+ * Assinatura Singularity: emblema SVG único por ID do Discord, girando devagar.
+ * Movimento: entrada suave do medalhão e do texto, giro do emblema e inclinação
+ * com o ponteiro (ui/identity.js). Tudo desliga com html.bh-reduce e
+ * prefers-reduced-motion. Escopado em .bh-id, .bh-id-ficha e .bh-id-modal.
+ */
+
+.bh-id{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+  gap:clamp(1.25rem,3vw,2.5rem);max-width:100%}
+
+/* ---- medalhão: avatar e emblema --------------------------------------- */
+.bh-id-card{perspective:900px;transform-style:preserve-3d;
+  transform:rotateX(var(--id-tilt-x,0deg)) rotateY(var(--id-tilt-y,0deg));
+  transition:transform 360ms var(--bh-ease-out);will-change:transform}
+.bh-id-medallion{position:relative;width:clamp(8.75rem,20vw,11.5rem);aspect-ratio:1;
+  display:grid;place-items:center;isolation:isolate;
+  animation:bh-id-in 760ms var(--bh-ease-out) both}
+.bh-id-avatar{position:absolute;inset:19%;width:62%;height:62%;border-radius:50%;
+  object-fit:cover;border:1px solid var(--bh-line-strong);background:var(--bh-surface-2);z-index:1;
+  transition:border-color var(--bh-base) var(--bh-ease-out)}
+.bh-id-card:hover .bh-id-avatar{border-color:var(--bh-silver)}
+
+/* ---- assinatura Singularity ------------------------------------------- */
+.bh-sig{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:0;
+  transform-origin:50% 50%;animation:bh-sig-spin 70s linear infinite}
+.bh-sig circle,.bh-sig line{vector-effect:non-scaling-stroke}
+.bh-sig-outer{stroke:var(--bh-silver);stroke-width:1.4;opacity:.55;transition:opacity var(--bh-base) var(--bh-ease-out)}
+.bh-sig-mid line{stroke:var(--bh-steel);stroke-width:1.2;opacity:.8}
+.bh-sig-inner{stroke:var(--bh-silver);stroke-width:2.2;stroke-linecap:round;opacity:.38;transition:opacity var(--bh-base) var(--bh-ease-out)}
+.bh-sig-core{stroke:var(--bh-line-strong);stroke-width:1}
+.bh-sig-event{fill:var(--bh-white);opacity:0}
+.bh-id-card:hover .bh-sig-inner{opacity:.7}
+.bh-id-card:hover .bh-sig-outer{opacity:.8}
+@keyframes bh-sig-spin{to{transform:rotate(360deg)}}
+@keyframes bh-id-in{from{opacity:0;transform:scale(.94) rotate(-8deg)}to{opacity:1;transform:none}}
+@keyframes bh-id-rise{from{opacity:0;transform:translateY(10px)}}
+
+/* ---- texto do cartão (entrada em cascata) ------------------------------ */
+.bh-id-text{min-width:0;display:grid;justify-items:start;gap:0}
+.bh-id-text>*{animation:bh-id-rise 620ms var(--bh-ease-out) both}
+.bh-id-text>*:nth-child(1){animation-delay:120ms}
+.bh-id-text>*:nth-child(2){animation-delay:180ms}
+.bh-id-text>*:nth-child(3){animation-delay:240ms}
+.bh-id-text>*:nth-child(4){animation-delay:300ms}
+.bh-id-text>*:nth-child(5){animation-delay:360ms}
+
+/* 1º: nome do jogador */
+.bh-id .bh-id-name{margin:0;font-size:clamp(1.6rem,1.1rem + 1.8vw,2.4rem);line-height:1.05;
+  font-weight:800;font-stretch:125%;letter-spacing:-.01em;color:var(--bh-white);overflow-wrap:anywhere;min-width:0}
+.bh-id-meta{margin:.4rem 0 0;color:var(--bh-steel);font-size:var(--bh-text-xs)}
+/* Bio logo abaixo do cartão: respira em vez de colar no medalhão. */
+.bh-pg-hero .bh-id + .bh-pg-lead{margin-top:var(--bh-space-5)}
+
+/* 2º: guilda com atalho */
+.bh-id-guild{display:flex;align-items:center;gap:.65rem;margin-top:var(--bh-space-4);
+  width:min(100%,22rem);padding:.6rem .75rem;min-width:0;
+  border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-sm);
+  color:var(--bh-white);text-decoration:none;
+  transition:border-color var(--bh-base) var(--bh-ease-out),background-color var(--bh-base) var(--bh-ease-out)}
+.bh-id-guild:hover{border-color:var(--bh-silver);background:var(--bh-glass-fill)}
+.bh-id-guild .bh-pg-tag{flex:none}
+.bh-id-guild-name{flex:1;min-width:0;font-size:var(--bh-text-sm);font-weight:600;overflow-wrap:anywhere;text-align:left}
+.bh-id-guild-cta{flex:none;display:inline-flex;align-items:center;gap:.3rem;font-size:var(--bh-text-xs);
+  letter-spacing:.08em;text-transform:uppercase;color:var(--bh-silver)}
+.bh-id-guild-cta img{filter:invert(1);transition:transform var(--bh-base) var(--bh-ease-out)}
+.bh-id-guild:hover .bh-id-guild-cta img{transform:translateX(3px)}
+.bh-id-guild--empty{border-style:dashed;width:auto;text-decoration:none}
+
+/* 3º: ação de redes */
+.bh-id-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--bh-space-2);margin-top:var(--bh-space-4)}
+.bh-id-actions .bh-btn{letter-spacing:.08em;text-transform:uppercase}
+
+/* Configuração: engrenagem de prata em botão circular, junto das redes sociais. */
+.bh-id-settings{appearance:none;display:inline-grid;place-items:center;flex:0 0 2.75rem;
+  width:2.75rem;height:2.75rem;min-height:2.75rem;box-sizing:border-box;padding:0;
+  border:1px solid rgba(209,220,236,.72);border-radius:50%;color:#e8eef7;
+  background:linear-gradient(145deg,rgba(232,241,255,.19),rgba(131,154,184,.05) 45%,rgba(5,8,14,.72)),#080b10;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.24),inset 0 -2px 6px rgba(0,0,0,.7),0 0 12px rgba(192,219,255,.16);
+  cursor:pointer;transition:color var(--bh-base),border-color var(--bh-base),box-shadow var(--bh-base)}
+.bh-id-settings svg{display:block;width:1.45rem;height:1.45rem;pointer-events:none;
+  filter:drop-shadow(0 0 3px rgba(198,224,255,.65))}
+.bh-id-settings:hover{color:#fff;border-color:#edf5ff;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.35),inset 0 -2px 6px rgba(0,0,0,.65),0 0 7px rgba(214,233,255,.45),0 0 20px rgba(176,208,255,.24)}
+.bh-id-settings:focus-visible{outline:2px solid #e3efff;outline-offset:4px}
+.bh-id-settings:active{color:#cbd9ed;box-shadow:inset 0 1px 7px rgba(0,0,0,.8),0 0 10px rgba(192,219,255,.22)}
+.bh-id-career{color:#e5d9ff;border-color:rgba(202,181,255,.72);background:linear-gradient(145deg,rgba(216,198,255,.2),rgba(103,78,159,.08) 45%,rgba(8,5,14,.72)),#080b10}
+.bh-id-career:hover{border-color:#f0eaff;box-shadow:inset 0 1px 2px rgba(255,255,255,.35),inset 0 -2px 6px rgba(0,0,0,.65),0 0 8px rgba(207,184,255,.42),0 0 20px rgba(150,110,255,.2)}
+@media (forced-colors:active){
+  .bh-id-settings{color:ButtonText;background:ButtonFace;border-color:ButtonText;box-shadow:none}
+  .bh-id-settings svg{filter:none}
+  .bh-id-settings:focus-visible{outline-color:Highlight}
+}
+
+/* ---- Ficha Profissional ------------------------------------------------- */
+.bh-fp{display:grid;gap:var(--bh-space-5)}
+.bh-fp-grid{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--bh-space-5) var(--bh-space-6)}
+.bh-fp-grid>div{min-width:0;border-top:1px solid var(--bh-line);padding-top:var(--bh-space-3)}
+.bh-fp-grid dt{margin:0 0 .45rem;font-size:var(--bh-text-xs);letter-spacing:.12em;text-transform:uppercase;color:var(--bh-steel)}
+.bh-fp-grid dd{margin:0;color:var(--bh-white);font-size:var(--bh-text-md);overflow-wrap:anywhere}
+/* Selos de atuação: só aparecem quando ligados. Criador em azul-gelo, jogador pro em dourado. */
+.bh-fp-roles{display:flex;flex-wrap:wrap;gap:.5rem}
+.bh-fp-badge{display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .8rem;border-radius:999px;
+  border:1px solid var(--bh-line-strong);background:var(--bh-glass-fill);color:var(--bh-silver);
+  font-size:var(--bh-text-xs);letter-spacing:.1em;text-transform:uppercase;line-height:1}
+.bh-fp-badge[data-role="creator"]{color:#a9d4ea;border-color:rgba(169,212,234,.45);background:rgba(169,212,234,.07)}
+.bh-fp-badge[data-role="pro"]{color:var(--bh-gold);border-color:var(--bh-gold-deep);background:rgba(214,178,106,.08)}
+.bh-fp-label{font-size:var(--bh-text-xs);letter-spacing:.12em;text-transform:uppercase;color:var(--bh-steel)}
+.bh-fp-titles{display:grid;gap:.6rem}
+/* Divisória sutil: tira a borda 3D padrão do <hr>. */
+.bh-fp-divider{margin:0;border:0;height:1px;background:var(--bh-line)}
+.bh-fp-games{display:grid;gap:0}
+.bh-fp-games-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:var(--bh-space-3)}
+/* Abas por jogo (radio CSS, sem JS — compat. com a CSP) */
+.bh-gp{position:relative}
+.bh-gp-in{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.bh-gp-tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:var(--bh-space-4)}
+.bh-gp-tab{padding:.48rem .9rem;border-radius:999px;font-size:.82rem;font-weight:600;color:var(--bh-steel);border:1px solid var(--bh-line);background:transparent;cursor:pointer;white-space:nowrap;transition:color var(--bh-fast) var(--bh-ease-out),border-color var(--bh-fast) var(--bh-ease-out),background var(--bh-fast) var(--bh-ease-out)}
+.bh-gp-tab:hover{color:var(--bh-white)}
+.bh-gp-panel{display:none}
+.bh-gp-head{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.bh-gp-id{display:grid;gap:.12rem;min-width:0}
+.bh-gp-id>b{font-size:var(--bh-text-lg);font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
+.bh-gp-ingame{font-size:var(--bh-text-sm);color:var(--bh-silver)}
+.bh-gp-meta{font-size:var(--bh-text-xs);letter-spacing:.04em;text-transform:uppercase;color:var(--bh-steel)}
+.bh-gp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:var(--bh-space-4);
+  border:1px solid var(--bh-line);border-radius:var(--bh-radius-md);padding:var(--bh-space-4) var(--bh-space-3);background:var(--bh-surface-1)}
+.bh-gp-stats>div{display:grid;gap:.2rem;justify-items:center;text-align:center}
+.bh-gp-stats b{font-size:clamp(1.3rem,3vw,1.7rem);font-weight:800;color:var(--bh-white);line-height:1}
+.bh-gp-stats span{font-size:var(--bh-text-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--bh-steel)}
+.bh-gp .bh-dash-edit{margin-top:var(--bh-space-4)}
+#bh-gp-0:checked~.bh-gp-panel[data-i="0"],#bh-gp-1:checked~.bh-gp-panel[data-i="1"],#bh-gp-2:checked~.bh-gp-panel[data-i="2"],#bh-gp-3:checked~.bh-gp-panel[data-i="3"],#bh-gp-4:checked~.bh-gp-panel[data-i="4"],#bh-gp-5:checked~.bh-gp-panel[data-i="5"]{display:block}
+#bh-gp-0:checked~.bh-gp-tabs .bh-gp-tab:nth-of-type(1),#bh-gp-1:checked~.bh-gp-tabs .bh-gp-tab:nth-of-type(2),#bh-gp-2:checked~.bh-gp-tabs .bh-gp-tab:nth-of-type(3),#bh-gp-3:checked~.bh-gp-tabs .bh-gp-tab:nth-of-type(4),#bh-gp-4:checked~.bh-gp-tabs .bh-gp-tab:nth-of-type(5),#bh-gp-5:checked~.bh-gp-tabs .bh-gp-tab:nth-of-type(6){color:var(--bh-white);border-color:var(--bh-line-strong);background:var(--bh-surface-2)}
+
+/* Títulos como tags (só o ADM concede). Espaço reservado para o ícone de cada título. */
+.bh-id-titles{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.45rem}
+.bh-id-tag{display:inline-flex;align-items:center;gap:.4rem;max-width:100%;
+  border:1px solid var(--bh-line-strong);border-radius:999px;background:var(--bh-glass-fill);
+  padding:.3rem .75rem;font-size:var(--bh-text-sm);line-height:1.3;color:var(--bh-white);overflow-wrap:anywhere}
+.bh-id-tag-ico{width:16px;height:16px;flex:none;filter:invert(1)}
+.bh-id-tag-year{color:var(--bh-steel);font-size:var(--bh-text-xs);letter-spacing:.04em}
+/* Estado vazio intencional: pílula tracejada, não "campo quebrado". */
+.bh-id-empty{display:inline-flex;align-items:center;gap:.4rem;border:1px dashed var(--bh-line-strong);
+  border-radius:3px;padding:.25rem .6rem;color:var(--bh-steel);font-size:var(--bh-text-sm);line-height:1.4}
+
+/* ---- modal de redes sociais ------------------------------------------- */
+.bh-id-modal .bh-glass{position:relative;padding-top:var(--bh-space-6)}
+.bh-id-modal h3{margin:0;font-size:var(--bh-text-xl)}
+.bh-id-modal-lead{margin:.25rem 0 var(--bh-space-3);color:var(--bh-steel);font-size:var(--bh-text-sm)}
+.bh-id-x{position:absolute;top:.6rem;right:.7rem;background:none;border:0;color:var(--bh-silver);
+  font-size:1.5rem;line-height:1;width:2.25rem;height:2.25rem;border-radius:50%;cursor:pointer;
+  transition:color var(--bh-fast),background-color var(--bh-fast)}
+.bh-id-x:hover{color:var(--bh-white);background:var(--bh-glass-fill-strong)}
+.bh-id-x:focus-visible{outline:2px solid var(--bh-gold);outline-offset:2px}
+.bh-id-social-list{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.bh-id-social{display:flex;align-items:center;gap:.75rem;padding:.7rem .9rem;min-height:3rem;
+  border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-sm);color:var(--bh-white);text-decoration:none;
+  transition:border-color var(--bh-base) var(--bh-ease-out),background-color var(--bh-base) var(--bh-ease-out)}
+a.bh-id-social:hover{border-color:var(--bh-silver);background:var(--bh-glass-fill)}
+.bh-id-social-name{flex:1;min-width:0;font-weight:600;font-size:var(--bh-text-sm)}
+/* Os SVGs da Phosphor são preenchidos com currentColor (preto aqui): filtro leva para branco. */
+.bh-id-social-ico{width:22px;height:22px;flex:none;filter:invert(1)}
+.bh-id-social-go{width:16px;height:16px;flex:none;filter:invert(1);opacity:.5;transition:transform var(--bh-base) var(--bh-ease-out),opacity var(--bh-base)}
+a.bh-id-social:hover .bh-id-social-go{opacity:1;transform:translate(2px,-2px)}
+/* Rede sem link: desabilitada com elegância, sem clique e sem parecer quebrada. */
+.bh-id-social.is-off{border-style:dashed;border-color:var(--bh-line);cursor:not-allowed}
+.bh-id-social.is-off .bh-id-social-ico{opacity:.35}
+.bh-id-social.is-off .bh-id-social-name{color:var(--bh-steel)}
+.bh-id-social-state{font-size:var(--bh-text-xs);letter-spacing:.06em;color:var(--bh-steel)}
+
+/* ---- Minha conta: herói na largura da página; rótulo acima do cartão ---- */
+.bh-dash .bh-dash-hero-inner{width:var(--bh-page);margin-inline:auto}
+.bh-dash-hero .bh-dash-hello{display:block;margin-bottom:var(--bh-space-4)}
+
+/* ---- telas estreitas (320px e 375px) ----------------------------------- */
+@media (max-width:640px){
+  .bh-dash-hero-inner{text-align:center}
+  .bh-dash-jump{justify-content:center}
+  .bh-id{grid-template-columns:1fr;justify-items:center;text-align:center;gap:1rem}
+  .bh-id-text{justify-items:center;justify-content:center}
+  .bh-id-actions{justify-content:center}
+  .bh-id-guild{justify-content:center}
+  .bh-id-guild-name{text-align:center}
+  .bh-fp-grid{grid-template-columns:1fr;gap:var(--bh-space-4)}
+  .bh-fp-grid>div{text-align:left}
+  .bh-id-titles{justify-content:flex-start}
+}
+@media (max-width:360px){
+  .bh-id-guild{flex-wrap:wrap;justify-content:center;gap:.4rem .6rem}
+  .bh-id-guild-name{flex-basis:100%;order:-1}
+  .bh-id-social-state{font-size:.7rem}
+  .bh-id-modal .bh-glass{padding-inline:var(--bh-space-4)}
+}
+
+/* ---- movimento reduzido: nada se move, o estado final aparece direto --- */
+html.bh-reduce .bh-id,
+html.bh-reduce .bh-id *,
+html.bh-reduce .bh-id-card{animation:none!important;transition:none!important}
+html.bh-reduce .bh-id-card{transform:none}
+@media (prefers-reduced-motion:reduce){
+  .bh-id,.bh-id *,.bh-id-card{animation:none!important;transition:none!important}
+  .bh-id-card{transform:none}
+}

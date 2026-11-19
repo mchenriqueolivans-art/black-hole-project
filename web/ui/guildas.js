@@ -1,0 +1,106 @@
+/* Guildas: modais compartilhados (BHUI), AJAX same-origin e DOM sem scripts inline. */
+(function(){
+ "use strict";
+ var doc=document,previewSequence=0;
+ function toast(text,tone){if(window.BHUI)window.BHUI.toast(text,{tone:tone||"ok"});}
+ function message(form,text,ok){var el=form.querySelector("[data-guild-message]");if(el){el.textContent=text;el.dataset.state=ok?"ok":"error";el.hidden=!text;}}
+ function codeOf(value){var text=String(value||"").trim();try{var u=new URL(text,location.origin);if(u.searchParams.has("c"))return u.searchParams.get("c")||"";}catch(_){}return text;}
+ function closeDialogs(){doc.querySelectorAll(".bh-gu-dialog[open]").forEach(function(d){d.close();});}
+ function safeImage(value){return /^(https:\/\/|\/uploads\/guildas\/|data:image\/(?:png|jpeg|webp);)/i.test(String(value||""));}
+ async function jsonFetch(url,options){
+  var response=await fetch(url,Object.assign({credentials:"same-origin",cache:"no-store"},options||{}));
+  var type=response.headers.get("content-type")||"";
+  if(!type.includes("application/json"))throw new Error("Sua sessão pode ter expirado. Entre novamente e tente salvar.");
+  var result=await response.json();
+  if(!response.ok||!result.ok)throw new Error(result.error||"Não foi possível concluir. Tente novamente.");
+  return result;
+ }
+ function appendImage(host,src,alt){host.replaceChildren();if(src&&safeImage(src)){var img=doc.createElement("img");img.src=src;img.alt=alt;img.referrerPolicy="no-referrer";host.appendChild(img);return true;}return false;}
+ async function peek(form){
+  var input=form.querySelector("[data-guild-invite-code]"),panel=form.querySelector("[data-guild-preview]"),btn=form.querySelector("[data-guild-peek]");
+  var code=codeOf(input.value),sequence=++previewSequence;panel.hidden=true;form.dataset.confirmedCode="";
+  if(!/^[A-Za-z0-9_-]{32}$/.test(code)){message(form,"Cole um código ou link de convite válido.");return;}
+  input.value=code;btn.disabled=true;message(form,"");
+  try{
+   var result=await jsonFetch("/guildas/preview?c="+encodeURIComponent(code));
+   if(sequence!==previewSequence||code!==codeOf(input.value))return;
+   var g=result.guild;form.querySelector("[data-guild-preview-name]").textContent=g.name;
+   form.querySelector("[data-guild-preview-tag]").textContent=g.tag;
+   var game=typeof g.game==="object"?g.game.name:g.game;
+   form.querySelector("[data-guild-preview-meta]").textContent=(game||"Jogo não definido")+" · "+Number(g.memberCount||0)+(Number(g.memberCount)===1?" membro":" membros");
+   var host=form.querySelector("[data-guild-preview-logo]");if(!appendImage(host,g.logo,"Logo da guilda "+g.name))host.textContent=g.tag||"BH";
+   form.dataset.confirmedCode=code;panel.hidden=false;form.querySelector("[data-guild-confirm]").focus();
+  }catch(error){if(sequence===previewSequence)message(form,error.message);}
+  finally{btn.disabled=false;}
+ }
+ async function refresh(){
+  var response=await fetch(location.pathname+location.search,{credentials:"same-origin",cache:"no-store",headers:{"X-Requested-With":"fetch"}});
+  if(!response.ok||!(response.headers.get("content-type")||"").includes("text/html"))throw new Error("Os dados foram salvos. Atualize a página para vê-los.");
+  var parsed=new DOMParser().parseFromString(await response.text(),"text/html"),fresh=parsed.querySelector("[data-guild-root]"),current=doc.querySelector("[data-guild-root]");
+  if(!fresh||!current)throw new Error("Os dados foram salvos. Atualize a página para vê-los.");
+  closeDialogs();current.replaceWith(doc.importNode(fresh,true));
+  if(parsed.title)doc.title=parsed.title;
+ }
+ async function submit(form){
+  if(form.dataset.busy==="1")return;
+  var mode=form.dataset.guildForm;
+  if(mode==="join"&&form.dataset.confirmedCode!==codeOf(form.elements.invite.value)){await peek(form);return;}
+  var buttons=Array.from(form.querySelectorAll('[type="submit"]')),data=new FormData(form),body;
+  if(form.enctype==="multipart/form-data")body=data;
+  else{body=new URLSearchParams();data.forEach(function(value,key){if(typeof value==="string")body.append(key,value);});}
+  form.dataset.busy="1";buttons.forEach(function(b){b.disabled=true;});message(form,"");
+  try{
+   var result=await jsonFetch(form.action,{method:"POST",headers:{"X-Requested-With":"fetch"},body:body});
+   if(mode==="invite"){
+    var panel=form.closest("dialog").querySelector("[data-guild-invite-output]"),output=panel.querySelector("[data-guild-invite-link]"),link=result.link||result.code;
+    if(!link)throw new Error("O convite foi criado. Abra a configuração para conferir seus convites.");
+    output.value=result.link?new URL(result.link,location.origin).href:link;panel.hidden=false;
+    panel.querySelector("[data-guild-invite-expiry]").textContent=(result.expires_at?"Vence em "+new Date(result.expires_at).toLocaleString("pt-BR")+".":"Este convite não tem prazo de expiração.")+(result.max_uses===1?" Apenas 1 jogador pode usá-lo.":"")+" Copie agora: o código não será exibido novamente.";
+    output.focus();output.select();toast("Convite criado.");
+    // Atualiza só a lista administrativa: o código recém-criado permanece visível.
+    try{
+     var listResponse=await fetch(location.pathname,{credentials:"same-origin",cache:"no-store"});
+     if(listResponse.ok){var freshPage=new DOMParser().parseFromString(await listResponse.text(),"text/html"),freshList=freshPage.querySelector("[data-guild-invite-list]"),oldList=doc.querySelector("[data-guild-invite-list]");if(freshList&&oldList)oldList.replaceWith(doc.importNode(freshList,true));}
+    }catch(_){}
+   }else if(mode==="navigate"||mode==="join"){
+    closeDialogs();toast(mode==="join"?"Você entrou na guilda!":"Salvo ✓");
+    var target=result.redirect||result.url||(result.guild&&"/guilda/"+Number(result.guild.id))||location.pathname;
+    var destination=new URL(target,location.origin);if(destination.origin!==location.origin)throw new Error("Destino inválido.");
+    location.assign(destination.pathname+destination.search);
+   }else{await refresh();toast("Salvo ✓");}
+  }catch(error){message(form,error.message);toast(error.message,"error");}
+  finally{form.dataset.busy="0";buttons.forEach(function(b){b.disabled=false;});}
+ }
+ doc.addEventListener("submit",function(event){var form=event.target;if(!(form instanceof HTMLFormElement)||!form.matches("[data-guild-form]"))return;if(!window.fetch||!window.FormData||!window.URLSearchParams)return;event.preventDefault();submit(form);});
+ doc.addEventListener("click",function(event){
+  var target=event.target;if(!(target instanceof Element))return;
+  var peekButton=target.closest("[data-guild-peek]");if(peekButton){peek(peekButton.closest("form"));return;}
+  var decline=target.closest("[data-guild-decline]");if(decline){var f=decline.closest("form");f.dataset.confirmedCode="";f.querySelector("[data-guild-preview]").hidden=true;f.closest("dialog").close();return;}
+  var photo=target.closest("[data-guild-photo-mode]");
+  if(photo){
+   var owner=photo.closest("dialog"),mode=photo.dataset.guildPhotoMode;
+   owner.querySelectorAll("[data-guild-photo-panel]").forEach(function(p){p.hidden=p.dataset.guildPhotoPanel!==mode;});
+   owner.querySelectorAll("[data-guild-photo-mode]").forEach(function(b){b.setAttribute("aria-pressed",b===photo?"true":"false");});
+   var file=owner.querySelector("[data-guild-photo-input]"),link=owner.querySelector("[data-guild-photo-link]");file.disabled=mode!=="upload";link.disabled=mode!=="link";
+   if(mode==="link")link.focus();return;
+  }
+  var copy=target.closest("[data-guild-copy]");if(copy){copyInvite(copy);}
+ });
+ async function copyInvite(button){var input=button.closest("[data-guild-invite-output]").querySelector("[data-guild-invite-link]");try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(input.value);else{input.focus();input.select();if(!doc.execCommand("copy"))throw new Error("manual");}toast("Convite copiado!");}catch(_){input.focus();input.select();toast("Selecione e copie o convite com Ctrl+C ou pelo menu do celular.");}}
+ doc.addEventListener("input",function(event){
+  var input=event.target;if(!(input instanceof Element))return;
+  if(input.matches("[data-guild-invite-code]")){previewSequence++;var form=input.closest("form");form.dataset.confirmedCode="";form.querySelector("[data-guild-preview]").hidden=true;}
+  if(input.matches("[data-guild-tag-input]")){var tag=doc.querySelector("[data-guild-create-tag]");if(tag)tag.textContent=input.value.toUpperCase().slice(0,6)||"BH";}
+ });
+ doc.addEventListener("change",function(event){
+  var input=event.target;if(!(input instanceof HTMLInputElement)||!input.matches("[data-guild-photo-input]"))return;
+  var file=input.files&&input.files[0],scope=input.dataset.guildPhotoInput,preview=doc.querySelector('[data-guild-photo-preview="'+scope+'"]');
+  if(!file){preview.hidden=true;return;}
+  if(file.size>2*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type)){input.value="";preview.hidden=true;toast("Escolha uma imagem PNG, JPG ou WebP de até 2 MB.","error");return;}
+  var reader=new FileReader();reader.addEventListener("load",function(){if(input.files&&input.files[0]===file){preview.src=reader.result;preview.hidden=false;}});reader.readAsDataURL(file);
+ });
+ // Convites compartilhados já abrem o painel, sem consumir o convite no preview.
+ var initialCode=new URLSearchParams(location.search).get("c"),join=doc.getElementById("guild-join");
+ if(initialCode&&join){var inviteInput=join.querySelector("[data-guild-invite-code]");inviteInput.value=codeOf(initialCode);join.showModal();peek(inviteInput.closest("form"));}
+ var ready=doc.querySelector("[data-guild-invite-output]:not([hidden])");if(ready){var inviteDialog=ready.closest("dialog");if(inviteDialog&&!inviteDialog.open)inviteDialog.showModal();}
+})();

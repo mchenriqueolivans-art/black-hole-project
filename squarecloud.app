@@ -1,0 +1,8 @@
+MAIN=app-start.js
+VERSION=recommended
+MEMORY=768
+DISPLAY_NAME=BLACK HOLE CUP - Aplicativo
+RUNTIME=nodejs
+SUBDOMAIN=blackholecup-bot
+AUTORESTART=true
+ID=8f2e883d4bd0463391fddad4c57170f4

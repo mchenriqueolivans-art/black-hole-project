@@ -22,8 +22,6 @@
     var plain=field.querySelector(".bh-code-plain");
     var message=field.querySelector(".bh-code-message");
     var idleMessage=message?message.textContent:"";
-    var numeric=field.dataset.mode==="numeric";
-    var allowed=numeric?/[0-9]/:ALLOWED;
     if(!cells.length||!plain)return;
     // Com JS: mostra as células e passa o campo simples a ser só o portador do valor.
     field.querySelector(".bh-code-cells").hidden=false;
@@ -43,7 +41,7 @@
       cell.focus();cell.select();
     }
     function fill(text,start){
-      var chars=String(text).toUpperCase().split("").filter(function(ch){return allowed.test(ch);});
+      var chars=String(text).toUpperCase().split("").filter(function(ch){return ALLOWED.test(ch);});
       var index=start;
       chars.forEach(function(ch){if(index<cells.length)cells[index++].value=ch;});
       sync();
@@ -80,9 +78,9 @@
         event.preventDefault();
         var pasted=(event.clipboardData||window.clipboardData).getData("text");
         // Um código inteiro colado em qualquer célula preenche desde o início.
-        var clean=pasted.toUpperCase().replace(numeric?/[^0-9]/g:/[^A-Z0-9]/g,"");
+        var clean=pasted.toUpperCase().replace(/[^A-Z0-9]/g,"");
         // Prefixo fixo "VOID" não entra nas células (elas são só a parte variável).
-        if(!numeric&&clean.length>cells.length&&clean.indexOf("VOID")===0)clean=clean.slice(4);
+        if(clean.length>cells.length&&clean.indexOf("VOID")===0)clean=clean.slice(4);
         fill(clean,clean.length>=cells.length?0:index);
       });
       cell.addEventListener("focus",function(){cell.select();});

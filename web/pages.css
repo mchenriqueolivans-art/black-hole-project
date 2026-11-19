@@ -11,7 +11,7 @@
 /* ---- herói ------------------------------------------------------------- */
 .bh-pg-hero{padding-block:var(--bh-space-8) var(--bh-space-6)}
 .bh-pg-hero--scene{position:relative;isolation:isolate;overflow:hidden;
-  min-height:min(58vh,32rem);display:flex;align-items:flex-end;padding-top:var(--bh-space-9)}
+  min-height:min(50vh,28rem);display:flex;align-items:flex-end;padding-top:var(--bh-space-7)}
 .bh-pg-scene{position:absolute;inset:0;z-index:-2;background:var(--bh-void)}
 .bh-pg-bh{position:absolute;inset:0}
 .bh-pg .bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -85,46 +85,6 @@
 .bh-pg .bh-btn{border-radius:6px}
 .bh-pg-block--danger{border-color:rgba(255,107,107,.25)}
 
-/* ID de guilda: oito dígitos e confirmação visual automática. */
-.bh-invite-demo{position:relative;overflow:hidden;min-height:27rem;container-type:inline-size;
-  transition:border-color .35s ease,background-color .35s ease,box-shadow .35s ease}
-.bh-invite-stage{position:relative;min-height:18rem;padding-top:var(--bh-space-5)}
-.bh-invite-demo .bh-code{gap:var(--bh-space-5);transition:opacity .25s ease,transform .35s ease,visibility .35s step-end}
-.bh-invite-demo .bh-code-cells{justify-content:center;flex-wrap:nowrap;gap:.55rem}
-.bh-invite-demo .bh-code-group{gap:.55rem}
-.bh-invite-demo .bh-code-cell{width:clamp(2.35rem,3.4vw,3.2rem);height:4rem;border-radius:8px;
-  font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums;background:#161616}
-.bh-invite-demo .bh-code-sep{width:.8rem;background:var(--bh-gold);opacity:.5}
-.bh-invite-demo .bh-code-message{text-align:center;min-height:1.5rem;margin:0}
-.bh-invite-demo.is-verifying .bh-code-group:first-of-type{animation:bh-invite-left .9s cubic-bezier(.65,0,.25,1) both}
-.bh-invite-demo.is-verifying .bh-code-group:last-of-type{animation:bh-invite-right .9s cubic-bezier(.65,0,.25,1) both}
-.bh-invite-demo .bh-code[data-state="checking"] .bh-code-cell{animation:bh-invite-spin .9s cubic-bezier(.65,0,.25,1) both;border-color:var(--bh-gold)}
-.bh-invite-demo .bh-code[data-state="checking"] .bh-code-cell:nth-child(even){--invite-spin:-360deg}
-.bh-invite-demo .bh-code[data-state="checking"] .bh-code-cell:nth-child(odd){--invite-spin:360deg}
-@keyframes bh-invite-left{0%,18%{transform:none}62%{transform:translateX(42%) rotate(5deg) scale(.9)}100%{transform:none}}
-@keyframes bh-invite-right{0%,18%{transform:none}62%{transform:translateX(-42%) rotate(-5deg) scale(.9)}100%{transform:none}}
-@keyframes bh-invite-spin{0%,18%{transform:none}62%{transform:translateY(-.7rem) rotate(var(--invite-spin)) scale(.8)}100%{transform:none}}
-.bh-invite-demo.is-confirmed{border-color:rgba(111,214,160,.7);background-color:rgba(111,214,160,.055);
-  box-shadow:inset 0 0 0 1px rgba(111,214,160,.08),0 0 2.5rem rgba(111,214,160,.08)}
-.bh-invite-demo.is-confirmed>h3{color:var(--bh-ok)}
-.bh-invite-demo.is-confirmed .bh-code{opacity:0;visibility:hidden;transform:scale(.94)}
-.bh-invite-demo .bh-code[data-state="ok"] .bh-code-cell:focus{border-color:var(--bh-ok);box-shadow:0 0 0 3px rgba(111,214,160,.16)}
-.bh-invite-success{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  color:var(--bh-ok);text-align:center;animation:bh-invite-success .45s ease both}
-.bh-invite-success[hidden]{display:none}
-.bh-invite-success img{width:4rem;height:4rem;filter:invert(81%) sepia(18%) saturate(934%) hue-rotate(94deg) brightness(93%)}
-@keyframes bh-invite-success{from{opacity:0;transform:translateY(.5rem) scale(.95)}to{opacity:1;transform:none}}
-html.bh-reduce .bh-invite-demo,html.bh-reduce .bh-invite-demo *{animation:none!important;transition:none!important}
-@container(max-width:34rem){
-  .bh-invite-demo .bh-code-cells{flex-wrap:wrap;row-gap:.7rem}
-  .bh-invite-demo .bh-code-sep{flex-basis:100%;width:100%;height:0;background:none}
-  .bh-invite-demo .bh-code-cell{width:2.75rem;height:3.5rem}
-}
-@media(max-width:520px){
-  .bh-invite-demo{min-height:28rem}
-  .bh-invite-stage{min-height:19rem}
-}
-
 /* Convite recém-criado: destaque sóbrio (fio claro), não vidro. */
 .bh-pg-invite{border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-md);
   padding:var(--bh-space-5);background:var(--bh-surface-2)}
@@ -151,3 +111,56 @@ html.bh-reduce .bh-invite-demo,html.bh-reduce .bh-invite-demo *{animation:none!i
 .bh-pg-empty strong{display:block;color:#fff;font-size:1.05rem;font-weight:600;margin-bottom:.3rem}
 .bh-pg-empty a{color:var(--bh-silver);border-bottom:1px solid var(--bh-line-strong);text-decoration:none}
 .bh-pg-empty a:hover{color:#fff}
+
+/* ---- Guildas: diretório por jogo (cards preto e luz) ------------------------- */
+.bh-gd-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--bh-space-4);margin:var(--bh-space-6) 0 var(--bh-space-5)}
+.bh-gd-filters{display:flex;flex-wrap:wrap;gap:.4rem}
+.bh-gd-filters a{padding:.45rem .9rem;border:1px solid var(--bh-line);border-radius:999px;color:var(--bh-silver);text-decoration:none;font-size:.9rem;transition:border-color var(--bh-fast) var(--bh-ease-out),color var(--bh-fast) var(--bh-ease-out)}
+.bh-gd-filters a:hover{border-color:var(--bh-line-strong);color:#fff}
+.bh-gd-filters a[aria-current="page"]{background:#fff;border-color:#fff;color:#000}
+/* "Criar guilda": botão secundário discreto; o painel abre ao clicar. */
+.bh-gd-create{position:relative}
+.bh-gd-create-btn{display:inline-flex;align-items:center;min-height:40px;padding:.5rem 1rem;border:1px solid var(--bh-line-strong);border-radius:6px;color:#fff;font-size:.9rem;cursor:pointer;list-style:none;transition:border-color var(--bh-fast) var(--bh-ease-out),background var(--bh-fast) var(--bh-ease-out)}
+.bh-gd-create-btn::-webkit-details-marker{display:none}
+.bh-gd-create-btn:hover{border-color:var(--bh-silver);background:var(--bh-glass-fill-strong)}
+.bh-gd-create[open] .bh-gd-create-btn{border-color:var(--bh-silver)}
+.bh-gd-create-panel{margin-top:var(--bh-space-4);max-width:40rem;display:grid;gap:var(--bh-space-5)}
+/* Seções por jogo e grid de cards. */
+.bh-gd-section{margin-top:var(--bh-space-7)}
+.bh-gd-grid{display:grid;gap:var(--bh-space-4);margin-top:var(--bh-space-4);grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))}
+.bh-gd-card{position:relative;display:flex;flex-direction:column;gap:.7rem;padding:1.2rem;min-height:210px;border:1px solid var(--bh-line);border-radius:var(--bh-radius-md);background:var(--bh-surface-1);text-decoration:none;color:inherit;transition:border-color var(--bh-fast) var(--bh-ease-out),transform var(--bh-fast) var(--bh-ease-out)}
+.bh-gd-card:hover{border-color:var(--bh-silver);transform:translateY(-2px)}
+.bh-gd-badge{display:grid;place-items:center;width:3.4rem;height:3.4rem;border-radius:12px;font-weight:800;font-size:.78rem;letter-spacing:.06em;color:#fff;background:radial-gradient(circle at 30% 25%,#2a2d36,#050507 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 0 0 1px rgba(154,160,170,.25);overflow:hidden;white-space:nowrap}
+.bh-gd-head{display:flex;flex-direction:column;gap:.2rem;min-width:0}
+.bh-gd-name{font-weight:700;font-size:1.05rem;color:#fff;overflow-wrap:anywhere}
+.bh-gd-tagline{color:var(--bh-steel);font-size:.76rem;letter-spacing:.08em;text-transform:uppercase}
+.bh-gd-desc{color:var(--bh-steel);font-size:.9rem;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bh-gd-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:.5rem;color:var(--bh-silver);font-size:.85rem}
+.bh-gd-go{color:var(--bh-steel);transition:color var(--bh-fast) var(--bh-ease-out)}
+.bh-gd-card:hover .bh-gd-go{color:#fff}
+.bh-gd-empty{margin-top:var(--bh-space-4);padding:1.4rem;border:1px dashed var(--bh-line-strong);border-radius:var(--bh-radius-md);color:var(--bh-steel)}
+.bh-gd-empty strong{display:block;color:#fff;margin-bottom:.3rem}
+.bh-gd-empty a{color:#fff}
+/* Com animação reduzida, nada se move. */
+html.bh-reduce .bh-gd-card,html.bh-reduce .bh-gd-card:hover{transition:none;transform:none}
+html.bh-reduce .bh-gd-filters a,html.bh-reduce .bh-gd-create-btn,html.bh-reduce .bh-gd-go{transition:none}
+@media (max-width:640px){
+  .bh-gd-toolbar{align-items:stretch}
+  .bh-gd-grid{grid-template-columns:1fr}
+}
+
+/* Guildas: subtítulo do herói em 2 linhas, mais compacto. */
+.bh-pg-hero .bh-pg-lead{max-width:36rem}
+
+/* Guildas: marca do buraco negro ao lado do título do herói. */
+.bh-gd-title-row{display:flex;align-items:center;gap:clamp(.7rem,1.6vw,1.1rem)}
+.bh-gd-title-row .bh-pg-title{margin:0}
+.bh-gd-mark{flex:none;width:clamp(2.4rem,3.4vw,3.4rem);height:auto;filter:drop-shadow(0 0 16px rgba(214,178,106,.25))}
+
+/* Título da página de organizações: traço mais largo e apertado. */
+.bh-gd-title-row .bh-pg-title{font-stretch:112%;font-weight:750;letter-spacing:-.01em;text-transform:none;font-size:clamp(1.9rem,1.5rem + 1.6vw,2.6rem);line-height:1.05}
+
+/* Herói de Organizações dentro de um painel de vidro escuro (mesma linguagem do login). */
+.bh-gd-glass{display:inline-block;max-width:100%;padding:clamp(1.2rem,2.4vw,2rem) clamp(1.3rem,3vw,2.4rem);border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.07) 0%,rgba(0,0,0,.45) 100%),rgba(9,10,14,.62);border:1px solid rgba(255,255,255,.1);box-shadow:0 40px 90px -30px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.1);-webkit-backdrop-filter:blur(22px) saturate(1.15);backdrop-filter:blur(22px) saturate(1.15)}
+.bh-gd-glass .bh-pg-lead{max-width:36rem}
+

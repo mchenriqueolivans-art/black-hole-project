@@ -1,0 +1,70 @@
+/* Shared player competition area. All rules are scoped below the existing
+   hero and Ficha Profissional; typography inherits the site's Archivo font. */
+.bh-cp{position:relative;padding-block:var(--bh-space-7);border-top:1px solid var(--bh-line);scroll-margin-top:5rem}
+.bh-cp .profile-columns{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:32px;padding:26px;border:1px solid #aaa0bd38;border-top-color:#bcb6ca52;border-radius:12px;background:linear-gradient(120deg,#ffffff08,transparent 46%),#1110158f;box-shadow:inset 0 1px 0 #ffffff06,0 8px 24px #00000016;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.bh-cp .competitive-profiles,.bh-cp .achievements{min-width:0}
+.bh-cp .competitive-heading h2,.bh-cp .achievements h2{font-size:25px;line-height:1.2;letter-spacing:-.025em;font-weight:750;margin:0;color:#f1eef6}
+.bh-cp .achievements{padding-left:28px;border-left:1px solid #8a7d9a38}
+.bh-cp .game-record{position:relative;border:0;min-width:0;margin:18px 0 0;padding:0}
+.bh-cp .game-tabs{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;border-bottom:1px solid #7e7b8966}
+.bh-cp .game-in{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.bh-cp .game-tab{position:relative;min-height:48px;min-width:0;padding:12px 12px 14px;background:none;font-size:14px;line-height:1.4;font-weight:550;color:#b5aebf;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
+.bh-cp .game-tab:hover{color:#fff}
+.bh-cp .game-panel{display:none;padding-top:20px;scroll-margin-top:7rem}
+.bh-cp #cp-0:checked~.game-tabs .game-tab:nth-of-type(1),.bh-cp #cp-1:checked~.game-tabs .game-tab:nth-of-type(2),.bh-cp #cp-2:checked~.game-tabs .game-tab:nth-of-type(3),.bh-cp #cp-3:checked~.game-tabs .game-tab:nth-of-type(4),.bh-cp #cp-4:checked~.game-tabs .game-tab:nth-of-type(5),.bh-cp #cp-5:checked~.game-tabs .game-tab:nth-of-type(6){font-weight:750;color:#f3f1ff}
+.bh-cp #cp-0:checked~.game-tabs .game-tab:nth-of-type(1):after,.bh-cp #cp-1:checked~.game-tabs .game-tab:nth-of-type(2):after,.bh-cp #cp-2:checked~.game-tabs .game-tab:nth-of-type(3):after,.bh-cp #cp-3:checked~.game-tabs .game-tab:nth-of-type(4):after,.bh-cp #cp-4:checked~.game-tabs .game-tab:nth-of-type(5):after,.bh-cp #cp-5:checked~.game-tabs .game-tab:nth-of-type(6):after{content:"";position:absolute;height:2px;left:0;right:0;bottom:-1px;background:#d8ceef;box-shadow:0 -2px 12px #9f8dff48}
+.bh-cp #cp-0:focus-visible~.game-tabs .game-tab:nth-of-type(1),.bh-cp #cp-1:focus-visible~.game-tabs .game-tab:nth-of-type(2),.bh-cp #cp-2:focus-visible~.game-tabs .game-tab:nth-of-type(3),.bh-cp #cp-3:focus-visible~.game-tabs .game-tab:nth-of-type(4),.bh-cp #cp-4:focus-visible~.game-tabs .game-tab:nth-of-type(5),.bh-cp #cp-5:focus-visible~.game-tabs .game-tab:nth-of-type(6){outline:2px solid #ddd3ef;outline-offset:3px;border-radius:3px}
+.bh-cp #cp-0:checked~.game-panel[data-i="0"],.bh-cp #cp-1:checked~.game-panel[data-i="1"],.bh-cp #cp-2:checked~.game-panel[data-i="2"],.bh-cp #cp-3:checked~.game-panel[data-i="3"],.bh-cp #cp-4:checked~.game-panel[data-i="4"],.bh-cp #cp-5:checked~.game-panel[data-i="5"]{display:block}
+.bh-cp .game-player-card{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;width:100%;max-width:none;padding:10px;border:1px solid #aaa0bd70;border-radius:12px;background:linear-gradient(145deg,#ffffff06,transparent 42%),#1010168f;box-shadow:inset 0 1px 0 #ffffff08;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.bh-cp .game-player-photo-frame{display:grid;place-items:center;min-height:144px;overflow:hidden;border:1px solid #aaa0bd52;border-radius:8px;background:#17141d}
+.bh-cp .game-player-photo{display:block;width:100%;height:144px;object-fit:cover}
+.bh-cp .game-player-placeholder{display:grid;place-items:center;width:54px;height:54px;border:1px dashed #aaa0bd9c;border-radius:50%;color:#bdb2cc;font-size:27px;line-height:1}
+.bh-cp .game-player-content{display:grid;align-content:center;gap:7px;min-width:0;padding:4px 2px}
+.bh-cp .game-player-name{font-size:23px;line-height:1.16;font-weight:760;letter-spacing:-.025em;overflow-wrap:anywhere;color:#f4f0f8}
+.bh-cp .game-player-id{font-size:14px;line-height:1.5;overflow-wrap:anywhere;color:#bdb4c8;margin:0}
+.bh-cp .game-player-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:5px 0 0;padding-top:10px;border-top:1px solid #8a7d9a42}
+.bh-cp .game-player-meta div{min-width:0}.bh-cp .game-player-meta dt{margin:0;color:#9e94ab;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase}.bh-cp .game-player-meta dd{margin:3px 0 0;color:#ece6f1;font-size:14px;font-weight:650;overflow-wrap:anywhere}
+.bh-cp .game-result-chart{margin-top:40px;padding:10px 12px;border:1px solid #8f819f4d;border-radius:10px;background:linear-gradient(110deg,#ffffff08,transparent 52%),#0e0d128f;box-shadow:inset 0 1px 0 #ffffff07}
+.bh-cp .game-result-head,.bh-cp .game-result-legend{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bh-cp .game-result-head{color:#aaa0b5;font-size:11px;line-height:1.4;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.bh-cp .game-result-head strong{color:#f2edf7;font-size:15px;letter-spacing:0}.bh-cp .game-result-head strong span{color:#756b80;margin-inline:3px}
+.bh-cp .game-result-bar{display:block;width:100%;height:8px;margin:8px 0}.bh-cp .result-track{fill:#28242e}.bh-cp .result-wins{fill:#c6b2f2}.bh-cp .result-losses{fill:#7f4058}
+.bh-cp .game-result-legend{font-size:12px;line-height:1.4;color:#aaa0b5}.bh-cp .game-result-legend span{display:inline-flex;align-items:center;gap:5px}.bh-cp .game-result-legend b{color:#eee8f3;font-size:13px}
+.bh-cp .competitive-empty{margin-top:24px;line-height:1.6}
+.bh-cp .competitive-empty strong{display:block;font-size:16px;color:#dfd7e8;font-weight:650}
+.bh-cp .competitive-empty p{font-size:14px;color:#b8adc3;margin:7px 0 0;max-width:36ch}
+.bh-cp .awards-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 10px;margin-top:18px}
+.bh-cp .award{display:flex;flex-direction:column;align-items:center;min-width:0;border:0;padding:0 0 5px}
+.bh-cp .award-image-wrap{height:96px;width:100%;display:flex;align-items:center;justify-content:center;position:relative}
+.bh-cp .award-image{width:86px;height:86px;max-width:100%;object-fit:contain}
+.bh-cp .award.is-locked .award-image{filter:grayscale(1) brightness(.54) contrast(.92);opacity:.8}
+.bh-cp .award.is-unlocked .award-image{filter:brightness(1.03) drop-shadow(0 0 10px #c5c0ff20);opacity:1}
+.bh-cp .award-lock{position:absolute;bottom:8px;left:calc(50% + 24px);display:grid;place-items:center;width:23px;height:23px;border-radius:50%;border:1px solid #776583;background:#17111e}
+.bh-cp .award-lock[hidden]{display:none}
+.bh-cp .pf-ic{display:inline-block;width:16px;height:16px;background:currentColor;mask-repeat:no-repeat;mask-size:contain;mask-position:center;-webkit-mask-repeat:no-repeat;-webkit-mask-size:contain;-webkit-mask-position:center;flex-shrink:0;vertical-align:middle}
+.bh-cp .pf-ic.i-lock{-webkit-mask-image:url('/vendor/phosphor/lock-key.svg');mask-image:url('/vendor/phosphor/lock-key.svg');width:12px;height:12px;color:#ddd3e7}
+.bh-cp .pf-ic.i-shield{-webkit-mask-image:url('/vendor/phosphor/shield-check.svg');mask-image:url('/vendor/phosphor/shield-check.svg')}
+.bh-cp .award-title{font-size:14px;line-height:1.4;font-weight:650;color:#d7cede;max-width:180px;min-height:40px;display:flex;align-items:center;justify-content:center;text-align:center;overflow-wrap:anywhere}
+.bh-cp .award.is-unlocked .award-title{color:#f5effb}
+.bh-cp .award-status{font-size:14px;line-height:1.4;margin-top:8px;padding:3px 8px;border:1px solid #77668570;border-radius:20px;color:#c7bbd3;background:#15101850;text-align:center}
+.bh-cp .award.is-unlocked .award-status{color:#eadfff;border-color:#9c87bb99;background:#b29cfd0b}
+.bh-cp .achievement-note{display:flex;gap:7px;align-items:center;justify-content:center;color:#b8abc4;font-size:14px;line-height:1.5;margin:18px 0 0;text-align:center}
+.bh-player-history{width:100%;min-width:0}
+.bh-player-history .bh-table{font-size:14px}
+.bh-player-history .bh-table-scroll{max-width:100%}
+@media(max-width:1000px) and (min-width:761px){
+  .bh-cp .profile-columns{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:22px;padding:22px}
+  .bh-cp .achievements{padding-left:20px}
+  .bh-cp .game-tab{padding-inline:8px}
+}
+@media(max-width:760px){
+  .bh-cp .profile-columns{grid-template-columns:minmax(0,1fr);gap:28px;padding:22px 18px}
+  .bh-cp .achievements{border-left:0;border-top:1px solid #8a7d9a38;padding:24px 0 0}
+  .bh-cp .competitive-heading h2,.bh-cp .achievements h2{font-size:23px}
+  .bh-cp .game-tab{flex:1;font-size:14px;padding:12px 8px 14px}
+  .bh-cp .game-player-card{width:100%;max-width:none;grid-template-columns:104px minmax(0,1fr)}.bh-cp .game-player-photo-frame,.bh-cp .game-player-photo{height:122px}
+  .bh-cp .awards-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+  .bh-cp .award-title{max-width:160px}
+  .bh-cp .achievement-note{align-items:flex-start;text-align:left}
+}
+@media(prefers-reduced-motion:reduce){.bh-cp *{transition:none!important}}

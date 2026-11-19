@@ -24,7 +24,7 @@ const uid=prefix=>`${prefix}-${++serial}`;
 function navLinks(){
   const viewer=requestContext.current();
   const session=viewer?.session||null;
-  const links=[["Início","/"],["Jogos","/#jogos"],["Guildas","/guildas"],["Loja","/loja"],[session?"Meu perfil":"Minha conta","/minha-conta"]];
+  const links=[["Início","/"],["Jogos","/jogos"],["Guildas","/guildas"],["Loja","/loja"],[session?"Meu perfil":"Minha conta","/minha-conta"]];
   if(session?.isAdmin)links.push(["Painel","/admin"]);
   const items=links.map(([label,url])=>`<a href="${h(url)}">${h(label)}</a>`).join("");
   // Sair é uma ação que muda estado: formulário POST com token, não um link.
@@ -158,19 +158,17 @@ function modal({id,title,body,actions=""}){
  * Campo de código em células. groups define os blocos (ex.: [4,4,4]).
  * Sem JavaScript funciona como um campo de texto comum com o mesmo name.
  */
-function codeInput({name="code",label="Código",hint="",groups=[4,4,4],mode="text"}={}){
+function codeInput({name="code",label="Código",hint="",groups=[4,4,4]}={}){
   const id=uid("codigo");
   const total=groups.reduce((a,b)=>a+b,0);
-  const numeric=mode==="numeric";
-  const unit=numeric?"Dígito":"Caractere";
   let position=0;
   // Cada grupo de 4 fica num bloco que não se quebra; a quebra só acontece ENTRE grupos.
   const cells=groups.map((size,g)=>(g?'<span class="bh-code-sep" aria-hidden="true"></span>':"")+
-    '<span class="bh-code-group">'+Array.from({length:size},()=>{position++;return `<input class="bh-code-cell" id="${id}-${position}" inputmode="${numeric?"numeric":"text"}"${numeric?' pattern="[0-9]*"': ' autocapitalize="characters"'} autocomplete="off" spellcheck="false" aria-label="${unit} ${position} de ${total}">`;}).join("")+'</span>').join("");
-  return `<div class="bh-code" data-bh-code data-state="idle"${numeric?' data-mode="numeric"':""}>
+    '<span class="bh-code-group">'+Array.from({length:size},()=>{position++;return `<input class="bh-code-cell" id="${id}-${position}" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Caractere ${position} de ${total}">`;}).join("")+'</span>').join("");
+  return `<div class="bh-code" data-bh-code data-state="idle">
     <label class="bh-label" for="${id}">${h(label)}</label>
-    <input class="bh-input bh-code-plain" id="${id}" name="${h(name)}" required autocomplete="off"${numeric?' inputmode="numeric" pattern="[0-9]*"':' autocapitalize="characters"'} spellcheck="false" minlength="${total}" maxlength="${numeric?total:total+groups.length-1}">
-    <div class="bh-code-cells" role="group" aria-label="${h(label)}, ${total} ${numeric?"dígitos":"caracteres"}" hidden>${cells}</div>
+    <input class="bh-input bh-code-plain" id="${id}" name="${h(name)}" required autocomplete="off" autocapitalize="characters" spellcheck="false" minlength="${total}" maxlength="${total+groups.length-1}">
+    <div class="bh-code-cells" role="group" aria-label="${h(label)}, ${total} caracteres" hidden>${cells}</div>
     <p class="bh-code-message" aria-live="polite">${h(hint)}</p></div>`;
 }
 

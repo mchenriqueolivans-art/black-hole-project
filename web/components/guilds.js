@@ -1,114 +1,53 @@
 "use strict";
-/*
- * GUILDAS — diretório (/guildas, /admin/preview/guildas) e página da guilda
- * (/guilda/:id). Recriado no visual minimalista (web/pages.css): heróis
- * tipográficos, listas-linha com fios e formulários limpos — sem cartões de
- * vidro. Posta nos mesmos endpoints de account-http.js; nada do backend muda.
- */
+// Renderização no servidor. Vidro e comportamento ficam nos assets próprios de guildas.
 const c=require("./index");
 const {GAMES,findGame}=require("../../src/games");
 const community=require("../../src/community");
 const {html:h}=require("../../src/security");
-const {assetUrl}=require("../../src/static-assets");
-
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
+const guildId=id=>`<input type="hidden" name="guild_id" value="${Number(id)}"><input type="hidden" name="id" value="${Number(id)}">`;
 const avatar=u=>community.avatarUrl({discord_id:u.discord_id,avatar_hash:u.avatar_hash});
-const opt=(g,sel)=>`<option value="${h(g.id)}"${sel===g.id?" selected":""}>${h(g.name)}</option>`;
-
-function sectionHead(title,n){
-  return `<div class="bh-pg-section-head"><h2>${h(title)}</h2>${n!=null?`<span class="bh-pg-count">${String(n).padStart(2,"0")}</span>`:""}</div>`;
+const options=selected=>GAMES.map(g=>`<option value="${h(g.id)}"${selected===g.id?" selected":""}>${h(g.name)}</option>`).join("");
+const button=(label,{variant="",type="button",open="",extra=""}={})=>`<button type="${type}" class="bh-gu-btn${variant?` bh-gu-btn--${variant}`:""}"${open?` data-bh-open="${h(open)}"`:""}${extra}>${h(label)}</button>`;
+const message=()=>'<p class="bh-gu-message" data-guild-message role="status" aria-live="polite" hidden></p>';
+function date(value){const text=String(value||"").replace(" ","T"),d=new Date(text+(/Z$|[+-]\d\d:\d\d$/.test(text)?"":"Z"));return Number.isNaN(d.getTime())?"Não informada":d.toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"});}
+function logo(g,large=false){const src=community.guildLogo(g);return `<span class="bh-gu-logo${large?" bh-gu-logo--large":""}">${src?`<img src="${h(src)}" alt="Logo da guilda ${h(g.name)}" loading="${large?"eager":"lazy"}" referrerpolicy="no-referrer">`:`<span aria-hidden="true">${h(g.tag||"BH")}</span>`}</span>`;}
+const heading=(title,count)=>`<div class="bh-gu-section-head"><h2>${h(title)}</h2>${count!=null?`<span class="bh-gu-count">${Number(count)}</span>`:""}</div>`;
+function modal(id,title,body,wide=false){return `<dialog class="bh-modal bh-gu-dialog${wide?" bh-gu-dialog--wide":""}" id="${h(id)}" aria-labelledby="${h(id)}-title"><div class="bh-gu-window"><div class="bh-gu-modal-head"><h2 id="${h(id)}-title">${h(title)}</h2><button type="button" class="bh-gu-close" data-bh-close aria-label="Fechar painel">×</button></div>${body}</div></dialog>`;}
+function guildCard(g){const n=Number(g.member_count)||0;return `<a class="bh-gu-card bh-gu-glass" href="/guilda/${Number(g.id)}">${logo(g)}<div class="bh-gu-card-title"><h3>${h(g.name)}</h3><span class="bh-gu-tag">${h(g.tag)}</span></div><p class="bh-gu-muted">${h(findGame(g.game_id,{includeLegacy:true})?.name||"Jogo não definido")}</p><p class="bh-gu-card-description">${h(g.description||"Uma nova história começa com a sua equipe.")}</p><div class="bh-gu-card-foot"><span>${n} ${n===1?"membro":"membros"}</span><span>Conhecer guilda ↗</span></div></a>`;}
+function photoDialog(scope,session,g=null){
+ const formId=g?"guild-identity-form":"guild-create-form";
+ const upload=`<div data-guild-photo-panel="upload"><p class="bh-gu-muted">PNG, JPG ou WebP. Até 2 MB.</p>${g?`<form class="bh-gu-stack" method="post" action="/guildas/logo" enctype="multipart/form-data" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}`:""}<label class="bh-gu-field"><span>Enviar arquivo</span><input type="file" class="bh-gu-input" name="logo" accept="image/png,image/jpeg,image/webp"${g?" required":` form="${formId}"`} data-guild-photo-input="${scope}"></label><img class="bh-gu-photo-preview" data-guild-photo-preview="${scope}" alt="Prévia da foto escolhida" hidden>${g?`${message()}${button("Salvar foto",{variant:"primary",type:"submit"})}</form>`:'<p class="bh-gu-note">A foto será enviada quando você criar a guilda.</p>'}</div>`;
+ const link=`<div data-guild-photo-panel="link" hidden><label class="bh-gu-field"><span>Colar link HTTPS</span><input class="bh-gu-input" type="url" name="logo_url" form="${formId}" maxlength="2048" placeholder="https://…" value="${h(g?.logo_url?.startsWith("https://")?g.logo_url:"")}" data-guild-photo-link="${scope}" disabled></label><p class="bh-gu-note">${g?"O link será salvo ao salvar a identidade da guilda.":"O link será salvo ao criar a guilda."}</p></div>`;
+ const remove=g?`<label class="bh-gu-check"><input type="checkbox" name="remove_logo" form="${formId}" value="1"><span>Remover foto atual ao salvar a identidade</span></label>`:"";
+ return modal(`guild-photo-${scope}`,"Escolher foto da guilda",`<p class="bh-gu-muted">Como você deseja adicionar a foto?</p><div class="bh-gu-actions bh-gu-photo-options">${button("Enviar arquivo",{extra:' data-guild-photo-mode="upload" aria-pressed="true"'})}${button("Colar link HTTPS",{extra:' data-guild-photo-mode="link" aria-pressed="false"'})}</div>${upload}${link}${remove}<div class="bh-gu-actions">${button("Concluir escolha",{extra:" data-bh-close"})}</div>`);
 }
-function empty(title,text,link){
-  return `<div class="bh-pg-empty"><strong>${h(title)}</strong><p>${h(text)}${link?` <a href="${h(link[1])}">${h(link[0])}</a>`:""}</p></div>`;
-}
-
+function createDialog(session,game){return modal("guild-create","Criar sua guilda",`<p class="bh-gu-muted">Reúna sua equipe. Sua conta será a líder da guilda.</p><form id="guild-create-form" class="bh-gu-stack" method="post" action="/guildas/criar" enctype="multipart/form-data" data-guild-form="navigate">${csrf(session)}<div class="bh-gu-photo-select"><span class="bh-gu-logo"><span data-guild-create-tag>BH</span></span>${button("Escolher foto / logo",{open:"guild-photo-create"})}</div><label class="bh-gu-field"><span>Nome da guilda</span><input class="bh-gu-input" name="name" required minlength="3" maxlength="48" placeholder="O nome da sua organização"></label><div class="bh-gu-two"><label class="bh-gu-field"><span>TAG</span><input class="bh-gu-input" name="tag" required minlength="2" maxlength="6" pattern="[A-Za-z0-9]{2,6}" placeholder="BHL" data-guild-tag-input></label><label class="bh-gu-field"><span>Jogo</span><select class="bh-gu-input" name="game" required><option value="" disabled${game?"":" selected"}>Escolha um jogo</option>${options(game)}</select></label></div><label class="bh-gu-field"><span>Descrição</span><textarea class="bh-gu-input" name="description" rows="3" maxlength="300" placeholder="O que faz a sua equipe ser única?"></textarea></label>${message()}<div class="bh-gu-actions">${button("Cancelar",{extra:" data-bh-close"})}${button("Criar guilda",{variant:"primary",type:"submit"})}</div></form>`);}
+function joinDialog(session){return modal("guild-join","Entrar com convite",`<p class="bh-gu-muted">Cole o código ou o link recebido do líder. Confira a guilda antes de entrar.</p><form class="bh-gu-stack" method="post" action="/guildas/entrar" data-guild-form="join">${csrf(session)}<label class="bh-gu-field"><span>Código ou link do convite</span><input class="bh-gu-input" name="invite" required maxlength="2048" autocomplete="off" placeholder="Cole seu convite aqui" data-guild-invite-code></label>${button("Ver guilda",{variant:"primary",extra:" data-guild-peek"})}${message()}<section class="bh-gu-invite-preview bh-gu-glass" data-guild-preview hidden aria-live="polite"><div class="bh-gu-preview-identity"><span class="bh-gu-logo" data-guild-preview-logo></span><div><h3 data-guild-preview-name></h3><span class="bh-gu-tag" data-guild-preview-tag></span><p class="bh-gu-muted" data-guild-preview-meta></p></div></div><p class="bh-gu-confirm-question">Deseja confirmar a entrada na guilda?</p><div class="bh-gu-actions">${button("Sim",{variant:"success",type:"submit",extra:" data-guild-confirm"})}${button("Não",{variant:"danger",extra:" data-guild-decline"})}</div></section><noscript>${button("Confirmar entrada com este convite",{type:"submit"})}</noscript></form>`);}
 function guildDirectory(session,selectedGame="",{preview=false}={}){
-  const game=findGame(selectedGame)?selectedGame:"";
-
-  const createBlock=`<div class="bh-pg-block"><h3>Criar guilda</h3>
-    <p>Sua conta Discord será a líder. Até 3 guildas por líder.</p>
-    <form class="bh-stack" method="post" action="/guildas/criar">${csrf(session)}
-      <div class="bh-field"><label for="g-name">Nome</label><input class="bh-input" id="g-name" name="name" required minlength="3" maxlength="48" placeholder="Ex.: Black Hole"></div>
-      <div class="bh-row"><div class="bh-field"><label for="g-tag">TAG</label><input class="bh-input" id="g-tag" name="tag" required minlength="2" maxlength="6" placeholder="BHL"></div>
-      <div class="bh-field"><label for="g-game">Jogo</label><select class="bh-input" id="g-game" name="game" required><option value="" disabled${game?"":" selected"}>Escolha</option>${GAMES.map(x=>opt(x,game)).join("")}</select></div></div>
-      <div class="bh-field"><label for="g-desc">Descrição</label><textarea class="bh-input" id="g-desc" name="description" rows="3" maxlength="300" placeholder="Apresente seu clã"></textarea></div>
-      ${c.button({label:"Criar minha guilda",type:"submit"})}</form></div>`;
-  const joinBlock=`<div class="bh-pg-block bh-invite-demo" data-guild-invite-demo>
-    <h3 data-invite-title>Entrar com convite</h3>
-    <p data-invite-description>Digite o ID de 8 dígitos enviado pelo líder.</p>
-    <div class="bh-invite-stage">
-      ${c.codeInput({name:"invite",label:"ID da guilda",hint:"Digite os 8 números. A verificação começa automaticamente.",groups:[4,4],mode:"numeric"})}
-      <div class="bh-invite-success" data-invite-success role="status" aria-live="polite" hidden>
-        <img src="${assetUrl("vendor/phosphor/shield-check.svg")}" alt="" aria-hidden="true">
-        <span class="bh-visually-hidden">Entrada confirmada. O ID da guilda foi reconhecido.</span>
-      </div>
-    </div>
-  </div>`;
-  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Guildas — ainda não publicada</div>':""}
-  <div class="bh-pg">
-    <div class="bh-wrap bh-pg-body">
-      <section class="bh-pg-section">${sectionHead("Criar ou entrar")}
-        <div class="bh-pg-forms">${createBlock}${joinBlock}</div></section>
-    </div>
-  </div>`;
-  return c.page({title:"Guildas",body,styles:["pages.css"],scripts:["ui/code-input.js","ui/guild-invite-demo.js"]});
+ const game=findGame(selectedGame)?.id||"",mine=community.guildsFor(session.userId),grouped=community.guildsGroupedByGame({includeLegacy:false});
+ const filters=`<nav class="bh-gu-filters" aria-label="Filtrar guildas por jogo"><a href="/guildas"${!game?' aria-current="page"':""}>Todos os jogos</a>${GAMES.map(g=>`<a href="/guildas?game=${h(g.id)}"${game===g.id?' aria-current="page"':""}>${h(g.name)}</a>`).join("")}</nav>`;
+ const section=(title,list,id="")=>`<section class="bh-gu-section"${id?` id="${h(id)}"`:""}>${heading(title,list.length)}${list.length?`<div class="bh-gu-grid">${list.map(guildCard).join("")}</div>`:`<div class="bh-gu-empty bh-gu-glass"><span class="bh-gu-empty-orbit" aria-hidden="true">✧</span><h3>A próxima equipe pode ser a sua</h3><p>Ainda não há guildas em ${h(title)}. Reúna seus jogadores e comece sua história.</p>${button("Criar a primeira guilda",{open:"guild-create"})}</div>`}</section>`;
+ const body=`<div class="bh-guilds" data-guild-root data-guild-page="directory"><div class="bh-gu-scene" aria-hidden="true"><div class="bh-gu-bh" data-blackhole data-bh-mode="home" data-bh-dock></div></div><div class="bh-gu-scrim" aria-hidden="true"></div>${preview?'<p class="bh-gu-preview-flag">Pré-visualização local de guildas</p>':""}<div class="bh-gu-wrap"><section class="bh-gu-directory-hero bh-gu-glass"><span class="bh-gu-eyebrow">BLACK HOLE ESPORTS · CONEXÕES QUE COMPETEM</span><h1>Sua equipe.<br><span>Seu universo.</span></h1><p>Encontre sua guilda, reúna seus jogadores e construa uma história dentro e fora da arena.</p><div class="bh-gu-actions">${button("Entrar com convite",{open:"guild-join"})}${button("Criar guilda",{variant:"primary",open:"guild-create"})}</div></section><div class="bh-gu-directory-bar"><h2>Organizações</h2>${filters}</div>${mine.length?section("Minhas guildas",mine):""}${(game?[findGame(game)]:GAMES).map(g=>section(g.name,grouped[g.id]||[],"jogo-"+g.id)).join("")}</div>${createDialog(session,game)}${joinDialog(session)}${photoDialog("create",session)}</div>`;
+ return c.page({title:"Guildas",description:"Encontre sua equipe no universo BLACK HOLE Esports.",body,styles:["guildas.css"],modules:["motion/blackhole.js"],scripts:["ui/guildas.js"]});
 }
-
+function memberCard(u){return `<article class="bh-gu-member bh-gu-glass"><img class="bh-gu-avatar" src="${h(avatar(u))}" alt="Foto de ${h(u.display_name)}" loading="lazy" referrerpolicy="no-referrer"><div class="bh-gu-member-info"><a href="/perfil/${h(u.discord_id)}">${h(u.display_name)}</a><span class="bh-gu-muted">@${h(u.username)}</span><span class="bh-gu-role${u.role==="owner"?" bh-gu-role--owner":""}">${h(u.custom_role||(u.role==="owner"?"Líder":Number(u.is_staff)===1?"Staff":"Integrante"))}</span></div>${u.role==="owner"?'<span class="bh-gu-crown" aria-label="Líder da guilda">♛</span>':""}</article>`;}
+function inviteList(g,session){const list=community.listInvites(g.id,session.userId);return `<div class="bh-gu-stack" data-guild-invite-list>${list.length?list.map(i=>`<div class="bh-gu-invite-row"><div><strong>Convite #${Number(i.id)}</strong><p class="bh-gu-note">${i.revoked?"Revogado":i.expires_at?"Vence em "+date(i.expires_at):"Sem expiração"} · ${i.max_uses===1?"Uso único":Number(i.uses||0)+" usos"}</p></div>${!i.revoked?`<form method="post" action="/guildas/convite/revogar" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}<input type="hidden" name="invite_id" value="${Number(i.id)}">${button("Revogar",{variant:"danger",type:"submit"})}${message()}</form>`:""}</div>`).join(""):'<p class="bh-gu-muted">Nenhum convite criado.</p>'}</div>`;}
+function inviteDialog(g,session,invite){return modal("guild-invite","Convidar Membro",`<p class="bh-gu-muted">Gere um convite e compartilhe apenas com quem você deseja na equipe. Até 5 convites ativos.</p><form class="bh-gu-stack" method="post" action="/guildas/convite/criar" data-guild-form="invite">${csrf(session)}${guildId(g.id)}<label class="bh-gu-field"><span>Validade do link</span><select class="bh-gu-input" name="expires_in"><option value="5m">5 minutos</option><option value="10m">10 minutos</option><option value="30m" selected>30 minutos</option><option value="1h">1 hora</option><option value="24h">24 horas</option><option value="">Link indeterminado</option></select></label><label class="bh-gu-check"><input type="checkbox" name="single_use" value="1"><span>Uso único — só 1 jogador pode entrar</span></label><p class="bh-gu-note">Depois do prazo, o link deixa de funcionar. Um convite de uso único vence assim que um jogador entra.</p>${message()}${button("Gerar convite",{type:"submit",variant:"primary"})}</form><section class="bh-gu-invite-output bh-gu-glass" data-guild-invite-output${invite?"":" hidden"}><h3>Convite pronto — copie agora</h3><p class="bh-gu-note" data-guild-invite-expiry>O código é exibido apenas agora. Copie antes de fechar.</p><label class="bh-gu-field"><span>Link / código do convite</span><input class="bh-gu-input" readonly value="${h(invite||"")}" data-guild-invite-link></label>${button("Copiar convite",{extra:" data-guild-copy"})}</section>`);}
+function configDialog(g,session,members){
+ const identity=`<section class="bh-gu-config-section"><h3>Identidade da guilda</h3><form id="guild-identity-form" class="bh-gu-stack" method="post" action="/guildas/editar" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}<div class="bh-gu-photo-select">${logo(g)}${button("Alterar foto / logo",{open:"guild-photo-edit"})}</div><label class="bh-gu-field"><span>Nome</span><input class="bh-gu-input" name="name" required minlength="3" maxlength="48" value="${h(g.name)}"></label><div class="bh-gu-two"><label class="bh-gu-field"><span>TAG</span><input class="bh-gu-input" name="tag" required minlength="2" maxlength="6" pattern="[A-Za-z0-9]{2,6}" value="${h(g.tag)}"></label><label class="bh-gu-field"><span>Jogo</span><select class="bh-gu-input" name="game" required>${g.game_id==="legacy"?'<option value="legacy" selected>Jogo não definido</option>':""}${options(g.game_id)}</select></label></div><label class="bh-gu-field"><span>Descrição</span><textarea class="bh-gu-input" name="description" rows="3" maxlength="300">${h(g.description||"")}</textarea></label>${message()}${button("Salvar identidade",{variant:"primary",type:"submit"})}</form></section>`;
+ const roleForms=members.map(u=>`<article class="bh-gu-management-member"><div class="bh-gu-management-name"><img class="bh-gu-avatar" src="${h(avatar(u))}" alt="" loading="lazy" referrerpolicy="no-referrer"><strong>${h(u.display_name)}${u.role==="owner"?" · Líder":""}</strong></div><form class="bh-gu-stack" method="post" action="/guildas/membro/cargo" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}<input type="hidden" name="target_id" value="${h(u.discord_id)}"><label class="bh-gu-field"><span>Cargo de ${h(u.display_name)}</span><input class="bh-gu-input" name="custom_role" maxlength="24" value="${h(u.custom_role||"")}" placeholder="Ex.: Capitão, Treinador, Duelista"></label>${u.role!=="owner"?`<label class="bh-gu-check"><input type="checkbox" name="is_staff" value="1"${Number(u.is_staff)===1?" checked":""}><span>Mostrar na Liderança / Staff</span></label>`:'<p class="bh-gu-note">O líder sempre aparece na liderança.</p>'}${message()}${button("Salvar cargo",{type:"submit"})}</form>${u.role!=="owner"?`<form method="post" action="/guildas/remover" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}<input type="hidden" name="user" value="${h(u.discord_id)}">${button("Remover integrante",{variant:"danger",type:"submit"})}${message()}</form>`:""}</article>`).join("");
+ const management=`<section class="bh-gu-config-section"><h3>Integrantes e cargos</h3><p class="bh-gu-note">Os cargos e a marcação de staff são visuais. Apenas o líder gerencia a guilda.</p><div class="bh-gu-management-list">${roleForms}</div></section>`;
+ const invites=`<section class="bh-gu-config-section"><div class="bh-gu-section-head"><h3>Convites</h3>${button("Criar convite",{open:"guild-invite"})}</div><p class="bh-gu-note">O link de cada convite é exibido apenas ao criá-lo. Você pode revogar um convite a qualquer momento.</p>${inviteList(g,session)}</section>`;
+ const danger=`<section class="bh-gu-config-section bh-gu-danger-zone"><h3>Zona de perigo</h3><p>Encerrar a guilda é definitivo. Remova os outros integrantes e confirme a TAG para continuar.</p><form class="bh-gu-stack" method="post" action="/guildas/excluir" data-guild-form="navigate">${csrf(session)}${guildId(g.id)}<label class="bh-gu-field"><span>Digite a TAG ${h(g.tag)} para confirmar</span><input class="bh-gu-input" name="confirm_tag" required maxlength="6" autocomplete="off"></label>${message()}${button("Encerrar guilda",{variant:"danger",type:"submit"})}</form></section>`;
+ return modal("guild-config","Configurar guilda",`<nav class="bh-gu-config-nav" aria-label="Seções de configuração"><a href="#guild-config-identity">Identidade</a><a href="#guild-config-members">Integrantes</a><a href="#guild-config-invites">Convites</a></nav><div id="guild-config-identity">${identity}</div><div id="guild-config-members">${management}</div><div id="guild-config-invites">${invites}</div>${danger}`,true);
+}
+function historySection(g){const list=community.guildChampionships(g.id);return `<section class="bh-gu-section">${heading("Histórico de campeonatos",list.length)}${list.length?`<div class="bh-gu-history">${list.map(t=>`<a class="bh-gu-history-row bh-gu-glass" href="/torneio/${Number(t.id)}">${t.banner_url?`<img src="${h(t.banner_url)}" alt="Banner de ${h(t.title)}" loading="lazy" referrerpolicy="no-referrer">`:'<span class="bh-gu-history-placeholder" aria-hidden="true">✧</span>'}<div><h3>${h(t.title)}</h3><p class="bh-gu-note">${date(t.starts_at)}${t.placement?` · ${Number(t.placement)}º lugar`:""}</p></div><span class="bh-gu-result bh-gu-result--${["campeao","derrota"].includes(t.result)?t.result:"pendente"}">${t.result==="campeao"?"Campeão":t.result==="derrota"?"Derrota":"Em andamento"}</span></a>`).join("")}</div>`:'<div class="bh-gu-empty bh-gu-glass"><h3>A história ainda está sendo escrita</h3><p>Os campeonatos disputados pela guilda aparecerão aqui.</p></div>'}</section>`;}
 function guildPage(g,session,{preview=false,invite=null}={}){
-  const members=community.guildMembers(g.id);
-  const role=session?community.member(g.id,session.userId):null;
-  const owner=session&&session.userId===g.owner_discord_id;
-  const game=findGame(g.game_id,{includeLegacy:true});
-
-  const memberRows=members.map(u=>`<div class="bh-pg-member">
-    <img class="bh-pg-member-avatar" loading="lazy" referrerpolicy="no-referrer" alt="Foto de ${h(u.display_name)}" src="${h(avatar(u))}">
-    <span class="bh-pg-member-body"><a href="/perfil/${h(u.discord_id)}">${h(u.display_name)}</a>
-      <span class="bh-pg-member-role">@${h(u.username)} · ${u.role==="owner"?"Líder":"Integrante"}</span></span>
-    ${owner&&u.role!=="owner"?`<form method="post" action="/guildas/remover">${csrf(session)}<input type="hidden" name="id" value="${Number(g.id)}"><input type="hidden" name="user" value="${h(u.discord_id)}">${c.button({label:"Remover",variant:"ghost",type:"submit"})}</form>`:""}</div>`).join("");
-
-  const invitePanel=invite?`<section class="bh-pg-section"><div class="bh-pg-invite"><h3>Convite criado — copie agora</h3>
-    <p>Este código aparece só nesta tela. Compartilhe apenas com quem você quer convidar.</p>
-    <input class="bh-input" aria-label="Código privado de convite" readonly value="${h(invite)}"></div></section>`:"";
-
-  const ownerPanel=owner?`<section class="bh-pg-section">${sectionHead("Gerenciar guilda")}
-    <div class="bh-pg-forms">
-      <div class="bh-pg-block"><h3>Convite</h3><p>Gerar um novo convite revoga o anterior.</p>
-        <form method="post" action="/guildas/convite">${csrf(session)}<input type="hidden" name="id" value="${Number(g.id)}">${c.button({label:"Gerar novo convite",type:"submit"})}</form></div>
-      <div class="bh-pg-block"><h3>Editar identidade</h3>
-        <form class="bh-stack" method="post" action="/guildas/editar">${csrf(session)}<input type="hidden" name="id" value="${Number(g.id)}">
-          <div class="bh-field"><label for="ge-name">Nome</label><input class="bh-input" id="ge-name" name="name" maxlength="48" required value="${h(g.name)}"></div>
-          <div class="bh-row"><div class="bh-field"><label for="ge-tag">TAG</label><input class="bh-input" id="ge-tag" name="tag" maxlength="6" required value="${h(g.tag)}"></div>
-          <div class="bh-field"><label for="ge-game">Jogo</label><select class="bh-input" id="ge-game" name="game" required>${GAMES.map(x=>opt(x,g.game_id)).join("")}</select></div></div>
-          <div class="bh-field"><label for="ge-desc">Descrição</label><textarea class="bh-input" id="ge-desc" name="description" rows="2" maxlength="300">${h(g.description||"")}</textarea></div>
-          ${c.button({label:"Salvar",type:"submit"})}</form></div>
-      <div class="bh-pg-block bh-pg-block--danger"><h3>Encerrar guilda</h3><p>Remova os outros integrantes antes. Digite a TAG para confirmar.</p>
-        <form class="bh-stack" method="post" action="/guildas/excluir">${csrf(session)}<input type="hidden" name="id" value="${Number(g.id)}">
-          <div class="bh-field"><label for="gx-tag">Confirme a TAG ${h(g.tag)}</label><input class="bh-input" id="gx-tag" name="confirm_tag" maxlength="6" required autocomplete="off"></div>
-          ${c.button({label:"Excluir definitivamente",variant:"danger",type:"submit"})}</form></div>
-    </div></section>`:"";
-  const leave=role&&!owner?`<section class="bh-pg-section">
-    <form method="post" action="/guildas/sair">${csrf(session)}<input type="hidden" name="id" value="${Number(g.id)}">${c.button({label:"Sair da guilda",variant:"ghost",type:"submit"})}</form></section>`:"";
-  const joinHint=!role?`<section class="bh-pg-section">${empty("Quer entrar?","Peça ao líder o código de convite e entre pela página de guildas.",["Ir para guildas","/guildas"])}</section>`:"";
-
-  const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da guilda — ainda não publicada</div>':""}
-  <div class="bh-pg">
-    <section class="bh-pg-hero bh-pg-hero--scene">
-      <div class="bh-pg-scene" aria-hidden="true"><div class="bh-pg-bh" data-blackhole data-bh-mode="dashboard"></div></div>
-      <div class="bh-pg-scrim" aria-hidden="true"></div>
-      <div class="bh-wrap" data-reveal="fade">
-        <p class="bh-pg-crumb"><a href="/guildas">Guildas</a><span aria-hidden="true">/</span>${h(game?.name||"Jogo")}</p>
-        <div class="bh-pg-badge"><span class="bh-pg-tag">${h(g.tag)}</span></div>
-        <h1 class="bh-pg-title">${h(g.name)}</h1>
-        ${g.description?`<p class="bh-pg-lead">${h(g.description)}</p>`:""}
-        <p class="bh-pg-meta">${h(game?.name||"Jogo")} · Líder ${h(g.owner_name)} · ${members.length} ${members.length===1?"membro":"membros"}</p>
-      </div>
-    </section>
-    <div class="bh-wrap bh-pg-body">
-      ${invitePanel}
-      <section class="bh-pg-section">${sectionHead("Integrantes",members.length)}<div>${memberRows}</div></section>
-      ${ownerPanel}${leave}${joinHint}
-    </div>
-  </div>`;
-  return c.page({title:g.name,body,styles:["pages.css"],modules:["motion/blackhole.js"]});
+ const members=community.guildMembers(g.id),role=session?community.member(g.id,session.userId):null,owner=Boolean(session&&session.userId===g.owner_discord_id),game=findGame(g.game_id,{includeLegacy:true});
+ const staff=members.filter(u=>u.role==="owner"||Number(u.is_staff)===1),players=members.filter(u=>u.role!=="owner"&&Number(u.is_staff)!==1);
+ const group=(title,list,kind)=>`<section class="bh-gu-section">${heading(title,list.length)}<div class="bh-gu-members" data-guild-members="${kind}">${list.length?list.map(memberCard).join(""):'<p class="bh-gu-muted">Os próximos integrantes aparecerão aqui.</p>'}</div></section>`;
+ const body=`<div class="bh-guilds" data-guild-root data-guild-page="guild"><div class="bh-gu-scene" aria-hidden="true"><div class="bh-gu-bh" data-blackhole data-bh-mode="dashboard" data-bh-dock></div></div><div class="bh-gu-scrim" aria-hidden="true"></div>${preview?'<p class="bh-gu-preview-flag">Pré-visualização local da guilda</p>':""}<div class="bh-gu-wrap"><nav class="bh-gu-crumb" aria-label="Navegação"><a href="/guildas">Guildas</a><span aria-hidden="true">/</span><span>${h(game?.name||"Jogo não definido")}</span></nav><section class="bh-gu-identity bh-gu-glass">${logo(g,true)}<div class="bh-gu-identity-text"><span class="bh-gu-eyebrow">UMA EQUIPE. UM PROPÓSITO.</span><h1>${h(g.name)}</h1><span class="bh-gu-tag">${h(g.tag)}</span><p>${h(g.description||"Construindo nossa história, uma partida de cada vez.")}</p></div>${owner?`<div class="bh-gu-owner-actions">${button("⚙ Configurar",{open:"guild-config"})}${button("Convidar Membro",{variant:"primary",open:"guild-invite"})}</div>`:""}</section><section class="bh-gu-info bh-gu-glass" aria-labelledby="guild-info-title"><h2 id="guild-info-title">Informações da guilda</h2><dl><div><dt>Jogo</dt><dd>${h(game?.name||"Jogo não definido")}</dd></div><div><dt>Líder</dt><dd><a href="/perfil/${h(g.owner_discord_id)}">${h(g.owner_name||"Líder")}</a></dd></div><div><dt>Integrantes</dt><dd>${members.length} / 100</dd></div><div><dt>Criada em</dt><dd>${date(g.created_at)}</dd></div></dl></section>${group("Liderança / Staff",staff,"staff")}${group("Membros",players,"members")}${historySection(g)}${role&&!owner?`<section class="bh-gu-section bh-gu-leave"><form method="post" action="/guildas/sair" data-guild-form="navigate">${csrf(session)}${guildId(g.id)}${button("Sair da guilda",{variant:"danger",type:"submit"})}${message()}</form></section>`:""}${!role?'<section class="bh-gu-empty"><h3>Sua próxima equipe está aqui?</h3><p>Peça um convite ao líder para fazer parte desta guilda.</p><a class="bh-gu-btn" href="/guildas">Entrar com convite</a></section>':""}</div>${owner?`${configDialog(g,session,members)}${inviteDialog(g,session,invite)}${photoDialog("edit",session,g)}`:""}</div>`;
+ return c.page({title:g.name,body,styles:["guildas.css"],modules:["motion/blackhole.js"],scripts:["ui/guildas.js"]});
 }
 module.exports={guildDirectory,guildPage};

@@ -10,6 +10,9 @@
   var reduced=false;
   try{reduced=localStorage.getItem("bh-reduce")==="1";}catch(e){}
   if(reduced)root.classList.add("bh-reduce");
+  // Variante em vídeo: com animação reduzida, o vídeo não toca nem carrega a reprodução.
+  var video=document.querySelector(".bh-auth-video");
+  if(video&&reduced){video.removeAttribute("autoplay");video.pause();}
   var btn=document.querySelector("[data-bh-motion-toggle]");
   if(!btn)return;
   btn.setAttribute("aria-pressed",reduced?"true":"false");

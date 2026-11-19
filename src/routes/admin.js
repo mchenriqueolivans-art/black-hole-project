@@ -61,7 +61,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       try{
         const price=String(form.get("price")||"").replace(",",".");
         if(!/^\d+(?:\.\d{1,2})?$/.test(price)) throw new Error("Preço inválido.");
-        licensing.createProduct({slug:form.get("slug"),name:form.get("name"),description:form.get("description")||"",priceCents:Math.round(Number(price)*100)});
+        licensing.createProduct({slug:form.get("slug"),name:form.get("name"),description:form.get("description")||"",priceCents:Math.round(Number(price)*100),category:form.get("category")||"otimizador"});
         return redirect(res,"/admin/loja");
       }catch(error){return errorPage(res,400,error.message);}
     }
