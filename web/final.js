@@ -36,7 +36,7 @@ function resultPage(report,{preview=false}={}) {
   const mvp=report.topPlayer;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#080710"><meta name="description" content="Resultado de ${h(t.title)} · BLACK HOLE CUP">
-    <title>${h(title)} · BLACK HOLE</title><link rel="stylesheet" href="${assetUrl("final.css")}"></head>
+    <title>BLACK HOLE</title><link rel="icon" type="image/png" sizes="64x64" href="${assetUrl("images/icone-blackhole-64.png")}"><link rel="icon" type="image/png" sizes="192x192" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="apple-touch-icon" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="stylesheet" href="${assetUrl("final.css")}"></head>
     <body class="bh-final-body"><main class="bh-canvas"><div class="bh-stars" aria-hidden="true"></div>
     <div class="bh-celestial" aria-hidden="true"><div class="bh-accretion"></div><div class="bh-singularity"></div></div>
     <div class="bh-ambient bh-ambient-one" aria-hidden="true"></div><div class="bh-ambient bh-ambient-two" aria-hidden="true"></div>

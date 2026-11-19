@@ -11,7 +11,7 @@ function loginLanding() {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090810">
 <meta name="description" content="Entre no VOID. Crie sua conta BLACK HOLE CUP usando o Discord e faça parte da comunidade de competidores.">
-<title>Entre no VOID · ${h(config.brand)}</title>
+<title>BLACK HOLE</title><link rel="icon" type="image/png" sizes="64x64" href="${assetUrl("images/icone-blackhole-64.png")}"><link rel="icon" type="image/png" sizes="192x192" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="apple-touch-icon" href="${assetUrl("images/icone-blackhole-192.png")}">
 <link rel="stylesheet" href="${assetUrl("login.css")}">
 </head><body class="void-login">
 <a class="skip" href="#acesso">Ir para o cadastro</a>

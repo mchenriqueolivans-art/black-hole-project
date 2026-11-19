@@ -18,6 +18,11 @@
   --ga-soft:#f2f2f2;--ga-mute:#9c9c9c;
   --ga-rgb:255,255,255;--ga-bright-rgb:255,255,255;--ga-light-rgb:255,255,255;--ga-deep-rgb:0,0,0;
   --ga-line:rgba(255,255,255,.16)}
+/* SuperHero: ciano, azul e preto puro (decisão do dono, 19/11/2026). */
+.bh-ga[data-game="superhero"]{--ga-accent:#22d3ee;--ga-accent-hover:#67e8f9;--ga-bright:#38d9f5;--ga-on:#00131c;
+  --ga-soft:#d6f4ff;--ga-mute:#8aa6b5;
+  --ga-rgb:14,165,233;--ga-bright-rgb:34,211,238;--ga-light-rgb:165,243,252;--ga-deep-rgb:12,58,110;
+  --ga-line:rgba(34,211,238,.18)}
 .bh-ga h1{font-size:clamp(2.4rem,1.2rem + 4.4vw,4.75rem);font-weight:800;letter-spacing:-.035em;line-height:.98}
 .bh-ga h2{font-size:clamp(1.5rem,1.1rem + 1.4vw,2.1rem);font-weight:750;letter-spacing:-.02em;line-height:1.12}
 .bh-ga :focus-visible{outline:none;box-shadow:0 0 0 2px #000,0 0 0 4px var(--ga-bright);border-radius:8px}
@@ -266,10 +271,36 @@
   background:linear-gradient(140deg,rgba(var(--ga-bright-rgb),.13),rgba(var(--ga-rgb),.03) 45%,rgba(var(--ga-bright-rgb),.06));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.5)}
 
+/* ---------- SuperHero: preto puro, ciano e azul ----------
+   Fundo #000 chapado, sem névoa, grade nem brasas. A dupla fica de corpo inteiro na
+   frente de um disco azul profundo com fio ciano. */
+.bh-ga[data-game="superhero"] .bh-ga-hero::before,
+.bh-ga[data-game="superhero"] .bh-ga-fx,
+.bh-ga[data-game="superhero"] .bh-ga-glass::before{display:none}
+.bh-ga[data-game="superhero"] .bh-ga-hero::after{height:16%}
+.bh-ga[data-game="superhero"] .bh-ga-tabs{background:#000;-webkit-backdrop-filter:none;backdrop-filter:none}
+.bh-ga[data-game="superhero"] .bh-btn:not([data-variant]){box-shadow:0 0 0 1px rgba(255,255,255,.4) inset}
+.bh-ga[data-game="superhero"] .bh-ga-figure.is-cut img{left:50%;top:1%;height:92%;
+  filter:drop-shadow(0 0 1px rgba(165,243,252,.6)) drop-shadow(0 0 24px rgba(14,165,233,.4)) drop-shadow(0 24px 26px rgba(0,0,0,.8));
+  animation:none}
+.bh-ga[data-game="superhero"] .bh-ga-figure.is-cut::before{left:50%;top:44%;width:min(33rem,116%);animation:none;
+  -webkit-mask-image:none;mask-image:none;
+  background:radial-gradient(circle at 50% 28%,rgba(14,165,233,.36),rgba(12,58,110,.5) 40%,#04101c 72%),#04101c;
+  box-shadow:0 0 0 1px rgb(var(--ga-bright-rgb)),0 0 0 7px #000,0 0 0 8px rgba(var(--ga-bright-rgb),.3),
+    inset 0 -60px 80px -30px #000}
+.bh-ga[data-game="superhero"] .bh-ga-figure.is-cut::after{left:50%;top:44%;width:min(37.5rem,132%)}
+.bh-ga[data-game="superhero"] .bh-ga-glass,
+.bh-ga[data-game="superhero"] .bh-ga-orgs-head{
+  background:linear-gradient(140deg,rgba(var(--ga-bright-rgb),.12),rgba(var(--ga-rgb),.03) 45%,rgba(var(--ga-bright-rgb),.06));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.5)}
+
 @media (max-width:899px){
   .bh-ga-hero-inner{grid-template-columns:1fr;gap:0;min-height:0}
   .bh-ga-figure{height:25rem;min-height:0}
   .bh-ga-figure.is-cut img{height:128%;top:4%}
+  .bh-ga[data-game="superhero"] .bh-ga-figure.is-cut img{height:80%;top:4%;left:50%}
+  .bh-ga[data-game="superhero"] .bh-ga-figure.is-cut::before{left:50%;width:min(21rem,92%)}
+  .bh-ga[data-game="superhero"] .bh-ga-figure.is-cut::after{left:50%;width:min(25rem,108%)}
   .bh-ga[data-game="valorant"] .bh-ga-figure.is-cut img{height:120%;top:2%}
   .bh-ga[data-game="valorant"] .bh-ga-figure.is-cut::before{width:min(21rem,92%)}
   .bh-ga[data-game="valorant"] .bh-ga-figure.is-cut::after{width:min(25rem,108%)}

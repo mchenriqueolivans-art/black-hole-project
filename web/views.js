@@ -35,7 +35,7 @@ function nav(admin=false) {
 function layout(title,body,admin=false,options={}) {return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c0e14"><meta name="description" content="Campeonatos, escalações e classificação">
-<title>${h(title)} • ${h(config.brand)}</title><link rel="stylesheet" href="${assetUrl("style.css")}">${(options.home||options.game)?`<link rel="stylesheet" href="${assetUrl("landing.css")}">`:""}</head>
+<title>BLACK HOLE</title><link rel="icon" type="image/png" sizes="64x64" href="${assetUrl("images/icone-blackhole-64.png")}"><link rel="icon" type="image/png" sizes="192x192" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="apple-touch-icon" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="stylesheet" href="${assetUrl("style.css")}">${(options.home||options.game)?`<link rel="stylesheet" href="${assetUrl("landing.css")}">`:""}</head>
 <body>${nav(admin)}<main class="container ${options.home?"bh-home-container":""}">${body}</main><footer>© ${new Date().getFullYear()} ${h(config.brand)} · Plataforma de campeonatos</footer>${options.home?`<script defer src="${assetUrl("home-motion.js")}"></script>`:""}</body></html>`;}
 function eventCard(t) {
   const c=store.counts(t.id);

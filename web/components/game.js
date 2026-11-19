@@ -26,7 +26,7 @@ const {assetUrl}=require("../../src/static-assets");
 const HERO_ART={
   "fate-trigger":{src:"images/heroi-fate-trigger.webp",w:1234,h:2000,cut:true}, // Xiva, do kit de artes que o dono enviou (19/11/2026)
   valorant:{src:"images/heroi-valorant.webp",w:1472,h:2800,cut:true}, // Hush, retrato oficial da Riot (pedido do dono, 19/11/2026)
-  superhero:{src:"images/heroi-superhero.webp",w:760,h:1520},
+  superhero:{src:"images/heroi-superhero.webp",w:1816,h:2000,cut:true}, // dupla do dono, recriada em alta resolução a pedido dele (19/11/2026)
   "gta-vi":{src:"images/heroi-gta-vi.webp",w:810,h:1080}
 };
 // Pano de fundo da abertura: arte oficial do jogo, bem escura e tingida pela cor do

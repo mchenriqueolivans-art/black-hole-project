@@ -44,7 +44,7 @@ function loginScreen({next=null,destination="account",preview=false}={}){
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#000000">
 <meta name="description" content="Entre na BLACK HOLE ESPORTS com a sua conta do Discord.">
-<title>Entre no VOID • ${h(config.brand)}</title>
+<title>BLACK HOLE</title><link rel="icon" type="image/png" sizes="64x64" href="${assetUrl("images/icone-blackhole-64.png")}"><link rel="icon" type="image/png" sizes="192x192" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="apple-touch-icon" href="${assetUrl("images/icone-blackhole-192.png")}">
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("auth.css")}">
 <script type="module" src="${assetUrl("motion/void-intro.js")}"></script>
