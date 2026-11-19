@@ -1,0 +1,259 @@
+/*
+ * Página de um jogo (/jogo/:id). Preto puro e roxo; o roxo fica só na luz.
+ * Abertura com o personagem à esquerda, painel de vidro (campeonato ou mercado),
+ * e guildas do jogo. Escopo .bh-ga; carregado por page({styles}).
+ */
+/* Cor por jogo: o fundo é sempre preto puro; só a LUZ muda. Padrão = roxo da marca.
+   Para dar cor a um jogo, defina as variáveis em .bh-ga[data-game="<id>"]. */
+.bh-ga{position:relative;background:#000;color:var(--bh-white);
+  --ga-accent:#7c3aed;--ga-accent-hover:#8449f0;--ga-bright:#a78bfa;--ga-on:#ffffff;
+  --ga-soft:#d8ccff;--ga-mute:#9a8fb8;
+  --ga-rgb:124,58,237;--ga-bright-rgb:167,139,250;--ga-light-rgb:196,166,255;--ga-deep-rgb:76,29,149;
+  --ga-line:rgba(var(--ga-bright-rgb),.18)}
+/* Fate Trigger: PRETO PURO E BRANCO (decisão do dono, 19/11/2026, com a loja da LOUD
+   como referência). Fundo #000 chapado e letras brancas: sem névoa, sem brilho, sem
+   vidro. A cor fica só na arte da personagem. As regras específicas estão no fim do
+   arquivo, no bloco "Fate Trigger: preto puro e branco". */
+.bh-ga[data-game="fate-trigger"]{--ga-accent:#ffffff;--ga-accent-hover:#d9d9d9;--ga-bright:#ffffff;--ga-on:#000000;
+  --ga-soft:#f2f2f2;--ga-mute:#9c9c9c;
+  --ga-rgb:255,255,255;--ga-bright-rgb:255,255,255;--ga-light-rgb:255,255,255;--ga-deep-rgb:0,0,0;
+  --ga-line:rgba(255,255,255,.16)}
+.bh-ga h1{font-size:clamp(2.4rem,1.2rem + 4.4vw,4.75rem);font-weight:800;letter-spacing:-.035em;line-height:.98}
+.bh-ga h2{font-size:clamp(1.5rem,1.1rem + 1.4vw,2.1rem);font-weight:750;letter-spacing:-.02em;line-height:1.12}
+.bh-ga :focus-visible{outline:none;box-shadow:0 0 0 2px #000,0 0 0 4px var(--ga-bright);border-radius:8px}
+.bh-ga .bh-btn{border-radius:8px}
+.bh-ga .bh-btn:not([data-variant]){--btn-bg:var(--ga-accent);--btn-fg:var(--ga-on);
+  box-shadow:0 0 0 1px rgba(var(--ga-light-rgb),.35) inset,0 12px 32px -12px rgba(var(--ga-rgb),.55)}
+.bh-ga .bh-btn:not([data-variant]):hover{--btn-bg:var(--ga-accent-hover)}
+.bh-ga .bh-btn[data-variant="ghost"]{--btn-line:rgba(var(--ga-light-rgb),.38)}
+.bh-ga .bh-btn[data-variant="ghost"]:hover{--btn-bg:rgba(var(--ga-rgb),.16);--btn-line:var(--ga-bright)}
+
+/* ---------- 1. Abertura ----------
+   O personagem é o protagonista: ocupa a metade esquerda de cima a baixo, maior que
+   a própria abertura (a base corta na altura das pernas e some no preto). Atrás dele,
+   um anel de luz e um clarão roxo. Arte sem recorte não fica em quadro: as quatro
+   bordas se dissolvem no preto. */
+.bh-ga-hero{position:relative;overflow:clip;isolation:isolate;border-bottom:1px solid var(--ga-line)}
+.bh-ga-hero::before{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;
+  background:
+    linear-gradient(112deg,transparent 24%,rgba(var(--ga-rgb),.2) 33%,rgba(var(--ga-light-rgb),.1) 35.5%,rgba(var(--ga-rgb),.08) 39%,transparent 47%),
+    radial-gradient(46rem 38rem at 22% 52%,rgba(var(--ga-rgb),.34),rgba(var(--ga-deep-rgb),.16) 46%,transparent 72%),
+    radial-gradient(40rem 26rem at 90% 100%,rgba(var(--ga-rgb),.18),transparent 70%)}
+/* Cenário: arte do jogo em tons de cinza, tingida pela luz de trás e bem escura. */
+.bh-ga-backdrop{position:absolute;inset:0;z-index:-3;width:100%;height:100%;object-fit:cover;object-position:50% 20%;
+  opacity:.34;filter:grayscale(1) contrast(1.25) brightness(.8);
+  -webkit-mask-image:linear-gradient(to right,transparent 30%,#000 62%,#000 88%,transparent 100%),linear-gradient(to bottom,#000 40%,transparent 92%);
+          mask-image:linear-gradient(to right,transparent 30%,#000 62%,#000 88%,transparent 100%),linear-gradient(to bottom,#000 40%,transparent 92%);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.bh-ga-hero:has(.bh-ga-backdrop)::before{z-index:-2;mix-blend-mode:normal}
+.bh-ga-hero:has(.bh-ga-backdrop){background:
+  linear-gradient(90deg,rgba(0,0,0,0) 40%,rgba(var(--ga-deep-rgb),.5) 100%)}
+/* Grade sutil e brasas subindo. */
+.bh-ga-fx{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:
+    repeating-linear-gradient(0deg,rgba(255,255,255,.045) 0 1px,transparent 1px 64px),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 1px,transparent 1px 64px);
+  -webkit-mask-image:radial-gradient(60rem 34rem at 26% 56%,#000,transparent 72%);
+          mask-image:radial-gradient(60rem 34rem at 26% 56%,#000,transparent 72%)}
+.bh-ga-fx i{position:absolute;bottom:-12px;width:3px;height:3px;border-radius:50%;background:rgb(var(--ga-light-rgb));
+  box-shadow:0 0 8px 2px rgba(var(--ga-rgb),.9);opacity:0;animation:bh-ga-ember 9s linear infinite}
+.bh-ga-fx i:nth-child(1){left:6%;animation-duration:8s}
+.bh-ga-fx i:nth-child(2){left:13%;animation-duration:11s;animation-delay:-3s}
+.bh-ga-fx i:nth-child(3){left:19%;animation-duration:7s;animation-delay:-5s;width:2px;height:2px}
+.bh-ga-fx i:nth-child(4){left:25%;animation-duration:12s;animation-delay:-1s}
+.bh-ga-fx i:nth-child(5){left:31%;animation-duration:9s;animation-delay:-7s;width:2px;height:2px}
+.bh-ga-fx i:nth-child(6){left:37%;animation-duration:10s;animation-delay:-4s}
+.bh-ga-fx i:nth-child(7){left:43%;animation-duration:8s;animation-delay:-6s;width:2px;height:2px}
+.bh-ga-fx i:nth-child(8){left:10%;animation-duration:13s;animation-delay:-9s}
+.bh-ga-fx i:nth-child(9){left:22%;animation-duration:10s;animation-delay:-2s;width:4px;height:4px}
+.bh-ga-fx i:nth-child(10){left:34%;animation-duration:7.5s;animation-delay:-2.5s}
+.bh-ga-fx i:nth-child(11){left:47%;animation-duration:11.5s;animation-delay:-8s;width:2px;height:2px}
+.bh-ga-fx i:nth-child(12){left:3%;animation-duration:9.5s;animation-delay:-6.5s}
+@keyframes bh-ga-ember{0%{transform:translate3d(0,0,0);opacity:0}8%{opacity:.9}
+  70%{opacity:.6}100%{transform:translate3d(46px,-46rem,0);opacity:0}}
+/* A base da abertura some no preto, por cima do personagem e por baixo do texto. */
+.bh-ga-hero::after{content:"";position:absolute;inset:auto 0 0 0;height:34%;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.72) 58%,#000)}
+.bh-ga-hero-inner{position:relative;display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:center;
+  gap:var(--bh-space-5);min-height:min(46rem,calc(100dvh - 4.5rem))}
+.bh-ga-copy{position:relative;z-index:2;margin-block:var(--bh-space-8) calc(var(--bh-space-8) + 3.5rem);padding-left:var(--bh-space-6)}
+.bh-ga-copy::before{content:"";position:absolute;left:0;top:.3rem;bottom:.3rem;width:2px;border-radius:2px;
+  background:linear-gradient(rgb(var(--ga-bright-rgb)),rgba(var(--ga-rgb),.15))}
+.bh-ga-figure{position:relative;z-index:0;align-self:stretch;min-height:24rem}
+
+/* Personagem recortado. */
+.bh-ga-figure.is-cut::before,.bh-ga-figure.is-cut::after{content:"";position:absolute;left:44%;top:46%;aspect-ratio:1;border-radius:50%;
+  translate:-50% -50%;pointer-events:none}
+/* Anel principal: só o contorno de luz, aberto num trecho, girando devagar. */
+.bh-ga-figure.is-cut::before{width:min(36rem,128%);
+  background:radial-gradient(circle,transparent 0 46.2%,rgba(255,255,255,.95) 46.8%,rgba(var(--ga-light-rgb),.8) 47.5%,rgba(var(--ga-bright-rgb),.4) 49.5%,rgba(var(--ga-rgb),.14) 54%,transparent 62%);
+  -webkit-mask-image:conic-gradient(from 210deg,#000 0 58%,transparent 66% 80%,#000 90%);
+          mask-image:conic-gradient(from 210deg,#000 0 58%,transparent 66% 80%,#000 90%);
+  animation:bh-ga-spin 46s linear infinite}
+/* Anel externo: tracejado fino, girando no sentido contrário. */
+.bh-ga-figure.is-cut::after{width:min(46rem,164%);
+  background:radial-gradient(circle,transparent 0 49.2%,rgba(var(--ga-bright-rgb),.55) 49.5%,transparent 49.9%);
+  -webkit-mask-image:repeating-conic-gradient(#000 0 3deg,transparent 3deg 7deg);
+          mask-image:repeating-conic-gradient(#000 0 3deg,transparent 3deg 7deg);
+  animation:bh-ga-spin 90s linear infinite reverse}
+@keyframes bh-ga-spin{to{rotate:360deg}}
+.bh-ga-figure.is-cut img{position:absolute;z-index:1;left:44%;top:1%;height:150%;width:auto;max-width:none;translate:-50% 0;
+  filter:drop-shadow(-18px 0 34px rgba(var(--ga-rgb),.5)) drop-shadow(0 22px 30px rgba(0,0,0,.7));
+  animation:bh-ga-float 7s ease-in-out infinite}
+@keyframes bh-ga-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+/* Arte sem recorte: preenche a coluna, com as quatro bordas dissolvidas no preto. */
+.bh-ga-figure:not(.is-cut) img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 16%;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 16%,#000 70%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 12%,#000 66%,transparent 97%);
+          mask-image:linear-gradient(to right,transparent 0,#000 16%,#000 70%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 12%,#000 66%,transparent 97%);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.bh-ga-figure.is-empty{display:grid;place-items:center}
+.bh-ga-figure.is-empty span{font-stretch:var(--bh-display-stretch);font-weight:900;font-size:clamp(6rem,18vw,12rem);line-height:1;
+  color:transparent;-webkit-text-stroke:1px rgba(var(--ga-bright-rgb),.4)}
+
+.bh-ga-crumb{margin:0 0 var(--bh-space-5);color:var(--ga-mute);font-size:var(--bh-text-sm)}
+.bh-ga .bh-ga-crumb a{color:var(--ga-soft);text-decoration:none}
+.bh-ga .bh-ga-crumb a:hover{color:var(--bh-white)}
+.bh-ga-crumb span{margin-inline:.35rem;opacity:.5}
+.bh-ga .bh-ga-type{margin:0 0 var(--bh-space-3);color:var(--ga-bright);font-weight:600;font-size:var(--bh-text-md)}
+.bh-ga .bh-ga-lead{margin:var(--bh-space-4) 0 var(--bh-space-6);max-width:32rem;color:var(--ga-soft);font-size:var(--bh-text-lg);line-height:1.5}
+
+/* Atalhos na base da abertura. */
+.bh-ga-tabs{position:absolute;inset:auto 0 0 0;z-index:2;border-top:1px solid rgba(var(--ga-bright-rgb),.16);
+  background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.bh-ga-tabs .bh-wrap{display:flex;gap:var(--bh-space-6);overflow-x:auto;scrollbar-width:none}
+.bh-ga .bh-ga-tabs a{position:relative;flex:none;padding:1.05rem 0;text-decoration:none;color:var(--ga-soft);
+  font-weight:600;font-size:var(--bh-text-sm);font-stretch:var(--bh-label-stretch);transition:color .2s ease}
+.bh-ga-tabs a::after{content:"";position:absolute;left:0;right:0;top:-1px;height:2px;background:var(--ga-bright);
+  transform:scaleX(0);transform-origin:left;transition:transform .35s var(--bh-ease-out)}
+.bh-ga .bh-ga-tabs a:hover{color:var(--bh-white)}
+.bh-ga-tabs a:hover::after,.bh-ga-tabs a:focus-visible::after{transform:scaleX(1)}
+
+/* ---------- Seções ---------- */
+.bh-ga-section{padding-block:var(--bh-space-8);scroll-margin-top:5rem}
+.bh-ga-section + .bh-ga-section{padding-top:0}
+.bh-ga-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--bh-space-4);
+  padding-bottom:var(--bh-space-5);margin-bottom:var(--bh-space-2);border-bottom:1px solid var(--ga-line)}
+.bh-ga .bh-ga-empty{margin:var(--bh-space-5) 0 0;max-width:34rem;color:var(--ga-soft);line-height:1.55}
+.bh-ga .bh-ga-empty a{color:var(--ga-bright)}
+
+/* ---------- 2. Painel de vidro ---------- */
+.bh-ga-glass{position:relative;overflow:hidden;padding:clamp(1.5rem,1rem + 2.4vw,3rem);border-radius:22px;
+  background:linear-gradient(135deg,rgba(var(--ga-bright-rgb),.16),rgba(var(--ga-rgb),.06) 45%,rgba(255,255,255,.03));
+  border:1px solid rgba(var(--ga-light-rgb),.3);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.4),0 40px 90px -50px rgba(var(--ga-rgb),.55);
+  -webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3)}
+.bh-ga-glass::before{content:"";position:absolute;right:-12%;top:-60%;width:46%;aspect-ratio:1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(var(--ga-bright-rgb),.32),transparent 68%)}
+.bh-ga-glass > *{position:relative}
+.bh-ga-glass-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--bh-space-3);margin-bottom:var(--bh-space-3)}
+.bh-ga .bh-ga-kicker{margin:0 0 var(--bh-space-3);color:var(--ga-bright);font-weight:600}
+.bh-ga-glass-head .bh-ga-kicker{margin:0}
+.bh-ga .bh-ga-text{margin:var(--bh-space-4) 0 var(--bh-space-6);max-width:38rem;color:var(--ga-soft);line-height:1.55}
+.bh-ga-soon{padding:.3rem .7rem;border-radius:999px;border:1px solid rgba(var(--ga-light-rgb),.4);color:var(--ga-soft);font-size:var(--bh-text-sm)}
+.bh-ga-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--bh-space-5);margin:0 0 var(--bh-space-6);
+  padding-block:var(--bh-space-5);border-block:1px solid var(--ga-line)}
+.bh-ga-facts dt{color:var(--ga-mute);font-size:var(--bh-text-sm)}
+.bh-ga-facts dd{margin:.3rem 0 0;font-weight:650;font-size:var(--bh-text-lg);font-variant-numeric:tabular-nums}
+.bh-ga-more,.bh-ga-market{list-style:none;margin:0;padding:0}
+.bh-ga-more{margin-top:var(--bh-space-6);border-top:1px solid var(--ga-line)}
+.bh-ga .bh-ga-more a{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--bh-space-3);padding:var(--bh-space-4) 0;
+  border-bottom:1px solid var(--ga-line);text-decoration:none;color:var(--bh-white)}
+.bh-ga-more a span{color:var(--ga-mute)}
+.bh-ga-more a:hover strong{color:var(--ga-bright)}
+.bh-ga-market{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--ga-line)}
+.bh-ga-market li{padding:var(--bh-space-5) var(--bh-space-5) var(--bh-space-2) 0}
+.bh-ga-market li + li{padding-left:var(--bh-space-5);border-left:1px solid var(--ga-line)}
+.bh-ga-market strong{display:block;font-stretch:var(--bh-display-stretch);font-size:var(--bh-text-xl)}
+.bh-ga-market span{display:block;margin-top:.45rem;color:var(--ga-soft);font-size:var(--bh-text-sm);line-height:1.5}
+
+/* ---------- 3. Organizações (guildas do jogo) ----------
+   Só a barra do título ("ORGANIZAÇÕES - <sigla>" + botões) é de vidro. Os cartões das
+   guildas ficam fora dela, logo abaixo: logo, nome, TAG, descrição e líder. */
+.bh-ga-orgs-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--bh-space-4);
+  padding:var(--bh-space-4) var(--bh-space-5);border-radius:18px;
+  background:linear-gradient(140deg,rgba(var(--ga-light-rgb),.1),rgba(var(--ga-light-rgb),.025) 42%,rgba(var(--ga-light-rgb),.06));
+  border:1px solid rgba(var(--ga-light-rgb),.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.5);
+  -webkit-backdrop-filter:blur(20px) saturate(1.2);backdrop-filter:blur(20px) saturate(1.2)}
+.bh-ga .bh-ga-orgs-head h2{margin:0;font-size:var(--bh-text-lg);text-transform:uppercase;letter-spacing:.14em}
+.bh-ga-org-grid{list-style:none;margin:var(--bh-space-5) 0 0;padding:0;display:grid;gap:var(--bh-space-4);
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))}
+.bh-ga .bh-ga-org{position:relative;display:flex;flex-direction:column;height:100%;padding:var(--bh-space-5);border-radius:20px;overflow:hidden;
+  text-decoration:none;color:var(--bh-white);
+  background:linear-gradient(165deg,rgba(var(--ga-light-rgb),.09),rgba(var(--ga-light-rgb),.02) 55%);
+  border:1px solid rgba(var(--ga-light-rgb),.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
+  transition:transform .4s var(--bh-ease-out),border-color .25s ease}
+/* Fio de luz no topo do cartão, que acende ao passar o mouse. */
+.bh-ga-org::before{content:"";position:absolute;left:12%;right:12%;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(var(--ga-light-rgb),.9),transparent);opacity:.35;transition:opacity .3s ease}
+.bh-ga .bh-ga-org:hover,.bh-ga .bh-ga-org:focus-visible{transform:translateY(-4px);border-color:rgba(var(--ga-light-rgb),.5)}
+.bh-ga-org:hover::before,.bh-ga-org:focus-visible::before{opacity:1}
+.bh-ga-org-top{display:flex;align-items:center;gap:var(--bh-space-4)}
+.bh-ga-org-logo{position:relative;flex:none;display:grid;place-items:center;width:4rem;height:4rem;border-radius:16px;overflow:hidden;
+  background:#000;box-shadow:0 0 0 1px rgba(var(--ga-light-rgb),.3),0 14px 26px -14px #000;
+  color:var(--ga-bright);font-weight:800;letter-spacing:.04em}
+.bh-ga-org-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bh-ga-org-id{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:.45rem}
+.bh-ga-org-name{font-stretch:var(--bh-display-stretch);font-size:var(--bh-text-lg);line-height:1.15;overflow-wrap:anywhere}
+.bh-ga-org-tag{padding:.18rem .55rem;border-radius:7px;border:1px solid rgba(var(--ga-light-rgb),.34);
+  background:rgba(var(--ga-light-rgb),.07);font-weight:700;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}
+.bh-ga-org-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+  margin-top:var(--bh-space-4);color:var(--ga-soft);font-size:var(--bh-text-sm);line-height:1.5}
+.bh-ga-org-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--bh-space-3);margin-top:auto;font-size:var(--bh-text-sm)}
+.bh-ga-org-foot::before{content:none}
+.bh-ga-org-top + .bh-ga-org-foot,.bh-ga-org-text + .bh-ga-org-foot{margin-top:auto}
+.bh-ga-org-foot{padding-top:var(--bh-space-4);border-top:1px solid var(--ga-line)}
+.bh-ga-org-top,.bh-ga-org-text{margin-bottom:0}
+.bh-ga-org > :nth-last-child(2){margin-bottom:var(--bh-space-4)}
+.bh-ga-org-lead{min-width:0;display:flex;flex-direction:column;gap:.1rem}
+.bh-ga-org-lead span{color:var(--ga-mute);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}
+.bh-ga-org-lead b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-ga-org-go{flex:none;color:var(--ga-soft);font-weight:600;transition:color .2s ease}
+.bh-ga-org-go i{display:inline-block;font-style:normal;transition:transform .3s var(--bh-ease-out)}
+.bh-ga-org:hover .bh-ga-org-go{color:var(--bh-white)}
+.bh-ga-org:hover .bh-ga-org-go i{transform:translate(2px,-2px)}
+@media (prefers-reduced-motion:reduce){.bh-ga .bh-ga-org,.bh-ga-org-go i{transition:none}.bh-ga .bh-ga-org:hover{transform:none}}
+
+.bh:has(.bh-ga) .bh-footer{border-top-color:var(--ga-line)}
+
+/* ---------- Fate Trigger: preto puro e branco ---------- */
+.bh-ga[data-game="fate-trigger"] .bh-ga-hero::before,
+.bh-ga[data-game="fate-trigger"] .bh-ga-fx,
+.bh-ga[data-game="fate-trigger"] .bh-ga-glass::before{display:none}
+.bh-ga[data-game="fate-trigger"] .bh-btn:not([data-variant]){box-shadow:none}
+.bh-ga[data-game="fate-trigger"] .bh-btn[data-variant="ghost"]{--btn-line:rgba(255,255,255,.45)}
+.bh-ga[data-game="fate-trigger"] .bh-btn[data-variant="ghost"]:hover{--btn-bg:#ffffff;--btn-fg:#000000;--btn-line:#ffffff}
+/* Personagem inteira, parada, sem sombra colorida. */
+.bh-ga[data-game="fate-trigger"] .bh-ga-figure.is-cut img{left:50%;top:3%;height:136%;filter:none;animation:none}
+/* Um disco cinza bem escuro e chapado, com fio branco: da contorno a roupa escura. */
+.bh-ga[data-game="fate-trigger"] .bh-ga-figure.is-cut::before{left:50%;top:52%;width:min(40rem,140%);animation:none;
+  -webkit-mask-image:none;mask-image:none;
+  background:radial-gradient(circle,#161616 0 49.5%,rgba(255,255,255,.6) 49.72%,transparent 49.98%)}
+.bh-ga[data-game="fate-trigger"] .bh-ga-figure.is-cut::after{display:none}
+.bh-ga[data-game="fate-trigger"] .bh-ga-copy::before{background:#ffffff}
+.bh-ga[data-game="fate-trigger"] .bh-ga-type{color:#ffffff;font-weight:700}
+.bh-ga[data-game="fate-trigger"] .bh-ga-tabs{background:#000;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Painéis em vidro transparente e neutro (branco bem leve sobre o preto), sem cor. */
+.bh-ga[data-game="fate-trigger"] .bh-ga-glass{
+  background:linear-gradient(140deg,rgba(255,255,255,.1),rgba(255,255,255,.025) 42%,rgba(255,255,255,.06));
+  border-color:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.5)}
+
+@media (max-width:899px){
+  .bh-ga-hero-inner{grid-template-columns:1fr;gap:0;min-height:0}
+  .bh-ga-figure{height:25rem;min-height:0}
+  .bh-ga-figure.is-cut img{height:128%;top:4%}
+  .bh-ga-figure:not(.is-cut) img{
+    -webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent 98%);mask-image:linear-gradient(to bottom,#000 55%,transparent 98%)}
+  .bh-ga-copy{margin-block:-3rem calc(var(--bh-space-6) + 3.5rem);padding-left:var(--bh-space-4)}
+  .bh-ga-backdrop{opacity:.22;-webkit-mask-image:linear-gradient(to bottom,#000 30%,transparent 80%);mask-image:linear-gradient(to bottom,#000 30%,transparent 80%)}
+  .bh-ga-figure.is-cut::before{width:min(22rem,100%)}
+  .bh-ga-figure.is-cut::after{width:min(28rem,128%)}
+  .bh-ga-hero::after{height:22%}
+  .bh-ga-hero::before{background:radial-gradient(30rem 22rem at 50% 24%,rgba(var(--ga-rgb),.4),transparent 70%)}
+  .bh-ga-market{grid-template-columns:1fr}
+  .bh-ga-market li{padding:var(--bh-space-4) 0}
+  .bh-ga-market li + li{padding-left:0;border-left:0;border-top:1px solid var(--ga-line)}
+  .bh-ga-orgs-head .bh-row{width:100%}
+}

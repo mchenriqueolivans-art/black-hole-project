@@ -311,6 +311,20 @@
     counters.forEach(function(el){io.observe(el);});
   }
 
+  // "Conheça a BLACK HOLE": em vez de pular para longe (e perder o mergulho), rola
+  // devagar só até o momento em que o buraco negro toma a tela e para ali.
+  var dive=root.querySelector("[data-hero-dive]");
+  if(dive&&hero){
+    dive.addEventListener("click",function(event){
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();event.stopPropagation();
+      var goal=docTop(hero)+Math.max(0,hero.offsetHeight-vh)*.4;
+      var lenis=window.BHMotion&&window.BHMotion.lenis;
+      if(lenis&&lenis.scrollTo)lenis.scrollTo(goal,{duration:2.2});
+      else window.scrollTo({top:goal,behavior:"smooth"});
+    });
+  }
+
   root.classList.add("is-live");
   build();
   var timer=0;

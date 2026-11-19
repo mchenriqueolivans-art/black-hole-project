@@ -24,7 +24,7 @@ const {html:h}=require("../../src/security");
 function membersBanner(){
   const members=community.featuredBhlMembers();
   if(!members.length){
-    return `<p class="bh-home-empty">Em breve, os integrantes da guilda BLACK HOLE aparecem aqui. Por enquanto, <a href="/guildas">conheça as guildas da comunidade</a>.</p>`;
+    return `<p class="bh-home-empty">Em breve, os integrantes da guilda BLACK HOLE aparecem aqui. Por enquanto, <a href="/jogos">conheça as guildas de cada jogo</a>.</p>`;
   }
   return `<div class="bh-home-members">${members.map(u=>`<a class="bh-home-member" href="/perfil/${h(u.discord_id)}">
     <img loading="lazy" src="${h(community.avatarUrl(u))}" alt="Foto de ${h(u.display_name)}" referrerpolicy="no-referrer">
@@ -34,12 +34,12 @@ function membersBanner(){
 
 const STEPS=[
   {title:"Para quem compete",text:"Campeonatos oficiais, regulamento claro e resultado homologado. Você evolui queda após queda.",label:"Ver os jogos",href:"/jogos"},
-  {title:"Para quem joga junto",text:"Monte sua equipe ou entre em uma guilda com convite. Um jogo, um time, um propósito.",label:"Ver guildas",href:"/guildas"},
+  {title:"Para quem joga junto",text:"Monte sua equipe ou entre em uma guilda com convite. Um jogo, um time, um propósito.",label:"Escolher o jogo",href:"/jogos"},
   {title:"Para quem cria",text:"Seu perfil reúne conquistas, redes e história. Dê voz à comunidade com o seu conteúdo.",label:"Abrir meu perfil",href:"/minha-conta"}
 ];
 const FIND=[
   {title:"Campeonatos",text:"Inscrição, regulamento e resultado oficial.",href:"/jogos"},
-  {title:"Guildas",text:"Monte sua equipe ou entre em uma.",href:"/guildas"},
+  {title:"Guildas",text:"Em cada jogo, monte sua equipe ou entre em uma.",href:"/jogos"},
   {title:"Loja",text:"Otimizador e itens entregues por código.",href:"/loja"},
   {title:"Seu perfil",text:"Conquistas, redes e histórico.",href:"/minha-conta"}
 ];
@@ -69,7 +69,7 @@ function home({preview=false}={}){
     <div class="bh-wrap"><div class="bh-home-hero-copy" data-hero-copy>
       <h1>Boas-Vindas ao VOID</h1>
       <p class="bh-home-lead">Comunidade, guildas e campeonatos de esports sob uma só identidade.</p>
-      <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",size:"lg",href:"#sobre"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/jogos"})}</div>
+      <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",size:"lg",href:"#sobre",data:{"hero-dive":""}})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/jogos"})}</div>
     </div></div>
     <p class="bh-home-inside" data-hero-inside aria-hidden="true"><span>Bem-vindo à</span><strong>BLACK HOLE</strong></p>
     <div class="bh-home-welcome" data-hero-welcome><div class="bh-wrap">
@@ -104,7 +104,7 @@ function home({preview=false}={}){
   const finale=`<section class="bh-home-finale" data-scene="finale"><div class="bh-wrap">
     <h2 data-chars>Sua guilda está te esperando.</h2>
     <p class="bh-home-lead">Entre em uma equipe ou crie a sua e dispute o próximo campeonato.</p>
-    <div class="bh-row">${c.button({label:"Ver guildas",size:"lg",href:"/guildas"})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/jogos"})}</div>
+    <div class="bh-row">${c.button({label:"Escolher meu jogo",size:"lg",href:"/jogos"})}</div>
   </div></section>`;
 
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>':""}

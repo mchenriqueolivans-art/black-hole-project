@@ -69,5 +69,14 @@
       if(summary)summary.focus();
     });
   });
+  // Imagem que não carrega (ex.: logo de guilda apagada) some e deixa ver o que está por baixo.
+  function dropBroken(img){img.hidden=true;}
+  document.addEventListener("error",function(event){
+    var el=event.target;
+    if(el instanceof HTMLImageElement&&el.hasAttribute("data-bh-img-fallback"))dropBroken(el);
+  },true);
+  document.querySelectorAll("img[data-bh-img-fallback]").forEach(function(img){
+    if(img.complete&&!img.naturalWidth)dropBroken(img);
+  });
   window.BHUI={toast:toast};
 })();

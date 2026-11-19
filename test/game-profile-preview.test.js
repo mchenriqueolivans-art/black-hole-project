@@ -48,11 +48,11 @@ test("as telas de protótipo são só da organização",async()=>{
   }
 });
 
-test("área de jogo mostra o jogo certo, com campeonato e jogador reais",async()=>{
+test("área de jogo mostra o jogo certo, com campeonato real e sem lista de jogadores",async()=>{
   const html=await (await get("/admin/preview/jogo/valorant",sOrg)).text();
   assert.match(html,/VALORANT/);
   assert.match(html,/Copa VLR/,"campeonato publicado do jogo aparece");
-  assert.match(html,/AnaVLR/,"jogador com perfil no jogo aparece");
+  assert.doesNotMatch(html,/AnaVLR|id="jogadores"/,"a página de jogo não lista jogadores: só campeonato e guildas");
   assert.match(html,/Pré-visualização da área de jogo/);
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   // Isolamento: a área de Fate Trigger não traz o campeonato nem o jogador de Valorant.
