@@ -65,7 +65,7 @@
 .bh-gu-directory-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--gu-line);padding-bottom:1.4rem}
 .bh-gu-directory-bar>h2{font-size:1.4rem;font-weight:800;letter-spacing:-.02em}
 .bh-gu-filters,.bh-gu-config-nav{display:flex;flex-wrap:wrap;gap:.45rem}
-.bh-gu-filters a,.bh-gu-config-nav a{display:inline-flex;align-items:center;min-height:42px;padding:.55rem .9rem;font-size:.8rem;border:1px solid var(--gu-line);border-radius:999px;color:var(--gu-muted);background:rgba(255,255,255,.035)}
+.bh-gu-filters a,.bh-gu-config-nav a,.bh-gu-config-nav button{display:inline-flex;align-items:center;min-height:42px;padding:.55rem .9rem;font-size:.8rem;border:1px solid var(--gu-line);border-radius:999px;color:var(--gu-muted);background:rgba(255,255,255,.035)}
 .bh-gu-filters a:hover,.bh-gu-filters a[aria-current]{color:#fff;border-color:var(--gu-line-strong);background:rgba(255,255,255,.1)}
 
 /* ---- seções / cartões ---- */
@@ -209,3 +209,9 @@ textarea.bh-gu-input{resize:vertical}
 .bh-gu-transfer{margin-top:.7rem;border-top:1px solid var(--gu-line);padding-top:.7rem}
 .bh-gu-transfer summary{cursor:pointer;font-size:.82rem;color:var(--gu-muted,#a9adb6)}
 .bh-gu-transfer[open] summary{margin-bottom:.7rem;color:#fff}
+
+/* Abas da configuração da guilda: a aba ativa fica clara; só o painel dela aparece. */
+.bh-gu-config-nav button{cursor:pointer;font:inherit;font-size:.8rem;font-weight:650;transition:background-color .2s,color .2s,border-color .2s}
+.bh-gu-config-nav button:hover{color:#fff;border-color:rgba(255,255,255,.4)}
+.bh-gu-config-nav button[aria-selected="true"]{background:linear-gradient(160deg,#f4f6f9,#cbd0d8);border-color:rgba(255,255,255,.7);color:#0c0e13}
+[data-guild-panel][hidden]{display:none}

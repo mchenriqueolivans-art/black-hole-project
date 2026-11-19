@@ -52,13 +52,24 @@
   host.classList.add("has-joined");host.appendChild(layer);
   return new Promise(function(resolve){setTimeout(resolve,2100);});
  }
+ // Abas da janela de configuração: mostra só a parte escolhida.
+ function showTab(dialog,name){
+  var found=false;
+  dialog.querySelectorAll("[data-guild-panel]").forEach(function(p){var on=p.getAttribute("data-guild-panel")===name;p.hidden=!on;if(on)found=true;});
+  if(!found)return showTab(dialog,"identity");
+  dialog.querySelectorAll("[data-guild-tab]").forEach(function(t){t.setAttribute("aria-selected",t.getAttribute("data-guild-tab")===name?"true":"false");});
+  dialog.dataset.tab=name;dialog.scrollTop=0;
+ }
  async function refresh(){
+  // Se a configuração estava aberta, ela reabre na mesma aba depois de salvar.
+  var openConfig=doc.querySelector("#guild-config[open]"),keepTab=openConfig&&(openConfig.dataset.tab||"identity");
   var response=await fetch(location.pathname+location.search,{credentials:"same-origin",cache:"no-store",headers:{"X-Requested-With":"fetch"}});
   if(!response.ok||!(response.headers.get("content-type")||"").includes("text/html"))throw new Error("Os dados foram salvos. Atualize a página para vê-los.");
   var parsed=new DOMParser().parseFromString(await response.text(),"text/html"),fresh=parsed.querySelector("[data-guild-root]"),current=doc.querySelector("[data-guild-root]");
   if(!fresh||!current)throw new Error("Os dados foram salvos. Atualize a página para vê-los.");
   closeDialogs();current.replaceWith(doc.importNode(fresh,true));
   if(parsed.title)doc.title=parsed.title;
+  if(keepTab){var again=doc.getElementById("guild-config");if(again&&typeof again.showModal==="function"){again.showModal();showTab(again,keepTab);}}
  }
  async function submit(form){
   if(form.dataset.busy==="1")return;
@@ -93,6 +104,8 @@
  }
  doc.addEventListener("submit",function(event){var form=event.target;if(!(form instanceof HTMLFormElement)||!form.matches("[data-guild-form]"))return;if(!window.fetch||!window.FormData||!window.URLSearchParams)return;event.preventDefault();submit(form);});
  doc.addEventListener("click",function(event){
+  var tab=event.target.closest&&event.target.closest("[data-guild-tab]");
+  if(tab){var owner=tab.closest("dialog");if(owner)showTab(owner,tab.getAttribute("data-guild-tab"));return;}
   var target=event.target;if(!(target instanceof Element))return;
   var peekButton=target.closest("[data-guild-peek]");if(peekButton){peek(peekButton.closest("form"));return;}
   var decline=target.closest("[data-guild-decline]");if(decline){var f=decline.closest("form");f.dataset.confirmedCode="";f.querySelector("[data-guild-preview]").hidden=true;f.closest("dialog").close();return;}
