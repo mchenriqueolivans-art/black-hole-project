@@ -76,6 +76,8 @@ const PUBLIC_FILES=Object.freeze({
   "images/loja/kit-masc-preto-1.webp":"image/webp",
   "images/loja/kit-masc-preto-2.webp":"image/webp",
   "images/loja/kit-masc-branco-1.webp":"image/webp",
+  "images/loja/kit-casaco-masc-1.webp":"image/webp",
+  "images/loja/kit-casaco-masc-2.webp":"image/webp",
   "images/cursor-p3ninha.png":"image/png",
   "images/icone-blackhole-64.png":"image/png",
   "images/icone-blackhole-192.png":"image/png",

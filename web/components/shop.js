@@ -69,7 +69,8 @@ const P3_TICKER=["P3ninha Otimizador","Desconto pela BLACK HOLE","Mais FPS","Mic
 // (ele testou e não gostou). Sem preço e sem compra por enquanto: tudo "Em breve".
 const MERCH=[
   [["kit-masc-preto-1","kit-masc-preto-2"],"Kit Masculino Preto","masculino","Camisa, shorts, meias e tênis","retrato"],
-  ["kit-masc-branco-1","Kit Masculino Branco","masculino","Camisa, calça, meias e tênis","retrato"]
+  ["kit-masc-branco-1","Kit Masculino Branco","masculino","Camisa, calça, meias e tênis","retrato"],
+  [["kit-casaco-masc-1","kit-casaco-masc-2"],"Kit Casaco Masculino","masculino","Casaco branco ou preto, calça e tênis","retrato"]
 ];
 const MERCH_CATS=[["tudo","Tudo"],["masculino","Masculino"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
 // O primeiro campo é a foto do produto. Para mais de um ângulo, use uma lista:
