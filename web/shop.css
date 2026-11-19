@@ -212,8 +212,8 @@
 .bh-shop-embers{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}
 
 /* ---------- Vitrine de produtos (coleção BLACK HOLE) ----------
-   Grade de quatro colunas: foto grande em quadro preto, nome em caixa alta e a linha
-   do produto embaixo. As fotos já vêm com fundo #000 (recortes dos mockups). */
+   Grade de quatro colunas: o mockup inteiro do dono em cada quadro, nome em caixa
+   alta e a linha do produto embaixo. */
 .bh-shop-tabs button{background:transparent;font:inherit;font-size:.82rem;font-weight:650}
 .bh-shop-prods{list-style:none;margin:1.6rem 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4rem 1rem}
 .bh-shop-prod[hidden]{display:none}

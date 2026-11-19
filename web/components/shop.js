@@ -64,32 +64,22 @@ const P3_FEATURES=[
 ];
 const P3_TICKER=["P3ninha Otimizador","Desconto pela BLACK HOLE","Mais FPS","Microfone","Drivers","App de call","Área de streamers"];
 
-// Vitrine de produtos físicos (coleção BLACK HOLE). As fotos são recortes dos mockups
-// do dono, em web/images/loja/. Sem preço e sem compra por enquanto: tudo "Em breve".
+// Vitrine de produtos físicos (coleção BLACK HOLE). Cada cartão usa o mockup INTEIRO
+// do dono, como ele fez (web/images/loja/): nada de recortar peça nem de recriar por IA
+// (ele testou e não gostou). Sem preço e sem compra por enquanto: tudo "Em breve".
 const MERCH=[
-  ["kit-caixa","Kit Uniforme na Caixa","kits","Camisa oficial na caixa de colecionador"],
-  ["camisa-preta","Camisa Oficial Preta","vestuario","Uniforme 2026 · com o seu nick"],
-  ["camisa-branca","Camisa Oficial Branca","vestuario","Uniforme 2026 · com o seu nick"],
-  ["jaqueta-preta","Jaqueta Preta","vestuario","Linha de equipe"],
-  ["jaqueta-branca","Jaqueta Branca","vestuario","Linha de equipe"],
-  ["fem-jaqueta","Jaqueta Feminina","feminino","Linha feminina"],
-  ["fem-camisa-preta","Camisa Feminina Preta","feminino","Linha feminina"],
-  ["fem-camisa-branca","Camisa Feminina Branca","feminino","Linha feminina"],
-  ["fem-legging","Legging","feminino","Linha feminina"],
-  ["fem-shorts","Shorts","feminino","Linha feminina"],
-  ["fem-saia","Saia","feminino","Linha feminina"],
-  ["fem-tenis","Tênis","feminino","Linha feminina"],
-  ["fem-meias","Meias","feminino","Linha feminina"],
-  ["garrafa-preta","Garrafa Térmica Preta","acessorios","Linha de hidratação 2026"],
-  ["garrafa-branca","Garrafa Térmica Branca","acessorios","Linha de hidratação 2026"],
-  ["mochila-preta","Mochila Preta","acessorios","Para levar o setup"],
-  ["mochila-branca","Mochila Branca","acessorios","Para levar o setup"],
-  ["anel","Anel Singularidade","acessorios","Joalheria BLACK HOLE"],
-  ["colar","Colar Singularidade","acessorios","Joalheria BLACK HOLE"]
+  ["camisa-preta","Camisa Oficial Preta","vestuario","Jersey 2026 · frente e costas com o seu nick"],
+  ["camisa-branca","Camisa Oficial Branca","vestuario","Jersey 2026 · frente e costas com o seu nick"],
+  ["jaquetas","Jaqueta Oficial","vestuario","Preta e branca"],
+  ["linha-feminina","Linha Feminina","vestuario","Jaqueta, camisas, legging, shorts, saia, tênis e meias"],
+  ["garrafas","Garrafa Térmica","acessorios","Hydration Line 2026 · preta e branca"],
+  ["mochilas","Mochila","acessorios","Preta e branca"],
+  ["joias","Anel e Colar","acessorios","Joalheria BLACK HOLE"],
+  ["kit-caixa","Kit na Caixa","kits","Camisa oficial na caixa de colecionador"]
 ];
-const MERCH_CATS=[["tudo","Tudo"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
+const MERCH_CATS=[["tudo","Tudo"],["vestuario","Vestuário"],["acessorios","Acessórios"],["kits","Kits"]];
 function merchCard([slug,name,cat,line]){
-  return `<li class="bh-shop-prod" data-shop-cat="${cat}"><div class="bh-shop-prod-img"><img src="${assetUrl("images/loja/"+slug+".webp")}" alt="${h(name)}" width="720" height="720" loading="lazy"></div>
+  return `<li class="bh-shop-prod" data-shop-cat="${cat}"><div class="bh-shop-prod-img"><img src="${assetUrl("images/loja/"+slug+".webp")}" alt="${h(name)}" width="1000" height="1000" loading="lazy"></div>
     <div class="bh-shop-prod-info"><h3>${h(name)}</h3><p>${h(line)}</p><span class="bh-shop-soon">Em breve</span></div></li>`;
 }
 
