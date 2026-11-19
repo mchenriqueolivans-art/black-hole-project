@@ -42,6 +42,8 @@
     lenis.on("scroll",ScrollTrigger.update);
     gsap.ticker.add(function(time){lenis.raf(time*1000);});
     gsap.ticker.lagSmoothing(0);
+    // Janelas (dialog) têm rolagem própria: a rolagem suave da página não deve capturá-la.
+    document.querySelectorAll("dialog").forEach(function(d){d.setAttribute("data-lenis-prevent","");});
     // Âncoras internas (#jogos) usam o scroll suave em vez do salto do navegador.
     document.addEventListener("click",function(event){
       var link=event.target.closest&&event.target.closest('a[href^="#"]');
@@ -49,6 +51,12 @@
       var target=document.querySelector(link.getAttribute("href"));
       if(!target)return;
       event.preventDefault();
+      // Dentro de uma janela (dialog) quem rola é a janela, não a página.
+      var box=link.closest("dialog");
+      if(box&&box.contains(target)){
+        box.scrollTo({top:target.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop-12,behavior:"smooth"});
+        return;
+      }
       lenis.scrollTo(target,{offset:-72});
       target.setAttribute("tabindex","-1");
       target.focus({preventScroll:true});

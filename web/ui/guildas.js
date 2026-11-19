@@ -33,6 +33,25 @@
   }catch(error){if(sequence===previewSequence)message(form,error.message);}
   finally{btn.disabled=false;}
  }
+ // Entrada confirmada: selo verde animado por cima da janela e, em seguida, a tela da guilda.
+ function celebrateJoin(form){
+  var dialog=form.closest("dialog"),host=dialog&&dialog.querySelector(".bh-gu-window");
+  if(!host)return Promise.resolve();
+  var name=(form.querySelector("[data-guild-preview-name]")||{}).textContent||"";
+  var NS="http://www.w3.org/2000/svg",layer=doc.createElement("div"),svg=doc.createElementNS(NS,"svg");
+  layer.className="bh-gu-joined";layer.setAttribute("role","status");
+  svg.setAttribute("viewBox","0 0 120 120");svg.setAttribute("aria-hidden","true");svg.setAttribute("class","bh-gu-joined-seal");
+  var ring=doc.createElementNS(NS,"circle");ring.setAttribute("cx","60");ring.setAttribute("cy","60");ring.setAttribute("r","50");ring.setAttribute("class","bh-gu-joined-ring");
+  var tick=doc.createElementNS(NS,"path");tick.setAttribute("d","M38 62 L54 78 L84 44");tick.setAttribute("class","bh-gu-joined-tick");
+  svg.appendChild(ring);svg.appendChild(tick);
+  var burst=doc.createElement("div");burst.className="bh-gu-joined-burst";burst.setAttribute("aria-hidden","true");
+  for(var i=0;i<10;i++)burst.appendChild(doc.createElement("i"));
+  var title=doc.createElement("strong");title.textContent="Entrada confirmada";
+  var text=doc.createElement("p");text.textContent=name?"Bem-vindo à "+name+". Abrindo a guilda…":"Abrindo a guilda…";
+  layer.appendChild(burst);layer.appendChild(svg);layer.appendChild(title);layer.appendChild(text);
+  host.classList.add("has-joined");host.appendChild(layer);
+  return new Promise(function(resolve){setTimeout(resolve,2100);});
+ }
  async function refresh(){
   var response=await fetch(location.pathname+location.search,{credentials:"same-origin",cache:"no-store",headers:{"X-Requested-With":"fetch"}});
   if(!response.ok||!(response.headers.get("content-type")||"").includes("text/html"))throw new Error("Os dados foram salvos. Atualize a página para vê-los.");
@@ -63,9 +82,10 @@
      if(listResponse.ok){var freshPage=new DOMParser().parseFromString(await listResponse.text(),"text/html"),freshList=freshPage.querySelector("[data-guild-invite-list]"),oldList=doc.querySelector("[data-guild-invite-list]");if(freshList&&oldList)oldList.replaceWith(doc.importNode(freshList,true));}
     }catch(_){}
    }else if(mode==="navigate"||mode==="join"){
-    closeDialogs();toast(mode==="join"?"Você entrou na guilda!":"Salvo ✓");
     var target=result.redirect||result.url||(result.guild&&"/guilda/"+Number(result.guild.id))||location.pathname;
     var destination=new URL(target,location.origin);if(destination.origin!==location.origin)throw new Error("Destino inválido.");
+    if(mode==="join")await celebrateJoin(form);
+    else{closeDialogs();toast("Salvo ✓");}
     location.assign(destination.pathname+destination.search);
    }else{await refresh();toast("Salvo ✓");}
   }catch(error){message(form,error.message);toast(error.message,"error");}

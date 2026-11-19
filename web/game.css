@@ -227,12 +227,6 @@
 [data-kind="mercado"] .bh-ga-mk-art i:nth-child(4){animation-delay:4s}
 @keyframes bh-mk-buy{0%,12%,100%{background:rgba(var(--ga-light-rgb),.08);border-color:rgba(var(--ga-light-rgb),.3);transform:scale(1);box-shadow:none}
   5%{background:linear-gradient(140deg,rgb(var(--ga-bright-rgb)),#ff9d4d);border-color:#fff;transform:scale(1.14);box-shadow:0 0 20px rgba(var(--ga-rgb),.7)}}
-@media (prefers-reduced-motion:reduce){
-  .bh-ga-soon i,.bh-ga-mk::after,.bh-ga-mk-art i,.bh-ga-mk-art b{animation:none!important}
-  .bh-ga-mk::after{display:none}
-  .bh-ga-mk-card{transition:none}.bh-ga-mk-card:hover{transform:none}
-}
-
 /* ---------- 3. Organizações (guildas do jogo) ----------
    Só a barra do título ("ORGANIZAÇÕES - <sigla>" + botões) é de vidro. Os cartões das
    guildas ficam fora dela, logo abaixo: logo, nome, TAG, descrição e líder. */
@@ -280,8 +274,6 @@
 .bh-ga-org-go i{display:inline-block;font-style:normal;transition:transform .3s var(--bh-ease-out)}
 .bh-ga-org:hover .bh-ga-org-go{color:var(--bh-white)}
 .bh-ga-org:hover .bh-ga-org-go i{transform:translate(2px,-2px)}
-@media (prefers-reduced-motion:reduce){.bh-ga .bh-ga-org,.bh-ga-org-go i{transition:none}.bh-ga .bh-ga-org:hover{transform:none}}
-
 .bh:has(.bh-ga) .bh-footer{border-top-color:var(--ga-line)}
 
 /* ---------- Fate Trigger: preto puro e branco ---------- */
@@ -326,7 +318,6 @@
   box-shadow:0 0 0 1px rgb(var(--ga-bright-rgb)),0 0 0 7px #000,0 0 0 8px rgba(var(--ga-bright-rgb),.28),
     inset 0 -60px 80px -30px #000}
 .bh-ga[data-game="valorant"] .bh-ga-figure.is-cut::after{left:44%;top:46%;width:min(39.5rem,140%)}
-@media (prefers-reduced-motion:reduce){.bh-ga[data-game="valorant"] .bh-ga-figure.is-cut img{animation:none}}
 .bh-ga[data-game="valorant"] .bh-ga-glass,
 .bh-ga[data-game="valorant"] .bh-ga-orgs-head{
   background:linear-gradient(140deg,rgba(var(--ga-bright-rgb),.13),rgba(var(--ga-rgb),.03) 45%,rgba(var(--ga-bright-rgb),.06));
