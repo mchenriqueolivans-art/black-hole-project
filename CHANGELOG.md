@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Site de volta ao ar e junção com a produção (Claude) (19/11/2026)
+
+- O que estava em produção em 16/11 e só existia na pasta local de deploy entrou no repositório: loja de vidro, reforma das guildas (convites, cargos, logo), ficha do jogador e gráfico do perfil. Junção de três vias com o login VOID; o login VOID ficou.
+- Removido o modo reduzido que vinha nesses arquivos e a demo visual do convite por ID. Testes antigos atualizados para as telas novas. **291/291 + check.**
+- App novo na Square Cloud com o banco do snapshot de 16/11. Pagamentos seguem desligados. Falta o `DISCORD_CLIENT_SECRET` para o login funcionar.
+
 ### Login VOID — tema roxo e preto, buraco negro novo e abertura (Claude) (19/11/2026)
 
 - **Nova direção visual (decisão do dono):** sai o "preto e luz" minimalista, entra **roxo e preto** com fundo 100% preto (o roxo fica só na luz). Cores novas em `web/tokens.css` (`--bh-violet*`, `--bh-void-violet`).
