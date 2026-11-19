@@ -171,7 +171,7 @@ function shopPage(session,{affiliateSent=false}={}){
     </section>
     ${affiliate}
   </div>`;
-  return c.page({title:"Loja",body,styles:["shop.css"],scripts:["ui/afiliado.js"]});
+  return c.page({title:"Loja",body,styles:["shop.css"],scripts:["ui/afiliado.js","ui/cursor-fogo.js"]});
 }
 function redeemDone(session,productName){
   const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">
