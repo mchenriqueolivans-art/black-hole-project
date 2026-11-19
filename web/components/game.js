@@ -27,7 +27,7 @@ const HERO_ART={
   "fate-trigger":{src:"images/heroi-fate-trigger.webp",w:1234,h:2000,cut:true}, // Xiva, do kit de artes que o dono enviou (19/11/2026)
   valorant:{src:"images/heroi-valorant.webp",w:1472,h:2800,cut:true}, // Hush, retrato oficial da Riot (pedido do dono, 19/11/2026)
   superhero:{src:"images/heroi-superhero.webp",w:1816,h:2000,cut:true}, // dupla do dono, recriada em alta resolução a pedido dele (19/11/2026)
-  "gta-vi":{src:"images/heroi-gta-vi.webp",w:810,h:1080}
+  "gta-vi":{src:"images/heroi-gta-vi.webp",w:1960,h:1440} // arte oficial "Jason and Lucia Rooftop" (Rockstar), com o cenário à esquerda para cobrir o lado todo
 };
 // Pano de fundo da abertura: arte oficial do jogo, bem escura e tingida pela cor do
 // jogo, atrás do texto. Só entra onde há uma arte que funcione como cenário.
@@ -41,10 +41,12 @@ const PITCH={
 };
 // Jogos em que o painel é o mercado de itens, não o campeonato.
 const MARKET=new Set(["gta-vi"]);
+// Cada cartão tem uma mini cena animada só em CSS (formas abstratas, sem preços nem
+// itens inventados: o mercado ainda é anúncio, não há sistema por trás).
 const MARKET_TILES=[
-  {title:"Troca",text:"Ofereça um item e receba outro, direto com outro jogador."},
-  {title:"Leilão",text:"Itens raros vão para quem der o maior lance até o fim do prazo."},
-  {title:"Mercado",text:"Compre e venda com preço fixo, sem esperar."}
+  {kind:"troca",title:"Troca",text:"Ofereça um item e receba outro, direto com outro jogador.",art:"<i></i><b></b><i></i>"},
+  {kind:"leilao",title:"Leilão",text:"Itens raros vão para quem der o maior lance até o fim do prazo.",art:"<i></i><i></i><i></i><i></i><b></b>"},
+  {kind:"mercado",title:"Mercado",text:"Compre e venda com preço fixo, sem esperar.",art:"<i></i><i></i><i></i><i></i><i></i><i></i>"}
 ];
 
 const fmtDate=iso=>{
@@ -109,11 +111,13 @@ function tournamentPanel(game,tournaments){
 }
 
 function marketPanel(game){
-  return `<div class="bh-ga-glass">
-    <div class="bh-ga-glass-head"><p class="bh-ga-kicker">Mercado</p><span class="bh-ga-soon">Em breve</span></div>
+  return `<div class="bh-ga-glass bh-ga-mk">
+    <div class="bh-ga-glass-head"><p class="bh-ga-kicker">Mercado</p><span class="bh-ga-soon"><i aria-hidden="true"></i>Em breve</span></div>
     <h2>Troca, leilão e mercado de itens</h2>
     <p class="bh-ga-text">Um lugar para os jogadores de ${h(game.name)} negociarem entre si. Estamos montando; quando abrir, é aqui.</p>
-    <ul class="bh-ga-market">${MARKET_TILES.map(t=>`<li><strong>${h(t.title)}</strong><span>${h(t.text)}</span></li>`).join("")}</ul>
+    <ul class="bh-ga-mk-grid">${MARKET_TILES.map(t=>`<li class="bh-ga-mk-card" data-kind="${t.kind}">
+      <div class="bh-ga-mk-art" aria-hidden="true">${t.art}</div>
+      <strong>${h(t.title)}</strong><span>${h(t.text)}</span></li>`).join("")}</ul>
   </div>`;
 }
 

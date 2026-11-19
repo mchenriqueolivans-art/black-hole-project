@@ -23,6 +23,11 @@
   --ga-soft:#d6f4ff;--ga-mute:#8aa6b5;
   --ga-rgb:14,165,233;--ga-bright-rgb:34,211,238;--ga-light-rgb:165,243,252;--ga-deep-rgb:12,58,110;
   --ga-line:rgba(34,211,238,.18)}
+/* GTA 6: rosa e laranja do pôr do sol de Vice City sobre preto puro. */
+.bh-ga[data-game="gta-vi"]{--ga-accent:#ff5fa8;--ga-accent-hover:#ff86bf;--ga-bright:#ff86bf;--ga-on:#1c0011;
+  --ga-soft:#ffe3f0;--ga-mute:#b79aa8;
+  --ga-rgb:255,79,163;--ga-bright-rgb:255,134,191;--ga-light-rgb:255,205,228;--ga-deep-rgb:110,22,72;
+  --ga-line:rgba(255,134,191,.18)}
 .bh-ga h1{font-size:clamp(2.4rem,1.2rem + 4.4vw,4.75rem);font-weight:800;letter-spacing:-.035em;line-height:.98}
 .bh-ga h2{font-size:clamp(1.5rem,1.1rem + 1.4vw,2.1rem);font-weight:750;letter-spacing:-.02em;line-height:1.12}
 .bh-ga :focus-visible{outline:none;box-shadow:0 0 0 2px #000,0 0 0 4px var(--ga-bright);border-radius:8px}
@@ -160,17 +165,73 @@
   padding-block:var(--bh-space-5);border-block:1px solid var(--ga-line)}
 .bh-ga-facts dt{color:var(--ga-mute);font-size:var(--bh-text-sm)}
 .bh-ga-facts dd{margin:.3rem 0 0;font-weight:650;font-size:var(--bh-text-lg);font-variant-numeric:tabular-nums}
-.bh-ga-more,.bh-ga-market{list-style:none;margin:0;padding:0}
+.bh-ga-more{list-style:none;margin:0;padding:0}
 .bh-ga-more{margin-top:var(--bh-space-6);border-top:1px solid var(--ga-line)}
 .bh-ga .bh-ga-more a{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--bh-space-3);padding:var(--bh-space-4) 0;
   border-bottom:1px solid var(--ga-line);text-decoration:none;color:var(--bh-white)}
 .bh-ga-more a span{color:var(--ga-mute)}
 .bh-ga-more a:hover strong{color:var(--ga-bright)}
-.bh-ga-market{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--ga-line)}
-.bh-ga-market li{padding:var(--bh-space-5) var(--bh-space-5) var(--bh-space-2) 0}
-.bh-ga-market li + li{padding-left:var(--bh-space-5);border-left:1px solid var(--ga-line)}
-.bh-ga-market strong{display:block;font-stretch:var(--bh-display-stretch);font-size:var(--bh-text-xl)}
-.bh-ga-market span{display:block;margin-top:.45rem;color:var(--ga-soft);font-size:var(--bh-text-sm);line-height:1.5}
+/* ---------- 2b. Mercado (GTA 6): vidro com três cartões animados ---------- */
+.bh-ga-soon{display:inline-flex;align-items:center;gap:.5rem}
+.bh-ga-soon i{width:.5rem;height:.5rem;border-radius:50%;background:var(--ga-bright);box-shadow:0 0 0 0 rgba(var(--ga-bright-rgb),.7);
+  animation:bh-mk-ping 2s ease-out infinite}
+@keyframes bh-mk-ping{0%{box-shadow:0 0 0 0 rgba(var(--ga-bright-rgb),.7)}80%,100%{box-shadow:0 0 0 .6rem rgba(var(--ga-bright-rgb),0)}}
+/* Reflexo que atravessa o vidro de tempos em tempos. */
+.bh-ga-mk::after{content:"";position:absolute;inset:0 auto 0 0;width:38%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.07) 45%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.07) 55%,transparent);
+  transform:translateX(-120%) skewX(-12deg);animation:bh-mk-sheen 7s ease-in-out infinite}
+@keyframes bh-mk-sheen{0%,55%{transform:translateX(-120%) skewX(-12deg)}100%{transform:translateX(380%) skewX(-12deg)}}
+.bh-ga-mk-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--bh-space-4)}
+.bh-ga-mk-card{position:relative;display:flex;flex-direction:column;padding:var(--bh-space-5);border-radius:18px;overflow:hidden;
+  background:linear-gradient(165deg,rgba(var(--ga-light-rgb),.1),rgba(var(--ga-light-rgb),.02) 60%);
+  border:1px solid rgba(var(--ga-light-rgb),.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  transition:transform .4s var(--bh-ease-out),border-color .25s ease}
+.bh-ga-mk-card:hover{transform:translateY(-4px);border-color:rgba(var(--ga-light-rgb),.55)}
+.bh-ga-mk-card strong{display:block;margin-top:var(--bh-space-5);font-stretch:var(--bh-display-stretch);font-size:var(--bh-text-xl)}
+.bh-ga-mk-card > span{display:block;margin-top:.45rem;color:var(--ga-soft);font-size:var(--bh-text-sm);line-height:1.5}
+/* Palco da mini cena. */
+.bh-ga-mk-art{position:relative;height:7.5rem;border-radius:12px;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0,rgba(var(--ga-rgb),.22),rgba(0,0,0,.55) 70%);
+  box-shadow:inset 0 0 0 1px rgba(var(--ga-light-rgb),.12)}
+.bh-ga-mk-art i,.bh-ga-mk-art b{position:absolute;display:block}
+/* Troca: dois itens trocam de lugar; as setas piscam no meio. */
+[data-kind="troca"] .bh-ga-mk-art i{top:50%;width:2.6rem;height:2.6rem;margin-top:-1.3rem;border-radius:10px;
+  border:1px solid rgba(var(--ga-light-rgb),.6);box-shadow:0 8px 18px -8px #000;animation:bh-mk-swap-a 4.5s var(--bh-ease-out) infinite}
+[data-kind="troca"] .bh-ga-mk-art i:first-child{left:calc(50% - 5rem);background:linear-gradient(140deg,rgb(var(--ga-bright-rgb)),rgb(var(--ga-rgb)))}
+[data-kind="troca"] .bh-ga-mk-art i:last-child{left:calc(50% + 2.4rem);background:linear-gradient(140deg,#ffb36b,#ff7a3d);animation-name:bh-mk-swap-b}
+[data-kind="troca"] .bh-ga-mk-art b{left:50%;top:50%;width:1.5rem;height:1.5rem;margin:-.75rem 0 0 -.75rem;border-radius:50%;
+  border:1px dashed rgba(var(--ga-light-rgb),.7);animation:bh-ga-spin 6s linear infinite}
+@keyframes bh-mk-swap-a{0%,18%{transform:translate(0,0)}42%,68%{transform:translate(7.4rem,0)}30%{transform:translate(3.7rem,-1.6rem)}80%{transform:translate(3.7rem,1.6rem)}92%,100%{transform:translate(0,0)}}
+@keyframes bh-mk-swap-b{0%,18%{transform:translate(0,0)}42%,68%{transform:translate(-7.4rem,0)}30%{transform:translate(-3.7rem,1.6rem)}80%{transform:translate(-3.7rem,-1.6rem)}92%,100%{transform:translate(0,0)}}
+/* Leilão: lances subindo, o maior acende; a linha do prazo corre em cima. */
+[data-kind="leilao"] .bh-ga-mk-art i{bottom:1rem;width:1.5rem;border-radius:6px 6px 2px 2px;transform-origin:bottom;
+  background:linear-gradient(rgba(var(--ga-light-rgb),.75),rgba(var(--ga-rgb),.35));animation:bh-mk-bid 3.6s var(--bh-ease-out) infinite}
+[data-kind="leilao"] .bh-ga-mk-art i:nth-child(1){left:calc(50% - 4.4rem);height:1.8rem}
+[data-kind="leilao"] .bh-ga-mk-art i:nth-child(2){left:calc(50% - 2.1rem);height:2.9rem;animation-delay:.25s}
+[data-kind="leilao"] .bh-ga-mk-art i:nth-child(3){left:calc(50% + .2rem);height:3.8rem;animation-delay:.5s}
+[data-kind="leilao"] .bh-ga-mk-art i:nth-child(4){left:calc(50% + 2.5rem);height:5rem;animation-delay:.75s;
+  background:linear-gradient(#ffd08a,#ff7a3d);box-shadow:0 0 22px rgba(255,140,70,.55)}
+[data-kind="leilao"] .bh-ga-mk-art b{left:1rem;right:1rem;top:.9rem;height:3px;border-radius:3px;transform-origin:left;
+  background:linear-gradient(90deg,rgb(var(--ga-bright-rgb)),#ff9d4d);animation:bh-mk-clock 3.6s linear infinite}
+@keyframes bh-mk-bid{0%{transform:scaleY(0);opacity:0}22%,82%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+@keyframes bh-mk-clock{0%{transform:scaleX(1)}90%,100%{transform:scaleX(0)}}
+/* Mercado: vitrine de itens; um por vez acende, como uma compra. */
+[data-kind="mercado"] .bh-ga-mk-art{display:grid;grid-template-columns:repeat(3,2.3rem);grid-auto-rows:2.3rem;gap:.55rem;place-content:center}
+[data-kind="mercado"] .bh-ga-mk-art i{position:static;border-radius:8px;border:1px solid rgba(var(--ga-light-rgb),.3);
+  background:rgba(var(--ga-light-rgb),.08);animation:bh-mk-buy 4.8s ease-in-out infinite}
+[data-kind="mercado"] .bh-ga-mk-art i:nth-child(2){animation-delay:.8s}
+[data-kind="mercado"] .bh-ga-mk-art i:nth-child(3){animation-delay:1.6s}
+[data-kind="mercado"] .bh-ga-mk-art i:nth-child(6){animation-delay:2.4s}
+[data-kind="mercado"] .bh-ga-mk-art i:nth-child(5){animation-delay:3.2s}
+[data-kind="mercado"] .bh-ga-mk-art i:nth-child(4){animation-delay:4s}
+@keyframes bh-mk-buy{0%,12%,100%{background:rgba(var(--ga-light-rgb),.08);border-color:rgba(var(--ga-light-rgb),.3);transform:scale(1);box-shadow:none}
+  5%{background:linear-gradient(140deg,rgb(var(--ga-bright-rgb)),#ff9d4d);border-color:#fff;transform:scale(1.14);box-shadow:0 0 20px rgba(var(--ga-rgb),.7)}}
+@media (prefers-reduced-motion:reduce){
+  .bh-ga-soon i,.bh-ga-mk::after,.bh-ga-mk-art i,.bh-ga-mk-art b{animation:none!important}
+  .bh-ga-mk::after{display:none}
+  .bh-ga-mk-card{transition:none}.bh-ga-mk-card:hover{transform:none}
+}
 
 /* ---------- 3. Organizações (guildas do jogo) ----------
    Só a barra do título ("ORGANIZAÇÕES - <sigla>" + botões) é de vidro. Os cartões das
@@ -294,10 +355,35 @@
   background:linear-gradient(140deg,rgba(var(--ga-bright-rgb),.12),rgba(var(--ga-rgb),.03) 45%,rgba(var(--ga-bright-rgb),.06));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.5)}
 
+/* ---------- GTA 6: preto puro, rosa e laranja ----------
+   A arte oficial de Jason e Lucia não é recortada: ela ocupa a coluna inteira e as
+   bordas se dissolvem no preto. Sem névoa, grade nem brasas. */
+.bh-ga[data-game="gta-vi"] .bh-ga-hero::before,
+.bh-ga[data-game="gta-vi"] .bh-ga-fx,
+.bh-ga[data-game="gta-vi"] .bh-ga-glass::before{display:none}
+.bh-ga[data-game="gta-vi"] .bh-ga-hero::after{height:22%}
+.bh-ga[data-game="gta-vi"] .bh-ga-tabs{background:#000;-webkit-backdrop-filter:none;backdrop-filter:none}
+.bh-ga[data-game="gta-vi"] .bh-btn:not([data-variant]){box-shadow:0 0 0 1px rgba(255,255,255,.4) inset}
+/* A arte cobre o lado esquerdo inteiro, da borda da tela até o texto: fica ancorada
+   à direita da coluna e sobra para a esquerda (o que passa da tela é cortado pela
+   abertura). Só a direita e a base se dissolvem no preto. */
+.bh-ga[data-game="gta-vi"] .bh-ga-figure:not(.is-cut) img{inset:0 -20% auto auto;width:auto;height:104%;max-width:none;object-fit:fill;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 4%,#000 80%,transparent 100%),linear-gradient(to bottom,#000 0,#000 76%,transparent 99%);
+          mask-image:linear-gradient(to right,transparent 0,#000 4%,#000 80%,transparent 100%),linear-gradient(to bottom,#000 0,#000 76%,transparent 99%);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.bh-ga[data-game="gta-vi"] .bh-ga-copy::before{background:linear-gradient(#ff86bf,#ff9d4d)}
+.bh-ga[data-game="gta-vi"] .bh-ga-glass,
+.bh-ga[data-game="gta-vi"] .bh-ga-orgs-head{
+  background:linear-gradient(140deg,rgba(var(--ga-bright-rgb),.12),rgba(255,157,77,.04) 45%,rgba(var(--ga-bright-rgb),.06));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.5)}
+
 @media (max-width:899px){
   .bh-ga-hero-inner{grid-template-columns:1fr;gap:0;min-height:0}
   .bh-ga-figure{height:25rem;min-height:0}
   .bh-ga-figure.is-cut img{height:128%;top:4%}
+  .bh-ga[data-game="gta-vi"] .bh-ga-figure:not(.is-cut) img{inset:0;width:100%;height:100%;object-fit:cover;object-position:74% 0;
+    -webkit-mask-image:linear-gradient(to bottom,#000 60%,transparent 99%);mask-image:linear-gradient(to bottom,#000 60%,transparent 99%)}
+  .bh-ga[data-game="gta-vi"] .bh-ga-figure{margin-inline:calc(var(--bh-gutter,1rem) * -1)}
   .bh-ga[data-game="superhero"] .bh-ga-figure.is-cut img{height:80%;top:4%;left:50%}
   .bh-ga[data-game="superhero"] .bh-ga-figure.is-cut::before{left:50%;width:min(21rem,92%)}
   .bh-ga[data-game="superhero"] .bh-ga-figure.is-cut::after{left:50%;width:min(25rem,108%)}
@@ -312,8 +398,6 @@
   .bh-ga-figure.is-cut::after{width:min(28rem,128%)}
   .bh-ga-hero::after{height:22%}
   .bh-ga-hero::before{background:radial-gradient(30rem 22rem at 50% 24%,rgba(var(--ga-rgb),.4),transparent 70%)}
-  .bh-ga-market{grid-template-columns:1fr}
-  .bh-ga-market li{padding:var(--bh-space-4) 0}
-  .bh-ga-market li + li{padding-left:0;border-left:0;border-top:1px solid var(--ga-line)}
+  .bh-ga-mk-grid{grid-template-columns:1fr}
   .bh-ga-orgs-head .bh-row{width:100%}
 }
