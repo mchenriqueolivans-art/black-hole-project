@@ -247,6 +247,6 @@
 .bh-shop-dots i.is-on{background:var(--sh-green);transform:scale(1.25);box-shadow:0 0 8px var(--sh-green)}
 /* Em tela de toque não existe "passar o mouse": as setas ficam sempre à mostra. */
 @media (hover:none){.bh-shop-arrow{opacity:1}}
-/* Foto em pé (modelo de corpo inteiro): o quadro fica 2:3 em vez de quadrado. */
-.bh-shop-prod-img[data-shop-shape="retrato"]{aspect-ratio:2/3}
+/* Foto em pé (modelo de corpo inteiro): o quadro fica 3:4 em vez de quadrado. */
+.bh-shop-prod-img[data-shop-shape="retrato"]{aspect-ratio:3/4}
 .bh-shop-tabs[hidden]{display:none}
