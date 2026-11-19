@@ -103,18 +103,12 @@ test("login tolera erro ao consultar contexto WebGL",()=>{
   assert.deepEqual(view.calls.contexts,["webgl2"]);
 });
 
-test("redução salva evita criar ou consultar canvas no login",()=>{
-  const view=fallback({saved:true,context:"available"});
-  assertStatic(view);
-  assert.equal(view.calls.canvases,0);
-  assert.equal(view.calls.renderers,0);
-});
-
-test("classe de redução funciona mesmo quando localStorage está bloqueado",()=>{
-  const view=fallback({reducedClass:true,storageThrows:true,context:"available"});
-  assertStatic(view);
-  assert.equal(view.calls.canvases,0);
-  assert.equal(view.calls.renderers,0);
+test("escolha antiga de reduzir não congela mais a cena (o site anima sempre)",()=>{
+  // Decisão do dono (2026-11-19): sem modo reduzido. Mesmo com a escolha antiga
+  // salva e a classe presente, a cena tenta montar normalmente.
+  const view=fallback({saved:true,reducedClass:true,context:"available"});
+  assert.ok(view.calls.canvases>0,"tenta montar a cena mesmo com a escolha antiga salva");
+  assert.equal(view.calls.renderers,1,"chega a criar o renderer");
 });
 
 test("falha do renderer remove o canvas anexado e preserva o fallback do login",()=>{

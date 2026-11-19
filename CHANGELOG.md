@@ -2,6 +2,15 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Login VOID — tema roxo e preto, buraco negro novo e abertura (Claude) (19/11/2026)
+
+- **Nova direção visual (decisão do dono):** sai o "preto e luz" minimalista, entra **roxo e preto** com fundo 100% preto (o roxo fica só na luz). Cores novas em `web/tokens.css` (`--bh-violet*`, `--bh-void-violet`).
+- **Buraco negro novo, fixo e animado:** `web/motion/void-hole.js` (`[data-void-hole]`). Versão principal em **WebGL com lente gravitacional** (a luz é seguida em volta do buraco: disco de trás curvado por cima/baixo, anel de fótons, estrelas distorcidas; disco em órbita de Kepler com Doppler; bloom e grão só onde há luz). Reserva automática em canvas 2D (sem WebGL, renderizador de software, shader com falha ou máquina lenta) e qualidade adaptativa. Medido numa Intel Iris Xe integrada: ~7 ms/quadro a 1920×977.
+- **Login premium** (`web/components/login.js` + `web/auth.css`): cartão de vidro compacto que escala com a altura da tela; o botão do Discord **acende o disco** no hover; o clique faz a **câmera mergulhar** no buraco negro (~1 s) e segue para o mesmo `/entrar/discord?next=…` (clique com modificador vai direto; cronômetro garante a ida; voltar pelo cache desfaz). Sem Three.js no login.
+- **Abertura de ~3 s, só no login** (`web/motion/void-intro.js`, `[data-void-intro]`), inspirada na tela de identidade do SIED: pequeno buraco negro em anéis orbitais suga a poeira da tela, implode e a câmera mergulha nele até o login. O tempo é do CSS (some sozinha mesmo sem JavaScript); clique/tecla pula.
+- **Site inteiro sem "Reduzir animações" (decisão explícita do dono):** removidos o botão do rodapé, o handler, `web/ui/auth.js`, as regras `.bh-reduce` e a leitura da escolha nos motores; `core.js` apaga o `bh-reduce` antigo salvo nos navegadores. `test/motion-preference.test.js` trava a decisão.
+- OAuth Discord, `?next=` seguro, backend, pagamentos e bot **inalterados**. Testes do login reescritos para o novo visual. **237/237 + check.**
+
 ### Polimento geral — consistência preto-e-luz em todo o site (Claude) (12/11/2026)
 
 - **Home:** conteúdo recriado no padrão novo — sem botão dourado (→ branco), sem cartões de vidro (→ blocos de fio), sem rótulos "01/02/03" nem eyebrow com middot. Membros em cartões-linha discretos; estatísticas em números grandes. Mantém a cena fixa do buraco negro. `web/components/home.js` + `web/home.css` (reusa `pages.css`).

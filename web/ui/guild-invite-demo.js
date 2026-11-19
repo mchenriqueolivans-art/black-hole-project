@@ -19,7 +19,6 @@
       root.classList.add("is-verifying");
       if(success)success.hidden=true;
       if(field.bhCode)field.bhCode.setState("checking","Verificando ID da guilda…");
-      var reduced=document.documentElement.classList.contains("bh-reduce");
       timer=setTimeout(function(){
         timer=0;
         root.classList.remove("is-verifying");
@@ -35,7 +34,7 @@
           active.setSelectionRange(end,end);
         }
         if(belongsToCode&&typeof active.blur==="function")active.blur();
-      },reduced?120:900);
+      },900);
     }
 
     field.addEventListener("bh:code-complete",verify);

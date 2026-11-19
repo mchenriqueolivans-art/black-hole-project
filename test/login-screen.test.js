@@ -1,8 +1,9 @@
 "use strict";
-// Tela de ENTRADA (login) recriada: porta de entrada do site privado, com a
-// cena 3D real (motion/blackhole.js no modo "login"). O botão preserva o
-// retorno seguro e NADA do fluxo de OAuth muda. Mantém as garantias de
-// segurança/acessibilidade; as asserções de estrutura acompanham o novo visual.
+// Tela de ENTRADA (login) no tema roxo e preto: porta de entrada do site
+// privado, com o buraco negro VOID (motion/void-hole.js — canvas 2D, fixo e
+// animado, sem Three.js). O botão preserva o retorno seguro e NADA do fluxo de
+// OAuth muda. Mantém as garantias de segurança/acessibilidade; as asserções de
+// estrutura acompanham o novo visual.
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
@@ -75,20 +76,84 @@ test("o login é uma tela independente, sem navegação para o resto do site",()
   assert.doesNotMatch(html,/ainda não publicada/,"sem tarja fora do preview");
 });
 
-test("a cena é o buraco negro 3D real (modo login), decorativo e sem arte raster pesada",()=>{
+test("a cena é o buraco negro VOID (fixo e animado), decorativo e sem arte raster pesada",()=>{
   const html=loginScreen();
-  const scene=/<div\b(?=[^>]*\bdata-blackhole\b)[^>]*>/.exec(html)?.[0];
-  assert.ok(scene,"a tela monta a cena 3D em um contêiner [data-blackhole]");
-  assert.match(scene,/\bdata-bh-mode="login"/,"a cena usa a coreografia do modo login");
-  assert.match(html,/<div\b[^>]*\bdata-bh-stage\b[^>]*\baria-hidden="true"/,"a cena é decoração, fora da leitura");
-  assert.match(html,/<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="\/motion\/blackhole\.js(?:\?v=[a-f0-9]{16})?")[^>]*><\/script>/,
+  assert.match(html,/<div\b[^>]*\bclass="bh-auth-scene"[^>]*\baria-hidden="true"[^>]*>\s*<div\b[^>]*\bdata-void-hole\b/,
+    "a tela monta o buraco negro em [data-void-hole], dentro de uma cena decorativa fora da leitura");
+  assert.match(html,/<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="\/motion\/void-hole\.js(?:\?v=[a-f0-9]{16})?")[^>]*><\/script>/,
     "a cena é carregada como módulo externo local (CSP)");
+  assert.doesNotMatch(html,/motion\/blackhole\.js|vendor\/three/,"o login não carrega mais o motor 3D (Three.js)");
+  assert.doesNotMatch(html,/data-bh-mode=/,"o buraco negro do login é fixo: sem coreografia de scroll");
+  const src=fs.readFileSync(path.join(__dirname,"..","web","motion","void-hole.js"),"utf8");
+  assert.doesNotMatch(src,/bh-reduce/,"anima sempre: não lê escolha de reduzir");
+  assert.doesNotMatch(src,/matchMedia\([^)]*prefers-reduced-motion/,"não desliga pelo aviso do sistema");
+  assert.match(src,/visibilitychange/,"pausa com a aba oculta");
+  assert.match(src,/requestAnimationFrame/,"é animado continuamente");
+  assert.match(src,/getContext\("webgl"/,"versão principal: lente gravitacional em WebGL");
+  assert.match(src,/getContext\("2d"\)/,"reserva em canvas 2D para máquinas sem WebGL");
+  assert.match(src,/if\(!mountGL\(el\)\)mount2D\(el\)/,"cai na reserva sozinho quando o WebGL falha");
+  assert.match(src,/const BRIGHT=[\s\S]*const BLUR=[\s\S]*const COMPOSITE=/,"acabamento: bloom em três passadas");
   assert.doesNotMatch(html,/void-gateway|void-observatory|bh-login-art|data-scene-texture/,
     "sem a arte raster pesada nem a moldura de imagem anteriores");
   assert.doesNotMatch(html,/<img\b/,"a composição não depende de nenhuma imagem retangular");
 });
 
-test("a entrada informa o vínculo com Discord e oferece controle próprio de animação",()=>{
+test("o botão do Discord acende o buraco negro e o clique mergulha sem prender o login",()=>{
+  const html=loginScreen({next:"/loja"});
+  assert.match(html,/<div\b(?=[^>]*\bdata-void-hole\b)(?=[^>]*\bdata-void-link="\[data-login-discord\]")[^>]*>/,
+    "a cena sabe qual link a acende e dispara o mergulho");
+  assert.match(html,/<p\b(?=[^>]*\brole="status")(?=[^>]*\baria-live="polite")(?=[^>]*\bdata-void-status\b)[^>]*><\/p>/,
+    "leitor de tela é avisado quando o Discord está abrindo");
+  assert.equal(oauthLink(html).href,"/entrar/discord?next=%2Floja","o link continua sendo o OAuth real (funciona sem JavaScript)");
+  const src=fs.readFileSync(path.join(__dirname,"..","web","motion","void-hole.js"),"utf8");
+  assert.match(src,/pointerenter[\s\S]*pointerleave[\s\S]*focus[\s\S]*blur/,"mouse e teclado acendem o disco");
+  assert.match(src,/e\.button!==0\|\|e\.metaKey\|\|e\.ctrlKey\|\|e\.shiftKey\|\|e\.altKey/,
+    "clique com modificador (nova aba etc.) segue o comportamento normal do link");
+  assert.match(src,/if\(document\.hidden\)return;/,"aba oculta: sem mergulho, vai direto");
+  assert.match(src,/setTimeout\(go,DIVE_MS\+\d+\)/,"cronômetro garante a ida ao Discord mesmo se a animação travar");
+  assert.match(src,/location\.assign\(dive\.href\)/,"o mergulho termina indo para o mesmo endereço do link");
+  assert.match(src,/pageshow[\s\S]*persisted[\s\S]*is-diving/,"voltar pelo cache do navegador desfaz o mergulho");
+  const css=fs.readFileSync(path.join(__dirname,"..","web","auth.css"),"utf8");
+  assert.match(css,/\.bh-auth\.is-diving \.bh-auth-card\{animation:bh-auth-card-out/,"o cartão sai durante o mergulho");
+});
+
+test("decisão do dono: o login anima sempre e começa sozinho, sem botão de reduzir",()=>{
+  const html=loginScreen();
+  assert.doesNotMatch(html,/data-bh-motion-toggle|Reduzir anima|Ativar anima/,"o login não oferece botão de reduzir animações");
+  assert.doesNotMatch(html,/ui\/auth\.js/,"o script que só servia ao botão saiu");
+  const src=fs.readFileSync(path.join(__dirname,"..","web","motion","void-hole.js"),"utf8");
+  assert.match(src,/function sync\(\)\{\s*if\(dead\)return;\s*if\(document\.hidden\)\{stop\(\);return;\}\s*start\(\);/,
+    "a cena começa sozinha e só pausa com a aba oculta");
+  assert.doesNotMatch(src,/prefersStill|function still/,"não existe mais modo parado");
+  const css=fs.readFileSync(path.join(__dirname,"..","web","auth.css"),"utf8");
+  assert.doesNotMatch(css,/\.bh-reduce/,"o CSS do login não tem modo reduzido");
+});
+
+test("abertura de ~3 s antes do login: some sozinha, dá para pular e não prende ninguém",()=>{
+  const html=loginScreen({next:"/loja"});
+  const overlay=/<div class="bh-intro" data-void-intro aria-hidden="true">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/.exec(html)?.[0];
+  assert.ok(overlay,"a camada da abertura existe e é decorativa (fora da leitura)");
+  assert.match(overlay,/data-intro-anchor/,"o símbolo marca onde o buraco negro pequeno fica");
+  assert.match(overlay,/Black Hole[\s\S]*Esports[\s\S]*Entrando no VOID/,"mostra a marca e o status, como uma tela de identidade");
+  assert.doesNotMatch(overlay,/<a\b|<button\b|<input\b|tabindex/,"nada focável escondido atrás da abertura");
+  assert.match(html,/<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="\/motion\/void-intro\.js(?:\?v=[a-f0-9]{16})?")[^>]*><\/script>/,
+    "o desenho é um módulo local (CSP)");
+  assert.doesNotMatch(html,/intro-pending/,"o cartão só espera se o JavaScript rodar (a classe vem dele)");
+  assert.equal(oauthLink(html).href,"/entrar/discord?next=%2Floja","o login por baixo continua o mesmo");
+  const css=fs.readFileSync(path.join(__dirname,"..","web","auth.css"),"utf8");
+  assert.match(css,/\.bh-intro\{[^}]*animation:bh-intro-out \.5s [^}]*2\.8s forwards\}/,
+    "o CSS tira a abertura sozinho em 2,8 s + 0,5 s, mesmo sem JavaScript");
+  assert.match(css,/@keyframes bh-intro-out\{to\{opacity:0;visibility:hidden\}\}/,"ao sumir ela deixa de bloquear cliques");
+  const src=fs.readFileSync(path.join(__dirname,"..","web","motion","void-intro.js"),"utf8");
+  assert.match(src,/const T_END=2\.8;/,"o fim do desenho bate com o tempo do CSS");
+  assert.match(src,/setTimeout\(\(\)=>finish\(false\),T_END\*1000\)/,"termina pelo relógio, mesmo se os quadros travarem");
+  assert.match(src,/addEventListener\("pointerdown",skipNow\)[\s\S]*addEventListener\("keydown",skipNow\)/,"clique, toque ou tecla pulam a abertura");
+  assert.match(src,/body\.classList\.remove\("intro-pending"\)/,"no fim o cartão do login entra");
+  const hole=fs.readFileSync(path.join(__dirname,"..","web","motion","void-hole.js"),"utf8");
+  assert.match(hole,/introUntil=performance\.now\(\)\+4000/,"o buraco negro grande espera a abertura, com limite de 4 s");
+});
+
+test("a entrada informa o vínculo com Discord sem pedir senha",()=>{
   const html=loginScreen();
   const text=html.replace(/<[^>]*>/g," ").replace(/\s+/g," ");
   oauthLink(html);
@@ -96,8 +161,6 @@ test("a entrada informa o vínculo com Discord e oferece controle próprio de an
   assert.match(text,/servidor(?:es)?/i,"informa acesso à lista de servidores");
   assert.match(text,/primeira vez|conta (?:é|será) criada|criamos a sua conta/i,"explica o primeiro acesso sem fluxo de senha falso");
   assert.doesNotMatch(html,/<input\b[^>]*\btype="(?:email|password)"/i,"não pede credenciais que o site não autentica");
-  assert.match(html,/<button\b(?=[^>]*\btype="button")(?=[^>]*\bdata-bh-motion-toggle)[^>]*>[\s\S]*?\S[\s\S]*?<\/button>/,
-    "a tela independente mantém um controle próprio para reduzir movimento");
 });
 
 test("/admin/preview/login é só da organização e mostra a tarja de preview",async()=>{
@@ -145,4 +208,5 @@ test("a home autenticada continua com a mesma cena após recriar o login",async(
   const home=await response.text();
   assert.match(home,/data-blackhole[^>]*data-bh-mode="home"[^>]*data-bh-dock/,"a home monta a cena do buraco negro no modo home (cena fixa)");
   assert.doesNotMatch(home,/data-bh-overlay/,"home sem overlay");
+  assert.doesNotMatch(home,/data-void-intro|void-intro\.js/,"a abertura é só do login");
 });

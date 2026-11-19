@@ -2,8 +2,8 @@
  * BLACK HOLE — motor de animação (Plano Mestre, Fase 4)
  *
  * Script clássico (sem import): usa os globais gsap, ScrollTrigger e Lenis
- * carregados antes dele. Se alguma biblioteca faltar, ou se a pessoa pediu
- * menos movimento, a página funciona inteira sem animação.
+ * carregados antes dele. Se alguma biblioteca faltar, a página funciona
+ * inteira sem animação.
  *
  * Uso no HTML:
  *   <div data-reveal>                 surge ao entrar na tela (sobe 24px)
@@ -20,14 +20,14 @@
 (function(){
   "use strict";
   var root=document.documentElement;
-  // Animações LIGADAS por padrão (não seguimos o prefers-reduced-motion do SO).
-  // Só reduz quando a própria pessoa escolheu, salvo em localStorage.
-  var reduced=false;
-  try{reduced=localStorage.getItem("bh-reduce")==="1";}catch(e){}
-  if(reduced)root.classList.add("bh-reduce");
+  // Decisão do dono (2026-11-19): animações SEMPRE ligadas, sem opção de reduzir
+  // (nem pelo aviso do sistema, nem por botão). Apaga a escolha antiga
+  // "bh-reduce" que navegadores tenham salvo quando o botão existia.
+  try{localStorage.removeItem("bh-reduce");}catch(e){}
   var hasGsap=typeof window.gsap!=="undefined"&&typeof window.ScrollTrigger!=="undefined";
-  var api=window.BHMotion={reduced:reduced,enabled:false,lenis:null,refresh:function(){},onFrame:function(){return function(){};}};
-  if(reduced||!hasGsap)return;
+  // "reduced" fica no objeto só por compatibilidade: é sempre false.
+  var api=window.BHMotion={reduced:false,enabled:false,lenis:null,refresh:function(){},onFrame:function(){return function(){};}};
+  if(!hasGsap)return;
 
   var gsap=window.gsap,ScrollTrigger=window.ScrollTrigger;
   gsap.registerPlugin(ScrollTrigger);

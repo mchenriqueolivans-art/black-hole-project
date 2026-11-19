@@ -22,10 +22,9 @@
     }
   }
   function scrollTo(target){
-    const reduced=document.documentElement.classList.contains("bh-reduce");
     const margin=parseFloat(getComputedStyle(target).scrollMarginTop)||0;
-    if(window.BHMotion?.lenis)window.BHMotion.lenis.scrollTo(target,{offset:-margin,immediate:reduced});
-    else target.scrollIntoView({behavior:reduced?"instant":"smooth",block:"start"});
+    if(window.BHMotion?.lenis)window.BHMotion.lenis.scrollTo(target,{offset:-margin});
+    else target.scrollIntoView({behavior:"smooth",block:"start"});
   }
   root.addEventListener("click",event=>{
     if(event.defaultPrevented)return;

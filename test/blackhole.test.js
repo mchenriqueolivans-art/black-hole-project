@@ -68,10 +68,10 @@ test("a CSP permite o que o Three.js precisa, sem afrouxar o resto",async()=>{
   assert.doesNotMatch(csp,/unsafe-inline|unsafe-eval|https:\/\//);
 });
 
-test("o código da cena importa o Three.js local, exporta mount e trata ausência de WebGL / reduced-motion",()=>{
+test("o código da cena importa o Three.js local, exporta mount e trata ausência de WebGL",()=>{
   assert.match(BH,/import \* as THREE from "\.\.\/vendor\/three\.module\.min\.js"/,"importa o three fixado no projeto");
   assert.match(BH,/export \{mount\}/);
-  assert.match(BH,/prefers-reduced-motion/,"respeita a preferência de menos movimento");
+  assert.doesNotMatch(BH,/bh-reduce|matchMedia\([^)]*prefers-reduced-motion/,"anima sempre: sem modo reduzido (decisão do dono)");
   assert.match(BH,/supportsWebGL/,"detecta ausência de WebGL");
   assert.match(BH,/is-static/,"cai no fallback estático quando não pode rodar");
   assert.match(BH,/IntersectionObserver/,"pausa fora da tela");

@@ -11,19 +11,13 @@
  *    sem o atributo, é a home. (Ver PROMPT-LOGIN-DASHBOARD-BLACK-HOLE.md.)
  *  - Orçamento: limita o pixel ratio, cai de qualidade em telas fracas e
  *    PARA quando sai da tela ou a aba fica oculta.
- *  - Degrada com elegância: sem WebGL ou com prefers-reduced-motion, deixa
- *    o fundo estático de CSS (classe .bh-bh-fallback) e não faz nada.
+ *  - Degrada com elegância: sem WebGL, deixa o fundo estático de CSS
+ *    (classe .bh-bh-fallback) e não faz nada. Com WebGL anima SEMPRE
+ *    (decisão do dono, 2026-11-19: não há opção de reduzir animações).
  *
  * A página NÃO depende desta cena para nada de conteúdo; é decoração.
  */
 import * as THREE from "../vendor/three.module.min.js";
-
-// Animação do buraco negro LIGADA por padrão, ignorando o prefers-reduced-motion
-// do sistema. core.js roda antes e marca html.bh-reduce se a pessoa optou por reduzir.
-const reduceMotion=(function(){
-  try{if(localStorage.getItem("bh-reduce")==="1")return true;}catch(e){}
-  return document.documentElement.classList.contains("bh-reduce");
-})();
 
 function supportsWebGL(){
   try{
@@ -216,8 +210,8 @@ function createScene(container,canvas,mode){
 function mount(container){
   if(container.dataset.blackholeReady)return;
   container.dataset.blackholeReady="1";
-  // Sem WebGL ou com menos movimento: mantém o fundo estático de CSS.
-  if(reduceMotion||!supportsWebGL()){container.classList.add("is-static");return;}
+  // Sem WebGL: mantém o fundo estático de CSS.
+  if(!supportsWebGL()){container.classList.add("is-static");return;}
 
   const canvas=document.createElement("canvas");
   canvas.className="bh-bh-canvas";

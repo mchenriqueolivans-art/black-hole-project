@@ -18,7 +18,7 @@ body.bh{
 }
 .bh main{flex:1}
 .bh img,.bh svg,.bh canvas{display:block;max-width:100%}
-.bh a{color:inherit}
+.bh a:not(.bh-btn){color:inherit}
 .bh :focus-visible{outline:none;box-shadow:var(--bh-ring);border-radius:var(--bh-radius-sm)}
 .bh ::selection{background:var(--bh-gold);color:var(--bh-on-gold)}
 .bh-skip{position:absolute;left:var(--bh-space-4);top:-4rem;z-index:99;padding:var(--bh-space-2) var(--bh-space-4);
@@ -82,9 +82,6 @@ body.bh{
 /* ---- rodapé ------------------------------------------------------------- */
 .bh-footer{border-top:1px solid var(--bh-line);padding-block:var(--bh-space-6);color:var(--bh-steel);font-size:var(--bh-text-sm)}
 .bh-footer .bh-wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--bh-space-4)}
-.bh-motion-toggle{font:inherit;color:var(--bh-silver);background:none;border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-pill);
-  padding:var(--bh-space-1) var(--bh-space-3);cursor:pointer;transition:color var(--bh-fast) linear,border-color var(--bh-fast) linear}
-.bh-motion-toggle:hover{color:var(--bh-white);border-color:var(--bh-silver)}
 
 /* ---- botões ------------------------------------------------------------- */
 .bh-btn{
@@ -237,11 +234,8 @@ a.bh-card:hover{border-color:var(--bh-silver);background:var(--bh-surface-2)}
 /* Só esconde o que será revelado quando o motor confirmou que vai animar. */
 html.bh-motion [data-reveal]{opacity:0}
 html.bh-motion [data-reveal].is-revealed{opacity:1}
-/* Reducao de animacao NAO depende mais do aviso do sistema operacional: as
-   animacoes ficam ligadas por padrao. So reduzem quando a propria pessoa
-   escolhe (classe html.bh-reduce, gravada em localStorage pelo botao). */
-html.bh-reduce.bh-motion [data-reveal]{opacity:1}
-html.bh-reduce .bh *,html.bh-reduce .bh *::before,html.bh-reduce .bh *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+/* Sem modo de animacao reduzida: decisao do dono (2026-11-19), o site anima
+   sempre (nem aviso do sistema operacional, nem botao). */
 /* Lenis (scroll suave) */
 html.lenis,html.lenis body{height:auto}
 .lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
@@ -289,7 +283,6 @@ html.lenis,html.lenis body{height:auto}
 .bh-bh::after{content:"";position:absolute;left:50%;top:48%;width:9rem;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:#000;box-shadow:0 0 3rem 1rem #000}
 /* Quando o 3D assume, o desenho de CSS some suavemente. */
 .bh-bh.is-live::before,.bh-bh.is-live::after{opacity:0;transition:opacity 1.2s var(--bh-ease-out)}
-html.bh-reduce .bh-bh::before{filter:blur(16px) saturate(.9)}
 
 /* ---- home (Fase 6) ------------------------------------------------------ */
 /* Ritmo vertical entre os blocos de uma seção, sem estilo inline. */
@@ -361,10 +354,8 @@ html.bh-reduce .bh-bh::before{filter:blur(16px) saturate(.9)}
 @supports (animation-timeline:scroll()){
   .bh-console-orbit{animation:bh-console-orbit auto linear both;animation-timeline:scroll(root block)}
 }
-html.bh-reduce .bh-console-orbit{animation:none;transform:none}
 .bh-console-art img{width:100%;height:100%;object-fit:cover;transform:scale(1.06);transition:transform 1.2s var(--bh-ease-out)}
 .bh-console-identity:hover .bh-console-art img{transform:scale(1.13) rotate(-2deg)}
-html.bh-reduce .bh-console .bh-console-art img{transform:none;transition:none}
 .bh-console-identity{display:flex;flex-direction:column}
 .bh-console-identity-body{padding:22px;display:flex;flex-direction:column;flex:1}
 .bh-console-person{display:flex;align-items:center;gap:13px;min-width:0}

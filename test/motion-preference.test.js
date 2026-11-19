@@ -1,31 +1,36 @@
 "use strict";
-// Correção pedida pelo dono: as animações ficam LIGADAS por padrão, ignorando o
-// prefers-reduced-motion do sistema (que PCs "otimizados" costumam reportar).
-// A redução só acontece quando a pessoa escolhe (classe html.bh-reduce via
-// localStorage), e há um botão de opt-out. Este teste trava esse comportamento
-// no código-fonte (o render em si é conferido no navegador).
+// Decisão do dono (2026-11-19): o site anima SEMPRE. Não há botão de reduzir
+// animações nem modo reduzido — nem pelo aviso do sistema
+// (prefers-reduced-motion), nem por escolha salva. core.js ainda apaga a
+// escolha antiga ("bh-reduce") que navegadores guardaram quando o botão
+// existia. Este teste trava esse comportamento no código-fonte (o render em si
+// é conferido no navegador).
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const WEB=path.join(__dirname,"..","web");
 const read=p=>fs.readFileSync(path.join(WEB,p),"utf8");
+const MOTION=["motion/core.js","motion/blackhole.js","motion/void-hole.js"];
 
-test("o CSS não desliga animação pelo aviso do sistema; usa a classe de opt-in",()=>{
-  for(const file of ["tokens.css","ui.css"]){
+test("o CSS do site novo não tem modo reduzido (nem pelo SO, nem por classe)",()=>{
+  for(const file of ["tokens.css","ui.css","pages.css","account.css","home.css","auth.css"]){
     const css=read(file);
-    assert.doesNotMatch(css,/@media\s*\(prefers-reduced-motion/,file+" não deve zerar animação pelo @media do SO");
-    assert.match(css,/\.bh-reduce/,file+" reduz só pela classe explícita");
+    assert.doesNotMatch(css,/@media\s*\(prefers-reduced-motion/,file+" não zera animação pelo @media do SO");
+    assert.doesNotMatch(css,/\.bh-reduce/,file+" não tem modo reduzido por classe");
   }
 });
 
-test("o motor e o buraco negro leem a escolha salva (localStorage), não o matchMedia",()=>{
+test("os motores de animação não leem escolha de reduzir nem o aviso do sistema",()=>{
+  for(const file of MOTION){
+    const src=read(file);
+    assert.doesNotMatch(src,/localStorage\.getItem\("bh-reduce"\)/,file+" não lê escolha de reduzir");
+    assert.doesNotMatch(src,/classList\.(?:add|contains)\("bh-reduce"\)/,file+" não usa a classe de redução");
+    assert.doesNotMatch(src,/matchMedia\([^)]*prefers-reduced-motion/,file+" não obedece ao aviso do sistema");
+  }
   const core=read("motion/core.js");
-  assert.match(core,/localStorage\.getItem\("bh-reduce"\)/);
-  assert.doesNotMatch(core,/matchMedia\([^)]*prefers-reduced-motion/,"core.js não gate pelo SO");
-  const bh=read("motion/blackhole.js");
-  assert.match(bh,/localStorage\.getItem\("bh-reduce"\)/);
-  assert.doesNotMatch(bh,/matchMedia\([^)]*prefers-reduced-motion/,"blackhole.js não gate pelo SO");
+  assert.match(core,/localStorage\.removeItem\("bh-reduce"\)/,"core.js apaga a escolha antiga salva no navegador");
+  assert.match(core,/reduced:false/,"BHMotion.reduced fica sempre false (compatibilidade)");
 });
 
 test("o buraco negro usa palco fixo e desliza para o lado no scroll (estilo sites grandes)",()=>{
@@ -42,11 +47,11 @@ test("o buraco negro usa palco fixo e desliza para o lado no scroll (estilo site
   assert.match(home,/data-bh-mode="home"/,"a home usa a coreografia do modo home");
 });
 
-test("existe o botão de opt-out e o handler que salva e recarrega",()=>{
+test("não existe botão de reduzir animações em nenhuma tela do site novo",()=>{
   const inter=read("ui/interactions.js");
-  assert.match(inter,/data-bh-motion-toggle/);
-  assert.match(inter,/localStorage\.setItem\("bh-reduce","1"\)/);
-  assert.match(inter,/location\.reload\(\)/);
+  assert.doesNotMatch(inter,/data-bh-motion-toggle|bh-reduce/,"sem handler do botão");
   const comp=fs.readFileSync(path.join(__dirname,"..","web","components","index.js"),"utf8");
-  assert.match(comp,/data-bh-motion-toggle/,"o rodapé tem o botão");
+  assert.doesNotMatch(comp,/data-bh-motion-toggle|Reduzir anima|Ativar anima/,"o rodapé não tem o botão");
+  for(const file of ["account.js","guild-invite-demo.js"])
+    assert.doesNotMatch(read("ui/"+file),/bh-reduce/,"ui/"+file+" não depende do modo reduzido");
 });

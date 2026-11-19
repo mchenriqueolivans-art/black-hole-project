@@ -34,6 +34,15 @@
   --bh-ok:#6fd6a0;
   --bh-danger:#ff6b6b;
   --bh-on-gold:#0d0d0d;
+  /* Cor — tema roxo e preto (VOID). Entra pela tela de login. */
+  --bh-void-violet:#000000;   /* fundo das telas VOID: preto absoluto (o roxo fica só na luz) */
+  --bh-violet:#7c3aed;        /* ação principal (texto branco passa no contraste AA) */
+  --bh-violet-hover:#8449f0;
+  --bh-violet-bright:#a78bfa; /* destaques, brilho */
+  --bh-violet-soft:#d8ccff;   /* texto secundário sobre o preto */
+  --bh-violet-mute:#9a8fb8;   /* texto de apoio */
+  --bh-violet-deep:#4c1d95;
+  --bh-violet-glow:rgba(139,92,246,.55);
 
   /* Vidro (cartões sobre o buraco negro ou sobre imagem) */
   --bh-glass-fill:rgba(255,255,255,.045);
@@ -95,5 +104,4 @@
   --bh-z-toast:70;
 }
 
-/* Durações só zeram quando a pessoa opta por reduzir (não pelo aviso do SO). */
-:root.bh-reduce{--bh-fast:0ms;--bh-base:0ms;--bh-slow:0ms}
+/* Sem modo reduzido: o site anima sempre (decisão do dono, 2026-11-19). */
