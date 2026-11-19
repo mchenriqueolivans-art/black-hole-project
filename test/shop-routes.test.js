@@ -105,15 +105,15 @@ test("painel: criar produto e revogar código funcionam pelo visual novo",async(
 
 test("cartão de produto: setas só aparecem quando há mais de uma foto",()=>{
   const {merchCard}=require("../web/components/shop");
-  const one=merchCard(["camisa-preta","Camisa <b>","vestuario","Linha"]);
+  const one=merchCard(["garrafas","Camisa <b>","vestuario","Linha"]);
   assert.equal((one.match(/data-shop-shot/g)||[]).length,1);
   assert.doesNotMatch(one,/data-shop-step|data-shop-gallery|bh-shop-dots/);
   assert.doesNotMatch(one,/<b>/,"nome do produto escapado");
-  const two=merchCard([["camisa-preta","camisa-branca"],"Kit","feminino","Linha"]);
+  const two=merchCard([["garrafas","mochilas"],"Kit","feminino","Linha"]);
   assert.equal((two.match(/data-shop-shot/g)||[]).length,2);
   assert.equal((two.match(/data-shop-shot hidden/g)||[]).length,1,"só a primeira foto começa visível");
   assert.match(two,/data-shop-step="-1"/);assert.match(two,/data-shop-step="1"/);
   assert.equal((two.match(/<i[ >]/g)||[]).length,2,"um pontinho por foto");
-  assert.match(merchCard(["camisa-preta","Kit","feminino","Linha","retrato"]),/data-shop-shape="retrato"/,"foto em pé (modelo de corpo inteiro)");
+  assert.match(merchCard(["garrafas","Kit","feminino","Linha","retrato"]),/data-shop-shape="retrato"/,"foto em pé (modelo de corpo inteiro)");
   assert.doesNotMatch(two,/ style="/);
 });

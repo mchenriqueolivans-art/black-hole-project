@@ -68,21 +68,9 @@ const P3_TICKER=["P3ninha Otimizador","Desconto pela BLACK HOLE","Mais FPS","Mic
 // do dono, como ele fez (web/images/loja/): nada de recortar peça nem de recriar por IA
 // (ele testou e não gostou). Sem preço e sem compra por enquanto: tudo "Em breve".
 const MERCH=[
-  ["camisa-preta","Camisa Oficial Preta","vestuario","Jersey 2026 · frente e costas com o seu nick"],
-  ["camisa-branca","Camisa Oficial Branca","vestuario","Jersey 2026 · frente e costas com o seu nick"],
-  ["jaquetas","Jaqueta Oficial","vestuario","Preta e branca"],
-  ["fem-jaqueta","Jaqueta Feminina","feminino","Linha feminina"],
-  ["fem-camisa-preta","Camisa Feminina Preta","feminino","Linha feminina"],
-  ["fem-camisa-branca","Camisa Feminina Branca","feminino","Linha feminina"],
-  ["fem-legging","Legging","feminino","Linha feminina"],
-  ["fem-shorts","Shorts","feminino","Linha feminina"],
-  ["fem-saia","Saia","feminino","Linha feminina"],
-  ["fem-tenis","Tênis","feminino","Linha feminina"],
-  ["fem-meias","Meias","feminino","Linha feminina"],
   ["garrafas","Garrafa Térmica","acessorios","Hydration Line 2026 · preta e branca"],
   ["mochilas","Mochila","acessorios","Preta e branca"],
-  ["joias","Anel e Colar","acessorios","Joalheria BLACK HOLE"],
-  ["kit-caixa","Kit na Caixa","kits","Camisa oficial na caixa de colecionador"]
+  ["joias","Anel e Colar","acessorios","Joalheria BLACK HOLE"]
 ];
 const MERCH_CATS=[["tudo","Tudo"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
 // O primeiro campo é a foto do produto. Para mais de um ângulo, use uma lista:
@@ -117,6 +105,8 @@ function shopPage(session,{affiliateSent=false}={}){
     : soonCard("ico-coin","Moedas de jogo","Recarga de moedas dos jogos que você joga.")
       +soonCard("ico-gift","Gift cards","Créditos para as principais plataformas.")
       +soonCard("ico-star","Créditos BLACK HOLE","Saldo da casa para usar na loja e nos campeonatos.");
+  // Filtro: só as categorias que têm produto (e some se sobrar uma só).
+  const merchCats=MERCH_CATS.filter(([value])=>value==="tudo"||MERCH.some(m=>m[2]===value));
   const ticker=P3_TICKER.map(t=>`<span>${h(t)}</span>`).join("");
   const logo=assetUrl("images/p3ninha-logo.webp");
 
@@ -193,7 +183,7 @@ function shopPage(session,{affiliateSent=false}={}){
     <section class="bh-shop-section" id="loja">
       <div class="bh-shop-wrap">
         <header class="bh-shop-head"><h2>Loja</h2>
-          <div class="bh-shop-tabs" role="group" aria-label="Filtrar produtos">${MERCH_CATS.map(([value,label],i)=>`<button type="button" data-shop-filter="${value}" aria-pressed="${i===0?"true":"false"}">${h(label)}</button>`).join("")}</div></header>
+          <div class="bh-shop-tabs" role="group" aria-label="Filtrar produtos"${merchCats.length>2?"":" hidden"}>${merchCats.map(([value,label],i)=>`<button type="button" data-shop-filter="${value}" aria-pressed="${i===0?"true":"false"}">${h(label)}</button>`).join("")}</div></header>
         <ul class="bh-shop-prods" data-shop-grid>${MERCH.map(merchCard).join("")}</ul>
         <p class="bh-shop-prods-note">Coleção em preparação: preços e venda serão anunciados aqui.</p>
 

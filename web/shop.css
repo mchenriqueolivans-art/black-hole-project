@@ -249,3 +249,4 @@
 @media (hover:none){.bh-shop-arrow{opacity:1}}
 /* Foto em pé (modelo de corpo inteiro): o quadro fica 2:3 em vez de quadrado. */
 .bh-shop-prod-img[data-shop-shape="retrato"]{aspect-ratio:2/3}
+.bh-shop-tabs[hidden]{display:none}
