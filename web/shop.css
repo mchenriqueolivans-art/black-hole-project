@@ -126,9 +126,9 @@
 .bh-shop-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;padding-bottom:1.2rem;border-bottom:1px solid rgba(255,255,255,.14)}
 .bh-shop-head h2{margin:0;font-stretch:var(--bh-display-stretch,125%);font-weight:900;text-transform:uppercase;font-size:clamp(1.8rem,1.2rem + 2vw,2.8rem);letter-spacing:-.02em}
 .bh-shop-tabs{display:flex;flex-wrap:wrap;gap:.5rem}
-.bh-shop-tabs a{padding:.5rem .95rem;border-radius:999px;border:1px solid rgba(255,255,255,.22);color:var(--sh-soft);font-size:.82rem;font-weight:650;text-decoration:none;
+.bh-shop-tabs a,.bh-shop-tabs button{padding:.5rem .95rem;border-radius:999px;border:1px solid rgba(255,255,255,.22);color:var(--sh-soft);font-size:.82rem;font-weight:650;text-decoration:none;
   transition:color .2s,border-color .2s,background-color .2s}
-.bh-shop-tabs a:hover{color:#00160a;background:var(--sh-green);border-color:var(--sh-green)}
+.bh-shop-tabs a:hover,.bh-shop-tabs button:hover,.bh-shop-tabs button[aria-pressed="true"]{color:#00160a;background:var(--sh-green);border-color:var(--sh-green)}
 .bh-shop .bh-shop-sub{margin:2.4rem 0 1.1rem;font-size:.8rem;line-height:1.4;font-stretch:normal;font-weight:750;letter-spacing:.16em;text-transform:uppercase;color:var(--sh-green);scroll-margin-top:6rem}
 .bh-shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 .bh-shop-card{position:relative;display:flex;flex-direction:column;gap:.35rem;padding:1.4rem;border-radius:16px;
@@ -210,3 +210,24 @@
 .bh-shop input:not([type="checkbox"]),.bh-shop textarea{cursor:text}
 /* Brasas e faísca do cursor (ui/cursor-fogo.js): por cima da página, sem receber clique. */
 .bh-shop-embers{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}
+
+/* ---------- Vitrine de produtos (coleção BLACK HOLE) ----------
+   Grade de quatro colunas: foto grande em quadro preto, nome em caixa alta e a linha
+   do produto embaixo. As fotos já vêm com fundo #000 (recortes dos mockups). */
+.bh-shop-tabs button{background:transparent;font:inherit;font-size:.82rem;font-weight:650}
+.bh-shop-prods{list-style:none;margin:1.6rem 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4rem 1rem}
+.bh-shop-prod[hidden]{display:none}
+.bh-shop-prod-img{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.1);
+  transition:border-color .25s,box-shadow .3s}
+.bh-shop-prod-img img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .7s var(--sh-ease)}
+.bh-shop-prod:hover .bh-shop-prod-img{border-color:rgba(var(--sh-rgb),.7);box-shadow:0 0 34px -10px rgba(var(--sh-rgb),.6)}
+.bh-shop-prod:hover .bh-shop-prod-img img{transform:scale(1.07)}
+.bh-shop-prod-info{padding:.85rem .15rem 0}
+.bh-shop .bh-shop-prod-info h3{margin:0;font-size:.92rem;font-weight:800;line-height:1.3;text-transform:uppercase;letter-spacing:.03em;font-stretch:normal}
+.bh-shop-prod-info p{margin:.2rem 0 0;color:var(--sh-mute);font-size:.82rem}
+.bh-shop-prod-info .bh-shop-soon{display:inline-block;margin-top:.6rem}
+.bh-shop-prods-note{margin:1.6rem 0 0;color:var(--sh-mute);font-size:.86rem}
+.bh-shop-head--sub{margin-top:clamp(2.6rem,5vw,4rem)}
+.bh-shop .bh-shop-head--sub h2{font-size:clamp(1.4rem,1rem + 1.4vw,2rem)}
+@media (max-width:1099px){.bh-shop-prods{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:699px){.bh-shop-prods{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem .7rem}}
