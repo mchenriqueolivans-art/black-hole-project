@@ -30,6 +30,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui.css":CSS,
   "auth.css":CSS,
   "account.css":CSS,
+  "admin.css":CSS,
   "pages.css":CSS,
   "identity.css":CSS,
   "shop.css":CSS,

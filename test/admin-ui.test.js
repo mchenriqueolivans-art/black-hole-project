@@ -51,21 +51,40 @@ test("dashboard novo: design system, criar campeonato e lista de eventos",async(
   const html=await (await get("/admin",sOrg)).text();
   assert.match(html,/Central de operações/);
   assert.match(html,/tokens\.css/);assert.match(html,/ui\.css/,"usa o design system novo");
-  assert.match(html,/action="\/admin\/criar"/,"formulário de criar campeonato");
-  assert.match(html,/Copa de Gestão/,"lista o campeonato");
+  assert.match(html,/admin\.css/,"painel no tema VOID");
+  assert.match(html,/Copa de Gestão/,"mostra o campeonato recente");
+  assert.ok(!html.includes('action="/admin/'),"visão geral sem formulários: cada tarefa tem a sua tela");
+  for(const link of ["/admin/campeonatos","/admin/campeonatos/novo","/admin/loja","/admin/verificados"])assert.ok(html.includes('href="'+link+'"'),link+" no menu");
+  assert.ok(html.includes('<a href="/admin" aria-current="page">'),"menu marca a tela atual");
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   assert.doesNotMatch(html,/ style="/,"sem inline (CSP)");
+  const list=await (await get("/admin/campeonatos",sOrg)).text();
+  assert.match(list,/Copa de Gestão/,"lista o campeonato");assert.ok(!list.includes('action="/admin/criar"'));
+  const create=await (await get("/admin/campeonatos/novo",sOrg)).text();
+  assert.ok(create.includes('action="/admin/criar"'),"formulário de criar campeonato na tela própria");
+  for(const page of [list,create]){assert.equal((page.match(/<h1[ >]/g)||[]).length,1);assert.doesNotMatch(page,/ style="/);}
+  assert.equal((await get("/admin/campeonatos",sAna)).status,403);assert.equal((await get("/admin/campeonatos/novo",sAna)).status,403);
 });
 
 test("gestão nova: mantém os endpoints de status, resultado, edição e escalação",async()=>{
-  const html=await (await get("/admin/torneio/"+tourId,sOrg)).text();
-  assert.match(html,/Copa de Gestão/);
-  for(const action of ["/admin/status","/admin/resultado","/admin/editar","/admin/escalacao","/admin/export/"+tourId,"/admin/export-financeiro/"+tourId])
-    assert.match(html,new RegExp('action="'+action.replace(/\//g,"\\/")+'"|href="'+action.replace(/\//g,"\\/")+'"'),action);
+  // Uma aba por assunto: cada endpoint mora na sua aba.
+  const tabs={"":["/admin/status","/admin/export/"+tourId],inscritos:["/admin/escalacao","/admin/export/"+tourId],
+    editar:["/admin/editar"],financeiro:["/admin/export-financeiro/"+tourId]};
+  let html="";
+  for(const [tab,actions] of Object.entries(tabs)){
+    const page=await (await get("/admin/torneio/"+tourId+(tab?"?aba="+tab:""),sOrg)).text();html+=page;
+    assert.match(page,/Copa de Gestão/);
+    for(const action of actions)assert.ok(page.includes('action="'+action+'"')||page.includes('href="'+action+'"'),tab+": "+action);
+    for(const other of ["inscritos","editar","financeiro"])assert.ok(page.includes('href="/admin/torneio/'+tourId+'?aba='+other+'"'),"aba "+other);
+    assert.ok(page.includes('href="/admin/torneio/'+tourId+'/pontuacao"'),"aba quedas e placar");
+    assert.equal((page.match(/<h1[ >]/g)||[]).length,1);
+    assert.doesNotMatch(page,/ style="/);
+  }
+  const resumo=await (await get("/admin/torneio/"+tourId,sOrg)).text();
+  assert.ok(!resumo.includes('action="/admin/editar"')&&!resumo.includes('action="/admin/resultado"'),"resumo não mistura edição nem resultado");
+  assert.ok((await (await get("/admin/torneio/"+tourId+"?aba=inexistente",sOrg)).text()).includes('action="/admin/status"'),"aba desconhecida cai no resumo");
   assert.match(html,/Financeiro/);
   assert.match(html,/não aprova pagamentos|não movimenta dinheiro/,"financeiro é só leitura");
-  assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
-  assert.doesNotMatch(html,/ style="/);
   assert.equal((await get("/admin/torneio/99999",sOrg)).status,404);
 });
 
@@ -80,4 +99,23 @@ test("ações do painel continuam funcionando pelo visual novo",async()=>{
   const csv=await get("/admin/export/"+tourId,sOrg);
   assert.equal(csv.status,200);
   assert.match(csv.headers.get("content-disposition"),/inscritos-\d+\.csv/);
+});
+
+test("quedas e placar no painel novo: cada assunto na sua seção, com os mesmos endpoints",async()=>{
+  const base="/admin/torneio/"+tourId+"/pontuacao";
+  const sections={"":["/admin/pontuacao/resultado","/admin/pontuacao/partida"],classificacao:["/admin/ranking/export/"+tourId],
+    publicacao:["/admin/oficial"],regras:["/admin/pontuacao/regras"],auditoria:[]};
+  for(const [section,actions] of Object.entries(sections)){
+    const page=await (await get(base+(section?"?secao="+section:""),sOrg)).text();
+    assert.ok(page.includes("admin.css"),"tema do painel");
+    assert.ok(page.includes("scoreboard-client.js"),"cálculo ao vivo da pontuação");
+    for(const action of actions)assert.ok(page.includes('action="'+action+'"')||page.includes('href="'+action+'"'),(section||"quedas")+": "+action);
+    for(const other of ["classificacao","publicacao","regras","auditoria"])assert.ok(page.includes(base+"?secao="+other),"seção "+other);
+    assert.equal((page.match(/<h1[ >]/g)||[]).length,1);
+    assert.doesNotMatch(page,/ style="/);
+  }
+  const launch=await (await get(base,sOrg)).text();
+  assert.ok(!launch.includes('action="/admin/oficial"')&&!launch.includes('action="/admin/pontuacao/regras"'),"lançar resultados não mistura publicação nem regras");
+  assert.ok(launch.includes("data-score-form"));
+  assert.equal((await get(base,sAna)).status,403);
 });

@@ -1,8 +1,10 @@
 "use strict";
 /*
- * Painel administrativo — visual novo (Plano Mestre, Fase 8).
- * Reaproveita TODOS os endpoints e regras atuais (store/community); muda só a
- * camada visual. O painel NÃO movimenta dinheiro nem concede vagas: pagamento
+ * Painel administrativo — tema VOID (roxo e preto), refeito em 2026-11-20.
+ * Um menu lateral fixo e UMA tarefa por tela: visão geral, lista de campeonatos,
+ * criar campeonato, gestão de um campeonato (em abas), loja e perfis verificados.
+ * Reaproveita TODOS os endpoints e regras atuais (store/community/licensing); muda
+ * só a camada visual. O painel NÃO movimenta dinheiro nem concede vagas: pagamento
  * depende dos eventos autênticos do Mercado Pago. Ações críticas vão para a
  * trilha de auditoria (no backend, store.audit).
  */
@@ -15,11 +17,225 @@ const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const opt=(v,l,sel)=>`<option value="${h(v)}"${sel===v?" selected":""}>${h(l)}</option>`;
 const field=(label,input,hint)=>`<div class="bh-field"><label>${h(label)}</label>${input}${hint?`<p class="bh-hint">${h(hint)}</p>`:""}</div>`;
 const gameSelect=(selected="",{allowLegacy=false}={})=>`<select class="bh-input" name="game" required>${!selected?'<option value="" disabled selected>Escolha o jogo</option>':""}${(allowLegacy&&selected==="legacy"?[{id:"legacy",name:"Jogo não definido"}]:[]).concat(GAMES).map(g=>opt(g.id,g.name,selected)).join("")}</select>`;
+const gameName=t=>findGame(t.game_id,{includeLegacy:true})?.name||"Jogo não definido";
+const icon=paths=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 
-function createForm(session){
-  return c.glassCard(`<div class="bh-stack"><h3>Novo campeonato</h3>
-    <p class="bh-muted">Crie o evento aqui e publique o anúncio com <code>/campeonato publicar</code> no Discord.</p>
-    <form class="bh-admin-form" method="post" action="/admin/criar">${csrf(session)}
+// Menu lateral: [chave, rótulo, endereço, ícone].
+const NAV=[
+  ["home","Visão geral","/admin",'<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9.5h11V10"/>'],
+  ["events","Campeonatos","/admin/campeonatos",'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.4M17 6h2.5a2.5 2.5 0 0 1-2.6 3.4M12 14v4M8.5 20h7"/>'],
+  ["new","Novo campeonato","/admin/campeonatos/novo",'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>'],
+  ["shop","Loja","/admin/loja",'<path d="M4.5 8h15l-1 11.5h-13z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'],
+  ["verified","Verificados","/admin/verificados",'<path d="M12 3.5l2.2 1.6 2.7-.1.8 2.6 2.2 1.6-.9 2.6.9 2.6-2.2 1.6-.8 2.6-2.7-.1L12 20.5l-2.2-1.6-2.7.1-.8-2.6-2.2-1.6.9-2.6-.9-2.6 2.2-1.6.8-2.6 2.7.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.6"/>'],
+];
+
+/**
+ * Moldura de todas as telas do painel: menu lateral + cabeçalho + conteúdo.
+ * crumbs: [[rótulo, endereço?]]; actions: HTML de botões no cabeçalho; tabs: HTML de abas.
+ */
+function shell(session,active,{title,lead="",eyebrow="Painel da organização",crumbs=[],actions="",tabs="",content,pageTitle,scripts=[]}){
+  const nav=NAV.map(([key,label,url,paths])=>`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span></a>`).join("");
+  const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";
+  const body=`<div class="bh-adm"><div class="bh-adm-shell">
+    <aside class="bh-adm-side">
+      <div class="bh-adm-brand"><span>BLACK HOLE</span><strong>Painel</strong></div>
+      <nav class="bh-adm-nav" aria-label="Seções do painel">${nav}</nav>
+      <p class="bh-adm-who">Organização<b>${h(session.username||"conta verificada")}</b></p>
+    </aside>
+    <div class="bh-adm-main">
+      <header class="bh-adm-head">${trail}
+        <div class="bh-adm-head-row"><div class="bh-adm-title"><span class="bh-adm-eyebrow">${h(eyebrow)}</span><h1>${h(title)}</h1>${lead?`<p>${h(lead)}</p>`:""}</div>
+          ${actions?`<div class="bh-adm-actions">${actions}</div>`:""}</div>
+        ${tabs}
+      </header>
+      ${content}
+    </div></div></div>`;
+  return c.page({title:pageTitle||title,body,motion:false,styles:["admin.css"],scripts});
+}
+const panel=(title,inner,{hint="",actions="",flush=false}={})=>`<section class="bh-adm-panel${flush?" bh-adm-panel--flush":""}"><div class="bh-adm-panel-head"><div><h2>${h(title)}</h2>${hint?`<p>${h(hint)}</p>`:""}</div>${actions?`<div class="bh-adm-actions">${actions}</div>`:""}</div>${inner}</section>`;
+const stat=(value,label,tone="")=>`<div class="bh-adm-stat"${tone?` data-tone="${tone}"`:""}><b class="bh-num">${h(String(value))}</b><span>${h(label)}</span></div>`;
+const table=(label,head,rows,empty,cols)=>`<div class="bh-table-scroll" tabindex="0" role="region" aria-label="${h(label)}"><table class="bh-table"><thead><tr>${head}</tr></thead><tbody>${rows||`<tr><td colspan="${cols}" class="bh-adm-empty-row">${h(empty)}</td></tr>`}</tbody></table></div>`;
+const tabsNav=(base,list,current,label)=>`<nav class="bh-adm-tabs" aria-label="${h(label)}">${list.map(([key,text,count])=>`<a href="${base}${key===list[0][0]?"":"?aba="+key}"${key===current?' aria-current="page"':""}>${h(text)}${count!=null?`<span>${Number(count)}</span>`:""}</a>`).join("")}</nav>`;
+const pickTab=(list,wanted)=>list.some(([key])=>key===wanted)?wanted:list[0][0];
+const statusOf=t=>c.status(t.status==="draft"?"closed":t.status);
+
+/** Totais usados na visão geral e na lista. */
+function totals(events){
+  let confirmed=0,revenue=0,review=0,pending=0;
+  const rows=events.map(t=>{
+    const ct=store.counts(t.id),s=store.sales(t.id);
+    confirmed+=ct.confirmed;revenue+=s.revenue;review+=ct.review;pending+=ct.pending;
+    return {t,ct,s};
+  });
+  return {rows,confirmed,revenue,review,pending};
+}
+
+/** /admin — visão geral: números, o que pede atenção e atalhos. Sem formulários. */
+function adminDashboard(session){
+  const events=store.tournaments();
+  const data=totals(events);
+  const open=data.rows.filter(r=>r.t.status==="open").length;
+  const recent=data.rows.slice().sort((a,b)=>String(b.t.starts_at).localeCompare(String(a.t.starts_at))).slice(0,5);
+  const list=recent.length?`<ul class="bh-adm-list">${recent.map(({t,ct})=>`<li><a href="/admin/torneio/${t.id}"><span class="bh-adm-list-main"><b>${h(t.title)}</b><small>${h(gameName(t))} · ${h(fmtDate(t.starts_at))}</small></span>
+      <span class="bh-adm-list-side">${statusOf(t)}<small>${ct.confirmed}/${t.capacity} vagas</small></span></a></li>`).join("")}</ul>`
+    :`<p class="bh-adm-empty">Nenhum campeonato ainda. Crie o primeiro em “Novo campeonato”.</p>`;
+  const attention=[
+    data.review?`<li data-tone="warn"><b>${data.review}</b> pagamento(s) em revisão</li>`:"",
+    data.pending?`<li><b>${data.pending}</b> inscrição(ões) com reserva pendente</li>`:"",
+  ].filter(Boolean).join("");
+  const shortcut=(url,title,text,paths)=>`<a class="bh-adm-shortcut" href="${url}">${icon(paths)}<span><b>${h(title)}</b><small>${h(text)}</small></span></a>`;
+  const content=`<div class="bh-adm-stats">
+      ${stat(events.length,"campeonatos")}${stat(open,"com inscrições abertas")}${stat(data.confirmed,"inscrições confirmadas")}${stat(money(data.revenue),"receita bruta registrada")}
+    </div>
+    <div class="bh-adm-cols">
+      ${panel("Campeonatos recentes",list,{actions:c.button({label:"Ver todos",variant:"ghost",href:"/admin/campeonatos"}),flush:true})}
+      <div class="bh-adm-stack">
+        ${panel("Pede atenção",attention?`<ul class="bh-adm-alerts">${attention}</ul>`:`<p class="bh-adm-empty">Nada pendente agora.</p>`)}
+        ${panel("Atalhos",`<div class="bh-adm-shortcuts">
+          ${shortcut("/admin/campeonatos/novo","Novo campeonato","Criar um evento",NAV[2][3])}
+          ${shortcut("/admin/loja","Loja","Produtos e códigos",NAV[3][3])}
+          ${shortcut("/admin/verificados","Verificados","Dar ou tirar o selo",NAV[4][3])}</div>`)}
+      </div>
+    </div>`;
+  return shell(session,"home",{title:"Central de operações",pageTitle:"Painel",
+    lead:`Olá, ${session.username||"organização"}. Aqui fica o resumo; cada assunto tem a sua própria tela no menu.`,content});
+}
+
+/** /admin/campeonatos — só a lista. */
+function adminTournaments(session){
+  const data=totals(store.tournaments());
+  const rows=data.rows.map(({t,ct,s})=>`<tr><td><a class="bh-adm-link" href="/admin/torneio/${t.id}">${h(t.title)}</a>
+      <div class="bh-hint">#${t.id} · ${h(gameName(t))} · ${h(fmtDate(t.starts_at))}</div></td>
+      <td>${statusOf(t)}</td><td class="is-num">${ct.confirmed}/${t.capacity}</td>
+      <td class="is-num">${ct.pending}</td><td class="is-num">${ct.review}</td><td class="is-num">${h(money(s.revenue))}</td>
+      <td class="bh-adm-row-actions"><a href="/admin/torneio/${t.id}">Gerir</a><a href="/admin/export/${t.id}">CSV</a></td></tr>`).join("");
+  const content=panel("Todos os campeonatos",table("Campeonatos",
+    '<th>Evento</th><th>Situação</th><th class="is-num">Vagas</th><th class="is-num">Pendentes</th><th class="is-num">Revisão</th><th class="is-num">Bruto</th><th>Ações</th>',
+    rows,"Nenhum campeonato ainda.",7),{hint:"Receita bruta, sem descontos de taxas. Pagamentos reais seguem desligados.",flush:true});
+  return shell(session,"events",{title:"Campeonatos",lead:"Escolha um campeonato para gerir inscrições, resultados e dados.",
+    actions:c.button({label:"Novo campeonato",href:"/admin/campeonatos/novo"}),content});
+}
+
+// ---- Quedas e placar: lançar resultados, classificação, publicação oficial, regras e auditoria ----
+const SCORE_SECTIONS=[["quedas","Lançar resultados"],["classificacao","Classificação"],["publicacao","Publicação oficial"],["regras","Regras"],["auditoria","Auditoria"]];
+const num=(name,label,value,min,max)=>field(label,'<input class="bh-input" name="'+name+'" type="number" min="'+min+'" max="'+max+'" value="'+h(String(value))+'" required>');
+/** /admin/torneio/:id/pontuacao — ?secao= escolhe o assunto, ?queda= escolhe a partida. */
+function adminScore(t,session,wantedRound=1,wantedSection=""){
+  const {scoringRules,formatPlacement}=require("../../src/scoring");
+  const section=pickTab(SCORE_SECTIONS,wantedSection);
+  const round=Math.max(1,Math.min(t.rounds,Number(wantedRound)||1));
+  const base="/admin/torneio/"+t.id,here=base+"/pontuacao";
+  const hidden=csrf(session)+'<input type="hidden" name="id" value="'+t.id+'">';
+  const rules=scoringRules(t);
+  const scoreAttrs='data-score-form data-rules="'+h(JSON.stringify(rules.placements))+'" data-kill-points="'+rules.killPoints+'" data-death-penalty="'+rules.deathPenalty+'"';
+  const roundSettings=store.roundsForTournament(t.id);
+  const official=store.officialState(t.id);
+  const isOfficial=n=>official.rounds.some(r=>r.round_no===n);
+  const roundPills=sec=>'<nav class="bh-adm-rounds" aria-label="Escolher a queda">'+roundSettings.map(item=>'<a href="'+here+'?secao='+sec+'&amp;queda='+item.round_no+'"'+(round===item.round_no?' aria-current="page"':"")+'>'+h(item.label)+(isOfficial(item.round_no)?'<span title="Queda homologada">✓</span>':"")+'</a>').join("")+'</nav>';
+  let content="";
+
+  if(section==="quedas"){
+    const meta=roundSettings[round-1];
+    const regs=store.registrations(t.id,true);
+    const matches=store.matchResults(t.id).filter(m=>m.round_no===round);
+    const options=regs.map(r=>'<option value="'+r.id+'">'+h(r.team_name)+' (#'+r.id+')</option>').join("");
+    const cards=matches.map(m=>{
+      const players=store.playerRoundStats(t.id,m.registration_id,m.round_no);
+      const target='<input type="hidden" name="registration_id" value="'+m.registration_id+'"><input type="hidden" name="round" value="'+round+'">';
+      const individual=players.map(p=>'<form class="bh-adm-player" action="/admin/pontuacao/jogador" method="post">'+hidden+target+'<input type="hidden" name="player_id" value="'+p.player_id+'">'
+        +'<strong>'+h(p.game_name)+'</strong>'+num("kills","Abates",p.kills,0,999)+num("deaths","Mortes",p.deaths,0,999)
+        +'<label class="bh-adm-check"><input type="checkbox" name="replace_team" value="yes"><span>Substituir totais do time</span></label>'
+        +c.button({label:"Salvar jogador",variant:"ghost",type:"submit"})+'</form>').join("");
+      return '<details class="bh-adm-result"><summary><span class="bh-adm-result-team"><b>'+h(m.team_name)+'</b><small>#'+m.registration_id+' · '+(m.stats_source==="players"?"por jogador":"por equipe")+'</small></span>'
+        +'<span class="bh-adm-result-nums"><span><b>'+m.placement+'º</b><small>colocação</small></span><span><b>'+m.kills+'</b><small>abates</small></span><span><b>'+m.deaths+'</b><small>mortes</small></span><span><b>'+m.bonus+'</b><small>bônus</small></span><span class="is-total"><b>'+m.score+'</b><small>pontos</small></span></span>'
+        +'<span class="bh-adm-result-edit">Editar</span></summary>'
+        +'<div class="bh-adm-result-body"><form class="bh-adm-form-stack" method="post" action="/admin/pontuacao/resultado" '+scoreAttrs+'>'+hidden+target
+        +'<div class="bh-adm-four">'+num("placement","Colocação",m.placement,1,t.capacity)+num("kills","Abates",m.kills,0,999)+num("deaths","Mortes",m.deaths,0,999)+num("bonus","Bônus / ajuste",m.bonus,-1000,1000)+'</div>'
+        +'<div class="bh-adm-two">'+field("Forçar pontuação final (opcional)",'<input class="bh-input" type="number" name="manual_score" min="-10000" max="100000" placeholder="Automática" value="'+h(m.manual_score??"")+'">')
+        +field("Justificativa (obrigatória se forçar o total)",'<input class="bh-input" name="note" maxlength="300" value="'+h(m.note||"")+'" placeholder="Ex.: penalidade aplicada pela organização">')+'</div>'
+        +'<p class="bh-adm-estimate">Total calculado: <output>—</output></p>'
+        +'<div class="bh-adm-form-actions">'+c.button({label:"Salvar resultado",type:"submit"})+'</div><p class="bh-hint">Salvar por equipe substitui a distribuição individual desta queda.</p></form>'
+        +'<div class="bh-adm-sub"><h3>Estatística por jogador</h3><p class="bh-hint">Quando usada, abates e mortes da equipe passam a ser a soma dos jogadores registrados.</p>'+(individual||'<p class="bh-adm-empty">Sem jogadores cadastrados.</p>')+'</div>'
+        +'<form method="post" action="/admin/pontuacao/apagar" data-delete-result>'+hidden+target+c.button({label:"Excluir resultado",variant:"danger",type:"submit"})+'</form></div></details>';
+    }).join("");
+    content=roundPills("quedas")
+      +(isOfficial(round)?'<p class="bh-adm-note">Esta queda está homologada. Para corrigir resultados, reabra-a em “Publicação oficial”.</p>':"")
+      +'<div class="bh-adm-cols">'
+      +panel("Lançar resultado · "+meta.label,'<form class="bh-adm-form-stack" method="post" action="/admin/pontuacao/resultado" '+scoreAttrs+'>'+hidden+'<input type="hidden" name="round" value="'+round+'">'
+        +field("Equipe",'<select class="bh-input" name="registration_id" required>'+(options||'<option value="">Nenhuma equipe confirmada</option>')+'</select>')
+        +'<div class="bh-adm-four">'+num("placement","Posição",1,1,t.capacity)+num("kills","Abates",0,0,999)+num("deaths","Mortes",0,0,999)+num("bonus","Pontos extras",0,-1000,1000)+'</div>'
+        +'<details class="bh-adm-more"><summary>Pontuação manual (opcional)</summary><div class="bh-adm-two">'
+        +field("Pontuação final manual",'<input class="bh-input" name="manual_score" type="number" min="-10000" max="100000" placeholder="Em branco = cálculo automático">')
+        +field("Justificativa",'<input class="bh-input" name="note" maxlength="300" placeholder="Obrigatória quando usar pontuação manual">')+'</div></details>'
+        +'<p class="bh-adm-estimate">Projeção do placar: <output>—</output> pontos</p>'
+        +'<div class="bh-adm-form-actions">'+c.button({label:"Salvar resultado",type:"submit",disabled:!regs.length})+'</div></form>',
+        {hint:"Escolha uma equipe confirmada. Se já houver resultado nesta queda, ele é substituído."})
+      +panel("Dados da partida",'<form class="bh-adm-form-stack" method="post" action="/admin/pontuacao/partida">'+hidden+'<input type="hidden" name="round" value="'+round+'">'
+        +'<div class="bh-adm-two">'+field("Nome da partida",'<input class="bh-input" name="label" value="'+h(meta.label)+'" required maxlength="50">')+field("Mapa / arena",'<input class="bh-input" name="map_name" value="'+h(meta.map_name)+'" required maxlength="50">')+'</div>'
+        +'<div class="bh-adm-two">'+field("Estado",'<select class="bh-input" name="status">'+[["scheduled","Agendada"],["live","Em andamento"],["finished","Encerrada"]].map(([key,text])=>opt(key,text,meta.status)).join("")+'</select>')
+        +field("Data e horário (Bahia)",'<input class="bh-input" name="scheduled_at" type="datetime-local" value="'+h(meta.scheduled_at||"")+'">')+'</div>'
+        +'<div class="bh-adm-form-actions">'+c.button({label:"Salvar partida",variant:"ghost",type:"submit"})+'</div></form>',{hint:"Partida "+round+" de "+t.rounds+"."})
+      +'</div>'
+      +panel("Resultados desta queda",cards||'<p class="bh-adm-empty">Nenhum resultado registrado para esta queda.</p>',
+        {hint:matches.length+" equipe(s) com resultado. Toque em uma equipe para editar.",actions:c.button({label:"Resultados CSV",variant:"ghost",href:"/admin/score/export/"+t.id})});
+  }
+
+  if(section==="classificacao"){
+    const ranking=store.standings(t.id),games=store.matchResults(t.id);
+    const matrix=new Map(games.map(m=>[m.registration_id+":"+m.round_no,m]));
+    const heads=Array.from({length:t.rounds},(_,i)=>'<th class="is-num">Q'+(i+1)+'</th>').join("");
+    const rows=ranking.map((r,i)=>'<tr'+(i===0?' data-rank="1"':"")+'><td class="is-num">'+(i+1)+'º</td><td><b>'+h(r.team_name)+'</b><div class="bh-hint">'+h(r.captain_name)+'</div></td><td class="is-num">'+r.rounds_played+'</td><td class="is-num">'+r.wins+'</td><td class="is-num">'+r.kills+'</td><td class="is-num">'+r.deaths+'</td>'
+      +Array.from({length:t.rounds},(_,j)=>{const m=matrix.get(r.registration_id+":"+(j+1));return '<td class="is-num">'+(m?m.score:"—")+'</td>';}).join("")+'<td class="is-num"><b>'+r.points+'</b></td></tr>').join("");
+    const players=store.playerResults(t.id).filter(r=>r.games>0).slice(0,30).map((r,i)=>'<tr><td class="is-num">'+(i+1)+'º</td><td><b>'+h(r.game_name)+'</b><div class="bh-hint">'+h(r.team_name)+'</div></td><td class="is-num">'+r.games+'</td><td class="is-num">'+r.kills+'</td><td class="is-num">'+r.deaths+'</td><td class="is-num">'+(r.deaths===0?r.kills.toFixed(1):(r.kills/r.deaths).toFixed(2))+'</td></tr>').join("");
+    const playedRounds=new Set(games.map(g=>g.round_no)).size;
+    content='<div class="bh-adm-stats">'+stat(playedRounds+"/"+t.rounds,"quedas com resultado")+stat(games.reduce((n,g)=>n+g.kills,0),"abates registrados")+stat(games.reduce((n,g)=>n+g.deaths,0),"mortes registradas")+stat(ranking.length?ranking[0].team_name:"—","líder atual")+'</div>'
+      +panel("Classificação por quedas",table("Classificação",'<th class="is-num">Pos.</th><th>Equipe</th><th class="is-num">Partidas</th><th class="is-num">Vitórias</th><th class="is-num">Abates</th><th class="is-num">Mortes</th>'+heads+'<th class="is-num">Total</th>',rows,"Nenhuma equipe confirmada no torneio.",7+t.rounds),
+        {hint:"Desempate: vitórias, abates e menos mortes.",actions:c.button({label:"Classificação CSV",variant:"ghost",href:"/admin/ranking/export/"+t.id})+c.button({label:"Placar público",variant:"ghost",href:"/torneio/"+t.id+"/pontuacao"}),flush:true})
+      +panel("Ranking individual · MVP",table("Ranking individual",'<th class="is-num">Pos.</th><th>Jogador</th><th class="is-num">Partidas</th><th class="is-num">Abates</th><th class="is-num">Mortes</th><th class="is-num">K/D</th>',players,"Nenhuma estatística individual foi registrada.",6),
+        {hint:"Só conta o que foi lançado por jogador; não é calculado a partir dos números da equipe.",flush:true});
+  }
+
+  if(section==="publicacao"){
+    const readonly=Boolean(official.published),roundOfficial=isOfficial(round);
+    const form=(operation,label,variant,disabled)=>'<form class="bh-adm-publish-form" method="post" action="/admin/oficial">'+hidden+'<input type="hidden" name="round" value="'+round+'"><input type="hidden" name="operation" value="'+operation+'">'
+      +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Confirmo que revisei a publicação</span></label>'+c.button({label,variant,type:"submit",disabled})+'</form>';
+    content='<ol class="bh-adm-steps"><li>Revisar resultados</li><li>Encerrar a partida</li><li>Homologar a queda</li><li>Homologar a final</li><li>Divulgar no Discord</li></ol>'
+      +roundPills("publicacao")
+      +'<div class="bh-adm-cols bh-adm-cols--even">'
+      +panel(roundSettings[round-1].label,'<p class="bh-adm-state" data-on="'+(roundOfficial?"1":"0")+'">'+(roundOfficial?"Homologada. Edição bloqueada até reabrir.":"Ainda não oficial · classificação provisória")+'</p>'
+        +(roundOfficial?form("reopen-round","Reabrir queda","danger",readonly):form("publish-round","Homologar queda","",readonly)),
+        {hint:official.rounds.length+" de "+t.rounds+" quedas homologadas.",actions:c.button({label:"Prévia",variant:"ghost",href:base+"/resultado-final?queda="+round})})
+      +panel("Final geral",'<p class="bh-adm-state" data-on="'+(readonly?"1":"0")+'">'+(readonly?"Campeão oficial divulgado.":"Final ainda não homologada")+'</p>'
+        +(readonly?form("reopen-final","Reabrir final","danger",false):form("publish-final","Homologar campeonato","",false))
+        +(readonly?'<p class="bh-hint"><a class="bh-adm-link" href="/torneio/'+t.id+'/resultado-final">Ver classificação oficial pública</a></p>':""),
+        {hint:"Publica o pódio e trava as correções.",actions:c.button({label:"Prévia",variant:"ghost",href:base+"/resultado-final"})})
+      +'</div><p class="bh-hint">Segurança: com uma queda homologada, editar seus resultados exige reabertura. Para mudar regras globais, reabra todas as quedas; para corrigir uma final, reabra primeiro a final. Alterações são auditadas.</p>';
+  }
+
+  if(section==="regras"){
+    content=panel("Regras de pontuação",'<form class="bh-adm-form-stack" method="post" action="/admin/pontuacao/regras">'+hidden
+      +'<div class="bh-adm-two">'+num("kill_points","Pontos por abate",rules.killPoints,0,100)+num("death_penalty","Penalidade por morte",rules.deathPenalty,0,100)+'</div>'
+      +field("Pontos por colocação (posição:pontos)",'<textarea class="bh-input bh-adm-mono" name="placements" rows="6" required spellcheck="false">'+h(formatPlacement(rules.placements))+'</textarea>',"Exemplo: 1:12 = o primeiro lugar recebe 12 pontos. Posições não listadas valem zero.")
+      +'<div class="bh-adm-form-actions">'+c.button({label:"Atualizar regras e recalcular",type:"submit"})+'</div></form>',
+      {hint:"Mudar as regras recalcula as quedas já registradas, menos os totais definidos manualmente."});
+  }
+
+  if(section==="auditoria"){
+    const rows=store.all("SELECT event,entity_id,actor,metadata,created_at FROM audit_logs WHERE event LIKE ? OR event LIKE ? ORDER BY id DESC LIMIT 40","result.%","scoring.%")
+      .map(a=>'<tr><td><b>'+h(a.event)+'</b></td><td>'+h(a.created_at)+'</td><td>'+h(a.actor||"sistema")+'</td><td class="is-num">#'+h(String(a.entity_id||"—"))+'</td></tr>').join("");
+    content=panel("Alterações recentes de pontos",table("Auditoria",'<th>Evento</th><th>Quando</th><th>Quem</th><th class="is-num">Registro</th>',rows,"Nenhuma alteração registrada.",4),{hint:"As 40 alterações mais recentes de resultados e regras.",flush:true});
+  }
+
+  const tabs=tournamentTabs(t,"quedas",store.registrations(t.id).length)
+    +'<nav class="bh-adm-pills" aria-label="Seções de quedas e placar">'+SCORE_SECTIONS.map(([key,text])=>'<a href="'+here+'?secao='+key+(key==="quedas"||key==="publicacao"?"&amp;queda="+round:"")+'"'+(key===section?' aria-current="page"':"")+'>'+h(text)+'</a>').join("")+'</nav>';
+  return shell(session,"events",{title:t.title,pageTitle:"Quedas · "+t.title,eyebrow:"Campeonato #"+t.id+" · Quedas e placar",
+    lead:gameName(t)+" · "+fmtDate(t.starts_at),crumbs:[["Campeonatos","/admin/campeonatos"],[t.title,base],["Quedas e placar"]],
+    actions:statusOf(t),tabs,content,scripts:["scoreboard-client.js"]});
+}
+
+/** /admin/campeonatos/novo — só o formulário de criação. */
+function adminTournamentNew(session){
+  const content=panel("Dados do campeonato",`<form class="bh-admin-form" method="post" action="/admin/criar">${csrf(session)}
       ${field("Nome do campeonato",'<input class="bh-input" name="title" required minlength="2" maxlength="80" placeholder="Ex.: VOID CUP · Abertura">')}
       ${field("Jogo",gameSelect())}
       ${field("Início (horário da Bahia)",'<input class="bh-input" name="starts_at" required placeholder="10/12/2027 16:30">')}
@@ -33,102 +249,61 @@ function createForm(session){
       ${field("Prêmio 2º",'<input class="bh-input" name="second" value="A definir">')}
       ${field("Prêmio MVP",'<input class="bh-input" name="mvp" value="A definir">')}
       ${field("Banner HTTPS (opcional)",'<input class="bh-input" name="banner" placeholder="https://...">')}
-      ${c.button({label:"Criar campeonato",variant:"gold",type:"submit"})}</form></div>`,{tone:"solid"});
+      <div class="bh-adm-form-actions">${c.button({label:"Criar campeonato",type:"submit"})}${c.button({label:"Cancelar",variant:"ghost",href:"/admin/campeonatos"})}</div></form>`,
+    {hint:"Depois de criar, publique o anúncio com /campeonato publicar no Discord."});
+  return shell(session,"new",{title:"Novo campeonato",lead:"Preencha os dados do evento. Dá para editar depois, enquanto não houver inscrições.",
+    crumbs:[["Campeonatos","/admin/campeonatos"],["Novo campeonato"]],content});
 }
 
-function adminDashboard(session){
-  const events=store.tournaments();
-  const confirmed=events.reduce((n,t)=>n+store.counts(t.id).confirmed,0);
-  const revenue=events.reduce((n,t)=>n+store.sales(t.id).revenue,0);
-  const review=events.reduce((n,t)=>n+store.counts(t.id).review,0);
-  const rows=events.map(t=>{
-    const ct=store.counts(t.id),s=store.sales(t.id);
-    return `<tr><td><a href="/admin/torneio/${t.id}">#${t.id} ${h(t.title)}</a>
-      <div class="bh-hint">${h(findGame(t.game_id,{includeLegacy:true})?.name||"Jogo não definido")} · ${h(fmtDate(t.starts_at))}</div></td>
-      <td>${c.status(t.status==="draft"?"closed":t.status)}</td><td class="is-num">${ct.confirmed}/${t.capacity}</td>
-      <td class="is-num">${ct.pending}</td><td class="is-num">${ct.review}</td><td class="is-num">${h(money(s.revenue))}</td>
-      <td><a href="/admin/torneio/${t.id}">Gerir</a> · <a href="/admin/export/${t.id}">CSV</a></td></tr>`;
-  }).join("");
-  const table=events.length?`<div class="bh-table-scroll" tabindex="0" role="region" aria-label="Campeonatos">
-    <table class="bh-table"><caption>Campeonatos gerenciados</caption>
-    <thead><tr><th>Evento</th><th>Situação</th><th class="is-num">Vagas</th><th class="is-num">Pendentes</th><th class="is-num">Revisão</th><th class="is-num">Bruto</th><th>Ações</th></tr></thead>
-    <tbody>${rows}</tbody></table></div>`
-    : c.emptyState({title:"Sem campeonatos",text:"Crie o primeiro campeonato no formulário acima."});
-
-  const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Organização · verificado pelo Discord</span>
-      <h1>Central de operações</h1><p class="bh-muted">Olá, ${h(session.username||"organização")}. Campeonatos, inscrições e finanças em um só lugar.</p></div>
-    <div class="bh-stats" data-reveal-group>
-      <div class="bh-stat"><b class="bh-num">${events.length}</b><span>campeonatos</span></div>
-      <div class="bh-stat"><b class="bh-num">${confirmed}</b><span>inscrições confirmadas</span></div>
-      <div class="bh-stat"><b class="bh-num">${h(money(revenue))}</b><span>receita bruta registrada</span></div>
-      <div class="bh-stat"><b class="bh-num">${review}</b><span>pagamentos em revisão</span></div>
-    </div>
-    <div class="bh-row" data-reveal>${c.button({label:"Gerir Otimizador",variant:"ghost",href:"/admin/loja"})}${c.button({label:"Perfis verificados",variant:"ghost",href:"/admin/verificados"})}</div></div></section>
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Criar</span><h2>Novo campeonato</h2></div>
-    <div>${createForm(session)}</div></div></section>
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Operações</span><h2>Campeonatos</h2>
-      <p class="bh-muted">Receita bruta, sem descontos de taxas. Pagamentos reais seguem desligados.</p></div>
-    <div>${table}</div></div></section>`;
-  return c.page({title:"Painel",body,motion:true});
+const TOURNAMENT_TABS=[["resumo","Resumo"],["inscritos","Inscritos"],["quedas","Quedas e placar"],["editar","Editar"],["financeiro","Financeiro"]];
+/** Abas de um campeonato. "Quedas e placar" é uma tela própria (/pontuacao). */
+function tournamentTabs(t,current,inscritos){
+  const base="/admin/torneio/"+t.id;
+  return `<nav class="bh-adm-tabs" aria-label="Seções do campeonato">${TOURNAMENT_TABS.map(([key,text])=>`<a href="${key==="quedas"?base+"/pontuacao":key==="resumo"?base:base+"?aba="+key}"${key===current?' aria-current="page"':""}>${h(text)}${key==="inscritos"?`<span>${Number(inscritos)}</span>`:""}</a>`).join("")}</nav>`;
 }
-
-function adminTournament(t,session){
+/** /admin/torneio/:id — gestão de um campeonato, uma aba por assunto (?aba=). */
+function adminTournament(t,session,wantedTab=""){
+  const tab=pickTab(TOURNAMENT_TABS.filter(([key])=>key!=="quedas"),wantedTab);
   const regs=store.registrations(t.id);
-  const ranking=store.standings(t.id);
-  const financialEvents=store.financialEvents(t.id);
-  const paidNotOpen=t.fee_cents>0&&t.status!=="open";
-
-  const regRows=regs.map(r=>`<tr><td>#${r.id}</td><td><b>${h(r.team_name)}</b>
-      <div class="bh-hint">${r.players.map(p=>h(p.game_name)).join(", ")}</div></td>
-      <td>${h(r.captain_name)}</td><td>${c.status(r.status==="confirmed"?"open":"closed")} ${h(r.status)}</td><td>${h(r.payment_id||"—")}</td>
-      <td>${r.status==="pending"?`<form method="post" action="/admin/cancelar-inscricao">${csrf(session)}<input type="hidden" name="id" value="${r.id}">${c.button({label:"Liberar reserva",variant:"ghost",type:"submit"})}</form>`:"—"}</td></tr>`).join("");
-  const teamOptions=ranking.map(r=>`<option value="${r.registration_id}">#${r.registration_id} ${h(r.team_name)} (${r.points} pts)</option>`).join("");
-  const finRows=financialEvents.map(e=>`<tr><td>${h(e.payment_id)}</td><td>${h(e.resource_type)}</td><td>${h(e.status)}</td>
-      <td class="is-num">${h(money(e.gross_cents||0))}</td><td class="is-num">${h(money(e.fee_cents||0))}</td>
-      <td>${h(e.reconciliation_status)}</td><td>${h(e.last_seen_at)}</td></tr>`).join("");
-
-  const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">
-    <nav class="bh-breadcrumb"><a href="/admin">Painel</a> <span aria-hidden="true">/</span> ${h(t.title)}</nav>
-    <div class="bh-stack" data-reveal>${c.status(t.status==="draft"?"closed":t.status)}<h1>${h(t.title)}</h1>
-      <p class="bh-muted">Evento #${t.id} · ${h(findGame(t.game_id,{includeLegacy:true})?.name||"Jogo")} · ${h(fmtDate(t.starts_at))}</p>
-      <div class="bh-row">${c.button({label:"Placar avançado (quedas/kills)",variant:"gold",href:"/admin/torneio/"+t.id+"/pontuacao"})}
-        ${c.button({label:"Prévia do pódio",variant:"ghost",href:"/admin/torneio/"+t.id+"/resultado-final"})}
-        ${c.button({label:"Exportar inscritos (CSV)",variant:"ghost",href:"/admin/export/"+t.id})}</div></div></div></section>
-
-  <section class="bh-section"><div class="bh-wrap"><div class="bh-grid">
-    ${c.glassCard(`<div class="bh-stack"><h3>Inscrições</h3>
-      ${paidNotOpen?'<p class="bh-muted">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':""}
-      <form class="bh-stack" method="post" action="/admin/status">${csrf(session)}<input type="hidden" name="id" value="${t.id}">
-        ${field("Situação",`<select class="bh-input" name="status">${opt("open","Abrir inscrições")}${opt("closed","Fechar inscrições")}</select>`)}
-        ${c.button({label:"Salvar situação",type:"submit"})}</form>
-      <p class="bh-hint">Reembolsos e estornos são tratados no Mercado Pago; o painel não movimenta dinheiro.</p></div>`,{tone:"solid"})}
-    ${c.glassCard(`<div class="bh-stack"><h3>Registrar resultado</h3>
-      <p class="bh-muted">Reenviar o mesmo resultado substitui o anterior (com auditoria).</p>
-      <form class="bh-stack" method="post" action="/admin/resultado">${csrf(session)}<input type="hidden" name="id" value="${t.id}">
-        ${field("Equipe",`<select class="bh-input" name="registration_id" required>${teamOptions||'<option value="">Nenhuma equipe confirmada</option>'}</select>`)}
-        <div class="bh-row">${field("Queda (1–"+t.rounds+")",'<input class="bh-input" name="round" type="number" min="1" max="'+t.rounds+'" value="1" required>')}
-          ${field("Colocação",'<input class="bh-input" name="placement" type="number" min="1" max="'+t.capacity+'" value="1" required>')}
-          ${field("Abates",'<input class="bh-input" name="kills" type="number" min="0" max="999" value="0" required>')}</div>
-        ${c.button({label:"Registrar pontuação",variant:"gold",type:"submit",disabled:!ranking.length})}</form></div>`,{tone:"solid"})}
-  </div></div></section>
-
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Inscritos</span><h2>Equipes</h2></div>
-    <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Inscritos"><table class="bh-table">
-      <thead><tr><th>#</th><th>Equipe</th><th>Capitão</th><th>Situação</th><th>Pagamento</th><th>Ação</th></tr></thead>
-      <tbody>${regRows||'<tr><td colspan="6">Nenhuma inscrição ainda.</td></tr>'}</tbody></table></div></div></section>
-
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Configuração</span><h2>Editar campeonato</h2>
-      <p class="bh-muted">Após a primeira inscrição, não dá para mudar preço, formato ou vagas.</p></div>
-    ${c.glassCard(`<form class="bh-admin-form" method="post" action="/admin/editar">${csrf(session)}<input type="hidden" name="id" value="${t.id}">
+  const base="/admin/torneio/"+t.id;
+  const hidden=`${csrf(session)}<input type="hidden" name="id" value="${t.id}">`;
+  let content="";
+  if(tab==="resumo"){
+    const ct=store.counts(t.id),s=store.sales(t.id);
+    const paidNotOpen=t.fee_cents>0&&t.status!=="open";
+    content=`<div class="bh-adm-stats">${stat(ct.confirmed+"/"+t.capacity,"vagas confirmadas")}${stat(ct.pending,"reservas pendentes")}${stat(ct.review,"pagamentos em revisão",ct.review?"warn":"")}${stat(money(s.revenue),"receita bruta")}</div>
+    <div class="bh-adm-cols">
+      ${panel("Inscrições",`${paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':""}
+        <form class="bh-adm-inline" method="post" action="/admin/status">${hidden}
+          ${field("Situação",`<select class="bh-input" name="status">${opt("open","Abrir inscrições",t.status)}${opt("closed","Fechar inscrições",t.status)}</select>`)}
+          ${c.button({label:"Salvar situação",type:"submit"})}</form>
+        <p class="bh-hint">Reembolsos e estornos são tratados no Mercado Pago; o painel não movimenta dinheiro.</p>`,
+        {hint:"Abre ou fecha as inscrições deste campeonato."})}
+      ${panel("Ferramentas",`<div class="bh-adm-shortcuts">
+        <a class="bh-adm-shortcut" href="${base}/pontuacao">${icon('<path d="M5 19V9M12 19V5M19 19v-7"/>')}<span><b>Quedas e placar</b><small>Lançar resultados e classificação</small></span></a>
+        <a class="bh-adm-shortcut" href="${base}/pontuacao?secao=publicacao">${icon(NAV[4][3])}<span><b>Publicação oficial</b><small>Homologar quedas e a final</small></span></a>
+        <a class="bh-adm-shortcut" href="${base}/resultado-final">${icon(NAV[1][3])}<span><b>Prévia do pódio</b><small>Como o resultado vai aparecer</small></span></a>
+        <a class="bh-adm-shortcut" href="/admin/export/${t.id}">${icon('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>')}<span><b>Exportar inscritos</b><small>Planilha CSV</small></span></a></div>`)}
+    </div>`;
+  }
+  if(tab==="inscritos"){
+    const regRows=regs.map(r=>`<tr><td>#${r.id}</td><td><b>${h(r.team_name)}</b>
+        <div class="bh-hint">${r.players.map(p=>h(p.game_name)).join(", ")}</div></td>
+        <td>${h(r.captain_name)}</td><td>${c.status(r.status==="confirmed"?"open":"closed")} ${h(r.status)}</td><td>${h(r.payment_id||"—")}</td>
+        <td>${r.status==="pending"?`<form method="post" action="/admin/cancelar-inscricao">${csrf(session)}<input type="hidden" name="id" value="${r.id}">${c.button({label:"Liberar reserva",variant:"ghost",type:"submit"})}</form>`:"—"}</td></tr>`).join("");
+    content=`${panel("Equipes inscritas",table("Inscritos",'<th>#</th><th>Equipe</th><th>Capitão</th><th>Situação</th><th>Pagamento</th><th>Ação</th>',regRows,"Nenhuma inscrição ainda.",6),
+        {actions:c.button({label:"Exportar CSV",variant:"ghost",href:"/admin/export/"+t.id}),flush:true})}
+      ${panel("Trocar jogadores de uma equipe",`<form class="bh-admin-form" method="post" action="/admin/escalacao">${hidden}
+        ${field("Número da inscrição",'<input class="bh-input" name="registration_id" type="number" min="1" required placeholder="Ex.: 23">',"É o número com # na tabela acima.")}
+        ${field("Jogadores (um por linha)",'<textarea class="bh-input" name="players" rows="4" required placeholder="Capitão&#10;Jogador 2"></textarea>')}
+        <div class="bh-adm-form-actions">${c.button({label:"Atualizar escalação",type:"submit"})}</div></form>`)}`;
+  }
+  if(tab==="editar"){
+    content=panel("Dados do campeonato",`<form class="bh-admin-form" method="post" action="/admin/editar">${hidden}
       ${field("Nome",'<input class="bh-input" name="title" required value="'+h(t.title)+'">')}
       ${field("Jogo",gameSelect(t.game_id||"legacy",{allowLegacy:true}))}
       ${field("Data e horário (Bahia)",'<input class="bh-input" name="starts_at" required value="'+h(fmtDate(t.starts_at).replace(",",""))+'">')}
-      ${field("Modo",`<select class="bh-input" name="mode">${["solo","duo","squad"].map(m=>opt(m,m,t.mode)).join("")}</select>`)}
+      ${field("Modo",`<select class="bh-input" name="mode">${[["solo","Solo"],["duo","Dupla"],["squad","Equipe"]].map(([m,l])=>opt(m,l,t.mode)).join("")}</select>`)}
       ${field("Jogadores por equipe",'<input class="bh-input" name="team_size" type="number" min="1" max="10" required value="'+t.players_per_team+'">')}
       ${field("Vagas",'<input class="bh-input" name="capacity" type="number" min="2" max="512" required value="'+t.capacity+'">')}
       ${field("Inscrição (R$)",'<input class="bh-input" name="fee" type="number" min="0" step="0.01" required value="'+(t.fee_cents/100).toFixed(2)+'">',"Eventos pagos não abrem enquanto o Mercado Pago estiver desligado.")}
@@ -138,93 +313,78 @@ function adminTournament(t,session){
       ${field("Prêmio 2º",'<input class="bh-input" name="second" value="'+h(t.prize_second)+'">')}
       ${field("Prêmio MVP",'<input class="bh-input" name="mvp" value="'+h(t.prize_mvp)+'">')}
       ${field("Banner HTTPS",'<input class="bh-input" name="banner" value="'+h(t.banner_url||"")+'">')}
-      ${c.button({label:"Salvar alterações",variant:"gold",type:"submit"})}</form>`,{tone:"solid"})}
-  </div></section>
-
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Elenco</span><h2>Editar jogadores de uma equipe</h2></div>
-    ${c.glassCard(`<form class="bh-stack" method="post" action="/admin/escalacao">${csrf(session)}<input type="hidden" name="id" value="${t.id}">
-      ${field("ID da inscrição",'<input class="bh-input" name="registration_id" type="number" min="1" required placeholder="Ex.: 23">')}
-      ${field("Jogadores (um por linha)",'<textarea class="bh-input" name="players" rows="4" required placeholder="Capitão&#10;Jogador 2"></textarea>')}
-      ${c.button({label:"Atualizar escalação",type:"submit"})}</form>`,{tone:"solid"})}
-  </div></section>
-
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Acesso restrito · somente leitura</span><h2>Financeiro</h2>
-      <p class="bh-muted">O painel não aprova pagamentos: a confirmação vem dos eventos autênticos do Mercado Pago.</p>
-      <div class="bh-row">${c.button({label:"Exportar financeiro (CSV)",variant:"ghost",href:"/admin/export-financeiro/"+t.id})}</div></div>
-    <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Financeiro"><table class="bh-table">
-      <thead><tr><th>Pagamento</th><th>Tipo</th><th>Status</th><th class="is-num">Bruto</th><th class="is-num">Taxa</th><th>Conciliação</th><th>Visto em</th></tr></thead>
-      <tbody>${finRows||'<tr><td colspan="7">Nenhum evento financeiro.</td></tr>'}</tbody></table></div></div></section>`;
-  return c.page({title:"Gestão · "+t.title,body,motion:true});
+      <div class="bh-adm-form-actions">${c.button({label:"Salvar alterações",type:"submit"})}</div></form>`,
+      {hint:"Após a primeira inscrição, não dá para mudar preço, formato ou vagas."});
+  }
+  if(tab==="financeiro"){
+    const finRows=store.financialEvents(t.id).map(e=>`<tr><td>${h(e.payment_id)}</td><td>${h(e.resource_type)}</td><td>${h(e.status)}</td>
+        <td class="is-num">${h(money(e.gross_cents||0))}</td><td class="is-num">${h(money(e.fee_cents||0))}</td>
+        <td>${h(e.reconciliation_status)}</td><td>${h(e.last_seen_at)}</td></tr>`).join("");
+    content=panel("Financeiro",table("Financeiro",'<th>Pagamento</th><th>Tipo</th><th>Status</th><th class="is-num">Bruto</th><th class="is-num">Taxa</th><th>Conciliação</th><th>Visto em</th>',finRows,"Nenhum evento financeiro.",7),
+      {hint:"Somente leitura. O painel não aprova pagamentos: a confirmação vem dos eventos autênticos do Mercado Pago.",
+       actions:c.button({label:"Exportar financeiro (CSV)",variant:"ghost",href:"/admin/export-financeiro/"+t.id}),flush:true});
+  }
+  const tabs=tournamentTabs(t,tab,regs.length);
+  return shell(session,"events",{title:t.title,pageTitle:"Gestão · "+t.title,eyebrow:`Campeonato #${t.id}`,
+    lead:`${gameName(t)} · ${fmtDate(t.starts_at)}`,crumbs:[["Campeonatos","/admin/campeonatos"],[t.title]],
+    actions:statusOf(t),tabs,content});
 }
-function adminShop(session){
-  const licensing=require("../../src/licensing");
-  const products=licensing.products();
-  const codes=licensing.issuedCodes({limit:100});
-  const catLabel={otimizador:"Otimizador",item:"Item de jogo",moeda:"Moeda gamer"};
-  const prodRows=products.map(p=>`<tr><td>#${p.id} ${h(p.name)}<div class="bh-hint">${h(p.slug)}</div></td>
-    <td>${h(catLabel[p.category]||p.category||"Otimizador")}</td>
-    <td class="is-num">${h(money(p.price_cents))}</td><td>${p.active?"Ativo":"Inativo"}</td>
-    <td><form method="post" action="/admin/produto/ativar">${csrf(session)}<input type="hidden" name="id" value="${p.id}">
-      <input type="hidden" name="active" value="${p.active?"0":"1"}">${c.button({label:p.active?"Desativar":"Ativar",variant:"ghost",type:"submit"})}</form></td></tr>`).join("");
-  const codeRows=codes.map(x=>`<tr><td>#${x.id}</td><td>${h(x.product_name)}</td><td>${h(x.buyer||x.discord_id)}</td>
-    <td>${h({active:"ativo",used:"resgatado",revoked:"revogado"}[x.status]||x.status)}</td>
-    <td>${h(x.redeemed_at||"—")}</td>
-    <td>${x.status!=="revoked"?`<form method="post" action="/admin/codigo/revogar">${csrf(session)}<input type="hidden" name="id" value="${x.order_id}">${c.button({label:"Revogar",variant:"danger",type:"submit"})}</form>`:"—"}</td></tr>`).join("");
 
-  const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">
-    <nav class="bh-breadcrumb"><a href="/admin">Painel</a> <span aria-hidden="true">/</span> Otimizador</nav>
-    <div class="bh-stack" data-reveal><span class="bh-label">Loja</span><h1>Otimizador</h1>
-      <p class="bh-muted">Códigos são gerados só na confirmação do pagamento. O painel não gera código manualmente.</p></div></div></section>
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Produtos</span><h2>Catálogo</h2></div>
-    ${c.glassCard(`<form class="bh-admin-form" method="post" action="/admin/produto">${csrf(session)}
+const SHOP_TABS=[["produtos","Produtos"],["novo","Novo produto"],["codigos","Códigos"]];
+/** /admin/loja — produtos, criação e códigos emitidos, cada um na sua aba. */
+function adminShop(session,wantedTab=""){
+  const tab=pickTab(SHOP_TABS,wantedTab);
+  const licensing=require("../../src/licensing");
+  const catLabel={otimizador:"Otimizador",item:"Item de jogo",moeda:"Moeda gamer"};
+  let content="";
+  if(tab==="produtos"){
+    const prodRows=licensing.products().map(p=>`<tr><td><b>${h(p.name)}</b><div class="bh-hint">#${p.id} · ${h(p.slug)}</div></td>
+      <td>${h(catLabel[p.category]||p.category||"Otimizador")}</td>
+      <td class="is-num">${h(money(p.price_cents))}</td><td>${c.status(p.active?"open":"closed")}</td>
+      <td><form method="post" action="/admin/produto/ativar">${csrf(session)}<input type="hidden" name="id" value="${p.id}">
+        <input type="hidden" name="active" value="${p.active?"0":"1"}">${c.button({label:p.active?"Desativar":"Ativar",variant:"ghost",type:"submit"})}</form></td></tr>`).join("");
+    content=panel("Catálogo",table("Produtos",'<th>Produto</th><th>Categoria</th><th class="is-num">Preço</th><th>Situação</th><th>Ação</th>',prodRows,"Nenhum produto ainda.",5),
+      {actions:c.button({label:"Novo produto",href:"/admin/loja?aba=novo"}),flush:true});
+  }
+  if(tab==="novo"){
+    content=panel("Dados do produto",`<form class="bh-admin-form" method="post" action="/admin/produto">${csrf(session)}
       ${field("Nome",'<input class="bh-input" name="name" required minlength="2" maxlength="80" placeholder="Otimizador PRO">')}
       ${field("Slug (a–z, 0–9, hífen)",'<input class="bh-input" name="slug" required placeholder="otimizador-pro">')}
       ${field("Categoria",`<select class="bh-input" name="category">${opt("otimizador","Otimizador")}${opt("item","Item de jogo")}${opt("moeda","Moeda gamer")}</select>`,"Itens e moedas aparecem como vitrine “Em breve” até a entrega ser definida.")}
       ${field("Preço (R$)",'<input class="bh-input" name="price" type="number" min="0" step="0.01" value="0" required>')}
       ${field("Descrição",'<input class="bh-input" name="description" maxlength="300">')}
-      ${c.button({label:"Criar produto",variant:"gold",type:"submit"})}</form>`,{tone:"solid"})}
-    <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Produtos"><table class="bh-table">
-      <thead><tr><th>Produto</th><th>Categoria</th><th class="is-num">Preço</th><th>Situação</th><th>Ação</th></tr></thead>
-      <tbody>${prodRows||'<tr><td colspan="5">Nenhum produto ainda.</td></tr>'}</tbody></table></div></div></section>
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Emitidos</span><h2>Códigos</h2>
-      <p class="bh-muted">O texto do código nunca é guardado — só o hash. Aqui ficam situação e comprador.</p></div>
-    <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Códigos"><table class="bh-table">
-      <thead><tr><th>#</th><th>Produto</th><th>Comprador</th><th>Situação</th><th>Resgatado em</th><th>Ação</th></tr></thead>
-      <tbody>${codeRows||'<tr><td colspan="6">Nenhum código emitido ainda.</td></tr>'}</tbody></table></div></div></section>`;
-  return c.page({title:"Otimizador · Painel",body});
+      <div class="bh-adm-form-actions">${c.button({label:"Criar produto",type:"submit"})}${c.button({label:"Cancelar",variant:"ghost",href:"/admin/loja"})}</div></form>`);
+  }
+  if(tab==="codigos"){
+    const codeRows=licensing.issuedCodes({limit:100}).map(x=>`<tr><td>#${x.id}</td><td>${h(x.product_name)}</td><td>${h(x.buyer||x.discord_id)}</td>
+      <td>${h({active:"ativo",used:"resgatado",revoked:"revogado"}[x.status]||x.status)}</td>
+      <td>${h(x.redeemed_at||"—")}</td>
+      <td>${x.status!=="revoked"?`<form method="post" action="/admin/codigo/revogar">${csrf(session)}<input type="hidden" name="id" value="${x.order_id}">${c.button({label:"Revogar",variant:"danger",type:"submit"})}</form>`:"—"}</td></tr>`).join("");
+    content=panel("Códigos emitidos",table("Códigos",'<th>#</th><th>Produto</th><th>Comprador</th><th>Situação</th><th>Resgatado em</th><th>Ação</th>',codeRows,"Nenhum código emitido ainda.",6),
+      {hint:"O texto do código nunca é guardado — só o hash. Aqui ficam situação e comprador.",flush:true});
+  }
+  return shell(session,"shop",{title:"Loja",pageTitle:"Loja · Painel",lead:"Códigos são gerados só na confirmação do pagamento. O painel não gera código manualmente.",
+    tabs:tabsNav("/admin/loja",SHOP_TABS,tab,"Seções da loja"),content});
 }
-/** Selo de verificado: busca uma conta e concede/retira o selo. */
+
+/** /admin/verificados — busca uma conta e concede ou retira o selo. */
 function adminVerified(session,query=""){
   const community=require("../../src/community");
   const q=String(query||"").trim().slice(0,80);
   const found=q?community.searchAccounts(q):[];
   const verified=community.verifiedAccounts();
   const toggle=(u,on)=>`<form method="post" action="/admin/verificado">${csrf(session)}<input type="hidden" name="discord_id" value="${h(u.discord_id)}">
-    <input type="hidden" name="on" value="${on?"1":"0"}"><input type="hidden" name="q" value="${h(q)}">${c.button({label:on?"Verificar":"Remover selo",variant:on?"gold":"danger",type:"submit"})}</form>`;
-  const who=u=>`<td><a href="/perfil/${h(u.discord_id)}">${h(u.display_name)}</a><div class="bh-hint">@${h(u.username)} · ${h(u.discord_id)}</div></td>`;
+    <input type="hidden" name="on" value="${on?"1":"0"}"><input type="hidden" name="q" value="${h(q)}">${c.button({label:on?"Verificar":"Remover selo",variant:on?"":"danger",type:"submit"})}</form>`;
+  const who=u=>`<td><a class="bh-adm-link" href="/perfil/${h(u.discord_id)}">${h(u.display_name)}</a><div class="bh-hint">@${h(u.username)} · ${h(u.discord_id)}</div></td>`;
   const foundRows=found.map(u=>`<tr>${who(u)}<td>${u.verified?"Verificado":"Sem selo"}</td><td>${toggle(u,!u.verified)}</td></tr>`).join("");
   const verifiedRows=verified.map(u=>`<tr>${who(u)}<td>${toggle(u,false)}</td></tr>`).join("");
-  const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">
-    <nav class="bh-breadcrumb"><a href="/admin">Painel</a> <span aria-hidden="true">/</span> Perfis verificados</nav>
-    <div class="bh-stack" data-reveal><span class="bh-label">Jogadores</span><h1>Perfis verificados</h1>
-      <p class="bh-muted">O selo aparece ao lado do nome no perfil. Só a organização concede ou retira, por aqui.</p></div></div></section>
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Buscar</span><h2>Encontrar jogador</h2></div>
-    ${c.glassCard(`<form class="bh-admin-form" method="get" action="/admin/verificados">
-      ${field("Nome, @usuário ou ID do Discord",`<input class="bh-input" name="q" required minlength="2" maxlength="80" value="${h(q)}" placeholder="Ex.: henrique">`,"A pessoa precisa ter entrado no site ao menos uma vez.")}
-      ${c.button({label:"Buscar",variant:"gold",type:"submit"})}</form>`,{tone:"solid"})}
-    ${q?`<div class="bh-table-scroll" tabindex="0" role="region" aria-label="Resultado da busca"><table class="bh-table">
-      <thead><tr><th>Jogador</th><th>Situação</th><th>Ação</th></tr></thead>
-      <tbody>${foundRows||'<tr><td colspan="3">Ninguém encontrado com esse nome.</td></tr>'}</tbody></table></div>`:""}</div></section>
-  <section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Com selo</span><h2>Verificados (${verified.length})</h2></div>
-    <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Perfis verificados"><table class="bh-table">
-      <thead><tr><th>Jogador</th><th>Ação</th></tr></thead>
-      <tbody>${verifiedRows||'<tr><td colspan="2">Nenhum perfil verificado ainda.</td></tr>'}</tbody></table></div></div></section>`;
-  return c.page({title:"Perfis verificados · Painel",body});
+  const content=`${panel("Encontrar jogador",`<form class="bh-adm-inline" method="get" action="/admin/verificados">
+        ${field("Nome, @usuário ou ID do Discord",`<input class="bh-input" name="q" required minlength="2" maxlength="80" value="${h(q)}" placeholder="Ex.: henrique">`)}
+        ${c.button({label:"Buscar",type:"submit"})}</form>
+      ${q?table("Resultado da busca",'<th>Jogador</th><th>Situação</th><th>Ação</th>',foundRows,"Ninguém encontrado com esse nome.",3):""}`,
+      {hint:"A pessoa precisa ter entrado no site ao menos uma vez."})}
+    ${panel(`Verificados (${verified.length})`,table("Perfis verificados",'<th>Jogador</th><th>Ação</th>',verifiedRows,"Nenhum perfil verificado ainda.",2),{flush:true})}`;
+  return shell(session,"verified",{title:"Perfis verificados",pageTitle:"Perfis verificados · Painel",
+    lead:"O selo aparece ao lado do nome no perfil. Só a organização concede ou retira, por aqui.",content});
 }
-module.exports={adminDashboard,adminTournament,adminShop,adminVerified};
+module.exports={adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified};
