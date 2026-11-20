@@ -50,7 +50,7 @@ test("banco v6 com guilda e convite reais continua funcionando após v7, v8, v9 
     store.run('INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(1,?,?)',owner,'owner');
     assert.equal(store.row('SELECT MAX(version) version FROM schema_migrations').version,6);
     migrations.runMigrations=original;
-    assert.deepEqual(original(store.db),[7,8,9]);
+    assert.deepEqual(original(store.db),[7,8,9,10]);
     assert.equal(store.row("SELECT photo_url FROM player_profiles LIMIT 1"),undefined);
     assert.equal(community.guild(1).description,'Dados preservados');
     assert.equal(community.guildMembers(1)[0].discord_id,owner);
@@ -148,17 +148,21 @@ test("renovar convite revoga anteriores e preserva compatibilidade",()=>{
 test("limites de conta e guilda são revalidados sem consumir uso",()=>{
   const {guild,owner}=fixture();const {id,code}=community.createInvite(guild.id,owner,{singleUse:true});
   const target=user();
-  for(let i=0;i<10;i++){const g=fixture();community.joinGuild(target,g.invite);}
-  assert.throws(()=>community.joinByInvite(target,code),/10 guildas/i);
+  community.joinGuild(target,fixture().invite);
+  assert.throws(()=>community.joinByInvite(target,code),/já faz parte de uma guilda/i);
   assert.equal(store.row("SELECT uses FROM esports_guild_invites WHERE id=?",id).uses,0);
   for(let i=0;i<99;i++)store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",guild.id,user());
   assert.throws(()=>community.joinByInvite(user(),code),/limite|100/i);
   assert.equal(store.row("SELECT uses FROM esports_guild_invites WHERE id=?",id).uses,0);
 });
-test("criar guilda também respeita o máximo de dez participações",()=>{
-  const target=user();
-  for(let i=0;i<10;i++){const g=fixture();community.joinGuild(target,g.invite);}
-  assert.throws(()=>community.createGuild(target,"Limite de conta","LIM","","valorant"),/10 guildas/i);
+test("quem já está numa guilda não cria outra; depois de sair, pode entrar em outra",()=>{
+  const target=user(),first=fixture(),second=fixture();
+  community.joinGuild(target,first.invite);
+  assert.throws(()=>community.createGuild(target,"Limite de conta","LIM","","valorant"),/já faz parte de uma guilda/i);
+  assert.throws(()=>community.joinGuild(target,second.invite),/já faz parte de uma guilda/i);
+  assert.throws(()=>community.createGuild(first.owner,"Segunda do lider","SEG","","valorant"),/já faz parte de uma guilda/i);
+  community.leaveGuild(first.guild.id,target);
+  assert.equal(community.joinGuild(target,second.invite).guild.id,second.guild.id);
 });
 test("histórico usa colocação oficial por guilda e omite inscrições de outros jogos",()=>{
   const {guild,owner}=fixture();

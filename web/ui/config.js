@@ -46,6 +46,25 @@
     return (age>=0&&age<120)?age:null;
   }
 
+  // Setup: o bloco da ficha vem pronto do servidor (ícones inclusos); busca e troca só ele.
+  function refreshSetup(){
+    var current=doc.querySelector("[data-fp-setup]");
+    if(!current||!window.DOMParser)return;
+    fetch(window.location.pathname,{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(html){
+      if(!html)return;
+      var fresh=new DOMParser().parseFromString(html,"text/html").querySelector("[data-fp-setup]");
+      var old=doc.querySelector("[data-fp-setup]");
+      if(fresh&&old)old.replaceWith(doc.importNode(fresh,true));
+    }).catch(function(){});
+  }
+  // Ao marcar um ícone do setup, o cursor já vai para o campo do modelo.
+  form.addEventListener("change",function(e){
+    var key=e.target&&e.target.getAttribute&&e.target.getAttribute("data-setup-toggle");
+    if(!key||!e.target.checked)return;
+    var input=form.elements["setup_"+key];
+    if(input&&input.focus)input.focus();
+  });
+
   // Atualiza o que está visível a partir dos valores do form (pós-salvar).
   function reflect(){
     var age=ageFrom(val("birthdate"));
@@ -60,6 +79,9 @@
       if(checked("pro"))html+='<span class="bh-fp-badge" data-role="pro">Jogador profissional</span>';
       roles.innerHTML=html;
     }
+    refreshSetup();
+    var noGuild=doc.querySelector("[data-id-noguild]");
+    if(noGuild)noGuild.setAttribute("data-lfg",checked("lfg")?"1":"0");
     var bioEl=doc.querySelector("[data-fp-bio]");
     if(bioEl){
       var b=val("bio");

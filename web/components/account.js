@@ -1,10 +1,10 @@
 "use strict";
 /*
  * DASHBOARD — "Minha conta" (conta real e preview da organização em
- * /admin/preview/conta). Recriado no visual minimalista: a identidade (seu
- * nome) é o herói tipográfico sobre o buraco negro 3D que reage ao scroll, e
- * perfis/guildas/inscrições viram listas limpas separadas por fios. Visual em
- * web/account.css. Os formulários (perfil por jogo) seguem POSTs com CSRF,
+ * /admin/preview/conta). Tema VOID (roxo e preto): o buraco negro novo
+ * (motion/void-hole.js) fica FIXO atrás da página inteira; a identidade abre
+ * num cartão de vidro e Ficha, Perfil competitivo e Histórico são painéis de
+ * vidro por cima da cena. Visual em web/account.css. Os formulários (perfil por jogo) seguem POSTs com CSRF,
  * inclusive sem JavaScript (disclosures nativos).
  */
 const c=require("./index");
@@ -41,7 +41,9 @@ function configForm(session,account){
   const state=typeof profile.state==="string"?profile.state:"";
   const bio=typeof account.bio==="string"?account.bio:"";
   const today=new Date().toISOString().slice(0,10);
-  const check=(name,label,on)=>`<label class="bh-check"><input type="checkbox" name="${name}" value="on"${on?" checked":""}><span>${h(label)}</span></label>`;
+  const check=(name,label,on,locked=false)=>`<label class="bh-check"${locked?' data-locked="1"':""}><input type="checkbox" name="${name}" value="on"${on&&!locked?" checked":""}${locked?" disabled":""}><span>${h(label)}</span></label>`;
+  const inGuild=community.guildsFor(account.discord_id).length>0;
+  const setup=identity.setupOf(account);
   return `<form class="bh-stack" method="post" action="/perfil/ficha" data-config-form>${csrf(session)}
     <div class="bh-field"><label for="cfg-bio">Biografia</label>
       <textarea class="bh-input" id="cfg-bio" name="bio" rows="3" maxlength="240" placeholder="Escreva o que quiser sobre você." data-char-input>${h(bio)}</textarea>
@@ -60,7 +62,11 @@ function configForm(session,account){
         <input class="bh-input" id="cfg-state" name="state" maxlength="56" value="${h(state)}" list="cfg-estados" placeholder="Ex.: São Paulo"></div>
     </div>
     <fieldset class="bh-field"><legend>Atuação</legend>
-      <div class="bh-check-row">${check("creator","Criador de conteúdo",roles.includes("creator"))}${check("pro","Jogador profissional",roles.includes("pro"))}</div></fieldset>
+      <div class="bh-check-row">${check("creator","Criador de conteúdo",roles.includes("creator"))}${check("pro","Jogador profissional",roles.includes("pro"))}${check("lfg","Busco guilda",roles.includes("lfg"),inGuild)}</div>${inGuild?'<p class="bh-hint">“Busco guilda” fica travado enquanto você estiver em uma guilda.</p>':""}</fieldset>
+    <fieldset class="bh-field bh-setup"><legend>Setup</legend>
+      <p class="bh-hint">Toque no ícone do que você usa e escreva o modelo.</p>
+      <div class="bh-setup-pick">${setup.map(item=>`<label class="bh-setup-chip"><input type="checkbox" name="setup_on_${item.key}" value="on" data-setup-toggle="${item.key}"${item.name?" checked":""}>${item.icon}<span>${h(item.label)}</span></label>`).join("")}</div>
+      <div class="bh-setup-fields">${setup.map(item=>`<div class="bh-field bh-setup-field" data-setup-field="${item.key}"><label for="ficha-setup-${item.key}">${h(item.label)}</label><input class="bh-input" id="ficha-setup-${item.key}" name="setup_${item.key}" maxlength="48" autocomplete="off" placeholder="Modelo do seu ${h(item.label.toLowerCase())}" value="${h(item.name)}"></div>`).join("")}</div></fieldset>
     <fieldset class="bh-field"><legend>Redes sociais</legend>
       ${SOCIALS.map(([key,label])=>`<div class="bh-field"><label for="ficha-social-${key}">${label}</label>
         <input class="bh-input" id="ficha-social-${key}" name="social_${key}" type="url" inputmode="url" maxlength="300" placeholder="https://..." value="${h(typeof soc[key]==="string"?soc[key]:"")}"></div>`).join("")}
@@ -95,7 +101,7 @@ function fichaProBlock(account,extras){
     <div><dt>Aparelho</dt><dd data-fp="device">${txt(profile.device)}</dd></div>
     <div><dt>País</dt><dd data-fp="country">${txt(profile.country)}</dd></div>
     <div><dt>Estado</dt><dd data-fp="state">${txt(profile.state)}</dd></div>
-  </dl><div class="bh-fp-roles" data-fp-roles>${badges}</div></div>`;
+  </dl><div class="bh-fp-roles" data-fp-roles>${badges}</div>${identity.setupBlock(account,{keepEmpty:true})}</div>`;
 }
 
 function profileEditor(session,p,game){
@@ -190,13 +196,13 @@ function myAccount(session,{preview=false,careerError=""}={}){
   const extras=identity.extrasOf(account);
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Minha conta — ainda não publicada</div>':""}
   <div class="bh-dash">
+    <div class="bh-dash-scene" aria-hidden="true"></div>
     <section class="bh-dash-hero" id="visao-geral">
-      <div class="bh-dash-scene" aria-hidden="true"><div class="bh-dash-bh" data-blackhole data-bh-mode="dashboard"></div></div>
-      <div class="bh-dash-scrim" aria-hidden="true"></div>
-      <div class="bh-wrap bh-dash-hero-inner" data-reveal="fade">
-        <span class="bh-dash-hello">Minha conta</span>
-        ${identity.identityCard({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,showCareer:true,showConfig:true})}
-        <p class="bh-dash-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Sua bio aparece aqui — use a engrenagem para editar.">${account.bio?h(account.bio):"Sua bio aparece aqui — use a engrenagem para editar."}</p>
+      <div class="bh-wrap bh-dash-hero-inner">
+        <div class="bh-dash-card">
+          ${identity.identityCard({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,showCareer:true,showShare:true,showConfig:true})}
+          <p class="bh-dash-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Sua bio aparece aqui — use a engrenagem para editar.">${account.bio?h(account.bio):"Sua bio aparece aqui — use a engrenagem para editar."}</p>
+        </div>
       </div>
     </section>
     <div class="bh-wrap bh-dash-body">
@@ -212,9 +218,10 @@ function myAccount(session,{preview=false,careerError=""}={}){
     </div>
   </div>
   ${identity.socialsModal(extras)}
+  ${identity.shareModal(account)}
   ${careerModal(session,gameProfiles,careerError)}
   ${configModal(session,account)}`;
-  return c.page({title:"Minha conta",body,styles:["account.css","identity.css","player.css"],modules:["motion/blackhole.js"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js"]});
+  return c.page({title:"Minha conta",body,styles:["account.css","identity.css","player.css"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js"]});
 }
 
 function logoutConfirmation(session){

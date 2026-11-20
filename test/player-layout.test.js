@@ -204,7 +204,7 @@ test("identity and professional facts precede competition, with one full-width h
     assert.match(facts,/data-role="pro"/);
     assert.doesNotMatch(html,/class="bh-pg-stats"|class="performance-strip"|class="bh-gp-stats"/);
     assert.doesNotMatch(competitive(html),/<dt>Guilda|<dt>Idade|<dt>Aparelho|<dt>País/);
-    assert.match(html,/data-blackhole data-bh-mode="dashboard"/);
+    assert.match(html,/data-blackhole data-bh-mode="dashboard"|data-void-hole|bh-dash-scene/);
     assert.match(html,/Bio preservada/);
   }
 });

@@ -45,6 +45,8 @@ test("AJAX rejects missing session and invalid CSRF with JSON without changing m
   assert.equal(forbidden.status,403);assert.equal((await forbidden.json()).ok,false);
 });
 test("guild preview requires a session and does not expose invite hashes",async()=>{
+  store.run("DELETE FROM esports_guild_members WHERE discord_id=?",users[0]);
+
   const created=community.createGuild(users[0],"Preview Team","PRV","","valorant");
   const anonymous=await request("/guildas/preview?c="+created.invite,{user:null});assert.equal(anonymous.status,401);
   const response=await request("/guildas/preview?c="+created.invite,{user:1});assert.equal(response.status,200);
@@ -52,6 +54,8 @@ test("guild preview requires a session and does not expose invite hashes",async(
   assert.equal(JSON.stringify(result).includes("hash"),false);
 });
 test("single-use invitation cannot be used twice and staff cannot issue invitations",async()=>{
+  store.run("DELETE FROM esports_guild_members WHERE discord_id=?",users[0]);
+
   const created=community.createGuild(users[0],"Invite Team","IVT","","valorant");
   const response=await request("/guildas/convite/criar",{fields:{guild_id:String(created.guild.id),expires_in:"5m",single_use:"1"}});
   assert.equal(response.status,200);const invite=await response.json();assert.equal(invite.ok,true);assert.match(invite.link,/^\/guildas\?c=/);
@@ -61,11 +65,16 @@ test("single-use invitation cannot be used twice and staff cannot issue invitati
   const denied=await request("/guildas/convite/criar",{user:1,fields:{guild_id:String(created.guild.id),expires_in:"5m"}});assert.equal(denied.status,403);
 });
 test("fallback POST without JavaScript redirects after joining",async()=>{
+  store.run("DELETE FROM esports_guild_members WHERE discord_id=?",users[2]);
+
+  store.run("DELETE FROM esports_guild_members WHERE discord_id=?",users[1]);
   const created=community.createGuild(users[2],"Fallback Team","FBK","","valorant");
   const response=await request("/guildas/entrar",{user:1,ajax:false,fields:{invite:created.invite}});
   assert.equal(response.status,302);assert.equal(response.headers.get("location"),"/guilda/"+created.guild.id);
 });
 test("logo upload requires CSRF and owner, replaces the old file, and serves exact image bytes",async()=>{
+  store.run("DELETE FROM esports_guild_members WHERE discord_id=?",users[2]);
+
   const created=community.createGuild(users[2],"Logo Team","LOG","","valorant");
   const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=","base64");
   const form=(user,csrf=true)=>{const data=new FormData();data.set("guild_id",String(created.guild.id));if(csrf)data.set("csrf",sessions[user].csrf);data.set("logo",new Blob([png],{type:"image/png"}),"../../evil.png");return data;};
@@ -87,6 +96,8 @@ test("invalid image does not leave a half-created guild or persisted upload",asy
   const response=await request("/guildas/criar",{user:1,body:form});assert.equal(response.status,415);assert.equal(store.row("SELECT COUNT(*) n FROM esports_guilds").n,before);
 });
 test("invite revocation prevents both preview and joining through the legacy endpoint",async()=>{
+  store.run("DELETE FROM esports_guild_members WHERE discord_id=?",users[1]);
+
   const created=community.createGuild(users[1],"Revoke Team","RVK","","valorant");
   const invite=community.listInvites(created.guild.id,users[1])[0];
   const response=await request("/guildas/convite/revogar",{user:1,fields:{guild_id:String(created.guild.id),invite_id:String(invite.id)}});assert.equal(response.status,200);
@@ -94,6 +105,8 @@ test("invite revocation prevents both preview and joining through the legacy end
   assert.equal((await request("/guildas/entrar",{user:2,fields:{invite:created.invite}})).status,400);
 });
 test("historical guild identity can be edited without assigning a different game",async()=>{
+  store.run("DELETE FROM esports_guild_members WHERE discord_id=?",users[1]);
+
   const created=community.createGuild(users[1],"Legacy Team","LGC");
   const response=await request("/guildas/editar",{user:1,fields:{id:String(created.guild.id),name:"Legacy Team revista",tag:"LGC",game:"legacy",description:"Histórico preservado"}});
   assert.equal(response.status,200);assert.equal(community.guild(created.guild.id).game_id,"legacy");assert.equal(community.guild(created.guild.id).name,"Legacy Team revista");

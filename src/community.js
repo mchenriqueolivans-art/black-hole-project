@@ -116,6 +116,20 @@ function sanitizeTitles(arr){
  * redes (apenas URLs https). Campos vazios limpam esses itens. Os TÍTULOS NÃO são
  * tocados aqui — são concedidos só pelo ADM (adminSetTitles) e ficam preservados.
  */
+const SETUP_KEYS=Object.freeze(["keyboard","mouse","mousepad","monitor","headset","phone","controller"]);
+const inAnyGuild=discordId=>store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",String(discordId)).n>0;
+/** Ao entrar ou criar guilda, o aviso "Busco guilda" sai do perfil. */
+function clearLookingForGuild(discordId){
+  // Entrou numa guilda: os pedidos que ainda esperavam resposta em outras deixam de valer.
+  store.run("UPDATE esports_guild_join_requests SET status='cancelled',decided_at=CURRENT_TIMESTAMP WHERE discord_id=? AND status='pending'",String(discordId));
+  const current=account(discordId);
+  if(!current)return;
+  const profile=parseProfile(current.profile_json);
+  if(!Array.isArray(profile.roles)||!profile.roles.includes("lfg"))return;
+  profile.roles=profile.roles.filter(role=>role!=="lfg");
+  if(!profile.roles.length)delete profile.roles;
+  store.run("UPDATE user_accounts SET profile_json=? WHERE discord_id=?",JSON.stringify(profile),String(discordId));
+}
 function updateFicha(discordId,values={}){
   const current=account(discordId);
   if(!current) throw new Error("Conta nao encontrada.");
@@ -130,6 +144,8 @@ function updateFicha(discordId,values={}){
     if(dt.getTime()>Date.now()) throw new Error("Data de nascimento no futuro.");
     profile.birthdate=bd;
   }
+  // Selo de verificado também é do ADM: o formulário do jogador nunca concede nem remove.
+  if(current.profile&&current.profile.verified===true) profile.verified=true;
   // Títulos são do ADM: preserva os já concedidos (nunca vêm do formulário do jogador).
   const kept=sanitizeTitles(current.profile&&current.profile.titles);
   if(kept.length) profile.titles=kept;
@@ -145,7 +161,14 @@ function updateFicha(discordId,values={}){
   const roles=[];
   if(values.creator) roles.push("creator");
   if(values.pro) roles.push("pro");
+  // "Busco guilda": só para quem não está em nenhuma guilda.
+  if(values.lfg&&!inAnyGuild(discordId)) roles.push("lfg");
   if(roles.length) profile.roles=roles;
+  // Setup: nome do equipamento por tipo (só os tipos conhecidos, texto curto).
+  const setup={};
+  const inSetup=values.setup&&typeof values.setup==="object"?values.setup:{};
+  for(const key of SETUP_KEYS){const name=short(inSetup[key],48);if(name)setup[key]=name;}
+  if(Object.keys(setup).length) profile.setup=setup;
   // Biografia: coluna própria (texto livre, até 240). Só mexe quando o form enviou o campo.
   if(values.bio!==undefined){
     const bio=String(values.bio||"").replace(/\r\n/g,"\n").trim().slice(0,240);
@@ -166,6 +189,30 @@ function adminSetTitles(discordId,titles){
   if(clean.length) profile.titles=clean; else delete profile.titles;
   store.run("UPDATE user_accounts SET profile_json=? WHERE discord_id=?",JSON.stringify(profile),discordId);
   return account(discordId);
+}
+/** Concede ou retira o selo de verificado (uso do ADM, pelo painel). */
+function adminSetVerified(discordId,on,adminId=""){
+  const current=account(discordId);
+  if(!current) throw new Error("Conta não encontrada. A pessoa precisa ter entrado no site ao menos uma vez.");
+  const profile=parseProfile(current.profile_json);
+  if(on) profile.verified=true; else delete profile.verified;
+  store.run("UPDATE user_accounts SET profile_json=? WHERE discord_id=?",JSON.stringify(profile),String(discordId));
+  store.audit(on?"account.verified.granted":"account.verified.removed",0,String(adminId||""),String(discordId));
+  return account(discordId);
+}
+const isVerified=row=>parseProfile(row&&row.profile_json).verified===true;
+/** Contas com o selo, em ordem de nome. */
+function verifiedAccounts(){
+  return store.all("SELECT discord_id,display_name,username,profile_json FROM user_accounts WHERE profile_json LIKE '%\"verified\":true%' ORDER BY display_name COLLATE NOCASE LIMIT 500")
+    .filter(isVerified);
+}
+/** Busca contas por nome, @usuário ou ID do Discord (até 20), para o painel. */
+function searchAccounts(query){
+  const q=String(query||"").trim().replace(/^@/,"").slice(0,80);
+  if(q.length<2) return [];
+  const like="%"+q.replace(/[\\%_]/g,m=>"\\"+m)+"%";
+  return store.all("SELECT discord_id,display_name,username,profile_json FROM user_accounts WHERE discord_id=? OR display_name LIKE ? ESCAPE '\\' OR username LIKE ? ESCAPE '\\' ORDER BY display_name COLLATE NOCASE LIMIT 20",q,like,like)
+    .map(row=>({...row,verified:isVerified(row)}));
 }
 function avatarUrl(user) {
   if(!user || !ID.test(String(user.discord_id))) return "";
@@ -313,7 +360,9 @@ function normalizeGuildLogo(value){
 function guildLogo(g){
   try{return normalizeGuildLogo(g?.logo_url||"");}catch{return "";}
 }
-function createGuild(owner,name,tag,description="",gameId="legacy",logoUrl="") {
+const ONE_GUILD_MESSAGE="Você já faz parte de uma guilda. Saia dela antes de entrar em outra ou criar uma nova.";
+function createGuild(owner,...rest){const created=createGuildRecord(owner,...rest);clearLookingForGuild(owner);return created;}
+function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl="") {
   const chosenGame=games.requireGame(gameId,{allowLegacy:true});
   const logo=normalizeGuildLogo(typeof logoUrl==="object"?logoUrl?.logoUrl:logoUrl);
   if(!account(owner)) throw new Error("Entre com Discord antes de criar sua guilda.");
@@ -323,6 +372,7 @@ function createGuild(owner,name,tag,description="",gameId="legacy",logoUrl="") {
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name)) throw new Error("Nome de guilda invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag)) throw new Error("A TAG deve ter de 2 a 6 letras ou numeros.");
   if(description.length>300) throw new Error("Descricao de guilda excede 300 caracteres.");
+  if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",owner).n>=1) throw new Error(ONE_GUILD_MESSAGE);
   const current=store.row("SELECT COUNT(*) n FROM esports_guilds WHERE owner_discord_id=?",owner).n;
   if(current>=3) throw new Error("Cada conta pode liderar no maximo 3 guildas.");
   const invite=crypto.randomBytes(24).toString("base64url");
@@ -395,14 +445,17 @@ function peekInvite(code){
 const GUILD_MEMBER_LIMIT=100;
 const GUILD_MEMBER_LIMITS=Object.freeze({"fate-trigger":30});
 function guildMemberLimit(gameId){return GUILD_MEMBER_LIMITS[gameId]||GUILD_MEMBER_LIMIT;}
-function joinByInvite(userId,code){
+function joinByInvite(userId,code){const joined=joinByInviteRecord(userId,code);clearLookingForGuild(userId);return joined;}
+function joinByInviteRecord(userId,code){
   if(!account(userId))throw new Error("Entre com Discord antes.");
   return store.tx(()=>{
     const invite=inviteRecord(code),g=guild(invite.guild_id);
     if(!g)throw new Error("Convite inexistente ou revogado.");
     if(member(g.id,userId))return {guild:g,already:true};
-    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",userId).n>=10)
-      throw new Error("Limite de 10 guildas por conta.");
+    // Regra do dono (2026-11-20): cada jogador fica em UMA guilda; para entrar em outra, sai da atual.
+    // Vale para novas entradas: quem já estava em mais de uma não é removido.
+    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",userId).n>=1)
+      throw new Error(ONE_GUILD_MESSAGE);
     const limit=guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)
       throw new Error(`Guilda atingiu seu limite de ${limit} membros.`);
@@ -413,6 +466,71 @@ function joinByInvite(userId,code){
   });
 }
 function joinGuild(userId,code){return joinByInvite(userId,code);}
+// ---- Pedidos de entrada ("Desejo entrar") ----
+const JOIN_REQUEST_LIMIT=3;          // pedidos pendentes por conta, somando todas as guildas
+const JOIN_REQUEST_COOLDOWN_HOURS=24; // espera para pedir de novo à guilda que recusou
+const requestText=(value,max)=>String(value==null?"":value).replace(/[\u0000-\u001f\u007f]+/g," ").replace(/\s+/g," ").trim().slice(0,max);
+function requestJoin(userId,guildId,values={}){
+  userId=String(userId||"");
+  if(!account(userId))throw new Error("Entre com Discord antes.");
+  const nickname=requestText(values.nickname,32),playRole=requestText(values.playRole,32),schedule=requestText(values.schedule,60);
+  const message=String(values.message==null?"":values.message).replace(/\r\n/g,"\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g," ").trim().slice(0,300);
+  if(nickname.length<2)throw new Error("Informe seu apelido no jogo (2 a 32 caracteres).");
+  return store.tx(()=>{
+    const g=guild(Number(guildId));
+    if(!g)throw new Error("Guilda inexistente.");
+    if(inAnyGuild(userId))throw new Error(member(g.id,userId)?"Você já faz parte desta guilda.":ONE_GUILD_MESSAGE);
+    const limit=guildMemberLimit(g.game_id);
+    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error("Esta guilda está com todas as vagas preenchidas.");
+    if(store.row("SELECT 1 x FROM esports_guild_join_requests WHERE guild_id=? AND discord_id=? AND status='pending'",g.id,userId))
+      throw new Error("Você já enviou um pedido para esta guilda. Aguarde a resposta do líder.");
+    if(store.row("SELECT 1 x FROM esports_guild_join_requests WHERE guild_id=? AND discord_id=? AND status='rejected' AND decided_at>datetime('now',?)",g.id,userId,"-"+JOIN_REQUEST_COOLDOWN_HOURS+" hours"))
+      throw new Error("Seu pedido anterior não foi aceito. Você pode tentar de novo depois de "+JOIN_REQUEST_COOLDOWN_HOURS+" horas.");
+    const pending=store.row("SELECT COUNT(*) n FROM esports_guild_join_requests r JOIN esports_guilds g ON g.id=r.guild_id WHERE r.discord_id=? AND r.status='pending'",userId).n;
+    if(pending>=JOIN_REQUEST_LIMIT)throw new Error("Você já tem "+JOIN_REQUEST_LIMIT+" pedidos aguardando resposta. Cancele um deles para pedir em outra guilda.");
+    const inserted=store.run("INSERT INTO esports_guild_join_requests(guild_id,discord_id,nickname,play_role,schedule,message) VALUES(?,?,?,?,?,?)",g.id,userId,nickname,playRole,schedule,message);
+    store.audit("esports.guild.request.created",g.id,userId,"");
+    return {id:Number(inserted.lastInsertRowid),guild:g};
+  });
+}
+/** Pedido pendente da própria pessoa nesta guilda (ou null). */
+function myJoinRequest(guildId,userId){
+  return store.row("SELECT * FROM esports_guild_join_requests WHERE guild_id=? AND discord_id=? AND status='pending'",Number(guildId),String(userId||""))||null;
+}
+/** Pedidos pendentes, só para o líder, com os dados públicos de quem pediu. */
+function pendingJoinRequests(guildId,ownerId){
+  const g=requireGuildOwner(guildId,ownerId);
+  return store.all(`SELECT r.id,r.discord_id,r.nickname,r.play_role,r.schedule,r.message,r.created_at,a.display_name,a.username,a.avatar_hash
+    FROM esports_guild_join_requests r JOIN user_accounts a ON a.discord_id=r.discord_id
+    WHERE r.guild_id=? AND r.status='pending' ORDER BY r.id LIMIT 100`,g.id);
+}
+function cancelJoinRequest(guildId,userId){
+  const done=store.run("UPDATE esports_guild_join_requests SET status='cancelled',decided_at=CURRENT_TIMESTAMP WHERE guild_id=? AND discord_id=? AND status='pending'",Number(guildId),String(userId||""));
+  if(!done.changes)throw new Error("Você não tem pedido pendente nesta guilda.");
+  return true;
+}
+/** O líder aceita (a pessoa entra como integrante) ou recusa um pedido pendente. */
+function decideJoinRequest(guildId,ownerId,requestId,accept){
+  const g=requireGuildOwner(guildId,ownerId);
+  const id=Number(requestId);
+  if(!Number.isSafeInteger(id)||id<1)throw new Error("Pedido inválido.");
+  const settled=store.tx(()=>{
+    const request=store.row("SELECT * FROM esports_guild_join_requests WHERE id=? AND guild_id=? AND status='pending'",id,g.id);
+    if(!request)throw new Error("Este pedido não está mais disponível.");
+    const close=status=>store.run("UPDATE esports_guild_join_requests SET status=?,decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=?",status,ownerId,id);
+    if(!accept){close("rejected");store.audit("esports.guild.request.rejected",g.id,ownerId,request.discord_id);return {accepted:false,userId:request.discord_id};}
+    if(inAnyGuild(request.discord_id)){close("cancelled");return {accepted:false,userId:request.discord_id,gone:true};}
+    const limit=guildMemberLimit(g.game_id);
+    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error(`Guilda atingiu seu limite de ${limit} membros.`);
+    store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,request.discord_id);
+    close("accepted");
+    store.audit("esports.guild.request.accepted",g.id,ownerId,request.discord_id);
+    return {accepted:true,userId:request.discord_id};
+  });
+  if(settled.gone)throw new Error("Esse jogador já entrou em outra guilda. O pedido foi encerrado.");
+  if(settled.accepted)clearLookingForGuild(settled.userId);
+  return settled;
+}
 function revokeInvite(guildId,ownerId,inviteId){
   const g=requireGuildOwner(guildId,ownerId);
   if(!Number.isSafeInteger(Number(inviteId))||Number(inviteId)<1)throw new Error("Convite inválido.");
@@ -503,6 +621,7 @@ function disbandGuild(guildId,ownerId,confirmTag) {
     throw new Error("Remova os outros integrantes antes de excluir esta guilda.");
   return store.tx(()=>{
     store.run("DELETE FROM esports_guild_members WHERE guild_id=?",g.id);
+    store.run("DELETE FROM esports_guild_join_requests WHERE guild_id=?",g.id);
     store.run("DELETE FROM esports_guilds WHERE id=?",g.id);
     store.audit("esports.guild.disbanded",g.id,ownerId,g.tag);
     return true;
@@ -682,6 +801,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  dropSession,editProfile,updateFicha,adminSetTitles,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  dropSession,editProfile,updateFicha,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

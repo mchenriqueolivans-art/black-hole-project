@@ -12,11 +12,14 @@ process.env.MP_PAYMENTS_ENABLED="false";
 const community=require("../src/community");
 const owner="4444444444444444444";
 const other="5555555555555555555";
+// Um jogador, uma guilda: cada guilda do cenário tem seu próprio líder.
+const owner2="6666666666666666666",owner3="7777777777777777777",joiner="8888888888888888888";
 const FIELDS=["description","game_id","id","logo_url","member_count","name","tag"];
 
 test.before(()=>{
   community.syncDiscordProfile({id:owner,username:"lider"});
   community.syncDiscordProfile({id:other,username:"membro"});
+  for(const [id,username] of [[owner2,"lider2"],[owner3,"lider3"],[joiner,"entrante"]])community.syncDiscordProfile({id,username});
 });
 
 test("sem guildas: devolve uma lista vazia para cada jogo e omite legacy",()=>{
@@ -25,10 +28,10 @@ test("sem guildas: devolve uma lista vazia para cada jogo e omite legacy",()=>{
 
 test("agrupa por game_id com os campos publicos e a contagem de membros",()=>{
   const ft=community.createGuild(owner,"Orbita","ORB","Time de Fate Trigger","fate-trigger");
-  const vlr=community.createGuild(owner,"Pulsar","PUL","","valorant");
-  const old=community.createGuild(owner,"Arquivo","ARQ","","legacy");
+  const vlr=community.createGuild(owner2,"Pulsar","PUL","","valorant");
+  const old=community.createGuild(owner3,"Arquivo","ARQ","","legacy");
   const ft2=community.createGuild(other,"Quasar","QSR","","fate-trigger");
-  community.joinGuild(other,ft.invite);
+  community.joinGuild(joiner,ft.invite);
 
   const grouped=community.guildsGroupedByGame();
   assert.deepEqual(Object.keys(grouped),["fate-trigger","valorant","superhero","gta-vi"]);

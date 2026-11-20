@@ -53,8 +53,9 @@ function dashboard(html){
   const main=/<main id="conteudo">([\s\S]*?)<\/main>/.exec(html)?.[1];
   assert.ok(main,"a conta usa a região principal de conteúdo");
   const account=classElement(main,'bh-dash',"a conta abre seu próprio painel");
-  // Herói: identidade sobre o buraco negro 3D real (modo dashboard), decorativo.
-  assert.match(account,/<div\b[^>]*\bdata-blackhole\b[^>]*\bdata-bh-mode="dashboard"/,"o herói monta a cena do buraco negro no modo dashboard");
+  // Tema VOID: o buraco negro novo (void-hole) fica fixo atrás da página, decorativo.
+  assert.doesNotMatch(account,/data-void-hole/,"a conta não monta buraco negro (pedido do dono, 2026-11-20)");
+  assert.doesNotMatch(account,/data-blackhole/,"a cena dourada antiga saiu da conta");
   assert.match(account,/<div\b[^>]*\bclass="[^"]*\bbh-dash-scene\b[^"]*"[^>]*\baria-hidden="true"/,"a cena é decoração, fora da leitura");
   // Conta nova (ficha do jogador): visão geral, ficha profissional e histórico.
   for(const id of ['visao-geral','ficha','historico']){
@@ -117,18 +118,12 @@ test("a conta entrega a cena e o estilo locais versionados, com CSP sem código 
   const response=await get("/minha-conta",member);
   const html=await response.text();
   const scene=[...html.matchAll(/<script\b[^>]*type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g)]
-    .map(match=>match[1]).filter(url=>url.startsWith("/motion/blackhole.js?"));
-  assert.equal(scene.length,1,"a conta carrega uma única instância da cena 3D");
-  assert.match(scene[0],/^\/motion\/blackhole\.js\?v=[a-f0-9]{16}$/);
-  const asset=await get(scene[0]);
-  assert.equal(asset.status,200);
-  assert.match(asset.headers.get("content-type"),/javascript/);
-  assert.match(asset.headers.get("cache-control"),/immutable/);
+    .map(match=>match[1]).filter(url=>url.startsWith("/motion/void-hole.js?"));
+  assert.equal(scene.length,0,"a conta não carrega cena de buraco negro");
   const style=/<link\b[^>]*rel="stylesheet"[^>]*href="(\/account\.css\?v=[a-f0-9]{16})"/.exec(html)?.[1];
   assert.ok(style,"o estilo próprio do dashboard é servido pelo site");
   assert.equal((await get(style)).status,200);
   const content=dashboard(html);
-  assert.match(content,/\bdata-bh-mode="dashboard"/,"a cena reage ao scroll pelo modo dashboard");
   for(const script of html.matchAll(/<script\b[^>]*src="([^"]+)"/g)){
     assert.ok(script[1].startsWith('/')&&!script[1].startsWith('//'),"scripts são entregues pelo próprio site");
   }
@@ -243,6 +238,6 @@ test("a organização abre preview restrito com o painel e dados da própria ses
   const forms=profileForms(html);
   assert.equal(forms.length,3,"o preview mantém os formulários reais da organização");
   assert.ok(forms.every(form=>form.includes('name="csrf" value="'+org.csrf+'"')));
-  assert.match(html,/<script type="module" src="\/motion\/blackhole\.js\?v=[a-f0-9]{16}"><\/script>/);
+  assert.doesNotMatch(html,/motion\/(?:void-hole|blackhole)\.js/);
   assert.doesNotMatch(html,/\s(?:style|on[a-z]+)\s*=/i);
 });

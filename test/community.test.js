@@ -225,6 +225,7 @@ test("lider cria guilda, convite privado funciona e autorizacao e verificada",as
 });
 test("lider edita, transfere lideranca e encerra guilda com confirmacao",async()=>{
   const originalLeader=await login(ownerId,false),newLeader=await login(thirdId,false);
+  store.run("DELETE FROM esports_guild_members WHERE discord_id=?",ownerId); // um jogador, uma guilda: sai da anterior antes de criar outra
   const created=community.createGuild(ownerId,"Guilda de Transicao","TRF","Em homologacao");
   const gid=created.guild.id;
   assert.equal((await post("/guildas/editar",newLeader,{id:gid,name:"Invasao",tag:"EVIL",description:""})).status,403);
@@ -401,6 +402,7 @@ test("inscrição web rejeita pagamento, guilda alheia, CSRF inválido, campeona
   const member=await login(memberId,false);
   const owner=await login(ownerId,false);
   const outsider=await login(thirdId,false);
+  store.run("DELETE FROM esports_guild_members WHERE discord_id=?",ownerId);
   const clan=community.createGuild(ownerId,"Guilda Restrita de Teste","PRIV1");
   const make=(title,fee,starts="2028-07-01T20:00:00.000Z")=>{
     const t=store.createTournament({guildId:process.env.DISCORD_GUILD_ID,ownerId,

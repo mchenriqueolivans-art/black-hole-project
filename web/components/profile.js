@@ -30,7 +30,7 @@ function fichaGrid(account,extras){
   return `<div class="bh-fp"><dl class="bh-fp-grid">
     <div><dt>Idade</dt><dd>${idade}</dd></div><div><dt>Aparelho</dt><dd>${txt(p.device)}</dd></div>
     <div><dt>País</dt><dd>${txt(p.country)}</dd></div><div><dt>Estado</dt><dd>${txt(p.state)}</dd></div></dl>
-    ${badges?`<div class="bh-fp-roles">${badges}</div>`:""}</div>`;
+    ${badges?`<div class="bh-fp-roles">${badges}</div>`:""}${identity.setupBlock(account)}</div>`;
 }
 
 function playerProfile(discordId,{preview=false}={}){

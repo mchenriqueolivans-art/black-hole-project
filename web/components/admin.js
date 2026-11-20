@@ -64,7 +64,7 @@ function adminDashboard(session){
       <div class="bh-stat"><b class="bh-num">${h(money(revenue))}</b><span>receita bruta registrada</span></div>
       <div class="bh-stat"><b class="bh-num">${review}</b><span>pagamentos em revisão</span></div>
     </div>
-    <div class="bh-row" data-reveal>${c.button({label:"Gerir Otimizador",variant:"ghost",href:"/admin/loja"})}</div></div></section>
+    <div class="bh-row" data-reveal>${c.button({label:"Gerir Otimizador",variant:"ghost",href:"/admin/loja"})}${c.button({label:"Perfis verificados",variant:"ghost",href:"/admin/verificados"})}</div></div></section>
   <section class="bh-section"><div class="bh-wrap">
     <div class="bh-stack" data-reveal><span class="bh-label">Criar</span><h2>Novo campeonato</h2></div>
     <div>${createForm(session)}</div></div></section>
@@ -197,4 +197,34 @@ function adminShop(session){
       <tbody>${codeRows||'<tr><td colspan="6">Nenhum código emitido ainda.</td></tr>'}</tbody></table></div></div></section>`;
   return c.page({title:"Otimizador · Painel",body});
 }
-module.exports={adminDashboard,adminTournament,adminShop};
+/** Selo de verificado: busca uma conta e concede/retira o selo. */
+function adminVerified(session,query=""){
+  const community=require("../../src/community");
+  const q=String(query||"").trim().slice(0,80);
+  const found=q?community.searchAccounts(q):[];
+  const verified=community.verifiedAccounts();
+  const toggle=(u,on)=>`<form method="post" action="/admin/verificado">${csrf(session)}<input type="hidden" name="discord_id" value="${h(u.discord_id)}">
+    <input type="hidden" name="on" value="${on?"1":"0"}"><input type="hidden" name="q" value="${h(q)}">${c.button({label:on?"Verificar":"Remover selo",variant:on?"gold":"danger",type:"submit"})}</form>`;
+  const who=u=>`<td><a href="/perfil/${h(u.discord_id)}">${h(u.display_name)}</a><div class="bh-hint">@${h(u.username)} · ${h(u.discord_id)}</div></td>`;
+  const foundRows=found.map(u=>`<tr>${who(u)}<td>${u.verified?"Verificado":"Sem selo"}</td><td>${toggle(u,!u.verified)}</td></tr>`).join("");
+  const verifiedRows=verified.map(u=>`<tr>${who(u)}<td>${toggle(u,false)}</td></tr>`).join("");
+  const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">
+    <nav class="bh-breadcrumb"><a href="/admin">Painel</a> <span aria-hidden="true">/</span> Perfis verificados</nav>
+    <div class="bh-stack" data-reveal><span class="bh-label">Jogadores</span><h1>Perfis verificados</h1>
+      <p class="bh-muted">O selo aparece ao lado do nome no perfil. Só a organização concede ou retira, por aqui.</p></div></div></section>
+  <section class="bh-section"><div class="bh-wrap">
+    <div class="bh-stack" data-reveal><span class="bh-label">Buscar</span><h2>Encontrar jogador</h2></div>
+    ${c.glassCard(`<form class="bh-admin-form" method="get" action="/admin/verificados">
+      ${field("Nome, @usuário ou ID do Discord",`<input class="bh-input" name="q" required minlength="2" maxlength="80" value="${h(q)}" placeholder="Ex.: henrique">`,"A pessoa precisa ter entrado no site ao menos uma vez.")}
+      ${c.button({label:"Buscar",variant:"gold",type:"submit"})}</form>`,{tone:"solid"})}
+    ${q?`<div class="bh-table-scroll" tabindex="0" role="region" aria-label="Resultado da busca"><table class="bh-table">
+      <thead><tr><th>Jogador</th><th>Situação</th><th>Ação</th></tr></thead>
+      <tbody>${foundRows||'<tr><td colspan="3">Ninguém encontrado com esse nome.</td></tr>'}</tbody></table></div>`:""}</div></section>
+  <section class="bh-section"><div class="bh-wrap">
+    <div class="bh-stack" data-reveal><span class="bh-label">Com selo</span><h2>Verificados (${verified.length})</h2></div>
+    <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Perfis verificados"><table class="bh-table">
+      <thead><tr><th>Jogador</th><th>Ação</th></tr></thead>
+      <tbody>${verifiedRows||'<tr><td colspan="2">Nenhum perfil verificado ainda.</td></tr>'}</tbody></table></div></div></section>`;
+  return c.page({title:"Perfis verificados · Painel",body});
+}
+module.exports={adminDashboard,adminTournament,adminShop,adminVerified};

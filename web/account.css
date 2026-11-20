@@ -1,31 +1,19 @@
 /*
  * BLACK HOLE ESPORTS — DASHBOARD ("Minha conta").
  *
- * Mesma linguagem do login: um material só, preto e luz. Sem telhas de prata,
- * sem painéis dourados, sem arte raster. A identidade (o seu nome) é o herói
- * tipográfico, sobre o buraco negro 3D que reage ao scroll. Abaixo, a Ficha
- * Profissional e o Histórico como listas limpas separadas por fios de 1px.
+ * Tema VOID: preto puro e luz roxa. O buraco negro novo (motion/void-hole.js)
+ * fica fixo atrás da página; a identidade abre num cartão de vidro e a Ficha
+ * Profissional, o Perfil competitivo e o Histórico são painéis de vidro.
  * O painel de configuração abre num modal (engrenagem), com o mesmo formulário.
+ * As regras do tema ficam no bloco "Tema VOID", no fim do arquivo.
  *
  * Carregado por cima da ui.css (via page(styles)); por isso tudo fica escopado
  * em .bh-dash ou .bh-config-modal para não vazar nem herdar o console antigo.
  */
 
 /* ---- herói: identidade sobre o buraco negro ----------------------------- */
-.bh-dash-hero{position:relative;isolation:isolate;overflow:hidden;
-  min-height:min(58vh,34rem);display:flex;align-items:flex-end}
-.bh-dash-scene{position:absolute;inset:0;z-index:-2;background:var(--bh-void)}
-.bh-dash-bh{position:absolute;inset:0}
-.bh-dash .bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.bh-dash-bh.is-static,.bh-dash-bh .bh-bh-fallback{position:absolute;inset:0;
-  background:
-    radial-gradient(40% 48% at 64% 44%,rgba(214,178,106,.10),transparent 60%),
-    radial-gradient(120% 120% at 70% 38%,#0a0b10 0%,#000 72%)}
-/* Véu: base escura para o nome e a navegação respirarem sobre a cena. */
-.bh-dash-scrim{position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(0deg,#000 0%,rgba(0,0,0,.72) 24%,rgba(0,0,0,.25) 58%,transparent 82%),
-             linear-gradient(90deg,rgba(0,0,0,.7) 0%,rgba(0,0,0,.2) 46%,transparent 72%)}
-.bh-dash-hero-inner{padding-block:var(--bh-space-8) var(--bh-space-7);width:100%}
+.bh-dash-hero{position:relative;display:flex;align-items:center}
+.bh-dash-hero-inner{padding-block:var(--bh-space-7);width:100%}
 
 .bh-dash-person{display:flex;align-items:center;gap:.9rem}
 .bh-dash-avatar{width:3rem;height:3rem;border-radius:50%;object-fit:cover;
@@ -262,3 +250,168 @@
 .bh-career-photo-msg{margin:0;padding:.6rem .8rem;border:1px solid rgba(255,107,107,.5);border-radius:var(--bh-radius-sm);color:var(--bh-danger);background:rgba(255,107,107,.08);font-size:var(--bh-text-sm)}.bh-career-photo-msg[hidden]{display:none}
 .bh-career-remove{margin-top:.15rem}
 @media (max-width:640px){.bh-career-modal{width:calc(100% - 1rem);max-height:calc(100dvh - 1rem)}.bh-career-modal .bh-glass{padding-inline:var(--bh-space-4)}}
+
+/* =========================================================================
+   Tema VOID — roxo e preto. A cena fica fixa atrás de tudo; o conteúdo passa
+   por cima em painéis de vidro. O roxo vem da luz do buraco negro e dos
+   detalhes (bordas, foco, botões); o fundo é preto puro.
+   ========================================================================= */
+.bh-dash{position:relative;z-index:0;color:var(--bh-white);
+  --dash-edge:rgba(196,166,255,.2);--dash-edge-strong:rgba(196,166,255,.42);
+  --dash-soft:var(--bh-violet-soft);--dash-mute:var(--bh-violet-mute);
+  --dash-glass:linear-gradient(150deg,rgba(124,58,237,.2),rgba(14,9,26,.74) 38%,rgba(5,3,11,.84))}
+.bh-dash-scene{position:fixed;inset:0;height:100dvh;z-index:0;overflow:clip;pointer-events:none;
+  background:radial-gradient(60rem 34rem at 82% -6%,rgba(124,58,237,.2),transparent 62%),radial-gradient(44rem 30rem at 4% 104%,rgba(124,58,237,.1),transparent 64%),#000}
+.bh-dash>section,.bh-dash>.bh-dash-body{position:relative;z-index:1}
+.bh:has(.bh-dash) .bh-footer{position:relative;z-index:1;background:rgba(0,0,0,.72);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top-color:rgba(167,139,250,.16)}
+.bh:has(.bh-dash) .bh-header{background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+
+/* Vidro: o mesmo material no cartão de identidade e nos painéis. */
+.bh-dash-card,.bh-dash-sec,.bh-dash .bh-cp .profile-columns{position:relative;border:1px solid var(--dash-edge);border-radius:18px;
+  background:var(--dash-glass);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 70px -36px rgba(0,0,0,.95),0 0 60px -34px var(--bh-violet-glow)}
+/* Fio de luz no topo de cada painel. */
+.bh-dash-card::before,.bh-dash-sec::before,.bh-dash .bh-cp .profile-columns::before{content:"";position:absolute;left:1.5rem;right:1.5rem;top:-1px;height:1px;
+  background:linear-gradient(90deg,transparent,var(--bh-violet-bright),transparent);opacity:.7;pointer-events:none}
+
+/* Cartão de identidade: compacto, à esquerda; o buraco negro ocupa a direita. */
+.bh-dash-card{width:min(100%,46rem);padding:clamp(1.25rem,3vw,2rem);
+  animation:bh-dash-in 700ms var(--bh-ease-out) both}
+@keyframes bh-dash-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.bh-dash .bh-dash-hero .bh-dash-hello{display:flex;width:max-content;max-width:100%;align-items:center;gap:.5rem;margin-bottom:var(--bh-space-4);
+  padding:.32rem .7rem;border:1px solid var(--dash-edge-strong);border-radius:999px;background:rgba(124,58,237,.14);
+  color:var(--dash-soft);font-size:.72rem;font-weight:650;letter-spacing:.16em;text-transform:uppercase}
+.bh-dash-hero .bh-dash-hello::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:var(--bh-violet-bright);
+  box-shadow:0 0 10px var(--bh-violet-bright);animation:bh-dash-pulse 2.4s ease-in-out infinite}
+@keyframes bh-dash-pulse{50%{opacity:.35;transform:scale(.7)}}
+.bh-dash .bh-dash-card .bh-dash-bio{margin:var(--bh-space-5) 0 0;color:var(--dash-soft)}
+.bh-dash-bio.bh-muted{color:var(--dash-mute)}
+
+/* Identidade em roxo: anéis do emblema, foto e atalho da guilda. */
+.bh-dash .bh-id-medallion{filter:drop-shadow(0 0 22px rgba(139,92,246,.35))}
+.bh-dash .bh-sig-outer,.bh-dash .bh-sig-inner{stroke:var(--bh-violet-bright)}
+.bh-dash .bh-sig-mid line{stroke:var(--dash-mute)}
+.bh-dash .bh-sig-core{stroke:var(--dash-edge-strong)}
+.bh-dash .bh-id-avatar{border-color:var(--dash-edge-strong);box-shadow:0 0 0 3px rgba(0,0,0,.6),0 0 24px -4px var(--bh-violet-glow)}
+.bh-dash .bh-id-card:hover .bh-id-avatar{border-color:var(--bh-violet-bright)}
+.bh-dash .bh-id-meta{color:var(--dash-mute)}
+.bh-dash .bh-id-guild{border-color:var(--dash-edge);background:rgba(0,0,0,.28)}
+.bh-dash .bh-id-guild:hover{border-color:var(--bh-violet-bright);background:rgba(124,58,237,.14)}
+.bh-dash .bh-id-guild-cta{color:var(--dash-soft)}
+
+/* Botões no roxo da marca (página e modais). */
+.bh-dash .bh-btn,.bh-config-modal .bh-btn,.bh-career-modal .bh-btn{border-radius:8px}
+.bh-dash .bh-btn:not([data-variant]),.bh-config-modal .bh-btn:not([data-variant]),.bh-career-modal .bh-btn:not([data-variant]){
+  --btn-bg:var(--bh-violet);--btn-fg:var(--bh-white);
+  box-shadow:0 0 0 1px rgba(196,166,255,.35) inset,0 12px 32px -12px var(--bh-violet-glow)}
+.bh-dash .bh-btn:not([data-variant]):hover,.bh-config-modal .bh-btn:not([data-variant]):hover,.bh-career-modal .bh-btn:not([data-variant]):hover{--btn-bg:var(--bh-violet-hover)}
+.bh-dash .bh-btn[data-variant="ghost"],.bh-config-modal .bh-btn[data-variant="ghost"],.bh-career-modal .bh-btn[data-variant="ghost"]{--btn-line:rgba(196,166,255,.38)}
+.bh-dash .bh-btn[data-variant="ghost"]:hover,.bh-config-modal .bh-btn[data-variant="ghost"]:hover,.bh-career-modal .bh-btn[data-variant="ghost"]:hover{
+  --btn-bg:rgba(124,58,237,.16);--btn-line:var(--bh-violet-bright)}
+
+/* Painéis. */
+.bh-dash-body{display:grid;gap:var(--bh-space-5)}
+.bh-dash-sec,.bh-dash-sec:first-child{padding:clamp(1.25rem,3vw,2rem);border-top:1px solid var(--dash-edge)}
+.bh-dash .bh-cp{padding-block:0;border-top:0}
+.bh-dash-sec-head h2,.bh-dash .bh-cp .competitive-heading h2,.bh-dash .bh-cp .achievements h2{
+  font-size:clamp(1.25rem,1.05rem + .9vw,1.6rem);font-weight:700;letter-spacing:-.015em;color:#fff}
+.bh-dash-count{padding:.22rem .6rem;border:1px solid var(--dash-edge);border-radius:999px;color:var(--dash-soft);background:rgba(124,58,237,.12)}
+.bh-dash .bh-fp-grid>div{border-top-color:var(--dash-edge)}
+.bh-dash .bh-fp-grid dt{color:var(--dash-mute)}
+.bh-dash .bh-id-empty{border-color:var(--dash-edge);color:var(--dash-mute)}
+.bh-dash .bh-fp-badge[data-role="pro"]{color:var(--bh-violet-soft);border-color:var(--dash-edge-strong);background:rgba(124,58,237,.16)}
+.bh-dash .bh-cp .achievements{border-left-color:var(--dash-edge)}
+.bh-dash .bh-cp .game-tabs{border-bottom-color:var(--dash-edge)}
+.bh-dash .bh-cp .result-wins{fill:var(--bh-violet-bright)}
+
+/* Histórico: linhas que acendem no hover. */
+.bh-dash .bh-hist-row{margin-inline:-.6rem;padding:.9rem .6rem;border-top-color:var(--dash-edge);border-radius:10px}
+.bh-dash .bh-hist-row:hover{background:rgba(124,58,237,.1)}
+.bh-dash .bh-hist-row:focus-visible{outline:2px solid var(--bh-violet-bright)}
+.bh-dash .bh-hist-photo{border-color:var(--dash-edge)}
+.bh-dash .bh-hist-photo--empty{background:radial-gradient(60% 80% at 78% 30%,rgba(139,92,246,.3),transparent 70%),linear-gradient(140deg,#1a1326,#050308)}
+.bh-dash .bh-hist-meta{color:var(--dash-mute)}
+.bh-dash-empty{color:var(--dash-mute)}
+.bh-dash-empty a{color:var(--bh-violet-bright);border-bottom-color:var(--dash-edge-strong)}
+
+/* Foco visível em roxo. */
+.bh-dash :focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:3px}
+
+/* Modais (configurar perfil, carreira, redes): mesmo vidro roxo. */
+.bh-config-modal .bh-glass,.bh-career-modal .bh-glass,.bh-dash~.bh-id-modal .bh-glass{border:1px solid var(--bh-violet-deep);
+  background:linear-gradient(160deg,rgba(76,29,149,.3),rgba(12,8,22,.94) 38%,rgba(4,2,8,.97));
+  box-shadow:0 0 0 1px rgba(196,166,255,.14) inset,0 40px 90px -30px #000,0 0 80px -30px var(--bh-violet-glow)}
+.bh-config-modal fieldset.bh-field,.bh-career-item{border-color:rgba(196,166,255,.2);background:rgba(124,58,237,.06)}
+.bh-config-modal fieldset.bh-field>legend{background:#0d0916;color:var(--bh-violet-soft)}
+.bh-config-modal .bh-input,.bh-career-modal .bh-input{background:rgba(124,58,237,.07);border-color:rgba(196,166,255,.22)}
+.bh-dash-editor .bh-input:focus-visible,.bh-config-modal .bh-input:focus-visible{outline:2px solid var(--bh-violet-bright);border-color:var(--bh-violet-bright)}
+.bh-config-modal .bh-check:hover,.bh-config-modal .bh-check:has(input:checked){border-color:var(--bh-violet-bright)}
+.bh-config-modal .bh-check:has(input:checked){background:rgba(124,58,237,.16)}
+.bh-config-modal .bh-check input[type="checkbox"]::before{background:var(--bh-violet-bright)}
+.bh-config-modal .bh-check input[type="checkbox"]:checked{border-color:var(--bh-violet-bright)}
+.bh-config-modal .bh-check input[type="checkbox"]:focus-visible,.bh-config-modal .bh-id-x:focus-visible,.bh-career-modal .bh-id-x:focus-visible{outline:2px solid var(--bh-violet-bright)}
+
+/* Celular */
+@media (max-width:759px){
+  .bh-dash-hero{min-height:0;align-items:flex-start}
+  .bh-dash-hero-inner{padding-block:var(--bh-space-6)}
+  .bh-dash-card{width:100%}
+}
+
+/* Redes sociais, carreira e configuração sempre na mesma linha. */
+.bh-dash .bh-dash-card .bh-id-actions{flex-wrap:nowrap}
+.bh-dash .bh-dash-card .bh-id-actions>.bh-btn{flex:0 1 auto;min-width:0;padding-inline:clamp(.7rem,2.4vw,1.25rem);white-space:nowrap}
+
+/* Nome um pouco menor: cabe o selo de verificado na mesma linha. */
+.bh-dash .bh-dash-card .bh-id-name{font-size:clamp(1.3rem,1rem + 1.1vw,1.85rem)}
+
+/* Sem o selo "Minha conta": a foto de perfil cresce um pouco. */
+.bh-dash .bh-dash-card .bh-id-medallion{width:clamp(9.75rem,21vw,13.25rem)}
+.bh-dash .bh-dash-card .bh-id-guild[data-lfg="1"]{border-color:rgba(251,146,60,.6);background:linear-gradient(120deg,rgba(251,146,60,.16),rgba(251,146,60,.04))}
+
+/* Formulários das janelas (perfil de jogo e configuração): lista do "Jogo" legível,
+   botão de arquivo e barra de rolagem no tema, campos lado a lado alinhados. */
+.bh-career-modal,.bh-config-modal{color-scheme:dark;scrollbar-width:thin;scrollbar-color:rgba(167,139,250,.55) transparent}
+.bh-career-modal::-webkit-scrollbar,.bh-config-modal::-webkit-scrollbar{width:8px}
+.bh-career-modal::-webkit-scrollbar-track,.bh-config-modal::-webkit-scrollbar-track{background:transparent}
+.bh-career-modal::-webkit-scrollbar-thumb,.bh-config-modal::-webkit-scrollbar-thumb{background:rgba(167,139,250,.45);border-radius:999px}
+.bh-career-modal::-webkit-scrollbar-thumb:hover,.bh-config-modal::-webkit-scrollbar-thumb:hover{background:rgba(167,139,250,.75)}
+.bh-career-modal select.bh-input,.bh-config-modal select.bh-input{color:#fff;cursor:pointer}
+.bh-career-modal select.bh-input option,.bh-config-modal select.bh-input option{background:#120b22;color:#f3eeff}
+.bh-career-modal select.bh-input option:disabled,.bh-config-modal select.bh-input option:disabled{color:#8f85ad}
+.bh-career-modal select.bh-input:invalid{color:var(--dash-mute,#a79fc4)}
+.bh-career-modal .bh-input:hover,.bh-config-modal .bh-input:hover{border-color:rgba(196,166,255,.45)}
+.bh-career-modal .bh-input:focus,.bh-config-modal .bh-input:focus{border-color:var(--bh-violet-bright);box-shadow:0 0 0 3px rgba(139,92,246,.22);outline:none}
+.bh-career-modal .bh-field>label,.bh-career-modal legend{color:var(--bh-violet-soft,#d9ccff);font-size:var(--bh-text-xs);letter-spacing:.06em;text-transform:uppercase}
+.bh-career-modal input[type="file"]{color:var(--bh-violet-soft,#d9ccff);font-size:var(--bh-text-sm);cursor:pointer}
+.bh-career-modal input[type="file"]::file-selector-button{margin-right:.8rem;padding:.5rem .95rem;border-radius:8px;cursor:pointer;
+  border:1px solid rgba(196,166,255,.45);background:rgba(124,58,237,.22);color:#fff;font:inherit;font-weight:650;transition:background .15s ease,border-color .15s ease}
+.bh-career-modal input[type="file"]::file-selector-button:hover{background:rgba(124,58,237,.4);border-color:var(--bh-violet-bright)}
+.bh-career-modal .bh-career-photo{padding:var(--bh-space-4);border:1px solid rgba(196,166,255,.18);border-radius:12px;background:rgba(124,58,237,.05)}
+.bh-career-modal .bh-career-photo-preview{width:64px;height:64px;border-color:rgba(196,166,255,.45);background:rgba(124,58,237,.1)}
+.bh-career-modal form>.bh-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--bh-space-4);align-items:start}
+.bh-career-modal form>.bh-row>.bh-field{min-width:0}
+.bh-career-modal form>.bh-row select.bh-input{width:100%}
+
+/* Setup na configuração do perfil: ícones para escolher; o campo de cada um só aparece marcado. */
+.bh-setup-pick{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.5rem}
+.bh-setup-chip{position:relative;display:grid;justify-items:center;gap:.3rem;width:5.4rem;padding:.7rem .4rem;border-radius:12px;cursor:pointer;
+  border:1px solid rgba(196,166,255,.24);background:rgba(124,58,237,.06);color:var(--bh-violet-mute,#a79fc4);font-size:.72rem;font-weight:650;text-align:center;
+  transition:border-color .15s ease,background .15s ease,color .15s ease,transform .15s ease}
+.bh-setup-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.bh-setup-chip svg{width:1.7rem;height:1.7rem}
+.bh-setup-chip:hover{border-color:rgba(196,166,255,.55);color:#fff;transform:translateY(-1px)}
+.bh-setup-chip:has(input:checked){border-color:var(--bh-violet-bright,#8b5cf6);background:rgba(124,58,237,.26);color:#fff;box-shadow:0 0 0 1px var(--bh-violet-bright,#8b5cf6),0 0 18px -6px var(--bh-violet-glow,rgba(139,92,246,.7))}
+.bh-setup-chip:has(input:focus-visible){outline:2px solid var(--bh-violet-bright,#8b5cf6);outline-offset:3px}
+.bh-setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin-top:.85rem}
+.bh-setup-fields:not(:has(.bh-setup-field)){display:none}
+.bh-setup-field{display:none}
+.bh-setup:has([data-setup-toggle="keyboard"]:checked) [data-setup-field="keyboard"],
+.bh-setup:has([data-setup-toggle="mouse"]:checked) [data-setup-field="mouse"],
+.bh-setup:has([data-setup-toggle="mousepad"]:checked) [data-setup-field="mousepad"],
+.bh-setup:has([data-setup-toggle="monitor"]:checked) [data-setup-field="monitor"],
+.bh-setup:has([data-setup-toggle="headset"]:checked) [data-setup-field="headset"],
+.bh-setup:has([data-setup-toggle="phone"]:checked) [data-setup-field="phone"],
+.bh-setup:has([data-setup-toggle="controller"]:checked) [data-setup-field="controller"]{display:grid}
+@media (max-width:640px){.bh-setup-fields{grid-template-columns:1fr}}

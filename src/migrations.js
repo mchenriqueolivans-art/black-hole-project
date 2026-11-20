@@ -142,6 +142,27 @@ const MIGRATIONS=Object.freeze([
     // Grupo visual do integrante na página da guilda: '' = Membros,
     // 'code_vibe' = CODE VIBE, 'streamer' = Streamers. Liderança/Staff segue em is_staff.
     up:db=>db.exec("ALTER TABLE esports_guild_members ADD COLUMN member_group TEXT NOT NULL DEFAULT '' CHECK(member_group IN ('','code_vibe','streamer'))")
+  },
+  {
+    version:10,
+    name:"guildas_pedidos_de_entrada",
+    // "Desejo entrar": o visitante preenche um formulário e o líder aceita ou recusa.
+    // Só um pedido pendente por pessoa em cada guilda (índice parcial).
+    up:db=>db.exec(`CREATE TABLE esports_guild_join_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        nickname TEXT NOT NULL,
+        play_role TEXT NOT NULL DEFAULT '',
+        schedule TEXT NOT NULL DEFAULT '',
+        message TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','rejected','cancelled')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        decided_at TEXT,
+        decided_by TEXT
+      );
+      CREATE UNIQUE INDEX idx_guild_join_requests_pending ON esports_guild_join_requests(guild_id,discord_id) WHERE status='pending';
+      CREATE INDEX idx_guild_join_requests_user ON esports_guild_join_requests(discord_id,status);`)
   }
 ]);
 

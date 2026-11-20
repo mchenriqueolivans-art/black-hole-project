@@ -96,12 +96,35 @@ async function route(req,res,u,current) {
   return errorPage(res,404,"Página não encontrada.");
 }
 
+/**
+ * Quem chega pelo subdomínio padrão da hospedagem (*.squareweb.app) vai para o
+ * domínio oficial (PUBLIC_BASE_URL), mantendo caminho e consulta. Devolve ""
+ * quando não há o que redirecionar.
+ */
+function legacyHostRedirect(req,base=config.publicBaseUrl) {
+  if(req.method!=="GET"&&req.method!=="HEAD")return "";
+  if(!base)return "";
+  const host=String(req.headers.host||"").toLowerCase().replace(/:\d+$/,"");
+  if(!host.endsWith(".squareweb.app"))return "";
+  let official;
+  try {official=new URL(base);} catch {return "";}
+  if(official.hostname.toLowerCase()===host)return "";
+  const target=String(req.url||"/");
+  // Só caminhos locais: nada de "//outro-site" virar destino.
+  if(!target.startsWith("/")||target.startsWith("//")||/[\r\n\\]/.test(target))return official.origin+"/";
+  return official.origin+target;
+}
+
 function createHttp() {
   const server=http.createServer(async(req,res)=>{
     let u;
     try {
       u=new URL(req.url,"http://localhost");
       if(req.method==="GET"&&u.pathname==="/health") return json(res,200,{status:"ok"});
+      // Endereço antigo da hospedagem: leva as páginas para o domínio oficial.
+      // Só GET/HEAD; saúde (acima) e webhooks (POST) continuam atendidos aqui.
+      const legacy=legacyHostRedirect(req);
+      if(legacy){res.writeHead(301,{Location:legacy,"Cache-Control":"no-store"});return res.end();}
       if(servePlayerProfilePhoto(req,res,u.pathname))return;
       // One allowlisted handler for all versioned public CSS/JS files.
       if(serveAsset(req,res,u.pathname,u.searchParams,send))return;
@@ -139,4 +162,4 @@ function createHttp() {
   server.close=cb=>{backups.stop();return close(cb);};
   return server;
 }
-module.exports={createHttp,processMercadoPagoEvent};
+module.exports={createHttp,processMercadoPagoEvent,legacyHostRedirect};

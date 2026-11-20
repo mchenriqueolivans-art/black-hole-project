@@ -4,6 +4,7 @@
 const crypto=require("node:crypto");
 const {URLSearchParams}=require("node:url");
 const {config}=require("./config");
+const qr=require("./qr");
 const community=require("./community");
 const social=require("../web/community");
 const store=require("./store");
@@ -31,7 +32,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const previewLimiter=createLimiter({limit:60});
   const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
     "/guildas/transferir","/guildas/excluir","/guildas/convite","/guildas/convite/criar",
-    "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/sair","/guildas/remover"]);
+    "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/sair","/guildas/remover",
+    "/guildas/pedido","/guildas/pedido/decidir","/guildas/pedido/cancelar"]);
   const wantsJson=req=>String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
   const guildJson=(res,status,data)=>send(res,status,JSON.stringify(data),"application/json; charset=utf-8");
   const guildError=(req,res,status,message)=>wantsJson(req)?guildJson(res,status,{ok:false,error:message}):errorPage(res,status,message);
@@ -188,6 +190,19 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       redirect(res,"/entrar",{"Set-Cookie":[cookie(SESSION_COOKIE,"",0),cookie(STATE_COOKIE,"",0)]});
       return true;
     }
+    // QR Code do perfil público (SVG para a tela, PNG para baixar e usar em lives).
+    const profileQr=/^\/perfil\/(\d{16,22})\/qr\.(svg|png)$/.exec(path);
+    if(method==="GET"&&profileQr){
+      if(!community.account(profileQr[1])){errorPage(res,404,"Perfil inexistente.");return true;}
+      const host=String(req.headers.host||"");
+      const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
+      if(!origin){errorPage(res,400,"Endereço do site indisponível.");return true;}
+      const target=origin+"/perfil/"+profileQr[1];
+      const cache={"Cache-Control":"public, max-age=3600"};
+      if(profileQr[2]==="svg")send(res,200,qr.svg(target),"image/svg+xml; charset=utf-8",cache);
+      else send(res,200,qr.png(target,16),"image/png",{...cache,"Content-Disposition":'attachment; filename="qrcode-perfil-blackhole.png"'});
+      return true;
+    }
     const publicProfile=/^\/perfil\/(\d{16,22})$/.exec(path);
     if(method==="GET"&&publicProfile){send(res,200,newProfile.playerProfile(publicProfile[1]));return true;}
     const publicGuild=/^\/guilda\/(\d+)$/.exec(path);
@@ -288,7 +303,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           community.updateFicha(session.userId,{
             bio:form.get("bio"),birthdate:form.get("birthdate"),
             device:form.get("device"),country:form.get("country"),state:form.get("state"),
-            creator:form.get("creator"),pro:form.get("pro"),socials
+            creator:form.get("creator"),pro:form.get("pro"),lfg:form.get("lfg"),socials,
+            // Só vale o equipamento cujo ícone está marcado; desmarcar apaga o item.
+            setup:Object.fromEntries(community.SETUP_KEYS.map(key=>[key,form.get("setup_on_"+key)?form.get("setup_"+key):""]))
           });
           if(wantsJson){send(res,200,JSON.stringify({ok:true}),"application/json; charset=utf-8");return true;}
           redirect(res,"/minha-conta#ficha");return true;
@@ -445,6 +462,22 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const invitation=community.rotateInvite(guildId,session.userId);
         if(wantsJson(req)){guildJson(res,200,{ok:true,code:invitation,link:"/guildas?c="+encodeURIComponent(invitation)});return true;}
         send(res,200,newGuilds.guildPage(community.guild(guildId),session,{invite:invitation}),htmlType);return true;
+      }
+      // Pedidos de entrada: o visitante pede, o líder decide, quem pediu pode cancelar.
+      if(path==="/guildas/pedido") {
+        community.requestJoin(session.userId,guildId,{nickname:form.get("nickname"),playRole:form.get("play_role"),
+          schedule:form.get("schedule"),message:form.get("message")});
+        guildDone(req,res,"/guilda/"+guildId);return true;
+      }
+      if(path==="/guildas/pedido/cancelar") {
+        community.cancelJoinRequest(guildId,session.userId);
+        guildDone(req,res,"/guilda/"+guildId);return true;
+      }
+      if(path==="/guildas/pedido/decidir") {
+        const decision=String(form.get("decision")||"");
+        if(decision!=="accept"&&decision!=="reject")throw new Error("Decisão inválida.");
+        community.decideJoinRequest(guildId,session.userId,form.get("request_id"),decision==="accept");
+        guildDone(req,res,"/guilda/"+guildId);return true;
       }
       if(path==="/guildas/sair") {
         community.leaveGuild(guildId,session.userId);

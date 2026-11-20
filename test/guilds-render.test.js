@@ -35,6 +35,7 @@ test("diretório oferece entrar antes de criar e painéis de foto, criação e c
 test("página separa liderança e membros, mostra cargos, logo e histórico",()=>{
  const html=guildPage(guild,session);
  assert.match(html,/<h2>STAFF<\/h2>/);assert.match(html,/<h2>VIBE CODING<\/h2>/);assert.match(html,/data-guild-members="staff"/);assert.match(html,/data-guild-members="members"/);
+ assert.match(html,/<a href="\/perfil\/10000000000000002" aria-label="Ver perfil de Ana &lt;Staff&gt;">/);
  assert.match(html,/Treinadora/);assert.match(html,/Duelista/);assert.match(html,/Informações da guilda/);
  assert.match(html,/Histórico de campeonatos/);assert.match(html,/Copa &lt;Void&gt;/);assert.match(html,/Campeão/);
  assert.match(html,/src="https:\/\/images.example.com\/void.png"/);

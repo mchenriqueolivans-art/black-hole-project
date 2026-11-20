@@ -19,13 +19,13 @@ const {myAccount}=require("../../web/components/account");
 const {loginScreen}=require("../../web/components/login");
 const {guildDirectory,guildPage}=require("../../web/components/guilds");
 const {tournamentPage}=require("../../web/components/tournament");
-const {adminDashboard,adminTournament,adminShop}=require("../../web/components/admin");
+const {adminDashboard,adminTournament,adminShop,adminVerified}=require("../../web/components/admin");
 const communityData=require("../community");
 const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
-  "/admin/produto","/admin/produto/ativar","/admin/codigo/revogar"]);
+  "/admin/produto","/admin/produto/ativar","/admin/codigo/revogar","/admin/verificado"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -77,6 +77,15 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       licensing.revokeForOrder(oid,"admin");
       store.audit("license.revoked.admin",oid,sess.userId,"painel");
       return redirect(res,"/admin/loja");
+    }
+    // Selo de verificado: só chega aqui quem tem sessão de administrador.
+    if(u.pathname==="/admin/verificado"){
+      const target=String(form.get("discord_id")||"");
+      if(!/^\d{16,22}$/.test(target)) return errorPage(res,400,"Conta inválida.");
+      try{communityData.adminSetVerified(target,form.get("on")==="1",sess.userId);}
+      catch(error){return errorPage(res,400,error.message);}
+      const q=String(form.get("q")||"").slice(0,80);
+      return redirect(res,"/admin/verificados"+(q?"?q="+encodeURIComponent(q):""));
     }
     const id=Number(form.get("id"));
     if(u.pathname!=="/admin/criar"&&(!Number.isSafeInteger(id)||id<1)) return errorPage(res,400,"Identificador inválido.");
@@ -181,6 +190,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(u.pathname==="/admin"){send(res,200,adminDashboard(sess));return true;} // Fase 8: visual novo
     // Gestão do Otimizador (Fase 10).
     if(u.pathname==="/admin/loja"){send(res,200,adminShop(sess));return true;}
+    if(u.pathname==="/admin/verificados"){send(res,200,adminVerified(sess,u.searchParams.get("q")||""));return true;}
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
     // Protótipos da nova interface (Fases 6-7): visíveis só para a organização até aprovação.

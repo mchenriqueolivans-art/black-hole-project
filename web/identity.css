@@ -194,4 +194,56 @@ a.bh-id-social:hover .bh-id-social-go{opacity:1;transform:translate(2px,-2px)}
   .bh-id-modal .bh-glass{padding-inline:var(--bh-space-4)}
 }
 
-/* ---- movimento reduzido: nada se move, o estado final aparece direto --- */
+/* ---- movimento reduzido: nada se move, o estado final aparece direto --- */
+
+/* Selo de verificado ao lado do nome (concedido só pelo ADM). */
+.bh-id-verified{display:inline-block;width:.78em;height:.78em;margin-left:.3em;vertical-align:-.04em;flex:none}
+.bh-id-verified svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 .35em rgba(56,189,248,.55))}
+.bh-id-verified-seal{fill:#38bdf8;stroke:#38bdf8;stroke-width:1.6;stroke-linejoin:round}
+.bh-id-verified-check{fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+
+
+/* "Busco guilda": aviso laranja no lugar da guilda (só para quem está sem guilda). */
+.bh-id-guild[data-lfg="1"] .bh-id-noguild,.bh-id-guild[data-lfg="0"] .bh-id-lfg{display:none}
+.bh-id-guild[data-lfg="1"]{border-style:solid;border-color:rgba(251,146,60,.6);background:linear-gradient(120deg,rgba(251,146,60,.16),rgba(251,146,60,.04))}
+.bh-id-lfg{display:inline-flex;align-items:center;gap:.5rem;color:#fb923c;font-weight:700;font-size:var(--bh-text-xs);letter-spacing:.12em;text-transform:uppercase}
+.bh-id-lfg::before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:#fb923c;box-shadow:0 0 .6rem rgba(251,146,60,.8)}
+.bh-check[data-locked="1"]{opacity:.5;cursor:not-allowed}
+.bh-check[data-locked="1"] input{cursor:not-allowed}
+.bh-id-guild[data-lfg="1"]{margin-top:.95rem}
+
+/* Janela "Compartilhar perfil": duas opções grandes, depois o QR Code ou o link. */
+.bh-share-modal{width:min(30rem,calc(100% - 2rem))}
+.bh-share-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.bh-share-option{appearance:none;display:grid;justify-items:center;gap:.35rem;padding:1.1rem .75rem;border-radius:14px;cursor:pointer;
+  border:1px solid rgba(196,166,255,.28);background:rgba(124,58,237,.08);color:#fff;font:inherit;text-align:center;
+  transition:border-color .16s ease,background .16s ease,transform .16s ease}
+.bh-share-option svg{color:var(--bh-violet-soft,#d9ccff)}
+.bh-share-option strong{font-size:var(--bh-text-base,1rem);font-weight:750;letter-spacing:.02em}
+.bh-share-option span{font-size:var(--bh-text-xs);color:var(--bh-violet-mute,#a79fc4)}
+.bh-share-option:hover{border-color:rgba(196,166,255,.6);background:rgba(124,58,237,.16);transform:translateY(-1px)}
+.bh-share-option[aria-pressed="true"]{border-color:var(--bh-violet-bright,#8b5cf6);background:rgba(124,58,237,.26);box-shadow:0 0 0 1px var(--bh-violet-bright,#8b5cf6),0 0 22px -6px var(--bh-violet-glow,rgba(139,92,246,.7))}
+.bh-share-option:focus-visible{outline:2px solid var(--bh-violet-bright,#8b5cf6);outline-offset:3px}
+.bh-share-panel{display:grid;gap:.75rem;justify-items:center;margin-top:.5rem}
+.bh-share-panel[hidden]{display:none}
+.bh-share-panel[data-share-panel="link"]{justify-items:stretch}
+.bh-share-qr{padding:.6rem;border-radius:14px;background:#fff;box-shadow:0 0 0 1px rgba(196,166,255,.5),0 0 34px -8px var(--bh-violet-glow,rgba(139,92,246,.7))}
+.bh-share-qr img{display:block;width:min(220px,62vw);height:auto;aspect-ratio:1;image-rendering:pixelated}
+.bh-share-panel .bh-hint{margin:0;text-align:center}
+.bh-share-row{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.bh-share-note{font-size:var(--bh-text-xs);color:var(--bh-violet-soft,#d9ccff)}
+.bh-share-modal .bh-input{background:rgba(124,58,237,.07);border-color:rgba(196,166,255,.22);color:#fff}
+.bh-share-modal .bh-btn{border-radius:8px}
+
+/* Setup do jogador na Ficha Profissional. */
+.bh-fp-setup{margin-top:0;padding-top:var(--bh-space-4);border-top:1px solid var(--bh-line,rgba(255,255,255,.1))}
+.bh-fp-setup[hidden]{display:none}
+.bh-fp-setup-title{margin:0 0 var(--bh-space-3);font-size:var(--bh-text-xs);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--bh-steel)}
+.bh-fp-setup-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.75rem}
+.bh-fp-setup-list li{display:flex;align-items:center;gap:.75rem;padding:.7rem .85rem;border-radius:12px;border:1px solid var(--bh-line,rgba(255,255,255,.1));background:rgba(255,255,255,.03);min-width:0}
+.bh-fp-setup-list svg{flex:none;width:1.6rem;height:1.6rem;color:var(--bh-violet-bright,#a78bfa)}
+.bh-fp-setup-list span{display:grid;gap:.1rem;min-width:0}
+.bh-fp-setup-list small{font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--bh-steel)}
+.bh-fp-setup-list b{font-size:var(--bh-text-sm);font-weight:700;color:var(--bh-white);overflow-wrap:anywhere}
+
+.bh-fp-roles:empty{display:none}
