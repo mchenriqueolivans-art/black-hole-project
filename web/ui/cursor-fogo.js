@@ -57,15 +57,20 @@
     else{running=false;ctx.clearRect(0,0,W,H);}
   }
   function start(){if(!running){running=true;last=performance.now();window.requestAnimationFrame(frame);}}
+  // O fogo só existe onde o cursor é a pena: do topo até antes da seção "Loja".
+  var ZONE=".bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja)";
+  function inZone(target){return !!(target&&target.closest&&target.closest(ZONE));}
   resize();
   window.addEventListener("resize",resize);
   window.addEventListener("pointermove",function(event){
     if(event.pointerType&&event.pointerType!=="mouse")return;
+    if(!inZone(event.target)){inside=false;return;}
     var dx=event.clientX-mx,dy=event.clientY-my;mx=event.clientX;my=event.clientY;inside=true;
     spawn(Math.min(3,1+((Math.abs(dx)+Math.abs(dy))/26|0)),false);start();
   },{passive:true});
   window.addEventListener("pointerdown",function(event){
     if(event.pointerType&&event.pointerType!=="mouse")return;
+    if(!inZone(event.target))return;
     mx=event.clientX;my=event.clientY;spawn(14,true);start();
   },{passive:true});
   document.addEventListener("pointerleave",function(){inside=false;});

@@ -205,16 +205,18 @@
 /* ---------- Cursor: a pena do P3ninha, só nesta página ----------
    A pena em chamas do P3ninha (36px). O ponto de clique fica na ponta dela
    (embaixo, à esquerda), como uma caneta. Campos de texto mantêm o cursor de digitação. */
-.bh-shop,.bh-shop a,.bh-shop button,.bh-shop label,.bh-shop-dialog,.bh-shop-dialog::backdrop{cursor:url("/images/cursor-p3ninha.png") 10 35,auto}
-.bh-shop a,.bh-shop button{cursor:url("/images/cursor-p3ninha.png") 10 35,pointer}
-.bh-shop input:not([type="checkbox"]),.bh-shop textarea{cursor:text}
+/* A pena vale só na parte do P3ninha: faixa, destaque, recursos e o painel de afiliado.
+   Da seção "Loja" para baixo o cursor volta ao normal. */
+.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog),.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(a,button,label),.bh-shop-dialog::backdrop{cursor:url("/images/cursor-p3ninha.png") 10 35,auto}
+.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(a,button){cursor:url("/images/cursor-p3ninha.png") 10 35,pointer}
+.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(input:not([type="checkbox"]),textarea){cursor:text}
 /* Brasas e faísca do cursor (ui/cursor-fogo.js): por cima da página, sem receber clique. */
 .bh-shop-embers{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}
 
 /* ---------- Vitrine de produtos (coleção BLACK HOLE) ----------
    Grade de quatro colunas: o mockup inteiro do dono em cada quadro, nome em caixa
    alta e a linha do produto embaixo. */
-.bh-shop-tabs button{background:transparent;font:inherit;font-size:.82rem;font-weight:650}
+.bh-shop-tabs button{background:transparent;font:inherit;font-size:.82rem;font-weight:650;cursor:pointer}
 .bh-shop-prods{list-style:none;margin:1.6rem 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4rem 1rem}
 .bh-shop-prod[hidden]{display:none}
 .bh-shop-prod-img{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.1);
