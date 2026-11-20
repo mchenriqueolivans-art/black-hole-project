@@ -72,8 +72,10 @@ function createApiRoutes({json,readBody,getSession,limiter}){
   function showTournament(ctx){
     const t=store.tournamentInGuild(v.positiveId(ctx.params[0]),config.guildId);
     if(!visible(t))throw notFound("Campeonato");
-    const standings=store.standings(t.id).map((r,i)=>({rank:i+1,team:r.team_name,points:r.points,wins:r.wins,
-      kills:r.kills,deaths:r.deaths,games:r.rounds_played}));
+    // Mesma regra da página: classificação só para inscritos (guilda inscrita) e organização.
+    const allowed=require("../../web/components/tournament").canWatch(t,ctx.session);
+    const standings=allowed?store.standings(t.id).map((r,i)=>({rank:i+1,team:r.team_name,points:r.points,wins:r.wins,
+      kills:r.kills,deaths:r.deaths,games:r.rounds_played})):[];
     return {tournament:{...tournamentView(t),standings,official:Boolean(store.officialState(t.id).published)}};
   }
   function showPlayer(ctx){

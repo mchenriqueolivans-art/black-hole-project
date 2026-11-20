@@ -30,11 +30,13 @@ function createPublicRoutes({send,json,errorPage}){
       const requestedGame=u.searchParams.get("game");
       if(requestedGame&&!games.findGame(requestedGame,{includeLegacy:true})){json(res,400,{error:"invalid_game"});return true;}
       const records=requestedGame?store.tournamentsByGame(requestedGame):store.tournaments();
+      const viewer=requestContext.current()?.session||null;
       const data=records.filter(t=>t.status!=="draft").map(t=>({
         id:t.id,title:t.title,game_id:t.game_id||"legacy",
         starts_at:t.starts_at,status:t.status,mode:t.mode,capacity:t.capacity,
         confirmed:store.counts(t.id).confirmed,pending:store.counts(t.id).pending,fee_cents:t.fee_cents,
-        standings:store.standings(t.id).slice(0,20)
+        // Classificação só para quem pode ver o campeonato por dentro (inscritos e organização).
+        standings:canWatch(t,viewer)?store.standings(t.id).slice(0,20).map((r,i)=>({rank:i+1,team:r.team_name,points:r.points,wins:r.wins,kills:r.kills,deaths:r.deaths,games:r.rounds_played})):[]
       }));
       json(res,200,{tournaments:data});
       return true;

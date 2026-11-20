@@ -35,9 +35,14 @@ function cookie(name,value,age){
   return `${name}=${encodeURIComponent(value)}; Max-Age=${age}; Path=/; HttpOnly; Secure; SameSite=Lax`;
 }
 function cookies(req){
-  return Object.fromEntries((req.headers.cookie||"").split(";").map(s=>s.trim()).filter(Boolean).map(v=>{
-    const i=v.indexOf("=");return [v.slice(0,i),decodeURIComponent(v.slice(i+1))];
-  }));
+  // Cabeçalho vem de fora: valor mal codificado (ex.: "%") é ignorado, nunca lança.
+  const out=Object.create(null);
+  for(const part of String(req.headers.cookie||"").slice(0,8192).split(";")){
+    const v=part.trim(),i=v.indexOf("=");
+    if(i<1)continue;
+    try{out[v.slice(0,i)]=decodeURIComponent(v.slice(i+1));}catch{/* cookie inválido: descarta */}
+  }
+  return out;
 }
 async function readBody(req,max=65536){
   let size=0;const chunks=[];

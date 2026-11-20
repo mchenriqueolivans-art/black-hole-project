@@ -120,7 +120,14 @@ function legacyHostRedirect(req,base=config.publicBaseUrl) {
 }
 
 function createHttp() {
-  const server=http.createServer(async(req,res)=>{
+  const server=http.createServer((req,res)=>{
+    // Rede de segurança: qualquer falha inesperada responde 500 em vez de deixar a conexão pendurada.
+    handleRequest(req,res).catch(error=>{
+      console.error("[HTTP] falha inesperada:",error&&error.message);
+      try{if(!res.headersSent)errorPage(res,500,"Houve uma falha ao processar a solicitação.");else res.end();}catch{res.destroy();}
+    });
+  });
+  async function handleRequest(req,res){
     let u;
     try {
       u=new URL(req.url,"http://localhost");
@@ -138,7 +145,9 @@ function createHttp() {
       if(!res.headersSent) return errorPage(res,400,"Requisição inválida.");
       return res.end();
     }
-    const current=session(req);
+    let current=null;
+    // Ler a sessão toca em dados vindos de fora: uma falha aqui vira "sem sessão", nunca um erro solto.
+    try {current=session(req);} catch(error) {console.error("[HTTP] sessão:",error.message);}
     // O layout lê este contexto para montar o menu de visitante, membro ou organização.
     await requestContext.run({session:current},async()=>{
       try {
@@ -149,7 +158,7 @@ function createHttp() {
         return res.end();
       }
     });
-  });
+  }
   server.listen(config.port,config.bindHost,()=>console.info(`[HTTP] http://${config.bindHost}:${config.port}`));
   let lastPurge=0;
   const clear=setInterval(()=>{

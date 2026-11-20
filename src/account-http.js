@@ -29,6 +29,7 @@ const validId=x=>/^\d{16,22}$/.test(String(x||""));
 const htmlType="text/html; charset=utf-8";
 function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement}) {
   const uploadLimiter=createLimiter({limit:10});
+  const qrCache=new Map();
   const previewLimiter=createLimiter({limit:60});
   const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
     "/guildas/transferir","/guildas/excluir","/guildas/convite","/guildas/convite/criar",
@@ -199,8 +200,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(!origin){errorPage(res,400,"Endereço do site indisponível.");return true;}
       const target=origin+"/perfil/"+profileQr[1];
       const cache={"Cache-Control":"public, max-age=3600"};
-      if(profileQr[2]==="svg")send(res,200,qr.svg(target),"image/svg+xml; charset=utf-8",cache);
-      else send(res,200,qr.png(target,16),"image/png",{...cache,"Content-Disposition":'attachment; filename="qrcode-perfil-blackhole.png"'});
+      const key=profileQr[2]+":"+target;
+      let image=qrCache.get(key);
+      if(!image){
+        image=profileQr[2]==="svg"?qr.svg(target):qr.png(target,16);
+        if(qrCache.size>=200)qrCache.delete(qrCache.keys().next().value);
+        qrCache.set(key,image);
+      }
+      if(profileQr[2]==="svg")send(res,200,image,"image/svg+xml; charset=utf-8",cache);
+      else send(res,200,image,"image/png",{...cache,"Content-Disposition":'attachment; filename="qrcode-perfil-blackhole.png"'});
       return true;
     }
     const publicProfile=/^\/perfil\/(\d{16,22})$/.exec(path);
@@ -494,7 +502,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Nao revelar stack, SQL ou tokens ao navegador.
       const errorText=String(error.message||"Erro ao salvar.").slice(0,240);
       if(isGuildPost){guildError(req,res,error.statusCode||400,/SQLITE|constraint|database|ENOENT|EACCES|ENOSPC|EPERM/i.test(errorText)?"Não foi possível salvar a guilda. Verifique os dados e tente novamente.":errorText);return true;}
-      errorPage(res,400,errorText);
+      errorPage(res,400,/SQLITE|constraint|database|ENOENT|EACCES|ENOSPC|EPERM|no such|syntax error/i.test(errorText)?"Não foi possível salvar. Verifique os dados e tente novamente.":errorText);
       return true;
     }
     errorPage(res,404,"Ação inexistente.");

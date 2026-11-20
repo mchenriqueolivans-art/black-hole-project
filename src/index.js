@@ -14,6 +14,8 @@ startDiscord().catch(error=>{
   console.error("[FATAL] Discord não iniciou:",error.message);
   server.close();store.db.close();process.exitCode=1;
 });
+// Um erro assíncrono esquecido em algum canto não pode derrubar o site e o bot juntos: registra e segue.
+process.on("unhandledRejection",error=>console.error("[ERRO NÃO TRATADO]",String(error&&error.message||error).slice(0,300)));
 process.on("SIGINT",()=>{reconciliation?.stop();server.close();store.db.close();process.exit(0);});
 process.on("SIGTERM",()=>{reconciliation?.stop();server.close();store.db.close();process.exit(0);});
 const mpState=paymentReadiness();
