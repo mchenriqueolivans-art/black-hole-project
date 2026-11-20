@@ -39,3 +39,8 @@ test("destino nunca sai do domínio oficial",()=>{
   assert.equal(legacyHostRedirect(request("blackholecup-bot.squareweb.app",url)),"https://blackholecup.com.br/");
  }
 });
+test("atrás do proxy vale o endereço original (X-Forwarded-Host)",()=>{
+ base="https://blackholecup.com.br";
+ assert.equal(legacyHostRedirect({method:"GET",url:"/",headers:{host:"blackholecup-bot.squareweb.app","x-forwarded-host":"blackholecup.com.br"}}),"");
+ assert.equal(legacyHostRedirect({method:"GET",url:"/x",headers:{host:"10.0.0.5:80","x-forwarded-host":"blackholecup-bot.squareweb.app, proxy"}}),"https://blackholecup.com.br/x");
+});

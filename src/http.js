@@ -104,7 +104,9 @@ async function route(req,res,u,current) {
 function legacyHostRedirect(req,base=config.publicBaseUrl) {
   if(req.method!=="GET"&&req.method!=="HEAD")return "";
   if(!base)return "";
-  const host=String(req.headers.host||"").toLowerCase().replace(/:\d+$/,"");
+  // Atrás do proxy da hospedagem, o endereço que a pessoa digitou pode vir em X-Forwarded-Host.
+  const forwarded=String(req.headers["x-forwarded-host"]||"").split(",")[0].trim();
+  const host=String(forwarded||req.headers.host||"").toLowerCase().replace(/:\d+$/,"");
   if(!host.endsWith(".squareweb.app"))return "";
   let official;
   try {official=new URL(base);} catch {return "";}
