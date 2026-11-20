@@ -27,7 +27,7 @@ function navLinks(){
   // Sem "Guildas" no menu (decisão do dono, 19/11/2026): as guildas ficam na página de
   // cada jogo. A rota /guildas continua existindo para criar e entrar em uma guilda.
   const links=[["Início","/"],["Jogos","/jogos"],["Loja","/loja"],[session?"Meu perfil":"Minha conta","/minha-conta"]];
-  if(session?.isAdmin)links.push(["Painel","/admin"]);
+  if(session?.isAdmin||session?.adminExpired)links.push(["Painel","/admin"]);
   const items=links.map(([label,url])=>`<a href="${h(url)}">${h(label)}</a>`).join("");
   // Sair é uma ação que muda estado: formulário POST com token, não um link.
   const logout=session?`<form method="post" action="/sair"><input type="hidden" name="csrf" value="${h(session.csrf)}"><button type="submit">Sair</button></form>`:"";

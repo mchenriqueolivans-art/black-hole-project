@@ -90,6 +90,8 @@ async function route(req,res,u,current) {
   if(u.pathname==="/admin"||u.pathname.startsWith("/admin/")) {
     // Quem abre o painel sem sessão entra pelo Discord e volta para a mesma tela.
     if(!current) return redirect(res,method==="GET"?"/admin/login?next="+encodeURIComponent(u.pathname+u.search):"/admin/login");
+    // A hora de painel venceu: volta ao login do Discord e retorna para a mesma tela.
+    if(!current.isAdmin&&current.adminExpired&&method==="GET") return redirect(res,"/admin/login?next="+encodeURIComponent(u.pathname+u.search));
     if(!current.isAdmin) return errorPage(res,403,"Acesso exclusivo da organização. Seu perfil pessoal está em Minha conta.");
     if(await adminRoutes.handle(req,res,u,current)) return;
   }

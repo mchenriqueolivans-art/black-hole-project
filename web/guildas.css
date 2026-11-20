@@ -247,3 +247,6 @@ textarea.bh-gu-input{resize:vertical}
 .bh-gu-request-actions form{display:grid;gap:.4rem}
 textarea.bh-gu-input{min-height:6rem;resize:vertical;line-height:1.5}
 @media(max-width:600px){.bh-gu-request-form{grid-template-columns:1fr}}
+
+/* Só as janelas (página do jogo): o contêiner não ocupa espaço nem muda o layout. */
+.bh-guilds--dialogs{position:static;min-height:0;padding:0}

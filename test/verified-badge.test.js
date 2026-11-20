@@ -120,3 +120,21 @@ test("Setup: salva só tipos conhecidos, aparece na ficha e some ao desmarcar",(
  community.updateFicha(D,{setup:{mouse:"",keyboard:""}});
  assert.equal(community.account(D).profile.setup,undefined);
 });
+test("página do jogo abre as janelas de guilda ali mesmo; GTA 6 fica Em breve",()=>{
+ const requestContext=require("../src/request-context");
+ const {gameArea}=require("../web/components/game");
+ const viewer={session:{userId:A,csrf:"e".repeat(64)}};
+ const valorant=requestContext.run(viewer,()=>gameArea("valorant"));
+ assert.doesNotMatch(valorant,/href="\/guildas\?game=/,"nada leva para a tela antiga de guildas");
+ assert.match(valorant,/data-bh-open="guild-create"/);assert.match(valorant,/data-bh-open="guild-join"/);
+ assert.match(valorant,/<dialog[^>]+id="guild-join"/);assert.match(valorant,/<dialog[^>]+id="guild-create"/);assert.match(valorant,/<dialog[^>]+id="guild-photo-create"/);
+ assert.match(valorant,/guildas\.css/);assert.match(valorant,/ui\/guildas\.js/);
+ assert.match(valorant,/<option value="valorant" selected>/);
+ assert.match(valorant,/<option value="gta-vi" disabled>GTA 6 — em breve<\/option>/);
+ const visitor=gameArea("valorant");
+ assert.match(visitor,/href="\/entrar\?next=%2Fjogo%2Fvalorant"/);assert.doesNotMatch(visitor,/<dialog[^>]+id="guild-join"/);
+ const gta=requestContext.run(viewer,()=>gameArea("gta-vi"));
+ assert.match(gta,/<span class="bh-ga-soon">Em breve<\/span>/);assert.match(gta,/chegam em breve/);
+ assert.doesNotMatch(gta,/data-bh-open="guild-create"|data-bh-open="guild-join"|Criar guilda/);
+ assert.throws(()=>community.createGuild(B,"Vice City","VICE","","gta-vi"),/em breve/);
+});

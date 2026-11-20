@@ -276,7 +276,9 @@ function getSession(token) {
     WHERE s.token_hash=? AND s.expires_at>?`,hash(token),Date.now());
   if(!s) return null;
   return {userId:s.discord_id,username:s.display_name,csrf:s.csrf,
-    isAdmin:!!s.is_admin&&s.admin_expires_at>Date.now(),avatar:avatarUrl({
+    isAdmin:!!s.is_admin&&s.admin_expires_at>Date.now(),
+    // Entrou como organização, mas a hora de painel venceu: basta entrar de novo.
+    adminExpired:!!s.is_admin&&!(s.admin_expires_at>Date.now()),avatar:avatarUrl({
       discord_id:s.discord_id,avatar_hash:s.avatar_hash
     }),gameName:s.game_name,expiresAt:s.expires_at};
 }
@@ -360,10 +362,13 @@ function normalizeGuildLogo(value){
 function guildLogo(g){
   try{return normalizeGuildLogo(g?.logo_url||"");}catch{return "";}
 }
+// Jogos em que ainda não se cria guilda (decisão do dono, 2026-11-20): aparecem como "Em breve".
+const GUILDS_SOON=new Set(["gta-vi"]);
 const ONE_GUILD_MESSAGE="Você já faz parte de uma guilda. Saia dela antes de entrar em outra ou criar uma nova.";
 function createGuild(owner,...rest){const created=createGuildRecord(owner,...rest);clearLookingForGuild(owner);return created;}
 function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl="") {
   const chosenGame=games.requireGame(gameId,{allowLegacy:true});
+  if(GUILDS_SOON.has(chosenGame))throw new Error("As guildas deste jogo chegam em breve.");
   const logo=normalizeGuildLogo(typeof logoUrl==="object"?logoUrl?.logoUrl:logoUrl);
   if(!account(owner)) throw new Error("Entre com Discord antes de criar sua guilda.");
   name=String(name||"").trim().replace(/\s+/g," ");
@@ -801,6 +806,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  dropSession,editProfile,updateFicha,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  dropSession,editProfile,updateFicha,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

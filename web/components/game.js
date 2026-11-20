@@ -19,6 +19,8 @@ const c=require("./index");
 const {findGame}=require("../../src/games");
 const store=require("../../src/store");
 const community=require("../../src/community");
+const requestContext=require("../../src/request-context");
+const {guildDialogs}=require("./guilds");
 const {html:h}=require("../../src/security");
 const {assetUrl}=require("../../src/static-assets");
 
@@ -150,17 +152,24 @@ function gameArea(gameId,{preview=false}={}){
   const destaque=`<section class="bh-ga-section" id="destaque"><div class="bh-wrap">
     ${market?marketPanel(game):tournamentPanel(game,tournaments)}</div></section>`;
 
+  // Criar/entrar abrem as janelas aqui mesmo (sem passar pela tela antiga /guildas).
+  const session=preview?null:(requestContext.current()?.session||null);
+  const soon=community.GUILDS_SOON.has(game.id);
+  const loginHref="/entrar?next="+encodeURIComponent("/jogo/"+game.id);
+  const dialogs=session&&!soon?guildDialogs(session,game.id):"";
   // Só o cabeçalho fica no vidro; os cartões das guildas ficam fora, logo abaixo.
   const guildas=`<section class="bh-ga-section" id="guildas"><div class="bh-wrap">
     <div class="bh-ga-orgs-head"><h2>Organizações - ${h(game.tag)}</h2>
-      <div class="bh-row">${c.button({label:"Criar guilda",href:"/guildas?game="+game.id})}${c.button({label:"Entrar com convite",variant:"ghost",href:"/guildas?game="+game.id})}</div></div>
+      ${soon?'<span class="bh-ga-soon">Em breve</span>':`<div class="bh-row">${session?c.button({label:"Criar guilda",data:{"bh-open":"guild-create"}}):c.button({label:"Criar guilda",href:loginHref})}${session?c.button({label:"Entrar com convite",variant:"ghost",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",href:loginHref})}</div>`}</div>
     ${guilds.length?`<ul class="bh-ga-org-grid">${guilds.map(guildCard).join("")}</ul>`
+      :soon?`<p class="bh-ga-empty">As guildas de ${h(game.name)} chegam em breve.</p>`
       :`<p class="bh-ga-empty">Nenhuma guilda ainda. Crie a primeira guilda de ${h(game.name)} e convide a sua equipe.</p>`}
+    ${dialogs}
   </div></section>`;
 
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da área de jogo — ainda não publicada</div>':""}
     <div class="bh-ga" data-game="${h(game.id)}">${hero(game,{market})}${destaque}${guildas}</div>`;
   return c.page({title:game.name,description:`${game.name} na BLACK HOLE: campeonato e guildas.`,
-    body,styles:["game.css"]});
+    body,styles:dialogs?["game.css","guildas.css"]:["game.css"],scripts:dialogs?["ui/guildas.js"]:[]});
 }
 module.exports={gameArea};
