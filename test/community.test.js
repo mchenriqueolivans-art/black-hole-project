@@ -373,7 +373,7 @@ test("inscrição grátis pelo site: Discord vinculado, guilda válida, confirma
     teammates:"Soldado A\nSoldado B",guild_id:clan.guild.id};
   const created=await post("/inscricao/confirmar",captain,fields);
   assert.equal(created.status,302);
-  assert.equal(created.headers.get("location"),"/inscricao/"+event.id);
+  assert.equal(created.headers.get("location"),"/torneio/"+event.id+"#minha-vaga","inscrito vai direto para o campeonato");
   const first=store.activeRegistration(event.id,memberId);
   assert.ok(first);
   assert.equal(first.status,"confirmed");
@@ -381,8 +381,14 @@ test("inscrição grátis pelo site: Discord vinculado, guilda válida, confirma
   assert.equal(store.registrations(event.id)[0].players.length,3);
   assert.equal(store.row("SELECT discord_id FROM players WHERE registration_id=? AND role='capitão'",first.id).discord_id,memberId);
   assert.equal(store.counts(event.id).confirmed,1);
-  const receipt=await realFetch(base+"/inscricao/"+event.id,{headers:{Cookie:captain.cookie}});
-  assert.match(await receipt.text(),/Vaga registrada/);
+  // Sem tela de "vaga registrada": quem já está inscrito cai na página do campeonato, que mostra a vaga.
+  const again=await realFetch(base+"/inscricao/"+event.id,{headers:{Cookie:captain.cookie},redirect:"manual"});
+  assert.equal(again.status,302);assert.equal(again.headers.get("location"),"/torneio/"+event.id+"#minha-vaga");
+  const receipt=await (await realFetch(base+"/torneio/"+event.id,{headers:{Cookie:captain.cookie}})).text();
+  assert.match(receipt,/Sua equipe está inscrita/);assert.match(receipt,/VOID SITE INSCRITO/);assert.match(receipt,/Soldado A/);
+  assert.ok(receipt.includes('action="/inscricao/cancelar"'),"cancelar fica na página do campeonato");
+  const visitor=await (await realFetch(base+"/torneio/"+event.id,{headers:{Cookie:outsider.cookie}})).text();
+  assert.doesNotMatch(visitor,/Sua equipe está inscrita/,"quem não está inscrito não vê a vaga");
   const duplicate=await post("/inscricao/confirmar",captain,fields);
   assert.equal(duplicate.status,302);
   assert.equal(store.registrations(event.id).length,1,"reenvio não deve duplicar a inscrição");

@@ -10,6 +10,7 @@
   var target = Date.parse(root.getAttribute("data-countdown"));
   if (!isFinite(target)) return;
   var label = root.querySelector("[data-countdown-label]");
+  var ticking = false;
   var units = {
     d: root.querySelector('[data-unit="d"]'),
     h: root.querySelector('[data-unit="h"]'),
@@ -23,6 +24,8 @@
     if (diff <= 0) {
       root.setAttribute("data-state", "live");
       if (label) label.textContent = "Começou";
+      // Estava contando e zerou agora: recarrega para mostrar o campeonato em andamento.
+      if (ticking) window.setTimeout(function () { window.location.reload(); }, 1200);
       return true;
     }
     var total = Math.floor(diff / 1000);
@@ -33,6 +36,7 @@
     return false;
   }
   if (paint()) return;
+  ticking = true;
   var timer = setInterval(function () {
     if (paint()) clearInterval(timer);
   }, 1000);

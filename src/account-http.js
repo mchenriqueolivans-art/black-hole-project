@@ -230,6 +230,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(siteSignup) {
         try {
           const event=siteRegistration.findEvent(siteSignup[1]);
+          // Já inscrito: a vaga aparece na própria página do campeonato.
+          if(store.activeRegistration(event.id,session.userId)){redirect(res,"/torneio/"+event.id+"#minha-vaga");return true;}
           send(res,200,newRegistration.registrationPage(event,session));
         }catch(error) {errorPage(res,404,String(error.message||"Campeonato indisponível."));}
         return true;
@@ -266,15 +268,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const result=await siteRegistration.enroll(session,form);
         if(!result.already)syncDiscordAnnouncement(result.event.id);
         // Pago: redireciona ao checkout do Mercado Pago (link salvo/idempotente).
-        // Gratuito: volta para a página da inscrição (já confirmada).
+        // Gratuito: vai para a página do campeonato, que já mostra a vaga confirmada.
         if(result.checkoutUrl){redirect(res,result.checkoutUrl);return true;}
-        redirect(res,"/inscricao/"+result.event.id);
+        redirect(res,"/torneio/"+result.event.id+"#minha-vaga");
         return true;
       }
       if(path==="/inscricao/cancelar") {
         const canceled=siteRegistration.cancel(session,form);
         syncDiscordAnnouncement(canceled.tournament_id);
-        redirect(res,"/minha-conta");
+        redirect(res,"/torneio/"+canceled.tournament_id);
         return true;
       }
       if(path==="/jogador/solicitar") {

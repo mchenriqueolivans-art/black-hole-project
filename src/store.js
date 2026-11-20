@@ -538,6 +538,7 @@ function publishFinal(tid,actor) {
     }
     run('INSERT INTO official_tournaments(tournament_id,published_by) VALUES(?,?)',tid,String(actor));
     audit('official.final.published',tid,actor,JSON.stringify({winner:report.rows[0].team_name}));
+    archiveTournamentNow(tid);
     return finalReport(tid);
   });
 }
@@ -545,6 +546,7 @@ function reopenFinal(tid,actor) {
   return tx(()=>{
     if(!row('SELECT 1 FROM official_tournaments WHERE tournament_id=?',tid)) throw new Error('Final ainda não homologada.');
     run('DELETE FROM official_tournaments WHERE tournament_id=?',tid);
+    removeArchive(tid);
     audit('official.final.reopened',tid,actor,'Ranking retorna a provisório; quedas permanecem homologadas.');
     return finalReport(tid);
   });
@@ -696,7 +698,141 @@ function csvRows(tid) {
     r.players.map(p=>p.game_name).join(" / "),r.status,r.payment_id||"",r.created_at]);
   return "\ufeff"+[header,...records].map(row=>row.map(escape).join(";")).join("\r\n");
 }
-module.exports={db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+// ---- Arquivo de campeonatos encerrados (decisão do dono, 2026-11-20) ----
+// O campeonato homologado fica 7 dias no ar; depois é apagado para o banco não
+// crescer. O que sobra é este registro leve, que alimenta o histórico das guildas
+// (ranking das equipes) e dos jogadores (abates e posição individual).
+db.exec(`CREATE TABLE IF NOT EXISTS tournament_archive (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tournament_id INTEGER NOT NULL UNIQUE,
+  game_id TEXT NOT NULL DEFAULT 'legacy',
+  title TEXT NOT NULL,
+  starts_at TEXT NOT NULL,
+  finished_at TEXT NOT NULL,
+  rounds INTEGER NOT NULL DEFAULT 1,
+  total_teams INTEGER NOT NULL DEFAULT 0,
+  champion_team TEXT NOT NULL DEFAULT '',
+  mvp_name TEXT NOT NULL DEFAULT '',
+  purged_at TEXT
+);
+CREATE TABLE IF NOT EXISTS tournament_archive_teams (
+  archive_id INTEGER NOT NULL REFERENCES tournament_archive(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  team_name TEXT NOT NULL,
+  guild_id INTEGER,
+  kills INTEGER NOT NULL DEFAULT 0,
+  deaths INTEGER NOT NULL DEFAULT 0,
+  wins INTEGER NOT NULL DEFAULT 0,
+  rounds_played INTEGER NOT NULL DEFAULT 0,
+  points INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(archive_id,position)
+);
+CREATE INDEX IF NOT EXISTS tournament_archive_teams_guild ON tournament_archive_teams(guild_id);
+CREATE TABLE IF NOT EXISTS tournament_archive_players (
+  archive_id INTEGER NOT NULL REFERENCES tournament_archive(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  discord_id TEXT,
+  game_name TEXT NOT NULL,
+  team_name TEXT NOT NULL,
+  team_position INTEGER NOT NULL DEFAULT 0,
+  guild_id INTEGER,
+  kills INTEGER NOT NULL DEFAULT 0,
+  deaths INTEGER NOT NULL DEFAULT 0,
+  games INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(archive_id,position)
+);
+CREATE INDEX IF NOT EXISTS tournament_archive_players_account ON tournament_archive_players(discord_id);`);
+const ARCHIVE_RETENTION_DAYS=7;
+/** Grava (ou regrava) o registro leve de um campeonato com a final homologada. */
+function archiveTournamentNow(tid) {
+  {
+    const t=tournament(tid);
+    const publication=t&&row('SELECT published_at FROM official_tournaments WHERE tournament_id=?',tid);
+    if(!t||!publication) return null;
+    run('DELETE FROM tournament_archive WHERE tournament_id=?',tid);
+    const table=standings(tid);
+    const ranked=playerResults(tid);
+    const best=ranked.filter(p=>p.games>0)[0];
+    const inserted=run(`INSERT INTO tournament_archive(tournament_id,game_id,title,starts_at,finished_at,rounds,total_teams,champion_team,mvp_name)
+      VALUES(?,?,?,?,?,?,?,?,?)`,tid,t.game_id||'legacy',t.title,t.starts_at,publication.published_at,t.rounds,table.length,table[0]?table[0].team_name:'',best?best.game_name:'');
+    const archiveId=Number(inserted.lastInsertRowid);
+    const positionOf=new Map(),guildOf=new Map();
+    table.forEach((r,i)=>{
+      const guildId=row('SELECT esports_guild_id g FROM registrations WHERE id=?',r.registration_id)?.g??null;
+      positionOf.set(r.registration_id,i+1);guildOf.set(r.registration_id,guildId);
+      run(`INSERT INTO tournament_archive_teams(archive_id,position,team_name,guild_id,kills,deaths,wins,rounds_played,points) VALUES(?,?,?,?,?,?,?,?,?)`,
+        archiveId,i+1,r.team_name,guildId,r.kills,r.deaths,r.wins,r.rounds_played,r.points);
+    });
+    ranked.forEach((p,i)=>{
+      const account=row('SELECT discord_id d FROM players WHERE id=?',p.player_id)?.d??null;
+      run(`INSERT INTO tournament_archive_players(archive_id,position,discord_id,game_name,team_name,team_position,guild_id,kills,deaths,games) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+        archiveId,i+1,account,p.game_name,p.team_name,positionOf.get(p.registration_id)||0,guildOf.get(p.registration_id)??null,p.kills,p.deaths,p.games);
+    });
+    return archiveId;
+  }
+}
+/** Mesma gravação, em transação própria (uso fora de publishFinal/purge). */
+function archiveTournament(tid) { return tx(()=>archiveTournamentNow(tid)); }
+function removeArchive(tid) { run('DELETE FROM tournament_archive WHERE tournament_id=? AND purged_at IS NULL',tid); }
+/** Registro arquivado (com equipes e jogadores) pelo id do campeonato. */
+function archiveFor(tid) {
+  const item=row('SELECT * FROM tournament_archive WHERE tournament_id=?',Number(tid));
+  if(!item) return null;
+  return {...item,teams:all('SELECT * FROM tournament_archive_teams WHERE archive_id=? ORDER BY position',item.id),
+    players:all('SELECT * FROM tournament_archive_players WHERE archive_id=? ORDER BY position',item.id)};
+}
+/** Campeonatos arquivados em que a conta jogou (como capitão ligado ou jogador ligado). */
+function archivesForAccount(discordId) {
+  return all(`SELECT a.*,p.position player_position,p.game_name,p.team_name,p.team_position,p.guild_id,p.kills,p.deaths,p.games,
+      (SELECT COUNT(*) FROM tournament_archive_players x WHERE x.archive_id=a.id AND x.games>0) ranked_players
+    FROM tournament_archive_players p JOIN tournament_archive a ON a.id=p.archive_id
+    WHERE p.discord_id=? ORDER BY a.starts_at DESC,a.id DESC`,String(discordId));
+}
+/** Campeonatos arquivados de que a guilda participou (melhor colocação dela em cada um). */
+function archivesForGuild(guildId) {
+  return all(`SELECT a.*,MIN(t.position) team_position,t.team_name FROM tournament_archive_teams t JOIN tournament_archive a ON a.id=t.archive_id
+    WHERE t.guild_id=? GROUP BY a.id ORDER BY a.starts_at DESC,a.id DESC`,Number(guildId));
+}
+/** Quando o campeonato encerrado sai do ar (7 dias depois da homologação da final). */
+function retentionDeadline(tid) {
+  const publication=row('SELECT published_at FROM official_tournaments WHERE tournament_id=?',Number(tid));
+  if(!publication) return null;
+  const published=Date.parse(String(publication.published_at).replace(' ','T')+'Z');
+  return Number.isFinite(published)?new Date(published+ARCHIVE_RETENTION_DAYS*86400000).toISOString():null;
+}
+/**
+ * Apaga os campeonatos com a final homologada há mais de 7 dias, depois de garantir
+ * o registro leve. Campeonato com qualquer registro de pagamento NUNCA é apagado
+ * aqui: a parte financeira precisa continuar auditável.
+ */
+function purgeFinishedTournaments(now=Date.now()) {
+  const limit=new Date(now-ARCHIVE_RETENTION_DAYS*86400000).toISOString().slice(0,19).replace('T',' ');
+  const due=all('SELECT tournament_id FROM official_tournaments WHERE published_at<=?',limit).map(r=>r.tournament_id);
+  const purged=[];
+  for(const tid of due) {
+    const paid=row(`SELECT 1 x FROM registrations r WHERE r.tournament_id=? AND (r.payment_id IS NOT NULL
+      OR EXISTS(SELECT 1 FROM payment_events e WHERE e.registration_id=r.id)) LIMIT 1`,tid);
+    if(paid) continue;
+    tx(()=>{
+      if(!row('SELECT 1 FROM tournament_archive WHERE tournament_id=?',tid)) archiveTournamentNow(tid);
+      run('UPDATE tournament_archive SET purged_at=CURRENT_TIMESTAMP WHERE tournament_id=?',tid);
+      run('DELETE FROM player_match_stats WHERE match_id IN (SELECT id FROM matches WHERE tournament_id=?)',tid);
+      run('DELETE FROM matches WHERE tournament_id=?',tid);
+      if(row("SELECT 1 x FROM sqlite_master WHERE type='table' AND name='player_claims'")) run('DELETE FROM player_claims WHERE player_id IN (SELECT p.id FROM players p JOIN registrations r ON r.id=p.registration_id WHERE r.tournament_id=?)',tid);
+      run('DELETE FROM players WHERE registration_id IN (SELECT id FROM registrations WHERE tournament_id=?)',tid);
+      run('DELETE FROM registrations WHERE tournament_id=?',tid);
+      run('DELETE FROM round_settings WHERE tournament_id=?',tid);
+      run('DELETE FROM official_rounds WHERE tournament_id=?',tid);
+      run('DELETE FROM official_tournaments WHERE tournament_id=?',tid);
+      run('DELETE FROM tournaments WHERE id=?',tid);
+      audit('tournament.purged',tid,'system','Encerrado há mais de '+ARCHIVE_RETENTION_DAYS+' dias; registro leve mantido.');
+    });
+    purged.push(tid);
+  }
+  return purged;
+}
+
+module.exports={archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,

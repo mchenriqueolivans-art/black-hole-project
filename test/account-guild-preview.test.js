@@ -96,7 +96,8 @@ test("guildas e guilda mostram os dados e os formulários do líder",async()=>{
 test("página de torneio mostra vagas, premiação e classificação; rascunho não abre",async()=>{
   const html=await (await get("/admin/preview/torneio/"+tourId,sOrg)).text();
   assert.match(html,/VOID CUP/);
-  assert.match(html,/Classificação/);
+  assert.match(html,/Guildas inscritas/);assert.match(html,/Premiação/);
+  assert.doesNotMatch(html,/Classificação/,"sem tabela de pontos: a pontuação fica no Discord");
   assert.match(html,/vagas/);
   assert.match(html,/Inscrever equipe grátis/,"gratuito e aberto: mostra inscrição");
   const draft=store.createTournament({guildId:"3333333333333333333",ownerId:org,title:"Rascunho X",gameId:"valorant",

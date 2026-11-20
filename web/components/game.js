@@ -21,7 +21,7 @@ const store=require("../../src/store");
 const community=require("../../src/community");
 const requestContext=require("../../src/request-context");
 const {guildDialogs}=require("./guilds");
-const {html:h}=require("../../src/security");
+const {html:h,fmtDay}=require("../../src/security");
 const {assetUrl}=require("../../src/static-assets");
 
 // cut:true = imagem recortada, sem fundo (não recebe a máscara que funde no preto).
@@ -83,7 +83,26 @@ function hero(game,{market}){
   </section>`;
 }
 
+// Troféu oficial com as luzes (mesmo bloco do painel do campeonato).
+const trophyArt=()=>`<div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div>`;
 function tournamentPanel(game,tournaments){
+  // Sem campeonato com inscrição aberta e com uma final homologada: mostra o fim do campeonato.
+  const stillOpen=tournaments.some(t=>t.status==="open"&&Date.parse(t.starts_at)>Date.now());
+  const ended=stillOpen?null:tournaments.filter(t=>store.officialState(t.id).published).sort((a,b)=>String(b.starts_at).localeCompare(String(a.starts_at)))[0];
+  if(ended){
+    const archive=store.archiveFor(ended.id);
+    const deadline=store.retentionDeadline(ended.id);
+    const vice=archive&&archive.teams[1]?archive.teams[1].team_name:"";
+    const facts=[["Campeão",archive?archive.champion_team:""],["Vice-campeão",vice],["MVP",archive?archive.mvp_name:""],["No ar até",deadline?fmtDay(deadline):""]].filter(([,v])=>v);
+    return `<div class="bh-ga-glass bh-ga-glass--cup bh-ga-glass--ended">
+    <div class="bh-ga-cup-row"><div class="bh-ga-cup-text">
+    <div class="bh-ga-cup-top"><p class="bh-ga-kicker">Fim do campeonato</p><span class="bh-status" data-state="done">Encerrado</span></div>
+    <h2>${h(ended.title)}</h2>
+    <p class="bh-ga-text">${archive&&archive.champion_team?`${h(archive.champion_team)} levou o troféu. Veja o campeão, os jogadores e o histórico de cada queda.`:"Campeonato encerrado. Veja como terminou."}</p>
+    <dl class="bh-ga-facts">${facts.map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join("")}</dl>
+    <div class="bh-row">${c.button({label:"Ver histórico",size:"lg",href:"/torneio/"+Number(ended.id)})}</div></div>${trophyArt()}</div>
+  </div>`;
+  }
   // Em destaque: o que está com inscrições abertas e começa antes; senão o próximo publicado.
   const byDate=(a,b)=>String(a.starts_at).localeCompare(String(b.starts_at));
   const featured=tournaments.filter(t=>t.status==="open").sort(byDate)[0]||[...tournaments].sort(byDate)[0];
@@ -99,16 +118,17 @@ function tournamentPanel(game,tournaments){
   const taken=Number(counts.confirmed||0)+Number(counts.pending||0);
   const capacity=Math.max(1,Number(featured.capacity)||1);
   const fee=Number(featured.fee_cents)>0?money(featured.fee_cents):"Gratuita";
-  const facts=[["Data",fmtDate(featured.starts_at)],["Formato",String(featured.mode||"").toUpperCase()+(featured.team_size?" · "+Number(featured.team_size)+" por time":"")],
+  const facts=[["Data",fmtDay(featured.starts_at)],["Formato",String(featured.mode||"").toUpperCase()+(featured.team_size?" · "+Number(featured.team_size)+" por time":"")],
     ["Vagas",taken+" de "+capacity],["Inscrição",fee]].filter(([,v])=>v);
   const others=tournaments.filter(t=>t.id!==featured.id);
-  return `<div class="bh-ga-glass">
-    <div class="bh-ga-glass-head"><p class="bh-ga-kicker">Campeonato</p>${c.status(featured.status)}</div>
+  return `<div class="bh-ga-glass bh-ga-glass--cup">
+    <div class="bh-ga-cup-row"><div class="bh-ga-cup-text">
+    <div class="bh-ga-cup-top"><p class="bh-ga-kicker">Campeonato</p>${c.status(featured.status)}</div>
     <h2>${h(featured.title)}</h2>
     <p class="bh-ga-text">${h(PITCH[game.id]||"")}</p>
     <dl class="bh-ga-facts">${facts.map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join("")}</dl>
-    <div class="bh-row">${c.button({label:featured.status==="open"?"Inscrever minha equipe":"Ver o campeonato",size:"lg",href:"/torneio/"+Number(featured.id)})}</div>
-    ${others.length?`<ul class="bh-ga-more">${others.map(t=>`<li><a href="/torneio/${Number(t.id)}"><strong>${h(t.title)}</strong><span>${h(fmtDate(t.starts_at))}</span></a></li>`).join("")}</ul>`:""}
+    <div class="bh-row">${featured.status==="open"?c.button({label:"Inscrever minha equipe",size:"lg",href:"/inscricao/"+Number(featured.id)})+c.button({label:"Ver o campeonato",variant:"ghost",size:"lg",href:"/torneio/"+Number(featured.id)}):c.button({label:"Ver o campeonato",size:"lg",href:"/torneio/"+Number(featured.id)})}</div></div><div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div></div>
+    ${others.length?`<ul class="bh-ga-more">${others.map(t=>`<li><a href="/torneio/${Number(t.id)}"><strong>${h(t.title)}</strong><span>${h(fmtDay(t.starts_at))}</span></a></li>`).join("")}</ul>`:""}
   </div>`;
 }
 

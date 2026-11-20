@@ -395,3 +395,70 @@
 
 /* Guildas ainda não liberadas neste jogo. */
 .bh-ga-soon{display:inline-flex;align-items:center;padding:.5rem 1rem;border-radius:999px;border:1px solid rgba(255,255,255,.3);font-size:var(--bh-text-xs);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#fff;background:rgba(255,255,255,.06)}
+
+/* ---------- Painel do campeonato: borda viva e troféu animado ---------- */
+@property --ga-spin{syntax:"<angle>";inherits:false;initial-value:0deg}
+.bh-ga-glass--cup::before{content:"";position:absolute;inset:0;padding:2px;border-radius:inherit;pointer-events:none;
+  background:conic-gradient(from var(--ga-spin),transparent 0 58%,rgba(var(--ga-light-rgb),.95) 72%,#fff 76%,rgba(var(--ga-bright-rgb),.9) 82%,transparent 94%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:bh-ga-spin 5.5s linear infinite}
+.bh-ga-glass--cup{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.4),0 0 60px -22px rgba(var(--ga-bright-rgb),.75),0 40px 90px -50px rgba(var(--ga-rgb),.55);
+  animation:bh-ga-breathe 4.5s ease-in-out infinite}
+@keyframes bh-ga-spin{to{--ga-spin:360deg}}
+@keyframes bh-ga-breathe{50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.4),0 0 90px -18px rgba(var(--ga-bright-rgb),.95),0 40px 90px -50px rgba(var(--ga-rgb),.55)}}
+.bh-ga-cup-row{display:flex;align-items:center;justify-content:space-between;gap:clamp(1rem,3vw,2.5rem)}
+.bh-ga-cup-text{flex:1 1 auto;min-width:0}
+.bh-ga-trophy{position:relative;flex:none;display:grid;place-items:center;width:clamp(9.5rem,17vw,14.5rem);margin-block:-1.25rem;animation:bh-ga-float 4.4s ease-in-out infinite}
+.bh-ga-trophy>*{grid-area:1/1}
+.bh-ga-trophy-img{position:relative;display:block;width:100%;height:auto;
+  filter:drop-shadow(0 18px 24px rgba(0,0,0,.65)) drop-shadow(0 0 20px rgba(var(--ga-bright-rgb),.5));animation:bh-tr-breathe 3.4s ease-in-out infinite}
+/* Luz atrás: feixes lentos + halo pulsando. */
+.bh-ga-trophy-rays{width:150%;aspect-ratio:1;border-radius:50%;opacity:.38;
+  background:repeating-conic-gradient(from 0deg,rgba(var(--ga-bright-rgb),.55) 0 4deg,transparent 4deg 20deg);
+  -webkit-mask:radial-gradient(closest-side,#000 10%,transparent 72%);mask:radial-gradient(closest-side,#000 10%,transparent 72%);animation:bh-tr-rays 26s linear infinite}
+.bh-ga-trophy-glow{width:105%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--ga-bright-rgb),.7),transparent 70%);filter:blur(18px);animation:bh-ga-pulse 3.4s ease-in-out infinite}
+/* Brilho pulsando em cima do buraco negro do troféu. */
+.bh-ga-trophy-core{position:relative;align-self:start;margin-top:22%;width:44%;aspect-ratio:1;border-radius:50%;mix-blend-mode:screen;pointer-events:none;
+  background:radial-gradient(closest-side,transparent 34%,rgba(var(--ga-light-rgb),.85) 46%,transparent 72%);animation:bh-tr-core 2.6s ease-in-out infinite}
+.bh-ga-sparks{position:relative;width:118%;height:auto;overflow:visible;pointer-events:none}
+.bh-ga-sparks path{fill:#fff;transform-box:fill-box;transform-origin:center;animation:bh-ga-spark 2.4s ease-in-out infinite}
+.bh-ga-sparks path:nth-child(2){animation-delay:.7s}.bh-ga-sparks path:nth-child(3){animation-delay:1.3s}.bh-ga-sparks path:nth-child(4){animation-delay:1.9s}
+/* A arte é roxa; nos outros jogos ela acompanha a cor do jogo. */
+.bh-ga[data-game="fate-trigger"] .bh-ga-trophy-img{filter:grayscale(1) brightness(1.25) contrast(1.05) drop-shadow(0 18px 24px rgba(0,0,0,.65)) drop-shadow(0 0 20px rgba(255,255,255,.4))}
+.bh-ga[data-game="superhero"] .bh-ga-trophy-img{filter:hue-rotate(-80deg) saturate(1.15) drop-shadow(0 18px 24px rgba(0,0,0,.65)) drop-shadow(0 0 20px rgba(var(--ga-bright-rgb),.5))}
+.bh-ga[data-game="gta-vi"] .bh-ga-trophy-img{filter:hue-rotate(55deg) saturate(1.1) drop-shadow(0 18px 24px rgba(0,0,0,.65)) drop-shadow(0 0 20px rgba(var(--ga-bright-rgb),.5))}
+@keyframes bh-ga-float{50%{transform:translateY(-10px)}}
+@keyframes bh-ga-pulse{50%{opacity:.5;transform:scale(1.14)}}
+@keyframes bh-ga-spark{0%,100%{opacity:0;transform:scale(.3) rotate(0deg)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
+@keyframes bh-tr-rays{to{transform:rotate(360deg)}}
+@keyframes bh-tr-breathe{50%{filter:brightness(1.14) drop-shadow(0 18px 24px rgba(0,0,0,.65)) drop-shadow(0 0 34px rgba(var(--ga-bright-rgb),.8))}}
+@keyframes bh-tr-core{0%,100%{opacity:.25;transform:scale(.92)}50%{opacity:.9;transform:scale(1.08)}}
+@media (max-width:640px){.bh-ga-cup-row{flex-direction:column-reverse;align-items:flex-start}.bh-ga-trophy{width:6rem;align-self:center}}
+
+/* ---------- Painel do campeonato: compacto, em duas colunas, troféu parado ---------- */
+.bh-ga[data-game] .bh-ga-glass.bh-ga-glass--cup::before{display:block}
+.bh-ga .bh-ga-glass--cup{padding:clamp(1.25rem,.9rem + 1.6vw,2.25rem)}
+.bh-ga-glass--cup .bh-ga-cup-row{align-items:center;gap:clamp(1rem,3vw,3rem)}
+.bh-ga-glass--cup .bh-ga-cup-text{display:grid;gap:0}
+.bh-ga-cup-top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin-bottom:.6rem}
+.bh-ga .bh-ga-cup-top .bh-ga-kicker{margin:0;font-size:var(--bh-text-xs);letter-spacing:.2em;text-transform:uppercase;font-weight:700}
+.bh-ga-cup-top .bh-status{font-size:var(--bh-text-xs);padding:.25rem .7rem;border-radius:999px;border:1px solid currentColor;letter-spacing:.04em}
+.bh-ga .bh-ga-glass--cup h2{margin:0;font-size:clamp(1.7rem,1.1rem + 2.4vw,3rem);line-height:1.05;letter-spacing:-.01em;overflow-wrap:anywhere}
+.bh-ga .bh-ga-glass--cup .bh-ga-text{margin:.7rem 0 1.25rem;font-size:var(--bh-text-md,1.05rem);line-height:1.5}
+.bh-ga-glass--cup .bh-ga-facts{grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin:0 0 1.25rem;padding:0;border:0}
+.bh-ga-glass--cup .bh-ga-facts>div{padding:.75rem .9rem;border-radius:12px;border:1px solid rgba(var(--ga-light-rgb),.18);background:rgba(0,0,0,.28)}
+.bh-ga-glass--cup .bh-ga-facts dt{font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;font-weight:650}
+.bh-ga-glass--cup .bh-ga-facts dd{margin:.3rem 0 0;font-size:var(--bh-text-md,1.05rem);font-weight:750;line-height:1.2;overflow-wrap:anywhere}
+.bh-ga-glass--cup .bh-row{gap:.65rem;margin:0}
+.bh-ga-glass--cup .bh-ga-more{margin-top:1.25rem}
+.bh-ga .bh-ga-glass--cup .bh-ga-more a{padding:.8rem 0}
+/* Troféu: parado (sem sobe-e-desce); a luz em volta continua viva. */
+.bh-ga-glass--cup .bh-ga-trophy{animation:none;margin-block:0;width:clamp(9rem,16vw,13.5rem)}
+@media (max-width:900px){.bh-ga-glass--cup .bh-ga-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.bh-ga-glass--cup .bh-ga-cup-row{flex-direction:column;align-items:stretch}.bh-ga-glass--cup .bh-ga-trophy{order:-1;width:8.5rem;align-self:center}}
+/* A borda viva ocupa o painel inteiro (a regra do brilho de canto limitava a largura). */
+.bh-ga[data-game] .bh-ga-glass.bh-ga-glass--cup::before{inset:0;top:0;right:0;bottom:0;left:0;width:auto;height:auto;aspect-ratio:auto;border-radius:inherit;filter:none;opacity:1;transform:none}
+
+/* Painel de fim do campeonato. */
+.bh-ga-glass--ended .bh-status[data-state="done"]{color:#fde68a;border-color:rgba(253,230,138,.6)}
+.bh-ga .bh-ga-glass--ended .bh-ga-kicker{color:#fde68a}

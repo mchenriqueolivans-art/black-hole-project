@@ -34,6 +34,38 @@ function captainName(user) {
   const raw=String(user.game_name||user.display_name||user.username||"").trim().replace(/,/g," ");
   return cleanName(raw.slice(0,40),40);
 }
+/**
+ * Papel de quem está vendo em relação à inscrição: a guilda que ele LIDERA neste
+ * jogo (pode inscrever) e a guilda deste jogo em que é só membro (não pode).
+ */
+function entryRole(userId,event) {
+  const mine=community.guildsFor(userId).filter(g=>g.game_id===event.game_id);
+  return {owned:mine.find(g=>g.owner_discord_id===userId)||null,memberOf:mine.find(g=>g.owner_discord_id!==userId)||null};
+}
+const LEADER_ONLY="Só o líder da guilda pode inscrever a equipe no campeonato.";
+/** Nome de um membro na escalação: apelido no jogo do campeonato; sem ele, o nome da conta. */
+function memberName(discordId,gameId) {
+  const profile=require("./profiles").profilesFor(discordId).find(p=>p.game_id===gameId);
+  const account=community.account(discordId);
+  const raw=String((profile&&profile.nickname)||(account&&(account.display_name||account.username))||"").replace(/[,\r\n]+/g," ").replace(/\s+/g," ").trim();
+  return raw.length>=2?raw.slice(0,40):"Jogador "+String(discordId).slice(-4);
+}
+/**
+ * Membros que o LÍDER marcou na lista da guilda. Só o líder escolhe, só membros
+ * da própria guilda e nunca ele mesmo (já entra como capitão). Devolve [{id,name}].
+ */
+function pickedMembers(session,form,event,esportsGuildId) {
+  const ids=[...new Set((typeof form.getAll==="function"?form.getAll("members"):[]).map(value=>String(value).trim()).filter(Boolean))];
+  if(!ids.length) return [];
+  if(ids.length>10||ids.some(id=>!/^\d{16,22}$/.test(id))) throw new Error("Seleção de jogadores inválida.");
+  const guild=esportsGuildId?community.guild(esportsGuildId):null;
+  if(!guild||guild.owner_discord_id!==session.userId) throw new Error("Só o líder da guilda escolhe os membros da equipe.");
+  return ids.map(id=>{
+    if(id===session.userId) throw new Error("Você já entra como capitão.");
+    if(!community.member(guild.id,id)) throw new Error("Um dos jogadores escolhidos não faz parte da sua guilda.");
+    return {id,name:memberName(id,event.game_id)};
+  });
+}
 async function enroll(session,form) {
   const event=findEvent(form.get("tournament_id"));
   const paid=Number(event.fee_cents)>0;
@@ -59,22 +91,27 @@ async function enroll(session,form) {
   const captain=captainName(user);
   const teammates=String(form.get("teammates")||"").trim();
   if(teammates.length>1500) throw new Error("Escalação muito longa.");
-  const roster=teammates?captain+"\n"+teammates:captain;
+  // Só o líder inscreve, e sempre a guilda que ele lidera neste jogo.
+  const role=entryRole(session.userId,event);
+  if(!role.owned) throw new Error(role.memberOf?LEADER_ONLY:"Para inscrever uma equipe você precisa liderar uma guilda deste jogo.");
+  const guildRaw=String(form.get("guild_id")||"").trim();
+  if(guildRaw&&guildRaw!==String(role.owned.id)) throw new Error("Você só pode inscrever a guilda que lidera.");
+  const esportsGuildId=Number(role.owned.id);
+  // Escalação: capitão, depois os membros marcados na lista, depois os nomes digitados.
+  const picked=pickedMembers(session,form,event,esportsGuildId);
+  const roster=[captain,...picked.map(member=>member.name),...(teammates?[teammates]:[])].join("\n");
   parseRoster(roster,event.players_per_team,captain);
   const team=cleanName(form.get("team_name"),48);
-  const guildRaw=String(form.get("guild_id")||"").trim();
-  let esportsGuildId=null;
-  if(guildRaw) {
-    if(!/^\d+$/.test(guildRaw)) throw new Error("Guilda inválida.");
-    esportsGuildId=Number(guildRaw);
-    if(!Number.isSafeInteger(esportsGuildId)||!community.member(esportsGuildId,session.userId))
-      throw new Error("Você não faz parte da guilda escolhida.");
-  }
   const result=store.register({
     tournamentId:event.id,discordId:session.userId,
     captain,teamName:team,players:roster,esportsGuildId
   });
   const registration=result.registration;
+  // Membros escolhidos na lista já ficam ligados às suas contas (histórico do jogador).
+  if(!result.already) for(const member of picked) {
+    try {store.run("UPDATE players SET discord_id=? WHERE registration_id=? AND game_name=? AND discord_id IS NULL",member.id,registration.id,member.name);}
+    catch(_) {/* a ligação é um extra: a inscrição vale mesmo sem ela */}
+  }
   // Caminho pago: cria (ou reaproveita) o checkout. O mesmo fluxo do bot
   // (mp.checkout -> store.checkoutSaved; falha -> store.cancelUnpaid).
   if(paid&&registration.status==="pending") {
@@ -99,4 +136,4 @@ function cancel(session,form) {
   const reg=store.cancelFreeRegistration(form.get("registration_id"),session.userId);
   return reg;
 }
-module.exports={findEvent,availableForFreeRegistration,openForEntry,captainName,enroll,cancel};
+module.exports={findEvent,availableForFreeRegistration,openForEntry,captainName,memberName,entryRole,enroll,cancel};

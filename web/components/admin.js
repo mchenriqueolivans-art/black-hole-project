@@ -11,7 +11,7 @@
 const c=require("./index");
 const {GAMES,findGame}=require("../../src/games");
 const store=require("../../src/store");
-const {html:h,money,fmtDate}=require("../../src/security");
+const {html:h,money,fmtDate,fmtDayTime}=require("../../src/security");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const opt=(v,l,sel)=>`<option value="${h(v)}"${sel===v?" selected":""}>${h(l)}</option>`;
@@ -76,7 +76,7 @@ function adminDashboard(session){
   const data=totals(events);
   const open=data.rows.filter(r=>r.t.status==="open").length;
   const recent=data.rows.slice().sort((a,b)=>String(b.t.starts_at).localeCompare(String(a.t.starts_at))).slice(0,5);
-  const list=recent.length?`<ul class="bh-adm-list">${recent.map(({t,ct})=>`<li><a href="/admin/torneio/${t.id}"><span class="bh-adm-list-main"><b>${h(t.title)}</b><small>${h(gameName(t))} · ${h(fmtDate(t.starts_at))}</small></span>
+  const list=recent.length?`<ul class="bh-adm-list">${recent.map(({t,ct})=>`<li><a href="/admin/torneio/${t.id}"><span class="bh-adm-list-main"><b>${h(t.title)}</b><small>${h(gameName(t))} · ${h(fmtDayTime(t.starts_at))}</small></span>
       <span class="bh-adm-list-side">${statusOf(t)}<small>${ct.confirmed}/${t.capacity} vagas</small></span></a></li>`).join("")}</ul>`
     :`<p class="bh-adm-empty">Nenhum campeonato ainda. Crie o primeiro em “Novo campeonato”.</p>`;
   const attention=[
@@ -105,7 +105,7 @@ function adminDashboard(session){
 function adminTournaments(session){
   const data=totals(store.tournaments());
   const rows=data.rows.map(({t,ct,s})=>`<tr><td><a class="bh-adm-link" href="/admin/torneio/${t.id}">${h(t.title)}</a>
-      <div class="bh-hint">#${t.id} · ${h(gameName(t))} · ${h(fmtDate(t.starts_at))}</div></td>
+      <div class="bh-hint">#${t.id} · ${h(gameName(t))} · ${h(fmtDayTime(t.starts_at))}</div></td>
       <td>${statusOf(t)}</td><td class="is-num">${ct.confirmed}/${t.capacity}</td>
       <td class="is-num">${ct.pending}</td><td class="is-num">${ct.review}</td><td class="is-num">${h(money(s.revenue))}</td>
       <td class="bh-adm-row-actions"><a href="/admin/torneio/${t.id}">Gerir</a><a href="/admin/export/${t.id}">CSV</a></td></tr>`).join("");
@@ -229,7 +229,7 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
   const tabs=tournamentTabs(t,"quedas",store.registrations(t.id).length)
     +'<nav class="bh-adm-pills" aria-label="Seções de quedas e placar">'+SCORE_SECTIONS.map(([key,text])=>'<a href="'+here+'?secao='+key+(key==="quedas"||key==="publicacao"?"&amp;queda="+round:"")+'"'+(key===section?' aria-current="page"':"")+'>'+h(text)+'</a>').join("")+'</nav>';
   return shell(session,"events",{title:t.title,pageTitle:"Quedas · "+t.title,eyebrow:"Campeonato #"+t.id+" · Quedas e placar",
-    lead:gameName(t)+" · "+fmtDate(t.starts_at),crumbs:[["Campeonatos","/admin/campeonatos"],[t.title,base],["Quedas e placar"]],
+    lead:gameName(t)+" · "+fmtDayTime(t.starts_at),crumbs:[["Campeonatos","/admin/campeonatos"],[t.title,base],["Quedas e placar"]],
     actions:statusOf(t),tabs,content,scripts:["scoreboard-client.js"]});
 }
 
@@ -326,7 +326,7 @@ function adminTournament(t,session,wantedTab=""){
   }
   const tabs=tournamentTabs(t,tab,regs.length);
   return shell(session,"events",{title:t.title,pageTitle:"Gestão · "+t.title,eyebrow:`Campeonato #${t.id}`,
-    lead:`${gameName(t)} · ${fmtDate(t.starts_at)}`,crumbs:[["Campeonatos","/admin/campeonatos"],[t.title]],
+    lead:`${gameName(t)} · ${fmtDayTime(t.starts_at)}`,crumbs:[["Campeonatos","/admin/campeonatos"],[t.title]],
     actions:statusOf(t),tabs,content});
 }
 

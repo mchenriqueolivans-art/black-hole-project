@@ -56,4 +56,16 @@ function parseLocalDate(input) {
 }
 function money(cents) { return new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"}).format(cents/100); }
 function fmtDate(iso) { return new Intl.DateTimeFormat("pt-BR", {timeZone:"America/Bahia", dateStyle:"short",timeStyle:"short"}).format(new Date(iso)); }
-module.exports = { signatureValid, verifiedWebhook, html, publicName, cleanName, parseRoster, parseLocalDate, money, fmtDate };
+// Datas para LER (padrão do site): "10 Dez"; com o ano quando não é o ano corrente.
+const MONTHS_SHORT = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+function dayParts(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("pt-BR", {timeZone:"America/Bahia", day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit", hour12:false})
+    .formatToParts(d).filter(p => p.type !== "literal").map(p => [p.type, p.value]));
+  const thisYear = new Intl.DateTimeFormat("pt-BR", {timeZone:"America/Bahia", year:"numeric"}).format(new Date());
+  return {day:Number(parts.day), month:MONTHS_SHORT[Number(parts.month)-1], year:parts.year, time:parts.hour+":"+parts.minute, sameYear:parts.year === thisYear};
+}
+function fmtDay(iso) { const p = dayParts(iso); return p ? p.day+" "+p.month+(p.sameYear ? "" : " "+p.year) : ""; }
+function fmtDayTime(iso) { const p = dayParts(iso); return p ? p.day+" "+p.month+(p.sameYear ? "" : " "+p.year)+" · "+p.time : ""; }
+module.exports = { signatureValid, verifiedWebhook, html, publicName, cleanName, parseRoster, parseLocalDate, money, fmtDate, fmtDay, fmtDayTime };

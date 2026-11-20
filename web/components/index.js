@@ -9,7 +9,7 @@
  *    web/ui.css; comportamento, de web/ui/*.js via atributos data-*.
  *  - Páginas novas usam page(); as antigas seguem em web/views.js até migrarem.
  */
-const {html:h,money,fmtDate}=require("../../src/security");
+const {html:h,money,fmtDate,fmtDayTime}=require("../../src/security");
 const {config}=require("../../src/config");
 const {assetUrl}=require("../../src/static-assets");
 const requestContext=require("../../src/request-context");
@@ -142,7 +142,7 @@ function tournamentCard(t,counts={confirmed:0,pending:0}){
   const percent=Math.min(100,Math.round(100*taken/capacity));
   return `<a class="bh-card" href="/torneio/${Number(t.id)}">
     ${status(t.status)}<h4>${h(t.title)}</h4>
-    <div class="bh-card-meta"><span>${h(game?.name||"Jogo não definido")}</span><span>${h(fmtDate(t.starts_at))}</span><span>${h(String(t.mode||"").toUpperCase())}</span></div>
+    <div class="bh-card-meta"><span>${h(game?.name||"Jogo não definido")}</span><span>${h(fmtDayTime(t.starts_at))}</span><span>${h(String(t.mode||"").toUpperCase())}</span></div>
     <div><div class="bh-row bh-card-meta"><span class="bh-num">${taken} de ${capacity} vagas</span></div>
       <progress class="bh-visually-hidden" value="${taken}" max="${capacity}">${percent}%</progress>
       <div class="bh-meter" aria-hidden="true" data-fill="${Math.round(percent/5)*5}"><span></span></div></div>

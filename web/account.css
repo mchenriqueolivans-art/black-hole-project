@@ -415,3 +415,22 @@
 .bh-setup:has([data-setup-toggle="phone"]:checked) [data-setup-field="phone"],
 .bh-setup:has([data-setup-toggle="controller"]:checked) [data-setup-field="controller"]{display:grid}
 @media (max-width:640px){.bh-setup-fields{grid-template-columns:1fr}}
+
+/* ---- Histórico do jogador: linha que abre o painel + painel de desempenho ---- */
+button.bh-hist-row{appearance:none;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bh-hist-modal{width:min(28rem,calc(100% - 2rem))}
+.bh-hist-card{display:grid;gap:.6rem}
+.bh-hist-kicker{font-size:.66rem;letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:var(--bh-violet-bright,#a78bfa)}
+.bh-hist-modal h3{margin:0;font-size:var(--bh-text-xl);overflow-wrap:anywhere}
+.bh-hist-date{margin:0;font-size:var(--bh-text-xs);color:var(--bh-violet-mute,#a79fc4)}
+.bh-hist-who{display:grid;gap:.15rem;margin-top:.4rem;padding:.8rem .95rem;border-radius:12px;border:1px solid rgba(196,166,255,.24);background:rgba(124,58,237,.1)}
+.bh-hist-who strong{font-size:var(--bh-text-md,1.05rem);overflow-wrap:anywhere}
+.bh-hist-who span{font-size:var(--bh-text-xs);color:var(--bh-violet-soft,#d9ccff)}
+.bh-hist-stats{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.bh-hist-stats>div{display:grid;gap:.25rem;padding:.75rem .7rem;border-radius:12px;border:1px solid rgba(196,166,255,.18);background:rgba(0,0,0,.3)}
+.bh-hist-stats dt{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--bh-violet-mute,#a79fc4)}
+.bh-hist-stats dd{margin:0;display:grid;gap:.1rem}
+.bh-hist-stats dd b{font-size:1.5rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.bh-hist-stats dd small{font-size:.66rem;color:var(--bh-violet-mute,#a79fc4)}
+.bh-hist-foot{margin:0;font-size:var(--bh-text-xs);color:var(--bh-violet-mute,#a79fc4)}
+.bh-hist-foot b{color:#fff}

@@ -250,3 +250,26 @@ textarea.bh-gu-input{min-height:6rem;resize:vertical;line-height:1.5}
 
 /* Só as janelas (página do jogo): o contêiner não ocupa espaço nem muda o layout. */
 .bh-guilds--dialogs{position:static;min-height:0;padding:0}
+
+/* ---- Histórico da guilda: linha que abre o painel + cartaz do top 10 ---- */
+button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bh-gu-poster{position:relative;display:grid;gap:1rem;padding:1.25rem;border-radius:18px;overflow:hidden;border:1px solid rgba(196,166,255,.3);
+  background:radial-gradient(22rem 14rem at 88% 0%,rgba(124,58,237,.42),transparent 70%),linear-gradient(160deg,#150b2b,#07040f 62%)}
+.bh-gu-poster-trophy{position:absolute;right:.6rem;top:.4rem;width:6.2rem;height:auto;filter:drop-shadow(0 0 18px rgba(167,139,250,.6));pointer-events:none}
+.bh-gu-poster-head{display:grid;gap:.3rem;padding-right:6.6rem;min-height:7rem;align-content:start}
+.bh-gu-poster-head>span{font-size:.64rem;letter-spacing:.22em;text-transform:uppercase;font-weight:700;color:#c4a6ff}
+.bh-gu-poster-head h3{margin:0;font-size:clamp(1.25rem,1rem + 1vw,1.7rem);line-height:1.1;overflow-wrap:anywhere}
+.bh-gu-poster-head p{margin:0;font-size:.76rem;color:#a79fc4}
+.bh-gu-poster-champ{color:#fde68a!important}
+.bh-gu-poster-champ b{color:#fff}
+.bh-gu-rank{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.bh-gu-rank li{display:grid;grid-template-columns:2.6rem minmax(0,1fr) auto auto;align-items:center;gap:.4rem .9rem;padding:.55rem .75rem;border-radius:10px;border:1px solid rgba(196,166,255,.12);background:rgba(0,0,0,.34)}
+.bh-gu-rank-pos{font-weight:800;color:#a79fc4;font-variant-numeric:tabular-nums}
+.bh-gu-rank li b{font-size:.9rem;overflow-wrap:anywhere}
+.bh-gu-rank li>span:not(.bh-gu-rank-pos){font-size:.72rem;color:#a79fc4;white-space:nowrap}
+.bh-gu-rank strong{font-size:.95rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bh-gu-rank strong small{font-size:.68em;color:#a79fc4}
+.bh-gu-rank li[data-place="1"]{border-color:rgba(253,230,138,.6);background:linear-gradient(90deg,rgba(250,204,21,.2),rgba(0,0,0,.34) 70%)}
+.bh-gu-rank li[data-place="1"] .bh-gu-rank-pos{color:#fde68a}
+.bh-gu-rank li[data-mine="1"]{box-shadow:inset 3px 0 0 #a78bfa}
+@media(max-width:520px){.bh-gu-rank li{grid-template-columns:2.2rem minmax(0,1fr) auto}.bh-gu-rank li>span:not(.bh-gu-rank-pos){grid-column:2;grid-row:2}}

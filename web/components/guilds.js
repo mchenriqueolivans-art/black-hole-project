@@ -1,16 +1,17 @@
 "use strict";
+const {assetUrl}=require("../../src/static-assets");
 // Renderização no servidor. Vidro e comportamento ficam nos assets próprios de guildas.
 const c=require("./index");
 const {GAMES,findGame}=require("../../src/games");
 const community=require("../../src/community");
-const {html:h}=require("../../src/security");
+const {html:h,fmtDay}=require("../../src/security");
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const guildId=id=>`<input type="hidden" name="guild_id" value="${Number(id)}"><input type="hidden" name="id" value="${Number(id)}">`;
 const avatar=u=>community.avatarUrl({discord_id:u.discord_id,avatar_hash:u.avatar_hash});
 const options=selected=>GAMES.map(g=>community.GUILDS_SOON.has(g.id)?`<option value="${h(g.id)}" disabled>${h(g.name)} — em breve</option>`:`<option value="${h(g.id)}"${selected===g.id?" selected":""}>${h(g.name)}</option>`).join("");
 const button=(label,{variant="",type="button",open="",extra=""}={})=>`<button type="${type}" class="bh-gu-btn${variant?` bh-gu-btn--${variant}`:""}"${open?` data-bh-open="${h(open)}"`:""}${extra}>${h(label)}</button>`;
 const message=()=>'<p class="bh-gu-message" data-guild-message role="status" aria-live="polite" hidden></p>';
-function date(value){const text=String(value||"").replace(" ","T"),d=new Date(text+(/Z$|[+-]\d\d:\d\d$/.test(text)?"":"Z"));return Number.isNaN(d.getTime())?"Não informada":d.toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"});}
+function date(value){const text=String(value||"").replace(" ","T"),d=new Date(text+(/Z$|[+-]dd:dd$/.test(text)?"":"Z"));return Number.isNaN(d.getTime())?"Não informada":fmtDay(d.toISOString());}
 function logo(g,large=false){const src=community.guildLogo(g);return `<span class="bh-gu-logo${large?" bh-gu-logo--large":""}">${src?`<img src="${h(src)}" alt="Logo da guilda ${h(g.name)}" loading="${large?"eager":"lazy"}" referrerpolicy="no-referrer">`:`<span aria-hidden="true">${h(g.tag||"BH")}</span>`}</span>`;}
 const heading=(title,count)=>`<div class="bh-gu-section-head"><h2>${h(title)}</h2>${count!=null?`<span class="bh-gu-count">${Number(count)}</span>`:""}</div>`;
 function modal(id,title,body,wide=false){return `<dialog class="bh-modal bh-gu-dialog${wide?" bh-gu-dialog--wide":""}" data-lenis-prevent id="${h(id)}" aria-labelledby="${h(id)}-title"><div class="bh-gu-window"><div class="bh-gu-modal-head"><h2 id="${h(id)}-title">${h(title)}</h2><button type="button" class="bh-gu-close" data-bh-close aria-label="Fechar painel">×</button></div>${body}</div></dialog>`;}
@@ -48,7 +49,26 @@ function configDialog(g,session,members){
  const danger=`<section class="bh-gu-config-section bh-gu-danger-zone"><h3>Zona de perigo</h3><p>Encerrar a guilda é definitivo. Remova os outros integrantes e confirme a TAG para continuar.</p><form class="bh-gu-stack" method="post" action="/guildas/excluir" data-guild-form="navigate">${csrf(session)}${guildId(g.id)}<label class="bh-gu-field"><span>Digite a TAG ${h(g.tag)} para confirmar</span><input class="bh-gu-input" name="confirm_tag" required maxlength="6" autocomplete="off"></label>${message()}${button("Encerrar guilda",{variant:"danger",type:"submit"})}</form></section>`;
  return modal("guild-config","Configurar guilda",`<div class="bh-gu-config-nav" role="tablist" aria-label="Seções de configuração"><button type="button" role="tab" aria-selected="true" aria-controls="guild-config-identity" data-guild-tab="identity">Identidade</button><button type="button" role="tab" aria-selected="false" aria-controls="guild-config-members" data-guild-tab="members">Integrantes</button><button type="button" role="tab" aria-selected="false" aria-controls="guild-config-invites" data-guild-tab="invites">Convites</button></div><div id="guild-config-identity" role="tabpanel" data-guild-panel="identity">${identity}${danger}</div><div id="guild-config-members" role="tabpanel" data-guild-panel="members" hidden>${management}</div><div id="guild-config-invites" role="tabpanel" data-guild-panel="invites" hidden>${invites}</div>`,true);
 }
-function historySection(g){const list=community.guildChampionships(g.id);return `<section class="bh-gu-section">${heading("Histórico de campeonatos",list.length)}${list.length?`<div class="bh-gu-history">${list.map(t=>`<a class="bh-gu-history-row bh-gu-glass" href="/torneio/${Number(t.id)}">${t.banner_url?`<img src="${h(t.banner_url)}" alt="Banner de ${h(t.title)}" loading="lazy" referrerpolicy="no-referrer">`:'<span class="bh-gu-history-placeholder" aria-hidden="true">✧</span>'}<div><h3>${h(t.title)}</h3><p class="bh-gu-note">${date(t.starts_at)}${t.placement?` · ${Number(t.placement)}º lugar`:""}</p></div><span class="bh-gu-result bh-gu-result--${["campeao","derrota"].includes(t.result)?t.result:"pendente"}">${t.result==="campeao"?"Campeão":t.result==="derrota"?"Derrota":"Em andamento"}</span></a>`).join("")}</div>`:'<div class="bh-gu-empty bh-gu-glass"><h3>A história ainda está sendo escrita</h3><p>Os campeonatos disputados pela guilda aparecerão aqui.</p></div>'}</section>`;}
+// Histórico da guilda. Com o ranking guardado, a linha abre o painel do top 10 (o campeonato pode já ter sido apagado).
+function historyRanking(t,g){
+ const archive=require("../../src/store").archiveFor(t.id);
+ if(!archive)return "";
+ const rows=archive.teams.slice(0,10).map(r=>`<li${Number(r.guild_id)===Number(g.id)?' data-mine="1"':""} data-place="${Number(r.position)}"><span class="bh-gu-rank-pos">${Number(r.position)}º</span><b>${h(r.team_name)}</b><span>${Number(r.wins)} ${Number(r.wins)===1?"vitória":"vitórias"}</span><strong>${Number(r.kills)}<small> abates</small></strong></li>`).join("");
+ return modal("guild-hist-"+Number(t.id),"Ranking do campeonato",`<div class="bh-gu-poster"><img class="bh-gu-poster-trophy" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700" loading="lazy">
+   <div class="bh-gu-poster-head"><span>BLACK HOLE · Top 10 guildas</span><h3>${h(archive.title)}</h3><p>${date(archive.starts_at)} · ${Number(archive.total_teams)} equipes · ${Number(archive.rounds)} ${Number(archive.rounds)===1?"queda":"quedas"}</p>
+     <p class="bh-gu-poster-champ">Campeão: <b>${h(archive.champion_team||"—")}</b>${archive.mvp_name?` · MVP: <b>${h(archive.mvp_name)}</b>`:""}</p></div>
+   <ol class="bh-gu-rank">${rows}</ol>
+   <p class="bh-gu-note">Abates e vitórias somados de todas as quedas.</p></div>
+   <div class="bh-gu-actions">${t.purged?"":`<a class="bh-gu-btn" href="/torneio/${Number(t.id)}">Abrir campeonato</a>`}${button("Fechar",{extra:" data-bh-close"})}</div>`,true);
+}
+function historySection(g){
+ const list=community.guildChampionships(g.id);
+ const inner=t=>`${t.banner_url?`<img src="${h(t.banner_url)}" alt="Banner de ${h(t.title)}" loading="lazy" referrerpolicy="no-referrer">`:'<span class="bh-gu-history-placeholder" aria-hidden="true">✧</span>'}<div><h3>${h(t.title)}</h3><p class="bh-gu-note">${date(t.starts_at)}${t.placement?` · ${Number(t.placement)}º lugar`:""}</p></div><span class="bh-gu-result bh-gu-result--${["campeao","derrota"].includes(t.result)?t.result:"pendente"}">${t.result==="campeao"?"Campeão":t.result==="derrota"?`${Number(t.placement)}º lugar`:"Em andamento"}</span>`;
+ const row=t=>t.archived
+  ?`<button type="button" class="bh-gu-history-row bh-gu-glass" aria-haspopup="dialog" data-bh-open="guild-hist-${Number(t.id)}">${inner(t)}</button>`
+  :`<a class="bh-gu-history-row bh-gu-glass" href="/torneio/${Number(t.id)}">${inner(t)}</a>`;
+ return `<section class="bh-gu-section">${heading("Histórico de campeonatos",list.length)}${list.length?`<div class="bh-gu-history">${list.map(row).join("")}</div>`:'<div class="bh-gu-empty bh-gu-glass"><h3>A história ainda está sendo escrita</h3><p>Os campeonatos disputados pela guilda aparecerão aqui.</p></div>'}</section>${list.filter(t=>t.archived).map(t=>historyRanking(t,g)).join("")}`;
+}
 // ---- "Desejo entrar": formulário do visitante e pedidos para o líder ----
 function requestDialog(g,session){
  const profile=session?require("../../src/profiles").profilesFor(session.userId).find(p=>p.game_id===g.game_id):null;

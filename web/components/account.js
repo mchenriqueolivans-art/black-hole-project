@@ -12,7 +12,7 @@ const {GAMES,findGame}=require("../../src/games");
 const community=require("../../src/community");
 const profiles=require("../../src/profiles");
 const {PLATFORMS,REGIONS}=profiles;
-const {html:h}=require("../../src/security");
+const {html:h,fmtDay}=require("../../src/security");
 const identity=require("./identity");
 const {competitiveBlock}=require("./player-competitive");
 
@@ -173,13 +173,37 @@ function historyRow(ch){
     :ch.result==="derrota"
       ?`<span class="bh-hist-result" data-result="loss">${Number(ch.placement)}º lugar</span>`
       :`<span class="bh-hist-result" data-result="pending">Aguardando resultado</span>`;
-  const meta=[fmtDate(ch.starts_at),ch.totalTeams?`${ch.totalTeams} ${ch.totalTeams===1?"time":"times"}`:""].filter(Boolean).join(" · ");
-  return `<a class="bh-hist-row" href="/torneio/${Number(ch.id)}">
-    ${photo}
+  const meta=[fmtDay(String(ch.starts_at||"").replace(" ","T")),ch.totalTeams?`${ch.totalTeams} ${ch.totalTeams===1?"time":"times"}`:""].filter(Boolean).join(" · ");
+  const inner=`${photo}
     <span class="bh-hist-body"><span class="bh-hist-title">${h(ch.title)}</span>
       ${meta?`<span class="bh-hist-meta">${h(meta)}</span>`:""}</span>
-    ${badge}
-  </a>`;
+    ${badge}`;
+  // Com o desempenho guardado, a linha abre o painel do jogador (o campeonato pode nem existir mais).
+  return ch.archive
+    ?`<button type="button" class="bh-hist-row" aria-haspopup="dialog" data-bh-open="hist-${Number(ch.id)}">${inner}</button>`
+    :`<a class="bh-hist-row" href="/torneio/${Number(ch.id)}">${inner}</a>`;
+}
+/** Painel do jogador num campeonato do histórico: guilda, abates e posição individual. */
+function historyModal(ch,account){
+  if(!ch.archive)return "";
+  const a=ch.archive;
+  const guild=a.guildId?community.guild(a.guildId):null;
+  const stat=(label,value,note="")=>`<div><dt>${h(label)}</dt><dd>${value}${note?`<small>${h(note)}</small>`:""}</dd></div>`;
+  return `<dialog class="bh-modal bh-id-modal bh-hist-modal" id="hist-${Number(ch.id)}" aria-labelledby="hist-${Number(ch.id)}-titulo">${c.glassCard(
+    `<button type="button" class="bh-id-x" data-bh-close aria-label="Fechar">×</button>
+     <div class="bh-hist-card">
+       <span class="bh-hist-kicker">${ch.result==="campeao"?"Campeão":"Campeonato disputado"}</span>
+       <h3 id="hist-${Number(ch.id)}-titulo">${h(ch.title)}</h3>
+       <p class="bh-hist-date">${h(fmtDay(String(ch.starts_at||"").replace(" ","T")))}${ch.totalTeams?` · ${Number(ch.totalTeams)} equipes`:""}</p>
+       <div class="bh-hist-who"><strong>${h(a.playerName||account.display_name)}</strong><span>${h(guild?`[${guild.tag}] ${guild.name}`:a.teamName)}</span></div>
+       <dl class="bh-hist-stats">
+         ${stat("Abates",`<b>${Number(a.kills)}</b>`,`${Number(a.deaths)} mortes`)}
+         ${stat("Posição individual",a.position?`<b>${Number(a.position)}º</b>`:"<b>—</b>",a.position?`de ${Number(a.rankedPlayers)} jogadores`:"sem números lançados")}
+         ${stat("Sua equipe",a.teamPosition?`<b>${Number(a.teamPosition)}º</b>`:"<b>—</b>",a.teamPosition===1?"campeã":"lugar")}
+       </dl>
+       ${a.champion?`<p class="bh-hist-foot">Campeão: <b>${h(a.champion)}</b>${a.mvp?` · MVP: <b>${h(a.mvp)}</b>`:""}</p>`:""}
+     </div>
+     <div class="bh-modal-actions">${a.purged?"":c.button({label:"Abrir campeonato",variant:"ghost",href:"/torneio/"+Number(ch.id)})}${c.button({label:"Fechar",variant:"ghost",data:{"bh-close":""}})}</div>`)}</dialog>`;
 }
 
 function emptyState(title,text,link){
@@ -219,6 +243,7 @@ function myAccount(session,{preview=false,careerError=""}={}){
   </div>
   ${identity.socialsModal(extras)}
   ${identity.shareModal(account)}
+  ${championships.map(ch=>historyModal(ch,account)).join("")}
   ${careerModal(session,gameProfiles,careerError)}
   ${configModal(session,account)}`;
   return c.page({title:"Minha conta",body,styles:["account.css","identity.css","player.css"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js"]});

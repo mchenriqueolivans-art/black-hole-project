@@ -51,6 +51,8 @@ function paidOpenTournament(feeCents=1500) {
 }
 function captain(discordId) {
   community.syncDiscordProfile({id:discordId,username:"capitao_"+discordId.slice(-3)});
+  // Só o líder de guilda inscreve: cada capitão do teste lidera a sua (mesmo jogo do campeonato).
+  if(!community.guildsFor(discordId).length)community.createGuild(discordId,"Guilda "+discordId.slice(-4),"G"+discordId.slice(-4));
   return {userId:discordId};
 }
 function form(t,teamName) {

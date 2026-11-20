@@ -8,7 +8,9 @@ const games=require("../games");
 const pages=require("../../web/views");
 const blackHoleFinal=require("../../web/final");
 const {gameArea}=require("../../web/components/game");
-const {tournamentPage}=require("../../web/components/tournament");
+const {tournamentPage,canWatch}=require("../../web/components/tournament");
+const requestContext=require("../request-context");
+const {publicScore}=require("../../web/components/score");
 
 function createPublicRoutes({send,json,errorPage}){
   const published=id=>{
@@ -54,36 +56,28 @@ function createPublicRoutes({send,json,errorPage}){
         mvp:report.topPlayer?{player:report.topPlayer.game_name,team:report.topPlayer.team_name,kills:report.topPlayer.kills}:null});
       return true;
     }
-    const finalUrl=/^\/torneio\/(\d+)\/resultado-final$/.exec(path);
-    if(finalUrl){
-      const t=published(finalUrl[1]);
+    // As telas antigas de resultado (final e por queda) saíram: o resultado vive na página do campeonato.
+    const oldResult=/^\/torneio\/(\d+)\/(?:resultado-final|queda\/\d+\/resultado)$/.exec(path);
+    if(oldResult){
+      const t=published(oldResult[1]);
       if(!t){errorPage(res,404,"Campeonato indisponível.");return true;}
-      const report=store.finalReport(t.id);
-      if(!report.publication)errorPage(res,404,"Resultado final ainda não homologado.");
-      else send(res,200,blackHoleFinal.resultPage(report));
-      return true;
-    }
-    const roundUrl=/^\/torneio\/(\d+)\/queda\/(\d+)\/resultado$/.exec(path);
-    if(roundUrl){
-      const t=published(roundUrl[1]);
-      if(!t){errorPage(res,404,"Campeonato indisponível.");return true;}
-      const report=store.roundReport(t.id,Number(roundUrl[2]));
-      if(!report.publication)errorPage(res,404,"Resultado da queda ainda não homologado.");
-      else send(res,200,blackHoleFinal.resultPage(report));
+      res.writeHead(302,{Location:"/torneio/"+t.id+"?aba=quedas#arena"});res.end();
       return true;
     }
     const publicScores=/^\/torneio\/(\d+)\/pontuacao$/.exec(path);
     if(publicScores){
       const t=published(publicScores[1]);
       if(!t)errorPage(res,404,"Campeonato não publicado.");
-      else send(res,200,pages.scorePublic(t));
+      // Placar por quedas: só para quem está inscrito e para a organização.
+      else if(!canWatch(t,requestContext.current()?.session||null)){res.writeHead(302,{Location:"/torneio/"+t.id});res.end();}
+      else {res.writeHead(302,{Location:"/torneio/"+t.id+"?aba=quedas#arena"});res.end();}
       return true;
     }
     const publicMatch=/^\/torneio\/(\d+)$/.exec(path);
     if(publicMatch){
       const t=published(publicMatch[1]);
       if(!t)errorPage(res,404,"Campeonato não publicado.");
-      else send(res,200,tournamentPage(t.id)); // Fase 7: visual novo
+      else send(res,200,tournamentPage(t.id,{tab:u.searchParams.get("aba")||""})); // abas: guildas, classificação, quedas
       return true;
     }
     return false;

@@ -119,3 +119,33 @@ test("quedas e placar no painel novo: cada assunto na sua seção, com os mesmos
   assert.ok(launch.includes("data-score-form"));
   assert.equal((await get(base,sAna)).status,403);
 });
+
+test("páginas públicas do campeonato no tema VOID: campeonato e placar por quedas",async()=>{
+  // Quem não está inscrito só vê a tela de entrada; o campeonato acontecendo é para inscritos e organização.
+  const closed=await (await get("/torneio/"+tourId,sAna)).text();
+  assert.match(closed,/O campeonato abre para quem está inscrito/);
+  assert.ok(!closed.includes("/pontuacao")&&!closed.includes("Equipes confirmadas")&&!closed.includes("<h2>Classificação</h2>"),"sem classificação, placar nem equipes");
+  const blocked=await get("/torneio/"+tourId+"/pontuacao",sAna);
+  assert.equal(blocked.status,302);assert.equal(blocked.headers.get("location"),"/torneio/"+tourId);
+  const page=await (await get("/torneio/"+tourId,sOrg)).text();
+  assert.ok(page.includes("score.css"),"campeonato usa o estilo novo");
+  assert.ok(!page.includes("blackhole-campeonato.gif"),"sem o GIF antigo do buraco negro");
+  assert.match(page,/Copa de Gestão/);
+  assert.ok(page.includes('href="/torneio/'+tourId+'?aba=quedas#arena"'),"abas do campeonato por dentro");
+  assert.ok(!page.includes("aba=classificacao")&&!/d+º · d+ pts/.test(page),"sem classificação nem pontos nos cartões das guildas");
+  assert.ok(page.includes("Guildas inscritas"),"aba inicial: guildas inscritas");
+  assert.ok(page.includes("data-countdown="),"contagem regressiva continua");
+  assert.equal((page.match(/<h1[ >]/g)||[]).length,1);
+  assert.doesNotMatch(page,/ style="/);
+  const ranking=await (await get("/torneio/"+tourId+"?aba=classificacao",sOrg)).text();
+  assert.ok(ranking.includes("Guildas inscritas")&&!ranking.includes("<h2>Classificação</h2>"),"aba antiga de classificação cai nas guildas inscritas");
+  const players=await (await get("/torneio/"+tourId+"?aba=jogadores",sOrg)).text();
+  assert.ok(players.includes("Classificação dos jogadores")&&players.includes("MVP"),"classificação só de jogadores, para o MVP");
+  assert.ok(!players.includes("<th scope=\"col\">Equipe</th>"),"sem tabela de pontos por equipe");
+  const history=await (await get("/torneio/"+tourId+"?aba=quedas",sOrg)).text();
+  assert.ok(history.includes("Histórico das quedas")&&history.includes("bh-ar-timeline"),"histórico de cada queda");
+  for(const html of [ranking,history]){assert.ok(!html.includes('action="/admin/'));assert.equal((html.match(/<h1[ >]/g)||[]).length,1);assert.doesNotMatch(html,/ style="/);}
+  // O endereço antigo do placar leva para o histórico das quedas.
+  const old=await get("/torneio/"+tourId+"/pontuacao",sOrg);
+  assert.equal(old.status,302);assert.equal(old.headers.get("location"),"/torneio/"+tourId+"?aba=quedas#arena");
+});

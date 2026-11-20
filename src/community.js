@@ -683,6 +683,17 @@ function championshipsFor(discordId){
       result:placement===null?"pendente":(placement===1?"campeao":"derrota"),
     });
   }
+  // Registro leve: completa os campeonatos ainda no ar e mantém os que já foram apagados.
+  for(const a of store.archivesForAccount(id)){
+    const detail={kills:Number(a.kills),deaths:Number(a.deaths),games:Number(a.games),position:Number(a.games)>0?Number(a.player_position):null,
+      rankedPlayers:Number(a.ranked_players),playerName:a.game_name,teamName:a.team_name,teamPosition:Number(a.team_position)||null,
+      guildId:a.guild_id??null,purged:Boolean(a.purged_at),mvp:a.mvp_name,champion:a.champion_team};
+    const live=out.find(x=>Number(x.id)===Number(a.tournament_id));
+    if(live){live.archive=detail;continue;}
+    out.push({id:a.tournament_id,title:a.title,starts_at:a.starts_at,banner_url:null,status:"archived",game_id:a.game_id,
+      totalTeams:Number(a.total_teams),official:true,placement:detail.teamPosition,
+      result:detail.teamPosition===null?"pendente":detail.teamPosition===1?"campeao":"derrota",archive:detail});
+  }
   out.sort((a,b)=>String(b.starts_at||"").localeCompare(String(a.starts_at||"")));
   return out;
 }
@@ -722,8 +733,18 @@ function guildChampionships(guildId){
     const idx=item.table.findIndex(s=>Number(s.registration_id)===Number(reg.registration_id));
     if(item.official&&item.hasResults&&idx>=0&&(item.placement===null||idx+1<item.placement))item.placement=idx+1;
   }
-  return [...grouped.values()].map(({table,hasResults,...item})=>({...item,
+  const list=[...grouped.values()].map(({table,hasResults,...item})=>({...item,
     result:item.placement===null?"pendente":item.placement===1?"campeao":"derrota"}));
+  // Registro leve: marca os que têm ranking guardado e mantém os campeonatos já apagados.
+  for(const a of store.archivesForGuild(g.id)){
+    const live=list.find(x=>Number(x.id)===Number(a.tournament_id));
+    if(live){live.archived=true;live.purged=Boolean(a.purged_at);continue;}
+    const position=Number(a.team_position)||null;
+    list.push({id:a.tournament_id,title:a.title,starts_at:a.starts_at,banner_url:null,status:"archived",totalTeams:Number(a.total_teams),official:true,
+      placement:position,result:position===null?"pendente":position===1?"campeao":"derrota",archived:true,purged:true});
+  }
+  list.sort((x,y)=>String(y.starts_at||"").localeCompare(String(x.starts_at||"")));
+  return list;
 }
 function registrationsFor(discordId) {
   if(!ID.test(String(discordId||""))) return [];
