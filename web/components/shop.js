@@ -71,7 +71,8 @@ const MERCH=[
   [["kit-masc-preto-1","kit-masc-preto-2"],"Kit Masculino Preto","masculino","Camisa, shorts, meias e tênis","retrato"],
   ["kit-masc-branco-1","Kit Masculino Branco","masculino","Camisa, calça, meias e tênis","retrato"],
   [["kit-casaco-masc-1","kit-casaco-masc-2"],"Kit Casaco Masculino","masculino","Casaco branco ou preto, calça e tênis","retrato"],
-  [["kit-casaco-fem-1","kit-casaco-fem-2","kit-casaco-fem-4","kit-casaco-fem-3"],"Kit Casaco Feminino","feminino","Casaco branco ou preto e calça","retrato"]
+  [["kit-casaco-fem-1","kit-casaco-fem-2","kit-casaco-fem-4","kit-casaco-fem-3"],"Kit Casaco Feminino","feminino","Casaco branco ou preto e calça","retrato"],
+  ["kit-fem-branco-1","Kit Feminino Branco","feminino","Camisa, saia, meias e tênis","retrato"]
 ];
 const MERCH_CATS=[["tudo","Tudo"],["masculino","Masculino"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
 // O primeiro campo é a foto do produto. Para mais de um ângulo, use uma lista:
