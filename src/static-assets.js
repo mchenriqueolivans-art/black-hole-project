@@ -81,6 +81,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/loja/kit-casaco-fem-1.webp":"image/webp",
   "images/loja/kit-casaco-fem-2.webp":"image/webp",
   "images/loja/kit-casaco-fem-3.webp":"image/webp",
+  "images/loja/kit-casaco-fem-4.webp":"image/webp",
   "images/cursor-p3ninha.png":"image/png",
   "images/icone-blackhole-64.png":"image/png",
   "images/icone-blackhole-192.png":"image/png",
