@@ -57,3 +57,18 @@ test("ranking: lista quem tem conta, ordena por abates homologados e abre para v
     assert.equal((await fetch(base+"/ranking?jogo=%3Cscript%3E",{signal:AbortSignal.timeout(5000)})).status,200);
   } finally {server.close();}
 });
+
+test("guilda: uma por jogo — pode criar em outro jogo, não no mesmo",()=>{
+  const lider="920000000000000009";
+  community.syncDiscordProfile({id:lider,username:"lider_r",global_name:"LIDER",avatar:null});
+  const primeira=community.createGuild(lider,"Guilda Valorant","GVA","","valorant");
+  assert.throws(()=>community.createGuild(lider,"Outra Valorant","OVA","","valorant"),/guilda deste jogo/);
+  const segunda=community.createGuild(lider,"Guilda Fate","GFT","","fate-trigger");
+  assert.notEqual(primeira.guild.id,segunda.guild.id);
+  assert.equal(community.guildsFor(lider).length,2);
+  // Entrar por convite segue a mesma regra: outro jogo pode, o mesmo jogo não.
+  const outro="920000000000000010";
+  community.syncDiscordProfile({id:outro,username:"outro_r",global_name:"OUTRO",avatar:null});
+  const terceira=community.createGuild(outro,"Rival Valorant","RVA","","valorant");
+  assert.throws(()=>community.joinGuild(lider,terceira.invite),/guilda deste jogo/);
+});

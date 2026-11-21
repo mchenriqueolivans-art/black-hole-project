@@ -379,7 +379,10 @@ function guildLogo(g){
 }
 // Jogos em que ainda não se cria guilda (decisão do dono, 2026-11-20): aparecem como "Em breve".
 const GUILDS_SOON=new Set(["gta-vi"]);
-const ONE_GUILD_MESSAGE="Você já faz parte de uma guilda. Saia dela antes de entrar em outra ou criar uma nova.";
+// Regra do dono (2026-11-20, ajustada no mesmo dia): UMA guilda POR JOGO. O jogador pode ter
+// guilda em jogos diferentes; no mesmo jogo, sai da atual antes de entrar em outra ou criar.
+const ONE_GUILD_MESSAGE="Você já faz parte de uma guilda deste jogo. Saia dela antes de entrar em outra ou criar uma nova.";
+const inGuildOfGame=(discordId,gameId)=>store.row("SELECT COUNT(*) n FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id WHERE m.discord_id=? AND g.game_id=?",String(discordId),String(gameId)).n>0;
 function createGuild(owner,...rest){const created=createGuildRecord(owner,...rest);clearLookingForGuild(owner);return created;}
 function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl="") {
   const chosenGame=games.requireGame(gameId,{allowLegacy:true});
@@ -392,7 +395,7 @@ function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name)) throw new Error("Nome de guilda invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag)) throw new Error("A TAG deve ter de 2 a 6 letras ou numeros.");
   if(description.length>300) throw new Error("Descricao de guilda excede 300 caracteres.");
-  if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",owner).n>=1) throw new Error(ONE_GUILD_MESSAGE);
+  if(inGuildOfGame(owner,chosenGame)) throw new Error(ONE_GUILD_MESSAGE);
   const current=store.row("SELECT COUNT(*) n FROM esports_guilds WHERE owner_discord_id=?",owner).n;
   if(current>=3) throw new Error("Cada conta pode liderar no maximo 3 guildas.");
   const invite=crypto.randomBytes(24).toString("base64url");
@@ -474,7 +477,7 @@ function joinByInviteRecord(userId,code){
     if(member(g.id,userId))return {guild:g,already:true};
     // Regra do dono (2026-11-20): cada jogador fica em UMA guilda; para entrar em outra, sai da atual.
     // Vale para novas entradas: quem já estava em mais de uma não é removido.
-    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",userId).n>=1)
+    if(inGuildOfGame(userId,g.game_id))
       throw new Error(ONE_GUILD_MESSAGE);
     const limit=guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)
@@ -499,7 +502,8 @@ function requestJoin(userId,guildId,values={}){
   return store.tx(()=>{
     const g=guild(Number(guildId));
     if(!g)throw new Error("Guilda inexistente.");
-    if(inAnyGuild(userId))throw new Error(member(g.id,userId)?"Você já faz parte desta guilda.":ONE_GUILD_MESSAGE);
+    if(member(g.id,userId))throw new Error("Você já faz parte desta guilda.");
+    if(inGuildOfGame(userId,g.game_id))throw new Error(ONE_GUILD_MESSAGE);
     const limit=guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error("Esta guilda está com todas as vagas preenchidas.");
     if(store.row("SELECT 1 x FROM esports_guild_join_requests WHERE guild_id=? AND discord_id=? AND status='pending'",g.id,userId))
@@ -539,7 +543,7 @@ function decideJoinRequest(guildId,ownerId,requestId,accept){
     if(!request)throw new Error("Este pedido não está mais disponível.");
     const close=status=>store.run("UPDATE esports_guild_join_requests SET status=?,decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=?",status,ownerId,id);
     if(!accept){close("rejected");store.audit("esports.guild.request.rejected",g.id,ownerId,request.discord_id);return {accepted:false,userId:request.discord_id};}
-    if(inAnyGuild(request.discord_id)){close("cancelled");return {accepted:false,userId:request.discord_id,gone:true};}
+    if(inGuildOfGame(request.discord_id,g.game_id)){close("cancelled");return {accepted:false,userId:request.discord_id,gone:true};}
     const limit=guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error(`Guilda atingiu seu limite de ${limit} membros.`);
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,request.discord_id);

@@ -85,7 +85,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
   const leaderNote=role.memberOf?`Só o líder de [${h(role.memberOf.tag)}] ${h(role.memberOf.name)} inscreve a guilda. Quando ela estiver inscrita, o campeonato abre para você.`
     :"As equipes entram pela guilda, e quem inscreve é o líder. Crie ou entre em uma guilda deste jogo.";
   const notLeader=session&&!role.owned&&(canEnroll||canPay)
-    ?`<div class="bh-tn-cta">${role.memberOf?c.button({label:"Ver minha guilda",variant:"ghost",size:"lg",href:"/guilda/"+Number(role.memberOf.id)}):c.button({label:"Criar ou entrar em uma guilda",size:"lg",href:"/jogo/"+h(game?.id||"")+"#guildas"})}<p class="bh-tn-note" role="note">${leaderNote}</p></div>`:"";
+    ?`<div class="bh-tn-cta">${role.memberOf?c.button({label:"Ver minha guilda",variant:"ghost",size:"lg",href:"/guilda/"+Number(role.memberOf.id)}):c.button({label:"Criar ou entrar em uma guilda",size:"lg",href:"/jogo/"+h(game?.id||"")})}<p class="bh-tn-note" role="note">${leaderNote}</p></div>`:"";
   const cta=mine?myTeam:notLeader?notLeader:canEnroll?`<div class="bh-tn-cta">${c.button({label:"Inscrever equipe grátis",size:"lg",href:"/inscricao/"+t.id})}</div>`
     :canPay?`<div class="bh-tn-cta">${c.button({label:"Inscrever e pagar",size:"lg",href:"/inscricao/"+t.id})}
         <p class="bh-tn-note" role="note">Vaga reservada por até 25 minutos. Pague ${h(money(t.fee_cents))} pelo Mercado Pago; a confirmação é automática.</p></div>`
