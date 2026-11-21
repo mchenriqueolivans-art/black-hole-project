@@ -497,3 +497,38 @@
 .bh-tn-trophy--mono img{filter:grayscale(1) brightness(1.2) contrast(1.05) drop-shadow(0 18px 24px rgba(0,0,0,.7)) drop-shadow(0 0 20px rgba(255,255,255,.35))}
 .bh-tn-trophy--mono .bh-tn-trophy-rays{background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.4) 0 4deg,transparent 4deg 20deg)}
 .bh-tn-trophy--mono .bh-tn-trophy-glow{background:radial-gradient(closest-side,rgba(255,255,255,.38),transparent 70%)}
+/* ---------- Vaga: vidro verde ao lado do cronômetro (dono, 2026-11-20) ---------- */
+.bh-tn-clock-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:1rem}
+.bh-tn-clock-row>*{margin:0}
+.bh-tn-ok{position:relative;flex:0 1 21rem;min-width:min(100%,17rem);scroll-margin-top:6rem;border-radius:20px;color:#eafff3;
+  border:1px solid rgba(110,231,160,.55);
+  background:linear-gradient(155deg,rgba(34,197,94,.3),rgba(6,40,24,.62) 55%,rgba(4,18,12,.78));
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.35),0 0 46px -18px rgba(74,222,128,.95);
+  transition:border-color var(--bh-fast) ease,box-shadow var(--bh-fast) ease}
+.bh-tn-ok:hover,.bh-tn-ok[open]{border-color:rgba(167,243,208,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.35),0 0 60px -16px rgba(74,222,128,1)}
+.bh-tn-ok summary{display:flex;align-items:center;gap:.85rem;padding:1.05rem 1.15rem;cursor:pointer;list-style:none;border-radius:20px}
+.bh-tn-ok summary::-webkit-details-marker{display:none}
+.bh-tn-ok summary:focus-visible{outline:2px solid #a7f3d0;outline-offset:3px}
+.bh-tn-ok-seal{flex:none;display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;color:#04230f;
+  background:linear-gradient(180deg,#bbf7d0,#4ade80);box-shadow:0 0 22px -4px rgba(74,222,128,.95)}
+.bh-tn-ok-seal svg{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.bh-tn-ok-text{display:grid;min-width:0;text-align:left}
+.bh-tn-ok-text b{font-size:1.05rem;line-height:1.2}
+.bh-tn-ok-text small{color:rgba(209,250,229,.8);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-tn-ok-chevron{margin-left:auto;flex:none;width:.6rem;height:.6rem;border-right:2px solid rgba(209,250,229,.85);border-bottom:2px solid rgba(209,250,229,.85);
+  transform:rotate(45deg);transition:transform var(--bh-fast) ease}
+.bh-tn-ok[open] .bh-tn-ok-chevron{transform:rotate(-135deg)}
+.bh-tn-ok-body{display:grid;gap:.8rem;padding:.2rem 1.15rem 1.15rem;border-top:1px solid rgba(110,231,160,.25);margin-top:-.1rem;padding-top:1rem}
+.bh-tn-ok-team{display:flex;align-items:center;gap:.75rem}
+.bh-tn-ok-team strong{display:block;font-size:1.05rem}
+.bh-tn-ok-kicker{display:block;color:#86efac;font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.bh-tn-ok-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin:0}
+.bh-tn-ok-ask{color:rgba(236,253,245,.9);font-size:.9rem}
+.bh-tn-ok-note{margin:0;color:rgba(209,250,229,.7);font-size:.82rem;line-height:1.45}
+.bh-tn-ok-note:empty{display:none}
+.bh-tn-ok[data-state="pending"]{border-color:rgba(253,224,71,.55);color:#fffbea;
+  background:linear-gradient(155deg,rgba(234,179,8,.28),rgba(40,30,6,.62) 55%,rgba(18,14,4,.78));box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 46px -18px rgba(250,204,21,.9)}
+.bh-tn-ok[data-state="pending"] .bh-tn-ok-seal{color:#231a02;background:linear-gradient(180deg,#fef08a,#facc15);box-shadow:0 0 22px -4px rgba(250,204,21,.95)}
+.bh-tn-ok[data-state="pending"] .bh-tn-ok-text small,.bh-tn-ok[data-state="pending"] .bh-tn-ok-kicker{color:#fde68a}
+@media (max-width:640px){.bh-tn-ok{flex-basis:100%}}

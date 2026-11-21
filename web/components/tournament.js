@@ -70,15 +70,21 @@ function tournamentPage(id,{preview=false,tab=""}={}){
       !store.row("SELECT 1 FROM official_rounds WHERE tournament_id=? LIMIT 1",t.id);
     const myGuild=mine.esports_guild_id?community.guild(mine.esports_guild_id):null;
     const myLogo=myGuild?community.guildLogo(myGuild):"";
-    myTeam=`<div class="bh-tn-mine" id="minha-vaga">
-      <span class="bh-tn-mine-logo">${myLogo?`<img src="${h(myLogo)}" alt="" referrerpolicy="no-referrer">`:`<b>${h(String(myGuild?myGuild.tag:mine.team_name).slice(0,3).toUpperCase())}</b>`}</span>
-      <div class="bh-tn-mine-body"><span class="bh-tn-mine-top"><b>Sua equipe está inscrita</b><em>${h(REG_STATES[mine.status]||mine.status)}</em></span>
-      <strong>${h(mine.team_name)}</strong>
-      <ul class="bh-rg-roster">${roster.map(p=>`<li${p.role==="capitão"?' data-captain="1"':""}>${h(p.game_name)}</li>`).join("")}</ul></div>
-      ${mine.status==="pending"&&mine.checkout_url?`<div class="bh-tn-mine-actions">${c.button({label:"Concluir pagamento",href:mine.checkout_url})}</div>`:""}
-      ${canCancel?`<form class="bh-tn-mine-actions" method="post" action="/inscricao/cancelar"><input type="hidden" name="csrf" value="${h(session.csrf)}">
-        <input type="hidden" name="registration_id" value="${mine.id}">${c.button({label:"Cancelar inscrição",variant:"danger",type:"submit"})}
-</form>`:""}</div>`;
+    const confirmed=mine.status==="confirmed";
+    // Vidro compacto ao lado do cronômetro. Fechado mostra só o estado; aberto mostra a equipe e a ação.
+    myTeam=`<details class="bh-tn-ok" id="minha-vaga" data-state="${confirmed?"ok":"pending"}">
+      <summary><span class="bh-tn-ok-seal" aria-hidden="true">${confirmed?'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 7v5.5l3.5 2"/><circle cx="12" cy="12" r="8.5"/></svg>'}</span>
+        <span class="bh-tn-ok-text"><b>${confirmed?"Inscrição confirmada":"Inscrição "+h(String(REG_STATES[mine.status]||mine.status).toLowerCase())}</b><small>${h(mine.team_name)}</small></span>
+        <span class="bh-tn-ok-chevron" aria-hidden="true"></span></summary>
+      <div class="bh-tn-ok-body">
+        <div class="bh-tn-ok-team"><span class="bh-tn-mine-logo">${myLogo?`<img src="${h(myLogo)}" alt="" referrerpolicy="no-referrer">`:`<b>${h(String(myGuild?myGuild.tag:mine.team_name).slice(0,3).toUpperCase())}</b>`}</span>
+          <span><span class="bh-tn-ok-kicker">Sua equipe está inscrita</span><strong>${h(mine.team_name)}</strong></span></div>
+        <ul class="bh-rg-roster">${roster.map(p=>`<li${p.role==="capitão"?' data-captain="1"':""}>${h(p.game_name)}</li>`).join("")}</ul>
+        ${mine.status==="pending"&&mine.checkout_url?`<div class="bh-tn-ok-actions">${c.button({label:"Concluir pagamento",href:mine.checkout_url})}</div>`:""}
+        ${canCancel?`<form class="bh-tn-ok-actions" method="post" action="/inscricao/cancelar"><input type="hidden" name="csrf" value="${h(session.csrf)}">
+          <input type="hidden" name="registration_id" value="${mine.id}"><span class="bh-tn-ok-ask">Deseja cancelar a inscrição?</span>${c.button({label:"Cancelar inscrição",variant:"danger",size:"sm",type:"submit"})}</form>`
+          :`<p class="bh-tn-ok-note">${confirmed?"O cancelamento pelo site fica disponível até o início do campeonato. Depois disso, fale com a organização.":""}</p>`}
+      </div></details>`;
   }
   const inside=preview||canWatch(t,session);
   const role=session?require("../../src/site-registration").entryRole(session.userId,t):{owned:null,memberOf:null};
@@ -192,12 +198,11 @@ function tournamentPage(id,{preview=false,tab=""}={}){
         <div class="bh-tn-hero-top"><span class="bh-sc-eyebrow">Campeonato</span>${official?'<span class="bh-status" data-state="done">Encerrado</span>':c.status(started&&t.status!=="cancelled"?"live":t.status)}</div>
         <h1 class="bh-tn-title">${h(t.title)}</h1>
         <ul class="bh-tn-meta"><li>${h(game?.name||"Jogo")}</li><li>${h(String(t.mode).toUpperCase())}</li><li>${t.players_per_team} ${Number(t.players_per_team)===1?"jogador":"jogadores"} por equipe</li></ul>
-        ${official?champBox:started?liveBox:countdown}
+        <div class="bh-tn-clock-row">${official?champBox:started?liveBox:countdown}${mine?cta:""}</div>
         ${mine?"":cta}
       </div>
       <div class="bh-tn-trophy${t.game_id==="fate-trigger"?" bh-tn-trophy--mono":""}" aria-hidden="true"><span class="bh-tn-trophy-rays"></span><span class="bh-tn-trophy-glow"></span><img src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"></div>
     </div>
-    ${mine?cta:""}
     <div class="bh-tn-info">
       <section class="bh-tn-box" aria-label="Números do campeonato"><h2>Resumo</h2>
         <dl class="bh-tn-facts">
