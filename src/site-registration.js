@@ -90,17 +90,15 @@ async function enroll(session,form) {
   }
   const user=community.account(session.userId);
   const captain=captainName(user);
-  const teammates=String(form.get("teammates")||"").trim();
-  if(teammates.length>1500) throw new Error("Escalação muito longa.");
   // Só o líder inscreve, e sempre a guilda que ele lidera neste jogo.
   const role=entryRole(session.userId,event);
   if(!role.owned) throw new Error(role.memberOf?LEADER_ONLY:"Para inscrever uma equipe você precisa liderar uma guilda deste jogo.");
   const guildRaw=String(form.get("guild_id")||"").trim();
   if(guildRaw&&guildRaw!==String(role.owned.id)) throw new Error("Você só pode inscrever a guilda que lidera.");
   const esportsGuildId=Number(role.owned.id);
-  // Escalação: capitão, depois os membros marcados na lista, depois os nomes digitados.
+  // Regra do dono (2026-11-20): só membros da guilda são escalados; nome digitado (jogador de fora) não entra mais.
   const picked=pickedMembers(session,form,event,esportsGuildId);
-  const roster=[captain,...picked.map(member=>member.name),...(teammates?[teammates]:[])].join("\n");
+  const roster=[captain,...picked.map(member=>member.name)].join("\n");
   parseRoster(roster,event.players_per_team,captain);
   const team=cleanName(form.get("team_name"),48);
   const result=store.register({

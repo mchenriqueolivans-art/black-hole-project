@@ -671,6 +671,25 @@ function playerRanking({game="",limit=100}={}) {
     LIMIT ?`,gameId,gameId,Math.min(200,Math.max(1,Number(limit)||100)));
   return rows.map((row,index)=>({...row,profile:parseProfile(row.profile_json),rank:index+1,kills:Number(row.kills),tournaments:Number(row.tournaments),titles:Number(row.titles)}));
 }
+/**
+ * Ranking de guildas. Números só de campeonatos homologados (arquivo leve): vitórias
+ * (quedas vencidas), títulos (campeonatos em 1º), abates e campeonatos jogados.
+ * Guilda que ainda não jogou vem depois, pela ordem de criação.
+ */
+function guildRanking({game="",limit=100}={}) {
+  const gameId=typeof game==="string"&&/^[a-z0-9-]{1,40}$/.test(game)?game:"";
+  const rows=store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.logo_url,a.display_name owner_name,
+      (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count,
+      COALESCE(s.wins,0) wins,COALESCE(s.titles,0) titles,COALESCE(s.kills,0) kills,COALESCE(s.tournaments,0) tournaments
+    FROM esports_guilds g JOIN user_accounts a ON a.discord_id=g.owner_discord_id
+    LEFT JOIN (SELECT t.guild_id,SUM(t.wins) wins,SUM(t.kills) kills,COUNT(DISTINCT t.archive_id) tournaments,
+        SUM(CASE WHEN t.position=1 THEN 1 ELSE 0 END) titles
+      FROM tournament_archive_teams t WHERE t.guild_id IS NOT NULL GROUP BY t.guild_id) s ON s.guild_id=g.id
+    WHERE g.game_id<>'legacy' AND (?='' OR g.game_id=?)
+    ORDER BY (COALESCE(s.tournaments,0)>0) DESC,COALESCE(s.wins,0) DESC,COALESCE(s.titles,0) DESC,COALESCE(s.kills,0) DESC,g.id ASC
+    LIMIT ?`,gameId,gameId,Math.min(200,Math.max(1,Number(limit)||100)));
+  return rows.map((row,index)=>({...row,rank:index+1,wins:Number(row.wins),titles:Number(row.titles),kills:Number(row.kills),tournaments:Number(row.tournaments)}));
+}
 function history(discordId,{publicOnly=false,limit=60}={}) {
   if(!ID.test(String(discordId||""))) return [];
   return store.all(`SELECT t.id tournament_id,t.title,t.game_id,t.starts_at,r.team_name,r.status registration_status,
@@ -866,6 +885,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  dropSession,editProfile,updateFicha,playerRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  dropSession,editProfile,updateFicha,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

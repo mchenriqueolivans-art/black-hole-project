@@ -94,7 +94,6 @@ test("inscrição: líder escolhe membros da guilda; só ele, só membros dele, 
  await assert.rejects(siteRegistration.enroll(session(ana),form([["members",bia]])),/Só o líder/);
  await assert.rejects(siteRegistration.enroll(session(owner),form([["members",fora]])),/não faz parte da sua guilda/);
  await assert.rejects(siteRegistration.enroll(session(owner),form([["members",owner]])),/já entra como capitão/);
- await assert.rejects(siteRegistration.enroll(session(owner),form([["members",ana],["members",bia],["teammates","Convidado"]])),/Máximo de 3/);
  const done=await siteRegistration.enroll(session(owner),form([["members",ana],["members",bia]]));
  const players=store.all("SELECT game_name,role,discord_id FROM players WHERE registration_id=? ORDER BY id",done.registration.id);
  assert.deepEqual(players.map(p=>p.role),["capitão","jogador","jogador"]);

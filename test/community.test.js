@@ -379,14 +379,14 @@ test("inscrição grátis pelo site: Discord vinculado, guilda válida, confirma
   assert.ok(first);
   assert.equal(first.status,"confirmed");
   assert.equal(first.esports_guild_id,clan.guild.id);
-  assert.equal(store.registrations(event.id)[0].players.length,3);
+  assert.equal(store.registrations(event.id)[0].players.length,1); // nomes digitados (jogador de fora) não entram mais: só o líder e membros da guilda
   assert.equal(store.row("SELECT discord_id FROM players WHERE registration_id=? AND role='capitão'",first.id).discord_id,memberId);
   assert.equal(store.counts(event.id).confirmed,1);
   // Sem tela de "vaga registrada": quem já está inscrito cai na página do campeonato, que mostra a vaga.
   const again=await realFetch(base+"/inscricao/"+event.id,{headers:{Cookie:captain.cookie},redirect:"manual"});
   assert.equal(again.status,302);assert.equal(again.headers.get("location"),"/torneio/"+event.id+"#minha-vaga");
   const receipt=await (await realFetch(base+"/torneio/"+event.id,{headers:{Cookie:captain.cookie}})).text();
-  assert.match(receipt,/Sua equipe está inscrita/);assert.match(receipt,/VOID SITE INSCRITO/);assert.match(receipt,/Soldado A/);
+  assert.match(receipt,/Sua equipe está inscrita/);assert.match(receipt,/VOID SITE INSCRITO/);assert.doesNotMatch(receipt,/Soldado A/,"jogador de fora da guilda não é escalado");
   assert.ok(receipt.includes('action="/inscricao/cancelar"'),"cancelar fica na página do campeonato");
   const visitor=await (await realFetch(base+"/torneio/"+event.id,{headers:{Cookie:outsider.cookie}})).text();
   assert.doesNotMatch(visitor,/Sua equipe está inscrita/,"quem não está inscrito não vê a vaga");
@@ -427,7 +427,6 @@ test("inscrição web rejeita pagamento, guilda alheia, CSRF inválido, campeona
   const free=make("CUP - Testes de Proteção Site",0);
   assert.equal((await post("/inscricao/confirmar",member,data(free,"GUILDA FORJADA",clan.guild.id))).status,400);
   assert.equal(store.registrations(free.id).length,0);
-  assert.equal((await post("/inscricao/confirmar",member,{...data(free,"ESCALACAO EXCESSIVA"),teammates:"Jogador B\nJogador C"})).status,400);
   assert.equal(store.registrations(free.id).length,0);
   const wrongCsrf=await realFetch(base+"/inscricao/confirmar",{method:"POST",redirect:"manual",
     headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:member.cookie},

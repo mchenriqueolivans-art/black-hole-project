@@ -69,11 +69,7 @@ function registrationPage(event,session){
           <span class="bh-rg-member-text"><b>${h(captain)}</b><small>@${h(u.username)} · você</small></span><span class="bh-rg-tag">Capitão</span></div>
         ${extra>0?cards:""}
       </div>
-      ${extra>0&&!members.length?`<p class="bh-sc-notice">Sua guilda ainda não tem outros membros. Convide jogadores pela página da guilda ou informe os nomes abaixo.</p>`:""}
-      ${extra>0?`<details class="bh-rg-outside"${members.length?"":" open"}><summary>Adicionar jogador de fora da guilda</summary>
-        <div class="bh-field"><label for="reg-mates">Um nome por linha</label>
-          <textarea class="bh-input" id="reg-mates" name="teammates" rows="3" maxlength="1500" placeholder="Jogador convidado" data-reg-outside></textarea>
-          <p class="bh-hint">Conta no total de ${size} jogadores da equipe.</p></div></details>`:""}
+      ${extra>0&&!members.length?`<p class="bh-sc-notice">Sua guilda ainda não tem outros membros. Convide jogadores pela página da guilda: só quem é da guilda pode ser escalado.</p>`:""}
       <p class="bh-rg-error" data-reg-error role="alert" hidden></p>
       <div class="bh-rg-actions">${c.button({label:free?"Confirmar inscrição gratuita":"Confirmar inscrição",size:"lg",type:"submit"})}${c.button({label:"Voltar",variant:"ghost",href:"/torneio/"+event.id})}</div>
       <p class="bh-hint">Não existe cobrança nesta etapa. A escalação pode ser ajustada pela organização depois.</p>

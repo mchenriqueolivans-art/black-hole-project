@@ -80,7 +80,7 @@ async function route(req,res,u,current) {
   // Fase 7: a home publica agora usa o visual novo (design system + buraco negro 3D).
   if(method==="GET"&&u.pathname==="/") return send(res,200,home());
   if(method==="GET"&&u.pathname==="/jogos") return send(res,200,gamesPage());
-  if(method==="GET"&&u.pathname==="/ranking") return send(res,200,require("../web/components/ranking").rankingPage(u.searchParams.get("jogo")||""));
+  if(method==="GET"&&u.pathname==="/ranking") return send(res,200,require("../web/components/ranking").rankingPage(u.searchParams.get("jogo")||"",u.searchParams.get("tipo")||""));
   if(LOGIN_PATHS.has(u.pathname)) {
     const limit=loginLimiter.hit("login:"+clientIp(req,config.trustProxy));
     if(!limit.ok) return tooMany(res,limit,false,isGuildAjax);
