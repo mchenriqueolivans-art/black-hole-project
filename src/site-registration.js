@@ -9,7 +9,7 @@
 const store=require("./store");
 const {config}=require("./config");
 const community=require("./community");
-const {cleanName,parseRoster}=require("./security");
+const {cleanName,parseRoster,fmtDayTime}=require("./security");
 function findEvent(tournamentId) {
   const id=Number(tournamentId);
   if(!Number.isSafeInteger(id)||id<1) throw new Error("Campeonato inválido.");
@@ -20,7 +20,7 @@ function findEvent(tournamentId) {
 // Checagens de vaga comuns a gratuito e pago (status aberto, ainda não começou, há vaga).
 function openForEntry(event) {
   if(event.status!=="open") return {allowed:false,reason:"As inscrições para este campeonato não estão abertas."};
-  if(Date.parse(event.starts_at)<=Date.now()) return {allowed:false,reason:"Este campeonato já começou."};
+  if(Date.parse(event.starts_at)<=Date.now()) return {allowed:false,reason:"As inscrições fecharam no horário de início: este campeonato já começou em "+fmtDayTime(event.starts_at)+"."};
   const count=store.counts(event.id);
   if(count.confirmed+count.pending>=event.capacity) return {allowed:false,reason:"Todas as vagas estão ocupadas."};
   return {allowed:true,reason:""};

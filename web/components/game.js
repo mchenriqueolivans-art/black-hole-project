@@ -59,7 +59,7 @@ const money=cents=>(Number(cents)/100).toLocaleString("pt-BR",{style:"currency",
 // "TACTICAL FPS" -> "Tactical FPS": frase normal, mantendo as siglas.
 const sentence=text=>{const s=String(text||"").toLowerCase().replace(/fps/g,"FPS");return s.charAt(0).toUpperCase()+s.slice(1);};
 
-function hero(game,{market}){
+function hero(game,{market,guildActions=""}){
   const art=HERO_ART[game.id];
   const figure=art
     ?`<div class="bh-ga-figure${art.cut?" is-cut":""}" aria-hidden="true"><img src="${assetUrl(art.src)}" alt="" width="${art.w}" height="${art.h}"></div>`
@@ -76,7 +76,7 @@ function hero(game,{market}){
       <p class="bh-ga-type">${h(sentence(game.type))}</p>
       <h1>${h(game.name)}</h1>
       <p class="bh-ga-lead">${h(game.intro)}</p>
-      <div class="bh-row">${c.button({label:market?"Ver o mercado":"Ver o campeonato",size:"lg",href:"#destaque"})}${c.button({label:"Guildas do jogo",variant:"ghost",size:"lg",href:"#guildas"})}</div>
+      <div class="bh-row">${c.button({label:market?"Ver o mercado":"Ver o campeonato",size:"lg",href:"#destaque"})}${guildActions||c.button({label:"Guildas do jogo",variant:"ghost",size:"lg",href:"#guildas"})}</div>
     </div>
   </div>
   <nav class="bh-ga-tabs" aria-label="Nesta página"><div class="bh-wrap">${tabs.map(([label,href])=>`<a href="${href}">${h(label)}</a>`).join("")}</div></nav>
@@ -114,6 +114,8 @@ function tournamentPanel(game,tournaments){
       <div class="bh-row">${c.button({label:"Montar minha guilda",href:"#guildas"})}</div>
     </div>`;
   }
+  // Depois do horário de início a inscrição fecha, mesmo com o campeonato marcado como aberto.
+  const accepting=featured.status==="open"&&Date.parse(featured.starts_at)>Date.now();
   const counts=store.counts(featured.id);
   const taken=Number(counts.confirmed||0)+Number(counts.pending||0);
   const capacity=Math.max(1,Number(featured.capacity)||1);
@@ -123,11 +125,11 @@ function tournamentPanel(game,tournaments){
   const others=tournaments.filter(t=>t.id!==featured.id);
   return `<div class="bh-ga-glass bh-ga-glass--cup">
     <div class="bh-ga-cup-row"><div class="bh-ga-cup-text">
-    <div class="bh-ga-cup-top"><p class="bh-ga-kicker">Campeonato</p>${c.status(featured.status)}</div>
+    <div class="bh-ga-cup-top"><p class="bh-ga-kicker">Campeonato</p>${accepting||featured.status!=="open"?c.status(featured.status):`<span class="bh-status" data-state="live">Em andamento</span>`}</div>
     <h2>${h(featured.title)}</h2>
     <p class="bh-ga-text">${h(PITCH[game.id]||"")}</p>
     <dl class="bh-ga-facts">${facts.map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join("")}</dl>
-    <div class="bh-row">${featured.status==="open"?c.button({label:"Inscrever minha equipe",size:"lg",href:"/inscricao/"+Number(featured.id)})+c.button({label:"Ver o campeonato",variant:"ghost",size:"lg",href:"/torneio/"+Number(featured.id)}):c.button({label:"Ver o campeonato",size:"lg",href:"/torneio/"+Number(featured.id)})}</div></div><div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div></div>
+    <div class="bh-row">${accepting?c.button({label:"Inscrever minha equipe",size:"lg",href:"/inscricao/"+Number(featured.id)})+c.button({label:"Ver o campeonato",variant:"ghost",size:"lg",href:"/torneio/"+Number(featured.id)}):c.button({label:"Ver o campeonato",size:"lg",href:"/torneio/"+Number(featured.id)})}</div></div><div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div></div>
     ${others.length?`<ul class="bh-ga-more">${others.map(t=>`<li><a href="/torneio/${Number(t.id)}"><strong>${h(t.title)}</strong><span>${h(fmtDay(t.starts_at))}</span></a></li>`).join("")}</ul>`:""}
   </div>`;
 }
@@ -182,6 +184,8 @@ function gameArea(gameId,{preview=false,guildSearch=""}={}){
   const soon=community.GUILDS_SOON.has(game.id);
   const loginHref="/entrar?next="+encodeURIComponent("/jogo/"+game.id);
   const dialogs=session&&!soon?guildDialogs(session,game.id):"";
+  // Criar guilda / Entrar com convite ficam no topo da página, no lugar do antigo "Guildas do jogo" (dono, 2026-11-20).
+  const guildActions=soon?"":(session?c.button({label:"Criar guilda",variant:"ghost",size:"lg",data:{"bh-open":"guild-create"}}):c.button({label:"Criar guilda",variant:"ghost",size:"lg",href:loginHref}))+(session?c.button({label:"Entrar com convite",variant:"ghost",size:"lg",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"lg",href:loginHref}));
   // Só o cabeçalho fica no vidro; os cartões das guildas ficam fora, logo abaixo.
   const guildas=`<section class="bh-ga-section" id="guildas"><div class="bh-wrap">
     <div class="bh-ga-orgs-head"><h2>${query?"Guildas":"Top 3 guildas"} - ${h(game.tag)}</h2>
@@ -195,12 +199,11 @@ function gameArea(gameId,{preview=false,guildSearch=""}={}){
       :query?""
       :soon?`<p class="bh-ga-empty">As guildas de ${h(game.name)} chegam em breve.</p>`
       :`<p class="bh-ga-empty">Nenhuma guilda ainda. Crie a primeira guilda de ${h(game.name)} e convide a sua equipe.</p>`}
-    ${soon?"":`<p class="bh-ga-orgs-actions"><span>Quer a sua própria equipe ou já tem convite?</span>${session?c.button({label:"Criar guilda",size:"sm",data:{"bh-open":"guild-create"}}):c.button({label:"Criar guilda",size:"sm",href:loginHref})}${session?c.button({label:"Entrar com convite",variant:"ghost",size:"sm",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"sm",href:loginHref})}</p>`}
     ${dialogs}
   </div></section>`;
 
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da área de jogo — ainda não publicada</div>':""}
-    <div class="bh-ga" data-game="${h(game.id)}">${hero(game,{market})}${destaque}${guildas}</div>`;
+    <div class="bh-ga" data-game="${h(game.id)}">${hero(game,{market,guildActions})}${destaque}${guildas}</div>`;
   return c.page({title:game.name,description:`${game.name} na BLACK HOLE: campeonato e guildas.`,
     body,styles:dialogs?["game.css","guildas.css"]:["game.css"],scripts:dialogs?["ui/guildas.js"]:[]});
 }

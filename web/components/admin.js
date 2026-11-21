@@ -57,7 +57,9 @@ const stat=(value,label,tone="")=>`<div class="bh-adm-stat"${tone?` data-tone="$
 const table=(label,head,rows,empty,cols)=>`<div class="bh-table-scroll" tabindex="0" role="region" aria-label="${h(label)}"><table class="bh-table"><thead><tr>${head}</tr></thead><tbody>${rows||`<tr><td colspan="${cols}" class="bh-adm-empty-row">${h(empty)}</td></tr>`}</tbody></table></div>`;
 const tabsNav=(base,list,current,label)=>`<nav class="bh-adm-tabs" aria-label="${h(label)}">${list.map(([key,text,count])=>`<a href="${base}${key===list[0][0]?"":"?aba="+key}"${key===current?' aria-current="page"':""}>${h(text)}${count!=null?`<span>${Number(count)}</span>`:""}</a>`).join("")}</nav>`;
 const pickTab=(list,wanted)=>list.some(([key])=>key===wanted)?wanted:list[0][0];
-const statusOf=t=>c.status(t.status==="draft"?"closed":t.status);
+// "Aberto" com o horário de início já passado não aceita mais inscrição: o painel mostra isso em vez de "Inscrições abertas".
+const startedOpen=t=>t.status==="open"&&Date.parse(t.starts_at)<=Date.now();
+const statusOf=t=>startedOpen(t)?`<span class="bh-status" data-state="closed" title="As inscrições fecham no horário de início. Para reabrir, altere a data do campeonato.">Começou · inscrições fechadas</span>`:c.status(t.status==="draft"?"closed":t.status);
 
 /** Totais usados na visão geral e na lista. */
 function totals(events){
