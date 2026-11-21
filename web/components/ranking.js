@@ -71,30 +71,9 @@ const KINDS={jogadores:"jogadores",guildas:"guildas"};
 const shell=(inner,title)=>c.page({title,description:"Ranking de jogadores e de guildas da BLACK HOLE ESPORTS.",
   body:`<div class="bh-rk"><div class="bh-rk-glow" aria-hidden="true"></div><div class="bh-wrap">${inner}</div></div>`,styles:["identity.css","ranking.css"]});
 
-/** /ranking — escolha entre os dois rankings. */
-function chooser(){
-  const players=community.playerRanking({limit:1})[0];
-  const guilds=community.guildRanking({limit:1})[0];
-  const card=(href,kicker,title,text,leader)=>`<a class="bh-rk-choice" href="${href}">
-    <span class="bh-rk-choice-kicker">${kicker}</span>
-    <strong>${title}</strong>
-    <span class="bh-rk-choice-text">${text}</span>
-    ${leader?`<span class="bh-rk-choice-leader"><small>Na frente agora</small><b>${h(leader)}</b></span>`:""}
-    <span class="bh-rk-choice-go">Abrir ranking <i aria-hidden="true">→</i></span></a>`;
-  return shell(`<header class="bh-rk-head">
-      <span class="bh-rk-eyebrow">BLACK HOLE ESPORTS</span>
-      <h1>Ranking</h1>
-      <p>Dois rankings, cada um com a sua disputa. Escolha qual você quer ver.</p>
-    </header>
-    <div class="bh-rk-choices">
-      ${card("/ranking?tipo=jogadores","01 · Jogadores","Ranking de jogadores","Quem mais abate, quem tem mais títulos e quem mais disputa campeonatos.",players&&players.tournaments>0?players.display_name:"")}
-      ${card("/ranking?tipo=guildas","02 · Guildas","Ranking de guildas","As guildas com mais vitórias, títulos e abates somados em cada jogo.",guilds&&guilds.tournaments>0?guilds.name:"")}
-    </div>`,"Ranking");
-}
-
 function rankingPage(selectedGame="",selectedKind=""){
-  const kind=KINDS[String(selectedKind||"").toLowerCase()]||"";
-  if(!kind)return chooser();
+  // Sem tela de escolha (o dono tirou em 2026-11-20): /ranking abre direto nos jogadores e a troca fica no topo.
+  const kind=KINDS[String(selectedKind||"").toLowerCase()]||"jogadores";
   const game=findGame(selectedGame)?.id||"";
   const isGuilds=kind==="guildas";
   const rows=isGuilds?community.guildRanking({game,limit:100}):community.playerRanking({game,limit:100});
@@ -112,13 +91,13 @@ function rankingPage(selectedGame="",selectedKind=""){
       :"A posição vem dos campeonatos homologados: abates, depois títulos e campeonatos jogados.")
     :"Ainda não há campeonato homologado"+(game?" neste jogo":"")+". Por enquanto "+(isGuilds?"as guildas aparecem por ordem de criação.":"os jogadores aparecem por ordem de chegada.");
   return shell(`<header class="bh-rk-head">
-      <span class="bh-rk-eyebrow"><a href="/ranking">Ranking</a> · BLACK HOLE ESPORTS</span>
-      <h1>${isGuilds?"Ranking de guildas":"Ranking de jogadores"}</h1>
+      <span class="bh-rk-eyebrow">Ranking · BLACK HOLE ESPORTS</span>
+      <h1>${isGuilds?"Top 100 guildas":"Top 100 jogadores"}</h1>
       <p>${h(note)}</p>
       ${switcher}
       ${filters}
     </header>
     ${podium}
-    <section class="bh-rk-panel" aria-label="Classificação">${list}</section>`,isGuilds?"Ranking de guildas":"Ranking de jogadores");
+    <section class="bh-rk-panel" aria-label="Classificação">${list}</section>`,isGuilds?"Top 100 guildas":"Top 100 jogadores");
 }
 module.exports={rankingPage};

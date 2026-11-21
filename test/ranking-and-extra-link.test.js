@@ -51,7 +51,7 @@ test("ranking: lista quem tem conta, ordena por abates homologados e abre para v
     const r=await fetch(base+"/ranking?tipo=jogadores",{redirect:"manual",signal:AbortSignal.timeout(5000)});
     assert.equal(r.status,200);
     const html=await r.text();
-    assert.match(html,/Ranking de jogadores/);
+    assert.match(html,/Top 100 jogadores/);
     assert.ok(html.indexOf("BIA")<html.indexOf("ANA"),"quem tem mais abates vem primeiro");
     assert.doesNotMatch(html,/name="csrf"| style="/);
     assert.equal((await fetch(base+"/ranking?jogo=%3Cscript%3E",{signal:AbortSignal.timeout(5000)})).status,200);
@@ -73,7 +73,7 @@ test("guilda: uma por jogo — pode criar em outro jogo, não no mesmo",()=>{
   assert.throws(()=>community.joinGuild(lider,terceira.invite),/guilda deste jogo/);
 });
 
-test("ranking: a entrada mostra os dois módulos e o de guildas ordena por vitórias",async()=>{
+test("ranking: abre direto nos jogadores com troca para guildas; o de guildas ordena por vitórias",async()=>{
   const a=store.row("SELECT id FROM esports_guilds WHERE tag='GVA'").id,b=store.row("SELECT id FROM esports_guilds WHERE tag='RVA'").id;
   const info=store.run("INSERT INTO tournament_archive(tournament_id,game_id,title,starts_at,finished_at,total_teams,champion_team) VALUES(?,?,?,?,?,?,?)",
     9002,"valorant","Copa Guildas",new Date().toISOString(),new Date().toISOString(),2,"Rival Valorant");
@@ -91,10 +91,11 @@ test("ranking: a entrada mostra os dois módulos e o de guildas ordena por vitó
   try {
     const entrada=await get("/ranking");
     assert.equal(entrada.status,200);
+    assert.match(entrada.html,/Top 100 jogadores/,"sem tela de escolha: abre direto nos jogadores");
     assert.match(entrada.html,/href="\/ranking\?tipo=jogadores"/);
     assert.match(entrada.html,/href="\/ranking\?tipo=guildas"/);
     const guildas=await get("/ranking?tipo=guildas&jogo=valorant");
-    assert.match(guildas.html,/Ranking de guildas/);
+    assert.match(guildas.html,/Top 100 guildas/);
     assert.ok(guildas.html.indexOf("Rival Valorant")<guildas.html.indexOf("Guilda Valorant"),"mais vitórias vem primeiro");
     assert.doesNotMatch(guildas.html,/name="csrf"| style="/);
     assert.equal((await get("/ranking?tipo=%3Cscript%3E")).html.includes("<script>alert"),false);
