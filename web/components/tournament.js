@@ -195,7 +195,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
         ${official?champBox:started?liveBox:countdown}
         ${mine?"":cta}
       </div>
-      <div class="bh-tn-trophy" aria-hidden="true"><span class="bh-tn-trophy-rays"></span><span class="bh-tn-trophy-glow"></span><img src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"></div>
+      <div class="bh-tn-trophy${t.game_id==="fate-trigger"?" bh-tn-trophy--mono":""}" aria-hidden="true"><span class="bh-tn-trophy-rays"></span><span class="bh-tn-trophy-glow"></span><img src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"></div>
     </div>
     ${mine?cta:""}
     <div class="bh-tn-info">

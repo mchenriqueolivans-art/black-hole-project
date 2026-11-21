@@ -273,5 +273,5 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
 .bh-gu-rank li[data-place="1"] .bh-gu-rank-pos{color:#fde68a}
 .bh-gu-rank li[data-mine="1"]{box-shadow:inset 3px 0 0 #a78bfa}
 @media(max-width:520px){.bh-gu-rank li{grid-template-columns:2.2rem minmax(0,1fr) auto}.bh-gu-rank li>span:not(.bh-gu-rank-pos){grid-column:2;grid-row:2}}
-/* Troféu sempre em prata e preto (pedido do dono, 2026-11-20). */
-.bh-gu-poster .bh-gu-poster-trophy{filter:grayscale(1) brightness(1.2) contrast(1.05)}
+/* Troféu sempre em prata e preto no Fate Trigger (pedido do dono, 2026-11-20). */
+.bh-gu-poster .bh-gu-poster-trophy--mono{filter:grayscale(1) brightness(1.2) contrast(1.05)}

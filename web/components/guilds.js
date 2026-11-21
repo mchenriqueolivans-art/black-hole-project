@@ -54,7 +54,7 @@ function historyRanking(t,g){
  const archive=require("../../src/store").archiveFor(t.id);
  if(!archive)return "";
  const rows=archive.teams.slice(0,10).map(r=>`<li${Number(r.guild_id)===Number(g.id)?' data-mine="1"':""} data-place="${Number(r.position)}"><span class="bh-gu-rank-pos">${Number(r.position)}º</span><b>${h(r.team_name)}</b><span>${Number(r.wins)} ${Number(r.wins)===1?"vitória":"vitórias"}</span><strong>${Number(r.kills)}<small> abates</small></strong></li>`).join("");
- return modal("guild-hist-"+Number(t.id),"Ranking do campeonato",`<div class="bh-gu-poster"><img class="bh-gu-poster-trophy" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700" loading="lazy">
+ return modal("guild-hist-"+Number(t.id),"Ranking do campeonato",`<div class="bh-gu-poster"><img class="bh-gu-poster-trophy${String(t.game_id||"")==="fate-trigger"?" bh-gu-poster-trophy--mono":""}" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700" loading="lazy">
    <div class="bh-gu-poster-head"><span>BLACK HOLE · Top 10 guildas</span><h3>${h(archive.title)}</h3><p>${date(archive.starts_at)} · ${Number(archive.total_teams)} equipes · ${Number(archive.rounds)} ${Number(archive.rounds)===1?"queda":"quedas"}</p>
      <p class="bh-gu-poster-champ">Campeão: <b>${h(archive.champion_team||"—")}</b>${archive.mvp_name?` · MVP: <b>${h(archive.mvp_name)}</b>`:""}</p></div>
    <ol class="bh-gu-rank">${rows}</ol>
