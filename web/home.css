@@ -73,8 +73,9 @@
 .bh-home-manifesto{padding-block:var(--bh-space-10)}
 .bh-home .bh-home-fill{margin:0;max-width:26ch;font-stretch:var(--bh-display-stretch);font-weight:650;
   font-size:clamp(1.5rem,1rem + 2vw,2.5rem);line-height:1.22;letter-spacing:-.02em;color:var(--bh-white)}
-.bh-home-fill .w{color:rgba(216,204,255,.2);transition:color .35s ease}
-.bh-home-fill .w.on{color:var(--bh-white)}
+/* Palavra apagada não aparece: o texto surge ao rolar e some atrás (pedido do dono, 2026-11-20). */
+.bh-home-fill .w{opacity:0;transition:opacity .45s ease}
+.bh-home-fill .w.on{opacity:1}
 
 /* ---------- 4. Faixa dos jogos ---------- */
 .bh-home-marquee{overflow:clip;padding-block:var(--bh-space-6);
@@ -106,6 +107,25 @@
 .bh-home-stat b{display:block;font-stretch:var(--bh-display-stretch);font-weight:750;font-size:clamp(1.6rem,1.2rem + 1.4vw,2.2rem);
   line-height:1;font-variant-numeric:tabular-nums;color:var(--bh-white)}
 .bh-home-stat span{display:block;margin-top:.45rem;color:var(--home-mute);font-size:var(--bh-text-sm)}
+
+/* ---------- 5b. Perguntas frequentes ---------- */
+.bh-home-faq{padding-block:var(--bh-space-9)}
+.bh-home-faq h2{margin-bottom:var(--bh-space-3)}
+.bh-home-faq-lead{margin:0 0 var(--bh-space-6);color:var(--home-soft);max-width:var(--home-measure);line-height:1.5}
+.bh-home-faq-list{display:grid;gap:.6rem;max-width:46rem}
+.bh-home-faq-item{border:1px solid rgba(167,139,250,.2);border-radius:1rem;background:rgba(10,7,20,.62);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:border-color var(--bh-fast) ease,background var(--bh-fast) ease}
+.bh-home-faq-item:hover,.bh-home-faq-item[open]{border-color:rgba(196,166,255,.5)}
+.bh-home-faq-item[open]{background:rgba(22,14,44,.72)}
+.bh-home-faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.2rem;
+  cursor:pointer;list-style:none;color:var(--bh-white);font-weight:650;line-height:1.3}
+.bh-home-faq-item summary::-webkit-details-marker{display:none}
+.bh-home-faq-item summary::after{content:"+";flex:none;width:1.6rem;height:1.6rem;display:grid;place-items:center;border-radius:50%;
+  border:1px solid rgba(196,166,255,.45);color:var(--bh-violet-bright);font-weight:500;line-height:1;transition:transform var(--bh-fast) ease}
+.bh-home-faq-item[open] summary::after{transform:rotate(45deg)}
+.bh-home-faq-item summary:focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:3px;border-radius:1rem}
+.bh-home-faq-item p{margin:0;padding:0 1.2rem 1.1rem;color:var(--home-soft);line-height:1.6}
+.bh-home-faq-item a{color:var(--bh-violet-bright)}
 
 /* ---------- 6. Final ---------- */
 .bh-home-finale{min-height:100dvh;display:flex;align-items:center;text-align:center;padding-block:var(--bh-space-9)}
@@ -174,6 +194,8 @@
 @media (min-width:900px){
   .bh-home .bh-home-fill{max-width:min(24ch,54vw)}
   .bh-home-community .bh-wrap > *{margin-left:40%}
+  .bh-home-faq .bh-wrap > *{margin-left:40%}
+  .bh-home-faq-list{max-width:none}
   .bh-home-community .bh-home-members{max-width:none}
 }
 
@@ -189,5 +211,5 @@
   .bh-home.is-live .bh-home-welcome{inset:auto 0 7%}
   .bh-home .bh-home-welcome h2{margin-bottom:var(--bh-space-5)}
   .bh-home-finale .bh-wrap{transform:translateY(-10vh)}
-  .bh-home-story,.bh-home-manifesto,.bh-home-community{background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.6) 12%,rgba(0,0,0,.6) 88%,rgba(0,0,0,0))}
+  .bh-home-story,.bh-home-manifesto,.bh-home-community,.bh-home-faq{background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.6) 12%,rgba(0,0,0,.6) 88%,rgba(0,0,0,0))}
 }

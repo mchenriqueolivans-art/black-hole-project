@@ -101,6 +101,26 @@ function home({preview=false}={}){
     </div>
   </div></section>`;
 
+  // Perguntas frequentes: respostas curtas, iguais às regras que o site aplica.
+  const FAQ=[
+    ["O que é a BLACK HOLE ESPORTS?","Uma comunidade de esports: cada jogador tem o seu perfil, entra em uma guilda e disputa campeonatos organizados pela BLACK HOLE."],
+    ["Preciso de conta para conhecer o site?","Não. Você navega pelos jogos, guildas, perfis, loja e campeonatos sem entrar. A conta só é pedida na hora de participar: entrar em guilda, inscrever equipe ou editar o perfil."],
+    ["Como eu crio a minha conta?","Clique em Entrar e use o seu Discord. Não existe senha nova para decorar: o seu perfil nasce com o nome e a foto do Discord e você completa o resto depois."],
+    ["Como entro em uma guilda?","Abra a página do seu jogo, escolha uma guilda e clique em Desejo entrar para mandar o pedido ao líder. Se você recebeu um convite, use Entrar com convite. Cada jogador fica em uma guilda por vez: para trocar, saia da atual."],
+    ["Como crio a minha própria guilda?","Na página do jogo, clique em Criar guilda, escolha nome, TAG e logo e convide os seus jogadores. Quem cria vira o líder."],
+    ["Quem pode inscrever a equipe em um campeonato?","Só o líder da guilda. Ele abre o campeonato, clica em Inscrever minha equipe e escolhe na lista os membros que vão jogar."],
+    ["Por que não consigo ver o campeonato por dentro?","As guildas inscritas, a classificação de jogadores e o resultado de cada queda aparecem só para quem faz parte de uma guilda inscrita. Antes disso você vê data, formato, vagas e premiação."],
+    ["Quanto custa participar?","O valor fica na página de cada campeonato, no campo Inscrição. Quando não há taxa, aparece Gratuita."],
+    ["O que acontece quando o campeonato termina?","O resultado final fica no ar por 7 dias, com campeão e MVP. Depois ele vai para o histórico da guilda e de cada jogador."],
+    ["Como divulgo o meu perfil?","No seu perfil, use o botão de compartilhar: você copia o link ou gera um QR Code para colocar na live."],
+    ["Como consigo o selo de verificado?","O selo é concedido só pela organização da BLACK HOLE. Não é vendido nem pode ser ativado pelo jogador."]
+  ];
+  const faq=`<section class="bh-home-faq" id="faq" data-scene="calm"><div class="bh-wrap">
+    <h2 data-chars>Perguntas frequentes</h2>
+    <p class="bh-home-faq-lead">O essencial para começar. Não achou a sua dúvida? Fale com a organização no Discord.</p>
+    <div class="bh-home-faq-list">${FAQ.map(([q,a])=>`<details class="bh-home-faq-item"><summary>${h(q)}</summary><p>${h(a)}</p></details>`).join("")}</div>
+  </div></section>`;
+
   const finale=`<section class="bh-home-finale" data-scene="finale"><div class="bh-wrap">
     <h2 data-chars>Sua guilda está te esperando.</h2>
     <p class="bh-home-lead">Entre em uma equipe ou crie a sua e dispute o próximo campeonato.</p>
@@ -110,7 +130,7 @@ function home({preview=false}={}){
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>':""}
     <div class="bh-home" data-home>
       <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-hole" data-void-hole data-home-hole></div><canvas class="bh-home-dust" data-home-dust></canvas></div>
-      ${hero}${story}${manifesto}${marquee()}${comunidade}${finale}
+      ${hero}${story}${manifesto}${marquee()}${comunidade}${faq}${finale}
     </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["home.css"],scripts:["ui/home-scroll.js"],modules:["motion/void-hole.js"]});

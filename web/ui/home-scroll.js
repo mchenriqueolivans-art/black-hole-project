@@ -250,11 +250,14 @@
     // 4. manifesto
     if(fill&&words.length){
       var fr=fill.getBoundingClientRect();
-      var fp=clamp((vh*.82-fr.top)/(fr.height+vh*.42));
-      var count=Math.round(fp*words.length);
-      if(count!==wordsOn){
-        wordsOn=count;
-        for(var i=0;i<words.length;i++)words[i].classList.toggle("on",i<count);
+      // Janela deslizante: nada aparece no começo; as palavras acendem na frente e
+      // apagam atrás, até o trecho inteiro sumir quando o parágrafo sai da tela.
+      var fp=clamp((vh*.86-fr.top)/(fr.height+vh*.62));
+      var span=Math.max(8,Math.round(words.length*.42));
+      var head=Math.round(fp*(words.length+span));
+      if(head!==wordsOn){
+        wordsOn=head;
+        for(var i=0;i<words.length;i++)words[i].classList.toggle("on",i<head&&i>=head-span);
       }
     }
 
