@@ -94,10 +94,9 @@ test("assets usam hash do conteúdo e respeitam CSP e cache",async()=>{
   assert.equal(unversioned.status,200);
   assert.match(unversioned.headers.get("cache-control"),/must-revalidate/);
   assert.throws(()=>assetUrl("../../.env"),/não autorizado/);
-  // O portão recusa o visitante; a home autenticada mantém seus assets e visual.
+  // A home é vitrine aberta; a autenticada mantém seus assets e visual.
   const visitorHome=await realFetch(base+"/",{redirect:"manual"});
-  assert.equal(visitorHome.status,302);
-  assert.equal(visitorHome.headers.get("location"),"/entrar?next=%2F");
+  assert.equal(visitorHome.status,200);
   const authenticated=await login(memberId,false);
   const homepage=await realFetch(base+"/",{headers:{Cookie:authenticated.cookie}});
   const html=await homepage.text();
@@ -122,17 +121,19 @@ test("menu responsivo mostra apenas a navegação apropriada à tela",()=>{
 });
 
 // Novo pedido do dono: a entrada Discord agora precede todo o conteúdo do site.
-test("portal fechado: visitante só abre login, assets e endpoints técnicos",async()=>{
+test("vitrine aberta: visitante lê as páginas públicas; conta, inscrição e painel exigem login",async()=>{
   const guest=await realFetch(base+"/",{redirect:"manual"});
-  assert.equal(guest.status,302);
-  assert.equal(guest.headers.get("location"),"/entrar?next=%2F");
-  assert.equal(await guest.text(),"","a home não entrega conteúdo ao visitante");
+  assert.equal(guest.status,200);
+  assert.doesNotMatch(await guest.text(),/name="csrf"/,"a home do visitante não traz formulário de ação");
   const styles=await realFetch(base+"/login.css");
   assert.equal(styles.status,200);
   assert.match(await styles.text(),/prefers-reduced-motion/);
-  // Toda página exige conta, inclusive caminhos inexistentes sem expor dados.
-  for(const target of ["/guildas","/minha-conta","/inscricao/123","/jogo/valorant",
-    "/torneio/123","/torneio/123/pontuacao","/perfil/"+memberId,"/guilda/123"]){
+  for(const target of ["/guildas","/jogo/valorant","/perfil/"+memberId])
+    assert.equal((await realFetch(base+target,{redirect:"manual"})).status,200,target+" é vitrine aberta");
+  for(const target of ["/torneio/123","/guilda/123"])
+    assert.equal((await realFetch(base+target,{redirect:"manual"})).status,404,target+" inexistente responde 404");
+  // Áreas de conta continuam exigindo login, inclusive caminhos inexistentes sem expor dados.
+  for(const target of ["/minha-conta","/inscricao/123","/torneio/123/pontuacao","/caminho-que-nao-existe"]){
     const blocked=await realFetch(base+target,{redirect:"manual"});
     assert.equal(blocked.status,302,target+" deve exigir conta");
     assert.equal(blocked.headers.get("location"),"/entrar?next="+encodeURIComponent(target),target);
@@ -259,10 +260,10 @@ test("historico de partidas distingue resultados privados e oficiais",async()=>{
   store.result(t.id,other.id,1,2,1,ownerId);
   assert.equal(community.history(memberId).length,1);
   assert.equal(community.history(memberId,{publicOnly:true}).length,0);
-  // O portão exige sessão; outro membro ainda só enxerga o histórico homologado.
+  // O perfil é vitrine aberta, mas o visitante só enxerga o histórico homologado.
   const visitorProfile=await realFetch(base+"/perfil/"+memberId,{redirect:"manual"});
-  assert.equal(visitorProfile.status,302);
-  assert.equal(visitorProfile.headers.get("location"),"/entrar?next="+encodeURIComponent("/perfil/"+memberId));
+  assert.equal(visitorProfile.status,200);
+  assert.doesNotMatch(await visitorProfile.text(),/name="csrf"/);
   const viewer=await login(ownerId,false);
   const otherMemberProfile=await realFetch(base+"/perfil/"+memberId,{headers:{Cookie:viewer.cookie}});
   assert.equal(otherMemberProfile.status,200);

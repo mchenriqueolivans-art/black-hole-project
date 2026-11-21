@@ -28,10 +28,15 @@ test.before(async()=>{
 });
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
-test("visitante não abre páginas nem caminhos desconhecidos; retorno interno é preservado",async()=>{
-  for(const url of ["/","/jogo/valorant","/guildas?game=valorant","/guilda/1","/perfil/2222222222222222222",
-    "/torneio/1","/torneio/1/pontuacao","/torneio/1/resultado-final","/loja","/resgatar",
-    "/pagamento/sucesso","/caminho-inexistente?aba=times"]){
+test("visitante lê a vitrine; conta e caminhos desconhecidos pedem login com retorno preservado",async()=>{
+  for(const url of ["/","/jogos","/jogo/valorant","/guildas?game=valorant","/loja"]){
+    const response=await get(url);
+    assert.equal(response.status,200,url+" é vitrine aberta");
+    const html=await response.text();
+    assert.doesNotMatch(html,/name="csrf"|action="\/sair"/,url+" não entrega ação nem menu de conta");
+  }
+  for(const url of ["/minha-conta","/inscricao/1","/torneio/1/pontuacao","/torneio/1/resultado-final","/resgatar",
+    "/pagamento/sucesso","/api-interna","/caminho-inexistente?aba=times"]){
     const response=await get(url);
     assert.equal(response.status,302,url);
     assert.equal(response.headers.get("location"),"/entrar?next="+encodeURIComponent(url),url);
@@ -44,20 +49,18 @@ test("visitante não abre páginas nem caminhos desconhecidos; retorno interno �
   assert.equal((await get("/recuperar-conta")).headers.get("location"),"/entrar","rotas de sessão não viram retorno circular");
 });
 
-test("HEAD também exige sessão; destino malformado não vira retorno externo",async()=>{
-  for(const url of ["/","/guildas?game=valorant","/admin"]){
+test("HEAD em área de conta exige sessão; destino malformado não vira retorno externo",async()=>{
+  for(const url of ["/minha-conta","/inscricao/1","/admin"]){
     const response=await get(url,null,"HEAD");
     assert.equal(response.status,302,url);
     const location=new URL(response.headers.get("location"),base);
     assert.equal(location.origin,base);
     assert.equal(location.searchParams.get("next"),url);
   }
+  // Caminho malformado normaliza para a home do próprio site: nada de redirecionar para fora.
   const response=await get("/..//evil.example");
-  assert.equal(response.status,302);
-  const target=new URL(response.headers.get("location"),base);
-  assert.equal(target.origin,base);
-  assert.equal(target.pathname,"/entrar");
-  assert.equal(target.searchParams.get("next"),"/","a normalização continua apontando para o próprio site");
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get("location"),null);
 });
 
 test("APIs de leitura antigas e novas exigem sessão e respondem JSON 401",async()=>{
@@ -84,13 +87,13 @@ test("escrita sem sessão não executa nem é repetida após entrar",async()=>{
   assert.equal(store.row("SELECT COUNT(*) n FROM player_profiles").n,0);
 });
 
-test("sessão válida abre conteúdo, mas não concede organização; sessão vencida volta ao portão",async()=>{
+test("sessão válida abre a conta, mas não concede organização; sessão vencida volta ao login",async()=>{
   assert.equal((await get("/",member)).status,200);
   assert.equal((await get("/api/games",member)).status,200);
   assert.equal((await get("/admin",member)).status,403);
-  assert.equal((await get("/",{token:"f".repeat(64)})).status,302);
+  assert.equal((await get("/minha-conta",{token:"f".repeat(64)})).status,302);
   store.run("UPDATE account_sessions SET expires_at=? WHERE discord_id=?",Date.now()-1000,"2222222222222222222");
-  assert.equal((await get("/",member)).headers.get("location"),"/entrar?next=%2F");
+  assert.equal((await get("/minha-conta",member)).headers.get("location"),"/entrar?next=%2Fminha-conta");
 });
 
 test("tela, aliases, OAuth e assets continuam acessíveis antes da sessão",async()=>{

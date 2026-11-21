@@ -121,7 +121,7 @@ function shopPage(session,{affiliateSent=false}={}){
       <img class="bh-shop-dialog-logo" src="${logo}" alt="Logo do P3ninha" width="640" height="640">
       <h2 id="shop-afiliado-title">Seja afiliado do P3ninha</h2>
       <p class="bh-shop-dialog-lead">Divulga o app e quer ganhar com isso? Deixe os seus contatos: a equipe recebe o pedido e fala com você.</p>
-      <form class="bh-shop-form" method="post" action="/loja/afiliado" data-affiliate-form>
+      ${session?`<form class="bh-shop-form" method="post" action="/loja/afiliado" data-affiliate-form>
         <input type="hidden" name="csrf" value="${h(session.csrf)}">
         ${field("name","Nome",'minlength="2" maxlength="60" autocomplete="name"')}
         ${field("social","Rede social principal",'minlength="3" maxlength="100" placeholder="@seuperfil ou link"')}
@@ -130,7 +130,7 @@ function shopPage(session,{affiliateSent=false}={}){
         <label class="bh-shop-check"><input type="checkbox" name="consent" value="1" required><span>Concordo em enviar estes dados para a equipe da BLACK HOLE e do P3ninha entrar em contato.</span></label>
         <p class="bh-shop-form-msg" data-affiliate-msg role="alert" hidden></p>
         <button class="bh-shop-btn bh-shop-btn--main" type="submit">Enviar pedido</button>
-      </form>
+      </form>`:`<p class="bh-shop-dialog-lead">Entre com a sua conta do Discord para enviar o pedido.</p><a class="bh-shop-btn bh-shop-btn--main" href="/entrar?next=%2Floja">Entrar com Discord</a>`}
       <div class="bh-shop-sent" data-affiliate-done hidden role="status">
         <svg class="bh-shop-sent-seal" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50"></circle><path d="M38 62 L54 78 L84 44"></path></svg>
         <strong>Pedido enviado</strong>

@@ -152,8 +152,8 @@ test("página montada por page() tem só um h1, idioma, viewport e carrega token
 test("menu da interface nova acompanha visitante, membro e organização",()=>{
   const header=viewer=>requestContext.run(viewer,()=>c.header());
   const visitor=header({session:null});
-  assert.doesNotMatch(visitor,/\/sair|href="\/admin"/);
-  assert.match(visitor,/href="\/minha-conta"/);
+  assert.doesNotMatch(visitor,/\/sair|href="\/admin"|href="\/minha-conta"/);
+  assert.match(visitor,/href="\/entrar"/,"visitante vê Entrar");
   const member=header({session:{isAdmin:false,csrf:"a".repeat(64)}});
   assert.match(member,/action="\/sair"/,"sair é um formulário POST, não um link");
   assert.doesNotMatch(member,/href="\/admin"/);

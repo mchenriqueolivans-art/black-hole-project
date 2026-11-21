@@ -53,17 +53,23 @@ function tooMany(res,limit,isApi,isGuildAjax=false){
 }
 
 /*
- * Portal fechado por solicitação do dono: só login/OAuth e assets ficam
- * disponíveis antes da sessão. Saúde e webhook técnico são tratados antes
+ * Site aberto para conhecer (decisão do dono, 2026-11-20): o visitante LÊ as
+ * páginas de vitrine listadas em visitorCanRead. Todo o resto — qualquer
+ * escrita, a API, minha conta, inscrição, o campeonato por dentro e o painel —
+ * continua exigindo sessão. Saúde e webhook técnico são tratados antes
  * deste portão; a ponte Cloudflare usa outro servidor e autenticação Bearer.
  * Depois da sessão, cada grupo mantém seus controles de papel, CSRF e dados
  * homologados. Uma escrita recusada nunca vira ação para repetir após login.
  */
+// Páginas que o visitante pode ler sem conta. Só leitura (GET/HEAD); nada aqui muda estado.
+const VISITOR_PAGES=new Set(["/","/jogos","/loja","/guildas"]);
+const VISITOR_PATTERNS=[/^\/jogo\/[a-z0-9-]{1,40}$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png))?$/,/^\/torneio\/\d{1,15}$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/];
+const visitorCanRead=path=>VISITOR_PAGES.has(path)||VISITOR_PATTERNS.some(pattern=>pattern.test(path));
 async function route(req,res,u,current) {
   const method=req.method;
   const isApi=u.pathname.startsWith("/api/");
   const isGuildAjax=u.pathname.startsWith("/guildas/")&&String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
-  if(!current&&!((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))){
+  if(!current&&!(((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))||(method==="GET"&&visitorCanRead(u.pathname)))){
     if(isGuildAjax)return json(res,401,{ok:false,error:"Sua sessão expirou. Entre com Discord novamente."});
     if(isApi)return json(res,401,{error:"authentication_required",message:"Entre com Discord para continuar."});
     const admin=u.pathname==="/admin"||u.pathname.startsWith("/admin/");

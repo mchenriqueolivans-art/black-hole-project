@@ -20,7 +20,8 @@ test("server gate returns JSON when a guild AJAX session expires",async()=>{
     const response=await fetch(base+url,{method,headers:{"X-Requested-With":"fetch"},redirect:"manual"});
     assert.equal(response.status,401);assert.equal((await response.json()).ok,false);
   }
-  const normal=await fetch(base+"/guildas",{redirect:"manual"});assert.equal(normal.status,302);assert.match(normal.headers.get("location"),/^\/entrar\?next=/);
+  const open=await fetch(base+"/guildas",{redirect:"manual"});assert.equal(open.status,200,"a lista de guildas é vitrine aberta");
+  const normal=await fetch(base+"/minha-conta",{redirect:"manual"});assert.equal(normal.status,302);assert.match(normal.headers.get("location"),/^\/entrar\?next=/);
 });
 test("server write limiter preserves the guild AJAX error contract",async()=>{
   const options={method:"POST",headers:{"X-Requested-With":"fetch",cookie:"winnerscup_session="+session.token},body:new URLSearchParams({csrf:session.csrf,invite:"invalid"}),redirect:"manual"};

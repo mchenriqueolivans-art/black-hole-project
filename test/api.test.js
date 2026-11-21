@@ -77,12 +77,17 @@ test("visitante recebe JSON 401 nas APIs de leitura, conta e escrita",async()=>{
   assert.equal(profiles.profile(ana,"valorant"),null);
 });
 
-test("visitante é levado ao login antes das páginas e não executa ações",async()=>{
+test("visitante lê a vitrine, mas é levado ao login nas áreas de conta e não executa ações",async()=>{
   assert.equal((await get("/torneio/"+draftId,sAna)).status,404,"rascunho continua indisponível a membro");
   assert.equal((await get("/guilda/99999",sAna)).status,404);
-  for(const [url,login] of [["/","/entrar"],["/jogo/valorant","/entrar"],["/torneio/"+openId,"/entrar"],
-    ["/torneio/"+openId+"/pontuacao","/entrar"],["/guilda/"+guildId,"/entrar"],["/perfil/"+ana,"/entrar"],
-    ["/minha-conta","/entrar"],["/guildas?game=valorant","/entrar"],["/inscricao/"+openId,"/entrar"],
+  for(const url of ["/","/jogo/valorant","/torneio/"+openId,"/guilda/"+guildId,"/perfil/"+ana,"/guildas?game=valorant","/loja"]){
+    const r=await get(url);
+    assert.equal(r.status,200,url+" é vitrine aberta");
+    assert.doesNotMatch(await r.text(),/name="csrf"/,url+" não entrega formulário de ação ao visitante");
+  }
+  assert.equal((await get("/torneio/"+draftId)).status,404,"rascunho não aparece para visitante");
+  for(const [url,login] of [["/torneio/"+openId+"/pontuacao","/entrar"],
+    ["/minha-conta","/entrar"],["/inscricao/"+openId,"/entrar"],
     ["/admin","/admin/login"],["/admin/torneio/"+openId,"/admin/login"],["/admin/export-financeiro/"+openId,"/admin/login"]]){
     const r=await get(url);
     assert.equal(r.status,302,url);
@@ -99,11 +104,11 @@ test("visitante é levado ao login antes das páginas e não executa ações",as
   assert.equal(store.row("SELECT COUNT(*) n FROM esports_guilds WHERE tag='INV'").n,0);
 });
 
-test("visitante não recebe menu; membro e organização mantêm navegação apropriada",async()=>{
+test("visitante recebe menu com Entrar; membro e organização mantêm navegação apropriada",async()=>{
   const header=async who=>/<header class="bh-header">[\s\S]*?<\/header>/.exec(await (await get("/",who)).text())[0];
-  const visitor=await get("/");
-  assert.equal(visitor.status,302);
-  assert.equal(await visitor.text(),"","o portão não entrega navegação do site");
+  const visitor=await header();
+  assert.match(visitor,/href="\/entrar"/,"visitante vê o botão Entrar");
+  assert.doesNotMatch(visitor,/\/sair|href="\/admin"|href="\/minha-conta"/,"visitante não vê sair, painel nem minha conta");
   const member=await header(sAna);
   assert.match(member,/action="\/sair"/,"membro sai por formulário POST");
   assert.doesNotMatch(member,/href="\/admin"/,"membro comum não vê link do painel");

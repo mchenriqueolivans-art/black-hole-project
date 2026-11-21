@@ -83,7 +83,7 @@ test("logo upload requires CSRF and owner, replaces the old file, and serves exa
   const first=await request("/guildas/logo",{user:2,body:form(2)});assert.equal(first.status,200);const logo=(await first.json()).logo;
   assert.match(logo,/^\/uploads\/guildas\/\d+-[a-f0-9]{32}\.png$/);
   const image=await request(logo);assert.equal(image.status,200);assert.equal(image.headers.get("content-type"),"image/png");assert.equal(image.headers.get("x-content-type-options"),"nosniff");assert.deepEqual(Buffer.from(await image.arrayBuffer()),png);
-  const anonymous=await request(logo,{user:null});assert.equal(anonymous.status,401);
+  const anonymous=await request(logo,{user:null});assert.equal(anonymous.status,200,"logo aparece na vitrine aberta");
   const second=await request("/guildas/logo",{user:2,body:form(2)});assert.equal(second.status,200);const replacement=(await second.json()).logo;assert.notEqual(replacement,logo);
   assert.equal((await request(logo)).status,404);
   const edit=await request("/guildas/editar",{user:2,fields:{id:String(created.guild.id),name:"Logo Team editada",tag:"LOG",game:"valorant",description:""}});assert.equal(edit.status,200);assert.equal(community.guild(created.guild.id).logo_url,replacement);

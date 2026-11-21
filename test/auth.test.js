@@ -109,12 +109,12 @@ test("aliases mostram a tela e preservam next no botão sem iniciar OAuth",async
 });
 
 test("quem abre uma área de conta sem sessão entra pelo Discord e volta para a mesma página",async()=>{
-  const first=await get("/guildas?game=valorant");
+  const first=await get("/minha-conta?aba=perfil");
   assert.equal(first.status,302);
   const loginUrl=first.headers.get("location");
-  assert.equal(loginUrl,"/entrar?next="+encodeURIComponent("/guildas?game=valorant"));
+  assert.equal(loginUrl,"/entrar?next="+encodeURIComponent("/minha-conta?aba=perfil"));
   const session=await signIn(loginUrl);
-  assert.equal(session.landed,"/guildas?game=valorant");
+  assert.equal(session.landed,"/minha-conta?aba=perfil");
   assert.equal((await get(session.landed,session.cookie)).status,200);
   assert.equal((await signIn("/entrar")).landed,"/","sem origem, cai na home como antes");
 });
@@ -251,8 +251,8 @@ test("sessão expirada ou inventada é tratada como visitante",async()=>{
   assert.equal(account.headers.get("location"),"/entrar?next=%2Fminha-conta");
   assert.equal((await get("/api/me","winnerscup_session="+"f".repeat(64))).status,401);
   const home=await get("/",session.cookie);
-  assert.equal(home.status,302,"sessão expirada também não abre a home");
-  assert.equal(home.headers.get("location"),"/entrar?next=%2F");
+  assert.equal(home.status,200,"sessão expirada vê a home como visitante");
+  assert.doesNotMatch(await home.text(),/action="\/sair"/,"sem menu de quem está logado");
 });
 
 test("quem já está logado e abre /entrar vai direto ao destino interno",async()=>{

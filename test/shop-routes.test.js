@@ -39,8 +39,10 @@ test.before(async()=>{
 });
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
-test("loja e resgate exigem conta; admin da loja é só da organização",async()=>{
-  assert.equal((await get("/loja")).status,302);
+test("loja é vitrine aberta; resgate antigo e admin da loja seguem protegidos",async()=>{
+  const vitrine=await get("/loja");
+  assert.equal(vitrine.status,200);
+  assert.doesNotMatch(await vitrine.text(),/name="csrf"/,"visitante não recebe formulário");
   assert.equal((await get("/resgatar")).status,302);
   assert.equal((await get("/loja",sAna)).status,200);
   const antigo=await get("/resgatar",sAna);

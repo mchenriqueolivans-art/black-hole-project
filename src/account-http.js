@@ -150,7 +150,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const path=u.pathname;
     const method=req.method;
     if(path.startsWith("/uploads/guildas/")){
-      if(!getSession(req)){errorPage(res,401,"Entre com Discord para ver a imagem.");return true;}
+      // Logo de guilda aparece nas páginas abertas ao visitante.
       if(guildUploads.serveGuildLogo(req,res,path))return true;
       errorPage(res,404,"Imagem inexistente.");return true;
     }
@@ -231,6 +231,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         "/inscricao/confirmar","/inscricao/cancelar","/resgatar","/loja/comprar","/loja/afiliado"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
+    // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
+    if(!session&&method==="GET"&&path==="/guildas") {send(res,200,newGuilds.guildDirectory(null,u.searchParams.get("game")||""));return true;}
+    if(!session&&method==="GET"&&path==="/loja") {send(res,200,newShop.shopPage(null,{}));return true;}
     // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
     // Discord e volta para a mesma página. Um POST sem sessão não é repetido depois.
     if(!session){if(isGuildPost&&wantsJson(req))guildJson(res,401,{ok:false,error:"Entre com Discord para continuar."});
