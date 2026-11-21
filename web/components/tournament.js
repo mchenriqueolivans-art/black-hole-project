@@ -39,7 +39,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
   const teams=store.registrations(t.id,true);
   const official=store.officialState(t.id).published;
   const free=Number(t.fee_cents)===0;
-  const upcomingOpen=t.status==="open"&&Date.parse(t.starts_at)>Date.now();
+  const upcomingOpen=t.status==="open"; // aberto até a organização fechar (dono, 2026-11-20)
   const canEnroll=free&&upcomingOpen;
   const paidOpen=!free&&upcomingOpen;
   // Botão de pagar "inteligente": só vira CTA de pagamento quando o Mercado Pago

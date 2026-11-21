@@ -17,10 +17,11 @@ function findEvent(tournamentId) {
   if(!event||event.guild_id!==config.guildId||event.status==="draft"||event.status==="cancelled") throw new Error("Campeonato não disponível.");
   return event;
 }
-// Checagens de vaga comuns a gratuito e pago (status aberto, ainda não começou, há vaga).
+// Checagens de vaga comuns a gratuito e pago (status aberto e há vaga).
 function openForEntry(event) {
   if(event.status!=="open") return {allowed:false,reason:"As inscrições para este campeonato não estão abertas."};
-  if(Date.parse(event.starts_at)<=Date.now()) return {allowed:false,reason:"As inscrições fecharam no horário de início: este campeonato já começou em "+fmtDayTime(event.starts_at)+"."};
+  // Decisão do dono (2026-11-20): a inscrição fica aberta até a organização fechar no painel,
+  // mesmo depois do horário de início. Não há fechamento automático pela data.
   const count=store.counts(event.id);
   if(count.confirmed+count.pending>=event.capacity) return {allowed:false,reason:"Todas as vagas estão ocupadas."};
   return {allowed:true,reason:""};

@@ -87,7 +87,7 @@ function hero(game,{market,guildActions=""}){
 const trophyArt=()=>`<div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div>`;
 function tournamentPanel(game,tournaments){
   // Sem campeonato com inscrição aberta e com uma final homologada: mostra o fim do campeonato.
-  const stillOpen=tournaments.some(t=>t.status==="open"&&Date.parse(t.starts_at)>Date.now());
+  const stillOpen=tournaments.some(t=>t.status==="open");
   const ended=stillOpen?null:tournaments.filter(t=>store.officialState(t.id).published).sort((a,b)=>String(b.starts_at).localeCompare(String(a.starts_at)))[0];
   if(ended){
     const archive=store.archiveFor(ended.id);
@@ -114,8 +114,8 @@ function tournamentPanel(game,tournaments){
       <div class="bh-row">${c.button({label:"Montar minha guilda",href:"#guildas"})}</div>
     </div>`;
   }
-  // Depois do horário de início a inscrição fecha, mesmo com o campeonato marcado como aberto.
-  const accepting=featured.status==="open"&&Date.parse(featured.starts_at)>Date.now();
+  // A inscrição vale enquanto a organização mantiver o campeonato aberto (não fecha sozinha pela data).
+  const accepting=featured.status==="open";
   const counts=store.counts(featured.id);
   const taken=Number(counts.confirmed||0)+Number(counts.pending||0);
   const capacity=Math.max(1,Number(featured.capacity)||1);
