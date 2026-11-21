@@ -250,14 +250,13 @@
     // 4. manifesto
     if(fill&&words.length){
       var fr=fill.getBoundingClientRect();
-      // Janela deslizante: nada aparece no começo; as palavras acendem na frente e
-      // apagam atrás, até o trecho inteiro sumir quando o parágrafo sai da tela.
-      var fp=clamp((vh*.86-fr.top)/(fr.height+vh*.62));
-      var span=Math.max(8,Math.round(words.length*.42));
-      var head=Math.round(fp*(words.length+span));
+      // Começa vazio; as palavras acendem conforme a pessoa rola e, depois de acesas,
+      // não apagam mais (pedido do dono, 2026-11-20) — nem voltando a página.
+      var fp=clamp((vh*.86-fr.top)/(fr.height+vh*.3));
+      var head=Math.max(wordsOn,Math.round(fp*words.length));
       if(head!==wordsOn){
         wordsOn=head;
-        for(var i=0;i<words.length;i++)words[i].classList.toggle("on",i<head&&i>=head-span);
+        for(var i=0;i<words.length;i++)words[i].classList.toggle("on",i<head);
       }
     }
 

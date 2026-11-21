@@ -73,7 +73,7 @@
 .bh-home-manifesto{padding-block:var(--bh-space-10)}
 .bh-home .bh-home-fill{margin:0;max-width:26ch;font-stretch:var(--bh-display-stretch);font-weight:650;
   font-size:clamp(1.5rem,1rem + 2vw,2.5rem);line-height:1.22;letter-spacing:-.02em;color:var(--bh-white)}
-/* Palavra apagada não aparece: o texto surge ao rolar e some atrás (pedido do dono, 2026-11-20). */
+/* Palavra apagada não aparece: o texto surge ao rolar e fica (pedido do dono, 2026-11-20). */
 .bh-home-fill .w{opacity:0;transition:opacity .45s ease}
 .bh-home-fill .w.on{opacity:1}
 
