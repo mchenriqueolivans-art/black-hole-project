@@ -493,3 +493,7 @@
 .bh-sc .bh-ar-step[data-place="1"] h3{font-size:var(--bh-text-md,1.05rem);margin-top:.25rem}
 .bh-ar-step[data-place="1"] b{font-size:clamp(1.4rem,1.1rem + 1vw,1.9rem)}
 .bh-tn-champ-note{margin:0;font-size:var(--bh-text-xs);color:var(--sc-mute);max-width:30rem}
+/* Troféu sempre em prata e preto (pedido do dono, 2026-11-20). */
+.bh-tn-trophy img{filter:grayscale(1) brightness(1.2) contrast(1.05) drop-shadow(0 18px 24px rgba(0,0,0,.7)) drop-shadow(0 0 20px rgba(255,255,255,.35))}
+.bh-tn-trophy .bh-tn-trophy-rays{background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.4) 0 4deg,transparent 4deg 20deg)}
+.bh-tn-trophy .bh-tn-trophy-glow{background:radial-gradient(closest-side,rgba(255,255,255,.38),transparent 70%)}

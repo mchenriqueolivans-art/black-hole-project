@@ -57,9 +57,7 @@ function hashCode(code){
   return crypto.createHash("sha256").update(canonical(code)).digest("hex");
 }
 const validShape=code=>/^[A-Z0-9]{12}$/.test(canonical(code));
-// Hash do código de TESTE 0000-0000-0000 (o alfabeto real não usa "0", então
-// nunca colide com um código legítimo). De uso infinito enquanto a env
-// SEED_TEST_OPT_CODE=1 — ver reativação em redeemCode.
+// O código de teste 0000-0000-0000 foi aposentado (2026-11-20): não existe mais código curinga.
 const ZERO_TEST_HASH=hashCode("000000000000");
 
 // ---- produtos --------------------------------------------------------------
@@ -170,6 +168,7 @@ function redeemCode(plainCode,discordId){
   if(!validShape(plainCode)) throw new Error("Código inválido. Confira o formato VOID-XXXX-XXXX-XXXX.");
   if(!community.account(discordId)) throw new Error("Entre com Discord para resgatar.");
   const hash=hashCode(plainCode);
+  if(hash===ZERO_TEST_HASH) throw new Error("Código inválido ou inexistente.");
   return store.tx(()=>{
     const code=store.row("SELECT lc.*,p.name product_name,p.slug product_slug FROM license_codes lc JOIN products p ON p.id=lc.product_id WHERE lc.code_hash=?",hash);
     if(!code) throw new Error("Código inválido ou inexistente.");
@@ -177,11 +176,6 @@ function redeemCode(plainCode,discordId){
     if(code.status==="used") throw new Error("Este código já foi resgatado.");
     store.run("UPDATE license_codes SET status='used',redeemed_at=CURRENT_TIMESTAMP,redeemed_by=? WHERE id=? AND status='active'",String(discordId),code.id);
     store.audit("license.redeemed",code.order_id,String(discordId),code.product_slug);
-    // TESTE (fase de criação): o 0000-0000-0000 fica de USO INFINITO enquanto
-    // SEED_TEST_OPT_CODE=1, para demonstrar a animação várias vezes. Não afeta
-    // nenhum código real (hash exclusivo do codigo de teste).
-    if(process.env.SEED_TEST_OPT_CODE==="1" && hash===ZERO_TEST_HASH)
-      store.run("UPDATE license_codes SET status='active',redeemed_at=NULL,redeemed_by=NULL WHERE id=?",code.id);
     return {product:{name:code.product_name,slug:code.product_slug},order_id:code.order_id};
   });
 }
