@@ -67,16 +67,13 @@ test("resgate de código não existe mais no site: API e formulário recusam",as
   assert.equal(viaForm.status,404);
 });
 
-test("painel: criar produto e revogar código funcionam pelo visual novo",async()=>{
+test("painel: criar produto funciona; aba e rota de códigos não existem mais",async()=>{
   const create=await form("/admin/produto",sOrg,{name:"Otimizador Lite",slug:"otimizador-lite",price:"9.90",description:"Básico"});
   assert.equal(create.status,302);
   assert.ok(lic.product("otimizador-lite"),"produto criado");
-  // Revogar um código emitido.
-  const o=lic.createOrder(ana,"otimizador-pro");
-  lic.confirmOrderPayment(o.id,"mp-rev");
-  const revoke=await form("/admin/codigo/revogar",sOrg,{id:String(o.id)});
-  assert.equal(revoke.status,302);
-  assert.equal(lic.codeStatusByOrder(o.id).status,"revoked");
+  assert.equal((await form("/admin/codigo/revogar",sOrg,{id:"1"})).status,404);
+  const painel=await (await get("/admin/loja?aba=codigos",sOrg)).text();
+  assert.doesNotMatch(painel,/Códigos emitidos|aba=codigos/);
   // Membro não cria produto.
   assert.equal((await form("/admin/produto",sAna,{name:"X",slug:"x",price:"1"})).status,403);
 });

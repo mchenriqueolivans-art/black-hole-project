@@ -25,7 +25,7 @@ const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
-  "/admin/produto","/admin/produto/ativar","/admin/codigo/revogar","/admin/verificado"]);
+  "/admin/produto","/admin/produto/ativar","/admin/verificado"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -70,13 +70,6 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       if(!Number.isSafeInteger(pid)||pid<1) return errorPage(res,400,"Produto inválido.");
       licensing.setProductActive(pid,form.get("active")==="1");
       return redirect(res,"/admin/loja");
-    }
-    if(u.pathname==="/admin/codigo/revogar"){
-      const oid=Number(form.get("id"));
-      if(!Number.isSafeInteger(oid)||oid<1) return errorPage(res,400,"Pedido inválido.");
-      licensing.revokeForOrder(oid,"admin");
-      store.audit("license.revoked.admin",oid,sess.userId,"painel");
-      return redirect(res,"/admin/loja?aba=codigos");
     }
     // Selo de verificado: só chega aqui quem tem sessão de administrador.
     if(u.pathname==="/admin/verificado"){

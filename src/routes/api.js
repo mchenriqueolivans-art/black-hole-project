@@ -111,15 +111,6 @@ function createApiRoutes({json,readBody,getSession,limiter}){
     if(!profiles.removeProfile(ctx.session.userId,v.gameId(ctx.params[0])))throw notFound("Perfil");
     return {removed:true};
   }
-  // Resgate do Otimizador por código (Fase 10). Validação real em licensing.js.
-  function redeemCode(ctx){
-    try{
-      const result=licensing.redeemCode(String(ctx.body.code||""),ctx.session.userId);
-      return {ok:true,product:result.product};
-    }catch(error){
-      throw new HttpError(400,"redeem_failed",String(error.message).slice(0,200));
-    }
-  }
 
   const ROUTES=[
     {method:"GET",pattern:/^\/api\/games$/,access:"member",run:listGames},

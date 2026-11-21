@@ -83,11 +83,7 @@ const commands=[
       .addIntegerOption(o=>o.setName("id").setDescription("Número da guilda").setRequired(true).setMinValue(1)))
     .addSubcommand(s=>s.setName("listar").setDescription("Listar guildas de um jogo")
       .addStringOption(o=>o.setName("jogo").setDescription("Jogo").setRequired(true)
-        .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"},{name:"GTA 6",value:"gta-vi"}))),
-  new SlashCommandBuilder().setName("codigo").setDescription("Otimizador: resgatar ou consultar códigos")
-    .addSubcommand(s=>s.setName("resgatar").setDescription("Resgatar um código do Otimizador")
-      .addStringOption(o=>o.setName("codigo").setDescription("VOID-XXXX-XXXX-XXXX").setRequired(true).setMaxLength(32)))
-    .addSubcommand(s=>s.setName("status").setDescription("Ver seus pedidos e códigos"))
+        .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"},{name:"GTA 6",value:"gta-vi"})))
 ].map(c=>c.toJSON());
 
 // Embrulha o resultado puro de messages.js num EmbedBuilder (o dono reestiliza em messages.js).
@@ -154,9 +150,9 @@ async function notifyPayment(result) {
     const o=result.order;
     if(result.kind==="code-issued"&&result.code) {
       try { await (await client.users.fetch(o.discord_id)).send({
-        content:`✅ Pagamento aprovado! Seu código do **Otimizador**:\n\n**${result.code}**\n\nResgate com /codigo resgatar. Guarde-o: ele aparece só aqui.`}); }
-      catch { /* DM fechada: o código fica na conta do site */ }
-      await logToStaff(`🛒 Otimizador vendido • pedido #${o.id} • código emitido.`);
+        content:`✅ Pagamento aprovado! Seu pedido #${o.id} do **Otimizador** foi confirmado. A organização entra em contato para a entrega.`}); }
+      catch { /* DM fechada: o pedido segue confirmado no painel */ }
+      await logToStaff(`🛒 Otimizador vendido • pedido #${o.id} • pagamento confirmado.`);
     } else if(result.kind==="revoked") {
       await logToStaff(`⚠️ Otimizador: pedido #${o.id} estornado, código revogado.`);
     } else if(result.kind==="review") {
@@ -205,19 +201,6 @@ async function handleCommand(i) {
     const data=sub==="info"?messages.guildInfo(num(i,"id"),{publicBaseUrl:config.publicBaseUrl})
       :messages.guildList(arg(i,"jogo"),{publicBaseUrl:config.publicBaseUrl});
     return i.reply({...ephemeral,embeds:[embedFrom(data)]});
-  }
-  if(i.commandName==="codigo") {
-    const sub=i.options.getSubcommand();
-    if(sub==="resgatar") {
-      // A validação (formato, uso único, revogação) está em licensing.redeemCode;
-      // erros viram resposta efêmera pelo tratador global.
-      const r=licensing.redeemCode(arg(i,"codigo"),i.user.id);
-      return i.reply({...ephemeral,content:`✅ Código válido! **${messages.safe(r.product.name)}** liberado para a sua conta.`});
-    }
-    const orders=licensing.myOrders(i.user.id).filter(o=>o.code_status);
-    return i.reply({...ephemeral,content:orders.length
-      ?orders.map(o=>`#${o.id} • ${messages.safe(o.product_name)} • ${({active:"código ativo",used:"resgatado",revoked:"revogado"})[o.code_status]||o.code_status}`).join("\n")
-      :"Você ainda não tem códigos do Otimizador. Veja a loja no site."});
   }
   if(i.commandName!=="campeonato") return;
   const sub=i.options.getSubcommand();

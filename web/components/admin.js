@@ -330,8 +330,8 @@ function adminTournament(t,session,wantedTab=""){
     actions:statusOf(t),tabs,content});
 }
 
-const SHOP_TABS=[["produtos","Produtos"],["novo","Novo produto"],["codigos","Códigos"]];
-/** /admin/loja — produtos, criação e códigos emitidos, cada um na sua aba. */
+const SHOP_TABS=[["produtos","Produtos"],["novo","Novo produto"]];
+/** /admin/loja — produtos e criação, cada um na sua aba. */
 function adminShop(session,wantedTab=""){
   const tab=pickTab(SHOP_TABS,wantedTab);
   const licensing=require("../../src/licensing");
@@ -355,15 +355,7 @@ function adminShop(session,wantedTab=""){
       ${field("Descrição",'<input class="bh-input" name="description" maxlength="300">')}
       <div class="bh-adm-form-actions">${c.button({label:"Criar produto",type:"submit"})}${c.button({label:"Cancelar",variant:"ghost",href:"/admin/loja"})}</div></form>`);
   }
-  if(tab==="codigos"){
-    const codeRows=licensing.issuedCodes({limit:100}).map(x=>`<tr><td>#${x.id}</td><td>${h(x.product_name)}</td><td>${h(x.buyer||x.discord_id)}</td>
-      <td>${h({active:"ativo",used:"resgatado",revoked:"revogado"}[x.status]||x.status)}</td>
-      <td>${h(x.redeemed_at||"—")}</td>
-      <td>${x.status!=="revoked"?`<form method="post" action="/admin/codigo/revogar">${csrf(session)}<input type="hidden" name="id" value="${x.order_id}">${c.button({label:"Revogar",variant:"danger",type:"submit"})}</form>`:"—"}</td></tr>`).join("");
-    content=panel("Códigos emitidos",table("Códigos",'<th>#</th><th>Produto</th><th>Comprador</th><th>Situação</th><th>Resgatado em</th><th>Ação</th>',codeRows,"Nenhum código emitido ainda.",6),
-      {hint:"O texto do código nunca é guardado — só o hash. Aqui ficam situação e comprador.",flush:true});
-  }
-  return shell(session,"shop",{title:"Loja",pageTitle:"Loja · Painel",lead:"Códigos são gerados só na confirmação do pagamento. O painel não gera código manualmente.",
+  return shell(session,"shop",{title:"Loja",pageTitle:"Loja · Painel",lead:"Produtos da vitrine: crie, ative ou desative.",
     tabs:tabsNav("/admin/loja",SHOP_TABS,tab,"Seções da loja"),content});
 }
 
