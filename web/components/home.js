@@ -121,16 +121,12 @@ function home({preview=false}={}){
     <div class="bh-home-faq-list">${FAQ.map(([q,a])=>`<details class="bh-home-faq-item"><summary>${h(q)}</summary><p>${h(a)}</p></details>`).join("")}</div>
   </div></section>`;
 
-  const finale=`<section class="bh-home-finale" data-scene="finale"><div class="bh-wrap">
-    <h2 data-chars>Sua guilda está te esperando.</h2>
-    <p class="bh-home-lead">Entre em uma equipe ou crie a sua e dispute o próximo campeonato.</p>
-    <div class="bh-row">${c.button({label:"Escolher meu jogo",size:"lg",href:"/jogos"})}</div>
-  </div></section>`;
+  // A home termina no FAQ: a seção final "Sua guilda está te esperando" e o botão saíram (dono, 2026-11-20).
 
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>':""}
     <div class="bh-home" data-home>
       <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-hole" data-void-hole data-home-hole></div><canvas class="bh-home-dust" data-home-dust></canvas></div>
-      ${hero}${story}${manifesto}${marquee()}${comunidade}${faq}${finale}
+      ${hero}${story}${manifesto}${marquee()}${comunidade}${faq}
     </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["home.css"],scripts:["ui/home-scroll.js"],modules:["motion/void-hole.js"]});
