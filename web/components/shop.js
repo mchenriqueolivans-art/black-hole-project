@@ -47,7 +47,7 @@ function soonCard(ico,title,text){
 function productSoonCard(ico,p){
   const price=p.price_cents>0?` · ${h(money(p.price_cents))}`:"";
   return `<article class="bh-shop-card"><div class="bh-shop-ico ${ico}" aria-hidden="true"></div>
-    <h3>${h(p.name)}</h3><p>${h(p.description||"Entrega por código.")}${price}</p><span class="bh-shop-soon">Em breve</span></article>`;
+    <h3>${h(p.name)}</h3><p>${h(p.description||"Entrega direto na sua conta.")}${price}</p><span class="bh-shop-soon">Em breve</span></article>`;
 }
 
 // Destaque da loja: P3ninha Otimizador. A compra é feita no site do P3ninha (link
@@ -102,7 +102,7 @@ function shopPage(session,{affiliateSent=false}={}){
   const itensCards=itens.length
     ? itens.map(p=>productSoonCard("ico-box",p)).join("")
     : soonCard("ico-skin","Skins e cosméticos","Visuais para os jogos dos nossos campeonatos.")
-      +soonCard("ico-pass","Passes de batalha","Passe da temporada entregue por código.")
+      +soonCard("ico-pass","Passes de batalha","Passe da temporada direto na sua conta.")
       +soonCard("ico-box","Pacotes e caixas","Combos de itens com preço fechado.");
   const moedasCards=moedas.length
     ? moedas.map(p=>productSoonCard("ico-coin",p)).join("")
