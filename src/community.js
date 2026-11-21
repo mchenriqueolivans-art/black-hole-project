@@ -146,6 +146,8 @@ function updateFicha(discordId,values={}){
   }
   // Selo de verificado também é do ADM: o formulário do jogador nunca concede nem remove.
   if(current.profile&&current.profile.verified===true) profile.verified=true;
+  // Marca de "dica de boas-vindas já mostrada": também não vem do formulário.
+  if(current.profile&&current.profile.welcomed===true) profile.welcomed=true;
   // Títulos são do ADM: preserva os já concedidos (nunca vêm do formulário do jogador).
   const kept=sanitizeTitles(current.profile&&current.profile.titles);
   if(kept.length) profile.titles=kept;
@@ -198,6 +200,21 @@ function adminSetTitles(discordId,titles){
   return account(discordId);
 }
 /** Concede ou retira o selo de verificado (uso do ADM, pelo painel). */
+/**
+ * Dica de boas-vindas: devolve true UMA única vez, logo depois de a conta ser criada
+ * (até 30 min), e grava que já foi mostrada. Depois disso é sempre false.
+ */
+function claimWelcomeHint(discordId){
+  const current=account(discordId);
+  if(!current)return false;
+  const profile=parseProfile(current.profile_json);
+  if(profile.welcomed===true)return false;
+  const created=Date.parse(String(current.created_at||"").replace(" ","T")+"Z");
+  const fresh=Number.isFinite(created)&&Date.now()-created<30*60*1000;
+  profile.welcomed=true;
+  store.run("UPDATE user_accounts SET profile_json=? WHERE discord_id=?",JSON.stringify(profile),String(discordId));
+  return fresh;
+}
 function adminSetVerified(discordId,on,adminId=""){
   const current=account(discordId);
   if(!current) throw new Error("Conta não encontrada. A pessoa precisa ter entrado no site ao menos uma vez.");
@@ -885,6 +902,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  dropSession,editProfile,updateFicha,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

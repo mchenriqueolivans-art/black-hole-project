@@ -226,13 +226,16 @@ function myAccount(session,{preview=false,careerError=""}={}){
   const competitiveRecords=community.competitiveRecordsFor(session.userId);
 
   const extras=identity.extrasOf(account);
+  // Só na primeira visita depois de criar a conta: a engrenagem pulsa e mostra um balão por ~4 s.
+  const firstVisit=!preview&&community.claimWelcomeHint(session.userId);
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Minha conta — ainda não publicada</div>':""}
   <div class="bh-dash">
     <div class="bh-dash-scene" aria-hidden="true"></div>
     <section class="bh-dash-hero" id="visao-geral">
       <div class="bh-wrap bh-dash-hero-inner">
-        <div class="bh-dash-card">
+        <div class="bh-dash-card${firstVisit?" bh-dash-card--first":""}">
           ${identity.identityCard({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,showCareer:true,showShare:true,showConfig:true})}
+          ${firstVisit?'<p class="bh-visually-hidden" role="status">Dica: use o botão Configurar perfil, a engrenagem, para finalizar o seu perfil.</p>':""}
           <p class="bh-dash-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Sua bio aparece aqui — use a engrenagem para editar.">${account.bio?h(account.bio):"Sua bio aparece aqui — use a engrenagem para editar."}</p>
         </div>
       </div>

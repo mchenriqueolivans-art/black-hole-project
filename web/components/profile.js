@@ -58,25 +58,29 @@ function playerProfile(discordId,{preview=false}={}){
 
   const guild=guilds[0]||null;
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização do perfil — ainda não publicada</div>':""}
-  <div class="bh-pg">
-    <section class="bh-pg-hero bh-pg-hero--scene">
-      <div class="bh-pg-scene" aria-hidden="true"><div class="bh-pg-bh" data-blackhole data-bh-mode="dashboard"></div></div>
-      <div class="bh-pg-scrim" aria-hidden="true"></div>
-      <div class="bh-wrap" data-reveal="fade">
-        ${identity.identityCard({account,avatar,guild})}
-        ${account.bio?`<p class="bh-pg-lead">${h(account.bio)}</p>`:""}
+  <div class="bh-dash bh-dash--public">
+    <div class="bh-dash-scene" aria-hidden="true"></div>
+    <section class="bh-dash-hero">
+      <div class="bh-wrap bh-dash-hero-inner">
+        <div class="bh-dash-card">
+          ${identity.identityCard({account,avatar,guild})}
+          ${account.bio?`<p class="bh-dash-bio">${h(account.bio)}</p>`:""}
+        </div>
       </div>
     </section>
-    <div class="bh-wrap bh-pg-body">
-      <section class="bh-pg-section" id="ficha">${sectionHead("Ficha Profissional")}${fichaGrid(account,extras)}</section>
+    <div class="bh-wrap bh-dash-body">
+      <section class="bh-dash-sec" id="ficha" aria-labelledby="ficha-title">
+        <div class="bh-dash-sec-head"><h2 id="ficha-title">Ficha Profissional</h2></div>
+        ${fichaGrid(account,extras)}
+      </section>
       ${competitiveBlock({gameProfiles,extras,records:competitiveRecords})}
-      <section class="bh-pg-section bh-player-history" id="historico" aria-labelledby="historico-title">
-        <div class="bh-pg-section-head"><h2 id="historico-title">Histórico de campeonatos</h2></div>${historico}
+      <section class="bh-dash-sec bh-player-history" id="historico" aria-labelledby="historico-title">
+        <div class="bh-dash-sec-head"><h2 id="historico-title">Histórico de campeonatos</h2></div>${historico}
       </section>
     </div>
   </div>
   ${identity.socialsModal(extras)}`;
   return c.page({title:account.display_name,description:`Perfil de ${account.display_name} na BLACK HOLE.`,body,
-    styles:["pages.css","identity.css","player.css"],modules:["motion/blackhole.js"],scripts:["ui/identity.js","ui/player.js"]});
+    styles:["pages.css","account.css","identity.css","player.css"],scripts:["ui/identity.js","ui/player.js"]});
 }
 module.exports={playerProfile};

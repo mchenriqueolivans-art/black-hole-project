@@ -116,26 +116,26 @@ test("quem abre uma área de conta sem sessão entra pelo Discord e volta para a
   const session=await signIn(loginUrl);
   assert.equal(session.landed,"/minha-conta?aba=perfil");
   assert.equal((await get(session.landed,session.cookie)).status,200);
-  assert.equal((await signIn("/entrar")).landed,"/","sem origem, cai na home como antes");
+  assert.equal((await signIn("/entrar")).landed,"/minha-conta","sem origem, cai no próprio perfil");
 });
 
 test("login nunca redireciona para fora do site",async()=>{
   for(const evil of ["https://evil.example/roubo","//evil.example","/\\evil.example","/..//evil.example","javascript:alert(1)"]){
     const session=await signIn("/entrar?next="+encodeURIComponent(evil));
-    assert.equal(session.landed,"/",evil);
+    assert.equal(session.landed,"/minha-conta",evil);
   }
   // Mesmo que o banco seja adulterado depois do início, a leitura revalida o destino.
   identity=playerId;manageServer=false;
   const {state}=await begin("/entrar?next=/minha-conta");
   assert.equal(store.run("UPDATE oauth_login_states SET return_to='https://evil.example'").changes,1);
-  assert.equal((await finish(state)).headers.get("location"),"/");
+  assert.equal((await finish(state)).headers.get("location"),"/minha-conta");
 });
 
 test("retorno ao iniciador OAuth é descartado na tela e no acesso direto",async()=>{
   for(const next of ["/entrar/discord","/entrar/discord?next=/minha-conta"]){
     const query="?next="+encodeURIComponent(next);
-    assert.equal((await signIn("/entrar"+query)).landed,"/",next);
-    assert.equal((await signIn("/entrar/discord"+query)).landed,"/","iniciador direto: "+next);
+    assert.equal((await signIn("/entrar"+query)).landed,"/minha-conta",next);
+    assert.equal((await signIn("/entrar/discord"+query)).landed,"/minha-conta","iniciador direto: "+next);
   }
 });
 
@@ -143,17 +143,17 @@ test("jogador comum nunca é devolvido para dentro do painel; organização volt
   const blocked=await get("/admin/torneio/7");
   assert.equal(blocked.headers.get("location"),"/admin/login?next="+encodeURIComponent("/admin/torneio/7"));
   const player=await signIn(blocked.headers.get("location"));
-  assert.equal(player.landed,"/","sem permissão: vai para a home, não para o painel");
+  assert.equal(player.landed,"/minha-conta","sem permissão: vai para o perfil, não para o painel");
   assert.equal((await get("/admin",player.cookie)).status,403);
-  assert.equal((await signIn("/entrar?next=/admin")).landed,"/");
+  assert.equal((await signIn("/entrar?next=/admin")).landed,"/minha-conta");
 
   const staff=await signIn(blocked.headers.get("location"),{who:staffId,staff:true});
   assert.equal(staff.landed,"/admin/torneio/7");
   assert.equal((await signIn("/admin/login",{who:staffId,staff:true})).landed,"/admin");
-  assert.equal((await signIn("/admin/login")).landed,"/","indicador admin não concede permissão");
+  assert.equal((await signIn("/admin/login")).landed,"/minha-conta","indicador admin não concede permissão");
   assert.equal((await signIn("/admin/login?next=/minha-conta",{who:staffId,staff:true})).landed,"/admin","destino admin preservado com next público");
   assert.equal((await signIn("/admin/login?next=/minha-conta")).landed,"/minha-conta","membro pode voltar à própria conta");
-  assert.equal((await signIn("/entrar",{who:staffId,staff:true})).landed,"/","login comum da organização continua indo para a home");
+  assert.equal((await signIn("/entrar",{who:staffId,staff:true})).landed,"/minha-conta","login comum da organização vai para o perfil, não para o painel");
   assert.equal((await signIn("/entrar?next=/minha-conta",{who:staffId,staff:true})).landed,"/minha-conta");
 });
 
@@ -258,15 +258,15 @@ test("sessão expirada ou inventada é tratada como visitante",async()=>{
 test("quem já está logado e abre /entrar vai direto ao destino interno",async()=>{
   const session=await signIn("/entrar");
   assert.equal((await get("/entrar?next=/minha-conta",session.cookie)).headers.get("location"),"/minha-conta");
-  assert.equal((await get("/entrar?next=https://evil.example",session.cookie)).headers.get("location"),"/");
-  assert.equal((await get("/entrar",session.cookie)).headers.get("location"),"/");
+  assert.equal((await get("/entrar?next=https://evil.example",session.cookie)).headers.get("location"),"/minha-conta");
+  assert.equal((await get("/entrar",session.cookie)).headers.get("location"),"/minha-conta");
 });
 
 test("iniciador de conta reutiliza sessão sem state e destino admin permite reautenticar",async()=>{
   const session=await signIn("/entrar");
   const states=store.row("SELECT COUNT(*) n FROM oauth_login_states").n;
   for(const [start,want] of [["/entrar/discord?next=/minha-conta","/minha-conta"],
-    ["/entrar/discord?next=https://evil.example","/"],["/entrar/discord?next=%2Fentrar%2Fdiscord","/"],["/entrar/discord","/"]]){
+    ["/entrar/discord?next=https://evil.example","/minha-conta"],["/entrar/discord?next=%2Fentrar%2Fdiscord","/minha-conta"],["/entrar/discord","/minha-conta"]]){
     const r=await get(start,session.cookie);
     assert.equal(r.status,302,start);
     assert.equal(r.headers.get("location"),want,start);
@@ -278,7 +278,7 @@ test("iniciador de conta reutiliza sessão sem state e destino admin permite rea
   const reauth=await begin(button.pathname+button.search,session.cookie);
   assert.match(reauth.state,/^[a-f0-9]{64}$/,"conta logada ainda pode reautenticar no Discord para o painel");
   assert.match(reauth.setCookie,/winnerscup_oauth=[a-f0-9]{64}/);
-  assert.equal((await finish(reauth.state)).headers.get("location"),"/","reautenticar não promove membro a organização");
+  assert.equal((await finish(reauth.state)).headers.get("location"),"/minha-conta","reautenticar não promove membro a organização");
 });
 
 test("privilégio de organização na sessão expira sozinho",async()=>{

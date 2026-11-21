@@ -437,3 +437,17 @@ button.bh-hist-row{appearance:none;width:100%;border:0;background:none;color:inh
 /* Rede "Extra" no formulário da ficha: nome curto + link lado a lado. */
 .bh-social-extra-row{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr);gap:.6rem}
 @media (max-width:520px){.bh-social-extra-row{grid-template-columns:1fr}}
+/* ---------- Dica de primeira vez: a engrenagem pulsa e um balão aponta para ela por ~4 s (dono, 2026-11-20) ---------- */
+.bh-dash-card--first .bh-id-settings[data-bh-open="config-perfil"]{position:relative;z-index:3;animation:bh-first-gear 1s ease-in-out 4}
+.bh-dash-card--first .bh-id-settings[data-bh-open="config-perfil"]::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(214,201,255,.95);
+  pointer-events:none;opacity:0;animation:bh-first-ring 1s ease-out 4}
+.bh-dash-card--first .bh-id-settings[data-bh-open="config-perfil"]::after{content:"Finalize o seu perfil aqui";position:absolute;left:50%;bottom:calc(100% + 16px);
+  transform:translateX(-50%);width:max-content;max-width:14rem;padding:.6rem .85rem;border-radius:.8rem;pointer-events:none;
+  font-family:inherit;font-size:.82rem;font-weight:700;line-height:1.25;letter-spacing:0;text-transform:none;white-space:normal;text-align:center;color:#12062b;
+  background:linear-gradient(180deg,#fff,#d6c9ff);box-shadow:0 12px 30px -10px rgba(167,139,250,.95),0 0 0 1px rgba(255,255,255,.6);
+  -webkit-clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(50% + 9px) calc(100% - 9px),50% 100%,calc(50% - 9px) calc(100% - 9px),0 calc(100% - 9px));
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(50% + 9px) calc(100% - 9px),50% 100%,calc(50% - 9px) calc(100% - 9px),0 calc(100% - 9px));
+  padding-bottom:calc(.6rem + 9px);opacity:0;animation:bh-first-tip 4.2s ease forwards}
+@keyframes bh-first-gear{50%{transform:scale(1.14);box-shadow:0 0 24px rgba(196,166,255,.95)}}
+@keyframes bh-first-ring{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+@keyframes bh-first-tip{0%{opacity:0;transform:translate(-50%,8px)}8%,88%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px);visibility:hidden}}

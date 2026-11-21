@@ -68,7 +68,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   function afterLogin(destination,isAdmin,returnTo) {
     const wantsAdmin=Boolean(returnTo)&&(returnTo==="/admin"||returnTo.startsWith("/admin/"));
     if(isAdmin&&(destination==="admin"||wantsAdmin)) return wantsAdmin?returnTo:"/admin";
-    return returnTo&&!wantsAdmin?returnTo:"/";
+    // Regra do dono (2026-11-20): quem cria a conta ou entra cai direto no próprio perfil.
+    // Só segue para outro lugar quando o login foi pedido no meio de uma ação (inscrição, guilda...).
+    return returnTo&&!wantsAdmin?returnTo:"/minha-conta";
   }
   const loginUrl=u=>"/entrar?next="+encodeURIComponent(u.pathname+u.search);
   async function begin(res,destination,returnTo=null) {
@@ -169,7 +171,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // callback e afterLogin continuam verificando a identidade no Discord.
       const destination=path==="/admin/login"||
         (path==="/entrar/discord"&&u.searchParams.get("destination")==="admin")?"admin":"account";
-      if(destination!=="admin"&&getSession(req))return redirect(res,returnTo||"/"),true;
+      if(destination!=="admin"&&getSession(req))return redirect(res,returnTo||"/minha-conta"),true;
       if(path==="/entrar/discord")await begin(res,destination,returnTo);
       else send(res,200,loginScreen({next:returnTo,destination}));
       return true;

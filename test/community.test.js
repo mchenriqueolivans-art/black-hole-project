@@ -157,7 +157,7 @@ test("vitrine aberta: visitante lê as páginas públicas; conta, inscrição e 
 
 test("primeiro login Discord cria conta e rejeita acesso admin para jogador comum",async()=>{
   const me=await login(memberId,false);
-  assert.equal(me.redirect,"/");
+  assert.equal(me.redirect,"/minha-conta");
   assert.equal(me.session.isAdmin,false);
   assert.equal(community.account(memberId).discord_id,memberId);
   const self=await realFetch(base+"/minha-conta",{headers:{Cookie:me.cookie}});
