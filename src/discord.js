@@ -154,7 +154,7 @@ async function notifyPayment(result) {
     const o=result.order;
     if(result.kind==="code-issued"&&result.code) {
       try { await (await client.users.fetch(o.discord_id)).send({
-        content:`✅ Pagamento aprovado! Seu código do **Otimizador**:\n\n**${result.code}**\n\nResgate em ${config.publicBaseUrl?config.publicBaseUrl+"/resgatar":"nosso site"} ou com /codigo resgatar. Guarde-o: ele aparece só aqui.`}); }
+        content:`✅ Pagamento aprovado! Seu código do **Otimizador**:\n\n**${result.code}**\n\nResgate com /codigo resgatar. Guarde-o: ele aparece só aqui.`}); }
       catch { /* DM fechada: o código fica na conta do site */ }
       await logToStaff(`🛒 Otimizador vendido • pedido #${o.id} • código emitido.`);
     } else if(result.kind==="revoked") {

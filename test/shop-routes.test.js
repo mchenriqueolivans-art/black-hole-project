@@ -43,7 +43,9 @@ test("loja e resgate exigem conta; admin da loja é só da organização",async(
   assert.equal((await get("/loja")).status,302);
   assert.equal((await get("/resgatar")).status,302);
   assert.equal((await get("/loja",sAna)).status,200);
-  assert.equal((await get("/resgatar",sAna)).status,200);
+  const antigo=await get("/resgatar",sAna);
+  assert.equal(antigo.status,302,"a tela de resgate foi aposentada");
+  assert.equal(antigo.headers.get("location"),"/loja");
   assert.equal((await get("/admin/loja",sAna)).status,403);
   assert.equal((await get("/admin/loja",sOrg)).status,200);
 });
@@ -52,41 +54,17 @@ test("a loja destaca o P3ninha Otimizador e manda a compra para o site dele",asy
   const html=await (await get("/loja",sAna)).text();
   assert.match(html,/P3ninha <span>Otimizador<\/span>/,"o destaque é o P3ninha Otimizador");
   assert.match(html,/href="https:\/\/p3ninha\.com\/checkout\?escolher=1&ref=DESCONTO" target="_blank" rel="noopener"/,"compra no site do P3ninha, em outra aba");
-  assert.match(html,/href="\/resgatar"/,"quem já tem código continua resgatando aqui");
+  assert.doesNotMatch(html,/\/resgatar/,"o site não oferece mais resgate de código");
   assert.doesNotMatch(html,/\/loja\/comprar/,"a compra interna não aparece na vitrine");
   assert.doesNotMatch(html,/ style="/);
 });
 
-test("página de resgate traz o campo de código e carrega o script",async()=>{
-  const html=await (await get("/resgatar",sAna)).text();
-  assert.match(html,/data-bh-code/);
-  assert.match(html,/ui\/redeem\.js/);
-  assert.match(html,/action="\/resgatar"/,"fallback sem JS posta no servidor");
-  assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
-});
-
-test("resgate pela API: CSRF obrigatório, funciona uma vez, falha na segunda",async()=>{
+test("resgate de código não existe mais no site: API e formulário recusam",async()=>{
   const code=freshCode();
-  const noCsrf=await fetch(base+"/api/me/redeem",{method:"POST",headers:{Cookie:sAna.cookie,"Content-Type":"application/json"},body:JSON.stringify({code})});
-  assert.equal(noCsrf.status,403);
-  const ok=await api("/api/me/redeem",sAna,{code});
-  assert.equal(ok.status,200);
-  const data=await ok.json();
-  assert.equal(data.ok,true);
-  assert.equal(data.product.slug,"otimizador-pro");
-  const again=await api("/api/me/redeem",sAna,{code});
-  assert.equal(again.status,400);
-  assert.equal((await again.json()).error,"redeem_failed");
-});
-
-test("resgate sem JavaScript (POST /resgatar) mostra página de sucesso",async()=>{
-  const code=freshCode();
-  const r=await form("/resgatar",sAna,{code});
-  assert.equal(r.status,200);
-  assert.match(await r.text(),/Código válido|resgatad/i);
-  // Código errado volta erro, sem página de sucesso.
-  const bad=await form("/resgatar",sAna,{code:"VOID-AAAA-AAAA-AAAA"});
-  assert.equal(bad.status,400);
+  const viaApi=await api("/api/me/redeem",sAna,{code});
+  assert.equal(viaApi.status,404);
+  const viaForm=await form("/resgatar",sAna,{code});
+  assert.equal(viaForm.status,404);
 });
 
 test("painel: criar produto e revogar código funcionam pelo visual novo",async()=>{

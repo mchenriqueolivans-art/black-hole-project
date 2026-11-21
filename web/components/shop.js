@@ -192,15 +192,11 @@ function shopPage(session,{affiliateSent=false}={}){
         <p class="bh-shop-prods-note">Coleção em preparação: preços e venda serão anunciados aqui.</p>
 
         <header class="bh-shop-head bh-shop-head--sub"><h2>Digital</h2>
-          <nav class="bh-shop-tabs" aria-label="Categorias digitais"><a href="#itens">Itens de jogos</a><a href="#moedas">Moedas gamer</a><a href="#resgatar">Resgatar código</a></nav></header>
+          <nav class="bh-shop-tabs" aria-label="Categorias digitais"><a href="#itens">Itens de jogos</a><a href="#moedas">Moedas gamer</a></nav></header>
         <h3 class="bh-shop-sub" id="itens">Itens de jogos</h3>
         <div class="bh-shop-grid">${itensCards}</div>
         <h3 class="bh-shop-sub" id="moedas">Moedas gamer</h3>
         <div class="bh-shop-grid">${moedasCards}</div>
-        <div class="bh-shop-redeem" id="resgatar">
-          <div><h3>Já tem um código?</h3><p>Resgate agora e libere o produto na sua conta.</p></div>
-          <a class="bh-shop-btn bh-shop-btn--main" href="/resgatar">Resgatar código</a>
-        </div>
       </div>
     </section>
     ${affiliate}

@@ -247,7 +247,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:u.searchParams.get("career_error")||""}));return true;}
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado"}));return true;}
-      if(path==="/resgatar") {send(res,200,newShop.redeemPage(session));return true;}
+      // O resgate de código pelo site foi aposentado (2026-11-20): o endereço antigo leva à loja.
+      if(path==="/resgatar") {redirect(res,"/loja");return true;}
     }
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
     let form,file=null;
@@ -383,13 +384,6 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const checkout=await mp.checkoutOrder(licensing.product(created.product_id),created);
         licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:checkout.url});
         redirect(res,checkout.url);
-        return true;
-      }
-      // Resgate sem JavaScript (fallback): valida no servidor e mostra o resultado.
-      // Erros de licensing.redeemCode caem no catch abaixo (errorPage 400).
-      if(path==="/resgatar") {
-        const result=licensing.redeemCode(form.get("code"),session.userId);
-        send(res,200,newShop.redeemDone(session,result.product?result.product.name:"Otimizador"));
         return true;
       }
       if(path==="/guildas/criar") {
