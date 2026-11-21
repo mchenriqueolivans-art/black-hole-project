@@ -46,6 +46,7 @@
     finale:{from:{x:.5,y:1.0,r:.36,e:.45,t:.04,d:1}}
   };
 
+  var holeCta=root.querySelector("[data-hole-cta]");
   var hero=root.querySelector('[data-scene="hero"]');
   var heroCopy=root.querySelector("[data-hero-copy]");
   var heroInside=root.querySelector("[data-hero-inside]");
@@ -206,6 +207,22 @@
       hole.voidStage={x:stage.x,y:stage.y,r:stage.r,energy:stage.e,tilt:stage.t};
       hole.style.opacity=stage.d.toFixed(3);
       if(dctx)dustDraw(dt);
+      // "Continue explorando": fica no centro do buraco negro e só aparece no fim da página.
+      if(holeCta){
+        var rest=document.documentElement.scrollHeight-(y+vh);
+        var show=wide?clamp(1-rest/(vh*.28)):0;
+        if(show>0){
+          var size=stage.r*Math.min(window.innerWidth,vh)*1.5;
+          holeCta.style.left=(stage.x*window.innerWidth).toFixed(1)+"px";
+          holeCta.style.top=(stage.y*vh).toFixed(1)+"px";
+          holeCta.style.width=size.toFixed(1)+"px";
+          holeCta.style.height=size.toFixed(1)+"px";
+          holeCta.style.fontSize=Math.max(10,size*.074).toFixed(1)+"px";
+        }
+        holeCta.style.opacity=show.toFixed(3);
+        holeCta.style.visibility=show>0?"visible":"hidden";
+        holeCta.style.pointerEvents=show>.6?"auto":"none";
+      }
     }
 
     // 2. herói

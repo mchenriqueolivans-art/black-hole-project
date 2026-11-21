@@ -127,6 +127,16 @@
 .bh-home-faq-item p{margin:0;padding:0 1.2rem 1.1rem;color:var(--home-soft);line-height:1.6}
 .bh-home-faq-item a{color:var(--bh-violet-bright)}
 
+/* "Continue explorando" dentro do buraco negro, só no fim da página (posição e tamanho vêm do script). */
+.bh-home-hole-cta{position:fixed;left:0;top:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:.15em;transform:translate(-50%,-50%);
+  border-radius:50%;text-align:center;text-decoration:none;text-transform:uppercase;letter-spacing:.2em;font-stretch:var(--bh-display-stretch);font-weight:800;line-height:1.15;
+  color:var(--bh-white);text-shadow:0 0 18px rgba(196,166,255,.9);opacity:0;visibility:hidden;pointer-events:none;transition:text-shadow var(--bh-fast) ease,letter-spacing .35s ease}
+.bh-home-hole-cta span{display:block;padding-left:.2em}
+.bh-home-hole-cta i{font-style:normal;font-size:1.5em;letter-spacing:0;color:var(--bh-violet-bright);transition:transform var(--bh-fast) ease}
+.bh-home-hole-cta:hover{letter-spacing:.26em;text-shadow:0 0 26px rgba(214,201,255,1),0 0 60px rgba(167,139,250,.9)}
+.bh-home-hole-cta:hover i{transform:translateX(.3em)}
+.bh-home-hole-cta:focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:4px}
+
 /* ---------- 6. Final ---------- */
 .bh-home-finale{min-height:100dvh;display:flex;align-items:center;text-align:center;padding-block:var(--bh-space-9)}
 .bh-home-finale .bh-wrap{display:flex;flex-direction:column;align-items:center;transform:translateY(-16vh)}
