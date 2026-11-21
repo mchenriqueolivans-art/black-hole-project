@@ -1,16 +1,16 @@
 /*
- * BLACK HOLE ESPORTS — LOJA (/loja). Verde neon e preto puro (decisão do dono,
+ * BLACK HOLE ESPORTS — LOJA (/loja). Roxo e preto puro (era verde até 2026-11-20) (decisão do dono,
  * 19/11/2026, com a loja da LOUD como referência de clima).
  *
  * Ordem: faixa que corre no topo, destaque do P3ninha Otimizador (texto à esquerda,
  * janela de vidro animada à direita), recursos do app e, abaixo, a loja (itens de
  * jogos e moedas como vitrine "Em breve") e o resgate de código.
- * Fundo #000 chapado: o verde aparece só em traço, botão e luz colada nos objetos.
+ * Fundo #000 chapado: o roxo aparece só em traço, botão e luz colada nos objetos.
  * Escopo .bh-shop. CSP-safe: nada inline, nada externo.
  */
 .bh-shop{
-  --sh-green:#39ff88;--sh-green-hi:#8dffb9;--sh-green-deep:#0b3a22;--sh-rgb:57,255,136;
-  --sh-soft:#d7ffe6;--sh-mute:#8fa598;--sh-line:rgba(57,255,136,.2);
+  --sh-green:#a78bfa;--sh-green-hi:#d6c9ff;--sh-green-deep:#2a1458;--sh-rgb:167,139,250;
+  --sh-soft:#ece5ff;--sh-mute:#9a94ad;--sh-line:rgba(167,139,250,.2);
   --sh-ease:cubic-bezier(.16,1,.3,1);
   --sh-page:min(1200px,100% - 2*clamp(1rem,4vw,2.5rem));
   position:relative;background:#000;color:#fff;line-height:1.55;overflow-x:clip}
@@ -19,7 +19,7 @@
 .bh-shop :focus-visible{outline:none;box-shadow:0 0 0 2px #000,0 0 0 4px var(--sh-green);border-radius:10px}
 
 /* ---------- Faixa que corre ---------- */
-.bh-shop-ticker{overflow:hidden;background:var(--sh-green);color:#00160a;border-block:1px solid #000}
+.bh-shop-ticker{overflow:hidden;background:var(--sh-green);color:#12062b;border-block:1px solid #000}
 .bh-shop-ticker-track{display:flex;width:max-content;animation:bh-shop-run 34s linear infinite}
 .bh-shop-ticker span{flex:none;padding:.5rem 1.4rem;font-size:.74rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
 .bh-shop-ticker span::after{content:"✦";margin-left:2.8rem;opacity:.55}
@@ -43,15 +43,15 @@
 .bh-shop-btn:hover{border-color:#fff;background:rgba(255,255,255,.08);transform:translateY(-2px)}
 .bh-shop-btn i{font-style:normal;transition:transform .3s var(--sh-ease)}
 .bh-shop-btn:hover i{transform:translate(3px,-3px)}
-.bh-shop-btn--main{background:var(--sh-green);border-color:var(--sh-green-hi);color:#00160a;font-weight:850;
+.bh-shop-btn--main{background:var(--sh-green);border-color:var(--sh-green-hi);color:#12062b;font-weight:850;
   box-shadow:0 0 0 1px rgba(var(--sh-rgb),.4),0 0 26px rgba(var(--sh-rgb),.5),inset 0 1px 0 rgba(255,255,255,.6)}
-.bh-shop-btn--main:hover{background:#5dffa0;border-color:#fff;box-shadow:0 0 0 1px rgba(var(--sh-rgb),.7),0 0 40px rgba(var(--sh-rgb),.8),inset 0 1px 0 rgba(255,255,255,.7)}
+.bh-shop-btn--main:hover{background:#bda6ff;border-color:#fff;box-shadow:0 0 0 1px rgba(var(--sh-rgb),.7),0 0 40px rgba(var(--sh-rgb),.8),inset 0 1px 0 rgba(255,255,255,.7)}
 .bh-shop-note{margin:1.1rem 0 0;max-width:30rem;color:var(--sh-mute);font-size:.84rem}
 
 /* Palco: logo flutuando atrás e a janela de vidro do app na frente. */
 .bh-shop-stage{position:relative;min-height:26rem;display:grid;place-items:center}
 .bh-shop-halo{position:absolute;left:50%;top:50%;width:min(27rem,96%);aspect-ratio:1;translate:-50% -50%;border-radius:50%;
-  background:radial-gradient(circle at 50% 30%,rgba(var(--sh-rgb),.28),rgba(11,58,34,.5) 42%,#020a05 72%);
+  background:radial-gradient(circle at 50% 30%,rgba(var(--sh-rgb),.28),rgba(42,20,88,.5) 42%,#05030b 72%);
   box-shadow:0 0 0 1px var(--sh-green),0 0 0 8px #000,0 0 0 9px rgba(var(--sh-rgb),.3),inset 0 -60px 80px -30px #000}
 .bh-shop-halo::after{content:"";position:absolute;inset:-9%;border-radius:50%;
   background:radial-gradient(circle,transparent 0 49.2%,rgba(var(--sh-rgb),.6) 49.5%,transparent 49.9%);
@@ -100,7 +100,7 @@
 .bh-shop-meter .m2::after{animation-delay:.2s}.bh-shop-meter .m3::after{animation-delay:.4s}.bh-shop-meter .m4::after{animation-delay:.6s}
 @keyframes bh-shop-fill{0%{transform:scaleX(.12)}45%,85%{transform:scaleX(1)}100%{transform:scaleX(.12)}}
 .bh-shop-window-foot{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.8rem 1rem;border-top:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.35)}
-.bh-shop-run{padding:.4rem .9rem;border-radius:8px;background:var(--sh-green);color:#00160a;font-weight:850;font-size:.78rem;
+.bh-shop-run{padding:.4rem .9rem;border-radius:8px;background:var(--sh-green);color:#12062b;font-weight:850;font-size:.78rem;
   animation:bh-shop-press 5s ease-in-out infinite}
 @keyframes bh-shop-press{0%,4%,12%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(var(--sh-rgb),.6)}8%{transform:scale(.92);box-shadow:0 0 0 .5rem rgba(var(--sh-rgb),0)}}
 .bh-shop-state{display:inline-flex;align-items:center;gap:.45rem;font-size:.76rem;color:var(--sh-soft);animation:bh-shop-state 5s ease-in-out infinite}
@@ -128,7 +128,7 @@
 .bh-shop-tabs{display:flex;flex-wrap:wrap;gap:.5rem}
 .bh-shop-tabs a,.bh-shop-tabs button{padding:.5rem .95rem;border-radius:999px;border:1px solid rgba(255,255,255,.22);color:var(--sh-soft);font-size:.82rem;font-weight:650;text-decoration:none;
   transition:color .2s,border-color .2s,background-color .2s}
-.bh-shop-tabs a:hover,.bh-shop-tabs button:hover,.bh-shop-tabs button[aria-pressed="true"]{color:#00160a;background:var(--sh-green);border-color:var(--sh-green)}
+.bh-shop-tabs a:hover,.bh-shop-tabs button:hover,.bh-shop-tabs button[aria-pressed="true"]{color:#12062b;background:var(--sh-green);border-color:var(--sh-green)}
 .bh-shop .bh-shop-sub{margin:2.4rem 0 1.1rem;font-size:.8rem;line-height:1.4;font-stretch:normal;font-weight:750;letter-spacing:.16em;text-transform:uppercase;color:var(--sh-green);scroll-margin-top:6rem}
 .bh-shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 .bh-shop-card{position:relative;display:flex;flex-direction:column;gap:.35rem;padding:1.4rem;border-radius:16px;
@@ -164,17 +164,17 @@
 @media (min-width:600px) and (max-width:899px){.bh-shop-feats,.bh-shop-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---------- Afiliado: painel com a logo do P3ninha e o formulário ---------- */
-.bh-shop-flash{margin:0;padding:.7rem 1rem;text-align:center;background:#04140a;color:var(--sh-green);border-bottom:1px solid var(--sh-line);font-weight:700;font-size:.9rem}
+.bh-shop-flash{margin:0;padding:.7rem 1rem;text-align:center;background:#0b0618;color:var(--sh-green);border-bottom:1px solid var(--sh-line);font-weight:700;font-size:.9rem}
 .bh-shop-dialog{width:min(30rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);margin:auto;padding:0;border:0;border-radius:22px;overflow:auto;overscroll-behavior:contain;
-  color:#fff;background:linear-gradient(160deg,rgba(57,255,136,.12),rgba(8,12,10,.96) 38%,#050806);
-  box-shadow:0 0 0 1px rgba(57,255,136,.35),inset 0 1px 0 rgba(255,255,255,.2),0 40px 90px -30px #000,0 0 60px -20px rgba(57,255,136,.5);scrollbar-width:thin}
+  color:#fff;background:linear-gradient(160deg,rgba(167,139,250,.12),rgba(10,8,15,.96) 38%,#07060b);
+  box-shadow:0 0 0 1px rgba(167,139,250,.35),inset 0 1px 0 rgba(255,255,255,.2),0 40px 90px -30px #000,0 0 60px -20px rgba(167,139,250,.5);scrollbar-width:thin}
 .bh-shop-dialog::backdrop{background:rgba(0,0,0,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .bh-shop-dialog[open]{animation:bh-shop-pop .4s var(--sh-ease) both}
 @keyframes bh-shop-pop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 .bh-shop-dialog-in{position:relative;display:grid;justify-items:center;gap:.4rem;padding:1.6rem 1.6rem 1.7rem;text-align:center}
 .bh-shop-x{position:absolute;right:.9rem;top:.9rem;width:2.3rem;height:2.3rem;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.4);color:#fff;font-size:1.2rem;line-height:1;cursor:pointer}
 .bh-shop-x:hover{border-color:var(--sh-green);color:var(--sh-green)}
-.bh-shop-dialog-logo{width:6.2rem;height:auto;filter:drop-shadow(0 0 22px rgba(57,255,136,.45));animation:bh-shop-float 7s ease-in-out infinite}
+.bh-shop-dialog-logo{width:6.2rem;height:auto;filter:drop-shadow(0 0 22px rgba(167,139,250,.45));animation:bh-shop-float 7s ease-in-out infinite}
 .bh-shop .bh-shop-dialog h2{margin:.3rem 0 0;font-stretch:var(--bh-display-stretch,125%);font-size:1.45rem;font-weight:900;text-transform:uppercase;letter-spacing:-.01em;line-height:1.15}
 .bh-shop-dialog-lead{margin:.2rem 0 0;max-width:24rem;color:var(--sh-soft);font-size:.9rem;line-height:1.5}
 .bh-shop-form{display:grid;gap:.85rem;width:100%;margin-top:1rem;text-align:left}
@@ -184,10 +184,10 @@
 .bh-shop-field small{color:var(--sh-mute);font-size:.74rem}
 .bh-shop-input{width:100%;min-height:2.9rem;padding:.65rem .9rem;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.55);color:#fff;font:inherit;font-size:.95rem;
   transition:border-color .2s,box-shadow .2s}
-.bh-shop-input::placeholder{color:#6f7d75}
-.bh-shop-input:focus{outline:none;border-color:var(--sh-green);box-shadow:0 0 0 3px rgba(57,255,136,.22)}
+.bh-shop-input::placeholder{color:#77728a}
+.bh-shop-input:focus{outline:none;border-color:var(--sh-green);box-shadow:0 0 0 3px rgba(167,139,250,.22)}
 .bh-shop-check{display:flex;align-items:flex-start;gap:.6rem;font-size:.82rem;color:var(--sh-soft);line-height:1.45}
-.bh-shop-check input{flex:none;width:1.1rem;height:1.1rem;margin-top:.15rem;accent-color:#39ff88}
+.bh-shop-check input{flex:none;width:1.1rem;height:1.1rem;margin-top:.15rem;accent-color:#a78bfa}
 .bh-shop-form-msg{margin:0;padding:.6rem .8rem;border-radius:10px;border:1px solid rgba(255,118,142,.5);background:rgba(179,54,78,.16);color:#ffc2cd;font-size:.86rem}
 .bh-shop-form .bh-shop-btn{width:100%}
 .bh-shop-form .bh-shop-btn:disabled{opacity:.6;cursor:progress;transform:none}
@@ -195,10 +195,10 @@
 .bh-shop-sent{display:grid;justify-items:center;gap:.5rem;width:100%;padding:1.2rem 0 .2rem}
 .bh-shop-sent strong{font-size:1.25rem;font-weight:850}
 .bh-shop-sent p{margin:0 0 .8rem;color:var(--sh-soft);font-size:.92rem}
-.bh-shop-sent-seal{width:6.5rem;height:6.5rem;overflow:visible;filter:drop-shadow(0 0 18px rgba(57,255,136,.75))}
-.bh-shop-sent-seal circle{fill:rgba(57,255,136,.1);stroke:#39ff88;stroke-width:5;stroke-linecap:round;stroke-dasharray:315;stroke-dashoffset:315;
+.bh-shop-sent-seal{width:6.5rem;height:6.5rem;overflow:visible;filter:drop-shadow(0 0 18px rgba(167,139,250,.75))}
+.bh-shop-sent-seal circle{fill:rgba(167,139,250,.1);stroke:#a78bfa;stroke-width:5;stroke-linecap:round;stroke-dasharray:315;stroke-dashoffset:315;
   transform:rotate(-90deg);transform-origin:60px 60px;animation:bh-shop-draw .7s .1s cubic-bezier(.6,0,.2,1) forwards}
-.bh-shop-sent-seal path{fill:none;stroke:#39ff88;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:70;stroke-dashoffset:70;
+.bh-shop-sent-seal path{fill:none;stroke:#a78bfa;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:70;stroke-dashoffset:70;
   animation:bh-shop-draw .4s .65s cubic-bezier(.3,0,.2,1) forwards}
 @keyframes bh-shop-draw{to{stroke-dashoffset:0}}
 
@@ -243,7 +243,7 @@
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:opacity .2s,background-color .2s,border-color .2s,color .2s,transform .3s var(--sh-ease)}
 .bh-shop-arrow.is-prev{left:.6rem}.bh-shop-arrow.is-next{right:.6rem}
 .bh-shop-prod:hover .bh-shop-arrow,.bh-shop-arrow:focus-visible{opacity:1}
-.bh-shop-arrow:hover{background:var(--sh-green);border-color:var(--sh-green);color:#00160a;transform:scale(1.08)}
+.bh-shop-arrow:hover{background:var(--sh-green);border-color:var(--sh-green);color:#12062b;transform:scale(1.08)}
 .bh-shop-dots{position:absolute;left:0;right:0;bottom:.7rem;z-index:2;display:flex;justify-content:center;gap:.4rem;pointer-events:none}
 .bh-shop-dots i{width:.42rem;height:.42rem;border-radius:50%;background:rgba(255,255,255,.35);transition:background-color .2s,transform .2s}
 .bh-shop-dots i.is-on{background:var(--sh-green);transform:scale(1.25);box-shadow:0 0 8px var(--sh-green)}

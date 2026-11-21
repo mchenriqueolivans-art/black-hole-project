@@ -158,7 +158,8 @@
   51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
 
 @media (min-width:900px){
-  .bh-home.is-live .bh-home-story{height:320vh}
+  /* Três passos em três giros da roda do mouse (~100px cada): pedido do dono, 2026-11-20. Antes eram 320vh. */
+  .bh-home.is-live .bh-home-story{height:calc(100vh + 300px)}
   .bh-home.is-live .bh-home-story .bh-home-pin{position:sticky;top:0;height:100dvh;padding-block:0;display:flex;align-items:center}
   .bh-home.is-live .bh-home-story .bh-wrap{width:var(--bh-page)}
   .bh-home.is-live .bh-home-steps{display:block;min-height:15rem}
