@@ -26,7 +26,7 @@ function navLinks(){
   const session=viewer?.session||null;
   // Sem "Guildas" no menu (decisão do dono, 19/11/2026): as guildas ficam na página de
   // cada jogo. A rota /guildas continua existindo para criar e entrar em uma guilda.
-  const links=[["Início","/"],["Jogos","/jogos"],["Loja","/loja"],session?["Meu perfil","/minha-conta"]:["Entrar","/entrar"]];
+  const links=[["Início","/"],["Jogos","/jogos"],["Ranking","/ranking"],["Loja","/loja"],session?["Meu perfil","/minha-conta"]:["Entrar","/entrar"]];
   if(session?.isAdmin||session?.adminExpired)links.push(["Painel","/admin"]);
   // "Entrar" (só para visitante) ganha cara de botão, sem crescer.
   const items=links.map(([label,url])=>`<a href="${h(url)}"${url==="/entrar"?" class=\"bh-nav-cta\"":""}>${h(label)}</a>`).join("");

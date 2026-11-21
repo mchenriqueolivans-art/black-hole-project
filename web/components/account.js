@@ -35,6 +35,8 @@ function configForm(session,account){
   const profile=account&&account.profile&&typeof account.profile==="object"?account.profile:{};
   const birthdate=typeof profile.birthdate==="string"?profile.birthdate:"";
   const soc=profile.socials&&typeof profile.socials==="object"?profile.socials:{};
+  const extraRaw=profile.socialExtra&&typeof profile.socialExtra==="object"?profile.socialExtra:{};
+  const extra={name:typeof extraRaw.name==="string"?extraRaw.name:"",url:typeof extraRaw.url==="string"?extraRaw.url:""};
   const roles=Array.isArray(profile.roles)?profile.roles:[];
   const device=typeof profile.device==="string"?profile.device:"";
   const country=typeof profile.country==="string"?profile.country:"";
@@ -70,6 +72,12 @@ function configForm(session,account){
     <fieldset class="bh-field"><legend>Redes sociais</legend>
       ${SOCIALS.map(([key,label])=>`<div class="bh-field"><label for="ficha-social-${key}">${label}</label>
         <input class="bh-input" id="ficha-social-${key}" name="social_${key}" type="url" inputmode="url" maxlength="300" placeholder="https://..." value="${h(typeof soc[key]==="string"?soc[key]:"")}"></div>`).join("")}
+      <div class="bh-field bh-social-extra"><label for="ficha-social-extra-name">Extra</label>
+        <span class="bh-hint">Tem algo que não está na lista (Kick, X, site, portfólio)? Dê um nome e cole o link.</span>
+        <div class="bh-social-extra-row">
+          <input class="bh-input" id="ficha-social-extra-name" name="social_extra_name" maxlength="24" autocomplete="off" placeholder="Nome (ex.: Kick)" aria-label="Nome do link extra" value="${h(extra.name)}">
+          <input class="bh-input" name="social_extra_url" type="url" inputmode="url" maxlength="300" placeholder="https://..." aria-label="Link extra" value="${h(extra.url)}">
+        </div></div>
       <span class="bh-muted">Só links https. Deixe em branco para esconder a rede.</span></fieldset>
     <p class="bh-config-msg" data-config-msg role="status" aria-live="polite" hidden></p>
     <div class="bh-dash-form-actions">${c.button({label:"Salvar",type:"submit"})}

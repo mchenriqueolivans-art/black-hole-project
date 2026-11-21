@@ -62,7 +62,7 @@ function tooMany(res,limit,isApi,isGuildAjax=false){
  * homologados. Uma escrita recusada nunca vira ação para repetir após login.
  */
 // Páginas que o visitante pode ler sem conta. Só leitura (GET/HEAD); nada aqui muda estado.
-const VISITOR_PAGES=new Set(["/","/jogos","/loja","/guildas"]);
+const VISITOR_PAGES=new Set(["/","/jogos","/loja","/guildas","/ranking"]);
 const VISITOR_PATTERNS=[/^\/jogo\/[a-z0-9-]{1,40}$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png))?$/,/^\/torneio\/\d{1,15}$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/];
 const visitorCanRead=path=>VISITOR_PAGES.has(path)||VISITOR_PATTERNS.some(pattern=>pattern.test(path));
 async function route(req,res,u,current) {
@@ -80,6 +80,7 @@ async function route(req,res,u,current) {
   // Fase 7: a home publica agora usa o visual novo (design system + buraco negro 3D).
   if(method==="GET"&&u.pathname==="/") return send(res,200,home());
   if(method==="GET"&&u.pathname==="/jogos") return send(res,200,gamesPage());
+  if(method==="GET"&&u.pathname==="/ranking") return send(res,200,require("../web/components/ranking").rankingPage(u.searchParams.get("jogo")||""));
   if(LOGIN_PATHS.has(u.pathname)) {
     const limit=loginLimiter.hit("login:"+clientIp(req,config.trustProxy));
     if(!limit.ok) return tooMany(res,limit,false,isGuildAjax);

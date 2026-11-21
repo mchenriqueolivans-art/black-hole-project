@@ -111,6 +111,10 @@ function extrasOf(account){
         }))
     :[];
   const socials=SOCIAL.map(s=>({...s,url:safeUrl(p.socials&&p.socials[s.key])}));
+  // Rede "Extra": nome escolhido pelo jogador; só entra na lista quando tem nome e link válidos.
+  const ex=p.socialExtra&&typeof p.socialExtra==="object"?p.socialExtra:null;
+  const exUrl=ex?safeUrl(ex.url):null,exName=ex&&typeof ex.name==="string"?ex.name.trim().slice(0,24):"";
+  if(exUrl&&exName)socials.push({key:"extra",label:exName,icon:"link.svg",url:exUrl});
   return {age:ageFrom(p.birthdate),titles,socials};
 }
 /** "Membro desde": created_at do SQLite (UTC) em mês e ano. */

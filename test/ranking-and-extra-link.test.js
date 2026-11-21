@@ -1,0 +1,59 @@
+"use strict";
+// 2026-11-20: rede "Extra" (nome + link escolhidos pelo jogador) e ranking de jogadores.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const os=require("node:os"),path=require("node:path"),fs=require("node:fs");
+
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),"bh-rank-"));
+process.env.DB_PATH=path.join(dir,"rank.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";
+process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
+
+const community=require("../src/community");
+const store=require("../src/store");
+const identity=require("../web/components/identity");
+
+const ana="920000000000000001",bia="920000000000000002";
+for(const [id,name] of [[ana,"ana"],[bia,"bia"]])community.syncDiscordProfile({id,username:name+"_r",global_name:name.toUpperCase(),avatar:null});
+const profileOf=id=>JSON.parse(store.row("SELECT profile_json FROM user_accounts WHERE discord_id=?",id).profile_json||"{}");
+
+test("rede Extra: salva nome e link https, recusa link inseguro e some quando fica em branco",()=>{
+  community.updateFicha(ana,{socialExtra:{name:"  Kick <b>  ",url:"https://kick.com/ana"}});
+  assert.deepEqual(profileOf(ana).socialExtra,{name:"Kick b",url:"https://kick.com/ana"});
+  const extras=identity.extrasOf({profile:profileOf(ana)});
+  const item=extras.socials.find(s=>s.key==="extra");
+  assert.equal(item.label,"Kick b");
+  assert.equal(item.url,"https://kick.com/ana");
+  assert.doesNotMatch(identity.socialsModal(extras),/<b>/,"o nome escolhido sai escapado");
+  assert.throws(()=>community.updateFicha(ana,{socialExtra:{name:"X",url:"javascript:alert(1)"}}),/https/);
+  assert.throws(()=>community.updateFicha(ana,{socialExtra:{name:"X",url:"http://inseguro.example"}}),/https/);
+  assert.throws(()=>community.updateFicha(ana,{socialExtra:{name:"",url:"https://kick.com/ana"}}),/nome/i);
+  community.updateFicha(ana,{socialExtra:{name:"",url:""}});
+  assert.equal(profileOf(ana).socialExtra,undefined);
+  assert.equal(identity.extrasOf({profile:profileOf(ana)}).socials.some(s=>s.key==="extra"),false);
+});
+
+test("ranking: lista quem tem conta, ordena por abates homologados e abre para visitante sem formulário",async()=>{
+  const info=store.run("INSERT INTO tournament_archive(tournament_id,game_id,title,starts_at,finished_at,total_teams,champion_team) VALUES(?,?,?,?,?,?,?)",
+    9001,"valorant","Copa Ranking",new Date().toISOString(),new Date().toISOString(),2,"Time Bia");
+  const archiveId=Number(info.lastInsertRowid);
+  store.run("INSERT INTO tournament_archive_players(archive_id,position,discord_id,game_name,team_name,team_position,kills,deaths,games) VALUES(?,?,?,?,?,?,?,?,?)",archiveId,1,bia,"bia","Time Bia",1,9,2,3);
+  store.run("INSERT INTO tournament_archive_players(archive_id,position,discord_id,game_name,team_name,team_position,kills,deaths,games) VALUES(?,?,?,?,?,?,?,?,?)",archiveId,2,ana,"ana","Time Ana",2,4,5,3);
+  const all=community.playerRanking();
+  assert.deepEqual(all.slice(0,2).map(p=>[p.discord_id,p.rank,p.kills,p.titles,p.tournaments]),[[bia,1,9,1,1],[ana,2,4,0,1]]);
+  assert.equal(community.playerRanking({game:"fate-trigger"}).every(p=>p.kills===0),true,"filtro por jogo não soma outro jogo");
+  assert.equal(community.playerRanking({game:"' OR 1=1 --"}).length,all.length,"jogo inválido vira ranking geral");
+
+  const server=require("../src/http").createHttp();
+  await new Promise(r=>server.listening?r():server.once("listening",r));
+  const base="http://127.0.0.1:"+server.address().port;
+  try {
+    const r=await fetch(base+"/ranking",{redirect:"manual",signal:AbortSignal.timeout(5000)});
+    assert.equal(r.status,200);
+    const html=await r.text();
+    assert.match(html,/Ranking de jogadores/);
+    assert.ok(html.indexOf("BIA")<html.indexOf("ANA"),"quem tem mais abates vem primeiro");
+    assert.doesNotMatch(html,/name="csrf"| style="/);
+    assert.equal((await fetch(base+"/ranking?jogo=%3Cscript%3E",{signal:AbortSignal.timeout(5000)})).status,200);
+  } finally {server.close();}
+});

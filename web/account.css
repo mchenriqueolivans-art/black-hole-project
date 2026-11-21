@@ -434,3 +434,6 @@ button.bh-hist-row{appearance:none;width:100%;border:0;background:none;color:inh
 .bh-hist-stats dd small{font-size:.66rem;color:var(--bh-violet-mute,#a79fc4)}
 .bh-hist-foot{margin:0;font-size:var(--bh-text-xs);color:var(--bh-violet-mute,#a79fc4)}
 .bh-hist-foot b{color:#fff}
+/* Rede "Extra" no formulário da ficha: nome curto + link lado a lado. */
+.bh-social-extra-row{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr);gap:.6rem}
+@media (max-width:520px){.bh-social-extra-row{grid-template-columns:1fr}}

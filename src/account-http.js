@@ -320,6 +320,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
             bio:form.get("bio"),birthdate:form.get("birthdate"),
             device:form.get("device"),country:form.get("country"),state:form.get("state"),
             creator:form.get("creator"),pro:form.get("pro"),lfg:form.get("lfg"),socials,
+            socialExtra:{name:form.get("social_extra_name"),url:form.get("social_extra_url")},
             // Só vale o equipamento cujo ícone está marcado; desmarcar apaga o item.
             setup:Object.fromEntries(community.SETUP_KEYS.map(key=>[key,form.get("setup_on_"+key)?form.get("setup_"+key):""]))
           });

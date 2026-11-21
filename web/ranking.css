@@ -1,0 +1,77 @@
+/*
+ * BLACK HOLE — Ranking de jogadores (/ranking). Vidro roxo sobre preto.
+ * Top 3 em cartões de pódio; a lista completa num painel de vidro.
+ */
+.bh-rk{position:relative;padding-block:clamp(2rem,5vw,4rem) var(--bh-space-9);overflow:clip}
+.bh-rk-glow{position:absolute;inset:-10% 0 auto;height:34rem;pointer-events:none;
+  background:radial-gradient(60% 60% at 50% 0,rgba(124,58,237,.34),transparent 70%),radial-gradient(30% 40% at 82% 12%,rgba(167,139,250,.2),transparent 70%)}
+.bh-rk .bh-wrap{position:relative}
+.bh-rk-head{max-width:44rem;margin-bottom:var(--bh-space-7)}
+.bh-rk-eyebrow{display:block;color:var(--bh-violet-bright);font-size:.72rem;font-weight:700;letter-spacing:.18em}
+.bh-rk-head h1{margin:.5rem 0 .6rem;font-stretch:var(--bh-display-stretch);font-size:clamp(2rem,1.4rem + 2.6vw,3.4rem);line-height:1.02;color:var(--bh-white)}
+.bh-rk-head p{margin:0 0 1.2rem;color:var(--bh-violet-soft);line-height:1.5}
+.bh-rk-filters{display:flex;flex-wrap:wrap;gap:.45rem}
+.bh-rk-filters a{padding:.45rem .9rem;border-radius:999px;border:1px solid rgba(167,139,250,.28);color:var(--bh-violet-soft);
+  text-decoration:none;font-size:.82rem;font-weight:600;background:rgba(12,8,24,.5);transition:border-color var(--bh-fast) ease,color var(--bh-fast) ease,background var(--bh-fast) ease}
+.bh-rk-filters a:hover{border-color:rgba(196,166,255,.7);color:var(--bh-white)}
+.bh-rk-filters a[aria-current="page"]{background:linear-gradient(180deg,rgba(167,139,250,.4),rgba(124,58,237,.34));border-color:rgba(214,201,255,.85);color:var(--bh-white)}
+
+/* ---------- vidro ---------- */
+.bh-rk-panel,.bh-rk-podium-card{border:1px solid rgba(167,139,250,.22);border-radius:1.4rem;
+  background:linear-gradient(160deg,rgba(40,26,78,.5),rgba(10,7,20,.72));
+  -webkit-backdrop-filter:blur(20px) saturate(1.3);backdrop-filter:blur(20px) saturate(1.3);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 30px 80px -50px rgba(124,58,237,.8)}
+
+/* ---------- pódio ---------- */
+.bh-rk-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;align-items:end;margin-bottom:1.2rem}
+.bh-rk-podium-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:1.6rem 1rem 1.3rem;text-align:center;
+  text-decoration:none;color:var(--bh-white);transition:transform var(--bh-fast) ease,border-color var(--bh-fast) ease}
+.bh-rk-podium-card:hover{transform:translateY(-4px);border-color:rgba(214,201,255,.7)}
+.bh-rk-podium-card[data-rank="1"]{order:2;padding-block:2.2rem 1.6rem;border-color:rgba(214,201,255,.6);
+  background:linear-gradient(160deg,rgba(124,58,237,.5),rgba(18,10,40,.78));box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 70px -20px rgba(167,139,250,.9)}
+.bh-rk-podium-card[data-rank="2"]{order:1}
+.bh-rk-podium-card[data-rank="3"]{order:3}
+.bh-rk-medal{position:absolute;top:.8rem;left:.9rem;width:2rem;height:2rem;display:grid;place-items:center;border-radius:50%;
+  font-weight:800;font-size:.9rem;color:#12062b;background:linear-gradient(180deg,#e9e4ff,#a78bfa)}
+.bh-rk-podium-card[data-rank="1"] .bh-rk-medal{background:linear-gradient(180deg,#fff,#d6c9ff);box-shadow:0 0 18px rgba(214,201,255,.9)}
+.bh-rk-podium-avatar{width:5rem;height:5rem;border-radius:50%;object-fit:cover;background:#0d0a18;box-shadow:0 0 0 2px rgba(196,166,255,.6),0 0 30px -6px rgba(167,139,250,.9)}
+.bh-rk-podium-card[data-rank="1"] .bh-rk-podium-avatar{width:6rem;height:6rem}
+.bh-rk-podium-name{display:inline-flex;align-items:center;gap:.3rem;margin-top:.5rem;font-size:1.05rem;overflow-wrap:anywhere}
+.bh-rk-podium-guild{color:var(--bh-violet-mute);font-size:.8rem;letter-spacing:.06em}
+.bh-rk-podium-stats{display:flex;gap:1rem;margin-top:.5rem;color:var(--bh-violet-soft);font-size:.82rem}
+.bh-rk-podium-stats b{color:var(--bh-white);font-variant-numeric:tabular-nums}
+
+/* ---------- lista ---------- */
+.bh-rk-panel{padding:.5rem}
+.bh-rk-list{list-style:none;margin:0;padding:0}
+.bh-rk-row{display:grid;grid-template-columns:2.6rem minmax(0,1fr) auto 6.2rem 4.6rem 5rem;align-items:center;gap:.9rem;
+  padding:.7rem .9rem;border-radius:1rem;transition:background var(--bh-fast) ease}
+.bh-rk-row+.bh-rk-row{border-top:1px solid rgba(167,139,250,.1)}
+.bh-rk-row:hover{background:rgba(167,139,250,.09)}
+.bh-rk-pos{display:grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:.7rem;font-weight:800;font-variant-numeric:tabular-nums;
+  color:var(--bh-violet-soft);background:rgba(167,139,250,.1)}
+.bh-rk-row--top .bh-rk-pos{color:#12062b;background:linear-gradient(180deg,#e9e4ff,#a78bfa)}
+.bh-rk-who{display:flex;align-items:center;gap:.75rem;min-width:0;text-decoration:none;color:var(--bh-white)}
+.bh-rk-avatar{width:2.75rem;height:2.75rem;border-radius:50%;object-fit:cover;flex:none;background:#0d0a18;box-shadow:0 0 0 1px rgba(196,166,255,.4)}
+.bh-rk-name{display:grid;min-width:0}
+.bh-rk-name b{display:inline-flex;align-items:center;gap:.3rem;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-rk-name small,.bh-rk-num small{color:var(--bh-violet-mute);font-size:.72rem}
+.bh-rk-who:hover .bh-rk-name b{color:var(--bh-violet-bright)}
+.bh-rk-tag{padding:.25rem .6rem;border-radius:999px;border:1px solid rgba(167,139,250,.35);color:var(--bh-violet-soft);
+  font-size:.72rem;font-weight:700;letter-spacing:.08em;text-decoration:none;white-space:nowrap}
+a.bh-rk-tag:hover{border-color:rgba(214,201,255,.8);color:var(--bh-white)}
+.bh-rk-tag--none{border-style:dashed;color:var(--bh-violet-mute);font-weight:500;letter-spacing:0}
+.bh-rk-num{display:grid;justify-items:end;text-align:right}
+.bh-rk-num b{font-variant-numeric:tabular-nums;color:var(--bh-violet-soft);font-weight:650}
+.bh-rk-num--main b{color:var(--bh-white);font-size:1.15rem;font-weight:800}
+.bh-rk-empty{margin:0;padding:2.5rem 1rem;text-align:center;color:var(--bh-violet-soft)}
+.bh-rk a:focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:3px;border-radius:.6rem}
+
+@media (max-width:760px){
+  .bh-rk-podium{grid-template-columns:1fr}
+  .bh-rk-podium-card[data-rank]{order:0}
+  .bh-rk-row{grid-template-columns:2.2rem minmax(0,1fr) auto;row-gap:.2rem}
+  .bh-rk-tag{display:none}
+  .bh-rk-num{display:none}
+  .bh-rk-num--main{display:grid}
+}
