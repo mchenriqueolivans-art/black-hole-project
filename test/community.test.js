@@ -182,7 +182,7 @@ test("primeiro login Discord cria conta e rejeita acesso admin para jogador comu
   assert.ok(community.getSession(me.token),"sessao anterior continua no banco");
   const logoff=await post("/sair",second);
   assert.equal(logoff.status,302);
-  assert.equal(logoff.headers.get("location"),"/entrar");
+  assert.equal(logoff.headers.get("location"),"/");
   assert.equal(community.getSession(second.token),null,"logout revoga sessao no banco");
   assert.ok(community.getSession(me.token),"logout preserva outra sessão do mesmo usuário");
 });

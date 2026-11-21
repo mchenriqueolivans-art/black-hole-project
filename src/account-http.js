@@ -178,7 +178,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(method==="GET"&&path==="/recuperar-conta"){send(res,200,social.recovery());return true;}
     if(path==="/sair"||path==="/admin/logout") {
       const session=getSession(req);
-      if(!session){redirect(res,"/entrar");return true;}
+      if(!session){redirect(res,"/");return true;}
       // Links antigos continuam chegando a uma confirmação, sem mudar sessão
       // por GET. O botão atual e a confirmação enviam o mesmo POST com CSRF.
       if(method==="GET"){send(res,200,newAccount.logoutConfirmation(session));return true;}
@@ -189,7 +189,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       const form=new URLSearchParams(await readBody(req,8000));
       if(!checkCsrf(req,res,session,form))return true;
       community.dropSession(cookies(req)[SESSION_COOKIE]);
-      redirect(res,"/entrar",{"Set-Cookie":[cookie(SESSION_COOKIE,"",0),cookie(STATE_COOKIE,"",0)]});
+      // Site aberto: quem sai volta para a página inicial, não para a tela de login.
+      redirect(res,"/",{"Set-Cookie":[cookie(SESSION_COOKIE,"",0),cookie(STATE_COOKIE,"",0)]});
       return true;
     }
     // QR Code do perfil público (SVG para a tela, PNG para baixar e usar em lives).

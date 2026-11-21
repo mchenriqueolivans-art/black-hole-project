@@ -180,7 +180,7 @@ test("cookie de sessão é protegido e o logout POST invalida a sessão no servi
   assert.equal((await get("/api/me",session.cookie)).status,200);
   const out=await postForm("/sair",session.cookie,{csrf:community.getSession(session.token).csrf});
   assert.equal(out.status,302);
-  assert.equal(out.headers.get("location"),"/entrar");
+  assert.equal(out.headers.get("location"),"/");
   assert.ok(out.headers.getSetCookie().some(c=>c.startsWith("winnerscup_session=; Max-Age=0")));
   assert.ok(out.headers.getSetCookie().some(c=>c.startsWith("winnerscup_oauth=; Max-Age=0")));
   assert.equal((await get("/api/me",session.cookie)).status,401,"cookie antigo não vale mais");
@@ -234,7 +234,7 @@ test("POST do alias administrativo revoga só a sessão atual e limpa os dois co
   const other=await signIn("/entrar");
   const response=await postForm("/admin/logout",current.cookie,{csrf:community.getSession(current.token).csrf});
   assert.equal(response.status,302);
-  assert.equal(response.headers.get("location"),"/entrar");
+  assert.equal(response.headers.get("location"),"/");
   for(const name of ["winnerscup_session","winnerscup_oauth"])
     assert.ok(response.headers.getSetCookie().some(value=>value.startsWith(name+"=; Max-Age=0")),name);
   assert.equal(community.getSession(current.token),null);
