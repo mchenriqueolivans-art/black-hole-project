@@ -127,15 +127,33 @@
 .bh-home-faq-item p{margin:0;padding:0 1.2rem 1.1rem;color:var(--home-soft);line-height:1.6}
 .bh-home-faq-item a{color:var(--bh-violet-bright)}
 
-/* "Continue explorando" dentro do buraco negro, só no fim da página (posição e tamanho vêm do script). */
-.bh-home-hole-cta{position:fixed;left:0;top:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:.15em;transform:translate(-50%,-50%);
-  border-radius:50%;text-align:center;text-decoration:none;text-transform:uppercase;letter-spacing:.2em;font-stretch:var(--bh-display-stretch);font-weight:800;line-height:1.15;
-  color:var(--bh-white);text-shadow:0 0 18px rgba(196,166,255,.9);opacity:0;visibility:hidden;pointer-events:none;transition:text-shadow var(--bh-fast) ease,letter-spacing .35s ease}
-.bh-home-hole-cta span{display:block;padding-left:.2em}
-.bh-home-hole-cta i{font-style:normal;font-size:1.5em;letter-spacing:0;color:var(--bh-violet-bright);transition:transform var(--bh-fast) ease}
-.bh-home-hole-cta:hover{letter-spacing:.26em;text-shadow:0 0 26px rgba(214,201,255,1),0 0 60px rgba(167,139,250,.9)}
-.bh-home-hole-cta:hover i{transform:translateX(.3em)}
+/* "Continue explorando" dentro do buraco negro, só no fim da página (posição e tamanho vêm do script).
+   Anel de luz girando, pulso saindo do centro, texto em degradê e seta num botão redondo. */
+.bh-home-hole-cta{position:fixed;left:0;top:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:.5em;transform:translate(-50%,-50%);
+  border-radius:50%;text-align:center;text-decoration:none;color:var(--bh-white);opacity:0;visibility:hidden;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(124,58,237,.34),rgba(124,58,237,.1) 55%,transparent 78%);
+  transition:background .35s ease}
+.bh-home-hole-cta::before{content:"";position:absolute;inset:3%;border-radius:50%;padding:2px;pointer-events:none;
+  background:conic-gradient(from 0deg,transparent 0 50%,rgba(167,139,250,.5) 68%,#fff 80%,rgba(167,139,250,.5) 90%,transparent 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  filter:drop-shadow(0 0 8px rgba(196,166,255,.9));animation:bh-hole-cta-spin 5.5s linear infinite}
+.bh-home-hole-cta::after{content:"";position:absolute;inset:3%;border-radius:50%;border:1px solid rgba(214,201,255,.6);pointer-events:none;
+  animation:bh-hole-cta-pulse 2.8s ease-out infinite}
+.bh-home-hole-cta>*{position:relative}
+.bh-home-hole-cta small{font-size:.6em;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:var(--bh-violet-bright);padding-left:.3em}
+.bh-home-hole-cta b{display:grid;font-stretch:var(--bh-display-stretch);font-weight:800;font-size:1.12em;line-height:1.08;letter-spacing:.14em;text-transform:uppercase;
+  background:linear-gradient(180deg,#fff 20%,#d6c9ff 70%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(167,139,250,.75));padding-left:.14em}
+.bh-home-hole-cta i{display:grid;place-items:center;width:2.4em;height:2.4em;margin-top:.15em;border-radius:50%;font-style:normal;font-size:1.05em;line-height:1;
+  color:#fff;border:1px solid rgba(214,201,255,.75);background:rgba(167,139,250,.22);box-shadow:0 0 18px -2px rgba(167,139,250,.9);
+  transition:transform var(--bh-fast) ease,background var(--bh-fast) ease,color var(--bh-fast) ease;animation:bh-hole-cta-nudge 1.8s ease-in-out infinite}
+.bh-home-hole-cta:hover{background:radial-gradient(closest-side,rgba(124,58,237,.55),rgba(124,58,237,.18) 55%,transparent 80%)}
+.bh-home-hole-cta:hover i{background:#fff;color:#12062b;transform:scale(1.12);animation-play-state:paused}
+.bh-home-hole-cta:hover::before{animation-duration:2.2s}
 .bh-home-hole-cta:focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:4px}
+@keyframes bh-hole-cta-spin{to{transform:rotate(360deg)}}
+@keyframes bh-hole-cta-pulse{0%{transform:scale(.82);opacity:.75}100%{transform:scale(1.28);opacity:0}}
+@keyframes bh-hole-cta-nudge{50%{transform:translateX(.22em)}}
 
 /* ---------- 6. Final ---------- */
 .bh-home-finale{min-height:100dvh;display:flex;align-items:center;text-align:center;padding-block:var(--bh-space-9)}

@@ -212,12 +212,12 @@
         var rest=document.documentElement.scrollHeight-(y+vh);
         var show=wide?clamp(1-rest/(vh*.28)):0;
         if(show>0){
-          var size=stage.r*Math.min(window.innerWidth,vh)*1.5;
+          var size=stage.r*Math.min(window.innerWidth,vh)*1.62;
           holeCta.style.left=(stage.x*window.innerWidth).toFixed(1)+"px";
           holeCta.style.top=(stage.y*vh).toFixed(1)+"px";
           holeCta.style.width=size.toFixed(1)+"px";
           holeCta.style.height=size.toFixed(1)+"px";
-          holeCta.style.fontSize=Math.max(10,size*.074).toFixed(1)+"px";
+          holeCta.style.fontSize=Math.max(10,size*.066).toFixed(1)+"px";
         }
         holeCta.style.opacity=show.toFixed(3);
         holeCta.style.visibility=show>0?"visible":"hidden";

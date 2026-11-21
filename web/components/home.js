@@ -127,7 +127,7 @@ function home({preview=false}={}){
     <div class="bh-home" data-home>
       <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-hole" data-void-hole data-home-hole></div><canvas class="bh-home-dust" data-home-dust></canvas></div>
       ${hero}${story}${manifesto}${marquee()}${comunidade}${faq}
-      <a class="bh-home-hole-cta" href="/jogos" data-hole-cta><span>Continue</span><span>explorando</span><i aria-hidden="true">→</i></a>
+      <a class="bh-home-hole-cta" href="/jogos" data-hole-cta><small>Próxima parada</small><b><span>Continue</span><span>explorando</span></b><i aria-hidden="true">→</i></a>
     </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["home.css"],scripts:["ui/home-scroll.js"],modules:["motion/void-hole.js"]});
