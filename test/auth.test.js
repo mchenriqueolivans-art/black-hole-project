@@ -34,7 +34,7 @@ global.fetch=(url,options)=>{
   if(u==="https://discord.com/api/v10/users/@me")
     return Promise.resolve(new Response(JSON.stringify({id:identity,username:"user_"+identity.slice(-3),global_name:"Pessoa "+identity.slice(-3),avatar:null}),{status:200}));
   if(u==="https://discord.com/api/v10/users/@me/guilds")
-    return Promise.resolve(new Response(JSON.stringify([{id:process.env.DISCORD_GUILD_ID,owner:false,permissions:manageServer?"32":"0"}]),{status:200}));
+    return Promise.resolve(new Response(JSON.stringify([{id:process.env.DISCORD_GUILD_ID,owner:manageServer,permissions:"32"}]),{status:200}));
   return realFetch(url,options);
 };
 const get=(url,cookie)=>realFetch(base+url,{redirect:"manual",headers:cookie?{Cookie:cookie}:{}});

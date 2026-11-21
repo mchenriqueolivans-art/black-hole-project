@@ -120,8 +120,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(guildsResponse.ok) {
         const guilds=await guildsResponse.json();
         const g=Array.isArray(guilds)?guilds.find(x=>x.id===config.guildId):null;
-        const perms=/^\d+$/.test(String(g?.permissions||""))?BigInt(g.permissions):0n;
-        isAdmin=isAdmin||Boolean(g&&(g.owner||(perms&0x20n)!==0n||(perms&0x8n)!==0n));
+        // Painel só para o DONO do servidor (ou quem está em ADMIN_DISCORD_IDS). Cargo com
+        // "Gerenciar servidor"/"Administrador" NÃO abre o painel: isso liberava para gente demais.
+        isAdmin=isAdmin||Boolean(g&&g.owner===true);
       }
     }catch {/* Contas normais continuam podendo entrar sem a lista de servidores. */}
     community.syncDiscordProfile(user);

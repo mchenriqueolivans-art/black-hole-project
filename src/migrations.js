@@ -163,6 +163,14 @@ const MIGRATIONS=Object.freeze([
       );
       CREATE UNIQUE INDEX idx_guild_join_requests_pending ON esports_guild_join_requests(guild_id,discord_id) WHERE status='pending';
       CREATE INDEX idx_guild_join_requests_user ON esports_guild_join_requests(discord_id,status);`)
+  },
+  {
+    version:11,
+    name:"painel_so_dono_do_servidor",
+    // 2026-11-20: o painel abria para qualquer cargo com "Gerenciar servidor". A regra mudou
+    // (só dono do servidor / ADMIN_DISCORD_IDS); aqui caem os acessos de painel já abertos.
+    // A organização entra de novo por /admin/login; ninguém perde a conta nem o login comum.
+    up:db=>db.exec("UPDATE account_sessions SET is_admin=0,admin_expires_at=0 WHERE is_admin=1")
   }
 ]);
 
