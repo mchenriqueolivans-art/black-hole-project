@@ -43,9 +43,13 @@ function parseRoster(input, size, captain) {
   return clean;
 }
 function parseLocalDate(input) {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/.exec(String(input).trim());
-  if (!match) throw new Error("Data deve estar no formato DD/MM/AAAA HH:mm (horário da Bahia).");
-  const [,dd,mm,yyyy,hh,minute] = match.map(Number);
+  // Aceita o seletor do navegador (AAAA-MM-DDTHH:mm) e o que a pessoa costuma digitar
+  // (10/12/2027 16:30, 10/12/2027 às 16h30, 1/2/2027, 9:05). Sempre horário da Bahia.
+  const text = String(input==null?"":input).trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(text);
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s*,?\s*(?:às|as)?\s*)(\d{1,2})(?::|h)(\d{2})$/i.exec(text);
+  if (!iso && !br) throw new Error("Escolha a data e o horário do campeonato (exemplo: 10/12/2027 16:30, horário da Bahia).");
+  const [dd,mm,yyyy,hh,minute] = iso ? [iso[3],iso[2],iso[1],iso[4],iso[5]].map(Number) : [br[1],br[2],br[3],br[4],br[5]].map(Number);
   const utc = Date.UTC(yyyy, mm-1, dd, hh+3, minute);
   const local = new Date(utc-3*3600*1000);
   if (local.getUTCFullYear() !== yyyy || local.getUTCMonth()+1 !== mm || local.getUTCDate() !== dd || local.getUTCHours() !== hh || local.getUTCMinutes() !== minute) {
@@ -55,6 +59,13 @@ function parseLocalDate(input) {
   return new Date(utc).toISOString();
 }
 function money(cents) { return new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"}).format(cents/100); }
+/** Valor para <input type="datetime-local">, no horário da Bahia: "2027-12-10T16:30". */
+function inputDateTime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {timeZone:"America/Bahia", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hour12:false}).formatToParts(d).map(x=>[x.type,x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour==="24"?"00":p.hour}:${p.minute}`;
+}
 function fmtDate(iso) { return new Intl.DateTimeFormat("pt-BR", {timeZone:"America/Bahia", dateStyle:"short",timeStyle:"short"}).format(new Date(iso)); }
 // Datas para LER (padrão do site): "10 Dez"; com o ano quando não é o ano corrente.
 const MONTHS_SHORT = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
@@ -68,4 +79,4 @@ function dayParts(iso) {
 }
 function fmtDay(iso) { const p = dayParts(iso); return p ? p.day+" "+p.month+(p.sameYear ? "" : " "+p.year) : ""; }
 function fmtDayTime(iso) { const p = dayParts(iso); return p ? p.day+" "+p.month+(p.sameYear ? "" : " "+p.year)+" · "+p.time : ""; }
-module.exports = { signatureValid, verifiedWebhook, html, publicName, cleanName, parseRoster, parseLocalDate, money, fmtDate, fmtDay, fmtDayTime };
+module.exports = {inputDateTime, signatureValid, verifiedWebhook, html, publicName, cleanName, parseRoster, parseLocalDate, money, fmtDate, fmtDay, fmtDayTime };

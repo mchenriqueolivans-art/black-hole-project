@@ -315,13 +315,21 @@ function guildsFor(discordId) {
     FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id
     WHERE m.discord_id=? ORDER BY m.joined_at DESC`,discordId);
 }
-function guildsByGame(gameId){
+/**
+ * Guildas de um jogo, da que mais venceu para a que menos venceu. "Vitórias" = quedas
+ * vencidas em campeonatos homologados (arquivo leve). 'search' procura por nome ou TAG.
+ */
+function guildsByGame(gameId,{search="",limit=48}={}){
   const selected=games.requireGame(gameId,{allowLegacy:true});
+  const term=String(search==null?"":search).replace(/[\u0000-\u001f]+/g," ").trim().slice(0,40);
+  const like="%"+term.replace(/[\\%_]/g,ch=>"\\"+ch)+"%";
   return store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,g.logo_url,g.owner_discord_id,
     a.display_name owner_name,
-    (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count
+    (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count,
+    (SELECT COALESCE(SUM(t.wins),0) FROM tournament_archive_teams t WHERE t.guild_id=g.id) wins
     FROM esports_guilds g JOIN user_accounts a ON a.discord_id=g.owner_discord_id
-    WHERE g.game_id=? ORDER BY member_count DESC,g.id DESC LIMIT 48`,selected);
+    WHERE g.game_id=? AND (?='' OR g.name LIKE ? ESCAPE '\\' OR g.tag LIKE ? ESCAPE '\\')
+    ORDER BY wins DESC,member_count DESC,g.id ASC LIMIT ?`,selected,term,like,like,Math.min(48,Math.max(1,Number(limit)||48)));
 }
 /**
  * Leitura: todas as guildas agrupadas por game_id, sem limite por jogo.

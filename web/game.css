@@ -470,3 +470,26 @@
 /* A animação de "respirar" mexia no filtro e devolvia o roxo no meio do ciclo: no Fate Trigger ela mantém o cinza. */
 .bh-ga[data-game="fate-trigger"] .bh-ga-trophy .bh-ga-trophy-img{animation-name:bh-tr-breathe-mono}
 @keyframes bh-tr-breathe-mono{50%{filter:grayscale(1) brightness(1.36) contrast(1.05) drop-shadow(0 18px 24px rgba(0,0,0,.7)) drop-shadow(0 0 34px rgba(255,255,255,.55))}}
+/* ---------- Top 3 guildas + pesquisa (dono, 2026-11-20) ---------- */
+.bh-ga-search{display:flex;align-items:center;gap:.5rem;flex:1 1 20rem;max-width:30rem;padding:.3rem .3rem .3rem .9rem;border-radius:999px;
+  border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.45);transition:border-color var(--bh-fast) ease,box-shadow var(--bh-fast) ease}
+.bh-ga-search:focus-within{border-color:rgba(var(--ga-bright-rgb),.9);box-shadow:0 0 0 3px rgba(var(--ga-bright-rgb),.22)}
+.bh-ga-search-ico{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;color:rgba(255,255,255,.6)}
+.bh-ga-search-input{flex:1 1 auto;min-width:0;border:0;outline:0;background:none;color:var(--bh-white);font:inherit;font-size:.95rem;padding:.45rem 0}
+.bh-ga-search-input::placeholder{color:rgba(255,255,255,.5)}
+.bh-ga-search-input::-webkit-search-cancel-button{filter:invert(1);opacity:.6}
+.bh-ga-search-btn{flex:none;border:0;border-radius:999px;padding:.55rem 1.1rem;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;
+  color:#000;background:var(--bh-white);transition:transform var(--bh-fast) ease,opacity var(--bh-fast) ease}
+.bh-ga-search-btn:hover{opacity:.88}
+.bh-ga-search-btn:active{transform:scale(.97)}
+.bh-ga-search-info{margin:var(--bh-space-4) 0 0;color:rgba(255,255,255,.72)}
+.bh-ga-search-info a{color:var(--bh-white);font-weight:600}
+.bh-ga-org{position:relative}
+.bh-ga-org-rank{position:absolute;top:.9rem;right:.9rem;min-width:2.3rem;padding:.2rem .5rem;border-radius:999px;text-align:center;font-weight:800;font-size:.8rem;
+  color:#000;background:linear-gradient(180deg,#fff,rgba(var(--ga-light-rgb),1))}
+.bh-ga-org[data-rank="1"]{border-color:rgba(var(--ga-bright-rgb),.75);box-shadow:0 0 50px -22px rgba(var(--ga-bright-rgb),.95)}
+.bh-ga-org-wins{display:block;margin-top:.6rem;color:rgba(255,255,255,.7);font-size:.85rem}
+.bh-ga-org-wins b{color:var(--bh-white);font-variant-numeric:tabular-nums}
+.bh-ga-orgs-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin:var(--bh-space-5) 0 0;color:rgba(255,255,255,.7);font-size:.9rem}
+.bh-ga-orgs-actions span{margin-right:.2rem}
+@media (max-width:640px){.bh-ga-search{flex-basis:100%;max-width:none}}

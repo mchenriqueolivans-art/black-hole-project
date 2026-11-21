@@ -99,6 +99,8 @@ async function route(req,res,u,current) {
     if(!current) return redirect(res,method==="GET"?"/admin/login?next="+encodeURIComponent(u.pathname+u.search):"/admin/login");
     // A hora de painel venceu: volta ao login do Discord e retorna para a mesma tela.
     if(!current.isAdmin&&current.adminExpired&&method==="GET") return redirect(res,"/admin/login?next="+encodeURIComponent(u.pathname+u.search));
+    // Enviou um formulário com a hora de painel vencida: avisa o motivo em vez de parecer falta de permissão.
+    if(!current.isAdmin&&current.adminExpired) return errorPage(res,403,"O seu acesso ao painel venceu (dura 1 hora por segurança). Abra o Painel de novo para entrar pelo Discord e repita o envio.");
     if(!current.isAdmin) return errorPage(res,403,"Acesso exclusivo da organização. Seu perfil pessoal está em Minha conta.");
     if(await adminRoutes.handle(req,res,u,current)) return;
   }

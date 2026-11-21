@@ -145,29 +145,34 @@ function marketPanel(game){
 
 // Cartão de vidro de uma guilda: logo, TAG, nome, descrição e líder. Sem contagem de
 // membros. A TAG fica por baixo da logo: se a imagem não carregar, é a TAG que aparece.
-function guildCard(g){
+function guildCard(g,rank=0){
   const logo=community.guildLogo(g);
   const tag=String(g.tag||"").slice(0,5);
-  return `<li><a class="bh-ga-org" href="/guilda/${Number(g.id)}">
+  const wins=Number(g.wins||0);
+  return `<li><a class="bh-ga-org${rank?" bh-ga-org--top":""}" href="/guilda/${Number(g.id)}"${rank?` data-rank="${rank}"`:""}>
+    ${rank?`<span class="bh-ga-org-rank" aria-label="Top ${rank}">${rank}º</span>`:""}
     <span class="bh-ga-org-top">
       <span class="bh-ga-org-logo"><span aria-hidden="true">${h(tag.slice(0,3))}</span>${logo?`<img src="${h(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}</span>
       <span class="bh-ga-org-id"><strong class="bh-ga-org-name">${h(g.name)}</strong>
         <span class="bh-ga-org-tag">${h(tag)}</span></span>
     </span>
     ${g.description?`<span class="bh-ga-org-text">${h(g.description)}</span>`:""}
+    <span class="bh-ga-org-wins"><b>${wins.toLocaleString("pt-BR")}</b> ${wins===1?"vitória":"vitórias"}</span>
     <span class="bh-ga-org-foot"><span class="bh-ga-org-lead"><span>Líder</span><b>${h(g.owner_name||"A definir")}</b></span>
       <span class="bh-ga-org-go">Conhecer <i aria-hidden="true">↗</i></span></span>
   </a></li>`;
 }
 
-function gameArea(gameId,{preview=false}={}){
+function gameArea(gameId,{preview=false,guildSearch=""}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/jogos"})})}</div></section>`});
 
   const market=MARKET.has(game.id);
   const tournaments=store.tournamentsByGame(game.id).filter(t=>t.status!=="draft"&&t.status!=="cancelled");
-  const guilds=community.guildsByGame(game.id);
+  // Vitrine: só o top 3 (mais vitórias). As outras guildas aparecem pela pesquisa.
+  const query=String(guildSearch||"").replace(/\s+/g," ").trim().slice(0,40);
+  const guilds=query?community.guildsByGame(game.id,{search:query,limit:24}):community.guildsByGame(game.id,{limit:3});
 
   const destaque=`<section class="bh-ga-section" id="destaque"><div class="bh-wrap">
     ${market?marketPanel(game):tournamentPanel(game,tournaments)}</div></section>`;
@@ -179,11 +184,18 @@ function gameArea(gameId,{preview=false}={}){
   const dialogs=session&&!soon?guildDialogs(session,game.id):"";
   // Só o cabeçalho fica no vidro; os cartões das guildas ficam fora, logo abaixo.
   const guildas=`<section class="bh-ga-section" id="guildas"><div class="bh-wrap">
-    <div class="bh-ga-orgs-head"><h2>Organizações - ${h(game.tag)}</h2>
-      ${soon?'<span class="bh-ga-soon">Em breve</span>':`<div class="bh-row">${session?c.button({label:"Criar guilda",data:{"bh-open":"guild-create"}}):c.button({label:"Criar guilda",href:loginHref})}${session?c.button({label:"Entrar com convite",variant:"ghost",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",href:loginHref})}</div>`}</div>
-    ${guilds.length?`<ul class="bh-ga-org-grid">${guilds.map(guildCard).join("")}</ul>`
+    <div class="bh-ga-orgs-head"><h2>${query?"Guildas":"Top 3 guildas"} - ${h(game.tag)}</h2>
+      ${soon?'<span class="bh-ga-soon">Em breve</span>':`<form class="bh-ga-search" method="get" action="/jogo/${h(game.id)}#guildas" role="search">
+        <label class="bh-visually-hidden" for="guild-search">Procurar guilda de ${h(game.name)}</label>
+        <svg class="bh-ga-search-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+        <input class="bh-ga-search-input" id="guild-search" name="guilda" type="search" maxlength="40" autocomplete="off" placeholder="Procurar guilda por nome ou TAG" value="${h(query)}">
+        <button class="bh-ga-search-btn" type="submit">Buscar</button></form>`}</div>
+    ${query?`<p class="bh-ga-search-info">${guilds.length?`${guilds.length} ${guilds.length===1?"guilda encontrada":"guildas encontradas"} para “${h(query)}”.`:`Nenhuma guilda encontrada para “${h(query)}”.`} <a href="/jogo/${h(game.id)}#guildas">Ver o top 3</a></p>`:""}
+    ${guilds.length?`<ul class="bh-ga-org-grid">${guilds.map((g,i)=>guildCard(g,query?0:i+1)).join("")}</ul>`
+      :query?""
       :soon?`<p class="bh-ga-empty">As guildas de ${h(game.name)} chegam em breve.</p>`
       :`<p class="bh-ga-empty">Nenhuma guilda ainda. Crie a primeira guilda de ${h(game.name)} e convide a sua equipe.</p>`}
+    ${soon?"":`<p class="bh-ga-orgs-actions"><span>Quer a sua própria equipe ou já tem convite?</span>${session?c.button({label:"Criar guilda",size:"sm",data:{"bh-open":"guild-create"}}):c.button({label:"Criar guilda",size:"sm",href:loginHref})}${session?c.button({label:"Entrar com convite",variant:"ghost",size:"sm",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"sm",href:loginHref})}</p>`}
     ${dialogs}
   </div></section>`;
 

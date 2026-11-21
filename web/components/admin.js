@@ -238,7 +238,7 @@ function adminTournamentNew(session){
   const content=panel("Dados do campeonato",`<form class="bh-admin-form" method="post" action="/admin/criar">${csrf(session)}
       ${field("Nome do campeonato",'<input class="bh-input" name="title" required minlength="2" maxlength="80" placeholder="Ex.: VOID CUP · Abertura">')}
       ${field("Jogo",gameSelect())}
-      ${field("Início (horário da Bahia)",'<input class="bh-input" name="starts_at" required placeholder="10/12/2027 16:30">')}
+      ${field("Início (horário da Bahia)",'<input class="bh-input" name="starts_at" type="datetime-local" required>')}
       ${field("Modo",`<select class="bh-input" name="mode">${opt("solo","Solo")}${opt("duo","Dupla")}<option value="squad" selected>Equipe</option></select>`)}
       ${field("Jogadores por equipe",'<input class="bh-input" name="team_size" type="number" min="1" max="10" value="4" required>')}
       ${field("Vagas",'<input class="bh-input" name="capacity" type="number" min="2" max="512" value="16" required>')}
@@ -302,7 +302,7 @@ function adminTournament(t,session,wantedTab=""){
     content=panel("Dados do campeonato",`<form class="bh-admin-form" method="post" action="/admin/editar">${hidden}
       ${field("Nome",'<input class="bh-input" name="title" required value="'+h(t.title)+'">')}
       ${field("Jogo",gameSelect(t.game_id||"legacy",{allowLegacy:true}))}
-      ${field("Data e horário (Bahia)",'<input class="bh-input" name="starts_at" required value="'+h(fmtDate(t.starts_at).replace(",",""))+'">')}
+      ${field("Data e horário (Bahia)",'<input class="bh-input" name="starts_at" type="datetime-local" required value="'+h(require("../../src/security").inputDateTime(t.starts_at))+'">')}
       ${field("Modo",`<select class="bh-input" name="mode">${[["solo","Solo"],["duo","Dupla"],["squad","Equipe"]].map(([m,l])=>opt(m,l,t.mode)).join("")}</select>`)}
       ${field("Jogadores por equipe",'<input class="bh-input" name="team_size" type="number" min="1" max="10" required value="'+t.players_per_team+'">')}
       ${field("Vagas",'<input class="bh-input" name="capacity" type="number" min="2" max="512" required value="'+t.capacity+'">')}
