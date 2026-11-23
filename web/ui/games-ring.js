@@ -16,6 +16,7 @@
   var counter=root.querySelector("[data-ring-count]");
   var title=root.querySelector("[data-ring-title]");
   var dots=[].slice.call(root.querySelectorAll("[data-ring-dot]"));
+  var glow=root.querySelector(".bh-gs-glow");
   var n=slots.length;
   if(!ring||n<2)return;
 
@@ -64,6 +65,13 @@
       front=f;
       if(counter)counter.textContent=String(f+1).padStart(2,"0")+" / "+String(n).padStart(2,"0");
       if(title)title.textContent=slots[f].getAttribute("data-name")||"";
+      // A luz atrás do palco e o nome embaixo acompanham a cor do jogo da frente.
+      var card=slots[f].querySelector(".bh-gc");
+      var rgb=card?getComputedStyle(card).getPropertyValue("--gc").trim():"";
+      if(rgb){
+        if(glow)glow.style.background="radial-gradient(closest-side,rgba("+rgb+",.4),rgba("+rgb+",.1) 55%,transparent 75%)";
+        if(title)title.style.color="rgb("+rgb+")";
+      }
       dots.forEach(function(dot,i){dot.setAttribute("aria-current",i===f?"true":"false");});
     }
   }

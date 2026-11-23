@@ -118,7 +118,11 @@ function status(state){
 const GAME_ART={"fate-trigger":{src:"images/jogo-fate-trigger.webp",w:760,h:1072},
   valorant:{src:"images/jogo-valorant.webp",w:900,h:1200},
   superhero:{src:"images/jogo-superhero.webp",w:730,h:630},
-  "gta-vi":{src:"images/jogo-gta-vi.webp",w:810,h:1080}};
+  "gta-vi":{src:"images/jogo-gta-vi.webp",w:810,h:1080},
+  // Free Fire: arte oficial da página de personagens da Garena (ff.garena.com). Fortnite: arte
+  // oficial da temporada na loja da Epic (cdn2.unrealengine.com). Baixadas em 2026-11-23.
+  "free-fire":{src:"images/jogo-free-fire.webp",w:765,h:1020},
+  fortnite:{src:"images/jogo-fortnite.webp",w:900,h:1200}};
 function gameCard(game,{tournaments=0,guilds=0}={}){
   const plural=(n,one,many)=>`<span><b class="bh-num">${Number(n)}</b>${n===1?one:many}</span>`;
   const art=GAME_ART[game.id];
@@ -215,4 +219,4 @@ function codeInput({name="code",label="Código",hint="",groups=[4,4,4],mode="tex
     <p class="bh-code-message" aria-live="polite">${h(hint)}</p></div>`;
 }
 
-module.exports={page,blackHoleHero,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput,gameSearch,gameSearchEmpty,gameSearchAttrs,GAME_ART};
+module.exports={GAME_ART,page,blackHoleHero,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput,gameSearch,gameSearchEmpty,gameSearchAttrs};
