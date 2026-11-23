@@ -1,0 +1,107 @@
+/*
+ * BLACK HOLE — vitrine circular de jogos (/jogos). Pedido do dono (2026-11-23):
+ * "um círculo: ao passar o scroll, roda os jogos como se fosse uma vitrine de cartas de vidro".
+ *
+ * As cartas ficam sobre um arco em 3D. A rolagem da página gira o arco: cada jogo
+ * passa pela frente, um de cada vez. Serve para qualquer quantidade de jogos.
+ * Sem JavaScript, em telas estreitas ou em navegador antigo, a página continua
+ * sendo a grade simples de cartões (o CSS só muda quando a classe is-live entra).
+ */
+(function(){
+  "use strict";
+  var root=document.querySelector("[data-games-ring]");
+  if(!root)return;
+  var ring=root.querySelector("[data-ring]");
+  var slots=[].slice.call(root.querySelectorAll("[data-ring-card]"));
+  var counter=root.querySelector("[data-ring-count]");
+  var title=root.querySelector("[data-ring-title]");
+  var dots=[].slice.call(root.querySelectorAll("[data-ring-dot]"));
+  var n=slots.length;
+  if(!ring||n<2)return;
+
+  var STEP=34;        // graus entre uma carta e a próxima
+  var PER=170;        // pixels de rolagem para trocar de jogo
+  var pos=0,front=-1,live=false,radius=600,raf=0;
+  var clamp=function(v,a,b){return Math.max(a,Math.min(b,v));};
+  var wide=function(){return window.innerWidth>=900&&window.innerHeight>=560;};
+
+  function measure(){
+    var card=slots[0].getBoundingClientRect().width||280;
+    radius=card*1.95;
+  }
+  function setLive(on){
+    if(on===live)return;
+    live=on;
+    root.classList.toggle("is-live",on);
+    if(on){
+      root.style.height="calc(100vh + "+((n-1)*PER)+"px)";
+      measure();
+    }else{
+      root.style.height="";
+      slots.forEach(function(el){el.style.transform="";el.style.opacity="";el.style.zIndex="";el.style.pointerEvents="";el.classList.remove("is-front");});
+      front=-1;
+    }
+  }
+  function goal(){
+    var top=root.getBoundingClientRect().top;
+    return clamp(-top/PER,0,n-1);
+  }
+  function paint(){
+    for(var i=0;i<n;i++){
+      var d=i-pos,a=clamp(d*STEP,-118,118),rad=a*Math.PI/180;
+      var x=Math.sin(rad)*radius,z=(Math.cos(rad)-1)*radius;
+      var near=Math.abs(d);
+      var el=slots[i];
+      el.style.transform="translate3d("+x.toFixed(1)+"px,0,"+z.toFixed(1)+"px) rotateY("+(-a).toFixed(2)+"deg) scale("+(1-Math.min(.16,near*.08)).toFixed(3)+")";
+      el.style.opacity=clamp(1.08-near*.3,0,1).toFixed(3);
+      el.style.zIndex=String(100-Math.round(near*10));
+      el.style.pointerEvents=near<2.4?"auto":"none";
+    }
+    var f=clamp(Math.round(pos),0,n-1);
+    if(f!==front){
+      if(front>=0)slots[front].classList.remove("is-front");
+      slots[f].classList.add("is-front");
+      front=f;
+      if(counter)counter.textContent=String(f+1).padStart(2,"0")+" / "+String(n).padStart(2,"0");
+      if(title)title.textContent=slots[f].getAttribute("data-name")||"";
+      dots.forEach(function(dot,i){dot.setAttribute("aria-current",i===f?"true":"false");});
+    }
+  }
+  function frame(){
+    raf=0;
+    if(!live)return;
+    var g=goal();
+    pos+=(g-pos)*.14;
+    if(Math.abs(g-pos)<.001)pos=g;
+    paint();
+    if(pos!==g)raf=requestAnimationFrame(frame);
+  }
+  function kick(){if(live&&!raf)raf=requestAnimationFrame(frame);}
+  function goTo(i){
+    var y=root.getBoundingClientRect().top+window.scrollY+i*PER;
+    window.scrollTo({top:y,behavior:"smooth"});
+  }
+
+  // Clique numa carta que não está na frente traz ela para a frente em vez de abrir.
+  slots.forEach(function(el,i){
+    el.addEventListener("click",function(event){
+      if(!live||i===front)return;
+      event.preventDefault();goTo(i);
+    });
+    var link=el.querySelector("a");
+    if(link)link.addEventListener("focus",function(){if(live&&i!==front)goTo(i);});
+  });
+  dots.forEach(function(dot,i){dot.addEventListener("click",function(){if(live)goTo(i);});});
+  window.addEventListener("keydown",function(event){
+    if(!live||event.altKey||event.ctrlKey||event.metaKey)return;
+    var tag=(event.target&&event.target.tagName)||"";
+    if(/INPUT|TEXTAREA|SELECT/.test(tag))return;
+    if(event.key==="ArrowRight"){event.preventDefault();goTo(clamp(front+1,0,n-1));}
+    else if(event.key==="ArrowLeft"){event.preventDefault();goTo(clamp(front-1,0,n-1));}
+  });
+
+  window.addEventListener("scroll",kick,{passive:true});
+  window.addEventListener("resize",function(){setLive(wide());if(live){measure();pos=goal();paint();}});
+  setLive(wide());
+  if(live){pos=goal();paint();}
+})();
