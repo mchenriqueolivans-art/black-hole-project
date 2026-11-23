@@ -111,5 +111,12 @@
   window.addEventListener("scroll",kick,{passive:true});
   window.addEventListener("resize",function(){setLive(wide());if(live){measure();pos=goal();paint();}});
   setLive(wide());
+  // A vitrine abre com o SEGUNDO jogo na frente (pedido do dono, 2026-11-23): assim já aparece uma
+  // carta de cada lado. A página nasce rolada até ele; rolar para cima traz o primeiro jogo.
+  // Só vale quando a pessoa chega no topo (recarregar no meio da página mantém onde ela estava).
+  if(live&&window.scrollY<4){
+    var startAt=Math.min(1,n-1);
+    window.scrollTo(0,root.getBoundingClientRect().top+window.scrollY+startAt*PER);
+  }
   if(live){pos=goal();paint();}
 })();
