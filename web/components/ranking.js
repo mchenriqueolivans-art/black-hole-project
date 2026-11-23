@@ -28,7 +28,7 @@ function gamePicker(kind,game){
   const check='<span class="bh-rk-check" aria-hidden="true">✓</span>';
   const tile=g=>{
     const on=game===g.id,art=c.GAME_ART[g.id];
-    return `<li${c.gameSearchAttrs(g)}><a class="bh-rk-game${on?" is-on":""}" href="${h(link(g.id))}"${on?' aria-current="page"':""}>
+    return `<li${c.gameSearchAttrs(g)}><a class="bh-rk-game${on?" is-on":""}" href="${h(link(g.id))}"${on?' aria-current="page"':""} data-game="${h(g.id)}">
       <span class="bh-rk-game-art">${art?`<img src="${h(assetUrl(art.src))}" alt="" loading="lazy" decoding="async">`:`<span aria-hidden="true">${h(g.tag)}</span>`}</span>
       <span class="bh-rk-game-name">${h(g.name)}</span><span class="bh-rk-game-tag">${h(g.tag)}</span>${on?check:""}</a></li>`;
   };
