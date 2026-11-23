@@ -63,6 +63,99 @@ const P3_FEATURES=[
   ["Área de streamers","Um espaço pensado para quem cria conteúdo."]
 ];
 const P3_TICKER=["P3ninha Otimizador","Desconto pela BLACK HOLE","Mais FPS","Microfone","Drivers","App de call","Área de streamers"];
+// Link de afiliado da BLACK HOLE na NoPing (parceiro, 2026-11-23).
+const NOPING_LINK="https://nopi.ng/blackhole";
+const NOPING_FEATURES=[
+  ["Menos ping","Rota mais curta e estável até o servidor do jogo."],
+  ["Menos perda de pacote","Conexão firme no meio da partida, sem travar."],
+  ["Anti-lag","Prioriza o tráfego do jogo na sua internet."],
+  ["Teste grátis","Experimente antes de assinar, pela BLACK HOLE."]
+];
+const NOPING_TICKER=["NoPing","Desconto pela BLACK HOLE","Menos ping","Menos lag","Rota otimizada","Conexão estável","Teste grátis"];
+
+// Palco (janela de app) de cada parceiro. assetUrl é chamado na hora de renderizar.
+function p3Stage(){
+  const logo=assetUrl("images/p3ninha-logo.webp");
+  return `<div class="bh-shop-stage" aria-hidden="true">
+    <div class="bh-shop-halo"></div>
+    <img class="bh-shop-logo" src="${logo}" alt="" width="640" height="640">
+    <div class="bh-shop-window">
+      <div class="bh-shop-window-bar"><img src="${logo}" alt="" width="64" height="64"><b>P3ninha</b><span><i></i><i></i><i></i></span></div>
+      <div class="bh-shop-window-body">
+        <div class="bh-shop-gauge"><i></i><b>FPS</b></div>
+        <div class="bh-shop-meters">
+          <div class="bh-shop-meter"><span>Sistema</span><b class="m1"></b></div>
+          <div class="bh-shop-meter"><span>Microfone</span><b class="m2"></b></div>
+          <div class="bh-shop-meter"><span>Drivers</span><b class="m3"></b></div>
+          <div class="bh-shop-meter"><span>Rede</span><b class="m4"></b></div>
+        </div>
+      </div>
+      <div class="bh-shop-window-foot"><span class="bh-shop-run">Otimizar</span><span class="bh-shop-state"><i></i>PC pronto para jogar</span></div>
+    </div>
+  </div>`;
+}
+function nopingStage(){
+  const bars="<i></i>".repeat(11);
+  return `<div class="bh-shop-stage bh-shop-stage--np" aria-hidden="true">
+    <div class="bh-shop-halo"></div>
+    <div class="bh-shop-window bh-shop-window--np">
+      <div class="bh-shop-window-bar"><span class="bh-shop-np-mark">N</span><b>NoPing</b><span><i></i><i></i><i></i></span></div>
+      <div class="bh-shop-window-body bh-shop-np-body">
+        <div class="bh-shop-np-ping"><span>Seu ping</span><b><em class="bh-shop-np-old">128ms</em><em class="bh-shop-np-arrow">→</em><em class="bh-shop-np-new">24ms</em></b></div>
+        <div class="bh-shop-np-graph">${bars}</div>
+        <ul class="bh-shop-np-stats"><li><span>Perda</span><b>0%</b></li><li><span>Rota</span><b>Otimizada</b></li><li><span>Jitter</span><b>Baixo</b></li></ul>
+      </div>
+      <div class="bh-shop-window-foot"><span class="bh-shop-run">Conectar</span><span class="bh-shop-state"><i></i>Conectado · rota otimizada</span></div>
+    </div>
+  </div>`;
+}
+
+const PARTNERS=[
+  {id:"p3ninha",name:"P3ninha",titleA:"P3ninha",titleB:"Otimizador",
+    lead:"O app que deixa o seu PC pronto para o campeonato: otimizador, mais FPS, microfone, drivers, call e área de streamers num lugar só.",
+    cta:{label:"Garantir com desconto",url:P3_CHECKOUT},affiliate:true,
+    note:"A compra é finalizada no site do P3ninha, que abre em outra aba já com o desconto da BLACK HOLE.",
+    ticker:P3_TICKER,features:P3_FEATURES,stage:p3Stage},
+  {id:"noping",name:"NoPing",titleA:"NoPing",titleB:"Menos ping",
+    lead:"Rota otimizada até o servidor do jogo: menos ping, menos perda de pacote e uma conexão mais estável na hora da partida.",
+    cta:{label:"Reduzir meu ping",url:NOPING_LINK},affiliate:false,
+    note:"O teste grátis abre no site da NoPing, já com o desconto da BLACK HOLE.",
+    ticker:NOPING_TICKER,features:NOPING_FEATURES,stage:nopingStage}
+];
+
+const tickerTrack=p=>{const t=p.ticker.map(x=>`<span>${h(x)}</span>`).join("");return t+t+t+t;};
+
+/** Carrossel de parceiros em destaque (passa sozinho; ui/loja-promo.js). */
+function promo(){
+  const slide=(p,i)=>`<article class="bh-shop-slide${i===0?" is-on":""}" data-shop-slide role="group" aria-roledescription="anúncio" aria-label="${h(p.name)} — parceiro ${i+1} de ${PARTNERS.length}"${i===0?"":" hidden"}>
+    <div class="bh-shop-ticker" aria-hidden="true"><div class="bh-shop-ticker-track">${tickerTrack(p)}</div></div>
+    <section class="bh-shop-hero"${i===0?' id="otimizador"':""}>
+      <div class="bh-shop-wrap bh-shop-hero-grid">
+        <div class="bh-shop-copy">
+          <span class="bh-shop-chip">Destaque principal</span>
+          <h1 class="bh-shop-title">${h(p.titleA)} <span>${h(p.titleB)}</span></h1>
+          <p class="bh-shop-lead">${h(p.lead)}</p>
+          <div class="bh-shop-actions">
+            <a class="bh-shop-btn bh-shop-btn--main" href="${p.cta.url}" target="_blank" rel="noopener">${h(p.cta.label)} <i aria-hidden="true">↗</i></a>
+            ${p.affiliate?'<button class="bh-shop-btn" type="button" data-bh-open="shop-afiliado">Quero ser afiliado</button>':""}
+          </div>
+          <p class="bh-shop-note">${h(p.note)}</p>
+        </div>
+        ${p.stage()}
+      </div>
+      <div class="bh-shop-wrap"><ul class="bh-shop-feats">${p.features.map(([t,d])=>`<li><strong>${h(t)}</strong><span>${h(d)}</span></li>`).join("")}</ul></div>
+    </section>
+  </article>`;
+  const dots=PARTNERS.map((p,i)=>`<button type="button" class="bh-shop-dot${i===0?" is-on":""}" data-shop-dot="${i}" aria-current="${i===0?"true":"false"}"><span>${h(p.name)}</span></button>`).join("");
+  return `<div class="bh-shop-promo" data-shop-promo aria-roledescription="carrossel" aria-label="Parceiros em destaque">
+    <div class="bh-shop-slides" data-shop-slides>${PARTNERS.map(slide).join("")}</div>
+    <div class="bh-shop-promo-nav">
+      <button type="button" class="bh-shop-promo-arrow" data-shop-prev aria-label="Parceiro anterior">‹</button>
+      <div class="bh-shop-dots-row">${dots}</div>
+      <button type="button" class="bh-shop-promo-arrow" data-shop-next aria-label="Próximo parceiro">›</button>
+    </div>
+  </div>`;
+}
 
 // Vitrine de produtos físicos (coleção BLACK HOLE). Cada cartão usa o mockup INTEIRO
 // do dono, como ele fez (web/images/loja/): nada de recortar peça nem de recriar por IA
@@ -111,7 +204,6 @@ function shopPage(session,{affiliateSent=false}={}){
       +soonCard("ico-star","Créditos BLACK HOLE","Saldo da casa para usar na loja e nos campeonatos.");
   // Filtro: só as categorias que têm produto (e some se sobrar uma só).
   const merchCats=MERCH_CATS.filter(([value])=>value==="tudo"||MERCH.some(m=>m[2]===value));
-  const ticker=P3_TICKER.map(t=>`<span>${h(t)}</span>`).join("");
   const logo=assetUrl("images/p3ninha-logo.webp");
 
   const field=(name,label,attrs,hint="")=>`<label class="bh-shop-field"><span>${h(label)}</span><input class="bh-shop-input" name="${name}" required ${attrs}>${hint?`<small>${h(hint)}</small>`:""}</label>`;
@@ -142,47 +234,7 @@ function shopPage(session,{affiliateSent=false}={}){
 
   const body=`<div class="bh-shop">
     ${affiliateSent?'<p class="bh-shop-flash" role="status">Pedido de afiliado enviado. A equipe vai entrar em contato.</p>':""}
-    <div class="bh-shop-ticker" aria-hidden="true"><div class="bh-shop-ticker-track">${ticker}${ticker}${ticker}${ticker}</div></div>
-
-    <section class="bh-shop-hero" id="otimizador">
-      <div class="bh-shop-wrap bh-shop-hero-grid">
-        <div class="bh-shop-copy">
-          <span class="bh-shop-chip">Destaque principal</span>
-          <h1 class="bh-shop-title">P3ninha <span>Otimizador</span></h1>
-          <p class="bh-shop-lead">O app que deixa o seu PC pronto para o campeonato: otimizador, mais FPS, microfone, drivers, call e área de streamers num lugar só.</p>
-          <div class="bh-shop-actions">
-            <a class="bh-shop-btn bh-shop-btn--main" href="${P3_CHECKOUT}" target="_blank" rel="noopener">Garantir com desconto <i aria-hidden="true">↗</i></a>
-            <button class="bh-shop-btn" type="button" data-bh-open="shop-afiliado">Quero ser afiliado</button>
-          </div>
-          <p class="bh-shop-note">A compra é finalizada no site do P3ninha, que abre em outra aba já com o desconto da BLACK HOLE.</p>
-        </div>
-
-        <div class="bh-shop-stage" aria-hidden="true">
-          <div class="bh-shop-halo"></div>
-          <img class="bh-shop-logo" src="${logo}" alt="" width="640" height="640">
-          <div class="bh-shop-window">
-            <div class="bh-shop-window-bar"><img src="${logo}" alt="" width="64" height="64"><b>P3ninha</b><span><i></i><i></i><i></i></span></div>
-            <div class="bh-shop-window-body">
-              <div class="bh-shop-gauge"><i></i><b>FPS</b></div>
-              <div class="bh-shop-meters">
-                <div class="bh-shop-meter"><span>Sistema</span><b class="m1"></b></div>
-                <div class="bh-shop-meter"><span>Microfone</span><b class="m2"></b></div>
-                <div class="bh-shop-meter"><span>Drivers</span><b class="m3"></b></div>
-                <div class="bh-shop-meter"><span>Rede</span><b class="m4"></b></div>
-              </div>
-            </div>
-            <div class="bh-shop-window-foot"><span class="bh-shop-run">Otimizar</span><span class="bh-shop-state"><i></i>PC pronto para jogar</span></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="bh-shop-section">
-      <div class="bh-shop-wrap">
-        <ul class="bh-shop-feats">${P3_FEATURES.map(([t,d])=>`<li><strong>${h(t)}</strong><span>${h(d)}</span></li>`).join("")}</ul>
-        <p class="bh-shop-more">E muito mais dentro do app.</p>
-      </div>
-    </section>
+    ${promo()}
 
     <section class="bh-shop-section" id="loja">
       <div class="bh-shop-wrap">
@@ -201,7 +253,7 @@ function shopPage(session,{affiliateSent=false}={}){
     </section>
     ${affiliate}
   </div>`;
-  return c.page({title:"Loja",body,styles:["shop.css"],scripts:["ui/afiliado.js","ui/cursor-fogo.js","ui/loja.js"]});
+  return c.page({title:"Loja",body,styles:["shop.css"],scripts:["ui/afiliado.js","ui/cursor-fogo.js","ui/loja.js","ui/loja-promo.js"]});
 }
 function redeemDone(session,productName){
   const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">

@@ -59,6 +59,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/guildas.js":JS,
   "ui/afiliado.js":JS,
   "ui/loja.js":JS,
+  "ui/loja-promo.js":JS,
   "ui/cursor-fogo.js":JS,
   "ui/parallax.js":JS,
   "ui/home-scroll.js":JS,

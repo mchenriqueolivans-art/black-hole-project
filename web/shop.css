@@ -252,3 +252,54 @@
 /* Foto em pé (modelo de corpo inteiro): o quadro fica 3:4 em vez de quadrado. */
 .bh-shop-prod-img[data-shop-shape="retrato"]{aspect-ratio:3/4}
 .bh-shop-tabs[hidden]{display:none}
+
+/* ===================== Rodízio de parceiros (dono, 2026-11-23) ===================== */
+.bh-shop-promo{position:relative}
+.bh-shop-slides{position:relative}
+.bh-shop-slide{display:none}
+.bh-shop-slide.is-on{display:block;animation:bh-shop-slidein .5s var(--sh-ease) both}
+@keyframes bh-shop-slidein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* barra de controle: setas + bolinhas com o nome do parceiro */
+.bh-shop-promo-nav{display:flex;align-items:center;justify-content:center;gap:.9rem;flex-wrap:wrap;padding:1rem 1.2rem 0}
+.bh-shop-promo-arrow{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;border:1px solid var(--sh-line);background:rgba(255,255,255,.04);
+  color:var(--sh-soft);font-size:1.3rem;line-height:1;cursor:pointer;transition:border-color var(--bh-fast) ease,color var(--bh-fast) ease,background var(--bh-fast) ease}
+.bh-shop-promo-arrow:hover{border-color:var(--sh-green);color:#fff;background:rgba(var(--sh-rgb),.14)}
+.bh-shop-dots-row{display:flex;flex-wrap:wrap;gap:.5rem}
+.bh-shop-dot{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .9rem;border-radius:999px;cursor:pointer;
+  border:1px solid var(--sh-line);background:rgba(255,255,255,.03);color:var(--sh-mute);font:inherit;font-size:.78rem;font-weight:800;letter-spacing:.06em;
+  text-transform:uppercase;transition:border-color var(--bh-fast) ease,color var(--bh-fast) ease,background var(--bh-fast) ease}
+.bh-shop-dot::before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:currentColor;opacity:.5}
+.bh-shop-dot:hover{color:var(--sh-soft);border-color:rgba(var(--sh-rgb),.5)}
+.bh-shop-dot.is-on{color:#12062b;background:var(--sh-green);border-color:var(--sh-green)}
+.bh-shop-dot.is-on::before{opacity:1;background:#12062b}
+.bh-shop-promo-arrow:focus-visible,.bh-shop-dot:focus-visible{outline:2px solid var(--sh-green);outline-offset:3px}
+
+/* ---- Palco da NoPing: janela de "ping" ---- */
+.bh-shop-window--np .bh-shop-window-bar b{color:#fff}
+.bh-shop-np-mark{display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:.5rem;font-weight:900;font-size:.95rem;
+  color:#12062b;background:linear-gradient(180deg,#fff,var(--sh-green))}
+.bh-shop-np-body{display:block;padding:1.2rem 1.15rem}
+.bh-shop-np-ping{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;margin-bottom:1rem}
+.bh-shop-np-ping span{font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--sh-mute)}
+.bh-shop-np-ping b{display:inline-flex;align-items:baseline;gap:.5rem;font-stretch:var(--bh-display-stretch,125%);font-weight:900;font-size:1.25rem}
+.bh-shop-np-old{color:var(--sh-mute);text-decoration:line-through;font-size:.95rem;opacity:.75}
+.bh-shop-np-arrow{color:var(--sh-green)}
+.bh-shop-np-new{color:#fff;text-shadow:0 0 14px rgba(var(--sh-rgb),.8)}
+.bh-shop-np-graph{display:flex;align-items:flex-end;gap:.3rem;height:5.2rem;margin-bottom:1.1rem;padding:.4rem .2rem 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.bh-shop-np-graph i{flex:1;border-radius:3px 3px 0 0;background:linear-gradient(180deg,var(--sh-green),rgba(var(--sh-rgb),.25));transform-origin:bottom;animation:bh-shop-np-bar 3.4s var(--sh-ease) infinite}
+.bh-shop-np-graph i:nth-child(1){height:92%;animation-delay:0.00s}
+.bh-shop-np-graph i:nth-child(2){height:84%;animation-delay:0.12s}
+.bh-shop-np-graph i:nth-child(3){height:74%;animation-delay:0.24s}
+.bh-shop-np-graph i:nth-child(4){height:66%;animation-delay:0.36s}
+.bh-shop-np-graph i:nth-child(5){height:58%;animation-delay:0.48s}
+.bh-shop-np-graph i:nth-child(6){height:50%;animation-delay:0.60s}
+.bh-shop-np-graph i:nth-child(7){height:44%;animation-delay:0.72s}
+.bh-shop-np-graph i:nth-child(8){height:38%;animation-delay:0.84s}
+.bh-shop-np-graph i:nth-child(9){height:34%;animation-delay:0.96s}
+.bh-shop-np-graph i:nth-child(10){height:30%;animation-delay:1.08s}
+.bh-shop-np-graph i:nth-child(11){height:27%;animation-delay:1.20s}
+@keyframes bh-shop-np-bar{0%{transform:scaleY(1)}45%{transform:scaleY(.35)}70%,100%{transform:scaleY(.3)}}
+.bh-shop-np-stats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.bh-shop-np-stats li{display:grid;gap:.15rem;padding:.55rem .6rem;border-radius:.7rem;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)}
+.bh-shop-np-stats span{font-size:.64rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sh-mute)}
+.bh-shop-np-stats b{font-size:.88rem;color:#fff}
