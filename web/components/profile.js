@@ -73,6 +73,10 @@ function playerProfile(discordId,{preview=false}={}){
         <div class="bh-dash-sec-head"><h2 id="ficha-title">Ficha Profissional</h2></div>
         ${fichaGrid(account,extras)}
       </section>
+      ${extras.highlights.length?`<section class="bh-dash-sec" id="highlights" aria-labelledby="highlights-title">
+        <div class="bh-dash-sec-head"><h2 id="highlights-title">Highlights</h2><span class="bh-dash-count">${String(extras.highlights.length).padStart(2,"0")}</span></div>
+        ${identity.highlightsGrid(extras.highlights)}
+      </section>`:""}
       ${competitiveBlock({gameProfiles,extras,records:competitiveRecords})}
       <section class="bh-dash-sec bh-player-history" id="historico" aria-labelledby="historico-title">
         <div class="bh-dash-sec-head"><h2 id="historico-title">Histórico de campeonatos</h2></div>${historico}

@@ -14,7 +14,33 @@ const community=require("../../src/community");
 const {html:h}=require("../../src/security");
 const {verifiedBadge}=require("./identity");
 
+const {assetUrl}=require("../../src/static-assets");
 const num=value=>Number(value||0).toLocaleString("pt-BR");
+
+/*
+ * Seletor de jogo: cartões com a capa de cada jogo + busca por nome ou sigla. Com
+ * muitos jogos, digitar é mais rápido que procurar numa fileira de botões. "Geral"
+ * fica sempre em primeiro e não some na busca. Tudo é link (funciona sem JS); no
+ * celular os cartões deslizam para o lado e o escolhido já aparece centralizado.
+ */
+function gamePicker(kind,game){
+  const link=id=>"/ranking?tipo="+kind+(id?"&jogo="+encodeURIComponent(id):"")+"#ranking-jogos";
+  const check='<span class="bh-rk-check" aria-hidden="true">✓</span>';
+  const tile=g=>{
+    const on=game===g.id,art=c.GAME_ART[g.id];
+    return `<li${c.gameSearchAttrs(g)}><a class="bh-rk-game${on?" is-on":""}" href="${h(link(g.id))}"${on?' aria-current="page"':""}>
+      <span class="bh-rk-game-art">${art?`<img src="${h(assetUrl(art.src))}" alt="" loading="lazy" decoding="async">`:`<span aria-hidden="true">${h(g.tag)}</span>`}</span>
+      <span class="bh-rk-game-name">${h(g.name)}</span><span class="bh-rk-game-tag">${h(g.tag)}</span>${on?check:""}</a></li>`;
+  };
+  const all=`<li><a class="bh-rk-game bh-rk-game--all${!game?" is-on":""}" href="${h(link(""))}"${!game?' aria-current="page"':""}>
+    <span class="bh-rk-game-art" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.6 5.2 3.6 8.5s-1 6.1-3.6 8.5c-2.6-2.4-3.6-5.2-3.6-8.5s1-6.1 3.6-8.5"/></svg></span>
+    <span class="bh-rk-game-name">Geral</span><span class="bh-rk-game-tag">Todos os jogos</span>${!game?check:""}</a></li>`;
+  return `<section class="bh-rk-picker" id="ranking-jogos" aria-labelledby="ranking-jogo-titulo">
+    <div class="bh-rk-picker-head"><h2 id="ranking-jogo-titulo">Escolha o jogo</h2>
+      ${c.gameSearch({scope:"#ranking-jogos",id:"busca-jogo-ranking",label:"Buscar jogo no ranking",placeholder:"Buscar jogo…",total:GAMES.length})}</div>
+    <ul class="bh-rk-games" role="list" data-scroll-selected>${all}${GAMES.map(tile).join("")}</ul>
+    ${c.gameSearchEmpty()}</section>`;
+}
 
 function playerRow(p){
   const tag=p.guild_tag?`<a class="bh-rk-tag" href="/guilda/${Number(p.guild_id)}">${h(p.guild_tag)}</a>`:`<span class="bh-rk-tag bh-rk-tag--none">Sem guilda</span>`;
@@ -78,10 +104,7 @@ function rankingPage(selectedGame="",selectedKind=""){
   const isGuilds=kind==="guildas";
   const rows=isGuilds?community.guildRanking({game,limit:100}):community.playerRanking({game,limit:100});
   const ranked=rows.filter(r=>r.tournaments>0);
-  const base="/ranking?tipo="+kind;
   const switcher=`<nav class="bh-rk-switch" aria-label="Tipo de ranking"><a href="/ranking?tipo=jogadores${game?"&amp;jogo="+h(game):""}"${!isGuilds?' aria-current="page"':""}>Jogadores</a><a href="/ranking?tipo=guildas${game?"&amp;jogo="+h(game):""}"${isGuilds?' aria-current="page"':""}>Guildas</a></nav>`;
-  const filters=`<nav class="bh-rk-filters" aria-label="Filtrar ranking por jogo"><a href="${base}"${!game?' aria-current="page"':""}>Geral</a>${
-    GAMES.map(g=>`<a href="${base}&amp;jogo=${h(g.id)}"${game===g.id?' aria-current="page"':""}>${h(g.name)}</a>`).join("")}</nav>`;
   const podium=ranked.length>=3?`<div class="bh-rk-podium">${ranked.slice(0,3).map(isGuilds?guildPodiumCard:podiumCard).join("")}</div>`:"";
   const list=rows.length
     ?`<ol class="bh-rk-list">${rows.map(isGuilds?guildRow:playerRow).join("")}</ol>`
@@ -95,8 +118,9 @@ function rankingPage(selectedGame="",selectedKind=""){
       <h1>${isGuilds?"Top 100 guildas":"Top 100 jogadores"}</h1>
       <p>${h(note)}</p>
       ${switcher}
-      ${filters}
     </header>
+    ${gamePicker(kind,game)}
+    <p class="bh-rk-showing">Mostrando <b>${h(findGame(game)?.name||"Geral")}</b> · ${isGuilds?"guildas":"jogadores"}</p>
     ${podium}
     <section class="bh-rk-panel" aria-label="Classificação">${list}</section>`,isGuilds?"Top 100 guildas":"Top 100 jogadores");
 }

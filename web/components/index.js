@@ -127,6 +127,33 @@ function gameCard(game,{tournaments=0,guilds=0}={}){
     <h3>${h(game.name)}</h3><p class="bh-muted">${h(game.intro)}</p>
     ${art?"":`<div class="bh-game-counts">${plural(tournaments,"campeonato","campeonatos")}${plural(guilds,"guilda","guildas")}</div>`}</a>`;
 }
+/**
+ * Barra de busca de jogos (pílula de vidro com lupa, limpar e contador).
+ * scope: seletor CSS do bloco que contém os itens marcados com data-game-search-item
+ * (ver gameSearchAttrs). total: quantos itens existem (para o contador inicial).
+ * Comportamento em ui/interactions.js; visual em ui.css (.bh-search).
+ */
+function gameSearch({scope,id="busca-jogo",label="Buscar jogo",placeholder="Buscar jogo pelo nome ou sigla…",total=null}){
+  const count=total==null?"":`${Number(total)} ${Number(total)===1?"jogo":"jogos"}`;
+  return `<div class="bh-search" role="search" data-game-search-box>
+    <label class="bh-visually-hidden" for="${h(id)}">${h(label)}</label>
+    <svg class="bh-search-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg>
+    <input class="bh-search-input" id="${h(id)}" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="${h(placeholder)}" data-game-search="${h(scope)}" aria-describedby="${h(id)}-status">
+    <button type="button" class="bh-search-clear" data-game-search-clear aria-label="Limpar busca" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <span class="bh-search-count" data-game-search-total="${total==null?"":Number(total)}" aria-hidden="true">${h(count)}</span>
+    <span class="bh-visually-hidden" id="${h(id)}-status" data-game-search-status aria-live="polite"></span></div>`;
+}
+/** Estado vazio da busca: aparece quando nenhum jogo combina com o texto. */
+function gameSearchEmpty(text="Nenhum jogo encontrado"){
+  return `<div class="bh-search-empty" data-game-search-empty hidden><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6M8 10.5h5"/></svg>
+    <strong>${h(text)} para “<span data-game-search-query></span>”</strong><span>Confira a grafia ou tente a sigla do jogo (ex.: VLR, FT).</span>
+    <button type="button" class="bh-btn" data-variant="ghost" data-size="sm" data-game-search-clear>Limpar busca</button></div>`;
+}
+/** Atributos para um item filtrável pela busca (nome, TAG e id do jogo). count=false: não entra na contagem. */
+function gameSearchAttrs(game,{count=true}={}){
+  if(!game)return "";
+  return ` data-game-search-item data-game-search-name="${h([game.name,game.tag,game.id].join(" "))}"${count?" data-game-search-count":""}`;
+}
 function guildCard(g){
   const game=games.findGame(g.game_id,{includeLegacy:true});
   const members=Number(g.member_count)||0;
@@ -188,4 +215,4 @@ function codeInput({name="code",label="Código",hint="",groups=[4,4,4],mode="tex
     <p class="bh-code-message" aria-live="polite">${h(hint)}</p></div>`;
 }
 
-module.exports={page,blackHoleHero,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput};
+module.exports={page,blackHoleHero,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput,gameSearch,gameSearchEmpty,gameSearchAttrs,GAME_ART};

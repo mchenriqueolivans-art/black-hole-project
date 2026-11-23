@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Ranking: escolher o jogo com capas e busca · Vídeos de highlight no perfil (Claude) (23/11/2026)
+
+- **Ranking (`/ranking`):** a fileira de botões dos jogos virou um seletor com a **capa de cada jogo**, o cartão **"Geral"** sempre em primeiro e uma **barra de busca** (nome ou sigla, sem diferenciar acento). O jogo escolhido fica com borda roxa e ✓, e a lista mostra "Mostrando <jogo>". No celular os cartões deslizam para o lado e o escolhido abre centralizado. Tudo continua sendo link (funciona sem JavaScript). Peças reutilizáveis: `gameSearch`, `gameSearchEmpty` e `gameSearchAttrs` em `web/components/index.js`; comportamento em `web/ui/interactions.js`.
+- **Highlights no perfil:** na engrenagem de "Meu perfil", até **4 vídeos** (link https + título curto). YouTube aparece com a miniatura oficial; TikTok, Twitch e Instagram com o ícone da plataforma. O vídeo abre na plataforma em nova aba (a CSP não permite `<iframe>`). Aparece em "Meu perfil" e no perfil público (só quando há vídeos). Salvar a ficha sem os campos não apaga os vídeos. Dados em `profile_json.highlights`; sem migração.
+- Testes novos em `test/ranking-picker-and-highlights.test.js`.
+
 ### Páginas de jogo refeitas (Claude) (19/11/2026)
 
 - **`/jogo/:id` recriada** (`web/components/game.js`, estilos novos em `web/game.css`): personagem oficial à esquerda do nome, painel de vidro com o campeonato do jogo (no GTA 6 o painel anuncia troca, leilão e mercado, ainda sem sistema por trás) e, abaixo, as guildas do jogo. Sem contadores e **sem lista de jogadores** (decisão do dono).

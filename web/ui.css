@@ -678,3 +678,50 @@ body:has(.bh-console) .bh-brand{font-size:19px}
 .bh-code.bh-redeem-play{--r:92px}
 .bh-code.bh-redeem-play .bh-code-cells{min-height:240px}
 .bh-code.bh-redeem-play .bh-code-cells::after{width:230px;height:230px}
+
+/* ---- Highlights (vídeos de jogadas no perfil) ---- */
+.bh-hl-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr));gap:var(--bh-space-4)}
+.bh-hl-card{display:flex;flex-direction:column;height:100%;border:1px solid var(--bh-line);border-radius:var(--bh-radius-md);background:var(--bh-surface-1);overflow:hidden;color:inherit;text-decoration:none;transition:border-color var(--bh-fast) var(--bh-ease-out),transform var(--bh-fast) var(--bh-ease-out)}
+.bh-hl-card:hover,.bh-hl-card:focus-visible{border-color:var(--bh-violet-bright);transform:translateY(-2px)}
+.bh-hl-thumb{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:radial-gradient(circle at 50% 40%,var(--bh-violet-deep),var(--bh-surface-2) 70%)}
+.bh-hl-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bh-hl-play{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.6);border:1px solid var(--bh-line-strong);font-size:.9rem;padding-left:3px}
+.bh-hl-info{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.15rem .5rem;padding:var(--bh-space-3)}
+.bh-hl-ico{grid-row:span 2;filter:invert(1);opacity:.8}
+.bh-hl-title{font-weight:600;font-size:var(--bh-text-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-hl-platform{font-size:var(--bh-text-xs);color:var(--bh-steel)}
+.bh-hl-empty{margin:0}
+.bh-hl-fields{align-items:flex-end}
+
+/* ---- Busca de jogos: pílula de vidro com lupa, limpar e contador ---- */
+.bh-search{position:relative;display:flex;align-items:center;gap:.6rem;width:100%;max-width:34rem;min-height:3.4rem;padding:0 .55rem 0 1.15rem;
+  border:1px solid rgba(167,139,250,.22);border-radius:var(--bh-radius-pill);
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015)),rgba(10,8,18,.72);
+  -webkit-backdrop-filter:blur(var(--bh-glass-blur));backdrop-filter:blur(var(--bh-glass-blur));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 40px -28px var(--bh-violet-glow);
+  transition:border-color var(--bh-fast) var(--bh-ease-out),box-shadow var(--bh-fast) var(--bh-ease-out)}
+.bh-search:hover{border-color:rgba(167,139,250,.42)}
+.bh-search:focus-within{border-color:var(--bh-violet-bright);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 0 4px rgba(139,92,246,.18),0 18px 50px -24px var(--bh-violet-glow)}
+.bh-search-ico{flex:0 0 auto;color:var(--bh-steel);transition:color var(--bh-fast) linear}
+.bh-search:focus-within .bh-search-ico,.bh-search.has-value .bh-search-ico{color:var(--bh-violet-bright)}
+.bh-search-input{flex:1 1 auto;min-width:0;height:3.2rem;padding:0;border:0;outline:0;background:transparent;color:var(--bh-white);font:inherit;font-size:1rem;letter-spacing:.01em}
+.bh-search-input::placeholder{color:var(--bh-steel)}
+.bh-search .bh-search-input:focus,.bh-search .bh-search-input:focus-visible{outline:0;box-shadow:none;background:transparent;border:0}
+.bh-search-input::-webkit-search-cancel-button,.bh-search-input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+.bh-search-clear{flex:0 0 auto;display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;border:1px solid var(--bh-line);background:rgba(255,255,255,.06);color:var(--bh-silver);cursor:pointer;transition:background var(--bh-fast) linear,color var(--bh-fast) linear}
+.bh-search-clear:hover,.bh-search-clear:focus-visible{background:rgba(255,255,255,.14);color:var(--bh-white)}
+.bh-search-clear[hidden]{display:none}
+.bh-search-count{flex:0 0 auto;padding:.38rem .8rem;border-radius:var(--bh-radius-pill);background:rgba(139,92,246,.14);border:1px solid rgba(167,139,250,.25);color:#d9ccff;font-size:var(--bh-text-xs);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bh-search-count:empty{display:none}
+.bh-search-count.is-zero{background:rgba(255,255,255,.05);border-color:var(--bh-line);color:var(--bh-steel)}
+.bh-search-empty{display:flex;flex-direction:column;align-items:center;gap:.5rem;padding:var(--bh-space-7) var(--bh-space-5);text-align:center;
+  border:1px dashed rgba(167,139,250,.28);border-radius:var(--bh-radius-md);background:rgba(10,8,18,.5);color:var(--bh-steel)}
+.bh-search-empty[hidden]{display:none}
+.bh-search-empty svg{color:var(--bh-violet-bright);margin-bottom:.25rem}
+.bh-search-empty strong{color:var(--bh-white);font-size:var(--bh-text-md)}
+.bh-search-empty span{font-size:var(--bh-text-sm)}
+.bh-search-empty .bh-btn{margin-top:.6rem}
+[data-game-search-item][hidden]{display:none!important}
+.is-search-in{animation:bh-search-in .32s var(--bh-ease-out) both}
+@keyframes bh-search-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@media (max-width:600px){.bh-search{min-height:3.1rem;padding-left:.95rem}.bh-search-input{font-size:16px}}
