@@ -29,6 +29,8 @@ const HERO_ART={
   "fate-trigger":{src:"images/heroi-fate-trigger.webp",w:1234,h:2000,cut:true}, // Xiva, do kit de artes que o dono enviou (19/11/2026)
   valorant:{src:"images/heroi-valorant.webp",w:1472,h:2800,cut:true}, // Hush, retrato oficial da Riot (pedido do dono, 19/11/2026)
   superhero:{src:"images/heroi-superhero.webp",w:1816,h:2000,cut:true}, // dupla do dono, recriada em alta resolução a pedido dele (19/11/2026)
+  "free-fire":{src:"images/heroi-free-fire.webp",w:1500,h:1020}, // arte oficial da Garena (página de personagens), com cenário
+  fortnite:{src:"images/heroi-fortnite.webp",w:1200,h:1600}, // arte oficial vertical da temporada (Epic Games), com o logo inteiro
   "gta-vi":{src:"images/heroi-gta-vi.webp",w:1960,h:1440} // arte oficial "Jason and Lucia Rooftop" (Rockstar), com o cenário à esquerda para cobrir o lado todo
 };
 // Pano de fundo da abertura: arte oficial do jogo, bem escura e tingida pela cor do

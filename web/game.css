@@ -503,3 +503,5 @@
 .bh-ga-orgs-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin:var(--bh-space-5) 0 0;color:rgba(255,255,255,.7);font-size:.9rem}
 .bh-ga-orgs-actions span{margin-right:.2rem}
 @media (max-width:640px){.bh-ga-search{flex-basis:100%;max-width:none}}
+/* Fortnite: a arte vertical tem o logo no topo; mostra a partir de cima para o logo aparecer inteiro. */
+.bh-ga[data-game="fortnite"] .bh-ga-figure:not(.is-cut) img{object-position:50% 0}

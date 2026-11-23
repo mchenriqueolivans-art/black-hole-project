@@ -78,6 +78,8 @@ const PUBLIC_FILES=Object.freeze({
   "images/jogo-valorant.webp":"image/webp",
   "images/jogo-superhero.webp":"image/webp",
   "images/jogo-gta-vi.webp":"image/webp",
+  "images/jogo-free-fire.webp":"image/webp",
+  "images/jogo-fortnite.webp":"image/webp",
   "images/p3ninha-logo.webp":"image/webp",
   "images/loja/kit-masc-preto-1.webp":"image/webp",
   "images/loja/kit-masc-preto-2.webp":"image/webp",
@@ -98,6 +100,8 @@ const PUBLIC_FILES=Object.freeze({
   "images/heroi-valorant.webp":"image/webp",
   "images/heroi-superhero.webp":"image/webp",
   "images/heroi-gta-vi.webp":"image/webp",
+  "images/heroi-free-fire.webp":"image/webp",
+  "images/heroi-fortnite.webp":"image/webp",
   // Tela de login, variante em vídeo (buraco negro do Kairogen). Ver components/login.js.
   "media/blackhole-login.mp4":"video/mp4",
   "media/buraco-negro-roxo.webm":"video/webm",
