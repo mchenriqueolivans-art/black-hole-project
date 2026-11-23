@@ -9,7 +9,12 @@ const GAMES=Object.freeze([
   Object.freeze({id:"superhero",name:"SuperHero",tag:"SH",type:"BATTLE ROYALE",
     intro:"Reúna sua equipe. Faça parte de algo maior."}),
   Object.freeze({id:"gta-vi",name:"GTA 6",tag:"GTA",type:"OPEN WORLD",
-    intro:"Monte sua crew. Domine as ruas."})
+    intro:"Monte sua crew. Domine as ruas."}),
+  // Entraram em 2026-11-23, a pedido do dono.
+  Object.freeze({id:"free-fire",name:"Free Fire",tag:"FF",type:"BATTLE ROYALE MOBILE",
+    intro:"Caia na ilha com o seu squad. Booyah é de quem fica de pé."}),
+  Object.freeze({id:"fortnite",name:"Fortnite",tag:"FN",type:"BATTLE ROYALE",
+    intro:"Construa, dispute e seja o último de pé."})
 ]);
 const LEGACY=Object.freeze({id:"legacy",name:"Jogo não definido",tag:"—",type:"ARQUIVO",intro:"Aguardando classificação"});
 const byId=Object.freeze(Object.fromEntries(GAMES.map(game=>[game.id,game])));
@@ -19,7 +24,7 @@ function findGame(input,{includeLegacy=false}={}){
 }
 function requireGame(input,{allowLegacy=false}={}){
   const game=findGame(input,{includeLegacy:allowLegacy});
-  if(!game)throw new Error("Selecione um jogo válido: Fate Trigger, Valorant, SuperHero ou GTA 6.");
+  if(!game)throw new Error("Selecione um jogo válido: "+GAMES.map(g=>g.name).join(", ")+".");
   return game.id;
 }
 function options(selected="",{includeLegacy=false}={}){

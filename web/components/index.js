@@ -188,4 +188,4 @@ function codeInput({name="code",label="Código",hint="",groups=[4,4,4],mode="tex
     <p class="bh-code-message" aria-live="polite">${h(hint)}</p></div>`;
 }
 
-module.exports={page,blackHoleHero,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput};
+module.exports={GAME_ART,page,blackHoleHero,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput};

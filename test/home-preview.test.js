@@ -69,8 +69,10 @@ test("usa dados reais: publica o que está aberto, esconde rascunho, isola por j
   // Os cartões de /jogos com arte de capa não mostram mais contadores; os dados
   // reais ficam na página de cada jogo.
   const cards=await (await get("/jogos",sOrg)).text();
-  assert.match(cards,/data-tag="FT"/);
-  assert.doesNotMatch(cards,/bh-game-counts/,"cartões com capa ficam só com nome e frase");
+  assert.match(cards,/data-game="fate-trigger"/);
+  assert.match(cards,/data-game="free-fire"/);
+  assert.match(cards,/data-game="fortnite"/);
+  assert.doesNotMatch(cards,/bh-game-counts|bh-gc-stats/,"cartões com capa ficam só com nome e frase");
   const valorant=await (await get("/jogo/valorant",sOrg)).text();
   assert.match(valorant,/Copa Publicada VLR/,"o campeonato publicado aparece no jogo dele");
   assert.doesNotMatch(valorant,/Rascunho Secreta/,"rascunho nunca aparece");

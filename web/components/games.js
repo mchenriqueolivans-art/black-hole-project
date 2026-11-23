@@ -15,6 +15,30 @@ function gameStats(id){
     open:events.filter(e=>e.status==="open").length};
 }
 
+const {assetUrl}=require("../../src/static-assets");
+// "TACTICAL FPS" -> "Tactical FPS".
+const typeLabel=text=>{const t=String(text||"").toLowerCase().replace(/\bfps\b/g,"FPS");return t.charAt(0).toUpperCase()+t.slice(1);};
+/**
+ * Carta da vitrine. Com arte oficial: a arte ocupa a carta. Sem arte ainda: capa
+ * tipográfica na cor do jogo (sigla grande, anéis e grade), sem imitar arte oficial.
+ * O selo "Inscrições abertas" é real: só aparece quando há campeonato aberto no jogo.
+ */
+function showcaseCard(game,stats,h){
+  const art=c.GAME_ART[game.id];
+  // Sem contadores na carta (decisão do dono, 19/11/2026): os números ficam na página do jogo.
+  return `<a class="bh-gc${art?"":" bh-gc--mono"}" href="/jogo/${h(game.id)}" data-game="${h(game.id)}">
+    ${art?`<img class="bh-gc-art" src="${assetUrl(art.src)}" alt="" width="${art.w}" height="${art.h}" decoding="async">`
+      :`<span class="bh-gc-cover" aria-hidden="true"><i></i><i></i><i></i><b>${h(game.tag)}</b></span>`}
+    <span class="bh-gc-shade" aria-hidden="true"></span>
+    <span class="bh-gc-top"><span class="bh-gc-type">${h(typeLabel(game.type))}</span><span class="bh-gc-tag">${h(game.tag)}</span></span>
+    <span class="bh-gc-body">
+      ${stats.open>0?`<span class="bh-gc-live">Inscrições abertas</span>`:""}
+      <strong>${h(game.name)}</strong>
+      <span class="bh-gc-intro">${h(game.intro)}</span>
+      <span class="bh-gc-go">Entrar no jogo <i aria-hidden="true">→</i></span>
+    </span></a>`;
+}
+
 // Vitrine circular (dono, 2026-11-23): as cartas ficam num arco em 3D que gira com a rolagem
 // (ui/games-ring.js). Sem script ou em tela estreita, a mesma marcação vira a grade simples.
 function gamesPage(){
@@ -24,7 +48,7 @@ function gamesPage(){
       <p>Cada jogo tem seus próprios campeonatos, guildas e equipes.</p></div>
     <div class="bh-gs-stage"><span class="bh-gs-glow" aria-hidden="true"></span><span class="bh-gs-floor" aria-hidden="true"></span>
       <div class="bh-wrap bh-gs-ring" data-ring>
-        ${GAMES.map(game=>`<div class="bh-gs-slot" data-ring-card data-name="${h(game.name)}">${c.gameCard(game,gameStats(game.id))}</div>`).join("")}
+        ${GAMES.map(game=>`<div class="bh-gs-slot" data-ring-card data-name="${h(game.name)}">${showcaseCard(game,gameStats(game.id),h)}</div>`).join("")}
       </div></div>
     <div class="bh-gs-foot"><span class="bh-gs-count" data-ring-count aria-hidden="true">01 / ${String(GAMES.length).padStart(2,"0")}</span>
       <span class="bh-gs-title" data-ring-title aria-live="polite">${h(GAMES[0].name)}</span>

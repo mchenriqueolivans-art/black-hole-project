@@ -28,6 +28,16 @@
   --ga-soft:#ffe3f0;--ga-mute:#b79aa8;
   --ga-rgb:255,79,163;--ga-bright-rgb:255,134,191;--ga-light-rgb:255,205,228;--ga-deep-rgb:110,22,72;
   --ga-line:rgba(255,134,191,.18)}
+/* Free Fire: laranja e amarelo de fogo sobre preto puro (2026-11-23). */
+.bh-ga[data-game="free-fire"]{--ga-accent:#ff8a1f;--ga-accent-hover:#ffa94d;--ga-bright:#ffa94d;--ga-on:#1c0c00;
+  --ga-soft:#ffe9d3;--ga-mute:#b79f8a;
+  --ga-rgb:255,138,31;--ga-bright-rgb:255,169,77;--ga-light-rgb:255,219,172;--ga-deep-rgb:120,48,6;
+  --ga-line:rgba(255,169,77,.18)}
+/* Fortnite: azul elétrico sobre preto puro (2026-11-23). */
+.bh-ga[data-game="fortnite"]{--ga-accent:#3ea6ff;--ga-accent-hover:#74bfff;--ga-bright:#74bfff;--ga-on:#00101f;
+  --ga-soft:#dcefff;--ga-mute:#8ea3b8;
+  --ga-rgb:62,166,255;--ga-bright-rgb:116,191,255;--ga-light-rgb:190,224,255;--ga-deep-rgb:14,56,120;
+  --ga-line:rgba(116,191,255,.18)}
 .bh-ga h1{font-size:clamp(2.4rem,1.2rem + 4.4vw,4.75rem);font-weight:800;letter-spacing:-.035em;line-height:.98}
 .bh-ga h2{font-size:clamp(1.5rem,1.1rem + 1.4vw,2.1rem);font-weight:750;letter-spacing:-.02em;line-height:1.12}
 .bh-ga :focus-visible{outline:none;box-shadow:0 0 0 2px #000,0 0 0 4px var(--ga-bright);border-radius:8px}

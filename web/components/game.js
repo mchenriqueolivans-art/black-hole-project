@@ -39,7 +39,9 @@ const HERO_BACKDROP={};
 const PITCH={
   "fate-trigger":"Squads, zona fechando e uma vaga na final. Reúna sua equipe para a próxima queda.",
   valorant:"Cinco por time, mapa por mapa. Treine a execução e garanta a sua vaga.",
-  superhero:"Paraquedas, carros e a ilha inteira em disputa. Entre com a sua equipe."
+  superhero:"Paraquedas, carros e a ilha inteira em disputa. Entre com a sua equipe.",
+  "free-fire":"Squad fechado, queda rápida e zona apertando. Garanta a vaga da sua guilda.",
+  fortnite:"Construção, rotação e mira no fim de jogo. Entre com a sua equipe."
 };
 // Jogos em que o painel é o mercado de itens, não o campeonato.
 const MARKET=new Set(["gta-vi"]);
