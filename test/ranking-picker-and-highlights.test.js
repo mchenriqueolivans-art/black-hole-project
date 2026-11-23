@@ -24,7 +24,7 @@ test("ranking: seletor com Geral, capa de cada jogo, busca e o jogo escolhido ma
   assert.match(html,/id="ranking-jogos"/);
   assert.match(html,/data-game-search="#ranking-jogos"/,"barra de busca ligada ao seletor");
   assert.match(html,/data-game-search-empty/,"aviso quando a busca não acha nada");
-  assert.match(html,/bh-rk-game--all[^"]*" href="\/ranking\?tipo=jogadores#ranking-jogos"/,"Geral sempre presente");
+  assert.doesNotMatch(html,/bh-rk-game--all|>Geral</,"o card Geral foi removido do seletor");
   assert.match(html,/class="bh-rk-game is-on" href="\/ranking\?tipo=jogadores&amp;jogo=valorant#ranking-jogos" aria-current="page"/);
   assert.match(html,/Mostrando <b>VALORANT<\/b>/);
   for(const g of GAMES)assert.match(html,new RegExp(`data-game-search-name="[^"]*${g.tag}`),"cada jogo pode ser achado pela sigla: "+g.tag);

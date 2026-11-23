@@ -32,13 +32,12 @@ function gamePicker(kind,game){
       <span class="bh-rk-game-art">${art?`<img src="${h(assetUrl(art.src))}" alt="" loading="lazy" decoding="async">`:`<span aria-hidden="true">${h(g.tag)}</span>`}</span>
       <span class="bh-rk-game-name">${h(g.name)}</span><span class="bh-rk-game-tag">${h(g.tag)}</span>${on?check:""}</a></li>`;
   };
-  const all=`<li><a class="bh-rk-game bh-rk-game--all${!game?" is-on":""}" href="${h(link(""))}"${!game?' aria-current="page"':""}>
-    <span class="bh-rk-game-art" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.6 5.2 3.6 8.5s-1 6.1-3.6 8.5c-2.6-2.4-3.6-5.2-3.6-8.5s1-6.1 3.6-8.5"/></svg></span>
-    <span class="bh-rk-game-name">Geral</span><span class="bh-rk-game-tag">Todos os jogos</span>${!game?check:""}</a></li>`;
+  // "Geral" (todos os jogos) foi removido do seletor a pedido do dono (2026-11-23): mostra só
+  // os jogos. A visão geral ainda é o padrão ao abrir /ranking (nenhum jogo escolhido).
   return `<section class="bh-rk-picker" id="ranking-jogos" aria-labelledby="ranking-jogo-titulo">
     <div class="bh-rk-picker-head"><h2 id="ranking-jogo-titulo">Escolha o jogo</h2>
       ${c.gameSearch({scope:"#ranking-jogos",id:"busca-jogo-ranking",label:"Buscar jogo no ranking",placeholder:"Buscar jogo…",total:GAMES.length})}</div>
-    <ul class="bh-rk-games" role="list" data-scroll-selected>${all}${GAMES.map(tile).join("")}</ul>
+    <ul class="bh-rk-games" role="list" data-scroll-selected>${GAMES.map(tile).join("")}</ul>
     ${c.gameSearchEmpty()}</section>`;
 }
 
