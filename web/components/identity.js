@@ -115,7 +115,49 @@ function extrasOf(account){
   const ex=p.socialExtra&&typeof p.socialExtra==="object"?p.socialExtra:null;
   const exUrl=ex?safeUrl(ex.url):null,exName=ex&&typeof ex.name==="string"?ex.name.trim().slice(0,24):"";
   if(exUrl&&exName)socials.push({key:"extra",label:exName,icon:"link.svg",url:exUrl});
-  return {age:ageFrom(p.birthdate),titles,socials};
+  const highlights=(Array.isArray(p.highlights)?p.highlights:[]).slice(0,4)
+    .map(item=>item&&highlightView(item.url,item.title)).filter(Boolean);
+  return {age:ageFrom(p.birthdate),titles,socials,highlights};
+}
+
+// Plataformas reconhecidas nos highlights. A CSP do site não permite <iframe>, então
+// o vídeo abre na plataforma (nova aba); o YouTube ganha a miniatura oficial.
+const VIDEO_HOSTS=[
+  {re:/(^|\.)(youtube\.com|youtu\.be)$/,label:"YouTube",icon:"youtube-logo.svg"},
+  {re:/(^|\.)tiktok\.com$/,label:"TikTok",icon:"tiktok-logo.svg"},
+  {re:/(^|\.)twitch\.tv$/,label:"Twitch",icon:"twitch-logo.svg"},
+  {re:/(^|\.)instagram\.com$/,label:"Instagram",icon:"instagram-logo.svg"},
+];
+function youtubeId(u){
+  const host=u.hostname.replace(/^www\.|^m\./,"");
+  let id="";
+  if(host==="youtu.be")id=u.pathname.slice(1).split("/")[0];
+  else if(/(^|\.)youtube\.com$/.test(host)){
+    if(u.pathname==="/watch")id=u.searchParams.get("v")||"";
+    else{const m=/^\/(?:shorts|embed|live)\/([^/?#]+)/.exec(u.pathname);if(m)id=m[1];}
+  }
+  return /^[A-Za-z0-9_-]{6,20}$/.test(id)?id:"";
+}
+/** Visão de um highlight: {url,title,platform,icon,thumb}. Link inválido vira null. */
+function highlightView(url,title=""){
+  const href=safeUrl(url);
+  if(!href)return null;
+  const u=new URL(href);
+  const host=u.hostname.toLowerCase();
+  const known=VIDEO_HOSTS.find(v=>v.re.test(host));
+  const yt=youtubeId(u);
+  return {url:href,title:String(title||"").slice(0,60),platform:known?known.label:host.replace(/^www\./,""),
+    icon:known?known.icon:"broadcast.svg",thumb:yt?`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`:""};
+}
+/** Grade de highlights (cartões que abrem o vídeo em nova aba). Vazio mostra aviso. */
+function highlightsGrid(highlights,{emptyText="Nenhum highlight publicado ainda."}={}){
+  if(!highlights||!highlights.length)return `<p class="bh-hl-empty bh-muted">${h(emptyText)}</p>`;
+  return `<ul class="bh-hl-grid">${highlights.map(v=>`<li><a class="bh-hl-card" href="${h(v.url)}" target="_blank" rel="noopener noreferrer">
+    <span class="bh-hl-thumb">${v.thumb?`<img src="${h(v.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}
+      <span class="bh-hl-play" aria-hidden="true">▶</span></span>
+    <span class="bh-hl-info"><img class="bh-hl-ico" src="${h(assetUrl("vendor/phosphor/"+v.icon))}" width="16" height="16" alt="" aria-hidden="true">
+      <span class="bh-hl-title">${h(v.title||"Highlight em "+v.platform)}</span>
+      <span class="bh-hl-platform">${h(v.platform)}<span class="bh-visually-hidden"> (abre em nova aba)</span></span></span></a></li>`).join("")}</ul>`;
 }
 /** "Membro desde": created_at do SQLite (UTC) em mês e ano. */
 function memberSince(createdAt){
@@ -243,4 +285,4 @@ function identityCard({account,avatar="",guild=null,showSocial=true,showCareer=f
   </div>`;
 }
 
-module.exports={pickMainProfile,mainProfileView,singularityEmblem,extrasOf,memberSince,socialsModal,identityCard,verifiedBadge,shareModal,setupOf,setupBlock};
+module.exports={pickMainProfile,mainProfileView,singularityEmblem,extrasOf,memberSince,socialsModal,identityCard,verifiedBadge,shareModal,setupOf,setupBlock,highlightView,highlightsGrid};

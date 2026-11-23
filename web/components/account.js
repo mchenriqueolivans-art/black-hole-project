@@ -35,6 +35,7 @@ function configForm(session,account){
   const profile=account&&account.profile&&typeof account.profile==="object"?account.profile:{};
   const birthdate=typeof profile.birthdate==="string"?profile.birthdate:"";
   const soc=profile.socials&&typeof profile.socials==="object"?profile.socials:{};
+  const highlights=Array.isArray(profile.highlights)?profile.highlights:[];
   const extraRaw=profile.socialExtra&&typeof profile.socialExtra==="object"?profile.socialExtra:{};
   const extra={name:typeof extraRaw.name==="string"?extraRaw.name:"",url:typeof extraRaw.url==="string"?extraRaw.url:""};
   const roles=Array.isArray(profile.roles)?profile.roles:[];
@@ -79,6 +80,13 @@ function configForm(session,account){
           <input class="bh-input" name="social_extra_url" type="url" inputmode="url" maxlength="300" placeholder="https://..." aria-label="Link extra" value="${h(extra.url)}">
         </div></div>
       <span class="bh-muted">Só links https. Deixe em branco para esconder a rede.</span></fieldset>
+    <fieldset class="bh-field"><legend>Highlights (vídeos)</legend>
+      <span class="bh-muted">Até 4 vídeos das suas melhores jogadas (YouTube, TikTok, Twitch, Instagram…). Eles aparecem no seu perfil.</span>
+      ${[0,1,2,3].map(i=>{const hl=highlights[i]||{};const n=i+1;return `<div class="bh-row bh-hl-fields">
+        <div class="bh-field"><label for="ficha-hl-url-${n}">Vídeo ${n}</label>
+          <input class="bh-input" id="ficha-hl-url-${n}" name="highlight_url_${n}" type="url" inputmode="url" maxlength="300" placeholder="https://youtube.com/watch?v=..." value="${h(typeof hl.url==="string"?hl.url:"")}"></div>
+        <div class="bh-field"><label for="ficha-hl-title-${n}">Título do vídeo ${n}</label>
+          <input class="bh-input" id="ficha-hl-title-${n}" name="highlight_title_${n}" maxlength="60" placeholder="Ex.: Clutch 1v4" value="${h(typeof hl.title==="string"?hl.title:"")}"></div></div>`;}).join("")}</fieldset>
     <p class="bh-config-msg" data-config-msg role="status" aria-live="polite" hidden></p>
     <div class="bh-dash-form-actions">${c.button({label:"Salvar",type:"submit"})}
       <button class="bh-btn" data-variant="ghost" type="button" data-bh-close>Cancelar</button></div>
@@ -244,6 +252,10 @@ function myAccount(session,{preview=false,careerError=""}={}){
       <section class="bh-dash-sec" id="ficha" aria-labelledby="ficha-title">
         <div class="bh-dash-sec-head"><h2 id="ficha-title">Ficha Profissional</h2></div>
         ${fichaProBlock(account,extras)}
+      </section>
+      <section class="bh-dash-sec" id="highlights" aria-labelledby="highlights-title" data-hl-section>
+        <div class="bh-dash-sec-head"><h2 id="highlights-title">Highlights</h2><span class="bh-dash-count">${String(extras.highlights.length).padStart(2,"0")}</span></div>
+        ${identity.highlightsGrid(extras.highlights,{emptyText:"Adicione vídeos das suas melhores jogadas pela engrenagem. Eles aparecem aqui e no seu perfil público."})}
       </section>
       ${competitiveBlock({gameProfiles,extras,records:competitiveRecords})}
       <section class="bh-dash-sec bh-player-history" id="historico" aria-labelledby="historico-title">

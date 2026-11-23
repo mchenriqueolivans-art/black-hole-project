@@ -275,7 +275,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("application/x-www-form-urlencoded")) {
       errorPage(res,415,"Formulário inválido.");return true;
     }
-    const raw=await readBody(req,8000);form=new URLSearchParams(raw);
+    const raw=await readBody(req,path==="/perfil/ficha"?16000:8000);form=new URLSearchParams(raw);
     }
     if(!checkCsrf(req,res,session,form))return true;
     try {
@@ -318,13 +318,19 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const wantsJson=String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
         try {
           const socials=Object.fromEntries(community.SOCIAL_KEYS.map(key=>[key,form.get("social_"+key)]));
+          // Highlights: campos highlight_url_N / highlight_title_N (N=1..4). Sem os campos, mantém os atuais.
+          const slots=Array.from({length:community.MAX_HIGHLIGHTS},(_,i)=>i+1);
+          const highlights=slots.some(n=>form.has("highlight_url_"+n))
+            ?slots.map(n=>({url:form.get("highlight_url_"+n)||"",title:form.get("highlight_title_"+n)||""}))
+            :undefined;
           community.updateFicha(session.userId,{
             bio:form.get("bio"),birthdate:form.get("birthdate"),
             device:form.get("device"),country:form.get("country"),state:form.get("state"),
             creator:form.get("creator"),pro:form.get("pro"),lfg:form.get("lfg"),socials,
             socialExtra:{name:form.get("social_extra_name"),url:form.get("social_extra_url")},
             // Só vale o equipamento cujo ícone está marcado; desmarcar apaga o item.
-            setup:Object.fromEntries(community.SETUP_KEYS.map(key=>[key,form.get("setup_on_"+key)?form.get("setup_"+key):""]))
+            setup:Object.fromEntries(community.SETUP_KEYS.map(key=>[key,form.get("setup_on_"+key)?form.get("setup_"+key):""])),
+            highlights
           });
           if(wantsJson){send(res,200,JSON.stringify({ok:true}),"application/json; charset=utf-8");return true;}
           redirect(res,"/minha-conta#ficha");return true;

@@ -99,6 +99,28 @@ function httpsUrl(value){
   try{const u=new URL(s);return u.protocol==="https:"?u.href:"";}catch(_){return "";}
 }
 /** Normaliza títulos concedidos pelo ADM: [{title, year?, icon?}] saneado e limitado. */
+const MAX_HIGHLIGHTS=4;
+/**
+ * Normaliza highlights [{url,title}]: só https, título até 60 caracteres, no máximo 4.
+ * strict=true (dados do formulário) recusa link inválido com erro claro; a leitura de
+ * dados antigos (strict=false) apenas descarta o que não for válido.
+ */
+function sanitizeHighlights(arr,{strict=false}={}){
+  if(!Array.isArray(arr))return [];
+  const out=[];
+  for(const item of arr){
+    if(!item||typeof item!=="object")continue;
+    const raw=typeof item.url==="string"?item.url.trim():"";
+    const title=String(item.title==null?"":item.title).replace(/[\r\n\t<>]+/g," ").trim().slice(0,60);
+    if(!raw){if(strict&&title)throw new Error("Informe o link do vídeo do highlight \""+title+"\".");continue;}
+    const url=httpsUrl(raw);
+    if(!url){if(strict)throw new Error("Link de highlight inválido: use um endereço https.");continue;}
+    if(out.some(h=>h.url===url))continue;
+    out.push(title?{url,title}:{url});
+    if(out.length>=MAX_HIGHLIGHTS)break;
+  }
+  return out;
+}
 function sanitizeTitles(arr){
   if(!Array.isArray(arr)) return [];
   const nowY=new Date().getFullYear();
@@ -178,6 +200,11 @@ function updateFicha(discordId,values={}){
   const inSetup=values.setup&&typeof values.setup==="object"?values.setup:{};
   for(const key of SETUP_KEYS){const name=short(inSetup[key],48);if(name)setup[key]=name;}
   if(Object.keys(setup).length) profile.setup=setup;
+  // Highlights (vídeos de jogadas): até 4 links https com título curto. Quando o
+  // formulário não envia o campo, os highlights já salvos são preservados.
+  const hl=values.highlights===undefined?current.profile&&current.profile.highlights:values.highlights;
+  const highlights=sanitizeHighlights(hl,{strict:values.highlights!==undefined});
+  if(highlights.length) profile.highlights=highlights;
   // Biografia: coluna própria (texto livre, até 240). Só mexe quando o form enviou o campo.
   if(values.bio!==undefined){
     const bio=String(values.bio||"").replace(/\r\n/g,"\n").trim().slice(0,240);
@@ -902,6 +929,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

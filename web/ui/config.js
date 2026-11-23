@@ -90,6 +90,20 @@
     }
   }
 
+  // Highlights: a grade é montada no servidor (miniaturas, plataforma); depois de salvar,
+  // troca só essa seção pela versão nova da página, sem recarregar tudo.
+  function refreshHighlights(){
+    var current=doc.querySelector("[data-hl-section]");
+    if(!current||!window.DOMParser)return;
+    fetch(location.pathname,{credentials:"same-origin",cache:"no-store"}).then(function(r){
+      return r.ok?r.text():null;
+    }).then(function(html){
+      if(!html)return;
+      var fresh=new DOMParser().parseFromString(html,"text/html").querySelector("[data-hl-section]");
+      if(fresh)current.replaceWith(doc.importNode(fresh,true));
+    }).catch(function(){});
+  }
+
   form.addEventListener("submit",function(e){
     if(busy){e.preventDefault();return;}
     var body;
@@ -110,6 +124,7 @@
       var data=res.data;
       if(res.ok&&data&&data.ok){
         try{reflect();}catch(_){}
+        refreshHighlights();
         showMsg("Salvo ✓","ok");
         hideTimer=setTimeout(function(){
           hideMsg();
