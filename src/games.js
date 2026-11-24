@@ -14,7 +14,10 @@ const GAMES=Object.freeze([
   Object.freeze({id:"free-fire",name:"Free Fire",tag:"FF",type:"BATTLE ROYALE MOBILE",
     intro:"Caia na ilha com o seu squad. Booyah é de quem fica de pé."}),
   Object.freeze({id:"fortnite",name:"Fortnite",tag:"FN",type:"BATTLE ROYALE",
-    intro:"Construa, dispute e seja o último de pé."})
+    intro:"Construa, dispute e seja o último de pé."}),
+  // Capa Hero: Battle Royale (adicionado em 2026-11-23). Tema preto + roxo premium escuro.
+  Object.freeze({id:"capa-hero",name:"Capa Hero",tag:"CH",type:"BATTLE ROYALE",
+    intro:"Vista a capa, use seus poderes e seja o último herói de pé na ilha."})
 ]);
 const LEGACY=Object.freeze({id:"legacy",name:"Jogo não definido",tag:"—",type:"ARQUIVO",intro:"Aguardando classificação"});
 const byId=Object.freeze(Object.fromEntries(GAMES.map(game=>[game.id,game])));
