@@ -90,6 +90,8 @@ const PUBLIC_FILES=Object.freeze({
   "images/jogo-fortnite-thumb.webp":"image/webp",
   "images/jogo-capa-hero-thumb.webp":"image/webp",
   "images/p3ninha-logo.webp":"image/webp",
+  "images/noping-logo.webp":"image/webp",
+  "images/noping-icone.webp":"image/webp",
   "images/loja/kit-masc-preto-1.webp":"image/webp",
   "images/loja/kit-masc-preto-2.webp":"image/webp",
   "images/loja/kit-masc-branco-1.webp":"image/webp",

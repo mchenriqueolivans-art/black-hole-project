@@ -94,12 +94,15 @@ function p3Stage(){
     </div>
   </div>`;
 }
+// Logo oficial da NoPing (noping.com, enviada pelo dono em 2026-11-24): a logo inteira
+// flutua sobre a janela, como a do P3ninha, e o símbolo verde vai na barra da janela.
 function nopingStage(){
   const bars="<i></i>".repeat(11);
   return `<div class="bh-shop-stage bh-shop-stage--np" aria-hidden="true">
     <div class="bh-shop-halo"></div>
+    <img class="bh-shop-logo bh-shop-logo--np" src="${assetUrl("images/noping-logo.webp")}" alt="" width="720" height="166">
     <div class="bh-shop-window bh-shop-window--np">
-      <div class="bh-shop-window-bar"><span class="bh-shop-np-mark">N</span><b>NoPing</b><span><i></i><i></i><i></i></span></div>
+      <div class="bh-shop-window-bar"><img src="${assetUrl("images/noping-icone.webp")}" alt="" width="64" height="64"><b>NoPing</b><span><i></i><i></i><i></i></span></div>
       <div class="bh-shop-window-body bh-shop-np-body">
         <div class="bh-shop-np-ping"><span>Seu ping</span><b><em class="bh-shop-np-old">128ms</em><em class="bh-shop-np-arrow">→</em><em class="bh-shop-np-new">24ms</em></b></div>
         <div class="bh-shop-np-graph">${bars}</div>

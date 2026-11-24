@@ -158,6 +158,7 @@
   .bh-shop-stage{min-height:22rem;order:-1}
   .bh-shop-window{margin:4.5rem auto 0}
   .bh-shop-logo{left:2%;width:9.5rem}
+  .bh-shop-stage .bh-shop-logo--np{width:11.5rem;top:2%}
   .bh-shop-feats,.bh-shop-grid{grid-template-columns:1fr}
   .bh-shop-actions .bh-shop-btn{width:100%}
 }
@@ -276,8 +277,8 @@
 
 /* ---- Palco da NoPing: janela de "ping" ---- */
 .bh-shop-window--np .bh-shop-window-bar b{color:#fff}
-.bh-shop-np-mark{display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:.5rem;font-weight:900;font-size:.95rem;
-  color:#12062b;background:linear-gradient(180deg,#fff,var(--sh-green))}
+/* Logo oficial da NoPing é larga (símbolo + nome): mais largura e um pouco mais baixa que a do P3ninha. */
+.bh-shop-logo--np{width:min(17rem,58%);top:1%}
 .bh-shop-np-body{display:block;padding:1.2rem 1.15rem}
 .bh-shop-np-ping{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;margin-bottom:1rem}
 .bh-shop-np-ping span{font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--sh-mute)}
