@@ -749,3 +749,68 @@ body:has(.bh-console) .bh-brand{font-size:19px}
 .is-search-in{animation:bh-search-in .32s var(--bh-ease-out) both}
 @keyframes bh-search-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
 @media (max-width:600px){.bh-search{min-height:3.1rem;padding-left:.95rem}.bh-search-input{font-size:16px}}
+
+/* ---------- carta do jogo: capa, tipo, sigla, números e chamada ---------- */
+.bh-gc{--gc:167,139,250;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;min-height:25rem;
+  border-radius:1.5rem;border:1px solid rgba(var(--gc),.3);background:#050409;color:var(--bh-white);text-decoration:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.05),0 40px 80px -40px rgba(0,0,0,.95);
+  transition:border-color .35s ease,box-shadow .35s ease,transform .35s ease,filter .35s ease}
+.bh-gc:hover{border-color:rgba(var(--gc),.85);transform:translateY(-4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 60px -18px rgba(var(--gc),.9)}
+.bh-gc:focus-visible{outline:2px solid rgb(var(--gc));outline-offset:4px}
+.bh-gc[data-game="fate-trigger"]{--gc:236,236,246}
+.bh-gc[data-game="valorant"]{--gc:255,84,98}
+.bh-gc[data-game="superhero"]{--gc:34,211,238}
+.bh-gc[data-game="gta-vi"]{--gc:255,112,176}
+.bh-gc[data-game="free-fire"]{--gc:255,150,40}
+.bh-gc[data-game="fortnite"]{--gc:72,170,255}
+.bh-gc[data-game="capa-hero"]{--gc:139,92,246}
+.bh-gc-art{position:absolute;inset:0;z-index:-3;width:100%;height:100%;object-fit:cover;object-position:50% 0;transition:transform .8s cubic-bezier(.16,1,.3,1)}
+.bh-gc:hover .bh-gc-art,.is-front .bh-gc-art{transform:scale(1.05)}
+.bh-gc[data-game="superhero"] .bh-gc-art{object-position:50% 30%}
+/* capa tipográfica para jogo sem arte oficial ainda: sigla, anéis e grade na cor do jogo */
+.bh-gc-cover{position:absolute;inset:0;z-index:-3;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(120% 80% at 50% 28%,rgba(var(--gc),.55),rgba(var(--gc),.12) 45%,#050409 78%),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 34px)}
+.bh-gc-cover b{position:relative;margin-top:-28%;font-stretch:var(--bh-display-stretch);font-weight:900;font-size:clamp(5rem,9vw,8.5rem);line-height:1;letter-spacing:-.04em;
+  background:linear-gradient(180deg,#fff 10%,rgb(var(--gc)) 78%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 30px rgba(var(--gc),.75))}
+.bh-gc-cover i{position:absolute;left:50%;top:36%;border-radius:50%;border:1px solid rgba(var(--gc),.5);transform:translate(-50%,-50%);animation:bh-gc-ring 6s linear infinite}
+.bh-gc-cover i:nth-child(1){width:62%;aspect-ratio:1}
+.bh-gc-cover i:nth-child(2){width:92%;aspect-ratio:1;border-style:dashed;opacity:.6;animation-duration:16s;animation-direction:reverse}
+.bh-gc-cover i:nth-child(3){width:128%;aspect-ratio:1;opacity:.3;animation-duration:28s}
+@keyframes bh-gc-ring{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.bh-gc-shade{position:absolute;inset:0;z-index:-2;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,.55) 0,transparent 20%,transparent 42%,rgba(0,0,0,.82) 68%,#000 94%),
+    radial-gradient(90% 50% at 50% 100%,rgba(var(--gc),.28),transparent 70%)}
+.bh-gc-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:1rem 1rem 0}
+.bh-gc-type,.bh-gc-tag{padding:.32rem .65rem;border-radius:999px;font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.48);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.bh-gc-tag{color:rgb(var(--gc));border-color:rgba(var(--gc),.6)}
+.bh-gc-body{display:grid;gap:.45rem;padding:1.1rem 1.15rem 1.2rem}
+.bh-gc-live{justify-self:start;display:inline-flex;align-items:center;gap:.4rem;padding:.25rem .6rem;border-radius:999px;font-size:.68rem;font-weight:700;letter-spacing:.06em;
+  color:#bbf7d0;border:1px solid rgba(134,239,172,.55);background:rgba(34,197,94,.16)}
+.bh-gc-live::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
+.bh-gc-body strong{font-stretch:var(--bh-display-stretch);font-size:clamp(1.35rem,1rem + 1vw,1.8rem);font-weight:800;line-height:1.05;letter-spacing:-.01em}
+.bh-gc-intro{color:rgba(255,255,255,.78);font-size:.9rem;line-height:1.4}
+.bh-gc-stats{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.2rem;transition:opacity .35s ease}
+.bh-gc-stats span{padding:.28rem .6rem;border-radius:.6rem;font-size:.74rem;color:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06)}
+.bh-gc-stats b{color:var(--bh-white);font-variant-numeric:tabular-nums}
+.bh-gc-go{display:inline-flex;align-items:center;gap:.4rem;margin-top:.35rem;font-weight:700;font-size:.88rem;color:rgb(var(--gc));transition:opacity .35s ease}
+.bh-gc-go i{font-style:normal;transition:transform .25s ease}
+.bh-gc:hover .bh-gc-go i{transform:translateX(.3em)}
+.bh-gc-live{transition:opacity .35s ease}
+/* Capa Hero: a capa é a logo (quadrada) — centraliza e mostra inteira. */
+.bh-gc[data-game="capa-hero"] .bh-gc-art{object-fit:contain;object-position:50% 45%;background:#0a0514}
+/* versão compacta (seletor do /ranking, Minhas guildas): mesma carta, menor */
+.bh-gc--sm{min-height:0;height:15rem;width:100%;border-radius:1.1rem}
+.bh-gc--sm .bh-gc-top{padding:.7rem .7rem 0}
+.bh-gc--sm .bh-gc-type,.bh-gc--sm .bh-gc-tag{padding:.24rem .5rem;font-size:.58rem}
+.bh-gc--sm .bh-gc-type{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-gc--sm .bh-gc-tag{flex:none}
+.bh-gc--sm .bh-gc-body{gap:.3rem;padding:.75rem .85rem .85rem}
+.bh-gc--sm .bh-gc-body strong{font-size:1.15rem}
+.bh-gc--sm .bh-gc-intro{font-size:.76rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bh-gc--sm .bh-gc-go{margin-top:.15rem;font-size:.78rem}
+.bh-gc--sm .bh-gc-cover b{margin-top:-30%;font-size:3.6rem}
+.bh-gc.is-on{border-color:rgb(var(--gc));box-shadow:0 0 0 2px rgba(var(--gc),.55),0 0 44px -14px rgba(var(--gc),.95)}
+.bh-gc-on{justify-self:start;display:inline-flex;align-items:center;gap:.3rem;padding:.2rem .55rem;border-radius:999px;font-size:.64rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  color:#0b0614;background:rgb(var(--gc));box-shadow:0 0 18px -4px rgba(var(--gc),.9)}

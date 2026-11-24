@@ -293,3 +293,19 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
 .bh-gu-mode-badge--open{border-color:rgba(57,255,136,.55);color:#a6ffcb;background:rgba(57,255,136,.08)}
 .bh-gu-mode-badge--request{border-color:rgba(167,139,250,.6);color:#ddd2ff;background:rgba(139,92,246,.12)}
 .bh-gu-mode-badge--invite{color:#d7dae1;background:rgba(255,255,255,.05)}
+
+/* Minhas guildas (/minhas-guildas): cartas dos jogos em que a pessoa tem guilda */
+.bh-myg{padding:calc(var(--bh-space-6) + 1rem) 0 var(--bh-space-6);min-height:70vh}
+.bh-myg-head{margin-bottom:var(--bh-space-5)}
+.bh-myg-eyebrow{font-size:var(--bh-text-xs);font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--bh-violet-bright)}
+.bh-myg-head h1{margin:.35rem 0 .4rem;font-stretch:var(--bh-display-stretch);font-size:clamp(2rem,1.4rem + 2vw,3rem);line-height:1.05}
+.bh-myg-head p{margin:0;color:var(--bh-violet-mute)}
+.bh-myg-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:var(--bh-space-4)}
+.bh-myg-grid>li{display:flex}
+.bh-myg .bh-gc--sm{height:18rem}
+.bh-gc-guild{justify-self:start;padding:.2rem .55rem;border-radius:.45rem;font-size:.68rem;font-weight:800;letter-spacing:.1em;
+  color:rgb(var(--gc));border:1px solid rgba(var(--gc),.6);background:rgba(0,0,0,.5)}
+.bh-myg-more{margin:1.75rem 0 0}
+.bh-myg-more a{color:var(--bh-violet-bright);font-weight:700;text-decoration:none}
+.bh-myg-more a:hover{text-decoration:underline}
+

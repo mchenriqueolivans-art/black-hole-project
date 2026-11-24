@@ -226,6 +226,11 @@ function emptyState(title,text,link){
   return `<div class="bh-dash-empty"><strong>${h(title)}</strong><p>${h(text)}${link?` <a href="${h(link[1])}">${h(link[0])}</a>`:""}</p></div>`;
 }
 
+/** Olhinho "Ver como público" (dono, 2026-11-24): troca a antiga entrada "Meu perfil público" do menu. */
+function publicView(userId){
+  return `<a class="bh-id-public" href="/perfil/${h(userId)}" title="Veja o seu perfil como os outros jogadores veem"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Ver como público</span></a>`;
+}
+
 function myAccount(session,{preview=false,careerError=""}={}){
   const account=community.account(session.userId);
   const gameProfiles=profiles.profilesFor(session.userId);
@@ -243,6 +248,7 @@ function myAccount(session,{preview=false,careerError=""}={}){
       <div class="bh-wrap bh-dash-hero-inner">
         <div class="bh-dash-card${firstVisit?" bh-dash-card--first":""}">
           ${identity.identityCard({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,showCareer:true,showShare:true,showConfig:true})}
+          ${publicView(session.userId)}
           ${firstVisit?'<p class="bh-visually-hidden" role="status">Dica: use o botão Configurar perfil, a engrenagem, para finalizar o seu perfil.</p>':""}
           <p class="bh-dash-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Sua bio aparece aqui — use a engrenagem para editar.">${account.bio?h(account.bio):"Sua bio aparece aqui — use a engrenagem para editar."}</p>
         </div>

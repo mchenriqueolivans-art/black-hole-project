@@ -124,4 +124,26 @@ function guildDialogs(session,gameId=""){
  const game=findGame(gameId)?.id||"";
  return `<div class="bh-guilds bh-guilds--dialogs" data-guild-root data-guild-page="embedded">${joinDialog(session)}${createDialog(session,game)}${photoDialog("create",session)}</div>`;
 }
-module.exports={guildDirectory,guildPage,guildDialogs};
+/**
+ * "Minhas guildas" (/minhas-guildas, dono 2026-11-24): no lugar de uma linha por guilda no
+ * menu do perfil, uma página com a carta de cada jogo em que a pessoa tem guilda (as mesmas
+ * cartas da aba Jogos). Clicar na carta abre a guilda daquele jogo.
+ */
+function myGuildsPage(session){
+ const mine=community.guildsFor(session.userId);
+ const cards=mine.map(g=>{
+  const game=findGame(g.game_id,{includeLegacy:true})||{id:String(g.game_id||""),name:"Jogo",tag:"BH",type:"",intro:""};
+  const n=Number(g.member_count)||0,leader=g.role==="owner"||g.owner_discord_id===session.userId;
+  return `<li>${c.coverCard(game,{href:"/guilda/"+Number(g.id),small:true,title:g.name,
+   intro:`${game.name} · ${leader?"Você é o líder":"Integrante"} · ${n} ${n===1?"membro":"membros"}`,cta:"Abrir guilda",
+   badge:`<span class="bh-gc-guild">${h(g.tag)}</span>`})}</li>`;
+ }).join("");
+ const body=`<div class="bh-myg"><div class="bh-wrap">
+  <header class="bh-myg-head"><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1>
+   <p>${mine.length?"Escolha o jogo para abrir a sua guilda nele.":"Você ainda não está em nenhuma guilda."}</p></header>
+  ${mine.length?`<ul class="bh-myg-grid" role="list">${cards}</ul>`:""}
+  <p class="bh-myg-more"><a href="/guildas">${mine.length?"Ver todas as guildas":"Encontrar ou criar uma guilda"} →</a></p>
+ </div></div>`;
+ return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS, uma por jogo.",body,styles:["guildas.css"]});
+}
+module.exports={guildDirectory,guildPage,guildDialogs,myGuildsPage};

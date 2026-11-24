@@ -18,20 +18,18 @@ const {assetUrl}=require("../../src/static-assets");
 const num=value=>Number(value||0).toLocaleString("pt-BR");
 
 /*
- * Seletor de jogo em CARROSSEL: os mesmos cards grandes da aba Jogos (capa inteira,
- * nome e chamada), 3 por vez, com setas para os lados e busca por nome ou sigla.
- * O jogo escolhido ganha borda roxa e o selo "✓ Selecionado"; ao abrir a página o
- * carrossel já mostra o escolhido. Tudo é link (funciona sem JS). No celular os
- * cards deslizam com o dedo, um e pouco por vez.
+ * Seletor de jogo em CARROSSEL compacto (dono, 2026-11-24): as mesmas cartas da aba Jogos
+ * (arte, tipo, sigla, nome e chamada), em tamanho menor para não ocupar a tela, com setas
+ * para os lados e busca por nome ou sigla. O jogo escolhido ganha a borda na cor do jogo e
+ * o selo "✓ Selecionado"; ao abrir a página o carrossel já mostra o escolhido. Tudo é link
+ * (funciona sem JS). No celular as cartas deslizam com o dedo.
  */
 function gamePicker(kind,game){
   const link=id=>"/ranking?tipo="+kind+(id?"&jogo="+encodeURIComponent(id):"")+"#ranking-jogos";
   const card=g=>{
-    const on=game===g.id,art=c.GAME_ART[g.id];
-    return `<li${c.gameSearchAttrs(g)}><a class="bh-game${art?" bh-game--art":""} bh-rk-card${on?" is-on":""}" href="${h(link(g.id))}"${on?' aria-current="page"':""} data-tag="${h(g.tag)}" data-game="${h(g.id)}">
-      ${art?`<img class="bh-game-art" src="${h(assetUrl(art.src))}" alt="" width="${art.w}" height="${art.h}" loading="lazy" decoding="async">`:""}
-      ${on?'<span class="bh-rk-selected"><span aria-hidden="true">✓</span> Selecionado</span>':""}
-      <span class="bh-rk-card-tag">${h(g.tag)}</span><h3>${h(g.name)}</h3><p class="bh-muted">${h(g.intro)}</p></a></li>`;
+    const on=game===g.id;
+    return `<li${c.gameSearchAttrs(g)}>${c.coverCard(g,{href:link(g.id),small:true,selected:on,cta:on?"":"Ver ranking",
+      badge:on?'<span class="bh-gc-on"><span aria-hidden="true">✓</span> Selecionado</span>':"",extra:` data-tag="${h(g.tag)}"`})}</li>`;
   };
   const arrow=(dir,label,d)=>`<button type="button" class="bh-rk-arrow" data-carousel-${dir}="#ranking-carrossel" aria-label="${label}" aria-controls="ranking-carrossel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg></button>`;
   // "Geral" (todos os jogos) foi removido do seletor a pedido do dono (2026-11-23): mostra só

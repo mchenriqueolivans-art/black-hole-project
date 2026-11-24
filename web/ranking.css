@@ -107,32 +107,24 @@ a.bh-rk-tag:hover{border-color:rgba(214,201,255,.8);color:var(--bh-white)}
 @media (max-width:760px){.bh-rk-choices{grid-template-columns:1fr}.bh-rk-choice{min-height:15rem}}
 
 /* Seletor de jogo: capas + busca (troca a antiga fileira de botões) */
-.bh-rk-picker{scroll-margin-top:5rem;margin-top:var(--bh-space-4);padding:var(--bh-space-5);border:1px solid rgba(167,139,250,.18);border-radius:var(--bh-radius-md);background:rgba(10,8,18,.55)}
-.bh-rk-picker-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--bh-space-3);margin-bottom:var(--bh-space-4)}
+.bh-rk-picker{scroll-margin-top:5rem;margin-top:var(--bh-space-4);padding:var(--bh-space-4);border:1px solid rgba(167,139,250,.18);border-radius:var(--bh-radius-md);background:rgba(10,8,18,.55)}
+.bh-rk-picker-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--bh-space-3);margin-bottom:var(--bh-space-3)}
 .bh-rk-picker-head h2{margin:0;font-size:var(--bh-text-lg)}
 .bh-rk-picker-head .bh-search{max-width:24rem;min-height:2.9rem}
 .bh-rk-picker-head .bh-search-input{height:2.7rem;font-size:.92rem}
-/* Carrossel de jogos: os mesmos cards da aba Jogos, 3 por vez. */
+/* Carrossel de jogos: as cartas da aba Jogos em tamanho compacto (5 por vez). */
 .bh-rk-picker-tools{display:flex;align-items:center;gap:var(--bh-space-3);flex-wrap:nowrap;min-width:0}
 .bh-rk-picker-tools .bh-search{width:22rem;max-width:100%;flex:0 1 auto}
 .bh-rk-arrows{display:flex;gap:.5rem}
 .bh-rk-arrow{display:grid;place-items:center;width:2.9rem;height:2.9rem;border-radius:50%;border:1px solid rgba(167,139,250,.35);background:rgba(10,8,18,.7);color:var(--bh-white);cursor:pointer;transition:background var(--bh-fast) ease,border-color var(--bh-fast) ease,opacity var(--bh-fast) ease}
 .bh-rk-arrow:hover:not(:disabled){background:rgba(139,92,246,.25);border-color:var(--bh-violet-bright)}
 .bh-rk-arrow:disabled{opacity:.3;cursor:default}
-.bh-rk-carousel{--rk-gap:var(--bh-space-4);list-style:none;margin:0;padding:.35rem .2rem .6rem;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 2*var(--rk-gap))/3);gap:var(--rk-gap);
+.bh-rk-carousel{--rk-gap:.85rem;list-style:none;margin:0;padding:.35rem .2rem .6rem;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 4*var(--rk-gap))/5);gap:var(--rk-gap);
   overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:.2rem;scrollbar-width:none;overscroll-behavior-x:contain}
 .bh-rk-carousel::-webkit-scrollbar{display:none}
-.bh-rk-carousel>li{scroll-snap-align:start;min-width:0}
-.bh-rk-card.bh-game--art{min-height:21rem;height:100%}
-.bh-rk-card .bh-game-art{object-position:50% 12%}
-.bh-rk-card[data-game="superhero"] .bh-game-art{object-position:50% 40%}
-.bh-rk-card[data-game="capa-hero"] .bh-game-art{object-position:50% 20%}
-.bh-rk-card-tag{align-self:flex-start;padding:.25rem .6rem;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.45);font-size:var(--bh-text-xs);font-weight:800;letter-spacing:.08em}
-.bh-rk-card:not(.is-on) .bh-game-art{filter:saturate(.8) brightness(.85)}
-.bh-rk-card:not(.is-on):hover .bh-game-art{filter:none}
-.bh-rk-card.is-on{border-color:var(--bh-violet-bright);box-shadow:0 0 0 2px rgba(167,139,250,.55),0 22px 60px -26px var(--bh-violet-glow)}
-.bh-rk-selected{position:absolute;top:.9rem;right:.9rem;display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .75rem;border-radius:999px;
-  background:linear-gradient(160deg,#c4b5fd,#8b5cf6);color:#130a2a;font-size:var(--bh-text-xs);font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.bh-rk-carousel>li{scroll-snap-align:start;min-width:0;display:flex}
+.bh-rk-carousel .bh-gc:not(.is-on) .bh-gc-art{filter:saturate(.8) brightness(.8)}
+.bh-rk-carousel .bh-gc:not(.is-on):hover .bh-gc-art{filter:none}
 .bh-rk-picker .bh-search-empty{margin-top:var(--bh-space-3);padding:var(--bh-space-5)}
 
 .bh-rk-showing{margin:1.6rem 0 .9rem;color:var(--bh-violet-mute);font-size:var(--bh-text-sm)}
@@ -143,8 +135,11 @@ a.bh-rk-tag:hover{border-color:rgba(214,201,255,.8);color:var(--bh-white)}
   .bh-rk-picker-tools{width:100%}
   .bh-rk-picker-tools .bh-search{flex:1 1 auto}
   .bh-rk-arrows{display:none}
-  .bh-rk-carousel{grid-auto-columns:78%}
-  .bh-rk-card.bh-game--art{min-height:19rem}
+  .bh-rk-carousel{grid-auto-columns:46%}
+  .bh-rk-carousel .bh-gc--sm{height:12rem}
+  .bh-rk-carousel .bh-gc--sm .bh-gc-type,.bh-rk-carousel .bh-gc--sm .bh-gc-intro{display:none}
+  .bh-rk-carousel .bh-gc--sm .bh-gc-top{justify-content:flex-end}
+  .bh-rk-carousel .bh-gc--sm .bh-gc-body strong{font-size:1rem;overflow-wrap:anywhere}
 }
 
 /* Selo de verificado (cópia de identity.css; ranking não carrega identity.css) */

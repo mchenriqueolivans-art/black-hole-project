@@ -1,0 +1,55 @@
+"use strict";
+// Menu do perfil enxuto, olhinho "Ver como público" e a página Minhas guildas (dono, 2026-11-24).
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const os=require("node:os");
+const path=require("node:path");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bh-menu-")),"t.sqlite");
+const store=require("../src/store");
+const community=require("../src/community");
+const requestContext=require("../src/request-context");
+const c=require("../web/components/index");
+const {myGuildsPage}=require("../web/components/guilds");
+const {myAccount}=require("../web/components/account");
+
+let n=0;
+function user(name="Jogador"){
+  const id=String(910000000000000000n+BigInt(++n));
+  community.syncDiscordProfile({id,username:"u"+n,global_name:name+" "+n});
+  return id;
+}
+const session=id=>({userId:id,csrf:"x".repeat(32),avatar:"",isAdmin:false});
+const at=(p,s,fn)=>requestContext.run({session:s,path:p},fn);
+
+test("menu do perfil: só Meu perfil e Minhas guildas, sem perfil público nem uma linha por guilda",()=>{
+  const id=user("Lia");
+  const solo=at("/",session(id),()=>c.header());
+  assert.doesNotMatch(solo,/Meu perfil público/);
+  assert.doesNotMatch(solo,/Minhas guildas/,"sem guilda, sem o atalho");
+  community.createGuild(id,"Void Squad","VOID","","valorant");
+  const menu=at("/",session(id),()=>c.header());
+  assert.match(menu,/<a href="\/minhas-guildas">Minhas guildas<\/a>/);
+  assert.doesNotMatch(menu,/href="\/guilda\/\d+"/,"as guildas não são listadas uma a uma no menu");
+  assert.match(at("/minhas-guildas",session(id),()=>c.header()),/<summary aria-current="page">/);
+});
+
+test("Minhas guildas: uma carta de jogo por guilda, que abre a guilda daquele jogo",()=>{
+  const id=user("Rui");
+  community.createGuild(id,"Nébula Squad","NEB","","valorant");
+  const g=community.guildsFor(id)[0];
+  const html=at("/minhas-guildas",session(id),()=>myGuildsPage(session(id)));
+  assert.match(html,new RegExp(`class="bh-gc bh-gc--sm" href="/guilda/${Number(g.id)}" data-game="valorant"`));
+  assert.match(html,/<strong>Nébula Squad<\/strong>/);
+  assert.match(html,/Você é o líder/);
+  assert.match(html,/Abrir guilda/);
+  const none=user("Ana");
+  assert.match(at("/minhas-guildas",session(none),()=>myGuildsPage(session(none))),/Você ainda não está em nenhuma guilda/);
+});
+
+test("Meu perfil tem o olhinho Ver como público apontando para o perfil público",()=>{
+  const id=user("Téo");
+  const html=at("/minha-conta",session(id),()=>myAccount(session(id)));
+  assert.match(html,new RegExp(`<a class="bh-id-public" href="/perfil/${id}"`));
+  assert.match(html,/Ver como público/);
+});

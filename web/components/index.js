@@ -44,16 +44,16 @@ function navLinks({compact=false}={}){
   // "Sair" não fica mais solto ao lado das abas: mora dentro do menu do perfil, separado
   // e discreto, para ninguém sair da conta sem querer. Continua sendo POST com token.
   const logout=`<form method="post" action="/sair" class="bh-account-logout"><input type="hidden" name="csrf" value="${h(session.csrf)}"><button type="submit">Sair da conta</button></form>`;
-  // Atalho para a(s) própria(s) guilda(s) (dono, 2026-11-24). Uma guilda por jogo:
-  // com uma só, "Minha guilda"; com várias, uma linha por guilda com TAG e jogo.
-  let guildLinks="";
-  try{
-    const mine=require("../../src/community").guildsFor(session.userId);
-    guildLinks=mine.map(g=>link(mine.length===1?"Minha guilda":`Guilda ${g.tag} · ${games.findGame(g.game_id,{includeLegacy:true})?.name||"Jogo"}`,"/guilda/"+Number(g.id),path==="/guilda/"+Number(g.id))).join("");
-  }catch{guildLinks="";}
-  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLinks+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
-  return items+admin+`<details class="bh-account"><summary${profileOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${link("Ver meu perfil","/minha-conta",false)}${link("Meu perfil público","/perfil/"+session.userId,false)}${guildLinks}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
+  // Menu do perfil enxuto (dono, 2026-11-24): só "Meu perfil" (a visão pública virou o
+  // olhinho "Ver como público" dentro da própria página) e "Minhas guildas", que abre os
+  // cards dos jogos em que a pessoa tem guilda. Sem uma linha por guilda no menu.
+  const guildsOn=path==="/minhas-guildas";
+  let guildLink="";
+  try{if(require("../../src/community").guildsFor(session.userId).length)guildLink=link("Minhas guildas","/minhas-guildas",guildsOn);}catch{guildLink="";}
+  const accountOn=profileOn||guildsOn;
+  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  return items+admin+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
+    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
 }
 function header(){
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">
@@ -162,6 +162,21 @@ function gameCard(game,{tournaments=0,guilds=0}={}){
     ${art?"":`<div class="bh-game-counts">${plural(tournaments,"campeonato","campeonatos")}${plural(guilds,"guilda","guildas")}</div>`}</a>`;
 }
 /**
+ * Card de capa no formato da aba Jogos (.bh-gc, estilos em ui.css): arte do jogo, tipo e
+ * sigla no topo, nome e chamada embaixo. Reaproveitado pelo seletor do /ranking e por
+ * "Minhas guildas". small: versão compacta (.bh-gc--sm). selected: borda na cor do jogo.
+ */
+const typeLabel=text=>{const t=String(text||"").toLowerCase().replace(/\bfps\b/g,"FPS");return t.charAt(0).toUpperCase()+t.slice(1);};
+function coverCard(game,{href,title=game.name,intro=game.intro,cta="",badge="",small=false,selected=false,extra=""}={}){
+  const art=GAME_ART[game.id],img=art&&(small&&art.thumb?art.thumb:art);
+  return `<a class="bh-gc${art?"":" bh-gc--mono"}${small?" bh-gc--sm":""}${selected?" is-on":""}" href="${h(href)}" data-game="${h(game.id)}"${selected?' aria-current="page"':""}${extra}>
+    ${art?`<img class="bh-gc-art" src="${assetUrl(img.src)}" alt="" width="${img.w}" height="${img.h}" loading="lazy" decoding="async">`
+      :`<span class="bh-gc-cover" aria-hidden="true"><i></i><i></i><i></i><b>${h(game.tag)}</b></span>`}
+    <span class="bh-gc-shade" aria-hidden="true"></span>
+    <span class="bh-gc-top"><span class="bh-gc-type">${h(typeLabel(game.type))}</span><span class="bh-gc-tag">${h(game.tag)}</span></span>
+    <span class="bh-gc-body">${badge}<strong>${h(title)}</strong>${intro?`<span class="bh-gc-intro">${h(intro)}</span>`:""}${cta?`<span class="bh-gc-go">${h(cta)} <i aria-hidden="true">→</i></span>`:""}</span></a>`;
+}
+/**
  * Barra de busca de jogos (pílula de vidro com lupa, limpar e contador).
  * scope: seletor CSS do bloco que contém os itens marcados com data-game-search-item
  * (ver gameSearchAttrs). total: quantos itens existem (para o contador inicial).
@@ -249,4 +264,4 @@ function codeInput({name="code",label="Código",hint="",groups=[4,4,4],mode="tex
     <p class="bh-code-message" aria-live="polite">${h(hint)}</p></div>`;
 }
 
-module.exports={GAME_ART,page,blackHoleHero,header,footer,button,glassCard,status,gameCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput,gameSearch,gameSearchEmpty,gameSearchAttrs};
+module.exports={GAME_ART,page,blackHoleHero,header,footer,button,glassCard,status,gameCard,coverCard,guildCard,tournamentCard,rankingTable,emptyState,modal,codeInput,gameSearch,gameSearchEmpty,gameSearchAttrs};

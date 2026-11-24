@@ -451,3 +451,13 @@ button.bh-hist-row{appearance:none;width:100%;border:0;background:none;color:inh
 @keyframes bh-first-gear{50%{transform:scale(1.14);box-shadow:0 0 24px rgba(196,166,255,.95)}}
 @keyframes bh-first-ring{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.7);opacity:0}}
 @keyframes bh-first-tip{0%{opacity:0;transform:translate(-50%,8px)}8%,88%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px);visibility:hidden}}
+
+/* olhinho "Ver como público" no canto do cartão de Meu perfil */
+.bh-dash-card{position:relative}
+.bh-id-public{position:absolute;top:1rem;right:1rem;z-index:2;display:inline-flex;align-items:center;gap:.4rem;padding:.42rem .8rem .42rem .65rem;border-radius:999px;
+  border:1px solid rgba(209,220,236,.45);background:rgba(8,6,16,.72);color:#e8eef7;text-decoration:none;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:border-color var(--bh-base),color var(--bh-base),box-shadow var(--bh-base)}
+.bh-id-public:hover{color:#fff;border-color:#edf5ff;box-shadow:0 0 16px rgba(176,208,255,.25)}
+.bh-id-public:focus-visible{outline:2px solid #e3efff;outline-offset:3px}
+@media (max-width:760px){.bh-id-public{position:static;display:flex;width:max-content;margin:var(--bh-space-3) auto 0}}
+

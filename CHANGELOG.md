@@ -2,6 +2,15 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Ranking compacto com as cartas da aba Jogos · Menu do perfil enxuto · Minhas guildas (Claude) (24/11/2026)
+
+- **Ranking:** o seletor de jogo ocupa bem menos espaço. Usa **as mesmas cartas da aba Jogos** (arte, tipo, sigla, nome, frase e "Ver ranking →") em tamanho compacto, **5 por vez** no computador, com setas e busca. O escolhido ganha a borda **na cor do jogo** e o selo "✓ Selecionado". No celular, 2 por vez, só com sigla e nome.
+- A carta da aba Jogos (`.bh-gc`) saiu de `games.css` e foi para `ui.css`, com a variante compacta `.bh-gc--sm`; o HTML compartilhado é `coverCard()` em `web/components/index.js`. A aba Jogos não muda.
+- **Menu "Meu perfil ▾":** fica só **Meu perfil**, **Minhas guildas** (quando a pessoa tem guilda) e "Sair da conta". Saíram "Meu perfil público" e a linha de cada guilda.
+- **Olhinho "Ver como público"** no canto do cartão de Meu perfil, que abre o perfil como os outros jogadores veem.
+- **Minhas guildas** (`/minhas-guildas`, nova): uma carta de jogo por guilda (TAG, nome, cargo e membros). Clicar abre a guilda daquele jogo.
+- Testes novos em `test/profile-menu-and-my-guilds.test.js`.
+
 ### Ranking: escolher o jogo num carrossel com os cards da aba Jogos (Claude) (24/11/2026)
 
 - O seletor de jogo do `/ranking` deixa as miniaturas e passa a usar **os mesmos cards grandes da aba Jogos** (capa inteira, sigla, nome e chamada), **3 por vez**, num carrossel com **setas** (andam uma página; apagadas nas pontas) e a mesma busca por nome ou sigla.
