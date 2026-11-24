@@ -97,7 +97,7 @@ Por segurança, mantenha uma cópia de backup antes da migração e use `DB_PATH
 - **Pagamentos atrasados, divergentes, devolvidos ou duplicados** separados para revisão; não liberam vagas automaticamente quando houver dúvida.
 - **Confirmação automática no Discord**, atualização do anúncio e avisos privados para staff.
 - **Painel web público** com campeonatos, escalações, ocupação das vagas, prêmios e classificação.
-- **Painel administrativo web** com login Discord OAuth2, checagem de permissão Gerenciar Servidor, proteções CSRF e controle de acesso.
+- **Painel administrativo web** com login Discord OAuth2, acesso só para o dono do servidor ou IDs em ADMIN_DISCORD_IDS, proteções CSRF e controle de acesso.
 - **Edição de campeonato e de escalações** pelo painel (com restrições após registro de inscrições).
 - **Gestão de resultados** por partida/queda, classificação, abates, mortes, bônus e pontuação configurável; classificação automática, CSV e trilha de auditoria.
 - **Persistência local SQLite** e variáveis de ambiente para segredos, sem senha ou token dentro do código.
@@ -158,7 +158,7 @@ npm.cmd start
 3. Preencha em `.env`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`.
 4. Preencha `DISCORD_GUILD_ID` com o ID do servidor onde os torneios acontecerão.
 5. Instale o aplicativo no servidor com os escopos `bot` e `applications.commands`, permitindo visualizar canais, enviar mensagens, embeds e ler histórico de mensagens.
-6. Quem for gerir eventos deve ter **Gerenciar Servidor**; é possível adicionar IDs individuais em `ADMIN_DISCORD_IDS`.
+6. Quem gere eventos é o **dono do servidor ou IDs em `ADMIN_DISCORD_IDS`** (lista separada por vírgulas). Ter Gerenciar Servidor ou Administrador sozinho não basta.
 7. Escolha um canal privado de auditoria e configure `STAFF_LOG_CHANNEL_ID`, se desejar.
 
 O bot registra os comandos slash apenas no servidor configurado.
@@ -200,7 +200,7 @@ O bot registra os comandos slash apenas no servidor configurado.
 
 - `/` — vitrine de campeonatos.
 - `/torneio/123` — detalhes, equipes, escalações, classificação e vagas.
-- `/admin` — gestão (login Discord OAuth2 e permissão Gerenciar Servidor).
+- `/admin` — gestão (login Discord OAuth2; dono do servidor ou IDs em ADMIN_DISCORD_IDS).
 - `/admin/torneio/123` — editar evento, alterar escalação, fechar/reabrir, inserir resultados, exportar CSV e visualizar status financeiro.
 - `/api/public/tournaments` — API pública de leitura, própria para futuros sites ou apps móveis.
 - `/health` — verificação de saúde simples do servidor.

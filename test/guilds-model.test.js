@@ -64,11 +64,18 @@ test("banco v6 com guilda e convite reais continua funcionando após v7, v8, v9 
     store.db.close();`;
   execFileSync(process.execPath,["-e",script,appRoot],{cwd:temp,env:{...process.env,DB_PATH:path.join(temp,"upgrade-v6.sqlite")},stdio:"pipe"});
 });
-test("logo HTTPS e upload seguro aparecem nas consultas, links perigosos são recusados",()=>{
-  const {guild,owner}=fixture("https://example.com/logo.png");
-  assert.equal(community.guildLogo(guild),"https://example.com/logo.png");
-  assert.equal(community.guildsFor(owner)[0].logo_url,guild.logo_url);
-  assert.equal(community.guildsGroupedByGame().valorant.find(g=>g.id===guild.id).logo_url,guild.logo_url);
+test("só a logo enviada pelo site vale; link HTTPS externo é recusado e o antigo deixa de aparecer",()=>{
+  const outsider=user();
+  assert.throws(()=>community.createGuild(outsider,"Logo Externa "+counter,"LX"+counter,"Equipe","valorant","https://example.com/logo.png"),/logo/i);
+  assert.equal(community.guildsFor(outsider).length,0,"guilda com logo externa não é criada");
+  const {guild,owner}=fixture();
+  assert.throws(()=>community.editGuild(guild.id,owner,{...guild,logoUrl:"https://example.com/logo.png"}),/logo/i);
+  // Logo externa antiga gravada direto no banco: continua na linha, mas não é mais exibida.
+  store.run("UPDATE esports_guilds SET logo_url=? WHERE id=?","https://example.com/logo.png",guild.id);
+  const legacy=community.guild(guild.id);
+  assert.equal(community.guildLogo(legacy),"");
+  assert.equal(community.guildsFor(owner)[0].logo_url,legacy.logo_url);
+  assert.equal(community.guildsGroupedByGame().valorant.find(g=>g.id===guild.id).logo_url,legacy.logo_url);
   assert.throws(()=>community.editGuild(guild.id,owner,{...guild,logoUrl:"javascript:alert(1)"}),/logo|HTTPS/i);
   assert.throws(()=>community.editGuild(guild.id,owner,{...guild,logoUrl:"https://user:pass@example.com/logo"}),/logo|HTTPS/i);
   const uploaded="/uploads/guildas/"+guild.id+"-"+"a".repeat(32)+".webp";

@@ -47,7 +47,8 @@ const config = Object.freeze({
   dbPath: path.resolve(process.env.DB_PATH || "./data/winnerscup.sqlite"),
   brand: (process.env.BRAND_NAME || "BLACK HOLE CUP").slice(0,45),
   subtitle: (process.env.BRAND_SUBTITLE || "Black Hole Esports").slice(0,90),
-  // Só confie em X-Forwarded-For quando o app estiver atrás de um proxy que o sobrescreve.
+  // TRUST_PROXY=true só atrás de um proxy que ACRESCENTA o IP de quem conecta no fim do X-Forwarded-For (Square Cloud/Cloudflare). Nunca é usado o primeiro item.
+  // (Opcional: HTTP_MAX_CONNECTIONS limita as conexões abertas; é lido em src/http.js, padrão 2000.)
   trustProxy: process.env.TRUST_PROXY === "true",
   rateLoginPerMinute: positiveInt(process.env.RATE_LIMIT_LOGIN_PER_MINUTE, 120),
   rateWritePerMinute: positiveInt(process.env.RATE_LIMIT_WRITE_PER_MINUTE, 120),

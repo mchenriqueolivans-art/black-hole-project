@@ -238,12 +238,13 @@ test("owner keeps create edit remove forms with CSRF only inside the career dial
   assert.doesNotMatch(visitor,/href="\/minha-conta#perfil-valorant"/);
 });
 
-test("a competitive profile persists only a safe HTTPS player photo reference",()=>{
+test("a competitive profile refuses external player photo links",()=>{
   const p=player([]);
-  profiles.saveProfile(p.id,"valorant",{nickname:"Defeat",ingameId:"DEF#1",platform:"pc",region:"BR",photoUrl:"https://cdn.example.test/defeat.png"});
-  assert.equal(profiles.profile(p.id,"valorant").photo_url,"https://cdn.example.test/defeat.png");
+  assert.throws(()=>profiles.saveProfile(p.id,"valorant",{nickname:"Defeat",ingameId:"DEF#1",platform:"pc",region:"BR",photoUrl:"https://cdn.example.test/defeat.png"}),/foto/i);
+  assert.equal(profiles.profile(p.id,"valorant"),null);
+  profiles.saveProfile(p.id,"valorant",{nickname:"Defeat",ingameId:"DEF#1",platform:"pc",region:"BR"});
   assert.throws(()=>profiles.saveProfile(p.id,"valorant",{nickname:"Defeat",ingameId:"DEF#1",platform:"pc",region:"BR",photoUrl:"data:image/png;base64,abc"}),/foto/i);
-  assert.equal(profiles.profile(p.id,"valorant").photo_url,"https://cdn.example.test/defeat.png");
+  assert.equal(profiles.profile(p.id,"valorant").photo_url,"");
 });
 
 test("player identity card uses the game photo and never falls back to Discord avatar",()=>{
@@ -255,11 +256,15 @@ test("player identity card uses the game photo and never falls back to Discord a
   assert.doesNotMatch(noPhoto,/discord-avatar\.png/);
   assert.match(noPhoto,/>Plataforma</);
   assert.match(noPhoto,/>Região</);
-  const photoUrl="https://cdn.example.test/player-upload.png";
+  const photoUrl="/uploads/jogadores/800000000000000009-"+"ab".repeat(16)+".png";
   const uploaded=competitiveBlock({gameProfiles:[{game_id:"valorant",nickname:"Defeat",ingame_id:"DEF#BR1",platform:"pc",region:"BR",photo_url:photoUrl}],extras:{},avatar});
-  assert.match(uploaded,new RegExp(`class="game-player-photo" src="${photoUrl}"`));
+  assert.match(uploaded,new RegExp(`class="game-player-photo" src="${photoUrl.replace(/[.]/g,"\\.")}"`));
   assert.doesNotMatch(uploaded,/game-player-placeholder/);
   assert.equal((uploaded.match(/class="award /g)||[]).length,6);
+  // Valor externo antigo no banco: mostra o marcador, nunca busca a imagem de fora.
+  const external=competitiveBlock({gameProfiles:[{game_id:"valorant",nickname:"Defeat",ingame_id:"DEF#BR1",platform:"pc",region:"BR",photo_url:"https://cdn.example.test/player-upload.png"}],extras:{},avatar});
+  assert.match(external,/class="game-player-placeholder"/);
+  assert.doesNotMatch(external,/cdn\.example\.test/);
 });
 
 test("career dialog owns profile controls while competitive cards stay read-only",()=>{
@@ -269,8 +274,8 @@ test("career dialog owns profile controls while competitive cards stay read-only
   assert.match(account,/id="carreira-perfil"/);
   assert.match(account,/Painel de carreira/);
   assert.match(account,/name="photo"/);
-  assert.match(account,/name="photo_url"/);
-  assert.match(account,/Enviar imagem|Colar link HTTPS/);
+  assert.doesNotMatch(account,/name="photo_url"/);
+  assert.match(account,/Enviar imagem/);
   assert.match(account,/action="\/perfil\/jogo"/);
   assert.match(account,/action="\/perfil\/jogo\/remover"/);
   assert.doesNotMatch(area,/Editar perfil|Adicionar perfil|action="\/perfil\/jogo/);

@@ -27,8 +27,23 @@ const API="https://discord.com/api/v10";
 const SESSION_COOKIE="winnerscup_session",STATE_COOKIE="winnerscup_oauth";
 const validId=x=>/^\d{16,22}$/.test(String(x||""));
 const htmlType="text/html; charset=utf-8";
+const UPLOAD_BUSY="Já há um envio de imagem em andamento. Aguarde terminar.";
+// Mensagens de erro do painel de carreira: a URL só carrega a chave, nunca o texto.
+// Map (e não objeto) para "constructor", "__proto__" etc. não acharem nada.
+const CAREER_ERRORS=new Map([
+  ["tamanho",`A imagem deve ter no máximo ${Math.round(playerProfileUploads.PLAYER_MAX_IMAGE_BYTES/1048576)} MB.`],
+  ["formato","Envie uma imagem PNG, JPEG ou WebP válida."],
+  ["formulario","Não foi possível ler o formulário. Tente de novo."],
+  ["ocupado",UPLOAD_BUSY],
+  ["lotado","Muitos envios de imagem agora. Tente de novo em instantes."]
+]);
 function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement}) {
   const uploadLimiter=createLimiter({limit:10});
+  // Pedidos de vínculo de jogador: no máximo 10 por conta a cada hora.
+  const claimLimiter=createLimiter({limit:10,windowMs:3600000});
+  // Envios multipart em leitura por conta e os únicos endereços que aceitam arquivo.
+  const activeUploads=new Map();
+  const MULTIPART_PATHS=new Set(["/guildas/criar","/guildas/logo","/perfil/jogo"]);
   const qrCache=new Map();
   const previewLimiter=createLimiter({limit:60});
   const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
@@ -251,7 +266,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         }catch(error) {errorPage(res,404,String(error.message||"Campeonato indisponível."));}
         return true;
       }
-      if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:u.searchParams.get("career_error")||""}));return true;}
+      if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||""}));return true;}
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado"}));return true;}
       // O resgate de código pelo site foi aposentado (2026-11-20): o endereço antigo leva à loja.
@@ -260,6 +275,21 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
     let form,file=null;
     if(isGuildPost||isPlayerProfilePost){
+      // Decide antes de ler o corpo: multipart só nos endereços de imagem e no
+      // máximo 2 envios em leitura por conta. Recusa fecha a conexão e descarta o resto.
+      const multipart=/^\s*multipart\//i.test(String(req.headers["content-type"]||""));
+      if(multipart&&!MULTIPART_PATHS.has(path)){
+        res.setHeader("Connection","close");req.resume();
+        guildError(req,res,415,"Envie a imagem pelo formulário de logo.");return true;
+      }
+      const uploadKey=String(session.userId);
+      if(multipart&&(activeUploads.get(uploadKey)||0)>=2){
+        res.setHeader("Connection","close");req.resume();
+        if(isGuildPost)guildError(req,res,429,UPLOAD_BUSY);
+        else redirect(res,"/minha-conta?career_error=ocupado");
+        return true;
+      }
+      if(multipart)activeUploads.set(uploadKey,(activeUploads.get(uploadKey)||0)+1);
       try {
         const parsed=isGuildPost?await guildUploads.readGuildForm(req):await playerProfileUploads.readPlayerProfileForm(req);
         form=parsed.form;file=parsed.file;
@@ -267,9 +297,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           guildError(req,res,415,"Envie a imagem pelo formulário de logo.");return true;
         }
       }catch(error){
-        if(isGuildPost)guildError(req,res,error.statusCode||error.status||400,String(error.message||"Formulário inválido."));
-        else redirect(res,"/minha-conta?career_error="+encodeURIComponent(String(error.message||"Formulário inválido.")));
+        const status=error.statusCode||error.status||400;
+        if(isGuildPost)guildError(req,res,status,String(error.message||"Formulário inválido."));
+        else redirect(res,"/minha-conta?career_error="+(status===413?"tamanho":status===415?"formato":status===503?"lotado":"formulario"));
         return true;
+      }finally{
+        if(multipart){
+          const left=(activeUploads.get(uploadKey)||1)-1;
+          if(left>0)activeUploads.set(uploadKey,left);else activeUploads.delete(uploadKey);
+        }
       }
     }else{
     if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("application/x-www-form-urlencoded")) {
@@ -296,6 +332,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         return true;
       }
       if(path==="/jogador/solicitar") {
+        if(!claimLimiter.hit(String(session.userId)).ok){errorPage(res,429,"Muitas solicitações de vínculo. Tente novamente mais tarde.");return true;}
         community.requestPlayerClaim(session.userId,form.get("registration_id"),form.get("game_name"));
         redirect(res,"/minha-conta");return true;
       }
@@ -343,31 +380,27 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path==="/perfil/jogo") {
         const gameId=form.get("game");
         const previous=profiles.profile(session.userId,gameId);
-        let photoUrl=previous?.photo_url||"",savedPhoto="";
-        const submitted=String(form.get("photo_url")||"").trim();
+        // Só foto enviada como arquivo: link externo não é mais aceito.
+        let photoUrl=playerProfileUploads.localPlayerPhoto(previous?.photo_url),savedPhoto="";
+        if(String(form.get("photo_url")||"").trim())throw new Error("Envie a foto como arquivo PNG, JPEG ou WebP.");
         if(file){
           checkUploadRate(session.userId);
           savedPhoto=playerProfileUploads.savePlayerProfilePhoto(session.userId,file);
           photoUrl=savedPhoto;
         }else if(String(form.get("remove_photo")||"")==="1")photoUrl="";
-        else if(submitted){
-          photoUrl=playerProfileUploads.safePlayerPhotoUrl(submitted);
-          if(!photoUrl)throw new Error("A foto do jogador precisa usar um link HTTPS válido.");
-        }
         try {
+          // profiles.saveProfile apaga do disco a foto anterior desta conta quando ela muda.
           profiles.saveProfile(session.userId,gameId,{nickname:form.get("nickname"),
             ingameId:form.get("ingame_id"),platform:form.get("platform"),region:form.get("region"),photoUrl});
         }catch(error){
           if(savedPhoto)playerProfileUploads.removePlayerProfilePhoto(savedPhoto);
           throw error;
         }
-        if(previous?.photo_url&&previous.photo_url!==photoUrl)playerProfileUploads.removePlayerProfilePhoto(previous.photo_url);
         redirect(res,"/minha-conta");return true;
       }
       if(path==="/perfil/jogo/remover") {
-        const previous=profiles.profile(session.userId,form.get("game"));
-        if(profiles.removeProfile(session.userId,form.get("game"))&&previous?.photo_url)
-          playerProfileUploads.removePlayerProfilePhoto(previous.photo_url);
+        // profiles.removeProfile também apaga a foto local desta conta.
+        profiles.removeProfile(session.userId,form.get("game"));
         redirect(res,"/minha-conta");return true;
       }
       // Pedido de afiliado do P3ninha: valida e o bot publica no canal da organização.
@@ -377,10 +410,16 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         try {
           const affiliates=require("./affiliates");
           const data=affiliates.validate({name:form.get("name"),social:form.get("social"),whatsapp:form.get("whatsapp"),email:form.get("email"),consent:form.get("consent")});
+          // O registro de auditoria sobrevive a reinícios; a reserva em memória
+          // fecha a corrida de pedidos simultâneos (nenhum await entre checar e reservar).
+          // A checagem em memória vem antes para a repetição não varrer o banco.
           affiliates.checkCooldown(session.userId);
+          if(store.row("SELECT 1 AS x FROM audit_logs WHERE event='affiliate.application' AND actor=? AND created_at>datetime('now','-10 minutes') LIMIT 1",String(session.userId)))
+            throw new Error("Você já enviou um pedido. Tente de novo em alguns minutos.");
+          const stamp=affiliates.reserve(session.userId);
           const who=community.account(session.userId);
-          await affiliates.send(data,{userId:session.userId,displayName:who?.display_name||""});
-          affiliates.markSent(session.userId);
+          try {await affiliates.send(data,{userId:session.userId,displayName:who?.display_name||""});}
+          catch(error){affiliates.release(session.userId,stamp);throw error;}
           store.audit("affiliate.application",0,session.userId);
           if(json) guildJson(res,200,{ok:true}); else redirect(res,"/loja?afiliado=enviado");
         } catch(error) {
@@ -402,10 +441,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/guildas/criar") {
         if(file)checkUploadRate(session.userId);
-        // A logo local nunca é aceita como texto enviado pelo cliente.
-        const logoUrl=String(form.get("logo_url")||"").trim();
-        if(logoUrl&&!/^https:\/\//i.test(logoUrl))throw new Error("O link da logo precisa usar HTTPS.");
-        const created=community.createGuild(session.userId,form.get("name"),form.get("tag"),form.get("description"),games.requireGame(form.get("game_id")||form.get("game")),logoUrl);
+        // Logo só como arquivo enviado: nem link externo nem caminho local digitado.
+        if(String(form.get("logo_url")||"").trim())throw new Error("Envie a logo como arquivo PNG, JPG ou WebP.");
+        const created=community.createGuild(session.userId,form.get("name"),form.get("tag"),form.get("description"),games.requireGame(form.get("game_id")||form.get("game")),"");
         if(file){
           try {editLogo(created.guild,session.userId,file);}
           catch(error){community.disbandGuild(created.guild.id,session.userId,created.guild.tag);throw error;}
@@ -454,11 +492,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path==="/guildas/editar") {
         const old=ownedGuild(guildId,session.userId);
         const values={name:form.get("name"),tag:form.get("tag"),description:form.get("description"),gameId:games.requireGame(form.get("game_id")||form.get("game"),{allowLegacy:old.game_id==="legacy"})};
-        const nextLogo=String(form.get("logo_url")||"").trim();
-        if(nextLogo){
-          values.logoUrl=nextLogo;
-          if(!/^https:\/\//i.test(values.logoUrl))throw new Error("O link da logo precisa usar HTTPS.");
-        }
+        // A logo muda só pelo envio de arquivo (/guildas/logo); aqui, apenas remover.
+        if(String(form.get("logo_url")||"").trim())throw new Error("Envie a logo como arquivo PNG, JPG ou WebP.");
         if(form.get("remove_logo")==="1")values.logoUrl="";
         const updated=community.editGuild(guildId,session.userId,values);
         if(old.logo_url!==updated.logo_url)guildUploads.removeGuildLogo(old.logo_url);

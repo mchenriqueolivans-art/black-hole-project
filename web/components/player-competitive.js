@@ -4,6 +4,7 @@
 const {findGame}=require("../../src/games");
 const {html:h}=require("../../src/security");
 const {assetUrl}=require("../../src/static-assets");
+const {localPlayerPhoto}=require("../../src/player-profile-uploads");
 
 const AWARDS=Object.freeze([
   {title:"Campeão VOID CUP",image:"award-trophy.png"},
@@ -71,8 +72,10 @@ function competitiveBlock({gameProfiles=[],extras={},records={}}){
       const game=findGame(p.game_id,{includeLegacy:true});
       const gameName=game?.name||"Jogo";
       const record=recordFor(records,p.game_id);
-      const photo=p.photo_url
-        ?`<img class="game-player-photo" src="${h(p.photo_url)}" alt="Foto de ${h(p.nickname)}" loading="lazy" referrerpolicy="no-referrer">`
+      // Só foto enviada ao site; link externo antigo cai no marcador vazio.
+      const localPhoto=localPlayerPhoto(p.photo_url);
+      const photo=localPhoto
+        ?`<img class="game-player-photo" src="${h(localPhoto)}" alt="Foto de ${h(p.nickname)}" loading="lazy" referrerpolicy="no-referrer">`
         :'<span class="game-player-placeholder" aria-hidden="true">+</span>';
       return `<section class="game-panel" data-i="${i}" id="perfil-${h(p.game_id)}" aria-label="Perfil competitivo em ${h(gameName)}">
         <article class="game-player-card" aria-label="Ficha de ${h(p.nickname)} em ${h(gameName)}">

@@ -52,7 +52,7 @@ test("visitante e integrante não recebem configuração nem dados dos convites"
 });
 test("troca de identidade preserva a foto até uma escolha explícita e campos externos pertencem ao formulário",()=>{
  const html=guildPage({...guild,logo_url:"/uploads/guildas/7-aabbcc.webp"},session);
- assert.match(html,/name="logo_url" form="guild-identity-form"[^>]+value=""[^>]+disabled/);
+ assert.doesNotMatch(html,/name="logo_url"/);
  assert.match(html,/name="remove_logo" form="guild-identity-form" value="1"/);
  const directory=guildDirectory(session);
  assert.match(directory,/name="logo"[^>]+form="guild-create-form"/);

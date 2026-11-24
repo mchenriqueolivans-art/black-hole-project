@@ -24,3 +24,23 @@ Dockerfile
 compose.yaml
 .dockerignore
 PREVIA-*
+# Rascunhos, notas e ferramentas locais (o deploy do CI ja usa lista branca).
+# "/" no inicio = so na raiz: web/vendor/phosphor/README.md e web/images/README.md ficam.
+scripts/
+_work/
+*.bak
+/h.txt
+/README.md
+/CHANGELOG.md
+/design-qa.md
+.mp-integrate-progress.md
+PASSAGEM-*
+COLABORACAO-*
+PLANO-*
+PROMPT-*
+RELATORIO-*
+GUIA-*
+INICIAR-*
+INSTALAR-*
+.gitattributes
+.gitignore

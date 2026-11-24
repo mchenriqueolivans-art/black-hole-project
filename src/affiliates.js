@@ -43,6 +43,26 @@ function markSent(userId,now=Date.now()){
   if(lastSent.size>5000)for(const [k,t] of lastSent)if(now-t>COOLDOWN_MS)lastSent.delete(k);
 }
 
+// Teto global: no máximo 30 pedidos por hora no canal, somando todas as contas.
+const GLOBAL_MAX=30,GLOBAL_WINDOW_MS=60*60*1000;
+let recent=[];
+/** Checa e reserva o envio de uma vez (síncrono): pedidos simultâneos não passam juntos. */
+function reserve(userId,now=Date.now()){
+  checkCooldown(userId,now);
+  recent=recent.filter(t=>now-t<GLOBAL_WINDOW_MS);
+  if(recent.length>=GLOBAL_MAX)throw new Error("Muitos pedidos de afiliado agora. Tente de novo mais tarde.");
+  markSent(userId,now);
+  recent.push(now);
+  return now;
+}
+/** Desfaz uma reserva cujo envio falhou, sem apagar uma reserva mais nova. */
+function release(userId,stamp){
+  const key=String(userId);
+  if(lastSent.get(key)===stamp)lastSent.delete(key);
+  const index=recent.indexOf(stamp);
+  if(index>=0)recent.splice(index,1);
+}
+
 function buildMessage(data,who={}){
   const id=/^\d{5,25}$/.test(String(who.userId||""))?String(who.userId):"";
   return {
@@ -64,6 +84,6 @@ async function send(data,who){
   const deliver=sender||require("./discord").sendAffiliateApplication;
   await deliver(buildMessage(data,who),config.affiliateChannel);
 }
-function resetForTests(){lastSent.clear();sender=null;}
+function resetForTests(){lastSent.clear();recent=[];sender=null;}
 
-module.exports={validate,checkCooldown,markSent,buildMessage,send,setSender,resetForTests,COOLDOWN_MS};
+module.exports={validate,checkCooldown,markSent,reserve,release,buildMessage,send,setSender,resetForTests,COOLDOWN_MS};

@@ -14,11 +14,12 @@ const store=require("../store");
 const community=require("../community");
 const profiles=require("../profiles");
 const games=require("../games");
-const {money,fmtDate}=require("../security");
+const {money,fmtDate,discordText}=require("../security");
 
 const COLOR={void:0x000000,gold:0xd6b26a,ok:0x6fd6a0};
-// Remove marcações do Discord de texto vindo de usuários (evita menções/markdown).
-const safe=s=>String(s==null?"":s).replace(/[*`_~|@]/g,"").slice(0,200);
+// Texto vindo de usuários: tira o @ (sem menções), corta e só então escapa a marcação
+// do Discord (sem negrito falso nem link mascarado do tipo [texto](url)).
+const safe=s=>discordText(String(s==null?"":s).replace(/@/g,"").slice(0,200));
 const url=(base,path)=>base?base.replace(/\/+$/,"")+path:null;
 
 /** Boas-vindas / link do site. */

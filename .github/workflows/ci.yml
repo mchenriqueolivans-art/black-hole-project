@@ -6,11 +6,18 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          # O token do GitHub não fica no .git/config enquanto npm ci roda scripts.
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22.13.0"

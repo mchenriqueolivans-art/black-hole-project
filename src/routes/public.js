@@ -12,7 +12,7 @@ const {tournamentPage,canWatch}=require("../../web/components/tournament");
 const requestContext=require("../request-context");
 const {publicScore}=require("../../web/components/score");
 
-function createPublicRoutes({send,json,errorPage}){
+function createPublicRoutes({send,json,errorPage,redirect}){
   const published=id=>{
     const t=store.tournamentInGuild(Number(id),config.guildId);
     return t&&t.status!=="draft"?t:null;
@@ -63,7 +63,7 @@ function createPublicRoutes({send,json,errorPage}){
     if(oldResult){
       const t=published(oldResult[1]);
       if(!t){errorPage(res,404,"Campeonato indisponível.");return true;}
-      res.writeHead(302,{Location:"/torneio/"+t.id+"?aba=quedas#arena"});res.end();
+      redirect(res,"/torneio/"+t.id+"?aba=quedas#arena");
       return true;
     }
     const publicScores=/^\/torneio\/(\d+)\/pontuacao$/.exec(path);
@@ -71,8 +71,8 @@ function createPublicRoutes({send,json,errorPage}){
       const t=published(publicScores[1]);
       if(!t)errorPage(res,404,"Campeonato não publicado.");
       // Placar por quedas: só para quem está inscrito e para a organização.
-      else if(!canWatch(t,requestContext.current()?.session||null)){res.writeHead(302,{Location:"/torneio/"+t.id});res.end();}
-      else {res.writeHead(302,{Location:"/torneio/"+t.id+"?aba=quedas#arena"});res.end();}
+      else if(!canWatch(t,requestContext.current()?.session||null))redirect(res,"/torneio/"+t.id);
+      else redirect(res,"/torneio/"+t.id+"?aba=quedas#arena");
       return true;
     }
     const publicMatch=/^\/torneio\/(\d+)$/.exec(path);

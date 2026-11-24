@@ -57,3 +57,7 @@ GUIA-*
 RELATORIO-*
 INICIAR-*
 INSTALAR-*
+
+# Copias locais e rascunhos soltos
+*.bak
+/h.txt

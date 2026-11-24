@@ -333,6 +333,10 @@ function getSession(token) {
       discord_id:s.discord_id,avatar_hash:s.avatar_hash
     }),gameName:s.game_name,expiresAt:s.expires_at};
 }
+/** No início do processo: toda sessão de painel cai e a organização entra de novo pelo Discord. */
+function revokeAdminSessions(){
+  store.run("UPDATE account_sessions SET is_admin=0,admin_expires_at=0 WHERE is_admin=1");
+}
 function dropSession(token) {
   if(/^[a-f0-9]{64}$/.test(String(token||"")))
     store.run("DELETE FROM account_sessions WHERE token_hash=?",hash(token));
@@ -410,13 +414,10 @@ function member(guildId,userId) {
 function normalizeGuildLogo(value){
   const logo=String(value??"").trim();
   if(!logo)return "";
-  if(logo.length>2048)throw new Error("Logo muito longo. Use um link HTTPS válido.");
+  // Só a imagem enviada pelo site (servida daqui). Link externo não é mais aceito: rastreia
+  // quem vê a página e pode trocar de conteúdo depois. Logos externas antigas deixam de aparecer.
   if(/^\/uploads\/guildas\/[1-9]\d{0,14}-[a-f0-9]{32}\.(?:png|jpg|webp)$/.test(logo))return logo;
-  try{
-    const url=new URL(logo);
-    if(url.protocol==="https:"&&!url.username&&!url.password)return url.href;
-  }catch{}
-  throw new Error("Logo inválido. Use um link HTTPS ou envie uma imagem.");
+  throw new Error("Envie a logo como arquivo PNG, JPG ou WebP.");
 }
 function guildLogo(g){
   try{return normalizeGuildLogo(g?.logo_url||"");}catch{return "";}
@@ -676,6 +677,8 @@ function leaveGuild(guildId,userId) {
   const g=guild(guildId);
   if(!g||!member(guildId,userId)) throw new Error("Voce nao faz parte desta guilda.");
   if(g.owner_discord_id===userId) throw new Error("Lider nao pode sair. Transfira ou encerre a guilda antes.");
+  if(store.openGuildEntry(g.id,userId))
+    throw new Error("Você é capitão de uma inscrição desta guilda em campeonato em andamento. Cancele a inscrição ou fale com a organização antes de sair.");
   store.run("DELETE FROM esports_guild_members WHERE guild_id=? AND discord_id=?",g.id,userId);
 }
 function removeMember(guildId,ownerId,targetId) {
@@ -696,17 +699,35 @@ function editGuild(guildId,ownerId,values) {
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name))throw new Error("Nome invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag))throw new Error("TAG invalida: 2 a 6 letras/numeros.");
   if(description.length>300)throw new Error("Descricao muito longa.");
-  // Nome/TAG únicos POR JOGO (2026-11-23): conflito só com outra guilda do mesmo jogo.
-  if(store.row(`SELECT 1 FROM esports_guilds WHERE id<>? AND game_id=? AND
-     (name=? COLLATE NOCASE OR tag=? COLLATE NOCASE)`,g.id,gameId,name,tag))
-    throw new Error("Já existe outra guilda deste jogo com esse nome ou TAG.");
-  if(gameId!==g.game_id &&
-     store.row("SELECT 1 FROM registrations WHERE esports_guild_id=? LIMIT 1",g.id))
-    throw new Error("Uma guilda com inscrições vinculadas não pode mudar de jogo.");
-  store.run("UPDATE esports_guilds SET name=?,tag=?,description=?,game_id=?,logo_url=? WHERE id=?",
-    name,tag,description,gameId,logoUrl,g.id);
-  store.audit("esports.guild.edited",g.id,ownerId,tag);
-  return guild(g.id);
+  // Tudo numa transação: as checagens da troca de jogo e o UPDATE enxergam o mesmo estado.
+  return store.tx(()=>{
+    // Nome/TAG únicos POR JOGO (2026-11-23): conflito só com outra guilda do mesmo jogo.
+    if(store.row(`SELECT 1 FROM esports_guilds WHERE id<>? AND game_id=? AND
+       (name=? COLLATE NOCASE OR tag=? COLLATE NOCASE)`,g.id,gameId,name,tag))
+      throw new Error("Já existe outra guilda deste jogo com esse nome ou TAG.");
+    if(gameId!==g.game_id){
+      if(GUILDS_SOON.has(gameId))throw new Error("As guildas deste jogo chegam em breve.");
+      // Jogo legado só vale para quem já está nele: ninguém muda a guilda PARA ele.
+      games.requireGame(gameId);
+      if(store.row("SELECT 1 FROM registrations WHERE esports_guild_id=? LIMIT 1",g.id))
+        throw new Error("Uma guilda com inscrições vinculadas não pode mudar de jogo.");
+      const limit=guildMemberLimit(gameId);
+      if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>limit)
+        throw new Error(`Esta guilda tem mais membros que o limite de ${limit} do novo jogo.`);
+      // Uma guilda por jogo: ninguém daqui (líder incluído) pode já estar em outra guilda do jogo novo.
+      if(store.row(`SELECT 1 FROM esports_guild_members m
+          JOIN esports_guild_members o ON o.discord_id=m.discord_id AND o.guild_id<>m.guild_id
+          JOIN esports_guilds og ON og.id=o.guild_id
+          WHERE m.guild_id=? AND og.game_id=? LIMIT 1`,g.id,gameId))
+        throw new Error("Alguém desta guilda já está em outra guilda desse jogo. Cada jogador só pode ter uma guilda por jogo.");
+      // Pedidos de entrada foram feitos para a guilda do jogo antigo: deixam de valer.
+      store.run("UPDATE esports_guild_join_requests SET status='cancelled',decided_at=CURRENT_TIMESTAMP WHERE guild_id=? AND status='pending'",g.id);
+    }
+    store.run("UPDATE esports_guilds SET name=?,tag=?,description=?,game_id=?,logo_url=? WHERE id=?",
+      name,tag,description,gameId,logoUrl,g.id);
+    store.audit("esports.guild.edited",g.id,ownerId,tag);
+    return guild(g.id);
+  });
 }
 function transferGuild(guildId,ownerId,targetId) {
   const g=guild(guildId);
@@ -715,6 +736,9 @@ function transferGuild(guildId,ownerId,targetId) {
     throw new Error("Escolha um integrante valido para receber a lideranca.");
   if(store.row("SELECT COUNT(*) n FROM esports_guilds WHERE owner_discord_id=?",targetId).n>=3)
     throw new Error("O novo lider ja atingiu o limite de guildas.");
+  // Só o líder inscreve: trocar de líder no meio do campeonato abriria espaço para uma segunda inscrição.
+  if(store.openGuildEntry(g.id))
+    throw new Error("A guilda tem inscrição em campeonato em andamento. Transfira a liderança depois que ele terminar ou cancele a inscrição.");
   return store.tx(()=>{
     store.run("UPDATE esports_guilds SET owner_discord_id=? WHERE id=?",targetId,g.id);
     store.run("UPDATE esports_guild_members SET role='member' WHERE guild_id=? AND discord_id=?",g.id,ownerId);
@@ -730,6 +754,8 @@ function disbandGuild(guildId,ownerId,confirmTag) {
     throw new Error("Digite exatamente a TAG da guilda para confirmar.");
   if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>1)
     throw new Error("Remova os outros integrantes antes de excluir esta guilda.");
+  if(store.openGuildEntry(g.id))
+    throw new Error("A guilda tem inscrição em campeonato em andamento e não pode ser excluída agora.");
   return store.tx(()=>{
     store.run("DELETE FROM esports_guild_members WHERE guild_id=?",g.id);
     store.run("DELETE FROM esports_guild_join_requests WHERE guild_id=?",g.id);
@@ -921,18 +947,19 @@ function requestPlayerClaim(userId,registrationId,gameName) {
   gameName=String(gameName||"").trim();
   if(!Number.isSafeInteger(registrationId)||registrationId<1||gameName.length<2||gameName.length>40)
     throw new Error("Informe ID da inscricao e nome valido na escalacao.");
-  const r=store.row("SELECT * FROM registrations WHERE id=?",registrationId);
-  if(!r||!["confirmed","pending"].includes(r.status))
-    throw new Error("Inscricao nao encontrada ou indisponivel.");
+  // Resposta única daqui em diante: quem pede não descobre se a inscrição existe, se o nome
+  // está na escalação ou se já tem dono. Só o pedido válido grava algo; o capitão decide.
+  const silent={pending:true};
+  if(store.row(`SELECT COUNT(*) n FROM player_claims WHERE discord_id=? AND status='pending'`,userId).n>=5)
+    return silent;
+  const r=store.row(`SELECT r.* FROM registrations r JOIN tournaments t ON t.id=r.tournament_id
+    WHERE r.id=? AND r.status IN ('confirmed','pending') AND t.status<>'draft'`,registrationId);
+  if(!r)return silent;
   const p=store.row("SELECT * FROM players WHERE registration_id=? AND game_name=? COLLATE NOCASE",
     r.id,gameName);
-  if(!p)throw new Error("Nome do jogador nao encontrado nesta escalacao.");
-  if(p.discord_id===userId)return {alreadyLinked:true};
-  if(p.discord_id)throw new Error("Esse jogador ja possui um Discord vinculado.");
-  if(store.row(`SELECT COUNT(*) n FROM player_claims WHERE discord_id=? AND status='pending'`,userId).n>=5)
-    throw new Error("Limite de 5 solicitacoes pendentes. Aguarde as aprovacoes.");
+  if(!p||p.discord_id)return silent;
   const prior=store.row("SELECT * FROM player_claims WHERE player_id=? AND discord_id=?",p.id,userId);
-  if(prior?.status==="pending")return {pending:true};
+  if(prior?.status==="pending")return silent;
   store.run(`INSERT INTO player_claims(player_id,discord_id,status)
      VALUES(?,?,'pending') ON CONFLICT(player_id,discord_id)
      DO UPDATE SET status='pending',requested_at=CURRENT_TIMESTAMP,decided_at=NULL`,p.id,userId);
@@ -956,6 +983,12 @@ function decidePlayerClaim(captainId,claimId,approve) {
       if(store.row("SELECT 1 FROM players WHERE registration_id=? AND discord_id=? AND id<>?",
         c.registration_id,c.discord_id,c.player_id))
         throw new Error("Esta conta ja representa outro jogador nesta equipe.");
+      // Cada conta joga por UMA equipe no campeonato: o vínculo não abre uma segunda escalação.
+      if(store.row(`SELECT 1 FROM registrations o LEFT JOIN players op ON op.registration_id=o.id
+          WHERE o.tournament_id=(SELECT tournament_id FROM registrations WHERE id=?) AND o.id<>?
+            AND o.status IN ('pending','confirmed') AND (o.captain_discord_id=? OR op.discord_id=?) LIMIT 1`,
+        c.registration_id,c.registration_id,c.discord_id,c.discord_id))
+        throw new Error("Esta conta ja joga por outra equipe deste campeonato.");
       store.run("UPDATE players SET discord_id=? WHERE id=?",c.discord_id,c.player_id);
       store.run(`UPDATE player_claims SET status='rejected',decided_at=CURRENT_TIMESTAMP
         WHERE player_id=? AND id<>? AND status='pending'`,c.player_id,c.id);
@@ -972,6 +1005,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  revokeAdminSessions,dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

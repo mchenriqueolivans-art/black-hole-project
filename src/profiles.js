@@ -5,7 +5,9 @@
 const community=require("./community"); // garante contas + migrações aplicadas
 const store=require("./store");
 const games=require("./games");
-const {safePlayerPhotoReference}=require("./player-profile-uploads");
+const {safePlayerPhotoReference,removePlayerProfilePhoto}=require("./player-profile-uploads");
+// Arquivo local enviado pela própria conta (o nome começa pelo ID do Discord).
+const ownPhoto=(id,url)=>typeof url==="string"&&url.startsWith(`/uploads/jogadores/${String(id)}-`);
 
 const PLATFORMS=Object.freeze(["pc","playstation","xbox","mobile","switch"]);
 const REGIONS=Object.freeze(["BR","LATAM","NA","EU","ASIA","OCE"]);
@@ -46,23 +48,44 @@ function saveProfile(discordId,gameId,values={}){
   if(platform&&!PLATFORMS.includes(platform))throw new Error("Plataforma inválida.");
   const region=String(values.region||"").trim().toUpperCase();
   if(region&&!REGIONS.includes(region))throw new Error("Região inválida.");
-  const photoUrl=safePlayerPhotoReference(values.photoUrl);
-  if(photoUrl===null)throw new Error("Foto do jogador inválida: use um link HTTPS ou uma imagem enviada pelo painel.");
-  return store.tx(()=>{
+  // Sem photoUrl a foto atual fica como está. Com photoUrl, só vale "" (sem foto)
+  // ou um arquivo enviado por ESTA conta: nada de link externo nem foto alheia.
+  const keepPhoto=values.photoUrl===undefined;
+  let photoUrl="";
+  if(!keepPhoto){
+    photoUrl=safePlayerPhotoReference(values.photoUrl);
+    if(photoUrl===null||(photoUrl&&!ownPhoto(discordId,photoUrl)))
+      throw new Error("Foto do jogador inválida: envie uma imagem pelo painel.");
+  }
+  const previous=profile(discordId,game);
+  const saved=store.tx(()=>{
     store.run(`INSERT INTO player_profiles(discord_id,game_id,nickname,ingame_id,platform,region,photo_url)
       VALUES(?,?,?,?,?,?,?) ON CONFLICT(discord_id,game_id) DO UPDATE SET
       nickname=excluded.nickname,ingame_id=excluded.ingame_id,platform=excluded.platform,
-      region=excluded.region,photo_url=excluded.photo_url,updated_at=CURRENT_TIMESTAMP`,
-      String(discordId),game,nickname,ingameId,platform,region,photoUrl);
+      region=excluded.region,photo_url=CASE WHEN ? THEN player_profiles.photo_url ELSE excluded.photo_url END,
+      updated_at=CURRENT_TIMESTAMP`,
+      String(discordId),game,nickname,ingameId,platform,region,photoUrl,keepPhoto?1:0);
     store.audit("profile.saved",null,String(discordId),game);
     return profile(discordId,game);
   });
+  // Foto trocada ou removida: o arquivo antigo desta conta não fica órfão no disco.
+  const finalPhoto=saved?.photo_url||"";
+  if(previous?.photo_url&&previous.photo_url!==finalPhoto&&ownPhoto(discordId,previous.photo_url)){
+    try{removePlayerProfilePhoto(previous.photo_url);}catch{/* o perfil já foi salvo */}
+  }
+  return saved;
 }
 
 function removeProfile(discordId,gameId){
   const game=games.requireGame(gameId);
+  const previous=store.row("SELECT photo_url FROM player_profiles WHERE discord_id=? AND game_id=?",String(discordId),game);
   const result=store.run("DELETE FROM player_profiles WHERE discord_id=? AND game_id=?",String(discordId),game);
-  if(result.changes)store.audit("profile.removed",null,String(discordId),game);
+  if(result.changes){
+    store.audit("profile.removed",null,String(discordId),game);
+    if(ownPhoto(discordId,previous?.photo_url)){
+      try{removePlayerProfilePhoto(previous.photo_url);}catch{/* o perfil já foi removido */}
+    }
+  }
   return result.changes>0;
 }
 

@@ -52,8 +52,14 @@ test("player photo rejects HTML, MIME lies, non-HTTPS links and traversal",async
   try{
     await assert.rejects(uploads.readPlayerProfileForm(request(multipart([{name:"photo",file:true,type:"image/png",value:"<img src=x onerror=alert(1)>"}]),"multipart/form-data; boundary=PlayerPhotoBoundary")),error=>error.statusCode===415);
     assert.throws(()=>uploads.savePlayerProfilePhoto("900000000000000001",{data:png,contentType:"image/jpeg"},{directory}),error=>error.statusCode===415);
-    for(const value of ["http://example.test/a.png","data:image/png;base64,abc","<img src=x>","https://example.test/"+"x".repeat(301)])assert.equal(uploads.safePlayerPhotoUrl(value),null);
-    assert.equal(uploads.safePlayerPhotoUrl("https://cdn.example.test/avatar.png"),"https://cdn.example.test/avatar.png");
+    for(const value of ["http://example.test/a.png","data:image/png;base64,abc","<img src=x>","https://example.test/"+"x".repeat(301),"https://cdn.example.test/avatar.png"])assert.equal(uploads.safePlayerPhotoUrl(value),null);
+    // Só arquivo enviado ao site vale como foto; link externo e caminho forjado não.
+    const local="/uploads/jogadores/900000000000000001-"+"a".repeat(32)+".png";
+    assert.equal(uploads.localPlayerPhoto(local),local);
+    for(const value of ["https://cdn.example.test/avatar.png","/uploads/jogadores/../x.png","/uploads/guildas/1-"+"a".repeat(32)+".png",null,undefined,42])assert.equal(uploads.localPlayerPhoto(value),"");
+    assert.equal(uploads.safePlayerPhotoReference(local),local);
+    for(const value of ["",null,undefined])assert.equal(uploads.safePlayerPhotoReference(value),"");
+    for(const value of ["https://cdn.example.test/avatar.png","data:image/png;base64,abc",{toString:()=>local}])assert.equal(uploads.safePlayerPhotoReference(value),null);
     const blocked=response();assert.equal(uploads.servePlayerProfilePhoto({method:"GET"},blocked,"/uploads/jogadores/../secret.png",{directory}),true);assert.equal(blocked.status,404);
     assert.equal(uploads.removePlayerProfilePhoto("/uploads/jogadores/../secret.png",{directory}),false);
   }finally{fs.rmSync(directory,{recursive:true,force:true});}

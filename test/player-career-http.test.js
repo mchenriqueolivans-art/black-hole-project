@@ -23,14 +23,14 @@ async function post(form){return fetch(base+"/perfil/jogo",{method:"POST",header
 function form({photo,photoUrl,remove=false}={}){const data=new FormData();data.set("csrf",session.csrf);data.set("game","valorant");data.set("nickname","DEF");data.set("ingame_id","DEF#BR1");data.set("platform","pc");data.set("region","BR");if(photo)data.set("photo",new Blob([photo],{type:"image/png"}),"player.png");if(photoUrl!==undefined)data.set("photo_url",photoUrl);if(remove)data.set("remove_photo","1");return data;}
 const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=","base64");
 
-test("career profile accepts a CSRF-protected upload or HTTPS link and preserves the previous photo otherwise",async()=>{
+test("career profile accepts a CSRF-protected upload, refuses external links and preserves the previous photo otherwise",async()=>{
   const uploaded=await post(form({photo:png}));assert.equal(uploaded.status,302);
   const first=profiles.profile(id,"valorant").photo_url;assert.match(first,/^\/uploads\/jogadores\/800000000000000001-[a-f0-9]{32}\.png$/);
   const retained=await post(form());assert.equal(retained.status,302);assert.equal(profiles.profile(id,"valorant").photo_url,first);
-  const linked=await post(form({photoUrl:"https://cdn.example.test/player.png"}));assert.equal(linked.status,302);assert.equal(profiles.profile(id,"valorant").photo_url,"https://cdn.example.test/player.png");
-  const rejected=await post(form({photoUrl:"http://example.test/nope.png"}));assert.equal(rejected.status,400);assert.equal(profiles.profile(id,"valorant").photo_url,"https://cdn.example.test/player.png");
+  const linked=await post(form({photoUrl:"https://cdn.example.test/player.png"}));assert.equal(linked.status,400);assert.equal(profiles.profile(id,"valorant").photo_url,first);
+  const rejected=await post(form({photoUrl:"http://example.test/nope.png"}));assert.equal(rejected.status,400);assert.equal(profiles.profile(id,"valorant").photo_url,first);
   const tooLarge=await post(form({photo:Buffer.alloc(PLAYER_MAX_IMAGE_BYTES+1)}));
-  assert.equal(tooLarge.status,302);assert.match(tooLarge.headers.get("location")||"",/^\/minha-conta\?career_error=/);
+  assert.equal(tooLarge.status,302);assert.equal(tooLarge.headers.get("location"),"/minha-conta?career_error=tamanho");
   const returned=await fetch(base+tooLarge.headers.get("location"),{headers:{cookie:"winnerscup_session="+session.token}});
   const page=await returned.text();assert.match(page,/data-career-server-error/);assert.match(page,/A imagem deve ter no máximo 10 MB\./);
   const removed=await post(form({remove:true}));assert.equal(removed.status,302);assert.equal(profiles.profile(id,"valorant").photo_url,"");

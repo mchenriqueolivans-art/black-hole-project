@@ -30,17 +30,20 @@ const {createWebhookRoute}=require("./routes/webhook");
 const {createLimiter}=require("./rate-limit");
 const requestContext=require("./request-context");
 const {safeReturnPath}=require("./validate");
-const {send,json,redirect,errorPage,cookie,cookies,readBody,clientIp}=require("./http-kit");
+const {headers,send,json,redirect,errorPage,cookie,cookies,readBody,clientIp,ipKey}=require("./http-kit");
 
-// Rotas que iniciam ou concluem OAuth (a conclusão faz chamadas ao Discord).
+// Rotas de login que o visitante pode abrir sem sessão (portão abaixo).
 const LOGIN_PATHS=new Set(["/entrar","/login","/cadastrar","/entrar/discord","/admin/login","/admin/callback"]);
+// Só /entrar/discord grava um state de OAuth: é a única com limite por IP. A tela de
+// login não custa nada e /admin/callback só chama o Discord depois de consumir um state.
+const OAUTH_LIMITED=new Set(["/entrar/discord"]);
 
 const loginLimiter=createLimiter({limit:config.rateLoginPerMinute});
 const writeLimiter=createLimiter({limit:config.rateWritePerMinute});
 const processMercadoPagoEvent=createWebhookProcessor({store,mp,notifyPayment,licensing:require("./licensing")});
 const accountRoutes=createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement});
 const adminRoutes=createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement});
-const publicRoutes=createPublicRoutes({send,json,errorPage});
+const publicRoutes=createPublicRoutes({send,json,errorPage,redirect});
 const apiRoutes=createApiRoutes({json,readBody,getSession:req=>accountRoutes.getSession(req),limiter:writeLimiter});
 const onWebhook=createWebhookRoute({send,readBody,processMercadoPagoEvent});
 const session=req=>accountRoutes.getSession(req);
@@ -81,8 +84,8 @@ async function route(req,res,u,current) {
   if(method==="GET"&&u.pathname==="/") return send(res,200,home());
   if(method==="GET"&&u.pathname==="/jogos") return send(res,200,gamesPage());
   if(method==="GET"&&u.pathname==="/ranking") return send(res,200,require("../web/components/ranking").rankingPage(u.searchParams.get("jogo")||"",u.searchParams.get("tipo")||""));
-  if(LOGIN_PATHS.has(u.pathname)) {
-    const limit=loginLimiter.hit("login:"+clientIp(req,config.trustProxy));
+  if(OAUTH_LIMITED.has(u.pathname)) {
+    const limit=loginLimiter.hit("login:"+ipKey(clientIp(req,config.trustProxy)));
     if(!limit.ok) return tooMany(res,limit,false,isGuildAjax);
   }
   // Formulários (conta, guildas, painel). As escritas da API JSON são limitadas em routes/api.js.
@@ -129,13 +132,16 @@ function legacyHostRedirect(req,base=config.publicBaseUrl) {
 }
 
 function createHttp() {
-  const server=http.createServer((req,res)=>{
+  // Prazos do servidor: conexão lenta ou parada não prende o processo (Slowloris).
+  const server=http.createServer({requestTimeout:120000,headersTimeout:20000,keepAliveTimeout:5000,connectionsCheckingInterval:5000},(req,res)=>{
     // Rede de segurança: qualquer falha inesperada responde 500 em vez de deixar a conexão pendurada.
     handleRequest(req,res).catch(error=>{
       console.error("[HTTP] falha inesperada:",error&&error.message);
       try{if(!res.headersSent)errorPage(res,500,"Houve uma falha ao processar a solicitação.");else res.end();}catch{res.destroy();}
     });
   });
+  server.timeout=120000;
+  server.maxConnections=Math.max(200,Number(process.env.HTTP_MAX_CONNECTIONS)||2000);
   async function handleRequest(req,res){
     let u;
     try {
@@ -144,7 +150,7 @@ function createHttp() {
       // Endereço antigo da hospedagem: leva as páginas para o domínio oficial.
       // Só GET/HEAD; saúde (acima) e webhooks (POST) continuam atendidos aqui.
       const legacy=legacyHostRedirect(req);
-      if(legacy){res.writeHead(301,{Location:legacy,"Cache-Control":"no-store"});return res.end();}
+      if(legacy){res.writeHead(301,headers({Location:legacy}));return res.end();}
       if(servePlayerProfilePhoto(req,res,u.pathname))return;
       // One allowlisted handler for all versioned public CSS/JS files.
       if(serveAsset(req,res,u.pathname,u.searchParams,send))return;

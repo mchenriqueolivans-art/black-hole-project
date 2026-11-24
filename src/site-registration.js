@@ -103,7 +103,7 @@ async function enroll(session,form) {
   const team=cleanName(form.get("team_name"),48);
   const result=store.register({
     tournamentId:event.id,discordId:session.userId,
-    captain,teamName:team,players:roster,esportsGuildId
+    captain,teamName:team,players:roster,esportsGuildId,memberIds:picked.map(m=>m.id)
   });
   const registration=result.registration;
   // Membros escolhidos na lista já ficam ligados às suas contas (histórico do jogador).

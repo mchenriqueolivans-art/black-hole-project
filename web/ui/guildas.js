@@ -40,7 +40,7 @@
  function message(form,text,ok){var el=form.querySelector("[data-guild-message]");if(el){el.textContent=text;el.dataset.state=ok?"ok":"error";el.hidden=!text;}}
  function codeOf(value){var text=String(value||"").trim();try{var u=new URL(text,location.origin);if(u.searchParams.has("c"))return u.searchParams.get("c")||"";}catch(_){}return text;}
  function closeDialogs(){doc.querySelectorAll(".bh-gu-dialog[open]").forEach(function(d){d.close();});}
- function safeImage(value){return /^(https:\/\/|\/uploads\/guildas\/|data:image\/(?:png|jpeg|webp);)/i.test(String(value||""));}
+ function safeImage(value){return /^(\/uploads\/guildas\/|data:image\/(?:png|jpeg|webp);)/i.test(String(value||""));}
  async function jsonFetch(url,options){
   var response=await fetch(url,Object.assign({credentials:"same-origin",cache:"no-store"},options||{}));
   var type=response.headers.get("content-type")||"";
@@ -150,8 +150,9 @@
    var owner=photo.closest("dialog"),mode=photo.dataset.guildPhotoMode;
    owner.querySelectorAll("[data-guild-photo-panel]").forEach(function(p){p.hidden=p.dataset.guildPhotoPanel!==mode;});
    owner.querySelectorAll("[data-guild-photo-mode]").forEach(function(b){b.setAttribute("aria-pressed",b===photo?"true":"false");});
-   var file=owner.querySelector("[data-guild-photo-input]"),link=owner.querySelector("[data-guild-photo-link]");file.disabled=mode!=="upload";link.disabled=mode!=="link";
-   if(mode==="link")link.focus();return;
+   var file=owner.querySelector("[data-guild-photo-input]"),link=owner.querySelector("[data-guild-photo-link]");if(file)file.disabled=mode!=="upload";
+   if(link){link.disabled=mode!=="link";if(mode==="link")link.focus();}
+   return;
   }
   var copy=target.closest("[data-guild-copy]");if(copy){copyInvite(copy);}
  });

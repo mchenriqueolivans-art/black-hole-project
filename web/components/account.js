@@ -15,6 +15,7 @@ const {PLATFORMS,REGIONS}=profiles;
 const {html:h,fmtDay}=require("../../src/security");
 const identity=require("./identity");
 const {competitiveBlock}=require("./player-competitive");
+const {localPlayerPhoto}=require("../../src/player-profile-uploads");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const opt=(value,label,sel)=>`<option value="${h(value)}"${sel===value?" selected":""}>${h(label)}</option>`;
@@ -140,15 +141,14 @@ function profileForm(session,existing){
   const gameField=existing
     ? `<input type="hidden" name="game" value="${h(existing.game_id)}"><p class="bh-label">${h(findGame(existing.game_id)?.name||existing.game_id)}</p>`
     : `<select class="bh-input" id="game-novo" name="game" required><option value="" disabled selected>Escolha o jogo</option>${options.map(g=>opt(g.id,g.name)).join("")}</select>`;
-  const remotePhoto=/^https:\/\//i.test(p.photo_url||"")?p.photo_url:"";
-  const photo=typeof p.photo_url==="string"?p.photo_url:"";
-  return `<form class="bh-stack bh-career-form" method="post" action="/perfil/jogo" enctype="multipart/form-data" data-career-form data-photo-default="${remotePhoto?"link":"upload"}">${csrf(session)}
+  // Só foto enviada ao site; link externo antigo não é exibido nem editável.
+  const photo=localPlayerPhoto(p.photo_url);
+  return `<form class="bh-stack bh-career-form" method="post" action="/perfil/jogo" enctype="multipart/form-data" data-career-form data-photo-default="upload">${csrf(session)}
     <div class="bh-field"><label${existing?"":' for="game-novo"'}>Jogo</label>${gameField}</div>
     <fieldset class="bh-field bh-career-photo"><legend>Foto do jogador</legend>
       <div class="bh-career-photo-row"><span class="bh-career-photo-preview" data-career-photo-preview>${photo?`<img src="${h(photo)}" alt="Prévia da foto do jogador" referrerpolicy="no-referrer">`:'<span aria-hidden="true">+</span>'}</span>
-        <div><p class="bh-muted">Opcional e específica deste jogo.</p><div class="bh-career-photo-actions"><button class="bh-btn" data-variant="ghost" type="button" data-career-photo-mode="upload" aria-pressed="${remotePhoto?"false":"true"}">Enviar imagem</button><button class="bh-btn" data-variant="ghost" type="button" data-career-photo-mode="link" aria-pressed="${remotePhoto?"true":"false"}">Colar link HTTPS</button></div></div></div>
+        <div><p class="bh-muted">Opcional e específica deste jogo.</p><div class="bh-career-photo-actions"><button class="bh-btn" data-variant="ghost" type="button" data-career-photo-mode="upload" aria-pressed="true">Enviar imagem</button></div></div></div>
       <div data-career-photo-panel="upload"><label for="photo-${uid}">Arquivo PNG, JPG ou WebP</label><input class="bh-input" id="photo-${uid}" name="photo" type="file" accept="image/png,image/jpeg,image/webp"><span class="bh-muted">Até 10 MB.</span></div>
-      <div data-career-photo-panel="link"${remotePhoto?"":" hidden"}><label for="photo-url-${uid}">Link HTTPS</label><input class="bh-input" id="photo-url-${uid}" name="photo_url" type="url" inputmode="url" maxlength="300" placeholder="https://..." value="${h(remotePhoto)}"><span class="bh-muted">O link deve apontar para a imagem.</span></div>
       ${existing&&photo?`<label class="bh-check bh-career-remove"><input type="checkbox" name="remove_photo" value="1"><span>Remover foto deste jogo</span></label>`:""}
       <p class="bh-career-photo-msg" data-career-photo-msg role="alert" hidden></p>
     </fieldset>
@@ -166,7 +166,7 @@ function profileForm(session,existing){
 function careerModal(session,gameProfiles,careerError=""){
   const profilesHtml=gameProfiles.length?gameProfiles.map(p=>{
     const game=findGame(p.game_id,{includeLegacy:true}),name=game?.name||"Jogo";
-    return `<article class="bh-career-item"><div class="bh-career-item-head">${p.photo_url?`<img src="${h(p.photo_url)}" alt="" referrerpolicy="no-referrer">`:""}<div><strong>${h(name)}</strong><span>${h(p.nickname)}</span></div></div>${profileEditor(session,p,game)}</article>`;
+    return `<article class="bh-career-item"><div class="bh-career-item-head">${localPlayerPhoto(p.photo_url)?`<img src="${h(localPlayerPhoto(p.photo_url))}" alt="" referrerpolicy="no-referrer">`:""}<div><strong>${h(name)}</strong><span>${h(p.nickname)}</span></div></div>${profileEditor(session,p,game)}</article>`;
   }).join(""):'<p class="bh-muted">Você ainda não adicionou um jogo à sua carreira.</p>';
   const add=profileForm(session,null);
   return `<dialog class="bh-modal bh-career-modal" id="carreira-perfil" aria-labelledby="carreira-perfil-titulo">${c.glassCard(

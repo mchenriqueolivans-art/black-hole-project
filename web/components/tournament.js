@@ -17,12 +17,12 @@ const REG_STATES={confirmed:"Confirmada",pending:"Pagamento pendente",review:"Em
 
 /**
  * Quem pode ver o campeonato acontecendo (classificação, placar, equipes):
- * a organização, quem está inscrito (capitão ou jogador ligado à conta) e todos os
- * membros de uma guilda inscrita.
+ * a organização com a hora de painel válida, quem está inscrito (capitão ou jogador
+ * ligado à conta) e todos os membros de uma guilda inscrita.
  */
 function canWatch(t,session){
   if(!session)return false;
-  if(session.isAdmin||session.adminExpired)return true;
+  if(session.isAdmin)return true;
   return Boolean(store.row(`SELECT 1 x FROM registrations r LEFT JOIN players p ON p.registration_id=r.id
     WHERE r.tournament_id=? AND r.status IN ('pending','confirmed') AND (r.captain_discord_id=? OR p.discord_id=?
       OR EXISTS(SELECT 1 FROM esports_guild_members m WHERE m.guild_id=r.esports_guild_id AND m.discord_id=?)) LIMIT 1`,t.id,session.userId,session.userId,session.userId));

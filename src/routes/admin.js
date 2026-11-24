@@ -48,7 +48,24 @@ function eventForm(form,sess){
     mvp:String(form.get("mvp")||"A definir").slice(0,90),banner:banner||null};
 }
 
+// Erro de banco, disco ou programação nunca vai para a tela: lá aparece só uma
+// mensagem genérica, e o detalhe fica no log do servidor.
+const INTERNAL_ERR=/SQLITE|constraint|database|ENOENT|EACCES|ENOSPC|EPERM|no such|syntax error/i;
+const GENERIC_ADMIN_ERROR="Não foi possível salvar. Verifique os dados e tente novamente.";
+function adminErrorMessage(error){
+  const text=error instanceof Error?String(error.message||""):"";
+  const code=error&&typeof error==="object"?error.code:undefined;
+  const internal=!(error instanceof Error)||error.constructor!==Error||code==="ERR_SQLITE_ERROR"||INTERNAL_ERR.test(text)||!text.trim();
+  if(!internal)return text;
+  console.error("[ADMIN]",code||"",text.slice(0,300));
+  return GENERIC_ADMIN_ERROR;
+}
+
 function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement}){
+  const adminError=(res,error)=>{
+    const status=Number.isInteger(error?.statusCode)&&error.statusCode>=400&&error.statusCode<600?error.statusCode:400;
+    return errorPage(res,status,adminErrorMessage(error));
+  };
   async function onPost(req,res,u,sess){
     if(!ACTIONS.has(u.pathname)) return errorPage(res,404,"Ação não encontrada.");
     const raw=await readBody(req,20000),form=new URLSearchParams(raw);
@@ -63,7 +80,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         if(!/^\d+(?:\.\d{1,2})?$/.test(price)) throw new Error("Preço inválido.");
         licensing.createProduct({slug:form.get("slug"),name:form.get("name"),description:form.get("description")||"",priceCents:Math.round(Number(price)*100),category:form.get("category")||"otimizador"});
         return redirect(res,"/admin/loja");
-      }catch(error){return errorPage(res,400,error.message);}
+      }catch(error){return adminError(res,error);}
     }
     if(u.pathname==="/admin/produto/ativar"){
       const pid=Number(form.get("id"));
@@ -76,7 +93,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       const target=String(form.get("discord_id")||"");
       if(!/^\d{16,22}$/.test(target)) return errorPage(res,400,"Conta inválida.");
       try{communityData.adminSetVerified(target,form.get("on")==="1",sess.userId);}
-      catch(error){return errorPage(res,400,error.message);}
+      catch(error){return adminError(res,error);}
       const q=String(form.get("q")||"").slice(0,80);
       return redirect(res,"/admin/verificados"+(q?"?q="+encodeURIComponent(q):""));
     }
@@ -158,7 +175,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         store.result(t.id,Number(form.get("registration_id")),Number(form.get("round")),Number(form.get("placement")),Number(form.get("kills")),sess.userId);
         return redirect(res,"/admin/torneio/"+id+"/pontuacao");
       }
-    } catch(error) {return errorPage(res,400,error.message);}
+    } catch(error) {return adminError(res,error);}
   }
 
   const csv=(res,body,filename)=>send(res,200,body,"text/csv; charset=utf-8",{"Content-Disposition":`attachment; filename="${filename}"`});

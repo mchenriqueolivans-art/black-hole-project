@@ -32,11 +32,16 @@ async function request(url,{user=0,fields,body,csrf=true,ajax=true,method}={}){
   return fetch(base+url,{method:method||(body?"POST":"GET"),headers,body,redirect:"manual"});
 }
 test("AJAX create saves identity and returns a destination instead of an HTML document",async()=>{
-  const response=await request("/guildas/criar",{fields:{name:"HTTP Guild",tag:"HTP",game:"valorant",logo_url:"https://example.org/logo.png"}});
+  // Logo por link externo foi desligada: a guilda não é criada e nada muda.
+  const before=store.row("SELECT COUNT(*) n FROM esports_guilds").n;
+  const linked=await request("/guildas/criar",{fields:{name:"HTTP Guild",tag:"HTP",game:"valorant",logo_url:"https://example.org/logo.png"}});
+  assert.equal(linked.status,400);assert.equal((await linked.json()).ok,false);
+  assert.equal(store.row("SELECT COUNT(*) n FROM esports_guilds").n,before);
+  const response=await request("/guildas/criar",{fields:{name:"HTTP Guild",tag:"HTP",game:"valorant"}});
   assert.equal(response.status,201);
   assert.match(response.headers.get("content-type"),/application\/json/);
   const result=await response.json();assert.equal(result.ok,true);assert.match(result.redirect,/^\/guilda\/\d+$/);
-  assert.equal(community.guild(Number(result.redirect.split("/").pop())).logo_url,"https://example.org/logo.png");
+  assert.equal(community.guild(Number(result.redirect.split("/").pop())).logo_url||"","");
 });
 test("AJAX rejects missing session and invalid CSRF with JSON without changing membership",async()=>{
   const anonymous=await request("/guildas/entrar",{user:null,fields:{invite:"invalid"}});

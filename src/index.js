@@ -2,6 +2,9 @@
 const {config,paymentReadiness,requireBotConfig}=require("./config");
 requireBotConfig();
 const store=require("./store");
+// A cada início, a sessão de painel de todo mundo cai: a organização entra de novo pelo Discord
+// (e quem saiu de ADMIN_DISCORD_IDS ou deixou de ser dono do servidor não reaproveita sessão antiga).
+require("./community").revokeAdminSessions();
 const {createHttp,processMercadoPagoEvent}=require("./http");
 const {startDiscord,notifyPayment}=require("./discord");
 const mp=require("./mercadopago");

@@ -1,4 +1,4 @@
-/* Painel de Carreira: troca de origem da foto e prévia local, sem URL ou
+/* Painel de Carreira: envio da foto e prévia local, sem URL externa ou
  * HTML injetado. A validação definitiva continua no servidor. */
 (function(){
   "use strict";
@@ -55,7 +55,7 @@
   for(var i=0;i<forms.length;i++)(function(form){
     mode(form,form.getAttribute("data-photo-default")==="link"?"link":"upload");
     form.addEventListener("click",function(event){var button=event.target.closest("[data-career-photo-mode]");if(button&&form.contains(button))mode(form,button.getAttribute("data-career-photo-mode"));});
-    var file=form.querySelector('input[name="photo"]'),link=form.querySelector('input[name="photo_url"]'),remove=form.querySelector('input[name="remove_photo"]');
+    var file=form.querySelector('input[name="photo"]'),remove=form.querySelector('input[name="remove_photo"]');
     if(file)file.addEventListener("change",function(){var chosen=file.files&&file.files[0];
       photoMessage(form,"");
       if(!chosen){form._bhPhoto=null;delete form.dataset.shrinking;return;}
@@ -68,7 +68,6 @@
       }).catch(function(){}).then(function(){if(form._bhPhoto===job){form._bhPhoto=null;delete form.dataset.shrinking;}});
       form._bhPhoto=job;form.dataset.shrinking="1";
     });
-    if(link)link.addEventListener("input",function(){var value=link.value.trim();if(/^https:\/\//i.test(value))setPreview(form,value);});
     if(remove)remove.addEventListener("change",function(){if(remove.checked)setPreview(form,"");});
     form.addEventListener("submit",function(event){
       if(form.dataset.shrinking==="1"&&form._bhPhoto){

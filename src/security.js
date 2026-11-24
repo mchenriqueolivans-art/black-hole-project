@@ -28,6 +28,9 @@ function html(input) {
   return String(input == null ? "" : input).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 }
 function publicName(s) { return String(s || "").trim().replace(/@/g, "@\u200b").slice(0,100); }
+// Escapa a marca\u00e7\u00e3o do Discord (negrito, links mascarados, cita\u00e7\u00f5es, cabe\u00e7alhos, emojis)
+// em texto vindo de usu\u00e1rios: o texto aparece literal e nunca vira link falso.
+const discordText = s => String(s == null ? "" : s).replace(/[\\*_~`|>#[\]()<:-]/g, "\\$&");
 function cleanName(s, max = 48) {
   const value = String(s || "").normalize("NFKC").trim().replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ");
   if (value.length < 2 || value.length > max) throw new Error(`Nome deve ter entre 2 e ${max} caracteres.`);
@@ -45,10 +48,14 @@ function parseRoster(input, size, captain) {
 function parseLocalDate(input) {
   // Aceita o seletor do navegador (AAAA-MM-DDTHH:mm) e o que a pessoa costuma digitar
   // (10/12/2027 16:30, 10/12/2027 às 16h30, 1/2/2027, 9:05). Sempre horário da Bahia.
+  const invalid = "Escolha a data e o horário do campeonato (exemplo: 10/12/2027 16:30, horário da Bahia).";
   const text = String(input==null?"":input).trim();
+  // Texto longo é recusado antes da regex (nenhuma data válida passa de 40 caracteres).
+  if (text.length > 40) throw new Error(invalid);
   const iso = /^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(text);
-  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s*,?\s*(?:às|as)?\s*)(\d{1,2})(?::|h)(\d{2})$/i.exec(text);
-  if (!iso && !br) throw new Error("Escolha a data e o horário do campeonato (exemplo: 10/12/2027 16:30, horário da Bahia).");
+  // Sem \s* repetidos em sequência: cada trecho opcional começa por um caractere fixo.
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(?:,\s*)?(?:(?:às|as)\s*)?(\d{1,2})(?::|h)(\d{2})$/i.exec(text);
+  if (!iso && !br) throw new Error(invalid);
   const [dd,mm,yyyy,hh,minute] = iso ? [iso[3],iso[2],iso[1],iso[4],iso[5]].map(Number) : [br[1],br[2],br[3],br[4],br[5]].map(Number);
   const utc = Date.UTC(yyyy, mm-1, dd, hh+3, minute);
   const local = new Date(utc-3*3600*1000);
@@ -79,4 +86,4 @@ function dayParts(iso) {
 }
 function fmtDay(iso) { const p = dayParts(iso); return p ? p.day+" "+p.month+(p.sameYear ? "" : " "+p.year) : ""; }
 function fmtDayTime(iso) { const p = dayParts(iso); return p ? p.day+" "+p.month+(p.sameYear ? "" : " "+p.year)+" · "+p.time : ""; }
-module.exports = {inputDateTime, signatureValid, verifiedWebhook, html, publicName, cleanName, parseRoster, parseLocalDate, money, fmtDate, fmtDay, fmtDayTime };
+module.exports = {inputDateTime, signatureValid, verifiedWebhook, html, publicName, discordText, cleanName, parseRoster, parseLocalDate, money, fmtDate, fmtDay, fmtDayTime };

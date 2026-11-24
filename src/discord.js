@@ -1,25 +1,37 @@
 "use strict";
 const {
-  Client, GatewayIntentBits, Events, REST, Routes, SlashCommandBuilder, PermissionFlagsBits,
-  EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder, ModalBuilder,
-  TextInputBuilder, TextInputStyle, MessageFlags, AttachmentBuilder
+  Client, GatewayIntentBits, Events, REST, Routes, SlashCommandBuilder,
+  EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder,
+  MessageFlags, AttachmentBuilder
 }=require("discord.js");
 const store=require("./store");
 const mp=require("./mercadopago");
 const { config,requirePaymentsReady }=require("./config");
-const { cleanName,parseLocalDate,fmtDate,money,publicName }=require("./security");
+const { parseLocalDate,fmtDate,money,publicName,discordText }=require("./security");
 const messages=require("./bot/messages");
 const licensing=require("./licensing");
 const client=new Client({intents:[GatewayIntentBits.Guilds]});
-const ephemeral={flags:MessageFlags.Ephemeral};
+// Nenhuma resposta do bot menciona alguém: o texto pode trazer nomes vindos de usuários.
+const noMentions={allowedMentions:{parse:[]}};
+const ephemeral={flags:MessageFlags.Ephemeral,...noMentions};
+const deferEphemeral={flags:MessageFlags.Ephemeral};
 const arg=(i,name)=>i.options.getString(name);
 const num=(i,name)=>i.options.getInteger(name);
-const safe=s=>publicName(s).replace(/[*`_~|]/g,"");
-const admin=i=>i.guildId===config.guildId && (config.adminIds.has(i.user.id)||
-  i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)||i.memberPermissions?.has(PermissionFlagsBits.Administrator));
+const safe=s=>discordText(publicName(s));
+// Organização = dono do servidor ou IDs em ADMIN_DISCORD_IDS. Cargos do Discord
+// (Gerenciar Servidor/Administrador) não bastam: moderador não gere campeonato.
+const admin=i=>i.guildId===config.guildId&&Boolean(i.user?.id)&&(config.adminIds.has(i.user.id)||(Boolean(i.guild?.ownerId)&&i.guild.ownerId===i.user.id));
+// Mesma regra do site: equipes e classificação só para inscritos e organização.
+// require tardio de propósito (o componente do site carrega o store/config completos).
+const mayWatch=(t,i)=>admin(i)||require("../web/components/tournament").canWatch(t,{userId:i.user.id,isAdmin:admin(i)});
+function closedNote(t){
+  let content="🔒 Equipes e classificação ficam visíveis só para quem está inscrito e para a organização.";
+  if(config.publicBaseUrl) content+=`\n${config.publicBaseUrl}/torneio/${t.id}`;
+  return {...ephemeral,content};
+}
 const requiredTournament=i=>{
   const t=store.tournamentInGuild(num(i,"id"),i.guildId);
-  if(!t) throw new Error("Campeonato não encontrado neste servidor.");
+  if(!t||(t.status==="draft"&&!admin(i))) throw new Error("Campeonato não encontrado neste servidor.");
   return t;
 };
 const commands=[
@@ -28,7 +40,7 @@ const commands=[
     .addStringOption(o=>o.setName("nome").setDescription("Título do torneio").setRequired(true).setMaxLength(80))
     .addStringOption(o=>o.setName("jogo").setDescription("Jogo do campeonato").setRequired(true)
       .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"},{name:"GTA 6",value:"gta-vi"},{name:"Free Fire",value:"free-fire"},{name:"Fortnite",value:"fortnite"},{name:"Capa Hero",value:"capa-hero"}))
-    .addStringOption(o=>o.setName("inicio").setDescription("DD/MM/AAAA HH:mm (Bahia)").setRequired(true))
+    .addStringOption(o=>o.setName("inicio").setDescription("DD/MM/AAAA HH:mm (Bahia)").setRequired(true).setMaxLength(32))
     .addNumberOption(o=>o.setName("valor").setDescription("Inscrição em reais; 0 = grátis").setRequired(true).setMinValue(0).setMaxValue(100000))
     .addIntegerOption(o=>o.setName("vagas").setDescription("Quantidade de times/vagas").setRequired(true).setMinValue(2).setMaxValue(512))
     .addStringOption(o=>o.setName("modo").setDescription("Formato").setRequired(true)
@@ -93,10 +105,16 @@ function embedFrom(data){
   return embed;
 }
 
+// Inscrição só pelo site (lá vale a regra: uma guilda por jogo e só o líder inscreve).
+const signupUrl=t=>config.publicBaseUrl?`${config.publicBaseUrl}/inscricao/${t.id}`:"";
 function buttons(t) {
+  const open=t.status==="open";
+  const signup=open&&signupUrl(t)
+    ?new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(signupUrl(t)).setLabel("🏆 Realizar inscrição no site")
+    :new ButtonBuilder().setCustomId(`join:${t.id}`).setLabel(open?"🏆 Inscrição pelo site":"🔒 Inscrições encerradas")
+      .setStyle(ButtonStyle.Secondary).setDisabled(true);
   const row=new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`join:${t.id}`).setLabel(t.status==="open"?"🏆 Realizar inscrição":"🔒 Inscrições encerradas")
-      .setStyle(ButtonStyle.Success).setDisabled(t.status!=="open"),
+    signup,
     new ButtonBuilder().setCustomId(`teams:${t.id}`).setLabel("👥 Equipes e jogadores").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`ranking:${t.id}`).setLabel("📊 Classificação").setStyle(ButtonStyle.Secondary)
   );
@@ -185,7 +203,8 @@ function formatRanking(tid) {
 async function handleCommand(i) {
   if(i.commandName==="minha-inscricao") {
     const t=store.tournamentInGuild(num(i,"campeonato"),i.guildId);
-    if(!t) throw new Error("Campeonato não encontrado.");
+    // Rascunho responde igual a inexistente para quem não é da organização.
+    if(!t||(t.status==="draft"&&!admin(i))) throw new Error("Campeonato não encontrado.");
     const r=store.activeRegistration(t.id,i.user.id)||store.row("SELECT * FROM registrations WHERE tournament_id=? AND captain_discord_id=? ORDER BY id DESC LIMIT 1",t.id,i.user.id);
     return i.reply({...ephemeral,content:r?`Inscrição **#${r.id}** • **${safe(r.team_name)}** • Estado: **${r.status}**${r.status==="pending"&&r.checkout_url?`\nPagamento: ${r.checkout_url}`:""}`:"Você não possui inscrição neste campeonato."});
   }
@@ -205,11 +224,12 @@ async function handleCommand(i) {
   if(i.commandName!=="campeonato") return;
   const sub=i.options.getSubcommand();
   if(sub==="listar") {
-    const events=store.tournaments(i.guildId).slice(0,15);
+    // Rascunho só aparece para a organização.
+    const events=store.tournaments(i.guildId).filter(t=>admin(i)||t.status!=="draft").slice(0,15);
     return i.reply({...ephemeral,content:events.length?events.map(t=>`#${t.id} • ${safe(t.title)} • ${t.status} • ${store.counts(t.id).confirmed}/${t.capacity} confirmados`).join("\n"):"Nenhum campeonato encontrado."});
   }
   const adminOnly=["criar","publicar","fechar","reabrir","cancelar","inscritos","exportar","resultado","conferir","divulgar-resultado"];
-  if(adminOnly.includes(sub)&&!admin(i)) return i.reply({...ephemeral,content:"⛔ Apenas a organização (Gerenciar Servidor) pode executar este comando."});
+  if(adminOnly.includes(sub)&&!admin(i)) return i.reply({...ephemeral,content:"⛔ Apenas o dono do servidor ou a organização autorizada (ADMIN_DISCORD_IDS) pode executar este comando."});
   if(sub==="criar") {
     const mode=arg(i,"modo");
     const size=num(i,"jogadores")||({solo:1,duo:2,squad:4})[mode];
@@ -227,9 +247,10 @@ async function handleCommand(i) {
   if(sub==="publicar") {
     if(t.status==="cancelled") throw new Error("Evento cancelado.");
     store.requirePaidTournamentOpen(t);
-    await i.deferReply(ephemeral);
+    await i.deferReply(deferEphemeral);
     const message=await i.channel.send({embeds:[eventEmbed({...t,status:"open"})],components:[buttons({...t,status:"open"})],allowedMentions:{parse:[]}});
     store.setAnnouncement(t.id,i.channelId,message.id);
+    store.audit("tournament.published.discord",t.id,i.user.id,JSON.stringify({channel:i.channelId,message:message.id}));
     return i.editReply(`✅ Painel público criado no canal. Campeonato **#${t.id}** aberto!`);
   }
   if(sub==="fechar"||sub==="reabrir"||sub==="cancelar") {
@@ -246,13 +267,19 @@ async function handleCommand(i) {
   }
   if(sub==="exportar") {
     const file=new AttachmentBuilder(Buffer.from(store.csvRows(t.id),"utf8"),{name:`inscritos-${t.id}.csv`});
+    store.audit("tournament.export.discord",t.id,i.user.id,"csv");
     return i.reply({...ephemeral,content:`Arquivo CSV do campeonato #${t.id}.`,files:[file]});
   }
   if(sub==="resultado") {
     const r=store.result(t.id,num(i,"inscricao"),num(i,"rodada"),num(i,"colocacao"),num(i,"abates"),i.user.id,num(i,"mortes")??0,num(i,"bonus")??0);
     return i.reply({...ephemeral,content:`✅ Resultado registrado. **${r.score} pontos** nesta rodada. Use /campeonato classificacao.`});
   }
-  if(sub==="classificacao") return i.reply({embeds:[new EmbedBuilder().setColor(0xa879ff).setTitle(`📊 ${store.officialState(t.id).published?"OFICIAL":"PROVISÓRIA"} • ${safe(t.title)}`).setDescription(formatRanking(t.id))]});
+  if(sub==="classificacao") {
+    if(!mayWatch(t,i)) return i.reply(closedNote(t));
+    // Só a organização posta a classificação no canal; para o inscrito, a resposta é efêmera.
+    const embed=new EmbedBuilder().setColor(0xa879ff).setTitle(`📊 ${store.officialState(t.id).published?"OFICIAL":"PROVISÓRIA"} • ${safe(t.title)}`).setDescription(formatRanking(t.id));
+    return i.reply(admin(i)?{embeds:[embed],...noMentions}:{...ephemeral,embeds:[embed]});
+  }
   if(sub==="placar") {
     if(!config.publicBaseUrl) return i.reply({...ephemeral,content:"O painel web ainda não foi configurado. Use /campeonato classificacao."});
     if(t.status==="draft") return i.reply({...ephemeral,content:"O campeonato ainda não foi publicado."});
@@ -265,7 +292,7 @@ ${config.publicBaseUrl}/torneio/${t.id}/pontuacao`});
     const report=round?store.roundReport(t.id,round):store.finalReport(t.id);
     if(!report.publication) throw new Error('Resultado não homologado. Homologue pelo painel de gestão do site antes de divulgar.');
     if(!report.rows.length) throw new Error('Nenhum resultado para divulgar.');
-    await i.deferReply(ephemeral);
+    await i.deferReply(deferEphemeral);
     const permalink=round?`${config.publicBaseUrl}/torneio/${t.id}/queda/${round}/resultado`:`${config.publicBaseUrl}/torneio/${t.id}/resultado-final`;
     const top=report.rows.slice(0,3).map((r,index)=>`${['🥇','🥈','🥉'][index]} **${safe(r.team_name)}** · **${r.points} pts** · ${r.kills} kills`).join('\n');
     const embed=new EmbedBuilder().setColor(0xa879ff)
@@ -280,7 +307,7 @@ ${config.publicBaseUrl}/torneio/${t.id}/pontuacao`});
   }
   if(sub==="conferir") {
     requirePaymentsReady();
-    await i.deferReply(ephemeral);
+    await i.deferReply(deferEphemeral);
     store.expirePending();
     const pending=store.all("SELECT * FROM registrations WHERE tournament_id=? AND status IN ('pending','expired','review') ORDER BY id DESC LIMIT 15",t.id);
     let checked=0,confirmed=0,needsReview=0;
@@ -299,56 +326,27 @@ ${config.publicBaseUrl}/torneio/${t.id}/pontuacao`});
     return i.editReply(`Conciliação: ${pending.length} inscrições analisadas, ${checked} pagamentos verificados, ${confirmed} confirmados, ${needsReview} revisões/erros.`);
   }
 }
-function joinModal(t) {
-  const modal=new ModalBuilder().setCustomId(`joinModal:${t.id}`).setTitle(`Inscrever • #${t.id}`);
-  modal.addComponents(
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("team").setLabel(t.mode==="solo"?"Nome do jogador/time":"Nome do time").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(48)),
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("captain").setLabel("Nome do capitão no jogo").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(40)),
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("players").setLabel("Jogadores (um por linha, capitão incluído)").setStyle(TextInputStyle.Paragraph)
-      .setPlaceholder("Ex.: Derrota\nJogador 2\nJogador 3\nJogador 4").setRequired(true).setMaxLength(500))
-  );
-  return modal;
-}
 async function handleButton(i) {
   const [kind,raw]=i.customId.split(":");
   if(!["join","teams","ranking"].includes(kind)) return;
   const t=store.tournamentInGuild(Number(raw),i.guildId);
-  if(!t) throw new Error("Campeonato não encontrado.");
+  if(!t||(t.status==="draft"&&!admin(i))) throw new Error("Campeonato não encontrado neste servidor.");
   if(kind==="join") {
+    // Anúncios antigos ainda têm o botão "join": nunca abre formulário, só aponta o site.
     if(t.status!=="open") return i.reply({...ephemeral,content:"Inscrições encerradas."});
-    return i.showModal(joinModal(t));
+    const reply={...ephemeral,content:"A inscrição é feita pelo site, pelo líder da guilda deste jogo."};
+    if(signupUrl(t)) reply.components=[new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(signupUrl(t)).setLabel("🏆 Realizar inscrição no site"))];
+    return i.reply(reply);
   }
+  if(!mayWatch(t,i)) return i.reply(closedNote(t));
   if(kind==="teams") return i.reply({...ephemeral,embeds:[new EmbedBuilder().setColor(0x516b7a).setTitle(`👥 Equipes • ${safe(t.title)}`).setDescription(formatRoster(t.id))]});
   if(kind==="ranking") return i.reply({...ephemeral,embeds:[new EmbedBuilder().setColor(0xff7a18).setTitle(`📊 Ranking • ${safe(t.title)}`).setDescription(formatRanking(t.id))]});
 }
+// Formulários de inscrição abertos antes desta versão: nunca gravam nada.
 async function handleModal(i) {
   if(!i.customId.startsWith("joinModal:")) return;
-  const tid=Number(i.customId.split(":")[1]);
-  const t=store.tournamentInGuild(tid,i.guildId);
-  if(!t) throw new Error("Campeonato não encontrado.");
-  if(t.fee_cents>0) requirePaymentsReady();
-  await i.deferReply(ephemeral);
-  const enrolled=store.register({tournamentId:tid,discordId:i.user.id,
-    teamName:i.fields.getTextInputValue("team"),captain:i.fields.getTextInputValue("captain"),players:i.fields.getTextInputValue("players")});
-  const r=enrolled.registration;
-  if(r.status==="confirmed") {
-    if(!enrolled.already) await refreshAnnouncement(tid);
-    return i.editReply(`✅ **Inscrição confirmada!** Equipe **${safe(r.team_name)}** • #${r.id}. Boa sorte!`);
-  }
-  let url=r.checkout_url;
-  if(!url) {
-    try {
-      const checkout=await mp.checkout(t,r);
-      store.checkoutSaved(r.id,checkout.preferenceId,checkout.url);
-      url=checkout.url;
-    } catch(error) {
-      if(!enrolled.already) store.cancelUnpaid(r.id,"system.checkout_failed");
-      throw error;
-    }
-  }
-  await refreshAnnouncement(tid);
-  return i.editReply({content:`⏳ **Vaga reservada por até 25 minutos** para ${safe(r.team_name)} (#${r.id}).\nPague **${money(t.fee_cents)}** pelo Mercado Pago e aguarde confirmação automática. Não envie comprovantes no chat como substituição da aprovação.`,
-    components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel("💳 Pagar no Mercado Pago").setStyle(ButtonStyle.Link).setURL(url))]});
+  return i.reply({...ephemeral,content:"Inscrição pelo Discord desativada. Use o site."});
 }
 client.on(Events.InteractionCreate,async i=>{
   try {
@@ -359,7 +357,7 @@ client.on(Events.InteractionCreate,async i=>{
   } catch(error) {
     console.error("[discord]",error);
     const options={...ephemeral,content:`⚠️ ${safe(error.message||"Erro inesperado.")}`};
-    try { if(i.deferred) await i.editReply({content:options.content,components:[]}); else if(i.replied) await i.followUp(options); else await i.reply(options); }
+    try { if(i.deferred) await i.editReply({content:options.content,components:[],...noMentions}); else if(i.replied) await i.followUp(options); else await i.reply(options); }
     catch(e) {console.warn("[interaction reply]",e.message);}
   }
 });
@@ -370,4 +368,5 @@ async function startDiscord() {
   await client.login(config.botToken);
   return client;
 }
-module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication};
+module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,
+  isOrganizer:admin,_test:{buttons,handleButton,handleModal,handleCommand}};

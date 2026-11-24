@@ -250,7 +250,7 @@ function adminTournamentNew(session){
       ${field("Prêmio MVP",'<input class="bh-input" name="mvp" value="A definir">')}
       ${field("Banner HTTPS (opcional)",'<input class="bh-input" name="banner" placeholder="https://...">')}
       <div class="bh-adm-form-actions">${c.button({label:"Criar campeonato",type:"submit"})}${c.button({label:"Cancelar",variant:"ghost",href:"/admin/campeonatos"})}</div></form>`,
-    {hint:"Depois de criar, publique o anúncio com /campeonato publicar no Discord."});
+    {hint:"Depois de criar, publique o anúncio com /campeonato publicar no Discord. O botão do anúncio leva à inscrição no site."});
   return shell(session,"new",{title:"Novo campeonato",lead:"Preencha os dados do evento. Dá para editar depois, enquanto não houver inscrições.",
     crumbs:[["Campeonatos","/admin/campeonatos"],["Novo campeonato"]],content});
 }

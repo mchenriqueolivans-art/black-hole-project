@@ -282,7 +282,20 @@ function register(data) {
       const selectedGuild=row("SELECT game_id FROM esports_guilds WHERE id=?",guildId);
       if(!selectedGuild || selectedGuild.game_id!==t.game_id)
         throw new Error("A guilda escolhida pertence a outro jogo.");
+      // Regra do dono: só o líder inscreve a guilda, e cada guilda entra com UMA equipe por campeonato.
+      if(!row("SELECT 1 FROM esports_guilds WHERE id=? AND owner_discord_id=?",guildId,String(data.discordId)))
+        throw new Error("Só o líder da guilda pode inscrever a equipe no campeonato.");
+      if(row("SELECT 1 FROM registrations WHERE tournament_id=? AND esports_guild_id=? AND status IN ('pending','confirmed') LIMIT 1",t.id,guildId))
+        throw new Error("Esta guilda já tem uma equipe inscrita neste campeonato.");
     }
+    // Cada conta joga por UMA equipe no campeonato: nem o capitão nem os membros escolhidos
+    // podem já estar (como capitão ou jogador ligado) em outra inscrição ativa.
+    const memberIds=[...new Set((data.memberIds||[]).map(String))];
+    if(memberIds.includes(String(data.discordId))) throw new Error("Você já entra como capitão.");
+    const busy=account=>row(`SELECT 1 FROM registrations r LEFT JOIN players p ON p.registration_id=r.id
+      WHERE r.tournament_id=? AND r.status IN ('pending','confirmed') AND (r.captain_discord_id=? OR p.discord_id=?) LIMIT 1`,t.id,account,account);
+    if(busy(String(data.discordId))) throw new Error("Você já está escalado em outra equipe deste campeonato.");
+    if(memberIds.some(busy)) throw new Error("Um dos jogadores escolhidos já está em outra equipe deste campeonato.");
     const players=parseRoster(data.players,t.players_per_team,captain);
     if(t.mode==="solo" && players.length!==1) throw new Error("Evento solo aceita apenas um jogador.");
     // Aceitamos escalações incompletas apenas se o dono informou explicitamente os jogadores disponíveis.
@@ -291,10 +304,22 @@ function register(data) {
     const inserted=run(`INSERT INTO registrations(tournament_id,captain_discord_id,captain_name,team_name,status,expires_at,esports_guild_id)
       VALUES(?,?,?,?,?,?,?)`,t.id,data.discordId,captain,teamName,status,expires,guildId);
     const id=Number(inserted.lastInsertRowid);
-    for(let i=0;i<players.length;i++) run("INSERT INTO players(registration_id,game_name,role,discord_id) VALUES(?,?,?,?)",id,players[i],i===0?"capitão":"jogador",i===0?String(data.discordId):null);
+    for(let i=0;i<players.length;i++) run("INSERT INTO players(registration_id,game_name,role,discord_id) VALUES(?,?,?,?)",id,players[i],i===0?"capitão":"jogador",i===0?String(data.discordId):(memberIds[i-1]||null));
     audit("registration.created",id,data.discordId,status);
     return {registration:registration(id),tournament:t,already:false};
   });
+}
+/**
+ * Inscrição ainda em andamento da guilda (pendente ou confirmada, campeonato aberto ou
+ * fechado e sem final homologada). captainId opcional filtra pelo capitão. Devolve a linha ou null.
+ */
+function openGuildEntry(guildId,captainId=null) {
+  const captain=captainId==null?null:String(captainId);
+  return row(`SELECT r.* FROM registrations r JOIN tournaments t ON t.id=r.tournament_id
+    WHERE r.esports_guild_id=? AND r.status IN ('pending','confirmed') AND t.status IN ('open','closed')
+      AND NOT EXISTS(SELECT 1 FROM official_tournaments o WHERE o.tournament_id=t.id)
+      AND (? IS NULL OR r.captain_discord_id=?)
+    ORDER BY r.id DESC LIMIT 1`,Number(guildId),captain,captain)||null;
 }
 function checkoutSaved(id,preferenceId,url) {
   run("UPDATE registrations SET checkout_id=?,checkout_url=? WHERE id=? AND status='pending'",preferenceId,url,id);
@@ -833,7 +858,7 @@ function purgeFinishedTournaments(now=Date.now()) {
 }
 
 module.exports={archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
-  registration,activeRegistration,registrations,counts,expirePending,register,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
+  registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,
   playerResults,playersForRegistration,playerRoundStats,setPlayerResult,scoreCsv,standingsCsv,roundsForTournament,editRound};

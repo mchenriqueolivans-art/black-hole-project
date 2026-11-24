@@ -4,20 +4,28 @@ name: Deploy produção (Square Cloud)
 # O ramo "main" continua livre para trabalhar: nada sobe sozinho a partir dele.
 #
 # Ordem (qualquer falha para tudo e o site atual continua no ar):
-#   1. testes (npm run verify)  2. snapshot da aplicação  3. commit dos arquivos + restart
+#   1. job "test": npm ci + npm run verify (sem acesso ao segredo)
+#   2. job "deploy" (só no ramo producao, Environment "producao"):
+#      snapshot da aplicação  ->  commit do pacote + restart  ->  conferência
 #
 # O commit da Square Cloud extrai os arquivos POR CIMA dos que existem e mantém o resto:
 # o banco (data/), as fotos enviadas e as variáveis de ambiente NÃO são apagados.
-# O que vai no pacote segue o squarecloud.ignore (sem .env, data/, test/, docs/).
+# O pacote é montado por LISTA BRANCA (git archive de src, web, package*.json, app-start.js,
+# squarecloud.app e squarecloud.ignore): nada de .env, data/, test/, docs/, scripts/ ou rascunhos.
 #
-# Precisa de UM segredo no repositório (Settings > Secrets and variables > Actions):
+# Precisa de UM segredo do Environment producao (Settings > Environments > producao > Secrets):
 #   SQUARECLOUD_API_KEY = chave DEDICADA criada em https://squarecloud.app/account/security
 #   com os escopos apps:deploy + apps:control + snapshots:write, restrita só a este app.
 # Sem o segredo, o fluxo roda os testes e apenas avisa que o deploy está desligado.
+#
+# TODO (dono): fixar actions/checkout, actions/setup-node e squarecloudofc/github-action
+# por SHA completo do commit (ex.: actions/checkout@<sha> # v4) em vez da tag.
 
 on:
   push:
     branches: [producao]
+  # Disparo manual continua disponível: o "if" do job deploy e a regra de ramo do
+  # Environment producao barram qualquer ref que não seja refs/heads/producao.
   workflow_dispatch:
 
 concurrency:
@@ -31,11 +39,15 @@ env:
   APP_ID: ee3e4a4f568545f5ac766e9748d2248c
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -48,6 +60,24 @@ jobs:
         run: npm run verify
         env:
           MP_PAYMENTS_ENABLED: "false"
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/producao'
+    runs-on: ubuntu-latest
+    environment: producao
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Só para a CLI da Square Cloud; este job não instala dependências do projeto.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
 
       - name: Conferir se o deploy está configurado
         id: chk
@@ -85,7 +115,13 @@ jobs:
         if: steps.chk.outputs.ready == 'true'
         env:
           SQUARECLOUD_API_KEY: ${{ secrets.SQUARECLOUD_API_KEY }}
-        run: squarecloud commit "$APP_ID" --restart
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/deploy"
+          mkdir -p "$STAGE"
+          git archive HEAD src web package.json package-lock.json app-start.js squarecloud.app squarecloud.ignore | tar -x -C "$STAGE"
+          cd "$STAGE"
+          squarecloud commit "$APP_ID" --restart
 
       - name: Conferir o site depois do restart
         if: steps.chk.outputs.ready == 'true'
