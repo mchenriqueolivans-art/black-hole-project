@@ -48,6 +48,8 @@ const PITCH={
 };
 // Jogos em que o painel é o mercado de itens, não o campeonato.
 const MARKET=new Set(["gta-vi"]);
+// Jogo cujo botão principal abre o site oficial do jogo em vez da seção de campeonato (dono, 2026-11-23).
+const EXTERNAL_GAME={"capa-hero":{label:"Abrir jogo",href:"https://capaherooficial.com.br/loja#comunidade"}};
 // Cada cartão tem uma mini cena animada só em CSS (formas abstratas, sem preços nem
 // itens inventados: o mercado ainda é anúncio, não há sistema por trás).
 const MARKET_TILES=[
@@ -81,7 +83,9 @@ function hero(game,{market,guildActions=""}){
       <p class="bh-ga-type">${h(sentence(game.type))}</p>
       <h1>${h(game.name)}</h1>
       <p class="bh-ga-lead">${h(game.intro)}</p>
-      <div class="bh-row">${c.button({label:market?"Ver o mercado":"Ver o campeonato",size:"lg",href:"#destaque"})}${guildActions||c.button({label:"Guildas do jogo",variant:"ghost",size:"lg",href:"#guildas"})}</div>
+      <div class="bh-row">${EXTERNAL_GAME[game.id]
+        ?`<a class="bh-btn" data-size="lg" href="${EXTERNAL_GAME[game.id].href}" target="_blank" rel="noopener">${h(EXTERNAL_GAME[game.id].label)} <i aria-hidden="true">↗</i></a>`
+        :c.button({label:market?"Ver o mercado":"Ver o campeonato",size:"lg",href:"#destaque"})}${guildActions||c.button({label:"Guildas do jogo",variant:"ghost",size:"lg",href:"#guildas"})}</div>
     </div>
   </div>
   <nav class="bh-ga-tabs" aria-label="Nesta página"><div class="bh-wrap">${tabs.map(([label,href])=>`<a href="${href}">${h(label)}</a>`).join("")}</div></nav>
