@@ -21,25 +21,38 @@ let serial=0;
 const uid=prefix=>`${prefix}-${++serial}`;
 
 // ---- estrutura da página ---------------------------------------------------
-function navLinks(){
+// Abas do menu e quais caminhos acendem cada uma. Página de jogo, guilda e campeonato
+// ficam dentro de "Jogos"; resgatar código fica dentro de "Loja".
+const NAV=[
+  {label:"Início",url:"/",match:p=>p==="/"},
+  {label:"Jogos",url:"/jogos",match:p=>/^\/(jogos|jogo|guildas?|torneio)(\/|$)/.test(p)},
+  {label:"Ranking",url:"/ranking",match:p=>p==="/ranking"},
+  {label:"Loja",url:"/loja",match:p=>/^\/(loja|resgatar)(\/|$)/.test(p)},
+];
+function navLinks({compact=false}={}){
   const viewer=requestContext.current();
   const session=viewer?.session||null;
+  const path=String(viewer?.path||"");
   // Sem "Guildas" no menu (decisão do dono, 19/11/2026): as guildas ficam na página de
   // cada jogo. A rota /guildas continua existindo para criar e entrar em uma guilda.
-  const links=[["Início","/"],["Jogos","/jogos"],["Ranking","/ranking"],["Loja","/loja"],session?["Meu perfil","/minha-conta"]:["Entrar","/entrar"]];
-  if(session?.isAdmin||session?.adminExpired)links.push(["Painel","/admin"]);
+  const link=(label,url,on,cls="")=>`<a href="${h(url)}"${cls?` class="${cls}"`:""}${on?' aria-current="page"':""}>${h(label)}</a>`;
+  const items=NAV.map(n=>link(n.label,n.url,n.match(path))).join("");
+  const admin=session?.isAdmin||session?.adminExpired?link("Painel","/admin",path==="/admin"||path.startsWith("/admin/")):"";
   // "Entrar" (só para visitante) ganha cara de botão, sem crescer.
-  const items=links.map(([label,url])=>`<a href="${h(url)}"${url==="/entrar"?" class=\"bh-nav-cta\"":""}>${h(label)}</a>`).join("");
-  // Sair é uma ação que muda estado: formulário POST com token, não um link.
-  const logout=session?`<form method="post" action="/sair"><input type="hidden" name="csrf" value="${h(session.csrf)}"><button type="submit">Sair</button></form>`:"";
-  return items+logout;
+  if(!session)return items+link("Entrar","/entrar",path==="/entrar","bh-nav-cta");
+  const profileOn=path==="/minha-conta"||path==="/perfil/"+session.userId;
+  // "Sair" não fica mais solto ao lado das abas: mora dentro do menu do perfil, separado
+  // e discreto, para ninguém sair da conta sem querer. Continua sendo POST com token.
+  const logout=`<form method="post" action="/sair" class="bh-account-logout"><input type="hidden" name="csrf" value="${h(session.csrf)}"><button type="submit">Sair da conta</button></form>`;
+  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  return items+admin+`<details class="bh-account"><summary${profileOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
+    <div class="bh-account-menu">${link("Ver meu perfil","/minha-conta",false)}${link("Meu perfil público","/perfil/"+session.userId,false)}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
 }
 function header(){
-  const links=navLinks();
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">
     <a class="bh-brand" href="/"><span class="bh-mark" aria-hidden="true"></span>${h(config.subtitle||config.brand)}</a>
-    <nav class="bh-nav" aria-label="Principal">${links}</nav>
-    <details class="bh-menu"><summary aria-label="Abrir menu">Menu</summary><nav class="bh-nav" aria-label="Principal, versão compacta">${links}</nav></details>
+    <nav class="bh-nav" aria-label="Principal">${navLinks()}</nav>
+    <details class="bh-menu"><summary aria-label="Abrir menu">Menu</summary><nav class="bh-nav" aria-label="Principal, versão compacta">${navLinks({compact:true})}</nav></details>
   </div></header>`;
 }
 function footer(){

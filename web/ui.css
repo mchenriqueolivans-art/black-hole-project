@@ -64,7 +64,30 @@ body.bh{
   font:inherit;font-stretch:var(--bh-label-stretch);font-size:.82rem;font-weight:500;letter-spacing:.01em;color:var(--bh-steel);
   background:none;border:0;cursor:pointer;text-decoration:none;padding:.5rem .7rem;border-radius:var(--bh-radius-sm);
   transition:color var(--bh-fast) linear}
-.bh-nav a:hover,.bh-nav button:hover,.bh-nav a[aria-current="page"]{color:var(--bh-white)}
+.bh-nav a:hover,.bh-nav button:hover{color:var(--bh-white)}
+/* Aba atual: outra cor (pílula roxa, texto claro e em negrito) e um traço de luz embaixo,
+   para saber de relance em qual aba você está. */
+.bh-header .bh-nav>a,.bh-account>summary{position:relative}
+.bh-nav a[aria-current="page"],.bh-account>summary[aria-current="page"]{color:#f1ebff;font-weight:700;
+  background:linear-gradient(180deg,rgba(167,139,250,.26),rgba(124,58,237,.2));box-shadow:inset 0 0 0 1px rgba(196,166,255,.45)}
+.bh-header .bh-nav>a[aria-current="page"]::after{content:"";position:absolute;left:.75rem;right:.75rem;bottom:-.6rem;height:2px;border-radius:2px;background:#a78bfa;box-shadow:0 0 12px rgba(167,139,250,.9)}
+/* Menu do perfil: "Sair da conta" fica aqui dentro, no fim, separado e discreto. */
+.bh-account{position:relative;margin-left:.35rem}
+.bh-account>summary{display:flex;align-items:center;gap:.45rem;list-style:none;cursor:pointer;padding:.35rem .6rem .35rem .4rem;border:1px solid var(--bh-line);border-radius:999px;
+  font-stretch:var(--bh-label-stretch);font-size:.82rem;font-weight:600;color:var(--bh-silver);transition:color var(--bh-fast) linear,border-color var(--bh-fast) linear}
+.bh-account>summary::-webkit-details-marker{display:none}
+.bh-account>summary:hover,.bh-account[open]>summary{color:var(--bh-white);border-color:var(--bh-line-strong)}
+.bh-account>summary img{width:22px;height:22px;border-radius:50%;object-fit:cover}
+.bh-account>summary svg{transition:transform var(--bh-fast) ease}
+.bh-account[open]>summary svg{transform:rotate(180deg)}
+.bh-account-menu{position:absolute;right:0;top:calc(100% + .6rem);z-index:5;min-width:13rem;display:flex;flex-direction:column;padding:.4rem;
+  background:var(--bh-surface-2);border:1px solid var(--bh-line);border-radius:var(--bh-radius-md);box-shadow:var(--bh-shadow-lift)}
+.bh-account-menu a{padding:.6rem .7rem!important}
+.bh-account-menu a:hover{background:rgba(255,255,255,.06)}
+.bh-account-sep{height:1px;margin:.35rem .3rem;background:var(--bh-line)}
+.bh-nav .bh-account-logout{display:block;margin:0}
+.bh-nav .bh-account-logout button{width:100%;text-align:left;padding:.5rem .7rem;font-size:.74rem;color:var(--bh-steel)}
+.bh-nav .bh-account-logout button:hover{color:#ffb6c5;background:rgba(179,54,78,.12)}
 .bh-nav form{margin:0;display:contents}
 /* Entrar do visitante: botão em destaque no mesmo tamanho do link (a borda entra por dentro, com box-shadow). */
 .bh-nav a.bh-nav-cta{color:var(--bh-white);border-radius:999px;background:linear-gradient(180deg,rgba(167,139,250,.34),rgba(124,58,237,.3));box-shadow:inset 0 0 0 1px rgba(196,166,255,.7),0 0 16px -4px rgba(167,139,250,.75);transition:background var(--bh-fast) ease,box-shadow var(--bh-fast) ease}
@@ -80,6 +103,7 @@ body.bh{
   .bh-menu .bh-nav{display:flex;flex-direction:column;align-items:stretch;position:absolute;right:0;top:calc(100% + var(--bh-space-2));
     min-width:14rem;padding:var(--bh-space-2);background:var(--bh-surface-2);border:1px solid var(--bh-line);border-radius:var(--bh-radius-md);box-shadow:var(--bh-shadow-lift)}
   .bh-menu .bh-nav a,.bh-menu .bh-nav button{text-align:left;padding:var(--bh-space-3)}
+  .bh-menu .bh-nav>a[aria-current="page"]::after{content:none}
 }
 
 /* ---- rodapé ------------------------------------------------------------- */
