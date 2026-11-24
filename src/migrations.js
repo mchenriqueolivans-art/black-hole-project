@@ -207,6 +207,16 @@ const MIGRATIONS=Object.freeze([
       CREATE INDEX esports_guilds_by_game ON esports_guilds(game_id);
       CREATE UNIQUE INDEX esports_guilds_game_name ON esports_guilds(game_id,name COLLATE NOCASE);
       CREATE UNIQUE INDEX esports_guilds_game_tag ON esports_guilds(game_id,tag COLLATE NOCASE);`)
+  },
+  {
+    version:14,
+    name:"encerrar_campeonatos_existentes",
+    // 2026-11-23: a pedido do dono, nenhum campeonato deve ficar no ar. Todos os campeonatos
+    // existentes (rascunho, abertos ou encerrados) passam a 'cancelled', some da página do jogo
+    // (a vitrine esconde draft e cancelled). NÃO apaga nada: inscrições, partidas e finais
+    // homologadas continuam no banco; é só o estado que muda, dá para reverter depois.
+    // Roda uma única vez; campeonatos criados depois disto não são afetados.
+    up:db=>db.exec("UPDATE tournaments SET status='cancelled' WHERE status<>'cancelled'")
   }
 ]);
 

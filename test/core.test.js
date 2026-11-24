@@ -13,6 +13,10 @@ process.env.MP_CREDENTIAL_MODE="production";
 process.env.MP_COLLECTOR_ID="123456789";
 const {signatureValid,parseRoster,parseLocalDate,html}=require("../src/security");
 const store=require("../src/store");
+// Em produção as migrações rodam no boot (via community.js), ANTES de qualquer
+// campeonato existir. Carregamos community aqui para reproduzir essa ordem: assim
+// migrações de dados de uma-vez-só (ex.: v14) não afetam as fixtures criadas depois.
+require("../src/community");
 function newT(title,fee=0,capacity=3) {
   return store.createTournament({guildId:"guild-test",ownerId:"moderator",title,startsAt:"2027-01-01T18:30:00.000Z",mode:"squad",teamSize:4,capacity,feeCents:fee,rounds:3,vehicle:"Kuruma",first:"40",second:"Outro prêmio",mvp:"MVP"});
 }

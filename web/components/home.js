@@ -40,7 +40,7 @@ const STEPS=[
 const FIND=[
   {title:"Campeonatos",text:"Inscrição, regulamento e resultado oficial.",href:"/jogos"},
   {title:"Guildas",text:"Em cada jogo, monte sua equipe ou entre em uma.",href:"/jogos"},
-  {title:"Loja",text:"Otimizador e itens entregues por código.",href:"/loja"},
+  {title:"Loja",text:"Otimizador e itens oficiais da BLACK HOLE.",href:"/loja"},
   {title:"Seu perfil",text:"Conquistas, redes e histórico.",href:"/minha-conta"}
 ];
 function step(s){

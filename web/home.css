@@ -180,18 +180,18 @@
 .bh-home.is-live .bh-home-welcome{display:block;position:absolute;inset:auto 0 12%;opacity:0;visibility:hidden;will-change:transform,opacity}
 .bh-home-welcome .bh-wrap{width:var(--bh-page);text-align:center}
 .bh-home .bh-home-welcome h2{margin-bottom:var(--bh-space-7)}
-.bh-home-find{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:left;
-  border-top:1px solid rgba(167,139,250,.22)}
-.bh-home-find li{border-left:1px solid rgba(167,139,250,.14)}
-.bh-home-find li:first-child{border-left:0}
+.bh-home-find{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--bh-space-3);text-align:left}
+.bh-home-find li{border-radius:14px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(124,58,237,.16),rgba(124,58,237,.05));
+  border:1px solid rgba(167,139,250,.32);box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
 .bh-home .bh-home-find a{display:block;height:100%;padding:var(--bh-space-5) var(--bh-space-5) var(--bh-space-4);text-decoration:none;
   position:relative;transition:background-color .25s ease}
-.bh-home-find a::before{content:"";position:absolute;left:0;right:0;top:-1px;height:1px;background:var(--bh-violet-bright);
+.bh-home-find a::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--bh-violet-bright);
   transform:scaleX(0);transform-origin:left;transition:transform .45s var(--bh-ease-out)}
-.bh-home-find a:hover{background:rgba(124,58,237,.1)}
+.bh-home-find a:hover{background:rgba(124,58,237,.2)}
 .bh-home-find a:hover::before,.bh-home-find a:focus-visible::before{transform:scaleX(1)}
 .bh-home-find strong{display:block;font-stretch:var(--bh-display-stretch);font-weight:700;font-size:var(--bh-text-lg);color:var(--bh-white)}
-.bh-home-find span{display:block;margin-top:.4rem;color:var(--home-mute);font-size:var(--bh-text-sm);line-height:1.45}
+.bh-home-find span{display:block;margin-top:.4rem;color:rgba(236,231,255,.86);font-size:var(--bh-text-sm);line-height:1.45}
 
 /* Títulos que entram letra por letra. */
 .bh-home.is-live [data-chars] .cw{display:inline-block;white-space:nowrap}
@@ -233,8 +233,6 @@
   .bh-home-hero .bh-home-pin{align-items:flex-end;padding-bottom:var(--bh-space-9)}
   .bh-home.is-live .bh-home-hero{height:260vh}
   .bh-home-find{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .bh-home-find li:nth-child(odd){border-left:0}
-  .bh-home-find li:nth-child(n+3){border-top:1px solid rgba(167,139,250,.14)}
   .bh-home .bh-home-find a{padding:var(--bh-space-4) var(--bh-space-3)}
   .bh-home.is-live .bh-home-welcome{inset:auto 0 7%}
   .bh-home .bh-home-welcome h2{margin-bottom:var(--bh-space-5)}
