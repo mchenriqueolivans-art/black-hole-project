@@ -59,6 +59,11 @@
 .bh-gu-btn--success:hover{background:#5dffa0;box-shadow:0 0 0 1px rgba(57,255,136,.7),0 0 34px rgba(57,255,136,.8),inset 0 1px 0 rgba(255,255,255,.7);transform:translateY(-1px)}
 .bh-gu-btn--danger{background:rgba(179,54,78,.14);border-color:rgba(255,118,142,.5);color:#ffb6c5}
 .bh-gu-btn:disabled{opacity:.55;cursor:wait;transform:none}
+/* Botão que é LINK (ex.: "Desejo entrar" de quem não está logado): a regra global
+   ".bh a:not(.bh-btn){color:inherit}" deixava o texto branco sobre o botão claro. */
+.bh a.bh-gu-btn--primary{color:#0c0e13}
+.bh a.bh-gu-btn--success{color:#00220f}
+.bh a.bh-gu-btn--danger{color:#ffb6c5}
 .bh-guilds :is(a,button,input,select,textarea):focus-visible{outline:2px solid #fff;outline-offset:4px}
 
 /* ---- barra / filtros ---- */

@@ -14,7 +14,7 @@
   if(n<2)return;
 
   var INTERVAL=3000; // troca a cada 3s (pedido do dono, 2026-11-23)
-  var at=0,timer=0,paused=false;
+  var at=0,timer=0;
 
   function show(i){
     i=((i%n)+n)%n;
@@ -33,7 +33,7 @@
   }
   function next(step){show(at+(step||1));}
   function stop(){if(timer){clearInterval(timer);timer=0;}}
-  function start(){stop();if(!paused&&n>1)timer=setInterval(function(){next(1);},INTERVAL);}
+  function start(){stop();if(n>1&&!document.hidden)timer=setInterval(function(){next(1);},INTERVAL);}
   function restart(){stop();start();}
 
   dots.forEach(function(d,i){d.addEventListener("click",function(){show(i);restart();});});
@@ -41,13 +41,9 @@
   if(prev)prev.addEventListener("click",function(){next(-1);restart();});
   if(fwd)fwd.addEventListener("click",function(){next(1);restart();});
 
-  // Pausa com o mouse em cima ou com foco dentro (ex.: tabulando até o botão do parceiro).
-  function pause(){paused=true;stop();}
-  function resume(){paused=false;start();}
-  promo.addEventListener("mouseenter",pause);
-  promo.addEventListener("mouseleave",resume);
-  promo.addEventListener("focusin",pause);
-  promo.addEventListener("focusout",function(e){if(!promo.contains(e.relatedTarget))resume();});
+  // Dono (2026-11-24): passa SEMPRE sozinho. Antes pausava com o mouse em cima e com foco
+  // dentro — e como o foco fica na bolinha depois do clique, o carrossel parava de vez.
+  // Só para enquanto a aba está oculta; clicar numa bolinha/seta reinicia a contagem.
   document.addEventListener("visibilitychange",function(){if(document.hidden)stop();else start();});
 
   // Setas do teclado quando o foco está no carrossel.
