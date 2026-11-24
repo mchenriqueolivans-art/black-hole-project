@@ -12,7 +12,7 @@
   font-family:"Archivo";
   src:url("/fonts/archivo-latin.woff2") format("woff2-variations");
   font-weight:100 900;
-  font-stretch:62% 125%;
+  font-stretch:100% 125%;
   font-style:normal;
   font-display:swap;
 }

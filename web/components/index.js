@@ -11,7 +11,7 @@
  */
 const {html:h,money,fmtDate,fmtDayTime}=require("../../src/security");
 const {config}=require("../../src/config");
-const {assetUrl}=require("../../src/static-assets");
+const {assetUrl,modulePreloads}=require("../../src/static-assets");
 const requestContext=require("../../src/request-context");
 const games=require("../../src/games");
 
@@ -70,6 +70,11 @@ function footer(){
 }
 const script=file=>`<script defer src="${assetUrl(file)}"></script>`;
 const moduleScript=file=>`<script type="module" src="${assetUrl(file)}"></script>`;
+// No <head>: o módulo e tudo o que ele importa (three.module, three.core) começam a
+// baixar juntos, já no início, em vez de um depois do outro. O <script type="module">
+// continua no fim do body.
+const modulePreloadLinks=modules=>[...new Set(modules.flatMap(file=>[assetUrl(file),...modulePreloads(file)]))]
+  .map(href=>`<link rel="modulepreload" href="${href}">`).join("");
 /**
  * Documento completo no visual novo.
  * motion: carrega Lenis (rolagem suave) + motor de animação; GSAP + ScrollTrigger
@@ -86,7 +91,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
 <meta name="theme-color" content="#000000">${description?`<meta name="description" content="${h(description)}">`:""}
 <title>BLACK HOLE</title><link rel="icon" type="image/png" sizes="64x64" href="${assetUrl("images/icone-blackhole-64.png")}"><link rel="icon" type="image/png" sizes="192x192" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="apple-touch-icon" href="${assetUrl("images/icone-blackhole-192.png")}">
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}
+<link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${modulePreloadLinks(modules)}
 </head><body class="bh"><a class="bh-skip" href="#conteudo">Pular para o conteúdo</a>
 ${header()}<main id="conteudo">${body}</main>${footer()}
 ${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;

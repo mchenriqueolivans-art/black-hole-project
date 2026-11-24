@@ -162,32 +162,108 @@ function versionCssUrls(buffer){
     return entry?`url("${target}?v=${entry.revision}")`:whole;
   }));
 }
-// CSS por último: ele pode referenciar os demais arquivos.
-const ordered=Object.entries(PUBLIC_FILES).sort(([,a],[,b])=>(a===CSS)-(b===CSS));
-for(const [file,type] of ordered){
-  const raw=fs.readFileSync(path.join(__dirname,"..","web",file));
-  const buffer=type===CSS?versionCssUrls(raw):raw;
-  files.set("/"+file,{
-    type,content:buffer,
+/*
+ * Módulos ES: import/export estático (`from "./x.js"`, `import "./x.js"`) e import()
+ * com caminho RELATIVO para outro .js da lista ganham ?v=<hash do destino>. Assim
+ * three.module/three.core também saem com cache imutável. Só casa especificador logo
+ * depois de `from`/`import`, e só reescreve se o destino for um JS da lista branca.
+ * Formatos reais: `import * as THREE from "../vendor/three.module.min.js"` e,
+ * minificado, `export{...}from"./three.core.min.js"`.
+ */
+const MODULE_SPECIFIER=/(\bimport\s*\(\s*|\bimport\s*|(?:^|[\s}*])from\s*)(["'])(\.{1,2}\/[^"'?#\s\\]+\.js)\2/gm;
+function moduleTarget(file,specifier){
+  const target=path.posix.normalize(path.posix.join(path.posix.dirname(file),specifier));
+  return !target.startsWith("../")&&PUBLIC_FILES[target]===JS?target:null;
+}
+const loading=new Set();
+/** Carrega um arquivo da lista; um JS só fica pronto depois dos módulos que ele importa. */
+function load(file){
+  if(files.has("/"+file))return files.get("/"+file);
+  const type=PUBLIC_FILES[file];
+  let buffer=fs.readFileSync(path.join(__dirname,"..","web",file));
+  const imports=[];
+  if(type===CSS)buffer=versionCssUrls(buffer);
+  else if(type===JS){
+    loading.add(file);
+    const source=buffer.toString("utf8");
+    const rewritten=source.replace(MODULE_SPECIFIER,(whole,lead,quote,specifier)=>{
+      const target=moduleTarget(file,specifier);
+      // Ciclo de imports: sem hash possível, o especificador fica como está (cai no 304 por ETag).
+      if(!target||loading.has(target))return whole;
+      const dep=load(target);
+      if(!imports.includes(target))imports.push(target);
+      return lead+quote+specifier+"?v="+dep.revision+quote;
+    });
+    loading.delete(file);
+    if(rewritten!==source)buffer=Buffer.from(rewritten);
+  }
+  const entry={
+    type,content:buffer,imports,
+    // Hash do conteúdo JÁ reescrito: mudou um módulo importado, muda o hash de quem importa.
     revision:crypto.createHash("sha256").update(buffer).digest("hex").slice(0,16),
     // woff2 já é comprimido; arquivos minúsculos não compensam.
     compressible:!["font/woff2","image/png","image/gif","image/webp","video/mp4","video/webm"].includes(type)&&buffer.length>1024,
-    encoded:new Map()
-  });
+    encoded:new Map(),pending:new Map()
+  };
+  files.set("/"+file,entry);
+  return entry;
 }
+// CSS por último: ele pode referenciar os demais arquivos.
+const ordered=Object.entries(PUBLIC_FILES).sort(([,a],[,b])=>(a===CSS)-(b===CSS));
+for(const [file] of ordered)load(file);
 function assetUrl(file){
   const entry=files.get("/"+String(file).replace(/^\//,""));
   if(!entry)throw new Error("Arquivo público não autorizado.");
   return "/"+file.replace(/^\//,"")+"?v="+entry.revision;
 }
-/** Versão comprimida, calculada uma vez por arquivo e guardada em memória. */
-function encodedBody(entry,encoding){
-  if(!entry.encoded.has(encoding)){
-    entry.encoded.set(encoding,encoding==="br"
-      ?zlib.brotliCompressSync(entry.content,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:9,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:entry.content.length}})
-      :zlib.gzipSync(entry.content,{level:9}));
+/**
+ * URLs versionadas que um módulo ES importa, direta ou indiretamente (sem repetir,
+ * sem o próprio módulo). Ex.: motion/blackhole.js -> three.module, three.core.
+ */
+function modulePreloads(file){
+  const seen=new Set(),out=[];
+  const walk=name=>{
+    const entry=files.get("/"+String(name).replace(/^\//,""));
+    if(!entry)throw new Error("Arquivo público não autorizado.");
+    for(const dep of entry.imports){
+      if(seen.has(dep))continue;
+      seen.add(dep);
+      out.push(assetUrl(dep));
+      walk(dep);
+    }
+  };
+  walk(file);
+  return out;
+}
+/*
+ * Compressão: brotli no nível máximo (11) e gzip 9, uma vez por arquivo, guardados em
+ * memória — nunca por requisição. O brotli 11 custa ~1,7 s de CPU para todo o CSS+JS,
+ * então roda fora da thread principal (pool do libuv) e não atrasa o boot: a primeira
+ * requisição de asset dispara o preparo de todos; quem chega antes do arquivo ficar
+ * pronto espera o mesmo trabalho (sem recomprimir).
+ */
+const BROTLI_OPTIONS=size=>({params:{[zlib.constants.BROTLI_PARAM_QUALITY]:zlib.constants.BROTLI_MAX_QUALITY,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:size}});
+function encodeAsync(entry,encoding){
+  if(entry.encoded.has(encoding))return Promise.resolve(entry.encoded.get(encoding));
+  if(!entry.pending.has(encoding)){
+    entry.pending.set(encoding,new Promise((resolve,reject)=>{
+      const done=(error,body)=>{
+        entry.pending.delete(encoding);
+        if(error)return reject(error);
+        entry.encoded.set(encoding,body);
+        resolve(body);
+      };
+      if(encoding==="br")zlib.brotliCompress(entry.content,BROTLI_OPTIONS(entry.content.length),done);
+      else zlib.gzip(entry.content,{level:9},done);
+    }));
   }
-  return entry.encoded.get(encoding);
+  return entry.pending.get(encoding);
+}
+let warmed=false;
+function warmCompression(){
+  if(warmed)return;
+  warmed=true;
+  for(const entry of files.values())if(entry.compressible)encodeAsync(entry,"br").catch(()=>{});
 }
 function pickEncoding(header){
   const accepted=String(header||"").toLowerCase().split(",").map(part=>part.trim().split(";"));
@@ -206,16 +282,39 @@ function serveAsset(req,res,pathname,searchParams,send){
     "X-Content-Type-Options":"nosniff"
   };
   if(entry.compressible)headers.Vary="Accept-Encoding";
-  // Módulos que importam outro arquivo por caminho relativo chegam sem ?v;
-  // o 304 evita baixar o corpo de novo a cada visita.
+  // Quem pede sem ?v (link antigo, cache de CDN) ainda recebe 304 por ETag.
   if(String(req.headers["if-none-match"]||"").split(",").some(tag=>tag.trim().replace(/^W\//,"")===etag)){
     send(res,304,"",entry.type,headers);
     return true;
   }
   const encoding=entry.compressible?pickEncoding(req.headers["accept-encoding"]):null;
-  if(encoding)headers["Content-Encoding"]=encoding;
-  const body=encoding?encodedBody(entry,encoding):entry.content;
-  send(res,200,req.method==="HEAD"?"":body,entry.type,headers);
+  if(entry.compressible)warmCompression();
+  if(!encoding){
+    send(res,200,req.method==="HEAD"?"":entry.content,entry.type,headers);
+    return true;
+  }
+  headers["Content-Encoding"]=encoding;
+  const ready=entry.encoded.get(encoding);
+  if(ready){
+    send(res,200,req.method==="HEAD"?"":ready,entry.type,headers);
+    return true;
+  }
+  // A versão máxima ainda está sendo preparada (só logo depois do boot): ninguém espera por
+  // ela. Esta resposta sai já com uma compressão rápida (milissegundos) e a máxima termina
+  // em segundo plano, valendo para as próximas requisições.
+  encodeAsync(entry,encoding).catch(()=>{});
+  let quick;
+  try{
+    quick=encoding==="br"
+      ?zlib.brotliCompressSync(entry.content,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:5,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:entry.content.length}})
+      :zlib.gzipSync(entry.content,{level:6});
+  }catch{
+    // Falha rara na compressão: entrega o arquivo sem codificação.
+    delete headers["Content-Encoding"];
+    send(res,200,req.method==="HEAD"?"":entry.content,entry.type,headers);
+    return true;
+  }
+  send(res,200,req.method==="HEAD"?"":quick,entry.type,headers);
   return true;
 }
-module.exports={assetUrl,serveAsset};
+module.exports={assetUrl,modulePreloads,serveAsset};
