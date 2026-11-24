@@ -129,6 +129,7 @@ a.bh-rk-tag:hover{border-color:rgba(214,201,255,.8);color:var(--bh-white)}
 .bh-rk-game[data-game="fortnite"] .bh-rk-game-art img{object-position:50% 2%}
 .bh-rk-game[data-game="fate-trigger"] .bh-rk-game-art img{object-position:50% 20%}
 .bh-rk-game[data-game="gta-vi"] .bh-rk-game-art img{object-position:50% 30%}
+.bh-rk-game[data-game="capa-hero"] .bh-rk-game-art img{object-fit:contain;object-position:50% 50%}
 .bh-rk-game-name{padding:.65rem .8rem 0;font-weight:800;font-size:var(--bh-text-sm)}
 .bh-rk-game-tag{padding:.1rem .8rem .7rem;font-size:var(--bh-text-xs);color:var(--bh-violet-mute);letter-spacing:.04em}
 .bh-rk-check{position:absolute;top:.5rem;right:.5rem;display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--bh-violet-bright);color:#130a2a;font-size:.8rem;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,.5)}

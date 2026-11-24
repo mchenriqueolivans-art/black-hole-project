@@ -81,6 +81,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/jogo-gta-vi.webp":"image/webp",
   "images/jogo-free-fire.webp":"image/webp",
   "images/jogo-fortnite.webp":"image/webp",
+  "images/jogo-capa-hero.webp":"image/webp",
   "images/p3ninha-logo.webp":"image/webp",
   "images/loja/kit-masc-preto-1.webp":"image/webp",
   "images/loja/kit-masc-preto-2.webp":"image/webp",

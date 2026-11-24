@@ -103,3 +103,5 @@
 .bh-gc-go i{font-style:normal;transition:transform .25s ease}
 .bh-gc:hover .bh-gc-go i{transform:translateX(.3em)}
 .bh-gc-live{transition:opacity .35s ease}
+/* Capa Hero: a capa é a logo (quadrada) — centraliza e mostra inteira. */
+.bh-gc[data-game="capa-hero"] .bh-gc-art{object-fit:contain;object-position:50% 45%;background:#0a0514}
