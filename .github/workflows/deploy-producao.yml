@@ -1,0 +1,101 @@
+name: Deploy produção (Square Cloud)
+
+# Publica o site https://blackholecup.com.br SOMENTE quando o ramo "producao" recebe push.
+# O ramo "main" continua livre para trabalhar: nada sobe sozinho a partir dele.
+#
+# Ordem (qualquer falha para tudo e o site atual continua no ar):
+#   1. testes (npm run verify)  2. snapshot da aplicação  3. commit dos arquivos + restart
+#
+# O commit da Square Cloud extrai os arquivos POR CIMA dos que existem e mantém o resto:
+# o banco (data/), as fotos enviadas e as variáveis de ambiente NÃO são apagados.
+# O que vai no pacote segue o squarecloud.ignore (sem .env, data/, test/, docs/).
+#
+# Precisa de UM segredo no repositório (Settings > Secrets and variables > Actions):
+#   SQUARECLOUD_API_KEY = chave DEDICADA criada em https://squarecloud.app/account/security
+#   com os escopos apps:deploy + apps:control + snapshots:write, restrita só a este app.
+# Sem o segredo, o fluxo roda os testes e apenas avisa que o deploy está desligado.
+
+on:
+  push:
+    branches: [producao]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  APP_ID: ee3e4a4f568545f5ac766e9748d2248c
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes (se falhar, não publica)
+        run: npm run verify
+        env:
+          MP_PAYMENTS_ENABLED: "false"
+
+      - name: Conferir se o deploy está configurado
+        id: chk
+        env:
+          SQUARECLOUD_API_KEY: ${{ secrets.SQUARECLOUD_API_KEY }}
+        run: |
+          if [ -z "$SQUARECLOUD_API_KEY" ]; then
+            echo "::warning::Segredo SQUARECLOUD_API_KEY ainda não foi criado: testes ok, deploy pulado."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Instalar a CLI da Square Cloud
+        if: steps.chk.outputs.ready == 'true'
+        uses: squarecloudofc/github-action@v2
+        with:
+          token: ${{ secrets.SQUARECLOUD_API_KEY }}
+          install-only: true
+
+      - name: Snapshot antes de publicar (sem snapshot, não publica)
+        if: steps.chk.outputs.ready == 'true'
+        env:
+          SQUARECLOUD_API_KEY: ${{ secrets.SQUARECLOUD_API_KEY }}
+        run: |
+          for i in 1 2 3 4 5; do
+            if squarecloud app snapshot create "$APP_ID"; then exit 0; fi
+            echo "Snapshot recusado (tentativa $i), aguardando 60s..."
+            sleep 60
+          done
+          echo "::error::Não foi possível criar o snapshot: deploy cancelado, site atual mantido."
+          exit 1
+
+      - name: Publicar e reiniciar
+        if: steps.chk.outputs.ready == 'true'
+        env:
+          SQUARECLOUD_API_KEY: ${{ secrets.SQUARECLOUD_API_KEY }}
+        run: squarecloud commit "$APP_ID" --restart
+
+      - name: Conferir o site depois do restart
+        if: steps.chk.outputs.ready == 'true'
+        run: |
+          sleep 60
+          for p in / /jogos /loja; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://blackholecup.com.br$p")
+            echo "$p -> $code"
+            if [ "$code" != "200" ]; then
+              echo "::error::$p respondeu $code depois do deploy. Restaure o snapshot no painel da Square Cloud."
+              exit 1
+            fi
+          done
