@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Início: "Três jeitos de fazer parte" com rolagem mais longa (Claude) (24/11/2026)
+
+- A seção fica presa na tela por **900 px** de rolagem (eram 400 px): cada um dos 3 passos dura ~300 px, uns 3 giros da rodinha do mouse, em vez de ~1. Fica entre o original (320vh, longo demais) e o anterior (curto demais).
+
 ### Ranking: trocar Jogadores/Guildas não muda mais o tamanho do site (Claude) (24/11/2026)
 
 - A lista de jogadores é longa (aparece a barra de rolagem) e a de guildas é curta (a barra some): a página ficava ~17 px mais larga ou mais estreita e tudo "pulava". Agora o espaço da barra fica sempre reservado (`html{scrollbar-gutter:stable}` em `ui.css`, vale para o site todo) e o ranking tem altura mínima de uma tela, para o rodapé não subir de repente.

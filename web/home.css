@@ -206,8 +206,9 @@
   51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
 
 @media (min-width:900px){
-  /* Três passos em quatro giros da roda do mouse (~100px cada; eram três, o dono pediu mais um): pedido do dono, 2026-11-20. Antes eram 320vh. */
-  .bh-home.is-live .bh-home-story{height:calc(100vh + 400px)}
+  /* Três passos, ~3 giros da roda do mouse (~100px cada) por passo: 900px no total. Histórico: 320vh (longo
+     demais) -> 400px em 2026-11-20 (curto demais: trocava de passo a cada ~1 giro) -> 900px em 2026-11-24. */
+  .bh-home.is-live .bh-home-story{height:calc(100vh + 900px)}
   .bh-home.is-live .bh-home-story .bh-home-pin{position:sticky;top:0;height:100dvh;padding-block:0;display:flex;align-items:center}
   .bh-home.is-live .bh-home-story .bh-wrap{width:var(--bh-page)}
   .bh-home.is-live .bh-home-steps{display:block;min-height:15rem}
