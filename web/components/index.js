@@ -44,9 +44,16 @@ function navLinks({compact=false}={}){
   // "Sair" não fica mais solto ao lado das abas: mora dentro do menu do perfil, separado
   // e discreto, para ninguém sair da conta sem querer. Continua sendo POST com token.
   const logout=`<form method="post" action="/sair" class="bh-account-logout"><input type="hidden" name="csrf" value="${h(session.csrf)}"><button type="submit">Sair da conta</button></form>`;
-  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  // Atalho para a(s) própria(s) guilda(s) (dono, 2026-11-24). Uma guilda por jogo:
+  // com uma só, "Minha guilda"; com várias, uma linha por guilda com TAG e jogo.
+  let guildLinks="";
+  try{
+    const mine=require("../../src/community").guildsFor(session.userId);
+    guildLinks=mine.map(g=>link(mine.length===1?"Minha guilda":`Guilda ${g.tag} · ${games.findGame(g.game_id,{includeLegacy:true})?.name||"Jogo"}`,"/guilda/"+Number(g.id),path==="/guilda/"+Number(g.id))).join("");
+  }catch{guildLinks="";}
+  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLinks+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
   return items+admin+`<details class="bh-account"><summary${profileOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${link("Ver meu perfil","/minha-conta",false)}${link("Meu perfil público","/perfil/"+session.userId,false)}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
+    <div class="bh-account-menu">${link("Ver meu perfil","/minha-conta",false)}${link("Meu perfil público","/perfil/"+session.userId,false)}${guildLinks}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
 }
 function header(){
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">
