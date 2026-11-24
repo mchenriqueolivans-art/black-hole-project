@@ -27,9 +27,9 @@ function gamePicker(kind,game){
   const link=id=>"/ranking?tipo="+kind+(id?"&jogo="+encodeURIComponent(id):"")+"#ranking-jogos";
   const check='<span class="bh-rk-check" aria-hidden="true">✓</span>';
   const tile=g=>{
-    const on=game===g.id,art=c.GAME_ART[g.id];
+    const on=game===g.id,art=c.GAME_ART[g.id],t=art&&(art.thumb||art);
     return `<li${c.gameSearchAttrs(g)}><a class="bh-rk-game${on?" is-on":""}" href="${h(link(g.id))}"${on?' aria-current="page"':""} data-game="${h(g.id)}">
-      <span class="bh-rk-game-art">${art?`<img src="${h(assetUrl(art.src))}" alt="" loading="lazy" decoding="async">`:`<span aria-hidden="true">${h(g.tag)}</span>`}</span>
+      <span class="bh-rk-game-art">${art?`<img src="${h(assetUrl(t.src))}" alt="" width="${t.w}" height="${t.h}" loading="lazy" decoding="async">`:`<span aria-hidden="true">${h(g.tag)}</span>`}</span>
       <span class="bh-rk-game-name">${h(g.name)}</span><span class="bh-rk-game-tag">${h(g.tag)}</span>${on?check:""}</a></li>`;
   };
   // "Geral" (todos os jogos) foi removido do seletor a pedido do dono (2026-11-23): mostra só
@@ -94,7 +94,7 @@ function guildPodiumCard(g){
 
 const KINDS={jogadores:"jogadores",guildas:"guildas"};
 const shell=(inner,title)=>c.page({title,description:"Ranking de jogadores e de guildas da BLACK HOLE ESPORTS.",
-  body:`<div class="bh-rk"><div class="bh-rk-glow" aria-hidden="true"></div><div class="bh-wrap">${inner}</div></div>`,styles:["identity.css","ranking.css"]});
+  body:`<div class="bh-rk"><div class="bh-rk-glow" aria-hidden="true"></div><div class="bh-wrap">${inner}</div></div>`,styles:["ranking.css"]});
 
 function rankingPage(selectedGame="",selectedKind=""){
   // Sem tela de escolha (o dono tirou em 2026-11-20): /ranking abre direto nos jogadores e a troca fica no topo.

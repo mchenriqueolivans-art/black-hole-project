@@ -26,12 +26,12 @@ const {assetUrl}=require("../../src/static-assets");
 
 // cut:true = imagem recortada, sem fundo (não recebe a máscara que funde no preto).
 const HERO_ART={
-  "fate-trigger":{src:"images/heroi-fate-trigger.webp",w:1234,h:2000,cut:true}, // Xiva, do kit de artes que o dono enviou (19/11/2026)
-  valorant:{src:"images/heroi-valorant.webp",w:1472,h:2800,cut:true}, // Hush, retrato oficial da Riot (pedido do dono, 19/11/2026)
-  superhero:{src:"images/heroi-superhero.webp",w:1816,h:2000,cut:true}, // dupla do dono, recriada em alta resolução a pedido dele (19/11/2026)
+  "fate-trigger":{src:"images/heroi-fate-trigger.webp",w:1234,h:2000,cut:true,m:{src:"images/heroi-fate-trigger-m.webp",w:740,h:1200,mq:"(max-width:899px)"}}, // Xiva, do kit de artes que o dono enviou (19/11/2026)
+  valorant:{src:"images/heroi-valorant.webp",w:1472,h:2800,cut:true,m:{src:"images/heroi-valorant-m.webp",w:578,h:1100,mq:"(max-width:899px)"}}, // Hush, retrato oficial da Riot (pedido do dono, 19/11/2026)
+  superhero:{src:"images/heroi-superhero.webp",w:1816,h:2000,cut:true,m:{src:"images/heroi-superhero-m.webp",w:999,h:1100,mq:"(max-width:899px)"}}, // dupla do dono, recriada em alta resolução a pedido dele (19/11/2026)
   "free-fire":{src:"images/heroi-free-fire.webp",w:1500,h:1020}, // arte oficial da Garena (página de personagens), com cenário
   fortnite:{src:"images/heroi-fortnite.webp",w:1200,h:1600}, // arte oficial vertical da temporada (Epic Games), com o logo inteiro
-  "gta-vi":{src:"images/heroi-gta-vi.webp",w:1960,h:1440}, // arte oficial "Jason and Lucia Rooftop" (Rockstar), com o cenário à esquerda para cobrir o lado todo
+  "gta-vi":{src:"images/heroi-gta-vi.webp",w:1960,h:1440,m:{src:"images/heroi-gta-vi-m.webp",w:1497,h:1100,mq:"(max-width:599px)"}}, // arte oficial "Jason and Lucia Rooftop" (Rockstar), com o cenário à esquerda para cobrir o lado todo
   "capa-hero":{src:"images/heroi-capa-hero.webp",w:1200,h:1607} // herói techwear roxo (splash estilo select), gerado a pedido do dono (2026-11-23)
 };
 // Pano de fundo da abertura: arte oficial do jogo, bem escura e tingida pela cor do
@@ -69,8 +69,11 @@ const sentence=text=>{const s=String(text||"").toLowerCase().replace(/fps/g,"F
 
 function hero(game,{market,guildActions=""}){
   const art=HERO_ART[game.id];
+  // Celular recebe uma versão menor da mesma arte (só redimensionada, sem recorte).
+  const img=art?`<img src="${assetUrl(art.src)}" alt="" width="${art.w}" height="${art.h}" fetchpriority="high">`:"";
+  const media=art&&art.m?`<picture><source media="${art.m.mq}" srcset="${assetUrl(art.m.src)}" width="${art.m.w}" height="${art.m.h}">${img}</picture>`:img;
   const figure=art
-    ?`<div class="bh-ga-figure${art.cut?" is-cut":""}" aria-hidden="true"><img src="${assetUrl(art.src)}" alt="" width="${art.w}" height="${art.h}"></div>`
+    ?`<div class="bh-ga-figure${art.cut?" is-cut":""}" aria-hidden="true">${media}</div>`
     :`<div class="bh-ga-figure is-empty" aria-hidden="true"><span>${h(game.tag)}</span></div>`;
   const backdrop=HERO_BACKDROP[game.id];
   const tabs=[[market?"Mercado":"Campeonato","#destaque"],["Guildas","#guildas"]];
@@ -94,7 +97,7 @@ function hero(game,{market,guildActions=""}){
 }
 
 // Troféu oficial com as luzes (mesmo bloco do painel do campeonato).
-const trophyArt=()=>`<div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div>`;
+const trophyArt=()=>`<div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="512" height="640"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div>`;
 function tournamentPanel(game,tournaments){
   // Sem campeonato com inscrição aberta e com uma final homologada: mostra o fim do campeonato.
   const stillOpen=tournaments.some(t=>t.status==="open");
@@ -139,7 +142,7 @@ function tournamentPanel(game,tournaments){
     <h2>${h(featured.title)}</h2>
     <p class="bh-ga-text">${h(PITCH[game.id]||"")}</p>
     <dl class="bh-ga-facts">${facts.map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join("")}</dl>
-    <div class="bh-row">${accepting?c.button({label:"Inscrever minha equipe",size:"lg",href:"/inscricao/"+Number(featured.id)})+c.button({label:"Ver o campeonato",variant:"ghost",size:"lg",href:"/torneio/"+Number(featured.id)}):c.button({label:"Ver o campeonato",size:"lg",href:"/torneio/"+Number(featured.id)})}</div></div><div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="560" height="700"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div></div>
+    <div class="bh-row">${accepting?c.button({label:"Inscrever minha equipe",size:"lg",href:"/inscricao/"+Number(featured.id)})+c.button({label:"Ver o campeonato",variant:"ghost",size:"lg",href:"/torneio/"+Number(featured.id)}):c.button({label:"Ver o campeonato",size:"lg",href:"/torneio/"+Number(featured.id)})}</div></div><div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="512" height="640"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div></div>
     ${others.length?`<ul class="bh-ga-more">${others.map(t=>`<li><a href="/torneio/${Number(t.id)}"><strong>${h(t.title)}</strong><span>${h(fmtDay(t.starts_at))}</span></a></li>`).join("")}</ul>`:""}
   </div>`;
 }

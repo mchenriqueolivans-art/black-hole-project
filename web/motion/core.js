@@ -2,8 +2,9 @@
  * BLACK HOLE — motor de animação (Plano Mestre, Fase 4)
  *
  * Script clássico (sem import): usa os globais gsap, ScrollTrigger e Lenis
- * carregados antes dele. Se alguma biblioteca faltar, a página funciona
- * inteira sem animação.
+ * carregados antes dele. GSAP + ScrollTrigger só vêm em páginas com
+ * [data-reveal]; sem eles, fica só a rolagem suave do Lenis e a página
+ * funciona inteira sem revelações.
  *
  * Uso no HTML:
  *   <div data-reveal>                 surge ao entrar na tela (sobe 24px)
@@ -27,21 +28,12 @@
   var hasGsap=typeof window.gsap!=="undefined"&&typeof window.ScrollTrigger!=="undefined";
   // "reduced" fica no objeto só por compatibilidade: é sempre false.
   var api=window.BHMotion={reduced:false,enabled:false,lenis:null,refresh:function(){},onFrame:function(){return function(){};}};
-  if(!hasGsap)return;
-
-  var gsap=window.gsap,ScrollTrigger=window.ScrollTrigger;
-  gsap.registerPlugin(ScrollTrigger);
-  gsap.defaults({ease:"expo.out",duration:.9});
-  api.enabled=true;
-  // A partir daqui o CSS pode esconder [data-reveal]: há quem os revele.
-  root.classList.add("bh-motion");
-
-  // ---- scroll suave, no mesmo relógio do GSAP ----------------------------
+  // ---- scroll suave ------------------------------------------------------
+  // Com GSAP, o Lenis anda no relógio dele (ligado mais abaixo); sem GSAP
+  // (página sem [data-reveal]), o próprio Lenis roda o requestAnimationFrame.
+  var lenis=null;
   if(typeof window.Lenis==="function"){
-    var lenis=api.lenis=new window.Lenis({lerp:.1,smoothWheel:true,syncTouch:false});
-    lenis.on("scroll",ScrollTrigger.update);
-    gsap.ticker.add(function(time){lenis.raf(time*1000);});
-    gsap.ticker.lagSmoothing(0);
+    lenis=api.lenis=new window.Lenis({lerp:.1,smoothWheel:true,syncTouch:false,autoRaf:!hasGsap});
     // Janelas (dialog) têm rolagem própria: a rolagem suave da página não deve capturá-la.
     document.querySelectorAll("dialog").forEach(function(d){d.setAttribute("data-lenis-prevent","");});
     // Âncoras internas (#jogos) usam o scroll suave em vez do salto do navegador.
@@ -61,6 +53,19 @@
       target.setAttribute("tabindex","-1");
       target.focus({preventScroll:true});
     });
+  }
+  if(!hasGsap)return;
+
+  var gsap=window.gsap,ScrollTrigger=window.ScrollTrigger;
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.defaults({ease:"expo.out",duration:.9});
+  api.enabled=true;
+  // A partir daqui o CSS pode esconder [data-reveal]: há quem os revele.
+  root.classList.add("bh-motion");
+  if(lenis){
+    lenis.on("scroll",ScrollTrigger.update);
+    gsap.ticker.add(function(time){lenis.raf(time*1000);});
+    gsap.ticker.lagSmoothing(0);
   }
 
   // ---- revelações --------------------------------------------------------

@@ -2,6 +2,40 @@
 (function(){
  "use strict";
  var doc=document,previewSequence=0;
+ // Reduz a imagem no navegador (menor lado = shortSide, sem ampliar). Lê por data URL
+ // (a CSP não libera blob:), mantém o alfa e devolve o original se não ficar menor.
+ function bhShrink(file,shortSide){
+  return new Promise(function(resolve){
+   function done(out){resolve(out||file);}
+   try{
+    if(!file||!/^image\/(?:png|jpeg|webp)$/.test(file.type||"")||!window.FileReader||!doc.createElement("canvas").toBlob){done();return;}
+    var reader=new FileReader();
+    reader.onerror=function(){done();};
+    reader.onload=function(){
+     var img=new Image();
+     img.onerror=function(){done();};
+     img.onload=function(){
+      try{
+       var w=img.naturalWidth,h=img.naturalHeight;
+       if(!w||!h||(file.size<300*1024&&Math.max(w,h)<=1024)){done();return;}
+       var scale=Math.min(1,shortSide/Math.min(w,h)),cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
+       var canvas=doc.createElement("canvas");canvas.width=cw;canvas.height=ch;
+       var ctx=canvas.getContext("2d");if(!ctx){done();return;}
+       ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(img,0,0,cw,ch);
+       canvas.toBlob(function(blob){
+        if(!blob||!/^image\/(?:webp|png)$/.test(blob.type)||blob.size>=file.size){done();return;}
+        var base=String(file.name||"imagem").replace(/\.[^.]*$/,"")||"imagem";
+        try{done(new File([blob],base+(blob.type==="image/webp"?".webp":".png"),{type:blob.type,lastModified:Date.now()}));}catch(_){done();}
+       },"image/webp",0.9);
+      }catch(_){done();}
+     };
+     img.src=reader.result;
+    };
+    reader.readAsDataURL(file);
+   }catch(_){done();}
+  });
+ }
+ var pending=new WeakMap();
  function toast(text,tone){if(window.BHUI)window.BHUI.toast(text,{tone:tone||"ok"});}
  function message(form,text,ok){var el=form.querySelector("[data-guild-message]");if(el){el.textContent=text;el.dataset.state=ok?"ok":"error";el.hidden=!text;}}
  function codeOf(value){var text=String(value||"").trim();try{var u=new URL(text,location.origin);if(u.searchParams.has("c"))return u.searchParams.get("c")||"";}catch(_){}return text;}
@@ -75,6 +109,8 @@
   if(form.dataset.busy==="1")return;
   var mode=form.dataset.guildForm;
   if(mode==="join"&&form.dataset.confirmedCode!==codeOf(form.elements.invite.value)){await peek(form);return;}
+  var waits=[];Array.from(form.elements).forEach(function(el){if(el instanceof HTMLInputElement&&el.matches("[data-guild-photo-input]")&&pending.has(el))waits.push(pending.get(el));});
+  if(waits.length){form.dataset.busy="1";try{await Promise.all(waits);}finally{form.dataset.busy="0";}}
   var buttons=Array.from(form.querySelectorAll('[type="submit"]')),data=new FormData(form),body;
   if(form.enctype==="multipart/form-data")body=data;
   else{body=new URLSearchParams();data.forEach(function(value,key){if(typeof value==="string")body.append(key,value);});}
@@ -128,9 +164,15 @@
  doc.addEventListener("change",function(event){
   var input=event.target;if(!(input instanceof HTMLInputElement)||!input.matches("[data-guild-photo-input]"))return;
   var file=input.files&&input.files[0],scope=input.dataset.guildPhotoInput,preview=doc.querySelector('[data-guild-photo-preview="'+scope+'"]');
-  if(!file){preview.hidden=true;return;}
-  if(file.size>2*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type)){input.value="";preview.hidden=true;toast("Escolha uma imagem PNG, JPG ou WebP de até 2 MB.","error");return;}
-  var reader=new FileReader();reader.addEventListener("load",function(){if(input.files&&input.files[0]===file){preview.src=reader.result;preview.hidden=false;}});reader.readAsDataURL(file);
+  if(!file){pending.delete(input);preview.hidden=true;return;}
+  if(!["image/png","image/jpeg","image/webp"].includes(file.type)){pending.delete(input);input.value="";preview.hidden=true;toast("Escolha uma imagem PNG, JPG ou WebP de até 2 MB.","error");return;}
+  pending.set(input,bhShrink(file,512).then(function(out){
+   if(!(input.files&&input.files[0]===file))return;
+   if(out!==file&&window.DataTransfer){try{var dt=new DataTransfer();dt.items.add(out);input.files=dt.files;}catch(_){out=file;}}else out=file;
+   var current=(input.files&&input.files[0])||out;
+   if(current.size>2*1024*1024){input.value="";preview.hidden=true;toast("Escolha uma imagem PNG, JPG ou WebP de até 2 MB.","error");return;}
+   var reader=new FileReader();reader.addEventListener("load",function(){if(input.files&&input.files[0]===current){preview.src=reader.result;preview.hidden=false;}});reader.readAsDataURL(current);
+  }).catch(function(){}));
  });
  // Convites compartilhados já abrem o painel, sem consumir o convite no preview.
  var initialCode=new URLSearchParams(location.search).get("c"),join=doc.getElementById("guild-join");

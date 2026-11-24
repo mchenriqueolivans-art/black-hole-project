@@ -72,11 +72,15 @@ const script=file=>`<script defer src="${assetUrl(file)}"></script>`;
 const moduleScript=file=>`<script type="module" src="${assetUrl(file)}"></script>`;
 /**
  * Documento completo no visual novo.
- * motion: carrega GSAP + Lenis + motor de animação. scripts: arquivos .js clássicos.
+ * motion: carrega Lenis (rolagem suave) + motor de animação; GSAP + ScrollTrigger
+ * entram só quando o corpo tem [data-reveal]/[data-reveal-group] (ou reveal:true;
+ * reveal:false força sem GSAP). scripts: arquivos .js clássicos.
  * modules: arquivos ES Module (ex.: motion/blackhole.js, que importa Three.js).
  */
-function page({title,description="",body,motion=true,scripts=[],modules=[],styles=[]}){
-  const libs=motion?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js","vendor/lenis.min.js","motion/core.js"]:[];
+function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[]}){
+  // GSAP + ScrollTrigger só servem às revelações [data-reveal]/[data-reveal-group]; o Lenis (rolagem suave) vai sempre.
+  const needsReveal=reveal===undefined?/\bdata-reveal/.test(String(body)):Boolean(reveal);
+  const libs=motion?[...(needsReveal?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js"]:[]),"vendor/lenis.min.js","motion/core.js"]:[];
   return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#000000">${description?`<meta name="description" content="${h(description)}">`:""}
@@ -90,15 +94,13 @@ ${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(m
 /**
  * Hero com o buraco negro 3D ao fundo. Sem WebGL vira o fundo estático do CSS.
  * `content` é HTML (título, botões). Quem usar deve passar modules:["motion/blackhole.js"].
- */
-/**
- * Hero com o buraco negro 3D ao fundo. Sem WebGL vira o fundo estático do CSS.
- * `content` é HTML (título, botões). Quem usar deve passar modules:["motion/blackhole.js"].
  * tall=true: "palco fixo" (estilo sites grandes) — o canvas fica preso enquanto
  * a pessoa rola e o buraco negro desliza para o canto direito.
  * mode: coreografia de scroll da cena (data-bh-mode: home | login | dashboard);
  * sem mode, a cena usa a da home. overlay=true (só com tall): o texto já começa
  * SOBRE o buraco negro no topo, em vez de subir de baixo ao rolar.
+ * O texto leva data-reveal="fade", então a página que usa o hero recebe GSAP
+ * (page() detecta) e o buraco negro anda no ticker do GSAP.
  */
 function blackHoleHero(content,{tall=false,mode=null,overlay=false}={}){
   const bh=`<div class="bh-bh" data-blackhole${mode?` data-bh-mode="${h(mode)}"`:""} aria-hidden="true"></div>`;
@@ -135,16 +137,17 @@ function status(state){
 // Jogo sem arte continua com a sigla grande ao fundo e os contadores. Com arte, o
 // cartão fica só com nome e frase (decisão do dono, 19/11/2026): os números de
 // campeonatos e guildas aparecem na página do jogo.
-const GAME_ART={"fate-trigger":{src:"images/jogo-fate-trigger.webp",w:760,h:1072},
-  valorant:{src:"images/jogo-valorant.webp",w:900,h:1200},
-  superhero:{src:"images/jogo-superhero.webp",w:730,h:630},
-  "gta-vi":{src:"images/jogo-gta-vi.webp",w:810,h:1080},
+// thumb: miniatura de 400px de largura (mesma arte, sem recorte) para listas pequenas como o /ranking.
+const GAME_ART={"fate-trigger":{src:"images/jogo-fate-trigger.webp",w:760,h:1072,thumb:{src:"images/jogo-fate-trigger-thumb.webp",w:400,h:564}},
+  valorant:{src:"images/jogo-valorant.webp",w:900,h:1200,thumb:{src:"images/jogo-valorant-thumb.webp",w:400,h:533}},
+  superhero:{src:"images/jogo-superhero.webp",w:730,h:630,thumb:{src:"images/jogo-superhero-thumb.webp",w:400,h:345}},
+  "gta-vi":{src:"images/jogo-gta-vi.webp",w:810,h:1080,thumb:{src:"images/jogo-gta-vi-thumb.webp",w:400,h:533}},
   // Free Fire: arte oficial da página de personagens da Garena (ff.garena.com). Fortnite: arte
   // oficial da temporada na loja da Epic (cdn2.unrealengine.com). Baixadas em 2026-11-23.
-  "free-fire":{src:"images/jogo-free-fire.webp",w:765,h:1020},
-  fortnite:{src:"images/jogo-fortnite.webp",w:900,h:1200},
+  "free-fire":{src:"images/jogo-free-fire.webp",w:764,h:1020,thumb:{src:"images/jogo-free-fire-thumb.webp",w:400,h:534}},
+  fortnite:{src:"images/jogo-fortnite.webp",w:900,h:1200,thumb:{src:"images/jogo-fortnite-thumb.webp",w:400,h:533}},
   // Capa Hero: logo oficial (o dono enviou em 2026-11-23).
-  "capa-hero":{src:"images/jogo-capa-hero.webp",w:1000,h:1339}};
+  "capa-hero":{src:"images/jogo-capa-hero.webp",w:1000,h:1339,thumb:{src:"images/jogo-capa-hero-thumb.webp",w:400,h:536}}};
 function gameCard(game,{tournaments=0,guilds=0}={}){
   const plural=(n,one,many)=>`<span><b class="bh-num">${Number(n)}</b>${n===1?one:many}</span>`;
   const art=GAME_ART[game.id];

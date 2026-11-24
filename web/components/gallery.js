@@ -75,6 +75,6 @@ function uiGallery(){
   </div>
   ${c.modal({id:"demo-modal",title:"Confirmar ação",body:'<p class="bh-muted">Modais nativos usam o mesmo vidro. Fecham no Esc, no fundo ou no botão.</p>',
     actions:c.button({label:"Fechar",variant:"ghost",data:{"bh-close":"true"}})+c.button({label:"Confirmar",variant:"gold",data:{"bh-close":"true"}})})}`;
-  return c.page({title:"Componentes",description:"Design system interno BLACK HOLE",body,scripts:["ui/code-input.js","ui/interactions.js"]});
+  return c.page({title:"Componentes",description:"Design system interno BLACK HOLE",body,reveal:true,scripts:["ui/code-input.js","ui/interactions.js"]});
 }
 module.exports={uiGallery};

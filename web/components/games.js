@@ -22,12 +22,16 @@ const typeLabel=text=>{const t=String(text||"").toLowerCase().replace(/\bfps\b/g
  * Carta da vitrine. Com arte oficial: a arte ocupa a carta. Sem arte ainda: capa
  * tipográfica na cor do jogo (sigla grande, anéis e grade), sem imitar arte oficial.
  * O selo "Inscrições abertas" é real: só aparece quando há campeonato aberto no jogo.
+ * i: posição na vitrine. A vitrine abre com o índice 1 na frente (ui/games-ring.js) e
+ * mostra até ~3 cartas de cada lado; só as que ficam invisíveis ao abrir carregam tarde.
  */
-function showcaseCard(game,stats,h){
+const RING_START=1,RING_VISIBLE=3;
+function showcaseCard(game,stats,h,i){
   const art=c.GAME_ART[game.id];
+  const load=i===RING_START?' fetchpriority="high"':Math.abs(i-RING_START)>RING_VISIBLE?' loading="lazy"':"";
   // Sem contadores na carta (decisão do dono, 19/11/2026): os números ficam na página do jogo.
   return `<a class="bh-gc${art?"":" bh-gc--mono"}" href="/jogo/${h(game.id)}" data-game="${h(game.id)}">
-    ${art?`<img class="bh-gc-art" src="${assetUrl(art.src)}" alt="" width="${art.w}" height="${art.h}" decoding="async">`
+    ${art?`<img class="bh-gc-art" src="${assetUrl(art.src)}" alt="" width="${art.w}" height="${art.h}"${load} decoding="async">`
       :`<span class="bh-gc-cover" aria-hidden="true"><i></i><i></i><i></i><b>${h(game.tag)}</b></span>`}
     <span class="bh-gc-shade" aria-hidden="true"></span>
     <span class="bh-gc-top"><span class="bh-gc-type">${h(typeLabel(game.type))}</span><span class="bh-gc-tag">${h(game.tag)}</span></span>
@@ -48,7 +52,7 @@ function gamesPage(){
       <p>Cada jogo tem seus próprios campeonatos, guildas e equipes.</p></div>
     <div class="bh-gs-stage"><span class="bh-gs-glow" aria-hidden="true"></span><span class="bh-gs-floor" aria-hidden="true"></span>
       <div class="bh-wrap bh-gs-ring" data-ring>
-        ${GAMES.map(game=>`<div class="bh-gs-slot" data-ring-card data-name="${h(game.name)}">${showcaseCard(game,gameStats(game.id),h)}</div>`).join("")}
+        ${GAMES.map((game,i)=>`<div class="bh-gs-slot" data-ring-card data-name="${h(game.name)}">${showcaseCard(game,gameStats(game.id),h,i)}</div>`).join("")}
       </div></div>
     <div class="bh-gs-foot"><span class="bh-gs-count" data-ring-count aria-hidden="true">01 / ${String(GAMES.length).padStart(2,"0")}</span>
       <span class="bh-gs-title" data-ring-title aria-live="polite">${h(GAMES[0].name)}</span>
@@ -56,6 +60,6 @@ function gamesPage(){
       <span class="bh-gs-hint">Role para girar</span></div>
   </div></section>`;
   return c.page({title:"Jogos",description:"Jogos da BLACK HOLE ESPORTS: campeonatos, guildas e equipes por jogo.",
-    body,styles:["home.css","pages.css","games.css"],scripts:["ui/games-ring.js"]});
+    body,styles:["games.css"],scripts:["ui/games-ring.js"]});
 }
 module.exports={gamesPage};

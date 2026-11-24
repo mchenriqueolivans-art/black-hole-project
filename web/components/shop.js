@@ -78,7 +78,7 @@ function p3Stage(){
   const logo=assetUrl("images/p3ninha-logo.webp");
   return `<div class="bh-shop-stage" aria-hidden="true">
     <div class="bh-shop-halo"></div>
-    <img class="bh-shop-logo" src="${logo}" alt="" width="640" height="640">
+    <img class="bh-shop-logo" src="${logo}" alt="" width="480" height="480">
     <div class="bh-shop-window">
       <div class="bh-shop-window-bar"><img src="${logo}" alt="" width="64" height="64"><b>P3ninha</b><span><i></i><i></i><i></i></span></div>
       <div class="bh-shop-window-body">
@@ -176,7 +176,7 @@ const MERCH_CATS=[["tudo","Tudo"],["masculino","Masculino"],["vestuario","Vestu�
 // Quinto campo opcional: "retrato" para foto em pé (foto de modelo, 3:4).
 function merchCard([shots,name,cat,line,shape]){
   const list=Array.isArray(shots)?shots:[shots],many=list.length>1;
-  const photos=list.map((slug,i)=>`<img src="${assetUrl("images/loja/"+slug+".webp")}" alt="${h(name)}${many?` — foto ${i+1} de ${list.length}`:""}" width="${shape==="retrato"?1080:1000}" height="${shape==="retrato"?1440:1000}" loading="lazy" data-shop-shot${i?" hidden":""}>`).join("");
+  const photos=list.map((slug,i)=>`<img src="${assetUrl("images/loja/"+slug+".webp")}" alt="${h(name)}${many?` — foto ${i+1} de ${list.length}`:""}" width="${shape==="retrato"?768:1000}" height="${shape==="retrato"?1024:1000}" loading="lazy" decoding="async" data-shop-shot${i?" hidden":""}>`).join("");
   const nav=many?`<button type="button" class="bh-shop-arrow is-prev" data-shop-step="-1" aria-label="Foto anterior de ${h(name)}">‹</button>
       <button type="button" class="bh-shop-arrow is-next" data-shop-step="1" aria-label="Próxima foto de ${h(name)}">›</button>
       <span class="bh-shop-dots" aria-hidden="true">${list.map((_,i)=>`<i${i?"":' class="is-on"'}></i>`).join("")}</span>`:"";
@@ -210,7 +210,7 @@ function shopPage(session,{affiliateSent=false}={}){
   const affiliate=`<dialog class="bh-modal bh-shop-dialog" id="shop-afiliado" data-lenis-prevent aria-labelledby="shop-afiliado-title">
     <div class="bh-shop-dialog-in">
       <button type="button" class="bh-shop-x" data-bh-close aria-label="Fechar">×</button>
-      <img class="bh-shop-dialog-logo" src="${logo}" alt="Logo do P3ninha" width="640" height="640">
+      <img class="bh-shop-dialog-logo" src="${logo}" alt="Logo do P3ninha" width="480" height="480">
       <h2 id="shop-afiliado-title">Seja afiliado do P3ninha</h2>
       <p class="bh-shop-dialog-lead">Divulga o app e quer ganhar com isso? Deixe os seus contatos: a equipe recebe o pedido e fala com você.</p>
       ${session?`<form class="bh-shop-form" method="post" action="/loja/afiliado" data-affiliate-form>

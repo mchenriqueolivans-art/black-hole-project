@@ -80,6 +80,7 @@
      traços esticam e as estrelas caem para dentro, cobrindo a tela no mergulho. */
   var dust=root.querySelector("[data-home-dust]");
   var dctx=dust&&dust.getContext?dust.getContext("2d"):null;
+  var dustWide=null;   // layout (largo/estreito) das partículas sorteadas
   var TAU=Math.PI*2,parts=[],falls=[],dw=1,dh=1,ddpr=1;
   var TONES=["255,255,255","226,216,255","178,150,255","132,78,240"];
   function dustBuild(){
@@ -87,6 +88,11 @@
     ddpr=Math.min(window.devicePixelRatio||1,2);
     dw=dust.clientWidth||1;dh=dust.clientHeight||1;
     dust.width=Math.round(dw*ddpr);dust.height=Math.round(dh*ddpr);
+    // As partículas guardam só raio/ângulo (em unidades da sombra) e são
+    // projetadas pelo palco a cada quadro: um canvas de outro tamanho continua
+    // coberto. Só sorteia de novo quando muda o layout (quantidade diferente).
+    if(parts.length&&dustWide===wide)return;
+    dustWide=wide;
     var n=wide?1300:480,i,u;
     parts=[];falls=[];
     for(i=0;i<n;i++){
@@ -346,8 +352,21 @@
 
   root.classList.add("is-live");
   build();
-  var timer=0;
-  function rebuild(){clearTimeout(timer);timer=setTimeout(function(){build();if(window.BHMotion)window.BHMotion.refresh();},120);}
+  // Celular: a barra de endereço some/volta e dispara resize só na altura. O
+  // refresh do motor (ScrollTrigger) só roda quando a largura muda ou a altura
+  // muda de verdade (mais de 160px); os pontos de passagem são sempre refeitos.
+  var timer=0,refW=window.innerWidth,refH=window.innerHeight;
+  function rebuild(){
+    clearTimeout(timer);
+    timer=setTimeout(function(){
+      build();
+      var w=window.innerWidth,h=window.innerHeight;
+      if(w!==refW||Math.abs(h-refH)>160){
+        refW=w;refH=h;
+        if(window.BHMotion)window.BHMotion.refresh();
+      }
+    },120);
+  }
   window.addEventListener("resize",rebuild);
   window.addEventListener("load",build);
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(build);

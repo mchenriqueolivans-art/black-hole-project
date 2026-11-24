@@ -140,8 +140,10 @@ function resolveMode(name){
   return Object.prototype.hasOwnProperty.call(MODES,key)?key:"home";
 }
 
-function createScene(container,canvas,mode){
+function createScene(container,canvas,mode,dockArg){
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:"low-power"});
+  // Cena fixa da home (data-bh-dock): lido depois do renderer existir.
+  const dock=dockArg===undefined?container.hasAttribute("data-bh-dock"):Boolean(dockArg);
   renderer.setClearColor(0x000000,0);
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(42,1,0.1,100);
@@ -198,12 +200,21 @@ function createScene(container,canvas,mode){
     geometries:[horizon.geometry,photon.geometry,photonHalo.geometry,disk.geometry,starGeo],
     materials:[horizon.material,photon.material,photonHaloMat,diskMat,stars.material]};
 
+  // Qualidade adaptativa (1 = cheia, mínimo 0.6): reduz o pixel ratio se os quadros ficarem lentos.
+  state.quality=1;
+  let lastW=0,lastH=0,lastRatio=0;
   state.resize=function(){
     const rect=container.getBoundingClientRect();
     const w=Math.max(1,rect.width),h=Math.max(1,rect.height);
-    // Telas pequenas/fracas: menos pixels para manter 60fps.
+    // Telas pequenas/fracas: menos pixels para manter 60fps. A cena fixa da home
+    // (dock) cobre a página inteira, então também fica um pouco abaixo.
     const weak=window.innerWidth<720||(navigator.hardwareConcurrency||8)<=4;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,weak?1.25:1.75));
+    const base=Math.min(window.devicePixelRatio||1,weak?1.25:dock?1.5:1.75);
+    const ratio=Math.max(Math.min(base,1),base*state.quality);
+    const rw=Math.round(w),rh=Math.round(h);
+    if(rw===lastW&&rh===lastH&&ratio===lastRatio)return;
+    lastW=rw;lastH=rh;lastRatio=ratio;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
@@ -274,7 +285,25 @@ function mount(container){
   readScroll();
 
   const start=performance.now();
-  const draw=()=>scene.render((performance.now()-start)/1000,scroll,pointer);
+  // Medição de quadros: a cada 45, se a média passar de 28 ms, baixa a qualidade
+  // (pixel ratio) em 15%, até 0.6. Quadros muito espaçados (>0.3 s) ou com a aba
+  // oculta são do navegador segurando o desenho, não de máquina lenta: descarta.
+  let mFrames=0,mAcc=0,mLast=0;
+  function measure(now){
+    const dt=mLast?(now-mLast)/1000:0;
+    mLast=now;
+    if(dt<=0)return;
+    if(dt>0.3||document.hidden){mFrames=0;mAcc=0;return;}
+    mFrames++;mAcc+=dt;
+    if(mFrames<45)return;
+    const avg=mAcc/mFrames;mFrames=0;mAcc=0;
+    if(avg>0.028&&scene.quality>0.6){scene.quality=Math.max(0.6,scene.quality*0.85);scene.resize();}
+  }
+  const draw=()=>{
+    const now=performance.now();
+    scene.render((now-start)/1000,scroll,pointer);
+    measure(now);
+  };
   // Usa o ticker do GSAP só quando ele está REALMENTE ativo; senão, rAF próprio.
   // (BHMotion.onFrame existe como stub mesmo com o motor desligado — não serve.)
   const useGsap=()=>Boolean(window.BHMotion&&window.BHMotion.enabled&&window.BHMotion.onFrame);
@@ -282,6 +311,7 @@ function mount(container){
   function frame(){rafId=0;draw();if(running) rafId=requestAnimationFrame(frame);}
   function play(){
     if(running)return;running=true;
+    mFrames=0;mAcc=0;mLast=0;
     if(useGsap())stopFrame=window.BHMotion.onFrame(draw);
     else rafId=requestAnimationFrame(frame);
   }
@@ -296,7 +326,14 @@ function mount(container){
   io.observe(container);
   const onScroll=()=>readScroll();
   const onPointer=e=>{pointer.x=(e.clientX/window.innerWidth)*2-1;pointer.y=(e.clientY/window.innerHeight)*2-1;};
-  const onResize=()=>{scene.resize();readScroll();};
+  // A rolagem é relida na hora; o redimensionamento do renderer espera 120 ms
+  // (no celular a barra de endereço dispara vários resize seguidos).
+  let resizeTimer=0;
+  const onResize=()=>{
+    readScroll();
+    clearTimeout(resizeTimer);
+    resizeTimer=setTimeout(()=>{resizeTimer=0;scene.resize();readScroll();},120);
+  };
   const onVisibility=()=>{document.hidden?pause():play();};
   window.addEventListener("scroll",onScroll,{passive:true});
   window.addEventListener("pointermove",onPointer,{passive:true});
@@ -307,6 +344,7 @@ function mount(container){
     mode:scene.mode,
     destroy(){
       pause();io.disconnect();
+      clearTimeout(resizeTimer);resizeTimer=0;
       window.removeEventListener("scroll",onScroll);
       window.removeEventListener("pointermove",onPointer);
       window.removeEventListener("resize",onResize);

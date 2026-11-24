@@ -49,7 +49,7 @@ function awardsBlock(extras,gameProfiles,records){
       ?`<span class="award-lock" data-auto-award-lock aria-hidden="true"${unlocked?" hidden":""}><span class="pf-ic i-lock"></span></span>`
       :unlocked?"":'<span class="award-lock" aria-hidden="true"><span class="pf-ic i-lock"></span></span>';
     return `<div class="award ${unlocked?"is-unlocked":"is-locked"}"${automatic}>
-      <span class="award-image-wrap"><img class="award-image" src="${h(src)}" width="96" height="96" alt="" loading="lazy">
+      <span class="award-image-wrap"><img class="award-image" src="${h(src)}" width="96" height="96" alt="" loading="lazy" decoding="async">
         ${lock}</span>
       <span class="award-title">${h(award.title)}</span><span class="award-status"${award.automatic?' data-auto-award-status':''}>${unlocked?"Conquistado":"Não obtido"}</span>
     </div>`;

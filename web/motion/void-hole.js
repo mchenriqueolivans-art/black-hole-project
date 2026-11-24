@@ -361,9 +361,10 @@ function mountGL(container){
   let running=false,raf=0,last=0,clock=0,fade=0,frames=0,acc=0,dead=false;
   let boost=0,boostTarget=0,dive=null;
 
+  let lastW=0,lastH=0;   // último tamanho interno aplicado (evita recriar à toa)
   function size(){
-    canvas.width=Math.max(2,Math.round(W*scale));
-    canvas.height=Math.max(2,Math.round(H*scale));
+    canvas.width=lastW=Math.max(2,Math.round(W*scale));
+    canvas.height=lastH=Math.max(2,Math.round(H*scale));
     if(post){drop(post.scene);drop(post.a);drop(post.b);post=null;}
     if(bright&&blur&&comp){
       const w=canvas.width,h=canvas.height;
@@ -378,6 +379,8 @@ function mountGL(container){
     W=Math.max(1,rect.width);H=Math.max(1,rect.height);
     spot=place(container,rect,true);
     if(W<760)scale=Math.min(scale,1);
+    const rw=Math.max(2,Math.round(W*scale)),rh=Math.max(2,Math.round(H*scale));
+    if(rw===lastW&&rh===lastH&&canvas.width>2)return;   // mesmo tamanho: mantém texturas
     size();
   }
 
@@ -477,14 +480,20 @@ function mountGL(container){
     mount2D(container);
   }
 
+  // Durante a abertura (coberta por .bh-intro, opaca) desenha um quadro só para
+  // aquecer os shaders e depois espera sem gastar GPU; ao sair, mede do zero.
+  let warmed=false,wasHolding=false;
   function loop(now){
     raf=0;
     if(!running)return;
+    if(introHolding()&&!dive&&warmed){wasHolding=true;last=now;raf=requestAnimationFrame(loop);return;}
+    if(wasHolding){wasHolding=false;frames=0;acc=0;last=now;}
     const raw=last?(now-last)/1000:0,dt=Math.min(.1,raw);
     last=now;
     if(!introHolding())fade=Math.min(1,fade+dt/1.6);
     draw(dt);
-    if(!dive)measure(raw);
+    if(!warmed){warmed=true;last=0;}
+    else if(!dive)measure(raw);
     if(running)raf=requestAnimationFrame(loop);
   }
   function start(){
@@ -599,7 +608,7 @@ function mount2D(container){
   const pointer={x:0,y:0,tx:0,ty:0};
   let W=1,H=1,dpr=1,R=1,cx=0,cy=0;
   let disk=[],halo=[],stars=[];
-  let running=false,raf=0,last=0,clock=0,fade=0;
+  let running=false,raf=0,last=0,clock=0,fade=0,lastW=0,lastH=0;
 
   function seed(){
     const area=W*H;
@@ -632,8 +641,11 @@ function mount2D(container){
     const rect=container.getBoundingClientRect();
     W=Math.max(1,rect.width);H=Math.max(1,rect.height);
     dpr=Math.min(window.devicePixelRatio||1,1.75);
-    canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+    const rw=Math.round(W*dpr),rh=Math.round(H*dpr);
     ({cx,cy,R}=place(container,rect));
+    if(rw===lastW&&rh===lastH)return;   // mesmo tamanho: mantém canvas e partículas
+    lastW=rw;lastH=rh;
+    canvas.width=rw;canvas.height=rh;
     seed();
   }
 
