@@ -171,6 +171,16 @@ const MIGRATIONS=Object.freeze([
     // (só dono do servidor / ADMIN_DISCORD_IDS); aqui caem os acessos de painel já abertos.
     // A organização entra de novo por /admin/login; ninguém perde a conta nem o login comum.
     up:db=>db.exec("UPDATE account_sessions SET is_admin=0,admin_expires_at=0 WHERE is_admin=1")
+  },
+  {
+    version:12,
+    name:"guildas_modo_de_entrada",
+    // 2026-11-23: o líder escolhe como novos jogadores entram:
+    //   'request' (padrão, igual a antes): "Desejo entrar" e o líder aceita ou recusa;
+    //   'invite': só com convite, sem botão de pedido;
+    //   'open': pública, qualquer pessoa logada entra na hora.
+    // O padrão é 'request' para nenhuma guilda existente mudar de comportamento.
+    up:db=>db.exec("ALTER TABLE esports_guilds ADD COLUMN join_mode TEXT NOT NULL DEFAULT 'request' CHECK(join_mode IN ('invite','request','open'))")
   }
 ]);
 

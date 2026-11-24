@@ -533,6 +533,39 @@ function joinByInviteRecord(userId,code){
   });
 }
 function joinGuild(userId,code){return joinByInvite(userId,code);}
+// ---- Modo de entrada (escolhido pelo líder) ----
+// 'request' = pedir para entrar (padrão) · 'invite' = só com convite · 'open' = pública.
+const JOIN_MODES=Object.freeze(["request","invite","open"]);
+function joinMode(g){return g&&JOIN_MODES.includes(g.join_mode)?g.join_mode:"request";}
+function setJoinMode(guildId,ownerId,mode){
+  const g=requireGuildOwner(guildId,ownerId);
+  const value=String(mode||"").trim();
+  if(!JOIN_MODES.includes(value))throw new Error("Modo de entrada inválido. Escolha: somente convite, pedir para entrar ou pública.");
+  store.run("UPDATE esports_guilds SET join_mode=? WHERE id=?",value,g.id);
+  store.audit("esports.guild.join_mode",g.id,ownerId,value);
+  return guild(g.id);
+}
+/** Guilda pública: qualquer pessoa logada entra na hora, sem pedido nem convite. */
+function joinOpen(userId,guildId){
+  userId=String(userId||"");
+  if(!account(userId))throw new Error("Entre com Discord antes.");
+  const joined=store.tx(()=>{
+    const g=guild(Number(guildId));
+    if(!g)throw new Error("Guilda inexistente.");
+    if(joinMode(g)!=="open")throw new Error("Esta guilda não é pública. Use um convite ou peça para entrar.");
+    if(member(g.id,userId))return {guild:g,already:true};
+    if(inGuildOfGame(userId,g.game_id))throw new Error(ONE_GUILD_MESSAGE);
+    const limit=guildMemberLimit(g.game_id);
+    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error("Esta guilda está com todas as vagas preenchidas.");
+    store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,userId);
+    // Quem entrou não deixa pedido esquecido na fila do líder.
+    store.run("UPDATE esports_guild_join_requests SET status='cancelled',decided_at=CURRENT_TIMESTAMP WHERE guild_id=? AND discord_id=? AND status='pending'",g.id,userId);
+    store.audit("esports.guild.joined",g.id,userId,"guilda pública");
+    return {guild:g,already:false};
+  });
+  if(!joined.already)clearLookingForGuild(userId);
+  return joined;
+}
 // ---- Pedidos de entrada ("Desejo entrar") ----
 const JOIN_REQUEST_LIMIT=3;          // pedidos pendentes por conta, somando todas as guildas
 const JOIN_REQUEST_COOLDOWN_HOURS=24; // espera para pedir de novo à guilda que recusou
@@ -547,6 +580,9 @@ function requestJoin(userId,guildId,values={}){
     const g=guild(Number(guildId));
     if(!g)throw new Error("Guilda inexistente.");
     if(member(g.id,userId))throw new Error("Você já faz parte desta guilda.");
+    const mode=joinMode(g);
+    if(mode==="invite")throw new Error("Esta guilda aceita novos membros somente por convite.");
+    if(mode==="open")throw new Error("Esta guilda é pública: use o botão “Entrar na guilda”.");
     if(inGuildOfGame(userId,g.game_id))throw new Error(ONE_GUILD_MESSAGE);
     const limit=guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error("Esta guilda está com todas as vagas preenchidas.");
@@ -929,6 +965,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

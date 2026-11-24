@@ -34,7 +34,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
     "/guildas/transferir","/guildas/excluir","/guildas/convite","/guildas/convite/criar",
     "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/sair","/guildas/remover",
-    "/guildas/pedido","/guildas/pedido/decidir","/guildas/pedido/cancelar"]);
+    "/guildas/pedido","/guildas/pedido/decidir","/guildas/pedido/cancelar","/guildas/entrada","/guildas/entrar-aberta"]);
   const wantsJson=req=>String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
   const guildJson=(res,status,data)=>send(res,status,JSON.stringify(data),"application/json; charset=utf-8");
   const guildError=(req,res,status,message)=>wantsJson(req)?guildJson(res,status,{ok:false,error:message}):errorPage(res,status,message);
@@ -480,6 +480,16 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const invitation=community.rotateInvite(guildId,session.userId);
         if(wantsJson(req)){guildJson(res,200,{ok:true,code:invitation,link:"/guildas?c="+encodeURIComponent(invitation)});return true;}
         send(res,200,newGuilds.guildPage(community.guild(guildId),session,{invite:invitation}),htmlType);return true;
+      }
+      // Modo de entrada (só o líder): somente convite, pedir para entrar ou pública.
+      if(path==="/guildas/entrada") {
+        community.setJoinMode(guildId,session.userId,form.get("join_mode"));
+        guildDone(req,res,"/guilda/"+guildId);return true;
+      }
+      // Guilda pública: entra na hora, sem pedido nem convite.
+      if(path==="/guildas/entrar-aberta") {
+        community.joinOpen(session.userId,guildId);
+        guildDone(req,res,"/guilda/"+guildId);return true;
       }
       // Pedidos de entrada: o visitante pede, o líder decide, quem pediu pode cancelar.
       if(path==="/guildas/pedido") {

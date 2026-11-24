@@ -61,13 +61,13 @@
     if(toaster){toast(toaster.getAttribute("data-bh-toast"),{tone:toaster.getAttribute("data-tone")});return;}
     // Clique no fundo escuro fecha o modal (o alvo é o próprio <dialog>).
     if(target instanceof HTMLDialogElement&&target.classList.contains("bh-modal"))target.close();
-    document.querySelectorAll("details.bh-menu[open]").forEach(function(menu){
+    document.querySelectorAll("details.bh-menu[open],details.bh-account[open]").forEach(function(menu){
       if(!menu.contains(target))menu.open=false;
     });
   });
   document.addEventListener("keydown",function(event){
     if(event.key!=="Escape")return;
-    document.querySelectorAll("details.bh-menu[open]").forEach(function(menu){
+    document.querySelectorAll("details.bh-menu[open],details.bh-account[open]").forEach(function(menu){
       menu.open=false;
       var summary=menu.querySelector("summary");
       if(summary)summary.focus();
