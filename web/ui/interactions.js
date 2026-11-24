@@ -12,6 +12,8 @@
  *       os [data-game-search-item] cujo data-game-search-name não combina com o texto
  *       (sem diferenciar acento/maiúscula) e mostra [data-game-search-empty] se nada sobrar.
  *   <ul data-scroll-selected>                   lista que rola para o lado abre no item atual
+ *   <button data-carousel-prev="#id">           setas de carrossel: andam uma "página" (o que
+ *   <button data-carousel-next="#id">           cabe na tela) e se apagam no começo e no fim
  */
 (function(){
   "use strict";
@@ -165,6 +167,37 @@
   },true);
   document.querySelectorAll("input[data-game-search]").forEach(function(el){if(el.value)runGameSearch(el);});
   // Lista que rola para o lado (celular): já abre mostrando o item escolhido, sem mexer na página.
+  // Carrossel: as setas andam uma "página" por vez e ficam apagadas nas pontas.
+  function carouselOf(btn){return document.querySelector(btn.getAttribute("data-carousel-prev")||btn.getAttribute("data-carousel-next"));}
+  function updateArrows(track){
+    if(!track||!track.id)return;
+    var max=track.scrollWidth-track.clientWidth-2;
+    document.querySelectorAll('[data-carousel-prev="#'+track.id+'"],[data-carousel-next="#'+track.id+'"]').forEach(function(btn){
+      var prev=btn.hasAttribute("data-carousel-prev");
+      btn.disabled=max<=0||(prev?track.scrollLeft<=2:track.scrollLeft>=max);
+    });
+  }
+  document.addEventListener("click",function(event){
+    var btn=event.target instanceof Element&&event.target.closest("[data-carousel-prev],[data-carousel-next]");
+    if(!btn)return;
+    var track=carouselOf(btn);if(!track)return;
+    var dir=btn.hasAttribute("data-carousel-prev")?-1:1;
+    track.scrollBy({left:dir*track.clientWidth*.92,behavior:"smooth"});
+  });
+  document.querySelectorAll("[data-carousel]").forEach(function(track){
+    track.addEventListener("scroll",function(){updateArrows(track);},{passive:true});
+    window.addEventListener("resize",function(){updateArrows(track);});
+    track.addEventListener("input",function(){updateArrows(track);});
+    setTimeout(function(){updateArrows(track);},0);
+  });
+  // A busca esconde cards e muda o tamanho da faixa: volta ao começo e reavalia as setas.
+  document.addEventListener("input",function(event){
+    var el=event.target;
+    if(!(el instanceof HTMLInputElement)||!el.hasAttribute("data-game-search"))return;
+    var scope=document.querySelector(el.getAttribute("data-game-search"));
+    var track=scope&&scope.querySelector("[data-carousel]");
+    if(track){track.scrollLeft=0;updateArrows(track);}
+  });
   document.querySelectorAll("[data-scroll-selected]").forEach(function(box){
     var on=box.querySelector("[aria-current]");
     if(!on||box.scrollWidth<=box.clientWidth)return;

@@ -25,12 +25,15 @@ test("ranking: seletor com Geral, capa de cada jogo, busca e o jogo escolhido ma
   assert.match(html,/data-game-search="#ranking-jogos"/,"barra de busca ligada ao seletor");
   assert.match(html,/data-game-search-empty/,"aviso quando a busca não acha nada");
   assert.doesNotMatch(html,/bh-rk-game--all|>Geral</,"o card Geral foi removido do seletor");
-  assert.match(html,/class="bh-rk-game is-on" href="\/ranking\?tipo=jogadores&amp;jogo=valorant#ranking-jogos" aria-current="page"/);
+  assert.match(html,/class="bh-game bh-game--art bh-rk-card is-on" href="\/ranking\?tipo=jogadores&amp;jogo=valorant#ranking-jogos" aria-current="page"/);
+  assert.match(html,/id="ranking-carrossel"[^>]*data-carousel/,"carrossel com setas");
+  assert.match(html,/data-carousel-prev="#ranking-carrossel"/);assert.match(html,/data-carousel-next="#ranking-carrossel"/);
+  assert.equal((html.match(/class="bh-rk-selected"/g)||[]).length,1,"só o jogo escolhido tem o selo");
   assert.match(html,/Mostrando <b>VALORANT<\/b>/);
   for(const g of GAMES)assert.match(html,new RegExp(`data-game-search-name="[^"]*${g.tag}`),"cada jogo pode ser achado pela sigla: "+g.tag);
   assert.doesNotMatch(html,/bh-rk-filters/,"a fileira antiga de botões saiu");
   // A troca Jogadores/Guildas mantém o jogo escolhido; jogo inválido cai no Geral.
-  assert.match(rankingPage("valorant","guildas"),/class="bh-rk-game is-on" href="\/ranking\?tipo=guildas&amp;jogo=valorant#ranking-jogos"/);
+  assert.match(rankingPage("valorant","guildas"),/class="bh-game bh-game--art bh-rk-card is-on" href="\/ranking\?tipo=guildas&amp;jogo=valorant#ranking-jogos"/);
   assert.match(rankingPage("<x>","jogadores"),/Mostrando <b>Geral<\/b>/);
 });
 

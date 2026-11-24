@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Ranking: escolher o jogo num carrossel com os cards da aba Jogos (Claude) (24/11/2026)
+
+- O seletor de jogo do `/ranking` deixa as miniaturas e passa a usar **os mesmos cards grandes da aba Jogos** (capa inteira, sigla, nome e chamada), **3 por vez**, num carrossel com **setas** (andam uma página; apagadas nas pontas) e a mesma busca por nome ou sigla.
+- O jogo escolhido ganha borda roxa e o selo **"✓ Selecionado"**; ao abrir a página o carrossel já mostra o escolhido. Os outros cards ficam levemente apagados até passar o mouse.
+- No celular: busca em largura total, sem setas, cards deslizando com o dedo (um e pouco por vez).
+- Setas genéricas em `web/ui/interactions.js` (`data-carousel`, `data-carousel-prev`, `data-carousel-next`).
+
 ### Menu com aba atual destacada · "Sair" no menu do perfil · Modo de entrada da guilda (Claude) (23/11/2026)
 
 - **Aba atual:** a aba da página aberta fica de outra cor (pílula roxa, texto claro em negrito) com um traço de luz embaixo. Página de jogo, guilda e campeonato acendem **Jogos**; resgatar código acende **Loja**; "Meu perfil" acende em `/minha-conta` e no próprio perfil público. O caminho da página entra no `requestContext` (`src/http.js`).

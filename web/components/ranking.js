@@ -18,26 +18,29 @@ const {assetUrl}=require("../../src/static-assets");
 const num=value=>Number(value||0).toLocaleString("pt-BR");
 
 /*
- * Seletor de jogo: cartões com a capa de cada jogo + busca por nome ou sigla. Com
- * muitos jogos, digitar é mais rápido que procurar numa fileira de botões. "Geral"
- * fica sempre em primeiro e não some na busca. Tudo é link (funciona sem JS); no
- * celular os cartões deslizam para o lado e o escolhido já aparece centralizado.
+ * Seletor de jogo em CARROSSEL: os mesmos cards grandes da aba Jogos (capa inteira,
+ * nome e chamada), 3 por vez, com setas para os lados e busca por nome ou sigla.
+ * O jogo escolhido ganha borda roxa e o selo "✓ Selecionado"; ao abrir a página o
+ * carrossel já mostra o escolhido. Tudo é link (funciona sem JS). No celular os
+ * cards deslizam com o dedo, um e pouco por vez.
  */
 function gamePicker(kind,game){
   const link=id=>"/ranking?tipo="+kind+(id?"&jogo="+encodeURIComponent(id):"")+"#ranking-jogos";
-  const check='<span class="bh-rk-check" aria-hidden="true">✓</span>';
-  const tile=g=>{
-    const on=game===g.id,art=c.GAME_ART[g.id],t=art&&(art.thumb||art);
-    return `<li${c.gameSearchAttrs(g)}><a class="bh-rk-game${on?" is-on":""}" href="${h(link(g.id))}"${on?' aria-current="page"':""} data-game="${h(g.id)}">
-      <span class="bh-rk-game-art">${art?`<img src="${h(assetUrl(t.src))}" alt="" width="${t.w}" height="${t.h}" loading="lazy" decoding="async">`:`<span aria-hidden="true">${h(g.tag)}</span>`}</span>
-      <span class="bh-rk-game-name">${h(g.name)}</span><span class="bh-rk-game-tag">${h(g.tag)}</span>${on?check:""}</a></li>`;
+  const card=g=>{
+    const on=game===g.id,art=c.GAME_ART[g.id];
+    return `<li${c.gameSearchAttrs(g)}><a class="bh-game${art?" bh-game--art":""} bh-rk-card${on?" is-on":""}" href="${h(link(g.id))}"${on?' aria-current="page"':""} data-tag="${h(g.tag)}" data-game="${h(g.id)}">
+      ${art?`<img class="bh-game-art" src="${h(assetUrl(art.src))}" alt="" width="${art.w}" height="${art.h}" loading="lazy" decoding="async">`:""}
+      ${on?'<span class="bh-rk-selected"><span aria-hidden="true">✓</span> Selecionado</span>':""}
+      <span class="bh-rk-card-tag">${h(g.tag)}</span><h3>${h(g.name)}</h3><p class="bh-muted">${h(g.intro)}</p></a></li>`;
   };
+  const arrow=(dir,label,d)=>`<button type="button" class="bh-rk-arrow" data-carousel-${dir}="#ranking-carrossel" aria-label="${label}" aria-controls="ranking-carrossel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg></button>`;
   // "Geral" (todos os jogos) foi removido do seletor a pedido do dono (2026-11-23): mostra só
   // os jogos. A visão geral ainda é o padrão ao abrir /ranking (nenhum jogo escolhido).
   return `<section class="bh-rk-picker" id="ranking-jogos" aria-labelledby="ranking-jogo-titulo">
     <div class="bh-rk-picker-head"><h2 id="ranking-jogo-titulo">Escolha o jogo</h2>
-      ${c.gameSearch({scope:"#ranking-jogos",id:"busca-jogo-ranking",label:"Buscar jogo no ranking",placeholder:"Buscar jogo…",total:GAMES.length})}</div>
-    <ul class="bh-rk-games" role="list" data-scroll-selected>${GAMES.map(tile).join("")}</ul>
+      <div class="bh-rk-picker-tools">${c.gameSearch({scope:"#ranking-jogos",id:"busca-jogo-ranking",label:"Buscar jogo no ranking",placeholder:"Buscar jogo…",total:GAMES.length})}
+        <div class="bh-rk-arrows">${arrow("prev","Jogos anteriores","M15 5l-7 7 7 7")}${arrow("next","Próximos jogos","M9 5l7 7-7 7")}</div></div></div>
+    <ul class="bh-rk-carousel" id="ranking-carrossel" role="list" data-carousel data-scroll-selected>${GAMES.map(card).join("")}</ul>
     ${c.gameSearchEmpty()}</section>`;
 }
 
