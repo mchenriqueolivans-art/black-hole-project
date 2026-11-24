@@ -2,6 +2,14 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Ranking com roda de jogos (3 à vista) · Editar perfil no perfil público (Claude) (24/11/2026)
+
+- **Ranking:** título, troca Jogadores/Guildas e busca ficam à esquerda; à direita, **uma roda em 3D com as cartas da aba Jogos, 3 à vista** (a da frente e uma de cada lado, inclinadas). Setas, teclado e arrastar giram a roda e os outros jogos vão aparecendo; clicar numa carta do lado traz ela para a frente; clicar na da frente abre o ranking do jogo. A busca filtra a roda. Contador ("02 / 07") e nome do jogo embaixo, na cor do jogo. Sem JavaScript vira uma faixa que rola para o lado (`web/ui/ranking-ring.js`).
+- O topo ficou mais baixo: numa tela de 1920×1080 o pódio e a primeira linha do ranking já aparecem sem rolar.
+- Mais bonito: luz e "chão" da roda na cor do jogo da frente, pódio com ouro, prata e bronze e coroa no 1º, e as 3 primeiras posições da lista nas mesmas cores.
+- **Perfil público:** quando o próprio dono abre (pelo olhinho "Ver como público"), aparece o botão **"Editar perfil"**, que volta para Meu perfil. Visitantes não veem.
+- **Minhas guildas:** saiu o link "Ver todas as guildas" (fica só quando a pessoa ainda não tem guilda).
+
 ### Ranking compacto com as cartas da aba Jogos · Menu do perfil enxuto · Minhas guildas (Claude) (24/11/2026)
 
 - **Ranking:** o seletor de jogo ocupa bem menos espaço. Usa **as mesmas cartas da aba Jogos** (arte, tipo, sigla, nome, frase e "Ver ranking →") em tamanho compacto, **5 por vez** no computador, com setas e busca. O escolhido ganha a borda **na cor do jogo** e o selo "✓ Selecionado". No celular, 2 por vez, só com sigla e nome.

@@ -14,6 +14,7 @@ const profiles=require("../../src/profiles");
 const {html:h}=require("../../src/security");
 const {competitiveBlock}=require("./player-competitive");
 const identity=require("./identity");
+const requestContext=require("../../src/request-context");
 
 const sectionHead=(title,n)=>`<div class="bh-pg-section-head"><h2>${h(title)}</h2>${n!=null?`<span class="bh-pg-count">${String(n).padStart(2,"0")}</span>`:""}</div>`;
 function empty(title,text,link){
@@ -57,6 +58,10 @@ function playerProfile(discordId,{preview=false}={}){
     : empty("Sem partidas homologadas","Apenas quedas oficialmente homologadas aparecem no histórico público.");
 
   const guild=guilds[0]||null;
+  // O dono vendo o próprio perfil público (pelo olhinho "Ver como público") ganha o botão
+  // "Editar perfil", que volta para Meu perfil (dono, 2026-11-24). Visitantes não veem.
+  const own=!preview&&requestContext.current()?.session?.userId===account.discord_id;
+  const edit=own?`<a class="bh-id-public bh-id-edit" href="/minha-conta"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg><span>Editar perfil</span></a>`:"";
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização do perfil — ainda não publicada</div>':""}
   <div class="bh-dash bh-dash--public">
     <div class="bh-dash-scene" aria-hidden="true"></div>
@@ -64,6 +69,7 @@ function playerProfile(discordId,{preview=false}={}){
       <div class="bh-wrap bh-dash-hero-inner">
         <div class="bh-dash-card">
           ${identity.identityCard({account,avatar,guild})}
+          ${edit}
           ${account.bio?`<p class="bh-dash-bio">${h(account.bio)}</p>`:""}
         </div>
       </div>

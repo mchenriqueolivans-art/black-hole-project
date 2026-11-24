@@ -459,5 +459,7 @@ button.bh-hist-row{appearance:none;width:100%;border:0;background:none;color:inh
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:border-color var(--bh-base),color var(--bh-base),box-shadow var(--bh-base)}
 .bh-id-public:hover{color:#fff;border-color:#edf5ff;box-shadow:0 0 16px rgba(176,208,255,.25)}
 .bh-id-public:focus-visible{outline:2px solid #e3efff;outline-offset:3px}
+.bh-dash-card a.bh-id-edit{color:#12062b;border-color:transparent;background:linear-gradient(180deg,#e9e4ff,#a78bfa);box-shadow:0 0 22px -6px rgba(167,139,250,.9)}
+.bh-dash-card a.bh-id-edit:hover{color:#12062b;border-color:#fff;box-shadow:0 0 26px -4px rgba(196,166,255,1)}
 @media (max-width:760px){.bh-id-public{position:static;display:flex;width:max-content;margin:var(--bh-space-3) auto 0}}
 

@@ -142,7 +142,7 @@ function myGuildsPage(session){
   <header class="bh-myg-head"><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1>
    <p>${mine.length?"Escolha o jogo para abrir a sua guilda nele.":"Você ainda não está em nenhuma guilda."}</p></header>
   ${mine.length?`<ul class="bh-myg-grid" role="list">${cards}</ul>`:""}
-  <p class="bh-myg-more"><a href="/guildas">${mine.length?"Ver todas as guildas":"Encontrar ou criar uma guilda"} →</a></p>
+  ${mine.length?"":`<p class="bh-myg-more"><a href="/guildas">Encontrar ou criar uma guilda →</a></p>`}
  </div></div>`;
  return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS, uma por jogo.",body,styles:["guildas.css"]});
 }

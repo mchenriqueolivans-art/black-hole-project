@@ -53,3 +53,17 @@ test("Meu perfil tem o olhinho Ver como público apontando para o perfil públic
   assert.match(html,new RegExp(`<a class="bh-id-public" href="/perfil/${id}"`));
   assert.match(html,/Ver como público/);
 });
+
+test("perfil público: o dono vê Editar perfil; visitante não",()=>{
+  const {playerProfile}=require("../web/components/profile");
+  const id=user("Iva"),other=user("Bea");
+  assert.match(at("/perfil/"+id,session(id),()=>playerProfile(id)),/<a class="bh-id-public bh-id-edit" href="\/minha-conta">/);
+  assert.doesNotMatch(at("/perfil/"+id,session(other),()=>playerProfile(id)),/bh-id-edit/);
+  assert.doesNotMatch(at("/perfil/"+id,null,()=>playerProfile(id)),/bh-id-edit/);
+});
+
+test("Minhas guildas sem o link Ver todas as guildas",()=>{
+  const id=user("Gil");
+  community.createGuild(id,"Órbita","ORB","","valorant");
+  assert.doesNotMatch(at("/minhas-guildas",session(id),()=>myGuildsPage(session(id))),/Ver todas as guildas/);
+});

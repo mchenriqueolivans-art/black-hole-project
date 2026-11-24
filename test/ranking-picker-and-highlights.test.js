@@ -27,8 +27,10 @@ test("ranking: seletor com Geral, capa de cada jogo, busca e o jogo escolhido ma
   assert.doesNotMatch(html,/bh-rk-game--all|>Geral</,"o card Geral foi removido do seletor");
   assert.match(html,/class="bh-gc bh-gc--sm is-on" href="\/ranking\?tipo=jogadores&amp;jogo=valorant#ranking-jogos" data-game="valorant" aria-current="page"/,"mesma carta da aba Jogos, compacta");
   assert.equal((html.match(/class="bh-gc bh-gc--sm/g)||[]).length,GAMES.length,"uma carta por jogo");
-  assert.match(html,/id="ranking-carrossel"[^>]*data-carousel/,"carrossel com setas");
-  assert.match(html,/data-carousel-prev="#ranking-carrossel"/);assert.match(html,/data-carousel-next="#ranking-carrossel"/);
+  assert.match(html,/class="bh-rk-stage" data-rk-ring/,"roda de jogos com setas");
+  assert.match(html,/data-rk-prev/);assert.match(html,/data-rk-next/);
+  assert.match(html,/class="bh-rk-slot is-front"[^>]*data-name="VALORANT"/,"o jogo escolhido abre na frente da roda");
+  assert.match(html,/ui\/ranking-ring\.js/);
   assert.equal((html.match(/class="bh-gc-on"/g)||[]).length,1,"só o jogo escolhido tem o selo");
   assert.match(html,/Mostrando <b>VALORANT<\/b>/);
   for(const g of GAMES)assert.match(html,new RegExp(`data-game-search-name="[^"]*${g.tag}`),"cada jogo pode ser achado pela sigla: "+g.tag);

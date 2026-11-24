@@ -64,6 +64,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/parallax.js":JS,
   "ui/home-scroll.js":JS,
   "ui/games-ring.js":JS,
+  "ui/ranking-ring.js":JS,
   "login-gateway.css":CSS,
   "images/void-observatory.png":"image/png",
   "images/loja-singularidade.webp":"image/webp",
