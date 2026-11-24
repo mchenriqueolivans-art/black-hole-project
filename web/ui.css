@@ -65,11 +65,12 @@ body.bh{
   background:none;border:0;cursor:pointer;text-decoration:none;padding:.5rem .7rem;border-radius:var(--bh-radius-sm);
   transition:color var(--bh-fast) linear}
 .bh-nav a:hover,.bh-nav button:hover{color:var(--bh-white)}
-/* Aba atual: outra cor (pílula roxa, texto claro e em negrito) e um traço de luz embaixo,
-   para saber de relance em qual aba você está. */
+/* Aba atual: letras em roxo, em negrito, com um brilho leve e um traço de luz embaixo,
+   sem caixa em volta (dono, 2026-11-24). */
 .bh-header .bh-nav>a,.bh-account>summary{position:relative}
-.bh-nav a[aria-current="page"],.bh-account>summary[aria-current="page"]{color:#f1ebff;font-weight:700;
-  background:linear-gradient(180deg,rgba(167,139,250,.26),rgba(124,58,237,.2));box-shadow:inset 0 0 0 1px rgba(196,166,255,.45)}
+.bh-nav a[aria-current="page"],.bh-account>summary[aria-current="page"]{color:#b79bff;font-weight:700;text-shadow:0 0 14px rgba(167,139,250,.55)}
+.bh-nav a[aria-current="page"]:hover{color:#cdb8ff}
+.bh-account>summary[aria-current="page"]{border-color:rgba(167,139,250,.55)}
 .bh-header .bh-nav>a[aria-current="page"]::after{content:"";position:absolute;left:.75rem;right:.75rem;bottom:-.6rem;height:2px;border-radius:2px;background:#a78bfa;box-shadow:0 0 12px rgba(167,139,250,.9)}
 /* Menu do perfil: "Sair da conta" fica aqui dentro, no fim, separado e discreto. */
 .bh-account{position:relative;margin-left:.35rem}

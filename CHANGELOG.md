@@ -2,12 +2,17 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Aba Jogos com a rolagem de antes (sem os pulinhos) · Aba atual em letras roxas (Claude) (24/11/2026)
+
+- **Aba Jogos:** volta a rolagem suave de antes (a vitrine gira enquanto a página rola). A vitrine agora começa no topo da página e a rolagem acaba exatamente no último jogo (o rodapé some nesse modo), então não há mais a "subidinha" antes do primeiro jogo nem a "descida" depois do último.
+- **Menu:** a aba atual não tem mais a caixa roxa. Fica com as letras em roxo, em negrito e com um brilho leve, mais o traço de luz embaixo.
+
 ### Ranking sem pódio e lembrando o jogo · Minhas guildas em linha · Jogos sem a página escorregar (Claude) (24/11/2026)
 
 - **Ranking:** jogadores ficam como guildas (uma lista só, sem pódio); o top 3 da lista continua em ouro, prata e bronze. As cartas da roda ficam **sem a frase do jogo**. A **busca fica colada em cima da roda**.
 - **O ranking lembra o último jogo escolhido** (cookie `bh_rk_jogo`, 1 ano, HttpOnly): voltar para `/ranking` abre direto nele e só a classificação é atualizada. Cookie com jogo inválido é ignorado.
 - **Minhas guildas:** cada guilda virou uma linha: a carta do jogo ao lado de um painel com logo, TAG, nome, jogo, descrição, cargo, membros, desde quando e o botão "Abrir guilda", tudo na cor do jogo. Com uma guilda só, a página não fica vazia.
-- **Aba Jogos:** a rodinha do mouse (ou arrastar, ou as setas do teclado) gira a vitrine **sem mexer a página**. Acabaram a "subidinha" antes do primeiro jogo e a "descida" depois do último. O palco ocupa a tela abaixo do cabeçalho. Nesse modo (telas largas), o rodapé não aparece.
+- **Aba Jogos:** (substituído na entrada seguinte) testamos girar a vitrine sem rolar a página; o dono preferiu a rolagem de antes.
 
 ### Ranking com roda de jogos (3 à vista) · Editar perfil no perfil público (Claude) (24/11/2026)
 
