@@ -217,6 +217,27 @@ const MIGRATIONS=Object.freeze([
     // homologadas continuam no banco; é só o estado que muda, dá para reverter depois.
     // Roda uma única vez; campeonatos criados depois disto não são afetados.
     up:db=>db.exec("UPDATE tournaments SET status='cancelled' WHERE status<>'cancelled'")
+  },
+  {
+    version:15,
+    name:"conquista_destaque_temporada_para_dono",
+    // 2026-11-23: concede a conquista "Destaque da temporada" à conta indicada pelo dono.
+    // A conquista acende quando o título está em profile_json.titles (mesmo efeito de
+    // adminSetTitles). Preserva idade, redes e os demais títulos; não duplica se já existir.
+    up:db=>{
+      const id="588459976717238292";
+      const row=db.prepare("SELECT profile_json FROM user_accounts WHERE discord_id=?").get(id);
+      if(!row) return; // conta ainda não existe: nada a fazer, a migração fica registrada mesmo assim.
+      let profile;
+      try{ profile=JSON.parse(row.profile_json||"{}"); }catch{ profile={}; }
+      if(!profile||typeof profile!=="object"||Array.isArray(profile)) profile={};
+      const titles=Array.isArray(profile.titles)?profile.titles.filter(t=>t&&typeof t==="object"):[];
+      const norm=s=>String(s||"").normalize("NFKC").trim().toLocaleLowerCase("pt-BR");
+      if(!titles.some(t=>norm(t.title)===norm("Destaque da temporada")))
+        titles.push({title:"Destaque da temporada"});
+      profile.titles=titles;
+      db.prepare("UPDATE user_accounts SET profile_json=? WHERE discord_id=?").run(JSON.stringify(profile),id);
+    }
   }
 ]);
 
