@@ -13,7 +13,7 @@
   var n=slides.length;
   if(n<2)return;
 
-  var INTERVAL=8000;
+  var INTERVAL=3000; // troca a cada 3s (pedido do dono, 2026-11-23)
   var at=0,timer=0,paused=false;
 
   function show(i){
