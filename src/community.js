@@ -446,6 +446,12 @@ function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl
   const id=store.tx(()=>{
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",owner).n>=10)
       throw new Error("Limite de 10 guildas por conta.");
+    // Nome e TAG são únicos POR JOGO (2026-11-23): o mesmo nome/TAG pode existir em jogos
+    // diferentes, mas não duas vezes no mesmo jogo. Mensagem clara em vez do erro do banco.
+    if(store.row("SELECT 1 FROM esports_guilds WHERE game_id=? AND name=? COLLATE NOCASE",chosenGame,name))
+      throw new Error("Já existe uma guilda com esse nome neste jogo. Escolha outro nome.");
+    if(store.row("SELECT 1 FROM esports_guilds WHERE game_id=? AND tag=? COLLATE NOCASE",chosenGame,tag))
+      throw new Error("Já existe uma guilda com essa TAG neste jogo. Escolha outra TAG.");
     const inserted=store.run("INSERT INTO esports_guilds(owner_discord_id,name,tag,description,invite_hash,game_id,logo_url) VALUES(?,?,?,?,?,?,?)",
       owner,name,tag,description,hash(invite),chosenGame,logo);
     const id=Number(inserted.lastInsertRowid);
@@ -690,9 +696,10 @@ function editGuild(guildId,ownerId,values) {
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name))throw new Error("Nome invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag))throw new Error("TAG invalida: 2 a 6 letras/numeros.");
   if(description.length>300)throw new Error("Descricao muito longa.");
-  if(store.row(`SELECT 1 FROM esports_guilds WHERE id<>? AND
-     (name=? COLLATE NOCASE OR tag=? COLLATE NOCASE)`,g.id,name,tag))
-    throw new Error("Nome ou TAG ja esta em uso por outra guilda.");
+  // Nome/TAG únicos POR JOGO (2026-11-23): conflito só com outra guilda do mesmo jogo.
+  if(store.row(`SELECT 1 FROM esports_guilds WHERE id<>? AND game_id=? AND
+     (name=? COLLATE NOCASE OR tag=? COLLATE NOCASE)`,g.id,gameId,name,tag))
+    throw new Error("Já existe outra guilda deste jogo com esse nome ou TAG.");
   if(gameId!==g.game_id &&
      store.row("SELECT 1 FROM registrations WHERE esports_guild_id=? LIMIT 1",g.id))
     throw new Error("Uma guilda com inscrições vinculadas não pode mudar de jogo.");

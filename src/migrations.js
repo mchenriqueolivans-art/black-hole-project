@@ -181,6 +181,32 @@ const MIGRATIONS=Object.freeze([
     //   'open': pública, qualquer pessoa logada entra na hora.
     // O padrão é 'request' para nenhuma guilda existente mudar de comportamento.
     up:db=>db.exec("ALTER TABLE esports_guilds ADD COLUMN join_mode TEXT NOT NULL DEFAULT 'request' CHECK(join_mode IN ('invite','request','open'))")
+  },
+  {
+    version:13,
+    name:"guilda_nome_tag_unico_por_jogo",
+    // 2026-11-23: nome e TAG eram únicos no site inteiro, o que impedia a mesma organização
+    // (ex.: "BLACK HOLE" / "AC") de ter guilda em jogos diferentes. Passam a ser únicos POR JOGO.
+    // Como a unicidade era de coluna (índice automático que não dá para apagar), recria a tabela.
+    up:db=>db.exec(`CREATE TABLE esports_guilds_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_discord_id TEXT NOT NULL REFERENCES user_accounts(discord_id),
+        name TEXT NOT NULL COLLATE NOCASE,
+        tag TEXT NOT NULL COLLATE NOCASE,
+        description TEXT NOT NULL DEFAULT '',
+        invite_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        game_id TEXT NOT NULL DEFAULT 'legacy',
+        logo_url TEXT NOT NULL DEFAULT '',
+        join_mode TEXT NOT NULL DEFAULT 'request' CHECK(join_mode IN ('invite','request','open'))
+      );
+      INSERT INTO esports_guilds_new (id,owner_discord_id,name,tag,description,invite_hash,created_at,game_id,logo_url,join_mode)
+        SELECT id,owner_discord_id,name,tag,description,invite_hash,created_at,game_id,logo_url,join_mode FROM esports_guilds;
+      DROP TABLE esports_guilds;
+      ALTER TABLE esports_guilds_new RENAME TO esports_guilds;
+      CREATE INDEX esports_guilds_by_game ON esports_guilds(game_id);
+      CREATE UNIQUE INDEX esports_guilds_game_name ON esports_guilds(game_id,name COLLATE NOCASE);
+      CREATE UNIQUE INDEX esports_guilds_game_tag ON esports_guilds(game_id,tag COLLATE NOCASE);`)
   }
 ]);
 
@@ -204,19 +230,30 @@ function runMigrations(db,migrations=MIGRATIONS){
     applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`);
   const done=new Set(db.prepare("SELECT version FROM schema_migrations").all().map(r=>r.version));
+  const pending=migrations.filter(m=>!done.has(m.version));
+  if(!pending.length)return [];
+  // Migrações rodam com as chaves estrangeiras DESLIGADAS: uma reconstrução de tabela
+  // (DROP/RENAME, p.ex. a v13) não pode apagar linhas-filhas em cascata. O estado original
+  // é restaurado no fim. foreign_keys não muda dentro de transação, por isso fica aqui fora.
+  const fkRow=db.prepare("PRAGMA foreign_keys").get();
+  const fkWasOn=Boolean(fkRow&&(fkRow.foreign_keys===1||fkRow.foreign_keys===true));
+  if(fkWasOn)db.exec("PRAGMA foreign_keys=OFF");
   const applied=[];
-  for(const m of migrations){
-    if(done.has(m.version))continue;
-    db.exec("BEGIN IMMEDIATE");
-    try{
-      m.up(db);
-      db.prepare("INSERT INTO schema_migrations(version,name) VALUES(?,?)").run(m.version,m.name);
-      db.exec("COMMIT");
-    }catch(error){
-      db.exec("ROLLBACK");
-      throw new Error(`Migração ${m.version} (${m.name}) falhou e foi revertida: ${error.message}`);
+  try{
+    for(const m of pending){
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        m.up(db);
+        db.prepare("INSERT INTO schema_migrations(version,name) VALUES(?,?)").run(m.version,m.name);
+        db.exec("COMMIT");
+      }catch(error){
+        db.exec("ROLLBACK");
+        throw new Error(`Migração ${m.version} (${m.name}) falhou e foi revertida: ${error.message}`);
+      }
+      applied.push(m.version);
     }
-    applied.push(m.version);
+  }finally{
+    if(fkWasOn)db.exec("PRAGMA foreign_keys=ON");
   }
   return applied;
 }
