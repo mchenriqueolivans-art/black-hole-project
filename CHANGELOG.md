@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Ranking: trocar Jogadores/Guildas não muda mais o tamanho do site (Claude) (24/11/2026)
+
+- A lista de jogadores é longa (aparece a barra de rolagem) e a de guildas é curta (a barra some): a página ficava ~17 px mais larga ou mais estreita e tudo "pulava". Agora o espaço da barra fica sempre reservado (`html{scrollbar-gutter:stable}` em `ui.css`, vale para o site todo) e o ranking tem altura mínima de uma tela, para o rodapé não subir de repente.
+
 ### Aba Jogos com a rolagem de antes (sem os pulinhos) · Aba atual em letras roxas (Claude) (24/11/2026)
 
 - **Aba Jogos:** volta a rolagem suave de antes (a vitrine gira enquanto a página rola). A vitrine agora começa no topo da página e a rolagem acaba exatamente no último jogo (o rodapé some nesse modo), então não há mais a "subidinha" antes do primeiro jogo nem a "descida" depois do último.
