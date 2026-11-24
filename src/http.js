@@ -41,6 +41,7 @@ const OAUTH_LIMITED=new Set(["/entrar/discord"]);
 const loginLimiter=createLimiter({limit:config.rateLoginPerMinute});
 const writeLimiter=createLimiter({limit:config.rateWritePerMinute});
 const processMercadoPagoEvent=createWebhookProcessor({store,mp,notifyPayment,licensing:require("./licensing")});
+const RANKING_GAME_COOKIE="bh_rk_jogo";
 const accountRoutes=createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement});
 const adminRoutes=createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement});
 const publicRoutes=createPublicRoutes({send,json,errorPage,redirect});
@@ -83,7 +84,15 @@ async function route(req,res,u,current) {
   // Fase 7: a home publica agora usa o visual novo (design system + buraco negro 3D).
   if(method==="GET"&&u.pathname==="/") return send(res,200,home());
   if(method==="GET"&&u.pathname==="/jogos") return send(res,200,gamesPage());
-  if(method==="GET"&&u.pathname==="/ranking") return send(res,200,require("../web/components/ranking").rankingPage(u.searchParams.get("jogo")||"",u.searchParams.get("tipo")||""));
+  if(method==="GET"&&u.pathname==="/ranking") {
+    // O site lembra o último jogo escolhido no ranking (dono, 2026-11-24): voltar para
+    // /ranking sem ?jogo= abre nele de novo; só a classificação é atualizada.
+    const {findGame}=require("./games");
+    const asked=findGame(u.searchParams.get("jogo")||"")?.id||"";
+    const saved=findGame(cookies(req)[RANKING_GAME_COOKIE]||"")?.id||"";
+    const extra=asked&&asked!==saved?{"Set-Cookie":cookie(RANKING_GAME_COOKIE,asked,365*86400)}:{};
+    return send(res,200,require("../web/components/ranking").rankingPage(asked||saved,u.searchParams.get("tipo")||""),undefined,extra);
+  }
   if(OAUTH_LIMITED.has(u.pathname)) {
     const limit=loginLimiter.hit("login:"+ipKey(clientIp(req,config.trustProxy)));
     if(!limit.ok) return tooMany(res,limit,false,isGuildAjax);

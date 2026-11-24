@@ -30,12 +30,13 @@ function gameStage(kind,game){
   const start=Math.max(0,GAMES.findIndex(g=>g.id===game));
   const card=(g,i)=>{
     const on=game===g.id;
-    return `<li class="bh-rk-slot${i===start?" is-front":""}"${c.gameSearchAttrs(g)} data-name="${h(g.name)}">${c.coverCard(g,{href:link(g.id),small:true,selected:on,cta:on?"":"Ver ranking",
+    return `<li class="bh-rk-slot${i===start?" is-front":""}"${c.gameSearchAttrs(g)} data-name="${h(g.name)}">${c.coverCard(g,{href:link(g.id),small:true,selected:on,intro:"",cta:on?"":"Ver ranking",
       badge:on?'<span class="bh-gc-on"><span aria-hidden="true">✓</span> Selecionado</span>':""})}</li>`;
   };
   const arrow=(dir,label,d)=>`<button type="button" class="bh-rk-arrow" data-rk-${dir} aria-label="${label}" aria-controls="ranking-carrossel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg></button>`;
   const first=GAMES[start];
   return `<div class="bh-rk-stage" data-rk-ring>
+      <div class="bh-rk-stage-search">${c.gameSearch({scope:"#ranking-jogos",id:"busca-jogo-ranking",label:"Buscar jogo no ranking",placeholder:"Buscar jogo…",total:GAMES.length})}${c.gameSearchEmpty()}</div>
       <span class="bh-rk-stage-glow" aria-hidden="true"></span><span class="bh-rk-stage-floor" aria-hidden="true"></span>
       <ul class="bh-rk-ring" id="ranking-carrossel" role="list" aria-label="Jogos do ranking">${GAMES.map(card).join("")}</ul>
       <div class="bh-rk-ring-foot">${arrow("prev","Jogo anterior","M15 5l-7 7 7 7")}
@@ -59,16 +60,6 @@ function playerRow(p){
   </li>`;
 }
 
-function podiumCard(p){
-  const label=["Primeiro lugar","Segundo lugar","Terceiro lugar"][p.rank-1];
-  return `<a class="bh-rk-podium-card" data-rank="${p.rank}" href="/perfil/${h(p.discord_id)}" aria-label="${label}: ${h(p.display_name)}">
-    <span class="bh-rk-medal" aria-hidden="true">${p.rank}</span>
-    <img class="bh-rk-podium-avatar" src="${h(community.avatarUrl(p))}" alt="" width="96" height="96" loading="lazy" referrerpolicy="no-referrer">
-    <b class="bh-rk-podium-name">${h(p.display_name)}${verifiedBadge(p)}</b>
-    <span class="bh-rk-podium-guild">${p.guild_tag?h(p.guild_tag):"Sem guilda"}</span>
-    <span class="bh-rk-podium-stats"><span><b>${num(p.kills)}</b> abates</span><span><b>${num(p.titles)}</b> títulos</span></span>
-  </a>`;
-}
 
 function guildRow(g){
   const logo=community.guildLogo(g);
@@ -84,17 +75,6 @@ function guildRow(g){
     <span class="bh-rk-num bh-rk-num--main"><b>${num(g.wins)}</b><small>vitórias</small></span>
   </li>`;
 }
-function guildPodiumCard(g){
-  const logo=community.guildLogo(g),tag=String(g.tag||"").slice(0,6);
-  const label=["Primeiro lugar","Segundo lugar","Terceiro lugar"][g.rank-1];
-  return `<a class="bh-rk-podium-card" data-rank="${g.rank}" href="/guilda/${Number(g.id)}" aria-label="${label}: ${h(g.name)}">
-    <span class="bh-rk-medal" aria-hidden="true">${g.rank}</span>
-    <span class="bh-rk-logo bh-rk-logo--big"><span aria-hidden="true">${h(tag.slice(0,3))}</span>${logo?`<img src="${h(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}</span>
-    <b class="bh-rk-podium-name">${h(g.name)}</b>
-    <span class="bh-rk-podium-guild">${h(tag)}</span>
-    <span class="bh-rk-podium-stats"><span><b>${num(g.wins)}</b> vitórias</span><span><b>${num(g.titles)}</b> títulos</span></span>
-  </a>`;
-}
 
 const KINDS={jogadores:"jogadores",guildas:"guildas"};
 const shell=(inner,title,game="")=>c.page({title,description:"Ranking de jogadores e de guildas da BLACK HOLE ESPORTS.",
@@ -108,7 +88,7 @@ function rankingPage(selectedGame="",selectedKind=""){
   const rows=isGuilds?community.guildRanking({game,limit:100}):community.playerRanking({game,limit:100});
   const ranked=rows.filter(r=>r.tournaments>0);
   const switcher=`<nav class="bh-rk-switch" aria-label="Tipo de ranking"><a href="/ranking?tipo=jogadores${game?"&amp;jogo="+h(game):""}"${!isGuilds?' aria-current="page"':""}>Jogadores</a><a href="/ranking?tipo=guildas${game?"&amp;jogo="+h(game):""}"${isGuilds?' aria-current="page"':""}>Guildas</a></nav>`;
-  const podium=ranked.length>=3?`<div class="bh-rk-podium">${ranked.slice(0,3).map(isGuilds?guildPodiumCard:podiumCard).join("")}</div>`:"";
+  // Sem pódio (dono, 2026-11-24): jogadores e guildas na mesma lista; o top 3 ganha ouro, prata e bronze.
   const list=rows.length
     ?`<ol class="bh-rk-list">${rows.map(isGuilds?guildRow:playerRow).join("")}</ol>`
     :`<p class="bh-rk-empty">${isGuilds?"Nenhuma guilda por aqui ainda. Crie a sua e abra o ranking.":"Ninguém por aqui ainda. Crie a sua conta e seja o primeiro nome do ranking."}</p>`;
@@ -123,13 +103,10 @@ function rankingPage(selectedGame="",selectedKind=""){
         <h1 id="ranking-titulo">${isGuilds?"Top 100 guildas":"Top 100 jogadores"}</h1>
         <p>${h(note)}</p>
         ${switcher}
-        ${c.gameSearch({scope:"#ranking-jogos",id:"busca-jogo-ranking",label:"Buscar jogo no ranking",placeholder:"Buscar jogo…",total:GAMES.length})}
-        ${c.gameSearchEmpty()}
       </div>
       ${gameStage(kind,game)}
     </section>
     <p class="bh-rk-showing"><span class="bh-rk-showing-dot" aria-hidden="true"></span>Mostrando <b>${h(gameName||"Geral")}</b> · ${isGuilds?"guildas":"jogadores"}</p>
-    ${podium}
     <section class="bh-rk-panel" aria-label="Classificação">${list}</section>`,isGuilds?"Top 100 guildas":"Top 100 jogadores",game);
 }
 module.exports={rankingPage};

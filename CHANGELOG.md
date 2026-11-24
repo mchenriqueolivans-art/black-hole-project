@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Ranking sem pódio e lembrando o jogo · Minhas guildas em linha · Jogos sem a página escorregar (Claude) (24/11/2026)
+
+- **Ranking:** jogadores ficam como guildas (uma lista só, sem pódio); o top 3 da lista continua em ouro, prata e bronze. As cartas da roda ficam **sem a frase do jogo**. A **busca fica colada em cima da roda**.
+- **O ranking lembra o último jogo escolhido** (cookie `bh_rk_jogo`, 1 ano, HttpOnly): voltar para `/ranking` abre direto nele e só a classificação é atualizada. Cookie com jogo inválido é ignorado.
+- **Minhas guildas:** cada guilda virou uma linha: a carta do jogo ao lado de um painel com logo, TAG, nome, jogo, descrição, cargo, membros, desde quando e o botão "Abrir guilda", tudo na cor do jogo. Com uma guilda só, a página não fica vazia.
+- **Aba Jogos:** a rodinha do mouse (ou arrastar, ou as setas do teclado) gira a vitrine **sem mexer a página**. Acabaram a "subidinha" antes do primeiro jogo e a "descida" depois do último. O palco ocupa a tela abaixo do cabeçalho. Nesse modo (telas largas), o rodapé não aparece.
+
 ### Ranking com roda de jogos (3 à vista) · Editar perfil no perfil público (Claude) (24/11/2026)
 
 - **Ranking:** título, troca Jogadores/Guildas e busca ficam à esquerda; à direita, **uma roda em 3D com as cartas da aba Jogos, 3 à vista** (a da frente e uma de cada lado, inclinadas). Setas, teclado e arrastar giram a roda e os outros jogos vão aparecendo; clicar numa carta do lado traz ela para a frente; clicar na da frente abre o ranking do jogo. A busca filtra a roda. Contador ("02 / 07") e nome do jogo embaixo, na cor do jogo. Sem JavaScript vira uma faixa que rola para o lado (`web/ui/ranking-ring.js`).

@@ -39,8 +39,9 @@ test("Minhas guildas: uma carta de jogo por guilda, que abre a guilda daquele jo
   community.createGuild(id,"Nébula Squad","NEB","","valorant");
   const g=community.guildsFor(id)[0];
   const html=at("/minhas-guildas",session(id),()=>myGuildsPage(session(id)));
-  assert.match(html,new RegExp(`class="bh-gc bh-gc--sm" href="/guilda/${Number(g.id)}" data-game="valorant"`));
-  assert.match(html,/<strong>Nébula Squad<\/strong>/);
+  assert.match(html,new RegExp(`class="bh-gc bh-gc--sm" href="/guilda/${Number(g.id)}" data-game="valorant"`),"a carta do jogo abre a guilda");
+  assert.match(html,new RegExp(`class="bh-myg-open" href="/guilda/${Number(g.id)}"`),"e o botão também");
+  assert.match(html,/<h2>Nébula Squad<\/h2>/);
   assert.match(html,/Você é o líder/);
   assert.match(html,/Abrir guilda/);
   const none=user("Ana");
@@ -66,4 +67,12 @@ test("Minhas guildas sem o link Ver todas as guildas",()=>{
   const id=user("Gil");
   community.createGuild(id,"Órbita","ORB","","valorant");
   assert.doesNotMatch(at("/minhas-guildas",session(id),()=>myGuildsPage(session(id))),/Ver todas as guildas/);
+});
+
+test("ranking: sem pódio e sem a sinopse dos jogos nas cartas",()=>{
+  const {rankingPage}=require("../web/components/ranking");
+  const html=rankingPage("valorant","jogadores");
+  assert.doesNotMatch(html,/bh-rk-podium/);
+  assert.doesNotMatch(html,/bh-gc-intro/,"cartas sem a frase do jogo");
+  assert.match(html,/class="bh-rk-stage-search"/,"a busca fica junto da roda");
 });

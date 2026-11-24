@@ -55,6 +55,14 @@ test("ranking: lista quem tem conta, ordena por abates homologados e abre para v
     assert.ok(html.indexOf("BIA")<html.indexOf("ANA"),"quem tem mais abates vem primeiro");
     assert.doesNotMatch(html,/name="csrf"| style="/);
     assert.equal((await fetch(base+"/ranking?jogo=%3Cscript%3E",{signal:AbortSignal.timeout(5000)})).status,200);
+    // O site lembra o último jogo escolhido: voltar sem ?jogo= abre nele de novo.
+    const pick=await fetch(base+"/ranking?jogo=valorant",{signal:AbortSignal.timeout(5000)});
+    const set=pick.headers.get("set-cookie")||"";
+    assert.match(set,/^bh_rk_jogo=valorant;.*HttpOnly/);
+    const back=await (await fetch(base+"/ranking",{headers:{cookie:"bh_rk_jogo=valorant"},signal:AbortSignal.timeout(5000)})).text();
+    assert.match(back,/Mostrando <b>VALORANT<\/b>/);
+    const junk=await (await fetch(base+"/ranking",{headers:{cookie:"bh_rk_jogo=%3Cx%3E"},signal:AbortSignal.timeout(5000)})).text();
+    assert.match(junk,/Mostrando <b>Geral<\/b>/,"cookie inválido é ignorado");
   } finally {server.close();}
 });
 
