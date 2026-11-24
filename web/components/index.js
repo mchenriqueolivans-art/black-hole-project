@@ -137,7 +137,7 @@ const GAME_ART={"fate-trigger":{src:"images/jogo-fate-trigger.webp",w:760,h:1072
   "free-fire":{src:"images/jogo-free-fire.webp",w:765,h:1020},
   fortnite:{src:"images/jogo-fortnite.webp",w:900,h:1200},
   // Capa Hero: logo oficial (o dono enviou em 2026-11-23).
-  "capa-hero":{src:"images/jogo-capa-hero.webp",w:900,h:900}};
+  "capa-hero":{src:"images/jogo-capa-hero.webp",w:1000,h:1339}};
 function gameCard(game,{tournaments=0,guilds=0}={}){
   const plural=(n,one,many)=>`<span><b class="bh-num">${Number(n)}</b>${n===1?one:many}</span>`;
   const art=GAME_ART[game.id];

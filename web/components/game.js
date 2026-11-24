@@ -31,7 +31,8 @@ const HERO_ART={
   superhero:{src:"images/heroi-superhero.webp",w:1816,h:2000,cut:true}, // dupla do dono, recriada em alta resolução a pedido dele (19/11/2026)
   "free-fire":{src:"images/heroi-free-fire.webp",w:1500,h:1020}, // arte oficial da Garena (página de personagens), com cenário
   fortnite:{src:"images/heroi-fortnite.webp",w:1200,h:1600}, // arte oficial vertical da temporada (Epic Games), com o logo inteiro
-  "gta-vi":{src:"images/heroi-gta-vi.webp",w:1960,h:1440} // arte oficial "Jason and Lucia Rooftop" (Rockstar), com o cenário à esquerda para cobrir o lado todo
+  "gta-vi":{src:"images/heroi-gta-vi.webp",w:1960,h:1440}, // arte oficial "Jason and Lucia Rooftop" (Rockstar), com o cenário à esquerda para cobrir o lado todo
+  "capa-hero":{src:"images/heroi-capa-hero.webp",w:1200,h:1607} // herói techwear roxo (splash estilo select), gerado a pedido do dono (2026-11-23)
 };
 // Pano de fundo da abertura: arte oficial do jogo, bem escura e tingida pela cor do
 // jogo, atrás do texto. Só entra onde há uma arte que funcione como cenário.

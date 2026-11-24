@@ -104,6 +104,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/heroi-gta-vi.webp":"image/webp",
   "images/heroi-free-fire.webp":"image/webp",
   "images/heroi-fortnite.webp":"image/webp",
+  "images/heroi-capa-hero.webp":"image/webp",
   // Tela de login, variante em vídeo (buraco negro do Kairogen). Ver components/login.js.
   "media/blackhole-login.mp4":"video/mp4",
   "media/buraco-negro-roxo.webm":"video/webm",
