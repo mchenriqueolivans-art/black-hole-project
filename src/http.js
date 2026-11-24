@@ -158,7 +158,7 @@ function createHttp() {
     // Ler a sessão toca em dados vindos de fora: uma falha aqui vira "sem sessão", nunca um erro solto.
     try {current=session(req);} catch(error) {console.error("[HTTP] sessão:",error.message);}
     // O layout lê este contexto para montar o menu de visitante, membro ou organização.
-    await requestContext.run({session:current},async()=>{
+    await requestContext.run({session:current,path:u.pathname},async()=>{
       try {
         await route(req,res,u,current);
       } catch(error) {

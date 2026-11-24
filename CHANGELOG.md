@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Menu com aba atual destacada · "Sair" no menu do perfil · Modo de entrada da guilda (Claude) (23/11/2026)
+
+- **Aba atual:** a aba da página aberta fica de outra cor (pílula roxa, texto claro em negrito) com um traço de luz embaixo. Página de jogo, guilda e campeonato acendem **Jogos**; resgatar código acende **Loja**; "Meu perfil" acende em `/minha-conta` e no próprio perfil público. O caminho da página entra no `requestContext` (`src/http.js`).
+- **"Sair" mais difícil de achar:** saiu da barra. Agora fica no fim do menu **"Meu perfil ▾"** (com a foto), depois de um separador, em letra pequena: "Sair da conta". No celular, no fim do menu, também separado. Continua sendo POST com token.
+- **Modo de entrada da guilda** (migração v12, coluna `esports_guilds.join_mode`): na configuração da guilda, aba **Entrada**, o líder escolhe **Pedir para entrar** (padrão, igual a antes: "Desejo entrar" + aceitar/recusar), **Somente com convite** (sem botão de pedido; o servidor também recusa) ou **Pública** (qualquer pessoa logada entra na hora com "Entrar na guilda", respeitando uma guilda por jogo e o limite de vagas). Convites funcionam nos três modos. A página mostra o modo em "Informações da guilda". Guildas existentes continuam em "Pedir para entrar".
+- Testes novos em `test/guild-join-mode-and-nav.test.js`.
+
 ### Ranking: escolher o jogo com capas e busca · Vídeos de highlight no perfil (Claude) (23/11/2026)
 
 - **Ranking (`/ranking`):** a fileira de botões dos jogos virou um seletor com a **capa de cada jogo**, o cartão **"Geral"** sempre em primeiro e uma **barra de busca** (nome ou sigla, sem diferenciar acento). O jogo escolhido fica com borda roxa e ✓, e a lista mostra "Mostrando <jogo>". No celular os cartões deslizam para o lado e o escolhido abre centralizado. Tudo continua sendo link (funciona sem JavaScript). Peças reutilizáveis: `gameSearch`, `gameSearchEmpty` e `gameSearchAttrs` em `web/components/index.js`; comportamento em `web/ui/interactions.js`.
