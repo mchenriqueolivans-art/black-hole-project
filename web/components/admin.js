@@ -26,6 +26,7 @@ const NAV=[
   ["events","Campeonatos","/admin/campeonatos",'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.4M17 6h2.5a2.5 2.5 0 0 1-2.6 3.4M12 14v4M8.5 20h7"/>'],
   ["new","Novo campeonato","/admin/campeonatos/novo",'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>'],
   ["shop","Loja","/admin/loja",'<path d="M4.5 8h15l-1 11.5h-13z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'],
+  ["referrals","Afiliados","/admin/afiliados",'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 11h5M18.5 8.5v5"/>'],
   ["verified","Verificados","/admin/verificados",'<path d="M12 3.5l2.2 1.6 2.7-.1.8 2.6 2.2 1.6-.9 2.6.9 2.6-2.2 1.6-.8 2.6-2.7-.1L12 20.5l-2.2-1.6-2.7.1-.8-2.6-2.2-1.6.9-2.6-.9-2.6 2.2-1.6.8-2.6 2.7.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.6"/>'],
 ];
 
@@ -379,4 +380,23 @@ function adminVerified(session,query=""){
   return shell(session,"verified",{title:"Perfis verificados",pageTitle:"Perfis verificados · Painel",
     lead:"O selo aparece ao lado do nome no perfil. Só a organização concede ou retira, por aqui.",content});
 }
-module.exports={adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified};
+/**
+ * Programa de afiliados: saques via Pix pedidos pelos jogadores. A organização paga pelo
+ * banco (prazo: até 3 dias úteis) e marca aqui. Recusar devolve o valor ao saldo da pessoa.
+ */
+function adminReferrals(session){
+  const referrals=require("../../src/referrals");
+  const list=referrals.withdrawalQueue();
+  const open=list.filter(w=>w.status==="requested");
+  const label={requested:"Aguardando pagamento",paid:"Pago",rejected:"Recusado"};
+  const act=(w,status,text,variant)=>`<form method="post" action="/admin/afiliados/saque">${csrf(session)}<input type="hidden" name="id" value="${Number(w.id)}"><input type="hidden" name="status" value="${status}">${c.button({label:text,variant,type:"submit"})}</form>`;
+  const rows=list.map(w=>`<tr><td><a class="bh-adm-link" href="/perfil/${h(w.discord_id)}">${h(w.display_name||w.discord_id)}</a><div class="bh-hint">@${h(w.username||"")}</div></td>
+    <td class="is-num">${h(referrals.money(w.amount_cents))}</td><td><code>${h(w.pix_key)}</code></td><td>${h(String(w.created_at||"").slice(0,16).replace("T"," "))}</td>
+    <td>${h(label[w.status]||w.status)}</td><td>${w.status==="requested"?`<div class="bh-adm-inline">${act(w,"paid","Marcar como pago","")}${act(w,"rejected","Recusar","danger")}</div>`:""}</td></tr>`).join("");
+  const total=open.reduce((sum,w)=>sum+Number(w.amount_cents),0);
+  const content=`<div class="bh-adm-stats">${stat(open.length,"saques aguardando",open.length?"warn":"")}${stat(referrals.money(total),"a pagar")}</div>
+    ${panel("Saques via Pix",table("Saques",'<th>Jogador</th><th>Valor</th><th>Chave Pix</th><th>Pedido em</th><th>Situação</th><th>Ação</th>',rows,"Nenhum saque pedido ainda.",6),
+      {hint:`Pague pelo banco em até ${referrals.PAYOUT_DAYS} e depois marque como pago. Recusar devolve o valor ao saldo da pessoa.`,flush:true})}`;
+  return shell(session,"referrals",{title:"Afiliados",pageTitle:"Afiliados · Painel",lead:"Saques do programa de afiliados.",content});
+}
+module.exports={adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminReferrals};

@@ -2,6 +2,21 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Programa de afiliados: aba Afiliados no Meu perfil (Claude) (28/11/2026)
+
+- **Nova aba `/afiliados`** (menu "Meu perfil ▾" → Afiliados), no modelo "Carteira" escolhido pelo dono: saldo em destaque com **olhinho para esconder** (lembrado no navegador), "Sacar via Pix", resumo (em saque, já recebido, ganho total), link de convite com Copiar e WhatsApp, os dois níveis e as movimentações.
+- **Convite:** cada conta tem um código de 6 letras; `/c/CODIGO` guarda o convite por 30 dias (cookie `bh_ref`). Só uma conta **nova** criada pelo link fica ligada a quem convidou, uma vez só e nunca à própria conta.
+- **Níveis Bronze → Ferro → Ouro → Diamante**, dois tipos:
+  - **jogador**, por campeonatos homologados jogados: 0, 10, 25 e 50;
+  - **afiliado**, por convidados ativos (já jogaram 1 campeonato homologado): 0, 5, 15 e 40.
+- **Recompensas** com valor fixo, em reais inteiros, tudo em `src/referrals.js`. Foram calculadas sobre ~R$ 1 de lucro por inscrição (R$ 5 × 12 times, 20% de lucro):
+  - quando um convidado sobe de nível, quem convidou ganha de ~10% (afiliado Bronze) a ~30% (afiliado Diamante) do lucro daquele trecho;
+  - o convidado ganha R$ 1, R$ 1 e R$ 2.
+  - Cada recompensa é gravada uma vez só (`UNIQUE`). A conferência roda ao homologar a final e ao abrir a aba.
+- **Saque via Pix:** mínimo de R$ 10 e um pedido aberto por vez. A organização paga em até 3 dias úteis e marca no painel novo **/admin/afiliados** ("Marcar como pago" ou "Recusar", que devolve ao saldo).
+- Migração 16 (`programa_de_afiliados`): colunas `invite_code`, `referred_by` e `referred_at` em `user_accounts`; tabelas `referral_rewards` e `referral_withdrawals`. Só acrescenta, não altera nada existente.
+- Testes em `test/referrals.test.js`.
+
 ### Início: "Três jeitos de fazer parte" com rolagem mais longa (Claude) (24/11/2026)
 
 - A seção fica presa na tela por **900 px** de rolagem (eram 400 px): cada um dos 3 passos dura ~300 px, uns 3 giros da rodinha do mouse, em vez de ~1. Fica entre o original (320vh, longo demais) e o anterior (curto demais).

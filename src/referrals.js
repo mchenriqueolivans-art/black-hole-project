@@ -1,0 +1,194 @@
+"use strict";
+/*
+ * Programa de afiliados (dono, 2026-11-28). Não confundir com src/affiliates.js, que é o
+ * formulário de afiliado do P3ninha na loja.
+ *
+ * Como funciona:
+ * - Cada conta tem um código de convite (link /c/CODIGO). Quem cria a conta NOVA por esse
+ *   link fica ligada a quem convidou (user_accounts.referred_by).
+ * - Dois níveis, os dois Bronze → Ferro → Ouro → Diamante:
+ *   · JOGADOR: sobe pelos campeonatos homologados que jogou (PLAYER_STEPS).
+ *   · AFILIADO: sobe pelos convidados ATIVOS, quem já jogou ao menos 1 campeonato
+ *     homologado (AFFILIATE_STEPS). Conta criada só para inflar o número não vale.
+ * - Quando um CONVIDADO sobe de nível como jogador:
+ *   · quem convidou ganha um valor fixo, maior conforme o nível de afiliado dele
+ *     (AFFILIATE_REWARD, ~10% a 30% do lucro líquido que o convidado gerou naquele trecho);
+ *   · o próprio convidado ganha um prêmio menor (PLAYER_REWARD).
+ * - O dinheiro vai para o saldo da conta. O saque é por Pix: a pessoa pede, a organização
+ *   paga em até 3 dias úteis e marca como pago no painel (/admin/afiliados).
+ *
+ * Conta usada para os valores (campeonato padrão do dono): inscrição R$ 5, 12 times,
+ * lucro líquido de 20% → ~R$ 1 de lucro por inscrição. TODOS os números ficam aqui, em
+ * centavos e inteiros em reais, para ajustar num lugar só.
+ */
+const crypto=require("node:crypto");
+const store=require("./store");
+
+const LEVELS=[
+  {key:"bronze",name:"Bronze"},
+  {key:"ferro",name:"Ferro"},
+  {key:"ouro",name:"Ouro"},
+  {key:"diamante",name:"Diamante"},
+];
+// Campeonatos homologados jogados para o JOGADOR chegar em cada nível.
+const PLAYER_STEPS=[0,10,25,50];
+// Convidados ativos para o AFILIADO chegar em cada nível.
+const AFFILIATE_STEPS=[0,5,15,40];
+// O que o AFILIADO ganha quando um convidado chega em Ferro, Ouro e Diamante, conforme o
+// nível de afiliado dele (linha). Lucro do convidado em cada trecho: R$ 10, R$ 15 e R$ 25.
+// Bronze ≈10%, Ferro ≈15%, Ouro ≈20%, Diamante ≈30%, arredondado para reais inteiros.
+const AFFILIATE_REWARD=[
+  [100,200,300],  // afiliado Bronze
+  [200,200,400],  // afiliado Ferro
+  [200,300,500],  // afiliado Ouro
+  [300,500,800],  // afiliado Diamante
+];
+// O que o JOGADOR convidado ganha ao chegar em Ferro, Ouro e Diamante.
+const PLAYER_REWARD=[100,100,200];
+const MIN_WITHDRAWAL_CENTS=1000;   // saque mínimo: R$ 10
+const PAYOUT_DAYS="3 dias úteis";
+const CODE_ALPHABET="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sem 0/O, 1/I/L
+const ID=/^\d{16,22}$/;
+const CODE=/^[A-HJ-NP-Z2-9]{6}$/;
+
+const levelFor=(value,steps)=>{let level=0;steps.forEach((min,i)=>{if(value>=min)level=i;});return level;};
+const money=cents=>(Number(cents)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+
+/** Código de convite da conta; cria na primeira vez. */
+function inviteCode(discordId){
+  if(!ID.test(String(discordId)))throw new Error("Conta inválida.");
+  const current=store.row("SELECT invite_code c FROM user_accounts WHERE discord_id=?",discordId);
+  if(!current)throw new Error("Conta não encontrada.");
+  if(current.c)return current.c;
+  for(let attempt=0;attempt<20;attempt++){
+    const bytes=crypto.randomBytes(6);
+    const code=[...bytes].map(b=>CODE_ALPHABET[b%CODE_ALPHABET.length]).join("");
+    try{
+      const done=store.run("UPDATE user_accounts SET invite_code=? WHERE discord_id=? AND invite_code IS NULL",code,discordId);
+      if(done.changes)return code;
+      return store.row("SELECT invite_code c FROM user_accounts WHERE discord_id=?",discordId).c;
+    }catch(error){if(!/UNIQUE/i.test(String(error?.message)))throw error;}
+  }
+  throw new Error("Não foi possível gerar o código de convite. Tente de novo.");
+}
+const validCode=code=>CODE.test(String(code||"").toUpperCase());
+function ownerOfCode(code){
+  const value=String(code||"").toUpperCase();
+  if(!CODE.test(value))return null;
+  return store.row("SELECT discord_id FROM user_accounts WHERE invite_code=?",value)?.discord_id||null;
+}
+
+/**
+ * Liga uma conta RECÉM-CRIADA a quem convidou. Só vale uma vez, nunca para a própria
+ * conta e nunca para quem já tinha conta antes (quem chama garante que é conta nova).
+ */
+function attachReferral(newDiscordId,code){
+  const inviter=ownerOfCode(code);
+  if(!inviter||inviter===String(newDiscordId))return false;
+  const done=store.run("UPDATE user_accounts SET referred_by=?,referred_at=CURRENT_TIMESTAMP WHERE discord_id=? AND referred_by IS NULL",inviter,newDiscordId);
+  if(done.changes)store.audit("referral.attached",null,newDiscordId,JSON.stringify({inviter}));
+  return done.changes>0;
+}
+
+const tournamentsPlayed=discordId=>Number(store.row(`SELECT COUNT(DISTINCT p.archive_id) n FROM tournament_archive_players p
+  JOIN tournament_archive a ON a.id=p.archive_id WHERE p.discord_id=?`,discordId)?.n||0);
+const activeInvitees=discordId=>Number(store.row(`SELECT COUNT(*) n FROM user_accounts u WHERE u.referred_by=? AND EXISTS(
+  SELECT 1 FROM tournament_archive_players p JOIN tournament_archive a ON a.id=p.archive_id WHERE p.discord_id=u.discord_id)`,discordId)?.n||0);
+const playerLevel=discordId=>levelFor(tournamentsPlayed(discordId),PLAYER_STEPS);
+const affiliateLevel=discordId=>levelFor(activeInvitees(discordId),AFFILIATE_STEPS);
+
+/**
+ * Confere o nível de JOGADOR de uma conta convidada e grava as recompensas dos níveis que
+ * ela já alcançou e ainda não tinham sido pagos (para ela e para quem convidou). Pode rodar
+ * quantas vezes quiser: cada (tipo, jogador, nível) só é gravado uma vez.
+ */
+function syncPlayer(discordId){
+  const id=String(discordId||"");
+  if(!ID.test(id))return 0;
+  const account=store.row("SELECT referred_by FROM user_accounts WHERE discord_id=?",id);
+  if(!account?.referred_by)return 0;
+  const reached=playerLevel(id);
+  if(reached<1)return 0;
+  let created=0;
+  store.tx(()=>{
+    const inviter=account.referred_by;
+    const inviterLevel=affiliateLevel(inviter);
+    for(let level=1;level<=reached;level++){
+      const a=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents)
+        VALUES(?,?,?,?,?,?)`,inviter,"affiliate",id,level,inviterLevel,AFFILIATE_REWARD[inviterLevel][level-1]);
+      const p=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents)
+        VALUES(?,?,?,?,?,?)`,id,"player",id,level,null,PLAYER_REWARD[level-1]);
+      created+=a.changes+p.changes;
+    }
+  });
+  return created;
+}
+/** Depois de homologar a final: confere todo mundo que jogou aquele campeonato. */
+function syncTournament(tournamentId){
+  const ids=store.all(`SELECT DISTINCT p.discord_id d FROM tournament_archive_players p JOIN tournament_archive a ON a.id=p.archive_id
+    WHERE a.tournament_id=? AND p.discord_id IS NOT NULL`,tournamentId).map(r=>r.d);
+  return ids.reduce((sum,id)=>sum+syncPlayer(id),0);
+}
+function syncInvitees(discordId){
+  store.all("SELECT discord_id d FROM user_accounts WHERE referred_by=?",discordId).forEach(r=>syncPlayer(r.d));
+}
+
+function balance(discordId){
+  const earned=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_rewards WHERE discord_id=?",discordId).v);
+  const requested=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE discord_id=? AND status='requested'",discordId).v);
+  const paid=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE discord_id=? AND status='paid'",discordId).v);
+  return {earned,requested,paid,available:earned-requested-paid};
+}
+
+/** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */
+function dashboard(discordId){
+  syncInvitees(discordId);syncPlayer(discordId);
+  const code=inviteCode(discordId);
+  const invited=store.all(`SELECT u.discord_id,u.display_name,u.username,u.avatar_hash,u.referred_at
+    FROM user_accounts u WHERE u.referred_by=? ORDER BY u.referred_at DESC,u.discord_id`,discordId)
+    .map(u=>({...u,tournaments:tournamentsPlayed(u.discord_id),level:playerLevel(u.discord_id)}));
+  const rewards=store.all(`SELECT r.*,u.display_name source_name,u.avatar_hash source_avatar FROM referral_rewards r
+    LEFT JOIN user_accounts u ON u.discord_id=r.source_discord_id WHERE r.discord_id=? ORDER BY r.id DESC LIMIT 60`,discordId);
+  const withdrawals=store.all("SELECT * FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId);
+  const active=activeInvitees(discordId),played=tournamentsPlayed(discordId);
+  const aff=levelFor(active,AFFILIATE_STEPS),ply=levelFor(played,PLAYER_STEPS);
+  const referred=Boolean(store.row("SELECT referred_by r FROM user_accounts WHERE discord_id=?",discordId)?.r);
+  return {code,invited,rewards,withdrawals,balance:balance(discordId),referred,
+    affiliate:{level:aff,count:active,next:AFFILIATE_STEPS[aff+1]??null},
+    player:{level:ply,count:played,next:PLAYER_STEPS[ply+1]??null}};
+}
+
+const cleanPix=value=>String(value??"").replace(/[\u0000-\u001f\u007f]/g,"").trim();
+/** Pedido de saque via Pix: um pedido aberto por vez, mínimo de R$ 10, até o saldo. */
+function requestWithdrawal(discordId,{amount,pixKey}){
+  const reais=String(amount??"").trim().replace(",",".");
+  if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(reais))throw new Error("Valor inválido. Use reais, por exemplo 25 ou 25,50.");
+  const cents=Math.round(Number(reais)*100);
+  const key=cleanPix(pixKey);
+  if(key.length<5||key.length>77)throw new Error("Informe a sua chave Pix (CPF, celular, e-mail ou chave aleatória).");
+  if(cents<MIN_WITHDRAWAL_CENTS)throw new Error(`O saque mínimo é ${money(MIN_WITHDRAWAL_CENTS)}.`);
+  return store.tx(()=>{
+    if(store.row("SELECT 1 FROM referral_withdrawals WHERE discord_id=? AND status='requested'",discordId))
+      throw new Error("Você já tem um saque em andamento. Espere ele ser pago para pedir outro.");
+    if(cents>balance(discordId).available)throw new Error("O valor é maior que o seu saldo disponível.");
+    const id=Number(store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key) VALUES(?,?,?)",discordId,cents,key).lastInsertRowid);
+    store.audit("referral.withdrawal.requested",null,discordId,JSON.stringify({id,amount_cents:cents}));
+    return id;
+  });
+}
+/** Painel: saques pedidos (abertos primeiro). */
+function withdrawalQueue(){
+  return store.all(`SELECT w.*,u.display_name,u.username FROM referral_withdrawals w LEFT JOIN user_accounts u ON u.discord_id=w.discord_id
+    ORDER BY (w.status='requested') DESC,w.id DESC LIMIT 200`);
+}
+/** Painel: marca um saque como pago ou recusado (recusado devolve o valor ao saldo). */
+function decideWithdrawal(id,status,actor){
+  if(!["paid","rejected"].includes(status))throw new Error("Ação inválida.");
+  const done=store.run("UPDATE referral_withdrawals SET status=?,decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=? AND status='requested'",status,String(actor),Number(id));
+  if(!done.changes)throw new Error("Esse saque já foi resolvido ou não existe.");
+  store.audit("referral.withdrawal."+status,null,actor,JSON.stringify({id:Number(id)}));
+}
+
+module.exports={LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,
+  money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
+  syncPlayer,syncTournament,syncInvitees,balance,dashboard,requestWithdrawal,withdrawalQueue,decideWithdrawal};

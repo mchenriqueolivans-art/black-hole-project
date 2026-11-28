@@ -37,6 +37,8 @@ const CAREER_ERRORS=new Map([
   ["ocupado",UPLOAD_BUSY],
   ["lotado","Muitos envios de imagem agora. Tente de novo em instantes."]
 ]);
+const referrals=require("./referrals");
+const REF_COOKIE="bh_ref";
 function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement}) {
   const uploadLimiter=createLimiter({limit:10});
   // Pedidos de vínculo de jogador: no máximo 10 por conta a cada hora.
@@ -142,10 +144,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         isAdmin=isAdmin||Boolean(g&&g.owner===true);
       }
     }catch {/* Contas normais continuam podendo entrar sem a lista de servidores. */}
+    // Programa de afiliados: conta NOVA criada depois de abrir um link /c/CODIGO fica ligada
+    // a quem convidou. Quem já tinha conta não muda de "padrinho".
+    const isNewAccount=!community.account(user.id);
     community.syncDiscordProfile(user);
+    const refCode=cookies(req)[REF_COOKIE];
+    if(isNewAccount&&refCode){try{referrals.attachReferral(user.id,refCode);}catch{/* convite inválido: segue o login */}}
     const authSession=community.newSession(user.id,isAdmin);
     return redirect(res,afterLogin(destination,isAdmin,returnTo),{
-      "Set-Cookie":[cookie(SESSION_COOKIE,authSession.token,14*86400),cookie(STATE_COOKIE,"",0)]
+      "Set-Cookie":[cookie(SESSION_COOKIE,authSession.token,14*86400),cookie(STATE_COOKIE,"",0),...(refCode?[cookie(REF_COOKIE,"",0)]:[])]
     });
   }
   function checkCsrf(req,res,session,form) {
@@ -241,12 +248,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path==="/minhas-guildas"||path==="/guildas"||path==="/loja"||path==="/resgatar"||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||path==="/resgatar"||
       ["/perfil/editar","/perfil/ficha","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
-        "/inscricao/confirmar","/inscricao/cancelar","/resgatar","/loja/comprar","/loja/afiliado"].includes(path);
+        "/inscricao/confirmar","/inscricao/cancelar","/resgatar","/loja/comprar","/loja/afiliado","/afiliados/saque"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
     // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
@@ -268,6 +275,11 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||""}));return true;}
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
+      if(path==="/afiliados") {
+        const flash=u.searchParams.get("saque")==="pedido"?"ok":"";
+        const error=String(u.searchParams.get("erro")||"").slice(0,200);
+        send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
+      }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado"}));return true;}
       // O resgate de código pelo site foi aposentado (2026-11-20): o endereço antigo leva à loja.
@@ -403,6 +415,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         // profiles.removeProfile também apaga a foto local desta conta.
         profiles.removeProfile(session.userId,form.get("game"));
         redirect(res,"/minha-conta");return true;
+      }
+      // Programa de afiliados: pedido de saque via Pix (a organização paga e marca no painel).
+      if(path==="/afiliados/saque") {
+        try{referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}
+        catch(error){redirect(res,"/afiliados?erro="+encodeURIComponent(String(error?.message||"Não foi possível pedir o saque.").slice(0,200)));}
+        return true;
       }
       // Pedido de afiliado do P3ninha: valida e o bot publica no canal da organização.
       // WhatsApp e e-mail não são gravados no banco; só o registro de quem pediu.

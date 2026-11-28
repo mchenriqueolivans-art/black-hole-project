@@ -47,13 +47,14 @@ function navLinks({compact=false}={}){
   // Menu do perfil enxuto (dono, 2026-11-24): só "Meu perfil" (a visão pública virou o
   // olhinho "Ver como público" dentro da própria página) e "Minhas guildas", que abre os
   // cards dos jogos em que a pessoa tem guilda. Sem uma linha por guilda no menu.
-  const guildsOn=path==="/minhas-guildas";
+  const guildsOn=path==="/minhas-guildas",affOn=path==="/afiliados";
+  const affLink=link("Afiliados","/afiliados",affOn);
   let guildLink="";
   try{if(require("../../src/community").guildsFor(session.userId).length)guildLink=link("Minhas guildas","/minhas-guildas",guildsOn);}catch{guildLink="";}
-  const accountOn=profileOn||guildsOn;
-  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  const accountOn=profileOn||guildsOn||affOn;
+  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
   return items+admin+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
+    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
 }
 function header(){
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">

@@ -238,6 +238,44 @@ const MIGRATIONS=Object.freeze([
       profile.titles=titles;
       db.prepare("UPDATE user_accounts SET profile_json=? WHERE discord_id=?").run(JSON.stringify(profile),id);
     }
+  },
+  {
+    version:16,
+    name:"programa_de_afiliados",
+    // 2026-11-28: programa de afiliados (src/referrals.js). Cada conta ganha um código de convite;
+    // quem cria a conta pelo link fica ligada a quem convidou (referred_by). Recompensas são
+    // gravadas uma única vez por (tipo, jogador, nível) — UNIQUE garante isso mesmo se a
+    // sincronização rodar de novo. Saques via Pix ficam em referral_withdrawals até a
+    // organização marcar como pagos. Só acrescenta colunas e tabelas; não mexe no que existe.
+    up:db=>db.exec(`ALTER TABLE user_accounts ADD COLUMN invite_code TEXT;
+      ALTER TABLE user_accounts ADD COLUMN referred_by TEXT;
+      ALTER TABLE user_accounts ADD COLUMN referred_at TEXT;
+      CREATE UNIQUE INDEX user_accounts_invite_code ON user_accounts(invite_code) WHERE invite_code IS NOT NULL;
+      CREATE INDEX user_accounts_referred_by ON user_accounts(referred_by);
+      CREATE TABLE referral_rewards (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('affiliate','player')),
+        source_discord_id TEXT NOT NULL,
+        level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 3),
+        affiliate_level INTEGER,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>=0),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(kind,source_discord_id,level)
+      );
+      CREATE INDEX referral_rewards_owner ON referral_rewards(discord_id,id);
+      CREATE TABLE referral_withdrawals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        pix_key TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','paid','rejected')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        decided_at TEXT,
+        decided_by TEXT
+      );
+      CREATE INDEX referral_withdrawals_owner ON referral_withdrawals(discord_id,id);
+      CREATE INDEX referral_withdrawals_status ON referral_withdrawals(status,id);`)
   }
 ]);
 

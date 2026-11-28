@@ -25,7 +25,7 @@ const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
-  "/admin/produto","/admin/produto/ativar","/admin/verificado"]);
+  "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -88,6 +88,12 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       licensing.setProductActive(pid,form.get("active")==="1");
       return redirect(res,"/admin/loja");
     }
+    // Programa de afiliados: marcar saque Pix como pago (ou recusar, devolvendo ao saldo).
+    if(u.pathname==="/admin/afiliados/saque"){
+      try{require("../referrals").decideWithdrawal(form.get("id"),form.get("status"),sess.userId);}
+      catch(error){return adminError(res,error);}
+      return redirect(res,"/admin/afiliados");
+    }
     // Selo de verificado: só chega aqui quem tem sessão de administrador.
     if(u.pathname==="/admin/verificado"){
       const target=String(form.get("discord_id")||"");
@@ -108,7 +114,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         const round=Number(form.get("round"));
         if(operation==="publish-round") store.publishRound(id,round,sess.userId);
         else if(operation==="reopen-round") store.reopenRound(id,round,sess.userId);
-        else if(operation==="publish-final") store.publishFinal(id,sess.userId);
+        else if(operation==="publish-final") {store.publishFinal(id,sess.userId);try{require("../referrals").syncTournament(id);}catch(error){console.error("[afiliados] sync",error?.message);}}
         else if(operation==="reopen-final") store.reopenFinal(id,sess.userId);
         else throw new Error("Ação oficial desconhecida.");
         await refreshAnnouncement(id);
@@ -203,6 +209,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     // Gestão do Otimizador (Fase 10).
     if(u.pathname==="/admin/loja"){send(res,200,adminShop(sess,u.searchParams.get("aba")||""));return true;}
     if(u.pathname==="/admin/verificados"){send(res,200,adminVerified(sess,u.searchParams.get("q")||""));return true;}
+    if(u.pathname==="/admin/afiliados"){send(res,200,require("../../web/components/admin").adminReferrals(sess));return true;}
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
     // Protótipos da nova interface (Fases 6-7): visíveis só para a organização até aprovação.
