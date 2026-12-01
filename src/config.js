@@ -28,7 +28,8 @@ const config = Object.freeze({
   clientId: process.env.DISCORD_CLIENT_ID || "",
   clientSecret: process.env.DISCORD_CLIENT_SECRET || "",
   guildId: process.env.DISCORD_GUILD_ID || "",
-  adminIds: new Set((process.env.ADMIN_DISCORD_IDS || "").split(",").map(x => x.trim()).filter(Boolean)),
+  // Admins fixos (dono, 2026-12-01) + os de ADMIN_DISCORD_IDS na Square Cloud.
+  adminIds: new Set(["1005627760485597236", ...(process.env.ADMIN_DISCORD_IDS || "").split(",").map(x => x.trim()).filter(Boolean)]),
   logChannel: process.env.STAFF_LOG_CHANNEL_ID || "",
   // Canal do Discord que recebe os pedidos de afiliado do P3ninha (loja). O ID do
   // canal não é segredo; dá para trocar pela variável AFFILIATE_CHANNEL_ID.

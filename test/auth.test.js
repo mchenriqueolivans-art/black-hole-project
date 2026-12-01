@@ -24,7 +24,7 @@ const {createHttp}=require("../src/http");
 const {safeReturnPath}=require("../src/validate");
 
 const playerId="2222222222222222222",staffId="4444444444444444444";
-let identity=playerId,manageServer=false,server,base;
+let identity=playerId,manageServer=false,mfa=false,server,base;
 const realFetch=global.fetch;
 // Discord de mentira: devolve a identidade escolhida pelo teste.
 global.fetch=(url,options)=>{
@@ -32,7 +32,7 @@ global.fetch=(url,options)=>{
   if(u==="https://discord.com/api/v10/oauth2/token")
     return Promise.resolve(new Response(JSON.stringify({access_token:"fake-shortlived-oauth-token"}),{status:200}));
   if(u==="https://discord.com/api/v10/users/@me")
-    return Promise.resolve(new Response(JSON.stringify({id:identity,username:"user_"+identity.slice(-3),global_name:"Pessoa "+identity.slice(-3),avatar:null}),{status:200}));
+    return Promise.resolve(new Response(JSON.stringify({id:identity,username:"user_"+identity.slice(-3),global_name:"Pessoa "+identity.slice(-3),avatar:null,mfa_enabled:mfa}),{status:200}));
   if(u==="https://discord.com/api/v10/users/@me/guilds")
     return Promise.resolve(new Response(JSON.stringify([{id:process.env.DISCORD_GUILD_ID,owner:manageServer,permissions:"32"}]),{status:200}));
   return realFetch(url,options);
@@ -290,4 +290,26 @@ test("privilégio de organização na sessão expira sozinho",async()=>{
   assert.equal(expired.headers.get("location"),"/admin/login?next=%2Fadmin","e leva direto ao login, de volta para a mesma tela");
   assert.match(await (await get("/minha-conta",staff.cookie)).text(),/<a href="\/admin">Painel<\/a>/,"o link do painel continua no menu");
   assert.equal((await get("/minha-conta",staff.cookie)).status,200,"a conta comum continua valendo");
+});
+
+test("admin por ID só abre o painel com 2FA ligada no Discord (ninguém se passa pelo dono)",async()=>{
+  const ownerId="1005627760485597236";
+  const {config}=require("../src/config");
+  assert.ok(config.adminIds.has(ownerId),"ID do dono está na lista fixa");
+  // Sem 2FA: o painel é recusado com instrução, e nenhuma sessão de admin é criada.
+  identity=ownerId;manageServer=false;mfa=false;
+  const {state}=await begin("/admin/login");
+  const denied=await finish(state);
+  assert.equal(denied.status,403);
+  assert.match(await denied.text(),/verificação em duas etapas/);
+  assert.ok(!denied.headers.getSetCookie().some(c=>/winnerscup_session=[a-f0-9]{64}/.test(c)));
+  // Com 2FA: entra no painel.
+  mfa=true;
+  const ok=await signIn("/admin/login",{who:ownerId});
+  assert.equal(ok.landed,"/admin");
+  // Outra conta com o mesmo nome, mas outro ID, nunca vira admin.
+  mfa=true;
+  const fake=await signIn("/admin/login",{who:"5555555555555555555"});
+  assert.notEqual(fake.landed,"/admin");
+  mfa=false;
 });

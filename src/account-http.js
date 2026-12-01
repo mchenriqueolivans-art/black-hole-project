@@ -129,7 +129,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const user=await userResponse.json();
     if(!validId(user?.id)||typeof user.username!=="string")
       return invalid(res,"Identidade do Discord inválida.");
-    let isAdmin=config.adminIds.has(user.id);
+    // Admin por ID (lista fixa/ADMIN_DISCORD_IDS) só com verificação em duas etapas ligada na
+    // conta do Discord (dono, 2026-12-01: "ninguém se passar por mim"). O ID vem do próprio
+    // Discord pelo OAuth, nunca do navegador; a 2FA protege se a senha do Discord vazar.
+    const adminById=config.adminIds.has(user.id);
+    const mfaOk=user.mfa_enabled===true;
+    let isAdmin=adminById&&mfaOk;
+    const wantsPanel=destination==="admin"||(Boolean(returnTo)&&(returnTo==="/admin"||returnTo.startsWith("/admin/")));
+    if(adminById&&!mfaOk&&wantsPanel)
+      return invalid(res,"Para abrir o painel, ative a verificação em duas etapas (2FA) na sua conta do Discord: Configurações > Minha conta > Ativar autenticação em duas etapas. Depois entre de novo.");
     // O acesso ao painel de organização depende de permissões do servidor,
     // independentemente do direito de ter uma conta no site.
     try {
