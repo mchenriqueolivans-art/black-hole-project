@@ -367,9 +367,10 @@ test("inscrição grátis pelo site: Discord vinculado, guilda válida, confirma
   assert.equal(unauth.status,302);
   assert.equal(unauth.headers.get("location"),"/entrar?next="+encodeURIComponent("/inscricao/"+event.id),
     "sem conta: vai ao login e volta para a inscrição");
-  const form=await realFetch(base+"/inscricao/"+event.id,{headers:{Cookie:captain.cookie}});
-  assert.equal(form.status,200);
-  assert.match(await form.text(),/Confirmar inscrição gratuita/);
+  // Sala do time (2026-12-01): /inscricao/:id agora leva para escolher como entrar na sala.
+  const form=await realFetch(base+"/inscricao/"+event.id,{headers:{Cookie:captain.cookie},redirect:"manual"});
+  assert.equal(form.status,302);
+  assert.equal(form.headers.get("location"),"/sala/nova/"+event.id);
   const fields={tournament_id:event.id,team_name:"VOID SITE INSCRITO",
     teammates:"Soldado A\nSoldado B",guild_id:clan.guild.id};
   const created=await post("/inscricao/confirmar",captain,fields);

@@ -84,12 +84,16 @@ const modulePreloadLinks=modules=>[...new Set(modules.flatMap(file=>[assetUrl(fi
  * modules: arquivos ES Module (ex.: motion/blackhole.js, que importa Three.js).
  */
 function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[]}){
+  // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
+  const viewer=requestContext.current()?.session||null;
+  if(viewer&&viewer.csrf){styles=[...styles,"social.css"];scripts=[...scripts,"ui/convites.js"];}
+  const csrfMeta=viewer&&viewer.csrf?`<meta name="bh-csrf" content="${h(viewer.csrf)}"><meta name="bh-me" content="${h(viewer.userId)}">`:"";
   // GSAP + ScrollTrigger só servem às revelações [data-reveal]/[data-reveal-group]; o Lenis (rolagem suave) vai sempre.
   const needsReveal=reveal===undefined?/\bdata-reveal/.test(String(body)):Boolean(reveal);
   const libs=motion?[...(needsReveal?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js"]:[]),"vendor/lenis.min.js","motion/core.js"]:[];
   return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#000000">${description?`<meta name="description" content="${h(description)}">`:""}
+<meta name="theme-color" content="#000000">${csrfMeta}${description?`<meta name="description" content="${h(description)}">`:""}
 <title>BLACK HOLE</title><link rel="icon" type="image/png" sizes="64x64" href="${assetUrl("images/icone-blackhole-64.png")}"><link rel="icon" type="image/png" sizes="192x192" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="apple-touch-icon" href="${assetUrl("images/icone-blackhole-192.png")}">
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${modulePreloadLinks(modules)}

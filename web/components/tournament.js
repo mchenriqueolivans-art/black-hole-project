@@ -45,7 +45,8 @@ function tournamentPage(id,{preview=false,tab=""}={}){
   // Botão de pagar "inteligente": só vira CTA de pagamento quando o Mercado Pago
   // está ligado (config.paymentsEnabled). Desligado, mostra "em breve" com o valor
   // e NÃO manda a pessoa para a inscrição (que hoje recusa pago): sem beco sem saída.
-  const paymentsOn=config.paymentsEnabled;
+  // Teste local: o pagamento da sala do time é simulado e conta como ligado.
+  const paymentsOn=config.paymentsEnabled||config.simulatedPayments;
   const canPay=paidOpen&&paymentsOn;
   const paySoon=paidOpen&&!paymentsOn;
   const base="/torneio/"+t.id;
@@ -90,11 +91,15 @@ function tournamentPage(id,{preview=false,tab=""}={}){
   const role=session?require("../../src/site-registration").entryRole(session.userId,t):{owned:null,memberOf:null};
   const leaderNote=role.memberOf?`Só o líder de [${h(role.memberOf.tag)}] ${h(role.memberOf.name)} inscreve a guilda. Quando ela estiver inscrita, o campeonato abre para você.`
     :"As equipes entram pela guilda, e quem inscreve é o líder. Crie ou entre em uma guilda deste jogo.";
-  const notLeader=session&&!role.owned&&(canEnroll||canPay)
+  // Sala do time (2026-12-01): qualquer jogador abre a sala e vira capitão; não depende mais de liderar guilda.
+  const room=session?require("../../src/squads").activeRoomFor(session.userId,t.id):null;
+  const salaHref=room?"/sala/"+Number(room.id):"/sala/nova/"+t.id;
+  const notLeader=false&&session&&!role.owned&&(canEnroll||canPay)
     ?`<div class="bh-tn-cta">${role.memberOf?c.button({label:"Ver minha guilda",variant:"ghost",size:"lg",href:"/guilda/"+Number(role.memberOf.id)}):c.button({label:"Criar ou entrar em uma guilda",size:"lg",href:"/jogo/"+h(game?.id||"")})}<p class="bh-tn-note" role="note">${leaderNote}</p></div>`:"";
-  const cta=mine?myTeam:notLeader?notLeader:canEnroll?`<div class="bh-tn-cta">${c.button({label:"Inscrever equipe grátis",size:"lg",href:"/inscricao/"+t.id})}</div>`
-    :canPay?`<div class="bh-tn-cta">${c.button({label:"Inscrever e pagar",size:"lg",href:"/inscricao/"+t.id})}
-        <p class="bh-tn-note" role="note">Vaga reservada por até 25 minutos. Pague ${h(money(t.fee_cents))} pelo Mercado Pago; a confirmação é automática.</p></div>`
+  const chaveBtn=`<div class="bh-tn-cta">${c.button({label:t.format==="mata-mata"?"Ver a chave":"Ver a tabela de pontos",variant:"ghost",size:"lg",href:"/torneio/"+t.id+"/chave"})}</div>`;
+  const cta=mine?myTeam+chaveBtn:notLeader?notLeader:canEnroll?`<div class="bh-tn-cta">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}</div>`
+    :canPay?`<div class="bh-tn-cta">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}
+        <p class="bh-tn-note" role="note">Monte a sala, chame o squad e cada um paga a sua parte de ${h(money(t.fee_cents))}.</p></div>`
     :paySoon?`<div class="bh-tn-cta">${c.button({label:"Inscrições pagas em breve",size:"lg",disabled:true})}
         <p class="bh-tn-note" role="note">As inscrições pagas abrem quando o Mercado Pago for ativado. Valor: ${h(money(t.fee_cents))}. Nenhuma cobrança é feita agora.</p></div>`
     :free?"":`<p class="bh-tn-note">Inscrições pagas dependem da verificação financeira oficial.</p>`;
@@ -187,7 +192,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
       ${deadline?`<p class="bh-tn-champ-note">Este campeonato fica no ar até ${h(fmtDay(deadline))}. Depois, o resultado segue no histórico das guildas e dos jogadores.</p>`:""}</div>`;
   }
   const prize=(label,value,tone="")=>`<div class="bh-tn-prize"${tone?` data-tone="${tone}"`:""}><span>${label}</span><b>${h(value)}</b></div>`;
-  const locked=`<section class="bh-sc-section"><div class="bh-wrap"><div class="bh-tn-locked"><span class="bh-tn-lock" aria-hidden="true"></span><div><h2>O campeonato abre para quem está inscrito</h2><p>${started?"As inscrições estão encerradas: o campeonato já começou. Guildas inscritas, jogadores e o histórico das quedas ficam visíveis só para quem está inscrito.":"Guildas inscritas, jogadores e o histórico das quedas aparecem aqui assim que a sua guilda estiver inscrita pelo líder."}</p></div>${(canEnroll||canPay)&&(!session||role.owned)?c.button({label:"Inscrever minha equipe",href:"/inscricao/"+t.id}):""}</div></div></section>`;
+  const locked=`<section class="bh-sc-section"><div class="bh-wrap"><div class="bh-tn-locked"><span class="bh-tn-lock" aria-hidden="true"></span><div><h2>O campeonato abre para quem está inscrito</h2><p>${started?"As inscrições estão encerradas: o campeonato já começou. Guildas inscritas, jogadores e o histórico das quedas ficam visíveis só para quem está inscrito.":"Guildas inscritas, jogadores e o histórico das quedas aparecem aqui assim que a sua guilda estiver inscrita pelo líder."}</p></div>${(canEnroll||canPay)?c.button({label:"Inscrever minha equipe",href:"/sala/nova/"+t.id}):""}</div></div></section>`;
 
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização do campeonato — ainda não publicada</div>':""}
   <div class="bh-sc bh-tn${inside?" bh-ar":""}">

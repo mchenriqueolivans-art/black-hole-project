@@ -41,6 +41,9 @@ const config = Object.freeze({
   mpCollectorId: String(process.env.MP_COLLECTOR_ID || "").trim(),
   mpCredentialMode: String(process.env.MP_CREDENTIAL_MODE || "test").trim().toLowerCase(),
   paymentsEnabled: process.env.MP_PAYMENTS_ENABLED === "true",
+  // Só no teste local (testar-local.js): o pagamento dividido da sala do time é simulado.
+  // Em produção fica desligado e a sala recusa pagar campeonato pago (nenhuma cobrança).
+  simulatedPayments: process.env.BH_PAGAMENTO_SIMULADO === "1" && process.env.NODE_ENV !== "production",
   publicBaseUrl: baseUrl(process.env.PUBLIC_BASE_URL || ""),
   port: Number(process.env.PORT || 3000),
   bindHost: process.env.BIND_HOST || "127.0.0.1",

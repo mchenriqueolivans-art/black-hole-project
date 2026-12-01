@@ -27,6 +27,7 @@ const {createAdminRoutes}=require("./routes/admin");
 const {createPublicRoutes}=require("./routes/public");
 const {createApiRoutes}=require("./routes/api");
 const {createWebhookRoute}=require("./routes/webhook");
+const {createSquadPages}=require("./routes/squad-pages");
 const {createLimiter}=require("./rate-limit");
 const requestContext=require("./request-context");
 const {safeReturnPath}=require("./validate");
@@ -46,6 +47,7 @@ const accountRoutes=createAccountRoutes({send,redirect,errorPage,readBody,cookie
 const adminRoutes=createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement});
 const publicRoutes=createPublicRoutes({send,json,errorPage,redirect});
 const apiRoutes=createApiRoutes({json,readBody,getSession:req=>accountRoutes.getSession(req),limiter:writeLimiter});
+const squadPages=createSquadPages({send,redirect,errorPage});
 const onWebhook=createWebhookRoute({send,readBody,processMercadoPagoEvent});
 const session=req=>accountRoutes.getSession(req);
 
@@ -109,6 +111,8 @@ async function route(req,res,u,current) {
     const limit=writeLimiter.hit("write:"+current.userId);
     if(!limit.ok) return tooMany(res,limit,false,isGuildAjax);
   }
+  // Sala do time e chave (2026-12-01); /inscricao/:id agora leva para a sala.
+  if(squadPages.handle(req,res,u,current)) return;
   if(publicRoutes.handle(req,res,u)) return;
   if(await apiRoutes.handle(req,res,u)) return;
   if(await accountRoutes.handle(req,res,u)) return;

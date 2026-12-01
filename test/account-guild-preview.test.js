@@ -99,7 +99,7 @@ test("página de torneio mostra vagas, premiação e classificação; rascunho n
   assert.match(html,/Guildas inscritas/);assert.match(html,/Premiação/);
   assert.doesNotMatch(html,/Classificação/,"sem tabela de pontos: a pontuação fica no Discord");
   assert.match(html,/vagas/);
-  assert.match(html,/Inscrever equipe grátis/,"gratuito e aberto: mostra inscrição");
+  assert.match(html,/Inscrever minha equipe/,"gratuito e aberto: mostra inscrição (sala do time)");
   const draft=store.createTournament({guildId:"3333333333333333333",ownerId:org,title:"Rascunho X",gameId:"valorant",
     startsAt:"2027-03-01T00:00:00.000Z",mode:"squad",teamSize:4,capacity:16,feeCents:0,rounds:3});
   assert.match(await (await get("/admin/preview/torneio/"+draft.id,sOrg)).text(),/Campeonato indisponível/);

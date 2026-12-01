@@ -244,6 +244,8 @@ function adminTournamentNew(session){
       ${field("Jogadores por equipe",'<input class="bh-input" name="team_size" type="number" min="1" max="10" value="4" required>')}
       ${field("Vagas",'<input class="bh-input" name="capacity" type="number" min="2" max="512" value="16" required>')}
       ${field("Inscrição (R$)",'<input class="bh-input" name="fee" type="number" min="0" max="100000" step="0.01" value="0" required>',"R$ 0,00: gratuito. Acima de zero: fica como rascunho pago, sem cobrança, até o Mercado Pago ser homologado.")}
+${field("Tipo (aparece na página do jogo)",`<select class="bh-input" name="category">${require("../../src/tournament-types").TYPES.map(x=>opt(x.id,x.name+" — "+x.text,"quedas")).join("")}</select>`)}
+      ${field("Formato da chave",`<select class="bh-input" name="format"><option value="quedas" selected>Por quedas (todos na mesma sala, pontos)</option><option value="mata-mata">Mata-mata (chave espelhada)</option></select>`,"Por quedas: os squads jogam juntos e somam pontos. Mata-mata: um contra um, quem perde sai.")}
       ${field("Quedas",'<input class="bh-input" name="rounds" type="number" min="1" max="50" value="3" required>')}
       ${field("Regras de veículos (opcional)",'<input class="bh-input" name="vehicle" value="Não se aplica">')}
       ${field("Prêmio 1º",'<input class="bh-input" name="first" value="A definir">')}
@@ -308,6 +310,8 @@ function adminTournament(t,session,wantedTab=""){
       ${field("Jogadores por equipe",'<input class="bh-input" name="team_size" type="number" min="1" max="10" required value="'+t.players_per_team+'">')}
       ${field("Vagas",'<input class="bh-input" name="capacity" type="number" min="2" max="512" required value="'+t.capacity+'">')}
       ${field("Inscrição (R$)",'<input class="bh-input" name="fee" type="number" min="0" step="0.01" required value="'+(t.fee_cents/100).toFixed(2)+'">',"Eventos pagos não abrem enquanto o Mercado Pago estiver desligado.")}
+${field("Tipo (aparece na página do jogo)",`<select class="bh-input" name="category">${require("../../src/tournament-types").TYPES.map(x=>opt(x.id,x.name+" — "+x.text,require("../../src/tournament-types").typeOf(t).id)).join("")}</select>`)}
+      ${field("Formato da chave",`<select class="bh-input" name="format">${[["quedas","Por quedas (todos na mesma sala, pontos)"],["mata-mata","Mata-mata (chave espelhada)"]].map(([m,l])=>opt(m,l,t.format||"quedas")).join("")}</select>`)}
       ${field("Quedas",'<input class="bh-input" name="rounds" type="number" min="1" max="50" required value="'+t.rounds+'">')}
       ${field("Veículos",'<input class="bh-input" name="vehicle" value="'+h(t.vehicle)+'">')}
       ${field("Prêmio 1º",'<input class="bh-input" name="first" value="'+h(t.prize_first)+'">')}

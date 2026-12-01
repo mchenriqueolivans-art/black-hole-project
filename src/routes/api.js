@@ -122,7 +122,9 @@ function createApiRoutes({json,readBody,getSession,limiter}){
     {method:"GET",pattern:/^\/api\/players\/(\d{16,22})$/,access:"member",run:showPlayer},
     {method:"GET",pattern:/^\/api\/me$/,access:"member",run:showMe},
     {method:"PUT",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:saveMyProfile},
-    {method:"DELETE",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:removeMyProfile}
+    {method:"DELETE",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:removeMyProfile},
+    // Sala do time, amigos por jogo, chat e convites (routes/social-api.js).
+    ...require("./social-api").SOCIAL_ROUTES
   ];
 
   function checkCsrf(req,session){

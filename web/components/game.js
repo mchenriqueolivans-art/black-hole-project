@@ -21,7 +21,8 @@ const store=require("../../src/store");
 const community=require("../../src/community");
 const requestContext=require("../../src/request-context");
 const {guildDialogs}=require("./guilds");
-const {html:h,fmtDay}=require("../../src/security");
+const {html:h,fmtDay,fmtDayTime}=require("../../src/security");
+const {TYPES,findType,typeOf}=require("../../src/tournament-types");
 const {assetUrl}=require("../../src/static-assets");
 
 // cut:true = imagem recortada, sem fundo (não recebe a máscara que funde no preto).
@@ -98,6 +99,14 @@ function hero(game,{market,guildActions=""}){
 
 // Troféu oficial com as luzes (mesmo bloco do painel do campeonato).
 const trophyArt=()=>`<div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="512" height="640"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div>`;
+// Sala do time (2026-12-01): o botão leva para a sala da pessoa, ou para escolher como entrar.
+function myRoom(t){
+  const session=requestContext.current()?.session||null;
+  if(!session)return null;
+  try{return require("../../src/squads").activeRoomFor(session.userId,t.id);}catch{return null;}
+}
+const mineHref=t=>{const r=myRoom(t);return r?"/sala/"+Number(r.id):"/sala/nova/"+Number(t.id);};
+const mineLabel=t=>myRoom(t)?"Abrir minha sala":"Inscrever minha equipe";
 function tournamentPanel(game,tournaments){
   // Sem campeonato com inscrição aberta e com uma final homologada: mostra o fim do campeonato.
   const stillOpen=tournaments.some(t=>t.status==="open");
@@ -142,7 +151,7 @@ function tournamentPanel(game,tournaments){
     <h2>${h(featured.title)}</h2>
     <p class="bh-ga-text">${h(PITCH[game.id]||"")}</p>
     <dl class="bh-ga-facts">${facts.map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join("")}</dl>
-    <div class="bh-row">${accepting?c.button({label:"Inscrever minha equipe",size:"lg",href:"/inscricao/"+Number(featured.id)})+c.button({label:"Ver o campeonato",variant:"ghost",size:"lg",href:"/torneio/"+Number(featured.id)}):c.button({label:"Ver o campeonato",size:"lg",href:"/torneio/"+Number(featured.id)})}</div></div><div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="512" height="640"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div></div>
+    <div class="bh-row">${accepting?c.button({label:mineLabel(featured),size:"lg",href:mineHref(featured)})+c.button({label:"Ver o campeonato",variant:"ghost",size:"lg",href:"/torneio/"+Number(featured.id)}):c.button({label:"Ver o campeonato",size:"lg",href:"/torneio/"+Number(featured.id)})}</div></div><div class="bh-ga-trophy" aria-hidden="true"><span class="bh-ga-trophy-rays"></span><span class="bh-ga-trophy-glow"></span><img class="bh-ga-trophy-img" src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="512" height="640"><span class="bh-ga-trophy-core"></span><svg class="bh-ga-sparks" viewBox="0 0 200 250" focusable="false"><path d="M22 28l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M182 116l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z"/><path d="M170 22l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/><path d="M26 150l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5-3.5-1.3 3.5-1.3z"/></svg></div></div>
     ${others.length?`<ul class="bh-ga-more">${others.map(t=>`<li><a href="/torneio/${Number(t.id)}"><strong>${h(t.title)}</strong><span>${h(fmtDay(t.starts_at))}</span></a></li>`).join("")}</ul>`:""}
   </div>`;
 }
@@ -178,7 +187,75 @@ function guildCard(g,rank=0){
   </a></li>`;
 }
 
-function gameArea(gameId,{preview=false,guildSearch=""}={}){
+// ---- Layout aprovado no quadro (dono, 2026-12-01): faixa do jogo + tipos de campeonato na
+// lateral + cartões do tipo escolhido + caixa "Recebeu um convite?". Liga na sala do time.
+function cupHero(game,guildActions){
+  const art=assetUrl(`images/jogo-${game.id}.webp`);
+  return `<section class="bh-gt-hero"><img class="bh-gt-hero-art" src="${h(art)}" alt="" aria-hidden="true" fetchpriority="high">
+    <div class="bh-wrap bh-gt-hero-in"><div class="bh-gt-hero-copy">
+      <nav class="bh-gt-crumb" aria-label="Você está em"><a href="/jogos">Jogos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
+      <h1>${h(game.name)}</h1></div>
+      ${guildActions?`<div class="bh-gt-hero-actions">${guildActions}</div>`:""}
+    </div></section>`;
+}
+function cupCard(t,{session,hot,loginHref}){
+  const type=typeOf(t);
+  const counts=store.counts(t.id);
+  const taken=Number(counts.confirmed||0)+Number(counts.pending||0);
+  const capacity=Math.max(1,Number(t.capacity)||1);
+  const n=Math.max(1,Number(t.players_per_team)||1);
+  const fee=Number(t.fee_cents)>0?money(t.fee_cents).replace(",00","")+" por time":"Grátis";
+  const full=taken>=capacity;
+  const room=myRoom(t);
+  let action;
+  if(t.status!=="open")action=`<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}">Ver campeonato</a>`;
+  else if(!session)action=`<a class="bh-btn bh-gt-cta" href="${h(loginHref)}">Entrar para inscrever</a>`;
+  else if(room)action=`<a class="bh-btn bh-gt-cta" href="/sala/${Number(room.id)}">Abrir minha sala</a>`;
+  else if(full)action=`<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}">Vagas esgotadas</a>`;
+  else action=`<a class="bh-btn bh-gt-cta" href="/sala/nova/${Number(t.id)}">Inscrever meu time</a>`;
+  return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
+    <div class="bh-gt-card-art"><img src="${h(assetUrl(`images/jogo-${t.game_id}.webp`))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span></div>
+    <div class="bh-gt-card-body">
+      <h3><a href="/torneio/${Number(t.id)}">${h(t.title)}</a></h3>
+      <p class="bh-gt-when">${h(fmtDayTime(t.starts_at))}</p>
+      <p class="bh-gt-info">${n>1?`Squad ${n} + 1 reserva`:"Solo"} · ${h(fee)}${t.prize_first&&t.prize_first!=="A definir"?` · 1º ${h(t.prize_first)}`:""}</p>
+      <p class="bh-gt-slots${full?" is-full":""}">${full?"Vagas esgotadas":`${taken} de ${capacity} vagas`}</p>
+      <span class="bh-gt-bar"><i data-pct="${Math.min(100,Math.round(taken*100/capacity))}"></i></span>
+      ${action}
+    </div></article></li>`;
+}
+function cupsArea(game,tournaments,{session,requestedType,loginHref}){
+  const byType=new Map(TYPES.map(x=>[x.id,[]]));
+  for(const t of tournaments)byType.get(typeOf(t).id).push(t);
+  const byDate=(a,b)=>(a.status==="open"?0:1)-(b.status==="open"?0:1)||String(a.starts_at).localeCompare(String(b.starts_at));
+  for(const list of byType.values())list.sort(byDate);
+  const asked=findType(requestedType);
+  const firstOpen=TYPES.find(x=>byType.get(x.id).some(t=>t.status==="open"));
+  const firstAny=TYPES.find(x=>byType.get(x.id).length);
+  const sel=asked||firstOpen||firstAny||TYPES[0];
+  const list=byType.get(sel.id);
+  const side=TYPES.map(x=>{
+    const count=byType.get(x.id).length;
+    return `<li><a class="bh-gt-type${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}?tipo=${h(x.id)}#campeonatos"${x.id===sel.id?' aria-current="true"':""}>
+      <i aria-hidden="true"></i><span><b>${h(x.name)}</b><small>${h(x.text)}</small></span><em>${count}</em></a></li>`;
+  }).join("");
+  const codeBox=`<form class="bh-gt-code" data-gt-code>
+    <strong>Recebeu um convite?</strong><span>Cole o código da sala que o seu capitão mandou</span>
+    <div><label class="bh-visually-hidden" for="gt-code">Código da sala</label><input id="gt-code" name="codigo" maxlength="7" placeholder="BH-7K2Q" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
+    ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}</div>
+    <p class="bh-gt-code-error" role="alert" hidden></p></form>`;
+  const empty=!tournaments.length
+    ?`<div class="bh-gt-empty"><strong>Nenhum campeonato publicado</strong><p>${h(PITCH[game.id]||"O próximo campeonato será anunciado aqui.")} Assim que a organização publicar o próximo campeonato de ${h(game.name)}, ele aparece aqui.</p></div>`
+    :`<div class="bh-gt-empty"><strong>Nenhum campeonato de ${h(sel.name)} agora</strong><p>Escolha outro tipo na lista ao lado. Quando abrir um campeonato deste tipo, ele aparece aqui.</p></div>`;
+  const hot=list.find(t=>t.status==="open");
+  return `<section class="bh-gt" id="campeonatos"><div class="bh-wrap bh-gt-grid">
+    <aside class="bh-gt-side"><p class="bh-gt-kicker">Tipos de campeonato</p><ul class="bh-gt-types">${side}</ul>${codeBox}</aside>
+    <div class="bh-gt-main" data-type="${h(sel.id)}"><p class="bh-gt-kicker">${h(sel.name)}</p><h2>${h(sel.text)}</h2><p class="bh-gt-lead">${h(sel.lead)}</p>
+      ${list.length?`<ul class="bh-gt-cards">${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>`:empty}</div>
+  </div></section>`;
+}
+
+function gameArea(gameId,{preview=false,guildSearch="",type=""}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/jogos"})})}</div></section>`});
@@ -215,9 +292,15 @@ function gameArea(gameId,{preview=false,guildSearch=""}={}){
     ${dialogs}
   </div></section>`;
 
+  // Jogos com campeonato usam o layout novo (tipos na lateral); mercado e jogo externo seguem como antes.
+  const cups=!market&&!EXTERNAL_GAME[game.id];
+  const top=cups?cupHero(game,guildActions)+cupsArea(game,tournaments,{session,requestedType:type,loginHref}):hero(game,{market,guildActions})+destaque;
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da área de jogo — ainda não publicada</div>':""}
-    <div class="bh-ga" data-game="${h(game.id)}">${hero(game,{market,guildActions})}${destaque}${guildas}</div>`;
+    <div class="bh-ga" data-game="${h(game.id)}">${top}${guildas}</div>`;
   return c.page({title:game.name,description:`${game.name} na BLACK HOLE: campeonato e guildas.`,
-    body,styles:dialogs?["game.css","guildas.css"]:["game.css"],scripts:dialogs?["ui/guildas.js"]:[]});
+    body,
+    // Bolha do chat (amigos e guilda deste jogo): só na página do jogo e só com login.
+    styles:[...(dialogs?["game.css","guildas.css"]:["game.css"])],
+    scripts:[...(dialogs?["ui/guildas.js"]:[]),...(cups?["ui/jogo-tipos.js"]:[]),...(session&&!market?["ui/chat.js"]:[])]});
 }
 module.exports={gameArea};

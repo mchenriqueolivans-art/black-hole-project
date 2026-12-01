@@ -276,6 +276,97 @@ const MIGRATIONS=Object.freeze([
       );
       CREATE INDEX referral_withdrawals_owner ON referral_withdrawals(discord_id,id);
       CREATE INDEX referral_withdrawals_status ON referral_withdrawals(status,id);`)
+  },
+  {
+    version:17,
+    name:"sala_do_time_amigos_chat",
+    // 2026-12-01: fluxo novo de inscrição (sala do time), amizades por jogo, bloqueios,
+    // chat (amigos e guilda) e chave de mata-mata. Só acrescenta tabelas e uma coluna.
+    // format: 'quedas' = pontos por queda (o que já existia); 'mata-mata' = chave espelhada.
+    // category: tipo mostrado na página do jogo (src/tournament-types.js); vazio = deduzido do formato.
+    up:db=>db.exec(`ALTER TABLE tournaments ADD COLUMN format TEXT NOT NULL DEFAULT 'quedas' CHECK(format IN ('quedas','mata-mata'));
+      ALTER TABLE tournaments ADD COLUMN category TEXT;
+      CREATE TABLE friendships (
+        game_id TEXT NOT NULL,
+        low_id TEXT NOT NULL,
+        high_id TEXT NOT NULL,
+        requested_by TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        accepted_at TEXT,
+        PRIMARY KEY(game_id,low_id,high_id),
+        CHECK(low_id<high_id)
+      );
+      CREATE INDEX friendships_high ON friendships(game_id,high_id);
+      CREATE TABLE user_blocks (
+        blocker_id TEXT NOT NULL,
+        blocked_id TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(blocker_id,blocked_id)
+      );
+      CREATE TABLE chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        channel TEXT NOT NULL,
+        sender_id TEXT NOT NULL,
+        body TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX chat_messages_channel ON chat_messages(channel,id);
+      CREATE TABLE chat_reads (
+        discord_id TEXT NOT NULL,
+        channel TEXT NOT NULL,
+        last_id INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(discord_id,channel)
+      );
+      CREATE TABLE squad_rooms (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
+        captain_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        code TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','confirmed','cancelled')),
+        prize_mode TEXT CHECK(prize_mode IN ('equal','captain','advanced')),
+        owner_pct INTEGER NOT NULL DEFAULT 0 CHECK(owner_pct BETWEEN 0 AND 90),
+        pay_mode TEXT NOT NULL DEFAULT 'equal' CHECK(pay_mode IN ('equal','captain','custom')),
+        registration_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX squad_rooms_tournament ON squad_rooms(tournament_id,status);
+      CREATE TABLE squad_members (
+        room_id INTEGER NOT NULL REFERENCES squad_rooms(id),
+        discord_id TEXT NOT NULL,
+        slot INTEGER NOT NULL,
+        reserve INTEGER NOT NULL DEFAULT 0 CHECK(reserve IN (0,1)),
+        pay_cents INTEGER NOT NULL DEFAULT 0 CHECK(pay_cents>=0),
+        paid_at TEXT,
+        prize_ok INTEGER NOT NULL DEFAULT 0 CHECK(prize_ok IN (0,1)),
+        joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(room_id,discord_id),
+        UNIQUE(room_id,slot)
+      );
+      CREATE INDEX squad_members_user ON squad_members(discord_id);
+      CREATE TABLE squad_invites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        room_id INTEGER NOT NULL REFERENCES squad_rooms(id),
+        from_id TEXT NOT NULL,
+        to_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined','expired','cancelled','blocked')),
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      );
+      CREATE INDEX squad_invites_to ON squad_invites(to_id,status);
+      CREATE INDEX squad_invites_room ON squad_invites(room_id,status);
+      CREATE TABLE bracket_matches (
+        tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
+        round INTEGER NOT NULL,
+        slot INTEGER NOT NULL,
+        a_reg INTEGER,
+        b_reg INTEGER,
+        winner_reg INTEGER,
+        decided_by TEXT,
+        decided_at TEXT,
+        PRIMARY KEY(tournament_id,round,slot)
+      );`)
   }
 ]);
 

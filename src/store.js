@@ -70,10 +70,16 @@ CREATE TABLE IF NOT EXISTS official_tournaments (
 function row(sql,...args) { return db.prepare(sql).get(...args); }
 function all(sql,...args) { return db.prepare(sql).all(...args); }
 function run(sql,...args) { return db.prepare(sql).run(...args); }
+// Transação. Chamada dentro de outra transação, só roda junto da de fora (sem abrir outra):
+// se algo falhar, a de fora desfaz tudo.
+let txDepth=0;
 function tx(callback) {
+  if(txDepth>0) return callback();
   db.exec("BEGIN IMMEDIATE");
+  txDepth++;
   try { const result = callback(); db.exec("COMMIT"); return result; }
   catch(error) { db.exec("ROLLBACK"); throw error; }
+  finally { txDepth--; }
 }
 function audit(event,entityId,actor,metadata="") {
   run("INSERT INTO audit_logs(event,entity_id,actor,metadata) VALUES(?,?,?,?)",event,entityId || null,actor || null,String(metadata).slice(0,1000));
@@ -166,11 +172,15 @@ function createTournament(data) {
     data.guildId,data.ownerId,name,data.startsAt,data.mode,data.teamSize,data.capacity,data.feeCents,
     data.rounds,cleanName(data.vehicle || "Livre",80),data.first || "A definir",data.second || "A definir",data.mvp || "A definir",data.banner || null,gameId);
   const id=Number(result.lastInsertRowid);
+  if(data.format==="mata-mata") run("UPDATE tournaments SET format='mata-mata' WHERE id=?",id);
+  if(data.category) run("UPDATE tournaments SET category=? WHERE id=?",String(data.category),id);
   audit("tournament.created",id,data.ownerId,name);
   return tournament(id);
 }
 function requirePaidTournamentOpen(t) {
   if(Number(t.fee_cents)<=0)return;
+  // Teste local: o pagamento da sala do time é simulado, então o campeonato pago pode abrir.
+  if(config.simulatedPayments)return;
   if(!config.paymentsEnabled)
     throw new Error("Campeonato pago salvo como rascunho. Para abrir inscrições, precisamos homologar e ativar o Mercado Pago. Nenhuma cobrança foi iniciada.");
   requirePaymentsReady();
@@ -199,6 +209,8 @@ function editTournament(id,data,actor) {
     if(t.status==="open"&&feeCents>0) requirePaidTournamentOpen({fee_cents:feeCents});
     run(`UPDATE tournaments SET title=?,starts_at=?,mode=?,players_per_team=?,capacity=?,fee_cents=?,rounds=?,vehicle=?,prize_first=?,prize_second=?,prize_mvp=?,banner_url=?,game_id=? WHERE id=?`,
       title,data.startsAt,mode,teamSize,capacity,feeCents,rounds,vehicle,data.first||"A definir",data.second||"A definir",data.mvp||"A definir",data.banner||null,gameId,id);
+    if(data.format==="mata-mata"||data.format==="quedas") run("UPDATE tournaments SET format=? WHERE id=?",data.format,id);
+    if(data.category) run("UPDATE tournaments SET category=? WHERE id=?",String(data.category),id);
     audit("tournament.edited",id,actor,title);
     return tournament(id);
   });

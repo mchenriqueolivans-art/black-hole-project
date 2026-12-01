@@ -45,7 +45,7 @@ function createPublicRoutes({send,json,errorPage,redirect}){
     // (arquivo historico, sem area publica propria).
     // A lista vem do registro (src/games.js): jogo novo ganha página sem mexer aqui.
     const gameRoute=/^\/jogo\/([a-z0-9-]{1,40})$/.exec(path);
-    if(gameRoute&&games.findGame(gameRoute[1])){send(res,200,gameArea(gameRoute[1],{guildSearch:u.searchParams.get("guilda")||""}));return true;}
+    if(gameRoute&&games.findGame(gameRoute[1])){send(res,200,gameArea(gameRoute[1],{guildSearch:u.searchParams.get("guilda")||"",type:u.searchParams.get("tipo")||""}));return true;}
     if(path==="/jogo/legacy"){send(res,200,pages.gameHub("legacy"));return true;}
     const apiOfficial=/^\/api\/public\/tournaments\/(\d+)\/results$/.exec(path);
     if(apiOfficial){

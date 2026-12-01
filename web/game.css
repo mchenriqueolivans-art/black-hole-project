@@ -512,3 +512,76 @@
 @media (max-width:640px){.bh-ga-search{flex-basis:100%;max-width:none}}
 /* Fortnite: a arte vertical tem o logo no topo; mostra a partir de cima para o logo aparecer inteiro. */
 .bh-ga[data-game="fortnite"] .bh-ga-figure:not(.is-cut) img{object-position:50% 0}
+
+/* ---- Layout aprovado (2026-12-01): faixa do jogo, tipos de campeonato e cartões ----
+   Usado em todos os jogos com campeonato (o mercado do GTA e o jogo externo seguem o de cima). */
+.bh-gt-hero{position:relative;overflow:hidden;border-bottom:1px solid var(--ga-line)}
+.bh-gt-hero-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;opacity:.5}
+.bh-gt-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000 22%,rgba(0,0,0,.25) 75%),linear-gradient(0deg,#000 2%,transparent 60%)}
+.bh-gt-hero-in{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding-bottom:44px;padding-top:120px}
+.bh-gt-crumb{color:var(--ga-mute);font-size:.95rem}
+.bh-gt-crumb a{color:inherit;text-decoration:none}
+.bh-gt-crumb a:hover{color:#fff}
+.bh-gt-hero h1{margin:8px 0 0;font-size:clamp(2.6rem,6vw,4.6rem);line-height:.95;font-weight:900;font-stretch:var(--bh-display-stretch);text-transform:uppercase}
+.bh-gt-hero-actions{display:flex;gap:12px;flex-wrap:wrap}
+.bh-gt-hero-actions .bh-btn{min-height:3.25rem;padding-inline:1.6rem}
+.bh-ga .bh-gt-hero-actions .bh-btn:last-child{--btn-bg:#facc15;--btn-fg:#1a1300;--btn-line:#facc15}
+.bh-gt{padding:44px 0 56px}
+.bh-gt-grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:40px;align-items:start}
+.bh-gt-kicker{margin:0;font-size:.76rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#a78bfa}
+.bh-gt-side .bh-gt-kicker{padding:0 16px 14px}
+.bh-gt-types{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.bh-gt-type{--c:#a78bfa;display:flex;align-items:flex-start;gap:14px;padding:14px 16px;border-radius:16px;border:1px solid transparent;color:#fff;text-decoration:none;transition:background .15s,border-color .15s}
+.bh-gt-type:hover{background:rgba(255,255,255,.04)}
+.bh-gt-type.is-on{background:rgba(167,139,250,.12);border-color:rgba(167,139,250,.5)}
+.bh-gt-type.is-empty{opacity:.45}
+.bh-gt-type>i{width:13px;height:13px;border-radius:50%;background:var(--c);flex:none;margin-top:6px}
+.bh-gt-type span{flex:1;display:flex;flex-direction:column;gap:3px}
+.bh-gt-type b{font-size:1.05rem}
+.bh-gt-type small{color:var(--ga-mute);font-size:.86rem}
+.bh-gt-type em{font-style:normal;font-size:.8rem;font-weight:900;min-width:26px;height:26px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+[data-type="eliminatoria"]{--c:#a78bfa}[data-type="quedas"]{--c:#22d3ee}[data-type="relampago"]{--c:#fb923c}[data-type="liga"]{--c:#38bdf8}
+[data-type="contra-squad"]{--c:#fb7185}[data-type="treino"]{--c:#34d399}[data-type="convite"]{--c:#facc15}
+.bh-gt-code{margin-top:22px;padding:20px;border-radius:18px;border:1px solid rgba(250,204,21,.4);background:linear-gradient(160deg,rgba(250,204,21,.1),rgba(10,8,18,.9));display:flex;flex-direction:column;gap:8px}
+.bh-gt-code strong{font-size:1.05rem}
+.bh-gt-code>span{color:var(--ga-mute);font-size:.88rem}
+.bh-gt-code div{display:flex;gap:8px;margin-top:6px}
+.bh-gt-code input{flex:1;min-width:0;min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#fde68a;font:inherit;font-weight:800;letter-spacing:.14em;padding:0 14px}
+.bh-gt-code input:focus{outline:2px solid #facc15}
+.bh-ga .bh-gt-code .bh-btn{--btn-bg:#facc15;--btn-fg:#1a1300;min-height:46px}
+.bh-gt-code-error{margin:0;color:#fecaca;font-size:.85rem}
+.bh-gt-code-error[hidden]{display:none}
+.bh-gt-main h2{margin:6px 0 4px;font-size:clamp(1.5rem,2.6vw,2rem);font-weight:800;font-stretch:100%;text-transform:none}
+.bh-gt-lead{margin:0 0 22px;color:var(--ga-mute)}
+.bh-gt-cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
+.bh-gt-card{--c:#a78bfa;height:100%;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;border:1px solid rgba(167,139,250,.18);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+.bh-gt-card.is-hot{border:2px solid var(--c);box-shadow:0 20px 60px color-mix(in srgb,var(--c) 30%,transparent)}
+.bh-gt-card-art{position:relative;height:150px;overflow:hidden}
+.bh-gt-card-art img{width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+.bh-gt-card-art::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0b0912,transparent 70%)}
+.bh-gt-tag{position:absolute;left:12px;top:12px;z-index:1;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c);background:rgba(0,0,0,.6);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
+.bh-gt-tag i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.bh-gt-card-body{flex:1;display:flex;flex-direction:column;gap:8px;padding:14px 18px 18px}
+.bh-gt-card h3{margin:0;font-size:1.15rem;line-height:1.25}
+.bh-gt-card h3 a{color:#fff;text-decoration:none}
+.bh-gt-card h3 a:hover{text-decoration:underline}
+.bh-gt-card p{margin:0}
+.bh-gt-when{color:#d8ccff;font-size:.92rem}
+.bh-gt-info{color:var(--ga-mute);font-size:.86rem}
+.bh-gt-slots{font-size:.82rem;font-weight:800;color:var(--ga-mute)}
+.bh-gt-slots.is-full{color:#fb7185}
+.bh-gt-bar{display:block;height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
+.bh-gt-bar i{display:block;height:100%;width:0;background:var(--c);border-radius:6px}
+.bh-ga .bh-gt-card .bh-gt-cta{margin-top:auto;min-height:44px;--btn-bg:#7c3aed;--btn-fg:#fff;--btn-line:#7c3aed}
+.bh-ga .bh-gt-card .bh-gt-cta:hover{--btn-bg:#8449f0}
+.bh-ga .bh-gt-card .bh-gt-cta[data-variant="ghost"]{--btn-bg:transparent;--btn-line:var(--bh-line-strong)}
+.bh-gt-empty{padding:28px;border-radius:18px;border:1px dashed rgba(255,255,255,.16);color:var(--ga-mute)}
+.bh-gt-empty strong{display:block;color:#fff;font-size:1.1rem;margin-bottom:6px}
+.bh-gt-empty p{margin:0}
+@media (max-width:899px){
+  .bh-gt-grid{grid-template-columns:1fr;gap:24px}
+  .bh-gt-hero-in{flex-direction:column;align-items:flex-start;padding-top:90px}
+  .bh-gt-types{flex-direction:row;overflow-x:auto;gap:8px;padding-bottom:6px}
+  .bh-gt-type{flex:none;padding:10px 14px}
+  .bh-gt-type small{display:none}
+}
