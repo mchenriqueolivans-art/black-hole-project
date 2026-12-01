@@ -148,7 +148,7 @@
 .bh-sala-guildhead span{display:flex;flex-direction:column}
 .bh-sala-guildhead small{color:var(--bh-ok);font-size:.75rem}
 .bh-sala-guildlogo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#22d3ee);display:grid!important;place-items:center;font-weight:900;font-size:.7rem}
-.bh-sala-rows{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.bh-sala-rows{flex:0 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px}
 .bh-sala-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;border:1px solid transparent;cursor:pointer}
 .bh-sala-row:has(input:checked){background:rgba(167,139,250,.12);border-color:rgba(167,139,250,.4)}
 .bh-sala-row[data-state="in"],.bh-sala-row[data-state="no"],.bh-sala-row[data-state="busy"],.bh-sala-row[data-state="cancelled"],.bh-sala-row[data-state="expired"]{opacity:.6;cursor:default}
