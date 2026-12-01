@@ -18,35 +18,22 @@ const {assetUrl}=require("../../src/static-assets");
 const num=value=>Number(value||0).toLocaleString("pt-BR");
 
 /*
- * Seletor de jogo em RODA (dono, 2026-11-24): as cartas da aba Jogos num arco em 3D, 3 à
- * vista (a da frente e uma de cada lado, inclinadas). As setas, o arrastar do dedo e as
- * setas do teclado giram a roda e os outros jogos vão aparecendo; clicar numa carta do
- * lado traz ela para a frente; clicar na da frente abre o ranking daquele jogo. A busca
- * filtra a roda. Sem JS, vira uma faixa que rola para o lado (tudo continua sendo link).
- * Comportamento em ui/ranking-ring.js.
+ * Seletor de jogo em FILEIRA (dono, 2026-12-01): a roda 3D ocupava a primeira tela inteira e a
+ * lista só aparecia lá embaixo. Agora é uma fileira de botões com a miniatura de cada jogo;
+ * no celular ela rola para o lado. Tudo é link (funciona sem JS).
  */
 function gameStage(kind,game){
-  const link=id=>"/ranking?tipo="+kind+(id?"&jogo="+encodeURIComponent(id):"")+"#ranking-jogos";
-  const start=Math.max(0,GAMES.findIndex(g=>g.id===game));
-  const card=(g,i)=>{
-    const on=game===g.id;
-    return `<li class="bh-rk-slot${i===start?" is-front":""}"${c.gameSearchAttrs(g)} data-name="${h(g.name)}">${c.coverCard(g,{href:link(g.id),small:true,selected:on,intro:"",cta:on?"":"Ver ranking",
-      badge:on?'<span class="bh-gc-on"><span aria-hidden="true">✓</span> Selecionado</span>':""})}</li>`;
+  const link=id=>"/ranking?tipo="+kind+(id?"&amp;jogo="+encodeURIComponent(id):"")+"#ranking-jogos";
+  const chip=g=>{
+    const on=game===g.id,art=c.GAME_ART[g.id],thumb=art?{src:"images/jogo-"+g.id+"-chip.webp"}:null;
+    return `<a class="bh-rk-chip" data-game="${h(g.id)}" href="${link(g.id)}"${on?' aria-current="page"':""}>${thumb?`<img src="${assetUrl(thumb.src)}" alt="" width="32" height="32" loading="lazy" decoding="async">`:`<span class="bh-rk-chip-tag" aria-hidden="true">${h(g.tag)}</span>`}<span>${h(g.name)}</span></a>`;
   };
-  const arrow=(dir,label,d)=>`<button type="button" class="bh-rk-arrow" data-rk-${dir} aria-label="${label}" aria-controls="ranking-carrossel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg></button>`;
-  const first=GAMES[start];
-  return `<div class="bh-rk-stage" data-rk-ring>
-      <div class="bh-rk-stage-search">${c.gameSearch({scope:"#ranking-jogos",id:"busca-jogo-ranking",label:"Buscar jogo no ranking",placeholder:"Buscar jogo…",total:GAMES.length})}${c.gameSearchEmpty()}</div>
-      <span class="bh-rk-stage-glow" aria-hidden="true"></span><span class="bh-rk-stage-floor" aria-hidden="true"></span>
-      <ul class="bh-rk-ring" id="ranking-carrossel" role="list" aria-label="Jogos do ranking">${GAMES.map(card).join("")}</ul>
-      <div class="bh-rk-ring-foot">${arrow("prev","Jogo anterior","M15 5l-7 7 7 7")}
-        <span class="bh-rk-ring-count" data-rk-count aria-hidden="true">${String(start+1).padStart(2,"0")} / ${String(GAMES.length).padStart(2,"0")}</span>
-        <span class="bh-rk-ring-title" data-rk-title aria-live="polite">${h(first.name)}</span>
-        ${arrow("next","Próximo jogo","M9 5l7 7-7 7")}</div>
-    </div>`;
+  return `<nav class="bh-rk-games" aria-label="Escolher jogo do ranking">${GAMES.map(chip).join("")}</nav>`;
 }
 
+const stat=(played,value)=>played?num(value):"—";
 function playerRow(p){
+  const played=Number(p.tournaments)>0;
   const tag=p.guild_tag?`<a class="bh-rk-tag" href="/guilda/${Number(p.guild_id)}">${h(p.guild_tag)}</a>`:`<span class="bh-rk-tag bh-rk-tag--none">Sem guilda</span>`;
   return `<li class="bh-rk-row${p.rank<=3&&p.tournaments>0?" bh-rk-row--top":""}" data-rank="${p.rank}">
     <span class="bh-rk-pos" aria-label="Posição ${p.rank}">${p.rank}</span>
@@ -54,14 +41,15 @@ function playerRow(p){
       <img class="bh-rk-avatar" src="${h(community.avatarUrl(p))}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer">
       <span class="bh-rk-name"><b>${h(p.display_name)}${verifiedBadge(p)}</b><small>@${h(p.username)}</small></span></a>
     ${tag}
-    <span class="bh-rk-num"><b>${num(p.tournaments)}</b><small>campeonatos</small></span>
-    <span class="bh-rk-num"><b>${num(p.titles)}</b><small>títulos</small></span>
-    <span class="bh-rk-num bh-rk-num--main"><b>${num(p.kills)}</b><small>abates</small></span>
+    <span class="bh-rk-num"><b>${stat(played,p.tournaments)}</b><small>campeonatos</small></span>
+    <span class="bh-rk-num"><b>${stat(played,p.titles)}</b><small>títulos</small></span>
+    <span class="bh-rk-num bh-rk-num--main"><b>${stat(played,p.kills)}</b><small>abates</small></span>
   </li>`;
 }
 
 
 function guildRow(g){
+  const played=Number(g.tournaments)>0;
   const logo=community.guildLogo(g);
   const tag=String(g.tag||"").slice(0,6);
   return `<li class="bh-rk-row bh-rk-row--guild${g.rank<=3&&g.tournaments>0?" bh-rk-row--top":""}" data-rank="${g.rank}">
@@ -70,15 +58,15 @@ function guildRow(g){
       <span class="bh-rk-logo"><span aria-hidden="true">${h(tag.slice(0,3))}</span>${logo?`<img src="${h(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}</span>
       <span class="bh-rk-name"><b>${h(g.name)}</b><small>${h(findGame(g.game_id)?.name||"")} · líder ${h(g.owner_name||"a definir")}</small></span></a>
     <span class="bh-rk-tag">${h(tag)}</span>
-    <span class="bh-rk-num"><b>${num(g.titles)}</b><small>títulos</small></span>
-    <span class="bh-rk-num"><b>${num(g.kills)}</b><small>abates</small></span>
-    <span class="bh-rk-num bh-rk-num--main"><b>${num(g.wins)}</b><small>vitórias</small></span>
+    <span class="bh-rk-num"><b>${stat(played,g.titles)}</b><small>títulos</small></span>
+    <span class="bh-rk-num"><b>${stat(played,g.kills)}</b><small>abates</small></span>
+    <span class="bh-rk-num bh-rk-num--main"><b>${stat(played,g.wins)}</b><small>vitórias</small></span>
   </li>`;
 }
 
 const KINDS={jogadores:"jogadores",guildas:"guildas"};
 const shell=(inner,title,game="")=>c.page({title,description:"Ranking de jogadores e de guildas da BLACK HOLE ESPORTS.",
-  body:`<div class="bh-rk"${game?` data-game="${h(game)}"`:""}><div class="bh-rk-glow" aria-hidden="true"></div><div class="bh-wrap">${inner}</div></div>`,styles:["ranking.css"],scripts:["ui/ranking-ring.js"]});
+  body:`<div class="bh-rk"${game?` data-game="${h(game)}"`:""}><div class="bh-rk-glow" aria-hidden="true"></div><div class="bh-wrap">${inner}</div></div>`,styles:["ranking.css"]});
 
 function rankingPage(selectedGame="",selectedKind=""){
   // Sem tela de escolha (o dono tirou em 2026-11-20): /ranking abre direto nos jogadores e a troca fica no topo.

@@ -72,6 +72,13 @@
 /* 3º: ação de redes */
 .bh-id-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--bh-space-2);margin-top:var(--bh-space-4)}
 .bh-id-actions .bh-btn{letter-spacing:.08em;text-transform:uppercase}
+/* redes sociais em ícones (dono, 2026-12-01) */
+.bh-id-socials{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.bh-id-socials-link{display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;border:1px solid var(--bh-line-strong,rgba(255,255,255,.2));background:rgba(255,255,255,.04);
+  transition:border-color var(--bh-fast) ease,background var(--bh-fast) ease,transform var(--bh-fast) ease}
+.bh-id-socials-link img{width:20px;height:20px;filter:invert(1)}
+.bh-id-socials-link:hover{border-color:var(--bh-violet-bright,#a78bfa);background:rgba(167,139,250,.14);transform:translateY(-2px)}
+.bh-id-socials-link:focus-visible{outline:2px solid var(--bh-violet-bright,#a78bfa);outline-offset:3px}
 
 /* Configuração: engrenagem de prata em botão circular, junto das redes sociais. */
 .bh-id-settings{appearance:none;display:inline-grid;place-items:center;flex:0 0 2.75rem;
@@ -183,7 +190,8 @@ a.bh-id-social:hover .bh-id-social-go{opacity:1;transform:translate(2px,-2px)}
   .bh-id-actions{justify-content:center}
   .bh-id-guild{justify-content:center}
   .bh-id-guild-name{text-align:center}
-  .bh-fp-grid{grid-template-columns:1fr;gap:var(--bh-space-4)}
+  .bh-fp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--bh-space-4) var(--bh-space-4)}
+  .bh-id-socials{justify-content:center}
   .bh-fp-grid>div{text-align:left}
   .bh-id-titles{justify-content:flex-start}
 }
@@ -245,5 +253,11 @@ a.bh-id-social:hover .bh-id-social-go{opacity:1;transform:translate(2px,-2px)}
 .bh-fp-setup-list span{display:grid;gap:.1rem;min-width:0}
 .bh-fp-setup-list small{font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--bh-steel)}
 .bh-fp-setup-list b{font-size:var(--bh-text-sm);font-weight:700;color:var(--bh-white);overflow-wrap:anywhere}
+@media (max-width:640px){
+  .bh-fp-setup-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .bh-fp-setup-list li{flex-direction:column;align-items:flex-start;gap:.4rem;padding:.6rem .65rem}
+  .bh-fp-setup-list svg{width:1.3rem;height:1.3rem}
+  .bh-fp-setup-list b{font-size:.82rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+}
 
 .bh-fp-roles:empty{display:none}

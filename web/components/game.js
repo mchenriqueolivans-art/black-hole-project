@@ -290,22 +290,24 @@ function cupsArea(game,tournaments,{session,requestedType,loginHref}){
   const list=byType.get(sel.id);
   const side=TYPES.map(x=>{
     const count=byType.get(x.id).length;
-    return `<li><a class="bh-gt-type${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}?tipo=${h(x.id)}#campeonatos"${x.id===sel.id?' aria-current="true"':""}>
+    return `<li><a class="bh-gt-type${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" title="${h(x.text)}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}?tipo=${h(x.id)}#campeonatos"${x.id===sel.id?' aria-current="true"':""}>
       <i aria-hidden="true"></i><span><b>${h(x.name)}</b><small>${h(x.text)}</small></span><em>${count}</em></a></li>`;
   }).join("");
   const codeBox=`<form class="bh-gt-code" data-gt-code>
-    <strong>Recebeu um convite?</strong><span>Cole o código da sala que o seu capitão mandou</span>
+    <span class="bh-gt-code-text"><strong>Tem o código da sala do seu time?</strong><span>Cole o código que o seu capitão mandou</span></span>
     <div><label class="bh-visually-hidden" for="gt-code">Código da sala</label><input id="gt-code" name="codigo" maxlength="7" placeholder="BH-7K2Q" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
     ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}</div>
     <p class="bh-gt-code-error" role="alert" hidden></p></form>`;
   const empty=!tournaments.length
     ?`<div class="bh-gt-empty"><strong>Nenhum campeonato publicado</strong><p>${h(PITCH[game.id]||"O próximo campeonato será anunciado aqui.")} Assim que a organização publicar o próximo campeonato de ${h(game.name)}, ele aparece aqui.</p></div>`
-    :`<div class="bh-gt-empty"><strong>Nenhum campeonato de ${h(sel.name)} agora</strong><p>Escolha outro tipo na lista ao lado. Quando abrir um campeonato deste tipo, ele aparece aqui.</p></div>`;
+    :`<div class="bh-gt-empty"><strong>Nenhum campeonato de ${h(sel.name)} agora</strong><p>Escolha outro tipo acima. Quando abrir um campeonato deste tipo, ele aparece aqui.</p></div>`;
   const hot=list.find(t=>t.status==="open");
+  const intro=tournaments.length?`<p class="bh-gt-kicker">${h(sel.name)}</p><h2>${h(sel.text)}</h2><p class="bh-gt-lead">${h(sel.lead)}</p>`:"";
   return `<section class="bh-gt" id="campeonatos"><div class="bh-wrap bh-gt-grid">
-    <aside class="bh-gt-side"><p class="bh-gt-kicker">Tipos de campeonato</p><ul class="bh-gt-types">${side}</ul>${codeBox}</aside>
-    <div class="bh-gt-main" data-type="${h(sel.id)}"><p class="bh-gt-kicker">${h(sel.name)}</p><h2>${h(sel.text)}</h2><p class="bh-gt-lead">${h(sel.lead)}</p>
+    <div class="bh-gt-side"><p class="bh-gt-kicker">Tipos de campeonato</p><ul class="bh-gt-types">${side}</ul></div>
+    <div class="bh-gt-main" data-type="${h(sel.id)}">${intro}
       ${list.length?`<ul class="bh-gt-cards">${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>`:empty}</div>
+    ${codeBox}
   </div></section>`;
 }
 

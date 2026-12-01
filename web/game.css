@@ -545,25 +545,28 @@
 .bh-gt-hero-actions .bh-btn{min-height:3.25rem;padding-inline:1.6rem}
 .bh-ga .bh-gt-hero-actions .bh-btn:last-child{--btn-bg:#facc15;--btn-fg:#1a1300;--btn-line:#facc15}
 .bh-gt{padding:44px 0 56px}
-.bh-gt-grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:40px;align-items:start}
+.bh-gt-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
 .bh-gt-kicker{margin:0;font-size:.76rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#a78bfa}
-.bh-gt-side .bh-gt-kicker{padding:0 16px 14px}
-.bh-gt-types{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-.bh-gt-type{--c:#a78bfa;display:flex;align-items:flex-start;gap:14px;padding:14px 16px;border-radius:16px;border:1px solid transparent;color:#fff;text-decoration:none;transition:background .15s,border-color .15s}
+.bh-gt-side .bh-gt-kicker{padding:0 0 12px}
+.bh-gt-types{list-style:none;margin:0;padding:0 0 4px;display:flex;flex-wrap:wrap;gap:8px}
+.bh-gt-type{--c:#a78bfa;display:flex;align-items:center;gap:10px;padding:9px 12px 9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.1);color:#fff;text-decoration:none;transition:background .15s,border-color .15s}
 .bh-gt-type:hover{background:rgba(255,255,255,.04)}
 .bh-gt-type.is-on{background:rgba(167,139,250,.12);border-color:rgba(167,139,250,.5)}
 .bh-gt-type.is-empty{opacity:.45}
-.bh-gt-type>i{width:13px;height:13px;border-radius:50%;background:var(--c);flex:none;margin-top:6px}
+.bh-gt-type>i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
 .bh-gt-type span{flex:1;display:flex;flex-direction:column;gap:3px}
-.bh-gt-type b{font-size:1.05rem}
+.bh-gt-type b{font-size:.95rem;white-space:nowrap}
+.bh-gt-type small{display:none}
 .bh-gt-type small{color:var(--ga-mute);font-size:.86rem}
-.bh-gt-type em{font-style:normal;font-size:.8rem;font-weight:900;min-width:26px;height:26px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+.bh-gt-type em{font-style:normal;font-size:.76rem;font-weight:900;min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
 [data-type="eliminatoria"]{--c:#a78bfa}[data-type="quedas"]{--c:#22d3ee}[data-type="relampago"]{--c:#fb923c}[data-type="liga"]{--c:#38bdf8}
 [data-type="contra-squad"]{--c:#fb7185}[data-type="duelo"]{--c:#f472b6}[data-type="treino"]{--c:#34d399}[data-type="convite"]{--c:#facc15}
-.bh-gt-code{margin-top:22px;padding:20px;border-radius:18px;border:1px solid rgba(250,204,21,.4);background:linear-gradient(160deg,rgba(250,204,21,.1),rgba(10,8,18,.9));display:flex;flex-direction:column;gap:8px}
-.bh-gt-code strong{font-size:1.05rem}
-.bh-gt-code>span{color:var(--ga-mute);font-size:.88rem}
-.bh-gt-code div{display:flex;gap:8px;margin-top:6px}
+.bh-gt-code{padding:14px 18px;border-radius:16px;border:1px solid rgba(250,204,21,.35);background:linear-gradient(160deg,rgba(250,204,21,.08),rgba(10,8,18,.9));display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.bh-gt-code-text{flex:1 1 16rem;display:flex;flex-direction:column;gap:2px}
+.bh-gt-code-error{flex-basis:100%}
+.bh-gt-code strong{font-size:.98rem}
+.bh-gt-code-text>span{color:var(--ga-mute);font-size:.86rem}
+.bh-gt-code div{flex:1 1 18rem;max-width:26rem;display:flex;gap:8px}
 .bh-gt-code input{flex:1;min-width:0;min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#fde68a;font:inherit;font-weight:800;letter-spacing:.14em;padding:0 14px}
 .bh-gt-code input:focus{outline:2px solid #facc15}
 .bh-ga .bh-gt-code .bh-btn{--btn-bg:#facc15;--btn-fg:#1a1300;min-height:46px}
@@ -593,7 +596,7 @@
 .bh-ga .bh-gt-card .bh-gt-cta{margin-top:auto;min-height:44px;--btn-bg:#7c3aed;--btn-fg:#fff;--btn-line:#7c3aed}
 .bh-ga .bh-gt-card .bh-gt-cta:hover{--btn-bg:#8449f0}
 .bh-ga .bh-gt-card .bh-gt-cta[data-variant="ghost"]{--btn-bg:transparent;--btn-line:var(--bh-line-strong)}
-.bh-gt-empty{padding:28px;border-radius:18px;border:1px dashed rgba(255,255,255,.16);color:var(--ga-mute)}
+.bh-gt-empty{padding:22px 24px;border-radius:18px;border:1px dashed rgba(255,255,255,.16);color:var(--ga-mute)}
 .bh-gt-empty strong{display:block;color:#fff;font-size:1.1rem;margin-bottom:6px}
 .bh-gt-empty p{margin:0}
 @media (max-width:899px){
@@ -601,9 +604,11 @@
   .bh-gt-hero-in{flex-direction:column;align-items:stretch;padding-top:40px;padding-bottom:36px;gap:28px}
   .bh-gt-next{width:100%;grid-template-columns:120px minmax(0,1fr)}
   .bh-gt-next-art{min-height:210px}
-  .bh-gt-types{flex-direction:row;overflow-x:auto;gap:8px;padding-bottom:6px}
-  .bh-gt-type{flex:none;padding:10px 14px}
-  .bh-gt-type small{display:none}
+  .bh-gt-types{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .bh-gt-types::-webkit-scrollbar{display:none}
+  .bh-gt-type{flex:none}
+  .bh-gt-hero-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .bh-gt-hero-actions .bh-btn{min-width:0;padding-inline:.8rem;justify-content:center;text-align:center}
 }
 
 /* ---- Página de guildas do jogo (/jogo/:id/guildas), cabeçalho compacto (dono, 2026-12-01) ---- */

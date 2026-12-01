@@ -74,5 +74,5 @@ test("ranking: sem pódio e sem a sinopse dos jogos nas cartas",()=>{
   const html=rankingPage("valorant","jogadores");
   assert.doesNotMatch(html,/bh-rk-podium/);
   assert.doesNotMatch(html,/bh-gc-intro/,"cartas sem a frase do jogo");
-  assert.match(html,/class="bh-rk-stage-search"/,"a busca fica junto da roda");
+  assert.match(html,/class="bh-rk-games"/,"fileira de jogos no topo");
 });
