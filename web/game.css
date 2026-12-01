@@ -605,3 +605,29 @@
   .bh-gt-type{flex:none;padding:10px 14px}
   .bh-gt-type small{display:none}
 }
+
+/* ---- Página de guildas do jogo (/jogo/:id/guildas), cabeçalho compacto (dono, 2026-12-01) ---- */
+.bh-gg-top{padding:var(--bh-space-7) 0 var(--bh-space-5)}
+.bh-gg-top .bh-ga-crumb{margin-bottom:var(--bh-space-4)}
+.bh-gg-head{display:flex;align-items:center;gap:var(--bh-space-5);padding:var(--bh-space-4) var(--bh-space-5);border-radius:20px;
+  background:linear-gradient(140deg,rgba(var(--ga-light-rgb),.1),rgba(var(--ga-light-rgb),.025) 42%,rgba(var(--ga-light-rgb),.06));
+  border:1px solid rgba(var(--ga-light-rgb),.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.bh-gg-cover{flex:none;width:4.25rem;height:5.5rem;object-fit:cover;border-radius:12px;border:1px solid rgba(255,255,255,.14)}
+.bh-gg-title{flex:1;min-width:0}
+.bh-gg-kicker{margin:0;font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--ga-bright)}
+.bh-ga .bh-gg-title h1{margin:.2rem 0 .3rem;font-size:clamp(1.5rem,1.15rem + 1vw,2rem);line-height:1.1;letter-spacing:-.015em}
+.bh-gg-sub{margin:0;color:var(--ga-mute);font-size:var(--bh-text-sm);line-height:1.45}
+.bh-gg-actions{flex:none;display:flex;flex-wrap:wrap;gap:.6rem}
+.bh-gg-top + .bh-ga-section{padding-top:0}
+@media (max-width:719px){
+  .bh-gg-head{flex-wrap:wrap;gap:var(--bh-space-4);padding:var(--bh-space-4)}
+  .bh-gg-cover{width:3.5rem;height:4.5rem}
+  .bh-gg-actions{width:100%}
+  .bh-gg-actions .bh-btn{flex:1 1 0;justify-content:center}
+}
+/* Barra de busca das guildas cabe inteira no celular (antes passava da borda do quadro). */
+@media (max-width:719px){
+  .bh-ga-orgs-head{padding:var(--bh-space-4)}
+  .bh-ga-search{flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box}
+  .bh-ga .bh-ga-orgs-head h2{font-size:var(--bh-text-base,1rem);letter-spacing:.1em}
+}

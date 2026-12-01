@@ -345,10 +345,24 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   const top=cups?cupHero(game,guildActions,tournaments,{session,loginHref})+cupsArea(game,tournaments,{session,requestedType:type,loginHref}):hero(game,{market,guildActions})+destaque;
   // Guildas em página própria (dono, 2026-12-01): /jogo/:id/guildas, aberta pelo botão "Ver guildas do jogo".
   if(guildsPage){
-    const head=`<section class="bh-ga-section bh-ga-guilds-head"><div class="bh-wrap">
+    // Cabeçalho compacto (dono, 2026-12-01: "letras grandes, mal feito"): capa pequena do
+    // jogo, título em tamanho normal, contagem e os botões à direita.
+    const art=c.GAME_ART[game.id];
+    const cover=art?(art.thumb||art):null;
+    let total=0;try{total=community.guildsByGame(game.id,{limit:500}).length;}catch{total=0;}
+    const btn=(label,attrs)=>session
+      ?c.button({label,variant:label==="Criar guilda"?undefined:"ghost",data:attrs})
+      :c.button({label,variant:label==="Criar guilda"?undefined:"ghost",href:loginHref});
+    const actions=soon?"":btn("Criar guilda",{"bh-open":"guild-create"})+btn("Entrar com convite",{"bh-open":"guild-join"});
+    const head=`<section class="bh-gg-top"><div class="bh-wrap">
       <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/jogos">Jogos</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(game.id)}">${h(game.name)}</a> <span aria-hidden="true">/</span> Guildas</nav>
-      <h1>Guildas de ${h(game.name)}</h1>
-      ${guildActions?`<div class="bh-row">${guildActions}</div>`:""}
+      <header class="bh-gg-head">
+        ${cover?`<img class="bh-gg-cover" src="${h(assetUrl(cover.src))}" alt="" width="${cover.w}" height="${cover.h}">`:""}
+        <div class="bh-gg-title"><p class="bh-gg-kicker">${h(game.name)} · Guildas</p>
+          <h1>Guildas</h1>
+          <p class="bh-gg-sub">${soon?`As guildas de ${h(game.name)} chegam em breve.`:total?`${total} ${total===1?"guilda":"guildas"} neste jogo. As 3 com mais vitórias ficam em destaque.`:`Nenhuma guilda ainda. Crie a primeira e chame a sua equipe.`}</p></div>
+        ${actions?`<div class="bh-gg-actions">${actions}</div>`:""}
+      </header>
     </div></section>`;
     return c.page({title:"Guildas · "+game.name,description:`Guildas de ${game.name} na BLACK HOLE.`,
       body:`<div class="bh-ga" data-game="${h(game.id)}">${head}${guildas}${dialogs}</div>`,

@@ -17,6 +17,7 @@ process.env.DISCORD_GUILD_ID="3333333333333333333";
 process.env.BIND_HOST="127.0.0.1";
 process.env.PORT="0";
 process.env.PUBLIC_BASE_URL="https://blackholecup-bot.squareweb.app";
+process.env.ADMIN_DISCORD_IDS="4444444444444444444";
 
 const community=require("../src/community");
 const store=require("../src/store");
@@ -153,4 +154,12 @@ test("páginas públicas do campeonato no tema VOID: campeonato e placar por que
   // O endereço antigo do placar leva para o histórico das quedas.
   const old=await get("/torneio/"+tourId+"/pontuacao",sOrg);
   assert.equal(old.status,302);assert.equal(old.headers.get("location"),"/torneio/"+tourId+"?aba=quedas#arena");
+});
+
+test("admin da lista com a sessão de painel caída (reinício) volta ao login do Discord, sem Acesso negado",async()=>{
+  const listed=member("4444444444444444444","Listado");
+  const r=await get("/admin/campeonatos",listed);
+  assert.equal(r.status,302);
+  assert.equal(r.headers.get("location"),"/admin/login?next=%2Fadmin%2Fcampeonatos");
+  assert.equal((await get("/admin",sAna)).status,403,"conta comum continua barrada");
 });
