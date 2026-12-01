@@ -171,49 +171,45 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
   let content="";
 
   if(section==="quedas"){
-    const meta=roundSettings[round-1];
+    // Lançamento simples (dono, 2026-12-01: "muita poluição visual"): só a queda da vez, uma linha
+    // por time (colocação e abates) e "Salvar resultado", que confirma a queda e abre a próxima.
     const regs=store.registrations(t.id,true);
-    const matches=store.matchResults(t.id).filter(m=>m.round_no===round);
-    const options=regs.map(r=>'<option value="'+r.id+'">'+h(r.team_name)+' (#'+r.id+')</option>').join("");
-    const cards=matches.map(m=>{
-      const players=store.playerRoundStats(t.id,m.registration_id,m.round_no);
-      const target='<input type="hidden" name="registration_id" value="'+m.registration_id+'"><input type="hidden" name="round" value="'+round+'">';
-      const individual=players.map(p=>'<form class="bh-adm-player" action="/admin/pontuacao/jogador" method="post">'+hidden+target+'<input type="hidden" name="player_id" value="'+p.player_id+'">'
-        +'<strong>'+h(p.game_name)+'</strong>'+num("kills","Abates",p.kills,0,999)+num("deaths","Mortes",p.deaths,0,999)
-        +'<label class="bh-adm-check"><input type="checkbox" name="replace_team" value="yes"><span>Substituir totais do time</span></label>'
-        +c.button({label:"Salvar jogador",variant:"ghost",type:"submit"})+'</form>').join("");
-      return '<details class="bh-adm-result"><summary><span class="bh-adm-result-team"><b>'+h(m.team_name)+'</b><small>#'+m.registration_id+' · '+(m.stats_source==="players"?"por jogador":"por equipe")+'</small></span>'
-        +'<span class="bh-adm-result-nums"><span><b>'+m.placement+'º</b><small>colocação</small></span><span><b>'+m.kills+'</b><small>abates</small></span><span><b>'+m.deaths+'</b><small>mortes</small></span><span><b>'+m.bonus+'</b><small>bônus</small></span><span class="is-total"><b>'+m.score+'</b><small>pontos</small></span></span>'
-        +'<span class="bh-adm-result-edit">Editar</span></summary>'
-        +'<div class="bh-adm-result-body"><form class="bh-adm-form-stack" method="post" action="/admin/pontuacao/resultado" '+scoreAttrs+'>'+hidden+target
-        +'<div class="bh-adm-four">'+num("placement","Colocação",m.placement,1,t.capacity)+num("kills","Abates",m.kills,0,999)+num("deaths","Mortes",m.deaths,0,999)+num("bonus","Bônus / ajuste",m.bonus,-1000,1000)+'</div>'
-        +'<div class="bh-adm-two">'+field("Forçar pontuação final (opcional)",'<input class="bh-input" type="number" name="manual_score" min="-10000" max="100000" placeholder="Automática" value="'+h(m.manual_score??"")+'">')
-        +field("Justificativa (obrigatória se forçar o total)",'<input class="bh-input" name="note" maxlength="300" value="'+h(m.note||"")+'" placeholder="Ex.: penalidade aplicada pela organização">')+'</div>'
-        +'<p class="bh-adm-estimate">Total calculado: <output>—</output></p>'
-        +'<div class="bh-adm-form-actions">'+c.button({label:"Salvar resultado",type:"submit"})+'</div><p class="bh-hint">Salvar por equipe substitui a distribuição individual desta queda.</p></form>'
-        +'<div class="bh-adm-sub"><h3>Estatística por jogador</h3><p class="bh-hint">Quando usada, abates e mortes da equipe passam a ser a soma dos jogadores registrados.</p>'+(individual||'<p class="bh-adm-empty">Sem jogadores cadastrados.</p>')+'</div>'
-        +'<form method="post" action="/admin/pontuacao/apagar" data-delete-result>'+hidden+target+c.button({label:"Excluir resultado",variant:"danger",type:"submit"})+'</form></div></details>';
-    }).join("");
-    content=roundPills("quedas")
-      +(isOfficial(round)?'<p class="bh-adm-note">Esta queda está homologada. Para corrigir resultados, reabra-a em “Publicação oficial”.</p>':"")
-      +'<div class="bh-adm-cols">'
-      +panel("Lançar resultado · "+meta.label,'<form class="bh-adm-form-stack" method="post" action="/admin/pontuacao/resultado" '+scoreAttrs+'>'+hidden+'<input type="hidden" name="round" value="'+round+'">'
-        +field("Equipe",'<select class="bh-input" name="registration_id" required>'+(options||'<option value="">Nenhuma equipe confirmada</option>')+'</select>')
-        +'<div class="bh-adm-four">'+num("placement","Posição",1,1,t.capacity)+num("kills","Abates",0,0,999)+num("deaths","Mortes",0,0,999)+num("bonus","Pontos extras",0,-1000,1000)+'</div>'
-        +'<details class="bh-adm-more"><summary>Pontuação manual (opcional)</summary><div class="bh-adm-two">'
-        +field("Pontuação final manual",'<input class="bh-input" name="manual_score" type="number" min="-10000" max="100000" placeholder="Em branco = cálculo automático">')
-        +field("Justificativa",'<input class="bh-input" name="note" maxlength="300" placeholder="Obrigatória quando usar pontuação manual">')+'</div></details>'
-        +'<p class="bh-adm-estimate">Projeção do placar: <output>—</output> pontos</p>'
-        +'<div class="bh-adm-form-actions">'+c.button({label:"Salvar resultado",type:"submit",disabled:!regs.length})+'</div></form>',
-        {hint:"Escolha uma equipe confirmada. Se já houver resultado nesta queda, ele é substituído."})
-      +panel("Dados da partida",'<form class="bh-adm-form-stack" method="post" action="/admin/pontuacao/partida">'+hidden+'<input type="hidden" name="round" value="'+round+'">'
-        +'<div class="bh-adm-two">'+field("Nome da partida",'<input class="bh-input" name="label" value="'+h(meta.label)+'" required maxlength="50">')+field("Mapa / arena",'<input class="bh-input" name="map_name" value="'+h(meta.map_name)+'" required maxlength="50">')+'</div>'
-        +'<div class="bh-adm-two">'+field("Estado",'<select class="bh-input" name="status">'+[["scheduled","Agendada"],["live","Em andamento"],["finished","Encerrada"]].map(([key,text])=>opt(key,text,meta.status)).join("")+'</select>')
-        +field("Data e horário (Bahia)",'<input class="bh-input" name="scheduled_at" type="datetime-local" value="'+h(meta.scheduled_at||"")+'">')+'</div>'
-        +'<div class="bh-adm-form-actions">'+c.button({label:"Salvar partida",variant:"ghost",type:"submit"})+'</div></form>',{hint:"Partida "+round+" de "+t.rounds+"."})
-      +'</div>'
-      +panel("Resultados desta queda",cards||'<p class="bh-adm-empty">Nenhum resultado registrado para esta queda.</p>',
-        {hint:matches.length+" equipe(s) com resultado. Toque em uma equipe para editar.",actions:c.button({label:"Resultados CSV",variant:"ghost",href:"/admin/score/export/"+t.id})});
+    const done=new Set(official.rounds.map(r=>r.round_no));
+    let next=1;while(done.has(next)&&next<=t.rounds)next++;
+    const allDone=next>t.rounds;
+    const chips='<nav class="bh-adm-rounds" aria-label="Quedas">'+roundSettings.filter(r=>done.has(r.round_no)).map(r=>'<span class="bh-adm-round-done">'+h(r.label)+' <span aria-hidden="true">✓</span></span>').join("")
+      +(allDone?"":'<span class="bh-adm-round-now" aria-current="step">'+h(roundSettings[next-1].label)+'</span>')+'</nav>';
+    let main="";
+    if(t.status==="open"){
+      main=panel("Feche as inscrições para começar",'<p class="bh-adm-empty">As quedas são lançadas com as inscrições fechadas, para nenhum time entrar no meio.</p>'
+        +'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="closed"><input type="hidden" name="voltar" value="pontuacao">'+c.button({label:"Fechar inscrições",type:"submit"})+'</form>');
+    }else if(regs.length<2){
+      main=panel("Quedas",'<p class="bh-adm-empty">É preciso ter ao menos duas equipes confirmadas para lançar as quedas.</p>');
+    }else if(!allDone){
+      const prev=new Map(store.matchResults(t.id).filter(m=>m.round_no===next).map(m=>[m.registration_id,m]));
+      const rows=regs.map(r=>{const m=prev.get(r.id);return '<tr><td><b>'+h(r.team_name)+'</b></td>'
+        +'<td><input class="bh-input bh-adm-num" name="placement_'+r.id+'" type="number" inputmode="numeric" min="1" max="'+regs.length+'" required value="'+(m?m.placement:"")+'" aria-label="Colocação de '+h(r.team_name)+'"></td>'
+        +'<td><input class="bh-input bh-adm-num" name="kills_'+r.id+'" type="number" inputmode="numeric" min="0" max="999" required value="'+(m?m.kills:"")+'" aria-label="Abates de '+h(r.team_name)+'"></td></tr>';}).join("");
+      main=panel(roundSettings[next-1].label,'<form method="post" action="/admin/pontuacao/queda">'+hidden+'<input type="hidden" name="round" value="'+next+'">'
+        +table("Resultado da queda",'<th>Equipe</th><th>Colocação</th><th>Abates</th>',rows,"",3)
+        +'<div class="bh-adm-form-actions">'+c.button({label:"Salvar resultado",type:"submit"})+'</div></form>',
+        {hint:"Ao salvar, a "+roundSettings[next-1].label+" fica confirmada e publicada no placar, e a próxima queda abre aqui.",flush:true});
+    }else{
+      const published=Boolean(official.published);
+      main=panel("Todas as quedas confirmadas",published
+        ?'<p class="bh-adm-state" data-on="1">Resultado final publicado.</p><p><a class="bh-adm-link" href="/torneio/'+t.id+'/resultado-final">Ver o resultado oficial</a></p>'
+        :'<p class="bh-adm-empty">Confira a classificação abaixo e publique o resultado final.</p><form method="post" action="/admin/oficial">'+hidden+'<input type="hidden" name="operation" value="publish-final"><input type="hidden" name="ack" value="yes">'+c.button({label:"Publicar resultado final",type:"submit"})+'</form>');
+    }
+    const ranking=store.standings(t.id);
+    const standing=ranking.length&&done.size?panel("Classificação",table("Classificação",'<th class="is-num">Pos.</th><th>Equipe</th><th class="is-num">Abates</th><th class="is-num">Pontos</th>',
+      ranking.map((r,i)=>'<tr><td class="is-num">'+(i+1)+'º</td><td><b>'+h(r.team_name)+'</b></td><td class="is-num">'+r.kills+'</td><td class="is-num"><b>'+r.points+'</b></td></tr>').join(""),"",4),
+      {hint:"Soma das quedas confirmadas.",actions:c.button({label:"Placar público",variant:"ghost",href:"/torneio/"+t.id+"/pontuacao"}),flush:true}):"";
+    const last=Math.max(0,...done);
+    const fix=last&&!official.published?'<details class="bh-adm-more"><summary>Corrigir a '+h(roundSettings[last-1].label)+'</summary>'
+      +'<form method="post" action="/admin/oficial">'+hidden+'<input type="hidden" name="round" value="'+last+'"><input type="hidden" name="operation" value="reopen-round">'
+      +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Reabrir a '+h(roundSettings[last-1].label)+' para corrigir (ela volta para a tela de lançamento)</span></label>'
+      +c.button({label:"Reabrir para corrigir",variant:"ghost",type:"submit"})+'</form></details>':"";
+    content=chips+main+standing+fix+'<p class="bh-hint"><a class="bh-adm-link" href="'+here+'?secao=regras">Regras de pontuação</a></p>';
   }
 
   if(section==="classificacao"){
@@ -263,7 +259,7 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
   }
 
   const tabs=tournamentTabs(t,"quedas",store.registrations(t.id).length)
-    +'<nav class="bh-adm-pills" aria-label="Seções de quedas e placar">'+SCORE_SECTIONS.map(([key,text])=>'<a href="'+here+'?secao='+key+(key==="quedas"||key==="publicacao"?"&amp;queda="+round:"")+'"'+(key===section?' aria-current="page"':"")+'>'+h(text)+'</a>').join("")+'</nav>';
+    +(section==="quedas"?"":'<nav class="bh-adm-pills" aria-label="Voltar"><a href="'+here+'">← Lançar quedas</a></nav>');
   return shell(session,"events",{title:t.title,pageTitle:"Quedas · "+t.title,eyebrow:"Campeonato #"+t.id+" · Quedas e placar",
     lead:gameName(t)+" · "+fmtDayTime(t.starts_at),crumbs:[["Campeonatos","/admin/campeonatos"],[t.title,base],["Quedas e placar"]],
     actions:statusOf(t),tabs,content,scripts:["scoreboard-client.js"]});

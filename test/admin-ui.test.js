@@ -107,23 +107,47 @@ test("ações do painel continuam funcionando pelo visual novo",async()=>{
   assert.match(csv.headers.get("content-disposition"),/inscritos-\d+\.csv/);
 });
 
-test("quedas e placar no painel novo: cada assunto na sua seção, com os mesmos endpoints",async()=>{
-  const base="/admin/torneio/"+tourId+"/pontuacao";
-  const sections={"":["/admin/pontuacao/resultado","/admin/pontuacao/partida"],classificacao:["/admin/ranking/export/"+tourId],
-    publicacao:["/admin/oficial"],regras:["/admin/pontuacao/regras"],auditoria:[]};
-  for(const [section,actions] of Object.entries(sections)){
-    const page=await (await get(base+(section?"?secao="+section:""),sOrg)).text();
-    assert.ok(page.includes("admin.css"),"tema do painel");
-    assert.ok(page.includes("scoreboard-client.js"),"cálculo ao vivo da pontuação");
-    for(const action of actions)assert.ok(page.includes('action="'+action+'"')||page.includes('href="'+action+'"'),(section||"quedas")+": "+action);
-    for(const other of ["classificacao","publicacao","regras","auditoria"])assert.ok(page.includes(base+"?secao="+other),"seção "+other);
-    assert.equal((page.match(/<h1[ >]/g)||[]).length,1);
-    assert.doesNotMatch(page,/ style="/);
-  }
-  const launch=await (await get(base,sOrg)).text();
-  assert.ok(!launch.includes('action="/admin/oficial"')&&!launch.includes('action="/admin/pontuacao/regras"'),"lançar resultados não mistura publicação nem regras");
-  assert.ok(launch.includes("data-score-form"));
-  assert.equal((await get(base,sAna)).status,403);
+test("quedas: lançamento simples, uma queda por vez; salvar confirma e abre a próxima",async()=>{
+  // Dono (2026-12-01): sem poluição visual. Só a queda da vez, colocação e abates de cada time,
+  // "Salvar resultado" confirma a queda e a próxima abre; as futuras não aparecem.
+  const post=(url,who,data)=>fetch(base+url,{method:"POST",redirect:"manual",headers:{Cookie:who.cookie,"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(data).toString()});
+  const t=store.createTournament({guildId:"3333333333333333333",ownerId:org,title:"Copa Quedas",gameId:"valorant",
+    startsAt:"2027-03-01T00:00:00.000Z",mode:"squad",teamSize:1,capacity:8,feeCents:0,rounds:3});
+  store.updateStatus(t.id,"open",org);
+  const ids=["5100000000000000001","5100000000000000002","5100000000000000003"];
+  const regs=ids.map((d,i)=>store.register({tournamentId:t.id,discordId:d,teamName:"Time "+(i+1),captain:"Cap "+(i+1),players:"Cap "+(i+1)}).registration);
+  const page=async()=>(await (await get("/admin/torneio/"+t.id+"/pontuacao",sOrg)).text());
+  let html=await page();
+  assert.ok(html.includes('value="closed"'),"com inscrições abertas pede para fechar antes");
+  assert.ok(!html.includes('action="/admin/pontuacao/queda"'));
+  store.updateStatus(t.id,"closed",org);
+  html=await page();
+  assert.ok(html.includes('action="/admin/pontuacao/queda"'));
+  for(const r of regs){assert.ok(html.includes('name="placement_'+r.id+'"'));assert.ok(html.includes('name="kills_'+r.id+'"'));}
+  assert.match(html,/bh-adm-round-now[^>]*>Queda 1</);
+  assert.ok(!html.includes("Queda 2")&&!html.includes("Queda 3"),"quedas futuras não aparecem");
+  assert.ok(!html.includes("Dados da partida")&&!html.includes('action="/admin/pontuacao/partida"'),"sem dados da partida");
+  assert.doesNotMatch(html,/ style="/);
+  const fields={csrf:sOrg.csrf,id:String(t.id),round:"1"};
+  // Colocação repetida é recusada e nada é confirmado.
+  const bad=await post("/admin/pontuacao/queda",sOrg,{...fields,["placement_"+regs[0].id]:"1",["kills_"+regs[0].id]:"5",["placement_"+regs[1].id]:"1",["kills_"+regs[1].id]:"2",["placement_"+regs[2].id]:"3",["kills_"+regs[2].id]:"0"});
+  assert.notEqual(bad.status,302);
+  assert.equal(store.officialState(t.id).rounds.length,0);
+  // Pular para a queda 2 é recusado.
+  const skip=await post("/admin/pontuacao/queda",sOrg,{...fields,round:"2",["placement_"+regs[0].id]:"1",["kills_"+regs[0].id]:"5",["placement_"+regs[1].id]:"2",["kills_"+regs[1].id]:"2",["placement_"+regs[2].id]:"3",["kills_"+regs[2].id]:"0"});
+  assert.notEqual(skip.status,302);
+  const ok=await post("/admin/pontuacao/queda",sOrg,{...fields,["placement_"+regs[0].id]:"1",["kills_"+regs[0].id]:"5",["placement_"+regs[1].id]:"2",["kills_"+regs[1].id]:"2",["placement_"+regs[2].id]:"3",["kills_"+regs[2].id]:"0"});
+  assert.equal(ok.status,302);
+  assert.deepEqual(store.officialState(t.id).rounds.map(r=>r.round_no),[1],"queda 1 confirmada e publicada");
+  html=await page();
+  assert.match(html,/bh-adm-round-done[^>]*>Queda 1/);
+  assert.match(html,/bh-adm-round-now[^>]*>Queda 2</);
+  assert.ok(!html.includes("Queda 3"),"a 3 ainda não aparece");
+  assert.ok(html.includes("Classificação")&&html.includes("Time 1"));
+  // A queda 1 não pode ser lançada de novo (está travada).
+  const again=await post("/admin/pontuacao/queda",sOrg,{...fields,["placement_"+regs[0].id]:"2",["kills_"+regs[0].id]:"1",["placement_"+regs[1].id]:"1",["kills_"+regs[1].id]:"9",["placement_"+regs[2].id]:"3",["kills_"+regs[2].id]:"0"});
+  assert.notEqual(again.status,302);
+  assert.equal((await get("/admin/torneio/"+t.id+"/pontuacao",sAna)).status,403);
 });
 
 test("páginas públicas do campeonato no tema VOID: campeonato e placar por quedas",async()=>{

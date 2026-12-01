@@ -206,3 +206,11 @@
 @media (max-width:860px){.bh-adm-four{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-adm-two{grid-template-columns:1fr}.bh-adm-result-nums{gap:.7rem}}
 .bh-adm .bh-btn[data-variant=""]{--btn-bg:var(--bh-violet,#7c3aed);--btn-fg:#fff;box-shadow:0 0 0 1px rgba(196,166,255,.35) inset,0 12px 32px -12px var(--bh-violet-glow,rgba(139,92,246,.7))}
 .bh-adm .bh-btn[data-variant=""]:hover{--btn-bg:var(--bh-violet-hover,#8b5cf6)}
+
+/* Lançamento de quedas simplificado (dono, 2026-12-01): quedas confirmadas + a da vez. */
+.bh-adm-round-done,.bh-adm-round-now{display:inline-flex;align-items:center;gap:.35rem;padding:.45rem .85rem;border-radius:999px;font-size:.82rem;font-weight:700;white-space:nowrap}
+.bh-adm-round-done{border:1px solid var(--adm-edge);color:var(--adm-mute,#a9a3c4)}
+.bh-adm-round-done span{color:#4ade80}
+.bh-adm-round-now{border:1px solid var(--adm-edge-strong);background:rgba(124,58,237,.22);color:#fff}
+.bh-adm .bh-adm-num{width:6.5rem;max-width:100%;text-align:center}
+.bh-adm-rounds + .bh-adm-panel{margin-top:var(--bh-space-4)}

@@ -24,7 +24,7 @@ const communityData=require("../community");
 const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
-  "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
+  "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque"]);
 
 function eventForm(form,sess){
@@ -130,7 +130,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         else if(operation==="reopen-final") store.reopenFinal(id,sess.userId);
         else throw new Error("Ação oficial desconhecida.");
         await refreshAnnouncement(id);
-        return redirect(res,"/admin/torneio/"+id+"/pontuacao?secao=publicacao"+(Number.isInteger(round)&&round>0?"&queda="+round:""));
+        return redirect(res,"/admin/torneio/"+id+"/pontuacao");
       }
       if(u.pathname==="/admin/criar") {
         const event=store.createTournament(eventForm(form,sess));
@@ -155,7 +155,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         if(!["open","closed"].includes(form.get("status"))) throw new Error("Estado inválido.");
         store.updateStatus(t.id,form.get("status"),sess.userId);
         await refreshAnnouncement(t.id);
-        return redirect(res,"/admin/torneio/"+id);
+        return redirect(res,"/admin/torneio/"+id+(form.get("voltar")==="pontuacao"?"/pontuacao":""));
       }
       if(u.pathname==="/admin/cancelar-inscricao") {
         const reg=store.registration(id);
@@ -169,6 +169,13 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         if(!t) throw new Error("Campeonato não encontrado neste servidor.");
         const rid=Number(form.get("registration_id"));
         const round=Number(form.get("round"));
+        // Lançamento rápido: kills e colocação de todos os times, confirma a queda e vai para a próxima.
+        if(u.pathname==="/admin/pontuacao/queda") {
+          const rows=store.registrations(id,true).map(r=>({registrationId:r.id,placement:form.get("placement_"+r.id),kills:form.get("kills_"+r.id)}));
+          store.saveRound(id,round,rows,sess.userId);
+          await refreshAnnouncement(id);
+          return redirect(res,"/admin/torneio/"+id+"/pontuacao");
+        }
         if(u.pathname==="/admin/pontuacao/partida") {
           store.editRound(id,round,{label:form.get("label"),mapName:form.get("map_name"),status:form.get("status"),scheduledAt:form.get("scheduled_at")},sess.userId);
           return redirect(res,"/admin/torneio/"+id+"/pontuacao?queda="+round);

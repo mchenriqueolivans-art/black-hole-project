@@ -394,6 +394,38 @@ function editRound(tid,round,data,actor) {
     return row('SELECT * FROM round_settings WHERE tournament_id=? AND round_no=?',tid,round);
   });
 }
+/**
+ * Lançamento rápido (dono, 2026-12-01): kills e colocação de TODOS os times de uma queda de uma vez.
+ * Salva cada resultado, marca a partida como encerrada e homologa a queda — tudo numa transação:
+ * ou a queda inteira fica confirmada, ou nada muda. Só vale para a próxima queda ainda aberta.
+ * rows: [{registrationId,placement,kills}]
+ */
+function saveRound(tid,round,rows,actor) {
+  return tx(()=>{
+    const t=tournament(tid);
+    if(!t||t.status==='cancelled') throw new Error('Campeonato indisponível.');
+    round=integer(round,'Queda',1,t.rounds);
+    const done=new Set(all('SELECT round_no FROM official_rounds WHERE tournament_id=?',tid).map(r=>r.round_no));
+    let next=1;while(done.has(next)&&next<=t.rounds)next++;
+    if(round!==next) throw new Error(next>t.rounds?'Todas as quedas já foram confirmadas.':`Lance primeiro a Queda ${next}.`);
+    const teams=registrations(tid,true);
+    if(teams.length<2) throw new Error('É preciso ter ao menos duas equipes confirmadas.');
+    const byId=new Map((Array.isArray(rows)?rows:[]).map(r=>[Number(r.registrationId),r]));
+    const seen=new Set();
+    for(const team of teams){
+      const r=byId.get(team.id);
+      if(!r) throw new Error(`Preencha a colocação e os abates de ${team.team_name}.`);
+      const placement=integer(r.placement,`Colocação de ${team.team_name}`,1,teams.length);
+      integer(r.kills,`Abates de ${team.team_name}`,0,999);
+      if(seen.has(placement)) throw new Error(`Duas equipes ficaram em ${placement}º lugar. Cada colocação só pode aparecer uma vez.`);
+      seen.add(placement);
+    }
+    for(const team of teams){const r=byId.get(team.id);result(tid,team.id,round,Number(r.placement),Number(r.kills),actor);}
+    const meta=roundsForTournament(tid)[round-1];
+    editRound(tid,round,{label:meta.label,mapName:meta.map_name,status:'finished',scheduledAt:meta.scheduled_at||''},actor);
+    return publishRound(tid,round,actor);
+  });
+}
 function placementPoints(place) {return DEFAULT_PLACEMENT[place]||0;}
 function rules(tid) { const t=tournament(tid); if(!t) throw new Error("Campeonato não encontrado."); return scoringRules(t); }
 function recompute(tid) {
@@ -870,7 +902,7 @@ function purgeFinishedTournaments(now=Date.now()) {
   return purged;
 }
 
-module.exports={archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+module.exports={archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,
