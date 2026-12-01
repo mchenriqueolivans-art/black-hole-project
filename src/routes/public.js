@@ -45,7 +45,13 @@ function createPublicRoutes({send,json,errorPage,redirect}){
     // (arquivo historico, sem area publica propria).
     // A lista vem do registro (src/games.js): jogo novo ganha página sem mexer aqui.
     const gameRoute=/^\/jogo\/([a-z0-9-]{1,40})$/.exec(path);
-    if(gameRoute&&games.findGame(gameRoute[1])){send(res,200,gameArea(gameRoute[1],{guildSearch:u.searchParams.get("guilda")||"",type:u.searchParams.get("tipo")||""}));return true;}
+    if(gameRoute&&games.findGame(gameRoute[1])){
+      // Guildas têm página própria (dono, 2026-12-01): link antigo com ?guilda= vai para ela.
+      const q=u.searchParams.get("guilda");
+      if(q!=null){redirect(res,"/jogo/"+gameRoute[1]+"/guildas"+(q?"?guilda="+encodeURIComponent(q.slice(0,40)):""));return true;}
+      send(res,200,gameArea(gameRoute[1],{type:u.searchParams.get("tipo")||""}));return true;}
+    const guildsRoute=/^\/jogo\/([a-z0-9-]{1,40})\/guildas$/.exec(path);
+    if(guildsRoute&&guildsRoute[1]!=="legacy"&&games.findGame(guildsRoute[1])){send(res,200,gameArea(guildsRoute[1],{view:"guildas",guildSearch:u.searchParams.get("guilda")||""}));return true;}
     if(path==="/jogo/legacy"){send(res,200,pages.gameHub("legacy"));return true;}
     const apiOfficial=/^\/api\/public\/tournaments\/(\d+)\/results$/.exec(path);
     if(apiOfficial){

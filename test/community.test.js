@@ -541,14 +541,23 @@ test("universos filtram campeonatos e guildas sem misturar jogos",async()=>{
   const valorantHtml=await valorant.text();
   assert.equal(valorant.status,200);
   assert.match(valorantHtml,/Valorant Exclusivo/);
-  assert.match(valorantHtml,/Equipe Valorant de Teste/);
+  // Guildas em página própria (dono, 2026-12-01): a página do jogo não lista guildas.
+  assert.doesNotMatch(valorantHtml,/Equipe Valorant de Teste/);
+  assert.ok(valorantHtml.includes('href="/jogo/valorant/guildas"'),"botão leva à página de guildas");
+  const vGuilds=await (await realFetch(base+"/jogo/valorant/guildas",{headers:{Cookie:a.cookie}})).text();
+  assert.match(vGuilds,/Equipe Valorant de Teste/);assert.doesNotMatch(vGuilds,/Equipe Fate Trigger de Teste/);
   assert.doesNotMatch(valorantHtml,/Fate Trigger Exclusivo/);
   assert.doesNotMatch(valorantHtml,/Equipe Fate Trigger de Teste/);
   const fate=await realFetch(base+"/jogo/fate-trigger",{headers:{Cookie:a.cookie}});
   const fateHtml=await fate.text();
   assert.equal(fate.status,200);
   assert.match(fateHtml,/Fate Trigger Exclusivo/);
-  assert.match(fateHtml,/Equipe Fate Trigger de Teste/);
+  const fGuilds=await (await realFetch(base+"/jogo/fate-trigger/guildas",{headers:{Cookie:a.cookie}})).text();
+  assert.match(fGuilds,/Equipe Fate Trigger de Teste/);assert.doesNotMatch(fGuilds,/Equipe Valorant de Teste/);
+  const visitorGuilds=await realFetch(base+"/jogo/valorant/guildas",{redirect:"manual"});
+  assert.equal(visitorGuilds.status,200,"visitante lê a página de guildas");
+  const oldSearch=await realFetch(base+"/jogo/valorant?guilda=Equipe",{redirect:"manual"});
+  assert.equal(oldSearch.status,302);assert.match(oldSearch.headers.get("location"),/\/jogo\/valorant\/guildas\?guilda=Equipe$/);
   assert.doesNotMatch(fateHtml,/Valorant Exclusivo/);
   assert.doesNotMatch(fateHtml,/Equipe Valorant de Teste/);
   const sh=await realFetch(base+"/jogo/superhero",{headers:{Cookie:b.cookie}});

@@ -133,7 +133,7 @@ test("página do jogo abre as janelas de guilda ali mesmo; GTA 6 fica Em breve",
  assert.match(valorant,/<option value="gta-vi" disabled>GTA 6 — em breve<\/option>/);
  const visitor=gameArea("valorant");
  assert.match(visitor,/href="\/entrar\?next=%2Fjogo%2Fvalorant"/);assert.doesNotMatch(visitor,/<dialog[^>]+id="guild-join"/);
- const gta=requestContext.run(viewer,()=>gameArea("gta-vi"));
+ const gta=requestContext.run(viewer,()=>gameArea("gta-vi",{view:"guildas"}));
  assert.match(gta,/<span class="bh-ga-soon">Em breve<\/span>/);assert.match(gta,/chegam em breve/);
  assert.doesNotMatch(gta,/data-bh-open="guild-create"|data-bh-open="guild-join"|Criar guilda/);
  assert.throws(()=>community.createGuild(B,"Vice City","VICE","","gta-vi"),/em breve/);
