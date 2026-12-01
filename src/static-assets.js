@@ -77,7 +77,6 @@ const PUBLIC_FILES=Object.freeze({
   "ui/chave.js":JS,
   "ui/jogo-tipos.js":JS,
   "login-gateway.css":CSS,
-  "images/void-observatory.png":"image/png",
   "images/loja-singularidade.webp":"image/webp",
   "images/buraco-negro-roxo-poster.webp":"image/webp",
   "images/award-trophy.png":"image/png",
@@ -86,7 +85,6 @@ const PUBLIC_FILES=Object.freeze({
   "images/player-award-sup.png":"image/png",
   "images/player-award-america-2027.png":"image/png",
   "images/player-award-legend.png":"image/png",
-  "images/void-gateway.png":"image/png",
   // Fotos dos cards "Como você vai entrar?" (geradas no ChatGPT do dono, 2026-12-01).
   "images/entrada-free-fire-criar.webp":"image/webp",
   "images/entrada-free-fire-salvo.webp":"image/webp",

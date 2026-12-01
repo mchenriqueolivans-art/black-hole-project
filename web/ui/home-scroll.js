@@ -59,6 +59,8 @@
   var fill=root.querySelector("[data-fill]");
   var track=root.querySelector("[data-marquee] .bh-home-marquee-track");
   var words=[],keys=[],wide=true,vh=1;
+  // Medidas da página (topo/altura no documento), refeitas em build() — 2026-12-01.
+  var geo={hero:null,story:null,fill:null,docH:0,group:0};
   var titles=[].slice.call(root.querySelectorAll("[data-chars]"));
   var stage=null,lastY=window.scrollY,vel=0,marqueeX=0,stepOn=-2,wordsOn=-1,last=0;
 
@@ -153,9 +155,10 @@
   }
 
   function docTop(el){return el.getBoundingClientRect().top+window.scrollY;}
-  function progress(el){ // 0 no começo da cena presa, 1 no fim
-    var r=el.getBoundingClientRect(),span=r.height-vh;
-    return span>0?clamp(-r.top/span):clamp(1-r.bottom/(r.height+vh));
+  function measure(el){return el?{top:docTop(el),h:el.offsetHeight}:null;}
+  function progress(g,y){ // 0 no começo da cena presa, 1 no fim (sem ler o layout)
+    var top=g.top-y,span=g.h-vh;
+    return span>0?clamp(-top/span):clamp(1-(top+g.h)/(g.h+vh));
   }
 
   function build(){
@@ -178,6 +181,9 @@
       }
     });
     dustBuild();
+    geo.hero=measure(hero);geo.story=measure(story);geo.fill=measure(fill);
+    geo.docH=document.documentElement.scrollHeight;
+    geo.group=track&&track.firstElementChild?track.firstElementChild.offsetWidth:0;
     keys.sort(function(a,b){return a.y-b.y;});
     if(keys.length)keys[0].y=0;
     stepOn=-2;
@@ -215,7 +221,7 @@
       if(dctx)dustDraw(dt);
       // "Continue explorando": fica no centro do buraco negro e só aparece no fim da página.
       if(holeCta){
-        var rest=document.documentElement.scrollHeight-(y+vh);
+        var rest=geo.docH-(y+vh);
         var show=wide?clamp(1-rest/(vh*.28)):0;
         if(show>0){
           var size=stage.r*Math.min(window.innerWidth,vh)*1.62;
@@ -232,8 +238,8 @@
     }
 
     // 2. herói
-    if(hero&&heroCopy){
-      var p=progress(hero),c=clamp(p/.18);
+    if(hero&&geo.hero&&heroCopy){
+      var p=progress(geo.hero,y),c=clamp(p/.18);
       heroCopy.style.transform="translate3d(0,"+(-80*c).toFixed(1)+"px,0)";
       heroCopy.style.opacity=(1-c).toFixed(3);
       heroCopy.style.filter=c>.01?"blur("+(c*8).toFixed(1)+"px)":"";
@@ -261,8 +267,8 @@
     }
 
     // 3. três perfis
-    if(story&&steps.length&&wide){
-      var sp=progress(story),n=steps.length,idx=Math.min(n-1,Math.floor(sp*n));
+    if(story&&geo.story&&steps.length&&wide){
+      var sp=progress(geo.story,y),n=steps.length,idx=Math.min(n-1,Math.floor(sp*n));
       if(idx!==stepOn){
         stepOn=idx;
         steps.forEach(function(s,i){s.classList.toggle("is-on",i===idx);s.classList.toggle("is-past",i<idx);});
@@ -271,8 +277,8 @@
     }
 
     // 4. manifesto
-    if(fill&&words.length){
-      var fr=fill.getBoundingClientRect();
+    if(fill&&geo.fill&&words.length){
+      var fr={top:geo.fill.top-y,height:geo.fill.h};
       // Começa vazio; as palavras acendem conforme a pessoa rola e, depois de acesas,
       // não apagam mais (pedido do dono, 2026-11-20) — nem voltando a página.
       var fp=clamp((vh*.86-fr.top)/(fr.height+vh*.3));
@@ -283,15 +289,10 @@
       }
     }
 
-    // títulos letra por letra: entram quando chegam a 85% da altura da janela
-    for(var q=titles.length-1;q>=0;q--){
-      var tr=titles[q].getBoundingClientRect();
-      if(tr.top<vh*.85&&tr.bottom>0){titles[q].classList.add("in");titles.splice(q,1);}
-    }
 
     // 5. faixa dos jogos
     if(track){
-      var group=track.firstElementChild?track.firstElementChild.offsetWidth:0;
+      var group=geo.group;
       if(group){
         marqueeX-=(.45+Math.min(Math.abs(vel),60)*.14)*(dt*60||1);
         if(marqueeX<=-group)marqueeX+=group;
@@ -314,6 +315,14 @@
       el.appendChild(w);
     });
   });
+
+  // títulos letra por letra: entram quando chegam a 85% da altura da janela
+  if("IntersectionObserver" in window){
+    var tio=new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){if(entry.isIntersecting){entry.target.classList.add("in");tio.unobserve(entry.target);}});
+    },{rootMargin:"0px 0px -15% 0px"});
+    titles.forEach(function(el){tio.observe(el);});
+  }else titles.forEach(function(el){el.classList.add("in");});
 
   // 6. números
   var counters=[].slice.call(root.querySelectorAll("[data-count]"));
@@ -368,6 +377,7 @@
     },120);
   }
   window.addEventListener("resize",rebuild);
+  if(window.ResizeObserver)new ResizeObserver(function(){if(Math.abs(document.documentElement.scrollHeight-geo.docH)>2)rebuild();}).observe(document.body);
   window.addEventListener("load",build);
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(build);
   requestAnimationFrame(frame);
