@@ -52,14 +52,19 @@ test("dashboard novo: design system, criar campeonato e lista de eventos",async(
   assert.match(html,/Central de operações/);
   assert.match(html,/tokens\.css/);assert.match(html,/ui\.css/,"usa o design system novo");
   assert.match(html,/admin\.css/,"painel no tema VOID");
-  assert.match(html,/Copa de Gestão/,"mostra o campeonato recente");
+  // Dono (2026-12-01): o Painel é só administração, loja, verificados e afiliados; tudo de
+  // campeonato mora na área Campeonatos.
+  assert.doesNotMatch(html,/Copa de Gestão/,"Painel não mostra campeonato");
+  assert.ok(!html.includes('href="/admin/campeonatos/novo"'),"criar campeonato não fica no Painel");
   assert.ok(!html.includes('action="/admin/'),"visão geral sem formulários: cada tarefa tem a sua tela");
-  for(const link of ["/admin/campeonatos","/admin/campeonatos/novo","/admin/loja","/admin/verificados"])assert.ok(html.includes('href="'+link+'"'),link+" no menu");
+  for(const link of ["/admin/loja","/admin/verificados","/admin/afiliados"])assert.ok(html.includes('href="'+link+'"'),link+" no menu do Painel");
   assert.ok(html.includes('<a href="/admin" aria-current="page">'),"menu marca a tela atual");
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   assert.doesNotMatch(html,/ style="/,"sem inline (CSP)");
   const list=await (await get("/admin/campeonatos",sOrg)).text();
   assert.match(list,/Copa de Gestão/,"lista o campeonato");assert.ok(!list.includes('action="/admin/criar"'));
+  assert.ok(list.includes('href="/admin/campeonatos/novo"'),"criar campeonato na área Campeonatos");
+  assert.ok(!list.includes('href="/admin/loja"')&&!list.includes('href="/admin/verificados"'),"área Campeonatos sem loja/verificados");
   const create=await (await get("/admin/campeonatos/novo",sOrg)).text();
   assert.ok(create.includes('action="/admin/criar"'),"formulário de criar campeonato na tela própria");
   for(const page of [list,create]){assert.equal((page.match(/<h1[ >]/g)||[]).length,1);assert.doesNotMatch(page,/ style="/);}

@@ -31,26 +31,42 @@ const gameName=t=>findGame(t.game_id,{includeLegacy:true})?.name||"Jogo não def
 const icon=paths=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 
 // Menu lateral: [chave, rótulo, endereço, ícone].
-const NAV=[
-  ["home","Visão geral","/admin",'<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9.5h11V10"/>'],
-  ["events","Campeonatos","/admin/campeonatos",'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.4M17 6h2.5a2.5 2.5 0 0 1-2.6 3.4M12 14v4M8.5 20h7"/>'],
-  ["new","Novo campeonato","/admin/campeonatos/novo",'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>'],
-  ["shop","Loja","/admin/loja",'<path d="M4.5 8h15l-1 11.5h-13z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'],
-  ["referrals","Afiliados","/admin/afiliados",'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 11h5M18.5 8.5v5"/>'],
-  ["verified","Verificados","/admin/verificados",'<path d="M12 3.5l2.2 1.6 2.7-.1.8 2.6 2.2 1.6-.9 2.6.9 2.6-2.2 1.6-.8 2.6-2.7-.1L12 20.5l-2.2-1.6-2.7.1-.8-2.6-2.2-1.6.9-2.6-.9-2.6 2.2-1.6.8-2.6 2.7.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.6"/>'],
+// Duas áreas da organização (dono, 2026-12-01), com o mesmo acesso de admin:
+//  - Painel: só administração (visão geral), loja, verificados e afiliados;
+//  - Campeonatos: TUDO de campeonato (lista, criar, gerir, quedas e placar).
+const ICONS={
+  home:'<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9.5h11V10"/>',
+  events:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.4M17 6h2.5a2.5 2.5 0 0 1-2.6 3.4M12 14v4M8.5 20h7"/>',
+  new:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',
+  shop:'<path d="M4.5 8h15l-1 11.5h-13z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  referrals:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 11h5M18.5 8.5v5"/>',
+  verified:'<path d="M12 3.5l2.2 1.6 2.7-.1.8 2.6 2.2 1.6-.9 2.6.9 2.6-2.2 1.6-.8 2.6-2.7-.1L12 20.5l-2.2-1.6-2.7.1-.8-2.6-2.2-1.6.9-2.6-.9-2.6 2.2-1.6.8-2.6 2.7.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.6"/>',
+};
+const NAV_PAINEL=[
+  ["home","Administração","/admin",ICONS.home],
+  ["shop","Loja","/admin/loja",ICONS.shop],
+  ["verified","Verificados","/admin/verificados",ICONS.verified],
+  ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
 ];
+const NAV_CAMP=[
+  ["events","Campeonatos","/admin/campeonatos",ICONS.events],
+  ["new","Novo campeonato","/admin/campeonatos/novo",ICONS.new],
+];
+const isCampArea=active=>active==="events"||active==="new";
 
 /**
  * Moldura de todas as telas do painel: menu lateral + cabeçalho + conteúdo.
  * crumbs: [[rótulo, endereço?]]; actions: HTML de botões no cabeçalho; tabs: HTML de abas.
  */
-function shell(session,active,{title,lead="",eyebrow="Painel da organização",crumbs=[],actions="",tabs="",content,pageTitle,scripts=[]}){
-  const nav=NAV.map(([key,label,url,paths])=>`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span></a>`).join("");
+function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[]}){
+  const camp=isCampArea(active);
+  if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":"Painel da organização";
+  const nav=(camp?NAV_CAMP:NAV_PAINEL).map(([key,label,url,paths])=>`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span></a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";
   const body=`<div class="bh-adm"><div class="bh-adm-shell">
     <aside class="bh-adm-side">
-      <div class="bh-adm-brand"><span>BLACK HOLE</span><strong>Painel</strong></div>
-      <nav class="bh-adm-nav" aria-label="Seções do painel">${nav}</nav>
+      <div class="bh-adm-brand"><span>BLACK HOLE</span><strong>${camp?"Campeonatos":"Painel"}</strong></div>
+      <nav class="bh-adm-nav" aria-label="${camp?"Seções de campeonatos":"Seções do painel"}">${nav}</nav>
       <p class="bh-adm-who">Organização<b>${h(session.username||"conta verificada")}</b></p>
     </aside>
     <div class="bh-adm-main">
@@ -81,49 +97,58 @@ function totals(events){
   return {rows,confirmed,revenue,review,pending};
 }
 
-/** /admin — visão geral: números, o que pede atenção e atalhos. Sem formulários. */
+/** /admin — Administração: loja, verificados e afiliados. Campeonatos têm a área própria. */
 function adminDashboard(session){
+  const licensing=require("../../src/licensing");
+  const community=require("../../src/community");
+  const referrals=require("../../src/referrals");
+  let products=[],verified=[],queue=[];
+  try{products=licensing.products();}catch{products=[];}
+  try{verified=community.verifiedAccounts();}catch{verified=[];}
+  try{queue=referrals.withdrawalQueue();}catch{queue=[];}
+  const active=products.filter(p=>Number(p.active)===1).length;
+  const openPayouts=queue.filter(w=>w.status==="requested");
+  const owed=openPayouts.reduce((sum,w)=>sum+Number(w.amount_cents||0),0);
+  const attention=openPayouts.length
+    ?`<ul class="bh-adm-alerts"><li data-tone="warn"><b>${openPayouts.length}</b> saque(s) de afiliado aguardando: ${h(referrals.money(owed))}</li></ul>`
+    :'<p class="bh-adm-empty">Nada pendente agora.</p>';
+  const shortcut=(url,title,text,paths)=>`<a class="bh-adm-shortcut" href="${url}">${icon(paths)}<span><b>${h(title)}</b><small>${h(text)}</small></span></a>`;
+  const content=`<div class="bh-adm-stats">
+      ${stat(active,"produtos ativos na loja")}${stat(verified.length,"perfis verificados")}${stat(openPayouts.length,"saques pendentes",openPayouts.length?"warn":"")}
+    </div>
+    <div class="bh-adm-cols">
+      ${panel("Pede atenção",attention,{actions:openPayouts.length?c.button({label:"Ver saques",variant:"ghost",href:"/admin/afiliados"}):""})}
+      ${panel("Atalhos",`<div class="bh-adm-shortcuts">
+        ${shortcut("/admin/loja","Loja","Produtos da vitrine",ICONS.shop)}
+        ${shortcut("/admin/verificados","Verificados","Dar ou tirar o selo",ICONS.verified)}
+        ${shortcut("/admin/afiliados","Afiliados","Saques do programa",ICONS.referrals)}</div>`)}
+    </div>`;
+  return shell(session,"home",{title:"Central de operações",pageTitle:"Painel",
+    lead:`Olá, ${session.username||"organização"}. Administração do site: loja, verificados e afiliados. Campeonatos ficam na aba Campeonatos.`,content});
+}
+
+/** /admin/campeonatos — área de campeonatos: números, o que pede atenção e a lista. */
+function adminTournaments(session){
   const events=store.tournaments();
   const data=totals(events);
   const open=data.rows.filter(r=>r.t.status==="open").length;
-  const recent=data.rows.slice().sort((a,b)=>String(b.t.starts_at).localeCompare(String(a.t.starts_at))).slice(0,5);
-  const list=recent.length?`<ul class="bh-adm-list">${recent.map(({t,ct})=>`<li><a href="/admin/torneio/${t.id}"><span class="bh-adm-list-main"><b>${h(t.title)}</b><small>${h(gameName(t))} · ${h(fmtDayTime(t.starts_at))}</small></span>
-      <span class="bh-adm-list-side">${statusOf(t)}<small>${ct.confirmed}/${t.capacity} vagas</small></span></a></li>`).join("")}</ul>`
-    :`<p class="bh-adm-empty">Nenhum campeonato ainda. Crie o primeiro em “Novo campeonato”.</p>`;
   const attention=[
     data.review?`<li data-tone="warn"><b>${data.review}</b> pagamento(s) em revisão</li>`:"",
     data.pending?`<li><b>${data.pending}</b> inscrição(ões) com reserva pendente</li>`:"",
   ].filter(Boolean).join("");
-  const shortcut=(url,title,text,paths)=>`<a class="bh-adm-shortcut" href="${url}">${icon(paths)}<span><b>${h(title)}</b><small>${h(text)}</small></span></a>`;
-  const content=`<div class="bh-adm-stats">
-      ${stat(events.length,"campeonatos")}${stat(open,"com inscrições abertas")}${stat(data.confirmed,"inscrições confirmadas")}${stat(money(data.revenue),"receita bruta registrada")}
-    </div>
-    <div class="bh-adm-cols">
-      ${panel("Campeonatos recentes",list,{actions:c.button({label:"Ver todos",variant:"ghost",href:"/admin/campeonatos"}),flush:true})}
-      <div class="bh-adm-stack">
-        ${panel("Pede atenção",attention?`<ul class="bh-adm-alerts">${attention}</ul>`:`<p class="bh-adm-empty">Nada pendente agora.</p>`)}
-        ${panel("Atalhos",`<div class="bh-adm-shortcuts">
-          ${shortcut("/admin/campeonatos/novo","Novo campeonato","Criar um evento",NAV[2][3])}
-          ${shortcut("/admin/loja","Loja","Produtos e códigos",NAV[3][3])}
-          ${shortcut("/admin/verificados","Verificados","Dar ou tirar o selo",NAV[4][3])}</div>`)}
-      </div>
-    </div>`;
-  return shell(session,"home",{title:"Central de operações",pageTitle:"Painel",
-    lead:`Olá, ${session.username||"organização"}. Aqui fica o resumo; cada assunto tem a sua própria tela no menu.`,content});
-}
-
-/** /admin/campeonatos — só a lista. */
-function adminTournaments(session){
-  const data=totals(store.tournaments());
   const rows=data.rows.map(({t,ct,s})=>`<tr><td><a class="bh-adm-link" href="/admin/torneio/${t.id}">${h(t.title)}</a>
       <div class="bh-hint">#${t.id} · ${h(gameName(t))} · ${h(fmtDayTime(t.starts_at))}</div></td>
       <td>${statusOf(t)}</td><td class="is-num">${ct.confirmed}/${t.capacity}</td>
       <td class="is-num">${ct.pending}</td><td class="is-num">${ct.review}</td><td class="is-num">${h(money(s.revenue))}</td>
       <td class="bh-adm-row-actions"><a href="/admin/torneio/${t.id}">Gerir</a><a href="/admin/export/${t.id}">CSV</a></td></tr>`).join("");
-  const content=panel("Todos os campeonatos",table("Campeonatos",
+  const content=`<div class="bh-adm-stats">
+      ${stat(events.length,"campeonatos")}${stat(open,"com inscrições abertas")}${stat(data.confirmed,"inscrições confirmadas")}${stat(money(data.revenue),"receita bruta registrada")}
+    </div>
+    ${attention?panel("Pede atenção",`<ul class="bh-adm-alerts">${attention}</ul>`):""}
+    ${panel("Todos os campeonatos",table("Campeonatos",
     '<th>Evento</th><th>Situação</th><th class="is-num">Vagas</th><th class="is-num">Pendentes</th><th class="is-num">Revisão</th><th class="is-num">Bruto</th><th>Ações</th>',
-    rows,"Nenhum campeonato ainda.",7),{hint:"Receita bruta, sem descontos de taxas. Pagamentos reais seguem desligados.",flush:true});
-  return shell(session,"events",{title:"Campeonatos",lead:"Escolha um campeonato para gerir inscrições, resultados e dados.",
+    rows,"Nenhum campeonato ainda. Crie o primeiro em “Novo campeonato”.",7),{hint:"Receita bruta, sem descontos de taxas. Pagamentos reais seguem desligados.",flush:true})}`;
+  return shell(session,"events",{title:"Campeonatos",lead:"Criar, gerir inscrições, lançar resultados e publicar: tudo de campeonato fica aqui.",
     actions:c.button({label:"Novo campeonato",href:"/admin/campeonatos/novo"}),content});
 }
 
@@ -294,8 +319,8 @@ function adminTournament(t,session,wantedTab=""){
         {hint:"Abre ou fecha as inscrições deste campeonato."})}
       ${panel("Ferramentas",`<div class="bh-adm-shortcuts">
         <a class="bh-adm-shortcut" href="${base}/pontuacao">${icon('<path d="M5 19V9M12 19V5M19 19v-7"/>')}<span><b>Quedas e placar</b><small>Lançar resultados e classificação</small></span></a>
-        <a class="bh-adm-shortcut" href="${base}/pontuacao?secao=publicacao">${icon(NAV[4][3])}<span><b>Publicação oficial</b><small>Homologar quedas e a final</small></span></a>
-        <a class="bh-adm-shortcut" href="${base}/resultado-final">${icon(NAV[1][3])}<span><b>Prévia do pódio</b><small>Como o resultado vai aparecer</small></span></a>
+        <a class="bh-adm-shortcut" href="${base}/pontuacao?secao=publicacao">${icon(ICONS.verified)}<span><b>Publicação oficial</b><small>Homologar quedas e a final</small></span></a>
+        <a class="bh-adm-shortcut" href="${base}/resultado-final">${icon(ICONS.events)}<span><b>Prévia do pódio</b><small>Como o resultado vai aparecer</small></span></a>
         <a class="bh-adm-shortcut" href="/admin/export/${t.id}">${icon('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>')}<span><b>Exportar inscritos</b><small>Planilha CSV</small></span></a></div>`)}
     </div>`;
   }
