@@ -37,7 +37,12 @@ function navLinks({compact=false}={}){
   // cada jogo. A rota /guildas continua existindo para criar e entrar em uma guilda.
   const link=(label,url,on,cls="")=>`<a href="${h(url)}"${cls?` class="${cls}"`:""}${on?' aria-current="page"':""}>${h(label)}</a>`;
   const items=NAV.map(n=>link(n.label,n.url,n.match(path))).join("");
-  const admin=session?.isAdmin||session?.adminExpired?link("Painel","/admin",path==="/admin"||path.startsWith("/admin/")):"";
+  // Organização (dono, 2026-12-01): quem está em ADMIN_DISCORD_IDS vê Painel e Campeonatos SEMPRE,
+  // mesmo quando a sessão de painel caiu (ela cai a cada reinício). O clique continua passando
+  // pelo /admin, que pede o login do Discord de novo se a sessão de admin não estiver ativa.
+  const isOrg=Boolean(session&&(session.isAdmin||session.adminExpired||config.adminIds.has(String(session.userId))));
+  const admin=isOrg?link("Painel","/admin",path==="/admin"||(path.startsWith("/admin/")&&!path.startsWith("/admin/campeonatos"))):"";
+  const champLink=isOrg?link("Campeonatos","/admin/campeonatos",path.startsWith("/admin/campeonatos")):"";
   // "Entrar" (só para visitante) ganha cara de botão, sem crescer.
   if(!session)return items+link("Entrar","/entrar",path==="/entrar","bh-nav-cta");
   const profileOn=path==="/minha-conta"||path==="/perfil/"+session.userId;
@@ -52,9 +57,9 @@ function navLinks({compact=false}={}){
   let guildLink="";
   try{if(require("../../src/community").guildsFor(session.userId).length)guildLink=link("Minhas guildas","/minhas-guildas",guildsOn);}catch{guildLink="";}
   const accountOn=profileOn||guildsOn||affOn;
-  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+champLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
   return items+admin+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
+    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}${isOrg?`<div class="bh-account-sep" role="separator"></div>${champLink}${link("Painel","/admin",false)}`:""}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
 }
 function header(){
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">
