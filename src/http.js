@@ -203,7 +203,9 @@ function createHttp() {
   const clear=setInterval(()=>{
     store.expirePending();
     // Uma vez por hora: campeonatos encerrados há mais de 7 dias saem do banco (fica o registro leve).
-    if(Date.now()-lastPurge>3600000){lastPurge=Date.now();try{const gone=store.purgeFinishedTournaments();if(gone.length)console.info("[ARQUIVO] campeonatos apagados:",gone.join(", "));}catch(error){console.error("[ARQUIVO]",error.message);}}
+    if(Date.now()-lastPurge>3600000){lastPurge=Date.now();try{const gone=store.purgeFinishedTournaments();if(gone.length)console.info("[ARQUIVO] campeonatos apagados:",gone.join(", "));}catch(error){console.error("[ARQUIVO]",error.message);}
+      // Chat: mensagens com mais de 90 dias saem; convites de guilda vencidos e silêncios acabados também.
+      try{const n=require("./social").purgeOld();if(n)console.info("[CHAT] mensagens antigas apagadas:",n);}catch(error){console.error("[CHAT]",error.message);}}
     loginLimiter.sweep();
     writeLimiter.sweep();
   },60000);

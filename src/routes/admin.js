@@ -25,7 +25,7 @@ const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
-  "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque"]);
+  "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -105,6 +105,18 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       try{require("../referrals").decideWithdrawal(form.get("id"),form.get("status"),sess.userId);}
       catch(error){return adminError(res,error);}
       return redirect(res,"/admin/afiliados");
+    }
+    // Denúncias do chat (dono, 2026-12-01): descartar, remover a mensagem ou silenciar quem abusou.
+    if(u.pathname==="/admin/denuncias/decidir"){
+      try{require("../social").decideReport(sess.userId,Number(form.get("report_id")),String(form.get("acao")||""));}
+      catch(error){return adminError(res,error);}
+      return redirect(res,"/admin/denuncias");
+    }
+    if(u.pathname==="/admin/denuncias/liberar"){
+      const target=String(form.get("discord_id")||"");
+      if(!/^\d{16,22}$/.test(target)) return errorPage(res,400,"Conta inválida.");
+      require("../social").unmute(sess.userId,target);
+      return redirect(res,"/admin/denuncias");
     }
     // Selo de verificado: só chega aqui quem tem sessão de administrador.
     if(u.pathname==="/admin/verificado"){
@@ -238,6 +250,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(u.pathname==="/admin/loja"){send(res,200,adminShop(sess,u.searchParams.get("aba")||""));return true;}
     if(u.pathname==="/admin/verificados"){send(res,200,adminVerified(sess,u.searchParams.get("q")||""));return true;}
     if(u.pathname==="/admin/afiliados"){send(res,200,require("../../web/components/admin").adminReferrals(sess));return true;}
+    if(u.pathname==="/admin/denuncias"){send(res,200,require("../../web/components/admin").adminReports(sess));return true;}
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
     // Protótipos da nova interface (Fases 6-7): visíveis só para a organização até aprovação.

@@ -367,6 +367,50 @@ const MIGRATIONS=Object.freeze([
         decided_at TEXT,
         PRIMARY KEY(tournament_id,round,slot)
       );`)
+  },
+  {
+    version:18,
+    name:"chat_protecao_e_convites",
+    // 2026-12-01 (dono: "precisamos ter proteção de chat" + convite de guilda no privado).
+    // kind/ref_id: mensagem comum ('text'), convite de guilda ('guild_invite', ref_id = convite)
+    // ou removida pela moderação ('removed'). Índice por remetente deixa o anti-flood instantâneo.
+    // chat_reports guarda uma CÓPIA do texto denunciado (a prova não some com a limpeza de 90 dias).
+    up:db=>db.exec(`ALTER TABLE chat_messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text';
+      ALTER TABLE chat_messages ADD COLUMN ref_id INTEGER;
+      CREATE INDEX chat_messages_sender ON chat_messages(sender_id,created_at);
+      CREATE TABLE chat_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        message_id INTEGER NOT NULL,
+        reporter_id TEXT NOT NULL,
+        reported_id TEXT NOT NULL,
+        channel TEXT NOT NULL,
+        body TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','dismissed','actioned')),
+        created_at INTEGER NOT NULL,
+        decided_by TEXT,
+        decided_at INTEGER,
+        UNIQUE(message_id,reporter_id)
+      );
+      CREATE INDEX chat_reports_status ON chat_reports(status,id);
+      CREATE TABLE chat_mutes (
+        discord_id TEXT PRIMARY KEY,
+        until INTEGER NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        muted_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE TABLE chat_guild_invites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id INTEGER NOT NULL,
+        game_id TEXT NOT NULL,
+        from_id TEXT NOT NULL,
+        to_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined','expired','cancelled')),
+        created_at INTEGER NOT NULL,
+        decided_at INTEGER
+      );
+      CREATE UNIQUE INDEX chat_guild_invites_pending ON chat_guild_invites(guild_id,to_id) WHERE status='pending';`)
   }
 ]);
 

@@ -91,3 +91,14 @@
 .bh-chat-send{width:42px;border:0;border-radius:12px;background:var(--bh-violet);color:#fff;font-size:1rem;cursor:pointer}
 .bh-chat-send:disabled{opacity:.5}
 @media (max-width:600px){.bh-chat-win{right:16px;bottom:92px}.bh-chat-bubble{right:16px;bottom:16px}}
+
+/* Proteção do chat e convite de guilda (dono, 2026-12-01). */
+.bh-chat-bub{position:relative}
+.bh-chat-flag{position:absolute;top:.2rem;right:-1.6rem;width:1.3rem;height:1.3rem;padding:0;border:0;border-radius:50%;background:none;color:rgba(255,255,255,.35);font-size:.75rem;cursor:pointer;opacity:0;transition:opacity .15s ease,color .15s ease}
+.bh-chat-msg:hover .bh-chat-flag,.bh-chat-flag:focus-visible{opacity:1}
+.bh-chat-flag:hover{color:#f87171}
+@media (hover:none){.bh-chat-flag{opacity:.6}}
+.bh-chat-removed{font-style:italic;opacity:.6}
+.bh-chat-invite{border:1px solid rgba(167,139,250,.55);background:rgba(124,58,237,.18)}
+.bh-chat-invite-acts{display:flex;gap:.4rem;margin-top:.45rem}
+.bh-chat-invite-state{display:block;margin-top:.3rem;opacity:.75}

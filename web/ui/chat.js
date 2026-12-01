@@ -114,6 +114,7 @@
     input.focus();
   }
   function drawChat(){
+    state.menu=null;
     var guild=state.view==="guild";
     var target=guild?"guild":state.target.id;
     var head=el("div","bh-chat-convhead");
@@ -127,6 +128,7 @@
       var bl=el("button","is-danger","Bloquear");bl.type="button";
       bl.addEventListener("click",function(){if(!window.confirm("Bloquear "+state.target.name+"? Ele não vai mais te chamar nem mandar mensagem."))return;api("POST","/api/bloqueios/"+state.target.id).then(function(){state.view="list";draw();}).catch(alertErr);});
       menu.appendChild(rm);menu.appendChild(bl);more.appendChild(menu);head.appendChild(more);
+      state.menu=menu;
       title.appendChild(el("b",null,state.target.name));title.appendChild(el("small",null,state.target.online?"online":"offline"));
     }
     win.appendChild(head);
@@ -146,13 +148,44 @@
     function load(){
       api("GET",base+"/chat/"+target+"?depois="+state.last).then(function(r){
         var near=list.scrollHeight-list.scrollTop-list.clientHeight<60;
+        if(!guild&&state.menu&&!state.menu.querySelector("[data-guild-invite]")&&r.invite&&!r.invite.inGuild){
+          var gb=el("button",null,r.invite.pending?"Convite para a guilda enviado":"Convidar para a guilda ["+r.invite.guild.tag+"]");
+          gb.type="button";gb.setAttribute("data-guild-invite","");gb.disabled=Boolean(r.invite.pending);
+          gb.addEventListener("click",function(){api("POST",base+"/chat/"+target+"/convite-guilda").then(function(){gb.textContent="Convite para a guilda enviado";gb.disabled=true;load();}).catch(alertErr);});
+          state.menu.insertBefore(gb,state.menu.firstChild);
+        }
         r.messages.forEach(function(m){
           state.last=Math.max(state.last,m.id);
           var row=el("div","bh-chat-msg");if(m.mine)row.classList.add("is-mine");
           if(guild&&!m.mine){row.appendChild(avatar(m.from,"sm"));}
           var b=el("div","bh-chat-bub");
           if(guild&&!m.mine)b.appendChild(el("b",null,m.from.name));
-          b.appendChild(el("span",null,m.body));
+          if(m.kind==="guild_invite"&&m.invite){
+            b.classList.add("bh-chat-invite");
+            var gi=m.invite;
+            b.appendChild(el("span",null,gi.guild?"Convite para a guilda ["+gi.guild.tag+"] "+gi.guild.name:"Convite de guilda"));
+            if(gi.canAnswer){
+              var acts=el("span","bh-chat-invite-acts");
+              var yes=el("button","bh-chat-mini","Aceitar");yes.type="button";
+              var no=el("button","bh-chat-mini","Recusar");no.type="button";no.setAttribute("data-variant","ghost");
+              yes.addEventListener("click",function(){api("POST","/api/social/convites-guilda/"+gi.id,{aceitar:true}).then(function(x){window.alert("Você entrou na guilda "+(x.guild?x.guild.name:"")+"!");draw();}).catch(alertErr);});
+              no.addEventListener("click",function(){api("POST","/api/social/convites-guilda/"+gi.id,{aceitar:false}).then(draw).catch(alertErr);});
+              acts.appendChild(yes);acts.appendChild(no);b.appendChild(acts);
+            }else{
+              b.appendChild(el("small","bh-chat-invite-state",{pending:"aguardando resposta",accepted:"aceito ✓",declined:"recusado",expired:"vencido",cancelled:"não vale mais"}[gi.status]||""));
+            }
+          }else{
+            var txt=el("span",null,m.body);if(m.kind==="removed")txt.className="bh-chat-removed";b.appendChild(txt);
+          }
+          if(!m.mine&&m.kind!=="removed"){
+            var flag=el("button","bh-chat-flag","⚑");flag.type="button";flag.title="Denunciar mensagem";flag.setAttribute("aria-label","Denunciar mensagem");
+            flag.addEventListener("click",function(){
+              var why=window.prompt("Denunciar esta mensagem para a organização? Conte o motivo (opcional):","");
+              if(why===null)return;
+              api("POST","/api/social/mensagens/"+m.id+"/denunciar",{motivo:why}).then(function(){window.alert("Denúncia enviada. A organização vai analisar.");}).catch(alertErr);
+            });
+            b.appendChild(flag);
+          }
           var d=new Date(m.at);b.appendChild(el("small",null,d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})));
           row.appendChild(b);list.appendChild(row);
         });

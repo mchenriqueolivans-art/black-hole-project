@@ -174,7 +174,7 @@ function resolveChannel(me,gameId,target){
 function messages(me,gameId,target,afterId=0){
   const {channel,gameId:g}=resolveChannel(me,gameId,target);
   const after=Math.max(0,Number(afterId)||0);
-  const rows=store.all(`SELECT id,sender_id,body,created_at FROM chat_messages WHERE channel=? AND id>? ORDER BY id DESC LIMIT 60`,channel,after).reverse();
+  const rows=store.all(`SELECT id,sender_id,body,created_at,kind,ref_id FROM chat_messages WHERE channel=? AND id>? ORDER BY id DESC LIMIT 60`,channel,after).reverse();
   if(rows.length){
     const last=rows[rows.length-1].id;
     store.run(`INSERT INTO chat_reads(discord_id,channel,last_id) VALUES(?,?,?)
@@ -184,21 +184,205 @@ function messages(me,gameId,target,afterId=0){
   const nameOf=id=>{if(!names.has(id))names.set(id,person(id,g));return names.get(id);};
   return rows.filter(r=>r.sender_id===String(me)||!isBlocked(me,r.sender_id)).map(r=>{
     const p=nameOf(r.sender_id);
-    return {id:r.id,mine:r.sender_id===String(me),from:{id:p.id,name:p.name,avatar:p.avatar},body:r.body,at:r.created_at};
+    const out={id:r.id,mine:r.sender_id===String(me),from:{id:p.id,name:p.name,avatar:p.avatar},body:r.body,at:r.created_at,kind:r.kind||"text"};
+    if(out.kind==="removed")out.body="Mensagem removida pela moderação.";
+    if(out.kind==="guild_invite")out.invite=inviteView(me,r.ref_id);
+    return out;
   });
 }
 function send(me,gameId,target,body,now=Date.now()){
   const text=String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,MAX_BODY);
   if(!text)fail("Escreva uma mensagem.");
   const {channel}=resolveChannel(me,gameId,target);
-  // Anti-flood simples: no máximo 5 mensagens em 5 segundos por pessoa.
-  const recent=store.row("SELECT COUNT(*) n FROM chat_messages WHERE sender_id=? AND created_at>?",String(me),now-5000).n;
-  if(recent>=5)fail("Calma! Espere um pouco para mandar outra mensagem.");
-  const id=Number(store.run("INSERT INTO chat_messages(channel,sender_id,body,created_at) VALUES(?,?,?,?)",channel,String(me),text,now).lastInsertRowid);
+  guardSender(me,now);
+  checkLinks(text);
+  // Mesma mensagem repetida em seguida (spam de copiar e colar).
+  const last=store.all("SELECT body FROM chat_messages WHERE channel=? AND sender_id=? AND created_at>? ORDER BY id DESC LIMIT 2",channel,String(me),now-60000);
+  const clean=maskWords(text);
+  if(last.length===2&&last.every(m=>m.body===clean))fail("Você já mandou essa mensagem. Espere um pouco antes de repetir.");
+  const id=Number(store.run("INSERT INTO chat_messages(channel,sender_id,body,created_at) VALUES(?,?,?,?)",channel,String(me),clean,now).lastInsertRowid);
   store.run(`INSERT INTO chat_reads(discord_id,channel,last_id) VALUES(?,?,?)
     ON CONFLICT(discord_id,channel) DO UPDATE SET last_id=MAX(last_id,excluded.last_id)`,String(me),channel,id);
   return {id};
 }
+// ---- proteção do chat (dono, 2026-12-01: "precisamos ter proteção de chat") ------------
+const PER_5S=5,PER_MIN=30;
+const DAY=24*60*60*1000;
+const KEEP_MS=90*DAY;            // mensagens com mais de 90 dias são apagadas
+const INVITE_TTL=7*DAY;          // convite de guilda pelo chat vale 7 dias
+// Links só de sites conhecidos: golpe e convite de outro servidor ficam de fora.
+const SAFE_HOSTS=["blackholecup.com.br","youtube.com","youtu.be","twitch.tv","tiktok.com","instagram.com","x.com","twitter.com","kick.com"];
+const LINK=/(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|ly|me|br|app|site|link|shop|top|ru|cc|tv|be|co|info|online|store|click|live|biz|gl|to|vip|pro|fun))(?=[\/?#:\s]|$)/gi;
+function checkLinks(text){
+  for(const m of String(text).toLowerCase().matchAll(LINK)){
+    const host=m[1];
+    if(!SAFE_HOSTS.some(d=>host===d||host.endsWith("."+d)))
+      fail("Por segurança, o chat só aceita links do site da BLACK HOLE, YouTube, Twitch, TikTok, Instagram, X e Kick.");
+  }
+}
+// Ofensas e palavrões pesados viram asteriscos (a mensagem continua; a palavra não).
+const BAD_WORDS=["viado","viadinho","bichinha","traveco","crioulo","retardado","mongoloide","mongol",
+  "filho da puta","filha da puta","fdp","vagabunda","vagabundo","puta","caralho","porra","buceta","arrombado","arrombada",
+  "corno","otario","otaria","desgracado","desgracada","cuzao","piranha","escroto","nazista","se mata","vai se matar"];
+// Sem acento e minúsculo, letra por letra (mesmo tamanho do texto original, para mascarar no lugar certo).
+const fold=t=>Array.from(String(t),c=>{const b=c.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();return b.length===1?b:"\u0000";});
+const BAD=new RegExp("(^|[^a-z0-9])("+BAD_WORDS.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/ /g,"\\s+")).join("|")+")(?=$|[^a-z0-9])","g");
+function maskWords(text){
+  const chars=Array.from(String(text));
+  const folded=fold(text).join("");
+  let m;BAD.lastIndex=0;
+  while((m=BAD.exec(folded))){
+    const start=m.index+m[1].length;
+    for(let i=start;i<start+m[2].length;i++)if(!/\s/.test(chars[i]))chars[i]="*";
+    BAD.lastIndex=start+m[2].length;
+  }
+  return chars.join("");
+}
+function mutedUntil(discordId,now=Date.now()){
+  const row=store.row("SELECT until FROM chat_mutes WHERE discord_id=?",String(discordId));
+  return row&&row.until>now?row.until:0;
+}
+function guardSender(me,now){
+  const until=mutedUntil(me,now);
+  if(until)fail(until>now+365*DAY?"Você está silenciado no chat pela moderação.":
+    "Você está silenciado no chat até "+new Date(until).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})+".");
+  const sent=since=>store.row("SELECT COUNT(*) n FROM chat_messages WHERE sender_id=? AND created_at>?",String(me),now-since).n;
+  if(sent(5000)>=PER_5S||sent(60000)>=PER_MIN)fail("Calma! Espere um pouco para mandar outra mensagem.");
+}
+/** Quem participa do canal (para ler e denunciar). */
+function canSee(me,channel){
+  const dm=/^dm:[a-z0-9-]+:(\d{16,22}):(\d{16,22})$/.exec(channel);
+  if(dm)return dm[1]===String(me)||dm[2]===String(me);
+  const g=/^guild:(\d+)$/.exec(channel);
+  return Boolean(g&&community.member(Number(g[1]),String(me)));
+}
+function report(me,messageId,reason,now=Date.now()){
+  const msg=store.row("SELECT id,channel,sender_id,body,kind FROM chat_messages WHERE id=?",Number(messageId));
+  if(!msg||!canSee(me,msg.channel))fail("Mensagem não encontrada.");
+  if(msg.sender_id===String(me))fail("Você não pode denunciar a sua própria mensagem.");
+  if(msg.kind==="removed")fail("Essa mensagem já foi removida.");
+  const recent=store.row("SELECT COUNT(*) n FROM chat_reports WHERE reporter_id=? AND created_at>?",String(me),now-60*60*1000).n;
+  if(recent>=10)fail("Você já enviou muitas denúncias agora. Tente de novo mais tarde.");
+  const why=String(reason||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,200);
+  const r=store.run(`INSERT OR IGNORE INTO chat_reports(message_id,reporter_id,reported_id,channel,body,reason,created_at)
+    VALUES(?,?,?,?,?,?,?)`,msg.id,String(me),msg.sender_id,msg.channel,msg.body,why,now);
+  if(!r.changes)fail("Você já denunciou essa mensagem.");
+  return {reported:true};
+}
+// ---- moderação (Painel) ---------------------------------------------------------------
+function channelGame(channel){
+  const dm=/^dm:([a-z0-9-]+):/.exec(channel);if(dm)return dm[1];
+  const g=/^guild:(\d+)$/.exec(channel);
+  const row=g&&store.row("SELECT game_id FROM esports_guilds WHERE id=?",Number(g[1]));
+  return row&&games.findGame(row.game_id)?row.game_id:"valorant";
+}
+function openReports(limit=100){
+  return store.all(`SELECT r.*,(SELECT COUNT(*) FROM chat_reports x WHERE x.reported_id=r.reported_id AND x.status<>'dismissed') AS total_against
+    FROM chat_reports r WHERE r.status='open' ORDER BY r.id DESC LIMIT ?`,Math.max(1,Math.min(500,Number(limit)||100)))
+    .map(r=>{const g=channelGame(r.channel);return {...r,game:g,kindLabel:r.channel.startsWith("dm:")?"conversa privada":"canal da guilda",
+      reporter:person(r.reporter_id,g),reported:person(r.reported_id,g),muted_until:mutedUntil(r.reported_id)};});
+}
+function countOpenReports(){return store.row("SELECT COUNT(*) n FROM chat_reports WHERE status='open'").n;}
+const MUTES={mute24:DAY,mute7d:7*DAY,mutePerm:100*365*DAY};
+function decideReport(adminId,reportId,action,now=Date.now()){
+  const r=store.row("SELECT * FROM chat_reports WHERE id=?",Number(reportId));
+  if(!r)fail("Denúncia não encontrada.");
+  if(!["dismiss","remove",...Object.keys(MUTES)].includes(action))fail("Ação inválida.");
+  store.tx(()=>{
+    if(action==="dismiss"){
+      store.run("UPDATE chat_reports SET status='dismissed',decided_by=?,decided_at=? WHERE id=?",String(adminId),now,r.id);
+    }else{
+      // Remover vale para todas as denúncias da mesma mensagem; silenciar também remove a mensagem.
+      store.run("UPDATE chat_messages SET kind='removed',body='' WHERE id=?",r.message_id);
+      store.run("UPDATE chat_reports SET status='actioned',decided_by=?,decided_at=? WHERE message_id=? AND status='open'",String(adminId),now,r.message_id);
+      if(MUTES[action])store.run(`INSERT INTO chat_mutes(discord_id,until,reason,muted_by,created_at) VALUES(?,?,?,?,?)
+        ON CONFLICT(discord_id) DO UPDATE SET until=MAX(until,excluded.until),reason=excluded.reason,muted_by=excluded.muted_by`,
+        r.reported_id,now+MUTES[action],"denúncia #"+r.id,String(adminId),now);
+    }
+    store.audit("chat.report."+action,r.id,String(adminId),r.reported_id);
+  });
+  return {ok:true};
+}
+function unmute(adminId,discordId){
+  const r=store.run("DELETE FROM chat_mutes WHERE discord_id=?",String(discordId));
+  if(r.changes)store.audit("chat.unmute",0,String(adminId),String(discordId));
+  return {unmuted:Boolean(r.changes)};
+}
+// ---- convite de guilda pelo chat privado ----------------------------------------------
+function inviterGuild(me,gameId){
+  const g=guildOf(me,gameId);
+  if(!g)return null;
+  const m=community.member(g.id,String(me));
+  return m&&(m.role==="owner"||Number(m.is_staff)===1)?g:null;
+}
+/** Para a conversa com um amigo: dá para convidá-lo para a minha guilda? */
+function inviteInfo(me,gameId,target){
+  if(target==="guild"||!ID.test(String(target||"")))return null;
+  const game=requireGameId(gameId);
+  const g=inviterGuild(me,game);
+  if(!g)return null;
+  const pending=store.row("SELECT id FROM chat_guild_invites WHERE guild_id=? AND to_id=? AND status='pending' AND created_at>?",g.id,String(target),Date.now()-INVITE_TTL);
+  return {guild:{id:g.id,name:g.name,tag:g.tag},inGuild:community.inGuildOfGame(String(target),game),pending:Boolean(pending)};
+}
+function inviteToGuild(me,gameId,target,now=Date.now()){
+  const {channel,gameId:game,other}=resolveChannel(me,gameId,target);
+  if(!other)fail("Convite de guilda só pela conversa privada com um amigo.");
+  guardSender(me,now);
+  const g=inviterGuild(me,game);
+  if(!g)fail("Só o líder ou a staff da guilda podem convidar.");
+  if(community.inGuildOfGame(other,game))fail("Esse jogador já está em uma guilda deste jogo.");
+  const limit=community.guildMemberLimit(game);
+  if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)fail(`A guilda já tem o limite de ${limit} membros.`);
+  store.run("UPDATE chat_guild_invites SET status='expired' WHERE guild_id=? AND to_id=? AND status='pending' AND created_at<=?",g.id,other,now-INVITE_TTL);
+  if(store.row("SELECT 1 FROM chat_guild_invites WHERE guild_id=? AND to_id=? AND status='pending'",g.id,other))fail("Você já mandou um convite para ele. Aguarde a resposta.");
+  return store.tx(()=>{
+    const inviteId=Number(store.run("INSERT INTO chat_guild_invites(guild_id,game_id,from_id,to_id,created_at) VALUES(?,?,?,?,?)",g.id,game,String(me),other,now).lastInsertRowid);
+    const id=Number(store.run("INSERT INTO chat_messages(channel,sender_id,body,created_at,kind,ref_id) VALUES(?,?,?,?,?,?)",
+      channel,String(me),"Convite para a guilda ["+g.tag+"] "+g.name,now,"guild_invite",inviteId).lastInsertRowid);
+    store.run(`INSERT INTO chat_reads(discord_id,channel,last_id) VALUES(?,?,?)
+      ON CONFLICT(discord_id,channel) DO UPDATE SET last_id=MAX(last_id,excluded.last_id)`,String(me),channel,id);
+    store.audit("chat.guild_invite.sent",g.id,String(me),other);
+    return {id,invite:inviteId};
+  });
+}
+function inviteView(me,inviteId,now=Date.now()){
+  const i=store.row(`SELECT i.*,g.name,g.tag FROM chat_guild_invites i LEFT JOIN esports_guilds g ON g.id=i.guild_id WHERE i.id=?`,Number(inviteId));
+  if(!i)return {status:"cancelled",guild:null,canAnswer:false};
+  const status=i.status==="pending"&&(!i.name||i.created_at<=now-INVITE_TTL)?"expired":i.status;
+  return {id:i.id,status,guild:i.name?{id:i.guild_id,name:i.name,tag:i.tag}:null,canAnswer:status==="pending"&&i.to_id===String(me)};
+}
+function answerGuildInvite(me,inviteId,accept,now=Date.now()){
+  const done=store.tx(()=>{
+    const i=store.row("SELECT * FROM chat_guild_invites WHERE id=? AND to_id=?",Number(inviteId),String(me));
+    if(!i)fail("Convite não encontrado.");
+    if(i.status!=="pending")fail("Esse convite já foi respondido.");
+    const close=st=>store.run("UPDATE chat_guild_invites SET status=?,decided_at=? WHERE id=?",st,now,i.id);
+    if(i.created_at<=now-INVITE_TTL){close("expired");return {expired:true};}
+    if(!accept){close("declined");return {accepted:false};}
+    const g=store.row("SELECT * FROM esports_guilds WHERE id=?",i.guild_id);
+    const inviter=g&&community.member(g.id,i.from_id);
+    if(!g||!inviter||!(inviter.role==="owner"||Number(inviter.is_staff)===1)||isBlocked(me,i.from_id)){close("cancelled");return {gone:true};}
+    if(community.inGuildOfGame(String(me),g.game_id))fail("Você já está em uma guilda deste jogo. Saia dela para entrar em outra.");
+    const limit=community.guildMemberLimit(g.game_id);
+    if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)fail(`A guilda já tem o limite de ${limit} membros.`);
+    store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,String(me));
+    close("accepted");
+    store.audit("chat.guild_invite.accepted",g.id,i.from_id,String(me));
+    return {accepted:true,guild:{id:g.id,name:g.name}};
+  });
+  if(done.expired)fail("Esse convite venceu. Peça um novo.");
+  if(done.gone)fail("Esse convite não vale mais.");
+  if(done.accepted)community.clearLookingForGuild(String(me));
+  return done;
+}
+// ---- limpeza: mensagens com mais de 90 dias -------------------------------------------
+function purgeOld(now=Date.now()){
+  const r=store.run("DELETE FROM chat_messages WHERE created_at<?",now-KEEP_MS);
+  store.run("UPDATE chat_guild_invites SET status='expired' WHERE status='pending' AND created_at<=?",now-INVITE_TTL);
+  store.run("DELETE FROM chat_mutes WHERE until<?",now);
+  return r.changes;
+}
+
 /** Resumo para a bolha: total de não lidas no jogo (amigos + guilda) e pedidos recebidos. */
 function summary(me,gameId){
   const f=friends(me,gameId);
@@ -209,4 +393,6 @@ function summary(me,gameId){
 
 module.exports={touch,isOnline,person,displayName,isBlocked,block,unblock,blockedList,friendship,areFriends,
   searchPlayers,requestFriend,answerFriend,removeFriend,friends,guildOf,guildRoster,messages,send,summary,
-  dmChannel,guildChannel,ONLINE_MS};
+  dmChannel,guildChannel,ONLINE_MS,
+  report,openReports,countOpenReports,decideReport,unmute,mutedUntil,inviteInfo,inviteToGuild,answerGuildInvite,purgeOld,
+  checkLinks,maskWords};

@@ -106,12 +106,15 @@ function adminDashboard(session){
   try{products=licensing.products();}catch{products=[];}
   try{verified=community.verifiedAccounts();}catch{verified=[];}
   try{queue=referrals.withdrawalQueue();}catch{queue=[];}
+  let reports=0;try{reports=require("../../src/social").countOpenReports();}catch{reports=0;}
   const active=products.filter(p=>Number(p.active)===1).length;
   const openPayouts=queue.filter(w=>w.status==="requested");
   const owed=openPayouts.reduce((sum,w)=>sum+Number(w.amount_cents||0),0);
-  const attention=openPayouts.length
-    ?`<ul class="bh-adm-alerts"><li data-tone="warn"><b>${openPayouts.length}</b> saque(s) de afiliado aguardando: ${h(referrals.money(owed))}</li></ul>`
-    :'<p class="bh-adm-empty">Nada pendente agora.</p>';
+  const alerts=[
+    reports?`<li data-tone="warn"><a class="bh-adm-link" href="/admin/denuncias"><b>${reports}</b> denúncia(s) do chat para analisar</a></li>`:"",
+    openPayouts.length?`<li data-tone="warn"><b>${openPayouts.length}</b> saque(s) de afiliado aguardando: ${h(referrals.money(owed))}</li>`:"",
+  ].filter(Boolean).join("");
+  const attention=alerts?`<ul class="bh-adm-alerts">${alerts}</ul>`:'<p class="bh-adm-empty">Nada pendente agora.</p>';
   const shortcut=(url,title,text,paths)=>`<a class="bh-adm-shortcut" href="${url}">${icon(paths)}<span><b>${h(title)}</b><small>${h(text)}</small></span></a>`;
   const content=`<div class="bh-adm-stats">
       ${stat(active,"produtos ativos na loja")}${stat(verified.length,"perfis verificados")}${stat(openPayouts.length,"saques pendentes",openPayouts.length?"warn":"")}
@@ -121,7 +124,8 @@ function adminDashboard(session){
       ${panel("Atalhos",`<div class="bh-adm-shortcuts">
         ${shortcut("/admin/loja","Loja","Produtos da vitrine",ICONS.shop)}
         ${shortcut("/admin/verificados","Verificados","Dar ou tirar o selo",ICONS.verified)}
-        ${shortcut("/admin/afiliados","Afiliados","Saques do programa",ICONS.referrals)}</div>`)}
+        ${shortcut("/admin/afiliados","Afiliados","Saques do programa",ICONS.referrals)}
+        ${shortcut("/admin/denuncias","Denúncias do chat","Mensagens denunciadas"+(reports?" · "+reports:""),ICONS.verified)}</div>`)}
     </div>`;
   return shell(session,"home",{title:"Central de operações",pageTitle:"Painel",
     lead:`Olá, ${session.username||"organização"}. Administração do site: loja, verificados e afiliados. Campeonatos ficam na aba Campeonatos.`,content});
@@ -460,4 +464,22 @@ function adminReferrals(session){
       {hint:`Pague pelo banco em até ${referrals.PAYOUT_DAYS} e depois marque como pago. Recusar devolve o valor ao saldo da pessoa.`,flush:true})}`;
   return shell(session,"referrals",{title:"Afiliados",pageTitle:"Afiliados · Painel",lead:"Saques do programa de afiliados.",content});
 }
-module.exports={adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminReferrals};
+/** /admin/denuncias — denúncias do chat (dentro da Administração; sem item novo no menu). */
+function adminReports(session){
+  const social=require("../../src/social");
+  const list=social.openReports(100);
+  const when=ms=>new Date(Number(ms)).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+  const act=(r,acao,label,variant)=>`<form method="post" action="/admin/denuncias/decidir">${csrf(session)}<input type="hidden" name="report_id" value="${Number(r.id)}"><input type="hidden" name="acao" value="${acao}">${c.button({label,variant,type:"submit"})}</form>`;
+  const cards=list.map(r=>`<li class="bh-adm-report">
+      <div class="bh-adm-report-head"><span><b>${h(r.reported.name)}</b> <small>· ${h(r.kindLabel)} · ${h(when(r.created_at))}</small></span>
+        <small>${Number(r.total_against)} denúncia(s) contra esta conta${r.muted_until?" · silenciado até "+h(when(r.muted_until)):""}</small></div>
+      <blockquote class="bh-adm-report-text">${h(r.body||"(mensagem vazia)")}</blockquote>
+      <p class="bh-hint">Denunciado por ${h(r.reporter.name)}${r.reason?": “"+h(r.reason)+"”":""}</p>
+      <div class="bh-adm-actions">${act(r,"remove","Remover mensagem","ghost")}${act(r,"mute24","Silenciar 24 h","danger")}${act(r,"mute7d","Silenciar 7 dias","danger")}${act(r,"mutePerm","Silenciar sempre","danger")}${act(r,"dismiss","Descartar","ghost")}</div>
+    </li>`).join("");
+  const content=panel("Denúncias do chat",list.length?`<ul class="bh-adm-reports">${cards}</ul>`:'<p class="bh-adm-empty">Nenhuma denúncia aberta.</p>',
+    {hint:"Silenciar também remove a mensagem. A pessoa silenciada não consegue mandar mensagens nem convites até o prazo acabar."});
+  return shell(session,"home",{title:"Denúncias do chat",pageTitle:"Denúncias · Painel",crumbs:[["Administração","/admin"],["Denúncias"]],
+    lead:"Mensagens que os jogadores denunciaram nas conversas privadas e nos canais das guildas.",content});
+}
+module.exports={adminReports,adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminReferrals};

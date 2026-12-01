@@ -218,3 +218,11 @@
 .bh-adm-steps li[data-on="1"]{border-color:var(--adm-edge-strong);background:rgba(124,58,237,.22);color:#fff}
 .bh-adm-steps li[data-done="1"]::before{background:rgba(74,222,128,.25);color:#86efac}
 .bh-adm-steps + *{margin-top:var(--bh-space-4)}
+
+/* Denúncias do chat (Painel > Administração). */
+.bh-adm-reports{list-style:none;margin:0;padding:0;display:grid;gap:var(--bh-space-4)}
+.bh-adm-report{padding:var(--bh-space-4);border:1px solid var(--adm-edge);border-radius:14px;background:rgba(0,0,0,.25)}
+.bh-adm-report-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem .8rem;color:var(--adm-soft)}
+.bh-adm-report-head small{color:var(--adm-mute)}
+.bh-adm-report-text{margin:.7rem 0;padding:.7rem .9rem;border-left:3px solid #f87171;background:rgba(248,113,113,.08);border-radius:8px;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+.bh-adm-report .bh-adm-actions{display:flex;flex-wrap:wrap;gap:.5rem}

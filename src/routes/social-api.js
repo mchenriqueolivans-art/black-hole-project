@@ -39,7 +39,12 @@ const SOCIAL_ROUTES=[
   {method:"POST",pattern:new RegExp(`^/api/social/${GAME}/amigos$`),access:"member",write:true,run:safe(ctx=>social.requestFriend(me(ctx),ctx.params[0],String(body(ctx).alvo||"")))},
   {method:"POST",pattern:new RegExp(`^/api/social/${GAME}/amigos/${USER}/responder$`),access:"member",write:true,run:safe(ctx=>social.answerFriend(me(ctx),ctx.params[0],ctx.params[1],body(ctx).aceitar===true))},
   {method:"DELETE",pattern:new RegExp(`^/api/social/${GAME}/amigos/${USER}$`),access:"member",write:true,run:safe(ctx=>({removed:social.removeFriend(me(ctx),ctx.params[0],ctx.params[1])}))},
-  {method:"GET",pattern:new RegExp(`^/api/social/${GAME}/chat/(guild|\\d{16,22})$`),access:"member",run:safe(ctx=>({messages:social.messages(me(ctx),ctx.params[0],ctx.params[1],ctx.query.get("depois"))}))},
+  {method:"GET",pattern:new RegExp(`^/api/social/${GAME}/chat/(guild|\\d{16,22})$`),access:"member",run:safe(ctx=>({messages:social.messages(me(ctx),ctx.params[0],ctx.params[1],ctx.query.get("depois")),invite:social.inviteInfo(me(ctx),ctx.params[0],ctx.params[1])}))},
+  // Convite de guilda pela conversa privada (dono, 2026-12-01): líder/staff convida, o amigo aceita ou recusa.
+  {method:"POST",pattern:new RegExp(`^/api/social/${GAME}/chat/${USER}/convite-guilda$`),access:"member",write:true,run:safe(ctx=>social.inviteToGuild(me(ctx),ctx.params[0],ctx.params[1]))},
+  {method:"POST",pattern:new RegExp(`^/api/social/convites-guilda/${ID}$`),access:"member",write:true,run:safe(ctx=>social.answerGuildInvite(me(ctx),ctx.params[0],body(ctx).aceitar===true))},
+  // Denunciar mensagem: vai para o Painel da organização.
+  {method:"POST",pattern:new RegExp(`^/api/social/mensagens/${ID}/denunciar$`),access:"member",write:true,run:safe(ctx=>social.report(me(ctx),ctx.params[0],body(ctx).motivo))},
   {method:"POST",pattern:new RegExp(`^/api/social/${GAME}/chat/(guild|\\d{16,22})$`),access:"member",write:true,run:safe(ctx=>social.send(me(ctx),ctx.params[0],ctx.params[1],body(ctx).texto))},
   {method:"POST",pattern:new RegExp(`^/api/bloqueios/${USER}$`),access:"member",write:true,run:safe(ctx=>({blocked:social.block(me(ctx),ctx.params[0])}))},
   {method:"DELETE",pattern:new RegExp(`^/api/bloqueios/${USER}$`),access:"member",write:true,run:safe(ctx=>({blocked:!social.unblock(me(ctx),ctx.params[0])}))},
