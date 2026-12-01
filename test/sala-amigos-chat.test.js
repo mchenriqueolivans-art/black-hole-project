@@ -16,6 +16,12 @@ const squads=require("../src/squads");
 const brackets=require("../src/brackets");
 
 let n=0;
+// Regra do dono (2026-12-01): só quem é de uma guilda do jogo monta um time.
+function room(captain,tid,name){
+  const game=store.tournament(tid).game_id;
+  if(!community.inGuildOfGame(String(captain),game))community.createGuild(String(captain),"Guilda "+String(captain).slice(-7),"G"+String(captain).slice(-4),"",game);
+  return squads.createRoom(captain,tid,name);
+}
 function user(name="Jogador"){
   const id=String(940000000000000000n+BigInt(++n));
   community.syncDiscordProfile({id,username:"sala"+n,global_name:name+" "+n});
@@ -68,7 +74,7 @@ test("sala: convite de 15 s, quem aceita entra na próxima vaga, 30 s para chama
   const t=cup();
   const cap=user("Cap"),x=user(),y=user(),z=user(),stranger=user();
   for(const p of [x,y,z])befriend("free-fire",cap,p);
-  const r=squads.createRoom(cap,t.id,"Void Squad");
+  const r=room(cap,t.id,"Void Squad");
   const now=Date.now();
   const res=squads.invite(cap,r.id,[x,y,z,stranger],now);
   assert.equal(res.sent.length,3);
@@ -88,7 +94,7 @@ test("sala completa: prêmio, pagamento simulado dividido e confirmação na cha
   const t=cup();
   const cap=user(),a=user(),b=user(),c=user(),extra=user(),late=user();
   for(const p of [a,b,c,extra,late])befriend("free-fire",cap,p);
-  const r=squads.createRoom(cap,t.id,"Time Pago");
+  const r=room(cap,t.id,"Time Pago");
   const now=Date.now();
   squads.invite(cap,r.id,[a,b,c,extra,late],now);
   for(const p of [a,b,c,extra])squads.respond(p,squads.pendingInvites(p,now)[0].id,"accept",now+500);
@@ -107,14 +113,14 @@ test("sala completa: prêmio, pagamento simulado dividido e confirmação na cha
   const reg=store.registration(last.registration_id);
   assert.equal(reg.status,"confirmed");
   assert.equal(reg.team_name,"Time Pago");
-  ok(()=>squads.createRoom(a,t.id,"Outro"),/já está/);
+  ok(()=>room(a,t.id,"Outro"),/já está/);
 });
 
 test("popup: bloquear pelo convite recusa e impede novos convites",()=>{
   const t=cup({fee:0});
   const cap=user(),p=user();
   befriend("free-fire",cap,p);
-  const r=squads.createRoom(cap,t.id,"Livre");
+  const r=room(cap,t.id,"Livre");
   squads.invite(cap,r.id,[p]);
   squads.respond(p,squads.pendingInvites(p)[0].id,"block");
   assert.equal(social.isBlocked(cap,p),true);
@@ -124,7 +130,7 @@ test("popup: bloquear pelo convite recusa e impede novos convites",()=>{
 test("chave espelhada: BYE passa direto e vencedor avança",()=>{
   const t=cup({fee:0,size:1,cap:8,format:"mata-mata"});
   const caps=[user(),user(),user(),user(),user()];
-  for(const c of caps){const r=squads.createRoom(c,t.id,"T"+c.slice(-3));squads.setPrize(c,r.id,"equal");squads.confirmFree(c,r.id);}
+  for(const c of caps){const r=room(c,t.id,"T"+c.slice(-3));squads.setPrize(c,r.id,"equal");squads.confirmFree(c,r.id);}
   const b=brackets.build(t.id);
   assert.equal(b.size,8);
   assert.equal(b.rounds.map(r=>r.name).join(","),"Quartas,Semifinal,Final");

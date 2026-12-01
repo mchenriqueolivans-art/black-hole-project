@@ -41,7 +41,7 @@ test('homologação de queda cria resultado público e congela a edição',()=>{
   assert.throws(()=>store.deleteResult(t.id,teamB.id,1,'staff'),/Reabra a queda/i);
   assert.throws(()=>confRound(1),/Reabra a queda/i);
   assert.throws(()=>store.editScoring(t.id,{killPoints:1,deathPenalty:0,placements:'1:12\n2:9'},'staff'),/Reabra todas as quedas/i);
-  assert.throws(()=>store.editRoster(teamA.id,'NOVA\nVoid','staff'),/Reabra as quedas/i);
+  assert.throws(()=>store.editRoster(teamA.id,'NOVA\nVoid','staff'),/Reabra as quedas|escalações estão travadas/i);
   assert.throws(()=>store.publishFinal(t.id,'staff'),/queda 2/i);
 });
 

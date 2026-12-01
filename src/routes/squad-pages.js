@@ -21,6 +21,7 @@ function createSquadPages({send,redirect,errorPage}){
       if(store.activeRegistration(t.id,session.userId)){redirect(res,"/torneio/"+t.id+"#minha-vaga");return true;}
       if(path.startsWith("/inscricao/")){redirect(res,"/sala/nova/"+t.id);return true;}
       if(t.status!=="open"){redirect(res,"/torneio/"+t.id);return true;}
+      if(!require("../community").inGuildOfGame(String(session.userId),t.game_id)){send(res,200,pages.needGuildPage(t));return true;}
       send(res,200,pages.newRoomPage(session,t));
       return true;
     }

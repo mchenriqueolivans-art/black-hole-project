@@ -1004,7 +1004,7 @@ function cancelPlayerClaim(userId,claimId) {
     WHERE id=? AND discord_id=? AND status='pending'`,Number(claimId),userId);
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
-module.exports={guildMemberLimit,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
+module.exports={guildMemberLimit,inGuildOfGame,clearLookingForGuild,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
   revokeAdminSessions,dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

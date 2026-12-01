@@ -79,6 +79,8 @@ function teamNameTaken(t,name,exceptRoom=0){
 function createRoom(me,tournamentId,name){
   return store.tx(()=>{
     const t=openTournament(tournamentId);
+    // Regra do dono (2026-12-01): para colocar um time é obrigatório fazer parte de uma guilda do jogo.
+    if(!community.inGuildOfGame(String(me),t.game_id))fail("Para inscrever um time você precisa fazer parte de uma guilda deste jogo. Crie a sua ou entre em uma.");
     if(busyElsewhere(me,t.id))fail("Você já está em uma sala ou equipe deste campeonato.");
     const taken=store.row("SELECT COUNT(*) n FROM registrations WHERE tournament_id=? AND status IN ('pending','confirmed')",t.id).n;
     if(taken>=t.capacity)fail("Todas as vagas deste campeonato já foram preenchidas.");
@@ -220,6 +222,8 @@ function leave(me,roomId){
   return store.tx(()=>{
     const r=room(roomId);
     if(!r||r.status!=="open")fail("Sala não encontrada ou já fechada.");
+    // Campeonato iniciado: o time fica travado, ninguém sai nem é trocado (dono, 2026-12-01).
+    if(store.tournament(r.tournament_id)?.status!=="open")fail("O campeonato já começou: o time está travado e não pode ser alterado.");
     const m=memberOf(r.id,me);
     if(!m)fail("Você não está nesta sala.");
     if(m.paid_at)fail("Você já pagou a sua parte: fale com o capitão ou com a organização.");
@@ -237,6 +241,8 @@ function kick(me,roomId,other){
   return store.tx(()=>{
     const r=room(roomId);
     if(!r||r.status!=="open")fail("Sala não encontrada.");
+    // Campeonato iniciado: o time fica travado, ninguém sai nem é trocado (dono, 2026-12-01).
+    if(store.tournament(r.tournament_id)?.status!=="open")fail("O campeonato já começou: o time está travado e não pode ser alterado.");
     if(r.captain_id!==String(me))fail("Só o capitão remove jogadores.",403);
     if(String(other)===String(me))fail("O capitão não pode se remover. Use Desfazer sala.");
     const m=memberOf(r.id,other);
@@ -422,7 +428,7 @@ function view(me,roomId,session=null,now=Date.now()){
   const tits=all.filter(m=>!m.reserve);
   const paidCents=tits.reduce((s,m)=>s+(m.paid_at?(owed.get(m.discord_id)||0):0),0);
   return {
-    room:{id:r.id,name:r.name,code:r.code,status:r.status,captain_id:r.captain_id,prize_mode:r.prize_mode,owner_pct:r.owner_pct,pay_mode:r.pay_mode,registration_id:r.registration_id},
+    room:{id:r.id,name:r.name,code:r.code,status:r.status==="open"&&t&&t.status!=="open"?"locked":r.status,captain_id:r.captain_id,prize_mode:r.prize_mode,owner_pct:r.owner_pct,pay_mode:r.pay_mode,registration_id:r.registration_id},
     tournament:{id:t.id,title:t.title,starts_at:t.starts_at,game_id:t.game_id,fee_cents:Number(t.fee_cents)||0,format:t.format||"quedas",
       titulares:n,reserve:hasReserve(t),prize_first:t.prize_first,prize_cents:prizeCents(t),status:t.status},
     slots,pending,

@@ -265,6 +265,38 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
     actions:statusOf(t),tabs,content,scripts:["scoreboard-client.js"]});
 }
 
+/**
+ * Iniciar e finalizar na mão (dono, 2026-12-01), no lugar do seletor "Situação":
+ * inscrições abertas -> Iniciar campeonato (fecha inscrições, trava os times, vai para as quedas);
+ * em andamento -> Finalizar campeonato (com as quedas confirmadas; publica o resultado final);
+ * finalizado -> link do resultado oficial.
+ */
+function statusControls(t,hidden,paidNotOpen){
+  const official=store.officialState(t.id);
+  const confirmed=official.rounds.length;
+  const step=(n,label,on,doneStep)=>'<li data-on="'+(on?"1":"0")+'"'+(doneStep?' data-done="1"':"")+'>'+h(label)+'</li>';
+  const finished=Boolean(official.published);
+  const started=t.status==="closed";
+  const steps='<ol class="bh-adm-steps">'+step(1,"Inscrições abertas",t.status==="open",started||finished)+step(2,"Em andamento",started&&!finished,finished)+step(3,"Finalizado",finished,false)+'</ol>';
+  let body="";
+  if(t.status==="draft")body='<p class="bh-adm-empty">Rascunho: publique o anúncio para abrir as inscrições.</p>';
+  else if(t.status==="open"){
+    body=(paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':"")
+      +'<p class="bh-adm-empty">Ao iniciar, as inscrições fecham e os times ficam travados: ninguém entra, sai ou é trocado.</p>'
+      +'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="closed"><input type="hidden" name="voltar" value="pontuacao">'+c.button({label:"Iniciar campeonato",type:"submit"})+'</form>';
+  }else if(started&&!finished){
+    body='<p class="bh-adm-empty">'+confirmed+' de '+t.rounds+' quedas confirmadas. Ao finalizar, valem só as quedas confirmadas e o resultado final é publicado.</p>'
+      +'<div class="bh-row">'+c.button({label:"Lançar quedas",href:"/admin/torneio/"+t.id+"/pontuacao"})+'</div>'
+      +'<details class="bh-adm-more"><summary>Finalizar campeonato</summary><form method="post" action="/admin/finalizar">'+hidden
+      +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Confirmo: encerrar com '+confirmed+' '+(confirmed===1?"queda":"quedas")+' e publicar o campeão</span></label>'
+      +c.button({label:"Finalizar campeonato",type:"submit",disabled:!confirmed})+'</form></details>'
+      +(confirmed?"":'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="open">'+c.button({label:"Reabrir inscrições",variant:"ghost",type:"submit"})+'</form>');
+  }else if(finished){
+    body='<p class="bh-adm-state" data-on="1">Campeonato finalizado e resultado publicado.</p><p><a class="bh-adm-link" href="/torneio/'+t.id+'/resultado-final">Ver o resultado oficial</a></p>';
+  }
+  return steps+body+'<p class="bh-hint">Reembolsos e estornos são tratados no Mercado Pago; o painel não movimenta dinheiro.</p>';
+}
+
 /** /admin/campeonatos/novo — só o formulário de criação. */
 function adminTournamentNew(session){
   const content=panel("Dados do campeonato",`<form class="bh-admin-form" method="post" action="/admin/criar">${csrf(session)}
@@ -307,15 +339,9 @@ function adminTournament(t,session,wantedTab=""){
     const paidNotOpen=t.fee_cents>0&&t.status!=="open";
     content=`<div class="bh-adm-stats">${stat(ct.confirmed+"/"+t.capacity,"vagas confirmadas")}${stat(ct.pending,"reservas pendentes")}${stat(ct.review,"pagamentos em revisão",ct.review?"warn":"")}${stat(money(s.revenue),"receita bruta")}</div>
     <div class="bh-adm-cols">
-      ${panel("Inscrições",`${paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':""}
-        <form class="bh-adm-inline" method="post" action="/admin/status">${hidden}
-          ${field("Situação",`<select class="bh-input" name="status">${opt("open","Abrir inscrições",t.status)}${opt("closed","Fechar inscrições",t.status)}</select>`)}
-          ${c.button({label:"Salvar situação",type:"submit"})}</form>
-        <p class="bh-hint">Reembolsos e estornos são tratados no Mercado Pago; o painel não movimenta dinheiro.</p>`,
-        {hint:"Abre ou fecha as inscrições deste campeonato."})}
+      ${panel("Situação do campeonato",statusControls(t,hidden,paidNotOpen),{hint:"Você abre, inicia e finaliza o campeonato manualmente."})}
       ${panel("Ferramentas",`<div class="bh-adm-shortcuts">
         <a class="bh-adm-shortcut" href="${base}/pontuacao">${icon('<path d="M5 19V9M12 19V5M19 19v-7"/>')}<span><b>Quedas e placar</b><small>Lançar resultados e classificação</small></span></a>
-        <a class="bh-adm-shortcut" href="${base}/pontuacao?secao=publicacao">${icon(ICONS.verified)}<span><b>Publicação oficial</b><small>Homologar quedas e a final</small></span></a>
         <a class="bh-adm-shortcut" href="${base}/resultado-final">${icon(ICONS.events)}<span><b>Prévia do pódio</b><small>Como o resultado vai aparecer</small></span></a>
         <a class="bh-adm-shortcut" href="/admin/export/${t.id}">${icon('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>')}<span><b>Exportar inscritos</b><small>Planilha CSV</small></span></a></div>`)}
     </div>`;

@@ -86,7 +86,7 @@
       b.classList.add("is-progress");
       var bar=el("span","bh-sala-progress");var fill=el("i");fill.style.width=(data.filled/n*100)+"%";bar.appendChild(fill);
       b.appendChild(bar);b.appendChild(el("b",null,data.filled+" de "+n));
-      b.appendChild(el("span","bh-sala-muted",pend?"· "+pend+(pend===1?" convite esperando resposta":" convites esperando resposta")+" · quem aceitar primeiro entra":"· chame o seu squad pelo painel ao lado"));
+      b.appendChild(el("span","bh-sala-muted",data.room.status==="locked"?"· o campeonato começou: o time está travado":pend?"· "+pend+(pend===1?" convite esperando resposta":" convites esperando resposta")+" · quem aceitar primeiro entra":"· chame o seu squad pelo painel ao lado"));
       return;
     }
     if(!data.room.prize_mode){b.classList.add("is-progress");b.appendChild(el("b",null,"Squad completo!"));b.appendChild(el("span","bh-sala-muted",data.me.captain?"· agora escolha como dividir o prêmio":"· esperando o capitão escolher a divisão do prêmio"));return;}

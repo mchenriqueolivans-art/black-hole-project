@@ -163,4 +163,13 @@ function pointsTable(t,myReg){
     <div class="bh-ch-table-wrap"><table class="bh-ch-table"><thead><tr><th scope="col">#</th><th scope="col">Squad</th>${th}<th scope="col">Total</th></tr></thead>
     <tbody>${body||`<tr><td colspan="${rounds+3}" class="bh-ch-muted">Nenhum time confirmado ainda.</td></tr>`}</tbody></table></div>`;
 }
-module.exports={newRoomPage,roomPage,bracketPage};
+/** Sem guilda no jogo não dá para colocar um time (regra do dono, 2026-12-01). */
+function needGuildPage(t){
+  const game=games.findGame(t.game_id);
+  const name=game?game.name:"este jogo";
+  return c.page({title:"Inscrição",body:`<section class="bh-section"><div class="bh-wrap">${c.emptyState({
+    title:"Você precisa de uma guilda",
+    text:`Para inscrever um time em ${name}, você precisa fazer parte de uma guilda desse jogo. Crie a sua ou entre em uma.`,
+    action:c.button({label:"Criar ou entrar em uma guilda",href:"/jogo/"+t.game_id+"/guildas"})})}</div></section>`});
+}
+module.exports={newRoomPage,roomPage,bracketPage,needGuildPage};

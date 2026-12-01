@@ -220,6 +220,8 @@ function editRoster(registrationId,playerInput,actor) {
   return tx(()=>{
     const reg=registration(registrationId),t=reg&&tournament(reg.tournament_id);
     if(!reg||!t||t.status==="cancelled") throw new Error("Inscrição indisponível.");
+    // Campeonato iniciado: jogadores não podem ser substituídos (dono, 2026-12-01).
+    if(t.status!=="open") throw new Error("O campeonato já começou: as escalações estão travadas.");
     checkEditable(t.id);
     if(officialState(t.id).rounds.length) throw new Error('Reabra as quedas homologadas antes de modificar as escalações.');
     const players=parseRoster(playerInput,t.players_per_team,reg.captain_name);
@@ -424,6 +426,32 @@ function saveRound(tid,round,rows,actor) {
     const meta=roundsForTournament(tid)[round-1];
     editRound(tid,round,{label:meta.label,mapName:meta.map_name,status:'finished',scheduledAt:meta.scheduled_at||''},actor);
     return publishRound(tid,round,actor);
+  });
+}
+/**
+ * Finalizar manual (dono, 2026-12-01): encerra o campeonato com as quedas JÁ confirmadas.
+ * Quedas que não foram jogadas saem da conta (o total de quedas passa a ser o das confirmadas)
+ * e o resultado final é homologado e publicado. Queda com resultado lançado mas não confirmado
+ * impede: confirme ou apague antes, para nada sumir sem querer.
+ */
+function finishTournament(tid,actor) {
+  return tx(()=>{
+    const t=tournament(tid);
+    if(!t||t.status==='cancelled') throw new Error('Campeonato indisponível.');
+    if(t.status!=='closed') throw new Error('Inicie o campeonato antes de finalizar.');
+    if(row('SELECT 1 FROM official_tournaments WHERE tournament_id=?',tid)) throw new Error('Este campeonato já foi finalizado.');
+    const done=all('SELECT round_no FROM official_rounds WHERE tournament_id=? ORDER BY round_no',tid).map(r=>r.round_no);
+    if(!done.length) throw new Error('Confirme pelo menos uma queda antes de finalizar.');
+    const played=done.length;
+    if(done.some((n,i)=>n!==i+1)) throw new Error('As quedas confirmadas precisam estar em sequência.');
+    const loose=row('SELECT round_no FROM matches WHERE tournament_id=? AND round_no>? LIMIT 1',tid,played);
+    if(loose) throw new Error(`A Queda ${loose.round_no} tem resultado lançado e não confirmado. Confirme essa queda antes de finalizar.`);
+    if(played<t.rounds){
+      run('UPDATE tournaments SET rounds=? WHERE id=?',played,tid);
+      run('DELETE FROM round_settings WHERE tournament_id=? AND round_no>?',tid,played);
+      audit('tournament.rounds.trimmed',tid,actor,JSON.stringify({from:t.rounds,to:played}));
+    }
+    return publishFinal(tid,actor);
   });
 }
 function placementPoints(place) {return DEFAULT_PLACEMENT[place]||0;}
@@ -902,7 +930,7 @@ function purgeFinishedTournaments(now=Date.now()) {
   return purged;
 }
 
-module.exports={archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+module.exports={archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,

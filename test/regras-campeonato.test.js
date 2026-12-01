@@ -1,0 +1,63 @@
+"use strict";
+// Regras do dono (2026-12-01):
+//  - para colocar (capitanear) um time é obrigatório fazer parte de uma guilda do jogo;
+//  - quando o campeonato começa, os jogadores não podem ser trocados (sala travada);
+//  - o campeonato é finalizado manualmente, valendo só as quedas confirmadas.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bh-regras-")),"t.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
+const {config}=require("../src/config");
+const store=require("../src/store");
+const community=require("../src/community");
+const squads=require("../src/squads");
+const social=require("../src/social");
+
+let n=0;
+function user(){const id="61000000000000"+String(1000+(++n));community.syncDiscordProfile({id,username:"r"+n,global_name:"Jogador "+n});return id;}
+function cup({size=2,cap=8,rounds=3}={}){
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:"1",title:"Copa "+(++n),startsAt:"2027-02-05T20:00",
+    mode:size===1?"solo":"squad",teamSize:size,capacity:cap,feeCents:0,rounds});
+  store.updateStatus(t.id,"open","1");
+  return store.tournament(t.id);
+}
+const guildFor=id=>community.createGuild(id,"Guilda "+id.slice(-5),"G"+id.slice(-4),"","free-fire");
+
+test("sem guilda do jogo não dá para montar time; com guilda dá",()=>{
+  const t=cup(),cap=user();
+  assert.throws(()=>squads.createRoom(cap,t.id,"Sem Guilda"),/precisa fazer parte de uma guilda/);
+  guildFor(cap);
+  const r=squads.createRoom(cap,t.id,"Com Guilda");
+  assert.ok(r.id);
+});
+
+test("campeonato iniciado: ninguém sai, é removido ou tem a escalação trocada",()=>{
+  const t=cup(),cap=user(),mate=user();
+  guildFor(cap);
+  social.requestFriend(cap,"free-fire",mate);social.answerFriend(mate,"free-fire",cap,true);
+  const r=squads.createRoom(cap,t.id,"Travado");
+  const code=store.row("SELECT code FROM squad_rooms WHERE id=?",r.id).code;
+  squads.joinByCode(mate,code);
+  store.updateStatus(t.id,"closed","1");
+  assert.throws(()=>squads.leave(mate,r.id),/travado/);
+  assert.throws(()=>squads.kick(cap,r.id,mate),/travado/);
+  assert.throws(()=>squads.joinByCode(user(),code),/não estão abertas/);
+  assert.equal(squads.view(cap,r.id).room.status,"locked","a sala aparece travada");
+});
+
+test("finalizar manual: vale só o que foi confirmado e publica o resultado",()=>{
+  const t=cup({size:1,cap:8,rounds:4});
+  const regs=[user(),user(),user()].map((d,i)=>store.register({tournamentId:t.id,discordId:d,teamName:"Solo "+i,captain:"C"+i,players:"C"+i}).registration);
+  store.updateStatus(t.id,"closed","1");
+  assert.throws(()=>store.finishTournament(t.id,"1"),/pelo menos uma queda/);
+  const rows=place=>regs.map((r,i)=>({registrationId:r.id,placement:place[i],kills:i}));
+  store.saveRound(t.id,1,rows([1,2,3]),"1");
+  assert.throws(()=>store.saveRound(t.id,3,rows([1,2,3]),"1"),/Lance primeiro a Queda 2/);
+  store.saveRound(t.id,2,rows([2,1,3]),"1");
+  assert.throws(()=>store.saveRound(t.id,1,rows([3,2,1]),"1"),/Lance primeiro a Queda 3/,"queda confirmada fica travada");
+  const final=store.finishTournament(t.id,"1");
+  assert.ok(final.publication,"resultado final publicado");
+  assert.equal(store.tournament(t.id).rounds,2,"quedas não jogadas saem da conta");
+  assert.throws(()=>store.finishTournament(t.id,"1"),/já foi finalizado/);
+});

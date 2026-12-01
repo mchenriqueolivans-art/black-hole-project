@@ -24,7 +24,7 @@ const communityData=require("../community");
 const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
-  "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
+  "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque"]);
 
 function eventForm(form,sess){
@@ -131,6 +131,15 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         else throw new Error("Ação oficial desconhecida.");
         await refreshAnnouncement(id);
         return redirect(res,"/admin/torneio/"+id+"/pontuacao");
+      }
+      if(u.pathname==="/admin/finalizar") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato não encontrado neste servidor.");
+        if(form.get("ack")!=="yes") throw new Error("Marque a confirmação para finalizar o campeonato.");
+        store.finishTournament(id,sess.userId);
+        try{require("../referrals").syncTournament(id);}catch(error){console.error("[afiliados] sync",error?.message);}
+        await refreshAnnouncement(id);
+        return redirect(res,"/admin/torneio/"+id);
       }
       if(u.pathname==="/admin/criar") {
         const event=store.createTournament(eventForm(form,sess));

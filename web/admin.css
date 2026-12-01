@@ -214,3 +214,7 @@
 .bh-adm-round-now{border:1px solid var(--adm-edge-strong);background:rgba(124,58,237,.22);color:#fff}
 .bh-adm .bh-adm-num{width:6.5rem;max-width:100%;text-align:center}
 .bh-adm-rounds + .bh-adm-panel{margin-top:var(--bh-space-4)}
+/* Etapas da situação do campeonato: a atual acende, as concluídas ficam com o número em verde. */
+.bh-adm-steps li[data-on="1"]{border-color:var(--adm-edge-strong);background:rgba(124,58,237,.22);color:#fff}
+.bh-adm-steps li[data-done="1"]::before{background:rgba(74,222,128,.25);color:#86efac}
+.bh-adm-steps + *{margin-top:var(--bh-space-4)}
