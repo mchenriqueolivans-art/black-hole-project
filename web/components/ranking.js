@@ -73,7 +73,7 @@ function rankingPage(selectedGame="",selectedKind=""){
   const kind=KINDS[String(selectedKind||"").toLowerCase()]||"jogadores";
   const game=findGame(selectedGame)?.id||"";
   const isGuilds=kind==="guildas";
-  const rows=isGuilds?community.guildRanking({game,limit:100}):community.playerRanking({game,limit:100});
+  const rows=isGuilds?community.guildRanking({game,limit:30}):community.playerRanking({game,limit:30});
   const ranked=rows.filter(r=>r.tournaments>0);
   const switcher=`<nav class="bh-rk-switch" aria-label="Tipo de ranking"><a href="/ranking?tipo=jogadores${game?"&amp;jogo="+h(game):""}"${!isGuilds?' aria-current="page"':""}>Jogadores</a><a href="/ranking?tipo=guildas${game?"&amp;jogo="+h(game):""}"${isGuilds?' aria-current="page"':""}>Guildas</a></nav>`;
   // Sem pódio (dono, 2026-11-24): jogadores e guildas na mesma lista; o top 3 ganha ouro, prata e bronze.
@@ -88,13 +88,13 @@ function rankingPage(selectedGame="",selectedKind=""){
   return shell(`<section class="bh-rk-hero" id="ranking-jogos" aria-labelledby="ranking-titulo">
       <div class="bh-rk-intro">
         <span class="bh-rk-eyebrow">Ranking · BLACK HOLE ESPORTS</span>
-        <h1 id="ranking-titulo">${isGuilds?"Top 100 guildas":"Top 100 jogadores"}</h1>
+        <h1 id="ranking-titulo">${isGuilds?"Top 30 guildas":"Top 30 jogadores"}</h1>
         <p>${h(note)}</p>
         ${switcher}
       </div>
       ${gameStage(kind,game)}
     </section>
     <p class="bh-rk-showing"><span class="bh-rk-showing-dot" aria-hidden="true"></span>Mostrando <b>${h(gameName||"Geral")}</b> · ${isGuilds?"guildas":"jogadores"}</p>
-    <section class="bh-rk-panel" aria-label="Classificação">${list}</section>`,isGuilds?"Top 100 guildas":"Top 100 jogadores",game);
+    <section class="bh-rk-panel" aria-label="Classificação">${list}</section>`,isGuilds?"Top 30 guildas":"Top 30 jogadores",game);
 }
 module.exports={rankingPage};
