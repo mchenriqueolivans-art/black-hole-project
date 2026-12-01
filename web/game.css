@@ -523,8 +523,10 @@
 .bh-gt-hero-copy{display:flex;flex-direction:column;gap:14px;min-width:0}
 .bh-gt-hero-kicker{margin:6px 0 0;font-size:.76rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#a78bfa}
 .bh-gt-hero-actions{margin-top:10px}
-.bh-gt-next{--c:#a78bfa;flex:none;width:min(470px,100%);display:grid;grid-template-columns:160px minmax(0,1fr);border-radius:22px;overflow:hidden;background:rgba(12,9,22,.74);border:1px solid rgba(196,181,253,.3);box-shadow:0 24px 70px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
-.bh-gt-next-art{width:100%;height:100%;min-height:250px;object-fit:cover;object-position:50% 8%}
+.bh-gt-next{--c:#a78bfa;position:relative;isolation:isolate;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease,border-color .35s ease;flex:none;width:min(470px,100%);display:grid;grid-template-columns:160px minmax(0,1fr);border-radius:22px;overflow:hidden;background:rgba(12,9,22,.74);border:1px solid rgba(196,181,253,.3);box-shadow:0 24px 70px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
+.bh-gt-next-media{position:relative;display:block;overflow:hidden;min-height:250px}
+.bh-gt-next-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 8%;transition:transform .8s cubic-bezier(.2,.8,.2,1),filter .5s ease}
+.bh-gt-next-media::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 60%,rgba(12,9,22,.55));pointer-events:none}
 .bh-gt-next-body{padding:20px;display:flex;flex-direction:column;gap:9px}
 .bh-gt-next p{margin:0}
 .bh-gt-next-kicker{font-size:.72rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#facc15}
@@ -537,6 +539,29 @@
 .bh-ga .bh-gt-next .bh-gt-cta{margin-top:4px;min-height:44px;--btn-bg:#7c3aed;--btn-fg:#fff;--btn-line:#7c3aed}
 .bh-ga .bh-gt-next .bh-gt-cta[data-variant="ghost"]{--btn-bg:transparent;--btn-line:var(--bh-line-strong)}
 .bh-gt-next.is-empty .bh-gt-next-art{filter:grayscale(.3) brightness(.8)}
+/* Card da próxima copa animado (dono, 2026-12-01): brilho que passa, borda viva e foto que aproxima no hover. */
+.bh-gt-next::before{content:"";position:absolute;inset:-1px;z-index:-1;border-radius:inherit;padding:1px;
+  background:conic-gradient(from var(--bh-gt-angle,0deg),rgba(167,139,250,.15),#a78bfa,#facc15,rgba(167,139,250,.15) 40%,rgba(167,139,250,.15));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.55;transition:opacity .35s ease;animation:bh-gt-spin 6s linear infinite}
+@property --bh-gt-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes bh-gt-spin{to{--bh-gt-angle:360deg}}
+.bh-gt-next::after{content:"";position:absolute;top:0;bottom:0;left:0;width:260%;z-index:3;pointer-events:none;
+  background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.14) 50%,transparent 58%);transform:translateX(-80%);animation:bh-gt-sweep 7s ease-in-out infinite}
+@keyframes bh-gt-sweep{0%,64%{transform:translateX(-80%)}100%{transform:translateX(36.92%)}}
+.bh-gt-next:hover,.bh-gt-next:focus-within{transform:translateY(-6px);box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 60px rgba(124,58,237,.35)}
+.bh-gt-next:hover::before,.bh-gt-next:focus-within::before{opacity:1}
+.bh-gt-next:hover::after{animation-duration:1.6s}
+.bh-gt-next:hover .bh-gt-next-art,.bh-gt-next:focus-within .bh-gt-next-art{transform:scale(1.1) translateY(-2%);filter:saturate(1.2) brightness(1.08)}
+.bh-gt-next-kicker{display:inline-flex;align-items:center;gap:8px}
+.bh-gt-next-kicker::before{content:"";width:8px;height:8px;border-radius:50%;background:#facc15;box-shadow:0 0 0 0 rgba(250,204,21,.6);animation:bh-gt-ping 1.8s ease-out infinite}
+@keyframes bh-gt-ping{70%{box-shadow:0 0 0 8px rgba(250,204,21,0)}100%{box-shadow:0 0 0 0 rgba(250,204,21,0)}}
+.bh-gt-next-when b{display:inline-block;animation:bh-gt-tick 2s ease-in-out infinite}
+@keyframes bh-gt-tick{50%{color:#facc15;text-shadow:0 0 16px rgba(250,204,21,.5)}}
+.bh-gt-next .bh-gt-cta{transition:transform .25s ease,box-shadow .25s ease}
+.bh-gt-next:hover .bh-gt-cta{box-shadow:0 10px 30px rgba(124,58,237,.45)}
+.bh-gt-next .bh-gt-cta:hover{transform:translateY(-2px)}
+@media (prefers-reduced-motion:reduce){.bh-gt-next,.bh-gt-next::before,.bh-gt-next::after,.bh-gt-next-art,.bh-gt-next-kicker::before,.bh-gt-next-when b{animation:none;transition:none}.bh-gt-next:hover{transform:none}}
+
 .bh-gt-crumb{color:var(--ga-mute);font-size:.95rem}
 .bh-gt-crumb a{color:inherit;text-decoration:none}
 .bh-gt-crumb a:hover{color:#fff}
@@ -603,7 +628,7 @@
   .bh-gt-grid{grid-template-columns:1fr;gap:24px}
   .bh-gt-hero-in{flex-direction:column;align-items:stretch;padding-top:40px;padding-bottom:36px;gap:28px}
   .bh-gt-next{width:100%;grid-template-columns:120px minmax(0,1fr)}
-  .bh-gt-next-art{min-height:210px}
+  .bh-gt-next-media{min-height:210px}
   .bh-gt-types{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .bh-gt-types::-webkit-scrollbar{display:none}
   .bh-gt-type{flex:none}

@@ -104,9 +104,13 @@
   }
 
   // Clique numa carta que não está na frente traz ela para a frente em vez de abrir.
+  // "Na frente" é a carta mais perto de onde a rolagem PAROU (não a do meio da animação):
+  // antes, clicar logo depois de rolar caía na carta errada e só girava, sem abrir (dono, 2026-12-01).
   slots.forEach(function(el,i){
     el.addEventListener("click",function(event){
-      if(!live||i===front)return;
+      if(!live)return;
+      var target=clamp(Math.round(goal()),0,n-1);
+      if(i===target)return;
       event.preventDefault();goTo(i);
     });
     var link=el.querySelector("a");
@@ -121,7 +125,18 @@
     else if(event.key==="ArrowLeft"){event.preventDefault();goTo(clamp(front-1,0,n-1));}
   });
 
-  window.addEventListener("scroll",kick,{passive:true});
+  // Quando a rolagem para entre dois jogos, a vitrine assenta no mais próximo: sempre fica
+  // UMA carta de frente, inteira e clicável.
+  var settle=0;
+  window.addEventListener("scroll",function(){
+    kick();
+    clearTimeout(settle);
+    settle=setTimeout(function(){
+      if(!live)return;
+      var g=goal(),r=Math.round(g);
+      if(Math.abs(g-r)>.02)goTo(r);
+    },160);
+  },{passive:true});
   window.addEventListener("resize",function(){setLive(wide());if(live){fit();measure();pos=goal();paint();}});
   setLive(wide());
   // A vitrine abre com o SEGUNDO jogo na frente (pedido do dono, 2026-11-23): assim já aparece uma

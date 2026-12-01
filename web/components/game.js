@@ -235,7 +235,7 @@ function cupHero(game,guildActions,tournaments,{session,loginHref}){
   if(t){
     const sl=cupSlots(t),n=Math.max(1,Number(t.players_per_team)||1),left=countdown(t.starts_at);
     card=`<article class="bh-gt-next" data-type="${h(typeOf(t).id)}">
-      <img class="bh-gt-next-art" src="${art}" alt="" loading="eager">
+      <span class="bh-gt-next-media" aria-hidden="true"><img class="bh-gt-next-art" src="${art}" alt="" loading="eager"></span>
       <div class="bh-gt-next-body"><p class="bh-gt-next-kicker">Próxima copa · ${h(typeOf(t).name)}</p>
         <h2><a href="/torneio/${Number(t.id)}">${h(t.title)}</a></h2>
         <p class="bh-gt-next-when">${left?`Começa em <b data-start="${h(t.starts_at)}">${left}</b>`:`<b>${h(fmtDayTime(t.starts_at))}</b>`}</p>
@@ -245,7 +245,7 @@ function cupHero(game,guildActions,tournaments,{session,loginHref}){
         <a class="bh-btn bh-gt-cta" data-variant="ghost" href="/jogo/${h(game.id)}/guildas">Ver guildas do jogo</a></div></article>`;
   }else{
     card=`<article class="bh-gt-next is-empty">
-      <img class="bh-gt-next-art" src="${art}" alt="" loading="eager">
+      <span class="bh-gt-next-media" aria-hidden="true"><img class="bh-gt-next-art" src="${art}" alt="" loading="eager"></span>
       <div class="bh-gt-next-body"><p class="bh-gt-next-kicker">Próxima copa</p>
         <h2>Nenhuma copa aberta agora</h2>
         <p class="bh-gt-next-info">Assim que a organização abrir a próxima copa de ${h(game.name)}, ela aparece aqui com a contagem regressiva.</p>

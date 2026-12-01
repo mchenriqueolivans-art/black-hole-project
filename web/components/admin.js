@@ -84,7 +84,7 @@ const stat=(value,label,tone="")=>`<div class="bh-adm-stat"${tone?` data-tone="$
 const table=(label,head,rows,empty,cols)=>`<div class="bh-table-scroll" tabindex="0" role="region" aria-label="${h(label)}"><table class="bh-table"><thead><tr>${head}</tr></thead><tbody>${rows||`<tr><td colspan="${cols}" class="bh-adm-empty-row">${h(empty)}</td></tr>`}</tbody></table></div>`;
 const tabsNav=(base,list,current,label)=>`<nav class="bh-adm-tabs" aria-label="${h(label)}">${list.map(([key,text,count])=>`<a href="${base}${key===list[0][0]?"":"?aba="+key}"${key===current?' aria-current="page"':""}>${h(text)}${count!=null?`<span>${Number(count)}</span>`:""}</a>`).join("")}</nav>`;
 const pickTab=(list,wanted)=>list.some(([key])=>key===wanted)?wanted:list[0][0];
-const statusOf=t=>c.status(t.status==="draft"?"closed":t.status);
+const statusOf=t=>c.status(t.status);
 
 /** Totais usados na visão geral e na lista. */
 function totals(events){
@@ -283,7 +283,10 @@ function statusControls(t,hidden,paidNotOpen){
   const started=t.status==="closed";
   const steps='<ol class="bh-adm-steps">'+step(1,"Inscrições abertas",t.status==="open",started||finished)+step(2,"Em andamento",started&&!finished,finished)+step(3,"Finalizado",finished,false)+'</ol>';
   let body="";
-  if(t.status==="draft")body='<p class="bh-adm-empty">Rascunho: publique o anúncio para abrir as inscrições.</p>';
+  // Publicar pelo próprio site (dono, 2026-12-01): o rascunho abre as inscrições aqui, sem precisar do Discord.
+  if(t.status==="draft")body=(paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':"")
+    +'<p class="bh-adm-empty">Rascunho: ninguém vê ainda. Ao publicar, ele aparece na página do jogo e as inscrições abrem.</p>'
+    +'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="open">'+c.button({label:"Publicar e abrir inscrições",type:"submit"})+'</form>';
   else if(t.status==="open"){
     body=(paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':"")
       +'<p class="bh-adm-empty">Ao iniciar, as inscrições fecham e os times ficam travados: ninguém entra, sai ou é trocado.</p>'

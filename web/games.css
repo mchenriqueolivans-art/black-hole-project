@@ -29,6 +29,9 @@ html.bh-gs-lock .bh-footer{display:none}
   border:1px solid rgba(196,166,255,.38);box-shadow:0 0 40px -6px rgba(167,139,250,.75),inset 0 0 40px -10px rgba(167,139,250,.6);
   -webkit-mask:linear-gradient(#000 0 45%,transparent 92%);mask:linear-gradient(#000 0 45%,transparent 92%)}
 .bh-gs.is-live .bh-gs-ring{display:block;position:relative;width:clamp(15rem,24vw,21rem);height:min(100%,31rem);transform-style:preserve-3d}
+/* O arco não recebe clique: a carta da frente fica no mesmo plano dele e o navegador entregava o
+   clique ao arco, então a carta não abria depois de rolar (dono, 2026-12-01). As cartas ligam o clique sozinhas. */
+.bh-gs.is-live .bh-gs-ring{pointer-events:none}
 .bh-gs.is-live .bh-gs-slot{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform,opacity;cursor:pointer}
 /* carta de vidro: moldura translúcida em volta da arte do jogo */
 .bh-gs.is-live .bh-gs-slot .bh-gc{height:100%;min-height:0;border-color:rgba(var(--gc),.34);
