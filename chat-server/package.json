@@ -1,0 +1,8 @@
+{
+  "name": "blackhole-chat",
+  "private": true,
+  "description": "Tempo real do chat da BLACK HOLE (SSE). Sem dependencias.",
+  "main": "server.js",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js" }
+}

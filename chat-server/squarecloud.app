@@ -1,0 +1,7 @@
+MAIN=server.js
+MEMORY=512
+VERSION=recommended
+DISPLAY_NAME=BLACK HOLE CHAT
+RUNTIME=nodejs
+SUBDOMAIN=blackhole-chat
+AUTORESTART=true

@@ -12,6 +12,7 @@
 const store=require("./store");
 const games=require("./games");
 const community=require("./community");
+const realtime=require("./realtime");
 
 const ID=/^\d{16,22}$/;
 const ONLINE_MS=60*1000;
@@ -98,11 +99,13 @@ function requestFriend(me,gameId,target){
   if(f&&f.requested_by!==String(me)){
     // O outro já tinha pedido: aceitar na hora.
     store.run("UPDATE friendships SET status='accepted',accepted_at=CURRENT_TIMESTAMP WHERE game_id=? AND low_id=? AND high_id=?",gameId,low,high);
+    realtime.publish([other,String(me)],{type:"amizade",game:gameId});
     return {status:"friend",friend:person(other,gameId)};
   }
   const pending=store.row("SELECT COUNT(*) n FROM friendships WHERE requested_by=? AND status='pending'",String(me)).n;
   if(!f&&pending>=50)fail("Você tem muitos pedidos de amizade esperando resposta.");
   store.run("INSERT OR IGNORE INTO friendships(game_id,low_id,high_id,requested_by) VALUES(?,?,?,?)",gameId,low,high,String(me));
+  realtime.publish([other],{type:"amizade",game:gameId});
   return {status:"sent",friend:person(other,gameId)};
 }
 function answerFriend(me,gameId,other,accept){
@@ -112,6 +115,7 @@ function answerFriend(me,gameId,other,accept){
   const [low,high]=pair(me,other);
   if(accept)store.run("UPDATE friendships SET status='accepted',accepted_at=CURRENT_TIMESTAMP WHERE game_id=? AND low_id=? AND high_id=?",gameId,low,high);
   else store.run("DELETE FROM friendships WHERE game_id=? AND low_id=? AND high_id=?",gameId,low,high);
+  realtime.publish([String(other),String(me)],{type:"amizade",game:gameId});
   return {status:accept?"friend":"none"};
 }
 function removeFriend(me,gameId,other){
@@ -193,7 +197,8 @@ function messages(me,gameId,target,afterId=0){
 function send(me,gameId,target,body,now=Date.now()){
   const text=String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,MAX_BODY);
   if(!text)fail("Escreva uma mensagem.");
-  const {channel}=resolveChannel(me,gameId,target);
+  const resolved=resolveChannel(me,gameId,target);
+  const {channel}=resolved;
   guardSender(me,now);
   checkLinks(text);
   // Mesma mensagem repetida em seguida (spam de copiar e colar).
@@ -203,6 +208,7 @@ function send(me,gameId,target,body,now=Date.now()){
   const id=Number(store.run("INSERT INTO chat_messages(channel,sender_id,body,created_at) VALUES(?,?,?,?)",channel,String(me),clean,now).lastInsertRowid);
   store.run(`INSERT INTO chat_reads(discord_id,channel,last_id) VALUES(?,?,?)
     ON CONFLICT(discord_id,channel) DO UPDATE SET last_id=MAX(last_id,excluded.last_id)`,String(me),channel,id);
+  notifyChannel(resolved,me);
   return {id};
 }
 // ---- proteção do chat (dono, 2026-12-01: "precisamos ter proteção de chat") ------------
@@ -325,7 +331,8 @@ function inviteInfo(me,gameId,target){
   return {guild:{id:g.id,name:g.name,tag:g.tag},inGuild:community.inGuildOfGame(String(target),game),pending:Boolean(pending)};
 }
 function inviteToGuild(me,gameId,target,now=Date.now()){
-  const {channel,gameId:game,other}=resolveChannel(me,gameId,target);
+  const resolved=resolveChannel(me,gameId,target);
+  const {channel,gameId:game,other}=resolved;
   if(!other)fail("Convite de guilda só pela conversa privada com um amigo.");
   guardSender(me,now);
   const g=inviterGuild(me,game);
@@ -335,7 +342,7 @@ function inviteToGuild(me,gameId,target,now=Date.now()){
   if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)fail(`A guilda já tem o limite de ${limit} membros.`);
   store.run("UPDATE chat_guild_invites SET status='expired' WHERE guild_id=? AND to_id=? AND status='pending' AND created_at<=?",g.id,other,now-INVITE_TTL);
   if(store.row("SELECT 1 FROM chat_guild_invites WHERE guild_id=? AND to_id=? AND status='pending'",g.id,other))fail("Você já mandou um convite para ele. Aguarde a resposta.");
-  return store.tx(()=>{
+  const out=store.tx(()=>{
     const inviteId=Number(store.run("INSERT INTO chat_guild_invites(guild_id,game_id,from_id,to_id,created_at) VALUES(?,?,?,?,?)",g.id,game,String(me),other,now).lastInsertRowid);
     const id=Number(store.run("INSERT INTO chat_messages(channel,sender_id,body,created_at,kind,ref_id) VALUES(?,?,?,?,?,?)",
       channel,String(me),"Convite para a guilda ["+g.tag+"] "+g.name,now,"guild_invite",inviteId).lastInsertRowid);
@@ -344,6 +351,8 @@ function inviteToGuild(me,gameId,target,now=Date.now()){
     store.audit("chat.guild_invite.sent",g.id,String(me),other);
     return {id,invite:inviteId};
   });
+  notifyChannel(resolved,me);
+  return out;
 }
 function inviteView(me,inviteId,now=Date.now()){
   const i=store.row(`SELECT i.*,g.name,g.tag FROM chat_guild_invites i LEFT JOIN esports_guilds g ON g.id=i.guild_id WHERE i.id=?`,Number(inviteId));
@@ -383,6 +392,14 @@ function purgeOld(now=Date.now()){
   return r.changes;
 }
 
+/** Avisa em tempo real quem participa da conversa (servidor do chat; sem o texto da mensagem). */
+function notifyChannel(resolved,me){
+  try{
+    if(resolved.kind==="dm")return realtime.publish([resolved.other,String(me)],{type:"chat",game:resolved.gameId});
+    const g=/^guild:(\d+)$/.exec(resolved.channel);
+    if(g)realtime.publish(community.guildMembers(Number(g[1])).map(m=>m.discord_id),{type:"chat",game:resolved.gameId});
+  }catch{/* tempo real é opcional */}
+}
 /** Resumo para a bolha: total de não lidas no jogo (amigos + guilda) e pedidos recebidos. */
 function summary(me,gameId){
   const f=friends(me,gameId);

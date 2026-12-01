@@ -8,8 +8,10 @@ const JSON_TYPE="application/json; charset=utf-8";
 
 // CSP única para todo o site. Fonte própria (font-src) e, para o buraco negro 3D
 // da Fase 5, o Three.js cria workers/texturas via blob: — nada externo é liberado.
+// Chat em tempo real (2026-12-01): o servidor do chat (outro app) entra em connect-src quando configurado.
+const CHAT_ORIGIN=require("./realtime").origin();
 const CSP=["default-src 'none'","style-src 'self'","script-src 'self'","img-src 'self' https: data:",
-  "media-src 'self'","font-src 'self'","worker-src 'self' blob:","connect-src 'self'","form-action 'self'","base-uri 'none'","frame-ancestors 'none'"].join("; ");
+  "media-src 'self'","font-src 'self'","worker-src 'self' blob:","connect-src 'self'"+(CHAT_ORIGIN?" "+CHAT_ORIGIN:""),"form-action 'self'","base-uri 'none'","frame-ancestors 'none'"].join("; ");
 function headers(extra={}){
   return {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY",
     "Referrer-Policy":"no-referrer","Content-Security-Policy":CSP,

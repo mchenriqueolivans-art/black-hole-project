@@ -1,0 +1,102 @@
+"use strict";
+/*
+ * BLACK HOLE · servidor de tempo real do chat (dono, 2026-12-01).
+ *
+ * Roda separado do site, como outro app da Square Cloud, para o chat não pesar no site.
+ * Ele NÃO guarda mensagens nem vê o texto delas: só mantém uma conexão aberta (SSE) com
+ * cada pessoa e repassa avisos curtos ("chegou mensagem na conversa X") que o site manda.
+ * Ao receber o aviso, o navegador busca a mensagem no próprio site, que continua sendo
+ * quem guarda, protege e mostra o chat.
+ *
+ *  GET  /stream?t=<senha temporária>  -> conexão do navegador (text/event-stream)
+ *  POST /publish                      -> aviso do site (assinado com CHAT_SECRET)
+ *  GET  /saude                        -> conferência simples (sem dados)
+ *
+ * Variáveis: CHAT_SECRET (obrigatória, a mesma do site), ALLOWED_ORIGIN (ex.:
+ * https://blackholecup.com.br), PORT (a Square Cloud usa 80).
+ * Sem dependências: só módulos do Node.
+ */
+const http=require("node:http");
+const crypto=require("node:crypto");
+
+const SECRET=String(process.env.CHAT_SECRET||"");
+const ORIGINS=String(process.env.ALLOWED_ORIGIN||"https://blackholecup.com.br").split(",").map(s=>s.trim()).filter(Boolean);
+const PORT=Number(process.env.PORT||80);
+const MAX_PER_USER=6;            // abas abertas por pessoa
+const MAX_TOTAL=5000;            // conexões no total
+const PING_MS=25000;             // comentário vazio para a conexão não ser cortada por inatividade
+const MAX_BODY=64*1024;
+
+if(SECRET.length<32){console.error("[CHAT] CHAT_SECRET ausente ou curta demais (mínimo 32 caracteres). Encerrando.");process.exit(1);}
+
+const sign=data=>crypto.createHmac("sha256",SECRET).update(data).digest("base64url");
+function safeEqual(a,b){const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&crypto.timingSafeEqual(x,y);}
+
+/** Senha temporária do site: base64url(JSON {u,exp}) + "." + assinatura. */
+function readToken(token,now=Date.now()){
+  const [body,sig]=String(token||"").split(".");
+  if(!body||!sig||!safeEqual(sign(body),sig))return null;
+  let data;try{data=JSON.parse(Buffer.from(body,"base64url").toString("utf8"));}catch{return null;}
+  if(!data||!/^\d{16,22}$/.test(String(data.u))||!Number.isFinite(data.exp)||data.exp<now)return null;
+  return {user:String(data.u)};
+}
+
+const clients=new Map(); // userId -> Set(res)
+let total=0;
+function send(res,event,data){try{res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);}catch{/* conexão já caiu */}}
+function drop(user,res){const set=clients.get(user);if(set&&set.delete(res)){total--;if(!set.size)clients.delete(user);}}
+
+function cors(req,res){
+  const origin=req.headers.origin;
+  if(origin&&ORIGINS.includes(origin)){res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Vary","Origin");}
+}
+function head(res,code,type="text/plain; charset=utf-8",extra={}){
+  res.writeHead(code,{"Content-Type":type,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer",...extra});
+}
+
+function stream(req,res,url){
+  const who=readToken(url.searchParams.get("t"));
+  if(!who){head(res,401);return res.end("Sessão inválida ou vencida.");}
+  const set=clients.get(who.user)||new Set();
+  if(set.size>=MAX_PER_USER||total>=MAX_TOTAL){head(res,429);return res.end("Muitas conexões.");}
+  head(res,200,"text/event-stream; charset=utf-8",{"Connection":"keep-alive","X-Accel-Buffering":"no"});
+  res.write("retry: 5000\n\n");
+  set.add(res);clients.set(who.user,set);total++;
+  send(res,"pronto",{ok:true});
+  const ping=setInterval(()=>{try{res.write(": ping\n\n");}catch{}},PING_MS);
+  const close=()=>{clearInterval(ping);drop(who.user,res);};
+  req.on("close",close);res.on("error",close);
+}
+
+function publish(req,res){
+  const chunks=[];let size=0;
+  req.on("data",c=>{size+=c.length;if(size>MAX_BODY){req.destroy();return;}chunks.push(c);});
+  req.on("end",()=>{
+    const raw=Buffer.concat(chunks).toString("utf8");
+    const stamp=String(req.headers["x-bh-time"]||"");
+    // Assinatura do site sobre "hora.corpo"; aviso com mais de 60 s é recusado (contra repetição).
+    if(!/^\d{10,14}$/.test(stamp)||Math.abs(Date.now()-Number(stamp))>60000||!safeEqual(sign(stamp+"."+raw),String(req.headers["x-bh-sign"]||""))){head(res,401);return res.end("Assinatura inválida.");}
+    let msg;try{msg=JSON.parse(raw);}catch{head(res,400);return res.end("Corpo inválido.");}
+    const users=Array.isArray(msg.users)?msg.users.map(String).filter(u=>/^\d{16,22}$/.test(u)).slice(0,500):[];
+    const event=msg.event&&typeof msg.event==="object"?msg.event:null;
+    if(!event||!/^[a-z_]{1,32}$/.test(String(event.type||""))){head(res,400);return res.end("Aviso inválido.");}
+    let delivered=0;
+    for(const u of new Set(users)){const set=clients.get(u);if(!set)continue;for(const r of set){send(r,"aviso",event);delivered++;}}
+    head(res,200,"application/json");res.end(JSON.stringify({ok:true,delivered}));
+  });
+}
+
+const server=http.createServer((req,res)=>{
+  let url;try{url=new URL(req.url,"http://local");}catch{head(res,400);return res.end();}
+  cors(req,res);
+  if(req.method==="GET"&&url.pathname==="/stream")return stream(req,res,url);
+  if(req.method==="POST"&&url.pathname==="/publish")return publish(req,res);
+  if(req.method==="GET"&&url.pathname==="/saude"){head(res,200,"application/json");return res.end(JSON.stringify({ok:true,conexoes:total}));}
+  if(req.method==="OPTIONS"){head(res,204,"text/plain",{"Access-Control-Allow-Methods":"GET","Access-Control-Max-Age":"600"});return res.end();}
+  head(res,404);res.end("Não encontrado.");
+});
+server.headersTimeout=15000;
+server.requestTimeout=0;          // SSE fica aberto (a Square corta em ~1 h; o navegador reconecta)
+server.keepAliveTimeout=65000;
+server.listen(PORT,"0.0.0.0",()=>console.info("[CHAT] tempo real na porta",PORT));
+module.exports={server,readToken,sign,clients};

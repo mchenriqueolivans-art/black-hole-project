@@ -34,6 +34,8 @@ const me=ctx=>ctx.session.userId;
 const SOCIAL_ROUTES=[
   // Bolha do chat: resumo leve (não lidas e pedidos) para o número na bolha.
   {method:"GET",pattern:new RegExp(`^/api/social/${GAME}/resumo$`),access:"member",run:safe(ctx=>({summary:social.summary(me(ctx),ctx.params[0])}))},
+  // Tempo real (servidor do chat): senha de 2 minutos para abrir a conexão; sem configuração, enabled:false.
+  {method:"GET",pattern:/^\/api\/social\/tempo-real$/,access:"member",run:safe(ctx=>{const t=require("../realtime").token(me(ctx));return t?{enabled:true,...t}:{enabled:false};})},
   {method:"GET",pattern:new RegExp(`^/api/social/${GAME}/amigos$`),access:"member",run:safe(ctx=>({...social.friends(me(ctx),ctx.params[0]),...social.guildRoster(me(ctx),ctx.params[0])}))},
   {method:"GET",pattern:new RegExp(`^/api/social/${GAME}/buscar$`),access:"member",run:safe(ctx=>({players:social.searchPlayers(me(ctx),ctx.params[0],ctx.query.get("q"))}))},
   {method:"POST",pattern:new RegExp(`^/api/social/${GAME}/amigos$`),access:"member",write:true,run:safe(ctx=>social.requestFriend(me(ctx),ctx.params[0],String(body(ctx).alvo||"")))},

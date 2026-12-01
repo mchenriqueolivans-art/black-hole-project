@@ -31,14 +31,50 @@
   document.body.appendChild(win);document.body.appendChild(bubble);
   var state={tab:"friends",view:"list",target:null,last:0,poll:null};
 
-  function setBadge(n){badge.hidden=!n;badge.textContent=n>9?"9+":String(n);}
+  function setBadge(n){lastSummary=Date.now();badge.hidden=!n;badge.textContent=n>9?"9+":String(n);}
   function summary(){
     if(document.hidden)return;
     api("GET",base+"/resumo").then(function(r){setBadge((r.summary.unread||0)+(r.summary.requests||0));}).catch(function(){});
   }
-  summary();setInterval(summary,8000);
+  summary();
+  // ---- tempo real (servidor do chat, 2026-12-01) ----------------------------------------
+  // Uma conexão por aba recebe avisos curtos ("chegou algo"); aí o chat busca no site.
+  // Sem conexão, tudo continua como antes (consultas periódicas).
+  var live={on:false,es:null,retry:0};
+  var lastSummary=0;
+  setInterval(function(){if(!live.on||Date.now()-lastSummary>60000)summary();},8000);
+  function onAviso(ev){
+    var d={};try{d=JSON.parse(ev.data)||{};}catch(e){}
+    if(d.game&&d.game!==game)return;
+    summary();
+    if(!win.hidden){
+      if(state.reload)state.reload();
+      else if(state.view==="list")draw();
+    }
+  }
+  function connect(){
+    if(!window.EventSource||document.hidden)return;
+    api("GET","/api/social/tempo-real").then(function(r){
+      if(!r.enabled)return;
+      var es=new EventSource(r.url+"/stream?t="+encodeURIComponent(r.token));
+      live.es=es;
+      es.addEventListener("pronto",function(){live.on=true;live.retry=0;});
+      es.addEventListener("aviso",onAviso);
+      es.onerror=function(){
+        // A senha de 2 min vence: em vez de reconectar com ela, pede uma nova.
+        es.close();live.on=false;live.es=null;
+        live.retry=Math.min(60000,(live.retry||2000)*2);
+        setTimeout(connect,live.retry);
+      };
+    }).catch(function(){});
+  }
+  connect();
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden){if(live.es){live.es.close();live.es=null;live.on=false;}}
+    else if(!live.es){connect();summary();}
+  });
 
-  function stopPoll(){if(state.poll){clearInterval(state.poll);state.poll=null;}}
+  function stopPoll(){state.reload=null;if(state.poll){clearInterval(state.poll);state.poll=null;}}
   function header(){
     var tabs=el("div","bh-chat-tabs");
     [["friends","Amigos"],["guild","Guilda"]].forEach(function(t){
@@ -146,6 +182,7 @@
     }
     state.last=0;
     function load(){
+      state.lastLoad=Date.now();
       api("GET",base+"/chat/"+target+"?depois="+state.last).then(function(r){
         var near=list.scrollHeight-list.scrollTop-list.clientHeight<60;
         if(!guild&&state.menu&&!state.menu.querySelector("[data-guild-invite]")&&r.invite&&!r.invite.inGuild){
@@ -194,7 +231,8 @@
         else{var e=list.querySelector(".bh-chat-empty");if(e&&r.messages.length)e.remove();}
       }).catch(function(e){if(!list.children.length)list.appendChild(el("p","bh-chat-empty",e.message));stopPoll();});
     }
-    load();state.poll=setInterval(function(){if(!document.hidden)load();},2500);
+    state.reload=load;
+    load();state.poll=setInterval(function(){if(!document.hidden&&(!live.on||Date.now()-(state.lastLoad||0)>20000))load();},2500);
     form.addEventListener("submit",function(ev){
       ev.preventDefault();var text=input.value.trim();if(!text)return;
       send.disabled=true;
