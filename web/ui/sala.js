@@ -153,9 +153,9 @@
     box.appendChild(p);
     // Inscrição
     var full=data.filled>=t.titulares;
-    var q=boxEl("Inscrição"+(t.fee_cents?" · "+money(t.fee_cents):""),cap&&open&&!anyPaid&&full&&t.fee_cents>0?"Mudar valores":"",openValues);
+    var q=boxEl("Inscrição"+(t.fee_cents?" · "+money(t.fee_cents):""),cap&&open&&!anyPaid&&t.fee_cents>0?"Escolher":"",openValues);
     if(!t.fee_cents){q.appendChild(el("b","bh-sala-big","Grátis"));q.appendChild(el("span","bh-sala-muted",data.room.status==="confirmed"?"Inscrição confirmada ✓":"O capitão confirma quando o time estiver pronto"));}
-    else if(!full){q.appendChild(el("b","bh-sala-big","Libera com "+t.titulares+" titulares"));var b0=el("span","bh-sala-progress is-pay");b0.appendChild(el("i"));q.appendChild(b0);q.appendChild(el("span","bh-sala-muted",money(Math.floor(t.fee_cents/t.titulares))+" para cada um"));}
+    else if(!full){q.appendChild(el("b","bh-sala-big","Libera com "+t.titulares+" titulares"));var b0=el("span","bh-sala-progress is-pay");b0.appendChild(el("i"));q.appendChild(b0);q.appendChild(el("span","bh-sala-muted",data.room.pay_mode==="captain"?"O capitão paga tudo":data.room.pay_mode==="custom"?"Valores livres":money(Math.floor(t.fee_cents/t.titulares))+" para cada um"));}
     else{
       q.appendChild(el("b","bh-sala-big",money(data.paid_cents)+" pagos"));
       var b1=el("span","bh-sala-progress is-pay");var f1=el("i");f1.style.width=(data.paid_cents/t.fee_cents*100)+"%";b1.appendChild(f1);q.appendChild(b1);
@@ -207,11 +207,8 @@
     handle.addEventListener("click",function(){sideClosed=!sideClosed;try{localStorage.setItem("bh-sala-side",sideClosed?"fechado":"aberto");}catch(_){}render();renderSide();});
     s.appendChild(handle);
     s.classList.toggle("is-rail",sideClosed);
-    if(sideClosed){
-      s.appendChild(el("span","bh-sala-rail-label","Chamar"));
-      list.people.filter(function(p){return p.online&&p.state==="free";}).slice(0,6).forEach(function(p){var f=face(p,"bh-sala-rail-face");f.title=p.name;s.appendChild(f);});
-      return;
-    }
+    // Fechado: só a setinha no meio da borda direita (dono, 2026-12-01).
+    if(sideClosed)return;
     var head=el("div","bh-sala-side-head");head.appendChild(el("b",null,"Chamar jogadores"));
     var add=btn(list.adding?"← Voltar":"+ Adicionar amigo","bh-sala-mini","ghost");
     add.addEventListener("click",function(){list.adding=!list.adding;renderSide();});

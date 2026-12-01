@@ -172,7 +172,8 @@ function createTournament(data) {
     data.guildId,data.ownerId,name,data.startsAt,data.mode,data.teamSize,data.capacity,data.feeCents,
     data.rounds,cleanName(data.vehicle || "Livre",80),data.first || "A definir",data.second || "A definir",data.mvp || "A definir",data.banner || null,gameId);
   const id=Number(result.lastInsertRowid);
-  if(data.format==="mata-mata") run("UPDATE tournaments SET format='mata-mata' WHERE id=?",id);
+  // FPS não tem quedas: sem formato escolhido, vira mata-mata.
+  if(data.format==="mata-mata"||(!data.format&&require("./tournament-types").genreOf(gameId)==="fps")) run("UPDATE tournaments SET format='mata-mata' WHERE id=?",id);
   if(data.category) run("UPDATE tournaments SET category=? WHERE id=?",String(data.category),id);
   audit("tournament.created",id,data.ownerId,name);
   return tournament(id);

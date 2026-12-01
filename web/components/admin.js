@@ -16,6 +16,16 @@ const {html:h,money,fmtDate,fmtDayTime}=require("../../src/security");
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const opt=(v,l,sel)=>`<option value="${h(v)}"${sel===v?" selected":""}>${h(l)}</option>`;
 const field=(label,input,hint)=>`<div class="bh-field"><label>${h(label)}</label>${input}${hint?`<p class="bh-hint">${h(hint)}</p>`:""}</div>`;
+/** Tipo de campeonato: com o jogo definido, só os tipos dele; sem jogo, um grupo por estilo de jogo. */
+function typeSelect(selected,gameId){
+  const tt=require("../../src/tournament-types");
+  const row=(x)=>opt(x.id,x.name+" — "+x.text,selected);
+  if(gameId&&gameId!=="legacy")return `<select class="bh-input" name="category">${tt.typesFor(gameId).map(row).join("")}</select>`;
+  const groups={};
+  for(const g of GAMES)(groups[tt.genreOf(g.id)]||(groups[tt.genreOf(g.id)]=[])).push(g.name);
+  return `<select class="bh-input" name="category">${Object.entries(groups).map(([genre,names])=>
+    `<optgroup label="${h(names.join(", "))}">${tt.typesFor(genre==="fps"?"valorant":"free-fire").map(row).join("")}</optgroup>`).join("")}</select>`;
+}
 const gameSelect=(selected="",{allowLegacy=false}={})=>`<select class="bh-input" name="game" required>${!selected?'<option value="" disabled selected>Escolha o jogo</option>':""}${(allowLegacy&&selected==="legacy"?[{id:"legacy",name:"Jogo não definido"}]:[]).concat(GAMES).map(g=>opt(g.id,g.name,selected)).join("")}</select>`;
 const gameName=t=>findGame(t.game_id,{includeLegacy:true})?.name||"Jogo não definido";
 const icon=paths=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
@@ -244,7 +254,7 @@ function adminTournamentNew(session){
       ${field("Jogadores por equipe",'<input class="bh-input" name="team_size" type="number" min="1" max="10" value="4" required>')}
       ${field("Vagas",'<input class="bh-input" name="capacity" type="number" min="2" max="512" value="16" required>')}
       ${field("Inscrição (R$)",'<input class="bh-input" name="fee" type="number" min="0" max="100000" step="0.01" value="0" required>',"R$ 0,00: gratuito. Acima de zero: fica como rascunho pago, sem cobrança, até o Mercado Pago ser homologado.")}
-${field("Tipo (aparece na página do jogo)",`<select class="bh-input" name="category">${require("../../src/tournament-types").TYPES.map(x=>opt(x.id,x.name+" — "+x.text,"quedas")).join("")}</select>`)}
+${field("Tipo (aparece na página do jogo)",typeSelect("quedas"),"Cada jogo tem os seus tipos: escolha um do grupo do jogo. Eliminatória, Contra Squad e Duelo usam Mata-mata; Por quedas usa Por quedas.")}
       ${field("Formato da chave",`<select class="bh-input" name="format"><option value="quedas" selected>Por quedas (todos na mesma sala, pontos)</option><option value="mata-mata">Mata-mata (chave espelhada)</option></select>`,"Por quedas: os squads jogam juntos e somam pontos. Mata-mata: um contra um, quem perde sai.")}
       ${field("Quedas",'<input class="bh-input" name="rounds" type="number" min="1" max="50" value="3" required>')}
       ${field("Regras de veículos (opcional)",'<input class="bh-input" name="vehicle" value="Não se aplica">')}
@@ -310,7 +320,7 @@ function adminTournament(t,session,wantedTab=""){
       ${field("Jogadores por equipe",'<input class="bh-input" name="team_size" type="number" min="1" max="10" required value="'+t.players_per_team+'">')}
       ${field("Vagas",'<input class="bh-input" name="capacity" type="number" min="2" max="512" required value="'+t.capacity+'">')}
       ${field("Inscrição (R$)",'<input class="bh-input" name="fee" type="number" min="0" step="0.01" required value="'+(t.fee_cents/100).toFixed(2)+'">',"Eventos pagos não abrem enquanto o Mercado Pago estiver desligado.")}
-${field("Tipo (aparece na página do jogo)",`<select class="bh-input" name="category">${require("../../src/tournament-types").TYPES.map(x=>opt(x.id,x.name+" — "+x.text,require("../../src/tournament-types").typeOf(t).id)).join("")}</select>`)}
+${field("Tipo (aparece na página do jogo)",typeSelect(require("../../src/tournament-types").typeOf(t).id,t.game_id))}
       ${field("Formato da chave",`<select class="bh-input" name="format">${[["quedas","Por quedas (todos na mesma sala, pontos)"],["mata-mata","Mata-mata (chave espelhada)"]].map(([m,l])=>opt(m,l,t.format||"quedas")).join("")}</select>`)}
       ${field("Quedas",'<input class="bh-input" name="rounds" type="number" min="1" max="50" required value="'+t.rounds+'">')}
       ${field("Veículos",'<input class="bh-input" name="vehicle" value="'+h(t.vehicle)+'">')}

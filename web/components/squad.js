@@ -18,9 +18,12 @@ const {assetUrl}=require("../../src/static-assets");
 const payOn=()=>{const {config}=require("../../src/config");return config.paymentsEnabled||config.simulatedPayments;};
 const money=cents=>(Number(cents||0)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const GAME_ART=id=>`images/jogo-${id}.webp`;
+// Cada card da entrada tem a sua foto por jogo (dono, 2026-12-01); jogo sem foto usa a arte do jogo.
+const ENTRY_ART=new Set(["free-fire","valorant","fortnite","fate-trigger","superhero"]);
+const entryArt=(gameId,kind)=>ENTRY_ART.has(gameId)?`images/entrada-${gameId}-${kind}.webp`:GAME_ART(gameId);
 function cupLine(t){
   const n=Math.max(1,Number(t.players_per_team)||1);
-  const parts=[fmtDay(t.starts_at),n>1?`Squad ${n} + 1 reserva`:"Solo",Number(t.fee_cents)>0?money(t.fee_cents)+" por time":"Inscrição grátis"];
+  const parts=[fmtDay(t.starts_at),n>1?`Time de ${n} + 1 reserva`:"Solo",Number(t.fee_cents)>0?money(t.fee_cents)+" por time":"Inscrição grátis"];
   if(t.prize_first&&t.prize_first!=="A definir")parts.push("1º lugar "+t.prize_first);
   return parts.filter(Boolean).join(" · ");
 }
@@ -34,8 +37,8 @@ function newRoomPage(session,t){
   const game=games.findGame(t.game_id);
   const saved=squads.savedTeam(session.userId,t.game_id);
   const art=game?assetUrl(GAME_ART(game.id)):"";
-  const card=(kind,icon,title,text,inner,on=false)=>`<form class="bh-sn-card${on?" is-on":""}" data-kind="${kind}" data-sn-form="${kind}">
-    ${art?`<img class="bh-sn-art" src="${h(art)}" alt="" aria-hidden="true">`:""}
+  const card=(kind,icon,title,text,inner,on=false)=>`<form class="bh-sn-card${on?" is-on":""}${game&&ENTRY_ART.has(game.id)?" has-photo":""}" data-kind="${kind}" data-sn-form="${kind}">
+    ${game?`<img class="bh-sn-art" src="${h(assetUrl(entryArt(game.id,kind)))}" alt="" aria-hidden="true">`:""}
     <span class="bh-sn-icon" aria-hidden="true">${icon}</span>
     <strong class="bh-sn-title">${h(title)}</strong>
     <span class="bh-sn-text">${h(text)}</span>
@@ -49,7 +52,7 @@ function newRoomPage(session,t){
       <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/jogos">Jogos</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(t.game_id)}">${h(game?game.name:"Jogo")}</a> <span aria-hidden="true">/</span> Inscrição</nav>
       <header class="bh-sn-head">${formatTag(t)}<h1>Como você vai entrar?</h1><p>${h(t.title)} · ${h(cupLine(t))}</p></header>
       <div class="bh-sn-grid">
-        ${card("criar","+","Criar sala","Você é o capitão. Abre a sala e chama o squad.",`<label class="bh-visually-hidden" for="sn-nome">Nome do time</label>
+        ${card("criar","+","Criar sala","Você é o capitão. Abre a sala e chama o time.",`<label class="bh-visually-hidden" for="sn-nome">Nome do time</label>
           <input class="bh-sn-input" id="sn-nome" name="nome" maxlength="32" placeholder="Nome do time" autocomplete="off">
           <button class="bh-btn" type="submit">Abrir sala</button>`,true)}
         ${card("salvo","↺","Time salvo",saved?"Os jogadores do seu último time recebem o convite na hora.":"Você ainda não tem time salvo neste jogo.",savedInner)}
@@ -67,16 +70,17 @@ function roomPage(session,roomId){
   const v=squads.view(session.userId,roomId,session);
   const t=store.tournament(v.tournament.id);
   const game=games.findGame(t.game_id);
-  const art=game?assetUrl(GAME_ART(game.id)):"";
+  // Topo da sala (dono, 2026-12-01): a foto do time do jogo à direita, sumindo no preto.
+  const art=game?assetUrl(entryArt(game.id,"salvo")):"";
   const body=`<div class="bh-sala" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-captain="${v.me.captain?"1":"0"}">
-    <section class="bh-sala-hero">${art?`<img src="${h(art)}" alt="" aria-hidden="true">`:""}
+    <section class="bh-sala-hero${game&&ENTRY_ART.has(game.id)?" has-photo":""}">${art?`<img src="${h(art)}" alt="" aria-hidden="true">`:""}
       <div class="bh-sala-hero-in">
         <div class="bh-sala-hero-copy"><span class="bh-sala-hero-line">${formatTag(t)}<span>${h(t.title)} · ${h(cupLine(t))}</span></span>
-          <h1>Sala do <span data-sala-name>${h(v.room.name)}</span></h1></div>
+          <h1>Sala do <span data-sala-name>${h(v.room.name)}</span></h1>
         <div class="bh-sala-hero-actions">
           ${v.me.captain&&v.room.status==="open"?`<button class="bh-btn" type="button" data-variant="ghost" data-sala-rename>✎ Nome do time</button>`:""}
           <button class="bh-btn bh-sala-code" type="button" data-sala-copy="${h(v.room.code)}">🔗 Código ${h(v.room.code)}</button>
-        </div>
+        </div></div>
       </div>
     </section>
     <div class="bh-sala-main">

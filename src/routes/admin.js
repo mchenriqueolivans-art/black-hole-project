@@ -42,13 +42,22 @@ function eventForm(form,sess){
   // Campeonatos pagos podem ser preparados como rascunho; abertura exige homologação financeira.
   const banner=String(form.get("banner")||"").trim();
   if(banner && (!/^https:\/\//i.test(banner)||banner.length>1000)) throw new Error("Banner deve ser URL HTTPS com até 1000 caracteres.");
-  return {guildId:config.guildId,gameId:games.requireGame(form.get("game")),ownerId:sess.userId,title:form.get("title"),startsAt:parseLocalDate(form.get("starts_at")),
+  // Tipo e chave por jogo (2026-12-01): tipo de outro jogo é recusado; tipo com chave fixa manda na chave.
+  const types=require("../tournament-types");
+  const gameId=games.requireGame(form.get("game"));
+  const category=String(form.get("category")||"")||null;
+  const chosen=category?types.findType(category,gameId):null;
+  // Sem chave escolhida: a do jogo (FPS não tem quedas).
+  let format=form.get("format")?(form.get("format")==="mata-mata"?"mata-mata":"quedas"):(types.genreOf(gameId)==="fps"?"mata-mata":"quedas");
+  if(chosen&&chosen.format)format=chosen.format;
+  const bad=types.checkFor(gameId,category,format);
+  if(bad)throw new Error(bad);
+  return {guildId:config.guildId,gameId,ownerId:sess.userId,title:form.get("title"),startsAt:parseLocalDate(form.get("starts_at")),
     mode,teamSize,capacity,feeCents,rounds,vehicle:form.get("vehicle")||"Livre",
     first:String(form.get("first")||"A definir").slice(0,90),second:String(form.get("second")||"A definir").slice(0,90),
     mvp:String(form.get("mvp")||"A definir").slice(0,90),banner:banner||null,
     // Formato da chave (2026-12-01): 'quedas' (pontos por queda) ou 'mata-mata' (chave espelhada).
-    format:form.get("format")==="mata-mata"?"mata-mata":"quedas",
-    category:require("../tournament-types").findType(String(form.get("category")||""))?.id||null};
+    format,category:chosen?chosen.id:null};
 }
 
 // Erro de banco, disco ou programação nunca vai para a tela: lá aparece só uma

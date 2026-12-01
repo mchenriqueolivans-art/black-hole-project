@@ -1,18 +1,73 @@
 "use strict";
 /*
  * Tipos de campeonato mostrados na página do jogo (menu lateral, dono 2026-12-01).
- * O tipo é só a vitrine; o formato da chave (format) continua decidindo como se joga.
+ * O tipo é a vitrine; o formato da chave (format) decide como se joga.
+ *
+ * Cada jogo tem os SEUS tipos (dono, 2026-12-01): jogos parecidos repetem os mesmos,
+ * mas "Por quedas" só existe em battle royale (não dá para fazer por quedas no VALORANT).
  */
-const TYPES=Object.freeze([
-  {id:"eliminatoria",name:"Eliminatória",text:"Mata-mata até sobrar um squad",lead:"Monte seu time, combine o prêmio, paguem juntos e entrem na chave",color:"#a78bfa",format:"mata-mata"},
-  {id:"quedas",name:"Por quedas",text:"Todos na mesma sala, pontos por queda",lead:"Os squads jogam juntos as quedas e somam pontos por colocação e abates",color:"#22d3ee",format:"quedas"},
-  {id:"relampago",name:"Relâmpago",text:"Abre e fecha no mesmo dia",lead:"Inscrição rápida, jogo no mesmo dia",color:"#fb923c",format:"quedas"},
-  {id:"liga",name:"Liga",text:"Várias semanas, pontos corridos",lead:"Um jogo por semana, quem somar mais pontos leva",color:"#38bdf8",format:"quedas"},
-  {id:"contra-squad",name:"Contra Squad",text:"4x4 em salas personalizadas",lead:"Squad contra squad, quem perde sai",color:"#fb7185",format:"mata-mata"},
-  {id:"treino",name:"Treino grátis",text:"Sem custo, para pegar ritmo",lead:"Treinos sem custo para o squad pegar ritmo",color:"#34d399",format:"quedas"},
-  {id:"convite",name:"Convite",text:"Só com código ou para o topo",lead:"Campeonatos fechados: entra quem tem o código ou foi convidado",color:"#facc15",format:"mata-mata"}
-]);
-const findType=id=>TYPES.find(t=>t.id===id)||null;
-/** Tipo de um campeonato: o salvo no banco; sem ele, deduzido do formato. */
-const typeOf=t=>findType(t&&t.category)||(t&&t.format==="mata-mata"?TYPES[0]:TYPES[1]);
-module.exports={TYPES,findType,typeOf};
+const BASE=Object.freeze({
+  eliminatoria:{name:"Eliminatória",color:"#a78bfa",format:"mata-mata"},
+  quedas:{name:"Por quedas",color:"#22d3ee",format:"quedas"},
+  relampago:{name:"Relâmpago",color:"#fb923c",format:null},
+  liga:{name:"Liga",color:"#38bdf8",format:null},
+  "contra-squad":{name:"Contra Squad",color:"#fb7185",format:"mata-mata"},
+  duelo:{name:"Duelo 1x1",color:"#f472b6",format:"mata-mata"},
+  treino:{name:"Treino grátis",color:"#34d399",format:null},
+  convite:{name:"Convite",color:"#facc15",format:null}
+});
+
+// Textos por estilo de jogo. "br" = battle royale (squads na mesma ilha); "fps" = 5x5 tático.
+const GENRES=Object.freeze({
+  br:[
+    ["eliminatoria","Mata-mata até sobrar um squad","Monte seu time, combine o prêmio, paguem juntos e entrem na chave"],
+    ["quedas","Todos na mesma sala, pontos por queda","Os squads jogam juntos as quedas e somam pontos por colocação e abates"],
+    ["relampago","Abre e fecha no mesmo dia","Inscrição rápida, jogo no mesmo dia"],
+    ["liga","Várias semanas, pontos corridos","Um jogo por semana, quem somar mais pontos leva"],
+    ["contra-squad","Squad contra squad em sala personalizada","Squad contra squad, quem perde sai"],
+    ["treino","Sem custo, para pegar ritmo","Treinos sem custo para o squad pegar ritmo"],
+    ["convite","Só com código ou para o topo","Campeonatos fechados: entra quem tem o código ou foi convidado"]
+  ],
+  fps:[
+    ["eliminatoria","Mata-mata 5x5 até sobrar um time","Monte seu time de cinco, combine o prêmio e entrem na chave"],
+    ["relampago","Chave em MD1 no mesmo dia","Inscrição rápida, todos os confrontos no mesmo dia"],
+    ["liga","Várias semanas, todos contra todos","Um confronto por semana, vitória vale ponto e quem somar mais leva"],
+    ["duelo","1x1, só a mira decide","Duelos individuais em chave, quem perde sai"],
+    ["treino","Scrims sem custo para pegar ritmo","Treinos 5x5 sem custo para o time entrosar"],
+    ["convite","Só com código ou para o topo","Campeonatos fechados: entra quem tem o código ou foi convidado"]
+  ]
+});
+const GAME_GENRE=Object.freeze({valorant:"fps"});
+const genreOf=gameId=>GAME_GENRE[gameId]||"br";
+
+const build=genre=>Object.freeze(GENRES[genre].map(([id,text,lead])=>Object.freeze({id,...BASE[id],text,lead})));
+const BY_GENRE=Object.freeze({br:build("br"),fps:build("fps")});
+
+/** Tipos do jogo, na ordem do menu lateral. */
+const typesFor=gameId=>BY_GENRE[genreOf(gameId)];
+/** Todos os tipos (lista do battle royale + os que só existem em outros estilos). */
+const TYPES=Object.freeze([...BY_GENRE.br,...BY_GENRE.fps.filter(t=>!BY_GENRE.br.some(b=>b.id===t.id))]);
+const findType=(id,gameId)=>(gameId?typesFor(gameId):TYPES).find(t=>t.id===id)||null;
+/** Tipo de um campeonato no jogo dele: o salvo no banco; se não serve para o jogo, deduzido do formato. */
+function typeOf(t){
+  const list=typesFor(t&&t.game_id);
+  return list.find(x=>x.id===(t&&t.category))
+    ||(t&&t.format==="mata-mata"?list[0]:list.find(x=>x.format==="quedas"||x.id==="liga"))
+    ||list[0];
+}
+/** Erro em texto se o tipo/formato não servem para o jogo; null se está tudo certo. */
+function checkFor(gameId,category,format){
+  const game=require("./games").findGame(gameId);
+  const name=game?game.name:"este jogo";
+  if(category&&!findType(category,gameId)){
+    const t=findType(category);
+    return `${t?t.name:"Esse tipo"} não existe em ${name}. Tipos de ${name}: ${typesFor(gameId).map(x=>x.name).join(", ")}.`;
+  }
+  const type=category?findType(category,gameId):null;
+  if(type&&type.format&&format&&type.format!==format)
+    return `${type.name} usa a chave ${type.format==="mata-mata"?"Mata-mata":"Por quedas"}.`;
+  if(genreOf(gameId)==="fps"&&format==="quedas"&&category!=="liga"&&category!=="treino")
+    return `${name} não tem quedas: use a chave Mata-mata (ou o tipo Liga, que soma pontos por confronto).`;
+  return null;
+}
+module.exports={TYPES,typesFor,findType,typeOf,checkFor,genreOf};

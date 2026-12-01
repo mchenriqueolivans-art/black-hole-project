@@ -2,6 +2,18 @@
 (function(){
   "use strict";
   document.querySelectorAll(".bh-gt-bar i[data-pct]").forEach(function(i){i.style.width=Math.max(0,Math.min(100,Number(i.getAttribute("data-pct"))||0))+"%";});
+  // Contagem regressiva da próxima copa (o servidor manda o texto; aqui só mantém atualizado).
+  var clock=document.querySelector(".bh-gt-next [data-start]");
+  if(clock){
+    var start=Date.parse(clock.getAttribute("data-start"));
+    var pad=function(n){return(n<10?"0":"")+n;};
+    var tick=function(){
+      var ms=start-Date.now();if(!(ms>0)){clock.textContent="agora";return;}
+      var m=Math.floor(ms/60000),d=Math.floor(m/1440),hh=Math.floor(m%1440/60),mm=m%60;
+      clock.textContent=(d?d+"d ":"")+pad(hh)+"h "+pad(mm)+"m";
+    };
+    setInterval(tick,30000);
+  }
   var form=document.querySelector("[data-gt-code]");
   var csrfMeta=document.querySelector('meta[name="bh-csrf"]');
   if(!form||!csrfMeta)return;

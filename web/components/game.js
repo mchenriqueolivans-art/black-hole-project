@@ -22,7 +22,7 @@ const community=require("../../src/community");
 const requestContext=require("../../src/request-context");
 const {guildDialogs}=require("./guilds");
 const {html:h,fmtDay,fmtDayTime}=require("../../src/security");
-const {TYPES,findType,typeOf}=require("../../src/tournament-types");
+const {typesFor,findType,typeOf}=require("../../src/tournament-types");
 const {assetUrl}=require("../../src/static-assets");
 
 // cut:true = imagem recortada, sem fundo (não recebe a máscara que funde no preto).
@@ -189,47 +189,93 @@ function guildCard(g,rank=0){
 
 // ---- Layout aprovado no quadro (dono, 2026-12-01): faixa do jogo + tipos de campeonato na
 // lateral + cartões do tipo escolhido + caixa "Recebeu um convite?". Liga na sala do time.
-function cupHero(game,guildActions){
-  const art=assetUrl(`images/jogo-${game.id}.webp`);
-  return `<section class="bh-gt-hero"><img class="bh-gt-hero-art" src="${h(art)}" alt="" aria-hidden="true" fetchpriority="high">
+/** Quanto falta para começar, em texto curto ("2d 04h 12m"); vazio se já começou. */
+function countdown(iso){
+  const ms=Date.parse(iso)-Date.now();
+  if(!Number.isFinite(ms)||ms<=0)return "";
+  const m=Math.floor(ms/60000),d=Math.floor(m/1440),hh=Math.floor(m%1440/60),mm=m%60;
+  const p=n=>String(n).padStart(2,"0");
+  return d?`${d}d ${p(hh)}h ${p(mm)}m`:`${p(hh)}h ${p(mm)}m`;
+}
+/** Próxima copa do jogo: a aberta que começa primeiro (sem aberta, nenhuma). */
+function nextCup(tournaments){
+  const open=tournaments.filter(t=>t.status==="open");
+  const future=open.filter(t=>Date.parse(t.starts_at)>Date.now());
+  const pick=list=>list.slice().sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
+  return pick(future)||pick(open);
+}
+function cupSlots(t){
+  const counts=store.counts(t.id);
+  const taken=Number(counts.confirmed||0)+Number(counts.pending||0);
+  const capacity=Math.max(1,Number(t.capacity)||1);
+  return {taken,capacity,full:taken>=capacity,pct:Math.min(100,Math.round(taken*100/capacity))};
+}
+function cupFee(t){return Number(t.fee_cents)>0?money(t.fee_cents).replace(",00","")+" por time":"Grátis";}
+function cupAction(t,{session,loginHref,full}){
+  const room=myRoom(t);
+  if(t.status!=="open")return `<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}">Ver campeonato</a>`;
+  if(!session)return `<a class="bh-btn bh-gt-cta" href="${h(loginHref)}">Entrar para inscrever</a>`;
+  if(room)return `<a class="bh-btn bh-gt-cta" href="/sala/${Number(room.id)}">Abrir minha sala</a>`;
+  if(full)return `<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}">Vagas esgotadas</a>`;
+  return `<a class="bh-btn bh-gt-cta" href="/sala/nova/${Number(t.id)}">Inscrever meu time</a>`;
+}
+/** Abertura da página do jogo (dono, 2026-12-01: "próxima copa em destaque" em todos os jogos):
+ *  fundo com as cores da arte do jogo, bem desfocadas; à direita, o cartão da próxima copa. */
+function cupHero(game,guildActions,tournaments,{session,loginHref}){
+  const art=h(assetUrl(`images/jogo-${game.id}.webp`));
+  const t=nextCup(tournaments);
+  let card;
+  if(t){
+    const sl=cupSlots(t),n=Math.max(1,Number(t.players_per_team)||1),left=countdown(t.starts_at);
+    card=`<article class="bh-gt-next" data-type="${h(typeOf(t).id)}">
+      <img class="bh-gt-next-art" src="${art}" alt="" loading="eager">
+      <div class="bh-gt-next-body"><p class="bh-gt-next-kicker">Próxima copa · ${h(typeOf(t).name)}</p>
+        <h2><a href="/torneio/${Number(t.id)}">${h(t.title)}</a></h2>
+        <p class="bh-gt-next-when">${left?`Começa em <b data-start="${h(t.starts_at)}">${left}</b>`:`<b>${h(fmtDayTime(t.starts_at))}</b>`}</p>
+        <p class="bh-gt-next-info">${n>1?`Time de ${n}`:"Solo"} · ${h(cupFee(t))} · ${sl.full?"vagas esgotadas":`${sl.taken} de ${sl.capacity} vagas`}</p>
+        <span class="bh-gt-bar"><i data-pct="${sl.pct}"></i></span>
+        ${cupAction(t,{session,loginHref,full:sl.full})}</div></article>`;
+  }else{
+    card=`<article class="bh-gt-next is-empty">
+      <img class="bh-gt-next-art" src="${art}" alt="" loading="eager">
+      <div class="bh-gt-next-body"><p class="bh-gt-next-kicker">Próxima copa</p>
+        <h2>Nenhuma copa aberta agora</h2>
+        <p class="bh-gt-next-info">Assim que a organização abrir a próxima copa de ${h(game.name)}, ela aparece aqui com a contagem regressiva.</p>
+        <a class="bh-btn bh-gt-cta" data-variant="ghost" href="#guildas">Ver guildas do jogo</a></div></article>`;
+  }
+  return `<section class="bh-gt-hero"><img class="bh-gt-hero-bg" src="${art}" alt="" aria-hidden="true" fetchpriority="high">
     <div class="bh-wrap bh-gt-hero-in"><div class="bh-gt-hero-copy">
       <nav class="bh-gt-crumb" aria-label="Você está em"><a href="/jogos">Jogos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
-      <h1>${h(game.name)}</h1></div>
-      ${guildActions?`<div class="bh-gt-hero-actions">${guildActions}</div>`:""}
+      <p class="bh-gt-hero-kicker">${h(game.type)}</p>
+      <h1>${h(game.name)}</h1>
+      ${guildActions?`<div class="bh-gt-hero-actions">${guildActions}</div>`:""}</div>
+      ${card}
     </div></section>`;
 }
 function cupCard(t,{session,hot,loginHref}){
   const type=typeOf(t);
-  const counts=store.counts(t.id);
-  const taken=Number(counts.confirmed||0)+Number(counts.pending||0);
-  const capacity=Math.max(1,Number(t.capacity)||1);
+  const {taken,capacity,full,pct}=cupSlots(t);
   const n=Math.max(1,Number(t.players_per_team)||1);
-  const fee=Number(t.fee_cents)>0?money(t.fee_cents).replace(",00","")+" por time":"Grátis";
-  const full=taken>=capacity;
-  const room=myRoom(t);
-  let action;
-  if(t.status!=="open")action=`<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}">Ver campeonato</a>`;
-  else if(!session)action=`<a class="bh-btn bh-gt-cta" href="${h(loginHref)}">Entrar para inscrever</a>`;
-  else if(room)action=`<a class="bh-btn bh-gt-cta" href="/sala/${Number(room.id)}">Abrir minha sala</a>`;
-  else if(full)action=`<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}">Vagas esgotadas</a>`;
-  else action=`<a class="bh-btn bh-gt-cta" href="/sala/nova/${Number(t.id)}">Inscrever meu time</a>`;
+  const fee=cupFee(t);
+  const action=cupAction(t,{session,loginHref,full});
   return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
     <div class="bh-gt-card-art"><img src="${h(assetUrl(`images/jogo-${t.game_id}.webp`))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span></div>
     <div class="bh-gt-card-body">
       <h3><a href="/torneio/${Number(t.id)}">${h(t.title)}</a></h3>
       <p class="bh-gt-when">${h(fmtDayTime(t.starts_at))}</p>
-      <p class="bh-gt-info">${n>1?`Squad ${n} + 1 reserva`:"Solo"} · ${h(fee)}${t.prize_first&&t.prize_first!=="A definir"?` · 1º ${h(t.prize_first)}`:""}</p>
+      <p class="bh-gt-info">${n>1?`Time de ${n} + 1 reserva`:"Solo"} · ${h(fee)}${t.prize_first&&t.prize_first!=="A definir"?` · 1º ${h(t.prize_first)}`:""}</p>
       <p class="bh-gt-slots${full?" is-full":""}">${full?"Vagas esgotadas":`${taken} de ${capacity} vagas`}</p>
-      <span class="bh-gt-bar"><i data-pct="${Math.min(100,Math.round(taken*100/capacity))}"></i></span>
+      <span class="bh-gt-bar"><i data-pct="${pct}"></i></span>
       ${action}
     </div></article></li>`;
 }
 function cupsArea(game,tournaments,{session,requestedType,loginHref}){
+  const TYPES=typesFor(game.id);
   const byType=new Map(TYPES.map(x=>[x.id,[]]));
   for(const t of tournaments)byType.get(typeOf(t).id).push(t);
   const byDate=(a,b)=>(a.status==="open"?0:1)-(b.status==="open"?0:1)||String(a.starts_at).localeCompare(String(b.starts_at));
   for(const list of byType.values())list.sort(byDate);
-  const asked=findType(requestedType);
+  const asked=findType(requestedType,game.id);
   const firstOpen=TYPES.find(x=>byType.get(x.id).some(t=>t.status==="open"));
   const firstAny=TYPES.find(x=>byType.get(x.id).length);
   const sel=asked||firstOpen||firstAny||TYPES[0];
@@ -294,7 +340,7 @@ function gameArea(gameId,{preview=false,guildSearch="",type=""}={}){
 
   // Jogos com campeonato usam o layout novo (tipos na lateral); mercado e jogo externo seguem como antes.
   const cups=!market&&!EXTERNAL_GAME[game.id];
-  const top=cups?cupHero(game,guildActions)+cupsArea(game,tournaments,{session,requestedType:type,loginHref}):hero(game,{market,guildActions})+destaque;
+  const top=cups?cupHero(game,guildActions,tournaments,{session,loginHref})+cupsArea(game,tournaments,{session,requestedType:type,loginHref}):hero(game,{market,guildActions})+destaque;
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da área de jogo — ainda não publicada</div>':""}
     <div class="bh-ga" data-game="${h(game.id)}">${top}${guildas}</div>`;
   return c.page({title:game.name,description:`${game.name} na BLACK HOLE: campeonato e guildas.`,

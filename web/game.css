@@ -515,14 +515,32 @@
 
 /* ---- Layout aprovado (2026-12-01): faixa do jogo, tipos de campeonato e cartões ----
    Usado em todos os jogos com campeonato (o mercado do GTA e o jogo externo seguem o de cima). */
-.bh-gt-hero{position:relative;overflow:hidden;border-bottom:1px solid var(--ga-line)}
-.bh-gt-hero-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;opacity:.5}
-.bh-gt-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000 22%,rgba(0,0,0,.25) 75%),linear-gradient(0deg,#000 2%,transparent 60%)}
-.bh-gt-hero-in{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding-bottom:44px;padding-top:120px}
+.bh-gt-hero{position:relative;overflow:hidden;border-bottom:1px solid var(--ga-line);background:#05030a;isolation:isolate}
+/* Fundo: a própria arte do jogo, desfocada, só para dar as cores (dono, 2026-12-01). */
+.bh-gt-hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;filter:blur(42px) saturate(1.45);transform:scale(1.3);opacity:.6;z-index:-2}
+.bh-gt-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#05030a 22%,rgba(5,3,10,.55) 60%,rgba(5,3,10,.2)),linear-gradient(0deg,#000 0%,transparent 35%)}
+.bh-gt-hero-in{display:flex;justify-content:space-between;align-items:center;gap:40px;padding-top:56px;padding-bottom:56px}
+.bh-gt-hero-copy{display:flex;flex-direction:column;gap:14px;min-width:0}
+.bh-gt-hero-kicker{margin:6px 0 0;font-size:.76rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#a78bfa}
+.bh-gt-hero-actions{margin-top:10px}
+.bh-gt-next{--c:#a78bfa;flex:none;width:min(470px,100%);display:grid;grid-template-columns:160px minmax(0,1fr);border-radius:22px;overflow:hidden;background:rgba(12,9,22,.74);border:1px solid rgba(196,181,253,.3);box-shadow:0 24px 70px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
+.bh-gt-next-art{width:100%;height:100%;min-height:250px;object-fit:cover;object-position:50% 8%}
+.bh-gt-next-body{padding:20px;display:flex;flex-direction:column;gap:9px}
+.bh-gt-next p{margin:0}
+.bh-gt-next-kicker{font-size:.72rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#facc15}
+.bh-gt-next h2{margin:0;font-size:1.3rem;line-height:1.15;font-weight:800;font-stretch:100%;text-transform:none}
+.bh-gt-next h2 a{color:#fff;text-decoration:none}
+.bh-gt-next h2 a:hover{text-decoration:underline}
+.bh-gt-next-when{color:#d8ccff;font-size:.95rem}
+.bh-gt-next-when b{color:#fff;font-variant-numeric:tabular-nums}
+.bh-gt-next-info{color:var(--ga-mute);font-size:.86rem}
+.bh-ga .bh-gt-next .bh-gt-cta{margin-top:4px;min-height:44px;--btn-bg:#7c3aed;--btn-fg:#fff;--btn-line:#7c3aed}
+.bh-ga .bh-gt-next .bh-gt-cta[data-variant="ghost"]{--btn-bg:transparent;--btn-line:var(--bh-line-strong)}
+.bh-gt-next.is-empty .bh-gt-next-art{filter:grayscale(.3) brightness(.8)}
 .bh-gt-crumb{color:var(--ga-mute);font-size:.95rem}
 .bh-gt-crumb a{color:inherit;text-decoration:none}
 .bh-gt-crumb a:hover{color:#fff}
-.bh-gt-hero h1{margin:8px 0 0;font-size:clamp(2.6rem,6vw,4.6rem);line-height:.95;font-weight:900;font-stretch:var(--bh-display-stretch);text-transform:uppercase}
+.bh-gt-hero h1{margin:0;font-size:clamp(2.8rem,7vw,5.4rem);line-height:.95;font-weight:900;font-stretch:var(--bh-display-stretch);text-transform:uppercase}
 .bh-gt-hero-actions{display:flex;gap:12px;flex-wrap:wrap}
 .bh-gt-hero-actions .bh-btn{min-height:3.25rem;padding-inline:1.6rem}
 .bh-ga .bh-gt-hero-actions .bh-btn:last-child{--btn-bg:#facc15;--btn-fg:#1a1300;--btn-line:#facc15}
@@ -541,7 +559,7 @@
 .bh-gt-type small{color:var(--ga-mute);font-size:.86rem}
 .bh-gt-type em{font-style:normal;font-size:.8rem;font-weight:900;min-width:26px;height:26px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
 [data-type="eliminatoria"]{--c:#a78bfa}[data-type="quedas"]{--c:#22d3ee}[data-type="relampago"]{--c:#fb923c}[data-type="liga"]{--c:#38bdf8}
-[data-type="contra-squad"]{--c:#fb7185}[data-type="treino"]{--c:#34d399}[data-type="convite"]{--c:#facc15}
+[data-type="contra-squad"]{--c:#fb7185}[data-type="duelo"]{--c:#f472b6}[data-type="treino"]{--c:#34d399}[data-type="convite"]{--c:#facc15}
 .bh-gt-code{margin-top:22px;padding:20px;border-radius:18px;border:1px solid rgba(250,204,21,.4);background:linear-gradient(160deg,rgba(250,204,21,.1),rgba(10,8,18,.9));display:flex;flex-direction:column;gap:8px}
 .bh-gt-code strong{font-size:1.05rem}
 .bh-gt-code>span{color:var(--ga-mute);font-size:.88rem}
@@ -580,7 +598,9 @@
 .bh-gt-empty p{margin:0}
 @media (max-width:899px){
   .bh-gt-grid{grid-template-columns:1fr;gap:24px}
-  .bh-gt-hero-in{flex-direction:column;align-items:flex-start;padding-top:90px}
+  .bh-gt-hero-in{flex-direction:column;align-items:stretch;padding-top:40px;padding-bottom:36px;gap:28px}
+  .bh-gt-next{width:100%;grid-template-columns:120px minmax(0,1fr)}
+  .bh-gt-next-art{min-height:210px}
   .bh-gt-types{flex-direction:row;overflow-x:auto;gap:8px;padding-bottom:6px}
   .bh-gt-type{flex:none;padding:10px 14px}
   .bh-gt-type small{display:none}
