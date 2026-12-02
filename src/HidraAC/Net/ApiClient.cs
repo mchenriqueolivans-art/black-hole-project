@@ -61,10 +61,11 @@ public sealed class ApiClient : IDisposable
         => SendAsync<T>(new HttpRequestMessage(HttpMethod.Get, path), true, ct);
 
     public Task<ApiResult<T>> PostBytesAsync<T>(string path, byte[] body, string contentType,
-        IEnumerable<KeyValuePair<string, string>> headers, CancellationToken ct)
+        IEnumerable<KeyValuePair<string, string>> headers, CancellationToken ct, string? contentEncoding = null)
     {
         var content = new ByteArrayContent(body);
         content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        if (contentEncoding is not null) content.Headers.ContentEncoding.Add(contentEncoding);
         var req = new HttpRequestMessage(HttpMethod.Post, path) { Content = content };
         foreach (var (k, v) in headers) req.Headers.TryAddWithoutValidation(k, v);
         return SendAsync<T>(req, true, ct);

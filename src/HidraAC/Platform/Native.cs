@@ -151,6 +151,40 @@ internal static class Native
     internal static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle device, uint ioControlCode, IntPtr inBuffer,
         int inBufferSize, byte[] outBuffer, int outBufferSize, out int bytesReturned, IntPtr overlapped);
 
+    // ---------- relatorio de telagem: USN, caminho por id, Prefetch comprimido ----------
+    internal const uint FSCTL_READ_USN_JOURNAL = 0x000900BB;
+    internal const uint FILE_READ_ATTRIBUTES = 0x80;
+    internal const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
+    internal const int ERROR_HANDLE_EOF = 38;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle device, uint ioControlCode, byte[] inBuffer,
+        int inBufferSize, byte[] outBuffer, int outBufferSize, out int bytesReturned, IntPtr overlapped);
+
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
+    internal struct FILE_ID_DESCRIPTOR
+    {
+        [FieldOffset(0)] public uint dwSize;
+        [FieldOffset(4)] public int Type; // 0 = FileIdType (64 bits)
+        [FieldOffset(8)] public long FileId;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern Microsoft.Win32.SafeHandles.SafeFileHandle OpenFileById(Microsoft.Win32.SafeHandles.SafeFileHandle volumeHint,
+        ref FILE_ID_DESCRIPTOR fileId, uint desiredAccess, uint shareMode, IntPtr securityAttributes, uint flags);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern uint GetFinalPathNameByHandleW(Microsoft.Win32.SafeHandles.SafeFileHandle file, StringBuilder path, uint size, uint flags);
+
+    internal const ushort COMPRESSION_FORMAT_XPRESS_HUFF = 4;
+
+    [DllImport("ntdll.dll")]
+    internal static extern uint RtlGetCompressionWorkSpaceSize(ushort format, out uint bufferWorkSpaceSize, out uint fragmentWorkSpaceSize);
+
+    [DllImport("ntdll.dll")]
+    internal static extern uint RtlDecompressBufferEx(ushort format, byte[] uncompressed, int uncompressedSize, byte[] compressed,
+        int compressedSize, out int finalUncompressedSize, byte[] workSpace);
+
     // ---------- hooks de entrada (no proprio Hidra) ----------
     internal const int WH_KEYBOARD_LL = 13;
     internal const int WH_MOUSE_LL = 14;

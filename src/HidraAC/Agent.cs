@@ -46,6 +46,9 @@ public sealed class Agent : IDisposable
     private readonly PrintScheduler _printScheduler = new();
     private readonly ScanScheduler _scanScheduler = new();
     private volatile bool _gameOpen;
+    private volatile string? _gameId;
+    private DateTime? _lastReportUtc;
+    private int _reportBusy;
     private readonly ServiceWatch _serviceWatch = new();
     private volatile bool _autoFixFailed;
     private readonly bool _manageAutostart;
@@ -192,6 +195,13 @@ public sealed class Agent : IDisposable
             _phase = AgentPhase.Running;
         }
         var ct = _cts.Token;
+        _ = Task.Run(async () =>
+        {
+            // relatorio de abertura depois que a politica (janela, pastas de log) chegou
+            try { await Task.Delay(TimeSpan.FromSeconds(20), ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+            RequestReport(ReportReasons.Start);
+        });
         try { _input.Start(); }
         catch (Exception ex) { Log.Warn("monitor de entrada falhou; seguindo sem ele", ex); }
         if (_device?.StartWithWindows == true) _ = Task.Run(() => ApplyAutostart(true)); // exe mudou de lugar? atualiza
@@ -416,6 +426,10 @@ public sealed class Agent : IDisposable
                 Log.Info("comando: print");
                 _ = Task.Run(() => CaptureAndUploadAsync(PrintReasons.Requested, ct));
                 break;
+            case "report":
+                Log.Info("comando: report");
+                RequestReport(ReportReasons.Requested);
+                break;
             case "rescan":
                 Log.Info("comando: rescan");
                 TriggerScan();
@@ -530,7 +544,10 @@ public sealed class Agent : IDisposable
                 var policy = CurrentPolicy;
                 var (state, pid) = GameDetector.CurrentWithPid(policy);
                 _input.GamePid = pid;
+                var opened = state.Running && !_gameOpen;
                 _gameOpen = state.Running;
+                _gameId = state.Id;
+                if (opened) RequestReport(ReportReasons.Game);
                 var name = state.Id is null ? null : policy.Games.FirstOrDefault(g => g.Id == state.Id)?.Name ?? state.Id;
                 bool changed;
                 lock (_lock)
@@ -660,6 +677,41 @@ public sealed class Agent : IDisposable
             Log.Error("religamento automatico falhou", ex);
         }
         return findings;
+    }
+
+    // ------------------------------------------------------------------ relatorio de telagem (v1.2)
+
+    /// <summary>Gera e envia o relatorio (inicio/jogo/pedido). No maximo 1 a cada 2 min, exceto pedido da staff.</summary>
+    public void RequestReport(string reason)
+    {
+        if (_device is null || _phase != AgentPhase.Running) return;
+        lock (_lock)
+        {
+            if (!ReportRules.CanGenerate(reason, _lastReportUtc, DateTime.UtcNow)) return;
+        }
+        if (Interlocked.Exchange(ref _reportBusy, 1) == 1) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                lock (_lock) _lastReportUtc = DateTime.UtcNow;
+                var report = await ReportBuilder.BuildAsync(CurrentPolicy, BootId, reason, _gameId, IsAdmin).ConfigureAwait(false);
+                var body = ReportBuilder.Gzip(report);
+                var r = await _api.PostBytesAsync<PrintResponse>("api/ac/relatorio", body, "application/json",
+                    Array.Empty<KeyValuePair<string, string>>(), CancellationToken.None, contentEncoding: "gzip").ConfigureAwait(false);
+                NoteResult(r);
+                if (HandleFatal(r)) return;
+                Log.Info($"relatorio {reason}: {body.Length / 1024} KB gzip -> status {r.Status}");
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("relatorio falhou", ex);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _reportBusy, 0);
+            }
+        });
     }
 
     // ------------------------------------------------------------------ banimento

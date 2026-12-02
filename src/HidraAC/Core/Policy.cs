@@ -50,6 +50,10 @@ public sealed class Policy
     public int? ScanSecondsInGame { get; set; }
     /// <summary>Religar sozinho os servicos obrigatorios parados/desativados (precisa de admin). Ausente = false.</summary>
     public bool AutoFixServices { get; set; }
+    /// <summary>Janela (horas) do relatorio de telagem para USN/BAM/PCA (v1.2). Padrao 48.</summary>
+    public int ReportWindowHours { get; set; } = 48;
+    /// <summary>Pastas de log de jogos para o relatorio (ex.: FiveM), com variaveis de ambiente.</summary>
+    public List<GameLogDir> GameLogDirs { get; set; } = new();
     public List<RequiredService> RequiredServices { get; set; } = new();
     /// <summary>v1.1: servicos do sistema vigiados alem dos obrigatorios (fora da tela e do botao Ativar).</summary>
     public List<RequiredService> WatchServices { get; set; } = new();
@@ -70,6 +74,8 @@ public sealed class Policy
         PrefetchMinFiles = Math.Max(0, PrefetchMinFiles);
         if (PrintMinutesInGame is not null)
             PrintMinutesInGame = PrintMinutesInGame <= 0 ? null : Math.Clamp(PrintMinutesInGame.Value, 0.25, 240);
+        ReportWindowHours = Math.Clamp(ReportWindowHours <= 0 ? 48 : ReportWindowHours, 1, 24 * 30);
+        GameLogDirs = (GameLogDirs ?? new()).Where(d => d is not null && !string.IsNullOrWhiteSpace(d.Dir)).ToList();
         if (ScanSecondsInGame is not null)
             ScanSecondsInGame = ScanSecondsInGame <= 0 ? null : Math.Clamp(ScanSecondsInGame.Value, 10, 3600);
 
@@ -148,6 +154,8 @@ public sealed class Policy
         {"name":"Schedule","label":"Agendador de Tarefas","severity":"medium"},
         {"name":"DcomLaunch","label":"DcomLaunch","severity":"high"},
         {"name":"CDPUserSvc_*","label":"CDPUserSvc","severity":"medium"}],
+      "report_window_hours":48,
+      "game_log_dirs":[{"game":"fivem","dir":"%LOCALAPPDATA%\\FiveM\\FiveM Application Data\\logs"}],
       "module_allowlist":["gameoverlayrenderer","discordhook","graphics-hook","rtsshooks","amdihk","nvspcap","nvinject"],
       "games":[{"id":"superhero","name":"Super Hero","exe":["SuperHero.exe"]}],
       "suspicious_dirs":["\\AppData\\Local\\Temp\\","\\Downloads\\","\\Desktop\\"],

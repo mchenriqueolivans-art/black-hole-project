@@ -45,6 +45,17 @@ public static class SelfTest
             print = new { Error = ex.GetType().Name + ": " + ex.Message };
         }
 
+        object reportSummary;
+        try
+        {
+            var rep = ReportBuilder.Build(policy, "selftest", ReportReasons.Start, game.Id, isAdmin);
+            reportSummary = ReportBuilder.Summary(rep);
+        }
+        catch (Exception ex)
+        {
+            reportSummary = new { Error = ex.GetType().Name + ": " + ex.Message };
+        }
+
         var services = stats.TryGetValue("services", out var s) ? (List<ServiceState>)s : ServiceInspector.Inspect(policy.RequiredServices);
         stats.Remove("services");
 
@@ -64,6 +75,7 @@ public static class SelfTest
             Services = services.Select(x => new { x.Name, x.Exists, x.Running, x.Start, x.Ok }),
             Stats = stats,
             Print = print,
+            Report = reportSummary,
             Findings = result.Findings,
             CheckErrors = result.Errors,
             DurationMs = (long)sw.Elapsed.TotalMilliseconds,
