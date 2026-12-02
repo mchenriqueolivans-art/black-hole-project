@@ -83,7 +83,7 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.02-5",
+  version:"2026.12.02-6",
   // Teclas que o "teste de menu" aperta (as mais usadas para abrir menu de cheat).
   menu_probe_keys:["Insert","Home","End","Delete","F8","RightShift"],
   min_app_version:"1.0.0",
@@ -163,12 +163,46 @@ const POLICY=Object.freeze({
       sig("wallhack","Wallhack","high"),sig("spoofer","Spoofer de HWID","high"),sig("hwidspoof","Spoofer de HWID","high"),
       // Limpeza de rastros (vale para Prefetch/BAM: execução recente).
       sig("fsutil","fsutil (pode apagar o diário USN)","medium"),sig("wevtutil","wevtutil (pode apagar registros)","medium"),
-      sig("ccleaner","CCleaner (limpa rastros)","low"),sig("bleachbit","BleachBit (limpa rastros)","low")
+      sig("ccleaner","CCleaner (limpa rastros)","low"),sig("bleachbit","BleachBit (limpa rastros)","low"),
+      // 2026-12-02: cheats e ferramentas conhecidas por nome (pesquisa pública). Só nomes específicos:
+      // palavras soltas como "mod", "hack", "loader" ou "trainer" pegariam programa legítimo.
+      // Free Fire / painéis BR (muitos rodam no emulador, mas o painel ou instalador costuma ser .exe no PC).
+      sig("uriel","Painel Uriel Xiter (Free Fire)","medium"),sig("xiter","Programa com nome de xiter","high"),
+      sig("painelff","Painel de Free Fire","high"),sig("painel ff","Painel de Free Fire","high"),
+      sig("aimlock","Aimlock","high"),sig("aim lock","Aimlock","high"),sig("aimkill","Aimkill","high"),
+      sig("silentaim","Silent aim","high"),sig("silent aim","Silent aim","high"),
+      sig("norecoil","Macro de no-recoil","high"),sig("no recoil","Macro de no-recoil","high"),sig("antirecoil","Macro de anti-recoil","high"),
+      sig("modmenu","Mod menu","high"),sig("mod menu","Mod menu","high"),
+      // Editores de memória para emulador Android (Free Fire no BlueStacks/LDPlayer/MSI App Player).
+      sig("gameguardian","GameGuardian","high"),sig("game guardian","GameGuardian","high"),
+      sig("sbgamehacker","SB Game Hacker","high"),sig("gamecih","GameCIH","high"),sig("luckypatcher","Lucky Patcher","medium"),
+      sig("il2cppdumper","Il2CppDumper (extrai o código do jogo)","high"),
+      // Cheats pagos e mod menus de PC muito conhecidos.
+      sig("neverlose","Neverlose","high"),sig("aimware","Aimware","high"),sig("onetap","Onetap","high"),
+      sig("memesense","Memesense","high"),sig("nixware","Nixware","high"),sig("interium","Interium","high"),
+      sig("ezfrags","EzFrags","high"),sig("plaguecheat","PlagueCheat","high"),sig("iniuria","Iniuria","high"),
+      sig("kiddion","Kiddion's Modest Menu","high"),sig("2take1","2Take1","high"),sig("yimmenu","YimMenu","high"),
+      sig("cherax","Cherax","high"),sig("unknowncheats","Arquivo do fórum UnknownCheats","high"),
+      // Trainers e editores de memória.
+      sig("flingtrainer","FLiNG Trainer","medium"),sig("fling trainer","FLiNG Trainer","medium"),
+      sig("cheathappens","Cheat Happens (trainer)","medium"),sig("plitch","PLITCH (trainer)","medium"),
+      sig("xmodhub","XMOD (trainer)","medium"),sig("xmodgames","Xmodgames","medium"),sig("squalr","Squalr (editor de memória)","high"),
+      sig("ghinjector","Injector do GuidedHacking","high"),sig("guidedhacking","GuidedHacking","high"),
+      // Placa DMA: programas que leem a memória do jogo por outro PC.
+      sig("pcileech","PCILeech (DMA)","high"),sig("memprocfs","MemProcFS (DMA)","high"),
+      sig("frida-","Frida (instrumentação)","medium"),sig("scylla","Scylla (dumper)","medium")
     ],
     windows:[
       sig("cheat engine","Cheat Engine","high"),sig("extreme injector","Extreme Injector","high"),
       sig("x64dbg","x64dbg","medium"),sig("aimbot","Aimbot","high"),sig("wallhack","Wallhack","high"),
-      sig("triggerbot","Triggerbot","high"),sig("hwid spoofer","Spoofer de HWID","high"),sig("injector","Injector","medium")
+      sig("triggerbot","Triggerbot","high"),sig("hwid spoofer","Spoofer de HWID","high"),sig("injector","Injector","medium"),
+      sig("uriel","Painel Uriel Xiter (Free Fire)","medium"),sig("xiter","Janela com nome de xiter","high"),
+      sig("painel ff","Painel de Free Fire","high"),sig("mod menu","Mod menu","high"),sig("aimlock","Aimlock","high"),
+      sig("silent aim","Silent aim","high"),sig("no recoil","Macro de no-recoil","high"),
+      sig("gameguardian","GameGuardian","high"),sig("game guardian","GameGuardian","high"),
+      sig("neverlose","Neverlose","high"),sig("aimware","Aimware","high"),sig("kiddion","Kiddion's Modest Menu","high"),
+      sig("unknowncheats","Fórum UnknownCheats aberto","medium"),sig("fling trainer","FLiNG Trainer","medium"),
+      sig("pcileech","PCILeech (DMA)","high"),sig("memprocfs","MemProcFS (DMA)","high")
     ],
     // Drivers: LOLDrivers (Apache-2.0) + pesquisa 4.1. Legítimos comuns ficam em "low".
     drivers:[
