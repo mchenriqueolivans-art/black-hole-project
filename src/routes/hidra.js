@@ -19,7 +19,7 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("..
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
 const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/analise"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/analise","/admin/hidra/servidor"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -240,6 +240,12 @@ async function handleAdmin(req,res,u,session){
       const who=String(form.get("discord_id")||"");
       if(String(form.get("acao")||"")==="encerrar")hidra.stopReview(session.userId,who);
       else hidra.startReview(session.userId,who);
+    }
+    else if(p==="/admin/hidra/servidor"){
+      // Aba Discord: marca/desmarca um servidor como de cheat (vale para todos os jogadores).
+      const D=require("../hidra-discord");
+      if(String(form.get("acao")||"")==="desmarcar")D.unmarkGuild(String(form.get("guild_id")||""),session.userId);
+      else D.markGuild(String(form.get("guild_id")||""),session.userId,{note:String(form.get("nota")||"")});
     }
     else if(p==="/admin/hidra/revogar"){
       const target=String(form.get("discord_id")||"");

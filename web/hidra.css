@@ -184,3 +184,16 @@ tr[data-st="banido"] td:first-child{box-shadow:inset 3px 0 0 #f43f5e}
 .bh-hd-probe-shots img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:#000}
 .bh-hd-probe-shots li[data-warn] img{border-color:rgba(244,63,94,.8);box-shadow:0 0 0 1px rgba(244,63,94,.5)}
 .bh-hd-probe-shots li[data-warn] b{color:#fb7185}
+
+/* Aba Discord da página do jogador (2026-12-02) */
+.bh-hd-dc-head{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.bh-hd-dc-head>img{border-radius:50%;border:2px solid rgba(167,139,250,.5);flex:0 0 auto}
+.bh-hd-dc-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 22px;margin:0;flex:1}
+.bh-hd-dc-facts dt{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a78bfa}
+.bh-hd-dc-facts dd{margin:2px 0 0;font-weight:700}
+.bh-hd-dc-guild{display:flex;align-items:center;gap:10px}
+.bh-hd-dc-guild img,.bh-hd-dc-noicon{width:32px;height:32px;border-radius:10px;flex:0 0 auto}
+.bh-hd-dc-noicon{display:grid;place-items:center;background:rgba(124,58,237,.25);font-weight:900}
+.bh-hd-dc-guild>span{display:flex;flex-direction:column}
+tr[data-sev="high"]>td{background:rgba(244,63,94,.08)}
+tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}

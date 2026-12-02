@@ -656,6 +656,31 @@ const MIGRATIONS=Object.freeze([
       ALTER TABLE hidra_devices ADD COLUMN review_by TEXT;
       ALTER TABLE hidra_devices ADD COLUMN game_seen_at INTEGER;
       ALTER TABLE hidra_devices ADD COLUMN watch_flagged_seen INTEGER;`)
+  },
+  {
+    version:30,
+    name:"hidra_servidores_discord",
+    // 2026-12-02 (dono): aba Discord na página do jogador no Hidra AC. O login já pede "identify guilds";
+    // agora a lista de servidores de cada conta fica guardada (trocada inteira a cada login) para a staff
+    // procurar servidores de cheat. hidra_bad_guilds = servidores marcados pela staff (valem para todos).
+    up:db=>db.exec(`CREATE TABLE discord_user_guilds (
+        discord_id TEXT NOT NULL,
+        guild_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        icon TEXT,
+        owner INTEGER NOT NULL DEFAULT 0,
+        seen_at INTEGER NOT NULL,
+        PRIMARY KEY(discord_id,guild_id)
+      );
+      CREATE INDEX discord_user_guilds_guild ON discord_user_guilds(guild_id);
+      CREATE TABLE hidra_bad_guilds (
+        guild_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        marked_by TEXT NOT NULL,
+        marked_at INTEGER NOT NULL
+      );
+      ALTER TABLE user_accounts ADD COLUMN guilds_synced_at INTEGER;`)
   }
 ]);
 

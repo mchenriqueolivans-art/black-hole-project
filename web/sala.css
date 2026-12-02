@@ -290,3 +290,54 @@
 .bh-ch-pos[data-pos="1"]{color:#facc15}.bh-ch-pos[data-pos="2"]{color:#cbd5e1}.bh-ch-pos[data-pos="3"]{color:#d97706}
 .bh-ch-total{font-weight:900;font-size:1.1rem;text-align:right!important}
 .bh-ch-muted{color:#6f6880}
+
+/* ---- Vidro (dono, 2026-12-02: "bonito e profissional de vidro") ----------------------------------------
+   Cards, caixas e botões da sala em vidro roxo: fundo translúcido com desfoque, borda clara fina,
+   brilho no topo e sombra funda. Letras com hierarquia mais clara (rótulo pequeno espaçado, nome forte). */
+.bh-sala-slot{
+  background:linear-gradient(165deg,color-mix(in srgb,var(--c) 22%,rgba(255,255,255,.06)),rgba(14,10,26,.55) 55%,rgba(8,6,16,.75));
+  border:1px solid rgba(255,255,255,.10);border-top-color:rgba(255,255,255,.22);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 18px 40px -18px rgba(0,0,0,.8);
+  border-radius:22px;padding:20px 16px 16px;gap:10px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.bh-sala-slot::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 60% at 50% -10%,rgba(255,255,255,.14),transparent 55%)}
+.bh-sala-slot:not(.is-empty):not(.is-waiting):hover{transform:translateY(-2px);border-color:rgba(196,181,253,.35)}
+.bh-sala-slot.is-me{border:1px solid color-mix(in srgb,var(--c) 70%,#fff 10%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent),0 20px 50px -16px color-mix(in srgb,var(--c) 70%,transparent)}
+.bh-sala-slot.is-empty{background:rgba(255,255,255,.02);border:1px dashed rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.bh-sala-slot.is-empty:hover{border-color:rgba(167,139,250,.45);background:rgba(124,58,237,.06)}
+.bh-sala-slot.is-waiting{background:rgba(251,191,36,.04);border:1px dashed rgba(251,191,36,.45)}
+.bh-sala-ring{width:72px;height:72px;border:1px dashed rgba(255,255,255,.22);background:rgba(255,255,255,.03);font-size:1.5rem;font-weight:300}
+.bh-sala-role{top:16px;left:16px;font-size:.64rem;font-weight:800;letter-spacing:.16em;opacity:.7}
+.bh-sala-you{top:13px;right:13px;font-size:.62rem;letter-spacing:.08em;padding:4px 10px;background:rgba(255,255,255,.92);box-shadow:0 4px 14px -4px rgba(255,255,255,.5)}
+.bh-sala-face{width:96px;height:96px;margin:6px 0 4px;
+  box-shadow:0 0 0 4px rgba(255,255,255,.06),0 0 0 9px color-mix(in srgb,var(--c) 18%,transparent),0 14px 40px -6px color-mix(in srgb,var(--c) 80%,transparent)}
+.bh-sala-slot-name{font-size:1.12rem;font-weight:800;letter-spacing:-.01em}
+.bh-sala-slot .bh-sala-slot-name+.bh-sala-tags{margin-top:-2px}
+.bh-sala-pill{padding:5px 11px;font-size:.64rem;letter-spacing:.1em;border:1px solid transparent;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.bh-sala-pill[data-kind="ok"]{background:rgba(52,211,153,.10);border-color:rgba(52,211,153,.28)}
+.bh-sala-pill[data-kind="wait"]{background:rgba(251,191,36,.10);border-color:rgba(251,191,36,.3)}
+.bh-sala-hidra-btn{background:linear-gradient(160deg,rgba(167,139,250,.22),rgba(124,58,237,.12) 45%,rgba(16,8,32,.55));
+  border:1px solid rgba(196,181,253,.35);border-top-color:rgba(255,255,255,.35);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 28px -12px rgba(124,58,237,.9)}
+.bh-sala-hidra-btn[data-state=ok]{background:linear-gradient(160deg,rgba(74,222,128,.22),rgba(8,24,14,.55))}
+.bh-sala-hidra-txt b{font-size:1rem}
+.bh-sala-hidra-hint{font-size:.68rem}
+.bh-sala-box{background:linear-gradient(170deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.09);border-top-color:rgba(255,255,255,.18);border-radius:20px;padding:20px;
+  -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 36px -20px rgba(0,0,0,.9)}
+.bh-sala-kicker{font-size:.66rem;letter-spacing:.2em;color:#b9a5fb}
+.bh-sala-big{font-size:1.2rem;font-weight:800;letter-spacing:-.01em}
+.bh-sala-box p{font-size:.86rem;line-height:1.5;color:rgba(221,214,254,.62)}
+.bh-sala-feed{font-size:.86rem}
+.bh-sala-go{border-radius:16px;font-weight:800;letter-spacing:.02em;
+  --btn-bg:linear-gradient(160deg,#8b5cf6,#6d28d9);
+  background:linear-gradient(160deg,rgba(139,92,246,.95),rgba(109,40,217,.9));border:1px solid rgba(255,255,255,.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 14px 34px -12px rgba(124,58,237,.9)}
+.bh-sala-go:hover{filter:brightness(1.08)}
+.bh-sala-go:disabled{background:rgba(124,58,237,.18);border-color:rgba(167,139,250,.2);box-shadow:none;color:rgba(237,233,254,.55);opacity:1;filter:none}
+@media (prefers-reduced-motion:reduce){.bh-sala-slot{transition:none}.bh-sala-slot:hover{transform:none}}

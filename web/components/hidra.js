@@ -362,18 +362,50 @@ function timeline(d,reports){
   return ev.filter(e=>Number(e.at)>0).sort((a,b)=>Number(a.at)-Number(b.at));
 }
 
+// ---- aba Discord (dono, 2026-12-02): ID, nomes e servidores do jogador, para achar servidor de cheat ----
+const sqlTime=t=>t?when(Date.parse(String(t).replace(" ","T")+(/[zZ]|[+-]\d\d:?\d\d$/.test(String(t))?"":"Z"))):"—";
+function discordTab(session,d,dc,back){
+  const {panel,table}=adminKit();
+  const a=dc.account;
+  const avatar=require("../../src/community").avatarUrl({discord_id:d.discord_id,avatar_hash:a?.avatar_hash});
+  const age=dc.discord_created_at?Math.floor((Date.now()-dc.discord_created_at)/86400000):0;
+  const facts=[
+    ["ID do Discord",`<code class="bh-hd-detail">${h(d.discord_id)}</code>`],
+    ["Nome de exibição",h(a?.display_name||d.name||"—")],
+    ["Usuário",a?.username?"@"+h(a.username):"—"],
+    ["Conta do Discord criada",dc.discord_created_at?`${h(when(dc.discord_created_at))} <small class="bh-hd-sub">(${age} dia(s))</small>${age<30?' <span class="bh-hd-sev" data-sev="medium">CONTA NOVA</span>':""}`:"—"],
+    ["No site desde",h(sqlTime(a?.site_since))],
+    ["Último login",h(sqlTime(a?.last_login))]
+  ].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  const who=`<div class="bh-hd-dc-head">${avatar?`<img src="${h(avatar)}" alt="" width="72" height="72" loading="lazy">`:""}<dl class="bh-hd-dc-facts">${facts}</dl></div>`;
+  const icon=g=>g.icon?`<img src="https://cdn.discordapp.com/icons/${h(g.guild_id)}/${h(g.icon)}.webp?size=64" alt="" width="32" height="32" loading="lazy">`:`<span class="bh-hd-dc-noicon">${h(String(g.name).slice(0,1).toUpperCase())}</span>`;
+  const rows=dc.guilds.map(g=>`<tr${g.bad?' data-sev="high"':g.keyword?' data-sev="medium"':""}>
+      <td><span class="bh-hd-dc-guild">${icon(g)}<span><b>${h(g.name)}</b><small class="bh-hd-sub">${h(g.guild_id)}${g.owner?" · dono do servidor":""}</small></span></span></td>
+      <td>${g.bad?`<span class="bh-hd-sev" data-sev="high">MARCADO COMO CHEAT</span>${g.bad_note?`<small class="bh-hd-sub">${h(g.bad_note)}</small>`:""}`:g.keyword?`<span class="bh-hd-sev" data-sev="medium">nome com “${h(g.keyword)}”</span>`:"—"}</td>
+      <td class="is-num">${Number(g.others)}</td>
+      <td>${g.bad?form(session,"/admin/hidra/servidor",{guild_id:g.guild_id,acao:"desmarcar"},"Desmarcar","ghost",back)
+        :form(session,"/admin/hidra/servidor",{guild_id:g.guild_id,acao:"marcar"},"Marcar como cheat","danger",back)}</td></tr>`).join("");
+  const synced=a?.guilds_synced_at?`Lista do login de ${when(a.guilds_synced_at)}.`:"Ainda sem lista: aparece quando o jogador entrar de novo no site com o Discord.";
+  const n=dc.counts;
+  const summary=`<p class="bh-hd-sub">${n.total} servidor(es) · <b>${n.bad}</b> marcado(s) como cheat · <b>${n.keyword}</b> com nome suspeito. ${h(synced)}</p>`;
+  return panel("Conta do Discord",who,{hint:"Dados que o próprio Discord entrega no login. Conta criada há poucos dias pode ser conta secundária (smurf) de quem já foi banido."})
+    +panel("Servidores em que ele está",summary+table("Servidores do Discord",'<th>Servidor</th><th>Pista</th><th class="is-num">Outros jogadores do site</th><th></th>',rows,"Nenhum servidor guardado ainda.",4),
+      {hint:"Marcar como cheat vale para todos: o servidor aparece em vermelho em qualquer jogador que esteja nele. Nome suspeito é só pista (ex.: servidor de macro de mouse). Estar num servidor não é prova: nada aqui bane ou alerta sozinho.",flush:true});
+}
+
 function adminPlayer(session,discordId,{tab=""}={}){
   const {shell,panel,table}=adminKit();
   const d=hidra.playerDetail(discordId);
   const base="/admin/hidra/jogador/"+d.discord_id;
   const now=Date.now();
-  const TABS=[["tempo","Linha do tempo"],["prints","Prints"],["avisos","Avisos"],["pc","PC"],["acoes","Ações"]];
+  const TABS=[["tempo","Linha do tempo"],["prints","Prints"],["avisos","Avisos"],["pc","PC"],["discord","Discord"],["acoes","Ações"]];
+  const dc=require("../../src/hidra-discord").forPlayer(d.discord_id);
   const current=TABS.some(([k])=>k===tab)?tab:"tempo";
   const back=base+(current==="tempo"?"":"?aba="+current);
   const reports=require("../../src/hidra-telagem").reportsFor(d.discord_id);
   const events=timeline(d,reports);
   const alerts=d.findings.filter(f=>f.severity==="high"||f.severity==="medium").sort((a,b)=>Number(b.first_seen)-Number(a.first_seen)); // mais recente primeiro
-  const counts={tempo:events.length,prints:d.prints.length,avisos:alerts.filter(f=>f.status==="open").length||alerts.length,pc:d.devices.filter(x=>!x.revoked_at).length};
+  const counts={tempo:events.length,prints:d.prints.length,avisos:alerts.filter(f=>f.status==="open").length||alerts.length,pc:d.devices.filter(x=>!x.revoked_at).length,discord:dc.counts.bad+dc.counts.keyword||dc.counts.total};
   const tabsHtml=`<nav class="bh-hd-ptabs" aria-label="Seções do jogador">${TABS.map(([k,t])=>`<a href="${base}${k==="tempo"?"":"?aba="+k}"${k===current?' aria-current="page"':""}>${h(t)}${k in counts?`<span>${Number(counts[k])}</span>`:""}</a>`).join("")}</nav>`;
   const live=d.devices.find(x=>!x.revoked_at&&x.online)||null;
   const pc=d.devices.find(x=>!x.revoked_at)||null;
@@ -404,6 +436,8 @@ function adminPlayer(session,discordId,{tab=""}={}){
           :'<span class="bh-hd-aviso-shot is-empty">Sem print deste momento</span>'}</li>`;}).join("");
     content=panel("Avisos",rows?`<ul class="bh-hd-avisos">${rows}</ul>`:'<p class="bh-adm-empty">Nenhum aviso médio ou grave.</p>',
       {hint:"Avisos médios e graves, com o print tirado no momento. Confirmar não bane: para banir, use \"Marcar como cheater\" no topo."});
+  }else if(current==="discord"){
+    content=discordTab(session,d,dc,back);
   }else if(current==="acoes"){
     const pcs=d.devices.filter(x=>!x.revoked_at).map(x=>`<tr><td><b>${h(x.device_name||"PC")}</b><small class="bh-hd-sub">v${h(x.app_version||"?")}</small></td>
       <td>${h(gameName(x.online?x.game_id:null))}</td><td>${menuButton(session,x,back)}</td></tr>`).join("");

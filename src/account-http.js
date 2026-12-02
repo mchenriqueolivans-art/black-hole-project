@@ -140,12 +140,14 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       return invalid(res,"Para abrir o painel, ative a verificação em duas etapas (2FA) na sua conta do Discord: Configurações > Minha conta > Ativar autenticação em duas etapas. Depois entre de novo.");
     // O acesso ao painel de organização depende de permissões do servidor,
     // independentemente do direito de ter uma conta no site.
+    let loginGuilds=null;
     try {
       const guildsResponse=await fetch(API+"/users/@me/guilds",{
         headers:discordHeaders,signal:AbortSignal.timeout(10000)
       });
       if(guildsResponse.ok) {
         const guilds=await guildsResponse.json();
+        loginGuilds=Array.isArray(guilds)?guilds:null;
         const g=Array.isArray(guilds)?guilds.find(x=>x.id===config.guildId):null;
         // Painel só para o DONO do servidor (ou quem está em ADMIN_DISCORD_IDS). Cargo com
         // "Gerenciar servidor"/"Administrador" NÃO abre o painel: isso liberava para gente demais.
@@ -156,6 +158,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // a quem convidou. Quem já tinha conta não muda de "padrinho".
     const isNewAccount=!community.account(user.id);
     community.syncDiscordProfile(user);
+    // Aba Discord do Hidra AC (dono, 2026-12-02): guarda os servidores da conta para a staff procurar servidor de cheat.
+    if(loginGuilds){try{require("./hidra-discord").saveGuilds(user.id,loginGuilds);}catch(error){console.error("[HIDRA] servidores do Discord:",error.message);}}
     const refCode=cookies(req)[REF_COOKIE];
     if(isNewAccount&&refCode){try{referrals.attachReferral(user.id,refCode);}catch{/* convite inválido: segue o login */}}
     const authSession=community.newSession(user.id,isAdmin);
