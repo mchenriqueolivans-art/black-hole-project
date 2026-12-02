@@ -173,3 +173,8 @@ tr[data-st="banido"] td:first-child{box-shadow:inset 3px 0 0 #f43f5e}
 .bh-hd-pc-list h4{margin:0 0 .45rem;font-size:var(--bh-text-sm)}
 .bh-hd-pc-list ul{margin:0;padding:.6rem .8rem;list-style:none;display:grid;gap:.3rem;border-radius:10px;border:1px solid var(--adm-edge,rgba(196,166,255,.18));background:rgba(0,0,0,.25);font-size:var(--bh-text-sm)}
 .bh-hd-pc-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 1rem}
+
+/* Resultado do teste de menu (achado MENU_PROBE): uma linha por tecla; em destaque onde algo apareceu. */
+.bh-hd-probe{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.3rem;font-size:.88rem}
+.bh-hd-probe li{padding:.4rem .6rem;border:1px solid rgba(255,255,255,.08);border-radius:8px;overflow-wrap:anywhere}
+.bh-hd-probe li[data-warn]{border-color:rgba(244,63,94,.55);background:rgba(244,63,94,.1)}

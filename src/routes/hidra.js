@@ -87,7 +87,7 @@ async function handleDevice(req,res,u){
     if(u.pathname==="/api/ac/print"){
       if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("image/jpeg"))throw new hidra.HidraError(415,"invalid_image","Envie image/jpeg.");
       const buffer=await readRaw(req,hidra.PRINT_MAX_BYTES);
-      json(res,200,{ok:true,...hidra.savePrint(device,buffer,{reason:String(req.headers["x-ac-reason"]||"periodico"),note:String(req.headers["x-ac-note"]||""),monitors:Number(req.headers["x-ac-monitors"]||0)})});return true;
+      json(res,200,{ok:true,...hidra.savePrint(device,buffer,{reason:String(req.headers["x-ac-reason"]||"periodico"),note:String(req.headers["x-ac-note"]||""),monitors:Number(req.headers["x-ac-monitors"]||0),hidden:Number(req.headers["x-ac-hidden-windows"]||0)})});return true;
     }
   }catch(error){
     // Corpo grande: fecha a conexão depois de responder (não lê o resto).

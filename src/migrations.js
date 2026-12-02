@@ -629,6 +629,13 @@ const MIGRATIONS=Object.freeze([
       );
       CREATE INDEX hidra_rule_hits_device ON hidra_rule_hits(device_id,rule_key,fired_at);
       ALTER TABLE hidra_findings ADD COLUMN data_json TEXT NOT NULL DEFAULT '{}';`)
+  },
+  {
+    version:27,
+    name:"hidra_print_janelas_escondidas",
+    // 2026-12-02 (protocolo v1.6): quantas janelas estavam escondidas da captura na hora do print
+    // (cabeçalho X-AC-Hidden-Windows). O print não mostra essas janelas: a staff precisa saber que existiam.
+    up:db=>db.exec("ALTER TABLE hidra_prints ADD COLUMN hidden_windows INTEGER NOT NULL DEFAULT 0;")
   }
 ]);
 

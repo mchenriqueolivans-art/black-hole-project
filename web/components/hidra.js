@@ -162,7 +162,7 @@ function screensTab(session,tournamentId,back){
   const list=hidra.latestScreens({tournamentId,now});
   const cards=list.map(p=>`<li class="bh-hd-screen" data-on="${p.online?"1":"0"}">
       <a href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener" class="bh-hd-screen-img"><img src="/admin/hidra/print/${Number(p.id)}" alt="Tela de ${h(p.name)}" loading="lazy" width="480" height="270">
-        ${p.note==="tela-preta"?'<span class="bh-hd-screen-note">O jogo bloqueou a captura (tela preta)</span>':""}</a>
+        ${p.note==="tela-preta"?'<span class="bh-hd-screen-note">O jogo bloqueou a captura (tela preta)</span>':""}${p.hidden_windows>0?`<span class="bh-hd-screen-note">${Number(p.hidden_windows)} janela(s) escondida(s) do print</span>`:""}</a>
       <div class="bh-hd-screen-info"><span class="bh-hd-dot" data-on="${p.online?"1":"0"}" aria-hidden="true"></span>
         <a href="/admin/hidra/jogador/${h(p.discord_id)}"><b>${h(p.name)}</b></a>
         <small>${h(ago(p.created_at,now))} · ${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores na imagem`:""}</small></div>
@@ -178,11 +178,34 @@ function markFileButton(session,f,back){
   return sha?require("./hidra-assinaturas").markForm(session,sha,f.label||"Arquivo marcado como cheat",back,"Marcar arquivo como cheat (todos os PCs)"):"";
 }
 
+/** O que o app anotou sobre o print: tela preta, tecla do teste de menu, janelas que não aparecem na imagem. */
+function printNote(p){
+  const out=[];
+  if(p.note==="tela-preta")out.push("tela preta (o jogo bloqueou)");
+  else if(/^teste-menu/.test(String(p.note||"")))out.push("teste de menu"+String(p.note).slice(10).replace(/^:\s*/," · tecla "));
+  if(Number(p.hidden_windows)>0)out.push(Number(p.hidden_windows)+" janela(s) escondida(s) do print");
+  return out.join(" · ");
+}
+/** Resultado do teste de menu, tecla por tecla (achado MENU_PROBE). */
+function probeSummary(f){
+  if(f.code!=="MENU_PROBE")return "";
+  let d={};try{d=JSON.parse(f.data_json||"{}");}catch{d={};}
+  const keys=Array.isArray(d.keys)?d.keys:[];
+  if(!keys.length)return "";
+  const win=w=>[w.exe||w.title||"janela",w.class&&"classe "+w.class,w.signature&&"assinatura "+w.signature,w.hidden&&"escondida do print"].filter(Boolean).join(", ");
+  const rows=keys.map(k=>{
+    const news=(k.new_windows||[]).map(win),changed=(k.changed_windows||[]).map(win);
+    const hit=news.length||changed.length||Number(k.diff_pct)>3;
+    return `<li${hit?' data-warn="1"':""}><b>${h(k.key||"?")}</b>: ${h([news.length?"janela nova: "+news.join(" | "):"",changed.length?"janela mudou: "+changed.join(" | "):"",
+      "tela mudou "+Number(k.diff_pct||0).toLocaleString("pt-BR")+"%"+(Number(k.diff_pct)>3?" (voltou a "+Number(k.closed_diff_pct||0).toLocaleString("pt-BR")+"% ao apertar de novo)":"")].filter(Boolean).join(" · "))}</li>`;}).join("");
+  return `<ul class="bh-hd-probe">${rows}</ul>`;
+}
+
 function findingRows(session,list,back,{showPlayer=true}={}){
   return list.map(f=>`<li class="bh-hd-find" data-sev="${h(f.severity)}">
       <div class="bh-hd-find-head">${sev(f.severity)}${TAG[f.code]?`<span class="bh-hd-tag">${TAG[f.code]}</span>`:""}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${f.label?`<span>· ${h(f.label)}</span>`:""}
         ${f.status!=="open"?`<span class="bh-hd-sub">· ${f.status==="dismissed"?"descartado":"confirmado"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
-      ${f.detail?`<code class="bh-hd-detail">${h(f.detail)}</code>`:""}
+      ${f.detail?`<code class="bh-hd-detail">${h(f.detail)}</code>`:""}${probeSummary(f)}
       <p class="bh-hd-sub">${showPlayer?`<a href="/admin/hidra/jogador/${h(f.discord_id)}">${h(f.name)}</a> · `:""}${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""} · ${h(when(f.first_seen))}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(when(f.last_seen))}`:""}</p>
       <div class="bh-hd-actions">${f.status==="open"
         ?form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)+markFileButton(session,f,back)
@@ -255,7 +278,7 @@ function timeline(d,reports){
     if(f.status!=="open"&&f.decided_at)ev.push({at:f.decided_at,sev:"info",text:`Staff ${f.status==="dismissed"?"descartou":"confirmou"}: ${CODE_LABEL[f.code]||f.code}`,detail:f.note||""});
   }
   for(const p of d.prints)ev.push({at:p.created_at,sev:"info",text:p.reason==="achado"?"Print do alerta":p.reason==="pedido"?"Print pedido pela staff":"Print automático",
-    detail:[p.game_id?gameName(p.game_id):"",p.monitors>1?`${Number(p.monitors)} monitores`:"",p.note==="tela-preta"?"tela preta (o jogo bloqueou)":""].filter(Boolean).join(" · "),print:p});
+    detail:[p.game_id?gameName(p.game_id):"",p.monitors>1?`${Number(p.monitors)} monitores`:"",printNote(p)].filter(Boolean).join(" · "),print:p});
   for(const r of reports){const s=r.summary||{};ev.push({at:r.created_at,sev:s.flags?(s.high?"high":"medium"):"info",text:"Telagem do PC",
     detail:s.flags?`${Number(s.flags)} suspeito(s)`:"sem destaques",href:"/admin/hidra/telagem/"+Number(r.id)});}
   if(d.ban)ev.push({at:d.ban.created_at,sev:"high",text:"Banido pela staff",detail:d.ban.reason||""});
@@ -288,7 +311,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
       {hint:`Tudo o que aconteceu com esta conta, com horário de Brasília (o mais recente embaixo).${events.length>shown.length?` Mostrando os últimos ${shown.length} de ${events.length}.`:""} Prints e telagens ficam 7 dias.`});
   }else if(current==="prints"){
     const cards=d.prints.map(p=>`<li><a href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener"><img src="/admin/hidra/print/${Number(p.id)}" alt="Print de ${h(stamp(p.created_at))}" loading="lazy" width="320" height="180"><b class="bh-hd-shot-time">${h(stamp(p.created_at))}</b></a>
-      <small>${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores`:""}${p.note==="tela-preta"?" · tela preta (o jogo bloqueou)":""}</small></li>`).join("");
+      <small>${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores`:""}${printNote(p)?" · "+h(printNote(p)):""}</small></li>`).join("");
     content=panel("Prints (últimos 7 dias)",cards?`<ul class="bh-hd-prints bh-hd-prints--big">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print guardado.</p>',
       {hint:"Automáticos a cada 2 min com o jogo aberto e na hora de um alerta grave. Clique para ampliar."});
   }else if(current==="avisos"){
@@ -296,7 +319,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
       return `<li class="bh-hd-aviso" data-sev="${h(f.severity)}"><div class="bh-hd-aviso-text">
         <div class="bh-hd-aviso-top">${sev(f.severity)}<time>${h(stamp(f.first_seen))}</time>${f.status!=="open"?`<span class="bh-hd-sub">${f.status==="dismissed"?"descartado":"confirmado"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
         <b>${h(CODE_LABEL[f.code]||f.code)}</b>${f.label?`<span class="bh-hd-sub">${h(f.label)}</span>`:""}
-        ${f.detail?`<code class="bh-hd-detail">${h(f.detail)}</code>`:""}
+        ${f.detail?`<code class="bh-hd-detail">${h(f.detail)}</code>`:""}${probeSummary(f)}
         <p class="bh-hd-sub">${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(stamp(f.last_seen))}`:""}</p>
         <div class="bh-hd-actions">${f.status==="open"
           ?form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+markFileButton(session,f,back)

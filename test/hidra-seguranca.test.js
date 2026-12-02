@@ -219,3 +219,24 @@ test("limpeza automática: avisos leves saem em 7 dias, médios/graves em 60, co
   assert.equal(store.row("SELECT COUNT(*) n FROM hidra_rule_hits WHERE device_id=? AND rule_key='sempre'",e.device.id).n,2,"depois de 30 min conta de novo");
   assert.match(regras.parse('regra "R" {\n fonte = achados\n nome ~ "'+"a".repeat(201)+'"\n}').errors[0].msg,/grande demais/);
 });
+
+test("v1.6: resultado do teste de menu aparece tecla por tecla e o print registra janelas escondidas",async()=>{
+  const d=newDevice("17");
+  const api=(url,body,headers={"Content-Type":"application/json"})=>fetch(base+url,{method:"POST",headers:{...headers,Authorization:"Bearer "+d.token},body:Buffer.isBuffer(body)?body:JSON.stringify(body)});
+  await api("/api/ac/achados",{findings:[{code:"MENU_PROBE",severity:"high",label:"Menu apareceu ao apertar Insert",detail:"janela nova: loader.exe",
+    data:{keys:[{key:"Insert",diff_pct:18.44,closed_diff_pct:0.2,new_windows:[{exe:"loader.exe",class:"ImGui Platform",signature:"nenhuma",hidden:true,lixo:{a:1},pid:77}],changed_windows:[]},
+      {key:"Home",diff_pct:0.1,new_windows:[],changed_windows:[]},"lixo"],extra:{nao:"guardar"}}}]});
+  const saved=JSON.parse(store.row("SELECT data_json FROM hidra_findings WHERE device_id=? AND code='MENU_PROBE'",d.device.id).data_json);
+  assert.equal(saved.keys.length,2);
+  assert.deepEqual(saved.keys[0].new_windows[0],{exe:"loader.exe",class:"ImGui Platform",signature:"nenhuma",pid:77,hidden:true});
+  assert.equal(saved.extra,undefined,"só a lista de teclas pode ser aninhada");
+  const page=await (await get("/admin/hidra/jogador/"+d.id+"?aba=avisos")).text();
+  assert.match(page,/<li data-warn="1"><b>Insert<\/b>: janela nova: loader\.exe, classe ImGui Platform, assinatura nenhuma, escondida do print · tela mudou 18,4%/);
+  assert.match(page,/<li><b>Home<\/b>: tela mudou 0,1%/);
+  const up=await api("/api/ac/print",jpeg(5),{"Content-Type":"image/jpeg","X-AC-Reason":"pedido","X-AC-Note":"teste-menu: Insert","X-AC-Hidden-Windows":"2"});
+  const {id}=await up.json();
+  assert.equal(store.row("SELECT hidden_windows FROM hidra_prints WHERE id=?",id).hidden_windows,2);
+  const prints=await (await get("/admin/hidra/jogador/"+d.id+"?aba=prints")).text();
+  assert.match(prints,/teste de menu · tecla Insert · 2 janela\(s\) escondida\(s\) do print/);
+  assert.match(await (await get("/admin/hidra?aba=telas")).text(),/2 janela\(s\) escondida\(s\) do print/);
+});

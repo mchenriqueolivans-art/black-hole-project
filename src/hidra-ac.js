@@ -567,16 +567,26 @@ function cleanData(raw){
     if(!key)continue;
     if(typeof v==="boolean"||(typeof v==="number"&&Number.isFinite(v)))out[key]=v;
     else if(typeof v==="string")out[key]=clip(v,300);
+    // Única exceção ao objeto plano (v1.6): o resultado do teste de menu, tecla por tecla.
+    else if(key==="keys"&&Array.isArray(v))out.keys=v.slice(0,10).filter(x=>x&&typeof x==="object").map(cleanProbeKey);
   }
   return out;
 }
+
+const cleanWindow=w=>{const o={};for(const k of ["exe","path","class","title","signature","signer"])if(typeof w?.[k]==="string"&&w[k])o[k]=clip(w[k],120);
+  for(const k of ["pid","affinity"])if(Number.isFinite(Number(w?.[k])))o[k]=Number(w[k]);
+  for(const k of ["hidden","visible","layered","topmost"])if(typeof w?.[k]==="boolean")o[k]=w[k];return o;};
+const cleanProbeKey=k=>({key:clip(k.key,20),diff_pct:Number.isFinite(Number(k.diff_pct))?Math.round(Number(k.diff_pct)*10)/10:0,
+  closed_diff_pct:Number.isFinite(Number(k.closed_diff_pct))?Math.round(Number(k.closed_diff_pct)*10)/10:0,
+  new_windows:(Array.isArray(k.new_windows)?k.new_windows:[]).slice(0,8).map(cleanWindow),
+  changed_windows:(Array.isArray(k.changed_windows)?k.changed_windows:[]).slice(0,8).map(cleanWindow)});
 
 // ---- prints -----------------------------------------------------------------------------------
 function printsDir(){
   return path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra","prints");
 }
 /** POST /api/ac/print. Corpo = JPEG cru. */
-function savePrint(device,buffer,{reason="periodico",note="",monitors=0,now=Date.now()}={}){
+function savePrint(device,buffer,{reason="periodico",note="",monitors=0,hidden=0,now=Date.now()}={}){
   if(!Buffer.isBuffer(buffer)||buffer.length<100||buffer.length>PRINT_MAX_BYTES)throw new HidraError(413,"invalid_image","Imagem vazia ou maior que 3 MB.");
   if(buffer[0]!==0xFF||buffer[1]!==0xD8||buffer[2]!==0xFF)throw new HidraError(400,"invalid_image","O print precisa ser JPEG.");
   const why=PRINT_REASONS.has(reason)?reason:"periodico";
@@ -595,8 +605,9 @@ function savePrint(device,buffer,{reason="periodico",note="",monitors=0,now=Date
   const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id||null;
   // note: aviso do app sobre a imagem (ex.: "tela-preta" = o jogo não deixou capturar).
   const screens=Number.isInteger(Number(monitors))&&Number(monitors)>=0&&Number(monitors)<=16?Number(monitors):0;
-  const info=store.run("INSERT INTO hidra_prints(device_id,discord_id,file,bytes,reason,game_id,created_at,note,monitors) VALUES(?,?,?,?,?,?,?,?,?)",
-    device.id,device.discord_id,file,buffer.length,why,game,now,/^[\w :.-]{1,40}$/.test(String(note))?String(note):"",screens);
+  const hiddenWindows=Number.isInteger(Number(hidden))&&Number(hidden)>0?Math.min(99,Number(hidden)):0;
+  const info=store.run("INSERT INTO hidra_prints(device_id,discord_id,file,bytes,reason,game_id,created_at,note,monitors,hidden_windows) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    device.id,device.discord_id,file,buffer.length,why,game,now,/^[\w :.-]{1,40}$/.test(String(note))?String(note):"",screens,hiddenWindows);
   // Pedido da staff atendido: limpa o comando.
   if(why==="pedido")store.run("UPDATE hidra_devices SET command=NULL WHERE id=? AND command='print'",device.id);
   return {id:Number(info.lastInsertRowid)};
@@ -604,7 +615,7 @@ function savePrint(device,buffer,{reason="periodico",note="",monitors=0,now=Date
 /** Parede de telas: o último print de cada PC ativo (mais recente primeiro). */
 function latestScreens({tournamentId=null,now=Date.now()}={}){
   const only=tournamentId?new Set(participants(tournamentId)):null;
-  return store.all(`SELECT p.id,p.reason,p.game_id,p.created_at,p.note,p.monitors,d.id device_id,d.discord_id,d.device_name,d.last_seen,d.stopped_at,d.revoked_at,d.command,
+  return store.all(`SELECT p.id,p.reason,p.game_id,p.created_at,p.note,p.monitors,p.hidden_windows,d.id device_id,d.discord_id,d.device_name,d.last_seen,d.stopped_at,d.revoked_at,d.command,
         a.display_name,a.username
       FROM hidra_prints p JOIN hidra_devices d ON d.id=p.device_id LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
       WHERE p.id IN (SELECT MAX(id) FROM hidra_prints GROUP BY device_id) AND d.revoked_at IS NULL
@@ -739,7 +750,7 @@ function playerDetail(discordId,now=Date.now()){
     let services=[];try{services=JSON.parse(d.services_json||"[]");}catch{services=[];}
     return {...d,services,online:isOnline(d,now)};
   });
-  const prints=store.all("SELECT id,reason,game_id,created_at,bytes,note,monitors FROM hidra_prints WHERE discord_id=? ORDER BY id DESC LIMIT 60",String(discordId));
+  const prints=store.all("SELECT id,reason,game_id,created_at,bytes,note,monitors,hidden_windows FROM hidra_prints WHERE discord_id=? ORDER BY id DESC LIMIT 60",String(discordId));
   return {discord_id:String(discordId),name:accountName(discordId),devices,prints,findings:findings({status:"all",discordId,limit:300}),
     ban:activeBan({discordId})};
 }
