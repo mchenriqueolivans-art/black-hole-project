@@ -670,7 +670,8 @@ const REVIEW_BAN_MS=15*60000;      // depois de um banimento: todos os PCs conec
 const JOURNAL_APP_VERSION="1.9.0"; // primeira versão do app com o diário da sessão
 const USB_PANIC_MS=60*1000;        // aparelho removido até 60 s antes do fim da sessão
 /** "2026-12-02 14:31Z" (o mesmo formato curto que o app usa nos detalhes). */
-const shortUtc=ms=>new Date(Number(ms)).toISOString().slice(0,16).replace("T"," ")+"Z";
+// Horário de Brasília no formato curto do site ("2 Dez · 13:16"); antes era UTC ("2026-12-02 16:16Z") e confundia a staff.
+const shortUtc=ms=>require("./security").fmtDayTime(new Date(Number(ms)).toISOString());
 const isoMs=v=>{const t=Date.parse(String(v||""));return Number.isFinite(t)?t:null;};
 
 function inReview(d,now=Date.now()){return Number(d?.review_until||0)>now;}

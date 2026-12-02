@@ -210,11 +210,15 @@ function probeSummary(f){
   return `<ul class="bh-hd-probe">${rows}</ul>${extra?`<p class="bh-hd-sub">${h(extra)}</p>`:""}`;
 }
 
+/** Nome extra do alerta só quando diz algo além do título (evita "Fechou o Hidra AC..." repetido). */
+const extraLabel=f=>f.label&&f.label.trim().toLowerCase()!==String(CODE_LABEL[f.code]||f.code).trim().toLowerCase()?f.label:"";
+/** Horários antigos gravados em UTC ("2026-12-02 16:16Z") aparecem no horário de Brasília ("2 Dez · 13:16"). */
+const localDetail=t=>String(t||"").replace(/\b(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})Z\b/g,(m,d,hm)=>fmtDayTime(d+"T"+hm+":00Z")||m);
 function findingRows(session,list,back,{showPlayer=true}={}){
   return list.map(f=>`<li class="bh-hd-find" data-sev="${h(f.severity)}">
-      <div class="bh-hd-find-head">${sev(f.severity)}${TAG[f.code]?`<span class="bh-hd-tag">${TAG[f.code]}</span>`:""}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${f.label?`<span>· ${h(f.label)}</span>`:""}
+      <div class="bh-hd-find-head">${sev(f.severity)}${TAG[f.code]?`<span class="bh-hd-tag">${TAG[f.code]}</span>`:""}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${extraLabel(f)?`<span>· ${h(extraLabel(f))}</span>`:""}
         ${f.status!=="open"?`<span class="bh-hd-sub">· ${f.status==="dismissed"?"descartado":"confirmado"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
-      ${f.detail?`<code class="bh-hd-detail">${h(f.detail)}</code>`:""}${probeSummary(f)}
+      ${f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:""}${probeSummary(f)}
       <p class="bh-hd-sub">${showPlayer?`<a href="/admin/hidra/jogador/${h(f.discord_id)}">${h(f.name)}</a> · `:""}${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""} · ${h(when(f.first_seen))}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(when(f.last_seen))}`:""}</p>
       <div class="bh-hd-actions">${f.status==="open"
         ?form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)+markFileButton(session,f,back)
@@ -397,9 +401,9 @@ function adminPlayer(session,discordId,{tab=""}={}){
   }else if(current==="avisos"){
     const rows=alerts.map(f=>{const p=probePrint(d.prints,f)||printNear(d.prints,f.first_seen);
       return `<li class="bh-hd-aviso" data-sev="${h(f.severity)}"><div class="bh-hd-aviso-text">
-        <div class="bh-hd-aviso-top">${sev(f.severity)}<time>${h(stamp(f.first_seen))}</time>${f.status!=="open"?`<span class="bh-hd-sub">${f.status==="dismissed"?"descartado":"confirmado"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
-        <b>${h(CODE_LABEL[f.code]||f.code)}</b>${f.label?`<span class="bh-hd-sub">${h(f.label)}</span>`:""}
-        ${f.detail?`<code class="bh-hd-detail">${h(f.detail)}</code>`:""}${probeSummary(f)}${probeStrip(d.prints,f)}
+        <div class="bh-hd-aviso-top">${sev(f.severity)}<time>${h(when(f.first_seen))}</time>${f.status!=="open"?`<span class="bh-hd-sub">${f.status==="dismissed"?"descartado":"confirmado"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
+        <b>${h(CODE_LABEL[f.code]||f.code)}</b>${extraLabel(f)?`<span class="bh-hd-sub">${h(extraLabel(f))}</span>`:""}
+        ${f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:""}${probeSummary(f)}${probeStrip(d.prints,f)}
         <p class="bh-hd-sub">${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(stamp(f.last_seen))}`:""}</p>
         <div class="bh-hd-actions">${f.status==="open"
           ?form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+markFileButton(session,f,back)
