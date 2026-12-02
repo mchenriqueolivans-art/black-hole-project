@@ -24,7 +24,7 @@ const FIELDS={
   "acessos":"processo, caminho, alvo, acesso (VM_WRITE|VM_OPERATION|CREATE_THREAD…), assinatura",
   "drivers / servicos":"nome, caminho, assinatura, assinante, sha256, estado, inicio, exibicao",
   "tarefas / autoruns / ifeo / wmi":"nome, acao, gatilho, autor, escondida, local, comando, programa, debugger, filtro, consumidor",
-  "defender / eventos":"tipo (exclusao_caminho, deteccao…), valor, quando, log, id, mensagem",
+  "defender / eventos":"tipo (exclusao_caminho, deteccao…), valor, quando, log, evento (número: 7045 serviço instalado, 5001 Defender desligado, 104/1102 log limpo), mensagem",
   "hosts / programas / certificados":"ip, host, nome, versao, editora, loja, assunto, emissor",
   "conexoes / rede / usb / pci":"processo, remoto, porta, estado, adaptador, descricao, vpn, id, nome",
   "injecao":"caminho, sha256, motivo (IMP/MSQ), apis, assinatura",

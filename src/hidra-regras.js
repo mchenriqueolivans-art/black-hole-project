@@ -167,6 +167,7 @@ function normalize(rec,extra={}){
   if(out.nome==null&&(out.caminho||out.processo))out.nome=base(out.caminho||out.processo);
   if(typeof out.nome==="string")out.nome_base=base(out.nome);
   if(out.quando==null)out.quando=out.inicio??out.ultima??out.instalado_em??null;
+  if(extra.secao==="eventos"&&out.evento==null)out.evento=out.id;
   return out;
 }
 const reportCache=new Map();   // device_id → {id,data}; os mais recentes ficam
@@ -317,6 +318,115 @@ regra "Exclusão do Defender em pasta de usuário [[{valor}]]" {
         valor contem "\\Downloads"
         valor contem "\\Desktop"
         valor contem "\\AppData"
+    }
+}
+
+# ---- 2026-12-02: mais regras (rastros que as ferramentas de telagem das ligas procuram) ----
+
+regra "Mapeador de driver ou spoofer de HWID executado [[{nome}]]" {
+    nivel = grave
+    fonte = executados
+    quando < 7d
+    nome ~ "kdmapper|spoof|woofer|hwid ?chang"
+}
+
+regra "Ferramenta de cheat executada [[{nome}]]" {
+    nivel = alto
+    fonte = executados
+    quando < 7d
+    nome ~ "cheat ?engine|extreme ?injector|xenos|ksdumper|reclass|dll ?inject|injector"
+}
+
+regra "Driver sem assinatura válida fora do Windows [[{nome}]]" {
+    nivel = alto
+    fonte = drivers
+    assinatura != valida
+    nenhum {
+        caminho contem "\\Windows\\"
+    }
+}
+
+regra "Driver ou serviço instalado há pouco [[{mensagem}]]" {
+    nivel = medio
+    fonte = eventos
+    evento = 7045
+    quando < 2h
+}
+
+regra "Proteção do Defender desligada" {
+    nivel = medio
+    fonte = eventos
+    evento = 5001
+    quando < 24h
+}
+
+regra "Arquivo hosts bloqueando o Hidra [[{host}]]" {
+    nivel = grave
+    fonte = hosts
+    qualquer {
+        host contem "blackholecup"
+        host contem "squareweb"
+    }
+}
+
+regra "Programa sequestrado pelo IFEO [[{programa}]]" {
+    nivel = alto
+    fonte = ifeo
+    debugger existe
+    nenhum {
+        debugger contem "procexp"
+        debugger contem "systeminformer"
+        debugger contem "processhacker"
+    }
+}
+
+regra "Persistência escondida pelo WMI [[{consumidor}]]" {
+    nivel = alto
+    fonte = wmi
+    comando existe
+    nenhum {
+        filtro contem "SCM Event Log"
+    }
+}
+
+regra "Tarefa agendada escondida [[{nome}]]" {
+    nivel = medio
+    fonte = tarefas
+    escondida = true
+    nenhum {
+        nome comeca "\\Microsoft\\"
+        autor contem "Microsoft"
+    }
+}
+
+regra "Executável jogado na lixeira hoje [[{nome}]]" {
+    nivel = baixo
+    fonte = lixeira
+    nome termina ".exe", ".dll", ".sys"
+    quando < 24h
+}
+
+regra "Certificado raiz fora do padrão [[{assunto}]]" {
+    nivel = baixo
+    fonte = certificados
+    assunto existe
+}
+
+regra "Injetor no PC" {
+    id = injetor
+    nivel = info
+    fonte = injecao
+    assinatura != valida
+}
+
+regra "Injetor + programa mexendo no jogo [[{processo}]]" {
+    nivel = grave
+    fonte = acessos
+    exige = injetor
+    assinatura != valida
+    qualquer {
+        acesso contem "VM_WRITE"
+        acesso contem "CREATE_THREAD"
     }
 }
 `;

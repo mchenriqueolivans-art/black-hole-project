@@ -131,3 +131,45 @@ test("telagem que chega passa pelas regras ativas; aba Regras salva, recusa com 
   assert.match(tab,/Versões anteriores/);
   assert.match(tab,/Fontes e campos/);
 });
+
+test("regras padrão novas: disparam nos rastros de cheat e ficam quietas num PC comum",()=>{
+  const parsed=regras.parse(regras.DEFAULT_TEXT);
+  assert.deepEqual(parsed.errors,[]);
+  const p=pc();
+  const ago=ms=>new Date(NOW-ms).toISOString();
+  const H=3600000;
+  const sujo={sections:{
+    prefetch:[{name:"KDMAPPER.EXE-11AA22BB.pf",exe:"KDMAPPER.EXE",last_run:ago(5*H)},{name:"CHEATENGINE-X86_64.EXE-1A2B3C4D.pf",exe:"CHEATENGINE-X86_64.EXE",last_run:ago(30*H)}],
+    drivers:[{nome:"iqvw64e.sys",caminho:"C:\\Users\\x\\AppData\\Local\\Temp\\iqvw64e.sys",assinatura:"nenhuma"}],
+    eventos:[{log:"System",id:7045,quando:ago(H/2),mensagem:"Serviço instalado: vgk_bypass"},{log:"Microsoft-Windows-Windows Defender/Operational",id:5001,quando:ago(3*H),mensagem:"Proteção em tempo real desativada"}],
+    hosts:[{ip:"0.0.0.0",host:"blackholecup.com.br"}],
+    ifeo:[{programa:"HidraAC.exe",debugger:"C:\\x\\stop.exe"}],
+    wmi:[{filtro:"__InstanceCreation",consumidor:"Loader",comando:"C:\\x\\l.exe"}],
+    tarefas:[{nome:"\\Updater",acao:"C:\\x\\l.exe",autor:"",escondida:true}],
+    recycle:[{name:"menu.exe",original:"C:\\Users\\x\\Downloads\\menu.exe",deleted_at:ago(2*H)}],
+    certificados:[{loja:"Root",assunto:"CN=Loader CA",emissor:"CN=Loader CA",sha1:"ab"}],
+    injecao:[{caminho:"C:\\Users\\x\\Downloads\\inj.exe",sha256:"aa",motivo:"imports",assinatura:"nenhuma"}],
+    acessos:[{processo:"inj.exe",pid:5,caminho:"C:\\Users\\x\\Downloads\\inj.exe",alvo:"game.exe",acesso:"VM_WRITE|CREATE_THREAD",assinatura:"nenhuma"}]
+  }};
+  const names=regras.run(p.device(),parsed,{now:NOW,report:sujo,dryRun:true}).map(f=>f.name);
+  for(const want of ["Mapeador de driver ou spoofer de HWID executado KDMAPPER.EXE-11AA22BB.pf","Ferramenta de cheat executada CHEATENGINE-X86_64.EXE-1A2B3C4D.pf",
+    "Driver sem assinatura válida fora do Windows iqvw64e.sys","Proteção do Defender desligada","Arquivo hosts bloqueando o Hidra blackholecup.com.br",
+    "Programa sequestrado pelo IFEO HidraAC.exe","Persistência escondida pelo WMI Loader","Tarefa agendada escondida \\Updater",
+    "Executável jogado na lixeira hoje menu.exe","Certificado raiz fora do padrão CN=Loader CA","Injetor + programa mexendo no jogo inj.exe"])
+    assert.ok(names.includes(want),"faltou: "+want+" — disparou: "+names.join(" | "));
+  assert.ok(names.some(n=>n.startsWith("Driver ou serviço instalado há pouco")));
+  const limpo={sections:{
+    prefetch:[{name:"DISCORD.EXE-1.pf",exe:"DISCORD.EXE",last_run:ago(H)},{name:"KDMAPPER.EXE-1.pf",exe:"KDMAPPER.EXE",last_run:ago(10*24*H)}],
+    drivers:[{nome:"nvlddmkm.sys",caminho:"C:\\Windows\\System32\\DriverStore\\nvlddmkm.sys",assinatura:"nenhuma"},{nome:"vgk.sys",caminho:"C:\\Program Files\\Riot Vanguard\\vgk.sys",assinatura:"valida"}],
+    eventos:[{log:"System",id:7045,quando:ago(30*H),mensagem:"Serviço instalado"},{log:"System",id:7036,quando:ago(H),mensagem:"x"}],
+    hosts:[{ip:"127.0.0.1",host:"localhost"}],
+    ifeo:[{programa:"taskmgr.exe",debugger:"C:\\Tools\\procexp64.exe"}],
+    wmi:[{filtro:"SCM Event Log Filter",consumidor:"SCM Event Log Consumer",comando:""}],
+    tarefas:[{nome:"\\Microsoft\\Windows\\Defrag\\ScheduledDefrag",autor:"Microsoft Corporation",escondida:true},{nome:"\\GoogleUpdate",autor:"Google",escondida:false}],
+    recycle:[{name:"foto.png",original:"C:\\x\\foto.png",deleted_at:ago(H)},{name:"setup.exe",original:"C:\\x\\setup.exe",deleted_at:ago(3*24*H)}],
+    injecao:[{caminho:"C:\\Program Files\\x\\ok.exe",sha256:"bb",motivo:"imports",assinatura:"valida"}],
+    acessos:[{processo:"steam.exe",acesso:"VM_WRITE",assinatura:"valida"}]
+  }};
+  const quiet=regras.run(p.device(),parsed,{now:NOW,report:limpo,dryRun:true});
+  assert.deepEqual(quiet.map(f=>f.name),[],"PC comum não dispara nada");
+});
