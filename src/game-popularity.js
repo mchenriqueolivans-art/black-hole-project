@@ -35,15 +35,20 @@ function ranked(now=new Date()){
   }
   return cache.order;
 }
+/** Jogo destacado da vitrine: fica SEMPRE na carta da frente (dono, 2026-12-02). */
+const FEATURED="superhero";
 /**
  * Ordem da vitrine em arco: ela abre com a SEGUNDA carta de frente (uma carta de cada lado).
- * Então o 1º mais jogado vai para a posição 1 (frente), o 2º para a 0 (esquerda), o 3º para a
- * 2 (direita) e o resto segue depois.
+ * O SuperHero fica sempre na posição 1 (frente); os outros seguem do mais jogado para o menos:
+ * o 1º mais jogado à esquerda (0), o 2º à direita (2) e o resto depois.
  */
 function showcaseOrder(now=new Date()){
-  const r=ranked(now);
-  if(r.length<2)return r.slice();
-  return [r[1],r[0],...r.slice(2)];
+  const all=ranked(now);
+  const pin=all.find(g=>g.id===FEATURED);
+  const r=pin?all.filter(g=>g!==pin):all.slice();
+  if(!pin)return r.length<2?r:[r[1],r[0],...r.slice(2)];
+  if(!r.length)return [pin];
+  return [r[0],pin,...r.slice(1)];
 }
 const _reset=()=>{cache={day:"",order:null};};
 module.exports={ranked,showcaseOrder,dayKey,_reset};

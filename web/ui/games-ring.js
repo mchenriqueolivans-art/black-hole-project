@@ -43,7 +43,7 @@
       measure();
     }else{
       root.style.height="";root.style.marginTop="";root.style.marginBottom="";
-      slots.forEach(function(el){el.style.transform="";el.style.opacity="";el.style.zIndex="";el.style.pointerEvents="";el.classList.remove("is-front");});
+      slots.forEach(function(el){el._d=undefined;el._far=undefined;el.classList.remove("is-far");el.style.transform="";el.style.opacity="";el.style.zIndex="";el.style.pointerEvents="";el.classList.remove("is-front");});
       front=-1;
     }
   }
@@ -66,10 +66,14 @@
       var x=Math.sin(rad)*radius,z=(Math.cos(rad)-1)*radius;
       var near=Math.abs(d);
       var el=slots[i];
+      if(el._d===d)continue;el._d=d;
       el.style.transform="translate3d("+x.toFixed(1)+"px,0,"+z.toFixed(1)+"px) rotateY("+(-a).toFixed(2)+"deg) scale("+(1-Math.min(.16,near*.08)).toFixed(3)+")";
       el.style.opacity=clamp(1.08-near*.3,0,1).toFixed(3);
       el.style.zIndex=String(100-Math.round(near*10));
       el.style.pointerEvents=near<2.4?"auto":"none";
+      // carta invisível (atrás do arco) sai da composição
+      var far=near>=3.5;
+      if(el._far!==far){el._far=far;el.classList.toggle("is-far",far);}
     }
     var f=clamp(Math.round(pos),0,n-1);
     if(f!==front){
@@ -128,16 +132,19 @@
   // Quando a rolagem para entre dois jogos, a vitrine assenta no mais próximo: sempre fica
   // UMA carta de frente, inteira e clicável.
   var settle=0;
+  var html=document.documentElement,rolling=false;
   window.addEventListener("scroll",function(){
     kick();
+    if(!rolling){rolling=true;html.classList.add("bh-gs-rolling");}
     clearTimeout(settle);
     settle=setTimeout(function(){
+      rolling=false;html.classList.remove("bh-gs-rolling");
       if(!live)return;
       var g=goal(),r=Math.round(g);
       if(Math.abs(g-r)>.02)goTo(r);
     },160);
   },{passive:true});
-  window.addEventListener("resize",function(){setLive(wide());if(live){fit();measure();pos=goal();paint();}});
+  window.addEventListener("resize",function(){setLive(wide());if(live){fit();measure();slots.forEach(function(el){el._d=undefined;});pos=goal();paint();}});
   setLive(wide());
   // A vitrine abre com o SEGUNDO jogo na frente (pedido do dono, 2026-11-23): assim já aparece uma
   // carta de cada lado. A página nasce rolada até ele; rolar para cima traz o primeiro jogo.

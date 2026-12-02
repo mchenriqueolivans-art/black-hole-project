@@ -22,6 +22,9 @@ test("o jogo mais jogado fica de frente e a ordem só muda à meia-noite de Bras
   assert.deepEqual(pop.showcaseOrder(today).map(x=>x.id),base,"no mesmo dia a ordem não muda");
   const tomorrow=new Date("2026-12-02T00:01:00-03:00");
   assert.equal(pop.ranked(tomorrow)[0].id,"valorant","depois da meia-noite, VALORANT é o mais jogado");
-  assert.equal(pop.showcaseOrder(tomorrow)[1].id,"valorant","e fica na carta da frente da vitrine");
+  // 2026-12-02: o SuperHero fica sempre na frente; o mais jogado vem logo ao lado.
+  assert.equal(pop.showcaseOrder(tomorrow)[1].id,"superhero","SuperHero sempre na carta da frente");
+  assert.equal(pop.showcaseOrder(tomorrow)[0].id,"valorant","o mais jogado fica ao lado dele");
+  assert.equal(new Set(pop.showcaseOrder(tomorrow).map(x=>x.id)).size,GAMES.length,"nenhum jogo some nem repete");
   assert.equal(pop.dayKey(new Date("2026-12-02T02:30:00Z")),"2026-12-01","23:30 em Brasília ainda é o dia 1");
 });
