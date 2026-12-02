@@ -290,6 +290,7 @@ function cupCard(t,{session,hot,loginHref}){
   return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
     <div class="bh-gt-card-art"><img src="${h(assetUrl(typeArt(t.game_id,type.id)))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span></div>
     <div class="bh-gt-card-body">
+      <p class="bh-gt-card-kind">${h(type.name)}</p>
       <h3><a href="${cupHref(t)}">${h(t.title)}</a></h3>
       <p class="bh-gt-when">${isLive(t)?`<b class="bh-gt-live">● Em andamento</b>`:h(fmtDayTime(t.starts_at))}</p>
       <p class="bh-gt-info">${n>1?`Time de ${n} + 1 reserva`:"Solo"} · ${h(fee)}${t.prize_first&&t.prize_first!=="A definir"?` · 1º ${h(t.prize_first)}`:""}</p>
