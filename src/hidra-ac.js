@@ -43,7 +43,9 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   "SERVICE_THREADS_SUSPENDED","PREFETCH_DISABLED","USN_JOURNAL_RESET","EVENTLOG_SERVICE_RESTART","TIME_CHANGED",
   "DRIVER_SERVICE_INSTALLED","SECURITY_POSTURE","INPUT_INJECTED",
   // Religamento automático dos serviços obrigatórios.
-  "SERVICE_RESTORED","SERVICE_TURNED_OFF_DURING_RUN"]);
+  "SERVICE_RESTORED","SERVICE_TURNED_OFF_DURING_RUN",
+  // Destaque do relatório de telagem (gerado no servidor por src/hidra-telagem.js).
+  "REPORT_FLAG"]);
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
 /** Erro com status HTTP e código estável para o app (o texto vai para a tela do jogador). */
@@ -60,7 +62,7 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.02-2",
+  version:"2026.12.02-3",
   min_app_version:"1.0.0",
   heartbeat_seconds:10,
   // Conferência do PC é automática (dono, 2026-12-02): a cada 60 s, 30 s com o jogo aberto, e uma
@@ -77,6 +79,9 @@ const POLICY=Object.freeze({
   // Serviços obrigatórios ligados pelo próprio app (dono, 2026-12-02): o jogador não precisa clicar.
   // O achado de "estava desligado" continua indo para a staff; desligar no meio da partida é grave.
   auto_fix_services:true,
+  // Relatório de telagem (protocolo v1.2): janela do diário do disco e pastas de log de jogos.
+  report_window_hours:48,
+  game_log_dirs:[{game:"fivem",dir:"%LOCALAPPDATA%\\FiveM\\FiveM Application Data\\logs"}],
   // Os 8 serviços das ligas (regra tipo GrimGuard). severity = gravidade se estiver DESATIVADO;
   // parado vale um nível abaixo. SSDPSRV não alimenta rastro forense conhecido e DiagTrack mexe com
   // privacidade: ficam mais leves (pesquisa em hidra-ac/docs/PESQUISA-ANTICHEATS.md, 3.2).
@@ -290,7 +295,7 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
       monitors=CASE WHEN ?>0 THEN ? ELSE monitors END WHERE id=?`,
     bootId,seq,now,clip(ip,64),state,game,JSON.stringify(services),body?.admin===true?1:0,body?.debugger===true?1:0,
     clip(body?.app_version,20),HEX64.test(build)?1:0,build,monitors,monitors,device.id);
-  const command=["print","rescan"].includes(device.command)?device.command:null;
+  const command=["print","rescan","report"].includes(device.command)?device.command:null;
   return {next_seconds:POLICY.heartbeat_seconds,policy_version:POLICY.version,command};
 }
 
@@ -471,7 +476,7 @@ function decideFinding(adminId,findingId,action,{note="",now=Date.now()}={}){
   store.audit("hidra.finding."+status,Number(findingId),String(adminId),clip(note,300));
 }
 function requestCommand(adminId,deviceId,command){
-  if(!["print","rescan"].includes(command))throw new HidraError(400,"invalid_action","Comando inválido.");
+  if(!["print","rescan","report"].includes(command))throw new HidraError(400,"invalid_action","Comando inválido.");
   const r=store.run("UPDATE hidra_devices SET command=? WHERE id=? AND revoked_at IS NULL",command,Number(deviceId));
   if(!r.changes)throw new HidraError(404,"not_found","Aparelho não encontrado.");
   store.audit("hidra.command."+command,Number(deviceId),String(adminId),"");

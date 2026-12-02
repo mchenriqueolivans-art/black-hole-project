@@ -18,7 +18,7 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("..
 
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
-const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair"]);
+const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio"]);
 const ADMIN_ACTIONS=new Set(["/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar"]);
 const ID=/^\d{16,22}$/;
 
@@ -73,6 +73,13 @@ async function handleDevice(req,res,u){
     if(!limit.ok)throw new hidra.HidraError(429,"rate_limited","Envios demais. Espere um minuto.");
     if(u.pathname==="/api/ac/sinal"){json(res,200,{ok:true,...hidra.heartbeat(device,await readJson(req),{ip})});return true;}
     if(u.pathname==="/api/ac/achados"){json(res,200,{ok:true,...hidra.addFindings(device,await readJson(req))});return true;}
+    if(u.pathname==="/api/ac/relatorio"){
+      // Relatório de telagem: JSON comprimido com gzip (Content-Encoding: gzip), até 4 MB.
+      const telagem=require("../hidra-telagem");
+      if(String(req.headers["content-encoding"]||"").toLowerCase()!=="gzip")throw new hidra.HidraError(415,"invalid_report","Envie o relatório com Content-Encoding: gzip.");
+      const buffer=await readRaw(req,telagem.MAX_GZ);
+      json(res,200,{ok:true,...telagem.saveReport(device,buffer)});return true;
+    }
     if(u.pathname==="/api/ac/sair"){await readJson(req);json(res,200,{ok:true,...hidra.stop(device)});return true;}
     if(u.pathname==="/api/ac/print"){
       if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("image/jpeg"))throw new hidra.HidraError(415,"invalid_image","Envie image/jpeg.");
@@ -166,6 +173,8 @@ async function handleAdmin(req,res,u,session){
     }
     const player=/^\/admin\/hidra\/jogador\/(\d{16,22})$/.exec(p);
     if(player){send(res,200,view.adminPlayer(session,player[1]));return true;}
+    const report=/^\/admin\/hidra\/telagem\/(\d{1,12})$/.exec(p);
+    if(report){send(res,200,view.adminReport(session,Number(report[1])));return true;}
     const shot=/^\/admin\/hidra\/print\/(\d{1,12})$/.exec(p);
     if(shot){
       const file=hidra.printFile(Number(shot[1]));

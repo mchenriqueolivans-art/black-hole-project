@@ -1,0 +1,137 @@
+"use strict";
+/*
+ * Hidra AC — relatório de telagem (dono, 2026-12-02). O app manda um retrato forense do PC no estilo
+ * das ferramentas de telagem das ligas (JournalTrace/USN, Prefetch, BAM, PCA, lixeira, downloads,
+ * recentes e logs de jogo). Só nomes, caminhos, datas e tamanhos — nunca conteúdo de arquivo.
+ * Protocolo: hidra-ac/docs/PROTOCOLO.md, seção "Relatório de telagem (v1.2)".
+ *
+ * O arquivo fica comprimido em data/hidra/reports e sai depois de 7 dias (como os prints). Na chegada,
+ * analyze() marca as linhas suspeitas (nome de cheat conhecido, executável apagado ou renomeado,
+ * limpeza de rastros) e as mais fortes viram achados normais (alertas para a staff revisar).
+ */
+const fs=require("node:fs");
+const path=require("node:path");
+const zlib=require("node:zlib");
+const crypto=require("node:crypto");
+const store=require("./store");
+const hidra=require("./hidra-ac");
+
+const MAX_GZ=4*1024*1024;
+const MAX_JSON=40*1024*1024;
+const KEEP_MS=7*24*60*60*1000;
+const MIN_GAP_MS=2*60*1000;
+const REASONS=new Set(["inicio","jogo","pedido"]);
+// Seções aceitas, com o teto de itens do protocolo e os campos de texto que guardamos.
+const SECTIONS={
+  usn:{max:5000,fields:["t","name","path","reason","vol"]},
+  prefetch:{max:1024,fields:["name","exe","last_run","runs"]},
+  bam:{max:2000,fields:["path","last_run"]},
+  pca:{max:2000,fields:["path","t"]},
+  recycle:{max:500,fields:["name","original","deleted_at","size"]},
+  downloads:{max:500,fields:["name","path","t","size"]},
+  recent:{max:500,fields:["name","target","t"]},
+  game_logs:{max:200,fields:["game","name","path","t","size"]}
+};
+const LABEL={usn:"Diário do disco (USN)",prefetch:"Prefetch",bam:"BAM",pca:"PCA",recycle:"Lixeira",downloads:"Downloads",recent:"Recentes",game_logs:"Logs de jogo"};
+const EXEC_EXT=/\.(exe|dll|sys|scr|bat|cmd|ps1|vbs|ahk|lua|py|jar|msi)$/i;
+const CLEANERS=/^(fsutil|wevtutil|ccleaner|bleachbit|privazer|wise ?care|eraser)/i;
+
+function dir(){return path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra","reports");}
+const clip=(v,n)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").slice(0,n);
+const base=p=>String(p||"").split(/[\\/]/).pop();
+
+/** Limpa o JSON recebido: só seções e campos conhecidos, tetos aplicados. Lança HidraError se inválido. */
+function sanitize(raw){
+  if(!raw||typeof raw!=="object")throw new hidra.HidraError(400,"invalid_report","Relatório inválido.");
+  const out={reason:REASONS.has(raw.reason)?raw.reason:"pedido",generated_at:clip(raw.generated_at,40),
+    window_hours:Number.isFinite(Number(raw.window_hours))?Math.min(720,Math.max(1,Number(raw.window_hours))):48,
+    game:typeof raw.game==="string"?clip(raw.game,40):null,sections:{},truncated:{}};
+  const src=raw.sections&&typeof raw.sections==="object"?raw.sections:{};
+  for(const [key,spec] of Object.entries(SECTIONS)){
+    if(!Array.isArray(src[key]))continue;
+    out.truncated[key]=Boolean(raw.truncated?.[key])||src[key].length>spec.max;
+    out.sections[key]=src[key].slice(0,spec.max).map(item=>{
+      const row={};
+      for(const f of spec.fields){
+        const v=item?.[f];
+        if(v==null)continue;
+        row[f]=(f==="size"||f==="runs")?(Number.isFinite(Number(v))?Number(v):undefined):clip(v,f==="path"||f==="original"||f==="target"?400:160);
+      }
+      return row;
+    });
+  }
+  return out;
+}
+
+/** Marca as linhas suspeitas. Devolve {counts, flags:[{section,index,severity,why,label}]}. */
+function analyze(report,policy=hidra.POLICY){
+  const sigs=policy.signatures.processes;
+  const counts={},flags=[];
+  const match=name=>{const n=String(name||"").toLowerCase().replace(/\.(exe|pf)$/,"");return sigs.find(s=>n.includes(s.match));};
+  for(const [key,rows] of Object.entries(report.sections)){
+    counts[key]=rows.length;
+    rows.forEach((r,index)=>{
+      const name=r.name||r.exe||base(r.path||r.original||r.target);
+      const sig=match(name);
+      if(sig){flags.push({section:key,index,severity:sig.severity,why:"Nome de programa suspeito: "+sig.label,label:sig.label});return;}
+      if(key==="usn"&&EXEC_EXT.test(r.name||"")&&/DELETE|RENAME_OLD/.test(r.reason||""))
+        flags.push({section:key,index,severity:"medium",why:/DELETE/.test(r.reason)?"Executável apagado":"Executável renomeado",label:r.name});
+      else if(key==="recycle"&&EXEC_EXT.test(r.name||r.original||""))
+        flags.push({section:key,index,severity:"medium",why:"Executável na lixeira",label:r.name||base(r.original)});
+      else if((key==="prefetch"||key==="bam"||key==="pca")&&CLEANERS.test(base(name)))
+        flags.push({section:key,index,severity:"low",why:"Ferramenta de limpeza de rastros",label:base(name)});
+    });
+  }
+  return {counts,flags};
+}
+
+/** POST /api/ac/relatorio. buffer = corpo gzip. */
+function saveReport(device,buffer,{now=Date.now()}={}){
+  if(!Buffer.isBuffer(buffer)||buffer.length<20||buffer.length>MAX_GZ)throw new hidra.HidraError(413,"too_large","Relatório vazio ou maior que 4 MB.");
+  let json;
+  try{json=JSON.parse(zlib.gunzipSync(buffer,{maxOutputLength:MAX_JSON}).toString("utf8"));}
+  catch{throw new hidra.HidraError(400,"invalid_report","Relatório ilegível (envie JSON comprimido com gzip).");}
+  const report=sanitize(json);
+  const last=store.row("SELECT created_at FROM hidra_reports WHERE device_id=? ORDER BY id DESC LIMIT 1",device.id);
+  if(report.reason!=="pedido"&&last&&now-last.created_at<MIN_GAP_MS)throw new hidra.HidraError(429,"rate_limited","Relatórios muito seguidos.");
+  const {counts,flags}=analyze(report);
+  fs.mkdirSync(dir(),{recursive:true});
+  const file=`${device.id}-${now}-${crypto.randomBytes(4).toString("hex")}.json.gz`;
+  fs.writeFileSync(path.join(dir(),file),zlib.gzipSync(JSON.stringify({...report,flags})),{mode:0o600});
+  const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id||null;
+  const info=store.run("INSERT INTO hidra_reports(device_id,discord_id,file,bytes,reason,game_id,created_at,summary_json) VALUES(?,?,?,?,?,?,?,?)",
+    device.id,device.discord_id,file,buffer.length,report.reason,game,now,JSON.stringify({counts,flags:flags.length,
+      high:flags.filter(f=>f.severity==="high").length,truncated:report.truncated}));
+  const id=Number(info.lastInsertRowid);
+  if(report.reason==="pedido")store.run("UPDATE hidra_devices SET command=NULL WHERE id=? AND command='report'",device.id);
+  // Os destaques médios/graves viram alertas (repetidos se juntam pelo dedupe de 30 min).
+  const strong=flags.filter(f=>f.severity==="high"||f.severity==="medium").slice(0,40).map(f=>{
+    const row=report.sections[f.section][f.index]||{};
+    return {code:"REPORT_FLAG",severity:f.severity,label:LABEL[f.section]+" · "+f.why,detail:clip(row.path||row.original||row.target||row.name||f.label,300)};
+  });
+  if(strong.length)hidra.addFindings(device,{findings:strong},{now});
+  return {id,flags:flags.length};
+}
+
+function reportsFor(discordId,limit=30){
+  return store.all("SELECT id,device_id,reason,game_id,created_at,bytes,summary_json FROM hidra_reports WHERE discord_id=? ORDER BY id DESC LIMIT ?",String(discordId),limit)
+    .map(r=>{let s={};try{s=JSON.parse(r.summary_json||"{}");}catch{s={};}return {...r,summary:s};});
+}
+/** Relatório completo para a tela da staff. null se não existe (ou já saiu pelos 7 dias). */
+function loadReport(id){
+  const row=store.row("SELECT r.*,d.device_name FROM hidra_reports r LEFT JOIN hidra_devices d ON d.id=r.device_id WHERE r.id=?",Number(id));
+  if(!row||!/^[\w.-]+\.json\.gz$/.test(row.file))return null;
+  const full=path.join(dir(),row.file);
+  if(!fs.existsSync(full))return null;
+  try{return {row,data:JSON.parse(zlib.gunzipSync(fs.readFileSync(full)).toString("utf8"))};}catch{return null;}
+}
+function purgeOld(now=Date.now()){
+  const old=store.all("SELECT id,file FROM hidra_reports WHERE created_at<?",now-KEEP_MS);
+  for(const r of old){
+    if(/^[\w.-]+\.json\.gz$/.test(r.file))try{fs.unlinkSync(path.join(dir(),r.file));}catch{/* já apagado */}
+    store.run("DELETE FROM hidra_reports WHERE id=?",r.id);
+  }
+  return old.length;
+}
+
+module.exports={saveReport,reportsFor,loadReport,analyze,sanitize,purgeOld,SECTIONS,LABEL,MAX_GZ,dir};

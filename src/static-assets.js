@@ -62,6 +62,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/registration.js":JS,
   "ui/hidra-painel.js":JS,
   "ui/hidra-codigo.js":JS,
+  "ui/hidra-telagem.js":JS,
   "ui/player.js":JS,
   "ui/career.js":JS,
   "ui/guildas.js":JS,

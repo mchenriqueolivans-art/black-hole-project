@@ -531,6 +531,25 @@ const MIGRATIONS=Object.freeze([
     up:db=>db.exec(`ALTER TABLE hidra_prints ADD COLUMN note TEXT NOT NULL DEFAULT '';
       ALTER TABLE hidra_prints ADD COLUMN monitors INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE hidra_devices ADD COLUMN monitors INTEGER NOT NULL DEFAULT 0;`)
+  },
+  {
+    version:23,
+    name:"hidra_relatorios_telagem",
+    // 2026-12-02 (dono): relatório de telagem do Hidra AC (USN, Prefetch, BAM, PCA, lixeira, downloads,
+    // recentes, logs de jogo). Arquivo gzip em data/hidra/reports; sai depois de 7 dias.
+    up:db=>db.exec(`CREATE TABLE hidra_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        device_id INTEGER NOT NULL REFERENCES hidra_devices(id) ON DELETE CASCADE,
+        discord_id TEXT NOT NULL,
+        file TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        reason TEXT NOT NULL DEFAULT 'pedido',
+        game_id TEXT,
+        created_at INTEGER NOT NULL,
+        summary_json TEXT NOT NULL DEFAULT '{}'
+      );
+      CREATE INDEX hidra_reports_user ON hidra_reports(discord_id,created_at);
+      CREATE INDEX hidra_reports_age ON hidra_reports(created_at);`)
   }
 ]);
 

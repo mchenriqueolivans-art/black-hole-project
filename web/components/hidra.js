@@ -39,7 +39,8 @@ const CODE_LABEL={
   USN_JOURNAL_RESET:"Diário do disco (USN) apagado ou recriado",EVENTLOG_SERVICE_RESTART:"Log de eventos parado/reiniciado",
   TIME_CHANGED:"Relógio do PC alterado",DRIVER_SERVICE_INSTALLED:"Driver instalado recentemente",
   SECURITY_POSTURE:"Proteções do Windows (informativo)",INPUT_INJECTED:"Mouse/teclado simulado por programa",
-  SERVICE_RESTORED:"Serviço religado pelo Hidra AC",SERVICE_TURNED_OFF_DURING_RUN:"Serviço desligado durante a partida"
+  SERVICE_RESTORED:"Serviço religado pelo Hidra AC",SERVICE_TURNED_OFF_DURING_RUN:"Serviço desligado durante a partida",
+  REPORT_FLAG:"Telagem"
 };
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};
 const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta:"Alerta","sem-sinal":"Sem sinal",fechou:"Fechou o app"};
@@ -95,7 +96,7 @@ function memberPage(session,{code="",expiresAt=0,error=""}={}){
       <ul>
         <li>Os 8 serviços do Windows exigidos nos campeonatos: PcaSvc, DPS, Data Usage, EventLog, SysMain, SSDPSRV, CDPSvc e DiagTrack. Se algum estiver desligado, o Hidra AC liga sozinho (e a organização fica sabendo que estava desligado).</li>
         <li>Programas, janelas e drivers de cheat conhecidos, e DLLs estranhas dentro do jogo.</li>
-        <li>Rastros de uso recente de cheats e registros do Windows apagados.</li>
+        <li>Rastros de uso recente de cheats e registros do Windows apagados. Para isso o app lê só os <b>nomes e datas</b> de programas e arquivos compactados executados, criados ou apagados recentemente (diário do disco, Prefetch, lixeira, Downloads), como na telagem das ligas.</li>
         <li>Aparelhos plugados que servem para trapacear (placas DMA, Cronus, KMBox e parecidos).</li>
         <li><b>Prints da tela</b> de tempos em tempos enquanto o app está aberto. Eles ficam guardados por 7 dias e só a organização vê.</li>
       </ul>
@@ -207,7 +208,7 @@ function adminPlayer(session,discordId){
       <td>${x.revoked_at?"—":x.online?"Conectado":"Último sinal "+h(ago(x.last_seen,now))}</td>
       <td>${h(gameName(x.online?x.game_id:null))}</td>
       <td>${x.services.length?x.services.map(s=>`<span class="${s.running?"":"bh-hd-warn"}">${h(s.name)}${s.running?"":" ("+(s.start==="disabled"?"desativado":"parado")+")"}</span>`).join(", "):"—"}</td>
-      <td class="bh-hd-actions">${x.revoked_at?"":form(session,"/admin/hidra/comando",{device_id:x.id,comando:"print"},"Print agora","ghost",back)+form(session,"/admin/hidra/comando",{device_id:x.id,comando:"rescan"},x.command==="rescan"?"Conferindo…":"Conferir PC agora","ghost",back)+form(session,"/admin/hidra/revogar",{discord_id:d.discord_id,device_id:x.id},"Desconectar","ghost",back)}</td>
+      <td class="bh-hd-actions">${x.revoked_at?"":form(session,"/admin/hidra/comando",{device_id:x.id,comando:"print"},"Print agora","ghost",back)+form(session,"/admin/hidra/comando",{device_id:x.id,comando:"rescan"},x.command==="rescan"?"Conferindo…":"Conferir PC agora","ghost",back)+form(session,"/admin/hidra/comando",{device_id:x.id,comando:"report"},x.command==="report"?"Telagem pedida…":"Pedir telagem","ghost",back)+form(session,"/admin/hidra/revogar",{discord_id:d.discord_id,device_id:x.id},"Desconectar","ghost",back)}</td>
     </tr>`).join("");
   const prints=d.prints.map(p=>`<li><a href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener"><img src="/admin/hidra/print/${Number(p.id)}" alt="Print de ${h(when(p.created_at))}" loading="lazy" width="320" height="180"></a>
       <small>${h(when(p.created_at))} · ${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores`:""}${p.note==="tela-preta"?" · tela preta (o jogo bloqueou)":""}</small></li>`).join("");
@@ -219,9 +220,25 @@ function adminPlayer(session,discordId){
   const content=`${panel("Banimento",banBox,{hint:"Bane a conta e os PCs já pareados por ela. Revise os prints e alertas antes. Dá para desfazer."})}
     ${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th><th>Ações</th>',devices,"Nunca conectou o Hidra AC.",5),{flush:true})}
     ${panel("Alertas e achados",d.findings.length?`<ul class="bh-hd-finds">${findingRows(session,d.findings,back,{showPlayer:false})}</ul>`:'<p class="bh-adm-empty">Nenhum achado.</p>')}
+    ${panel("Telagem (últimos 7 dias)",telagemList(d.discord_id),{hint:"Relatórios de rastros do PC (diário do disco, Prefetch, BAM, lixeira, downloads, logs de jogo). Saem sozinhos ao abrir o app e quando o jogo abre; \"Pedir telagem\" gera um na hora.",flush:true})}
     ${panel("Prints (últimos 7 dias)",prints?`<ul class="bh-hd-prints">${prints}</ul>`:'<p class="bh-adm-empty">Nenhum print guardado.</p>')}`;
   return shell(session,"hidra-ao-vivo",{title:d.name,pageTitle:"Hidra AC · "+d.name,crumbs:[["Hidra AC","/admin/hidra"],[d.name]],
     lead:"Tudo o que o Hidra AC relatou desta conta.",content,styles:["hidra.css"]});
 }
 
-module.exports={memberPage,adminPage,adminPlayer,CODE_LABEL};
+/** Lista dos relatórios de telagem de uma conta (página do jogador no painel). */
+function telagemList(discordId){
+  const {table}=adminKit();
+  const telagem=require("../../src/hidra-telagem");
+  const REASON={inicio:"ao abrir o app",jogo:"jogo abriu",pedido:"pedido pela staff"};
+  const rows=telagem.reportsFor(discordId).map(r=>{const s=r.summary||{},c=s.counts||{};
+    const total=Object.values(c).reduce((a,b)=>a+Number(b||0),0);
+    return `<tr><td><a href="/admin/hidra/telagem/${Number(r.id)}"><b>${h(when(r.created_at))}</b></a></td><td>${h(REASON[r.reason]||r.reason)}${r.game_id?" · "+h(gameName(r.game_id)):""}</td>
+      <td>${total} itens${c.usn!=null?` · USN ${Number(c.usn)}`:""}${c.prefetch!=null?` · Prefetch ${Number(c.prefetch)}`:""}</td>
+      <td>${s.flags?`<span class="bh-hd-sev" data-sev="${s.high?"high":"medium"}">${Number(s.flags)} suspeito(s)</span>`:"—"}</td>
+      <td><a href="/admin/hidra/telagem/${Number(r.id)}">Abrir</a></td></tr>`;}).join("");
+  return table("Relatórios de telagem",'<th>Quando</th><th>Motivo</th><th>Conteúdo</th><th>Destaques</th><th></th>',rows,"Nenhum relatório ainda.",5);
+}
+const adminReport=(session,id)=>require("./hidra-telagem").reportPage(session,id);
+
+module.exports={memberPage,adminPage,adminPlayer,adminReport,CODE_LABEL};

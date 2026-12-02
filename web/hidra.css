@@ -87,3 +87,14 @@ tr[data-st="servicos"] td:first-child{box-shadow:inset 3px 0 0 #fb923c}
 .bh-hd-hash{font-size:.7rem;overflow-wrap:anywhere;color:rgba(237,233,254,.55)}
 
 .bh-hd-logo{width:clamp(150px,22vw,220px);height:auto;margin-bottom:.4rem;filter:drop-shadow(0 12px 40px rgba(225,29,46,.35))}
+
+/* ---- relatório de telagem ---- */
+.bh-hd-tl-top{display:grid;gap:.75rem;margin-bottom:.6rem}
+.bh-hd-tl-nav{display:flex;flex-wrap:wrap;gap:.45rem}
+.bh-hd-tl-nav a{display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .7rem;border-radius:999px;border:1px solid var(--adm-edge,rgba(196,166,255,.18));font-size:var(--bh-text-xs);color:var(--adm-soft,#d9ccff);text-decoration:none}
+.bh-hd-tl-nav a span{color:var(--adm-mute,#a79fc4)}
+.bh-hd-tl-flagcount{color:#fda4af;font-weight:800}
+.bh-hd-tl{scroll-margin-top:5rem}
+.bh-hd-tl td{font-size:var(--bh-text-xs);overflow-wrap:anywhere;max-width:38rem}
+.bh-hd-tl tr[data-sev="high"] td{background:rgba(244,63,94,.10)}
+.bh-hd-tl tr[data-sev="medium"] td{background:rgba(251,146,60,.08)}

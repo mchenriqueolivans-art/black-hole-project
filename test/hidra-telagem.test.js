@@ -1,0 +1,94 @@
+"use strict";
+// Hidra AC — relatório de telagem (USN, Prefetch, lixeira...) pela API e na tela da staff (2026-12-02).
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto"),zlib=require("node:zlib");
+const {once}=require("node:events");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bhc-tel-")),"t.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";
+process.env.DISCORD_CLIENT_ID="1111111111111111111";
+process.env.DISCORD_CLIENT_SECRET="discord-fake-secret-for-testing";
+process.env.DISCORD_GUILD_ID="3333333333333333333";
+process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
+process.env.PUBLIC_BASE_URL="https://blackholecup-bot.squareweb.app";
+const community=require("../src/community");
+const hidra=require("../src/hidra-ac");
+const telagem=require("../src/hidra-telagem");
+const {createHttp}=require("../src/http");
+
+const player="2222222222222222301",org="5555555555555555301";
+let server,base,sOrg,token;
+function signIn(id,name,admin){community.syncDiscordProfile({id,username:name,global_name:name,avatar:null});const s=community.newSession(id,admin);return {cookie:"winnerscup_session="+s.token,csrf:s.csrf};}
+const hex=s=>crypto.createHash("sha256").update("hidra:"+s).digest("hex");
+const REPORT={boot_id:"boot-tel-0001",reason:"inicio",generated_at:"2026-12-02T03:00:00Z",window_hours:48,game:null,
+  sections:{
+    usn:[{t:"2026-12-02T02:58:00Z",name:"loader_x.exe",path:"C:\\Users\\p\\Downloads\\loader_x.exe",reason:"FILE_DELETE",vol:"C:"},
+      {t:"2026-12-02T02:50:00Z",name:"notas.txt",path:"C:\\Users\\p\\notas.txt",reason:"FILE_CREATE",vol:"C:"},
+      {t:"2026-12-02T02:40:00Z",name:"jogo.exe",path:"C:\\Games\\jogo.exe",reason:"FILE_CREATE",vol:"C:"}],
+    prefetch:[{name:"CHEATENGINE-X86_64.EXE-1A2B3C4D.pf",exe:"CHEATENGINE-X86_64.EXE",last_run:"2026-12-02T01:00:00Z",runs:4},
+      {name:"DISCORD.EXE-11111111.pf",exe:"DISCORD.EXE",last_run:"2026-12-02T02:00:00Z"}],
+    recycle:[{name:"aim.dll",original:"C:\\Users\\p\\Desktop\\aim.dll",deleted_at:"2026-12-02T02:55:00Z",size:4096}],
+    game_logs:[{game:"fivem",name:"CitizenFX_log_2026-12-02.log",path:"C:\\Users\\p\\AppData\\Local\\FiveM\\logs\\x.log",t:"2026-12-02T02:00:00Z",size:73000}],
+    desconhecida:[{x:1}]
+  }};
+
+test.before(async()=>{
+  server=createHttp();
+  if(!server.listening)await once(server,"listening");
+  base="http://127.0.0.1:"+server.address().port;
+  signIn(player,"Jogador Tel",false);sOrg=signIn(org,"Org",true);
+  const {code}=hidra.createPairCode(player);
+  token=hidra.pair({code,hwid:{machine:hex("tel")},device_name:"PC-TEL",app_version:"1.0.0"}).token;
+});
+test.after(()=>server.close());
+
+test("análise: nome de cheat, executável apagado e na lixeira ficam marcados; seção desconhecida é descartada",()=>{
+  const r=telagem.sanitize(REPORT);
+  assert.equal(r.sections.desconhecida,undefined);
+  const {counts,flags}=telagem.analyze(r);
+  assert.equal(counts.usn,3);
+  const why=flags.map(f=>f.section+":"+f.index+":"+f.why);
+  assert.ok(why.includes("usn:0:Executável apagado"));
+  assert.ok(why.some(w=>w.startsWith("prefetch:0:Nome de programa suspeito: Cheat Engine")));
+  assert.ok(why.includes("recycle:0:Executável na lixeira"));
+  assert.ok(!why.some(w=>w.startsWith("usn:1")||w.startsWith("usn:2")||w.startsWith("prefetch:1")),"arquivo comum não é marcado");
+});
+
+test("API: relatório gzip vira alertas e aparece na página do jogador e na tela de telagem",async()=>{
+  const post=(body,headers={})=>fetch(base+"/api/ac/relatorio",{method:"POST",headers:{"Content-Type":"application/json","Content-Encoding":"gzip",Authorization:"Bearer "+token,...headers},body});
+  assert.equal((await post(Buffer.from(JSON.stringify(REPORT)),{"Content-Encoding":"identity"})).status,415,"sem gzip é recusado");
+  assert.equal((await post(Buffer.from("não é gzip nem json, só texto"))).status,400);
+  const ok=await post(zlib.gzipSync(JSON.stringify(REPORT)));
+  assert.equal(ok.status,200);
+  const {id,flags}=await ok.json();
+  assert.ok(id>0&&flags>=3);
+  // Segundo automático logo depois: segura (pedido da staff passaria).
+  assert.equal((await post(zlib.gzipSync(JSON.stringify(REPORT)))).status,429);
+  const findings=hidra.findings({status:"all",discordId:player});
+  assert.ok(findings.some(f=>f.code==="REPORT_FLAG"&&/Executável apagado/.test(f.label)&&/loader_x\.exe/.test(f.detail)));
+  assert.ok(findings.some(f=>f.code==="REPORT_FLAG"&&f.severity==="high"&&/Cheat Engine/.test(f.label)));
+  const get=url=>fetch(base+url,{redirect:"manual",headers:{Cookie:sOrg.cookie}});
+  const detail=await (await get("/admin/hidra/jogador/"+player)).text();
+  assert.match(detail,/Telagem \(últimos 7 dias\)/);
+  assert.match(detail,/Pedir telagem/);
+  assert.match(detail,new RegExp('/admin/hidra/telagem/'+id));
+  const page=await (await get("/admin/hidra/telagem/"+id)).text();
+  assert.match(page,/Diário do disco \(USN\)/);
+  assert.match(page,/loader_x\.exe/);
+  assert.match(page,/Executável apagado/);
+  assert.match(page,/hidra-telagem\.js/);
+  assert.match(page,/CitizenFX_log/);
+  assert.equal((await get("/admin/hidra/telagem/999999")).status,200);
+  assert.match(await (await get("/admin/hidra/telagem/999999")).text(),/não existe ou já saiu/);
+});
+
+test("pedido da staff: comando report chega no sinal e o relatório pedido limpa o comando",async()=>{
+  const device=hidra.authDevice("Bearer "+token);
+  hidra.requestCommand("admin",device.id,"report");
+  const beat=hidra.heartbeat(hidra.authDevice("Bearer "+token),{seq:1,boot_id:"boot-tel-0002",app_version:"1.0.0"});
+  assert.equal(beat.command,"report");
+  telagem.saveReport(hidra.authDevice("Bearer "+token),zlib.gzipSync(JSON.stringify({...REPORT,reason:"pedido"})));
+  assert.equal(hidra.authDevice("Bearer "+token).command,null);
+  assert.ok(telagem.purgeOld(Date.now()+8*86400000)>=2,"relatórios saem depois de 7 dias");
+  assert.equal(telagem.reportsFor(player).length,0);
+});
