@@ -168,8 +168,8 @@ function screensTab(session,tournamentId,back){
         <small>${h(ago(p.created_at,now))} · ${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores na imagem`:""}</small></div>
       ${p.online?"":'<small class="bh-hd-sub">Sem sinal</small>'}
     </li>`).join("");
-  return panel("Telas dos jogadores",cards?`<ul class="bh-hd-screens">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print ainda. Os prints chegam sozinhos a cada 2 minutos enquanto o jogo do campeonato está aberto.</p>',
-    {hint:"Último print de cada PC. Chegam sozinhos a cada 2 min com o jogo aberto, e na hora de um alerta grave. Clique para ampliar."});
+  return panel("Telas dos jogadores",cards?`<ul class="bh-hd-screens">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print ainda. Os prints chegam sozinhos a cada 1 minuto enquanto o jogo do campeonato está aberto.</p>',
+    {hint:"Último print de cada PC. Chegam sozinhos a cada 1 min com o jogo aberto, e na hora de um alerta grave. Clique para ampliar."});
 }
 
 /** Alerta que aponta para um arquivo já visto (com impressão digital): "Marcar arquivo como cheat". */
@@ -372,7 +372,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
     const cards=d.prints.map(p=>`<li><a href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener"><img src="/admin/hidra/print/${Number(p.id)}" alt="Print de ${h(stamp(p.created_at))}" loading="lazy" width="320" height="180"><b class="bh-hd-shot-time">${h(stamp(p.created_at))}</b></a>
       <small>${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores`:""}${printNote(p)?" · "+h(printNote(p)):""}</small></li>`).join("");
     content=panel("Prints (últimos 7 dias)",cards?`<ul class="bh-hd-prints bh-hd-prints--big">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print guardado.</p>',
-      {hint:"Automáticos a cada 2 min com o jogo aberto e na hora de um alerta grave. Clique para ampliar."});
+      {hint:"Automáticos a cada 1 min com o jogo aberto e na hora de um alerta grave. Clique para ampliar."});
   }else if(current==="avisos"){
     const rows=alerts.map(f=>{const p=probePrint(d.prints,f)||printNear(d.prints,f.first_seen);
       return `<li class="bh-hd-aviso" data-sev="${h(f.severity)}"><div class="bh-hd-aviso-text">

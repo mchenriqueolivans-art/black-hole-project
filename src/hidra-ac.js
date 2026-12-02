@@ -94,10 +94,10 @@ const POLICY=Object.freeze({
   scan_seconds_in_game:30,
   print_minutes:3,
   // Prints automáticos (dono, 2026-12-01): só enquanto um jogo da política está aberto (a área de
-  // trabalho fora da partida não interessa e é invasivo), a cada 2 min na partida. Print por alerta
-  // grave e por pedido da staff acontecem sempre. 2 min ≈ 2,7 MB/h por jogador (JPEG ~90 KB).
+  // trabalho fora da partida não interessa e é invasivo), a cada 1 min na partida (dono, 2026-12-02: "de 1 em 1 minuto"). Print por alerta
+  // grave e por pedido da staff acontecem sempre. 1 min ≈ 5,4 MB/h por jogador (JPEG ~90 KB).
   print_only_in_game:true,
-  print_minutes_in_game:2,
+  print_minutes_in_game:1,
   prefetch_min_files:10,
   // Serviços obrigatórios ligados pelo próprio app (dono, 2026-12-02): o jogador não precisa clicar.
   // O achado de "estava desligado" continua indo para a staff; desligar no meio da partida é grave.
