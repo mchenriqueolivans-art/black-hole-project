@@ -175,7 +175,7 @@ async function handleAdmin(req,res,u,session){
       send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||"",rules:{saved:u.searchParams.get("salvo")==="1"}}));return true;
     }
     const player=/^\/admin\/hidra\/jogador\/(\d{16,22})$/.exec(p);
-    if(player){send(res,200,view.adminPlayer(session,player[1]));return true;}
+    if(player){send(res,200,view.adminPlayer(session,player[1],{tab:u.searchParams.get("aba")||""}));return true;}
     const report=/^\/admin\/hidra\/telagem\/(\d{1,12})$/.exec(p);
     if(report){send(res,200,view.adminReport(session,Number(report[1])));return true;}
     const shot=/^\/admin\/hidra\/print\/(\d{1,12})$/.exec(p);

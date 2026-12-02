@@ -68,7 +68,7 @@ test("API: relatório gzip vira alertas e aparece na página do jogador e na tel
   assert.ok(findings.some(f=>f.code==="REPORT_FLAG"&&/Executável apagado/.test(f.label)&&/loader_x\.exe/.test(f.detail)));
   assert.ok(findings.some(f=>f.code==="REPORT_FLAG"&&f.severity==="high"&&/Cheat Engine/.test(f.label)));
   const get=url=>fetch(base+url,{redirect:"manual",headers:{Cookie:sOrg.cookie}});
-  const detail=await (await get("/admin/hidra/jogador/"+player)).text();
+  const detail=await (await get("/admin/hidra/jogador/"+player+"?aba=pc")).text();
   assert.match(detail,/Telagem \(últimos 7 dias\)/);
   assert.match(detail,/Pedir telagem/);
   assert.match(detail,new RegExp('/admin/hidra/telagem/'+id));

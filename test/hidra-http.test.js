@@ -98,8 +98,13 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   assert.equal((await (await api("/api/ac/sinal",{seq:2,boot_id:"boot-http-0001"},token)).json()).command,"print");
 
   // Banir pela página do jogador derruba o app; tirar o banimento devolve.
-  const detail=await (await get("/admin/hidra/jogador/"+ana,sOrg)).text();
+  const detail=await (await get("/admin/hidra/jogador/"+ana+"?aba=pc",sOrg)).text();
   assert.match(detail,/Banir conta e PCs/);
+  // Abas do jogador (dono, 2026-12-02): registro com horário, prints e avisos separados.
+  const tempo=await (await get("/admin/hidra/jogador/"+ana,sOrg)).text();
+  assert.match(tempo,/class="bh-hd-log"/);assert.match(tempo,/Pareou o PC/);assert.match(tempo,/\[\d{2}\/\d{2} \d{2}:\d{2}:\d{2}\]/);
+  assert.match(await (await get("/admin/hidra/jogador/"+ana+"?aba=prints",sOrg)).text(),/Prints \(últimos 7 dias\)/);
+  assert.match(await (await get("/admin/hidra/jogador/"+ana+"?aba=avisos",sOrg)).text(),/<h2>Avisos<\/h2>/);
   assert.equal((await form("/admin/hidra/banir",sOrg,{discord_id:ana,motivo:"Cheat Engine na final",voltar:"/admin/hidra/jogador/"+ana})).status,302);
   const banned=await api("/api/ac/sinal",{seq:3,boot_id:"boot-http-0001"},token);
   assert.equal(banned.status,403);

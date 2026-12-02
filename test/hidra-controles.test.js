@@ -40,7 +40,7 @@ test("aba Jogadores e perfil com informações do PC",async()=>{
   assert.match(list,/Lia Jogadora/);
   assert.match(list,/Conectado agora/);
   assert.match(await (await get("/admin/hidra?aba=jogadores&q=ninguem-com-esse-nome")).text(),/Ninguém encontrado/);
-  const profile=await (await get("/admin/hidra/jogador/"+player)).text();
+  const profile=await (await get("/admin/hidra/jogador/"+player+"?aba=pc")).text();
   assert.match(profile,/Informações do PC/);
   assert.match(profile,/AMD Ryzen 7 5800X/);
   assert.match(profile,/RTX 3070/);

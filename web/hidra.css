@@ -131,3 +131,34 @@ tr[data-st="banido"] td:first-child{box-shadow:inset 3px 0 0 #f43f5e}
 .bh-hd-rules-help pre{white-space:pre;overflow:auto}
 
 .bh-hd-tag{display:inline-block;padding:.1rem .45rem;border-radius:6px;font:700 .68rem/1.4 ui-monospace,Consolas,monospace;letter-spacing:.06em;background:rgba(196,166,255,.14);color:#e9d5ff;border:1px solid rgba(196,166,255,.3)}
+/* ---- Página do jogador (dono, 2026-12-02): abas, registro com horário, prints e avisos ---- */
+.bh-hd-ptabs{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:1rem}
+.bh-hd-ptabs a{display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1rem;border-radius:999px;border:1px solid rgba(255,255,255,.12);color:#e8e2ff;font-weight:800;font-size:.88rem;text-decoration:none}
+.bh-hd-ptabs a:hover{border-color:rgba(167,139,250,.6)}
+.bh-hd-ptabs a[aria-current="page"]{background:#a78bfa;border-color:#a78bfa;color:#0b0712}
+.bh-hd-ptabs span{font-size:.72rem;padding:.05rem .45rem;border-radius:9px;background:rgba(255,255,255,.1)}
+.bh-hd-ptabs a[aria-current="page"] span{background:rgba(0,0,0,.18)}
+.bh-hd-log{list-style:none;margin:0;padding:1rem 1.2rem;border-radius:12px;background:#05040a;border:1px solid rgba(255,255,255,.06);
+  font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.86rem;line-height:1.95;overflow-x:auto}
+.bh-hd-log li{white-space:normal}
+.bh-hd-log time{color:#6b6480}
+.bh-hd-log-sev{color:#a78bfa}
+.bh-hd-log li[data-sev="high"] .bh-hd-log-sev{color:#f87171}
+.bh-hd-log li[data-sev="medium"] .bh-hd-log-sev{color:#fbbf24}
+.bh-hd-log li[data-sev="low"] .bh-hd-log-sev{color:#fde68a}
+.bh-hd-log-text{color:#ede9fe}
+.bh-hd-log-detail{color:#8f88a5}
+.bh-hd-log a{color:#c4b5fd;text-decoration:underline}
+.bh-hd-prints--big{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.bh-hd-prints a,.bh-hd-aviso-shot{position:relative;display:block}
+.bh-hd-shot-time{position:absolute;left:.5rem;bottom:.5rem;padding:.12rem .5rem;border-radius:6px;background:rgba(0,0,0,.7);font-size:.72rem;font-variant-numeric:tabular-nums}
+.bh-hd-avisos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.bh-hd-aviso{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:1.2rem;padding:1.1rem 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.bh-hd-aviso:last-child{border-bottom:0}
+.bh-hd-aviso-text{display:flex;flex-direction:column;gap:.35rem;min-width:0}
+.bh-hd-aviso-text>b{font-size:1.05rem}
+.bh-hd-aviso-top{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.bh-hd-aviso-top time{font-weight:800;color:#c4b5fd;font-variant-numeric:tabular-nums}
+.bh-hd-aviso-shot img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.1)}
+.bh-hd-aviso-shot.is-empty{display:grid;place-items:center;aspect-ratio:16/9;border-radius:10px;border:1px dashed rgba(255,255,255,.15);color:#8f88a5;font-size:.8rem}
+@media (max-width:719px){.bh-hd-aviso{grid-template-columns:1fr}}
