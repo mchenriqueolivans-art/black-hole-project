@@ -63,6 +63,11 @@ const LABEL={usn:"Diário do disco (USN)",prefetch:"Prefetch",bam:"BAM",pca:"PCA
   conexoes:"Conexões",rede:"Rede e VPN",usb:"USB",pci:"PCI",injecao:"Injeção (IMP)"};
 const EXEC_EXT=/\.(exe|dll|sys|scr|bat|cmd|ps1|vbs|ahk|lua|py|jar|msi)$/i;
 const CLEANERS=/^(fsutil|wevtutil|ccleaner|bleachbit|privazer|wise ?care|eraser)/i;
+// Ruído que não é cheat: saídas de compilação, caches, atualizações, Temp do sistema e scripts do PowerShell.
+const TEMP_PATH=/\\Windows\\Temp\\|\\AppData\\Local\\Temp\\|\\AppData\\Local\\Microsoft\\/i;
+const NOISE_PATH=/\\(bin|obj)\\(debug|release|x64|x86)\\|\\node_modules\\|\\\.git\\|\\WinSxS\\|\\SoftwareDistribution\\|\\Package Cache\\|\\NuGet\\|\\\.nuget\\|\\Windows\\Installer\\|\\Program Files( \(x86\))?\\(Common Files|WindowsApps)\\/i;
+const NOISE_NAME=/^__psscriptpolicytest_|^~|\.tmp$/i;
+const USER_DIRS=/\\(Downloads|Desktop|Área de Trabalho|Documents|Documentos)\\/i;
 
 function dir(){return path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra","reports");}
 const clip=(v,n)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").slice(0,n);
@@ -97,16 +102,30 @@ function analyze(report,policy=hidra.policy()){
   const sigs=policy.signatures.processes;
   const counts={},flags=[];
   const match=name=>{const n=String(name||"").toLowerCase().replace(/\.(exe|pf)$/,"");return sigs.find(s=>n.includes(s.match));};
+  // Programas que de fato RODARAM (Prefetch, BAM, PCA): "rodou e depois apagou" é o padrão de quem esconde cheat.
+  const ran=new Set();
+  for(const r of report.sections.prefetch||[])ran.add(String(r.exe||String(r.name||"").replace(/-[0-9A-F]{8}\.pf$/i,"")).toLowerCase());
+  for(const r of [...(report.sections.bam||[]),...(report.sections.pca||[])])ran.add(base(r.path).toLowerCase());
+  const seenDeleted=new Set();
   for(const [key,rows] of Object.entries(report.sections)){
     counts[key]=rows.length;
     rows.forEach((r,index)=>{
       const name=r.name||r.exe||base(r.path||r.original||r.target);
       const sig=match(name);
       if(sig){flags.push({section:key,index,severity:sig.severity,why:"Nome de programa suspeito: "+sig.label,label:sig.label});return;}
-      if(key==="usn"&&EXEC_EXT.test(r.name||"")&&/DELETE|RENAME_OLD/.test(r.reason||""))
-        flags.push({section:key,index,severity:"medium",why:/DELETE/.test(r.reason)?"Executável apagado":"Executável renomeado",label:r.name});
+      if(key==="usn"&&EXEC_EXT.test(r.name||"")&&/DELETE|RENAME_OLD/.test(r.reason||"")){
+        // Teste de falso alarme na vida real (dono, 2026-12-02): 635 destaques num PC limpo, quase todos
+        // de pastas de compilação, Temp e scripts de teste do PowerShell. Agora: um destaque por arquivo,
+        // grave só se rodou e foi apagado; leve se sumiu de Downloads/Área de Trabalho; ruído ignorado.
+        const nm=String(r.name).toLowerCase();
+        if(NOISE_NAME.test(nm)||NOISE_PATH.test(String(r.path||""))||seenDeleted.has(nm))return;
+        const deleted=/DELETE/.test(r.reason||"");
+        // Pasta desconhecida ("?\nome": o pai já não existe) é sinal mais fraco: médio.
+        if(ran.has(nm)){seenDeleted.add(nm);flags.push({section:key,index,severity:/^\?\\/.test(String(r.path||""))?"medium":"high",why:deleted?"Rodou e depois foi apagado":"Rodou e depois foi renomeado",label:r.name});}
+        else if(!TEMP_PATH.test(String(r.path||""))&&USER_DIRS.test(String(r.path||""))&&/\.(exe|dll|ahk|lua|bat|cmd|ps1)$/i.test(nm)){seenDeleted.add(nm);flags.push({section:key,index,severity:"low",why:deleted?"Executável apagado (Downloads/Área de Trabalho)":"Executável renomeado (Downloads/Área de Trabalho)",label:r.name});}
+      }
       else if(key==="recycle"&&EXEC_EXT.test(r.name||r.original||""))
-        flags.push({section:key,index,severity:"medium",why:"Executável na lixeira",label:r.name||base(r.original)});
+        flags.push({section:key,index,severity:"low",why:"Executável na lixeira",label:r.name||base(r.original)});
       else if((key==="prefetch"||key==="bam"||key==="pca")&&CLEANERS.test(base(name)))
         flags.push({section:key,index,severity:"low",why:"Ferramenta de limpeza de rastros",label:base(name)});
     });
@@ -123,7 +142,9 @@ function analyze(report,policy=hidra.policy()){
 function lastMinuteCleanup(report,flags){
   const usn=report.sections.usn||[];
   const at=r=>Date.parse(r.t||"")||0;
-  const pfDeletes=usn.map((r,i)=>({r,i})).filter(({r})=>/DELETE/.test(r.reason||"")&&/\.pf$/i.test(r.name||""));
+  // Só o Prefetch de verdade (C:\Windows\Prefetch\X.EXE-XXXXXXXX.pf); um .pf solto em outra pasta não conta.
+  const pfDeletes=usn.map((r,i)=>({r,i})).filter(({r})=>/DELETE/.test(r.reason||"")&&/-[0-9A-F]{8}\.pf$/i.test(r.name||"")
+    &&(/\\Windows\\Prefetch\\/i.test(r.path||"")||/^\?\\/.test(r.path||"")||!r.path));
   const usedPf=new Set();
   usn.forEach((r,index)=>{
     if(!/DELETE/.test(r.reason||"")||!/\.exe$/i.test(r.name||""))return;
@@ -132,7 +153,7 @@ function lastMinuteCleanup(report,flags){
     if(!pf)return;
     usedPf.add(pf.i);
     // Substitui o destaque comum de "Executável apagado" pelo grave.
-    for(let k=flags.length-1;k>=0;k--)if(flags[k].section==="usn"&&flags[k].index===index&&flags[k].severity!=="high")flags.splice(k,1);
+    for(let k=flags.length-1;k>=0;k--)if(flags[k].section==="usn"&&flags[k].index===index)flags.splice(k,1);
     flags.push({section:"usn",index,severity:"high",why:"Limpeza de última hora: apagou o programa e o rastro dele no Prefetch",label:r.name});
   });
   for(const {r,i} of pfDeletes)if(!usedPf.has(i)&&!flags.some(f=>f.section==="usn"&&f.index===i))

@@ -25,7 +25,7 @@ const REPORT={boot_id:"boot-tel-0001",reason:"inicio",generated_at:"2026-12-02T0
     usn:[{t:"2026-12-02T02:58:00Z",name:"loader_x.exe",path:"C:\\Users\\p\\Downloads\\loader_x.exe",reason:"FILE_DELETE",vol:"C:"},
       {t:"2026-12-02T02:50:00Z",name:"notas.txt",path:"C:\\Users\\p\\notas.txt",reason:"FILE_CREATE",vol:"C:"},
       {t:"2026-12-02T02:40:00Z",name:"jogo.exe",path:"C:\\Games\\jogo.exe",reason:"FILE_CREATE",vol:"C:"}],
-    prefetch:[{name:"CHEATENGINE-X86_64.EXE-1A2B3C4D.pf",exe:"CHEATENGINE-X86_64.EXE",last_run:"2026-12-02T01:00:00Z",runs:4},
+    prefetch:[{name:"LOADER_X.EXE-0F0F0F0F.pf",exe:"LOADER_X.EXE",last_run:"2026-12-02T02:57:00Z",runs:1},{name:"CHEATENGINE-X86_64.EXE-1A2B3C4D.pf",exe:"CHEATENGINE-X86_64.EXE",last_run:"2026-12-02T01:00:00Z",runs:4},
       {name:"DISCORD.EXE-11111111.pf",exe:"DISCORD.EXE",last_run:"2026-12-02T02:00:00Z"}],
     recycle:[{name:"aim.dll",original:"C:\\Users\\p\\Desktop\\aim.dll",deleted_at:"2026-12-02T02:55:00Z",size:4096}],
     game_logs:[{game:"fivem",name:"CitizenFX_log_2026-12-02.log",path:"C:\\Users\\p\\AppData\\Local\\FiveM\\logs\\x.log",t:"2026-12-02T02:00:00Z",size:73000}],
@@ -48,10 +48,20 @@ test("análise: nome de cheat, executável apagado e na lixeira ficam marcados; 
   const {counts,flags}=telagem.analyze(r);
   assert.equal(counts.usn,3);
   const why=flags.map(f=>f.section+":"+f.index+":"+f.why);
-  assert.ok(why.includes("usn:0:Executável apagado"));
-  assert.ok(why.some(w=>w.startsWith("prefetch:0:Nome de programa suspeito: Cheat Engine")));
+  assert.ok(why.includes("usn:0:Rodou e depois foi apagado"),"rodou (Prefetch) e foi apagado = destaque");
+  assert.ok(why.some(w=>w.startsWith("prefetch:1:Nome de programa suspeito: Cheat Engine")));
   assert.ok(why.includes("recycle:0:Executável na lixeira"));
-  assert.ok(!why.some(w=>w.startsWith("usn:1")||w.startsWith("usn:2")||w.startsWith("prefetch:1")),"arquivo comum não é marcado");
+  assert.ok(!why.some(w=>w.startsWith("usn:1")||w.startsWith("usn:2")||w.startsWith("prefetch:2")),"arquivo comum não é marcado");
+  // Ruído de falso alarme (teste real, 2026-12-02: 635 destaques num PC limpo): compilação, Temp sem
+  // execução e scripts do PowerShell não contam; o mesmo arquivo apagado várias vezes conta uma vez.
+  const noise=telagem.analyze(telagem.sanitize({sections:{usn:[
+    {t:"2026-12-02T02:00:00Z",name:"App.Tests.exe",path:"C:\\dev\\App\\bin\\Debug\\net8.0\\App.Tests.exe",reason:"FILE_DELETE"},
+    {t:"2026-12-02T02:00:00Z",name:"__PSScriptPolicyTest_ab12.ps1",path:"C:\\Users\\p\\AppData\\Local\\Temp\\__PSScriptPolicyTest_ab12.ps1",reason:"FILE_DELETE"},
+    {t:"2026-12-02T02:00:00Z",name:"setup_tmp.exe",path:"C:\\Users\\p\\AppData\\Local\\Temp\\setup_tmp.exe",reason:"FILE_DELETE"},
+    {t:"2026-12-02T02:00:00Z",name:"x.exe",path:"C:\\Users\\p\\Downloads\\x.exe",reason:"FILE_DELETE"},
+    {t:"2026-12-02T02:01:00Z",name:"x.exe",path:"C:\\Users\\p\\Downloads\\x.exe",reason:"FILE_DELETE"},
+    {t:"2026-12-02T02:00:00Z",name:"teste-1.pf",path:"C:\\Users\\p\\AppData\\Local\\Temp\\teste-1.pf",reason:"FILE_DELETE"}]}})).flags;
+  assert.deepEqual(noise.map(f=>f.index+":"+f.severity),["3:low"],"só o x.exe de Downloads, uma vez, leve");
 });
 
 test("API: relatório gzip vira alertas e aparece na página do jogador e na tela de telagem",async()=>{
@@ -65,7 +75,7 @@ test("API: relatório gzip vira alertas e aparece na página do jogador e na tel
   // Segundo automático logo depois: segura (pedido da staff passaria).
   assert.equal((await post(zlib.gzipSync(JSON.stringify(REPORT)))).status,429);
   const findings=hidra.findings({status:"all",discordId:player});
-  assert.ok(findings.some(f=>f.code==="REPORT_FLAG"&&/Executável apagado/.test(f.label)&&/loader_x\.exe/.test(f.detail)));
+  assert.ok(findings.some(f=>f.code==="REPORT_FLAG"&&/Rodou e depois foi apagado/.test(f.label)&&/loader_x\.exe/.test(f.detail)));
   assert.ok(findings.some(f=>f.code==="REPORT_FLAG"&&f.severity==="high"&&/Cheat Engine/.test(f.label)));
   const get=url=>fetch(base+url,{redirect:"manual",headers:{Cookie:sOrg.cookie}});
   const detail=await (await get("/admin/hidra/jogador/"+player+"?aba=pc")).text();
@@ -75,7 +85,7 @@ test("API: relatório gzip vira alertas e aparece na página do jogador e na tel
   const page=await (await get("/admin/hidra/telagem/"+id)).text();
   assert.match(page,/Diário do disco \(USN\)/);
   assert.match(page,/loader_x\.exe/);
-  assert.match(page,/Executável apagado/);
+  assert.match(page,/Rodou e depois foi apagado/);
   assert.match(page,/hidra-telagem\.js/);
   assert.match(page,/CitizenFX_log/);
   assert.equal((await get("/admin/hidra/telagem/999999")).status,200);
@@ -95,12 +105,12 @@ test("pedido da staff: comando report chega no sinal e o relatório pedido limpa
 
 test("limpeza de última hora: apagou o .exe e o .pf dele em 30 min = grave; linha do tempo em ordem",async()=>{
   const rep=telagem.sanitize({reason:"pedido",sections:{usn:[
-    {t:"2026-12-02T20:34:00Z",name:"menu.zip",path:"C:\Users\p\Downloads\menu.zip",reason:"FILE_CREATE"},
-    {t:"2026-12-02T20:35:00Z",name:"inject.exe",path:"C:\Users\p\Downloads\menu\inject.exe",reason:"FILE_CREATE"},
-    {t:"2026-12-02T20:49:00Z",name:"inject.exe",path:"C:\Users\p\Downloads\menu\inject.exe",reason:"FILE_DELETE"},
-    {t:"2026-12-02T20:50:00Z",name:"INJECT.EXE-77A1B2C3.pf",path:"C:\Windows\Prefetch\INJECT.EXE-77A1B2C3.pf",reason:"FILE_DELETE"},
-    {t:"2026-12-02T21:30:00Z",name:"OUTRO.EXE-11111111.pf",path:"C:\Windows\Prefetch\OUTRO.EXE-11111111.pf",reason:"FILE_DELETE"}],
-    pca:[{path:"C:\Users\p\Downloads\menu\inject.exe",t:"2026-12-02T20:48:00Z"}]}});
+    {t:"2026-12-02T20:34:00Z",name:"menu.zip",path:"C:\\Users\\p\\Downloads\\menu.zip",reason:"FILE_CREATE"},
+    {t:"2026-12-02T20:35:00Z",name:"inject.exe",path:"C:\\Users\\p\\Downloads\\menu\\inject.exe",reason:"FILE_CREATE"},
+    {t:"2026-12-02T20:49:00Z",name:"inject.exe",path:"C:\\Users\\p\\Downloads\\menu\\inject.exe",reason:"FILE_DELETE"},
+    {t:"2026-12-02T20:50:00Z",name:"INJECT.EXE-77A1B2C3.pf",path:"C:\\Windows\\Prefetch\\INJECT.EXE-77A1B2C3.pf",reason:"FILE_DELETE"},
+    {t:"2026-12-02T21:30:00Z",name:"OUTRO.EXE-11111111.pf",path:"C:\\Windows\\Prefetch\\OUTRO.EXE-11111111.pf",reason:"FILE_DELETE"}],
+    pca:[{path:"C:\\Users\\p\\Downloads\\menu\\inject.exe",t:"2026-12-02T20:48:00Z"}]}});
   const {flags}=telagem.analyze(rep);
   const at=i=>flags.filter(f=>f.section==="usn"&&f.index===i);
   assert.equal(at(2).length,1);
