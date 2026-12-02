@@ -115,6 +115,7 @@ dotnet run --project tests/HidraAC.Tests -- --ui-preview C:\temp\telas   # salva
 dotnet run --project tests/HidraAC.Tests -- --agent-smoke                  # liga o agente 12 s sem servidor
 dotnet run --project tests/HidraAC.Tests -- --tray-smoke                   # janela escondida quando ja pareado
 dotnet run --project tests/HidraAC.Tests -- --ban-smoke                    # trava de banimento (previa, fora da tela)
+dotnet run --project tests/HidraAC.Tests -- --ui-stress                    # 200x abre/fecha/estados/escalas, zero excecao
 dotnet run --project tests/HidraAC.Tests -- --make-icon src/HidraAC/Assets/hidra.ico   # regera o icone da logo
 ```
 

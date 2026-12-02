@@ -19,7 +19,6 @@ internal sealed class MainForm : Form
     private AgentStatus _status;
     private PlayerView _view;
     private float _s = 1f;
-    private readonly Dictionary<string, Font> _fonts = new();
     private readonly Dictionary<string, RectangleF> _hit = new();
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 50 };
     private long _lastFull;
@@ -109,17 +108,14 @@ internal sealed class MainForm : Form
     private float D(float v) => v * _s;
     private RectangleF R(float x, float y, float w, float h) => new(D(x), D(y), D(w), D(h));
 
-    private Font F(string key, Func<Font> make)
-    {
-        if (!_fonts.TryGetValue(key, out var f)) _fonts[key] = f = make();
-        return f;
-    }
+    /// <summary>Fonte de desenho: vem do cache estatico (FontCache), que nunca descarta. A chave so documenta o uso.</summary>
+    private static Font F(string key, Func<Font> make) => make();
 
     private void UpdateScale()
     {
+        // Nada de Dispose em fonte aqui: as de desenho sao do cache estatico e as dos controles sao trocadas
+        // por instancias novas (a antiga fica com o GC), entao nenhum controle fica com fonte descartada.
         _s = PreviewScale ?? Math.Max(1f, DeviceDpi / 96f);
-        foreach (var f in _fonts.Values) f.Dispose();
-        _fonts.Clear();
         ClientSize = new Size((int)Math.Round(LW * _s), (int)Math.Round(LH * _s));
         LayoutChildren();
         Invalidate();
@@ -152,13 +148,17 @@ internal sealed class MainForm : Form
 
     private void LayoutChildren()
     {
-        _code.Font = F("mono", () => Theme.Mono(D(28)));
+        var monoPx = D(28);
+        if (_code.Font is null || Math.Abs(_code.Font.Size - monoPx) > 0.05f || _code.Font.Unit != GraphicsUnit.Pixel)
+            _code.Font = FontCache.Owned(Theme.MonoFamily, monoPx, FontStyle.Bold);
         var box = FieldBox;
         _code.Width = (int)(box.Width - D(24));
         _code.Location = new Point((int)(box.X + D(12)), (int)(box.Y + (box.Height - _code.Height) / 2));
         var btn = R(40, 366, 340, 48);
         _connect.Bounds = Rectangle.Round(btn);
-        _connect.Font = F("btn", () => Theme.Display(D(16)));
+        var btnPx = D(16);
+        if (_connect.Font is null || Math.Abs(_connect.Font.Size - btnPx) > 0.05f || _connect.Font.Unit != GraphicsUnit.Pixel)
+            _connect.Font = FontCache.Owned(Theme.DisplayFamily, btnPx, FontStyle.Bold);
         _connect.Radius = D(12);
     }
 
@@ -199,14 +199,23 @@ internal sealed class MainForm : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        Theme.HighQuality(g);
-        g.Clear(Theme.Background);
-        _hit.Clear();
+        try
+        {
+            Theme.HighQuality(g);
+            g.Clear(Theme.Background);
+            _hit.Clear();
 
-        Draw.Glow(g, new PointF(D(210), D(150)), D(230), Theme.Accent, 22);
-        PaintHeader(g);
-        if (_status.Phase == AgentPhase.NeedCode) PaintCode(g);
-        else PaintStatus(g);
+            Draw.Glow(g, new PointF(D(210), D(150)), D(230), Theme.Accent, 22);
+            PaintHeader(g);
+            if (_status.Phase == AgentPhase.NeedCode) PaintCode(g);
+            else PaintStatus(g);
+        }
+        catch (Exception ex)
+        {
+            // Desenho nunca derruba o app nem abre a caixa de erro do .NET: loga e mostra o fundo.
+            UiErrors.Report("MainForm.OnPaint", ex);
+            try { g.Clear(Theme.Background); } catch { /* ignora */ }
+        }
     }
 
     private void PaintHeader(Graphics g)
@@ -701,8 +710,7 @@ internal sealed class MainForm : Form
     {
         if (disposing)
         {
-            _timer.Dispose();
-            foreach (var f in _fonts.Values) f.Dispose();
+            _timer.Dispose(); // fontes: nenhuma e descartada aqui (cache estatico / fontes dos controles ficam com eles)
         }
         base.Dispose(disposing);
     }

@@ -16,6 +16,16 @@ internal static class Program
         var opts = CliOptions.Parse(args);
         Log.Init();
 
+        // Antes de qualquer janela: erro na tela so loga e segue (a caixa "excecao sem tratamento" do .NET nunca aparece).
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => UiErrors.Report("ThreadException", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("erro fatal", e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Warn("tarefa com erro", e.Exception);
+            e.SetObserved();
+        };
+
         if (opts.SelfTest)
         {
             try { return SelfTest.Run(); }
@@ -71,14 +81,6 @@ internal static class Program
             return 0;
         }
 
-        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_, e) => Log.Error("erro na tela", e.Exception);
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("erro fatal", e.ExceptionObject as Exception);
-        TaskScheduler.UnobservedTaskException += (_, e) =>
-        {
-            Log.Warn("tarefa com erro", e.Exception);
-            e.SetObserved();
-        };
 
         var api = new ApiClient(baseUri!, SystemProbe.AppVersion);
         using var agent = new Agent(api, new TokenStore());

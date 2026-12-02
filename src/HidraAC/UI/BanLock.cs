@@ -152,6 +152,19 @@ internal sealed class BanLockWindow : Form
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        try
+        {
+            PaintLock(e);
+        }
+        catch (Exception ex)
+        {
+            UiErrors.Report("BanLockWindow.OnPaint", ex);
+            try { e.Graphics.Clear(Color.Black); } catch { /* ignora */ }
+        }
+    }
+
+    private void PaintLock(PaintEventArgs e)
+    {
         if (_background is null || _background.Size != ClientSize)
         {
             _background?.Dispose();

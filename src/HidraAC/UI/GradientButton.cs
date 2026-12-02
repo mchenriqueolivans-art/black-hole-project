@@ -22,7 +22,18 @@ internal sealed class GradientButton : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        var g = e.Graphics;
+        try
+        {
+            PaintButton(e.Graphics);
+        }
+        catch (Exception ex)
+        {
+            UiErrors.Report("GradientButton.OnPaint", ex);
+        }
+    }
+
+    private void PaintButton(Graphics g)
+    {
         Theme.HighQuality(g);
         g.Clear(Parent?.BackColor ?? Theme.Background);
         var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);

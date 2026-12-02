@@ -40,12 +40,13 @@ internal static class Theme
     public static readonly string MonoFamily = Pick("Cascadia Mono", "Consolas");
 
     /// <summary>Fontes em pixels (o tamanho ja vem multiplicado pela escala de DPI).</summary>
+    /// <summary>Fontes de DESENHO (cache estatico, nunca descartadas). Nao atribua a Control.Font: use FontCache.Owned.</summary>
     public static Font Display(float px, bool bold = true)
-        => new(DisplayFamily, px, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+        => FontCache.Get(DisplayFamily, px, bold ? FontStyle.Bold : FontStyle.Regular);
 
-    public static Font Body(float px, FontStyle style = FontStyle.Regular) => new(TextFamily, px, style, GraphicsUnit.Pixel);
+    public static Font Body(float px, FontStyle style = FontStyle.Regular) => FontCache.Get(TextFamily, px, style);
 
-    public static Font Mono(float px) => new(MonoFamily, px, FontStyle.Bold, GraphicsUnit.Pixel);
+    public static Font Mono(float px) => FontCache.Get(MonoFamily, px, FontStyle.Bold);
 
     public static void HighQuality(Graphics g)
     {

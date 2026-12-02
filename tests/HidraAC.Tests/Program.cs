@@ -10,6 +10,7 @@ if (args.Length == 2 && args[0] == "--ui-preview") return UiPreview.Render(args[
 if (args.Length == 1 && args[0] == "--agent-smoke") return AgentSmoke.Run();
 if (args.Length == 1 && args[0] == "--tray-smoke") return TraySmoke.Run();
 if (args.Length == 1 && args[0] == "--ban-smoke") return BanSmoke.Run();
+if (args.Length == 1 && args[0] == "--ui-stress") return UiStress.Run();
 if (args.Length == 2 && args[0] == "--make-icon")
 {
     using var ico = File.Create(args[1]);
