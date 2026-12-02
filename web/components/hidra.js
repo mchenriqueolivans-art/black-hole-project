@@ -44,7 +44,7 @@ const CODE_LABEL={
   WINDOW_HIDDEN_FROM_CAPTURE:"Janela escondida da captura de tela",OVERLAY_WINDOW:"Overlay por cima do jogo",
   GAME_HANDLE_ACCESS:"Programa com acesso à memória do jogo",MENU_PROBE:"Teste de menu (teclas de abrir cheat)",RULE_MATCH:"Regra",
   APP_UNOFFICIAL:"Hidra AC modificado (não é a versão oficial)",DEVICE_MISMATCH:"Sinal vindo de outro PC",
-  APP_FLOOD:"App mandando dados demais",APP_SUSPENDED:"Hidra AC foi congelado (processo suspenso)",HEARTBEAT_GAP:"Hidra AC ficou sem falar com o site",
+  APP_FLOOD:"App mandando dados demais",APP_UPLOAD_LOSS:"Prints não estão chegando",APP_SUSPENDED:"Hidra AC foi congelado (processo suspenso)",HEARTBEAT_GAP:"Hidra AC ficou sem falar com o site",
   APP_CLOSED_IN_GAME:"Fechou o Hidra AC com o jogo aberto",APP_SILENT_IN_GAME:"Hidra AC parou de responder com o jogo aberto",
   REPORT_FLAG:"Telagem",HASH_MATCH:"Arquivo de cheat já conhecido",STRING_MATCH:"Texto de cheat dentro de um executável"
 };
@@ -192,8 +192,11 @@ function probeSummary(f){
   let d={};try{d=JSON.parse(f.data_json||"{}");}catch{d={};}
   const keys=Array.isArray(d.keys)?d.keys:[];
   if(!keys.length)return "";
-  const win=w=>[w.exe||w.title||"janela",w.class&&"classe "+w.class,w.signature&&"assinatura "+w.signature,w.hidden&&"escondida do print"].filter(Boolean).join(", ");
+  const win=w=>[w.exe||w.title||"janela",w.exe&&w.title&&"título \""+w.title+"\"",w.class&&"classe "+w.class,w.signature&&"assinatura "+w.signature,
+    w.hidden&&"escondida do print",w.path&&"em "+w.path].filter(Boolean).join(", ");
   const rows=keys.map(k=>{
+    // Sem foco no jogo o app não aperta a tecla (não arrisca apertar Delete em outra janela): não é resultado limpo.
+    if(k.sem_foco)return `<li><b>${h(k.key||"?")}</b>: não testada — o jogo não estava em primeiro plano</li>`;
     const news=(k.new_windows||[]).map(win),changed=(k.changed_windows||[]).map(win);
     const hit=news.length||changed.length||Number(k.diff_pct)>3;
     return `<li${hit?' data-warn="1"':""}><b>${h(k.key||"?")}</b>: ${h([news.length?"janela nova: "+news.join(" | "):"",changed.length?"janela mudou: "+changed.join(" | "):"",

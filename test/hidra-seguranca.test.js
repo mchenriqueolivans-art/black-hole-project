@@ -271,13 +271,13 @@ test("política v1.4: listas de overlay, handle, elevado e disfarce chegam ao ap
   assert.deepEqual(ass.policy().menu_probe_keys,hidra.POLICY.menu_probe_keys,"lista inválida = volta para as fixas");
   store.run("DELETE FROM hidra_settings WHERE key='menu_probe_keys'");
   ass.invalidate();
-  assert.deepEqual(ass.setProbeKeys(org,"F8, rightshift;F8  x").keys,["F8","rightshift","x"],"aceita vírgula/espaço e tira repetida");
-  assert.deepEqual(ass.policy().menu_probe_keys,["F8","rightshift","x"]);
-  assert.match(store.row("SELECT metadata FROM audit_logs WHERE event='hidra.probe_keys' ORDER BY id DESC LIMIT 1").metadata,/F8, rightshift, x/);
+  assert.deepEqual(ass.setProbeKeys(org,"F8, rightshift;F8  Pause").keys,["F8","rightshift","Pause"],"aceita vírgula/espaço e tira repetida");
+  assert.deepEqual(ass.policy().menu_probe_keys,["F8","rightshift","Pause"]);
+  assert.match(store.row("SELECT metadata FROM audit_logs WHERE event='hidra.probe_keys' ORDER BY id DESC LIMIT 1").metadata,/F8, rightshift, Pause/);
   assert.throws(()=>ass.setProbeKeys(org,"F8, Banana"),/Tecla desconhecida: "Banana"/);
-  assert.throws(()=>ass.setProbeKeys(org,"F25"),/Tecla desconhecida/);
-  assert.throws(()=>ass.setProbeKeys(org,"a b c d e f g h i j k"),/No máximo 10/);
-  assert.deepEqual(ass.probeKeys().keys,["F8","rightshift","x"],"erro não muda o que estava salvo");
+  assert.throws(()=>ass.setProbeKeys(org,"F13"),/Tecla desconhecida/);
+  assert.throws(()=>ass.setProbeKeys(org,"F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11"),/No máximo 10/);
+  assert.deepEqual(ass.probeKeys().keys,["F8","rightshift","Pause"],"erro não muda o que estava salvo");
   assert.deepEqual(ass.setProbeKeys(org,"  "),{keys:hidra.POLICY.menu_probe_keys,custom:false},"vazio volta para as fixas");
   assert.throws(()=>ass.addSignature(org,{kind:"process",value:"ce"}),/4 a 80/);
   assert.throws(()=>ass.addSignature(org,{kind:"window",value:"abc"}),/4 a 80/);
@@ -304,4 +304,41 @@ test("painel: staff troca as teclas do teste de menu pela aba Assinaturas",async
   assert.match(await (await get("/admin/hidra?aba=auditoria")).text(),/Trocou as teclas do teste de menu/);
   await form("/admin/hidra/teclas",{teclas:""});
   assert.equal(ass.probeKeys().custom,false);
+});
+
+test("v1.8: janelas do teste de menu em português, tecla sem foco, saúde do app e prints que não chegam",async()=>{
+  const d=newDevice("18");
+  const T=Date.now();
+  hidra.addFindings(d.device,{findings:[{code:"MENU_PROBE",severity:"high",label:"Menu apareceu ao apertar F8",detail:"janela nova: loaderx.exe",
+    data:{keys:[{key:"F8",sem_foco:false,diff_pct:9.26,closed_diff_pct:0.1,changed_windows:[],
+        new_windows:[{pid:4321,exe:"loaderx.exe",caminho:"C:/Users/x/Downloads/loaderx.exe",titulo:"menu",classe:"WindowsForms10",assinatura:"nenhuma",captura:"escondida",retangulo:"700,350,520x380",lixo:"fora"}]},
+      {key:"Insert",sem_foco:true,diff_pct:0,closed_diff_pct:0,new_windows:[],changed_windows:[]}]}}]},{now:T});
+  const saved=JSON.parse(store.row("SELECT data_json FROM hidra_findings WHERE device_id=? AND code='MENU_PROBE'",d.device.id).data_json);
+  assert.deepEqual(saved.keys[0].new_windows[0],{exe:"loaderx.exe",path:"C:/Users/x/Downloads/loaderx.exe",class:"WindowsForms10",title:"menu",signature:"nenhuma",rect:"700,350,520x380",pid:4321,hidden:true});
+  assert.equal(saved.keys[0].sem_foco,undefined);
+  assert.equal(saved.keys[1].sem_foco,true);
+  const page=await (await get("/admin/hidra/jogador/"+d.id+"?aba=avisos")).text();
+  assert.match(page,/<b>F8<[/]b>: janela nova: loaderx[.]exe, título &quot;menu&quot;, classe WindowsForms10, assinatura nenhuma, escondida do print, em C:[/]Users[/]x[/]Downloads[/]loaderx[.]exe · tela mudou 9,3%/);
+  assert.match(page,/<li><b>Insert<[/]b>: não testada — o jogo não estava em primeiro plano<[/]li>/);
+
+  // Saúde do app no sinal: guarda só números válidos; app antigo (sem os campos) não apaga nada.
+  const beat=(seq,extra)=>hidra.heartbeat(hidra.authDevice("Bearer "+d.token),{seq,boot_id:"boot-saude-0001",app_version:"1.6.0",...extra},{now:T+seq*1000});
+  beat(1,{scan_errors:3,counters:{achados:{sent:12,acked:12},prints:{sent:8,acked:1},arquivos:{sent:400,acked:999},lixo:{sent:1,acked:1},relatorios:{sent:"x",acked:1}}});
+  const health=JSON.parse(store.row("SELECT health_json FROM hidra_devices WHERE id=?",d.device.id).health_json);
+  assert.equal(health.scan_errors,3);
+  assert.deepEqual(health.counters,{achados:{sent:12,acked:12},prints:{sent:8,acked:1},arquivos:{sent:400,acked:400}});
+  const loss=()=>store.row("SELECT COUNT(*) n,MAX(severity) s FROM hidra_findings WHERE device_id=? AND code='APP_UPLOAD_LOSS'",d.device.id);
+  assert.equal(loss().n,0,"menos de 10 tentativas ainda não acusa");
+  beat(2,{});
+  assert.equal(JSON.parse(store.row("SELECT health_json FROM hidra_devices WHERE id=?",d.device.id).health_json).scan_errors,3);
+  beat(3,{scan_errors:0,counters:{prints:{sent:30,acked:4}}});
+  assert.deepEqual({...loss()},{n:1,s:"medium"});
+  beat(4,{scan_errors:0,counters:{prints:{sent:40,acked:5}}});
+  assert.equal(loss().n,1,"repetido só soma (não enche a lista)");
+  const other=newDevice("19");
+  hidra.heartbeat(other.device,{seq:1,boot_id:"boot-saude-0002",app_version:"1.6.0",scan_errors:0,counters:{prints:{sent:30,acked:29}}},{now:T});
+  assert.equal(store.row("SELECT COUNT(*) n FROM hidra_findings WHERE device_id=? AND code='APP_UPLOAD_LOSS'",other.device.id).n,0);
+  const pc=await (await get("/admin/hidra/jogador/"+d.id+"?aba=pc")).text();
+  assert.match(pc,/<div data-warn="1"><dt>Envios aceitos nesta abertura<[/]dt><dd>prints 5[/]40<[/]dd>/);
+  assert.match(pc,/<dt>Erros na última varredura<[/]dt><dd>Nenhum<[/]dd>/);
 });

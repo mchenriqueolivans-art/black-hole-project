@@ -49,7 +49,8 @@ function policy(){
 // ---- teclas do teste de menu ------------------------------------------------------------------
 // Só nomes que o app conhece (hidra-ac: MenuProbeRules.VirtualKey). Tecla desconhecida o app ignora,
 // então recusar aqui evita a staff achar que testou uma tecla que nunca foi apertada.
-const PROBE_KEY=/^(?:insert|home|end|delete|pageup|pagedown|rightshift|leftshift|rightctrl|leftctrl|rightalt|tab|capslock|numpad0|f(?:[1-9]|1[0-9]|2[0-4])|[a-z0-9])$/i;
+// Desde o app 1.6.0 só valem teclas que não escrevem no chat do jogo (PROTOCOLO v1.6, "Política").
+const PROBE_KEY=/^(?:insert|home|end|delete|pageup|pagedown|rightshift|rightctrl|rightalt|pause|scrolllock|f(?:[1-9]|1[0-2]))$/i;
 const MAX_PROBE_KEYS=10;
 /** Teclas em uso: as fixas, ou as guardadas pela staff em hidra_settings('menu_probe_keys'). */
 function probeKeys(){
@@ -66,7 +67,7 @@ function setProbeKeys(adminId,text,{now=Date.now()}={}){
   for(const raw of String(text??"").split(/[\s,;]+/)){
     const k=raw.trim();
     if(!k)continue;
-    if(!PROBE_KEY.test(k))throw new hidra.HidraError(400,"invalid_key","Tecla desconhecida: \""+clip(k,20)+"\". Use Insert, Home, End, Delete, PageUp, PageDown, F1 a F24, RightShift, LeftShift, RightCtrl, LeftCtrl, RightAlt, Tab, CapsLock, Numpad0, ou uma letra/número.");
+    if(!PROBE_KEY.test(k))throw new hidra.HidraError(400,"invalid_key","Tecla desconhecida: \""+clip(k,20)+"\". Use Insert, Home, End, Delete, PageUp, PageDown, F1 a F12, RightShift, RightCtrl, RightAlt, Pause ou ScrollLock (letras e números escreveriam no chat do jogo).");
     if(seen.has(k.toLowerCase()))continue;
     seen.add(k.toLowerCase());keys.push(k);
   }

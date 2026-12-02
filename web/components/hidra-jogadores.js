@@ -57,6 +57,16 @@ function playersTab(session,q,back){
 const agoShort=(iso,now=Date.now())=>{const t=Date.parse(iso||"");if(!t)return "—";const s=Math.max(0,Math.round((now-t)/1000));
   const d=Math.floor(s/86400),hh=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+"d ":"")+(d||hh?hh+"h ":"")+m+"min atrás";};
 const fmtIso=iso=>{const t=Date.parse(iso||"");return t?when(t):"—";};
+/** Saúde do app (v1.8): erros na varredura e quanto do que o app mandou chegou. Em destaque quando falta muito. */
+const HEALTH_LABEL={achados:"alertas",prints:"prints",arquivos:"arquivos",relatorios:"telagens"};
+function healthCells(d,cell){
+  let hl={};try{hl=JSON.parse(d.health_json||"{}")||{};}catch{hl={};}
+  const parts=Object.entries(HEALTH_LABEL).map(([k,label])=>{const c=hl.counters?.[k];return c&&c.sent>0?{label,sent:Number(c.sent),acked:Number(c.acked)}:null;}).filter(Boolean);
+  const lost=parts.some(p=>p.sent>=10&&p.acked*2<p.sent);
+  return cell("Erros na última varredura",hl.scan_errors>0?hl.scan_errors+" verificação(ões) não conseguiram ler algo":hl.scan_errors===0?"Nenhum":"",hl.scan_errors>=20)
+    +cell("Envios aceitos nesta abertura",parts.map(p=>`${p.label} ${p.acked}/${p.sent}`).join(" · "),lost);
+}
+
 function pcInfoPanel(devices){
   const {panel}=kit();
   const now=Date.now();
@@ -81,6 +91,7 @@ function pcInfoPanel(devices){
         ${cell("Fuso horário",pc.timezone)}
         ${cell("Hidra AC",`v${d.app_version||"?"} · ${d.admin?"administrador":"sem administrador"} · pareado ${when(d.created_at)}`,!d.admin)}
         ${cell("IP do último sinal",d.last_ip)}
+        ${healthCells(d,cell)}
       </dl>`;
     const list=(title,items)=>items.length?`<div class="bh-hd-pc-list"><h4>${h(title)}</h4><ul>${items.map(x=>`<li>${x}</li>`).join("")}</ul></div>`:"";
     const disks=list("Discos",(pc.disks||[]).map(k=>h([k.model,k.size_gb&&k.size_gb+" GB",k.type].filter(Boolean).join(" · "))));

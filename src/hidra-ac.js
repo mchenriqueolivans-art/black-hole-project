@@ -56,7 +56,7 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // Destaque do relatório de telagem (gerado no servidor por src/hidra-telagem.js).
   "REPORT_FLAG",
   // Segurança (servidor): app modificado, sinal de outro PC, Hidra fechado/derrubado com o jogo aberto.
-  "APP_UNOFFICIAL","DEVICE_MISMATCH","APP_CLOSED_IN_GAME","APP_SILENT_IN_GAME","APP_FLOOD",
+  "APP_UNOFFICIAL","DEVICE_MISMATCH","APP_CLOSED_IN_GAME","APP_SILENT_IN_GAME","APP_FLOOD","APP_UPLOAD_LOSS",
   // v1.7: o próprio app percebe que ficou congelado (processo suspenso) ou sem conseguir falar com o site.
   "APP_SUSPENDED","HEARTBEAT_GAP",
   // Assinaturas aprendidas (protocolo v1.3): impressão digital e texto dentro de executável.
@@ -341,6 +341,12 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   // Informações do PC (protocolo v1.4): o app manda no 1º sinal de cada abertura.
   const pc=cleanPc(body?.pc);
   if(pc)store.run("UPDATE hidra_devices SET pc_json=? WHERE id=?",JSON.stringify(pc),device.id);
+  // Saúde do app (protocolo v1.8): erros de varredura e contadores de envio.
+  const health=cleanHealth(body);
+  if(health){
+    store.run("UPDATE hidra_devices SET health_json=? WHERE id=?",JSON.stringify({...health,at:now}),device.id);
+    try{uploadLoss(device,health,now);}catch(error){console.error("[HIDRA] saúde:",error.message);}
+  }
   store.run(`UPDATE hidra_devices SET boot_id=?,last_seq=?,last_seen=?,last_ip=?,state=?,game_id=?,services_json=?,admin=?,debugger=?,
       app_version=COALESCE(NULLIF(?,''),app_version),build_hash=CASE WHEN ? THEN ? ELSE build_hash END,stopped_at=NULL,command=NULL,
       monitors=CASE WHEN ?>0 THEN ? ELSE monitors END WHERE id=?`,
@@ -352,6 +358,37 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   const command=!paused&&COMMANDS.includes(device.command)?device.command:null;
   // paused=true: a organização parou todas as análises — o app só manda sinal até voltar a false.
   return {next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command,paused};
+}
+
+// ---- saúde do app (v1.8) ----------------------------------------------------------------------
+const HEALTH_KINDS=["achados","prints","arquivos","relatorios"];
+const count=v=>Number.isSafeInteger(v)&&v>=0?Math.min(v,1e9):null;
+/** {scan_errors,counters:{tipo:{sent,acked}}} só com números válidos; null se o app (antigo) não mandou nada. */
+function cleanHealth(body){
+  const out={};
+  const errors=count(body?.scan_errors);
+  if(errors!==null)out.scan_errors=errors;
+  const c=body?.counters;
+  if(c&&typeof c==="object"&&!Array.isArray(c)){
+    const counters={};
+    for(const k of HEALTH_KINDS){
+      const sent=count(c[k]?.sent),acked=count(c[k]?.acked);
+      if(sent!==null&&acked!==null)counters[k]={sent,acked:Math.min(acked,sent)};
+    }
+    if(Object.keys(counters).length)out.counters=counters;
+  }
+  return Object.keys(out).length?out:null;
+}
+/**
+ * Prints saindo do PC e não chegando (10+ tentativas, menos da metade aceita) com o sinal funcionando:
+ * pode ser alguém barrando só o envio de prints. Médio — internet ruim faz o mesmo; a staff confere.
+ */
+function uploadLoss(device,health,now){
+  const p=health.counters?.prints;
+  if(!p||p.sent<10||p.acked*2>=p.sent)return;
+  addFindings(device,{findings:[{code:"APP_UPLOAD_LOSS",severity:"medium",label:"Prints não estão chegando",
+    detail:"o app tenta mandar prints e a maioria não chega, mas o sinal continua (bloqueio só dos prints ou internet ruim)",
+    data:{enviados:p.sent,aceitos:p.acked}}]},{now});
 }
 
 // ---- informações do PC ------------------------------------------------------------------------
@@ -598,10 +635,17 @@ function cleanData(raw){
   return out;
 }
 
-const cleanWindow=w=>{const o={};for(const k of ["exe","path","class","title","signature","signer"])if(typeof w?.[k]==="string"&&w[k])o[k]=clip(w[k],120);
-  for(const k of ["pid","affinity"])if(Number.isFinite(Number(w?.[k])))o[k]=Number(w[k]);
-  for(const k of ["hidden","visible","layered","topmost"])if(typeof w?.[k]==="boolean")o[k]=w[k];return o;};
-const cleanProbeKey=k=>({key:clip(k.key,20),diff_pct:Number.isFinite(Number(k.diff_pct))?Math.round(Number(k.diff_pct)*10)/10:0,
+// O app manda os campos da janela em português (titulo, classe, assinatura, caminho, captura, retangulo —
+// PROTOCOLO v1.6/v1.8); aqui viram os nomes que o painel usa. Os nomes em inglês continuam aceitos.
+const WINDOW_TEXT={exe:["exe"],path:["caminho","path"],class:["classe","class"],title:["titulo","title"],signature:["assinatura","signature"],
+  signer:["assinante","signer"],rect:["retangulo","rect"]};
+const cleanWindow=w=>{const o={};
+  for(const [k,names] of Object.entries(WINDOW_TEXT)){const v=names.map(n=>w?.[n]).find(x=>typeof x==="string"&&x);if(v)o[k]=clip(v,k==="path"?260:120);}
+  for(const k of ["pid","affinity"])if(w?.[k]!=null&&Number.isFinite(Number(w[k])))o[k]=Number(w[k]);
+  for(const k of ["hidden","visible","layered","topmost"])if(typeof w?.[k]==="boolean")o[k]=w[k];
+  if(w?.captura==="escondida")o.hidden=true;
+  return o;};
+const cleanProbeKey=k=>({key:clip(k.key,20),...(k.sem_foco===true?{sem_foco:true}:{}),diff_pct:Number.isFinite(Number(k.diff_pct))?Math.round(Number(k.diff_pct)*10)/10:0,
   closed_diff_pct:Number.isFinite(Number(k.closed_diff_pct))?Math.round(Number(k.closed_diff_pct)*10)/10:0,
   new_windows:(Array.isArray(k.new_windows)?k.new_windows:[]).slice(0,8).map(cleanWindow),
   changed_windows:(Array.isArray(k.changed_windows)?k.changed_windows:[]).slice(0,8).map(cleanWindow)});

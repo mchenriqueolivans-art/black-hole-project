@@ -52,7 +52,7 @@ function probeKeysPanel(session,back){
       <label>Teclas, separadas por vírgula (até 10)<input class="bh-input" name="teclas" maxlength="200" value="${h(keys.join(", "))}" placeholder="Insert, Home, End, Delete, F8, RightShift"></label>
       ${c.button({label:"Salvar teclas",type:"submit"})}</form>
     <p class="bh-hd-sub">${custom?"Lista escolhida pela staff. Apague o campo e salve para voltar ao padrão do Hidra.":"Usando o padrão do Hidra."}
-      Aceita: Insert, Home, End, Delete, PageUp, PageDown, F1 a F24, RightShift, LeftShift, RightCtrl, LeftCtrl, RightAlt, Tab, CapsLock, Numpad0, uma letra ou um número.</p>`;
+      Aceita: Insert, Home, End, Delete, PageUp, PageDown, F1 a F12, RightShift, RightCtrl, RightAlt, Pause e ScrollLock. Letras e números ficam de fora porque escreveriam no chat do jogo.</p>`;
   return panel("Teclas do teste de menu",form,{hint:"O teste de menu (na página do jogador, coluna Revelar cheat) aperta estas teclas com o jogo aberto e compara a tela e as janelas antes e depois. Se um cheat novo abre com outra tecla, acrescente aqui: vale para todos os PCs no próximo sinal."});
 }
 

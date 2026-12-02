@@ -636,6 +636,14 @@ const MIGRATIONS=Object.freeze([
     // 2026-12-02 (protocolo v1.6): quantas janelas estavam escondidas da captura na hora do print
     // (cabeçalho X-AC-Hidden-Windows). O print não mostra essas janelas: a staff precisa saber que existiam.
     up:db=>db.exec("ALTER TABLE hidra_prints ADD COLUMN hidden_windows INTEGER NOT NULL DEFAULT 0;")
+  },
+  {
+    version:28,
+    name:"hidra_saude_do_app",
+    // 2026-12-02 (protocolo v1.8): o app conta no sinal quantas verificações falharam (scan_errors) e
+    // quanto mandou/foi aceito por tipo (counters). Print que sai do PC e não chega = alguém barrando
+    // só o envio de prints (o sinal passa e o app parece "Protegido").
+    up:db=>db.exec("ALTER TABLE hidra_devices ADD COLUMN health_json TEXT;")
   }
 ]);
 
