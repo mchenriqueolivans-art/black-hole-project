@@ -203,3 +203,15 @@ test("app que manda state 'parado' antes da 1ª varredura continua conectado; s�
   d=hidra.liveBoard({now:T0+5000}).devices.find(x=>x.id===p.device.id);
   assert.equal(d.online,true);
 });
+
+test("vários monitores: o sinal guarda quantos são, o print aceita até 3 MB e registra os monitores",()=>{
+  const p=paired();
+  hidra.heartbeat(p.device,{seq:1,boot_id:"boot-mon-0001",app_version:"1.0.0",monitors:3},{now:T0});
+  assert.equal(hidra.liveBoard({now:T0+1000}).devices.find(x=>x.id===p.device.id).monitors,3);
+  const big=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(2.5*1024*1024,1)]);
+  const {id}=hidra.savePrint(p.device,big,{reason:"pedido",monitors:3,now:T0+2000});
+  assert.equal(store.row("SELECT monitors FROM hidra_prints WHERE id=?",id).monitors,3);
+  // Sinal sem o campo (app antigo) não apaga a contagem.
+  hidra.heartbeat(hidra.authDevice("Bearer "+p.token),{seq:2,boot_id:"boot-mon-0001",app_version:"1.0.0"},{now:T0+3000});
+  assert.equal(hidra.liveBoard({now:T0+3500}).devices.find(x=>x.id===p.device.id).monitors,3);
+});

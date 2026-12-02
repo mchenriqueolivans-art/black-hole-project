@@ -28,7 +28,8 @@ const CODE_MS=10*60*1000;
 const CODES_PER_HOUR=6;
 const ONLINE_MS=45*1000;
 const DEDUPE_MS=30*60*1000;
-const PRINT_MAX_BYTES=2*1024*1024;
+// Até 3 MB: com 2–3 monitores o print junta todas as telas numa imagem só.
+const PRINT_MAX_BYTES=3*1024*1024;
 const PRINT_KEEP_MS=7*24*60*60*1000;
 const PRINT_MIN_GAP_MS=10*1000;
 const MAX_DEVICES_PER_ACCOUNT=3;
@@ -57,11 +58,16 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.01-2",
+  version:"2026.12.01-3",
   min_app_version:"1.0.0",
-  heartbeat_seconds:15,
+  heartbeat_seconds:10,
   scan_seconds:60,
   print_minutes:3,
+  // Prints automáticos (dono, 2026-12-01): só enquanto um jogo da política está aberto (a área de
+  // trabalho fora da partida não interessa e é invasivo), a cada 2 min na partida. Print por alerta
+  // grave e por pedido da staff acontecem sempre. 2 min ≈ 2,7 MB/h por jogador (JPEG ~90 KB).
+  print_only_in_game:true,
+  print_minutes_in_game:2,
   prefetch_min_files:10,
   // Os 8 serviços das ligas (regra tipo GrimGuard). severity = gravidade se estiver DESATIVADO;
   // parado vale um nível abaixo. SSDPSRV não alimenta rastro forense conhecido e DiagTrack mexe com
@@ -268,10 +274,12 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   const game=body?.game&&body.game.running===true?gameIdOf(body.game.id):null;
   const services=cleanServices(body?.services);
   const build=String(body?.build_hash||"").toLowerCase();
+  const monitors=Number.isInteger(body?.monitors)&&body.monitors>=0&&body.monitors<=16?body.monitors:0;
   store.run(`UPDATE hidra_devices SET boot_id=?,last_seq=?,last_seen=?,last_ip=?,state=?,game_id=?,services_json=?,admin=?,debugger=?,
-      app_version=COALESCE(NULLIF(?,''),app_version),build_hash=CASE WHEN ? THEN ? ELSE build_hash END,stopped_at=NULL,command=NULL WHERE id=?`,
+      app_version=COALESCE(NULLIF(?,''),app_version),build_hash=CASE WHEN ? THEN ? ELSE build_hash END,stopped_at=NULL,command=NULL,
+      monitors=CASE WHEN ?>0 THEN ? ELSE monitors END WHERE id=?`,
     bootId,seq,now,clip(ip,64),state,game,JSON.stringify(services),body?.admin===true?1:0,body?.debugger===true?1:0,
-    clip(body?.app_version,20),HEX64.test(build)?1:0,build,device.id);
+    clip(body?.app_version,20),HEX64.test(build)?1:0,build,monitors,monitors,device.id);
   const command=["print","rescan"].includes(device.command)?device.command:null;
   return {next_seconds:POLICY.heartbeat_seconds,policy_version:POLICY.version,command};
 }
@@ -337,8 +345,8 @@ function printsDir(){
   return path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra","prints");
 }
 /** POST /api/ac/print. Corpo = JPEG cru. */
-function savePrint(device,buffer,{reason="periodico",now=Date.now()}={}){
-  if(!Buffer.isBuffer(buffer)||buffer.length<100||buffer.length>PRINT_MAX_BYTES)throw new HidraError(413,"invalid_image","Imagem vazia ou maior que 2 MB.");
+function savePrint(device,buffer,{reason="periodico",note="",monitors=0,now=Date.now()}={}){
+  if(!Buffer.isBuffer(buffer)||buffer.length<100||buffer.length>PRINT_MAX_BYTES)throw new HidraError(413,"invalid_image","Imagem vazia ou maior que 3 MB.");
   if(buffer[0]!==0xFF||buffer[1]!==0xD8||buffer[2]!==0xFF)throw new HidraError(400,"invalid_image","O print precisa ser JPEG.");
   const why=PRINT_REASONS.has(reason)?reason:"periodico";
   const last=store.row("SELECT created_at FROM hidra_prints WHERE device_id=? ORDER BY id DESC LIMIT 1",device.id);
@@ -348,11 +356,24 @@ function savePrint(device,buffer,{reason="periodico",now=Date.now()}={}){
   const file=`${device.id}-${now}-${crypto.randomBytes(4).toString("hex")}.jpg`;
   fs.writeFileSync(path.join(dir,file),buffer,{mode:0o600});
   const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id||null;
-  const info=store.run("INSERT INTO hidra_prints(device_id,discord_id,file,bytes,reason,game_id,created_at) VALUES(?,?,?,?,?,?,?)",
-    device.id,device.discord_id,file,buffer.length,why,game,now);
+  // note: aviso do app sobre a imagem (ex.: "tela-preta" = o jogo não deixou capturar).
+  const screens=Number.isInteger(Number(monitors))&&Number(monitors)>=0&&Number(monitors)<=16?Number(monitors):0;
+  const info=store.run("INSERT INTO hidra_prints(device_id,discord_id,file,bytes,reason,game_id,created_at,note,monitors) VALUES(?,?,?,?,?,?,?,?,?)",
+    device.id,device.discord_id,file,buffer.length,why,game,now,/^[a-z-]{1,30}$/.test(String(note))?String(note):"",screens);
   // Pedido da staff atendido: limpa o comando.
   if(why==="pedido")store.run("UPDATE hidra_devices SET command=NULL WHERE id=? AND command='print'",device.id);
   return {id:Number(info.lastInsertRowid)};
+}
+/** Parede de telas: o último print de cada PC ativo (mais recente primeiro). */
+function latestScreens({tournamentId=null,now=Date.now()}={}){
+  const only=tournamentId?new Set(participants(tournamentId)):null;
+  return store.all(`SELECT p.id,p.reason,p.game_id,p.created_at,p.note,p.monitors,d.id device_id,d.discord_id,d.device_name,d.last_seen,d.stopped_at,d.revoked_at,d.command,
+        a.display_name,a.username
+      FROM hidra_prints p JOIN hidra_devices d ON d.id=p.device_id LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
+      WHERE p.id IN (SELECT MAX(id) FROM hidra_prints GROUP BY device_id) AND d.revoked_at IS NULL
+      ORDER BY p.created_at DESC LIMIT 200`)
+    .filter(r=>!only||only.has(String(r.discord_id)))
+    .map(r=>({...r,name:r.display_name||r.username||"Jogador",online:isOnline(r,now)}));
 }
 /** Arquivo do print (só para a staff). null se não existir. */
 function printFile(id){
@@ -409,7 +430,7 @@ function liveBoard({tournamentId=null,now=Date.now()}={}){
     else if(servicesOff.length)status="servicos";
     return {id:d.id,discord_id:d.discord_id,name:d.display_name||d.username||"Jogador",device_name:d.device_name,app_version:d.app_version,
       online,status,last_seen:d.last_seen,game_id:online?d.game_id:null,servicesOff,admin:Boolean(d.admin),debugger:Boolean(d.debugger),
-      open_alerts:Number(d.open_alerts||0),last_print:d.last_print||null,command:d.command||null};
+      open_alerts:Number(d.open_alerts||0),last_print:d.last_print||null,command:d.command||null,monitors:Number(d.monitors||0)};
   });
   // Ordem do painel: o que pede atenção primeiro (alerta, serviços, sem sinal), depois protegidos e quem fechou.
   const RANK={alerta:0,servicos:1,"sem-sinal":2,protegido:3,fechou:4};
@@ -475,7 +496,7 @@ function playerDetail(discordId,now=Date.now()){
     let services=[];try{services=JSON.parse(d.services_json||"[]");}catch{services=[];}
     return {...d,services,online:isOnline(d,now)};
   });
-  const prints=store.all("SELECT id,reason,game_id,created_at,bytes FROM hidra_prints WHERE discord_id=? ORDER BY id DESC LIMIT 60",String(discordId));
+  const prints=store.all("SELECT id,reason,game_id,created_at,bytes,note,monitors FROM hidra_prints WHERE discord_id=? ORDER BY id DESC LIMIT 60",String(discordId));
   return {discord_id:String(discordId),name:accountName(discordId),devices,prints,findings:findings({status:"all",discordId,limit:300}),
     ban:activeBan({discordId})};
 }
@@ -494,4 +515,4 @@ function purgeOld(now=Date.now()){
 
 module.exports={HidraError,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,printsDir,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,ONLINE_MS,PRINT_MAX_BYTES};
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,latestScreens,ONLINE_MS,PRINT_MAX_BYTES};

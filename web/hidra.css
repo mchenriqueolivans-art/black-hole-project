@@ -70,3 +70,13 @@
 .bh-hd-prints small{font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}
 tr[data-st="alerta"] td:first-child{box-shadow:inset 3px 0 0 #f43f5e}
 tr[data-st="servicos"] td:first-child{box-shadow:inset 3px 0 0 #fb923c}
+
+/* ---- aba Telas: parede com o último print de cada PC ---- */
+.bh-hd-screens{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem;margin:0;padding:0;list-style:none}
+.bh-hd-screen{display:grid;gap:.55rem;padding:.7rem;border-radius:14px;border:1px solid var(--adm-edge,rgba(196,166,255,.18));background:rgba(0,0,0,.25)}
+.bh-hd-screen[data-on="0"]{opacity:.62}
+.bh-hd-screen-img{position:relative;display:block;border-radius:10px;overflow:hidden}
+.bh-hd-screen-img img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#000}
+.bh-hd-screen-note{position:absolute;inset:auto .5rem .5rem;padding:.25rem .5rem;border-radius:6px;font-size:var(--bh-text-xs);background:rgba(251,146,60,.9);color:#1c1917;font-weight:700}
+.bh-hd-screen-info{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.1rem .5rem;align-items:center}
+.bh-hd-screen-info small{grid-column:2;font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}

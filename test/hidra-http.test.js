@@ -131,3 +131,22 @@ test("menu: o item Hidra AC aparece só para a organização e abre o painel",as
   const org=await (await get("/minha-conta",sOrg)).text();
   assert.match(org,/href="\/admin\/hidra"[^>]*>Hidra AC</);
 });
+
+test("aba Telas mostra o último print de cada PC e marca tela preta",async()=>{
+  // Pareia direto pelo módulo (o teste anterior esgotou o limite de pareamento por IP de propósito).
+  const hidra=require("../src/hidra-ac");
+  const {code}=hidra.createPairCode(org);
+  const {token}=hidra.pair({code,hwid:{machine:hex("tela")},device_name:"PC-TELA",app_version:"1.0.0"});
+  await api("/api/ac/sinal",{seq:1,boot_id:"boot-tela-0001",state:"protegido",game:{id:"valorant",running:true}},token);
+  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(300,3)]);
+  const up=await fetch(base+"/api/ac/print",{method:"POST",headers:{"Content-Type":"image/jpeg",Authorization:"Bearer "+token,"X-AC-Reason":"periodico","X-AC-Note":"tela-preta"},body:jpeg});
+  assert.equal(up.status,200);
+  const html=await (await get("/admin/hidra?aba=telas",sOrg)).text();
+  assert.match(html,/Telas dos jogadores/);
+  assert.match(html,/PC-TELA|Org/);
+  assert.match(html,/bloqueou a captura/);
+  assert.match(html,/hidra-painel\.js/,"atualiza sozinha");
+  const pol=await (await fetch(base+"/api/ac/politica",{headers:{Authorization:"Bearer "+token}})).json();
+  assert.equal(pol.policy.print_only_in_game,true);
+  assert.equal(pol.policy.print_minutes_in_game,2);
+});

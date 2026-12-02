@@ -522,6 +522,15 @@ const MIGRATIONS=Object.freeze([
     // 2026-12-01 (dono): "modo teste" do campeonato, ligado no painel. Com ele, um time de 1
     // jogador já se inscreve e o campeonato inicia/finaliza com 1 time, para a organização testar.
     up:db=>db.exec("ALTER TABLE tournaments ADD COLUMN test_mode INTEGER NOT NULL DEFAULT 0 CHECK(test_mode IN (0,1))")
+  },
+  {
+    version:22,
+    name:"hidra_prints_nota_e_monitores",
+    // 2026-12-01: o app do Hidra AC avisa quando o print saiu preto (jogo em tela cheia que bloqueia
+    // captura) e quantos monitores o PC tem (o print junta todos lado a lado numa imagem só).
+    up:db=>db.exec(`ALTER TABLE hidra_prints ADD COLUMN note TEXT NOT NULL DEFAULT '';
+      ALTER TABLE hidra_prints ADD COLUMN monitors INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE hidra_devices ADD COLUMN monitors INTEGER NOT NULL DEFAULT 0;`)
   }
 ]);
 
