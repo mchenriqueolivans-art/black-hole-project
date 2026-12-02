@@ -204,11 +204,13 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-dl-wrap{display:flex;justify-content:center;width:100%}
 .bh-dl-card{position:relative;width:min(560px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;
   padding:34px 34px 28px;border-radius:28px;
-  background:linear-gradient(170deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 40%,rgba(12,8,24,.55));
-  border:1px solid rgba(255,255,255,.10);border-top-color:rgba(255,255,255,.24);
-  -webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 40px 90px -40px rgba(124,58,237,.75),0 20px 50px -30px rgba(0,0,0,.9)}
-.bh-dl-logo{width:min(230px,62%);height:auto;margin:-6px 0 2px;filter:drop-shadow(0 18px 40px rgba(124,58,237,.55));animation:bh-dl-float 6s ease-in-out infinite}
+  /* card preto (a logo oficial tem fundo preto: sobre preto ela fica limpa, sem mancha) */
+  background:linear-gradient(180deg,#000 0,#000 230px,#07040e 62%,#0d0819);
+  border:1px solid rgba(167,139,250,.18);border-top-color:rgba(196,181,253,.32);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 40px 90px -40px rgba(124,58,237,.75),0 20px 50px -30px rgba(0,0,0,.9)}
+/* logo com fundo preto; a borda some num degradê, então não aparece quadrado */
+.bh-dl-logo{width:min(270px,70%);height:auto;margin:-10px 0 0;animation:bh-dl-float 6s ease-in-out infinite;
+  -webkit-mask-image:radial-gradient(farthest-side,#000 80%,transparent);mask-image:radial-gradient(farthest-side,#000 80%,transparent)}
 @keyframes bh-dl-float{50%{transform:translateY(-6px)}}
 .bh-dl-eyebrow{font-size:.68rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#b9a5fb}
 .bh-dl-card h1{margin:-4px 0 0;font-size:clamp(2.2rem,6vw,3.1rem);line-height:1;letter-spacing:-.02em;
