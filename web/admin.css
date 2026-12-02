@@ -226,3 +226,8 @@
 .bh-adm-report-head small{color:var(--adm-mute)}
 .bh-adm-report-text{margin:.7rem 0;padding:.7rem .9rem;border-left:3px solid #f87171;background:rgba(248,113,113,.08);border-radius:8px;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
 .bh-adm-report .bh-adm-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+
+/* Modo teste do campeonato (dono, 2026-12-01). */
+.bh-adm-test{margin-top:16px;padding:14px 16px;border-radius:14px;border:1px dashed rgba(250,204,21,.4);background:rgba(250,204,21,.05);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.bh-adm-test p{margin:0;max-width:none;font-size:.92rem}
+.bh-adm-test.is-on{border-style:solid;border-color:#facc15;background:rgba(250,204,21,.12)}

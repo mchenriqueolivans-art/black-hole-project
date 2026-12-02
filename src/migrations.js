@@ -515,6 +515,13 @@ const MIGRATIONS=Object.freeze([
       );
       CREATE INDEX hidra_bans_user ON hidra_bans(discord_id,lifted_at);
       CREATE INDEX hidra_bans_machine ON hidra_bans(hw_machine) WHERE lifted_at IS NULL;`)
+  },
+  {
+    version:21,
+    name:"tournament_test_mode",
+    // 2026-12-01 (dono): "modo teste" do campeonato, ligado no painel. Com ele, um time de 1
+    // jogador já se inscreve e o campeonato inicia/finaliza com 1 time, para a organização testar.
+    up:db=>db.exec("ALTER TABLE tournaments ADD COLUMN test_mode INTEGER NOT NULL DEFAULT 0 CHECK(test_mode IN (0,1))")
   }
 ]);
 

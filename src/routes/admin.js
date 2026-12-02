@@ -23,7 +23,7 @@ const {adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminS
 const communityData=require("../community");
 const licensing=require("../licensing");
 
-const ACTIONS=new Set(["/admin/status","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
+const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
@@ -177,6 +177,13 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         store.updateStatus(t.id,form.get("status"),sess.userId);
         await refreshAnnouncement(t.id);
         return redirect(res,"/admin/torneio/"+id+(form.get("voltar")==="pontuacao"?"/pontuacao":""));
+      }
+      // Modo teste (dono, 2026-12-01): time de 1 jogador já se inscreve e o campeonato roda com 1 time.
+      if(u.pathname==="/admin/teste") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato inexistente.");
+        store.setTestMode(t.id,form.get("ligar")==="1",sess.userId);
+        return redirect(res,"/admin/torneio/"+id);
       }
       if(u.pathname==="/admin/cancelar-inscricao") {
         const reg=store.registration(id);

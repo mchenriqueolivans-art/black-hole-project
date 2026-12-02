@@ -304,7 +304,13 @@ function statusControls(t,hidden,paidNotOpen){
   }else if(finished){
     body='<p class="bh-adm-state" data-on="1">Campeonato finalizado e resultado publicado.</p><p><a class="bh-adm-link" href="/torneio/'+t.id+'/resultado-final">Ver o resultado oficial</a></p>';
   }
-  return steps+body+'<p class="bh-hint">Reembolsos e estornos são tratados no Mercado Pago; o painel não movimenta dinheiro.</p>';
+  // Modo teste (dono, 2026-12-01): para a organização testar sozinha, sem precisar do time cheio.
+  const test=Number(t.test_mode)===1;
+  const testBox=finished?"":'<form method="post" action="/admin/teste" class="bh-adm-test'+(test?' is-on':'')+'">'+hidden
+    +'<input type="hidden" name="ligar" value="'+(test?"0":"1")+'">'
+    +'<p><strong>'+(test?'Modo teste LIGADO':'Modo teste')+'</strong> · '+(test?'times de 1 jogador já se inscrevem e o campeonato inicia e finaliza com 1 time só.':'deixa um time de 1 jogador se inscrever e iniciar/finalizar com 1 time, para vocês testarem.')+'</p>'
+    +c.button({label:test?'Desligar modo teste':'Ligar modo teste',variant:test?'ghost':'',type:'submit'})+'</form>';
+  return steps+body+testBox+'<p class="bh-hint">Reembolsos e estornos são tratados no Mercado Pago; o painel não movimenta dinheiro.</p>';
 }
 
 /** /admin/campeonatos/novo — só o formulário de criação. */

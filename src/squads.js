@@ -37,7 +37,8 @@ function newCode(){
   }
   fail("Não foi possível gerar o código da sala. Tente de novo.");
 }
-const titularCount=t=>Math.max(1,Number(t.players_per_team)||1);
+// Modo teste (painel, dono 2026-12-01): 1 titular basta para fechar o time.
+const titularCount=t=>Number(t.test_mode)===1?1:Math.max(1,Number(t.players_per_team)||1);
 const hasReserve=t=>titularCount(t)>1;
 const room=id=>store.row("SELECT * FROM squad_rooms WHERE id=?",Number(id))||null;
 function normalizeCode(code){

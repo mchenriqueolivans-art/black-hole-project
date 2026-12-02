@@ -240,6 +240,14 @@ function editRoster(registrationId,playerInput,actor) {
     return registration(registrationId);
   });
 }
+function setTestMode(id,on,actor){
+  const t=tournament(id);
+  if(!t) throw new Error("Campeonato não encontrado.");
+  if(row("SELECT 1 x FROM official_tournaments WHERE tournament_id=?",id)) throw new Error("Campeonato finalizado não muda de modo.");
+  run("UPDATE tournaments SET test_mode=? WHERE id=?",on?1:0,id);
+  audit("tournament.test_mode",id,actor,on?"on":"off");
+  return tournament(id);
+}
 function updateStatus(id,status,actor) {
   const t=tournament(id);
   if(!t) throw new Error("Campeonato não encontrado.");
@@ -628,7 +636,7 @@ function publishFinal(tid,actor) {
     const report=finalReport(tid),t=report.tournament;
     if(t.status!=='closed') throw new Error('Feche as inscrições antes de homologar a final.');
     if(report.publication) throw new Error('Final já homologada.');
-    if(report.rows.filter(r=>r.rounds_played>0).length<2) throw new Error('Registre os resultados de pelo menos duas equipes.');
+    if(report.rows.filter(r=>r.rounds_played>0).length<(Number(t.test_mode)===1?1:2)) throw new Error('Registre os resultados de pelo menos duas equipes.');
     const rounds=roundsForTournament(tid);
     for(const r of rounds) {
       if(r.status!=='finished' || !row('SELECT 1 FROM official_rounds WHERE tournament_id=? AND round_no=?',tid,r.round_no))
@@ -930,7 +938,7 @@ function purgeFinishedTournaments(now=Date.now()) {
   return purged;
 }
 
-module.exports={archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+module.exports={setTestMode,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,

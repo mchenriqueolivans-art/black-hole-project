@@ -59,3 +59,15 @@ test("finalizar manual: vale só o que foi confirmado e publica o resultado",()=
   assert.equal(store.tournament(t.id).rounds,2,"quedas não jogadas saem da conta");
   assert.throws(()=>store.finishTournament(t.id,"1"),/já foi finalizado/);
 });
+
+test("modo teste do painel: time de 1 jogador se inscreve e o campeonato inicia (dono, 2026-12-01)",()=>{
+  const t=cup(),cap=user();
+  const r=squads.createRoom(cap,t.id,"Solo Teste");
+  squads.setPrize(cap,r.id,"equal");
+  assert.throws(()=>squads.confirmFree(cap,r.id),/titular|time|jogador/i,"sem modo teste, falta gente");
+  store.setTestMode(t.id,true,"1");
+  const done=squads.confirmFree(cap,r.id);
+  assert.equal(done.confirmed,true,"com modo teste, 1 jogador basta");
+  store.updateStatus(t.id,"closed","1");
+  assert.equal(store.tournament(t.id).status,"closed","inicia com 1 time");
+});
