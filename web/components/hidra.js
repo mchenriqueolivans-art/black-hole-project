@@ -63,8 +63,43 @@ const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta
 const sev=s=>`<span class="bh-hd-sev" data-sev="${h(s)}">${h(SEV_LABEL[s]||s)}</span>`;
 const pill=st=>`<span class="bh-hd-pill" data-st="${h(st)}">${h(STATUS_LABEL[st]||st)}</span>`;
 
+// ---- painel de download (dono, 2026-12-02) ------------------------------------------------------
+// Só existe pelo link secreto postado no Discord (/hidra/baixar/<token>). Sem token, a mesma tela
+// explica onde pegar o link. O código de pareamento sai da sala do campeonato, não daqui.
+const LOGO=()=>`<img class="bh-dl-logo" src="${assetUrl("images/hidra-logo-roxa.webp")}" alt="Hidra Ant Cheater" width="390" height="360">`;
+const ICON_WIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.2 10.2 4v7.3H3V5.2Zm0 13.6 7.2 1.2v-7.2H3v6Zm8.1 1.4L21 21.6v-8.8h-9.9v7.4Zm0-16.4v7.5H21V2.4l-9.9 1.4Z"/></svg>';
+function downloadShell(inner){
+  const body=`<div class="bh-dl"><div class="bh-dl-glow" aria-hidden="true"></div><div class="bh-wrap bh-dl-wrap">${inner}</div></div>`;
+  return c.page({title:"Baixar Hidra AC",description:"Anti-cheat dos campeonatos BLACK HOLE.",body,styles:["hidra.css"]});
+}
+const STEPS=`<ol class="bh-dl-steps">
+  <li><span>1</span><div><b>Abra o instalador</b><small>Ele pede permissão de administrador. Se o Windows mostrar “O Windows protegeu o computador”, clique em <b>Mais informações</b> e em <b>Executar assim mesmo</b>.</small></div></li>
+  <li><span>2</span><div><b>Entre na sala do campeonato</b><small>Quando o campeonato começar, aparece no seu card o botão <b>Copiar código</b>. Só você vê.</small></div></li>
+  <li><span>3</span><div><b>Cole o código no app</b><small>Pronto: o Hidra AC fica perto do relógio do Windows e trabalha sozinho.</small></div></li>
+</ol>`;
+function downloadPage({token="",inst=null}={}){
+  if(!token){
+    const invite=/^https:\/\/(discord\.gg|discord\.com\/invite)\/[\w-]{2,40}$/.test(String(process.env.DISCORD_INVITE_URL||""))?process.env.DISCORD_INVITE_URL:"";
+    return downloadShell(`<section class="bh-dl-card">${LOGO()}
+      <span class="bh-dl-eyebrow">Anti-cheat oficial dos campeonatos</span><h1>Hidra AC</h1>
+      <p class="bh-dl-lead">O download fica no <b>Discord da BLACK HOLE</b>, no canal do anti-cheat. Abra o link de lá: ele traz você de volta para cá com o botão de baixar.</p>
+      ${invite?`<a class="bh-dl-btn" href="${h(invite)}" rel="noopener" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.3 15.3 0 0 0-5.4 0l-.5-1a16.5 16.5 0 0 0-4.1 1.3C2 9.2 1.3 13 1.6 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.8 11.8 0 0 0 11.2 0l.4.3-1.7.8 1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.1-11.4ZM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg><span>Abrir o Discord da BLACK HOLE</span></a>`:""}
+      <p class="bh-dl-note">Não baixe o Hidra AC de nenhum outro lugar.</p></section>`);
+  }
+  const ready=Boolean(inst);
+  const mb=ready?Math.round(inst.size/1048576):0;
+  return downloadShell(`<section class="bh-dl-card">${LOGO()}
+    <span class="bh-dl-eyebrow">Anti-cheat oficial dos campeonatos</span><h1>Hidra AC</h1>
+    <p class="bh-dl-lead">Deixe aberto durante as partidas. Ele confere o PC e mostra para a organização que você está jogando limpo.</p>
+    ${ready?`<a class="bh-dl-btn" href="/hidra/baixar/${h(token)}/arquivo" download>${ICON_WIN}<span>Baixar para Windows<small>${inst.version?"Versão "+h(inst.version)+" · ":""}${mb} MB</small></span></a>`
+      :'<p class="bh-dl-flash" role="status">O instalador ainda não foi publicado. Volte daqui a pouco.</p>'}
+    <ul class="bh-dl-meta"><li>Windows 10 e 11 (64 bits)</li><li>Não mexe no jogo</li><li>Ninguém é banido sem revisão</li></ul>
+    ${STEPS}
+    ${ready&&inst.sha256?`<details class="bh-dl-sha"><summary>Conferir o arquivo (SHA-256)</summary><code>${h(inst.sha256)}</code></details>`:""}
+    </section>`);
+}
+
 // ---- página do jogador ------------------------------------------------------------------------
-/** Versão e impressão digital do instalador publicado (para o jogador conferir que é o original). */
 function memberPage(session,{code="",expiresAt=0,error=""}={}){
   const ban=hidra.activeBan({discordId:session.userId});
   const devices=hidra.devicesFor(session.userId);
@@ -79,7 +114,7 @@ function memberPage(session,{code="",expiresAt=0,error=""}={}){
       <small>Vale até ${h(new Date(expiresAt).toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}))} e só funciona uma vez.</small></div>`:"";
   const body=`<div class="bh-hd">
   <div class="bh-wrap">
-    <header class="bh-hd-head"><img class="bh-hd-logo" src="${assetUrl("images/hidra-logo.webp")}" alt="Hidra Ant Cheater" width="390" height="360"><span class="bh-hd-eyebrow">Anti-cheat dos campeonatos</span><h1>Hidra AC</h1>
+    <header class="bh-hd-head"><img class="bh-hd-logo" src="${assetUrl("images/hidra-logo-roxa.webp")}" alt="Hidra Ant Cheater" width="390" height="360"><span class="bh-hd-eyebrow">Anti-cheat dos campeonatos</span><h1>Hidra AC</h1>
       <p>Deixe o Hidra AC aberto durante as partidas do campeonato. Ele confere o seu PC e avisa a organização que você está jogando limpo.</p></header>
     ${error?`<p class="bh-hd-flash is-error" role="alert">${h(error)}</p>`:""}
     ${ban?`<p class="bh-hd-flash is-error" role="alert">Esta conta está banida do Hidra AC. Motivo: ${h(ban.reason)}. Para contestar, fale com a organização.</p>`:""}
@@ -89,10 +124,9 @@ function memberPage(session,{code="",expiresAt=0,error=""}={}){
         <ol class="bh-hd-steps">
           <li><b>Baixe e abra o Hidra AC.</b> Ele pede permissão de administrador para conseguir conferir o PC.
             O app é entregue só no <b>Discord da BLACK HOLE</b>, no canal do anti-cheat. Não baixe de outro lugar.</li>
-          <li><b>Gere o seu código.</b>
-            ${ban?"":`<form method="post" action="/hidra/codigo">${csrf}<button class="bh-hd-cta" type="submit">Gerar código</button></form>`}
+          <li><b>Pegue o código na sala do campeonato.</b> Quando o campeonato começar, aparece no seu card o botão <b>Copiar código</b> (só você vê).
             ${codeBox}</li>
-          <li><b>Digite o código no app.</b> Pronto: ele fica perto do relógio do Windows e trabalha sozinho.</li>
+          <li><b>Cole o código no app.</b> Pronto: ele fica perto do relógio do Windows e trabalha sozinho.</li>
         </ol>
       </section>
       <section class="bh-hd-card" aria-labelledby="hd-pcs">
@@ -488,4 +522,4 @@ function telagemList(discordId){
 }
 const adminReport=(session,id)=>require("./hidra-telagem").reportPage(session,id);
 
-module.exports={memberPage,adminPage,adminPlayer,adminReport,CODE_LABEL};
+module.exports={memberPage,downloadPage,adminPage,adminPlayer,adminReport,CODE_LABEL};

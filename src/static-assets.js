@@ -87,6 +87,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/award-trophy.png":"image/png",
   // Logo do Hidra AC (anti-cheat), arte do dono (2026-12-02).
   "images/hidra-logo.webp":"image/webp",
+  "images/hidra-logo-roxa.webp":"image/webp",
   "images/award-medal.png":"image/png",
   "images/player-award-mvp.png":"image/png",
   "images/player-award-sup.png":"image/png",

@@ -109,18 +109,20 @@ function downloadTokenOk(given){
 /** /hidra e ações do jogador. O portão do site já exigiu sessão. */
 async function handleMember(req,res,u,session){
   const p=u.pathname;
-  const secret=/^\/hidra\/baixar\/([A-Za-z0-9_-]{1,128})$/.exec(p);
+  const secret=/^\/hidra\/baixar\/([A-Za-z0-9_-]{1,128})(\/arquivo)?$/.exec(p);
   if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/baixar"&&!secret)return false;
-  if(!session){redirect(res,"/entrar?next="+encodeURIComponent(secret?p:"/hidra"));return true;}
   const view=require("../../web/components/hidra");
+  // Sem link do Discord: painel bonito explicando onde pegar o link (aberto a todos).
+  if(req.method==="GET"&&p==="/hidra/baixar"){send(res,200,view.downloadPage({}));return true;}
+  if(!session){redirect(res,"/entrar?next="+encodeURIComponent(secret?p:"/hidra"));return true;}
   if(req.method==="GET"&&p==="/hidra"){send(res,200,view.memberPage(session,{}));return true;}
   // O app só é baixado pelo Discord da BLACK HOLE (dono, 2026-12-02): nenhuma página do site tem link.
-  // O dono posta num canal do Discord o link secreto /hidra/baixar/<HIDRA_DOWNLOAD_TOKEN>; sem a variável,
-  // ou com o token errado, não há download. Exige login, e cada download fica na auditoria.
-  if(req.method==="GET"&&p==="/hidra/baixar"){redirect(res,"/hidra");return true;}
+  // O dono posta num canal do Discord o link secreto /hidra/baixar/<HIDRA_DOWNLOAD_TOKEN> → painel de download
+  // com o botão (…/arquivo). Sem a variável, ou com o token errado, não há download. Exige login; cada download vai pra auditoria.
   if(secret){
     if(req.method!=="GET"||!downloadTokenOk(secret[1])){errorPage(res,404,"Link não encontrado. Pegue o link do Hidra AC no Discord da BLACK HOLE.");return true;}
     const inst=installer();
+    if(!secret[2]){send(res,200,view.downloadPage({token:secret[1],inst}));return true;}
     if(!inst){errorPage(res,503,"O instalador ainda não foi publicado. Avise a organização.");return true;}
     require("../store").audit("hidra.download",session.userId,session.userId,inst.version||"");
     res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',

@@ -214,7 +214,15 @@ test("o site não entrega o app: só pelo Discord (dono, 2026-12-02)",async()=>{
     assert.equal((await get("/hidra/baixar/errado-errado-errado-errado",sAna)).status,404,"token errado");
     const anon=await get("/hidra/baixar/"+token);
     assert.equal(anon.status,302,"sem login vai para o login");
-    const ok=await get("/hidra/baixar/"+token,sAna);
+    const panel=await (await get("/hidra/baixar/"+token,sAna)).text();
+    assert.match(panel,new RegExp(`href="/hidra/baixar/${token}/arquivo"`),"painel com o botão de baixar");
+    assert.match(panel,/Copiar código/,"explica que o código sai da sala");
+    const pub=await (await get("/hidra/baixar")).text();
+    assert.match(pub,/Discord da BLACK HOLE/,"sem link: painel diz onde pegar");
+    assert.doesNotMatch(pub,/\/arquivo/);
+    assert.doesNotMatch(html,/action="\/hidra\/codigo"/,"o código não sai mais do /hidra");
+    assert.equal((await get("/hidra/baixar/errado-errado-errado-errado/arquivo",sAna)).status,404);
+    const ok=await get("/hidra/baixar/"+token+"/arquivo",sAna);
     assert.equal(ok.status,200);
     assert.equal(ok.headers.get("content-disposition"),'attachment; filename="HidraAC.exe"');
     assert.ok(Buffer.from(await ok.arrayBuffer()).equals(whole));
