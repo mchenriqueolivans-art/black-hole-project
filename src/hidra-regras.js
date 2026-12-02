@@ -254,12 +254,19 @@ function ordered(rules){
  * Avalia um conjunto de regras num PC. dryRun: não grava nada (botão "Testar").
  * Devolve [{rule,name,level,count,sample}] das regras que dispararam.
  */
+/*
+ * O próprio Hidra AC e o Otimizador BLACK HOLE nunca viram achado de regra (dono, 2026-12-02), em qualquer
+ * conjunto de regras, inclusive os salvos pela staff. Lista de pastas em hidra-ac.js (trustedPath).
+ */
+function hidraOwn(r){
+  return ["caminho","processo","nome","valor","detalhe"].some(k=>hidra.trustedPath(r?.[k]));
+}
 function run(device,parsed,{now=Date.now(),report=null,dryRun=false}={}){
   const get=sourcesFor(device,{now,report});
   const fired=[],firedNow=new Set();
   for(const rule of ordered(parsed.rules)){
     if(rule.requires.length&&!rule.requires.every(k=>firedNow.has(k)||(!dryRun&&store.row("SELECT 1 FROM hidra_rule_hits WHERE device_id=? AND rule_key=? AND fired_at>?",device.id,k,now-rule.window))))continue;
-    const recs=get(rule.source).filter(r=>matches(rule,r,parsed.lists,now));
+    const recs=get(rule.source).filter(r=>!hidraOwn(r)&&matches(rule,r,parsed.lists,now));
     if(!recs.length&&rule.count.op!=="<"&&rule.count.op!=="<=")continue;
     if(!countOk(recs.length,rule.count))continue;
     firedNow.add(rule.key);
@@ -473,4 +480,4 @@ function hitsFor(discordId,limit=50){
     WHERE d.discord_id=? ORDER BY h.id DESC LIMIT ?`,String(discordId),limit);
 }
 
-module.exports={parse,run,save,versions,restore,activeSet,evaluateDevice,hitsFor,FONTES,DEFAULT_TEXT,LEVELS,_invalidate:()=>{cache=null;}};
+module.exports={parse,run,save,versions,restore,activeSet,evaluateDevice,hitsFor,FONTES,DEFAULT_TEXT,LEVELS,_invalidate:()=>{cache=null;},_test:{hidraOwn}};

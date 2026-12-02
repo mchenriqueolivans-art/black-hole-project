@@ -409,7 +409,9 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   // Segurança: versão oficial do app e mesmo PC do pareamento (achados do servidor).
   try{securityChecks(device,body,now);}catch(error){console.error("[HIDRA] segurança:",error.message);}
   const paused=isPaused();
-  const command=!paused&&COMMANDS.includes(device.command)?device.command:null;
+  let command=!paused&&COMMANDS.includes(device.command)?device.command:null;
+  // Dono (2026-12-02): teste de menu automático uma vez por partida, um pouco depois de o jogo abrir.
+  if(!paused&&!command&&autoMenuProbeDue(device.id,game,now))command="teste-menu";
   // paused=true: a organização parou todas as análises — o app só manda sinal até voltar a false.
   const out={next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command,paused};
   const notice=banNotice(device,now);
@@ -506,6 +508,36 @@ function setPaused(adminId,on,{now=Date.now()}={}){
   store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES('paused',?,?,?)
     ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,on?"1":"0",String(adminId),now);
   store.audit(on?"hidra.paused":"hidra.resumed",null,String(adminId),"");
+  // Retomar = teste de menu rápido em todo PC que está com o jogo aberto agora.
+  if(!on)queueMenuProbe("1=1",[],now);
+}
+
+/*
+ * Teste de menu automático (dono, 2026-12-02): "deve acontecer assim que o jogo for aberto, ou assim que eu clicar
+ * em iniciar ou retomar análise". Só em PC conectado COM o jogo aberto: as teclas do teste vão para o jogo; sem
+ * jogo elas iriam para o que estiver na tela do jogador.
+ */
+const AUTO_PROBE_DELAY_MS=45*1000;  // espera o jogo carregar (menu de cheat costuma entrar depois)
+const GAME_GAP_MS=3*60000;          // jogo sumido por mais que isso = partida nova
+const gameRuns=new Map();           // id do PC -> {game,start,last,done}
+function autoMenuProbeDue(deviceId,game,now=Date.now()){
+  if(!game){return false;}
+  let run=gameRuns.get(deviceId);
+  if(!run||run.game!==game||now-run.last>GAME_GAP_MS){run={game,start:now,last:now,done:false};gameRuns.set(deviceId,run);}
+  run.last=now;
+  if(run.done||now-run.start<AUTO_PROBE_DELAY_MS)return false;
+  run.done=true;
+  if(gameRuns.size>5000)for(const [k,v] of gameRuns)if(now-v.last>GAME_GAP_MS)gameRuns.delete(k);
+  return true;
+}
+/** Põe o teste de menu na fila dos PCs conectados com jogo aberto (sem passar por cima de outro comando). */
+function queueMenuProbe(where,args,now=Date.now()){
+  const rows=store.all(`SELECT id FROM hidra_devices WHERE revoked_at IS NULL AND game_id IS NOT NULL AND last_seen>? AND command IS NULL AND (${where})`,now-ONLINE_MS,...args);
+  for(const r of rows){
+    store.run("UPDATE hidra_devices SET command='teste-menu' WHERE id=? AND command IS NULL",r.id);
+    const run=gameRuns.get(r.id);if(run)run.done=true;
+  }
+  return rows.length;
 }
 function pausedInfo(){
   return store.row("SELECT s.updated_at,a.display_name,a.username FROM hidra_settings s LEFT JOIN user_accounts a ON a.discord_id=s.updated_by WHERE s.key='paused' AND s.value='1'")||null;
@@ -655,6 +687,7 @@ function startReview(adminId,discordId,{now=Date.now(),minutes=REVIEW_MS/60000}=
   const until=now+Math.max(5,Math.min(120,Number(minutes)||30))*60000;
   for(const id of ids)store.run("UPDATE hidra_devices SET review_from=?,review_until=?,review_by=? WHERE id=?",now,until,String(adminId),id);
   store.audit("hidra.review.start",null,String(adminId),String(discordId));
+  queueMenuProbe("discord_id=?",[String(discordId)],now);
   return until;
 }
 function stopReview(adminId,discordId,{now=Date.now()}={}){
@@ -829,6 +862,18 @@ function notifyStaff(device,list,now){
 
 // ---- achados ----------------------------------------------------------------------------------
 /** POST /api/ac/achados. Repetidos (mesma chave no mesmo aparelho em 30 min) só somam hits. */
+/*
+ * Programas da casa que o Hidra nunca acusa (dono, 2026-12-02): o próprio Hidra AC ("tá detectando o próprio
+ * anti-cheat": a atualização troca o .exe e o build de desenvolvimento apaga/recria) e o Otimizador BLACK HOLE
+ * ("deve ignorar o Otimizador em específico nomeado de Black Hole"). Só pelas pastas deles, que exigem
+ * administrador; nunca só pelo nome do arquivo (um cheat poderia se chamar HidraAC.exe ou BlackHole.exe).
+ */
+const TRUSTED_DIRS=["\\program files\\hidraac\\","\\programdata\\hidraac\\","\\hidra-ac\\src\\hidraac\\","\\hidra-ac\\dist\\",
+  "\\program files\\blackhole\\","\\program files (x86)\\blackhole\\","\\programdata\\blackhole\\","\\programdata\\blackhole-"];
+function trustedPath(text){
+  const v=String(text||"").toLowerCase().replace(/\//g,"\\");
+  return Boolean(v)&&TRUSTED_DIRS.some(d=>v.includes(d));
+}
 function addFindings(device,body,{now=Date.now()}={}){
   const list=Array.isArray(body?.findings)?body.findings:null;
   if(!list||list.length>50)throw new HidraError(400,"invalid_request","Envie de 1 a 50 achados.");
@@ -841,6 +886,7 @@ function addFindings(device,body,{now=Date.now()}={}){
       if(!FINDING_CODES.has(code))continue;
       let severity=SEVERITIES.includes(f?.severity)?f.severity:"medium";
       let label=clip(f?.label,80),detail=clip(f?.detail,300);
+      if(!code.startsWith("APP_")&&trustedPath(detail))continue; // o próprio Hidra e o Otimizador BLACK HOLE
       if(code==="EVENTLOG_CLEARED"&&severity==="high"&&clearedBeforeActivation(device,detail)){
         severity="low";label="Registros limpos antes de ativar o Hidra";
         detail=clip(detail+" — antes de ativar o Hidra neste PC (pode ser o otimizador)",300);
@@ -1124,7 +1170,7 @@ function purgeOld(now=Date.now()){
   return old.length;
 }
 
-module.exports={HidraError,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
+module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
   ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
   startReview,stopReview,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};
