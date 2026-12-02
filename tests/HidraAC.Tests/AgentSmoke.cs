@@ -16,7 +16,7 @@ internal static class AgentSmoke
         store.Save(new DeviceRecord { Server = server.ToString(), Token = new string('a', 64), PlayerName = "smoke" });
         try
         {
-            using var agent = new Agent(new ApiClient(server, "1.0.0"), store);
+            using var agent = new Agent(new ApiClient(server, "1.0.0"), store, manageAutostart: false);
             var updates = 0;
             agent.StatusChanged += _ => Interlocked.Increment(ref updates);
             agent.Start();

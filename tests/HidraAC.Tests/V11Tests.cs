@@ -23,6 +23,95 @@ internal static class V11Tests
         Layout(t);
         Black(t);
         Scheduler(t);
+        AutoFix(t);
+        Startup(t);
+    }
+
+    private static void Startup(T t)
+    {
+        t.Group("Autoelevacao");
+        t.Eq(Elevation.Decide(isAdmin: true, selfTest: false, testManifestBuild: false, alreadyTried: false), ElevationDecision.Continue, "ja admin: segue");
+        t.Eq(Elevation.Decide(false, false, false, false), ElevationDecision.Relaunch, "sem admin: relanca com UAC");
+        t.Eq(Elevation.Decide(false, false, false, true), ElevationDecision.ContinueWithoutAdmin, "ja tentou (--elevado): nao entra em laco");
+        t.Eq(Elevation.Decide(false, true, false, false), ElevationDecision.Continue, "--selftest nao eleva");
+        t.Eq(Elevation.Decide(false, false, true, false), ElevationDecision.Continue, "build de teste nao eleva");
+        t.Eq(Elevation.RelaunchArgs(new[] { "--server", "http://127.0.0.1:8911" }), new[] { "--server", "http://127.0.0.1:8911", "--elevado" }, "repassa args + --elevado");
+        t.Eq(Elevation.RelaunchArgs(new[] { "--elevado" }), new[] { "--elevado" }, "--elevado so uma vez");
+        t.True(CliOptions.Parse(new[] { "--elevado" }).Elevated, "--elevado lido");
+        t.Eq(Elevation.JoinCommandLine(new[] { "--server", "https://x.com", "--elevado" }), "--server https://x.com --elevado", "sem aspas quando nao precisa");
+        t.Eq(Elevation.Quote(@"C:\Program Files\Hidra AC\"), "\"C:\\Program Files\\Hidra AC\\\\\"", "espaco + barra no fim");
+        t.Eq(Elevation.Quote("a\"b"), "\"a\\\"b\"", "aspas dentro");
+        t.Eq(Elevation.Quote(""), "\"\"", "vazio");
+
+        t.Group("Tarefa agendada (so montagem; nada e criado)");
+        t.Eq(AutostartTask.ActionArguments(new Uri("https://blackholecup.com.br/")), "", "servidor padrao: sem argumentos");
+        t.Eq(AutostartTask.ActionArguments(new Uri("http://127.0.0.1:8911/")), "--server http://127.0.0.1:8911", "servidor local");
+        t.Eq(AutostartTask.CreateArgs(@"C:\t\x.xml"), new[] { "/Create", "/TN", "Hidra AC", "/XML", @"C:\t\x.xml", "/F" }, "schtasks /Create");
+        t.Eq(AutostartTask.DeleteArgs(), new[] { "/Delete", "/TN", "Hidra AC", "/F" }, "schtasks /Delete");
+        t.Eq(AutostartTask.QueryArgs(), new[] { "/Query", "/TN", "Hidra AC", "/XML" }, "schtasks /Query");
+        var exe = @"C:\Jogos\Hidra AC\HidraAC.exe";
+        var xml = AutostartTask.BuildXml(exe, "--server http://127.0.0.1:8911", @"PC\Jogador & Cia");
+        var doc = System.Xml.Linq.XDocument.Parse(xml);
+        System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+        string V(string n) => doc.Descendants(ns + n).First().Value;
+        t.True(xml.StartsWith("<?xml version=\"1.0\" encoding=\"UTF-16\"?>"), "cabecalho UTF-16");
+        t.Eq(V("RunLevel"), "HighestAvailable", "privilegios mais altos");
+        t.Eq(V("LogonType"), "InteractiveToken", "na sessao do jogador");
+        t.True(doc.Descendants(ns + "LogonTrigger").Any() && V("UserId") == @"PC\Jogador & Cia", "gatilho no logon do usuario (com & escapado)");
+        t.Eq(V("ExecutionTimeLimit"), "PT0S", "sem limite de tempo");
+        t.Eq((V("DisallowStartIfOnBatteries"), V("StopIfGoingOnBatteries")), ("false", "false"), "nao para na bateria");
+        t.Eq((V("Command"), V("Arguments")), (exe, "--server http://127.0.0.1:8911"), "acao = exe atual + --server");
+        t.False(System.Xml.Linq.XDocument.Parse(AutostartTask.BuildXml(exe, "", "u")).Descendants(ns + "Arguments").Any(), "sem argumentos: sem <Arguments>");
+        t.False(AutostartTask.NeedsUpdate(xml, exe, "--server http://127.0.0.1:8911"), "mesma tarefa: nao recria");
+        t.True(AutostartTask.NeedsUpdate(xml, @"D:\Novo\HidraAC.exe", "--server http://127.0.0.1:8911"), "exe mudou de lugar: recria");
+        t.True(AutostartTask.NeedsUpdate(xml, exe, ""), "argumentos mudaram: recria");
+        t.True(AutostartTask.NeedsUpdate(null, exe, ""), "tarefa nao existe: cria");
+        t.True(AutostartTask.NeedsUpdate("lixo", exe, ""), "XML ilegivel: recria");
+    }
+
+    private static void AutoFix(T t)
+    {
+        t.Group("Religamento automatico");
+        t.True(Policy.Parse("""{"auto_fix_services":true}""").AutoFixServices, "auto_fix_services lido");
+        t.False(Policy.Parse("""{}""").AutoFixServices, "ausente = false");
+        t.Eq(ServiceDefaults.ShortName("DusmSvc"), "Data Usage", "DusmSvc vira Data Usage");
+        t.Eq(ServiceDefaults.ShortName("sysmain"), "SysMain", "grafia das ligas");
+        t.Eq(ServiceDefaults.RequiredNames.Select(ServiceDefaults.ShortName),
+            new[] { "PcaSvc", "DPS", "Data Usage", "EventLog", "SysMain", "SSDPSRV", "CDPSvc", "DiagTrack" }, "8 nomes curtos");
+        t.Eq(ServiceDefaults.ShortName("Outro"), "Outro", "desconhecido fica igual");
+
+        static ServiceSnapshot S(string n, bool ok, bool exists = true, string? sev = null) => new(n, n, exists, ok, sev);
+        var w = new ServiceWatch();
+        var p1 = w.Evaluate(new[] { S("SysMain", false, sev: "high"), S("DPS", true), S("Fantasma", false, exists: false) }, true, true, null, Now);
+        t.Eq(p1.ToFix.Select(x => x.Name), new[] { "SysMain" }, "religa o parado; nao o inexistente");
+        t.Eq(p1.TurnedOff.Count, 0, "1a vez desligado nao e 'durante a execucao'");
+        w.MarkOn("SysMain");
+
+        var p2 = w.Evaluate(new[] { S("SysMain", true), S("DPS", false) }, true, true, "Super Hero", Now);
+        t.Eq(p2.ToFix.Select(x => x.Name), new[] { "DPS" }, "DPS desligou depois: religa");
+        var off = p2.TurnedOff.Single();
+        t.Eq((off.Code, off.Severity, off.Detail), ("SERVICE_TURNED_OFF_DURING_RUN", "high", "DPS: desligado durante a execução (jogo aberto: Super Hero)"), "desligado durante a execucao, high, com jogo");
+
+        var p3 = w.Evaluate(new[] { S("SysMain", false, sev: "high") }, true, true, null, Now);
+        t.Eq(p3.TurnedOff.Single().Detail, "SysMain: desligado durante a execução (sem jogo aberto)", "religado e desligado de novo = acusa");
+        var p4 = w.Evaluate(new[] { S("SysMain", false, sev: "high") }, true, true, null, Now);
+        t.Eq(p4.TurnedOff.Count, 0, "religamento falhou e segue desligado: nao repete o achado");
+        t.Eq(p4.ToFix.Count, 1, "mas tenta religar de novo");
+
+        var noAdmin = new ServiceWatch();
+        noAdmin.Evaluate(new[] { S("EventLog", true) }, true, false, null, Now);
+        var p5 = noAdmin.Evaluate(new[] { S("EventLog", false) }, true, false, null, Now);
+        t.Eq((p5.ToFix.Count, p5.TurnedOff.Count), (0, 1), "sem admin: nao religa, mas acusa que desligaram");
+        var disabled = new ServiceWatch();
+        t.Eq(disabled.Evaluate(new[] { S("EventLog", false) }, false, true, null, Now).ToFix.Count, 0, "auto_fix desligado: nao religa");
+        var low = new ServiceWatch();
+        low.Evaluate(new[] { S("SSDPSRV", true, sev: "low") }, true, true, null, Now);
+        t.Eq(low.Evaluate(new[] { S("SSDPSRV", false, sev: "low") }, true, true, null, Now).TurnedOff.Single().Severity, "low", "SSDPSRV (low na politica) nao vira high");
+
+        var ok = ServiceWatch.Restored("SysMain", "SysMain", true, "religado", Now);
+        t.Eq((ok.Code, ok.Severity, ok.Detail), ("SERVICE_RESTORED", "info", "SysMain: religado pelo Hidra AC"), "SERVICE_RESTORED ok = info");
+        var bad = ServiceWatch.Restored("DPS", "DPS", false, "não ligou em 10 s", Now);
+        t.Eq((bad.Severity, bad.Detail), ("medium", "DPS: não deu para religar: não ligou em 10 s"), "SERVICE_RESTORED falhou = medium");
     }
 
     private static void PolicyV11(T t)

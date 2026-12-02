@@ -8,6 +8,7 @@ using HidraAC.Net;
 
 if (args.Length == 2 && args[0] == "--ui-preview") return UiPreview.Render(args[1]);
 if (args.Length == 1 && args[0] == "--agent-smoke") return AgentSmoke.Run();
+if (args.Length == 1 && args[0] == "--tray-smoke") return TraySmoke.Run();
 
 var t = new T();
 

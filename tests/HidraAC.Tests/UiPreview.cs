@@ -21,7 +21,7 @@ internal static class UiPreview
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             var store = new TokenStore(Path.Combine(Path.GetTempPath(), "hidra-preview-" + Guid.NewGuid() + ".dat"));
-            using var agent = new Agent(new ApiClient(new Uri("http://127.0.0.1:1/"), "1.0.0"), store);
+            using var agent = new Agent(new ApiClient(new Uri("http://127.0.0.1:1/"), "1.0.0"), store, manageAutostart: false);
             using var form = new MainForm(agent);
             form.StartPosition = FormStartPosition.Manual;
             form.Location = new Point(-4000, -4000);
@@ -42,6 +42,9 @@ internal static class UiPreview
             form.ApplyStatus(new AgentStatus(AgentPhase.Banned, "Fulano#1234", true, true, AgentStates.Alert,
                 null, services, "Esta conta ou este PC está banido dos campeonatos.", true));
             Save(form, dir, "4-banido.png");
+            form.ApplyStatus(new AgentStatus(AgentPhase.Running, "Fulano#1234", true, true, AgentStates.Protected,
+                "Super Hero", services.Select(s => s with { Running = true, Start = "auto" }).ToList(), null, true, AutoFixActive: true));
+            Save(form, dir, "5-automatico.png");
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
