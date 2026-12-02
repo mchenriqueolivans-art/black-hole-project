@@ -48,6 +48,8 @@ public sealed class Policy
     public double? PrintMinutesInGame { get; set; }
     /// <summary>Intervalo da varredura completa com jogo aberto (segundos). Ausente = usa scan_seconds.</summary>
     public int? ScanSecondsInGame { get; set; }
+    /// <summary>Religar sozinho os servicos obrigatorios parados/desativados (precisa de admin). Ausente = false.</summary>
+    public bool AutoFixServices { get; set; }
     public List<RequiredService> RequiredServices { get; set; } = new();
     /// <summary>v1.1: servicos do sistema vigiados alem dos obrigatorios (fora da tela e do botao Ativar).</summary>
     public List<RequiredService> WatchServices { get; set; } = new();

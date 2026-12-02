@@ -140,49 +140,59 @@ public static class ServiceInspector
 }
 
 /// <summary>Botao "Ativar servicos obrigatorios": coloca o tipo de inicio normal e liga. Precisa de admin.</summary>
+/// <summary>Resultado de religar um servico.</summary>
+public sealed record FixResult(string Name, string Label, bool Ok, bool AlreadyOn, string Message);
+
+/// <summary>Religa servicos: tipo de inicio normal (sc.exe config) + start, esperando o Running. Precisa de admin.</summary>
 public static class ServiceFixer
 {
+    /// <summary>Botao "Ativar servicos obrigatorios": linhas para a tela (nomes curtos).</summary>
     public static List<string> FixAll(IEnumerable<RequiredService> required)
+        => ServiceInspector.Inspect(required)
+            .Select(st => FixOne(st, TimeSpan.FromSeconds(15)))
+            .Select(r => r.Ok
+                ? $"✓ {ServiceDefaults.ShortName(r.Name)}: {(r.AlreadyOn ? "já estava ligado" : "ligado")}"
+                : $"✗ {ServiceDefaults.ShortName(r.Name)}: {r.Message}")
+            .ToList();
+
+    /// <summary>Nunca lanca excecao; o motivo da falha vai em Message.</summary>
+    public static FixResult FixOne(ServiceState st, TimeSpan wait)
     {
-        var lines = new List<string>();
-        foreach (var st in ServiceInspector.Inspect(required))
+        try
         {
-            try
+            if (!ServiceDefaults.IsSafeName(st.ActualName) || st.ActualName.Contains('*'))
+                return new FixResult(st.Name, st.Label, false, false, "nome inválido");
+            if (!st.Exists) return new FixResult(st.Name, st.Label, false, false, "não existe neste Windows");
+            if (st.Ok) return new FixResult(st.Name, st.Label, true, true, "já estava ligado");
+
+            var desired = ServiceDefaults.NormalStartFor(st.Name);
+            var (code, output) = RunSc($"config {st.ActualName} start= {desired}");
+            if (code != 0)
             {
-                lines.Add(Fix(st));
+                Log.Warn($"sc config {st.ActualName} saiu {code}: {output}");
+                return new FixResult(st.Name, st.Label, false, false, $"não deu para mudar o tipo de início (código {code})");
             }
-            catch (Exception ex)
+
+            using var sc = new ServiceController(st.ActualName);
+            sc.Refresh();
+            if (sc.Status != ServiceControllerStatus.Running)
             {
-                Log.Warn("ativar servico " + st.Name, ex);
-                lines.Add($"✗ {st.Label}: não deu ({ex.Message})");
+                if (sc.Status is not ServiceControllerStatus.StartPending) sc.Start();
+                sc.WaitForStatus(ServiceControllerStatus.Running, wait);
             }
+            Log.Info($"servico {st.ActualName} religado ({desired})");
+            return new FixResult(st.Name, st.Label, true, false, "religado");
         }
-        return lines;
-    }
-
-    private static string Fix(ServiceState st)
-    {
-        if (!ServiceDefaults.IsSafeName(st.ActualName) || st.ActualName.Contains('*')) return $"✗ {st.Label}: nome inválido";
-        if (!st.Exists) return $"✗ {st.Label}: não existe neste Windows";
-        if (st.Ok) return $"✓ {st.Label}: já estava ligado";
-
-        var desired = ServiceDefaults.NormalStartFor(st.Name);
-        var (code, output) = RunSc($"config {st.ActualName} start= {desired}");
-        if (code != 0)
+        catch (System.ServiceProcess.TimeoutException)
         {
-            Log.Warn($"sc config {st.Name} saiu {code}: {output}");
-            return $"✗ {st.Label}: não deu para mudar (código {code})";
+            Log.Warn($"servico {st.ActualName} nao chegou a Running em {wait.TotalSeconds:0} s");
+            return new FixResult(st.Name, st.Label, false, false, $"não ligou em {wait.TotalSeconds:0} s");
         }
-
-        using var sc = new ServiceController(st.ActualName);
-        sc.Refresh();
-        if (sc.Status != ServiceControllerStatus.Running)
+        catch (Exception ex)
         {
-            if (sc.Status is not ServiceControllerStatus.StartPending) sc.Start();
-            sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(15));
+            Log.Warn("religar servico " + st.ActualName, ex);
+            return new FixResult(st.Name, st.Label, false, false, Text.Truncate(ex.Message, 150));
         }
-        Log.Info($"servico {st.Name} ativado ({desired})");
-        return $"✓ {st.Label}: ligado";
     }
 
     private static (int Code, string Output) RunSc(string args)

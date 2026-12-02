@@ -54,6 +54,8 @@ public static class FindingCodes
     public const string DriverServiceInstalled = "DRIVER_SERVICE_INSTALLED";
     public const string SecurityPosture = "SECURITY_POSTURE";
     public const string InputInjected = "INPUT_INJECTED";
+    public const string ServiceRestored = "SERVICE_RESTORED";
+    public const string ServiceTurnedOffDuringRun = "SERVICE_TURNED_OFF_DURING_RUN";
 }
 
 public sealed class Finding
