@@ -106,6 +106,10 @@ internal static class Native
     [DllImport("dwmapi.dll")]
     internal static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+    /// <summary>DWMWA_EXTENDED_FRAME_BOUNDS (9): retangulo visivel da janela, sem a borda invisivel do Windows 10/11.</summary>
+    [DllImport("dwmapi.dll")]
+    internal static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT value, int size);
+
     // ---------- setupapi ----------
     internal const uint DIGCF_PRESENT = 0x2;
     internal const uint DIGCF_ALLCLASSES = 0x4;

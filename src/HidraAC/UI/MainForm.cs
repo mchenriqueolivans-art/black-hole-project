@@ -63,7 +63,7 @@ internal sealed class MainForm : Form
         }
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
-        StartPosition = FormStartPosition.CenterScreen;
+        StartPosition = FormStartPosition.Manual; // sempre no canto inferior direito (PlaceInCorner)
         BackColor = Theme.Background;
         ForeColor = Theme.Text;
 
@@ -99,6 +99,7 @@ internal sealed class MainForm : Form
         Controls.Add(_connect);
 
         _timer.Tick += (_, _) => Tick();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         UpdateScale();
         ApplyStatus(_status);
     }
@@ -115,10 +116,51 @@ internal sealed class MainForm : Form
     {
         // Nada de Dispose em fonte aqui: as de desenho sao do cache estatico e as dos controles sao trocadas
         // por instancias novas (a antiga fica com o GC), entao nenhum controle fica com fonte descartada.
-        _s = PreviewScale ?? Math.Max(1f, DeviceDpi / 96f);
+        _s = PreviewScale ?? WindowPlacement.Scale(DeviceDpi / 96f, WorkArea, LW, LH, SizeFromClientSize(Size.Empty).Height);
         ClientSize = new Size((int)Math.Round(LW * _s), (int)Math.Round(LH * _s));
         LayoutChildren();
         Invalidate();
+    }
+
+    /// <summary>Area de trabalho do monitor principal (sem a barra de tarefas): e onde o jogo roda.</summary>
+    private Rectangle WorkArea => (Screen.PrimaryScreen ?? Screen.FromControl(this)).WorkingArea;
+
+    private bool _placing;
+
+    /// <summary>Cola a janela no canto inferior direito do monitor principal, acima da barra de tarefas.</summary>
+    private void PlaceInCorner()
+    {
+        if (PreviewScale is not null || _placing || !IsHandleCreated || WindowState != FormWindowState.Normal) return;
+        _placing = true;
+        try
+        {
+            var inset = Padding.Empty;
+            var b = Bounds;
+            if (Native.DwmGetWindowAttribute(Handle, 9, out var r, System.Runtime.InteropServices.Marshal.SizeOf<Native.RECT>()) == 0
+                && r.Right > r.Left && r.Bottom > r.Top)
+                inset = new Padding(Math.Max(0, r.Left - b.Left), Math.Max(0, r.Top - b.Top), Math.Max(0, b.Right - r.Right), Math.Max(0, b.Bottom - r.Bottom));
+            Location = WindowPlacement.Corner(WorkArea, Size, inset, DeviceDpi / 96f);
+        }
+        catch (Exception ex)
+        {
+            UiErrors.Report("MainForm.PlaceInCorner", ex);
+        }
+        finally
+        {
+            _placing = false;
+        }
+    }
+
+    private void OnDisplayChanged(object? sender, EventArgs e)
+    {
+        // resolucao/escala mudou (ex.: o jogo trocou a resolucao): refaz tamanho e volta para o canto
+        if (!IsHandleCreated || IsDisposed) return;
+        BeginInvoke(() =>
+        {
+            if (IsDisposed || PreviewScale is not null) return;
+            UpdateScale();
+            if (Visible) PlaceInCorner();
+        });
     }
 
     /// <summary>Previa em PNG em qualquer escala (mesmo maior que a tela): pinta o fundo e copia os controles.</summary>
@@ -165,7 +207,11 @@ internal sealed class MainForm : Form
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
-        if (PreviewScale is null) UpdateScale();
+        if (PreviewScale is null)
+        {
+            UpdateScale();
+            if (Visible) PlaceInCorner();
+        }
     }
 
     // ------------------------------------------------------------------ estado
@@ -641,6 +687,7 @@ internal sealed class MainForm : Form
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
+        if (Visible) PlaceInCorner(); // toda vez que abre (inicio, bandeja, alerta) volta para o canto
         UpdateTimer();
     }
 
@@ -656,6 +703,7 @@ internal sealed class MainForm : Form
     {
         if (!Visible) Show();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        PlaceInCorner();
         Activate();
         BringToFront();
         if (_status.Phase != AgentPhase.NeedCode) _ = _agent.RefreshServicesAsync();
@@ -710,6 +758,7 @@ internal sealed class MainForm : Form
     {
         if (disposing)
         {
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
             _timer.Dispose(); // fontes: nenhuma e descartada aqui (cache estatico / fontes dos controles ficam com eles)
         }
         base.Dispose(disposing);

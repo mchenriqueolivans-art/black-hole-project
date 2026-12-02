@@ -99,6 +99,9 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   teclas) com teto de 30 s e liberação garantida (fim, erro, app fechando; thread presa = processo encerrado).
   1 print por tecla (inclusive sem foco), enviados depois do teste. `MENU_PROBE` ganhou `data.cobertura` e
   `data.bloqueio`.
+- **1.7.1 (janela no canto)**: a janela principal ficou 20% menor e sempre abre no canto inferior direito do
+  monitor principal, acima da barra de tarefas (ao iniciar, ao abrir pela bandeja, ao mudar a resolução ou a
+  escala). Em tela baixa ela encolhe para caber (`UI/WindowPlacement.cs`). Sem mudança de protocolo.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a

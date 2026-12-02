@@ -294,6 +294,7 @@ R10Tests.Run(t);
 R11Tests.Run(t);
 R12Tests.Run(t);
 R13Tests.Run(t);
+WindowPlacementTests.Run(t);
 
 return t.Finish();
 
