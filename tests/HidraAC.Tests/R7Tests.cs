@@ -3,6 +3,9 @@ using HidraAC.Core;
 /// <summary>Rodada 7: protocolo v1.4.</summary>
 internal static class R7Tests
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
+
     public static void Run(T t)
     {
         t.Group("v1.4: pc no 1o sinal e paused");
@@ -73,6 +76,47 @@ internal static class R7Tests
         t.Eq(HidraAC.Checks.TokenInfo.IsElevated(Environment.ProcessId), HidraAC.Platform.SystemProbe.IsAdmin(), "elevacao do proprio processo pelo token");
         var pol = Policy.Parse("""{"masquerade":[{"name":"winrar.exe","signer":"win.rar GmbH","paths":["\\Program Files\\WinRAR\\",""]}],"elevated_watch":["spotify.exe",""],"overlay_allowlist":["discord"],"handle_allowlist":["steam"]}""");
         t.Eq((pol.Masquerade.Single().Paths.Count, pol.ElevatedWatch.Count, pol.OverlayAllowlist.Single(), pol.HandleAllowlist.Single()), (1, 1, "discord", "steam"), "politica v1.4 lida");
+
+        t.Group("v1.4: janelas escondidas, overlay e acessos ao jogo");
+        t.True(WindowRules.IsHiddenFromCapture(0x11) && WindowRules.IsHiddenFromCapture(1) && !WindowRules.IsHiddenFromCapture(0), "afinidade de captura");
+        var mon = new System.Drawing.Rectangle(0, 0, 1920, 1080);
+        t.Eq(WindowRules.Coverage(new System.Drawing.Rectangle(0, 0, 960, 1080), mon), 0.5, "metade do monitor");
+        t.Eq(WindowRules.Coverage(new System.Drawing.Rectangle(-100, -100, 50, 50), mon), 0.0, "fora do monitor");
+        t.True(WindowRules.IsOverlay(0x8 | 0x80000, mon, mon), "topmost + layered em tela cheia = overlay");
+        t.False(WindowRules.IsOverlay(0x80000, mon, mon), "sem topmost nao e overlay");
+        t.False(WindowRules.IsOverlay(0x8, mon, mon), "topmost sem layered/transparente nao e overlay");
+        t.False(WindowRules.IsOverlay(0x8 | 0x20, new System.Drawing.Rectangle(0, 0, 400, 300), mon), "pequena nao e overlay");
+        t.True(WindowRules.Allowed("Discord.exe", new[] { "steam" }, new[] { "discord" }), "overlay permitido pela lista");
+        t.True(HandleRules.Suspicious(0x20) && HandleRules.Suspicious(0x2) && HandleRules.Suspicious(0x1FFFFF), "VM_WRITE / CREATE_THREAD / ALL_ACCESS");
+        t.False(HandleRules.Suspicious(0x1000 | 0x10), "consulta + VM_READ nao acusa");
+        t.Eq(HandleRules.AccessText(0x20 | 0x8 | 0x10), "VM_WRITE|VM_OPERATION|VM_READ", "texto do acesso");
+        t.Eq(HandleRules.AccessText(0x1FFFFF), "ALL_ACCESS", "ALL_ACCESS");
+        t.True(HandleRules.IgnoredOwner("csrss.exe", 600, 1, 2, Array.Empty<string>()), "csrss ignorado");
+        t.True(HandleRules.IgnoredOwner("steam.exe", 600, 1, 2, new[] { "steam" }), "allowlist da politica");
+        t.False(HandleRules.IgnoredOwner("loader.exe", 600, 1, 2, new[] { "steam" }), "loader acusa");
+        var table = new byte[16 + 2 * 40];
+        BitConverter.GetBytes(2UL).CopyTo(table, 0);
+        BitConverter.GetBytes(0xFFFF800012345678UL).CopyTo(table, 16);
+        BitConverter.GetBytes(1234UL).CopyTo(table, 24);
+        BitConverter.GetBytes(0x4CUL).CopyTo(table, 32);
+        BitConverter.GetBytes(0x1FFFFFU).CopyTo(table, 40);
+        var rows = HandleRules.ParseTable(table, table.Length).ToList();
+        t.Eq((rows.Count, rows[0].Object, rows[0].Pid, rows[0].Handle, rows[0].Access), (2, 0xFFFF800012345678UL, 1234, 0x4CUL, 0x1FFFFFU), "tabela de handles x64 lida");
+
+        // janela real com SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE): o scanner precisa enxergar
+        var seen = 0u;
+        var th = new Thread(() =>
+        {
+            using var f = new Form { StartPosition = FormStartPosition.Manual, Location = new System.Drawing.Point(-5000, -5000), ShowInTaskbar = false, Text = "hidra-teste-captura" };
+            f.Show();
+            SetWindowDisplayAffinity(f.Handle, 0x11);
+            Application.DoEvents();
+            seen = HidraAC.Checks.WindowScanner.All().FirstOrDefault(w => w.Handle == f.Handle)?.Affinity ?? 99;
+        });
+        th.SetApartmentState(ApartmentState.STA);
+        th.Start();
+        th.Join();
+        t.Eq(seen, 0x11u, "janela escondida do print detectada (GetWindowDisplayAffinity)");
 
         var live = HidraAC.Platform.PcInfoCollector.Collect(false);
         t.True(live.Os is not null && live.Build is not null && live.Monitors >= 1 && live.RamGb > 0, "coleta real (WMI/registro) neste PC");

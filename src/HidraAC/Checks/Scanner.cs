@@ -85,6 +85,8 @@ public sealed class Scanner
         new FingerprintCheck(fingerprints ?? new FingerprintCache()),
         new MasqueradeCheck(),
         new ElevatedProcessCheck(),
+        new WindowCaptureCheck(),
+        new GameHandleCheck(),
     };
 
     public ScanResult Run(ScanContext ctx)
