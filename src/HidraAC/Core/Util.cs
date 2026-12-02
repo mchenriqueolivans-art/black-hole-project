@@ -203,6 +203,8 @@ public sealed class CliOptions
     public bool Elevated { get; private set; }
     /// <summary>--ban-preview: mostra a trava de banimento por 8 s sem travar nada (para conferir a arte).</summary>
     public bool BanPreview { get; private set; }
+    /// <summary>--guard: chamado pela tarefa a cada 1 min; reabre o Hidra se ele caiu com o jogo aberto.</summary>
+    public bool Guard { get; private set; }
 
     public static CliOptions Parse(IEnumerable<string> args)
     {
@@ -214,6 +216,7 @@ public sealed class CliOptions
             if (a.Equals("--selftest", StringComparison.OrdinalIgnoreCase)) o.SelfTest = true;
             else if (a.Equals(Elevation.ElevatedFlag, StringComparison.OrdinalIgnoreCase)) o.Elevated = true;
             else if (a.Equals("--ban-preview", StringComparison.OrdinalIgnoreCase)) o.BanPreview = true;
+            else if (a.Equals("--guard", StringComparison.OrdinalIgnoreCase)) o.Guard = true;
             else if (a.StartsWith("--server=", StringComparison.OrdinalIgnoreCase)) o.Server = a["--server=".Length..];
             else if (a.Equals("--server", StringComparison.OrdinalIgnoreCase) && i + 1 < list.Count) o.Server = list[++i].Trim();
         }

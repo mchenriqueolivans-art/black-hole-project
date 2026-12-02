@@ -67,6 +67,9 @@ public sealed class HeartbeatRequest
     public bool Admin { get; set; }
     /// <summary>Quantos monitores o PC tem (v1.1).</summary>
     public int Monitors { get; set; }
+    /// <summary>Mesmo hwid do pareamento, junto com o pc (1o sinal e a cada 10 min).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Hwid? Hwid { get; set; }
     /// <summary>Informacoes do PC (v1.4), so no 1o sinal de cada abertura.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public PcInfo? Pc { get; set; }

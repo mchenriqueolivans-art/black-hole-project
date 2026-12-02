@@ -67,17 +67,29 @@ public static class AutostartTask
     }
 
     public static string BuildXml(string exePath, string arguments, string userId)
+        => Build(exePath, arguments, userId, "Hidra AC - anti-cheat do campeonato BLACK HOLE",
+            new XElement(Ns + "LogonTrigger", new XElement(Ns + "Enabled", "true"), new XElement(Ns + "UserId", userId)));
+
+    /// <summary>
+    /// Guarda: repete a cada 1 min, sem fim, chamando "HidraAC.exe --guard" (abre o Hidra se ele caiu com o jogo aberto).
+    /// E outra tarefa porque o Agendador nao permite acao diferente por gatilho.
+    /// </summary>
+    public static string BuildGuardXml(string exePath, string arguments, string userId, DateTime startLocal)
+        => Build(exePath, (arguments + " --guard").Trim(), userId, "Hidra AC - guarda (reabre o Hidra se cair com o jogo aberto)",
+            new XElement(Ns + "TimeTrigger",
+                new XElement(Ns + "Repetition", new XElement(Ns + "Interval", "PT1M"), new XElement(Ns + "StopAtDurationEnd", "false")),
+                new XElement(Ns + "StartBoundary", startLocal.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)),
+                new XElement(Ns + "Enabled", "true")));
+
+    private static string Build(string exePath, string arguments, string userId, string description, XElement trigger)
     {
         var exec = new XElement(Ns + "Exec", new XElement(Ns + "Command", exePath));
         if (!string.IsNullOrWhiteSpace(arguments)) exec.Add(new XElement(Ns + "Arguments", arguments));
         var doc = new XDocument(
             new XElement(Ns + "Task", new XAttribute("version", "1.2"),
                 new XElement(Ns + "RegistrationInfo",
-                    new XElement(Ns + "Description", "Hidra AC - anti-cheat do campeonato BLACK HOLE")),
-                new XElement(Ns + "Triggers",
-                    new XElement(Ns + "LogonTrigger",
-                        new XElement(Ns + "Enabled", "true"),
-                        new XElement(Ns + "UserId", userId))),
+                    new XElement(Ns + "Description", description)),
+                new XElement(Ns + "Triggers", trigger),
                 new XElement(Ns + "Principals",
                     new XElement(Ns + "Principal", new XAttribute("id", "Author"),
                         new XElement(Ns + "UserId", userId),
@@ -101,9 +113,10 @@ public static class AutostartTask
         return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" + doc.Root!.ToString();
     }
 
-    public static IReadOnlyList<string> CreateArgs(string xmlPath) => new[] { "/Create", "/TN", TaskName, "/XML", xmlPath, "/F" };
-    public static IReadOnlyList<string> DeleteArgs() => new[] { "/Delete", "/TN", TaskName, "/F" };
-    public static IReadOnlyList<string> QueryArgs() => new[] { "/Query", "/TN", TaskName, "/XML" };
+    public static IReadOnlyList<string> CreateArgs(string xmlPath, string? name = null) => new[] { "/Create", "/TN", name ?? TaskName, "/XML", xmlPath, "/F" };
+    public static IReadOnlyList<string> DeleteArgs(string? name = null) => new[] { "/Delete", "/TN", name ?? TaskName, "/F" };
+    public static IReadOnlyList<string> QueryArgs(string? name = null) => new[] { "/Query", "/TN", name ?? TaskName, "/XML" };
+    public const string GuardTaskName = "Hidra AC Guarda";
 
     /// <summary>A tarefa existente aponta para outro exe/argumentos (ou e ilegivel)? Entao recria.</summary>
     public static bool NeedsUpdate(string? existingXml, string exePath, string arguments)

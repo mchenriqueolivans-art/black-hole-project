@@ -335,6 +335,7 @@ public sealed class Agent : IDisposable
             _policy = p;
             _policyFromServer = true;
         }
+        if (_manageAutostart) PolicyStore.Save(p); // o --guard usa a lista de jogos daqui
         Log.Info($"politica {p.Version}: {p.Games.Count} jogo(s), {p.RequiredServices.Count} servicos, batimento {p.HeartbeatSeconds}s, varredura {p.ScanSeconds}s, print {p.PrintMinutes}min");
         if (VersionUtil.IsOutdated(AppVersion, p.MinAppVersion))
         {
@@ -414,6 +415,7 @@ public sealed class Agent : IDisposable
             Monitors = SafeMonitorCount(),
             Pc = PcForThisSignal(),
         };
+        if (req.Pc is not null) req.Hwid = Hwid; // v1.3.0 do app: o servidor confere com o PC pareado (DEVICE_MISMATCH)
         var r = await _api.PostJsonAsync<HeartbeatResponse>("api/ac/sinal", req, true, ct).ConfigureAwait(false);
         NoteResult(r);
         Publish();

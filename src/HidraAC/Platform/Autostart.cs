@@ -8,28 +8,37 @@ namespace HidraAC.Platform;
 /// <summary>Cria/atualiza/apaga a tarefa agendada "Hidra AC" com o schtasks.exe. Precisa de admin.</summary>
 public static class Autostart
 {
-    /// <summary>Garante a tarefa apontando para o exe atual. Devolve null se ok, ou o motivo da falha.</summary>
+    /// <summary>
+    /// Garante as duas tarefas apontando para o exe atual: "Hidra AC" (no logon) e "Hidra AC Guarda" (a cada 1 min,
+    /// --guard). Devolve null se ok, ou o motivo da falha.
+    /// </summary>
     public static string? Ensure(Uri server)
     {
         var exe = Environment.ProcessPath;
         if (string.IsNullOrEmpty(exe)) return "caminho do app desconhecido";
         var args = AutostartTask.ActionArguments(server);
-        var (qCode, qOut) = RunSchtasks(AutostartTask.QueryArgs());
-        if (qCode == 0 && !AutostartTask.NeedsUpdate(qOut, exe, args)) return null;
-
         string user;
         using (var id = WindowsIdentity.GetCurrent()) user = id.Name;
+        return EnsureTask(AutostartTask.TaskName, exe, args, () => AutostartTask.BuildXml(exe, args, user))
+               ?? EnsureTask(AutostartTask.GuardTaskName, exe, (args + " --guard").Trim(),
+                   () => AutostartTask.BuildGuardXml(exe, args, user, DateTime.Now.AddMinutes(1)));
+    }
+
+    private static string? EnsureTask(string name, string exe, string expectedArgs, Func<string> xml)
+    {
+        var (qCode, qOut) = RunSchtasks(AutostartTask.QueryArgs(name));
+        if (qCode == 0 && !AutostartTask.NeedsUpdate(qOut, exe, expectedArgs)) return null;
         var xmlPath = Path.Combine(Path.GetTempPath(), $"hidra-tarefa-{Guid.NewGuid():N}.xml");
         try
         {
-            File.WriteAllText(xmlPath, AutostartTask.BuildXml(exe, args, user), Encoding.Unicode);
-            var (code, output) = RunSchtasks(AutostartTask.CreateArgs(xmlPath));
+            File.WriteAllText(xmlPath, xml(), Encoding.Unicode);
+            var (code, output) = RunSchtasks(AutostartTask.CreateArgs(xmlPath, name));
             if (code != 0)
             {
-                Log.Warn($"schtasks /Create saiu {code}: {output}");
+                Log.Warn($"schtasks /Create \"{name}\" saiu {code}: {output}");
                 return $"não deu para criar a tarefa (código {code})";
             }
-            Log.Info($"tarefa \"{AutostartTask.TaskName}\" criada/atualizada para {exe} {args}");
+            Log.Info($"tarefa \"{name}\" criada/atualizada para {exe} {expectedArgs}");
             return null;
         }
         finally
@@ -40,9 +49,12 @@ public static class Autostart
 
     public static void Remove()
     {
-        var (code, output) = RunSchtasks(AutostartTask.DeleteArgs());
-        if (code == 0) Log.Info($"tarefa \"{AutostartTask.TaskName}\" apagada");
-        else Log.Info($"tarefa \"{AutostartTask.TaskName}\" nao apagada ({code}): {output}");
+        foreach (var name in new[] { AutostartTask.TaskName, AutostartTask.GuardTaskName })
+        {
+            var (code, output) = RunSchtasks(AutostartTask.DeleteArgs(name));
+            if (code == 0) Log.Info($"tarefa \"{name}\" apagada");
+            else Log.Info($"tarefa \"{name}\" nao apagada ({code}): {output}");
+        }
     }
 
     private static (int Code, string Output) RunSchtasks(IReadOnlyList<string> args)

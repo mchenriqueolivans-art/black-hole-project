@@ -55,6 +55,15 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   O relatório de telagem ganhou processos, janelas, acessos, drivers, serviços, tarefas, autoruns, IFEO,
   WMI, Defender, eventos, hosts, programas, certificados, UserAssist, crashes, conexões, rede, USB, PCI e
   injeção (Amcache ficou para depois).
+- **1.2.0 (v1.5)**: `pc` completo (sistema, placa, GPUs com VRAM/driver, discos SSD/HDD/NVMe, monitores
+  com nome e Hz, adaptadores/VPN, contas Steam, início dos serviços, `scan_ms`) no 1º sinal e a cada 10 min,
+  coletado em segundo plano com teto de ~3 s.
+- **1.3.0 (segurança)**: `hwid` junto com o `pc`; `SELF_TAMPER` para DLL estranha dentro do próprio Hidra;
+  DACL do processo (Everyone/Usuários não encerram, suspendem, escrevem memória nem criam thread —
+  Administradores elevados e SYSTEM ainda podem, e o dono do processo pode trocar a DACL); tarefa
+  "Hidra AC Guarda" a cada 1 min com `--guard` (reabre o Hidra se ele cair com um jogo da política aberto;
+  é outra tarefa porque o Agendador não aceita ação diferente por gatilho); `%ProgramData%\HidraAC` só para
+  Administradores/SYSTEM; TLS 1.2/1.3 com validação de certificado padrão e resposta até 1 MB.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a

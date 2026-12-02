@@ -34,16 +34,33 @@ public sealed class ApiClient : IDisposable
     public ApiClient(Uri baseUri, string appVersion)
     {
         BaseUri = baseUri;
-        var handler = new SocketsHttpHandler
+        _http = new HttpClient(CreateHandler())
         {
-            AllowAutoRedirect = false,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            BaseAddress = baseUri,
+            Timeout = TimeSpan.FromSeconds(10),
+            MaxResponseContentBufferSize = MaxResponseBytes, // resposta maior que 1 MB vira erro (tratado como falha de rede)
         };
-        _http = new HttpClient(handler) { BaseAddress = baseUri, Timeout = TimeSpan.FromSeconds(10) };
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("HidraAC", appVersion));
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
+
+    public const int MaxResponseBytes = 1024 * 1024;
+
+    /// <summary>
+    /// TLS 1.2 ou 1.3, validacao de certificado PADRAO do Windows (nenhum callback que aceite certificado invalido),
+    /// sem seguir redirecionamento (nao manda o token para outro lugar).
+    /// </summary>
+    internal static SocketsHttpHandler CreateHandler() => new()
+    {
+        AllowAutoRedirect = false,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+        {
+            EnabledSslProtocols = System.Security.Authentication.SslProtocols.Tls12 | System.Security.Authentication.SslProtocols.Tls13,
+        },
+    };
 
     /// <summary>Token do aparelho (nunca vai para o log).</summary>
     public string? Token { get => _token; set => _token = value; }

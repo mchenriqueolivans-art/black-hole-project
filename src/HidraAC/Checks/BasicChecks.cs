@@ -35,6 +35,21 @@ public sealed class SelfCheck : ICheck
                 list.Add(Finding.Create(FindingCodes.SelfTamper, Severity.High, "Hidra AC alterado",
                     $"hash do .exe mudou: {ctx.StartupBuildHash[..12]}… -> {now[..12]}…", ctx.NowUtc));
         }
+
+        // DLL estranha DENTRO do proprio Hidra (injetada para enganar o anti-cheat)
+        var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var appDirs = SelfProtection.AppDirs();
+        var ownExe = ctx.OwnExePath ?? "";
+        var modules = SelfProtection.OwnModules();
+        ctx.Stats["self_modules"] = modules.Count;
+        foreach (var path in modules)
+        {
+            if (SignatureMatcher.IsAllowlisted(SignatureMatcher.FileName(path), ctx.Policy.ModuleAllowlist)) continue; // overlays conhecidos
+            var si = Signer.Inspect(path);
+            if (!SelfModuleRules.IsSuspicious(path, si.Status, si.Name, win, appDirs, ownExe)) continue;
+            list.Add(Finding.Create(FindingCodes.SelfTamper, Severity.High, "DLL estranha no Hidra AC", path, ctx.NowUtc)
+                .With(("caminho", path), ("assinatura", si.Status), ("assinante", si.Name), ("motivo", "dll no processo do Hidra")));
+        }
         return list;
     }
 }

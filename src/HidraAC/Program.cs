@@ -37,6 +37,8 @@ internal static class Program
             }
         }
 
+        if (opts.Guard) return Guard.Run(args); // sem janela, sem elevar: so confere e sai
+
         ApplicationConfiguration.Initialize();
 
         if (opts.BanPreview)
@@ -81,6 +83,14 @@ internal static class Program
             return 0;
         }
 
+
+        // Protecoes do proprio processo e da pasta de dados (so com admin: o app real sempre roda elevado;
+        // o build de teste sem admin continua podendo ser fechado pelo usuario).
+        if (SystemProbe.IsAdmin())
+        {
+            SelfProtection.ProtectProcess();
+            SelfProtection.ProtectDataDir();
+        }
 
         var api = new ApiClient(baseUri!, SystemProbe.AppVersion);
         using var agent = new Agent(api, new TokenStore());
