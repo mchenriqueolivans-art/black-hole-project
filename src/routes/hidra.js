@@ -97,16 +97,43 @@ async function handleDevice(req,res,u){
   return true;
 }
 
+/** Token do link secreto de download (variável HIDRA_DOWNLOAD_TOKEN, 24+ caracteres); comparação em tempo constante. */
+function downloadTokenOk(given){
+  const want=String(process.env.HIDRA_DOWNLOAD_TOKEN||"").trim();
+  if(want.length<24||!/^[A-Za-z0-9_-]+$/.test(want))return false;
+  const a=crypto.createHash("sha256").update(String(given)).digest(),b=crypto.createHash("sha256").update(want).digest();
+  return crypto.timingSafeEqual(a,b);
+}
+
 // ---- página do jogador --------------------------------------------------------------------------
 /** /hidra e ações do jogador. O portão do site já exigiu sessão. */
 async function handleMember(req,res,u,session){
   const p=u.pathname;
-  if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/baixar")return false;
-  if(!session){redirect(res,"/entrar?next=%2Fhidra");return true;}
+  const secret=/^\/hidra\/baixar\/([A-Za-z0-9_-]{1,128})$/.exec(p);
+  if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/baixar"&&!secret)return false;
+  if(!session){redirect(res,"/entrar?next="+encodeURIComponent(secret?p:"/hidra"));return true;}
   const view=require("../../web/components/hidra");
   if(req.method==="GET"&&p==="/hidra"){send(res,200,view.memberPage(session,{}));return true;}
-  // O app só é baixado pelo Discord da BLACK HOLE (dono, 2026-12-02): o site não serve mais o instalador.
+  // O app só é baixado pelo Discord da BLACK HOLE (dono, 2026-12-02): nenhuma página do site tem link.
+  // O dono posta num canal do Discord o link secreto /hidra/baixar/<HIDRA_DOWNLOAD_TOKEN>; sem a variável,
+  // ou com o token errado, não há download. Exige login, e cada download fica na auditoria.
   if(req.method==="GET"&&p==="/hidra/baixar"){redirect(res,"/hidra");return true;}
+  if(secret){
+    if(req.method!=="GET"||!downloadTokenOk(secret[1])){errorPage(res,404,"Link não encontrado. Pegue o link do Hidra AC no Discord da BLACK HOLE.");return true;}
+    const inst=installer();
+    if(!inst){errorPage(res,503,"O instalador ainda não foi publicado. Avise a organização.");return true;}
+    require("../store").audit("hidra.download",session.userId,session.userId,inst.version||"");
+    res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',
+      "Content-Length":String(inst.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex"}));
+    // Um arquivo só ou os pedaços em ordem, um depois do outro (a hospedagem aceita até 10 MB por arquivo).
+    (async()=>{
+      try{for(const file of inst.files){
+        for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
+      }res.end();}
+      catch(error){console.error("[HIDRA] download:",error.message);res.destroy();}
+    })();
+    return true;
+  }
   if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
   const form=new URLSearchParams(await readBody(req,4000));
   if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}

@@ -205,6 +205,19 @@ test("o site não entrega o app: só pelo Discord (dono, 2026-12-02)",async()=>{
   assert.ok(!r.headers.get("content-disposition"),"nada de anexo");
   const html=await (await get("/hidra",sAna)).text();
   assert.match(html,/Discord da BLACK HOLE/);
-  assert.doesNotMatch(html,/href="\/hidra\/baixar"/,"sem link de download");
-  fs.rmSync(path.join(dir,"HidraAC.exe"));
+  assert.doesNotMatch(html,/href="\/hidra\/baixar/,"sem link de download");
+  // Link secreto postado no Discord: só com o token certo, com login, e fica na auditoria.
+  const token="abcDEF123_-abcDEF123_-xyz";
+  assert.equal((await get("/hidra/baixar/"+token,sAna)).status,404,"sem a variável configurada, nada");
+  process.env.HIDRA_DOWNLOAD_TOKEN=token;
+  try{
+    assert.equal((await get("/hidra/baixar/errado-errado-errado-errado",sAna)).status,404,"token errado");
+    const anon=await get("/hidra/baixar/"+token);
+    assert.equal(anon.status,302,"sem login vai para o login");
+    const ok=await get("/hidra/baixar/"+token,sAna);
+    assert.equal(ok.status,200);
+    assert.equal(ok.headers.get("content-disposition"),'attachment; filename="HidraAC.exe"');
+    assert.ok(Buffer.from(await ok.arrayBuffer()).equals(whole));
+    assert.ok(require("../src/store").row("SELECT 1 x FROM audit_logs WHERE event='hidra.download'"),"download registrado");
+  }finally{delete process.env.HIDRA_DOWNLOAD_TOKEN;fs.rmSync(path.join(dir,"HidraAC.exe"));}
 });
