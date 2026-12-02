@@ -360,7 +360,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
   const tabsHtml=`<nav class="bh-hd-ptabs" aria-label="Seções do jogador">${TABS.map(([k,t])=>`<a href="${base}${k==="tempo"?"":"?aba="+k}"${k===current?' aria-current="page"':""}>${h(t)}${k in counts?`<span>${Number(counts[k])}</span>`:""}</a>`).join("")}</nav>`;
   const live=d.devices.find(x=>!x.revoked_at&&x.online)||null;
   const pc=d.devices.find(x=>!x.revoked_at)||null;
-  // Botões do jogador ficam todos na aba Ações (dono, 2026-12-02).
+  // Botões do jogador ficam na aba Ações (dono, 2026-12-02); no topo só Voltar e Marcar como cheater.
   const lead=`Discord ${d.discord_id}${pc?" · "+(pc.device_name||"PC"):""}${live&&live.game_id?" · "+gameName(live.game_id):""} · ${d.ban?"banido":live?"online agora":pc?"último sinal "+ago(pc.last_seen,now):"nunca conectou"}`;
   let content="";
   if(current==="tempo"){
@@ -386,7 +386,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
         ${p?`<a class="bh-hd-aviso-shot" href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener"><img src="/admin/hidra/print/${Number(p.id)}" alt="Print do momento" loading="lazy" width="320" height="180"><b class="bh-hd-shot-time">${h(stamp(p.created_at))} · print do momento</b></a>`
           :'<span class="bh-hd-aviso-shot is-empty">Sem print deste momento</span>'}</li>`;}).join("");
     content=panel("Avisos",rows?`<ul class="bh-hd-avisos">${rows}</ul>`:'<p class="bh-adm-empty">Nenhum aviso médio ou grave.</p>',
-      {hint:"Avisos médios e graves, com o print tirado no momento. Confirmar não bane: o banimento fica na aba PC."});
+      {hint:"Avisos médios e graves, com o print tirado no momento. Confirmar não bane: para banir, use \"Marcar como cheater\" no topo."});
   }else if(current==="acoes"){
     const pcs=d.devices.filter(x=>!x.revoked_at).map(x=>`<tr><td><b>${h(x.device_name||"PC")}</b><small class="bh-hd-sub">v${h(x.app_version||"?")}</small></td>
       <td>${h(gameName(x.online?x.game_id:null))}</td><td>${menuButton(session,x,back)}</td></tr>`).join("");
@@ -411,8 +411,13 @@ function adminPlayer(session,discordId,{tab=""}={}){
       ${panel("Telagem (últimos 7 dias)",telagemList(d.discord_id),{hint:"Relatórios de rastros do PC (diário do disco, Prefetch, BAM, lixeira, downloads, logs de jogo). Saem sozinhos ao abrir o app e quando o jogo abre.",flush:true})}`;
   }
   content=require("./hidra-jogadores").pausedBanner()+content;
+  // Tela cheia sem o menu lateral, só "Voltar" e "Marcar como cheater" ao lado do nome (dono, 2026-12-02).
+  // Banir pede motivo: o botão leva ao painel Banimento da aba Ações, que continua sendo onde o ban é feito.
+  const actions=c.button({label:"← Voltar",href:"/admin/hidra?aba=jogadores",variant:"ghost",size:"sm"})
+    +(d.ban?`<span class="bh-hd-sev" data-sev="high">Banido</span>`
+      :c.button({label:"Marcar como cheater",href:base+"?aba=acoes#banimento",variant:"danger",size:"sm"}));
   return shell(session,"hidra-jogadores",{title:d.name,pageTitle:"Hidra AC · "+d.name,crumbs:[["Hidra AC","/admin/hidra"],["Jogadores","/admin/hidra?aba=jogadores"],[d.name]],
-    lead,tabs:tabsHtml,content,styles:["hidra.css"]});
+    lead,actions,tabs:tabsHtml,content,styles:["hidra.css"],side:false});
 }
 
 /** Lista dos relatórios de telagem de uma conta (página do jogador no painel). */

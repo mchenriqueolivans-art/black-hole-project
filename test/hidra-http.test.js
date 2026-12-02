@@ -101,6 +101,11 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   // Banir pela página do jogador derruba o app; tirar o banimento devolve.
   const detail=await (await get("/admin/hidra/jogador/"+ana+"?aba=acoes",sOrg)).text();
   assert.match(detail,/Banir conta e PCs/);
+  // Página do jogador em tela cheia: sem menu lateral, com Voltar e Marcar como cheater no topo.
+  assert.doesNotMatch(detail,/bh-adm-side/);
+  assert.match(detail,/bh-adm-shell--full/);
+  assert.match(detail,/href="\/admin\/hidra\?aba=jogadores"[^>]*>← Voltar/);
+  assert.match(detail,/aba=acoes#banimento"[^>]*>Marcar como cheater/);
   // Abas do jogador (dono, 2026-12-02): registro com horário, prints e avisos separados.
   const tempo=await (await get("/admin/hidra/jogador/"+ana,sOrg)).text();
   assert.match(tempo,/class="bh-hd-log"/);assert.match(tempo,/Pareou o PC/);assert.match(tempo,/\[\d{2}\/\d{2} \d{2}:\d{2}:\d{2}\]/);

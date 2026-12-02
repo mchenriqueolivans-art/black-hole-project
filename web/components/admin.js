@@ -74,17 +74,18 @@ const isHidraArea=active=>String(active).startsWith("hidra");
  * Moldura de todas as telas do painel: menu lateral + cabeçalho + conteúdo.
  * crumbs: [[rótulo, endereço?]]; actions: HTML de botões no cabeçalho; tabs: HTML de abas.
  */
-function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[]}){
+/** side:false = página de detalhe em tela cheia, sem o menu lateral (ex.: jogador do Hidra; dono, 2026-12-02). */
+function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[],side=true}){
   const camp=isCampArea(active),hidraArea=isHidraArea(active);
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
   const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:NAV_PAINEL).map(([key,label,url,paths])=>`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span></a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";
-  const body=`<div class="bh-adm"><div class="bh-adm-shell">
-    <aside class="bh-adm-side">
+  const body=`<div class="bh-adm"><div class="bh-adm-shell${side?"":" bh-adm-shell--full"}">
+    ${side?`<aside class="bh-adm-side">
       <div class="bh-adm-brand"><span>BLACK HOLE</span><strong>${camp?"Campeonatos":hidraArea?"Hidra AC":"Painel"}</strong></div>
       <nav class="bh-adm-nav" aria-label="${camp?"Seções de campeonatos":hidraArea?"Seções do Hidra AC":"Seções do painel"}">${nav}</nav>
       <p class="bh-adm-who">Organização<b>${h(session.username||"conta verificada")}</b></p>
-    </aside>
+    </aside>`:""}
     <div class="bh-adm-main">
       <header class="bh-adm-head">${trail}
         <div class="bh-adm-head-row"><div class="bh-adm-title"><span class="bh-adm-eyebrow">${h(eyebrow)}</span><h1>${h(title)}</h1>${lead?`<p>${h(lead)}</p>`:""}</div>
