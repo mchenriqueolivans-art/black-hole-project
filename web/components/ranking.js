@@ -56,7 +56,7 @@ function guildRow(g){
     <span class="bh-rk-pos" aria-label="Posição ${g.rank}">${g.rank}</span>
     <a class="bh-rk-who" href="/guilda/${Number(g.id)}">
       <span class="bh-rk-logo"><span aria-hidden="true">${h(tag.slice(0,3))}</span>${logo?`<img src="${h(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}</span>
-      <span class="bh-rk-name"><b>${h(g.name)}</b><small>${h(findGame(g.game_id)?.name||"")} · líder ${h(g.owner_name||"a definir")}</small></span></a>
+      <span class="bh-rk-name"><b>${h(g.name)}</b><small>#${Number(g.id)} · ${h(findGame(g.game_id)?.name||"")} · líder ${h(g.owner_name||"a definir")}</small></span></a>
     <span class="bh-rk-tag">${h(tag)}</span>
     <span class="bh-rk-num"><b>${stat(played,g.titles)}</b><small>títulos</small></span>
     <span class="bh-rk-num"><b>${stat(played,g.kills)}</b><small>abates</small></span>

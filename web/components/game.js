@@ -178,7 +178,7 @@ function guildCard(g,rank=0){
     <span class="bh-ga-org-top">
       <span class="bh-ga-org-logo"><span aria-hidden="true">${h(tag.slice(0,3))}</span>${logo?`<img src="${h(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}</span>
       <span class="bh-ga-org-id"><strong class="bh-ga-org-name">${h(g.name)}</strong>
-        <span class="bh-ga-org-tag">${h(tag)}</span></span>
+        <span class="bh-ga-org-tag">${h(tag)}</span><span class="bh-ga-org-num" title="ID da guilda">#${Number(g.id)}</span></span>
     </span>
     ${g.description?`<span class="bh-ga-org-text">${h(g.description)}</span>`:""}
     <span class="bh-ga-org-wins"><b>${wins.toLocaleString("pt-BR")}</b> ${wins===1?"vitória":"vitórias"}</span>

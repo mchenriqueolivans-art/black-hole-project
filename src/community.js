@@ -371,13 +371,14 @@ function guildsByGame(gameId,{search="",limit=48}={}){
   const selected=games.requireGame(gameId,{allowLegacy:true});
   const term=String(search==null?"":search).replace(/[\u0000-\u001f]+/g," ").trim().slice(0,40);
   const like="%"+term.replace(/[\\%_]/g,ch=>"\\"+ch)+"%";
+  const idTerm=/^#?\d{1,9}$/.test(term)?Number(term.replace("#","")):-1;
   return store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,g.logo_url,g.owner_discord_id,
     a.display_name owner_name,
     (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count,
     (SELECT COALESCE(SUM(t.wins),0) FROM tournament_archive_teams t WHERE t.guild_id=g.id) wins
     FROM esports_guilds g JOIN user_accounts a ON a.discord_id=g.owner_discord_id
-    WHERE g.game_id=? AND (?='' OR g.name LIKE ? ESCAPE '\\' OR g.tag LIKE ? ESCAPE '\\')
-    ORDER BY wins DESC,member_count DESC,g.id ASC LIMIT ?`,selected,term,like,like,Math.min(48,Math.max(1,Number(limit)||48)));
+    WHERE g.game_id=? AND (?='' OR g.id=? OR g.name LIKE ? ESCAPE '\\' OR g.tag LIKE ? ESCAPE '\\')
+    ORDER BY wins DESC,member_count DESC,g.id ASC LIMIT ?`,selected,term,idTerm,like,like,Math.min(48,Math.max(1,Number(limit)||48)));
 }
 /**
  * Leitura: todas as guildas agrupadas por game_id, sem limite por jogo.
@@ -448,8 +449,7 @@ function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl
       throw new Error("Limite de 10 guildas por conta.");
     // Nome e TAG são únicos POR JOGO (2026-11-23): o mesmo nome/TAG pode existir em jogos
     // diferentes, mas não duas vezes no mesmo jogo. Mensagem clara em vez do erro do banco.
-    if(store.row("SELECT 1 FROM esports_guilds WHERE game_id=? AND name=? COLLATE NOCASE",chosenGame,name))
-      throw new Error("Já existe uma guilda com esse nome neste jogo. Escolha outro nome.");
+    // Nome repetido é permitido (2026-12-01): cada guilda se distingue pelo seu ID.
     if(store.row("SELECT 1 FROM esports_guilds WHERE game_id=? AND tag=? COLLATE NOCASE",chosenGame,tag))
       throw new Error("Já existe uma guilda com essa TAG neste jogo. Escolha outra TAG.");
     const inserted=store.run("INSERT INTO esports_guilds(owner_discord_id,name,tag,description,invite_hash,game_id,logo_url) VALUES(?,?,?,?,?,?,?)",
@@ -701,9 +701,9 @@ function editGuild(guildId,ownerId,values) {
   // Tudo numa transação: as checagens da troca de jogo e o UPDATE enxergam o mesmo estado.
   return store.tx(()=>{
     // Nome/TAG únicos POR JOGO (2026-11-23): conflito só com outra guilda do mesmo jogo.
-    if(store.row(`SELECT 1 FROM esports_guilds WHERE id<>? AND game_id=? AND
-       (name=? COLLATE NOCASE OR tag=? COLLATE NOCASE)`,g.id,gameId,name,tag))
-      throw new Error("Já existe outra guilda deste jogo com esse nome ou TAG.");
+    // Só a TAG é única por jogo; o nome pode repetir (cada guilda tem seu ID, 2026-12-01).
+    if(store.row("SELECT 1 FROM esports_guilds WHERE id<>? AND game_id=? AND tag=? COLLATE NOCASE",g.id,gameId,tag))
+      throw new Error("Já existe outra guilda deste jogo com essa TAG.");
     if(gameId!==g.game_id){
       if(GUILDS_SOON.has(gameId))throw new Error("As guildas deste jogo chegam em breve.");
       // Jogo legado só vale para quem já está nele: ninguém muda a guilda PARA ele.

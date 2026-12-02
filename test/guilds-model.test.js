@@ -50,7 +50,7 @@ test("banco v6 com guilda e convite reais continua funcionando após v7, v8, v9 
     store.run('INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(1,?,?)',owner,'owner');
     assert.equal(store.row('SELECT MAX(version) version FROM schema_migrations').version,6);
     migrations.runMigrations=original;
-    assert.deepEqual(original(store.db),[7,8,9,10,11,12,13,14,15,16,17,18]);
+    assert.deepEqual(original(store.db),[7,8,9,10,11,12,13,14,15,16,17,18,19]);
     assert.equal(store.row("SELECT photo_url FROM player_profiles LIMIT 1"),undefined);
     assert.equal(community.guild(1).description,'Dados preservados');
     assert.equal(community.guildMembers(1)[0].discord_id,owner);
@@ -212,4 +212,14 @@ test("grupo CODE VIBE / Streamers: o líder define, staff tem prioridade e chama
   assert.equal(staff.is_staff,1);assert.equal(staff.member_group,"");
   assert.throws(()=>community.setMemberRole(guild.id,owner,a,{memberGroup:"hacker"}),/Grupo inválido/);
   assert.throws(()=>community.setMemberRole(guild.id,a,owner,{memberGroup:"streamer"}),/lider|líder/i);
+});
+
+test("guildas podem ter o mesmo nome; o ID diferencia e a busca acha pelo ID; TAG segue única por jogo (2026-12-01)",()=>{
+  const a=community.createGuild(user(),"Nome Igual","IGA","","fortnite").guild;
+  const b=community.createGuild(user(),"Nome Igual","IGB","","fortnite").guild;
+  assert.notEqual(a.id,b.id,"duas guildas com o mesmo nome, IDs diferentes");
+  assert.throws(()=>community.createGuild(user(),"Outro Nome","IGA","","fortnite"),/TAG/,"TAG repetida no mesmo jogo continua barrada");
+  const byId=community.guildsByGame("fortnite",{search:"#"+b.id});
+  assert.ok(byId.some(g=>g.id===b.id),"busca por #ID");
+  assert.ok(community.guildsByGame("fortnite",{search:String(a.id)}).some(g=>g.id===a.id),"busca pelo número");
 });

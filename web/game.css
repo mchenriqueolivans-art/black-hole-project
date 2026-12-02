@@ -275,6 +275,7 @@
 .bh-ga-org-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .bh-ga-org-id{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:.45rem}
 .bh-ga-org-name{font-stretch:var(--bh-display-stretch);font-size:var(--bh-text-lg);line-height:1.15;overflow-wrap:anywhere}
+.bh-ga-org-num{margin-left:.35rem;font-size:.72rem;font-weight:700;color:var(--ga-mute);font-variant-numeric:tabular-nums}
 .bh-ga-org-tag{padding:.18rem .55rem;border-radius:7px;border:1px solid rgba(var(--ga-light-rgb),.34);
   background:rgba(var(--ga-light-rgb),.07);font-weight:700;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}
 .bh-ga-org-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;

@@ -411,6 +411,14 @@ const MIGRATIONS=Object.freeze([
         decided_at INTEGER
       );
       CREATE UNIQUE INDEX chat_guild_invites_pending ON chat_guild_invites(guild_id,to_id) WHERE status='pending';`)
+  },
+  {
+    version:19,
+    name:"guildas_nome_livre",
+    // 2026-12-01 (dono): "guildas podem ter o mesmo nome, o diferencial vai ser seu ID".
+    // O nome deixa de ser único no jogo; a TAG continua única por jogo. A busca segue por nome.
+    up:db=>db.exec(`DROP INDEX IF EXISTS esports_guilds_game_name;
+      CREATE INDEX IF NOT EXISTS esports_guilds_game_name_busca ON esports_guilds(game_id,name COLLATE NOCASE);`)
   }
 ]);
 
