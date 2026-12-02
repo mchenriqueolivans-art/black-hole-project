@@ -55,11 +55,14 @@ public static class HandleRules
         return string.Join("|", parts);
     }
 
-    public static bool IgnoredOwner(string processName, int ownerPid, int selfPid, int gamePid, IEnumerable<string> allowlist)
+    /// <summary>
+    /// Dono que nunca conta: o proprio Hidra, o jogo, System, os do sistema (SystemOwners) e anti-cheats. A
+    /// handle_allowlist NAO entra aqui: desde a 1.6.0 ela so vale com assinatura valida (FalseAlarmRules.Allow).
+    /// </summary>
+    public static bool IgnoredOwner(string processName, int ownerPid, int selfPid, int gamePid)
         => ownerPid == selfPid || ownerPid == gamePid || ownerPid <= 4
            || SystemOwners.Any(s => SignatureMatcher.StripExe(processName).Equals(s, StringComparison.OrdinalIgnoreCase))
-           || BehaviorRules.IsAntiCheat(processName)
-           || WindowRules.Allowed(processName, allowlist);
+           || BehaviorRules.IsAntiCheat(processName);
 
     /// <summary>
     /// Le a tabela SYSTEM_HANDLE_INFORMATION_EX (x64: cabecalho de 16 bytes + entradas de 40 bytes):

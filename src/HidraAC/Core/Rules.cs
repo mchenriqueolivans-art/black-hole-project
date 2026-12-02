@@ -219,7 +219,13 @@ public static class EventRules
         }).ToList();
     }
 
-    /// <summary>Security 4616: hora alterada por processo que nao e svchost. Agrupa por processo.</summary>
+    /// <summary>Ajuste de hora menor que isto e correcao normal do relogio (TIME_CHANGED ignora).</summary>
+    public static readonly TimeSpan MinTimeJump = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Security 4616: hora alterada por processo que nao e svchost. Agrupa por processo. Ignora (rodada 12): salto
+    /// menor que 2 s (sincronia) e origem vazia/kernel (ProcessName vazio ou "-", ProcessId 0/4, "System").
+    /// </summary>
     public static List<Finding> TimeChanges(IEnumerable<EventInfo> events, DateTime nowUtc)
     {
         var groups = new Dictionary<string, (int Count, DateTime Last, string From, string To)>(StringComparer.OrdinalIgnoreCase);
@@ -229,7 +235,8 @@ public static class EventRules
             var proc = e.Get("ProcessName").Trim();
             var file = SignatureMatcher.FileName(proc);
             if (string.Equals(file, "svchost.exe", StringComparison.OrdinalIgnoreCase)) continue;
-            if (proc.Length == 0 || proc == "-") proc = "processo desconhecido";
+            if (IsKernelOrigin(proc, e.Get("ProcessId"))) continue;
+            if (TimeJump(e.Get("PreviousTime"), e.Get("NewTime")) is { } jump && jump < MinTimeJump) continue;
             var (count, last, from, to) = groups.TryGetValue(proc, out var g) ? g : (0, DateTime.MinValue, "", "");
             if (e.Utc >= last) (last, from, to) = (e.Utc, e.Get("PreviousTime"), e.Get("NewTime"));
             groups[proc] = (count + 1, last, from, to);
@@ -238,10 +245,30 @@ public static class EventRules
             $"{kv.Value.Count}x por {kv.Key} (última {Text.ShortUtc(kv.Value.Last)}: {ShortIso(kv.Value.From)} -> {ShortIso(kv.Value.To)})", nowUtc)).ToList();
     }
 
-    /// <summary>System 7045 tipo driver de kernel. high se o arquivo esta em Temp/Downloads/Desktop.</summary>
-    public static List<Finding> DriverInstalls(IEnumerable<EventInfo> events, IEnumerable<string> suspiciousDirs, DateTime nowUtc)
+    /// <summary>Origem vazia ou do kernel (ProcessName vazio/"-"/System, ProcessId 0 ou 4).</summary>
+    public static bool IsKernelOrigin(string processName, string processId)
     {
-        var dirs = suspiciousDirs.Concat(new[] { @"\Temp\", @"\Downloads\", @"\Desktop\" }).ToList();
+        var p = processName.Trim();
+        if (p.Length == 0 || p == "-" || p.Equals("System", StringComparison.OrdinalIgnoreCase) || p.Equals("Registry", StringComparison.OrdinalIgnoreCase)) return true;
+        var id = processId.Trim();
+        return id is "0" or "4" or "0x0" or "0x4";
+    }
+
+    /// <summary>|NewTime - PreviousTime| do 4616; null = ilegivel (nao ignora).</summary>
+    public static TimeSpan? TimeJump(string previous, string next)
+    {
+        const System.Globalization.DateTimeStyles st = System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal;
+        if (!DateTime.TryParse(previous, System.Globalization.CultureInfo.InvariantCulture, st, out var a)) return null;
+        if (!DateTime.TryParse(next, System.Globalization.CultureInfo.InvariantCulture, st, out var b)) return null;
+        return (b - a).Duration();
+    }
+
+    /// <summary>
+    /// System 7045 tipo driver de kernel. Rodada 12: com assinatura valida = medium (+ assinante); sem assinatura
+    /// valida (ou arquivo que ja sumiu) = high. 'signature' recebe o ImagePath do evento.
+    /// </summary>
+    public static List<Finding> DriverInstalls(IEnumerable<EventInfo> events, Func<string, (string Status, string Name)> signature, DateTime nowUtc)
+    {
         var groups = new Dictionary<string, (string Name, string Path, DateTime Last)>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in events)
         {
@@ -254,9 +281,11 @@ public static class EventRules
         }
         return groups.Values.Select(g =>
         {
-            var sev = SignatureMatcher.InSuspiciousDir(g.Path, dirs, out _) ? Severity.High : Severity.Medium;
+            var (status, signer) = signature(g.Path);
+            var sev = status == "valida" ? Severity.Medium : Severity.High;
             return Finding.Create(FindingCodes.DriverServiceInstalled, sev, "Driver instalado",
-                $"{g.Name}: {g.Path} (instalado {Text.ShortUtc(g.Last)})", nowUtc);
+                    $"{g.Name}: {g.Path} (instalado {Text.ShortUtc(g.Last)})", nowUtc)
+                .With(("servico", g.Name), ("caminho", g.Path), ("assinatura", status), ("assinante", signer));
         }).ToList();
     }
 

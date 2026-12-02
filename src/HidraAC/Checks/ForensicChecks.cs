@@ -37,6 +37,8 @@ public sealed class GameCheck : ICheck
             }
 
             ctx.Stats["game_modules"] = modules.Count;
+            var gamePath = FileCandidates.ImagePath(proc.Id) ?? "";
+            var gameDir = gamePath.Length > 0 ? Path.GetDirectoryName(gamePath) ?? "" : "";
             foreach (var (name, path) in modules)
             {
                 if (SignatureMatcher.IsAllowlisted(name, ctx.Policy.ModuleAllowlist)) continue;
@@ -45,10 +47,13 @@ public sealed class GameCheck : ICheck
                         $"{name} em {exe} (pid {proc.Id}): {path}", ctx.NowUtc)
                         .With(("caminho", path), ("processo", exe), ("pid", proc.Id)));
 
-                if (SignatureMatcher.InSuspiciousDir(path, ctx.Policy.SuspiciousDirs, out _))
+                // Jogo instalado no Desktop/Downloads: as DLLs da pasta dele nao contam; DLL assinada tambem nao.
+                SignatureInfo? si = null;
+                if (SignatureMatcher.InSuspiciousDir(path, ctx.Policy.SuspiciousDirs, out _)
+                    && FalseAlarmRules.ReportModuleDir(path, gameDir, () => (si ??= Signer.Inspect(path)).Status))
                     list.Add(Finding.Create(FindingCodes.ModuleSuspiciousDir, Severity.Medium, "DLL de pasta suspeita",
                         $"{path} em {exe} (pid {proc.Id})", ctx.NowUtc)
-                        .With(("caminho", path), ("processo", exe), ("pid", proc.Id)));
+                        .With(("caminho", path), ("processo", exe), ("pid", proc.Id), ("assinatura", si?.Status), ("assinante", si?.Name)));
             }
         }
         return list;

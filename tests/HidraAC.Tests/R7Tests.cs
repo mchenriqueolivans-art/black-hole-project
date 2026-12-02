@@ -91,9 +91,9 @@ internal static class R7Tests
         t.False(HandleRules.Suspicious(0x1000 | 0x10), "consulta + VM_READ nao acusa");
         t.Eq(HandleRules.AccessText(0x20 | 0x8 | 0x10), "VM_WRITE|VM_OPERATION|VM_READ", "texto do acesso");
         t.Eq(HandleRules.AccessText(0x1FFFFF), "ALL_ACCESS", "ALL_ACCESS");
-        t.True(HandleRules.IgnoredOwner("csrss.exe", 600, 1, 2, Array.Empty<string>()), "csrss ignorado");
-        t.True(HandleRules.IgnoredOwner("steam.exe", 600, 1, 2, new[] { "steam" }), "allowlist da politica");
-        t.False(HandleRules.IgnoredOwner("loader.exe", 600, 1, 2, new[] { "steam" }), "loader acusa");
+        t.True(HandleRules.IgnoredOwner("csrss.exe", 600, 1, 2), "csrss ignorado");
+        t.Eq(FalseAlarmRules.Allow("steam.exe", () => "valida", new[] { "steam" }), AllowState.ListedSigned, "allowlist da politica (com assinatura valida, rodada 12)");
+        t.False(HandleRules.IgnoredOwner("loader.exe", 600, 1, 2), "loader acusa");
         var table = new byte[16 + 2 * 40];
         BitConverter.GetBytes(2UL).CopyTo(table, 0);
         BitConverter.GetBytes(0xFFFF800012345678UL).CopyTo(table, 16);

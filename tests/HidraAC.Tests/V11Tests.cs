@@ -415,11 +415,11 @@ internal static class V11Tests
             EventInfo.Parse(T7045("MeuServico", @"C:\Program Files\X\svc.exe", "serviço de modo usuário")),
             EventInfo.Parse(T7045("evil", @"C:\Users\x\AppData\Local\Temp\a.sys", "")),
         };
-        var df = EventRules.DriverInstalls(installs, Policy.BuiltIn().SuspiciousDirs, Now);
+        var df = EventRules.DriverInstalls(installs, p => p.Contains("nvlddmkm") ? ("valida", "NVIDIA Corporation") : ("nenhuma", ""), Now);
         t.Eq(df.Count, 3, "3 drivers (servico comum fora)");
-        t.True(df.Any(f => f.Detail.StartsWith("dbk64") && f.Severity == "high"), "driver em Downloads = high");
-        t.True(df.Any(f => f.Detail.StartsWith("nvlddmkm") && f.Severity == "medium"), "driver normal = medium");
-        t.True(df.Any(f => f.Detail.StartsWith("evil") && f.Severity == "high"), "driver em Temp = high");
+        t.True(df.Any(f => f.Detail.StartsWith("dbk64") && f.Severity == "high"), "driver sem assinatura em Downloads = high");
+        t.True(df.Any(f => f.Detail.StartsWith("nvlddmkm") && f.Severity == "medium"), "driver assinado = medium");
+        t.True(df.Any(f => f.Detail.StartsWith("evil") && f.Severity == "high"), "driver sem assinatura em Temp = high");
 
         var usn = new[]
         {

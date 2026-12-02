@@ -151,9 +151,10 @@ public sealed class Policy
     private static List<string> CleanList(List<string>? list)
         => (list ?? new()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList();
 
+    /// <summary>Assinaturas de texto: descarta 'match' com menos de 4 caracteres (trecho curto bate em tudo).</summary>
     private static List<Signature> Clean(List<Signature>? list)
         => (list ?? new())
-            .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Match))
+            .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Match) && s.Match.Trim().Length >= FalseAlarmRules.MinMatchLength)
             .Select(s => new Signature
             {
                 Match = s.Match.Trim(),

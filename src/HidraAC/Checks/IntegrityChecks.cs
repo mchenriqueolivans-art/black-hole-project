@@ -100,13 +100,29 @@ public sealed class EventIntegrityCheck : ICheck
 
         var system = TryRead(ctx, "System", EventReader.XPath(new[] { 7036, 7045 }, 24, EventRules.ScmProvider), 3000);
         list.AddRange(EventRules.ServiceStops(system, watched, ctx.NowUtc));
-        list.AddRange(EventRules.DriverInstalls(system, ctx.Policy.SuspiciousDirs, ctx.NowUtc));
+        list.AddRange(EventRules.DriverInstalls(system, DriverSignature, ctx.NowUtc));
 
         var security = TryRead(ctx, "Security", EventReader.XPath(new[] { 4616 }, 24), 500);
         list.AddRange(EventRules.TimeChanges(security, ctx.NowUtc));
 
         ctx.Stats["events_24h"] = $"system={system.Count} security4616={security.Count}";
         return list;
+    }
+
+    /// <summary>Assinatura do arquivo do driver do 7045 ("\SystemRoot\...", "\??\C:\...", "system32\..."). Sumiu = nenhuma.</summary>
+    private static (string Status, string Name) DriverSignature(string imagePath)
+    {
+        try
+        {
+            var p = FileCandidates.Win32Path(imagePath.Trim().Trim('"'));
+            if (!File.Exists(p)) return ("nenhuma", "");
+            var si = Signer.Inspect(p);
+            return (si.Status, si.Name);
+        }
+        catch
+        {
+            return ("nenhuma", "");
+        }
     }
 
     private static List<EventInfo> TryRead(ScanContext ctx, string log, string xpath, int max)

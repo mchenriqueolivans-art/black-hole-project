@@ -22,9 +22,11 @@ public sealed class MasqueradeCheck : ICheck
             if (rule is null) continue;
             var path = FileCandidates.ImagePath(p.Id);
             if (path is null) continue;
-            var si = Signer.Inspect(path);
-            var reason = BehaviorRules.MasqueradeReason(rule, path, si.Status, si.Name);
+            // signer vazio = nao confere assinante (svchost/explorer: so a pasta); so verifica a assinatura se precisa.
+            var si = string.IsNullOrWhiteSpace(rule.Signer) ? null : Signer.Inspect(path);
+            var reason = BehaviorRules.MasqueradeReason(rule, path, si?.Status ?? "", si?.Name ?? "");
             if (reason is null) continue;
+            si ??= Signer.Inspect(path);
             list.Add(Finding.Create(FindingCodes.Masquerade, Severity.High, $"Disfarçado de {rule.Name}", $"{path} ({reason})", ctx.NowUtc)
                 .With(("processo", name), ("pid", p.Id), ("caminho", path), ("assinatura", si.Status), ("assinante", si.Name), ("motivo", reason)));
         }

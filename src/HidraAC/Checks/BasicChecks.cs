@@ -126,9 +126,13 @@ public sealed class ProcessCheck : ICheck
                 foreach (var sig in SignatureMatcher.Matches(title, ctx.Policy.Signatures.Windows))
                 {
                     var owner = names.TryGetValue((int)pid, out var n) ? n + ".exe" : "?";
-                    list.Add(Finding.Create(FindingCodes.WindowMatch, sig.Severity, sig.Label,
+                    SignatureInfo? si = null;
+                    string OwnerSig() => (si ??= FileCandidates.ImagePath((int)pid) is { } op ? Signer.Inspect(op) : new SignatureInfo("nenhuma", "")).Status;
+                    // Navegador/Discord assinado: o titulo e de pagina ou conversa (video, artigo) = low.
+                    var sev = FalseAlarmRules.WindowMatchSeverity(sig.Severity, owner, OwnerSig);
+                    list.Add(Finding.Create(FindingCodes.WindowMatch, sev, sig.Label,
                         $"\"{Text.Truncate(title, 200)}\" ({owner}, pid {pid})", ctx.NowUtc)
-                        .With(("processo", owner), ("pid", (long)pid), ("titulo", title)));
+                        .With(("processo", owner), ("pid", (long)pid), ("titulo", title), ("assinatura", si?.Status), ("assinante", si?.Name)));
                 }
             }
         }

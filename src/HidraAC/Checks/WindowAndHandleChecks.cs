@@ -115,28 +115,42 @@ public sealed class WindowCaptureCheck : ICheck
                 }));
             }
 
-            var allowed = WindowRules.Allowed(proc, ctx.Policy.ModuleAllowlist, ctx.Policy.OverlayAllowlist);
-            // Classe tipica de menu (ImGui/GLFW) de processo sem assinatura, ou CEF fora da lista: OVERLAY_WINDOW high
-            if (!allowed && (WindowRulesV2.IsImGuiClass(w.Class) || WindowRulesV2.IsCefClass(w.Class)))
+            var isMenuClass = WindowRulesV2.IsImGuiClass(w.Class) || WindowRulesV2.IsCefClass(w.Class);
+            var isOverlay = gameMonitor is { } gm0 && WindowRules.IsOverlay(w.ExStyle, w.Bounds, gm0);
+            if (!isMenuClass && !isOverlay) continue;
+            // Lista (embutida + overlay_allowlist + module_allowlist) so vale com assinatura VALIDA do exe; nome na
+            // lista sem assinatura segue o fluxo normal com data.lista.
+            var allow = FalseAlarmRules.Allow(proc, () => Info(w.Pid).Sig.Status,
+                FalseAlarmRules.KnownOverlays, ctx.Policy.ModuleAllowlist, ctx.Policy.OverlayAllowlist);
+            if (allow == AllowState.ListedSigned) continue;
+            var listData = FalseAlarmRules.ListData(allow);
+
+            // Classe tipica de menu: CEF high so sem assinatura valida; ImGui/GLFW sem assinatura high so sobre o
+            // monitor do jogo (senao medium).
+            if (isMenuClass)
             {
                 var (path, sig) = Info(w.Pid);
-                if (WindowRulesV2.IsCefClass(w.Class) || sig.Status != "valida")
+                var onGame = gameMonitor is { } gmc && WindowRules.Coverage(w.Bounds, gmc) > 0;
+                if (FalseAlarmRules.ClassSeverity(w.Class, sig.Status, onGame) is { } sev)
                     list.Add(_throttle.Gate("overlay-class", proc, w.Class, MonoClock.Now, () =>
-                        Finding.Create(FindingCodes.OverlayWindow, Severity.High, "Janela de menu (ImGui/GLFW/CEF)",
+                        Finding.Create(FindingCodes.OverlayWindow, sev, "Janela de menu (ImGui/GLFW/CEF)",
                                 $"classe {w.Class}: \"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid})", ctx.NowUtc)
-                            .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("titulo", Text.Truncate(w.Title, 80)),
-                                ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)))));
+                            .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("assinante", sig.Name),
+                                ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)),
+                                ("monitor_do_jogo", onGame))
+                            .With(listData)));
             }
 
-            if (gameMonitor is { } gm && !allowed && WindowRules.IsOverlay(w.ExStyle, w.Bounds, gm))
+            if (isOverlay && gameMonitor is { } gm)
             {
                 list.Add(_throttle.Gate("overlay", proc, w.Class, MonoClock.Now, () =>
                 {
                     var (path, sig) = Info(w.Pid);
                     return Finding.Create(FindingCodes.OverlayWindow, Severity.Low, "Janela por cima do jogo",
                             $"\"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid}) cobre {WindowRules.Coverage(w.Bounds, gm):P0} do monitor do jogo", ctx.NowUtc)
-                        .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("titulo", Text.Truncate(w.Title, 80)),
-                            ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)));
+                        .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("assinante", sig.Name),
+                            ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)))
+                        .With(listData);
                 }));
             }
         }
@@ -192,14 +206,18 @@ public sealed class GameHandleCheck : ICheck
             {
                 continue;
             }
-            if (HandleRules.IgnoredOwner(name, pid, ctx.OwnPid, gamePid, ctx.Policy.HandleAllowlist)) continue;
+            if (HandleRules.IgnoredOwner(name, pid, ctx.OwnPid, gamePid)) continue;
             var path = FileCandidates.ImagePath(pid) ?? "";
             if (family.Contains(pid, path)) continue;
             var si = path.Length > 0 ? Signer.Inspect(path) : new SignatureInfo("nenhuma", "");
+            // handle_allowlist so vale com assinatura valida; nome na lista sem assinatura acusa com data.lista.
+            var allow = FalseAlarmRules.Allow(name, () => si.Status, ctx.Policy.HandleAllowlist);
+            if (allow == AllowState.ListedSigned) continue;
             var accessText = HandleRules.AccessText(access);
             list.Add(Finding.Create(FindingCodes.GameHandleAccess, si.Status == "valida" ? Severity.Medium : Severity.High,
                     "Acesso ao processo do jogo", $"{name} (pid {pid}) -> {gameExe}: {accessText}", ctx.NowUtc)
-                .With(("processo", name), ("pid", pid), ("caminho", path), ("acesso", accessText), ("assinatura", si.Status), ("alvo", gameExe)));
+                .With(("processo", name), ("pid", pid), ("caminho", path), ("acesso", accessText), ("assinatura", si.Status), ("assinante", si.Name), ("alvo", gameExe))
+                .With(FalseAlarmRules.ListData(allow)));
         }
         return list;
     }

@@ -10,6 +10,7 @@ internal static partial class R12Tests
     {
         GroupA(t);
         GroupB(t);
+        GroupC(t);
     }
 
     private static void GroupA(T t)
