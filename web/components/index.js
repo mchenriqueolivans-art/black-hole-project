@@ -42,7 +42,8 @@ function navLinks({compact=false}={}){
   // pelo /admin, que pede o login do Discord de novo se a sessão de admin não estiver ativa.
   const isOrg=Boolean(session&&(session.isAdmin||session.adminExpired||config.adminIds.has(String(session.userId))));
   const champOn=/^\/admin\/(campeonatos|torneio|export|pontuacao)(\/|$)/.test(path);
-  const admin=isOrg?link("Painel","/admin",path==="/admin"||(path.startsWith("/admin/")&&!champOn)):"";
+  const hidraArea=path==="/admin/hidra"||path.startsWith("/admin/hidra/");
+  const admin=isOrg?link("Painel","/admin",path==="/admin"||(path.startsWith("/admin/")&&!champOn&&!hidraArea)):"";
   const champLink=isOrg?link("Campeonatos","/admin/campeonatos",champOn):"";
   // "Entrar" (só para visitante) ganha cara de botão, sem crescer.
   if(!session)return items+link("Entrar","/entrar",path==="/entrar","bh-nav-cta");

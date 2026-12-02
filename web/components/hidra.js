@@ -181,8 +181,10 @@ function adminPage(session,{tab="",tournamentId=null}={}){
       <td><a href="/admin/hidra/jogador/${h(b.discord_id)}">${h(b.name)}</a></td><td>${h(b.reason)}</td><td>${h(when(b.created_at))}</td>
       <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),
     {hint:"O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.",flush:true});
-  return shell(session,"hidra",{title:"Hidra AC",pageTitle:"Hidra AC · Painel",lead:"Anti-cheat dos campeonatos: quem está protegido agora, alertas e banimentos.",
-    tabs:tabsNav("/admin/hidra",tabs,current,"Seções do Hidra AC"),content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js"]:[]});
+  const TITLES={"ao-vivo":["Ao vivo","Quem está protegido agora, quem está com alerta e quem está sem sinal."],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
+    alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."]};
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+    content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js"]:[]});
 }
 
 function adminPlayer(session,discordId){
@@ -208,7 +210,7 @@ function adminPlayer(session,discordId){
     ${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th><th>Ações</th>',devices,"Nunca conectou o Hidra AC.",5),{flush:true})}
     ${panel("Alertas e achados",d.findings.length?`<ul class="bh-hd-finds">${findingRows(session,d.findings,back,{showPlayer:false})}</ul>`:'<p class="bh-adm-empty">Nenhum achado.</p>')}
     ${panel("Prints (últimos 7 dias)",prints?`<ul class="bh-hd-prints">${prints}</ul>`:'<p class="bh-adm-empty">Nenhum print guardado.</p>')}`;
-  return shell(session,"hidra",{title:d.name,pageTitle:"Hidra AC · "+d.name,crumbs:[["Hidra AC","/admin/hidra"],[d.name]],
+  return shell(session,"hidra-ao-vivo",{title:d.name,pageTitle:"Hidra AC · "+d.name,crumbs:[["Hidra AC","/admin/hidra"],[d.name]],
     lead:"Tudo o que o Hidra AC relatou desta conta.",content,styles:["hidra.css"]});
 }
 

@@ -48,28 +48,34 @@ const NAV_PAINEL=[
   ["shop","Loja","/admin/loja",ICONS.shop],
   ["verified","Verificados","/admin/verificados",ICONS.verified],
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
-  // Anti-cheat de campeonato (dono, 2026-12-01).
-  ["hidra","Hidra AC","/admin/hidra",ICONS.hidra],
 ];
 const NAV_CAMP=[
   ["events","Campeonatos","/admin/campeonatos",ICONS.events],
   ["new","Novo campeonato","/admin/campeonatos/novo",ICONS.new],
 ];
 const isCampArea=active=>active==="events"||active==="new";
+// Hidra AC (anti-cheat) é uma área própria, igual a Campeonatos (dono, 2026-12-02): menu lateral só dele.
+const NAV_HIDRA=[
+  ["hidra-ao-vivo","Ao vivo","/admin/hidra",'<circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/>'],
+  ["hidra-telas","Telas","/admin/hidra?aba=telas",'<rect x="3.5" y="5" width="7.5" height="6" rx="1"/><rect x="13" y="5" width="7.5" height="6" rx="1"/><rect x="3.5" y="13" width="7.5" height="6" rx="1"/><rect x="13" y="13" width="7.5" height="6" rx="1"/>'],
+  ["hidra-alertas","Alertas","/admin/hidra?aba=alertas",'<path d="M12 4 21 19H3z"/><path d="M12 10v4M12 16.5v.5"/>'],
+  ["hidra-banidos","Banidos","/admin/hidra?aba=banidos",'<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>'],
+];
+const isHidraArea=active=>String(active).startsWith("hidra");
 
 /**
  * Moldura de todas as telas do painel: menu lateral + cabeçalho + conteúdo.
  * crumbs: [[rótulo, endereço?]]; actions: HTML de botões no cabeçalho; tabs: HTML de abas.
  */
 function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[]}){
-  const camp=isCampArea(active);
-  if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":"Painel da organização";
-  const nav=(camp?NAV_CAMP:NAV_PAINEL).map(([key,label,url,paths])=>`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span></a>`).join("");
+  const camp=isCampArea(active),hidraArea=isHidraArea(active);
+  if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
+  const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:NAV_PAINEL).map(([key,label,url,paths])=>`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span></a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";
   const body=`<div class="bh-adm"><div class="bh-adm-shell">
     <aside class="bh-adm-side">
-      <div class="bh-adm-brand"><span>BLACK HOLE</span><strong>${camp?"Campeonatos":"Painel"}</strong></div>
-      <nav class="bh-adm-nav" aria-label="${camp?"Seções de campeonatos":"Seções do painel"}">${nav}</nav>
+      <div class="bh-adm-brand"><span>BLACK HOLE</span><strong>${camp?"Campeonatos":hidraArea?"Hidra AC":"Painel"}</strong></div>
+      <nav class="bh-adm-nav" aria-label="${camp?"Seções de campeonatos":hidraArea?"Seções do Hidra AC":"Seções do painel"}">${nav}</nav>
       <p class="bh-adm-who">Organização<b>${h(session.username||"conta verificada")}</b></p>
     </aside>
     <div class="bh-adm-main">
