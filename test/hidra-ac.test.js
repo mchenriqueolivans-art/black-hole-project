@@ -166,3 +166,26 @@ test("campeonato: participantes = capitão + jogadores vinculados; quem não abr
   assert.deepEqual(new Set(board.devices.map(d=>d.discord_id)),new Set([captain,mate]));
   assert.deepEqual(board.missing.map(m=>m.discord_id),[absent]);
 });
+
+test("alerta grave novo avisa a staff no Discord (1 aviso por PC a cada 5 min); médio e repetido não avisam",async()=>{
+  const sent=[];
+  hidra.setNotifier(alert=>{sent.push(alert);return true;});
+  try{
+    const p=paired();
+    hidra.addFindings(p.device,{findings:[{code:"SERVICE_STOPPED",severity:"medium",label:"SysMain",detail:"parado"}]},{now:T0});
+    await new Promise(r=>setImmediate(r));
+    assert.equal(sent.length,0,"médio não avisa");
+    const grave={code:"DRIVER_MATCH",severity:"high",label:"Driver do Cheat Engine",detail:"dbk64.sys"};
+    hidra.addFindings(p.device,{findings:[grave]},{now:T0+1000});
+    await new Promise(r=>setImmediate(r));
+    assert.equal(sent.length,1);
+    assert.match(sent[0].title,/alerta grave/);
+    assert.ok(sent[0].fields.some(([k,v])=>k==="Driver do Cheat Engine"&&v==="dbk64.sys"));
+    hidra.addFindings(p.device,{findings:[{...grave,detail:"outro.sys"}]},{now:T0+2000});
+    await new Promise(r=>setImmediate(r));
+    assert.equal(sent.length,1,"segura 5 minutos por PC");
+    hidra.addFindings(p.device,{findings:[{...grave,detail:"terceiro.sys"}]},{now:T0+6*60000});
+    await new Promise(r=>setImmediate(r));
+    assert.equal(sent.length,2);
+  }finally{hidra.setNotifier(null);}
+});

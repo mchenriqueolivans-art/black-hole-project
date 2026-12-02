@@ -157,6 +157,20 @@ async function sendAffiliateApplication(message,channelId) {
   try { await channel.send({embeds:[embed],allowedMentions:{parse:[]}}); }
   catch(error) { console.warn("[Afiliado] envio",error.message); throw new Error("O bot não conseguiu publicar no canal de afiliados."); }
 }
+// Hidra AC: alerta grave no canal da staff. Nunca lança (o app do jogador não pode falhar por isso).
+async function sendHidraAlert(alert) {
+  if(!config.hidraChannel || !client.isReady()) return false;
+  try {
+    const channel=await client.channels.fetch(config.hidraChannel);
+    if(!channel?.isTextBased()) return false;
+    const embed=new EmbedBuilder().setColor(0xf43f5e).setTitle(String(alert.title).slice(0,250))
+      .addFields(alert.fields.map(([name,value])=>({name:String(name).slice(0,250),value:String(value||"—").slice(0,1000)})))
+      .setFooter({text:"Hidra AC · ninguém é banido automaticamente"}).setTimestamp(new Date());
+    if(alert.url) embed.setURL(alert.url);
+    await channel.send({embeds:[embed],allowedMentions:{parse:[]}});
+    return true;
+  } catch(error) { console.warn("[Hidra] alerta no Discord",error.message); return false; }
+}
 async function logToStaff(message) {
   if(!config.logChannel || !client.isReady()) return;
   try { const ch=await client.channels.fetch(config.logChannel); if(ch?.isTextBased()) await ch.send({content:message.slice(0,1800),allowedMentions:{parse:[]}}); }
@@ -368,5 +382,5 @@ async function startDiscord() {
   await client.login(config.botToken);
   return client;
 }
-module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,
+module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,sendHidraAlert,
   isOrganizer:admin,_test:{buttons,handleButton,handleModal,handleCommand}};

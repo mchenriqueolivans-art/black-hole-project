@@ -257,6 +257,27 @@ function stop(device,{now=Date.now()}={}){
   return {};
 }
 
+// ---- aviso à staff (Discord) --------------------------------------------------------------------
+// Achado GRAVE novo avisa o canal da staff (config.hidraChannel), no máximo 1 aviso por PC a cada
+// 5 min. Fogo-e-esquece: o Discord fora do ar não atrapalha o app. Nos testes, setNotifier troca o envio.
+const NOTIFY_GAP_MS=5*60*1000;
+const lastNotified=new Map();
+let notifier=null;
+function setNotifier(fn){notifier=fn;lastNotified.clear();}
+function notifyStaff(device,list,now){
+  if(!list.length)return;
+  if(now-(lastNotified.get(device.id)||0)<NOTIFY_GAP_MS)return;
+  lastNotified.set(device.id,now);
+  const base=String(require("./config").config.publicBaseUrl||"").replace(/\/+$/,"");
+  const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id;
+  const alert={title:"Hidra AC · alerta grave: "+accountName(device.discord_id),
+    url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",
+    fields:[["PC",device.device_name||"PC"],["Jogo aberto",POLICY.games.find(g=>g.id===game)?.name||"nenhum"],
+      ...list.slice(0,5).map(f=>[f.label||f.code,f.detail||f.code])]};
+  const send=notifier||require("./discord").sendHidraAlert;
+  Promise.resolve().then(()=>send(alert)).catch(()=>{/* Discord fora: o painel continua mostrando */});
+}
+
 // ---- achados ----------------------------------------------------------------------------------
 /** POST /api/ac/achados. Repetidos (mesma chave no mesmo aparelho em 30 min) só somam hits. */
 function addFindings(device,body,{now=Date.now()}={}){
@@ -264,6 +285,7 @@ function addFindings(device,body,{now=Date.now()}={}){
   if(!list||list.length>50)throw new HidraError(400,"invalid_request","Envie de 1 a 50 achados.");
   const fresh=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id);
   let accepted=0;
+  const graves=[];
   store.tx(()=>{
     for(const f of list){
       const code=String(f?.code||"");
@@ -273,11 +295,15 @@ function addFindings(device,body,{now=Date.now()}={}){
       const key=sha256(code+"|"+label.toLowerCase()+"|"+detail.toLowerCase());
       const existing=store.row("SELECT id FROM hidra_findings WHERE device_id=? AND dedupe_key=? AND last_seen>? ORDER BY id DESC LIMIT 1",device.id,key,now-DEDUPE_MS);
       if(existing)store.run("UPDATE hidra_findings SET last_seen=?,hits=hits+1 WHERE id=?",now,existing.id);
-      else store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen)
-        VALUES(?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now);
+      else{
+        store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen)
+          VALUES(?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now);
+        if(severity==="high")graves.push({code,label,detail});
+      }
       accepted++;
     }
   });
+  notifyStaff(device,graves,now);
   return {accepted};
 }
 
@@ -441,4 +467,4 @@ function purgeOld(now=Date.now()){
 
 module.exports={HidraError,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,printsDir,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,ONLINE_MS,PRINT_MAX_BYTES};
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,ONLINE_MS,PRINT_MAX_BYTES};

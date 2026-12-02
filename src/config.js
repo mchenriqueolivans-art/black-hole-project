@@ -31,6 +31,8 @@ const config = Object.freeze({
   // Admins fixos (dono, 2026-12-01) + os de ADMIN_DISCORD_IDS na Square Cloud.
   adminIds: new Set(["1005627760485597236", ...(process.env.ADMIN_DISCORD_IDS || "").split(",").map(x => x.trim()).filter(Boolean)]),
   logChannel: process.env.STAFF_LOG_CHANNEL_ID || "",
+  // Hidra AC (anti-cheat): canal da staff que recebe os alertas graves. Sem ele, usa o de log.
+  hidraChannel: String(process.env.HIDRA_CHANNEL_ID || process.env.STAFF_LOG_CHANNEL_ID || "").trim(),
   // Canal do Discord que recebe os pedidos de afiliado do P3ninha (loja). O ID do
   // canal não é segredo; dá para trocar pela variável AFFILIATE_CHANNEL_ID.
   affiliateChannel: String(process.env.AFFILIATE_CHANNEL_ID || "1573092492323196928").trim(),
