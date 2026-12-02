@@ -1,0 +1,262 @@
+using System.ComponentModel;
+using System.Diagnostics.Eventing.Reader;
+using System.Security;
+using System.Text.RegularExpressions;
+using HidraAC.Core;
+using HidraAC.Platform;
+using Microsoft.Win32;
+
+namespace HidraAC.Checks;
+
+/// <summary>DLLs carregadas no processo do jogo: assinatura (MODULE_MATCH) e pasta suspeita (MODULE_SUSPICIOUS_DIR).</summary>
+public sealed class GameCheck : ICheck
+{
+    public string Name => "game";
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        var list = new List<Finding>();
+        foreach (var (game, proc) in GameDetector.FindAll(ctx.Policy, ctx.Processes))
+        {
+            string exe;
+            try { exe = proc.ProcessName + ".exe"; }
+            catch { continue; }
+            ctx.Stats["game"] = game.Id;
+
+            List<(string Name, string Path)> modules;
+            try
+            {
+                modules = ModuleLister.List(proc);
+            }
+            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or UnauthorizedAccessException)
+            {
+                list.Add(Finding.Create(FindingCodes.GameModulesUnreadable, Severity.Info, game.Name,
+                    $"{exe} (pid {proc.Id}): {ex.Message}", ctx.NowUtc));
+                continue;
+            }
+
+            ctx.Stats["game_modules"] = modules.Count;
+            foreach (var (name, path) in modules)
+            {
+                foreach (var sig in SignatureMatcher.Matches(name, ctx.Policy.Signatures.Modules))
+                    list.Add(Finding.Create(FindingCodes.ModuleMatch, sig.Severity, sig.Label,
+                        $"{name} em {exe} (pid {proc.Id}): {path}", ctx.NowUtc));
+
+                if (SignatureMatcher.InSuspiciousDir(path, ctx.Policy.SuspiciousDirs, out _))
+                    list.Add(Finding.Create(FindingCodes.ModuleSuspiciousDir, Severity.Medium, "DLL de pasta suspeita",
+                        $"{path} em {exe} (pid {proc.Id})", ctx.NowUtc));
+            }
+        }
+        return list;
+    }
+}
+
+/// <summary>C:\Windows\Prefetch: .pf recentes (24 h) que batem com processos e pasta quase vazia.</summary>
+public sealed class PrefetchCheck : ICheck
+{
+    public string Name => "prefetch";
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        var list = new List<Finding>();
+        var dir = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Prefetch"));
+        FileInfo[] files;
+        try
+        {
+            files = dir.Exists ? dir.GetFiles("*.pf") : Array.Empty<FileInfo>();
+        }
+        catch (Exception ex) when (!ctx.IsAdmin && ex is UnauthorizedAccessException or SecurityException or IOException)
+        {
+            return list; // sem admin: NOT_ADMIN ja cobre
+        }
+
+        ctx.Stats["prefetch_files"] = files.Length;
+        if (files.Length < ctx.Policy.PrefetchMinFiles)
+            list.Add(Finding.Create(FindingCodes.PrefetchEmpty, Severity.Medium, "Prefetch quase vazio",
+                $"{files.Length} arquivo(s) .pf (mínimo {ctx.Policy.PrefetchMinFiles})", ctx.NowUtc));
+
+        var since = ctx.NowUtc.AddHours(-24);
+        foreach (var f in files)
+        {
+            DateTime when;
+            try { when = f.LastWriteTimeUtc; }
+            catch { continue; }
+            if (when < since) continue;
+            foreach (var sig in SignatureMatcher.Matches(f.Name, ctx.Policy.Signatures.Processes))
+                list.Add(Finding.Create(FindingCodes.PrefetchMatch, sig.Severity, sig.Label,
+                    $"{f.Name} (última execução {Text.ShortUtc(when)})", ctx.NowUtc));
+        }
+        return list;
+    }
+}
+
+/// <summary>Registro BAM: programas executados nas ultimas 24 h cujo nome de arquivo bate com processos.</summary>
+public sealed class BamCheck : ICheck
+{
+    public string Name => "bam";
+
+    private static readonly string[] Roots =
+    {
+        @"SYSTEM\CurrentControlSet\Services\bam\State\UserSettings",
+        @"SYSTEM\CurrentControlSet\Services\bam\UserSettings",
+    };
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        var list = new List<Finding>();
+        if (ctx.Policy.Signatures.Processes.Count == 0) return list;
+        var since = ctx.NowUtc.AddHours(-24);
+        var entries = 0;
+        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        foreach (var root in Roots)
+        {
+            RegistryKey? rootKey;
+            try { rootKey = hklm.OpenSubKey(root); }
+            catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException)
+            {
+                if (ctx.IsAdmin) Log.Warn("BAM sem acesso: " + root, ex);
+                continue;
+            }
+            if (rootKey is null) continue;
+            using (rootKey)
+            {
+                foreach (var sid in rootKey.GetSubKeyNames())
+                {
+                    RegistryKey? userKey;
+                    try { userKey = rootKey.OpenSubKey(sid); }
+                    catch { continue; }
+                    if (userKey is null) continue;
+                    using (userKey)
+                    {
+                        foreach (var valueName in userKey.GetValueNames())
+                        {
+                            try
+                            {
+                                if (userKey.GetValueKind(valueName) != RegistryValueKind.Binary) continue;
+                                var when = BamParser.ParseLastRun(userKey.GetValue(valueName) as byte[]);
+                                if (when is null) continue;
+                                entries++;
+                                if (when < since) continue;
+                                var file = SignatureMatcher.FileName(valueName);
+                                foreach (var sig in SignatureMatcher.Matches(file, ctx.Policy.Signatures.Processes))
+                                    list.Add(Finding.Create(FindingCodes.BamMatch, sig.Severity, sig.Label,
+                                        $"{valueName} (executado {Text.ShortUtc(when.Value)})", ctx.NowUtc));
+                            }
+                            catch
+                            {
+                                // valor estranho: ignora
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ctx.Stats["bam_entries"] = entries;
+        return list;
+    }
+}
+
+/// <summary>Logs do Windows limpos nos ultimos 7 dias: Security 1102 e System 104.</summary>
+public sealed class EventLogCheck : ICheck
+{
+    public string Name => "eventlog";
+
+    private static readonly Regex UserDataChannel = new(@"<UserData>.*?<Channel>([^<]*)</Channel>",
+        RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        var list = new List<Finding>();
+        Query(ctx, list, "Security", 1102);
+        Query(ctx, list, "System", 104);
+        return list;
+    }
+
+    private static void Query(ScanContext ctx, List<Finding> list, string log, int eventId)
+    {
+        const long sevenDaysMs = 7L * 24 * 60 * 60 * 1000;
+        var xpath = $"*[System[Provider[@Name='Microsoft-Windows-Eventlog'] and (EventID={eventId}) and TimeCreated[timediff(@SystemTime) <= {sevenDaysMs}]]]";
+        try
+        {
+            var q = new EventLogQuery(log, PathType.LogName, xpath) { ReverseDirection = true };
+            using var reader = new EventLogReader(q);
+            // Uma limpeza em massa gera um evento por log: junta por minuto num achado so.
+            var byMinute = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+            for (var n = 0; n < 3000; n++)
+            {
+                using var rec = reader.ReadEvent();
+                if (rec is null) break;
+                var when = rec.TimeCreated?.ToUniversalTime() ?? ctx.NowUtc;
+                var cleared = log;
+                try
+                {
+                    var m = UserDataChannel.Match(rec.ToXml());
+                    if (m.Success && m.Groups[1].Value.Length > 0) cleared = m.Groups[1].Value;
+                }
+                catch
+                {
+                    // fica o nome do log consultado
+                }
+                var key = Text.ShortUtc(when);
+                if (!byMinute.TryGetValue(key, out var names)) byMinute[key] = names = new();
+                if (!names.Contains(cleared)) names.Add(cleared);
+            }
+            foreach (var (minute, names) in byMinute.Reverse().Take(10))
+            {
+                var what = names.Count == 1 ? $"log {names[0]} limpo" : $"{names.Count} logs limpos ({string.Join(", ", names)})";
+                list.Add(Finding.Create(FindingCodes.EventLogCleared, Severity.High, "Log do Windows limpo",
+                    $"evento {eventId} em {log}, {minute}: {what}", ctx.NowUtc));
+            }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or EventLogNotFoundException or EventLogException)
+        {
+            if (ctx.IsAdmin) Log.Warn($"eventlog {log} sem acesso", ex);
+        }
+    }
+}
+
+/// <summary>
+/// Aparelhos de hardware (cabo): DEVICE_MATCH por assinatura, DEVICE_CONNECTED/REMOVED entre varreduras
+/// e DEVICE_MULTIPLE_MICE quando ha mais de 2 mouses (passthrough tipo Cronus/KMBox).
+/// </summary>
+public sealed class DeviceCheck : ICheck
+{
+    private readonly DeviceTracker _tracker = new();
+    public string Name => "devices";
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        var devices = PnpLister.Present();
+        ctx.Stats["pnp_devices"] = devices.Count;
+        return Evaluate(devices, ctx.Policy, _tracker, ctx.NowUtc);
+    }
+
+    /// <summary>Logica pura (testavel) sobre a lista de aparelhos.</summary>
+    public static List<Finding> Evaluate(IReadOnlyCollection<PnpDevice> devices, Policy policy, DeviceTracker tracker, DateTime nowUtc)
+    {
+        var list = new List<Finding>();
+        foreach (var d in devices)
+        {
+            foreach (var sig in SignatureMatcher.MatchesAny(new[] { d.InstanceId, d.Name }, policy.Signatures.Devices))
+                list.Add(Finding.Create(FindingCodes.DeviceMatch, sig.Severity, sig.Label, DeviceClasses.Describe(d), nowUtc));
+        }
+
+        var (added, removed) = tracker.Update(devices);
+        foreach (var d in added)
+            list.Add(Finding.Create(FindingCodes.DeviceConnected, Severity.Low, "Aparelho conectado", DeviceClasses.Describe(d), nowUtc));
+        foreach (var d in removed)
+            list.Add(Finding.Create(FindingCodes.DeviceRemoved, Severity.Info, "Aparelho removido", DeviceClasses.Describe(d), nowUtc));
+
+        var miceCount = DeviceClasses.CountMice(devices);
+        if (miceCount > DeviceClasses.MaxMice)
+        {
+            var keyboards = devices.Where(d => d.ClassGuid == DeviceClasses.Keyboard)
+                .Select(d => DeviceClasses.PhysicalKey(d.InstanceId)).Distinct().Count();
+            var ids = string.Join("; ", devices.Where(d => d.ClassGuid == DeviceClasses.Mouse)
+                .Select(d => DeviceClasses.PhysicalKey(d.InstanceId)).Distinct());
+            list.Add(Finding.Create(FindingCodes.DeviceMultipleMice, Severity.Low, "Vários mouses",
+                $"{miceCount} mouses e {keyboards} teclados: {ids}", nowUtc));
+        }
+        return list;
+    }
+}

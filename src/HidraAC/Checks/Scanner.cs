@@ -1,0 +1,148 @@
+using System.Diagnostics;
+using HidraAC.Core;
+using HidraAC.Platform;
+
+namespace HidraAC.Checks;
+
+/// <summary>Uma verificacao. Cada uma devolve achados; erro em uma nunca para as outras.</summary>
+public interface ICheck
+{
+    string Name { get; }
+    IEnumerable<Finding> Run(ScanContext ctx);
+}
+
+/// <summary>Dados de uma varredura. Os processos sao lidos uma vez e compartilhados.</summary>
+public sealed class ScanContext : IDisposable
+{
+    public required Policy Policy { get; init; }
+    public bool IsAdmin { get; init; }
+    public int OwnPid { get; init; } = Environment.ProcessId;
+    public string? OwnExePath { get; init; } = SystemProbe.OwnExePath;
+    /// <summary>build_hash calculado na abertura do app.</summary>
+    public string StartupBuildHash { get; init; } = "";
+    public DateTime NowUtc { get; init; } = DateTime.UtcNow;
+
+    private Process[]? _processes;
+    public Process[] Processes => _processes ??= SafeProcesses();
+
+    /// <summary>Numeros extras para o --selftest (ex.: pnp_devices).</summary>
+    public Dictionary<string, object> Stats { get; } = new();
+
+    private static Process[] SafeProcesses()
+    {
+        try { return Process.GetProcesses(); }
+        catch (Exception ex)
+        {
+            Log.Warn("GetProcesses falhou", ex);
+            return Array.Empty<Process>();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_processes is null) return;
+        foreach (var p in _processes) p.Dispose();
+        _processes = null;
+    }
+}
+
+public sealed class ScanResult
+{
+    public List<Finding> Findings { get; } = new();
+    public List<string> Errors { get; } = new();
+    public TimeSpan Duration { get; set; }
+}
+
+public sealed class Scanner
+{
+    private readonly ICheck[] _checks;
+
+    public Scanner(IEnumerable<ICheck>? checks = null)
+    {
+        _checks = (checks ?? DefaultChecks()).ToArray();
+    }
+
+    public static IEnumerable<ICheck> DefaultChecks() => new ICheck[]
+    {
+        new AdminCheck(),
+        new SelfCheck(),
+        new ServicesCheck(),
+        new ProcessCheck(),
+        new DriverCheck(),
+        new GameCheck(),
+        new PrefetchCheck(),
+        new BamCheck(),
+        new EventLogCheck(),
+        new DeviceCheck(),
+    };
+
+    public ScanResult Run(ScanContext ctx)
+    {
+        var sw = Stopwatch.StartNew();
+        var result = new ScanResult();
+        foreach (var check in _checks)
+        {
+            try
+            {
+                // ToList dentro do try: erros na enumeracao preguicosa tambem ficam presos aqui.
+                result.Findings.AddRange(check.Run(ctx).ToList());
+            }
+            catch (Exception ex)
+            {
+                var msg = $"{check.Name}: {ex.GetType().Name}: {ex.Message}";
+                result.Errors.Add(msg);
+                Log.Warn("verificacao falhou: " + msg);
+            }
+        }
+        result.Duration = sw.Elapsed;
+        return result;
+    }
+}
+
+/// <summary>Acha o jogo do campeonato aberto (nome do processo == games[].exe).</summary>
+public static class GameDetector
+{
+    public static (GameDef Game, Process Process)? Find(Policy policy, IEnumerable<Process> processes)
+    {
+        foreach (var p in processes)
+        {
+            string name;
+            try { name = p.ProcessName; }
+            catch { continue; }
+            foreach (var g in policy.Games)
+            {
+                if (SignatureMatcher.IsGameExe(name, g)) return (g, p);
+            }
+        }
+        return null;
+    }
+
+    public static IEnumerable<(GameDef Game, Process Process)> FindAll(Policy policy, IEnumerable<Process> processes)
+    {
+        foreach (var p in processes)
+        {
+            string name;
+            try { name = p.ProcessName; }
+            catch { continue; }
+            var g = policy.Games.FirstOrDefault(x => SignatureMatcher.IsGameExe(name, x));
+            if (g is not null) yield return (g, p);
+        }
+    }
+
+    /// <summary>Estado do jogo para o batimento (le os processos na hora).</summary>
+    public static GameState Current(Policy policy)
+    {
+        Process[] all;
+        try { all = Process.GetProcesses(); }
+        catch { return new GameState(); }
+        try
+        {
+            var hit = Find(policy, all);
+            return hit is null ? new GameState() : new GameState { Id = hit.Value.Game.Id, Running = true };
+        }
+        finally
+        {
+            foreach (var p in all) p.Dispose();
+        }
+    }
+}

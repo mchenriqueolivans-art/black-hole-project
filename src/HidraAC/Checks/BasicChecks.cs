@@ -1,0 +1,125 @@
+using HidraAC.Core;
+using HidraAC.Platform;
+
+namespace HidraAC.Checks;
+
+/// <summary>Sem administrador a varredura fica incompleta: NOT_ADMIN (medium).</summary>
+public sealed class AdminCheck : ICheck
+{
+    public string Name => "admin";
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        if (!ctx.IsAdmin)
+            yield return Finding.Create(FindingCodes.NotAdmin, Severity.Medium, "Sem administrador",
+                "Hidra AC aberto sem privilégio de administrador (varredura incompleta)", ctx.NowUtc);
+    }
+}
+
+/// <summary>Depurador ligado ao Hidra AC (DEBUGGER) e .exe alterado durante a execucao (SELF_TAMPER).</summary>
+public sealed class SelfCheck : ICheck
+{
+    public string Name => "self";
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        var list = new List<Finding>();
+        if (SystemProbe.DebuggerAttached())
+            list.Add(Finding.Create(FindingCodes.Debugger, Severity.High, "Depurador no Hidra AC",
+                "depurador ligado ao processo do Hidra AC", ctx.NowUtc));
+
+        if (!string.IsNullOrEmpty(ctx.StartupBuildHash) && !string.IsNullOrEmpty(ctx.OwnExePath))
+        {
+            var now = SystemProbe.Sha256File(ctx.OwnExePath);
+            if (now.Length > 0 && !string.Equals(now, ctx.StartupBuildHash, StringComparison.OrdinalIgnoreCase))
+                list.Add(Finding.Create(FindingCodes.SelfTamper, Severity.High, "Hidra AC alterado",
+                    $"hash do .exe mudou: {ctx.StartupBuildHash[..12]}… -> {now[..12]}…", ctx.NowUtc));
+        }
+        return list;
+    }
+}
+
+/// <summary>Servicos obrigatorios: parado (medium), desativado ou inexistente (high).</summary>
+public sealed class ServicesCheck : ICheck
+{
+    public string Name => "services";
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        var list = new List<Finding>();
+        var states = ServiceInspector.Inspect(ctx.Policy.RequiredServices);
+        ctx.Stats["services"] = states;
+        foreach (var s in states)
+        {
+            if (!s.Exists)
+                list.Add(Finding.Create(FindingCodes.ServiceDisabled, Severity.High, s.Label, $"{s.Name}: não existe", ctx.NowUtc));
+            else if (s.Start == "disabled")
+                list.Add(Finding.Create(FindingCodes.ServiceDisabled, Severity.High, s.Label, $"{s.Name}: desativado", ctx.NowUtc));
+            else if (!s.Running)
+                list.Add(Finding.Create(FindingCodes.ServiceStopped, Severity.Medium, s.Label, $"{s.Name}: parado (início {s.Start})", ctx.NowUtc));
+        }
+        return list;
+    }
+}
+
+/// <summary>Processos (nome sem .exe) e titulos de janelas visiveis contra a politica.</summary>
+public sealed class ProcessCheck : ICheck
+{
+    public string Name => "processes";
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        var list = new List<Finding>();
+        var names = new Dictionary<int, string>();
+        foreach (var p in ctx.Processes)
+        {
+            if (p.Id == ctx.OwnPid) continue;
+            string name;
+            try { name = p.ProcessName; }
+            catch { continue; }
+            names[p.Id] = name;
+            foreach (var sig in SignatureMatcher.Matches(name, ctx.Policy.Signatures.Processes))
+                list.Add(Finding.Create(FindingCodes.ProcessMatch, sig.Severity, sig.Label, $"{name}.exe (pid {p.Id})", ctx.NowUtc));
+        }
+
+        if (ctx.Policy.Signatures.Windows.Count > 0)
+        {
+            foreach (var (pid, title) in WindowLister.VisibleTopLevel())
+            {
+                if (pid == ctx.OwnPid) continue;
+                foreach (var sig in SignatureMatcher.Matches(title, ctx.Policy.Signatures.Windows))
+                {
+                    var owner = names.TryGetValue((int)pid, out var n) ? n + ".exe" : "?";
+                    list.Add(Finding.Create(FindingCodes.WindowMatch, sig.Severity, sig.Label,
+                        $"\"{Text.Truncate(title, 200)}\" ({owner}, pid {pid})", ctx.NowUtc));
+                }
+            }
+        }
+        return list;
+    }
+}
+
+/// <summary>Drivers carregados (psapi; sem admin cai para o WMI) contra signatures.drivers.</summary>
+public sealed class DriverCheck : ICheck
+{
+    public string Name => "drivers";
+
+    public IEnumerable<Finding> Run(ScanContext ctx)
+    {
+        var list = new List<Finding>();
+        if (ctx.Policy.Signatures.Drivers.Count == 0) return list;
+        var names = DriverLister.Loaded();
+        if (names.Count == 0)
+        {
+            try { names = DriverLister.FromWmi(); }
+            catch (Exception ex) { Log.Warn("drivers via WMI falhou", ex); }
+        }
+        ctx.Stats["drivers"] = names.Count;
+        foreach (var d in names.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (var sig in SignatureMatcher.Matches(d, ctx.Policy.Signatures.Drivers))
+                list.Add(Finding.Create(FindingCodes.DriverMatch, sig.Severity, sig.Label, d, ctx.NowUtc));
+        }
+        return list;
+    }
+}
