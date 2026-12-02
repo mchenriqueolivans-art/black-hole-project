@@ -1,6 +1,6 @@
-# Hidra AC — protocolo app ↔ servidor (v1.8 · app 1.6.0)
+# Hidra AC — protocolo app ↔ servidor (v1.9 · app 1.7.0)
 
-> Versão atual do protocolo: **v1.8** (app **1.6.0**, 2026-12-02). As seções abaixo vêm em ordem: a base
+> Versão atual do protocolo: **v1.9** (app **1.7.0**, 2026-12-02). As seções abaixo vêm em ordem: a base
 > (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
@@ -480,3 +480,52 @@ assinatura válida.
   pasta ou subpasta que seja reparse point (junction/symlink) é recusada. Fila: `pendentes.json` e
   `rejeitados.json` (ver v1.7).
 - O exe publicado não extrai DLL nenhuma para `%TEMP%`; DLLs do sistema só são carregadas de `System32`.
+
+## v1.9 (2026-12-02): teste de menu coberto e sem aviso (app 1.7.0)
+
+Sem códigos nem rotas novos. Só o comando `teste-menu` muda (o resto da v1.6 continua valendo).
+
+### O que o jogador vê
+- **Nenhum aviso.** O balão "A organização fez um teste de menu" da v1.6 (passo 1) saiu.
+- Durante as teclas, o monitor onde está o jogo fica coberto por uma tela do Hidra (preta/vermelha, logo da
+  Hidra, "Conectando o computador ao sistema..." e um anel girando). É a única coisa que ele vê.
+
+### Cobertura
+- Janela de tela cheia do monitor do jogo, `WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW`, mostrada com
+  `SW_SHOWNOACTIVATE` e `SetWindowPos(HWND_TOPMOST, SWP_NOACTIVATE)`: **não tira o foco do jogo**; as teclas do
+  teste continuam chegando ao jogo e a qualquer menu de cheat. Clique nela também não ativa (`MA_NOACTIVATE`).
+- **Fica fora dos prints e da comparação**: `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE = 0x11)` é aplicada
+  antes de a janela aparecer e conferida com `GetWindowDisplayAffinity`. Os prints mostram o que está embaixo
+  (o jogo e o menu, se abrir). Windows sem esse recurso (antes do Windows 10 2004, build 19041), chamada que
+  falhou ou afinidade lida diferente de 0x11 = **a cobertura não aparece** e o teste segue normal.
+- Janelas do próprio Hidra (a cobertura incluída) nunca contam como "janela nova/mudada", nem em
+  `X-AC-Hidden-Windows`.
+- Se o jogo perder o primeiro plano ou minimizar com a cobertura na tela (ex.: tela cheia exclusiva), o app tira a
+  cobertura, devolve o jogo para a frente e continua o teste sem ela (fica no log do PC).
+
+### Bloqueio de mouse/teclado
+- Durante o teste o app chama `BlockInput(TRUE)` (precisa de administrador) numa thread própria; as teclas do teste
+  (SendInput) e o `BlockInput(FALSE)` saem dessa mesma thread (com o bloqueio ligado só ela consegue mandar tecla).
+- **Teto de 30 s**: passou disso, mouse/teclado e a cobertura são liberados mesmo que o resto do teste esteja
+  preso; o teste continua sem bloqueio. Também libera no fim normal, em erro, quando o app fecha e quando a
+  thread morre. Se a thread do bloqueio travar e ele continuar ligado 3 s depois do teto, o processo do Hidra é
+  encerrado (a tarefa "Hidra AC Guarda" reabre). Ctrl+Alt+Del continua funcionando (é do Windows).
+- `BlockInput` falhou (sem administrador): o teste segue sem bloqueio.
+
+### Prints
+- Continua **1 print por tecla** de `menu_probe_keys` com `X-AC-Reason: pedido` e `X-AC-Note: teste-menu: <tecla>`,
+  mais o `teste-menu: antes`. Desde o app 1.7.0 a tecla com `sem_foco:true` também tem print (mostra o que estava
+  na frente). Os prints são tirados na hora e **enviados depois** que o jogador volta a ter o controle (o
+  bloqueio dura só o tempo das teclas); a ordem de chegada é a mesma.
+
+### `data` do `MENU_PROBE` (campos novos)
+| campo | valores |
+|---|---|
+| `cobertura` | `"mostrada"` (o teste todo), `"desligada"` (apareceu e saiu no meio: o jogo perdeu o foco/minimizou, ou bateu o teto de 30 s), `"sem_cobertura"` (não apareceu: Windows sem `WDA_EXCLUDEFROMCAPTURE`, monitor do jogo desconhecido ou erro) |
+| `bloqueio` | `"ativo"` (mouse/teclado bloqueados até o fim), `"teto_30s"` (o teto soltou antes do fim), `"sem_bloqueio"` (`BlockInput` falhou) |
+
+```json
+{"keys":[{"key":"Insert","sem_foco":false,"diff_pct":8.4,"closed_diff_pct":0.3,"new_windows":[],"changed_windows":[]}],
+ "cobertura":"mostrada","bloqueio":"ativo"}
+```
+O "jogo fechado: teste não feito" (`info`) continua sem `data`.

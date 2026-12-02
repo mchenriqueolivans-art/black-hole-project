@@ -91,6 +91,14 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   jogo. Listas de permissão só valem com assinatura válida (`data.lista`); overlays conhecidos embutidos;
   driver assinado = medium. Instala em `%ProgramFiles%\HidraAC`, pasta de dados só de administradores (sem
   junction), nada extraído para `%TEMP%`, `counters` no sinal, `--server` só no build de teste.
+- **1.7.0 (v1.9, teste de menu coberto)**: o `teste-menu` não avisa mais o jogador (o balão da bandeja saiu).
+  Durante as teclas, o monitor do jogo fica coberto pela tela "Conectando o computador ao sistema..." (logo da
+  Hidra + anel girando), que não rouba o foco (`WS_EX_NOACTIVATE`, `SW_SHOWNOACTIVATE`) e fica fora dos prints
+  (`WDA_EXCLUDEFROMCAPTURE`; Windows sem isso = sem cobertura). Jogo que perde o foco/minimiza com ela = a
+  cobertura sai e o teste segue. Mouse/teclado bloqueados (`BlockInput` numa thread própria, a mesma que manda as
+  teclas) com teto de 30 s e liberação garantida (fim, erro, app fechando; thread presa = processo encerrado).
+  1 print por tecla (inclusive sem foco), enviados depois do teste. `MENU_PROBE` ganhou `data.cobertura` e
+  `data.bloqueio`.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -158,6 +166,7 @@ dotnet run --project tests/HidraAC.Tests -- --agent-smoke                  # lig
 dotnet run --project tests/HidraAC.Tests -- --tray-smoke                   # janela escondida quando ja pareado
 dotnet run --project tests/HidraAC.Tests -- --ban-smoke                    # trava de banimento (previa, fora da tela)
 dotnet run --project tests/HidraAC.Tests -- --ui-stress                    # 200x abre/fecha/estados/escalas, zero excecao
+dotnet run --project tests/HidraAC.Tests -- --cover-smoke [pasta]          # cobertura do teste de menu ~1 s no monitor principal (sem bloquear): foco, fora do print; [pasta] = previa PNG
 dotnet run --project tests/HidraAC.Tests -- --make-icon src/HidraAC/Assets/hidra.ico   # regera o icone da logo
 ```
 
