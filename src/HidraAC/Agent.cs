@@ -66,6 +66,17 @@ public sealed class Agent : IDisposable
     private readonly SemaphoreSlim _printLock = new(1, 1);
     private readonly object _lock = new();
 
+    // v1.7: congelamento, queda de conexao, fila em disco, limites por hora e espera entre tentativas
+    private readonly FreezeDetector _freeze = new();
+    private readonly ConnectionGap _gap = new();
+    private readonly PendingFindings _queue;
+    private readonly HourlyBudget _printBudget = new();
+    private readonly HourlyBudget _autoPrintBudget = new();
+    private readonly HourlyBudget _findingBudget = new();
+    private readonly HourlyBudget _reportBudget = new();
+    private long _backoffUntilMs;
+    private int _flushBusy;
+
     private CancellationTokenSource? _cts;
     private Policy _policy = Policy.BuiltIn();
     private bool _policyFromServer;
@@ -96,6 +107,10 @@ public sealed class Agent : IDisposable
     public Agent(ApiClient api, TokenStore store, bool manageAutostart = true)
     {
         _manageAutostart = manageAutostart;
+        // Testes (manageAutostart=false) nunca tocam o %ProgramData% de verdade.
+        _queue = new PendingFindings(manageAutostart
+            ? Path.Combine(Log.DataDir, "pendentes.json")
+            : Path.Combine(Path.GetTempPath(), $"hidra-pendentes-{Guid.NewGuid():N}.json"));
         _api = api;
         _store = store;
         _scanner = new Scanner(input: _input, fingerprints: _fingerprints);
@@ -216,7 +231,91 @@ public sealed class Agent : IDisposable
         _ = Task.Run(() => HeartbeatLoop(ct));
         _ = Task.Run(() => ScanLoop(ct));
         _ = Task.Run(() => GameAndPrintLoop(ct));
+        StartFreezeWatch(ct);
         Publish();
+    }
+
+    // ------------------------------------------------------------------ congelamento e conexao (v1.7)
+
+    /// <summary>Vigia de 1 s numa thread propria: se o processo for congelado (Suspend), conta ao voltar.</summary>
+    private void StartFreezeWatch(CancellationToken ct)
+    {
+        var t = new Thread(() =>
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    FreezeEvent? e;
+                    lock (_freeze) e = _freeze.Tick(Clocks.BiasedMs, Clocks.UnbiasedMs);
+                    if (e is not null) OnFreeze(e, ct);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("vigia de congelamento falhou", ex);
+                }
+                ct.WaitHandle.WaitOne(1000);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "HidraAC-vigia",
+            Priority = ThreadPriority.AboveNormal,
+        };
+        t.Start();
+    }
+
+    private void OnFreeze(FreezeEvent e, CancellationToken ct)
+    {
+        if (e.Sleep)
+        {
+            Log.Info($"PC dormiu/hibernou por ~{e.GapSeconds} s (nao e congelamento)");
+            return;
+        }
+        Log.Warn($"processo do Hidra ficou congelado {e.GapSeconds} s (jogo aberto: {_gameOpen})");
+        lock (_lock) _gap.MarkFrozen();
+        if (_paused) return;
+        var f = FreezeDetector.Finding(e, _gameOpen, DateTime.UtcNow);
+        _ = Task.Run(() => SendFindingsAsync(new List<Finding> { f }, ct));
+    }
+
+    /// <summary>Em espera depois de 429/5xx/rede: nada alem do sinal sai ate passar.</summary>
+    private bool InBackoff => Clocks.UnbiasedMs < Interlocked.Read(ref _backoffUntilMs);
+
+    /// <summary>Reenvia a fila em disco (ate 50 por vez, respeitando o limite por hora).</summary>
+    private async Task FlushQueueAsync(CancellationToken ct)
+    {
+        if (Interlocked.Exchange(ref _flushBusy, 1) == 1) return;
+        try
+        {
+            while (!ct.IsCancellationRequested && !InBackoff && !_paused)
+            {
+                var batch = _queue.Peek(50);
+                if (batch.Count == 0) return;
+                if (!_findingBudget.TryTake(DateTime.UtcNow, RateLimits.FindingsPerHour, batch.Count))
+                {
+                    Log.Info($"fila de achados: limite por hora; {batch.Count} esperam");
+                    return;
+                }
+                var r = await _api.PostJsonAsync<FindingsResponse>("api/ac/achados", new FindingsRequest { BootId = BootId, Findings = batch }, true, ct).ConfigureAwait(false);
+                NoteResult(r);
+                if (HandleFatal(r) || !r.Ok) return;
+                _queue.Remove(batch);
+                Log.Info($"fila de achados: {batch.Count} reenviado(s), {_queue.Count} na fila");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // parando
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("reenviar a fila de achados falhou", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _flushBusy, 0);
+        }
     }
 
     public void Stop()
@@ -308,21 +407,34 @@ public sealed class Agent : IDisposable
     private void NoteResult<T>(ApiResult<T> r)
     {
         var changed = false;
+        Finding? gap = null;
+        var now = Clocks.UnbiasedMs;
         lock (_lock)
         {
-            if (r.NetworkError || r.Status >= 500)
+            if (r.NetworkError || r.Status >= 500 || r.Status == 429)
             {
                 _failures++;
                 changed = _failures == FailuresForOffline;
+                _gap.Fail(now, r.NetworkError ? r.Error ?? "rede" : $"status {r.Status}");
+                // espera crescente (5..60 s) para ninguem mandar em rajada
+                Interlocked.Exchange(ref _backoffUntilMs, now + Backoff.Seconds(_failures) * 1000L);
             }
             else
             {
                 changed = _failures >= FailuresForOffline || !_everConnected;
                 _failures = 0;
                 _everConnected = true;
+                Interlocked.Exchange(ref _backoffUntilMs, 0);
+                gap = _gap.Success(now, DateTime.UtcNow);
             }
         }
         if (changed) Publish();
+        if (gap is not null && !_paused)
+        {
+            Log.Warn("conexao voltou: " + gap);
+            _queue.Add(new[] { gap });
+        }
+        if ((gap is not null || r.Ok) && _queue.Count > 0 && _cts is { } cts) _ = Task.Run(() => FlushQueueAsync(cts.Token));
     }
 
     // ------------------------------------------------------------------ politica
@@ -425,7 +537,7 @@ public sealed class Agent : IDisposable
             Log.Warn($"sinal seq {req.Seq} recusado (409 stale)");
             return policy.HeartbeatSeconds;
         }
-        if (!r.Ok) return policy.HeartbeatSeconds;
+        if (!r.Ok) return Math.Max(policy.HeartbeatSeconds, Backoff.Seconds(_failures));
 
         var resp = r.Data!;
         if (req.Pc is not null)
@@ -537,11 +649,23 @@ public sealed class Agent : IDisposable
             var unsent = _dedupe.Unsent(result.Findings);
             foreach (var chunk in unsent.Chunk(50))
             {
+                if (InBackoff)
+                {
+                    // sem rede/servidor ocupado: guarda em disco e reenvia quando voltar
+                    _queue.Add(chunk);
+                    _dedupe.MarkSent(chunk);
+                    continue;
+                }
+                if (!_findingBudget.TryTake(DateTime.UtcNow, RateLimits.FindingsPerHour, chunk.Length))
+                {
+                    Log.Warn("limite de achados por hora: o resto fica para a proxima varredura");
+                    break;
+                }
                 var body = new FindingsRequest { BootId = BootId, Findings = chunk.ToList() };
                 var r = await _api.PostJsonAsync<FindingsResponse>("api/ac/achados", body, true, ct).ConfigureAwait(false);
                 NoteResult(r);
                 if (HandleFatal(r)) return;
-                if (!r.Ok) break; // tenta de novo na proxima varredura
+                if (!r.Ok && Retryable(r)) _queue.Add(chunk); // fila em disco: reenvia quando a conexao voltar
                 _dedupe.MarkSent(chunk);
             }
             if (!await UploadFingerprintsAsync(ct).ConfigureAwait(false)) return;
@@ -602,7 +726,13 @@ public sealed class Agent : IDisposable
 
     private async Task CaptureAndUploadAsync(string reason, CancellationToken ct)
     {
-        if (_paused) return; // "Parar analise"
+        if (_paused || InBackoff) return; // "Parar analise" / servidor fora: sem rajada
+        // Prints automaticos tem teto proprio; sobra espaco no limite total para os pedidos da staff.
+        if (reason != PrintReasons.Requested && !_autoPrintBudget.TryTake(DateTime.UtcNow, RateLimits.AutoPrintsPerHour))
+        {
+            Log.Warn($"print {reason} pulado: limite de prints automaticos por hora");
+            return;
+        }
         try
         {
             await _printLock.WaitAsync(ct).ConfigureAwait(false);
@@ -654,6 +784,11 @@ public sealed class Agent : IDisposable
     /// <summary>POST /api/ac/print. note = X-AC-Note (senao "tela-preta" quando saiu preta). false = parar (401/403/426).</summary>
     private async Task<bool> UploadShotAsync(CaptureResult shot, string reason, string? note, CancellationToken ct)
     {
+        if (InBackoff || !_printBudget.TryTake(DateTime.UtcNow, RateLimits.PrintsPerHour))
+        {
+            Log.Warn($"print {reason} nao enviado: {(InBackoff ? "esperando o servidor" : "limite de prints por hora")}");
+            return true;
+        }
         var headers = new List<KeyValuePair<string, string>>
         {
             new("X-AC-Boot", BootId),
@@ -776,13 +911,32 @@ public sealed class Agent : IDisposable
         }
     }
 
-    /// <summary>Envia achados avulsos (fora da varredura). false = parar.</summary>
+    /// <summary>Envia achados avulsos (fora da varredura); sem conexao, vao para a fila em disco. false = parar.</summary>
     private async Task<bool> SendFindingsAsync(List<Finding> findings, CancellationToken ct)
     {
-        var r = await _api.PostJsonAsync<FindingsResponse>("api/ac/achados", new FindingsRequest { BootId = BootId, Findings = findings }, true, ct).ConfigureAwait(false);
+        if (InBackoff || !_findingBudget.TryTake(DateTime.UtcNow, RateLimits.FindingsPerHour, findings.Count))
+        {
+            _queue.Add(findings);
+            return true;
+        }
+        ApiResult<FindingsResponse> r;
+        try
+        {
+            r = await _api.PostJsonAsync<FindingsResponse>("api/ac/achados", new FindingsRequest { BootId = BootId, Findings = findings }, true, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _queue.Add(findings); // fechando: manda na proxima abertura
+            return false;
+        }
         NoteResult(r);
-        return !HandleFatal(r);
+        if (HandleFatal(r)) return false;
+        if (!r.Ok && Retryable(r)) _queue.Add(findings);
+        return true;
     }
+
+    /// <summary>Falha que vale tentar de novo (rede, 429, 5xx).</summary>
+    private static bool Retryable<T>(ApiResult<T> r) => r.NetworkError || r.Status == 429 || r.Status >= 500;
 
     // ------------------------------------------------------------------ servicos
 
@@ -881,6 +1035,7 @@ public sealed class Agent : IDisposable
     {
         while (true)
         {
+            if (InBackoff) return true; // os pendentes ficam para depois
             var batch = _fingerprints.TakePending(FingerprintRules.MaxPerUpload);
             if (batch.Count == 0) return true;
             var r = await _api.PostJsonAsync<FilesResponse>("api/ac/arquivos", new FilesRequest { Files = batch }, true, ct).ConfigureAwait(false);
@@ -904,6 +1059,13 @@ public sealed class Agent : IDisposable
         lock (_lock)
         {
             if (!ReportRules.CanGenerate(reason, _lastReportUtc, DateTime.UtcNow)) return;
+        }
+        if (InBackoff) return;
+        if (Volatile.Read(ref _reportBusy) == 1) return;
+        if (!_reportBudget.TryTake(DateTime.UtcNow, RateLimits.ReportsPerHour))
+        {
+            Log.Warn($"telagem {reason} pulada: limite de telagens por hora");
+            return;
         }
         if (Interlocked.Exchange(ref _reportBusy, 1) == 1) return;
         _ = Task.Run(async () =>

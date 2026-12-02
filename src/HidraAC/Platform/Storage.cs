@@ -99,3 +99,103 @@ public static class BanStore
         }
     }
 }
+
+/// <summary>
+/// Fila em disco dos achados que nao conseguiram ser enviados (v1.7): %ProgramData%\HidraAC\pendentes.json (pasta so
+/// de Administradores/SYSTEM). Reenviada quando a conexao volta, inclusive na proxima abertura: derrubar a internet
+/// por 1 minuto nao "apaga" um achado. No maximo 1000 (descarta os mais antigos).
+/// </summary>
+public sealed class PendingFindings
+{
+    public const int Max = 1000;
+    private readonly object _lock = new();
+    private List<Finding>? _items;
+
+    public string FilePath { get; }
+
+    public PendingFindings(string filePath) => FilePath = filePath;
+
+    public int Count
+    {
+        get { lock (_lock) return Load().Count; }
+    }
+
+    public void Add(IEnumerable<Finding> findings)
+    {
+        lock (_lock)
+        {
+            var list = Load();
+            list.AddRange(findings);
+            if (list.Count > Max) list.RemoveRange(0, list.Count - Max);
+            Save(list);
+        }
+    }
+
+    /// <summary>Os primeiros 'max' (sem tirar da fila).</summary>
+    public List<Finding> Peek(int max)
+    {
+        lock (_lock) return Load().Take(max).ToList();
+    }
+
+    /// <summary>Tira da fila os que foram enviados (pela referencia, para nao perder os que chegaram no meio).</summary>
+    public void Remove(IEnumerable<Finding> sent)
+    {
+        lock (_lock)
+        {
+            var set = new HashSet<Finding>(sent, ReferenceEqualityComparer.Instance);
+            var list = Load();
+            if (list.RemoveAll(set.Contains) > 0) Save(list);
+        }
+    }
+
+    private List<Finding> Load()
+    {
+        if (_items is not null) return _items;
+        try
+        {
+            _items = File.Exists(FilePath)
+                ? System.Text.Json.JsonSerializer.Deserialize<List<Finding>>(File.ReadAllText(FilePath), Json.Options) ?? new()
+                : new();
+            _items.RemoveAll(f => f is null || string.IsNullOrWhiteSpace(f.Code));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("pendentes.json ilegivel; comecando vazio", ex);
+            _items = new();
+        }
+        return _items;
+    }
+
+    private void Save(List<Finding> list)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            if (list.Count == 0)
+            {
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                return;
+            }
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(list, Json.Options));
+            File.Move(tmp, FilePath, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("nao deu para gravar pendentes.json", ex);
+        }
+    }
+}
+
+/// <summary>Relogios do vigia de congelamento.</summary>
+public static class Clocks
+{
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool QueryUnbiasedInterruptTime(out ulong time);
+
+    /// <summary>GetTickCount64 (conta o sono do PC).</summary>
+    public static long BiasedMs => Environment.TickCount64;
+
+    /// <summary>Tempo acordado em ms (nao conta sono/hibernacao).</summary>
+    public static long UnbiasedMs => QueryUnbiasedInterruptTime(out var t) ? (long)(t / 10_000) : Environment.TickCount64;
+}

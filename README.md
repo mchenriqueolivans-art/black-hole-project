@@ -75,6 +75,14 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   instante. Reforços: janela de classe ImGui/GLFW de processo sem assinatura (ou CEF fora da allowlist) =
   `OVERLAY_WINDOW` high; `WINDOW_HIDDEN_FROM_CAPTURE` vira high sem assinatura ou em Temp/Downloads; um
   aviso por processo+classe a cada 30 min; prints levam `X-AC-Hidden-Windows: n` quando há janela escondida.
+- **1.5.0 (v1.7, congelamento e limites)**: um vigia de 1 s numa thread própria compara `GetTickCount64`
+  (conta o sono) com `QueryUnbiasedInterruptTime` (não conta): os dois saltaram > 20 s = o processo do Hidra
+  foi congelado com o PC acordado → `APP_SUSPENDED` high; só o primeiro saltou = PC dormiu (só log).
+  Envios falhando (rede/429/5xx) por > 45 s sem congelamento → `HEARTBEAT_GAP` info ao voltar. Achados que
+  não saem vão para `%ProgramData%\HidraAC\pendentes.json` (máx. 1000) e são reenviados quando a conexão volta,
+  inclusive na próxima abertura. Espera entre tentativas 5, 10, 20, 40, 60 s (teto 60) — nada sai em rajada.
+  Tetos do app por hora (abaixo dos do servidor): 100 prints (70 automáticos), 300 achados, 10 telagens;
+  15.000 arquivos distintos por execução. `X-AC-Note` limpo para 40 caracteres de `[A-Za-z0-9_ :.-]`.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -108,6 +116,7 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 | `SelfCheck` | depurador no Hidra AC e .exe alterado | `DEBUGGER`, `SELF_TAMPER` |
 | `AdminCheck` | aberto sem administrador | `NOT_ADMIN` |
 | `WindowCaptureCheck` | janelas escondidas da captura, classes de menu (ImGui/GLFW/CEF) e overlays por cima do jogo | `WINDOW_HIDDEN_FROM_CAPTURE`, `OVERLAY_WINDOW` |
+| vigia de congelamento (`Agent`) | relógio de 1 s numa thread própria; falhas de envio seguidas | `APP_SUSPENDED`, `HEARTBEAT_GAP` |
 | comando `teste-menu` | aperta as teclas de `menu_probe_keys` e compara janelas e tela (só a pedido da staff) | `MENU_PROBE` |
 
 Cada verificação roda isolada: se uma falhar, as outras continuam.

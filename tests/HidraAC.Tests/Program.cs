@@ -290,6 +290,7 @@ R7Tests.Run(t);
 R8Tests.Run(t);
 R9Tests.Run(t);
 R10Tests.Run(t);
+R11Tests.Run(t);
 
 return t.Finish();
 

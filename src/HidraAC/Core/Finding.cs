@@ -65,6 +65,8 @@ public static class FindingCodes
     public const string OverlayWindow = "OVERLAY_WINDOW";
     public const string GameHandleAccess = "GAME_HANDLE_ACCESS";
     public const string MenuProbe = "MENU_PROBE";
+    public const string AppSuspended = "APP_SUSPENDED";
+    public const string HeartbeatGap = "HEARTBEAT_GAP";
 }
 
 public sealed class Finding

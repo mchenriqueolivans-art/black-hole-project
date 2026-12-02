@@ -113,6 +113,9 @@ public sealed class FingerprintCache
     private readonly List<FileReport> _pending = new();
     private readonly object _lock = new();
 
+    /// <summary>Arquivos distintos enviados por execucao (v1.7). Ajustavel nos testes.</summary>
+    public int MaxDistinct { get; init; } = RateLimits.DistinctFilesPerRun;
+
     public bool TryGet(FileCandidate c, out FingerprintEntry entry)
     {
         lock (_lock) return _byKey.TryGetValue(FingerprintRules.CacheKey(c), out entry!);
@@ -125,6 +128,8 @@ public sealed class FingerprintCache
         {
             _byKey[FingerprintRules.CacheKey(e.File)] = e;
             if (_sentHashes.Contains(e.Sha256) || _pending.Any(p => p.Sha256 == e.Sha256)) return;
+            if (_sentHashes.Count + _pending.Count >= MaxDistinct) return; // limite do servidor: 20.000 por PC
+
             _pending.Add(new FileReport
             {
                 Sha256 = e.Sha256,

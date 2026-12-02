@@ -112,6 +112,8 @@ public static class SelfTest
             Stats = stats,
             Print = print,
             MenuProbe = menuProbe,
+            // vigia de congelamento: o unbiased fica atras do comum pelo tempo que o PC dormiu desde o boot
+            Clocks = new { BiasedMs = Clocks.BiasedMs, UnbiasedMs = Clocks.UnbiasedMs },
             Report = reportSummary,
             Pc = pc,
             PcMs = pcMs,
