@@ -367,3 +367,30 @@ no máximo 10.
 ### Prints
 - `X-AC-Hidden-Windows: <n>` quando há janela visível escondida da captura no momento do print.
 - `X-AC-Note`: `tela-preta` ou `teste-menu: <tecla>` (até 40 caracteres de `[A-Za-z0-9_ :.-]`).
+
+## v1.7 (2026-12-02): congelamento, queda de conexão e limites (app 1.5.0)
+
+### Códigos novos
+| code | quando |
+|---|---|
+| `APP_SUSPENDED` | `high`. Um vigia bate a cada 1 s numa thread própria. Entre duas batidas passaram > 20 s em `GetTickCount64` (conta o sono) E em `QueryUnbiasedInterruptTime` (não conta o sono) = o PC estava acordado e o processo do Hidra foi congelado (Suspend no Process Hacker/pssuspend). Se só o primeiro saltou, o PC dormiu/hibernou: nada é enviado. label "Processo do Hidra AC ficou congelado N s"; data `{gap_s, game_open, sleep:false}`. Enviado quando o processo volta. |
+| `HEARTBEAT_GAP` | `info`. Os envios falharam (rede, 429 ou 5xx) por > 45 s (tempo acordado) sem congelamento no meio. Enviado quando a conexão volta. label "Sem conexão por N s"; data `{gap_s, failures, last_error}`. |
+
+### Fila em disco
+Achados que não conseguiram ser enviados (rede/429/5xx, ou enquanto o app espera para tentar de novo) vão
+para `%ProgramData%\HidraAC\pendentes.json` (pasta só de Administradores/SYSTEM; no máximo 1000, descarta os
+mais antigos) e são reenviados em lotes de 50 quando um envio dá certo, inclusive na próxima abertura (com o
+`boot_id` novo; `observed_at` continua o original). Erros 4xx que não sejam 429 não vão para a fila.
+
+### Espera entre tentativas e limites
+- Depois de rede/429/5xx: espera 5, 10, 20, 40, 60, 60… s (teto 60). Nessa espera só o sinal sai (no ritmo
+  `max(heartbeat_seconds, espera)`); prints e telagens são pulados, achados vão para a fila e arquivos ficam
+  pendentes.
+- Tetos do app por hora (abaixo dos do servidor: 120 prints, 400 achados novos, 12 telagens, 20.000 arquivos
+  distintos por PC): 100 prints somando todos os motivos (os automáticos — periódico e achado — no máximo 70,
+  sobrando espaço para os pedidos da staff e o teste de menu), 300 achados, 10 telagens, 15.000 arquivos
+  distintos por execução. Conta de uma hora pesada: 30 periódicos (1 a cada 2 min em jogo) + 4 testes de menu
+  (7 prints cada) + 10 de achado + 10 pedidos = 78.
+
+### Prints
+`X-AC-Note`: até 40 caracteres de `[A-Za-z0-9_ :.-]` (o app troca o resto por `-` e corta).
