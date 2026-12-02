@@ -19,12 +19,13 @@ public static class ReportBuilder
     public static readonly TimeSpan UsnBudgetPerVolume = TimeSpan.FromSeconds(20);
 
     /// <summary>Gera o relatorio numa thread de prioridade minima e devolve quando terminar.</summary>
-    public static Task<ScreenshareReport> BuildAsync(Policy policy, string bootId, string reason, string? gameId, bool isAdmin)
+    public static Task<ScreenshareReport> BuildAsync(Policy policy, string bootId, string reason, string? gameId, bool isAdmin,
+        FingerprintCache? fp = null, int gamePid = 0)
     {
         var tcs = new TaskCompletionSource<ScreenshareReport>(TaskCreationOptions.RunContinuationsAsynchronously);
         var t = new Thread(() =>
         {
-            try { tcs.SetResult(Build(policy, bootId, reason, gameId, isAdmin)); }
+            try { tcs.SetResult(Build(policy, bootId, reason, gameId, isAdmin, fp, gamePid)); }
             catch (Exception ex) { tcs.SetException(ex); }
         })
         {
@@ -36,7 +37,8 @@ public static class ReportBuilder
         return tcs.Task;
     }
 
-    public static ScreenshareReport Build(Policy policy, string bootId, string reason, string? gameId, bool isAdmin)
+    public static ScreenshareReport Build(Policy policy, string bootId, string reason, string? gameId, bool isAdmin,
+        FingerprintCache? fp = null, int gamePid = 0)
     {
         var now = DateTime.UtcNow;
         var since = now.AddHours(-policy.ReportWindowHours);
@@ -77,6 +79,7 @@ public static class ReportBuilder
         Run("downloads", () => sec.Downloads = ReportRules.Cap(Downloads(now - ReportRules.RecentWindow), ReportRules.MaxDownloads, i => i.T, tr, "downloads"));
         Run("recent", () => sec.Recent = ReportRules.Cap(Recent(now - ReportRules.RecentWindow), ReportRules.MaxRecent, i => i.T, tr, "recent"));
         Run("game_logs", () => sec.GameLogs = ReportRules.Cap(GameLogs(policy.GameLogDirs), ReportRules.MaxGameLogs, i => i.T, tr, "game_logs"));
+        ReportSources.AddAll(report, policy, isAdmin, fp, gamePid, since);
         return report;
     }
 
@@ -495,6 +498,7 @@ public static class ReportBuilder
         ["recent"] = r.Sections.Recent?.Count ?? 0,
         ["game_logs"] = r.Sections.GameLogs?.Count ?? 0,
         ["truncated"] = r.Truncated.Where(kv => kv.Value).Select(kv => kv.Key).ToList(),
+        ["extras"] = r.Sections.Extra.ToDictionary(kv => kv.Key, kv => (kv.Value as System.Collections.ICollection)?.Count ?? 0),
         ["gzip_kb"] = Gzip(r).Length / 1024,
     };
 }

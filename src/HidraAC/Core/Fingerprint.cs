@@ -161,6 +161,8 @@ public sealed class FingerprintCache
         }
     }
 
+    public List<FingerprintEntry> Entries() { lock (_lock) return _byKey.Values.ToList(); }
+
     public int PendingCount { get { lock (_lock) return _pending.Count; } }
     public int Count { get { lock (_lock) return _byKey.Count; } }
 }

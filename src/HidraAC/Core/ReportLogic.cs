@@ -26,6 +26,10 @@ public sealed class ReportSections
     [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public List<FileItem>? Downloads { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public List<RecentItem>? Recent { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public List<GameLogItem>? GameLogs { get; set; }
+
+    /// <summary>v1.4: secoes extras (processos, janelas, drivers, servicos...), cada uma uma lista de objetos planos.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, object> Extra { get; set; } = new();
 }
 
 public sealed class ScreenshareReport
@@ -287,5 +291,100 @@ public static class ReportRules
         var n = pfName.EndsWith(".pf", StringComparison.OrdinalIgnoreCase) ? pfName[..^3] : pfName;
         var dash = n.LastIndexOf('-');
         return dash > 0 ? n[..dash] : n;
+    }
+}
+
+/// <summary>Ajudantes das secoes extras da v1.4.</summary>
+public static class ReportRows
+{
+    /// <summary>Tetos de cada secao nova.</summary>
+    public static readonly Dictionary<string, int> Max = new()
+    {
+        ["processos"] = 600, ["janelas"] = 800, ["acessos"] = 300, ["drivers"] = 600, ["servicos"] = 800, ["tarefas"] = 500,
+        ["autoruns"] = 300, ["ifeo"] = 100, ["wmi"] = 50, ["defender"] = 300, ["eventos"] = 500, ["hosts"] = 300,
+        ["programas"] = 800, ["certificados"] = 200, ["amcache"] = 2000, ["userassist"] = 500, ["crashes"] = 200,
+        ["conexoes"] = 500, ["rede"] = 50, ["usb"] = 300, ["pci"] = 300, ["injecao"] = 300,
+    };
+
+    /// <summary>Linha plana: tira nulos/vazios, corta texto em 300.</summary>
+    public static Dictionary<string, object> Row(params (string Key, object? Value)[] values)
+    {
+        var d = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach (var (k, v) in values)
+        {
+            if (v is null || (v is string s0 && s0.Length == 0)) continue;
+            d[k] = v is string s ? Text.Truncate(s, Finding.MaxDetail) : v;
+        }
+        return d;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex Secret = new(
+        @"(?i)(token|password|passwd|pwd|senha|secret|apikey|api_key|key)(\s*[=:]\s*|\s+)(""[^""]*""|\S+)",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>Linha de comando segura: tira o que parece token/senha e corta em 200.</summary>
+    public static string SafeCommand(string? cmd)
+    {
+        var c = Secret.Replace((cmd ?? "").Trim(), m => m.Groups[1].Value + "=***");
+        return c.Length <= 200 ? c : c[..200];
+    }
+
+    /// <summary>UserAssist guarda os nomes em ROT13.</summary>
+    public static string Rot13(string s)
+    {
+        var a = s.ToCharArray();
+        for (var i = 0; i < a.Length; i++)
+        {
+            var c = a[i];
+            if (c is >= 'a' and <= 'z') a[i] = (char)('a' + (c - 'a' + 13) % 26);
+            else if (c is >= 'A' and <= 'Z') a[i] = (char)('A' + (c - 'A' + 13) % 26);
+        }
+        return new string(a);
+    }
+
+    /// <summary>Dados do UserAssist (versao 5, 72 bytes): vezes em +4, ultima execucao (FILETIME) em +60.</summary>
+    public static (int Count, DateTime? LastUtc)? ParseUserAssist(byte[]? data)
+    {
+        if (data is null || data.Length < 68) return null;
+        var count = BitConverter.ToInt32(data, 4);
+        var ft = BitConverter.ToInt64(data, 60);
+        DateTime? last = ft > 0 && ft < DateTime.MaxValue.ToFileTimeUtc() ? DateTime.FromFileTimeUtc(ft) : null;
+        return (Math.Max(0, count), last);
+    }
+
+    /// <summary>Linha do hosts: "1.2.3.4 a.com b.com # comentario" -> pares (ip, host).</summary>
+    public static IEnumerable<(string Ip, string Host)> ParseHostsLine(string line)
+    {
+        var l = line;
+        var hash = l.IndexOf('#');
+        if (hash >= 0) l = l[..hash];
+        var parts = l.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 2) yield break;
+        foreach (var h in parts.Skip(1)) yield return (parts[0], h);
+    }
+
+    /// <summary>Report.wer (WER): chaves AppName / Sig[0].Value (programa) e Sig[3].Value (modulo com falha).</summary>
+    public static (string? Program, string? Module) ParseWer(string text)
+    {
+        var kv = text.Split('\n').Select(l => l.TrimEnd('\r')).Select(l => l.Split('=', 2)).Where(p => p.Length == 2)
+            .GroupBy(p => p[0].Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First()[1].Trim(), StringComparer.OrdinalIgnoreCase);
+        kv.TryGetValue("AppName", out var app);
+        if (string.IsNullOrEmpty(app)) kv.TryGetValue("Sig[0].Value", out app);
+        kv.TryGetValue("Sig[3].Value", out var mod);
+        return (string.IsNullOrEmpty(app) ? null : app, string.IsNullOrEmpty(mod) ? null : mod);
+    }
+
+    private static readonly string[] VpnWords =
+        { "vpn", "tap-windows", "wireguard", "openvpn", "tailscale", "zerotier", "hamachi", "radmin", "nordlynx", "proton", "expressvpn", "softether", "wintun" };
+
+    public static bool LooksLikeVpn(string name, string description)
+        => VpnWords.Any(w => name.Contains(w, StringComparison.OrdinalIgnoreCase) || description.Contains(w, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Aplica o teto da secao (mantem os primeiros) e marca truncated.</summary>
+    public static void Put(ScreenshareReport r, string section, List<Dictionary<string, object>> rows)
+    {
+        var max = Max.TryGetValue(section, out var m) ? m : 500;
+        r.Truncated[section] = r.Truncated.TryGetValue(section, out var t) && t || rows.Count > max;
+        r.Sections.Extra[section] = rows.Count > max ? rows.Take(max).ToList() : rows;
     }
 }

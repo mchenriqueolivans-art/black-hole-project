@@ -48,6 +48,13 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   Windows). Hashes novos vão em `/api/ac/arquivos`; `HASH_MATCH` e `STRING_MATCH` comparam com
   `signatures.hashes`/`strings` da política a cada varredura (assinatura nova da staff vale na hora).
   Teto de 300 hashes e ~15 s por varredura, prioridade mínima.
+- **v1.4**: `pc` no 1º sinal; `paused` do sinal ("Parar análise") suspende tudo menos o sinal; `data`
+  estruturado nos achados; `INJECTOR_IMPORTS` (tabela de importação do PE, 32/64 bits e delay-load),
+  `MASQUERADE`, `ELEVATED_PROCESS`, `WINDOW_HIDDEN_FROM_CAPTURE`, `OVERLAY_WINDOW` e `GAME_HANDLE_ACCESS`
+  (o jogo é aberto só com `PROCESS_QUERY_LIMITED_INFORMATION`, nunca leitura/escrita de memória).
+  O relatório de telagem ganhou processos, janelas, acessos, drivers, serviços, tarefas, autoruns, IFEO,
+  WMI, Defender, eventos, hosts, programas, certificados, UserAssist, crashes, conexões, rede, USB, PCI e
+  injeção (Amcache ficou para depois).
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a

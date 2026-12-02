@@ -118,6 +118,31 @@ internal static class R7Tests
         th.Join();
         t.Eq(seen, 0x11u, "janela escondida do print detectada (GetWindowDisplayAffinity)");
 
+        t.Group("v1.4: fontes novas da telagem");
+        t.Eq(ReportRows.SafeCommand("loader.exe --token abc123 --user x"), "loader.exe --token=*** --user x", "tira token");
+        t.Eq(ReportRows.SafeCommand("app.exe password=segredo key=XYZ"), "app.exe password=*** key=***", "tira senha e key=");
+        t.Eq(ReportRows.SafeCommand(new string('a', 300)).Length, 200, "corta em 200");
+        t.Eq(ReportRows.Rot13("P:\\Hfref\\k\\Qrfxgbc\\purng.rkr"), "C:\\Users\\x\\Desktop\\cheat.exe", "UserAssist ROT13");
+        var ua = new byte[72];
+        BitConverter.GetBytes(5).CopyTo(ua, 4);
+        BitConverter.GetBytes(new DateTime(2026, 12, 2, 3, 0, 0, DateTimeKind.Utc).ToFileTimeUtc()).CopyTo(ua, 60);
+        t.Eq(ReportRows.ParseUserAssist(ua), (5, (DateTime?)new DateTime(2026, 12, 2, 3, 0, 0, DateTimeKind.Utc)), "UserAssist: vezes e ultima");
+        t.Eq(ReportRows.ParseUserAssist(new byte[16]), null, "UserAssist curto");
+        t.Eq(ReportRows.ParseHostsLine("127.0.0.1  a.com\tb.com  # bloqueio").ToList(), new List<(string, string)> { ("127.0.0.1", "a.com"), ("127.0.0.1", "b.com") }, "hosts com dois nomes");
+        t.Eq(ReportRows.ParseHostsLine("# so comentario").Count(), 0, "comentario");
+        t.Eq(ReportRows.ParseWer("Version=1\r\nEventType=APPCRASH\r\nSig[0].Value=game.exe\r\nSig[3].Value=cheat.dll\r\n"), ((string?)"game.exe", (string?)"cheat.dll"), "Report.wer: programa e modulo");
+        t.Eq(ReportRows.ParseWer("AppName=Jogo X\nSig[0].Value=x.exe"), ((string?)"Jogo X", (string?)null), "AppName tem preferencia");
+        t.True(ReportRows.LooksLikeVpn("Ethernet 3", "TAP-Windows Adapter V9") && ReportRows.LooksLikeVpn("NordLynx", "x") && !ReportRows.LooksLikeVpn("Wi-Fi", "Intel(R) Wi-Fi 6"), "VPN pelo nome/descricao");
+        t.Eq(HidraAC.Platform.ReportSources.ExeFromCommand("\"C:\\Program Files\\X\\svc.exe\" /run"), "C:\\Program Files\\X\\svc.exe", "exe entre aspas");
+        t.Eq(HidraAC.Platform.ReportSources.ExeFromCommand("C:\\Windows\\system32\\svchost.exe -k netsvcs"), "C:\\Windows\\system32\\svchost.exe", "exe com argumentos");
+        var rep = new ScreenshareReport { BootId = "b" };
+        ReportRows.Put(rep, "ifeo", Enumerable.Range(0, 150).Select(i => ReportRows.Row(("programa", "p" + i), ("debugger", ""))).ToList());
+        t.Eq(((List<Dictionary<string, object>>)rep.Sections.Extra["ifeo"]).Count, 100, "teto da secao (ifeo 100)");
+        t.True(rep.Truncated["ifeo"], "truncated marcado");
+        t.False(((List<Dictionary<string, object>>)rep.Sections.Extra["ifeo"])[0].ContainsKey("debugger"), "campo vazio fica de fora");
+        var repJson = Json.Serialize(rep);
+        t.True(repJson.Contains("\"sections\":{\"ifeo\":[{\"programa\":\"p0\"}"), "secao extra dentro de sections, com chaves em portugues");
+
         var live = HidraAC.Platform.PcInfoCollector.Collect(false);
         t.True(live.Os is not null && live.Build is not null && live.Monitors >= 1 && live.RamGb > 0, "coleta real (WMI/registro) neste PC");
     }

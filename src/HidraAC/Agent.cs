@@ -740,7 +740,7 @@ public sealed class Agent : IDisposable
             try
             {
                 lock (_lock) _lastReportUtc = DateTime.UtcNow;
-                var report = await ReportBuilder.BuildAsync(CurrentPolicy, BootId, reason, _gameId, IsAdmin).ConfigureAwait(false);
+                var report = await ReportBuilder.BuildAsync(CurrentPolicy, BootId, reason, _gameId, IsAdmin, _fingerprints, _input.GamePid).ConfigureAwait(false);
                 var body = ReportBuilder.Gzip(report);
                 var r = await _api.PostBytesAsync<PrintResponse>("api/ac/relatorio", body, "application/json",
                     Array.Empty<KeyValuePair<string, string>>(), CancellationToken.None, contentEncoding: "gzip").ConfigureAwait(false);
