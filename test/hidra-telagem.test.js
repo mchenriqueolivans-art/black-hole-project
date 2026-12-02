@@ -92,3 +92,26 @@ test("pedido da staff: comando report chega no sinal e o relatório pedido limpa
   assert.ok(telagem.purgeOld(Date.now()+8*86400000)>=2,"relatórios saem depois de 7 dias");
   assert.equal(telagem.reportsFor(player).length,0);
 });
+
+test("limpeza de última hora: apagou o .exe e o .pf dele em 30 min = grave; linha do tempo em ordem",async()=>{
+  const rep=telagem.sanitize({reason:"pedido",sections:{usn:[
+    {t:"2026-12-02T20:34:00Z",name:"menu.zip",path:"C:\Users\p\Downloads\menu.zip",reason:"FILE_CREATE"},
+    {t:"2026-12-02T20:35:00Z",name:"inject.exe",path:"C:\Users\p\Downloads\menu\inject.exe",reason:"FILE_CREATE"},
+    {t:"2026-12-02T20:49:00Z",name:"inject.exe",path:"C:\Users\p\Downloads\menu\inject.exe",reason:"FILE_DELETE"},
+    {t:"2026-12-02T20:50:00Z",name:"INJECT.EXE-77A1B2C3.pf",path:"C:\Windows\Prefetch\INJECT.EXE-77A1B2C3.pf",reason:"FILE_DELETE"},
+    {t:"2026-12-02T21:30:00Z",name:"OUTRO.EXE-11111111.pf",path:"C:\Windows\Prefetch\OUTRO.EXE-11111111.pf",reason:"FILE_DELETE"}],
+    pca:[{path:"C:\Users\p\Downloads\menu\inject.exe",t:"2026-12-02T20:48:00Z"}]}});
+  const {flags}=telagem.analyze(rep);
+  const at=i=>flags.filter(f=>f.section==="usn"&&f.index===i);
+  assert.equal(at(2).length,1);
+  assert.equal(at(2)[0].severity,"high");
+  assert.match(at(2)[0].why,/Limpeza de última hora/);
+  assert.equal(at(4)[0].severity,"medium","Prefetch apagado sozinho é médio");
+  // A tela mostra a linha do tempo com os passos na ordem (mais recente primeiro).
+  const device=hidra.authDevice("Bearer "+token);
+  const {id}=telagem.saveReport(device,zlib.gzipSync(JSON.stringify({reason:"pedido",sections:rep.sections})));
+  const page=await (await fetch(base+"/admin/hidra/telagem/"+id,{headers:{Cookie:sOrg.cookie}})).text();
+  assert.match(page,/Linha do tempo/);
+  const order=["Apagado","Executado","Criado"].map(w=>page.indexOf("<b>"+w+"</b>"));
+  assert.ok(order.every(i=>i>0)&&order[0]<order[1]&&order[1]<order[2],"apagado (20:49) antes de executado (20:48) antes de criado (20:35)");
+});

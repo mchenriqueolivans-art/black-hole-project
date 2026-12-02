@@ -19,7 +19,7 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("..
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
 const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -72,6 +72,8 @@ async function handleDevice(req,res,u){
     const limit=deviceLimiter.hit("dev:"+device.id);
     if(!limit.ok)throw new hidra.HidraError(429,"rate_limited","Envios demais. Espere um minuto.");
     if(u.pathname==="/api/ac/sinal"){json(res,200,{ok:true,...hidra.heartbeat(device,await readJson(req),{ip})});return true;}
+    // "Parar análise" (organização): nada coletado é guardado até retomar. O app também para de enviar.
+    if(hidra.isPaused()&&u.pathname!=="/api/ac/sair"){json(res,200,{ok:true,paused:true,accepted:0,id:null});return true;}
     if(u.pathname==="/api/ac/achados"){json(res,200,{ok:true,...hidra.addFindings(device,await readJson(req))});return true;}
     if(u.pathname==="/api/ac/relatorio"){
       // Relatório de telagem: JSON comprimido com gzip (Content-Encoding: gzip), até 4 MB.
@@ -170,7 +172,7 @@ async function handleAdmin(req,res,u,session){
   if(req.method==="GET"){
     if(p==="/admin/hidra"){
       const tid=Number(u.searchParams.get("torneio"))||null;
-      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid}));return true;
+      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||""}));return true;
     }
     const player=/^\/admin\/hidra\/jogador\/(\d{16,22})$/.exec(p);
     if(player){send(res,200,view.adminPlayer(session,player[1]));return true;}
@@ -193,6 +195,12 @@ async function handleAdmin(req,res,u,session){
   const safeBack=/^\/admin\/hidra(?:\/jogador\/\d{16,22})?(?:\?[\w=&%-]{0,120})?$/.test(back)?back:"/admin/hidra";
   try{
     if(p==="/admin/hidra/achado")hidra.decideFinding(session.userId,Number(form.get("id")),String(form.get("acao")||""),{note:form.get("nota")||""});
+    else if(p==="/admin/hidra/pausar")hidra.setPaused(session.userId,String(form.get("acao")||"")==="parar");
+    else if(p==="/admin/hidra/limpar"){
+      // Irreversível: só com a palavra digitada.
+      if(String(form.get("confirmar")||"").trim().toUpperCase()!=="LIMPAR")throw new hidra.HidraError(400,"confirm","Para limpar o histórico, digite LIMPAR no campo de confirmação.");
+      hidra.wipeCollected(session.userId);
+    }
     else if(p==="/admin/hidra/assinatura")require("../hidra-assinaturas").addSignature(session.userId,{kind:String(form.get("tipo")||""),value:String(form.get("valor")||""),label:String(form.get("nome")||""),severity:String(form.get("gravidade")||"high")});
     else if(p==="/admin/hidra/assinatura/remover")require("../hidra-assinaturas").removeSignature(session.userId,Number(form.get("id")));
     else if(p==="/admin/hidra/comando")hidra.requestCommand(session.userId,Number(form.get("device_id")),String(form.get("comando")||""));

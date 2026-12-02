@@ -182,16 +182,18 @@ function findingRows(session,list,back,{showPlayer=true}={}){
     </li>`).join("");
 }
 
-function adminPage(session,{tab="",tournamentId=null}={}){
+function adminPage(session,{tab="",tournamentId=null,q=""}={}){
+  const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
   const banned=hidra.bans();
-  const tabs=[["ao-vivo","Ao vivo"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["assinaturas","Assinaturas"]];
+  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["assinaturas","Assinaturas"]];
   const current=tabs.some(([k])=>k===tab)?tab:"ao-vivo";
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
   let content="";
   if(current==="ao-vivo")content=liveTab(session,tournamentId,back);
   else if(current==="telas")content=screensTab(session,tournamentId,back);
+  else if(current==="jogadores")content=J.playersTab(session,q,back);
   else if(current==="assinaturas")content=require("./hidra-assinaturas").signaturesTab(session,back);
   else if(current==="alertas")content=panel("Alertas abertos",alerts.length?`<ul class="bh-hd-finds">${findingRows(session,alerts,back)}</ul>`:'<p class="bh-adm-empty">Nenhum alerta aberto.</p>',
     {hint:"Só aparecem alertas médios e graves. Descartar = falso alarme (ex.: programa legítimo). Confirmar não bane: o banimento é feito na página do jogador."});
@@ -201,8 +203,10 @@ function adminPage(session,{tab="",tournamentId=null}={}){
     {hint:"O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.",flush:true});
   const TITLES={"ao-vivo":["Ao vivo","Quem está protegido agora, quem está com alerta e quem está sem sinal."],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
     alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
+    jogadores:["Jogadores","Todo mundo que já usou o Hidra AC. Clique num jogador para ver o PC e o histórico."],
     assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  content=J.pausedBanner()+content;
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],actions:J.controls(session,back),
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js"]:[]});
 }
 
@@ -225,7 +229,8 @@ function adminPlayer(session,discordId){
     :`<form method="post" action="/admin/hidra/banir" class="bh-hd-ban">${adminKit().csrf(session)}<input type="hidden" name="discord_id" value="${h(d.discord_id)}"><input type="hidden" name="voltar" value="${h(back)}">
         <label for="hd-motivo">Motivo (o jogador vê)</label><input class="bh-input" id="hd-motivo" name="motivo" required minlength="3" maxlength="200" placeholder="Ex.: Cheat Engine aberto durante a final">
         ${c.button({label:"Banir conta e PCs",variant:"danger",type:"submit"})}</form>`;
-  const content=`${panel("Banimento",banBox,{hint:"Bane a conta e os PCs já pareados por ela. Revise os prints e alertas antes. Dá para desfazer."})}
+  const J=require("./hidra-jogadores");
+  const content=J.pausedBanner()+J.pcInfoPanel(d.devices)+`${panel("Banimento",banBox,{hint:"Bane a conta e os PCs já pareados por ela. Revise os prints e alertas antes. Dá para desfazer."})}
     ${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th><th>Ações</th>',devices,"Nunca conectou o Hidra AC.",5),{flush:true})}
     ${panel("Alertas e achados",d.findings.length?`<ul class="bh-hd-finds">${findingRows(session,d.findings,back,{showPlayer:false})}</ul>`:'<p class="bh-adm-empty">Nenhum achado.</p>')}
     ${require("./hidra-assinaturas").filesPanel(session,d.discord_id,back)}

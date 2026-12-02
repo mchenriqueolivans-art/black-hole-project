@@ -82,7 +82,32 @@ function analyze(report,policy=hidra.policy()){
         flags.push({section:key,index,severity:"low",why:"Ferramenta de limpeza de rastros",label:base(name)});
     });
   }
+  lastMinuteCleanup(report,flags);
   return {counts,flags};
+}
+
+/*
+ * "Limpeza de última hora": apagou o executável E o arquivo dele no Prefetch (X.EXE-XXXXXXXX.pf) em até
+ * 30 minutos — é o passo a passo de quem esconde o cheat antes da telagem. Vira destaque grave na linha
+ * do apagamento do executável. Prefetch apagado sozinho fica médio.
+ */
+function lastMinuteCleanup(report,flags){
+  const usn=report.sections.usn||[];
+  const at=r=>Date.parse(r.t||"")||0;
+  const pfDeletes=usn.map((r,i)=>({r,i})).filter(({r})=>/DELETE/.test(r.reason||"")&&/\.pf$/i.test(r.name||""));
+  const usedPf=new Set();
+  usn.forEach((r,index)=>{
+    if(!/DELETE/.test(r.reason||"")||!/\.exe$/i.test(r.name||""))return;
+    const exe=String(r.name).toUpperCase();
+    const pf=pfDeletes.find(({r:p})=>String(p.name).toUpperCase().startsWith(exe+"-")&&Math.abs(at(p)-at(r))<=30*60000);
+    if(!pf)return;
+    usedPf.add(pf.i);
+    // Substitui o destaque comum de "Executável apagado" pelo grave.
+    for(let k=flags.length-1;k>=0;k--)if(flags[k].section==="usn"&&flags[k].index===index&&flags[k].severity!=="high")flags.splice(k,1);
+    flags.push({section:"usn",index,severity:"high",why:"Limpeza de última hora: apagou o programa e o rastro dele no Prefetch",label:r.name});
+  });
+  for(const {r,i} of pfDeletes)if(!usedPf.has(i)&&!flags.some(f=>f.section==="usn"&&f.index===i))
+    flags.push({section:"usn",index:i,severity:"medium",why:"Arquivo do Prefetch apagado",label:r.name});
 }
 
 /** POST /api/ac/relatorio. buffer = corpo gzip. */

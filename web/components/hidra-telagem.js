@@ -59,6 +59,34 @@ function reportPage(session,id){
       <nav class="bh-hd-tl-nav" aria-label="Seções do relatório">${nav}</nav></div>
     <p class="bh-hd-sub">Gerado ${h(REASON[row.reason]||row.reason)} · ${h(when(Number(row.created_at)))} · ${h(row.device_name||"PC")} · janela de ${Number(data.window_hours)||48} h · ${flags.length} linha(s) suspeita(s). Só nomes e datas de arquivos; o conteúdo dos arquivos não é lido.</p>`;
   return shell(session,"hidra-ao-vivo",{title:"Telagem · "+player,pageTitle:"Telagem · "+player,crumbs:[["Hidra AC","/admin/hidra"],[player,"/admin/hidra/jogador/"+row.discord_id],["Telagem"]],
-    lead:"Rastros recentes do PC, no estilo das ferramentas de telagem das ligas.",content:top+blocks,styles:["hidra.css"],scripts:["ui/hidra-telagem.js"]});
+    lead:"Rastros recentes do PC, no estilo das ferramentas de telagem das ligas.",content:top+timeline(data,flags)+blocks,styles:["hidra.css"],scripts:["ui/hidra-telagem.js"]});
+}
+
+/*
+ * "Siga o rastro": tudo numa linha do tempo só, do mais recente ao mais antigo — baixou, criou, executou,
+ * apagou, apagou o Prefetch. Cada passo na ordem em que aconteceu; os suspeitos em destaque.
+ */
+const USN_ACTION={FILE_DELETE:"Apagado",FILE_CREATE:"Criado",RENAME_OLD_NAME:"Renomeado (de)",RENAME_NEW_NAME:"Renomeado (para)",DATA_OVERWRITE:"Alterado",CLOSE:"Alterado"};
+function timelineEvents(data,flags){
+  const out=[],s=data.sections||{};
+  const flagOf=(sec,i)=>flags.find(f=>f.section===sec&&f.index===i);
+  const push=(t,action,where,sec,i,source)=>{const ms=Date.parse(t||"");if(ms)out.push({ms,action,where,flag:flagOf(sec,i),source});};
+  (s.usn||[]).forEach((r,i)=>{const a=String(r.reason||"").split("|").map(x=>USN_ACTION[x]).find(Boolean)||"Alterado";push(r.t,a,r.path||r.name,"usn",i,"USN");});
+  (s.prefetch||[]).forEach((r,i)=>push(r.last_run,"Executado",r.exe||r.name,"prefetch",i,"Prefetch"));
+  (s.bam||[]).forEach((r,i)=>push(r.last_run,"Executado",r.path,"bam",i,"BAM"));
+  (s.pca||[]).forEach((r,i)=>push(r.t,"Executado",r.path,"pca",i,"PCA"));
+  (s.recycle||[]).forEach((r,i)=>push(r.deleted_at,"Para a lixeira",r.original||r.name,"recycle",i,"Lixeira"));
+  (s.downloads||[]).forEach((r,i)=>push(r.t,"Baixado",r.path||r.name,"downloads",i,"Downloads"));
+  (s.recent||[]).forEach((r,i)=>push(r.t,"Aberto",r.target||r.name,"recent",i,"Recentes"));
+  return out.sort((a,b)=>b.ms-a.ms).slice(0,4000);
+}
+function timeline(data,flags){
+  const ev=timelineEvents(data,flags);
+  if(!ev.length)return "";
+  const hm=ms=>new Date(ms).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  const rows=ev.map(e=>`<tr${e.flag?` data-sev="${h(e.flag.severity)}"`:""}><td>${h(hm(e.ms))}</td><td><b>${h(e.action)}</b></td><td>${h(e.where)}</td><td>${h(e.source)}</td>
+      <td>${e.flag?`<span class="bh-hd-sev" data-sev="${h(e.flag.severity)}">${h(e.flag.why)}</span>`:""}</td></tr>`).join("");
+  return `<section class="bh-adm-panel bh-hd-tl" id="tl-linha"><div class="bh-adm-panel-head"><div><h2>Linha do tempo</h2><p>Siga o rastro: criações, execuções, renomeações e exclusões na ordem em que aconteceram (${ev.length} passo(s)). Use a busca acima para seguir um arquivo.</p></div></div>
+    <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Linha do tempo"><table class="bh-table" data-hidra-tl><thead><tr><th>Quando</th><th>O que</th><th>Arquivo</th><th>Fonte</th><th>Destaque</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 module.exports={reportPage};

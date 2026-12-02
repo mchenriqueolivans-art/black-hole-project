@@ -293,13 +293,79 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   const services=cleanServices(body?.services);
   const build=String(body?.build_hash||"").toLowerCase();
   const monitors=Number.isInteger(body?.monitors)&&body.monitors>=0&&body.monitors<=16?body.monitors:0;
+  // Informações do PC (protocolo v1.4): o app manda no 1º sinal de cada abertura.
+  const pc=cleanPc(body?.pc);
+  if(pc)store.run("UPDATE hidra_devices SET pc_json=? WHERE id=?",JSON.stringify(pc),device.id);
   store.run(`UPDATE hidra_devices SET boot_id=?,last_seq=?,last_seen=?,last_ip=?,state=?,game_id=?,services_json=?,admin=?,debugger=?,
       app_version=COALESCE(NULLIF(?,''),app_version),build_hash=CASE WHEN ? THEN ? ELSE build_hash END,stopped_at=NULL,command=NULL,
       monitors=CASE WHEN ?>0 THEN ? ELSE monitors END WHERE id=?`,
     bootId,seq,now,clip(ip,64),state,game,JSON.stringify(services),body?.admin===true?1:0,body?.debugger===true?1:0,
     clip(body?.app_version,20),HEX64.test(build)?1:0,build,monitors,monitors,device.id);
-  const command=["print","rescan","report"].includes(device.command)?device.command:null;
-  return {next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command};
+  const paused=isPaused();
+  const command=!paused&&["print","rescan","report"].includes(device.command)?device.command:null;
+  // paused=true: a organização parou todas as análises — o app só manda sinal até voltar a false.
+  return {next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command,paused};
+}
+
+// ---- informações do PC ------------------------------------------------------------------------
+const PC_FIELDS={os:80,build:40,cpu:120,gpu:160,ram_gb:0,board:120,bios:80,resolution:60,monitors:0,disk_gb:0,windows_user_is_admin:0};
+function cleanPc(raw){
+  if(!raw||typeof raw!=="object")return null;
+  const out={};
+  for(const [k,max] of Object.entries(PC_FIELDS)){
+    const v=raw[k];
+    if(v==null)continue;
+    if(max===0){if(typeof v==="boolean")out[k]=v;else if(Number.isFinite(Number(v)))out[k]=Math.round(Number(v)*10)/10;}
+    else out[k]=clip(v,max);
+  }
+  return Object.keys(out).length?out:null;
+}
+
+// ---- controles gerais: parar análise e limpar histórico (dono, 2026-12-02) --------------------
+function isPaused(){
+  return store.row("SELECT value FROM hidra_settings WHERE key='paused'")?.value==="1";
+}
+function setPaused(adminId,on,{now=Date.now()}={}){
+  store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES('paused',?,?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,on?"1":"0",String(adminId),now);
+  store.audit(on?"hidra.paused":"hidra.resumed",null,String(adminId),"");
+}
+function pausedInfo(){
+  return store.row("SELECT s.updated_at,a.display_name,a.username FROM hidra_settings s LEFT JOIN user_accounts a ON a.discord_id=s.updated_by WHERE s.key='paused' AND s.value='1'")||null;
+}
+/** Apaga TODOS os dados coletados (alertas, prints, telagens, arquivos vistos). Mantém PCs, banimentos e assinaturas. */
+function wipeCollected(adminId){
+  const counts={};
+  const rm=(dir,re,rows)=>{for(const r of rows)if(re.test(r.file))try{fs.unlinkSync(path.join(dir,r.file));}catch{/* já apagado */}};
+  store.tx(()=>{
+    const prints=store.all("SELECT file FROM hidra_prints");
+    rm(printsDir(),/^[\w.-]+\.jpg$/,prints);counts.prints=prints.length;
+    const reports=store.all("SELECT file FROM hidra_reports");
+    rm(require("./hidra-telagem").dir(),/^[\w.-]+\.json\.gz$/,reports);counts.reports=reports.length;
+    counts.findings=store.run("DELETE FROM hidra_findings").changes;
+    store.run("DELETE FROM hidra_prints");store.run("DELETE FROM hidra_reports");
+    counts.files=store.run("DELETE FROM hidra_file_sightings").changes;
+    store.run("DELETE FROM hidra_files");
+    try{store.run("DELETE FROM hidra_rule_hits");}catch{/* tabela das regras ainda não existe */}
+  });
+  store.audit("hidra.wipe",null,String(adminId),JSON.stringify(counts));
+  return counts;
+}
+
+// ---- jogadores ----------------------------------------------------------------------------------
+/** Todas as contas que já conectaram um PC (aba Jogadores), com busca por nome ou ID do Discord. */
+function players({q="",now=Date.now()}={}){
+  const term="%"+String(q||"").trim().slice(0,60)+"%";
+  return store.all(`SELECT d.discord_id,a.display_name,a.username,COUNT(*) pcs,MAX(d.last_seen) last_seen,
+      MAX(CASE WHEN d.revoked_at IS NULL AND d.stopped_at IS NULL AND d.last_seen>? THEN 1 ELSE 0 END) online,
+      (SELECT COUNT(*) FROM hidra_findings f WHERE f.discord_id=d.discord_id AND f.status='open' AND f.severity IN ('medium','high')) alerts,
+      (SELECT COUNT(*) FROM hidra_reports r WHERE r.discord_id=d.discord_id) reports,
+      (SELECT COUNT(*) FROM hidra_prints p WHERE p.discord_id=d.discord_id) prints,
+      EXISTS(SELECT 1 FROM hidra_bans b WHERE b.discord_id=d.discord_id AND b.kind='account' AND b.lifted_at IS NULL) banned
+    FROM hidra_devices d LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
+    WHERE (?='%%' OR a.display_name LIKE ? OR a.username LIKE ? OR d.discord_id LIKE ? OR d.device_name LIKE ?)
+    GROUP BY d.discord_id ORDER BY online DESC,alerts DESC,last_seen DESC LIMIT 500`,now-ONLINE_MS,term,term,term,term,term)
+    .map(p=>({...p,name:p.display_name||p.username||"Jogador",online:Boolean(p.online),banned:Boolean(p.banned)}));
 }
 
 /** POST /api/ac/sair: o jogador fechou o app normalmente. */
@@ -533,4 +599,4 @@ function purgeOld(now=Date.now()){
 
 module.exports={HidraError,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,printsDir,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,latestScreens,ONLINE_MS,PRINT_MAX_BYTES};
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES};

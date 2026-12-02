@@ -103,3 +103,20 @@ tr[data-st="servicos"] td:first-child{box-shadow:inset 3px 0 0 #fb923c}
 .bh-hd-sigform{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.7rem;align-items:end}
 .bh-hd-sigform label{display:grid;gap:.3rem;font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}
 tr[data-sev="high"] td{background:rgba(244,63,94,.08)}
+
+/* ---- jogadores, PC e controles ---- */
+.bh-hd-paused{margin-bottom:1rem}
+.bh-hd-wipe{position:relative;display:inline-block}
+.bh-hd-wipe summary{list-style:none;cursor:pointer}
+.bh-hd-wipe summary::-webkit-details-marker{display:none}
+.bh-hd-wipe-form{position:absolute;right:0;top:calc(100% + .5rem);z-index:20;display:grid;gap:.6rem;width:min(22rem,80vw);padding:1rem;border-radius:14px;
+  border:1px solid rgba(244,63,94,.5);background:#120a0e;box-shadow:0 20px 50px -20px #000;font-size:var(--bh-text-sm)}
+.bh-hd-wipe-form label{display:grid;gap:.3rem}
+.bh-hd-pc{padding:.8rem 0;border-top:1px solid var(--adm-edge,rgba(196,166,255,.18))}
+.bh-hd-pc:first-child{border-top:0;padding-top:0}
+.bh-hd-pc h3{margin:0 0 .6rem;font-size:var(--bh-text-md)}
+.bh-hd-pc h3 small{font-weight:400;color:var(--adm-mute,#a79fc4);font-size:var(--bh-text-xs)}
+.bh-hd-pc dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.6rem 1.2rem;margin:0}
+.bh-hd-pc dt{font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}
+.bh-hd-pc dd{margin:0;overflow-wrap:anywhere}
+tr[data-st="banido"] td:first-child{box-shadow:inset 3px 0 0 #f43f5e}

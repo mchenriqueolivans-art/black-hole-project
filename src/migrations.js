@@ -591,6 +591,19 @@ const MIGRATIONS=Object.freeze([
       );
       CREATE INDEX hidra_file_sightings_user ON hidra_file_sightings(discord_id,last_seen);
       CREATE INDEX hidra_file_sightings_path ON hidra_file_sightings(device_id,path);`)
+  },
+  {
+    version:25,
+    name:"hidra_controles_e_pc",
+    // 2026-12-02 (dono): "Parar análise" geral (hidra_settings.paused) e informações do PC de cada
+    // aparelho (Windows, processador, placa de vídeo, memória, monitores) em hidra_devices.pc_json.
+    up:db=>db.exec(`CREATE TABLE hidra_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_by TEXT,
+        updated_at INTEGER NOT NULL
+      );
+      ALTER TABLE hidra_devices ADD COLUMN pc_json TEXT NOT NULL DEFAULT '{}';`)
   }
 ]);
 
