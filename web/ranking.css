@@ -90,39 +90,75 @@ a.bh-rk-tag:hover{border-color:rgba(214,201,255,.8);color:var(--bh-white)}
 /* ---------- topo: título, troca, busca e a roda de jogos (dono, 2026-11-24) ---------- */
 .bh-rk[data-game="fate-trigger"]{--rk-c:236,236,246}.bh-rk[data-game="valorant"]{--rk-c:255,84,98}.bh-rk[data-game="superhero"]{--rk-c:34,211,238}
 .bh-rk[data-game="gta-vi"]{--rk-c:255,112,176}.bh-rk[data-game="free-fire"]{--rk-c:255,150,40}.bh-rk[data-game="fortnite"]{--rk-c:72,170,255}.bh-rk[data-game="capa-hero"]{--rk-c:139,92,246}
-.bh-rk-hero{scroll-margin-top:4.5rem;display:grid;gap:1.1rem}
-.bh-rk-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.4rem 2rem}
-.bh-rk-intro .bh-rk-eyebrow{grid-column:1/-1}
-.bh-rk-intro h1{margin:0;font-stretch:var(--bh-display-stretch);font-size:clamp(2rem,1.3rem + 2.2vw,3.1rem);line-height:1;color:var(--bh-white)}
-.bh-rk-intro>p{grid-column:1;margin:0;max-width:40rem;color:var(--bh-violet-soft);font-size:.92rem;line-height:1.5}
-.bh-rk-intro .bh-rk-switch{grid-column:2;grid-row:2/4;align-self:end;margin:0}
-/* fileira de jogos (dono, 2026-12-01): cabe na primeira tela; no celular rola para o lado */
-.bh-rk-games{display:flex;flex-wrap:wrap;gap:.55rem}
-.bh-rk-chip{--c:167,139,250;display:inline-flex;align-items:center;gap:.55rem;padding:.3rem .95rem .3rem .3rem;border-radius:999px;text-decoration:none;white-space:nowrap;
-  color:var(--bh-violet-soft);font-size:.86rem;font-weight:700;border:1px solid rgba(167,139,250,.25);background:rgba(16,11,30,.7);
-  transition:border-color var(--bh-fast) ease,background var(--bh-fast) ease,color var(--bh-fast) ease}
-.bh-rk-chip img,.bh-rk-chip-tag{width:2rem;height:2rem;border-radius:50%;object-fit:cover;flex:none;background:#0d0a18}
-.bh-rk-chip-tag{display:grid;place-items:center;font-size:.62rem;letter-spacing:.06em;color:var(--bh-white)}
-.bh-rk-chip:hover{color:var(--bh-white);border-color:rgba(var(--c),.7)}
-.bh-rk-chip[aria-current="page"]{color:var(--bh-white);border-color:rgb(var(--c));background:rgba(var(--c),.18);box-shadow:0 0 22px -8px rgba(var(--c),.9)}
-.bh-rk-chip:focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:3px}
-.bh-rk-chip[data-game="fate-trigger"]{--c:236,236,246}.bh-rk-chip[data-game="valorant"]{--c:255,84,98}.bh-rk-chip[data-game="superhero"]{--c:34,211,238}
-.bh-rk-chip[data-game="gta-vi"]{--c:255,112,176}.bh-rk-chip[data-game="free-fire"]{--c:255,150,40}.bh-rk-chip[data-game="fortnite"]{--c:72,170,255}.bh-rk-chip[data-game="capa-hero"]{--c:139,92,246}
+.bh-rk-hero{scroll-margin-top:4.5rem;display:grid;grid-template-columns:minmax(0,24rem) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,4vw,3.5rem)}
+.bh-rk-intro h1{margin:.45rem 0 .55rem;font-stretch:var(--bh-display-stretch);font-size:clamp(2rem,1.3rem + 2.2vw,3.1rem);line-height:1;color:var(--bh-white)}
+.bh-rk-intro>p{margin:0 0 1.1rem;color:var(--bh-violet-soft);font-size:.92rem;line-height:1.5}
+.bh-rk-intro .bh-rk-switch{margin-bottom:1rem}
+/* busca colada na roda: fica logo acima das cartas que ela filtra */
+.bh-rk-stage-search{position:relative;z-index:30;width:min(25rem,100%)}
+.bh-rk-stage-search .bh-search{width:100%;min-height:2.8rem}
+.bh-rk-stage-search .bh-search-input{height:2.6rem;font-size:.92rem}
+.bh-rk-stage-search .bh-search-empty{margin-top:.8rem;padding:1rem}
+/* palco da roda */
+.bh-rk-stage{--rk-c:167,139,250;--rk-top:3.7rem;--rk-h:19.4rem;position:relative;min-width:0;display:grid;justify-items:center;gap:.9rem;padding-top:.4rem}
+.bh-rk-stage-glow,.bh-rk-stage-floor{display:none}
+/* sem script: faixa que rola para o lado, 3 por vez */
+.bh-rk-ring{list-style:none;margin:0;padding:.35rem .2rem .6rem;width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 2*.85rem)/3);gap:.85rem;
+  overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.bh-rk-ring::-webkit-scrollbar{display:none}
+.bh-rk-slot{scroll-snap-align:start;min-width:0;display:flex}
+.bh-rk-ring .bh-gc--sm{height:17rem}
+.bh-rk-ring-foot{display:none}
+/* com script: arco 3D, a carta da frente e uma de cada lado */
+.bh-rk-stage.is-ring{perspective:1300px;perspective-origin:50% 45%}
+.bh-rk-stage.is-ring .bh-rk-stage-glow{display:block;position:absolute;left:50%;top:calc(var(--rk-top) + var(--rk-h)*.5);width:min(44rem,100%);aspect-ratio:1.7;transform:translate(-50%,-50%);pointer-events:none;filter:blur(12px);
+  background:radial-gradient(closest-side,rgba(var(--rk-c),.42),rgba(var(--rk-c),.1) 60%,transparent 78%);transition:background .6s ease}
+.bh-rk-stage.is-ring .bh-rk-stage-floor{display:block;position:absolute;left:50%;top:calc(var(--rk-top) + var(--rk-h) - 1.6rem);width:min(40rem,96%);height:4.2rem;transform:translateX(-50%);border-radius:50%;pointer-events:none;
+  border:1px solid rgba(var(--rk-c),.4);box-shadow:0 0 36px -6px rgba(var(--rk-c),.7),inset 0 0 30px -10px rgba(var(--rk-c),.55);transition:border-color .6s ease,box-shadow .6s ease;
+  -webkit-mask:linear-gradient(transparent 30%,#000 55%);mask:linear-gradient(transparent 30%,#000 55%)}
+.bh-rk-stage.is-ring .bh-rk-ring{display:block;position:relative;overflow:visible;padding:0;width:clamp(12.5rem,15vw,14.5rem);height:var(--rk-h);transform-style:preserve-3d;touch-action:pan-y;user-select:none}
+.bh-rk-stage.is-ring .bh-rk-slot{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform,opacity;
+  transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .45s ease}
+.bh-rk-stage.is-still .bh-rk-slot{transition:none}
+.bh-rk-stage.is-ring .bh-rk-slot[hidden]{display:none}
+.bh-rk-stage.is-ring .bh-gc--sm{height:100%;border-radius:1.3rem}
+.bh-rk-stage.is-ring .bh-gc:hover{transform:none}
+.bh-rk-stage.is-ring .bh-rk-slot.is-side{cursor:pointer}
+.bh-rk-stage.is-ring .bh-rk-slot:not(.is-front) .bh-gc{filter:brightness(.55) saturate(.75)}
+.bh-rk-stage.is-ring .bh-rk-slot:not(.is-front) .bh-gc-go,.bh-rk-stage.is-ring .bh-rk-slot:not(.is-front) .bh-gc-intro{opacity:0}
+.bh-rk-stage.is-ring .bh-rk-slot.is-side:hover .bh-gc{filter:brightness(.8)}
+.bh-rk-stage.is-ring .bh-rk-slot.is-front .bh-gc{border-color:rgba(var(--gc),.95);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 70px -14px rgba(var(--gc),.95),0 40px 80px -40px rgba(0,0,0,.95)}
+.bh-rk-stage.is-ring .bh-rk-slot.is-front .bh-gc::after{content:"";position:absolute;top:0;bottom:0;left:0;width:260%;z-index:2;pointer-events:none;
+  background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.18) 50%,transparent 62%);transform:translateX(-80%);animation:bh-gc-sweep 4.2s ease-in-out infinite}
+@keyframes bh-gc-sweep{0%,55%{transform:translateX(-80%)}100%{transform:translateX(36.92%)}}
+.bh-rk-stage.is-ring .bh-gc-intro,.bh-rk-stage.is-ring .bh-gc-go{transition:opacity .3s ease}
+.bh-rk-stage.is-ring .bh-rk-ring-foot{position:relative;display:flex;align-items:center;justify-content:center;gap:1rem;min-width:min(24rem,100%)}
+.bh-rk-stage.is-empty .bh-rk-ring,.bh-rk-stage.is-empty .bh-rk-ring-foot,.bh-rk-stage.is-empty .bh-rk-stage-floor{visibility:hidden}
+.bh-rk-ring-count{font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:.12em;color:var(--bh-white);font-size:.85rem}
+.bh-rk-ring-title{min-width:8.5rem;text-align:center;font-stretch:var(--bh-display-stretch);font-weight:800;font-size:.9rem;text-transform:uppercase;letter-spacing:.12em;color:rgb(var(--rk-c));transition:color .6s ease}
+.bh-rk-arrow{display:grid;place-items:center;width:2.7rem;height:2.7rem;border-radius:50%;border:1px solid rgba(167,139,250,.35);background:rgba(10,8,18,.7);color:var(--bh-white);cursor:pointer;
+  transition:background var(--bh-fast) ease,border-color var(--bh-fast) ease,opacity var(--bh-fast) ease,transform var(--bh-fast) ease}
+.bh-rk-arrow:hover:not(:disabled){background:rgba(var(--rk-c),.22);border-color:rgb(var(--rk-c));transform:scale(1.06)}
+.bh-rk-arrow:disabled{opacity:.3;cursor:default}
+.bh-rk-arrow:focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:3px}
 
 .bh-rk-showing{display:flex;align-items:center;gap:.5rem;margin:1.1rem 0 1rem;color:var(--bh-violet-mute);font-size:var(--bh-text-sm)}
 .bh-rk-showing b{color:rgb(var(--rk-c,196,166,255))}
 .bh-rk-showing-dot{width:.5rem;height:.5rem;border-radius:50%;background:rgb(var(--rk-c,167,139,250));box-shadow:0 0 10px rgb(var(--rk-c,167,139,250))}
+@media (max-width:900px){
+  .bh-rk-hero{grid-template-columns:1fr;gap:1.4rem}
+  .bh-rk-intro>p{max-width:36rem}
+}
 @media (max-width:760px){
-  .bh-rk-intro{grid-template-columns:1fr}
-  .bh-rk-intro .bh-rk-switch{grid-column:1;grid-row:auto;margin-top:.5rem}
-  .bh-rk-games{flex-wrap:nowrap;overflow-x:auto;padding:.1rem 0 .4rem;scrollbar-width:none;scroll-snap-type:x proximity}
-  .bh-rk-games::-webkit-scrollbar{display:none}
-  .bh-rk-chip{scroll-snap-align:start}
-  /* linhas mais baixas: cabem o dobro de jogadores por tela */
-  .bh-rk-row{padding:.45rem .55rem;gap:.6rem}
-  .bh-rk-pos{width:1.8rem;height:1.8rem;border-radius:.55rem;font-size:.85rem}
-  .bh-rk-avatar,.bh-rk-logo{width:2.2rem;height:2.2rem}
-  .bh-rk-num--main b{font-size:1rem}
+  .bh-rk-ring{grid-auto-columns:46%}
+  .bh-rk-ring .bh-gc--sm{height:13rem}
+  .bh-rk-stage{--rk-h:15rem}
+  .bh-rk-stage.is-ring .bh-rk-ring{width:11rem}
+  .bh-rk-stage.is-ring .bh-rk-stage-floor{height:3.2rem}
+  .bh-rk-stage .bh-gc--sm .bh-gc-type{display:none}
+  .bh-rk-stage .bh-gc--sm .bh-gc-top{justify-content:flex-end}
+  .bh-rk-stage .bh-gc--sm .bh-gc-body strong{font-size:1rem;overflow-wrap:anywhere}
+  .bh-rk-stage .bh-gc--sm .bh-gc-intro{display:none}
 }
 
 /* Selo de verificado (cópia de identity.css; ranking não carrega identity.css) */
