@@ -50,7 +50,7 @@ function gameExesPanel(session,back){
   const {panel,table}=kit();
   const {games,custom}=ass.gameExes();
   const rows=games.map(g=>`<tr><td><b>${h(g.name)}</b><small class="bh-hd-sub">${custom.has(g.id)?"corrigido pela staff":"padrão do Hidra"}</small></td>
-      <td><form method="post" action="/admin/hidra/jogos" class="bh-hd-sigform">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="jogo" value="${h(g.id)}">
+      <td><form method="post" action="/admin/hidra/jogos" class="bh-hd-sigform bh-hd-exeform">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="jogo" value="${h(g.id)}">
         <input class="bh-input" name="exes" maxlength="600" value="${h(g.exe.join(", "))}" aria-label="Executáveis de ${h(g.name)}">
         ${c.button({label:"Salvar",type:"submit"})}</form></td></tr>`).join("");
   return panel("Executáveis dos jogos",table("Executáveis de cada jogo",'<th>Jogo</th><th>Nomes do processo (separados por vírgula)</th>',rows,"Nenhum jogo.",2),

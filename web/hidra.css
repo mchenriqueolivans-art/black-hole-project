@@ -101,6 +101,7 @@ tr[data-st="servicos"] td:first-child{box-shadow:inset 3px 0 0 #fb923c}
 
 /* ---- assinaturas ---- */
 .bh-hd-sigform{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.7rem;align-items:end}
+.bh-hd-sigform.bh-hd-exeform{grid-template-columns:minmax(0,1fr) auto}
 .bh-hd-sigform label{display:grid;gap:.3rem;font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}
 tr[data-sev="high"] td{background:rgba(244,63,94,.08)}
 
