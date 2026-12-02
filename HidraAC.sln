@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{2B2519F4-7143-45A3-89B2-FE4169B71DF8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HidraAC", "src\HidraAC\HidraAC.csproj", "{4C8B1A4D-F03A-482A-B473-1D4B0A4DD9FB}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{AFFD8A71-52FE-4214-95B5-3CA5F2AAC09A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HidraAC.Tests", "tests\HidraAC.Tests\HidraAC.Tests.csproj", "{4D655A6F-538C-47F5-94FA-9CCB60D93624}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{4C8B1A4D-F03A-482A-B473-1D4B0A4DD9FB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4C8B1A4D-F03A-482A-B473-1D4B0A4DD9FB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4C8B1A4D-F03A-482A-B473-1D4B0A4DD9FB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4C8B1A4D-F03A-482A-B473-1D4B0A4DD9FB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4D655A6F-538C-47F5-94FA-9CCB60D93624}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4D655A6F-538C-47F5-94FA-9CCB60D93624}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4D655A6F-538C-47F5-94FA-9CCB60D93624}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4D655A6F-538C-47F5-94FA-9CCB60D93624}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{4C8B1A4D-F03A-482A-B473-1D4B0A4DD9FB} = {2B2519F4-7143-45A3-89B2-FE4169B71DF8}
+		{4D655A6F-538C-47F5-94FA-9CCB60D93624} = {AFFD8A71-52FE-4214-95B5-3CA5F2AAC09A}
+	EndGlobalSection
+EndGlobal
