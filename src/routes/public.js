@@ -88,7 +88,7 @@ function createPublicRoutes({send,json,errorPage,redirect}){
       // Antes de começar, o campeonato vive no card da página do jogo (dono, 2026-12-01: "essa aba
       // não era pra ter mais, manter o padrão do Free Fire"). Quem já tem sala vai para a sala.
       // Em andamento e encerrado continuam aqui (arena, quedas e resultado).
-      const preStart=t.status==="open"||t.status==="closed";
+      const preStart=t.status==="open"; // "closed" = iniciado pelo ADM (em andamento): fica na página
       const cups=!["gta-vi","capa-hero"].includes(t.game_id)&&games.findGame(t.game_id);
       if(preStart&&cups&&!u.searchParams.get("aba")){
         const session=requestContext.current()?.session||null;

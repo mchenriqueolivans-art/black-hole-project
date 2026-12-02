@@ -217,8 +217,8 @@ function cupSlots(t){
 function cupFee(t){return Number(t.fee_cents)>0?money(t.fee_cents).replace(",00","")+" por time":"Grátis";}
 function cupAction(t,{session,loginHref,full}){
   const room=myRoom(t);
-  // Fora do "aberto": nada de levar para a página antiga do campeonato antes de começar.
-  if(t.status==="closed")return room?`<a class="bh-btn bh-gt-cta" href="/sala/${Number(room.id)}">Abrir minha sala</a>`:`<span class="bh-btn bh-gt-cta is-off" data-variant="ghost" aria-disabled="true">Inscrições encerradas</span>`;
+  // "closed" = iniciado pelo ADM (em andamento): quem tem sala vai para ela; os outros acompanham.
+  if(t.status==="closed"&&room)return `<a class="bh-btn bh-gt-cta" href="/sala/${Number(room.id)}">Abrir minha sala</a>`;
   if(t.status!=="open")return `<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}">${t.status==="finished"?"Ver resultado":"Acompanhar ao vivo"}</a>`;
   if(!session)return `<a class="bh-btn bh-gt-cta" href="${h(loginHref)}">Entrar para inscrever</a>`;
   if(room)return `<a class="bh-btn bh-gt-cta" href="/sala/${Number(room.id)}">Abrir minha sala</a>`;
