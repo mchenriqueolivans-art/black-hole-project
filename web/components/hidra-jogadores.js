@@ -12,14 +12,21 @@ const {html:h,fmtDayTime}=require("../../src/security");
 const kit=()=>require("./admin");
 const when=ms=>ms?fmtDayTime(new Date(Number(ms)).toISOString()):"—";
 
-/** Faixa vermelha em todas as telas do Hidra enquanto a análise estiver parada. */
+/** Faixa vermelha nas outras telas do Hidra enquanto a análise estiver parada (o botão fica no Ao vivo). */
 function pausedBanner(){
   const p=hidra.pausedInfo();
   if(!p)return "";
-  return `<p class="bh-hd-flash is-error bh-hd-paused" role="status"><b>Análise parada.</b> Os apps não conferem os PCs, não tiram prints nem fazem telagem até alguém clicar em “Retomar análise” (parada por ${h(p.display_name||p.username||"organização")} em ${h(when(p.updated_at))}).</p>`;
+  return `<p class="bh-hd-flash is-error bh-hd-paused" role="status"><b>Análise parada.</b> Os apps não conferem os PCs, não tiram prints nem fazem telagem até alguém clicar em “Retomar análise” na aba <a href="/admin/hidra">Ao vivo</a> (parada por ${h(p.display_name||p.username||"organização")} em ${h(when(p.updated_at))}).</p>`;
+}
+/** Situação + botão parar/retomar a análise de todos os PCs, no topo do Ao vivo (dono, 2026-12-02). */
+function analysisBar(session,back){
+  const p=hidra.pausedInfo();
+  const text=p?`<b>Análise parada.</b> Os apps não conferem os PCs, não tiram prints nem fazem telagem (parada por ${h(p.display_name||p.username||"organização")} em ${h(when(p.updated_at))}).`
+    :`<b>Análise rodando</b> em todos os PCs. Parar serve para manutenção ou teste; para o jogador continua aparecendo "Protegido".`;
+  return `<div class="bh-hd-analysis${p?" is-paused":""}" role="status"><p>${text}</p>${pauseForm(session,back)}</div>`;
 }
 
-/** Botão parar/retomar a análise (aba Ações). */
+/** Botão parar/retomar a análise (aba Ao vivo). */
 function pauseForm(session,back){
   const paused=hidra.isPaused();
   return `<form method="post" action="/admin/hidra/pausar" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="acao" value="${paused?"retomar":"parar"}">${c.button({label:paused?"Retomar análise":"Parar análise",variant:paused?"primary":"danger",type:"submit",size:"sm"})}</form>`;
@@ -155,4 +162,4 @@ function auditTab(session,{only=""}={}){
     {hint:"Últimos 300 registros. Acessos contam uma vez a cada 10 minutos por pessoa e jogador. Em destaque: ações que apagam dados, banem ou mudam regras.",flush:true});
 }
 
-module.exports={pausedBanner,pauseForm,wipeAllForm,playersTab,pcInfoPanel,wipePlayerButton,auditTab,auditLabel};
+module.exports={pausedBanner,analysisBar,pauseForm,wipeAllForm,playersTab,pcInfoPanel,wipePlayerButton,auditTab,auditLabel};

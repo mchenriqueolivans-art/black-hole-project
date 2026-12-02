@@ -118,7 +118,7 @@ function liveTab(session,tournamentId,back){
   const missing=board.missing.length?panel("Inscritos sem o Hidra AC",`<ul class="bh-hd-missing">${board.missing.map(m=>`<li><a href="/admin/hidra/jogador/${h(m.discord_id)}">${h(m.name)}</a></li>`).join("")}</ul>`,
     {hint:"Jogadores deste campeonato que nunca conectaram o app. Cobre antes de começar a partida."}):"";
   const connect=`<p class="bh-hd-connect">Para conectar um PC: o jogador abre o Hidra AC e digita o código gerado na página <a href="/hidra">/hidra</a> (cada um gera o seu, logado com a própria conta). ${c.button({label:"Gerar código para o meu PC",href:"/hidra",variant:"ghost",size:"sm"})}</p>`;
-  return `${picker}${connect}<div class="bh-adm-stats">${stat(board.devices.filter(d=>d.online).length,"conectados agora")}${stat(count("alerta"),"com alerta",count("alerta")?"warn":"")}
+  return `${require("./hidra-jogadores").analysisBar(session,back)}${picker}${connect}<div class="bh-adm-stats">${stat(board.devices.filter(d=>d.online).length,"conectados agora")}${stat(count("alerta"),"com alerta",count("alerta")?"warn":"")}
       ${stat(count("servicos"),"com serviço desligado",count("servicos")?"warn":"")}${stat(count("sem-sinal")+count("fechou"),"sem sinal ou fecharam o app",(count("sem-sinal")+count("fechou"))?"warn":"")}</div>
     ${panel("Ao vivo",table("PCs com o Hidra AC",'<th>Jogador</th><th>Situação</th><th>Jogo aberto</th><th>Serviços</th><th>Alertas</th><th>Último sinal</th>',rows,
       tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado ainda. Para conectar: abra o Hidra AC no PC e digite o código gerado em blackholecup.com.br/hidra (menu Conectar PC).",6),
@@ -247,9 +247,10 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType=""}
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
     jogadores:["Jogadores","Todo mundo que já usou o Hidra AC. Clique num jogador para ver o PC e o histórico."],
     auditoria:["Auditoria","Quem da staff fez o quê no Hidra AC e quem abriu os dados de cada jogador."],
-    acoes:["Ações","Todos os botões do Hidra AC num lugar só: teste de menu, parar a análise e apagar dados."],
+    acoes:["Ações","Botões do Hidra AC: teste de menu e apagar dados. Parar ou retomar a análise fica no Ao vivo."],
     assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
-  content=J.pausedBanner()+content;
+  // No Ao vivo a situação já aparece junto do botão (analysisBar); nas outras abas fica a faixa vermelha.
+  if(current!=="ao-vivo")content=J.pausedBanner()+content;
   return shell(session,"hidra-"+current,{title:TITLES[current][0],pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js"]:[]});
 }
@@ -270,10 +271,8 @@ function actionsTab(session,back){
   const online=hidra.liveBoard({}).devices.filter(d=>d.online);
   const rows=online.map(d=>`<tr><td><a href="/admin/hidra/jogador/${h(d.discord_id)}"><b>${h(d.name)}</b></a><small class="bh-hd-sub">${h(d.device_name||"PC")} · v${h(d.app_version||"?")}</small></td>
       <td>${h(gameName(d.game_id))}</td><td>${menuButton(session,d,back)}</td></tr>`).join("");
-  const paused=hidra.isPaused();
+  // Parar/Retomar a análise de todos os PCs fica no topo do Ao vivo (dono, 2026-12-02).
   return panel("Teste de menu (revelar cheat escondido)",table("PCs conectados agora",'<th>Jogador</th><th>Jogo aberto</th><th></th>',rows,"Nenhum PC conectado agora.",3),{hint:MENU_HINT,flush:true})
-    +panel("Análise",`<p>${paused?"<b>Parada.</b> Os apps não conferem os PCs, não tiram prints nem fazem telagem.":"<b>Rodando.</b> Os apps conferem os PCs, tiram prints com o jogo aberto e fazem telagem."}</p>${J.pauseForm(session,back)}`,
-      {hint:"Parar a análise serve para manutenção ou teste. Para o jogador continua aparecendo \"Protegido\"."})
     +panel("Apagar dados",J.wipeAllForm(session,back),{hint:"Apaga alertas, prints, telagens e arquivos vistos de todos os jogadores. Para apagar de um jogador só, use a aba Ações na página dele."});
 }
 
