@@ -2,7 +2,8 @@
 /*
  * Telas das assinaturas aprendidas do Hidra AC (dono, 2026-12-02): aba "Assinaturas" (cadastro manual,
  * lista, sugestões vindas de PCs banidos) e o painel "Arquivos vistos neste PC" da página do jogador,
- * com "Marcar como cheat" — a partir daí o mesmo arquivo é acusado em qualquer PC, mesmo renomeado.
+ * com "Marcar como cheat" — a partir daí o mesmo arquivo é acusado em qualquer PC, mesmo renomeado — e
+ * "Hacker confirmado": quem aparecer com ele DEPOIS é banido sozinho (ver autoBan em src/hidra-assinaturas.js).
  */
 const c=require("./index");
 const ass=require("../../src/hidra-assinaturas");
@@ -14,11 +15,21 @@ const size=n=>Number(n)>=1048576?(Number(n)/1048576).toFixed(1)+" MB":Math.max(1
 const short=sha=>String(sha).slice(0,12)+"…";
 const kit=()=>require("./admin");
 
-/** Botão "Marcar como cheat" para uma impressão digital (formulário pequeno com nome e gravidade grave). */
-function markForm(session,sha,name,back,label="Marcar como cheat"){
+/**
+ * Botão "Marcar como cheat" (só alerta) ou, com confirmed, "Hacker confirmado" (quem aparecer com o arquivo depois é
+ * banido sozinho). Formulário pequeno com nome e gravidade grave.
+ */
+function markForm(session,sha,name,back,label="Marcar como cheat",confirmed=false){
   return `<form method="post" action="/admin/hidra/assinatura" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
     <input type="hidden" name="tipo" value="hash"><input type="hidden" name="valor" value="${h(sha)}"><input type="hidden" name="nome" value="${h(String(name||"Arquivo marcado como cheat").slice(0,80))}">
-    <input type="hidden" name="gravidade" value="high">${c.button({label,variant:"danger",type:"submit",size:"sm"})}</form>`;
+    <input type="hidden" name="gravidade" value="high">${confirmed?'<input type="hidden" name="confirmado" value="1">':""}${c.button({label,variant:confirmed?"danger":"ghost",type:"submit",size:"sm"})}</form>`;
+}
+/** Os dois botões de um arquivo, conforme o que já foi marcado: só alerta → pode virar "Hacker confirmado". */
+function fileActions(session,sha,name,back,{signatureId=null,autoBan=0}={}){
+  if(autoBan)return '<span class="bh-hd-sev" data-sev="high">Hacker confirmado · bane sozinho</span>';
+  const confirm=markForm(session,sha,name,back,"Hacker confirmado (bane sozinho)",true);
+  if(signatureId)return '<span class="bh-hd-sev" data-sev="medium">Marcado como cheat · só alerta</span>'+confirm;
+  return markForm(session,sha,name,back)+confirm;
 }
 
 function signaturesTab(session,back){
@@ -33,14 +44,15 @@ function signaturesTab(session,back){
   const list=ass.signatures().map(s=>`<tr><td>${h(ass.KIND_LABEL[s.kind]||s.kind)}</td>
       <td><code class="bh-hd-hash">${h(s.kind==="hash"?s.value:s.value)}</code></td><td>${h(s.label)}</td><td>${h(SEV[s.severity]||s.severity)}</td>
       <td>${s.kind==="hash"?Number(s.accounts||0)+" conta(s)":"—"}</td><td>${h(when(s.created_at))}</td>
+      <td>${s.kind!=="hash"?"Não (só alerta)":s.auto_ban?'<b class="bh-hd-warn">Sim · Hacker confirmado</b>':"Não (só alerta) "+markForm(session,s.value,s.label,back,"Hacker confirmado",true)}</td>
       <td><form method="post" action="/admin/hidra/assinatura/remover" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="id" value="${Number(s.id)}">${c.button({label:"Remover",variant:"ghost",type:"submit",size:"sm"})}</form></td></tr>`).join("");
   const sug=ass.suggestions().map(f=>`<tr><td><b>${h(f.name||"(sem nome)")}</b><small class="bh-hd-sub">${h(f.path||"")}</small></td>
       <td><code class="bh-hd-hash" title="${h(f.sha256)}">${h(short(f.sha256))}</code></td><td>${h(size(f.size))}</td>
-      <td>${Number(f.banned)} banida(s) · ${Number(f.accounts)} conta(s)</td><td>${markForm(session,f.sha256,f.name,back)}</td></tr>`).join("");
+      <td>${Number(f.banned)} banida(s) · ${Number(f.accounts)} conta(s)</td><td>${fileActions(session,f.sha256,f.name,back)}</td></tr>`).join("");
   return panel("Nova assinatura",add,{hint:"Vale para todos os PCs no próximo sinal (até 10 s). Texto (string) é procurado dentro de executáveis sem assinatura digital ou em Downloads/Área de Trabalho/Temp; nunca em documentos nem dentro do jogo."})
     +panel("Sugestões",table("Sugestões",'<th>Arquivo</th><th>Impressão digital</th><th>Tamanho</th><th>Onde apareceu</th><th></th>',sug,"Nenhuma sugestão agora. Aparecem aqui arquivos sem assinatura digital vistos em PCs de contas banidas.",5),
-      {hint:"Arquivos raros (no máximo 3 contas), sem assinatura digital, que apareceram em PCs de contas banidas. Confira o nome e o caminho antes de marcar.",flush:true})
-    +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",7),{flush:true})
+      {hint:"Arquivos raros (no máximo 3 contas), sem assinatura digital, que apareceram em PCs de contas banidas. Confira o nome e o caminho antes de marcar. “Marcar como cheat” só alerta; “Hacker confirmado” bane sozinho quem aparecer com o arquivo depois.",flush:true})
+    +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th>Bane sozinho?</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",8),{hint:"Só bane sozinho o arquivo marcado como \"Hacker confirmado\": quem aparecer com ele depois é banido na hora e a staff recebe o aviso no Discord. Gravidade não bane: \"Marcar como cheat\", texto, nome e alertas graves só alertam. Quem já tinha o arquivo antes da confirmação só vira alerta. Nunca bane arquivo com assinatura digital, nem arquivo visto em mais de 5 contas, nem com a análise pausada. Errou? Remova a assinatura e desbana na página do jogador.",flush:true})
     +probeKeysPanel(session,back)
     +gameExesPanel(session,back);
 }
@@ -76,10 +88,10 @@ function filesPanel(session,discordId,back){
       <td>${f.signer?h(f.signer):'<span class="bh-hd-warn">Sem assinatura digital</span>'}</td>
       <td>${h({process:"aberto",driver:"driver",module:"dentro do jogo",downloads:"Downloads",desktop:"Área de Trabalho",temp:"Temp"}[f.source]||f.source)}</td>
       <td>${Number(f.accounts)} conta(s)</td><td>${h(when(f.last_seen))}</td>
-      <td>${f.signature_id?'<span class="bh-hd-sev" data-sev="high">Já marcado como cheat</span>':markForm(session,f.sha256,f.name,back)}</td></tr>`).join("");
+      <td>${fileActions(session,f.sha256,f.name,back,{signatureId:f.signature_id,autoBan:f.auto_ban})}</td></tr>`).join("");
   return panel("Arquivos vistos neste PC",table("Arquivos executáveis vistos",'<th>Arquivo</th><th>Assinatura digital</th><th>Onde</th><th>Visto em</th><th>Última vez</th><th></th>',rows,
     "Nenhum arquivo enviado ainda (o app manda as impressões digitais dos executáveis que encontra).",6),
-    {hint:"Executáveis que o Hidra AC encontrou neste PC (sem assinatura digital primeiro). \"Marcar como cheat\" faz o mesmo arquivo ser acusado em qualquer PC, mesmo com outro nome.",flush:true});
+    {hint:"Executáveis que o Hidra AC encontrou neste PC (sem assinatura digital primeiro). \"Marcar como cheat\" faz o mesmo arquivo ser acusado em qualquer PC, mesmo com outro nome (só alerta). \"Hacker confirmado\" além disso bane sozinho quem aparecer com ele depois.",flush:true});
 }
 
-module.exports={signaturesTab,filesPanel,markForm};
+module.exports={signaturesTab,filesPanel,markForm,fileActions};

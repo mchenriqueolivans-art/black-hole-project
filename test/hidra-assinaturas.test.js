@@ -41,18 +41,21 @@ test("marcar como cheat: vale para o PC que já tinha e para outro PC com o arqu
   const page=await (await fetch(base+"/admin/hidra/jogador/"+a.id+"?aba=pc",{headers:{Cookie:sOrg.cookie}})).text();
   assert.match(page,/Arquivos vistos neste PC/);
   assert.match(page,/Sem assinatura digital/);
-  assert.equal((await form("/admin/hidra/assinatura",{tipo:"hash",valor:CHEAT,nome:"Mod menu X",gravidade:"high",voltar:"/admin/hidra/jogador/"+a.id})).status,302);
+  assert.equal((await form("/admin/hidra/assinatura",{tipo:"hash",valor:CHEAT,nome:"Mod menu X",gravidade:"high",confirmado:"1",voltar:"/admin/hidra/jogador/"+a.id})).status,302);
   ass.invalidate();
   const pol=hidra.policy();
   assert.notEqual(pol.version,v1,"a versão da política muda e os apps baixam de novo");
   assert.ok(pol.signatures.hashes.some(x=>x.sha256===CHEAT&&x.label==="Mod menu X"));
   assert.ok(hidra.findings({status:"all",discordId:a.id}).some(f=>f.code==="HASH_MATCH"&&/menu\.exe/.test(f.detail)),"o PC que já tinha o arquivo vira alerta na hora");
-  // Outro PC, mesmo arquivo com outro nome: o servidor acusa sozinho.
+  assert.equal(hidra.activeBan({discordId:a.id}),null,"confirmar não bane quem já tinha: só alerta");
+  // Outro PC, mesmo arquivo com outro nome: o servidor acusa e bane sozinho (Hacker confirmado).
   const r=await (await api("/api/ac/arquivos",{files:[{sha256:CHEAT,name:"discord_helper.exe",path:"C:\\Temp\\discord_helper.exe",size:5000,source:"temp"}]},b.token)).json();
   assert.equal(r.known,1);
+  assert.equal(r.banned,true);
+  assert.match(hidra.activeBan({discordId:b.id}).reason,/cheat conhecido \(Mod menu X\)/);
   assert.ok(hidra.findings({status:"all",discordId:b.id}).some(f=>f.code==="HASH_MATCH"&&f.severity==="high"&&/discord_helper/.test(f.detail)));
   // O sinal entrega a versão nova da política.
-  const beat=await (await api("/api/ac/sinal",{seq:1,boot_id:"boot-sig-00001",app_version:"1.0.0"},b.token)).json();
+  const beat=await (await api("/api/ac/sinal",{seq:1,boot_id:"boot-sig-00001",app_version:"1.0.0"},a.token)).json();
   assert.equal(beat.policy_version,pol.version);
 });
 

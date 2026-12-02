@@ -147,7 +147,9 @@ function screensTab(session,tournamentId,back){
 /** Alerta que aponta para um arquivo já visto (com impressão digital): "Marcar arquivo como cheat". */
 function markFileButton(session,f,back){
   const sha=require("../../src/hidra-assinaturas").shaForPath(f.device_id,f.detail);
-  return sha?require("./hidra-assinaturas").markForm(session,sha,f.label||"Arquivo marcado como cheat",back,"Marcar arquivo como cheat (todos os PCs)"):"";
+  if(!sha)return "";
+  const sig=require("../../src/store").row("SELECT id,auto_ban FROM hidra_signatures WHERE kind='hash' AND value=? AND removed_at IS NULL",sha);
+  return require("./hidra-assinaturas").fileActions(session,sha,f.label||"Arquivo marcado como cheat",back,{signatureId:sig?.id,autoBan:sig?.auto_ban});
 }
 
 /** O que o app anotou sobre o print: tela preta, tecla do teste de menu, janelas que não aparecem na imagem. */

@@ -681,6 +681,14 @@ const MIGRATIONS=Object.freeze([
         marked_at INTEGER NOT NULL
       );
       ALTER TABLE user_accounts ADD COLUMN guilds_synced_at INTEGER;`)
+  },
+  {
+    version:31,
+    name:"hidra_hacker_confirmado",
+    // 2026-12-02 (dono): banimento automático só para arquivo que a staff marcou como "Hacker confirmado"
+    // ("tem muita coisa como grave sem precisar... só aqueles que forem marcados como hacker confirmado").
+    // A gravidade continua sendo só do alerta; auto_ban=1 é a decisão explícita de banir quem aparecer com ele.
+    up:db=>db.exec("ALTER TABLE hidra_signatures ADD COLUMN auto_ban INTEGER NOT NULL DEFAULT 0;")
   }
 ]);
 

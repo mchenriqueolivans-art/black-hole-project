@@ -233,7 +233,7 @@ async function handleAdmin(req,res,u,session){
       if(String(form.get("confirmar")||"").trim().toUpperCase()!=="LIMPAR")throw new hidra.HidraError(400,"confirm","Para limpar o histórico, digite LIMPAR no campo de confirmação.");
       hidra.wipeCollected(session.userId);
     }
-    else if(p==="/admin/hidra/assinatura")require("../hidra-assinaturas").addSignature(session.userId,{kind:String(form.get("tipo")||""),value:String(form.get("valor")||""),label:String(form.get("nome")||""),severity:String(form.get("gravidade")||"high")});
+    else if(p==="/admin/hidra/assinatura")require("../hidra-assinaturas").addSignature(session.userId,{kind:String(form.get("tipo")||""),value:String(form.get("valor")||""),label:String(form.get("nome")||""),severity:String(form.get("gravidade")||"high"),autoBan:form.get("confirmado")==="1"});
     else if(p==="/admin/hidra/teclas")require("../hidra-assinaturas").setProbeKeys(session.userId,String(form.get("teclas")||""));
     else if(p==="/admin/hidra/jogos")require("../hidra-assinaturas").setGameExes(session.userId,String(form.get("jogo")||""),String(form.get("exes")||""));
     else if(p==="/admin/hidra/assinatura/remover")require("../hidra-assinaturas").removeSignature(session.userId,Number(form.get("id")));

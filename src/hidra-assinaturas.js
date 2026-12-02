@@ -140,17 +140,26 @@ function validValue(kind,value){
   // Menos de 4 letras casa com meio mundo ("ce" pega "service.exe"): acusaria gente inocente.
   return v.length>=4&&v.length<=80?v.toLowerCase():null;
 }
-function addSignature(adminId,{kind,value,label,severity},{now=Date.now(),source="manual"}={}){
+function addSignature(adminId,{kind,value,label,severity,autoBan=false},{now=Date.now(),source="manual"}={}){
   if(!KINDS[kind])throw new hidra.HidraError(400,"invalid_kind","Tipo de assinatura inválido.");
   const v=validValue(kind,value);
   if(!v)throw new hidra.HidraError(400,"invalid_value",kind==="hash"?"A impressão digital precisa ter 64 letras/números (SHA-256).":kind==="string"?"O texto precisa ter de 4 a 80 caracteres.":"O valor precisa ter de 4 a 80 caracteres (menos que isso acusaria programas inocentes).");
   const name=clip(label,80)||(kind==="hash"?"Arquivo marcado como cheat":v);
   const sev=SEVERITIES.includes(severity)?severity:"high";
-  const existing=store.row("SELECT id FROM hidra_signatures WHERE kind=? AND value=? AND removed_at IS NULL",kind,v);
-  if(existing)return existing.id;
-  const id=Number(store.run("INSERT INTO hidra_signatures(kind,value,label,severity,source,created_by,created_at) VALUES(?,?,?,?,?,?,?)",
-    kind,v,name,sev,source,String(adminId),now).lastInsertRowid);
-  store.audit("hidra.signature.add",id,String(adminId),kind+": "+v.slice(0,80));
+  // "Hacker confirmado" (bane sozinho) só existe para arquivo exato: texto e nome pegam coisa demais.
+  const confirmed=Boolean(autoBan)&&kind==="hash";
+  const existing=store.row("SELECT id,auto_ban FROM hidra_signatures WHERE kind=? AND value=? AND removed_at IS NULL",kind,v);
+  if(existing){
+    if(confirmed&&!existing.auto_ban){
+      store.run("UPDATE hidra_signatures SET auto_ban=1,severity='high' WHERE id=?",existing.id);
+      store.audit("hidra.signature.confirm",existing.id,String(adminId),v.slice(0,80));
+      invalidate();
+    }
+    return existing.id;
+  }
+  const id=Number(store.run("INSERT INTO hidra_signatures(kind,value,label,severity,source,created_by,created_at,auto_ban) VALUES(?,?,?,?,?,?,?,?)",
+    kind,v,name,confirmed?"high":sev,source,String(adminId),now,confirmed?1:0).lastInsertRowid);
+  store.audit(confirmed?"hidra.signature.confirm":"hidra.signature.add",id,String(adminId),kind+": "+v.slice(0,80));
   invalidate();
   // Arquivo já visto em outros PCs vira alerta neles agora mesmo (não espera o arquivo aparecer de novo).
   if(kind==="hash")flagExistingSightings(v,name,sev,now);
@@ -194,8 +203,8 @@ function disguiseHit(f){
 function addFiles(device,body,{now=Date.now()}={}){
   const list=Array.isArray(body?.files)?body.files:null;
   if(!list||list.length>500)throw new hidra.HidraError(400,"invalid_request","Envie de 1 a 500 arquivos.");
-  const known=new Map(store.all("SELECT value,label,severity FROM hidra_signatures WHERE kind='hash' AND removed_at IS NULL").map(r=>[r.value,r]));
-  const hits=[];let accepted=0;
+  const known=new Map(store.all("SELECT value,label,severity,auto_ban FROM hidra_signatures WHERE kind='hash' AND removed_at IS NULL").map(r=>[r.value,r]));
+  const hits=[],known_hits=[];let accepted=0;
   // Teto de arquivos diferentes por PC (um PC de verdade tem alguns milhares de executáveis): passou disso,
   // só atualiza os já conhecidos e confere as assinaturas — não guarda mais nada novo.
   let room=MAX_FILES_PER_DEVICE-store.row("SELECT COUNT(*) n FROM hidra_file_sightings WHERE device_id=?",device.id).n;
@@ -205,7 +214,8 @@ function addFiles(device,body,{now=Date.now()}={}){
       if(!HEX64.test(sha))continue;
       if(room<=0&&!store.row("SELECT 1 x FROM hidra_file_sightings WHERE sha256=? AND device_id=?",sha,device.id)){
         const sig=known.get(sha);
-        if(sig)hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:clip(f.path,400)||clip(f.name,160)});
+        if(sig){hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:clip(f.path,400)||clip(f.name,160)});
+          known_hits.push({sha,sig,signer:clip(f.signer,120),detail:clip(f.path,400)||clip(f.name,160)});}
         continue;
       }
       room--;
@@ -220,20 +230,63 @@ function addFiles(device,body,{now=Date.now()}={}){
         sha,device.id,device.discord_id,name,path,source,now,now);
       accepted++;
       const sig=known.get(sha);
-      if(sig)hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:path||name});
+      if(sig){hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:path||name});
+        known_hits.push({sha,sig,signer,detail:path||name});}
       const disg=disguiseHit({name,path});
       if(disg)hits.push(disg);
     }
   });
   if(hits.length)hidra.addFindings(device,{findings:hits.slice(0,50)},{now});
   else if(accepted)try{require("./hidra-regras").evaluateDevice(device,{now});}catch(error){console.error("[HIDRA] regras:",error.message);}
-  return {accepted,known:hits.length};
+  const banned=autoBan(device,known_hits,now);
+  return banned?{accepted,known:hits.length,banned:true}:{accepted,known:hits.length};
 }
+/*
+ * Banimento automático (dono, 2026-12-02: "banir sozinho quando vir um cheater já salvo que já conhecemos... um arquivo
+ * específico"; depois: "só aqueles que forem marcados como hacker confirmado"). Só quando o MESMO arquivo (impressão
+ * digital SHA-256 exata) que a staff marcou como "Hacker confirmado" (auto_ban=1) aparece de novo num PC. A gravidade
+ * não conta: alerta grave e "Marcar como cheat" continuam só alertando. Travas contra inocente:
+ *  - só assinatura de arquivo (hash) com auto_ban, nunca texto/nome/regra/print;
+ *  - nunca arquivo com assinatura digital (programa de empresa) nem nas pastas do Hidra/Otimizador;
+ *  - nunca arquivo visto em muitas contas (mais de AUTO_BAN_MAX_ACCOUNTS): marcação errada de algo comum;
+ *  - marcar um arquivo NÃO bane quem já tinha ele antes (flagExistingSightings só alerta): só bane quando reaparece.
+ * Tudo fica registrado e a staff desbane no painel se precisar.
+ */
+const AUTO_BAN_MAX_ACCOUNTS=5;
+const AUTO_BAN_BY="hidra-auto";
+function autoBan(device,list,now){
+  if(!list.length||!device?.discord_id)return false;
+  if(hidra.isPaused())return false; // análise pausada pela staff: ninguém é banido, só fica o alerta
+  if(hidra.activeBan({discordId:device.discord_id}))return false;
+  const hit=list.find(h=>{
+    if(!h.sig.auto_ban)return false;
+    if(h.signer||store.row("SELECT signer FROM hidra_files WHERE sha256=?",h.sha)?.signer)return false;
+    if(hidra.trustedPath(h.detail))return false;
+    const n=store.row("SELECT COUNT(DISTINCT discord_id) n FROM hidra_file_sightings WHERE sha256=?",h.sha).n;
+    return n<=AUTO_BAN_MAX_ACCOUNTS;
+  });
+  if(!hit)return false;
+  try{
+    hidra.ban(AUTO_BAN_BY,device.discord_id,"Banido sozinho: cheat conhecido ("+hit.sig.label+")",{now});
+  }catch(error){console.error("[HIDRA] banimento automático:",error.message);return false;}
+  store.audit("hidra.autoban",null,AUTO_BAN_BY,String(device.discord_id)+": "+hit.sha.slice(0,16)+" "+String(hit.detail||"").slice(0,120));
+  const base=String(require("./config").config.publicBaseUrl||"").replace(/\/+$/,"");
+  const alert={title:"Hidra AC · BANIDO SOZINHO: "+hidra.accountName(device.discord_id),
+    url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",
+    fields:[["Motivo","Arquivo já marcado como cheat: "+hit.sig.label],["Arquivo",hit.detail||"—"],["PC",device.device_name||"PC"],
+      ["Errou?","Desbanir na página do jogador no painel do Hidra."]],
+    footer:"Hidra AC · banimento automático só por arquivo de cheat já conhecido"};
+  Promise.resolve().then(()=>(autoBanNotifier||require("./discord").sendHidraAlert)(alert)).catch(()=>{});
+  return true;
+}
+let autoBanNotifier=null;
+function setAutoBanNotifier(fn){autoBanNotifier=fn;}
 /** Arquivos executáveis vistos nos PCs de uma conta (página do jogador). Sem assinatura digital primeiro. */
 function filesFor(discordId,limit=150){
   return store.all(`SELECT s.sha256,s.name,s.path,s.source,s.first_seen,s.last_seen,f.signer,f.size,
       (SELECT COUNT(DISTINCT discord_id) FROM hidra_file_sightings x WHERE x.sha256=s.sha256) accounts,
-      (SELECT id FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) signature_id
+      (SELECT id FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) signature_id,
+      (SELECT auto_ban FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) auto_ban
     FROM hidra_file_sightings s JOIN hidra_files f ON f.sha256=s.sha256
     WHERE s.discord_id=? ORDER BY (f.signer='') DESC,s.last_seen DESC LIMIT ?`,String(discordId),limit);
 }
@@ -252,4 +305,4 @@ function shaForPath(deviceId,path){
   return store.row("SELECT sha256 FROM hidra_file_sightings WHERE device_id=? AND path=? ORDER BY last_seen DESC LIMIT 1",Number(deviceId),String(path||""))?.sha256||null;
 }
 
-module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addSignature,removeSignature,signatures,addFiles,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL};
+module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addSignature,removeSignature,signatures,addFiles,autoBan,setAutoBanNotifier,AUTO_BAN_MAX_ACCOUNTS,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL};
