@@ -30,9 +30,37 @@ const SECTIONS={
   recycle:{max:500,fields:["name","original","deleted_at","size"]},
   downloads:{max:500,fields:["name","path","t","size"]},
   recent:{max:500,fields:["name","target","t"]},
-  game_logs:{max:200,fields:["game","name","path","t","size"]}
+  game_logs:{max:200,fields:["game","name","path","t","size"]},
+  // Protocolo v1.4: fontes novas (usadas pelo motor de regras, src/hidra-regras.js).
+  processos:{max:600,fields:["processo","pid","caminho","sha256","assinatura","assinante","elevado","pai","inicio"]},
+  janelas:{max:800,fields:["processo","pid","titulo","classe","visivel","topmost","transparente","captura"]},
+  acessos:{max:300,fields:["processo","pid","caminho","alvo","acesso","assinatura"]},
+  drivers:{max:600,fields:["nome","caminho","assinatura","assinante","sha256"]},
+  servicos:{max:800,fields:["nome","exibicao","estado","inicio","caminho","assinatura"]},
+  tarefas:{max:500,fields:["nome","acao","gatilho","autor","escondida"]},
+  autoruns:{max:300,fields:["local","nome","comando"]},
+  ifeo:{max:100,fields:["programa","debugger"]},
+  wmi:{max:50,fields:["filtro","consumidor","comando"]},
+  defender:{max:300,fields:["tipo","valor","quando"]},
+  eventos:{max:500,fields:["log","id","quando","mensagem"]},
+  hosts:{max:300,fields:["ip","host"]},
+  programas:{max:800,fields:["nome","versao","editora","instalado_em"]},
+  certificados:{max:200,fields:["loja","assunto","emissor","sha1"]},
+  amcache:{max:2000,fields:["caminho","sha1","quando","editora"]},
+  userassist:{max:500,fields:["programa","vezes","ultima"]},
+  crashes:{max:200,fields:["programa","quando","modulo"]},
+  conexoes:{max:500,fields:["processo","remoto","porta","estado"]},
+  rede:{max:50,fields:["adaptador","descricao","vpn"]},
+  usb:{max:300,fields:["id","nome"]},
+  pci:{max:300,fields:["id","nome"]},
+  injecao:{max:300,fields:["caminho","sha256","motivo","apis","assinatura"]}
 };
-const LABEL={usn:"Diário do disco (USN)",prefetch:"Prefetch",bam:"BAM",pca:"PCA",recycle:"Lixeira",downloads:"Downloads",recent:"Recentes",game_logs:"Logs de jogo"};
+const NUM_FIELDS=new Set(["size","runs","pid","vezes","porta","id"]);
+const LABEL={usn:"Diário do disco (USN)",prefetch:"Prefetch",bam:"BAM",pca:"PCA",recycle:"Lixeira",downloads:"Downloads",recent:"Recentes",game_logs:"Logs de jogo",
+  processos:"Processos",janelas:"Janelas",acessos:"Acessos ao jogo",drivers:"Drivers",servicos:"Serviços",tarefas:"Tarefas agendadas",
+  autoruns:"Inicialização (autoruns)",ifeo:"IFEO",wmi:"WMI",defender:"Defender",eventos:"Eventos do Windows",hosts:"Arquivo hosts",
+  programas:"Programas instalados",certificados:"Certificados",amcache:"Amcache",userassist:"UserAssist",crashes:"Travamentos",
+  conexoes:"Conexões",rede:"Rede e VPN",usb:"USB",pci:"PCI",injecao:"Injeção (IMP)"};
 const EXEC_EXT=/\.(exe|dll|sys|scr|bat|cmd|ps1|vbs|ahk|lua|py|jar|msi)$/i;
 const CLEANERS=/^(fsutil|wevtutil|ccleaner|bleachbit|privazer|wise ?care|eraser)/i;
 
@@ -55,7 +83,8 @@ function sanitize(raw){
       for(const f of spec.fields){
         const v=item?.[f];
         if(v==null)continue;
-        row[f]=(f==="size"||f==="runs")?(Number.isFinite(Number(v))?Number(v):undefined):clip(v,f==="path"||f==="original"||f==="target"?400:160);
+        if(typeof v==="boolean"){row[f]=v;continue;}
+        row[f]=NUM_FIELDS.has(f)?(Number.isFinite(Number(v))?Number(v):undefined):clip(v,["path","original","target","caminho","comando","acao","mensagem"].includes(f)?400:160);
       }
       return row;
     });
@@ -135,6 +164,8 @@ function saveReport(device,buffer,{now=Date.now()}={}){
     return {code:"REPORT_FLAG",severity:f.severity,label:LABEL[f.section]+" · "+f.why,detail:clip(row.path||row.original||row.target||row.name||f.label,300)};
   });
   if(strong.length)hidra.addFindings(device,{findings:strong},{now});
+  // Regras da staff rodam com este relatório (fontes usn, processos, janelas, acessos...).
+  try{require("./hidra-regras").evaluateDevice(device,{now,report:{...report,flags}});}catch(error){console.error("[HIDRA] regras:",error.message);}
   return {id,flags:flags.length};
 }
 

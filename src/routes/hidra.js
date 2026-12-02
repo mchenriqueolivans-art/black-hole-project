@@ -19,7 +19,7 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("..
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
 const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -172,7 +172,7 @@ async function handleAdmin(req,res,u,session){
   if(req.method==="GET"){
     if(p==="/admin/hidra"){
       const tid=Number(u.searchParams.get("torneio"))||null;
-      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||""}));return true;
+      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||"",rules:{saved:u.searchParams.get("salvo")==="1"}}));return true;
     }
     const player=/^\/admin\/hidra\/jogador\/(\d{16,22})$/.exec(p);
     if(player){send(res,200,view.adminPlayer(session,player[1]));return true;}
@@ -188,6 +188,24 @@ async function handleAdmin(req,res,u,session){
     return false;
   }
   if(req.method!=="POST")return false;
+  // Editor de regras: salvar (só sem erros) ou testar num jogador sem gravar nada.
+  if(p==="/admin/hidra/regras"){
+    const form=new URLSearchParams(await readBody(req,120000));
+    if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}
+    const regras=require("../hidra-regras");
+    const text=String(form.get("texto")||"");
+    if(form.get("acao")==="salvar"){
+      const r=regras.save(session.userId,text);
+      if(r.ok){redirect(res,"/admin/hidra?aba=regras&salvo=1");return true;}
+      send(res,200,view.adminPage(session,{tab:"regras",rules:{text,errors:r.errors}}));return true;
+    }
+    const parsed=regras.parse(text);
+    if(parsed.errors.length){send(res,200,view.adminPage(session,{tab:"regras",rules:{text,errors:parsed.errors}}));return true;}
+    const who=String(form.get("jogador")||"");
+    const device=require("../store").row("SELECT * FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY last_seen DESC NULLS LAST LIMIT 1",who);
+    const test=device?{fired:regras.run(device,parsed,{dryRun:true})}:{error:"Esse jogador não tem PC conectado.",fired:[]};
+    send(res,200,view.adminPage(session,{tab:"regras",rules:{text,test}}));return true;
+  }
   if(!ADMIN_ACTIONS.has(p)){errorPage(res,404,"Ação não encontrada.");return true;}
   const form=new URLSearchParams(await readBody(req,8000));
   if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}
@@ -195,6 +213,7 @@ async function handleAdmin(req,res,u,session){
   const safeBack=/^\/admin\/hidra(?:\/jogador\/\d{16,22})?(?:\?[\w=&%-]{0,120})?$/.test(back)?back:"/admin/hidra";
   try{
     if(p==="/admin/hidra/achado")hidra.decideFinding(session.userId,Number(form.get("id")),String(form.get("acao")||""),{note:form.get("nota")||""});
+    else if(p==="/admin/hidra/regras/restaurar")require("../hidra-regras").restore(session.userId,Number(form.get("id")));
     else if(p==="/admin/hidra/pausar")hidra.setPaused(session.userId,String(form.get("acao")||"")==="parar");
     else if(p==="/admin/hidra/limpar"){
       // Irreversível: só com a palavra digitada.

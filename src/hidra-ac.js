@@ -47,7 +47,9 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // Destaque do relatório de telagem (gerado no servidor por src/hidra-telagem.js).
   "REPORT_FLAG",
   // Assinaturas aprendidas (protocolo v1.3): impressão digital e texto dentro de executável.
-  "HASH_MATCH","STRING_MATCH"]);
+  "HASH_MATCH","STRING_MATCH",
+  // Protocolo v1.4: comportamento (IMP/MSQ/ELV), janelas escondidas/overlay, acesso ao jogo; e regras da staff.
+  "INJECTOR_IMPORTS","MASQUERADE","ELEVATED_PROCESS","WINDOW_HIDDEN_FROM_CAPTURE","OVERLAY_WINDOW","GAME_HANDLE_ACCESS","RULE_MATCH"]);
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
 /** Erro com status HTTP e código estável para o app (o texto vai para a tela do jogador). */
@@ -413,15 +415,31 @@ function addFindings(device,body,{now=Date.now()}={}){
       const existing=store.row("SELECT id FROM hidra_findings WHERE device_id=? AND dedupe_key=? AND last_seen>? ORDER BY id DESC LIMIT 1",device.id,key,now-DEDUPE_MS);
       if(existing)store.run("UPDATE hidra_findings SET last_seen=?,hits=hits+1 WHERE id=?",now,existing.id);
       else{
-        store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen)
-          VALUES(?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now);
+        store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen,data_json)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now,JSON.stringify(cleanData(f?.data)));
         if(severity==="high")graves.push({code,label,detail});
       }
       accepted++;
     }
   });
   notifyStaff(device,graves,now);
+  // Regras da staff (src/hidra-regras.js) rodam de novo com os achados novos — menos quando quem
+  // chamou foi o próprio motor de regras (evita laço).
+  if(accepted&&!list.every(f=>f?.code==="RULE_MATCH"))
+    try{require("./hidra-regras").evaluateDevice(device,{now});}catch(error){console.error("[HIDRA] regras:",error.message);}
   return {accepted};
+}
+/** Campos estruturados de um achado (protocolo v1.4): objeto plano, até 20 chaves, texto até 300. */
+function cleanData(raw){
+  const out={};
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return out;
+  for(const [k,v] of Object.entries(raw).slice(0,20)){
+    const key=String(k).toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,30);
+    if(!key)continue;
+    if(typeof v==="boolean"||(typeof v==="number"&&Number.isFinite(v)))out[key]=v;
+    else if(typeof v==="string")out[key]=clip(v,300);
+  }
+  return out;
 }
 
 // ---- prints -----------------------------------------------------------------------------------

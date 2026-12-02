@@ -25,6 +25,7 @@ const size=n=>Number.isFinite(Number(n))?(Number(n)>=1048576?(Number(n)/1048576)
 function cell(key,col,row){
   const v=row[col];
   if(v==null||v==="")return "—";
+  if(typeof v==="boolean")return v?"sim":"não";
   if(["t","last_run","deleted_at"].includes(col))return h(when(v));
   if(col==="size")return h(size(v));
   if(key==="usn"&&col==="reason")return h(String(v).split("|").map(x=>USN_REASON[x]||x).join(", "));
@@ -40,7 +41,9 @@ function reportPage(session,id){
   const name=store.row("SELECT display_name,username FROM user_accounts WHERE discord_id=?",row.discord_id);
   const player=name?.display_name||name?.username||"Jogador";
   const flags=Array.isArray(data.flags)?data.flags:[];
-  const sections=Object.keys(COLS).filter(k=>Array.isArray(data.sections?.[k]));
+  // Seções conhecidas na ordem fixa; as novas (protocolo v1.4: processos, janelas, acessos...) depois.
+  const sections=[...Object.keys(COLS),...Object.keys(data.sections||{}).filter(k=>!COLS[k])].filter(k=>Array.isArray(data.sections?.[k]));
+  const colsOf=k=>COLS[k]||(telagem.SECTIONS[k]?.fields||Object.keys(data.sections[k][0]||{})).map(c=>[c,c.charAt(0).toUpperCase()+c.slice(1).replace(/_/g," ")]);
   const nav=sections.map(k=>{const n=flags.filter(f=>f.section===k).length;
     return `<a href="#tl-${k}">${h(telagem.LABEL[k])} <span>${data.sections[k].length}</span>${n?`<b class="bh-hd-tl-flagcount">${n} suspeito(s)</b>`:""}</a>`;}).join("");
   const blocks=sections.map(k=>{
@@ -49,11 +52,11 @@ function reportPage(session,id){
     // Linhas suspeitas primeiro; o resto na ordem do relatório.
     const order=[...flagged.keys(),...rows.map((_,i)=>i).filter(i=>!flagged.has(i))];
     const body=order.map(i=>{const r=rows[i]||{},f=flagged.get(i);
-      return `<tr${f?` data-sev="${h(f.severity)}"`:""}>${f?`<td><span class="bh-hd-sev" data-sev="${h(f.severity)}">${h(f.why)}</span></td>`:"<td></td>"}${COLS[k].map(([col])=>`<td>${cell(k,col,r)}</td>`).join("")}</tr>`;}).join("");
+      return `<tr${f?` data-sev="${h(f.severity)}"`:""}>${f?`<td><span class="bh-hd-sev" data-sev="${h(f.severity)}">${h(f.why)}</span></td>`:"<td></td>"}${colsOf(k).map(([col])=>`<td>${cell(k,col,r)}</td>`).join("")}</tr>`;}).join("");
     const trunc=data.truncated?.[k]?'<p class="bh-hd-sub">Lista cortada no limite do relatório (os itens mais recentes vêm primeiro).</p>':"";
     return `<section class="bh-adm-panel bh-hd-tl" id="tl-${k}"><div class="bh-adm-panel-head"><div><h2>${h(telagem.LABEL[k])}</h2><p>${rows.length} item(ns)${flagged.size?` · ${flagged.size} suspeito(s) no topo`:""}</p></div></div>${trunc}
-      <div class="bh-table-scroll" tabindex="0" role="region" aria-label="${h(telagem.LABEL[k])}"><table class="bh-table" data-hidra-tl><thead><tr><th>Destaque</th>${COLS[k].map(([,l])=>`<th>${h(l)}</th>`).join("")}</tr></thead>
-      <tbody>${body||`<tr><td colspan="${COLS[k].length+1}" class="bh-adm-empty-row">Nada nesta seção.</td></tr>`}</tbody></table></div></section>`;
+      <div class="bh-table-scroll" tabindex="0" role="region" aria-label="${h(telagem.LABEL[k])}"><table class="bh-table" data-hidra-tl><thead><tr><th>Destaque</th>${colsOf(k).map(([,l])=>`<th>${h(l)}</th>`).join("")}</tr></thead>
+      <tbody>${body||`<tr><td colspan="${colsOf(k).length+1}" class="bh-adm-empty-row">Nada nesta seção.</td></tr>`}</tbody></table></div></section>`;
   }).join("");
   const top=`<div class="bh-hd-tl-top"><input class="bh-input" type="search" placeholder="Filtrar por nome, caminho ou data (ex.: .exe, cheat, Downloads)" data-hidra-tl-filter aria-label="Filtrar o relatório">
       <nav class="bh-hd-tl-nav" aria-label="Seções do relatório">${nav}</nav></div>

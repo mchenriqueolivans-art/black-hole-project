@@ -1,0 +1,133 @@
+"use strict";
+// Hidra AC — motor de regras (listas, qualquer/nenhum, tempo, exige, contagem) e a aba Regras (2026-12-02).
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto"),zlib=require("node:zlib");
+const {once}=require("node:events");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bhc-rg-")),"r.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";
+process.env.DISCORD_CLIENT_ID="1111111111111111111";
+process.env.DISCORD_CLIENT_SECRET="discord-fake-secret-for-testing";
+process.env.DISCORD_GUILD_ID="3333333333333333333";
+process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
+process.env.PUBLIC_BASE_URL="https://blackholecup-bot.squareweb.app";
+const community=require("../src/community");
+const hidra=require("../src/hidra-ac");
+const regras=require("../src/hidra-regras");
+const telagem=require("../src/hidra-telagem");
+const {createHttp}=require("../src/http");
+
+let server,base,sOrg;
+const org="5555555555555555601";
+let n=0;
+function signIn(id,name,admin){community.syncDiscordProfile({id,username:name,global_name:name,avatar:null});const s=community.newSession(id,admin);return {cookie:"winnerscup_session="+s.token,csrf:s.csrf};}
+const hex=s=>crypto.createHash("sha256").update("hidra:"+s).digest("hex");
+function pc(){const id="2222222222222226"+String(100+(++n));signIn(id,"Jogador R"+n,false);const {code}=hidra.createPairCode(id);
+  const {token}=hidra.pair({code,hwid:{machine:hex("rg"+n)},device_name:"PC-R"+n,app_version:"1.0.0"});return {id,device:()=>hidra.authDevice("Bearer "+token)};}
+const form=(url,fields)=>fetch(base+url,{method:"POST",redirect:"manual",headers:{Cookie:sOrg.cookie,"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({...fields,csrf:sOrg.csrf})});
+const NOW=Date.parse("2026-12-02T21:00:00Z");
+
+const EXEMPLO=`# sinais fracos sozinhos, forte quando juntos
+regra "Overlay escondido" {
+    id = overlay
+    nivel = info
+    fonte = janelas
+    captura = escondida
+}
+
+regra "External Cheat [[{processo}]]" {
+    nivel = severe
+    fonte = acessos
+    exige = overlay
+    acesso contem "VM_WRITE"
+    assinatura != valida
+}
+lista "familia_x" {
+    nomes = "inject.exe", "menu.exe"
+}
+regra "Família X recente [[{nome}]]" {
+    nivel = alto
+    fonte = executados
+    qualquer { nome em familia_x ; caminho contem "\\menu\\" }
+    nenhum { caminho comeca "C:\\Program Files\\" }
+    quando < 24h
+}
+regra "Muitos executáveis apagados" {
+    nivel = medio
+    fonte = usn
+    acao contem "FILE_DELETE"
+    nome termina ".exe"
+    contagem >= 3
+}`;
+
+test.before(async()=>{server=createHttp();if(!server.listening)await once(server,"listening");base="http://127.0.0.1:"+server.address().port;sOrg=signIn(org,"Org",true);});
+test.after(()=>server.close());
+
+test("linguagem: o exemplo do dono é lido sem erro; erros vêm com a linha",()=>{
+  const p=regras.parse(EXEMPLO);
+  assert.deepEqual(p.errors,[]);
+  assert.equal(p.rules.length,4);
+  assert.equal(p.rules[1].level,"high","severe = grave");
+  const bad=regras.parse('regra "a" {\n fonte = janelas\n nome em lista_que_nao_existe\n exige = fantasma\n}\nregra "b" {\n nivel = talvez\n}');
+  const msgs=bad.errors.map(e=>e.line+":"+e.msg).join(" | ");
+  assert.match(msgs,/lista_que_nao_existe/);
+  assert.match(msgs,/fantasma/);
+  assert.match(msgs,/7:Nível inválido/);
+});
+
+test("overlay escondido sozinho é só info; com escrita na memória do jogo sem assinatura vira grave",()=>{
+  const p=pc();
+  const parsed=regras.parse(EXEMPLO);
+  const report={sections:{janelas:[{processo:"x.exe",titulo:"",classe:"Overlay",captura:"escondida"}],
+    acessos:[{processo:"x.exe",caminho:"C:\\Users\\a\\x.exe",acesso:"VM_READ|VM_WRITE|VM_OPERATION",assinatura:"nenhuma",alvo:"jogo"},
+      {processo:"Discord.exe",caminho:"C:\\Users\\a\\Discord.exe",acesso:"VM_WRITE",assinatura:"valida",alvo:"jogo"}]}};
+  const only=regras.run(p.device(),parsed,{now:NOW,report:{sections:{janelas:report.sections.janelas}},dryRun:true});
+  assert.deepEqual(only.map(f=>f.rule),["overlay"]);
+  const both=regras.run(p.device(),parsed,{now:NOW,report,dryRun:true});
+  const ext=both.find(f=>f.level==="high");
+  assert.equal(ext.name,"External Cheat x.exe","nome com o campo do registro");
+  assert.equal(ext.count,1,"o Discord assinado não conta");
+  // Sem dryRun: vira alerta grave (RULE_MATCH) e o disparo fica guardado para "exige".
+  regras.run(p.device(),parsed,{now:NOW,report});
+  const f=hidra.findings({status:"all",discordId:p.id}).find(x=>x.code==="RULE_MATCH"&&x.severity==="high");
+  assert.ok(f&&/External Cheat x\.exe/.test(f.label)&&/x\.exe/.test(f.detail));
+  // Depois, só o acesso (sem overlay no relatório novo) ainda casa: o overlay disparou há menos de 30 min.
+  assert.ok(regras.run(p.device(),parsed,{now:NOW+10*60000,report:{sections:{acessos:report.sections.acessos}},dryRun:false}).some(x=>x.level==="high"));
+  assert.ok(!regras.run(p.device(),parsed,{now:NOW+60*60000,report:{sections:{acessos:report.sections.acessos}},dryRun:true}).some(x=>x.level==="high"),"fora da janela, não");
+});
+
+test("listas, qualquer/nenhum, tempo e contagem",()=>{
+  const p=pc();
+  const parsed=regras.parse(EXEMPLO);
+  const report={sections:{
+    prefetch:[{exe:"INJECT.EXE",name:"INJECT.EXE-1.pf",last_run:"2026-12-02T20:00:00Z"},{exe:"MENU.EXE",name:"MENU.EXE-2.pf",last_run:"2026-11-20T20:00:00Z"}],
+    bam:[{path:"C:\\Program Files\\menu\\tool.exe",last_run:"2026-12-02T20:30:00Z"}],
+    usn:[1,2,3].map(i=>({t:"2026-12-02T20:0"+i+":00Z",name:"a"+i+".exe",reason:"FILE_DELETE"}))}};
+  const fired=regras.run(p.device(),parsed,{now:NOW,report,dryRun:true});
+  const fam=fired.find(f=>/Família X/.test(f.name));
+  assert.equal(fam.count,1,"só o inject.exe: o menu.exe é antigo (> 24h) e o do Program Files é excluído");
+  assert.equal(fam.name,"Família X recente INJECT.EXE");
+  assert.ok(fired.some(f=>f.name==="Muitos executáveis apagados"&&f.count===3));
+  report.sections.usn.pop();
+  assert.ok(!regras.run(p.device(),parsed,{now:NOW,report,dryRun:true}).some(f=>f.name==="Muitos executáveis apagados"),"2 não bastam");
+});
+
+test("telagem que chega passa pelas regras ativas; aba Regras salva, recusa com erro e testa sem gravar",async()=>{
+  const p=pc();
+  assert.equal((await form("/admin/hidra/regras",{acao:"salvar",texto:'regra "x" {\n fonte = nada\n}'})).status,200,"com erro fica na página");
+  assert.match(await (await form("/admin/hidra/regras",{acao:"salvar",texto:'regra "x" {\n fonte = nada\n}'})).text(),/Linha 2/);
+  const saved=await form("/admin/hidra/regras",{acao:"salvar",texto:EXEMPLO});
+  assert.equal(saved.status,302);
+  assert.equal(regras.activeSet().parsed.rules.length,4);
+  telagem.saveReport(p.device(),zlib.gzipSync(JSON.stringify({reason:"pedido",sections:{
+    janelas:[{processo:"cheat.exe",captura:"escondida"}],acessos:[{processo:"cheat.exe",acesso:"VM_WRITE",assinatura:"nenhuma"}]}})));
+  assert.ok(hidra.findings({status:"all",discordId:p.id}).some(f=>f.code==="RULE_MATCH"&&/External Cheat cheat\.exe/.test(f.label)));
+  const before=hidra.findings({status:"all"}).length;
+  const tested=await (await form("/admin/hidra/regras",{acao:"testar",texto:EXEMPLO,jogador:p.id})).text();
+  assert.match(tested,/Resultado do teste/);
+  assert.match(tested,/External Cheat cheat\.exe/);
+  assert.equal(hidra.findings({status:"all"}).length,before,"teste não grava alerta");
+  const tab=await (await fetch(base+"/admin/hidra?aba=regras",{headers:{Cookie:sOrg.cookie}})).text();
+  assert.match(tab,/Versões anteriores/);
+  assert.match(tab,/Fontes e campos/);
+});

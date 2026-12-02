@@ -604,6 +604,31 @@ const MIGRATIONS=Object.freeze([
         updated_at INTEGER NOT NULL
       );
       ALTER TABLE hidra_devices ADD COLUMN pc_json TEXT NOT NULL DEFAULT '{}';`)
+  },
+  {
+    version:26,
+    name:"hidra_regras",
+    // 2026-12-02 (dono): motor de regras do Hidra AC (estilo SCXN: listas, qualquer/nenhum, tempo,
+    // correlação "exige", contagem). hidra_rule_sets guarda cada versão do texto das regras (uma ativa);
+    // hidra_rule_hits guarda os disparos por PC (para "exige" e histórico). data_json nos achados =
+    // campos estruturados que o app manda (processo, caminho, assinatura, acesso...).
+    up:db=>db.exec(`CREATE TABLE hidra_rule_sets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        text TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 0,
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE TABLE hidra_rule_hits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        device_id INTEGER NOT NULL REFERENCES hidra_devices(id) ON DELETE CASCADE,
+        rule_key TEXT NOT NULL,
+        rule_name TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        fired_at INTEGER NOT NULL
+      );
+      CREATE INDEX hidra_rule_hits_device ON hidra_rule_hits(device_id,rule_key,fired_at);
+      ALTER TABLE hidra_findings ADD COLUMN data_json TEXT NOT NULL DEFAULT '{}';`)
   }
 ]);
 

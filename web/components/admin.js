@@ -61,6 +61,7 @@ const NAV_HIDRA=[
   ["hidra-telas","Telas","/admin/hidra?aba=telas",'<rect x="3.5" y="5" width="7.5" height="6" rx="1"/><rect x="13" y="5" width="7.5" height="6" rx="1"/><rect x="3.5" y="13" width="7.5" height="6" rx="1"/><rect x="13" y="13" width="7.5" height="6" rx="1"/>'],
   ["hidra-alertas","Alertas","/admin/hidra?aba=alertas",'<path d="M12 4 21 19H3z"/><path d="M12 10v4M12 16.5v.5"/>'],
   ["hidra-banidos","Banidos","/admin/hidra?aba=banidos",'<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>'],
+  ["hidra-regras","Regras","/admin/hidra?aba=regras",'<path d="M8 6 3 12l5 6M16 6l5 6-5 6M13.5 4l-3 16"/>'],
   ["hidra-assinaturas","Assinaturas","/admin/hidra?aba=assinaturas",'<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="17.5" cy="16.5" r="3"/><path d="M19.6 18.6 21 20"/>'],
   // Onde se gera o código de pareamento (a mesma página que o jogador usa).
   ["hidra-conectar","Conectar PC (código)","/hidra",'<rect x="3.5" y="5" width="17" height="11" rx="1.5"/><path d="M9 20h6M12 16v4"/><path d="M9.5 10.5h5"/>'],

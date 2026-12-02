@@ -110,6 +110,7 @@ function addFiles(device,body,{now=Date.now()}={}){
     }
   });
   if(hits.length)hidra.addFindings(device,{findings:hits.slice(0,50)},{now});
+  else if(accepted)try{require("./hidra-regras").evaluateDevice(device,{now});}catch(error){console.error("[HIDRA] regras:",error.message);}
   return {accepted,known:hits.length};
 }
 /** Arquivos executáveis vistos nos PCs de uma conta (página do jogador). Sem assinatura digital primeiro. */

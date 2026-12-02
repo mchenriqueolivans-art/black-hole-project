@@ -120,3 +120,14 @@ tr[data-sev="high"] td{background:rgba(244,63,94,.08)}
 .bh-hd-pc dt{font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}
 .bh-hd-pc dd{margin:0;overflow-wrap:anywhere}
 tr[data-st="banido"] td:first-child{box-shadow:inset 3px 0 0 #f43f5e}
+
+/* ---- regras ---- */
+.bh-hd-rules{display:grid;gap:.8rem}
+.bh-hd-rules-text{min-height:28rem;font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:.85rem;line-height:1.5;white-space:pre;tab-size:4}
+.bh-hd-rules-actions{display:flex;flex-wrap:wrap;align-items:end;gap:.7rem}
+.bh-hd-rules-test{display:grid;gap:.25rem;font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}
+.bh-hd-rule-errors{margin:0;padding:.8rem 1rem .8rem 2rem;border-radius:12px;border:1px solid rgba(244,63,94,.5);background:rgba(244,63,94,.1)}
+.bh-hd-rules-help summary{cursor:pointer;font-weight:700}
+.bh-hd-rules-help pre{white-space:pre;overflow:auto}
+
+.bh-hd-tag{display:inline-block;padding:.1rem .45rem;border-radius:6px;font:700 .68rem/1.4 ui-monospace,Consolas,monospace;letter-spacing:.06em;background:rgba(196,166,255,.14);color:#e9d5ff;border:1px solid rgba(196,166,255,.3)}
