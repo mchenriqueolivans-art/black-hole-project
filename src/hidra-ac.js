@@ -593,8 +593,12 @@ function addFindings(device,body,{now=Date.now()}={}){
     for(const f of list){
       const code=String(f?.code||"");
       if(!FINDING_CODES.has(code))continue;
-      const severity=SEVERITIES.includes(f?.severity)?f.severity:"medium";
-      const label=clip(f?.label,80),detail=clip(f?.detail,300);
+      let severity=SEVERITIES.includes(f?.severity)?f.severity:"medium";
+      let label=clip(f?.label,80),detail=clip(f?.detail,300);
+      if(code==="EVENTLOG_CLEARED"&&severity==="high"&&clearedBeforeActivation(device,detail)){
+        severity="low";label="Registros limpos antes de ativar o Hidra";
+        detail=clip(detail+" — antes de ativar o Hidra neste PC (pode ser o otimizador)",300);
+      }
       const key=sha256(code+"|"+label.toLowerCase()+"|"+detail.toLowerCase());
       const existing=store.row("SELECT id FROM hidra_findings WHERE device_id=? AND dedupe_key=? AND last_seen>? ORDER BY id DESC LIMIT 1",device.id,key,now-DEDUPE_MS);
       if(existing)store.run("UPDATE hidra_findings SET last_seen=?,hits=hits+1 WHERE id=?",now,existing.id);
@@ -615,6 +619,24 @@ function addFindings(device,body,{now=Date.now()}={}){
   if(accepted&&!list.every(f=>f?.code==="RULE_MATCH"))
     try{require("./hidra-regras").evaluateDevice(device,{now});}catch(error){console.error("[HIDRA] regras:",error.message);}
   return {accepted};
+}
+/*
+ * Regra do campeonato (dono, 2026-12-02): o otimizador BLACK HOLE limpa registros do Windows, então é usado
+ * ANTES de ativar o Hidra. O app olha 7 dias para trás: limpeza de antes da ativação vira aviso leve (a staff
+ * vê, mas não é alerta grave); limpeza com o Hidra já ativo continua grave. "Ativação" = o primeiro
+ * pareamento desta conta OU deste hardware — parear de novo não "lava" uma limpeza feita depois.
+ */
+const CLEARED_AT=/(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})Z/;
+function clearedBeforeActivation(device,detail){
+  const m=CLEARED_AT.exec(detail);
+  if(!m)return false;
+  const at=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);
+  const hw=store.row("SELECT hw_machine,hw_board FROM hidra_devices WHERE id=?",device.id)||{};
+  const first=store.row(`SELECT MIN(created_at) AS t FROM hidra_devices WHERE discord_id=?
+    OR (?<>'' AND hw_machine=?) OR (?<>'' AND hw_board=?)`,
+    String(device.discord_id||""),hw.hw_machine||"",hw.hw_machine||"",hw.hw_board||"",hw.hw_board||"")?.t;
+  // Minuto inteiro antes da ativação (o evento só tem minuto): na dúvida, fica grave.
+  return Number.isFinite(at)&&Number.isFinite(first)&&at+60000<=first;
 }
 /** Passou de um teto por PC: um alerta (dedupe de 30 min) em vez de guardar tudo. O app oficial nunca chega perto. */
 function flood(device,what,now=Date.now()){

@@ -334,6 +334,30 @@ test("painel: staff corrige os executáveis de um jogo sem publicar",async()=>{
   assert.equal(store.row("SELECT 1 AS x FROM hidra_settings WHERE key='game_exes'"),undefined);
 });
 
+test("otimizador: registros limpos antes de ativar o Hidra viram aviso leve; depois de ativar seguem graves",()=>{
+  const d=newDevice("19");
+  const created=store.row("SELECT created_at FROM hidra_devices WHERE id=?",d.device.id).created_at;
+  const minute=t=>new Date(t).toISOString().slice(0,16).replace("T"," ")+"Z";
+  const send=(t,log)=>hidra.addFindings(d.device,{findings:[{code:"EVENTLOG_CLEARED",severity:"high",label:"Log do Windows limpo",
+    detail:"evento 104 em System, "+minute(t)+": log "+log+" limpo"}]},{now:created+600000});
+  send(created-2*86400000,"System");
+  send(created+300000,"Application");
+  send(created,"Setup"); // mesmo minuto da ativação: na dúvida, grave
+  const rows=store.all("SELECT severity,label,detail FROM hidra_findings WHERE device_id=? AND code='EVENTLOG_CLEARED' ORDER BY id",d.device.id);
+  assert.equal(rows.length,3);
+  assert.equal(rows[0].severity,"low");
+  assert.equal(rows[0].label,"Registros limpos antes de ativar o Hidra");
+  assert.match(rows[0].detail,/antes de ativar o Hidra neste PC/);
+  assert.equal(rows[1].severity,"high");
+  assert.equal(rows[2].severity,"high");
+  // Parear de novo não "lava" a limpeza: vale o primeiro pareamento da conta/hardware.
+  store.run("UPDATE hidra_devices SET created_at=? WHERE id=?",created+86400000,d.device.id);
+  const old=newDevice("19");
+  const lateClear=created+3600000;
+  hidra.addFindings(old.device,{findings:[{code:"EVENTLOG_CLEARED",severity:"high",label:"Log do Windows limpo",detail:"evento 104 em System, "+minute(lateClear)+": log System limpo"}]},{now:created+2*86400000});
+  assert.equal(store.row("SELECT severity FROM hidra_findings WHERE device_id=? AND code='EVENTLOG_CLEARED' ORDER BY id DESC LIMIT 1",old.device.id).severity,"high");
+});
+
 test("v1.8: janelas do teste de menu em português, tecla sem foco, saúde do app e prints que não chegam",async()=>{
   const d=newDevice("18");
   const T=Date.now();
