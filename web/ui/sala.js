@@ -126,6 +126,12 @@
       card.appendChild(el("b","bh-sala-slot-name",m.name));
       var tags=el("span","bh-sala-tags");tags.appendChild(tag("✓ Aceitou","ok"));
       if(!s.reserve&&data.tournament.fee_cents>0&&data.room.prize_mode)tags.appendChild(m.paid?tag("✓ Pagou","ok"):tag("⏳ "+money(m.owes),"wait"));
+      // Campeonato começou: selo do Hidra AC em cada jogador (ligado / desligado), para o time ver quem falta.
+      if(typeof m.hidra_on==="boolean"){
+        var hs=el("span","bh-sala-hidra-on"+(m.hidra_on?" is-on":""),m.hidra_on?"Hidra conectado":"Hidra desligado");
+        hs.title=m.hidra_on?"O Hidra AC deste jogador está ligado":"Este jogador ainda não ligou o Hidra AC";
+        tags.appendChild(hs);
+      }
       card.appendChild(tags);
       // Campeonato começou: só o próprio jogador vê o botão do código do anti-cheat (dono, 2026-12-02).
       if(m.id===data.me.id&&data.me.hidra)card.appendChild(hidraButton());

@@ -121,12 +121,10 @@ function memberPage(session,{code="",expiresAt=0,error=""}={}){
     <div class="bh-hd-grid">
       <section class="bh-hd-card" aria-labelledby="hd-passos">
         <h2 id="hd-passos">Como conectar</h2>
-        <ol class="bh-hd-steps">
-          <li><b>Baixe e abra o Hidra AC.</b> Ele pede permissão de administrador para conseguir conferir o PC.
-            O app é entregue só no <b>Discord da BLACK HOLE</b>, no canal do anti-cheat. Não baixe de outro lugar.</li>
-          <li><b>Pegue o código na sala do campeonato.</b> Quando o campeonato começar, aparece no seu card o botão <b>Copiar código</b> (só você vê).
-            ${codeBox}</li>
-          <li><b>Cole o código no app.</b> Pronto: ele fica perto do relógio do Windows e trabalha sozinho.</li>
+        <ol class="bh-dl-steps">
+          <li><span>1</span><div><b>Baixe e abra o Hidra AC</b><small>O app é entregue só no <b>Discord da BLACK HOLE</b>, no canal do anti-cheat. Ele pede permissão de administrador para conferir o PC.</small></div></li>
+          <li><span>2</span><div><b>Copie o código na sala do campeonato</b><small>Quando o campeonato começar, aparece no seu card o botão <b>Copiar código</b>. Só você vê.</small>${codeBox}</div></li>
+          <li><span>3</span><div><b>Abra o app e clique em Conectar</b><small>O Hidra AC já reconhece o código copiado. Depois ele fica perto do relógio do Windows e trabalha sozinho.</small></div></li>
         </ol>
       </section>
       <section class="bh-hd-card" aria-labelledby="hd-pcs">

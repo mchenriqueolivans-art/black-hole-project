@@ -50,9 +50,11 @@ test("código do Hidra AC na sala: só o próprio jogador, só com o campeonato 
   const r=squads.createRoom(cap,t.id,"Com Hidra");
   squads.joinByCode(mate,store.row("SELECT code FROM squad_rooms WHERE id=?",r.id).code);
   assert.equal(squads.view(mate,r.id).me.hidra,false,"inscrições abertas: sem botão");
+  assert.equal(squads.view(mate,r.id).slots[0].member.hidra_on,undefined,"inscrições abertas: sem selo do Hidra");
   assert.throws(()=>squads.hidraCode(mate,r.id),/libera quando o campeonato começar/);
   store.updateStatus(t.id,"closed","1");
   assert.equal(squads.view(mate,r.id).me.hidra,true,"campeonato começou: botão aparece para quem está no time");
+  assert.equal(squads.view(mate,r.id).slots[0].member.hidra_on,false,"campeonato começou: selo mostra Hidra desligado");
   const a=squads.hidraCode(mate,r.id);
   assert.match(a.code,/^[A-Z0-9]{4}-[A-Z0-9]{4}$/,"código no mesmo formato do /hidra");
   assert.ok(a.expires_in>0&&a.expires_in<=10*60000,"vale 10 min");

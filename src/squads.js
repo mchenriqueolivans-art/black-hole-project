@@ -416,12 +416,17 @@ function view(me,roomId,session=null,now=Date.now()){
   const owed=dues(r,t);
   const split=shares(r,t);
   const slots=[];
+  // Selo "Hidra conectado" (dono, 2026-12-02): com o campeonato começado, o time vê quem está com o app ligado.
+  // Só ligado/desligado: nada de alertas nem detalhes do PC.
+  const started=Boolean(t&&t.status!=="open");
+  const hidraOn=id=>{try{return require("./hidra-ac").devicesFor(id).some(d=>d.online&&!d.revoked_at);}catch{return false;}};
   for(let s=1;s<=n+(hasReserve(t)?1:0);s++){
     const m=all.find(x=>x.slot===s);
     const reserve=s>n;
     slots.push({slot:s,reserve,label:reserve?"Reserva":(s===1?"Capitão":"Titular "+s),
       member:m?{...social.person(m.discord_id,t.game_id),captain:m.discord_id===r.captain_id,paid:Boolean(m.paid_at),
-        owes:reserve?0:(owed.get(m.discord_id)||0),prize:reserve?null:split.perPlayer(m.discord_id),prize_pct:reserve?0:split.pct(m.discord_id)}:null});
+        owes:reserve?0:(owed.get(m.discord_id)||0),prize:reserve?null:split.perPlayer(m.discord_id),prize_pct:reserve?0:split.pct(m.discord_id),
+        ...(started?{hidra_on:hidraOn(m.discord_id)}:{})}:null});
   }
   const pending=store.all("SELECT id,to_id,expires_at FROM squad_invites WHERE room_id=? AND status='pending' ORDER BY id",r.id)
     .map(i=>({id:i.id,to:social.person(i.to_id,t.game_id),expires_in:Math.max(0,i.expires_at-now)}));
