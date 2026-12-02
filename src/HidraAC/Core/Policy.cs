@@ -17,6 +17,10 @@ public sealed class Signatures
     public List<Signature> Modules { get; set; } = new();
     /// <summary>Aparelhos de hardware (cabo): trecho do instance id PnP ou do nome.</summary>
     public List<Signature> Devices { get; set; } = new();
+    /// <summary>v1.3: impressoes digitais SHA-256 de arquivos marcados como cheat.</summary>
+    public List<HashSignature> Hashes { get; set; } = new();
+    /// <summary>v1.3: textos procurados dentro de executaveis sem assinatura (ou em Downloads/Desktop/Temp).</summary>
+    public List<Signature> Strings { get; set; } = new();
 }
 
 public sealed class RequiredService
@@ -103,6 +107,17 @@ public sealed class Policy
         Signatures.Drivers = Clean(Signatures.Drivers);
         Signatures.Modules = Clean(Signatures.Modules);
         Signatures.Devices = Clean(Signatures.Devices);
+        Signatures.Strings = Clean(Signatures.Strings);
+        Signatures.Hashes = (Signatures.Hashes ?? new())
+            .Where(h => h is not null && FingerprintRules.NormalizeSha(h.Sha256).Length == 64)
+            .Select(h => new HashSignature
+            {
+                Sha256 = FingerprintRules.NormalizeSha(h.Sha256),
+                Label = string.IsNullOrWhiteSpace(h.Label) ? "Arquivo marcado" : h.Label.Trim(),
+                Severity = Core.Severity.Normalize(h.Severity),
+            })
+            .GroupBy(h => h.Sha256).Select(g => g.First())
+            .ToList();
         return this;
     }
 

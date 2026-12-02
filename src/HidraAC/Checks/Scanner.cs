@@ -60,12 +60,12 @@ public sealed class Scanner
 {
     private readonly ICheck[] _checks;
 
-    public Scanner(IEnumerable<ICheck>? checks = null, InputMonitor? input = null)
+    public Scanner(IEnumerable<ICheck>? checks = null, InputMonitor? input = null, FingerprintCache? fingerprints = null)
     {
-        _checks = (checks ?? DefaultChecks(input)).ToArray();
+        _checks = (checks ?? DefaultChecks(input, fingerprints)).ToArray();
     }
 
-    public static IEnumerable<ICheck> DefaultChecks(InputMonitor? input = null) => new ICheck[]
+    public static IEnumerable<ICheck> DefaultChecks(InputMonitor? input = null, FingerprintCache? fingerprints = null) => new ICheck[]
     {
         new AdminCheck(),
         new SelfCheck(),
@@ -82,6 +82,7 @@ public sealed class Scanner
         new EventIntegrityCheck(),
         new PostureCheck(),
         new InputCheck(input),
+        new FingerprintCheck(fingerprints ?? new FingerprintCache()),
     };
 
     public ScanResult Run(ScanContext ctx)

@@ -1,0 +1,225 @@
+using System.Text;
+
+namespace HidraAC.Core;
+
+/// <summary>signatures.hashes: impressao digital SHA-256 de um arquivo marcado pela staff.</summary>
+public sealed class HashSignature
+{
+    public string Sha256 { get; set; } = "";
+    public string Label { get; set; } = "";
+    public string Severity { get; set; } = Core.Severity.High;
+}
+
+/// <summary>Um arquivo do POST /api/ac/arquivos.</summary>
+public sealed class FileReport
+{
+    public string Sha256 { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Path { get; set; } = "";
+    public long Size { get; set; }
+    public string Signer { get; set; } = "";
+    /// <summary>process | driver | module | downloads | desktop | temp</summary>
+    public string Source { get; set; } = "";
+}
+
+public sealed class FilesRequest
+{
+    public List<FileReport> Files { get; set; } = new();
+}
+
+public sealed class FilesResponse
+{
+    public bool Ok { get; set; }
+    public int Accepted { get; set; }
+    public int Known { get; set; }
+}
+
+/// <summary>Arquivo candidato a impressao digital (ainda sem hash).</summary>
+public sealed record FileCandidate(string Path, long Size, DateTime LastWriteUtc, string Source);
+
+/// <summary>Regras de quais arquivos entram (v1.3).</summary>
+public static class FingerprintRules
+{
+    public const long MaxFileBytes = 64L * 1024 * 1024;
+    public const int MaxNewHashesPerScan = 300;
+    public const int MaxPerUpload = 500;
+    public static readonly TimeSpan ScanBudget = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan UserDirWindow = TimeSpan.FromDays(7);
+
+    public static readonly HashSet<string> Executables = new(StringComparer.OrdinalIgnoreCase) { "exe", "dll", "sys", "scr" };
+
+    public static bool IsExecutable(string? path)
+    {
+        var n = SignatureMatcher.FileName(path);
+        var dot = n.LastIndexOf('.');
+        return dot > 0 && Executables.Contains(n[(dot + 1)..]);
+    }
+
+    public static bool UnderWindows(string path, string windowsDir)
+        => path.StartsWith(windowsDir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Processo/DLL do jogo: fora de C:\Windows, executavel, ate 64 MB.</summary>
+    public static bool IncludeProcessOrModule(string path, long size, string windowsDir)
+        => size > 0 && size <= MaxFileBytes && IsExecutable(path) && !UnderWindows(path, windowsDir);
+
+    /// <summary>Driver: entra, menos os de C:\Windows\System32\drivers assinados pela Microsoft (ou catalogo do Windows).</summary>
+    public static bool IncludeDriver(string path, long size, string signer, string windowsDir)
+    {
+        if (size <= 0 || size > MaxFileBytes) return false;
+        var inBox = path.StartsWith(Path.Combine(windowsDir, "System32", "drivers") + "\\", StringComparison.OrdinalIgnoreCase);
+        var microsoft = signer.Contains("Microsoft", StringComparison.OrdinalIgnoreCase);
+        return !(inBox && microsoft);
+    }
+
+    /// <summary>Downloads/Desktop/Temp: executavel, ate 64 MB, alterado nos ultimos 7 dias.</summary>
+    public static bool IncludeUserFile(string path, long size, DateTime lastWriteUtc, DateTime nowUtc)
+        => size > 0 && size <= MaxFileBytes && IsExecutable(path) && nowUtc - lastWriteUtc <= UserDirWindow;
+
+    /// <summary>Strings so em executavel sem assinatura ou em pasta de usuario (Downloads/Desktop/Temp).</summary>
+    public static bool ScanStrings(string signer, string source)
+        => string.IsNullOrEmpty(signer) || source is "downloads" or "desktop" or "temp";
+
+    public static string NormalizeSha(string? s)
+    {
+        var v = (s ?? "").Trim().ToLowerInvariant();
+        return v.Length == 64 && v.All(Uri.IsHexDigit) ? v : "";
+    }
+
+    /// <summary>Chave do cache: caminho + tamanho + data (arquivo trocado = calcula de novo).</summary>
+    public static string CacheKey(FileCandidate c) => $"{c.Path.ToLowerInvariant()}|{c.Size}|{c.LastWriteUtc.Ticks}";
+
+    /// <summary>Lotes de no maximo 500 para o POST /api/ac/arquivos.</summary>
+    public static List<List<FileReport>> Batches(IEnumerable<FileReport> files, int max = MaxPerUpload)
+        => files.Chunk(max).Select(c => c.ToList()).ToList();
+}
+
+/// <summary>Resultado guardado por arquivo (hash, assinante e strings achadas por versao da lista).</summary>
+public sealed class FingerprintEntry
+{
+    public required FileCandidate File { get; init; }
+    public required string Sha256 { get; init; }
+    public required string Signer { get; init; }
+    public string? StringsKey { get; set; }
+    public List<string> StringHits { get; set; } = new();
+}
+
+/// <summary>Cache por execucao: nunca o mesmo arquivo duas vezes; controla quais hashes ja foram enviados.</summary>
+public sealed class FingerprintCache
+{
+    private readonly Dictionary<string, FingerprintEntry> _byKey = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _sentHashes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<FileReport> _pending = new();
+    private readonly object _lock = new();
+
+    public bool TryGet(FileCandidate c, out FingerprintEntry entry)
+    {
+        lock (_lock) return _byKey.TryGetValue(FingerprintRules.CacheKey(c), out entry!);
+    }
+
+    /// <summary>Guarda e, se o hash ainda nao foi enviado nesta execucao, poe na fila de envio.</summary>
+    public void Add(FingerprintEntry e)
+    {
+        lock (_lock)
+        {
+            _byKey[FingerprintRules.CacheKey(e.File)] = e;
+            if (_sentHashes.Contains(e.Sha256) || _pending.Any(p => p.Sha256 == e.Sha256)) return;
+            _pending.Add(new FileReport
+            {
+                Sha256 = e.Sha256,
+                Name = SignatureMatcher.FileName(e.File.Path),
+                Path = e.File.Path,
+                Size = e.File.Size,
+                Signer = e.Signer,
+                Source = e.File.Source,
+            });
+        }
+    }
+
+    public List<FileReport> TakePending(int max)
+    {
+        lock (_lock)
+        {
+            var take = _pending.Take(max).ToList();
+            _pending.RemoveRange(0, take.Count);
+            foreach (var f in take) _sentHashes.Add(f.Sha256);
+            return take;
+        }
+    }
+
+    /// <summary>Envio falhou: devolve para a fila (tenta na proxima varredura).</summary>
+    public void Requeue(IEnumerable<FileReport> files)
+    {
+        lock (_lock)
+        {
+            foreach (var f in files)
+            {
+                _sentHashes.Remove(f.Sha256);
+                if (_pending.All(p => p.Sha256 != f.Sha256)) _pending.Add(f);
+            }
+        }
+    }
+
+    public int PendingCount { get { lock (_lock) return _pending.Count; } }
+    public int Count { get { lock (_lock) return _byKey.Count; } }
+}
+
+/// <summary>
+/// Procura varios textos em ASCII e UTF-16LE, sem diferenciar maiusculas (A-Z), lendo o arquivo em blocos.
+/// Guarda o fim do bloco anterior para achar texto que cruza a divisa entre dois blocos.
+/// </summary>
+public sealed class StringScanner
+{
+    private readonly List<(string Text, byte[] Ascii, byte[] Utf16)> _needles;
+    private readonly int _keep;
+    private byte[] _tail = Array.Empty<byte>();
+    private readonly HashSet<string> _found = new(StringComparer.OrdinalIgnoreCase);
+
+    public StringScanner(IEnumerable<string> needles)
+    {
+        _needles = needles
+            .Where(n => !string.IsNullOrWhiteSpace(n) && n.Trim().Length >= 3)
+            .Select(n => n.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(n =>
+            {
+                var lower = Lower(n);
+                return (n, Encoding.Latin1.GetBytes(lower.Select(ch => ch <= '\u00FF' ? ch : '?').ToArray()), Encoding.Unicode.GetBytes(lower));
+            })
+            .ToList();
+        _keep = _needles.Count == 0 ? 0 : _needles.Max(n => Math.Max(n.Ascii.Length, n.Utf16.Length)) - 1;
+    }
+
+    public bool Done => _found.Count == _needles.Count;
+    public IReadOnlyCollection<string> Found => _found;
+
+    public void Feed(ReadOnlySpan<byte> block)
+    {
+        if (_needles.Count == 0 || block.Length == 0) return;
+        var buf = new byte[_tail.Length + block.Length];
+        _tail.CopyTo(buf, 0);
+        block.CopyTo(buf.AsSpan(_tail.Length));
+        for (var i = 0; i < buf.Length; i++)
+        {
+            var b = buf[i];
+            if (b is >= (byte)'A' and <= (byte)'Z') buf[i] = (byte)(b + 32);
+        }
+        foreach (var (text, ascii, utf16) in _needles)
+        {
+            if (_found.Contains(text)) continue;
+            if (buf.AsSpan().IndexOf(ascii) >= 0 || buf.AsSpan().IndexOf(utf16) >= 0) _found.Add(text);
+        }
+        var keep = Math.Min(_keep, buf.Length);
+        _tail = buf.AsSpan(buf.Length - keep).ToArray();
+    }
+
+    private static string Lower(string s)
+    {
+        var sb = new StringBuilder(s.Length);
+        foreach (var c in s) sb.Append(c is >= 'A' and <= 'Z' ? (char)(c + 32) : c);
+        return sb.ToString();
+    }
+
+    /// <summary>Chave da lista de textos (muda quando a staff cadastra texto novo -> varre de novo).</summary>
+    public static string ListKey(IEnumerable<Signature> strings)
+        => string.Join("\u001f", strings.Select(s => s.Match.ToLowerInvariant()).OrderBy(s => s, StringComparer.Ordinal));
+}

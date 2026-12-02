@@ -284,6 +284,7 @@ t.True(new ApiResult<HeartbeatResponse> { Status = 426 }.Outdated, "426 = outdat
 
 V11Tests.Run(t);
 R5Tests.Run(t);
+R6Tests.Run(t);
 
 return t.Finish();
 

@@ -42,6 +42,7 @@ public sealed class Agent : IDisposable
     private readonly ApiClient _api;
     private readonly TokenStore _store;
     private readonly InputMonitor _input = new();
+    private readonly FingerprintCache _fingerprints = new();
     private readonly Scanner _scanner;
     private readonly PrintScheduler _printScheduler = new();
     private readonly ScanScheduler _scanScheduler = new();
@@ -91,7 +92,7 @@ public sealed class Agent : IDisposable
         _manageAutostart = manageAutostart;
         _api = api;
         _store = store;
-        _scanner = new Scanner(input: _input);
+        _scanner = new Scanner(input: _input, fingerprints: _fingerprints);
         BuildHash = SystemProbe.Sha256File(SystemProbe.OwnExePath);
         Hwid = HwidCollector.Collect();
 
@@ -521,6 +522,7 @@ public sealed class Agent : IDisposable
                 if (!r.Ok) break; // tenta de novo na proxima varredura
                 _dedupe.MarkSent(chunk);
             }
+            if (!await UploadFingerprintsAsync(ct).ConfigureAwait(false)) return;
             if (newHigh) await CaptureAndUploadAsync(PrintReasons.Finding, ct).ConfigureAwait(false);
         }
         finally
@@ -677,6 +679,27 @@ public sealed class Agent : IDisposable
             Log.Error("religamento automatico falhou", ex);
         }
         return findings;
+    }
+
+    // ------------------------------------------------------------------ impressoes digitais (v1.3)
+
+    /// <summary>Manda os hashes novos desta execucao (ate 500 por envio). false = parar (401/403/426).</summary>
+    private async Task<bool> UploadFingerprintsAsync(CancellationToken ct)
+    {
+        while (true)
+        {
+            var batch = _fingerprints.TakePending(FingerprintRules.MaxPerUpload);
+            if (batch.Count == 0) return true;
+            var r = await _api.PostJsonAsync<FilesResponse>("api/ac/arquivos", new FilesRequest { Files = batch }, true, ct).ConfigureAwait(false);
+            NoteResult(r);
+            if (HandleFatal(r)) return false;
+            if (!r.Ok)
+            {
+                _fingerprints.Requeue(batch); // tenta na proxima varredura
+                return true;
+            }
+            Log.Info($"impressoes digitais: {batch.Count} enviadas, {r.Data!.Accepted} aceitas, {r.Data.Known} ja conhecidas");
+        }
     }
 
     // ------------------------------------------------------------------ relatorio de telagem (v1.2)

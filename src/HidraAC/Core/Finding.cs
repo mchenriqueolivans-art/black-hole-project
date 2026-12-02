@@ -56,6 +56,8 @@ public static class FindingCodes
     public const string InputInjected = "INPUT_INJECTED";
     public const string ServiceRestored = "SERVICE_RESTORED";
     public const string ServiceTurnedOffDuringRun = "SERVICE_TURNED_OFF_DURING_RUN";
+    public const string HashMatch = "HASH_MATCH";
+    public const string StringMatch = "STRING_MATCH";
 }
 
 public sealed class Finding
