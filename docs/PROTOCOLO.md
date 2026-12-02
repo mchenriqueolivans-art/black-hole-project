@@ -176,3 +176,9 @@ Os 8 serviços obrigatórios (regra das ligas): `PcaSvc`, `DPS`, `DusmSvc` (Data
 - Marca d'água no canto: "Hidra AC · jogador · dd/MM HH:mm:ss · jogo".
 
 - `scan_seconds_in_game` (número): com jogo da política aberto, varredura completa nesse intervalo; ausente = `scan_seconds`. Na transição jogo fechado→aberto, varredura completa na hora. A conferência é sempre automática; o comando `rescan` da staff só antecipa.
+
+## Serviços ligados automaticamente (2026-12-02)
+
+- `auto_fix_services` (bool; ausente = false): com admin, o app religa sozinho todo serviço de `required_services` parado/desativado, na abertura e a cada varredura. Continua mandando `SERVICE_STOPPED`/`SERVICE_DISABLED` (evidência) e em seguida `SERVICE_RESTORED` (`info`; `medium` se não conseguiu religar).
+- `SERVICE_TURNED_OFF_DURING_RUN` (`high`): serviço que estava ligado nesta execução foi desligado de novo (o app religa e relata, com o jogo aberto ou não no detail).
+- `watch_services` não são religados, só relatados. Sem admin, nada é religado (fica o botão).
