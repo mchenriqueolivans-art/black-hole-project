@@ -44,6 +44,24 @@ test("campeonato iniciado: ninguém sai, é removido ou tem a escalação trocad
   assert.equal(squads.view(cap,r.id).room.status,"locked","a sala aparece travada");
 });
 
+test("código do Hidra AC na sala: só o próprio jogador, só com o campeonato começado (dono, 2026-12-02)",()=>{
+  const t=cup(),cap=user(),mate=user(),outsider=user();
+  social.requestFriend(cap,"free-fire",mate);social.answerFriend(mate,"free-fire",cap,true);
+  const r=squads.createRoom(cap,t.id,"Com Hidra");
+  squads.joinByCode(mate,store.row("SELECT code FROM squad_rooms WHERE id=?",r.id).code);
+  assert.equal(squads.view(mate,r.id).me.hidra,false,"inscrições abertas: sem botão");
+  assert.throws(()=>squads.hidraCode(mate,r.id),/libera quando o campeonato começar/);
+  store.updateStatus(t.id,"closed","1");
+  assert.equal(squads.view(mate,r.id).me.hidra,true,"campeonato começou: botão aparece para quem está no time");
+  const a=squads.hidraCode(mate,r.id);
+  assert.match(a.code,/^[A-Z0-9]{4}-[A-Z0-9]{4}$/,"código no mesmo formato do /hidra");
+  assert.ok(a.expires_in>0&&a.expires_in<=10*60000,"vale 10 min");
+  const row=store.row("SELECT discord_id FROM hidra_pair_codes WHERE used_at IS NULL ORDER BY created_at DESC LIMIT 1");
+  assert.equal(row.discord_id,mate,"ligado à conta Discord de quem clicou");
+  assert.throws(()=>squads.hidraCode(outsider,r.id),/Só quem está neste time/,"quem não é do time não pega");
+  assert.ok(!JSON.stringify(squads.view(cap,r.id)).includes(a.code),"o código nunca vai na tela da sala");
+});
+
 test("finalizar manual: vale só o que foi confirmado e publica o resultado",()=>{
   const t=cup({size:1,cap:8,rounds:4});
   const regs=[user(),user(),user()].map((d,i)=>store.register({tournamentId:t.id,discordId:d,teamName:"Solo "+i,captain:"C"+i,players:"C"+i}).registration);

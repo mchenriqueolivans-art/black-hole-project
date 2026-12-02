@@ -127,8 +127,38 @@
       var tags=el("span","bh-sala-tags");tags.appendChild(tag("✓ Aceitou","ok"));
       if(!s.reserve&&data.tournament.fee_cents>0&&data.room.prize_mode)tags.appendChild(m.paid?tag("✓ Pagou","ok"):tag("⏳ "+money(m.owes),"wait"));
       card.appendChild(tags);
+      // Campeonato começou: só o próprio jogador vê o botão do código do anti-cheat (dono, 2026-12-02).
+      if(m.id===data.me.id&&data.me.hidra)card.appendChild(hidraButton());
       box.appendChild(card);
     });
+  }
+  function hidraButton(){
+    var wrap=el("span","bh-sala-hidra");
+    var b=document.createElement("button");b.type="button";b.className="bh-sala-hidra-btn";
+    // Ícone fixo (SVG do próprio site) + duas linhas de texto; nada vindo do usuário entra aqui.
+    b.innerHTML='<svg class="bh-sala-hidra-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3Z" fill="currentColor" opacity=".22"/><path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
+      '<span class="bh-sala-hidra-txt"><small>Hidra AC</small><b>Copiar código</b></span>';
+    var label=b.querySelector("b"),timer=0;
+    function state(name,text){b.dataset.state=name;label.textContent=text;}
+    b.title="Gera o seu código do Hidra AC e copia sem mostrar na tela (vale 10 min, uma vez)";
+    b.addEventListener("click",function(){
+      if(!navigator.clipboard){toast("Seu navegador não deixou copiar. Pegue o código em blackholecup.com.br/hidra.",true);return;}
+      b.disabled=true;clearTimeout(timer);state("busy","Gerando…");
+      // O código nunca aparece na tela (streamer em live): vai direto para a área de transferência.
+      api("POST","/api/salas/"+roomId+"/hidra-codigo").then(function(r){
+        return navigator.clipboard.writeText(r.code).then(function(){state("ok","Copiado!");toast("Código copiado! Abra o Hidra AC e cole. Vale 10 min.");},function(){
+          // Navegador bloqueou a cópia: mostra numa janela (só quando ele mesmo pede).
+          state("ok","Código gerado");
+          var card=modal("Seu código do Hidra AC","Digite no app · vale 10 min, uma vez");
+          card.appendChild(el("b","bh-sala-hidra-code",r.code));
+        });
+      }).catch(function(e){state("","Copiar código");fail(e);}).then(function(){
+        b.disabled=false;timer=setTimeout(function(){state("","Copiar código");},4000);
+      });
+    });
+    wrap.appendChild(b);
+    wrap.appendChild(el("small","bh-sala-hidra-hint","Cole no app · vale 10 min"));
+    return wrap;
   }
   function boxEl(kicker,action,onAction){
     var b=el("div","bh-sala-box");var top=el("div","bh-sala-box-top");top.appendChild(el("span","bh-sala-kicker",kicker));

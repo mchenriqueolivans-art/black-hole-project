@@ -105,20 +105,8 @@ async function handleMember(req,res,u,session){
   if(!session){redirect(res,"/entrar?next=%2Fhidra");return true;}
   const view=require("../../web/components/hidra");
   if(req.method==="GET"&&p==="/hidra"){send(res,200,view.memberPage(session,{}));return true;}
-  if(req.method==="GET"&&p==="/hidra/baixar"){
-    const inst=installer();
-    if(!inst){send(res,200,view.memberPage(session,{error:"O instalador ainda não foi publicado. Avise a organização."}));return true;}
-    res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',
-      "Content-Length":String(inst.size)}));
-    // Um arquivo só ou os pedaços em ordem, um depois do outro (a hospedagem aceita até 10 MB por arquivo).
-    (async()=>{
-      try{for(const file of inst.files){
-        for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
-      }res.end();}
-      catch(error){console.error("[HIDRA] download:",error.message);res.destroy();}
-    })();
-    return true;
-  }
+  // O app só é baixado pelo Discord da BLACK HOLE (dono, 2026-12-02): o site não serve mais o instalador.
+  if(req.method==="GET"&&p==="/hidra/baixar"){redirect(res,"/hidra");return true;}
   if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
   const form=new URLSearchParams(await readBody(req,4000));
   if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}

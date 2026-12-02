@@ -437,9 +437,24 @@ function view(me,roomId,session=null,now=Date.now()){
     ready:readyToPay(r,t),
     simulated:Boolean(config.simulatedPayments),
     me:{id:String(me),captain:r.captain_id===String(me),member:Boolean(mine),reserve:Boolean(mine&&mine.reserve),
-      paid:Boolean(mine&&mine.paid_at),owes:mine&&!mine.reserve?(owed.get(String(me))||0):0},
+      paid:Boolean(mine&&mine.paid_at),owes:mine&&!mine.reserve?(owed.get(String(me))||0):0,
+      hidra:Boolean(mine)&&t.status!=="open"},
     feed:feed(r,t)
   };
+}
+/*
+ * Código do Hidra AC pela sala (dono, 2026-12-02): campeonato começou e o time travou → cada jogador
+ * copia o PRÓPRIO código (ligado à conta Discord dele) e cola no app. Só membro do time; o código
+ * nunca aparece na tela (streamer em live) e segue as regras do /hidra (10 min, uso único, banido não gera).
+ */
+function hidraCode(me,roomId,now=Date.now()){
+  const r=room(roomId);
+  if(!r)fail("Sala não encontrada.",404);
+  if(!memberOf(r.id,me))fail("Só quem está neste time pode pegar o código.",403);
+  const t=store.tournament(r.tournament_id);
+  if(!t||t.status==="open")fail("O código do anti-cheat libera quando o campeonato começar.");
+  const {code,expiresAt}=require("./hidra-ac").createPairCode(String(me),now);
+  return {code,expires_in:Math.max(0,expiresAt-now)};
 }
 /** Lista para o painel lateral: amigos + guilda do jogo, com o estado de cada um nesta sala. */
 function invitables(me,roomId,tab){
@@ -462,4 +477,4 @@ function roomsForTournament(tournamentId){
 }
 
 module.exports={INVITE_MS,COOLDOWN_MS,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
-  setPrize,setPayMode,pay,confirmFree,view,invitables,activeRoomFor,room,roomsForTournament,expireInvites,prizeCents};
+  setPrize,setPayMode,pay,confirmFree,view,hidraCode,invitables,activeRoomFor,room,roomsForTournament,expireInvites,prizeCents};

@@ -65,12 +65,6 @@ const pill=st=>`<span class="bh-hd-pill" data-st="${h(st)}">${h(STATUS_LABEL[st]
 
 // ---- página do jogador ------------------------------------------------------------------------
 /** Versão e impressão digital do instalador publicado (para o jogador conferir que é o original). */
-function installerInfo(){
-  let inst=null;try{inst=require("../../src/routes/hidra").installer();}catch{inst=null;}
-  if(!inst)return "";
-  const mb=(inst.size/1048576).toFixed(0);
-  return `<small class="bh-hd-small">${inst.version?"Versão "+h(inst.version)+" · ":""}${mb} MB${inst.sha256?` · SHA-256 <code class="bh-hd-hash">${h(inst.sha256)}</code>`:""}<br>Na primeira vez o Windows pode mostrar "O Windows protegeu o computador": clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</small>`;
-}
 function memberPage(session,{code="",expiresAt=0,error=""}={}){
   const ban=hidra.activeBan({discordId:session.userId});
   const devices=hidra.devicesFor(session.userId);
@@ -94,7 +88,7 @@ function memberPage(session,{code="",expiresAt=0,error=""}={}){
         <h2 id="hd-passos">Como conectar</h2>
         <ol class="bh-hd-steps">
           <li><b>Baixe e abra o Hidra AC.</b> Ele pede permissão de administrador para conseguir conferir o PC.
-            <a class="bh-hd-cta" href="/hidra/baixar">Baixar Hidra AC</a>${installerInfo()}</li>
+            O app é entregue só no <b>Discord da BLACK HOLE</b>, no canal do anti-cheat. Não baixe de outro lugar.</li>
           <li><b>Gere o seu código.</b>
             ${ban?"":`<form method="post" action="/hidra/codigo">${csrf}<button class="bh-hd-cta" type="submit">Gerar código</button></form>`}
             ${codeBox}</li>

@@ -195,22 +195,16 @@ test("aba Telas mostra o último print de cada PC e marca tela preta",async()=>{
   assert.equal(pol.policy.auto_fix_services,true,"o app liga os serviços sozinho");
 });
 
-test("download do instalador: junta os pedaços em ordem; índice inválido não serve nada",async()=>{
+test("o site não entrega o app: só pelo Discord (dono, 2026-12-02)",async()=>{
   const {installerDir}=require("../src/routes/hidra");
   const dir=installerDir();fs.mkdirSync(dir,{recursive:true});
-  assert.match(await (await get("/hidra/baixar",sAna)).text(),/ainda não foi publicado/);
-  const a=Buffer.alloc(1000,1),b=Buffer.alloc(700,2),whole=Buffer.concat([a,b]);
-  fs.writeFileSync(path.join(dir,"HidraAC.exe.001"),a);fs.writeFileSync(path.join(dir,"HidraAC.exe.002"),b);
-  const sha=crypto.createHash("sha256").update(whole).digest("hex");
-  fs.writeFileSync(path.join(dir,"HidraAC.json"),JSON.stringify({version:"1.0.0",size:whole.length+1,sha256:sha,parts:["HidraAC.exe.001","HidraAC.exe.002"]}));
-  assert.match(await (await get("/hidra/baixar",sAna)).text(),/ainda não foi publicado/,"tamanho não bate = não serve");
-  fs.writeFileSync(path.join(dir,"HidraAC.json"),JSON.stringify({version:"1.0.0",size:whole.length,sha256:sha,parts:["HidraAC.exe.001","HidraAC.exe.002"]}));
+  const whole=Buffer.alloc(1000,1);
+  fs.writeFileSync(path.join(dir,"HidraAC.exe"),whole);
   const r=await get("/hidra/baixar",sAna);
-  assert.equal(r.status,200);
-  assert.equal(r.headers.get("content-disposition"),'attachment; filename="HidraAC.exe"');
-  const got=Buffer.from(await r.arrayBuffer());
-  assert.ok(got.equals(whole));
-  assert.match(await (await get("/hidra",sAna)).text(),new RegExp("Versão 1.0.0.*"+sha));
-  fs.writeFileSync(path.join(dir,"HidraAC.json"),JSON.stringify({size:3,parts:["../../segredo.txt"]}));
-  assert.match(await (await get("/hidra/baixar",sAna)).text(),/ainda não foi publicado/,"nome de pedaço fora do padrão é recusado");
+  assert.notEqual(r.headers.get("content-type"),"application/octet-stream","nunca serve o instalador");
+  assert.ok(!r.headers.get("content-disposition"),"nada de anexo");
+  const html=await (await get("/hidra",sAna)).text();
+  assert.match(html,/Discord da BLACK HOLE/);
+  assert.doesNotMatch(html,/href="\/hidra\/baixar"/,"sem link de download");
+  fs.rmSync(path.join(dir,"HidraAC.exe"));
 });

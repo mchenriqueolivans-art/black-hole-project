@@ -73,6 +73,8 @@ const SOCIAL_ROUTES=[
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/confirmar$`),access:"member",write:true,run:safe(ctx=>squads.confirmFree(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/sair$`),access:"member",write:true,run:safe(ctx=>squads.leave(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/remover$`),access:"member",write:true,run:safe(ctx=>squads.kick(me(ctx),ctx.params[0],String(body(ctx).id||"")))},
+  // Código do Hidra AC do próprio jogador (campeonato começou): copiado sem aparecer na tela.
+  {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/hidra-codigo$`),access:"member",write:true,run:safe(ctx=>squads.hidraCode(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/nome$`),access:"member",write:true,run:safe(ctx=>squads.rename(me(ctx),ctx.params[0],body(ctx).nome))},
   // Chave de mata-mata: a organização marca o vencedor de cada jogo.
   {method:"POST",pattern:new RegExp(`^/api/torneios/${ID}/chave$`),access:"admin",write:true,run:safe(ctx=>{

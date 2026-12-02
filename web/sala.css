@@ -114,6 +114,30 @@
 .bh-sala-pill[data-kind="ok"]{color:var(--bh-ok);background:rgba(52,211,153,.12)}
 .bh-sala-pill[data-kind="wait"]{color:#fbbf24;background:rgba(251,191,36,.14)}
 .bh-sala-slot .bh-btn{min-height:36px;font-size:.8rem}
+/* Código do Hidra AC no card do próprio jogador (campeonato começou) */
+.bh-sala-slot:has(.bh-sala-hidra){height:auto;min-height:300px}
+.bh-sala-hidra{display:flex;flex-direction:column;align-items:center;gap:7px;width:100%;margin-top:6px}
+.bh-sala-hidra-btn{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border-radius:14px;cursor:pointer;
+  font:inherit;color:#f5f0ff;text-align:left;overflow:hidden;isolation:isolate;
+  background:linear-gradient(160deg,rgba(124,58,237,.38),rgba(20,8,40,.9));border:1px solid rgba(167,139,250,.55);
+  box-shadow:0 0 0 1px rgba(124,58,237,.15) inset,0 8px 26px -10px rgba(124,58,237,.8);transition:transform .15s,border-color .2s,box-shadow .2s}
+.bh-sala-hidra-btn::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 30%,rgba(196,181,253,.25) 50%,transparent 70%);transform:translateX(-100%);transition:transform .6s}
+.bh-sala-hidra-btn:hover{border-color:#c4b5fd;box-shadow:0 0 0 1px rgba(167,139,250,.3) inset,0 10px 30px -8px rgba(139,92,246,.95);transform:translateY(-1px)}
+.bh-sala-hidra-btn:hover::before{transform:translateX(100%)}
+.bh-sala-hidra-btn:active{transform:translateY(0) scale(.98)}
+.bh-sala-hidra-btn:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+.bh-sala-hidra-btn:disabled{cursor:progress}
+.bh-sala-hidra-ico{flex:0 0 auto;width:30px;height:30px;color:#c4b5fd;filter:drop-shadow(0 0 8px rgba(167,139,250,.7))}
+.bh-sala-hidra-txt{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+.bh-sala-hidra-txt small{font-size:.62rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#a78bfa}
+.bh-sala-hidra-txt b{font-size:.95rem;font-weight:900;white-space:nowrap}
+.bh-sala-hidra-btn[data-state=busy] .bh-sala-hidra-ico{animation:bh-hidra-pulse 1s ease-in-out infinite}
+.bh-sala-hidra-btn[data-state=ok]{border-color:#4ade80;background:linear-gradient(160deg,rgba(34,197,94,.28),rgba(8,24,14,.9));box-shadow:0 8px 26px -10px rgba(34,197,94,.8)}
+.bh-sala-hidra-btn[data-state=ok] .bh-sala-hidra-ico{color:#86efac;filter:drop-shadow(0 0 8px rgba(74,222,128,.7))}
+.bh-sala-hidra-hint{font-size:.66rem;color:rgba(221,214,254,.55);letter-spacing:.02em}
+@keyframes bh-hidra-pulse{50%{transform:scale(.86);opacity:.6}}
+@media (prefers-reduced-motion:reduce){.bh-sala-hidra-btn,.bh-sala-hidra-btn::before{transition:none}.bh-sala-hidra-btn[data-state=busy] .bh-sala-hidra-ico{animation:none}}
+.bh-sala-hidra-code{display:block;text-align:center;font-size:1.8rem;letter-spacing:.18em;padding:16px;border-radius:14px;background:rgba(124,58,237,.15);user-select:all}
 .bh-sala-boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
 .bh-sala-box{padding:18px;border-radius:18px;border:1px solid rgba(167,139,250,.18);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));display:flex;flex-direction:column;gap:12px}
 .bh-sala-box-top{display:flex;justify-content:space-between;gap:10px}
