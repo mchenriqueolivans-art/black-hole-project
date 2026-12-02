@@ -76,7 +76,8 @@ class HidraError extends Error{
 // ---------------------------------------------------------------------------------------------
 // Política: o que o app procura. Fica aqui para mudar sem atualizar o app (o app busca de novo
 // quando policy.version muda). Nomes de .exe dos jogos marcados "confirmar" ainda precisam ser
-// conferidos com o jogo instalado.
+// conferidos com o jogo instalado — a staff corrige no painel (Assinaturas → Executáveis dos jogos),
+// sem publicar; ver gameExes() em src/hidra-assinaturas.js.
 const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS","Diagnóstico (DPS)","high"],["DusmSvc","Uso de dados (Data Usage)","high"],
   ["EventLog","Log de eventos (EventLog)","high"],["SysMain","SysMain (Prefetch)","high"],["SSDPSRV","Descoberta SSDP (SSDPSRV)","low"],
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];

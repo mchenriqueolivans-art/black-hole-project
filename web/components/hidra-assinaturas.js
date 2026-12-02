@@ -41,7 +41,20 @@ function signaturesTab(session,back){
     +panel("Sugestões",table("Sugestões",'<th>Arquivo</th><th>Impressão digital</th><th>Tamanho</th><th>Onde apareceu</th><th></th>',sug,"Nenhuma sugestão agora. Aparecem aqui arquivos sem assinatura digital vistos em PCs de contas banidas.",5),
       {hint:"Arquivos raros (no máximo 3 contas), sem assinatura digital, que apareceram em PCs de contas banidas. Confira o nome e o caminho antes de marcar.",flush:true})
     +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",7),{flush:true})
-    +probeKeysPanel(session,back);
+    +probeKeysPanel(session,back)
+    +gameExesPanel(session,back);
+}
+
+/** Nomes dos .exe que o app usa para saber que o jogo está aberto (fixos ou corrigidos pela staff). */
+function gameExesPanel(session,back){
+  const {panel,table}=kit();
+  const {games,custom}=ass.gameExes();
+  const rows=games.map(g=>`<tr><td><b>${h(g.name)}</b><small class="bh-hd-sub">${custom.has(g.id)?"corrigido pela staff":"padrão do Hidra"}</small></td>
+      <td><form method="post" action="/admin/hidra/jogos" class="bh-hd-sigform">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="jogo" value="${h(g.id)}">
+        <input class="bh-input" name="exes" maxlength="600" value="${h(g.exe.join(", "))}" aria-label="Executáveis de ${h(g.name)}">
+        ${c.button({label:"Salvar",type:"submit"})}</form></td></tr>`).join("");
+  return panel("Executáveis dos jogos",table("Executáveis de cada jogo",'<th>Jogo</th><th>Nomes do processo (separados por vírgula)</th>',rows,"Nenhum jogo.",2),
+    {hint:"É assim que o Hidra sabe que o jogo está aberto (prints, teste de menu, acessos ao jogo). Para achar o nome certo: com o jogo aberto, Gerenciador de Tarefas → Detalhes. Apague o campo e salve para voltar ao padrão. Vale para todos os PCs no próximo sinal.",flush:true});
 }
 
 /** Teclas que o "Teste de menu" aperta no PC do jogador (padrão do Hidra ou as escolhidas pela staff). */

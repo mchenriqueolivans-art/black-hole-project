@@ -306,6 +306,34 @@ test("painel: staff troca as teclas do teste de menu pela aba Assinaturas",async
   assert.equal(ass.probeKeys().custom,false);
 });
 
+test("painel: staff corrige os executáveis de um jogo sem publicar",async()=>{
+  const ass=require("../src/hidra-assinaturas");
+  const before=ass.policy();
+  const fixed=before.games.find(g=>g.id==="fate-trigger").exe;
+  let page=await (await get("/admin/hidra?aba=assinaturas")).text();
+  assert.match(page,/Executáveis dos jogos/);
+  assert.ok(page.includes('name="jogo" value="fate-trigger"'));
+  const ok=await form("/admin/hidra/jogos",{jogo:"fate-trigger",exes:"Z1-Win64-Shipping.exe, FateTrigger.exe, z1-win64-shipping.exe",voltar:"/admin/hidra?aba=assinaturas"});
+  assert.equal(ok.status,302);
+  const after=ass.policy();
+  assert.notEqual(after.version,before.version,"versão muda: os apps baixam a política de novo");
+  assert.deepEqual(after.games.find(g=>g.id==="fate-trigger").exe,["Z1-Win64-Shipping.exe","FateTrigger.exe"]);
+  assert.deepEqual(after.games.find(g=>g.id==="valorant").exe,hidra.POLICY.games.find(g=>g.id==="valorant").exe,"os outros jogos não mudam");
+  page=await (await get("/admin/hidra?aba=assinaturas")).text();
+  assert.match(page,/corrigido pela staff/);
+  // Recusas: sem .exe, programa do Windows, jogo inexistente, HTML.
+  for(const [jogo,exes] of [["fate-trigger","FateTrigger"],["fate-trigger","explorer.exe"],["fate-trigger","svchost.exe"],["nao-existe","Jogo.exe"],["fate-trigger","<b>.exe"]]){
+    const bad=await form("/admin/hidra/jogos",{jogo,exes});
+    assert.equal(bad.status,400,jogo+" "+exes);
+    assert.doesNotMatch(await bad.text(),/<b>[.]exe/);
+  }
+  assert.deepEqual(ass.policy().games.find(g=>g.id==="fate-trigger").exe,["Z1-Win64-Shipping.exe","FateTrigger.exe"],"recusa não apaga o que estava salvo");
+  assert.match(await (await get("/admin/hidra?aba=auditoria")).text(),/Trocou os executáveis de um jogo/);
+  await form("/admin/hidra/jogos",{jogo:"fate-trigger",exes:""});
+  assert.deepEqual(ass.policy().games.find(g=>g.id==="fate-trigger").exe,fixed);
+  assert.equal(store.row("SELECT 1 AS x FROM hidra_settings WHERE key='game_exes'"),undefined);
+});
+
 test("v1.8: janelas do teste de menu em português, tecla sem foco, saúde do app e prints que não chegam",async()=>{
   const d=newDevice("18");
   const T=Date.now();

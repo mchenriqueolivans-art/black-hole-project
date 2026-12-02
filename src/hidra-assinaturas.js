@@ -40,8 +40,9 @@ function policy(){
     else signatures[list].push({match:r.value,label:r.label,severity:r.severity});
   }
   const keys=probeKeys().keys;
-  const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys])).digest("hex").slice(0,8);
-  const value={...base,version:base.version+"+"+rev,signatures,menu_probe_keys:keys};
+  const {games,custom}=gameExes();
+  const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys,custom.size?games:0])).digest("hex").slice(0,8);
+  const value={...base,version:base.version+"+"+rev,signatures,menu_probe_keys:keys,games};
   cache={at:Date.now(),value};
   return value;
 }
@@ -78,6 +79,57 @@ function setProbeKeys(adminId,text,{now=Date.now()}={}){
   store.audit("hidra.probe_keys",null,String(adminId),keys.length?keys.join(", "):"padrão");
   invalidate();
   return probeKeys();
+}
+
+// ---- executáveis dos jogos --------------------------------------------------------------------
+// Os nomes fixos de alguns jogos são palpites (ver "confirmar" em src/hidra-ac.js). A staff corrige
+// pelo painel sem publicar: hidra_settings('game_exes') = {id_do_jogo:["Nome.exe",...]}.
+// O app compara o nome inteiro do processo (com .exe), sem diferenciar maiúsculas (PROTOCOLO, "games").
+const GAME_EXE=/^[A-Za-z0-9][A-Za-z0-9 ._()+-]{0,58}\.exe$/i;
+const MAX_GAME_EXES=8;
+// Processo do Windows como "jogo" deixaria o app achando que o jogo está sempre aberto (prints sem parar).
+const SYSTEM_EXES=()=>new Set([...hidra.POLICY.masquerade.map(m=>m.name.toLowerCase()),"system","registry","searchhost.exe","textinputhost.exe"]);
+function savedGameExes(){
+  try{
+    const saved=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key='game_exes'")?.value||"null");
+    return saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{};
+  }catch{return {};}
+}
+/** Jogos com os .exe em uso: os fixos, trocados pelos que a staff salvou. */
+function gameExes(){
+  const saved=savedGameExes(),custom=new Set();
+  const games=hidra.POLICY.games.map(g=>{
+    const list=saved[g.id];
+    if(Array.isArray(list)&&list.length&&list.length<=MAX_GAME_EXES&&list.every(x=>typeof x==="string"&&GAME_EXE.test(x))){
+      custom.add(g.id);
+      return {...g,exe:[...list]};
+    }
+    return {...g,exe:[...g.exe]};
+  });
+  return {games,custom};
+}
+/** Staff troca os .exe de um jogo (separados por vírgula). Vazio = volta para os nomes fixos. */
+function setGameExes(adminId,gameId,text,{now=Date.now()}={}){
+  const game=hidra.POLICY.games.find(g=>g.id===String(gameId||""));
+  if(!game)throw new hidra.HidraError(400,"invalid_game","Jogo desconhecido.");
+  const seen=new Set(),list=[],system=SYSTEM_EXES();
+  for(const raw of String(text??"").split(/[,;\r\n]+/)){
+    const x=raw.trim();
+    if(!x)continue;
+    if(!GAME_EXE.test(x))throw new hidra.HidraError(400,"invalid_exe","Nome inválido: \""+clip(x,40)+"\". Use o nome do processo como aparece no Gerenciador de Tarefas → Detalhes, terminando em .exe (ex.: FateTrigger-Win64-Shipping.exe).");
+    if(system.has(x.toLowerCase()))throw new hidra.HidraError(400,"system_exe","\""+clip(x,40)+"\" é um programa do Windows, não do jogo: o app acharia que o jogo está sempre aberto.");
+    if(seen.has(x.toLowerCase()))continue;
+    seen.add(x.toLowerCase());list.push(x);
+  }
+  if(list.length>MAX_GAME_EXES)throw new hidra.HidraError(400,"too_many_exes","No máximo "+MAX_GAME_EXES+" nomes por jogo.");
+  const saved=savedGameExes();
+  if(list.length)saved[game.id]=list;else delete saved[game.id];
+  if(!Object.keys(saved).length)store.run("DELETE FROM hidra_settings WHERE key='game_exes'");
+  else store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES('game_exes',?,?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,JSON.stringify(saved),String(adminId),now);
+  store.audit("hidra.game_exes",null,String(adminId),game.name+": "+(list.length?list.join(", "):"padrão"));
+  invalidate();
+  return gameExes();
 }
 
 // ---- cadastro pela staff ----------------------------------------------------------------------
@@ -182,4 +234,4 @@ function shaForPath(deviceId,path){
   return store.row("SELECT sha256 FROM hidra_file_sightings WHERE device_id=? AND path=? ORDER BY last_seen DESC LIMIT 1",Number(deviceId),String(path||""))?.sha256||null;
 }
 
-module.exports={policy,invalidate,probeKeys,setProbeKeys,addSignature,removeSignature,signatures,addFiles,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL};
+module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addSignature,removeSignature,signatures,addFiles,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL};
