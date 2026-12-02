@@ -48,7 +48,7 @@ const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
 /** Erro com status HTTP e código estável para o app (o texto vai para a tela do jogador). */
 class HidraError extends Error{
-  constructor(status,code,message){super(message);this.status=status;this.code=code;}
+  constructor(status,code,message,extra=null){super(message);this.status=status;this.code=code;this.extra=extra;}
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -199,6 +199,8 @@ function activeBan({discordId,hw}={}){
   return candidates.find(b=>parts.filter(([col,v])=>b[col]===v).length>=2)||null;
 }
 const banMessage=b=>"Este PC ou esta conta está banido do Hidra AC. Motivo: "+(b.reason||"decisão da organização")+". Fale com a organização para contestar.";
+// O app mostra a tela de banimento (trava de 40 s em todos os monitores) UMA vez por banimento: ban.id identifica.
+const bannedError=b=>new HidraError(403,"banned",banMessage(b),{ban:{id:Number(b.id),reason:String(b.reason||""),since:new Date(Number(b.created_at)).toISOString()}});
 
 // ---- pareamento -------------------------------------------------------------------------------
 /** Gera um código de pareamento para a conta (invalida os anteriores ainda não usados). */
@@ -207,7 +209,7 @@ function createPairCode(discordId,now=Date.now()){
   const recent=store.row("SELECT COUNT(*) n FROM hidra_pair_codes WHERE discord_id=? AND created_at>?",String(discordId),now-3600000).n;
   if(recent>=CODES_PER_HOUR)throw new HidraError(429,"rate_limited","Você gerou muitos códigos na última hora. Espere um pouco e tente de novo.");
   const ban=activeBan({discordId});
-  if(ban)throw new HidraError(403,"banned",banMessage(ban));
+  if(ban)throw bannedError(ban);
   let code="";
   const bytes=crypto.randomBytes(8);
   for(const b of bytes)code+=CODE_ALPHABET[b%CODE_ALPHABET.length];
@@ -231,7 +233,7 @@ function pair(body,{ip="",now=Date.now()}={}){
     if(!row||row.used_at||row.expires_at<now)throw new HidraError(400,"invalid_code","Código inválido ou vencido. Gere outro no site.");
     store.run("UPDATE hidra_pair_codes SET used_at=? WHERE code_hash=?",now,row.code_hash);
     const ban=activeBan({discordId:row.discord_id,hw});
-    if(ban)throw new HidraError(403,"banned",banMessage(ban));
+    if(ban)throw bannedError(ban);
     // O mesmo PC pareado de novo na mesma conta substitui o aparelho antigo.
     store.run("UPDATE hidra_devices SET revoked_at=?,revoked_by='repareado' WHERE discord_id=? AND hw_machine=? AND revoked_at IS NULL",now,row.discord_id,hw.machine);
     const active=store.all("SELECT id FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY id",row.discord_id);
@@ -253,7 +255,7 @@ function authDevice(header){
   const device=store.row("SELECT * FROM hidra_devices WHERE token_hash=?",sha256("token:"+m[1].toLowerCase()));
   if(!device||device.revoked_at)throw new HidraError(401,"revoked","Este PC foi desconectado. Gere um código novo no site.");
   const ban=activeBan({discordId:device.discord_id,hw:{machine:device.hw_machine,board:device.hw_board,disk:device.hw_disk}});
-  if(ban)throw new HidraError(403,"banned",banMessage(ban));
+  if(ban)throw bannedError(ban);
   return device;
 }
 

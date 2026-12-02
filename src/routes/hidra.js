@@ -41,7 +41,7 @@ async function readJson(req){
 function fail(res,error){
   if(error instanceof hidra.HidraError){
     const extra=error.status===429?{"Retry-After":"60"}:{};
-    return json(res,error.status,{ok:false,error:error.code,message:error.message},extra);
+    return json(res,error.status,{ok:false,error:error.code,message:error.message,...(error.extra||{})},extra);
   }
   console.error("[HIDRA]",error&&error.message);
   return json(res,500,{ok:false,error:"internal",message:"Falha no servidor. Tente de novo em instantes."});

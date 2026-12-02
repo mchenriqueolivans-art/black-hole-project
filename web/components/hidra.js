@@ -7,6 +7,7 @@
  * Toda decisão é da staff: o app só relata (ver src/hidra-ac.js).
  */
 const c=require("./index");
+const {assetUrl}=require("../../src/static-assets");
 const store=require("../../src/store");
 const hidra=require("../../src/hidra-ac");
 const {findGame}=require("../../src/games");
@@ -67,7 +68,7 @@ function memberPage(session,{code="",expiresAt=0,error=""}={}){
       <small>Vale até ${h(new Date(expiresAt).toLocaleTimeString("pt-BR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}))} e só funciona uma vez.</small></div>`:"";
   const body=`<div class="bh-hd">
   <div class="bh-wrap">
-    <header class="bh-hd-head"><span class="bh-hd-eyebrow">Anti-cheat dos campeonatos</span><h1>Hidra AC</h1>
+    <header class="bh-hd-head"><img class="bh-hd-logo" src="${assetUrl("images/hidra-logo.webp")}" alt="Hidra Ant Cheater" width="390" height="360"><span class="bh-hd-eyebrow">Anti-cheat dos campeonatos</span><h1>Hidra AC</h1>
       <p>Deixe o Hidra AC aberto durante as partidas do campeonato. Ele confere o seu PC e avisa a organização que você está jogando limpo.</p></header>
     ${error?`<p class="bh-hd-flash is-error" role="alert">${h(error)}</p>`:""}
     ${ban?`<p class="bh-hd-flash is-error" role="alert">Esta conta está banida do Hidra AC. Motivo: ${h(ban.reason)}. Para contestar, fale com a organização.</p>`:""}

@@ -103,7 +103,10 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   assert.equal((await form("/admin/hidra/banir",sOrg,{discord_id:ana,motivo:"Cheat Engine na final",voltar:"/admin/hidra/jogador/"+ana})).status,302);
   const banned=await api("/api/ac/sinal",{seq:3,boot_id:"boot-http-0001"},token);
   assert.equal(banned.status,403);
-  assert.equal((await banned.json()).error,"banned");
+  const bannedBody=await banned.json();
+  assert.equal(bannedBody.error,"banned");
+  assert.equal(bannedBody.ban.reason,"Cheat Engine na final","o app recebe o motivo e o id para a tela de banimento");
+  assert.ok(Number.isInteger(bannedBody.ban.id)&&/^\d{4}-/.test(bannedBody.ban.since));
   assert.match(await (await get("/hidra",sAna)).text(),/banida do Hidra AC/);
   await form("/admin/hidra/desbanir",sOrg,{discord_id:ana});
   assert.equal((await api("/api/ac/sinal",{seq:4,boot_id:"boot-http-0001"},token)).status,200);
