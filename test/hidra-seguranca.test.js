@@ -371,7 +371,7 @@ test("v1.8: janelas do teste de menu em português, tecla sem foco, saúde do ap
   hidra.addFindings(d.device,{findings:[{code:"MENU_PROBE",severity:"high",label:"Menu apareceu ao apertar F8",detail:"janela nova: loaderx.exe",
     data:{keys:[{key:"F8",sem_foco:false,diff_pct:9.26,closed_diff_pct:0.1,changed_windows:[],
         new_windows:[{pid:4321,exe:"loaderx.exe",caminho:"C:/Users/x/Downloads/loaderx.exe",titulo:"menu",classe:"WindowsForms10",assinatura:"nenhuma",captura:"escondida",retangulo:"700,350,520x380",lixo:"fora"}]},
-      {key:"Insert",sem_foco:true,diff_pct:0,closed_diff_pct:0,new_windows:[],changed_windows:[]}]}}]},{now:T});
+      {key:"Insert",sem_foco:true,diff_pct:0,closed_diff_pct:0,new_windows:[],changed_windows:[]}],cobertura:"mostrada",bloqueio:"ativo"}}]},{now:T});
   const saved=JSON.parse(store.row("SELECT data_json FROM hidra_findings WHERE device_id=? AND code='MENU_PROBE'",d.device.id).data_json);
   assert.deepEqual(saved.keys[0].new_windows[0],{exe:"loaderx.exe",path:"C:/Users/x/Downloads/loaderx.exe",class:"WindowsForms10",title:"menu",signature:"nenhuma",rect:"700,350,520x380",pid:4321,hidden:true});
   assert.equal(saved.keys[0].sem_foco,undefined);
@@ -387,6 +387,7 @@ test("v1.8: janelas do teste de menu em português, tecla sem foco, saúde do ap
   assert.ok(strip.includes('href="/admin/hidra/print/'+shotF8+'"'),"tira de prints tem o F8");
   assert.match(strip,/<b>F8 · algo apareceu<[/]b>/);
   assert.ok(!strip.includes("Insert"));
+  assert.match(page,/Tela do Hidra: apareceu · mouse e teclado bloqueados/);
   assert.match(page,/<b>F8<[/]b>: janela nova: loaderx[.]exe, título &quot;menu&quot;, classe WindowsForms10, assinatura nenhuma, escondida do print, em C:[/]Users[/]x[/]Downloads[/]loaderx[.]exe · tela mudou 9,3%/);
   assert.match(page,/<li><b>Insert<[/]b>: não testada — o jogo não estava em primeiro plano<[/]li>/);
 

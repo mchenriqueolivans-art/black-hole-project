@@ -229,7 +229,11 @@ function probeSummary(f){
     const hit=news.length||changed.length||Number(k.diff_pct)>3;
     return `<li${hit?' data-warn="1"':""}><b>${h(k.key||"?")}</b>: ${h([news.length?"janela nova: "+news.join(" | "):"",changed.length?"janela mudou: "+changed.join(" | "):"",
       "tela mudou "+Number(k.diff_pct||0).toLocaleString("pt-BR")+"%"+(Number(k.diff_pct)>3?" (voltou a "+Number(k.closed_diff_pct||0).toLocaleString("pt-BR")+"% ao apertar de novo)":"")].filter(Boolean).join(" · "))}</li>`;}).join("");
-  return `<ul class="bh-hd-probe">${rows}</ul>`;
+  // App 1.7.0 (protocolo v1.9): se a tela "Conectando o computador ao sistema" apareceu e se o jogador ficou sem mouse/teclado.
+  const COVER={mostrada:"apareceu",desligada:"saiu no meio (o jogo perdeu o foco ou bateu o teto de 30 s)",sem_cobertura:"não apareceu"};
+  const LOCK={ativo:"mouse e teclado bloqueados",teto_30s:"bloqueio solto pelo teto de 30 s",sem_bloqueio:"sem bloqueio (app sem administrador)"};
+  const extra=[d.cobertura&&"Tela do Hidra: "+(COVER[d.cobertura]||d.cobertura),d.bloqueio&&(LOCK[d.bloqueio]||d.bloqueio)].filter(Boolean).join(" · ");
+  return `<ul class="bh-hd-probe">${rows}</ul>${extra?`<p class="bh-hd-sub">${h(extra)}</p>`:""}`;
 }
 
 function findingRows(session,list,back,{showPlayer=true}={}){
