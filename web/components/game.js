@@ -246,14 +246,17 @@ function cupHero(game,guildActions,tournaments,{session,loginHref,market=false})
         <a class="bh-btn bh-gt-cta" href="#mercado">Ver o mercado</a>
         <a class="bh-btn bh-gt-cta" data-variant="ghost" href="/jogo/${h(game.id)}/guildas">Ver guildas do jogo</a></div></article>`;
   }else if(t){
-    const live=isLive(t);
+    // Regra do dono (2026-12-01): o ADM fechou as inscrições = campeonato iniciado ("Ao vivo").
+    const live=isLive(t),closedSoon=false;
     const sl=cupSlots(t),n=Math.max(1,Number(t.players_per_team)||1),left=live?"":countdown(t.starts_at);
+    const forming=store.row("SELECT COUNT(*) n FROM squad_rooms WHERE tournament_id=? AND status='open'",t.id).n;
+    const cardArt=h(assetUrl(typeArt(game.id,typeOf(t).id)));
     card=`<article class="bh-gt-next" data-type="${h(typeOf(t).id)}">
-      <span class="bh-gt-next-media" aria-hidden="true"><img class="bh-gt-next-art" src="${art}" alt="" loading="eager"></span>
-      <div class="bh-gt-next-body"><p class="bh-gt-next-kicker${live?" is-live":""}">${live?"Ao vivo":"Próxima copa"} · ${h(typeOf(t).name)}</p>
+      <span class="bh-gt-next-media" aria-hidden="true"><img class="bh-gt-next-art" src="${cardArt}" alt="" loading="eager"></span>
+      <div class="bh-gt-next-body"><p class="bh-gt-next-kicker${live?" is-live":""}">${live?"Ao vivo":closedSoon?"Vagas fechadas":"Próxima copa"} · ${h(typeOf(t).name)}</p>
         <h2><a href="${cupHref(t)}">${h(t.title)}</a></h2>
         <p class="bh-gt-next-when">${live?`<b class="bh-gt-live">● Em andamento</b> · inscrições fechadas`:left?`Começa em <b data-start="${h(t.starts_at)}">${left}</b>`:`<b>${h(fmtDayTime(t.starts_at))}</b>`}</p>
-        <p class="bh-gt-next-info">${n>1?`Time de ${n}`:"Solo"} · ${h(cupFee(t))} · ${sl.full?"vagas esgotadas":`${sl.taken} de ${sl.capacity} vagas`}</p>
+        <p class="bh-gt-next-info">${n>1?`Time de ${n}`:"Solo"} · ${h(cupFee(t))} · ${sl.full?"vagas esgotadas":`${sl.taken} de ${sl.capacity} vagas`}${forming?` · ${forming} ${forming===1?"time montando":"times montando"}`:""}</p>
         <span class="bh-gt-bar"><i data-pct="${sl.pct}"></i></span>
         ${cupAction(t,{session,loginHref,full:sl.full})}
         <a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}/chave">Ver campeonato</a></div></article>`;
