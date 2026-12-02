@@ -34,6 +34,46 @@ internal static class R7Tests
         t.Eq(HidraAC.Platform.Signer.Inspect(Environment.ProcessPath!).Status, "nenhuma", "exe de teste: nenhuma");
         t.Eq(HidraAC.Platform.Signer.Inspect(@"C:\nao\existe.exe").Status, "nenhuma", "arquivo que nao existe: nenhuma");
 
+        t.Group("v1.4: INJECTOR_IMPORTS (tabela de importacao do PE)");
+        foreach (var is64 in new[] { false, true })
+        {
+            var bits = is64 ? "64" : "32";
+            var pe = PeSample.Build(is64, new[] { "OpenProcess", "VirtualAllocEx", "WriteProcessMemory", "GetTickCount" }, new[] { "NtCreateThreadEx" });
+            var r = PeImports.Parse(pe)!;
+            t.Eq(r.Is64, is64, $"PE{bits}: arquitetura");
+            t.True(r.Dlls.Contains("KERNEL32.dll") && r.Dlls.Contains("ntdll.dll"), $"PE{bits}: DLLs normais e delay-load");
+            t.True(r.Functions.Contains("WriteProcessMemory") && r.Functions.Contains("NtCreateThreadEx"), $"PE{bits}: funcoes das duas tabelas");
+            t.Eq(PeImports.InjectionApis(r.Functions), new[] { "OpenProcess", "VirtualAllocEx", "WriteProcessMemory", "NtCreateThreadEx" }, $"PE{bits}: conjunto de injecao completo (exec via delay-load)");
+            var noExec = PeImports.Parse(PeSample.Build(is64, new[] { "OpenProcess", "VirtualAllocEx", "WriteProcessMemory" }, Array.Empty<string>()))!;
+            t.Eq(PeImports.InjectionApis(noExec.Functions).Count, 0, $"PE{bits}: sem API de execucao remota nao e injetor");
+        }
+        t.Eq(PeImports.Parse(new byte[100]), null, "nao e PE");
+        var notepad = PeImports.Parse(File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "notepad.exe")));
+        t.True(notepad is not null && notepad.Functions.Count > 10 && PeImports.InjectionApis(notepad.Functions).Count == 0, "PE real (notepad): le importacoes e nao e injetor");
+        t.Eq(BehaviorRules.InjectorSeverity("downloads"), "high", "injetor em Downloads = high");
+        t.Eq(BehaviorRules.InjectorSeverity("process"), "high", "injetor rodando = high");
+        t.Eq(BehaviorRules.InjectorSeverity("module"), "medium", "injetor em outro lugar = medium");
+
+        t.Group("v1.4: MASQUERADE e ELEVATED_PROCESS");
+        var rar = new MasqueradeRule { Name = "winrar.exe", Signer = "win.rar GmbH", Paths = new() { @"\Program Files\WinRAR\" } };
+        t.Eq(BehaviorRules.MasqueradeReason(rar, @"C:\Program Files\WinRAR\WinRAR.exe", "valida", "win.rar GmbH"), null, "WinRAR de verdade");
+        t.Eq(BehaviorRules.MasqueradeReason(rar, @"C:\Users\x\AppData\Local\Temp\winrar.exe", "valida", "win.rar GmbH"), "fora da pasta esperada", "fora da pasta");
+        t.Eq(BehaviorRules.MasqueradeReason(rar, @"C:\Program Files\WinRAR\WinRAR.exe", "nenhuma", ""), "sem a assinatura de win.rar GmbH", "sem assinatura");
+        t.Eq(BehaviorRules.MasqueradeReason(rar, @"C:\Program Files\WinRAR\WinRAR.exe", "valida", "Fulano Ltda"), "assinado por Fulano Ltda, esperado win.rar GmbH", "assinante errado");
+        var roots = new[] { @"C:\Windows", @"C:\Program Files", @"C:\Program Files (x86)" };
+        var watch = new[] { "spotify.exe", "discord" };
+        t.Eq(BehaviorRules.ElevatedSeverity("Spotify.exe", @"C:\Users\x\AppData\Roaming\Spotify\Spotify.exe", "valida", watch, roots, false, false), "medium", "Spotify elevado (assinado) = medium");
+        t.Eq(BehaviorRules.ElevatedSeverity("Discord.exe", @"C:\x\Discord.exe", "nenhuma", watch, roots, false, false), "high", "da lista sem assinatura = high");
+        t.Eq(BehaviorRules.ElevatedSeverity("loader.exe", @"C:\Users\x\Desktop\loader.exe", "nenhuma", watch, roots, false, false), "high", "elevado sem assinatura fora do sistema = high");
+        t.Eq(BehaviorRules.ElevatedSeverity("tool.exe", @"C:\Program Files\Tool\tool.exe", "nenhuma", watch, roots, false, false), null, "em Program Files nao acusa");
+        t.Eq(BehaviorRules.ElevatedSeverity("app.exe", @"C:\Users\x\app.exe", "valida", watch, roots, false, false), null, "assinado fora da lista nao acusa");
+        t.Eq(BehaviorRules.ElevatedSeverity("x.exe", @"C:\Users\x\x.exe", "nenhuma", watch, roots, isGame: true, isSelf: false), null, "o jogo fica de fora");
+        t.Eq(BehaviorRules.ElevatedSeverity("EasyAntiCheat.exe", @"C:\x\EasyAntiCheat.exe", "nenhuma", watch, roots, false, false), null, "anti-cheat fica de fora");
+        t.Eq(BehaviorRules.ElevatedSeverity("HidraAC.exe", @"C:\x\HidraAC.exe", "nenhuma", watch, roots, false, isSelf: true), null, "o proprio Hidra fica de fora");
+        t.Eq(HidraAC.Checks.TokenInfo.IsElevated(Environment.ProcessId), HidraAC.Platform.SystemProbe.IsAdmin(), "elevacao do proprio processo pelo token");
+        var pol = Policy.Parse("""{"masquerade":[{"name":"winrar.exe","signer":"win.rar GmbH","paths":["\\Program Files\\WinRAR\\",""]}],"elevated_watch":["spotify.exe",""],"overlay_allowlist":["discord"],"handle_allowlist":["steam"]}""");
+        t.Eq((pol.Masquerade.Single().Paths.Count, pol.ElevatedWatch.Count, pol.OverlayAllowlist.Single(), pol.HandleAllowlist.Single()), (1, 1, "discord", "steam"), "politica v1.4 lida");
+
         var live = HidraAC.Platform.PcInfoCollector.Collect(false);
         t.True(live.Os is not null && live.Build is not null && live.Monitors >= 1 && live.RamGb > 0, "coleta real (WMI/registro) neste PC");
     }

@@ -58,6 +58,12 @@ public static class FindingCodes
     public const string ServiceTurnedOffDuringRun = "SERVICE_TURNED_OFF_DURING_RUN";
     public const string HashMatch = "HASH_MATCH";
     public const string StringMatch = "STRING_MATCH";
+    public const string InjectorImports = "INJECTOR_IMPORTS";
+    public const string Masquerade = "MASQUERADE";
+    public const string ElevatedProcess = "ELEVATED_PROCESS";
+    public const string WindowHiddenFromCapture = "WINDOW_HIDDEN_FROM_CAPTURE";
+    public const string OverlayWindow = "OVERLAY_WINDOW";
+    public const string GameHandleAccess = "GAME_HANDLE_ACCESS";
 }
 
 public sealed class Finding

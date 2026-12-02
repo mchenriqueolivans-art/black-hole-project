@@ -84,6 +84,22 @@ public sealed class FingerprintCheck : ICheck
                     hashedNow++;
                 }
 
+                // INJECTOR_IMPORTS: so em executavel SEM assinatura valida; le a tabela de importacao do arquivo uma vez.
+                if (entry.InjectionApis is null)
+                {
+                    var status = Signer.Inspect(c.Path).Status;
+                    entry.InjectionApis = status == "valida"
+                        ? Array.Empty<string>()
+                        : PeImports.Parse(File.ReadAllBytes(c.Path)) is { } pe ? PeImports.InjectionApis(pe.Functions) : Array.Empty<string>();
+                }
+                if (entry.InjectionApis.Count > 0)
+                {
+                    var si = Signer.Inspect(c.Path);
+                    findings.Add(Finding.Create(FindingCodes.InjectorImports, BehaviorRules.InjectorSeverity(c.Source), "Injetor (importações)",
+                            $"{c.Path}: {string.Join(", ", entry.InjectionApis)}", ctx.NowUtc)
+                        .With(("caminho", c.Path), ("sha256", entry.Sha256), ("apis", string.Join(",", entry.InjectionApis)), ("assinatura", si.Status)));
+                }
+
                 if (hashes.TryGetValue(entry.Sha256, out var hs))
                 {
                     var si = Signer.Inspect(c.Path);

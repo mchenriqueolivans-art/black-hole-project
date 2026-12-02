@@ -58,6 +58,14 @@ public sealed class Policy
     public int ReportWindowHours { get; set; } = 48;
     /// <summary>Pastas de log de jogos para o relatorio (ex.: FiveM), com variaveis de ambiente.</summary>
     public List<GameLogDir> GameLogDirs { get; set; } = new();
+    /// <summary>v1.4: softwares conhecidos (nome, assinante esperado, pastas esperadas) para MASQUERADE.</summary>
+    public List<MasqueradeRule> Masquerade { get; set; } = new();
+    /// <summary>v1.4: processos que normalmente nao rodam elevados (ELEVATED_PROCESS).</summary>
+    public List<string> ElevatedWatch { get; set; } = new();
+    /// <summary>v1.4: overlays conhecidos (OVERLAY_WINDOW nao acusa).</summary>
+    public List<string> OverlayAllowlist { get; set; } = new();
+    /// <summary>v1.4: processos que podem ter handle do jogo (GAME_HANDLE_ACCESS nao acusa).</summary>
+    public List<string> HandleAllowlist { get; set; } = new();
     public List<RequiredService> RequiredServices { get; set; } = new();
     /// <summary>v1.1: servicos do sistema vigiados alem dos obrigatorios (fora da tela e do botao Ativar).</summary>
     public List<RequiredService> WatchServices { get; set; } = new();
@@ -80,6 +88,11 @@ public sealed class Policy
             PrintMinutesInGame = PrintMinutesInGame <= 0 ? null : Math.Clamp(PrintMinutesInGame.Value, 0.25, 240);
         ReportWindowHours = Math.Clamp(ReportWindowHours <= 0 ? 48 : ReportWindowHours, 1, 24 * 30);
         GameLogDirs = (GameLogDirs ?? new()).Where(d => d is not null && !string.IsNullOrWhiteSpace(d.Dir)).ToList();
+        Masquerade = (Masquerade ?? new()).Where(m => m is not null && !string.IsNullOrWhiteSpace(m.Name)).ToList();
+        foreach (var m in Masquerade) m.Paths = (m.Paths ?? new()).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        ElevatedWatch = CleanList(ElevatedWatch);
+        OverlayAllowlist = CleanList(OverlayAllowlist);
+        HandleAllowlist = CleanList(HandleAllowlist);
         if (ScanSecondsInGame is not null)
             ScanSecondsInGame = ScanSecondsInGame <= 0 ? null : Math.Clamp(ScanSecondsInGame.Value, 10, 3600);
 
@@ -131,6 +144,9 @@ public sealed class Policy
                 Severity = string.IsNullOrWhiteSpace(s.Severity) ? null : Core.Severity.Normalize(s.Severity),
             })
             .ToList();
+
+    private static List<string> CleanList(List<string>? list)
+        => (list ?? new()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList();
 
     private static List<Signature> Clean(List<Signature>? list)
         => (list ?? new())
@@ -190,4 +206,12 @@ public sealed class Policy
           {"match":"VID_16C0&PID_047E","label":"Teensy Mouse","severity":"high"},
           {"match":"VID_2E8A","label":"Raspberry Pi RP2040/RP2350 (pode emular mouse/teclado)","severity":"medium"}] } }
     """;
+}
+
+/// <summary>v1.4 masquerade: {"name":"winrar.exe","signer":"win.rar GmbH","paths":["\Program Files\WinRAR\\"]}.</summary>
+public sealed class MasqueradeRule
+{
+    public string Name { get; set; } = "";
+    public string Signer { get; set; } = "";
+    public List<string> Paths { get; set; } = new();
 }

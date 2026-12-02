@@ -101,6 +101,8 @@ public sealed class FingerprintEntry
     public required string Signer { get; init; }
     public string? StringsKey { get; set; }
     public List<string> StringHits { get; set; } = new();
+    /// <summary>APIs do conjunto de injecao (null = ainda nao analisado; vazio = nao e injetor).</summary>
+    public IReadOnlyList<string>? InjectionApis { get; set; }
 }
 
 /// <summary>Cache por execucao: nunca o mesmo arquivo duas vezes; controla quais hashes ja foram enviados.</summary>

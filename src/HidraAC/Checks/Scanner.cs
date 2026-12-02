@@ -83,6 +83,8 @@ public sealed class Scanner
         new PostureCheck(),
         new InputCheck(input),
         new FingerprintCheck(fingerprints ?? new FingerprintCache()),
+        new MasqueradeCheck(),
+        new ElevatedProcessCheck(),
     };
 
     public ScanResult Run(ScanContext ctx)
