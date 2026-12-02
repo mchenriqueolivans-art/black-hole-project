@@ -317,7 +317,12 @@ test("v1.8: janelas do teste de menu em português, tecla sem foco, saúde do ap
   assert.deepEqual(saved.keys[0].new_windows[0],{exe:"loaderx.exe",path:"C:/Users/x/Downloads/loaderx.exe",class:"WindowsForms10",title:"menu",signature:"nenhuma",rect:"700,350,520x380",pid:4321,hidden:true});
   assert.equal(saved.keys[0].sem_foco,undefined);
   assert.equal(saved.keys[1].sem_foco,true);
+  // O print ao lado do alerta é o da tecla que abriu o menu, não o mais perto do horário do alerta.
+  const shotF8=hidra.savePrint(d.device,jpeg(8),{reason:"pedido",note:"teste-menu: F8",now:T-3000}).id;
+  const shotLater=hidra.savePrint(d.device,jpeg(9),{reason:"pedido",note:"teste-menu: RightShift",now:T-500}).id;
   const page=await (await get("/admin/hidra/jogador/"+d.id+"?aba=avisos")).text();
+  assert.ok(page.includes('class="bh-hd-aviso-shot" href="/admin/hidra/print/'+shotF8+'"'),"mostra o print do F8");
+  assert.ok(!page.includes('class="bh-hd-aviso-shot" href="/admin/hidra/print/'+shotLater+'"'));
   assert.match(page,/<b>F8<[/]b>: janela nova: loaderx[.]exe, título &quot;menu&quot;, classe WindowsForms10, assinatura nenhuma, escondida do print, em C:[/]Users[/]x[/]Downloads[/]loaderx[.]exe · tela mudou 9,3%/);
   assert.match(page,/<li><b>Insert<[/]b>: não testada — o jogo não estava em primeiro plano<[/]li>/);
 

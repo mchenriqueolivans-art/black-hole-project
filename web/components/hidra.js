@@ -179,6 +179,16 @@ function markFileButton(session,f,back){
 }
 
 /** O que o app anotou sobre o print: tela preta, tecla do teste de menu, janelas que não aparecem na imagem. */
+/** No teste de menu, o print que interessa é o da tecla que fez algo aparecer (não o mais próximo do alerta). */
+function probePrint(prints,f){
+  if(f.code!=="MENU_PROBE")return null;
+  let d={};try{d=JSON.parse(f.data_json||"{}");}catch{d={};}
+  const hit=(Array.isArray(d.keys)?d.keys:[]).find(k=>!k.sem_foco&&((k.new_windows||[]).length||(k.changed_windows||[]).length||Number(k.diff_pct)>3));
+  if(!hit)return null;
+  const at=Number(f.first_seen);
+  return prints.filter(p=>p.note==="teste-menu: "+hit.key&&Number(p.created_at)<=at+10000&&Number(p.created_at)>=at-120000)
+    .sort((a,b)=>Number(b.created_at)-Number(a.created_at))[0]||null;
+}
 function printNote(p){
   const out=[];
   if(p.note==="tela-preta")out.push("tela preta (o jogo bloqueou)");
@@ -318,7 +328,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
     content=panel("Prints (últimos 7 dias)",cards?`<ul class="bh-hd-prints bh-hd-prints--big">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print guardado.</p>',
       {hint:"Automáticos a cada 2 min com o jogo aberto e na hora de um alerta grave. Clique para ampliar."});
   }else if(current==="avisos"){
-    const rows=alerts.map(f=>{const p=printNear(d.prints,f.first_seen);
+    const rows=alerts.map(f=>{const p=probePrint(d.prints,f)||printNear(d.prints,f.first_seen);
       return `<li class="bh-hd-aviso" data-sev="${h(f.severity)}"><div class="bh-hd-aviso-text">
         <div class="bh-hd-aviso-top">${sev(f.severity)}<time>${h(stamp(f.first_seen))}</time>${f.status!=="open"?`<span class="bh-hd-sub">${f.status==="dismissed"?"descartado":"confirmado"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
         <b>${h(CODE_LABEL[f.code]||f.code)}</b>${f.label?`<span class="bh-hd-sub">${h(f.label)}</span>`:""}
