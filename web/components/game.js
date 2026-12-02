@@ -22,7 +22,7 @@ const community=require("../../src/community");
 const requestContext=require("../../src/request-context");
 const {guildDialogs}=require("./guilds");
 const {html:h,fmtDay,fmtDayTime}=require("../../src/security");
-const {typesFor,findType,typeOf}=require("../../src/tournament-types");
+const {typesFor,findType,typeOf,iconOf}=require("../../src/tournament-types");
 const {assetUrl}=require("../../src/static-assets");
 
 // cut:true = imagem recortada, sem fundo (não recebe a máscara que funde no preto).
@@ -223,14 +223,7 @@ function cupAction(t,{session,loginHref,full}){
   if(!session)return `<a class="bh-btn bh-gt-cta" href="${h(loginHref)}">Entrar para inscrever</a>`;
   if(room)return `<a class="bh-btn bh-gt-cta" href="/sala/${Number(room.id)}">Abrir minha sala</a>`;
   if(full)return `<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}">Vagas esgotadas</a>`;
-  if(!community.inGuildOfGame(String(session.userId),t.game_id))return `<button class="bh-btn bh-gt-cta" type="button" data-bh-open="precisa-guilda">Inscrever meu time</button>`;
   return `<a class="bh-btn bh-gt-cta" href="/sala/nova/${Number(t.id)}">Inscrever meu time</a>`;
-}
-/** Painel pequeno (dono, 2026-12-01): sem guilda no jogo, leva à página de guildas para criar ou entrar. */
-function needGuildModal(game){
-  return c.modal({id:"precisa-guilda",title:"Você precisa de uma guilda",
-    body:`<p class="bh-muted">Para inscrever um time em ${h(game.name)}, você precisa fazer parte de uma guilda desse jogo. Crie a sua ou entre em uma.</p>`,
-    actions:c.button({label:"Criar ou entrar em uma guilda",href:"/jogo/"+game.id+"/guildas"})+'<button class="bh-btn" type="button" data-variant="ghost" data-bh-close>Agora não</button>'});
 }
 /** Abertura da página do jogo (dono, 2026-12-01: "próxima copa em destaque" em todos os jogos):
  *  fundo com as cores da arte do jogo, bem desfocadas; à direita, o cartão da próxima copa. */
@@ -298,7 +291,7 @@ function cupsArea(game,tournaments,{session,requestedType,loginHref}){
   const side=TYPES.map(x=>{
     const count=byType.get(x.id).length;
     return `<li><a class="bh-gt-type${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" title="${h(x.text)}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}?tipo=${h(x.id)}#campeonatos"${x.id===sel.id?' aria-current="true"':""}>
-      <i aria-hidden="true"></i><span><b>${h(x.name)}</b><small>${h(x.text)}</small></span><em>${count}</em></a></li>`;
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${iconOf(x.id)}"/></svg><span><b>${h(x.name)}</b><small>${h(x.text)}</small></span>${count?`<em>${count}</em>`:`<em class="bh-visually-hidden">0</em>`}</a></li>`;
   }).join("");
   const codeBox=`<form class="bh-gt-code" data-gt-code>
     <span class="bh-gt-code-text"><strong>Tem o código da sala do seu time?</strong><span>Cole o código que o seu capitão mandou</span></span>
@@ -386,7 +379,7 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
       scripts:dialogs?["ui/guildas.js"]:[]});
   }
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da área de jogo — ainda não publicada</div>':""}
-    <div class="bh-ga" data-game="${h(game.id)}">${top}${dialogs}${session&&!soon&&!community.inGuildOfGame(String(session.userId),game.id)?needGuildModal(game):""}</div>`;
+    <div class="bh-ga" data-game="${h(game.id)}">${top}${dialogs}</div>`;
   return c.page({title:game.name,description:`${game.name} na BLACK HOLE: campeonato e guildas.`,
     body,
     // Bolha do chat (amigos e guilda deste jogo): só na página do jogo e só com login.

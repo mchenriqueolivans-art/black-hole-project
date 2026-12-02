@@ -24,12 +24,10 @@ function cup({size=2,cap=8,rounds=3}={}){
 }
 const guildFor=id=>community.createGuild(id,"Guilda "+id.slice(-5),"G"+id.slice(-4),"","free-fire");
 
-test("sem guilda do jogo não dá para montar time; com guilda dá",()=>{
+test("guilda não é obrigatória para montar time (dono, 2026-12-01 22:34)",()=>{
   const t=cup(),cap=user();
-  assert.throws(()=>squads.createRoom(cap,t.id,"Sem Guilda"),/precisa fazer parte de uma guilda/);
-  guildFor(cap);
-  const r=squads.createRoom(cap,t.id,"Com Guilda");
-  assert.ok(r.id);
+  const r=squads.createRoom(cap,t.id,"Sem Guilda");
+  assert.ok(r.id,"abre a sala sem guilda");
 });
 
 test("campeonato iniciado: ninguém sai, é removido ou tem a escalação trocada",()=>{

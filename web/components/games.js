@@ -47,6 +47,8 @@ function showcaseCard(game,stats,h,i){
 // (ui/games-ring.js). Sem script ou em tela estreita, a mesma marcação vira a grade simples.
 function gamesPage(){
   const h=require("../../src/security").html;
+  // Mais jogados primeiro, recalculado à meia-noite de Brasília (src/game-popularity.js).
+  const GAMES=require("../../src/game-popularity").showcaseOrder();
   const body=`<section class="bh-gs" data-games-ring><div class="bh-gs-pin"><div class="bh-wrap bh-gs-head">
       <h1>Onde você quer competir?</h1>
       <p>Cada jogo tem seus próprios campeonatos, guildas e equipes.</p></div>
@@ -55,7 +57,7 @@ function gamesPage(){
         ${GAMES.map((game,i)=>`<div class="bh-gs-slot" data-ring-card data-name="${h(game.name)}">${showcaseCard(game,gameStats(game.id),h,i)}</div>`).join("")}
       </div></div>
     <div class="bh-gs-foot"><span class="bh-gs-count" data-ring-count aria-hidden="true">01 / ${String(GAMES.length).padStart(2,"0")}</span>
-      <span class="bh-gs-title" data-ring-title aria-live="polite">${h(GAMES[0].name)}</span>
+      <span class="bh-gs-title" data-ring-title aria-live="polite">${h(GAMES[Math.min(1,GAMES.length-1)].name)}</span>
       <span class="bh-gs-dots">${GAMES.map((game,i)=>`<button type="button" data-ring-dot aria-label="Mostrar ${h(game.name)}" aria-current="${i===0?"true":"false"}"></button>`).join("")}</span>
       <span class="bh-gs-hint">Role para girar</span></div>
   </div></section>`;

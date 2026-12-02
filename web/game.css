@@ -576,16 +576,20 @@
 .bh-gt-kicker{margin:0;font-size:.76rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#a78bfa}
 .bh-gt-side .bh-gt-kicker{padding:0 0 12px}
 .bh-gt-types{list-style:none;margin:0;padding:0 0 4px;display:flex;flex-wrap:wrap;gap:8px}
-.bh-gt-type{--c:#a78bfa;display:flex;align-items:center;gap:10px;padding:9px 12px 9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.1);color:#fff;text-decoration:none;transition:background .15s,border-color .15s}
-.bh-gt-type:hover{background:rgba(255,255,255,.04)}
-.bh-gt-type.is-on{background:rgba(167,139,250,.12);border-color:rgba(167,139,250,.5)}
-.bh-gt-type.is-empty{opacity:.45}
-.bh-gt-type>i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
-.bh-gt-type span{flex:1;display:flex;flex-direction:column;gap:3px}
+/* Filtro em chips com ícone e brilho (dono, 2026-12-01, ideia 4): o escolhido fica inteiro na
+   cor do tipo e brilha; os vazios ficam apagados e sem número. */
+.bh-gt-type{--c:#a78bfa;display:flex;align-items:center;gap:9px;padding:10px 16px 10px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#e8e2ff;text-decoration:none;font-weight:800;transition:background .2s,border-color .2s,box-shadow .2s,transform .2s}
+.bh-gt-type svg{flex:none;color:var(--c)}
+.bh-gt-type:hover{border-color:color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 10%,transparent);transform:translateY(-1px)}
+.bh-gt-type.is-on{background:var(--c);border-color:var(--c);color:#0b0712;box-shadow:0 0 30px color-mix(in srgb,var(--c) 55%,transparent)}
+.bh-gt-type.is-on svg{color:#0b0712}
+.bh-gt-type.is-empty{color:#6b6480}
+.bh-gt-type.is-empty svg{opacity:.7}
+.bh-gt-type span{display:flex;flex-direction:column}
 .bh-gt-type b{font-size:.95rem;white-space:nowrap}
 .bh-gt-type small{display:none}
-.bh-gt-type small{color:var(--ga-mute);font-size:.86rem}
-.bh-gt-type em{font-style:normal;font-size:.76rem;font-weight:900;min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+.bh-gt-type em{font-style:normal;font-size:.76rem;font-weight:900;min-width:22px;height:22px;padding:0 7px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.bh-gt-type.is-on em{background:rgba(0,0,0,.18);color:#0b0712}
 [data-type="eliminatoria"]{--c:#a78bfa}[data-type="quedas"]{--c:#22d3ee}[data-type="relampago"]{--c:#fb923c}[data-type="liga"]{--c:#38bdf8}
 [data-type="contra-squad"]{--c:#fb7185}[data-type="duelo"]{--c:#f472b6}[data-type="treino"]{--c:#34d399}[data-type="convite"]{--c:#facc15}
 .bh-gt-code{padding:14px 18px;border-radius:16px;border:1px solid rgba(250,204,21,.35);background:linear-gradient(160deg,rgba(250,204,21,.08),rgba(10,8,18,.9));display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
@@ -665,3 +669,4 @@
 }
 
 .bh-ga .bh-gt-cta.is-off{opacity:.55;cursor:not-allowed;pointer-events:none}
+.bh-ga .bh-gt-type.is-on,.bh-ga .bh-gt-type.is-on b,.bh-ga .bh-gt-type.is-on svg{color:#0b0712}

@@ -79,8 +79,8 @@ function teamNameTaken(t,name,exceptRoom=0){
 function createRoom(me,tournamentId,name){
   return store.tx(()=>{
     const t=openTournament(tournamentId);
-    // Regra do dono (2026-12-01): para colocar um time é obrigatório fazer parte de uma guilda do jogo.
-    if(!community.inGuildOfGame(String(me),t.game_id))fail("Para inscrever um time você precisa fazer parte de uma guilda deste jogo. Crie a sua ou entre em uma.");
+    // Guilda NÃO é obrigatória para inscrever time (dono, 2026-12-01, 22:34): quem clica em
+    // Inscrever vai direto para Criar sala / Time salvo / Tenho código.
     if(busyElsewhere(me,t.id))fail("Você já está em uma sala ou equipe deste campeonato.");
     const taken=store.row("SELECT COUNT(*) n FROM registrations WHERE tournament_id=? AND status IN ('pending','confirmed')",t.id).n;
     if(taken>=t.capacity)fail("Todas as vagas deste campeonato já foram preenchidas.");

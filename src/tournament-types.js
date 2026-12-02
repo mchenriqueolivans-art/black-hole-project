@@ -70,4 +70,16 @@ function checkFor(gameId,category,format){
     return `${name} não tem quedas: use a chave Mata-mata (ou o tipo Liga, que soma pontos por confronto).`;
   return null;
 }
-module.exports={TYPES,typesFor,findType,typeOf,checkFor,genreOf};
+/** Ícone de cada tipo (traço SVG 24x24), para o filtro em chips (dono, 2026-12-01). */
+const ICONS=Object.freeze({
+  eliminatoria:"M8 4h8v4a4 4 0 0 1-8 0zM6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z",
+  quedas:"M4 11a8 8 0 0 1 16 0zM4 11l8 9 8-9M12 11v9",
+  relampago:"M13 2L4 14h7l-1 8 9-12h-7z",
+  liga:"M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
+  "contra-squad":"M4 20L14 10M10 4l6 6M20 20L10 10M14 4l-6 6",
+  duelo:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v4M12 13v4M7 12h4M13 12h4",
+  treino:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  convite:"M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 0 0-4V4H3zM14 4v12"
+});
+const iconOf=id=>ICONS[id]||ICONS.eliminatoria;
+module.exports={TYPES,typesFor,findType,typeOf,checkFor,genreOf,iconOf};
