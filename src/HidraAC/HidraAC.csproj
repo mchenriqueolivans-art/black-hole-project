@@ -9,9 +9,9 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>HidraAC</RootNamespace>
     <AssemblyName>HidraAC</AssemblyName>
-    <Version>1.7.1</Version>
-    <AssemblyVersion>1.7.1.0</AssemblyVersion>
-    <FileVersion>1.7.1.0</FileVersion>
+    <Version>1.8.0</Version>
+    <AssemblyVersion>1.8.0.0</AssemblyVersion>
+    <FileVersion>1.8.0.0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Hidra AC</Product>
     <Company>BLACK HOLE Esports</Company>
@@ -63,7 +63,8 @@
     <EmbeddedResource Include="../../assets/hidra-logo-app.png" LogicalName="HidraAC.logo.png" Condition="Exists('../../assets/hidra-logo-app.png')" />
     <EmbeddedResource Include="../../assets/hidra-logo-app.png.png" LogicalName="HidraAC.logo.png" Condition="!Exists('../../assets/hidra-logo-app.png') And Exists('../../assets/hidra-logo-app.png.png')" />
     <EmbeddedResource Include="../../assets/hidra-logo.png" LogicalName="HidraAC.logo.png" Condition="!Exists('../../assets/hidra-logo-app.png') And !Exists('../../assets/hidra-logo-app.png.png')" />
-    <EmbeddedResource Include="../../assets/hidra-ban.jpg" LogicalName="HidraAC.ban.jpg" />
+    <EmbeddedResource Include="../../assets/hidra-ban-hd.jpg" LogicalName="HidraAC.ban.jpg" Condition="Exists('../../assets/hidra-ban-hd.jpg')" />
+    <EmbeddedResource Include="../../assets/hidra-ban.jpg" LogicalName="HidraAC.ban.jpg" Condition="!Exists('../../assets/hidra-ban-hd.jpg')" />
     <EmbeddedResource Include="Assets/hidra.ico" LogicalName="HidraAC.hidra.ico" Condition="Exists('Assets/hidra.ico')" />
   </ItemGroup>
   <PropertyGroup Condition="Exists('Assets/hidra.ico')">

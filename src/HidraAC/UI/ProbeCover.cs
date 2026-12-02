@@ -156,7 +156,7 @@ internal sealed class ProbeCoverWindow : Form
     {
         Theme.HighQuality(g);
         float w = size.Width, h = size.Height;
-        using (var bg = new LinearGradientBrush(new RectangleF(0, 0, w, h), ColorTranslator.FromHtml("#0B0709"), Theme.Background, LinearGradientMode.Vertical))
+        using (var bg = new LinearGradientBrush(new RectangleF(0, 0, w, h), ColorTranslator.FromHtml("#0C0814"), Theme.Background, LinearGradientMode.Vertical))
             g.FillRectangle(bg, 0, 0, w, h);
         Draw.Glow(g, new PointF(w / 2, h * 0.40f), Math.Min(w, h) * 0.55f, Theme.AccentDeep, 70);
 

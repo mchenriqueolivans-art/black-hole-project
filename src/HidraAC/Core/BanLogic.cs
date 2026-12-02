@@ -11,6 +11,30 @@ public sealed class BanInfo
     public string? Since { get; set; }
 }
 
+/// <summary>Aviso de banimento de outro jogador (v1.10): regras puras do que mostrar e por quanto tempo.</summary>
+public static class BanNoticeRules
+{
+    /// <summary>O aviso fica 10 s na tela.</summary>
+    public const int ShowSeconds = 10;
+
+    /// <summary>Mostra so aviso valido e ainda nao mostrado nesta abertura do app.</summary>
+    public static bool ShouldShow(BanNotice? n, ISet<long> shown)
+        => n is not null && n.Id > 0 && !string.IsNullOrWhiteSpace(n.Name) && !shown.Contains(n.Id);
+
+    public static string Title(BanNotice n) => Clip(n.Name, 40);
+
+    public static string Reason(BanNotice n) => "Motivo: " + (string.IsNullOrWhiteSpace(n.Reason) ? "não informado" : Clip(n.Reason, 120));
+
+    public static string Call(BanNotice n)
+        => string.IsNullOrWhiteSpace(n.Message) ? "Todos os jogadores: voltem ao Discord para a análise." : Clip(n.Message, 120);
+
+    private static string Clip(string? s, int max)
+    {
+        var t = (s ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return t.Length <= max ? t : t[..(max - 1)] + "…";
+    }
+}
+
 /// <summary>Quais banimentos este PC ja mostrou (a trava de 40 s aparece uma vez por id, mesmo depois de reiniciar).</summary>
 public static class BanMemory
 {
@@ -47,6 +71,14 @@ public static class BanArt
     {
         if (image.Width <= 0 || image.Height <= 0 || screen.Width <= 0 || screen.Height <= 0) return (0, 0, 0);
         var s = Math.Min(screen.Width / image.Width, screen.Height / image.Height);
+        return (s, (screen.Width - image.Width * s) / 2f, (screen.Height - image.Height * s) / 2f);
+    }
+
+    /// <summary>Modo "cover": menor escala que enche a tela inteira, centralizada (corta as pontas).</summary>
+    public static (float Scale, float OffsetX, float OffsetY) CoverFit(SizeF image, SizeF screen)
+    {
+        if (image.Width <= 0 || image.Height <= 0 || screen.Width <= 0 || screen.Height <= 0) return (0, 0, 0);
+        var s = Math.Max(screen.Width / image.Width, screen.Height / image.Height);
         return (s, (screen.Width - image.Width * s) / 2f, (screen.Height - image.Height * s) / 2f);
     }
 

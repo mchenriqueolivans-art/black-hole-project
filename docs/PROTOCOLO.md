@@ -1,6 +1,6 @@
-# Hidra AC — protocolo app ↔ servidor (v1.9 · app 1.7.0)
+# Hidra AC — protocolo app ↔ servidor (v1.10 · app 1.8.0)
 
-> Versão atual do protocolo: **v1.9** (app **1.7.0**, 2026-12-02). As seções abaixo vêm em ordem: a base
+> Versão atual do protocolo: **v1.10** (app **1.8.0**, 2026-12-02). As seções abaixo vêm em ordem: a base
 > (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
@@ -529,3 +529,19 @@ Sem códigos nem rotas novos. Só o comando `teste-menu` muda (o resto da v1.6 c
  "cobertura":"mostrada","bloqueio":"ativo"}
 ```
 O "jogo fechado: teste não feito" (`info`) continua sem `data`.
+
+## v1.10 (2026-12-02): aviso de banimento para os outros PCs (app 1.8.0)
+
+Por 10 min depois de um banimento de conta (e enquanto ele não for tirado), a resposta do `POST /api/ac/sinal`
+de **todo PC conectado, menos os da conta banida**, ganha `ban_notice` (só o banimento mais recente):
+
+```json
+{"next_seconds":10,"policy_version":"…","command":null,"paused":false,
+ "ban_notice":{"id":42,"name":"Caio","reason":"Aimbot na semifinal","at":"2026-12-02T13:00:00.000Z",
+   "message":"Todos os jogadores: voltem ao Discord para a análise."}}
+```
+
+O app mostra **uma vez por `id`** (por abertura do app) um aviso pequeno no canto inferior direito do monitor
+principal: vermelho, por cima do jogo **sem tirar o foco**, com som curto, nome, motivo e `message`. Fecha sozinho
+em 10 s (ou no clique). Fica fora dos prints (afinidade de captura, como a cobertura do teste de menu). Não aparece
+se o próprio PC estiver na tela de banido. App antigo ignora o campo. Jogo em tela cheia exclusiva pode esconder o aviso.

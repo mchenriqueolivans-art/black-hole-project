@@ -10,6 +10,7 @@ if (args.Length == 2 && args[0] == "--ui-preview") return UiPreview.Render(args[
 if (args.Length == 1 && args[0] == "--agent-smoke") return AgentSmoke.Run();
 if (args.Length == 1 && args[0] == "--tray-smoke") return TraySmoke.Run();
 if (args.Length == 1 && args[0] == "--ban-smoke") return BanSmoke.Run();
+if (args.Length == 1 && args[0] == "--notice-smoke") return NoticeSmoke.Run();
 if (args.Length == 1 && args[0] == "--ui-stress") return UiStress.Run();
 if (args.Length >= 1 && args[0] == "--cover-smoke") return CoverSmoke.Run(args.Length > 1 ? args[1] : null);
 if (args.Length == 2 && args[0] == "--make-icon")
@@ -295,6 +296,7 @@ R11Tests.Run(t);
 R12Tests.Run(t);
 R13Tests.Run(t);
 WindowPlacementTests.Run(t);
+R14Tests.Run(t);
 
 return t.Finish();
 

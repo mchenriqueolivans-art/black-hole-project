@@ -24,46 +24,141 @@ internal static class BanScreen
     public static (float Scale, float OffsetX, float OffsetY) Fit(Size size)
         => BanArt.Contain(new SizeF(BanArt.ImageSize.Width, BanArt.ImageSize.Height), new SizeF(size.Width, size.Height));
 
-    /// <summary>Fundo: arte + area dos digitos apagada + rodape com o motivo (se couber).</summary>
+    /// <summary>A arte com as bordas sumindo no transparente (8%): emenda sem linha no fundo desfocado.</summary>
+    private static readonly Lazy<Bitmap> Feathered = new(() =>
+    {
+        var art = Art.Value;
+        var bmp = new Bitmap(art.Width, art.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using (var g = Graphics.FromImage(bmp)) g.DrawImage(art, 0, 0, art.Width, art.Height);
+        var band = Math.Max(2, (int)(Math.Min(art.Width, art.Height) * 0.12f));
+        // bordas com gradiente de transparencia (PArgb: escalar os 4 canais = mesmo pixel mais transparente)
+        var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), System.Drawing.Imaging.ImageLockMode.ReadWrite, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        try
+        {
+            var row = new byte[bmp.Width * 4];
+            for (var y = 0; y < bmp.Height; y++)
+            {
+                var ptr = data.Scan0 + y * data.Stride;
+                Marshal.Copy(ptr, row, 0, row.Length);
+                var dy = Math.Min(y, bmp.Height - 1 - y);
+                for (var x = 0; x < bmp.Width; x++)
+                {
+                    var d = Math.Min(dy, Math.Min(x, bmp.Width - 1 - x));
+                    if (d >= band) continue;
+                    var f = d / (float)band;
+                    f = f * f * (3 - 2 * f); // suave
+                    for (var k = 0; k < 4; k++) row[x * 4 + k] = (byte)(row[x * 4 + k] * f); // PArgb: escala tudo
+                }
+                Marshal.Copy(row, 0, ptr, row.Length);
+            }
+        }
+        finally
+        {
+            bmp.UnlockBits(data);
+        }
+        return bmp;
+    });
+
+    /// <summary>
+    /// Fundo em TELA CHEIA (dono, 2026-12-02): a propria arte ampliada para cobrir a tela inteira, desfocada e
+    /// escurecida (sem faixa preta em monitor 16:10, ultrawide ou retrato), e a arte nitida (2x, embutida em alta)
+    /// inteira por cima, com as bordas sumindo nesse fundo. Depois: area dos digitos apagada e rodape com o motivo.
+    /// </summary>
     public static void PaintBackground(Graphics g, Size size, string? reason)
     {
         Theme.HighQuality(g);
         g.Clear(Color.Black);
         var c = Fit(size);
         var dest = BanArt.Map(new RectangleF(0, 0, BanArt.ImageSize.Width, BanArt.ImageSize.Height), c);
-        g.DrawImage(Art.Value, dest);
+        var fill = BanArt.CoverFit(new SizeF(BanArt.ImageSize.Width, BanArt.ImageSize.Height), new SizeF(size.Width, size.Height));
+        var exact = Math.Abs(fill.Scale - c.Scale) < 0.002f; // 16:9: a arte ja enche a tela, sem borda suave
+        if (!exact) PaintBackdrop(g, size, dest);
+        g.DrawImage(exact ? Art.Value : Feathered.Value, dest);
 
-        // Apaga o "00:40" da arte com o fundo escuro da caixa (mais vermelho embaixo, como o brilho original).
+        // Apaga o "00:40" da arte com uma fatia do proprio fundo da caixa (logo a esquerda dos digitos) esticada:
+        // mesmo degrade e mesma textura, sem retangulo preto aparecendo.
         var cover = BanArt.Map(BanArt.Cover, c);
-        using (var brush = new LinearGradientBrush(cover, Color.Black, Color.Black, LinearGradientMode.Vertical))
+        var k = Art.Value.Width / (float)BanArt.ImageSize.Width; // arte embutida em 2x
+        var slice = new RectangleF((BanArt.Cover.X - 14) * k, BanArt.Cover.Y * k, 6 * k, BanArt.Cover.Height * k);
+        var oldMode = g.InterpolationMode;
+        g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+        using (var attrs = new System.Drawing.Imaging.ImageAttributes())
         {
-            brush.InterpolationColors = new ColorBlend
-            {
-                Colors = new[] { Color.FromArgb(10, 0, 0), Color.FromArgb(18, 1, 1), Color.FromArgb(24, 1, 1), Color.FromArgb(46, 0, 0) },
-                Positions = new[] { 0f, 0.35f, 0.7f, 1f },
-            };
-            g.FillRectangle(brush, cover);
+            attrs.SetWrapMode(WrapMode.TileFlipXY);
+            g.DrawImage(Art.Value, Rectangle.Round(cover), slice.X, slice.Y, slice.Width, slice.Height, GraphicsUnit.Pixel, attrs);
         }
+        g.InterpolationMode = oldMode;
 
         // Rodape: no espaco preto embaixo se couber; senao sobre a faixa escura do fim da arte.
         var text = BanArt.Footer(reason);
-        var px = Math.Max(12f, dest.Height * 0.019f);
-        using var font = new Font(Theme.TextFamily, px, FontStyle.Regular, GraphicsUnit.Pixel);
+        var px = Math.Max(13f, dest.Height * 0.022f);
+        using var font = new Font(Theme.TextFamily, px, FontStyle.Bold, GraphicsUnit.Pixel);
         var th = font.GetHeight(g);
         var letterbox = size.Height - dest.Bottom;
-        RectangleF line;
-        if (letterbox >= th + 12)
+        var line = letterbox >= th * 2
+            ? new RectangleF(0, dest.Bottom + (letterbox - th) / 2, size.Width, th + 2)
+            : new RectangleF(0, dest.Bottom - th - dest.Height * 0.016f, size.Width, th + 2);
+        // pilula escura com borda vermelha atras do texto: legivel em cima da arte
+        var w = Math.Min(size.Width - px * 2, g.MeasureString(text, font).Width + px * 2);
+        var pill = new RectangleF((size.Width - w) / 2, line.Y - px * 0.35f, w, th + px * 0.7f);
+        using (var path = Draw.RoundRect(pill, pill.Height / 2))
         {
-            line = new RectangleF(dest.X, dest.Bottom + (letterbox - th) / 2, dest.Width, th + 2);
+            using var back = new SolidBrush(Color.FromArgb(185, 8, 0, 0));
+            g.FillPath(back, path);
+            using var edge = new Pen(Color.FromArgb(120, 255, 40, 50), Math.Max(1f, px * 0.08f));
+            g.DrawPath(edge, path);
         }
-        else
+        Draw.Text(g, text, font, ColorTranslator.FromHtml("#F1F2F5"), line, StringAlignment.Center);
+    }
+
+    /// <summary>
+    /// Fora da arte (monitor que nao e 16:9): as cores da BORDA da arte esticadas ate a beira da tela, desfocadas e
+    /// escurecendo para fora. Continua a fumaca vermelha sem repetir nada da arte (nada de "00:40" fantasma).
+    /// </summary>
+    private static void PaintBackdrop(Graphics g, Size size, RectangleF dest)
+    {
+        var sw = Math.Max(8, BanArt.ImageSize.Width / 48);
+        var sh = Math.Max(5, BanArt.ImageSize.Height / 48);
+        using var small = new Bitmap(sw, sh);
+        using (var sg = Graphics.FromImage(small))
         {
-            line = new RectangleF(dest.X, dest.Bottom - th - dest.Height * 0.014f, dest.Width, th + 2);
-            using var back = new SolidBrush(Color.FromArgb(150, 0, 0, 0));
-            var w = g.MeasureString(text, font).Width + px;
-            g.FillRectangle(back, dest.X + (dest.Width - w) / 2, line.Y - 2, w, th + 6);
+            sg.InterpolationMode = InterpolationMode.HighQualityBilinear;
+            sg.DrawImage(Art.Value, 0, 0, sw, sh);
         }
-        Draw.Text(g, text, font, ColorTranslator.FromHtml("#C9CDD6"), line, StringAlignment.Center);
+        var old = g.InterpolationMode;
+        g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+        using var attrs = new System.Drawing.Imaging.ImageAttributes();
+        attrs.SetWrapMode(WrapMode.TileFlipXY);
+        var L = dest.Left; var T = dest.Top; var R = dest.Right; var B = dest.Bottom;
+        // faixa de 2 px da borda da miniatura, esticada (esquerda, direita, cima, baixo e cantos)
+        void Strip(RectangleF to, RectangleF from)
+        {
+            if (to.Width < 1 || to.Height < 1) return;
+            g.DrawImage(small, Rectangle.Round(to), from.X, from.Y, from.Width, from.Height, GraphicsUnit.Pixel, attrs);
+        }
+        Strip(new RectangleF(0, T, L + 2, dest.Height), new RectangleF(0, 0, 2, sh));
+        Strip(new RectangleF(R - 2, T, size.Width - R + 2, dest.Height), new RectangleF(sw - 2, 0, 2, sh));
+        Strip(new RectangleF(L, 0, dest.Width, T + 2), new RectangleF(0, 0, sw, 2));
+        Strip(new RectangleF(L, B - 2, dest.Width, size.Height - B + 2), new RectangleF(0, sh - 2, sw, 2));
+        Strip(new RectangleF(0, 0, L + 2, T + 2), new RectangleF(0, 0, 2, 2));
+        Strip(new RectangleF(R - 2, 0, size.Width - R + 2, T + 2), new RectangleF(sw - 2, 0, 2, 2));
+        Strip(new RectangleF(0, B - 2, L + 2, size.Height - B + 2), new RectangleF(0, sh - 2, 2, 2));
+        Strip(new RectangleF(R - 2, B - 2, size.Width - R + 2, size.Height - B + 2), new RectangleF(sw - 2, sh - 2, 2, 2));
+        g.InterpolationMode = old;
+        // a miniatura clareia a borda (media do vermelho): escurece para casar com a borda da arte
+        using (var dim = new SolidBrush(Color.FromArgb(150, 0, 0, 0))) g.FillRectangle(dim, 0, 0, size.Width, size.Height);
+        // escurece para as beiradas da tela (vinheta): o centro com a arte fica em destaque
+        using var path = new GraphicsPath();
+        var pad = Math.Max(size.Width, size.Height) * 0.25f;
+        path.AddEllipse(-pad, -pad, size.Width + pad * 2, size.Height + pad * 2);
+        using var vignette = new PathGradientBrush(path)
+        {
+            CenterColor = Color.FromArgb(0, 0, 0, 0),
+            SurroundColors = new[] { Color.FromArgb(230, 0, 0, 0) },
+            CenterPoint = new PointF(size.Width / 2f, size.Height / 2f),
+        };
+        vignette.FocusScales = new PointF(0.55f, 0.55f);
+        g.FillRectangle(vignette, 0, 0, size.Width, size.Height);
     }
 
     /// <summary>Area (na tela) onde o cronometro e desenhado.</summary>

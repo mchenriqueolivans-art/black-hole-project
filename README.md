@@ -102,6 +102,12 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 - **1.7.1 (janela no canto)**: a janela principal ficou 20% menor e sempre abre no canto inferior direito do
   monitor principal, acima da barra de tarefas (ao iniciar, ao abrir pela bandeja, ao mudar a resolução ou a
   escala). Em tela baixa ela encolhe para caber (`UI/WindowPlacement.cs`). Sem mudança de protocolo.
+- **1.8.0 (v1.10, roxo + aviso de ban)**: tema roxo do site (#7C3AED) com a logo/dragões em roxo
+  (`assets/hidra-logo-app.png`, a logo oficial com o matiz girado — mesma arte) e ícone novo. A tela de banido
+  continua vermelha, agora em tela cheia em qualquer monitor (arte 2x em `assets/hidra-ban-hd.jpg`; fora do 16:9 as
+  bordas da arte se estendem até a beira, sem faixa preta) e com o motivo numa pílula legível. Quando alguém é banido,
+  os outros PCs conectados recebem `ban_notice` e mostram um aviso pequeno no canto com som por 10 s
+  (`UI/BanNoticeToast.cs`). `--notice-smoke` mostra o aviso de verdade por 2 s.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a

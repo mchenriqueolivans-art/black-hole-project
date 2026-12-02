@@ -90,6 +90,18 @@ public sealed class HeartbeatResponse
     /// <summary>v1.4: "Parar analise" da organizacao. true = so o sinal continua.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? Paused { get; set; }
+    /// <summary>v1.10 (app 1.8.0): alguem foi banido nos ultimos 10 min. Aviso pequeno no canto, uma vez por id.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public BanNotice? BanNotice { get; set; }
+}
+
+public sealed class BanNotice
+{
+    public long Id { get; set; }
+    public string? Name { get; set; }
+    public string? Reason { get; set; }
+    public string? At { get; set; }
+    public string? Message { get; set; }
 }
 
 public sealed class FindingsRequest

@@ -6,16 +6,17 @@ using System.Reflection;
 
 namespace HidraAC.UI;
 
-/// <summary>Cores e fontes da Hidra (preto, vermelho e prata).</summary>
+/// <summary>Cores e fontes da Hidra (preto, roxo e prata — o roxo do site; vermelho so na tela de banido).</summary>
 internal static class Theme
 {
-    // Identidade Hidra: preto, paineis vinho-escuro, acento vermelho e prata (como a logo).
+    // Identidade Hidra 1.8.0 (dono, 2026-12-02): preto, paineis roxo-escuro, acento roxo (#7C3AED do site) e prata.
+    // A tela de banido continua vermelha (arte propria em BanScreen); Danger segue vermelho para o estado "banido".
     public static readonly Color Background = ColorTranslator.FromHtml("#07060B");
-    public static readonly Color Card = ColorTranslator.FromHtml("#120A0C");
-    public static readonly Color CardBorder = Color.FromArgb(80, 225, 29, 46);
-    public static readonly Color Accent = ColorTranslator.FromHtml("#E11D2E");
-    public static readonly Color Accent2 = ColorTranslator.FromHtml("#FF3344");
-    public static readonly Color AccentDeep = ColorTranslator.FromHtml("#8E0E1A");
+    public static readonly Color Card = ColorTranslator.FromHtml("#100B1A");
+    public static readonly Color CardBorder = Color.FromArgb(90, 124, 58, 237);
+    public static readonly Color Accent = ColorTranslator.FromHtml("#7C3AED");
+    public static readonly Color Accent2 = ColorTranslator.FromHtml("#A78BFA");
+    public static readonly Color AccentDeep = ColorTranslator.FromHtml("#4C1D95");
     public static readonly Color Silver = ColorTranslator.FromHtml("#C9CDD6");
     public static readonly Color SilverLight = ColorTranslator.FromHtml("#F4F5F8");
     public static readonly Color Text = ColorTranslator.FromHtml("#F1F2F5");
@@ -25,7 +26,7 @@ internal static class Theme
     public static readonly Color Danger = ColorTranslator.FromHtml("#FF3344");
     public static readonly Color Warn = ColorTranslator.FromHtml("#F59E0B");
     public static readonly Color Gray = ColorTranslator.FromHtml("#9CA3AF");
-    public static readonly Color SwitchOff = ColorTranslator.FromHtml("#2A1A1D");
+    public static readonly Color SwitchOff = ColorTranslator.FromHtml("#211A30");
 
     private static readonly Lazy<HashSet<string>> Installed = new(() =>
     {
@@ -227,7 +228,7 @@ internal static class IconFactory
         Theme.HighQuality(g);
         g.Clear(Color.Transparent);
         using (var tile = Draw.RoundRect(new RectangleF(0, 0, size, size), size * 0.2f))
-        using (var fill = new SolidBrush(ColorTranslator.FromHtml("#0B0709")))
+        using (var fill = new SolidBrush(ColorTranslator.FromHtml("#0C0814")))
             g.FillPath(fill, tile);
 
         var logo = Assets.Logo;

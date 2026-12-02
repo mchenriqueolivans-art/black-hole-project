@@ -102,6 +102,10 @@ public sealed class Agent : IDisposable
     /// <summary>Banimento novo (id ainda nao mostrado neste PC): a tela pede a trava de 40 s.</summary>
     public event Action<BanInfo>? BanLockRequested;
 
+    /// <summary>v1.10: outro jogador foi banido — aviso pequeno no canto com som (uma vez por id).</summary>
+    public event Action<BanNotice>? BanNoticeReceived;
+    private readonly HashSet<long> _noticesShown = new();
+
     /// <param name="manageAutostart">false nos testes: nunca mexe na tarefa agendada de verdade.</param>
     public Agent(ApiClient api, TokenStore store, bool manageAutostart = true)
     {
@@ -594,6 +598,17 @@ public sealed class Agent : IDisposable
             RefreshPcInBackground(); // a proxima (daqui a 10 min) ja sai com horarios de servico novos
         }
         SetPaused(resp.Paused == true);
+        bool notify;
+        lock (_lock)
+        {
+            notify = BanNoticeRules.ShouldShow(resp.BanNotice, _noticesShown);
+            if (notify) _noticesShown.Add(resp.BanNotice!.Id);
+        }
+        if (notify)
+        {
+            Log.Info($"aviso de banimento #{resp.BanNotice!.Id} recebido");
+            try { BanNoticeReceived?.Invoke(resp.BanNotice); } catch (Exception ex) { Log.Warn("aviso de banimento", ex); }
+        }
         if (!string.IsNullOrEmpty(resp.PolicyVersion) && resp.PolicyVersion != policy.Version)
             await RefreshPolicyAsync(ct).ConfigureAwait(false);
 

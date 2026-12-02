@@ -51,6 +51,19 @@ internal sealed class TrayContext : ApplicationContext
             if (_form.IsHandleCreated) _form.BeginInvoke(Lock);
         };
 
+        // Outro jogador banido (v1.10): aviso pequeno no canto com som, 10 s.
+        _agent.BanNoticeReceived += notice =>
+        {
+            try
+            {
+                if (_form.IsHandleCreated) _form.BeginInvoke(() => BanNoticeToast.Show(notice));
+            }
+            catch
+            {
+                // fechando
+            }
+        };
+
         // Segunda abertura do app pede para esta janela aparecer.
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowEventName);
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) =>

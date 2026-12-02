@@ -76,6 +76,18 @@ internal static class UiPreview
                 bmp.Save(Path.Combine(dir, $"ban-{label}.png"), ImageFormat.Png);
             }
 
+            // aviso de banimento de outro jogador (v1.10), 100% e 150%
+            foreach (var sc in new[] { 1f, 1.5f })
+            {
+                using var toast = new BanNoticeToast(new HidraAC.Core.BanNotice
+                {
+                    Id = 9, Name = "! DEFEAT 嘿", Reason = "Aimbot detectado na semifinal (Cheat Engine aberto)",
+                    Message = "Todos os jogadores: voltem ao Discord para a análise.",
+                }, preview: true, scale: sc);
+                using var bmp = toast.RenderPreview();
+                bmp.Save(Path.Combine(dir, $"aviso-ban-{(int)(sc * 100)}.png"), ImageFormat.Png);
+            }
+
             // folha de icones em fundo escuro e claro
             var sizes = new[] { 16, 24, 32, 48, 64, 256 };
             using (var sheet = new Bitmap(sizes.Sum() + 20 * sizes.Length + 20, 256 * 2 + 60))
