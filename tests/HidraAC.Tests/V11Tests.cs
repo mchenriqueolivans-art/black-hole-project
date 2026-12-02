@@ -1,3 +1,4 @@
+using HidraAC;
 using System.Diagnostics;
 using System.Text;
 using HidraAC.Checks;
@@ -25,6 +26,83 @@ internal static class V11Tests
         Scheduler(t);
         AutoFix(t);
         Startup(t);
+        Round4(t);
+    }
+
+    private static void Round4(T t)
+    {
+        t.Group("Tela do jogador (nunca mostra alerta)");
+        var ok = ServiceDefaults.RequiredNames.Select(n => new ServiceState(n, n, true, true, "auto")).ToList();
+        AgentStatus S(AgentPhase ph = AgentPhase.Running, bool conn = true, bool ever = true, string? game = null, bool admin = true, string? msg = null, string state = "alerta")
+            => new(ph, "x", conn, ever, state, game, ok, msg, admin);
+        t.Eq(HidraAC.PlayerView.From(S(state: "alerta")).Title, "Protegido", "estado 'alerta' do servidor NAO aparece para o jogador");
+        t.Eq(HidraAC.PlayerView.From(S(game: "VALORANT")).Context, "VALORANT detectado", "jogo detectado");
+        t.Eq(HidraAC.PlayerView.From(S()).Context, "Aguardando o jogo do campeonato", "sem jogo");
+        t.Eq(HidraAC.PlayerView.From(S(conn: false, ever: false)).Kind, HidraAC.PlayerStateKind.Connecting, "conectando");
+        t.Eq(HidraAC.PlayerView.From(S(conn: false)).Kind, HidraAC.PlayerStateKind.Offline, "sem conexao");
+        t.Eq(HidraAC.PlayerView.From(S(admin: false)).Title, "Precisa de administrador", "sem admin");
+        var ban = HidraAC.PlayerView.From(S(AgentPhase.Banned, msg: "Motivo: HACKER."));
+        t.Eq((ban.Title, ban.Context), ("Banido", "Motivo: HACKER."), "banido com motivo");
+        t.Eq(HidraAC.PlayerView.From(S(AgentPhase.Banned, admin: false)).Kind, HidraAC.PlayerStateKind.Banned, "banido vence sem admin");
+        t.Eq(HidraAC.PlayerView.From(S()).Connection, "online", "conexao online");
+        t.Eq(HidraAC.PlayerView.CleanName("!ㅤㅤㅤ\t\t  DEFEAT 嘿"), "! DEFEAT 嘿", "nome limpo (espacos invisiveis do Discord)");
+        t.Eq(HidraAC.PlayerView.CleanName("a\u0000b​c"), "ab c", "tira controle; zero-width vira espaco");
+        t.Eq(HidraAC.PlayerView.CleanName("   "), "Jogador", "vazio = Jogador");
+        t.Eq(HidraAC.PlayerView.Initial("! DEFEAT"), "D", "inicial pula pontuacao");
+        t.Eq(HidraAC.PlayerView.Initial("élan"), "É", "inicial com acento");
+        t.Eq(HidraAC.PlayerView.Initial("!!!"), "?", "sem letra");
+        t.Eq(HidraAC.PlayerView.Ago(TimeSpan.FromSeconds(1)), "agora", "agora");
+        t.Eq(HidraAC.PlayerView.Ago(TimeSpan.FromSeconds(12.7)), "há 12 s", "segundos");
+        t.Eq(HidraAC.PlayerView.Ago(TimeSpan.FromMinutes(3.2)), "há 3 min", "minutos");
+        t.Eq(HidraAC.PlayerView.Ago(TimeSpan.FromHours(2.5)), "há 2 h", "horas");
+        t.Eq(PairCode.FormatPartial("abcd2"), "ABCD-2", "traco automatico");
+        t.Eq(PairCode.FormatPartial("ab cd-23 45xx"), "ABCD-2345", "limita a 8");
+        t.Eq(PairCode.FormatPartial("abc"), "ABC", "sem traco ate 4");
+        t.Eq(PairCode.FormatPartial("ABCD-"), "ABCD", "traco sozinho some");
+
+        t.Group("Banimento: trava de 40 s");
+        var err = Json.Deserialize<ErrorResponse>("""{"ok":false,"error":"banned","message":"Banido.","ban":{"id":12,"reason":"HACKER","since":"2026-12-02T03:30:00.000Z"}}""")!;
+        t.Eq((err.Ban?.Id, err.Ban?.Reason, err.Ban?.Since), ((long?)12, "HACKER", "2026-12-02T03:30:00.000Z"), "403 banned com ban{}");
+        t.True(BanMemory.ShouldShow(err.Ban, new List<long>()), "id novo = mostra");
+        t.False(BanMemory.ShouldShow(err.Ban, new List<long> { 12 }), "id ja mostrado = nao trava de novo");
+        t.False(BanMemory.ShouldShow(new BanInfo { Reason = "x" }, new List<long>()), "sem id = nao trava");
+        t.False(BanMemory.ShouldShow(null, new List<long>()), "sem ban = nao trava");
+        t.Eq(BanMemory.Parse("[3,12]"), new List<long> { 3, 12 }, "bans.json lido");
+        t.Eq(BanMemory.Parse("lixo").Count, 0, "bans.json ruim = vazio");
+        t.Eq(BanMemory.Parse(BanMemory.Serialize(new long[] { 1, 1, 2 })), new List<long> { 1, 2 }, "grava sem repetir");
+        var tmp = Path.Combine(Path.GetTempPath(), "hidra-bans-" + Guid.NewGuid() + ".json");
+        var old = BanStore.FilePath;
+        BanStore.FilePath = tmp;
+        try
+        {
+            t.True(BanStore.TryMarkShown(new BanInfo { Id = 77 }), "1a vez: trava");
+            t.False(BanStore.TryMarkShown(new BanInfo { Id = 77 }), "2a vez (mesmo depois de reiniciar): nao");
+            t.True(BanStore.TryMarkShown(new BanInfo { Id = 78 }), "outro id: trava");
+        }
+        finally
+        {
+            BanStore.FilePath = old;
+            File.Delete(tmp);
+        }
+        t.Eq(BanArt.Format(40), "00:40", "00:40");
+        t.Eq(BanArt.Format(7.2), "00:08", "arredonda para cima (nao mostra 00:00 antes da hora)");
+        t.Eq(BanArt.Format(0), "00:00", "fim");
+        t.Eq(BanArt.Format(-3), "00:00", "negativo");
+        t.Eq(BanArt.Format(65), "01:05", "minuto");
+        t.Eq(BanArt.Footer("HACKER"), "Motivo: HACKER · Para contestar, fale com a organização.", "rodape com motivo");
+        t.Eq(BanArt.Footer(null), "Para contestar, fale com a organização.", "rodape sem motivo");
+        var img = new System.Drawing.SizeF(1672, 941);
+        var c169 = BanArt.Contain(img, new System.Drawing.SizeF(1920, 1080));
+        t.True(Math.Abs(c169.Scale - 1080f / 941f) < 1e-4 && Math.Abs(c169.OffsetY) < 0.01, "16:9: altura manda");
+        var c219 = BanArt.Contain(img, new System.Drawing.SizeF(2560, 1080));
+        t.True(c219.OffsetX > 300 && Math.Abs(c219.OffsetY) < 0.01, "21:9: faixas pretas nas laterais");
+        var c43 = BanArt.Contain(img, new System.Drawing.SizeF(1600, 1200));
+        t.True(Math.Abs(c43.OffsetX) < 0.01 && c43.OffsetY > 140, "4:3: faixas em cima e embaixo");
+        var d = BanArt.Map(BanArt.Digits, c43);
+        var s = 1600f / 1672f;
+        t.True(Math.Abs(d.X - 674 * s) < 0.01 && Math.Abs(d.Y - (c43.OffsetY + 780 * s)) < 0.01 && Math.Abs(d.Width - 330 * s) < 0.01, "cronometro mapeado pela escala do contain");
+        t.True(BanArt.Cover.Contains(BanArt.Digits), "area apagada contem os digitos");
+        t.True(BanArt.SafetySeconds > BanArt.LockSeconds && BanArt.SafetySeconds <= 45, "liberacao garantida ate 45 s");
     }
 
     private static void Startup(T t)

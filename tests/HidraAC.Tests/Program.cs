@@ -9,6 +9,14 @@ using HidraAC.Net;
 if (args.Length == 2 && args[0] == "--ui-preview") return UiPreview.Render(args[1]);
 if (args.Length == 1 && args[0] == "--agent-smoke") return AgentSmoke.Run();
 if (args.Length == 1 && args[0] == "--tray-smoke") return TraySmoke.Run();
+if (args.Length == 1 && args[0] == "--ban-smoke") return BanSmoke.Run();
+if (args.Length == 2 && args[0] == "--make-icon")
+{
+    using var ico = File.Create(args[1]);
+    HidraAC.UI.IconFactory.WriteIco(ico, new[] { 16, 20, 24, 32, 40, 48, 64, 128, 256 });
+    Console.WriteLine("icone gravado em " + args[1]);
+    return 0;
+}
 
 var t = new T();
 

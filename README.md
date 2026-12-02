@@ -29,6 +29,14 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
     `print_only_in_game` só com jogo aberto; quando o jogo abre, print na hora. Print de achado grave e
     pedido da staff acontecem sempre.
 
+- **Tela (identidade Hidra)**: toda desenhada (preto, vermelho e prata), logo da Hidra, emblema que pulsa
+  na cor do estado. O jogador só vê: Protegido, Conectando…, Sem conexão, Precisa de administrador,
+  Banido (com o motivo) ou a tela do código. **Alertas/achados nunca aparecem para o jogador**, só para a staff.
+- **Trava de banimento**: no 403 `banned` com um `ban.id` ainda não mostrado neste PC
+  (`%ProgramData%\HidraAC\bans.json`), cobre todos os monitores com a arte `assets/hidra-ban.jpg` e um
+  cronômetro de 40 s, minimiza o jogo e bloqueia mouse/teclado. A liberação é garantida (fim normal,
+  timer de 45 s, saída do processo). Depois fica na tela "Banido" e consulta o servidor a cada 5 min.
+  `HidraAC.exe --ban-preview` mostra a trava por 8 s sem bloquear nada (Esc fecha).
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -88,6 +96,8 @@ dotnet run --project tests/HidraAC.Tests                 # testes de lógica (se
 dotnet run --project tests/HidraAC.Tests -- --ui-preview C:\temp\telas   # salva PNGs das telas
 dotnet run --project tests/HidraAC.Tests -- --agent-smoke                  # liga o agente 12 s sem servidor
 dotnet run --project tests/HidraAC.Tests -- --tray-smoke                   # janela escondida quando ja pareado
+dotnet run --project tests/HidraAC.Tests -- --ban-smoke                    # trava de banimento (previa, fora da tela)
+dotnet run --project tests/HidraAC.Tests -- --make-icon src/HidraAC/Assets/hidra.ico   # regera o icone da logo
 ```
 
 Autoteste no PC (sem rede, usa a política de exemplo embutida e imprime JSON):
