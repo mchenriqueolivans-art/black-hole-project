@@ -93,7 +93,7 @@ function downloadPage({token="",inst=null}={}){
     <p class="bh-dl-lead">Deixe aberto durante as partidas. Ele confere o PC e mostra para a organização que você está jogando limpo.</p>
     ${ready?`<a class="bh-dl-btn" href="/hidra/baixar/${h(token)}/arquivo" download>${ICON_WIN}<span>Baixar para Windows<small>${inst.version?"Versão "+h(inst.version)+" · ":""}${mb} MB</small></span></a>`
       :'<p class="bh-dl-flash" role="status">O instalador ainda não foi publicado. Volte daqui a pouco.</p>'}
-    <ul class="bh-dl-meta"><li>Windows 10 e 11 (64 bits)</li><li>Não mexe no jogo</li><li>Ninguém é banido sem revisão</li></ul>
+    <ul class="bh-dl-meta"><li>Windows 10 e 11 (64 bits)</li><li>Não mexe no jogo</li></ul>
     ${STEPS}
     ${ready&&inst.sha256?`<details class="bh-dl-sha"><summary>Conferir o arquivo (SHA-256)</summary><code>${h(inst.sha256)}</code></details>`:""}
     </section>`);
@@ -146,7 +146,6 @@ function memberPage(session,{code="",expiresAt=0,error=""}={}){
       <ul>
         <li>Não mexe no jogo, não lê a memória do jogo e não instala driver.</li>
         <li>Não lê seus arquivos pessoais, conversas nem senhas.</li>
-        <li>Ninguém é banido automaticamente: todo alerta é revisado por uma pessoa da organização.</li>
       </ul>
     </section>
   </div>
