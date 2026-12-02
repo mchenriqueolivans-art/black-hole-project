@@ -317,15 +317,23 @@ function newSession(discordId,isAdmin=false) {
   const old=store.all("SELECT token_hash FROM account_sessions WHERE discord_id=? ORDER BY expires_at DESC LIMIT -1 OFFSET 8",discordId);
   for(const s of old) store.run("DELETE FROM account_sessions WHERE token_hash=?",s.token_hash);
   store.run(`INSERT INTO account_sessions(token_hash,discord_id,csrf,is_admin,expires_at,admin_expires_at)
-    VALUES(?,?,?,?,?,?)`,hash(token),discordId,csrf,isAdmin?1:0,expiresAt,isAdmin?now+3600000:0);
+    VALUES(?,?,?,?,?,?)`,hash(token),discordId,csrf,isAdmin?1:0,expiresAt,isAdmin?now+ADMIN_IDLE_MS:0);
   return {token,csrf,expiresAt};
 }
+/** Painel: 30 minutos sem uso derruba; cada uso renova (dono, 2026-12-02). */
+const ADMIN_IDLE_MS=30*60*1000;
 function getSession(token) {
   if(!/^[a-f0-9]{64}$/.test(String(token||""))) return null;
   const s=store.row(`SELECT s.*,a.display_name,a.username,a.avatar_hash,a.game_name
     FROM account_sessions s JOIN user_accounts a ON a.discord_id=s.discord_id
     WHERE s.token_hash=? AND s.expires_at>?`,hash(token),Date.now());
   if(!s) return null;
+  const now=Date.now();
+  // Renova a janela do painel enquanto está em uso (grava no máximo 1 vez por minuto).
+  if(s.is_admin&&s.admin_expires_at>now&&s.admin_expires_at-now<ADMIN_IDLE_MS-60000){
+    s.admin_expires_at=now+ADMIN_IDLE_MS;
+    store.run("UPDATE account_sessions SET admin_expires_at=? WHERE token_hash=?",s.admin_expires_at,s.token_hash);
+  }
   return {userId:s.discord_id,username:s.display_name,csrf:s.csrf,
     isAdmin:!!s.is_admin&&s.admin_expires_at>Date.now(),
     // Entrou como organização, mas a hora de painel venceu: basta entrar de novo.
@@ -333,9 +341,14 @@ function getSession(token) {
       discord_id:s.discord_id,avatar_hash:s.avatar_hash
     }),gameName:s.game_name,expiresAt:s.expires_at};
 }
-/** No início do processo: toda sessão de painel cai e a organização entra de novo pelo Discord. */
-function revokeAdminSessions(){
-  store.run("UPDATE account_sessions SET is_admin=0,admin_expires_at=0 WHERE is_admin=1");
+/**
+ * No início do processo: cai a sessão de painel de quem NÃO está mais em ADMIN_DISCORD_IDS (keep).
+ * Quem continua na lista segue logado após uma publicação (até 30 min sem uso). Sem lista: cai tudo.
+ */
+function revokeAdminSessions(keep=new Set()){
+  const ids=[...keep].map(String).filter(id=>/^\d{16,22}$/.test(id));
+  if(!ids.length){store.run("UPDATE account_sessions SET is_admin=0,admin_expires_at=0 WHERE is_admin=1");return;}
+  store.run(`UPDATE account_sessions SET is_admin=0,admin_expires_at=0 WHERE is_admin=1 AND discord_id NOT IN (${ids.map(()=>"?").join(",")})`,...ids);
 }
 function dropSession(token) {
   if(/^[a-f0-9]{64}$/.test(String(token||"")))

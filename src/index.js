@@ -2,9 +2,9 @@
 const {config,paymentReadiness,requireBotConfig}=require("./config");
 requireBotConfig();
 const store=require("./store");
-// A cada início, a sessão de painel de todo mundo cai: a organização entra de novo pelo Discord
-// (e quem saiu de ADMIN_DISCORD_IDS ou deixou de ser dono do servidor não reaproveita sessão antiga).
-require("./community").revokeAdminSessions();
+// A cada início, cai a sessão de painel de quem saiu de ADMIN_DISCORD_IDS (ou só era dono do servidor).
+// Quem continua na lista segue logado depois de uma publicação (dono, 2026-12-02).
+require("./community").revokeAdminSessions(config.adminIds);
 const {createHttp,processMercadoPagoEvent}=require("./http");
 const {startDiscord,notifyPayment}=require("./discord");
 const mp=require("./mercadopago");

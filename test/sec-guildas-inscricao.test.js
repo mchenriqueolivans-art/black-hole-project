@@ -160,6 +160,27 @@ test("(g) hora de painel vencida não dá poder de organização e o início der
   assert.equal(after.isAdmin,false);
   assert.equal(after.adminExpired,false);
   assert.equal(store.row("SELECT is_admin FROM account_sessions WHERE discord_id=?",org).is_admin,0);
+  // 2026-12-02: quem continua em ADMIN_DISCORD_IDS segue logado depois de reiniciar; quem saiu, cai.
+  const fica=user(),sai=user();
+  const sf=community.newSession(fica,true),ss=community.newSession(sai,true);
+  community.revokeAdminSessions(new Set([fica]));
+  assert.equal(community.getSession(sf.token).isAdmin,true,"admin da lista continua");
+  assert.equal(community.getSession(ss.token).isAdmin,false,"fora da lista perde o painel");
+});
+
+test("painel: 30 minutos desde o último uso, renovando enquanto mexe (2026-12-02)",()=>{
+  const org=user();
+  const s=community.newSession(org,true);
+  const exp=()=>store.row("SELECT admin_expires_at e FROM account_sessions WHERE discord_id=?",org).e;
+  assert.ok(Math.abs(exp()-(Date.now()+30*60000))<5000,"começa com 30 minutos");
+  // 20 minutos depois (simulado): ao usar, volta a ter 30 minutos.
+  store.run("UPDATE account_sessions SET admin_expires_at=? WHERE discord_id=?",Date.now()+10*60000,org);
+  assert.equal(community.getSession(s.token).isAdmin,true);
+  assert.ok(exp()>Date.now()+29*60000,"uso renova a janela");
+  // Passou da janela sem uso: cai.
+  store.run("UPDATE account_sessions SET admin_expires_at=? WHERE discord_id=?",Date.now()-1000,org);
+  const late=community.getSession(s.token);
+  assert.equal(late.isAdmin,false);assert.equal(late.adminExpired,true);
 });
 
 test("(h) vínculo aprovado não põe a mesma conta em duas equipes do campeonato; guilda não vai para jogo legado",()=>{
