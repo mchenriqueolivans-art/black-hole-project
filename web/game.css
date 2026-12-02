@@ -524,11 +524,11 @@
 .bh-gt-hero-copy{display:flex;flex-direction:column;gap:14px;min-width:0}
 .bh-gt-hero-kicker{margin:6px 0 0;font-size:.76rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#a78bfa}
 .bh-gt-hero-actions{margin-top:10px}
-.bh-gt-next{--c:#a78bfa;position:relative;isolation:isolate;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease,border-color .35s ease;flex:none;width:min(470px,100%);display:grid;grid-template-columns:160px minmax(0,1fr);border-radius:22px;overflow:hidden;background:rgba(12,9,22,.74);border:1px solid rgba(196,181,253,.3);box-shadow:0 24px 70px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
-.bh-gt-next-media{position:relative;display:block;overflow:hidden;min-height:250px}
+.bh-gt-next{--c:#a78bfa;position:relative;isolation:isolate;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease,border-color .35s ease;flex:none;width:min(620px,100%);display:grid;grid-template-columns:230px minmax(0,1fr);border-radius:22px;overflow:hidden;background:rgba(12,9,22,.74);border:1px solid rgba(196,181,253,.3);box-shadow:0 24px 70px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
+.bh-gt-next-media{position:relative;display:block;overflow:hidden;min-height:270px}
 .bh-gt-next-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 8%;transition:transform .8s cubic-bezier(.2,.8,.2,1),filter .5s ease}
 .bh-gt-next-media::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 60%,rgba(12,9,22,.55));pointer-events:none}
-.bh-gt-next-body{padding:20px;display:flex;flex-direction:column;gap:9px}
+.bh-gt-next-body{padding:22px 24px;display:flex;flex-direction:column;gap:9px}
 .bh-gt-next p{margin:0}
 .bh-gt-next-kicker{font-size:.72rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#facc15}
 .bh-gt-next h2{margin:0;font-size:1.3rem;line-height:1.15;font-weight:800;font-stretch:100%;text-transform:none}
@@ -575,10 +575,10 @@
 .bh-gt-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
 .bh-gt-kicker{margin:0;font-size:.76rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#a78bfa}
 .bh-gt-side .bh-gt-kicker{padding:0 0 12px}
-.bh-gt-types{list-style:none;margin:0;padding:0 0 4px;display:flex;flex-wrap:wrap;gap:8px}
+.bh-gt-types{list-style:none;margin:0;padding:0 0 4px;display:flex;flex-wrap:wrap;gap:5px}
 /* Filtro em chips com ícone e brilho (dono, 2026-12-01, ideia 4): o escolhido fica inteiro na
    cor do tipo e brilha; os vazios ficam apagados e sem número. */
-.bh-gt-type{--c:#a78bfa;display:flex;align-items:center;gap:9px;padding:10px 16px 10px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#e8e2ff;text-decoration:none;font-weight:800;transition:background .2s,border-color .2s,box-shadow .2s,transform .2s}
+.bh-gt-type{--c:#a78bfa;display:flex;align-items:center;gap:6px;padding:8px 10px 8px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#e8e2ff;text-decoration:none;font-weight:800;transition:background .2s,border-color .2s,box-shadow .2s,transform .2s}
 .bh-gt-type svg{flex:none;color:var(--c)}
 .bh-gt-type:hover{border-color:color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 10%,transparent);transform:translateY(-1px)}
 .bh-gt-type.is-on{background:var(--c);border-color:var(--c);color:#0b0712;box-shadow:0 0 30px color-mix(in srgb,var(--c) 55%,transparent)}
@@ -586,12 +586,11 @@
 .bh-gt-type.is-empty{color:#6b6480}
 .bh-gt-type.is-empty svg{opacity:.7}
 .bh-gt-type span{display:flex;flex-direction:column}
-.bh-gt-type b{font-size:.95rem;white-space:nowrap}
+.bh-gt-type b{font-size:.87rem;white-space:nowrap}
 .bh-gt-type small{display:none}
 .bh-gt-type em{font-style:normal;font-size:.76rem;font-weight:900;min-width:22px;height:22px;padding:0 7px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
 .bh-gt-type.is-on em{background:rgba(0,0,0,.18);color:#0b0712}
-[data-type="eliminatoria"]{--c:#a78bfa}[data-type="quedas"]{--c:#22d3ee}[data-type="relampago"]{--c:#fb923c}[data-type="liga"]{--c:#38bdf8}
-[data-type="contra-squad"]{--c:#fb7185}[data-type="duelo"]{--c:#f472b6}[data-type="treino"]{--c:#34d399}[data-type="convite"]{--c:#facc15}
+/* Uma cor só para todos os tipos (dono, 2026-12-02: "cada um tem uma cor diferente, deixe apenas 1"). */
 .bh-gt-code{padding:14px 18px;border-radius:16px;border:1px solid rgba(250,204,21,.35);background:linear-gradient(160deg,rgba(250,204,21,.08),rgba(10,8,18,.9));display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
 .bh-gt-code-text{flex:1 1 16rem;display:flex;flex-direction:column;gap:2px}
 .bh-gt-code-error{flex-basis:100%}
@@ -670,3 +669,21 @@
 
 .bh-ga .bh-gt-cta.is-off{opacity:.55;cursor:not-allowed;pointer-events:none}
 .bh-ga .bh-gt-type.is-on,.bh-ga .bh-gt-type.is-on b,.bh-ga .bh-gt-type.is-on svg{color:#0b0712}
+
+/* Card do topo mais largo (dono, 2026-12-02): os dois botões lado a lado. */
+@media (min-width:900px){
+  .bh-gt-next-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:center;column-gap:10px;min-width:0}
+  .bh-gt-next-body .bh-gt-cta{min-width:0;padding-inline:.6rem;white-space:nowrap}
+  .bh-gt-next-body>:not(.bh-gt-cta){grid-column:1/-1}
+  .bh-gt-next-body>.bh-gt-cta:only-of-type{grid-column:1/-1}
+}
+/* Categoria "Ao vivo" (dono, 2026-12-02): os campeonatos em andamento ficam todos aqui. */
+.bh-gt-type.is-live svg{color:#f43f5e}
+.bh-gt-type.is-live:not(.is-empty) svg{animation:bh-gt-livepulse 1.6s ease-in-out infinite}
+@keyframes bh-gt-livepulse{50%{opacity:.35}}
+.bh-gt-next-kicker.is-live{color:#fb7185}
+.bh-gt-next-kicker.is-live::before{background:#f43f5e;animation-name:bh-gt-ping-red}
+@keyframes bh-gt-ping-red{0%{box-shadow:0 0 0 0 rgba(244,63,94,.6)}70%{box-shadow:0 0 0 8px rgba(244,63,94,0)}100%{box-shadow:0 0 0 0 rgba(244,63,94,0)}}
+@media (prefers-reduced-motion:reduce){.bh-gt-type.is-live svg{animation:none}}
+/* Capa Hero tem 3 botões no topo (Abrir jogo + guildas): cabem numa linha. */
+@media (min-width:900px){.bh-gt-hero-actions{flex-wrap:nowrap}.bh-gt-hero-actions .bh-btn{padding-inline:1.25rem;white-space:nowrap}}

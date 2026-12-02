@@ -151,7 +151,6 @@ function myGuildsPage(session){
   <header class="bh-myg-head bh-myg-head--actions"><div><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1>
    <p>${mine.length?"Toque numa guilda para abrir.":"Você ainda não está em nenhuma guilda."}</p></div>
    <div class="bh-myg-actions">${button("Entrar com convite",{variant:"gold",open:"guild-join"})}${button("+ Criar guilda",{variant:"primary",open:"guild-create"})}</div></header>
-  <p class="bh-myg-rule"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5M12 16h.01"/></svg>Em cada jogo: 1 guilda sua (você lidera) + 1 guilda em que você participa.</p>
   ${mine.length?`<ul class="bh-myg-list" role="list">${mine.map(item).join("")}</ul>`
    :`<p class="bh-myg-more"><a href="/guildas">Ver as guildas de cada jogo →</a></p>`}
  </div>${createDialog(session,"")+joinDialog(session)+photoDialog("create",session)}</div>`;

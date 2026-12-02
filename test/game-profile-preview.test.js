@@ -90,9 +90,14 @@ test("ADM iniciou (inscrições fechadas): some a contagem e aparece Em andament
   store.updateStatus(tourId,"closed",org);
   const game=await (await get("/jogo/valorant")).text();
   assert.doesNotMatch(game,/Começa em/,"iniciado: sem contagem");
-  assert.match(game,/Em andamento · Mata-mata|Em andamento · /,"destaque marca em andamento");
+  assert.match(game,/Ao vivo · /,"destaque marca ao vivo");
   assert.match(game,/● Em andamento/);
-  const cup=await (await get("/torneio/"+tourId)).text();
+  // Ao vivo: a categoria "Ao vivo" e o botão levam para a chave espelhada (dono, 2026-12-02).
+  assert.match(game,/data-type="ao-vivo"/);
+  assert.match(game,new RegExp(`href="/torneio/${tourId}/chave">Acompanhar ao vivo`));
+  const live=await get("/torneio/"+tourId);
+  assert.equal(live.status,302);assert.match(live.headers.get("location"),/\/chave$/);
+  const cup=await (await get("/torneio/"+tourId+"?aba=guildas")).text();
   assert.match(cup,/Campeonato em andamento/);
   assert.match(cup,/Iniciado pela organização/,"antes da hora marcada, diz que a organização iniciou");
   assert.doesNotMatch(cup,/data-countdown=/);

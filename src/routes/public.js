@@ -89,7 +89,13 @@ function createPublicRoutes({send,json,errorPage,redirect}){
       // não era pra ter mais, manter o padrão do Free Fire"). Quem já tem sala vai para a sala.
       // Em andamento e encerrado continuam aqui (arena, quedas e resultado).
       const preStart=t.status==="open"; // "closed" = iniciado pelo ADM (em andamento): fica na página
-      const cups=!["gta-vi","capa-hero"].includes(t.game_id)&&games.findGame(t.game_id);
+      const cups=t.game_id!=="gta-vi"&&games.findGame(t.game_id);
+      // Ao vivo (iniciado pelo ADM, sem resultado oficial): abre a chave espelhada / pontos por queda
+      // (dono, 2026-12-02: "o botão ao vivo está mandando pro layout antigo").
+      if(t.status==="closed"&&!u.searchParams.get("aba")&&!store.officialState(t.id).published){
+        redirect(res,"/torneio/"+t.id+"/chave");
+        return true;
+      }
       if(preStart&&cups&&!u.searchParams.get("aba")){
         const session=requestContext.current()?.session||null;
         let room=null;
