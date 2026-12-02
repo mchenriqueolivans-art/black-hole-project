@@ -38,7 +38,7 @@ function gameStage(kind,game){
   return `<div class="bh-rk-stage" data-rk-ring>
       <div class="bh-rk-stage-search">${c.gameSearch({scope:"#ranking-jogos",id:"busca-jogo-ranking",label:"Buscar jogo no ranking",placeholder:"Buscar jogo…",total:GAMES.length})}${c.gameSearchEmpty()}</div>
       <span class="bh-rk-stage-glow" aria-hidden="true"></span><span class="bh-rk-stage-floor" aria-hidden="true"></span>
-      <ul class="bh-rk-ring" id="ranking-carrossel" role="list" aria-label="Jogos do ranking">${GAMES.map(card).join("")}</ul>
+      <ul class="bh-rk-ring" id="ranking-carrossel" data-lenis-prevent role="list" aria-label="Jogos do ranking">${GAMES.map(card).join("")}</ul>
       <div class="bh-rk-ring-foot">${arrow("prev","Jogo anterior","M15 5l-7 7 7 7")}
         <span class="bh-rk-ring-count" data-rk-count aria-hidden="true">${String(start+1).padStart(2,"0")} / ${String(GAMES.length).padStart(2,"0")}</span>
         <span class="bh-rk-ring-title" data-rk-title aria-live="polite">${h(first.name)}</span>

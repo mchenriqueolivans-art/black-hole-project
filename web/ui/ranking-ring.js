@@ -82,6 +82,19 @@
   });
   ring.addEventListener("pointercancel",function(){x0=null;});
   ring.addEventListener("dragstart",function(event){event.preventDefault();});
+  // Rolar com o mouse EM CIMA das cartas gira a roda, como na aba Jogos; fora dela a página
+  // rola normal (dono, 2026-12-01). Um passo por gesto, com pausa curta para não pular jogos.
+  var acc=0,lock=0;
+  ring.addEventListener("wheel",function(event){
+    if(shown().length<2||event.ctrlKey)return;
+    var d=Math.abs(event.deltaY)>=Math.abs(event.deltaX)?event.deltaY:event.deltaX;
+    if(!d)return;
+    event.preventDefault();
+    var now=Date.now();
+    if(now<lock){acc=0;return;}
+    acc+=event.deltaMode===1?d*33:d;
+    if(Math.abs(acc)>=50){go(acc>0?1:-1);acc=0;lock=now+260;}
+  },{passive:false});
   // A busca roda depois do filtro de ui/interactions.js.
   document.addEventListener("input",function(event){
     var el=event.target;
