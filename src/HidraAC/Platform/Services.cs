@@ -167,6 +167,9 @@ public static class ServiceFixer
         {
             if (!ServiceDefaults.IsSafeName(st.ActualName) || st.ActualName.Contains('*'))
                 return new FixResult(st.Name, st.Label, false, false, "nome inválido");
+            // So os 8 servicos obrigatorios conhecidos: a politica nunca faz o Hidra mexer em outro servico do Windows.
+            if (!ServiceDefaults.CanAutoFix(st.ActualName))
+                return new FixResult(st.Name, st.Label, false, false, "fora da lista de serviços que o Hidra liga");
             if (!st.Exists) return new FixResult(st.Name, st.Label, false, false, "não existe neste Windows");
             if (st.Ok) return new FixResult(st.Name, st.Label, true, true, "já estava ligado");
 

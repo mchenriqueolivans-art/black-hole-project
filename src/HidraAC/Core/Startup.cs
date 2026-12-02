@@ -83,7 +83,8 @@ public static class AutostartTask
 
     private static string Build(string exePath, string arguments, string userId, string description, XElement trigger)
     {
-        var exec = new XElement(Ns + "Exec", new XElement(Ns + "Command", exePath));
+        // Comando entre aspas: "C:\Program Files\HidraAC\HidraAC.exe" (espaco no caminho nunca vira C:\Program.exe).
+        var exec = new XElement(Ns + "Exec", new XElement(Ns + "Command", "\"" + exePath.Trim('"') + "\""));
         if (!string.IsNullOrWhiteSpace(arguments)) exec.Add(new XElement(Ns + "Arguments", arguments));
         var doc = new XDocument(
             new XElement(Ns + "Task", new XAttribute("version", "1.2"),
@@ -126,10 +127,12 @@ public static class AutostartTask
         {
             var doc = XDocument.Parse(existingXml.Trim());
             var exec = doc.Descendants(Ns + "Exec").FirstOrDefault();
-            var cmd = exec?.Element(Ns + "Command")?.Value.Trim().Trim('"') ?? "";
+            var raw = exec?.Element(Ns + "Command")?.Value.Trim() ?? "";
+            var cmd = raw.Trim('"');
             var args = exec?.Element(Ns + "Arguments")?.Value.Trim() ?? "";
             var runLevel = doc.Descendants(Ns + "RunLevel").FirstOrDefault()?.Value ?? "";
-            return !string.Equals(cmd, exePath, StringComparison.OrdinalIgnoreCase)
+            return !raw.StartsWith('"') // tarefa antiga sem aspas: recria
+                   || !string.Equals(cmd, exePath, StringComparison.OrdinalIgnoreCase)
                    || !string.Equals(args, arguments.Trim(), StringComparison.Ordinal)
                    || !string.Equals(runLevel, "HighestAvailable", StringComparison.Ordinal);
         }

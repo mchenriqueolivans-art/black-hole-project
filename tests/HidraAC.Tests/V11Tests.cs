@@ -138,7 +138,7 @@ internal static class V11Tests
         t.True(doc.Descendants(ns + "LogonTrigger").Any() && V("UserId") == @"PC\Jogador & Cia", "gatilho no logon do usuario (com & escapado)");
         t.Eq(V("ExecutionTimeLimit"), "PT0S", "sem limite de tempo");
         t.Eq((V("DisallowStartIfOnBatteries"), V("StopIfGoingOnBatteries")), ("false", "false"), "nao para na bateria");
-        t.Eq((V("Command"), V("Arguments")), (exe, "--server http://127.0.0.1:8911"), "acao = exe atual + --server");
+        t.Eq((V("Command"), V("Arguments")), ("\"" + exe + "\"", "--server http://127.0.0.1:8911"), "acao = exe atual (entre aspas) + --server");
         t.False(System.Xml.Linq.XDocument.Parse(AutostartTask.BuildXml(exe, "", "u")).Descendants(ns + "Arguments").Any(), "sem argumentos: sem <Arguments>");
         t.False(AutostartTask.NeedsUpdate(xml, exe, "--server http://127.0.0.1:8911"), "mesma tarefa: nao recria");
         t.True(AutostartTask.NeedsUpdate(xml, @"D:\Novo\HidraAC.exe", "--server http://127.0.0.1:8911"), "exe mudou de lugar: recria");

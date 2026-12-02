@@ -296,7 +296,7 @@ R12Tests.Run(t);
 return t.Finish();
 
 static string? Norm(string? s) => PairCode.TryNormalize(s, out var c) ? c : null;
-static string? Url(string s) => ServerUrl.TryParse(s, out var u, out _) ? u!.ToString() : null;
+static string? Url(string s) => ServerUrl.TryParse(s, true, out var u, out _) ? u!.ToString() : null; // regras do build de teste
 
 void RoundTrip<TDto>(string exampleJson, bool exact, string name)
 {

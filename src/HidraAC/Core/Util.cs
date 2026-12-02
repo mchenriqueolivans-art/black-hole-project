@@ -85,15 +85,37 @@ public static class BamParser
     }
 }
 
-/// <summary>Endereco do servidor: https para qualquer host; http so para 127.0.0.1/localhost.</summary>
+/// <summary>
+/// Endereco do servidor (rodada 12). Build normal: so https do dominio oficial (blackholecup.com.br ou www., porta
+/// padrao) — um --server na tarefa/atalho nao desvia o token e os prints para outro lugar. Build de teste
+/// (HIDRA_TEST_MANIFEST): https para qualquer host e http so para 127.0.0.1/localhost.
+/// </summary>
 public static class ServerUrl
 {
     public const string Default = "https://blackholecup.com.br";
+    public static readonly string[] OfficialHosts = { "blackholecup.com.br", "www.blackholecup.com.br" };
 
+    /// <summary>Com as regras do build atual.</summary>
     public static bool TryParse(string? input, out Uri? baseUri, out string error)
+        => TryParse(input, HidraAC.BuildInfo.TestManifest, out baseUri, out error);
+
+    public static bool TryParse(string? input, bool testBuild, out Uri? baseUri, out string error)
     {
         baseUri = null;
         error = "";
+        if (!testBuild)
+        {
+            var ok = Uri.TryCreate((input ?? "").Trim(), UriKind.Absolute, out var o)
+                     && o.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(o.UserInfo) && o.IsDefaultPort
+                     && OfficialHosts.Contains(o.Host.ToLowerInvariant());
+            if (!ok)
+            {
+                error = "Este Hidra AC só conecta no servidor oficial (https://blackholecup.com.br).";
+                return false;
+            }
+            baseUri = new Uri(o!.GetLeftPart(UriPartial.Authority) + "/");
+            return true;
+        }
         var v = (input ?? "").Trim();
         if (!Uri.TryCreate(v, UriKind.Absolute, out var u) || string.IsNullOrEmpty(u.Host))
         {
@@ -133,6 +155,10 @@ public static class ServiceDefaults
 {
     public static readonly string[] RequiredNames =
         { "PcaSvc", "DPS", "DusmSvc", "EventLog", "SysMain", "SSDPSRV", "CDPSvc", "DiagTrack" };
+
+    /// <summary>auto_fix_services/botao Ativar: so os nomes de RequiredNames (igualdade, sem curinga).</summary>
+    public static bool CanAutoFix(string? serviceName)
+        => RequiredNames.Contains((serviceName ?? "").Trim(), StringComparer.OrdinalIgnoreCase);
 
     public static List<RequiredService> Required()
         => RequiredNames.Select(n => new RequiredService { Name = n, Label = n }).ToList();

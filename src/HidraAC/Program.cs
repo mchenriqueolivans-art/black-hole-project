@@ -3,6 +3,9 @@ using HidraAC.Net;
 using HidraAC.Platform;
 using HidraAC.UI;
 
+// Todo DllImport carrega a DLL so de System32 (nunca uma DLL plantada ao lado do exe ou na pasta atual).
+[assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
+
 namespace HidraAC;
 
 internal static class Program
@@ -14,7 +17,8 @@ internal static class Program
     private static int Main(string[] args)
     {
         var opts = CliOptions.Parse(args);
-        Log.Init();
+        // %ProgramData%\HidraAC so e criada elevada (dono Administradores); antes de elevar o log vai para %LOCALAPPDATA%.
+        Log.Init(DataDirGuard.LogDir());
 
         // Antes de qualquer janela: erro na tela so loga e segue (a caixa "excecao sem tratamento" do .NET nunca aparece).
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -83,6 +87,8 @@ internal static class Program
             return 0;
         }
 
+        // Primeira execucao elevada: vai para %ProgramFiles%\HidraAC e relanca de la (tarefas apontam para la).
+        if (Installer.Run(args, mutex) is { } installed) return installed;
 
         // Protecoes do proprio processo e da pasta de dados (so com admin: o app real sempre roda elevado;
         // o build de teste sem admin continua podendo ser fechado pelo usuario).

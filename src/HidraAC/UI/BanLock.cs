@@ -203,13 +203,22 @@ internal sealed class BanLockWindow : Form
 /// <summary>
 /// Trava de 40 s depois de um banimento novo: janela em todos os monitores, BlockInput, hook de teclado que engole
 /// tudo e cursor escondido/preso. A LIBERACAO E GARANTIDA: fim normal, timer independente de 45 s, finally e
-/// saida do processo sempre chamam BlockInput(false), ClipCursor(NULL) e removem o hook.
+/// saida do processo. BlockInput(false) so funciona na thread que bloqueou (a da tela): de outra thread o Release
+/// pede para a tela soltar e, se a trava ainda existir 2 s depois, o processo e encerrado (o Windows solta tudo).
 /// </summary>
 internal sealed class BanLock
 {
     private static BanLock? _current;
     private static bool _exitHooked;
 
+    /// <summary>Encerrar o processo (trocavel so para teste).</summary>
+    internal static Action KillProcess = () =>
+    {
+        Log.Error("trava de banimento nao soltou em 2 s: encerrando o Hidra para devolver mouse/teclado");
+        System.Diagnostics.Process.GetCurrentProcess().Kill();
+    };
+
+    private uint _blockThreadId;
     private readonly bool _preview;
     private readonly long _endTick;
     private readonly List<BanLockWindow> _windows = new();
@@ -272,6 +281,7 @@ internal sealed class BanLock
 
         if (!_preview)
         {
+            _blockThreadId = Native.GetCurrentThreadId(); // so esta thread consegue chamar BlockInput(false)
             _hook = Native.SetWindowsHookExW(Native.WH_KEYBOARD_LL, _hookProc, Native.GetModuleHandleW(null), 0);
             if (!Native.BlockInput(true)) Log.Warn("BlockInput falhou (sem admin?) - segue com o hook de teclado");
             Cursor.Hide();
@@ -317,10 +327,16 @@ internal sealed class BanLock
         }
     }
 
-    /// <summary>Solta mouse/teclado. Pode ser chamado de qualquer thread, quantas vezes for.</summary>
+    /// <summary>
+    /// Solta mouse/teclado. Pode ser chamado de qualquer thread, quantas vezes for; o BlockInput(false) so tem efeito
+    /// na thread que bloqueou (fora dela o vigia de 2 s do Release cobre).
+    /// </summary>
     private void NativeRelease()
     {
-        try { Native.BlockInput(false); } catch { /* ignora */ }
+        if (_blockThreadId == 0 || Native.GetCurrentThreadId() == _blockThreadId)
+        {
+            try { Native.BlockInput(false); } catch { /* ignora */ }
+        }
         try { Native.ClipCursorFree(IntPtr.Zero); } catch { /* ignora */ }
         var h = Interlocked.Exchange(ref _hook, IntPtr.Zero);
         if (h != IntPtr.Zero)
@@ -334,10 +350,13 @@ internal sealed class BanLock
         NativeRelease();
         if (Interlocked.Exchange(ref _released, 1) == 1) return;
         _safety?.Dispose();
+        // Trava real: se em 2 s a tela nao fechou (thread da tela presa), encerra o processo.
+        if (!_preview) BanLockRules.StartKillWatchdog(() => ReferenceEquals(_current, this), () => KillProcess(), BanLockRules.KillAfter);
         var first = _windows.FirstOrDefault(w => !w.IsDisposed && w.IsHandleCreated);
         if (first is not null && first.InvokeRequired)
         {
-            try { first.BeginInvoke(CloseWindows); }
+            // Na thread da tela: BlockInput(false) la funciona.
+            try { first.BeginInvoke(() => { NativeRelease(); CloseWindows(); }); }
             catch { /* tela fechando */ }
         }
         else

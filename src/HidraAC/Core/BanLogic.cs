@@ -75,4 +75,28 @@ public static class BanLockRules
 
     /// <summary>Intervalo do vigia de liberacao: banido 20 s (tirar o ban vale quase na hora), desatualizado 60 s.</summary>
     public static TimeSpan WatchEvery(bool banned) => TimeSpan.FromSeconds(banned ? 20 : 60);
+
+    /// <summary>
+    /// Trava real que ainda existe este tempo depois do Release(): o processo e encerrado (BlockInput so solta na
+    /// thread que bloqueou; se ela travou, encerrar o processo e o unico jeito garantido de devolver mouse/teclado).
+    /// </summary>
+    public static readonly TimeSpan KillAfter = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Vigia em thread propria: depois de 'after', se 'stillLocked' ainda for true, chama 'kill'. Devolve a thread.
+    /// </summary>
+    public static Thread StartKillWatchdog(Func<bool> stillLocked, Action kill, TimeSpan after)
+    {
+        var t = new Thread(() =>
+        {
+            Thread.Sleep(after);
+            bool locked;
+            try { locked = stillLocked(); }
+            catch { locked = true; }
+            if (locked) kill();
+        })
+        { IsBackground = true, Name = "hidra-trava-vigia" };
+        t.Start();
+        return t;
+    }
 }

@@ -177,6 +177,40 @@ public sealed class InputMonitor : IDisposable
         _keyboardProc = KeyboardCallback;
     }
 
+    [DllImport("user32.dll")]
+    private static extern UIntPtr SetTimer(IntPtr hWnd, UIntPtr id, uint ms, IntPtr proc);
+
+    [DllImport("user32.dll")]
+    private static extern bool KillTimer(IntPtr hWnd, UIntPtr id);
+
+    private const uint WmTimer = 0x0113;
+
+    /// <summary>Evento injetado anotado pelo callback (so isso: nada de conta nem consulta pesada dentro do hook).</summary>
+    private readonly record struct Pending(bool Mouse, IntPtr Foreground, long Minute);
+
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Pending> _pending = new();
+    private const int MaxPending = 20_000;
+
+    /// <summary>De quanto em quanto tempo os hooks sao reinstalados (o Windows remove hook lento sem avisar).</summary>
+    public static readonly TimeSpan ReinstallEvery = TimeSpan.FromSeconds(30);
+
+    /// <summary>Quantas vezes os hooks foram reinstalados (diagnostico).</summary>
+    public int Reinstalls { get; private set; }
+
+    private void InstallHooks()
+    {
+        // Instala os novos ANTES de tirar os velhos: nenhum instante sem hook.
+        var mod = Native.GetModuleHandleW(null);
+        var mouse = Native.SetWindowsHookExW(Native.WH_MOUSE_LL, _mouseProc, mod, 0);
+        var keyboard = Native.SetWindowsHookExW(Native.WH_KEYBOARD_LL, _keyboardProc, mod, 0);
+        var oldMouse = _mouseHook;
+        var oldKeyboard = _keyboardHook;
+        if (mouse != IntPtr.Zero) _mouseHook = mouse;
+        if (keyboard != IntPtr.Zero) _keyboardHook = keyboard;
+        if (mouse != IntPtr.Zero && oldMouse != IntPtr.Zero) Native.UnhookWindowsHookEx(oldMouse);
+        if (keyboard != IntPtr.Zero && oldKeyboard != IntPtr.Zero) Native.UnhookWindowsHookEx(oldKeyboard);
+    }
+
     /// <summary>Liga os hooks numa thread com fila de mensagens propria. false = nao deu (segue sem).</summary>
     public bool Start()
     {
@@ -185,21 +219,37 @@ public sealed class InputMonitor : IDisposable
         _thread = new Thread(() =>
         {
             _threadId = Native.GetCurrentThreadId();
-            var mod = Native.GetModuleHandleW(null);
-            _mouseHook = Native.SetWindowsHookExW(Native.WH_MOUSE_LL, _mouseProc, mod, 0);
-            _keyboardHook = Native.SetWindowsHookExW(Native.WH_KEYBOARD_LL, _keyboardProc, mod, 0);
+            InstallHooks();
             Active = _mouseHook != IntPtr.Zero || _keyboardHook != IntPtr.Zero;
             ready.Set();
             if (!Active) return;
+            // Timer da propria thread (250 ms): conta a fila; a cada 30 s reinstala os hooks NA MESMA thread.
+            var timer = SetTimer(IntPtr.Zero, UIntPtr.Zero, 250, IntPtr.Zero);
+            var lastInstall = Environment.TickCount64;
             try
             {
-                while (Native.GetMessageW(out _, IntPtr.Zero, 0, 0) > 0)
+                while (Native.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0)
                 {
-                    // so mantem a fila viva; os hooks sao chamados pelo sistema aqui
+                    if (msg.message != WmTimer) continue;
+                    Drain();
+                    if (Environment.TickCount64 - lastInstall >= (long)ReinstallEvery.TotalMilliseconds)
+                    {
+                        lastInstall = Environment.TickCount64;
+                        try
+                        {
+                            InstallHooks();
+                            Reinstalls++;
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warn("reinstalar hooks de entrada falhou", ex);
+                        }
+                    }
                 }
             }
             finally
             {
+                if (timer != UIntPtr.Zero) KillTimer(IntPtr.Zero, timer);
                 if (_mouseHook != IntPtr.Zero) Native.UnhookWindowsHookEx(_mouseHook);
                 if (_keyboardHook != IntPtr.Zero) Native.UnhookWindowsHookEx(_keyboardHook);
                 Active = false;
@@ -236,16 +286,33 @@ public sealed class InputMonitor : IDisposable
         return Native.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
     }
 
+    /// <summary>Dentro do hook: so anota (sem lock, sem consultar processo). A conta e feita no Drain.</summary>
     private void Count(bool mouse)
     {
-        var game = _gamePid;
-        if (game == 0 || _suspended) return;
-        var fg = Native.GetForegroundWindow();
-        if (fg == IntPtr.Zero) return;
-        Native.GetWindowThreadProcessId(fg, out var pid);
-        if (pid != (uint)game) return;
-        Stats.Record(mouse, Environment.TickCount64 / 60000);
+        if (_gamePid == 0 || _suspended || _pending.Count >= MaxPending) return;
+        _pending.Enqueue(new Pending(mouse, Native.GetForegroundWindow(), Environment.TickCount64 / 60000));
     }
+
+    /// <summary>Fora do hook (timer da thread): so conta o que aconteceu com a janela do jogo em primeiro plano.</summary>
+    internal void Drain()
+    {
+        var game = _gamePid;
+        IntPtr lastFg = IntPtr.Zero;
+        uint lastPid = 0;
+        while (_pending.TryDequeue(out var p))
+        {
+            if (game == 0 || p.Foreground == IntPtr.Zero) continue;
+            if (p.Foreground != lastFg)
+            {
+                lastFg = p.Foreground;
+                Native.GetWindowThreadProcessId(p.Foreground, out lastPid);
+            }
+            if (lastPid == (uint)game) Stats.Record(p.Mouse, p.Minute);
+        }
+    }
+
+    /// <summary>Para teste: o que o callback faria com um evento injetado.</summary>
+    internal void SimulateInjected(bool mouse) => Count(mouse);
 
     public void Dispose()
     {

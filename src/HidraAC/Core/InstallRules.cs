@@ -1,0 +1,68 @@
+namespace HidraAC.Core;
+
+public enum InstallAction
+{
+    /// <summary>Segue rodando daqui (ja instalado, sem admin, build de teste ou build nao single-file).</summary>
+    RunHere,
+    /// <summary>Copia este exe para %ProgramFiles%\HidraAC e relanca de la.</summary>
+    CopyAndRelaunch,
+    /// <summary>Ja tem um igual ou mais novo instalado: relanca o instalado.</summary>
+    RelaunchInstalled,
+}
+
+/// <summary>
+/// Instalacao (rodada 12): na primeira execucao elevada o exe vai para %ProgramFiles%\HidraAC\HidraAC.exe (pasta que
+/// so administrador altera) e as tarefas apontam para la. Rodar de Downloads deixava o exe e as DLLs ao lado dele
+/// trocaveis por qualquer usuario.
+/// </summary>
+public static class InstallRules
+{
+    public const string DirName = "HidraAC";
+    public const string ExeName = "HidraAC.exe";
+
+    public static string InstalledExe(string programFiles) => Path.Combine(programFiles, DirName, ExeName);
+
+    public static InstallAction Decide(string currentExe, string installedExe, bool isAdmin, bool testBuild, bool singleFile,
+        bool installedExists, Version? current, Version? installed, Func<bool> sameContent)
+    {
+        if (!isAdmin || testBuild || !singleFile || string.IsNullOrWhiteSpace(currentExe)) return InstallAction.RunHere;
+        if (string.Equals(Path.GetFullPath(currentExe), Path.GetFullPath(installedExe), StringComparison.OrdinalIgnoreCase)) return InstallAction.RunHere;
+        if (!installedExists || installed is null) return InstallAction.CopyAndRelaunch;
+        if (current is null) return InstallAction.RelaunchInstalled;
+        if (current > installed) return InstallAction.CopyAndRelaunch;
+        if (current < installed) return InstallAction.RelaunchInstalled; // nunca rebaixa a versao instalada
+        return sameContent() ? InstallAction.RelaunchInstalled : InstallAction.CopyAndRelaunch;
+    }
+}
+
+public enum DataDirAction
+{
+    /// <summary>Pasta existe e nao e link: usa (e, elevado, acerta dono/ACL).</summary>
+    Use,
+    /// <summary>Nao existe e esta elevado (ou e o build de teste): cria com dono Administradores e ACL protegida.</summary>
+    Create,
+    /// <summary>Nao usa: e reparse point (junction/symlink) ou nao existe e nao esta elevado.</summary>
+    Refuse,
+}
+
+/// <summary>
+/// %ProgramData%\HidraAC (rodada 12): so criada elevado (senao o usuario comum vira dono dela e muda a ACL depois);
+/// pasta que e reparse point (junction para outro lugar) e recusada.
+/// </summary>
+public static class DataDirRules
+{
+    public static DataDirAction Decide(bool exists, bool isReparsePoint, bool elevated, bool testBuild)
+    {
+        if (exists) return isReparsePoint ? DataDirAction.Refuse : DataDirAction.Use;
+        return elevated || testBuild ? DataDirAction.Create : DataDirAction.Refuse;
+    }
+
+    /// <summary>'path' fica dentro de 'root' (ou e ela)?</summary>
+    public static bool IsUnder(string path, string root)
+    {
+        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(root)) return false;
+        var p = Path.GetFullPath(path).TrimEnd('\\');
+        var r = Path.GetFullPath(root).TrimEnd('\\');
+        return p.Equals(r, StringComparison.OrdinalIgnoreCase) || p.StartsWith(r + "\\", StringComparison.OrdinalIgnoreCase);
+    }
+}

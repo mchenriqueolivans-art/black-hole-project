@@ -70,22 +70,29 @@ public static class SelfProtection
         }
     }
 
-    /// <summary>Pasta de dados so para Administradores e SYSTEM, herdando para tudo dentro. Precisa de admin.</summary>
+    /// <summary>
+    /// Pasta de dados so para Administradores e SYSTEM, herdando para tudo dentro, com dono = Administradores (um
+    /// usuario comum que criou a pasta antes deixa de ser dono e de poder mudar a ACL). Link (reparse point) e
+    /// recusado. Precisa de admin.
+    /// </summary>
     public static bool ProtectDataDir(string? dir = null)
     {
         dir ??= Log.DataDir;
         try
         {
+            if (dir.Equals(Log.DataDir, StringComparison.OrdinalIgnoreCase) && !DataDirGuard.Ensure()) return false;
             Directory.CreateDirectory(dir);
+            if (DataDirGuard.IsReparsePoint(dir))
+            {
+                Log.Warn($"pasta de dados {dir} e um link (reparse point): nao protegida nem usada");
+                return false;
+            }
             var di = new DirectoryInfo(dir);
-            var sec = new DirectorySecurity();
-            sec.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-            var inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
-            sec.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
-            sec.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
-            di.SetAccessControl(sec);
+            di.SetAccessControl(DataDirGuard.SecureAcl()); // dono Administradores + DACL protegida
             // arquivos e pastas que ja existiam: tira regras proprias e passa a herdar so a da pasta
-            foreach (var f in di.EnumerateFileSystemInfos("*", SearchOption.AllDirectories))
+            // nunca segue link (junction dentro da pasta apontando para fora)
+            var walk = new System.IO.EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
+            foreach (var f in di.EnumerateFileSystemInfos("*", walk))
             {
                 try
                 {
@@ -143,14 +150,16 @@ public static class SelfProtection
         return list;
     }
 
-    /// <summary>Pastas do proprio app: a do exe (build comum), a de extracao do single-file e a do runtime.</summary>
+    /// <summary>
+    /// Pastas do proprio app que nao contam no SELF_TAMPER. Single-file (1.6.0): NADA e extraido (sem
+    /// IncludeNativeLibrariesForSelfExtract), entao %TEMP%\.net\HidraAC nao e isenta: DLL de la no Hidra e estranha.
+    /// Build comum (testes): a pasta do exe e a do runtime.
+    /// </summary>
     public static List<string> AppDirs()
     {
         var dirs = new List<string>();
         // single-file: o HidraAC.dll nao existe ao lado do exe (vem dentro do pacote)
         var singleFile = !File.Exists(Path.Combine(AppContext.BaseDirectory, "HidraAC.dll"));
-        var extractBase = Environment.GetEnvironmentVariable("DOTNET_BUNDLE_EXTRACT_BASE_DIR");
-        dirs.Add(Path.Combine(string.IsNullOrWhiteSpace(extractBase) ? Path.Combine(Path.GetTempPath(), ".net") : extractBase, "HidraAC"));
         if (!singleFile)
         {
             dirs.Add(AppContext.BaseDirectory);
@@ -173,7 +182,7 @@ public static class PolicyStore
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            DataDirGuard.EnsureFor(FilePath);
             var tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, Json.Serialize(p));
             File.Move(tmp, FilePath, overwrite: true);

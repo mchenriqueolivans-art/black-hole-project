@@ -332,6 +332,7 @@ public sealed class Agent : IDisposable
                 }
                 var r = await _api.PostJsonAsync<FindingsResponse>("api/ac/achados", new FindingsRequest { BootId = BootId, Findings = batch }, true, ct).ConfigureAwait(false);
                 NoteResult(r);
+                _sendCounters.Note(SendCounters.Findings, batch.Count, r.Ok);
                 if (HandleFatal(r)) return;
                 if (!r.Ok)
                 {
@@ -572,6 +573,7 @@ public sealed class Agent : IDisposable
             Monitors = SafeMonitorCount(),
             Pc = PcForThisSignal(),
             ScanErrors = _lastScanErrors,
+            Counters = _sendCounters.Snapshot(),
         };
         if (req.Pc is not null) req.Hwid = await HwidAsync().ConfigureAwait(false); // v1.3.0 do app: o servidor confere com o PC pareado (DEVICE_MISMATCH)
         var r = await _api.PostJsonAsync<HeartbeatResponse>("api/ac/sinal", req, true, ct).ConfigureAwait(false);
@@ -712,6 +714,7 @@ public sealed class Agent : IDisposable
                 var body = new FindingsRequest { BootId = BootId, Findings = chunk.ToList() };
                 var r = await _api.PostJsonAsync<FindingsResponse>("api/ac/achados", body, true, ct).ConfigureAwait(false);
                 NoteResult(r);
+                _sendCounters.Note(SendCounters.Findings, body.Findings.Count, r.Ok);
                 if (HandleFatal(r)) return;
                 if (!r.Ok) QueueFailed(chunk, r); // fila em disco: reenvia quando a conexao voltar (4xx: ate 3 vezes)
                 _dedupe.MarkSent(chunk);
@@ -851,6 +854,7 @@ public sealed class Agent : IDisposable
         if (hidden > 0) headers.Add(new("X-AC-Hidden-Windows", hidden.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         var r = await _api.PostBytesAsync<PrintResponse>("api/ac/print", shot.Jpeg, "image/jpeg", headers, ct).ConfigureAwait(false);
         NoteResult(r, upload: true);
+        _sendCounters.Note(SendCounters.Prints, 1, r.Ok);
         if (HandleFatal(r)) return false;
         Log.Info($"print {reason}{(note is null ? "" : " (" + note + ")")}: {shot.Monitors} monitor(es) {shot.Width}x{shot.Height} [{shot.Methods}]{(shot.Black ? " PRETO" : "")}{(hidden > 0 ? $" {hidden} escondida(s)" : "")} {shot.Jpeg.Length / 1024} KB -> status {r.Status}");
         return true;
@@ -859,6 +863,9 @@ public sealed class Agent : IDisposable
     // ------------------------------------------------------------------ teste de menu (v1.6)
 
     private int _probeBusy;
+
+    /// <summary>sent/acked por tipo no heartbeat (rodada 12).</summary>
+    private readonly SendCounters _sendCounters = new();
 
     /// <summary>Aviso para a bandeja (titulo, texto).</summary>
     public event Action<string, string>? Notice;
@@ -997,6 +1004,7 @@ public sealed class Agent : IDisposable
             return false;
         }
         NoteResult(r);
+        _sendCounters.Note(SendCounters.Findings, findings.Count, r.Ok);
         if (HandleFatal(r)) return false;
         if (!r.Ok) QueueFailed(findings, r);
         return true;
@@ -1040,6 +1048,11 @@ public sealed class Agent : IDisposable
             foreach (var s in plan.ToFix)
             {
                 var st = required.First(r => r.Name == s.Name);
+                if (!ServiceDefaults.CanAutoFix(st.ActualName))
+                {
+                    Log.Info($"auto_fix_services: {st.ActualName} fora da lista dos 8 servicos; nao mexe");
+                    continue;
+                }
                 Log.Info($"religando {st.ActualName} automaticamente");
                 var r = ServiceFixer.FixOne(st, TimeSpan.FromSeconds(10));
                 if (r.Ok) _serviceWatch.MarkOn(s.Name);
@@ -1112,6 +1125,7 @@ public sealed class Agent : IDisposable
             if (batch.Count == 0) return true;
             var r = await _api.PostJsonAsync<FilesResponse>("api/ac/arquivos", new FilesRequest { Files = batch }, true, ct).ConfigureAwait(false);
             NoteResult(r);
+            _sendCounters.Note(SendCounters.Files, batch.Count, r.Ok);
             if (HandleFatal(r)) return false;
             if (!r.Ok)
             {
@@ -1150,6 +1164,7 @@ public sealed class Agent : IDisposable
                 var r = await _api.PostBytesAsync<PrintResponse>("api/ac/relatorio", body, "application/json",
                     Array.Empty<KeyValuePair<string, string>>(), CancellationToken.None, contentEncoding: "gzip").ConfigureAwait(false);
                 NoteResult(r, upload: true);
+                _sendCounters.Note(SendCounters.Reports, 1, r.Ok);
                 if (HandleFatal(r)) return;
                 Log.Info($"relatorio {reason}: {body.Length / 1024} KB gzip -> status {r.Status}");
             }
@@ -1345,6 +1360,20 @@ public sealed class Agent : IDisposable
         lock (_lock) _services = states;
         Publish();
     }
+
+    /// <summary>Para a tela: le os servicos fora da thread da janela (WMI/SCM podem demorar segundos).</summary>
+    public Task RefreshServicesAsync() => Task.Run(() =>
+    {
+        try { RefreshServices(); }
+        catch (Exception ex) { Log.Warn("atualizar servicos falhou", ex); }
+    });
+
+    /// <summary>Para a tela: desconectar fora da thread da janela (para o agente e chama o schtasks).</summary>
+    public Task ForgetDeviceAsync(string? message = null) => Task.Run(() =>
+    {
+        try { ForgetDevice(message); }
+        catch (Exception ex) { Log.Warn("desconectar falhou", ex); }
+    });
 
     private static int SafeMonitorCount()
     {

@@ -3,14 +3,36 @@ namespace HidraAC.Core;
 /// <summary>Regras puras da protecao do proprio Hidra (v1.3.0 do app).</summary>
 public static class SelfModuleRules
 {
-    /// <summary>Assinantes aceitos para DLL dentro do Hidra: Microsoft, antivirus e drivers de video conhecidos.</summary>
+    /// <summary>
+    /// Assinantes aceitos para DLL dentro do Hidra (Microsoft, antivirus, drivers de video), JA NORMALIZADOS
+    /// (NormalizeSigner): comparacao por IGUALDADE, nunca por trecho ("Microsoft Cheats Ltd" nao passa).
+    /// </summary>
     public static readonly string[] TrustedSigners =
     {
-        "Microsoft", "NVIDIA", "Advanced Micro Devices", "AMD", "Intel",
-        "Avast", "AVG", "Gen Digital", "NortonLifeLock", "Norton", "Symantec", "Kaspersky", "ESET", "Bitdefender", "McAfee",
-        "Trend Micro", "Sophos", "Malwarebytes", "Avira", "Webroot", "Panda Security", "F-Secure", "G DATA", "Check Point",
-        "CrowdStrike", "SentinelOne", "Cylance", "Carbon Black", "Emsisoft", "Comodo", "Trellix", "WithSecure",
+        "microsoft", "microsoft windows", "microsoft windows publisher", "microsoft windows catálogo", "net",
+        "nvidia", "advanced micro devices", "amd", "intel",
+        "avast software", "avast", "avg technologies", "gen digital", "nortonlifelock", "symantec",
+        "kaspersky lab", "kaspersky", "eset", "bitdefender", "mcafee", "trend micro", "sophos", "malwarebytes",
+        "avira operations", "avira", "webroot", "panda security", "f secure", "g data software", "g data cyberdefense",
+        "check point software technologies", "crowdstrike", "sentinelone", "sentinel labs", "cylance", "blackberry",
+        "carbon black", "vmware", "emsisoft", "comodo security solutions", "trellix", "musarubra us", "withsecure",
     };
+
+    private static readonly HashSet<string> LegalSuffixes = new(StringComparer.Ordinal)
+    {
+        "inc", "incorporated", "corporation", "corp", "co", "company", "llc", "ltd", "limited", "plc", "gmbh", "ag", "kg",
+        "sa", "sl", "srl", "sro", "spol", "s", "r", "o", "oyj", "ab", "as", "jsc", "ao", "bv", "nv", "pty", "kk",
+    };
+
+    /// <summary>"AVAST Software s.r.o." -> "avast software"; "Microsoft Corporation" -> "microsoft"; ".NET" -> "net".</summary>
+    public static string NormalizeSigner(string? signer)
+    {
+        var chars = (signer ?? "").ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray();
+        var tokens = new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(t => !LegalSuffixes.Contains(t));
+        return string.Join(" ", tokens);
+    }
+
+    public static bool IsTrustedSigner(string? signer) => TrustedSigners.Contains(NormalizeSigner(signer), StringComparer.Ordinal);
 
     /// <summary>
     /// DLL suspeita no processo do Hidra: fora de C:\Windows\(System32|SysWOW64|WinSxS), fora das pastas do proprio
@@ -23,7 +45,7 @@ public static class SelfModuleRules
         foreach (var sub in new[] { "System32", "SysWOW64", "WinSxS" })
             if (Under(path, Path.Combine(windowsDir, sub))) return false;
         if (appDirs.Any(d => !string.IsNullOrWhiteSpace(d) && Under(path, d))) return false;
-        if (sigStatus == "valida" && (signer.Trim() == ".NET" || TrustedSigners.Any(s => signer.Contains(s, StringComparison.OrdinalIgnoreCase)))) return false; // ".NET" = certificado do runtime da Microsoft
+        if (sigStatus == "valida" && IsTrustedSigner(signer)) return false; // ".NET" = certificado do runtime da Microsoft
         return true;
     }
 

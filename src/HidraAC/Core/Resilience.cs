@@ -168,6 +168,34 @@ public sealed class HourlyBudget
 }
 
 /// <summary>
+/// Contadores do heartbeat (rodada 12): por tipo (achados, prints, arquivos, relatorios), quantos o app tentou
+/// mandar (sent) e quantos o servidor aceitou (acked) desde que o app abriu. Sent - acked alto = envio sumindo.
+/// </summary>
+public sealed class SendCounters
+{
+    public const string Findings = "achados", Prints = "prints", Files = "arquivos", Reports = "relatorios";
+    public static readonly string[] Kinds = { Findings, Prints, Files, Reports };
+    private readonly Dictionary<string, SendCounter> _c = Kinds.ToDictionary(k => k, _ => new SendCounter());
+
+    /// <summary>Uma tentativa de 'count' itens; ok = o servidor aceitou.</summary>
+    public void Note(string kind, int count, bool ok)
+    {
+        if (count <= 0) return;
+        lock (_c)
+        {
+            if (!_c.TryGetValue(kind, out var c)) return;
+            c.Sent += count;
+            if (ok) c.Acked += count;
+        }
+    }
+
+    public Dictionary<string, SendCounter> Snapshot()
+    {
+        lock (_c) return _c.ToDictionary(kv => kv.Key, kv => new SendCounter { Sent = kv.Value.Sent, Acked = kv.Value.Acked });
+    }
+}
+
+/// <summary>
 /// Relogio monotonico para TODO intervalo (agendas, limites por hora, "1 a cada 2 min"): voltar o relogio do Windows
 /// nao trava nada. Ancora fixa + Environment.TickCount64; DateTime.UtcNow fica so para carimbar (observed_at).
 /// </summary>

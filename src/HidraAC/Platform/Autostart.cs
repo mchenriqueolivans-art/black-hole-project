@@ -28,9 +28,11 @@ public static class Autostart
     {
         var (qCode, qOut) = RunSchtasks(AutostartTask.QueryArgs(name));
         if (qCode == 0 && !AutostartTask.NeedsUpdate(qOut, exe, expectedArgs)) return null;
-        var xmlPath = Path.Combine(Path.GetTempPath(), $"hidra-tarefa-{Guid.NewGuid():N}.xml");
+        // XML na pasta de dados (so Administradores gravam), nunca no %TEMP% do usuario (trocavel entre gravar e o schtasks ler).
+        var xmlPath = Path.Combine(Log.DataDir, $"tarefa-{Guid.NewGuid():N}.xml");
         try
         {
+            DataDirGuard.EnsureFor(xmlPath);
             File.WriteAllText(xmlPath, xml(), Encoding.Unicode);
             var (code, output) = RunSchtasks(AutostartTask.CreateArgs(xmlPath, name));
             if (code != 0)
@@ -40,6 +42,11 @@ public static class Autostart
             }
             Log.Info($"tarefa \"{name}\" criada/atualizada para {exe} {expectedArgs}");
             return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"tarefa \"{name}\": XML nao gravado", ex);
+            return "não deu para criar a tarefa (pasta de dados)";
         }
         finally
         {

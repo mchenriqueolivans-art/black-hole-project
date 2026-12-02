@@ -514,7 +514,7 @@ internal sealed class MainForm : Form
             {
                 case "services":
                     _servicesExpanded = !_servicesExpanded;
-                    if (_servicesExpanded) _agent.RefreshServices();
+                    if (_servicesExpanded) _ = _agent.RefreshServicesAsync();
                     Invalidate();
                     break;
                 case "fix":
@@ -528,7 +528,7 @@ internal sealed class MainForm : Form
                     {
                         _confirmDisconnectUntil = 0;
                         _servicesExpanded = false;
-                        _agent.ForgetDevice();
+                        await _agent.ForgetDeviceAsync();
                     }
                     else
                     {
@@ -658,7 +658,7 @@ internal sealed class MainForm : Form
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         Activate();
         BringToFront();
-        if (_status.Phase != AgentPhase.NeedCode) _agent.RefreshServices();
+        if (_status.Phase != AgentPhase.NeedCode) _ = _agent.RefreshServicesAsync();
     }
 
     public void CloseForReal()

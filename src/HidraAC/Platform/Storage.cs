@@ -50,7 +50,7 @@ public sealed class TokenStore
 
     public void Save(DeviceRecord rec)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        DataDirGuard.EnsureFor(FilePath);
         var plain = Encoding.UTF8.GetBytes(Json.Serialize(rec));
         var data = ProtectedData.Protect(plain, Entropy, DataProtectionScope.LocalMachine);
         var tmp = FilePath + ".tmp";
@@ -90,7 +90,7 @@ public static class BanStore
             shown.Add(ban!.Id!.Value);
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+                DataDirGuard.EnsureFor(FilePath);
                 File.WriteAllText(FilePath, BanMemory.Serialize(shown));
             }
             catch (Exception ex)
@@ -254,7 +254,7 @@ public sealed class PendingFindings
 
     private static void WriteAtomic(string path, string text)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        DataDirGuard.EnsureFor(path);
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, text);
         File.Move(tmp, path, overwrite: true);
