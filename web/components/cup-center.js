@@ -9,6 +9,12 @@ const c=require("./index");
 const center=require("../../src/cup-center");
 const community=require("../../src/community");
 const {html:h,fmtDay}=require("../../src/security");
+const {assetUrl}=require("../../src/static-assets");
+const fs=require("fs"),path=require("path");
+const artFor=id=>{for(const f of [`heroi-${id}.webp`,`jogo-${id}.webp`])if(fs.existsSync(path.join(__dirname,"..","images",f)))return assetUrl("images/"+f);return "";};
+let ME="",MYREG=null;
+const isMe=tm=>(MYREG!=null&&tm.id===MYREG)||(ME&&(tm.captainId===ME||tm.players.some(p=>p.discordId===ME)));
+const formingTag=tm=>tm.forming?`<em class="bh-cc-forming" title="Time ainda montando a sala">Montando ${n0(tm.filled)}/${n0(tm.size)}</em>`:"";
 
 const n0=v=>Number(v)||0;
 const ord=v=>v==null?"—":n0(v)+"º";
@@ -28,14 +34,16 @@ const playerName=p=>p.discordId?`<a href="/perfil/${h(p.discordId)}">${h(p.name)
 function statusChip(t,s){
   if(t.status==="cancelled")return `<span class="bh-cc-status" data-s="off">Cancelado</span>`;
   if(s.roundsTotal&&s.roundsDone>=s.roundsTotal)return `<span class="bh-cc-status" data-s="end">Encerrado</span>`;
-  if(t.status==="closed")return `<span class="bh-cc-status" data-s="live"><i aria-hidden="true"></i>Em andamento</span>`;
+  const startsAt=Date.parse(t.starts_at||"");
+  if(s.roundsDone===0&&Number.isFinite(startsAt)&&startsAt>Date.now())return `<span class="bh-cc-status" data-s="open">Começa ${h(fmtDay(t.starts_at))}</span>`;
+  if(t.status==="closed"||s.roundsDone>0)return `<span class="bh-cc-status" data-s="live"><i aria-hidden="true"></i>Em andamento</span>`;
   return `<span class="bh-cc-status" data-s="open">Inscrições abertas</span>`;
 }
 
 /* ---------- Classificação ---------- */
 function standingsPanel(d,myReg){
   const {teams,rounds}=d;
-  if(!teams.length)return empty("Nenhum time confirmado ainda","A classificação aparece assim que os times confirmarem a inscrição.");
+  if(!teams.length)return empty("Nenhum time inscrito ainda","A classificação aparece assim que os primeiros squads entrarem.");
   const head=`<div class="bh-cc-lb-head" aria-hidden="true"><span>#</span><span>Squad</span><span class="bh-cc-lb-rounds">Pontos por queda</span><span>Kills</span><span>Booyah</span><span>Total</span></div>`;
   const rows=teams.map(tm=>{
     const strip=rounds.map(r=>{const m=tm.byRound[r.no];
@@ -45,8 +53,8 @@ function standingsPanel(d,myReg){
       ${tm.players.map(p=>`<tr><th scope="row"><span class="bh-cc-av" aria-hidden="true">${h(initials(p.name))}</span>${playerName(p)}${p.discordId&&p.discordId===tm.captainId?' <span class="bh-cc-cap" title="Capitão">C</span>':""}</th>${rounds.map(r=>{const s=p.byRound[r.no];return `<td>${s?`<b>${s.kills}</b>`:'<span class="bh-cc-mute">–</span>'}</td>`;}).join("")}<td class="bh-cc-strong">${p.kills}</td></tr>`).join("")}
       </tbody></table></div>`:`<p class="bh-cc-mute">Sem jogadores cadastrados neste time.</p>`;
     const perRound=`<ul class="bh-cc-rlist">${rounds.map(r=>{const m=tm.byRound[r.no];return `<li${m?"":' class="is-empty"'}><span>${h(r.label)}</span>${m?`<b>${m.placement}º</b><span>${m.kills} kills</span><strong>${m.points} pts</strong>`:'<span class="bh-cc-mute">sem resultado</span>'}</li>`;}).join("")}</ul>`;
-    return `<details class="bh-cc-row${tm.id===myReg?" is-me":""}${tm.rank<=3&&tm.played?" is-top":""}" data-rank="${tm.rank}">
-      <summary>${medal(tm.rank)}<span class="bh-cc-team">${guildMark(tm.guild)}<span><b>${h(tm.name)}</b>${tm.id===myReg?'<em class="bh-cc-you">seu time</em>':""}<small>${tm.guild?h(tm.guild.name):"Sem guilda"}</small></span></span>
+    return `<details class="bh-cc-row${isMe(tm)?" is-me":""}${tm.forming?" is-forming":""}${tm.rank<=3&&tm.played?" is-top":""}" data-rank="${tm.rank}">
+      <summary>${d.summary.roundsDone?medal(tm.rank):`<span class="bh-cc-pos" data-rank="n">${tm.rank}</span>`}<span class="bh-cc-team">${guildMark(tm.guild)}<span><b>${h(tm.name)}</b>${isMe(tm)?'<em class="bh-cc-you">seu time</em>':""}${formingTag(tm)}<small>${tm.guild?h(tm.guild.name):"Sem guilda"}</small></span></span>
         <span class="bh-cc-lb-rounds">${strip}</span><span class="bh-cc-num">${tm.kills}</span><span class="bh-cc-num">${tm.wins}</span><span class="bh-cc-total">${tm.points}<small>pts</small></span><span class="bh-cc-chev" aria-hidden="true"></span></summary>
       <div class="bh-cc-open">
         <div class="bh-cc-kpis"><div><small>Colocação média</small><b>${tm.avg!=null?tm.avg.toFixed(1).replace(".",",")+"º":"—"}</b></div><div><small>Melhor colocação</small><b>${ord(tm.best)}</b></div><div><small>Quedas jogadas</small><b>${tm.played}/${rounds.length}</b></div><div><small>Mortes</small><b>${tm.deaths}</b></div></div>
@@ -78,10 +86,10 @@ function roundsPanel(d){
 
 /* ---------- Times inscritos ---------- */
 function teamsPanel(d,myReg){
-  if(!d.teams.length)return empty("Nenhum time confirmado ainda","Os squads aparecem aqui quando a inscrição for confirmada.");
+  if(!d.teams.length)return empty("Nenhum time inscrito ainda","Os squads aparecem aqui assim que criarem a sala do campeonato.");
   const list=d.teams.slice().sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))||a.id-b.id);
-  return `<ul class="bh-cc-teams">${list.map(tm=>`<li class="bh-cc-tcard${tm.id===myReg?" is-me":""}">
-      <header>${guildMark(tm.guild,"md")}<div><h4>${h(tm.name)}</h4>${guildLine(tm.guild)}</div><span class="bh-cc-tpos" title="Colocação atual">${tm.played?tm.rank+"º":"—"}</span></header>
+  return `<ul class="bh-cc-teams">${list.map(tm=>`<li class="bh-cc-tcard${isMe(tm)?" is-me":""}${tm.forming?" is-forming":""}">
+      <header>${guildMark(tm.guild,"md")}<div><h4>${h(tm.name)} ${formingTag(tm)}</h4>${guildLine(tm.guild)}</div><span class="bh-cc-tpos" title="Colocação atual">${tm.played?tm.rank+"º":"—"}</span></header>
       <ul>${tm.players.map(p=>`<li><span class="bh-cc-av" aria-hidden="true">${h(initials(p.name))}</span>${playerName(p)}${p.discordId&&p.discordId===tm.captainId?' <span class="bh-cc-cap" title="Capitão">C</span>':""}${p.role==="reserva"?' <small class="bh-cc-mute">reserva</small>':""}</li>`).join("")||`<li class="bh-cc-mute">Capitão: ${h(tm.captain)}</li>`}</ul>
       <footer><span><b>${tm.points}</b> pts</span><span><b>${tm.kills}</b> kills</span><span><b>${tm.wins}</b> booyah</span></footer></li>`).join("")}</ul>`;
 }
@@ -109,16 +117,18 @@ function playersPanel(d){
 function empty(title,text){return `<div class="bh-cc-empty"><span aria-hidden="true"></span><b>${h(title)}</b><p>${h(text)}</p></div>`;}
 
 /** Conteúdo completo da central (cabeçalho + abas). actions: HTML dos botões do topo. */
-function cupCenter(tid,{myReg=null,gameName="",formatTag="",actions=""}={}){
+function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions=""}={}){
   const d=center.build(tid),t=d.t,s=d.summary;
+  ME=String(me||"");MYREG=myReg==null?null:Number(myReg);
+  const art=artFor(t.game_id);
   const tabs=[["classificacao","Classificação",s.teams],["quedas","Quedas",`${s.roundsDone}/${s.roundsTotal}`],["times","Times inscritos",s.teams],["guildas","Guildas",d.guilds.filter(g=>g.guild).length],["jogadores","Jogadores",d.killers.length]];
   const tiles=[
-    ["Times confirmados",s.teams,""],
+    ["Times inscritos",s.forming?`${s.teams}<small>${s.confirmed} confirmados</small>`:s.teams,s.forming?"html":""],
     ["Quedas",`${s.roundsDone}<small>/${s.roundsTotal}</small>`,"html"],
     ["Kills no campeonato",s.kills,""],
     ["Líder",s.leader?`${h(s.leader.name)}<small>${s.leader.points} pts</small>`:"—","html"],
     ["Mais kills",s.topKiller?`${h(s.topKiller.name)}<small>${s.topKiller.kills} kills</small>`:"—","html"]];
-  const hero=`<header class="bh-cc-hero"><div class="bh-cc-hero-in">
+  const hero=`<header class="bh-cc-hero${art?" has-art":""}">${art?`<img class="bh-cc-art" src="${h(art)}" alt="" aria-hidden="true" fetchpriority="high">`:""}<div class="bh-cc-hero-in">
       <div class="bh-cc-hero-top"><span class="bh-cc-kicker">${formatTag}<span>${h(gameName)} · ${h(fmtDay(t.starts_at))}</span></span>${statusChip(t,s)}</div>
       <div class="bh-cc-hero-row"><div><p class="bh-cc-eyebrow">Central do campeonato</p><h1>${h(t.title)}</h1></div><div class="bh-cc-actions">${actions}</div></div>
       <dl class="bh-cc-tiles">${tiles.map(([k,v,mode])=>`<div><dt>${k}</dt><dd>${mode?v:h(String(v))}</dd></div>`).join("")}</dl>

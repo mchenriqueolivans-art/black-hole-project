@@ -64,3 +64,18 @@ test("sem quedas homologadas, a central abre vazia e sem erro",()=>{
   assert.equal(d.summary.leader,null);
   assert.ok(cupCenter(t.id).includes("Queda ainda não jogada"));
 });
+
+test("time ainda montando a sala aparece como inscrito, e o status mostra a data antes de começar",()=>{
+  const {t}=cup();
+  const cap=user(),mate=user();
+  const room=Number(store.run("INSERT INTO squad_rooms(tournament_id,captain_id,name,code) VALUES(?,?,?,?)",t.id,cap,"Black Pomba","CODE"+n).lastInsertRowid);
+  store.run("INSERT INTO squad_members(room_id,discord_id,slot) VALUES(?,?,1),(?,?,2)",room,cap,room,mate);
+  const d=center.build(t.id);
+  const forming=d.teams.find(tm=>tm.name==="Black Pomba");
+  assert.ok(forming&&forming.forming,"sala aberta entra na lista");
+  assert.equal(forming.filled,2);assert.equal(d.summary.forming,1);
+  const html=cupCenter(t.id,{me:cap});
+  assert.match(html,/Montando 2\/\d/);
+  assert.match(html,/bh-cc-row is-me is-forming/,"o capitão vê o próprio time destacado");
+  assert.match(html,/Começa 20 Jan/);assert.doesNotMatch(html,/Em andamento/);
+});

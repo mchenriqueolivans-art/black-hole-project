@@ -45,6 +45,9 @@ function build(tid){
   // Times: soma das quedas homologadas
   const mByReg=new Map();
   for(const m of matches){if(!mByReg.has(m.registration_id))mByReg.set(m.registration_id,{});mByReg.get(m.registration_id)[num(m.round_no)]=m;}
+  // Guilda: a da inscrição; se o time veio de uma sala (sem guilda gravada), a guilda do capitão no jogo.
+  const social=require("./social");
+  const capGuild=id=>{try{const g=social.guildOf(String(id),t.game_id);return g?{id:g.id,name:g.name,tag:g.tag,logo_url:g.logo_url||""}:null;}catch{return null;}};
   const teams=regs.map(r=>{
     const byRound=mByReg.get(r.id)||{};
     const list=Object.values(byRound);
@@ -56,13 +59,24 @@ function build(tid){
     const avg=list.length?list.reduce((a,m)=>a+num(m.placement),0)/list.length:null;
     const roster=(playersByReg.get(r.id)||[]).slice().sort((a,b)=>b.kills-a.kills||a.id-b.id);
     return {id:r.id,name:r.team_name,captain:r.captain_name,captainId:r.captain_discord_id,createdAt:r.created_at,
-      guild:r.guild_id?{id:r.guild_id,name:r.guild_name,tag:r.guild_tag,logo_url:r.guild_logo_url||""}:null,
+      guild:r.guild_id?{id:r.guild_id,name:r.guild_name,tag:r.guild_tag,logo_url:r.guild_logo_url||""}:capGuild(r.captain_discord_id),forming:false,
       byRound:Object.fromEntries(Object.entries(byRound).map(([k,m])=>[k,{placement:num(m.placement),kills:num(m.kills),deaths:num(m.deaths),bonus:num(m.bonus),points:num(m.score)}])),
       points,kills,deaths,wins,best,avg,played:list.length,players:roster};
   });
   teams.sort((a,b)=>b.points-a.points||b.wins-a.wins||b.kills-a.kills||a.deaths-b.deaths||a.id-b.id);
   teams.forEach((tm,i)=>{tm.rank=i+1;});
   const teamById=new Map(teams.map(tm=>[tm.id,tm]));
+
+  // Times ainda montando na sala (dono, 2026-12-02): aparecem como inscritos, com 0 ponto, até confirmar.
+  const size=Math.max(1,num(t.team_size)||4);
+  const forming=store.all("SELECT id,name,captain_id,created_at FROM squad_rooms WHERE tournament_id=? AND status='open' ORDER BY id",t.id).map(room=>{
+    const mem=store.all("SELECT discord_id,reserve FROM squad_members WHERE room_id=? ORDER BY reserve,slot",room.id);
+    const players=mem.map((m,i)=>({id:-(room.id*100+i),registrationId:null,name:social.displayName(m.discord_id,t.game_id),role:num(m.reserve)?"reserva":"jogador",discordId:String(m.discord_id),byRound:{},kills:0,deaths:0,played:0}));
+    return {id:-room.id,name:room.name,captain:social.displayName(room.captain_id,t.game_id),captainId:room.captain_id,createdAt:room.created_at,
+      guild:capGuild(room.captain_id),forming:true,filled:mem.filter(m=>!num(m.reserve)).length,size,
+      byRound:{},points:0,kills:0,deaths:0,wins:0,best:null,avg:null,played:0,players};
+  });
+  forming.forEach((tm,i)=>{tm.rank=teams.length+i+1;teams.push(tm);});
 
   // Quedas: resultado de cada uma + MVP
   const rounds=metas.map(meta=>{
@@ -81,6 +95,7 @@ function build(tid){
   // Guildas: soma dos times de cada guilda
   const gmap=new Map();
   for(const tm of teams){
+    if(tm.forming&&!tm.guild)continue;
     const key=tm.guild?"g"+tm.guild.id:"none";
     if(!gmap.has(key))gmap.set(key,{guild:tm.guild,teams:[],points:0,kills:0,wins:0,best:null,bestRank:null});
     const g=gmap.get(key);
@@ -96,7 +111,7 @@ function build(tid){
 
   const done=rounds.filter(r=>r.status==="done").length;
   return {t,rounds,teams,guilds,killers,
-    summary:{teams:teams.length,roundsDone:done,roundsTotal:rounds.length,kills:teams.reduce((a,tm)=>a+tm.kills,0),
+    summary:{teams:teams.length,confirmed:teams.filter(tm=>!tm.forming).length,forming:forming.length,roundsDone:done,roundsTotal:rounds.length,kills:teams.reduce((a,tm)=>a+tm.kills,0),
       leader:done&&teams[0]?teams[0]:null,topKiller:killers[0]&&killers[0].kills>0?killers[0]:null}};
 }
 module.exports={build};
