@@ -39,8 +39,12 @@ function policy(){
     if(r.kind==="hash")signatures.hashes.push({sha256:r.value,label:r.label,severity:r.severity});
     else signatures[list].push({match:r.value,label:r.label,severity:r.severity});
   }
-  const rev=crypto.createHash("sha256").update(JSON.stringify(rows)).digest("hex").slice(0,8);
-  const value={...base,version:base.version+"+"+rev,signatures};
+  // Teclas do teste de menu: as fixas, ou as guardadas em hidra_settings('menu_probe_keys') (lista JSON, até 10).
+  let keys=base.menu_probe_keys;
+  try{const saved=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key='menu_probe_keys'")?.value||"null");
+    if(Array.isArray(saved)&&saved.length&&saved.length<=10&&saved.every(k=>/^[A-Za-z0-9]{1,20}$/.test(String(k))))keys=saved.map(String);}catch{/* fica com as fixas */}
+  const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys])).digest("hex").slice(0,8);
+  const value={...base,version:base.version+"+"+rev,signatures,menu_probe_keys:keys};
   cache={at:Date.now(),value};
   return value;
 }
@@ -50,12 +54,13 @@ function validValue(kind,value){
   const v=clip(value,120);
   if(kind==="hash")return HEX64.test(v.toLowerCase())?v.toLowerCase():null;
   if(kind==="string")return v.length>=4&&v.length<=80?v:null;
-  return v.length>=2&&v.length<=80?v.toLowerCase():null;
+  // Menos de 4 letras casa com meio mundo ("ce" pega "service.exe"): acusaria gente inocente.
+  return v.length>=4&&v.length<=80?v.toLowerCase():null;
 }
 function addSignature(adminId,{kind,value,label,severity},{now=Date.now(),source="manual"}={}){
   if(!KINDS[kind])throw new hidra.HidraError(400,"invalid_kind","Tipo de assinatura inválido.");
   const v=validValue(kind,value);
-  if(!v)throw new hidra.HidraError(400,"invalid_value",kind==="hash"?"A impressão digital precisa ter 64 letras/números (SHA-256).":kind==="string"?"O texto precisa ter de 4 a 80 caracteres.":"O valor precisa ter de 2 a 80 caracteres.");
+  if(!v)throw new hidra.HidraError(400,"invalid_value",kind==="hash"?"A impressão digital precisa ter 64 letras/números (SHA-256).":kind==="string"?"O texto precisa ter de 4 a 80 caracteres.":"O valor precisa ter de 4 a 80 caracteres (menos que isso acusaria programas inocentes).");
   const name=clip(label,80)||(kind==="hash"?"Arquivo marcado como cheat":v);
   const sev=SEVERITIES.includes(severity)?severity:"high";
   const existing=store.row("SELECT id FROM hidra_signatures WHERE kind=? AND value=? AND removed_at IS NULL",kind,v);

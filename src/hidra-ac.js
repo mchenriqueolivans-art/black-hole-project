@@ -82,7 +82,7 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.02-4",
+  version:"2026.12.02-5",
   // Teclas que o "teste de menu" aperta (as mais usadas para abrir menu de cheat).
   menu_probe_keys:["Insert","Home","End","Delete","F8","RightShift"],
   min_app_version:"1.0.0",
@@ -124,6 +124,31 @@ const POLICY=Object.freeze({
   // DLLs legítimas que entram no jogo (overlays e vídeo): nunca viram MODULE_SUSPICIOUS_DIR/MATCH.
   module_allowlist:["gameoverlayrenderer","discordhook","graphics-hook","rtsshooks","amdihk","nvspcap","nvldumd","nvwgf2um","nvd3dum",
     "obs-vulkan","overwolf","medal","nahimic"],
+  // v1.4 — listas das detecções por comportamento. Sem elas o app acusa o overlay do Discord e não
+  // vigia disfarce nem programa elevado. Os trechos valem para o NOME do processo (sem diferenciar maiúsculas).
+  // Programas com janela por cima do jogo de propósito (OVERLAY_WINDOW não acusa).
+  overlay_allowlist:["discord","steam","gameoverlayui","nvidia","nvcontainer","radeonsoftware","amdow","gamebar","xboxgamebar",
+    "obs64","obs32","rtss","msiafterburner","medal","overwolf","textinputhost","shellexperiencehost","startmenuexperiencehost",
+    "searchhost","lockapp","applicationframehost"],
+  // Programas que abrem o processo do jogo de propósito: lojas, overlays, gravação, emuladores (GAME_HANDLE_ACCESS não acusa).
+  handle_allowlist:["steam","discord","obs64","obs32","rtss","msiafterburner","nvcontainer","nvidia","radeonsoftware","amdrsserv",
+    "gamebar","epicgameslauncher","epicwebhelper","riotclient","medal","overwolf","taskmgr","explorer","conhost","dwm","ctfmon",
+    "sihost","runtimebroker","wmiprvse","hd-agent","hd-service","bluestacks","memu","ldplayer","dnplayer","mumu","nemu"],
+  // Programas que normalmente NÃO rodam como administrador (ELEVATED_PROCESS: médio; grave se sem assinatura).
+  elevated_watch:["discord.exe","spotify.exe","chrome.exe","msedge.exe","firefox.exe","opera.exe","brave.exe","notepad.exe",
+    "winrar.exe","7zfm.exe","vlc.exe","telegram.exe","whatsapp.exe","python.exe","pythonw.exe","node.exe","java.exe","javaw.exe",
+    "autohotkey.exe","autohotkey64.exe","autohotkeyu64.exe"],
+  // MASQUERADE: nome conhecido fora da pasta esperada ou sem a assinatura do fabricante = cheat disfarçado.
+  // Só entra aqui o que tem assinante certo; arquivo do Windows confere só a pasta (não depende do catálogo).
+  masquerade:[
+    {name:"discord.exe",signer:"Discord Inc",paths:[]},{name:"steam.exe",signer:"Valve",paths:[]},
+    {name:"winrar.exe",signer:"win.rar GmbH",paths:[]},{name:"msedge.exe",signer:"Microsoft",paths:[]},
+    {name:"firefox.exe",signer:"Mozilla",paths:[]},
+    ...["svchost.exe","csrss.exe","lsass.exe","services.exe","winlogon.exe","wininit.exe","smss.exe","dwm.exe","taskhostw.exe",
+      "runtimebroker.exe","conhost.exe","sihost.exe","fontdrvhost.exe","audiodg.exe","spoolsv.exe","dllhost.exe","rundll32.exe",
+      "ctfmon.exe","taskmgr.exe"].map(name=>({name,signer:"",paths:[":\\Windows\\System32\\",":\\Windows\\SysWOW64\\"]})),
+    {name:"explorer.exe",signer:"",paths:[":\\Windows\\explorer.exe",":\\Windows\\SysWOW64\\explorer.exe"]}
+  ],
   signatures:{
     processes:[
       sig("cheatengine","Cheat Engine","high"),sig("cheat engine","Cheat Engine","high"),

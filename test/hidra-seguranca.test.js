@@ -240,3 +240,40 @@ test("v1.6: resultado do teste de menu aparece tecla por tecla e o print registr
   assert.match(prints,/teste de menu · tecla Insert · 2 janela\(s\) escondida\(s\) do print/);
   assert.match(await (await get("/admin/hidra?aba=telas")).text(),/2 janela\(s\) escondida\(s\) do print/);
 });
+
+test("política v1.4: listas de overlay, handle, elevado e disfarce chegam ao app; teclas do teste de menu trocáveis; assinatura curta recusada",()=>{
+  const ass=require("../src/hidra-assinaturas");
+  ass.invalidate();
+  const p=ass.policy();
+  for(const k of ["overlay_allowlist","handle_allowlist","elevated_watch"]){
+    assert.ok(Array.isArray(p[k])&&p[k].length>5,k);
+    assert.ok(p[k].every(v=>typeof v==="string"&&v===v.toLowerCase()&&v.length>=3),k+": trechos em minúsculas, 3+ letras");
+  }
+  assert.ok(p.overlay_allowlist.includes("discord")&&p.handle_allowlist.includes("steam")&&p.elevated_watch.includes("discord.exe"));
+  assert.ok(p.masquerade.length>10);
+  for(const m of p.masquerade){
+    assert.match(m.name,/^[a-z0-9]+[.]exe$/);
+    assert.equal(typeof m.signer,"string");
+    assert.ok(Array.isArray(m.paths)&&(m.signer||m.paths.length),"regra de disfarce precisa de assinante ou pasta");
+  }
+  const svc=p.masquerade.find(m=>m.name==="svchost.exe");
+  assert.deepEqual(svc.paths,[":\\Windows\\System32\\",":\\Windows\\SysWOW64\\"]);
+  assert.equal(new Set(p.masquerade.map(m=>m.name)).size,p.masquerade.length,"sem nome repetido (o app usa a primeira regra)");
+  // Teclas do teste de menu: as fixas, até a staff guardar outras em hidra_settings.
+  assert.deepEqual(p.menu_probe_keys,hidra.POLICY.menu_probe_keys);
+  store.run("INSERT INTO hidra_settings(key,value,updated_at) VALUES('menu_probe_keys',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify(["F8","RightShift"]),Date.now());
+  ass.invalidate();
+  const q=ass.policy();
+  assert.deepEqual(q.menu_probe_keys,["F8","RightShift"]);
+  assert.notEqual(q.version,p.version,"trocar as teclas muda a versão: os apps baixam de novo");
+  store.run("UPDATE hidra_settings SET value=? WHERE key='menu_probe_keys'",JSON.stringify(["F8","../../x"]));
+  ass.invalidate();
+  assert.deepEqual(ass.policy().menu_probe_keys,hidra.POLICY.menu_probe_keys,"lista inválida = volta para as fixas");
+  store.run("DELETE FROM hidra_settings WHERE key='menu_probe_keys'");
+  ass.invalidate();
+  assert.throws(()=>ass.addSignature(org,{kind:"process",value:"ce"}),/4 a 80/);
+  assert.throws(()=>ass.addSignature(org,{kind:"window",value:"abc"}),/4 a 80/);
+  const id=ass.addSignature(org,{kind:"process",value:"trainerx"});
+  assert.ok(ass.policy().signatures.processes.some(s=>s.match==="trainerx"));
+  ass.removeSignature(org,id);
+});
