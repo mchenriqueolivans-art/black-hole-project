@@ -295,3 +295,25 @@ Política nova: `masquerade:[{"name":"winrar.exe","signer":"win.rar GmbH","paths
 `injecao` [{caminho,sha256,motivo,apis,assinatura}] (max 300).
 Sem conteúdo de arquivos, sem linhas de comando completas (corte em 200 caracteres e tire o que parecer
 token/senha: parâmetros com `token`, `password`, `key=`).
+
+## v1.5 (2026-12-02): informações completas do PC
+
+O campo `pc` do sinal vai no 1º sinal de cada abertura E de novo a cada 10 minutos (os horários de
+início dos serviços mudam). Campos (omita o que não conseguir; textos curtos):
+- `os` ("Windows 11 Pro"), `edition`, `build` ("26100.2605"), `install_date` (ISO, Win32_OperatingSystem.InstallDate),
+  `last_boot` (ISO), `timezone`, `windows_user` (só o nome da conta local, sem domínio)
+- `system_model` ("Dell Inc. Inspiron 15 3520", Win32_ComputerSystem Manufacturer + Model), `board`
+  (Win32_BaseBoard Manufacturer + Product), `bios` (fabricante + versão + data), `system_uuid` (Win32_ComputerSystemProduct.UUID, texto)
+- `cpu`, `cpu_cores`, `cpu_threads`, `ram_gb`
+- `gpus`: [{`name` ("NVIDIA GeForce RTX 3070"), `vendor` ("NVIDIA"/"AMD"/"Intel"), `vram_gb` (use DXGI DedicatedVideoMemory
+  ou o registro HardwareInformation.qwMemorySize — o AdapterRAM do WMI erra acima de 4 GB), `driver` (versão), `driver_date`}]
+- `disks`: [{`model`, `size_gb`, `type` ("SSD"/"HDD"/"NVMe" via MSFT_PhysicalDisk MediaType/BusType)}]
+- `screens`: [{`name` (nome do monitor via WmiMonitorID ou EDID), `resolution` ("2560x1440"), `hz`, `primary`}]; `resolution` (texto resumido) e `monitors` (contagem)
+- `adapters`: [{`name`, `vpn` (true se TAP/Wintun/WireGuard/OpenVPN/NordLynx/ProtonVPN/Radmin/Hamachi/ZeroTier/Tailscale/
+  Cloudflare WARP), `up`}]; `vpn` (true se algum adaptador VPN está ativo)
+- `steam`: [{`id` (SteamID64), `name` (PersonaName), `last_login` (ISO)}] lidos de `Steam\config\loginusers.vdf`
+  (caminho pelo registro HKCU\Software\Valve\Steam\SteamPath)
+- `services_start`: [{`name`, `started` (ISO), `state`}] para System, Explorer, DPS, PcaSvc, SysMain, EventLog,
+  DiagTrack, CDPSvc, DusmSvc, bam, Schedule (serviço → PID → hora de início do processo; com svchost compartilhado
+  use a do processo que hospeda; Explorer = explorer.exe da sessão)
+- `scan_ms`: duração da última varredura completa
