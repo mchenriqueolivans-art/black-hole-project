@@ -72,7 +72,7 @@ function roomPage(session,roomId){
   const game=games.findGame(t.game_id);
   // Topo da sala (dono, 2026-12-01): a foto do time do jogo à direita, sumindo no preto.
   const art=game?assetUrl(entryArt(game.id,"salvo")):"";
-  const body=`<div class="bh-sala" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-captain="${v.me.captain?"1":"0"}">
+  const body=`<div class="bh-sala" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-chat-game="${h(t.game_id)}" data-chat-name="${h(game?game.name:"este jogo")}" data-captain="${v.me.captain?"1":"0"}">
     <section class="bh-sala-hero${game&&ENTRY_ART.has(game.id)?" has-photo":""}">${art?`<img src="${h(art)}" alt="" aria-hidden="true">`:""}
       <div class="bh-sala-hero-in">
         <div class="bh-sala-hero-copy"><span class="bh-sala-hero-line">${formatTag(t)}<span>${h(t.title)} · ${h(cupLine(t))}</span></span>
@@ -93,7 +93,7 @@ function roomPage(session,roomId){
     <aside class="bh-sala-side" data-sala-side hidden></aside>
     <div class="bh-sala-modal" data-sala-modal hidden></div>
   </div>`;
-  return c.page({title:"Sala · "+v.room.name,body,styles:["sala.css"],scripts:["ui/sala.js"],motion:false});
+  return c.page({title:"Sala · "+v.room.name,body,styles:["sala.css"],scripts:["ui/sala.js","ui/chat.js"],motion:false});
 }
 
 /** Passo 7: chave (mata-mata espelhada) ou tabela de pontos por queda. */

@@ -134,12 +134,12 @@
       }
       card.appendChild(tags);
       // Campeonato começou: só o próprio jogador vê o botão do código do anti-cheat (dono, 2026-12-02).
-      if(m.id===data.me.id&&data.me.hidra)card.appendChild(hidraButton());
+      if(m.id===data.me.id&&data.me.hidra)card.appendChild(hidraButton(Boolean(data.me.hidra_ready)));
       box.appendChild(card);
     });
   }
-  function hidraButton(){
-    var wrap=el("span","bh-sala-hidra");
+  function hidraButton(ready){
+    var wrap=el("span","bh-sala-hidra"+(ready?"":" is-locked"));
     var b=document.createElement("button");b.type="button";b.className="bh-sala-hidra-btn";
     // Ícone fixo (SVG do próprio site) + duas linhas de texto; nada vindo do usuário entra aqui.
     b.innerHTML='<svg class="bh-sala-hidra-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3Z" fill="currentColor" opacity=".22"/><path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
@@ -147,6 +147,14 @@
     var label=b.querySelector("b"),timer=0;
     function state(name,text){b.dataset.state=name;label.textContent=text;}
     b.title="Gera o seu código do Hidra AC e copia sem mostrar na tela (vale 10 min, uma vez)";
+    // Antes do início: botão travado (dono, 2026-12-02). A sala atualiza sozinha e ele libera no início.
+    if(!ready){
+      b.disabled=true;b.dataset.state="locked";label.textContent="Libera no início";
+      b.title="O código do Hidra AC libera quando o campeonato começar";
+      wrap.appendChild(b);
+      wrap.appendChild(el("small","bh-sala-hidra-hint","Disponível quando o campeonato começar"));
+      return wrap;
+    }
     b.addEventListener("click",function(){
       if(!navigator.clipboard){toast("Seu navegador não deixou copiar. Pegue o código em blackholecup.com.br/hidra.",true);return;}
       b.disabled=true;clearTimeout(timer);state("busy","Gerando…");

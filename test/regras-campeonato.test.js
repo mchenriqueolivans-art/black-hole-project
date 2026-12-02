@@ -49,11 +49,13 @@ test("código do Hidra AC na sala: só o próprio jogador, só com o campeonato 
   social.requestFriend(cap,"free-fire",mate);social.answerFriend(mate,"free-fire",cap,true);
   const r=squads.createRoom(cap,t.id,"Com Hidra");
   squads.joinByCode(mate,store.row("SELECT code FROM squad_rooms WHERE id=?",r.id).code);
-  assert.equal(squads.view(mate,r.id).me.hidra,false,"inscrições abertas: sem botão");
+  assert.equal(squads.view(mate,r.id).me.hidra,true,"inscrições abertas: botão aparece travado");
+  assert.equal(squads.view(mate,r.id).me.hidra_ready,false,"inscrições abertas: ainda não libera");
   assert.equal(squads.view(mate,r.id).slots[0].member.hidra_on,undefined,"inscrições abertas: sem selo do Hidra");
   assert.throws(()=>squads.hidraCode(mate,r.id),/libera quando o campeonato começar/);
   store.updateStatus(t.id,"closed","1");
   assert.equal(squads.view(mate,r.id).me.hidra,true,"campeonato começou: botão aparece para quem está no time");
+  assert.equal(squads.view(mate,r.id).me.hidra_ready,true,"campeonato começou: botão libera");
   assert.equal(squads.view(mate,r.id).slots[0].member.hidra_on,false,"campeonato começou: selo mostra Hidra desligado");
   const a=squads.hidraCode(mate,r.id);
   assert.match(a.code,/^[A-Z0-9]{4}-[A-Z0-9]{4}$/,"código no mesmo formato do /hidra");
@@ -90,4 +92,15 @@ test("modo teste do painel: time de 1 jogador se inscreve e o campeonato inicia 
   assert.equal(done.confirmed,true,"com modo teste, 1 jogador basta");
   store.updateStatus(t.id,"closed","1");
   assert.equal(store.tournament(t.id).status,"closed","inicia com 1 time");
+});
+
+test("modo teste: dá para lançar as quedas e finalizar com 1 equipe só (dono, 2026-12-02)",()=>{
+  const t=cup({size:1,cap:8,rounds:2});
+  const reg=store.register({tournamentId:t.id,discordId:user(),teamName:"Solo Queda",captain:"Cap Solo",players:"Cap Solo"}).registration;
+  store.updateStatus(t.id,"closed","1");
+  const row=[{registrationId:reg.id,placement:1,kills:3}];
+  assert.throws(()=>store.saveRound(t.id,1,row,"1"),/duas equipes/,"sem modo teste, precisa de 2");
+  store.setTestMode(t.id,true,"1");
+  store.saveRound(t.id,1,row,"1");
+  assert.ok(store.finishTournament(t.id,"1").publication,"finaliza com 1 equipe");
 });

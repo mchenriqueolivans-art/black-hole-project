@@ -127,6 +127,10 @@
 .bh-sala-hidra-btn:active{transform:translateY(0) scale(.98)}
 .bh-sala-hidra-btn:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
 .bh-sala-hidra-btn:disabled{cursor:progress}
+/* travado até o campeonato começar (dono, 2026-12-02) */
+.bh-sala-hidra.is-locked .bh-sala-hidra-btn{cursor:not-allowed;opacity:.55;filter:grayscale(.6)}
+.bh-sala-hidra.is-locked .bh-sala-hidra-btn::before{display:none}
+.bh-sala-hidra.is-locked .bh-sala-hidra-btn:hover{transform:none;box-shadow:none;border-color:inherit}
 .bh-sala-hidra-ico{flex:0 0 auto;width:30px;height:30px;color:#c4b5fd;filter:drop-shadow(0 0 8px rgba(167,139,250,.7))}
 .bh-sala-hidra-txt{display:flex;flex-direction:column;line-height:1.1;min-width:0}
 .bh-sala-hidra-txt small{font-size:.62rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#a78bfa}

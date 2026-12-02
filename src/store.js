@@ -419,7 +419,9 @@ function saveRound(tid,round,rows,actor) {
     let next=1;while(done.has(next)&&next<=t.rounds)next++;
     if(round!==next) throw new Error(next>t.rounds?'Todas as quedas já foram confirmadas.':`Lance primeiro a Queda ${next}.`);
     const teams=registrations(tid,true);
-    if(teams.length<2) throw new Error('É preciso ter ao menos duas equipes confirmadas.');
+    // Modo teste (dono, 2026-12-02): dá para lançar as quedas com 1 equipe só.
+    const minTeams=Number(t.test_mode)===1?1:2;
+    if(teams.length<minTeams) throw new Error(minTeams===1?'É preciso ter ao menos uma equipe confirmada.':'É preciso ter ao menos duas equipes confirmadas.');
     const byId=new Map((Array.isArray(rows)?rows:[]).map(r=>[Number(r.registrationId),r]));
     const seen=new Set();
     for(const team of teams){
@@ -612,7 +614,8 @@ function publishRound(tid,round,actor) {
     checkEditable(tid);
     if(report.publication) throw new Error('Queda já homologada.');
     if(report.meta.status!=='finished') throw new Error('Marque a partida como Encerrada antes de homologar.');
-    if(report.rows.length<2) throw new Error('Registre o resultado de ao menos duas equipes antes de homologar a queda.');
+    // Modo teste: 1 equipe basta (dono, 2026-12-02).
+    if(report.rows.length<(Number(report.tournament.test_mode)===1?1:2)) throw new Error('Registre o resultado de ao menos duas equipes antes de homologar a queda.');
     run('INSERT INTO official_rounds(tournament_id,round_no,published_by) VALUES(?,?,?)',tid,report.round,String(actor));
     audit('official.round.published',tid,actor,JSON.stringify({round:report.round,teams:report.rows.length,winner:report.rows[0].team_name}));
     return roundReport(tid,round);

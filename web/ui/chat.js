@@ -5,12 +5,13 @@
  */
 (function(){
   "use strict";
-  var area=document.querySelector(".bh-ga[data-game]");
+  // Página do jogo (.bh-ga) ou sala do time ([data-chat-game], dono 2026-12-02).
+  var area=document.querySelector(".bh-ga[data-game]")||document.querySelector("[data-chat-game]");
   var csrfMeta=document.querySelector('meta[name="bh-csrf"]');
   var meMeta=document.querySelector('meta[name="bh-me"]');
   if(!area||!csrfMeta||!window.fetch)return;
-  var game=area.getAttribute("data-game"),csrf=csrfMeta.getAttribute("content"),me=meMeta?meMeta.getAttribute("content"):"";
-  var gameName=(area.querySelector("h1")||{}).textContent||"este jogo";
+  var game=area.getAttribute("data-chat-game")||area.getAttribute("data-game"),csrf=csrfMeta.getAttribute("content"),me=meMeta?meMeta.getAttribute("content"):"";
+  var gameName=area.getAttribute("data-chat-name")||(area.querySelector("h1")||{}).textContent||"este jogo";
   function api(method,url,body){
     var opt={method:method,headers:{"X-CSRF-Token":csrf,"Accept":"application/json"},credentials:"same-origin"};
     if(method!=="GET"&&method!=="DELETE"){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body||{});}

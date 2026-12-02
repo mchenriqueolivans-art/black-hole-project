@@ -443,7 +443,8 @@ function view(me,roomId,session=null,now=Date.now()){
     simulated:Boolean(config.simulatedPayments),
     me:{id:String(me),captain:r.captain_id===String(me),member:Boolean(mine),reserve:Boolean(mine&&mine.reserve),
       paid:Boolean(mine&&mine.paid_at),owes:mine&&!mine.reserve?(owed.get(String(me))||0):0,
-      hidra:Boolean(mine)&&t.status!=="open"},
+      // Botão do Hidra aparece para o time desde já, travado até o campeonato começar.
+      hidra:Boolean(mine)&&t.status!=="cancelled",hidra_ready:Boolean(mine)&&cupStarted(t)},
     feed:feed(r,t)
   };
 }
@@ -452,12 +453,19 @@ function view(me,roomId,session=null,now=Date.now()){
  * copia o PRÓPRIO código (ligado à conta Discord dele) e cola no app. Só membro do time; o código
  * nunca aparece na tela (streamer em live) e segue as regras do /hidra (10 min, uso único, banido não gera).
  */
+/** Campeonato começou: o painel fechou as inscrições ou chegou a hora marcada (dono, 2026-12-02). */
+function cupStarted(t,now=Date.now()){
+  if(!t||t.status==="cancelled")return false;
+  if(t.status!=="open")return true;
+  const ms=Date.parse(t.starts_at);
+  return Number.isFinite(ms)&&ms<=now;
+}
 function hidraCode(me,roomId,now=Date.now()){
   const r=room(roomId);
   if(!r)fail("Sala não encontrada.",404);
   if(!memberOf(r.id,me))fail("Só quem está neste time pode pegar o código.",403);
   const t=store.tournament(r.tournament_id);
-  if(!t||t.status==="open")fail("O código do anti-cheat libera quando o campeonato começar.");
+  if(!cupStarted(t,now))fail("O código do anti-cheat libera quando o campeonato começar.");
   const {code,expiresAt}=require("./hidra-ac").createPairCode(String(me),now);
   return {code,expires_in:Math.max(0,expiresAt-now)};
 }

@@ -204,8 +204,10 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
     if(t.status==="open"){
       main=panel("Feche as inscrições para começar",'<p class="bh-adm-empty">As quedas são lançadas com as inscrições fechadas, para nenhum time entrar no meio.</p>'
         +'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="closed"><input type="hidden" name="voltar" value="pontuacao">'+c.button({label:"Fechar inscrições",type:"submit"})+'</form>');
-    }else if(regs.length<2){
-      main=panel("Quedas",'<p class="bh-adm-empty">É preciso ter ao menos duas equipes confirmadas para lançar as quedas.</p>');
+    }else if(regs.length<(Number(t.test_mode)===1?1:2)){
+      main=panel("Quedas",Number(t.test_mode)===1
+        ?'<p class="bh-adm-empty">Modo teste: é preciso ter ao menos uma equipe confirmada para lançar as quedas. Inscreva um time de teste e volte aqui.</p>'
+        :'<p class="bh-adm-empty">É preciso ter ao menos duas equipes confirmadas para lançar as quedas.</p>');
     }else if(!allDone){
       const prev=new Map(store.matchResults(t.id).filter(m=>m.round_no===next).map(m=>[m.registration_id,m]));
       const rows=regs.map(r=>{const m=prev.get(r.id);return '<tr><td><b>'+h(r.team_name)+'</b></td>'
