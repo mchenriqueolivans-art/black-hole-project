@@ -29,6 +29,9 @@ internal sealed class MainForm : Form
     private readonly TableLayoutPanel _servicesGrid = new();
     private readonly Button _fixBtn = Theme.GhostButton("Ativar serviços obrigatórios", Theme.Accent);
     private readonly Label _fixResult = Theme.Label("", 8.5f, Theme.Muted);
+    private readonly Label _autoFixLabel = Theme.Label("✓ Serviços ligados automaticamente", 10f, Theme.Ok);
+    private readonly CheckBox _startWithWindows = new();
+    private bool _applying;
     private readonly Label _message = Theme.Label("", 9.5f, Theme.Warn);
     private readonly Button _disconnectBtn = Theme.GhostButton("Desconectar este PC", Theme.PanelBorder);
 
@@ -37,6 +40,7 @@ internal sealed class MainForm : Form
     public MainForm(Agent agent)
     {
         _agent = agent;
+        SuspendLayout();
         Text = "Hidra AC";
         Icon = Theme.AppIcon();
         AutoScaleDimensions = new SizeF(96f, 96f);
@@ -61,6 +65,9 @@ internal sealed class MainForm : Form
         Controls.Add(_codeScreen);
         Controls.Add(_statusScreen);
 
+        // ResumeLayout aplica a escala de DPI (125%, 150%...) nas posicoes que foram dadas em 96 DPI.
+        ResumeLayout(false);
+        PerformLayout();
         ApplyStatus(_agent.Snapshot());
     }
 
@@ -137,8 +144,20 @@ internal sealed class MainForm : Form
 
         _fixBtn.SetBounds(Pad, 296, ContentW, 40);
         _fixBtn.Click += async (_, _) => await FixServicesAsync();
+        _autoFixLabel.SetBounds(Pad, 296, ContentW, 40);
+        _autoFixLabel.TextAlign = ContentAlignment.MiddleCenter;
+        _autoFixLabel.Visible = false;
 
-        _fixResult.SetBounds(Pad, 342, ContentW, 68);
+        _fixResult.SetBounds(Pad, 340, ContentW, 42);
+
+        _startWithWindows.Text = "Abrir junto com o Windows";
+        _startWithWindows.SetBounds(Pad, 384, ContentW, 26);
+        _startWithWindows.ForeColor = Theme.Text;
+        _startWithWindows.BackColor = Theme.Background;
+        _startWithWindows.FlatStyle = FlatStyle.Flat;
+        _startWithWindows.Font = Theme.Font(9.5f);
+        _startWithWindows.Cursor = Cursors.Hand;
+        _startWithWindows.CheckedChanged += async (_, _) => await ToggleStartWithWindowsAsync();
 
         _message.SetBounds(Pad, 412, ContentW, 44);
 
@@ -150,7 +169,7 @@ internal sealed class MainForm : Form
         _disconnectBtn.Click += (_, _) => Disconnect();
 
         _statusScreen.Controls.AddRange(new Control[]
-            { _player, statusCard, servicesCard, _fixBtn, _fixResult, _message, notice, _disconnectBtn });
+            { _player, statusCard, servicesCard, _fixBtn, _autoFixLabel, _fixResult, _startWithWindows, _message, notice, _disconnectBtn });
     }
 
     // ------------------------------------------------------------------ acoes
@@ -221,6 +240,30 @@ internal sealed class MainForm : Form
         }
     }
 
+    private async Task ToggleStartWithWindowsAsync()
+    {
+        if (_applying) return;
+        var on = _startWithWindows.Checked;
+        _startWithWindows.Enabled = false;
+        try
+        {
+            var err = await _agent.SetStartWithWindowsAsync(on);
+            _fixResult.ForeColor = err is null ? Theme.Muted : Theme.Warn;
+            _fixResult.Text = err is null
+                ? (on ? "O Hidra AC vai abrir junto com o Windows." : "O Hidra AC não vai mais abrir com o Windows.")
+                : "Não deu para mudar: " + err;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("abrir com o Windows (tela) falhou", ex);
+        }
+        finally
+        {
+            _startWithWindows.Enabled = _agent.IsAdmin;
+            ApplyStatus(_agent.Snapshot());
+        }
+    }
+
     private void Disconnect()
     {
         var ok = MessageBox.Show(this,
@@ -276,7 +319,14 @@ internal sealed class MainForm : Form
             _ => "",
         };
         _message.ForeColor = s.Phase == AgentPhase.Banned ? Theme.Danger : Theme.Warn;
-        _fixBtn.Visible = s.Phase == AgentPhase.Running;
+        // Religamento automatico funcionando: o botao some e fica o aviso; volta se faltar admin ou se falhar.
+        _fixBtn.Visible = s.Phase == AgentPhase.Running && !s.AutoFixActive;
+        _autoFixLabel.Visible = s.Phase == AgentPhase.Running && s.AutoFixActive;
+        _applying = true;
+        _startWithWindows.Checked = s.StartWithWindows;
+        _startWithWindows.Enabled = s.IsAdmin;
+        _startWithWindows.Visible = s.Phase == AgentPhase.Running;
+        _applying = false;
     }
 
     private void RenderServices(IReadOnlyList<ServiceState> services)
@@ -286,11 +336,11 @@ internal sealed class MainForm : Form
         _servicesGrid.RowStyles.Clear();
         var rows = Math.Max(1, (services.Count + 1) / 2);
         _servicesGrid.RowCount = rows;
-        for (var i = 0; i < rows; i++) _servicesGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 25f));
+        for (var i = 0; i < rows; i++) _servicesGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
         foreach (var svc in services)
         {
             var ok = svc.Ok;
-            var l = Theme.Label((ok ? "✓ " : "✗ ") + svc.Label, 10f, ok ? Theme.Ok : Theme.Danger);
+            var l = Theme.Label((ok ? "✓ " : "✗ ") + ServiceDefaults.ShortName(svc.Name), 10f, ok ? Theme.Ok : Theme.Danger);
             l.Dock = DockStyle.Fill;
             l.TextAlign = ContentAlignment.MiddleLeft;
             _servicesGrid.Controls.Add(l);

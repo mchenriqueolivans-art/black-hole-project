@@ -24,7 +24,11 @@ public sealed record AgentStatus(
     string? GameName,
     IReadOnlyList<ServiceState> Services,
     string? Message,
-    bool IsAdmin);
+    bool IsAdmin,
+    /// <summary>auto_fix_services ligado, com admin, e o ultimo religamento deu certo: o botao some.</summary>
+    bool AutoFixActive = false,
+    /// <summary>"Abrir junto com o Windows" ligado.</summary>
+    bool StartWithWindows = true);
 
 /// <summary>
 /// Coracao do app: batimento, varredura, prints e envio de achados. Roda em segundo plano e nunca derruba o app.
@@ -40,6 +44,9 @@ public sealed class Agent : IDisposable
     private readonly PrintScheduler _printScheduler = new();
     private readonly ScanScheduler _scanScheduler = new();
     private volatile bool _gameOpen;
+    private readonly ServiceWatch _serviceWatch = new();
+    private volatile bool _autoFixFailed;
+    private readonly bool _manageAutostart;
     private readonly FindingDeduper _dedupe = new();
     private readonly SemaphoreSlim _scanWake = new(0);
     private readonly SemaphoreSlim _scanLock = new(1, 1);
@@ -69,8 +76,10 @@ public sealed class Agent : IDisposable
 
     public event Action<AgentStatus>? StatusChanged;
 
-    public Agent(ApiClient api, TokenStore store)
+    /// <param name="manageAutostart">false nos testes: nunca mexe na tarefa agendada de verdade.</param>
+    public Agent(ApiClient api, TokenStore store, bool manageAutostart = true)
     {
+        _manageAutostart = manageAutostart;
         _api = api;
         _store = store;
         _scanner = new Scanner(input: _input);
@@ -106,7 +115,9 @@ public sealed class Agent : IDisposable
         {
             var state = !_scanned ? AgentStates.Stopped : AgentStates.From(_lastScan);
             return new AgentStatus(_phase, _device?.PlayerName, _failures < FailuresForOffline && _everConnected,
-                _everConnected, state, _gameName, _services, _message, IsAdmin);
+                _everConnected, state, _gameName, _services, _message, IsAdmin,
+                _policy.AutoFixServices && IsAdmin && !_autoFixFailed,
+                _device?.StartWithWindows ?? true);
         }
     }
 
@@ -146,6 +157,7 @@ public sealed class Agent : IDisposable
         };
         try { _store.Save(rec); }
         catch (Exception ex) { Log.Error("nao deu para salvar device.dat", ex); }
+        if (rec.StartWithWindows) ApplyAutostart(true);
 
         lock (_lock)
         {
@@ -174,6 +186,7 @@ public sealed class Agent : IDisposable
         var ct = _cts.Token;
         try { _input.Start(); }
         catch (Exception ex) { Log.Warn("monitor de entrada falhou; seguindo sem ele", ex); }
+        if (_device?.StartWithWindows == true) _ = Task.Run(() => ApplyAutostart(true)); // exe mudou de lugar? atualiza
         _ = Task.Run(() => HeartbeatLoop(ct));
         _ = Task.Run(() => ScanLoop(ct));
         _ = Task.Run(() => GameAndPrintLoop(ct));
@@ -213,6 +226,7 @@ public sealed class Agent : IDisposable
     {
         Stop();
         _store.Delete();
+        ApplyAutostart(false);
         lock (_lock)
         {
             _device = null;
@@ -453,10 +467,15 @@ public sealed class Agent : IDisposable
         try
         {
             ScanResult result;
-            using (var ctx = new ScanContext { Policy = CurrentPolicy, IsAdmin = IsAdmin, StartupBuildHash = BuildHash })
+            List<ServiceState>? serviceStates;
+            var policy = CurrentPolicy;
+            using (var ctx = new ScanContext { Policy = policy, IsAdmin = IsAdmin, StartupBuildHash = BuildHash })
             {
                 result = _scanner.Run(ctx);
+                serviceStates = ctx.ServiceStates;
             }
+            // Depois dos SERVICE_STOPPED/DISABLED (evidencia): desligado no meio da execucao e religamento automatico.
+            if (serviceStates is not null) result.Findings.AddRange(AutoFixServices(policy, serviceStates));
             lock (_lock)
             {
                 _lastScan = result.Findings;
@@ -583,6 +602,92 @@ public sealed class Agent : IDisposable
     }
 
     // ------------------------------------------------------------------ servicos
+
+    /// <summary>
+    /// auto_fix_services: religa os obrigatorios parados/desativados (so com admin; nunca os vigiados nem os que
+    /// nao existem) e acusa os que foram desligados durante a execucao. Devolve os achados novos.
+    /// </summary>
+    private List<Finding> AutoFixServices(Policy policy, List<ServiceState> states)
+    {
+        var findings = new List<Finding>();
+        try
+        {
+            var required = states.Take(policy.RequiredServices.Count).ToList();
+            string? game;
+            lock (_lock) game = _gameName;
+            var now = DateTime.UtcNow;
+            var plan = _serviceWatch.Evaluate(
+                required.Select(s => new ServiceSnapshot(s.Name, s.Label, s.Exists, s.Ok, s.Severity)),
+                policy.AutoFixServices, IsAdmin, game, now);
+            foreach (var f in plan.TurnedOff) Log.Warn("servico desligado durante a execucao: " + f.Detail);
+            findings.AddRange(plan.TurnedOff);
+            if (plan.ToFix.Count == 0)
+            {
+                if (policy.AutoFixServices && IsAdmin && required.All(s => s.Ok || !s.Exists)) _autoFixFailed = false;
+                return findings;
+            }
+
+            var failed = false;
+            foreach (var s in plan.ToFix)
+            {
+                var st = required.First(r => r.Name == s.Name);
+                Log.Info($"religando {st.ActualName} automaticamente");
+                var r = ServiceFixer.FixOne(st, TimeSpan.FromSeconds(10));
+                if (r.Ok) _serviceWatch.MarkOn(s.Name);
+                else failed = true;
+                Log.Info($"religar {st.ActualName}: {(r.Ok ? "ok" : "falhou: " + r.Message)}");
+                findings.Add(ServiceWatch.Restored(s.Name, s.Label, r.Ok, r.Message, DateTime.UtcNow));
+            }
+            _autoFixFailed = failed;
+            var fresh = SafeInspect(policy);
+            lock (_lock) _services = fresh;
+            Publish();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("religamento automatico falhou", ex);
+        }
+        return findings;
+    }
+
+    /// <summary>Cria/atualiza (on) ou apaga (off) a tarefa "Hidra AC". So com admin e fora dos testes.</summary>
+    private string? ApplyAutostart(bool on)
+    {
+        if (!_manageAutostart || !IsAdmin) return on ? "precisa de administrador" : null;
+        try
+        {
+            if (!on)
+            {
+                Autostart.Remove();
+                return null;
+            }
+            var err = Autostart.Ensure(_api.BaseUri);
+            if (err is not null) Log.Warn("abrir com o Windows: " + err);
+            return err;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("tarefa agendada falhou", ex);
+            return ex.Message;
+        }
+    }
+
+    /// <summary>Interruptor "Abrir junto com o Windows". Devolve null se deu certo, ou o motivo.</summary>
+    public Task<string?> SetStartWithWindowsAsync(bool on)
+        => Task.Run(() =>
+        {
+            var rec = _device;
+            if (rec is null) return "PC não pareado";
+            var err = ApplyAutostart(on);
+            if (err is null)
+            {
+                rec.StartWithWindows = on;
+                try { _store.Save(rec); }
+                catch (Exception ex) { Log.Warn("nao deu para salvar a preferencia", ex); }
+            }
+            Publish();
+            return err;
+        });
 
     public Task<List<string>> FixServicesAsync()
         => Task.Run(() =>

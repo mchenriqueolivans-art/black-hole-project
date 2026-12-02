@@ -11,12 +11,16 @@ internal sealed class TrayContext : ApplicationContext
     private readonly EventWaitHandle _showEvent;
     private readonly RegisteredWaitHandle _showWait;
     private bool _exiting;
+    private AgentPhase? _lastPhase;
+
+    /// <summary>Para testes: a janela principal.</summary>
+    internal MainForm Window => _form;
 
     public TrayContext(Agent agent)
     {
         _agent = agent;
         _form = new MainForm(agent);
-        MainForm = _form;
+        // Sem "MainForm = _form": o Application.Run mostraria a janela sozinho ao iniciar.
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir Hidra AC", null, (_, _) => _form.ShowAndFocus());
@@ -45,12 +49,39 @@ internal sealed class TrayContext : ApplicationContext
             if (_form.IsHandleCreated) _form.BeginInvoke(_form.ShowAndFocus);
         }, null, Timeout.Infinite, false);
 
-        _form.Show();
-        if (_agent.HasToken) _agent.Start();
+        if (_agent.HasToken)
+        {
+            // Ja pareado: nao abre janela na frente do jogo; fica so o icone na bandeja.
+            _ = _form.Handle; // cria a janela escondida para receber as atualizacoes
+            _agent.Start();
+        }
+        else
+        {
+            _form.Show(); // sem token: mostra a tela do codigo
+        }
     }
 
     private void OnStatus(AgentStatus s)
     {
+        var lostToken = s.Phase == AgentPhase.NeedCode && _lastPhase is not null && _lastPhase != AgentPhase.NeedCode;
+        _lastPhase = s.Phase;
+        if (lostToken)
+        {
+            // Desconectado no meio (token revogado): avisa pela bandeja em vez de abrir janela por cima do jogo.
+            try
+            {
+                if (_form.IsHandleCreated) _form.BeginInvoke(() =>
+                {
+                    if (!_form.Visible)
+                        _tray.ShowBalloonTip(6000, "Hidra AC desconectado",
+                            "Este PC foi desconectado. Clique aqui para digitar um código novo.", ToolTipIcon.Warning);
+                });
+            }
+            catch
+            {
+                // fechando
+            }
+        }
         _form.ApplyStatus(s);
         var text = s.Phase switch
         {
