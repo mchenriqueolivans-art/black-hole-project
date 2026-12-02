@@ -3,10 +3,46 @@ using System.Drawing;
 namespace HidraAC.Core;
 
 /// <summary>Foto de uma janela de primeiro nivel para comparar antes/depois de uma tecla.</summary>
-public sealed record WindowSnap(long Handle, int Pid, string Exe, string Title, string Class, bool Visible, uint ExStyle, uint Affinity, Rectangle Bounds, string SigStatus);
+public sealed record WindowSnap(long Handle, int Pid, string Exe, string Title, string Class, bool Visible, uint ExStyle, uint Affinity, Rectangle Bounds, string SigStatus, string Path = "");
 
-/// <summary>Resultado de uma tecla do teste de menu.</summary>
-public sealed record KeyProbe(string Key, List<WindowSnap> NewWindows, List<WindowSnap> ChangedWindows, double DiffPct, double ClosedDiffPct);
+/// <summary>
+/// Resultado de uma tecla do teste de menu. NoFocus = o jogo nao estava em primeiro plano: a tecla NAO foi apertada.
+/// </summary>
+public sealed record KeyProbe(string Key, List<WindowSnap> NewWindows, List<WindowSnap> ChangedWindows, double DiffPct, double ClosedDiffPct, bool NoFocus = false)
+{
+    public static KeyProbe Skipped(string key) => new(key, new(), new(), 0, 0, true);
+}
+
+/// <summary>O jogo, o processo pai dele (launcher) e a pasta de instalacao: o que o teste de menu e o GAME_HANDLE_ACCESS nao contam.</summary>
+/// <param name="ParentPid">Pai confiavel (assinatura valida ou dentro da pasta do jogo); 0 = nenhum.</param>
+public sealed record GameFamily(int GamePid, int ParentPid, string GameDir)
+{
+    public static readonly GameFamily None = new(0, 0, "");
+
+    /// <summary>
+    /// Pai do jogo so conta como "familia" se tem assinatura valida (Steam, Epic, launcher oficial) ou fica na pasta
+    /// do jogo; um loader sem assinatura que abriu o jogo continua sendo olhado. Pai que nasceu depois do jogo = pid
+    /// reaproveitado (nao e o pai).
+    /// </summary>
+    public static int TrustParent(int parentPid, string parentPath, string parentSig, string gameDir, DateTime? parentStart = null, DateTime? gameStart = null)
+    {
+        if (parentPid <= 4) return 0;
+        if (parentStart is { } ps && gameStart is { } gs && ps > gs) return 0;
+        return parentSig == "valida" || InDir(parentPath, gameDir) ? parentPid : 0;
+    }
+
+    /// <summary>'path' esta dentro de 'dir' (pasta inteira, sem confundir C:\Jogo com C:\Jogo2)?</summary>
+    public static bool InDir(string path, string dir)
+    {
+        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(dir)) return false;
+        var d = dir.TrimEnd('\\', '/') + "\\";
+        return d.Length > 3 && path.Replace('/', '\\').StartsWith(d, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>O processo (pid + caminho do exe) e o jogo, o pai confiavel dele ou um exe da pasta do jogo?</summary>
+    public bool Contains(int pid, string path)
+        => (GamePid > 0 && pid == GamePid) || (ParentPid > 4 && pid == ParentPid) || InDir(path, GameDir);
+}
 
 /// <summary>Regras puras do comando "teste-menu" (MENU_PROBE).</summary>
 public static class MenuProbeRules
@@ -16,7 +52,11 @@ public static class MenuProbeRules
     /// <summary>% de pixels da miniatura que mudou para contar como "algo apareceu".</summary>
     public const double DiffLimitPct = 3.0;
 
-    /// <summary>Tecla da politica -> codigo virtual (VK). null = desconhecida (ignorada).</summary>
+    /// <summary>
+    /// Tecla da politica -> codigo virtual (VK). So teclas que NAO escrevem nada (no chat do jogo ou em outro
+    /// programa): Insert, Home, End, Delete, PageUp, PageDown, F1-F12, Shift/Ctrl/Alt da direita, Pause, ScrollLock.
+    /// Letras, numeros, Tab, Caps e o resto = null (ignoradas).
+    /// </summary>
     public static ushort? VirtualKey(string key)
     {
         var k = key.Trim();
@@ -29,18 +69,22 @@ public static class MenuProbeRules
             case "pageup": return 0x21;
             case "pagedown": return 0x22;
             case "rightshift": return 0xA1;
-            case "leftshift": return 0xA0;
             case "rightctrl": return 0xA3;
-            case "leftctrl": return 0xA2;
             case "rightalt": return 0xA5;
-            case "tab": return 0x09;
-            case "capslock": return 0x14;
-            case "numpad0": return 0x60;
+            case "pause": return 0x13;
+            case "scrolllock": return 0x91;
         }
-        if (k.Length is 2 or 3 && (k[0] == 'F' || k[0] == 'f') && int.TryParse(k[1..], out var f) && f is >= 1 and <= 24) return (ushort)(0x70 + f - 1);
-        if (k.Length == 1 && char.IsAsciiLetterOrDigit(k[0])) return char.ToUpperInvariant(k[0]);
+        if (k.Length is 2 or 3 && (k[0] == 'F' || k[0] == 'f') && k[1..].All(char.IsAsciiDigit) && int.TryParse(k[1..], out var f) && f is >= 1 and <= 12)
+            return (ushort)(0x70 + f - 1);
         return null;
     }
+
+    /// <summary>
+    /// Janelas que contam na comparacao: tira as do proprio jogo, do pai confiavel dele e dos exes da pasta do jogo
+    /// (menu/HUD do proprio jogo, launcher, crash reporter).
+    /// </summary>
+    public static List<WindowSnap> Foreign(IEnumerable<WindowSnap> snaps, GameFamily family)
+        => snaps.Where(w => !family.Contains(w.Pid, w.Path)).ToList();
 
     public const int MaxKeys = 10;
 
@@ -74,14 +118,23 @@ public static class MenuProbeRules
         return ((game.X - minX) / totalW, (game.Y - minY) / totalH, game.Width / totalW, game.Height / totalH);
     }
 
-    /// <summary>Monta o achado MENU_PROBE (high = algo apareceu; info = nada apareceu).</summary>
+    /// <summary>
+    /// Monta o achado MENU_PROBE. high = janela de OUTRO processo (sem assinatura valida ou escondida da captura)
+    /// apareceu/mudou; medium = so a imagem do jogo mudou e voltou ao fechar (pode ser menu do proprio jogo); info =
+    /// nada apareceu, ou as teclas ficaram "sem foco" (nao apertadas).
+    /// </summary>
     public static Finding BuildFinding(IReadOnlyList<KeyProbe> keys, string? game, DateTime nowUtc)
     {
         var sev = Severity(keys);
-        var hits = keys.Where(k => k.NewWindows.Count + k.ChangedWindows.Count > 0 || k.DiffPct > DiffLimitPct).Select(k => k.Key).ToList();
-        var detail = sev == Core.Severity.High
-            ? $"algo apareceu com {string.Join(", ", hits)}"
-            : hits.Count == 0 ? $"nada apareceu ({keys.Count} tecla(s))" : $"mudou algo assinado/sem fechar com {string.Join(", ", hits)}";
+        var pressed = keys.Where(k => !k.NoFocus).ToList();
+        var noFocus = keys.Where(k => k.NoFocus).Select(k => k.Key).ToList();
+        var hits = pressed.Where(k => k.NewWindows.Count + k.ChangedWindows.Count > 0 || k.DiffPct > DiffLimitPct).Select(k => k.Key).ToList();
+        string detail;
+        if (sev == Core.Severity.High) detail = $"janela de outro programa apareceu com {string.Join(", ", hits)}";
+        else if (sev == Core.Severity.Medium) detail = $"a tela do jogo mudou e voltou ao fechar com {string.Join(", ", hits)}";
+        else if (pressed.Count == 0) detail = $"jogo sem foco: nenhuma tecla apertada ({keys.Count})";
+        else detail = hits.Count == 0 ? $"nada apareceu ({pressed.Count} tecla(s))" : $"mudou algo assinado/sem fechar com {string.Join(", ", hits)}";
+        if (pressed.Count > 0 && noFocus.Count > 0) detail += $"; sem foco: {string.Join(", ", noFocus)}";
         if (!string.IsNullOrEmpty(game)) detail += $" — jogo {game}";
         var f = Finding.Create(FindingCodes.MenuProbe, sev, "Teste de menu", detail, nowUtc);
         f.Data = Data(keys);
@@ -134,31 +187,35 @@ public static class MenuProbeRules
     }
 
     /// <summary>
-    /// high: apareceu janela nova de processo sem assinatura valida, ou janela escondida da captura, ou a tela mudou
-    /// alem do limite e voltou ao normal quando a tecla foi apertada de novo. Senao info ("nada apareceu").
+    /// As listas NewWindows/ChangedWindows ja chegam sem o jogo, o pai e a pasta do jogo (Foreign). high: janela de
+    /// outro processo sem assinatura valida ou escondida da captura. medium: so a imagem do jogo mudou alem do limite
+    /// e voltou ao normal quando a tecla foi apertada de novo (pode ser menu do proprio jogo: a staff olha o print).
+    /// Teclas "sem foco" nao contam. Senao info.
     /// </summary>
     public static string Severity(IEnumerable<KeyProbe> keys)
     {
-        foreach (var k in keys)
+        var sev = Core.Severity.Info;
+        foreach (var k in keys.Where(k => !k.NoFocus))
         {
             if (k.NewWindows.Concat(k.ChangedWindows).Any(w => w.SigStatus != "valida" || WindowRules.IsHiddenFromCapture(w.Affinity)))
                 return Core.Severity.High;
-            if (k.DiffPct > DiffLimitPct && k.ClosedDiffPct < DiffLimitPct / 2) return Core.Severity.High;
+            if (k.DiffPct > DiffLimitPct && k.ClosedDiffPct < DiffLimitPct / 2) sev = Core.Severity.Medium;
         }
-        return Core.Severity.Info;
+        return sev;
     }
 
     public static Dictionary<string, object> WindowData(WindowSnap w) => ReportRows.Row(
-        ("pid", w.Pid), ("exe", w.Exe), ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class),
+        ("pid", w.Pid), ("exe", w.Exe), ("caminho", w.Path), ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class),
         ("assinatura", w.SigStatus), ("captura", WindowRules.CaptureText(w.Affinity)),
         ("retangulo", $"{w.Bounds.X},{w.Bounds.Y},{w.Bounds.Width}x{w.Bounds.Height}"));
 
-    /// <summary>data do MENU_PROBE: {keys:[{key, new_windows:[...], changed_windows:[...], diff_pct}]}.</summary>
+    /// <summary>data do MENU_PROBE: {keys:[{key, sem_foco, new_windows:[...], changed_windows:[...], diff_pct, closed_diff_pct}]}.</summary>
     public static Dictionary<string, object> Data(IEnumerable<KeyProbe> keys) => new()
     {
         ["keys"] = keys.Select(k => new Dictionary<string, object>
         {
             ["key"] = k.Key,
+            ["sem_foco"] = k.NoFocus,
             ["new_windows"] = k.NewWindows.Take(10).Select(WindowData).ToList(),
             ["changed_windows"] = k.ChangedWindows.Take(10).Select(WindowData).ToList(),
             ["diff_pct"] = k.DiffPct,

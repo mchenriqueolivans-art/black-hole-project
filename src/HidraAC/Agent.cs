@@ -893,41 +893,60 @@ public sealed class Agent : IDisposable
             try
             {
                 var own = Environment.ProcessId;
-                MenuProber.FocusGame(gamePid);
-                await Task.Delay(400, ct).ConfigureAwait(false);
+                // Jogo, pai confiavel (launcher) e pasta do jogo: as janelas deles nao contam na comparacao.
+                var family = await Task.Run(() => ProcessTree.FamilyOf(gamePid), ct).ConfigureAwait(false);
+                await MenuProber.EnsureGameFocusAsync(gamePid, ct).ConfigureAwait(false);
+                await Task.Delay(150, ct).ConfigureAwait(false);
                 var area = MenuProber.GameArea(gamePid);
-                var before = await Task.Run(() => MenuProber.Snapshot(own), ct).ConfigureAwait(false);
                 var shot0 = await Task.Run(Shoot, ct).ConfigureAwait(false);
-                var thumb0 = MenuProber.Thumbnail(shot0.Jpeg, area);
                 if (!await UploadShotAsync(shot0, PrintReasons.Requested, MenuProbeRules.Note("antes"), ct).ConfigureAwait(false)) return;
 
                 foreach (var key in policy.MenuProbeKeys)
                 {
                     if (ct.IsCancellationRequested || _paused) break;
                     if (MenuProbeRules.VirtualKey(key) is not { } vk) continue;
-                    MenuProber.FocusGame(gamePid);
+                    // Antes de CADA tecla: o jogo tem que estar em primeiro plano; senao a tecla iria para o chat do
+                    // Discord/navegador. Nao aperta e registra "sem foco".
+                    if (!await MenuProber.EnsureGameFocusAsync(gamePid, ct).ConfigureAwait(false))
+                    {
+                        keys.Add(KeyProbe.Skipped(key));
+                        Log.Info($"teste-menu {key}: jogo sem foco, tecla nao apertada");
+                        continue;
+                    }
+                    // "Antes" imediatamente antes da tecla (janelas e imagem), para nao comparar com o mundo de 10 s atras.
+                    var before = await Task.Run(() => MenuProber.Snapshot(own), ct).ConfigureAwait(false);
+                    var thumb0 = MenuProber.Thumbnail((await Task.Run(Shoot, ct).ConfigureAwait(false)).Jpeg, area);
+                    if (MenuProber.ForegroundPid() != gamePid)
+                    {
+                        keys.Add(KeyProbe.Skipped(key));
+                        Log.Info($"teste-menu {key}: o jogo perdeu o foco antes da tecla, nao apertada");
+                        continue;
+                    }
                     MenuProber.Tap(vk);
                     openVk = vk;
                     await Task.Delay(700, ct).ConfigureAwait(false);
                     var after = await Task.Run(() => MenuProber.Snapshot(own), ct).ConfigureAwait(false);
                     var shot = await Task.Run(Shoot, ct).ConfigureAwait(false);
-                    MenuProber.Tap(vk); // fecha o que abriu
+                    // Fecha o que abriu, mas so se o foco ainda e do jogo (senao a tecla iria para outro programa).
+                    if (await MenuProber.EnsureGameFocusAsync(gamePid, ct).ConfigureAwait(false)) MenuProber.Tap(vk);
+                    else Log.Info($"teste-menu {key}: sem foco para fechar; tecla de fechar nao apertada");
                     openVk = null;
                     var thumb = MenuProber.Thumbnail(shot.Jpeg, area);
                     if (!await UploadShotAsync(shot, PrintReasons.Requested, MenuProbeRules.Note(key), ct).ConfigureAwait(false)) return;
                     await Task.Delay(400, ct).ConfigureAwait(false);
                     var closed = await Task.Run(Shoot, ct).ConfigureAwait(false);
                     var thumbClosed = MenuProber.Thumbnail(closed.Jpeg, area);
-                    var (added, changed) = MenuProbeRules.Compare(before, after);
+                    var (added, changed) = MenuProbeRules.Compare(MenuProbeRules.Foreign(before, family), MenuProbeRules.Foreign(after, family));
                     var probe = new KeyProbe(key, added, changed, MenuProbeRules.DiffPercent(thumb0, thumb), MenuProbeRules.DiffPercent(thumb0, thumbClosed));
                     keys.Add(probe);
-                    Log.Info($"teste-menu {key}: {added.Count} nova(s), {changed.Count} mudada(s), diff {probe.DiffPct}% fechado {probe.ClosedDiffPct}%");
+                    Log.Info($"teste-menu {key}: {added.Count} nova(s), {changed.Count} mudada(s) de outro processo, diff {probe.DiffPct}% fechado {probe.ClosedDiffPct}%");
                 }
             }
             finally
             {
-                // Erro/parada com o menu aberto: aperta de novo para fechar (a tecla nunca fica presa: Tap ja solta).
-                if (openVk is { } pending)
+                // Erro/parada com o menu aberto: aperta de novo para fechar (a tecla nunca fica presa: Tap ja solta),
+                // e so com o jogo em primeiro plano.
+                if (openVk is { } pending && MenuProber.ForegroundPid() == gamePid)
                 {
                     try { MenuProber.Tap(pending); }
                     catch (Exception ex) { Log.Warn("fechar no teste de menu falhou", ex); }

@@ -54,7 +54,7 @@ public static class MenuProber
     public static List<WindowSnap> Snapshot(int ownPid)
     {
         var names = new Dictionary<int, string>();
-        var sigs = new Dictionary<int, string>();
+        var sigs = new Dictionary<int, (string Path, string Sig)>();
         var list = new List<WindowSnap>();
         foreach (var w in WindowScanner.All())
         {
@@ -72,15 +72,42 @@ public static class MenuProber
                 }
                 names[w.Pid] = exe;
             }
-            if (!sigs.TryGetValue(w.Pid, out var sig))
+            if (!sigs.TryGetValue(w.Pid, out var ps))
             {
-                var path = FileCandidates.ImagePath(w.Pid);
-                sig = path is null ? "nenhuma" : Signer.Inspect(path).Status;
-                sigs[w.Pid] = sig;
+                var path = FileCandidates.ImagePath(w.Pid) ?? "";
+                ps = (path, path.Length == 0 ? "nenhuma" : Signer.Inspect(path).Status);
+                sigs[w.Pid] = ps;
             }
-            list.Add(new WindowSnap((long)w.Handle, w.Pid, exe, w.Title, w.Class, w.Visible, w.ExStyle, w.Affinity, w.Bounds, sig));
+            list.Add(new WindowSnap((long)w.Handle, w.Pid, exe, w.Title, w.Class, w.Visible, w.ExStyle, w.Affinity, w.Bounds, ps.Sig, ps.Path));
         }
         return list;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+
+    /// <summary>Pid do processo dono da janela em primeiro plano (0 = nenhuma).</summary>
+    public static int ForegroundPid()
+    {
+        var h = GetForegroundWindow();
+        if (h == IntPtr.Zero) return 0;
+        GetWindowThreadProcessId(h, out var pid);
+        return (int)pid;
+    }
+
+    /// <summary>
+    /// Traz o jogo para a frente e confere: true so se a janela em primeiro plano e mesmo do jogo (a tecla vai para
+    /// ele e nao para o chat do Discord/navegador).
+    /// </summary>
+    public static async Task<bool> EnsureGameFocusAsync(int gamePid, CancellationToken ct)
+    {
+        if (ForegroundPid() == gamePid) return true;
+        FocusGame(gamePid);
+        await Task.Delay(250, ct).ConfigureAwait(false);
+        return ForegroundPid() == gamePid;
     }
 
     [DllImport("user32.dll")]

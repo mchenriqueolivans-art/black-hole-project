@@ -9,6 +9,7 @@ internal static partial class R12Tests
     public static void Run(T t)
     {
         GroupA(t);
+        GroupB(t);
     }
 
     private static void GroupA(T t)

@@ -22,7 +22,7 @@ internal static class R10Tests
         t.Eq(MenuProbeRules.VirtualKey("f12"), (ushort?)0x7B, "f12");
         t.Eq(MenuProbeRules.VirtualKey("F25"), (ushort?)null, "F25 nao existe");
         t.Eq(MenuProbeRules.VirtualKey("RightShift"), (ushort?)0xA1, "RightShift");
-        t.Eq(MenuProbeRules.VirtualKey("m"), (ushort?)'M', "letra");
+        t.Eq(MenuProbeRules.VirtualKey("m"), (ushort?)null, "letra nao (rodada 12: escreveria no chat)");
         t.Eq(MenuProbeRules.VirtualKey("Ctrl+Alt+Del"), (ushort?)null, "combinacao nao e aceita");
         t.True(MenuProbeRules.IsExtended(0x2D) && MenuProbeRules.IsExtended(0x2E), "Insert/Delete sao estendidas");
         t.False(MenuProbeRules.IsExtended(0x77) || MenuProbeRules.IsExtended(0xA1), "F8/RightShift nao sao estendidas");
@@ -109,7 +109,7 @@ internal static class R10Tests
         t.Eq(MenuProbeRules.Severity(new[] { K("Insert", n: new() { W(9, sig: "nenhuma") }) }), Severity.High, "janela nova sem assinatura = high");
         t.Eq(MenuProbeRules.Severity(new[] { K("Insert", n: new() { W(9) }) }), Severity.Info, "janela nova assinada = info");
         t.Eq(MenuProbeRules.Severity(new[] { K("Home", c: new() { W(9, aff: 0x11) }) }), Severity.High, "janela que escondeu da captura = high");
-        t.Eq(MenuProbeRules.Severity(new[] { K("F8", d: 12, cd: 0.5) }), Severity.High, "tela mudou e voltou ao fechar = high");
+        t.Eq(MenuProbeRules.Severity(new[] { K("F8", d: 12, cd: 0.5) }), Severity.Medium, "tela mudou e voltou ao fechar = medium (rodada 12: pode ser menu do proprio jogo)");
         t.Eq(MenuProbeRules.Severity(new[] { K("F8", d: 12, cd: 11) }), Severity.Info, "tela mudou e nao voltou (cena do jogo) = info");
         t.Eq(MenuProbeRules.Severity(new[] { K("F8", d: 2, cd: 0) }), Severity.Info, "mudanca abaixo de 3% = info");
 

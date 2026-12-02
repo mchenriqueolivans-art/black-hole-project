@@ -79,6 +79,8 @@ public static class SelfTest
                 ChangedWindows = changed.Count,
                 ThumbBytes = thumbA.Length,
                 DiffPct = MenuProbeRules.DiffPercent(thumbA, thumbB),
+                ForegroundPid = MenuProber.ForegroundPid(),
+                OwnParentPid = ProcessTree.ParentPid(own),
                 Ms = (long)probeWatch.Elapsed.TotalMilliseconds,
             };
         }

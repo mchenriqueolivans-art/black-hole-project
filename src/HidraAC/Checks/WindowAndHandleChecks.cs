@@ -176,7 +176,11 @@ public sealed class GameHandleCheck : ICheck
         try { gameExe = game.Value.Process.ProcessName + ".exe"; }
         catch { return list; }
 
-        foreach (var (pid, access) in Accessors(gamePid))
+        var accessors = Accessors(gamePid);
+        if (accessors.Count == 0) return list;
+        // O pai/launcher do jogo (assinado ou da pasta do jogo) e os exes da pasta do jogo nao contam.
+        var family = ProcessTree.FamilyOf(gamePid);
+        foreach (var (pid, access) in accessors)
         {
             string name;
             try
@@ -190,6 +194,7 @@ public sealed class GameHandleCheck : ICheck
             }
             if (HandleRules.IgnoredOwner(name, pid, ctx.OwnPid, gamePid, ctx.Policy.HandleAllowlist)) continue;
             var path = FileCandidates.ImagePath(pid) ?? "";
+            if (family.Contains(pid, path)) continue;
             var si = path.Length > 0 ? Signer.Inspect(path) : new SignatureInfo("nenhuma", "");
             var accessText = HandleRules.AccessText(access);
             list.Add(Finding.Create(FindingCodes.GameHandleAccess, si.Status == "valida" ? Severity.Medium : Severity.High,
