@@ -55,16 +55,16 @@ function navLinks({compact=false}={}){
   // cards dos jogos em que a pessoa tem guilda. Sem uma linha por guilda no menu.
   const guildsOn=path==="/minhas-guildas",affOn=path==="/afiliados";
   const affLink=link("Afiliados","/afiliados",affOn);
-  // Anti-cheat dos campeonatos (2026-12-01): conectar o PC ao Hidra AC.
-  const hidraOn=path==="/hidra"||path.startsWith("/hidra/");
-  const hidraLink=link("Hidra AC","/hidra",hidraOn);
+  // Anti-cheat dos campeonatos (dono, 2026-12-01): "Hidra AC" no menu é SÓ da organização e abre o
+  // painel. O jogador chega em /hidra pelo endereço que o próprio app mostra.
+  const hidraLink=isOrg?link("Hidra AC","/admin/hidra",path==="/admin/hidra"||path.startsWith("/admin/hidra/")):"";
   let guildLink="";
   // Sempre no menu: é lá que se cria uma guilda ou entra com convite (dono, 2026-12-01).
   guildLink=link("Minhas guildas","/minhas-guildas",guildsOn);
-  const accountOn=profileOn||guildsOn||affOn||hidraOn;
-  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+hidraLink+champLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  const accountOn=profileOn||guildsOn||affOn;
+  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+champLink+hidraLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
   return items+admin+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}${hidraLink}${isOrg?`<div class="bh-account-sep" role="separator"></div>${champLink}${link("Painel","/admin",false)}`:""}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
+    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}${isOrg?`<div class="bh-account-sep" role="separator"></div>${champLink}${hidraLink}${link("Painel","/admin",false)}`:""}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
 }
 function header(){
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">

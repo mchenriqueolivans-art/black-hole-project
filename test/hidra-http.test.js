@@ -124,3 +124,10 @@ test("API do app: código errado, JSON inválido, rota desconhecida e limite por
   for(let i=0;i<12;i++)last=(await api("/api/ac/parear",{code:"BBBB-BBBB",hwid:{machine:hex("y")},app_version:"1.0.0"})).status;
   assert.equal(last,429);
 });
+
+test("menu: o item Hidra AC aparece só para a organização e abre o painel",async()=>{
+  const member=await (await get("/minha-conta",sAna)).text();
+  assert.doesNotMatch(member,/>Hidra AC</);
+  const org=await (await get("/minha-conta",sOrg)).text();
+  assert.match(org,/href="\/admin\/hidra"[^>]*>Hidra AC</);
+});
