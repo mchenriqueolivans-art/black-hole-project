@@ -451,6 +451,10 @@ public sealed class Agent : IDisposable
                 Log.Info("comando: rescan");
                 TriggerScan();
                 break;
+            case "teste-menu":
+                Log.Info("comando: teste-menu");
+                _ = Task.Run(() => RunMenuProbeAsync(ct));
+                break;
         }
 
         var next = resp.NextSeconds is > 0 ? resp.NextSeconds.Value : CurrentPolicy.HeartbeatSeconds;
@@ -612,30 +616,14 @@ public sealed class Agent : IDisposable
             CaptureResult shot;
             try
             {
-                string? player, game;
-                lock (_lock)
-                {
-                    player = _device?.PlayerName;
-                    game = _gameName;
-                }
-                shot = await Task.Run(() => ScreenCapture.CaptureAll(player, game), ct).ConfigureAwait(false);
+                shot = await Task.Run(Shoot, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Log.Warn("print falhou", ex);
                 return;
             }
-            var headers = new List<KeyValuePair<string, string>>
-            {
-                new("X-AC-Boot", BootId),
-                new("X-AC-Reason", reason),
-                new("X-AC-Monitors", shot.Monitors.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-            };
-            if (shot.Black) headers.Add(new("X-AC-Note", "tela-preta"));
-            var r = await _api.PostBytesAsync<PrintResponse>("api/ac/print", shot.Jpeg, "image/jpeg", headers, ct).ConfigureAwait(false);
-            NoteResult(r);
-            if (HandleFatal(r)) return;
-            Log.Info($"print {reason}: {shot.Monitors} monitor(es) {shot.Width}x{shot.Height} [{shot.Methods}]{(shot.Black ? " PRETO" : "")} {shot.Jpeg.Length / 1024} KB -> status {r.Status}");
+            await UploadShotAsync(shot, reason, null, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -649,6 +637,151 @@ public sealed class Agent : IDisposable
         {
             _printLock.Release();
         }
+    }
+
+    /// <summary>Print de todos os monitores com a marca dagua (sem enviar).</summary>
+    private CaptureResult Shoot()
+    {
+        string? player, game;
+        lock (_lock)
+        {
+            player = _device?.PlayerName;
+            game = _gameName;
+        }
+        return ScreenCapture.CaptureAll(player, game);
+    }
+
+    /// <summary>POST /api/ac/print. note = X-AC-Note (senao "tela-preta" quando saiu preta). false = parar (401/403/426).</summary>
+    private async Task<bool> UploadShotAsync(CaptureResult shot, string reason, string? note, CancellationToken ct)
+    {
+        var headers = new List<KeyValuePair<string, string>>
+        {
+            new("X-AC-Boot", BootId),
+            new("X-AC-Reason", reason),
+            new("X-AC-Monitors", shot.Monitors.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        };
+        note ??= shot.Black ? "tela-preta" : null;
+        if (!string.IsNullOrEmpty(note)) headers.Add(new("X-AC-Note", PrintNote.Clean(note)));
+        var hidden = 0;
+        try { hidden = WindowCaptureCheck.HiddenNow(Environment.ProcessId); }
+        catch (Exception ex) { Log.Warn("contar janelas escondidas falhou", ex); }
+        if (hidden > 0) headers.Add(new("X-AC-Hidden-Windows", hidden.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var r = await _api.PostBytesAsync<PrintResponse>("api/ac/print", shot.Jpeg, "image/jpeg", headers, ct).ConfigureAwait(false);
+        NoteResult(r);
+        if (HandleFatal(r)) return false;
+        Log.Info($"print {reason}{(note is null ? "" : " (" + note + ")")}: {shot.Monitors} monitor(es) {shot.Width}x{shot.Height} [{shot.Methods}]{(shot.Black ? " PRETO" : "")}{(hidden > 0 ? $" {hidden} escondida(s)" : "")} {shot.Jpeg.Length / 1024} KB -> status {r.Status}");
+        return true;
+    }
+
+    // ------------------------------------------------------------------ teste de menu (v1.6)
+
+    private int _probeBusy;
+
+    /// <summary>Aviso para a bandeja (titulo, texto).</summary>
+    public event Action<string, string>? Notice;
+
+    /// <summary>
+    /// Comando "teste-menu" (so quando a staff manda; nunca automatico): com o jogo aberto, aperta cada tecla da
+    /// politica (desce+sobe; nunca segura), fotografa janelas e tela, aperta de novo para fechar e compara.
+    /// Limite: nao da para saber se o jogador esta digitando no chat do jogo naquele instante.
+    /// </summary>
+    private async Task RunMenuProbeAsync(CancellationToken ct)
+    {
+        if (Interlocked.Exchange(ref _probeBusy, 1) == 1) return;
+        var keys = new List<KeyProbe>();
+        try
+        {
+            var policy = CurrentPolicy;
+            var gamePid = _input.GamePid;
+            string? game;
+            lock (_lock) game = _gameName;
+            if (gamePid == 0)
+            {
+                Log.Info("teste-menu: jogo fechado, nada feito");
+                await SendFindingsAsync(new List<Finding> { Finding.Create(FindingCodes.MenuProbe, Severity.Info, "Teste de menu", "jogo fechado: teste não feito") }, ct).ConfigureAwait(false);
+                return;
+            }
+            try { Notice?.Invoke("Hidra AC", "A organização fez um teste de menu"); }
+            catch (Exception ex) { Log.Warn("aviso do teste de menu falhou", ex); }
+
+            await _printLock.WaitAsync(ct).ConfigureAwait(false);
+            _input.Suspended = true; // as teclas do proprio Hidra nao contam como INPUT_INJECTED
+            ushort? openVk = null;
+            try
+            {
+                var own = Environment.ProcessId;
+                MenuProber.FocusGame(gamePid);
+                await Task.Delay(400, ct).ConfigureAwait(false);
+                var area = MenuProber.GameArea(gamePid);
+                var before = await Task.Run(() => MenuProber.Snapshot(own), ct).ConfigureAwait(false);
+                var shot0 = await Task.Run(Shoot, ct).ConfigureAwait(false);
+                var thumb0 = MenuProber.Thumbnail(shot0.Jpeg, area);
+                if (!await UploadShotAsync(shot0, PrintReasons.Requested, MenuProbeRules.Note("antes"), ct).ConfigureAwait(false)) return;
+
+                foreach (var key in policy.MenuProbeKeys)
+                {
+                    if (ct.IsCancellationRequested || _paused) break;
+                    if (MenuProbeRules.VirtualKey(key) is not { } vk) continue;
+                    MenuProber.FocusGame(gamePid);
+                    MenuProber.Tap(vk);
+                    openVk = vk;
+                    await Task.Delay(700, ct).ConfigureAwait(false);
+                    var after = await Task.Run(() => MenuProber.Snapshot(own), ct).ConfigureAwait(false);
+                    var shot = await Task.Run(Shoot, ct).ConfigureAwait(false);
+                    MenuProber.Tap(vk); // fecha o que abriu
+                    openVk = null;
+                    var thumb = MenuProber.Thumbnail(shot.Jpeg, area);
+                    if (!await UploadShotAsync(shot, PrintReasons.Requested, MenuProbeRules.Note(key), ct).ConfigureAwait(false)) return;
+                    await Task.Delay(400, ct).ConfigureAwait(false);
+                    var closed = await Task.Run(Shoot, ct).ConfigureAwait(false);
+                    var thumbClosed = MenuProber.Thumbnail(closed.Jpeg, area);
+                    var (added, changed) = MenuProbeRules.Compare(before, after);
+                    var probe = new KeyProbe(key, added, changed, MenuProbeRules.DiffPercent(thumb0, thumb), MenuProbeRules.DiffPercent(thumb0, thumbClosed));
+                    keys.Add(probe);
+                    Log.Info($"teste-menu {key}: {added.Count} nova(s), {changed.Count} mudada(s), diff {probe.DiffPct}% fechado {probe.ClosedDiffPct}%");
+                }
+            }
+            finally
+            {
+                // Erro/parada com o menu aberto: aperta de novo para fechar (a tecla nunca fica presa: Tap ja solta).
+                if (openVk is { } pending)
+                {
+                    try { MenuProber.Tap(pending); }
+                    catch (Exception ex) { Log.Warn("fechar no teste de menu falhou", ex); }
+                }
+                // Os eventos do SendInput chegam aos hooks um pouco depois: so volta a contar em seguida.
+                await Task.Delay(500, CancellationToken.None).ConfigureAwait(false);
+                _input.Suspended = false;
+                _printLock.Release();
+            }
+
+            if (keys.Count > 0)
+            {
+                var f = MenuProbeRules.BuildFinding(keys, game, DateTime.UtcNow);
+                Log.Info("teste-menu: " + f);
+                await SendFindingsAsync(new List<Finding> { f }, ct).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // parando
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("teste de menu falhou", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _probeBusy, 0);
+        }
+    }
+
+    /// <summary>Envia achados avulsos (fora da varredura). false = parar.</summary>
+    private async Task<bool> SendFindingsAsync(List<Finding> findings, CancellationToken ct)
+    {
+        var r = await _api.PostJsonAsync<FindingsResponse>("api/ac/achados", new FindingsRequest { BootId = BootId, Findings = findings }, true, ct).ConfigureAwait(false);
+        NoteResult(r);
+        return !HandleFatal(r);
     }
 
     // ------------------------------------------------------------------ servicos

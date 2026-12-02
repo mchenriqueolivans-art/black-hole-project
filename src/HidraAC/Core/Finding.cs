@@ -64,6 +64,7 @@ public static class FindingCodes
     public const string WindowHiddenFromCapture = "WINDOW_HIDDEN_FROM_CAPTURE";
     public const string OverlayWindow = "OVERLAY_WINDOW";
     public const string GameHandleAccess = "GAME_HANDLE_ACCESS";
+    public const string MenuProbe = "MENU_PROBE";
 }
 
 public sealed class Finding

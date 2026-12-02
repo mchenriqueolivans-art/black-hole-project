@@ -166,6 +166,11 @@ public sealed class InputMonitor : IDisposable
     /// <summary>PID do jogo detectado (0 = nenhum). So conta quando a janela em foco e deste processo.</summary>
     public int GamePid { get => _gamePid; set => _gamePid = value; }
 
+    private volatile bool _suspended;
+
+    /// <summary>true durante o "teste-menu": as teclas que o proprio Hidra manda nao contam como INPUT_INJECTED.</summary>
+    public bool Suspended { get => _suspended; set => _suspended = value; }
+
     public InputMonitor()
     {
         _mouseProc = MouseCallback;
@@ -234,7 +239,7 @@ public sealed class InputMonitor : IDisposable
     private void Count(bool mouse)
     {
         var game = _gamePid;
-        if (game == 0) return;
+        if (game == 0 || _suspended) return;
         var fg = Native.GetForegroundWindow();
         if (fg == IntPtr.Zero) return;
         Native.GetWindowThreadProcessId(fg, out var pid);

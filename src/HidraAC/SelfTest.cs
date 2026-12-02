@@ -56,6 +56,37 @@ public static class SelfTest
             reportSummary = new { Error = ex.GetType().Name + ": " + ex.Message };
         }
 
+        // Teste de menu "a seco": nenhuma tecla e apertada; so duas fotos de janelas e de tela para comparar.
+        object menuProbe;
+        try
+        {
+            var own = Environment.ProcessId;
+            var probeWatch = Stopwatch.StartNew();
+            var before = MenuProber.Snapshot(own);
+            var shotA = ScreenCapture.CaptureAll("selftest", null);
+            Thread.Sleep(300);
+            var after = MenuProber.Snapshot(own);
+            var shotB = ScreenCapture.CaptureAll("selftest", null);
+            var thumbA = MenuProber.Thumbnail(shotA.Jpeg);
+            var thumbB = MenuProber.Thumbnail(shotB.Jpeg);
+            var (added, changed) = MenuProbeRules.Compare(before, after);
+            menuProbe = new
+            {
+                Keys = policy.MenuProbeKeys,
+                Windows = after.Count,
+                HiddenFromCapture = WindowCaptureCheck.HiddenNow(own),
+                NewWindows = added.Count,
+                ChangedWindows = changed.Count,
+                ThumbBytes = thumbA.Length,
+                DiffPct = MenuProbeRules.DiffPercent(thumbA, thumbB),
+                Ms = (long)probeWatch.Elapsed.TotalMilliseconds,
+            };
+        }
+        catch (Exception ex)
+        {
+            menuProbe = new { Error = ex.GetType().Name + ": " + ex.Message };
+        }
+
         var pcWatch = Stopwatch.StartNew();
         var pc = PcInfoCollector.Collect(isAdmin);
         pc.ScanMs = (long)result.Duration.TotalMilliseconds;
@@ -80,6 +111,7 @@ public static class SelfTest
             Services = services.Select(x => new { x.Name, x.Exists, x.Running, x.Start, x.Ok }),
             Stats = stats,
             Print = print,
+            MenuProbe = menuProbe,
             Report = reportSummary,
             Pc = pc,
             PcMs = pcMs,

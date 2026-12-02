@@ -64,6 +64,17 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   "Hidra AC Guarda" a cada 1 min com `--guard` (reabre o Hidra se ele cair com um jogo da política aberto;
   é outra tarefa porque o Agendador não aceita ação diferente por gatilho); `%ProgramData%\HidraAC` só para
   Administradores/SYSTEM; TLS 1.2/1.3 com validação de certificado padrão e resposta até 1 MB.
+- **1.4.0 (v1.6, menu escondido)**: comando `teste-menu` (só quando a staff manda; nunca automático): com o
+  jogo aberto, aviso na bandeja "A organização fez um teste de menu", print "antes" e, para cada tecla de
+  `menu_probe_keys` (padrão Insert, Home, End, Delete, F8, RightShift), aperta a tecla (desce e sobe na mesma
+  chamada; a soltura é garantida mesmo em erro), espera 700 ms, fotografa janelas e tela (print com
+  `X-AC-Note: teste-menu: <tecla>`), aperta de novo para fechar, espera 400 ms e faz uma miniatura de
+  conferência. Achado `MENU_PROBE` (high se surgiu janela nova sem assinatura/escondida da captura, ou se
+  a tela do jogo mudou > 3% e voltou ao fechar; senão info "nada apareceu"). As teclas do próprio Hidra não
+  contam como `INPUT_INJECTED`. Limite: não dá para saber se o jogador está digitando no chat naquele
+  instante. Reforços: janela de classe ImGui/GLFW de processo sem assinatura (ou CEF fora da allowlist) =
+  `OVERLAY_WINDOW` high; `WINDOW_HIDDEN_FROM_CAPTURE` vira high sem assinatura ou em Temp/Downloads; um
+  aviso por processo+classe a cada 30 min; prints levam `X-AC-Hidden-Windows: n` quando há janela escondida.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -96,6 +107,8 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 | `InputCheck` | hook de mouse/teclado **no próprio Hidra**: só conta eventos injetados com o jogo em foco (nenhuma tecla é guardada) | `INPUT_INJECTED` |
 | `SelfCheck` | depurador no Hidra AC e .exe alterado | `DEBUGGER`, `SELF_TAMPER` |
 | `AdminCheck` | aberto sem administrador | `NOT_ADMIN` |
+| `WindowCaptureCheck` | janelas escondidas da captura, classes de menu (ImGui/GLFW/CEF) e overlays por cima do jogo | `WINDOW_HIDDEN_FROM_CAPTURE`, `OVERLAY_WINDOW` |
+| comando `teste-menu` | aperta as teclas de `menu_probe_keys` e compara janelas e tela (só a pedido da staff) | `MENU_PROBE` |
 
 Cada verificação roda isolada: se uma falhar, as outras continuam.
 

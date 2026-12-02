@@ -1,0 +1,154 @@
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using HidraAC.Checks;
+using HidraAC.Core;
+
+namespace HidraAC.Platform;
+
+/// <summary>
+/// Pecas do comando "teste-menu" (so quando a staff manda): aperta uma tecla (desce e sobe na mesma chamada; a
+/// soltura e garantida), fotografa as janelas e faz miniaturas dos prints para comparar.
+/// Limite conhecido: nao da para saber se o jogador esta digitando no chat do jogo naquele instante.
+/// </summary>
+public static class MenuProber
+{
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct INPUT
+    {
+        [FieldOffset(0)] public int Type;      // 1 = teclado
+        [FieldOffset(8)] public ushort Vk;
+        [FieldOffset(10)] public ushort Scan;
+        [FieldOffset(12)] public uint Flags;
+        [FieldOffset(16)] public uint Time;
+        [FieldOffset(24)] public IntPtr Extra;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKeyW(uint code, uint mapType);
+
+    private const uint KeyUp = 0x2, Extended = 0x1;
+
+    /// <summary>Um toque: KEYDOWN + KEYUP. Se algo falhar no meio, manda o KEYUP de novo (nunca fica tecla presa).</summary>
+    public static void Tap(ushort vk)
+    {
+        var scan = (ushort)MapVirtualKeyW(vk, 0);
+        var flags = MenuProbeRules.IsExtended(vk) ? Extended : 0u;
+        var down = new INPUT { Type = 1, Vk = vk, Scan = scan, Flags = flags };
+        var up = new INPUT { Type = 1, Vk = vk, Scan = scan, Flags = flags | KeyUp };
+        var sent = 0u;
+        try
+        {
+            sent = SendInput(2, new[] { down, up }, Marshal.SizeOf<INPUT>());
+        }
+        finally
+        {
+            if (sent < 2) SendInput(1, new[] { up }, Marshal.SizeOf<INPUT>()); // garante a soltura
+        }
+    }
+
+    /// <summary>Todas as janelas de primeiro nivel com processo e assinatura (cache por pid).</summary>
+    public static List<WindowSnap> Snapshot(int ownPid)
+    {
+        var names = new Dictionary<int, string>();
+        var sigs = new Dictionary<int, string>();
+        var list = new List<WindowSnap>();
+        foreach (var w in WindowScanner.All())
+        {
+            if (w.Pid == ownPid) continue;
+            if (!names.TryGetValue(w.Pid, out var exe))
+            {
+                try
+                {
+                    using var p = System.Diagnostics.Process.GetProcessById(w.Pid);
+                    exe = p.ProcessName + ".exe";
+                }
+                catch
+                {
+                    exe = "?";
+                }
+                names[w.Pid] = exe;
+            }
+            if (!sigs.TryGetValue(w.Pid, out var sig))
+            {
+                var path = FileCandidates.ImagePath(w.Pid);
+                sig = path is null ? "nenhuma" : Signer.Inspect(path).Status;
+                sigs[w.Pid] = sig;
+            }
+            list.Add(new WindowSnap((long)w.Handle, w.Pid, exe, w.Title, w.Class, w.Visible, w.ExStyle, w.Affinity, w.Bounds, sig));
+        }
+        return list;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr h);
+
+    /// <summary>Traz a janela do jogo para a frente (as teclas vao para ela). false = nao deu.</summary>
+    public static bool FocusGame(int gamePid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(gamePid);
+            var h = p.MainWindowHandle;
+            return h != IntPtr.Zero && SetForegroundWindow(h);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Area do monitor do jogo no print composto (fracoes), ou null.</summary>
+    public static (double X, double Y, double W, double H)? GameArea(int gamePid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(gamePid);
+            var h = p.MainWindowHandle;
+            if (h == IntPtr.Zero) return null;
+            var gm = Screen.FromHandle(h).Bounds;
+            var rects = Screen.AllScreens.Select(s => new MonitorRect(s.Bounds.X, s.Bounds.Y, s.Bounds.Width, s.Bounds.Height)).ToList();
+            return MenuProbeRules.GameArea(rects, new MonitorRect(gm.X, gm.Y, gm.Width, gm.Height));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Miniatura RGB (3 bytes por pixel) de um JPEG, com largura fixa (160 px) e altura proporcional. 'area' recorta
+    /// antes (fracoes 0..1 da imagem: so o monitor do jogo).
+    /// </summary>
+    public static byte[] Thumbnail(byte[] jpeg, (double X, double Y, double W, double H)? area = null, int width = 160)
+    {
+        using var ms = new MemoryStream(jpeg);
+        using var src = new Bitmap(ms);
+        var (ax, ay, aw, ah) = area ?? (0, 0, 1, 1);
+        var crop = Rectangle.Intersect(new Rectangle(0, 0, src.Width, src.Height), new Rectangle(
+            (int)(ax * src.Width), (int)(ay * src.Height), Math.Max(1, (int)(aw * src.Width)), Math.Max(1, (int)(ah * src.Height))));
+        if (crop.Width <= 0 || crop.Height <= 0) crop = new Rectangle(0, 0, src.Width, src.Height);
+        var height = Math.Max(1, crop.Height * width / Math.Max(1, crop.Width));
+        using var small = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(small))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+            g.DrawImage(src, new Rectangle(0, 0, width, height), crop, GraphicsUnit.Pixel);
+        }
+        var data = small.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+        try
+        {
+            var rgb = new byte[width * height * 3];
+            for (var y = 0; y < height; y++)
+                Marshal.Copy(data.Scan0 + y * data.Stride, rgb, y * width * 3, width * 3);
+            return rgb;
+        }
+        finally
+        {
+            small.UnlockBits(data);
+        }
+    }
+}

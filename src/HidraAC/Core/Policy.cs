@@ -66,6 +66,8 @@ public sealed class Policy
     public List<string> OverlayAllowlist { get; set; } = new();
     /// <summary>v1.4: processos que podem ter handle do jogo (GAME_HANDLE_ACCESS nao acusa).</summary>
     public List<string> HandleAllowlist { get; set; } = new();
+    /// <summary>v1.6: teclas do comando "teste-menu". Ausente/vazia = Insert, Home, End, Delete, F8, RightShift.</summary>
+    public List<string> MenuProbeKeys { get; set; } = new();
     public List<RequiredService> RequiredServices { get; set; } = new();
     /// <summary>v1.1: servicos do sistema vigiados alem dos obrigatorios (fora da tela e do botao Ativar).</summary>
     public List<RequiredService> WatchServices { get; set; } = new();
@@ -93,6 +95,7 @@ public sealed class Policy
         ElevatedWatch = CleanList(ElevatedWatch);
         OverlayAllowlist = CleanList(OverlayAllowlist);
         HandleAllowlist = CleanList(HandleAllowlist);
+        MenuProbeKeys = MenuProbeRules.CleanKeys(MenuProbeKeys);
         if (ScanSecondsInGame is not null)
             ScanSecondsInGame = ScanSecondsInGame <= 0 ? null : Math.Clamp(ScanSecondsInGame.Value, 10, 3600);
 

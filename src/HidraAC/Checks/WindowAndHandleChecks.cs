@@ -59,6 +59,7 @@ public static class WindowScanner
 /// </summary>
 public sealed class WindowCaptureCheck : ICheck
 {
+    private readonly WindowRulesV2.Throttle _throttle = new();
     public string Name => "windows_capture";
 
     public IEnumerable<Finding> Run(ScanContext ctx)
@@ -87,26 +88,64 @@ public sealed class WindowCaptureCheck : ICheck
 
         var windows = WindowScanner.All();
         ctx.Stats["windows"] = windows.Count;
-        foreach (var w in windows.Where(w => w.Visible && w.Pid != ctx.OwnPid))
+        var paths = new Dictionary<int, (string Path, SignatureInfo Sig)>();
+        (string Path, SignatureInfo Sig) Info(int pid)
+        {
+            if (paths.TryGetValue(pid, out var v)) return v;
+            var p = FileCandidates.ImagePath(pid) ?? "";
+            v = (p, p.Length > 0 ? Signer.Inspect(p) : new SignatureInfo("nenhuma", ""));
+            paths[pid] = v;
+            return v;
+        }
+
+        var gamePid = game?.Process.Id ?? -1;
+        foreach (var w in windows.Where(w => w.Visible && w.Pid != ctx.OwnPid && w.Pid != gamePid))
         {
             var proc = names.TryGetValue(w.Pid, out var n) ? n : "?";
             if (WindowRules.IsHiddenFromCapture(w.Affinity))
             {
-                list.Add(Finding.Create(FindingCodes.WindowHiddenFromCapture, Severity.Medium, "Janela escondida do print",
-                        $"\"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid})", ctx.NowUtc)
-                    .With(("processo", proc), ("pid", w.Pid), ("titulo", w.Title), ("classe", w.Class), ("captura", "escondida")));
+                list.Add(_throttle.Gate("hidden", proc, w.Class, ctx.NowUtc, () =>
+                {
+                    var (path, sig) = Info(w.Pid);
+                    return Finding.Create(FindingCodes.WindowHiddenFromCapture, WindowRulesV2.HiddenSeverity(sig.Status, path), "Janela escondida do print",
+                            $"\"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid})", ctx.NowUtc)
+                        .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("assinante", sig.Name),
+                            ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class), ("captura", "escondida"),
+                            ("retangulo", $"{w.Bounds.X},{w.Bounds.Y},{w.Bounds.Width}x{w.Bounds.Height}"), ("afinidade", (long)w.Affinity));
+                }));
             }
-            if (gameMonitor is { } gm && w.Pid != game!.Value.Process.Id
-                && WindowRules.IsOverlay(w.ExStyle, w.Bounds, gm)
-                && !WindowRules.Allowed(proc, ctx.Policy.ModuleAllowlist, ctx.Policy.OverlayAllowlist))
+
+            var allowed = WindowRules.Allowed(proc, ctx.Policy.ModuleAllowlist, ctx.Policy.OverlayAllowlist);
+            // Classe tipica de menu (ImGui/GLFW) de processo sem assinatura, ou CEF fora da lista: OVERLAY_WINDOW high
+            if (!allowed && (WindowRulesV2.IsImGuiClass(w.Class) || WindowRulesV2.IsCefClass(w.Class)))
             {
-                list.Add(Finding.Create(FindingCodes.OverlayWindow, Severity.Low, "Janela por cima do jogo",
-                        $"\"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid}) cobre {WindowRules.Coverage(w.Bounds, gm):P0} do monitor do jogo", ctx.NowUtc)
-                    .With(("processo", proc), ("pid", w.Pid), ("titulo", w.Title), ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity))));
+                var (path, sig) = Info(w.Pid);
+                if (WindowRulesV2.IsCefClass(w.Class) || sig.Status != "valida")
+                    list.Add(_throttle.Gate("overlay-class", proc, w.Class, ctx.NowUtc, () =>
+                        Finding.Create(FindingCodes.OverlayWindow, Severity.High, "Janela de menu (ImGui/GLFW/CEF)",
+                                $"classe {w.Class}: \"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid})", ctx.NowUtc)
+                            .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("titulo", Text.Truncate(w.Title, 80)),
+                                ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)))));
+            }
+
+            if (gameMonitor is { } gm && !allowed && WindowRules.IsOverlay(w.ExStyle, w.Bounds, gm))
+            {
+                list.Add(_throttle.Gate("overlay", proc, w.Class, ctx.NowUtc, () =>
+                {
+                    var (path, sig) = Info(w.Pid);
+                    return Finding.Create(FindingCodes.OverlayWindow, Severity.Low, "Janela por cima do jogo",
+                            $"\"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid}) cobre {WindowRules.Coverage(w.Bounds, gm):P0} do monitor do jogo", ctx.NowUtc)
+                        .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("titulo", Text.Truncate(w.Title, 80)),
+                            ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)));
+                }));
             }
         }
-        return list;
+        return list.Distinct().ToList(); // duas janelas do mesmo processo+classe = um achado
     }
+
+    /// <summary>Quantas janelas visiveis estao escondidas da captura agora (vai no print como X-AC-Hidden-Windows).</summary>
+    public static int HiddenNow(int ownPid)
+        => WindowScanner.All().Count(w => w.Visible && w.Pid != ownPid && WindowRules.IsHiddenFromCapture(w.Affinity));
 }
 
 /// <summary>
