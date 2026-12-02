@@ -7,6 +7,7 @@ using HidraAC.Net;
 // Testes simples sem framework: `dotnet run --project tests/HidraAC.Tests`. Sai com 1 se algo falhar.
 
 if (args.Length == 2 && args[0] == "--ui-preview") return UiPreview.Render(args[1]);
+if (args.Length == 1 && args[0] == "--agent-smoke") return AgentSmoke.Run();
 
 var t = new T();
 
@@ -52,10 +53,10 @@ t.False(SignatureMatcher.InSuspiciousDir(@"C:\Windows\System32\kernel32.dll", ne
 // ---------------------------------------------------------------- aparelhos (cabo)
 t.Group("Devices");
 var devSigs = Policy.BuiltIn().Signatures.Devices;
-t.Eq(devSigs.Count, 3, "politica embutida tem 3 assinaturas de aparelho");
-t.Eq(SignatureMatcher.MatchesAny(new[] { @"USB\VID_2341&PID_8036\5&1A2B3C&0&2", "Arduino Leonardo" }, devSigs).Single().Label, "Arduino", "Arduino por VID");
-t.Eq(SignatureMatcher.MatchesAny(new[] { @"usb\vid_2508&pid_0032\abc", "" }, devSigs).Single().Label, "Cronus Zen", "Cronus sem maiusculas");
-t.Eq(SignatureMatcher.MatchesAny(new[] { @"PCI\VEN_10EE&DEV_7021&SUBSYS_000710EE&REV_00\4&2", "Xilinx" }, devSigs).Single().Label, "Placa FPGA Xilinx (DMA)", "FPGA por VEN");
+t.Eq(devSigs.Count, 6, "politica embutida tem 6 assinaturas de aparelho");
+t.Eq(SignatureMatcher.MatchesAny(new[] { @"USB\VID_2341&PID_8036\5&1A2B3C&0&2", "Arduino Leonardo" }, devSigs).Single().Label, "Arduino (pode emular mouse/teclado)", "Arduino por VID");
+t.Eq(SignatureMatcher.MatchesAny(new[] { @"usb\vid_2508&pid_0032\abc", "" }, devSigs).Single().Label, "ConsoleTuner/Cronus (família Titan/CronusMax)", "Cronus sem maiusculas");
+t.Eq(SignatureMatcher.MatchesAny(new[] { @"PCI\VEN_10EE&DEV_7021&SUBSYS_000710EE&REV_00\4&2", "Xilinx" }, devSigs).Single().Label, "Dispositivo PCI Xilinx/AMD FPGA (possível DMA)", "FPGA por VEN");
 t.Eq(SignatureMatcher.MatchesAny(new[] { @"USB\VID_046D&PID_C52B\6&1", "Logitech Unifying" }, devSigs).Count(), 0, "mouse comum nao bate");
 t.Eq(SignatureMatcher.MatchesAny(new[] { @"USB\VID_1234&PID_0001\1", "KMBox Net" },
     new[] { new Signature { Match = "kmbox", Label = "KMBox" } }).Count(), 1, "bate pelo nome amigavel");
@@ -81,7 +82,7 @@ var r1 = DeviceCheck.Evaluate(baseDevs, pol, tracker, now);
 t.Eq(r1.Count, 0, "primeira varredura so grava a base (e colecoes do mesmo mouse contam 1)");
 var withArduino = baseDevs.Append(new PnpDevice(@"USB\VID_2341&PID_8036\5&1", "Arduino Leonardo", Guid.Empty)).ToList();
 var r2 = DeviceCheck.Evaluate(withArduino, pol, tracker, now);
-t.True(r2.Any(f => f.Code == FindingCodes.DeviceMatch && f.Label == "Arduino" && f.Severity == "medium"), "DEVICE_MATCH Arduino");
+t.True(r2.Any(f => f.Code == FindingCodes.DeviceMatch && f.Label.StartsWith("Arduino") && f.Severity == "medium"), "DEVICE_MATCH Arduino");
 t.True(r2.Any(f => f.Code == FindingCodes.DeviceConnected && f.Severity == "low" && f.Detail.Contains("VID_2341")), "DEVICE_CONNECTED low");
 var r3 = DeviceCheck.Evaluate(baseDevs, pol, tracker, now);
 t.True(r3.Any(f => f.Code == FindingCodes.DeviceRemoved && f.Severity == "info"), "DEVICE_REMOVED info");
@@ -246,11 +247,11 @@ RoundTrip<HeartbeatRequest>("""
   "game":{"id":"superhero","running":true},
   "services":[{"name":"SysMain","running":true,"start":"auto"}],
   "findings_open":0, "app_version":"1.0.0", "build_hash":"ab", "debugger":false,
-  "admin":true }
+  "admin":true, "monitors":2 }
 """, exact: true, "sinal (pedido)");
 RoundTrip<HeartbeatRequest>("""
 { "seq":1, "boot_id":"b", "state":"parado", "game":{"id":null,"running":false}, "services":[],
-  "findings_open":2, "app_version":"1.0.0", "build_hash":"", "debugger":true, "admin":false }
+  "findings_open":2, "app_version":"1.0.0", "build_hash":"", "debugger":true, "admin":false, "monitors":1 }
 """, exact: true, "sinal com game.id null");
 RoundTrip<HeartbeatResponse>("""{"ok":true,"next_seconds":15,"policy_version":"2026.12.01-1","command":null}""", exact: true, "sinal (resposta, command null)");
 var hb = Json.Deserialize<HeartbeatResponse>("""{"ok":true,"next_seconds":15,"policy_version":"x","command":"print"}""")!;
@@ -271,6 +272,8 @@ t.True(ErrorText.For(new ApiResult<PairResponse> { Status = 0 }).StartsWith("Sem
 t.True(new ApiResult<HeartbeatResponse> { Status = 409 }.Stale, "409 = stale");
 t.True(new ApiResult<HeartbeatResponse> { Status = 401 }.Revoked, "401 = revoked");
 t.True(new ApiResult<HeartbeatResponse> { Status = 426 }.Outdated, "426 = outdated");
+
+V11Tests.Run(t);
 
 return t.Finish();
 
