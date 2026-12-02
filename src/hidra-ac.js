@@ -46,6 +46,8 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   "SERVICE_RESTORED","SERVICE_TURNED_OFF_DURING_RUN",
   // Destaque do relatório de telagem (gerado no servidor por src/hidra-telagem.js).
   "REPORT_FLAG",
+  // Segurança (servidor): app modificado, sinal de outro PC, Hidra fechado/derrubado com o jogo aberto.
+  "APP_UNOFFICIAL","DEVICE_MISMATCH","APP_CLOSED_IN_GAME","APP_SILENT_IN_GAME",
   // Assinaturas aprendidas (protocolo v1.3): impressão digital e texto dentro de executável.
   "HASH_MATCH","STRING_MATCH",
   // Protocolo v1.4: comportamento (IMP/MSQ/ELV), janelas escondidas/overlay, acesso ao jogo; e regras da staff.
@@ -303,6 +305,8 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
       monitors=CASE WHEN ?>0 THEN ? ELSE monitors END WHERE id=?`,
     bootId,seq,now,clip(ip,64),state,game,JSON.stringify(services),body?.admin===true?1:0,body?.debugger===true?1:0,
     clip(body?.app_version,20),HEX64.test(build)?1:0,build,monitors,monitors,device.id);
+  // Segurança: versão oficial do app e mesmo PC do pareamento (achados do servidor).
+  try{securityChecks(device,body,now);}catch(error){console.error("[HIDRA] segurança:",error.message);}
   const paused=isPaused();
   const command=!paused&&["print","rescan","report"].includes(device.command)?device.command:null;
   // paused=true: a organização parou todas as análises — o app só manda sinal até voltar a false.
@@ -371,6 +375,83 @@ function wipeCollected(adminId){
   });
   store.audit("hidra.wipe",null,String(adminId),JSON.stringify(counts));
   return counts;
+}
+/** Limpa o histórico de UMA conta (botão na página do jogador). Mantém PCs pareados, banimento e assinaturas. */
+function wipePlayer(adminId,discordId){
+  if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
+  const id=String(discordId),counts={};
+  const rm=(dir,re,rows)=>{for(const r of rows)if(re.test(r.file))try{fs.unlinkSync(path.join(dir,r.file));}catch{/* já apagado */}};
+  store.tx(()=>{
+    const prints=store.all("SELECT file FROM hidra_prints WHERE discord_id=?",id);
+    rm(printsDir(),/^[\w.-]+\.jpg$/,prints);counts.prints=prints.length;
+    const reports=store.all("SELECT file FROM hidra_reports WHERE discord_id=?",id);
+    rm(require("./hidra-telagem").dir(),/^[\w.-]+\.json\.gz$/,reports);counts.reports=reports.length;
+    counts.findings=store.run("DELETE FROM hidra_findings WHERE discord_id=?",id).changes;
+    store.run("DELETE FROM hidra_prints WHERE discord_id=?",id);
+    store.run("DELETE FROM hidra_reports WHERE discord_id=?",id);
+    counts.files=store.run("DELETE FROM hidra_file_sightings WHERE discord_id=?",id).changes;
+    store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
+    try{store.run("DELETE FROM hidra_rule_hits WHERE device_id IN (SELECT id FROM hidra_devices WHERE discord_id=?)",id);}catch{/* sem regras */}
+  });
+  store.audit("hidra.wipe.player",null,String(adminId),id+" "+JSON.stringify(counts));
+  return counts;
+}
+
+// ---- segurança: app oficial, PC trocado e Hidra derrubado no meio da partida (dono, 2026-12-02) ----
+/*
+ * Versões oficiais = impressão digital (SHA-256) dos .exe publicados. O app manda build_hash (hash do próprio
+ * .exe) no pareamento e no sinal; hash fora da lista = app modificado (alguém mexeu no Hidra para esconder
+ * cheat) → alerta grave. A lista vem do índice do instalador publicado (data/hidra/HidraAC.json) e das
+ * versões anteriores guardadas em hidra_settings('official_builds'), que crescem sozinhas a cada publicação.
+ */
+let buildsCache=null;
+function officialBuilds(){
+  if(buildsCache&&Date.now()-buildsCache.at<60000)return buildsCache.set;
+  const set=new Set();
+  try{const row=store.row("SELECT value FROM hidra_settings WHERE key='official_builds'");for(const h of JSON.parse(row?.value||"[]"))if(HEX64.test(h))set.add(h);}catch{/* vazio */}
+  try{const m=JSON.parse(fs.readFileSync(path.join(path.dirname(printsDir()),"HidraAC.json"),"utf8"));
+    if(HEX64.test(String(m.sha256||""))&&!set.has(m.sha256)){set.add(m.sha256);rememberBuilds([...set]);}}catch{/* sem instalador publicado */}
+  buildsCache={at:Date.now(),set};
+  return set;
+}
+function rememberBuilds(list,now=Date.now()){
+  buildsCache=null;
+  store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES('official_builds',?,'sistema',?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`,JSON.stringify(list.slice(-50)),now);
+}
+/** Confere o sinal: app oficial e mesmo PC do pareamento. Gera achados do servidor (não dá para o app esconder). */
+function securityChecks(device,body,now){
+  const out=[];
+  const build=String(body?.build_hash||"").toLowerCase();
+  const official=officialBuilds();
+  // Só cobra quando há versão publicada (em teste local sem instalador não acusa) e o app mandou o hash.
+  if(official.size&&HEX64.test(build)&&!official.has(build))
+    out.push({code:"APP_UNOFFICIAL",severity:"high",label:"Hidra AC que não é o oficial",detail:"impressão digital "+build.slice(0,16)+"… (versão "+clip(body?.app_version,20)+")"});
+  const hw=hwidOf(body?.hwid);
+  if(hw.machine||hw.board||hw.disk){
+    const parts=[["machine",device.hw_machine],["board",device.hw_board],["disk",device.hw_disk]].filter(([k,v])=>v&&hw[k]);
+    const diff=parts.filter(([k,v])=>hw[k]!==v).length;
+    if(parts.length>=2&&diff>=2)out.push({code:"DEVICE_MISMATCH",severity:"high",label:"Sinal vindo de outro PC",detail:`${diff} de ${parts.length} peças diferentes do PC pareado (${device.device_name||"PC"})`});
+  }
+  if(out.length)addFindings(device,{findings:out},{now});
+}
+/*
+ * Vigia de 1 em 1 minuto (src/http.js): o Hidra fechado ou parado de responder COM O JOGO ABERTO é o
+ * que alguém faz para jogar com cheat sem ser visto. Um alerta por ocorrência (dedupe de 30 min).
+ */
+function watchdog(now=Date.now()){
+  const rows=store.all(`SELECT * FROM hidra_devices WHERE revoked_at IS NULL AND game_id IS NOT NULL AND last_seen BETWEEN ? AND ?`,now-15*60000,now-ONLINE_MS);
+  let n=0;
+  for(const d of rows){
+    const game=POLICY.games.find(g=>g.id===d.game_id)?.name||d.game_id;
+    const f=d.stopped_at?{code:"APP_CLOSED_IN_GAME",severity:"medium",label:"Fechou o Hidra AC com o jogo aberto",detail:game}
+      :{code:"APP_SILENT_IN_GAME",severity:"high",label:"Hidra AC parou de responder com o jogo aberto",detail:game+" · último sinal "+new Date(d.last_seen).toISOString()};
+    addFindings(d,{findings:[f]},{now});
+    // Não repete: limpa o jogo do aparelho (volta quando o app mandar sinal de novo).
+    store.run("UPDATE hidra_devices SET game_id=NULL WHERE id=?",d.id);
+    n++;
+  }
+  return n;
 }
 
 // ---- jogadores ----------------------------------------------------------------------------------
@@ -636,4 +717,4 @@ function purgeOld(now=Date.now()){
 
 module.exports={HidraError,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,printsDir,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES};
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES};

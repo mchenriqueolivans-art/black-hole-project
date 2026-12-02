@@ -215,6 +215,8 @@ function createHttp() {
       // Hidra AC: prints com mais de 7 dias e códigos vencidos.
       try{const n=require("./hidra-ac").purgeOld();if(n)console.info("[HIDRA] prints antigos apagados:",n);}catch(error){console.error("[HIDRA]",error.message);}
       try{const n=require("./hidra-telagem").purgeOld();if(n)console.info("[HIDRA] relatórios antigos apagados:",n);}catch(error){console.error("[HIDRA]",error.message);}}
+    // Hidra AC: Hidra fechado ou parado de responder com o jogo aberto vira alerta (a cada minuto).
+    try{require("./hidra-ac").watchdog();}catch(error){console.error("[HIDRA] vigia:",error.message);}
     loginLimiter.sweep();
     writeLimiter.sweep();
   },60000);

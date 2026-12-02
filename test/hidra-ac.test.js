@@ -215,3 +215,41 @@ test("vários monitores: o sinal guarda quantos são, o print aceita até 3 MB e
   hidra.heartbeat(hidra.authDevice("Bearer "+p.token),{seq:2,boot_id:"boot-mon-0001",app_version:"1.0.0"},{now:T0+3000});
   assert.equal(hidra.liveBoard({now:T0+3500}).devices.find(x=>x.id===p.device.id).monitors,3);
 });
+
+test("segurança: app que não é o oficial, sinal de outro PC e Hidra derrubado com o jogo aberto",()=>{
+  const p=paired(user(),"seg");
+  hidra.rememberBuilds([hex("oficial-1.1.0")]);
+  const beat=(seq,extra)=>hidra.heartbeat(hidra.authDevice("Bearer "+p.token),{seq,boot_id:"boot-seg-00001",app_version:"1.1.0",...extra},{now:T0+seq*1000});
+  beat(1,{build_hash:hex("oficial-1.1.0"),hwid:hw("seg")});
+  assert.equal(hidra.findings({status:"all",discordId:p.id}).length,0,"oficial e mesmo PC: nada");
+  beat(2,{build_hash:hex("modificado"),hwid:hw("seg")});
+  assert.ok(hidra.findings({status:"all",discordId:p.id}).some(f=>f.code==="APP_UNOFFICIAL"&&f.severity==="high"));
+  beat(3,{build_hash:hex("oficial-1.1.0"),hwid:{machine:hex("outro"),board:hex("outra-placa"),disk:hw("seg").disk}});
+  assert.ok(hidra.findings({status:"all",discordId:p.id}).some(f=>f.code==="DEVICE_MISMATCH"),"2 de 3 peças diferentes");
+  // Jogo aberto e o app some: vigia acusa uma vez.
+  beat(4,{build_hash:hex("oficial-1.1.0"),game:{id:"valorant",running:true}});
+  const silent=()=>hidra.findings({status:"all",discordId:p.id}).filter(f=>f.code==="APP_SILENT_IN_GAME");
+  hidra.watchdog(T0+4000+20000);
+  assert.equal(silent().length,0,"ainda dentro dos 45 s");
+  hidra.watchdog(T0+4000+60000);
+  hidra.watchdog(T0+4000+90000);
+  assert.equal(silent().length,1,"acusa uma vez, sem repetir");
+  assert.match(silent()[0].detail,/VALORANT/);
+  // Fechou pelo menu com o jogo aberto: médio.
+  const q=paired(user(),"seg2");
+  hidra.heartbeat(q.device,{seq:1,boot_id:"boot-seg-00002",app_version:"1.1.0",game:{id:"fortnite",running:true}},{now:T0});
+  hidra.stop(hidra.authDevice("Bearer "+q.token),{now:T0+1000});
+  hidra.watchdog(T0+60000);
+  assert.ok(hidra.findings({status:"all",discordId:q.id}).some(f=>f.code==="APP_CLOSED_IN_GAME"&&f.severity==="medium"));
+});
+
+test("limpar histórico de um jogador só apaga o dele",()=>{
+  const a=paired(user(),"wa"),b=paired(user(),"wb");
+  for(const p of [a,b])hidra.addFindings(p.device,{findings:[{code:"PROCESS_MATCH",severity:"high",label:"X",detail:"x.exe"}]},{now:T0});
+  const counts=hidra.wipePlayer("admin",a.id);
+  assert.equal(counts.findings,1);
+  assert.equal(hidra.findings({status:"all",discordId:a.id}).length,0);
+  assert.equal(hidra.findings({status:"all",discordId:b.id}).length,1,"o outro jogador continua");
+  assert.ok(hidra.authDevice("Bearer "+a.token),"PC continua conectado");
+  assert.throws(()=>hidra.wipePlayer("admin","abc"),/Conta inválida/);
+});

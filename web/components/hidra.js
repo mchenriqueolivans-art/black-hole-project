@@ -43,6 +43,8 @@ const CODE_LABEL={
   INJECTOR_IMPORTS:"Injetor",MASQUERADE:"Disfarce de programa conhecido",ELEVATED_PROCESS:"Rodando como administrador",
   WINDOW_HIDDEN_FROM_CAPTURE:"Janela escondida da captura de tela",OVERLAY_WINDOW:"Overlay por cima do jogo",
   GAME_HANDLE_ACCESS:"Programa com acesso à memória do jogo",RULE_MATCH:"Regra",
+  APP_UNOFFICIAL:"Hidra AC modificado (não é a versão oficial)",DEVICE_MISMATCH:"Sinal vindo de outro PC",
+  APP_CLOSED_IN_GAME:"Fechou o Hidra AC com o jogo aberto",APP_SILENT_IN_GAME:"Hidra AC parou de responder com o jogo aberto",
   REPORT_FLAG:"Telagem",HASH_MATCH:"Arquivo de cheat já conhecido",STRING_MATCH:"Texto de cheat dentro de um executável"
 };
 // Etiquetas curtas (como nas ferramentas de telagem): IMP injetor, MSQ disfarce, ELV elevado...
@@ -273,7 +275,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
   const live=d.devices.find(x=>!x.revoked_at&&x.online)||null;
   const pc=d.devices.find(x=>!x.revoked_at)||null;
   // Tudo é automático (dono, 2026-12-02): sem "Print agora"/"Conferir PC"/"Pedir telagem"; só Banir.
-  const actions=(d.ban?"":`<a class="bh-btn" data-variant="danger" data-size="sm" href="${base}?aba=pc#banimento">Banir</a>`);
+  const actions=require("./hidra-jogadores").wipePlayerButton(session,d.discord_id,back)+(d.ban?"":`<a class="bh-btn" data-variant="danger" data-size="sm" href="${base}?aba=pc#banimento">Banir</a>`);
   const lead=`Discord ${d.discord_id}${pc?" · "+(pc.device_name||"PC"):""}${live&&live.game_id?" · "+gameName(live.game_id):""} · ${d.ban?"banido":live?"online agora":pc?"último sinal "+ago(pc.last_seen,now):"nunca conectou"}`;
   let content="";
   if(current==="tempo"){

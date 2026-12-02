@@ -99,4 +99,13 @@ function pcInfoPanel(devices){
   return panel("Informações do PC",cards||'<p class="bh-adm-empty">Nenhum PC conectado.</p>');
 }
 
-module.exports={pausedBanner,controls,playersTab,pcInfoPanel};
+/** "Limpar histórico" de UM jogador (com LIMPAR digitado). Mantém PC pareado, banimento e assinaturas. */
+function wipePlayerButton(session,discordId,back){
+  return `<details class="bh-hd-wipe"><summary class="bh-btn" data-variant="ghost" data-size="sm">Limpar histórico</summary>
+    <form method="post" action="/admin/hidra/limpar-jogador" class="bh-hd-wipe-form">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="discord_id" value="${h(discordId)}">
+      <p>Apaga o histórico <b>só deste jogador</b>: alertas, prints, telagens e arquivos vistos. Não tem volta. O PC continua conectado e o banimento (se houver) continua.</p>
+      <label>Digite <b>LIMPAR</b> para confirmar<input class="bh-input" name="confirmar" required autocomplete="off" pattern="[Ll][Ii][Mm][Pp][Aa][Rr]"></label>
+      ${c.button({label:"Apagar o histórico deste jogador",variant:"danger",type:"submit",size:"sm"})}</form></details>`;
+}
+
+module.exports={pausedBanner,controls,playersTab,pcInfoPanel,wipePlayerButton};
