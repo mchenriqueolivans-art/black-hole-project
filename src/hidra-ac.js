@@ -45,7 +45,9 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // Religamento automático dos serviços obrigatórios.
   "SERVICE_RESTORED","SERVICE_TURNED_OFF_DURING_RUN",
   // Destaque do relatório de telagem (gerado no servidor por src/hidra-telagem.js).
-  "REPORT_FLAG"]);
+  "REPORT_FLAG",
+  // Assinaturas aprendidas (protocolo v1.3): impressão digital e texto dentro de executável.
+  "HASH_MATCH","STRING_MATCH"]);
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
 /** Erro com status HTTP e código estável para o app (o texto vai para a tela do jogador). */
@@ -160,7 +162,8 @@ const POLICY=Object.freeze({
     ]
   }
 });
-const policy=()=>POLICY;
+// Política entregue aos apps = a fixa acima + as assinaturas cadastradas no painel (src/hidra-assinaturas.js).
+const policy=()=>require("./hidra-assinaturas").policy();
 
 // ---------------------------------------------------------------------------------------------
 const sha256=value=>crypto.createHash("sha256").update(String(value)).digest("hex");
@@ -249,7 +252,7 @@ function pair(body,{ip="",now=Date.now()}={}){
       VALUES(?,?,?,?,?,?,?,?,?,?)`,row.discord_id,sha256("token:"+token),clip(body?.device_name,60)||"PC",hw.machine,hw.board,hw.disk,
       appVersion,HEX64.test(String(body?.build_hash||"").toLowerCase())?String(body.build_hash).toLowerCase():"",now,clip(ip,64));
     store.audit("hidra.paired",Number(info.lastInsertRowid),row.discord_id,clip(body?.device_name,60));
-    return {token,player:{discord_id:row.discord_id,name:accountName(row.discord_id)},policy:POLICY};
+    return {token,player:{discord_id:row.discord_id,name:accountName(row.discord_id)},policy:policy()};
   });
 }
 
@@ -296,7 +299,7 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
     bootId,seq,now,clip(ip,64),state,game,JSON.stringify(services),body?.admin===true?1:0,body?.debugger===true?1:0,
     clip(body?.app_version,20),HEX64.test(build)?1:0,build,monitors,monitors,device.id);
   const command=["print","rescan","report"].includes(device.command)?device.command:null;
-  return {next_seconds:POLICY.heartbeat_seconds,policy_version:POLICY.version,command};
+  return {next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command};
 }
 
 /** POST /api/ac/sair: o jogador fechou o app normalmente. */

@@ -1,0 +1,138 @@
+"use strict";
+/*
+ * Hidra AC — assinaturas aprendidas (dono, 2026-12-02): "toda vez que achar um cheat e ver em outro PC
+ * novamente, já sabe que é cheat". Protocolo: hidra-ac/docs/PROTOCOLO.md, seção v1.3.
+ *
+ *  - Os apps mandam a impressão digital (SHA-256) dos executáveis que encontram (POST /api/ac/arquivos);
+ *    aqui fica onde cada arquivo já foi visto (hidra_files + hidra_file_sightings).
+ *  - A staff marca um arquivo como cheat (ou cadastra processo, janela, driver, DLL, aparelho, string)
+ *    → hidra_signatures. A política servida aos apps junta as fixas (src/hidra-ac.js) com estas, e a
+ *    versão muda junto: todos os apps baixam de novo no próximo sinal.
+ *  - O servidor confere sozinho cada impressão digital que chega: arquivo já marcado = alerta grave,
+ *    mesmo que o app do jogador tenha sido adulterado para não acusar.
+ *  - Sugestões: arquivos sem assinatura digital, raros, vistos em PCs de contas banidas.
+ */
+const crypto=require("node:crypto");
+const store=require("./store");
+const hidra=require("./hidra-ac");
+
+const KINDS={process:"processes",window:"windows",driver:"drivers",module:"modules",device:"devices",string:"strings",hash:"hashes"};
+const KIND_LABEL={process:"Programa (processo)",window:"Título de janela",driver:"Driver",module:"DLL no jogo",device:"Aparelho (USB/PCI)",string:"Texto dentro do executável (string)",hash:"Impressão digital do arquivo (SHA-256)"};
+const SEVERITIES=["low","medium","high"];
+const HEX64=/^[a-f0-9]{64}$/;
+const SOURCES=new Set(["process","driver","module","downloads","desktop","temp"]);
+const clip=(v,n)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,n);
+
+// ---- política dinâmica ------------------------------------------------------------------------
+let cache=null;
+function invalidate(){cache=null;}
+/** Política entregue aos apps: a fixa + as assinaturas do painel. Versão muda quando o painel muda. */
+function policy(){
+  if(cache&&Date.now()-cache.at<10000)return cache.value;
+  const rows=store.all("SELECT id,kind,value,label,severity FROM hidra_signatures WHERE removed_at IS NULL ORDER BY id");
+  const base=hidra.POLICY;
+  const signatures={...base.signatures,hashes:[],strings:[]};
+  for(const k of ["processes","windows","drivers","modules","devices"])signatures[k]=[...base.signatures[k]];
+  for(const r of rows){
+    const list=KINDS[r.kind];
+    if(r.kind==="hash")signatures.hashes.push({sha256:r.value,label:r.label,severity:r.severity});
+    else signatures[list].push({match:r.value,label:r.label,severity:r.severity});
+  }
+  const rev=crypto.createHash("sha256").update(JSON.stringify(rows)).digest("hex").slice(0,8);
+  const value={...base,version:base.version+"+"+rev,signatures};
+  cache={at:Date.now(),value};
+  return value;
+}
+
+// ---- cadastro pela staff ----------------------------------------------------------------------
+function validValue(kind,value){
+  const v=clip(value,120);
+  if(kind==="hash")return HEX64.test(v.toLowerCase())?v.toLowerCase():null;
+  if(kind==="string")return v.length>=4&&v.length<=80?v:null;
+  return v.length>=2&&v.length<=80?v.toLowerCase():null;
+}
+function addSignature(adminId,{kind,value,label,severity},{now=Date.now(),source="manual"}={}){
+  if(!KINDS[kind])throw new hidra.HidraError(400,"invalid_kind","Tipo de assinatura inválido.");
+  const v=validValue(kind,value);
+  if(!v)throw new hidra.HidraError(400,"invalid_value",kind==="hash"?"A impressão digital precisa ter 64 letras/números (SHA-256).":kind==="string"?"O texto precisa ter de 4 a 80 caracteres.":"O valor precisa ter de 2 a 80 caracteres.");
+  const name=clip(label,80)||(kind==="hash"?"Arquivo marcado como cheat":v);
+  const sev=SEVERITIES.includes(severity)?severity:"high";
+  const existing=store.row("SELECT id FROM hidra_signatures WHERE kind=? AND value=? AND removed_at IS NULL",kind,v);
+  if(existing)return existing.id;
+  const id=Number(store.run("INSERT INTO hidra_signatures(kind,value,label,severity,source,created_by,created_at) VALUES(?,?,?,?,?,?,?)",
+    kind,v,name,sev,source,String(adminId),now).lastInsertRowid);
+  store.audit("hidra.signature.add",id,String(adminId),kind+": "+v.slice(0,80));
+  invalidate();
+  // Arquivo já visto em outros PCs vira alerta neles agora mesmo (não espera o arquivo aparecer de novo).
+  if(kind==="hash")flagExistingSightings(v,name,sev,now);
+  return id;
+}
+function removeSignature(adminId,id,{now=Date.now()}={}){
+  const r=store.run("UPDATE hidra_signatures SET removed_at=?,removed_by=? WHERE id=? AND removed_at IS NULL",now,String(adminId),Number(id));
+  if(!r.changes)throw new hidra.HidraError(404,"not_found","Assinatura não encontrada.");
+  store.audit("hidra.signature.remove",Number(id),String(adminId),"");
+  invalidate();
+}
+function signatures(){
+  return store.all(`SELECT s.*,(SELECT COUNT(DISTINCT discord_id) FROM hidra_file_sightings f WHERE s.kind='hash' AND f.sha256=s.value) accounts
+    FROM hidra_signatures s WHERE s.removed_at IS NULL ORDER BY s.id DESC LIMIT 500`);
+}
+
+// ---- impressões digitais vindas dos apps ------------------------------------------------------
+function flagExistingSightings(sha,label,severity,now){
+  for(const s of store.all("SELECT * FROM hidra_file_sightings WHERE sha256=?",sha)){
+    const device=store.row("SELECT * FROM hidra_devices WHERE id=?",s.device_id);
+    if(device)hidra.addFindings(device,{findings:[{code:"HASH_MATCH",severity,label,detail:s.path||s.name}]},{now});
+  }
+}
+/** POST /api/ac/arquivos. */
+function addFiles(device,body,{now=Date.now()}={}){
+  const list=Array.isArray(body?.files)?body.files:null;
+  if(!list||list.length>500)throw new hidra.HidraError(400,"invalid_request","Envie de 1 a 500 arquivos.");
+  const known=new Map(store.all("SELECT value,label,severity FROM hidra_signatures WHERE kind='hash' AND removed_at IS NULL").map(r=>[r.value,r]));
+  const hits=[];let accepted=0;
+  store.tx(()=>{
+    for(const f of list){
+      const sha=String(f?.sha256||"").toLowerCase();
+      if(!HEX64.test(sha))continue;
+      const name=clip(f.name,160),path=clip(f.path,400),signer=clip(f.signer,120);
+      const size=Number.isSafeInteger(Number(f.size))&&Number(f.size)>=0?Number(f.size):0;
+      const source=SOURCES.has(f.source)?f.source:"process";
+      store.run(`INSERT INTO hidra_files(sha256,first_name,size,signer,first_seen,last_seen) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(sha256) DO UPDATE SET last_seen=excluded.last_seen,signer=CASE WHEN hidra_files.signer='' THEN excluded.signer ELSE hidra_files.signer END`,
+        sha,name,size,signer,now,now);
+      store.run(`INSERT INTO hidra_file_sightings(sha256,device_id,discord_id,name,path,source,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?)
+        ON CONFLICT(sha256,device_id) DO UPDATE SET last_seen=excluded.last_seen,name=excluded.name,path=excluded.path,source=excluded.source`,
+        sha,device.id,device.discord_id,name,path,source,now,now);
+      accepted++;
+      const sig=known.get(sha);
+      if(sig)hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:path||name});
+    }
+  });
+  if(hits.length)hidra.addFindings(device,{findings:hits.slice(0,50)},{now});
+  return {accepted,known:hits.length};
+}
+/** Arquivos executáveis vistos nos PCs de uma conta (página do jogador). Sem assinatura digital primeiro. */
+function filesFor(discordId,limit=150){
+  return store.all(`SELECT s.sha256,s.name,s.path,s.source,s.first_seen,s.last_seen,f.signer,f.size,
+      (SELECT COUNT(DISTINCT discord_id) FROM hidra_file_sightings x WHERE x.sha256=s.sha256) accounts,
+      (SELECT id FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) signature_id
+    FROM hidra_file_sightings s JOIN hidra_files f ON f.sha256=s.sha256
+    WHERE s.discord_id=? ORDER BY (f.signer='') DESC,s.last_seen DESC LIMIT ?`,String(discordId),limit);
+}
+/** Sugestões: sem assinatura digital, vistos em PCs de contas banidas e em no máximo 3 contas, ainda não marcados. */
+function suggestions(limit=50){
+  return store.all(`SELECT f.sha256,f.first_name name,f.size,f.signer,f.last_seen,
+      COUNT(DISTINCT s.discord_id) accounts,
+      SUM(CASE WHEN EXISTS(SELECT 1 FROM hidra_bans b WHERE b.discord_id=s.discord_id AND b.kind='account' AND b.lifted_at IS NULL) THEN 1 ELSE 0 END) banned,
+      MAX(s.path) path
+    FROM hidra_files f JOIN hidra_file_sightings s ON s.sha256=f.sha256
+    WHERE f.signer='' AND NOT EXISTS(SELECT 1 FROM hidra_signatures g WHERE g.kind='hash' AND g.value=f.sha256 AND g.removed_at IS NULL)
+    GROUP BY f.sha256 HAVING banned>0 AND accounts<=3 ORDER BY banned DESC,f.last_seen DESC LIMIT ?`,limit);
+}
+/** Impressão digital vista neste aparelho com este caminho (para o botão "Marcar como cheat" nos alertas). */
+function shaForPath(deviceId,path){
+  return store.row("SELECT sha256 FROM hidra_file_sightings WHERE device_id=? AND path=? ORDER BY last_seen DESC LIMIT 1",Number(deviceId),String(path||""))?.sha256||null;
+}
+
+module.exports={policy,invalidate,addSignature,removeSignature,signatures,addFiles,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL};

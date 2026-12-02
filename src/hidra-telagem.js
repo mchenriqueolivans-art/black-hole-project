@@ -64,7 +64,7 @@ function sanitize(raw){
 }
 
 /** Marca as linhas suspeitas. Devolve {counts, flags:[{section,index,severity,why,label}]}. */
-function analyze(report,policy=hidra.POLICY){
+function analyze(report,policy=hidra.policy()){
   const sigs=policy.signatures.processes;
   const counts={},flags=[];
   const match=name=>{const n=String(name||"").toLowerCase().replace(/\.(exe|pf)$/,"");return sigs.find(s=>n.includes(s.match));};

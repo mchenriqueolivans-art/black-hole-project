@@ -550,6 +550,47 @@ const MIGRATIONS=Object.freeze([
       );
       CREATE INDEX hidra_reports_user ON hidra_reports(discord_id,created_at);
       CREATE INDEX hidra_reports_age ON hidra_reports(created_at);`)
+  },
+  {
+    version:24,
+    name:"hidra_assinaturas_aprendidas",
+    // 2026-12-02 (dono): assinaturas que se alimentam sozinhas. hidra_signatures = o que a staff marcou
+    // (programa, janela, driver, DLL, aparelho, string ou impressão digital SHA-256); hidra_files e
+    // hidra_file_sightings = onde cada executável já foi visto (impressões digitais vindas dos apps).
+    up:db=>db.exec(`CREATE TABLE hidra_signatures (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL CHECK(kind IN ('process','window','driver','module','device','string','hash')),
+        value TEXT NOT NULL,
+        label TEXT NOT NULL,
+        severity TEXT NOT NULL DEFAULT 'high' CHECK(severity IN ('low','medium','high')),
+        source TEXT NOT NULL DEFAULT 'manual',
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        removed_by TEXT,
+        removed_at INTEGER
+      );
+      CREATE UNIQUE INDEX hidra_signatures_active ON hidra_signatures(kind,value) WHERE removed_at IS NULL;
+      CREATE TABLE hidra_files (
+        sha256 TEXT PRIMARY KEY,
+        first_name TEXT NOT NULL DEFAULT '',
+        size INTEGER NOT NULL DEFAULT 0,
+        signer TEXT NOT NULL DEFAULT '',
+        first_seen INTEGER NOT NULL,
+        last_seen INTEGER NOT NULL
+      );
+      CREATE TABLE hidra_file_sightings (
+        sha256 TEXT NOT NULL,
+        device_id INTEGER NOT NULL REFERENCES hidra_devices(id) ON DELETE CASCADE,
+        discord_id TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        path TEXT NOT NULL DEFAULT '',
+        source TEXT NOT NULL DEFAULT 'process',
+        first_seen INTEGER NOT NULL,
+        last_seen INTEGER NOT NULL,
+        PRIMARY KEY(sha256,device_id)
+      );
+      CREATE INDEX hidra_file_sightings_user ON hidra_file_sightings(discord_id,last_seen);
+      CREATE INDEX hidra_file_sightings_path ON hidra_file_sightings(device_id,path);`)
   }
 ]);
 

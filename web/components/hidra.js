@@ -40,7 +40,7 @@ const CODE_LABEL={
   TIME_CHANGED:"Relógio do PC alterado",DRIVER_SERVICE_INSTALLED:"Driver instalado recentemente",
   SECURITY_POSTURE:"Proteções do Windows (informativo)",INPUT_INJECTED:"Mouse/teclado simulado por programa",
   SERVICE_RESTORED:"Serviço religado pelo Hidra AC",SERVICE_TURNED_OFF_DURING_RUN:"Serviço desligado durante a partida",
-  REPORT_FLAG:"Telagem"
+  REPORT_FLAG:"Telagem",HASH_MATCH:"Arquivo de cheat já conhecido",STRING_MATCH:"Texto de cheat dentro de um executável"
 };
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};
 const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta:"Alerta","sem-sinal":"Sem sinal",fechou:"Fechou o app"};
@@ -164,6 +164,12 @@ function screensTab(session,tournamentId,back){
     {hint:"Último print de cada PC. Chegam sozinhos a cada 2 min com o jogo aberto, na hora de um alerta grave e quando você pede. \"Print agora\" chega em até ~15 s. Clique para ampliar."});
 }
 
+/** Alerta que aponta para um arquivo já visto (com impressão digital): "Marcar arquivo como cheat". */
+function markFileButton(session,f,back){
+  const sha=require("../../src/hidra-assinaturas").shaForPath(f.device_id,f.detail);
+  return sha?require("./hidra-assinaturas").markForm(session,sha,f.label||"Arquivo marcado como cheat",back,"Marcar arquivo como cheat (todos os PCs)"):"";
+}
+
 function findingRows(session,list,back,{showPlayer=true}={}){
   return list.map(f=>`<li class="bh-hd-find" data-sev="${h(f.severity)}">
       <div class="bh-hd-find-head">${sev(f.severity)}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${f.label?`<span>· ${h(f.label)}</span>`:""}
@@ -171,7 +177,7 @@ function findingRows(session,list,back,{showPlayer=true}={}){
       ${f.detail?`<code class="bh-hd-detail">${h(f.detail)}</code>`:""}
       <p class="bh-hd-sub">${showPlayer?`<a href="/admin/hidra/jogador/${h(f.discord_id)}">${h(f.name)}</a> · `:""}${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""} · ${h(when(f.first_seen))}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(when(f.last_seen))}`:""}</p>
       <div class="bh-hd-actions">${f.status==="open"
-        ?form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)
+        ?form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)+markFileButton(session,f,back)
         :form(session,"/admin/hidra/achado",{id:f.id,acao:"reopen"},"Reabrir","ghost",back)}</div>
     </li>`).join("");
 }
@@ -180,12 +186,13 @@ function adminPage(session,{tab="",tournamentId=null}={}){
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
   const banned=hidra.bans();
-  const tabs=[["ao-vivo","Ao vivo"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length]];
+  const tabs=[["ao-vivo","Ao vivo"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["assinaturas","Assinaturas"]];
   const current=tabs.some(([k])=>k===tab)?tab:"ao-vivo";
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
   let content="";
   if(current==="ao-vivo")content=liveTab(session,tournamentId,back);
   else if(current==="telas")content=screensTab(session,tournamentId,back);
+  else if(current==="assinaturas")content=require("./hidra-assinaturas").signaturesTab(session,back);
   else if(current==="alertas")content=panel("Alertas abertos",alerts.length?`<ul class="bh-hd-finds">${findingRows(session,alerts,back)}</ul>`:'<p class="bh-adm-empty">Nenhum alerta aberto.</p>',
     {hint:"Só aparecem alertas médios e graves. Descartar = falso alarme (ex.: programa legítimo). Confirmar não bane: o banimento é feito na página do jogador."});
   else content=panel("Banidos do Hidra AC",table("Banidos",'<th>Jogador</th><th>Motivo</th><th>Desde</th><th>Ação</th>',banned.map(b=>`<tr>
@@ -193,7 +200,8 @@ function adminPage(session,{tab="",tournamentId=null}={}){
       <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),
     {hint:"O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.",flush:true});
   const TITLES={"ao-vivo":["Ao vivo","Quem está protegido agora, quem está com alerta e quem está sem sinal."],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
-    alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."]};
+    alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
+    assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
   return shell(session,"hidra-"+current,{title:TITLES[current][0],pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js"]:[]});
 }
@@ -220,6 +228,7 @@ function adminPlayer(session,discordId){
   const content=`${panel("Banimento",banBox,{hint:"Bane a conta e os PCs já pareados por ela. Revise os prints e alertas antes. Dá para desfazer."})}
     ${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th><th>Ações</th>',devices,"Nunca conectou o Hidra AC.",5),{flush:true})}
     ${panel("Alertas e achados",d.findings.length?`<ul class="bh-hd-finds">${findingRows(session,d.findings,back,{showPlayer:false})}</ul>`:'<p class="bh-adm-empty">Nenhum achado.</p>')}
+    ${require("./hidra-assinaturas").filesPanel(session,d.discord_id,back)}
     ${panel("Telagem (últimos 7 dias)",telagemList(d.discord_id),{hint:"Relatórios de rastros do PC (diário do disco, Prefetch, BAM, lixeira, downloads, logs de jogo). Saem sozinhos ao abrir o app e quando o jogo abre; \"Pedir telagem\" gera um na hora.",flush:true})}
     ${panel("Prints (últimos 7 dias)",prints?`<ul class="bh-hd-prints">${prints}</ul>`:'<p class="bh-adm-empty">Nenhum print guardado.</p>')}`;
   return shell(session,"hidra-ao-vivo",{title:d.name,pageTitle:"Hidra AC · "+d.name,crumbs:[["Hidra AC","/admin/hidra"],[d.name]],

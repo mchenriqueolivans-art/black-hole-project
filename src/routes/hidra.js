@@ -18,8 +18,8 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("..
 
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
-const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar"]);
+const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -80,6 +80,7 @@ async function handleDevice(req,res,u){
       const buffer=await readRaw(req,telagem.MAX_GZ);
       json(res,200,{ok:true,...telagem.saveReport(device,buffer)});return true;
     }
+    if(u.pathname==="/api/ac/arquivos"){json(res,200,{ok:true,...require("../hidra-assinaturas").addFiles(device,await readJson(req))});return true;}
     if(u.pathname==="/api/ac/sair"){await readJson(req);json(res,200,{ok:true,...hidra.stop(device)});return true;}
     if(u.pathname==="/api/ac/print"){
       if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("image/jpeg"))throw new hidra.HidraError(415,"invalid_image","Envie image/jpeg.");
@@ -192,6 +193,8 @@ async function handleAdmin(req,res,u,session){
   const safeBack=/^\/admin\/hidra(?:\/jogador\/\d{16,22})?(?:\?[\w=&%-]{0,120})?$/.test(back)?back:"/admin/hidra";
   try{
     if(p==="/admin/hidra/achado")hidra.decideFinding(session.userId,Number(form.get("id")),String(form.get("acao")||""),{note:form.get("nota")||""});
+    else if(p==="/admin/hidra/assinatura")require("../hidra-assinaturas").addSignature(session.userId,{kind:String(form.get("tipo")||""),value:String(form.get("valor")||""),label:String(form.get("nome")||""),severity:String(form.get("gravidade")||"high")});
+    else if(p==="/admin/hidra/assinatura/remover")require("../hidra-assinaturas").removeSignature(session.userId,Number(form.get("id")));
     else if(p==="/admin/hidra/comando")hidra.requestCommand(session.userId,Number(form.get("device_id")),String(form.get("comando")||""));
     else if(p==="/admin/hidra/banir")hidra.ban(session.userId,String(form.get("discord_id")||""),String(form.get("motivo")||""));
     else if(p==="/admin/hidra/desbanir")hidra.liftBan(session.userId,String(form.get("discord_id")||""));

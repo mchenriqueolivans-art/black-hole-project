@@ -1,0 +1,59 @@
+"use strict";
+/*
+ * Telas das assinaturas aprendidas do Hidra AC (dono, 2026-12-02): aba "Assinaturas" (cadastro manual,
+ * lista, sugestões vindas de PCs banidos) e o painel "Arquivos vistos neste PC" da página do jogador,
+ * com "Marcar como cheat" — a partir daí o mesmo arquivo é acusado em qualquer PC, mesmo renomeado.
+ */
+const c=require("./index");
+const ass=require("../../src/hidra-assinaturas");
+const {html:h,fmtDayTime}=require("../../src/security");
+
+const when=ms=>ms?fmtDayTime(new Date(Number(ms)).toISOString()):"—";
+const SEV={high:"Grave",medium:"Médio",low:"Leve"};
+const size=n=>Number(n)>=1048576?(Number(n)/1048576).toFixed(1)+" MB":Math.max(1,Math.round(Number(n||0)/1024))+" KB";
+const short=sha=>String(sha).slice(0,12)+"…";
+const kit=()=>require("./admin");
+
+/** Botão "Marcar como cheat" para uma impressão digital (formulário pequeno com nome e gravidade grave). */
+function markForm(session,sha,name,back,label="Marcar como cheat"){
+  return `<form method="post" action="/admin/hidra/assinatura" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
+    <input type="hidden" name="tipo" value="hash"><input type="hidden" name="valor" value="${h(sha)}"><input type="hidden" name="nome" value="${h(String(name||"Arquivo marcado como cheat").slice(0,80))}">
+    <input type="hidden" name="gravidade" value="high">${c.button({label,variant:"danger",type:"submit",size:"sm"})}</form>`;
+}
+
+function signaturesTab(session,back){
+  const {panel,table}=kit();
+  const opts=Object.entries(ass.KIND_LABEL).map(([k,l])=>`<option value="${h(k)}">${h(l)}</option>`).join("");
+  const add=`<form method="post" action="/admin/hidra/assinatura" class="bh-hd-sigform">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
+      <label>Tipo<select class="bh-input" name="tipo" required>${opts}</select></label>
+      <label>Valor<input class="bh-input" name="valor" required maxlength="120" placeholder="ex.: aimbot_fov, menu_x.exe, VID_1234, ou a impressão digital"></label>
+      <label>Nome que aparece no alerta<input class="bh-input" name="nome" maxlength="80" placeholder="ex.: Mod menu X"></label>
+      <label>Gravidade<select class="bh-input" name="gravidade"><option value="high">Grave</option><option value="medium">Médio</option><option value="low">Leve</option></select></label>
+      ${c.button({label:"Adicionar assinatura",type:"submit"})}</form>`;
+  const list=ass.signatures().map(s=>`<tr><td>${h(ass.KIND_LABEL[s.kind]||s.kind)}</td>
+      <td><code class="bh-hd-hash">${h(s.kind==="hash"?s.value:s.value)}</code></td><td>${h(s.label)}</td><td>${h(SEV[s.severity]||s.severity)}</td>
+      <td>${s.kind==="hash"?Number(s.accounts||0)+" conta(s)":"—"}</td><td>${h(when(s.created_at))}</td>
+      <td><form method="post" action="/admin/hidra/assinatura/remover" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="id" value="${Number(s.id)}">${c.button({label:"Remover",variant:"ghost",type:"submit",size:"sm"})}</form></td></tr>`).join("");
+  const sug=ass.suggestions().map(f=>`<tr><td><b>${h(f.name||"(sem nome)")}</b><small class="bh-hd-sub">${h(f.path||"")}</small></td>
+      <td><code class="bh-hd-hash" title="${h(f.sha256)}">${h(short(f.sha256))}</code></td><td>${h(size(f.size))}</td>
+      <td>${Number(f.banned)} banida(s) · ${Number(f.accounts)} conta(s)</td><td>${markForm(session,f.sha256,f.name,back)}</td></tr>`).join("");
+  return panel("Nova assinatura",add,{hint:"Vale para todos os PCs no próximo sinal (até 10 s). Texto (string) é procurado dentro de executáveis sem assinatura digital ou em Downloads/Área de Trabalho/Temp; nunca em documentos nem dentro do jogo."})
+    +panel("Sugestões",table("Sugestões",'<th>Arquivo</th><th>Impressão digital</th><th>Tamanho</th><th>Onde apareceu</th><th></th>',sug,"Nenhuma sugestão agora. Aparecem aqui arquivos sem assinatura digital vistos em PCs de contas banidas.",5),
+      {hint:"Arquivos raros (no máximo 3 contas), sem assinatura digital, que apareceram em PCs de contas banidas. Confira o nome e o caminho antes de marcar.",flush:true})
+    +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",7),{flush:true});
+}
+
+function filesPanel(session,discordId,back){
+  const {panel,table}=kit();
+  const rows=ass.filesFor(discordId).map(f=>`<tr${f.signature_id?' data-sev="high"':""}>
+      <td><b>${h(f.name||"(sem nome)")}</b><small class="bh-hd-sub">${h(f.path||"")}</small></td>
+      <td>${f.signer?h(f.signer):'<span class="bh-hd-warn">Sem assinatura digital</span>'}</td>
+      <td>${h({process:"aberto",driver:"driver",module:"dentro do jogo",downloads:"Downloads",desktop:"Área de Trabalho",temp:"Temp"}[f.source]||f.source)}</td>
+      <td>${Number(f.accounts)} conta(s)</td><td>${h(when(f.last_seen))}</td>
+      <td>${f.signature_id?'<span class="bh-hd-sev" data-sev="high">Já marcado como cheat</span>':markForm(session,f.sha256,f.name,back)}</td></tr>`).join("");
+  return panel("Arquivos vistos neste PC",table("Arquivos executáveis vistos",'<th>Arquivo</th><th>Assinatura digital</th><th>Onde</th><th>Visto em</th><th>Última vez</th><th></th>',rows,
+    "Nenhum arquivo enviado ainda (o app manda as impressões digitais dos executáveis que encontra).",6),
+    {hint:"Executáveis que o Hidra AC encontrou neste PC (sem assinatura digital primeiro). \"Marcar como cheat\" faz o mesmo arquivo ser acusado em qualquer PC, mesmo com outro nome.",flush:true});
+}
+
+module.exports={signaturesTab,filesPanel,markForm};
