@@ -182,3 +182,42 @@ Os 8 serviços obrigatórios (regra das ligas): `PcaSvc`, `DPS`, `DusmSvc` (Data
 - `auto_fix_services` (bool; ausente = false): com admin, o app religa sozinho todo serviço de `required_services` parado/desativado, na abertura e a cada varredura. Continua mandando `SERVICE_STOPPED`/`SERVICE_DISABLED` (evidência) e em seguida `SERVICE_RESTORED` (`info`; `medium` se não conseguiu religar).
 - `SERVICE_TURNED_OFF_DURING_RUN` (`high`): serviço que estava ligado nesta execução foi desligado de novo (o app religa e relata, com o jogo aberto ou não no detail).
 - `watch_services` não são religados, só relatados. Sem admin, nada é religado (fica o botão).
+
+## Relatório de telagem (v1.2, 2026-12-02)
+
+Relatório forense do PC, no estilo das ferramentas de telagem das ligas (JournalTrace, Prefetch, BAM…).
+Só NOMES, caminhos, datas e tamanhos de arquivos de interesse — nunca o conteúdo de arquivos.
+
+- Quando: na abertura do app (depois do pareamento), quando um jogo da política abre, e quando o
+  sinal devolve `command:"report"` (pedido da staff). No máximo 1 a cada 2 min (exceto pedido).
+- `POST /api/ac/relatorio` com `Content-Type: application/json` e `Content-Encoding: gzip` (corpo
+  JSON comprimido). Até 4 MB comprimido / 40 MB descomprimido. Resposta `{"ok":true,"id":N}`.
+- Formato (todas as listas opcionais; datas ISO UTC; `max` = teto de itens por seção):
+
+```json
+{ "boot_id":"…", "reason":"inicio|jogo|pedido", "generated_at":"2026-12-02T03:00:00Z",
+  "window_hours":48, "game":"valorant|null",
+  "sections":{
+    "usn":[{"t":"…","name":"x.exe","path":"C:\Users\…\x.exe","reason":"FILE_DELETE|FILE_CREATE|RENAME_OLD_NAME|RENAME_NEW_NAME|DATA_OVERWRITE|CLOSE","vol":"C:"}],
+    "prefetch":[{"name":"CHEATENGINE.EXE-1A2B3C4D.pf","exe":"CHEATENGINE.EXE","last_run":"…","runs":3}],
+    "bam":[{"path":"\Device\HarddiskVolume3\…\x.exe","last_run":"…"}],
+    "pca":[{"path":"C:\…\x.exe","t":"…"}],
+    "recycle":[{"name":"x.exe","original":"C:\…\x.exe","deleted_at":"…","size":12345}],
+    "downloads":[{"name":"x.zip","path":"…","t":"…","size":1}],
+    "recent":[{"name":"x.lnk","target":"C:\…\x.exe","t":"…"}],
+    "game_logs":[{"game":"fivem","name":"CitizenFX_log_….log","path":"…","t":"…","size":1}]
+  },
+  "truncated":{"usn":false} }
+```
+
+- `usn` (max 5000): todos os volumes NTFS fixos, janela `window_hours`, só extensões de interesse:
+  exe, dll, sys, pf, bat, cmd, ps1, vbs, ahk, lua, py, jar, msi, scr, zip, rar, 7z; razões de criar,
+  apagar, renomear e sobrescrever. Agrupar por (arquivo, razão) no mesmo minuto.
+- `prefetch` (max 1024): todos os .pf (nome, executável, última execução pelo arquivo; `runs` se der
+  para ler o .pf, senão omita).
+- `bam` (max 2000), `pca` (max 2000, `C:\Windows\appcompat\pca\PcaAppLaunchDic.txt` e `PcaGeneralDb*.txt`),
+  `recycle` (max 500, `$Recycle.Bin` de cada volume: arquivos `$I` dão nome original e data),
+  `downloads` (max 500, pasta Downloads do usuário, só extensões de interesse, últimos 7 dias),
+  `recent` (max 500, `%APPDATA%\Microsoft\Windows\Recent\*.lnk` com alvo de interesse, 7 dias),
+  `game_logs` (max 200; pastas de log da política `game_log_dirs`, ex.: FiveM).
+- Política nova: `report_window_hours` (48), `game_log_dirs`: `[{"game":"fivem","dir":"%LOCALAPPDATA%\FiveM\FiveM Application Data\logs"}]`.
