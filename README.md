@@ -18,22 +18,34 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 - Em segundo plano:
   - **batimento** (`/api/ac/sinal`) a cada `heartbeat_seconds` (ou `next_seconds` do servidor), atende
     os comandos `print` e `rescan` e baixa a política nova quando `policy_version` muda;
-  - **varredura completa** a cada `scan_seconds`, envia achados novos em `/api/ac/achados`
-    (até 50 por envio, sem repetir na mesma execução); achado `high` gera print na hora;
-  - **print da tela** a cada `print_minutes` (JPEG, largura máx. 1600) em `/api/ac/print`.
+  - **varredura completa** a cada `scan_seconds` (com jogo aberto, `scan_seconds_in_game` se vier) e na
+    hora em que o jogo abre; envia achados novos em `/api/ac/achados` (até 50 por envio, sem repetir na
+    mesma execução); achado `high` gera print na hora;
+  - **prints** em `/api/ac/print`: todos os monitores numa imagem só, na posição real de cada um
+    (cada monitor até 1600 px, imagem até 3840 px, JPEG até 3 MB), com o número de cada monitor e marca
+    d'água "Hidra AC · jogador · dd/MM HH:mm:ss · jogo". Captura por DXGI Desktop Duplication (pega jogo
+    em tela cheia) com GDI de reserva; imagem toda preta vai com `X-AC-Note: tela-preta`.
+    Periódicos a cada `print_minutes` (com jogo aberto, `print_minutes_in_game` se vier); com
+    `print_only_in_game` só com jogo aberto; quando o jogo abre, print na hora. Print de achado grave e
+    pedido da staff acontecem sempre.
 
 ### Verificações (`src/HidraAC/Checks`)
 
 | Verificação | O que olha | Códigos |
 |---|---|---|
-| `ServicesCheck` | 8 serviços obrigatórios (estado + `Start` no registro) | `SERVICE_STOPPED`, `SERVICE_DISABLED` |
+| `ServicesCheck` | serviços obrigatórios e vigiados (`watch_services`, aceita `CDPUserSvc_*`); desativado = `severity`, parado = um nível abaixo | `SERVICE_STOPPED`, `SERVICE_DISABLED` |
+| `ServiceThreadsCheck` | threads suspensas no processo de cada serviço rodando (confere 2x) | `SERVICE_THREADS_SUSPENDED` |
 | `ProcessCheck` | nomes dos processos e títulos das janelas visíveis | `PROCESS_MATCH`, `WINDOW_MATCH` |
 | `DriverCheck` | drivers carregados (psapi; sem admin usa WMI) | `DRIVER_MATCH` |
-| `GameCheck` | DLLs no processo do jogo (32 ou 64 bits) | `MODULE_MATCH`, `MODULE_SUSPICIOUS_DIR`, `GAME_MODULES_UNREADABLE` |
-| `PrefetchCheck` | `C:\Windows\Prefetch` (24 h) | `PREFETCH_MATCH`, `PREFETCH_EMPTY` |
+| `GameCheck` | DLLs no processo do jogo (32 ou 64 bits), menos as de `module_allowlist` | `MODULE_MATCH`, `MODULE_SUSPICIOUS_DIR`, `GAME_MODULES_UNREADABLE` |
+| `PrefetchCheck` | `C:\Windows\Prefetch` (24 h) e `EnablePrefetcher` | `PREFETCH_MATCH`, `PREFETCH_EMPTY`, `PREFETCH_DISABLED` |
 | `BamCheck` | registro BAM (execuções nas últimas 24 h) | `BAM_MATCH` |
 | `EventLogCheck` | logs limpos nos últimos 7 dias (Security 1102 / System 104) | `EVENTLOG_CLEARED` |
-| `DeviceCheck` | aparelhos PnP (cabo: DMA, Cronus, KMBox, Arduino...) | `DEVICE_MATCH`, `DEVICE_CONNECTED`, `DEVICE_REMOVED`, `DEVICE_MULTIPLE_MICE` |
+| `EventIntegrityCheck` | 24 h: System 7036 (serviço vigiado parando), Security 4616 (hora alterada fora do svchost), System 7045 (driver instalado) | `EVENTLOG_SERVICE_RESTART`, `TIME_CHANGED`, `DRIVER_SERVICE_INSTALLED` |
+| `UsnCheck` | `UsnJournalID` de cada volume NTFS (muda = journal recriado) e Application 3079 | `USN_JOURNAL_RESET` |
+| `DeviceCheck` | aparelhos PnP (cabo: DMA, Cronus, KMBox, Arduino...); mouses externos sem touchpad nem teclado | `DEVICE_MATCH`, `DEVICE_CONNECTED`, `DEVICE_REMOVED`, `DEVICE_MULTIPLE_MICE` |
+| `PostureCheck` | VBS/HVCI/DMA (Win32_DeviceGuard) e Secure Boot, 1x por execução | `SECURITY_POSTURE` |
+| `InputCheck` | hook de mouse/teclado **no próprio Hidra**: só conta eventos injetados com o jogo em foco (nenhuma tecla é guardada) | `INPUT_INJECTED` |
 | `SelfCheck` | depurador no Hidra AC e .exe alterado | `DEBUGGER`, `SELF_TAMPER` |
 | `AdminCheck` | aberto sem administrador | `NOT_ADMIN` |
 
@@ -61,6 +73,7 @@ Com `-p:HidraTestManifest=true` ele abre sem UAC e roda com verificação reduzi
 ```bash
 dotnet run --project tests/HidraAC.Tests                 # testes de lógica (sem rede)
 dotnet run --project tests/HidraAC.Tests -- --ui-preview C:\temp\telas   # salva PNGs das telas
+dotnet run --project tests/HidraAC.Tests -- --agent-smoke                  # liga o agente 12 s sem servidor
 ```
 
 Autoteste no PC (sem rede, usa a política de exemplo embutida e imprime JSON):
@@ -69,6 +82,8 @@ Autoteste no PC (sem rede, usa a política de exemplo embutida e imprime JSON):
 dotnet build src/HidraAC -p:HidraTestManifest=true
 src/HidraAC/bin/Debug/net8.0-windows/HidraAC.exe --selftest
 ```
+
+O `--selftest` também tira um print de teste e grava em `%TEMP%\hidra-selftest-print.jpg` (só no PC, não envia).
 
 ## Como publicar (um único HidraAC.exe)
 
