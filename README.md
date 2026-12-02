@@ -83,6 +83,14 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   inclusive na próxima abertura. Espera entre tentativas 5, 10, 20, 40, 60 s (teto 60) — nada sai em rajada.
   Tetos do app por hora (abaixo dos do servidor): 100 prints (70 automáticos), 300 achados, 10 telagens;
   15.000 arquivos distintos por execução. `X-AC-Note` limpo para 40 caracteres de `[A-Za-z0-9_ :.-]`.
+- **1.6.0 (v1.8, revisão independente)**: 401/403/426 só contam com o `error` do servidor (HTML de proxy =
+  falha passageira); `APP_SUSPENDED` high só com jogo aberto; tempo por chamada 10 s/120 s; intervalos no
+  relógio monotônico; PE truncado não derruba a varredura (`scan_errors` no sinal); hwid salvo no pareamento;
+  lote recusado 3x vai para `rejeitados.json`; telagem cortada até caber em 4 MB. Teste de menu confere o foco
+  antes de cada tecla (`sem_foco`), só teclas que não escrevem, e ignora o jogo, o pai confiável e a pasta do
+  jogo. Listas de permissão só valem com assinatura válida (`data.lista`); overlays conhecidos embutidos;
+  driver assinado = medium. Instala em `%ProgramFiles%\HidraAC`, pasta de dados só de administradores (sem
+  junction), nada extraído para `%TEMP%`, `counters` no sinal, `--server` só no build de teste.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -123,7 +131,10 @@ Cada verificação roda isolada: se uma falhar, as outras continuam.
 
 ### Onde ficam os arquivos no PC
 
-- Token do aparelho: `%ProgramData%\HidraAC\device.dat` (protegido com DPAPI da máquina).
+- Programa (1.6.0+): `%ProgramFiles%\HidraAC\HidraAC.exe` (a primeira execução elevada copia para lá e relança).
+- Token do aparelho: `%ProgramData%\HidraAC\device.dat` (protegido com DPAPI da máquina; pasta só de
+  Administradores/SYSTEM, criada elevada; junction/symlink é recusado).
+- Fila de achados: `%ProgramData%\HidraAC\pendentes.json` e `rejeitados.json`.
 - Logs: `%ProgramData%\HidraAC\logs\hidra-AAAAMMDD.log` (guarda 7 dias; o token nunca vai para o log).
 
 ## Como compilar
@@ -172,9 +183,11 @@ Para um .exe de teste que não pede administrador, some `-p:HidraTestManifest=tr
 ## Como rodar contra um servidor local
 
 ```bash
-HidraAC.exe --server http://127.0.0.1:8911
+dotnet build src/HidraAC -p:HidraTestManifest=true
+src/HidraAC/bin/Debug/net8.0-windows/HidraAC.exe --server http://127.0.0.1:8911
 ```
 
-HTTP só é aceito para `127.0.0.1` e `localhost`; qualquer outro endereço precisa ser `https://`.
-Sem `--server`, usa `https://blackholecup.com.br`. O token salvo vale só para o servidor em que foi
+Só no **build de teste** (`-p:HidraTestManifest=true`): HTTP é aceito para `127.0.0.1` e `localhost`;
+qualquer outro endereço precisa ser `https://`. O build normal só aceita `https://blackholecup.com.br`
+(ou `www.`). Sem `--server`, usa `https://blackholecup.com.br`. O token salvo vale só para o servidor em que foi
 pareado.
