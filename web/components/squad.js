@@ -79,7 +79,7 @@ function roomPage(session,roomId){
           <h1>Sala do <span data-sala-name>${h(v.room.name)}</span></h1>
         <div class="bh-sala-hero-actions">
           ${v.me.captain&&v.room.status==="open"?`<button class="bh-btn" type="button" data-variant="ghost" data-sala-rename>✎ Nome do time</button>`:""}
-          <button class="bh-btn bh-sala-code" type="button" data-sala-copy="${h(v.room.code)}">🔗 Código ${h(v.room.code)}</button>
+          <button class="bh-btn bh-sala-code" type="button" data-sala-copy="${h(v.room.code)}" title="Copia o código sem mostrar na tela (bom para quem está em live)">🔗 Copiar código</button>
         </div></div>
       </div>
     </section>

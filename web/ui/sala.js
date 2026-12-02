@@ -409,8 +409,10 @@
   var copy=root.querySelector("[data-sala-copy]");
   if(copy)copy.addEventListener("click",function(){
     var code=copy.getAttribute("data-sala-copy");
-    var done=function(){toast("Código "+code+" copiado. Mande para o seu squad entrar pelo “Tenho código”.");};
-    if(navigator.clipboard)navigator.clipboard.writeText(code).then(done,done);else done();
+    // O código nunca aparece na tela (streamer em live): só vai para a área de transferência.
+    var done=function(){toast("Código copiado! Cole para o seu squad entrar pelo “Tenho código”.");};
+    var fail=function(){toast("Não deu para copiar. Tente de novo.");};
+    if(navigator.clipboard)navigator.clipboard.writeText(code).then(done,fail);else fail();
   });
   start();
   document.addEventListener("visibilitychange",function(){if(!document.hidden)load();});
