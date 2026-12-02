@@ -50,4 +50,15 @@
     <InternalsVisibleTo Include="HidraAC.Tests" />
   </ItemGroup>
 
+  <!-- Arte da Hidra: logo do app (assets/hidra-logo-app.png se existir; senao hidra-logo.png) e tela de banimento. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../assets/hidra-logo-app.png" LogicalName="HidraAC.logo.png" Condition="Exists('../../assets/hidra-logo-app.png')" />
+    <EmbeddedResource Include="../../assets/hidra-logo.png" LogicalName="HidraAC.logo.png" Condition="!Exists('../../assets/hidra-logo-app.png')" />
+    <EmbeddedResource Include="../../assets/hidra-ban.jpg" LogicalName="HidraAC.ban.jpg" />
+    <EmbeddedResource Include="Assets/hidra.ico" LogicalName="HidraAC.hidra.ico" Condition="Exists('Assets/hidra.ico')" />
+  </ItemGroup>
+  <PropertyGroup Condition="Exists('Assets/hidra.ico')">
+    <ApplicationIcon>Assets/hidra.ico</ApplicationIcon>
+  </PropertyGroup>
+
 </Project>

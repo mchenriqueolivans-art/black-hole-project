@@ -10,6 +10,18 @@ public static class PairCode
 {
     public const string Alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
+    /// <summary>Enquanto digita: so letras/numeros, maiusculas, no maximo 8, com o traco depois do 4o ("abcd2" -> "ABCD-2").</summary>
+    public static string FormatPartial(string? input)
+    {
+        var sb = new StringBuilder(9);
+        foreach (var ch in input ?? "")
+        {
+            if (sb.Length >= 8) break;
+            if (char.IsAsciiLetterOrDigit(ch)) sb.Append(char.ToUpperInvariant(ch));
+        }
+        return sb.Length > 4 ? sb.ToString(0, 4) + "-" + sb.ToString(4, sb.Length - 4) : sb.ToString();
+    }
+
     /// <summary>Aceita com/sem traco, espacos e minusculas. Devolve "ABCD-2345".</summary>
     public static bool TryNormalize(string? input, out string code)
     {
@@ -189,6 +201,8 @@ public sealed class CliOptions
     public string? Server { get; private set; }
     /// <summary>--elevado: ja foi relancado pedindo admin (evita laco).</summary>
     public bool Elevated { get; private set; }
+    /// <summary>--ban-preview: mostra a trava de banimento por 8 s sem travar nada (para conferir a arte).</summary>
+    public bool BanPreview { get; private set; }
 
     public static CliOptions Parse(IEnumerable<string> args)
     {
@@ -199,6 +213,7 @@ public sealed class CliOptions
             var a = list[i].Trim();
             if (a.Equals("--selftest", StringComparison.OrdinalIgnoreCase)) o.SelfTest = true;
             else if (a.Equals(Elevation.ElevatedFlag, StringComparison.OrdinalIgnoreCase)) o.Elevated = true;
+            else if (a.Equals("--ban-preview", StringComparison.OrdinalIgnoreCase)) o.BanPreview = true;
             else if (a.StartsWith("--server=", StringComparison.OrdinalIgnoreCase)) o.Server = a["--server=".Length..];
             else if (a.Equals("--server", StringComparison.OrdinalIgnoreCase) && i + 1 < list.Count) o.Server = list[++i].Trim();
         }

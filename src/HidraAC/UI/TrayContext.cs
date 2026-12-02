@@ -29,7 +29,7 @@ internal sealed class TrayContext : ApplicationContext
 
         _tray = new NotifyIcon
         {
-            Icon = Theme.AppIcon(),
+            Icon = Assets.AppIcon(SystemInformation.SmallIconSize.Width),
             Text = "Hidra AC",
             ContextMenuStrip = menu,
             Visible = true,
@@ -41,6 +41,15 @@ internal sealed class TrayContext : ApplicationContext
             "Ele fica aqui perto do relógio. Para fechar de vez, clique com o botão direito e escolha Sair.", ToolTipIcon.Info);
 
         _agent.StatusChanged += OnStatus;
+        _agent.BanLockRequested += ban =>
+        {
+            void Lock()
+            {
+                _agent.MinimizeGame();
+                BanLock.Start(ban, preview: false, onDone: () => _form.ShowAndFocus());
+            }
+            if (_form.IsHandleCreated) _form.BeginInvoke(Lock);
+        };
 
         // Segunda abertura do app pede para esta janela aparecer.
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowEventName);
@@ -83,15 +92,8 @@ internal sealed class TrayContext : ApplicationContext
             }
         }
         _form.ApplyStatus(s);
-        var text = s.Phase switch
-        {
-            AgentPhase.NeedCode => "Hidra AC - digite o código",
-            AgentPhase.Banned => "Hidra AC - banido",
-            AgentPhase.Outdated => "Hidra AC - atualize o app",
-            _ when !s.Connected => "Hidra AC - sem conexão",
-            _ when s.State == AgentStates.Alert => "Hidra AC - atenção",
-            _ => "Hidra AC - protegido",
-        };
+        // O jogador nunca ve "atencao": o texto segue o estado de protecao.
+        var text = s.Phase == AgentPhase.NeedCode ? "Hidra AC — digite o código" : "Hidra AC — " + PlayerView.From(s).Title;
         try
         {
             if (_form.IsHandleCreated) _form.BeginInvoke(() => _tray.Text = text);

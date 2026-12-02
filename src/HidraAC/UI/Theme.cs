@@ -1,106 +1,324 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
+using System.Reflection;
 
 namespace HidraAC.UI;
 
+/// <summary>Cores e fontes da Hidra (preto, vermelho e prata).</summary>
 internal static class Theme
 {
+    // Identidade Hidra: preto, paineis vinho-escuro, acento vermelho e prata (como a logo).
     public static readonly Color Background = ColorTranslator.FromHtml("#07060B");
-    public static readonly Color Panel = ColorTranslator.FromHtml("#120E1C");
-    public static readonly Color PanelBorder = ColorTranslator.FromHtml("#2A2140");
-    public static readonly Color Accent = ColorTranslator.FromHtml("#8B5CF6");
-    public static readonly Color AccentHover = ColorTranslator.FromHtml("#A78BFA");
-    public static readonly Color Text = ColorTranslator.FromHtml("#EDE9FE");
-    public static readonly Color Muted = ColorTranslator.FromHtml("#A59DBF");
-    public static readonly Color Danger = ColorTranslator.FromHtml("#F43F5E");
+    public static readonly Color Card = ColorTranslator.FromHtml("#120A0C");
+    public static readonly Color CardBorder = Color.FromArgb(80, 225, 29, 46);
+    public static readonly Color Accent = ColorTranslator.FromHtml("#E11D2E");
+    public static readonly Color Accent2 = ColorTranslator.FromHtml("#FF3344");
+    public static readonly Color AccentDeep = ColorTranslator.FromHtml("#8E0E1A");
+    public static readonly Color Silver = ColorTranslator.FromHtml("#C9CDD6");
+    public static readonly Color SilverLight = ColorTranslator.FromHtml("#F4F5F8");
+    public static readonly Color Text = ColorTranslator.FromHtml("#F1F2F5");
+    public static readonly Color Muted = ColorTranslator.FromHtml("#A3A8B4");
+    public static readonly Color Faint = ColorTranslator.FromHtml("#6C707C");
     public static readonly Color Ok = ColorTranslator.FromHtml("#22C55E");
+    public static readonly Color Danger = ColorTranslator.FromHtml("#FF3344");
     public static readonly Color Warn = ColorTranslator.FromHtml("#F59E0B");
     public static readonly Color Gray = ColorTranslator.FromHtml("#9CA3AF");
+    public static readonly Color SwitchOff = ColorTranslator.FromHtml("#2A1A1D");
 
-    public const string FontName = "Segoe UI";
-
-    public static Font Font(float size, FontStyle style = FontStyle.Regular) => new(FontName, size, style, GraphicsUnit.Point);
-
-    /// <summary>Icone gerado em codigo: circulo roxo com um "H" branco.</summary>
-    public static Icon AppIcon(int size = 32)
+    private static readonly Lazy<HashSet<string>> Installed = new(() =>
     {
-        using var bmp = new Bitmap(size, size);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            g.Clear(Color.Transparent);
-            using var brush = new SolidBrush(Accent);
-            g.FillEllipse(brush, 1, 1, size - 2, size - 2);
-            using var font = new Font(FontName, size * 0.5f, FontStyle.Bold, GraphicsUnit.Pixel);
-            var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString("H", font, Brushes.White, new RectangleF(0, 1, size, size), fmt);
-        }
-        return Icon.FromHandle(bmp.GetHicon());
+        using var fonts = new InstalledFontCollection();
+        return fonts.Families.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    });
+
+    private static string Pick(params string[] names) => names.FirstOrDefault(n => Installed.Value.Contains(n)) ?? "Segoe UI";
+
+    public static readonly string DisplayFamily = Pick("Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI");
+    public static readonly string TextFamily = Pick("Segoe UI Variable Text", "Segoe UI");
+    public static readonly string MonoFamily = Pick("Cascadia Mono", "Consolas");
+
+    /// <summary>Fontes em pixels (o tamanho ja vem multiplicado pela escala de DPI).</summary>
+    public static Font Display(float px, bool bold = true)
+        => new(DisplayFamily, px, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+
+    public static Font Body(float px, FontStyle style = FontStyle.Regular) => new(TextFamily, px, style, GraphicsUnit.Pixel);
+
+    public static Font Mono(float px) => new(MonoFamily, px, FontStyle.Bold, GraphicsUnit.Pixel);
+
+    public static void HighQuality(Graphics g)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.CompositingQuality = CompositingQuality.HighQuality;
     }
 
-    public static Button PrimaryButton(string text)
-    {
-        var b = new Button
-        {
-            Text = text,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Accent,
-            ForeColor = Color.White,
-            Font = Font(11f, FontStyle.Bold),
-            Cursor = Cursors.Hand,
-            UseVisualStyleBackColor = false,
-        };
-        b.FlatAppearance.BorderSize = 0;
-        b.FlatAppearance.MouseOverBackColor = AccentHover;
-        b.FlatAppearance.MouseDownBackColor = AccentHover;
-        return b;
-    }
-
-    public static Button GhostButton(string text, Color border)
-    {
-        var b = new Button
-        {
-            Text = text,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Background,
-            ForeColor = Text,
-            Font = Font(9.5f),
-            Cursor = Cursors.Hand,
-            UseVisualStyleBackColor = false,
-        };
-        b.FlatAppearance.BorderColor = border;
-        b.FlatAppearance.BorderSize = 1;
-        b.FlatAppearance.MouseOverBackColor = Panel;
-        b.FlatAppearance.MouseDownBackColor = Panel;
-        return b;
-    }
-
-    public static Label Label(string text, float size, Color color, FontStyle style = FontStyle.Regular)
-        => new()
-        {
-            Text = text,
-            Font = Font(size, style),
-            ForeColor = color,
-            BackColor = Color.Transparent,
-            AutoSize = false,
-        };
+    public static Color WithAlpha(Color c, int a) => Color.FromArgb(Math.Clamp(a, 0, 255), c.R, c.G, c.B);
 }
 
-/// <summary>Painel escuro com borda fina.</summary>
-internal sealed class Card : Panel
+/// <summary>Imagens embutidas no exe.</summary>
+internal static class Assets
 {
-    public Card()
+    private static readonly Lazy<Bitmap> LogoImage = new(() =>
     {
-        BackColor = Theme.Panel;
-        DoubleBuffered = true;
+        using var s = Open("HidraAC.logo.png");
+        using var raw = new Bitmap(s);
+        return Feather(raw);
+    });
+
+    /// <summary>Logo da Hidra (escudo + 3 cabecas + "HIDRA ANT CHEATER").</summary>
+    public static Image Logo => LogoImage.Value;
+
+    /// <summary>
+    /// Arte com fundo opaco (canto sem transparencia) ganha bordas que somem no preto, para nao aparecer um
+    /// retangulo no fundo da janela. Arte ja transparente fica como esta.
+    /// </summary>
+    public static Bitmap Feather(Bitmap src)
+    {
+        var bmp = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bmp)) g.DrawImage(src, 0, 0, src.Width, src.Height);
+        if (bmp.GetPixel(0, 0).A < 250 && bmp.GetPixel(bmp.Width - 1, bmp.Height - 1).A < 250) return bmp;
+        var band = Math.Max(1f, Math.Min(bmp.Width, bmp.Height) * 0.12f);
+        var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        try
+        {
+            var row = new byte[bmp.Width * 4];
+            for (var y = 0; y < bmp.Height; y++)
+            {
+                var ptr = data.Scan0 + y * data.Stride;
+                System.Runtime.InteropServices.Marshal.Copy(ptr, row, 0, row.Length);
+                var dy = Math.Min(y, bmp.Height - 1 - y);
+                for (var x = 0; x < bmp.Width; x++)
+                {
+                    var d = Math.Min(dy, Math.Min(x, bmp.Width - 1 - x));
+                    // fundo quase preto da arte vira transparente (o brilho vermelho fica, mais suave)
+                    var bright = Math.Max(row[x * 4], Math.Max(row[x * 4 + 1], row[x * 4 + 2]));
+                    var key = Math.Clamp((bright - 10) / 35f, 0f, 1f);
+                    var f = d >= band ? 1f : d / band;
+                    row[x * 4 + 3] = (byte)(row[x * 4 + 3] * key * f * f);
+                }
+                System.Runtime.InteropServices.Marshal.Copy(row, 0, ptr, row.Length);
+            }
+        }
+        finally
+        {
+            bmp.UnlockBits(data);
+        }
+        return bmp;
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    public static Stream Open(string name)
+        => Assembly.GetExecutingAssembly().GetManifestResourceStream(name)
+           ?? throw new InvalidOperationException("recurso ausente: " + name);
+
+    /// <summary>Icone do app no tamanho pedido (do hidra.ico embutido; se faltar, desenha na hora).</summary>
+    public static Icon AppIcon(int size)
     {
-        base.OnPaint(e);
-        using var pen = new Pen(Theme.PanelBorder);
-        e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        try
+        {
+            using var s = Open("HidraAC.hidra.ico");
+            return new Icon(s, size, size);
+        }
+        catch
+        {
+            using var bmp = IconFactory.Render(size);
+            return Icon.FromHandle(bmp.GetHicon());
+        }
+    }
+}
+
+/// <summary>Formas desenhadas com GDI+ (antialias).</summary>
+internal static class Draw
+{
+    public static GraphicsPath RoundRect(RectangleF r, float radius)
+    {
+        var p = new GraphicsPath();
+        var d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+        if (d <= 0.5f)
+        {
+            p.AddRectangle(r);
+            return p;
+        }
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    /// <summary>Escudo: topo levemente curvo, laterais retas e ponta embaixo.</summary>
+    public static GraphicsPath Shield(RectangleF r)
+    {
+        float x = r.X, y = r.Y, w = r.Width, h = r.Height;
+        var p = new GraphicsPath();
+        p.AddBezier(x + w * 0.5f, y, x + w * 0.68f, y + h * 0.08f, x + w * 0.86f, y + h * 0.10f, x + w, y + h * 0.12f);
+        p.AddLine(x + w, y + h * 0.12f, x + w, y + h * 0.50f);
+        p.AddBezier(x + w, y + h * 0.50f, x + w, y + h * 0.78f, x + w * 0.72f, y + h * 0.92f, x + w * 0.5f, y + h);
+        p.AddBezier(x + w * 0.5f, y + h, x + w * 0.28f, y + h * 0.92f, x, y + h * 0.78f, x, y + h * 0.50f);
+        p.AddLine(x, y + h * 0.50f, x, y + h * 0.12f);
+        p.AddBezier(x, y + h * 0.12f, x + w * 0.14f, y + h * 0.10f, x + w * 0.32f, y + h * 0.08f, x + w * 0.5f, y);
+        p.CloseFigure();
+        return p;
+    }
+
+    public static void Text(Graphics g, string text, Font font, Color color, RectangleF r,
+        StringAlignment h = StringAlignment.Near, StringAlignment v = StringAlignment.Center, bool wrap = false)
+    {
+        using var fmt = new StringFormat
+        {
+            Alignment = h,
+            LineAlignment = v,
+            Trimming = StringTrimming.EllipsisCharacter,
+            FormatFlags = wrap ? 0 : StringFormatFlags.NoWrap,
+        };
+        using var b = new SolidBrush(color);
+        g.DrawString(text, font, b, r, fmt);
+    }
+
+    /// <summary>Texto com letras espacadas e gradiente horizontal (titulo "HIDRA AC").</summary>
+    public static void SpacedGradientText(Graphics g, string text, Font font, PointF origin, float spacing, Color from, Color to)
+    {
+        using var fmt = (StringFormat)StringFormat.GenericTypographic.Clone();
+        fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
+        var widths = text.Select(c => g.MeasureString(c.ToString(), font, PointF.Empty, fmt).Width).ToArray();
+        var total = widths.Sum() + spacing * (text.Length - 1);
+        var height = font.GetHeight(g);
+        using var brush = new LinearGradientBrush(new RectangleF(origin.X, origin.Y, Math.Max(1, total), height), from, to, LinearGradientMode.Horizontal);
+        var x = origin.X;
+        for (var i = 0; i < text.Length; i++)
+        {
+            g.DrawString(text[i].ToString(), font, brush, x, origin.Y, fmt);
+            x += widths[i] + spacing;
+        }
+    }
+
+    /// <summary>Brilho circular suave (centro colorido -> transparente).</summary>
+    public static void Glow(Graphics g, PointF c, float radius, Color color, int alpha)
+    {
+        if (radius <= 1) return;
+        using var path = new GraphicsPath();
+        path.AddEllipse(c.X - radius, c.Y - radius, radius * 2, radius * 2);
+        using var brush = new PathGradientBrush(path)
+        {
+            CenterColor = Theme.WithAlpha(color, alpha),
+            SurroundColors = new[] { Theme.WithAlpha(color, 0) },
+            CenterPoint = c,
+        };
+        g.FillPath(brush, path);
+    }
+}
+
+/// <summary>Icone do app gerado da logo da Hidra.</summary>
+internal static class IconFactory
+{
+    /// <summary>
+    /// Icone a partir da logo da Hidra: em 48 px ou mais, a logo inteira; em 16-32 px, so o centro do escudo
+    /// (cabecas + cadeado), porque o texto "HIDRA ANT CHEATER" fica ilegivel. Fundo escuro arredondado.
+    /// </summary>
+    public static Bitmap Render(int size)
+    {
+        var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        Theme.HighQuality(g);
+        g.Clear(Color.Transparent);
+        using (var tile = Draw.RoundRect(new RectangleF(0, 0, size, size), size * 0.2f))
+        using (var fill = new SolidBrush(ColorTranslator.FromHtml("#0B0709")))
+            g.FillPath(fill, tile);
+
+        var logo = Assets.Logo;
+        var src = SourceRect(logo.Size, size);
+        var pad = size <= 32 ? 0f : size * 0.03f;
+        var box = size - pad * 2;
+        var s = Math.Min(box / src.Width, box / src.Height);
+        var dest = new RectangleF((size - src.Width * s) / 2, (size - src.Height * s) / 2, src.Width * s, src.Height * s);
+        g.DrawImage(logo, dest, src, GraphicsUnit.Pixel);
+        return bmp;
+    }
+
+    /// <summary>Parte da logo usada em cada tamanho (fracoes, servem para a logo nova em alta tambem).</summary>
+    public static RectangleF SourceRect(Size logo, int iconSize)
+    {
+        if (iconSize > 32) return new RectangleF(0, 0, logo.Width, logo.Height);
+        var side = Math.Min(logo.Width * 0.56f, logo.Height * 0.62f);
+        return new RectangleF((logo.Width - side) / 2, logo.Height * 0.03f, side, side);
+    }
+
+    /// <summary>Grava um .ico com varios tamanhos (DIB 32 bits; 256 em PNG).</summary>
+    public static void WriteIco(Stream output, IEnumerable<int> sizes)
+    {
+        var frames = new List<(int Size, byte[] Data)>();
+        foreach (var size in sizes)
+        {
+            using var bmp = Render(size);
+            frames.Add((size, size >= 256 ? Png(bmp) : Dib(bmp)));
+        }
+        using var w = new BinaryWriter(output, System.Text.Encoding.UTF8, leaveOpen: true);
+        w.Write((ushort)0);
+        w.Write((ushort)1);
+        w.Write((ushort)frames.Count);
+        var offset = 6 + 16 * frames.Count;
+        foreach (var (size, data) in frames)
+        {
+            w.Write((byte)(size >= 256 ? 0 : size));
+            w.Write((byte)(size >= 256 ? 0 : size));
+            w.Write((byte)0);
+            w.Write((byte)0);
+            w.Write((ushort)1);
+            w.Write((ushort)32);
+            w.Write(data.Length);
+            w.Write(offset);
+            offset += data.Length;
+        }
+        foreach (var (_, data) in frames) w.Write(data);
+    }
+
+    private static byte[] Png(Bitmap bmp)
+    {
+        using var ms = new MemoryStream();
+        bmp.Save(ms, ImageFormat.Png);
+        return ms.ToArray();
+    }
+
+    private static byte[] Dib(Bitmap bmp)
+    {
+        int w = bmp.Width, h = bmp.Height;
+        var maskStride = (w + 31) / 32 * 4;
+        using var ms = new MemoryStream();
+        using var bw = new BinaryWriter(ms);
+        bw.Write(40);
+        bw.Write(w);
+        bw.Write(h * 2);
+        bw.Write((ushort)1);
+        bw.Write((ushort)32);
+        bw.Write(0);
+        bw.Write(w * h * 4 + maskStride * h);
+        bw.Write(0);
+        bw.Write(0);
+        bw.Write(0);
+        bw.Write(0);
+        var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            var row = new byte[w * 4];
+            var mask = new byte[maskStride * h];
+            for (var y = h - 1; y >= 0; y--)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + y * data.Stride, row, 0, row.Length);
+                bw.Write(row);
+                var my = h - 1 - y;
+                for (var x = 0; x < w; x++)
+                    if (row[x * 4 + 3] == 0) mask[my * maskStride + x / 8] |= (byte)(0x80 >> (x % 8));
+            }
+            bw.Write(mask);
+        }
+        finally
+        {
+            bmp.UnlockBits(data);
+        }
+        return ms.ToArray();
     }
 }
