@@ -66,7 +66,7 @@ function probeKeysPanel(session,back){
       ${c.button({label:"Salvar teclas",type:"submit"})}</form>
     <p class="bh-hd-sub">${custom?"Lista escolhida pela staff. Apague o campo e salve para voltar ao padrão do Hidra.":"Usando o padrão do Hidra."}
       Aceita: Insert, Home, End, Delete, PageUp, PageDown, F1 a F12, RightShift, RightCtrl, RightAlt, Pause e ScrollLock. Letras e números ficam de fora porque escreveriam no chat do jogo.</p>`;
-  return panel("Teclas do teste de menu",form,{hint:"O teste de menu (na página do jogador, coluna Revelar cheat) aperta estas teclas com o jogo aberto e compara a tela e as janelas antes e depois. Se um cheat novo abre com outra tecla, acrescente aqui: vale para todos os PCs no próximo sinal."});
+  return panel("Teclas do teste de menu",form,{hint:"O teste de menu (aba Ações do painel ou da página do jogador) aperta estas teclas com o jogo aberto e compara a tela e as janelas antes e depois. Se um cheat novo abre com outra tecla, acrescente aqui: vale para todos os PCs no próximo sinal."});
 }
 
 function filesPanel(session,discordId,back){

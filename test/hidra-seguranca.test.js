@@ -114,9 +114,16 @@ test("auditoria: registra quem abriu perfil, print e telagem (1x a cada 10 min) 
 test("teste de menu: a staff pede, o app recebe o comando uma vez e o resultado vira aviso",async()=>{
   const api=(url,body)=>fetch(base+url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
   await api("/api/ac/sinal",{seq:1,boot_id:"boot-seg-00001",app_version:"1.0.0",game:{id:"fivem",pid:10}});
-  const pc=await (await get("/admin/hidra/jogador/"+player+"?aba=pc")).text();
-  assert.match(pc,/Teste de menu/);
-  assert.equal((await form("/admin/hidra/comando",{device_id:device.id,comando:"teste-menu",voltar:"/admin/hidra/jogador/"+player+"?aba=pc"})).status,302);
+  // Botões ficam na aba Ações (dono, 2026-12-02): no painel geral e na página do jogador; nada solto no topo.
+  const acoes=await (await get("/admin/hidra/jogador/"+player+"?aba=acoes")).text();
+  assert.ok(acoes.includes('name="comando" value="teste-menu"'),"botão do teste de menu na aba Ações do jogador");
+  assert.match(acoes,/Banir conta e PCs/);assert.match(acoes,/Limpar histórico deste jogador/);
+  assert.ok(!(await (await get("/admin/hidra/jogador/"+player+"?aba=pc")).text()).includes('value="teste-menu"'),"aba PC sem botão");
+  const geral=await (await get("/admin/hidra?aba=acoes")).text();
+  assert.ok(geral.includes('name="comando" value="teste-menu"'));assert.match(geral,/Parar análise|Retomar análise/);assert.match(geral,/Limpar histórico de todos/);
+  assert.ok(!(await (await get("/admin/hidra?aba=alertas")).text()).includes('action="/admin/hidra/pausar"'),"topo das outras abas sem botões");
+  assert.equal((await form("/admin/hidra/comando",{device_id:device.id,comando:"teste-menu",voltar:"/admin/hidra/jogador/"+player+"?aba=acoes"})).status,302);
+  assert.match(await (await get("/admin/hidra?aba=acoes")).text(),/Teste de menu pedido/);
   assert.equal((await form("/admin/hidra/comando",{device_id:device.id,comando:"formatar",voltar:"/admin/hidra"})).status,400);
   assert.equal((await (await api("/api/ac/sinal",{seq:2,boot_id:"boot-seg-00001",app_version:"1.0.0"})).json()).command,"teste-menu");
   assert.equal((await (await api("/api/ac/sinal",{seq:3,boot_id:"boot-seg-00001",app_version:"1.0.0"})).json()).command,null,"entregue uma vez só");
@@ -375,6 +382,11 @@ test("v1.8: janelas do teste de menu em português, tecla sem foco, saúde do ap
   const page=await (await get("/admin/hidra/jogador/"+d.id+"?aba=avisos")).text();
   assert.ok(page.includes('class="bh-hd-aviso-shot" href="/admin/hidra/print/'+shotF8+'"'),"mostra o print do F8");
   assert.ok(!page.includes('class="bh-hd-aviso-shot" href="/admin/hidra/print/'+shotLater+'"'));
+  // Um print por tecla testada, embaixo do resultado (a tecla sem foco não foi apertada, então não tem print).
+  const strip=page.split('class="bh-hd-probe-shots"')[1]?.split("</ul>")[0]||"";
+  assert.ok(strip.includes('href="/admin/hidra/print/'+shotF8+'"'),"tira de prints tem o F8");
+  assert.match(strip,/<b>F8 · algo apareceu<[/]b>/);
+  assert.ok(!strip.includes("Insert"));
   assert.match(page,/<b>F8<[/]b>: janela nova: loaderx[.]exe, título &quot;menu&quot;, classe WindowsForms10, assinatura nenhuma, escondida do print, em C:[/]Users[/]x[/]Downloads[/]loaderx[.]exe · tela mudou 9,3%/);
   assert.match(page,/<li><b>Insert<[/]b>: não testada — o jogo não estava em primeiro plano<[/]li>/);
 

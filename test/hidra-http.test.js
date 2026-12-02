@@ -99,7 +99,7 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   assert.equal((await (await api("/api/ac/sinal",{seq:2,boot_id:"boot-http-0001"},token)).json()).command,"print");
 
   // Banir pela página do jogador derruba o app; tirar o banimento devolve.
-  const detail=await (await get("/admin/hidra/jogador/"+ana+"?aba=pc",sOrg)).text();
+  const detail=await (await get("/admin/hidra/jogador/"+ana+"?aba=acoes",sOrg)).text();
   assert.match(detail,/Banir conta e PCs/);
   // Abas do jogador (dono, 2026-12-02): registro com horário, prints e avisos separados.
   const tempo=await (await get("/admin/hidra/jogador/"+ana,sOrg)).text();

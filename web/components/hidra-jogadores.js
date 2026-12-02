@@ -19,17 +19,18 @@ function pausedBanner(){
   return `<p class="bh-hd-flash is-error bh-hd-paused" role="status"><b>Análise parada.</b> Os apps não conferem os PCs, não tiram prints nem fazem telagem até alguém clicar em “Retomar análise” (parada por ${h(p.display_name||p.username||"organização")} em ${h(when(p.updated_at))}).</p>`;
 }
 
-/** Botões gerais: parar/retomar e limpar histórico. */
-function controls(session,back){
+/** Botão parar/retomar a análise (aba Ações). */
+function pauseForm(session,back){
   const paused=hidra.isPaused();
-  const csrf=kit().csrf(session);
-  const pause=`<form method="post" action="/admin/hidra/pausar" class="bh-hd-inline">${csrf}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="acao" value="${paused?"retomar":"parar"}">${c.button({label:paused?"Retomar análise":"Parar análise",variant:paused?"primary":"danger",type:"submit",size:"sm"})}</form>`;
-  const wipe=`<details class="bh-hd-wipe"><summary class="bh-btn" data-variant="ghost" data-size="sm">Limpar histórico</summary>
-      <form method="post" action="/admin/hidra/limpar" class="bh-hd-wipe-form">${csrf}<input type="hidden" name="voltar" value="${h(back)}">
+  return `<form method="post" action="/admin/hidra/pausar" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="acao" value="${paused?"retomar":"parar"}">${c.button({label:paused?"Retomar análise":"Parar análise",variant:paused?"primary":"danger",type:"submit",size:"sm"})}</form>`;
+}
+/** Limpar o histórico de TODOS (com LIMPAR digitado; aba Ações). */
+function wipeAllForm(session,back){
+  return `<details class="bh-hd-wipe"><summary class="bh-btn" data-variant="danger" data-size="sm">Limpar histórico de todos</summary>
+      <form method="post" action="/admin/hidra/limpar" class="bh-hd-wipe-form">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
         <p>Apaga <b>todos</b> os dados coletados: alertas, prints, telagens e arquivos vistos, de todos os jogadores. Não tem volta. PCs conectados, banimentos e assinaturas continuam.</p>
         <label>Digite <b>LIMPAR</b> para confirmar<input class="bh-input" name="confirmar" required autocomplete="off" pattern="[Ll][Ii][Mm][Pp][Aa][Rr]"></label>
         ${c.button({label:"Apagar tudo agora",variant:"danger",type:"submit",size:"sm"})}</form></details>`;
-  return pause+wipe;
 }
 
 function playersTab(session,q,back){
@@ -112,7 +113,7 @@ function pcInfoPanel(devices){
 
 /** "Limpar histórico" de UM jogador (com LIMPAR digitado). Mantém PC pareado, banimento e assinaturas. */
 function wipePlayerButton(session,discordId,back){
-  return `<details class="bh-hd-wipe"><summary class="bh-btn" data-variant="ghost" data-size="sm">Limpar histórico</summary>
+  return `<details class="bh-hd-wipe"><summary class="bh-btn" data-variant="danger" data-size="sm">Limpar histórico deste jogador</summary>
     <form method="post" action="/admin/hidra/limpar-jogador" class="bh-hd-wipe-form">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="discord_id" value="${h(discordId)}">
       <p>Apaga o histórico <b>só deste jogador</b>: alertas, prints, telagens e arquivos vistos. Não tem volta. O PC continua conectado e o banimento (se houver) continua.</p>
       <label>Digite <b>LIMPAR</b> para confirmar<input class="bh-input" name="confirmar" required autocomplete="off" pattern="[Ll][Ii][Mm][Pp][Aa][Rr]"></label>
@@ -154,4 +155,4 @@ function auditTab(session,{only=""}={}){
     {hint:"Últimos 300 registros. Acessos contam uma vez a cada 10 minutos por pessoa e jogador. Em destaque: ações que apagam dados, banem ou mudam regras.",flush:true});
 }
 
-module.exports={pausedBanner,controls,playersTab,pcInfoPanel,wipePlayerButton,auditTab,auditLabel};
+module.exports={pausedBanner,pauseForm,wipeAllForm,playersTab,pcInfoPanel,wipePlayerButton,auditTab,auditLabel};
