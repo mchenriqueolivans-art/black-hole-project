@@ -35,7 +35,11 @@ public sealed class Agent : IDisposable
 
     private readonly ApiClient _api;
     private readonly TokenStore _store;
-    private readonly Scanner _scanner = new();
+    private readonly InputMonitor _input = new();
+    private readonly Scanner _scanner;
+    private readonly PrintScheduler _printScheduler = new();
+    private readonly ScanScheduler _scanScheduler = new();
+    private volatile bool _gameOpen;
     private readonly FindingDeduper _dedupe = new();
     private readonly SemaphoreSlim _scanWake = new(0);
     private readonly SemaphoreSlim _scanLock = new(1, 1);
@@ -69,6 +73,7 @@ public sealed class Agent : IDisposable
     {
         _api = api;
         _store = store;
+        _scanner = new Scanner(input: _input);
         BuildHash = SystemProbe.Sha256File(SystemProbe.OwnExePath);
         Hwid = HwidCollector.Collect();
 
@@ -167,9 +172,11 @@ public sealed class Agent : IDisposable
             _phase = AgentPhase.Running;
         }
         var ct = _cts.Token;
+        try { _input.Start(); }
+        catch (Exception ex) { Log.Warn("monitor de entrada falhou; seguindo sem ele", ex); }
         _ = Task.Run(() => HeartbeatLoop(ct));
         _ = Task.Run(() => ScanLoop(ct));
-        _ = Task.Run(() => PrintLoop(ct));
+        _ = Task.Run(() => GameAndPrintLoop(ct));
         Publish();
     }
 
@@ -361,6 +368,7 @@ public sealed class Agent : IDisposable
             BuildHash = BuildHash,
             Debugger = SystemProbe.DebuggerAttached(),
             Admin = IsAdmin,
+            Monitors = SafeMonitorCount(),
         };
         var r = await _api.PostJsonAsync<HeartbeatResponse>("api/ac/sinal", req, true, ct).ConfigureAwait(false);
         NoteResult(r);
@@ -413,8 +421,16 @@ public sealed class Agent : IDisposable
 
     private async Task ScanLoop(CancellationToken ct)
     {
+        // Confere a cada 1 s se e hora (ScanScheduler); "rescan" da staff acorda na hora.
         while (!ct.IsCancellationRequested)
         {
+            bool woke;
+            try { woke = await _scanWake.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+
+            var due = _scanScheduler.Due(DateTime.UtcNow, _gameOpen, CurrentPolicy, out var why);
+            if (!woke && !due) continue;
+            if (why == "jogo abriu") Log.Info("jogo abriu: varredura na hora");
             try
             {
                 await ScanOnce(ct).ConfigureAwait(false);
@@ -427,8 +443,7 @@ public sealed class Agent : IDisposable
             {
                 Log.Error("varredura falhou", ex);
             }
-            try { await _scanWake.WaitAsync(TimeSpan.FromSeconds(CurrentPolicy.ScanSeconds), ct).ConfigureAwait(false); }
-            catch (OperationCanceledException) { return; }
+            _scanScheduler.Done(DateTime.UtcNow);
         }
     }
 
@@ -471,13 +486,45 @@ public sealed class Agent : IDisposable
 
     // ------------------------------------------------------------------ prints
 
-    private async Task PrintLoop(CancellationToken ct)
+    /// <summary>
+    /// A cada 5 s: ve se o jogo esta aberto (atualiza tela e monitor de entrada) e pergunta ao PrintScheduler se
+    /// e hora do print periodico (so com jogo, se a politica pedir; na hora em que o jogo abre).
+    /// </summary>
+    private async Task GameAndPrintLoop(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
-            try { await Task.Delay(TimeSpan.FromMinutes(CurrentPolicy.PrintMinutes), ct).ConfigureAwait(false); }
+            try
+            {
+                var policy = CurrentPolicy;
+                var (state, pid) = GameDetector.CurrentWithPid(policy);
+                _input.GamePid = pid;
+                _gameOpen = state.Running;
+                var name = state.Id is null ? null : policy.Games.FirstOrDefault(g => g.Id == state.Id)?.Name ?? state.Id;
+                bool changed;
+                lock (_lock)
+                {
+                    changed = _gameName != name;
+                    _gameName = name;
+                }
+                if (changed) Publish();
+
+                if (_printScheduler.Tick(DateTime.UtcNow, state.Running, policy, out var why))
+                {
+                    Log.Info("print periodico: " + why);
+                    await CaptureAndUploadAsync(PrintReasons.Periodic, ct).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("laco de jogo/print falhou", ex);
+            }
+            try { await Task.Delay(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
-            await CaptureAndUploadAsync(PrintReasons.Periodic, ct).ConfigureAwait(false);
         }
     }
 
@@ -493,22 +540,33 @@ public sealed class Agent : IDisposable
         }
         try
         {
-            byte[] jpeg;
-            try { jpeg = ScreenCapture.CapturePrimaryJpeg(); }
-            catch (Exception ex)
+            CaptureResult shot;
+            try
+            {
+                string? player, game;
+                lock (_lock)
+                {
+                    player = _device?.PlayerName;
+                    game = _gameName;
+                }
+                shot = await Task.Run(() => ScreenCapture.CaptureAll(player, game), ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Log.Warn("print falhou", ex);
                 return;
             }
-            var headers = new[]
+            var headers = new List<KeyValuePair<string, string>>
             {
-                new KeyValuePair<string, string>("X-AC-Boot", BootId),
-                new KeyValuePair<string, string>("X-AC-Reason", reason),
+                new("X-AC-Boot", BootId),
+                new("X-AC-Reason", reason),
+                new("X-AC-Monitors", shot.Monitors.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             };
-            var r = await _api.PostBytesAsync<PrintResponse>("api/ac/print", jpeg, "image/jpeg", headers, ct).ConfigureAwait(false);
+            if (shot.Black) headers.Add(new("X-AC-Note", "tela-preta"));
+            var r = await _api.PostBytesAsync<PrintResponse>("api/ac/print", shot.Jpeg, "image/jpeg", headers, ct).ConfigureAwait(false);
             NoteResult(r);
             if (HandleFatal(r)) return;
-            Log.Info($"print {reason}: {jpeg.Length / 1024} KB -> status {r.Status}");
+            Log.Info($"print {reason}: {shot.Monitors} monitor(es) {shot.Width}x{shot.Height} [{shot.Methods}]{(shot.Black ? " PRETO" : "")} {shot.Jpeg.Length / 1024} KB -> status {r.Status}");
         }
         catch (OperationCanceledException)
         {
@@ -544,9 +602,16 @@ public sealed class Agent : IDisposable
         Publish();
     }
 
+    private static int SafeMonitorCount()
+    {
+        try { return Screen.AllScreens.Length; }
+        catch { return 0; }
+    }
+
     public void Dispose()
     {
         Stop();
+        _input.Dispose();
         _api.Dispose();
     }
 }

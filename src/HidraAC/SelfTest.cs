@@ -12,21 +12,37 @@ public static class SelfTest
     public static int Run()
     {
         EnsureConsole();
+        try { Native.SetProcessDpiAwarenessContext(Native.DpiPerMonitorV2); } catch { /* Windows antigo */ }
         var sw = Stopwatch.StartNew();
         var policy = Policy.BuiltIn();
         var isAdmin = SystemProbe.IsAdmin();
         var buildHash = SystemProbe.Sha256File(SystemProbe.OwnExePath);
         var hwid = HwidCollector.Collect();
+        using var input = new InputMonitor();
+        input.Start();
 
         ScanResult result;
         Dictionary<string, object> stats;
         GameState game;
         using (var ctx = new ScanContext { Policy = policy, IsAdmin = isAdmin, StartupBuildHash = buildHash })
         {
-            result = new Scanner().Run(ctx);
+            result = new Scanner(input: input).Run(ctx);
             stats = ctx.Stats;
             var hit = GameDetector.Find(policy, ctx.Processes);
             game = hit is null ? new GameState() : new GameState { Id = hit.Value.Game.Id, Running = true };
+        }
+
+        object print;
+        try
+        {
+            var shot = ScreenCapture.CaptureAll("selftest", game.Id is null ? null : policy.Games.First(g => g.Id == game.Id).Name);
+            var file = Path.Combine(Path.GetTempPath(), "hidra-selftest-print.jpg");
+            File.WriteAllBytes(file, shot.Jpeg);
+            print = new { shot.Monitors, shot.Width, shot.Height, shot.Methods, shot.Black, Kb = shot.Jpeg.Length / 1024, File = file };
+        }
+        catch (Exception ex)
+        {
+            print = new { Error = ex.GetType().Name + ": " + ex.Message };
         }
 
         var services = stats.TryGetValue("services", out var s) ? (List<ServiceState>)s : ServiceInspector.Inspect(policy.RequiredServices);
@@ -47,6 +63,7 @@ public static class SelfTest
             FindingsOpen = AgentStates.OpenCount(result.Findings),
             Services = services.Select(x => new { x.Name, x.Exists, x.Running, x.Start, x.Ok }),
             Stats = stats,
+            Print = print,
             Findings = result.Findings,
             CheckErrors = result.Errors,
             DurationMs = (long)sw.Elapsed.TotalMilliseconds,

@@ -1,6 +1,6 @@
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
+
+
+
 using System.Security.Cryptography;
 using System.Text;
 using HidraAC.Core;
@@ -67,56 +67,3 @@ public sealed class TokenStore
     }
 }
 
-/// <summary>Print da tela principal em JPEG (largura maxima 1600, ate 2 MB).</summary>
-public static class ScreenCapture
-{
-    public const int MaxWidth = 1600;
-    public const int MaxBytes = 2 * 1024 * 1024;
-
-    public static byte[] CapturePrimaryJpeg()
-    {
-        var screen = Screen.PrimaryScreen ?? throw new InvalidOperationException("sem tela principal");
-        var b = screen.Bounds;
-        using var full = new Bitmap(b.Width, b.Height, PixelFormat.Format24bppRgb);
-        using (var g = Graphics.FromImage(full))
-        {
-            g.CopyFromScreen(b.Left, b.Top, 0, 0, b.Size, CopyPixelOperation.SourceCopy);
-        }
-
-        var (w, h) = ImageMath.FitWidth(b.Width, b.Height, MaxWidth);
-        Bitmap img = full;
-        Bitmap? scaled = null;
-        if (w != b.Width)
-        {
-            scaled = new Bitmap(w, h, PixelFormat.Format24bppRgb);
-            using var g = Graphics.FromImage(scaled);
-            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.DrawImage(full, 0, 0, w, h);
-            img = scaled;
-        }
-        try
-        {
-            foreach (var q in new long[] { 60, 45, 30 })
-            {
-                var bytes = Encode(img, q);
-                if (bytes.Length <= MaxBytes) return bytes;
-            }
-            throw new InvalidOperationException("print grande demais");
-        }
-        finally
-        {
-            scaled?.Dispose();
-        }
-    }
-
-    private static byte[] Encode(Bitmap img, long quality)
-    {
-        var codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
-        using var ps = new EncoderParameters(1);
-        ps.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
-        using var ms = new MemoryStream();
-        img.Save(ms, codec, ps);
-        return ms.ToArray();
-    }
-}

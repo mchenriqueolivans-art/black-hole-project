@@ -65,6 +65,8 @@ public sealed class HeartbeatRequest
     public string BuildHash { get; set; } = "";
     public bool Debugger { get; set; }
     public bool Admin { get; set; }
+    /// <summary>Quantos monitores o PC tem (v1.1).</summary>
+    public int Monitors { get; set; }
 }
 
 public sealed class HeartbeatResponse
