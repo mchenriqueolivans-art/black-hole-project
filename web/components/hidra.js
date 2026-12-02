@@ -123,7 +123,7 @@ function liveTab(session,tournamentId,back){
       <td>${d.servicesOff.length?`<span class="bh-hd-warn">${h(d.servicesOff.join(", "))}</span>`:"Todos ligados"}</td>
       <td>${d.open_alerts?`<a class="bh-hd-warn" href="/admin/hidra/jogador/${h(d.discord_id)}">${d.open_alerts} alerta(s)</a>`:"—"}</td>
       <td>${h(ago(d.last_seen,now))}${d.last_print?` · <a href="/admin/hidra/print/${Number(d.last_print)}" target="_blank" rel="noopener">último print</a>`:""}</td>
-      <td class="bh-hd-actions">${d.online?form(session,"/admin/hidra/comando",{device_id:d.id,comando:"print"},d.command==="print"?"Print pedido…":"Print agora","ghost",back)+form(session,"/admin/hidra/comando",{device_id:d.id,comando:"rescan"},"Varrer agora","ghost",back):""}</td>
+      <td class="bh-hd-actions">${d.online?form(session,"/admin/hidra/comando",{device_id:d.id,comando:"print"},d.command==="print"?"Print pedido…":"Print agora","ghost",back)+form(session,"/admin/hidra/comando",{device_id:d.id,comando:"rescan"},d.command==="rescan"?"Conferindo…":"Conferir PC agora","ghost",back):'<span class="bh-hd-sub">—</span>'}</td>
     </tr>`).join("");
   const missing=board.missing.length?panel("Inscritos sem o Hidra AC",`<ul class="bh-hd-missing">${board.missing.map(m=>`<li><a href="/admin/hidra/jogador/${h(m.discord_id)}">${h(m.name)}</a></li>`).join("")}</ul>`,
     {hint:"Jogadores deste campeonato que nunca conectaram o app. Cobre antes de começar a partida."}):"";
