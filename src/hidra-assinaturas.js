@@ -21,6 +21,7 @@ const KIND_LABEL={process:"Programa (processo)",window:"Título de janela",drive
 const SEVERITIES=["low","medium","high"];
 const HEX64=/^[a-f0-9]{64}$/;
 const SOURCES=new Set(["process","driver","module","downloads","desktop","temp"]);
+const MAX_FILES_PER_DEVICE=20000;
 const clip=(v,n)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,n);
 
 // ---- política dinâmica ------------------------------------------------------------------------
@@ -91,10 +92,19 @@ function addFiles(device,body,{now=Date.now()}={}){
   if(!list||list.length>500)throw new hidra.HidraError(400,"invalid_request","Envie de 1 a 500 arquivos.");
   const known=new Map(store.all("SELECT value,label,severity FROM hidra_signatures WHERE kind='hash' AND removed_at IS NULL").map(r=>[r.value,r]));
   const hits=[];let accepted=0;
+  // Teto de arquivos diferentes por PC (um PC de verdade tem alguns milhares de executáveis): passou disso,
+  // só atualiza os já conhecidos e confere as assinaturas — não guarda mais nada novo.
+  let room=MAX_FILES_PER_DEVICE-store.row("SELECT COUNT(*) n FROM hidra_file_sightings WHERE device_id=?",device.id).n;
   store.tx(()=>{
     for(const f of list){
       const sha=String(f?.sha256||"").toLowerCase();
       if(!HEX64.test(sha))continue;
+      if(room<=0&&!store.row("SELECT 1 x FROM hidra_file_sightings WHERE sha256=? AND device_id=?",sha,device.id)){
+        const sig=known.get(sha);
+        if(sig)hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:clip(f.path,400)||clip(f.name,160)});
+        continue;
+      }
+      room--;
       const name=clip(f.name,160),path=clip(f.path,400),signer=clip(f.signer,120);
       const size=Number.isSafeInteger(Number(f.size))&&Number(f.size)>=0?Number(f.size):0;
       const source=SOURCES.has(f.source)?f.source:"process";

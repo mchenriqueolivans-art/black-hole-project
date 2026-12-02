@@ -32,6 +32,15 @@ const DEDUPE_MS=30*60*1000;
 const PRINT_MAX_BYTES=3*1024*1024;
 const PRINT_KEEP_MS=7*24*60*60*1000;
 const PRINT_MIN_GAP_MS=10*1000;
+/*
+ * Tetos por PC (leitura global de segurança, 2026-12-02). Um app adulterado com um token válido não pode
+ * encher o disco nem o banco: o uso normal fica muito abaixo (≈30 prints/h em jogo, dezenas de achados/h).
+ * Passou do teto: o servidor para de guardar e gera o alerta APP_FLOOD.
+ */
+const PRINTS_PER_HOUR=120;
+const FINDINGS_PER_HOUR=400;
+const FINDINGS_KEEP_LOW_MS=7*24*60*60*1000;   // info/leve
+const FINDINGS_KEEP_MS=60*24*60*60*1000;      // médio/grave não confirmados (confirmado fica: é a prova do banimento)
 const MAX_DEVICES_PER_ACCOUNT=3;
 const SEVERITIES=["info","low","medium","high"];
 const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODULE_MATCH","MODULE_SUSPICIOUS_DIR",
@@ -47,7 +56,9 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // Destaque do relatório de telagem (gerado no servidor por src/hidra-telagem.js).
   "REPORT_FLAG",
   // Segurança (servidor): app modificado, sinal de outro PC, Hidra fechado/derrubado com o jogo aberto.
-  "APP_UNOFFICIAL","DEVICE_MISMATCH","APP_CLOSED_IN_GAME","APP_SILENT_IN_GAME",
+  "APP_UNOFFICIAL","DEVICE_MISMATCH","APP_CLOSED_IN_GAME","APP_SILENT_IN_GAME","APP_FLOOD",
+  // v1.7: o próprio app percebe que ficou congelado (processo suspenso) ou sem conseguir falar com o site.
+  "APP_SUSPENDED","HEARTBEAT_GAP",
   // Assinaturas aprendidas (protocolo v1.3): impressão digital e texto dentro de executável.
   "HASH_MATCH","STRING_MATCH",
   // Protocolo v1.4: comportamento (IMP/MSQ/ELV), janelas escondidas/overlay, acesso ao jogo; e regras da staff.
@@ -432,6 +443,9 @@ function securityChecks(device,body,now){
   // Só cobra quando há versão publicada (em teste local sem instalador não acusa) e o app mandou o hash.
   if(official.size&&HEX64.test(build)&&!official.has(build))
     out.push({code:"APP_UNOFFICIAL",severity:"high",label:"Hidra AC que não é o oficial",detail:"impressão digital "+build.slice(0,16)+"… (versão "+clip(body?.app_version,20)+")"});
+  // O app oficial manda a impressão digital em todo sinal desde a 1ª versão: sinal sem ela não veio do app oficial.
+  else if(official.size&&!HEX64.test(build))
+    out.push({code:"APP_UNOFFICIAL",severity:"high",label:"Sinal sem a impressão digital do app",detail:"o Hidra AC oficial sempre informa (versão "+clip(body?.app_version,20)+")"});
   const hw=hwidOf(body?.hwid);
   if(hw.machine||hw.board||hw.disk){
     const parts=[["machine",device.hw_machine],["board",device.hw_board],["disk",device.hw_disk]].filter(([k,v])=>v&&hw[k]);
@@ -449,8 +463,10 @@ function watchdog(now=Date.now()){
   let n=0;
   for(const d of rows){
     const game=POLICY.games.find(g=>g.id===d.game_id)?.name||d.game_id;
+    // Silêncio sozinho é médio: queda de internet ou de energia dá o mesmo sintoma. O que distingue é a volta —
+    // o app (v1.7) conta se ficou congelado (APP_SUSPENDED, grave) ou só sem rede (HEARTBEAT_GAP, informativo).
     const f=d.stopped_at?{code:"APP_CLOSED_IN_GAME",severity:"medium",label:"Fechou o Hidra AC com o jogo aberto",detail:game}
-      :{code:"APP_SILENT_IN_GAME",severity:"high",label:"Hidra AC parou de responder com o jogo aberto",detail:game+" · último sinal "+new Date(d.last_seen).toISOString()};
+      :{code:"APP_SILENT_IN_GAME",severity:"medium",label:"Hidra AC parou de responder com o jogo aberto",detail:game+" · último sinal "+new Date(d.last_seen).toISOString()+" · pode ser queda de internet/energia; veja se voltou com aviso de app congelado"};
     addFindings(d,{findings:[f]},{now});
     // Não repete: limpa o jogo do aparelho (volta quando o app mandar sinal de novo).
     store.run("UPDATE hidra_devices SET game_id=NULL WHERE id=?",d.id);
@@ -508,7 +524,7 @@ function addFindings(device,body,{now=Date.now()}={}){
   const list=Array.isArray(body?.findings)?body.findings:null;
   if(!list||list.length>50)throw new HidraError(400,"invalid_request","Envie de 1 a 50 achados.");
   const fresh=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id);
-  let accepted=0;
+  let accepted=0,room=FINDINGS_PER_HOUR-store.row("SELECT COUNT(*) n FROM hidra_findings WHERE device_id=? AND first_seen>?",device.id,now-3600000).n,flooded=false;
   const graves=[];
   store.tx(()=>{
     for(const f of list){
@@ -519,7 +535,9 @@ function addFindings(device,body,{now=Date.now()}={}){
       const key=sha256(code+"|"+label.toLowerCase()+"|"+detail.toLowerCase());
       const existing=store.row("SELECT id FROM hidra_findings WHERE device_id=? AND dedupe_key=? AND last_seen>? ORDER BY id DESC LIMIT 1",device.id,key,now-DEDUPE_MS);
       if(existing)store.run("UPDATE hidra_findings SET last_seen=?,hits=hits+1 WHERE id=?",now,existing.id);
+      else if(room<=0&&code!=="APP_FLOOD"){flooded=true;continue;}
       else{
+        room--;
         store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen,data_json)
           VALUES(?,?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now,JSON.stringify(cleanData(f?.data)));
         if(severity==="high")graves.push({code,label,detail});
@@ -528,11 +546,17 @@ function addFindings(device,body,{now=Date.now()}={}){
     }
   });
   notifyStaff(device,graves,now);
+  if(flooded)flood(device,"achados",now);
   // Regras da staff (src/hidra-regras.js) rodam de novo com os achados novos — menos quando quem
   // chamou foi o próprio motor de regras (evita laço).
   if(accepted&&!list.every(f=>f?.code==="RULE_MATCH"))
     try{require("./hidra-regras").evaluateDevice(device,{now});}catch(error){console.error("[HIDRA] regras:",error.message);}
   return {accepted};
+}
+/** Passou de um teto por PC: um alerta (dedupe de 30 min) em vez de guardar tudo. O app oficial nunca chega perto. */
+function flood(device,what,now=Date.now()){
+  try{addFindings(device,{findings:[{code:"APP_FLOOD",severity:"medium",label:"App mandando dados demais",detail:what+" acima do limite por hora; o excesso foi descartado (possível app adulterado)"}]},{now});}
+  catch(error){console.error("[HIDRA] excesso:",error.message);}
 }
 /** Campos estruturados de um achado (protocolo v1.4): objeto plano, até 20 chaves, texto até 300. */
 function cleanData(raw){
@@ -558,6 +582,11 @@ function savePrint(device,buffer,{reason="periodico",note="",monitors=0,now=Date
   const why=PRINT_REASONS.has(reason)?reason:"periodico";
   const last=store.row("SELECT created_at FROM hidra_prints WHERE device_id=? ORDER BY id DESC LIMIT 1",device.id);
   if(why==="periodico"&&last&&now-last.created_at<PRINT_MIN_GAP_MS)throw new HidraError(429,"rate_limited","Prints muito seguidos.");
+  // Teto por hora para qualquer motivo ("achado" e "pedido" não têm o intervalo mínimo acima).
+  if(store.row("SELECT COUNT(*) n FROM hidra_prints WHERE device_id=? AND created_at>?",device.id,now-3600000).n>=PRINTS_PER_HOUR){
+    flood(device,"prints",now);
+    throw new HidraError(429,"rate_limited","Prints demais nesta hora.");
+  }
   const dir=printsDir();
   fs.mkdirSync(dir,{recursive:true});
   const file=`${device.id}-${now}-${crypto.randomBytes(4).toString("hex")}.jpg`;
@@ -567,7 +596,7 @@ function savePrint(device,buffer,{reason="periodico",note="",monitors=0,now=Date
   // note: aviso do app sobre a imagem (ex.: "tela-preta" = o jogo não deixou capturar).
   const screens=Number.isInteger(Number(monitors))&&Number(monitors)>=0&&Number(monitors)<=16?Number(monitors):0;
   const info=store.run("INSERT INTO hidra_prints(device_id,discord_id,file,bytes,reason,game_id,created_at,note,monitors) VALUES(?,?,?,?,?,?,?,?,?)",
-    device.id,device.discord_id,file,buffer.length,why,game,now,/^[a-z-]{1,30}$/.test(String(note))?String(note):"",screens);
+    device.id,device.discord_id,file,buffer.length,why,game,now,/^[\w :.-]{1,40}$/.test(String(note))?String(note):"",screens);
   // Pedido da staff atendido: limpa o comando.
   if(why==="pedido")store.run("UPDATE hidra_devices SET command=NULL WHERE id=? AND command='print'",device.id);
   return {id:Number(info.lastInsertRowid)};
@@ -583,13 +612,13 @@ function latestScreens({tournamentId=null,now=Date.now()}={}){
     .filter(r=>!only||only.has(String(r.discord_id)))
     .map(r=>({...r,name:r.display_name||r.username||"Jogador",online:isOnline(r,now)}));
 }
-/** Arquivo do print (só para a staff). null se não existir. */
 /** Bytes do print já decifrados (para a staff). null se não existir ou não abrir. */
 function readPrint(id){
   const f=printFile(id);
   if(!f)return null;
   try{return {row:f.row,data:require("./hidra-crypto").open(fs.readFileSync(f.full))};}catch(error){console.error("[HIDRA] print:",error.message);return null;}
 }
+/** Arquivo do print no disco (pode estar criptografado: para ler use readPrint). null se não existir. */
 function printFile(id){
   const row=store.row("SELECT * FROM hidra_prints WHERE id=?",Number(id));
   if(!row||!/^[\w.-]+\.jpg$/.test(row.file))return null;
@@ -724,6 +753,14 @@ function purgeOld(now=Date.now()){
     store.run("DELETE FROM hidra_prints WHERE id=?",p.id);
   }
   store.run("DELETE FROM hidra_pair_codes WHERE expires_at<?",now-86400000);
+  // O banco não cresce para sempre: avisos informativos/leves saem em 7 dias; médios e graves em 60 dias.
+  // Alerta CONFIRMADO pela staff nunca sai sozinho (é a prova de um banimento).
+  store.run("DELETE FROM hidra_findings WHERE status!='confirmed' AND severity IN ('info','low') AND last_seen<?",now-FINDINGS_KEEP_LOW_MS);
+  store.run("DELETE FROM hidra_findings WHERE status!='confirmed' AND last_seen<?",now-FINDINGS_KEEP_MS);
+  try{store.run("DELETE FROM hidra_rule_hits WHERE fired_at<?",now-FINDINGS_KEEP_LOW_MS);}catch{/* sem regras */}
+  // Arquivos vistos há mais de 60 dias saem (os marcados como cheat continuam em hidra_signatures).
+  store.run("DELETE FROM hidra_file_sightings WHERE last_seen<?",now-FINDINGS_KEEP_MS);
+  store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
   return old.length;
 }
 

@@ -79,7 +79,10 @@ function parseCond(text,line){
     const field=m[1].toLowerCase();
     if(op==="existe")return {field,op};
     const values=parseValues(m[2],line);
-    if(op==="~")try{values.forEach(v=>new RegExp(v,"i"));}catch{throw new RuleError(line,"Expressão regular inválida: "+values[0]);}
+    if(op==="~"){
+      if(values.some(v=>v.length>200))throw new RuleError(line,"Expressão regular grande demais (máximo 200 caracteres).");
+      try{values.forEach(v=>new RegExp(v,"i"));}catch{throw new RuleError(line,"Expressão regular inválida: "+values[0]);}
+    }
     return {field,op:op.toLowerCase(),values};
   }
   throw new RuleError(line,"Não entendi a condição: "+t.slice(0,60));
@@ -166,17 +169,31 @@ function normalize(rec,extra={}){
   if(out.quando==null)out.quando=out.inicio??out.ultima??out.instalado_em??null;
   return out;
 }
+const reportCache=new Map();   // device_id → {id,data}; os mais recentes ficam
+const REPORT_CACHE_MAX=6;
 /** Registros de cada fonte para um PC: último relatório de telagem (até 6 h), achados (2 h) e arquivos vistos. */
 function sourcesFor(device,{now=Date.now(),report=null}={}){
   const cache={};
-  let rep=report;
-  if(!rep){const r=store.row("SELECT id FROM hidra_reports WHERE device_id=? AND created_at>? ORDER BY id DESC LIMIT 1",device.id,now-6*36e5);
-    if(r)rep=require("./hidra-telagem").loadReport(r.id)?.data||null;}
+  // O relatório só é aberto (decifrar + descomprimir + ler) se alguma regra usar uma fonte de telagem, e o
+  // último aberto de cada PC fica na memória: achados chegam a cada poucos segundos e não podem reler o disco.
+  let rep=report,loaded=Boolean(report);
+  const getReport=()=>{
+    if(loaded)return rep;
+    loaded=true;
+    const r=store.row("SELECT id FROM hidra_reports WHERE device_id=? AND created_at>? ORDER BY id DESC LIMIT 1",device.id,now-6*36e5);
+    if(!r)return rep=null;
+    const hit=reportCache.get(device.id);
+    if(hit&&hit.id===r.id)return rep=hit.data;
+    rep=require("./hidra-telagem").loadReport(r.id)?.data||null;
+    if(rep){reportCache.delete(device.id);reportCache.set(device.id,{id:r.id,data:rep});
+      while(reportCache.size>REPORT_CACHE_MAX)reportCache.delete(reportCache.keys().next().value);}
+    return rep;
+  };
   return name=>{
     if(cache[name])return cache[name];
     const out=[];
     for(const s of FONTES[name]||[]){
-      if(s.startsWith("telagem:")){const sec=s.slice(8);for(const r of rep?.sections?.[sec]||[])out.push(normalize(r,{secao:sec}));}
+      if(s.startsWith("telagem:")){const sec=s.slice(8);for(const r of getReport()?.sections?.[sec]||[])out.push(normalize(r,{secao:sec}));}
       else if(s==="db:achados"){
         for(const f of store.all("SELECT code,severity,label,detail,data_json,last_seen FROM hidra_findings WHERE device_id=? AND last_seen>? AND code!='RULE_MATCH'",device.id,now-2*36e5)){
           let d={};try{d=JSON.parse(f.data_json||"{}");}catch{d={};}
@@ -249,7 +266,12 @@ function run(device,parsed,{now=Date.now(),report=null,dryRun=false}={}){
     fired.push({rule:rule.key,name,level:rule.level,count:recs.length,sample:recs.slice(0,5)});
   }
   if(!dryRun&&fired.length){
-    for(const f of fired)store.run("INSERT INTO hidra_rule_hits(device_id,rule_key,rule_name,count,fired_at) VALUES(?,?,?,?,?)",device.id,f.rule,f.name,f.count,now);
+    // Um disparo por regra e PC a cada 30 min (os repetidos só atualizam o horário): a tabela não cresce a cada avaliação.
+    for(const f of fired){
+      const r=store.run(`UPDATE hidra_rule_hits SET fired_at=?,count=?,rule_name=? WHERE id=(SELECT id FROM hidra_rule_hits
+        WHERE device_id=? AND rule_key=? AND fired_at>? ORDER BY id DESC LIMIT 1)`,now,f.count,f.name,device.id,f.rule,now-30*60000);
+      if(!r.changes)store.run("INSERT INTO hidra_rule_hits(device_id,rule_key,rule_name,count,fired_at) VALUES(?,?,?,?,?)",device.id,f.rule,f.name,f.count,now);
+    }
     const s=f=>f.sample[0]||{};
     hidra.addFindings(device,{findings:fired.slice(0,50).map(f=>({code:"RULE_MATCH",severity:f.level,label:f.name,
       detail:String(s(f).caminho||s(f).nome||s(f).detalhe||s(f).processo||"")+(f.count>1?` (+${f.count-1})`:""),data:{regra:f.rule,contagem:f.count}}))},{now});

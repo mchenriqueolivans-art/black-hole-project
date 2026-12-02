@@ -129,3 +129,93 @@ test("teste de menu: a staff pede, o app recebe o comando uma vez e o resultado 
   assert.match(await (await get("/admin/hidra?aba=alertas")).text(),/Teste de menu/);
   assert.ok(store.row("SELECT 1 x FROM audit_logs WHERE event='hidra.command.teste-menu' AND actor=?",org));
 });
+
+// ---- leitura global de segurança (2026-12-02): tetos por PC, limpeza do banco e app sem impressão digital ----
+function newDevice(tag){
+  const id="22222222222222256"+tag;
+  community.syncDiscordProfile({id,username:"teto"+tag,global_name:"Teto "+tag,avatar:null});
+  const {code}=hidra.createPairCode(id);
+  const tk=hidra.pair({code,hwid:{machine:hex("teto"+tag)},device_name:"PC-TETO"+tag,app_version:"1.0.0"}).token;
+  return {id,device:hidra.authDevice("Bearer "+tk),token:tk};
+}
+
+test("tetos por PC: prints, achados, telagens e arquivos param de ser guardados e viram o alerta APP_FLOOD",()=>{
+  const T=Date.now();
+  const a=newDevice("10");
+  // 120 prints "pedido" em uma hora passam; o 121º é recusado (o motivo "pedido" não tinha limite nenhum).
+  for(let i=0;i<120;i++)hidra.savePrint(a.device,jpeg(2),{reason:"pedido",now:T+i});
+  assert.throws(()=>hidra.savePrint(a.device,jpeg(2),{reason:"pedido",now:T+500}),e=>e.status===429);
+  assert.throws(()=>hidra.savePrint(a.device,jpeg(2),{reason:"achado",now:T+600}),e=>e.status===429);
+  assert.ok(store.row("SELECT 1 x FROM hidra_findings WHERE device_id=? AND code='APP_FLOOD'",a.device.id));
+  assert.ok(hidra.savePrint(a.device,jpeg(2),{reason:"pedido",now:T+3600000+1000}).id,"na hora seguinte volta a aceitar");
+  // A nota do print do teste de menu é aceita; lixo é descartado.
+  const ok=hidra.savePrint(a.device,jpeg(3),{reason:"pedido",note:"teste-menu: Insert",now:T+3600000+2000});
+  assert.equal(store.row("SELECT note FROM hidra_prints WHERE id=?",ok.id).note,"teste-menu: Insert");
+  const bad=hidra.savePrint(a.device,jpeg(3),{reason:"pedido",note:"<script>alert(1)</script>",now:T+3600000+3000});
+  assert.equal(store.row("SELECT note FROM hidra_prints WHERE id=?",bad.id).note,"");
+
+  // Achados: 400 linhas novas por hora; o resto é descartado, mas os repetidos continuam somando.
+  const b=newDevice("11");
+  const batch=(from,n)=>({findings:Array.from({length:n},(_,i)=>({code:"PROCESS_MATCH",severity:"low",label:"x",detail:"proc-"+(from+i)}))});
+  for(let k=0;k<10;k++)hidra.addFindings(b.device,batch(k*50,50),{now:T});
+  const count=()=>store.row("SELECT COUNT(*) n FROM hidra_findings WHERE device_id=? AND code='PROCESS_MATCH'",b.device.id).n;
+  assert.equal(count(),400);
+  hidra.addFindings(b.device,batch(0,1),{now:T+1000});
+  assert.equal(store.row("SELECT hits FROM hidra_findings WHERE device_id=? AND detail='proc-0'",b.device.id).hits,2);
+  assert.equal(store.all("SELECT 1 x FROM hidra_findings WHERE device_id=? AND code='APP_FLOOD'",b.device.id).length,1,"um alerta só");
+
+  // Telagens: 12 por hora, recusado antes de descomprimir.
+  const c=newDevice("12");
+  for(let i=0;i<12;i++)telagem.saveReport(c.device,report("r"+i+".exe"),{now:T+i});
+  assert.throws(()=>telagem.saveReport(c.device,Buffer.alloc(64,1),{now:T+50}),e=>e.status===429,"nem tenta abrir o arquivo");
+});
+
+test("sinal sem a impressão digital do app é acusado quando existe versão oficial publicada",()=>{
+  const d=newDevice("13");
+  const official=crypto.createHash("sha256").update("oficial").digest("hex");
+  hidra.rememberBuilds([official]);
+  const beat=(seq,extra)=>hidra.heartbeat(hidra.authDevice("Bearer "+d.token),{seq,boot_id:"boot-fp-000001",app_version:"1.3.0",...extra});
+  beat(1,{build_hash:official});
+  assert.equal(store.all("SELECT 1 x FROM hidra_findings WHERE device_id=? AND code='APP_UNOFFICIAL'",d.device.id).length,0);
+  beat(2,{});
+  const f=store.row("SELECT severity,label FROM hidra_findings WHERE device_id=? AND code='APP_UNOFFICIAL'",d.device.id);
+  assert.equal(f.severity,"high");assert.match(f.label,/impressão digital/);
+  hidra.rememberBuilds([]);
+});
+
+test("vigia: silêncio com o jogo aberto é médio (pode ser internet); app congelado relatado pelo app é grave",()=>{
+  const d=newDevice("14"),T=Date.now();
+  hidra.heartbeat(d.device,{seq:1,boot_id:"boot-vig-000001",app_version:"1.3.0",game:{id:"valorant",running:true}},{now:T});
+  hidra.watchdog(T+60000);
+  const s=store.row("SELECT severity,detail FROM hidra_findings WHERE device_id=? AND code='APP_SILENT_IN_GAME'",d.device.id);
+  assert.equal(s.severity,"medium");assert.match(s.detail,/internet/);
+  hidra.addFindings(d.device,{findings:[{code:"APP_SUSPENDED",severity:"high",label:"Processo do Hidra AC ficou congelado 95 s",detail:"relógio do app parou; rede ok"},
+    {code:"HEARTBEAT_GAP",severity:"info",label:"Sem conexão por 40 s",detail:"3 envios falharam"}]},{now:T+70000});
+  assert.equal(store.row("SELECT severity FROM hidra_findings WHERE device_id=? AND code='APP_SUSPENDED'",d.device.id).severity,"high");
+  assert.ok(store.row("SELECT 1 x FROM hidra_findings WHERE device_id=? AND code='HEARTBEAT_GAP'",d.device.id));
+});
+
+test("limpeza automática: avisos leves saem em 7 dias, médios/graves em 60, confirmados ficam; regras não empilham disparos",()=>{
+  const d=newDevice("15"),T=Date.now();
+  hidra.addFindings(d.device,{findings:[{code:"SECURITY_POSTURE",severity:"info",label:"info",detail:"a"},{code:"PROCESS_MATCH",severity:"high",label:"grave",detail:"b"},
+    {code:"PROCESS_MATCH",severity:"high",label:"grave confirmado",detail:"c"}]},{now:T});
+  const idc=store.row("SELECT id FROM hidra_findings WHERE device_id=? AND detail='c'",d.device.id).id;
+  hidra.decideFinding(org,idc,"confirm",{now:T});
+  const left=()=>store.all("SELECT detail FROM hidra_findings WHERE device_id=? AND code!='RULE_MATCH' ORDER BY detail",d.device.id).map(r=>r.detail);
+  hidra.purgeOld(T+8*86400000);
+  assert.deepEqual(left(),["b","c"],"o informativo saiu");
+  hidra.purgeOld(T+61*86400000);
+  assert.deepEqual(left(),["c"],"o confirmado é prova e fica");
+
+  // Regra que dispara em toda avaliação: uma linha só em hidra_rule_hits dentro de 30 min.
+  const regras=require("../src/hidra-regras");
+  const parsed=regras.parse('regra "Sempre" {\n id = sempre\n nivel = info\n fonte = achados\n codigo = "PROCESS_MATCH"\n}');
+  assert.deepEqual(parsed.errors,[]);
+  const e=newDevice("16");
+  hidra.addFindings(e.device,{findings:[{code:"PROCESS_MATCH",severity:"low",label:"x",detail:"y"}]},{now:T});
+  for(let i=0;i<5;i++)assert.equal(regras.run(e.device,parsed,{now:T+i*60000}).length,1);
+  assert.equal(store.row("SELECT COUNT(*) n FROM hidra_rule_hits WHERE device_id=? AND rule_key='sempre'",e.device.id).n,1);
+  regras.run(e.device,parsed,{now:T+40*60000});
+  assert.equal(store.row("SELECT COUNT(*) n FROM hidra_rule_hits WHERE device_id=? AND rule_key='sempre'",e.device.id).n,2,"depois de 30 min conta de novo");
+  assert.match(regras.parse('regra "R" {\n fonte = achados\n nome ~ "'+"a".repeat(201)+'"\n}').errors[0].msg,/grande demais/);
+});

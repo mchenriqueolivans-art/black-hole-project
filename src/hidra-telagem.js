@@ -20,6 +20,7 @@ const MAX_GZ=4*1024*1024;
 const MAX_JSON=40*1024*1024;
 const KEEP_MS=7*24*60*60*1000;
 const MIN_GAP_MS=2*60*1000;
+const REPORTS_PER_HOUR=12;
 const REASONS=new Set(["inicio","jogo","pedido"]);
 // Seções aceitas, com o teto de itens do protocolo e os campos de texto que guardamos.
 const SECTIONS={
@@ -163,6 +164,10 @@ function lastMinuteCleanup(report,flags){
 /** POST /api/ac/relatorio. buffer = corpo gzip. */
 function saveReport(device,buffer,{now=Date.now()}={}){
   if(!Buffer.isBuffer(buffer)||buffer.length<20||buffer.length>MAX_GZ)throw new hidra.HidraError(413,"too_large","Relatório vazio ou maior que 4 MB.");
+  // Teto por PC ANTES de descomprimir (abrir e analisar um relatório custa processador e disco): o uso normal
+  // é um ao abrir o app, um quando o jogo abre e os pedidos da staff.
+  if(store.row("SELECT COUNT(*) n FROM hidra_reports WHERE device_id=? AND created_at>?",device.id,now-3600000).n>=REPORTS_PER_HOUR)
+    throw new hidra.HidraError(429,"rate_limited","Relatórios demais nesta hora.");
   let json;
   try{json=JSON.parse(zlib.gunzipSync(buffer,{maxOutputLength:MAX_JSON}).toString("utf8"));}
   catch{throw new hidra.HidraError(400,"invalid_report","Relatório ilegível (envie JSON comprimido com gzip).");}
