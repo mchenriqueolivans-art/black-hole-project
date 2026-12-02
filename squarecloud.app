@@ -1,6 +1,6 @@
 MAIN=app-start.js
 VERSION=recommended
-MEMORY=768
+MEMORY=1536
 DISPLAY_NAME=BLACK HOLE CUP - Aplicativo
 RUNTIME=nodejs
 SUBDOMAIN=blackholecup-bot
