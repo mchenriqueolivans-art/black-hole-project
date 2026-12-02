@@ -174,3 +174,5 @@ Os 8 serviços obrigatórios (regra das ligas): `PcaSvc`, `DPS`, `DusmSvc` (Data
   Cabeçalho `X-AC-Monitors: <n>` no upload e campo `monitors` (inteiro) no sinal.
 - `X-AC-Note: tela-preta` quando a captura saiu preta mesmo depois de tentar DXGI e GDI.
 - Marca d'água no canto: "Hidra AC · jogador · dd/MM HH:mm:ss · jogo".
+
+- `scan_seconds_in_game` (número): com jogo da política aberto, varredura completa nesse intervalo; ausente = `scan_seconds`. Na transição jogo fechado→aberto, varredura completa na hora. A conferência é sempre automática; o comando `rescan` da staff só antecipa.
