@@ -88,7 +88,7 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.02-7",
+  version:"2026.12.02-8",
   // Teclas que o "teste de menu" aperta (as mais usadas para abrir menu de cheat).
   menu_probe_keys:["Insert","Home","End","Delete","F8","RightShift"],
   min_app_version:"1.0.0",
@@ -122,6 +122,9 @@ const POLICY=Object.freeze({
     {id:"fate-trigger",name:"Fate Trigger",exe:["FateTrigger.exe","FateTrigger-Win64-Shipping.exe"]}, // confirmar
     {id:"valorant",name:"VALORANT",exe:["VALORANT-Win64-Shipping.exe"]},
     {id:"fortnite",name:"Fortnite",exe:["FortniteClient-Win64-Shipping.exe"]},
+    {id:"pubg",name:"PUBG: Battlegrounds",exe:["TslGame.exe"]},
+    // Warzone roda dentro do Call of Duty HQ (cod.exe); versões antigas usavam ModernWarfare.exe.
+    {id:"warzone",name:"Call of Duty: Warzone",exe:["cod.exe","ModernWarfare.exe"]},
     {id:"capa-hero",name:"Capa Hero",exe:["CapaHero.exe"]}, // confirmar
     // Free Fire no PC roda em emulador: o "jogo" é o emulador.
     {id:"free-fire",name:"Free Fire (emulador)",exe:["HD-Player.exe","MEmu.exe","dnplayer.exe","Ld9BoxHeadless.exe","MuMuPlayer.exe","AndroidEmulatorEn.exe"]}
