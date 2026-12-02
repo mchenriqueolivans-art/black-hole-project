@@ -716,3 +716,52 @@
 .bh-gt-next:hover,.bh-gt-next:focus-within{transform:none;box-shadow:0 24px 70px rgba(0,0,0,.5)}
 .bh-gt-next:hover .bh-gt-next-art,.bh-gt-next:focus-within .bh-gt-next-art{transform:none;filter:none}
 @media (prefers-reduced-motion:reduce){.bh-gt-next:hover::before{animation:none}.bh-gt-next:hover::after{transition:none}}
+
+/* ---- Página do jogo no modelo A2 do quadro (dono, 2026-12-02): lateral com a arte, o nome e os
+   tipos de campeonato; os cards inteiros já na primeira tela, à direita. ---- */
+.bh-gx{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:calc(100vh - 3.75rem)}
+.bh-gx-side{position:sticky;top:3.75rem;align-self:start;height:calc(100vh - 3.75rem);display:flex;flex-direction:column;gap:6px;
+  background:#06050b;border-right:1px solid rgba(255,255,255,.07);overflow-y:auto;scrollbar-width:thin;z-index:2}
+.bh-gx-art{position:relative;flex:none;height:210px;overflow:hidden}
+.bh-gx-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 15%}
+.bh-gx-art::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#06050b 4%,rgba(6,5,11,.55) 45%,transparent 75%)}
+.bh-gx-name{position:absolute;left:20px;right:16px;bottom:10px;z-index:1}
+.bh-gx-name .bh-gt-crumb{font-size:.75rem;margin:0 0 4px}
+.bh-gx-kicker{margin:0;font-size:.66rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#a78bfa}
+.bh-gx-name h1{margin:2px 0 0;font-size:2.4rem;line-height:.92;font-weight:900;font-stretch:125%;text-transform:uppercase;overflow-wrap:anywhere}
+.bh-gx .bh-gx-label{margin:12px 20px 4px;font-size:.68rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#a78bfa}
+.bh-gx .bh-gx-note{margin:14px 20px;color:var(--ga-mute,#a49cba);font-size:.88rem;line-height:1.5}
+.bh-gx-side .bh-gt-types{flex-direction:column;flex-wrap:nowrap;gap:4px;padding:0 14px}
+.bh-gx-side .bh-gt-type{border-radius:12px;padding:9px 12px;gap:10px;background:transparent;border-color:transparent}
+.bh-gx-side .bh-gt-type:hover{transform:none;background:rgba(167,139,250,.08);border-color:rgba(167,139,250,.3)}
+.bh-ga .bh-gx-side .bh-gt-type.is-on{background:rgba(167,139,250,.16);border-color:#a78bfa;color:#fff;box-shadow:0 0 22px rgba(124,58,237,.25)}
+.bh-ga .bh-gx-side .bh-gt-type.is-on svg{color:var(--c)}
+.bh-gx-side .bh-gt-type.is-live svg{color:#f43f5e}
+.bh-gx-side .bh-gt-type b{font-size:.88rem}
+.bh-gx-side .bh-gt-type em{margin-left:auto;font-style:normal;font-size:.7rem;font-weight:800;min-width:1.4rem;text-align:center;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.08);color:#c4b5fd}
+.bh-gx-side .bh-gt-type em.is-zero{color:#6b6480}
+.bh-gx-side .bh-gt-type.is-on em{background:#a78bfa;color:#0b0712}
+.bh-gx-actions{margin-top:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.bh-gx-actions .bh-btn{width:100%;min-height:42px;font-size:.88rem}
+.bh-gx-actions .bh-btn:last-child{background:#facc15;border-color:#facc15;color:#111}
+.bh-gx-main{position:relative;isolation:isolate;overflow:hidden;min-width:0}
+.bh-gx-bg{position:absolute;inset:-10%;width:120%;height:120%;object-fit:cover;filter:blur(48px) brightness(.32) saturate(1.3);z-index:-1;pointer-events:none}
+.bh-gx-in{padding:26px clamp(18px,2.6vw,40px) 40px;display:flex;flex-direction:column;gap:18px}
+.bh-gx-head h2{margin:6px 0 2px;font-size:clamp(1.4rem,2.2vw,1.9rem);font-weight:800}
+.bh-gx-head .bh-gt-lead{margin:0}
+.bh-gx .bh-gt-cards{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.bh-gx .bh-gt-card{min-height:min(520px,calc(100vh - 15rem))}
+.bh-gx-head .bh-gt-kicker.is-live{color:#fb7185}
+@media (max-width:899px){
+  .bh-gx{grid-template-columns:1fr;min-height:0}
+  .bh-gx-side{position:static;height:auto;overflow:visible;border-right:0;border-bottom:1px solid rgba(255,255,255,.07)}
+  .bh-gx-art{height:160px}
+  .bh-gx-side .bh-gt-types{flex-direction:row;overflow-x:auto;padding:0 14px 6px;scrollbar-width:none}
+  .bh-gx-side .bh-gt-type{flex:none;border-color:rgba(255,255,255,.12);border-radius:999px}
+  .bh-gx-actions{margin-top:4px;flex-direction:row}
+  .bh-gx-actions .bh-btn{flex:1;width:auto}
+  .bh-gx .bh-gt-card{min-height:480px}
+}
+.bh-ga .bh-gx-side .bh-gt-type.is-on b{color:#fff}
+.bh-ga .bh-gx-side .bh-gt-type.is-live.is-on svg{color:#f43f5e}
+@media (max-width:899px){.bh-gx{grid-template-columns:minmax(0,1fr)}.bh-gx-side,.bh-gx-main{min-width:0}}

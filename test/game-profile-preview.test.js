@@ -86,11 +86,11 @@ test("os protótipos da Fase 7 respeitam a CSP (sem inline)",async()=>{
 
 test("ADM iniciou (inscrições fechadas): some a contagem e aparece Em andamento no jogo e no campeonato (2026-12-01)",async()=>{
   const before=await (await get("/jogo/valorant")).text();
-  assert.match(before,/Começa em/,"aberto e no futuro: contagem regressiva");
+  assert.match(before,/Inscrever meu time|Abrir minha sala|Entrar para inscrever|Vagas esgotadas/,"aberto: dá para se inscrever");
   store.updateStatus(tourId,"closed",org);
   const game=await (await get("/jogo/valorant")).text();
-  assert.doesNotMatch(game,/Começa em/,"iniciado: sem contagem");
-  assert.match(game,/Ao vivo · /,"destaque marca ao vivo");
+  // Página do jogo no modelo da lateral (dono, 2026-12-02): o ao vivo aparece na categoria "Ao vivo".
+  assert.match(game,/class="bh-gt-kicker is-live">Ao vivo</,"categoria ao vivo aberta");
   assert.match(game,/● Em andamento/);
   // Ao vivo: a categoria "Ao vivo" e o botão levam para a chave espelhada (dono, 2026-12-02).
   assert.match(game,/data-type="ao-vivo"/);
