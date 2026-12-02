@@ -37,7 +37,10 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   "GAME_MODULES_UNREADABLE","SERVICE_STOPPED","SERVICE_DISABLED","PREFETCH_MATCH","PREFETCH_EMPTY","BAM_MATCH",
   "EVENTLOG_CLEARED","DEBUGGER","SELF_TAMPER","NOT_ADMIN",
   // Aparelhos (o "cabo"): DMA, Cronus, KMBox, Arduino… e mudanças de USB durante a partida.
-  "DEVICE_MATCH","DEVICE_CONNECTED","DEVICE_REMOVED","DEVICE_MULTIPLE_MICE"]);
+  "DEVICE_MATCH","DEVICE_CONNECTED","DEVICE_REMOVED","DEVICE_MULTIPLE_MICE",
+  // Protocolo 1.1 (pesquisa de telagem): burlas comuns dos rastros e postura do Windows.
+  "SERVICE_THREADS_SUSPENDED","PREFETCH_DISABLED","USN_JOURNAL_RESET","EVENTLOG_SERVICE_RESTART","TIME_CHANGED",
+  "DRIVER_SERVICE_INSTALLED","SECURITY_POSTURE","INPUT_INJECTED"]);
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
 /** Erro com status HTTP e código estável para o app (o texto vai para a tela do jogador). */
@@ -49,18 +52,24 @@ class HidraError extends Error{
 // Política: o que o app procura. Fica aqui para mudar sem atualizar o app (o app busca de novo
 // quando policy.version muda). Nomes de .exe dos jogos marcados "confirmar" ainda precisam ser
 // conferidos com o jogo instalado.
-const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)"],["DPS","Diagnóstico (DPS)"],["DusmSvc","Uso de dados (Data Usage)"],
-  ["EventLog","Log de eventos (EventLog)"],["SysMain","SysMain"],["SSDPSRV","Descoberta SSDP (SSDPSRV)"],
-  ["CDPSvc","Plataforma de dispositivos (CDPSvc)"],["DiagTrack","Telemetria (DiagTrack)"]];
+const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS","Diagnóstico (DPS)","high"],["DusmSvc","Uso de dados (Data Usage)","high"],
+  ["EventLog","Log de eventos (EventLog)","high"],["SysMain","SysMain (Prefetch)","high"],["SSDPSRV","Descoberta SSDP (SSDPSRV)","low"],
+  ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.01-1",
+  version:"2026.12.01-2",
   min_app_version:"1.0.0",
   heartbeat_seconds:15,
   scan_seconds:60,
   print_minutes:3,
   prefetch_min_files:10,
-  required_services:SERVICES.map(([name,label])=>({name,label})),
+  // Os 8 serviços das ligas (regra tipo GrimGuard). severity = gravidade se estiver DESATIVADO;
+  // parado vale um nível abaixo. SSDPSRV não alimenta rastro forense conhecido e DiagTrack mexe com
+  // privacidade: ficam mais leves (pesquisa em hidra-ac/docs/PESQUISA-ANTICHEATS.md, 3.2).
+  required_services:SERVICES.map(([name,label,severity])=>({name,label,severity})),
+  // Serviços do sistema vigiados além dos 8 (se pararem, rastros somem): mesmo formato.
+  watch_services:[{name:"bam",label:"Atividade em segundo plano (BAM)",severity:"high"},{name:"Schedule",label:"Agendador de tarefas",severity:"medium"},
+    {name:"DcomLaunch",label:"DCOM (base do sistema)",severity:"medium"}],
   games:[
     {id:"superhero",name:"SuperHero",exe:["SuperHero.exe","SuperHero-Win64-Shipping.exe"]}, // confirmar
     {id:"fate-trigger",name:"Fate Trigger",exe:["FateTrigger.exe","FateTrigger-Win64-Shipping.exe"]}, // confirmar
@@ -71,48 +80,64 @@ const POLICY=Object.freeze({
     {id:"free-fire",name:"Free Fire (emulador)",exe:["HD-Player.exe","MEmu.exe","dnplayer.exe","Ld9BoxHeadless.exe","MuMuPlayer.exe","AndroidEmulatorEn.exe"]}
   ],
   suspicious_dirs:["\\AppData\\Local\\Temp\\","\\Downloads\\","\\Desktop\\","\\Área de Trabalho\\"],
+  // DLLs legítimas que entram no jogo (overlays e vídeo): nunca viram MODULE_SUSPICIOUS_DIR/MATCH.
+  module_allowlist:["gameoverlayrenderer","discordhook","graphics-hook","rtsshooks","amdihk","nvspcap","nvldumd","nvwgf2um","nvd3dum",
+    "obs-vulkan","overwolf","medal","nahimic"],
   signatures:{
     processes:[
       sig("cheatengine","Cheat Engine","high"),sig("cheat engine","Cheat Engine","high"),
-      sig("extreme injector","Extreme Injector","high"),sig("extremeinjector","Extreme Injector","high"),
-      sig("xenos","Xenos Injector","high"),sig("ksdumper","KsDumper","high"),sig("kdmapper","kdmapper","high"),
-      sig("reclass","ReClass","high"),sig("artmoney","ArtMoney","high"),sig("gameguardian","GameGuardian","high"),
-      sig("processhacker","Process Hacker","medium"),sig("systeminformer","System Informer","low"),
+      sig("extremeinjector","Extreme Injector","high"),sig("xenos","Xenos Injector","high"),sig("ksdumper","KsDumper","high"),
+      sig("kdmapper","kdmapper (carrega driver)","high"),sig("reclass","ReClass","high"),sig("artmoney","ArtMoney","high"),
+      sig("processhacker","Process Hacker","low"),sig("systeminformer","System Informer","low"),
       sig("x64dbg","x64dbg","medium"),sig("x32dbg","x32dbg","medium"),sig("ollydbg","OllyDbg","medium"),
       sig("ida64","IDA","medium"),sig("windbg","WinDbg","low"),sig("dnspy","dnSpy","medium"),
       sig("httpdebugger","HTTP Debugger","medium"),sig("wemod","WeMod (trainer)","medium"),
-      sig("autohotkey","AutoHotkey (macro)","medium"),sig("macro recorder","Macro","medium"),
-      sig("interception","Interception (macro)","medium"),sig("aimbot","Aimbot","high"),sig("triggerbot","Triggerbot","high"),
-      sig("wallhack","Wallhack","high"),sig("esp_","ESP","high"),sig("spoofer","Spoofer de HWID","high"),
-      sig("hwidspoof","Spoofer de HWID","high"),sig("loader_","Loader de cheat","medium")
+      sig("autohotkey","AutoHotkey (macro)","medium"),sig("aimbot","Aimbot","high"),sig("triggerbot","Triggerbot","high"),
+      sig("wallhack","Wallhack","high"),sig("spoofer","Spoofer de HWID","high"),sig("hwidspoof","Spoofer de HWID","high"),
+      // Limpeza de rastros (vale para Prefetch/BAM: execução recente).
+      sig("fsutil","fsutil (pode apagar o diário USN)","medium"),sig("wevtutil","wevtutil (pode apagar registros)","medium"),
+      sig("ccleaner","CCleaner (limpa rastros)","low"),sig("bleachbit","BleachBit (limpa rastros)","low")
     ],
     windows:[
       sig("cheat engine","Cheat Engine","high"),sig("extreme injector","Extreme Injector","high"),
-      sig("process hacker","Process Hacker","medium"),sig("x64dbg","x64dbg","medium"),
-      sig("aimbot","Aimbot","high"),sig("wallhack","Wallhack","high"),sig("triggerbot","Triggerbot","high"),
-      sig("hwid spoofer","Spoofer de HWID","high"),sig("injector","Injector","medium")
+      sig("x64dbg","x64dbg","medium"),sig("aimbot","Aimbot","high"),sig("wallhack","Wallhack","high"),
+      sig("triggerbot","Triggerbot","high"),sig("hwid spoofer","Spoofer de HWID","high"),sig("injector","Injector","medium")
     ],
+    // Drivers: LOLDrivers (Apache-2.0) + pesquisa 4.1. Legítimos comuns ficam em "low".
     drivers:[
       sig("dbk64","Driver do Cheat Engine","high"),sig("dbk32","Driver do Cheat Engine","high"),
-      sig("kprocesshacker","Driver do Process Hacker","medium"),sig("ksdumper","Driver KsDumper","high"),
-      sig("iqvw64e","Driver Intel usado por mappers","high"),sig("gdrv","Driver Gigabyte vulnerável","medium"),
-      sig("capcom","Driver Capcom vulnerável","high"),sig("winring0","WinRing0","low"),
-      sig("rtcore64","RTCore64 (MSI Afterburner)","info"),sig("interception","Driver Interception (macro)","medium"),
-      sig("procexp","Driver do Process Explorer","low")
+      sig("iqvw64e","Driver Intel usado pelo kdmapper","high"),sig("capcom","Driver Capcom vulnerável","high"),
+      sig("ksdumper","Driver KsDumper","high"),sig("gdrv","Driver Gigabyte vulnerável","medium"),
+      sig("kprocesshacker","Driver do Process Hacker","medium"),sig("gmer64","GMER (anti-rootkit)","medium"),
+      sig("rtcore64","RTCore64 (MSI Afterburner)","low"),sig("rtcore32","RTCore32 (MSI Afterburner)","low"),
+      sig("winring0","WinRing0 (Fan Control/RGB)","low"),sig("procexp","Driver do Process Explorer","low"),
+      sig("mhyprot","mhyprot (Genshin)","low"),sig("asupio","Driver ASUS","low"),sig("aswarpot","Avast anti-rootkit","low"),
+      sig("nvoclock","Overclock NVIDIA","low"),sig("amdryzenmaster","AMD Ryzen Master","low"),sig("elbycdio","Elaborate Bytes","low"),
+      sig("interception","Driver Interception (macro)","medium"),
+      ...["atillk64","amifldrv64","ntiolib","msio64","glckio2","rwdrv","physmem","phymemx64","inpoutx64","winio64","winio32","directio64",
+        "rtkio64","eneio64","echo_driver","zamguard64","truesight","iobitunlocker","rzpnk","nicm","nscm","kevp64","pdfwkrnl","wnbios",
+        "atszio64","bs_def64","viragt64","segwindrvx64","lgdcatcher","hwrwdrv","gpcidrv64","piddrv64","fiddrv64","msrhook","asrdrv101","dbutil_2_3"]
+        .map(name=>sig(name,"Driver vulnerável conhecido ("+name+")","low"))
     ],
     modules:[
       sig("speedhack","Speedhack","high"),sig("vehdebug","Depurador do Cheat Engine","high"),
-      sig("cheat","DLL com nome de cheat","high"),sig("aimbot","Aimbot","high"),sig("esp","ESP","medium"),
-      sig("inject","DLL injetada","medium"),sig("minhook","Gancho MinHook","medium"),sig("detours","Gancho Detours","low")
+      sig("aimbot","Aimbot","high"),sig("cheat","DLL com nome de cheat","high"),sig("minhook","Gancho MinHook","medium"),
+      sig("inject","DLL com nome de injeção","medium")
     ],
-    // Aparelhos (ID de instância PnP ou nome). Cheat por hardware pode trocar os IDs: é sinal, não prova.
+    // Aparelhos (ID de instância PnP). Hardware pode trocar os IDs: é sinal, não prova. Pesquisa 5.4.
+    // Cronus Zen, XIM, Strike Pack e KMBox ainda sem IDs confirmados (plugar um de verdade e anotar).
     devices:[
-      sig("VEN_10EE","Placa FPGA Xilinx (possível DMA)","high"),sig("VID_10EE","Aparelho FPGA Xilinx (possível DMA)","high"),
-      sig("VEN_1172","Placa FPGA Altera/Intel (possível DMA)","medium"),
-      sig("VID_2508","Cronus/Collective Minds","high"),sig("cronus","Cronus","high"),sig("kmbox","KMBox","high"),
-      sig("VID_2341","Arduino","medium"),sig("VID_2A03","Arduino (clone)","medium"),sig("VID_1B4F","SparkFun (Arduino)","medium"),
-      sig("VID_16C0","Teensy/PJRC","medium"),sig("VID_2E8A","Raspberry Pi Pico","medium"),
-      sig("titan two","ConsoleTuner Titan","high"),sig("strike pack","Strike Pack","high")
+      sig("VEN_10EE&DEV_0666","FPGA com ID padrão do pcileech (placa DMA)","high"),
+      sig("VEN_10EE","Placa FPGA Xilinx (possível DMA; placas de áudio RME também usam)","medium"),
+      sig("VID_2508&PID_0032","ConsoleTuner Titan Two","high"),sig("VID_2508&PID_8032","ConsoleTuner Titan Two (bootloader)","high"),
+      sig("VID_2508","ConsoleTuner/Cronus (família Titan/CronusMax)","high"),
+      sig("VID_16C0&PID_047E","Teensy Mouse","high"),sig("VID_16C0&PID_0482","Teensy Teclado+Mouse+Joystick","high"),
+      sig("VID_16C0&PID_0487","Teensy Serial+Teclado+Mouse+Joystick","high"),sig("VID_16C0&PID_0478","Teensy em modo de gravação","medium"),
+      sig("VID_2341","Arduino (pode emular mouse/teclado)","medium"),sig("VID_2A03","Arduino.org (pode emular mouse/teclado)","medium"),
+      sig("VID_2E8A","Raspberry Pi Pico (pode emular mouse/teclado)","medium"),
+      sig("VID_1A86","Chip CH340/CH9350 (clones de Arduino, caixas tipo KMBox)","low"),
+      sig("VID_239A","Adafruit (placa programável)","low"),sig("VID_1209","pid.codes (hardware aberto)","low"),
+      sig("kmbox","KMBox","high"),sig("cronus","Cronus","high"),sig("titan two","ConsoleTuner Titan","high")
     ]
   }
 });
@@ -338,9 +363,11 @@ function printFile(id){
 }
 
 // ---- área do jogador --------------------------------------------------------------------------
-function isOnline(d,now=Date.now()){return Boolean(!d.revoked_at&&d.last_seen&&now-d.last_seen<=ONLINE_MS&&d.state!=="parado");}
+// Conectado = mandou sinal há pouco e não fechou o app (POST /api/ac/sair grava stopped_at).
+// O "state" do sinal NÃO decide isso: o app manda "parado" antes da 1ª varredura e segue vivo.
+function isOnline(d,now=Date.now()){return Boolean(!d.revoked_at&&d.last_seen&&now-d.last_seen<=ONLINE_MS&&!d.stopped_at);}
 function devicesFor(discordId,now=Date.now()){
-  return store.all("SELECT id,device_name,app_version,created_at,last_seen,state,game_id FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY id DESC",String(discordId))
+  return store.all("SELECT id,device_name,app_version,created_at,last_seen,state,game_id,stopped_at FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY id DESC",String(discordId))
     .map(d=>({...d,online:isOnline(d,now)}));
 }
 function revokeDevice(discordId,deviceId,{by=discordId,now=Date.now()}={}){

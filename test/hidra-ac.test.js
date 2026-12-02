@@ -189,3 +189,17 @@ test("alerta grave novo avisa a staff no Discord (1 aviso por PC a cada 5 min); 
     assert.equal(sent.length,2);
   }finally{hidra.setNotifier(null);}
 });
+
+test("app que manda state 'parado' antes da 1ª varredura continua conectado; só /sair desconecta",()=>{
+  const p=paired();
+  hidra.heartbeat(p.device,{seq:1,boot_id:"boot-parado-0001",state:"parado",app_version:"1.0.0"},{now:T0});
+  let d=hidra.liveBoard({now:T0+1000}).devices.find(x=>x.id===p.device.id);
+  assert.equal(d.online,true);
+  hidra.stop(p.device,{now:T0+2000});
+  d=hidra.liveBoard({now:T0+3000}).devices.find(x=>x.id===p.device.id);
+  assert.equal(d.status,"fechou");
+  // Reabriu o app: o sinal novo limpa o "fechou".
+  hidra.heartbeat(hidra.authDevice("Bearer "+p.token),{seq:1,boot_id:"boot-parado-0002",state:"protegido",app_version:"1.0.0"},{now:T0+4000});
+  d=hidra.liveBoard({now:T0+5000}).devices.find(x=>x.id===p.device.id);
+  assert.equal(d.online,true);
+});

@@ -33,7 +33,11 @@ const CODE_LABEL={
   PREFETCH_EMPTY:"Prefetch apagado ou quase vazio",BAM_MATCH:"Programa suspeito usado nas últimas 24 h (BAM)",
   EVENTLOG_CLEARED:"Registros do Windows apagados",DEBUGGER:"Depurador no Hidra AC",SELF_TAMPER:"Hidra AC alterado",
   NOT_ADMIN:"Hidra AC sem administrador",DEVICE_MATCH:"Aparelho suspeito plugado (cabo)",DEVICE_CONNECTED:"Aparelho plugado durante a partida",
-  DEVICE_REMOVED:"Aparelho removido durante a partida",DEVICE_MULTIPLE_MICE:"Mais de 2 mouses conectados"
+  DEVICE_REMOVED:"Aparelho removido durante a partida",DEVICE_MULTIPLE_MICE:"Mais de 2 mouses conectados",
+  SERVICE_THREADS_SUSPENDED:"Serviço obrigatório congelado (finge que roda)",PREFETCH_DISABLED:"Prefetch desligado no registro",
+  USN_JOURNAL_RESET:"Diário do disco (USN) apagado ou recriado",EVENTLOG_SERVICE_RESTART:"Log de eventos parado/reiniciado",
+  TIME_CHANGED:"Relógio do PC alterado",DRIVER_SERVICE_INSTALLED:"Driver instalado recentemente",
+  SECURITY_POSTURE:"Proteções do Windows (informativo)",INPUT_INJECTED:"Mouse/teclado simulado por programa"
 };
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};
 const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta:"Alerta","sem-sinal":"Sem sinal",fechou:"Fechou o app"};
