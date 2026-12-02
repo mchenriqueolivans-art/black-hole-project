@@ -43,7 +43,8 @@ public sealed class ServiceThreadsCheck : ICheck
             var name = string.IsNullOrEmpty(s.ActualName) ? s.Name : s.ActualName;
             var sev = ServiceRules.IsCritical(name) ? Severity.High : Severity.Medium;
             list.Add(Finding.Create(FindingCodes.ServiceThreadsSuspended, sev, s.Label,
-                $"{name} (pid {s.Pid}): {c.Suspended}/{c.Total} threads suspensas", ctx.NowUtc));
+                $"{name} (pid {s.Pid}): {c.Suspended}/{c.Total} threads suspensas", ctx.NowUtc)
+                .With(("pid", s.Pid), ("motivo", $"{c.Suspended}/{c.Total} threads suspensas")));
         }
         ctx.Stats["service_processes_checked"] = cache.Count;
         return list;

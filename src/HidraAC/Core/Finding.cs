@@ -72,6 +72,34 @@ public sealed class Finding
     /// <summary>ISO 8601 UTC, ex.: 2026-12-01T22:10:00Z</summary>
     public string ObservedAt { get; set; } = "";
 
+    /// <summary>
+    /// v1.4: dados estruturados (objeto plano, ate 20 chaves, texto ate 300). Chaves em portugues: processo, pid,
+    /// caminho, sha256, assinatura (valida|invalida|nenhuma), assinante, elevado, acesso, alvo, captura, classe,
+    /// titulo, apis, motivo.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, object>? Data { get; set; }
+
+    public const int MaxDataKeys = 20;
+
+    /// <summary>Acrescenta dados (ignora nulos/vazios; corta texto em 300; no maximo 20 chaves).</summary>
+    public Finding With(params (string Key, object? Value)[] values)
+    {
+        foreach (var (k, v) in values)
+        {
+            if (v is null || (v is string s0 && s0.Length == 0)) continue;
+            Data ??= new Dictionary<string, object>(StringComparer.Ordinal);
+            if (Data.Count >= MaxDataKeys && !Data.ContainsKey(k)) break;
+            Data[k] = v switch
+            {
+                string s => Text.Truncate(s, MaxDetail),
+                bool or int or long or double => v,
+                _ => Text.Truncate(v.ToString(), MaxDetail),
+            };
+        }
+        return this;
+    }
+
     public static Finding Create(string code, string? severity, string? label, string? detail, DateTime? observedUtc = null)
         => new()
         {

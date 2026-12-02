@@ -85,12 +85,17 @@ public sealed class FingerprintCheck : ICheck
                 }
 
                 if (hashes.TryGetValue(entry.Sha256, out var hs))
-                    findings.Add(Finding.Create(FindingCodes.HashMatch, hs.Severity, hs.Label, c.Path, ctx.NowUtc));
+                {
+                    var si = Signer.Inspect(c.Path);
+                    findings.Add(Finding.Create(FindingCodes.HashMatch, hs.Severity, hs.Label, c.Path, ctx.NowUtc)
+                        .With(("caminho", c.Path), ("sha256", entry.Sha256), ("assinatura", si.Status), ("assinante", si.Name)));
+                }
                 foreach (var hit in entry.StringHits)
                 {
                     var sig = strings.FirstOrDefault(s => s.Match.Equals(hit, StringComparison.OrdinalIgnoreCase));
                     if (sig is null) continue; // texto saiu da lista
-                    findings.Add(Finding.Create(FindingCodes.StringMatch, sig.Severity, sig.Label, $"{c.Path}: \"{hit}\"", ctx.NowUtc));
+                    findings.Add(Finding.Create(FindingCodes.StringMatch, sig.Severity, sig.Label, $"{c.Path}: \"{hit}\"", ctx.NowUtc)
+                        .With(("caminho", c.Path), ("sha256", entry.Sha256), ("motivo", hit), ("assinatura", Signer.Inspect(c.Path).Status)));
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

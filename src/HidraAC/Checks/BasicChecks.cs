@@ -95,7 +95,12 @@ public sealed class ProcessCheck : ICheck
             catch { continue; }
             names[p.Id] = name;
             foreach (var sig in SignatureMatcher.Matches(name, ctx.Policy.Signatures.Processes))
-                list.Add(Finding.Create(FindingCodes.ProcessMatch, sig.Severity, sig.Label, $"{name}.exe (pid {p.Id})", ctx.NowUtc));
+            {
+                var path = FileCandidates.ImagePath(p.Id);
+                var si = path is null ? null : Signer.Inspect(path);
+                list.Add(Finding.Create(FindingCodes.ProcessMatch, sig.Severity, sig.Label, $"{name}.exe (pid {p.Id})", ctx.NowUtc)
+                    .With(("processo", name + ".exe"), ("pid", p.Id), ("caminho", path), ("assinatura", si?.Status), ("assinante", si?.Name)));
+            }
         }
 
         if (ctx.Policy.Signatures.Windows.Count > 0)
@@ -107,7 +112,8 @@ public sealed class ProcessCheck : ICheck
                 {
                     var owner = names.TryGetValue((int)pid, out var n) ? n + ".exe" : "?";
                     list.Add(Finding.Create(FindingCodes.WindowMatch, sig.Severity, sig.Label,
-                        $"\"{Text.Truncate(title, 200)}\" ({owner}, pid {pid})", ctx.NowUtc));
+                        $"\"{Text.Truncate(title, 200)}\" ({owner}, pid {pid})", ctx.NowUtc)
+                        .With(("processo", owner), ("pid", (long)pid), ("titulo", title)));
                 }
             }
         }
@@ -119,6 +125,9 @@ public sealed class ProcessCheck : ICheck
 public sealed class DriverCheck : ICheck
 {
     public string Name => "drivers";
+
+    private static string? DriverPath(string name)
+        => FileCandidates.DriverPaths().FirstOrDefault(p => SignatureMatcher.FileName(p).Equals(name, StringComparison.OrdinalIgnoreCase));
 
     public IEnumerable<Finding> Run(ScanContext ctx)
     {
@@ -134,7 +143,12 @@ public sealed class DriverCheck : ICheck
         foreach (var d in names.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             foreach (var sig in SignatureMatcher.Matches(d, ctx.Policy.Signatures.Drivers))
-                list.Add(Finding.Create(FindingCodes.DriverMatch, sig.Severity, sig.Label, d, ctx.NowUtc));
+            {
+                var path = DriverPath(d);
+                var si = path is null ? null : Signer.Inspect(path);
+                list.Add(Finding.Create(FindingCodes.DriverMatch, sig.Severity, sig.Label, d, ctx.NowUtc)
+                    .With(("caminho", path), ("assinatura", si?.Status), ("assinante", si?.Name)));
+            }
         }
         return list;
     }

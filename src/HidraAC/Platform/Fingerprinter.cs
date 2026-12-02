@@ -10,6 +10,9 @@ using Microsoft.Win32.SafeHandles;
 
 namespace HidraAC.Platform;
 
+/// <summary>Assinatura: Status = valida | invalida | nenhuma; Name = assinante.</summary>
+public sealed record SignatureInfo(string Status, string Name);
+
 /// <summary>Assinatura digital: Authenticode embutido (WinVerifyTrust + certificado) ou catalogo do Windows.</summary>
 public static class Signer
 {
@@ -60,30 +63,54 @@ public static class Signer
     private static extern bool CryptCATAdminReleaseCatalogContext(IntPtr catAdmin, IntPtr catInfo, uint flags);
 
     /// <summary>Nome do assinante, ou "" se nao assinado/invalido. Sem rede (so cache de revogacao).</summary>
-    public static string Get(string path)
+    public static string Get(string path) => Inspect(path) is { Status: "valida" } i ? i.Name : "";
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SignatureInfo> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>assinatura = valida | invalida | nenhuma, e o nome do assinante (com cache por caminho+tamanho+data).</summary>
+    public static SignatureInfo Inspect(string path)
     {
+        string key;
         try
         {
-            if (VerifyEmbedded(path))
-            {
-                try
-                {
-#pragma warning disable SYSLIB0057 // .NET 8: le o certificado do arquivo assinado
-                    using var cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
-#pragma warning restore SYSLIB0057
-                    var cn = cert.GetNameInfo(X509NameType.SimpleName, false);
-                    return string.IsNullOrWhiteSpace(cn) ? cert.Subject : cn;
-                }
-                catch
-                {
-                    return "assinado";
-                }
-            }
-            return InWindowsCatalog(path) ? "Microsoft Windows (catálogo)" : "";
+            var fi = new FileInfo(path);
+            key = $"{path}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}";
         }
         catch
         {
-            return "";
+            return new SignatureInfo("nenhuma", "");
+        }
+        if (Cache.TryGetValue(key, out var hit)) return hit;
+        var info = InspectUncached(path);
+        if (Cache.Count < 20000) Cache[key] = info;
+        return info;
+    }
+
+    private static SignatureInfo InspectUncached(string path)
+    {
+        try
+        {
+            var ok = VerifyEmbedded(path);
+            string? name = null;
+            try
+            {
+#pragma warning disable SYSLIB0057 // .NET 8: le o certificado do arquivo assinado
+                using var cert = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
+#pragma warning restore SYSLIB0057
+                var cn = cert.GetNameInfo(X509NameType.SimpleName, false);
+                name = string.IsNullOrWhiteSpace(cn) ? cert.Subject : cn;
+            }
+            catch
+            {
+                // sem assinatura embutida
+            }
+            if (ok) return new SignatureInfo("valida", name ?? "assinado");
+            if (name is not null) return new SignatureInfo("invalida", name);
+            return InWindowsCatalog(path) ? new SignatureInfo("valida", "Microsoft Windows (catálogo)") : new SignatureInfo("nenhuma", "");
+        }
+        catch
+        {
+            return new SignatureInfo("nenhuma", "");
         }
     }
 

@@ -31,7 +31,8 @@ public sealed class GameCheck : ICheck
             catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or UnauthorizedAccessException)
             {
                 list.Add(Finding.Create(FindingCodes.GameModulesUnreadable, Severity.Info, game.Name,
-                    $"{exe} (pid {proc.Id}): {ex.Message}", ctx.NowUtc));
+                    $"{exe} (pid {proc.Id}): {ex.Message}", ctx.NowUtc)
+                    .With(("processo", exe), ("pid", proc.Id), ("motivo", ex.Message)));
                 continue;
             }
 
@@ -41,11 +42,13 @@ public sealed class GameCheck : ICheck
                 if (SignatureMatcher.IsAllowlisted(name, ctx.Policy.ModuleAllowlist)) continue;
                 foreach (var sig in SignatureMatcher.Matches(name, ctx.Policy.Signatures.Modules))
                     list.Add(Finding.Create(FindingCodes.ModuleMatch, sig.Severity, sig.Label,
-                        $"{name} em {exe} (pid {proc.Id}): {path}", ctx.NowUtc));
+                        $"{name} em {exe} (pid {proc.Id}): {path}", ctx.NowUtc)
+                        .With(("caminho", path), ("processo", exe), ("pid", proc.Id)));
 
                 if (SignatureMatcher.InSuspiciousDir(path, ctx.Policy.SuspiciousDirs, out _))
                     list.Add(Finding.Create(FindingCodes.ModuleSuspiciousDir, Severity.Medium, "DLL de pasta suspeita",
-                        $"{path} em {exe} (pid {proc.Id})", ctx.NowUtc));
+                        $"{path} em {exe} (pid {proc.Id})", ctx.NowUtc)
+                        .With(("caminho", path), ("processo", exe), ("pid", proc.Id)));
             }
         }
         return list;
@@ -98,7 +101,8 @@ public sealed class PrefetchCheck : ICheck
             if (when < since) continue;
             foreach (var sig in SignatureMatcher.Matches(f.Name, ctx.Policy.Signatures.Processes))
                 list.Add(Finding.Create(FindingCodes.PrefetchMatch, sig.Severity, sig.Label,
-                    $"{f.Name} (última execução {Text.ShortUtc(when)})", ctx.NowUtc));
+                    $"{f.Name} (última execução {Text.ShortUtc(when)})", ctx.NowUtc)
+                    .With(("caminho", f.FullName)));
         }
         return list;
     }
@@ -176,7 +180,8 @@ public sealed class BamCheck : ICheck
                                 var file = SignatureMatcher.FileName(valueName);
                                 foreach (var sig in SignatureMatcher.Matches(file, ctx.Policy.Signatures.Processes))
                                     list.Add(Finding.Create(FindingCodes.BamMatch, sig.Severity, sig.Label,
-                                        $"{valueName} (executado {Text.ShortUtc(when.Value)})", ctx.NowUtc));
+                                        $"{valueName} (executado {Text.ShortUtc(when.Value)})", ctx.NowUtc)
+                                        .With(("caminho", valueName)));
                             }
                             catch
                             {
