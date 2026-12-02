@@ -1,0 +1,96 @@
+using System.Globalization;
+
+namespace HidraAC.Core;
+
+public static class Severity
+{
+    public const string Info = "info";
+    public const string Low = "low";
+    public const string Medium = "medium";
+    public const string High = "high";
+
+    /// <summary>Normaliza a severidade vinda da politica; valor desconhecido vira "medium".</summary>
+    public static string Normalize(string? value)
+    {
+        var v = (value ?? "").Trim().ToLowerInvariant();
+        return v is Info or Low or Medium or High ? v : Medium;
+    }
+
+    public static int Rank(string? value) => Normalize(value) switch
+    {
+        Info => 0,
+        Low => 1,
+        Medium => 2,
+        _ => 3,
+    };
+}
+
+public static class FindingCodes
+{
+    public const string ProcessMatch = "PROCESS_MATCH";
+    public const string WindowMatch = "WINDOW_MATCH";
+    public const string DriverMatch = "DRIVER_MATCH";
+    public const string ModuleMatch = "MODULE_MATCH";
+    public const string ModuleSuspiciousDir = "MODULE_SUSPICIOUS_DIR";
+    public const string GameModulesUnreadable = "GAME_MODULES_UNREADABLE";
+    public const string ServiceStopped = "SERVICE_STOPPED";
+    public const string ServiceDisabled = "SERVICE_DISABLED";
+    public const string PrefetchMatch = "PREFETCH_MATCH";
+    public const string PrefetchEmpty = "PREFETCH_EMPTY";
+    public const string BamMatch = "BAM_MATCH";
+    public const string EventLogCleared = "EVENTLOG_CLEARED";
+    public const string Debugger = "DEBUGGER";
+    public const string SelfTamper = "SELF_TAMPER";
+    public const string NotAdmin = "NOT_ADMIN";
+    public const string DeviceMatch = "DEVICE_MATCH";
+    public const string DeviceConnected = "DEVICE_CONNECTED";
+    public const string DeviceRemoved = "DEVICE_REMOVED";
+    public const string DeviceMultipleMice = "DEVICE_MULTIPLE_MICE";
+}
+
+public sealed class Finding
+{
+    public const int MaxDetail = 300;
+    public const int MaxLabel = 120;
+
+    public string Code { get; set; } = "";
+    public string Severity { get; set; } = Core.Severity.Medium;
+    public string Label { get; set; } = "";
+    public string Detail { get; set; } = "";
+    /// <summary>ISO 8601 UTC, ex.: 2026-12-01T22:10:00Z</summary>
+    public string ObservedAt { get; set; } = "";
+
+    public static Finding Create(string code, string? severity, string? label, string? detail, DateTime? observedUtc = null)
+        => new()
+        {
+            Code = code,
+            Severity = Core.Severity.Normalize(severity),
+            Label = Text.Truncate(label, MaxLabel),
+            Detail = Text.Truncate(detail, MaxDetail),
+            ObservedAt = FormatUtc(observedUtc ?? DateTime.UtcNow),
+        };
+
+    public static string FormatUtc(DateTime utc)
+        => (utc.Kind == DateTimeKind.Local ? utc.ToUniversalTime() : utc)
+            .ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>Chave de deduplicacao: code + label + detail (igual ao servidor).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DedupeKey => Code + "\u001f" + Label + "\u001f" + Detail;
+
+    public override string ToString() => $"{Code} [{Severity}] {Label}: {Detail}";
+}
+
+public static class Text
+{
+    public static string Truncate(string? value, int max)
+    {
+        var v = (value ?? "").Trim();
+        return v.Length <= max ? v : v[..max];
+    }
+
+    /// <summary>Data curta em UTC para o campo detail (ex.: 2026-12-01 22:10Z).</summary>
+    public static string ShortUtc(DateTime utc)
+        => (utc.Kind == DateTimeKind.Local ? utc.ToUniversalTime() : utc)
+            .ToString("yyyy-MM-dd HH:mm'Z'", CultureInfo.InvariantCulture);
+}
