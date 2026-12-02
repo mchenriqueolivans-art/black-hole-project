@@ -53,7 +53,8 @@ function tournamentPage(id,{preview=false,tab=""}={}){
 
   // Contagem regressiva até starts_at (script local tournament-countdown.js). Sem data válida, não aparece.
   const startMs=Date.parse(t.starts_at);
-  const started=Number.isFinite(startMs)&&startMs<=Date.now();
+  // Iniciado pelo ADM (status closed) conta como começado mesmo antes da hora marcada.
+  const started=t.status==="closed"||(Number.isFinite(startMs)&&startMs<=Date.now());
   const countdown=started?"":Number.isFinite(startMs)?`<div class="bh-tn-count" data-countdown="${h(new Date(startMs).toISOString())}" data-state="upcoming">
       <span class="bh-tn-count-label" data-countdown-label>Começa em</span>
       <div class="bh-tn-units">${[["d","dias"],["h","horas"],["m","min"],["s","seg"]].map(([u,name])=>`<div class="bh-tn-unit"><b data-unit="${u}">--</b><span>${name}</span></div>`).join("")}</div>
@@ -165,7 +166,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
   const nowText=liveRound?`${liveRound.label} em andamento · Mapa ${liveRound.map_name}`
     :nextRound&&doneRounds<allRounds.length?`Próxima: ${nextRound.label} · Mapa ${nextRound.map_name}`
     :allRounds.length&&doneRounds===allRounds.length?"Todas as quedas encerradas. Aguardando a homologação.":"";
-  const liveBox=`<div class="bh-tn-live"><span class="bh-tn-live-top"><b>Campeonato em andamento</b><em>Começou ${h(fmtDayTime(t.starts_at))}</em></span>
+  const liveBox=`<div class="bh-tn-live"><span class="bh-tn-live-top"><b>Campeonato em andamento</b><em>${Date.parse(t.starts_at)<=Date.now()?`Começou ${h(fmtDayTime(t.starts_at))}`:"Iniciado pela organização"}</em></span>
       ${inside&&nowText?`<strong>${h(nowText)}</strong>`:""}
       <span class="bh-tn-live-bar" role="img" aria-label="${doneRounds} de ${allRounds.length} quedas encerradas">${allRounds.map(r=>`<i data-state="${h(r.status)}"></i>`).join("")}</span>
       <small>${doneRounds} de ${allRounds.length} quedas encerradas</small></div>`;

@@ -197,8 +197,12 @@ function countdown(iso){
   const p=n=>String(n).padStart(2,"0");
   return d?`${d}d ${p(hh)}h ${p(mm)}m`:`${p(hh)}h ${p(mm)}m`;
 }
-/** Próxima copa do jogo: a aberta que começa primeiro (sem aberta, nenhuma). */
+/** Iniciado pelo ADM (inscrições fechadas) e ainda sem resultado oficial publicado. */
+const isLive=t=>t.status==="closed"&&!store.officialState(t.id).published;
+/** Destaque do jogo: primeiro o campeonato em andamento; senão, a aberta que começa primeiro. */
 function nextCup(tournaments){
+  const live=tournaments.filter(isLive);
+  if(live.length)return live.slice().sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0];
   const open=tournaments.filter(t=>t.status==="open");
   const future=open.filter(t=>Date.parse(t.starts_at)>Date.now());
   const pick=list=>list.slice().sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
@@ -233,12 +237,13 @@ function cupHero(game,guildActions,tournaments,{session,loginHref}){
   const t=nextCup(tournaments);
   let card;
   if(t){
-    const sl=cupSlots(t),n=Math.max(1,Number(t.players_per_team)||1),left=countdown(t.starts_at);
+    const live=isLive(t);
+    const sl=cupSlots(t),n=Math.max(1,Number(t.players_per_team)||1),left=live?"":countdown(t.starts_at);
     card=`<article class="bh-gt-next" data-type="${h(typeOf(t).id)}">
       <span class="bh-gt-next-media" aria-hidden="true"><img class="bh-gt-next-art" src="${art}" alt="" loading="eager"></span>
-      <div class="bh-gt-next-body"><p class="bh-gt-next-kicker">Próxima copa · ${h(typeOf(t).name)}</p>
+      <div class="bh-gt-next-body"><p class="bh-gt-next-kicker">${live?"Em andamento":"Próxima copa"} · ${h(typeOf(t).name)}</p>
         <h2><a href="/torneio/${Number(t.id)}">${h(t.title)}</a></h2>
-        <p class="bh-gt-next-when">${left?`Começa em <b data-start="${h(t.starts_at)}">${left}</b>`:`<b>${h(fmtDayTime(t.starts_at))}</b>`}</p>
+        <p class="bh-gt-next-when">${live?`<b class="bh-gt-live">● Em andamento</b> · inscrições fechadas`:left?`Começa em <b data-start="${h(t.starts_at)}">${left}</b>`:`<b>${h(fmtDayTime(t.starts_at))}</b>`}</p>
         <p class="bh-gt-next-info">${n>1?`Time de ${n}`:"Solo"} · ${h(cupFee(t))} · ${sl.full?"vagas esgotadas":`${sl.taken} de ${sl.capacity} vagas`}</p>
         <span class="bh-gt-bar"><i data-pct="${sl.pct}"></i></span>
         ${cupAction(t,{session,loginHref,full:sl.full})}
@@ -270,7 +275,7 @@ function cupCard(t,{session,hot,loginHref}){
     <div class="bh-gt-card-art"><img src="${h(assetUrl(`images/jogo-${t.game_id}.webp`))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span></div>
     <div class="bh-gt-card-body">
       <h3><a href="/torneio/${Number(t.id)}">${h(t.title)}</a></h3>
-      <p class="bh-gt-when">${h(fmtDayTime(t.starts_at))}</p>
+      <p class="bh-gt-when">${isLive(t)?`<b class="bh-gt-live">● Em andamento</b>`:h(fmtDayTime(t.starts_at))}</p>
       <p class="bh-gt-info">${n>1?`Time de ${n} + 1 reserva`:"Solo"} · ${h(fee)}${t.prize_first&&t.prize_first!=="A definir"?` · 1º ${h(t.prize_first)}`:""}</p>
       <p class="bh-gt-slots${full?" is-full":""}">${full?"Vagas esgotadas":`${taken} de ${capacity} vagas`}</p>
       <span class="bh-gt-bar"><i data-pct="${pct}"></i></span>

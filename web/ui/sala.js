@@ -79,7 +79,9 @@
       txt.appendChild(el("small",null,t.format==="mata-mata"?"Veja seus adversários na chave. A senha da sala aparece 15 min antes.":"Todos os squads jogam na mesma sala. A senha aparece 15 min antes."));
       b.appendChild(txt);
       var start=new Date(t.starts_at).getTime(),left=start-Date.now();
-      if(left>0){var cd=el("span","bh-sala-count");cd.appendChild(el("small",null,"Começa em"));var d=Math.floor(left/864e5),h=Math.floor(left%864e5/36e5),m=Math.floor(left%36e5/6e4);cd.appendChild(el("b",null,(d?d+"d ":"")+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")));b.appendChild(cd);}
+      // Iniciado pelo ADM: sem contagem (o campeonato já começou).
+      if(t.status&&t.status!=="open"){var lv=el("span","bh-sala-count");lv.appendChild(el("small",null,"Campeonato"));lv.appendChild(el("b",null,"Em andamento"));b.appendChild(lv);}
+      else if(left>0){var cd=el("span","bh-sala-count");cd.appendChild(el("small",null,"Começa em"));var d=Math.floor(left/864e5),h=Math.floor(left%864e5/36e5),m=Math.floor(left%36e5/6e4);cd.appendChild(el("b",null,(d?d+"d ":"")+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")));b.appendChild(cd);}
       return;
     }
     if(data.filled<n){

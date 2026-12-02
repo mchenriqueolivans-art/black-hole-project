@@ -83,3 +83,17 @@ test("os protótipos da Fase 7 respeitam a CSP (sem inline)",async()=>{
     assert.doesNotMatch(res.headers.get("content-security-policy"),/unsafe-inline/);
   }
 });
+
+test("ADM iniciou (inscrições fechadas): some a contagem e aparece Em andamento no jogo e no campeonato (2026-12-01)",async()=>{
+  const before=await (await get("/jogo/valorant")).text();
+  assert.match(before,/Começa em/,"aberto e no futuro: contagem regressiva");
+  store.updateStatus(tourId,"closed",org);
+  const game=await (await get("/jogo/valorant")).text();
+  assert.doesNotMatch(game,/Começa em/,"iniciado: sem contagem");
+  assert.match(game,/Em andamento · Mata-mata|Em andamento · /,"destaque marca em andamento");
+  assert.match(game,/● Em andamento/);
+  const cup=await (await get("/torneio/"+tourId)).text();
+  assert.match(cup,/Campeonato em andamento/);
+  assert.match(cup,/Iniciado pela organização/,"antes da hora marcada, diz que a organização iniciou");
+  assert.doesNotMatch(cup,/data-countdown=/);
+});
