@@ -358,7 +358,24 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   const paused=isPaused();
   const command=!paused&&COMMANDS.includes(device.command)?device.command:null;
   // paused=true: a organização parou todas as análises — o app só manda sinal até voltar a false.
-  return {next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command,paused};
+  const out={next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command,paused};
+  const notice=banNotice(device,now);
+  if(notice)out.ban_notice=notice;
+  return out;
+}
+
+/*
+ * Aviso de banimento para os outros PCs (protocolo v1.10, app 1.8.0; dono, 2026-12-02): por 10 min depois de um
+ * banimento, o sinal de todo PC conectado (menos os da conta banida) leva nome, motivo e o pedido para todos voltarem
+ * ao Discord. O app mostra uma vez por id, pequeno no canto direito, com som, e fecha em 10 s.
+ */
+const BAN_NOTICE_MS=10*60000;
+function banNotice(device,now=Date.now()){
+  const b=store.row(`SELECT id,discord_id,reason,created_at FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND created_at>=?
+      AND discord_id<>? ORDER BY id DESC LIMIT 1`,now-BAN_NOTICE_MS,String(device.discord_id||""));
+  if(!b)return null;
+  return {id:Number(b.id),name:clip(accountName(b.discord_id),60),reason:clip(b.reason,200),at:new Date(Number(b.created_at)).toISOString(),
+    message:"Todos os jogadores: voltem ao Discord para a análise."};
 }
 
 // ---- saúde do app (v1.8) ----------------------------------------------------------------------

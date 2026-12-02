@@ -129,6 +129,34 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   assert.equal((await gone.json()).error,"revoked");
 });
 
+test("banimento avisa os outros PCs conectados (v1.10): nome, motivo e volta ao Discord, por 10 min",async()=>{
+  const pairAs=async(id,name,n)=>{
+    const who=signIn(id,name,false);
+    const code=/data-hidra-code>([A-Z2-9]{4}-[A-Z2-9]{4})</.exec(await (await form("/hidra/codigo",who,{})).text())[1];
+    const r=await (await api("/api/ac/parear",{code,hwid:{machine:hex("m"+n),board:hex("b"+n),disk:hex("d"+n)},device_name:"PC-"+name,app_version:"1.8.0",build_hash:hex("exe")})).json();
+    return r.token;
+  };
+  const bia="2222222222222222277",caio="2222222222222222288";
+  const tBia=await pairAs(bia,"Bia",7),tCaio=await pairAs(caio,"Caio",8);
+  const beat=async(t,seq)=>(await api("/api/ac/sinal",{seq,boot_id:"boot-aviso-"+t.slice(0,8),app_version:"1.8.0"},t)).json();
+  assert.equal((await beat(tBia,1)).ban_notice,undefined,"sem banimento recente: nada");
+  await form("/admin/hidra/banir",sOrg,{discord_id:caio,motivo:"Aimbot na semifinal",voltar:"/admin/hidra"});
+  const n=(await beat(tBia,2)).ban_notice;
+  assert.equal(n.name,"Caio");
+  assert.equal(n.reason,"Aimbot na semifinal");
+  assert.ok(Number.isInteger(n.id)&&/^\d{4}-/.test(n.at));
+  assert.match(n.message,/Discord/);
+  // A conta banida recebe o 403 de sempre (a própria tela de banido), não o aviso.
+  assert.equal((await api("/api/ac/sinal",{seq:1,boot_id:"boot-aviso-caio0001",app_version:"1.8.0"},tCaio)).status,403);
+  // Passados 10 min, o aviso some.
+  const H=require("../src/hidra-ac");
+  const dev=H.authDevice("Bearer "+tBia);
+  assert.equal(H.heartbeat(dev,{seq:3,boot_id:"boot-aviso-"+tBia.slice(0,8),app_version:"1.8.0"},{now:Date.now()+11*60000}).ban_notice,undefined);
+  // Banimento tirado: o aviso some também.
+  await form("/admin/hidra/desbanir",sOrg,{discord_id:caio});
+  assert.equal((await beat(tBia,4)).ban_notice,undefined);
+});
+
 test("API do app: código errado, JSON inválido, rota desconhecida e limite por IP",async()=>{
   assert.equal((await api("/api/ac/parear",{code:"AAAA-AAAA",hwid:{machine:hex("x")},app_version:"1.0.0"})).status,400);
   const raw=await fetch(base+"/api/ac/parear",{method:"POST",headers:{"Content-Type":"application/json"},body:"{nao é json"});
