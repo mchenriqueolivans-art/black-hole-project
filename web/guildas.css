@@ -16,16 +16,8 @@
 .bh-guilds h1,.bh-guilds h2,.bh-guilds h3,.bh-guilds p{margin:0}
 .bh-guilds a{color:inherit;text-decoration:none}
 
-/* ---- cena fixa do buraco negro (igual à home) ---- */
-.bh-gu-scene{position:fixed;inset:0;z-index:0;background:var(--bh-void,#000);overflow:clip}
-.bh-gu-bh{position:absolute;inset:0}
-.bh-guilds .bh-bh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.bh-gu-bh.is-static,.bh-gu-bh .bh-bh-fallback{position:absolute;inset:0;
-  background:radial-gradient(38% 46% at 70% 44%,rgba(214,178,106,.1),transparent 60%),
-             radial-gradient(130% 120% at 76% 40%,#0a0b10 0%,#000 72%)}
-/* véu: escurece a esquerda (texto) e deixa a direita livre p/ o orbe */
-.bh-gu-scrim{position:fixed;inset:0;z-index:0;pointer-events:none;
-  background:linear-gradient(90deg,#000 0%,rgba(0,0,0,.82) 30%,rgba(0,0,0,.42) 56%,rgba(0,0,0,0) 80%)}
+/* Fundo preto puro: o buraco negro 3D saiu das guildas (dono, 2026-12-02 — página mais leve). */
+.bh-guilds{background:#000}
 /* conteúdo acima da cena fixa */
 .bh-gu-wrap{position:relative;z-index:1;width:min(1180px,calc(100% - 3rem));margin-inline:auto}
 .bh-gu-preview-flag{position:relative;z-index:1}
@@ -33,10 +25,8 @@
 /* ---- vidro realista (prata) ---- */
 .bh-gu-glass,.bh-gu-window{position:relative;border-radius:24px;
   background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.015) 45%,rgba(255,255,255,.04)),rgba(16,18,24,.4);
-  -webkit-backdrop-filter:blur(26px) saturate(1.15);backdrop-filter:blur(26px) saturate(1.15);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 24px 60px -35px rgba(0,0,0,.9),0 0 70px -44px rgba(255,255,255,.3)}
 .bh-gu-glass::before,.bh-gu-window::before{content:"";position:absolute;inset:0;padding:1px;border-radius:inherit;background:var(--gu-edge);pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.bh-gu-glass{-webkit-backdrop-filter:blur(16px) saturate(1.15);backdrop-filter:blur(16px) saturate(1.15)}
 
 /* ---- herói do diretório ---- */
 .bh-gu-directory-hero{position:relative;max-width:37rem;margin-top:clamp(1.1rem,3vw,2.1rem);padding:clamp(1.3rem,3vw,2rem);overflow:hidden}
@@ -196,7 +186,7 @@ textarea.bh-gu-input{resize:vertical}
 
 /* ---- celular ---- */
 @media(max-width:980px){.bh-gu-grid,.bh-gu-members{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-gu-identity{flex-wrap:wrap}.bh-gu-owner-actions{display:flex;flex-wrap:wrap;width:100%}.bh-gu-identity-text{flex-basis:calc(100% - 180px)}}
-@media(max-width:720px){.bh-gu-scrim{background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,.72) 60%,#000 100%)}}
+
 @media(max-width:600px){.bh-guilds{padding-top:1.2rem}.bh-gu-wrap{width:calc(100% - 2rem)}.bh-gu-directory-hero{padding-block:2rem 3rem}.bh-gu-directory-hero h1{font-size:clamp(2.8rem,12vw,4.2rem);letter-spacing:-.045em}.bh-gu-eyebrow{font-size:.58rem;letter-spacing:.12em}.bh-gu-directory-hero>p{font-size:.94rem}.bh-gu-directory-hero .bh-gu-actions{gap:.5rem}.bh-gu-directory-hero .bh-gu-actions>.bh-gu-btn{flex:1 1 auto;padding:.7rem .8rem;font-size:.78rem}.bh-gu-filters{gap:.4rem}.bh-gu-filters a{font-size:.7rem;padding:.5rem .7rem}.bh-gu-grid,.bh-gu-members{grid-template-columns:1fr}.bh-gu-section{margin-top:1.8rem}.bh-gu-card{padding:1.25rem}.bh-gu-empty{padding:1.5rem}.bh-gu-identity{padding:1.5rem;gap:1.1rem}.bh-gu-logo--large{width:86px;height:86px;border-radius:23px;font-size:1.3rem}.bh-gu-identity-text{flex-basis:calc(100% - 110px)}.bh-gu-identity h1{font-size:clamp(1.7rem,7vw,2.4rem)}.bh-gu-identity-text>.bh-gu-eyebrow{display:none}.bh-gu-identity-text>p{font-size:.83rem}.bh-gu-owner-actions>.bh-gu-btn{flex:1 1 100%}.bh-gu-info{padding:1.3rem}.bh-gu-info dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem}.bh-gu-info dd{font-size:.8rem}.bh-gu-history-row{display:grid;grid-template-columns:78px minmax(0,1fr);gap:.8rem;padding:.8rem}.bh-gu-history-row>img,.bh-gu-history-placeholder{width:78px;height:54px}.bh-gu-history-row h3{font-size:.84rem}.bh-gu-history-row>.bh-gu-result{grid-column:2;justify-self:start}.bh-gu-dialog{width:calc(100% - 1rem);max-height:calc(100dvh - 1rem);border-radius:20px}.bh-gu-window{padding:1.2rem;border-radius:20px}.bh-gu-modal-head h2{font-size:1.2rem}.bh-gu-input{font-size:16px}.bh-gu-two{grid-template-columns:.7fr 1.3fr}.bh-gu-photo-select{gap:.7rem}.bh-gu-photo-select .bh-gu-btn{font-size:.78rem;padding-inline:.7rem}.bh-gu-invite-row{align-items:flex-start}.bh-gu-config-section .bh-gu-section-head{flex-wrap:wrap}}
 
 /* ---------- Entrada confirmada (convite aceito) ---------- */
