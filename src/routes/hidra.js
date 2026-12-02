@@ -164,6 +164,19 @@ function installer(){
   return null;
 }
 
+/*
+ * Auditoria de acesso (dono, 2026-12-02, segurança): quem da staff abriu o perfil, os prints e as telagens
+ * de qual jogador. Um registro por pessoa+alvo a cada 10 min (a página de prints carrega várias imagens).
+ */
+const viewSeen=new Map();
+function auditView(session,event,discordId,entityId){
+  const k=session.userId+"|"+event+"|"+discordId,now=Date.now();
+  if(now-(viewSeen.get(k)||0)<10*60000)return;
+  viewSeen.set(k,now);
+  if(viewSeen.size>5000)viewSeen.clear();
+  try{require("../store").audit(event,entityId,String(session.userId),String(discordId));}catch(error){console.error("[HIDRA] auditoria:",error.message);}
+}
+
 // ---- painel da staff ----------------------------------------------------------------------------
 async function handleAdmin(req,res,u,session){
   const p=u.pathname;
@@ -172,18 +185,21 @@ async function handleAdmin(req,res,u,session){
   if(req.method==="GET"){
     if(p==="/admin/hidra"){
       const tid=Number(u.searchParams.get("torneio"))||null;
-      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||"",rules:{saved:u.searchParams.get("salvo")==="1"}}));return true;
+      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||"",auditType:u.searchParams.get("tipo")||"",rules:{saved:u.searchParams.get("salvo")==="1"}}));return true;
     }
     const player=/^\/admin\/hidra\/jogador\/(\d{16,22})$/.exec(p);
-    if(player){send(res,200,view.adminPlayer(session,player[1],{tab:u.searchParams.get("aba")||""}));return true;}
+    if(player){auditView(session,"hidra.view.player",player[1],null);send(res,200,view.adminPlayer(session,player[1],{tab:u.searchParams.get("aba")||""}));return true;}
     const report=/^\/admin\/hidra\/telagem\/(\d{1,12})$/.exec(p);
-    if(report){send(res,200,view.adminReport(session,Number(report[1])));return true;}
+    if(report){const r=require("../store").row("SELECT discord_id FROM hidra_reports WHERE id=?",Number(report[1]));
+      if(r)auditView(session,"hidra.view.report",r.discord_id,Number(report[1]));
+      send(res,200,view.adminReport(session,Number(report[1])));return true;}
     const shot=/^\/admin\/hidra\/print\/(\d{1,12})$/.exec(p);
     if(shot){
-      const file=hidra.printFile(Number(shot[1]));
+      const file=hidra.readPrint(Number(shot[1]));
       if(!file){errorPage(res,404,"Print não encontrado (prints saem após 7 dias).");return true;}
-      res.writeHead(200,headers({"Content-Type":"image/jpeg","Cache-Control":"private, no-store","Content-Length":String(fs.statSync(file.full).size)}));
-      fs.createReadStream(file.full).pipe(res);return true;
+      auditView(session,"hidra.view.print",file.row.discord_id,file.row.id);
+      res.writeHead(200,headers({"Content-Type":"image/jpeg","Cache-Control":"private, no-store","Content-Length":String(file.data.length)}));
+      res.end(file.data);return true;
     }
     return false;
   }

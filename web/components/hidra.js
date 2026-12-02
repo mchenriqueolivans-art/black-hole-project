@@ -42,7 +42,7 @@ const CODE_LABEL={
   SERVICE_RESTORED:"Serviço religado pelo Hidra AC",SERVICE_TURNED_OFF_DURING_RUN:"Serviço desligado durante a partida",
   INJECTOR_IMPORTS:"Injetor",MASQUERADE:"Disfarce de programa conhecido",ELEVATED_PROCESS:"Rodando como administrador",
   WINDOW_HIDDEN_FROM_CAPTURE:"Janela escondida da captura de tela",OVERLAY_WINDOW:"Overlay por cima do jogo",
-  GAME_HANDLE_ACCESS:"Programa com acesso à memória do jogo",RULE_MATCH:"Regra",
+  GAME_HANDLE_ACCESS:"Programa com acesso à memória do jogo",MENU_PROBE:"Teste de menu (teclas de abrir cheat)",RULE_MATCH:"Regra",
   APP_UNOFFICIAL:"Hidra AC modificado (não é a versão oficial)",DEVICE_MISMATCH:"Sinal vindo de outro PC",
   APP_CLOSED_IN_GAME:"Fechou o Hidra AC com o jogo aberto",APP_SILENT_IN_GAME:"Hidra AC parou de responder com o jogo aberto",
   REPORT_FLAG:"Telagem",HASH_MATCH:"Arquivo de cheat já conhecido",STRING_MATCH:"Texto de cheat dentro de um executável"
@@ -189,12 +189,12 @@ function findingRows(session,list,back,{showPlayer=true}={}){
     </li>`).join("");
 }
 
-function adminPage(session,{tab="",tournamentId=null,q="",rules={}}={}){
+function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType=""}={}){
   const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
   const banned=hidra.bans();
-  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"]];
+  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"]];
   const current=tabs.some(([k])=>k===tab)?tab:"ao-vivo";
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
   let content="";
@@ -203,6 +203,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={}}={}){
   else if(current==="jogadores")content=J.playersTab(session,q,back);
   else if(current==="regras")content=require("./hidra-regras").rulesTab(session,back,rules);
   else if(current==="assinaturas")content=require("./hidra-assinaturas").signaturesTab(session,back);
+  else if(current==="auditoria")content=J.auditTab(session,{only:["acoes","acessos"].includes(auditType)?auditType:""});
   else if(current==="alertas")content=panel("Alertas abertos",alerts.length?`<ul class="bh-hd-finds">${findingRows(session,alerts,back)}</ul>`:'<p class="bh-adm-empty">Nenhum alerta aberto.</p>',
     {hint:"Só aparecem alertas médios e graves. Descartar = falso alarme (ex.: programa legítimo). Confirmar não bane: o banimento é feito na página do jogador."});
   else content=panel("Banidos do Hidra AC",table("Banidos",'<th>Jogador</th><th>Motivo</th><th>Desde</th><th>Ação</th>',banned.map(b=>`<tr>
@@ -213,6 +214,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={}}={}){
     alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
     jogadores:["Jogadores","Todo mundo que já usou o Hidra AC. Clique num jogador para ver o PC e o histórico."],
+    auditoria:["Auditoria","Quem da staff fez o quê no Hidra AC e quem abriu os dados de cada jogador."],
     assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
   content=J.pausedBanner()+content;
   return shell(session,"hidra-"+current,{title:TITLES[current][0],pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],actions:J.controls(session,back),
@@ -308,6 +310,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
       <td>${x.revoked_at?"—":x.online?"Conectado":"Último sinal "+h(ago(x.last_seen,now))}</td>
       <td>${h(gameName(x.online?x.game_id:null))}</td>
       <td>${x.services.length?x.services.map(s=>`<span class="${s.running?"":"bh-hd-warn"}">${h(s.name)}${s.running?"":" ("+(s.start==="disabled"?"desativado":"parado")+")"}</span>`).join(", "):"—"}</td>
+      <td>${!x.revoked_at&&x.online?(x.command==="teste-menu"?"Teste de menu pedido…":form(session,"/admin/hidra/comando",{device_id:x.id,comando:"teste-menu"},"Teste de menu","ghost",back)):"—"}</td>
     </tr>`).join("");
     const banBox=d.ban
       ?`<p class="bh-hd-flash is-error">Banido desde ${h(when(d.ban.created_at))}. Motivo: ${h(d.ban.reason)}</p>${form(session,"/admin/hidra/desbanir",{discord_id:d.discord_id},"Tirar banimento","ghost",back)}`
@@ -315,7 +318,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
           <label for="hd-motivo">Motivo (o jogador vê)</label><input class="bh-input" id="hd-motivo" name="motivo" required minlength="3" maxlength="200" placeholder="Ex.: Cheat Engine aberto durante a final">
           ${c.button({label:"Banir conta e PCs",variant:"danger",type:"submit"})}</form>`;
     const J=require("./hidra-jogadores");
-    content=J.pcInfoPanel(d.devices)+`${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th>',devices,"Nunca conectou o Hidra AC.",4),{flush:true})}
+    content=J.pcInfoPanel(d.devices)+`${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th><th>Revelar cheat</th>',devices,"Nunca conectou o Hidra AC.",5),{hint:"Teste de menu: com o jogo aberto, o app aperta sozinho as teclas mais usadas para abrir menu de cheat (Insert, Home, End, Delete, F8, Shift direito), tira print antes e depois de cada uma e avisa se apareceu janela nova. O resultado chega nos Avisos e nos Prints em menos de 1 minuto.",flush:true})}
       ${require("./hidra-assinaturas").filesPanel(session,d.discord_id,back)}
       ${panel("Telagem (últimos 7 dias)",telagemList(d.discord_id),{hint:"Relatórios de rastros do PC (diário do disco, Prefetch, BAM, lixeira, downloads, logs de jogo). Saem sozinhos ao abrir o app e quando o jogo abre.",flush:true})}
       <div id="banimento">${panel("Banimento",banBox,{hint:"Bane a conta e os PCs já pareados por ela. Revise os prints e avisos antes. Dá para desfazer."})}</div>`;

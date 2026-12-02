@@ -51,7 +51,10 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // Assinaturas aprendidas (protocolo v1.3): impressão digital e texto dentro de executável.
   "HASH_MATCH","STRING_MATCH",
   // Protocolo v1.4: comportamento (IMP/MSQ/ELV), janelas escondidas/overlay, acesso ao jogo; e regras da staff.
-  "INJECTOR_IMPORTS","MASQUERADE","ELEVATED_PROCESS","WINDOW_HIDDEN_FROM_CAPTURE","OVERLAY_WINDOW","GAME_HANDLE_ACCESS","RULE_MATCH"]);
+  "INJECTOR_IMPORTS","MASQUERADE","ELEVATED_PROCESS","WINDOW_HIDDEN_FROM_CAPTURE","OVERLAY_WINDOW","GAME_HANDLE_ACCESS","RULE_MATCH",
+  // v1.6 (dono, 2026-12-02): "teste de menu" — a staff manda o app apertar as teclas comuns de menu de cheat e comparar a tela.
+  "MENU_PROBE"]);
+const COMMANDS=["print","rescan","report","teste-menu"];
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
 /** Erro com status HTTP e código estável para o app (o texto vai para a tela do jogador). */
@@ -68,7 +71,9 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.02-3",
+  version:"2026.12.02-4",
+  // Teclas que o "teste de menu" aperta (as mais usadas para abrir menu de cheat).
+  menu_probe_keys:["Insert","Home","End","Delete","F8","RightShift"],
   min_app_version:"1.0.0",
   heartbeat_seconds:10,
   // Conferência do PC é automática (dono, 2026-12-02): a cada 60 s, 30 s com o jogo aberto, e uma
@@ -308,7 +313,7 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   // Segurança: versão oficial do app e mesmo PC do pareamento (achados do servidor).
   try{securityChecks(device,body,now);}catch(error){console.error("[HIDRA] segurança:",error.message);}
   const paused=isPaused();
-  const command=!paused&&["print","rescan","report"].includes(device.command)?device.command:null;
+  const command=!paused&&COMMANDS.includes(device.command)?device.command:null;
   // paused=true: a organização parou todas as análises — o app só manda sinal até voltar a false.
   return {next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command,paused};
 }
@@ -556,7 +561,8 @@ function savePrint(device,buffer,{reason="periodico",note="",monitors=0,now=Date
   const dir=printsDir();
   fs.mkdirSync(dir,{recursive:true});
   const file=`${device.id}-${now}-${crypto.randomBytes(4).toString("hex")}.jpg`;
-  fs.writeFileSync(path.join(dir,file),buffer,{mode:0o600});
+  // Criptografado no disco quando HIDRA_DATA_KEY existe (src/hidra-crypto.js).
+  fs.writeFileSync(path.join(dir,file),require("./hidra-crypto").seal(buffer),{mode:0o600});
   const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id||null;
   // note: aviso do app sobre a imagem (ex.: "tela-preta" = o jogo não deixou capturar).
   const screens=Number.isInteger(Number(monitors))&&Number(monitors)>=0&&Number(monitors)<=16?Number(monitors):0;
@@ -578,6 +584,12 @@ function latestScreens({tournamentId=null,now=Date.now()}={}){
     .map(r=>({...r,name:r.display_name||r.username||"Jogador",online:isOnline(r,now)}));
 }
 /** Arquivo do print (só para a staff). null se não existir. */
+/** Bytes do print já decifrados (para a staff). null se não existir ou não abrir. */
+function readPrint(id){
+  const f=printFile(id);
+  if(!f)return null;
+  try{return {row:f.row,data:require("./hidra-crypto").open(fs.readFileSync(f.full))};}catch(error){console.error("[HIDRA] print:",error.message);return null;}
+}
 function printFile(id){
   const row=store.row("SELECT * FROM hidra_prints WHERE id=?",Number(id));
   if(!row||!/^[\w.-]+\.jpg$/.test(row.file))return null;
@@ -663,7 +675,7 @@ function decideFinding(adminId,findingId,action,{note="",now=Date.now()}={}){
   store.audit("hidra.finding."+status,Number(findingId),String(adminId),clip(note,300));
 }
 function requestCommand(adminId,deviceId,command){
-  if(!["print","rescan","report"].includes(command))throw new HidraError(400,"invalid_action","Comando inválido.");
+  if(!COMMANDS.includes(command))throw new HidraError(400,"invalid_action","Comando inválido.");
   const r=store.run("UPDATE hidra_devices SET command=? WHERE id=? AND revoked_at IS NULL",command,Number(deviceId));
   if(!r.changes)throw new HidraError(404,"not_found","Aparelho não encontrado.");
   store.audit("hidra.command."+command,Number(deviceId),String(adminId),"");
@@ -716,5 +728,5 @@ function purgeOld(now=Date.now()){
 }
 
 module.exports={HidraError,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
-  savePrint,printFile,printsDir,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
+  savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
   ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES};

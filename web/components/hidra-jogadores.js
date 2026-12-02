@@ -108,4 +108,39 @@ function wipePlayerButton(session,discordId,back){
       ${c.button({label:"Apagar o histórico deste jogador",variant:"danger",type:"submit",size:"sm"})}</form></details>`;
 }
 
-module.exports={pausedBanner,controls,playersTab,pcInfoPanel,wipePlayerButton};
+/*
+ * Auditoria (dono, 2026-12-02, segurança): tudo que a staff fez no Hidra AC e quem abriu os dados de
+ * qual jogador (perfil, prints, telagens). Só leitura; nada aqui pode ser apagado pelo painel.
+ */
+const AUDIT_LABEL={
+  "hidra.view.player":"Abriu o perfil","hidra.view.print":"Viu print","hidra.view.report":"Abriu telagem",
+  "hidra.paired":"PC conectado","hidra.revoked":"PC desconectado","hidra.ban":"Baniu","hidra.unban":"Tirou banimento",
+  "hidra.paused":"Parou a análise","hidra.resumed":"Retomou a análise","hidra.wipe":"Limpou o histórico de todos",
+  "hidra.wipe.player":"Limpou o histórico de um jogador","hidra.rules.save":"Salvou regras","hidra.rules.restore":"Restaurou regras",
+  "hidra.signature.add":"Adicionou assinatura","hidra.signature.remove":"Removeu assinatura",
+  "hidra.finding.confirmed":"Confirmou alerta","hidra.finding.dismissed":"Descartou alerta",
+};
+const auditLabel=e=>AUDIT_LABEL[e]||(String(e).startsWith("hidra.command.")?"Mandou comando: "+String(e).slice(14):String(e).replace(/^hidra\./,""));
+const SENSITIVE=new Set(["hidra.ban","hidra.wipe","hidra.wipe.player","hidra.paused","hidra.signature.remove","hidra.rules.save","hidra.rules.restore"]);
+function auditTab(session,{only=""}={}){
+  const {panel,table}=kit();
+  const store=require("../../src/store");
+  const filter=only==="acessos"?"l.event LIKE 'hidra.view.%'":only==="acoes"?"l.event LIKE 'hidra.%' AND l.event NOT LIKE 'hidra.view.%'":"l.event LIKE 'hidra.%'";
+  const rows=store.all(`SELECT l.*,a.display_name,a.username FROM audit_logs l LEFT JOIN user_accounts a ON a.discord_id=l.actor
+    WHERE ${filter} ORDER BY l.id DESC LIMIT 300`);
+  const target=meta=>{const m=/(\d{16,22})/.exec(String(meta||""));return m?`<a href="/admin/hidra/jogador/${h(m[1])}">${h(hidra.accountName(m[1]))}</a>`:"";};
+  const body=rows.map(r=>`<tr${SENSITIVE.has(r.event)?' data-st="alerta"':""}>
+      <td>${h(when(Date.parse(String(r.created_at).replace(" ","T")+"Z")))}</td>
+      <td>${h(r.display_name||r.username||r.actor||"—")}</td>
+      <td>${h(auditLabel(r.event))}</td>
+      <td>${target(r.metadata)} <small class="bh-hd-sub">${h(String(r.metadata||"").replace(/^\d{16,22}:?\s*/,"").slice(0,140))}</small></td></tr>`).join("");
+  const crypto=require("../../src/hidra-crypto").enabled();
+  const sec=`<p class="bh-hd-flash ${crypto?"is-ok":"is-error"}" role="status">${crypto
+    ?"<b>Prints e telagens criptografados no servidor.</b> Quem copiar os arquivos do servidor não consegue abrir sem a chave."
+    :"<b>Prints e telagens NÃO estão criptografados.</b> Falta configurar a variável HIDRA_DATA_KEY no servidor."}</p>`;
+  const tabs=[["","Tudo"],["acoes","Ações"],["acessos","Acessos"]].map(([k,t])=>`<a href="/admin/hidra?aba=auditoria${k?"&tipo="+k:""}"${k===only?' aria-current="page"':""}>${t}</a>`).join("");
+  return sec+`<nav class="bh-hd-ptabs" aria-label="Filtro da auditoria">${tabs}</nav>`+panel("Auditoria",table("Auditoria do Hidra AC",'<th>Quando</th><th>Quem</th><th>O que fez</th><th>Jogador / detalhe</th>',body,"Nada registrado ainda.",4),
+    {hint:"Últimos 300 registros. Acessos contam uma vez a cada 10 minutos por pessoa e jogador. Em destaque: ações que apagam dados, banem ou mudam regras.",flush:true});
+}
+
+module.exports={pausedBanner,controls,playersTab,pcInfoPanel,wipePlayerButton,auditTab,auditLabel};

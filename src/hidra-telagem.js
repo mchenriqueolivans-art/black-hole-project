@@ -172,7 +172,7 @@ function saveReport(device,buffer,{now=Date.now()}={}){
   const {counts,flags}=analyze(report);
   fs.mkdirSync(dir(),{recursive:true});
   const file=`${device.id}-${now}-${crypto.randomBytes(4).toString("hex")}.json.gz`;
-  fs.writeFileSync(path.join(dir(),file),zlib.gzipSync(JSON.stringify({...report,flags})),{mode:0o600});
+  fs.writeFileSync(path.join(dir(),file),require("./hidra-crypto").seal(zlib.gzipSync(JSON.stringify({...report,flags}))),{mode:0o600});
   const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id||null;
   const info=store.run("INSERT INTO hidra_reports(device_id,discord_id,file,bytes,reason,game_id,created_at,summary_json) VALUES(?,?,?,?,?,?,?,?)",
     device.id,device.discord_id,file,buffer.length,report.reason,game,now,JSON.stringify({counts,flags:flags.length,
@@ -200,7 +200,7 @@ function loadReport(id){
   if(!row||!/^[\w.-]+\.json\.gz$/.test(row.file))return null;
   const full=path.join(dir(),row.file);
   if(!fs.existsSync(full))return null;
-  try{return {row,data:JSON.parse(zlib.gunzipSync(fs.readFileSync(full)).toString("utf8"))};}catch{return null;}
+  try{return {row,data:JSON.parse(zlib.gunzipSync(require("./hidra-crypto").open(fs.readFileSync(full))).toString("utf8"))};}catch{return null;}
 }
 function purgeOld(now=Date.now()){
   const old=store.all("SELECT id,file FROM hidra_reports WHERE created_at<?",now-KEEP_MS);
