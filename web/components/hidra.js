@@ -123,7 +123,7 @@ function liveTab(session,tournamentId,back){
       <td>${d.servicesOff.length?`<span class="bh-hd-warn">${h(d.servicesOff.join(", "))}</span>`:"Todos ligados"}</td>
       <td>${d.open_alerts?`<a class="bh-hd-warn" href="/admin/hidra/jogador/${h(d.discord_id)}">${d.open_alerts} alerta(s)</a>`:"—"}</td>
       <td>${h(ago(d.last_seen,now))}${d.last_print?` · <a href="/admin/hidra/print/${Number(d.last_print)}" target="_blank" rel="noopener">último print</a>`:""}</td>
-      <td class="bh-hd-actions">${d.online?form(session,"/admin/hidra/comando",{device_id:d.id,comando:"print"},d.command==="print"?"Print pedido…":"Print agora","ghost",back)+form(session,"/admin/hidra/comando",{device_id:d.id,comando:"rescan"},d.command==="rescan"?"Conferindo…":"Conferir PC agora","ghost",back):'<span class="bh-hd-sub">—</span>'}</td>
+      <td class="bh-hd-actions">${d.online?form(session,"/admin/hidra/comando",{device_id:d.id,comando:"print"},d.command==="print"?"Print pedido…":"Print agora","ghost",back):'<span class="bh-hd-sub">—</span>'}</td>
     </tr>`).join("");
   const missing=board.missing.length?panel("Inscritos sem o Hidra AC",`<ul class="bh-hd-missing">${board.missing.map(m=>`<li><a href="/admin/hidra/jogador/${h(m.discord_id)}">${h(m.name)}</a></li>`).join("")}</ul>`,
     {hint:"Jogadores deste campeonato que nunca conectaram o app. Cobre antes de começar a partida."}):"";
@@ -131,7 +131,7 @@ function liveTab(session,tournamentId,back){
       ${stat(count("servicos"),"com serviço desligado",count("servicos")?"warn":"")}${stat(count("sem-sinal")+count("fechou"),"sem sinal ou fecharam o app",(count("sem-sinal")+count("fechou"))?"warn":"")}</div>
     ${panel("Ao vivo",table("PCs com o Hidra AC",'<th>Jogador</th><th>Situação</th><th>Jogo aberto</th><th>Serviços</th><th>Alertas</th><th>Último sinal</th><th>Ações</th>',rows,
       tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado ainda.",7),
-      {hint:"Atualiza sozinho a cada 10 segundos. Sem sinal = o app parou de responder há mais de 45 s (PC desligado, internet caiu ou fecharam à força).",flush:true})}
+      {hint:"Tudo automático: o app confere o PC sozinho a cada 1 min (30 s com o jogo aberto, e na hora em que o jogo abre) e esta tela se atualiza a cada 10 s. Sem sinal = o app parou de responder há mais de 45 s (PC desligado, internet caiu ou fecharam à força).",flush:true})}
     ${missing}`;
 }
 
@@ -197,7 +197,7 @@ function adminPlayer(session,discordId){
       <td>${x.revoked_at?"—":x.online?"Conectado":"Último sinal "+h(ago(x.last_seen,now))}</td>
       <td>${h(gameName(x.online?x.game_id:null))}</td>
       <td>${x.services.length?x.services.map(s=>`<span class="${s.running?"":"bh-hd-warn"}">${h(s.name)}${s.running?"":" ("+(s.start==="disabled"?"desativado":"parado")+")"}</span>`).join(", "):"—"}</td>
-      <td class="bh-hd-actions">${x.revoked_at?"":form(session,"/admin/hidra/comando",{device_id:x.id,comando:"print"},"Print agora","ghost",back)+form(session,"/admin/hidra/revogar",{discord_id:d.discord_id,device_id:x.id},"Desconectar","ghost",back)}</td>
+      <td class="bh-hd-actions">${x.revoked_at?"":form(session,"/admin/hidra/comando",{device_id:x.id,comando:"print"},"Print agora","ghost",back)+form(session,"/admin/hidra/comando",{device_id:x.id,comando:"rescan"},x.command==="rescan"?"Conferindo…":"Conferir PC agora","ghost",back)+form(session,"/admin/hidra/revogar",{discord_id:d.discord_id,device_id:x.id},"Desconectar","ghost",back)}</td>
     </tr>`).join("");
   const prints=d.prints.map(p=>`<li><a href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener"><img src="/admin/hidra/print/${Number(p.id)}" alt="Print de ${h(when(p.created_at))}" loading="lazy" width="320" height="180"></a>
       <small>${h(when(p.created_at))} · ${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores`:""}${p.note==="tela-preta"?" · tela preta (o jogo bloqueou)":""}</small></li>`).join("");

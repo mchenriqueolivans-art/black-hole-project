@@ -149,4 +149,5 @@ test("aba Telas mostra o último print de cada PC e marca tela preta",async()=>{
   const pol=await (await fetch(base+"/api/ac/politica",{headers:{Authorization:"Bearer "+token}})).json();
   assert.equal(pol.policy.print_only_in_game,true);
   assert.equal(pol.policy.print_minutes_in_game,2);
+  assert.equal(pol.policy.scan_seconds_in_game,30,"conferência automática mais frequente na partida");
 });

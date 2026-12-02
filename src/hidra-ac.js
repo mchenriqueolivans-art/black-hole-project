@@ -58,10 +58,13 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.01-3",
+  version:"2026.12.02-1",
   min_app_version:"1.0.0",
   heartbeat_seconds:10,
+  // Conferência do PC é automática (dono, 2026-12-02): a cada 60 s, 30 s com o jogo aberto, e uma
+  // completa na hora em que o jogo abre. O "Conferir PC agora" da staff é só para não esperar.
   scan_seconds:60,
+  scan_seconds_in_game:30,
   print_minutes:3,
   // Prints automáticos (dono, 2026-12-01): só enquanto um jogo da política está aberto (a área de
   // trabalho fora da partida não interessa e é invasivo), a cada 2 min na partida. Print por alerta
