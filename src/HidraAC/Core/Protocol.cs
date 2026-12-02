@@ -111,6 +111,9 @@ public sealed class ErrorResponse
     public bool Ok { get; set; }
     public string? Error { get; set; }
     public string? Message { get; set; }
+    /// <summary>So no 403 banned: id, motivo e desde quando.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public BanInfo? Ban { get; set; }
 }
 
 public static class PrintReasons

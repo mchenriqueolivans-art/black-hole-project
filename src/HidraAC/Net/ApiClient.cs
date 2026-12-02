@@ -14,6 +14,7 @@ public sealed class ApiResult<T>
     public T? Data { get; init; }
     public string? Error { get; init; }
     public string? Message { get; init; }
+    public BanInfo? Ban { get; init; }
     public bool Ok => Status is >= 200 and < 300 && Data is not null;
 
     public bool Revoked => Status == 401;
@@ -100,7 +101,7 @@ public sealed class ApiClient : IDisposable
                 {
                     // corpo nao e JSON: fica so o status
                 }
-                return new ApiResult<T> { Status = status, Data = data, Error = err?.Error, Message = err?.Message };
+                return new ApiResult<T> { Status = status, Data = data, Error = err?.Error, Message = err?.Message, Ban = err?.Ban };
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {

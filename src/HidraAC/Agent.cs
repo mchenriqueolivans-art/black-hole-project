@@ -28,7 +28,9 @@ public sealed record AgentStatus(
     /// <summary>auto_fix_services ligado, com admin, e o ultimo religamento deu certo: o botao some.</summary>
     bool AutoFixActive = false,
     /// <summary>"Abrir junto com o Windows" ligado.</summary>
-    bool StartWithWindows = true);
+    bool StartWithWindows = true,
+    /// <summary>Quando terminou a ultima varredura completa.</summary>
+    DateTime? LastScanUtc = null);
 
 /// <summary>
 /// Coracao do app: batimento, varredura, prints e envio de achados. Roda em segundo plano e nunca derruba o app.
@@ -47,6 +49,7 @@ public sealed class Agent : IDisposable
     private readonly ServiceWatch _serviceWatch = new();
     private volatile bool _autoFixFailed;
     private readonly bool _manageAutostart;
+    private DateTime? _lastScanUtc;
     private readonly FindingDeduper _dedupe = new();
     private readonly SemaphoreSlim _scanWake = new(0);
     private readonly SemaphoreSlim _scanLock = new(1, 1);
@@ -75,6 +78,9 @@ public sealed class Agent : IDisposable
     public Hwid Hwid { get; }
 
     public event Action<AgentStatus>? StatusChanged;
+
+    /// <summary>Banimento novo (id ainda nao mostrado neste PC): a tela pede a trava de 40 s.</summary>
+    public event Action<BanInfo>? BanLockRequested;
 
     /// <param name="manageAutostart">false nos testes: nunca mexe na tarefa agendada de verdade.</param>
     public Agent(ApiClient api, TokenStore store, bool manageAutostart = true)
@@ -117,7 +123,8 @@ public sealed class Agent : IDisposable
             return new AgentStatus(_phase, _device?.PlayerName, _failures < FailuresForOffline && _everConnected,
                 _everConnected, state, _gameName, _services, _message, IsAdmin,
                 _policy.AutoFixServices && IsAdmin && !_autoFixFailed,
-                _device?.StartWithWindows ?? true);
+                _device?.StartWithWindows ?? true,
+                _lastScanUtc);
         }
     }
 
@@ -144,7 +151,8 @@ public sealed class Agent : IDisposable
         if (!r.Ok || string.IsNullOrWhiteSpace(r.Data!.Token))
         {
             Log.Warn($"parear falhou: status {r.Status} {r.Error}");
-            return ErrorText.For(r);
+            if (r.Banned) MaybeLock(r.Ban);
+            return r.Banned ? BanText(r) : ErrorText.For(r);
         }
 
         var rec = new DeviceRecord
@@ -225,6 +233,7 @@ public sealed class Agent : IDisposable
     public void ForgetDevice(string? message = null)
     {
         Stop();
+        StopBanWatch();
         _store.Delete();
         ApplyAutostart(false);
         lock (_lock)
@@ -261,9 +270,11 @@ public sealed class Agent : IDisposable
         }
         if (r.Banned)
         {
-            Log.Warn("banido (403)");
+            Log.Warn($"banido (403) ban={r.Ban?.Id} motivo={r.Ban?.Reason}");
             Stop();
-            SetPhase(AgentPhase.Banned, ErrorText.For(r));
+            SetPhase(AgentPhase.Banned, BanText(r));
+            MaybeLock(r.Ban);
+            StartBanWatch();
             return true;
         }
         if (r.Outdated)
@@ -480,6 +491,7 @@ public sealed class Agent : IDisposable
             {
                 _lastScan = result.Findings;
                 _scanned = true;
+                _lastScanUtc = DateTime.UtcNow;
             }
             Publish();
             Log.Info($"varredura: {result.Findings.Count} achado(s), {result.Errors.Count} erro(s), {result.Duration.TotalMilliseconds:0} ms");
@@ -648,6 +660,93 @@ public sealed class Agent : IDisposable
             Log.Error("religamento automatico falhou", ex);
         }
         return findings;
+    }
+
+    // ------------------------------------------------------------------ banimento
+
+    private CancellationTokenSource? _banWatch;
+
+    private static string BanText<T>(ApiResult<T> r)
+        => !string.IsNullOrWhiteSpace(r.Ban?.Reason)
+            ? $"Motivo: {r.Ban!.Reason!.Trim()}. Para contestar, fale com a organização."
+            : ErrorText.For(r);
+
+    /// <summary>Pede a trava de 40 s se este id de banimento ainda nao foi mostrado (bans.json).</summary>
+    private void MaybeLock(BanInfo? ban)
+    {
+        try
+        {
+            if (!BanStore.TryMarkShown(ban)) return;
+            Log.Warn($"trava de banimento: id {ban!.Id} motivo {ban.Reason}");
+            BanLockRequested?.Invoke(ban);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("trava de banimento falhou", ex);
+        }
+    }
+
+    /// <summary>Banido: para sinal e prints e so consulta o servidor a cada 5 min para ver se tiraram o ban.</summary>
+    private void StartBanWatch()
+    {
+        lock (_lock)
+        {
+            if (_banWatch is not null || _device is null) return;
+            _banWatch = new CancellationTokenSource();
+        }
+        var ct = _banWatch.Token;
+        _ = Task.Run(async () =>
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                try { await Task.Delay(TimeSpan.FromMinutes(5), ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+                var r = await _api.GetJsonAsync<PolicyResponse>("api/ac/politica", ct).ConfigureAwait(false);
+                if (r.Revoked)
+                {
+                    StopBanWatch();
+                    ForgetDevice(ErrorText.For(r));
+                    return;
+                }
+                if (r.Ok)
+                {
+                    Log.Info("banimento retirado: voltando ao normal");
+                    StopBanWatch();
+                    if (r.Data!.Policy is not null) SetPolicy(r.Data.Policy);
+                    SetPhase(AgentPhase.Running, null);
+                    Start();
+                    return;
+                }
+            }
+        });
+    }
+
+    private void StopBanWatch()
+    {
+        CancellationTokenSource? cts;
+        lock (_lock)
+        {
+            cts = _banWatch;
+            _banWatch = null;
+        }
+        try { cts?.Cancel(); } catch { /* ignora */ }
+    }
+
+    /// <summary>Minimiza a janela do jogo aberto (so ShowWindow; nao toca no processo do jogo).</summary>
+    public void MinimizeGame()
+    {
+        try
+        {
+            var pid = _input.GamePid;
+            if (pid == 0) return;
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            var h = p.MainWindowHandle;
+            if (h != IntPtr.Zero) Native.ShowWindow(h, 6 /* SW_MINIMIZE */);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("minimizar o jogo falhou", ex);
+        }
     }
 
     /// <summary>Cria/atualiza (on) ou apaga (off) a tarefa "Hidra AC". So com admin e fora dos testes.</summary>

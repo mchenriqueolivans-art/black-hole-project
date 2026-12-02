@@ -69,3 +69,33 @@ public sealed class TokenStore
     }
 }
 
+
+/// <summary>Ids de banimento ja mostrados na trava (%ProgramData%\HidraAC\bans.json).</summary>
+public static class BanStore
+{
+    private static readonly object Lock = new();
+    public static string FilePath { get; set; } = Path.Combine(Log.DataDir, "bans.json");
+
+    /// <summary>true = id novo (grava e deve mostrar a trava); false = sem id ou ja mostrado.</summary>
+    public static bool TryMarkShown(BanInfo? ban)
+    {
+        lock (Lock)
+        {
+            List<long> shown;
+            try { shown = BanMemory.Parse(File.Exists(FilePath) ? File.ReadAllText(FilePath) : null); }
+            catch (Exception ex) { Log.Warn("bans.json ilegivel", ex); shown = new(); }
+            if (!BanMemory.ShouldShow(ban, shown)) return false;
+            shown.Add(ban!.Id!.Value);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+                File.WriteAllText(FilePath, BanMemory.Serialize(shown));
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("nao deu para gravar bans.json", ex);
+            }
+            return true;
+        }
+    }
+}

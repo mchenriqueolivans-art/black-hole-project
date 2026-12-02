@@ -29,6 +29,15 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
 
+        if (opts.BanPreview)
+        {
+            // Previa da trava: 8 s, sem BlockInput/ClipCursor/hook (Esc fecha).
+            using var previewCtx = new ApplicationContext();
+            BanLock.Start(new BanInfo { Id = 0, Reason = "HACKER" }, preview: true, seconds: 8, onDone: () => previewCtx.ExitThread());
+            Application.Run(previewCtx);
+            return 0;
+        }
+
         // Sempre como administrador: se nao estiver elevado, relanca com UAC (uma vez so, marcado com --elevado).
         switch (Elevation.Decide(SystemProbe.IsAdmin(), opts.SelfTest, BuildInfo.TestManifest, opts.Elevated))
         {

@@ -200,6 +200,28 @@ internal static class Native
     internal static extern uint GetCurrentThreadId();
 
     [DllImport("user32.dll")]
+    internal static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    internal static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    /// <summary>Trava mouse e teclado (precisa de admin). Sempre soltar com BlockInput(false).</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern bool BlockInput(bool block);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RECT
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    internal static extern bool ClipCursor(ref RECT rect);
+
+    [DllImport("user32.dll", EntryPoint = "ClipCursor")]
+    internal static extern bool ClipCursorFree(IntPtr zero);
+
+    [DllImport("user32.dll")]
     internal static extern bool SetProcessDpiAwarenessContext(IntPtr value);
 
     internal static readonly IntPtr DpiPerMonitorV2 = new(-4);
