@@ -189,3 +189,15 @@ test("(f) parseLocalDate recusa texto longo rápido e segue aceitando o formato 
   assert.equal(parseLocalDate("10/12/2027, 16:30"),"2027-12-10T19:30:00.000Z");
   assert.equal(parseLocalDate("2027-12-10T16:30"),"2027-12-10T19:30:00.000Z");
 });
+
+test("Hidra AC: painel de download do Discord leva só para a página /hidra",()=>{
+  const p=bot._test.hidraDownloadPanel("https://exemplo.test",{version:"1.9.0"});
+  const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
+  assert.equal(b.url,"https://exemplo.test/hidra","o botão abre a página de download, não o arquivo");
+  assert.equal(b.label,"Baixar Hidra AC");
+  assert.match(e.image.url,/hidra-logo-roxa\.webp$/);
+  assert.match(e.footer.text,/1\.9\.0/);
+  assert.deepEqual(p.allowedMentions,{parse:[]});
+  const semInst=bot._test.hidraDownloadPanel("https://exemplo.test",null).embeds[0].toJSON();
+  assert.equal(semInst.footer.text,"Hidra AC");
+});

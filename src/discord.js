@@ -171,6 +171,51 @@ async function sendHidraAlert(alert) {
     return true;
   } catch(error) { console.warn("[Hidra] alerta no Discord",error.message); return false; }
 }
+// Hidra AC: painel público de download. Só leva para a página /hidra do site (o arquivo exige login).
+function hidraDownloadPanel(baseUrl,inst) {
+  const page=`${baseUrl}/hidra`;
+  const version=inst?.version?` · versão ${String(inst.version).slice(0,20)}`:"";
+  const embed=new EmbedBuilder().setColor(0x8b5cf6)
+    .setAuthor({name:"BLACK HOLE · Anti-cheat oficial dos campeonatos"})
+    .setTitle("🐉 Hidra AC — baixe aqui").setURL(page)
+    .setDescription([
+      "Para jogar os campeonatos BLACK HOLE você precisa do **Hidra AC** aberto no PC.",
+      "",
+      "**1.** Clique em **Baixar Hidra AC** e entre com o seu Discord.",
+      "**2.** Instale e abra o app.",
+      "**3.** Na sala do campeonato, clique em **Copiar código** e cole no app.",
+    ].join("\n"))
+    .addFields(
+      {name:"💻 Sistema",value:"Windows 10 e 11 (64 bits)",inline:true},
+      {name:"🛡️ Seguro",value:"Não mexe no jogo",inline:true})
+    .setImage(`${baseUrl}/images/hidra-logo-roxa.webp`)
+    .setFooter({text:`Hidra AC${version}`});
+  const row=new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(page).setLabel("Baixar Hidra AC").setEmoji("⬇️"));
+  return {embeds:[embed],components:[row],allowedMentions:{parse:[]}};
+}
+// Posta o painel uma vez e, nas próximas vezes, só edita a mesma mensagem (id guardado em hidra_settings).
+// Nunca lança: o bot não pode cair por causa do painel.
+async function syncHidraDownloadPanel() {
+  if(!config.hidraDownloadChannel||!config.publicBaseUrl||!client.isReady()) return false;
+  const KEY="download_panel";
+  try {
+    const channel=await client.channels.fetch(config.hidraDownloadChannel);
+    if(!channel?.isTextBased()) return false;
+    let inst=null; try{inst=require("./routes/hidra").installer();}catch{/* sem instalador ainda */}
+    const payload=hidraDownloadPanel(config.publicBaseUrl,inst);
+    let saved=null; try{saved=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",KEY)?.value||"null");}catch{/* vazio */}
+    if(saved?.channel===channel.id&&saved.message) {
+      const old=await channel.messages.fetch(saved.message).catch(()=>null);
+      if(old){await old.edit(payload);return true;}
+    }
+    const sent=await channel.send(payload);
+    store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,'sistema',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
+      KEY,JSON.stringify({channel:channel.id,message:sent.id}),Date.now());
+    return true;
+  } catch(error) { console.warn("[Hidra] painel de download",error.message); return false; }
+}
 async function logToStaff(message) {
   if(!config.logChannel || !client.isReady()) return;
   try { const ch=await client.channels.fetch(config.logChannel); if(ch?.isTextBased()) await ch.send({content:message.slice(0,1800),allowedMentions:{parse:[]}}); }
@@ -378,9 +423,9 @@ client.on(Events.InteractionCreate,async i=>{
 async function startDiscord() {
   const rest=new REST({version:"10"}).setToken(config.botToken);
   await rest.put(Routes.applicationGuildCommands(config.clientId,config.guildId),{body:commands});
-  client.once(Events.ClientReady,bot=>console.info(`[Discord] ${bot.user.tag} conectado`));
+  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();});
   await client.login(config.botToken);
   return client;
 }
-module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,sendHidraAlert,
-  isOrganizer:admin,_test:{buttons,handleButton,handleModal,handleCommand}};
+module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,sendHidraAlert,syncHidraDownloadPanel,
+  isOrganizer:admin,_test:{hidraDownloadPanel,buttons,handleButton,handleModal,handleCommand}};

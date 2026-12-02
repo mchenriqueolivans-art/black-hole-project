@@ -33,6 +33,8 @@ const config = Object.freeze({
   logChannel: process.env.STAFF_LOG_CHANNEL_ID || "",
   // Hidra AC (anti-cheat): canal da staff que recebe os alertas graves. Sem ele, usa o de log.
   hidraChannel: String(process.env.HIDRA_CHANNEL_ID || process.env.STAFF_LOG_CHANNEL_ID || "").trim(),
+  // Hidra AC: canal público com o painel "Baixar Hidra AC" (o bot posta uma vez e depois só edita).
+  hidraDownloadChannel: String(process.env.HIDRA_DOWNLOAD_CHANNEL_ID ?? "1577710665324433539").trim(),
   // Canal do Discord que recebe os pedidos de afiliado do P3ninha (loja). O ID do
   // canal não é segredo; dá para trocar pela variável AFFILIATE_CHANNEL_ID.
   affiliateChannel: String(process.env.AFFILIATE_CHANNEL_ID || "1573092492323196928").trim(),
