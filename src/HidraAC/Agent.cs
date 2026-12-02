@@ -783,7 +783,8 @@ public sealed class Agent : IDisposable
         }
     }
 
-    /// <summary>Banido: para sinal e prints e so consulta o servidor a cada 5 min para ver se tiraram o ban.</summary>
+    /// <summary>Banido: para sinal e prints e so consulta o servidor a cada 20 s para ver se tiraram o ban
+    /// (o dono quer que o "Tirar banimento" do painel valha quase na hora; a consulta e leve).</summary>
     private void StartBanWatch()
     {
         lock (_lock)
@@ -796,7 +797,7 @@ public sealed class Agent : IDisposable
         {
             while (!ct.IsCancellationRequested)
             {
-                try { await Task.Delay(TimeSpan.FromMinutes(5), ct).ConfigureAwait(false); }
+                try { await Task.Delay(TimeSpan.FromSeconds(20), ct).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
                 var r = await _api.GetJsonAsync<PolicyResponse>("api/ac/politica", ct).ConfigureAwait(false);
                 if (r.Revoked)

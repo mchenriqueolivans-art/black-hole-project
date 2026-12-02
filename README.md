@@ -35,7 +35,7 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 - **Trava de banimento**: no 403 `banned` com um `ban.id` ainda não mostrado neste PC
   (`%ProgramData%\HidraAC\bans.json`), cobre todos os monitores com a arte `assets/hidra-ban.jpg` e um
   cronômetro de 40 s, minimiza o jogo e bloqueia mouse/teclado. A liberação é garantida (fim normal,
-  timer de 45 s, saída do processo). Depois fica na tela "Banido" e consulta o servidor a cada 5 min.
+  timer de 45 s, saída do processo). Depois fica na tela "Banido" e consulta o servidor a cada 20 s (tirar o ban no painel vale quase na hora).
   `HidraAC.exe --ban-preview` mostra a trava por 8 s sem bloquear nada (Esc fecha).
 - **Relatório de telagem** (`/api/ac/relatorio`, JSON em gzip): ao abrir, quando o jogo abre e no
   comando `report` da staff (no máximo 1 a cada 2 min, fora o pedido). Seções: USN Journal (lido com
