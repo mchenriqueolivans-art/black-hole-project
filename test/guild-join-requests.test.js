@@ -55,7 +55,8 @@ test("recusa mantém fora, impõe espera e só o líder decide",()=>{
 test("regras: uma guilda por jogador, apelido obrigatório, limite de pedidos e cancelamento",()=>{
  const a=fixture(),b=fixture(),c=fixture(),d=fixture(),caio=user();
  assert.throws(()=>community.requestJoin(caio,a.guild.id,{nickname:" "}),/apelido/i);
- assert.throws(()=>community.requestJoin(a.owner,b.guild.id,{nickname:"Lider"}),/já faz parte de uma guilda/);
+ // O líder de uma guilda pode pedir para participar de outra do mesmo jogo (1 sua + 1 que participa).
+ community.requestJoin(a.owner,b.guild.id,{nickname:"Lider"});community.cancelJoinRequest(b.guild.id,a.owner);
  assert.throws(()=>community.requestJoin(caio,999999,{nickname:"Caio"}),/inexistente/);
  for(const g of [a,b,c])community.requestJoin(caio,g.guild.id,{nickname:"Caio"});
  assert.throws(()=>community.requestJoin(caio,d.guild.id,{nickname:"Caio"}),/3 pedidos/);

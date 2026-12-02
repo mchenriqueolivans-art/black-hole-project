@@ -56,7 +56,8 @@ function navLinks({compact=false}={}){
   const guildsOn=path==="/minhas-guildas",affOn=path==="/afiliados";
   const affLink=link("Afiliados","/afiliados",affOn);
   let guildLink="";
-  try{if(require("../../src/community").guildsFor(session.userId).length)guildLink=link("Minhas guildas","/minhas-guildas",guildsOn);}catch{guildLink="";}
+  // Sempre no menu: é lá que se cria uma guilda ou entra com convite (dono, 2026-12-01).
+  guildLink=link("Minhas guildas","/minhas-guildas",guildsOn);
   const accountOn=profileOn||guildsOn||affOn;
   if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+champLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
   return items+admin+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>

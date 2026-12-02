@@ -72,7 +72,7 @@ test("convite de guilda pela conversa: líder convida, amigo aceita e entra",()=
   social.answerGuildInvite(friend,sent.invite,true);
   assert.ok(community.member(gid,friend),"entrou na guilda");
   assert.throws(()=>social.answerGuildInvite(friend,sent.invite,true),/já foi respondido/);
-  assert.throws(()=>social.inviteToGuild(lead,G,friend,T0+2000),/já está em uma guilda/);
+  assert.throws(()=>social.inviteToGuild(lead,G,friend,T0+2000),/já participa de uma guilda/);
 });
 
 test("limpeza: mensagens com mais de 90 dias somem",()=>{

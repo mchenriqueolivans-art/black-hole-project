@@ -427,8 +427,13 @@ function guildLogo(g){
 const GUILDS_SOON=new Set(["gta-vi"]);
 // Regra do dono (2026-11-20, ajustada no mesmo dia): UMA guilda POR JOGO. O jogador pode ter
 // guilda em jogos diferentes; no mesmo jogo, sai da atual antes de entrar em outra ou criar.
-const ONE_GUILD_MESSAGE="Você já faz parte de uma guilda deste jogo. Saia dela antes de entrar em outra ou criar uma nova.";
 const inGuildOfGame=(discordId,gameId)=>store.row("SELECT COUNT(*) n FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id WHERE m.discord_id=? AND g.game_id=?",String(discordId),String(gameId)).n>0;
+// Regra do dono (2026-12-01, 23:30): em cada jogo a pessoa pode LIDERAR 1 guilda e PARTICIPAR de outra.
+const roleCount=(discordId,gameId,role)=>store.row("SELECT COUNT(*) n FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id WHERE m.discord_id=? AND g.game_id=? AND m.role=?",String(discordId),String(gameId),role).n;
+const leadsGuildOfGame=(discordId,gameId)=>roleCount(discordId,gameId,"owner")>0;
+const joinedGuildOfGame=(discordId,gameId)=>roleCount(discordId,gameId,"member")>0;
+const LEAD_MESSAGE="Você já lidera uma guilda deste jogo. Em cada jogo dá para ter 1 guilda sua e participar de outra.";
+const JOIN_MESSAGE="Você já participa de uma guilda deste jogo. Em cada jogo dá para ter 1 guilda sua e participar de outra: saia dela antes de entrar em uma nova.";
 function createGuild(owner,...rest){const created=createGuildRecord(owner,...rest);clearLookingForGuild(owner);return created;}
 function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl="") {
   const chosenGame=games.requireGame(gameId,{allowLegacy:true});
@@ -441,8 +446,8 @@ function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name)) throw new Error("Nome de guilda invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag)) throw new Error("A TAG deve ter de 2 a 6 letras ou numeros.");
   if(description.length>300) throw new Error("Descricao de guilda excede 300 caracteres.");
-  if(inGuildOfGame(owner,chosenGame)) throw new Error(ONE_GUILD_MESSAGE);
-  // Sem limite de guildas lideradas (dono, 2026-12-01). Continua valendo: uma guilda por JOGO.
+  if(leadsGuildOfGame(owner,chosenGame)) throw new Error(LEAD_MESSAGE);
+  // Sem limite de guildas lideradas (dono, 2026-12-01). Por jogo: 1 sua + 1 em que participa.
   const invite=crypto.randomBytes(24).toString("base64url");
   const id=store.tx(()=>{
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",owner).n>=10)
@@ -527,8 +532,8 @@ function joinByInviteRecord(userId,code){
     if(member(g.id,userId))return {guild:g,already:true};
     // Regra do dono (2026-11-20): cada jogador fica em UMA guilda; para entrar em outra, sai da atual.
     // Vale para novas entradas: quem já estava em mais de uma não é removido.
-    if(inGuildOfGame(userId,g.game_id))
-      throw new Error(ONE_GUILD_MESSAGE);
+    if(joinedGuildOfGame(userId,g.game_id))
+      throw new Error(JOIN_MESSAGE);
     const limit=guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)
       throw new Error(`Guilda atingiu seu limite de ${limit} membros.`);
@@ -560,7 +565,7 @@ function joinOpen(userId,guildId){
     if(!g)throw new Error("Guilda inexistente.");
     if(joinMode(g)!=="open")throw new Error("Esta guilda não é pública. Use um convite ou peça para entrar.");
     if(member(g.id,userId))return {guild:g,already:true};
-    if(inGuildOfGame(userId,g.game_id))throw new Error(ONE_GUILD_MESSAGE);
+    if(joinedGuildOfGame(userId,g.game_id))throw new Error(JOIN_MESSAGE);
     const limit=guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error("Esta guilda está com todas as vagas preenchidas.");
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,userId);
@@ -589,7 +594,7 @@ function requestJoin(userId,guildId,values={}){
     const mode=joinMode(g);
     if(mode==="invite")throw new Error("Esta guilda aceita novos membros somente por convite.");
     if(mode==="open")throw new Error("Esta guilda é pública: use o botão “Entrar na guilda”.");
-    if(inGuildOfGame(userId,g.game_id))throw new Error(ONE_GUILD_MESSAGE);
+    if(joinedGuildOfGame(userId,g.game_id))throw new Error(JOIN_MESSAGE);
     const limit=guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error("Esta guilda está com todas as vagas preenchidas.");
     if(store.row("SELECT 1 x FROM esports_guild_join_requests WHERE guild_id=? AND discord_id=? AND status='pending'",g.id,userId))
@@ -629,7 +634,7 @@ function decideJoinRequest(guildId,ownerId,requestId,accept){
     if(!request)throw new Error("Este pedido não está mais disponível.");
     const close=status=>store.run("UPDATE esports_guild_join_requests SET status=?,decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=?",status,ownerId,id);
     if(!accept){close("rejected");store.audit("esports.guild.request.rejected",g.id,ownerId,request.discord_id);return {accepted:false,userId:request.discord_id};}
-    if(inGuildOfGame(request.discord_id,g.game_id)){close("cancelled");return {accepted:false,userId:request.discord_id,gone:true};}
+    if(joinedGuildOfGame(request.discord_id,g.game_id)){close("cancelled");return {accepted:false,userId:request.discord_id,gone:true};}
     const limit=guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error(`Guilda atingiu seu limite de ${limit} membros.`);
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,request.discord_id);
@@ -1003,7 +1008,7 @@ function cancelPlayerClaim(userId,claimId) {
     WHERE id=? AND discord_id=? AND status='pending'`,Number(claimId),userId);
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
-module.exports={guildMemberLimit,inGuildOfGame,clearLookingForGuild,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
+module.exports={guildMemberLimit,inGuildOfGame,leadsGuildOfGame,joinedGuildOfGame,clearLookingForGuild,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
   revokeAdminSessions,dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

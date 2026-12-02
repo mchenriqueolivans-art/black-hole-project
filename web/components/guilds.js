@@ -141,17 +141,20 @@ function myGuildsPage(session){
     <div class="bh-myg-id"><span class="bh-myg-logo">${src?`<img src="${h(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}<span aria-hidden="true">${h(String(g.tag||"").slice(0,4))}</span></span>
      <div><span class="bh-myg-tag">${h(g.tag)}</span><h2>${h(g.name)}</h2><span class="bh-myg-game">${h(game.name)}</span></div></div>
     <p class="bh-myg-desc">${h(g.description||"Uma nova história começa com a sua equipe.")}</p>
-    <dl class="bh-myg-stats"><div><dt>Seu cargo</dt><dd>${leader?"Você é o líder":"Integrante"}</dd></div>
+    <dl class="bh-myg-stats"><div><dt>Seu cargo</dt><dd><span class="bh-myg-role bh-myg-role--${leader?"lead":"member"}">${leader?"♛ Líder":"Participo"}</span></dd></div>
      <div><dt>Membros</dt><dd>${n}</dd></div><div><dt>Desde</dt><dd>${h(date(g.joined_at))}</dd></div></dl>
     <a class="bh-myg-open" href="${href}">Abrir guilda <span aria-hidden="true">→</span></a>
    </div></li>`;
  };
- const body=`<div class="bh-myg"><div class="bh-myg-glow" aria-hidden="true"></div><div class="bh-wrap bh-myg-wrap">
-  <header class="bh-myg-head"><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1>
-   <p>${mine.length?(mine.length===1?"A sua guilda. Toque para abrir.":"Uma guilda por jogo. Toque para abrir."):"Você ainda não está em nenhuma guilda."}</p></header>
+ // Layout 1 (dono, 2026-12-01): Criar guilda e Entrar com convite no topo, a regra logo abaixo.
+ const body=`<div class="bh-myg" data-guild-root data-guild-page="mine"><div class="bh-myg-glow" aria-hidden="true"></div><div class="bh-wrap bh-myg-wrap">
+  <header class="bh-myg-head bh-myg-head--actions"><div><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1>
+   <p>${mine.length?"Toque numa guilda para abrir.":"Você ainda não está em nenhuma guilda."}</p></div>
+   <div class="bh-myg-actions">${button("Entrar com convite",{variant:"gold",open:"guild-join"})}${button("+ Criar guilda",{variant:"primary",open:"guild-create"})}</div></header>
+  <p class="bh-myg-rule"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5M12 16h.01"/></svg>Em cada jogo: 1 guilda sua (você lidera) + 1 guilda em que você participa.</p>
   ${mine.length?`<ul class="bh-myg-list" role="list">${mine.map(item).join("")}</ul>`
-   :`<p class="bh-myg-more"><a href="/guildas">Encontrar ou criar uma guilda →</a></p>`}
- </div></div>`;
- return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS, uma por jogo.",body,styles:["guildas.css"]});
+   :`<p class="bh-myg-more"><a href="/guildas">Ver as guildas de cada jogo →</a></p>`}
+ </div>${createDialog(session,"")+joinDialog(session)+photoDialog("create",session)}</div>`;
+ return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS: 1 sua e 1 em que você participa, por jogo.",body,styles:["guildas.css"],scripts:["ui/guildas.js"]});
 }
 module.exports={guildDirectory,guildPage,guildDialogs,myGuildsPage};

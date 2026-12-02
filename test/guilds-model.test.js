@@ -156,18 +156,20 @@ test("limites de conta e guilda são revalidados sem consumir uso",()=>{
   const {guild,owner}=fixture();const {id,code}=community.createInvite(guild.id,owner,{singleUse:true});
   const target=user();
   community.joinGuild(target,fixture().invite);
-  assert.throws(()=>community.joinByInvite(target,code),/já faz parte de uma guilda/i);
+  assert.throws(()=>community.joinByInvite(target,code),/já participa de uma guilda/i);
   assert.equal(store.row("SELECT uses FROM esports_guild_invites WHERE id=?",id).uses,0);
   for(let i=0;i<99;i++)store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",guild.id,user());
   assert.throws(()=>community.joinByInvite(user(),code),/limite|100/i);
   assert.equal(store.row("SELECT uses FROM esports_guild_invites WHERE id=?",id).uses,0);
 });
-test("quem já está numa guilda não cria outra; depois de sair, pode entrar em outra",()=>{
+test("por jogo: 1 guilda sua + 1 em que participa; depois de sair, pode entrar em outra",()=>{
   const target=user(),first=fixture(),second=fixture();
   community.joinGuild(target,first.invite);
-  assert.throws(()=>community.createGuild(target,"Limite de conta","LIM","","valorant"),/já faz parte de uma guilda/i);
-  assert.throws(()=>community.joinGuild(target,second.invite),/já faz parte de uma guilda/i);
-  assert.throws(()=>community.createGuild(first.owner,"Segunda do lider","SEG","","valorant"),/já faz parte de uma guilda/i);
+  // Participa de uma: ainda pode criar a própria guilda do mesmo jogo.
+  assert.ok(community.createGuild(target,"Minha propria","MIN","","valorant").guild.id);
+  assert.throws(()=>community.createGuild(target,"Segunda propria","SEG","","valorant"),/já lidera uma guilda/i);
+  assert.throws(()=>community.joinGuild(target,second.invite),/já participa de uma guilda/i);
+  assert.throws(()=>community.createGuild(first.owner,"Segunda do lider","SEG","","valorant"),/já lidera uma guilda/i);
   community.leaveGuild(first.guild.id,target);
   assert.equal(community.joinGuild(target,second.invite).guild.id,second.guild.id);
 });

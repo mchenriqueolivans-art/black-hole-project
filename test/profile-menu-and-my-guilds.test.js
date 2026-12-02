@@ -26,7 +26,7 @@ test("menu do perfil: só Meu perfil e Minhas guildas, sem perfil público nem u
   const id=user("Lia");
   const solo=at("/",session(id),()=>c.header());
   assert.doesNotMatch(solo,/Meu perfil público/);
-  assert.doesNotMatch(solo,/Minhas guildas/,"sem guilda, sem o atalho");
+  assert.match(solo,/Minhas guildas/,"sem guilda o atalho aparece: é lá que se cria ou entra com convite");
   community.createGuild(id,"Void Squad","VOID","","valorant");
   const menu=at("/",session(id),()=>c.header());
   assert.match(menu,/<a href="\/minhas-guildas">Minhas guildas<\/a>/);
@@ -42,7 +42,9 @@ test("Minhas guildas: uma carta de jogo por guilda, que abre a guilda daquele jo
   assert.match(html,new RegExp(`class="bh-gc bh-gc--sm" href="/guilda/${Number(g.id)}" data-game="valorant"`),"a carta do jogo abre a guilda");
   assert.match(html,new RegExp(`class="bh-myg-open" href="/guilda/${Number(g.id)}"`),"e o botão também");
   assert.match(html,/<h2>Nébula Squad<\/h2>/);
-  assert.match(html,/Você é o líder/);
+  assert.match(html,/♛ Líder/);
+  assert.match(html,/data-bh-open="guild-create"/,"botão Criar guilda");
+  assert.match(html,/data-bh-open="guild-join"/,"botão Entrar com convite");
   assert.match(html,/Abrir guilda/);
   const none=user("Ana");
   assert.match(at("/minhas-guildas",session(none),()=>myGuildsPage(session(none))),/Você ainda não está em nenhuma guilda/);

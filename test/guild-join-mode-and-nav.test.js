@@ -67,9 +67,11 @@ test("pública: entra na hora, respeita uma guilda por jogo e o limite de vagas"
   assert.equal(r.already,false);
   assert.equal(community.member(guild.id,bia).role,"member");
   assert.equal(community.joinOpen(bia,guild.id).already,true,"clicar de novo não duplica");
-  // Já tem guilda de VALORANT: não entra em outra pública do mesmo jogo.
+  // Já participa de uma guilda de VALORANT: não entra em outra do mesmo jogo (1 sua + 1 que participa).
   const second=fixture();community.setJoinMode(second.guild.id,second.owner,"open");
-  assert.throws(()=>community.joinOpen(bia,second.guild.id),/já faz parte de uma guilda deste jogo/);
+  assert.throws(()=>community.joinOpen(bia,second.guild.id),/já participa de uma guilda deste jogo/);
+  // Quem lidera a própria guilda ainda pode participar de outra do mesmo jogo.
+  assert.equal(community.joinOpen(owner,second.guild.id).already,false);
 });
 
 test("pedido pendente é encerrado se a pessoa entra quando a guilda vira pública",()=>{

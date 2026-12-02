@@ -340,3 +340,16 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
   .bh-myg-stats dd{font-size:.88rem;overflow-wrap:anywhere}
   .bh-myg a.bh-myg-open{align-self:stretch;justify-content:center}
 }
+
+/* Minhas guildas, layout 1 (dono, 2026-12-01): ações no topo e a regra de 1 sua + 1 que participa. */
+.bh-myg-head--actions{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;text-align:left;flex-wrap:wrap}
+.bh-myg-head--actions p{margin:0}
+.bh-myg-actions{display:flex;gap:10px;flex-wrap:wrap}
+.bh-myg-actions .bh-gu-btn--gold{background:#facc15;border-color:#facc15;color:#1a1300}
+.bh-myg-rule{display:flex;align-items:center;gap:8px;margin:0 0 var(--bh-space-5);color:var(--bh-violet-mute);font-size:.9rem;max-width:none}
+.bh-myg-rule svg{color:#a78bfa;flex:none}
+.bh-myg-role{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:.78rem;font-weight:900;letter-spacing:.04em}
+.bh-myg-role--lead{background:rgba(250,204,21,.14);color:#fde68a;border:1px solid rgba(250,204,21,.35)}
+.bh-myg-role--member{background:rgba(34,211,238,.12);color:#a5f3fc;border:1px solid rgba(34,211,238,.35)}
+.bh-myg-actions .bh-gu-btn--primary{background:#7c3aed;border-color:#7c3aed;color:#fff;box-shadow:0 10px 30px -10px rgba(124,58,237,.7)}
+.bh .bh-myg-actions a.bh-gu-btn--primary,.bh .bh-myg-actions button.bh-gu-btn--primary{color:#fff}

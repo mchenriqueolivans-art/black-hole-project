@@ -328,7 +328,7 @@ function inviteInfo(me,gameId,target){
   const g=inviterGuild(me,game);
   if(!g)return null;
   const pending=store.row("SELECT id FROM chat_guild_invites WHERE guild_id=? AND to_id=? AND status='pending' AND created_at>?",g.id,String(target),Date.now()-INVITE_TTL);
-  return {guild:{id:g.id,name:g.name,tag:g.tag},inGuild:community.inGuildOfGame(String(target),game),pending:Boolean(pending)};
+  return {guild:{id:g.id,name:g.name,tag:g.tag},inGuild:community.joinedGuildOfGame(String(target),game),pending:Boolean(pending)};
 }
 function inviteToGuild(me,gameId,target,now=Date.now()){
   const resolved=resolveChannel(me,gameId,target);
@@ -337,7 +337,7 @@ function inviteToGuild(me,gameId,target,now=Date.now()){
   guardSender(me,now);
   const g=inviterGuild(me,game);
   if(!g)fail("Só o líder ou a staff da guilda podem convidar.");
-  if(community.inGuildOfGame(other,game))fail("Esse jogador já está em uma guilda deste jogo.");
+  if(community.joinedGuildOfGame(other,game))fail("Esse jogador já participa de uma guilda deste jogo.");
   const limit=community.guildMemberLimit(game);
   if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)fail(`A guilda já tem o limite de ${limit} membros.`);
   store.run("UPDATE chat_guild_invites SET status='expired' WHERE guild_id=? AND to_id=? AND status='pending' AND created_at<=?",g.id,other,now-INVITE_TTL);
@@ -371,7 +371,7 @@ function answerGuildInvite(me,inviteId,accept,now=Date.now()){
     const g=store.row("SELECT * FROM esports_guilds WHERE id=?",i.guild_id);
     const inviter=g&&community.member(g.id,i.from_id);
     if(!g||!inviter||!(inviter.role==="owner"||Number(inviter.is_staff)===1)||isBlocked(me,i.from_id)){close("cancelled");return {gone:true};}
-    if(community.inGuildOfGame(String(me),g.game_id))fail("Você já está em uma guilda deste jogo. Saia dela para entrar em outra.");
+    if(community.joinedGuildOfGame(String(me),g.game_id))fail("Você já participa de uma guilda deste jogo. Saia dela para entrar em outra.");
     const limit=community.guildMemberLimit(g.game_id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)fail(`A guilda já tem o limite de ${limit} membros.`);
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,String(me));

@@ -70,15 +70,19 @@ test("guilda: uma por jogo — pode criar em outro jogo, não no mesmo",()=>{
   const lider="920000000000000009";
   community.syncDiscordProfile({id:lider,username:"lider_r",global_name:"LIDER",avatar:null});
   const primeira=community.createGuild(lider,"Guilda Valorant","GVA","","valorant");
-  assert.throws(()=>community.createGuild(lider,"Outra Valorant","OVA","","valorant"),/guilda deste jogo/);
+  assert.throws(()=>community.createGuild(lider,"Outra Valorant","OVA","","valorant"),/já lidera uma guilda deste jogo/);
   const segunda=community.createGuild(lider,"Guilda Fate","GFT","","fate-trigger");
   assert.notEqual(primeira.guild.id,segunda.guild.id);
   assert.equal(community.guildsFor(lider).length,2);
-  // Entrar por convite segue a mesma regra: outro jogo pode, o mesmo jogo não.
+  // 1 sua + 1 em que participa: o líder pode entrar em UMA outra do mesmo jogo.
   const outro="920000000000000010";
   community.syncDiscordProfile({id:outro,username:"outro_r",global_name:"OUTRO",avatar:null});
   const terceira=community.createGuild(outro,"Rival Valorant","RVA","","valorant");
-  assert.throws(()=>community.joinGuild(lider,terceira.invite),/guilda deste jogo/);
+  assert.equal(community.joinGuild(lider,terceira.invite).guild.id,terceira.guild.id);
+  const mais="920000000000000011";
+  community.syncDiscordProfile({id:mais,username:"mais_r",global_name:"MAIS",avatar:null});
+  const quarta=community.createGuild(mais,"Quarta Valorant","QVA","","valorant");
+  assert.throws(()=>community.joinGuild(lider,quarta.invite),/já participa de uma guilda deste jogo/);
 });
 
 test("ranking: abre direto nos jogadores com troca para guildas; o de guildas ordena por vitórias",async()=>{
