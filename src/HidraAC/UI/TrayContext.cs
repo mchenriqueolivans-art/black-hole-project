@@ -41,10 +41,6 @@ internal sealed class TrayContext : ApplicationContext
             "Ele fica aqui perto do relógio. Para fechar de vez, clique com o botão direito e escolha Sair.", ToolTipIcon.Info);
 
         _agent.StatusChanged += OnStatus;
-        _agent.Notice += (title, text) =>
-        {
-            if (_form.IsHandleCreated) _form.BeginInvoke(() => _tray.ShowBalloonTip(5000, title, text, ToolTipIcon.Info));
-        };
         _agent.BanLockRequested += ban =>
         {
             void Lock()

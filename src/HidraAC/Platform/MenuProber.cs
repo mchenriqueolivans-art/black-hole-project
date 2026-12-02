@@ -50,11 +50,15 @@ public static class MenuProber
         }
     }
 
-    /// <summary>Todas as janelas de primeiro nivel com processo e assinatura (cache por pid).</summary>
-    public static List<WindowSnap> Snapshot(int ownPid)
+    /// <summary>
+    /// Todas as janelas de primeiro nivel com processo e assinatura (cache por pid), menos as do proprio Hidra
+    /// (ownPid: a tela de cobertura nunca conta como "janela nova"). 'sigCache' pode ser reaproveitado entre chamadas
+    /// do mesmo teste (conferir assinatura e lento).
+    /// </summary>
+    public static List<WindowSnap> Snapshot(int ownPid, Dictionary<int, (string Path, string Sig)>? sigCache = null)
     {
         var names = new Dictionary<int, string>();
-        var sigs = new Dictionary<int, (string Path, string Sig)>();
+        var sigs = sigCache ?? new Dictionary<int, (string Path, string Sig)>();
         var list = new List<WindowSnap>();
         foreach (var w in WindowScanner.All())
         {
@@ -125,6 +129,60 @@ public static class MenuProber
         catch
         {
             return false;
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr h);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr h, int cmd);
+
+    /// <summary>Janela principal do jogo minimizada (ex.: tela cheia exclusiva que perdeu o foco)?</summary>
+    public static bool IsGameMinimized(int gamePid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(gamePid);
+            var h = p.MainWindowHandle;
+            return h != IntPtr.Zero && IsIconic(h);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Desminimiza o jogo (se preciso) e traz para a frente. false = nao deu.</summary>
+    public static bool RestoreGame(int gamePid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(gamePid);
+            var h = p.MainWindowHandle;
+            if (h == IntPtr.Zero) return false;
+            if (IsIconic(h)) ShowWindow(h, 9 /* SW_RESTORE */);
+            return SetForegroundWindow(h);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Retangulo (pixels fisicos) do monitor onde esta a janela do jogo, ou null.</summary>
+    public static Rectangle? GameMonitor(int gamePid)
+    {
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById(gamePid);
+            var h = p.MainWindowHandle;
+            if (h == IntPtr.Zero) return null;
+            return Screen.FromHandle(h).Bounds;
+        }
+        catch
+        {
+            return null;
         }
     }
 

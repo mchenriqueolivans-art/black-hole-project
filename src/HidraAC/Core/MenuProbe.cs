@@ -121,9 +121,10 @@ public static class MenuProbeRules
     /// <summary>
     /// Monta o achado MENU_PROBE. high = janela de OUTRO processo (sem assinatura valida ou escondida da captura)
     /// apareceu/mudou; medium = so a imagem do jogo mudou e voltou ao fechar (pode ser menu do proprio jogo); info =
-    /// nada apareceu, ou as teclas ficaram "sem foco" (nao apertadas).
+    /// nada apareceu, ou as teclas ficaram "sem foco" (nao apertadas). cobertura/bloqueio (v1.9): ver ProbeShield;
+    /// null = campo fora do data.
     /// </summary>
-    public static Finding BuildFinding(IReadOnlyList<KeyProbe> keys, string? game, DateTime nowUtc)
+    public static Finding BuildFinding(IReadOnlyList<KeyProbe> keys, string? game, DateTime nowUtc, string? cobertura = null, string? bloqueio = null)
     {
         var sev = Severity(keys);
         var pressed = keys.Where(k => !k.NoFocus).ToList();
@@ -137,7 +138,7 @@ public static class MenuProbeRules
         if (pressed.Count > 0 && noFocus.Count > 0) detail += $"; sem foco: {string.Join(", ", noFocus)}";
         if (!string.IsNullOrEmpty(game)) detail += $" — jogo {game}";
         var f = Finding.Create(FindingCodes.MenuProbe, sev, "Teste de menu", detail, nowUtc);
-        f.Data = Data(keys);
+        f.Data = Data(keys, cobertura, bloqueio);
         return f;
     }
 
@@ -209,19 +210,81 @@ public static class MenuProbeRules
         ("assinatura", w.SigStatus), ("captura", WindowRules.CaptureText(w.Affinity)),
         ("retangulo", $"{w.Bounds.X},{w.Bounds.Y},{w.Bounds.Width}x{w.Bounds.Height}"));
 
-    /// <summary>data do MENU_PROBE: {keys:[{key, sem_foco, new_windows:[...], changed_windows:[...], diff_pct, closed_diff_pct}]}.</summary>
-    public static Dictionary<string, object> Data(IEnumerable<KeyProbe> keys) => new()
+    /// <summary>
+    /// data do MENU_PROBE: {keys:[{key, sem_foco, new_windows:[...], changed_windows:[...], diff_pct, closed_diff_pct}],
+    /// cobertura, bloqueio} (cobertura/bloqueio so quando informados).
+    /// </summary>
+    public static Dictionary<string, object> Data(IEnumerable<KeyProbe> keys, string? cobertura = null, string? bloqueio = null)
     {
-        ["keys"] = keys.Select(k => new Dictionary<string, object>
+        var d = new Dictionary<string, object>
         {
-            ["key"] = k.Key,
-            ["sem_foco"] = k.NoFocus,
-            ["new_windows"] = k.NewWindows.Take(10).Select(WindowData).ToList(),
-            ["changed_windows"] = k.ChangedWindows.Take(10).Select(WindowData).ToList(),
-            ["diff_pct"] = k.DiffPct,
-            ["closed_diff_pct"] = k.ClosedDiffPct,
-        }).ToList(),
-    };
+            ["keys"] = keys.Select(k => new Dictionary<string, object>
+            {
+                ["key"] = k.Key,
+                ["sem_foco"] = k.NoFocus,
+                ["new_windows"] = k.NewWindows.Take(10).Select(WindowData).ToList(),
+                ["changed_windows"] = k.ChangedWindows.Take(10).Select(WindowData).ToList(),
+                ["diff_pct"] = k.DiffPct,
+                ["closed_diff_pct"] = k.ClosedDiffPct,
+            }).ToList(),
+        };
+        if (cobertura is not null) d["cobertura"] = cobertura;
+        if (bloqueio is not null) d["bloqueio"] = bloqueio;
+        return d;
+    }
+}
+
+/// <summary>
+/// Regras puras da tela de cobertura e do bloqueio de mouse/teclado durante o teste de menu (v1.9, app 1.7.0).
+/// </summary>
+public static class ProbeShield
+{
+    /// <summary>Teto do bloqueio e da cobertura: passou disso, solta mouse/teclado e tira a tela, aconteca o que acontecer.</summary>
+    public const int MaxSeconds = 30;
+
+    public static readonly TimeSpan Max = TimeSpan.FromSeconds(MaxSeconds);
+
+    /// <summary>WDA_EXCLUDEFROMCAPTURE: a janela some dos prints (o que esta embaixo aparece).</summary>
+    public const uint WdaExcludeFromCapture = 0x11;
+
+    /// <summary>WDA_EXCLUDEFROMCAPTURE existe desde o Windows 10 2004 (build 19041); antes vira tela preta no print.</summary>
+    public const int MinBuildForExclude = 19041;
+
+    /// <summary>data.cobertura: ficou na tela o teste todo.</summary>
+    public const string CoverShown = "mostrada";
+
+    /// <summary>data.cobertura: nao foi mostrada (Windows sem WDA_EXCLUDEFROMCAPTURE, monitor do jogo desconhecido, erro).</summary>
+    public const string CoverNone = "sem_cobertura";
+
+    /// <summary>data.cobertura: apareceu e foi tirada no meio (o jogo perdeu o foco/minimizou, ou bateu o teto de 30 s).</summary>
+    public const string CoverDropped = "desligada";
+
+    /// <summary>data.bloqueio: mouse/teclado do jogador bloqueados ate o fim do teste.</summary>
+    public const string BlockActive = "ativo";
+
+    /// <summary>data.bloqueio: BlockInput falhou (sem administrador): o teste seguiu sem bloquear.</summary>
+    public const string BlockNone = "sem_bloqueio";
+
+    /// <summary>data.bloqueio: bloqueou, mas o teto de 30 s soltou antes do fim do teste.</summary>
+    public const string BlockCapped = "teto_30s";
+
+    /// <summary>Passou do teto? (relogio monotonico em ms; relogio que "voltou" conta como passou, por seguranca).</summary>
+    public static bool Expired(long startMs, long nowMs) => nowMs < startMs || nowMs - startMs >= MaxSeconds * 1000L;
+
+    /// <summary>
+    /// So mostra a cobertura se ela fica FORA do print: Windows com WDA_EXCLUDEFROMCAPTURE, a chamada deu certo e a
+    /// afinidade lida de volta e mesmo 0x11. Senao a cobertura sairia no print e o teste nao veria o menu.
+    /// </summary>
+    public static bool CanExclude(int osBuild, bool setOk, uint readBack)
+        => osBuild >= MinBuildForExclude && setOk && readBack == WdaExcludeFromCapture;
+
+    /// <summary>Cobertura pode ficar: o jogo continua em primeiro plano e nao minimizou.</summary>
+    public static bool KeepCover(int foregroundPid, int gamePid, bool gameMinimized)
+        => gamePid > 0 && foregroundPid == gamePid && !gameMinimized;
+
+    public static string CoverStatus(bool shown, bool dropped) => !shown ? CoverNone : dropped ? CoverDropped : CoverShown;
+
+    public static string BlockStatus(bool blocked, bool capped) => !blocked ? BlockNone : capped ? BlockCapped : BlockActive;
 }
 
 /// <summary>Reforcos de janela da rodada 10 (mantendo os codigos WINDOW_HIDDEN_FROM_CAPTURE e OVERLAY_WINDOW).</summary>

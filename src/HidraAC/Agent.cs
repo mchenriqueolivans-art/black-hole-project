@@ -867,18 +867,30 @@ public sealed class Agent : IDisposable
     /// <summary>sent/acked por tipo no heartbeat (rodada 12).</summary>
     private readonly SendCounters _sendCounters = new();
 
-    /// <summary>Aviso para a bandeja (titulo, texto).</summary>
-    public event Action<string, string>? Notice;
+    /// <summary>Bloqueio de mouse/teclado do teste em andamento (para soltar se o app fechar no meio).</summary>
+    private volatile InputLock? _probeLock;
+
+    /// <summary>Cobertura do teste em andamento (para tirar se o app fechar no meio).</summary>
+    private volatile UI.ProbeCover? _probeCover;
 
     /// <summary>
     /// Comando "teste-menu" (so quando a staff manda; nunca automatico): com o jogo aberto, aperta cada tecla da
     /// politica (desce+sobe; nunca segura), fotografa janelas e tela, aperta de novo para fechar e compara.
+    /// v1.9 (app 1.7.0): o jogador NAO e avisado; durante o teste o monitor do jogo fica coberto pela tela
+    /// "Conectando o computador ao sistema..." (fora dos prints) e mouse/teclado ficam bloqueados (teto de 30 s).
+    /// Sai 1 print por tecla da lista (inclusive sem mudanca e "sem foco"), enviados depois que o jogador volta a
+    /// ter o controle (o bloqueio dura so o tempo das teclas).
     /// Limite: nao da para saber se o jogador esta digitando no chat do jogo naquele instante.
     /// </summary>
     private async Task RunMenuProbeAsync(CancellationToken ct)
     {
         if (Interlocked.Exchange(ref _probeBusy, 1) == 1) return;
         var keys = new List<KeyProbe>();
+        var shots = new List<(CaptureResult Shot, string Note)>();
+        var coverShown = false;
+        var coverDropped = false;
+        var blocked = false;
+        var capped = false;
         try
         {
             var policy = CurrentPolicy;
@@ -891,55 +903,91 @@ public sealed class Agent : IDisposable
                 await SendFindingsAsync(new List<Finding> { Finding.Create(FindingCodes.MenuProbe, Severity.Info, "Teste de menu", "jogo fechado: teste não feito") }, ct).ConfigureAwait(false);
                 return;
             }
-            try { Notice?.Invoke("Hidra AC", "A organização fez um teste de menu"); }
-            catch (Exception ex) { Log.Warn("aviso do teste de menu falhou", ex); }
 
             await _printLock.WaitAsync(ct).ConfigureAwait(false);
             _input.Suspended = true; // as teclas do proprio Hidra nao contam como INPUT_INJECTED
             ushort? openVk = null;
+            InputLock? inputLock = null;
+            UI.ProbeCover? cover = null;
             try
             {
                 var own = Environment.ProcessId;
+                var sigCache = new Dictionary<int, (string Path, string Sig)>();
                 // Jogo, pai confiavel (launcher) e pasta do jogo: as janelas deles nao contam na comparacao.
                 var family = await Task.Run(() => ProcessTree.FamilyOf(gamePid), ct).ConfigureAwait(false);
                 await MenuProber.EnsureGameFocusAsync(gamePid, ct).ConfigureAwait(false);
-                await Task.Delay(150, ct).ConfigureAwait(false);
                 var area = MenuProber.GameArea(gamePid);
-                var shot0 = await Task.Run(Shoot, ct).ConfigureAwait(false);
-                if (!await UploadShotAsync(shot0, PrintReasons.Requested, MenuProbeRules.Note("antes"), ct).ConfigureAwait(false)) return;
+
+                // Jogador sem controle: BlockInput numa thread propria (as teclas do teste saem dessa mesma thread).
+                inputLock = await Task.Run(() => InputLock.Start(), ct).ConfigureAwait(false);
+                _probeLock = inputLock;
+                blocked = inputLock.EverBlocked;
+                if (!blocked) Log.Warn("teste-menu: BlockInput falhou (sem administrador?), segue sem bloqueio");
+
+                // Cobertura no monitor do jogo (fora dos prints). Se o jogo perder o foco/minimizar com ela, sai.
+                if (MenuProber.GameMonitor(gamePid) is { } monitor)
+                {
+                    cover = await Task.Run(() => UI.ProbeCover.TryShow(monitor, out var why) ?? NoCover(why), ct).ConfigureAwait(false);
+                    _probeCover = cover;
+                    coverShown = cover is not null;
+                    if (cover is not null)
+                    {
+                        await Task.Delay(300, ct).ConfigureAwait(false);
+                        if (!ProbeShield.KeepCover(MenuProber.ForegroundPid(), gamePid, MenuProber.IsGameMinimized(gamePid)))
+                        {
+                            coverDropped = true;
+                            await DropCoverAsync(cover, gamePid, "o jogo perdeu o foco quando a cobertura apareceu", ct).ConfigureAwait(false);
+                        }
+                    }
+                }
+                else
+                {
+                    Log.Info("teste-menu: monitor do jogo desconhecido, segue sem cobertura");
+                }
+
+                await MenuProber.EnsureGameFocusAsync(gamePid, ct).ConfigureAwait(false);
+                await Task.Delay(150, ct).ConfigureAwait(false);
+                shots.Add((await Task.Run(Shoot, ct).ConfigureAwait(false), MenuProbeRules.Note("antes")));
 
                 foreach (var key in policy.MenuProbeKeys)
                 {
                     if (ct.IsCancellationRequested || _paused) break;
                     if (MenuProbeRules.VirtualKey(key) is not { } vk) continue;
+                    if (cover is { Visible: true } && !ProbeShield.KeepCover(MenuProber.ForegroundPid(), gamePid, MenuProber.IsGameMinimized(gamePid)))
+                    {
+                        coverDropped = true;
+                        await DropCoverAsync(cover, gamePid, $"o jogo perdeu o foco antes de {key}", ct).ConfigureAwait(false);
+                    }
                     // Antes de CADA tecla: o jogo tem que estar em primeiro plano; senao a tecla iria para o chat do
-                    // Discord/navegador. Nao aperta e registra "sem foco".
+                    // Discord/navegador. Nao aperta e registra "sem foco" (o print da tecla sai mesmo assim).
                     if (!await MenuProber.EnsureGameFocusAsync(gamePid, ct).ConfigureAwait(false))
                     {
                         keys.Add(KeyProbe.Skipped(key));
+                        shots.Add((await Task.Run(Shoot, ct).ConfigureAwait(false), MenuProbeRules.Note(key)));
                         Log.Info($"teste-menu {key}: jogo sem foco, tecla nao apertada");
                         continue;
                     }
                     // "Antes" imediatamente antes da tecla (janelas e imagem), para nao comparar com o mundo de 10 s atras.
-                    var before = await Task.Run(() => MenuProber.Snapshot(own), ct).ConfigureAwait(false);
+                    var before = await Task.Run(() => MenuProber.Snapshot(own, sigCache), ct).ConfigureAwait(false);
                     var thumb0 = MenuProber.Thumbnail((await Task.Run(Shoot, ct).ConfigureAwait(false)).Jpeg, area);
                     if (MenuProber.ForegroundPid() != gamePid)
                     {
                         keys.Add(KeyProbe.Skipped(key));
+                        shots.Add((await Task.Run(Shoot, ct).ConfigureAwait(false), MenuProbeRules.Note(key)));
                         Log.Info($"teste-menu {key}: o jogo perdeu o foco antes da tecla, nao apertada");
                         continue;
                     }
-                    MenuProber.Tap(vk);
+                    inputLock.Tap(vk);
                     openVk = vk;
                     await Task.Delay(700, ct).ConfigureAwait(false);
-                    var after = await Task.Run(() => MenuProber.Snapshot(own), ct).ConfigureAwait(false);
+                    var after = await Task.Run(() => MenuProber.Snapshot(own, sigCache), ct).ConfigureAwait(false);
                     var shot = await Task.Run(Shoot, ct).ConfigureAwait(false);
+                    shots.Add((shot, MenuProbeRules.Note(key)));
                     // Fecha o que abriu, mas so se o foco ainda e do jogo (senao a tecla iria para outro programa).
-                    if (await MenuProber.EnsureGameFocusAsync(gamePid, ct).ConfigureAwait(false)) MenuProber.Tap(vk);
+                    if (await MenuProber.EnsureGameFocusAsync(gamePid, ct).ConfigureAwait(false)) inputLock.Tap(vk);
                     else Log.Info($"teste-menu {key}: sem foco para fechar; tecla de fechar nao apertada");
                     openVk = null;
                     var thumb = MenuProber.Thumbnail(shot.Jpeg, area);
-                    if (!await UploadShotAsync(shot, PrintReasons.Requested, MenuProbeRules.Note(key), ct).ConfigureAwait(false)) return;
                     await Task.Delay(400, ct).ConfigureAwait(false);
                     var closed = await Task.Run(Shoot, ct).ConfigureAwait(false);
                     var thumbClosed = MenuProber.Thumbnail(closed.Jpeg, area);
@@ -955,8 +1003,24 @@ public sealed class Agent : IDisposable
                 // e so com o jogo em primeiro plano.
                 if (openVk is { } pending && MenuProber.ForegroundPid() == gamePid)
                 {
-                    try { MenuProber.Tap(pending); }
+                    try
+                    {
+                        if (inputLock is not null) inputLock.Tap(pending);
+                        else MenuProber.Tap(pending);
+                    }
                     catch (Exception ex) { Log.Warn("fechar no teste de menu falhou", ex); }
+                }
+                if (cover is not null)
+                {
+                    if (cover.TimedOut) coverDropped = true;
+                    try { cover.Close(); } catch (Exception ex) { Log.Warn("tirar a cobertura falhou", ex); }
+                    _probeCover = null;
+                }
+                if (inputLock is not null)
+                {
+                    capped = inputLock.Capped;
+                    try { inputLock.Dispose(); } catch (Exception ex) { Log.Warn("soltar o bloqueio falhou", ex); }
+                    _probeLock = null;
                 }
                 // Os eventos do SendInput chegam aos hooks um pouco depois: so volta a contar em seguida.
                 await Task.Delay(500, CancellationToken.None).ConfigureAwait(false);
@@ -964,9 +1028,17 @@ public sealed class Agent : IDisposable
                 _printLock.Release();
             }
 
+            var coverStatus = ProbeShield.CoverStatus(coverShown, coverDropped);
+            var blockStatus = ProbeShield.BlockStatus(blocked, capped);
+            Log.Info($"teste-menu: cobertura {coverStatus}, bloqueio {blockStatus}, {shots.Count} print(s)");
+
+            // Prints depois do teste (o jogador ja tem o controle de volta): 1 "antes" + 1 por tecla.
+            foreach (var (shot, note) in shots)
+                if (!await UploadShotAsync(shot, PrintReasons.Requested, note, ct).ConfigureAwait(false)) return;
+
             if (keys.Count > 0)
             {
-                var f = MenuProbeRules.BuildFinding(keys, game, DateTime.UtcNow);
+                var f = MenuProbeRules.BuildFinding(keys, game, DateTime.UtcNow, coverStatus, blockStatus);
                 Log.Info("teste-menu: " + f);
                 await SendFindingsAsync(new List<Finding> { f }, ct).ConfigureAwait(false);
             }
@@ -983,6 +1055,21 @@ public sealed class Agent : IDisposable
         {
             Interlocked.Exchange(ref _probeBusy, 0);
         }
+    }
+
+    private static UI.ProbeCover? NoCover(string why)
+    {
+        Log.Info("teste-menu: sem cobertura - " + why);
+        return null;
+    }
+
+    /// <summary>Tira a cobertura no meio do teste (o jogo perdeu o foco/minimizou) e devolve o jogo para a frente.</summary>
+    private static async Task DropCoverAsync(UI.ProbeCover cover, int gamePid, string why, CancellationToken ct)
+    {
+        Log.Warn("teste-menu: cobertura desligada - " + why);
+        await Task.Run(cover.Close, ct).ConfigureAwait(false);
+        MenuProber.RestoreGame(gamePid);
+        await Task.Delay(250, ct).ConfigureAwait(false);
     }
 
     /// <summary>Envia achados avulsos (fora da varredura); sem conexao, vao para a fila em disco. false = parar.</summary>
@@ -1384,6 +1471,9 @@ public sealed class Agent : IDisposable
     public void Dispose()
     {
         Stop();
+        // App fechando no meio do teste de menu: tira a cobertura e devolve mouse/teclado na hora.
+        try { _probeCover?.Close(); } catch { /* ignora */ }
+        try { _probeLock?.Dispose(); } catch { /* ignora */ }
         _input.Dispose();
         _api.Dispose();
     }
