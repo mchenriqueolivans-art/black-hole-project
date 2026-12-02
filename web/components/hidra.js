@@ -37,7 +37,8 @@ const CODE_LABEL={
   SERVICE_THREADS_SUSPENDED:"Serviço obrigatório congelado (finge que roda)",PREFETCH_DISABLED:"Prefetch desligado no registro",
   USN_JOURNAL_RESET:"Diário do disco (USN) apagado ou recriado",EVENTLOG_SERVICE_RESTART:"Log de eventos parado/reiniciado",
   TIME_CHANGED:"Relógio do PC alterado",DRIVER_SERVICE_INSTALLED:"Driver instalado recentemente",
-  SECURITY_POSTURE:"Proteções do Windows (informativo)",INPUT_INJECTED:"Mouse/teclado simulado por programa"
+  SECURITY_POSTURE:"Proteções do Windows (informativo)",INPUT_INJECTED:"Mouse/teclado simulado por programa",
+  SERVICE_RESTORED:"Serviço religado pelo Hidra AC",SERVICE_TURNED_OFF_DURING_RUN:"Serviço desligado durante a partida"
 };
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};
 const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta:"Alerta","sem-sinal":"Sem sinal",fechou:"Fechou o app"};
@@ -84,7 +85,7 @@ function memberPage(session,{code="",expiresAt=0,error=""}={}){
     <section class="bh-hd-card bh-hd-transp" aria-labelledby="hd-ve">
       <h2 id="hd-ve">O que o Hidra AC confere</h2>
       <ul>
-        <li>Se os 8 serviços do Windows exigidos nos campeonatos estão ligados: PcaSvc, DPS, Data Usage, EventLog, SysMain, SSDPSRV, CDPSvc e DiagTrack. Se faltar algum, o app tem um botão para ligar.</li>
+        <li>Os 8 serviços do Windows exigidos nos campeonatos: PcaSvc, DPS, Data Usage, EventLog, SysMain, SSDPSRV, CDPSvc e DiagTrack. Se algum estiver desligado, o Hidra AC liga sozinho (e a organização fica sabendo que estava desligado).</li>
         <li>Programas, janelas e drivers de cheat conhecidos, e DLLs estranhas dentro do jogo.</li>
         <li>Rastros de uso recente de cheats e registros do Windows apagados.</li>
         <li>Aparelhos plugados que servem para trapacear (placas DMA, Cronus, KMBox e parecidos).</li>
