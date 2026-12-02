@@ -1,0 +1,163 @@
+# Hidra AC — protocolo app ↔ servidor (v1.1)
+
+Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
+jogador durante a partida e conversa com o site (`WinnersCup-Avancado`, módulo `src/hidra-ac.js`).
+
+Regra de ouro: **o app só observa e relata**. Ninguém é banido automaticamente; o servidor
+transforma achados em alertas que a staff revisa no painel `/admin/hidra`.
+
+## Endereço
+
+- Produção: `https://blackholecup.com.br`
+- Testes: o app aceita `--server http://127.0.0.1:<porta>` (HTTP só é aceito para `127.0.0.1`/`localhost`).
+
+Todas as respostas são JSON UTF-8:
+- sucesso `{"ok":true, ...}`
+- erro `{"ok":false,"error":"codigo_estavel","message":"texto para a pessoa"}`
+
+## Autenticação
+
+1. O jogador entra no site com Discord, abre `/hidra` e clica em **Gerar código**. Sai um código
+   de 8 caracteres (`XXXX-XXXX`, alfabeto `ABCDEFGHJKMNPQRSTUVWXYZ23456789`), válido por 10 minutos e
+   de uso único.
+2. O app manda o código em `POST /api/ac/parear` e recebe um **token de aparelho** (64 hex).
+3. Depois disso toda chamada leva `Authorization: Bearer <token>`. O servidor guarda só o SHA-256
+   do token. O token não expira sozinho; a pessoa (em `/hidra`) ou a staff podem revogar.
+4. Resposta `401 {"error":"revoked"}` em qualquer rota = token inválido/revogado: o app apaga o token
+   salvo e volta para a tela de código.
+5. Resposta `403 {"error":"banned"}` = conta ou máquina banida: o app mostra a mensagem e para de enviar.
+6. Resposta `426 {"error":"outdated"}` = versão do app abaixo de `min_app_version`: o app pede atualização.
+
+## Identificação da máquina (hwid)
+
+O app nunca manda o valor bruto: manda **SHA-256 hex (minúsculo)** de cada componente, com o prefixo
+`hidra:` antes de hashear (ex.: `sha256("hidra:" + MachineGuid)`):
+
+| campo     | origem                                                                 |
+|-----------|------------------------------------------------------------------------|
+| `machine` | `HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`                     |
+| `board`   | WMI `Win32_ComputerSystemProduct.UUID` (vazio se genérico: só `0`/`F`/`FFFFFFFF-…`/`03000200-0400-0500-0006-000700080009`) |
+| `disk`    | WMI `Win32_DiskDrive.SerialNumber` do disco do sistema (aparado)       |
+
+Campo ausente/ilegível = `""`. Banimento por máquina vale quando **2 ou mais** componentes batem.
+
+## Rotas
+
+### `POST /api/ac/parear` (sem token)
+
+```json
+{ "code":"ABCD-2345",
+  "hwid":{"machine":"<hex>","board":"<hex|''>","disk":"<hex|''>"},
+  "device_name":"PC-DO-JOGADOR",
+  "app_version":"1.0.0",
+  "build_hash":"<sha256 hex do próprio .exe>" }
+```
+→ `200 {"ok":true,"token":"<64 hex>","player":{"discord_id":"…","name":"…"},"policy":{…}}`
+→ `400 invalid_code` · `403 banned` · `426 outdated` · `429 rate_limited`
+
+### `GET /api/ac/politica`
+→ `200 {"ok":true,"policy":{…}}` (formato abaixo). O app busca de novo quando o `policy_version`
+do sinal mudar.
+
+### `POST /api/ac/sinal` (batimento, a cada `heartbeat_seconds`)
+
+```json
+{ "seq":12, "boot_id":"<uuid gerado a cada abertura do app>",
+  "state":"protegido|alerta|parado",
+  "game":{"id":"superhero","running":true},
+  "services":[{"name":"SysMain","running":true,"start":"auto|manual|disabled|unknown"}],
+  "findings_open":0, "app_version":"1.0.0", "build_hash":"<hex>", "debugger":false,
+  "admin":true }
+```
+→ `200 {"ok":true,"next_seconds":15,"policy_version":"…","command":null|"print"|"rescan"}`
+- `seq` cresce dentro do mesmo `boot_id`. `seq` repetido ou menor → `409 stale` (o app ignora e segue).
+- `game.id` é `null` quando nenhum jogo da política está aberto.
+- `command:"print"` = staff pediu um print agora; `"rescan"` = refazer a varredura completa agora.
+
+### `POST /api/ac/achados`
+
+```json
+{ "boot_id":"…", "findings":[
+  {"code":"PROCESS_MATCH","severity":"high","label":"Cheat Engine",
+   "detail":"cheatengine-x86_64.exe (pid 4312)","observed_at":"2026-12-01T22:10:00Z"} ] }
+```
+Máximo 50 por envio; `detail` até 300 caracteres. → `200 {"ok":true,"accepted":1}`.
+O servidor junta repetidos (mesmo `code`+`label`+`detail` do mesmo aparelho em 30 minutos).
+
+Códigos de achado:
+
+| code                     | quando                                                                 |
+|--------------------------|------------------------------------------------------------------------|
+| `PROCESS_MATCH`          | processo aberto bate com `signatures.processes`                        |
+| `WINDOW_MATCH`           | título de janela visível bate com `signatures.windows`                 |
+| `DRIVER_MATCH`           | driver carregado bate com `signatures.drivers`                         |
+| `MODULE_MATCH`           | DLL carregada no processo do jogo bate com `signatures.modules`        |
+| `MODULE_SUSPICIOUS_DIR`  | DLL no processo do jogo vinda de pasta em `suspicious_dirs`            |
+| `GAME_MODULES_UNREADABLE`| não deu para listar as DLLs do jogo (normal se o jogo se protege) — `info` |
+| `SERVICE_STOPPED`        | serviço obrigatório parado                                             |
+| `SERVICE_DISABLED`       | serviço obrigatório desativado                                         |
+| `PREFETCH_MATCH`         | arquivo .pf recente (24 h) com nome que bate com `signatures.processes`|
+| `PREFETCH_EMPTY`         | pasta Prefetch com menos de `prefetch_min_files` arquivos (limpeza)    |
+| `BAM_MATCH`              | registro BAM mostra execução recente (24 h) de programa da lista       |
+| `EVENTLOG_CLEARED`       | evento 1102 (Security) ou 104 (System) nos últimos 7 dias              |
+| `DEBUGGER`               | depurador ligado ao próprio Hidra AC                                   |
+| `SELF_TAMPER`            | hash do próprio .exe mudou durante a execução                          |
+| `NOT_ADMIN`              | app sem privilégio de administrador (varredura incompleta) — `medium`  |
+| `DEVICE_MATCH`           | aparelho USB/PCI/HID presente bate com `signatures.devices` (DMA, Cronus, KMBox, Arduino…) |
+| `DEVICE_CONNECTED`       | aparelho USB/HID/PCI novo plugado durante a execução — `low`           |
+| `DEVICE_REMOVED`         | aparelho USB/HID/PCI removido durante a execução — `info`              |
+| `DEVICE_MULTIPLE_MICE`   | mais de 2 mouses FÍSICOS externos (sem touchpad) — `low`              |
+| `SERVICE_THREADS_SUSPENDED` | serviço obrigatório "rodando" com threads suspensas (finge que roda). `high` em EventLog/SysMain/PcaSvc/DPS, `medium` nos demais. detail: serviço, suspensas/total |
+| `PREFETCH_DISABLED`      | `...PrefetchParametersEnablePrefetcher` = 0 — `medium`             |
+| `USN_JOURNAL_RESET`      | `UsnJournalID` de um volume mudou durante a execução, ou evento Application 3079 nas últimas 24 h — `high` |
+| `EVENTLOG_SERVICE_RESTART` | System 7036 com EventLog/serviço obrigatório parando (24 h) — `high` p/ EventLog, `medium` demais |
+| `TIME_CHANGED`           | Security 4616 (24 h) feito por processo que não é svchost — `high`     |
+| `DRIVER_SERVICE_INSTALLED` | System 7045 tipo kernel driver (24 h) — `medium`; `high` se caminho em Temp/Downloads/Desktop |
+| `SECURITY_POSTURE`       | 1× por execução, `info`: VBS/HVCI/proteção DMA/Secure Boot (detail curto, ex. `vbs=on hvci=off dma=on secureboot=on`) |
+| `INPUT_INJECTED`         | eventos de mouse/teclado com `LLMHF_INJECTED` enquanto o jogo está em foco; só contagem/taxa — `low`/`medium` |
+
+Severidades: `info`, `low`, `medium`, `high`. A severidade de assinatura vem da política.
+
+### `POST /api/ac/print`
+Corpo = JPEG cru (`Content-Type: image/jpeg`), até 2 MB, largura máxima 1600 px.
+Cabeçalhos: `X-AC-Boot: <boot_id>`, `X-AC-Reason: periodico|achado|pedido`.
+→ `200 {"ok":true,"id":123}`
+
+### `POST /api/ac/sair`
+`{"boot_id":"…"}` quando o jogador fecha o app normalmente → o painel mostra "fechou o app".
+
+## Política (`policy`)
+
+```json
+{ "version":"2026.12.01-1",
+  "min_app_version":"1.0.0",
+  "heartbeat_seconds":15, "scan_seconds":60, "print_minutes":3,
+  "prefetch_min_files":10,
+  "required_services":[{"name":"PcaSvc","label":"PcaSvc","severity":"high"}, … 8 serviços …],
+  "watch_services":[{"name":"bam","label":"BAM","severity":"high"}],
+  "module_allowlist":["gameoverlayrenderer","discordhook","graphics-hook","rtsshooks"],
+  "games":[{"id":"superhero","name":"Super Hero","exe":["SuperHero.exe"]}],
+  "suspicious_dirs":["\\AppData\\Local\\Temp\\","\\Downloads\\","\\Desktop\\"],
+  "signatures":{
+    "processes":[{"match":"cheatengine","label":"Cheat Engine","severity":"high"}],
+    "windows":[{"match":"cheat engine","label":"Cheat Engine","severity":"high"}],
+    "drivers":[{"match":"dbk64","label":"Driver do Cheat Engine","severity":"high"}],
+    "modules":[{"match":"speedhack","label":"Speedhack","severity":"high"}],
+    "devices":[{"match":"VID_2341","label":"Arduino","severity":"medium"}] } }
+```
+Comparação: sem diferenciar maiúsculas, **trecho contido** no nome do processo (sem `.exe`), no
+título da janela, no nome do driver, no nome da DLL ou no nome do arquivo .pf / caminho do BAM.
+`games[].exe` compara o nome do processo inteiro (com `.exe`), sem diferenciar maiúsculas.
+
+Os 8 serviços obrigatórios (regra das ligas): `PcaSvc`, `DPS`, `DusmSvc` (Data Usage), `EventLog`,
+`SysMain`, `SSDPSRV`, `CDPSvc`, `DiagTrack`.
+
+## Mudanças da v1.1 (2026-12-01)
+
+- `required_services[].severity`: gravidade quando o serviço está **desativado**; **parado** vale um nível
+  abaixo (high→medium→low→info). Sem o campo, vale o comportamento da v1 (desativado high, parado medium).
+- `watch_services`: serviços do sistema vigiados além dos 8 (mesmos códigos SERVICE_STOPPED/DISABLED,
+  mesma regra de severidade). Não aparecem na tela do jogador nem no botão "Ativar serviços".
+- `module_allowlist`: trechos (sem diferenciar maiúsculas) do nome da DLL que **nunca** geram
+  `MODULE_MATCH`/`MODULE_SUSPICIOUS_DIR` (overlays de Steam, Discord, OBS, RivaTuner, vídeo).
+- Novos códigos de achado na tabela acima. O servidor ignora códigos que não conhece.
