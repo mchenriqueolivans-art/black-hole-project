@@ -96,8 +96,9 @@
     raf=0;
     if(!live)return;
     var g=goal();
-    pos+=(g-pos)*.14;
-    if(Math.abs(g-pos)<.001)pos=g;
+    // Segue a rolagem quase na hora (dono, 2026-12-02: "tira o delay"); antes era .14 e arrastava.
+    pos+=(g-pos)*.38;
+    if(Math.abs(g-pos)<.004)pos=g;
     paint();
     if(pos!==g)raf=requestAnimationFrame(frame);
   }
@@ -142,7 +143,7 @@
       if(!live)return;
       var g=goal(),r=Math.round(g);
       if(Math.abs(g-r)>.02)goTo(r);
-    },160);
+    },120);
   },{passive:true});
   window.addEventListener("resize",function(){setLive(wide());if(live){fit();measure();slots.forEach(function(el){el._d=undefined;});pos=goal();paint();}});
   setLive(wide());
