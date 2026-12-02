@@ -40,6 +40,7 @@ const ICONS={
   new:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',
   shop:'<path d="M4.5 8h15l-1 11.5h-13z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
   referrals:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 11h5M18.5 8.5v5"/>',
+  hidra:'<path d="M12 3.2 19 6v5.4c0 4.3-2.9 7.9-7 9.4-4.1-1.5-7-5.1-7-9.4V6z"/><path d="M8.6 12.2l2.3 2.3 4.5-4.8"/>',
   verified:'<path d="M12 3.5l2.2 1.6 2.7-.1.8 2.6 2.2 1.6-.9 2.6.9 2.6-2.2 1.6-.8 2.6-2.7-.1L12 20.5l-2.2-1.6-2.7.1-.8-2.6-2.2-1.6.9-2.6-.9-2.6 2.2-1.6.8-2.6 2.7.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.6"/>',
 };
 const NAV_PAINEL=[
@@ -47,6 +48,8 @@ const NAV_PAINEL=[
   ["shop","Loja","/admin/loja",ICONS.shop],
   ["verified","Verificados","/admin/verificados",ICONS.verified],
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
+  // Anti-cheat de campeonato (dono, 2026-12-01).
+  ["hidra","Hidra AC","/admin/hidra",ICONS.hidra],
 ];
 const NAV_CAMP=[
   ["events","Campeonatos","/admin/campeonatos",ICONS.events],
@@ -58,7 +61,7 @@ const isCampArea=active=>active==="events"||active==="new";
  * Moldura de todas as telas do painel: menu lateral + cabeçalho + conteúdo.
  * crumbs: [[rótulo, endereço?]]; actions: HTML de botões no cabeçalho; tabs: HTML de abas.
  */
-function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[]}){
+function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[]}){
   const camp=isCampArea(active);
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":"Painel da organização";
   const nav=(camp?NAV_CAMP:NAV_PAINEL).map(([key,label,url,paths])=>`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span></a>`).join("");
@@ -77,7 +80,7 @@ function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="
       </header>
       ${content}
     </div></div></div>`;
-  return c.page({title:pageTitle||title,body,motion:false,styles:["admin.css"],scripts});
+  return c.page({title:pageTitle||title,body,motion:false,styles:["admin.css",...styles],scripts});
 }
 const panel=(title,inner,{hint="",actions="",flush=false}={})=>`<section class="bh-adm-panel${flush?" bh-adm-panel--flush":""}"><div class="bh-adm-panel-head"><div><h2>${h(title)}</h2>${hint?`<p>${h(hint)}</p>`:""}</div>${actions?`<div class="bh-adm-actions">${actions}</div>`:""}</div>${inner}</section>`;
 const stat=(value,label,tone="")=>`<div class="bh-adm-stat"${tone?` data-tone="${tone}"`:""}><b class="bh-num">${h(String(value))}</b><span>${h(label)}</span></div>`;
@@ -485,4 +488,4 @@ function adminReports(session){
   return shell(session,"home",{title:"Denúncias do chat",pageTitle:"Denúncias · Painel",crumbs:[["Administração","/admin"],["Denúncias"]],
     lead:"Mensagens que os jogadores denunciaram nas conversas privadas e nos canais das guildas.",content});
 }
-module.exports={adminReports,adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminReferrals};
+module.exports={shell,panel,stat,table,csrf,tabsNav,adminReports,adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminReferrals};

@@ -1,0 +1,444 @@
+"use strict";
+/*
+ * Hidra Ant Cheater (Hidra AC) — lado do servidor (dono, 2026-12-01).
+ *
+ * O app do jogador (repo hidra-ac, protocolo em hidra-ac/docs/PROTOCOLO.md) roda em segundo plano
+ * durante o campeonato: confere os serviços do Windows exigidos pelas ligas, procura programas,
+ * drivers e DLLs de cheat conhecidos, rastros de uso (Prefetch, BAM, registros apagados) e manda
+ * prints da tela. Este módulo:
+ *  - pareia o PC com a conta (código de 8 letras gerado no site, uso único, 10 min);
+ *  - recebe sinais de vida, achados e prints;
+ *  - guarda tudo para a staff revisar em /admin/hidra.
+ *
+ * Regras (dossiê SHIELD, cap. 18): o que vem do PC do jogador é EVIDÊNCIA FRACA. Nada aqui bane
+ * sozinho; achado vira alerta e quem decide é a staff. Banimento é sempre reversível e fica na
+ * trilha de auditoria. Tokens e códigos são guardados só como hash.
+ */
+const crypto=require("node:crypto");
+const fs=require("node:fs");
+const path=require("node:path");
+const store=require("./store");
+require("./community"); // garante as migrações (tabelas hidra_*) antes do primeiro uso.
+
+const db=store.db;
+const ID=/^\d{16,22}$/;
+const HEX64=/^[a-f0-9]{64}$/;
+const CODE_ALPHABET="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const CODE_MS=10*60*1000;
+const CODES_PER_HOUR=6;
+const ONLINE_MS=45*1000;
+const DEDUPE_MS=30*60*1000;
+const PRINT_MAX_BYTES=2*1024*1024;
+const PRINT_KEEP_MS=7*24*60*60*1000;
+const PRINT_MIN_GAP_MS=10*1000;
+const MAX_DEVICES_PER_ACCOUNT=3;
+const SEVERITIES=["info","low","medium","high"];
+const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODULE_MATCH","MODULE_SUSPICIOUS_DIR",
+  "GAME_MODULES_UNREADABLE","SERVICE_STOPPED","SERVICE_DISABLED","PREFETCH_MATCH","PREFETCH_EMPTY","BAM_MATCH",
+  "EVENTLOG_CLEARED","DEBUGGER","SELF_TAMPER","NOT_ADMIN",
+  // Aparelhos (o "cabo"): DMA, Cronus, KMBox, Arduino… e mudanças de USB durante a partida.
+  "DEVICE_MATCH","DEVICE_CONNECTED","DEVICE_REMOVED","DEVICE_MULTIPLE_MICE"]);
+const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
+
+/** Erro com status HTTP e código estável para o app (o texto vai para a tela do jogador). */
+class HidraError extends Error{
+  constructor(status,code,message){super(message);this.status=status;this.code=code;}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Política: o que o app procura. Fica aqui para mudar sem atualizar o app (o app busca de novo
+// quando policy.version muda). Nomes de .exe dos jogos marcados "confirmar" ainda precisam ser
+// conferidos com o jogo instalado.
+const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)"],["DPS","Diagnóstico (DPS)"],["DusmSvc","Uso de dados (Data Usage)"],
+  ["EventLog","Log de eventos (EventLog)"],["SysMain","SysMain"],["SSDPSRV","Descoberta SSDP (SSDPSRV)"],
+  ["CDPSvc","Plataforma de dispositivos (CDPSvc)"],["DiagTrack","Telemetria (DiagTrack)"]];
+const sig=(match,label,severity)=>({match,label,severity});
+const POLICY=Object.freeze({
+  version:"2026.12.01-1",
+  min_app_version:"1.0.0",
+  heartbeat_seconds:15,
+  scan_seconds:60,
+  print_minutes:3,
+  prefetch_min_files:10,
+  required_services:SERVICES.map(([name,label])=>({name,label})),
+  games:[
+    {id:"superhero",name:"SuperHero",exe:["SuperHero.exe","SuperHero-Win64-Shipping.exe"]}, // confirmar
+    {id:"fate-trigger",name:"Fate Trigger",exe:["FateTrigger.exe","FateTrigger-Win64-Shipping.exe"]}, // confirmar
+    {id:"valorant",name:"VALORANT",exe:["VALORANT-Win64-Shipping.exe"]},
+    {id:"fortnite",name:"Fortnite",exe:["FortniteClient-Win64-Shipping.exe"]},
+    {id:"capa-hero",name:"Capa Hero",exe:["CapaHero.exe"]}, // confirmar
+    // Free Fire no PC roda em emulador: o "jogo" é o emulador.
+    {id:"free-fire",name:"Free Fire (emulador)",exe:["HD-Player.exe","MEmu.exe","dnplayer.exe","Ld9BoxHeadless.exe","MuMuPlayer.exe","AndroidEmulatorEn.exe"]}
+  ],
+  suspicious_dirs:["\\AppData\\Local\\Temp\\","\\Downloads\\","\\Desktop\\","\\Área de Trabalho\\"],
+  signatures:{
+    processes:[
+      sig("cheatengine","Cheat Engine","high"),sig("cheat engine","Cheat Engine","high"),
+      sig("extreme injector","Extreme Injector","high"),sig("extremeinjector","Extreme Injector","high"),
+      sig("xenos","Xenos Injector","high"),sig("ksdumper","KsDumper","high"),sig("kdmapper","kdmapper","high"),
+      sig("reclass","ReClass","high"),sig("artmoney","ArtMoney","high"),sig("gameguardian","GameGuardian","high"),
+      sig("processhacker","Process Hacker","medium"),sig("systeminformer","System Informer","low"),
+      sig("x64dbg","x64dbg","medium"),sig("x32dbg","x32dbg","medium"),sig("ollydbg","OllyDbg","medium"),
+      sig("ida64","IDA","medium"),sig("windbg","WinDbg","low"),sig("dnspy","dnSpy","medium"),
+      sig("httpdebugger","HTTP Debugger","medium"),sig("wemod","WeMod (trainer)","medium"),
+      sig("autohotkey","AutoHotkey (macro)","medium"),sig("macro recorder","Macro","medium"),
+      sig("interception","Interception (macro)","medium"),sig("aimbot","Aimbot","high"),sig("triggerbot","Triggerbot","high"),
+      sig("wallhack","Wallhack","high"),sig("esp_","ESP","high"),sig("spoofer","Spoofer de HWID","high"),
+      sig("hwidspoof","Spoofer de HWID","high"),sig("loader_","Loader de cheat","medium")
+    ],
+    windows:[
+      sig("cheat engine","Cheat Engine","high"),sig("extreme injector","Extreme Injector","high"),
+      sig("process hacker","Process Hacker","medium"),sig("x64dbg","x64dbg","medium"),
+      sig("aimbot","Aimbot","high"),sig("wallhack","Wallhack","high"),sig("triggerbot","Triggerbot","high"),
+      sig("hwid spoofer","Spoofer de HWID","high"),sig("injector","Injector","medium")
+    ],
+    drivers:[
+      sig("dbk64","Driver do Cheat Engine","high"),sig("dbk32","Driver do Cheat Engine","high"),
+      sig("kprocesshacker","Driver do Process Hacker","medium"),sig("ksdumper","Driver KsDumper","high"),
+      sig("iqvw64e","Driver Intel usado por mappers","high"),sig("gdrv","Driver Gigabyte vulnerável","medium"),
+      sig("capcom","Driver Capcom vulnerável","high"),sig("winring0","WinRing0","low"),
+      sig("rtcore64","RTCore64 (MSI Afterburner)","info"),sig("interception","Driver Interception (macro)","medium"),
+      sig("procexp","Driver do Process Explorer","low")
+    ],
+    modules:[
+      sig("speedhack","Speedhack","high"),sig("vehdebug","Depurador do Cheat Engine","high"),
+      sig("cheat","DLL com nome de cheat","high"),sig("aimbot","Aimbot","high"),sig("esp","ESP","medium"),
+      sig("inject","DLL injetada","medium"),sig("minhook","Gancho MinHook","medium"),sig("detours","Gancho Detours","low")
+    ],
+    // Aparelhos (ID de instância PnP ou nome). Cheat por hardware pode trocar os IDs: é sinal, não prova.
+    devices:[
+      sig("VEN_10EE","Placa FPGA Xilinx (possível DMA)","high"),sig("VID_10EE","Aparelho FPGA Xilinx (possível DMA)","high"),
+      sig("VEN_1172","Placa FPGA Altera/Intel (possível DMA)","medium"),
+      sig("VID_2508","Cronus/Collective Minds","high"),sig("cronus","Cronus","high"),sig("kmbox","KMBox","high"),
+      sig("VID_2341","Arduino","medium"),sig("VID_2A03","Arduino (clone)","medium"),sig("VID_1B4F","SparkFun (Arduino)","medium"),
+      sig("VID_16C0","Teensy/PJRC","medium"),sig("VID_2E8A","Raspberry Pi Pico","medium"),
+      sig("titan two","ConsoleTuner Titan","high"),sig("strike pack","Strike Pack","high")
+    ]
+  }
+});
+const policy=()=>POLICY;
+
+// ---------------------------------------------------------------------------------------------
+const sha256=value=>crypto.createHash("sha256").update(String(value)).digest("hex");
+const clip=(value,max)=>String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max);
+/** "1.2.10" >= "1.2.3"? Partes não numéricas contam como 0. */
+function versionAtLeast(version,min){
+  const a=String(version||"").split(".").map(n=>parseInt(n,10)||0),b=String(min||"").split(".").map(n=>parseInt(n,10)||0);
+  for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0);}
+  return true;
+}
+/** Normaliza o que a pessoa digitou: tira espaço/traço, maiúsculas; null se não for um código possível. */
+function normalizeCode(raw){
+  const code=String(raw||"").toUpperCase().replace(/[\s-]/g,"");
+  if(code.length!==8)return null;
+  for(const ch of code)if(!CODE_ALPHABET.includes(ch))return null;
+  return code;
+}
+const formatCode=code=>code.slice(0,4)+"-"+code.slice(4);
+function hwidOf(raw){
+  const pick=v=>{const s=String(v||"").toLowerCase();return HEX64.test(s)?s:"";};
+  return {machine:pick(raw?.machine),board:pick(raw?.board),disk:pick(raw?.disk)};
+}
+function accountName(discordId){
+  const a=store.row("SELECT display_name,username FROM user_accounts WHERE discord_id=?",String(discordId));
+  return a?(a.display_name||a.username||"Jogador"):"Jogador";
+}
+
+// ---- banimentos -------------------------------------------------------------------------------
+/** Banimento ativo que pega esta conta ou esta máquina (2+ componentes iguais). */
+function activeBan({discordId,hw}={}){
+  if(discordId&&ID.test(String(discordId))){
+    const byAccount=store.row("SELECT * FROM hidra_bans WHERE lifted_at IS NULL AND kind='account' AND discord_id=? ORDER BY id DESC LIMIT 1",String(discordId));
+    if(byAccount)return byAccount;
+  }
+  const h=hw?hwidOf(hw):null;
+  if(!h)return null;
+  const parts=[["hw_machine",h.machine],["hw_board",h.board],["hw_disk",h.disk]].filter(([,v])=>v);
+  if(parts.length<2)return null;
+  const where=parts.map(([col])=>`${col}=?`).join(" OR ");
+  const candidates=store.all(`SELECT * FROM hidra_bans WHERE lifted_at IS NULL AND kind='machine' AND (${where})`,...parts.map(([,v])=>v));
+  return candidates.find(b=>parts.filter(([col,v])=>b[col]===v).length>=2)||null;
+}
+const banMessage=b=>"Este PC ou esta conta está banido do Hidra AC. Motivo: "+(b.reason||"decisão da organização")+". Fale com a organização para contestar.";
+
+// ---- pareamento -------------------------------------------------------------------------------
+/** Gera um código de pareamento para a conta (invalida os anteriores ainda não usados). */
+function createPairCode(discordId,now=Date.now()){
+  if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
+  const recent=store.row("SELECT COUNT(*) n FROM hidra_pair_codes WHERE discord_id=? AND created_at>?",String(discordId),now-3600000).n;
+  if(recent>=CODES_PER_HOUR)throw new HidraError(429,"rate_limited","Você gerou muitos códigos na última hora. Espere um pouco e tente de novo.");
+  const ban=activeBan({discordId});
+  if(ban)throw new HidraError(403,"banned",banMessage(ban));
+  let code="";
+  const bytes=crypto.randomBytes(8);
+  for(const b of bytes)code+=CODE_ALPHABET[b%CODE_ALPHABET.length];
+  store.tx(()=>{
+    store.run("UPDATE hidra_pair_codes SET used_at=? WHERE discord_id=? AND used_at IS NULL",now,String(discordId));
+    store.run("INSERT INTO hidra_pair_codes(code_hash,discord_id,expires_at,created_at) VALUES(?,?,?,?)",sha256("code:"+code),String(discordId),now+CODE_MS,now);
+  });
+  return {code:formatCode(code),expiresAt:now+CODE_MS};
+}
+
+/** POST /api/ac/parear: troca o código por um token de aparelho. */
+function pair(body,{ip="",now=Date.now()}={}){
+  const code=normalizeCode(body?.code);
+  if(!code)throw new HidraError(400,"invalid_code","Código inválido. Confira as 8 letras e números mostrados no site.");
+  const appVersion=clip(body?.app_version,20);
+  if(!versionAtLeast(appVersion,POLICY.min_app_version))throw new HidraError(426,"outdated","Seu Hidra AC está desatualizado. Baixe a versão nova no site.");
+  const hw=hwidOf(body?.hwid);
+  if(!hw.machine)throw new HidraError(400,"invalid_hwid","Não foi possível identificar este PC. Abra o Hidra AC como administrador.");
+  return store.tx(()=>{
+    const row=store.row("SELECT * FROM hidra_pair_codes WHERE code_hash=?",sha256("code:"+code));
+    if(!row||row.used_at||row.expires_at<now)throw new HidraError(400,"invalid_code","Código inválido ou vencido. Gere outro no site.");
+    store.run("UPDATE hidra_pair_codes SET used_at=? WHERE code_hash=?",now,row.code_hash);
+    const ban=activeBan({discordId:row.discord_id,hw});
+    if(ban)throw new HidraError(403,"banned",banMessage(ban));
+    // O mesmo PC pareado de novo na mesma conta substitui o aparelho antigo.
+    store.run("UPDATE hidra_devices SET revoked_at=?,revoked_by='repareado' WHERE discord_id=? AND hw_machine=? AND revoked_at IS NULL",now,row.discord_id,hw.machine);
+    const active=store.all("SELECT id FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY id",row.discord_id);
+    for(const old of active.slice(0,Math.max(0,active.length-(MAX_DEVICES_PER_ACCOUNT-1))))
+      store.run("UPDATE hidra_devices SET revoked_at=?,revoked_by='limite' WHERE id=?",now,old.id);
+    const token=crypto.randomBytes(32).toString("hex");
+    const info=store.run(`INSERT INTO hidra_devices(discord_id,token_hash,device_name,hw_machine,hw_board,hw_disk,app_version,build_hash,created_at,last_ip)
+      VALUES(?,?,?,?,?,?,?,?,?,?)`,row.discord_id,sha256("token:"+token),clip(body?.device_name,60)||"PC",hw.machine,hw.board,hw.disk,
+      appVersion,HEX64.test(String(body?.build_hash||"").toLowerCase())?String(body.build_hash).toLowerCase():"",now,clip(ip,64));
+    store.audit("hidra.paired",Number(info.lastInsertRowid),row.discord_id,clip(body?.device_name,60));
+    return {token,player:{discord_id:row.discord_id,name:accountName(row.discord_id)},policy:POLICY};
+  });
+}
+
+/** Aparelho dono do token (Bearer). 401 revoked se não existir ou foi desconectado. */
+function authDevice(header){
+  const m=/^Bearer ([a-f0-9]{64})$/i.exec(String(header||""));
+  if(!m)throw new HidraError(401,"revoked","Este PC não está conectado. Gere um código novo no site.");
+  const device=store.row("SELECT * FROM hidra_devices WHERE token_hash=?",sha256("token:"+m[1].toLowerCase()));
+  if(!device||device.revoked_at)throw new HidraError(401,"revoked","Este PC foi desconectado. Gere um código novo no site.");
+  const ban=activeBan({discordId:device.discord_id,hw:{machine:device.hw_machine,board:device.hw_board,disk:device.hw_disk}});
+  if(ban)throw new HidraError(403,"banned",banMessage(ban));
+  return device;
+}
+
+// ---- sinal de vida ----------------------------------------------------------------------------
+const START_TYPES=new Set(["auto","manual","disabled","unknown"]);
+function cleanServices(list){
+  const wanted=new Set(SERVICES.map(([n])=>n.toLowerCase()));
+  const out=[];
+  for(const s of Array.isArray(list)?list.slice(0,20):[]){
+    const name=clip(s?.name,40);
+    if(!wanted.has(name.toLowerCase()))continue;
+    out.push({name,running:s.running===true,start:START_TYPES.has(s?.start)?s.start:"unknown"});
+  }
+  return out;
+}
+const gameIdOf=raw=>{const id=String(raw||"");return POLICY.games.some(g=>g.id===id)?id:null;};
+
+/** POST /api/ac/sinal. */
+function heartbeat(device,body,{ip="",now=Date.now()}={}){
+  const seq=Number(body?.seq),bootId=clip(body?.boot_id,64);
+  if(!Number.isSafeInteger(seq)||seq<1||!/^[A-Za-z0-9-]{8,64}$/.test(bootId))throw new HidraError(400,"invalid_request","Sinal inválido.");
+  if(device.boot_id===bootId&&seq<=device.last_seq)throw new HidraError(409,"stale","Sinal repetido.");
+  if(!versionAtLeast(clip(body?.app_version,20)||device.app_version,POLICY.min_app_version))
+    throw new HidraError(426,"outdated","Seu Hidra AC está desatualizado. Baixe a versão nova no site.");
+  const state=["protegido","alerta","parado"].includes(body?.state)?body.state:"protegido";
+  const game=body?.game&&body.game.running===true?gameIdOf(body.game.id):null;
+  const services=cleanServices(body?.services);
+  const build=String(body?.build_hash||"").toLowerCase();
+  store.run(`UPDATE hidra_devices SET boot_id=?,last_seq=?,last_seen=?,last_ip=?,state=?,game_id=?,services_json=?,admin=?,debugger=?,
+      app_version=COALESCE(NULLIF(?,''),app_version),build_hash=CASE WHEN ? THEN ? ELSE build_hash END,stopped_at=NULL,command=NULL WHERE id=?`,
+    bootId,seq,now,clip(ip,64),state,game,JSON.stringify(services),body?.admin===true?1:0,body?.debugger===true?1:0,
+    clip(body?.app_version,20),HEX64.test(build)?1:0,build,device.id);
+  const command=["print","rescan"].includes(device.command)?device.command:null;
+  return {next_seconds:POLICY.heartbeat_seconds,policy_version:POLICY.version,command};
+}
+
+/** POST /api/ac/sair: o jogador fechou o app normalmente. */
+function stop(device,{now=Date.now()}={}){
+  store.run("UPDATE hidra_devices SET state='parado',stopped_at=?,last_seen=? WHERE id=?",now,now,device.id);
+  return {};
+}
+
+// ---- achados ----------------------------------------------------------------------------------
+/** POST /api/ac/achados. Repetidos (mesma chave no mesmo aparelho em 30 min) só somam hits. */
+function addFindings(device,body,{now=Date.now()}={}){
+  const list=Array.isArray(body?.findings)?body.findings:null;
+  if(!list||list.length>50)throw new HidraError(400,"invalid_request","Envie de 1 a 50 achados.");
+  const fresh=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id);
+  let accepted=0;
+  store.tx(()=>{
+    for(const f of list){
+      const code=String(f?.code||"");
+      if(!FINDING_CODES.has(code))continue;
+      const severity=SEVERITIES.includes(f?.severity)?f.severity:"medium";
+      const label=clip(f?.label,80),detail=clip(f?.detail,300);
+      const key=sha256(code+"|"+label.toLowerCase()+"|"+detail.toLowerCase());
+      const existing=store.row("SELECT id FROM hidra_findings WHERE device_id=? AND dedupe_key=? AND last_seen>? ORDER BY id DESC LIMIT 1",device.id,key,now-DEDUPE_MS);
+      if(existing)store.run("UPDATE hidra_findings SET last_seen=?,hits=hits+1 WHERE id=?",now,existing.id);
+      else store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now);
+      accepted++;
+    }
+  });
+  return {accepted};
+}
+
+// ---- prints -----------------------------------------------------------------------------------
+function printsDir(){
+  return path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra","prints");
+}
+/** POST /api/ac/print. Corpo = JPEG cru. */
+function savePrint(device,buffer,{reason="periodico",now=Date.now()}={}){
+  if(!Buffer.isBuffer(buffer)||buffer.length<100||buffer.length>PRINT_MAX_BYTES)throw new HidraError(413,"invalid_image","Imagem vazia ou maior que 2 MB.");
+  if(buffer[0]!==0xFF||buffer[1]!==0xD8||buffer[2]!==0xFF)throw new HidraError(400,"invalid_image","O print precisa ser JPEG.");
+  const why=PRINT_REASONS.has(reason)?reason:"periodico";
+  const last=store.row("SELECT created_at FROM hidra_prints WHERE device_id=? ORDER BY id DESC LIMIT 1",device.id);
+  if(why==="periodico"&&last&&now-last.created_at<PRINT_MIN_GAP_MS)throw new HidraError(429,"rate_limited","Prints muito seguidos.");
+  const dir=printsDir();
+  fs.mkdirSync(dir,{recursive:true});
+  const file=`${device.id}-${now}-${crypto.randomBytes(4).toString("hex")}.jpg`;
+  fs.writeFileSync(path.join(dir,file),buffer,{mode:0o600});
+  const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id||null;
+  const info=store.run("INSERT INTO hidra_prints(device_id,discord_id,file,bytes,reason,game_id,created_at) VALUES(?,?,?,?,?,?,?)",
+    device.id,device.discord_id,file,buffer.length,why,game,now);
+  // Pedido da staff atendido: limpa o comando.
+  if(why==="pedido")store.run("UPDATE hidra_devices SET command=NULL WHERE id=? AND command='print'",device.id);
+  return {id:Number(info.lastInsertRowid)};
+}
+/** Arquivo do print (só para a staff). null se não existir. */
+function printFile(id){
+  const row=store.row("SELECT * FROM hidra_prints WHERE id=?",Number(id));
+  if(!row||!/^[\w.-]+\.jpg$/.test(row.file))return null;
+  const full=path.join(printsDir(),row.file);
+  return fs.existsSync(full)?{row,full}:null;
+}
+
+// ---- área do jogador --------------------------------------------------------------------------
+function isOnline(d,now=Date.now()){return Boolean(!d.revoked_at&&d.last_seen&&now-d.last_seen<=ONLINE_MS&&d.state!=="parado");}
+function devicesFor(discordId,now=Date.now()){
+  return store.all("SELECT id,device_name,app_version,created_at,last_seen,state,game_id FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY id DESC",String(discordId))
+    .map(d=>({...d,online:isOnline(d,now)}));
+}
+function revokeDevice(discordId,deviceId,{by=discordId,now=Date.now()}={}){
+  const r=store.run("UPDATE hidra_devices SET revoked_at=?,revoked_by=? WHERE id=? AND discord_id=? AND revoked_at IS NULL",now,String(by),Number(deviceId),String(discordId));
+  if(r.changes)store.audit("hidra.revoked",Number(deviceId),String(by),String(discordId));
+  return r.changes>0;
+}
+
+// ---- painel da staff --------------------------------------------------------------------------
+const SEV_RANK={info:0,low:1,medium:2,high:3};
+/** Contas que jogam um campeonato: capitães, jogadores vinculados e membros da guilda inscrita. */
+function participants(tournamentId){
+  const ids=new Set();
+  const regs=store.all("SELECT id,captain_discord_id,esports_guild_id FROM registrations WHERE tournament_id=? AND status IN ('pending','confirmed')",Number(tournamentId));
+  for(const r of regs){
+    if(ID.test(String(r.captain_discord_id)))ids.add(String(r.captain_discord_id));
+    for(const p of store.all("SELECT discord_id FROM players WHERE registration_id=? AND discord_id IS NOT NULL",r.id))ids.add(String(p.discord_id));
+    if(r.esports_guild_id)for(const m of store.all("SELECT discord_id FROM esports_guild_members WHERE guild_id=?",r.esports_guild_id))ids.add(String(m.discord_id));
+  }
+  return [...ids];
+}
+/** Visão "Ao vivo": um item por aparelho ativo, com situação e alertas abertos. */
+function liveBoard({tournamentId=null,now=Date.now()}={}){
+  const only=tournamentId?new Set(participants(tournamentId)):null;
+  const rows=store.all(`SELECT d.*,a.display_name,a.username,
+      (SELECT COUNT(*) FROM hidra_findings f WHERE f.device_id=d.id AND f.status='open' AND f.severity IN ('medium','high')) open_alerts,
+      (SELECT MAX(CASE f.severity WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END) FROM hidra_findings f WHERE f.device_id=d.id AND f.status='open') worst,
+      (SELECT id FROM hidra_prints p WHERE p.device_id=d.id ORDER BY p.id DESC LIMIT 1) last_print
+    FROM hidra_devices d LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
+    WHERE d.revoked_at IS NULL ORDER BY d.last_seen DESC NULLS LAST LIMIT 500`);
+  const devices=rows.filter(d=>!only||only.has(String(d.discord_id))).map(d=>{
+    let services=[];try{services=JSON.parse(d.services_json||"[]");}catch{services=[];}
+    const servicesOff=services.filter(s=>!s.running).map(s=>s.name);
+    const online=isOnline(d,now);
+    // Situação para a staff: fora do ar / fechou o app / alerta / serviços / protegido.
+    let status="protegido";
+    if(!online)status=d.stopped_at?"fechou":"sem-sinal";
+    else if(Number(d.worst)>=2||d.debugger)status="alerta";
+    else if(servicesOff.length)status="servicos";
+    return {id:d.id,discord_id:d.discord_id,name:d.display_name||d.username||"Jogador",device_name:d.device_name,app_version:d.app_version,
+      online,status,last_seen:d.last_seen,game_id:online?d.game_id:null,servicesOff,admin:Boolean(d.admin),debugger:Boolean(d.debugger),
+      open_alerts:Number(d.open_alerts||0),last_print:d.last_print||null,command:d.command||null};
+  });
+  // Ordem do painel: o que pede atenção primeiro (alerta, serviços, sem sinal), depois protegidos e quem fechou.
+  const RANK={alerta:0,servicos:1,"sem-sinal":2,protegido:3,fechou:4};
+  devices.sort((x,y)=>(RANK[x.status]-RANK[y.status])||((y.last_seen||0)-(x.last_seen||0)));
+  // Quem joga o campeonato mas nunca abriu o Hidra AC aparece também (é o que a staff mais precisa ver).
+  const missing=only?[...only].filter(id=>!devices.some(d=>d.discord_id===id)).map(id=>({discord_id:id,name:accountName(id)})):[];
+  return {devices,missing};
+}
+function findings({status="open",discordId=null,limit=200}={}){
+  const where=[],args=[];
+  if(status!=="all"){where.push("f.status=?");args.push(status);}
+  if(discordId){where.push("f.discord_id=?");args.push(String(discordId));}
+  if(status==="open"&&!discordId)where.push("f.severity IN ('medium','high')");
+  return store.all(`SELECT f.*,a.display_name,a.username,d.device_name FROM hidra_findings f
+      LEFT JOIN user_accounts a ON a.discord_id=f.discord_id LEFT JOIN hidra_devices d ON d.id=f.device_id
+      ${where.length?"WHERE "+where.join(" AND "):""}
+      ORDER BY CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END,f.last_seen DESC LIMIT ?`,...args,Number(limit))
+    .map(f=>({...f,name:f.display_name||f.username||"Jogador"}));
+}
+function countOpenAlerts(){
+  return store.row("SELECT COUNT(*) n FROM hidra_findings WHERE status='open' AND severity IN ('medium','high')").n;
+}
+function decideFinding(adminId,findingId,action,{note="",now=Date.now()}={}){
+  const status={dismiss:"dismissed",confirm:"confirmed",reopen:"open"}[action];
+  if(!status)throw new HidraError(400,"invalid_action","Ação inválida.");
+  const r=store.run("UPDATE hidra_findings SET status=?,decided_by=?,decided_at=?,note=? WHERE id=?",status,String(adminId),now,clip(note,300),Number(findingId));
+  if(!r.changes)throw new HidraError(404,"not_found","Alerta não encontrado.");
+  store.audit("hidra.finding."+status,Number(findingId),String(adminId),clip(note,300));
+}
+function requestCommand(adminId,deviceId,command){
+  if(!["print","rescan"].includes(command))throw new HidraError(400,"invalid_action","Comando inválido.");
+  const r=store.run("UPDATE hidra_devices SET command=? WHERE id=? AND revoked_at IS NULL",command,Number(deviceId));
+  if(!r.changes)throw new HidraError(404,"not_found","Aparelho não encontrado.");
+  store.audit("hidra.command."+command,Number(deviceId),String(adminId),"");
+}
+/** Bane a conta e as máquinas dela (todas as já pareadas). Reversível em liftBan. */
+function ban(adminId,discordId,reason,{now=Date.now()}={}){
+  if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
+  const why=clip(reason,200);
+  if(why.length<3)throw new HidraError(400,"invalid_reason","Escreva o motivo do banimento.");
+  const machines=store.all("SELECT DISTINCT hw_machine,hw_board,hw_disk FROM hidra_devices WHERE discord_id=?",String(discordId));
+  store.tx(()=>{
+    store.run("INSERT INTO hidra_bans(kind,discord_id,reason,created_by,created_at) VALUES('account',?,?,?,?)",String(discordId),why,String(adminId),now);
+    for(const m of machines)store.run("INSERT INTO hidra_bans(kind,discord_id,hw_machine,hw_board,hw_disk,reason,created_by,created_at) VALUES('machine',?,?,?,?,?,?,?)",
+      String(discordId),m.hw_machine,m.hw_board,m.hw_disk,why,String(adminId),now);
+  });
+  store.audit("hidra.ban",null,String(adminId),String(discordId)+": "+why);
+  return machines.length;
+}
+/** Tira o banimento da conta e das máquinas ligadas a ela. */
+function liftBan(adminId,discordId,{now=Date.now()}={}){
+  if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
+  const r=store.run("UPDATE hidra_bans SET lifted_by=?,lifted_at=? WHERE lifted_at IS NULL AND discord_id=?",String(adminId),now,String(discordId));
+  store.audit("hidra.unban",null,String(adminId),String(discordId));
+  return r.changes;
+}
+function bans(){
+  return store.all(`SELECT b.*,a.display_name,a.username FROM hidra_bans b LEFT JOIN user_accounts a ON a.discord_id=b.discord_id
+    WHERE b.lifted_at IS NULL AND b.kind='account' ORDER BY b.id DESC LIMIT 200`).map(b=>({...b,name:b.display_name||b.username||"Jogador"}));
+}
+function playerDetail(discordId,now=Date.now()){
+  const devices=store.all("SELECT * FROM hidra_devices WHERE discord_id=? ORDER BY id DESC LIMIT 20",String(discordId)).map(d=>{
+    let services=[];try{services=JSON.parse(d.services_json||"[]");}catch{services=[];}
+    return {...d,services,online:isOnline(d,now)};
+  });
+  const prints=store.all("SELECT id,reason,game_id,created_at,bytes FROM hidra_prints WHERE discord_id=? ORDER BY id DESC LIMIT 60",String(discordId));
+  return {discord_id:String(discordId),name:accountName(discordId),devices,prints,findings:findings({status:"all",discordId,limit:300}),
+    ban:activeBan({discordId})};
+}
+
+// ---- limpeza ----------------------------------------------------------------------------------
+/** Prints com mais de 7 dias e códigos vencidos saem. Chamado de hora em hora pelo servidor. */
+function purgeOld(now=Date.now()){
+  const old=store.all("SELECT id,file FROM hidra_prints WHERE created_at<?",now-PRINT_KEEP_MS);
+  for(const p of old){
+    if(/^[\w.-]+\.jpg$/.test(p.file))try{fs.unlinkSync(path.join(printsDir(),p.file));}catch{/* já apagado */}
+    store.run("DELETE FROM hidra_prints WHERE id=?",p.id);
+  }
+  store.run("DELETE FROM hidra_pair_codes WHERE expires_at<?",now-86400000);
+  return old.length;
+}
+
+module.exports={HidraError,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
+  savePrint,printFile,printsDir,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,ONLINE_MS,PRINT_MAX_BYTES};

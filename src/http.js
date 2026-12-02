@@ -27,6 +27,7 @@ const {createAdminRoutes}=require("./routes/admin");
 const {createPublicRoutes}=require("./routes/public");
 const {createApiRoutes}=require("./routes/api");
 const {createWebhookRoute}=require("./routes/webhook");
+const hidraRoutes=require("./routes/hidra");
 const {createSquadPages}=require("./routes/squad-pages");
 const {createLimiter}=require("./rate-limit");
 const requestContext=require("./request-context");
@@ -113,6 +114,8 @@ async function route(req,res,u,current) {
   }
   // Sala do time e chave (2026-12-01); /inscricao/:id agora leva para a sala.
   if(squadPages.handle(req,res,u,current)) return;
+  // Hidra AC: página do jogador (/hidra) para parear o PC com a conta.
+  if(await hidraRoutes.handleMember(req,res,u,current)) return;
   if(publicRoutes.handle(req,res,u)) return;
   if(await apiRoutes.handle(req,res,u)) return;
   if(await accountRoutes.handle(req,res,u)) return;
@@ -129,6 +132,7 @@ async function route(req,res,u,current) {
     // Enviou um formulário com a hora de painel vencida: avisa o motivo em vez de parecer falta de permissão.
     if(!current.isAdmin&&current.adminExpired) return errorPage(res,403,"O seu acesso ao painel venceu (dura 1 hora por segurança). Abra o Painel de novo para entrar pelo Discord e repita o envio.");
     if(!current.isAdmin) return errorPage(res,403,"Acesso exclusivo da organização. Seu perfil pessoal está em Minha conta.");
+    if(await hidraRoutes.handleAdmin(req,res,u,current)) return;
     if(await adminRoutes.handle(req,res,u,current)) return;
   }
   return errorPage(res,404,"Página não encontrada.");
@@ -179,6 +183,8 @@ function createHttp() {
       // One allowlisted handler for all versioned public CSS/JS files.
       if(serveAsset(req,res,u.pathname,u.searchParams,send))return;
       if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);
+      // Hidra AC (anti-cheat): o app do jogador fala com /api/ac/* por token de aparelho, sem cookie.
+      if(await hidraRoutes.handleDevice(req,res,u)) return;
     } catch(error) {
       console.error("[HTTP]",error.message);
       if(!res.headersSent) return errorPage(res,400,"Requisição inválida.");
@@ -205,7 +211,9 @@ function createHttp() {
     // Uma vez por hora: campeonatos encerrados há mais de 7 dias saem do banco (fica o registro leve).
     if(Date.now()-lastPurge>3600000){lastPurge=Date.now();try{const gone=store.purgeFinishedTournaments();if(gone.length)console.info("[ARQUIVO] campeonatos apagados:",gone.join(", "));}catch(error){console.error("[ARQUIVO]",error.message);}
       // Chat: mensagens com mais de 90 dias saem; convites de guilda vencidos e silêncios acabados também.
-      try{const n=require("./social").purgeOld();if(n)console.info("[CHAT] mensagens antigas apagadas:",n);}catch(error){console.error("[CHAT]",error.message);}}
+      try{const n=require("./social").purgeOld();if(n)console.info("[CHAT] mensagens antigas apagadas:",n);}catch(error){console.error("[CHAT]",error.message);}
+      // Hidra AC: prints com mais de 7 dias e códigos vencidos.
+      try{const n=require("./hidra-ac").purgeOld();if(n)console.info("[HIDRA] prints antigos apagados:",n);}catch(error){console.error("[HIDRA]",error.message);}}
     loginLimiter.sweep();
     writeLimiter.sweep();
   },60000);

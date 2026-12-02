@@ -419,6 +419,102 @@ const MIGRATIONS=Object.freeze([
     // O nome deixa de ser único no jogo; a TAG continua única por jogo. A busca segue por nome.
     up:db=>db.exec(`DROP INDEX IF EXISTS esports_guilds_game_name;
       CREATE INDEX IF NOT EXISTS esports_guilds_game_name_busca ON esports_guilds(game_id,name COLLATE NOCASE);`)
+  },
+  {
+    version:20,
+    name:"hidra_anticheat",
+    // 2026-12-01 (dono): anti-cheat de campeonato "Hidra Ant Cheater" (Hidra AC). O app do
+    // jogador observa o PC e relata; aqui ficam aparelhos pareados, achados, prints e banimentos.
+    // Nada é banido sozinho: achado vira alerta e a staff decide (ver src/hidra-ac.js).
+    //  - hidra_pair_codes: código de 8 letras, uso único, 10 min. Guarda só o hash.
+    //  - hidra_devices: um PC pareado a uma conta. token_hash = sha256 do token de aparelho.
+    //  - hidra_findings: achados do app (dedupe por aparelho+chave em 30 min, ver last_seen/hits).
+    //  - hidra_prints: prints da tela (arquivo em data/hidra/prints), apagados após 7 dias.
+    //  - hidra_bans: banimento da conta (kind=account) e de cada máquina dela (kind=machine, hashes);
+    //    sempre reversível (lifted_at). discord_id = conta que originou o banimento.
+    up:db=>db.exec(`CREATE TABLE hidra_pair_codes (
+        code_hash TEXT PRIMARY KEY,
+        discord_id TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        used_at INTEGER,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX hidra_pair_codes_user ON hidra_pair_codes(discord_id,created_at);
+      CREATE TABLE hidra_devices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        device_name TEXT NOT NULL DEFAULT '',
+        hw_machine TEXT NOT NULL DEFAULT '',
+        hw_board TEXT NOT NULL DEFAULT '',
+        hw_disk TEXT NOT NULL DEFAULT '',
+        app_version TEXT NOT NULL DEFAULT '',
+        build_hash TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        revoked_at INTEGER,
+        revoked_by TEXT,
+        boot_id TEXT,
+        last_seq INTEGER NOT NULL DEFAULT 0,
+        last_seen INTEGER,
+        last_ip TEXT NOT NULL DEFAULT '',
+        state TEXT NOT NULL DEFAULT 'parado',
+        game_id TEXT,
+        services_json TEXT NOT NULL DEFAULT '[]',
+        admin INTEGER NOT NULL DEFAULT 0,
+        debugger INTEGER NOT NULL DEFAULT 0,
+        command TEXT,
+        stopped_at INTEGER
+      );
+      CREATE INDEX hidra_devices_user ON hidra_devices(discord_id,revoked_at);
+      CREATE INDEX hidra_devices_seen ON hidra_devices(last_seen);
+      CREATE TABLE hidra_findings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        device_id INTEGER NOT NULL REFERENCES hidra_devices(id) ON DELETE CASCADE,
+        discord_id TEXT NOT NULL,
+        code TEXT NOT NULL,
+        severity TEXT NOT NULL CHECK(severity IN ('info','low','medium','high')),
+        label TEXT NOT NULL DEFAULT '',
+        detail TEXT NOT NULL DEFAULT '',
+        dedupe_key TEXT NOT NULL,
+        game_id TEXT,
+        first_seen INTEGER NOT NULL,
+        last_seen INTEGER NOT NULL,
+        hits INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','dismissed','confirmed')),
+        decided_by TEXT,
+        decided_at INTEGER,
+        note TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX hidra_findings_dedupe ON hidra_findings(device_id,dedupe_key,last_seen);
+      CREATE INDEX hidra_findings_status ON hidra_findings(status,severity,last_seen);
+      CREATE INDEX hidra_findings_user ON hidra_findings(discord_id,last_seen);
+      CREATE TABLE hidra_prints (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        device_id INTEGER NOT NULL REFERENCES hidra_devices(id) ON DELETE CASCADE,
+        discord_id TEXT NOT NULL,
+        file TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        reason TEXT NOT NULL DEFAULT 'periodico',
+        game_id TEXT,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX hidra_prints_user ON hidra_prints(discord_id,created_at);
+      CREATE INDEX hidra_prints_age ON hidra_prints(created_at);
+      CREATE TABLE hidra_bans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL CHECK(kind IN ('account','machine')),
+        discord_id TEXT NOT NULL,
+        hw_machine TEXT NOT NULL DEFAULT '',
+        hw_board TEXT NOT NULL DEFAULT '',
+        hw_disk TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        lifted_by TEXT,
+        lifted_at INTEGER
+      );
+      CREATE INDEX hidra_bans_user ON hidra_bans(discord_id,lifted_at);
+      CREATE INDEX hidra_bans_machine ON hidra_bans(hw_machine) WHERE lifted_at IS NULL;`)
   }
 ]);
 

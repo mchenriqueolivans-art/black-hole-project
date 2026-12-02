@@ -1,0 +1,172 @@
+"use strict";
+/*
+ * Rotas do Hidra Ant Cheater (Hidra AC), dono 2026-12-01. Três grupos:
+ *  - API do app (/api/ac/*): sem cookie, autenticada por token de aparelho (Bearer). Atendida
+ *    ANTES do portão de sessão em src/http.js. Protocolo: hidra-ac/docs/PROTOCOLO.md.
+ *  - Página do jogador (/hidra): gerar código de pareamento, ver e desconectar os PCs.
+ *  - Painel da staff (/admin/hidra*): ao vivo por campeonato, alertas, prints e banimentos.
+ *    Quem chama já garantiu sessão de administrador; aqui ainda se confere o CSRF.
+ */
+const crypto=require("node:crypto");
+const fs=require("node:fs");
+const path=require("node:path");
+const {URLSearchParams}=require("node:url");
+const {config}=require("../config");
+const hidra=require("../hidra-ac");
+const {createLimiter}=require("../rate-limit");
+const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("../http-kit");
+
+const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
+const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
+const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar"]);
+const ID=/^\d{16,22}$/;
+
+/** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
+async function readRaw(req,max){
+  let size=0;const chunks=[];
+  for await(const chunk of req){
+    size+=chunk.length;
+    if(size>max){const e=new hidra.HidraError(413,"too_large","Envio grande demais.");throw e;}
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+async function readJson(req){
+  const type=String(req.headers["content-type"]||"").toLowerCase();
+  if(!type.startsWith("application/json"))throw new hidra.HidraError(415,"invalid_request","Envie JSON.");
+  const raw=await readRaw(req,64*1024);
+  try{return JSON.parse(raw.toString("utf8")||"{}");}catch{throw new hidra.HidraError(400,"invalid_request","JSON inválido.");}
+}
+function fail(res,error){
+  if(error instanceof hidra.HidraError){
+    const extra=error.status===429?{"Retry-After":"60"}:{};
+    return json(res,error.status,{ok:false,error:error.code,message:error.message},extra);
+  }
+  console.error("[HIDRA]",error&&error.message);
+  return json(res,500,{ok:false,error:"internal",message:"Falha no servidor. Tente de novo em instantes."});
+}
+const sameCsrf=(presented,expected)=>/^[a-f0-9]{64}$/.test(String(presented||""))&&/^[a-f0-9]{64}$/.test(String(expected||""))&&
+  crypto.timingSafeEqual(Buffer.from(presented,"hex"),Buffer.from(expected,"hex"));
+
+// ---- API do app ---------------------------------------------------------------------------------
+/** Trata /api/ac/*. Retorna false se o caminho não é do Hidra. */
+async function handleDevice(req,res,u){
+  if(!u.pathname.startsWith("/api/ac/"))return false;
+  if(!DEVICE_ROUTES.has(u.pathname)){json(res,404,{ok:false,error:"not_found",message:"Rota inexistente."});return true;}
+  const ip=clientIp(req,config.trustProxy);
+  try{
+    if(u.pathname==="/api/ac/politica"){
+      if(req.method!=="GET")throw new hidra.HidraError(405,"method","Use GET.");
+      hidra.authDevice(req.headers.authorization);
+      json(res,200,{ok:true,policy:hidra.policy()});return true;
+    }
+    if(req.method!=="POST")throw new hidra.HidraError(405,"method","Use POST.");
+    if(u.pathname==="/api/ac/parear"){
+      const limit=pairLimiter.hit("pair:"+ipKey(ip));
+      if(!limit.ok)throw new hidra.HidraError(429,"rate_limited","Muitas tentativas. Espere um minuto.");
+      const body=await readJson(req);
+      json(res,200,{ok:true,...hidra.pair(body,{ip})});return true;
+    }
+    const device=hidra.authDevice(req.headers.authorization);
+    const limit=deviceLimiter.hit("dev:"+device.id);
+    if(!limit.ok)throw new hidra.HidraError(429,"rate_limited","Envios demais. Espere um minuto.");
+    if(u.pathname==="/api/ac/sinal"){json(res,200,{ok:true,...hidra.heartbeat(device,await readJson(req),{ip})});return true;}
+    if(u.pathname==="/api/ac/achados"){json(res,200,{ok:true,...hidra.addFindings(device,await readJson(req))});return true;}
+    if(u.pathname==="/api/ac/sair"){await readJson(req);json(res,200,{ok:true,...hidra.stop(device)});return true;}
+    if(u.pathname==="/api/ac/print"){
+      if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("image/jpeg"))throw new hidra.HidraError(415,"invalid_image","Envie image/jpeg.");
+      const buffer=await readRaw(req,hidra.PRINT_MAX_BYTES);
+      json(res,200,{ok:true,...hidra.savePrint(device,buffer,{reason:String(req.headers["x-ac-reason"]||"periodico")})});return true;
+    }
+  }catch(error){
+    // Corpo grande: fecha a conexão depois de responder (não lê o resto).
+    if(error instanceof hidra.HidraError&&error.status===413)res.setHeader("Connection","close");
+    fail(res,error);return true;
+  }
+  return true;
+}
+
+// ---- página do jogador --------------------------------------------------------------------------
+/** /hidra e ações do jogador. O portão do site já exigiu sessão. */
+async function handleMember(req,res,u,session){
+  const p=u.pathname;
+  if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/baixar")return false;
+  if(!session){redirect(res,"/entrar?next=%2Fhidra");return true;}
+  const view=require("../../web/components/hidra");
+  if(req.method==="GET"&&p==="/hidra"){send(res,200,view.memberPage(session,{}));return true;}
+  if(req.method==="GET"&&p==="/hidra/baixar"){
+    const file=installerPath();
+    if(!file){send(res,200,view.memberPage(session,{error:"O instalador ainda não foi publicado. Avise a organização."}));return true;}
+    res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',
+      "Content-Length":String(fs.statSync(file).size)}));
+    fs.createReadStream(file).pipe(res);return true;
+  }
+  if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
+  const form=new URLSearchParams(await readBody(req,4000));
+  if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}
+  if(p==="/hidra/codigo"){
+    try{
+      const {code,expiresAt}=hidra.createPairCode(session.userId);
+      // O código aparece só nesta resposta (não vai para a URL nem fica salvo em claro).
+      send(res,200,view.memberPage(session,{code,expiresAt}));
+    }catch(error){send(res,error.status===403?403:200,view.memberPage(session,{error:String(error.message||"Não foi possível gerar o código.")}));}
+    return true;
+  }
+  if(p==="/hidra/desconectar"){
+    hidra.revokeDevice(session.userId,Number(form.get("device_id")));
+    redirect(res,"/hidra");return true;
+  }
+  return false;
+}
+/** Instalador publicado pela organização em data/hidra/HidraAC.exe (fora do repositório). */
+function installerPath(){
+  const file=path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra","HidraAC.exe");
+  return fs.existsSync(file)?file:"";
+}
+
+// ---- painel da staff ----------------------------------------------------------------------------
+async function handleAdmin(req,res,u,session){
+  const p=u.pathname;
+  if(p!=="/admin/hidra"&&!p.startsWith("/admin/hidra/"))return false;
+  const view=require("../../web/components/hidra");
+  if(req.method==="GET"){
+    if(p==="/admin/hidra"){
+      const tid=Number(u.searchParams.get("torneio"))||null;
+      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid}));return true;
+    }
+    const player=/^\/admin\/hidra\/jogador\/(\d{16,22})$/.exec(p);
+    if(player){send(res,200,view.adminPlayer(session,player[1]));return true;}
+    const shot=/^\/admin\/hidra\/print\/(\d{1,12})$/.exec(p);
+    if(shot){
+      const file=hidra.printFile(Number(shot[1]));
+      if(!file){errorPage(res,404,"Print não encontrado (prints saem após 7 dias).");return true;}
+      res.writeHead(200,headers({"Content-Type":"image/jpeg","Cache-Control":"private, no-store","Content-Length":String(fs.statSync(file.full).size)}));
+      fs.createReadStream(file.full).pipe(res);return true;
+    }
+    return false;
+  }
+  if(req.method!=="POST")return false;
+  if(!ADMIN_ACTIONS.has(p)){errorPage(res,404,"Ação não encontrada.");return true;}
+  const form=new URLSearchParams(await readBody(req,8000));
+  if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}
+  const back=String(form.get("voltar")||"");
+  const safeBack=/^\/admin\/hidra(?:\/jogador\/\d{16,22})?(?:\?[\w=&%-]{0,120})?$/.test(back)?back:"/admin/hidra";
+  try{
+    if(p==="/admin/hidra/achado")hidra.decideFinding(session.userId,Number(form.get("id")),String(form.get("acao")||""),{note:form.get("nota")||""});
+    else if(p==="/admin/hidra/comando")hidra.requestCommand(session.userId,Number(form.get("device_id")),String(form.get("comando")||""));
+    else if(p==="/admin/hidra/banir")hidra.ban(session.userId,String(form.get("discord_id")||""),String(form.get("motivo")||""));
+    else if(p==="/admin/hidra/desbanir")hidra.liftBan(session.userId,String(form.get("discord_id")||""));
+    else if(p==="/admin/hidra/revogar"){
+      const target=String(form.get("discord_id")||"");
+      if(!ID.test(target))throw new hidra.HidraError(400,"invalid_account","Conta inválida.");
+      hidra.revokeDevice(target,Number(form.get("device_id")),{by:session.userId});
+    }
+  }catch(error){
+    if(error instanceof hidra.HidraError){errorPage(res,error.status,error.message);return true;}
+    throw error;
+  }
+  redirect(res,safeBack);return true;
+}
+
+module.exports={handleDevice,handleMember,handleAdmin,installerPath};

@@ -1,0 +1,126 @@
+"use strict";
+// Hidra AC pelo servidor HTTP de verdade: app (/api/ac/*), página do jogador e painel (2026-12-01).
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto");
+const {once}=require("node:events");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bhc-hidra-")),"h.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";
+process.env.DISCORD_CLIENT_ID="1111111111111111111";
+process.env.DISCORD_CLIENT_SECRET="discord-fake-secret-for-testing";
+process.env.DISCORD_GUILD_ID="3333333333333333333";
+process.env.BIND_HOST="127.0.0.1";
+process.env.PORT="0";
+process.env.PUBLIC_BASE_URL="https://blackholecup-bot.squareweb.app";
+
+const community=require("../src/community");
+const {createHttp}=require("../src/http");
+
+const ana="2222222222222222201",org="5555555555555555501";
+let server,base,sAna,sOrg;
+const get=(url,who)=>fetch(base+url,{redirect:"manual",headers:who?{Cookie:who.cookie}:{}});
+function signIn(id,name,admin){community.syncDiscordProfile({id,username:name,global_name:name,avatar:null});const s=community.newSession(id,admin);return {cookie:"winnerscup_session="+s.token,csrf:s.csrf};}
+const form=(url,who,fields)=>fetch(base+url,{method:"POST",redirect:"manual",headers:{Cookie:who.cookie,"Content-Type":"application/x-www-form-urlencoded"},
+  body:new URLSearchParams({...fields,csrf:who.csrf})});
+const api=(url,body,token)=>fetch(base+url,{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body)});
+const hex=s=>crypto.createHash("sha256").update("hidra:"+s).digest("hex");
+
+test.before(async()=>{
+  server=createHttp();
+  if(!server.listening)await once(server,"listening");
+  base="http://127.0.0.1:"+server.address().port;
+  sAna=signIn(ana,"Ana",false);sOrg=signIn(org,"Org",true);
+});
+test.after(()=>server.close());
+
+test("fluxo completo: código no site → app pareia, manda sinal, achado e print → staff vê e banir derruba o app",async()=>{
+  // Sem login, /hidra leva ao Discord.
+  const anon=await get("/hidra");
+  assert.equal(anon.status,302);
+  assert.match(anon.headers.get("location"),/^\/entrar/);
+  const page=await get("/hidra",sAna);
+  assert.equal(page.status,200);
+  const html=await page.text();
+  assert.match(html,/Hidra AC/);
+  assert.match(html,/Prints da tela/,"o jogador é avisado dos prints");
+  // CSRF errado não gera código.
+  const bad=await fetch(base+"/hidra/codigo",{method:"POST",redirect:"manual",headers:{Cookie:sAna.cookie,"Content-Type":"application/x-www-form-urlencoded"},body:"csrf="+"0".repeat(64)});
+  assert.equal(bad.status,403);
+  const gen=await form("/hidra/codigo",sAna,{});
+  const code=/data-hidra-code>([A-Z2-9]{4}-[A-Z2-9]{4})</.exec(await gen.text())?.[1];
+  assert.ok(code,"código aparece na página");
+
+  const paired=await api("/api/ac/parear",{code,hwid:{machine:hex("m1"),board:hex("b1"),disk:hex("d1")},device_name:"PC-ANA",app_version:"1.0.0",build_hash:hex("exe")});
+  assert.equal(paired.status,200);
+  const {token,player,policy}=await paired.json();
+  assert.equal(player.discord_id,ana);
+  assert.equal(policy.required_services.length,8);
+  assert.ok(policy.signatures.devices.length>0,"política traz assinaturas de aparelhos");
+
+  const pol=await fetch(base+"/api/ac/politica",{headers:{Authorization:"Bearer "+token}});
+  assert.equal(pol.status,200);
+  assert.equal((await fetch(base+"/api/ac/politica")).status,401);
+
+  const beat=await api("/api/ac/sinal",{seq:1,boot_id:"boot-http-0001",state:"protegido",app_version:"1.0.0",game:{id:"superhero",running:true},
+    services:[{name:"DiagTrack",running:false,start:"disabled"}],admin:true},token);
+  assert.equal(beat.status,200);
+  assert.equal((await beat.json()).command,null);
+  assert.equal((await api("/api/ac/sinal",{seq:1,boot_id:"boot-http-0001"},token)).status,409);
+
+  const found=await api("/api/ac/achados",{boot_id:"boot-http-0001",findings:[{code:"DRIVER_MATCH",severity:"high",label:"Driver do Cheat Engine",detail:"dbk64.sys"}]},token);
+  assert.deepEqual(await found.json(),{ok:true,accepted:1});
+
+  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(400,9)]);
+  const shot=await fetch(base+"/api/ac/print",{method:"POST",headers:{"Content-Type":"image/jpeg",Authorization:"Bearer "+token,"X-AC-Reason":"achado"},body:jpeg});
+  assert.equal(shot.status,200);
+  const {id:printId}=await shot.json();
+  const notJpeg=await fetch(base+"/api/ac/print",{method:"POST",headers:{"Content-Type":"text/plain",Authorization:"Bearer "+token},body:"oi"});
+  assert.equal(notJpeg.status,415);
+
+  // Jogador comum não abre o painel nem o print.
+  assert.notEqual((await get("/admin/hidra",sAna)).status,200);
+  assert.notEqual((await get("/admin/hidra/print/"+printId,sAna)).status,200);
+  // Staff vê ao vivo, alerta e print.
+  const live=await (await get("/admin/hidra",sOrg)).text();
+  assert.match(live,/Ana/);
+  assert.match(live,/Alerta/);
+  assert.match(live,/DiagTrack/);
+  const alerts=await (await get("/admin/hidra?aba=alertas",sOrg)).text();
+  assert.match(alerts,/Driver suspeito carregado/);
+  const img=await get("/admin/hidra/print/"+printId,sOrg);
+  assert.equal(img.status,200);
+  assert.equal(img.headers.get("content-type"),"image/jpeg");
+  assert.ok(Buffer.from(await img.arrayBuffer()).equals(jpeg));
+
+  // Staff pede print: o próximo sinal leva o comando.
+  const deviceId=/name="device_id" value="(\d+)"/.exec(live)[1];
+  assert.equal((await form("/admin/hidra/comando",sOrg,{device_id:deviceId,comando:"print"})).status,302);
+  assert.equal((await (await api("/api/ac/sinal",{seq:2,boot_id:"boot-http-0001"},token)).json()).command,"print");
+
+  // Banir pela página do jogador derruba o app; tirar o banimento devolve.
+  const detail=await (await get("/admin/hidra/jogador/"+ana,sOrg)).text();
+  assert.match(detail,/Banir conta e PCs/);
+  assert.equal((await form("/admin/hidra/banir",sOrg,{discord_id:ana,motivo:"Cheat Engine na final",voltar:"/admin/hidra/jogador/"+ana})).status,302);
+  const banned=await api("/api/ac/sinal",{seq:3,boot_id:"boot-http-0001"},token);
+  assert.equal(banned.status,403);
+  assert.equal((await banned.json()).error,"banned");
+  assert.match(await (await get("/hidra",sAna)).text(),/banida do Hidra AC/);
+  await form("/admin/hidra/desbanir",sOrg,{discord_id:ana});
+  assert.equal((await api("/api/ac/sinal",{seq:4,boot_id:"boot-http-0001"},token)).status,200);
+
+  // O jogador desconecta o PC pelo site: o app recebe 401 revoked.
+  await form("/hidra/desconectar",sAna,{device_id:deviceId});
+  const gone=await api("/api/ac/sinal",{seq:5,boot_id:"boot-http-0001"},token);
+  assert.equal(gone.status,401);
+  assert.equal((await gone.json()).error,"revoked");
+});
+
+test("API do app: código errado, JSON inválido, rota desconhecida e limite por IP",async()=>{
+  assert.equal((await api("/api/ac/parear",{code:"AAAA-AAAA",hwid:{machine:hex("x")},app_version:"1.0.0"})).status,400);
+  const raw=await fetch(base+"/api/ac/parear",{method:"POST",headers:{"Content-Type":"application/json"},body:"{nao é json"});
+  assert.equal(raw.status,400);
+  assert.equal((await fetch(base+"/api/ac/qualquer",{method:"POST"})).status,404);
+  let last=0;
+  for(let i=0;i<12;i++)last=(await api("/api/ac/parear",{code:"BBBB-BBBB",hwid:{machine:hex("y")},app_version:"1.0.0"})).status;
+  assert.equal(last,429);
+});

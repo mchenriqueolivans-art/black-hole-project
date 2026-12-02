@@ -45,6 +45,8 @@ const PUBLIC_FILES=Object.freeze({
   // Sala do time, popup de convite, bolha do chat e chave (2026-12-01).
   "sala.css":CSS,
   "social.css":CSS,
+  // Hidra AC (anti-cheat dos campeonatos, 2026-12-01): página do jogador e painel.
+  "hidra.css":CSS,
   "motion/core.js":JS,
   "motion/blackhole.js":JS,
   "motion/void-hole.js":JS,
@@ -58,6 +60,8 @@ const PUBLIC_FILES=Object.freeze({
   "ui/identity.js":JS,
   "ui/config.js":JS,
   "ui/registration.js":JS,
+  "ui/hidra-painel.js":JS,
+  "ui/hidra-codigo.js":JS,
   "ui/player.js":JS,
   "ui/career.js":JS,
   "ui/guildas.js":JS,

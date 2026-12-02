@@ -1,0 +1,72 @@
+/* Hidra AC — anti-cheat dos campeonatos (2026-12-01). Página do jogador (/hidra) e partes do painel. */
+
+/* ---- página do jogador ---- */
+.bh-hd{position:relative;padding:clamp(5.5rem,4rem + 6vw,8rem) 0 4rem;min-height:100vh}
+.bh-hd::before{content:"";position:absolute;inset:0 0 auto;height:420px;pointer-events:none;
+  background:radial-gradient(60% 70% at 50% 0,rgba(124,58,237,.28),transparent 70%)}
+.bh-hd .bh-wrap{position:relative;display:grid;gap:1.25rem}
+.bh-hd-head{display:grid;gap:.5rem;max-width:44rem}
+.bh-hd-eyebrow{font-size:var(--bh-text-xs);letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:var(--bh-violet-bright,#a78bfa)}
+.bh-hd-head h1{font-size:clamp(2.2rem,1.6rem + 3vw,3.6rem);font-weight:800;font-stretch:120%;line-height:1;margin:0}
+.bh-hd-head p{color:rgba(237,233,254,.78);margin:0}
+.bh-hd-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1.25rem}
+@media (max-width:860px){.bh-hd-grid{grid-template-columns:1fr}}
+.bh-hd-card{display:grid;gap:.9rem;align-content:start;padding:1.35rem 1.4rem;border-radius:18px;
+  border:1px solid rgba(196,166,255,.18);background:linear-gradient(160deg,rgba(124,58,237,.14),rgba(14,9,26,.74) 36%,rgba(6,4,12,.9))}
+.bh-hd-card h2{font-size:var(--bh-text-lg);margin:0}
+.bh-hd-steps{display:grid;gap:1.1rem;margin:0;padding-left:1.3rem}
+.bh-hd-steps li{display:grid;gap:.6rem;justify-items:start;color:rgba(237,233,254,.86)}
+.bh-hd-cta{display:inline-flex;align-items:center;gap:.4rem;padding:.7rem 1.2rem;border-radius:999px;border:0;cursor:pointer;
+  font:inherit;font-weight:700;color:#fff;text-decoration:none;background:linear-gradient(135deg,#7c3aed,#a855f7);
+  box-shadow:0 10px 30px -12px rgba(168,85,247,.8);transition:transform .15s ease,filter .15s ease}
+.bh-hd-cta:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.bh-hd-cta:focus-visible,.bh-hd-ghost:focus-visible,.bh-hd-code b:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px}
+.bh-hd-ghost{padding:.45rem .9rem;border-radius:999px;border:1px solid rgba(196,166,255,.3);background:transparent;color:#ede9fe;font:inherit;font-size:var(--bh-text-sm);cursor:pointer}
+.bh-hd-ghost:hover{border-color:rgba(196,166,255,.6)}
+.bh-hd-code{display:grid;gap:.3rem;padding:1rem 1.2rem;border-radius:14px;border:1px solid rgba(168,85,247,.55);background:rgba(76,29,149,.25)}
+.bh-hd-code span,.bh-hd-code small{font-size:var(--bh-text-xs);color:rgba(237,233,254,.7)}
+.bh-hd-code b{font-size:clamp(1.8rem,1.4rem + 1.6vw,2.4rem);letter-spacing:.18em;font-variant-numeric:tabular-nums;cursor:copy}
+.bh-hd-code b[data-copied]::after{content:" copiado";font-size:var(--bh-text-xs);letter-spacing:0;color:#86efac}
+.bh-hd-devs{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}
+.bh-hd-dev{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.75rem;align-items:center;padding:.7rem .8rem;border-radius:12px;border:1px solid rgba(196,166,255,.14);background:rgba(255,255,255,.02)}
+.bh-hd-dev-name{display:grid;gap:.1rem;min-width:0}
+.bh-hd-dev-name small{color:rgba(237,233,254,.6);font-size:var(--bh-text-xs)}
+.bh-hd-dot{width:.7rem;height:.7rem;border-radius:50%;background:#52525b}
+.bh-hd-dot[data-on="1"]{background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.18)}
+.bh-hd-empty,.bh-hd-small{margin:0;color:rgba(237,233,254,.6);font-size:var(--bh-text-sm)}
+.bh-hd-transp ul{margin:0;padding-left:1.2rem;display:grid;gap:.45rem;color:rgba(237,233,254,.82)}
+.bh-hd-flash{margin:0;padding:.8rem 1rem;border-radius:12px;border:1px solid rgba(34,197,94,.4);background:rgba(34,197,94,.1)}
+.bh-hd-flash.is-error{border-color:rgba(244,63,94,.5);background:rgba(244,63,94,.12)}
+
+/* ---- painel da staff ---- */
+.bh-hd-filter{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-bottom:1rem}
+.bh-hd-filter label{font-size:var(--bh-text-sm);color:var(--adm-mute,#a79fc4)}
+.bh-hd-filter select{min-width:16rem}
+.bh-hd-pill{display:inline-block;padding:.2rem .6rem;border-radius:999px;font-size:var(--bh-text-xs);font-weight:700;white-space:nowrap;
+  background:rgba(34,197,94,.16);color:#86efac;border:1px solid rgba(34,197,94,.4)}
+.bh-hd-pill[data-st="alerta"]{background:rgba(244,63,94,.16);color:#fda4af;border-color:rgba(244,63,94,.5)}
+.bh-hd-pill[data-st="servicos"]{background:rgba(251,146,60,.16);color:#fdba74;border-color:rgba(251,146,60,.5)}
+.bh-hd-pill[data-st="sem-sinal"],.bh-hd-pill[data-st="fechou"]{background:rgba(113,113,122,.2);color:#d4d4d8;border-color:rgba(161,161,170,.4)}
+.bh-hd-sev{display:inline-block;padding:.12rem .5rem;border-radius:6px;font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:rgba(113,113,122,.25);color:#e4e4e7}
+.bh-hd-sev[data-sev="high"]{background:rgba(244,63,94,.22);color:#fda4af}
+.bh-hd-sev[data-sev="medium"]{background:rgba(251,146,60,.2);color:#fdba74}
+.bh-hd-sev[data-sev="low"]{background:rgba(250,204,21,.16);color:#fde68a}
+.bh-hd-warn{color:#fdba74}
+.bh-hd-sub{display:block;font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4);margin:0}
+.bh-hd-actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.bh-hd-inline{display:inline}
+.bh-hd-finds{display:grid;gap:.75rem;margin:0;padding:0;list-style:none}
+.bh-hd-find{display:grid;gap:.45rem;padding:.9rem 1rem;border-radius:14px;border:1px solid var(--adm-edge,rgba(196,166,255,.18));border-left-width:4px}
+.bh-hd-find[data-sev="high"]{border-left-color:#f43f5e}
+.bh-hd-find[data-sev="medium"]{border-left-color:#fb923c}
+.bh-hd-find[data-sev="low"]{border-left-color:#facc15}
+.bh-hd-find-head{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+.bh-hd-detail{display:block;padding:.45rem .6rem;border-radius:8px;background:rgba(0,0,0,.35);font-size:var(--bh-text-xs);overflow-wrap:anywhere}
+.bh-hd-missing{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin:0;padding:0;list-style:none}
+.bh-hd-ban{display:grid;gap:.5rem;max-width:34rem}
+.bh-hd-prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.9rem;margin:0;padding:0;list-style:none}
+.bh-hd-prints li{display:grid;gap:.35rem}
+.bh-hd-prints img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid var(--adm-edge,rgba(196,166,255,.18))}
+.bh-hd-prints small{font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}
+tr[data-st="alerta"] td:first-child{box-shadow:inset 3px 0 0 #f43f5e}
+tr[data-st="servicos"] td:first-child{box-shadow:inset 3px 0 0 #fb923c}
