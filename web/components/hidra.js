@@ -128,10 +128,11 @@ function liveTab(session,tournamentId,back){
     </tr>`).join("");
   const missing=board.missing.length?panel("Inscritos sem o Hidra AC",`<ul class="bh-hd-missing">${board.missing.map(m=>`<li><a href="/admin/hidra/jogador/${h(m.discord_id)}">${h(m.name)}</a></li>`).join("")}</ul>`,
     {hint:"Jogadores deste campeonato que nunca conectaram o app. Cobre antes de começar a partida."}):"";
-  return `${picker}<div class="bh-adm-stats">${stat(board.devices.filter(d=>d.online).length,"conectados agora")}${stat(count("alerta"),"com alerta",count("alerta")?"warn":"")}
+  const connect=`<p class="bh-hd-connect">Para conectar um PC: o jogador abre o Hidra AC e digita o código gerado na página <a href="/hidra">/hidra</a> (cada um gera o seu, logado com a própria conta). ${c.button({label:"Gerar código para o meu PC",href:"/hidra",variant:"ghost",size:"sm"})}</p>`;
+  return `${picker}${connect}<div class="bh-adm-stats">${stat(board.devices.filter(d=>d.online).length,"conectados agora")}${stat(count("alerta"),"com alerta",count("alerta")?"warn":"")}
       ${stat(count("servicos"),"com serviço desligado",count("servicos")?"warn":"")}${stat(count("sem-sinal")+count("fechou"),"sem sinal ou fecharam o app",(count("sem-sinal")+count("fechou"))?"warn":"")}</div>
     ${panel("Ao vivo",table("PCs com o Hidra AC",'<th>Jogador</th><th>Situação</th><th>Jogo aberto</th><th>Serviços</th><th>Alertas</th><th>Último sinal</th><th>Ações</th>',rows,
-      tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado ainda.",7),
+      tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado ainda. Para conectar: abra o Hidra AC no PC e digite o código gerado em blackholecup.com.br/hidra (menu Conectar PC).",7),
       {hint:"Tudo automático: o app confere o PC sozinho a cada 1 min (30 s com o jogo aberto, e na hora em que o jogo abre) e esta tela se atualiza a cada 10 s. Sem sinal = o app parou de responder há mais de 45 s (PC desligado, internet caiu ou fecharam à força).",flush:true})}
     ${missing}`;
 }
