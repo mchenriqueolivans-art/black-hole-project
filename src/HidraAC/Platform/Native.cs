@@ -117,6 +117,93 @@ internal static class Native
     [DllImport("setupapi.dll", SetLastError = true)]
     internal static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);
 
+    // ---------- advapi32 (PID do servico) ----------
+    internal const uint SC_MANAGER_CONNECT = 0x0001;
+    internal const uint SERVICE_QUERY_STATUS = 0x0004;
+    internal const int SC_STATUS_PROCESS_INFO = 0;
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern IntPtr OpenSCManagerW(string? machineName, string? databaseName, uint desiredAccess);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern IntPtr OpenServiceW(IntPtr scManager, string serviceName, uint desiredAccess);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    internal static extern bool QueryServiceStatusEx(IntPtr service, int infoLevel, byte[] buffer, int bufSize, out int bytesNeeded);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    internal static extern bool CloseServiceHandle(IntPtr handle);
+
+    // ---------- volumes (USN) ----------
+    internal const uint GENERIC_READ = 0x80000000;
+    internal const uint FILE_SHARE_READ = 0x1;
+    internal const uint FILE_SHARE_WRITE = 0x2;
+    internal const uint OPEN_EXISTING = 3;
+    internal const uint FSCTL_QUERY_USN_JOURNAL = 0x000900F4;
+    internal const int ERROR_JOURNAL_NOT_ACTIVE = 1179;
+    internal const int ERROR_JOURNAL_DELETE_IN_PROGRESS = 1178;
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string fileName, uint desiredAccess, uint shareMode,
+        IntPtr securityAttributes, uint creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle device, uint ioControlCode, IntPtr inBuffer,
+        int inBufferSize, byte[] outBuffer, int outBufferSize, out int bytesReturned, IntPtr overlapped);
+
+    // ---------- hooks de entrada (no proprio Hidra) ----------
+    internal const int WH_KEYBOARD_LL = 13;
+    internal const int WH_MOUSE_LL = 14;
+    internal const uint WM_QUIT = 0x0012;
+    internal const uint LLMHF_INJECTED = 0x01;
+    internal const uint LLMHF_LOWER_IL_INJECTED = 0x02;
+    internal const uint LLKHF_LOWER_IL_INJECTED = 0x02;
+    internal const uint LLKHF_INJECTED = 0x10;
+
+    internal delegate IntPtr LowLevelProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MSG
+    {
+        public IntPtr hwnd;
+        public uint message;
+        public IntPtr wParam;
+        public IntPtr lParam;
+        public uint time;
+        public int ptX;
+        public int ptY;
+        public uint lPrivate;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern IntPtr SetWindowsHookExW(int idHook, LowLevelProc fn, IntPtr hMod, uint threadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern bool UnhookWindowsHookEx(IntPtr hook);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr CallNextHookEx(IntPtr hook, int nCode, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    internal static extern int GetMessageW(out MSG msg, IntPtr hWnd, uint min, uint max);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern bool PostThreadMessageW(uint threadId, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetForegroundWindow();
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    internal static extern IntPtr GetModuleHandleW(string? moduleName);
+
+    [DllImport("kernel32.dll")]
+    internal static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    internal static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+
+    internal static readonly IntPtr DpiPerMonitorV2 = new(-4);
+
     internal static Win32Exception LastError(string what)
         => new(Marshal.GetLastWin32Error(), what);
 }

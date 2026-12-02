@@ -39,7 +39,10 @@ public sealed class SelfCheck : ICheck
     }
 }
 
-/// <summary>Servicos obrigatorios: parado (medium), desativado ou inexistente (high).</summary>
+/// <summary>
+/// Servicos obrigatorios e vigiados (v1.1): desativado/inexistente = severity da politica (padrao high);
+/// parado = um nivel abaixo (padrao medium).
+/// </summary>
 public sealed class ServicesCheck : ICheck
 {
     public string Name => "services";
@@ -47,16 +50,29 @@ public sealed class ServicesCheck : ICheck
     public IEnumerable<Finding> Run(ScanContext ctx)
     {
         var list = new List<Finding>();
-        var states = ServiceInspector.Inspect(ctx.Policy.RequiredServices);
-        ctx.Stats["services"] = states;
+        var all = ctx.Policy.RequiredServices.Concat(ctx.Policy.WatchServices).ToList();
+        var states = ServiceInspector.Inspect(all);
+        ctx.ServiceStates = states;
+        ctx.Stats["services"] = states.Take(ctx.Policy.RequiredServices.Count).ToList();
+        ctx.Stats["watch_services"] = states.Skip(ctx.Policy.RequiredServices.Count)
+            .Select(s => $"{s.ActualName}:{(s.Exists ? (s.Running ? "rodando" : "parado") : "inexistente")}/{s.Start}").ToList();
+        list.AddRange(Evaluate(states, ctx.NowUtc));
+        return list;
+    }
+
+    /// <summary>Logica pura sobre os estados lidos.</summary>
+    public static List<Finding> Evaluate(IEnumerable<ServiceState> states, DateTime nowUtc)
+    {
+        var list = new List<Finding>();
         foreach (var s in states)
         {
+            var name = string.IsNullOrEmpty(s.ActualName) ? s.Name : s.ActualName;
             if (!s.Exists)
-                list.Add(Finding.Create(FindingCodes.ServiceDisabled, Severity.High, s.Label, $"{s.Name}: não existe", ctx.NowUtc));
+                list.Add(Finding.Create(FindingCodes.ServiceDisabled, ServiceRules.ForDisabled(s.Policy), s.Label, $"{name}: não existe", nowUtc));
             else if (s.Start == "disabled")
-                list.Add(Finding.Create(FindingCodes.ServiceDisabled, Severity.High, s.Label, $"{s.Name}: desativado", ctx.NowUtc));
+                list.Add(Finding.Create(FindingCodes.ServiceDisabled, ServiceRules.ForDisabled(s.Policy), s.Label, $"{name}: desativado", nowUtc));
             else if (!s.Running)
-                list.Add(Finding.Create(FindingCodes.ServiceStopped, Severity.Medium, s.Label, $"{s.Name}: parado (início {s.Start})", ctx.NowUtc));
+                list.Add(Finding.Create(FindingCodes.ServiceStopped, ServiceRules.ForStopped(s.Policy), s.Label, $"{name}: parado (início {s.Start})", nowUtc));
         }
         return list;
     }

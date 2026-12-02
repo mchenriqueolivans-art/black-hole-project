@@ -30,9 +30,53 @@ public static class DeviceClasses
         return m.Success ? m.Value.ToUpperInvariant() : (instanceId ?? "").ToUpperInvariant();
     }
 
-    /// <summary>Quantos mouses fisicos distintos estao presentes.</summary>
-    public static int CountMice(IEnumerable<PnpDevice> devices)
-        => devices.Where(d => d.ClassGuid == Mouse).Select(d => PhysicalKey(d.InstanceId)).Distinct().Count();
+    private static readonly System.Text.RegularExpressions.Regex InterfaceKeyRx = new(
+        @"VID_[0-9A-F]{4}&PID_[0-9A-F]{4}(&MI_[0-9A-F]{2})?",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static readonly string[] TouchpadWords = { "touchpad", "touch pad", "precision", "i2c hid", "trackpad" };
+    private static readonly string[] BluetoothHid =
+    {
+        "{00001124-0000-1000-8000-00805F9B34FB}", // HID classico
+        "{00001812-0000-1000-8000-00805F9B34FB}", // HID sobre Bluetooth LE (HOGP)
+    };
+
+    /// <summary>Interface USB (VID+PID+MI). Usada para saber se a colecao de mouse e de um teclado.</summary>
+    public static string InterfaceKey(string instanceId)
+    {
+        var m = InterfaceKeyRx.Match(instanceId ?? "");
+        return m.Success ? m.Value.ToUpperInvariant() : (instanceId ?? "").ToUpperInvariant();
+    }
+
+    /// <summary>Mouse externo: USB (VID_) ou Bluetooth; nunca touchpad (nome ou barramento I2C/ACPI com VEN_).</summary>
+    public static bool IsExternalMouseCandidate(PnpDevice d)
+    {
+        if (d.ClassGuid != Mouse) return false;
+        if (TouchpadWords.Any(w => (d.Name ?? "").Contains(w, StringComparison.OrdinalIgnoreCase))) return false;
+        var id = d.InstanceId ?? "";
+        if (id.StartsWith("ACPI\\", StringComparison.OrdinalIgnoreCase)) return false;
+        if (id.Contains("VID_", StringComparison.OrdinalIgnoreCase)) return true;
+        return id.StartsWith("BTH", StringComparison.OrdinalIgnoreCase)
+               || BluetoothHid.Any(g => id.Contains(g, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Mouses fisicos externos: so USB/Bluetooth, sem touchpad, e sem a colecao de mouse de um teclado
+    /// (mesma interface VID+PID+MI que tem uma colecao de teclado). Colecoes do mesmo aparelho contam 1.
+    /// </summary>
+    public static int CountMice(IEnumerable<PnpDevice> devices) => ExternalMice(devices).Count;
+
+    public static List<string> ExternalMice(IEnumerable<PnpDevice> devices)
+    {
+        var list = devices.ToList();
+        var keyboardInterfaces = list.Where(d => d.ClassGuid == Keyboard)
+            .Select(d => InterfaceKey(d.InstanceId)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return list.Where(IsExternalMouseCandidate)
+            .Where(d => !keyboardInterfaces.Contains(InterfaceKey(d.InstanceId)))
+            .Select(d => PhysicalKey(d.InstanceId))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
     public static string Describe(PnpDevice d)
         => string.IsNullOrWhiteSpace(d.Name) ? d.InstanceId : $"{d.Name} ({d.InstanceId})";

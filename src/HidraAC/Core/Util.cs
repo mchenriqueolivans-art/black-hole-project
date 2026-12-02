@@ -138,7 +138,7 @@ public static class ServiceDefaults
     public static string NormalStartFor(string name)
         => string.Equals(name, "SSDPSRV", StringComparison.OrdinalIgnoreCase) ? "demand" : "auto";
 
-    private static readonly Regex SafeName = new("^[A-Za-z0-9_.\\-]{1,80}$", RegexOptions.CultureInvariant);
+    private static readonly Regex SafeName = new("^[A-Za-z0-9_.\\-]{1,80}\\*?$", RegexOptions.CultureInvariant);
 
     /// <summary>Nome vindo da politica so e usado em registro/sc.exe se for seguro.</summary>
     public static bool IsSafeName(string? name) => name is not null && SafeName.IsMatch(name);

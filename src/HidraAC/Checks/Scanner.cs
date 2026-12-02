@@ -25,6 +25,9 @@ public sealed class ScanContext : IDisposable
     private Process[]? _processes;
     public Process[] Processes => _processes ??= SafeProcesses();
 
+    /// <summary>Estados dos servicos lidos pelo ServicesCheck (reusados pelo ServiceThreadsCheck).</summary>
+    public List<ServiceState>? ServiceStates { get; set; }
+
     /// <summary>Numeros extras para o --selftest (ex.: pnp_devices).</summary>
     public Dictionary<string, object> Stats { get; } = new();
 
@@ -57,16 +60,17 @@ public sealed class Scanner
 {
     private readonly ICheck[] _checks;
 
-    public Scanner(IEnumerable<ICheck>? checks = null)
+    public Scanner(IEnumerable<ICheck>? checks = null, InputMonitor? input = null)
     {
-        _checks = (checks ?? DefaultChecks()).ToArray();
+        _checks = (checks ?? DefaultChecks(input)).ToArray();
     }
 
-    public static IEnumerable<ICheck> DefaultChecks() => new ICheck[]
+    public static IEnumerable<ICheck> DefaultChecks(InputMonitor? input = null) => new ICheck[]
     {
         new AdminCheck(),
         new SelfCheck(),
         new ServicesCheck(),
+        new ServiceThreadsCheck(),
         new ProcessCheck(),
         new DriverCheck(),
         new GameCheck(),
@@ -74,6 +78,10 @@ public sealed class Scanner
         new BamCheck(),
         new EventLogCheck(),
         new DeviceCheck(),
+        new UsnCheck(),
+        new EventIntegrityCheck(),
+        new PostureCheck(),
+        new InputCheck(input),
     };
 
     public ScanResult Run(ScanContext ctx)
@@ -130,15 +138,18 @@ public static class GameDetector
     }
 
     /// <summary>Estado do jogo para o batimento (le os processos na hora).</summary>
-    public static GameState Current(Policy policy)
+    public static GameState Current(Policy policy) => CurrentWithPid(policy).State;
+
+    /// <summary>Estado do jogo + PID do processo (0 se fechado).</summary>
+    public static (GameState State, int Pid) CurrentWithPid(Policy policy)
     {
         Process[] all;
         try { all = Process.GetProcesses(); }
-        catch { return new GameState(); }
+        catch { return (new GameState(), 0); }
         try
         {
             var hit = Find(policy, all);
-            return hit is null ? new GameState() : new GameState { Id = hit.Value.Game.Id, Running = true };
+            return hit is null ? (new GameState(), 0) : (new GameState { Id = hit.Value.Game.Id, Running = true }, hit.Value.Process.Id);
         }
         finally
         {

@@ -46,6 +46,14 @@ public static class FindingCodes
     public const string DeviceConnected = "DEVICE_CONNECTED";
     public const string DeviceRemoved = "DEVICE_REMOVED";
     public const string DeviceMultipleMice = "DEVICE_MULTIPLE_MICE";
+    public const string ServiceThreadsSuspended = "SERVICE_THREADS_SUSPENDED";
+    public const string PrefetchDisabled = "PREFETCH_DISABLED";
+    public const string UsnJournalReset = "USN_JOURNAL_RESET";
+    public const string EventLogServiceRestart = "EVENTLOG_SERVICE_RESTART";
+    public const string TimeChanged = "TIME_CHANGED";
+    public const string DriverServiceInstalled = "DRIVER_SERVICE_INSTALLED";
+    public const string SecurityPosture = "SECURITY_POSTURE";
+    public const string InputInjected = "INPUT_INJECTED";
 }
 
 public sealed class Finding

@@ -23,6 +23,8 @@ public sealed class RequiredService
 {
     public string Name { get; set; } = "";
     public string Label { get; set; } = "";
+    /// <summary>v1.1: gravidade quando DESATIVADO (parado = um nivel abaixo). null = regra da v1.</summary>
+    public string? Severity { get; set; }
 }
 
 public sealed class GameDef
@@ -40,7 +42,17 @@ public sealed class Policy
     public int ScanSeconds { get; set; } = 60;
     public int PrintMinutes { get; set; } = 3;
     public int PrefetchMinFiles { get; set; } = 10;
+    /// <summary>Prints periodicos so com jogo da politica aberto. Ausente = false (compatibilidade).</summary>
+    public bool PrintOnlyInGame { get; set; }
+    /// <summary>Intervalo dos prints com jogo aberto (minutos). Ausente = usa print_minutes.</summary>
+    public double? PrintMinutesInGame { get; set; }
+    /// <summary>Intervalo da varredura completa com jogo aberto (segundos). Ausente = usa scan_seconds.</summary>
+    public int? ScanSecondsInGame { get; set; }
     public List<RequiredService> RequiredServices { get; set; } = new();
+    /// <summary>v1.1: servicos do sistema vigiados alem dos obrigatorios (fora da tela e do botao Ativar).</summary>
+    public List<RequiredService> WatchServices { get; set; } = new();
+    /// <summary>v1.1: trechos de nome de DLL que nunca geram MODULE_MATCH/MODULE_SUSPICIOUS_DIR.</summary>
+    public List<string> ModuleAllowlist { get; set; } = new();
     public List<GameDef> Games { get; set; } = new();
     public List<string> SuspiciousDirs { get; set; } = new();
     public Signatures Signatures { get; set; } = new();
@@ -54,12 +66,17 @@ public sealed class Policy
         ScanSeconds = Math.Clamp(ScanSeconds <= 0 ? 60 : ScanSeconds, 10, 3600);
         PrintMinutes = Math.Clamp(PrintMinutes <= 0 ? 3 : PrintMinutes, 1, 240);
         PrefetchMinFiles = Math.Max(0, PrefetchMinFiles);
+        if (PrintMinutesInGame is not null)
+            PrintMinutesInGame = PrintMinutesInGame <= 0 ? null : Math.Clamp(PrintMinutesInGame.Value, 0.25, 240);
+        if (ScanSecondsInGame is not null)
+            ScanSecondsInGame = ScanSecondsInGame <= 0 ? null : Math.Clamp(ScanSecondsInGame.Value, 10, 3600);
 
-        RequiredServices = (RequiredServices ?? new())
-            .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Name))
-            .Select(s => new RequiredService { Name = s.Name.Trim(), Label = string.IsNullOrWhiteSpace(s.Label) ? s.Name.Trim() : s.Label.Trim() })
-            .ToList();
+        RequiredServices = CleanServices(RequiredServices);
         if (RequiredServices.Count == 0) RequiredServices = ServiceDefaults.Required();
+        WatchServices = CleanServices(WatchServices)
+            .Where(w => !RequiredServices.Any(r => string.Equals(r.Name, w.Name, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        ModuleAllowlist = (ModuleAllowlist ?? new()).Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim()).ToList();
 
         Games = (Games ?? new())
             .Where(g => g is not null && !string.IsNullOrWhiteSpace(g.Id))
@@ -80,6 +97,17 @@ public sealed class Policy
         Signatures.Devices = Clean(Signatures.Devices);
         return this;
     }
+
+    private static List<RequiredService> CleanServices(List<RequiredService>? list)
+        => (list ?? new())
+            .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Name))
+            .Select(s => new RequiredService
+            {
+                Name = s.Name.Trim(),
+                Label = string.IsNullOrWhiteSpace(s.Label) ? s.Name.Trim() : s.Label.Trim(),
+                Severity = string.IsNullOrWhiteSpace(s.Severity) ? null : Core.Severity.Normalize(s.Severity),
+            })
+            .ToList();
 
     private static List<Signature> Clean(List<Signature>? list)
         => (list ?? new())
@@ -105,14 +133,20 @@ public sealed class Policy
       "heartbeat_seconds":15, "scan_seconds":60, "print_minutes":3,
       "prefetch_min_files":10,
       "required_services":[
-        {"name":"PcaSvc","label":"PcaSvc"},
-        {"name":"DPS","label":"DPS"},
-        {"name":"DusmSvc","label":"DusmSvc"},
-        {"name":"EventLog","label":"EventLog"},
-        {"name":"SysMain","label":"SysMain"},
-        {"name":"SSDPSRV","label":"SSDPSRV"},
-        {"name":"CDPSvc","label":"CDPSvc"},
-        {"name":"DiagTrack","label":"DiagTrack"}],
+        {"name":"PcaSvc","label":"PcaSvc","severity":"high"},
+        {"name":"DPS","label":"DPS","severity":"high"},
+        {"name":"DusmSvc","label":"DusmSvc","severity":"medium"},
+        {"name":"EventLog","label":"EventLog","severity":"high"},
+        {"name":"SysMain","label":"SysMain","severity":"high"},
+        {"name":"SSDPSRV","label":"SSDPSRV","severity":"low"},
+        {"name":"CDPSvc","label":"CDPSvc","severity":"medium"},
+        {"name":"DiagTrack","label":"DiagTrack","severity":"medium"}],
+      "watch_services":[
+        {"name":"bam","label":"BAM","severity":"high"},
+        {"name":"Schedule","label":"Agendador de Tarefas","severity":"medium"},
+        {"name":"DcomLaunch","label":"DcomLaunch","severity":"high"},
+        {"name":"CDPUserSvc_*","label":"CDPUserSvc","severity":"medium"}],
+      "module_allowlist":["gameoverlayrenderer","discordhook","graphics-hook","rtsshooks","amdihk","nvspcap","nvinject"],
       "games":[{"id":"superhero","name":"Super Hero","exe":["SuperHero.exe"]}],
       "suspicious_dirs":["\\AppData\\Local\\Temp\\","\\Downloads\\","\\Desktop\\"],
       "signatures":{
@@ -124,8 +158,11 @@ public sealed class Policy
         "drivers":[{"match":"dbk64","label":"Driver do Cheat Engine","severity":"high"}],
         "modules":[{"match":"speedhack","label":"Speedhack","severity":"high"}],
         "devices":[
-          {"match":"VID_2341","label":"Arduino","severity":"medium"},
-          {"match":"VID_2508","label":"Cronus Zen","severity":"high"},
-          {"match":"VEN_10EE","label":"Placa FPGA Xilinx (DMA)","severity":"high"}] } }
+          {"match":"VEN_10EE&DEV_0666","label":"FPGA Xilinx com ID padrão do pcileech (placa DMA)","severity":"high"},
+          {"match":"VEN_10EE","label":"Dispositivo PCI Xilinx/AMD FPGA (possível DMA)","severity":"medium"},
+          {"match":"VID_2508","label":"ConsoleTuner/Cronus (família Titan/CronusMax)","severity":"high"},
+          {"match":"VID_2341","label":"Arduino (pode emular mouse/teclado)","severity":"medium"},
+          {"match":"VID_16C0&PID_047E","label":"Teensy Mouse","severity":"high"},
+          {"match":"VID_2E8A","label":"Raspberry Pi RP2040/RP2350 (pode emular mouse/teclado)","severity":"medium"}] } }
     """;
 }

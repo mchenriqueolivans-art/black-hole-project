@@ -38,6 +38,7 @@ public sealed class GameCheck : ICheck
             ctx.Stats["game_modules"] = modules.Count;
             foreach (var (name, path) in modules)
             {
+                if (SignatureMatcher.IsAllowlisted(name, ctx.Policy.ModuleAllowlist)) continue;
                 foreach (var sig in SignatureMatcher.Matches(name, ctx.Policy.Signatures.Modules))
                     list.Add(Finding.Create(FindingCodes.ModuleMatch, sig.Severity, sig.Label,
                         $"{name} em {exe} (pid {proc.Id}): {path}", ctx.NowUtc));
@@ -51,7 +52,10 @@ public sealed class GameCheck : ICheck
     }
 }
 
-/// <summary>C:\Windows\Prefetch: .pf recentes (24 h) que batem com processos e pasta quase vazia.</summary>
+/// <summary>
+/// C:\Windows\Prefetch: .pf recentes (24 h) que batem com processos, pasta quase vazia (PREFETCH_EMPTY)
+/// e Prefetch desligado no registro (PREFETCH_DISABLED). Os detalhes trazem SysMain e EnablePrefetcher juntos.
+/// </summary>
 public sealed class PrefetchCheck : ICheck
 {
     public string Name => "prefetch";
@@ -59,21 +63,31 @@ public sealed class PrefetchCheck : ICheck
     public IEnumerable<Finding> Run(ScanContext ctx)
     {
         var list = new List<Finding>();
+        var enable = ReadEnablePrefetcher();
+        var sysMain = SysMainText(ctx);
+        ctx.Stats["enable_prefetcher"] = enable?.ToString() ?? "?";
+
         var dir = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Prefetch"));
-        FileInfo[] files;
+        FileInfo[]? files = null;
         try
         {
             files = dir.Exists ? dir.GetFiles("*.pf") : Array.Empty<FileInfo>();
         }
         catch (Exception ex) when (!ctx.IsAdmin && ex is UnauthorizedAccessException or SecurityException or IOException)
         {
-            return list; // sem admin: NOT_ADMIN ja cobre
+            // sem admin: NOT_ADMIN ja cobre a pasta
         }
+        var countText = files is null ? "pasta ilegível" : $"{files.Length} arquivo(s) .pf";
 
+        if (enable == 0)
+            list.Add(Finding.Create(FindingCodes.PrefetchDisabled, Severity.Medium, "Prefetch desligado",
+                $"EnablePrefetcher=0; SysMain {sysMain}; {countText}", ctx.NowUtc));
+
+        if (files is null) return list;
         ctx.Stats["prefetch_files"] = files.Length;
         if (files.Length < ctx.Policy.PrefetchMinFiles)
             list.Add(Finding.Create(FindingCodes.PrefetchEmpty, Severity.Medium, "Prefetch quase vazio",
-                $"{files.Length} arquivo(s) .pf (mínimo {ctx.Policy.PrefetchMinFiles})", ctx.NowUtc));
+                $"{files.Length} arquivo(s) .pf (mínimo {ctx.Policy.PrefetchMinFiles}); SysMain {sysMain}; EnablePrefetcher={enable?.ToString() ?? "?"}", ctx.NowUtc));
 
         var since = ctx.NowUtc.AddHours(-24);
         foreach (var f in files)
@@ -87,6 +101,28 @@ public sealed class PrefetchCheck : ICheck
                     $"{f.Name} (última execução {Text.ShortUtc(when)})", ctx.NowUtc));
         }
         return list;
+    }
+
+    private static int? ReadEnablePrefetcher()
+    {
+        try
+        {
+            using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var k = hklm.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters");
+            return k?.GetValue("EnablePrefetcher") is int v ? v : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string SysMainText(ScanContext ctx)
+    {
+        var s = ctx.ServiceStates?.FirstOrDefault(x => string.Equals(x.Name, "SysMain", StringComparison.OrdinalIgnoreCase))
+                ?? ServiceInspector.Inspect(new[] { new RequiredService { Name = "SysMain", Label = "SysMain" } }).FirstOrDefault();
+        if (s is null || !s.Exists) return "inexistente";
+        return (s.Running ? "rodando" : "parado") + (s.Start == "disabled" ? " (desativado)" : "");
     }
 }
 
@@ -237,7 +273,8 @@ public sealed class DeviceCheck : ICheck
         var list = new List<Finding>();
         foreach (var d in devices)
         {
-            foreach (var sig in SignatureMatcher.MatchesAny(new[] { d.InstanceId, d.Name }, policy.Signatures.Devices))
+            var sig = SignatureMatcher.BestMatch(new[] { d.InstanceId, d.Name }, policy.Signatures.Devices);
+            if (sig is not null)
                 list.Add(Finding.Create(FindingCodes.DeviceMatch, sig.Severity, sig.Label, DeviceClasses.Describe(d), nowUtc));
         }
 
@@ -247,15 +284,11 @@ public sealed class DeviceCheck : ICheck
         foreach (var d in removed)
             list.Add(Finding.Create(FindingCodes.DeviceRemoved, Severity.Info, "Aparelho removido", DeviceClasses.Describe(d), nowUtc));
 
-        var miceCount = DeviceClasses.CountMice(devices);
-        if (miceCount > DeviceClasses.MaxMice)
+        var mice = DeviceClasses.ExternalMice(devices);
+        if (mice.Count > DeviceClasses.MaxMice)
         {
-            var keyboards = devices.Where(d => d.ClassGuid == DeviceClasses.Keyboard)
-                .Select(d => DeviceClasses.PhysicalKey(d.InstanceId)).Distinct().Count();
-            var ids = string.Join("; ", devices.Where(d => d.ClassGuid == DeviceClasses.Mouse)
-                .Select(d => DeviceClasses.PhysicalKey(d.InstanceId)).Distinct());
             list.Add(Finding.Create(FindingCodes.DeviceMultipleMice, Severity.Low, "Vários mouses",
-                $"{miceCount} mouses e {keyboards} teclados: {ids}", nowUtc));
+                $"{mice.Count} mouses externos: {string.Join("; ", mice)}", nowUtc));
         }
         return list;
     }

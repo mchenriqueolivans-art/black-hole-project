@@ -7,29 +7,32 @@ namespace HidraAC.Platform;
 
 public sealed record ServiceState(string Name, string Label, bool Exists, bool Running, string Start)
 {
+    /// <summary>Nome real no Windows (difere de Name quando a politica usa curinga, ex.: CDPUserSvc_*).</summary>
+    public string ActualName { get; init; } = "";
+    /// <summary>PID do processo do servico (0 = parado, driver ou desconhecido).</summary>
+    public int Pid { get; init; }
+    public bool IsDriver { get; init; }
+    /// <summary>Severidade da politica (v1.1); null = regra da v1.</summary>
+    public string? Severity { get; init; }
+
     /// <summary>Ok = existe, esta rodando e nao esta desativado.</summary>
     public bool Ok => Exists && Running && Start != "disabled";
+
+    public RequiredService Policy => new() { Name = Name, Label = Label, Severity = Severity };
 
     public ServiceReport ToReport() => new() { Name = Name, Running = Running, Start = Start };
 }
 
 public static class ServiceInspector
 {
+    /// <summary>Le estado, tipo de inicio e PID. Aceita servicos Win32 e drivers (ex.: bam) e nomes com "*" no fim.</summary>
     public static List<ServiceState> Inspect(IEnumerable<RequiredService> required)
     {
-        Dictionary<string, ServiceController> all;
-        ServiceController[] raw = Array.Empty<ServiceController>();
-        try
-        {
-            raw = ServiceController.GetServices();
-            all = raw.GroupBy(s => s.ServiceName, StringComparer.OrdinalIgnoreCase)
-                     .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        }
-        catch (Exception ex)
-        {
-            Log.Warn("nao deu para listar servicos", ex);
-            all = new(StringComparer.OrdinalIgnoreCase);
-        }
+        var raw = new List<(ServiceController Sc, bool Driver)>();
+        try { raw.AddRange(ServiceController.GetServices().Select(s => (s, false))); }
+        catch (Exception ex) { Log.Warn("nao deu para listar servicos", ex); }
+        try { raw.AddRange(ServiceController.GetDevices().Select(s => (s, true))); }
+        catch (Exception ex) { Log.Warn("nao deu para listar drivers", ex); }
 
         try
         {
@@ -38,18 +41,23 @@ public static class ServiceInspector
             {
                 if (!ServiceDefaults.IsSafeName(rs.Name))
                 {
-                    result.Add(new ServiceState(rs.Name, rs.Label, false, false, "unknown"));
+                    result.Add(new ServiceState(rs.Name, rs.Label, false, false, "unknown") { Severity = rs.Severity });
                     continue;
                 }
-                var start = ServiceDefaults.StartName(ReadStart(rs.Name));
-                if (!all.TryGetValue(rs.Name, out var sc))
+
+                var candidates = raw.Where(r => ServiceRules.NameMatches(rs.Name, r.Sc.ServiceName)).ToList();
+                (ServiceController Sc, bool Driver)? hit = candidates.Count == 0 ? null
+                    : candidates.OrderByDescending(c => SafeStatus(c.Sc) == ServiceControllerStatus.Running).First();
+                var actual = hit?.Sc.ServiceName ?? rs.Name.TrimEnd('*');
+                var start = ServiceDefaults.StartName(ReadStart(actual));
+                if (hit is null)
                 {
-                    result.Add(new ServiceState(rs.Name, rs.Label, false, false, start));
+                    result.Add(new ServiceState(rs.Name, rs.Label, false, false, start) { ActualName = actual, Severity = rs.Severity });
                     continue;
                 }
-                bool running;
-                try { running = sc.Status == ServiceControllerStatus.Running; }
-                catch { running = false; }
+
+                var sc = hit.Value.Sc;
+                var running = SafeStatus(sc) == ServiceControllerStatus.Running;
                 if (start == "unknown")
                 {
                     try
@@ -67,13 +75,52 @@ public static class ServiceInspector
                         // fica unknown
                     }
                 }
-                result.Add(new ServiceState(rs.Name, rs.Label, true, running, start));
+                var pid = running && !hit.Value.Driver ? QueryPid(actual) : 0;
+                result.Add(new ServiceState(rs.Name, rs.Label, true, running, start)
+                {
+                    ActualName = actual,
+                    Pid = pid,
+                    IsDriver = hit.Value.Driver,
+                    Severity = rs.Severity,
+                });
             }
             return result;
         }
         finally
         {
-            foreach (var s in raw) s.Dispose();
+            foreach (var (s, _) in raw) s.Dispose();
+        }
+    }
+
+    private static ServiceControllerStatus? SafeStatus(ServiceController sc)
+    {
+        try { return sc.Status; }
+        catch { return null; }
+    }
+
+    /// <summary>PID via QueryServiceStatusEx (so precisa de SERVICE_QUERY_STATUS, funciona sem admin).</summary>
+    public static int QueryPid(string serviceName)
+    {
+        var scm = Native.OpenSCManagerW(null, null, Native.SC_MANAGER_CONNECT);
+        if (scm == IntPtr.Zero) return 0;
+        try
+        {
+            var svc = Native.OpenServiceW(scm, serviceName, Native.SERVICE_QUERY_STATUS);
+            if (svc == IntPtr.Zero) return 0;
+            try
+            {
+                var buf = new byte[64]; // SERVICE_STATUS_PROCESS = 36 bytes
+                if (!Native.QueryServiceStatusEx(svc, Native.SC_STATUS_PROCESS_INFO, buf, buf.Length, out _)) return 0;
+                return BitConverter.ToInt32(buf, 28); // dwProcessId
+            }
+            finally
+            {
+                Native.CloseServiceHandle(svc);
+            }
+        }
+        finally
+        {
+            Native.CloseServiceHandle(scm);
         }
     }
 
@@ -115,19 +162,19 @@ public static class ServiceFixer
 
     private static string Fix(ServiceState st)
     {
-        if (!ServiceDefaults.IsSafeName(st.Name)) return $"✗ {st.Label}: nome inválido";
+        if (!ServiceDefaults.IsSafeName(st.ActualName) || st.ActualName.Contains('*')) return $"✗ {st.Label}: nome inválido";
         if (!st.Exists) return $"✗ {st.Label}: não existe neste Windows";
         if (st.Ok) return $"✓ {st.Label}: já estava ligado";
 
         var desired = ServiceDefaults.NormalStartFor(st.Name);
-        var (code, output) = RunSc($"config {st.Name} start= {desired}");
+        var (code, output) = RunSc($"config {st.ActualName} start= {desired}");
         if (code != 0)
         {
             Log.Warn($"sc config {st.Name} saiu {code}: {output}");
             return $"✗ {st.Label}: não deu para mudar (código {code})";
         }
 
-        using var sc = new ServiceController(st.Name);
+        using var sc = new ServiceController(st.ActualName);
         sc.Refresh();
         if (sc.Status != ServiceControllerStatus.Running)
         {

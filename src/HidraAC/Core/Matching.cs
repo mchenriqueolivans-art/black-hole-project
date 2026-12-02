@@ -24,6 +24,15 @@ public static class SignatureMatcher
         }
     }
 
+    /// <summary>A assinatura de trecho mais longo que bate (ex.: VID_2508&amp;PID_0032 ganha de VID_2508).</summary>
+    public static Signature? BestMatch(IEnumerable<string?> texts, IEnumerable<Signature>? signatures)
+        => MatchesAny(texts, signatures).OrderByDescending(s => s.Match.Length).FirstOrDefault();
+
+    /// <summary>v1.1 module_allowlist: DLL cujo nome contem um dos trechos nunca gera achado.</summary>
+    public static bool IsAllowlisted(string? moduleName, IEnumerable<string>? allowlist)
+        => !string.IsNullOrWhiteSpace(moduleName) && allowlist is not null
+           && allowlist.Any(a => !string.IsNullOrWhiteSpace(a) && moduleName.Contains(a.Trim(), StringComparison.OrdinalIgnoreCase));
+
     /// <summary>"Cheat.EXE" -> "Cheat". Nomes sem .exe ficam iguais.</summary>
     public static string StripExe(string? name)
     {
