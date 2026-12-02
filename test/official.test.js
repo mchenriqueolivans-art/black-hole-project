@@ -23,9 +23,9 @@ test('não anuncia vencedor antes de a organização homologar',()=>{
   assert.throws(()=>store.publishRound(t.id,1,'staff'),/Feche as inscrições/i);
   store.updateStatus(t.id,'closed','staff');
   confRound(1);
-  assert.throws(()=>store.publishRound(t.id,1,'staff'),/duas equipes/i);
+  // Dono (2026-12-02): o painel é do ADM; basta 1 equipe com resultado.
+  assert.throws(()=>store.publishRound(t.id,1,'staff'),/ao menos uma equipe/i);
   store.result(t.id,teamA.id,1,1,3,'staff',1);
-  assert.throws(()=>store.publishRound(t.id,1,'staff'),/duas equipes/i);
   store.result(t.id,teamB.id,1,2,2,'staff',2);
   assert.equal(store.officialState(t.id).rounds.length,0);
 });

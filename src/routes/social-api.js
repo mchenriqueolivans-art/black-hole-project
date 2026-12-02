@@ -32,6 +32,16 @@ const body=ctx=>ctx.body||{};
 const me=ctx=>ctx.session.userId;
 
 const SOCIAL_ROUTES=[
+  // Chat global (dono, 2026-12-02): amigos valem para todos os jogos; a lista traz também cada guilda da pessoa.
+  {method:"GET",pattern:/^\/api\/social\/resumo$/,access:"member",run:safe(ctx=>({summary:social.summary(me(ctx))}))},
+  {method:"GET",pattern:/^\/api\/social\/conversas$/,access:"member",run:safe(ctx=>({...social.friends(me(ctx)),guilds:social.myGuilds(me(ctx))}))},
+  {method:"GET",pattern:/^\/api\/social\/buscar$/,access:"member",run:safe(ctx=>({players:social.searchPlayers(me(ctx),null,ctx.query.get("q"))}))},
+  {method:"POST",pattern:/^\/api\/social\/amigos$/,access:"member",write:true,run:safe(ctx=>social.requestFriend(me(ctx),null,String(body(ctx).alvo||"")))},
+  {method:"POST",pattern:new RegExp(`^/api/social/amigos/${USER}/responder$`),access:"member",write:true,run:safe(ctx=>social.answerFriend(me(ctx),null,ctx.params[0],body(ctx).aceitar===true))},
+  {method:"DELETE",pattern:new RegExp(`^/api/social/amigos/${USER}$`),access:"member",write:true,run:safe(ctx=>({removed:social.removeFriend(me(ctx),null,ctx.params[0])}))},
+  {method:"GET",pattern:new RegExp(`^/api/social/conversa/(g\\d{1,12}|\\d{16,22})$`),access:"member",run:safe(ctx=>({messages:social.messages(me(ctx),null,ctx.params[0],ctx.query.get("depois")),invite:social.inviteInfo(me(ctx),null,ctx.params[0])}))},
+  {method:"POST",pattern:new RegExp(`^/api/social/conversa/(g\\d{1,12}|\\d{16,22})$`),access:"member",write:true,run:safe(ctx=>social.send(me(ctx),null,ctx.params[0],body(ctx).texto))},
+  {method:"POST",pattern:new RegExp(`^/api/social/conversa/${USER}/convite-guilda/${ID}$`),access:"member",write:true,run:safe(ctx=>social.inviteToGuild(me(ctx),ctx.params[1],ctx.params[0]))},
   // Bolha do chat: resumo leve (não lidas e pedidos) para o número na bolha.
   {method:"GET",pattern:new RegExp(`^/api/social/${GAME}/resumo$`),access:"member",run:safe(ctx=>({summary:social.summary(me(ctx),ctx.params[0])}))},
   // Tempo real (servidor do chat): senha de 2 minutos para abrir a conexão; sem configuração, enabled:false.

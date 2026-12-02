@@ -93,7 +93,7 @@ function roomPage(session,roomId){
     <aside class="bh-sala-side" data-sala-side hidden></aside>
     <div class="bh-sala-modal" data-sala-modal hidden></div>
   </div>`;
-  return c.page({title:"Sala · "+v.room.name,body,styles:["sala.css"],scripts:["ui/sala.js","ui/chat.js"],motion:false});
+  return c.page({title:"Sala · "+v.room.name,body,styles:["sala.css"],scripts:["ui/sala.js"],motion:false});
 }
 
 /** Passo 7: chave (mata-mata espelhada) ou tabela de pontos por queda. */

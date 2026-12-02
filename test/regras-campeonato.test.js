@@ -94,13 +94,34 @@ test("modo teste do painel: time de 1 jogador se inscreve e o campeonato inicia 
   assert.equal(store.tournament(t.id).status,"closed","inicia com 1 time");
 });
 
-test("modo teste: dá para lançar as quedas e finalizar com 1 equipe só (dono, 2026-12-02)",()=>{
+test("dá para lançar as quedas e finalizar com 1 equipe só, com ou sem modo teste (dono, 2026-12-02)",()=>{
   const t=cup({size:1,cap:8,rounds:2});
   const reg=store.register({tournamentId:t.id,discordId:user(),teamName:"Solo Queda",captain:"Cap Solo",players:"Cap Solo"}).registration;
   store.updateStatus(t.id,"closed","1");
   const row=[{registrationId:reg.id,placement:1,kills:3}];
-  assert.throws(()=>store.saveRound(t.id,1,row,"1"),/duas equipes/,"sem modo teste, precisa de 2");
-  store.setTestMode(t.id,true,"1");
   store.saveRound(t.id,1,row,"1");
   assert.ok(store.finishTournament(t.id,"1").publication,"finaliza com 1 equipe");
+});
+
+test("painel: quedas com 1 time mesmo fora do modo teste; ADM confirma sala montando; excluir campeonato",()=>{
+  const st=require("../src/store"),sq=require("../src/squads"),cm=require("../src/community");
+  const {config:cfg}=require("../src/config");
+  const id=()=>"7700000000000"+String(Math.floor(Math.random()*1e6)).padStart(6,"0");
+  const owner=id(),cap=id();
+  cm.syncDiscordProfile({id:owner,username:"dono"+owner.slice(-4),global_name:"Dono"});
+  cm.syncDiscordProfile({id:cap,username:"cap"+cap.slice(-4),global_name:"Capitão Teste"});
+  const t=st.createTournament({guildId:cfg.guildId,gameId:"free-fire",ownerId:owner,title:"Copa Excluir "+cap.slice(-4),startsAt:"2027-02-01T20:00",mode:"squad",teamSize:4,capacity:8,feeCents:0,rounds:2,first:"R$ 10"});
+  st.updateStatus(t.id,"open",owner);
+  cm.createGuild(cap,"Guilda Ex "+cap.slice(-4),"E"+cap.slice(-4),"","free-fire");
+  const room=sq.createRoom(cap,t.id,"Time Solo "+cap.slice(-4));
+  st.updateStatus(t.id,"closed",owner);
+  const out=sq.adminConfirm(room.id,owner);
+  assert.ok(out.confirmed);
+  assert.equal(st.tournament(t.id).status,"closed","volta a ficar fechado");
+  assert.equal(st.registrations(t.id,true).length,1);
+  st.saveRound(t.id,1,[{registrationId:out.registration_id,placement:1,kills:"3"}],owner);
+  assert.ok(st.officialState(t.id).rounds.some(r=>r.round_no===1),"queda com 1 time homologada");
+  st.deleteTournament(t.id,owner);
+  assert.ok(!st.tournament(t.id),"campeonato apagado");
+  assert.equal(st.row("SELECT COUNT(*) n FROM registrations WHERE tournament_id=?",t.id).n,0);
 });

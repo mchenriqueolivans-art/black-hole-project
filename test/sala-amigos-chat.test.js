@@ -36,15 +36,46 @@ function cup({fee=500,size=4,cap=12,format="quedas",game="free-fire"}={}){
 const befriend=(g,a,b)=>{social.requestFriend(a,g,b);social.answerFriend(b,g,a,true);};
 const ok=(fn,re)=>assert.throws(fn,re);
 
-test("amizade é separada por jogo e precisa ser aceita",()=>{
+test("amizade é global (vale para todos os jogos) e precisa ser aceita",()=>{
   const a=user(),b=user();
   social.requestFriend(a,"free-fire",b);
   assert.equal(social.areFriends("free-fire",a,b),false);
-  assert.equal(social.friends(b,"free-fire").received.length,1);
+  assert.equal(social.friends(b).received.length,1);
   social.answerFriend(b,"free-fire",a,true);
   assert.equal(social.areFriends("free-fire",a,b),true);
-  assert.equal(social.areFriends("valorant",a,b),false,"não vale em outro jogo");
-  assert.equal(social.friends(a,"valorant").friends.length,0);
+  assert.equal(social.areFriends("valorant",a,b),true,"dono (2026-12-02): vale em todos os jogos");
+  assert.equal(social.friends(a).friends.length,1);
+});
+
+test("amizades antigas por jogo viram uma só; a conversa antiga continua",()=>{
+  const a=user(),b=user();
+  const [low,high]=a<b?[a,b]:[b,a];
+  store.run("INSERT INTO friendships(game_id,low_id,high_id,requested_by,status) VALUES('free-fire',?,?,?,'accepted'),('valorant',?,?,?,'pending')",low,high,a,low,high,a);
+  store.run("INSERT INTO chat_messages(channel,sender_id,body,created_at) VALUES(?,?,?,?)",`dm:free-fire:${low}:${high}`,a,"mensagem antiga",Date.now());
+  // Simula o módulo recém-carregado.
+  delete require.cache[require.resolve("../src/social")];
+  const fresh=require("../src/social");
+  assert.equal(fresh.areFriends(null,a,b),true);
+  assert.equal(store.row("SELECT COUNT(*) n FROM friendships WHERE low_id=? AND high_id=?",low,high).n,1,"uma amizade só");
+  assert.equal(fresh.messages(b,null,a)[0].body,"mensagem antiga");
+});
+
+test("lista de conversas traz cada guilda com o jogo; canal da guilda por id; mensagens somem em 48h",()=>{
+  const a=user(),b=user(),c=user();
+  const ff=community.createGuild(a,"Guilda FF "+n,"FF"+n,"","free-fire").guild;
+  const va=community.createGuild(a,"Guilda VA "+n,"VA"+n,"","valorant").guild;
+  const mine=social.myGuilds(a);
+  assert.deepEqual(mine.map(g=>g.gameName).sort(),["Free Fire","VALORANT"].sort());
+  social.send(a,null,"g"+va.id,"bora treinar");
+  assert.equal(social.messages(a,null,"g"+ff.id).length,0,"cada guilda tem o seu canal");
+  assert.equal(social.messages(a,null,"g"+va.id)[0].body,"bora treinar");
+  assert.throws(()=>social.messages(c,null,"g"+va.id),/não está nessa guilda/);
+  befriend("free-fire",a,b);
+  social.send(a,null,b,"oi");
+  const old=Date.now()-49*3600*1000;
+  store.run("UPDATE chat_messages SET created_at=? WHERE sender_id=?",old,a);
+  assert.equal(social.messages(b,null,a).length,0,"passou de 48h, não aparece");
+  assert.ok(social.purgeOld()>=2,"e a limpeza apaga do banco");
 });
 
 test("busca por nick do jogo e pedido cruzado vira amizade",()=>{

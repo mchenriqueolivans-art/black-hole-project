@@ -1,17 +1,14 @@
 /*
- * Bolha do chat (dono, 2026-12-01): só na página de um jogo (/jogo/:id), para quem está
- * logado. Amigos e guilda SÃO DAQUELE JOGO. Abas Amigos e Guilda, adicionar amigo por
- * nick/ID, pedidos recebidos, conversa e canal da guilda. Atualiza por consulta periódica.
+ * Bolha do chat (dono, 2026-12-02: chat GLOBAL). Aparece em todas as páginas para quem está logado.
+ * Amigos valem para todos os jogos; a aba Guildas lista cada guilda da pessoa com o nome do jogo.
+ * Clicou, abre a conversa ali mesmo. Mensagens somem sozinhas depois de 48 horas.
  */
 (function(){
   "use strict";
-  // Página do jogo (.bh-ga) ou sala do time ([data-chat-game], dono 2026-12-02).
-  var area=document.querySelector(".bh-ga[data-game]")||document.querySelector("[data-chat-game]");
+  if(window.__bhChat)return;window.__bhChat=true;
   var csrfMeta=document.querySelector('meta[name="bh-csrf"]');
-  var meMeta=document.querySelector('meta[name="bh-me"]');
-  if(!area||!csrfMeta||!window.fetch)return;
-  var game=area.getAttribute("data-chat-game")||area.getAttribute("data-game"),csrf=csrfMeta.getAttribute("content"),me=meMeta?meMeta.getAttribute("content"):"";
-  var gameName=area.getAttribute("data-chat-name")||(area.querySelector("h1")||{}).textContent||"este jogo";
+  if(!csrfMeta||!window.fetch)return;
+  var csrf=csrfMeta.getAttribute("content");
   function api(method,url,body){
     var opt={method:method,headers:{"X-CSRF-Token":csrf,"Accept":"application/json"},credentials:"same-origin"};
     if(method!=="GET"&&method!=="DELETE"){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body||{});}
@@ -24,29 +21,30 @@
     if(p.online!=null){var d=el("i","bh-chat-dot");d.setAttribute("data-on",p.online?"1":"0");s.appendChild(d);}
     return s;
   }
-  var base="/api/social/"+encodeURIComponent(game);
-  var bubble=el("button","bh-chat-bubble");bubble.type="button";bubble.setAttribute("aria-label","Abrir chat de amigos e guilda");
+  function guildAvatar(g,size){
+    var s=el("span","bh-chat-av bh-chat-av--guild");s.setAttribute("data-size",size||"md");
+    if(g.logo){var i=el("img");i.src=g.logo;i.alt="";i.referrerPolicy="no-referrer";s.appendChild(i);}else s.textContent=String(g.tag||g.name||"?").slice(0,4);
+    return s;
+  }
+  var base="/api/social";
+  var bubble=el("button","bh-chat-bubble");bubble.type="button";bubble.setAttribute("aria-label","Abrir chat de amigos e guildas");
   bubble.appendChild(el("span","bh-chat-bubble-ico","💬"));
   var badge=el("i","bh-chat-badge");badge.hidden=true;bubble.appendChild(badge);
-  var win=el("section","bh-chat-win");win.hidden=true;win.setAttribute("aria-label","Chat de "+gameName);
+  var win=el("section","bh-chat-win");win.hidden=true;win.setAttribute("aria-label","Chat");
   document.body.appendChild(win);document.body.appendChild(bubble);
   var state={tab:"friends",view:"list",target:null,last:0,poll:null};
 
+  var lastSummary=0;
   function setBadge(n){lastSummary=Date.now();badge.hidden=!n;badge.textContent=n>9?"9+":String(n);}
   function summary(){
     if(document.hidden)return;
     api("GET",base+"/resumo").then(function(r){setBadge((r.summary.unread||0)+(r.summary.requests||0));}).catch(function(){});
   }
   summary();
-  // ---- tempo real (servidor do chat, 2026-12-01) ----------------------------------------
-  // Uma conexão por aba recebe avisos curtos ("chegou algo"); aí o chat busca no site.
-  // Sem conexão, tudo continua como antes (consultas periódicas).
+  // ---- tempo real (servidor do chat): avisos curtos; sem conexão, consulta periódica ----
   var live={on:false,es:null,retry:0};
-  var lastSummary=0;
   setInterval(function(){if(!live.on||Date.now()-lastSummary>60000)summary();},8000);
-  function onAviso(ev){
-    var d={};try{d=JSON.parse(ev.data)||{};}catch(e){}
-    if(d.game&&d.game!==game)return;
+  function onAviso(){
     summary();
     if(!win.hidden){
       if(state.reload)state.reload();
@@ -62,7 +60,6 @@
       es.addEventListener("pronto",function(){live.on=true;live.retry=0;});
       es.addEventListener("aviso",onAviso);
       es.onerror=function(){
-        // A senha de 2 min vence: em vez de reconectar com ela, pede uma nova.
         es.close();live.on=false;live.es=null;
         live.retry=Math.min(60000,(live.retry||2000)*2);
         setTimeout(connect,live.retry);
@@ -78,19 +75,20 @@
   function stopPoll(){state.reload=null;if(state.poll){clearInterval(state.poll);state.poll=null;}}
   function header(){
     var tabs=el("div","bh-chat-tabs");
-    [["friends","Amigos"],["guild","Guilda"]].forEach(function(t){
+    [["friends","Amigos"],["guilds","Guildas"]].forEach(function(t){
       var b=el("button",null,t[1]);b.type="button";b.setAttribute("aria-pressed",state.tab===t[0]?"true":"false");
-      b.addEventListener("click",function(){state.tab=t[0];state.view=t[0]==="guild"?"guild":"list";state.target=t[0]==="guild"?"guild":null;draw();});
+      b.addEventListener("click",function(){state.tab=t[0];state.view="list";state.target=null;draw();});
       tabs.appendChild(b);
     });
     var x=el("button","bh-chat-x","×");x.type="button";x.setAttribute("aria-label","Fechar chat");x.addEventListener("click",toggle);
-    var top=el("div","bh-chat-head");top.appendChild(el("b",null,gameName));top.appendChild(x);
+    var top=el("div","bh-chat-head");top.appendChild(el("b",null,"Chat"));top.appendChild(x);
     var wrap=el("div");wrap.appendChild(top);wrap.appendChild(tabs);return wrap;
   }
   function draw(){
     stopPoll();win.textContent="";win.appendChild(header());
-    if(state.view==="chat"||state.view==="guild")return drawChat();
+    if(state.view==="chat")return drawChat();
     if(state.view==="add")return drawAdd();
+    if(state.tab==="guilds")return drawGuilds();
     drawList();
   }
   function drawList(){
@@ -99,7 +97,7 @@
     add.addEventListener("click",function(){state.view="add";draw();});
     box.appendChild(add);
     var loading=el("p","bh-chat-empty","Carregando…");box.appendChild(loading);
-    api("GET",base+"/amigos").then(function(r){
+    api("GET",base+"/conversas").then(function(r){
       loading.remove();
       if(r.received&&r.received.length){
         box.appendChild(el("span","bh-chat-sec","Pedidos de amizade · "+r.received.length));
@@ -112,24 +110,45 @@
         });
       }
       var on=r.friends.filter(function(f){return f.online;}).length;
-      box.appendChild(el("span","bh-chat-sec","Amigos em "+gameName+" · "+on+" online"));
-      if(!r.friends.length)box.appendChild(el("p","bh-chat-empty","Nenhum amigo neste jogo ainda. Adicione pelo nick ou ID do jogo."));
+      box.appendChild(el("span","bh-chat-sec","Amigos · "+on+" online"));
+      if(!r.friends.length)box.appendChild(el("p","bh-chat-empty","Nenhum amigo ainda. Adicione pelo nick ou ID de qualquer jogo — o amigo vale para todos os jogos."));
       r.friends.forEach(function(p){
         var row=el("button","bh-chat-row bh-chat-row--btn");row.type="button";row.appendChild(avatar(p));
         var name=el("span","bh-chat-name");name.appendChild(el("b",null,p.name));name.appendChild(el("small",null,p.online?"online":"offline"));row.appendChild(name);
         if(p.unread){row.appendChild(el("i","bh-chat-count",String(p.unread)));}
-        row.addEventListener("click",function(){state.view="chat";state.target=p;draw();});
+        row.addEventListener("click",function(){state.view="chat";state.target={kind:"dm",id:p.id,person:p};draw();});
         box.appendChild(row);
       });
       if(r.sent&&r.sent.length)box.appendChild(el("p","bh-chat-empty","Pedidos enviados: "+r.sent.map(function(p){return p.name;}).join(", ")));
+      // Guildas com mensagem nova aparecem no número da aba.
+      var gUnread=(r.guilds||[]).reduce(function(s,g){return s+g.unread;},0);
+      if(gUnread){var gt=win.querySelector('.bh-chat-tabs button:last-child');if(gt)gt.appendChild(el("i","bh-chat-count",String(gUnread)));}
+    }).catch(function(e){loading.textContent=e.message;});
+  }
+  function drawGuilds(){
+    var box=el("div","bh-chat-list");win.appendChild(box);
+    var loading=el("p","bh-chat-empty","Carregando…");box.appendChild(loading);
+    api("GET",base+"/conversas").then(function(r){
+      loading.remove();
+      var gs=r.guilds||[];
+      box.appendChild(el("span","bh-chat-sec","Suas guildas · "+gs.length));
+      if(!gs.length)box.appendChild(el("p","bh-chat-empty","Você ainda não está em nenhuma guilda. Entre ou crie uma na página de guildas de cada jogo."));
+      gs.forEach(function(g){
+        var row=el("button","bh-chat-row bh-chat-row--btn");row.type="button";row.appendChild(guildAvatar(g));
+        var name=el("span","bh-chat-name");name.appendChild(el("b",null,g.name+" ["+g.tag+"]"));
+        name.appendChild(el("small",null,g.gameName+" · "+g.online+" online de "+g.members));row.appendChild(name);
+        if(g.unread){row.appendChild(el("i","bh-chat-count",String(g.unread)));}
+        row.addEventListener("click",function(){state.view="chat";state.target={kind:"guild",id:"g"+g.id,guild:g};draw();});
+        box.appendChild(row);
+      });
     }).catch(function(e){loading.textContent=e.message;});
   }
   function drawAdd(){
     var box=el("div","bh-chat-list");win.appendChild(box);
     var back=el("button","bh-chat-back","← Amigos");back.type="button";back.addEventListener("click",function(){state.view="list";draw();});box.appendChild(back);
-    box.appendChild(el("b",null,"Adicionar amigo em "+gameName));
-    box.appendChild(el("p","bh-chat-empty","Busque pelo nick ou pelo ID de "+gameName+"."));
-    var input=el("input","bh-chat-input");input.type="search";input.maxLength=40;input.placeholder="Nick ou ID do jogo";input.setAttribute("aria-label","Nick ou ID do jogo");
+    box.appendChild(el("b",null,"Adicionar amigo"));
+    box.appendChild(el("p","bh-chat-empty","Busque pelo nick ou ID de qualquer jogo, ou pelo nome da conta. O amigo vale para todos os jogos."));
+    var input=el("input","bh-chat-input");input.type="search";input.maxLength=40;input.placeholder="Nick, ID do jogo ou nome";input.setAttribute("aria-label","Nick, ID do jogo ou nome");
     box.appendChild(input);
     var results=el("div","bh-chat-results");box.appendChild(results);
     var t=null;
@@ -138,7 +157,7 @@
       var q=input.value.trim();results.textContent="";
       if(q.length<2)return;
       api("GET",base+"/buscar?q="+encodeURIComponent(q)).then(function(r){
-        if(!r.players.length){results.appendChild(el("p","bh-chat-empty","Ninguém com esse nick ou ID em "+gameName+"."));return;}
+        if(!r.players.length){results.appendChild(el("p","bh-chat-empty","Ninguém encontrado com esse nick, ID ou nome."));return;}
         r.players.forEach(function(p){
           var row=el("div","bh-chat-row");row.appendChild(avatar(p));var name=el("span","bh-chat-name");name.appendChild(el("b",null,p.name));row.appendChild(name);
           var label={none:"+ Adicionar",sent:"Enviado ✓",friend:"Já é amigo",received:"Aceitar"}[p.relation];
@@ -152,21 +171,24 @@
   }
   function drawChat(){
     state.menu=null;
-    var guild=state.view==="guild";
-    var target=guild?"guild":state.target.id;
+    var tg=state.target,guild=tg.kind==="guild";
     var head=el("div","bh-chat-convhead");
-    if(!guild){var back=el("button","bh-chat-back","←");back.type="button";back.setAttribute("aria-label","Voltar");back.addEventListener("click",function(){state.view="list";draw();});head.appendChild(back);head.appendChild(avatar(state.target,"sm"));}
+    var back=el("button","bh-chat-back","←");back.type="button";back.setAttribute("aria-label","Voltar");back.addEventListener("click",function(){state.view="list";draw();});head.appendChild(back);
+    head.appendChild(guild?guildAvatar(tg.guild,"sm"):avatar(tg.person,"sm"));
     var title=el("span","bh-chat-name");head.appendChild(title);
-    if(!guild){
+    if(guild){
+      title.appendChild(el("b",null,"#geral · "+tg.guild.name));
+      title.appendChild(el("small",null,tg.guild.gameName+" · "+tg.guild.online+" online de "+tg.guild.members));
+    }else{
       var more=el("details","bh-chat-more");var sum=el("summary",null,"⋯");sum.setAttribute("aria-label","Mais opções");more.appendChild(sum);
       var menu=el("div","bh-chat-menu");
       var rm=el("button",null,"Desfazer amizade");rm.type="button";
-      rm.addEventListener("click",function(){api("DELETE",base+"/amigos/"+state.target.id).then(function(){state.view="list";draw();}).catch(alertErr);});
+      rm.addEventListener("click",function(){api("DELETE",base+"/amigos/"+tg.id).then(function(){state.view="list";draw();}).catch(alertErr);});
       var bl=el("button","is-danger","Bloquear");bl.type="button";
-      bl.addEventListener("click",function(){if(!window.confirm("Bloquear "+state.target.name+"? Ele não vai mais te chamar nem mandar mensagem."))return;api("POST","/api/bloqueios/"+state.target.id).then(function(){state.view="list";draw();}).catch(alertErr);});
+      bl.addEventListener("click",function(){if(!window.confirm("Bloquear "+tg.person.name+"? Ele não vai mais te chamar nem mandar mensagem."))return;api("POST","/api/bloqueios/"+tg.id).then(function(){state.view="list";draw();}).catch(alertErr);});
       menu.appendChild(rm);menu.appendChild(bl);more.appendChild(menu);head.appendChild(more);
       state.menu=menu;
-      title.appendChild(el("b",null,state.target.name));title.appendChild(el("small",null,state.target.online?"online":"offline"));
+      title.appendChild(el("b",null,tg.person.name));title.appendChild(el("small",null,tg.person.online?"online":"offline"));
     }
     win.appendChild(head);
     var list=el("div","bh-chat-msgs");win.appendChild(list);
@@ -174,23 +196,20 @@
     input.placeholder=guild?"Mensagem para a guilda":"Mensagem";input.setAttribute("aria-label","Mensagem");
     var send=el("button","bh-chat-send","➤");send.type="submit";send.setAttribute("aria-label","Enviar");
     form.appendChild(input);form.appendChild(send);win.appendChild(form);
-    if(guild){
-      api("GET",base+"/amigos").then(function(r){
-        if(!r.guild){list.textContent="";list.appendChild(el("p","bh-chat-empty","Você não está em uma guilda de "+gameName+". Crie ou entre em uma na seção Guildas desta página."));form.hidden=true;stopPoll();return;}
-        title.appendChild(el("b",null,"#geral · "+r.guild.name));
-        title.appendChild(el("small",null,(r.members.filter(function(m){return m.online;}).length+1)+" online de "+(r.members.length+1)));
-      }).catch(function(){});
-    }
+    win.appendChild(el("p","bh-chat-ttl","As mensagens somem sozinhas depois de 48 horas."));
     state.last=0;
+    var url=base+"/conversa/"+tg.id;
     function load(){
       state.lastLoad=Date.now();
-      api("GET",base+"/chat/"+target+"?depois="+state.last).then(function(r){
+      api("GET",url+"?depois="+state.last).then(function(r){
         var near=list.scrollHeight-list.scrollTop-list.clientHeight<60;
-        if(!guild&&state.menu&&!state.menu.querySelector("[data-guild-invite]")&&r.invite&&!r.invite.inGuild){
-          var gb=el("button",null,r.invite.pending?"Convite para a guilda enviado":"Convidar para a guilda ["+r.invite.guild.tag+"]");
-          gb.type="button";gb.setAttribute("data-guild-invite","");gb.disabled=Boolean(r.invite.pending);
-          gb.addEventListener("click",function(){api("POST",base+"/chat/"+target+"/convite-guilda").then(function(){gb.textContent="Convite para a guilda enviado";gb.disabled=true;load();}).catch(alertErr);});
-          state.menu.insertBefore(gb,state.menu.firstChild);
+        if(!guild&&state.menu&&!state.menu.querySelector("[data-guild-invite]")&&r.invite&&r.invite.guilds){
+          r.invite.guilds.filter(function(o){return !o.inGuild;}).forEach(function(o){
+            var gb=el("button",null,o.pending?"Convite enviado · ["+o.guild.tag+"]":"Convidar para ["+o.guild.tag+"] · "+o.gameName);
+            gb.type="button";gb.setAttribute("data-guild-invite","");gb.disabled=Boolean(o.pending);
+            gb.addEventListener("click",function(){api("POST",url+"/convite-guilda/"+o.guild.id).then(function(){gb.textContent="Convite enviado · ["+o.guild.tag+"]";gb.disabled=true;load();}).catch(alertErr);});
+            state.menu.insertBefore(gb,state.menu.firstChild);
+          });
         }
         r.messages.forEach(function(m){
           state.last=Math.max(state.last,m.id);
@@ -237,7 +256,7 @@
     form.addEventListener("submit",function(ev){
       ev.preventDefault();var text=input.value.trim();if(!text)return;
       send.disabled=true;
-      api("POST",base+"/chat/"+target,{texto:text}).then(function(){input.value="";load();}).catch(alertErr).then(function(){send.disabled=false;input.focus();});
+      api("POST",url,{texto:text}).then(function(){input.value="";load();}).catch(alertErr).then(function(){send.disabled=false;input.focus();});
     });
     input.focus();
   }

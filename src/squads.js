@@ -362,13 +362,35 @@ function confirmFree(me,roomId){
     return tryConfirm(r.id);
   });
 }
-function tryConfirm(roomId){
+/**
+ * Painel do ADM (dono, 2026-12-02): confirma no campeonato o time de uma sala que ainda está montando,
+ * com quem já entrou (mesmo incompleto e sem pagar). Funciona com as inscrições fechadas.
+ */
+function adminConfirm(roomId,actor){
+  return store.tx(()=>{
+    const r=room(roomId);
+    if(!r||r.status!=="open")fail("Sala não encontrada ou já confirmada.");
+    const t=store.tournament(r.tournament_id);
+    if(!t||!["open","closed"].includes(t.status))fail("Esse campeonato não aceita mais times.");
+    const was=t.status;
+    if(was!=="open")store.run("UPDATE tournaments SET status='open' WHERE id=?",t.id);
+    try{
+      const out=tryConfirm(r.id,true);
+      store.audit("registration.confirmed_by_admin",out.registration_id,String(actor),"room "+r.id);
+      return out;
+    }finally{
+      if(was!=="open")store.run("UPDATE tournaments SET status=? WHERE id=?",was,t.id);
+    }
+  });
+}
+function tryConfirm(roomId,force=false){
   const r=room(roomId);
   const t=store.tournament(r.tournament_id);
-  if(readyToPay(r,t))return {confirmed:false};
+  if(!force&&readyToPay(r,t))return {confirmed:false};
   const owed=dues(r,t);
   const tits=members(r.id).filter(m=>!m.reserve);
-  if(Number(t.fee_cents)>0&&tits.some(m=>(owed.get(m.discord_id)||0)>0&&!m.paid_at))return {confirmed:false};
+  if(!tits.length)fail("A sala não tem jogadores.");
+  if(!force&&Number(t.fee_cents)>0&&tits.some(m=>(owed.get(m.discord_id)||0)>0&&!m.paid_at))return {confirmed:false};
   const names=tits.map(m=>social.displayName(m.discord_id,t.game_id).replace(/[,\r\n]+/g," ").slice(0,40));
   const captainIndex=tits.findIndex(m=>m.discord_id===r.captain_id);
   const ordered=[tits[captainIndex],...tits.filter((_,i)=>i!==captainIndex)];
@@ -489,5 +511,5 @@ function roomsForTournament(tournamentId){
   return store.all("SELECT * FROM squad_rooms WHERE tournament_id=? AND status='open' ORDER BY id",Number(tournamentId));
 }
 
-module.exports={INVITE_MS,COOLDOWN_MS,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
+module.exports={INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
   setPrize,setPayMode,pay,confirmFree,view,hidraCode,invitables,activeRoomFor,room,roomsForTournament,expireInvites,prizeCents};

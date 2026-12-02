@@ -161,7 +161,9 @@ function adminTournaments(session){
       <div class="bh-hint">#${t.id} · ${h(gameName(t))} · ${h(fmtDayTime(t.starts_at))}</div></td>
       <td>${statusOf(t)}</td><td class="is-num">${ct.confirmed}/${t.capacity}</td>
       <td class="is-num">${ct.pending}</td><td class="is-num">${ct.review}</td><td class="is-num">${h(money(s.revenue))}</td>
-      <td class="bh-adm-row-actions"><a href="/admin/torneio/${t.id}">Gerir</a><a href="/admin/export/${t.id}">CSV</a></td></tr>`).join("");
+      <td class="bh-adm-row-actions"><a href="/admin/torneio/${t.id}">Gerir</a><a href="/admin/export/${t.id}">CSV</a>
+        <details class="bh-adm-del"><summary>Excluir</summary><form method="post" action="/admin/excluir">${csrf(session)}<input type="hidden" name="id" value="${t.id}">
+          <p>Apagar <b>${h(t.title)}</b> e tudo dele (times, quedas, salas)? <b>Não dá para desfazer.</b></p>${c.button({label:"Sim, excluir",type:"submit",size:"sm",variant:"danger"})}</form></details></td></tr>`).join("");
   const content=`<div class="bh-adm-stats">
       ${stat(events.length,"campeonatos")}${stat(open,"com inscrições abertas")}${stat(data.confirmed,"inscrições confirmadas")}${stat(money(data.revenue),"receita bruta registrada")}
     </div>
@@ -204,10 +206,10 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
     if(t.status==="open"){
       main=panel("Feche as inscrições para começar",'<p class="bh-adm-empty">As quedas são lançadas com as inscrições fechadas, para nenhum time entrar no meio.</p>'
         +'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="closed"><input type="hidden" name="voltar" value="pontuacao">'+c.button({label:"Fechar inscrições",type:"submit"})+'</form>');
-    }else if(regs.length<(Number(t.test_mode)===1?1:2)){
+    }else if(regs.length<1){
       main=panel("Quedas",Number(t.test_mode)===1
         ?'<p class="bh-adm-empty">Modo teste: é preciso ter ao menos uma equipe confirmada para lançar as quedas. Inscreva um time de teste e volte aqui.</p>'
-        :'<p class="bh-adm-empty">É preciso ter ao menos duas equipes confirmadas para lançar as quedas.</p>');
+        :'<p class="bh-adm-empty">Nenhuma equipe confirmada ainda. Quando um time entrar, as quedas já podem ser lançadas — mesmo com um time só.</p>');
     }else if(!allDone){
       const prev=new Map(store.matchResults(t.id).filter(m=>m.round_no===next).map(m=>[m.registration_id,m]));
       // Kills de cada jogador (dono, 2026-12-02): preenchidos, o total do time vira a soma deles
@@ -236,7 +238,12 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
       +'<form method="post" action="/admin/oficial">'+hidden+'<input type="hidden" name="round" value="'+last+'"><input type="hidden" name="operation" value="reopen-round">'
       +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Reabrir a '+h(roundSettings[last-1].label)+' para corrigir (ela volta para a tela de lançamento)</span></label>'
       +c.button({label:"Reabrir para corrigir",variant:"ghost",type:"submit"})+'</form></details>':"";
-    content=chips+main+standing+fix+'<p class="bh-hint"><a class="bh-adm-link" href="'+here+'?secao=regras">Regras de pontuação</a></p>';
+    // Times montando a sala (dono, 2026-12-02): o ADM confirma direto aqui, mesmo incompleto.
+    const rooms=t.status==="closed"||t.status==="open"?store.all("SELECT r.id,r.name,(SELECT COUNT(*) FROM squad_members m WHERE m.room_id=r.id AND m.reserve=0) n FROM squad_rooms r WHERE r.tournament_id=? AND r.status='open' ORDER BY r.id",t.id):[];
+    const roomsBlock=rooms.length?panel("Times montando a sala",'<p class="bh-hint">Ainda não entraram no campeonato. Confirme para lançar as quedas com eles (mesmo incompletos).</p><ul class="bh-adm-rooms">'
+      +rooms.map(x=>'<li><span><b>'+h(x.name)+'</b> <small>'+Number(x.n)+' de '+Number(t.players_per_team||4)+' jogadores</small></span><form method="post" action="/admin/salas/confirmar">'+hidden+'<input type="hidden" name="sala" value="'+Number(x.id)+'">'+c.button({label:"Confirmar no campeonato",type:"submit",size:"sm"})+'</form></li>').join("")+'</ul>'):"";
+    if(!regs.length&&rooms.length)main="";
+    content=chips+roomsBlock+main+standing+fix+'<p class="bh-hint"><a class="bh-adm-link" href="'+here+'?secao=regras">Regras de pontuação</a></p>';
   }
 
   if(section==="classificacao"){

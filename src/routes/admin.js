@@ -24,7 +24,7 @@ const communityData=require("../community");
 const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
-  "/admin/pontuacao/regras","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
+  "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
 function eventForm(form,sess){
@@ -177,6 +177,20 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         store.updateStatus(t.id,form.get("status"),sess.userId);
         await refreshAnnouncement(t.id);
         return redirect(res,"/admin/torneio/"+id+(form.get("voltar")==="pontuacao"?"/pontuacao":""));
+      }
+      if(u.pathname==="/admin/excluir") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato inexistente.");
+        store.deleteTournament(t.id,sess.userId);
+        return redirect(res,"/admin/campeonatos");
+      }
+      if(u.pathname==="/admin/salas/confirmar") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato inexistente.");
+        const sala=store.row("SELECT id FROM squad_rooms WHERE id=? AND tournament_id=?",Number(form.get("sala")),t.id);
+        if(!sala) throw new Error("Sala não encontrada neste campeonato.");
+        require("../squads").adminConfirm(sala.id,sess.userId);
+        return redirect(res,"/admin/torneio/"+id+"/pontuacao");
       }
       // Modo teste (dono, 2026-12-01): time de 1 jogador já se inscreve e o campeonato roda com 1 time.
       if(u.pathname==="/admin/teste") {

@@ -420,7 +420,7 @@ function saveRound(tid,round,rows,actor) {
     if(round!==next) throw new Error(next>t.rounds?'Todas as quedas já foram confirmadas.':`Lance primeiro a Queda ${next}.`);
     const teams=registrations(tid,true);
     // Modo teste (dono, 2026-12-02): dá para lançar as quedas com 1 equipe só.
-    const minTeams=Number(t.test_mode)===1?1:2;
+    const minTeams=1; // dono (2026-12-02): o painel é do ADM; dá para lançar queda com 1 time só
     if(teams.length<minTeams) throw new Error(minTeams===1?'É preciso ter ao menos uma equipe confirmada.':'É preciso ter ao menos duas equipes confirmadas.');
     const byId=new Map((Array.isArray(rows)?rows:[]).map(r=>[Number(r.registrationId),r]));
     const seen=new Set();
@@ -630,7 +630,7 @@ function publishRound(tid,round,actor) {
     if(report.publication) throw new Error('Queda já homologada.');
     if(report.meta.status!=='finished') throw new Error('Marque a partida como Encerrada antes de homologar.');
     // Modo teste: 1 equipe basta (dono, 2026-12-02).
-    if(report.rows.length<(Number(report.tournament.test_mode)===1?1:2)) throw new Error('Registre o resultado de ao menos duas equipes antes de homologar a queda.');
+    if(report.rows.length<1) throw new Error('Registre o resultado de ao menos uma equipe antes de homologar a queda.');
     run('INSERT INTO official_rounds(tournament_id,round_no,published_by) VALUES(?,?,?)',tid,report.round,String(actor));
     audit('official.round.published',tid,actor,JSON.stringify({round:report.round,teams:report.rows.length,winner:report.rows[0].team_name}));
     return roundReport(tid,round);
@@ -654,7 +654,7 @@ function publishFinal(tid,actor) {
     const report=finalReport(tid),t=report.tournament;
     if(t.status!=='closed') throw new Error('Feche as inscrições antes de homologar a final.');
     if(report.publication) throw new Error('Final já homologada.');
-    if(report.rows.filter(r=>r.rounds_played>0).length<(Number(t.test_mode)===1?1:2)) throw new Error('Registre os resultados de pelo menos duas equipes.');
+    if(report.rows.filter(r=>r.rounds_played>0).length<1) throw new Error('Registre os resultados de pelo menos uma equipe.');
     const rounds=roundsForTournament(tid);
     for(const r of rounds) {
       if(r.status!=='finished' || !row('SELECT 1 FROM official_rounds WHERE tournament_id=? AND round_no=?',tid,r.round_no))
@@ -956,7 +956,40 @@ function purgeFinishedTournaments(now=Date.now()) {
   return purged;
 }
 
-module.exports={setTestMode,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+/**
+ * Excluir campeonato pelo painel (dono, 2026-12-02). Apaga o campeonato e tudo que é dele
+ * (inscrições, jogadores, quedas, salas). Recusa se houver pagamento registrado: dinheiro tem
+ * que ficar no histórico — nesse caso, cancele em vez de excluir.
+ */
+function deleteTournament(tid,actor) {
+  const t=tournament(Number(tid));
+  if(!t) throw new Error("Campeonato inexistente.");
+  const paid=row(`SELECT 1 x FROM registrations r WHERE r.tournament_id=? AND (r.payment_id IS NOT NULL
+    OR EXISTS(SELECT 1 FROM payment_events e WHERE e.registration_id=r.id)) LIMIT 1`,t.id);
+  if(paid) throw new Error("Este campeonato tem pagamento registrado e não pode ser excluído. Cancele o campeonato.");
+  const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").map(x=>x.name);
+  const cols=new Map(tables.map(name=>[name,all(`PRAGMA table_info("${name}")`).map(c=>c.name)]));
+  const ids=(sql)=>all(sql,t.id).map(x=>x.id);
+  const regs=ids("SELECT id FROM registrations WHERE tournament_id=?");
+  const players=regs.length?all(`SELECT id FROM players WHERE registration_id IN (${regs.map(()=>"?").join(",")})`,...regs).map(x=>x.id):[];
+  const matches=ids("SELECT id FROM matches WHERE tournament_id=?");
+  const rooms=cols.has("squad_rooms")?ids("SELECT id FROM squad_rooms WHERE tournament_id=?"):[];
+  const wipe=(col,list,skip=[])=>{if(!list.length)return;for(const [name,c] of cols)if(c.includes(col)&&!skip.includes(name))
+    run(`DELETE FROM "${name}" WHERE "${col}" IN (${list.map(()=>"?").join(",")})`,...list);};
+  tx(()=>{
+    wipe("match_id",matches);
+    wipe("player_id",players,["players"]);
+    wipe("room_id",rooms,["squad_rooms"]);
+    wipe("registration_id",regs,["registrations"]);
+    for(const [name,c] of cols)if(c.includes("tournament_id")&&name!=="tournaments"&&name!=="tournament_archive"&&name!=="audit_log")
+      run(`DELETE FROM "${name}" WHERE tournament_id=?`,t.id);
+    run("DELETE FROM tournaments WHERE id=?",t.id);
+    audit("tournament.deleted",t.id,String(actor),t.title);
+  });
+  return {deleted:true,title:t.title};
+}
+
+module.exports={deleteTournament,setTestMode,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,

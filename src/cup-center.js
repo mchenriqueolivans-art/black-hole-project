@@ -68,7 +68,7 @@ function build(tid){
   const teamById=new Map(teams.map(tm=>[tm.id,tm]));
 
   // Times ainda montando na sala (dono, 2026-12-02): aparecem como inscritos, com 0 ponto, até confirmar.
-  const size=Math.max(1,num(t.team_size)||4);
+  const size=Math.max(1,num(t.players_per_team)||4);
   const forming=store.all("SELECT id,name,captain_id,created_at FROM squad_rooms WHERE tournament_id=? AND status='open' ORDER BY id",t.id).map(room=>{
     const mem=store.all("SELECT discord_id,reserve FROM squad_members WHERE room_id=? ORDER BY reserve,slot",room.id);
     const players=mem.map((m,i)=>({id:-(room.id*100+i),registrationId:null,name:social.displayName(m.discord_id,t.game_id),role:num(m.reserve)?"reserva":"jogador",discordId:String(m.discord_id),byRound:{},kills:0,deaths:0,played:0}));

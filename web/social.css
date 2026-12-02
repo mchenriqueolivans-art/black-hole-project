@@ -102,3 +102,9 @@
 .bh-chat-invite{border:1px solid rgba(167,139,250,.55);background:rgba(124,58,237,.18)}
 .bh-chat-invite-acts{display:flex;gap:.4rem;margin-top:.45rem}
 .bh-chat-invite-state{display:block;margin-top:.3rem;opacity:.75}
+
+/* Chat global (dono, 2026-12-02): guilda na lista e aviso das 48 horas */
+.bh-chat-av--guild{border-radius:12px;background:linear-gradient(135deg,#2a1650,#120b22);border:1px solid rgba(167,139,250,.35);font-size:.62rem;letter-spacing:.02em;color:#ddd6fe;overflow:hidden}
+.bh-chat-av--guild img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.bh-chat-tabs button .bh-chat-count{margin-left:6px}
+.bh-chat-ttl{margin:0;padding:4px 12px 8px;font-size:.7rem;color:var(--bh-violet-mute,#a78bfa);text-align:center;opacity:.8}

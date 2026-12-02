@@ -97,7 +97,7 @@ const modulePreloadLinks=modules=>[...new Set(modules.flatMap(file=>[assetUrl(fi
 function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[]}){
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;
-  if(viewer&&viewer.csrf){styles=[...styles,"social.css"];scripts=[...scripts,"ui/convites.js"];}
+  if(viewer&&viewer.csrf){styles=[...styles,"social.css"];scripts=[...scripts.filter(x=>x!=="ui/chat.js"),"ui/convites.js","ui/chat.js"];}
   const csrfMeta=viewer&&viewer.csrf?`<meta name="bh-csrf" content="${h(viewer.csrf)}"><meta name="bh-me" content="${h(viewer.userId)}">`:"";
   // GSAP + ScrollTrigger só servem às revelações [data-reveal]/[data-reveal-group]; o Lenis (rolagem suave) vai sempre.
   const needsReveal=reveal===undefined?/\bdata-reveal/.test(String(body)):Boolean(reveal);

@@ -413,6 +413,6 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
     body,
     // Bolha do chat (amigos e guilda deste jogo): só na página do jogo e só com login.
     styles:[...(dialogs?["game.css","guildas.css"]:["game.css"])],
-    scripts:[...(dialogs?["ui/guildas.js"]:[]),...(cups?["ui/jogo-tipos.js"]:[]),...(session&&!market?["ui/chat.js"]:[])]});
+    scripts:[...(dialogs?["ui/guildas.js"]:[]),...(cups?["ui/jogo-tipos.js"]:[])]});
 }
 module.exports={gameArea};

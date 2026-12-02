@@ -2,9 +2,11 @@
 /*
  * Amigos por jogo, bloqueios, presença e chat (dono, 2026-12-01).
  *
- * - Amizade é SEPARADA POR JOGO: ser amigo no Free Fire não aparece no VALORANT.
- *   Pedido por nick do jogo, ID do jogo ou ID do Discord; o outro aceita.
- * - Chat: conversa entre amigos (dentro do jogo) e o canal da guilda daquele jogo.
+ * - Amizade é GLOBAL (dono, 2026-12-02): um amigo vale para todos os jogos. Pedido por nick ou
+ *   ID de qualquer jogo, nome da conta ou ID do Discord; o outro aceita. As amizades antigas (por
+ *   jogo) são juntadas sozinhas na primeira vez que o módulo é usado (ensureGlobal).
+ * - Chat: conversa entre amigos e o canal de CADA guilda da pessoa (uma por jogo), na mesma lista.
+ * - Mensagens apagam sozinhas depois de 48 horas.
  * - Bloqueio vale para tudo: quem foi bloqueado não chama para sala, não pede amizade
  *   e não manda mensagem. Ele não fica sabendo.
  * - Presença: guardada só na memória do servidor ("visto há menos de 60 s" = online).
@@ -59,28 +61,58 @@ function unblock(me,other){store.run("DELETE FROM user_blocks WHERE blocker_id=?
 function blockedList(me){return store.all("SELECT blocked_id FROM user_blocks WHERE blocker_id=? ORDER BY created_at DESC",String(me)).map(r=>person(r.blocked_id,null));}
 
 // ---- amizades (por jogo) -------------------------------------------------
-function friendship(gameId,a,b){
-  const [low,high]=pair(a,b);
-  return store.row("SELECT * FROM friendships WHERE game_id=? AND low_id=? AND high_id=?",gameId,low,high)||null;
+const ALL="all";
+/** Junta as amizades antigas (por jogo) numa só, global. Roda uma vez por processo. */
+let globalReady=false;
+function ensureGlobal(){
+  if(globalReady)return;
+  globalReady=true;
+  const old=store.all("SELECT * FROM friendships WHERE game_id<>?",ALL);
+  const oldDm=store.all("SELECT DISTINCT channel FROM chat_messages WHERE channel LIKE 'dm:%' AND channel NOT LIKE 'dm:all:%'");
+  if(!old.length&&!oldDm.length)return;
+  store.tx(()=>{
+    for(const r of old){
+      const cur=store.row("SELECT * FROM friendships WHERE game_id=? AND low_id=? AND high_id=?",ALL,r.low_id,r.high_id);
+      if(!cur)store.run("INSERT INTO friendships(game_id,low_id,high_id,requested_by,status,created_at,accepted_at) VALUES(?,?,?,?,?,?,?)",ALL,r.low_id,r.high_id,r.requested_by,r.status,r.created_at,r.accepted_at);
+      else if(r.status==="accepted"&&cur.status!=="accepted")store.run("UPDATE friendships SET status='accepted',accepted_at=? WHERE game_id=? AND low_id=? AND high_id=?",r.accepted_at||null,ALL,r.low_id,r.high_id);
+    }
+    store.run("DELETE FROM friendships WHERE game_id<>?",ALL);
+    for(const {channel} of oldDm){
+      const m=/^dm:[^:]+:(\d+):(\d+)$/.exec(channel);if(!m)continue;
+      const next=`dm:${ALL}:${m[1]}:${m[2]}`;
+      store.run("UPDATE chat_messages SET channel=? WHERE channel=?",next,channel);
+      store.run("UPDATE chat_reports SET channel=? WHERE channel=?",next,channel);
+      store.run("DELETE FROM chat_reads WHERE channel=?",channel);
+    }
+  });
 }
-function areFriends(gameId,a,b){const f=friendship(gameId,a,b);return Boolean(f&&f.status==="accepted");}
+function friendship(_gameId,a,b){
+  ensureGlobal();
+  const [low,high]=pair(a,b);
+  return store.row("SELECT * FROM friendships WHERE game_id=? AND low_id=? AND high_id=?",ALL,low,high)||null;
+}
+function areFriends(_gameId,a,b){const f=friendship(ALL,a,b);return Boolean(f&&f.status==="accepted");}
 
 /** Acha um jogador pelo que a pessoa digitou: nick ou ID no jogo, ou o ID do Discord. */
-function findPlayer(gameId,query){
+function findPlayer(_gameId,query){
   const q=String(query||"").trim().slice(0,40);
   if(q.length<2)fail("Digite o nick ou o ID do jogador.");
   if(ID.test(q)&&community.account(q))return q;
-  const exact=store.row("SELECT discord_id FROM player_profiles WHERE game_id=? AND (nickname=? COLLATE NOCASE OR ingame_id=?) LIMIT 1",gameId,q,q);
+  const exact=store.row("SELECT discord_id FROM player_profiles WHERE nickname=? COLLATE NOCASE OR ingame_id=? LIMIT 1",q,q)
+    ||store.row("SELECT discord_id FROM user_accounts WHERE display_name=? COLLATE NOCASE OR username=? COLLATE NOCASE LIMIT 1",q,q);
   if(exact)return exact.discord_id;
   return null;
 }
 function searchPlayers(me,gameId,query){
-  gameId=requireGameId(gameId);
+  ensureGlobal();gameId=ALL;
   const q=String(query||"").trim().slice(0,40);
   if(q.length<2)return [];
   const like="%"+q.replace(/[\\%_]/g,ch=>"\\"+ch)+"%";
-  const rows=store.all(`SELECT discord_id FROM player_profiles WHERE game_id=? AND discord_id<>? AND (nickname LIKE ? ESCAPE '\\' OR ingame_id=?)
-    ORDER BY nickname COLLATE NOCASE LIMIT 8`,gameId,String(me),like,q);
+  // Todos os jogos (nick/ID do jogo) e o nome da conta.
+  const rows=store.all(`SELECT discord_id,MIN(k) k FROM (
+      SELECT discord_id,nickname k FROM player_profiles WHERE discord_id<>? AND (nickname LIKE ? ESCAPE '\\' OR ingame_id=?)
+      UNION ALL SELECT discord_id,COALESCE(display_name,username) k FROM user_accounts WHERE discord_id<>? AND (display_name LIKE ? ESCAPE '\\' OR username LIKE ? ESCAPE '\\'))
+    GROUP BY discord_id ORDER BY k COLLATE NOCASE LIMIT 8`,String(me),like,q,String(me),like,like);
   if(ID.test(q)&&q!==String(me)&&community.account(q)&&!rows.some(r=>r.discord_id===q))rows.unshift({discord_id:q});
   return rows.filter(r=>!isBlocked(me,r.discord_id)).map(r=>{
     const f=friendship(gameId,me,r.discord_id);
@@ -88,9 +120,9 @@ function searchPlayers(me,gameId,query){
   });
 }
 function requestFriend(me,gameId,target){
-  gameId=requireGameId(gameId);
+  ensureGlobal();gameId=ALL;
   const other=ID.test(String(target))?String(target):findPlayer(gameId,target);
-  if(!other||!community.account(other))fail("Jogador não encontrado neste jogo.");
+  if(!other||!community.account(other))fail("Jogador não encontrado.");
   if(other===String(me))fail("Você não pode adicionar a si mesmo.");
   if(isBlocked(me,other))fail("Não foi possível enviar o pedido para este jogador.");
   const f=friendship(gameId,me,other);
@@ -109,7 +141,7 @@ function requestFriend(me,gameId,target){
   return {status:"sent",friend:person(other,gameId)};
 }
 function answerFriend(me,gameId,other,accept){
-  gameId=requireGameId(gameId);
+  ensureGlobal();gameId=ALL;
   const f=friendship(gameId,me,other);
   if(!f||f.status!=="pending"||f.requested_by===String(me))fail("Pedido de amizade não encontrado.");
   const [low,high]=pair(me,other);
@@ -119,13 +151,13 @@ function answerFriend(me,gameId,other,accept){
   return {status:accept?"friend":"none"};
 }
 function removeFriend(me,gameId,other){
-  gameId=requireGameId(gameId);
+  ensureGlobal();gameId=ALL;
   const [low,high]=pair(me,other);
   store.run("DELETE FROM friendships WHERE game_id=? AND low_id=? AND high_id=?",gameId,low,high);
   return true;
 }
 function friends(me,gameId){
-  gameId=requireGameId(gameId);
+  ensureGlobal();gameId=ALL;
   const rows=store.all(`SELECT CASE WHEN low_id=? THEN high_id ELSE low_id END other,status,requested_by
     FROM friendships WHERE game_id=? AND (low_id=? OR high_id=?)`,String(me),gameId,String(me),String(me));
   const list=[],received=[],sent=[];
@@ -154,31 +186,48 @@ function guildRoster(me,gameId){
   return {guild:{id:g.id,name:g.name,tag:g.tag,unread:unread(me,guildChannel(g.id))},members};
 }
 
+/** Todas as guildas da pessoa (uma por jogo) para a lista de conversas. */
+function myGuilds(me){
+  return community.guildsFor(String(me)).filter(g=>games.findGame(g.game_id)).map(g=>{
+    const game=games.findGame(g.game_id);
+    const members=community.guildMembers(g.id);
+    return {id:g.id,name:g.name,tag:g.tag,logo:community.guildLogo(g)||"",game:game.id,gameName:game.name,
+      members:members.length,online:members.filter(m=>m.discord_id===String(me)||isOnline(m.discord_id)).length,unread:unread(me,guildChannel(g.id))};
+  }).sort((a,b)=>b.unread-a.unread||a.gameName.localeCompare(b.gameName,"pt-BR"));
+}
+
 // ---- chat -----------------------------------------------------------------
-const dmChannel=(gameId,a,b)=>{const [low,high]=pair(a,b);return `dm:${gameId}:${low}:${high}`;};
+const dmChannel=(_gameId,a,b)=>{const [low,high]=pair(a,b);return `dm:${ALL}:${low}:${high}`;};
 const guildChannel=guildId=>`guild:${Number(guildId)}`;
 function unread(me,channel){
   const read=store.row("SELECT last_id FROM chat_reads WHERE discord_id=? AND channel=?",String(me),channel);
-  return store.row("SELECT COUNT(*) n FROM chat_messages WHERE channel=? AND id>? AND sender_id<>?",channel,read?read.last_id:0,String(me)).n;
+  return store.row("SELECT COUNT(*) n FROM chat_messages WHERE channel=? AND id>? AND sender_id<>? AND created_at>?",channel,read?read.last_id:0,String(me),Date.now()-KEEP_MS).n;
 }
-/** Confere se a pessoa pode ler/escrever no canal e devolve {channel,gameId}. */
+/** Confere se a pessoa pode ler/escrever no canal e devolve {channel,gameId}. Alvo: id do amigo, "g<id da guilda>" ou "guild" (a guilda daquele jogo). */
 function resolveChannel(me,gameId,target){
-  gameId=requireGameId(gameId);
+  ensureGlobal();
+  const gm=/^g(\d{1,12})$/.exec(String(target||""));
+  if(gm){
+    const g=store.row("SELECT id,game_id FROM esports_guilds WHERE id=?",Number(gm[1]));
+    if(!g||!community.member(g.id,String(me)))fail("Você não está nessa guilda.");
+    return {channel:guildChannel(g.id),gameId:g.game_id,kind:"guild"};
+  }
   if(target==="guild"){
+    gameId=requireGameId(gameId);
     const g=guildOf(me,gameId);
     if(!g)fail("Você não está em uma guilda deste jogo.");
     return {channel:guildChannel(g.id),gameId,kind:"guild"};
   }
   const other=String(target||"");
   if(!ID.test(other))fail("Conversa inválida.");
-  if(!areFriends(gameId,me,other))fail("Vocês não são amigos neste jogo.");
+  if(!areFriends(ALL,me,other))fail("Vocês não são amigos.");
   if(isBlocked(me,other))fail("Não é possível conversar com este jogador.");
-  return {channel:dmChannel(gameId,me,other),gameId,kind:"dm",other};
+  return {channel:dmChannel(ALL,me,other),gameId:ALL,kind:"dm",other};
 }
 function messages(me,gameId,target,afterId=0){
   const {channel,gameId:g}=resolveChannel(me,gameId,target);
   const after=Math.max(0,Number(afterId)||0);
-  const rows=store.all(`SELECT id,sender_id,body,created_at,kind,ref_id FROM chat_messages WHERE channel=? AND id>? ORDER BY id DESC LIMIT 60`,channel,after).reverse();
+  const rows=store.all(`SELECT id,sender_id,body,created_at,kind,ref_id FROM chat_messages WHERE channel=? AND id>? AND created_at>? ORDER BY id DESC LIMIT 60`,channel,after,Date.now()-KEEP_MS).reverse();
   if(rows.length){
     const last=rows[rows.length-1].id;
     store.run(`INSERT INTO chat_reads(discord_id,channel,last_id) VALUES(?,?,?)
@@ -214,8 +263,8 @@ function send(me,gameId,target,body,now=Date.now()){
 // ---- proteção do chat (dono, 2026-12-01: "precisamos ter proteção de chat") ------------
 const PER_5S=5,PER_MIN=30;
 const DAY=24*60*60*1000;
-const KEEP_MS=90*DAY;            // mensagens com mais de 90 dias são apagadas
-const INVITE_TTL=7*DAY;          // convite de guilda pelo chat vale 7 dias
+const KEEP_MS=48*60*60*1000;     // dono (2026-12-02): mensagens somem sozinhas depois de 48 horas
+const INVITE_TTL=KEEP_MS;        // convite de guilda pelo chat vale o mesmo tempo da mensagem
 // Links só de sites conhecidos: golpe e convite de outro servidor ficam de fora.
 const SAFE_HOSTS=["blackholecup.com.br","youtube.com","youtu.be","twitch.tv","tiktok.com","instagram.com","x.com","twitter.com","kick.com"];
 const LINK=/(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|ly|me|br|app|site|link|shop|top|ru|cc|tv|be|co|info|online|store|click|live|biz|gl|to|vip|pro|fun))(?=[\/?#:\s]|$)/gi;
@@ -321,18 +370,27 @@ function inviterGuild(me,gameId){
   const m=community.member(g.id,String(me));
   return m&&(m.role==="owner"||Number(m.is_staff)===1)?g:null;
 }
-/** Para a conversa com um amigo: dá para convidá-lo para a minha guilda? */
+/** Guildas (de qualquer jogo) em que eu sou líder/staff e posso convidar este amigo. */
+function inviteOptions(me,target){
+  return community.guildsFor(String(me)).filter(g=>games.findGame(g.game_id)&&inviterGuild(me,g.game_id)).map(g=>{
+    const pending=store.row("SELECT id FROM chat_guild_invites WHERE guild_id=? AND to_id=? AND status='pending' AND created_at>?",g.id,String(target),Date.now()-INVITE_TTL);
+    return {guild:{id:g.id,name:g.name,tag:g.tag},game:g.game_id,gameName:games.findGame(g.game_id).name,
+      inGuild:community.joinedGuildOfGame(String(target),g.game_id),pending:Boolean(pending)};
+  });
+}
+/** Para a conversa com um amigo: dá para convidá-lo para a minha guilda? Com jogo: só a daquele jogo; sem: {guilds:[...]}. */
 function inviteInfo(me,gameId,target){
   if(target==="guild"||!ID.test(String(target||"")))return null;
-  const game=requireGameId(gameId);
-  const g=inviterGuild(me,game);
-  if(!g)return null;
-  const pending=store.row("SELECT id FROM chat_guild_invites WHERE guild_id=? AND to_id=? AND status='pending' AND created_at>?",g.id,String(target),Date.now()-INVITE_TTL);
-  return {guild:{id:g.id,name:g.name,tag:g.tag},inGuild:community.joinedGuildOfGame(String(target),game),pending:Boolean(pending)};
+  const opts=inviteOptions(me,target);
+  if(games.findGame(gameId))return opts.find(o=>o.game===gameId)||null;
+  return opts.length?{guilds:opts}:null;
 }
-function inviteToGuild(me,gameId,target,now=Date.now()){
-  const resolved=resolveChannel(me,gameId,target);
-  const {channel,gameId:game,other}=resolved;
+/** gameOrGuild: id do jogo ou id numérico da guilda para a qual convidar. */
+function inviteToGuild(me,gameOrGuild,target,now=Date.now()){
+  const resolved=resolveChannel(me,ALL,target);
+  const {channel,other}=resolved;
+  const byId=/^\d{1,12}$/.test(String(gameOrGuild))?store.row("SELECT game_id FROM esports_guilds WHERE id=?",Number(gameOrGuild)):null;
+  const game=byId?byId.game_id:requireGameId(gameOrGuild);
   if(!other)fail("Convite de guilda só pela conversa privada com um amigo.");
   guardSender(me,now);
   const g=inviterGuild(me,game);
@@ -384,9 +442,10 @@ function answerGuildInvite(me,inviteId,accept,now=Date.now()){
   if(done.accepted)community.clearLookingForGuild(String(me));
   return done;
 }
-// ---- limpeza: mensagens com mais de 90 dias -------------------------------------------
+// ---- limpeza: mensagens com mais de 48 horas ------------------------------------------
 function purgeOld(now=Date.now()){
   const r=store.run("DELETE FROM chat_messages WHERE created_at<?",now-KEEP_MS);
+  store.run("DELETE FROM chat_reads WHERE channel NOT IN (SELECT DISTINCT channel FROM chat_messages)");
   store.run("UPDATE chat_guild_invites SET status='expired' WHERE status='pending' AND created_at<=?",now-INVITE_TTL);
   store.run("DELETE FROM chat_mutes WHERE until<?",now);
   return r.changes;
@@ -395,21 +454,21 @@ function purgeOld(now=Date.now()){
 /** Avisa em tempo real quem participa da conversa (servidor do chat; sem o texto da mensagem). */
 function notifyChannel(resolved,me){
   try{
-    if(resolved.kind==="dm")return realtime.publish([resolved.other,String(me)],{type:"chat",game:resolved.gameId});
+    if(resolved.kind==="dm")return realtime.publish([resolved.other,String(me)],{type:"chat",game:ALL});
     const g=/^guild:(\d+)$/.exec(resolved.channel);
     if(g)realtime.publish(community.guildMembers(Number(g[1])).map(m=>m.discord_id),{type:"chat",game:resolved.gameId});
   }catch{/* tempo real é opcional */}
 }
-/** Resumo para a bolha: total de não lidas no jogo (amigos + guilda) e pedidos recebidos. */
-function summary(me,gameId){
-  const f=friends(me,gameId);
-  const g=guildRoster(me,gameId);
-  return {unread:f.friends.reduce((s,x)=>s+x.unread,0)+(g.guild?g.guild.unread:0),requests:f.received.length,
+/** Resumo para a bolha: não lidas de todos os amigos e de todas as guildas, e pedidos recebidos. */
+function summary(me){
+  const f=friends(me);
+  const gs=myGuilds(me);
+  return {unread:f.friends.reduce((s,x)=>s+x.unread,0)+gs.reduce((s,x)=>s+x.unread,0),requests:f.received.length,
     online:f.friends.filter(x=>x.online).length};
 }
 
 module.exports={touch,isOnline,person,displayName,isBlocked,block,unblock,blockedList,friendship,areFriends,
-  searchPlayers,requestFriend,answerFriend,removeFriend,friends,guildOf,guildRoster,messages,send,summary,
+  searchPlayers,requestFriend,answerFriend,removeFriend,friends,guildOf,guildRoster,myGuilds,messages,send,summary,ensureGlobal,
   dmChannel,guildChannel,ONLINE_MS,
   report,openReports,countOpenReports,decideReport,unmute,mutedUntil,inviteInfo,inviteToGuild,answerGuildInvite,purgeOld,
   checkLinks,maskWords};
