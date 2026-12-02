@@ -88,10 +88,11 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.02-8",
+  version:"2026.12.02-9",
   // Teclas que o "teste de menu" aperta (as mais usadas para abrir menu de cheat).
   menu_probe_keys:["Insert","Home","End","Delete","F8","RightShift"],
-  min_app_version:"1.0.0",
+  // Dono (2026-12-02): versão velha é recusada e o app avisa para baixar a nova.
+  min_app_version:/^\d+\.\d+\.\d+$/.test(String(process.env.HIDRA_MIN_APP_VERSION||""))?process.env.HIDRA_MIN_APP_VERSION:"1.9.0",
   heartbeat_seconds:10,
   // Conferência do PC é automática (dono, 2026-12-02): a cada 60 s, 30 s com o jogo aberto, e uma
   // completa na hora em que o jogo abre. O "Conferir PC agora" da staff é só para não esperar.

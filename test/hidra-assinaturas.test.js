@@ -1,4 +1,5 @@
 "use strict";
+process.env.HIDRA_MIN_APP_VERSION="1.0.0"; // testes antigos usam apps 1.0–1.8
 // Hidra AC — assinaturas aprendidas: impressão digital marcada vale em todos os PCs (2026-12-02).
 const test=require("node:test");
 const assert=require("node:assert/strict");

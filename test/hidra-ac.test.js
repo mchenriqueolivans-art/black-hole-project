@@ -1,4 +1,5 @@
 "use strict";
+process.env.HIDRA_MIN_APP_VERSION="1.0.0"; // testes antigos usam apps 1.0–1.8
 // Hidra Ant Cheater (Hidra AC): pareamento, sinal, achados, prints e banimentos (dono, 2026-12-01).
 const test=require("node:test");
 const assert=require("node:assert/strict");

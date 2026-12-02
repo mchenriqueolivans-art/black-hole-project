@@ -1,4 +1,5 @@
 "use strict";
+process.env.HIDRA_MIN_APP_VERSION="1.0.0"; // testes antigos usam apps 1.0–1.8
 // Hidra AC — relatório de telagem (USN, Prefetch, lixeira...) pela API e na tela da staff (2026-12-02).
 const test=require("node:test");
 const assert=require("node:assert/strict");

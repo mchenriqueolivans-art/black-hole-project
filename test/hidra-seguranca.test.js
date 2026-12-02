@@ -1,4 +1,5 @@
 "use strict";
+process.env.HIDRA_MIN_APP_VERSION="1.0.0"; // testes antigos usam apps 1.0–1.8
 // Hidra AC — segurança (dono, 2026-12-02): prints/telagens criptografados no disco, auditoria de ações e
 // acessos da staff, e o comando "teste de menu".
 const test=require("node:test");

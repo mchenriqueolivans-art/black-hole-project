@@ -1,4 +1,5 @@
 "use strict";
+process.env.HIDRA_MIN_APP_VERSION="1.0.0"; // testes antigos usam apps 1.0–1.8
 // Hidra AC pelo servidor HTTP de verdade: app (/api/ac/*), página do jogador e painel (2026-12-01).
 const test=require("node:test");
 const assert=require("node:assert/strict");
