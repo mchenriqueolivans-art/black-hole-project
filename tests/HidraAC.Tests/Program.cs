@@ -283,6 +283,7 @@ t.True(new ApiResult<HeartbeatResponse> { Status = 401 }.Revoked, "401 = revoked
 t.True(new ApiResult<HeartbeatResponse> { Status = 426 }.Outdated, "426 = outdated");
 
 V11Tests.Run(t);
+R5Tests.Run(t);
 
 return t.Finish();
 

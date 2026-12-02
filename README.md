@@ -37,6 +37,12 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   cronômetro de 40 s, minimiza o jogo e bloqueia mouse/teclado. A liberação é garantida (fim normal,
   timer de 45 s, saída do processo). Depois fica na tela "Banido" e consulta o servidor a cada 5 min.
   `HidraAC.exe --ban-preview` mostra a trava por 8 s sem bloquear nada (Esc fecha).
+- **Relatório de telagem** (`/api/ac/relatorio`, JSON em gzip): ao abrir, quando o jogo abre e no
+  comando `report` da staff (no máximo 1 a cada 2 min, fora o pedido). Seções: USN Journal (lido com
+  `FSCTL_READ_USN_JOURNAL`, caminho pelo id da pasta, teto de 20 s por volume), Prefetch (com última
+  execução e nº de execuções do `.pf`), BAM, PCA, lixeira (`$I`), Downloads, Recent (`.lnk`) e logs de
+  jogos (`game_log_dirs`). Só nomes, caminhos, datas e tamanhos; roda em thread de prioridade mínima.
+  Sem admin, USN/Prefetch/BAM saem omitidos e marcados em `truncated`.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
