@@ -174,6 +174,22 @@ function flagExistingSightings(sha,label,severity,now){
     if(device)hidra.addFindings(device,{findings:[{code:"HASH_MATCH",severity,label,detail:s.path||s.name}]},{now});
   }
 }
+/*
+ * Arquivo disfarçado (dono, 2026-12-02: "existe xiater dentro de png e jpg, pdf também"). O jeito honesto e certeiro
+ * de pegar isso é a DUPLA EXTENSÃO: um executável que finge ser imagem/documento ("cheat.png.exe", "mapa.pdf.scr").
+ * Um .png de verdade não roda; um .png.exe é sempre um programa se passando por foto. Não varre o conteúdo das
+ * imagens (lento, invasivo e não acha cheat): olha só o nome do que o app já mandou.
+ */
+const DISGUISE=/\.(png|jpe?g|gif|bmp|webp|pdf|txt|docx?|xlsx?|pptx?|mp4|mp3|zip|rar|jpg)\.(exe|scr|bat|cmd|com|pif|vbs|js|jse|wsf|lnk|ps1|msi)$/i;
+function disguiseHit(f){
+  const name=clip(f?.name,160),path=clip(f?.path,400);
+  const alvo=path||name;
+  if(!DISGUISE.test(name)&&!DISGUISE.test(path))return null;
+  if(hidra.trustedPath(alvo))return null;
+  const real=(/\.([a-z0-9]+)$/i.exec(name)||[])[1]||"";
+  return {code:"MASQUERADE",severity:"high",label:"Arquivo disfarçado de imagem ou documento",
+    detail:clip(name+" é na verdade um ."+real.toLowerCase()+" — "+(path||""),300)};
+}
 /** POST /api/ac/arquivos. */
 function addFiles(device,body,{now=Date.now()}={}){
   const list=Array.isArray(body?.files)?body.files:null;
@@ -205,6 +221,8 @@ function addFiles(device,body,{now=Date.now()}={}){
       accepted++;
       const sig=known.get(sha);
       if(sig)hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:path||name});
+      const disg=disguiseHit({name,path});
+      if(disg)hits.push(disg);
     }
   });
   if(hits.length)hidra.addFindings(device,{findings:hits.slice(0,50)},{now});
