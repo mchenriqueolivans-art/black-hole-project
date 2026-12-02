@@ -250,7 +250,7 @@ function cupHero(game,guildActions,tournaments,{session,loginHref,market=false})
     const live=isLive(t),closedSoon=false;
     const sl=cupSlots(t),n=Math.max(1,Number(t.players_per_team)||1),left=live?"":countdown(t.starts_at);
     const forming=store.row("SELECT COUNT(*) n FROM squad_rooms WHERE tournament_id=? AND status='open'",t.id).n;
-    const cardArt=h(assetUrl(typeArt(game.id,typeOf(t).id)));
+    const cardArt=h(assetUrl("images/card-trofeu.webp")); // troféu no cartão (dono, 2026-12-02)
     card=`<article class="bh-gt-next" data-type="${h(typeOf(t).id)}">
       <span class="bh-gt-next-media" aria-hidden="true"><img class="bh-gt-next-art" src="${cardArt}" alt="" loading="eager"></span>
       <div class="bh-gt-next-body"><p class="bh-gt-next-kicker${live?" is-live":""}">${live?"Ao vivo":closedSoon?"Vagas fechadas":"Próxima copa"} · ${h(typeOf(t).name)}</p>
