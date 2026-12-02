@@ -40,7 +40,20 @@ function signaturesTab(session,back){
   return panel("Nova assinatura",add,{hint:"Vale para todos os PCs no próximo sinal (até 10 s). Texto (string) é procurado dentro de executáveis sem assinatura digital ou em Downloads/Área de Trabalho/Temp; nunca em documentos nem dentro do jogo."})
     +panel("Sugestões",table("Sugestões",'<th>Arquivo</th><th>Impressão digital</th><th>Tamanho</th><th>Onde apareceu</th><th></th>',sug,"Nenhuma sugestão agora. Aparecem aqui arquivos sem assinatura digital vistos em PCs de contas banidas.",5),
       {hint:"Arquivos raros (no máximo 3 contas), sem assinatura digital, que apareceram em PCs de contas banidas. Confira o nome e o caminho antes de marcar.",flush:true})
-    +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",7),{flush:true});
+    +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",7),{flush:true})
+    +probeKeysPanel(session,back);
+}
+
+/** Teclas que o "Teste de menu" aperta no PC do jogador (padrão do Hidra ou as escolhidas pela staff). */
+function probeKeysPanel(session,back){
+  const {panel}=kit();
+  const {keys,custom}=ass.probeKeys();
+  const form=`<form method="post" action="/admin/hidra/teclas" class="bh-hd-sigform">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
+      <label>Teclas, separadas por vírgula (até 10)<input class="bh-input" name="teclas" maxlength="200" value="${h(keys.join(", "))}" placeholder="Insert, Home, End, Delete, F8, RightShift"></label>
+      ${c.button({label:"Salvar teclas",type:"submit"})}</form>
+    <p class="bh-hd-sub">${custom?"Lista escolhida pela staff. Apague o campo e salve para voltar ao padrão do Hidra.":"Usando o padrão do Hidra."}
+      Aceita: Insert, Home, End, Delete, PageUp, PageDown, F1 a F24, RightShift, LeftShift, RightCtrl, LeftCtrl, RightAlt, Tab, CapsLock, Numpad0, uma letra ou um número.</p>`;
+  return panel("Teclas do teste de menu",form,{hint:"O teste de menu (na página do jogador, coluna Revelar cheat) aperta estas teclas com o jogo aberto e compara a tela e as janelas antes e depois. Se um cheat novo abre com outra tecla, acrescente aqui: vale para todos os PCs no próximo sinal."});
 }
 
 function filesPanel(session,discordId,back){

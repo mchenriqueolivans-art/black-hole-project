@@ -271,9 +271,37 @@ test("política v1.4: listas de overlay, handle, elevado e disfarce chegam ao ap
   assert.deepEqual(ass.policy().menu_probe_keys,hidra.POLICY.menu_probe_keys,"lista inválida = volta para as fixas");
   store.run("DELETE FROM hidra_settings WHERE key='menu_probe_keys'");
   ass.invalidate();
+  assert.deepEqual(ass.setProbeKeys(org,"F8, rightshift;F8  x").keys,["F8","rightshift","x"],"aceita vírgula/espaço e tira repetida");
+  assert.deepEqual(ass.policy().menu_probe_keys,["F8","rightshift","x"]);
+  assert.match(store.row("SELECT metadata FROM audit_logs WHERE event='hidra.probe_keys' ORDER BY id DESC LIMIT 1").metadata,/F8, rightshift, x/);
+  assert.throws(()=>ass.setProbeKeys(org,"F8, Banana"),/Tecla desconhecida: "Banana"/);
+  assert.throws(()=>ass.setProbeKeys(org,"F25"),/Tecla desconhecida/);
+  assert.throws(()=>ass.setProbeKeys(org,"a b c d e f g h i j k"),/No máximo 10/);
+  assert.deepEqual(ass.probeKeys().keys,["F8","rightshift","x"],"erro não muda o que estava salvo");
+  assert.deepEqual(ass.setProbeKeys(org,"  "),{keys:hidra.POLICY.menu_probe_keys,custom:false},"vazio volta para as fixas");
   assert.throws(()=>ass.addSignature(org,{kind:"process",value:"ce"}),/4 a 80/);
   assert.throws(()=>ass.addSignature(org,{kind:"window",value:"abc"}),/4 a 80/);
   const id=ass.addSignature(org,{kind:"process",value:"trainerx"});
   assert.ok(ass.policy().signatures.processes.some(s=>s.match==="trainerx"));
   ass.removeSignature(org,id);
+});
+
+test("painel: staff troca as teclas do teste de menu pela aba Assinaturas",async()=>{
+  const ass=require("../src/hidra-assinaturas");
+  let page=await (await get("/admin/hidra?aba=assinaturas")).text();
+  assert.match(page,/Teclas do teste de menu/);
+  assert.match(page,/name="teclas"[^>]*value="Insert, Home, End, Delete, F8, RightShift"/);
+  assert.match(page,/Usando o padrão do Hidra/);
+  const ok=await form("/admin/hidra/teclas",{teclas:"Insert, F9",voltar:"/admin/hidra?aba=assinaturas"});
+  assert.equal(ok.status,302);
+  assert.deepEqual(ass.policy().menu_probe_keys,["Insert","F9"]);
+  page=await (await get("/admin/hidra?aba=assinaturas")).text();
+  assert.match(page,/value="Insert, F9"/);
+  assert.match(page,/Lista escolhida pela staff/);
+  const bad=await form("/admin/hidra/teclas",{teclas:"<script>"});
+  assert.equal(bad.status,400);
+  assert.doesNotMatch(await bad.text(),/<script>"/);
+  assert.match(await (await get("/admin/hidra?aba=auditoria")).text(),/Trocou as teclas do teste de menu/);
+  await form("/admin/hidra/teclas",{teclas:""});
+  assert.equal(ass.probeKeys().custom,false);
 });

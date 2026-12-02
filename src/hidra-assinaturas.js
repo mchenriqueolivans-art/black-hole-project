@@ -39,14 +39,44 @@ function policy(){
     if(r.kind==="hash")signatures.hashes.push({sha256:r.value,label:r.label,severity:r.severity});
     else signatures[list].push({match:r.value,label:r.label,severity:r.severity});
   }
-  // Teclas do teste de menu: as fixas, ou as guardadas em hidra_settings('menu_probe_keys') (lista JSON, até 10).
-  let keys=base.menu_probe_keys;
-  try{const saved=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key='menu_probe_keys'")?.value||"null");
-    if(Array.isArray(saved)&&saved.length&&saved.length<=10&&saved.every(k=>/^[A-Za-z0-9]{1,20}$/.test(String(k))))keys=saved.map(String);}catch{/* fica com as fixas */}
+  const keys=probeKeys().keys;
   const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys])).digest("hex").slice(0,8);
   const value={...base,version:base.version+"+"+rev,signatures,menu_probe_keys:keys};
   cache={at:Date.now(),value};
   return value;
+}
+
+// ---- teclas do teste de menu ------------------------------------------------------------------
+// Só nomes que o app conhece (hidra-ac: MenuProbeRules.VirtualKey). Tecla desconhecida o app ignora,
+// então recusar aqui evita a staff achar que testou uma tecla que nunca foi apertada.
+const PROBE_KEY=/^(?:insert|home|end|delete|pageup|pagedown|rightshift|leftshift|rightctrl|leftctrl|rightalt|tab|capslock|numpad0|f(?:[1-9]|1[0-9]|2[0-4])|[a-z0-9])$/i;
+const MAX_PROBE_KEYS=10;
+/** Teclas em uso: as fixas, ou as guardadas pela staff em hidra_settings('menu_probe_keys'). */
+function probeKeys(){
+  const fixed=hidra.POLICY.menu_probe_keys;
+  try{
+    const saved=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key='menu_probe_keys'")?.value||"null");
+    if(Array.isArray(saved)&&saved.length&&saved.length<=MAX_PROBE_KEYS&&saved.every(k=>typeof k==="string"&&PROBE_KEY.test(k)))return {keys:saved,custom:true};
+  }catch{/* fica com as fixas */}
+  return {keys:[...fixed],custom:false};
+}
+/** Staff troca as teclas (texto separado por vírgula ou espaço). Vazio = volta para as fixas. */
+function setProbeKeys(adminId,text,{now=Date.now()}={}){
+  const seen=new Set(),keys=[];
+  for(const raw of String(text??"").split(/[\s,;]+/)){
+    const k=raw.trim();
+    if(!k)continue;
+    if(!PROBE_KEY.test(k))throw new hidra.HidraError(400,"invalid_key","Tecla desconhecida: \""+clip(k,20)+"\". Use Insert, Home, End, Delete, PageUp, PageDown, F1 a F24, RightShift, LeftShift, RightCtrl, LeftCtrl, RightAlt, Tab, CapsLock, Numpad0, ou uma letra/número.");
+    if(seen.has(k.toLowerCase()))continue;
+    seen.add(k.toLowerCase());keys.push(k);
+  }
+  if(keys.length>MAX_PROBE_KEYS)throw new hidra.HidraError(400,"too_many_keys","No máximo "+MAX_PROBE_KEYS+" teclas (cada uma leva alguns segundos no PC do jogador).");
+  if(!keys.length)store.run("DELETE FROM hidra_settings WHERE key='menu_probe_keys'");
+  else store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES('menu_probe_keys',?,?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,JSON.stringify(keys),String(adminId),now);
+  store.audit("hidra.probe_keys",null,String(adminId),keys.length?keys.join(", "):"padrão");
+  invalidate();
+  return probeKeys();
 }
 
 // ---- cadastro pela staff ----------------------------------------------------------------------
@@ -151,4 +181,4 @@ function shaForPath(deviceId,path){
   return store.row("SELECT sha256 FROM hidra_file_sightings WHERE device_id=? AND path=? ORDER BY last_seen DESC LIMIT 1",Number(deviceId),String(path||""))?.sha256||null;
 }
 
-module.exports={policy,invalidate,addSignature,removeSignature,signatures,addFiles,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL};
+module.exports={policy,invalidate,probeKeys,setProbeKeys,addSignature,removeSignature,signatures,addFiles,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL};
