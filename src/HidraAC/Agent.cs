@@ -43,6 +43,9 @@ public sealed class Agent : IDisposable
     private readonly TokenStore _store;
     private readonly InputMonitor _input = new();
     private readonly FingerprintCache _fingerprints = new();
+    private volatile bool _paused;
+    private volatile PcInfo? _pc;
+    private volatile bool _pcSent;
     private readonly Scanner _scanner;
     private readonly PrintScheduler _printScheduler = new();
     private readonly ScanScheduler _scanScheduler = new();
@@ -203,6 +206,7 @@ public sealed class Agent : IDisposable
             catch (OperationCanceledException) { return; }
             RequestReport(ReportReasons.Start);
         });
+        if (_pc is null) _ = Task.Run(() => { try { _pc = PcInfoCollector.Collect(IsAdmin); } catch (Exception ex) { Log.Warn("info do PC falhou", ex); } });
         try { _input.Start(); }
         catch (Exception ex) { Log.Warn("monitor de entrada falhou; seguindo sem ele", ex); }
         if (_device?.StartWithWindows == true) _ = Task.Run(() => ApplyAutostart(true)); // exe mudou de lugar? atualiza
@@ -405,6 +409,7 @@ public sealed class Agent : IDisposable
             Debugger = SystemProbe.DebuggerAttached(),
             Admin = IsAdmin,
             Monitors = SafeMonitorCount(),
+            Pc = _pcSent ? null : _pc,
         };
         var r = await _api.PostJsonAsync<HeartbeatResponse>("api/ac/sinal", req, true, ct).ConfigureAwait(false);
         NoteResult(r);
@@ -418,10 +423,12 @@ public sealed class Agent : IDisposable
         if (!r.Ok) return policy.HeartbeatSeconds;
 
         var resp = r.Data!;
+        if (req.Pc is not null) _pcSent = true;
+        SetPaused(resp.Paused == true);
         if (!string.IsNullOrEmpty(resp.PolicyVersion) && resp.PolicyVersion != policy.Version)
             await RefreshPolicyAsync(ct).ConfigureAwait(false);
 
-        switch (resp.Command)
+        switch (_paused ? null : resp.Command)
         {
             case "print":
                 Log.Info("comando: print");
@@ -469,6 +476,7 @@ public sealed class Agent : IDisposable
             catch (OperationCanceledException) { return; }
 
             var due = _scanScheduler.Due(DateTime.UtcNow, _gameOpen, CurrentPolicy, out var why);
+            if (_paused) continue; // "Parar analise": sem varredura (o agendador continua contando)
             if (!woke && !due) continue;
             if (why == "jogo abriu") Log.Info("jogo abriu: varredura na hora");
             try
@@ -559,7 +567,7 @@ public sealed class Agent : IDisposable
                 }
                 if (changed) Publish();
 
-                if (_printScheduler.Tick(DateTime.UtcNow, state.Running, policy, out var why))
+                if (_printScheduler.Tick(DateTime.UtcNow, state.Running, policy, out var why) && !_paused)
                 {
                     Log.Info("print periodico: " + why);
                     await CaptureAndUploadAsync(PrintReasons.Periodic, ct).ConfigureAwait(false);
@@ -580,6 +588,7 @@ public sealed class Agent : IDisposable
 
     private async Task CaptureAndUploadAsync(string reason, CancellationToken ct)
     {
+        if (_paused) return; // "Parar analise"
         try
         {
             await _printLock.WaitAsync(ct).ConfigureAwait(false);
@@ -681,6 +690,19 @@ public sealed class Agent : IDisposable
         return findings;
     }
 
+    // ------------------------------------------------------------------ parar analise (v1.4)
+
+    /// <summary>true enquanto a organizacao pausou a analise (so o sinal continua; o jogador segue vendo "Protegido").</summary>
+    public bool Paused => _paused;
+
+    private void SetPaused(bool paused)
+    {
+        if (_paused == paused) return;
+        _paused = paused;
+        Log.Info(paused ? "analise PARADA pela organizacao (so o sinal continua)" : "analise retomada pela organizacao");
+        if (!paused) TriggerScan();
+    }
+
     // ------------------------------------------------------------------ impressoes digitais (v1.3)
 
     /// <summary>Manda os hashes novos desta execucao (ate 500 por envio). false = parar (401/403/426).</summary>
@@ -707,7 +729,7 @@ public sealed class Agent : IDisposable
     /// <summary>Gera e envia o relatorio (inicio/jogo/pedido). No maximo 1 a cada 2 min, exceto pedido da staff.</summary>
     public void RequestReport(string reason)
     {
-        if (_device is null || _phase != AgentPhase.Running) return;
+        if (_device is null || _phase != AgentPhase.Running || _paused) return;
         lock (_lock)
         {
             if (!ReportRules.CanGenerate(reason, _lastReportUtc, DateTime.UtcNow)) return;

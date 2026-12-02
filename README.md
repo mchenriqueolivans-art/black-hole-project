@@ -43,7 +43,7 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   execução e nº de execuções do `.pf`), BAM, PCA, lixeira (`$I`), Downloads, Recent (`.lnk`) e logs de
   jogos (`game_log_dirs`). Só nomes, caminhos, datas e tamanhos; roda em thread de prioridade mínima.
   Sem admin, USN/Prefetch/BAM saem omitidos e marcados em `truncated`.
-- **Assinaturas aprendidas** (v1.3): SHA-256 de executáveis (processos fora de `C:Windows`, drivers que
+- **Assinaturas aprendidas** (v1.3): SHA-256 de executáveis (processos fora de `C:\Windows`, drivers que
   não são da Microsoft, DLLs do jogo, Downloads/Desktop/Temp), com assinante (Authenticode ou catálogo do
   Windows). Hashes novos vão em `/api/ac/arquivos`; `HASH_MATCH` e `STRING_MATCH` comparam com
   `signatures.hashes`/`strings` da política a cada varredura (assinatura nova da staff vale na hora).
