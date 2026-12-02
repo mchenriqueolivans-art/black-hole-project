@@ -27,6 +27,8 @@ internal sealed class MainForm : Form
     private readonly TextBox _code = new();
     private readonly GradientButton _connect = new();
     private string _codeError = "";
+    private bool _codeFromClipboard;   // o campo foi preenchido com o codigo copiado na sala
+    private string _lastClipboardCode = "";
 
     // tela de status
     private bool _servicesExpanded;
@@ -76,6 +78,12 @@ internal sealed class MainForm : Form
         _code.ShortcutsEnabled = true;
         _code.TextChanged += (_, _) =>
         {
+            if (!_fillingFromClipboard && _codeFromClipboard)
+            {
+                _codeFromClipboard = false;
+                if (_connect.Enabled) _connect.Text = "Conectar";
+                Invalidate();
+            }
             var f = PairCode.FormatPartial(_code.Text);
             if (f != _code.Text)
             {
@@ -334,7 +342,7 @@ internal sealed class MainForm : Form
     {
         PaintEmblem(g, new PointF(D(210), D(144)), Theme.Accent, Theme.Accent2, ' ');
         Draw.Text(g, "Conecte este PC", F("state", () => Theme.Display(D(26))), Theme.Text, R(24, 212, 372, 38), StringAlignment.Center);
-        Draw.Text(g, "Digite o código que aparece no site", F("ctx", () => Theme.Body(D(13))), Theme.Muted, R(24, 250, 372, 20), StringAlignment.Center);
+        Draw.Text(g, "Cole o código da sala do campeonato", F("ctx", () => Theme.Body(D(13))), Theme.Muted, R(24, 250, 372, 20), StringAlignment.Center);
 
         var box = FieldBox;
         using (var path = Draw.RoundRect(box, D(14)))
@@ -345,11 +353,16 @@ internal sealed class MainForm : Form
             g.DrawPath(pen, path);
         }
 
-        // "Gere seu codigo em blackholecup.com.br/hidra" com o endereco em roxo
+        // Codigo veio do "Copiar codigo" da sala: selo verde. Senao, a dica de onde pegar (botao da sala em roxo).
         var hintFont = F("hint", () => Theme.Body(D(12)));
-        const string a = "Gere seu código em ", b = "blackholecup.com.br/hidra";
-        using (var fmt = (StringFormat)StringFormat.GenericTypographic.Clone())
+        const string a = "Na sala do campeonato, clique em ", b = "Copiar código";
+        if (_codeFromClipboard)
         {
+            Draw.Text(g, "✓  Código copiado na sala detectado", F("hintok", () => Theme.Body(D(12), FontStyle.Bold)), Theme.Ok, R(24, 424, 372, 20), StringAlignment.Center);
+        }
+        else
+        {
+            using var fmt = (StringFormat)StringFormat.GenericTypographic.Clone();
             fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
             var wa = g.MeasureString(a, hintFont, PointF.Empty, fmt).Width;
             var wb = g.MeasureString(b, hintFont, PointF.Empty, fmt).Width;
@@ -590,6 +603,47 @@ internal sealed class MainForm : Form
         }
     }
 
+    // ------------------------------------------------------------------ codigo copiado na sala
+
+    private bool _fillingFromClipboard;
+
+    /// <summary>
+    /// O jogador clica em "Copiar codigo" na sala do campeonato e abre o app: se a area de transferencia tem so
+    /// um codigo valido, o campo ja vem preenchido e o botao vira "Conectar com o código copiado". Nunca conecta
+    /// sozinho (o jogador confirma com um clique) e so le a area de transferencia com a janela em primeiro plano
+    /// na tela do codigo, com o campo vazio ou ja preenchido por ela.
+    /// </summary>
+    private void TryClipboardCode()
+    {
+        if (_status.Phase != AgentPhase.NeedCode || !Visible || PreviewScale is not null || ActiveForm != this) return;
+        if (_code.Text.Length > 0 && !_codeFromClipboard) return; // o jogador esta digitando: nao mexe
+        try
+        {
+            if (!Clipboard.ContainsText()) return;
+            if (!PairCode.TryFromClipboard(Clipboard.GetText(), out var code) || code == _lastClipboardCode) return;
+            _lastClipboardCode = code;
+            _fillingFromClipboard = true;
+            try { _code.Text = code; } finally { _fillingFromClipboard = false; }
+            _code.SelectionStart = _code.Text.Length;
+            _codeFromClipboard = true;
+            _codeError = "";
+            _connect.Text = "Conectar com o código copiado";
+            _connect.Focus();
+            Invalidate();
+        }
+        catch (Exception ex)
+        {
+            // area de transferencia ocupada por outro programa: tenta de novo no proximo segundo
+            Log.Warn("ler codigo copiado: " + ex.Message);
+        }
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        TryClipboardCode();
+    }
+
     // ------------------------------------------------------------------ acoes
 
     private async Task ConnectAsync()
@@ -627,7 +681,7 @@ internal sealed class MainForm : Form
         finally
         {
             _connect.Enabled = true;
-            _connect.Text = "Conectar";
+            _connect.Text = _codeFromClipboard && _code.Text.Length > 0 ? "Conectar com o código copiado" : "Conectar";
             Invalidate();
         }
     }
@@ -672,6 +726,7 @@ internal sealed class MainForm : Form
         if (now - _lastFull >= 1000)
         {
             _lastFull = now;
+            TryClipboardCode(); // copiou o codigo na sala com o app ja aberto: aparece em ate 1 s
             Invalidate(); // "ha 12 s", confirmacao de desconectar
             return;
         }

@@ -39,6 +39,20 @@ public static class PairCode
         code = sb.ToString(0, 4) + "-" + sb.ToString(4, 4);
         return true;
     }
+
+    /// <summary>
+    /// Codigo copiado no botao "Copiar codigo" da sala (site, 2026-12-02): so aceita quando a area de transferencia
+    /// tem APENAS o codigo (com ou sem traco/espacos). Texto comprido ou com outra coisa junto e ignorado,
+    /// para o app nunca "pescar" um pedaço de outro texto que o jogador copiou.
+    /// </summary>
+    public static bool TryFromClipboard(string? text, out string code)
+    {
+        code = "";
+        if (text is null) return false;
+        var t = text.Trim();
+        if (t.Length is < 8 or > 12) return false;
+        return TryNormalize(t, out code);
+    }
 }
 
 /// <summary>Hash dos componentes de hwid: sha256 hex minusculo de "hidra:" + valor.</summary>
