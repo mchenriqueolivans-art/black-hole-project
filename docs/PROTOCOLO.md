@@ -317,3 +317,53 @@ início dos serviços mudam). Campos (omita o que não conseguir; textos curtos)
   DiagTrack, CDPSvc, DusmSvc, bam, Schedule (serviço → PID → hora de início do processo; com svchost compartilhado
   use a do processo que hospeda; Explorer = explorer.exe da sessão)
 - `scan_ms`: duração da última varredura completa
+
+## v1.6 (2026-12-02): menu escondido (app 1.4.0)
+
+### Comando `teste-menu`
+O sinal pode devolver `command:"teste-menu"` (só quando a staff pede no painel; o app nunca faz sozinho;
+ignorado com `paused:true`; um por vez). Com o jogo da política aberto, o app:
+1. mostra na bandeja "A organização fez um teste de menu";
+2. traz a janela do jogo para a frente, lista as janelas de topo e manda um print com
+   `X-AC-Reason: pedido` e `X-AC-Note: teste-menu: antes`;
+3. para cada tecla de `policy.menu_probe_keys`: aperta a tecla (KEYDOWN+KEYUP na mesma chamada; a soltura
+   é garantida mesmo em erro), espera 700 ms, lista as janelas, tira o print, aperta a mesma tecla de novo
+   para fechar, envia o print com `X-AC-Reason: pedido` e `X-AC-Note: teste-menu: <tecla>`, espera 400 ms e
+   tira uma miniatura de conferência (não enviada);
+4. compara cada tecla com o "antes" e manda o achado `MENU_PROBE`.
+
+Prints por teste: 1 + nº de teclas (7 com o padrão). Com o jogo fechado, só vem `MENU_PROBE` `info`
+"jogo fechado: teste não feito". As teclas do próprio Hidra não contam como `INPUT_INJECTED`.
+Limite conhecido: não dá para saber se o jogador está digitando no chat do jogo naquele instante.
+
+| code | quando |
+|---|---|
+| `MENU_PROBE` | `high` se, depois de alguma tecla, surgiu janela visível nova (ou mudou visível/afinidade/layered/tamanho > 10 px) de processo sem assinatura válida ou escondida da captura, OU a área do monitor do jogo (miniatura de 160 px, pixel muda quando um canal varia > 32) mudou > 3% e voltou (< 1,5%) quando a tecla foi apertada de novo. Senão `info` (detail "nada apareceu (N tecla(s))"). |
+
+`data` do `MENU_PROBE` (exceção ao "objeto plano" da v1.4: tem lista):
+```json
+{"keys":[{"key":"Insert","diff_pct":8.4,"closed_diff_pct":0.3,
+  "new_windows":[{"pid":4321,"exe":"x.exe","titulo":"…","classe":"ImGui Platform","assinatura":"nenhuma",
+                  "captura":"escondida","retangulo":"0,0,1920x1080"}],
+  "changed_windows":[…]}]}
+```
+No máximo 10 janelas por lista e 10 teclas.
+
+### Política
+`menu_probe_keys`: lista de teclas (`Insert`, `Home`, `End`, `Delete`, `PageUp`, `PageDown`, `F1`…`F24`,
+`RightShift`, `LeftShift`, `RightCtrl`, `LeftCtrl`, `RightAlt`, `Tab`, `CapsLock`, `Numpad0`, uma letra ou
+dígito). Desconhecidas são ignoradas; ausente/vazia = `["Insert","Home","End","Delete","F8","RightShift"]`;
+no máximo 10.
+
+### Reforços em códigos existentes (sem códigos novos; mesma `overlay_allowlist`)
+- `OVERLAY_WINDOW` `high`: janela visível de classe ImGui/GLFW (`ImGui Platform`, `Dear ImGui`, `GLFW30`)
+  de processo sem assinatura válida, ou `CEF-OSC-WIDGET`, fora de `module_allowlist`/`overlay_allowlist`
+  (label "Janela de menu (ImGui/GLFW/CEF)"). A regra antiga (topmost + layered cobrindo ≥ 50%) segue `low`.
+- `WINDOW_HIDDEN_FROM_CAPTURE`: `high` se o processo não tem assinatura válida ou está em `\Temp\` ou
+  `\Downloads\`; senão `medium`. data ganhou `caminho`, `assinatura`, `assinante`, `retangulo`, `afinidade`.
+- Os dois: no máximo um aviso por processo+classe a cada 30 min (enquanto a janela continua aberta o app
+  repete o mesmo achado, que não é reenviado).
+
+### Prints
+- `X-AC-Hidden-Windows: <n>` quando há janela visível escondida da captura no momento do print.
+- `X-AC-Note`: `tela-preta` ou `teste-menu: <tecla>` (até 40 caracteres de `[A-Za-z0-9_ :.-]`).
