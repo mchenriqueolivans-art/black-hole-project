@@ -29,6 +29,16 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
 
+        // Sempre como administrador: se nao estiver elevado, relanca com UAC (uma vez so, marcado com --elevado).
+        switch (Elevation.Decide(SystemProbe.IsAdmin(), opts.SelfTest, BuildInfo.TestManifest, opts.Elevated))
+        {
+            case ElevationDecision.Relaunch:
+                return Relaunch(args);
+            case ElevationDecision.ContinueWithoutAdmin:
+                Log.Warn("continua sem admin depois de --elevado");
+                break;
+        }
+
         if (!ServerUrl.TryParse(opts.Server ?? ServerUrl.Default, out var baseUri, out var err))
         {
             MessageBox.Show(err, "Hidra AC", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -68,4 +78,45 @@ internal static class Program
         GC.KeepAlive(mutex);
         return 0;
     }
+
+    private static int Relaunch(string[] args)
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath ?? Application.ExecutablePath)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                Arguments = Elevation.JoinCommandLine(Elevation.RelaunchArgs(args)),
+            };
+            System.Diagnostics.Process.Start(psi);
+            Log.Info("relancado pedindo administrador");
+            return 0;
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            Log.Warn("UAC recusado");
+            MessageBox.Show("O Hidra AC precisa de permissão de administrador para proteger a partida.", "Hidra AC",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 3;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("nao deu para relancar como administrador", ex);
+            MessageBox.Show("O Hidra AC precisa de permissão de administrador para proteger a partida.", "Hidra AC",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 3;
+        }
+    }
+}
+
+/// <summary>Como o exe foi compilado.</summary>
+internal static class BuildInfo
+{
+#if HIDRA_TEST_MANIFEST
+    /// <summary>Build de teste (asInvoker, -p:HidraTestManifest=true): nao pede administrador.</summary>
+    public const bool TestManifest = true;
+#else
+    public const bool TestManifest = false;
+#endif
 }

@@ -26,6 +26,7 @@
   <!-- Manifesto: padrao exige administrador; -p:HidraTestManifest=true usa asInvoker (testes sem UAC). -->
   <PropertyGroup Condition="'$(HidraTestManifest)' == 'true'">
     <ApplicationManifest>app.test.manifest</ApplicationManifest>
+    <DefineConstants>$(DefineConstants);HIDRA_TEST_MANIFEST</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(HidraTestManifest)' != 'true'">
     <ApplicationManifest>app.manifest</ApplicationManifest>

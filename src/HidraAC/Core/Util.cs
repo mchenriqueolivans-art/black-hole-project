@@ -125,6 +125,14 @@ public static class ServiceDefaults
     public static List<RequiredService> Required()
         => RequiredNames.Select(n => new RequiredService { Name = n, Label = n }).ToList();
 
+    /// <summary>Nome curto das ligas para a tela do jogador (o label da politica nao cabe).</summary>
+    public static string ShortName(string? name)
+    {
+        var n = (name ?? "").Trim();
+        if (n.Equals("DusmSvc", StringComparison.OrdinalIgnoreCase)) return "Data Usage";
+        return RequiredNames.FirstOrDefault(r => r.Equals(n, StringComparison.OrdinalIgnoreCase)) ?? n;
+    }
+
     /// <summary>Valor Start do registro -> auto | manual | disabled | unknown.</summary>
     public static string StartName(int? regStart) => regStart switch
     {
@@ -179,6 +187,8 @@ public sealed class CliOptions
 {
     public bool SelfTest { get; private set; }
     public string? Server { get; private set; }
+    /// <summary>--elevado: ja foi relancado pedindo admin (evita laco).</summary>
+    public bool Elevated { get; private set; }
 
     public static CliOptions Parse(IEnumerable<string> args)
     {
@@ -188,6 +198,7 @@ public sealed class CliOptions
         {
             var a = list[i].Trim();
             if (a.Equals("--selftest", StringComparison.OrdinalIgnoreCase)) o.SelfTest = true;
+            else if (a.Equals(Elevation.ElevatedFlag, StringComparison.OrdinalIgnoreCase)) o.Elevated = true;
             else if (a.StartsWith("--server=", StringComparison.OrdinalIgnoreCase)) o.Server = a["--server=".Length..];
             else if (a.Equals("--server", StringComparison.OrdinalIgnoreCase) && i + 1 < list.Count) o.Server = list[++i].Trim();
         }

@@ -15,6 +15,8 @@ public sealed class DeviceRecord
     public string? PlayerName { get; set; }
     public string? DiscordId { get; set; }
     public string SavedAt { get; set; } = "";
+    /// <summary>"Abrir junto com o Windows" (tarefa agendada). Ligado por padrao.</summary>
+    public bool StartWithWindows { get; set; } = true;
 }
 
 /// <summary>Token em %ProgramData%\HidraAC\device.dat, protegido com DPAPI (LocalMachine + entropia).</summary>
