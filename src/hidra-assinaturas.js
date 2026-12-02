@@ -273,9 +273,9 @@ function autoBan(device,list,now){
   const base=String(require("./config").config.publicBaseUrl||"").replace(/\/+$/,"");
   const alert={title:"Hidra AC · BANIDO SOZINHO: "+hidra.accountName(device.discord_id),
     url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",
-    fields:[["Motivo","Arquivo já marcado como cheat: "+hit.sig.label],["Arquivo",hit.detail||"—"],["PC",device.device_name||"PC"],
+    fields:[["Motivo","Arquivo marcado como Hacker confirmado: "+hit.sig.label],["Arquivo",hit.detail||"—"],["PC",device.device_name||"PC"],
       ["Errou?","Desbanir na página do jogador no painel do Hidra."]],
-    footer:"Hidra AC · banimento automático só por arquivo de cheat já conhecido"};
+    footer:"Hidra AC · banimento automático: arquivo marcado como Hacker confirmado"};
   Promise.resolve().then(()=>(autoBanNotifier||require("./discord").sendHidraAlert)(alert)).catch(()=>{});
   return true;
 }

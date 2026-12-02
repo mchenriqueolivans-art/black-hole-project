@@ -165,7 +165,7 @@ async function sendHidraAlert(alert) {
     if(!channel?.isTextBased()) return false;
     const embed=new EmbedBuilder().setColor(0xf43f5e).setTitle(String(alert.title).slice(0,250))
       .addFields(alert.fields.map(([name,value])=>({name:String(name).slice(0,250),value:String(value||"—").slice(0,1000)})))
-      .setFooter({text:String(alert.footer||"Hidra AC · quem decide é a staff (só arquivo de cheat já conhecido bane sozinho)").slice(0,200)}).setTimestamp(new Date());
+      .setFooter({text:String(alert.footer||"Hidra AC · quem decide é a staff (só arquivo \"Hacker confirmado\" bane sozinho)").slice(0,200)}).setTimestamp(new Date());
     if(alert.url) embed.setURL(alert.url);
     await channel.send({embeds:[embed],allowedMentions:{parse:[]}});
     return true;
