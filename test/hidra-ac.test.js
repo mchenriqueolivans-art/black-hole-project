@@ -253,3 +253,174 @@ test("limpar histórico de um jogador só apaga o dele",()=>{
   assert.ok(hidra.authDevice("Bearer "+a.token),"PC continua conectado");
   assert.throws(()=>hidra.wipePlayer("admin","abc"),/Conta inválida/);
 });
+
+// ---- v1.11 (dono, 2026-12-02): bypass de "puxar a tomada / cabo USB que limpa tudo" ----------------
+const dev=p=>hidra.authDevice("Bearer "+p.token);
+const BUILD19=hex("oficial-1.9.0");
+// O app oficial sempre manda a impressão digital (sem ela vira APP_UNOFFICIAL quando há versão publicada).
+const sig11=(p,seq,boot,now,extra={})=>{
+  if(!hidra.officialBuilds().has(BUILD19))hidra.rememberBuilds([...hidra.officialBuilds(),BUILD19]);
+  return hidra.heartbeat(dev(p),{seq,boot_id:boot,app_version:"1.9.0",state:"protegido",build_hash:BUILD19,...extra},{now});
+};
+const codes=id=>hidra.findings({status:"all",discordId:id});
+const iso=ms=>new Date(ms).toISOString();
+
+test("v1.11 análise: botão abre 30 min, comando da staff abre 20, banimento põe os outros PCs 15 min; o sinal avisa o app",()=>{
+  const a=paired(user(),"rv-a"),b=paired(user(),"rv-b"),c=paired(user(),"rv-c");
+  sig11(a,1,"boot-rv-a-0001",T0);sig11(b,1,"boot-rv-b-0001",T0);sig11(c,1,"boot-rv-c-0001",T0);
+  assert.equal(sig11(a,2,"boot-rv-a-0001",T0+1000).review,undefined,"sem análise: nada no sinal");
+  const until=hidra.startReview("admin",a.id,{now:T0+2000});
+  assert.equal(until,T0+2000+30*60000);
+  assert.equal(sig11(a,3,"boot-rv-a-0001",T0+3000).review,true,"em análise: o app aperta a vigia");
+  assert.equal(hidra.reviewOf(a.id,T0+3000).until,until);
+  assert.ok(!hidra.reviewOf(a.id,until+1),"passou dos 30 min: acabou sozinha");
+  hidra.stopReview("admin",a.id,{now:T0+4000});
+  assert.equal(sig11(a,4,"boot-rv-a-0001",T0+5000).review,undefined,"encerrada pela staff");
+  hidra.requestCommand("admin",b.device.id,"print",{now:T0+6000});
+  assert.equal(hidra.reviewOf(b.id,T0+7000).until,T0+6000+20*60000,"comando da staff = 20 min de análise");
+  hidra.ban("admin",c.id,"Aimbot",{now:T0+8000});
+  assert.equal(hidra.reviewOf(a.id,T0+9000)?.by,"banimento","banimento põe os outros PCs conectados em análise");
+  assert.equal(hidra.reviewOf(b.id,T0+9000).until,T0+6000+20*60000,"nunca encurta uma análise já aberta");
+  assert.ok(!hidra.reviewOf(c.id,T0+9000),"o PC do banido não");
+  assert.throws(()=>hidra.startReview("admin","abc"),/Conta inválida/);
+  assert.throws(()=>hidra.startReview("admin",user()),e=>e.status===404,"conta sem PC");
+});
+
+test("v1.11 vigia: Hidra caído durante a análise é grave mesmo sem jogo; fechar pelo menu na análise também",()=>{
+  const p=paired(user(),"rv-w");
+  sig11(p,1,"boot-rv-w-0001",T0);
+  hidra.startReview("admin",p.id,{now:T0+1000});
+  sig11(p,2,"boot-rv-w-0001",T0+2000);
+  hidra.watchdog(T0+2000+20000);
+  assert.ok(!codes(p.id).some(f=>f.code==="APP_SILENT_IN_REVIEW"),"ainda dentro dos 45 s");
+  hidra.watchdog(T0+2000+60000);hidra.watchdog(T0+2000+120000);
+  const silent=codes(p.id).filter(f=>f.code==="APP_SILENT_IN_REVIEW");
+  assert.equal(silent.length,1,"acusa uma vez");
+  assert.equal(silent[0].severity,"high");
+  // Volta e cai de novo: é outra queda, acusa de novo.
+  sig11(p,3,"boot-rv-w-0001",T0+200000);
+  hidra.watchdog(T0+200000+60000);
+  assert.equal(codes(p.id).filter(f=>f.code==="APP_SILENT_IN_REVIEW").length,2,"cada queda acusa uma vez");
+  // Fechar pelo menu durante a análise.
+  const q=paired(user(),"rv-s");
+  sig11(q,1,"boot-rv-s-0001",T0,{game:{id:"fortnite",running:true}});
+  hidra.startReview("admin",q.id,{now:T0+500});
+  hidra.stop(dev(q),{now:T0+1000});
+  hidra.watchdog(T0+60000);
+  const f=codes(q.id);
+  assert.ok(f.some(x=>x.code==="APP_CLOSED_IN_REVIEW"&&x.severity==="high"&&/Fortnite/.test(x.detail)));
+  assert.ok(!f.some(x=>x.code==="APP_CLOSED_IN_GAME"),"não repete como 'fechou com o jogo'");
+  // Sem análise nem jogo: o vigia não acusa nada.
+  const r=paired(user(),"rv-n");
+  sig11(r,1,"boot-rv-n-0001",T0);
+  hidra.watchdog(T0+60000);
+  assert.equal(codes(r.id).length,0);
+});
+
+test("v1.11 sessão anterior: encerrado à força, tomada puxada com cabo USB antes, diário apagado, travou, desligou",()=>{
+  // Encerrado à força com o jogo aberto (o vigia já tinha apagado game_id: game_seen_at lembra).
+  const k=paired(user(),"pr-k");
+  sig11(k,1,"boot-pr-k-0001",T0,{game:{id:"superhero",running:true}});
+  hidra.watchdog(T0+60000);
+  sig11(k,1,"boot-pr-k-0002",T0+120000,{prev_run:{boot_id:"boot-pr-k-0001",ended:"killed",last_beat_at:iso(T0)}});
+  const killed=codes(k.id).find(f=>f.code==="APP_KILLED");
+  assert.equal(killed?.severity,"high","com o jogo aberto: grave");
+  assert.match(killed.detail,/jogo aberto/);
+  // Encerrado à força fora do jogo: médio.
+  const m=paired(user(),"pr-m");
+  sig11(m,1,"boot-pr-m-0001",T0);
+  sig11(m,1,"boot-pr-m-0002",T0+300000,{prev_run:{boot_id:"boot-pr-m-0001",ended:"killed",last_beat_at:iso(T0)}});
+  assert.equal(codes(m.id).find(f=>f.code==="APP_KILLED")?.severity,"medium");
+  // Tomada puxada durante a análise, com um pendrive removido 5 s antes do último registro.
+  const w=paired(user(),"pr-w");
+  sig11(w,1,"boot-pr-w-0001",T0);
+  hidra.startReview("admin",w.id,{now:T0+1000});
+  sig11(w,2,"boot-pr-w-0001",T0+10000);
+  sig11(w,1,"boot-pr-w-0002",T0+600000,{prev_run:{boot_id:"boot-pr-w-0001",ended:"power",last_beat_at:iso(T0+12000),
+    usb:[{at:iso(T0+7000),name:"SanDisk Cruzer",id:"USB\\VID_0781&PID_5567\\123"},{at:iso(T0-3600000),name:"Velho",id:"x"}]}});
+  const wf=codes(w.id);
+  assert.equal(wf.find(f=>f.code==="PC_POWER_CUT")?.severity,"high","tomada na análise: grave");
+  const usb=wf.find(f=>f.code==="USB_PANIC");
+  assert.equal(usb?.severity,"high");
+  assert.match(usb.detail,/SanDisk Cruzer/);
+  assert.doesNotMatch(usb.detail,/Velho/,"remoção antiga não conta");
+  // Queda de energia sem jogo nem análise: leve (acontece).
+  const e=paired(user(),"pr-e");
+  sig11(e,1,"boot-pr-e-0001",T0);
+  sig11(e,1,"boot-pr-e-0002",T0+600000,{prev_run:{boot_id:"boot-pr-e-0001",ended:"power",last_beat_at:iso(T0)}});
+  assert.equal(codes(e.id).find(f=>f.code==="PC_POWER_CUT")?.severity,"low");
+  // Diário apagado (o token ficou, o diário sumiu) ou trocado.
+  const t=paired(user(),"pr-t");
+  sig11(t,1,"boot-pr-t-0001",T0,{game:{id:"superhero",running:true}});
+  sig11(t,1,"boot-pr-t-0002",T0+300000,{prev_run:{missing:true}});
+  assert.equal(codes(t.id).find(f=>f.code==="APP_TRACE_MISSING")?.severity,"high");
+  const x=paired(user(),"pr-x");
+  sig11(x,1,"boot-pr-x-0001",T0);
+  sig11(x,1,"boot-pr-x-0002",T0+300000,{prev_run:{boot_id:"boot-outro-9999",ended:"clean",reason:"sair"}});
+  assert.equal(codes(x.id).find(f=>f.code==="APP_TRACE_MISSING")?.severity,"medium","diário de outra sessão");
+  // Travou (erro do app): informativo.
+  const c=paired(user(),"pr-c");
+  sig11(c,1,"boot-pr-c-0001",T0);
+  sig11(c,1,"boot-pr-c-0002",T0+300000,{prev_run:{boot_id:"boot-pr-c-0001",ended:"crash",last_beat_at:iso(T0)}});
+  assert.equal(codes(c.id).find(f=>f.code==="APP_CRASHED")?.severity,"info");
+  // Desligou pelo Windows sem jogo: nada; desligado por script: leve.
+  const s=paired(user(),"pr-s");
+  sig11(s,1,"boot-pr-s-0001",T0);
+  sig11(s,1,"boot-pr-s-0002",T0+300000,{prev_run:{boot_id:"boot-pr-s-0001",ended:"shutdown",by:"C:\\Windows\\Explorer.EXE (PC)",kind:"desligar"}});
+  assert.equal(codes(s.id).length,0,"desligamento normal fora do jogo não é aviso");
+  sig11(s,1,"boot-pr-s-0003",T0+900000,{prev_run:{boot_id:"boot-pr-s-0002",ended:"shutdown",by:"C:\\Windows\\System32\\shutdown.exe (PC)",kind:"desligar"}});
+  const sd=codes(s.id).find(f=>f.code==="PC_SHUTDOWN");
+  assert.equal(sd?.severity,"low");
+  assert.match(sd.detail,/script/);
+  assert.ok(hidra.scriptedShutdown("D:\\Coisas\\panico.exe")&&!hidra.scriptedShutdown("C:\\Windows\\System32\\winlogon.exe"));
+});
+
+test("v1.11 sessão anterior: sem aviso quando fechou pelo menu, app antigo ou sessão sem diário",()=>{
+  const a=paired(user(),"pr-ok");
+  sig11(a,1,"boot-pr-ok-001",T0,{game:{id:"superhero",running:true}});
+  hidra.stop(dev(a),{now:T0+1000});
+  sig11(a,1,"boot-pr-ok-002",T0+300000,{prev_run:{boot_id:"boot-pr-ok-001",ended:"killed"}});
+  assert.ok(!codes(a.id).some(f=>f.code==="APP_KILLED"),"o 'sair' chegou: a sessão fechou certo");
+  const b=paired(user(),"pr-old");
+  sig11(b,1,"boot-pr-old-01",T0,{app_version:"1.8.0"});
+  sig11(b,1,"boot-pr-old-02",T0+300000,{prev_run:{missing:true}});
+  assert.equal(codes(b.id).length,0,"a sessão anterior era do app 1.8.0 (sem diário): não acusa sumiço");
+  const c=paired(user(),"pr-none");
+  sig11(c,1,"boot-pr-none-1",T0);
+  sig11(c,1,"boot-pr-none-2",T0+300000);
+  assert.equal(codes(c.id).length,0,"sem prev_run (app antigo): nada");
+});
+
+test("v1.11 limpeza durante a análise vira grave; antes dela não muda",()=>{
+  const p=paired(user(),"cl");
+  sig11(p,1,"boot-cl-000001",T0);
+  const from=T0+10*60000;
+  hidra.startReview("admin",p.id,{now:from});
+  const short=ms=>new Date(ms).toISOString().slice(0,16).replace("T"," ")+"Z";
+  const add=f=>hidra.addFindings(dev(p),{findings:[f]},{now:from+5*60000});
+  add({code:"EVENTLOG_CLEARED",severity:"high",label:"Log do Windows limpo",detail:`evento 104 em System, ${short(from+2*60000)}: log System limpo`});
+  add({code:"EVENTLOG_CLEARED",severity:"high",label:"Log do Windows limpo",detail:`evento 104 em System, ${short(T0)}: log Application limpo`});
+  add({code:"PROCESS_MATCH",severity:"medium",label:"fsutil (pode apagar o diário USN)",detail:"fsutil.exe (pid 4242)"});
+  add({code:"PREFETCH_MATCH",severity:"medium",label:"wevtutil (pode apagar registros)",detail:`WEVTUTIL.EXE-1234.pf (última execução ${short(from+3*60000)})`});
+  add({code:"CLEANUP_BURST",severity:"medium",label:"Prefetch sendo apagado",detail:"38 arquivos .pf apagados em 10 s"});
+  add({code:"PROCESS_MATCH",severity:"high",label:"Cheat Engine",detail:"cheatengine.exe"});
+  const f=codes(p.id);
+  const during=f.filter(x=>/^Durante a análise/.test(x.label));
+  assert.equal(during.length,3,"log limpo na análise, wevtutil rodado na análise e limpeza agora");
+  assert.ok(during.every(x=>x.severity==="high"&&/durante a análise da staff/.test(x.detail)));
+  assert.ok(f.some(x=>x.code==="EVENTLOG_CLEARED"&&/Application/.test(x.detail)&&x.label==="Log do Windows limpo"),"limpeza de antes da análise fica como estava");
+  assert.ok(f.some(x=>x.code==="PROCESS_MATCH"&&x.label==="fsutil (pode apagar o diário USN)"),"sem hora no detalhe e não é transição: não muda");
+  assert.ok(f.some(x=>x.label==="Cheat Engine"),"não é limpeza: não muda");
+  // Prefetch vazio: só pesa se apareceu pela primeira vez dentro da análise.
+  const q=paired(user(),"cl2");
+  sig11(q,1,"boot-cl-000002",T0);
+  hidra.addFindings(dev(q),{findings:[{code:"PREFETCH_EMPTY",severity:"medium",label:"Prefetch quase vazio",detail:"3 arquivo(s) .pf"}]},{now:T0+1000});
+  hidra.startReview("admin",q.id,{now:T0+60000});
+  hidra.addFindings(dev(q),{findings:[{code:"PREFETCH_EMPTY",severity:"medium",label:"Prefetch quase vazio",detail:"2 arquivo(s) .pf"}]},{now:T0+120000});
+  assert.ok(!codes(q.id).some(x=>/^Durante/.test(x.label)),"já estava vazio antes da análise");
+  const r=paired(user(),"cl3");
+  sig11(r,1,"boot-cl-000003",T0);
+  hidra.startReview("admin",r.id,{now:T0+60000});
+  hidra.addFindings(dev(r),{findings:[{code:"PREFETCH_EMPTY",severity:"medium",label:"Prefetch quase vazio",detail:"0 arquivo(s) .pf"}]},{now:T0+120000});
+  assert.ok(codes(r.id).some(x=>x.code==="PREFETCH_EMPTY"&&x.severity==="high"),"esvaziou durante a análise");
+});

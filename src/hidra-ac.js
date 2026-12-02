@@ -64,7 +64,12 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // Protocolo v1.4: comportamento (IMP/MSQ/ELV), janelas escondidas/overlay, acesso ao jogo; e regras da staff.
   "INJECTOR_IMPORTS","MASQUERADE","ELEVATED_PROCESS","WINDOW_HIDDEN_FROM_CAPTURE","OVERLAY_WINDOW","GAME_HANDLE_ACCESS","RULE_MATCH",
   // v1.6 (dono, 2026-12-02): "teste de menu" — a staff manda o app apertar as teclas comuns de menu de cheat e comparar a tela.
-  "MENU_PROBE"]);
+  "MENU_PROBE",
+  // v1.11 (dono, 2026-12-02): bypass de "puxar a tomada / cabo USB que limpa tudo". Como a sessão anterior do Hidra
+  // terminou (o app conta na abertura seguinte), Hidra fechado/caído durante a análise da staff, gatilho de pânico
+  // configurado no PC e limpeza de rastros acontecendo agora.
+  "APP_KILLED","APP_CRASHED","PC_POWER_CUT","PC_SHUTDOWN","APP_TRACE_MISSING","USB_PANIC",
+  "APP_CLOSED_IN_REVIEW","APP_SILENT_IN_REVIEW","DEADMAN_TRIGGER","CLEANUP_BURST","USB_REMOVED_IN_REVIEW"]);
 const COMMANDS=["print","rescan","report","teste-menu"];
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
@@ -83,7 +88,7 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.02-6",
+  version:"2026.12.02-7",
   // Teclas que o "teste de menu" aperta (as mais usadas para abrir menu de cheat).
   menu_probe_keys:["Insert","Home","End","Delete","F8","RightShift"],
   min_app_version:"1.0.0",
@@ -190,7 +195,13 @@ const POLICY=Object.freeze({
       sig("ghinjector","Injector do GuidedHacking","high"),sig("guidedhacking","GuidedHacking","high"),
       // Placa DMA: programas que leem a memória do jogo por outro PC.
       sig("pcileech","PCILeech (DMA)","high"),sig("memprocfs","MemProcFS (DMA)","high"),
-      sig("frida-","Frida (instrumentação)","medium"),sig("scylla","Scylla (dumper)","medium")
+      sig("frida-","Frida (instrumentação)","medium"),sig("scylla","Scylla (dumper)","medium"),
+      // v1.11: "cabo de pânico" (USB que, puxado, trava/desliga/apaga) e apagadores sem volta. Durante a análise da
+      // staff viram grave (weighCleanup).
+      sig("buskill","BusKill (cabo de pânico USB)","high"),sig("usbkill","USBKill (cabo de pânico USB)","high"),
+      sig("usbdeath","usbdeath (cabo de pânico USB)","high"),sig("usbraptor","USB Raptor (age ao tirar o pendrive)","medium"),
+      sig("usb raptor","USB Raptor (age ao tirar o pendrive)","medium"),
+      sig("sdelete","SDelete (apaga arquivos sem volta)","medium"),sig("privazer","PrivaZer (limpa rastros)","medium")
     ],
     windows:[
       sig("cheat engine","Cheat Engine","high"),sig("extreme injector","Extreme Injector","high"),
@@ -382,11 +393,15 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
     store.run("UPDATE hidra_devices SET health_json=? WHERE id=?",JSON.stringify({...health,at:now}),device.id);
     try{uploadLoss(device,health,now);}catch(error){console.error("[HIDRA] saúde:",error.message);}
   }
+  // v1.11: primeira batida de uma abertura nova do app. Se a anterior não mandou "sair", o app conta como ela
+  // terminou (prev_run). Roda ANTES de gravar o sinal novo: os achados ficam com o jogo e a análise da sessão velha.
+  if(device.boot_id&&device.boot_id!==bootId)
+    try{previousRun(device,body?.prev_run,now);}catch(error){console.error("[HIDRA] sessão anterior:",error.message);}
   store.run(`UPDATE hidra_devices SET boot_id=?,last_seq=?,last_seen=?,last_ip=?,state=?,game_id=?,services_json=?,admin=?,debugger=?,
       app_version=COALESCE(NULLIF(?,''),app_version),build_hash=CASE WHEN ? THEN ? ELSE build_hash END,stopped_at=NULL,command=NULL,
-      monitors=CASE WHEN ?>0 THEN ? ELSE monitors END WHERE id=?`,
+      monitors=CASE WHEN ?>0 THEN ? ELSE monitors END,game_seen_at=CASE WHEN ? THEN ? ELSE game_seen_at END WHERE id=?`,
     bootId,seq,now,clip(ip,64),state,game,JSON.stringify(services),body?.admin===true?1:0,body?.debugger===true?1:0,
-    clip(body?.app_version,20),HEX64.test(build)?1:0,build,monitors,monitors,device.id);
+    clip(body?.app_version,20),HEX64.test(build)?1:0,build,monitors,monitors,game?1:0,now,device.id);
   // Segurança: versão oficial do app e mesmo PC do pareamento (achados do servidor).
   try{securityChecks(device,body,now);}catch(error){console.error("[HIDRA] segurança:",error.message);}
   const paused=isPaused();
@@ -395,6 +410,9 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   const out={next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command,paused};
   const notice=banNotice(device,now);
   if(notice)out.ban_notice=notice;
+  // v1.11: PC em análise da staff — o app aperta a vigia (varredura a cada 10 s, prints a cada 1 min mesmo sem jogo,
+  // cabo USB e limpeza de rastros vigiados na hora). O jogador não é avisado.
+  if(!paused&&inReview(device,now))out.review=true;
   return out;
 }
 
@@ -570,23 +588,189 @@ function securityChecks(device,body,now){
 }
 /*
  * Vigia de 1 em 1 minuto (src/http.js): o Hidra fechado ou parado de responder COM O JOGO ABERTO é o
- * que alguém faz para jogar com cheat sem ser visto. Um alerta por ocorrência (dedupe de 30 min).
+ * que alguém faz para jogar com cheat sem ser visto. v1.11: também durante a ANÁLISE da staff, com ou sem jogo
+ * (é a hora do "cabo de pânico"), e aí é grave. Um alerta por queda (watch_flagged_seen = o último sinal acusado).
  */
 function watchdog(now=Date.now()){
-  const rows=store.all(`SELECT * FROM hidra_devices WHERE revoked_at IS NULL AND game_id IS NOT NULL AND last_seen BETWEEN ? AND ?`,now-15*60000,now-ONLINE_MS);
+  const rows=store.all(`SELECT * FROM hidra_devices WHERE revoked_at IS NULL AND last_seen BETWEEN ? AND ?
+      AND (game_id IS NOT NULL OR (stopped_at IS NULL AND COALESCE(review_until,0)>=last_seen))
+      AND COALESCE(watch_flagged_seen,0)<>last_seen`,now-15*60000,now-ONLINE_MS);
   let n=0;
   for(const d of rows){
-    const game=POLICY.games.find(g=>g.id===d.game_id)?.name||d.game_id;
-    // Silêncio sozinho é médio: queda de internet ou de energia dá o mesmo sintoma. O que distingue é a volta —
-    // o app (v1.7) conta se ficou congelado (APP_SUSPENDED, grave) ou só sem rede (HEARTBEAT_GAP, informativo).
-    const f=d.stopped_at?{code:"APP_CLOSED_IN_GAME",severity:"medium",label:"Fechou o Hidra AC com o jogo aberto",detail:game}
-      :{code:"APP_SILENT_IN_GAME",severity:"medium",label:"Hidra AC parou de responder com o jogo aberto",detail:game+" · último sinal "+new Date(d.last_seen).toISOString()+" · pode ser queda de internet/energia; veja se voltou com aviso de app congelado"};
-    addFindings(d,{findings:[f]},{now});
-    // Não repete: limpa o jogo do aparelho (volta quando o app mandar sinal de novo).
-    store.run("UPDATE hidra_devices SET game_id=NULL WHERE id=?",d.id);
-    n++;
+    const game=d.game_id?POLICY.games.find(g=>g.id===d.game_id)?.name||d.game_id:null;
+    const review=Number(d.review_until||0)>=Number(d.last_seen);
+    let f=null;
+    if(review&&!d.stopped_at){
+      f={code:"APP_SILENT_IN_REVIEW",severity:"high",label:"Hidra AC caiu durante a análise",
+        detail:(game?game+" aberto · ":"")+"último sinal "+shortUtc(d.last_seen)+" · quando voltar, o app conta se foi fechado à força, tomada puxada ou só internet"};
+    }else if(!review&&game){
+      // Silêncio sozinho é médio: queda de internet ou de energia dá o mesmo sintoma. O que distingue é a volta —
+      // o app (v1.7) conta se ficou congelado (APP_SUSPENDED, grave) ou só sem rede (HEARTBEAT_GAP, informativo);
+      // a partir do v1.11 conta também se foi encerrado à força (APP_KILLED) ou se o PC perdeu energia (PC_POWER_CUT).
+      f=d.stopped_at?{code:"APP_CLOSED_IN_GAME",severity:"medium",label:"Fechou o Hidra AC com o jogo aberto",detail:game}
+        :{code:"APP_SILENT_IN_GAME",severity:"medium",label:"Hidra AC parou de responder com o jogo aberto",detail:game+" · último sinal "+new Date(d.last_seen).toISOString()+" · pode ser queda de internet/energia; veja se voltou com aviso de app congelado"};
+    }
+    // Fechou pelo menu durante a análise: stop() já acusou na hora.
+    if(f)addFindings(d,{findings:[f]},{now});
+    // Não repete: marca este silêncio como acusado e limpa o jogo do aparelho (volta quando o app mandar sinal de novo).
+    store.run("UPDATE hidra_devices SET game_id=NULL,watch_flagged_seen=last_seen WHERE id=?",d.id);
+    if(f)n++;
   }
   return n;
+}
+
+// ---- análise da staff e queda do Hidra (protocolo v1.11; dono, 2026-12-02) ----------------------
+/*
+ * Bypass comum nas ligas: "cabo de pânico" (USB que, ao ser puxado, roda um script) ou botão que mata o Hidra, apaga
+ * rastros e desliga o PC — de preferência quando a staff chama para a análise. A defesa é não depender do que fica no
+ * PC: o servidor sabe quando cada PC estava em análise, o vigia acusa a queda na hora e, quando o app volta, ele conta
+ * como a sessão anterior terminou (diário em %ProgramData%\HidraAC\sessao.json + eventos do Windows 41/6008/1074/1000).
+ * Diário sumido com o token no lugar = alguém apagou de propósito (os dois ficam na mesma pasta, só de administrador).
+ * Nada aqui bane: vira aviso para a staff, com o contexto (análise, jogo aberto, aparelho USB puxado antes).
+ */
+const REVIEW_MS=30*60000;          // "Iniciar análise" na página do jogador
+const REVIEW_COMMAND_MS=20*60000;  // staff mandou print, telagem, varredura ou teste de menu
+const REVIEW_BAN_MS=15*60000;      // depois de um banimento: todos os PCs conectados ("voltem ao Discord")
+const JOURNAL_APP_VERSION="1.9.0"; // primeira versão do app com o diário da sessão
+const USB_PANIC_MS=60*1000;        // aparelho removido até 60 s antes do fim da sessão
+/** "2026-12-02 14:31Z" (o mesmo formato curto que o app usa nos detalhes). */
+const shortUtc=ms=>new Date(Number(ms)).toISOString().slice(0,16).replace("T"," ")+"Z";
+const isoMs=v=>{const t=Date.parse(String(v||""));return Number.isFinite(t)?t:null;};
+
+function inReview(d,now=Date.now()){return Number(d?.review_until||0)>now;}
+/** Abre (ou estende) a janela de análise. Nunca encurta uma janela já aberta; uma janela nova começa agora. */
+function extendReview(ids,until,by,now){
+  for(const id of ids)store.run(`UPDATE hidra_devices SET review_from=CASE WHEN COALESCE(review_until,0)>? THEN review_from ELSE ? END,
+      review_until=MAX(COALESCE(review_until,0),?),review_by=? WHERE id=?`,now,now,until,String(by),Number(id));
+}
+/** Botão "Iniciar análise" (página do jogador): todos os PCs conectados da conta ficam em análise por 30 min. */
+function startReview(adminId,discordId,{now=Date.now(),minutes=REVIEW_MS/60000}={}){
+  if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
+  const ids=store.all("SELECT id FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL",String(discordId)).map(r=>r.id);
+  if(!ids.length)throw new HidraError(404,"not_found","Este jogador não tem PC conectado ao Hidra AC.");
+  const until=now+Math.max(5,Math.min(120,Number(minutes)||30))*60000;
+  for(const id of ids)store.run("UPDATE hidra_devices SET review_from=?,review_until=?,review_by=? WHERE id=?",now,until,String(adminId),id);
+  store.audit("hidra.review.start",null,String(adminId),String(discordId));
+  return until;
+}
+function stopReview(adminId,discordId,{now=Date.now()}={}){
+  if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
+  store.run("UPDATE hidra_devices SET review_until=? WHERE discord_id=? AND review_until>?",now,String(discordId),now);
+  store.audit("hidra.review.stop",null,String(adminId),String(discordId));
+}
+/** Análise aberta da conta (a maior janela entre os PCs) ou null. */
+function reviewOf(discordId,now=Date.now()){
+  const r=store.row(`SELECT review_from,review_until,review_by FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL AND review_until>?
+    ORDER BY review_until DESC LIMIT 1`,String(discordId),now);
+  return r?{from:Number(r.review_from),until:Number(r.review_until),by:r.review_by}:null;
+}
+
+/** Quem desligou o PC (evento 1074): script/linha de comando pesa mais que o menu Iniciar ou o Windows Update. */
+const SCRIPTED_SHUTDOWN=/\\(shutdown|cmd|powershell|pwsh|wscript|cscript|mshta|python[w]?|autohotkey\w*|rundll32|taskkill)\.exe/i;
+function scriptedShutdown(by){
+  const s=String(by||"");
+  if(!s)return false;
+  return SCRIPTED_SHUTDOWN.test(s)||!/^[a-z]:\\windows\\/i.test(s.replace(/^"/,""))&&/\.exe/i.test(s);
+}
+const ENDED=new Set(["clean","killed","crash","power","shutdown","unknown"]);
+const levelUp=s=>({info:"low",low:"medium",medium:"high",high:"high"})[s]||"medium";
+
+/**
+ * Primeira batida de uma abertura nova sem o "sair" da anterior. prev_run (app 1.9.0+, sempre na 1ª batida):
+ * {boot_id, ended: clean|killed|crash|power|shutdown|unknown, reason, last_beat_at, game, review, by, kind,
+ *  usb:[{at,name,id}], missing:true quando o diário não existe}.
+ */
+function previousRun(device,pr,now){
+  if(device.stopped_at)return;                                               // fechou pelo menu: "sair" chegou
+  if(!versionAtLeast(String(device.app_version||"0"),JOURNAL_APP_VERSION))return; // a sessão velha era de app sem diário
+  if(!pr||typeof pr!=="object"||Array.isArray(pr))return;                    // app antigo (o oficial novo sempre manda)
+  const lastSeen=Number(device.last_seen||0);
+  const was={
+    game:Boolean(device.game_seen_at&&lastSeen-Number(device.game_seen_at)<=60000)||pr.game===true,
+    review:Number(device.review_until||0)>=lastSeen&&lastSeen>0||pr.review===true
+  };
+  const where=was.review?"durante a análise da staff":was.game?"com o jogo aberto":"";
+  const hot=was.review||was.game;
+  const out=[];
+  const sameRun=String(pr.boot_id||"")===String(device.boot_id||"");
+  if(pr.missing===true||!sameRun){
+    out.push({code:"APP_TRACE_MISSING",severity:hot?"high":"medium",label:"Registro da sessão do Hidra apagado",
+      detail:clip(`o Hidra parou sem fechar${where?" "+where:""} e o diário da sessão ${pr.missing===true?"sumiu do PC":"foi trocado"} (último sinal ${shortUtc(lastSeen)})`,300),
+      data:{ultimo_sinal:new Date(lastSeen).toISOString(),jogo:was.game,analise:was.review}});
+    addFindings(device,{findings:out},{now});
+    return;
+  }
+  const ended=ENDED.has(pr.ended)?pr.ended:"unknown";
+  const at=isoMs(pr.last_beat_at)||lastSeen;
+  const tail=`${where?where+" · ":""}último sinal ${shortUtc(lastSeen)}`;
+  if(ended==="killed"||ended==="unknown"){
+    out.push({code:"APP_KILLED",severity:hot?"high":"medium",
+      label:ended==="killed"?"Hidra AC encerrado à força":"Hidra AC parou sem fechar direito",
+      detail:clip((ended==="killed"?"o processo foi finalizado sem o Hidra fechar (Gerenciador de Tarefas, taskkill ou outro programa); o Windows continuou ligado":"não deu para saber como (eventos do Windows ilegíveis)")+" · "+tail,300)});
+  }else if(ended==="power"){
+    out.push({code:"PC_POWER_CUT",severity:was.review?"high":was.game?"medium":"low",label:"PC desligou de repente (tomada, botão ou queda de energia)",
+      detail:clip("o Windows registrou desligamento sem encerrar (evento 41/6008) com o Hidra aberto · "+tail,300)});
+  }else if(ended==="shutdown"||(ended==="clean"&&pr.reason==="windows")){
+    const scripted=scriptedShutdown(pr.by);
+    // Análise: médio; jogo aberto: leve; fora disso só se foi por script (leve). Script sobe um nível.
+    let sev=was.review?"medium":was.game?"low":null;
+    if(scripted)sev=sev?levelUp(sev):"low";
+    if(sev)out.push({code:"PC_SHUTDOWN",severity:sev,label:(pr.kind==="reiniciar"?"PC reiniciado":"PC desligado")+" com o Hidra aberto",
+      detail:clip(`${pr.by?"pedido por "+clip(pr.by,120)+(scripted?" (script/linha de comando)":"")+" · ":""}${tail}`,300)});
+  }else if(ended==="crash"){
+    out.push({code:"APP_CRASHED",severity:"info",label:"Hidra AC travou e fechou",detail:clip("erro do próprio app registrado pelo Windows · "+tail,300)});
+  }
+  // "clean" com reason "sair": fechou pelo menu, mas o "sair" não chegou (sem internet na hora). Nada a acusar.
+
+  // Cabo de pânico: aparelho USB removido nos últimos instantes antes de a sessão cair.
+  if(["killed","unknown","power","shutdown"].includes(ended)||(ended==="clean"&&pr.reason==="windows")){
+    const usb=(Array.isArray(pr.usb)?pr.usb:[]).slice(0,5).map(u=>({at:isoMs(u?.at),name:clip(u?.name,80),id:clip(u?.id,120)}))
+      .filter(u=>u.at&&u.at>=at-USB_PANIC_MS&&u.at<=at+USB_PANIC_MS);
+    if(usb.length)out.push({code:"USB_PANIC",severity:hot?"high":"medium",label:"Aparelho USB removido logo antes do Hidra cair",
+      detail:clip(usb.map(u=>`${u.name||u.id||"aparelho"} às ${shortUtc(u.at)}`).join("; ")+` · depois: ${({killed:"Hidra encerrado",unknown:"Hidra parou",power:"PC desligou de repente",shutdown:"PC desligado",clean:"PC desligado"})[ended]}${where?" "+where:""}`,300),
+      data:{aparelho:usb[0].name||usb[0].id,quando:new Date(usb[0].at).toISOString()}});
+  }
+  if(out.length)addFindings(device,{findings:out},{now});
+}
+
+/*
+ * Limpeza de rastros (registros, diário USN, Prefetch, serviços, hora) acontecendo DURANTE a análise da staff vira
+ * grave e ganha "Durante a análise:" no nome. A hora vem do próprio detalhe (o app escreve "2026-12-02 14:31Z");
+ * achados de transição (diário recriado, serviço desligado no meio, limpeza agora) valem a hora em que chegaram;
+ * Prefetch vazio/desligado só conta se apareceu pela primeira vez dentro da análise.
+ */
+const CLEANUP_CODES=new Set(["EVENTLOG_CLEARED","USN_JOURNAL_RESET","PREFETCH_EMPTY","PREFETCH_DISABLED","EVENTLOG_SERVICE_RESTART",
+  "TIME_CHANGED","SERVICE_TURNED_OFF_DURING_RUN","SERVICE_THREADS_SUSPENDED","CLEANUP_BURST"]);
+const NAME_CODES=new Set(["PROCESS_MATCH","PREFETCH_MATCH","BAM_MATCH","WINDOW_MATCH"]);
+const CLEANER=/limpa|apag|fsutil|wevtutil|ccleaner|bleachbit|sdelete|privazer|cabo de p[aâ]nico|buskill|usbkill/i;
+const NOW_CODES=new Set(["USN_JOURNAL_RESET","SERVICE_TURNED_OFF_DURING_RUN","SERVICE_THREADS_SUSPENDED","CLEANUP_BURST"]);
+const STATE_CODES=new Set(["PREFETCH_EMPTY","PREFETCH_DISABLED"]);
+const SHORT_UTC=/(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})Z/;
+function isCleanup(code,label){return CLEANUP_CODES.has(code)||(NAME_CODES.has(code)&&CLEANER.test(label));}
+function cleanupAt(deviceId,code,detail,reviewFrom,now){
+  const m=SHORT_UTC.exec(String(detail||""));
+  if(m)return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);
+  if(NOW_CODES.has(code))return now;
+  if(STATE_CODES.has(code))
+    return store.row("SELECT 1 FROM hidra_findings WHERE device_id=? AND code=? AND first_seen<?",deviceId,code,reviewFrom)?null:now;
+  return null;
+}
+/** {severity,label,detail} depois de olhar a análise e o jogo aberto. row = linha atual do aparelho. */
+function weighCleanup(row,code,severity,label,detail,now){
+  if(!row||!isCleanup(code,label))return {severity,label,detail};
+  const from=Number(row.review_from||0),until=Number(row.review_until||0);
+  if(from&&until){
+    const t=cleanupAt(row.id,code,detail,from,now);
+    // Minuto inteiro no detalhe: 60 s de folga antes do início.
+    if(t!==null&&t>=from-60000&&t<=until)
+      return {severity:"high",label:clip(/^Durante a análise/.test(label)?label:"Durante a análise: "+label,80),
+        detail:clip(detail+" — durante a análise da staff",300)};
+  }
+  if(row.game_id&&(severity==="low"||severity==="info")){
+    const t=cleanupAt(row.id,code,detail,Number.MAX_SAFE_INTEGER,now);
+    if(t!==null&&now-t<=10*60000)return {severity:"medium",label,detail:clip(detail+" — com o jogo aberto",300)};
+  }
+  return {severity,label,detail};
 }
 
 // ---- jogadores ----------------------------------------------------------------------------------
@@ -607,6 +791,13 @@ function players({q="",now=Date.now()}={}){
 
 /** POST /api/ac/sair: o jogador fechou o app normalmente. */
 function stop(device,{now=Date.now()}={}){
+  // v1.11: fechar pelo menu DURANTE a análise da staff é grave (o vigia não repete: stopped_at fica gravado).
+  if(inReview(device,now)){
+    const game=device.game_id?POLICY.games.find(g=>g.id===device.game_id)?.name||device.game_id:null;
+    try{addFindings(device,{findings:[{code:"APP_CLOSED_IN_REVIEW",severity:"high",label:"Fechou o Hidra AC durante a análise",
+      detail:(game?game+" aberto · ":"")+"fechou pelo menu às "+shortUtc(now)}]},{now});}
+    catch(error){console.error("[HIDRA] sair na análise:",error.message);}
+  }
   store.run("UPDATE hidra_devices SET state='parado',stopped_at=?,last_seen=? WHERE id=?",now,now,device.id);
   return {};
 }
@@ -637,7 +828,7 @@ function notifyStaff(device,list,now){
 function addFindings(device,body,{now=Date.now()}={}){
   const list=Array.isArray(body?.findings)?body.findings:null;
   if(!list||list.length>50)throw new HidraError(400,"invalid_request","Envie de 1 a 50 achados.");
-  const fresh=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id);
+  const fresh=store.row("SELECT id,game_id,review_from,review_until FROM hidra_devices WHERE id=?",device.id);
   let accepted=0,room=FINDINGS_PER_HOUR-store.row("SELECT COUNT(*) n FROM hidra_findings WHERE device_id=? AND first_seen>?",device.id,now-3600000).n,flooded=false;
   const graves=[];
   store.tx(()=>{
@@ -650,6 +841,8 @@ function addFindings(device,body,{now=Date.now()}={}){
         severity="low";label="Registros limpos antes de ativar o Hidra";
         detail=clip(detail+" — antes de ativar o Hidra neste PC (pode ser o otimizador)",300);
       }
+      // v1.11: limpeza de rastros durante a análise da staff vira grave (e média com o jogo aberto).
+      ({severity,label,detail}=weighCleanup(fresh,code,severity,label,detail,now));
       const key=sha256(code+"|"+label.toLowerCase()+"|"+detail.toLowerCase());
       const existing=store.row("SELECT id FROM hidra_findings WHERE device_id=? AND dedupe_key=? AND last_seen>? ORDER BY id DESC LIMIT 1",device.id,key,now-DEDUPE_MS);
       if(existing)store.run("UPDATE hidra_findings SET last_seen=?,hits=hits+1 WHERE id=?",now,existing.id);
@@ -857,10 +1050,12 @@ function decideFinding(adminId,findingId,action,{note="",now=Date.now()}={}){
   if(!r.changes)throw new HidraError(404,"not_found","Alerta não encontrado.");
   store.audit("hidra.finding."+status,Number(findingId),String(adminId),clip(note,300));
 }
-function requestCommand(adminId,deviceId,command){
+function requestCommand(adminId,deviceId,command,{now=Date.now()}={}){
   if(!COMMANDS.includes(command))throw new HidraError(400,"invalid_action","Comando inválido.");
   const r=store.run("UPDATE hidra_devices SET command=? WHERE id=? AND revoked_at IS NULL",command,Number(deviceId));
   if(!r.changes)throw new HidraError(404,"not_found","Aparelho não encontrado.");
+  // v1.11: a staff mexendo no PC = ele está sendo analisado (20 min). Cair agora pesa mais.
+  extendReview([Number(deviceId)],now+REVIEW_COMMAND_MS,adminId,now);
   store.audit("hidra.command."+command,Number(deviceId),String(adminId),"");
 }
 /** Bane a conta e as máquinas dela (todas as já pareadas). Reversível em liftBan. */
@@ -875,6 +1070,13 @@ function ban(adminId,discordId,reason,{now=Date.now()}={}){
       String(discordId),m.hw_machine,m.hw_board,m.hw_disk,why,String(adminId),now);
   });
   store.audit("hidra.ban",null,String(adminId),String(discordId)+": "+why);
+  // v1.11: depois de um banimento todo mundo é chamado ao Discord (aviso v1.10) — é a hora de quem tem cheat puxar
+  // o cabo/limpar. Todos os outros PCs conectados ficam em análise por 15 min.
+  try{
+    const online=store.all("SELECT id FROM hidra_devices WHERE revoked_at IS NULL AND stopped_at IS NULL AND last_seen>? AND discord_id<>?",
+      now-ONLINE_MS,String(discordId)).map(r=>r.id);
+    extendReview(online,now+REVIEW_BAN_MS,"banimento",now);
+  }catch(error){console.error("[HIDRA] análise depois do banimento:",error.message);}
   return machines.length;
 }
 /** Tira o banimento da conta e das máquinas ligadas a ela. */
@@ -895,7 +1097,7 @@ function playerDetail(discordId,now=Date.now()){
   });
   const prints=store.all("SELECT id,reason,game_id,created_at,bytes,note,monitors,hidden_windows FROM hidra_prints WHERE discord_id=? ORDER BY id DESC LIMIT 60",String(discordId));
   return {discord_id:String(discordId),name:accountName(discordId),devices,prints,findings:findings({status:"all",discordId,limit:300}),
-    ban:activeBan({discordId})};
+    ban:activeBan({discordId}),review:reviewOf(discordId,now)};
 }
 
 // ---- limpeza ----------------------------------------------------------------------------------
@@ -920,4 +1122,5 @@ function purgeOld(now=Date.now()){
 
 module.exports={HidraError,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES};
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
+  startReview,stopReview,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};

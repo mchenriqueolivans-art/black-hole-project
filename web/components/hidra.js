@@ -46,11 +46,18 @@ const CODE_LABEL={
   APP_UNOFFICIAL:"Hidra AC modificado (não é a versão oficial)",DEVICE_MISMATCH:"Sinal vindo de outro PC",
   APP_FLOOD:"App mandando dados demais",APP_UPLOAD_LOSS:"Prints não estão chegando",APP_SUSPENDED:"Hidra AC foi congelado (processo suspenso)",HEARTBEAT_GAP:"Hidra AC ficou sem falar com o site",
   APP_CLOSED_IN_GAME:"Fechou o Hidra AC com o jogo aberto",APP_SILENT_IN_GAME:"Hidra AC parou de responder com o jogo aberto",
-  REPORT_FLAG:"Telagem",HASH_MATCH:"Arquivo de cheat já conhecido",STRING_MATCH:"Texto de cheat dentro de um executável"
+  REPORT_FLAG:"Telagem",HASH_MATCH:"Arquivo de cheat já conhecido",STRING_MATCH:"Texto de cheat dentro de um executável",
+  // v1.11: queda do Hidra, cabo de pânico e limpeza durante a análise.
+  APP_KILLED:"Hidra AC encerrado à força",APP_CRASHED:"Hidra AC travou (erro do app)",PC_POWER_CUT:"PC desligou de repente (tomada/botão)",
+  PC_SHUTDOWN:"PC desligado com o Hidra aberto",APP_TRACE_MISSING:"Registro da sessão do Hidra apagado",
+  USB_PANIC:"Cabo/pendrive puxado logo antes do Hidra cair",APP_CLOSED_IN_REVIEW:"Fechou o Hidra AC durante a análise",
+  APP_SILENT_IN_REVIEW:"Hidra AC caiu durante a análise",DEADMAN_TRIGGER:"Gatilho de pânico configurado no PC",USB_REMOVED_IN_REVIEW:"USB removido durante a análise",
+  CLEANUP_BURST:"Rastros sendo apagados agora"
 };
 // Etiquetas curtas (como nas ferramentas de telagem): IMP injetor, MSQ disfarce, ELV elevado...
 const TAG={INJECTOR_IMPORTS:"IMP",MASQUERADE:"MSQ",ELEVATED_PROCESS:"ELV",WINDOW_HIDDEN_FROM_CAPTURE:"HID",OVERLAY_WINDOW:"OVL",
-  GAME_HANDLE_ACCESS:"ACC",HASH_MATCH:"HASH",STRING_MATCH:"STR",RULE_MATCH:"REGRA",REPORT_FLAG:"TEL",DEVICE_MATCH:"HW",USN_JOURNAL_RESET:"USN"};
+  GAME_HANDLE_ACCESS:"ACC",HASH_MATCH:"HASH",STRING_MATCH:"STR",RULE_MATCH:"REGRA",REPORT_FLAG:"TEL",DEVICE_MATCH:"HW",USN_JOURNAL_RESET:"USN",
+  APP_KILLED:"KILL",PC_POWER_CUT:"PWR",USB_PANIC:"USB",DEADMAN_TRIGGER:"PANIC",CLEANUP_BURST:"LIMP",USB_REMOVED_IN_REVIEW:"USB",APP_TRACE_MISSING:"RAST"};
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};
 const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta:"Alerta","sem-sinal":"Sem sinal",fechou:"Fechou o app"};
 const sev=s=>`<span class="bh-hd-sev" data-sev="${h(s)}">${h(SEV_LABEL[s]||s)}</span>`;
@@ -313,6 +320,20 @@ function stamp(ms){
   const p=Object.fromEntries(clock.formatToParts(new Date(Number(ms))).map(x=>[x.type,x.value]));
   return `${p.day}/${p.month} ${p.hour==="24"?"00":p.hour}:${p.minute}:${p.second}`;
 }
+/** "14:32" no horário de Brasília. */
+const hhmm=ms=>stamp(ms).slice(6,11);
+
+// v1.11 (dono, 2026-12-02): análise de screenshare. Enquanto dura, o app vigia mais de perto (varredura a cada 10 s,
+// prints sem jogo, cabo USB e limpeza na hora) e Hidra fechado/caído ou rastro apagado viram grave.
+const REVIEW_HINT="Aperte quando chamar o jogador para a análise (screenshare). Por 30 min o Hidra confere o PC a cada 10 s, tira prints mesmo sem jogo e vigia cabo USB e limpeza de rastros na hora. Se o Hidra for fechado, cair, o PC desligar ou rastros forem apagados nesse tempo, vira aviso grave. O jogador não é avisado. Mandar teste de menu ou print também abre 20 min de análise, e depois de um banimento todos os PCs conectados ficam 15 min em análise.";
+function reviewBox(session,d,back){
+  const r=d.review;
+  if(r)return `<p class="bh-hd-flash">Em análise desde ${h(hhmm(r.from))} até ${h(hhmm(r.until))}${r.by==="banimento"?" (aberta pelo banimento de outro jogador)":""}.</p>`
+    +form(session,"/admin/hidra/analise",{discord_id:d.discord_id,acao:"iniciar"},"Reiniciar 30 min","primary",back)
+    +form(session,"/admin/hidra/analise",{discord_id:d.discord_id,acao:"encerrar"},"Encerrar análise","ghost",back);
+  if(!d.devices.some(x=>!x.revoked_at))return '<p class="bh-adm-empty">O jogador não tem PC conectado ao Hidra AC.</p>';
+  return form(session,"/admin/hidra/analise",{discord_id:d.discord_id,acao:"iniciar"},"Iniciar análise (30 min)","primary",back);
+}
 /** Print tirado perto do momento de um aviso (até 3 min depois, ou 1 min antes); prefere o do alerta. */
 function printNear(prints,ms){
   let best=null,score=Infinity;
@@ -331,6 +352,8 @@ function timeline(d,reports){
     ev.push({at:x.created_at,sev:"info",text:`Pareou o PC ${x.device_name||"PC"}`,detail:`app v${x.app_version||"?"}`});
     if(x.revoked_at)ev.push({at:x.revoked_at,sev:"medium",text:`PC ${x.device_name||"PC"} desconectado pela staff`,detail:""});
     else if(!x.online&&x.last_seen)ev.push({at:x.last_seen,sev:"medium",text:`Último sinal do PC ${x.device_name||"PC"}`,detail:"app fechado, PC desligado ou sem internet"});
+    if(x.review_from&&x.review_until)ev.push({at:x.review_from,sev:"info",text:`Análise da staff no PC ${x.device_name||"PC"}`,
+      detail:`até ${hhmm(x.review_until)}${x.review_by==="banimento"?" · aberta pelo banimento de outro jogador":""}`});
   }
   for(const f of d.findings){
     ev.push({at:f.first_seen,sev:f.severity,text:CODE_LABEL[f.code]||f.code,detail:[f.label,f.detail].filter(Boolean).join(" · ")+(f.hits>1?` · visto ${Number(f.hits)}× até ${stamp(f.last_seen)}`:""),
@@ -361,7 +384,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
   const live=d.devices.find(x=>!x.revoked_at&&x.online)||null;
   const pc=d.devices.find(x=>!x.revoked_at)||null;
   // Botões do jogador ficam na aba Ações (dono, 2026-12-02); no topo só Voltar e Marcar como cheater.
-  const lead=`Discord ${d.discord_id}${pc?" · "+(pc.device_name||"PC"):""}${live&&live.game_id?" · "+gameName(live.game_id):""} · ${d.ban?"banido":live?"online agora":pc?"último sinal "+ago(pc.last_seen,now):"nunca conectou"}`;
+  const lead=`Discord ${d.discord_id}${pc?" · "+(pc.device_name||"PC"):""}${live&&live.game_id?" · "+gameName(live.game_id):""} · ${d.ban?"banido":live?"online agora":pc?"último sinal "+ago(pc.last_seen,now):"nunca conectou"}${d.review?" · em análise até "+hhmm(d.review.until):""}`;
   let content="";
   if(current==="tempo"){
     const shown=events.slice(-300);
@@ -395,7 +418,8 @@ function adminPlayer(session,discordId,{tab=""}={}){
       :`<form method="post" action="/admin/hidra/banir" class="bh-hd-ban">${adminKit().csrf(session)}<input type="hidden" name="discord_id" value="${h(d.discord_id)}"><input type="hidden" name="voltar" value="${h(back)}">
           <label for="hd-motivo">Motivo (o jogador vê)</label><input class="bh-input" id="hd-motivo" name="motivo" required minlength="3" maxlength="200" placeholder="Ex.: Cheat Engine aberto durante a final">
           ${c.button({label:"Banir conta e PCs",variant:"danger",type:"submit"})}</form>`;
-    content=panel("Teste de menu (revelar cheat escondido)",table("PCs do jogador",'<th>PC</th><th>Jogo aberto</th><th></th>',pcs,"Nenhum PC conectado.",3),{hint:MENU_HINT,flush:true})
+    content=panel("Análise (screenshare)",reviewBox(session,d,back),{hint:REVIEW_HINT})
+      +panel("Teste de menu (revelar cheat escondido)",table("PCs do jogador",'<th>PC</th><th>Jogo aberto</th><th></th>',pcs,"Nenhum PC conectado.",3),{hint:MENU_HINT,flush:true})
       +`<div id="banimento">${panel("Banimento",banBox,{hint:"Bane a conta e os PCs já pareados por ela. Revise os prints e avisos antes. Dá para desfazer."})}</div>`
       +panel("Apagar dados deste jogador",require("./hidra-jogadores").wipePlayerButton(session,d.discord_id,back),{hint:"Apaga alertas, prints, telagens e arquivos vistos só deste jogador. O PC continua conectado."});
   }else{
@@ -414,6 +438,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
   // Tela cheia sem o menu lateral, só "Voltar" e "Marcar como cheater" ao lado do nome (dono, 2026-12-02).
   // Banir pede motivo: o botão leva ao painel Banimento da aba Ações, que continua sendo onde o ban é feito.
   const actions=c.button({label:"← Voltar",href:"/admin/hidra?aba=jogadores",variant:"ghost",size:"sm"})
+    +(d.review&&!d.ban?`<span class="bh-hd-sev" data-sev="medium">Em análise até ${h(hhmm(d.review.until))}</span>`:"")
     +(d.ban?`<span class="bh-hd-sev" data-sev="high">Banido</span>`
       :c.button({label:"Marcar como cheater",href:base+"?aba=acoes#banimento",variant:"danger",size:"sm"}));
   return shell(session,"hidra-jogadores",{title:d.name,pageTitle:"Hidra AC · "+d.name,crumbs:[["Hidra AC","/admin/hidra"],["Jogadores","/admin/hidra?aba=jogadores"],[d.name]],

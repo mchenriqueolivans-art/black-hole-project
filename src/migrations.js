@@ -644,6 +644,18 @@ const MIGRATIONS=Object.freeze([
     // quanto mandou/foi aceito por tipo (counters). Print que sai do PC e não chega = alguém barrando
     // só o envio de prints (o sinal passa e o app parece "Protegido").
     up:db=>db.exec("ALTER TABLE hidra_devices ADD COLUMN health_json TEXT;")
+  },
+  {
+    version:29,
+    name:"hidra_analise_e_queda",
+    // 2026-12-02 (protocolo v1.11, dono: "bypass de puxar a tomada/cabo USB que limpa tudo"): janela de análise da
+    // staff por PC (review_from/until/by), último sinal com jogo aberto (game_seen_at: o vigia apaga game_id depois
+    // de acusar) e o último silêncio já acusado (watch_flagged_seen: um alerta por queda, com ou sem jogo).
+    up:db=>db.exec(`ALTER TABLE hidra_devices ADD COLUMN review_from INTEGER;
+      ALTER TABLE hidra_devices ADD COLUMN review_until INTEGER;
+      ALTER TABLE hidra_devices ADD COLUMN review_by TEXT;
+      ALTER TABLE hidra_devices ADD COLUMN game_seen_at INTEGER;
+      ALTER TABLE hidra_devices ADD COLUMN watch_flagged_seen INTEGER;`)
   }
 ]);
 
