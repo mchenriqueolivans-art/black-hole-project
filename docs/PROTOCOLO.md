@@ -221,3 +221,27 @@ Só NOMES, caminhos, datas e tamanhos de arquivos de interesse — nunca o conte
   `recent` (max 500, `%APPDATA%\Microsoft\Windows\Recent\*.lnk` com alvo de interesse, 7 dias),
   `game_logs` (max 200; pastas de log da política `game_log_dirs`, ex.: FiveM).
 - Política nova: `report_window_hours` (48), `game_log_dirs`: `[{"game":"fivem","dir":"%LOCALAPPDATA%\FiveM\FiveM Application Data\logs"}]`.
+
+## Assinaturas aprendidas: impressões digitais e strings (v1.3, 2026-12-02)
+
+A staff marca um arquivo como cheat no painel → a assinatura entra na política → todos os apps
+baixam (o `policy_version` do sinal muda) e passam a acusar o mesmo arquivo em qualquer PC,
+mesmo renomeado. O servidor também confere sozinho cada impressão digital que chega.
+
+- Política nova (além das listas da v1): `signatures.hashes:[{"sha256":"<hex>","label":"Mod menu X","severity":"high"}]`
+  e `signatures.strings:[{"match":"aimbot_fov","label":"Mod menu X","severity":"high"}]`.
+  As listas `processes/windows/drivers/modules/devices` também podem crescer pelo painel.
+- O app calcula SHA-256 (com cache por caminho+tamanho+data, nunca o mesmo arquivo duas vezes por
+  execução) de executáveis (exe, dll, sys, scr) de: processos abertos (o .exe de cada processo fora de
+  `C:\Windows\`), drivers carregados (fora de `C:\Windows\System32\drivers` com assinatura Microsoft),
+  DLLs do processo do jogo, e arquivos em Downloads, Área de Trabalho e `%TEMP%` (até 2 níveis, últimos
+  7 dias). Teto: arquivos até 64 MB; no máximo 300 hashes novos por varredura; prioridade baixa.
+- Assinatura digital: informe `signer` = nome do assinante (Authenticode, WinVerifyTrust +
+  certificado) ou `""` se não assinado/inválido.
+- `POST /api/ac/arquivos` `{"files":[{"sha256":"<hex>","name":"x.exe","path":"C:\…\x.exe","size":123,"signer":"","source":"process|driver|module|downloads|desktop|temp"}]}`
+  (até 500 por envio; só hashes ainda não enviados nesta execução) → `{"ok":true,"accepted":N,"known":K}`.
+- `HASH_MATCH` (severidade da assinatura): impressão digital igual a `signatures.hashes`. detail = caminho.
+- `STRING_MATCH` (severidade da assinatura): texto de `signatures.strings` encontrado DENTRO de um
+  executável do conjunto acima que NÃO tem assinatura digital (ou está em Downloads/Desktop/Temp).
+  Busca ASCII e UTF-16LE, sem diferenciar maiúsculas, até 64 MB por arquivo, nunca em documentos,
+  nunca na memória do jogo. detail = caminho + texto encontrado.
