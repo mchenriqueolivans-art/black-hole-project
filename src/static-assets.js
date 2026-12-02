@@ -187,6 +187,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/icone-blackhole-192.png":"image/png",
   "images/heroi-fate-trigger.webp":"image/webp",
   "images/heroi-valorant.webp":"image/webp",
+  "images/central-trofeu.webp":"image/webp", // banner da central do campeonato (2026-12-02)
   "images/heroi-superhero.webp":"image/webp",
   "images/heroi-gta-vi.webp":"image/webp",
   "images/heroi-free-fire.webp":"image/webp",

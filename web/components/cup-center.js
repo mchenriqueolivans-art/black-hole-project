@@ -11,7 +11,8 @@ const community=require("../../src/community");
 const {html:h,fmtDay}=require("../../src/security");
 const {assetUrl}=require("../../src/static-assets");
 const fs=require("fs"),path=require("path");
-const artFor=id=>{for(const f of [`heroi-${id}.webp`,`jogo-${id}.webp`])if(fs.existsSync(path.join(__dirname,"..","images",f)))return assetUrl("images/"+f);return "";};
+// Banner do troféu (dono, 2026-12-02) para todos os campeonatos; o do jogo fica de reserva.
+const artFor=id=>{for(const f of ["central-trofeu.webp",`heroi-${id}.webp`,`jogo-${id}.webp`])if(fs.existsSync(path.join(__dirname,"..","images",f)))return assetUrl("images/"+f);return "";};
 let ME="",MYREG=null;
 const isMe=tm=>(MYREG!=null&&tm.id===MYREG)||(ME&&(tm.captainId===ME||tm.players.some(p=>p.discordId===ME)));
 const formingTag=tm=>tm.forming?`<em class="bh-cc-forming" title="Time ainda montando a sala">Montando ${n0(tm.filled)}/${n0(tm.size)}</em>`:"";
