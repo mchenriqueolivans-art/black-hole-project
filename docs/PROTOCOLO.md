@@ -1,6 +1,6 @@
-# Hidra AC — protocolo app ↔ servidor (v1.10 · app 1.8.0)
+# Hidra AC — protocolo app ↔ servidor (v1.11 · app 1.9.0)
 
-> Versão atual do protocolo: **v1.10** (app **1.8.0**, 2026-12-02). As seções abaixo vêm em ordem: a base
+> Versão atual do protocolo: **v1.11** (app **1.9.0**, 2026-12-02). As seções abaixo vêm em ordem: a base
 > (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
@@ -545,3 +545,51 @@ O app mostra **uma vez por `id`** (por abertura do app) um aviso pequeno no cant
 principal: vermelho, por cima do jogo **sem tirar o foco**, com som curto, nome, motivo e `message`. Fecha sozinho
 em 10 s (ou no clique). Fica fora dos prints (afinidade de captura, como a cobertura do teste de menu). Não aparece
 se o próprio PC estiver na tela de banido. App antigo ignora o campo. Jogo em tela cheia exclusiva pode esconder o aviso.
+
+## v1.11 (2026-12-02): análise da staff, queda do Hidra, cabo de pânico e limpeza em rajada (app 1.9.0)
+
+Contra o "bypass" de um clique / cabo USB / tomada puxada. Princípio: a prova não fica no PC do jogador (prints a
+cada minuto e achados vão na hora para o servidor); quando o Hidra cai, o **jeito** como caiu vira sinal para a staff.
+Nada bane sozinho.
+
+**Modo análise.** No perfil do jogador (`/admin/hidra`, aba Ações) a staff liga "Iniciar análise" (30 min; pedir
+print/telagem/varredura estende 20 min; banir alguém estende 15 min para os outros PCs online). Enquanto durar, a
+resposta do `POST /api/ac/sinal` traz `"review":true` e o app: varre a cada **10 s**, tira print **a cada 1 min mesmo
+sem jogo** (e um na hora em que a análise começa), manda sinal a cada **15 s** no máximo. O jogador não vê nada diferente.
+Servidor: Hidra que fecha pelo menu durante a análise → `APP_CLOSED_IN_REVIEW` (grave); que some sem fechar →
+`APP_SILENT_IN_REVIEW` (grave).
+
+**Diário da sessão** (`%ProgramData%\HidraAC\sessao.dat`, DPAPI, gravação atômica). Gravado ao abrir, a cada 10 s
+("vivo", com jogo/análise), quando um aparelho USB sai, quando o Windows encerra a sessão e ao fechar pelo menu.
+Na abertura seguinte o app lê os eventos do Windows desde o último "vivo" (System 41/6008/1074/6005/6006/12/13,
+Application 1000/1026 do próprio HidraAC.exe) e manda no 1º sinal (até um sinal desta abertura ser aceito):
+
+```json
+"prev_run":{"boot_id":"…sessão anterior…","ended":"killed","last_beat_at":"2026-12-02T14:00:00Z",
+  "game":true,"review":true,"by":"C:\\Windows\\system32\\shutdown.exe (PC)","kind":"desligar",
+  "usb":[{"at":"2026-12-02T13:59:58Z","name":"HID 046D:C52B","id":"HID\\VID_046D&PID_C52B\\…"}],"missing":false}
+```
+
+`ended`: `clean` (menu, `reason` "sair"; Windows desligou, `reason` "windows"; saiu da conta, "sessao"; trava do
+próprio Hidra, "hidra") · `killed` (Windows seguiu ligado e o processo sumiu) · `crash` (erro do próprio app) ·
+`power` (evento 41/6008: tomada, botão, queda de energia) · `shutdown` (evento 1074 até 2 min depois do último vivo;
+`by` = quem pediu, `kind` reiniciar|desligar) · `unknown` (eventos ilegíveis / diário corrompido). Com a Inicialização
+Rápida o contador de tempo ligado não zera; por isso os eventos de parada/partida também contam. `missing:true` = PC
+pareado e o diário sumiu. Sessão que nunca chegou ao servidor (sem internet) repassa o relato de antes.
+
+Servidor (só se a sessão anterior era app ≥ 1.9.0 e não chegou `sair`): `APP_KILLED`, `PC_POWER_CUT`, `PC_SHUTDOWN`
+(script/linha de comando sobe um nível), `APP_CRASHED` (info), `APP_TRACE_MISSING` (diário sumiu/trocado) e
+`USB_PANIC` (aparelho USB removido até 60 s do último vivo antes da queda). Mais graves durante a análise ou com jogo.
+
+**USB ao vivo.** O app recebe `WM_DEVICECHANGE` (remoção de USB/HID/pendrive) na hora; grava no diário antes de
+qualquer coisa. Durante a análise manda `USB_REMOVED_IN_REVIEW` (médio) e tira print.
+
+**Cabo de pânico configurado** (`DEADMAN_TRIGGER`, a cada 10 min): tarefa agendada (fora de `\Microsoft\`) ou
+assinatura WMI permanente disparada por aparelho entrando/saindo (Kernel-PnP, DriverFrameworks, Win32_USBHub…) que
+roda comando destrutivo (shutdown, taskkill, wevtutil, fsutil, cipher, sdelete, del…) → grave; que roda script → médio;
+ferramenta conhecida (BusKill, usbkill, usbdeath) → grave. Gatilho de aparelho que só abre programa não conta.
+
+**Limpeza em rajada** (`CLEANUP_BURST`): duas ou mais limpezas diferentes em 10 min (registros apagados, USN recriado,
+Prefetch zerado/desligado, serviço de registros reiniciado, hora mudada, serviço obrigatório desligado/congelado,
+programa de limpeza aberto) viram um achado só (grave na análise ou com jogo; médio fora). A 1ª varredura é a linha
+de base. No servidor, qualquer limpeza com hora dentro da janela de análise vira grave com "Durante a análise:".

@@ -85,6 +85,7 @@ public sealed class Scanner
         new DeviceCheck(),
         new UsnCheck(),
         new EventIntegrityCheck(),
+        new DeadmanCheck(),
         new PostureCheck(),
         new InputCheck(input),
         new FingerprintCheck(fingerprints ?? new FingerprintCache()),

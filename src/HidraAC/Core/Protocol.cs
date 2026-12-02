@@ -78,6 +78,9 @@ public sealed class HeartbeatRequest
     /// <summary>App 1.6.0: enviados/aceitos por tipo desde a abertura (achados, prints, arquivos, relatorios).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, SendCounter>? Counters { get; set; }
+    /// <summary>v1.11 (app 1.9.0): como a sessao anterior acabou. Vai ate o servidor aceitar um sinal desta abertura.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PrevRun? PrevRun { get; set; }
 }
 
 public sealed class HeartbeatResponse
@@ -93,6 +96,9 @@ public sealed class HeartbeatResponse
     /// <summary>v1.10 (app 1.8.0): alguem foi banido nos ultimos 10 min. Aviso pequeno no canto, uma vez por id.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public BanNotice? BanNotice { get; set; }
+    /// <summary>v1.11: a staff esta analisando este jogador agora (screenshare). Varredura a cada 10 s e print por minuto.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Review { get; set; }
 }
 
 public sealed class BanNotice

@@ -77,6 +77,14 @@ public sealed class Agent : IDisposable
     private long _backoffUntilMs;
     private int _flushBusy;
 
+    // v1.11 (app 1.9.0): diario da sessao, analise da staff, limpeza em rajada
+    private readonly SessionStore _journal;
+    private bool _pairedAtLaunch;
+    private Task<PrevRun?>? _prevRun;
+    private volatile bool _prevRunDelivered;
+    private volatile bool _review;
+    private readonly CleanupBurst _burst = new();
+
     private CancellationTokenSource? _cts;
     private Policy _policy = Policy.BuiltIn();
     private bool _policyFromServer;
@@ -114,6 +122,7 @@ public sealed class Agent : IDisposable
         _queue = new PendingFindings(manageAutostart
             ? Path.Combine(Log.DataDir, "pendentes.json")
             : Path.Combine(Path.GetTempPath(), $"hidra-pendentes-{Guid.NewGuid():N}.json"));
+        _journal = new SessionStore(manageAutostart ? null : Path.Combine(Path.GetTempPath(), $"hidra-sessao-{Guid.NewGuid():N}.dat"));
         _api = api;
         _store = store;
         _scanner = new Scanner(input: _input, fingerprints: _fingerprints);
@@ -125,6 +134,7 @@ public sealed class Agent : IDisposable
             _device = rec;
             _api.Token = rec.Token;
             _phase = AgentPhase.Running;
+            _pairedAtLaunch = true; // diario sumido com o PC pareado = rastro apagado (pareado agora nao tem diario antigo)
         }
         else
         {
@@ -249,6 +259,14 @@ public sealed class Agent : IDisposable
             _cts = new CancellationTokenSource();
             _phase = AgentPhase.Running;
             ct = _cts.Token; // lido dentro do lock: um Stop() ao mesmo tempo nao deixa _cts nulo aqui
+            // Diario: uma vez por abertura (Start de novo depois de tirar o ban nao recomeca). Le eventos do Windows:
+            // fora da thread da tela; o 1o sinal espera ficar pronto.
+            var paired = _pairedAtLaunch;
+            _prevRun ??= Task.Run(() =>
+            {
+                try { return _journal.Begin(BootId, paired); }
+                catch (Exception ex) { Log.Warn("diario da sessao falhou", ex); return null; }
+            });
         }
         _ = Task.Run(async () =>
         {
@@ -278,6 +296,7 @@ public sealed class Agent : IDisposable
         var t = new Thread(() =>
         {
             var gameBefore = false;
+            var tick = 0;
             while (!ct.IsCancellationRequested)
             {
                 try
@@ -285,6 +304,12 @@ public sealed class Agent : IDisposable
                     var e = detector.Tick(Clocks.BiasedMs, Clocks.UnbiasedMs);
                     var gameNow = _gameOpen;
                     if (e is not null) OnFreeze(e, gameBefore || gameNow, ct);
+                    // v1.11: "vivo" no diario a cada 10 s (e na hora em que o jogo abre/fecha).
+                    if (++tick >= 10 || gameNow != gameBefore)
+                    {
+                        tick = 0;
+                        _journal.Alive(gameNow, _review);
+                    }
                     gameBefore = gameNow;
                 }
                 catch (Exception ex)
@@ -380,6 +405,7 @@ public sealed class Agent : IDisposable
     /// <summary>POST /api/ac/sair (fechou o app normalmente). Espera no maximo ~3 s.</summary>
     public async Task SendExitAsync()
     {
+        _journal.MarkClosed("sair"); // antes da rede: sem internet na hora, a proxima abertura ainda sabe que foi pelo menu
         if (_device is null || _phase != AgentPhase.Running) return;
         try
         {
@@ -398,9 +424,14 @@ public sealed class Agent : IDisposable
         Stop();
         StopBanWatch();
         _store.Delete();
+        _journal.Delete();
         ApplyAutostart(false);
         lock (_lock)
         {
+            // Pareado de novo nesta abertura: diario novo, sem relato antigo (o PC nao tinha diario para perder).
+            _prevRun = null;
+            _prevRunDelivered = false;
+            _pairedAtLaunch = false;
             _device = null;
             _api.Token = null;
             _phase = AgentPhase.NeedCode;
@@ -578,12 +609,19 @@ public sealed class Agent : IDisposable
             Pc = PcForThisSignal(),
             ScanErrors = _lastScanErrors,
             Counters = _sendCounters.Snapshot(),
+            PrevRun = await PrevRunForSignalAsync().ConfigureAwait(false),
         };
         if (req.Pc is not null) req.Hwid = await HwidAsync().ConfigureAwait(false); // v1.3.0 do app: o servidor confere com o PC pareado (DEVICE_MISMATCH)
         var r = await _api.PostJsonAsync<HeartbeatResponse>("api/ac/sinal", req, true, ct).ConfigureAwait(false);
         NoteResult(r);
         Publish();
         if (HandleFatal(r)) return policy.HeartbeatSeconds;
+        if (r.Ok && !_prevRunDelivered)
+        {
+            // O servidor ja conhece esta abertura: o relato da anterior foi entregue (nao repete na proxima).
+            _prevRunDelivered = true;
+            _journal.Acked();
+        }
         if (r.Stale)
         {
             Log.Warn($"sinal seq {req.Seq} recusado (409 stale)");
@@ -598,6 +636,7 @@ public sealed class Agent : IDisposable
             RefreshPcInBackground(); // a proxima (daqui a 10 min) ja sai com horarios de servico novos
         }
         SetPaused(resp.Paused == true);
+        SetReview(resp.Review == true);
         bool notify;
         lock (_lock)
         {
@@ -633,6 +672,7 @@ public sealed class Agent : IDisposable
         }
 
         var next = resp.NextSeconds is > 0 ? resp.NextSeconds.Value : CurrentPolicy.HeartbeatSeconds;
+        if (_review) next = Math.Min(next, ReviewHeartbeatSeconds); // analise: queda aparece em segundos no painel
         _nextSeconds = Math.Clamp(next, 5, 600);
         return _nextSeconds;
     }
@@ -664,7 +704,7 @@ public sealed class Agent : IDisposable
             try { woke = await _scanWake.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
 
-            var due = _scanScheduler.Due(MonoClock.Now, _gameOpen, CurrentPolicy, out var why);
+            var due = _scanScheduler.Due(MonoClock.Now, _gameOpen, CurrentPolicy, out var why, _review && !_paused);
             if (_paused) continue; // "Parar analise": sem varredura (o agendador continua contando)
             if (!woke && !due) continue;
             if (why == "jogo abriu") Log.Info("jogo abriu: varredura na hora");
@@ -710,7 +750,16 @@ public sealed class Agent : IDisposable
             Publish();
             Log.Info($"varredura: {result.Findings.Count} achado(s), {result.Errors.Count} erro(s), {result.Duration.TotalMilliseconds:0} ms");
 
-            var newHigh = _dedupe.FirstSeen(result.Findings).Any(f => f.Severity == Severity.High);
+            var firstSeen = _dedupe.FirstSeen(result.Findings);
+            // v1.11: varias limpezas diferentes em 10 min viram um achado so (mais forte); vai junto com os outros.
+            if (_burst.Observe(firstSeen, DateTime.UtcNow, _review, _gameOpen) is { } burst)
+            {
+                Log.Warn("limpeza em rajada: " + burst.Detail);
+                result.Findings.Add(burst);
+                firstSeen = firstSeen.Append(burst).ToList();
+                _dedupe.FirstSeen(new[] { burst });
+            }
+            var newHigh = firstSeen.Any(f => f.Severity == Severity.High);
             var unsent = _dedupe.Unsent(result.Findings);
             foreach (var chunk in unsent.Chunk(50))
             {
@@ -771,7 +820,7 @@ public sealed class Agent : IDisposable
                 }
                 if (changed) Publish();
 
-                if (_printScheduler.Tick(MonoClock.Now, state.Running, policy, out var why) && !_paused)
+                if (_printScheduler.Tick(MonoClock.Now, state.Running, policy, out var why, _review && !_paused) && !_paused)
                 {
                     Log.Info("print periodico: " + why);
                     await CaptureAndUploadAsync(PrintReasons.Periodic, ct).ConfigureAwait(false);
@@ -1214,6 +1263,55 @@ public sealed class Agent : IDisposable
         Log.Info(paused ? "analise PARADA pela organizacao (so o sinal continua)" : "analise retomada pela organizacao");
         if (!paused) TriggerScan();
     }
+
+    // ------------------------------------------------------------------ analise da staff e diario (v1.11)
+
+    /// <summary>Sinal durante a analise: no maximo a cada 15 s.</summary>
+    public const int ReviewHeartbeatSeconds = 15;
+
+    /// <summary>true enquanto a staff analisa este jogador (o jogador nao ve nada diferente).</summary>
+    public bool InReview => _review;
+
+    private void SetReview(bool review)
+    {
+        if (_review == review) return;
+        _review = review;
+        Log.Info(review ? "staff comecou a analise: varredura 10 s, print por minuto" : "analise da staff encerrada");
+        _journal.Alive(_gameOpen, review);
+        if (review) TriggerScan();
+    }
+
+    /// <summary>prev_run ate o servidor aceitar um sinal desta abertura (espera o diario no maximo 10 s).</summary>
+    private async Task<PrevRun?> PrevRunForSignalAsync()
+    {
+        if (_prevRunDelivered || _prevRun is not { } task) return null;
+        var done = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(10))).ConfigureAwait(false);
+        return done == task ? await task.ConfigureAwait(false) : null;
+    }
+
+    /// <summary>
+    /// Aparelho USB/HID saiu (aviso do Windows, na thread da tela). Grava no diario na hora: se for um cabo de panico
+    /// e o Hidra morrer em seguida, a proxima abertura conta. Durante a analise tambem avisa a staff e tira print.
+    /// </summary>
+    public void OnUsbRemoved(string id, string name)
+    {
+        var now = DateTime.UtcNow;
+        _journal.AddUsb(new UsbRemoval { At = Finding.FormatUtc(now), Name = name, Id = id });
+        Log.Info($"USB removido: {name} ({id})");
+        if (!_review || _paused || _cts is not { } cts) return;
+        var f = Finding.Create(FindingCodes.UsbRemovedInReview, Severity.Medium, "Aparelho USB removido durante a análise",
+                $"{name} · {Text.ShortUtc(now)}", now)
+            .With(("aparelho", name), ("alvo", id));
+        var ct = cts.Token;
+        _ = Task.Run(async () =>
+        {
+            await SendFindingsAsync(new List<Finding> { f }, ct).ConfigureAwait(false);
+            await CaptureAndUploadAsync(PrintReasons.Finding, ct).ConfigureAwait(false);
+        });
+    }
+
+    /// <summary>Windows encerrando a sessao (desligar, reiniciar ou sair da conta).</summary>
+    public void MarkWindowsClosing() => _journal.MarkClosed("windows");
 
     // ------------------------------------------------------------------ impressoes digitais (v1.3)
 

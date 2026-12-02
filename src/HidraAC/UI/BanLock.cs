@@ -310,6 +310,7 @@ internal sealed class BanLock
     internal static Action KillProcess = () =>
     {
         Log.Error("trava de banimento nao soltou em 2 s: encerrando o Hidra para devolver mouse/teclado");
+        try { Platform.SessionStore.Current?.MarkClosed("hidra"); } catch { /* ignora */ } // nao e "morto por fora"
         System.Diagnostics.Process.GetCurrentProcess().Kill();
     };
 

@@ -12,6 +12,14 @@ internal sealed class TrayContext : ApplicationContext
     private readonly RegisteredWaitHandle _showWait;
     private bool _exiting;
     private AgentPhase? _lastPhase;
+    private readonly Platform.UsbWatcher? _usb;
+
+    private void OnSessionEnding(object? sender, Microsoft.Win32.SessionEndingEventArgs e)
+    {
+        Log.Info($"Windows encerrando a sessao ({e.Reason})");
+        try { _agent.MarkWindowsClosing(); }
+        catch (Exception ex) { Log.Warn("marcar fim da sessao falhou", ex); }
+    }
 
     /// <summary>Para testes: a janela principal.</summary>
     internal MainForm Window => _form;
@@ -70,6 +78,11 @@ internal sealed class TrayContext : ApplicationContext
         {
             if (_form.IsHandleCreated) _form.BeginInvoke(_form.ShowAndFocus);
         }, null, Timeout.Infinite, false);
+
+        // v1.11: aparelho USB saindo (cabo de panico) e Windows encerrando a sessao vao para o diario na hora.
+        try { _usb = new Platform.UsbWatcher(_agent.OnUsbRemoved); }
+        catch (Exception ex) { Log.Warn("vigia de USB nao iniciou", ex); }
+        Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
 
         if (_agent.HasToken)
         {
@@ -135,6 +148,8 @@ internal sealed class TrayContext : ApplicationContext
         if (disposing)
         {
             _agent.StatusChanged -= OnStatus;
+            Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
+            _usb?.Dispose();
             _showWait.Unregister(null);
             _showEvent.Dispose();
             _tray.Visible = false;

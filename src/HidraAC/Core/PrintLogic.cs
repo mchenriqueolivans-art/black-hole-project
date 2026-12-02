@@ -84,18 +84,28 @@ public sealed class ScanScheduler
 {
     private DateTime? _last;
     private bool _gameWasOpen;
+    private bool _reviewWas;
 
-    public static int IntervalSeconds(Policy policy, bool gameOpen)
-        => gameOpen && policy.ScanSecondsInGame is > 0 ? policy.ScanSecondsInGame.Value : policy.ScanSeconds;
+    /// <summary>v1.11: durante a analise da staff a varredura e a cada 10 s (ou menos, se a politica ja pede menos).</summary>
+    public const int ReviewSeconds = 10;
+
+    public static int IntervalSeconds(Policy policy, bool gameOpen, bool review = false)
+    {
+        var s = gameOpen && policy.ScanSecondsInGame is > 0 ? policy.ScanSecondsInGame.Value : policy.ScanSeconds;
+        return review ? Math.Min(s, ReviewSeconds) : s;
+    }
 
     /// <summary>true = varrer agora. Chame Done(agora) depois de varrer.</summary>
-    public bool Due(DateTime nowUtc, bool gameOpen, Policy policy, out string why)
+    public bool Due(DateTime nowUtc, bool gameOpen, Policy policy, out string why, bool review = false)
     {
         var opened = gameOpen && !_gameWasOpen;
         _gameWasOpen = gameOpen;
+        var reviewStarted = review && !_reviewWas;
+        _reviewWas = review;
         if (opened) { why = "jogo abriu"; return true; }
+        if (reviewStarted) { why = "analise comecou"; return true; }
         if (_last is null) { why = "inicio"; return true; }
-        if (nowUtc - _last.Value >= TimeSpan.FromSeconds(IntervalSeconds(policy, gameOpen))) { why = "intervalo"; return true; }
+        if (nowUtc - _last.Value >= TimeSpan.FromSeconds(IntervalSeconds(policy, gameOpen, review))) { why = "intervalo"; return true; }
         why = "";
         return false;
     }
@@ -112,25 +122,31 @@ public sealed class PrintScheduler
 {
     private DateTime? _last;
     private bool _gameWasOpen;
+    private bool _reviewWas;
 
-    /// <summary>true = tirar print periodico agora. Relogio injetado (testavel).</summary>
-    public bool Tick(DateTime nowUtc, bool gameOpen, Policy policy, out string why)
+    /// <summary>
+    /// true = tirar print periodico agora. Relogio injetado (testavel). v1.11: durante a analise da staff, print a
+    /// cada 1 min mesmo sem jogo, e um na hora em que a analise comeca.
+    /// </summary>
+    public bool Tick(DateTime nowUtc, bool gameOpen, Policy policy, out string why, bool review = false)
     {
         why = "";
         var opened = gameOpen && !_gameWasOpen;
         _gameWasOpen = gameOpen;
-        if (opened)
+        var reviewStarted = review && !_reviewWas;
+        _reviewWas = review;
+        if (opened || reviewStarted)
         {
             _last = nowUtc;
-            why = "jogo abriu";
+            why = opened ? "jogo abriu" : "analise comecou";
             return true;
         }
-        if (policy.PrintOnlyInGame && !gameOpen)
+        if (policy.PrintOnlyInGame && !gameOpen && !review)
         {
             _last = null; // recomeca a contar quando o jogo abrir
             return false;
         }
-        var minutes = gameOpen && policy.PrintMinutesInGame is > 0 ? policy.PrintMinutesInGame.Value : policy.PrintMinutes;
+        var minutes = review ? 1 : gameOpen && policy.PrintMinutesInGame is > 0 ? policy.PrintMinutesInGame.Value : policy.PrintMinutes;
         if (_last is null)
         {
             _last = nowUtc;

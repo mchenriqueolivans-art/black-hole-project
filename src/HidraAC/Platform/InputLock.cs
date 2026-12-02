@@ -25,6 +25,7 @@ public sealed class InputLock : IDisposable
     internal static Action KillProcess = () =>
     {
         Log.Error("bloqueio do teste de menu nao soltou: encerrando o Hidra para devolver mouse/teclado");
+        try { SessionStore.Current?.MarkClosed("hidra"); } catch { /* ignora */ } // nao e "morto por fora"
         System.Diagnostics.Process.GetCurrentProcess().Kill();
     };
 

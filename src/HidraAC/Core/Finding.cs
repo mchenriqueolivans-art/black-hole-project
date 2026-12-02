@@ -67,6 +67,10 @@ public static class FindingCodes
     public const string MenuProbe = "MENU_PROBE";
     public const string AppSuspended = "APP_SUSPENDED";
     public const string HeartbeatGap = "HEARTBEAT_GAP";
+    // v1.11 (app 1.9.0): queda durante a analise, cabo de panico, limpeza em rajada
+    public const string DeadmanTrigger = "DEADMAN_TRIGGER";
+    public const string CleanupBurst = "CLEANUP_BURST";
+    public const string UsbRemovedInReview = "USB_REMOVED_IN_REVIEW";
 }
 
 public sealed class Finding
