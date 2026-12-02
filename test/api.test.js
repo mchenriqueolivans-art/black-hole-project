@@ -80,7 +80,10 @@ test("visitante recebe JSON 401 nas APIs de leitura, conta e escrita",async()=>{
 test("visitante lê a vitrine, mas é levado ao login nas áreas de conta e não executa ações",async()=>{
   assert.equal((await get("/torneio/"+draftId,sAna)).status,404,"rascunho continua indisponível a membro");
   assert.equal((await get("/guilda/99999",sAna)).status,404);
-  for(const url of ["/","/jogo/valorant","/torneio/"+openId,"/guilda/"+guildId,"/perfil/"+ana,"/guildas?game=valorant","/loja"]){
+  // Campeonato antes de começar vive no card da página do jogo (dono, 2026-12-01).
+  const pre=await get("/torneio/"+openId);
+  assert.equal(pre.status,302);assert.match(pre.headers.get("location"),/^\/jogo\/[a-z-]+\?tipo=[a-z-]+#campeonatos$/);
+  for(const url of ["/","/jogo/valorant","/guilda/"+guildId,"/perfil/"+ana,"/guildas?game=valorant","/loja"]){
     const r=await get(url);
     assert.equal(r.status,200,url+" é vitrine aberta");
     assert.doesNotMatch(await r.text(),/name="csrf"/,url+" não entrega formulário de ação ao visitante");
@@ -224,7 +227,8 @@ test("rotas antigas continuam iguais após a divisão do servidor",async()=>{
   assert.deepEqual(old.tournaments.map(t=>[t.id,t.title,t.confirmed]),[[openId,"Copa Aberta",0]]);
   assert.equal((await (await get("/api/public/tournaments?game=xadrez",sAna)).json()).error,"invalid_game");
   assert.equal((await (await get(`/api/public/tournaments/${openId}/results`,sAna)).json()).error,"result_not_published");
-  assert.equal((await get("/torneio/"+openId,sAna)).status,200);
+  assert.equal((await get("/torneio/"+openId,sAna)).status,302,"antes de começar, vai para o card do jogo");
+  assert.equal((await get("/torneio/"+openId+"?aba=guildas",sAna)).status,200,"as abas internas continuam");
   assert.equal((await get("/torneio/"+draftId,sAna)).status,404);
   assert.equal((await get("/jogo/valorant",sAna)).status,200);
   assert.equal((await get("/guilda/"+guildId,sAna)).status,200);

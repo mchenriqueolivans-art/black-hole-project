@@ -152,12 +152,15 @@ test("quedas: lançamento simples, uma queda por vez; salvar confirma e abre a p
 
 test("páginas públicas do campeonato no tema VOID: campeonato e placar por quedas",async()=>{
   // Quem não está inscrito só vê a tela de entrada; o campeonato acontecendo é para inscritos e organização.
-  const closed=await (await get("/torneio/"+tourId,sAna)).text();
+  // Sem aba, antes de começar, a página leva ao card na página do jogo (dono, 2026-12-01).
+  const toCard=await get("/torneio/"+tourId,sAna);
+  assert.equal(toCard.status,302);assert.match(toCard.headers.get("location"),/^\/jogo\//);
+  const closed=await (await get("/torneio/"+tourId+"?aba=guildas",sAna)).text();
   assert.match(closed,/O campeonato abre para quem está inscrito/);
   assert.ok(!closed.includes("/pontuacao")&&!closed.includes("Equipes confirmadas")&&!closed.includes("<h2>Classificação</h2>"),"sem classificação, placar nem equipes");
   const blocked=await get("/torneio/"+tourId+"/pontuacao",sAna);
   assert.equal(blocked.status,302);assert.equal(blocked.headers.get("location"),"/torneio/"+tourId);
-  const page=await (await get("/torneio/"+tourId,sOrg)).text();
+  const page=await (await get("/torneio/"+tourId+"?aba=guildas",sOrg)).text();
   assert.ok(page.includes("score.css"),"campeonato usa o estilo novo");
   assert.ok(!page.includes("blackhole-campeonato.gif"),"sem o GIF antigo do buraco negro");
   assert.match(page,/Copa de Gestão/);

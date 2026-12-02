@@ -84,8 +84,21 @@ function createPublicRoutes({send,json,errorPage,redirect}){
     const publicMatch=/^\/torneio\/(\d+)$/.exec(path);
     if(publicMatch){
       const t=published(publicMatch[1]);
-      if(!t)errorPage(res,404,"Campeonato não publicado.");
-      else send(res,200,tournamentPage(t.id,{tab:u.searchParams.get("aba")||""})); // abas: guildas, classificação, quedas
+      if(!t){errorPage(res,404,"Campeonato não publicado.");return true;}
+      // Antes de começar, o campeonato vive no card da página do jogo (dono, 2026-12-01: "essa aba
+      // não era pra ter mais, manter o padrão do Free Fire"). Quem já tem sala vai para a sala.
+      // Em andamento e encerrado continuam aqui (arena, quedas e resultado).
+      const preStart=t.status==="open"||t.status==="closed";
+      const cups=!["gta-vi","capa-hero"].includes(t.game_id)&&games.findGame(t.game_id);
+      if(preStart&&cups&&!u.searchParams.get("aba")){
+        const session=requestContext.current()?.session||null;
+        let room=null;
+        if(session){try{room=require("../squads").activeRoomFor(session.userId,t.id);}catch{room=null;}}
+        const type=require("../tournament-types").typeOf(t).id;
+        redirect(res,room?`/sala/${Number(room.id)}`:`/jogo/${encodeURIComponent(t.game_id)}?tipo=${encodeURIComponent(type)}#campeonatos`);
+        return true;
+      }
+      send(res,200,tournamentPage(t.id,{tab:u.searchParams.get("aba")||""})); // abas: guildas, classificação, quedas
       return true;
     }
     return false;

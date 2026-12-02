@@ -663,3 +663,5 @@
   .bh-ga-search{flex:1 1 100%;max-width:100%;min-width:0;box-sizing:border-box}
   .bh-ga .bh-ga-orgs-head h2{font-size:var(--bh-text-base,1rem);letter-spacing:.1em}
 }
+
+.bh-ga .bh-gt-cta.is-off{opacity:.55;cursor:not-allowed;pointer-events:none}
