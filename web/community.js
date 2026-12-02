@@ -102,7 +102,7 @@ function guildDirectory(session,selectedGame="") {
     <div class="social-actions"><a href="/minha-conta" class="btn btn-outline">Meu perfil</a><a href="/recuperar-conta" class="mini">Recuperar acesso</a></div>
     <section class="panel spaced"><h2>Minhas guildas</h2>${listing(guilds,"Nenhuma guilda ainda. Crie a primeira ou use um convite.")}</section>
     <div class="cols spaced">
-      <section class="panel"><h2>Criar guilda</h2><p class="muted">Sua conta Discord será a líder. Até 3 guildas por líder.</p>
+      <section class="panel"><h2>Criar guilda</h2><p class="muted">Sua conta Discord será a líder. Uma guilda por jogo.</p>
         <form method="post" action="/guildas/criar">${csrf(session)}
           <label>Nome da guilda</label><input name="name" required minlength="3" maxlength="48" placeholder="Ex.: BLACK HOLE">
           <label>TAG (2–6 letras ou números)</label><input name="tag" required minlength="2" maxlength="6" placeholder="BHL">

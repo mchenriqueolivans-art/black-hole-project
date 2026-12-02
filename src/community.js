@@ -441,8 +441,7 @@ function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl
   if(!/^[A-Z0-9]{2,6}$/.test(tag)) throw new Error("A TAG deve ter de 2 a 6 letras ou numeros.");
   if(description.length>300) throw new Error("Descricao de guilda excede 300 caracteres.");
   if(inGuildOfGame(owner,chosenGame)) throw new Error(ONE_GUILD_MESSAGE);
-  const current=store.row("SELECT COUNT(*) n FROM esports_guilds WHERE owner_discord_id=?",owner).n;
-  if(current>=3) throw new Error("Cada conta pode liderar no maximo 3 guildas.");
+  // Sem limite de guildas lideradas (dono, 2026-12-01). Continua valendo: uma guilda por JOGO.
   const invite=crypto.randomBytes(24).toString("base64url");
   const id=store.tx(()=>{
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",owner).n>=10)
