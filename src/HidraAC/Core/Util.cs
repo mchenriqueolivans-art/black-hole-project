@@ -223,3 +223,21 @@ public sealed class CliOptions
         return o;
     }
 }
+
+/// <summary>
+/// Hwid desta abertura x o salvo no pareamento (device.dat): parte que nao deu para ler, ou disco que caiu no
+/// "Index 0", usa a salva (senao o servidor veria DEVICE_MISMATCH num PC que nao mudou).
+/// </summary>
+public static class HwidMerge
+{
+    public static Hwid With(Hwid now, Hwid? saved, bool diskFallback)
+    {
+        if (saved is null) return now;
+        return new Hwid
+        {
+            Machine = now.Machine.Length > 0 ? now.Machine : saved.Machine,
+            Board = now.Board.Length > 0 ? now.Board : saved.Board,
+            Disk = (now.Disk.Length == 0 || diskFallback) && saved.Disk.Length > 0 ? saved.Disk : now.Disk,
+        };
+    }
+}

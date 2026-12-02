@@ -78,7 +78,7 @@ public static class ReportSources
     private static List<Row> Processes(FingerprintCache? fp)
     {
         var rows = new List<Row>();
-        using var s = new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name, CreationDate FROM Win32_Process");
+        using var s = Wmi.Searcher("SELECT ProcessId, ParentProcessId, Name, CreationDate FROM Win32_Process");
         foreach (var o in s.Get())
         {
             using (o)
@@ -305,12 +305,12 @@ public static class ReportSources
     private static List<Row> WmiPersistence()
     {
         var rows = new List<Row>();
-        var scope = new ManagementScope(@"root\subscription");
+        var scope = Wmi.Scope(@"root\subscription");
         var consumers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        using (var s = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT Name, CommandLineTemplate, ExecutablePath FROM CommandLineEventConsumer")))
+        using (var s = Wmi.Searcher(scope, new ObjectQuery("SELECT Name, CommandLineTemplate, ExecutablePath FROM CommandLineEventConsumer")))
             foreach (var o in s.Get())
                 using (o) consumers[(o["Name"] as string) ?? "?"] = (o["CommandLineTemplate"] as string) ?? (o["ExecutablePath"] as string) ?? "";
-        using (var s = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT Filter, Consumer FROM __FilterToConsumerBinding")))
+        using (var s = Wmi.Searcher(scope, new ObjectQuery("SELECT Filter, Consumer FROM __FilterToConsumerBinding")))
         {
             foreach (var o in s.Get())
             {
@@ -346,12 +346,12 @@ public static class ReportSources
         }
         try
         {
-            var scope = new ManagementScope(@"root\Microsoft\Windows\Defender");
+            var scope = Wmi.Scope(@"root\Microsoft\Windows\Defender");
             var names = new Dictionary<long, string>();
-            using (var s = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT ThreatID, ThreatName FROM MSFT_MpThreat")))
+            using (var s = Wmi.Searcher(scope, new ObjectQuery("SELECT ThreatID, ThreatName FROM MSFT_MpThreat")))
                 foreach (var o in s.Get())
                     using (o) names[Convert.ToInt64(o["ThreatID"])] = o["ThreatName"] as string ?? "";
-            using (var s = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT ThreatID, InitialDetectionTime, Resources FROM MSFT_MpThreatDetection")))
+            using (var s = Wmi.Searcher(scope, new ObjectQuery("SELECT ThreatID, InitialDetectionTime, Resources FROM MSFT_MpThreatDetection")))
             {
                 foreach (var o in s.Get())
                 {

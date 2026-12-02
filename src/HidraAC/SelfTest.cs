@@ -92,7 +92,9 @@ public static class SelfTest
         pc.ScanMs = (long)result.Duration.TotalMilliseconds;
         var pcMs = (long)pcWatch.Elapsed.TotalMilliseconds;
 
-        var services = stats.TryGetValue("services", out var s) ? (List<ServiceState>)s : ServiceInspector.Inspect(policy.RequiredServices);
+        List<ServiceState> services;
+        try { services = stats.TryGetValue("services", out var s) ? (List<ServiceState>)s : ServiceInspector.Inspect(policy.RequiredServices); }
+        catch (ServiceListUnavailableException) { services = new(); }
         stats.Remove("services");
 
         var report = new

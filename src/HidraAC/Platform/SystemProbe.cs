@@ -65,13 +65,20 @@ public static class SystemProbe
 /// <summary>Coleta os componentes de hwid e devolve os hashes (nunca o valor bruto).</summary>
 public static class HwidCollector
 {
-    public static Hwid Collect()
-        => new()
+    public static Hwid Collect() => CollectReading().Hwid;
+
+    /// <summary>Le o hwid. DiskFallback = o disco do Windows nao foi achado e entrou o disco de Index 0.</summary>
+    public static (Hwid Hwid, bool DiskFallback) CollectReading()
+    {
+        var fallback = false;
+        var hwid = new Hwid
         {
             Machine = HwidHash.Hash(Safe(ReadMachineGuid, "machine")),
             Board = HwidHash.Hash(HwidHash.CleanBoard(Safe(ReadBoardUuid, "board"))),
-            Disk = HwidHash.Hash(Safe(ReadSystemDiskSerial, "disk")),
+            Disk = HwidHash.Hash(Safe(() => ReadSystemDiskSerial(out fallback), "disk")),
         };
+        return (hwid, fallback);
+    }
 
     private static string Safe(Func<string?> f, string what)
     {
@@ -92,7 +99,7 @@ public static class HwidCollector
 
     private static string? ReadBoardUuid()
     {
-        using var s = new ManagementObjectSearcher("SELECT UUID FROM Win32_ComputerSystemProduct");
+        using var s = Wmi.Searcher("SELECT UUID FROM Win32_ComputerSystemProduct");
         foreach (var o in s.Get())
         {
             using (o) return o["UUID"] as string;
@@ -101,19 +108,20 @@ public static class HwidCollector
     }
 
     /// <summary>Serial do disco que tem a pasta do Windows (C: -> particao -> disco); se falhar, disco de Index 0.</summary>
-    private static string? ReadSystemDiskSerial()
+    private static string? ReadSystemDiskSerial(out bool fallback)
     {
+        fallback = false;
         var drive = (Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\").TrimEnd('\\');
         try
         {
-            using var parts = new ManagementObjectSearcher(
+            using var parts = Wmi.Searcher(
                 $"ASSOCIATORS OF {{Win32_LogicalDisk.DeviceID='{drive}'}} WHERE AssocClass=Win32_LogicalDiskToPartition");
             foreach (var p in parts.Get())
             {
                 using (p)
                 {
                     var partId = (p["DeviceID"] as string ?? "").Replace("\\", "\\\\").Replace("'", "\\'");
-                    using var disks = new ManagementObjectSearcher(
+                    using var disks = Wmi.Searcher(
                         $"ASSOCIATORS OF {{Win32_DiskPartition.DeviceID='{partId}'}} WHERE AssocClass=Win32_DiskDriveToDiskPartition");
                     foreach (var d in disks.Get())
                     {
@@ -131,7 +139,8 @@ public static class HwidCollector
             Log.Warn("hwid disk: associacao C: falhou, usando Index 0", ex);
         }
 
-        using var s = new ManagementObjectSearcher("SELECT SerialNumber FROM Win32_DiskDrive WHERE Index=0");
+        fallback = true;
+        using var s = Wmi.Searcher("SELECT SerialNumber FROM Win32_DiskDrive WHERE Index=0");
         foreach (var o in s.Get())
         {
             using (o) return (o["SerialNumber"] as string)?.Trim();
@@ -255,7 +264,7 @@ public static class DriverLister
     public static List<string> FromWmi()
     {
         var names = new List<string>();
-        using var s = new ManagementObjectSearcher("SELECT Name, PathName FROM Win32_SystemDriver WHERE State='Running'");
+        using var s = Wmi.Searcher("SELECT Name, PathName FROM Win32_SystemDriver WHERE State='Running'");
         foreach (var o in s.Get())
         {
             using (o)

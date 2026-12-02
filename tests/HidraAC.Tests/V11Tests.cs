@@ -165,11 +165,14 @@ internal static class V11Tests
         t.Eq(p1.TurnedOff.Count, 0, "1a vez desligado nao e 'durante a execucao'");
         w.MarkOn("SysMain");
 
+        var p2a = w.Evaluate(new[] { S("SysMain", true), S("DPS", false) }, true, true, "Super Hero", Now);
+        t.Eq((p2a.ToFix.Count, p2a.TurnedOff.Count), (0, 0), "1a amostra desligada de quem estava ligado: espera (1.6.0)");
         var p2 = w.Evaluate(new[] { S("SysMain", true), S("DPS", false) }, true, true, "Super Hero", Now);
-        t.Eq(p2.ToFix.Select(x => x.Name), new[] { "DPS" }, "DPS desligou depois: religa");
+        t.Eq(p2.ToFix.Select(x => x.Name).ToArray(), new[] { "DPS" }, "DPS desligou depois (2 amostras): religa");
         var off = p2.TurnedOff.Single();
         t.Eq((off.Code, off.Severity, off.Detail), ("SERVICE_TURNED_OFF_DURING_RUN", "high", "DPS: desligado durante a execução (jogo aberto: Super Hero)"), "desligado durante a execucao, high, com jogo");
 
+        w.Evaluate(new[] { S("SysMain", false, sev: "high") }, true, true, null, Now);
         var p3 = w.Evaluate(new[] { S("SysMain", false, sev: "high") }, true, true, null, Now);
         t.Eq(p3.TurnedOff.Single().Detail, "SysMain: desligado durante a execução (sem jogo aberto)", "religado e desligado de novo = acusa");
         var p4 = w.Evaluate(new[] { S("SysMain", false, sev: "high") }, true, true, null, Now);
@@ -178,12 +181,14 @@ internal static class V11Tests
 
         var noAdmin = new ServiceWatch();
         noAdmin.Evaluate(new[] { S("EventLog", true) }, true, false, null, Now);
+        noAdmin.Evaluate(new[] { S("EventLog", false) }, true, false, null, Now);
         var p5 = noAdmin.Evaluate(new[] { S("EventLog", false) }, true, false, null, Now);
         t.Eq((p5.ToFix.Count, p5.TurnedOff.Count), (0, 1), "sem admin: nao religa, mas acusa que desligaram");
         var disabled = new ServiceWatch();
         t.Eq(disabled.Evaluate(new[] { S("EventLog", false) }, false, true, null, Now).ToFix.Count, 0, "auto_fix desligado: nao religa");
         var low = new ServiceWatch();
         low.Evaluate(new[] { S("SSDPSRV", true, sev: "low") }, true, true, null, Now);
+        low.Evaluate(new[] { S("SSDPSRV", false, sev: "low") }, true, true, null, Now);
         t.Eq(low.Evaluate(new[] { S("SSDPSRV", false, sev: "low") }, true, true, null, Now).TurnedOff.Single().Severity, "low", "SSDPSRV (low na politica) nao vira high");
 
         var ok = ServiceWatch.Restored("SysMain", "SysMain", true, "religado", Now);

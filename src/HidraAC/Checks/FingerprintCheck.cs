@@ -41,7 +41,7 @@ public sealed class FingerprintCheck : ICheck
         var stringsKey = StringScanner.ListKey(strings);
         var hashes = ctx.Policy.Signatures.Hashes.ToDictionary(h => h.Sha256, StringComparer.OrdinalIgnoreCase);
         var candidates = FileCandidates.Collect(ctx, ctx.NowUtc);
-        int hashedNow = 0, rescanned = 0, skipped = 0;
+        int hashedNow = 0, rescanned = 0, skipped = 0, fileErrors = 0;
 
         foreach (var c in candidates)
         {
@@ -118,14 +118,22 @@ public sealed class FingerprintCheck : ICheck
             {
                 // arquivo em uso exclusivo ou sumiu: tenta na proxima varredura
             }
+            catch (Exception ex)
+            {
+                // arquivo estranho (PE truncado etc.): so este arquivo fica de fora; o resto da varredura segue
+                fileErrors++;
+                if (fileErrors <= 3) Log.Warn($"impressao digital: {c.Path} falhou: {ex.GetType().Name}");
+            }
         }
 
+        ctx.SoftErrors += fileErrors;
         ctx.Stats["fingerprints"] = new
         {
             Candidates = candidates.Count,
             HashedNow = hashedNow,
             StringsRescanned = rescanned,
             LeftForNextScan = skipped,
+            FileErrors = fileErrors,
             Cached = _cache.Count,
             PendingUpload = _cache.PendingCount,
             Ms = (long)sw.Elapsed.TotalMilliseconds,

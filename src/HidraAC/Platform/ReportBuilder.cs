@@ -98,6 +98,60 @@ public static class ReportBuilder
         return ms.ToArray();
     }
 
+    /// <summary>Limite do servidor para /api/ac/relatorio (gzip) com folga; descomprimido ate 40 MB.</summary>
+    public const int MaxGzipBytes = 4 * 1000 * 1000;
+    public const int MaxRawBytes = 38 * 1024 * 1024;
+
+    /// <summary>
+    /// Gzip que cabe no limite: enquanto passar de 4 MB (ou 40 MB descomprimido), corta pela metade a maior secao e
+    /// marca truncated nela. Nunca manda um relatorio que o servidor vai recusar.
+    /// </summary>
+    public static byte[] GzipUnderLimit(ScreenshareReport report, int maxGzip = MaxGzipBytes, int maxRaw = MaxRawBytes)
+    {
+        for (var round = 0; ; round++)
+        {
+            var raw = Encoding.UTF8.GetBytes(Json.Serialize(report));
+            var gz = GzipBytes(raw);
+            if ((gz.Length <= maxGzip && raw.Length <= maxRaw) || round >= 40) return gz;
+            var lists = SectionLists(report).Where(s => s.List.Count > 0).ToList();
+            if (lists.Count == 0) return gz;
+            var (name, list) = lists.OrderByDescending(s => Encoding.UTF8.GetByteCount(Json.Serialize(s.List))).First();
+            var keep = list.Count / 2;
+            while (list.Count > keep) list.RemoveAt(list.Count - 1);
+            report.Truncated[name] = true;
+            Log.Info($"telagem grande ({gz.Length / 1024} KB gzip): secao {name} cortada para {keep}");
+        }
+    }
+
+    /// <summary>Todas as secoes em lista (fixas e extras), com o nome usado no JSON.</summary>
+    internal static List<(string Name, System.Collections.IList List)> SectionLists(ScreenshareReport r)
+    {
+        var s = r.Sections;
+        var list = new List<(string, System.Collections.IList)>();
+        void Add(string n, System.Collections.IList? l)
+        {
+            if (l is not null) list.Add((n, l));
+        }
+        Add("usn", s.Usn);
+        Add("prefetch", s.Prefetch);
+        Add("bam", s.Bam);
+        Add("pca", s.Pca);
+        Add("recycle", s.Recycle);
+        Add("downloads", s.Downloads);
+        Add("recent", s.Recent);
+        Add("game_logs", s.GameLogs);
+        foreach (var (k, v) in s.Extra)
+            if (v is System.Collections.IList l && !l.IsFixedSize && !l.IsReadOnly) Add(k, l);
+        return list;
+    }
+
+    private static byte[] GzipBytes(byte[] json)
+    {
+        using var ms = new MemoryStream();
+        using (var gz = new GZipStream(ms, CompressionLevel.Optimal, leaveOpen: true)) gz.Write(json);
+        return ms.ToArray();
+    }
+
     // ------------------------------------------------------------------ USN
 
     private static (List<UsnItem> Items, bool Truncated) Usn(DateTime sinceUtc)

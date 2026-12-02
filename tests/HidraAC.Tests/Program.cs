@@ -257,11 +257,11 @@ RoundTrip<HeartbeatRequest>("""
   "game":{"id":"superhero","running":true},
   "services":[{"name":"SysMain","running":true,"start":"auto"}],
   "findings_open":0, "app_version":"1.0.0", "build_hash":"ab", "debugger":false,
-  "admin":true, "monitors":2 }
+  "admin":true, "monitors":2, "scan_errors":0 }
 """, exact: true, "sinal (pedido)");
 RoundTrip<HeartbeatRequest>("""
 { "seq":1, "boot_id":"b", "state":"parado", "game":{"id":null,"running":false}, "services":[],
-  "findings_open":2, "app_version":"1.0.0", "build_hash":"", "debugger":true, "admin":false, "monitors":1 }
+  "findings_open":2, "app_version":"1.0.0", "build_hash":"", "debugger":true, "admin":false, "monitors":1, "scan_errors":0 }
 """, exact: true, "sinal com game.id null");
 RoundTrip<HeartbeatResponse>("""{"ok":true,"next_seconds":15,"policy_version":"2026.12.01-1","command":null}""", exact: true, "sinal (resposta, command null)");
 var hb = Json.Deserialize<HeartbeatResponse>("""{"ok":true,"next_seconds":15,"policy_version":"x","command":"print"}""")!;
@@ -280,8 +280,8 @@ t.Eq(ErrorText.For(err), "Código inválido ou vencido. Gere outro no site.", "m
 t.Eq(ErrorText.For(new ApiResult<PairResponse> { Status = 403, Error = "banned", Message = "Banido até 10 Dez" }), "Banido até 10 Dez", "usa a mensagem do servidor");
 t.True(ErrorText.For(new ApiResult<PairResponse> { Status = 0 }).StartsWith("Sem conexão"), "rede");
 t.True(new ApiResult<HeartbeatResponse> { Status = 409 }.Stale, "409 = stale");
-t.True(new ApiResult<HeartbeatResponse> { Status = 401 }.Revoked, "401 = revoked");
-t.True(new ApiResult<HeartbeatResponse> { Status = 426 }.Outdated, "426 = outdated");
+t.True(new ApiResult<HeartbeatResponse> { Status = 401, Error = "revoked" }.Revoked && !new ApiResult<HeartbeatResponse> { Status = 401 }.Revoked, "401 = revoked (so com o erro do servidor)");
+t.True(new ApiResult<HeartbeatResponse> { Status = 426, Error = "outdated" }.Outdated && !new ApiResult<HeartbeatResponse> { Status = 426 }.Outdated, "426 = outdated (so com o erro do servidor)");
 
 V11Tests.Run(t);
 R5Tests.Run(t);
@@ -291,6 +291,7 @@ R8Tests.Run(t);
 R9Tests.Run(t);
 R10Tests.Run(t);
 R11Tests.Run(t);
+R12Tests.Run(t);
 
 return t.Finish();
 

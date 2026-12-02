@@ -17,6 +17,8 @@ public sealed class DeviceRecord
     public string SavedAt { get; set; } = "";
     /// <summary>"Abrir junto com o Windows" (tarefa agendada). Ligado por padrao.</summary>
     public bool StartWithWindows { get; set; } = true;
+    /// <summary>Hwid lido no pareamento (app 1.6.0): reusado quando a leitura desta abertura falha.</summary>
+    public Hwid? Hwid { get; set; }
 }
 
 /// <summary>Token em %ProgramData%\HidraAC\device.dat, protegido com DPAPI (LocalMachine + entropia).</summary>
@@ -108,10 +110,15 @@ public static class BanStore
 public sealed class PendingFindings
 {
     public const int Max = 1000;
+    /// <summary>Recusado pelo servidor (4xx que nao seja 429) este numero de vezes: vai para rejeitados.json.</summary>
+    public const int MaxRejections = 3;
     private readonly object _lock = new();
-    private List<Finding>? _items;
+    private List<PendingFinding>? _items;
 
     public string FilePath { get; }
+
+    /// <summary>Lotes que o servidor recusou 3 vezes (fora da fila; guardados para conferencia).</summary>
+    public string RejectedPath => Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "rejeitados.json");
 
     public PendingFindings(string filePath) => FilePath = filePath;
 
@@ -125,7 +132,7 @@ public sealed class PendingFindings
         lock (_lock)
         {
             var list = Load();
-            list.AddRange(findings);
+            list.AddRange(findings.Select(f => new PendingFinding { Finding = f }));
             if (list.Count > Max) list.RemoveRange(0, list.Count - Max);
             Save(list);
         }
@@ -134,7 +141,7 @@ public sealed class PendingFindings
     /// <summary>Os primeiros 'max' (sem tirar da fila).</summary>
     public List<Finding> Peek(int max)
     {
-        lock (_lock) return Load().Take(max).ToList();
+        lock (_lock) return Load().Take(max).Select(p => p.Finding).ToList();
     }
 
     /// <summary>Tira da fila os que foram enviados (pela referencia, para nao perder os que chegaram no meio).</summary>
@@ -144,19 +151,65 @@ public sealed class PendingFindings
         {
             var set = new HashSet<Finding>(sent, ReferenceEqualityComparer.Instance);
             var list = Load();
-            if (list.RemoveAll(set.Contains) > 0) Save(list);
+            if (list.RemoveAll(p => set.Contains(p.Finding)) > 0) Save(list);
         }
     }
 
-    private List<Finding> Load()
+    /// <summary>
+    /// O servidor recusou o lote (4xx que nao e 429). Na 3a recusa sai da fila para rejeitados.json, para nao ficar
+    /// na frente gastando o limite por hora. Devolve quantos foram para rejeitados.
+    /// </summary>
+    public int Rejected(IEnumerable<Finding> batch, int status)
     {
-        if (_items is not null) return _items;
+        lock (_lock)
+        {
+            var set = new HashSet<Finding>(batch, ReferenceEqualityComparer.Instance);
+            var list = Load();
+            var gone = new List<PendingFinding>();
+            foreach (var p in list.Where(p => set.Contains(p.Finding)))
+            {
+                p.Rejections++;
+                p.LastStatus = status;
+                if (p.Rejections >= MaxRejections) gone.Add(p);
+            }
+            if (gone.Count > 0)
+            {
+                list.RemoveAll(gone.Contains);
+                AppendRejected(gone);
+            }
+            Save(list);
+            return gone.Count;
+        }
+    }
+
+    private void AppendRejected(List<PendingFinding> gone)
+    {
         try
         {
-            _items = File.Exists(FilePath)
-                ? System.Text.Json.JsonSerializer.Deserialize<List<Finding>>(File.ReadAllText(FilePath), Json.Options) ?? new()
-                : new();
-            _items.RemoveAll(f => f is null || string.IsNullOrWhiteSpace(f.Code));
+            var old = new List<PendingFinding>();
+            if (File.Exists(RejectedPath))
+            {
+                try { old = System.Text.Json.JsonSerializer.Deserialize<List<PendingFinding>>(File.ReadAllText(RejectedPath), Json.Options) ?? new(); }
+                catch (System.Text.Json.JsonException) { old = new(); }
+            }
+            old.AddRange(gone);
+            if (old.Count > Max) old.RemoveRange(0, old.Count - Max);
+            WriteAtomic(RejectedPath, System.Text.Json.JsonSerializer.Serialize(old, Json.Options));
+            Log.Warn($"{gone.Count} achado(s) recusado(s) {MaxRejections}x pelo servidor: movidos para rejeitados.json");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("nao deu para gravar rejeitados.json", ex);
+        }
+    }
+
+    private List<PendingFinding> Load()
+    {
+        if (_items is not null) return _items;
+        _items = new();
+        try
+        {
+            if (File.Exists(FilePath)) _items = Parse(File.ReadAllText(FilePath));
         }
         catch (Exception ex)
         {
@@ -166,25 +219,54 @@ public sealed class PendingFindings
         return _items;
     }
 
-    private void Save(List<Finding> list)
+    /// <summary>Formato 1.6.0: [{finding:{...}, rejections, last_status}]. Aceita o da 1.5.0 (lista de achados).</summary>
+    internal static List<PendingFinding> Parse(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var list = new List<PendingFinding>();
+        foreach (var el in doc.RootElement.EnumerateArray())
+        {
+            if (el.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+            var entry = el.TryGetProperty("finding", out _)
+                ? System.Text.Json.JsonSerializer.Deserialize<PendingFinding>(el, Json.Options)
+                : new PendingFinding { Finding = System.Text.Json.JsonSerializer.Deserialize<Finding>(el, Json.Options)! };
+            if (entry?.Finding is { Code.Length: > 0 }) list.Add(entry);
+        }
+        return list;
+    }
+
+    private void Save(List<PendingFinding> list)
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
             if (list.Count == 0)
             {
                 if (File.Exists(FilePath)) File.Delete(FilePath);
                 return;
             }
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(list, Json.Options));
-            File.Move(tmp, FilePath, overwrite: true);
+            WriteAtomic(FilePath, System.Text.Json.JsonSerializer.Serialize(list, Json.Options));
         }
         catch (Exception ex)
         {
             Log.Warn("nao deu para gravar pendentes.json", ex);
         }
     }
+
+    private static void WriteAtomic(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, text);
+        File.Move(tmp, path, overwrite: true);
+    }
+}
+
+/// <summary>Um achado na fila em disco e quantas vezes o servidor o recusou.</summary>
+public sealed class PendingFinding
+{
+    public Finding Finding { get; set; } = new();
+    public int Rejections { get; set; }
+    public int LastStatus { get; set; }
 }
 
 /// <summary>Relogios do vigia de congelamento.</summary>

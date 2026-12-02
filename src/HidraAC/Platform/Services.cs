@@ -30,9 +30,14 @@ public static class ServiceInspector
     {
         var raw = new List<(ServiceController Sc, bool Driver)>();
         try { raw.AddRange(ServiceController.GetServices().Select(s => (s, false))); }
-        catch (Exception ex) { Log.Warn("nao deu para listar servicos", ex); }
+        catch (Exception ex)
+        {
+            // Sem a lista nao da para dizer "nao existe": a varredura nao acusa servico nenhum desta vez.
+            throw new ServiceListUnavailableException("nao deu para listar servicos", ex);
+        }
+        if (raw.Count == 0) throw new ServiceListUnavailableException("lista de servicos vazia", null);
         try { raw.AddRange(ServiceController.GetDevices().Select(s => (s, true))); }
-        catch (Exception ex) { Log.Warn("nao deu para listar drivers", ex); }
+        catch (Exception ex) { throw new ServiceListUnavailableException("nao deu para listar drivers", ex); }
 
         try
         {
@@ -214,4 +219,10 @@ public static class ServiceFixer
         }
         return (p.ExitCode, (outTask.Result + errTask.Result).Trim());
     }
+}
+
+/// <summary>A lista de servicos do Windows nao veio (SCM ocupado/negado): nada de "nao existe" nesta varredura.</summary>
+public sealed class ServiceListUnavailableException : Exception
+{
+    public ServiceListUnavailableException(string message, Exception? inner) : base(message, inner) { }
 }

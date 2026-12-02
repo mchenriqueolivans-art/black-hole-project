@@ -112,8 +112,8 @@ public static class PostureReader
         uint[]? running = null, available = null;
         try
         {
-            var scope = new ManagementScope(@"root\Microsoft\Windows\DeviceGuard");
-            using var s = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT * FROM Win32_DeviceGuard"));
+            var scope = Wmi.Scope(@"root\Microsoft\Windows\DeviceGuard");
+            using var s = Wmi.Searcher(scope, new ObjectQuery("SELECT * FROM Win32_DeviceGuard"));
             foreach (var o in s.Get())
             {
                 using (o)

@@ -13,6 +13,8 @@ public sealed record AutoFixPlan(IReadOnlyList<ServiceSnapshot> ToFix, IReadOnly
 public sealed class ServiceWatch
 {
     private readonly HashSet<string> _seenOn = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Esteve ligado e a ultima amostra veio desligada (falta a 2a seguida para acusar).</summary>
+    private readonly HashSet<string> _offOnce = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _lock = new();
 
     /// <summary>
@@ -31,11 +33,20 @@ public sealed class ServiceWatch
                 if (s.Ok)
                 {
                     _seenOn.Add(s.Name);
+                    _offOnce.Remove(s.Name);
                     continue;
                 }
-                if (!s.Exists) continue;
-                if (_seenOn.Remove(s.Name))
+                if (!s.Exists)
                 {
+                    _offOnce.Remove(s.Name);
+                    continue;
+                }
+                if (_seenOn.Contains(s.Name))
+                {
+                    // Uma amostra so pode ser StartPending/StopPending/reinicio do Windows: espera a proxima.
+                    if (_offOnce.Add(s.Name)) continue;
+                    _offOnce.Remove(s.Name);
+                    _seenOn.Remove(s.Name);
                     var where = string.IsNullOrWhiteSpace(gameName) ? "sem jogo aberto" : $"jogo aberto: {gameName}";
                     turnedOff.Add(Finding.Create(FindingCodes.ServiceTurnedOffDuringRun,
                         ServiceRules.Min(Severity.High, s.Severity ?? Severity.High), s.Label,

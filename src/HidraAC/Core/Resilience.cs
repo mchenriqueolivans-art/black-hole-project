@@ -34,8 +34,9 @@ public sealed class FreezeDetector
         return new FreezeEvent(gap / 1000, true);
     }
 
+    /// <summary>high so com o jogo aberto no intervalo; sem jogo = info (Modern Standby de notebook congela apps).</summary>
     public static Finding Finding(FreezeEvent e, bool gameOpen, DateTime nowUtc)
-        => Core.Finding.Create(FindingCodes.AppSuspended, Severity.High, $"Processo do Hidra AC ficou congelado {e.GapSeconds} s",
+        => Core.Finding.Create(FindingCodes.AppSuspended, gameOpen ? Severity.High : Severity.Info,$"Processo do Hidra AC ficou congelado {e.GapSeconds} s",
                 gameOpen ? "com o jogo aberto" : "sem jogo aberto", nowUtc)
             .With(("gap_s", e.GapSeconds), ("game_open", gameOpen), ("sleep", false));
 }
@@ -148,8 +149,31 @@ public sealed class HourlyBudget
         }
     }
 
+    /// <summary>O envio nao saiu/foi recusado: devolve os 'count' usos mais recentes.</summary>
+    public void Refund(int count)
+    {
+        lock (_lock)
+        {
+            if (count <= 0 || _uses.Count == 0) return;
+            var keep = _uses.Take(Math.Max(0, _uses.Count - count)).ToList();
+            _uses.Clear();
+            foreach (var u in keep) _uses.Enqueue(u);
+        }
+    }
+
     private void Trim(DateTime nowUtc)
     {
         while (_uses.Count > 0 && nowUtc - _uses.Peek() >= TimeSpan.FromHours(1)) _uses.Dequeue();
     }
+}
+
+/// <summary>
+/// Relogio monotonico para TODO intervalo (agendas, limites por hora, "1 a cada 2 min"): voltar o relogio do Windows
+/// nao trava nada. Ancora fixa + Environment.TickCount64; DateTime.UtcNow fica so para carimbar (observed_at).
+/// </summary>
+public static class MonoClock
+{
+    private static readonly DateTime Origin = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    public static DateTime Now => Origin.AddMilliseconds(Environment.TickCount64);
 }

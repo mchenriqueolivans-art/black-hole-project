@@ -287,7 +287,7 @@ public static class FileCandidates
         if (list.Count > 0) return list;
         try
         {
-            using var s = new ManagementObjectSearcher("SELECT PathName FROM Win32_SystemDriver WHERE State='Running'");
+            using var s = Wmi.Searcher("SELECT PathName FROM Win32_SystemDriver WHERE State='Running'");
             foreach (var o in s.Get())
             {
                 using (o)

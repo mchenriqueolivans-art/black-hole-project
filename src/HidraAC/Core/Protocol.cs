@@ -73,6 +73,11 @@ public sealed class HeartbeatRequest
     /// <summary>Informacoes do PC (v1.4), so no 1o sinal de cada abertura.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public PcInfo? Pc { get; set; }
+    /// <summary>App 1.6.0: verificacoes e arquivos que falharam na ultima varredura (o servidor ignora se nao conhecer).</summary>
+    public int ScanErrors { get; set; }
+    /// <summary>App 1.6.0: enviados/aceitos por tipo desde a abertura (achados, prints, arquivos, relatorios).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, SendCounter>? Counters { get; set; }
 }
 
 public sealed class HeartbeatResponse
@@ -384,4 +389,11 @@ public static class PcInfoV15
 public static class PcInfoSchedule
 {
     public static bool Due(DateTime? lastSentUtc, DateTime nowUtc, TimeSpan every) => lastSentUtc is null || nowUtc - lastSentUtc.Value >= every;
+}
+
+/// <summary>Contador de envios de um tipo: sent = tentativas que sairam; acked = respostas 2xx do servidor.</summary>
+public sealed class SendCounter
+{
+    public long Sent { get; set; }
+    public long Acked { get; set; }
 }

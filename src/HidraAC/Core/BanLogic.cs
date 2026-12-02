@@ -65,3 +65,14 @@ public static class BanArt
     public static string Footer(string? reason)
         => (string.IsNullOrWhiteSpace(reason) ? "" : $"Motivo: {reason.Trim()} · ") + "Para contestar, fale com a organização.";
 }
+
+/// <summary>Trava de banimento: no maximo uma a cada 10 minutos (relogio monotonico).</summary>
+public static class BanLockRules
+{
+    public static readonly TimeSpan MinGap = TimeSpan.FromMinutes(10);
+
+    public static bool CanLock(DateTime? lastMono, DateTime nowMono) => lastMono is null || nowMono - lastMono.Value >= MinGap || nowMono < lastMono.Value;
+
+    /// <summary>Intervalo do vigia de liberacao: banido 20 s (tirar o ban vale quase na hora), desatualizado 60 s.</summary>
+    public static TimeSpan WatchEvery(bool banned) => TimeSpan.FromSeconds(banned ? 20 : 60);
+}

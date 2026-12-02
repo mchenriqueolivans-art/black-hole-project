@@ -104,7 +104,7 @@ public sealed class WindowCaptureCheck : ICheck
             var proc = names.TryGetValue(w.Pid, out var n) ? n : "?";
             if (WindowRules.IsHiddenFromCapture(w.Affinity))
             {
-                list.Add(_throttle.Gate("hidden", proc, w.Class, ctx.NowUtc, () =>
+                list.Add(_throttle.Gate("hidden", proc, w.Class, MonoClock.Now, () =>
                 {
                     var (path, sig) = Info(w.Pid);
                     return Finding.Create(FindingCodes.WindowHiddenFromCapture, WindowRulesV2.HiddenSeverity(sig.Status, path), "Janela escondida do print",
@@ -121,7 +121,7 @@ public sealed class WindowCaptureCheck : ICheck
             {
                 var (path, sig) = Info(w.Pid);
                 if (WindowRulesV2.IsCefClass(w.Class) || sig.Status != "valida")
-                    list.Add(_throttle.Gate("overlay-class", proc, w.Class, ctx.NowUtc, () =>
+                    list.Add(_throttle.Gate("overlay-class", proc, w.Class, MonoClock.Now, () =>
                         Finding.Create(FindingCodes.OverlayWindow, Severity.High, "Janela de menu (ImGui/GLFW/CEF)",
                                 $"classe {w.Class}: \"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid})", ctx.NowUtc)
                             .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("titulo", Text.Truncate(w.Title, 80)),
@@ -130,7 +130,7 @@ public sealed class WindowCaptureCheck : ICheck
 
             if (gameMonitor is { } gm && !allowed && WindowRules.IsOverlay(w.ExStyle, w.Bounds, gm))
             {
-                list.Add(_throttle.Gate("overlay", proc, w.Class, ctx.NowUtc, () =>
+                list.Add(_throttle.Gate("overlay", proc, w.Class, MonoClock.Now, () =>
                 {
                     var (path, sig) = Info(w.Pid);
                     return Finding.Create(FindingCodes.OverlayWindow, Severity.Low, "Janela por cima do jogo",

@@ -121,11 +121,18 @@ public sealed class PrefetchCheck : ICheck
         }
     }
 
+
+    private static Platform.ServiceState? SafeSysMain()
+    {
+        try { return ServiceInspector.Inspect(new[] { new RequiredService { Name = "SysMain", Label = "SysMain" } }).FirstOrDefault(); }
+        catch (ServiceListUnavailableException) { return null; }
+    }
     private static string SysMainText(ScanContext ctx)
     {
         var s = ctx.ServiceStates?.FirstOrDefault(x => string.Equals(x.Name, "SysMain", StringComparison.OrdinalIgnoreCase))
-                ?? ServiceInspector.Inspect(new[] { new RequiredService { Name = "SysMain", Label = "SysMain" } }).FirstOrDefault();
-        if (s is null || !s.Exists) return "inexistente";
+                ?? SafeSysMain();
+        if (s is null) return "desconhecido";
+        if (!s.Exists) return "inexistente";
         return (s.Running ? "rodando" : "parado") + (s.Start == "disabled" ? " (desativado)" : "");
     }
 }

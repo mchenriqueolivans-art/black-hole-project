@@ -11,7 +11,14 @@ public static class PeImports
 {
     public sealed record Result(bool Is64, IReadOnlyList<string> Dlls, IReadOnlyCollection<string> Functions);
 
+    /// <summary>Le a tabela de importacao. Arquivo estranho/truncado = null (nunca lanca).</summary>
     public static Result? Parse(byte[] bytes)
+    {
+        try { return ParseUnchecked(bytes); }
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException or ArgumentException or OverflowException) { return null; }
+    }
+
+    private static Result? ParseUnchecked(byte[] bytes)
     {
         ReadOnlySpan<byte> pe = bytes;
         if (pe.Length < 0x40 || pe[0] != (byte)'M' || pe[1] != (byte)'Z') return null;
@@ -25,9 +32,12 @@ public static class PeImports
         var magic = BinaryPrimitives.ReadUInt16LittleEndian(pe[opt..]);
         var is64 = magic == 0x20B;
         if (!is64 && magic != 0x10B) return null;
+        var dirsStart = is64 ? 112 : 96; // NumberOfRvaAndSizes fica nos 4 bytes antes
+        if (optSize < dirsStart) return null;
         var imageBase = is64 ? BinaryPrimitives.ReadUInt64LittleEndian(pe[(opt + 24)..]) : BinaryPrimitives.ReadUInt32LittleEndian(pe[(opt + 28)..]);
         var dirs = opt + (is64 ? 112 : 96);
-        var dirCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(pe[(opt + (is64 ? 108 : 92))..]);
+        // So os diretorios que cabem no cabecalho opcional declarado (PE truncado/forjado nao le fora).
+        var dirCount = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(pe[(opt + (is64 ? 108 : 92))..]), (uint)((optSize - dirsStart) / 8));
 
         var secTable = opt + optSize;
         var secs = new List<(uint Va, uint VSize, uint Raw, uint RawSize)>();
@@ -43,7 +53,11 @@ public static class PeImports
             foreach (var (va, vsize, raw, rawSize) in secs)
             {
                 var size = Math.Max(vsize, rawSize);
-                if (rva >= va && rva < va + size) return raw + (long)(rva - va);
+                if (rva >= va && rva < (ulong)va + size)
+                {
+                    var off = raw + (long)(rva - va);
+                    return off < bytes.Length ? off : -1;
+                }
             }
             return -1;
         }

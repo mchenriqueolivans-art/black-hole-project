@@ -48,6 +48,7 @@ public sealed class Agent : IDisposable
     private DateTime? _pcSentAt;
     private int _pcCollecting;
     private long _lastScanMs;
+    private volatile int _lastScanErrors;
     private static readonly TimeSpan PcEvery = TimeSpan.FromMinutes(10);
     private readonly Scanner _scanner;
     private readonly PrintScheduler _printScheduler = new();
@@ -67,7 +68,6 @@ public sealed class Agent : IDisposable
     private readonly object _lock = new();
 
     // v1.7: congelamento, queda de conexao, fila em disco, limites por hora e espera entre tentativas
-    private readonly FreezeDetector _freeze = new();
     private readonly ConnectionGap _gap = new();
     private readonly PendingFindings _queue;
     private readonly HourlyBudget _printBudget = new();
@@ -96,7 +96,6 @@ public sealed class Agent : IDisposable
     public string AppVersion { get; } = SystemProbe.AppVersion;
     public string BuildHash { get; }
     public bool IsAdmin { get; } = SystemProbe.IsAdmin();
-    public Hwid Hwid { get; }
 
     public event Action<AgentStatus>? StatusChanged;
 
@@ -115,7 +114,6 @@ public sealed class Agent : IDisposable
         _store = store;
         _scanner = new Scanner(input: _input, fingerprints: _fingerprints);
         BuildHash = SystemProbe.Sha256File(SystemProbe.OwnExePath);
-        Hwid = HwidCollector.Collect();
 
         var rec = _store.Load();
         if (rec is not null && SameServer(rec.Server))
@@ -128,8 +126,37 @@ public sealed class Agent : IDisposable
         {
             _phase = AgentPhase.NeedCode;
         }
-        _services = SafeInspect(_policy);
+        // Nada de WMI/servicos na thread da tela: repositorio WMI travado nao pode impedir o app de abrir.
+        var saved = rec?.Hwid;
+        _hwid = Task.Run(() =>
+        {
+            try
+            {
+                var (now, diskFallback) = HwidCollector.CollectReading();
+                return HwidMerge.With(now, saved, diskFallback);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("hwid falhou; usando o do pareamento", ex);
+                return saved ?? new Hwid();
+            }
+        });
+        _ = Task.Run(() =>
+        {
+            var s = SafeInspect(CurrentPolicy);
+            lock (_lock) _services = s;
+            Publish();
+        });
         Log.Info($"Hidra AC {AppVersion} boot {BootId} admin={IsAdmin} servidor={_api.BaseUri}");
+    }
+
+    private readonly Task<Hwid> _hwid;
+
+    /// <summary>Hwid desta abertura (coletado em segundo plano; espera no maximo ~25 s).</summary>
+    private async Task<Hwid> HwidAsync()
+    {
+        var done = await Task.WhenAny(_hwid, Task.Delay(TimeSpan.FromSeconds(25))).ConfigureAwait(false);
+        return done == _hwid ? await _hwid.ConfigureAwait(false) : _device?.Hwid ?? new Hwid();
     }
 
     public bool HasToken => _device is not null;
@@ -167,7 +194,7 @@ public sealed class Agent : IDisposable
         var req = new PairRequest
         {
             Code = normalizedCode,
-            Hwid = Hwid,
+            Hwid = await HwidAsync().ConfigureAwait(false),
             DeviceName = Environment.MachineName,
             AppVersion = AppVersion,
             BuildHash = BuildHash,
@@ -176,7 +203,7 @@ public sealed class Agent : IDisposable
         if (!r.Ok || string.IsNullOrWhiteSpace(r.Data!.Token))
         {
             Log.Warn($"parear falhou: status {r.Status} {r.Error}");
-            if (r.Banned) MaybeLock(r.Ban);
+            // Sem token ainda: nunca abre a trava de banimento a partir do pareamento (so mostra o texto).
             return r.Banned ? BanText(r) : ErrorText.For(r);
         }
 
@@ -186,6 +213,7 @@ public sealed class Agent : IDisposable
             Token = r.Data.Token!,
             PlayerName = r.Data.Player?.Name,
             DiscordId = r.Data.Player?.DiscordId,
+            Hwid = req.Hwid, // reusado quando a leitura de uma abertura falhar
             SavedAt = Finding.FormatUtc(DateTime.UtcNow),
         };
         try { _store.Save(rec); }
@@ -210,13 +238,14 @@ public sealed class Agent : IDisposable
     public void Start()
     {
         if (_device is null) return;
+        CancellationToken ct;
         lock (_lock)
         {
             if (_cts is not null) return;
             _cts = new CancellationTokenSource();
             _phase = AgentPhase.Running;
+            ct = _cts.Token; // lido dentro do lock: um Stop() ao mesmo tempo nao deixa _cts nulo aqui
         }
-        var ct = _cts.Token;
         _ = Task.Run(async () =>
         {
             // relatorio de abertura depois que a politica (janela, pastas de log) chegou
@@ -240,15 +269,19 @@ public sealed class Agent : IDisposable
     /// <summary>Vigia de 1 s numa thread propria: se o processo for congelado (Suspend), conta ao voltar.</summary>
     private void StartFreezeWatch(CancellationToken ct)
     {
+        // Detector novo a cada Start: o intervalo parado entre Stop e Start (ban tirado, re-pareamento) nao conta.
+        var detector = new FreezeDetector();
         var t = new Thread(() =>
         {
+            var gameBefore = false;
             while (!ct.IsCancellationRequested)
             {
                 try
                 {
-                    FreezeEvent? e;
-                    lock (_freeze) e = _freeze.Tick(Clocks.BiasedMs, Clocks.UnbiasedMs);
-                    if (e is not null) OnFreeze(e, ct);
+                    var e = detector.Tick(Clocks.BiasedMs, Clocks.UnbiasedMs);
+                    var gameNow = _gameOpen;
+                    if (e is not null) OnFreeze(e, gameBefore || gameNow, ct);
+                    gameBefore = gameNow;
                 }
                 catch (Exception ex)
                 {
@@ -265,17 +298,17 @@ public sealed class Agent : IDisposable
         t.Start();
     }
 
-    private void OnFreeze(FreezeEvent e, CancellationToken ct)
+    private void OnFreeze(FreezeEvent e, bool gameOpen, CancellationToken ct)
     {
         if (e.Sleep)
         {
             Log.Info($"PC dormiu/hibernou por ~{e.GapSeconds} s (nao e congelamento)");
             return;
         }
-        Log.Warn($"processo do Hidra ficou congelado {e.GapSeconds} s (jogo aberto: {_gameOpen})");
+        Log.Warn($"processo do Hidra ficou congelado {e.GapSeconds} s (jogo aberto: {gameOpen})");
         lock (_lock) _gap.MarkFrozen();
         if (_paused) return;
-        var f = FreezeDetector.Finding(e, _gameOpen, DateTime.UtcNow);
+        var f = FreezeDetector.Finding(e, gameOpen, DateTime.UtcNow);
         _ = Task.Run(() => SendFindingsAsync(new List<Finding> { f }, ct));
     }
 
@@ -292,14 +325,22 @@ public sealed class Agent : IDisposable
             {
                 var batch = _queue.Peek(50);
                 if (batch.Count == 0) return;
-                if (!_findingBudget.TryTake(DateTime.UtcNow, RateLimits.FindingsPerHour, batch.Count))
+                if (!_findingBudget.TryTake(MonoClock.Now, RateLimits.FindingsPerHour, batch.Count))
                 {
                     Log.Info($"fila de achados: limite por hora; {batch.Count} esperam");
                     return;
                 }
                 var r = await _api.PostJsonAsync<FindingsResponse>("api/ac/achados", new FindingsRequest { BootId = BootId, Findings = batch }, true, ct).ConfigureAwait(false);
                 NoteResult(r);
-                if (HandleFatal(r) || !r.Ok) return;
+                if (HandleFatal(r)) return;
+                if (!r.Ok)
+                {
+                    _findingBudget.Refund(batch.Count); // nao foi aceito: nao gasta o limite por hora
+                    if (r.Transient) return;            // rede/servidor: tenta quando a conexao voltar
+                    var moved = _queue.Rejected(batch, r.Status);
+                    Log.Warn($"fila de achados: servidor recusou o lote (status {r.Status}); {moved} foram para rejeitados.json");
+                    return;                              // nada de laco quente: tenta no proximo envio que der certo
+                }
                 _queue.Remove(batch);
                 Log.Info($"fila de achados: {batch.Count} reenviado(s), {_queue.Count} na fila");
             }
@@ -399,19 +440,22 @@ public sealed class Agent : IDisposable
             Log.Warn("desatualizado (426)");
             Stop();
             SetPhase(AgentPhase.Outdated, ErrorText.For(r));
+            StartBanWatch(); // confere a cada 60 s e volta sozinho quando liberar
             return true;
         }
         return false;
     }
 
-    private void NoteResult<T>(ApiResult<T> r)
+    /// <param name="upload">print/telagem: estourar os 120 s (internet lenta) nao conta como falha do batimento.</param>
+    private void NoteResult<T>(ApiResult<T> r, bool upload = false)
     {
+        if (upload && r.TimedOut) return; // nao diz nada sobre a conexao do sinal
         var changed = false;
         Finding? gap = null;
         var now = Clocks.UnbiasedMs;
         lock (_lock)
         {
-            if (r.NetworkError || r.Status >= 500 || r.Status == 429)
+            if (r.Transient)
             {
                 _failures++;
                 changed = _failures == FailuresForOffline;
@@ -453,6 +497,7 @@ public sealed class Agent : IDisposable
         {
             Stop();
             SetPhase(AgentPhase.Outdated, "Seu Hidra AC está desatualizado. Baixe a versão nova no site.");
+            StartBanWatch();
         }
     }
 
@@ -526,8 +571,9 @@ public sealed class Agent : IDisposable
             Admin = IsAdmin,
             Monitors = SafeMonitorCount(),
             Pc = PcForThisSignal(),
+            ScanErrors = _lastScanErrors,
         };
-        if (req.Pc is not null) req.Hwid = Hwid; // v1.3.0 do app: o servidor confere com o PC pareado (DEVICE_MISMATCH)
+        if (req.Pc is not null) req.Hwid = await HwidAsync().ConfigureAwait(false); // v1.3.0 do app: o servidor confere com o PC pareado (DEVICE_MISMATCH)
         var r = await _api.PostJsonAsync<HeartbeatResponse>("api/ac/sinal", req, true, ct).ConfigureAwait(false);
         NoteResult(r);
         Publish();
@@ -542,7 +588,7 @@ public sealed class Agent : IDisposable
         var resp = r.Data!;
         if (req.Pc is not null)
         {
-            lock (_lock) _pcSentAt = DateTime.UtcNow;
+            lock (_lock) _pcSentAt = MonoClock.Now;
             RefreshPcInBackground(); // a proxima (daqui a 10 min) ja sai com horarios de servico novos
         }
         SetPaused(resp.Paused == true);
@@ -574,13 +620,14 @@ public sealed class Agent : IDisposable
         return _nextSeconds;
     }
 
-    private static IReadOnlyList<ServiceState> SafeInspect(Policy p)
+    /// <summary>Le os servicos obrigatorios; se a lista do Windows nao vier, fica com a ultima leitura.</summary>
+    private IReadOnlyList<ServiceState> SafeInspect(Policy p)
     {
         try { return ServiceInspector.Inspect(p.RequiredServices); }
         catch (Exception ex)
         {
             Log.Warn("inspecionar servicos falhou", ex);
-            return Array.Empty<ServiceState>();
+            lock (_lock) return _services;
         }
     }
 
@@ -600,7 +647,7 @@ public sealed class Agent : IDisposable
             try { woke = await _scanWake.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
 
-            var due = _scanScheduler.Due(DateTime.UtcNow, _gameOpen, CurrentPolicy, out var why);
+            var due = _scanScheduler.Due(MonoClock.Now, _gameOpen, CurrentPolicy, out var why);
             if (_paused) continue; // "Parar analise": sem varredura (o agendador continua contando)
             if (!woke && !due) continue;
             if (why == "jogo abriu") Log.Info("jogo abriu: varredura na hora");
@@ -616,7 +663,7 @@ public sealed class Agent : IDisposable
             {
                 Log.Error("varredura falhou", ex);
             }
-            _scanScheduler.Done(DateTime.UtcNow);
+            _scanScheduler.Done(MonoClock.Now);
         }
     }
 
@@ -641,6 +688,7 @@ public sealed class Agent : IDisposable
                 _scanned = true;
                 _lastScanUtc = DateTime.UtcNow;
                 _lastScanMs = (long)result.Duration.TotalMilliseconds;
+                _lastScanErrors = result.ErrorCount;
             }
             Publish();
             Log.Info($"varredura: {result.Findings.Count} achado(s), {result.Errors.Count} erro(s), {result.Duration.TotalMilliseconds:0} ms");
@@ -656,7 +704,7 @@ public sealed class Agent : IDisposable
                     _dedupe.MarkSent(chunk);
                     continue;
                 }
-                if (!_findingBudget.TryTake(DateTime.UtcNow, RateLimits.FindingsPerHour, chunk.Length))
+                if (!_findingBudget.TryTake(MonoClock.Now, RateLimits.FindingsPerHour, chunk.Length))
                 {
                     Log.Warn("limite de achados por hora: o resto fica para a proxima varredura");
                     break;
@@ -665,7 +713,7 @@ public sealed class Agent : IDisposable
                 var r = await _api.PostJsonAsync<FindingsResponse>("api/ac/achados", body, true, ct).ConfigureAwait(false);
                 NoteResult(r);
                 if (HandleFatal(r)) return;
-                if (!r.Ok && Retryable(r)) _queue.Add(chunk); // fila em disco: reenvia quando a conexao voltar
+                if (!r.Ok) QueueFailed(chunk, r); // fila em disco: reenvia quando a conexao voltar (4xx: ate 3 vezes)
                 _dedupe.MarkSent(chunk);
             }
             if (!await UploadFingerprintsAsync(ct).ConfigureAwait(false)) return;
@@ -705,7 +753,7 @@ public sealed class Agent : IDisposable
                 }
                 if (changed) Publish();
 
-                if (_printScheduler.Tick(DateTime.UtcNow, state.Running, policy, out var why) && !_paused)
+                if (_printScheduler.Tick(MonoClock.Now, state.Running, policy, out var why) && !_paused)
                 {
                     Log.Info("print periodico: " + why);
                     await CaptureAndUploadAsync(PrintReasons.Periodic, ct).ConfigureAwait(false);
@@ -728,7 +776,7 @@ public sealed class Agent : IDisposable
     {
         if (_paused || InBackoff) return; // "Parar analise" / servidor fora: sem rajada
         // Prints automaticos tem teto proprio; sobra espaco no limite total para os pedidos da staff.
-        if (reason != PrintReasons.Requested && !_autoPrintBudget.TryTake(DateTime.UtcNow, RateLimits.AutoPrintsPerHour))
+        if (reason != PrintReasons.Requested && !_autoPrintBudget.TryTake(MonoClock.Now, RateLimits.AutoPrintsPerHour))
         {
             Log.Warn($"print {reason} pulado: limite de prints automaticos por hora");
             return;
@@ -784,7 +832,7 @@ public sealed class Agent : IDisposable
     /// <summary>POST /api/ac/print. note = X-AC-Note (senao "tela-preta" quando saiu preta). false = parar (401/403/426).</summary>
     private async Task<bool> UploadShotAsync(CaptureResult shot, string reason, string? note, CancellationToken ct)
     {
-        if (InBackoff || !_printBudget.TryTake(DateTime.UtcNow, RateLimits.PrintsPerHour))
+        if (InBackoff || !_printBudget.TryTake(MonoClock.Now, RateLimits.PrintsPerHour))
         {
             Log.Warn($"print {reason} nao enviado: {(InBackoff ? "esperando o servidor" : "limite de prints por hora")}");
             return true;
@@ -802,7 +850,7 @@ public sealed class Agent : IDisposable
         catch (Exception ex) { Log.Warn("contar janelas escondidas falhou", ex); }
         if (hidden > 0) headers.Add(new("X-AC-Hidden-Windows", hidden.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         var r = await _api.PostBytesAsync<PrintResponse>("api/ac/print", shot.Jpeg, "image/jpeg", headers, ct).ConfigureAwait(false);
-        NoteResult(r);
+        NoteResult(r, upload: true);
         if (HandleFatal(r)) return false;
         Log.Info($"print {reason}{(note is null ? "" : " (" + note + ")")}: {shot.Monitors} monitor(es) {shot.Width}x{shot.Height} [{shot.Methods}]{(shot.Black ? " PRETO" : "")}{(hidden > 0 ? $" {hidden} escondida(s)" : "")} {shot.Jpeg.Length / 1024} KB -> status {r.Status}");
         return true;
@@ -914,7 +962,7 @@ public sealed class Agent : IDisposable
     /// <summary>Envia achados avulsos (fora da varredura); sem conexao, vao para a fila em disco. false = parar.</summary>
     private async Task<bool> SendFindingsAsync(List<Finding> findings, CancellationToken ct)
     {
-        if (InBackoff || !_findingBudget.TryTake(DateTime.UtcNow, RateLimits.FindingsPerHour, findings.Count))
+        if (InBackoff || !_findingBudget.TryTake(MonoClock.Now, RateLimits.FindingsPerHour, findings.Count))
         {
             _queue.Add(findings);
             return true;
@@ -931,12 +979,17 @@ public sealed class Agent : IDisposable
         }
         NoteResult(r);
         if (HandleFatal(r)) return false;
-        if (!r.Ok && Retryable(r)) _queue.Add(findings);
+        if (!r.Ok) QueueFailed(findings, r);
         return true;
     }
 
-    /// <summary>Falha que vale tentar de novo (rede, 429, 5xx).</summary>
-    private static bool Retryable<T>(ApiResult<T> r) => r.NetworkError || r.Status == 429 || r.Status >= 500;
+    /// <summary>Envio de achados que nao foi aceito: devolve o limite por hora e guarda na fila (4xx conta como recusa).</summary>
+    private void QueueFailed<T>(IReadOnlyCollection<Finding> findings, ApiResult<T> r)
+    {
+        _findingBudget.Refund(findings.Count);
+        _queue.Add(findings);
+        if (!r.Transient) _queue.Rejected(findings, r.Status);
+    }
 
     // ------------------------------------------------------------------ servicos
 
@@ -996,7 +1049,7 @@ public sealed class Agent : IDisposable
         if (pc is null) return null;
         lock (_lock)
         {
-            if (!PcInfoSchedule.Due(_pcSentAt, DateTime.UtcNow, PcEvery)) return null;
+            if (!PcInfoSchedule.Due(_pcSentAt, MonoClock.Now, PcEvery)) return null;
         }
         var copy = pc.Clone();
         copy.ScanMs = _lastScanMs > 0 ? _lastScanMs : null;
@@ -1058,11 +1111,11 @@ public sealed class Agent : IDisposable
         if (_device is null || _phase != AgentPhase.Running || _paused) return;
         lock (_lock)
         {
-            if (!ReportRules.CanGenerate(reason, _lastReportUtc, DateTime.UtcNow)) return;
+            if (!ReportRules.CanGenerate(reason, _lastReportUtc, MonoClock.Now)) return;
         }
         if (InBackoff) return;
         if (Volatile.Read(ref _reportBusy) == 1) return;
-        if (!_reportBudget.TryTake(DateTime.UtcNow, RateLimits.ReportsPerHour))
+        if (!_reportBudget.TryTake(MonoClock.Now, RateLimits.ReportsPerHour))
         {
             Log.Warn($"telagem {reason} pulada: limite de telagens por hora");
             return;
@@ -1072,12 +1125,12 @@ public sealed class Agent : IDisposable
         {
             try
             {
-                lock (_lock) _lastReportUtc = DateTime.UtcNow;
+                lock (_lock) _lastReportUtc = MonoClock.Now;
                 var report = await ReportBuilder.BuildAsync(CurrentPolicy, BootId, reason, _gameId, IsAdmin, _fingerprints, _input.GamePid).ConfigureAwait(false);
-                var body = ReportBuilder.Gzip(report);
+                var body = ReportBuilder.GzipUnderLimit(report);
                 var r = await _api.PostBytesAsync<PrintResponse>("api/ac/relatorio", body, "application/json",
                     Array.Empty<KeyValuePair<string, string>>(), CancellationToken.None, contentEncoding: "gzip").ConfigureAwait(false);
-                NoteResult(r);
+                NoteResult(r, upload: true);
                 if (HandleFatal(r)) return;
                 Log.Info($"relatorio {reason}: {body.Length / 1024} KB gzip -> status {r.Status}");
             }
@@ -1101,12 +1154,22 @@ public sealed class Agent : IDisposable
             ? $"Motivo: {r.Ban!.Reason!.Trim()}. Para contestar, fale com a organização."
             : ErrorText.For(r);
 
-    /// <summary>Pede a trava de 40 s se este id de banimento ainda nao foi mostrado (bans.json).</summary>
+    private DateTime? _lastLockMono;
+
+    /// <summary>
+    /// Pede a trava de 40 s se este id de banimento ainda nao foi mostrado (bans.json). No maximo uma trava a cada
+    /// 10 min (relogio monotonico), mesmo com ids diferentes.
+    /// </summary>
     private void MaybeLock(BanInfo? ban)
     {
         try
         {
+            lock (_lock)
+            {
+                if (!BanLockRules.CanLock(_lastLockMono, MonoClock.Now)) return;
+            }
             if (!BanStore.TryMarkShown(ban)) return;
+            lock (_lock) _lastLockMono = MonoClock.Now;
             Log.Warn($"trava de banimento: id {ban!.Id} motivo {ban.Reason}");
             BanLockRequested?.Invoke(ban);
         }
@@ -1116,37 +1179,64 @@ public sealed class Agent : IDisposable
         }
     }
 
-    /// <summary>Banido: para sinal e prints e so consulta o servidor a cada 20 s para ver se tiraram o ban
-    /// (o dono quer que o "Tirar banimento" do painel valha quase na hora; a consulta e leve).</summary>
+    /// <summary>
+    /// Banido ou desatualizado: para sinal e prints e so consulta /api/ac/politica (banido a cada 20 s — o dono quer
+    /// que o "Tirar banimento" valha quase na hora; desatualizado a cada 60 s). Volta sozinho quando liberar. Uma
+    /// resposta estranha nunca mata o vigia.
+    /// </summary>
     private void StartBanWatch()
     {
+        CancellationToken ct;
         lock (_lock)
         {
             if (_banWatch is not null || _device is null) return;
             _banWatch = new CancellationTokenSource();
+            ct = _banWatch.Token;
         }
-        var ct = _banWatch.Token;
         _ = Task.Run(async () =>
         {
             while (!ct.IsCancellationRequested)
             {
-                try { await Task.Delay(TimeSpan.FromSeconds(20), ct).ConfigureAwait(false); }
+                AgentPhase phase;
+                lock (_lock) phase = _phase;
+                try { await Task.Delay(BanLockRules.WatchEvery(phase == AgentPhase.Banned), ct).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
-                var r = await _api.GetJsonAsync<PolicyResponse>("api/ac/politica", ct).ConfigureAwait(false);
-                if (r.Revoked)
+                try
                 {
-                    StopBanWatch();
-                    ForgetDevice(ErrorText.For(r));
+                    var r = await _api.GetJsonAsync<PolicyResponse>("api/ac/politica", ct).ConfigureAwait(false);
+                    if (r.Revoked)
+                    {
+                        StopBanWatch();
+                        ForgetDevice(ErrorText.For(r));
+                        return;
+                    }
+                    if (r.Banned)
+                    {
+                        if (phase != AgentPhase.Banned) SetPhase(AgentPhase.Banned, BanText(r));
+                        continue;
+                    }
+                    if (r.Outdated)
+                    {
+                        if (phase != AgentPhase.Outdated) SetPhase(AgentPhase.Outdated, ErrorText.For(r));
+                        continue;
+                    }
+                    if (r.Ok && r.Data!.Policy is { } p && !VersionUtil.IsOutdated(AppVersion, p.MinAppVersion))
+                    {
+                        Log.Info(phase == AgentPhase.Banned ? "banimento retirado: voltando ao normal" : "versao liberada: voltando ao normal");
+                        StopBanWatch();
+                        SetPolicy(p);
+                        SetPhase(AgentPhase.Running, null);
+                        Start();
+                        return;
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
                     return;
                 }
-                if (r.Ok)
+                catch (Exception ex)
                 {
-                    Log.Info("banimento retirado: voltando ao normal");
-                    StopBanWatch();
-                    if (r.Data!.Policy is not null) SetPolicy(r.Data.Policy);
-                    SetPhase(AgentPhase.Running, null);
-                    Start();
-                    return;
+                    Log.Warn("vigia de liberacao falhou; tenta de novo", ex);
                 }
             }
         });

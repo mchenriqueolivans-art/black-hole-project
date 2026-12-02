@@ -400,7 +400,7 @@ public static class PcInfoCollector
 
     private static List<ManagementBaseObject> Query(string? scope, string wql)
     {
-        using var s = scope is null ? new ManagementObjectSearcher(wql) : new ManagementObjectSearcher(new ManagementScope(scope), new ObjectQuery(wql));
+        using var s = scope is null ? Wmi.Searcher(wql) : Wmi.Searcher(Wmi.Scope(scope), new ObjectQuery(wql));
         return s.Get().Cast<ManagementBaseObject>().ToList();
     }
 }

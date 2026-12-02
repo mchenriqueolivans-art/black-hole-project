@@ -31,6 +31,9 @@ public sealed class ScanContext : IDisposable
     /// <summary>Numeros extras para o --selftest (ex.: pnp_devices).</summary>
     public Dictionary<string, object> Stats { get; } = new();
 
+    /// <summary>Erros por arquivo/item que nao derrubam a verificacao (vao no sinal em scan_errors).</summary>
+    public int SoftErrors { get; set; }
+
     private static Process[] SafeProcesses()
     {
         try { return Process.GetProcesses(); }
@@ -54,6 +57,8 @@ public sealed class ScanResult
     public List<Finding> Findings { get; } = new();
     public List<string> Errors { get; } = new();
     public TimeSpan Duration { get; set; }
+    /// <summary>Verificacoes que falharam + erros por arquivo (scan_errors do sinal).</summary>
+    public int ErrorCount { get; set; }
 }
 
 public sealed class Scanner
@@ -108,6 +113,7 @@ public sealed class Scanner
             }
         }
         result.Duration = sw.Elapsed;
+        result.ErrorCount = result.Errors.Count + ctx.SoftErrors;
         return result;
     }
 }
