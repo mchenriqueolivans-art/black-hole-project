@@ -188,7 +188,7 @@ public static class ScreenCapture
 /// DXGI Desktop Duplication por COM cru (vtable), sem pacote externo. Um IDXGIOutputDuplication por monitor;
 /// copia o quadro para uma textura "staging" e le os pixels BGRA. Monitor girado (em pe) fica para o GDI.
 /// </summary>
-internal static unsafe class DxgiCapture
+public static unsafe class DxgiCapture
 {
     private static readonly Guid IidFactory1 = new("770aae78-f26f-4dba-a829-253c83d1b387");
     private static readonly Guid IidOutput1 = new("00cddea8-939b-4b83-a340-a685226666cc");
@@ -217,6 +217,45 @@ internal static unsafe class DxgiCapture
         var hr = ((delegate* unmanaged<IntPtr, Guid*, IntPtr*, int>)Slot(p, 0))(p, &iid, &r);
         result = hr >= 0 ? r : IntPtr.Zero;
         return hr;
+    }
+
+    /// <summary>Placas de video pelo DXGI: descricao e memoria dedicada (DXGI_ADAPTER_DESC1). Sem adaptador de software.</summary>
+    public static List<(string Description, ulong Dedicated)> AdapterMemory()
+    {
+        var list = new List<(string, ulong)>();
+        try
+        {
+            if (CreateDXGIFactory1(IidFactory1, out var factory) < 0 || factory == IntPtr.Zero) return list;
+            var desc = stackalloc byte[320]; // DXGI_ADAPTER_DESC1
+            try
+            {
+                for (uint a = 0; a < 8; a++)
+                {
+                    IntPtr adapter;
+                    if (((delegate* unmanaged<IntPtr, uint, IntPtr*, int>)Slot(factory, 12))(factory, a, &adapter) < 0) break; // EnumAdapters1
+                    try
+                    {
+                        if (((delegate* unmanaged<IntPtr, byte*, int>)Slot(adapter, 10))(adapter, desc) < 0) continue; // GetDesc1
+                        var flags = *(uint*)(desc + 304);
+                        if ((flags & 2) != 0) continue; // DXGI_ADAPTER_FLAG_SOFTWARE
+                        list.Add((new string((char*)desc), *(ulong*)(desc + 272)));
+                    }
+                    finally
+                    {
+                        Release(adapter);
+                    }
+                }
+            }
+            finally
+            {
+                Release(factory);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("DXGI: memoria das placas ilegivel", ex);
+        }
+        return list;
     }
 
     /// <summary>Chave = nome do monitor (\\.\DISPLAY1), igual ao Screen.DeviceName.</summary>

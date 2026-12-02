@@ -45,7 +45,10 @@ public sealed class Agent : IDisposable
     private readonly FingerprintCache _fingerprints = new();
     private volatile bool _paused;
     private volatile PcInfo? _pc;
-    private volatile bool _pcSent;
+    private DateTime? _pcSentAt;
+    private int _pcCollecting;
+    private long _lastScanMs;
+    private static readonly TimeSpan PcEvery = TimeSpan.FromMinutes(10);
     private readonly Scanner _scanner;
     private readonly PrintScheduler _printScheduler = new();
     private readonly ScanScheduler _scanScheduler = new();
@@ -206,7 +209,7 @@ public sealed class Agent : IDisposable
             catch (OperationCanceledException) { return; }
             RequestReport(ReportReasons.Start);
         });
-        if (_pc is null) _ = Task.Run(() => { try { _pc = PcInfoCollector.Collect(IsAdmin); } catch (Exception ex) { Log.Warn("info do PC falhou", ex); } });
+        if (_pc is null) RefreshPcInBackground();
         try { _input.Start(); }
         catch (Exception ex) { Log.Warn("monitor de entrada falhou; seguindo sem ele", ex); }
         if (_device?.StartWithWindows == true) _ = Task.Run(() => ApplyAutostart(true)); // exe mudou de lugar? atualiza
@@ -409,7 +412,7 @@ public sealed class Agent : IDisposable
             Debugger = SystemProbe.DebuggerAttached(),
             Admin = IsAdmin,
             Monitors = SafeMonitorCount(),
-            Pc = _pcSent ? null : _pc,
+            Pc = PcForThisSignal(),
         };
         var r = await _api.PostJsonAsync<HeartbeatResponse>("api/ac/sinal", req, true, ct).ConfigureAwait(false);
         NoteResult(r);
@@ -423,7 +426,11 @@ public sealed class Agent : IDisposable
         if (!r.Ok) return policy.HeartbeatSeconds;
 
         var resp = r.Data!;
-        if (req.Pc is not null) _pcSent = true;
+        if (req.Pc is not null)
+        {
+            lock (_lock) _pcSentAt = DateTime.UtcNow;
+            RefreshPcInBackground(); // a proxima (daqui a 10 min) ja sai com horarios de servico novos
+        }
         SetPaused(resp.Paused == true);
         if (!string.IsNullOrEmpty(resp.PolicyVersion) && resp.PolicyVersion != policy.Version)
             await RefreshPolicyAsync(ct).ConfigureAwait(false);
@@ -515,6 +522,7 @@ public sealed class Agent : IDisposable
                 _lastScan = result.Findings;
                 _scanned = true;
                 _lastScanUtc = DateTime.UtcNow;
+                _lastScanMs = (long)result.Duration.TotalMilliseconds;
             }
             Publish();
             Log.Info($"varredura: {result.Findings.Count} achado(s), {result.Errors.Count} erro(s), {result.Duration.TotalMilliseconds:0} ms");
@@ -688,6 +696,34 @@ public sealed class Agent : IDisposable
             Log.Error("religamento automatico falhou", ex);
         }
         return findings;
+    }
+
+    // ------------------------------------------------------------------ informacoes do PC (v1.5)
+
+    /// <summary>pc vai no 1o sinal aceito e depois a cada 10 min; nunca espera a coleta (usa a ultima pronta).</summary>
+    private PcInfo? PcForThisSignal()
+    {
+        var pc = _pc;
+        if (pc is null) return null;
+        lock (_lock)
+        {
+            if (!PcInfoSchedule.Due(_pcSentAt, DateTime.UtcNow, PcEvery)) return null;
+        }
+        var copy = pc.Clone();
+        copy.ScanMs = _lastScanMs > 0 ? _lastScanMs : null;
+        return copy;
+    }
+
+    /// <summary>Coleta em segundo plano (teto ~3 s), uma por vez.</summary>
+    private void RefreshPcInBackground()
+    {
+        if (Interlocked.Exchange(ref _pcCollecting, 1) == 1) return;
+        _ = Task.Run(() =>
+        {
+            try { _pc = PcInfoCollector.Collect(IsAdmin); }
+            catch (Exception ex) { Log.Warn("info do PC falhou", ex); }
+            finally { Interlocked.Exchange(ref _pcCollecting, 0); }
+        });
     }
 
     // ------------------------------------------------------------------ parar analise (v1.4)

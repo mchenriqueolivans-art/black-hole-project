@@ -159,6 +159,78 @@ public sealed class PcInfo
     [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public int? Monitors { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public int? DiskGb { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public bool? WindowsUserIsAdmin { get; set; }
+
+    // v1.5: informacoes completas
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? Edition { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? InstallDate { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? LastBoot { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? Timezone { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? WindowsUser { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? SystemModel { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? SystemUuid { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public int? CpuCores { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public int? CpuThreads { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public List<PcGpu>? Gpus { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public List<PcDisk>? Disks { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public List<PcScreen>? Screens { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public List<PcAdapter>? Adapters { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public bool? Vpn { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public List<PcSteam>? Steam { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public List<PcService>? ServicesStart { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public long? ScanMs { get; set; }
+
+    /// <summary>Copia rasa (para por o scan_ms do momento sem mexer no objeto do cache).</summary>
+    public PcInfo Clone() => (PcInfo)MemberwiseClone();
+}
+
+public sealed class PcGpu
+{
+    private const System.Text.Json.Serialization.JsonIgnoreCondition N = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+    public string Name { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? Vendor { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public double? VramGb { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? Driver { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? DriverDate { get; set; }
+}
+
+public sealed class PcDisk
+{
+    private const System.Text.Json.Serialization.JsonIgnoreCondition N = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+    public string Model { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public int? SizeGb { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? Type { get; set; }
+}
+
+public sealed class PcScreen
+{
+    private const System.Text.Json.Serialization.JsonIgnoreCondition N = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? Name { get; set; }
+    public string Resolution { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public int? Hz { get; set; }
+    public bool Primary { get; set; }
+}
+
+public sealed class PcAdapter
+{
+    public string Name { get; set; } = "";
+    public bool Vpn { get; set; }
+    public bool Up { get; set; }
+}
+
+public sealed class PcSteam
+{
+    private const System.Text.Json.Serialization.JsonIgnoreCondition N = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+    public string Id { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? Name { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? LastLogin { get; set; }
+}
+
+public sealed class PcService
+{
+    private const System.Text.Json.Serialization.JsonIgnoreCondition N = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+    public string Name { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? Started { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = N)] public string? State { get; set; }
 }
 
 public static class PcInfoRules
@@ -180,4 +252,133 @@ public static class PcInfoRules
     /// <summary>RAM em GiB (binario); disco em GB (decimal, como a etiqueta do fabricante).</summary>
     public static int RoundGb(ulong bytes, bool binary)
         => (int)Math.Round(bytes / (binary ? 1024d * 1024 * 1024 : 1e9));
+}
+
+/// <summary>Regras puras das informacoes completas do PC (v1.5).</summary>
+public static class PcInfoV15
+{
+    /// <summary>Data do WMI "yyyyMMddHHmmss.ffffff+UUU" (UUU = minutos de diferenca do UTC) -> UTC.</summary>
+    public static DateTime? ParseWmiDate(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s) || s.Length < 14) return null;
+        if (!DateTime.TryParseExact(s[..14], "yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var local)) return null;
+        var micro = 0;
+        if (s.Length >= 21 && s[14] == '.') int.TryParse(s.AsSpan(15, 6), out micro);
+        var offset = 0;
+        if (s.Length >= 25 && (s[21] == '+' || s[21] == '-') && int.TryParse(s.AsSpan(22, 3), out var mins))
+            offset = s[21] == '-' ? -mins : mins;
+        return DateTime.SpecifyKind(local.AddTicks(micro * 10L).AddMinutes(-offset), DateTimeKind.Utc);
+    }
+
+    public static string? IsoFromWmi(string? s) => ParseWmiDate(s) is DateTime d ? Finding.FormatUtc(d) : null;
+
+    /// <summary>"NVIDIA" / "AMD" / "Intel" pelo nome ou fabricante da placa de video.</summary>
+    public static string? GpuVendor(string? name, string? compat)
+    {
+        var t = (name + " " + compat).ToLowerInvariant();
+        if (t.Contains("nvidia") || t.Contains("geforce") || t.Contains("quadro")) return "NVIDIA";
+        if (t.Contains("amd") || t.Contains("radeon") || t.Contains("advanced micro")) return "AMD";
+        if (t.Contains("intel")) return "Intel";
+        if (t.Contains("microsoft")) return "Microsoft";
+        return string.IsNullOrWhiteSpace(compat) ? null : compat.Trim();
+    }
+
+    /// <summary>MSFT_PhysicalDisk: BusType 17 = NVMe; MediaType 4 = SSD, 3 = HDD.</summary>
+    public static string? DiskType(int? mediaType, int? busType)
+        => busType == 17 ? "NVMe" : mediaType switch { 4 => "SSD", 3 => "HDD", 5 => "SSD", _ => null };
+
+    public static double RoundGb1(ulong bytes) => Math.Round(bytes / (1024d * 1024 * 1024), 1);
+
+    private static readonly string[] VpnWords =
+    {
+        "tap-windows", "tap-", "wintun", "wireguard", "openvpn", "nordlynx", "protonvpn", "proton vpn", "radmin", "hamachi",
+        "zerotier", "tailscale", "cloudflare warp", "warp interface", "expressvpn", "softether", "vpn",
+    };
+
+    /// <summary>Adaptador de VPN pelo nome/descricao (TAP, Wintun, WireGuard, OpenVPN, NordLynx, Radmin, Hamachi...).</summary>
+    public static bool IsVpnAdapter(string? name, string? description)
+    {
+        var t = ((name ?? "") + " " + (description ?? "")).ToLowerInvariant();
+        return VpnWords.Any(t.Contains);
+    }
+
+    /// <summary>
+    /// loginusers.vdf da Steam: "users" { "7656..." { "AccountName" "x" "PersonaName" "y" "Timestamp" "1700000000" } }.
+    /// Parser simples de VDF (texto entre aspas e chaves).
+    /// </summary>
+    public static List<PcSteam> ParseLoginUsers(string vdf)
+    {
+        var tokens = new List<string>();
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < vdf.Length; i++)
+        {
+            var c = vdf[i];
+            if (c == '"')
+            {
+                sb.Clear();
+                i++;
+                while (i < vdf.Length && vdf[i] != '"')
+                {
+                    if (vdf[i] == '\\' && i + 1 < vdf.Length) i++;
+                    sb.Append(vdf[i]);
+                    i++;
+                }
+                tokens.Add(sb.ToString());
+            }
+            else if (c is '{' or '}')
+            {
+                tokens.Add(c.ToString());
+            }
+        }
+
+        var list = new List<PcSteam>();
+        // procura: <id> { ... } dentro de "users" { ... }
+        for (var i = 0; i + 1 < tokens.Count; i++)
+        {
+            if (!tokens[i].Equals("users", StringComparison.OrdinalIgnoreCase) || tokens[i + 1] != "{") continue;
+            var j = i + 2;
+            while (j + 1 < tokens.Count && tokens[j] != "}")
+            {
+                var id = tokens[j];
+                if (tokens[j + 1] != "{") { j++; continue; }
+                var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var k = j + 2;
+                var depth = 1;
+                while (k < tokens.Count && depth > 0)
+                {
+                    if (tokens[k] == "{") { depth++; k++; continue; }
+                    if (tokens[k] == "}") { depth--; k++; continue; }
+                    if (depth == 1 && k + 1 < tokens.Count && tokens[k + 1] is not "{" and not "}")
+                    {
+                        fields[tokens[k]] = tokens[k + 1];
+                        k += 2;
+                        continue;
+                    }
+                    k++;
+                }
+                if (id.Length > 0 && id.All(char.IsDigit))
+                {
+                    string? last = null;
+                    if (fields.TryGetValue("Timestamp", out var ts) && long.TryParse(ts, out var unix) && unix > 0)
+                        last = Finding.FormatUtc(DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime);
+                    list.Add(new PcSteam
+                    {
+                        Id = id,
+                        Name = fields.TryGetValue("PersonaName", out var pn) ? pn : (fields.TryGetValue("AccountName", out var an) ? an : null),
+                        LastLogin = last,
+                    });
+                }
+                j = k;
+            }
+            break;
+        }
+        return list;
+    }
+}
+
+/// <summary>Quando o campo pc vai no sinal: no primeiro aceito e depois a cada 10 min.</summary>
+public static class PcInfoSchedule
+{
+    public static bool Due(DateTime? lastSentUtc, DateTime nowUtc, TimeSpan every) => lastSentUtc is null || nowUtc - lastSentUtc.Value >= every;
 }

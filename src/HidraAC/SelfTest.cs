@@ -56,6 +56,11 @@ public static class SelfTest
             reportSummary = new { Error = ex.GetType().Name + ": " + ex.Message };
         }
 
+        var pcWatch = Stopwatch.StartNew();
+        var pc = PcInfoCollector.Collect(isAdmin);
+        pc.ScanMs = (long)result.Duration.TotalMilliseconds;
+        var pcMs = (long)pcWatch.Elapsed.TotalMilliseconds;
+
         var services = stats.TryGetValue("services", out var s) ? (List<ServiceState>)s : ServiceInspector.Inspect(policy.RequiredServices);
         stats.Remove("services");
 
@@ -76,6 +81,8 @@ public static class SelfTest
             Stats = stats,
             Print = print,
             Report = reportSummary,
+            Pc = pc,
+            PcMs = pcMs,
             Findings = result.Findings,
             CheckErrors = result.Errors,
             DurationMs = (long)sw.Elapsed.TotalMilliseconds,

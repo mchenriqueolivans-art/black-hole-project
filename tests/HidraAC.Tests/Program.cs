@@ -287,6 +287,7 @@ V11Tests.Run(t);
 R5Tests.Run(t);
 R6Tests.Run(t);
 R7Tests.Run(t);
+R8Tests.Run(t);
 
 return t.Finish();
 
