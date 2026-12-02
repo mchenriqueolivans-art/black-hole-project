@@ -708,9 +708,10 @@
 @media (prefers-reduced-motion:reduce){.bh-gt-card,.bh-gt-card-art img{transition:none}}
 /* Card da próxima copa (dono, 2026-12-02: animações 1 + 2 do quadro, sem zoom):
    no mouse, uma faixa de luz atravessa o card uma vez e a borda neon acende e gira. */
-.bh-gt-next::before{background:conic-gradient(from var(--bh-gt-angle,0deg),transparent 0 60%,#a78bfa,#f472b6,#facc15,transparent 95%);padding:2px;opacity:0;animation:none;transition:opacity .4s ease}
+.bh-gt-next::before{inset:0;z-index:4;pointer-events:none;background:conic-gradient(from var(--bh-gt-angle,0deg),transparent 0 55%,#a78bfa,#f472b6,#facc15,transparent 95%);padding:2px;opacity:0;animation:none;transition:opacity .4s ease}
+.bh-gt-next:hover,.bh-gt-next:focus-within{border-color:rgba(196,181,253,.12)}
 .bh-gt-next:hover::before,.bh-gt-next:focus-within::before{opacity:1;animation:bh-gt-spin 2.2s linear infinite}
-.bh-gt-next::after{width:100%;animation:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.2) 50%,transparent 65%);transform:translateX(-120%)}
+.bh-gt-next::after{width:100%;animation:none;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.28) 50%,transparent 70%);transform:translateX(-120%)}
 .bh-gt-next:hover::after{animation:none;transition:transform .9s ease;transform:translateX(120%)}
 .bh-gt-next:hover,.bh-gt-next:focus-within{transform:none;box-shadow:0 24px 70px rgba(0,0,0,.5)}
 .bh-gt-next:hover .bh-gt-next-art,.bh-gt-next:focus-within .bh-gt-next-art{transform:none;filter:none}
