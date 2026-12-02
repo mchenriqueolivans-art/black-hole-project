@@ -45,7 +45,7 @@ test("queda com kills por jogador: total do time é a soma e a central mostra o 
   assert.equal(guild.points,d.teams[0].points,"guilda soma os pontos dos seus times");
   assert.ok(d.guilds.some(x=>!x.guild),"time sem guilda entra como 'Sem guilda'");
   const html=cupCenter(t.id,{myReg:a.rid,gameName:"SuperHero"});
-  for(const part of ["Central do campeonato","Classificação geral","Histórico de quedas","Times inscritos","Classificação das guildas","Ranking de kills","seu time"])
+  for(const part of ["Top 1","Top 3","Central do campeonato","Classificação geral","Histórico de quedas","Times inscritos","Classificação das guildas","Ranking de kills","seu time"])
     assert.ok(html.includes(part),"mostra: "+part);
   assert.doesNotMatch(html,/ style="/,"sem style inline (CSP)");
 });

@@ -19,6 +19,7 @@ const formingTag=tm=>tm.forming?`<em class="bh-cc-forming" title="Time ainda mon
 const n0=v=>Number(v)||0;
 const ord=v=>v==null?"—":n0(v)+"º";
 const initials=s=>String(s||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()||"?";
+const prize=v=>{const s=String(v||"").trim();return s&&s!=="-"?s:"A definir";};
 const plural=(v,one,many)=>`${n0(v)} ${n0(v)===1?one:many}`;
 
 function guildMark(g,size="sm"){
@@ -125,9 +126,10 @@ function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions=""}={}
   const tiles=[
     ["Times inscritos",s.forming?`${s.teams}<small>${s.confirmed} confirmados</small>`:s.teams,s.forming?"html":""],
     ["Quedas",`${s.roundsDone}<small>/${s.roundsTotal}</small>`,"html"],
-    ["Kills no campeonato",s.kills,""],
-    ["Líder",s.leader?`${h(s.leader.name)}<small>${s.leader.points} pts</small>`:"—","html"],
-    ["Mais kills",s.topKiller?`${h(s.topKiller.name)}<small>${s.topKiller.kills} kills</small>`:"—","html"]];
+    // Dono (2026-12-02): no topo, as premiações no lugar de kills/líder.
+    ["🥇 Top 1",prize(t.prize_first),""],
+    ["🥈 Top 2",prize(t.prize_second),""],
+    ["🥉 Top 3",prize(t.prize_third),""]];
   const hero=`<header class="bh-cc-hero${art?" has-art":""}">${art?`<img class="bh-cc-art" src="${h(art)}" alt="" aria-hidden="true" fetchpriority="high">`:""}<div class="bh-cc-hero-in">
       <div class="bh-cc-hero-top"><span class="bh-cc-kicker">${formatTag}<span>${h(gameName)} · ${h(fmtDay(t.starts_at))}</span></span>${statusChip(t,s)}</div>
       <div class="bh-cc-hero-row"><div><p class="bh-cc-eyebrow">Central do campeonato</p><h1>${h(t.title)}</h1></div><div class="bh-cc-actions">${actions}</div></div>

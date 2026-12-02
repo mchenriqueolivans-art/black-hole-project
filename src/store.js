@@ -18,6 +18,7 @@ ensureColumn("tournaments","death_penalty","INTEGER NOT NULL DEFAULT 0");
 ensureColumn("tournaments","scoring_rules",`TEXT NOT NULL DEFAULT '${JSON.stringify(DEFAULT_PLACEMENT)}'`);
 ensureColumn("matches","deaths","INTEGER NOT NULL DEFAULT 0");
 ensureColumn("matches","bonus","INTEGER NOT NULL DEFAULT 0");
+ensureColumn("tournaments","prize_third","TEXT NOT NULL DEFAULT 'A definir'"); // prêmio do 3º lugar (dono, 2026-12-02)
 ensureColumn("matches","manual_score","INTEGER");
 ensureColumn("matches","note","TEXT NOT NULL DEFAULT ''");
 ensureColumn("matches","stats_source","TEXT NOT NULL DEFAULT 'team'");
@@ -172,6 +173,7 @@ function createTournament(data) {
     data.guildId,data.ownerId,name,data.startsAt,data.mode,data.teamSize,data.capacity,data.feeCents,
     data.rounds,cleanName(data.vehicle || "Livre",80),data.first || "A definir",data.second || "A definir",data.mvp || "A definir",data.banner || null,gameId);
   const id=Number(result.lastInsertRowid);
+  if(data.third) run("UPDATE tournaments SET prize_third=? WHERE id=?",String(data.third).slice(0,90),id);
   // FPS não tem quedas: sem formato escolhido, vira mata-mata.
   if(data.format==="mata-mata"||(!data.format&&require("./tournament-types").genreOf(gameId)==="fps")) run("UPDATE tournaments SET format='mata-mata' WHERE id=?",id);
   if(data.category) run("UPDATE tournaments SET category=? WHERE id=?",String(data.category),id);
@@ -210,6 +212,7 @@ function editTournament(id,data,actor) {
     if(t.status==="open"&&feeCents>0) requirePaidTournamentOpen({fee_cents:feeCents});
     run(`UPDATE tournaments SET title=?,starts_at=?,mode=?,players_per_team=?,capacity=?,fee_cents=?,rounds=?,vehicle=?,prize_first=?,prize_second=?,prize_mvp=?,banner_url=?,game_id=? WHERE id=?`,
       title,data.startsAt,mode,teamSize,capacity,feeCents,rounds,vehicle,data.first||"A definir",data.second||"A definir",data.mvp||"A definir",data.banner||null,gameId,id);
+    run("UPDATE tournaments SET prize_third=? WHERE id=?",String(data.third||"A definir").slice(0,90),id);
     if(data.format==="mata-mata"||data.format==="quedas") run("UPDATE tournaments SET format=? WHERE id=?",data.format,id);
     if(data.category) run("UPDATE tournaments SET category=? WHERE id=?",String(data.category),id);
     audit("tournament.edited",id,actor,title);

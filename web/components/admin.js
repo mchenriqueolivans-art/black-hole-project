@@ -356,6 +356,7 @@ ${field("Tipo (aparece na página do jogo)",typeSelect("quedas"),"Cada jogo tem 
       ${field("Regras de veículos (opcional)",'<input class="bh-input" name="vehicle" value="Não se aplica">')}
       ${field("Prêmio 1º",'<input class="bh-input" name="first" value="A definir">')}
       ${field("Prêmio 2º",'<input class="bh-input" name="second" value="A definir">')}
+      ${field("Prêmio 3º",'<input class="bh-input" name="third" value="A definir">')}
       ${field("Prêmio MVP",'<input class="bh-input" name="mvp" value="A definir">')}
       ${field("Banner HTTPS (opcional)",'<input class="bh-input" name="banner" placeholder="https://...">')}
       <div class="bh-adm-form-actions">${c.button({label:"Criar campeonato",type:"submit"})}${c.button({label:"Cancelar",variant:"ghost",href:"/admin/campeonatos"})}</div></form>`,
@@ -416,6 +417,7 @@ ${field("Tipo (aparece na página do jogo)",typeSelect(require("../../src/tourna
       ${field("Veículos",'<input class="bh-input" name="vehicle" value="'+h(t.vehicle)+'">')}
       ${field("Prêmio 1º",'<input class="bh-input" name="first" value="'+h(t.prize_first)+'">')}
       ${field("Prêmio 2º",'<input class="bh-input" name="second" value="'+h(t.prize_second)+'">')}
+      ${field("Prêmio 3º",'<input class="bh-input" name="third" value="'+h(t.prize_third||"A definir")+'">')}
       ${field("Prêmio MVP",'<input class="bh-input" name="mvp" value="'+h(t.prize_mvp)+'">')}
       ${field("Banner HTTPS",'<input class="bh-input" name="banner" value="'+h(t.banner_url||"")+'">')}
       <div class="bh-adm-form-actions">${c.button({label:"Salvar alterações",type:"submit"})}</div></form>`,
