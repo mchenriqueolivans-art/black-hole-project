@@ -49,18 +49,52 @@ function playersTab(session,q,back){
     q?"Ninguém encontrado com essa busca.":"Ninguém conectou o Hidra AC ainda.",6),{hint:"Todo mundo que já conectou um PC. Clique para ver as informações do PC e o histórico completo do jogador.",flush:true});
 }
 
-/** Informações dos PCs do jogador (do sinal do app). */
+/*
+ * Informações dos PCs do jogador (sinal do app, protocolo v1.5). Estilo das ferramentas de telagem:
+ * sistema, hardware com marca e modelo, discos, monitores, rede/VPN, contas Steam e QUANDO cada serviço
+ * do sistema começou a rodar — serviço reiniciado minutos antes da partida é sinal de limpeza de rastros.
+ */
+const agoShort=(iso,now=Date.now())=>{const t=Date.parse(iso||"");if(!t)return "—";const s=Math.max(0,Math.round((now-t)/1000));
+  const d=Math.floor(s/86400),hh=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+"d ":"")+(d||hh?hh+"h ":"")+m+"min atrás";};
+const fmtIso=iso=>{const t=Date.parse(iso||"");return t?when(t):"—";};
 function pcInfoPanel(devices){
   const {panel}=kit();
+  const now=Date.now();
   const cards=devices.filter(d=>!d.revoked_at).map(d=>{
     let pc={};try{pc=JSON.parse(d.pc_json||"{}");}catch{pc={};}
-    const row=(k,v)=>v!=null&&v!==""?`<div><dt>${h(k)}</dt><dd>${h(String(v))}</dd></div>`:"";
+    const cell=(k,v,warn)=>v!=null&&v!==""?`<div${warn?' data-warn="1"':""}><dt>${h(k)}</dt><dd>${h(String(v))}</dd></div>`:"";
+    const hwBan=hidra.activeBan({hw:{machine:d.hw_machine,board:d.hw_board,disk:d.hw_disk}});
+    const gpus=(pc.gpus||[]).map(g=>[g.name||"",g.vram_gb?g.vram_gb+" GB":"",g.driver?"driver "+g.driver:""].filter(Boolean).join(" · "));
+    const sys=`<dl class="bh-hd-pc-grid">
+        ${cell("Sistema",[pc.os,pc.edition,pc.build&&"build "+pc.build].filter(Boolean).join(" · "))}
+        ${cell("Windows instalado em",pc.install_date?fmtIso(pc.install_date):"")}
+        ${cell("Último boot",pc.last_boot?fmtIso(pc.last_boot)+" ("+agoShort(pc.last_boot,now)+")":"")}
+        ${cell("Modelo do PC",pc.system_model)}
+        ${cell("Placa-mãe",pc.board)}${cell("BIOS",pc.bios)}
+        ${cell("Processador",[pc.cpu,pc.cpu_cores&&pc.cpu_cores+" núcleos",pc.cpu_threads&&pc.cpu_threads+" threads"].filter(Boolean).join(" · "))}
+        ${cell("Placa de vídeo",gpus.length?gpus.join(" | "):pc.gpu)}
+        ${cell("Memória",pc.ram_gb?pc.ram_gb+" GB":"")}
+        ${cell("UUID",pc.system_uuid)}
+        ${cell("HWID banido",hwBan?"SIM — "+hwBan.reason:"Não",Boolean(hwBan))}
+        ${cell("VPN",pc.vpn===true?"Sim":pc.vpn===false?"Não":"",pc.vpn===true)}
+        ${cell("Velocidade da varredura",pc.scan_ms?(pc.scan_ms/1000).toFixed(1)+" s":"")}
+        ${cell("Fuso horário",pc.timezone)}
+        ${cell("Hidra AC",`v${d.app_version||"?"} · ${d.admin?"administrador":"sem administrador"} · pareado ${when(d.created_at)}`,!d.admin)}
+        ${cell("IP do último sinal",d.last_ip)}
+      </dl>`;
+    const list=(title,items)=>items.length?`<div class="bh-hd-pc-list"><h4>${h(title)}</h4><ul>${items.map(x=>`<li>${x}</li>`).join("")}</ul></div>`:"";
+    const disks=list("Discos",(pc.disks||[]).map(k=>h([k.model,k.size_gb&&k.size_gb+" GB",k.type].filter(Boolean).join(" · "))));
+    const screens=list("Monitores",(pc.screens||[]).map(s=>h([s.name,s.resolution,s.hz&&s.hz+" Hz",s.primary&&"principal"].filter(Boolean).join(" · "))));
+    const nets=list("Rede",(pc.adapters||[]).map(a=>`${h(a.name)}${a.vpn?' <span class="bh-hd-warn">VPN</span>':""}${a.up===false?" · desligado":""}`));
+    const steam=list("Contas Steam",(pc.steam||[]).map(s=>`<code>steam:${h(s.id)}</code>${s.name?" · "+h(s.name):""}${s.last_login?" · último login "+h(fmtIso(s.last_login)):""}`));
+    // Serviços: há quanto tempo cada um está rodando. Reiniciado há menos de 2 h = destaque.
+    const svcs=(pc.services_start||[]).map(s=>{const t=Date.parse(s.started||"");const fresh=t&&now-t<2*36e5;
+      return `<div${fresh?' data-warn="1"':""}><dt>${h(s.name)}</dt><dd>${s.state&&s.state!=="Running"&&s.state!=="rodando"?h(s.state):t?h(agoShort(s.started,now)):"—"}</dd></div>`;}).join("");
+    const services=svcs?`<div class="bh-hd-pc-list"><h4>Serviços e processos do sistema (desde quando estão rodando)</h4><dl class="bh-hd-pc-grid bh-hd-pc-svcs">${svcs}</dl>
+      <p class="bh-hd-sub">Em destaque: reiniciado há menos de 2 h. Quem limpa rastros costuma reiniciar DPS, PcaSvc, SysMain ou o Explorer pouco antes da telagem.</p></div>`:"";
     return `<section class="bh-hd-pc"><h3>${h(d.device_name||"PC")} <small>${d.online?"· conectado agora":"· último sinal "+h(when(d.last_seen))}</small></h3>
-      <dl>${row("Windows",[pc.os,pc.build].filter(Boolean).join(" · "))}${row("Processador",pc.cpu)}${row("Placa de vídeo",pc.gpu)}
-        ${row("Memória",pc.ram_gb?pc.ram_gb+" GB":"")}${row("Placa-mãe",pc.board)}${row("Monitores",(d.monitors||pc.monitors||"")+(pc.resolution?" · "+pc.resolution:""))}
-        ${row("Disco do sistema",pc.disk_gb?pc.disk_gb+" GB":"")}${row("Versão do Hidra",d.app_version)}${row("Administrador",d.admin?"sim":"não")}
-        ${row("Pareado em",when(d.created_at))}${row("IP do último sinal",d.last_ip)}</dl>
-      ${Object.keys(pc).length?"":'<p class="bh-hd-sub">O app ainda não mandou os detalhes do hardware (chegam no próximo sinal das versões novas).</p>'}</section>`;
+      ${sys}${services}<div class="bh-hd-pc-lists">${disks}${screens}${nets}${steam}</div>
+      ${Object.keys(pc).length?"":'<p class="bh-hd-sub">O app ainda não mandou os detalhes do hardware: chegam quando o Hidra AC abrir de novo neste PC (versão 1.1 ou mais nova).</p>'}</section>`;
   }).join("");
   return panel("Informações do PC",cards||'<p class="bh-adm-empty">Nenhum PC conectado.</p>');
 }

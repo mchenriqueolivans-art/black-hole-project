@@ -80,7 +80,7 @@ test("API: relatório gzip vira alertas e aparece na página do jogador e na tel
   const get=url=>fetch(base+url,{redirect:"manual",headers:{Cookie:sOrg.cookie}});
   const detail=await (await get("/admin/hidra/jogador/"+player+"?aba=pc")).text();
   assert.match(detail,/Telagem \(últimos 7 dias\)/);
-  assert.match(detail,/Pedir telagem/);
+  assert.doesNotMatch(detail,/Pedir telagem/,"telagem é automática: sem botão");
   assert.match(detail,new RegExp('/admin/hidra/telagem/'+id));
   const page=await (await get("/admin/hidra/telagem/"+id)).text();
   assert.match(page,/Diário do disco \(USN\)/);

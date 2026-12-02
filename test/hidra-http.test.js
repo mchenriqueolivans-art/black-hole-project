@@ -93,7 +93,8 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   assert.ok(Buffer.from(await img.arrayBuffer()).equals(jpeg));
 
   // Staff pede print: o próximo sinal leva o comando.
-  const deviceId=/name="device_id" value="(\d+)"/.exec(live)[1];
+  // (O painel não tem mais botão "Print agora": tudo é automático. O comando segue existindo na API.)
+  const deviceId=String(require("../src/hidra-ac").authDevice("Bearer "+token).id);
   assert.equal((await form("/admin/hidra/comando",sOrg,{device_id:deviceId,comando:"print"})).status,302);
   assert.equal((await (await api("/api/ac/sinal",{seq:2,boot_id:"boot-http-0001"},token)).json()).command,"print");
 

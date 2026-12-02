@@ -310,15 +310,34 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
 }
 
 // ---- informações do PC ------------------------------------------------------------------------
-const PC_FIELDS={os:80,build:40,cpu:120,gpu:160,ram_gb:0,board:120,bios:80,resolution:60,monitors:0,disk_gb:0,windows_user_is_admin:0};
+// Informações do PC (protocolo v1.5, dono 2026-12-02: "marca e modelo da placa de vídeo e etc", no estilo
+// das ferramentas de telagem). Texto curto (número = tamanho máximo), 0 = número/booleano, listas com
+// teto de itens e campos próprios. Campo desconhecido é descartado.
+const PC_FIELDS={os:80,build:40,edition:60,install_date:40,last_boot:40,timezone:60,cpu:120,cpu_cores:0,cpu_threads:0,gpu:160,
+  ram_gb:0,board:120,bios:80,system_model:120,system_uuid:60,resolution:120,monitors:0,disk_gb:0,windows_user_is_admin:0,vpn:0,scan_ms:0,
+  windows_user:60};
+const PC_LISTS={
+  gpus:{max:6,fields:{name:120,vendor:40,vram_gb:0,driver:40,driver_date:40}},
+  disks:{max:10,fields:{model:120,size_gb:0,type:20,serial_hash:64}},
+  screens:{max:8,fields:{name:80,resolution:40,hz:0,primary:0}},
+  steam:{max:20,fields:{id:24,name:60,last_login:40}},
+  services_start:{max:20,fields:{name:40,started:40,state:20}},
+  adapters:{max:10,fields:{name:100,vpn:0,up:0}}
+};
+const cleanValue=(v,max)=>max===0?(typeof v==="boolean"?v:Number.isFinite(Number(v))?Math.round(Number(v)*10)/10:undefined):clip(v,max);
 function cleanPc(raw){
   if(!raw||typeof raw!=="object")return null;
   const out={};
   for(const [k,max] of Object.entries(PC_FIELDS)){
-    const v=raw[k];
-    if(v==null)continue;
-    if(max===0){if(typeof v==="boolean")out[k]=v;else if(Number.isFinite(Number(v)))out[k]=Math.round(Number(v)*10)/10;}
-    else out[k]=clip(v,max);
+    if(raw[k]==null)continue;
+    const v=cleanValue(raw[k],max);
+    if(v!==undefined&&v!=="")out[k]=v;
+  }
+  for(const [k,spec] of Object.entries(PC_LISTS)){
+    if(!Array.isArray(raw[k]))continue;
+    out[k]=raw[k].slice(0,spec.max).filter(x=>x&&typeof x==="object").map(x=>{
+      const o={};for(const [f,max] of Object.entries(spec.fields)){if(x[f]==null)continue;const v=cleanValue(x[f],max);if(v!==undefined&&v!=="")o[f]=v;}return o;
+    }).filter(o=>Object.keys(o).length);
   }
   return Object.keys(out).length?out:null;
 }

@@ -162,3 +162,14 @@ tr[data-st="banido"] td:first-child{box-shadow:inset 3px 0 0 #f43f5e}
 .bh-hd-aviso-shot img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.1)}
 .bh-hd-aviso-shot.is-empty{display:grid;place-items:center;aspect-ratio:16/9;border-radius:10px;border:1px dashed rgba(255,255,255,.15);color:#8f88a5;font-size:.8rem}
 @media (max-width:719px){.bh-hd-aviso{grid-template-columns:1fr}}
+
+/* ---- informações do PC (estilo telagem) ---- */
+.bh-hd-pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.55rem;margin:0}
+.bh-hd-pc-grid>div{padding:.55rem .7rem;border-radius:10px;border:1px solid var(--adm-edge,rgba(196,166,255,.18));background:rgba(0,0,0,.25)}
+.bh-hd-pc-grid>div[data-warn]{border-color:rgba(244,63,94,.55);background:rgba(244,63,94,.1)}
+.bh-hd-pc-grid dt{font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}
+.bh-hd-pc-grid dd{margin:.15rem 0 0;font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:.85rem;overflow-wrap:anywhere}
+.bh-hd-pc-list{margin-top:1rem}
+.bh-hd-pc-list h4{margin:0 0 .45rem;font-size:var(--bh-text-sm)}
+.bh-hd-pc-list ul{margin:0;padding:.6rem .8rem;list-style:none;display:grid;gap:.3rem;border-radius:10px;border:1px solid var(--adm-edge,rgba(196,166,255,.18));background:rgba(0,0,0,.25);font-size:var(--bh-text-sm)}
+.bh-hd-pc-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 1rem}

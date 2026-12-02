@@ -35,7 +35,10 @@ test.after(()=>server.close());
 
 test("aba Jogadores e perfil com informações do PC",async()=>{
   await api("/api/ac/sinal",{seq:1,boot_id:"boot-ctl-00001",app_version:"1.0.0",monitors:2,
-    pc:{os:"Windows 11 Pro",build:"26100",cpu:"AMD Ryzen 7 5800X",gpu:"NVIDIA RTX 3070",ram_gb:32,board:"ASUS TUF B550",resolution:"1920x1080 + 2560x1440",segredo:"não guardar"}},token);
+    pc:{os:"Windows 11 Pro",build:"26100",cpu:"AMD Ryzen 7 5800X",gpu:"NVIDIA RTX 3070",ram_gb:32,board:"ASUS TUF B550",resolution:"1920x1080 + 2560x1440",segredo:"não guardar",
+      install_date:"2026-08-05T22:59:00Z",system_uuid:"036e29df-fee3-4473-91d0-ea310d90be10",vpn:false,scan_ms:4100,
+      gpus:[{name:"NVIDIA GeForce RTX 3070",vendor:"NVIDIA",vram_gb:8,driver:"566.36",x:1}],disks:[{model:"Samsung SSD 980 1TB",size_gb:931,type:"SSD"}],
+      steam:[{id:"11000013d0f8f8c",name:"lia"}],services_start:[{name:"DPS",started:new Date(Date.now()-5*60000).toISOString()},{name:"SysMain",started:new Date(Date.now()-7*36e5).toISOString()}]}},token);
   const list=await (await get("/admin/hidra?aba=jogadores")).text();
   assert.match(list,/Lia Jogadora/);
   assert.match(list,/Conectado agora/);
@@ -46,6 +49,11 @@ test("aba Jogadores e perfil com informações do PC",async()=>{
   assert.match(profile,/RTX 3070/);
   assert.match(profile,/32 GB/);
   assert.doesNotMatch(profile,/não guardar/,"campo desconhecido do PC é descartado");
+  const pcTab=await (await get("/admin/hidra/jogador/"+player+"?aba=pc")).text();
+  for(const t of [/NVIDIA GeForce RTX 3070 · 8 GB · driver 566.36/,/Samsung SSD 980 1TB · 931 GB · SSD/,/steam:11000013d0f8f8c/,/036e29df-fee3/,/HWID banido/,/Velocidade da varredura/,/4.1 s/])assert.match(pcTab,t);
+  assert.match(pcTab,/data-warn="1"><dt>DPS<\/dt>/,"DPS reiniciado há 5 min fica em destaque");
+  assert.doesNotMatch(pcTab,/data-warn="1"><dt>SysMain/,"SysMain rodando há 7 h não");
+  assert.doesNotMatch(pcTab,/Print agora|Conferir PC|Pedir telagem/,"sem botões manuais");
 });
 
 test("Parar análise: o app recebe paused, o site ignora o que chega; Retomar volta ao normal",async()=>{

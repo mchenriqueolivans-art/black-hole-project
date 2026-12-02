@@ -139,15 +139,14 @@ function liveTab(session,tournamentId,back){
       <td>${d.servicesOff.length?`<span class="bh-hd-warn">${h(d.servicesOff.join(", "))}</span>`:"Todos ligados"}</td>
       <td>${d.open_alerts?`<a class="bh-hd-warn" href="/admin/hidra/jogador/${h(d.discord_id)}">${d.open_alerts} alerta(s)</a>`:"—"}</td>
       <td>${h(ago(d.last_seen,now))}${d.last_print?` · <a href="/admin/hidra/print/${Number(d.last_print)}" target="_blank" rel="noopener">último print</a>`:""}</td>
-      <td class="bh-hd-actions">${d.online?form(session,"/admin/hidra/comando",{device_id:d.id,comando:"print"},d.command==="print"?"Print pedido…":"Print agora","ghost",back):'<span class="bh-hd-sub">—</span>'}</td>
     </tr>`).join("");
   const missing=board.missing.length?panel("Inscritos sem o Hidra AC",`<ul class="bh-hd-missing">${board.missing.map(m=>`<li><a href="/admin/hidra/jogador/${h(m.discord_id)}">${h(m.name)}</a></li>`).join("")}</ul>`,
     {hint:"Jogadores deste campeonato que nunca conectaram o app. Cobre antes de começar a partida."}):"";
   const connect=`<p class="bh-hd-connect">Para conectar um PC: o jogador abre o Hidra AC e digita o código gerado na página <a href="/hidra">/hidra</a> (cada um gera o seu, logado com a própria conta). ${c.button({label:"Gerar código para o meu PC",href:"/hidra",variant:"ghost",size:"sm"})}</p>`;
   return `${picker}${connect}<div class="bh-adm-stats">${stat(board.devices.filter(d=>d.online).length,"conectados agora")}${stat(count("alerta"),"com alerta",count("alerta")?"warn":"")}
       ${stat(count("servicos"),"com serviço desligado",count("servicos")?"warn":"")}${stat(count("sem-sinal")+count("fechou"),"sem sinal ou fecharam o app",(count("sem-sinal")+count("fechou"))?"warn":"")}</div>
-    ${panel("Ao vivo",table("PCs com o Hidra AC",'<th>Jogador</th><th>Situação</th><th>Jogo aberto</th><th>Serviços</th><th>Alertas</th><th>Último sinal</th><th>Ações</th>',rows,
-      tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado ainda. Para conectar: abra o Hidra AC no PC e digite o código gerado em blackholecup.com.br/hidra (menu Conectar PC).",7),
+    ${panel("Ao vivo",table("PCs com o Hidra AC",'<th>Jogador</th><th>Situação</th><th>Jogo aberto</th><th>Serviços</th><th>Alertas</th><th>Último sinal</th>',rows,
+      tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado ainda. Para conectar: abra o Hidra AC no PC e digite o código gerado em blackholecup.com.br/hidra (menu Conectar PC).",6),
       {hint:"Tudo automático: o app confere o PC sozinho a cada 1 min (30 s com o jogo aberto, e na hora em que o jogo abre) e esta tela se atualiza a cada 10 s. Sem sinal = o app parou de responder há mais de 45 s (PC desligado, internet caiu ou fecharam à força).",flush:true})}
     ${missing}`;
 }
@@ -164,10 +163,10 @@ function screensTab(session,tournamentId,back){
       <div class="bh-hd-screen-info"><span class="bh-hd-dot" data-on="${p.online?"1":"0"}" aria-hidden="true"></span>
         <a href="/admin/hidra/jogador/${h(p.discord_id)}"><b>${h(p.name)}</b></a>
         <small>${h(ago(p.created_at,now))} · ${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores na imagem`:""}</small></div>
-      ${p.online?form(session,"/admin/hidra/comando",{device_id:p.device_id,comando:"print"},p.command==="print"?"Print pedido…":"Print agora","ghost",back):'<small class="bh-hd-sub">Sem sinal</small>'}
+      ${p.online?"":'<small class="bh-hd-sub">Sem sinal</small>'}
     </li>`).join("");
   return panel("Telas dos jogadores",cards?`<ul class="bh-hd-screens">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print ainda. Os prints chegam sozinhos a cada 2 minutos enquanto o jogo do campeonato está aberto.</p>',
-    {hint:"Último print de cada PC. Chegam sozinhos a cada 2 min com o jogo aberto, na hora de um alerta grave e quando você pede. \"Print agora\" chega em até ~15 s. Clique para ampliar."});
+    {hint:"Último print de cada PC. Chegam sozinhos a cada 2 min com o jogo aberto, e na hora de um alerta grave. Clique para ampliar."});
 }
 
 /** Alerta que aponta para um arquivo já visto (com impressão digital): "Marcar arquivo como cheat". */
@@ -273,9 +272,8 @@ function adminPlayer(session,discordId,{tab=""}={}){
   const tabsHtml=`<nav class="bh-hd-ptabs" aria-label="Seções do jogador">${TABS.map(([k,t])=>`<a href="${base}${k==="tempo"?"":"?aba="+k}"${k===current?' aria-current="page"':""}>${h(t)}<span>${Number(counts[k])}</span></a>`).join("")}</nav>`;
   const live=d.devices.find(x=>!x.revoked_at&&x.online)||null;
   const pc=d.devices.find(x=>!x.revoked_at)||null;
-  const actions=(live?form(session,"/admin/hidra/comando",{device_id:live.id,comando:"print"},live.command==="print"?"Print pedido…":"Print agora","ghost",back)
-      +form(session,"/admin/hidra/comando",{device_id:live.id,comando:"rescan"},live.command==="rescan"?"Conferindo…":"Conferir PC","ghost",back):"")
-    +(d.ban?"":`<a class="bh-btn" data-variant="danger" data-size="sm" href="${base}?aba=pc#banimento">Banir</a>`);
+  // Tudo é automático (dono, 2026-12-02): sem "Print agora"/"Conferir PC"/"Pedir telagem"; só Banir.
+  const actions=(d.ban?"":`<a class="bh-btn" data-variant="danger" data-size="sm" href="${base}?aba=pc#banimento">Banir</a>`);
   const lead=`Discord ${d.discord_id}${pc?" · "+(pc.device_name||"PC"):""}${live&&live.game_id?" · "+gameName(live.game_id):""} · ${d.ban?"banido":live?"online agora":pc?"último sinal "+ago(pc.last_seen,now):"nunca conectou"}`;
   let content="";
   if(current==="tempo"){
@@ -287,7 +285,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
     const cards=d.prints.map(p=>`<li><a href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener"><img src="/admin/hidra/print/${Number(p.id)}" alt="Print de ${h(stamp(p.created_at))}" loading="lazy" width="320" height="180"><b class="bh-hd-shot-time">${h(stamp(p.created_at))}</b></a>
       <small>${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores`:""}${p.note==="tela-preta"?" · tela preta (o jogo bloqueou)":""}</small></li>`).join("");
     content=panel("Prints (últimos 7 dias)",cards?`<ul class="bh-hd-prints bh-hd-prints--big">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print guardado.</p>',
-      {hint:"Automáticos a cada 2 min com o jogo aberto, na hora de um alerta grave e quando a staff pede. Clique para ampliar.",actions:live?form(session,"/admin/hidra/comando",{device_id:live.id,comando:"print"},"Print agora","ghost",back):""});
+      {hint:"Automáticos a cada 2 min com o jogo aberto e na hora de um alerta grave. Clique para ampliar."});
   }else if(current==="avisos"){
     const rows=alerts.map(f=>{const p=printNear(d.prints,f.first_seen);
       return `<li class="bh-hd-aviso" data-sev="${h(f.severity)}"><div class="bh-hd-aviso-text">
@@ -308,7 +306,6 @@ function adminPlayer(session,discordId,{tab=""}={}){
       <td>${x.revoked_at?"—":x.online?"Conectado":"Último sinal "+h(ago(x.last_seen,now))}</td>
       <td>${h(gameName(x.online?x.game_id:null))}</td>
       <td>${x.services.length?x.services.map(s=>`<span class="${s.running?"":"bh-hd-warn"}">${h(s.name)}${s.running?"":" ("+(s.start==="disabled"?"desativado":"parado")+")"}</span>`).join(", "):"—"}</td>
-      <td class="bh-hd-actions">${x.revoked_at?"":form(session,"/admin/hidra/comando",{device_id:x.id,comando:"print"},"Print agora","ghost",back)+form(session,"/admin/hidra/comando",{device_id:x.id,comando:"rescan"},x.command==="rescan"?"Conferindo…":"Conferir PC agora","ghost",back)+form(session,"/admin/hidra/comando",{device_id:x.id,comando:"report"},x.command==="report"?"Telagem pedida…":"Pedir telagem","ghost",back)+form(session,"/admin/hidra/revogar",{discord_id:d.discord_id,device_id:x.id},"Desconectar","ghost",back)}</td>
     </tr>`).join("");
     const banBox=d.ban
       ?`<p class="bh-hd-flash is-error">Banido desde ${h(when(d.ban.created_at))}. Motivo: ${h(d.ban.reason)}</p>${form(session,"/admin/hidra/desbanir",{discord_id:d.discord_id},"Tirar banimento","ghost",back)}`
@@ -316,9 +313,9 @@ function adminPlayer(session,discordId,{tab=""}={}){
           <label for="hd-motivo">Motivo (o jogador vê)</label><input class="bh-input" id="hd-motivo" name="motivo" required minlength="3" maxlength="200" placeholder="Ex.: Cheat Engine aberto durante a final">
           ${c.button({label:"Banir conta e PCs",variant:"danger",type:"submit"})}</form>`;
     const J=require("./hidra-jogadores");
-    content=J.pcInfoPanel(d.devices)+`${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th><th>Ações</th>',devices,"Nunca conectou o Hidra AC.",5),{flush:true})}
+    content=J.pcInfoPanel(d.devices)+`${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th>',devices,"Nunca conectou o Hidra AC.",4),{flush:true})}
       ${require("./hidra-assinaturas").filesPanel(session,d.discord_id,back)}
-      ${panel("Telagem (últimos 7 dias)",telagemList(d.discord_id),{hint:"Relatórios de rastros do PC (diário do disco, Prefetch, BAM, lixeira, downloads, logs de jogo). Saem sozinhos ao abrir o app e quando o jogo abre; \"Pedir telagem\" gera um na hora.",flush:true})}
+      ${panel("Telagem (últimos 7 dias)",telagemList(d.discord_id),{hint:"Relatórios de rastros do PC (diário do disco, Prefetch, BAM, lixeira, downloads, logs de jogo). Saem sozinhos ao abrir o app e quando o jogo abre.",flush:true})}
       <div id="banimento">${panel("Banimento",banBox,{hint:"Bane a conta e os PCs já pareados por ela. Revise os prints e avisos antes. Dá para desfazer."})}</div>`;
   }
   content=require("./hidra-jogadores").pausedBanner()+content;
