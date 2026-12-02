@@ -29,6 +29,19 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
     `print_only_in_game` só com jogo aberto; quando o jogo abre, print na hora. Print de achado grave e
     pedido da staff acontecem sempre.
 
+- **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
+  (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
+- **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
+  tarefa agendada "Hidra AC" (no logon do usuário, privilégios mais altos, sem UAC, sem limite de tempo,
+  não para na bateria). Se o exe mudar de lugar, a tarefa é atualizada na próxima abertura. "Desconectar
+  este PC" ou token revogado apagam a tarefa.
+- **Já pareado, abre só na bandeja** (sem janela na frente do jogo). A janela aparece sem token (tela do
+  código) ou no clique do ícone.
+- **Serviços ligados automaticamente** (`auto_fix_services` na política, com admin): na abertura e a cada
+  varredura, os obrigatórios parados/desativados são religados. Os achados `SERVICE_STOPPED`/`DISABLED`
+  continuam (evidência) e vêm seguidos de `SERVICE_RESTORED`; serviço que estava ligado e foi desligado
+  durante a execução gera `SERVICE_TURNED_OFF_DURING_RUN`. Os vigiados (`watch_services`) só são relatados.
+
 ### Verificações (`src/HidraAC/Checks`)
 
 | Verificação | O que olha | Códigos |
@@ -74,6 +87,7 @@ Com `-p:HidraTestManifest=true` ele abre sem UAC e roda com verificação reduzi
 dotnet run --project tests/HidraAC.Tests                 # testes de lógica (sem rede)
 dotnet run --project tests/HidraAC.Tests -- --ui-preview C:\temp\telas   # salva PNGs das telas
 dotnet run --project tests/HidraAC.Tests -- --agent-smoke                  # liga o agente 12 s sem servidor
+dotnet run --project tests/HidraAC.Tests -- --tray-smoke                   # janela escondida quando ja pareado
 ```
 
 Autoteste no PC (sem rede, usa a política de exemplo embutida e imprime JSON):
