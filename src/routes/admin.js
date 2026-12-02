@@ -199,7 +199,8 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         const round=Number(form.get("round"));
         // Lançamento rápido: kills e colocação de todos os times, confirma a queda e vai para a próxima.
         if(u.pathname==="/admin/pontuacao/queda") {
-          const rows=store.registrations(id,true).map(r=>({registrationId:r.id,placement:form.get("placement_"+r.id),kills:form.get("kills_"+r.id)}));
+          const rows=store.registrations(id,true).map(r=>({registrationId:r.id,placement:form.get("placement_"+r.id),kills:form.get("kills_"+r.id),
+            players:store.playersForRegistration(r.id).map(p=>({playerId:p.id,kills:form.get("pk_"+p.id)}))}));
           store.saveRound(id,round,rows,sess.userId);
           await refreshAnnouncement(id);
           return redirect(res,"/admin/torneio/"+id+"/pontuacao");

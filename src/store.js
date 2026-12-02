@@ -428,11 +428,26 @@ function saveRound(tid,round,rows,actor) {
       const r=byId.get(team.id);
       if(!r) throw new Error(`Preencha a colocação e os abates de ${team.team_name}.`);
       const placement=integer(r.placement,`Colocação de ${team.team_name}`,1,teams.length);
+      // Kills por jogador (dono, 2026-12-02): se vierem, o total do time é a soma deles.
+      const given=(Array.isArray(r.players)?r.players:[]).filter(p=>p&&p.kills!==""&&p.kills!=null);
+      if(given.length){
+        const owned=new Set(playersForRegistration(team.id).map(p=>Number(p.id)));
+        r.kills=0;
+        for(const p of given){
+          if(!owned.has(Number(p.playerId))) throw new Error(`Jogador não pertence a ${team.team_name}.`);
+          r.kills+=integer(p.kills,`Kills de um jogador de ${team.team_name}`,0,999);
+        }
+      }
       integer(r.kills,`Abates de ${team.team_name}`,0,999);
       if(seen.has(placement)) throw new Error(`Duas equipes ficaram em ${placement}º lugar. Cada colocação só pode aparecer uma vez.`);
       seen.add(placement);
     }
-    for(const team of teams){const r=byId.get(team.id);result(tid,team.id,round,Number(r.placement),Number(r.kills),actor);}
+    for(const team of teams){
+      const r=byId.get(team.id);
+      result(tid,team.id,round,Number(r.placement),Number(r.kills),actor);
+      for(const p of (Array.isArray(r.players)?r.players:[]).filter(p=>p&&p.kills!==""&&p.kills!=null))
+        setPlayerResult(tid,team.id,round,Number(p.playerId),Number(p.kills),0,actor,true);
+    }
     const meta=roundsForTournament(tid)[round-1];
     editRound(tid,round,{label:meta.label,mapName:meta.map_name,status:'finished',scheduledAt:meta.scheduled_at||''},actor);
     return publishRound(tid,round,actor);

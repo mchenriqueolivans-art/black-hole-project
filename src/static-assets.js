@@ -44,6 +44,9 @@ const PUBLIC_FILES=Object.freeze({
   "game.css":CSS,
   // Sala do time, popup de convite, bolha do chat e chave (2026-12-01).
   "sala.css":CSS,
+  // Central do campeonato por quedas (dono, 2026-12-02).
+  "cup-center.css":CSS,
+  "ui/cup-center.js":JS,
   "social.css":CSS,
   // Hidra AC (anti-cheat dos campeonatos, 2026-12-01): página do jogador e painel.
   "hidra.css":CSS,

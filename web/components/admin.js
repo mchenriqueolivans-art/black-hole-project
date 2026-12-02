@@ -210,13 +210,17 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
         :'<p class="bh-adm-empty">É preciso ter ao menos duas equipes confirmadas para lançar as quedas.</p>');
     }else if(!allDone){
       const prev=new Map(store.matchResults(t.id).filter(m=>m.round_no===next).map(m=>[m.registration_id,m]));
-      const rows=regs.map(r=>{const m=prev.get(r.id);return '<tr><td><b>'+h(r.team_name)+'</b></td>'
+      // Kills de cada jogador (dono, 2026-12-02): preenchidos, o total do time vira a soma deles
+      // e a Central do campeonato mostra o histórico de cada jogador.
+      const rows=regs.map(r=>{const m=prev.get(r.id);const ps=store.playersForRegistration(r.id);
+        const pk=ps.length?'<tr class="bh-adm-pk-row"><td colspan="3"><div class="bh-adm-pk"><span>Kills por jogador</span>'+ps.map(p=>'<label><small>'+h(p.game_name)+'</small><input class="bh-input bh-adm-num" name="pk_'+p.id+'" type="number" inputmode="numeric" min="0" max="999" placeholder="0" aria-label="Kills de '+h(p.game_name)+'"></label>').join("")+'</div></td></tr>':"";
+        return '<tr><td><b>'+h(r.team_name)+'</b></td>'
         +'<td><input class="bh-input bh-adm-num" name="placement_'+r.id+'" type="number" inputmode="numeric" min="1" max="'+regs.length+'" required value="'+(m?m.placement:"")+'" aria-label="Colocação de '+h(r.team_name)+'"></td>'
-        +'<td><input class="bh-input bh-adm-num" name="kills_'+r.id+'" type="number" inputmode="numeric" min="0" max="999" required value="'+(m?m.kills:"")+'" aria-label="Abates de '+h(r.team_name)+'"></td></tr>';}).join("");
+        +'<td><input class="bh-input bh-adm-num" name="kills_'+r.id+'" type="number" inputmode="numeric" min="0" max="999"'+(ps.length?' placeholder="soma"':' required')+' value="'+(m?m.kills:"")+'" aria-label="Abates de '+h(r.team_name)+'"></td></tr>'+pk;}).join("");
       main=panel(roundSettings[next-1].label,'<form method="post" action="/admin/pontuacao/queda">'+hidden+'<input type="hidden" name="round" value="'+next+'">'
         +table("Resultado da queda",'<th>Equipe</th><th>Colocação</th><th>Abates</th>',rows,"",3)
         +'<div class="bh-adm-form-actions">'+c.button({label:"Salvar resultado",type:"submit"})+'</div></form>',
-        {hint:"Ao salvar, a "+roundSettings[next-1].label+" fica confirmada e publicada no placar, e a próxima queda abre aqui.",flush:true});
+        {hint:"Ao salvar, a "+roundSettings[next-1].label+" fica confirmada e publicada no placar, e a próxima queda abre aqui. Preencha os kills de cada jogador: o total do time vira a soma, e cada jogador ganha o histórico na Central do campeonato.",flush:true});
     }else{
       const published=Boolean(official.published);
       main=panel("Todas as quedas confirmadas",published

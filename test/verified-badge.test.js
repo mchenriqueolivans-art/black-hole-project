@@ -126,7 +126,8 @@ test("página do jogo abre as janelas de guilda ali mesmo; GTA 6 fica Em breve",
  const viewer={session:{userId:A,csrf:"e".repeat(64)}};
  const valorant=requestContext.run(viewer,()=>gameArea("valorant"));
  assert.doesNotMatch(valorant,/href="\/guildas\?game=/,"nada leva para a tela antiga de guildas");
- assert.match(valorant,/data-bh-open="guild-create"/);assert.match(valorant,/data-bh-open="guild-join"/);
+ // Dono (2026-12-02): no topo do jogo o botão é "Ver guilda" (a sua, ou a lista); criar fica na página de guildas.
+ assert.match(valorant,/>Ver guilda</);assert.doesNotMatch(valorant,/data-bh-open="guild-create"/);assert.match(valorant,/data-bh-open="guild-join"/);
  assert.match(valorant,/<dialog[^>]+id="guild-join"/);assert.match(valorant,/<dialog[^>]+id="guild-create"/);assert.match(valorant,/<dialog[^>]+id="guild-photo-create"/);
  assert.match(valorant,/guildas\.css/);assert.match(valorant,/ui\/guildas\.js/);
  assert.match(valorant,/<option value="valorant" selected>/);

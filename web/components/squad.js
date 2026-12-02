@@ -107,6 +107,13 @@ function bracketPage(session,t,{canWatch}){
       <div class="bh-ch-head-actions">${mine?c.button({label:"Voltar para a minha sala",variant:"ghost",href:"/sala/"+Number(mine.id)}):""}${t.status==="closed"&&game
         ?c.button({label:"Voltar para "+game.name,variant:"ghost",href:`/jogo/${game.id}?tipo=ao-vivo#campeonatos`})
         :c.button({label:"Página do campeonato",variant:"ghost",href:"/torneio/"+Number(t.id)})}</div></header>`;
+  // Por quedas: a Central do campeonato (dono, 2026-12-02) substitui a tabela simples.
+  if(canWatch&&t.format!=="mata-mata"){
+    const actions=(mine?c.button({label:"Minha sala",variant:"ghost",href:"/sala/"+Number(mine.id)}):"")
+      +(game?c.button({label:"Voltar para "+game.name,variant:"ghost",href:`/jogo/${game.id}#campeonatos`}):"");
+    const body=`<section class="bh-ch bh-ch--center" data-tournament="${Number(t.id)}"><div class="bh-wrap">${require("./cup-center").cupCenter(t.id,{myReg,gameName:game?game.name:"",formatTag:formatTag(t),actions})}</div></section>`;
+    return c.page({title:"Campeonato · "+t.title,body,styles:["sala.css","cup-center.css"],scripts:["ui/cup-center.js"],motion:false});
+  }
   let content;
   if(!canWatch){
     content=`<p class="bh-ch-note">A chave aparece para os times inscritos e para a organização.</p>`;

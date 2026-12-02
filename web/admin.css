@@ -214,6 +214,13 @@
 .bh-adm-round-done span{color:#4ade80}
 .bh-adm-round-now{border:1px solid var(--adm-edge-strong);background:rgba(124,58,237,.22);color:#fff}
 .bh-adm .bh-adm-num{width:6.5rem;max-width:100%;text-align:center}
+/* kills por jogador na queda (2026-12-02) */
+.bh-adm .bh-adm-pk-row td{padding-top:0;border-top:0}
+.bh-adm .bh-adm-pk{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;padding:0 0 10px 12px;border-left:2px solid rgba(167,139,250,.35)}
+.bh-adm .bh-adm-pk>span{flex-basis:100%;font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--bh-violet-mute)}
+.bh-adm .bh-adm-pk label{display:flex;flex-direction:column;gap:3px}
+.bh-adm .bh-adm-pk small{max-width:7rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ddd6fe}
+.bh-adm .bh-adm-pk .bh-adm-num{width:5rem}
 .bh-adm-rounds + .bh-adm-panel{margin-top:var(--bh-space-4)}
 /* Etapas da situação do campeonato: a atual acende, as concluídas ficam com o número em verde. */
 .bh-adm-steps li[data-on="1"]{border-color:var(--adm-edge-strong);background:rgba(124,58,237,.22);color:#fff}

@@ -543,7 +543,7 @@ test("universos filtram campeonatos e guildas sem misturar jogos",async()=>{
   assert.match(valorantHtml,/Valorant Exclusivo/);
   // Guildas em página própria (dono, 2026-12-01): a página do jogo não lista guildas.
   assert.doesNotMatch(valorantHtml,/Equipe Valorant de Teste/);
-  assert.ok(valorantHtml.includes('href="/jogo/valorant/guildas"'),"botão leva à página de guildas");
+  assert.match(valorantHtml,/>Ver guilda</,"botão Ver guilda leva à guilda do jogador");
   const vGuilds=await (await realFetch(base+"/jogo/valorant/guildas",{headers:{Cookie:a.cookie}})).text();
   assert.match(vGuilds,/Equipe Valorant de Teste/);assert.doesNotMatch(vGuilds,/Equipe Fate Trigger de Teste/);
   assert.doesNotMatch(valorantHtml,/Fate Trigger Exclusivo/);

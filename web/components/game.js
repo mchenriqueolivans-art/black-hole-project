@@ -256,7 +256,7 @@ function cupHero(game,guildActions,tournaments,{session,loginHref,market=false})
         <p class="bh-gt-next-info">${n>1?`Time de ${n}`:"Solo"} · ${h(cupFee(t))} · ${sl.full?"vagas esgotadas":`${sl.taken} de ${sl.capacity} vagas`}</p>
         <span class="bh-gt-bar"><i data-pct="${sl.pct}"></i></span>
         ${cupAction(t,{session,loginHref,full:sl.full})}
-        <a class="bh-btn bh-gt-cta" data-variant="ghost" href="/jogo/${h(game.id)}/guildas">Ver guildas do jogo</a></div></article>`;
+        <a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}/chave">Ver campeonato</a></div></article>`;
   }else{
     card=`<article class="bh-gt-next is-empty">
       <span class="bh-gt-next-media" aria-hidden="true"><img class="bh-gt-next-art" src="${art}" alt="" loading="eager"></span>
@@ -357,7 +357,10 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   const loginHref="/entrar?next="+encodeURIComponent(guildsPage?guildsUrl:"/jogo/"+game.id);
   const dialogs=session&&!soon?guildDialogs(session,game.id):"";
   // Criar guilda / Entrar com convite ficam no topo da página, no lugar do antigo "Guildas do jogo" (dono, 2026-11-20).
-  const guildActions=soon?"":(session?c.button({label:"Criar guilda",variant:"ghost",size:"lg",data:{"bh-open":"guild-create"}}):c.button({label:"Criar guilda",variant:"ghost",size:"lg",href:loginHref}))+(session?c.button({label:"Entrar com convite",variant:"ghost",size:"lg",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"lg",href:loginHref}));
+  // "Ver guilda" no lugar de "Criar guilda" (dono, 2026-12-02): vai para a guilda do jogador neste
+  // jogo; sem guilda (ou sem login), para a lista de guildas do jogo, onde dá para criar uma.
+  const myGuild=session&&!soon?require("../../src/social").guildOf(session.userId,game.id):null;
+  const guildActions=soon?"":c.button({label:"Ver guilda",variant:"ghost",size:"lg",href:myGuild?"/guilda/"+Number(myGuild.id):guildsUrl})+(session?c.button({label:"Entrar com convite",variant:"ghost",size:"lg",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"lg",href:loginHref}));
   // Só o cabeçalho fica no vidro; os cartões das guildas ficam fora, logo abaixo.
   const guildas=`<section class="bh-ga-section" id="guildas"><div class="bh-wrap">
     <div class="bh-ga-orgs-head"><h2>${query?"Guildas":"Top 3 guildas"} - ${h(game.tag)}</h2>
