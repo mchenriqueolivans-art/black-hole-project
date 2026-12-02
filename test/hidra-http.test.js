@@ -42,13 +42,10 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   assert.equal(page.status,200);
   const html=await page.text();
   assert.match(html,/Hidra AC/);
-  assert.match(html,/Prints da tela/,"o jogador é avisado dos prints");
-  // CSRF errado não gera código.
-  const bad=await fetch(base+"/hidra/codigo",{method:"POST",redirect:"manual",headers:{Cookie:sAna.cookie,"Content-Type":"application/x-www-form-urlencoded"},body:"csrf="+"0".repeat(64)});
-  assert.equal(bad.status,403);
-  const gen=await form("/hidra/codigo",sAna,{});
-  const code=/data-hidra-code>([A-Z2-9]{4}-[A-Z2-9]{4})</.exec(await gen.text())?.[1];
-  assert.ok(code,"código aparece na página");
+  assert.match(html,/prints da tela/i,"o jogador é avisado dos prints");
+  // O código sai do botão da sala (mesma função); a página não gera mais código.
+  assert.doesNotMatch(html,/\/hidra\/codigo/);
+  const code=require("../src/hidra-ac").createPairCode(ana).code;
 
   const paired=await api("/api/ac/parear",{code,hwid:{machine:hex("m1"),board:hex("b1"),disk:hex("d1")},device_name:"PC-ANA",app_version:"1.0.0",build_hash:hex("exe")});
   assert.equal(paired.status,200);
@@ -122,8 +119,8 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   await form("/admin/hidra/desbanir",sOrg,{discord_id:ana});
   assert.equal((await api("/api/ac/sinal",{seq:4,boot_id:"boot-http-0001"},token)).status,200);
 
-  // O jogador desconecta o PC pelo site: o app recebe 401 revoked.
-  await form("/hidra/desconectar",sAna,{device_id:deviceId});
+  // PC desconectado (staff ou o próprio app): o app recebe 401 revoked.
+  require("../src/hidra-ac").revokeDevice(ana,deviceId);
   const gone=await api("/api/ac/sinal",{seq:5,boot_id:"boot-http-0001"},token);
   assert.equal(gone.status,401);
   assert.equal((await gone.json()).error,"revoked");
@@ -132,7 +129,8 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
 test("banimento avisa os outros PCs conectados (v1.10): nome, motivo e volta ao Discord, por 10 min",async()=>{
   const pairAs=async(id,name,n)=>{
     const who=signIn(id,name,false);
-    const code=/data-hidra-code>([A-Z2-9]{4}-[A-Z2-9]{4})</.exec(await (await form("/hidra/codigo",who,{})).text())[1];
+    void who;
+    const code=require("../src/hidra-ac").createPairCode(id).code;
     const r=await (await api("/api/ac/parear",{code,hwid:{machine:hex("m"+n),board:hex("b"+n),disk:hex("d"+n)},device_name:"PC-"+name,app_version:"1.8.0",build_hash:hex("exe")})).json();
     return r.token;
   };
@@ -195,37 +193,28 @@ test("aba Telas mostra o último print de cada PC e marca tela preta",async()=>{
   assert.equal(pol.policy.auto_fix_services,true,"o app liga os serviços sozinho");
 });
 
-test("o site não entrega o app: só pelo Discord (dono, 2026-12-02)",async()=>{
+test("página única /hidra: botão Baixar com login, links antigos levam a ela (dono, 2026-12-02)",async()=>{
   const {installerDir}=require("../src/routes/hidra");
   const dir=installerDir();fs.mkdirSync(dir,{recursive:true});
   const whole=Buffer.alloc(1000,1);
   fs.writeFileSync(path.join(dir,"HidraAC.exe"),whole);
-  const r=await get("/hidra/baixar",sAna);
-  assert.notEqual(r.headers.get("content-type"),"application/octet-stream","nunca serve o instalador");
-  assert.ok(!r.headers.get("content-disposition"),"nada de anexo");
-  const html=await (await get("/hidra",sAna)).text();
-  assert.match(html,/Discord da BLACK HOLE/);
-  assert.doesNotMatch(html,/href="\/hidra\/baixar/,"sem link de download");
-  // Link secreto postado no Discord: só com o token certo, com login, e fica na auditoria.
-  const token="abcDEF123_-abcDEF123_-xyz";
-  assert.equal((await get("/hidra/baixar/"+token,sAna)).status,404,"sem a variável configurada, nada");
-  process.env.HIDRA_DOWNLOAD_TOKEN=token;
   try{
-    assert.equal((await get("/hidra/baixar/errado-errado-errado-errado",sAna)).status,404,"token errado");
-    const anon=await get("/hidra/baixar/"+token);
+    const html=await (await get("/hidra",sAna)).text();
+    assert.match(html,/href="\/hidra\/arquivo"/,"botão de baixar");
+    assert.match(html,/Copiar código/,"explica que o código sai da sala");
+    assert.match(html,/prints da tela/,"avisa dos prints");
+    assert.doesNotMatch(html,/Seus PCs conectados/,"a página antiga saiu");
+    for(const old of ["/hidra/baixar","/hidra/baixar/qualquer-coisa","/hidra/baixar/x/arquivo"]){
+      const r=await get(old,sAna);
+      assert.equal(r.status,302);assert.equal(r.headers.get("location"),"/hidra","link antigo leva à página");
+    }
+    const anon=await get("/hidra/arquivo");
     assert.equal(anon.status,302,"sem login vai para o login");
-    const panel=await (await get("/hidra/baixar/"+token,sAna)).text();
-    assert.match(panel,new RegExp(`href="/hidra/baixar/${token}/arquivo"`),"painel com o botão de baixar");
-    assert.match(panel,/Copiar código/,"explica que o código sai da sala");
-    const pub=await (await get("/hidra/baixar")).text();
-    assert.match(pub,/Discord da BLACK HOLE/,"sem link: painel diz onde pegar");
-    assert.doesNotMatch(pub,/\/arquivo/);
-    assert.doesNotMatch(html,/action="\/hidra\/codigo"/,"o código não sai mais do /hidra");
-    assert.equal((await get("/hidra/baixar/errado-errado-errado-errado/arquivo",sAna)).status,404);
-    const ok=await get("/hidra/baixar/"+token+"/arquivo",sAna);
+    assert.match(anon.headers.get("location"),/^\/entrar/);
+    const ok=await get("/hidra/arquivo",sAna);
     assert.equal(ok.status,200);
     assert.equal(ok.headers.get("content-disposition"),'attachment; filename="HidraAC.exe"');
     assert.ok(Buffer.from(await ok.arrayBuffer()).equals(whole));
     assert.ok(require("../src/store").row("SELECT 1 x FROM audit_logs WHERE event='hidra.download'"),"download registrado");
-  }finally{delete process.env.HIDRA_DOWNLOAD_TOKEN;fs.rmSync(path.join(dir,"HidraAC.exe"));}
+  }finally{fs.rmSync(path.join(dir,"HidraAC.exe"));}
 });

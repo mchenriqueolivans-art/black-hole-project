@@ -97,32 +97,22 @@ async function handleDevice(req,res,u){
   return true;
 }
 
-/** Token do link secreto de download (variável HIDRA_DOWNLOAD_TOKEN, 24+ caracteres); comparação em tempo constante. */
-function downloadTokenOk(given){
-  const want=String(process.env.HIDRA_DOWNLOAD_TOKEN||"").trim();
-  if(want.length<24||!/^[A-Za-z0-9_-]+$/.test(want))return false;
-  const a=crypto.createHash("sha256").update(String(given)).digest(),b=crypto.createHash("sha256").update(want).digest();
-  return crypto.timingSafeEqual(a,b);
-}
-
 // ---- página do jogador --------------------------------------------------------------------------
 /** /hidra e ações do jogador. O portão do site já exigiu sessão. */
 async function handleMember(req,res,u,session){
   const p=u.pathname;
-  const secret=/^\/hidra\/baixar\/([A-Za-z0-9_-]{1,128})(\/arquivo)?$/.exec(p);
-  if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/baixar"&&!secret)return false;
+  const oldLink=p==="/hidra/baixar"||p.startsWith("/hidra/baixar/");
+  if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/arquivo"&&!oldLink)return false;
+  if(p==="/hidra/codigo"||p==="/hidra/desconectar"){redirect(res,"/hidra");return true;}
   const view=require("../../web/components/hidra");
-  // Sem link do Discord: painel bonito explicando onde pegar o link (aberto a todos).
-  if(req.method==="GET"&&p==="/hidra/baixar"){send(res,200,view.downloadPage({}));return true;}
-  if(!session){redirect(res,"/entrar?next="+encodeURIComponent(secret?p:"/hidra"));return true;}
-  if(req.method==="GET"&&p==="/hidra"){send(res,200,view.memberPage(session,{}));return true;}
-  // O app só é baixado pelo Discord da BLACK HOLE (dono, 2026-12-02): nenhuma página do site tem link.
-  // O dono posta num canal do Discord o link secreto /hidra/baixar/<HIDRA_DOWNLOAD_TOKEN> → painel de download
-  // com o botão (…/arquivo). Sem a variável, ou com o token errado, não há download. Exige login; cada download vai pra auditoria.
-  if(secret){
-    if(req.method!=="GET"||!downloadTokenOk(secret[1])){errorPage(res,404,"Link não encontrado. Pegue o link do Hidra AC no Discord da BLACK HOLE.");return true;}
+  // Uma página só (dono, 2026-12-02): /hidra tem o botão Baixar, os passos e os PCs. Links antigos de download levam para ela.
+  if(req.method==="GET"&&oldLink){redirect(res,"/hidra");return true;}
+  if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/hidra"));return true;}
+  if(req.method==="GET"&&p==="/hidra"){send(res,200,view.downloadPage({inst:installer(),ban:hidra.activeBan({discordId:session.userId})}));return true;}
+  // Download: só com login do Discord; cada download vai para a auditoria.
+  if(p==="/hidra/arquivo"){
+    if(req.method!=="GET"){errorPage(res,405,"Método não permitido.");return true;}
     const inst=installer();
-    if(!secret[2]){send(res,200,view.downloadPage({token:secret[1],inst}));return true;}
     if(!inst){errorPage(res,503,"O instalador ainda não foi publicado. Avise a organização.");return true;}
     require("../store").audit("hidra.download",session.userId,session.userId,inst.version||"");
     res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',
@@ -136,22 +126,8 @@ async function handleMember(req,res,u,session){
     })();
     return true;
   }
-  if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
-  const form=new URLSearchParams(await readBody(req,4000));
-  if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}
-  if(p==="/hidra/codigo"){
-    try{
-      const {code,expiresAt}=hidra.createPairCode(session.userId);
-      // O código aparece só nesta resposta (não vai para a URL nem fica salvo em claro).
-      send(res,200,view.memberPage(session,{code,expiresAt}));
-    }catch(error){send(res,error.status===403?403:200,view.memberPage(session,{error:String(error.message||"Não foi possível gerar o código.")}));}
-    return true;
-  }
-  if(p==="/hidra/desconectar"){
-    hidra.revokeDevice(session.userId,Number(form.get("device_id")));
-    redirect(res,"/hidra");return true;
-  }
-  return false;
+  // /hidra/codigo e /hidra/desconectar saíram com a página antiga: o código vem da sala e o app tem "Desconectar este PC".
+  redirect(res,"/hidra");return true;
 }
 /*
  * Instalador publicado pela organização em data/hidra/ (fora do repositório). Duas formas:
