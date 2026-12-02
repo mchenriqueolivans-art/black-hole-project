@@ -161,3 +161,16 @@ Os 8 serviços obrigatórios (regra das ligas): `PcaSvc`, `DPS`, `DusmSvc` (Data
 - `module_allowlist`: trechos (sem diferenciar maiúsculas) do nome da DLL que **nunca** geram
   `MODULE_MATCH`/`MODULE_SUSPICIOUS_DIR` (overlays de Steam, Discord, OBS, RivaTuner, vídeo).
 - Novos códigos de achado na tabela acima. O servidor ignora códigos que não conhece.
+
+## Prints e monitores (v1.1, 2026-12-01)
+
+- Política: `print_only_in_game` (bool; ausente = false) e `print_minutes_in_game` (número). Com
+  `print_only_in_game=true`, prints **periódicos** só acontecem com um jogo da política aberto, a cada
+  `print_minutes_in_game` (ou `print_minutes` se ausente). Print por achado grave e por pedido da staff
+  (`command:"print"`) acontecem sempre. Ao detectar que o jogo abriu, um print na hora.
+- `heartbeat_seconds` padrão agora 10 (o "Print agora" da staff chega mais rápido).
+- **Vários monitores**: o print junta TODOS os monitores no mesmo instante numa imagem só, lado a lado
+  conforme o desktop virtual, cada um até 1600 px de largura, imagem final até 3840 px; JPEG até **3 MB**.
+  Cabeçalho `X-AC-Monitors: <n>` no upload e campo `monitors` (inteiro) no sinal.
+- `X-AC-Note: tela-preta` quando a captura saiu preta mesmo depois de tentar DXGI e GDI.
+- Marca d'água no canto: "Hidra AC · jogador · dd/MM HH:mm:ss · jogo".
