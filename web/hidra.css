@@ -83,3 +83,5 @@ tr[data-st="servicos"] td:first-child{box-shadow:inset 3px 0 0 #fb923c}
 
 .bh-hd-connect{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:0 0 1rem;font-size:var(--bh-text-sm);color:var(--adm-mute,#a79fc4)}
 .bh-hd-connect a:not(.bh-btn){color:#c4b5fd}
+
+.bh-hd-hash{font-size:.7rem;overflow-wrap:anywhere;color:rgba(237,233,254,.55)}

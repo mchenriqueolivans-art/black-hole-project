@@ -96,11 +96,18 @@ async function handleMember(req,res,u,session){
   const view=require("../../web/components/hidra");
   if(req.method==="GET"&&p==="/hidra"){send(res,200,view.memberPage(session,{}));return true;}
   if(req.method==="GET"&&p==="/hidra/baixar"){
-    const file=installerPath();
-    if(!file){send(res,200,view.memberPage(session,{error:"O instalador ainda não foi publicado. Avise a organização."}));return true;}
+    const inst=installer();
+    if(!inst){send(res,200,view.memberPage(session,{error:"O instalador ainda não foi publicado. Avise a organização."}));return true;}
     res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',
-      "Content-Length":String(fs.statSync(file).size)}));
-    fs.createReadStream(file).pipe(res);return true;
+      "Content-Length":String(inst.size)}));
+    // Um arquivo só ou os pedaços em ordem, um depois do outro (a hospedagem aceita até 10 MB por arquivo).
+    (async()=>{
+      try{for(const file of inst.files){
+        for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
+      }res.end();}
+      catch(error){console.error("[HIDRA] download:",error.message);res.destroy();}
+    })();
+    return true;
   }
   if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
   const form=new URLSearchParams(await readBody(req,4000));
@@ -119,10 +126,32 @@ async function handleMember(req,res,u,session){
   }
   return false;
 }
-/** Instalador publicado pela organização em data/hidra/HidraAC.exe (fora do repositório). */
-function installerPath(){
-  const file=path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra","HidraAC.exe");
-  return fs.existsSync(file)?file:"";
+/*
+ * Instalador publicado pela organização em data/hidra/ (fora do repositório). Duas formas:
+ *  - HidraAC.exe inteiro; ou
+ *  - HidraAC.json + pedaços (a Square Cloud aceita até 10 MB por arquivo):
+ *    {"version":"1.0.0","size":71883980,"sha256":"<hex>","parts":["HidraAC.exe.001",...]}
+ * O índice só vale se todos os pedaços existem e a soma dos tamanhos bate com "size".
+ */
+function installerDir(){return path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra");}
+function installer(){
+  const dir=installerDir();
+  try{
+    const index=path.join(dir,"HidraAC.json");
+    if(fs.existsSync(index)){
+      const m=JSON.parse(fs.readFileSync(index,"utf8"));
+      const parts=Array.isArray(m.parts)?m.parts:[];
+      if(!parts.length||parts.length>64||!parts.every(n=>/^HidraAC\.exe\.\d{3}$/.test(String(n))))return null;
+      const files=parts.map(n=>path.join(dir,n));
+      if(!files.every(f=>fs.existsSync(f)))return null;
+      const size=files.reduce((t,f)=>t+fs.statSync(f).size,0);
+      if(size!==Number(m.size))return null;
+      return {files,size,version:String(m.version||"").slice(0,20),sha256:/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):""};
+    }
+    const whole=path.join(dir,"HidraAC.exe");
+    if(fs.existsSync(whole))return {files:[whole],size:fs.statSync(whole).size,version:"",sha256:""};
+  }catch(error){console.error("[HIDRA] instalador:",error.message);}
+  return null;
 }
 
 // ---- painel da staff ----------------------------------------------------------------------------
@@ -169,4 +198,4 @@ async function handleAdmin(req,res,u,session){
   redirect(res,safeBack);return true;
 }
 
-module.exports={handleDevice,handleMember,handleAdmin,installerPath};
+module.exports={handleDevice,handleMember,handleAdmin,installer,installerDir};
