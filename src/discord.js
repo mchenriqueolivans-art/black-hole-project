@@ -165,7 +165,7 @@ async function sendHidraAlert(alert) {
     if(!channel?.isTextBased()) return false;
     const embed=new EmbedBuilder().setColor(0xf43f5e).setTitle(String(alert.title).slice(0,250))
       .addFields(alert.fields.map(([name,value])=>({name:String(name).slice(0,250),value:String(value||"—").slice(0,1000)})))
-      .setFooter({text:"Hidra AC · ninguém é banido automaticamente"}).setTimestamp(new Date());
+      .setFooter({text:String(alert.footer||"Hidra AC · quem decide é a staff (só arquivo de cheat já conhecido bane sozinho)").slice(0,200)}).setTimestamp(new Date());
     if(alert.url) embed.setURL(alert.url);
     await channel.send({embeds:[embed],allowedMentions:{parse:[]}});
     return true;
@@ -423,7 +423,7 @@ client.on(Events.InteractionCreate,async i=>{
 async function startDiscord() {
   const rest=new REST({version:"10"}).setToken(config.botToken);
   await rest.put(Routes.applicationGuildCommands(config.clientId,config.guildId),{body:commands});
-  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();});
+  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();require("./bot/canais-ativos").iniciar(bot,config.guildId);});
   await client.login(config.botToken);
   return client;
 }
