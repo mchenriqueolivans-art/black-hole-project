@@ -190,23 +190,13 @@ function guildCard(g,rank=0){
 // ---- Layout aprovado no quadro (dono, 2026-12-01): faixa do jogo + tipos de campeonato na
 // lateral + cartões do tipo escolhido + caixa "Recebeu um convite?". Liga na sala do time.
 /** Quanto falta para começar, em texto curto ("2d 04h 12m"); vazio se já começou. */
-function countdown(iso){
-  const ms=Date.parse(iso)-Date.now();
-  if(!Number.isFinite(ms)||ms<=0)return "";
-  const m=Math.floor(ms/60000),d=Math.floor(m/1440),hh=Math.floor(m%1440/60),mm=m%60;
-  const p=n=>String(n).padStart(2,"0");
-  return d?`${d}d ${p(hh)}h ${p(mm)}m`:`${p(hh)}h ${p(mm)}m`;
-}
-/** Iniciado pelo ADM (inscrições fechadas) e ainda sem resultado oficial publicado. */
 const isLive=t=>t.status==="closed"&&!store.officialState(t.id).published;
 /** Destaque do jogo: primeiro o campeonato em andamento; senão, a aberta que começa primeiro. */
-function nextCup(tournaments){
-  const live=tournaments.filter(isLive);
-  if(live.length)return live.slice().sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0];
-  const open=tournaments.filter(t=>t.status==="open");
-  const future=open.filter(t=>Date.parse(t.starts_at)>Date.now());
-  const pick=list=>list.slice().sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
-  return pick(future)||pick(open);
+/** "2d 05:41:12" até o início (a página atualiza a cada segundo). */
+function clockLeft(iso){
+  const ms=Math.max(0,Date.parse(iso)-Date.now());const s=Math.floor(ms/1000);
+  const d=Math.floor(s/86400),hh=Math.floor(s%86400/3600),mm=Math.floor(s%3600/60),ss=s%60,p=n=>String(n).padStart(2,"0");
+  return `${d?d+"d ":""}${p(hh)}:${p(mm)}:${p(ss)}`;
 }
 function cupSlots(t){
   const counts=store.counts(t.id);
@@ -265,26 +255,32 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   const TYPES=market?[]:typesFor(game.id);
   // Campeonatos ao vivo saem do tipo e vão para a categoria "Ao vivo" (dono, 2026-12-02).
   const LIVE={id:"ao-vivo",name:"Ao vivo",text:"Campeonatos acontecendo agora",lead:"Acompanhe a chave e os pontos de cada queda em tempo real"};
-  const byType=new Map([[LIVE.id,[]],...TYPES.map(x=>[x.id,[]])]);
-  if(!market)for(const t of tournaments)byType.get(isLive(t)?LIVE.id:typeOf(t).id).push(t);
-  const byDate=(a,b)=>(a.status==="open"?0:1)-(b.status==="open"?0:1)||String(a.starts_at).localeCompare(String(b.starts_at));
+  // "Todos" abre por padrão (dono, 2026-12-02): ao vivo primeiro, depois as inscrições abertas e o resto.
+  const ALL={id:"todos",name:"Todos",text:`Campeonatos de ${game.name}`,lead:"Ao vivo, inscrições abertas e os próximos, tudo num lugar só"};
+  const byType=new Map([[ALL.id,[]],[LIVE.id,[]],...TYPES.map(x=>[x.id,[]])]);
+  if(!market)for(const t of tournaments){byType.get(isLive(t)?LIVE.id:typeOf(t).id).push(t);byType.get(ALL.id).push(t);}
+  const rank=t=>isLive(t)?0:t.status==="open"?1:t.status==="closed"?2:3;
+  const byDate=(a,b)=>rank(a)-rank(b)||(rank(a)===3?String(b.starts_at).localeCompare(String(a.starts_at)):String(a.starts_at).localeCompare(String(b.starts_at)));
   for(const list of byType.values())list.sort(byDate);
-  const asked=requestedType===LIVE.id?LIVE:findType(requestedType,game.id);
-  const firstOpen=TYPES.find(x=>byType.get(x.id).some(t=>t.status==="open"));
-  const firstAny=TYPES.find(x=>byType.get(x.id).length);
-  const sel=market?null:asked||firstOpen||(byType.get(LIVE.id).length?LIVE:null)||firstAny||TYPES[0];
+  const asked=requestedType===LIVE.id?LIVE:requestedType===ALL.id?ALL:findType(requestedType,game.id);
+  const sel=market?null:asked||ALL;
   const liveIcon="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2";
-  const types=market?"":[LIVE,...TYPES].map(x=>{
+  const allIcon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
+  const types=market?"":[ALL,LIVE,...TYPES].map(x=>{
     const count=byType.get(x.id).length;
     return `<li><a class="bh-gt-type${x===LIVE?" is-live":""}${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" title="${h(x.text)}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}?tipo=${h(x.id)}#campeonatos"${x.id===sel.id?' aria-current="true"':""}>
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${x===LIVE?liveIcon:iconOf(x.id)}"/></svg><b>${h(x.name)}</b><em${count?"":' class="is-zero"'}>${count}</em></a></li>`;
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${x===LIVE?liveIcon:x===ALL?allIcon:iconOf(x.id)}"/></svg><b>${h(x.name)}</b><em${count?"":' class="is-zero"'}>${count}</em></a></li>`;
   }).join("");
+  // Contagem da próxima copa no pé da lateral (dono, 2026-12-02, modelo A4 do quadro).
+  const upcoming=market?null:tournaments.filter(t=>t.status==="open"&&Date.parse(t.starts_at)>Date.now()).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
+  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k">Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b></a>`:"";
   const side=`<aside class="bh-gx-side">
     <div class="bh-gx-art"><img src="${art}" alt="" fetchpriority="high"><div class="bh-gx-name">
       <nav class="bh-gt-crumb" aria-label="Você está em"><a href="/jogos">Jogos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
       <p class="bh-gx-kicker">${h(game.type)}</p><h1>${h(game.name)}</h1></div></div>
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
       :`<p class="bh-gx-label">Campeonatos</p><ul class="bh-gt-types">${types}</ul>`}
+    ${nextBox}
     ${guildActions||extBtn?`<div class="bh-gx-actions">${extBtn}${guildActions}</div>`:""}
   </aside>`;
   let main;
@@ -302,8 +298,9 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
       ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}</div>
       <p class="bh-gt-code-error" role="alert" hidden></p></form>`;
     main=`<div class="bh-gx-head"><p class="bh-gt-kicker${sel===LIVE?" is-live":""}">${h(sel.name)}</p><h2>${h(sel.text)}</h2><p class="bh-gt-lead">${h(sel.lead)}</p></div>
-      ${list.length?`<ul class="bh-gt-cards">${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>`:empty}
-      ${codeBox}`;
+      ${list.length?`<ul class="bh-gt-cards" data-gx-cards>${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>
+      <button class="bh-gx-more" type="button" data-gx-more hidden aria-label="Ver mais campeonatos"><span>Ver mais campeonatos</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button>`:empty}
+      <div class="bh-gx-foot">${codeBox}</div>`;
   }
   return `<section class="bh-gx" id="campeonatos">${side}
     <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}><img class="bh-gx-bg" src="${art}" alt="" aria-hidden="true"><div class="bh-gx-in">${main}</div></div></section>`;

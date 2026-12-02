@@ -765,3 +765,34 @@
 .bh-ga .bh-gx-side .bh-gt-type.is-on b{color:#fff}
 .bh-ga .bh-gx-side .bh-gt-type.is-live.is-on svg{color:#f43f5e}
 @media (max-width:899px){.bh-gx{grid-template-columns:minmax(0,1fr)}.bh-gx-side,.bh-gx-main{min-width:0}}
+/* "Todos", próxima copa, setinha "ver mais" e código da sala no pé (dono, 2026-12-02). */
+.bh-gx-next{display:block;margin:12px 14px 0;padding:14px 16px;border-radius:14px;text-decoration:none;color:#fff;
+  background:linear-gradient(135deg,rgba(124,58,237,.3),rgba(250,204,21,.12));border:1px solid rgba(250,204,21,.35);transition:border-color .2s,box-shadow .2s}
+.bh-gx-next:hover{border-color:#facc15;box-shadow:0 0 24px rgba(250,204,21,.2)}
+.bh-gx-next-k{display:block;font-size:.64rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#fde68a}
+.bh-gx-next-t{display:block;margin-top:4px;font-size:.92rem;font-weight:700;line-height:1.25}
+.bh-gx-next-c{display:block;margin-top:6px;font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.bh-gx-side .bh-gx-next+.bh-gx-actions{margin-top:0}
+.bh-gx-side .bh-gx-next{margin-top:auto}
+.bh-gx-in{min-height:calc(100vh - 3.75rem)}
+.bh-gx-more{align-self:center;display:inline-flex;flex-direction:column;align-items:center;gap:2px;margin-top:-4px;padding:6px 18px;border:0;background:none;color:#c4b5fd;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}
+.bh-gx-more svg{width:34px;height:34px;padding:5px;border-radius:50%;background:rgba(167,139,250,.15);border:1px solid rgba(167,139,250,.5);animation:bh-gx-bob 1.6s ease-in-out infinite}
+.bh-gx-more:hover svg{background:#a78bfa;color:#0b0712}
+.bh-gx-more[hidden]{display:none}
+@keyframes bh-gx-bob{50%{transform:translateY(4px)}}
+.bh-gx-foot{margin-top:auto;padding-top:8px}
+.bh-gt-cards>li[hidden]{display:none}
+/* O chat sobe um pouco na página do jogo para não cobrir o código da sala. */
+.bh:has(.bh-gx) .bh-chat-bubble{bottom:118px}
+.bh:has(.bh-gx) .bh-chat-win{bottom:194px;height:min(540px,calc(100vh - 230px))}
+@media (prefers-reduced-motion:reduce){.bh-gx-more svg{animation:none}}
+@media (max-width:899px){.bh-gx-in{min-height:0}.bh-gx-side .bh-gx-next{margin-top:12px}.bh:has(.bh-gx) .bh-chat-bubble{bottom:24px}.bh:has(.bh-gx) .bh-chat-win{bottom:100px}}
+@media (min-width:900px){
+  .bh-gx-art{height:180px}
+  .bh-gx-side .bh-gt-type{padding:7px 12px}
+  .bh-gx .bh-gx-label{margin-top:8px}
+  .bh-gx-next{padding:11px 14px}
+  .bh-gx-next-c{font-size:1.4rem;margin-top:4px}
+  .bh-gx-actions{padding:12px 14px;gap:6px}
+  .bh-gx-actions .bh-btn{min-height:38px}
+}

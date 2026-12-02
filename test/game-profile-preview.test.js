@@ -90,7 +90,9 @@ test("ADM iniciou (inscrições fechadas): some a contagem e aparece Em andament
   store.updateStatus(tourId,"closed",org);
   const game=await (await get("/jogo/valorant")).text();
   // Página do jogo no modelo da lateral (dono, 2026-12-02): o ao vivo aparece na categoria "Ao vivo".
-  assert.match(game,/class="bh-gt-kicker is-live">Ao vivo</,"categoria ao vivo aberta");
+  assert.match(game,/class="bh-gt-type is-on[^"]*"[^>]*data-type="todos"/,"abre na aba Todos");
+  const aoVivo=await (await get("/jogo/valorant?tipo=ao-vivo")).text();
+  assert.match(aoVivo,/class="bh-gt-kicker is-live">Ao vivo</,"categoria ao vivo");
   assert.match(game,/● Em andamento/);
   // Ao vivo: a categoria "Ao vivo" e o botão levam para a chave espelhada (dono, 2026-12-02).
   assert.match(game,/data-type="ao-vivo"/);
