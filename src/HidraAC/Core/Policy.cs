@@ -21,6 +21,8 @@ public sealed class Signatures
     public List<HashSignature> Hashes { get; set; } = new();
     /// <summary>v1.3: textos procurados dentro de executaveis sem assinatura (ou em Downloads/Desktop/Temp).</summary>
     public List<Signature> Strings { get; set; } = new();
+    /// <summary>App 1.9.1: palavras de cheat no NOME de arquivos/pastas de Downloads e Area de Trabalho.</summary>
+    public List<Signature> FileNames { get; set; } = new();
 }
 
 public sealed class RequiredService
@@ -124,6 +126,7 @@ public sealed class Policy
         Signatures.Modules = Clean(Signatures.Modules);
         Signatures.Devices = Clean(Signatures.Devices);
         Signatures.Strings = Clean(Signatures.Strings);
+        Signatures.FileNames = Clean(Signatures.FileNames);
         Signatures.Hashes = (Signatures.Hashes ?? new())
             .Where(h => h is not null && FingerprintRules.NormalizeSha(h.Sha256).Length == 64)
             .Select(h => new HashSignature

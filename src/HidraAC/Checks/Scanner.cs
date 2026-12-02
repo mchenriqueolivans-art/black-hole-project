@@ -90,6 +90,7 @@ public sealed class Scanner
         new InputCheck(input),
         new FingerprintCheck(fingerprints ?? new FingerprintCache()),
         new MasqueradeCheck(),
+        new FileNameCheck(),
         new ElevatedProcessCheck(),
         new WindowCaptureCheck(),
         new GameHandleCheck(),

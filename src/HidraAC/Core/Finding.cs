@@ -28,6 +28,8 @@ public static class Severity
 public static class FindingCodes
 {
     public const string ProcessMatch = "PROCESS_MATCH";
+    /// <summary>App 1.9.1: arquivo ou pasta com nome de cheat em Downloads/Area de Trabalho.</summary>
+    public const string CheatFileName = "CHEAT_FILE_NAME";
     public const string WindowMatch = "WINDOW_MATCH";
     public const string DriverMatch = "DRIVER_MATCH";
     public const string ModuleMatch = "MODULE_MATCH";

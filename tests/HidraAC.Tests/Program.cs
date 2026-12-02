@@ -299,6 +299,7 @@ WindowPlacementTests.Run(t);
 R14Tests.Run(t);
 R15Tests.Run(t);
 R16Tests.Run(t);
+R17Tests.Run(t);
 
 return t.Finish();
 
