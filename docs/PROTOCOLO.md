@@ -1,4 +1,7 @@
-# Hidra AC — protocolo app ↔ servidor (v1.1)
+# Hidra AC — protocolo app ↔ servidor (v1.8 · app 1.6.0)
+
+> Versão atual do protocolo: **v1.8** (app **1.6.0**, 2026-12-02). As seções abaixo vêm em ordem: a base
+> (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
 jogador durante a partida e conversa com o site (`WinnersCup-Avancado`, módulo `src/hidra-ac.js`).
@@ -9,7 +12,10 @@ transforma achados em alertas que a staff revisa no painel `/admin/hidra`.
 ## Endereço
 
 - Produção: `https://blackholecup.com.br`
-- Testes: o app aceita `--server http://127.0.0.1:<porta>` (HTTP só é aceito para `127.0.0.1`/`localhost`).
+- O build normal (o que o jogador baixa) só aceita `https://blackholecup.com.br` (ou `www.`), porta padrão;
+  qualquer outro `--server` é recusado (app 1.6.0).
+- Testes: só o **build de teste** (`-p:HidraTestManifest=true`) aceita `--server http://127.0.0.1:<porta>`
+  (HTTP só para `127.0.0.1`/`localhost`) ou outro `https://`.
 
 Todas as respostas são JSON UTF-8:
 - sucesso `{"ok":true, ...}`
@@ -27,6 +33,9 @@ Todas as respostas são JSON UTF-8:
    salvo e volta para a tela de código.
 5. Resposta `403 {"error":"banned"}` = conta ou máquina banida: o app mostra a mensagem e para de enviar.
 6. Resposta `426 {"error":"outdated"}` = versão do app abaixo de `min_app_version`: o app pede atualização.
+7. **O que vale é o `error` do JSON, não só o status** (app 1.6.0): 401/403/426 sem corpo JSON do servidor ou
+   com outro `error` (página HTML de proxy, Cloudflare, portal de Wi-Fi) contam como falha passageira — o app
+   não desconecta, não mostra "banido" e tenta de novo com espera. Um 200 sem JSON também é passageira.
 
 ## Identificação da máquina (hwid)
 
@@ -40,6 +49,12 @@ O app nunca manda o valor bruto: manda **SHA-256 hex (minúsculo)** de cada comp
 | `disk`    | WMI `Win32_DiskDrive.SerialNumber` do disco do sistema (aparado)       |
 
 Campo ausente/ilegível = `""`. Banimento por máquina vale quando **2 ou mais** componentes batem.
+
+O `hwid` vai no `POST /api/ac/parear` **e também no sinal** (`POST /api/ac/sinal`, junto com o campo `pc`:
+no 1º sinal e a cada 10 min; app 1.3.0+) para o servidor conferir com o PC pareado (`DEVICE_MISMATCH`). Desde
+o app 1.6.0 o hwid do pareamento fica salvo no `device.dat`: componente que não deu para ler agora (WMI lento)
+ou disco lido pelo plano B (`Index 0` em vez do disco do sistema) usa o valor salvo, para não gerar
+`DEVICE_MISMATCH` falso.
 
 ## Rotas
 
@@ -95,13 +110,13 @@ Códigos de achado:
 | `MODULE_SUSPICIOUS_DIR`  | DLL no processo do jogo vinda de pasta em `suspicious_dirs`            |
 | `GAME_MODULES_UNREADABLE`| não deu para listar as DLLs do jogo (normal se o jogo se protege) — `info` |
 | `SERVICE_STOPPED`        | serviço obrigatório parado                                             |
-| `SERVICE_DISABLED`       | serviço obrigatório desativado                                         |
+| `SERVICE_DISABLED`       | serviço obrigatório desativado (detail `<nome>: desativado`) ou que **não existe** no Windows (detail `<nome>: não existe`). Se a própria lista de serviços do Windows falhar, o app não manda nada (app 1.6.0) |
 | `PREFETCH_MATCH`         | arquivo .pf recente (24 h) com nome que bate com `signatures.processes`|
 | `PREFETCH_EMPTY`         | pasta Prefetch com menos de `prefetch_min_files` arquivos (limpeza)    |
 | `BAM_MATCH`              | registro BAM mostra execução recente (24 h) de programa da lista       |
 | `EVENTLOG_CLEARED`       | evento 1102 (Security) ou 104 (System) nos últimos 7 dias              |
 | `DEBUGGER`               | depurador ligado ao próprio Hidra AC                                   |
-| `SELF_TAMPER`            | hash do próprio .exe mudou durante a execução                          |
+| `SELF_TAMPER`            | hash do próprio .exe mudou durante a execução, **ou DLL estranha carregada dentro do processo do Hidra** (fora de `C:\Windows\System32`/`SysWOW64`/`WinSxS` e da pasta do próprio app, e sem assinatura válida de um assinante aceito; label "DLL estranha no Hidra AC", data `caminho`, `assinatura`, `assinante`, `motivo`) |
 | `NOT_ADMIN`              | app sem privilégio de administrador (varredura incompleta) — `medium`  |
 | `DEVICE_MATCH`           | aparelho USB/PCI/HID presente bate com `signatures.devices` (DMA, Cronus, KMBox, Arduino…) |
 | `DEVICE_CONNECTED`       | aparelho USB/HID/PCI novo plugado durante a execução — `low`           |
@@ -111,15 +126,16 @@ Códigos de achado:
 | `PREFETCH_DISABLED`      | `...PrefetchParametersEnablePrefetcher` = 0 — `medium`             |
 | `USN_JOURNAL_RESET`      | `UsnJournalID` de um volume mudou durante a execução, ou evento Application 3079 nas últimas 24 h — `high` |
 | `EVENTLOG_SERVICE_RESTART` | System 7036 com EventLog/serviço obrigatório parando (24 h) — `high` p/ EventLog, `medium` demais |
-| `TIME_CHANGED`           | Security 4616 (24 h) feito por processo que não é svchost — `high`     |
-| `DRIVER_SERVICE_INSTALLED` | System 7045 tipo kernel driver (24 h) — `medium`; `high` se caminho em Temp/Downloads/Desktop |
+| `TIME_CHANGED`           | Security 4616 (24 h) feito por processo que não é svchost — `high`. Desde o app 1.6.0 ignora salto < 2 s e origem vazia/kernel |
+| `DRIVER_SERVICE_INSTALLED` | System 7045 tipo kernel driver (24 h). Desde o app 1.6.0: com assinatura válida `medium` (+ `assinante`); sem assinatura válida (ou arquivo que sumiu) `high` |
 | `SECURITY_POSTURE`       | 1× por execução, `info`: VBS/HVCI/proteção DMA/Secure Boot (detail curto, ex. `vbs=on hvci=off dma=on secureboot=on`) |
 | `INPUT_INJECTED`         | eventos de mouse/teclado com `LLMHF_INJECTED` enquanto o jogo está em foco; só contagem/taxa — `low`/`medium` |
 
 Severidades: `info`, `low`, `medium`, `high`. A severidade de assinatura vem da política.
 
 ### `POST /api/ac/print`
-Corpo = JPEG cru (`Content-Type: image/jpeg`), até 2 MB, largura máxima 1600 px.
+Corpo = JPEG cru (`Content-Type: image/jpeg`), até **3 MB**, largura máxima **3840 px** (todos os monitores
+lado a lado, cada um até 1600 px — ver "Prints e monitores").
 Cabeçalhos: `X-AC-Boot: <boot_id>`, `X-AC-Reason: periodico|achado|pedido`.
 → `200 {"ok":true,"id":123}`
 
@@ -289,12 +305,23 @@ Política nova: `masquerade:[{"name":"winrar.exe","signer":"win.rar GmbH","paths
 `eventos` [{log,id,quando,mensagem}] (max 500; ids 104,1102,7036,7045,4616,3079,1116,5001,5007) ·
 `hosts` [{ip,host}] (max 300) · `programas` [{nome,versao,editora,instalado_em}] (max 800) ·
 `certificados` [{loja,assunto,emissor,sha1}] (max 200, só raízes adicionadas fora das da Microsoft) ·
-`amcache` [{caminho,sha1,quando,editora}] (max 2000) · `userassist` [{programa,vezes,ultima}] (max 500) ·
+`userassist` [{programa,vezes,ultima}] (max 500) ·
 `crashes` [{programa,quando,modulo}] (max 200) · `conexoes` [{processo,remoto,porta,estado}] (max 500) ·
 `rede` [{adaptador,descricao,vpn}] (max 50) · `usb` [{id,nome}] · `pci` [{id,nome}] (max 300 cada) ·
 `injecao` [{caminho,sha256,motivo,apis,assinatura}] (max 300).
 Sem conteúdo de arquivos, sem linhas de comando completas (corte em 200 caracteres e tire o que parecer
 token/senha: parâmetros com `token`, `password`, `key=`).
+A seção `amcache` estava prevista mas **não é enviada** pelo app (a hive fica em uso pelo Windows e ler uma
+cópia offline é caro); o servidor deve tratá-la como ausente.
+
+**Listas de permissão exigem assinatura válida (app 1.6.0):** `overlay_allowlist`, `handle_allowlist` e
+`module_allowlist` (nas janelas) só valem quando o exe do processo tem assinatura **válida**. Nome na lista sem
+assinatura válida segue o fluxo normal do código e o achado leva `data.lista = "nome na lista, sem assinatura"`.
+A assinatura só é conferida quando o nome bate com a lista (com cache). Os processos do sistema (csrss, lsass,
+svchost…) e os anti-cheats continuam ignorados como antes. Em `masquerade`, `signer` vazio = não confere o
+assinante e `paths` vazio = não confere a pasta (ex.: `svchost.exe` em `:\Windows\System32\` sem assinante = sem
+achado). Assinaturas de texto (`signatures.*.match`) com menos de 4 caracteres são descartadas ao carregar a
+política.
 
 ## v1.5 (2026-12-02): informações completas do PC
 
@@ -338,7 +365,7 @@ Limite conhecido: não dá para saber se o jogador está digitando no chat do jo
 
 | code | quando |
 |---|---|
-| `MENU_PROBE` | `high` se, depois de alguma tecla, surgiu janela visível nova (ou mudou visível/afinidade/layered/tamanho > 10 px) de processo sem assinatura válida ou escondida da captura, OU a área do monitor do jogo (miniatura de 160 px, pixel muda quando um canal varia > 32) mudou > 3% e voltou (< 1,5%) quando a tecla foi apertada de novo. Senão `info` (detail "nada apareceu (N tecla(s))"). |
+| `MENU_PROBE` | `high` se, depois de alguma tecla, surgiu janela visível nova (ou mudou visível/afinidade/layered/tamanho > 10 px) de **outro** processo (não o jogo, nem o pai confiável dele, nem exe da pasta do jogo — app 1.6.0) sem assinatura válida ou escondida da captura. `medium` (app 1.6.0; antes `high`) se só a área do monitor do jogo (miniatura de 160 px, pixel muda quando um canal varia > 32) mudou > 3% e voltou (< 1,5%) quando a tecla foi apertada de novo. Senão `info` (detail "nada apareceu (N tecla(s))"). Tecla com `sem_foco:true` (o jogo não estava em primeiro plano; a tecla não foi apertada) não conta. |
 
 `data` do `MENU_PROBE` (exceção ao "objeto plano" da v1.4: tem lista):
 ```json
@@ -347,12 +374,14 @@ Limite conhecido: não dá para saber se o jogador está digitando no chat do jo
                   "captura":"escondida","retangulo":"0,0,1920x1080"}],
   "changed_windows":[…]}]}
 ```
-No máximo 10 janelas por lista e 10 teclas.
+No máximo 10 janelas por lista e 10 teclas. Desde o app 1.6.0 cada item de `keys` pode trazer `sem_foco:true`
+e cada janela traz `caminho` (exe do dono).
 
 ### Política
-`menu_probe_keys`: lista de teclas (`Insert`, `Home`, `End`, `Delete`, `PageUp`, `PageDown`, `F1`…`F24`,
-`RightShift`, `LeftShift`, `RightCtrl`, `LeftCtrl`, `RightAlt`, `Tab`, `CapsLock`, `Numpad0`, uma letra ou
-dígito). Desconhecidas são ignoradas; ausente/vazia = `["Insert","Home","End","Delete","F8","RightShift"]`;
+`menu_probe_keys`: lista de teclas. Desde o app 1.6.0 só valem teclas que não escrevem no chat:
+`Insert`, `Home`, `End`, `Delete`, `PageUp`, `PageDown`, `F1`…`F12`, `RightShift`, `RightCtrl`, `RightAlt`,
+`Pause`, `ScrollLock`. Letras, dígitos, `Tab`, `CapsLock`, `Numpad*`, Shift/Ctrl esquerdos, `F13`…`F24` e
+desconhecidas são descartadas; ausente/vazia = `["Insert","Home","End","Delete","F8","RightShift"]`;
 no máximo 10.
 
 ### Reforços em códigos existentes (sem códigos novos; mesma `overlay_allowlist`)
@@ -381,6 +410,8 @@ Achados que não conseguiram ser enviados (rede/429/5xx, ou enquanto o app esper
 para `%ProgramData%\HidraAC\pendentes.json` (pasta só de Administradores/SYSTEM; no máximo 1000, descarta os
 mais antigos) e são reenviados em lotes de 50 quando um envio dá certo, inclusive na próxima abertura (com o
 `boot_id` novo; `observed_at` continua o original). Erros 4xx que não sejam 429 não vão para a fila.
+Desde o app 1.6.0: um lote da fila recusado com 4xx (não 429) 3 vezes seguidas sai da fila e é guardado em
+`%ProgramData%\HidraAC\rejeitados.json` (para a fila não travar); a contagem de recusas fica no disco.
 
 ### Espera entre tentativas e limites
 - Depois de rede/429/5xx: espera 5, 10, 20, 40, 60, 60… s (teto 60). Nessa espera só o sinal sai (no ritmo
@@ -394,3 +425,58 @@ mais antigos) e são reenviados em lotes de 50 quando um envio dá certo, inclus
 
 ### Prints
 `X-AC-Note`: até 40 caracteres de `[A-Za-z0-9_ :.-]` (o app troca o resto por `-` e corta).
+
+## v1.8 (2026-12-02): menos alarme falso e app mais duro (app 1.6.0)
+
+Sem códigos nem rotas novos. O que muda para o servidor:
+
+### Sinal (`POST /api/ac/sinal`)
+- `scan_errors` (int): verificações que falharam + erros por arquivo na última varredura (PE truncado, arquivo
+  em uso…). Não é achado; serve para a staff ver um PC que "não consegue" varrer.
+- `counters` (opcional): enviados/aceitos desde a abertura do app, por tipo:
+  ```json
+  {"counters":{"achados":{"sent":12,"acked":12},"prints":{"sent":30,"acked":29},
+               "arquivos":{"sent":400,"acked":400},"relatorios":{"sent":1,"acked":1}}}
+  ```
+  `sent` conta cada tentativa (itens), `acked` só o que o servidor aceitou. Diferença grande = perda no caminho.
+- `hwid` vai junto com `pc` (ver "Identificação da máquina").
+
+### Respostas
+- 401/403/426 só valem com `error` `revoked`/`banned`/`outdated` no JSON (ver "Autenticação", item 7).
+- Timeout por chamada: 10 s nas rotas JSON, 120 s em `/print` e `/telagem`. Timeout de upload não conta como
+  falha do sinal.
+- Desatualizado (426) confere `GET /api/ac/politica` a cada 60 s e volta sozinho quando o servidor baixar
+  `min_app_version`.
+
+### Mudanças em códigos existentes
+| code | o que mudou |
+|---|---|
+| `APP_SUSPENDED` | `high` só se o jogo estava aberto no intervalo; sem jogo = `info` (Modern Standby) |
+| `SERVICE_TURNED_OFF_DURING_RUN` | só com 2 amostras seguidas desligado; lista do Windows indisponível = nenhum achado de serviço naquela varredura |
+| `MENU_PROBE` | só janela de outro processo é `high`; imagem que mudou e voltou = `medium`; `keys[].sem_foco`, janelas com `caminho` (ver v1.6) |
+| `OVERLAY_WINDOW` | overlays conhecidos embutidos (NVIDIA, Discord, Steam, Game Bar, OBS `obs64/obs32`, RTSS/Afterburner, Medal, Overwolf, AMD) somados à `overlay_allowlist`, valendo só com assinatura válida. `CEF-OSC-WIDGET` assinado = `low`, sem assinatura = `high`. ImGui/GLFW sem assinatura = `high` sobre o monitor do jogo, `medium` fora dele |
+| `GAME_HANDLE_ACCESS` | ignora o pai/launcher confiável do jogo (assinado ou na pasta do jogo, iniciado antes do jogo) e exes da pasta do jogo; `handle_allowlist` só com assinatura válida; data ganhou `assinante` e, quando o nome estava na lista sem assinatura, `lista` |
+| `MODULE_SUSPICIOUS_DIR` | ignora DLL da pasta do exe do jogo e DLL com assinatura válida; data ganhou `assinatura`, `assinante` |
+| `WINDOW_MATCH` | dono navegador (Chrome, Edge, Firefox, Opera, Brave) ou Discord com assinatura válida = `low` (título de aba/canal) |
+| `DRIVER_SERVICE_INSTALLED` | assinado = `medium`, sem assinatura válida = `high`; data `servico`, `caminho`, `assinatura`, `assinante` |
+| `TIME_CHANGED` | ignora salto < 2 s e origem vazia/kernel |
+| `MASQUERADE` | `signer` vazio = não confere assinatura (só a pasta) |
+| `SELF_TAMPER` | também DLL estranha no processo do Hidra; `%TEMP%\.net` não é mais isento (o app não extrai nada) |
+
+`data.lista = "nome na lista, sem assinatura"`: aparece em `OVERLAY_WINDOW` e `GAME_HANDLE_ACCESS` quando o nome
+estava numa lista (embutida, `overlay_allowlist`, `module_allowlist` ou `handle_allowlist`) mas o exe não tem
+assinatura válida.
+
+### Política
+- Assinaturas de texto (`signatures.*.match`) com menos de 4 caracteres são descartadas.
+- `menu_probe_keys` só aceita as teclas listadas na v1.6.
+- `auto_fix_services` (e o botão "Ativar") só mexe nos 8 serviços obrigatórios embutidos no app.
+
+### Instalação e pasta de dados
+- Na primeira execução elevada fora de `%ProgramFiles%\HidraAC\`, o app copia o próprio exe para
+  `%ProgramFiles%\HidraAC\HidraAC.exe` e relança de lá com os mesmos argumentos (nunca rebaixa uma versão
+  instalada mais nova). A tarefa de iniciar com o Windows aponta para lá, com o caminho entre aspas.
+- `%ProgramData%\HidraAC` só é criada elevada, dono Administradores, ACL protegida (só Administradores/SYSTEM);
+  pasta ou subpasta que seja reparse point (junction/symlink) é recusada. Fila: `pendentes.json` e
+  `rejeitados.json` (ver v1.7).
+- O exe publicado não extrai DLL nenhuma para `%TEMP%`; DLLs do sistema só são carregadas de `System32`.
