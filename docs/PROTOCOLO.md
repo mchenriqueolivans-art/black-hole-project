@@ -245,3 +245,53 @@ mesmo renomeado. O servidor também confere sozinho cada impressão digital que 
   executável do conjunto acima que NÃO tem assinatura digital (ou está em Downloads/Desktop/Temp).
   Busca ASCII e UTF-16LE, sem diferenciar maiúsculas, até 64 MB por arquivo, nunca em documentos,
   nunca na memória do jogo. detail = caminho + texto encontrado.
+
+## v1.4 (2026-12-02): PC, parar análise, detecções por comportamento, dados estruturados e fontes
+
+### Informações do PC
+No 1º sinal de cada abertura, campo `pc`: `{"os":"Windows 11 Pro","build":"26100","cpu":"…","gpu":"…",
+"ram_gb":32,"board":"fabricante modelo","bios":"…","resolution":"1920x1080 + 2560x1440","monitors":2,
+"disk_gb":1000,"windows_user_is_admin":true}` (WMI/registro; omita o que não conseguir).
+
+### Parar análise
+A resposta do sinal traz `paused` (bool). Com `true`: pare varreduras, prints, telagens, envio de
+arquivos e religamento de serviços; mantenha só o sinal. Volte ao normal quando vier `false`. Para o
+jogador continua aparecendo "Protegido". (O servidor também descarta o que chegar enquanto parado.)
+
+### Dados estruturados nos achados
+Todo achado pode ter `data` (objeto plano, valores texto/número/bool, até 20 chaves, texto até 300):
+nomes de campo em português minúsculo: `processo`, `pid`, `caminho`, `sha256`, `assinatura`
+(`valida|invalida|nenhuma`), `assinante`, `elevado`, `acesso`, `alvo`, `captura`, `classe`, `titulo`,
+`apis`, `motivo`. O servidor guarda e usa nas regras.
+
+### Detecções novas
+| code | etiqueta | quando |
+|---|---|---|
+| `INJECTOR_IMPORTS` | IMP | executável SEM assinatura válida cujas importações (tabela de import do PE, lida do arquivo) incluem o conjunto de injeção: OpenProcess + (VirtualAllocEx ou NtAllocateVirtualMemory) + (WriteProcessMemory ou NtWriteVirtualMemory) + (CreateRemoteThread ou NtCreateThreadEx ou RtlCreateUserThread ou QueueUserAPC ou SetThreadContext). `high` se em Downloads/Desktop/Temp ou rodando, senão `medium`. data: caminho, sha256, apis, assinatura |
+| `MASQUERADE` | MSQ | processo/arquivo com nome de software conhecido (política `masquerade`) fora dos caminhos esperados OU sem a assinatura do fabricante esperado. `high`. data: processo, caminho, assinatura, assinante |
+| `ELEVATED_PROCESS` | ELV | processo rodando elevado (integridade High/System) que normalmente não roda (política `elevated_watch`), ou qualquer processo elevado sem assinatura válida fora de `C:\Windows\` e `Program Files` (exceto Hidra, jogo e anti-cheats). `medium`; `high` se sem assinatura. data: processo, caminho, assinatura |
+| `WINDOW_HIDDEN_FROM_CAPTURE` | — | janela visível com `GetWindowDisplayAffinity` = `WDA_EXCLUDEFROMCAPTURE` ou `WDA_MONITOR` (some de print/live). `medium`. data: processo, titulo, classe, captura=`escondida` |
+| `OVERLAY_WINDOW` | — | janela topmost + layered/transparente (WS_EX_LAYERED e/ou WS_EX_TRANSPARENT) cobrindo ≥ 50% do monitor do jogo, de processo que não é o jogo nem overlay conhecido (`module_allowlist`/`overlay_allowlist`). `low`. data: processo, titulo, classe, captura |
+| `GAME_HANDLE_ACCESS` | — | outro processo com handle aberto para o processo do jogo com direitos `PROCESS_VM_WRITE`, `PROCESS_VM_OPERATION`, `PROCESS_CREATE_THREAD` ou `PROCESS_ALL_ACCESS` (NtQuerySystemInformation SystemExtendedHandleInformation + comparar o objeto do processo; precisa de admin). Ignore csrss, lsass, svchost, o próprio Hidra, anti-cheats e allowlist da política. `medium`; `high` se sem assinatura válida. data: processo, caminho, acesso (`VM_WRITE|VM_OPERATION|…`), assinatura, alvo |
+Política nova: `masquerade:[{"name":"winrar.exe","signer":"win.rar GmbH","paths":["\Program Files\WinRAR\\"]}]`,
+`elevated_watch:["spotify.exe","discord.exe",…]`, `overlay_allowlist:["discord","steam","obs","nvidia",…]`,
+`handle_allowlist:["steam","discord","obs","msiafterburner","rtss",…]`.
+
+### Fontes novas no relatório de telagem (seções extras; mesmas regras de tetos)
+`processos` [{processo,pid,caminho,sha256,assinatura,assinante,elevado,pai,inicio}] (max 600) ·
+`janelas` [{processo,pid,titulo,classe,visivel,topmost,transparente,captura}] (max 800) ·
+`acessos` [{processo,pid,caminho,alvo,acesso,assinatura}] (max 300) ·
+`drivers` [{nome,caminho,assinatura,assinante,sha256}] (max 600) ·
+`servicos` [{nome,exibicao,estado,inicio,caminho,assinatura}] (max 800) ·
+`tarefas` [{nome,acao,gatilho,autor,escondida}] (max 500) ·
+`autoruns` [{local,nome,comando}] (max 300) · `ifeo` [{programa,debugger}] (max 100) ·
+`wmi` [{filtro,consumidor,comando}] (max 50) · `defender` [{tipo,valor,quando}] (max 300) ·
+`eventos` [{log,id,quando,mensagem}] (max 500; ids 104,1102,7036,7045,4616,3079,1116,5001,5007) ·
+`hosts` [{ip,host}] (max 300) · `programas` [{nome,versao,editora,instalado_em}] (max 800) ·
+`certificados` [{loja,assunto,emissor,sha1}] (max 200, só raízes adicionadas fora das da Microsoft) ·
+`amcache` [{caminho,sha1,quando,editora}] (max 2000) · `userassist` [{programa,vezes,ultima}] (max 500) ·
+`crashes` [{programa,quando,modulo}] (max 200) · `conexoes` [{processo,remoto,porta,estado}] (max 500) ·
+`rede` [{adaptador,descricao,vpn}] (max 50) · `usb` [{id,nome}] · `pci` [{id,nome}] (max 300 cada) ·
+`injecao` [{caminho,sha256,motivo,apis,assinatura}] (max 300).
+Sem conteúdo de arquivos, sem linhas de comando completas (corte em 200 caracteres e tire o que parecer
+token/senha: parâmetros com `token`, `password`, `key=`).
