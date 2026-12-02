@@ -33,7 +33,7 @@ function policy(){
   const rows=store.all("SELECT id,kind,value,label,severity FROM hidra_signatures WHERE removed_at IS NULL ORDER BY id");
   const base=hidra.POLICY;
   const signatures={...base.signatures,hashes:[],strings:[]};
-  for(const k of ["processes","windows","drivers","modules","devices"])signatures[k]=[...base.signatures[k]];
+  for(const k of ["processes","windows","drivers","modules","devices","file_names"])signatures[k]=[...base.signatures[k]];
   for(const r of rows){
     const list=KINDS[r.kind];
     if(r.kind==="hash")signatures.hashes.push({sha256:r.value,label:r.label,severity:r.severity});

@@ -69,7 +69,9 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // terminou (o app conta na abertura seguinte), Hidra fechado/caído durante a análise da staff, gatilho de pânico
   // configurado no PC e limpeza de rastros acontecendo agora.
   "APP_KILLED","APP_CRASHED","PC_POWER_CUT","PC_SHUTDOWN","APP_TRACE_MISSING","USB_PANIC",
-  "APP_CLOSED_IN_REVIEW","APP_SILENT_IN_REVIEW","DEADMAN_TRIGGER","CLEANUP_BURST","USB_REMOVED_IN_REVIEW"]);
+  "APP_CLOSED_IN_REVIEW","APP_SILENT_IN_REVIEW","DEADMAN_TRIGGER","CLEANUP_BURST","USB_REMOVED_IN_REVIEW",
+  // App 1.9.1: arquivo ou pasta com nome de cheat em Downloads/Área de Trabalho (qualquer tipo, não só programa).
+  "CHEAT_FILE_NAME"]);
 const COMMANDS=["print","rescan","report","teste-menu"];
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
@@ -254,6 +256,17 @@ const POLICY=Object.freeze({
       sig("VID_1A86","Chip CH340/CH9350 (clones de Arduino, caixas tipo KMBox)","low"),
       sig("VID_239A","Adafruit (placa programável)","low"),sig("VID_1209","pid.codes (hardware aberto)","low"),
       sig("kmbox","KMBox","high"),sig("cronus","Cronus","high"),sig("titan two","ConsoleTuner Titan","high")
+    ],
+    // App 1.9.1 (dono, 2026-12-02: arquivo "Cheater Xiater Hacker" em Downloads passou batido): NOME de qualquer
+    // arquivo ou pasta em Downloads/Área de Trabalho (não só programa). Casa palavra inteira ("hack" não pega
+    // "hackathon"); com 6+ letras casa também dentro da palavra ("XiaterHack" pega "xiater"). Mínimo 4 letras.
+    // Nome é fácil de trocar e "cheat sheet.pdf" existe: no máximo MÉDIO, nunca bane — serve de pista para a staff.
+    file_names:[
+      ...["cheat","cheats","cheater","cheaters","xiter","xiters","xitado","xiado","xiater","xiterzinho","hack","hacks","hacker",
+        "hackers","hackeado","aimbot","wallhack","triggerbot","injector","injetor","inject","spoofer","bypass","modmenu",
+        "mod menu","norecoil","no recoil","aimlock","aim lock","antiban","anti ban","holograma","hitbox","regedit ff","painel ff",
+        "silent aim","silentaim","unlocker","loader cheat","external cheat"]
+        .map(w=>sig(w,"Arquivo com nome de cheat","medium"))
     ]
   }
 });

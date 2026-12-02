@@ -40,7 +40,7 @@ const CODE_LABEL={
   TIME_CHANGED:"Relógio do PC alterado",DRIVER_SERVICE_INSTALLED:"Driver instalado recentemente",
   SECURITY_POSTURE:"Proteções do Windows (informativo)",INPUT_INJECTED:"Mouse/teclado simulado por programa",
   SERVICE_RESTORED:"Serviço religado pelo Hidra AC",SERVICE_TURNED_OFF_DURING_RUN:"Serviço desligado durante a partida",
-  INJECTOR_IMPORTS:"Injetor",MASQUERADE:"Disfarce de programa conhecido",ELEVATED_PROCESS:"Rodando como administrador",
+  INJECTOR_IMPORTS:"Injetor",MASQUERADE:"Disfarce de programa conhecido",CHEAT_FILE_NAME:"Arquivo com nome de cheat",ELEVATED_PROCESS:"Rodando como administrador",
   WINDOW_HIDDEN_FROM_CAPTURE:"Janela escondida da captura de tela",OVERLAY_WINDOW:"Overlay por cima do jogo",
   GAME_HANDLE_ACCESS:"Programa com acesso à memória do jogo",MENU_PROBE:"Teste de menu (teclas de abrir cheat)",RULE_MATCH:"Regra",
   APP_UNOFFICIAL:"Hidra AC modificado (não é a versão oficial)",DEVICE_MISMATCH:"Sinal vindo de outro PC",
@@ -55,7 +55,7 @@ const CODE_LABEL={
   CLEANUP_BURST:"Rastros sendo apagados agora"
 };
 // Etiquetas curtas (como nas ferramentas de telagem): IMP injetor, MSQ disfarce, ELV elevado...
-const TAG={INJECTOR_IMPORTS:"IMP",MASQUERADE:"MSQ",ELEVATED_PROCESS:"ELV",WINDOW_HIDDEN_FROM_CAPTURE:"HID",OVERLAY_WINDOW:"OVL",
+const TAG={CHEAT_FILE_NAME:"NOME",INJECTOR_IMPORTS:"IMP",MASQUERADE:"MSQ",ELEVATED_PROCESS:"ELV",WINDOW_HIDDEN_FROM_CAPTURE:"HID",OVERLAY_WINDOW:"OVL",
   GAME_HANDLE_ACCESS:"ACC",HASH_MATCH:"HASH",STRING_MATCH:"STR",RULE_MATCH:"REGRA",REPORT_FLAG:"TEL",DEVICE_MATCH:"HW",USN_JOURNAL_RESET:"USN",
   APP_KILLED:"KILL",PC_POWER_CUT:"PWR",USB_PANIC:"USB",DEADMAN_TRIGGER:"PANIC",CLEANUP_BURST:"LIMP",USB_REMOVED_IN_REVIEW:"USB",APP_TRACE_MISSING:"RAST"};
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};

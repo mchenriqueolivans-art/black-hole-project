@@ -98,3 +98,13 @@ test("arquivo marcado só como cheat pode virar Hacker confirmado depois; texto 
   ass.addSignature(org,{kind:"string",value:"aimbot_teste",label:"T",severity:"high",autoBan:true});
   assert.equal(require("../src/store").row("SELECT auto_ban FROM hidra_signatures WHERE kind='string' AND value='aimbot_teste'").auto_ban,0);
 });
+
+test("nome de cheat em arquivo: política manda file_names e o aviso CHEAT_FILE_NAME entra (nunca bane)",()=>{
+  const pol=hidra.policy();
+  assert.ok(pol.signatures.file_names.some(s=>s.match==="xiater"&&s.severity==="medium"),"lista fixa vai para os apps");
+  assert.ok(!pol.signatures.file_names.some(s=>s.match.length<4),"nada com menos de 4 letras");
+  const p=pc();
+  hidra.addFindings(p.device(),{findings:[{code:"CHEAT_FILE_NAME",severity:"medium",label:"Arquivo com nome de cheat",detail:"C:\\Users\\p\\Downloads\\Cheater Xiater Hacker"}]});
+  assert.ok(hidra.findings({status:"all",discordId:p.id}).some(f=>f.code==="CHEAT_FILE_NAME"&&/Xiater/.test(f.detail)));
+  assert.equal(hidra.activeBan({discordId:p.id}),null,"nome nunca bane");
+});
