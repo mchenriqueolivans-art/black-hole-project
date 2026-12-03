@@ -34,7 +34,7 @@ function fileActions(session,sha,name,back,{signatureId=null,autoBan=0}={}){
 
 function signaturesTab(session,back){
   const {panel,table}=kit();
-  const opts=Object.entries(ass.KIND_LABEL).map(([k,l])=>`<option value="${h(k)}">${h(l)}</option>`).join("");
+  const opts=ass.GENERIC_KINDS.map(k=>[k,ass.KIND_LABEL[k]]).map(([k,l])=>`<option value="${h(k)}">${h(l)}</option>`).join("");
   const add=`<form method="post" action="/admin/hidra/assinatura" class="bh-hd-sigform">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
       <label>Tipo<select class="bh-input" name="tipo" required>${opts}</select></label>
       <label>Valor<input class="bh-input" name="valor" required maxlength="120" placeholder="ex.: aimbot_fov, menu_x.exe, VID_1234, ou a impressão digital"></label>
@@ -50,11 +50,32 @@ function signaturesTab(session,back){
       <td><code class="bh-hd-hash" title="${h(f.sha256)}">${h(short(f.sha256))}</code></td><td>${h(size(f.size))}</td>
       <td>${Number(f.banned)} banida(s) · ${Number(f.accounts)} conta(s)</td><td>${fileActions(session,f.sha256,f.name,back)}</td></tr>`).join("");
   return panel("Nova assinatura",add,{hint:"Vale para todos os PCs no próximo sinal (até 10 s). Texto (string) é procurado dentro de executáveis sem assinatura digital ou em Downloads/Área de Trabalho/Temp; nunca em documentos nem dentro do jogo."})
+    +fileNamesPanel(session,back)
     +panel("Sugestões",table("Sugestões",'<th>Arquivo</th><th>Impressão digital</th><th>Tamanho</th><th>Onde apareceu</th><th></th>',sug,"Nenhuma sugestão agora. Aparecem aqui arquivos sem assinatura digital vistos em PCs de contas banidas.",5),
       {hint:"Arquivos raros (no máximo 3 contas), sem assinatura digital, que apareceram em PCs de contas banidas. Confira o nome e o caminho antes de marcar. “Marcar como cheat” só alerta; “Hacker confirmado” bane sozinho quem aparecer com o arquivo depois.",flush:true})
     +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th>Bane sozinho?</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",8),{hint:"Só bane sozinho o arquivo marcado como \"Hacker confirmado\": quem aparecer com ele depois é banido na hora e a staff recebe o aviso no Discord. Gravidade não bane: \"Marcar como cheat\", texto, nome e alertas graves só alertam. Quem já tinha o arquivo antes da confirmação só vira alerta. Nunca bane arquivo com assinatura digital, nem arquivo visto em mais de 5 contas, nem com a análise pausada. Errou? Remova a assinatura e desbana na página do jogador.",flush:true})
     +probeKeysPanel(session,back)
     +gameExesPanel(session,back);
+}
+
+/**
+ * Seção própria "Nomes de cheat" (Frente 1): só um campo de palavra. Palavras da staff viram etiquetas com ×;
+ * as fixas do Hidra ficam recolhidas para não poluir a tela. Sempre "médio": nome nunca bane sozinho.
+ */
+function fileNamesPanel(session,back){
+  const {panel}=kit();
+  const {fixed,custom}=ass.fileNameWords();
+  const csrf=kit().csrf(session),voltar=`<input type="hidden" name="voltar" value="${h(back)}">`;
+  const add=`<form method="post" action="/admin/hidra/assinatura" class="bh-hd-sigform bh-hd-exeform">${csrf}${voltar}<input type="hidden" name="tipo" value="file">
+      <label>Palavra no nome do arquivo ou pasta<input class="bh-input" name="valor" required minlength="4" maxlength="40" placeholder="ex.: trapaceiro, painel vip, macro ff"></label>
+      ${c.button({label:"Adicionar palavra",type:"submit"})}</form>`;
+  const chips=custom.length?`<ul class="bh-hd-chips" aria-label="Palavras da staff">${custom.map(w=>`<li class="bh-hd-chip" title="Desde ${h(when(w.created_at))}">${h(w.value)}
+      <form method="post" action="/admin/hidra/assinatura/remover">${csrf}${voltar}<input type="hidden" name="id" value="${Number(w.id)}"><button type="submit" class="bh-hd-chip-x" aria-label="Remover ${h(w.value)}">×</button></form></li>`).join("")}</ul>`
+    :'<p class="bh-adm-empty">Nenhuma palavra sua ainda. As fixas do Hidra já valem.</p>';
+  const base=`<details class="bh-hd-chips-fixed"><summary>Ver as ${fixed.length} palavras fixas do Hidra</summary>
+      <ul class="bh-hd-chips">${fixed.map(w=>`<li class="bh-hd-chip" data-fixed>${h(w)}</li>`).join("")}</ul></details>`;
+  return panel("Nomes de cheat",add+chips+base,
+    {hint:"O Hidra procura essas palavras no nome dos arquivos e pastas de Downloads e Área de Trabalho. Só gera alerta (médio), nunca bane. Vale para todos os PCs no próximo sinal (até 10 s), sem atualizar o app."});
 }
 
 /** Nomes dos .exe que o app usa para saber que o jogo está aberto (fixos ou corrigidos pela staff). */

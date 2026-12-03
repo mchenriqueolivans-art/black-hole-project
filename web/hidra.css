@@ -104,6 +104,15 @@ tr[data-st="servicos"] td:first-child{box-shadow:inset 3px 0 0 #fb923c}
 .bh-hd-sigform.bh-hd-exeform{grid-template-columns:minmax(0,1fr) auto}
 .bh-hd-sigform label{display:grid;gap:.3rem;font-size:var(--bh-text-xs);color:var(--adm-mute,#a79fc4)}
 tr[data-sev="high"] td{background:rgba(244,63,94,.08)}
+.bh-hd-chips{display:flex;flex-wrap:wrap;gap:.45rem;margin:.9rem 0 0;padding:0;list-style:none}
+.bh-hd-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .35rem .25rem .7rem;border-radius:999px;font-size:var(--bh-text-xs);
+  border:1px solid rgba(168,85,247,.45);background:rgba(168,85,247,.12)}
+.bh-hd-chip[data-fixed]{padding-right:.7rem;border-color:rgba(167,159,196,.25);background:transparent;color:var(--adm-mute,#a79fc4)}
+.bh-hd-chip form{display:contents}
+.bh-hd-chip-x{width:1.35rem;height:1.35rem;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer;font-size:1rem;line-height:1}
+.bh-hd-chip-x:hover,.bh-hd-chip-x:focus-visible{background:rgba(244,63,94,.3)}
+.bh-hd-chips-fixed{margin-top:1rem;font-size:var(--bh-text-sm)}
+.bh-hd-chips-fixed summary{cursor:pointer;color:var(--adm-mute,#a79fc4)}
 
 /* ---- jogadores, PC e controles ---- */
 .bh-hd-paused{margin-bottom:1rem}

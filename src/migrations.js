@@ -689,6 +689,30 @@ const MIGRATIONS=Object.freeze([
     // ("tem muita coisa como grave sem precisar... só aqueles que forem marcados como hacker confirmado").
     // A gravidade continua sendo só do alerta; auto_ban=1 é a decisão explícita de banir quem aparecer com ele.
     up:db=>db.exec("ALTER TABLE hidra_signatures ADD COLUMN auto_ban INTEGER NOT NULL DEFAULT 0;")
+  },
+  {
+    version:32,
+    name:"hidra_nomes_de_cheat",
+    // 2026-12-02 (dono, Frente 1): palavras de nome de cheat ("xiter", "aimbot"...) editáveis no painel.
+    // SQLite não altera CHECK: reconstrói a tabela aceitando kind='file', mantendo todas as linhas e o índice.
+    up:db=>db.exec(`CREATE TABLE hidra_signatures_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL CHECK(kind IN ('process','window','driver','module','device','string','hash','file')),
+        value TEXT NOT NULL,
+        label TEXT NOT NULL,
+        severity TEXT NOT NULL DEFAULT 'high' CHECK(severity IN ('low','medium','high')),
+        source TEXT NOT NULL DEFAULT 'manual',
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        removed_by TEXT,
+        removed_at INTEGER,
+        auto_ban INTEGER NOT NULL DEFAULT 0
+      );
+      INSERT INTO hidra_signatures_new(id,kind,value,label,severity,source,created_by,created_at,removed_by,removed_at,auto_ban)
+        SELECT id,kind,value,label,severity,source,created_by,created_at,removed_by,removed_at,auto_ban FROM hidra_signatures;
+      DROP TABLE hidra_signatures;
+      ALTER TABLE hidra_signatures_new RENAME TO hidra_signatures;
+      CREATE UNIQUE INDEX hidra_signatures_active ON hidra_signatures(kind,value) WHERE removed_at IS NULL;`)
   }
 ]);
 

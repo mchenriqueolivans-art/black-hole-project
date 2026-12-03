@@ -16,8 +16,16 @@ const crypto=require("node:crypto");
 const store=require("./store");
 const hidra=require("./hidra-ac");
 
-const KINDS={process:"processes",window:"windows",driver:"drivers",module:"modules",device:"devices",string:"strings",hash:"hashes"};
-const KIND_LABEL={process:"Programa (processo)",window:"Título de janela",driver:"Driver",module:"DLL no jogo",device:"Aparelho (USB/PCI)",string:"Texto dentro do executável (string)",hash:"Impressão digital do arquivo (SHA-256)"};
+const KINDS={process:"processes",window:"windows",driver:"drivers",module:"modules",device:"devices",string:"strings",hash:"hashes",file:"file_names"};
+const KIND_LABEL={process:"Programa (processo)",window:"Título de janela",driver:"Driver",module:"DLL no jogo",device:"Aparelho (USB/PCI)",string:"Texto dentro do executável (string)",hash:"Impressão digital do arquivo (SHA-256)",file:"Nome de cheat (arquivo/pasta)"};
+/** Tipos do cadastro genérico. "file" tem seção própria ("Nomes de cheat") para não poluir a tela. */
+const GENERIC_KINDS=Object.keys(KIND_LABEL).filter(k=>k!=="file");
+const FILE_NAME_LABEL="Arquivo com nome de cheat";
+/** Palavra de nome de cheat: minúscula, espaços únicos, 4 a 40 letras/números (menos que 4 pega arquivo inocente). */
+function normFileWord(value){
+  const v=String(value||"").toLowerCase().replace(/[^\p{L}\p{N} ]+/gu," ").replace(/\s+/g," ").trim();
+  return v.length>=4&&v.length<=40?v:null;
+}
 const SEVERITIES=["low","medium","high"];
 const HEX64=/^[a-f0-9]{64}$/;
 const SOURCES=new Set(["process","driver","module","downloads","desktop","temp"]);
@@ -137,15 +145,19 @@ function validValue(kind,value){
   const v=clip(value,120);
   if(kind==="hash")return HEX64.test(v.toLowerCase())?v.toLowerCase():null;
   if(kind==="string")return v.length>=4&&v.length<=80?v:null;
+  if(kind==="file")return normFileWord(v);
   // Menos de 4 letras casa com meio mundo ("ce" pega "service.exe"): acusaria gente inocente.
   return v.length>=4&&v.length<=80?v.toLowerCase():null;
 }
 function addSignature(adminId,{kind,value,label,severity,autoBan=false},{now=Date.now(),source="manual"}={}){
   if(!KINDS[kind])throw new hidra.HidraError(400,"invalid_kind","Tipo de assinatura inválido.");
   const v=validValue(kind,value);
-  if(!v)throw new hidra.HidraError(400,"invalid_value",kind==="hash"?"A impressão digital precisa ter 64 letras/números (SHA-256).":kind==="string"?"O texto precisa ter de 4 a 80 caracteres.":"O valor precisa ter de 4 a 80 caracteres (menos que isso acusaria programas inocentes).");
-  const name=clip(label,80)||(kind==="hash"?"Arquivo marcado como cheat":v);
-  const sev=SEVERITIES.includes(severity)?severity:"high";
+  if(!v)throw new hidra.HidraError(400,"invalid_value",kind==="file"?"A palavra precisa ter de 4 a 40 letras ou números (menos que isso acusaria arquivos inocentes).":kind==="hash"?"A impressão digital precisa ter 64 letras/números (SHA-256).":kind==="string"?"O texto precisa ter de 4 a 80 caracteres.":"O valor precisa ter de 4 a 80 caracteres (menos que isso acusaria programas inocentes).");
+  // Nome de cheat só alerta (médio), igual à lista fixa; repetir uma palavra fixa não faz nada de novo.
+  if(kind==="file"&&hidra.POLICY.signatures.file_names.some(f=>f.match===v))
+    throw new hidra.HidraError(409,"already_fixed","Essa palavra já está na lista fixa do Hidra.");
+  const name=kind==="file"?FILE_NAME_LABEL:clip(label,80)||(kind==="hash"?"Arquivo marcado como cheat":v);
+  const sev=kind==="file"?"medium":SEVERITIES.includes(severity)?severity:"high";
   // "Hacker confirmado" (bane sozinho) só existe para arquivo exato: texto e nome pegam coisa demais.
   const confirmed=Boolean(autoBan)&&kind==="hash";
   const existing=store.row("SELECT id,auto_ban FROM hidra_signatures WHERE kind=? AND value=? AND removed_at IS NULL",kind,v);
@@ -171,9 +183,14 @@ function removeSignature(adminId,id,{now=Date.now()}={}){
   store.audit("hidra.signature.remove",Number(id),String(adminId),"");
   invalidate();
 }
+/** Seção "Nomes de cheat": as palavras fixas do Hidra e as que a staff cadastrou. */
+function fileNameWords(){
+  return {fixed:hidra.POLICY.signatures.file_names.map(f=>f.match),
+    custom:store.all("SELECT id,value,created_by,created_at FROM hidra_signatures WHERE kind='file' AND removed_at IS NULL ORDER BY value")};
+}
 function signatures(){
   return store.all(`SELECT s.*,(SELECT COUNT(DISTINCT discord_id) FROM hidra_file_sightings f WHERE s.kind='hash' AND f.sha256=s.value) accounts
-    FROM hidra_signatures s WHERE s.removed_at IS NULL ORDER BY s.id DESC LIMIT 500`);
+    FROM hidra_signatures s WHERE s.removed_at IS NULL AND s.kind<>'file' ORDER BY s.id DESC LIMIT 500`);
 }
 
 // ---- impressões digitais vindas dos apps ------------------------------------------------------
@@ -305,4 +322,4 @@ function shaForPath(deviceId,path){
   return store.row("SELECT sha256 FROM hidra_file_sightings WHERE device_id=? AND path=? ORDER BY last_seen DESC LIMIT 1",Number(deviceId),String(path||""))?.sha256||null;
 }
 
-module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addSignature,removeSignature,signatures,addFiles,autoBan,setAutoBanNotifier,AUTO_BAN_MAX_ACCOUNTS,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL};
+module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addSignature,removeSignature,signatures,addFiles,autoBan,setAutoBanNotifier,AUTO_BAN_MAX_ACCOUNTS,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL,GENERIC_KINDS,fileNameWords,normFileWord};
