@@ -80,6 +80,7 @@ function roomPage(session,roomId){
         <div class="bh-sala-hero-actions">
           ${v.me.captain&&v.room.status==="open"?`<button class="bh-btn" type="button" data-variant="ghost" data-sala-rename>✎ Nome do time</button>`:""}
           <button class="bh-btn bh-sala-code" type="button" data-sala-copy="${h(v.room.code)}" title="Copia o código sem mostrar na tela (bom para quem está em live)">🔗 Copiar código</button>
+          <button class="bh-btn" type="button" data-variant="ghost" data-sala-prize hidden>🏆 Divisão do prêmio</button>
         </div></div>
       </div>
     </section>

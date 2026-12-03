@@ -65,6 +65,7 @@
     root.classList.toggle("has-side",showSide&&!sideClosed);
     root.classList.toggle("has-rail",showSide&&sideClosed);
     ui.side.hidden=!showSide;
+    renderPrizeButton();
     renderBanner();renderLobby();renderSlots();renderBoxes();renderCta();renderFoot();
     if(showSide&&!ui.side.firstChild)renderSide();
   }
@@ -241,6 +242,16 @@
     var b=el("div","bh-sala-box");var top=el("div","bh-sala-box-top");top.appendChild(el("span","bh-sala-kicker",kicker));
     if(action){var a=el("button","bh-sala-link",action);a.type="button";a.addEventListener("click",onAction);top.appendChild(a);}
     b.appendChild(top);return b;
+  }
+  /* Botão "Divisão do prêmio" no topo, ao lado de Copiar código (dono, 2026-12-03): mesma janela do "Escolher"
+     da caixa Prêmio e as mesmas regras — só o capitão, sala aberta e ninguém pagou ainda. */
+  var prizeBtn=root.querySelector("[data-sala-prize]");
+  if(prizeBtn)prizeBtn.addEventListener("click",function(){openPrize();});
+  function renderPrizeButton(){
+    if(!prizeBtn)return;
+    var can=data.me.captain&&data.room.status==="open"&&!(data.paid_cents>0);
+    prizeBtn.hidden=!can;
+    if(can)prizeBtn.textContent=data.room.prize_mode?"🏆 Mudar divisão do prêmio":"🏆 Divisão do prêmio";
   }
   function renderBoxes(){
     var box=ui.boxes;box.textContent="";

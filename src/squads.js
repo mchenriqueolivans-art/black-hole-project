@@ -493,7 +493,13 @@ function cupStarted(t,now=Date.now()){
   if(!t||t.status==="cancelled")return false;
   if(t.status!=="open")return true;
   const ms=Date.parse(t.starts_at);
-  return Number.isFinite(ms)&&ms<=now;
+  if(!Number.isFinite(ms)||ms>now)return false;
+  // Inscrições reabertas DEPOIS do horário marcado (Reabrir inscrições / Reiniciar do zero, dono, 2026-12-03):
+  // o horário antigo não vale mais; o campeonato só começa quando o painel iniciar de novo.
+  const since=new Date(ms).toISOString().slice(0,19).replace("T"," ");
+  const reopened=store.row(`SELECT 1 x FROM audit_logs WHERE entity_id=? AND created_at>=? AND
+      ((event='tournament.status' AND metadata LIKE '%=> open') OR (event='tournament.reopened' AND metadata LIKE '%inscricoes%')) LIMIT 1`,Number(t.id),since);
+  return !reopened;
 }
 function hidraCode(me,roomId,now=Date.now()){
   const r=room(roomId);
@@ -525,4 +531,4 @@ function roomsForTournament(tournamentId){
 }
 
 module.exports={INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
-  setPrize,setPayMode,pay,confirmFree,view,hidraCode,invitables,activeRoomFor,room,roomsForTournament,expireInvites,prizeCents};
+  setPrize,setPayMode,pay,confirmFree,view,hidraCode,cupStarted,invitables,activeRoomFor,room,roomsForTournament,expireInvites,prizeCents};

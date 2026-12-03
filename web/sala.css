@@ -68,7 +68,8 @@
 .bh-sala-hero.has-photo .bh-sala-hero-copy{max-width:min(720px,100%)}
 .bh-sala-hero-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--bh-violet-mute);font-size:.85rem}
 .bh-sala-hero h1{margin:8px 0 0;font-size:clamp(1.5rem,3vw,2.2rem);font-weight:900;font-stretch:var(--bh-display-stretch);text-transform:uppercase;line-height:1}
-.bh-sala-hero-actions{display:flex;gap:10px;flex:none}
+.bh-sala-hero-actions{display:flex;gap:10px;flex:none;flex-wrap:wrap}
+.bh-sala-hero-actions [hidden]{display:none}
 /* Código da sala em vidro espelhado (dono, 2026-12-01): reflexo claro em cima, borda de luz e um brilho que passa. */
 .bh-sala-code{position:relative;overflow:hidden;isolation:isolate;--btn-fg:#fff;color:#fff;border-radius:12px;padding-inline:1.4rem;
   border:1px solid rgba(255,255,255,.34);

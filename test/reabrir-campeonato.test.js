@@ -69,3 +69,18 @@ test("reiniciar no meio (antes de finalizar) e modo inválido",()=>{
   assert.equal(count("SELECT COUNT(*) n FROM matches WHERE tournament_id=?",t.id),0);
   assert.throws(()=>store.reopenTournament(t.id,"qualquer","1"),/Escolha como reabrir/);
 });
+
+test("horário marcado já passou e as inscrições foram reabertas: o campeonato não conta como começado",()=>{
+  const squads=require("../src/squads");
+  const past=new Date(Date.now()-3600000).toISOString();
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:"1",title:"Copa Horário",startsAt:"2027-02-05T20:00",mode:"solo",teamSize:1,capacity:8,feeCents:0,rounds:2});
+  store.updateStatus(t.id,"open","1");
+  store.run("UPDATE tournaments SET starts_at=? WHERE id=?",past,t.id);
+  store.run("UPDATE audit_logs SET created_at=datetime('now','-2 hours') WHERE entity_id=?",t.id); // abriu antes do horário
+  assert.equal(squads.cupStarted(store.tournament(t.id)),true,"chegou a hora: conta como começado");
+  store.updateStatus(t.id,"closed","1");
+  store.reopenTournament(t.id,"inscricoes","1");
+  assert.equal(squads.cupStarted(store.tournament(t.id)),false,"reiniciado depois do horário: espera o painel iniciar de novo");
+  store.updateStatus(t.id,"closed","1");
+  assert.equal(squads.cupStarted(store.tournament(t.id)),true,"iniciou de novo pelo painel");
+});
