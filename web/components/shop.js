@@ -168,6 +168,23 @@ function appCard(){
     <div class="bh-shop-prod-info"><span class="bh-shop-app-kicker">Aplicativo · feito pela BLACK HOLE</span><h3>Hermes Optimizer</h3><p>Otimizador de PC para Windows: Preparar, Otimizar e Modo de Jogo, com tudo reversível.</p>${tag}</div></li>`;
 }
 
+// Hidra AC ao lado do Hermes no topo da loja (dono, 2026-12-03): mesma janela de vidro animada,
+// com as checagens do anti-cheat acendendo em sequência. Download continua só pelo cargo (Discord).
+function hidraCard(){
+  const icon=assetUrl("images/hidra-logo-roxa.webp");
+  const step=(n,t,d)=>`<li class="bh-hm-step s${n}"><i>${n}</i><span><b>${t}</b><small>${d}</small></span><em></em></li>`;
+  return `<li class="bh-shop-prod bh-shop-prod--app" data-shop-cat="aplicativos"><div class="bh-shop-prod-img bh-shop-app-art bh-shop-app-art--hidra" aria-hidden="true"><span class="bh-shop-app-glow"></span>
+    <div class="bh-shop-window bh-shop-window--hm bh-shop-window--card">
+      <div class="bh-shop-window-bar"><img src="${icon}" alt="" width="390" height="360"><b>Hidra AC</b><span><i></i><i></i><i></i></span></div>
+      <div class="bh-hm-body">
+        <ol class="bh-hm-steps">${step(1,"Conectar o PC","Código da partida no app")}${step(2,"Tela ao vivo","A organização acompanha a partida")}${step(3,"Verificação","Arquivos e programas suspeitos")}</ol>
+        <div class="bh-hm-perf"><span>Varredura</span><b><i></i></b><small>em tempo real durante o jogo</small></div>
+      </div>
+      <div class="bh-shop-window-foot"><span class="bh-shop-run">Proteger</span><span class="bh-shop-state"><i></i>Partida protegida</span></div>
+    </div></div>
+    <div class="bh-shop-prod-info"><span class="bh-shop-app-kicker">Anti-cheat · feito pela BLACK HOLE</span><h3>Hidra AC</h3><p>O anti-cheat dos nossos campeonatos: tela ao vivo e verificação do PC durante a partida.</p><span class="bh-shop-soon">Nos campeonatos</span></div></li>`;
+}
+
 function merchCard([shots,name,cat,line,shape]){
   const list=Array.isArray(shots)?shots:[shots],many=list.length>1;
   const photos=list.map((slug,i)=>`<img src="${assetUrl("images/loja/"+slug+".webp")}" alt="${h(name)}${many?` — foto ${i+1} de ${list.length}`:""}" width="${shape==="retrato"?768:1000}" height="${shape==="retrato"?1024:1000}" loading="lazy" decoding="async" data-shop-shot${i?" hidden":""}>`).join("");
@@ -272,7 +289,7 @@ function shopPage(session,{affiliateSent=false,produto="",pagamento=""}={}){
       <div class="bh-shop-wrap">
         <header class="bh-shop-head"><h2>Loja</h2>
           <div class="bh-shop-tabs" role="group" aria-label="Filtrar produtos"${merchCats.length>2?"":" hidden"}>${merchCats.map(([value,label],i)=>`<button type="button" data-shop-filter="${value}" aria-pressed="${i===0?"true":"false"}">${h(label)}</button>`).join("")}</div></header>
-        <ul class="bh-shop-prods" data-shop-grid>${appCard()}${MERCH.map(merchCard).join("")}</ul>
+        <ul class="bh-shop-prods" data-shop-grid>${appCard()}${hidraCard()}${MERCH.map(merchCard).join("")}</ul>
         <p class="bh-shop-prods-note">Coleção em preparação: preços e venda serão anunciados aqui.</p>
 
         <header class="bh-shop-head bh-shop-head--sub"><h2>Digital</h2>

@@ -57,6 +57,8 @@ test("o Hermes Optimizer é o cartão da categoria Aplicativos; sem NoPing nem P
   assert.match(html,/data-shop-filter="aplicativos"/,"filtro Aplicativos na loja");
   assert.match(html,/class="bh-shop-prod bh-shop-prod--app" data-shop-cat="aplicativos"/,"cartão em destaque do app");
   assert.match(html,/<h3>Hermes Optimizer<\/h3>/);
+  assert.match(html,/<h3>Hidra AC<\/h3>/,"Hidra AC ao lado do Hermes");
+  assert.ok(html.indexOf("<h3>Hidra AC</h3>")<html.indexOf("Kit Masculino Preto"),"aplicativos antes das roupas");
   assert.match(html,/bh-shop-window--card/,"janela de vidro animada no quadro");
   assert.doesNotMatch(html,/bh-shop-hero/,"o destaque grande saiu");
   assert.doesNotMatch(html,/P3ninha|NoPing|nopi\.ng/i,"parceiros antigos saíram");

@@ -445,3 +445,8 @@
 .bh-shop-prod--app:hover .bh-shop-app-art .bh-shop-window-bar img{transform:none}
 .bh-shop-window--card{scale:.86}
 @media (max-width:699px){.bh-shop-prod--app .bh-shop-app-art{aspect-ratio:auto;min-height:21rem}.bh-shop-window--card{scale:.92}}
+/* Hidra: um tom mais frio no fundo para diferenciar do Hermes. Os dois apps ocupam a primeira linha. */
+.bh-shop-prod--app .bh-shop-app-art--hidra{background:radial-gradient(120% 90% at 80% 0%,rgba(109,40,217,.55),transparent 60%),radial-gradient(90% 80% at 0% 100%,rgba(56,189,248,.14),transparent 60%),linear-gradient(200deg,#160b2e,#06040e 70%)}
+.bh-shop-app-art--hidra .bh-shop-window-bar img{border-radius:6px}
+@media (min-width:1100px){.bh-shop-prods .bh-shop-prod--app{grid-column:span 2}}
+@media (min-width:700px) and (max-width:1099px){.bh-shop-prods .bh-shop-prod--app{grid-column:1/-1}}
