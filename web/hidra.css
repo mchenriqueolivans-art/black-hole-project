@@ -396,3 +396,10 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 @keyframes bh-hd-viewer-img{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 @media (max-width:640px){.bh-hd-screens{grid-template-columns:1fr}.bh-hd-viewer-meta{display:none}}
 @media (prefers-reduced-motion:reduce){.bh-hd-screen,.bh-hd-screen.is-fresh,.bh-hd-screen.is-arriving,.bh-hd-viewer,.bh-hd-viewer-stage img.is-in,.bh-hd-live::before,.bh-hd-screens .bh-hd-dot[data-on="1"]{animation:none}.bh-hd-screen:hover,.bh-hd-screen:hover .bh-hd-screen-img img{transform:none}}
+
+/* Contas ligadas (dono, 2026-12-03): motivos como etiquetas; forte em roxo, fraca apagada. */
+.bh-hd-links{display:flex;flex-wrap:wrap;gap:6px}
+.bh-hd-link{padding:3px 9px;border-radius:999px;font-size:.72rem;font-weight:700;border:1px solid rgba(255,255,255,.14);color:#a79fc4;background:rgba(255,255,255,.03)}
+.bh-hd-link[data-strong="1"]{color:#ede9fe;border-color:rgba(167,139,250,.55);background:rgba(124,58,237,.22)}
+.bh-hd-demo{margin:0 0 1rem;padding:.7rem 1rem;border-radius:12px;font-size:.85rem;font-weight:600;color:#fde68a;background:rgba(251,191,36,.1);border:1px dashed rgba(251,191,36,.5)}
+.bh-hd-demo a{color:#fff;margin-left:.5rem}

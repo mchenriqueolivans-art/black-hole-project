@@ -720,6 +720,20 @@ const MIGRATIONS=Object.freeze([
     // 2026-12-03 (dono): convite de squad que vence no popup vai para o chat como cartão. Marca simples (in_chat=1)
     // em vez de um status novo, para não reconstruir a tabela por causa do CHECK.
     up:db=>db.exec("ALTER TABLE squad_invites ADD COLUMN in_chat INTEGER NOT NULL DEFAULT 0")
+  },
+  {
+    version:34,
+    name:"contas_ligadas",
+    // 2026-12-03 (dono): achar contas secundárias do Discord. A cada login guarda, embaralhado (HMAC), a marca do
+    // navegador e a internet de quem entrou. Só a staff vê as ligações (página do jogador no Hidra). Nada bane sozinho.
+    up:db=>db.exec(`CREATE TABLE account_marks (
+        discord_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('browser','ip')),
+        value_hash TEXT NOT NULL,
+        first_at INTEGER NOT NULL,
+        last_at INTEGER NOT NULL,
+        PRIMARY KEY(discord_id,kind,value_hash));
+      CREATE INDEX account_marks_value ON account_marks(kind,value_hash);`)
   }
 ]);
 

@@ -139,21 +139,35 @@ function liveTab(session,tournamentId,back){
 
 const REASON_LABEL={periodico:"automático",achado:"por alerta",pedido:"pedido pela staff"};
 /** Aba Telas: o último print de cada PC, como uma parede de câmeras (atualiza a cada 10 s). */
-function screensTab(session,tournamentId,back){
+/*
+ * Telas falsas de teste (dono, 2026-12-03: "coloque 48 telas fakes para sabermos como organizar"): /admin/hidra?aba=telas&teste=48.
+ * Só desenho (SVG na própria página): não cria jogador, PC nem print no banco.
+ */
+function fakeScreens(n,now){
+  const games=["SuperHero","Free Fire","VALORANT","Fate Trigger"];
+  return Array.from({length:Math.min(96,Math.max(1,n))},(_,i)=>{
+    const hue=(i*47)%360,k=i+1;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},55%,28%)"/><stop offset="1" stop-color="hsl(${(hue+60)%360},60%,10%)"/></linearGradient></defs><rect width="480" height="270" fill="url(#g)"/><path d="M0 200 L90 150 L170 185 L260 120 L350 170 L480 110 L480 270 L0 270Z" fill="rgba(0,0,0,.35)"/><circle cx="240" cy="135" r="9" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/><rect x="16" y="16" width="120" height="10" rx="5" fill="rgba(255,255,255,.25)"/><rect x="16" y="16" width="${40+(i*13)%80}" height="10" rx="5" fill="#22c55e"/><rect x="380" y="16" width="84" height="64" rx="6" fill="rgba(0,0,0,.45)" stroke="rgba(255,255,255,.2)"/><rect x="16" y="236" width="160" height="18" rx="4" fill="rgba(0,0,0,.4)"/><text x="24" y="249" font-family="Arial" font-size="11" fill="#fff">${games[i%4]} · teste ${k}</text><text x="464" y="258" text-anchor="end" font-family="Arial" font-size="30" font-weight="700" fill="rgba(255,255,255,.18)">#${k}</text></svg>`;
+    return {id:-k,src:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg),discord_id:"teste-"+k,name:"Jogador teste "+k,online:i%7!==6,
+      created_at:now-((i*17)%60)*1000,reason:i%9===0?"achado":"periodico",game_id:null,game_label:games[i%4],note:"",hidden_windows:0,monitors:1,fake:true};
+  });
+}
+function screensTab(session,tournamentId,back,demo=0){
   const {panel}=adminKit();
   const now=Date.now();
-  const list=hidra.latestScreens({tournamentId,now});
+  const list=demo?fakeScreens(demo,now):hidra.latestScreens({tournamentId,now});
   // Parede de câmeras (dono, 2026-12-03): clique abre em tela cheia (ui/hidra-painel.js); os prints trocam sozinhos.
   const cards=list.map((p,i)=>`<li class="bh-hd-screen" data-on="${p.online?"1":"0"}" data-shot="${Number(p.id)}" data-player="${h(p.discord_id)}" style="--i:${i}">
-      <a href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener" class="bh-hd-screen-img" data-hd-open aria-label="Ver a tela de ${h(p.name)} em tela cheia"><img src="/admin/hidra/print/${Number(p.id)}" alt="Tela de ${h(p.name)}" loading="lazy" width="480" height="270">
+      <a href="${p.fake?"#":"/admin/hidra/print/"+Number(p.id)}" target="_blank" rel="noopener" class="bh-hd-screen-img" data-hd-open aria-label="Ver a tela de ${h(p.name)} em tela cheia"><img src="${p.fake?h(p.src):"/admin/hidra/print/"+Number(p.id)}" alt="Tela de ${h(p.name)}" loading="lazy" width="480" height="270">
         ${p.online?'<span class="bh-hd-live">AO VIVO</span>':""}<span class="bh-hd-screen-zoom" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span>
         ${p.note==="tela-preta"?'<span class="bh-hd-screen-note">O jogo bloqueou a captura (tela preta)</span>':""}${p.hidden_windows>0?`<span class="bh-hd-screen-note">${Number(p.hidden_windows)} janela(s) escondida(s) do print</span>`:""}</a>
       <div class="bh-hd-screen-info"><span class="bh-hd-dot" data-on="${p.online?"1":"0"}" aria-hidden="true"></span>
-        <a href="/admin/hidra/jogador/${h(p.discord_id)}"><b>${h(p.name)}</b></a>
-        <small>${h(ago(p.created_at,now))} · ${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):""}${p.monitors>1?` · ${Number(p.monitors)} monitores na imagem`:""}</small></div>
+        <a href="${p.fake?"/admin/hidra?aba=telas&amp;teste=48":"/admin/hidra/jogador/"+h(p.discord_id)}"><b>${h(p.name)}</b></a>
+        <small>${h(ago(p.created_at,now))} · ${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):p.game_label?" · "+h(p.game_label):""}${p.monitors>1?` · ${Number(p.monitors)} monitores na imagem`:""}</small></div>
       ${p.online?"":'<small class="bh-hd-sub">Sem sinal</small>'}
     </li>`).join("");
-  return panel("Telas dos jogadores",cards?`<ul class="bh-hd-screens">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print ainda. Os prints chegam sozinhos a cada 1 minuto enquanto o jogo do campeonato está aberto.</p>',
+  const demoBar=demo?`<p class="bh-hd-demo">Modo teste: ${list.length} telas falsas, só para ver a organização. Nada disso existe no banco. <a href="/admin/hidra?aba=telas">Sair do teste</a></p>`:"";
+  return demoBar+panel("Telas dos jogadores",cards?`<ul class="bh-hd-screens">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print ainda. Os prints chegam sozinhos a cada 1 minuto enquanto o jogo do campeonato está aberto.</p>',
     {hint:"Último print de cada PC. Chegam sozinhos a cada 1 min com o jogo aberto, e na hora de um alerta grave. Clique numa tela para ver em tela cheia (setas trocam de jogador, Esc fecha)."});
 }
 
@@ -239,7 +253,7 @@ function findingRows(session,list,back,{showPlayer=true}={}){
     </li>`).join("");
 }
 
-function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType=""}={}){
+function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0}={}){
   const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
@@ -250,7 +264,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType=""}
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
   let content="";
   if(current==="ao-vivo")content=liveTab(session,tournamentId,back);
-  else if(current==="telas")content=screensTab(session,tournamentId,back);
+  else if(current==="telas")content=screensTab(session,tournamentId,back,demo);
   else if(current==="fila")content=require("./hidra-fila").queueTab(session,back);
   else if(current==="jogadores")content=J.playersTab(session,q,back);
   else if(current==="regras")content=require("./hidra-regras").rulesTab(session,back,rules);
@@ -389,7 +403,16 @@ function discordTab(session,d,dc,back){
   const synced=a?.guilds_synced_at?`Lista do login de ${when(a.guilds_synced_at)}.`:"Ainda sem lista: aparece quando o jogador entrar de novo no site com o Discord.";
   const n=dc.counts;
   const summary=`<p class="bh-hd-sub">${n.total} servidor(es) · <b>${n.bad}</b> marcado(s) como cheat · <b>${n.keyword}</b> com nome suspeito. ${h(synced)}</p>`;
+  // Contas ligadas (dono, 2026-12-03): outras contas do Discord da mesma pessoa, por navegador, PC e internet.
+  const linked=require("../../src/contas-ligadas").linkedAccounts(d.discord_id);
+  const linkRows=linked.map(x=>`<tr${x.banned?' data-sev="high"':""}>
+      <td><a href="/admin/hidra/jogador/${h(x.discord_id)}"><b>${h(x.name)}</b></a><small class="bh-hd-sub">${h(x.discord_id)}</small></td>
+      <td><span class="bh-hd-links">${x.reasons.map(r=>`<span class="bh-hd-link" data-strong="${r.strong?"1":"0"}" title="${h(when(r.at))}">${h(r.text)}</span>`).join("")}</span></td>
+      <td>${x.banned?'<span class="bh-hd-sev" data-sev="high">BANIDA</span>':x.strong?'<span class="bh-hd-sev" data-sev="medium">pista forte</span>':'<span class="bh-hd-sub">pista fraca</span>'}</td></tr>`).join("");
   return panel("Conta do Discord",who,{hint:"Dados que o próprio Discord entrega no login. Conta criada há poucos dias pode ser conta secundária (smurf) de quem já foi banido."})
+    +panel("Contas ligadas"+(linked.length?" ("+linked.length+")":""),table("Contas ligadas",'<th>Conta</th><th>Por quê</th><th></th>',linkRows,
+      "Nenhuma conta ligada. O navegador e a internet passam a ser anotados a cada login com o Discord (desde 3 Dez); o PC vem do Hidra AC.",3),
+      {hint:"Prováveis contas secundárias do mesmo jogador. Mesmo navegador e mesmo PC são pistas fortes. Mesma internet é pista fraca: pode ser família ou lan house (internet com mais de 5 contas não aparece). Nada aqui bane ou alerta sozinho.",flush:true})
     +panel("Servidores em que ele está",summary+table("Servidores do Discord",'<th>Servidor</th><th>Pista</th><th class="is-num">Outros jogadores do site</th><th></th>',rows,"Nenhum servidor guardado ainda.",4),
       {hint:"Marcar como cheat vale para todos: o servidor aparece em vermelho em qualquer jogador que esteja nele. Nome suspeito é só pista (ex.: servidor de macro de mouse). Estar num servidor não é prova: nada aqui bane ou alerta sozinho.",flush:true});
 }

@@ -162,9 +162,14 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(loginGuilds){try{require("./hidra-discord").saveGuilds(user.id,loginGuilds);}catch(error){console.error("[HIDRA] servidores do Discord:",error.message);}}
     const refCode=cookies(req)[REF_COOKIE];
     if(isNewAccount&&refCode){try{referrals.attachReferral(user.id,refCode);}catch{/* convite inválido: segue o login */}}
+    // Contas ligadas (dono, 2026-12-03): marca do navegador + internet, embaralhadas, para achar conta secundária.
+    const links=require("./contas-ligadas");
+    const navMark=links.validBrowserId(cookies(req)[links.BROWSER_COOKIE])?cookies(req)[links.BROWSER_COOKIE]:links.newBrowserId();
+    try{const kit=require("./http-kit");links.record(user.id,{browserId:navMark,ip:kit.ipKey(kit.clientIp(req,config.trustProxy))});}
+    catch(error){console.error("[CONTAS] marca do login:",error.message);}
     const authSession=community.newSession(user.id,isAdmin);
     return redirect(res,afterLogin(destination,isAdmin,returnTo),{
-      "Set-Cookie":[cookie(SESSION_COOKIE,authSession.token,14*86400),cookie(STATE_COOKIE,"",0),...(refCode?[cookie(REF_COOKIE,"",0)]:[])]
+      "Set-Cookie":[cookie(SESSION_COOKIE,authSession.token,14*86400),cookie(STATE_COOKIE,"",0),cookie(links.BROWSER_COOKIE,navMark,links.BROWSER_MAX_AGE),...(refCode?[cookie(REF_COOKIE,"",0)]:[])]
     });
   }
   function checkCsrf(req,res,session,form) {
