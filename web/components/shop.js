@@ -187,8 +187,66 @@ function merchCard([shots,name,cat,line,shape]){
     <div class="bh-shop-prod-info"><h3>${h(name)}</h3><p>${h(line)}</p><span class="bh-shop-soon">Em breve</span></div></li>`;
 }
 
-function shopPage(session,{affiliateSent=false}={}){
+// Planos do Hermes Optimizer (migração 35). O app abre /loja?produto=hermes-…&pagamento=pix|cartao.
+// Meses de cada plano para o "por mês" e a economia contra o plano de 30 dias (mesma conta do app).
+const HERMES_MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-6-meses":6,"hermes-1-ano":12};
+const HERMES_SLUGS=Object.keys(HERMES_MONTHS);
+const isHermes=slug=>Object.prototype.hasOwnProperty.call(HERMES_MONTHS,slug);
+
+function hermesSection(session,products,{produto="",pagamento=""}={}){
+  const plans=HERMES_SLUGS.map(slug=>products.find(p=>p.slug===slug)).filter(Boolean);
+  if(!plans.length)return "";
+  const chosen=isHermes(produto)&&plans.some(p=>p.slug===produto)?produto:(plans.find(p=>p.slug==="hermes-1-ano")||plans[0]).slug;
+  const method=pagamento==="cartao"?"cartao":"pix";
+  const base=plans.find(p=>p.slug==="hermes-30-dias");
+  const label=p=>String(p.name).replace(/^Hermes Optimizer\s*·\s*/,"");
+  const tile=p=>{
+    const months=HERMES_MONTHS[p.slug];
+    const perMonth=Math.round(p.price_cents/months);
+    const save=base&&months>1?Math.round((1-perMonth/base.price_cents)*100):0;
+    return `<label class="bh-hp-plan${p.slug==="hermes-1-ano"?" is-best":""}">
+      <input type="radio" name="slug" value="${h(p.slug)}"${p.slug===chosen?" checked":""}>
+      ${p.slug==="hermes-1-ano"?'<span class="bh-hp-best">Melhor valor</span>':""}
+      <span class="bh-hp-name">${h(label(p))}</span>
+      <strong class="bh-hp-price">${h(money(p.price_cents))}</strong>
+      <span class="bh-hp-month">${months<1?"acesso por 15 dias":`${h(money(perMonth))}/mês`}</span>
+      ${save>0?`<span class="bh-hp-save">Economize ${save}%</span>`:""}
+    </label>`;
+  };
+  const payOn=config.paymentsEnabled;
+  const next="/entrar?next="+encodeURIComponent(`/loja?produto=${chosen}&pagamento=${method}#hermes`);
+  const action=!session
+    ? `<a class="bh-shop-btn bh-shop-btn--main bh-hp-go" href="${h(next)}">Entrar com Discord para assinar</a>`
+    : payOn
+      ? `<button class="bh-shop-btn bh-shop-btn--main bh-hp-go" type="submit">Ir para o pagamento</button>`
+      : `<button class="bh-shop-btn bh-shop-btn--main bh-hp-go" type="button" disabled>Pagamento em breve</button>`;
+  const note=!session?"A assinatura fica na sua conta do Discord. Depois de entrar, você volta para cá com o plano escolhido."
+    : payOn?`Você vai para o Mercado Pago. Lá, escolha ${method==="pix"?"Pix (aprova na hora)":"cartão de crédito"} na tela de pagamento.`
+      :"O pagamento pelo site abre quando o Mercado Pago for ativado. Nenhuma cobrança é feita agora.";
+  return `<section class="bh-shop-section bh-hp" id="hermes">
+    <div class="bh-shop-wrap">
+      <header class="bh-shop-head"><h2>Hermes Optimizer</h2><span class="bh-hp-tag">Assinatura</span></header>
+      <form class="bh-hp-form" method="post" action="/loja/comprar">
+        ${session?`<input type="hidden" name="csrf" value="${h(session.csrf)}">`:""}
+        <div class="bh-hp-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}</div>
+        <div class="bh-hp-foot">
+          <div class="bh-hp-methods" role="radiogroup" aria-label="Forma de pagamento">
+            <label class="bh-hp-method"><input type="radio" name="pagamento" value="pix"${method==="pix"?" checked":""}><b>Pix</b><span>Aprova na hora</span></label>
+            <label class="bh-hp-method"><input type="radio" name="pagamento" value="cartao"${method==="cartao"?" checked":""}><b>Cartão</b><span>Crédito</span></label>
+          </div>
+          ${action}
+        </div>
+        <p class="bh-shop-note bh-hp-note">${h(note)}</p>
+      </form>
+    </div>
+  </section>`;
+}
+
+function shopPage(session,{affiliateSent=false,produto="",pagamento=""}={}){
   const products=licensing.products({activeOnly:true});
+  // Quem chega pelo app (link com ?produto=hermes-…) vê os planos primeiro.
+  const fromApp=isHermes(produto);
+  const hermes=hermesSection(session,products,{produto,pagamento});
   const cat=p=>p.category||"otimizador";
   const itens=products.filter(p=>cat(p)==="item");
   const moedas=products.filter(p=>cat(p)==="moeda");
@@ -237,7 +295,9 @@ function shopPage(session,{affiliateSent=false}={}){
 
   const body=`<div class="bh-shop">
     ${affiliateSent?'<p class="bh-shop-flash" role="status">Pedido de afiliado enviado. A equipe vai entrar em contato.</p>':""}
+    ${fromApp?hermes:""}
     ${promo()}
+    ${fromApp?"":hermes}
 
     <section class="bh-shop-section" id="loja">
       <div class="bh-shop-wrap">
@@ -271,4 +331,4 @@ function redeemDone(session,productName){
     </div></div></section>`;
   return c.page({title:"Código resgatado",body});
 }
-module.exports={redeemPage,shopPage,redeemDone,merchCard};
+module.exports={redeemPage,shopPage,redeemDone,merchCard,HERMES_SLUGS};

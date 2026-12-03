@@ -734,6 +734,22 @@ const MIGRATIONS=Object.freeze([
         last_at INTEGER NOT NULL,
         PRIMARY KEY(discord_id,kind,value_hash));
       CREATE INDEX account_marks_value ON account_marks(kind,value_hash);`)
+  },
+  {
+    version:35,
+    name:"planos_hermes",
+    // 2026-12-03 (dono): planos do Hermes Optimizer à venda na /loja (o app abre /loja?produto=hermes-…).
+    // Mesmos preços do app (HermesPlans.cs). INSERT OR IGNORE: um produto já cadastrado à mão fica como está.
+    up:db=>{
+      const add=db.prepare("INSERT OR IGNORE INTO products(slug,name,description,price_cents,active,category) VALUES(?,?,?,?,1,'otimizador')");
+      for(const [slug,name,cents] of [
+        ["hermes-15-dias","Hermes Optimizer · 15 dias",1729],
+        ["hermes-30-dias","Hermes Optimizer · 30 dias",3458],
+        ["hermes-3-meses","Hermes Optimizer · 3 meses",8990],
+        ["hermes-6-meses","Hermes Optimizer · 6 meses",15990],
+        ["hermes-1-ano","Hermes Optimizer · 1 ano",27990]
+      ])add.run(slug,name,"Assinatura do Hermes Optimizer.",cents);
+    }
   }
 ]);
 

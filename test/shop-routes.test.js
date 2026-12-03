@@ -57,8 +57,35 @@ test("a loja destaca o P3ninha Otimizador e manda a compra para o site dele",asy
   assert.match(html,/P3ninha <span>Otimizador<\/span>/,"o destaque é o P3ninha Otimizador");
   assert.match(html,/href="https:\/\/p3ninha\.com\/checkout\?escolher=1&ref=DESCONTO" target="_blank" rel="noopener"/,"compra no site do P3ninha, em outra aba");
   assert.doesNotMatch(html,/\/resgatar/,"o site não oferece mais resgate de código");
-  assert.doesNotMatch(html,/\/loja\/comprar/,"a compra interna não aparece na vitrine");
+  assert.doesNotMatch(html,/value="otimizador-pro"/,"produto avulso do otimizador não vira compra na vitrine");
   assert.doesNotMatch(html,/ style="/);
+});
+
+test("planos do Hermes: o link do app escolhe plano e pagamento; pagamento desligado não cobra",async()=>{
+  const {HERMES_SLUGS}=require("../web/components/shop");
+  for(const slug of HERMES_SLUGS)assert.ok(lic.product(slug),"produto "+slug+" cadastrado pela migração 35");
+  assert.equal(lic.product("hermes-1-ano").price_cents,27990);
+  assert.equal(lic.product("hermes-30-dias").price_cents,3458);
+
+  const html=await (await get("/loja?produto=hermes-3-meses&pagamento=cartao",sAna)).text();
+  assert.ok(html.indexOf('id="hermes"')<html.indexOf("data-shop-promo"),"vindo do app, os planos aparecem primeiro");
+  assert.match(html,/value="hermes-3-meses" checked/);
+  assert.match(html,/value="cartao" checked/);
+  assert.match(html,/Pagamento em breve/,"com o Mercado Pago desligado, o botão diz a verdade");
+  assert.match(html,/Economize 33%/,"1 ano: R\$ 23,33/mês contra R\$ 34,58");
+
+  const padrao=await (await get("/loja",sAna)).text();
+  assert.match(padrao,/value="hermes-1-ano" checked/,"sem link, o plano anual vem marcado");
+  assert.match(padrao,/value="pix" checked/);
+  assert.ok(padrao.indexOf('id="hermes"')>padrao.indexOf("data-shop-promo"));
+
+  const visitante=await (await get("/loja?produto=hermes-15-dias")).text();
+  assert.match(visitante,/href="\/entrar\?next=%2Floja%3Fproduto%3Dhermes-15-dias%26pagamento%3Dpix%23hermes"/,"visitante entra e volta ao plano");
+  assert.doesNotMatch(visitante,/name="csrf"/);
+
+  const compra=await form("/loja/comprar",sAna,{slug:"hermes-1-ano"});
+  assert.notEqual(compra.status,302,"sem Mercado Pago ligado, nenhuma cobrança começa");
+  assert.equal(lic.myOrders(ana).filter(o=>/hermes/i.test(o.product_name||"")).length,0);
 });
 
 test("resgate de código não existe mais no site: API e formulário recusam",async()=>{

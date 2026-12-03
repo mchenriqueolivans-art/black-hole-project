@@ -29,7 +29,8 @@ test("produto: validação de slug, nome e preço",()=>{
   assert.throws(()=>lic.createProduct({slug:"ok",name:"A",priceCents:10}),/Nome/);
   assert.throws(()=>lic.createProduct({slug:"ok",name:"Nome",priceCents:-1}),/Preço/);
   assert.equal(lic.product("otimizador-pro").name,"Otimizador PRO");
-  assert.deepEqual(lic.products({activeOnly:true}).map(p=>p.slug),["otimizador-pro"]);
+  // Os planos hermes-* vêm da migração 35; aqui só conta o produto criado neste teste.
+  assert.deepEqual(lic.products({activeOnly:true}).map(p=>p.slug).filter(s=>!s.startsWith("hermes-")),["otimizador-pro"]);
 });
 
 test("pedido exige conta e produto ativo",()=>{

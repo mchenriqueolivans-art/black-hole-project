@@ -275,7 +275,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const session=getSession(req);
     // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
     if(!session&&method==="GET"&&path==="/guildas") {send(res,200,newGuilds.guildDirectory(null,u.searchParams.get("game")||""));return true;}
-    if(!session&&method==="GET"&&path==="/loja") {send(res,200,newShop.shopPage(null,{}));return true;}
+    if(!session&&method==="GET"&&path==="/loja") {send(res,200,newShop.shopPage(null,{produto:u.searchParams.get("produto")||"",pagamento:u.searchParams.get("pagamento")||""}));return true;}
     // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
     // Discord e volta para a mesma página. Um POST sem sessão não é repetido depois.
     if(!session){if(isGuildPost&&wantsJson(req))guildJson(res,401,{ok:false,error:"Entre com Discord para continuar."});
@@ -298,7 +298,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
-      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado"}));return true;}
+      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",produto:u.searchParams.get("produto")||"",pagamento:u.searchParams.get("pagamento")||""}));return true;}
       // O resgate de código pelo site foi aposentado (2026-11-20): o endereço antigo leva à loja.
       if(path==="/resgatar") {redirect(res,"/loja");return true;}
     }
