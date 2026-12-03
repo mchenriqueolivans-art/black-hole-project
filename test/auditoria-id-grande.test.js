@@ -19,3 +19,12 @@ test("novos registros guardam o id do Discord no texto, sem estourar o número",
   store.audit("result.save",42,"1","x");
   assert.equal(store.row("SELECT entity_id e FROM audit_logs ORDER BY id DESC LIMIT 1").e,42,"ids pequenos continuam iguais");
 });
+
+test("auditoria do Hidra apaga sozinha depois de 24 horas; o resto da auditoria fica",()=>{
+  store.run("INSERT INTO audit_logs(event,actor,metadata,created_at) VALUES('hidra.view.player','1','velho',datetime('now','-25 hours')),('hidra.ban','1','novo',datetime('now','-2 hours')),('result.save','1','pagamento velho',datetime('now','-3 days'))");
+  require("../src/hidra-ac").purgeOld();
+  assert.equal(store.row("SELECT COUNT(*) n FROM audit_logs WHERE metadata='velho'").n,0,"hidra com mais de 24h sai");
+  assert.equal(store.row("SELECT COUNT(*) n FROM audit_logs WHERE metadata='novo'").n,1,"hidra recente fica");
+  assert.equal(store.row("SELECT COUNT(*) n FROM audit_logs WHERE metadata='pagamento velho'").n,1,"outros registros ficam");
+  assert.match(auditTab({userId:"1",csrf:"x"}),/somem sozinhos depois de 24 horas/);
+});

@@ -155,13 +155,13 @@ function auditTab(session,{only=""}={}){
       <td>${h(when(Date.parse(String(r.created_at).replace(" ","T")+"Z")))}</td>
       <td>${h(r.display_name||r.username||r.actor||"—")}</td>
       <td>${h(auditLabel(r.event))}</td>
-      <td>${target(r.metadata)} <small class="bh-hd-sub">${h(String(r.metadata||"").replace(/^\d{16,22}:?\s*/,"").slice(0,140))}</small></td></tr>`).join("");
+      <td>${target(r.metadata)} <small class="bh-hd-sub">${h(String(r.metadata||"").replace(/^(id:)?\d{16,22}:?\s*/,"").slice(0,140))}</small></td></tr>`).join("");
   const crypto=require("../../src/hidra-crypto").enabled();
   const sec=`<p class="bh-hd-flash ${crypto?"is-ok":"is-error"}" role="status">${crypto
     ?"<b>Prints e telagens criptografados no servidor.</b> Quem copiar os arquivos do servidor não consegue abrir sem a chave."
     :"<b>Prints e telagens NÃO estão criptografados.</b> Falta configurar a variável HIDRA_DATA_KEY no servidor."}</p>`;
   const tabs=[["","Tudo"],["acoes","Ações"],["acessos","Acessos"]].map(([k,t])=>`<a href="/admin/hidra?aba=auditoria${k?"&tipo="+k:""}"${k===only?' aria-current="page"':""}>${t}</a>`).join("");
-  return sec+`<nav class="bh-hd-ptabs" aria-label="Filtro da auditoria">${tabs}</nav>`+panel("Auditoria",table("Auditoria do Hidra AC",'<th>Quando</th><th>Quem</th><th>O que fez</th><th>Jogador / detalhe</th>',body,"Nada registrado ainda.",4),
+  return sec+`<p class="bh-hd-sub">Os registros da auditoria somem sozinhos depois de 24 horas.</p><nav class="bh-hd-ptabs" aria-label="Filtro da auditoria">${tabs}</nav>`+panel("Auditoria",table("Auditoria do Hidra AC",'<th>Quando</th><th>Quem</th><th>O que fez</th><th>Jogador / detalhe</th>',body,"Nada registrado ainda.",4),
     {hint:"Últimos 300 registros. Acessos contam uma vez a cada 10 minutos por pessoa e jogador. Em destaque: ações que apagam dados, banem ou mudam regras.",flush:true});
 }
 

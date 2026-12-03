@@ -1194,6 +1194,7 @@ function playerDetail(discordId,now=Date.now()){
 
 // ---- limpeza ----------------------------------------------------------------------------------
 /** Prints com mais de 7 dias e códigos vencidos saem. Chamado de hora em hora pelo servidor. */
+const AUDIT_KEEP_MS=24*60*60*1000;
 function purgeOld(now=Date.now()){
   const old=store.all("SELECT id,file FROM hidra_prints WHERE created_at<?",now-PRINT_KEEP_MS);
   for(const p of old){
@@ -1209,6 +1210,8 @@ function purgeOld(now=Date.now()){
   // Arquivos vistos há mais de 60 dias saem (os marcados como cheat continuam em hidra_signatures).
   store.run("DELETE FROM hidra_file_sightings WHERE last_seen<?",now-FINDINGS_KEEP_MS);
   store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
+  // Auditoria do Hidra apaga sozinha depois de 24 horas (dono, 2026-12-03). Só eventos hidra.*: pagamentos e pontuação ficam.
+  store.run("DELETE FROM audit_logs WHERE event LIKE 'hidra.%' AND created_at<?",new Date(now-AUDIT_KEEP_MS).toISOString().slice(0,19).replace("T"," "));
   return old.length;
 }
 
