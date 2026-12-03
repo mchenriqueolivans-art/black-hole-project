@@ -141,3 +141,24 @@ test("líder cancela a inscrição ou exclui o time em até 30 min; depois não 
   store.updateStatus(t.id,"closed","1");
   assert.throws(()=>squads.cancelRegistration(c.cap,c.r.id,{},now),/já começou/);
 });
+
+test("organização confere os times antes de iniciar: recusa inscrito ou sala montando",()=>{
+  const squads=require("../src/squads");
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:"1",title:"Copa Conferir",startsAt:"2027-02-05T20:00",mode:"squad",teamSize:4,capacity:8,feeCents:0,rounds:2});
+  store.updateStatus(t.id,"open","1");
+  // time inscrito (confirmado pelo ADM) é recusado: inscrição cancelada e sala fechada
+  const capA=user();const a=squads.createRoom(capA,t.id,"Time Recusado");
+  const regId=squads.adminConfirm(a.id,"1").registration_id;
+  squads.adminRefuse({registrationId:regId},"1");
+  assert.equal(store.row("SELECT status FROM registrations WHERE id=?",regId).status,"cancelled");
+  assert.equal(squads.room(a.id).status,"cancelled");
+  assert.throws(()=>squads.adminRefuse({registrationId:regId},"1"),/já está fora/);
+  // sala ainda montando é recusada direto
+  const b=squads.createRoom(user(),t.id,"Sala Montando");
+  squads.adminRefuse({roomId:b.id},"1");
+  assert.equal(squads.room(b.id).status,"cancelled");
+  // depois de iniciar, não dá mais para recusar
+  const c=squads.createRoom(user(),t.id,"Sala Tarde");
+  store.updateStatus(t.id,"closed","1");
+  assert.throws(()=>squads.adminRefuse({roomId:c.id},"1"),/já começou/);
+});

@@ -392,3 +392,8 @@
 .bh-adm-nav-group ~ a svg{width:17px;height:17px;opacity:.8}
 .bh-adm-nav-badge{margin-left:auto;min-width:1.4rem;padding:.05rem .4rem;border-radius:999px;background:#ef4444;color:#fff;
   font-style:normal;font-size:.7rem;font-weight:800;text-align:center;box-shadow:0 0 14px -2px rgba(239,68,68,.8)}
+/* Conferir os times antes de iniciar (2026-12-03) */
+.bh-adm-review-team{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0;flex:1 1 20rem}
+.bh-adm-review-team small{flex-basis:100%;overflow-wrap:anywhere}
+.bh-adm-review-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bh-adm-review li{border-style:solid}

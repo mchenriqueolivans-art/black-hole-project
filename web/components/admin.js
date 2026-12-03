@@ -254,7 +254,7 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
       +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Reabrir a '+h(roundSettings[last-1].label)+' para corrigir (ela volta para a tela de lançamento)</span></label>'
       +c.button({label:"Reabrir para corrigir",variant:"ghost",type:"submit"})+'</form></div></details>':"";
     // Times montando a sala (dono, 2026-12-02): o ADM confirma direto aqui, mesmo incompleto.
-    const rooms=t.status==="closed"||t.status==="open"?store.all("SELECT r.id,r.name,(SELECT COUNT(*) FROM squad_members m WHERE m.room_id=r.id AND m.reserve=0) n FROM squad_rooms r WHERE r.tournament_id=? AND r.status='open' ORDER BY r.id",t.id):[];
+    const rooms=t.status==="closed"?store.all("SELECT r.id,r.name,(SELECT COUNT(*) FROM squad_members m WHERE m.room_id=r.id AND m.reserve=0) n FROM squad_rooms r WHERE r.tournament_id=? AND r.status='open' ORDER BY r.id",t.id):[];
     const roomsBlock=rooms.length?panel("Times montando a sala",'<p class="bh-hint">Ainda não entraram no campeonato. Confirme para lançar as quedas com eles (mesmo incompletos).</p><ul class="bh-adm-rooms">'
       +rooms.map(x=>'<li><span><b>'+h(x.name)+'</b> <small>'+Number(x.n)+' de '+Number(t.players_per_team||4)+' jogadores</small></span><form method="post" action="/admin/salas/confirmar">'+hidden+'<input type="hidden" name="sala" value="'+Number(x.id)+'">'+c.button({label:"Confirmar no campeonato",type:"submit",size:"sm"})+'</form></li>').join("")+'</ul>'):"";
     if(!regs.length&&rooms.length)main="";
@@ -334,7 +334,9 @@ function statusControls(t,hidden,paidNotOpen){
   const steps='<ol class="bh-flow-steps" aria-label="Passo a passo do campeonato">'+STEPS.map(([n,label,sub])=>{const st=stepState(n);
     return '<li class="bh-flow-step" data-state="'+st+'"'+(st==="now"?' aria-current="step"':"")+'><span class="bh-flow-dot" aria-hidden="true">'+(st==="done"?"✓":n)+'</span><span class="bh-flow-txt"><b>'+h(label)+'</b><small>'+h(sub)+'</small></span></li>';}).join("")+'</ol>';
   const now=(kicker,title,text,cta,extra="")=>'<div class="bh-flow-now"><div class="bh-flow-copy"><span class="bh-flow-kicker">'+h(kicker)+'</span><h3>'+h(title)+'</h3><p>'+text+'</p></div><div class="bh-flow-cta">'+cta+'</div>'+extra+'</div>';
-  const statusForm=(status,label,variant="")=>'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="'+status+'">'+(status==="closed"?'<input type="hidden" name="voltar" value="pontuacao">':"")+c.button({label,variant,type:"submit"})+'</form>';
+  const forming=store.row("SELECT COUNT(*) n FROM squad_rooms WHERE tournament_id=? AND status='open'",t.id).n;
+  const startAsk=t.status==="open"?' data-bh-confirm="'+h(Number(ct.confirmed)+(Number(ct.confirmed)===1?" time inscrito":" times inscritos")+". As inscrições fecham e os times ficam travados."+(forming?" "+forming+(forming===1?" time ainda montando a sala fica de fora.":" times ainda montando a sala ficam de fora."):""))+'" data-bh-confirm-title="Iniciar o campeonato?" data-bh-confirm-ok="Iniciar campeonato"':"";
+  const statusForm=(status,label,variant="")=>'<form method="post" action="/admin/status"'+(status==="closed"?startAsk:"")+'>'+hidden+'<input type="hidden" name="status" value="'+status+'">'+(status==="closed"?'<input type="hidden" name="voltar" value="pontuacao">':"")+c.button({label,variant,type:"submit"})+'</form>';
   // Reabrir (dono, 2026-12-02: refazer uma queda ou reiniciar o campeonato por uso de xiter). Recolhido.
   const reopenForm=(modo,title,text,ack,label,variant)=>'<form method="post" action="/admin/reabrir" class="bh-adm-reopen">'+hidden
     +'<input type="hidden" name="modo" value="'+modo+'"><p><strong>'+title+'</strong><br>'+text+'</p>'
@@ -349,7 +351,7 @@ function statusControls(t,hidden,paidNotOpen){
   const note=paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':"";
   // Publicar pelo próprio site (dono, 2026-12-01): o rascunho abre as inscrições aqui, sem precisar do Discord.
   if(t.status==="draft")body=note+now("Agora · passo 1","Publicar o campeonato","Rascunho: ninguém vê ainda. Ao publicar, ele aparece na página do jogo e as inscrições abrem.",statusForm("open","Publicar e abrir inscrições"));
-  else if(t.status==="open")body=note+now("Agora · passo 1","Inscrições abertas",'<b class="bh-flow-big">'+Number(ct.confirmed)+'</b> de '+Number(t.capacity)+' vagas confirmadas. Quando estiver pronto, inicie: as inscrições fecham e os times ficam travados.',statusForm("closed","Iniciar campeonato"));
+  else if(t.status==="open")body=note+now("Agora · passo 1","Inscrições abertas",'<b class="bh-flow-big">'+Number(ct.confirmed)+'</b> de '+Number(t.capacity)+' vagas confirmadas. Confira os times logo abaixo (confirme ou recuse) e depois inicie: as inscrições fecham e os times ficam travados.',statusForm("closed","Iniciar campeonato"));
   else if(started&&!finished){
     const fin='<form method="post" action="/admin/finalizar" class="bh-flow-finish">'+hidden
       +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Encerrar com '+confirmed+' '+(confirmed===1?"queda":"quedas")+' e publicar o campeão</span></label>'
@@ -419,6 +421,32 @@ function tournamentTabs(t,current,inscritos){
   const base="/admin/torneio/"+t.id;
   return `<nav class="bh-adm-tabs" aria-label="Seções do campeonato">${TOURNAMENT_TABS.map(([key,text])=>`<a href="${key==="quedas"?base+"/pontuacao":key==="resumo"?base:base+"?aba="+key}"${key===current?' aria-current="page"':""}>${h(text)}${key==="inscritos"?`<span>${Number(inscritos)}</span>`:""}</a>`).join("")}</nav>`;
 }
+/**
+ * Conferir os times antes de iniciar (dono, 2026-12-03: "confirmamos os times e suas inscrições ou recusamos").
+ * Só com inscrições abertas: inscritos (com Recusar) e salas ainda montando (Confirmar ou Recusar).
+ */
+const REG_LABEL={confirmed:["Inscrito","1"],pending:["Aguardando pagamento","0"],review:["Pagamento em revisão","0"]};
+function reviewTeams(t,hidden,regs){
+  if(t.status!=="open")return "";
+  const size=Number(t.players_per_team||4);
+  const active=regs.filter(r=>REG_LABEL[r.status]);
+  const rooms=store.all("SELECT r.id,r.name,(SELECT COUNT(*) FROM squad_members m WHERE m.room_id=r.id AND m.reserve=0) n FROM squad_rooms r WHERE r.tournament_id=? AND r.status='open' ORDER BY r.id",t.id);
+  const refuse=(field,id,name)=>'<form method="post" action="/admin/times/recusar" data-bh-confirm="'+h(name)+' sai do campeonato e a sala do time é fechada. Os jogadores podem montar outro time enquanto as inscrições estiverem abertas." data-bh-confirm-title="Recusar '+h(name)+'?" data-bh-confirm-ok="Recusar time">'
+    +hidden+'<input type="hidden" name="'+field+'" value="'+Number(id)+'">'+c.button({label:"Recusar",variant:"danger",type:"submit",size:"sm"})+'</form>';
+  const regRows=active.map(r=>{const [label,on]=REG_LABEL[r.status];
+    return '<li><span class="bh-adm-review-team"><b>'+h(r.team_name)+'</b> <span class="bh-adm-room-pill" data-on="'+on+'">'+h(label)+'</span>'
+      +'<small>'+r.players.length+' de '+size+' · '+(r.players.map(p=>h(p.game_name)).join(", ")||"sem jogadores")+'</small></span>'
+      +'<span class="bh-adm-review-acts">'+refuse("inscricao",r.id,r.team_name)+'</span></li>';}).join("");
+  const roomRows=rooms.map(x=>'<li><span class="bh-adm-review-team"><b>'+h(x.name)+'</b> <span class="bh-adm-room-pill" data-on="0">Montando a sala</span><small>'+Number(x.n)+' de '+size+' jogadores · ainda não entrou</small></span>'
+    +'<span class="bh-adm-review-acts"><form method="post" action="/admin/salas/confirmar">'+hidden+'<input type="hidden" name="sala" value="'+Number(x.id)+'"><input type="hidden" name="voltar" value="resumo">'+c.button({label:"Confirmar",type:"submit",size:"sm"})+'</form>'
+    +refuse("sala",x.id,x.name)+'</span></li>').join("");
+  const body=active.length||rooms.length
+    ?'<ul class="bh-adm-rooms bh-adm-review">'+regRows+roomRows+'</ul>'
+    :'<p class="bh-adm-empty">Nenhum time ainda. Quando os times entrarem, eles aparecem aqui para você conferir.</p>';
+  const hint=rooms.length?rooms.length+(rooms.length===1?" time ainda montando: confirme ou recuse antes de iniciar.":" times ainda montando: confirme ou recuse antes de iniciar."):"Confira os times antes de iniciar. Depois de iniciado, os times ficam travados.";
+  return '<div id="conferir-times">'+panel("Conferir os times",body,{hint})+'</div>';
+}
+
 /** /admin/torneio/:id — gestão de um campeonato, uma aba por assunto (?aba=). */
 function adminTournament(t,session,wantedTab=""){
   const tab=pickTab(TOURNAMENT_TABS.filter(([key])=>key!=="quedas"),wantedTab);
@@ -435,6 +463,7 @@ function adminTournament(t,session,wantedTab=""){
     content=`<div class="bh-adm-stats bh-flow-stats">${stat(ct.confirmed+"/"+t.capacity,"times confirmados")}${stat(rounds+"/"+t.rounds,"quedas confirmadas")}${stat(forming,"montando a sala")}${money4}</div>
     ${ct.review||ct.pending?`<p class="bh-adm-note">${ct.pending?Number(ct.pending)+" reserva(s) aguardando pagamento. ":""}${ct.review?Number(ct.review)+" pagamento(s) em revisão: veja em Financeiro.":""}</p>`:""}
     ${statusControls(t,hidden,paidNotOpen)}
+    ${reviewTeams(t,hidden,regs)}
     ${tournamentExtras(t,hidden)}`;
   }
   if(tab==="inscritos"){

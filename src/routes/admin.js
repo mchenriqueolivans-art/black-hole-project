@@ -24,7 +24,7 @@ const communityData=require("../community");
 const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
-  "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
+  "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
 function eventForm(form,sess){
@@ -200,7 +200,19 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         const sala=store.row("SELECT id FROM squad_rooms WHERE id=? AND tournament_id=?",Number(form.get("sala")),t.id);
         if(!sala) throw new Error("Sala não encontrada neste campeonato.");
         require("../squads").adminConfirm(sala.id,sess.userId);
-        return redirect(res,"/admin/torneio/"+id+"/pontuacao");
+        await refreshAnnouncement(t.id);
+        return redirect(res,"/admin/torneio/"+id+(form.get("voltar")==="resumo"?"#conferir-times":"/pontuacao"));
+      }
+      // Conferência antes de iniciar (dono, 2026-12-03): recusar um time inscrito ou uma sala montando.
+      if(u.pathname==="/admin/times/recusar") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato inexistente.");
+        const regId=Number(form.get("inscricao"))||0,roomId=Number(form.get("sala"))||0;
+        if(regId&&!store.row("SELECT 1 x FROM registrations WHERE id=? AND tournament_id=?",regId,t.id)) throw new Error("Time não encontrado neste campeonato.");
+        if(roomId&&!store.row("SELECT 1 x FROM squad_rooms WHERE id=? AND tournament_id=?",roomId,t.id)) throw new Error("Sala não encontrada neste campeonato.");
+        require("../squads").adminRefuse({roomId,registrationId:regId},sess.userId);
+        await refreshAnnouncement(t.id);
+        return redirect(res,"/admin/torneio/"+id+"#conferir-times");
       }
       // Modo teste (dono, 2026-12-01): time de 1 jogador já se inscreve e o campeonato roda com 1 time.
       if(u.pathname==="/admin/teste") {

@@ -495,6 +495,38 @@ function cancelRegistration(me,roomId,{remove=false}={},now=Date.now()){
   });
 }
 
+/**
+ * Conferência antes de iniciar (dono, 2026-12-03: "confirmamos os times e suas inscrições ou recusamos").
+ * A organização recusa um time inscrito (registrationId) ou uma sala ainda montando (roomId).
+ * Só com o campeonato em inscrições; inscrição paga de verdade precisa do reembolso antes.
+ */
+function adminRefuse({roomId,registrationId},actor){
+  return store.tx(()=>{
+    let r=roomId?room(roomId):null;
+    let reg=registrationId?store.row("SELECT * FROM registrations WHERE id=?",Number(registrationId)):null;
+    if(!r&&reg)r=store.row("SELECT * FROM squad_rooms WHERE registration_id=?",reg.id)||null;
+    if(!reg&&r&&r.registration_id)reg=store.row("SELECT * FROM registrations WHERE id=?",Number(r.registration_id));
+    if(!r&&!reg)fail("Time não encontrado.");
+    const t=store.tournament(reg?reg.tournament_id:r.tournament_id);
+    if(!t||t.status!=="open")fail("O campeonato já começou: dá para recusar times só antes de iniciar.");
+    if(reg&&!["pending","confirmed","review"].includes(reg.status))fail("Esse time já está fora do campeonato.");
+    if(!reg&&r.status!=="open")fail("Essa sala já não está montando.");
+    const paid=Number(t.fee_cents)>0&&!config.simulatedPayments&&((reg&&reg.payment_id)||(r&&anyPaid(r.id)));
+    if(paid)fail("Inscrição paga: devolva o pagamento no Mercado Pago antes de recusar o time.");
+    if(reg){
+      store.run("UPDATE registrations SET status='cancelled' WHERE id=?",reg.id);
+      store.audit("registration.refused_by_admin",reg.id,String(actor),"Recusado na conferência"+(r?" (sala "+r.id+")":""));
+    }
+    if(r){
+      store.run("UPDATE squad_members SET paid_at=NULL,pay_cents=0 WHERE room_id=?",r.id);
+      store.run("UPDATE squad_invites SET status='cancelled' WHERE room_id=? AND (status='pending' OR (status='expired' AND in_chat=1))",r.id);
+      store.run("UPDATE squad_rooms SET status='cancelled',registration_id=NULL WHERE id=?",r.id);
+      if(!reg)store.audit("squad.refused_by_admin",r.id,String(actor),"Sala recusada na conferência");
+    }
+    return {tournament_id:t.id};
+  });
+}
+
 // ---- leitura para a tela --------------------------------------------------------
 function canView(me,r,session){
   if(!r)return false;
@@ -618,5 +650,5 @@ function roomsForTournament(tournamentId){
   return store.all("SELECT * FROM squad_rooms WHERE tournament_id=? AND status='open' ORDER BY id",Number(tournamentId));
 }
 
-module.exports={cancelRegistration,cancelWindow,CANCEL_MS,chatInviteView,expireInvites,INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
+module.exports={adminRefuse,cancelRegistration,cancelWindow,CANCEL_MS,chatInviteView,expireInvites,INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
   setPrize,setPayMode,pay,confirmFree,view,hidraCode,cupStarted,invitables,activeRoomFor,room,roomsForTournament,expireInvites,prizeCents};
