@@ -2,7 +2,7 @@
 /*
  * Carteira (dono, 2026-12-03): rotas JSON da janela do saldo no menu do topo. Entram em
  * routes/api.js: sessão obrigatória, CSRF e limite nas escritas. Erro de regra vira 400 com a
- * mensagem para a pessoa; erro do Mercado Pago vira 502 sem detalhes internos.
+ * mensagem para a pessoa; erro do Mercado Pago vira 503 (o Cloudflare troca o corpo das respostas 502) sem detalhes internos.
  */
 const wallet=require("../wallet");
 const {HttpError}=require("../validate");
@@ -14,7 +14,7 @@ function safe(fn){
       if(error instanceof HttpError)throw error;
       if(/Mercado Pago|Checkout|Pagamentos desativados/i.test(String(error&&error.message||""))){
         console.error("[carteira]",String(error.message).slice(0,160));
-        throw new HttpError(502,"payment_unavailable","O Pix está indisponível agora. Tente de novo em alguns minutos.");
+        throw new HttpError(503,"payment_unavailable","O depósito por Pix ainda não está ligado no site. Fale com a organização.");
       }
       if(error&&(error.expose||/^[A-ZÀ-Ú]/.test(String(error.message||""))&&!/SQLITE|constraint|undefined|null|TypeError/i.test(String(error.message))))
         throw new HttpError(error.status||400,"rule",String(error.message).slice(0,200));
