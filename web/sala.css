@@ -523,3 +523,10 @@
 .bh-sala.is-sd .bh-sala-side-head .bh-btn{min-height:2.1rem;font-size:.76rem;padding-inline:.7rem}
 /* A bolinha do chat fica embaixo do painel de chamar, sem cobrir o botão dele. */
 @media (min-width:1001px){.bh-sala.is-sd .bh-sala-side{margin-bottom:96px;max-height:calc(100vh - 3.75rem - 114px)}}
+/* Fundo "Grade e vinheta" (dono, 2026-12-03, opção 6 do quadro), igual em todos os jogos:
+   grade fina e um brilho roxo no meio, sem foto. */
+.bh-sala.is-sd{background:radial-gradient(80% 70% at 50% 40%,rgba(124,58,237,.18),transparent 70%),
+  linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px) 0 0/48px 48px,
+  linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px) 0 0/48px 48px,#05030a}
+.bh-sala.is-sd::before{background:linear-gradient(180deg,transparent 70%,rgba(0,0,0,.35))}
+.bh-sala.is-sd .bh-sala-bg{display:none}

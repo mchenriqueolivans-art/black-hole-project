@@ -70,15 +70,12 @@ function roomPage(session,roomId){
   const v=squads.view(session.userId,roomId,session);
   const t=store.tournament(v.tournament.id);
   const game=games.findGame(t.game_id);
-  // Topo da sala (dono, 2026-12-01): a foto do time do jogo à direita, sumindo no preto.
-  const art=game?assetUrl(entryArt(game.id,"salvo")):"";
   // Sala no modelo "Equilibrado" do quadro (dono, 2026-12-03): foto do time no fundo da página inteira,
   // nome e código no topo, vagas altas, faixa Prêmio · Inscrição · O que aconteceu e o botão no pé;
   // chamar jogadores fixo à direita. O código vem oculto (olhinho mostra; copiar funciona oculto).
   const code=String(v.room.code||"");
   const masked=code?code.replace(/^(\w+-).*/,"$1")+"•".repeat(Math.max(4,code.length-3)):"";
   const body=`<div class="bh-sala is-sd" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-chat-game="${h(t.game_id)}" data-chat-name="${h(game?game.name:"este jogo")}" data-captain="${v.me.captain?"1":"0"}">
-    ${art?`<img class="bh-sala-bg" src="${h(art)}" alt="" aria-hidden="true">`:""}
     <section class="bh-sala-top">
       <div class="bh-sala-top-copy"><span class="bh-sala-hero-line">${formatTag(t)}<span>${h(t.title)} · ${h(cupLine(t))}</span></span>
         <h1>Sala do <span data-sala-name>${h(v.room.name)}</span>${v.me.captain&&v.room.status==="open"?` <button class="bh-sala-rename" type="button" data-sala-rename aria-label="Mudar o nome do time" title="Mudar o nome do time">✎</button>`:""}</h1></div>
