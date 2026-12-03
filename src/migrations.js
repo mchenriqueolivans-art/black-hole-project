@@ -865,6 +865,13 @@ const MIGRATIONS=Object.freeze([
       ALTER TABLE wallet_deposits_v38 RENAME TO wallet_deposits;
       CREATE INDEX wallet_deposits_user ON wallet_deposits(discord_id,status);
       CREATE INDEX wallet_deposits_status ON wallet_deposits(status,id);`)
+  },
+  {
+    version:39,
+    name:"cofre_limpar_registros",
+    // 2026-12-03 (dono): "Limpar registros" no cofre esconde da tela o que já foi resolvido e o histórico.
+    // Nada é apagado: saques e depósitos entram no saldo das pessoas e a auditoria fica guardada.
+    up:db=>db.exec("ALTER TABLE cofre_state ADD COLUMN cleared_at TEXT NOT NULL DEFAULT ''")
   }
 ]);
 

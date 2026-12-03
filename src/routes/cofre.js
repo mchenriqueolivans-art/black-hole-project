@@ -8,7 +8,7 @@ const views=require("../../web/components/cofre");
 
 const COOKIE="bh_cofre";
 const EXTRA={"X-Robots-Tag":"noindex, nofollow, noarchive"};
-const OK=new Set(["senha-criada","aberto","saque-pago","saque-recusado","deposito-aceito","deposito-recusado","fechado"]);
+const OK=new Set(["senha-criada","aberto","saque-pago","saque-recusado","deposito-aceito","deposito-recusado","fechado","limpo"]);
 const ERR=new Set(["senha","travado","resolvido","invalido","fraca","diferente","sem-senha","negado","csrf"]);
 
 function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
@@ -68,6 +68,10 @@ function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
       }
       // Daqui para baixo o cofre precisa estar aberto.
       if(!open){back(res,"erro","negado");return true;}
+      if(action==="/limpar"){
+        cofre.clearRecords(current.userId,password);
+        back(res,"ok","limpo");return true;
+      }
       if(action==="/saque"){
         const what=String(form.get("acao")||"");
         cofre.decideWithdrawal(current.userId,password,form.get("id"),what,reason);

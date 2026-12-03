@@ -577,3 +577,6 @@
 @keyframes bh-vault-retract{to{transform:scale(.2);opacity:.15}}
 @keyframes bh-vault-swing{0%{transform:translateX(0) scaleX(1)}35%{transform:translateX(-6px) scaleX(.94)}100%{transform:translateX(-120px) scaleX(.08);opacity:.2}}
 @keyframes bh-vault-glow{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.25)}100%{opacity:.9;transform:scale(1.6)}}
+.bh-cofre-clear{display:flex;gap:.45rem;align-items:center}
+.bh-cofre-clear .bh-input{width:170px;padding:.55rem .7rem;font-size:.85rem}
+@media (max-width:700px){.bh-cofre-clear{flex-wrap:wrap}.bh-cofre-clear .bh-input{width:100%}}

@@ -156,16 +156,26 @@ function decideDeposit(actor,password,depositId,action,reason=""){
   return d;
 }
 
+/** Limpar registros: esconde da tela o que já foi resolvido e o histórico. Não apaga nada (saldo e auditoria ficam). */
+function clearRecords(actor,password){
+  verify(actor,password);
+  store.run("UPDATE cofre_state SET cleared_at=CURRENT_TIMESTAMP WHERE id=1");
+  store.audit("cofre.registros.limpos",null,actor,"");
+}
+
 /* ---------- o que a tela mostra ---------- */
 function overview(){
+  const cleared=String(state().cleared_at||"");
   const name="COALESCE(u.display_name,u.username,x.discord_id) name,u.username";
   const withdrawals=store.all(`SELECT x.*,${name},
       (SELECT COALESCE(SUM(amount_cents),0) FROM wallet_deposits d WHERE d.discord_id=x.discord_id AND d.status='approved' AND d.approved_at>=datetime('now','-7 days')) recent_deposits
     FROM referral_withdrawals x LEFT JOIN user_accounts u ON u.discord_id=x.discord_id
-    ORDER BY (x.status='requested') DESC,x.id DESC LIMIT 100`);
+    WHERE x.status='requested' OR COALESCE(x.decided_at,x.created_at)>?
+    ORDER BY (x.status='requested') DESC,x.id DESC LIMIT 100`,cleared);
   const deposits=store.all(`SELECT x.*,${name} FROM wallet_deposits x LEFT JOIN user_accounts u ON u.discord_id=x.discord_id
-    ORDER BY (x.status='review') DESC,x.id DESC LIMIT 100`);
-  const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE event LIKE 'cofre.%' OR event LIKE 'wallet.deposit.%' ORDER BY id DESC LIMIT 30");
+    WHERE x.status IN ('review','pending') OR COALESCE(x.decided_at,x.approved_at,x.created_at)>?
+    ORDER BY (x.status='review') DESC,x.id DESC LIMIT 100`,cleared);
+  const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE (event LIKE 'cofre.%' OR event LIKE 'wallet.deposit.%') AND created_at>? ORDER BY id DESC LIMIT 30",cleared);
   const open=withdrawals.filter(w=>w.status==="requested");
   return {withdrawals,deposits,log,
     openCount:open.length,openTotal:open.reduce((s,w)=>s+Number(w.amount_cents),0),
@@ -174,4 +184,4 @@ function overview(){
 }
 
 module.exports={base,isCofrePath,allowed,hasPassword,canSetPassword,setPassword,verify,unlock,isUnlocked,lock,
-  decideWithdrawal,decideDeposit,overview,hashPassword,matchesHash,UNLOCK_MS,money:referrals.money};
+  decideWithdrawal,decideDeposit,clearRecords,overview,hashPassword,matchesHash,UNLOCK_MS,money:referrals.money};
