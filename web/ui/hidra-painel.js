@@ -24,6 +24,64 @@
     return;
   }
 
+  // ---- páginas de 12 telas, passam sozinhas a cada 30 s (dono, 2026-12-03) -------------------------------
+  // O tempo é a própria animação da barrinha: quando ela termina, vai para a próxima página. Pausar = parar a barra.
+  var PER=12,page=0,pager=null,bar=null,label=null,dots=null,pauseBtn=null,userPaused=false,hover=false;
+  function pages(){return Math.max(1,Math.ceil(cards().length/PER));}
+  function setPaused(){
+    if(!bar)return;
+    var stop=userPaused||hover||(viewer&&!viewer.hidden)||document.hidden;
+    bar.style.animationPlayState=stop?"paused":"running";
+    pager.setAttribute("data-paused",stop?"1":"0");
+  }
+  function restartBar(){if(!bar)return;bar.classList.remove("is-run");void bar.offsetWidth;bar.classList.add("is-run");setPaused();}
+  function applyPage(animate){
+    var list=cards(),n=pages();
+    if(page>=n)page=n-1;
+    list.forEach(function(c,i){
+      var on=Math.floor(i/PER)===page;
+      c.hidden=!on;
+      if(on&&animate){c.style.setProperty("--i",String(i%PER));c.classList.remove("is-arriving");void c.offsetWidth;c.classList.add("is-arriving");}
+    });
+    if(!pager)return;
+    pager.hidden=n<2;
+    var from=page*PER+1,to=Math.min(list.length,(page+1)*PER);
+    label.textContent="Telas "+from+"–"+to+" de "+list.length;
+    dots.textContent="";
+    for(var p=0;p<n;p++){(function(p){var d=el("button","bh-hd-pager-dot");d.type="button";d.setAttribute("aria-label","Página "+(p+1));if(p===page)d.setAttribute("aria-current","true");
+      d.addEventListener("click",function(){goPage(p);});dots.appendChild(d);})(p);}
+    if(animate)restartBar();
+  }
+  function goPage(p){var n=pages();page=((p%n)+n)%n;applyPage(true);}
+  function buildPager(){
+    pager=el("div","bh-hd-pager");
+    var prev=button("bh-hd-pager-btn","Página anterior","‹"),next=button("bh-hd-pager-btn","Próxima página","›");
+    var mid=el("div","bh-hd-pager-mid");label=el("b","bh-hd-pager-label");dots=el("span","bh-hd-pager-dots");
+    var track=el("span","bh-hd-pager-track");bar=el("i","bh-hd-pager-bar");track.appendChild(bar);
+    mid.appendChild(label);mid.appendChild(dots);mid.appendChild(track);
+    pauseBtn=button("bh-hd-pager-pause","Pausar a troca automática","⏸ Pausar");
+    pager.appendChild(prev);pager.appendChild(mid);pager.appendChild(pauseBtn);pager.appendChild(next);
+    wall.parentNode.insertBefore(pager,wall);
+    prev.addEventListener("click",function(){goPage(page-1);});
+    next.addEventListener("click",function(){goPage(page+1);});
+    pauseBtn.addEventListener("click",function(){
+      userPaused=!userPaused;
+      pauseBtn.textContent=userPaused?"▶ Continuar":"⏸ Pausar";
+      pauseBtn.setAttribute("aria-label",userPaused?"Continuar a troca automática":"Pausar a troca automática");
+      setPaused();
+    });
+    bar.addEventListener("animationend",function(){goPage(page+1);});
+    wall.addEventListener("mouseenter",function(){hover=true;setPaused();});
+    wall.addEventListener("mouseleave",function(){hover=false;setPaused();});
+    document.addEventListener("visibilitychange",setPaused);
+    document.addEventListener("keydown",function(e){
+      if(viewer&&!viewer.hidden)return;
+      if(/^(INPUT|SELECT|TEXTAREA)$/.test((e.target&&e.target.tagName)||""))return;
+      if(e.key==="ArrowRight"&&pages()>1){e.preventDefault();goPage(page+1);}
+      else if(e.key==="ArrowLeft"&&pages()>1){e.preventDefault();goPage(page-1);}
+    });
+  }
+
   // ---- tela cheia ----------------------------------------------------------------------------------------
   var viewer=null,current=null,wentFull=false;
   function cards(){return Array.prototype.slice.call(wall.querySelectorAll(".bh-hd-screen"));}
@@ -48,6 +106,7 @@
     if(!viewer)build();
     var list=cards(),i=list.indexOf(card);if(i<0)return;
     current=card.getAttribute("data-player");
+    if(Math.floor(i/PER)!==page){page=Math.floor(i/PER);applyPage(false);} // ao fechar, a grade está na página dele
     var src=card.querySelector(".bh-hd-screen-img img"),link=card.querySelector(".bh-hd-screen-info a"),meta=card.querySelector(".bh-hd-screen-info small");
     var img=viewer.querySelector(".bh-hd-viewer-stage img");
     if(img.getAttribute("src")!==src.getAttribute("src")){
@@ -64,7 +123,7 @@
   }
   function show(card){
     fill(card,true);
-    viewer.hidden=false;document.documentElement.classList.add("bh-hd-viewing");
+    viewer.hidden=false;document.documentElement.classList.add("bh-hd-viewing");setPaused();
     viewer.querySelector(".is-close").focus();
     wentFull=false;
     if(viewer.requestFullscreen&&!document.fullscreenElement){
@@ -73,7 +132,7 @@
   }
   function hide(){
     if(!viewer||viewer.hidden)return;
-    viewer.hidden=true;current=null;document.documentElement.classList.remove("bh-hd-viewing");
+    viewer.hidden=true;current=null;document.documentElement.classList.remove("bh-hd-viewing");setPaused();
     if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});
   }
   function step(d){
@@ -128,8 +187,10 @@
       });
       Object.keys(old).forEach(function(k){if(old[k].getAttribute("data-player")!==current)old[k].remove();else order.push(old[k]);});
       order.forEach(function(c){wall.appendChild(c);});
+      applyPage(false);
       if(current){var c=cards().filter(function(x){return x.getAttribute("data-player")===current;})[0];if(c)fill(c,false);}
     }).catch(function(){});
   }
+  buildPager();applyPage(false);restartBar();
   setInterval(refresh,10000);
 })();
