@@ -267,8 +267,8 @@ function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}
   if(!ID.test(String(discordId||"")))throw new HermesError(400,"conta_invalida","Conta inválida.");
   const id=String(discordId);
   if(action==="revogar"){
+    // O token do PC continua: a próxima renovação recebe "sem licença" com o motivo (o app mostra o porquê).
     touchAccount(id,{revoked_at:now,revoked_reason:cleanLabel(reason)||"Licença revogada pela organização."},now);
-    store.run("UPDATE hermes_devices SET token_hash=NULL WHERE discord_id=? AND revoked_at IS NULL",id);
   }else if(action==="reativar"){
     touchAccount(id,{revoked_at:null,revoked_reason:""},now);
   }else if(action==="dias"){

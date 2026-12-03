@@ -137,7 +137,11 @@ test("reembolso e revogação derrubam na próxima renovação; sair não libera
   lic.adminAction("dias",carl,{days:30,actor:staff});
   assert.equal((await post("/api/hermes/renovar",{pc:PC1},s.token)).status,200,"dias dados pela staff");
   lic.adminAction("revogar",carl,{reason:"chargeback",actor:staff});
-  assert.equal((await post("/api/hermes/renovar",{pc:PC1},s.token)).status,401,"revogar encerra o token do PC");
+  const revoked=await post("/api/hermes/renovar",{pc:PC1},s.token);
+  const revokedBody=await revoked.json();
+  assert.equal(revoked.status,403,"revogar trava a renovação na hora");
+  assert.equal(revokedBody.erro,"sem_licenca");
+  assert.match(revokedBody.mensagem,/chargeback/,"o app recebe o motivo");
   lic.adminAction("reativar",carl,{actor:staff});
   const s2=await (await post("/api/hermes/ativar",{codigo:lic.createLoginCode(carl),pc:PC1})).json();
   assert.equal((await post("/api/hermes/sair",{},s2.token)).status,200);
