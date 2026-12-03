@@ -53,6 +53,7 @@ const ICONS={
   hidra:'<path d="M12 3.2 19 6v5.4c0 4.3-2.9 7.9-7 9.4-4.1-1.5-7-5.1-7-9.4V6z"/><path d="M8.6 12.2l2.3 2.3 4.5-4.8"/>',
   verified:'<path d="M12 3.5l2.2 1.6 2.7-.1.8 2.6 2.2 1.6-.9 2.6.9 2.6-2.2 1.6-.8 2.6-2.7-.1L12 20.5l-2.2-1.6-2.7.1-.8-2.6-2.2-1.6.9-2.6-.9-2.6 2.2-1.6.8-2.6 2.7.1z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.6"/>',
 };
+ICONS.cofre='<rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M12 9.5v-1M15 12.5h1M7 20v1M17 20v1"/>';
 const NAV_PAINEL=[
   ["home","Administração","/admin",ICONS.home],
   ["shop","Loja","/admin/loja",ICONS.shop],
@@ -97,7 +98,10 @@ function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
   // Contadores no menu do Hidra (alertas abertos e fila de suspeitos) para a staff ver de longe.
   const badge=hidraArea?hidraBadges():{};
-  const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:NAV_PAINEL).map(([key,label,url,paths])=>key==="--"?`<span class="bh-adm-nav-group">${h(label)}</span>`
+  // Cofre (dono, 2026-12-03): só quem pode abrir o cofre vê o item; o endereço secreto não aparece para mais ninguém.
+  let painel=NAV_PAINEL;
+  if(!camp&&!hidraArea){try{const cofre=require("../../src/cofre");if(cofre.base()&&cofre.allowed(session&&session.userId))painel=[...NAV_PAINEL,["cofre","Cofre",cofre.base(),ICONS.cofre]];}catch{/* sem cofre */}}
+  const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:painel).map(([key,label,url,paths])=>key==="--"?`<span class="bh-adm-nav-group">${h(label)}</span>`
     :`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span>${badge[key]?`<em class="bh-adm-nav-badge">${Number(badge[key])>99?"99+":Number(badge[key])}</em>`:""}</a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";
   const body=`<div class="bh-adm"><div class="bh-adm-shell${side?"":" bh-adm-shell--full"}">

@@ -31,6 +31,7 @@ const hidraRoutes=require("./routes/hidra");
 const hermesRoutes=require("./routes/hermes");
 const {createSquadPages}=require("./routes/squad-pages");
 const {createCofreRoutes}=require("./routes/cofre");
+const painelPath=require("./painel-path");
 const {createLimiter}=require("./rate-limit");
 const requestContext=require("./request-context");
 const {safeReturnPath}=require("./validate");
@@ -182,6 +183,10 @@ function createHttp() {
     let u;
     try {
       u=new URL(req.url,"http://localhost");
+      // Painel em endereço secreto (PAINEL_PATH): /admin direto some; links saem trocados para a organização.
+      req.__viaPainel=painelPath.inbound(u);
+      if(req.__viaPainel||u.pathname==="/admin/callback")req.__painel=true;
+      painelPath.attach(req,res);
       if(req.method==="GET"&&u.pathname==="/health") return json(res,200,{status:"ok"});
       // Endereço antigo da hospedagem: leva as páginas para o domínio oficial.
       // Só GET/HEAD; saúde (acima) e webhooks (POST) continuam atendidos aqui.
@@ -203,6 +208,10 @@ function createHttp() {
     let current=null;
     // Ler a sessão toca em dados vindos de fora: uma falha aqui vira "sem sessão", nunca um erro solto.
     try {current=session(req);} catch(error) {console.error("[HTTP] sessão:",error.message);}
+    const orgAccount=Boolean(current&&(current.isAdmin||current.adminExpired||config.adminIds.has(String(current.userId))||require("./cofre").allowed(current.userId)));
+    if(orgAccount)req.__painel=true;
+    // Conta comum que chegou ao endereço secreto do painel: mesma página inexistente de qualquer endereço.
+    else if(current&&req.__viaPainel&&!u.pathname.startsWith("/admin/login"))u.pathname=painelPath.HIDDEN;
     // O layout lê este contexto para montar o menu de visitante, membro ou organização.
     await requestContext.run({session:current,path:u.pathname},async()=>{
       try {

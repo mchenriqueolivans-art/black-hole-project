@@ -22,7 +22,7 @@ const when=t=>h(String(t||"").slice(0,16).replace("T"," "));
 const who=x=>`<a class="bh-adm-link" href="/perfil/${h(x.discord_id)}">${h(x.name||x.discord_id)}</a>${x.username?`<div class="bh-hint">@${h(x.username)}</div>`:""}`;
 
 function page(session,{title,lead,content,state={}}){
-  return shell(session,"",{title,pageTitle:"BLACK HOLE",eyebrow:"Cofre · pagamentos",lead,side:false,flash:flash(state),content});
+  return shell(session,"cofre",{title,pageTitle:"BLACK HOLE",eyebrow:"Cofre · pagamentos",lead,flash:flash(state),content});
 }
 
 function setupPage(session,state={}){
@@ -70,8 +70,8 @@ function dashboard(session,data,state={}){
       {hint:"O Mercado Pago confirma os depósitos sozinho. Só o que não bateu (valor, moeda ou recebedor) fica Em análise esperando você aceitar ou recusar.",flush:true})}
     ${panel("Histórico do cofre",table("Histórico",'<th>Quando</th><th>O quê</th><th>Quem</th><th>Detalhe</th>',logRows,"Nada registrado ainda.",4),{flush:true})}`;
   const actions=`<form method="post" action="${cofre.base()}/sair">${csrf(session)}${btn("Fechar cofre","","ghost")}</form>`;
-  return shell(session,"",{title:"Cofre",pageTitle:"BLACK HOLE",eyebrow:"Cofre · pagamentos",lead:"Só você vê esta página. Ela fecha sozinha em 10 minutos.",
-    side:false,flash:flash(state),content,actions});
+  return shell(session,"cofre",{title:"Cofre",pageTitle:"BLACK HOLE",eyebrow:"Cofre · pagamentos",lead:"Só você vê esta página. Ela fecha sozinha em 10 minutos.",
+    flash:flash(state),content,actions});
 }
 
 module.exports={setupPage,unlockPage,dashboard};
