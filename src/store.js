@@ -83,7 +83,11 @@ function tx(callback) {
   finally { txDepth--; }
 }
 function audit(event,entityId,actor,metadata="") {
-  run("INSERT INTO audit_logs(event,entity_id,actor,metadata) VALUES(?,?,?,?)",event,entityId || null,actor || null,String(metadata).slice(0,1000));
+  // entity_id é INTEGER: id do Discord (18+ dígitos) passa do limite do JavaScript e quebrava a leitura
+  // (auditoria do Hidra, 2026-12-03). Esses ids vão para o texto do registro.
+  const big=entityId!=null&&/^\d{16,}$/.test(String(entityId));
+  if(big)metadata=`id:${entityId} ${metadata}`;
+  run("INSERT INTO audit_logs(event,entity_id,actor,metadata) VALUES(?,?,?,?)",event,big?null:(entityId || null),actor || null,String(metadata).slice(0,1000));
 }
 function webhookEvent(id) { return row("SELECT * FROM webhook_events WHERE id=?",id); }
 function enqueueWebhook({topic,resourceId,requestId,payload}) {

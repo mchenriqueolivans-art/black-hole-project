@@ -145,7 +145,7 @@ function auditTab(session,{only=""}={}){
   const {panel,table}=kit();
   const store=require("../../src/store");
   const filter=only==="acessos"?"l.event LIKE 'hidra.view.%'":only==="acoes"?"l.event LIKE 'hidra.%' AND l.event NOT LIKE 'hidra.view.%'":"l.event LIKE 'hidra.%'";
-  const rows=store.all(`SELECT l.*,a.display_name,a.username FROM audit_logs l LEFT JOIN user_accounts a ON a.discord_id=l.actor
+  const rows=store.all(`SELECT l.id,l.event,CAST(l.entity_id AS TEXT) AS entity_id,l.actor,l.metadata,l.created_at,a.display_name,a.username FROM audit_logs l LEFT JOIN user_accounts a ON a.discord_id=l.actor
     WHERE ${filter} ORDER BY l.id DESC LIMIT 300`);
   const target=meta=>{const m=/(\d{16,22})/.exec(String(meta||""));return m?`<a href="/admin/hidra/jogador/${h(m[1])}">${h(hidra.accountName(m[1]))}</a>`:"";};
   const body=rows.map(r=>`<tr${SENSITIVE.has(r.event)?' data-st="alerta"':""}>
