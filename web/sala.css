@@ -93,6 +93,31 @@
 .bh-sala-count{display:flex;flex-direction:column;align-items:flex-end}
 .bh-sala-count small{color:var(--bh-violet-mute);font-size:.75rem}
 .bh-sala-count b{font-size:1.5rem;font-variant-numeric:tabular-nums}
+/* Sala do jogo (Frente 4 do Hidra): cartão próprio abaixo da faixa — Aguardando · Travada · Liberada. */
+.bh-sala-game{--g:167,139,250;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px 18px;margin:-4px 0 16px;padding:18px 20px;border-radius:16px;
+  border:1px solid rgba(var(--g),.38);background:linear-gradient(100deg,rgba(var(--g),.13),rgba(10,8,18,.55) 60%)}
+.bh-sala-game[hidden]{display:none}
+.bh-sala-game[data-state="ok"]{--g:52,211,153}
+.bh-sala-game[data-state="locked"]{--g:248,113,113}
+.bh-sala-game-ico{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:rgba(var(--g),.16);border:1px solid rgba(var(--g),.4)}
+.bh-sala-game-ico svg{width:24px;height:24px;fill:rgb(var(--g))}
+.bh-sala-game-body{display:flex;flex-direction:column;gap:5px;min-width:0}
+.bh-sala-game-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bh-sala-game-kicker{font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bh-violet-mute)}
+.bh-sala-game-pill{font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:999px;color:rgb(var(--g));background:rgba(var(--g),.14);border:1px solid rgba(var(--g),.35)}
+.bh-sala-game-title{font-size:1.02rem;line-height:1.35}
+.bh-sala-game-pass{font-size:1.6rem;letter-spacing:.06em;line-height:1.2;word-break:break-all;font-variant-numeric:tabular-nums}
+.bh-sala-game-sub{color:var(--bh-violet-mute);font-size:.82rem}
+.bh-sala-game-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:640px){
+  .bh-sala-banner.is-ok{flex-wrap:wrap;padding:16px}
+  .bh-sala-banner.is-ok .bh-sala-banner-txt{flex:1 1 0;min-width:0}
+  .bh-sala-banner.is-ok .bh-sala-count{flex:1 1 100%;flex-direction:row;align-items:baseline;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(52,211,153,.25)}
+  .bh-sala-banner.is-ok .bh-sala-count b{font-size:1.15rem}
+  .bh-sala-game{grid-template-columns:auto 1fr;padding:16px}
+  .bh-sala-game-actions{grid-column:1/-1;justify-content:stretch}
+  .bh-sala-game-actions .bh-btn{flex:1}
+}
 .bh-sala-progress{flex:1;max-width:520px;height:10px;border-radius:10px;background:rgba(255,255,255,.1);overflow:hidden;display:block}
 .bh-sala-progress i{display:block;height:100%;width:0;background:var(--bh-ok);border-radius:10px;transition:width .4s}
 .bh-sala-box .bh-sala-progress{max-width:none;flex:none}
@@ -127,10 +152,6 @@
 .bh-sala-hidra-btn:active{transform:translateY(0) scale(.98)}
 .bh-sala-hidra-btn:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
 .bh-sala-hidra-btn:disabled{cursor:progress}
-/* travado até o campeonato começar (dono, 2026-12-02) */
-.bh-sala-hidra.is-locked .bh-sala-hidra-btn{cursor:not-allowed;opacity:.55;filter:grayscale(.6)}
-.bh-sala-hidra.is-locked .bh-sala-hidra-btn::before{display:none}
-.bh-sala-hidra.is-locked .bh-sala-hidra-btn:hover{transform:none;box-shadow:none;border-color:inherit}
 .bh-sala-hidra-ico{flex:0 0 auto;width:30px;height:30px;color:#c4b5fd;filter:drop-shadow(0 0 8px rgba(167,139,250,.7))}
 .bh-sala-hidra-txt{display:flex;flex-direction:column;line-height:1.1;min-width:0}
 .bh-sala-hidra-txt small{font-size:.62rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#a78bfa}
@@ -353,3 +374,76 @@
 .bh-sala-hidra-on.is-on::before{opacity:1;box-shadow:0 0 0 0 rgba(74,222,128,.6);animation:bh-hidra-live 2s ease-out infinite}
 @keyframes bh-hidra-live{70%{box-shadow:0 0 0 6px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
 @media (prefers-reduced-motion:reduce){.bh-sala-hidra-on.is-on::before{animation:none}}
+
+/* ---- Polimento (dono, 2026-12-02: "botões e letras menores, vidro em algumas áreas") -------------------
+   Uma receita de vidro só (--sala-glass-*) para faixa, cartão da senha, painel de convite e janelas;
+   título e botões um degrau menores. */
+.bh-sala{--sala-glass-bg:linear-gradient(165deg,rgba(255,255,255,.07),rgba(255,255,255,.02) 55%,rgba(124,58,237,.05));
+  --sala-glass-line:rgba(255,255,255,.1);--sala-glass-top:rgba(255,255,255,.2);
+  --sala-glass-blur:blur(18px) saturate(140%);
+  --sala-glass-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 16px 40px -20px rgba(0,0,0,.9)}
+/* topo: título e botões menores */
+.bh-sala-hero.has-photo{min-height:240px}
+.bh-sala-hero.has-photo .bh-sala-hero-in{padding-top:32px;padding-bottom:28px}
+.bh-sala-hero.has-photo h1{font-size:clamp(1.8rem,3.6vw,2.9rem);margin-top:10px}
+.bh-sala-hero h1{font-size:clamp(1.4rem,2.6vw,1.9rem)}
+.bh-sala-hero-line{font-size:.8rem}
+.bh-sala-hero.has-photo .bh-sala-hero-actions{margin-top:16px}
+.bh-sala-hero-actions .bh-btn{min-height:2.25rem;padding-inline:.95rem;font-size:.8rem;border-radius:10px}
+/* faixa de progresso / confirmação em vidro */
+.bh-sala-banner{padding:12px 16px;border-radius:14px;font-size:.86rem;background:var(--sala-glass-bg);border:1px solid var(--sala-glass-line);border-top-color:var(--sala-glass-top);
+  -webkit-backdrop-filter:var(--sala-glass-blur);backdrop-filter:var(--sala-glass-blur);box-shadow:var(--sala-glass-shadow)}
+.bh-sala-progress{height:8px}
+.bh-sala-banner.is-progress>b{white-space:nowrap}
+.bh-sala-banner.is-ok{padding:14px 18px;background:linear-gradient(100deg,rgba(52,211,153,.14),rgba(255,255,255,.03) 55%,rgba(124,58,237,.05));border-color:rgba(52,211,153,.3);border-top-color:rgba(167,243,208,.4)}
+.bh-sala-banner-ico{font-size:1.15rem}
+.bh-sala-banner-txt b{font-size:.92rem}
+.bh-sala-banner-txt small{font-size:.78rem}
+.bh-sala-count small{font-size:.68rem}
+.bh-sala-count b{font-size:1.1rem}
+/* cartão "Sala do jogo" em vidro */
+.bh-sala-game{padding:14px 18px;gap:12px 16px;border-radius:14px;background:linear-gradient(100deg,rgba(var(--g),.12),rgba(255,255,255,.03) 55%,rgba(124,58,237,.04));
+  border:1px solid rgba(var(--g),.28);border-top-color:rgba(255,255,255,.22);
+  -webkit-backdrop-filter:var(--sala-glass-blur);backdrop-filter:var(--sala-glass-blur);box-shadow:var(--sala-glass-shadow)}
+.bh-sala-game-ico{width:40px;height:40px;border-radius:12px}
+.bh-sala-game-ico svg{width:20px;height:20px}
+.bh-sala-game-kicker{font-size:.64rem}
+.bh-sala-game-pill{font-size:.64rem;padding:2px 8px}
+.bh-sala-game-title{font-size:.92rem}
+.bh-sala-game-pass{font-size:1.25rem}
+.bh-sala-game-sub{font-size:.76rem}
+.bh-sala-game .bh-btn{border-radius:10px}
+/* cards dos jogadores: um pouco mais baixos, letras menores */
+.bh-sala-slot,.bh-sala-slot:has(.bh-sala-hidra){height:auto;min-height:260px}
+.bh-sala-face{width:80px;height:80px;font-size:1.8rem}
+.bh-sala-ring{width:60px;height:60px;font-size:1.25rem}
+.bh-sala-slot-name{font-size:.98rem}
+.bh-sala-slot.is-empty b,.bh-sala-slot.is-waiting b{font-size:.95rem}
+.bh-sala-slot .bh-btn{min-height:2rem;font-size:.74rem;border-radius:10px}
+.bh-sala-hidra-btn{padding:8px 12px;border-radius:12px;gap:8px}
+.bh-sala-hidra-ico{width:24px;height:24px}
+.bh-sala-hidra-txt b{font-size:.86rem}
+.bh-sala-hidra-txt small{font-size:.58rem}
+/* caixas de baixo e botão principal */
+.bh-sala-box{padding:16px 18px;gap:10px;border-radius:18px}
+.bh-sala-big{font-size:1.05rem}
+.bh-sala-box p,.bh-sala-feed{font-size:.8rem}
+.bh-sala-link{font-size:.76rem}
+.bh-sala-go{min-height:48px;min-width:min(360px,100%);font-size:.9rem;border-radius:14px}
+/* painel de convite e janelas em vidro */
+.bh-sala-side{background:linear-gradient(180deg,rgba(16,11,30,.78),rgba(8,6,16,.86));border-left:1px solid var(--sala-glass-line);
+  -webkit-backdrop-filter:var(--sala-glass-blur);backdrop-filter:var(--sala-glass-blur)}
+.bh-sala-tabs button{padding:7px;font-size:.76rem}
+.bh-sala-search{min-height:36px;font-size:.84rem}
+.bh-sala-call,.bh-sala-save{min-height:44px;font-size:.86rem;border-radius:12px}
+.bh-sala-modal{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.bh-sala-dialog{padding:20px;border-radius:18px;background:linear-gradient(165deg,rgba(30,20,54,.82),rgba(12,9,22,.9));border:1px solid rgba(167,139,250,.3);border-top-color:rgba(255,255,255,.22);
+  -webkit-backdrop-filter:var(--sala-glass-blur);backdrop-filter:var(--sala-glass-blur);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 40px 120px rgba(0,0,0,.7)}
+.bh-sala-dialog-top b{font-size:1.1rem}
+.bh-sala-opt{padding:12px;font-size:.88rem}
+@media (max-width:640px){
+  .bh-sala-hero.has-photo h1{font-size:clamp(1.6rem,8vw,2.2rem)}
+  .bh-sala-slot,.bh-sala-slot:has(.bh-sala-hidra){min-height:230px}
+  .bh-sala-banner.is-progress{flex-wrap:wrap;gap:8px 10px}
+  .bh-sala-banner.is-progress .bh-sala-progress{flex:1 1 100%;max-width:none}
+}

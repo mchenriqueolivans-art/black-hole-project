@@ -13,7 +13,7 @@
   var COLORS=["#7c3aed","#0ea5e9","#f59e0b","#ec4899","#22c55e","#06b6d4","#f43f5e","#a3e635","#facc15","#38bdf8","#c084fc"];
   var MODE={equal:"Igual para todos",captain:"Tudo para o capitão",advanced:"Divisão avançada"};
   var $=function(s){return root.querySelector(s);};
-  var ui={banner:$("[data-sala-banner]"),slots:$("[data-sala-slots]"),boxes:$("[data-sala-boxes]"),cta:$("[data-sala-cta]"),foot:$("[data-sala-foot]"),side:$("[data-sala-side]"),modal:$("[data-sala-modal]"),name:$("[data-sala-name]")};
+  var ui={banner:$("[data-sala-banner]"),lobby:$("[data-sala-lobby]"),slots:$("[data-sala-slots]"),boxes:$("[data-sala-boxes]"),cta:$("[data-sala-cta]"),foot:$("[data-sala-foot]"),side:$("[data-sala-side]"),modal:$("[data-sala-modal]"),name:$("[data-sala-name]")};
   var sideDraw=null,data=null,list={tab:"friends",people:[],guild:null,filter:"",picked:{},adding:false},sideClosed=false;
   try{sideClosed=localStorage.getItem("bh-sala-side")==="fechado";}catch(_){}
 
@@ -65,8 +65,78 @@
     root.classList.toggle("has-side",showSide&&!sideClosed);
     root.classList.toggle("has-rail",showSide&&sideClosed);
     ui.side.hidden=!showSide;
-    renderBanner();renderSlots();renderBoxes();renderCta();renderFoot();
+    renderBanner();renderLobby();renderSlots();renderBoxes();renderCta();renderFoot();
     if(showSide&&!ui.side.firstChild)renderSide();
+  }
+  /*
+   * Sala do jogo (Frente 4 do Hidra, dono, 2026-12-02). O servidor só manda a senha depois do início e, com
+   * "Exigir Hidra AC", só se o Hidra desta conta estiver ligado agora; aqui ela fica escondida (streamer em live)
+   * até a pessoa tocar em Mostrar. Atualiza sozinha: abriu o Hidra, em 2 s a senha aparece.
+   */
+  var lobbyShown=false;
+  function lobbyHint(t){
+    var base=t.format==="mata-mata"?"Veja seus adversários na chave.":"Todos os squads jogam na mesma sala.";
+    return data.lobby?base+" A senha da sala fica logo abaixo.":base;
+  }
+  function svgIcon(d){
+    var NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg");
+    svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+    var p=document.createElementNS(NS,"path");p.setAttribute("d",d);svg.appendChild(p);return svg;
+  }
+  var ICON_KEY="M7 14a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm5.6-4H22v4h-2v3h-3v-3h-4.4a5 5 0 1 1 0-4Z";
+  var ICON_LOCK="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z";
+  var ICON_CLOCK="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm1 5h-2v6l5 3 1-1.7-4-2.3V7Z";
+  function btn(label,variant){
+    var b=el("button","bh-btn",label);b.type="button";b.setAttribute("data-size","sm");
+    if(variant)b.setAttribute("data-variant",variant);return b;
+  }
+  /* Cartão "Sala do jogo": estado (Aguardando · Travada · Liberada), mensagem principal e ações. */
+  function renderLobby(){
+    var box=ui.lobby;if(!box)return;
+    var L=data.lobby;
+    box.textContent="";box.hidden=!L;
+    if(!L)return;
+    var state="wait",icon=ICON_CLOCK,pill="Aguardando",title,sub="",pass=null,actions=[];
+    if(!L.started){
+      title="A senha aparece aqui quando o campeonato começar.";
+      sub=L.required?"Este campeonato exige o Hidra AC: deixe ele aberto no seu PC antes da partida.":"Fique de olho nesta página no horário da partida.";
+    }else if(!L.has_password){
+      title="A organização ainda vai colocar a senha da sala.";
+      sub="Ela aparece aqui sozinha, sem precisar recarregar.";
+    }else if(L.gate&&!L.gate.ok){
+      state="locked";icon=ICON_LOCK;pill="Travada";
+      title=L.gate.text||"Abra o Hidra AC no seu PC.";
+      sub="Este campeonato exige o Hidra AC ligado. Assim que ele estiver pronto, a senha libera sozinha.";
+      // Sem PC: o código para conectar está no card do jogador. App velho ou não oficial: baixar de novo em /hidra.
+      var go={desatualizado:"Baixar o Hidra AC","nao-oficial":"Baixar o Hidra AC"}[L.gate.reason];
+      if(L.gate.reason==="sem-pc")sub="Use o botão \"Copiar código\" no seu card logo abaixo e cole no app. A senha libera sozinha.";
+      if(go){var a=el("a","bh-btn",go);a.href="/hidra";a.setAttribute("data-size","sm");actions.push(a);}
+    }else if(L.password){
+      state="ok";icon=ICON_KEY;pill=L.required?"Liberada · Hidra ligado":"Liberada";
+      pass=lobbyShown?L.password:"••••••••";
+      sub="Não mostre a senha na live. Boa partida!";
+      var show=btn(lobbyShown?"Esconder":"Mostrar","ghost");
+      show.addEventListener("click",function(){lobbyShown=!lobbyShown;renderLobby();});
+      var copy=btn("Copiar senha");
+      copy.addEventListener("click",function(){
+        var fail=function(){toast("Não deu para copiar. Toque em Mostrar.",true);};
+        if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(L.password).then(function(){toast("Senha copiada.");},fail);
+        else fail();
+      });
+      actions.push(show,copy);
+    }else return;
+    box.setAttribute("data-state",state);
+    var ico=el("span","bh-sala-game-ico");ico.appendChild(svgIcon(icon));box.appendChild(ico);
+    var body=el("div","bh-sala-game-body");
+    var head=el("div","bh-sala-game-head");
+    head.appendChild(el("span","bh-sala-game-kicker","Sala do jogo"));
+    head.appendChild(el("span","bh-sala-game-pill",pill));
+    body.appendChild(head);
+    if(pass!==null){var p=el("b","bh-sala-game-pass",pass);if(!lobbyShown)p.setAttribute("aria-label","Senha escondida");body.appendChild(p);}
+    else body.appendChild(el("b","bh-sala-game-title",title));
+    if(sub)body.appendChild(el("small","bh-sala-game-sub",sub));
+    box.appendChild(body);
+    if(actions.length){var row=el("div","bh-sala-game-actions");actions.forEach(function(x){row.appendChild(x);});box.appendChild(row);}
   }
   function renderBanner(){
     var b=ui.banner;b.textContent="";b.className="bh-sala-banner";
@@ -76,7 +146,7 @@
       b.appendChild(el("span","bh-sala-banner-ico","✓"));
       var txt=el("span","bh-sala-banner-txt");
       txt.appendChild(el("b",null,(t.fee_cents?"Todos pagaram! ":"Inscrição confirmada! ")+"O "+data.room.name+" está na chave."));
-      txt.appendChild(el("small",null,t.format==="mata-mata"?"Veja seus adversários na chave. A senha da sala aparece 15 min antes.":"Todos os squads jogam na mesma sala. A senha aparece 15 min antes."));
+      txt.appendChild(el("small",null,lobbyHint(t)));
       b.appendChild(txt);
       var start=new Date(t.starts_at).getTime(),left=start-Date.now();
       // Iniciado pelo ADM: sem contagem (o campeonato já começou).
@@ -133,13 +203,14 @@
         tags.appendChild(hs);
       }
       card.appendChild(tags);
-      // Campeonato começou: só o próprio jogador vê o botão do código do anti-cheat (dono, 2026-12-02).
-      if(m.id===data.me.id&&data.me.hidra)card.appendChild(hidraButton(Boolean(data.me.hidra_ready)));
+      // Botão do código do anti-cheat: só no card do próprio jogador e só depois que o campeonato começa
+      // (dono, 2026-12-02: antes do início ele não aparece; os cards dos jogadores continuam iguais).
+      if(m.id===data.me.id&&data.me.hidra&&data.me.hidra_ready)card.appendChild(hidraButton());
       box.appendChild(card);
     });
   }
-  function hidraButton(ready){
-    var wrap=el("span","bh-sala-hidra"+(ready?"":" is-locked"));
+  function hidraButton(){
+    var wrap=el("span","bh-sala-hidra");
     var b=document.createElement("button");b.type="button";b.className="bh-sala-hidra-btn";
     // Ícone fixo (SVG do próprio site) + duas linhas de texto; nada vindo do usuário entra aqui.
     b.innerHTML='<svg class="bh-sala-hidra-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3Z" fill="currentColor" opacity=".22"/><path d="M12 2 4 5v6c0 5 3.4 9.5 8 11 4.6-1.5 8-6 8-11V5l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
@@ -147,14 +218,6 @@
     var label=b.querySelector("b"),timer=0;
     function state(name,text){b.dataset.state=name;label.textContent=text;}
     b.title="Gera o seu código do Hidra AC e copia sem mostrar na tela (vale 10 min, uma vez)";
-    // Antes do início: botão travado (dono, 2026-12-02). A sala atualiza sozinha e ele libera no início.
-    if(!ready){
-      b.disabled=true;b.dataset.state="locked";label.textContent="Libera no início";
-      b.title="O código do Hidra AC libera quando o campeonato começar";
-      wrap.appendChild(b);
-      wrap.appendChild(el("small","bh-sala-hidra-hint","Disponível quando o campeonato começar"));
-      return wrap;
-    }
     b.addEventListener("click",function(){
       if(!navigator.clipboard){toast("Seu navegador não deixou copiar. Pegue o código em blackholecup.com.br/hidra.",true);return;}
       b.disabled=true;clearTimeout(timer);state("busy","Gerando…");

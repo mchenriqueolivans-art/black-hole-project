@@ -238,6 +238,14 @@
 /* Modo teste do campeonato (dono, 2026-12-01). */
 .bh-adm-test{margin-top:16px;padding:14px 16px;border-radius:14px;border:1px dashed rgba(250,204,21,.4);background:rgba(250,204,21,.05);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .bh-adm-test p{margin:0;max-width:none;font-size:.92rem}
+.bh-adm-room{margin-top:16px;padding:16px 18px;border-radius:14px;border:1px solid rgba(167,139,250,.3);background:rgba(124,58,237,.06);display:grid;gap:10px}
+.bh-adm-room p{margin:0;max-width:none;font-size:.88rem;color:var(--adm-soft)}
+.bh-adm-room-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.bh-adm-room-pill{font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:999px;color:var(--adm-mute);border:1px solid var(--adm-edge)}
+.bh-adm-room-pill[data-on="1"]{color:#34d399;border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.1)}
+.bh-adm-room-row{display:flex;gap:10px;align-items:center}
+.bh-adm-room-row .bh-input{flex:1;min-width:0}
+@media (max-width:560px){.bh-adm-room-row{flex-direction:column;align-items:stretch}}
 .bh-adm-test.is-on{border-style:solid;border-color:#facc15;background:rgba(250,204,21,.12)}
 /* Times montando a sala no painel de quedas (2026-12-02) */
 .bh-adm-rooms{list-style:none;margin:.8rem 0 0;padding:0;display:grid;gap:8px}

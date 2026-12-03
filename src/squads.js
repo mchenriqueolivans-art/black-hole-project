@@ -454,6 +454,18 @@ function view(me,roomId,session=null,now=Date.now()){
     .map(i=>({id:i.id,to:social.person(i.to_id,t.game_id),expires_in:Math.max(0,i.expires_at-now)}));
   const mine=memberOf(r.id,me);
   const tits=all.filter(m=>!m.reserve);
+  // Sala do jogo (Frente 4 do Hidra, dono, 2026-12-02): só para quem está no time inscrito. A senha sai do servidor
+  // apenas depois do início e, com "Exigir Hidra AC", só se o Hidra desta conta estiver pronto agora.
+  let lobby=null;
+  if(mine&&r.status==="confirmed"&&t.status!=="cancelled"){
+    const required=Number(t.require_hidra)===1;
+    lobby={started:cupStarted(t,now),required,has_password:Boolean(t.room_password)};
+    if(lobby.started){
+      const gate=required?require("./hidra-portao").gate(String(me),{now}):null;
+      if(gate)lobby.gate={ok:gate.ok,reason:gate.reason,text:gate.text};
+      if(lobby.has_password&&(!gate||gate.ok))lobby.password=String(t.room_password);
+    }
+  }
   const paidCents=tits.reduce((s,m)=>s+(m.paid_at?(owed.get(m.discord_id)||0):0),0);
   return {
     room:{id:r.id,name:r.name,code:r.code,status:r.status==="open"&&t&&t.status!=="open"?"locked":r.status,captain_id:r.captain_id,prize_mode:r.prize_mode,owner_pct:r.owner_pct,pay_mode:r.pay_mode,registration_id:r.registration_id},
@@ -467,6 +479,7 @@ function view(me,roomId,session=null,now=Date.now()){
       paid:Boolean(mine&&mine.paid_at),owes:mine&&!mine.reserve?(owed.get(String(me))||0):0,
       // Botão do Hidra aparece para o time desde já, travado até o campeonato começar.
       hidra:Boolean(mine)&&t.status!=="cancelled",hidra_ready:Boolean(mine)&&cupStarted(t)},
+    lobby,
     feed:feed(r,t)
   };
 }

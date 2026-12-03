@@ -338,7 +338,19 @@ function statusControls(t,hidden,paidNotOpen){
     +'<input type="hidden" name="ligar" value="'+(test?"0":"1")+'">'
     +'<p><strong>'+(test?'Modo teste LIGADO':'Modo teste')+'</strong> · '+(test?'times de 1 jogador já se inscrevem e o campeonato inicia e finaliza com 1 time só.':'deixa um time de 1 jogador se inscrever e iniciar/finalizar com 1 time, para vocês testarem.')+'</p>'
     +c.button({label:test?'Desligar modo teste':'Ligar modo teste',variant:test?'ghost':'',type:'submit'})+'</form>';
-  return steps+body+testBox+'<p class="bh-hint">Reembolsos e estornos são tratados no Mercado Pago; o painel não movimenta dinheiro.</p>';
+  // Sala do jogo (Frente 4 do Hidra, dono, 2026-12-02): a senha só aparece na sala de cada time depois do início;
+  // com "Exigir Hidra AC", só para quem está com o Hidra ligado. Automático: o site confere sozinho a cada segundo.
+  const needHidra=Number(t.require_hidra)===1;
+  const pass=String(t.room_password||"");
+  const roomState=pass?(needHidra?"Senha salva · Hidra exigido":"Senha salva"):"Sem senha";
+  const roomBox=finished?"":'<form method="post" action="/admin/sala-jogo" class="bh-adm-room">'+hidden
+    +'<div class="bh-adm-room-head"><strong>Sala do jogo</strong><span class="bh-adm-room-pill" data-on="'+(pass?"1":"0")+'">'+h(roomState)+'</span></div>'
+    +'<p>Cada time vê a senha na própria sala quando o campeonato começa. Ninguém de fora vê.</p>'
+    +'<div class="bh-adm-room-row"><input class="bh-input" name="senha" maxlength="120" autocomplete="off" aria-label="Senha ou código da sala" value="'+h(pass)+'" placeholder="Senha ou código da sala (ex.: sala 4821 · senha bh77)">'
+    +c.button({label:"Salvar",type:"submit"})+'</div>'
+    +'<label class="bh-adm-check"><input type="checkbox" name="hidra" value="1"'+(needHidra?" checked":"")+'><span><b>Exigir Hidra AC</b> · só vê a senha quem está com o Hidra ligado</span></label>'
+    +'</form>';
+  return steps+body+testBox+roomBox+'<p class="bh-hint">Reembolsos e estornos são tratados no Mercado Pago; o painel não movimenta dinheiro.</p>';
 }
 
 /** /admin/campeonatos/novo — só o formulário de criação. */

@@ -23,7 +23,7 @@ const {adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminS
 const communityData=require("../community");
 const licensing=require("../licensing");
 
-const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
+const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
@@ -197,6 +197,13 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         const t=store.tournamentInGuild(id,config.guildId);
         if(!t) throw new Error("Campeonato inexistente.");
         store.setTestMode(t.id,form.get("ligar")==="1",sess.userId);
+        return redirect(res,"/admin/torneio/"+id);
+      }
+      // Sala do jogo + Exigir Hidra AC (Frente 4 do Hidra, dono, 2026-12-02).
+      if(u.pathname==="/admin/sala-jogo") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato inexistente.");
+        store.setRoomAccess(t.id,{password:form.get("senha")||"",requireHidra:form.get("hidra")==="1"},sess.userId);
         return redirect(res,"/admin/torneio/"+id);
       }
       if(u.pathname==="/admin/cancelar-inscricao") {

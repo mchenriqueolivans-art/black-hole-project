@@ -32,6 +32,9 @@ ensureColumn("webhook_events","requeue","INTEGER NOT NULL DEFAULT 0");
 ensureColumn("players","discord_id","TEXT");
 ensureColumn("registrations","esports_guild_id","INTEGER");
 ensureColumn("tournaments","game_id","TEXT NOT NULL DEFAULT 'legacy'");
+// Portão da partida (Frente 4 do Hidra, dono, 2026-12-02): senha/código da sala do jogo e "Exigir Hidra AC".
+ensureColumn("tournaments","room_password","TEXT NOT NULL DEFAULT ''");
+ensureColumn("tournaments","require_hidra","INTEGER NOT NULL DEFAULT 0");
 db.exec("CREATE INDEX IF NOT EXISTS tournaments_by_game ON tournaments(guild_id,game_id,status)");
 db.exec(`CREATE TABLE IF NOT EXISTS player_match_stats (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -253,6 +256,16 @@ function setTestMode(id,on,actor){
   if(row("SELECT 1 x FROM official_tournaments WHERE tournament_id=?",id)) throw new Error("Campeonato finalizado não muda de modo.");
   run("UPDATE tournaments SET test_mode=? WHERE id=?",on?1:0,id);
   audit("tournament.test_mode",id,actor,on?"on":"off");
+  return tournament(id);
+}
+/** Senha da sala do jogo + "Exigir Hidra AC" (Frente 4). A senha só aparece na sala do time, depois do início. */
+function setRoomAccess(id,{password="",requireHidra=false}={},actor){
+  const t=tournament(id);
+  if(!t) throw new Error("Campeonato não encontrado.");
+  if(row("SELECT 1 x FROM official_tournaments WHERE tournament_id=?",id)) throw new Error("Campeonato finalizado não muda a sala.");
+  const pass=String(password||"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,120);
+  run("UPDATE tournaments SET room_password=?,require_hidra=? WHERE id=?",pass,requireHidra?1:0,id);
+  audit("tournament.room_access",id,actor,(pass?"senha definida":"sem senha")+" · hidra "+(requireHidra?"exigido":"livre"));
   return tournament(id);
 }
 function updateStatus(id,status,actor) {
@@ -996,7 +1009,7 @@ function deleteTournament(tid,actor) {
   return {deleted:true,title:t.title};
 }
 
-module.exports={deleteTournament,setTestMode,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+module.exports={deleteTournament,setTestMode,setRoomAccess,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,
