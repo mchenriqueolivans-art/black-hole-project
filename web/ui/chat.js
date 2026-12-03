@@ -197,10 +197,13 @@
     var send=el("button","bh-chat-send","➤");send.type="submit";send.setAttribute("aria-label","Enviar");
     form.appendChild(input);form.appendChild(send);win.appendChild(form);
     win.appendChild(el("p","bh-chat-ttl","As mensagens somem sozinhas depois de 48 horas."));
-    state.last=0;
+    state.last=0;state.seen={};state.loading=false;state.again=false;
     var url=base+"/conversa/"+tg.id;
+    // Uma busca por vez: enviar + aviso ao vivo chegando juntos duplicavam a mensagem (dono, 2026-12-03).
+    function done(){state.loading=false;if(state.again){state.again=false;load();}}
     function load(){
-      state.lastLoad=Date.now();
+      if(state.loading){state.again=true;return;}
+      state.loading=true;state.lastLoad=Date.now();
       api("GET",url+"?depois="+state.last).then(function(r){
         var near=list.scrollHeight-list.scrollTop-list.clientHeight<60;
         if(!guild&&state.menu&&!state.menu.querySelector("[data-guild-invite]")&&r.invite&&r.invite.guilds){
@@ -213,6 +216,7 @@
         }
         r.messages.forEach(function(m){
           state.last=Math.max(state.last,m.id);
+          if(state.seen[m.id])return;state.seen[m.id]=1;
           var row=el("div","bh-chat-msg");if(m.mine)row.classList.add("is-mine");
           if(guild&&!m.mine){row.appendChild(avatar(m.from,"sm"));}
           var b=el("div","bh-chat-bub");
@@ -249,7 +253,7 @@
         if(r.messages.length&&(near||state.last===r.messages[r.messages.length-1].id))list.scrollTop=list.scrollHeight;
         if(!list.children.length&&!list.querySelector(".bh-chat-empty"))list.appendChild(el("p","bh-chat-empty","Nenhuma mensagem ainda. Diga oi!"));
         else{var e=list.querySelector(".bh-chat-empty");if(e&&r.messages.length)e.remove();}
-      }).catch(function(e){if(!list.children.length)list.appendChild(el("p","bh-chat-empty",e.message));stopPoll();});
+      }).catch(function(e){if(!list.children.length)list.appendChild(el("p","bh-chat-empty",e.message));stopPoll();}).then(done);
     }
     state.reload=load;
     load();state.poll=setInterval(function(){if(!document.hidden&&(!live.on||Date.now()-(state.lastLoad||0)>20000))load();},2500);
