@@ -19,12 +19,12 @@ const {myAccount}=require("../../web/components/account");
 const {loginScreen}=require("../../web/components/login");
 const {guildDirectory,guildPage}=require("../../web/components/guilds");
 const {tournamentPage}=require("../../web/components/tournament");
-const {adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified}=require("../../web/components/admin");
+const {adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminErrorScreen}=require("../../web/components/admin");
 const communityData=require("../community");
 const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
-  "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
+  "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/comecar","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/pontuacao/cronograma","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
 function eventForm(form,sess){
@@ -73,13 +73,57 @@ function adminErrorMessage(error){
   return GENERIC_ADMIN_ERROR;
 }
 
+/**
+ * Retorno depois da ação (P7): acrescenta ?ok=<código> (ou &ok=) e o extra (ex.: "&n=2") ANTES do #,
+ * e devolve o #hash no fim. O texto mostrado vem de um mapa fixo na tela, nunca da URL.
+ */
+function withOk(url,code,extra=""){
+  const at=String(url).indexOf("#");
+  const path=at<0?String(url):String(url).slice(0,at),hash=at<0?"":String(url).slice(at);
+  return path+(path.includes("?")?"&":"?")+"ok="+encodeURIComponent(code)+extra+hash;
+}
+const OFFICIAL_OK={"publish-round":"publicada","reopen-round":"queda-reaberta","publish-final":"final-publicado","reopen-final":"final-reaberto"};
+
+/**
+ * Para onde o botão "Voltar" da tela de erro leva (P7). Nunca confia no id sem conferir que o
+ * campeonato é deste servidor; na dúvida, a lista da área.
+ */
+function backFor(pathname,id,form){
+  const area=(backUrl,backLabel,active,crumbs)=>({backUrl,backLabel,active,crumbs});
+  if(pathname==="/admin/produto"||pathname==="/admin/produto/ativar")
+    return area(pathname==="/admin/produto"?"/admin/loja?aba=novo":"/admin/loja","Ir para a Loja","shop",[["Loja","/admin/loja"]]);
+  if(pathname==="/admin/afiliados/saque")return area("/admin/afiliados","Ir para Afiliados","referrals",[["Afiliados","/admin/afiliados"]]);
+  if(pathname.startsWith("/admin/denuncias/"))return area("/admin/denuncias","Ir para Denúncias","home",[["Administração","/admin"],["Denúncias","/admin/denuncias"]]);
+  if(pathname==="/admin/verificado")return area("/admin/verificados","Ir para Verificados","verified",[["Verificados","/admin/verificados"]]);
+  if(pathname==="/admin/criar")return area("/admin/campeonatos/novo","Começar de novo","new",[["Campeonatos","/admin/campeonatos"],["Novo campeonato","/admin/campeonatos/novo"]]);
+  let tid=Number.isSafeInteger(id)&&id>0?id:0;
+  // Liberar reserva manda o id da inscrição, não o do campeonato.
+  if(tid&&pathname==="/admin/cancelar-inscricao"){
+    try{tid=Number(store.registration(tid)?.tournament_id)||0;}catch{tid=0;}
+  }
+  let t=null;
+  if(tid){try{t=store.tournamentInGuild(tid,config.guildId)||null;}catch{t=null;}}
+  if(t){
+    const camp=[["Campeonatos","/admin/campeonatos"],[String(t.title||"Campeonato"),"/admin/torneio/"+t.id]];
+    // Mata-mata não tem tela de quedas: o erro volta para a gestão.
+    if((pathname.startsWith("/admin/pontuacao/")||pathname==="/admin/resultado"||pathname==="/admin/oficial")&&t.format!=="mata-mata")
+      return area("/admin/torneio/"+t.id+"/pontuacao","Ir para Quedas e placar","events",camp);
+    return area("/admin/torneio/"+t.id,"Ir para o campeonato","events",camp);
+  }
+  return area("/admin/campeonatos","Ir para Campeonatos","events",[["Campeonatos","/admin/campeonatos"]]);
+}
+
 function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement}){
-  const adminError=(res,error)=>{
+  // Erro de ação: mesma regra de status e de mensagem de antes, agora dentro do painel (P7).
+  const adminError=(res,error,sess,back)=>{
     const status=Number.isInteger(error?.statusCode)&&error.statusCode>=400&&error.statusCode<600?error.statusCode:400;
-    return errorPage(res,status,adminErrorMessage(error));
+    const message=adminErrorMessage(error);
+    if(!sess)return errorPage(res,status,message);
+    return send(res,status,adminErrorScreen(sess,{message,status,...(back||backFor("",0,null))}));
   };
+  const fail=(res,status,message,sess,back)=>send(res,status,adminErrorScreen(sess,{message,status,...back}));
   async function onPost(req,res,u,sess){
-    if(!ACTIONS.has(u.pathname)) return errorPage(res,404,"Ação não encontrada.");
+    if(!ACTIONS.has(u.pathname)) return fail(res,404,"Ação não encontrada.",sess,backFor(u.pathname,0,null));
     const raw=await readBody(req,20000),form=new URLSearchParams(raw);
     const presented=form.get("csrf")||"";
     if(!/^[a-f0-9]{64}$/.test(presented)||!crypto.timingSafeEqual(Buffer.from(presented,"hex"),Buffer.from(sess.csrf,"hex"))) {
@@ -92,43 +136,43 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         if(!/^\d+(?:\.\d{1,2})?$/.test(price)) throw new Error("Preço inválido.");
         licensing.createProduct({slug:form.get("slug"),name:form.get("name"),description:form.get("description")||"",priceCents:Math.round(Number(price)*100),category:form.get("category")||"otimizador"});
         return redirect(res,"/admin/loja");
-      }catch(error){return adminError(res,error);}
+      }catch(error){return adminError(res,error,sess,backFor(u.pathname,0,form));}
     }
     if(u.pathname==="/admin/produto/ativar"){
       const pid=Number(form.get("id"));
-      if(!Number.isSafeInteger(pid)||pid<1) return errorPage(res,400,"Produto inválido.");
+      if(!Number.isSafeInteger(pid)||pid<1) return fail(res,400,"Produto inválido.",sess,backFor(u.pathname,0,form));
       licensing.setProductActive(pid,form.get("active")==="1");
       return redirect(res,"/admin/loja");
     }
     // Programa de afiliados: marcar saque Pix como pago (ou recusar, devolvendo ao saldo).
     if(u.pathname==="/admin/afiliados/saque"){
       try{require("../referrals").decideWithdrawal(form.get("id"),form.get("status"),sess.userId);}
-      catch(error){return adminError(res,error);}
+      catch(error){return adminError(res,error,sess,backFor(u.pathname,0,form));}
       return redirect(res,"/admin/afiliados");
     }
     // Denúncias do chat (dono, 2026-12-01): descartar, remover a mensagem ou silenciar quem abusou.
     if(u.pathname==="/admin/denuncias/decidir"){
       try{require("../social").decideReport(sess.userId,Number(form.get("report_id")),String(form.get("acao")||""));}
-      catch(error){return adminError(res,error);}
+      catch(error){return adminError(res,error,sess,backFor(u.pathname,0,form));}
       return redirect(res,"/admin/denuncias");
     }
     if(u.pathname==="/admin/denuncias/liberar"){
       const target=String(form.get("discord_id")||"");
-      if(!/^\d{16,22}$/.test(target)) return errorPage(res,400,"Conta inválida.");
+      if(!/^\d{16,22}$/.test(target)) return fail(res,400,"Conta inválida.",sess,backFor(u.pathname,0,form));
       require("../social").unmute(sess.userId,target);
       return redirect(res,"/admin/denuncias");
     }
     // Selo de verificado: só chega aqui quem tem sessão de administrador.
     if(u.pathname==="/admin/verificado"){
       const target=String(form.get("discord_id")||"");
-      if(!/^\d{16,22}$/.test(target)) return errorPage(res,400,"Conta inválida.");
+      if(!/^\d{16,22}$/.test(target)) return fail(res,400,"Conta inválida.",sess,backFor(u.pathname,0,form));
       try{communityData.adminSetVerified(target,form.get("on")==="1",sess.userId);}
-      catch(error){return adminError(res,error);}
+      catch(error){return adminError(res,error,sess,backFor(u.pathname,0,form));}
       const q=String(form.get("q")||"").slice(0,80);
       return redirect(res,"/admin/verificados"+(q?"?q="+encodeURIComponent(q):""));
     }
     const id=Number(form.get("id"));
-    if(u.pathname!=="/admin/criar"&&(!Number.isSafeInteger(id)||id<1)) return errorPage(res,400,"Identificador inválido.");
+    if(u.pathname!=="/admin/criar"&&(!Number.isSafeInteger(id)||id<1)) return fail(res,400,"Identificador inválido.",sess,backFor(u.pathname,0,form));
     try {
       if(u.pathname==="/admin/oficial") {
         const t=store.tournamentInGuild(id,config.guildId);
@@ -142,7 +186,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         else if(operation==="reopen-final") store.reopenFinal(id,sess.userId);
         else throw new Error("Ação oficial desconhecida.");
         await refreshAnnouncement(id);
-        return redirect(res,"/admin/torneio/"+id+"/pontuacao");
+        return redirect(res,withOk("/admin/torneio/"+id+"/pontuacao",OFFICIAL_OK[operation]));
       }
       // Reabrir campeonato (dono, 2026-12-02): desfaz a finalização ou reinicia do zero (xiter).
       if(u.pathname==="/admin/reabrir") {
@@ -152,7 +196,8 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         const mode=String(form.get("modo")||"");
         store.reopenTournament(id,mode,sess.userId);
         await refreshAnnouncement(id);
-        return redirect(res,"/admin/torneio/"+id+(mode==="andamento"?"/pontuacao":""));
+        // Mata-mata não tem tela de quedas: volta para a gestão.
+        return redirect(res,withOk("/admin/torneio/"+id+(mode==="andamento"&&t.format!=="mata-mata"?"/pontuacao":""),"reaberto"));
       }
       if(u.pathname==="/admin/finalizar") {
         const t=store.tournamentInGuild(id,config.guildId);
@@ -161,24 +206,41 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         store.finishTournament(id,sess.userId);
         try{require("../referrals").syncTournament(id);}catch(error){console.error("[afiliados] sync",error?.message);}
         await refreshAnnouncement(id);
-        return redirect(res,"/admin/torneio/"+id);
+        return redirect(res,withOk("/admin/torneio/"+id,"finalizado"));
       }
       if(u.pathname==="/admin/criar") {
-        const event=store.createTournament(eventForm(form,sess));
-        return redirect(res,"/admin/torneio/"+event.id);
+        const data=eventForm(form,sess);
+        // Nova edição (P5): as regras de pontuação da base são lidas ANTES de criar e gravadas depois,
+        // cada passo no seu try/catch. O redirect é o mesmo: uma falha nas regras não duplica o campeonato.
+        let copy=null;
+        if(form.get("copiar_regras")==="1"){
+          try{
+            const srcId=Number(form.get("regras_de"));
+            const src=Number.isSafeInteger(srcId)&&srcId>0?store.tournamentInGuild(srcId,config.guildId):null;
+            if(src){
+              const scoring=require("../scoring"),rules=scoring.scoringRules(src);
+              copy={killPoints:rules.killPoints,deathPenalty:rules.deathPenalty,placements:scoring.formatPlacement(rules.placements)};
+            }
+          }catch(error){console.error("[nova edição] regras",error?.message);copy=null;}
+        }
+        const event=store.createTournament(data);
+        if(copy){
+          try{store.editScoring(event.id,copy,sess.userId);}catch(error){console.error("[nova edição] regras",error?.message);}
+        }
+        return redirect(res,withOk("/admin/torneio/"+event.id,"criado"));
       }
       if(u.pathname==="/admin/editar") {
         const t=store.tournamentInGuild(id,config.guildId);
         if(!t) throw new Error("Campeonato não encontrado.");
         store.editTournament(id,eventForm(form,sess),sess.userId);
         await refreshAnnouncement(id);
-        return redirect(res,"/admin/torneio/"+id+"?aba=editar");
+        return redirect(res,withOk("/admin/torneio/"+id+"?aba=editar","salvo"));
       }
       if(u.pathname==="/admin/escalacao") {
         const reg=store.registration(Number(form.get("registration_id")));
         if(!reg||reg.tournament_id!==id||!store.tournamentInGuild(id,config.guildId)) throw new Error("Inscrição não pertence ao campeonato.");
         store.editRoster(reg.id,form.get("players"),sess.userId);
-        return redirect(res,"/admin/torneio/"+id+"?aba=inscritos");
+        return redirect(res,withOk("/admin/torneio/"+id+"?aba=inscritos","escalacao"));
       }
       if(u.pathname==="/admin/status") {
         const t=store.tournamentInGuild(id,config.guildId);
@@ -186,13 +248,13 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         if(!["open","closed"].includes(form.get("status"))) throw new Error("Estado inválido.");
         store.updateStatus(t.id,form.get("status"),sess.userId);
         await refreshAnnouncement(t.id);
-        return redirect(res,"/admin/torneio/"+id+(form.get("voltar")==="pontuacao"?"/pontuacao":""));
+        return redirect(res,withOk("/admin/torneio/"+id+(form.get("voltar")==="pontuacao"&&t.format!=="mata-mata"?"/pontuacao":""),form.get("status")==="open"?"inscricoes-abertas":"inscricoes-fechadas"));
       }
       if(u.pathname==="/admin/excluir") {
         const t=store.tournamentInGuild(id,config.guildId);
         if(!t) throw new Error("Campeonato inexistente.");
         store.deleteTournament(t.id,sess.userId);
-        return redirect(res,"/admin/campeonatos");
+        return redirect(res,withOk("/admin/campeonatos","excluido"));
       }
       if(u.pathname==="/admin/salas/confirmar") {
         const t=store.tournamentInGuild(id,config.guildId);
@@ -201,7 +263,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         if(!sala) throw new Error("Sala não encontrada neste campeonato.");
         require("../squads").adminConfirm(sala.id,sess.userId);
         await refreshAnnouncement(t.id);
-        return redirect(res,"/admin/torneio/"+id+(form.get("voltar")==="resumo"?"#conferir-times":"/pontuacao"));
+        return redirect(res,withOk("/admin/torneio/"+id+(form.get("voltar")==="resumo"?"#conferir-times":"/pontuacao"),"confirmado"));
       }
       // Conferência antes de iniciar (dono, 2026-12-03): recusar um time inscrito ou uma sala montando.
       if(u.pathname==="/admin/times/recusar") {
@@ -212,28 +274,29 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         if(roomId&&!store.row("SELECT 1 x FROM squad_rooms WHERE id=? AND tournament_id=?",roomId,t.id)) throw new Error("Sala não encontrada neste campeonato.");
         require("../squads").adminRefuse({roomId,registrationId:regId},sess.userId);
         await refreshAnnouncement(t.id);
-        return redirect(res,"/admin/torneio/"+id+"#conferir-times");
+        return redirect(res,withOk("/admin/torneio/"+id+(form.get("voltar")==="inscritos"?"?aba=inscritos":"#conferir-times"),"recusado"));
       }
       // Modo teste (dono, 2026-12-01): time de 1 jogador já se inscreve e o campeonato roda com 1 time.
       if(u.pathname==="/admin/teste") {
         const t=store.tournamentInGuild(id,config.guildId);
         if(!t) throw new Error("Campeonato inexistente.");
         store.setTestMode(t.id,form.get("ligar")==="1",sess.userId);
-        return redirect(res,"/admin/torneio/"+id);
+        return redirect(res,withOk("/admin/torneio/"+id,form.get("ligar")==="1"?"teste-on":"teste-off"));
       }
       // Sala do jogo + Exigir Hidra AC (Frente 4 do Hidra, dono, 2026-12-02).
       if(u.pathname==="/admin/sala-jogo") {
         const t=store.tournamentInGuild(id,config.guildId);
         if(!t) throw new Error("Campeonato inexistente.");
         store.setRoomAccess(t.id,{password:form.get("senha")||"",requireHidra:form.get("hidra")==="1"},sess.userId);
-        return redirect(res,"/admin/torneio/"+id);
+        // Na tela de quedas (cartão "Queda da vez"), volta para ela.
+        return redirect(res,withOk("/admin/torneio/"+id+(form.get("voltar")==="pontuacao"?"/pontuacao":""),"sala"));
       }
       if(u.pathname==="/admin/cancelar-inscricao") {
         const reg=store.registration(id);
         if(!reg||!store.tournamentInGuild(reg.tournament_id,config.guildId)) throw new Error("Inscrição não encontrada.");
         if(!store.cancelUnpaid(reg.id,sess.userId)) throw new Error("Só é possível liberar reservas ainda pendentes; pagas exigem reembolso no Mercado Pago.");
         await refreshAnnouncement(reg.tournament_id);
-        return redirect(res,"/admin/torneio/"+reg.tournament_id+"?aba=inscritos");
+        return redirect(res,withOk("/admin/torneio/"+reg.tournament_id+(form.get("voltar")==="pontuacao"?"/pontuacao":"?aba=inscritos"),"liberada"));
       }
       if(u.pathname.startsWith("/admin/pontuacao/")) {
         const t=store.tournamentInGuild(id,config.guildId);
@@ -246,15 +309,63 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
             players:store.playersForRegistration(r.id).map(p=>({playerId:p.id,kills:form.get("pk_"+p.id)}))}));
           store.saveRound(id,round,rows,sess.userId);
           await refreshAnnouncement(id);
-          return redirect(res,"/admin/torneio/"+id+"/pontuacao");
+          return redirect(res,withOk("/admin/torneio/"+id+"/pontuacao","queda","&n="+round));
+        }
+        // Começar a queda da vez (P3): marca "Ao vivo" para os jogadores verem no site. O estado
+        // nunca vem do formulário; só a próxima queda ainda não confirmada pode começar.
+        if(u.pathname==="/admin/pontuacao/comecar") {
+          if(t.format==="mata-mata") throw new Error("Mata-mata não tem quedas: os resultados vão na chave.");
+          if(t.status!=="closed") throw new Error("Inicie o campeonato antes de começar uma queda.");
+          const done=new Set(store.officialState(id).rounds.map(r=>r.round_no));
+          let next=1;while(done.has(next)&&next<=t.rounds)next++;
+          if(next>t.rounds) throw new Error("Todas as quedas já foram confirmadas.");
+          if(round!==next) throw new Error("Só dá para começar a Queda "+next+".");
+          const meta=store.roundsForTournament(id)[round-1];
+          // Queda reaberta para correção (já jogada) não volta a "Ao vivo"; clicar de novo numa
+          // queda que já está ao vivo (página velha, outro organizador) não muda nada.
+          // "Jogada" = tem resultado salvo; queda marcada como terminada sem nenhum resultado pode começar.
+          if(meta.status==="finished"&&store.row("SELECT 1 x FROM matches WHERE tournament_id=? AND round_no=? LIMIT 1",id,round)) throw new Error("Esta queda já foi jogada: corrija em Lançar resultados.");
+          if(meta.status==="live") return redirect(res,withOk("/admin/torneio/"+id+"/pontuacao","comecou","&n="+round));
+          store.editRound(id,round,{label:meta.label,mapName:meta.map_name,status:"live",scheduledAt:meta.scheduled_at||""},sess.userId);
+          await refreshAnnouncement(id);
+          return redirect(res,withOk("/admin/torneio/"+id+"/pontuacao","comecou","&n="+round));
         }
         if(u.pathname==="/admin/pontuacao/partida") {
           store.editRound(id,round,{label:form.get("label"),mapName:form.get("map_name"),status:form.get("status"),scheduledAt:form.get("scheduled_at")},sess.userId);
-          return redirect(res,"/admin/torneio/"+id+"/pontuacao?queda="+round);
+          return redirect(res,withOk("/admin/torneio/"+id+"/pontuacao?secao=cronograma","cronograma"));
+        }
+        // Cronograma (P4): nome, mapa e horário de todas as quedas num formulário só. Quedas confirmadas
+        // ou já jogadas ficam de fora (reabra para editar) e o estado sempre vem do banco, nunca do form.
+        if(u.pathname==="/admin/pontuacao/cronograma") {
+          if(t.format==="mata-mata") throw new Error("Mata-mata não tem quedas: os resultados vão na chave.");
+          if(store.officialState(id).published) throw new Error("Resultado final publicado: volte para Em andamento no Resumo para mudar o cronograma.");
+          const locked=new Set(store.officialState(id).rounds.map(r=>r.round_no));
+          // Mesma limpeza do cleanName: só grava (e só audita) a queda que mudou de verdade.
+          const same=(a,b)=>String(a??"").normalize("NFKC").trim().replace(/\s+/g," ")===String(b??"").normalize("NFKC").trim().replace(/\s+/g," ");
+          store.tx(()=>{
+            for(const meta of store.roundsForTournament(id)){
+              const n=meta.round_no;
+              if(locked.has(n)||meta.status==="finished") continue;
+              // Campo ausente no POST (formulário parcial/antigo) mantém o que estava; vazio vira "Livre".
+              const label=form.get("label_"+n)||meta.label;
+              const mapName=form.has("map_"+n)?((form.get("map_"+n)||"").trim()||"Livre"):(meta.map_name||"Livre");
+              const scheduledAt=form.get("when_"+n)??meta.scheduled_at??"";
+              if(same(label,meta.label)&&same(mapName,meta.map_name||"Livre")&&same(scheduledAt,meta.scheduled_at||"")) continue;
+              try{
+                store.editRound(id,n,{label,mapName,status:meta.status,scheduledAt},sess.userId);
+              }catch(error){
+                // Diz em qual queda está o problema ("Queda 2: Data da queda inválida...").
+                if(error instanceof Error&&error.constructor===Error&&!error.code) throw new Error(meta.label+": "+error.message);
+                throw error;
+              }
+            }
+          });
+          await refreshAnnouncement(id);
+          return redirect(res,withOk("/admin/torneio/"+id+"/pontuacao?secao=cronograma","cronograma"));
         }
         if(u.pathname==="/admin/pontuacao/regras") {
           store.editScoring(id,{killPoints:form.get("kill_points"),deathPenalty:form.get("death_penalty"),placements:form.get("placements")},sess.userId);
-          return redirect(res,"/admin/torneio/"+id+"/pontuacao?secao=regras");
+          return redirect(res,withOk("/admin/torneio/"+id+"/pontuacao?secao=regras","regras"));
         }
         if(u.pathname==="/admin/pontuacao/resultado") {
           store.result(id,rid,round,Number(form.get("placement")),Number(form.get("kills")),sess.userId,
@@ -264,26 +375,28 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         } else if(u.pathname==="/admin/pontuacao/jogador") {
           store.setPlayerResult(id,rid,round,Number(form.get("player_id")),Number(form.get("kills")),Number(form.get("deaths")),sess.userId,form.get("replace_team")==="yes");
         }
-        return redirect(res,"/admin/torneio/"+id+"/pontuacao?queda="+round);
+        return redirect(res,withOk("/admin/torneio/"+id+"/pontuacao?queda="+round,u.pathname==="/admin/pontuacao/apagar"?"resultado-apagado":"resultado"));
       }
       if(u.pathname==="/admin/resultado") {
         const t=store.tournamentInGuild(id,config.guildId);
         if(!t) throw new Error("Campeonato inexistente.");
         store.result(t.id,Number(form.get("registration_id")),Number(form.get("round")),Number(form.get("placement")),Number(form.get("kills")),sess.userId);
-        return redirect(res,"/admin/torneio/"+id+"/pontuacao");
+        return redirect(res,withOk("/admin/torneio/"+id+"/pontuacao","resultado"));
       }
-    } catch(error) {return adminError(res,error);}
+    } catch(error) {return adminError(res,error,sess,backFor(u.pathname,id,form));}
   }
 
+  // ?ok= e &n= da URL para o aviso da tela (P7); a tela só aceita códigos conhecidos.
+  const okMsg=u=>({ok:u.searchParams.get("ok"),n:u.searchParams.get("n")});
   const csv=(res,body,filename)=>send(res,200,body,"text/csv; charset=utf-8",{"Content-Disposition":`attachment; filename="${filename}"`});
   // Páginas e exportações que recebem /admin/.../<id do campeonato>.
   const GET_BY_TOURNAMENT=[
-    [/^\/admin\/torneio\/(\d+)$/,(res,t,s,u)=>send(res,200,adminTournament(t,s,u.searchParams.get("aba")||""))], // uma aba por assunto
+    [/^\/admin\/torneio\/(\d+)$/,(res,t,s,u)=>send(res,200,adminTournament(t,s,u.searchParams.get("aba")||"",okMsg(u)))], // uma aba por assunto
     [/^\/admin\/torneio\/(\d+)\/resultado-final$/,(res,t,s,u)=>{
       const round=u.searchParams.has("queda")?Number(u.searchParams.get("queda")):null;
       send(res,200,blackHoleFinal.resultPage(round?store.roundReport(t.id,round):store.finalReport(t.id),{preview:true}));
     }],
-    [/^\/admin\/torneio\/(\d+)\/pontuacao$/,(res,t,s,u)=>send(res,200,adminScore(t,s,u.searchParams.get("queda"),u.searchParams.get("secao")||""))],
+    [/^\/admin\/torneio\/(\d+)\/pontuacao$/,(res,t,s,u)=>send(res,200,adminScore(t,s,u.searchParams.get("queda"),u.searchParams.get("secao")||"",okMsg(u)))],
     [/^\/admin\/score\/export\/(\d+)$/,(res,t)=>csv(res,store.scoreCsv(t.id),`quedas-${t.id}.csv`)],
     [/^\/admin\/ranking\/export\/(\d+)$/,(res,t)=>csv(res,store.standingsCsv(t.id),`classificacao-${t.id}.csv`)],
     [/^\/admin\/export\/(\d+)$/,(res,t)=>csv(res,store.csvRows(t.id),`inscritos-${t.id}.csv`)],
@@ -295,8 +408,13 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(req.method==="POST"){await onPost(req,res,u,sess);return true;}
     if(req.method!=="GET")return false;
     if(u.pathname==="/admin"){send(res,200,adminDashboard(sess));return true;} // visão geral
-    if(u.pathname==="/admin/campeonatos"){send(res,200,adminTournaments(sess));return true;}
-    if(u.pathname==="/admin/campeonatos/novo"){send(res,200,adminTournamentNew(sess));return true;}
+    if(u.pathname==="/admin/campeonatos"){send(res,200,adminTournaments(sess,u.searchParams.get("filtro")||"",okMsg(u)));return true;}
+    if(u.pathname==="/admin/campeonatos/novo"){
+      // Nova edição (P5): ?base=id preenche com os dados de um campeonato deste servidor; base inválida = formulário vazio.
+      const b=Number(u.searchParams.get("base"));
+      const base=Number.isSafeInteger(b)&&b>0?store.tournamentInGuild(b,config.guildId)||null:null;
+      send(res,200,adminTournamentNew(sess,base));return true;
+    }
     // Gestão do Otimizador (Fase 10).
     if(u.pathname==="/admin/loja"){send(res,200,adminShop(sess,u.searchParams.get("aba")||""));return true;}
     if(u.pathname==="/admin/verificados"){send(res,200,adminVerified(sess,u.searchParams.get("q")||""));return true;}
@@ -333,4 +451,4 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
   }
   return {handle};
 }
-module.exports={createAdminRoutes,eventForm};
+module.exports={createAdminRoutes,eventForm,withOk,backFor};

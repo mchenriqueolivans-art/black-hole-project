@@ -86,4 +86,8 @@ function dayParts(iso) {
 }
 function fmtDay(iso) { const p = dayParts(iso); return p ? p.day+" "+p.month+(p.sameYear ? "" : " "+p.year) : ""; }
 function fmtDayTime(iso) { const p = dayParts(iso); return p ? p.day+" "+p.month+(p.sameYear ? "" : " "+p.year)+" · "+p.time : ""; }
-module.exports = {inputDateTime, signatureValid, verifiedWebhook, html, publicName, discordText, cleanName, parseRoster, parseLocalDate, money, fmtDate, fmtDay, fmtDayTime };
+/** Horário de uma queda (round_settings.scheduled_at): gravado no horário da Bahia, sem fuso ("2026-12-20T21:00"). */
+function fmtRoundTime(s) { return s ? fmtDayTime(String(s)+":00-03:00") : ""; }
+/** CURRENT_TIMESTAMP do SQLite ("2026-12-20 21:00:00"), que vem em UTC. */
+function fmtSqlTime(s) { return s ? fmtDayTime(String(s).replace(" ","T")+(/[zZ]|[+-]\d\d:?\d\d$/.test(String(s)) ? "" : "Z")) || "—" : "—"; }
+module.exports = {inputDateTime, signatureValid, verifiedWebhook, html, publicName, discordText, cleanName, parseRoster, parseLocalDate, money, fmtDate, fmtDay, fmtDayTime, fmtRoundTime, fmtSqlTime };

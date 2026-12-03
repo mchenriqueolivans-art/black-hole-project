@@ -7,6 +7,8 @@
  *   <button data-bh-close>                      fecha o dialog em que está
  *   <button data-bh-toast="Texto" data-tone="ok|error">   mostra um aviso
  *   window.BHUI.toast("Texto", {tone:"ok", duration:5000})
+ *   <button data-bh-copy="texto ou /caminho" data-bh-copy-ok="Copiado!">   copia o texto (um caminho
+ *       que começa com "/" vira o endereço completo do site) e mostra um aviso
  *   <details class="bh-menu">                   menu do celular fecha ao clicar fora/Esc
  *   <input data-game-search="#escopo">          busca de jogos: esconde, dentro do escopo,
  *       os [data-game-search-item] cujo data-game-search-name não combina com o texto
@@ -44,6 +46,28 @@
     item.addEventListener("click",remove);
     return item;
   }
+  // Copiar texto (data-bh-copy). Sem contexto seguro (http), cai no textarea fora da tela.
+  function copyFallback(text){
+    var area=document.createElement("textarea");
+    area.value=text;area.setAttribute("readonly","");
+    area.className="bh-visually-hidden";
+    document.body.appendChild(area);
+    area.select();
+    var ok=false;
+    try{ok=document.execCommand("copy");}catch(e){ok=false;}
+    area.remove();
+    return ok;
+  }
+  function copyText(value,okText){
+    var text=String(value||"");
+    if(text.charAt(0)==="/"&&text.charAt(1)!=="/"){try{text=new URL(text,location.origin).href;}catch(e){}}
+    var done=function(){toast(okText||"Copiado!",{tone:"ok"});};
+    var fail=function(){toast("Não deu para copiar. Selecione e copie com Ctrl+C.");};
+    var legacy=function(){if(copyFallback(text))done();else fail();};
+    if(window.isSecureContext&&navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done,legacy);
+    }else legacy();
+  }
   document.addEventListener("click",function(event){
     var target=event.target;
     if(!(target instanceof Element))return;
@@ -59,6 +83,8 @@
       if(owner)owner.close();
       return;
     }
+    var copier=target.closest("[data-bh-copy]");
+    if(copier){event.preventDefault();copyText(copier.getAttribute("data-bh-copy")||"",copier.getAttribute("data-bh-copy-ok"));return;}
     var toaster=target.closest("[data-bh-toast]");
     if(toaster){toast(toaster.getAttribute("data-bh-toast"),{tone:toaster.getAttribute("data-tone")});return;}
     // Clique no fundo escuro fecha o modal (o alvo é o próprio <dialog>).
@@ -289,6 +315,33 @@
     var first=body.querySelector("input:not([type=hidden]),textarea,select");
     if(first)first.focus();
   },true);
+  // <a data-bh-back> (P7, tela de erro do painel): volta para a tela anterior do histórico,
+  // mantendo o que o navegador guardar. Sem histórico (aba nova), o link segue normalmente.
+  document.addEventListener("click",function(event){
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    var link=event.target&&event.target.closest?event.target.closest("a[data-bh-back]"):null;
+    if(!link||window.history.length<=1)return;
+    event.preventDefault();
+    window.history.back();
+  });
+  // Aviso do painel (.bh-adm-flash, vem de ?ok=<código>&n=<queda>): vale só para a ação que
+  // acabou de acontecer. Tira ok e n do endereço sem recarregar, para F5, "Voltar" e o botão
+  // voltar do navegador não mostrarem de novo um aviso que já não vale.
+  if(document.querySelector(".bh-adm-flash")){
+    try{
+      var u=new URL(location.href);
+      if(u.searchParams.has("ok")){
+        u.searchParams.delete("ok");u.searchParams.delete("n");
+        history.replaceState(history.state,"",u.pathname+(u.search||"")+u.hash);
+      }
+    }catch(_){}
+  }
+  // Página devolvida pelo cache de voltar/avançar (bfcache) ainda tem o aviso antigo: some com ele.
+  window.addEventListener("pageshow",function(e){
+    if(!e.persisted)return;
+    var olds=document.querySelectorAll(".bh-adm-flash");
+    for(var i=0;i<olds.length;i++)if(olds[i].parentNode)olds[i].parentNode.removeChild(olds[i]);
+  });
   window.BHUI={toast:toast,confirm:confirmBox};
 })();
 

@@ -56,7 +56,8 @@ function build(tid){
     current=next;r++;
   }
   const final=rounds[rounds.length-1].matches[0];
-  return {size,teams:list.length,rounds,champion:final&&final.winner?team(final.winner):null};
+  // Campeão só com a final jogada (os dois times): com 1 time ele "passa direto" (BYE) e não é campeão.
+  return {size,teams:list.length,rounds,champion:final&&final.winner&&final.a&&final.b&&!final.bye?team(final.winner):null};
 }
 function setWinner(tid,round,slot,regId,actor){
   return store.tx(()=>{

@@ -9,7 +9,7 @@ const c=require("./index");
 const store=require("../../src/store");
 const {findGame}=require("../../src/games");
 const {scoringRules}=require("../../src/scoring");
-const {html:h,fmtDayTime}=require("../../src/security");
+const {html:h,fmtDayTime,fmtRoundTime}=require("../../src/security");
 
 const num=n=>Number(n||0).toLocaleString("pt-BR");
 const STATE={scheduled:"Agendada",live:"Em andamento",finished:"Encerrada"};
@@ -48,7 +48,7 @@ function publicScore(t){
   const rounds=store.roundsForTournament(t.id).map(meta=>{
     const items=games.filter(m=>m.round_no===meta.round_no);
     const leader=items.slice().sort((a,b)=>b.score-a.score)[0];
-    const when=meta.scheduled_at?` · ${h(String(meta.scheduled_at).replace("T"," "))}`:"";
+    const when=meta.scheduled_at?` · ${h(fmtRoundTime(meta.scheduled_at))}`:"";
     return `<article class="bh-sc-card" data-state="${h(meta.status)}"><span class="bh-sc-card-top">${h(meta.label)}<em>${h(STATE[meta.status]||meta.status)}</em></span>
       <strong>${leader?h(leader.team_name):"Sem resultado"}</strong>
       <small>${leader?`${items.length} equipes · ${Number(leader.score)} pts do líder · ${items.reduce((n,m)=>n+m.kills,0)} abates`:"Aguardando a partida"}</small>

@@ -159,7 +159,7 @@ function officialState(tid) {
 }
 function checkEditable(tid,round=null) {
   if(row('SELECT 1 FROM official_tournaments WHERE tournament_id=?',tid))
-    throw new Error('Final homologada. Reabra a final no painel antes de alterar resultados ou regras.');
+    throw new Error("Final homologada. Reabra a final no painel (botão 'Voltar para Em andamento' no Resumo) antes de alterar resultados ou regras.");
   if(round!==null && row('SELECT 1 FROM official_rounds WHERE tournament_id=? AND round_no=?',tid,round))
     throw new Error('Queda já homologada. Reabra a queda no painel antes de editar.');
 }
@@ -276,9 +276,20 @@ function updateStatus(id,status,actor) {
   if(t.status === "cancelled" && status !== "cancelled") throw new Error("Evento cancelado não pode ser reaberto.");
   if(status==="open")requirePaidTournamentOpen(t);
   if(status === "cancelled" && Number(sales(id).revenue)>0) throw new Error("Evento com pagamentos exige tratamento de reembolsos antes do cancelamento; use fechar.");
-  run("UPDATE tournaments SET status=? WHERE id=?",status,id);
-  audit("tournament.status",id,actor,`${t.status} => ${status}`);
-  return tournament(id);
+  return tx(()=>{
+    // Queda ao vivo com resultado lançado (ainda sem confirmar): voltar para inscrições deixaria
+    // a queda "Ainda não começou" com números salvos. Pede para apagar esses resultados antes.
+    if(status==="open"){
+      const loose=row("SELECT s.round_no,s.label FROM round_settings s WHERE s.tournament_id=? AND s.status='live' AND EXISTS(SELECT 1 FROM matches m WHERE m.tournament_id=s.tournament_id AND m.round_no=s.round_no) ORDER BY s.round_no LIMIT 1",id);
+      if(loose) throw new Error((loose.label||"Queda "+loose.round_no)+" está ao vivo e já tem resultados lançados. Apague esses resultados em Lançar quedas antes de reabrir as inscrições.");
+    }
+    run("UPDATE tournaments SET status=? WHERE id=?",status,id);
+    // Reabrir as inscrições depois de "Começar" uma queda: a queda não fica presa "Ao vivo"
+    // (o mesmo que o reinício do zero faz em reopenTournament).
+    if(status==="open")run("UPDATE round_settings SET status='scheduled',updated_at=CURRENT_TIMESTAMP WHERE tournament_id=? AND status='live'",id);
+    audit("tournament.status",id,actor,`${t.status} => ${status}`);
+    return tournament(id);
+  });
 }
 function setAnnouncement(id,channelId,messageId) {
   const t=tournament(id);
@@ -462,6 +473,10 @@ function saveRound(tid,round,rows,actor) {
       if(seen.has(placement)) throw new Error(`Duas equipes ficaram em ${placement}º lugar. Cada colocação só pode aparecer uma vez.`);
       seen.add(placement);
     }
+    // Correção (P3): numa queda reaberta, trocar colocações entre times (A 1º ↔ B 2º) esbarraria em
+    // "já foi atribuída". Afasta as colocações atuais (placement é NOT NULL e >=1, por isso o
+    // deslocamento e não NULL); todos os confirmados são regravados abaixo, no mesmo tx.
+    run("UPDATE matches SET placement=placement+100000 WHERE tournament_id=? AND round_no=? AND registration_id IN (SELECT id FROM registrations WHERE tournament_id=? AND status='confirmed')",tid,round,tid);
     for(const team of teams){
       const r=byId.get(team.id);
       result(tid,team.id,round,Number(r.placement),Number(r.kills),actor);

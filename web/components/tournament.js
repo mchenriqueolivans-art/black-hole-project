@@ -10,7 +10,7 @@ const {findGame}=require("../../src/games");
 const store=require("../../src/store");
 const community=require("../../src/community");
 const {config}=require("../../src/config");
-const {html:h,fmtDay,fmtDayTime,money}=require("../../src/security");
+const {html:h,fmtDay,fmtDayTime,fmtRoundTime,money}=require("../../src/security");
 const requestContext=require("../../src/request-context");
 const {assetUrl}=require("../../src/static-assets");
 const REG_STATES={confirmed:"Confirmada",pending:"Pagamento pendente",review:"Em análise"};
@@ -149,7 +149,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
       const homologated=officialState.rounds.some(r=>r.round_no===meta.round_no);
       const list=items.map(m=>`<li${mine&&mine.id===m.registration_id?' data-mine="1"':""} data-place="${Number(m.placement)}"><span class="bh-ar-pos">${Number(m.placement)}º</span><b>${h(m.team_name)}</b><span class="bh-ar-kd">${Number(m.kills)} abates · ${Number(m.deaths)} mortes</span></li>`).join("");
       return `<article class="bh-ar-round bh-ar-glass" data-state="${h(homologated?"official":meta.status)}"><span class="bh-ar-dot" aria-hidden="true"></span>
-        <header><div><h3>${h(meta.label)}</h3><p>Mapa: ${h(meta.map_name)}${meta.scheduled_at?` · ${h(fmtDayTime(meta.scheduled_at))}`:""}</p></div>
+        <header><div><h3>${h(meta.label)}</h3><p>${h([meta.map_name&&meta.map_name!=="Livre"?"Mapa: "+meta.map_name:"",fmtRoundTime(meta.scheduled_at)].filter(Boolean).join(" · ")||"Mapa livre")}</p></div>
           <span class="bh-ar-state">${homologated?"Homologada":h(STATE[meta.status]||meta.status)}</span></header>
         ${list?`<ol class="bh-ar-results">${list}</ol>`:'<p class="bh-ar-wait">Sem resultado ainda. Aparece aqui assim que a organização lançar.</p>'}
         ${homologated?`<footer><a href="${base}/queda/${Number(meta.round_no)}/resultado">Ver resultado oficial desta queda →</a></footer>`:""}</article>`;
@@ -163,8 +163,10 @@ function tournamentPage(id,{preview=false,tab=""}={}){
   const liveRound=allRounds.find(r=>r.status==="live");
   const nextRound=allRounds.find(r=>r.status==="scheduled");
   const doneRounds=allRounds.filter(r=>r.status==="finished").length;
-  const nowText=liveRound?`${liveRound.label} em andamento · Mapa ${liveRound.map_name}`
-    :nextRound&&doneRounds<allRounds.length?`Próxima: ${nextRound.label} · Mapa ${nextRound.map_name}`
+  // "Mapa: Livre" não diz nada: só aparece mapa escolhido. A próxima queda mostra o horário (Bahia) quando houver.
+  const mapOf=r=>r.map_name&&r.map_name!=="Livre"?" · Mapa "+r.map_name:"";
+  const nowText=liveRound?`${liveRound.label} em andamento${mapOf(liveRound)}`
+    :nextRound&&doneRounds<allRounds.length?`Próxima: ${nextRound.label}${mapOf(nextRound)}${nextRound.scheduled_at?" · "+fmtRoundTime(nextRound.scheduled_at):""}`
     :allRounds.length&&doneRounds===allRounds.length?"Todas as quedas encerradas. Aguardando a homologação.":"";
   const liveBox=`<div class="bh-tn-live"><span class="bh-tn-live-top"><b>Campeonato em andamento</b><em>${Date.parse(t.starts_at)<=Date.now()?`Começou ${h(fmtDayTime(t.starts_at))}`:"Iniciado pela organização"}</em></span>
       ${inside&&nowText?`<strong>${h(nowText)}</strong>`:""}

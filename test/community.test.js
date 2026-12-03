@@ -340,8 +340,8 @@ test("painel web cria e publica campeonato gratuito apenas para organizador",asy
   const created=await post("/admin/criar",admin,form);
   assert.equal(created.status,302);
   const target=created.headers.get("location");
-  assert.match(target,/^\/admin\/torneio\/\d+$/);
-  const tournamentId=Number(target.split("/").pop());
+  assert.match(target,/^\/admin\/torneio\/\d+(\?ok=criado)?$/);
+  const tournamentId=Number(new URL(target,"http://x").pathname.split("/").pop());
   const t=store.tournament(tournamentId);
   assert.equal(t.fee_cents,0);
   assert.equal(t.status,"draft");
@@ -465,8 +465,8 @@ test("campeonato pago pode ser salvo como rascunho, mas não abre sem Mercado Pa
     first:"Troféu",second:"Medalha",mvp:"MVP"};
   const created=await post("/admin/criar",admin,form);
   assert.equal(created.status,302);
-  assert.match(created.headers.get("location"),/^\/admin\/torneio\/\d+$/);
-  const id=Number(created.headers.get("location").split("/").pop());
+  assert.match(created.headers.get("location"),/^\/admin\/torneio\/\d+(\?ok=criado)?$/);
+  const id=Number(new URL(created.headers.get("location"),"http://x").pathname.split("/").pop());
   const event=store.tournament(id);
   assert.equal(event.status,"draft");
   assert.equal(event.fee_cents,2500);
