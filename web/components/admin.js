@@ -1242,7 +1242,7 @@ function adminReferrals(session){
   const referrals=require("../../src/referrals");
   const list=referrals.withdrawalQueue();
   const open=list.filter(w=>w.status==="requested");
-  const label={requested:"Aguardando pagamento",paid:"Pago",rejected:"Recusado"};
+  const label={requested:"Aguardando pagamento",paid:"Pago",rejected:"Recusado",cancelled:"Cancelado pelo jogador"};
   const act=(w,status,text,variant)=>`<form method="post" action="/admin/afiliados/saque">${csrf(session)}<input type="hidden" name="id" value="${Number(w.id)}"><input type="hidden" name="status" value="${status}">${c.button({label:text,variant,type:"submit"})}</form>`;
   const rows=list.map(w=>`<tr><td><a class="bh-adm-link" href="/perfil/${h(w.discord_id)}">${h(w.display_name||w.discord_id)}</a><div class="bh-hint">@${h(w.username||"")}</div></td>
     <td class="is-num">${h(referrals.money(w.amount_cents))}</td><td><code>${h(w.pix_key)}</code></td><td>${h(String(w.created_at||"").slice(0,16).replace("T"," "))}</td>

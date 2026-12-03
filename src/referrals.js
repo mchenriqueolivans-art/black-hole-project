@@ -178,6 +178,12 @@ function requestWithdrawal(discordId,{amount,pixKey}){
     return id;
   });
 }
+/** O próprio jogador cancela o saque enquanto a organização não pagou (o valor volta ao saldo). */
+function cancelWithdrawal(discordId,id){
+  const done=store.run("UPDATE referral_withdrawals SET status='cancelled',decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=? AND discord_id=? AND status='requested'",String(discordId),Number(id),String(discordId));
+  if(!done.changes)throw new Error("Esse saque não pode mais ser cancelado: ele já foi pago, recusado ou cancelado.");
+  store.audit("referral.withdrawal.cancelled",null,discordId,JSON.stringify({id:Number(id)}));
+}
 /** Painel: saques pedidos (abertos primeiro). */
 function withdrawalQueue(){
   return store.all(`SELECT w.*,u.display_name,u.username FROM referral_withdrawals w LEFT JOIN user_accounts u ON u.discord_id=w.discord_id
@@ -193,4 +199,4 @@ function decideWithdrawal(id,status,actor){
 
 module.exports={LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,
   money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
-  syncPlayer,syncTournament,syncInvitees,balance,dashboard,requestWithdrawal,withdrawalQueue,decideWithdrawal};
+  syncPlayer,syncTournament,syncInvitees,balance,dashboard,requestWithdrawal,cancelWithdrawal,withdrawalQueue,decideWithdrawal};

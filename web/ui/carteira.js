@@ -10,7 +10,7 @@
   if(!csrfMeta||!pills.length)return;
   var csrf=csrfMeta.getAttribute("content");
   var HIDDEN="R$ •••••";
-  var state={data:null,show:false,tab:"dep",amount:5000,note:"",noteKind:"",busy:false};
+  var state={data:null,show:false,tab:"dep",amount:5000,note:"",noteKind:"",busy:false,confirm:null};
   var box=null,anchor=null;
 
   function brl(c){var n=Math.abs(Number(c)||0)/100;return "R$ "+n.toFixed(2).replace(".",",").replace(/\B(?=(\d{3})+(?!\d))/g,".");}
@@ -52,16 +52,17 @@
     var seg=el("div","bh-wallet-seg");seg.setAttribute("role","tablist");
     [["dep","Depositar"],["saq","Sacar"]].forEach(function(t){
       var b=el("button",t[0]===state.tab?"is-on is-"+t[0]:"",t[1]);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",String(t[0]===state.tab));
-      b.addEventListener("click",function(){state.tab=t[0];state.note="";render();});seg.appendChild(b);
+      b.addEventListener("click",function(){state.tab=t[0];state.note="";state.confirm=null;render();});seg.appendChild(b);
     });
     box.appendChild(seg);
 
     if(state.tab==="dep")renderDeposit(d);else renderWithdraw(d);
     if(state.note){var n=el("p","bh-wallet-note"+(state.noteKind?" is-"+state.noteKind:""),state.note);n.setAttribute("role","status");box.appendChild(n);}
 
-    var hh=el("div","bh-wallet-hhead");hh.appendChild(el("span","bh-wallet-label","Histórico de partidas"));box.appendChild(hh);
+    var hh=el("div","bh-wallet-hhead");hh.appendChild(el("span","bh-wallet-label",state.tab==="saq"?"Histórico de saques":"Histórico de partidas"));box.appendChild(hh);
     var list=el("div","bh-wallet-hist");list.setAttribute("data-lenis-prevent","");
     if(!d)list.appendChild(el("p","bh-wallet-empty","Carregando…"));
+    else if(state.tab==="saq")renderWithdrawals(list,d);
     else if(!d.matches.length)list.appendChild(el("p","bh-wallet-empty","Você ainda não jogou nenhum campeonato."));
     else d.matches.forEach(function(m){
       var row=el("a","bh-wallet-row is-"+m.tone);row.href="/torneio/"+m.tournamentId+"/chave";
@@ -73,6 +74,35 @@
       row.appendChild(ic);row.appendChild(mid);row.appendChild(val);list.appendChild(row);
     });
     box.appendChild(list);
+  }
+
+  var WSTATUS={requested:["Em andamento","live"],paid:["Pago","paid"],rejected:["Recusado · voltou ao saldo","lost"],cancelled:["Cancelado · voltou ao saldo","off"]};
+  function day(s){var t=Date.parse(String(s||"").replace(" ","T")+"Z");return isFinite(t)?new Date(t).toLocaleDateString("pt-BR",{day:"2-digit",month:"short"}).replace(".",""):"";}
+  function cancelBtn(w,cls){
+    var c=el("button",cls,state.confirm===w.id?"Confirmar":"Cancelar");c.type="button";
+    c.setAttribute("aria-label",state.confirm===w.id?"Confirmar cancelamento do saque":"Cancelar saque de "+brl(w.amount_cents));
+    c.addEventListener("click",function(e){
+      e.preventDefault();
+      if(state.confirm!==w.id){state.confirm=w.id;render();return;}
+      state.confirm=null;c.disabled=true;
+      api("POST","/api/carteira/saque/"+w.id+"/cancelar",{}).then(function(){state.note="Saque cancelado. O valor voltou para o seu saldo.";state.noteKind="ok";return load();})
+        .catch(function(err){state.note=err.message;state.noteKind="err";render();});
+    });
+    return c;
+  }
+  function renderWithdrawals(list,d){
+    if(!d.withdrawals||!d.withdrawals.length){list.appendChild(el("p","bh-wallet-empty","Você ainda não pediu nenhum saque."));return;}
+    d.withdrawals.forEach(function(w){
+      var st=WSTATUS[w.status]||[w.status,"off"];
+      var row=el("div","bh-wallet-row is-w-"+st[1]);
+      var ic=el("span","bh-wallet-ic","⬆");ic.setAttribute("aria-hidden","true");
+      var mid=el("span","bh-wallet-mid");mid.appendChild(el("b",null,"Saque Pix"));
+      var sub=el("span","bh-wallet-sub");sub.appendChild(el("span","bh-wallet-res",st[0]));sub.appendChild(el("span",null," · "+day(w.created_at)+(w.pix_key?" · "+w.pix_key:"")));mid.appendChild(sub);
+      var right=el("span","bh-wallet-right");
+      right.appendChild(el("b","bh-wallet-val "+(w.status==="paid"||w.status==="requested"?"is-minus":"is-zero"),"− "+brl(w.amount_cents)));
+      if(w.status==="requested")right.appendChild(cancelBtn(w,"bh-wallet-cancel"+(state.confirm===w.id?" is-confirm":"")));
+      row.appendChild(ic);row.appendChild(mid);row.appendChild(right);list.appendChild(row);
+    });
   }
 
   function renderDeposit(d){
@@ -106,7 +136,7 @@
     if(d&&d.pendingWithdrawal){
       var p=el("div","bh-wallet-pending");
       p.appendChild(el("b",null,"Saque de "+brl(d.pendingWithdrawal.amount_cents)+" em andamento"));
-      p.appendChild(el("span",null,"A organização paga em até "+(d.payoutDays||"3 dias úteis")+". Depois disso você pode pedir outro."));
+      p.appendChild(el("span",null,"A organização paga em até "+(d.payoutDays||"3 dias úteis")+". Mudou de ideia? Cancele no histórico abaixo e o valor volta para o saldo."));
       box.appendChild(p);return;
     }
     var key=el("label","bh-wallet-field");key.appendChild(el("span",null,"Chave Pix"));

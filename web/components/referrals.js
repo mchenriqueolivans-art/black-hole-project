@@ -60,8 +60,8 @@ function referralsPage(session,{flash="",error=""}={}){
       <span class="bh-aff-who"><b>${r.kind==="player"?"Você":h(r.source_name||"Convidado")}</b><span>${r.kind==="player"?"Prêmio de jogador: você subiu para "+h(LEVELS[r.level].name):"Subiu para "+h(LEVELS[r.level].name)+" · você era "+h(LEVELS[r.affiliate_level??0].name)}</span></span>
       ${pill(r.level)}<span class="bh-aff-amount is-plus">${cash(r.amount_cents,"+ ")}</span><span class="bh-aff-when">${h(day(r.created_at))}</span></li>`})),
     ...d.withdrawals.map(w=>({at:w.created_at,html:`<li class="bh-aff-row"><span class="bh-aff-av bh-aff-av--pix" aria-hidden="true">PIX</span>
-      <span class="bh-aff-who"><b>Saque via Pix</b><span>${w.status==="requested"?`Pedido · pago em até ${h(referrals.PAYOUT_DAYS)}`:w.status==="paid"?"Pago":"Recusado · o valor voltou ao saldo"}</span></span>
-      <span class="bh-aff-pill bh-aff-pill--${w.status}">${w.status==="requested"?"Em análise":w.status==="paid"?"Pago":"Recusado"}</span>
+      <span class="bh-aff-who"><b>Saque via Pix</b><span>${w.status==="requested"?`Pedido · pago em até ${h(referrals.PAYOUT_DAYS)}`:w.status==="paid"?"Pago":w.status==="cancelled"?"Cancelado por você · o valor voltou ao saldo":"Recusado · o valor voltou ao saldo"}</span></span>
+      <span class="bh-aff-pill bh-aff-pill--${w.status}">${w.status==="requested"?"Em análise":w.status==="paid"?"Pago":w.status==="cancelled"?"Cancelado":"Recusado"}</span>
       <span class="bh-aff-amount is-minus">${cash(w.amount_cents,"− ")}</span><span class="bh-aff-when">${h(day(w.created_at))}</span></li>`})),
   ].sort((a,b)=>String(b.at).localeCompare(String(a.at))).map(e=>e.html).join("");
 

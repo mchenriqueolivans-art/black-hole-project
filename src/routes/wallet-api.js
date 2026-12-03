@@ -28,6 +28,7 @@ const body=ctx=>ctx.body||{};
 const WALLET_ROUTES=[
   {method:"GET",pattern:/^\/api\/carteira$/,access:"member",run:safe(ctx=>wallet.summary(me(ctx)))},
   {method:"POST",pattern:/^\/api\/carteira\/deposito$/,access:"member",write:true,run:safe(ctx=>wallet.startDeposit(me(ctx),body(ctx).valor))},
+  {method:"POST",pattern:/^\/api\/carteira\/saque\/(\d{1,12})\/cancelar$/,access:"member",write:true,run:safe(ctx=>wallet.cancelWithdrawal(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:/^\/api\/carteira\/saque$/,access:"member",write:true,run:safe(ctx=>wallet.withdraw(me(ctx),{amount:body(ctx).valor,pixKey:body(ctx).chave}))}
 ];
 module.exports={WALLET_ROUTES};

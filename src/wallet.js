@@ -136,13 +136,18 @@ function summary(discordId){
   const last=store.row("SELECT pix_key FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 1",discordId);
   return {available:b.available,pendingWithdrawal:pending,lastPixKey:last?last.pix_key:"",
     minDeposit:MIN_DEPOSIT_CENTS,maxDeposit:MAX_DEPOSIT_CENTS,minWithdrawal:referrals.MIN_WITHDRAWAL_CENTS,payoutDays:referrals.PAYOUT_DAYS,
-    matches:matches(discordId)};
+    matches:matches(discordId),
+    withdrawals:store.all("SELECT id,amount_cents,pix_key,status,created_at,decided_at FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId)
+      .map(w=>({...w,pix_key:maskPix(w.pix_key)}))};
 }
 
+/** Chave Pix mostrada no histórico: só o começo e o fim. */
+function maskPix(key){const k=String(key||"");return k.length<=6?k:k.slice(0,3)+"•••"+k.slice(-3);}
+function cancelWithdrawal(discordId,id){referrals.cancelWithdrawal(discordId,id);return {cancelled:true};}
 function withdraw(discordId,{amount,pixKey}){
   const id=referrals.requestWithdrawal(discordId,{amount,pixKey});
   store.audit("wallet.withdrawal.requested",id,discordId,"");
   return {id};
 }
 
-module.exports={MIN_DEPOSIT_CENTS,MAX_DEPOSIT_CENTS,cents,startDeposit,applyVerifiedDeposit,prizeCents,sharePct,matches,summary,withdraw};
+module.exports={MIN_DEPOSIT_CENTS,MAX_DEPOSIT_CENTS,cents,startDeposit,applyVerifiedDeposit,prizeCents,sharePct,matches,summary,withdraw,cancelWithdrawal,maskPix};

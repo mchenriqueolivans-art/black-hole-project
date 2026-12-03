@@ -753,7 +753,7 @@ const MIGRATIONS=Object.freeze([
   },
   {
     version:36,
-    name:"carteira_depositos",
+    name:"carteira_depositos_e_cancelar_saque",
     // 2026-12-03 (dono): carteira com depósito por Pix (Mercado Pago). O saldo só soma o depósito
     // 'approved', confirmado pelo webhook com valor, moeda e recebedor conferidos. Saque usa a
     // mesma fila de saques dos afiliados (referral_withdrawals), paga à mão pela organização.
@@ -767,7 +767,24 @@ const MIGRATIONS=Object.freeze([
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         approved_at TEXT
       );
-      CREATE INDEX wallet_deposits_user ON wallet_deposits(discord_id,status);`)
+      CREATE INDEX wallet_deposits_user ON wallet_deposits(discord_id,status);
+      -- O jogador pode cancelar o próprio saque enquanto não foi pago: novo status 'cancelled'.
+      CREATE TABLE referral_withdrawals_v36 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        pix_key TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','paid','rejected','cancelled')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        decided_at TEXT,
+        decided_by TEXT
+      );
+      INSERT INTO referral_withdrawals_v36(id,discord_id,amount_cents,pix_key,status,created_at,decided_at,decided_by)
+        SELECT id,discord_id,amount_cents,pix_key,status,created_at,decided_at,decided_by FROM referral_withdrawals;
+      DROP TABLE referral_withdrawals;
+      ALTER TABLE referral_withdrawals_v36 RENAME TO referral_withdrawals;
+      CREATE INDEX referral_withdrawals_owner ON referral_withdrawals(discord_id,id);
+      CREATE INDEX referral_withdrawals_status ON referral_withdrawals(status,id);`)
   }
 ]);
 

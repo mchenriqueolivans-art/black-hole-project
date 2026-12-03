@@ -85,3 +85,20 @@ test("histórico: campeão ganha a parte do prêmio menos a inscrição; quem pe
   assert.equal(wallet.matches(b.ids[1])[0].net,-500,"não capitão no modo capitão");
   assert.equal(wallet.summary(a.ids[0]).matches.length,1);
 });
+
+test("saque: o jogador cancela o próprio pedido em andamento e o valor volta ao saldo",async()=>{
+  const me=user(),other=user();
+  const r=await wallet.startDeposit(me,"30",{mp:fakeMp});
+  wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:30}));
+  const {id}=wallet.withdraw(me,{amount:"25",pixKey:"12345678900"});
+  assert.equal(wallet.summary(me).available,500);
+  assert.throws(()=>wallet.cancelWithdrawal(other,id),/não pode mais ser cancelado/,"só o dono cancela");
+  wallet.cancelWithdrawal(me,id);
+  const s=wallet.summary(me);
+  assert.equal(s.available,3000,"valor voltou");
+  assert.equal(s.pendingWithdrawal,null);
+  assert.equal(s.withdrawals[0].status,"cancelled");
+  assert.equal(s.withdrawals[0].pix_key,"123•••900","chave mascarada");
+  assert.throws(()=>wallet.cancelWithdrawal(me,id),/não pode mais/);
+  assert.throws(()=>referrals.decideWithdrawal(id,"paid","admin"),/já foi resolvido/,"painel não paga saque cancelado");
+});
