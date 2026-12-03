@@ -143,8 +143,10 @@ function screensTab(session,tournamentId,back){
   const {panel}=adminKit();
   const now=Date.now();
   const list=hidra.latestScreens({tournamentId,now});
-  const cards=list.map(p=>`<li class="bh-hd-screen" data-on="${p.online?"1":"0"}">
-      <a href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener" class="bh-hd-screen-img"><img src="/admin/hidra/print/${Number(p.id)}" alt="Tela de ${h(p.name)}" loading="lazy" width="480" height="270">
+  // Parede de câmeras (dono, 2026-12-03): clique abre em tela cheia (ui/hidra-painel.js); os prints trocam sozinhos.
+  const cards=list.map((p,i)=>`<li class="bh-hd-screen" data-on="${p.online?"1":"0"}" data-shot="${Number(p.id)}" data-player="${h(p.discord_id)}" style="--i:${i}">
+      <a href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener" class="bh-hd-screen-img" data-hd-open aria-label="Ver a tela de ${h(p.name)} em tela cheia"><img src="/admin/hidra/print/${Number(p.id)}" alt="Tela de ${h(p.name)}" loading="lazy" width="480" height="270">
+        ${p.online?'<span class="bh-hd-live">AO VIVO</span>':""}<span class="bh-hd-screen-zoom" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span>
         ${p.note==="tela-preta"?'<span class="bh-hd-screen-note">O jogo bloqueou a captura (tela preta)</span>':""}${p.hidden_windows>0?`<span class="bh-hd-screen-note">${Number(p.hidden_windows)} janela(s) escondida(s) do print</span>`:""}</a>
       <div class="bh-hd-screen-info"><span class="bh-hd-dot" data-on="${p.online?"1":"0"}" aria-hidden="true"></span>
         <a href="/admin/hidra/jogador/${h(p.discord_id)}"><b>${h(p.name)}</b></a>
@@ -152,7 +154,7 @@ function screensTab(session,tournamentId,back){
       ${p.online?"":'<small class="bh-hd-sub">Sem sinal</small>'}
     </li>`).join("");
   return panel("Telas dos jogadores",cards?`<ul class="bh-hd-screens">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print ainda. Os prints chegam sozinhos a cada 1 minuto enquanto o jogo do campeonato está aberto.</p>',
-    {hint:"Último print de cada PC. Chegam sozinhos a cada 1 min com o jogo aberto, e na hora de um alerta grave. Clique para ampliar."});
+    {hint:"Último print de cada PC. Chegam sozinhos a cada 1 min com o jogo aberto, e na hora de um alerta grave. Clique numa tela para ver em tela cheia (setas trocam de jogador, Esc fecha)."});
 }
 
 /** Alerta que aponta para um arquivo já visto (com impressão digital): "Marcar arquivo como cheat". */
@@ -271,6 +273,10 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType=""}
     assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
   // No Ao vivo a situação já aparece junto do botão (analysisBar); nas outras abas fica a faixa vermelha.
   if(current!=="ao-vivo")content=J.pausedBanner()+content;
+  // Telas em tela cheia (dono, 2026-12-03): sem o menu do lado, só "← Voltar", para caber mais telas.
+  if(current==="telas")return shell(session,"hidra-telas",{title:TITLES.telas[0],pageTitle:"Hidra AC · Telas",lead:TITLES.telas[1],
+    crumbs:[["Hidra AC","/admin/hidra"],["Telas"]],actions:c.button({label:"← Voltar",href:"/admin/hidra"+(tournamentId?"?torneio="+Number(tournamentId):""),variant:"ghost",size:"sm"}),
+    content,styles:["hidra.css"],scripts:["ui/hidra-painel.js"],side:false});
   return shell(session,"hidra-"+current,{title:TITLES[current][0],pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js"]:[]});
 }

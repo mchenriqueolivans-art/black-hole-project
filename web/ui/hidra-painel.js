@@ -2,6 +2,10 @@
  * Hidra AC — painel ao vivo (/admin/hidra): recarrega a cada 10 s para a staff ver quem está
  * protegido agora. Não recarrega enquanto a pessoa mexe num campo ou com a aba escondida.
  * O seletor de campeonato envia sozinho ao trocar.
+ *
+ * Aba Telas (dono, 2026-12-03: "a tela deve abrir em tela cheia; veremos várias telas de vários jogadores,
+ * deixe mais bonito e animado"): em vez de recarregar a página, busca a lista nova e troca só os prints que
+ * mudaram (com um brilho rápido). Clicar numa tela abre em tela cheia; setas trocam de jogador; Esc fecha.
  */
 (function(){
   "use strict";
@@ -10,8 +14,122 @@
   var busy=false;
   document.addEventListener("focusin",function(e){busy=/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);});
   document.addEventListener("focusout",function(){busy=false;});
-  setInterval(function(){
+
+  var wall=document.querySelector(".bh-hd-screens");
+  if(!wall){
+    setInterval(function(){
+      if(busy||document.hidden)return;
+      window.location.reload();
+    },10000);
+    return;
+  }
+
+  // ---- tela cheia ----------------------------------------------------------------------------------------
+  var viewer=null,current=null,wentFull=false;
+  function cards(){return Array.prototype.slice.call(wall.querySelectorAll(".bh-hd-screen"));}
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  function button(cls,label,text){var b=el("button",cls,text);b.type="button";b.setAttribute("aria-label",label);b.title=label;return b;}
+  function build(){
+    viewer=el("div","bh-hd-viewer");viewer.setAttribute("role","dialog");viewer.setAttribute("aria-modal","true");viewer.setAttribute("aria-label","Tela do jogador");viewer.hidden=true;
+    var stage=el("div","bh-hd-viewer-stage");var img=el("img");img.alt="";stage.appendChild(img);viewer.appendChild(stage);
+    var bar=el("div","bh-hd-viewer-bar");
+    var who=el("div","bh-hd-viewer-who");who.appendChild(el("span","bh-hd-dot"));var name=el("a","bh-hd-viewer-name");who.appendChild(name);who.appendChild(el("small","bh-hd-viewer-meta"));bar.appendChild(who);
+    var nav=el("div","bh-hd-viewer-nav");
+    var prev=button("bh-hd-viewer-btn","Jogador anterior (seta esquerda)","‹"),count=el("span","bh-hd-viewer-count"),next=button("bh-hd-viewer-btn","Próximo jogador (seta direita)","›");
+    var close=button("bh-hd-viewer-btn is-close","Fechar (Esc)","✕");
+    nav.appendChild(prev);nav.appendChild(count);nav.appendChild(next);nav.appendChild(close);bar.appendChild(nav);viewer.appendChild(bar);
+    prev.addEventListener("click",function(){step(-1);});
+    next.addEventListener("click",function(){step(1);});
+    close.addEventListener("click",hide);
+    stage.addEventListener("click",function(e){if(e.target===stage)hide();});
+    document.body.appendChild(viewer);
+  }
+  function fill(card,animate){
+    if(!viewer)build();
+    var list=cards(),i=list.indexOf(card);if(i<0)return;
+    current=card.getAttribute("data-player");
+    var src=card.querySelector(".bh-hd-screen-img img"),link=card.querySelector(".bh-hd-screen-info a"),meta=card.querySelector(".bh-hd-screen-info small");
+    var img=viewer.querySelector(".bh-hd-viewer-stage img");
+    if(img.getAttribute("src")!==src.getAttribute("src")){
+      img.src=src.getAttribute("src");
+      if(animate){img.classList.remove("is-in");void img.offsetWidth;img.classList.add("is-in");}
+    }
+    img.alt=src.alt;
+    viewer.querySelector(".bh-hd-dot").setAttribute("data-on",card.getAttribute("data-on"));
+    var name=viewer.querySelector(".bh-hd-viewer-name");name.textContent=link?link.textContent:"";name.href=link?link.getAttribute("href"):"#";
+    viewer.querySelector(".bh-hd-viewer-meta").textContent=(card.getAttribute("data-on")==="1"?"Ao vivo · ":"Sem sinal · ")+(meta?meta.textContent:"");
+    viewer.querySelector(".bh-hd-viewer-count").textContent=(i+1)+" / "+list.length;
+    var many=list.length>1;
+    Array.prototype.forEach.call(viewer.querySelectorAll(".bh-hd-viewer-nav .bh-hd-viewer-btn:not(.is-close)"),function(b){b.disabled=!many;});
+  }
+  function show(card){
+    fill(card,true);
+    viewer.hidden=false;document.documentElement.classList.add("bh-hd-viewing");
+    viewer.querySelector(".is-close").focus();
+    wentFull=false;
+    if(viewer.requestFullscreen&&!document.fullscreenElement){
+      viewer.requestFullscreen().then(function(){wentFull=true;}).catch(function(){});
+    }
+  }
+  function hide(){
+    if(!viewer||viewer.hidden)return;
+    viewer.hidden=true;current=null;document.documentElement.classList.remove("bh-hd-viewing");
+    if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});
+  }
+  function step(d){
+    var list=cards();if(list.length<2)return;
+    var i=list.findIndex(function(c){return c.getAttribute("data-player")===current;});
+    fill(list[(i+d+list.length)%list.length],true);
+  }
+  wall.addEventListener("click",function(e){
+    var a=e.target.closest("[data-hd-open]");if(!a)return;
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.button===1)return; // Ctrl+clique continua abrindo em outra aba.
+    e.preventDefault();show(a.closest(".bh-hd-screen"));
+  });
+  document.addEventListener("keydown",function(e){
+    if(!viewer||viewer.hidden)return;
+    if(e.key==="Escape"){e.preventDefault();hide();}
+    else if(e.key==="ArrowRight"){e.preventDefault();step(1);}
+    else if(e.key==="ArrowLeft"){e.preventDefault();step(-1);}
+  });
+  // Saiu da tela cheia pelo navegador (Esc/F11): fecha o visualizador junto.
+  document.addEventListener("fullscreenchange",function(){if(wentFull&&!document.fullscreenElement){wentFull=false;hide();}});
+
+  // ---- atualização sem recarregar ------------------------------------------------------------------------
+  function refresh(){
     if(busy||document.hidden)return;
-    window.location.reload();
-  },10000);
+    fetch(window.location.href,{credentials:"same-origin",headers:{"Accept":"text/html"}}).then(function(r){return r.ok?r.text():null;}).then(function(html){
+      if(!html)return;
+      var doc=new DOMParser().parseFromString(html,"text/html");
+      var fresh=doc.querySelector(".bh-hd-screens");if(!fresh)return;
+      var old={};cards().forEach(function(c){old[c.getAttribute("data-player")]=c;});
+      var order=[];
+      Array.prototype.forEach.call(fresh.querySelectorAll(".bh-hd-screen"),function(n){
+        var id=n.getAttribute("data-player"),have=old[id];
+        if(!have){n.classList.add("is-arriving");order.push(n);return;}
+        delete old[id];
+        if(have.getAttribute("data-shot")!==n.getAttribute("data-shot")){
+          // Print novo: carrega antes e só então troca, com um brilho na borda.
+          var pre=new Image(),src=n.querySelector(".bh-hd-screen-img img").getAttribute("src");
+          pre.onload=function(){
+            have.querySelector(".bh-hd-screen-img").innerHTML=n.querySelector(".bh-hd-screen-img").innerHTML;
+            have.setAttribute("data-shot",n.getAttribute("data-shot"));
+            have.classList.remove("is-fresh");void have.offsetWidth;have.classList.add("is-fresh");
+            if(current===id)fill(have,true);
+          };
+          pre.src=src;
+        }
+        have.setAttribute("data-on",n.getAttribute("data-on"));
+        have.querySelector(".bh-hd-screen-info").innerHTML=n.querySelector(".bh-hd-screen-info").innerHTML;
+        var live=have.querySelector(".bh-hd-live"),liveNew=n.querySelector(".bh-hd-live");
+        if(live&&!liveNew)live.remove();
+        else if(!live&&liveNew)have.querySelector(".bh-hd-screen-img").appendChild(liveNew.cloneNode(true));
+        order.push(have);
+      });
+      Object.keys(old).forEach(function(k){if(old[k].getAttribute("data-player")!==current)old[k].remove();else order.push(old[k]);});
+      order.forEach(function(c){wall.appendChild(c);});
+      if(current){var c=cards().filter(function(x){return x.getAttribute("data-player")===current;})[0];if(c)fill(c,false);}
+    }).catch(function(){});
+  }
+  setInterval(refresh,10000);
 })();
