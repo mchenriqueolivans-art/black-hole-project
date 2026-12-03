@@ -796,3 +796,29 @@
   .bh-gx-actions{padding:12px 14px;gap:6px}
   .bh-gx-actions .bh-btn{min-height:38px}
 }
+/* Lateral do jogo (dono, 2026-12-03): nome sem quebrar no meio e, em tela baixa, tudo cabe sem
+   rolagem — Próxima copa e "Ver guilda" ficam sempre inteiros à vista. */
+.bh-gx-name h1.is-fit1{font-size:1.95rem}
+.bh-gx-name h1.is-fit2{font-size:1.6rem}
+.bh-gx-name h1.is-fit3{font-size:1.3rem}
+.bh-gx-name h1{overflow-wrap:normal;word-break:normal}
+.bh-gx-side{scrollbar-width:none}
+.bh-gx-side::-webkit-scrollbar{display:none}
+@media (min-width:900px) and (max-height:900px){
+  .bh-gx-art{height:132px}
+  .bh-gx .bh-gx-label{margin:6px 20px 2px}
+  .bh-gx-side .bh-gt-types{gap:1px}
+  .bh-gx-side .bh-gt-type{padding:5px 12px}
+  .bh-gx-next{margin:8px 14px 0;padding:8px 12px}
+  .bh-gx-next-t{margin-top:2px;font-size:.85rem}
+  .bh-gx-next-c{font-size:1.15rem;margin-top:2px}
+  .bh-gx-actions{padding:8px 14px 10px;gap:6px}
+  .bh-gx-actions .bh-btn{min-height:34px;font-size:.84rem}
+}
+@media (min-width:900px) and (max-height:760px){
+  .bh-gx-art{height:104px}
+  .bh-gx-side .bh-gt-type{padding:3px 12px}
+  .bh-gx-side .bh-gt-type b{font-size:.82rem}
+  .bh-gx-next-k{display:inline;margin-right:6px}
+  .bh-gx-next-t{display:inline}
+}
