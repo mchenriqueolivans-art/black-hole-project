@@ -215,7 +215,7 @@ const HERMES_SLUGS=Object.keys(HERMES_MONTHS);
 const isHermes=slug=>Object.prototype.hasOwnProperty.call(HERMES_MONTHS,slug);
 // 2026-12-03 (dono): Hermes oculto no site por enquanto. Os produtos continuam cadastrados;
 // para mostrar de novo, troque para true (a compra também só abre com isto ligado).
-const HERMES_VISIBLE=false;
+const HERMES_VISIBLE=true; // dono, 2026-12-03 (à noite): volta na vitrine nova, como destaque principal.
 
 function hermesSection(session,products,{produto="",pagamento="",visible=HERMES_VISIBLE}={}){
   if(!visible)return "";
@@ -267,11 +267,8 @@ function hermesSection(session,products,{produto="",pagamento="",visible=HERMES_
   </section>`;
 }
 
-function shopPage(session,{affiliateSent=false,produto="",pagamento=""}={}){
+function shopPage(session,{affiliateSent=false,error="",bought=false}={}){
   const products=licensing.products({activeOnly:true});
-  // Quem chega pelo app (link com ?produto=hermes-…) vê os planos primeiro.
-  const fromApp=HERMES_VISIBLE&&isHermes(produto);
-  const hermes=hermesSection(session,products,{produto,pagamento});
   const cat=p=>p.category||"otimizador";
   const itens=products.filter(p=>cat(p)==="item");
   const moedas=products.filter(p=>cat(p)==="moeda");
@@ -288,23 +285,15 @@ function shopPage(session,{affiliateSent=false,produto="",pagamento=""}={}){
     : soonCard("ico-coin","Moedas de jogo","Recarga de moedas dos jogos que você joga.")
       +soonCard("ico-gift","Gift cards","Créditos para as principais plataformas.")
       +soonCard("ico-star","Créditos BLACK HOLE","Saldo da casa para usar na loja e nos campeonatos.");
-  // Filtro: só as categorias que têm produto (e some se sobrar uma só).
-  const merchCats=MERCH_CATS.filter(([value])=>value==="tudo"||value==="aplicativos"||MERCH.some(m=>m[2]===value));
   // O painel "Seja afiliado do P3ninha" saiu junto com o P3ninha (dono, 2026-12-03). A rota
   // /loja/afiliado continua no servidor para pedidos antigos.
+  // Vitrine nova (dono, 2026-12-03, layout "pg01"): destaque que troca de produto + todos os produtos (programas por último).
   const body=`<div class="bh-shop">
     ${affiliateSent?'<p class="bh-shop-flash" role="status">Pedido de afiliado enviado. A equipe vai entrar em contato.</p>':""}
-    ${fromApp?hermes:""}
-    ${/* Destaque grande do Hermes saiu (dono, 2026-12-03): ele agora é o cartão de Aplicativos da loja. */""}
-    ${fromApp?"":hermes}
-
-    <section class="bh-shop-section" id="loja">
+    ${bought?'<p class="bh-shop-flash" role="status">Compra feita com o saldo da carteira. Abra o Hermes Optimizer e entre com o seu Discord para ativar.</p>':""}
+    ${require("./shop-showcase").showcase(session,products,{hermesVisible:HERMES_VISIBLE,error})}
+    <section class="bh-shop-section">
       <div class="bh-shop-wrap">
-        <header class="bh-shop-head"><h2>Loja</h2>
-          <div class="bh-shop-tabs" role="group" aria-label="Filtrar produtos"${merchCats.length>2?"":" hidden"}>${merchCats.map(([value,label],i)=>`<button type="button" data-shop-filter="${value}" aria-pressed="${i===0?"true":"false"}">${h(label)}</button>`).join("")}</div></header>
-        <ul class="bh-shop-prods" data-shop-grid>${appCard()}${hidraCard()}${MERCH.map(merchCard).join("")}</ul>
-        <p class="bh-shop-prods-note">Coleção em preparação: preços e venda serão anunciados aqui.</p>
-
         <header class="bh-shop-head bh-shop-head--sub"><h2>Digital</h2>
           <nav class="bh-shop-tabs" aria-label="Categorias digitais"><a href="#itens">Itens de jogos</a><a href="#moedas">Moedas gamer</a></nav></header>
         <h3 class="bh-shop-sub" id="itens">Itens de jogos</h3>
@@ -314,7 +303,7 @@ function shopPage(session,{affiliateSent=false,produto="",pagamento=""}={}){
       </div>
     </section>
   </div>`;
-  return c.page({title:"Loja",body,styles:["shop.css"],scripts:["ui/cursor-fogo.js","ui/loja.js","ui/loja-promo.js"]});
+  return c.page({title:"Loja",body,styles:["shop.css","loja-vitrine.css"],scripts:["ui/cursor-fogo.js","ui/loja.js","ui/loja-vitrine.js"]});
 }
 function redeemDone(session,productName){
   const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">

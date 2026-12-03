@@ -139,7 +139,8 @@ function balance(discordId){
   const deposits=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE discord_id=? AND status='approved'",discordId).v);
   const requested=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE discord_id=? AND status='requested'",discordId).v);
   const paid=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE discord_id=? AND status='paid'",discordId).v);
-  return {earned,deposits,requested,paid,available:earned+deposits-requested-paid};
+  const spent=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_spends WHERE discord_id=? AND reverted_at IS NULL",discordId).v);
+  return {earned,deposits,requested,paid,spent,available:earned+deposits-requested-paid-spent};
 }
 
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */

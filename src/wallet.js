@@ -161,4 +161,23 @@ function withdraw(discordId,{amount,pixKey}){
   return {id};
 }
 
-module.exports={canMove,requireMove,MIN_DEPOSIT_CENTS,MAX_DEPOSIT_CENTS,cents,startDeposit,applyVerifiedDeposit,prizeCents,sharePct,matches,summary,withdraw,cancelWithdrawal,maskPix};
+/**
+ * Compra paga com o saldo da carteira (dono, 2026-12-03: "Pagar com a carteira" na loja). Tudo numa transação:
+ * confere o saldo, cria o pedido, desconta e marca pago (a licença do Hermes sai dos pedidos pagos).
+ */
+function buyWithWallet(discordId,slug,{allowed=()=>true}={}){
+  const licensing=require("./licensing");
+  const product=licensing.product(String(slug||""));
+  if(!product||!product.active||!allowed(product.slug))fail("Produto indisponível para compra com a carteira.");
+  return store.tx(()=>{
+    if(referrals.balance(discordId).available<product.price_cents)
+      fail(`Saldo insuficiente: este plano custa ${referrals.money(product.price_cents)}. Deposite pela carteira e tente de novo.`);
+    const order=licensing.createOrder(discordId,product.slug);
+    const spend=Number(store.run("INSERT INTO wallet_spends(discord_id,amount_cents,order_id) VALUES(?,?,?)",String(discordId),product.price_cents,order.id).lastInsertRowid);
+    licensing.confirmOrderPayment(order.id,"carteira-"+spend);
+    store.audit("wallet.spend",order.id,discordId,JSON.stringify({spend,slug:product.slug,amount_cents:product.price_cents}));
+    return {order:order.id,product:product.name,amount:product.price_cents};
+  });
+}
+
+module.exports={buyWithWallet,canMove,requireMove,MIN_DEPOSIT_CENTS,MAX_DEPOSIT_CENTS,cents,startDeposit,applyVerifiedDeposit,prizeCents,sharePct,matches,summary,withdraw,cancelWithdrawal,maskPix};

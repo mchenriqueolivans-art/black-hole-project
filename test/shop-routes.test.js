@@ -52,49 +52,36 @@ test("loja é vitrine aberta; resgate antigo e admin da loja seguem protegidos",
   assert.equal((await get("/admin/loja",sOrg)).status,200);
 });
 
-test("o Hermes Optimizer é o cartão da categoria Aplicativos; sem NoPing nem P3ninha",async()=>{
+test("vitrine nova: destaque troca de produto, Hermes com planos, programas por último; sem NoPing nem P3ninha",async()=>{
   const html=await (await get("/loja",sAna)).text();
-  assert.match(html,/data-shop-filter="aplicativos"/,"filtro Aplicativos na loja");
-  assert.match(html,/class="bh-shop-prod bh-shop-prod--app bh-shop-app--hermes" data-shop-cat="aplicativos"/,"cartão em destaque do app");
-  assert.match(html,/<h3>Hermes Optimizer<\/h3>/);
-  assert.match(html,/<h3>Hidra AC<\/h3>/,"Hidra AC ao lado do Hermes");
-  assert.ok(html.indexOf("<h3>Hidra AC</h3>")<html.indexOf("Kit Masculino Preto"),"aplicativos antes das roupas");
-  assert.match(html,/bh-shop-window--card/,"janela de vidro animada no quadro");
-  assert.doesNotMatch(html,/bh-shop-hero/,"o destaque grande saiu");
+  for(const id of ["hermes","hidra","colecao","mochila"])assert.match(html,new RegExp(`data-st-show="${id}"`),"cartãozinho "+id);
+  assert.match(html,/data-st-pane="hermes"/);
+  assert.match(html,/value="hermes-30-dias"[^>]*checked/,"30 dias vem marcado");
+  assert.match(html,/Mais escolhido/);
+  assert.match(html,/formaction="\/loja\/carteira"/,"botão Pagar com a carteira");
+  assert.match(html,/Pix em breve/,"com o Mercado Pago desligado, o botão diz a verdade");
+  assert.match(html,/Diagnóstico<\/b>/);
+  assert.doesNotMatch(html,/Diagnóstico em PDF/);
+  assert.match(html,/data-shop-filter="programas"/);
+  assert.ok(html.indexOf("<h3>Mochila</h3>")<html.indexOf("<h3>Hermes Optimizer</h3>"),"programas por último na grade");
   assert.doesNotMatch(html,/P3ninha|NoPing|nopi\.ng/i,"parceiros antigos saíram");
-  assert.doesNotMatch(html,/shop-afiliado/,"painel de afiliado do P3ninha saiu");
-  assert.match(html,/cursor-fogo\.js/,"efeito do cursor (raio) continua na loja");
   assert.doesNotMatch(html,/\/resgatar/,"o site não oferece mais resgate de código");
-  assert.doesNotMatch(html,/value="otimizador-pro"/,"produto avulso do otimizador não vira compra na vitrine");
   assert.doesNotMatch(html,/ style="/);
+  const visitante=await (await get("/loja")).text();
+  assert.match(visitante,/Entrar com Discord para comprar/);
+  assert.doesNotMatch(visitante,/name="csrf"/);
 });
 
-test("planos do Hermes: o link do app escolhe plano e pagamento; pagamento desligado não cobra",async()=>{
+test("planos do Hermes: sem Mercado Pago ligado nenhuma cobrança começa",async()=>{
   const {HERMES_SLUGS}=require("../web/components/shop");
   for(const slug of HERMES_SLUGS)assert.ok(lic.product(slug),"produto "+slug+" cadastrado pela migração 35");
   assert.equal(lic.product("hermes-1-ano").price_cents,27990);
   assert.equal(lic.product("hermes-30-dias").price_cents,3458);
-
-  // Oculto no site por enquanto (dono, 2026-12-03): nem a página nem o link do app mostram os planos.
-  const shop=require("../web/components/shop");
-  assert.equal(shop.HERMES_VISIBLE,false);
-  const oculto=await (await get("/loja?produto=hermes-3-meses&pagamento=cartao",sAna)).text();
-  assert.doesNotMatch(oculto,/id="hermes"|hermes-3-meses/,"Hermes oculto na loja");
-
-  // A seção continua pronta para quando for ligada.
-  const products=lic.products({activeOnly:true});
-  const html=shop.hermesSection({csrf:"t"},products,{produto:"hermes-3-meses",pagamento:"cartao",visible:true});
-  assert.match(html,/value="hermes-3-meses" checked/);
-  assert.match(html,/value="cartao" checked/);
-  assert.match(html,/Pagamento em breve/,"com o Mercado Pago desligado, o botão diz a verdade");
-  assert.match(html,/Economize 33%/,"1 ano: R\$ 23,33/mês contra R\$ 34,58");
-  assert.match(shop.hermesSection({csrf:"t"},products,{visible:true}),/value="hermes-1-ano" checked/,"sem link, o plano anual vem marcado");
-  const visitante=shop.hermesSection(null,products,{produto:"hermes-15-dias",visible:true});
-  assert.match(visitante,/href="\/entrar\?next=%2Floja%3Fproduto%3Dhermes-15-dias%26pagamento%3Dpix%23hermes"/,"visitante entra e volta ao plano");
-  assert.doesNotMatch(visitante,/name="csrf"/);
-
   const compra=await form("/loja/comprar",sAna,{slug:"hermes-1-ano"});
   assert.notEqual(compra.status,302,"sem Mercado Pago ligado, nenhuma cobrança começa");
+  const carteira=await form("/loja/carteira",sAna,{slug:"hermes-1-ano"});
+  assert.equal(carteira.status,302);
+  assert.match(carteira.headers.get("location"),/erro=Saldo%20insuficiente/,"sem saldo, a carteira recusa");
   assert.equal(lic.myOrders(ana).filter(o=>/hermes/i.test(o.product_name||"")).length,0);
 });
 

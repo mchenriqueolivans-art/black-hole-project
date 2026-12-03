@@ -270,12 +270,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
-        "/inscricao/confirmar","/inscricao/cancelar","/resgatar","/loja/comprar","/loja/afiliado","/afiliados/saque"].includes(path);
+        "/inscricao/confirmar","/inscricao/cancelar","/resgatar","/loja/comprar","/loja/carteira","/loja/afiliado","/afiliados/saque"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
     // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
     if(!session&&method==="GET"&&path==="/guildas") {send(res,200,newGuilds.guildDirectory(null,u.searchParams.get("game")||""));return true;}
-    if(!session&&method==="GET"&&path==="/loja") {send(res,200,newShop.shopPage(null,{produto:u.searchParams.get("produto")||"",pagamento:u.searchParams.get("pagamento")||""}));return true;}
+    if(!session&&method==="GET"&&path==="/loja") {send(res,200,newShop.shopPage(null,{}));return true;}
     // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
     // Discord e volta para a mesma página. Um POST sem sessão não é repetido depois.
     if(!session){if(isGuildPost&&wantsJson(req))guildJson(res,401,{ok:false,error:"Entre com Discord para continuar."});
@@ -298,7 +298,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
-      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",produto:u.searchParams.get("produto")||"",pagamento:u.searchParams.get("pagamento")||""}));return true;}
+      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:String(u.searchParams.get("erro")||"").slice(0,200),bought:u.searchParams.get("compra")==="carteira"}));return true;}
       // O resgate de código pelo site foi aposentado (2026-11-20): o endereço antigo leva à loja.
       if(path==="/resgatar") {redirect(res,"/loja");return true;}
     }
@@ -462,6 +462,14 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           const text=String(error?.message||"Não foi possível enviar. Tente novamente.").slice(0,200);
           if(json) guildJson(res,400,{ok:false,error:text}); else errorPage(res,400,text);
         }
+        return true;
+      }
+      // Pagar com a carteira (dono, 2026-12-03): o plano do Hermes sai do saldo, sem Mercado Pago.
+      if(path==="/loja/carteira") {
+        try{
+          require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>newShop.isHermes(slug)&&newShop.HERMES_VISIBLE});
+          redirect(res,"/loja?compra=carteira#destaque");
+        }catch(error){redirect(res,"/loja?erro="+encodeURIComponent(String(error?.message||"Não foi possível pagar com a carteira.").slice(0,200))+"#destaque");}
         return true;
       }
       // Compra do Otimizador (Fase 11): cria pedido + checkout do Mercado Pago.

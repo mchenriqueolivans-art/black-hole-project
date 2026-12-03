@@ -129,3 +129,20 @@ test("depositar e sacar: só a lista liberada (dono + ADM), os outros só veem",
   assert.equal(wallet.canMove("1005627760485597236"),false);
   if(old===undefined)delete process.env.WALLET_PIX_IDS;else process.env.WALLET_PIX_IDS=old;
 });
+
+test("pagar com a carteira: desconta o saldo, cria pedido pago e o estorno devolve",async()=>{
+  const me=user();
+  const licensing=require("../src/licensing");
+  if(!licensing.product("hermes-15-dias"))licensing.createProduct({slug:"hermes-15-dias",name:"Hermes Optimizer · 15 dias",priceCents:1729});
+  const allowed=slug=>/^hermes-/.test(slug);
+  assert.throws(()=>wallet.buyWithWallet(me,"hermes-15-dias",{allowed}),/Saldo insuficiente/);
+  const r=await wallet.startDeposit(me,"20",{mp:fakeMp});
+  wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:20}));
+  assert.throws(()=>wallet.buyWithWallet(me,"hermes-15-dias",{allowed:()=>false}),/indisponível/);
+  const got=wallet.buyWithWallet(me,"hermes-15-dias",{allowed});
+  assert.equal(referrals.balance(me).available,2000-1729);
+  assert.equal(licensing.order(got.order).status,"paid");
+  assert.throws(()=>wallet.buyWithWallet(me,"hermes-15-dias",{allowed}),/Saldo insuficiente/,"não compra de novo sem saldo");
+  licensing.revokeForOrder(got.order);
+  assert.equal(referrals.balance(me).available,2000,"estorno devolve o saldo");
+});

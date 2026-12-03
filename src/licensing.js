@@ -148,6 +148,8 @@ function revokeForOrder(orderId,reason="refund"){
     const o=order(orderId);
     if(!o) return false;
     store.run("UPDATE orders SET status='refunded' WHERE id=?",o.id);
+    // Pago com a carteira: o estorno devolve o valor ao saldo (dono, 2026-12-03).
+    store.run("UPDATE wallet_spends SET reverted_at=CURRENT_TIMESTAMP WHERE order_id=? AND reverted_at IS NULL",o.id);
     const changed=store.run("UPDATE license_codes SET status='revoked' WHERE order_id=? AND status!='revoked'",o.id).changes;
     if(changed) store.audit("license.revoked",o.id,"system",String(reason).slice(0,80));
     return changed>0;

@@ -872,6 +872,21 @@ const MIGRATIONS=Object.freeze([
     // 2026-12-03 (dono): "Limpar registros" no cofre esconde da tela o que já foi resolvido e o histórico.
     // Nada é apagado: saques e depósitos entram no saldo das pessoas e a auditoria fica guardada.
     up:db=>db.exec("ALTER TABLE cofre_state ADD COLUMN cleared_at TEXT NOT NULL DEFAULT ''")
+  },
+  {
+    version:40,
+    name:"carteira_compras",
+    // 2026-12-03 (dono): "Pagar com a carteira" na loja. Cada compra paga com o saldo vira um pedido pago
+    // (orders) e uma linha aqui, que desconta do saldo. Estorno do pedido devolve (reverted_at).
+    up:db=>db.exec(`CREATE TABLE wallet_spends (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        order_id INTEGER NOT NULL UNIQUE,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reverted_at TEXT
+      );
+      CREATE INDEX wallet_spends_user ON wallet_spends(discord_id);`)
   }
 ]);
 
