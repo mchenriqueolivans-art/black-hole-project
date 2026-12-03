@@ -148,41 +148,54 @@ const MERCH_CATS=[["tudo","Tudo"],["aplicativos","Aplicativos"],["masculino","Ma
 // [["kit-branco","kit-branco-costas"],"Kit Branco","feminino","…"]. Com duas ou mais
 // fotos o cartão ganha as setas de esquerda/direita e os pontinhos (ui/loja.js).
 // Quinto campo opcional: "retrato" para foto em pé (foto de modelo, 3:4).
-// Categoria "Aplicativos" (dono, 2026-12-03): o Hermes vira um produto da loja, limpo como as
-// roupas, porém em destaque (cartão largo) e com a janela de vidro animada no lugar da foto.
-function hermesWindow(){
-  const icon=assetUrl("images/hermes-icone.webp");
-  const step=(n,t,d)=>`<li class="bh-hm-step s${n}"><i>${n}</i><span><b>${t}</b><small>${d}</small></span><em></em></li>`;
+// Cartão de aplicativo (dono, 2026-12-03): um painel de vidro só, com o texto à esquerda e a
+// janela animada do app à direita — sem quadro vazio em volta nem texto solto embaixo.
+function appWindow({icon,iw,ih,name,steps,meter,meterNote,run,state}){
+  const step=([t,d],i)=>`<li class="bh-hm-step s${i+1}"><i>${i+1}</i><span><b>${t}</b><small>${d}</small></span><em></em></li>`;
   return `<div class="bh-shop-window bh-shop-window--hm bh-shop-window--card">
-      <div class="bh-shop-window-bar"><img src="${icon}" alt="" width="96" height="96"><b>Hermes Optimizer</b><span><i></i><i></i><i></i></span></div>
+      <div class="bh-shop-window-bar"><img src="${assetUrl(icon)}" alt="" width="${iw}" height="${ih}"><b>${name}</b><span><i></i><i></i><i></i></span></div>
       <div class="bh-hm-body">
-        <ol class="bh-hm-steps">${step(1,"Preparar","Limpa e organiza o Windows")}${step(2,"Otimizar","Ajustes de desempenho")}${step(3,"Modo de Jogo","Foco total no seu jogo")}</ol>
-        <div class="bh-hm-perf"><span>Desempenho</span><b><i></i></b><small>antes e depois, medido</small></div>
+        <ol class="bh-hm-steps">${steps.map(step).join("")}</ol>
+        <div class="bh-hm-perf"><span>${meter}</span><b><i></i></b><small>${meterNote}</small></div>
       </div>
-      <div class="bh-shop-window-foot"><span class="bh-shop-run">Otimizar</span><span class="bh-shop-state"><i></i>PC pronto para jogar</span></div>
+      <div class="bh-shop-window-foot"><span class="bh-shop-run">${run}</span><span class="bh-shop-state"><i></i>${state}</span></div>
     </div>`;
+}
+function appTile({variant,logo,kicker,name,desc,chips,tag,win}){
+  return `<li class="bh-shop-prod bh-shop-prod--app bh-shop-app--${variant}" data-shop-cat="aplicativos"><article class="bh-shop-app">
+    <span class="bh-shop-app-glow" aria-hidden="true"></span>
+    <div class="bh-shop-app-copy">
+      <div class="bh-shop-app-id"><img src="${assetUrl(logo.src)}" alt="" width="${logo.w}" height="${logo.h}" loading="lazy" decoding="async"><span class="bh-shop-app-kicker">${h(kicker)}</span></div>
+      <h3>${h(name)}</h3>
+      <p>${h(desc)}</p>
+      <ul class="bh-shop-app-chips">${chips.map(c=>`<li>${h(c)}</li>`).join("")}</ul>
+      ${tag}
+    </div>
+    <div class="bh-shop-app-art" aria-hidden="true">${appWindow(win)}</div>
+  </article></li>`;
+}
+function hermesWindow(){
+  return appWindow({icon:"images/hermes-icone.webp",iw:96,ih:96,name:"Hermes Optimizer",
+    steps:[["Preparar","Limpa e organiza o Windows"],["Otimizar","Ajustes de desempenho"],["Modo de Jogo","Foco total no seu jogo"]],
+    meter:"Desempenho",meterNote:"antes e depois, medido",run:"Otimizar",state:"PC pronto para jogar"});
 }
 function appCard(){
   const tag=HERMES_VISIBLE?`<a class="bh-shop-soon bh-shop-soon--go" href="#hermes">Ver planos</a>`:`<span class="bh-shop-soon">Em breve</span>`;
-  return `<li class="bh-shop-prod bh-shop-prod--app" data-shop-cat="aplicativos"><div class="bh-shop-prod-img bh-shop-app-art" aria-hidden="true"><span class="bh-shop-app-glow"></span>${hermesWindow()}</div>
-    <div class="bh-shop-prod-info"><span class="bh-shop-app-kicker">Aplicativo · feito pela BLACK HOLE</span><h3>Hermes Optimizer</h3><p>Otimizador de PC para Windows: Preparar, Otimizar e Modo de Jogo, com tudo reversível.</p>${tag}</div></li>`;
+  return appTile({variant:"hermes",logo:{src:"images/hermes-icone.webp",w:96,h:96},kicker:"Otimizador de PC",name:"Hermes Optimizer",
+    desc:"Deixa o Windows pronto para o jogo em três passos, com tudo reversível no Desfazer.",
+    chips:["Modo de Jogo","Desempenho medido","Diagnóstico em PDF"],tag,
+    win:{icon:"images/hermes-icone.webp",iw:96,ih:96,name:"Hermes Optimizer",
+      steps:[["Preparar","Limpa e organiza o Windows"],["Otimizar","Ajustes de desempenho"],["Modo de Jogo","Foco total no seu jogo"]],
+      meter:"Desempenho",meterNote:"antes e depois, medido",run:"Otimizar",state:"PC pronto para jogar"}});
 }
-
-// Hidra AC ao lado do Hermes no topo da loja (dono, 2026-12-03): mesma janela de vidro animada,
-// com as checagens do anti-cheat acendendo em sequência. Download continua só pelo cargo (Discord).
+// Hidra AC ao lado do Hermes: download continua só pelo cargo (Discord), por isso sem botão aqui.
 function hidraCard(){
-  const icon=assetUrl("images/hidra-logo-roxa.webp");
-  const step=(n,t,d)=>`<li class="bh-hm-step s${n}"><i>${n}</i><span><b>${t}</b><small>${d}</small></span><em></em></li>`;
-  return `<li class="bh-shop-prod bh-shop-prod--app" data-shop-cat="aplicativos"><div class="bh-shop-prod-img bh-shop-app-art bh-shop-app-art--hidra" aria-hidden="true"><span class="bh-shop-app-glow"></span>
-    <div class="bh-shop-window bh-shop-window--hm bh-shop-window--card">
-      <div class="bh-shop-window-bar"><img src="${icon}" alt="" width="390" height="360"><b>Hidra AC</b><span><i></i><i></i><i></i></span></div>
-      <div class="bh-hm-body">
-        <ol class="bh-hm-steps">${step(1,"Conectar o PC","Código da partida no app")}${step(2,"Tela ao vivo","A organização acompanha a partida")}${step(3,"Verificação","Arquivos e programas suspeitos")}</ol>
-        <div class="bh-hm-perf"><span>Varredura</span><b><i></i></b><small>em tempo real durante o jogo</small></div>
-      </div>
-      <div class="bh-shop-window-foot"><span class="bh-shop-run">Proteger</span><span class="bh-shop-state"><i></i>Partida protegida</span></div>
-    </div></div>
-    <div class="bh-shop-prod-info"><span class="bh-shop-app-kicker">Anti-cheat · feito pela BLACK HOLE</span><h3>Hidra AC</h3><p>O anti-cheat dos nossos campeonatos: tela ao vivo e verificação do PC durante a partida.</p><span class="bh-shop-soon">Nos campeonatos</span></div></li>`;
+  return appTile({variant:"hidra",logo:{src:"images/hidra-logo-roxa.webp",w:390,h:360},kicker:"Anti-cheat",name:"Hidra AC",
+    desc:"O anti-cheat dos nossos campeonatos: a organização vê a tela ao vivo e o PC é verificado durante a partida.",
+    chips:["Tela ao vivo","Verificação do PC","Fila de revisão"],tag:`<span class="bh-shop-soon">Nos campeonatos</span>`,
+    win:{icon:"images/hidra-logo-roxa.webp",iw:390,ih:360,name:"Hidra AC",
+      steps:[["Conectar o PC","Código da partida no app"],["Tela ao vivo","A organização acompanha"],["Verificação","Arquivos e programas suspeitos"]],
+      meter:"Varredura",meterNote:"em tempo real durante o jogo",run:"Proteger",state:"Partida protegida"}});
 }
 
 function merchCard([shots,name,cat,line,shape]){

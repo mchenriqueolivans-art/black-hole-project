@@ -450,3 +450,33 @@
 .bh-shop-app-art--hidra .bh-shop-window-bar img{border-radius:6px}
 @media (min-width:1100px){.bh-shop-prods .bh-shop-prod--app{grid-column:span 2}}
 @media (min-width:700px) and (max-width:1099px){.bh-shop-prods .bh-shop-prod--app{grid-column:1/-1}}
+
+/* ---- Aplicativos v2 (dono, 2026-12-03: "uns espaços nada a ver"): painel de vidro único,
+   texto à esquerda e janela do app à direita, sem quadro vazio. ---- */
+.bh-shop-app{position:relative;isolation:isolate;overflow:hidden;height:100%;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;gap:1.2rem;
+  padding:1.4rem 1.2rem 1.4rem 1.5rem;border-radius:18px;border:1px solid rgba(var(--sh-rgb),.4);
+  background:radial-gradient(110% 120% at 0% 0%,rgba(124,58,237,.42),transparent 55%),radial-gradient(80% 90% at 100% 100%,rgba(167,139,250,.18),transparent 60%),linear-gradient(160deg,#160b2c,#07040f 75%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(var(--sh-rgb),.12),0 24px 50px -30px #000,0 0 46px -18px rgba(124,58,237,.7);
+  transition:border-color .25s,box-shadow .3s,transform .4s var(--sh-ease)}
+.bh-shop-app:hover{border-color:var(--sh-green);transform:translateY(-3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 1px rgba(var(--sh-rgb),.35),0 30px 60px -30px #000,0 0 60px -14px rgba(124,58,237,.9)}
+.bh-shop-app--hidra .bh-shop-app{background:radial-gradient(110% 120% at 100% 0%,rgba(109,40,217,.45),transparent 55%),radial-gradient(80% 90% at 0% 100%,rgba(56,189,248,.12),transparent 60%),linear-gradient(200deg,#140a2a,#06040e 75%)}
+.bh-shop-app .bh-shop-app-glow{inset:-40%}
+.bh-shop-app-copy{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.bh-shop-app-id{display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem}
+.bh-shop-app-id img{width:2.6rem;height:2.6rem;object-fit:contain;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid rgba(var(--sh-rgb),.35);padding:2px}
+.bh-shop-app-id .bh-shop-app-kicker{margin:0}
+.bh-shop .bh-shop-app-copy h3{margin:0;font-size:clamp(1.25rem,1rem + .8vw,1.6rem);font-weight:900;text-transform:uppercase;letter-spacing:.01em;line-height:1.05;font-stretch:var(--bh-display-stretch,125%)}
+.bh-shop-app-copy p{margin:.55rem 0 0;color:var(--sh-soft);font-size:.86rem;line-height:1.5}
+.bh-shop-app-chips{list-style:none;margin:.85rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.35rem}
+.bh-shop-app-chips li{padding:.22rem .6rem;border-radius:999px;font-size:.7rem;font-weight:700;color:#ddd3ff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.bh-shop-app-copy .bh-shop-soon{margin-top:1rem}
+/* A janela agora preenche a coluna: sem moldura, fundo ou proporção fixa em volta. */
+.bh-shop-prod--app .bh-shop-app .bh-shop-app-art{aspect-ratio:auto;min-height:0;height:auto;display:block;overflow:visible;background:none;border:0;box-shadow:none;border-radius:0}
+.bh-shop-app .bh-shop-window--card{margin:0;width:100%;scale:1;overflow:hidden}
+.bh-shop-app .bh-shop-window--card::before{inset:0}
+.bh-shop-app .bh-shop-window--card .bh-hm-body{padding:.8rem .85rem;gap:.7rem}
+.bh-shop-app .bh-shop-window--card .bh-hm-step{padding:.45rem .6rem}
+.bh-shop-app .bh-shop-window--card .bh-shop-window-bar,.bh-shop-app .bh-shop-window--card .bh-shop-window-foot{padding:.6rem .85rem}
+.bh-shop-app .bh-shop-window-bar img{display:block;width:1.5rem;height:1.5rem;object-fit:contain;border-radius:5px}
+@media (max-width:1250px) and (min-width:1100px){.bh-shop-app{grid-template-columns:minmax(0,1fr)}.bh-shop-app-art{max-width:26rem}}
+@media (max-width:699px){.bh-shop-app{grid-template-columns:minmax(0,1fr);padding:1.1rem}.bh-shop .bh-shop-app-copy h3{font-size:1.2rem}}

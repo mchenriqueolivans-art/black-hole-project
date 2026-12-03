@@ -55,7 +55,7 @@ test("loja é vitrine aberta; resgate antigo e admin da loja seguem protegidos",
 test("o Hermes Optimizer é o cartão da categoria Aplicativos; sem NoPing nem P3ninha",async()=>{
   const html=await (await get("/loja",sAna)).text();
   assert.match(html,/data-shop-filter="aplicativos"/,"filtro Aplicativos na loja");
-  assert.match(html,/class="bh-shop-prod bh-shop-prod--app" data-shop-cat="aplicativos"/,"cartão em destaque do app");
+  assert.match(html,/class="bh-shop-prod bh-shop-prod--app bh-shop-app--hermes" data-shop-cat="aplicativos"/,"cartão em destaque do app");
   assert.match(html,/<h3>Hermes Optimizer<\/h3>/);
   assert.match(html,/<h3>Hidra AC<\/h3>/,"Hidra AC ao lado do Hermes");
   assert.ok(html.indexOf("<h3>Hidra AC</h3>")<html.indexOf("Kit Masculino Preto"),"aplicativos antes das roupas");
