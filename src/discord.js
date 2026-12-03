@@ -191,7 +191,8 @@ function hidraDownloadPanel(baseUrl,inst) {
     .setImage(`${baseUrl}/images/hidra-logo-roxa.webp`)
     .setFooter({text:`Hidra AC${version}`});
   const row=new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(page).setLabel("Baixar Hidra AC").setEmoji("⬇️"));
+    // Botão comum (não link): o bot confere o cargo antes de entregar o link (dono, 2026-12-02).
+    new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hidra:baixar").setLabel("Baixar Hidra AC").setEmoji("⬇️"));
   return {embeds:[embed],components:[row],allowedMentions:{parse:[]}};
 }
 // Posta o painel uma vez e, nas próximas vezes, só edita a mesma mensagem (id guardado em hidra_settings).
@@ -387,6 +388,12 @@ ${config.publicBaseUrl}/torneio/${t.id}/pontuacao`});
 }
 async function handleButton(i) {
   const [kind,raw]=i.customId.split(":");
+  if(kind==="hidra"&&raw==="baixar") {
+    const acesso=require("./hidra-acesso");
+    if(!(await acesso.podeBaixar(i.user.id))) return i.reply({...ephemeral,content:acesso.SEM_ACESSO});
+    return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar o Hidra AC.",components:[new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/hidra`).setLabel("Baixar Hidra AC").setEmoji("⬇️"))]});
+  }
   if(!["join","teams","ranking"].includes(kind)) return;
   const t=store.tournamentInGuild(Number(raw),i.guildId);
   if(!t||(t.status==="draft"&&!admin(i))) throw new Error("Campeonato não encontrado neste servidor.");

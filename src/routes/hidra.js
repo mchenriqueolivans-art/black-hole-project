@@ -108,6 +108,8 @@ async function handleMember(req,res,u,session){
   // Uma página só (dono, 2026-12-02): /hidra tem o botão Baixar, os passos e os PCs. Links antigos de download levam para ela.
   if(req.method==="GET"&&oldLink){redirect(res,"/hidra");return true;}
   if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/hidra"));return true;}
+  // Só quem tem o cargo do Discord baixa (dono, 2026-12-02).
+  if(!(await require("../hidra-acesso").podeBaixar(session.userId))){errorPage(res,403,"Você não tem acesso para baixar o Hidra AC.");return true;}
   if(req.method==="GET"&&p==="/hidra"){send(res,200,view.downloadPage({inst:installer(),ban:hidra.activeBan({discordId:session.userId})}));return true;}
   // Download: só com login do Discord; cada download vai para a auditoria.
   if(p==="/hidra/arquivo"){

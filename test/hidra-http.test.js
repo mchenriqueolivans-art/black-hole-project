@@ -16,6 +16,9 @@ process.env.PUBLIC_BASE_URL="https://blackholecup-bot.squareweb.app";
 
 const community=require("../src/community");
 const {createHttp}=require("../src/http");
+const acesso=require("../src/hidra-acesso");
+const bloqueado="2222222222222222299";
+acesso._teste.definir(id=>id!==bloqueado); // cargo do Discord simulado
 
 const ana="2222222222222222201",org="5555555555555555501";
 let server,base,sAna,sOrg;
@@ -218,4 +221,13 @@ test("página única /hidra: botão Baixar com login, links antigos levam a ela 
     assert.ok(Buffer.from(await ok.arrayBuffer()).equals(whole));
     assert.ok(require("../src/store").row("SELECT 1 x FROM audit_logs WHERE event='hidra.download'"),"download registrado");
   }finally{fs.rmSync(path.join(dir,"HidraAC.exe"));}
+});
+
+test("sem o cargo do Discord, /hidra e o arquivo dizem que não tem acesso",async()=>{
+  const sem=signIn(bloqueado,"SemCargo",false);
+  for(const url of ["/hidra","/hidra/arquivo"]){
+    const r=await get(url,sem);
+    assert.equal(r.status,403,url);
+    assert.match(await r.text(),/não tem acesso para baixar o Hidra AC/);
+  }
 });
