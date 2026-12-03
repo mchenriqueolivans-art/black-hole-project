@@ -1,6 +1,7 @@
 "use strict";
 // Cofre (dono, 2026-12-03): telas do painel privado de pagamentos. Regras em src/cofre.js.
 const {shell,panel,stat,table}=require("./admin");
+const c=require("./index");
 const {html:h}=require("../../src/security");
 const cofre=require("../../src/cofre");
 
@@ -22,23 +23,61 @@ const money=c=>cofre.money(Number(c)||0);
 const when=t=>h(String(t||"").slice(0,16).replace("T"," "));
 const who=x=>`<a class="bh-adm-link" href="/perfil/${h(x.discord_id)}">${h(x.name||x.discord_id)}</a>${x.username?`<div class="bh-hint">@${h(x.username)}</div>`:""}`;
 
-function page(session,{title,lead,content,state={}}){
-  return shell(session,"",{side:false,title,pageTitle:"BLACK HOLE",eyebrow:"Cofre · pagamentos",lead,flash:flash(state),content,actions:backLink});
+/* Porta do cofre em SVG (anel com trancas, porta, volante de 3 braços e luz). Animação em admin.css
+   (.bh-vault*) e ui/cofre.js: o volante gira ao enviar a senha e a porta abre quando o cofre libera. */
+function vault(extra=""){
+  const bolts=Array.from({length:12},(_,i)=>{const a=i*30*Math.PI/180;return `<circle class="bh-vault-bolt" cx="${(100+84*Math.cos(a)).toFixed(1)}" cy="${(100+84*Math.sin(a)).toFixed(1)}" r="4.2"/>`;}).join("");
+  const ticks=Array.from({length:24},(_,i)=>`<line x1="100" y1="49" x2="100" y2="${i%2?53:56}" transform="rotate(${i*15} 100 100)"/>`).join("");
+  return `<div class="bh-vault${extra}" aria-hidden="true"><div class="bh-vault-light"></div>
+    <svg viewBox="0 0 200 200" class="bh-vault-svg">
+      <defs>
+        <radialGradient id="bhVaultDoor" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#2a1a4a"/><stop offset=".6" stop-color="#120a24"/><stop offset="1" stop-color="#07040f"/></radialGradient>
+        <linearGradient id="bhVaultRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".5" stop-color="#7c3aed"/><stop offset="1" stop-color="#3b1d80"/></linearGradient>
+      </defs>
+      <circle cx="100" cy="100" r="96" class="bh-vault-frame"/>
+      <g class="bh-vault-bolts">${bolts}</g>
+      <g class="bh-vault-door">
+        <circle cx="100" cy="100" r="76" fill="url(#bhVaultDoor)" stroke="url(#bhVaultRim)" stroke-width="3"/>
+        <circle cx="100" cy="100" r="62" class="bh-vault-ring"/>
+        <g class="bh-vault-ticks">${ticks}</g>
+        <g class="bh-vault-wheel">
+          <circle cx="100" cy="100" r="30" class="bh-vault-wheel-rim"/>
+          <path d="M100 100 L100 66 M100 100 L129.4 117 M100 100 L70.6 117" class="bh-vault-spoke"/>
+          <circle cx="100" cy="66" r="5" class="bh-vault-knob"/><circle cx="129.4" cy="117" r="5" class="bh-vault-knob"/><circle cx="70.6" cy="117" r="5" class="bh-vault-knob"/>
+          <circle cx="100" cy="100" r="11" class="bh-vault-hub"/>
+        </g>
+        <circle cx="100" cy="36" r="3.4" class="bh-vault-led"/>
+      </g>
+    </svg></div>`;
+}
+
+function lockScreen(session,{heading,lead,form,state={},hint}){
+  const tone=state.err?" is-error":"";
+  const body=`<main class="bh-cofre-lock${tone}" data-cofre-stage>
+    ${vault()}
+    <p class="bh-cofre-kicker">Cofre · pagamentos</p>
+    <h1>${h(heading)}</h1><p class="bh-cofre-lead">${h(lead)}</p>
+    ${flash(state)}
+    ${form}
+    <p class="bh-cofre-hint">${h(hint)}</p>
+    <a class="bh-cofre-back" href="/admin">Voltar ao Painel</a>
+  </main>`;
+  return c.page({title:"BLACK HOLE",body,motion:false,styles:["admin.css"],scripts:["ui/cofre.js"]});
 }
 
 function setupPage(session,state={}){
-  const content=panel("Criar a senha do cofre",`<form method="post" action="${cofre.base()}/criar-senha" class="bh-cofre-form">${csrf(session)}
+  return lockScreen(session,{heading:"Criar a senha do cofre",lead:"Primeiro acesso: crie a senha que protege os pagamentos.",state,
+    hint:"Ela fica guardada só embaralhada (hash): nem quem tiver o banco consegue ler. Não use a mesma senha do Discord.",
+    form:`<form method="post" action="${cofre.base()}/criar-senha" class="bh-cofre-form" data-cofre-open>${csrf(session)}
       ${pass("Nova senha (mínimo 10 caracteres)","senha","new-password")}${pass("Repita a senha","confirmar","new-password")}
-      ${btn("Criar senha")}</form>`,
-    {hint:"Essa senha é pedida para abrir o cofre e para cada pagamento. Ela fica guardada só embaralhada (hash): nem quem tiver o banco consegue ler. Não use a mesma senha do Discord."});
-  return page(session,{title:"Cofre",lead:"Primeiro acesso: crie a senha que protege os pagamentos.",content,state});
+      ${btn("Criar senha")}</form>`});
 }
 
 function unlockPage(session,state={}){
-  const content=panel("Abrir o cofre",`<form method="post" action="${cofre.base()}/entrar" class="bh-cofre-form">${csrf(session)}
-      ${pass("Senha do cofre")}${btn("Abrir")}</form>`,
-    {hint:"O cofre fica aberto por 10 minutos. 5 senhas erradas seguidas travam tudo por 30 minutos."});
-  return page(session,{title:"Cofre",lead:"Aceite ou recuse saques e depósitos.",content,state});
+  return lockScreen(session,{heading:"Cofre",lead:"Aceite ou recuse saques e depósitos.",state,
+    hint:"Fica aberto por 10 minutos. 5 senhas erradas seguidas travam tudo por 30 minutos.",
+    form:`<form method="post" action="${cofre.base()}/entrar" class="bh-cofre-form" data-cofre-open>${csrf(session)}
+      ${pass("Senha do cofre")}${btn("Abrir o cofre")}</form>`});
 }
 
 const W_LABEL={requested:"Aguardando você",paid:"Pago",rejected:"Recusado",cancelled:"Cancelado pelo jogador"};
@@ -72,7 +111,7 @@ function dashboard(session,data,state={}){
     ${panel("Histórico do cofre",table("Histórico",'<th>Quando</th><th>O quê</th><th>Quem</th><th>Detalhe</th>',logRows,"Nada registrado ainda.",4),{flush:true})}`;
   const actions=backLink+`<form method="post" action="${cofre.base()}/sair">${csrf(session)}${btn("Fechar cofre","","ghost")}</form>`;
   return shell(session,"",{side:false,title:"Cofre",pageTitle:"BLACK HOLE",eyebrow:"Cofre · pagamentos",lead:"Só você vê esta página. Ela fecha sozinha em 10 minutos.",
-    flash:flash(state),content,actions});
+    flash:flash(state),content:(state.ok==="aberto"?`<div class="bh-cofre-intro">${vault(" is-open")}</div>`:"")+content,actions,scripts:["ui/cofre.js"]});
 }
 
 module.exports={setupPage,unlockPage,dashboard};
