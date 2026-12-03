@@ -195,14 +195,17 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
   let content="";
 
   if(section==="quedas"){
-    // Lançamento simples (dono, 2026-12-01: "muita poluição visual"): só a queda da vez, uma linha
-    // por time (colocação e abates) e "Salvar resultado", que confirma a queda e abre a próxima.
+    // Lançamento em cartões de vidro (dono, 2026-12-03: "bonito e profissional, prático"): só a queda da vez,
+    // um cartão por time (colocação, abates e kills de cada jogador) e a prévia dos pontos ao vivo.
     const regs=store.registrations(t.id,true);
     const done=new Set(official.rounds.map(r=>r.round_no));
     let next=1;while(done.has(next)&&next<=t.rounds)next++;
     const allDone=next>t.rounds;
-    const chips='<nav class="bh-adm-rounds" aria-label="Quedas">'+roundSettings.filter(r=>done.has(r.round_no)).map(r=>'<span class="bh-adm-round-done">'+h(r.label)+' <span aria-hidden="true">✓</span></span>').join("")
-      +(allDone?"":'<span class="bh-adm-round-now" aria-current="step">'+h(roundSettings[next-1].label)+'</span>')+'</nav>';
+    // Barra de progresso: quedas feitas (com nome), a da vez (com nome) e as próximas só como traço.
+    const bar='<div class="bh-q-bar" aria-hidden="true">'+Array.from({length:t.rounds},(_,i)=>'<i data-state="'+(done.has(i+1)?"done":i+1===next?"now":"next")+'"></i>').join("")+'</div>';
+    const chips='<div class="bh-q-head"><nav class="bh-adm-rounds" aria-label="Quedas">'+roundSettings.filter(r=>done.has(r.round_no)).map(r=>'<span class="bh-adm-round-done">'+h(r.label)+' <span aria-hidden="true">✓</span></span>').join("")
+      +(allDone?"":'<span class="bh-adm-round-now" aria-current="step">'+h(roundSettings[next-1].label)+'</span>')+'</nav>'
+      +'<span class="bh-q-count">'+done.size+' de '+t.rounds+' confirmadas</span>'+bar+'</div>';
     let main="";
     if(t.status==="open"){
       main=panel("Feche as inscrições para começar",'<p class="bh-adm-empty">As quedas são lançadas com as inscrições fechadas, para nenhum time entrar no meio.</p>'
@@ -215,15 +218,18 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
       const prev=new Map(store.matchResults(t.id).filter(m=>m.round_no===next).map(m=>[m.registration_id,m]));
       // Kills de cada jogador (dono, 2026-12-02): preenchidos, o total do time vira a soma deles
       // e a Central do campeonato mostra o histórico de cada jogador.
-      const rows=regs.map(r=>{const m=prev.get(r.id);const ps=store.playersForRegistration(r.id);
-        const pk=ps.length?'<tr class="bh-adm-pk-row"><td colspan="3"><div class="bh-adm-pk"><span>Kills por jogador</span>'+ps.map(p=>'<label><small>'+h(p.game_name)+'</small><input class="bh-input bh-adm-num" name="pk_'+p.id+'" type="number" inputmode="numeric" min="0" max="999" placeholder="0" aria-label="Kills de '+h(p.game_name)+'"></label>').join("")+'</div></td></tr>':"";
-        return '<tr><td><b>'+h(r.team_name)+'</b></td>'
-        +'<td><input class="bh-input bh-adm-num" name="placement_'+r.id+'" type="number" inputmode="numeric" min="1" max="'+regs.length+'" required value="'+(m?m.placement:"")+'" aria-label="Colocação de '+h(r.team_name)+'"></td>'
-        +'<td><input class="bh-input bh-adm-num" name="kills_'+r.id+'" type="number" inputmode="numeric" min="0" max="999"'+(ps.length?' placeholder="soma"':' required')+' value="'+(m?m.kills:"")+'" aria-label="Abates de '+h(r.team_name)+'"></td></tr>'+pk;}).join("");
-      main=panel(roundSettings[next-1].label,'<form method="post" action="/admin/pontuacao/queda">'+hidden+'<input type="hidden" name="round" value="'+next+'">'
-        +table("Resultado da queda",'<th>Equipe</th><th>Colocação</th><th>Abates</th>',rows,"",3)
-        +'<div class="bh-adm-form-actions">'+c.button({label:"Salvar resultado",type:"submit"})+'</div></form>',
-        {hint:"Ao salvar, a "+roundSettings[next-1].label+" fica confirmada e publicada no placar, e a próxima queda abre aqui. Preencha os kills de cada jogador: o total do time vira a soma, e cada jogador ganha o histórico na Central do campeonato.",flush:true});
+      const cards=regs.map(r=>{const m=prev.get(r.id);const ps=store.playersForRegistration(r.id);
+        const players=ps.length?'<div class="bh-q-players"><span class="bh-q-label">Kills por jogador</span><div class="bh-q-chips">'+ps.map(p=>'<label class="bh-q-player"><span>'+h(p.game_name)+'</span><input class="bh-input bh-q-in bh-q-in--sm" name="pk_'+p.id+'" type="number" inputmode="numeric" min="0" max="999" placeholder="0" data-q-pk aria-label="Kills de '+h(p.game_name)+'"></label>').join("")+'</div></div>':"";
+        return '<article class="bh-q-team" data-q-team>'
+          +'<div class="bh-q-name"><b>'+h(r.team_name)+'</b><small>'+ps.length+' '+(ps.length===1?"jogador":"jogadores")+'</small></div>'
+          +'<label class="bh-q-field"><span class="bh-q-label">Colocação</span><span class="bh-q-place"><input class="bh-input bh-q-in" name="placement_'+r.id+'" type="number" inputmode="numeric" min="1" max="'+regs.length+'" required value="'+(m?m.placement:"")+'" data-q-place aria-label="Colocação de '+h(r.team_name)+'"><i aria-hidden="true">º</i></span></label>'
+          +'<label class="bh-q-field"><span class="bh-q-label">Abates</span><input class="bh-input bh-q-in" name="kills_'+r.id+'" type="number" inputmode="numeric" min="0" max="999"'+(ps.length?' placeholder="soma"':' required')+' value="'+(m?m.kills:"")+'" data-q-kills aria-label="Abates de '+h(r.team_name)+'"></label>'
+          +'<div class="bh-q-pts" aria-live="polite"><b data-q-pts>0</b><small>pontos</small></div>'
+          +players+'</article>';}).join("");
+      main='<form class="bh-q-form" method="post" action="/admin/pontuacao/queda" '+scoreAttrs+'>'+hidden+'<input type="hidden" name="round" value="'+next+'">'
+        +'<div class="bh-q-intro"><h2>'+h(roundSettings[next-1].label)+'</h2><p>Coloque a colocação e os kills de cada time. Com os kills por jogador preenchidos, o total do time vira a soma.</p></div>'
+        +'<div class="bh-q-list">'+cards+'</div>'
+        +'<div class="bh-q-save"><p data-q-warn hidden>Duas equipes com a mesma colocação.</p><span>Ao salvar, a '+h(roundSettings[next-1].label)+' é confirmada, vai para o placar e a próxima abre aqui.</span>'+c.button({label:"Salvar resultado",type:"submit"})+'</div></form>';
     }else{
       const published=Boolean(official.published);
       main=panel("Todas as quedas confirmadas",published
@@ -231,20 +237,21 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
         :'<p class="bh-adm-empty">Confira a classificação abaixo e publique o resultado final.</p><form method="post" action="/admin/oficial">'+hidden+'<input type="hidden" name="operation" value="publish-final"><input type="hidden" name="ack" value="yes">'+c.button({label:"Publicar resultado final",type:"submit"})+'</form>');
     }
     const ranking=store.standings(t.id);
-    const standing=ranking.length&&done.size?panel("Classificação",table("Classificação",'<th class="is-num">Pos.</th><th>Equipe</th><th class="is-num">Abates</th><th class="is-num">Pontos</th>',
-      ranking.map((r,i)=>'<tr><td class="is-num">'+(i+1)+'º</td><td><b>'+h(r.team_name)+'</b></td><td class="is-num">'+r.kills+'</td><td class="is-num"><b>'+r.points+'</b></td></tr>').join(""),"",4),
-      {hint:"Soma das quedas confirmadas.",actions:c.button({label:"Placar público",variant:"ghost",href:"/torneio/"+t.id+"/pontuacao"}),flush:true}):"";
+    const medal=i=>i<3?' data-medal="'+(i+1)+'"':"";
+    const standing=ranking.length&&done.size?panel("Classificação",'<ol class="bh-q-rank">'
+      +ranking.map((r,i)=>'<li'+medal(i)+'><span class="bh-q-pos">'+(i+1)+'º</span><b>'+h(r.team_name)+'</b><span class="bh-q-k">'+r.kills+' abates</span><span class="bh-q-p"><b>'+r.points+'</b> pts</span></li>').join("")+'</ol>',
+      {hint:"Soma das quedas confirmadas.",actions:c.button({label:"Placar público",variant:"ghost",href:"/torneio/"+t.id+"/pontuacao"})}):"";
     const last=Math.max(0,...done);
-    const fix=last&&!official.published?'<details class="bh-adm-more"><summary>Corrigir a '+h(roundSettings[last-1].label)+'</summary>'
+    const fix=last&&!official.published?'<details class="bh-flow-more"><summary>Corrigir a '+h(roundSettings[last-1].label)+'</summary><div class="bh-flow-more-body">'
       +'<form method="post" action="/admin/oficial">'+hidden+'<input type="hidden" name="round" value="'+last+'"><input type="hidden" name="operation" value="reopen-round">'
       +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Reabrir a '+h(roundSettings[last-1].label)+' para corrigir (ela volta para a tela de lançamento)</span></label>'
-      +c.button({label:"Reabrir para corrigir",variant:"ghost",type:"submit"})+'</form></details>':"";
+      +c.button({label:"Reabrir para corrigir",variant:"ghost",type:"submit"})+'</form></div></details>':"";
     // Times montando a sala (dono, 2026-12-02): o ADM confirma direto aqui, mesmo incompleto.
     const rooms=t.status==="closed"||t.status==="open"?store.all("SELECT r.id,r.name,(SELECT COUNT(*) FROM squad_members m WHERE m.room_id=r.id AND m.reserve=0) n FROM squad_rooms r WHERE r.tournament_id=? AND r.status='open' ORDER BY r.id",t.id):[];
     const roomsBlock=rooms.length?panel("Times montando a sala",'<p class="bh-hint">Ainda não entraram no campeonato. Confirme para lançar as quedas com eles (mesmo incompletos).</p><ul class="bh-adm-rooms">'
       +rooms.map(x=>'<li><span><b>'+h(x.name)+'</b> <small>'+Number(x.n)+' de '+Number(t.players_per_team||4)+' jogadores</small></span><form method="post" action="/admin/salas/confirmar">'+hidden+'<input type="hidden" name="sala" value="'+Number(x.id)+'">'+c.button({label:"Confirmar no campeonato",type:"submit",size:"sm"})+'</form></li>').join("")+'</ul>'):"";
     if(!regs.length&&rooms.length)main="";
-    content=chips+roomsBlock+main+standing+fix+'<p class="bh-hint"><a class="bh-adm-link" href="'+here+'?secao=regras">Regras de pontuação</a></p>';
+    content='<div class="bh-q">'+chips+roomsBlock+main+standing+fix+'<p class="bh-hint"><a class="bh-adm-link" href="'+here+'?secao=regras">Regras de pontuação</a></p></div>';
   }
 
   if(section==="classificacao"){
@@ -297,71 +304,81 @@ function adminScore(t,session,wantedRound=1,wantedSection=""){
     +(section==="quedas"?"":'<nav class="bh-adm-pills" aria-label="Voltar"><a href="'+here+'">← Lançar quedas</a></nav>');
   return shell(session,"events",{title:t.title,pageTitle:"Quedas · "+t.title,eyebrow:"Campeonato #"+t.id+" · Quedas e placar",
     lead:gameName(t)+" · "+fmtDayTime(t.starts_at),crumbs:[["Campeonatos","/admin/campeonatos"],[t.title,base],["Quedas e placar"]],
-    actions:statusOf(t),tabs,content,scripts:["scoreboard-client.js"]});
+    actions:statusOf(t),tabs,content,scripts:["scoreboard-client.js","ui/admin-quedas.js"]});
 }
 
 /**
- * Iniciar e finalizar na mão (dono, 2026-12-01), no lugar do seletor "Situação":
+ * Passo a passo do campeonato (dono, 2026-12-03: "muita informação, quero prático"):
+ * 3 passos (Inscrições → Quedas → Resultado), o passo de agora com UM botão principal,
+ * e o que é raro (finalizar, reabrir) recolhido. Sala do jogo e modo teste ficam ao lado.
  * inscrições abertas -> Iniciar campeonato (fecha inscrições, trava os times, vai para as quedas);
- * em andamento -> Finalizar campeonato (com as quedas confirmadas; publica o resultado final);
+ * em andamento -> Lançar quedas / Finalizar campeonato (publica o resultado final);
  * finalizado -> link do resultado oficial.
  */
 function statusControls(t,hidden,paidNotOpen){
   const official=store.officialState(t.id);
   const confirmed=official.rounds.length;
-  const step=(n,label,on,doneStep)=>'<li data-on="'+(on?"1":"0")+'"'+(doneStep?' data-done="1"':"")+'>'+h(label)+'</li>';
   const finished=Boolean(official.published);
   const started=t.status==="closed";
-  const steps='<ol class="bh-adm-steps">'+step(1,"Inscrições abertas",t.status==="open",started||finished)+step(2,"Em andamento",started&&!finished,finished)+step(3,"Finalizado",finished,false)+'</ol>';
-  let body="";
-  // Reabrir (dono, 2026-12-02: refazer uma queda ou reiniciar o campeonato por uso de xiter). Recolhido para não encher de botões.
+  const ct=store.counts(t.id);
+  const stage=finished?3:started?2:1;
+  const stepState=n=>n<stage?"done":n===stage?"now":"next";
+  const STEPS=[[1,"Inscrições",t.status==="draft"?"Publique para abrir":"Times entram pelo site"],[2,"Quedas","Lance o resultado de cada queda"],[3,"Resultado","Campeão publicado no site"]];
+  const steps='<ol class="bh-flow-steps" aria-label="Passo a passo do campeonato">'+STEPS.map(([n,label,sub])=>{const st=stepState(n);
+    return '<li class="bh-flow-step" data-state="'+st+'"'+(st==="now"?' aria-current="step"':"")+'><span class="bh-flow-dot" aria-hidden="true">'+(st==="done"?"✓":n)+'</span><span class="bh-flow-txt"><b>'+h(label)+'</b><small>'+h(sub)+'</small></span></li>';}).join("")+'</ol>';
+  const now=(kicker,title,text,cta,extra="")=>'<div class="bh-flow-now"><div class="bh-flow-copy"><span class="bh-flow-kicker">'+h(kicker)+'</span><h3>'+h(title)+'</h3><p>'+text+'</p></div><div class="bh-flow-cta">'+cta+'</div>'+extra+'</div>';
+  const statusForm=(status,label,variant="")=>'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="'+status+'">'+(status==="closed"?'<input type="hidden" name="voltar" value="pontuacao">':"")+c.button({label,variant,type:"submit"})+'</form>';
+  // Reabrir (dono, 2026-12-02: refazer uma queda ou reiniciar o campeonato por uso de xiter). Recolhido.
   const reopenForm=(modo,title,text,ack,label,variant)=>'<form method="post" action="/admin/reabrir" class="bh-adm-reopen">'+hidden
     +'<input type="hidden" name="modo" value="'+modo+'"><p><strong>'+title+'</strong><br>'+text+'</p>'
     +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>'+ack+'</span></label>'
     +c.button({label,variant,type:"submit"})+'</form>';
-  const reopenBox=isFinished=>'<details class="bh-adm-more"><summary>Reabrir campeonato</summary>'
-    +(isFinished?reopenForm("andamento","Voltar para Em andamento","Desfaz a finalização. As quedas confirmadas continuam; na Pontuação dá para reabrir e relançar qualquer queda e depois finalizar de novo.",
+  const reopenForms=isFinished=>(isFinished?reopenForm("andamento","Voltar para Em andamento","Desfaz a finalização. As quedas confirmadas continuam; dá para reabrir e relançar qualquer queda e depois finalizar de novo.",
       "Confirmo: tirar o resultado oficial do ar até finalizar de novo","Voltar para Em andamento","ghost"):"")
-    +reopenForm("inscricoes","Reiniciar do zero (voltar para inscrições)","Apaga todos os resultados lançados (quedas, kills e confirmações) e reabre as inscrições. Os times inscritos continuam; dá para tirar quem usou xiter e ajustar a data em Editar.",
-      "Confirmo: apagar todos os resultados deste campeonato","Reiniciar campeonato","danger")
-    +'</details>';
+    +reopenForm("inscricoes","Reiniciar do zero (voltar para inscrições)","Apaga todos os resultados lançados (quedas, kills e confirmações) e reabre as inscrições. Os times inscritos continuam.",
+      "Confirmo: apagar todos os resultados deste campeonato","Reiniciar campeonato","danger");
+  const more=inner=>inner?'<details class="bh-flow-more"><summary>Mais opções</summary><div class="bh-flow-more-body">'+inner+'</div></details>':"";
+  let body="";
+  const note=paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':"";
   // Publicar pelo próprio site (dono, 2026-12-01): o rascunho abre as inscrições aqui, sem precisar do Discord.
-  if(t.status==="draft")body=(paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':"")
-    +'<p class="bh-adm-empty">Rascunho: ninguém vê ainda. Ao publicar, ele aparece na página do jogo e as inscrições abrem.</p>'
-    +'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="open">'+c.button({label:"Publicar e abrir inscrições",type:"submit"})+'</form>';
-  else if(t.status==="open"){
-    body=(paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':"")
-      +'<p class="bh-adm-empty">Ao iniciar, as inscrições fecham e os times ficam travados: ninguém entra, sai ou é trocado.</p>'
-      +'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="closed"><input type="hidden" name="voltar" value="pontuacao">'+c.button({label:"Iniciar campeonato",type:"submit"})+'</form>';
-  }else if(started&&!finished){
-    body='<p class="bh-adm-empty">'+confirmed+' de '+t.rounds+' quedas confirmadas. Ao finalizar, valem só as quedas confirmadas e o resultado final é publicado.</p>'
-      +'<div class="bh-row">'+c.button({label:"Lançar quedas",href:"/admin/torneio/"+t.id+"/pontuacao"})+'</div>'
-      +'<details class="bh-adm-more"><summary>Finalizar campeonato</summary><form method="post" action="/admin/finalizar">'+hidden
-      +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Confirmo: encerrar com '+confirmed+' '+(confirmed===1?"queda":"quedas")+' e publicar o campeão</span></label>'
-      +c.button({label:"Finalizar campeonato",type:"submit",disabled:!confirmed})+'</form></details>'
-      +(confirmed?reopenBox(false):'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="open">'+c.button({label:"Reabrir inscrições",variant:"ghost",type:"submit"})+'</form>');
+  if(t.status==="draft")body=note+now("Agora · passo 1","Publicar o campeonato","Rascunho: ninguém vê ainda. Ao publicar, ele aparece na página do jogo e as inscrições abrem.",statusForm("open","Publicar e abrir inscrições"));
+  else if(t.status==="open")body=note+now("Agora · passo 1","Inscrições abertas",'<b class="bh-flow-big">'+Number(ct.confirmed)+'</b> de '+Number(t.capacity)+' vagas confirmadas. Quando estiver pronto, inicie: as inscrições fecham e os times ficam travados.',statusForm("closed","Iniciar campeonato"));
+  else if(started&&!finished){
+    const fin='<form method="post" action="/admin/finalizar" class="bh-flow-finish">'+hidden
+      +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Encerrar com '+confirmed+' '+(confirmed===1?"queda":"quedas")+' e publicar o campeão</span></label>'
+      +c.button({label:"Finalizar campeonato",variant:confirmed>=t.rounds?"":"ghost",type:"submit",disabled:!confirmed})+'</form>';
+    body=now("Agora · passo 2",confirmed>=t.rounds?"Todas as quedas lançadas":"Lançar as quedas",'<b class="bh-flow-big">'+confirmed+'</b> de '+Number(t.rounds)+' quedas confirmadas. Ao finalizar, valem só as quedas confirmadas.',
+      c.button({label:confirmed>=t.rounds?"Ver placar":"Lançar quedas",href:"/admin/torneio/"+t.id+"/pontuacao"}),fin)
+      +more(confirmed?reopenForms(false):statusForm("open","Reabrir inscrições","ghost"));
   }else if(finished){
-    body='<p class="bh-adm-state" data-on="1">Campeonato finalizado e resultado publicado.</p><p><a class="bh-adm-link" href="/torneio/'+t.id+'/resultado-final">Ver o resultado oficial</a></p>'+reopenBox(true);
+    body=now("Concluído · passo 3","Campeonato finalizado","O resultado oficial está publicado no site.",c.button({label:"Ver resultado oficial",href:"/torneio/"+t.id+"/resultado-final"}))+more(reopenForms(true));
   }
+  return '<section class="bh-flow" aria-label="Situação do campeonato">'+steps+body+'</section>';
+}
+
+/** Sala do jogo e modo teste: cartões ao lado do passo a passo (somem depois de finalizado). */
+function tournamentExtras(t,hidden){
+  if(store.officialState(t.id).published)return "";
   // Modo teste (dono, 2026-12-01): para a organização testar sozinha, sem precisar do time cheio.
   const test=Number(t.test_mode)===1;
-  const testBox=finished?"":'<form method="post" action="/admin/teste" class="bh-adm-test'+(test?' is-on':'')+'">'+hidden
+  const testBox='<form method="post" action="/admin/teste" class="bh-adm-test bh-flow-card'+(test?' is-on':'')+'">'+hidden
     +'<input type="hidden" name="ligar" value="'+(test?"0":"1")+'">'
-    +'<p><strong>'+(test?'Modo teste LIGADO':'Modo teste')+'</strong> · '+(test?'times de 1 jogador já se inscrevem e o campeonato inicia e finaliza com 1 time só.':'deixa um time de 1 jogador se inscrever e iniciar/finalizar com 1 time, para vocês testarem.')+'</p>'
-    +c.button({label:test?'Desligar modo teste':'Ligar modo teste',variant:test?'ghost':'',type:'submit'})+'</form>';
+    +'<div class="bh-adm-room-head"><strong>Modo teste</strong><span class="bh-adm-room-pill" data-on="'+(test?"1":"0")+'">'+(test?"Ligado":"Desligado")+'</span></div>'
+    +'<p>'+(test?'Times de 1 jogador já se inscrevem e o campeonato roda com 1 time só.':'Deixa a organização testar sozinha: time de 1 jogador e campeonato com 1 time.')+'</p>'
+    +c.button({label:test?'Desligar':'Ligar modo teste',variant:'ghost',type:'submit'})+'</form>';
   // Sala do jogo (Frente 4 do Hidra, dono, 2026-12-02): a senha só aparece na sala de cada time depois do início;
-  // com "Exigir Hidra AC", só para quem está com o Hidra ligado. Automático: o site confere sozinho a cada segundo.
+  // com "Exigir Hidra AC", só para quem está com o Hidra ligado.
   const needHidra=Number(t.require_hidra)===1;
   const pass=String(t.room_password||"");
   const roomState=pass?(needHidra?"Senha salva · Hidra exigido":"Senha salva"):"Sem senha";
-  const roomBox=finished?"":'<form method="post" action="/admin/sala-jogo" class="bh-adm-room">'+hidden
+  const roomBox='<form method="post" action="/admin/sala-jogo" class="bh-adm-room bh-flow-card">'+hidden
     +'<div class="bh-adm-room-head"><strong>Sala do jogo</strong><span class="bh-adm-room-pill" data-on="'+(pass?"1":"0")+'">'+h(roomState)+'</span></div>'
-    +'<p>Cada time vê a senha na própria sala quando o campeonato começa. Ninguém de fora vê.</p>'
-    +'<div class="bh-adm-room-row"><input class="bh-input" name="senha" maxlength="120" autocomplete="off" aria-label="Senha ou código da sala" value="'+h(pass)+'" placeholder="Senha ou código da sala (ex.: sala 4821 · senha bh77)">'
+    +'<p>Cada time vê a senha na própria sala quando o campeonato começa.</p>'
+    +'<div class="bh-adm-room-row"><input class="bh-input" name="senha" maxlength="120" autocomplete="off" aria-label="Senha ou código da sala" value="'+h(pass)+'" placeholder="Ex.: sala 4821 · senha bh77">'
     +c.button({label:"Salvar",type:"submit"})+'</div>'
     +'<label class="bh-adm-check"><input type="checkbox" name="hidra" value="1"'+(needHidra?" checked":"")+'><span><b>Exigir Hidra AC</b> · só vê a senha quem está com o Hidra ligado</span></label>'
     +'</form>';
-  return steps+body+testBox+roomBox+'<p class="bh-hint">Reembolsos e estornos são tratados no Mercado Pago; o painel não movimenta dinheiro.</p>';
+  return '<div class="bh-flow-extras">'+roomBox+testBox+'</div>';
 }
 
 /** /admin/campeonatos/novo — só o formulário de criação. */
@@ -405,14 +422,13 @@ function adminTournament(t,session,wantedTab=""){
   if(tab==="resumo"){
     const ct=store.counts(t.id),s=store.sales(t.id);
     const paidNotOpen=t.fee_cents>0&&t.status!=="open";
-    content=`<div class="bh-adm-stats">${stat(ct.confirmed+"/"+t.capacity,"vagas confirmadas")}${stat(ct.pending,"reservas pendentes")}${stat(ct.review,"pagamentos em revisão",ct.review?"warn":"")}${stat(money(s.revenue),"receita bruta")}</div>
-    <div class="bh-adm-cols">
-      ${panel("Situação do campeonato",statusControls(t,hidden,paidNotOpen),{hint:"Você abre, inicia e finaliza o campeonato manualmente."})}
-      ${panel("Ferramentas",`<div class="bh-adm-shortcuts">
-        <a class="bh-adm-shortcut" href="${base}/pontuacao">${icon('<path d="M5 19V9M12 19V5M19 19v-7"/>')}<span><b>Quedas e placar</b><small>Lançar resultados e classificação</small></span></a>
-        <a class="bh-adm-shortcut" href="${base}/resultado-final">${icon(ICONS.events)}<span><b>Prévia do pódio</b><small>Como o resultado vai aparecer</small></span></a>
-        <a class="bh-adm-shortcut" href="/admin/export/${t.id}">${icon('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>')}<span><b>Exportar inscritos</b><small>Planilha CSV</small></span></a></div>`)}
-    </div>`;
+    const rounds=store.officialState(t.id).rounds.length;
+    const forming=store.row("SELECT COUNT(*) n FROM squad_rooms WHERE tournament_id=? AND status='open'",t.id).n;
+    const money4=t.fee_cents>0?stat(money(s.revenue),"receita bruta",ct.review?"warn":""):stat("Grátis","inscrição");
+    content=`<div class="bh-adm-stats bh-flow-stats">${stat(ct.confirmed+"/"+t.capacity,"times confirmados")}${stat(rounds+"/"+t.rounds,"quedas confirmadas")}${stat(forming,"montando a sala")}${money4}</div>
+    ${ct.review||ct.pending?`<p class="bh-adm-note">${ct.pending?Number(ct.pending)+" reserva(s) aguardando pagamento. ":""}${ct.review?Number(ct.review)+" pagamento(s) em revisão: veja em Financeiro.":""}</p>`:""}
+    ${statusControls(t,hidden,paidNotOpen)}
+    ${tournamentExtras(t,hidden)}`;
   }
   if(tab==="inscritos"){
     const regRows=regs.map(r=>`<tr><td>#${r.id}</td><td><b>${h(r.team_name)}</b>
@@ -420,11 +436,7 @@ function adminTournament(t,session,wantedTab=""){
         <td>${h(r.captain_name)}</td><td>${c.status(r.status==="confirmed"?"open":"closed")} ${h(r.status)}</td><td>${h(r.payment_id||"—")}</td>
         <td>${r.status==="pending"?`<form method="post" action="/admin/cancelar-inscricao">${csrf(session)}<input type="hidden" name="id" value="${r.id}">${c.button({label:"Liberar reserva",variant:"ghost",type:"submit"})}</form>`:"—"}</td></tr>`).join("");
     content=`${panel("Equipes inscritas",table("Inscritos",'<th>#</th><th>Equipe</th><th>Capitão</th><th>Situação</th><th>Pagamento</th><th>Ação</th>',regRows,"Nenhuma inscrição ainda.",6),
-        {actions:c.button({label:"Exportar CSV",variant:"ghost",href:"/admin/export/"+t.id}),flush:true})}
-      ${panel("Trocar jogadores de uma equipe",`<form class="bh-admin-form" method="post" action="/admin/escalacao">${hidden}
-        ${field("Número da inscrição",'<input class="bh-input" name="registration_id" type="number" min="1" required placeholder="Ex.: 23">',"É o número com # na tabela acima.")}
-        ${field("Jogadores (um por linha)",'<textarea class="bh-input" name="players" rows="4" required placeholder="Capitão&#10;Jogador 2"></textarea>')}
-        <div class="bh-adm-form-actions">${c.button({label:"Atualizar escalação",type:"submit"})}</div></form>`)}`;
+        {actions:c.button({label:"Exportar CSV",variant:"ghost",href:"/admin/export/"+t.id}),flush:true})}`;
   }
   if(tab==="editar"){
     content=panel("Dados do campeonato",`<form class="bh-admin-form" method="post" action="/admin/editar">${hidden}

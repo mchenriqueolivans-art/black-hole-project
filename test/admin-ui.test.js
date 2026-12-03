@@ -74,7 +74,8 @@ test("dashboard novo: design system, criar campeonato e lista de eventos",async(
 
 test("gestão nova: mantém os endpoints de status, resultado, edição e escalação",async()=>{
   // Uma aba por assunto: cada endpoint mora na sua aba.
-  const tabs={"":["/admin/status","/admin/export/"+tourId],inscritos:["/admin/escalacao","/admin/export/"+tourId],
+  // Resumo enxuto (dono, 2026-12-03): sem Ferramentas nem "Trocar jogadores"; exportar fica em Inscritos.
+  const tabs={"":["/admin/status","/admin/sala-jogo","/admin/teste"],inscritos:["/admin/export/"+tourId],
     editar:["/admin/editar"],financeiro:["/admin/export-financeiro/"+tourId]};
   let html="";
   for(const [tab,actions] of Object.entries(tabs)){

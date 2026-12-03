@@ -80,6 +80,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/afiliados.js":JS,
   "ui/convites.js":JS,
   "ui/chat.js":JS,
+  "ui/admin-quedas.js":JS, // prévia dos pontos em Quedas e placar (2026-12-03)
   "ui/sala.js":JS,
   "ui/sala-nova.js":JS,
   "ui/chave.js":JS,
