@@ -214,3 +214,38 @@ test("Hidra AC: botão de download só entrega o link para quem tem o cargo",asy
     assert.match(c.get().components[0].toJSON().components[0].url,/\/hidra$/);
   }finally{acesso._teste.definir(null);}
 });
+test("Hermes teste: painel do canal do otimizador confere o cargo antes de dar o link",async()=>{
+  const p=bot._test.hermesTestePanel("https://exemplo.test",{version:"1.0.0"});
+  const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
+  assert.equal(b.custom_id,"hermes:teste");assert.equal(b.url,undefined,"botão comum: o bot confere o cargo");
+  assert.match(e.image.url,/hermes-logo\.webp$/);assert.match(e.footer.text,/1\.0\.0/);
+  assert.match(e.description,/não altera nada/);
+  assert.deepEqual(p.allowedMentions,{parse:[]});
+  const acesso=require("../src/hidra-acesso");
+  const clique=id=>{let resposta=null;return {i:{customId:"hermes:teste",guildId:"x",user:{id},reply:async r=>{resposta=r;}},get:()=>resposta};};
+  try{
+    acesso._teste.definir(()=>false);
+    let c=clique("1");await bot._test.handleButton(c.i);
+    assert.match(c.get().content,/não tem acesso/);assert.equal(c.get().components,undefined);
+    acesso._teste.definir(()=>true);
+    c=clique("2");await bot._test.handleButton(c.i);
+    assert.match(c.get().components[0].toJSON().components[0].url,/\/hermes\/teste\/baixar$/);
+  }finally{acesso._teste.definir(null);}
+});
+test("Hermes teste: índice dos pedaços só vale com todos os pedaços e o tamanho certo",()=>{
+  const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+  const teste=require("../src/hermes-teste");
+  const d=fs.mkdtempSync(path.join(os.tmpdir(),"hermes-teste-"));
+  try{
+    assert.equal(teste.installer(d),null,"sem índice");
+    fs.writeFileSync(path.join(d,"Hermes-Optimizer-Teste.exe.001"),Buffer.alloc(5));
+    fs.writeFileSync(path.join(d,"Hermes-Optimizer-Teste.exe.002"),Buffer.alloc(3));
+    const idx=o=>fs.writeFileSync(path.join(d,"HermesTeste.json"),JSON.stringify(o));
+    idx({version:"1.0.0",size:8,parts:["Hermes-Optimizer-Teste.exe.001","Hermes-Optimizer-Teste.exe.002"]});
+    const ok=teste.installer(d);assert.equal(ok.size,8);assert.equal(ok.files.length,2);assert.equal(ok.version,"1.0.0");
+    idx({version:"1.0.0",size:9,parts:["Hermes-Optimizer-Teste.exe.001","Hermes-Optimizer-Teste.exe.002"]});
+    assert.equal(teste.installer(d),null,"tamanho errado");
+    idx({version:"1.0.0",size:8,parts:["../segredo.001"]});
+    assert.equal(teste.installer(d),null,"nome de pedaço fora do padrão");
+  }finally{fs.rmSync(d,{recursive:true,force:true});}
+});

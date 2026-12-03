@@ -35,6 +35,8 @@ const config = Object.freeze({
   hidraChannel: String(process.env.HIDRA_CHANNEL_ID || process.env.STAFF_LOG_CHANNEL_ID || "").trim(),
   // Hidra AC: canal público com o painel "Baixar Hidra AC" (o bot posta uma vez e depois só edita).
   hidraDownloadChannel: String(process.env.HIDRA_DOWNLOAD_CHANNEL_ID ?? "1577710665324433539").trim(),
+  // Hermes Optimizer: canal do otimizador com o painel "Baixar versão de teste" (dono, 2026-12-03).
+  hermesTesteChannel: String(process.env.HERMES_TESTE_CHANNEL_ID ?? "1577781070810714362").trim(),
   // Canal do Discord que recebe os pedidos de afiliado do P3ninha (loja). O ID do
   // canal não é segredo; dá para trocar pela variável AFFILIATE_CHANNEL_ID.
   affiliateChannel: String(process.env.AFFILIATE_CHANNEL_ID || "1573092492323196928").trim(),

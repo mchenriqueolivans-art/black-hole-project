@@ -217,6 +217,49 @@ async function syncHidraDownloadPanel() {
     return true;
   } catch(error) { console.warn("[Hidra] painel de download",error.message); return false; }
 }
+// Hermes Optimizer (dono, 2026-12-03): painel da VERSÃO DE TESTE no canal do otimizador. Mesmo jeito do Hidra AC:
+// botão comum, o bot confere o cargo de download e só então entrega o link (que ainda exige login no site).
+function hermesTestePanel(baseUrl,inst) {
+  const version=inst?.version?` · versão ${String(inst.version).slice(0,20)}`:"";
+  const embed=new EmbedBuilder().setColor(0x8b5cf6)
+    .setAuthor({name:"BLACK HOLE · Hermes Optimizer"})
+    .setTitle("⚡ Hermes Optimizer — versão de teste")
+    .setDescription([
+      "Versão para **conhecer o app**: mostra tudo do seu PC, mas **não altera nada** no Windows (modo teste).",
+      "",
+      "**1.** Clique em **Baixar versão de teste** e entre com o seu Discord.",
+      "**2.** Abra o arquivo baixado. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.",
+      "**3.** No app, clique em **Entrar com Discord** (precisa da liberação da organização).",
+    ].join("\n"))
+    .addFields(
+      {name:"💻 Sistema",value:"Windows 10 e 11 (64 bits)",inline:true},
+      {name:"🧪 Modo teste",value:"Não instala e não mexe no PC",inline:true})
+    .setImage(`${baseUrl}/images/hermes-logo.webp`)
+    .setFooter({text:`Hermes Optimizer · teste${version}`});
+  const row=new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hermes:teste").setLabel("Baixar versão de teste").setEmoji("⬇️"));
+  return {embeds:[embed],components:[row],allowedMentions:{parse:[]}};
+}
+// Posta uma vez e depois só edita a mesma mensagem (id guardado em hidra_settings). Nunca lança.
+async function syncHermesTestePanel() {
+  if(!config.hermesTesteChannel||!config.publicBaseUrl||!client.isReady()) return false;
+  const KEY="hermes_teste_panel";
+  try {
+    const channel=await client.channels.fetch(config.hermesTesteChannel);
+    if(!channel?.isTextBased()) return false;
+    const payload=hermesTestePanel(config.publicBaseUrl,require("./hermes-teste").installer());
+    let saved=null; try{saved=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",KEY)?.value||"null");}catch{/* vazio */}
+    if(saved?.channel===channel.id&&saved.message) {
+      const old=await channel.messages.fetch(saved.message).catch(()=>null);
+      if(old){await old.edit(payload);return true;}
+    }
+    const sent=await channel.send(payload);
+    store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,'sistema',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
+      KEY,JSON.stringify({channel:channel.id,message:sent.id}),Date.now());
+    return true;
+  } catch(error) { console.warn("[Hermes] painel de teste",error.message); return false; }
+}
 async function logToStaff(message) {
   if(!config.logChannel || !client.isReady()) return;
   try { const ch=await client.channels.fetch(config.logChannel); if(ch?.isTextBased()) await ch.send({content:message.slice(0,1800),allowedMentions:{parse:[]}}); }
@@ -394,6 +437,11 @@ async function handleButton(i) {
     return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar o Hidra AC.",components:[new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/hidra`).setLabel("Baixar Hidra AC").setEmoji("⬇️"))]});
   }
+  if(kind==="hermes"&&raw==="teste") {
+    if(!(await require("./hidra-acesso").podeBaixar(i.user.id))) return i.reply({...ephemeral,content:require("./hermes-teste").SEM_ACESSO});
+    return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar a versão de teste do Hermes Optimizer.",components:[new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/hermes/teste/baixar`).setLabel("Baixar versão de teste").setEmoji("⬇️"))]});
+  }
   if(!["join","teams","ranking"].includes(kind)) return;
   const t=store.tournamentInGuild(Number(raw),i.guildId);
   if(!t||(t.status==="draft"&&!admin(i))) throw new Error("Campeonato não encontrado neste servidor.");
@@ -430,9 +478,9 @@ client.on(Events.InteractionCreate,async i=>{
 async function startDiscord() {
   const rest=new REST({version:"10"}).setToken(config.botToken);
   await rest.put(Routes.applicationGuildCommands(config.clientId,config.guildId),{body:commands});
-  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();require("./bot/canais-ativos").iniciar(bot,config.guildId);});
+  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();require("./bot/canais-ativos").iniciar(bot,config.guildId);});
   await client.login(config.botToken);
   return client;
 }
 module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,sendHidraAlert,syncHidraDownloadPanel,
-  isOrganizer:admin,_test:{hidraDownloadPanel,buttons,handleButton,handleModal,handleCommand}};
+  isOrganizer:admin,syncHermesTestePanel,_test:{hidraDownloadPanel,hermesTestePanel,buttons,handleButton,handleModal,handleCommand}};

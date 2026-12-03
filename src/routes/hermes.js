@@ -11,7 +11,7 @@ const {URLSearchParams}=require("node:url");
 const {config}=require("../config");
 const lic=require("../hermes-licenca");
 const {createLimiter}=require("../rate-limit");
-const {json,send,redirect,errorPage,readBody,clientIp,ipKey}=require("../http-kit");
+const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("../http-kit");
 const {safeReturnPath}=require("../validate");
 
 // Por IP, por minuto. HERMES_API_RATE só para testes (muitas chamadas do mesmo 127.0.0.1).
@@ -66,6 +66,7 @@ function loopbackTarget(form){
   return {porta,estado};
 }
 async function handleMember(req,res,u,session){
+  if(u.pathname==="/hermes/teste/baixar")return downloadTest(req,res,u,session);
   if(u.pathname!=="/hermes/entrar")return false;
   const view=require("../../web/components/hermes");
   if(req.method==="GET"){
@@ -88,6 +89,20 @@ async function handleMember(req,res,u,session){
   // form-action 'self' (CSP) barra redirecionar o POST para fora: a página leva o app pelo meta refresh + link.
   const url=`http://127.0.0.1:${target.porta}/hermes-login?codigo=${encodeURIComponent(code)}&estado=${encodeURIComponent(target.estado)}`;
   send(res,200,view.handoffPage(url),undefined,{"Cache-Control":"no-store"});
+  return true;
+}
+
+// ---- versão de teste (amigos): só login + cargo de download; o link vem do painel do bot ---------------------
+async function downloadTest(req,res,u,session){
+  if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
+  if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent("/hermes/teste/baixar"));return true;}
+  const teste=require("../hermes-teste");
+  if(!(await require("../hidra-acesso").podeBaixar(String(session.userId)))){errorPage(res,403,"Você não tem acesso para baixar a versão de teste do Hermes Optimizer.");return true;}
+  const inst=teste.installer();
+  if(!inst){errorPage(res,503,"A versão de teste ainda não foi publicada. Avise a organização.");return true;}
+  if(req.method==="HEAD"){res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Length":String(inst.size)}));res.end();return true;}
+  require("../store").audit("hermes.teste.download",String(session.userId),String(session.userId),inst.version||"");
+  teste.stream(res,inst,headers);
   return true;
 }
 
