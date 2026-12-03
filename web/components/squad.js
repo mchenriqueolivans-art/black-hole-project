@@ -87,8 +87,11 @@ function roomPage(session,roomId){
       </div>
     </section>
     <div class="bh-sala-main">
-      <div class="bh-sala-banner" data-sala-banner></div>
-      <section class="bh-sala-game" data-sala-lobby hidden aria-live="polite"></section>
+      <div class="bh-sala-over" data-sala-over>
+        <div class="bh-sala-banner" data-sala-banner></div>
+        <section class="bh-sala-game" data-sala-lobby hidden aria-live="polite"></section>
+        <button class="bh-sala-over-hide" type="button" data-sala-over-hide hidden aria-expanded="true">Ocultar ▴</button>
+      </div>
       <div class="bh-sala-slots" data-sala-slots></div>
       <div class="bh-sala-boxes" data-sala-boxes></div>
       <div class="bh-sala-bottom"><div class="bh-sala-cta" data-sala-cta></div><div class="bh-sala-foot" data-sala-foot></div></div>

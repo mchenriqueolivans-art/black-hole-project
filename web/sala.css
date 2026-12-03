@@ -530,3 +530,50 @@
   linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px) 0 0/48px 48px,#05030a}
 .bh-sala.is-sd::before{background:linear-gradient(180deg,transparent 70%,rgba(0,0,0,.35))}
 .bh-sala.is-sd .bh-sala-bg{display:none}
+
+/* ---- Sala cabe na tela de cada monitor, sem rolagem nem rodapé (dono, 2026-12-03) ---- */
+@media (min-width:1001px) and (min-height:620px){
+  html:has(.bh-sala.is-sd),body:has(.bh-sala.is-sd){overflow:hidden}
+  body:has(.bh-sala.is-sd) .bh-footer{display:none}
+  .bh-sala.is-sd{height:calc(100dvh - 3.75rem);min-height:0}
+  .bh-sala.is-sd .bh-sala-main{min-height:0;overflow:hidden;gap:clamp(8px,1.4vh,14px);padding-top:clamp(8px,1.4vh,14px);padding-bottom:clamp(10px,2vh,22px)}
+  .bh-sala-top{padding-top:clamp(12px,2.2vh,22px)}
+  .bh-sala-top h1{font-size:clamp(1.6rem,min(3.2vw,5.2vh),2.7rem)}
+  .bh-sala.is-sd .bh-sala-slots{min-height:0}
+  .bh-sala.is-sd .bh-sala-slot{overflow:hidden}
+  .bh-sala.is-sd .bh-sala-face{width:clamp(56px,10vh,96px);height:clamp(56px,10vh,96px)}
+  .bh-sala.is-sd .bh-sala-ring{width:clamp(48px,8.5vh,80px);height:clamp(48px,8.5vh,80px)}
+  .bh-sala.is-sd .bh-sala-box{padding-top:clamp(10px,1.6vh,16px);padding-bottom:clamp(10px,1.6vh,16px)}
+  .bh-sala.is-sd .bh-sala-go{min-height:clamp(40px,5.4vh,50px)}
+  .bh-sala.is-sd .bh-sala-side{max-height:none;height:auto;margin-top:clamp(10px,2vh,18px);margin-bottom:clamp(80px,11vh,96px);overflow:hidden}
+  .bh-sala.is-sd .bh-sala-side .bh-sala-rows{flex:1;overflow:auto;min-height:0}
+}
+/* Partida começou: confirmação e sala do jogo flutuam por cima das vagas (não empurram a tela). */
+.bh-sala.is-sd .bh-sala-main{position:relative}
+.bh-sala-over{display:flex;flex-direction:column;gap:10px}
+.bh-sala-over-hide{display:none}
+.bh-sala.is-sd.is-live .bh-sala-over{position:absolute;z-index:6;left:32px;right:18px;top:clamp(8px,1.4vh,14px);padding:10px;border-radius:18px;
+  background:rgba(8,6,16,.82);border:1px solid rgba(167,139,250,.35);box-shadow:0 30px 80px rgba(0,0,0,.65);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.bh-sala.is-sd.is-live .bh-sala-over-hide{display:block;align-self:center;border:0;background:none;color:#c4b5fd;font:inherit;font-size:.76rem;font-weight:800;cursor:pointer;padding:2px 10px}
+.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over>:not(.bh-sala-over-hide){display:none}
+.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over{padding:4px;left:auto;right:18px}
+/* Por baixo do aviso, o conteúdo das vagas desce para continuar visível. */
+.bh-sala.is-sd.is-live:not(.is-over-closed) .bh-sala-slot{justify-content:flex-end;padding-bottom:clamp(12px,2vh,20px)}
+.bh-sala.is-sd.is-live .bh-sala-slots{margin-top:0}
+.bh-sala.is-sd:not(.is-live) .bh-sala-over:has(.bh-sala-banner:empty){display:none}
+@media (max-width:1000px){.bh-sala.is-sd.is-live .bh-sala-over{position:static;padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .bh-sala.is-sd.is-live:not(.is-over-closed) .bh-sala-slot{justify-content:center}}
+.bh-sala-top-actions [hidden]{display:none!important}
+/* Aviso da partida compacto: confirmação e sala do jogo lado a lado, "Ocultar" no canto. */
+.bh-sala.is-sd.is-live .bh-sala-over{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px;padding:10px 10px 10px}
+.bh-sala.is-sd.is-live .bh-sala-over .bh-sala-banner,.bh-sala.is-sd.is-live .bh-sala-over .bh-sala-game{margin:0;min-height:0}
+.bh-sala.is-sd.is-live .bh-sala-over .bh-sala-game[hidden]+.bh-sala-over-hide,.bh-sala.is-sd.is-live .bh-sala-over:has(.bh-sala-game[hidden]){grid-template-columns:1fr}
+.bh-sala.is-sd.is-live .bh-sala-over-hide{position:absolute;right:14px;bottom:-26px;padding:3px 12px;border-radius:0 0 10px 10px;background:rgba(8,6,16,.9);border:1px solid rgba(167,139,250,.35);border-top:0}
+.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over{display:block;background:none;border:0;box-shadow:none;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;top:0;height:0}
+.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over-hide{top:0;bottom:auto;border-top:1px solid rgba(167,139,250,.35);border-radius:10px}
+@media (max-width:1000px){.bh-sala.is-sd.is-live .bh-sala-over{grid-template-columns:1fr}.bh-sala.is-sd.is-live .bh-sala-over-hide{position:static}}
+.bh-sala.is-sd.is-live .bh-sala-over-hide{white-space:nowrap}
+.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over{left:auto;width:auto}
+.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over-hide{position:absolute;right:0;top:-2px;background:rgba(124,58,237,.9);color:#fff}
+.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over{left:50%;right:auto;transform:translateX(-50%)}
+.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over-hide{position:static;display:block}

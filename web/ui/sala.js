@@ -97,11 +97,21 @@
     if(variant)b.setAttribute("data-variant",variant);return b;
   }
   /* Cartão "Sala do jogo": estado (Aguardando · Travada · Liberada), mensagem principal e ações. */
+  var overHide=root.querySelector("[data-sala-over-hide]"),overClosed=false;
+  if(overHide)overHide.addEventListener("click",function(){
+    overClosed=!overClosed;overHide.textContent=overClosed?"Sala do jogo ▾":"Ocultar ▴";overHide.setAttribute("aria-expanded",overClosed?"false":"true");
+    root.classList.toggle("is-over-closed",overClosed);
+  });
   function renderLobby(){
     var box=ui.lobby;if(!box)return;
     var L=data.lobby;
-    box.textContent="";box.hidden=!L;
-    if(!L)return;
+    // A sala do jogo só aparece depois que a partida começa, por cima das vagas (dono, 2026-12-03).
+    var live=Boolean(L&&L.started)||Boolean(data.tournament.status&&data.tournament.status!=="open"&&data.room.status==="confirmed");
+    root.classList.toggle("is-live",live);
+    if(overHide)overHide.hidden=!live;
+    root.classList.toggle("is-over-closed",live&&overClosed);
+    box.textContent="";box.hidden=!L||!L.started;
+    if(!L||!L.started)return;
     var state="wait",icon=ICON_CLOCK,pill="Aguardando",title,sub="",pass=null,actions=[];
     if(!L.started){
       title="A senha aparece aqui quando o campeonato começar.";
