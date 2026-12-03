@@ -45,8 +45,11 @@ test("queda com kills por jogador: total do time é a soma e a central mostra o 
   assert.equal(guild.points,d.teams[0].points,"guilda soma os pontos dos seus times");
   assert.ok(d.guilds.some(x=>!x.guild),"time sem guilda entra como 'Sem guilda'");
   const html=cupCenter(t.id,{myReg:a.rid,gameName:"SuperHero"});
-  for(const part of ["Top 1","Top 3","Central do campeonato","Classificação geral","Histórico de quedas","Times inscritos","Classificação das guildas","Ranking de kills","seu time"])
+  for(const part of ["Todas as quedas","Queda 1","Premiação total","R$ 15","1º lugar","3º lugar","Seu time","MVP","4 kills","👑"])
     assert.ok(html.includes(part),"mostra: "+part);
+  assert.match(html,/data-cc-mvp="all"><span class="bh-cc-mvp-tag">MVP<\/span><b class="bh-cc-mvp-name">Alfa P0<\/b><span class="bh-cc-mvp-team">Alfa<\/span>/,"MVP de todas as quedas com o time sem destaque");
+  assert.match(html,/name="cc-all"/,"um time aberto por vez");
+  assert.doesNotMatch(html,/Times inscritos|Ranking de kills/,"sem abas de times e jogadores");
   assert.doesNotMatch(html,/ style="/,"sem style inline (CSP)");
 });
 
@@ -78,4 +81,13 @@ test("time ainda montando a sala aparece como inscrito, e o status mostra a data
   assert.match(html,/Montando 2\/\d/);
   assert.match(html,/bh-cc-row is-me is-forming/,"o capitão vê o próprio time destacado");
   assert.match(html,/Começa 20 Jan/);assert.doesNotMatch(html,/Em andamento/);
+});
+
+test("premiação: soma o total e entende R$ com ponto e vírgula",()=>{
+  const {money,brl}=require("../web/components/cup-center");
+  assert.equal(money("R$ 1.500,50"),1500.5);
+  assert.equal(money("A definir"),null);
+  assert.equal(money("-"),null);
+  assert.equal(brl(1500.5),"R$ 1.500,50");
+  assert.equal(brl(850),"R$ 850");
 });

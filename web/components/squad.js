@@ -117,9 +117,10 @@ function bracketPage(session,t,{canWatch}){
         :c.button({label:"Página do campeonato",variant:"ghost",href:"/torneio/"+Number(t.id)})}</div></header>`;
   // Por quedas: a Central do campeonato (dono, 2026-12-02) substitui a tabela simples.
   if(canWatch&&t.format!=="mata-mata"){
-    const actions=(mine?c.button({label:"Minha sala",variant:"ghost",href:"/sala/"+Number(mine.id)}):"")
-      +(game?c.button({label:"Voltar para "+game.name,variant:"ghost",href:`/jogo/${game.id}#campeonatos`}):"");
-    const body=`<section class="bh-ch bh-ch--center" data-tournament="${Number(t.id)}"><div class="bh-wrap">${require("./cup-center").cupCenter(t.id,{myReg,me:session?session.userId:"",gameName:game?game.name:"",formatTag:formatTag(t),actions})}</div></section>`;
+    // Dono (2026-12-03): "Minha sala" em dourado, o "Voltar" discreto ao lado.
+    const actions=(mine?`<a class="bh-cc-btn is-gold" href="/sala/${Number(mine.id)}"><span aria-hidden="true">🎮</span> Minha sala</a>`:"")
+      +(game?`<a class="bh-cc-btn" href="/jogo/${h(game.id)}">Voltar para ${h(game.name)}</a>`:"");
+    const body=`<section class="bh-ch bh-ch--center" data-tournament="${Number(t.id)}">${require("./cup-center").cupCenter(t.id,{myReg,me:session?session.userId:"",gameName:game?game.name:"",formatTag:formatTag(t),actions})}</section>`;
     return c.page({title:"Campeonato · "+t.title,body,styles:["sala.css","cup-center.css"],scripts:["ui/cup-center.js"],motion:false});
   }
   let content;
