@@ -84,3 +84,26 @@ test("horário marcado já passou e as inscrições foram reabertas: o campeonat
   store.updateStatus(t.id,"closed","1");
   assert.equal(squads.cupStarted(store.tournament(t.id)),true,"iniciou de novo pelo painel");
 });
+
+test("time confirmado incompleto no modo teste: desligou o modo teste, o código de convite volta a funcionar",()=>{
+  const squads=require("../src/squads");
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:"1",title:"Copa Convite",startsAt:"2027-02-05T20:00",mode:"squad",teamSize:4,capacity:8,feeCents:0,rounds:2});
+  store.updateStatus(t.id,"open","1");
+  store.setTestMode(t.id,true,"1");
+  const cap=user(),mate=user();
+  const r=squads.createRoom(cap,t.id,"Time Convite");
+  squads.setPrize(cap,r.id,"equal");
+  squads.confirmFree(cap,r.id);
+  assert.equal(squads.room(r.id).status,"confirmed","modo teste: 1 jogador confirma");
+  assert.throws(()=>squads.joinByCode(mate,r.code),/não encontrado ou sala fechada/,"com o modo teste ligado a sala segue fechada");
+  store.setTestMode(t.id,false,"1");
+  const joined=squads.joinByCode(mate,r.code);
+  assert.equal(joined.id,r.id,"entrou pelo código");
+  assert.equal(squads.room(r.id).status,"open","sala voltou a montar o time");
+  assert.equal(store.row("SELECT status FROM registrations WHERE tournament_id=? ORDER BY id DESC LIMIT 1",t.id).status,"cancelled","inscrição antiga cancelada");
+  // Time confirmado pelo ADM no painel (incompleto de propósito) não é mexido.
+  const cap2=user();
+  const r2=squads.createRoom(cap2,t.id,"Time do ADM");
+  squads.adminConfirm(r2.id,"1");
+  assert.equal(squads.view(cap2,r2.id).room.status,"confirmed","confirmação do ADM fica");
+});

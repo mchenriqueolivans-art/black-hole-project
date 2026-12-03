@@ -45,7 +45,33 @@ function normalizeCode(code){
   const raw=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
   return "BH-"+(raw.startsWith("BH")&&raw.length===6?raw.slice(2):raw);
 }
-const roomByCode=code=>store.row("SELECT * FROM squad_rooms WHERE code=? AND status='open'",normalizeCode(code))||null;
+/*
+ * Time confirmado incompleto no MODO TESTE (1 jogador basta) e depois o modo teste foi desligado com as
+ * inscrições abertas (dono, 2026-12-03: "código de convite não funciona"): a sala volta a aceitar jogadores.
+ * Só em campeonato grátis, sem ninguém pago e quando não foi o ADM que confirmou o time incompleto no painel.
+ * A inscrição antiga é cancelada; quando o time completar, o capitão confirma de novo.
+ */
+function healRoom(r){
+  if(!r||r.status!=="confirmed")return r;
+  const t=store.tournament(r.tournament_id);
+  if(!t||t.status!=="open"||Number(t.test_mode)===1||Number(t.fee_cents)>0)return r;
+  if(anyPaid(r.id))return r;
+  if(members(r.id).filter(m=>!m.reserve).length>=titularCount(t))return r;
+  if(r.registration_id&&store.row("SELECT 1 x FROM audit_logs WHERE event='registration.confirmed_by_admin' AND entity_id=? LIMIT 1",Number(r.registration_id)))return r;
+  store.tx(()=>{
+    if(r.registration_id){
+      store.run("UPDATE registrations SET status='cancelled' WHERE id=? AND status IN ('pending','confirmed')",Number(r.registration_id));
+      store.audit("registration.cancelled",Number(r.registration_id),"system","Sala reaberta: time incompleto confirmado no modo teste");
+    }
+    store.run("UPDATE squad_rooms SET status='open',registration_id=NULL WHERE id=?",r.id);
+  });
+  return room(r.id);
+}
+const roomByCode=code=>{
+  const r=store.row("SELECT * FROM squad_rooms WHERE code=? AND status IN ('open','confirmed')",normalizeCode(code));
+  const healed=healRoom(r||null);
+  return healed&&healed.status==="open"?healed:null;
+};
 const members=roomId=>store.all("SELECT * FROM squad_members WHERE room_id=? ORDER BY slot",Number(roomId));
 const memberOf=(roomId,me)=>store.row("SELECT * FROM squad_members WHERE room_id=? AND discord_id=?",Number(roomId),String(me))||null;
 
@@ -430,7 +456,7 @@ function feed(r,t){
 }
 function view(me,roomId,session=null,now=Date.now()){
   expireInvites(now);
-  const r=room(roomId);
+  const r=healRoom(room(roomId));
   if(!r||!canView(me,r,session))fail("Sala não encontrada.",404);
   const t=store.tournament(r.tournament_id);
   const n=titularCount(t);
