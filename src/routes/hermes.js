@@ -19,7 +19,9 @@ const RATE=Math.max(1,Number(process.env.HERMES_API_RATE)||20);
 const activateLimiter=createLimiter({limit:RATE});
 const renewLimiter=createLimiter({limit:RATE*3});
 const codeLimiter=createLimiter({limit:10});      // por conta, por minuto
-const API=new Set(["/api/hermes/ativar","/api/hermes/renovar","/api/hermes/sair"]);
+const API=new Set(["/api/hermes/ativar","/api/hermes/renovar","/api/hermes/sair","/api/hermes/atualizacao/baixar"]);
+const upd=require("../hermes-atualizacao");
+const downloadLimiter=createLimiter({limit:5});   // por IP, por minuto: o pacote é grande
 const ADMIN_ACTIONS=new Set(["revogar","reativar","dias","tirar-dias","soltar-pc"]);
 const PORT=/^\d{4,5}$/;
 const STATE=/^[A-Za-z0-9_-]{16,64}$/;
@@ -49,12 +51,25 @@ async function handleDevice(req,res,u){
   const ip=clientIp(req,config.trustProxy);
   try{
     if(req.method!=="POST")throw new lic.HermesError(405,"metodo","Use POST.");
-    const limiter=u.pathname==="/api/hermes/ativar"?activateLimiter:renewLimiter;
+    const download=u.pathname==="/api/hermes/atualizacao/baixar";
+    const limiter=u.pathname==="/api/hermes/ativar"?activateLimiter:download?downloadLimiter:renewLimiter;
     const limit=limiter.hit("hermes:"+ipKey(ip));
     if(!limit.ok)throw new lic.HermesError(429,"muitas_tentativas","Muitas tentativas. Espere um minuto.");
     const body=await readJson(req);
     if(u.pathname==="/api/hermes/ativar"){json(res,200,{ok:true,...lic.activate(body,{ip})});return true;}
-    if(u.pathname==="/api/hermes/renovar"){json(res,200,{ok:true,...lic.renew(req.headers.authorization,body,{ip})});return true;}
+    if(u.pathname==="/api/hermes/renovar"){
+      const renewed=lic.renew(req.headers.authorization,body,{ip});
+      // Versão nova publicada: vai junto, assinada (o app confere a assinatura, o tamanho e o SHA-256).
+      const atualizacao=upd.offer(body?.versao,lic.signText);
+      json(res,200,{ok:true,...renewed,...(atualizacao?{atualizacao}:{})});return true;
+    }
+    if(download){
+      const device=lic.authorizeDevice(req.headers.authorization,body);
+      const p=upd.pkg();
+      if(!p)throw new lic.HermesError(404,"sem_atualizacao","Nenhuma atualização publicada agora.");
+      require("../store").audit("hermes.atualizacao.download",String(device.discord_id),String(device.discord_id),p.version);
+      upd.stream(res,p,headers);return true;
+    }
     json(res,200,{ok:true,...lic.logout(req.headers.authorization)});return true;
   }catch(error){fail(res,error);return true;}
 }

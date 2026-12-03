@@ -134,6 +134,22 @@ function issueReceipt(discordId,machine,license,now=Date.now()){
   const signature=crypto.sign("sha256",Buffer.from(payload,"utf8"),{key,dsaEncoding:"ieee-p1363"}).toString("base64");
   return {accountId:account,machineId:machine,issuedAtUtc:issued,expiresAtUtc:expires,signature};
 }
+/** Assina um texto com a chave dos recibos (IEEE P1363, Base64); null sem chave. Usado pela atualização do app. */
+function signText(text){
+  const key=signingKey();
+  return key?crypto.sign("sha256",Buffer.from(String(text),"utf8"),{key,dsaEncoding:"ieee-p1363"}).toString("base64"):null;
+}
+/**
+ * Download da atualização: o mesmo crivo da renovação (token deste PC, mesmo PC, licença ativa), sem gravar nada.
+ * Lança HermesError como a renovação.
+ */
+function authorizeDevice(header,body,{now=Date.now()}={}){
+  const device=deviceByToken(header);
+  if(!samePc(fromRow(device),cleanHardware(body?.pc)))throw new HermesError(409,"outro_pc","Este login pertence a outro PC. Entre de novo com o Discord.");
+  const license=licenseOf(device.discord_id,now);
+  if(!license.active)noLicense(device.discord_id,license);
+  return device;
+}
 /** Chave pública (SubjectPublicKeyInfo em Base64) para embutir no app. */
 function publicKeyBase64(){
   const key=signingKey();
@@ -287,4 +303,4 @@ function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}
 }
 
 module.exports={HermesError,PLAN_DAYS,RECEIPT_DAYS,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
-  issueReceipt,publicKeyBase64,resetKeyCache,createLoginCode,activate,renew,logout,adminList,adminAction,profile,licenseView,accountId};
+  issueReceipt,publicKeyBase64,resetKeyCache,signText,authorizeDevice,createLoginCode,activate,renew,logout,adminList,adminAction,profile,licenseView,accountId};

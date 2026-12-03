@@ -193,3 +193,46 @@ test("painel: só organização; ações exigem CSRF",async()=>{
   assert.equal(done.status,302);
   assert.match(done.headers.get("location"),/^\/admin\/hermes\?ok=dias/);
 });
+
+// ---- atualização automática (dono, 2026-12-03) -----------------------------------------------------------
+test("atualização: versão nova vai assinada na renovação; download só com login, mesmo PC e licença; pacote quebrado não vale",async()=>{
+  const upd=require("../src/hermes-atualizacao");
+  assert.ok(upd.newer("1.0.10","1.0.9")&&upd.newer("1.1.0","1.0.99")&&upd.newer("1.0.1","")&&!upd.newer("1.0.1","1.0.1")&&!upd.newer("1.0.0","1.2.0"),
+    "comparação numérica, sem versão = 0.0.0");
+  const caio="5555555555555555555";
+  signIn(caio,"Caio");buy(caio,"hermes-30-dias");
+  const PC3={machine:hx("m3"),board:hx("b3"),disk:hx("d3"),cpu:hx("cpu3"),gpu:hx("gpu3")};
+  const act=await (await post("/api/hermes/ativar",{codigo:lic.createLoginCode(caio),pc:PC3,versao:"1.0.0"})).json();
+  assert.ok(act.token);
+
+  const none=await (await post("/api/hermes/renovar",{pc:PC3,versao:"1.0.0"},act.token)).json();
+  assert.equal(none.atualizacao,undefined,"sem pacote publicado não oferece nada");
+  assert.equal((await post("/api/hermes/atualizacao/baixar",{pc:PC3},act.token)).status,404);
+
+  const dir=upd.dir();fs.mkdirSync(dir,{recursive:true});
+  const a=crypto.randomBytes(3000),b=crypto.randomBytes(1234),whole=Buffer.concat([a,b]);
+  fs.writeFileSync(path.join(dir,"Hermes-Optimizer-atualizacao.zip.001"),a);
+  fs.writeFileSync(path.join(dir,"Hermes-Optimizer-atualizacao.zip.002"),b);
+  const index={version:"1.0.5",size:whole.length,sha256:hx2(whole),notes:"Prioridade dos jogos",parts:["Hermes-Optimizer-atualizacao.zip.001","Hermes-Optimizer-atualizacao.zip.002"]};
+  fs.writeFileSync(path.join(dir,"HermesApp.json"),JSON.stringify({...index,size:whole.length+1}));
+  assert.equal(upd.pkg(),null,"tamanho que não bate: o índice não vale");
+  fs.writeFileSync(path.join(dir,"HermesApp.json"),JSON.stringify(index));
+
+  const offered=await (await post("/api/hermes/renovar",{pc:PC3,versao:"1.0.0"},act.token)).json();
+  assert.equal(offered.atualizacao.versao,"1.0.5");
+  assert.equal(offered.atualizacao.tamanho,whole.length);
+  assert.equal(offered.atualizacao.sha256,hx2(whole));
+  const text=["BLACKHOLE-ATUALIZACAO-v1","1.0.5",String(whole.length),hx2(whole)].join("\n");
+  assert.ok(crypto.verify("sha256",Buffer.from(text),{key:publicKey,dsaEncoding:"ieee-p1363"},Buffer.from(offered.atualizacao.assinatura,"base64")),
+    "assinada com a chave dos recibos");
+  assert.equal((await (await post("/api/hermes/renovar",{pc:PC3,versao:"1.0.5"},act.token)).json()).atualizacao,undefined,"já atualizado: nada");
+
+  assert.equal((await post("/api/hermes/atualizacao/baixar",{pc:PC3})).status,401,"sem login não baixa");
+  assert.equal((await post("/api/hermes/atualizacao/baixar",{pc:PC2},act.token)).status,409,"token de outro PC não baixa");
+  const got=await post("/api/hermes/atualizacao/baixar",{pc:PC3},act.token);
+  assert.equal(got.status,200);
+  assert.equal(got.headers.get("x-hermes-versao"),"1.0.5");
+  assert.deepEqual(Buffer.from(await got.arrayBuffer()),whole,"os pedaços chegam inteiros e em ordem");
+  fs.rmSync(dir,{recursive:true,force:true});
+});
+function hx2(buf){return crypto.createHash("sha256").update(buf).digest("hex");}
