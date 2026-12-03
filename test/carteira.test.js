@@ -115,3 +115,17 @@ test("saque só por CPF válido, um CPF por conta e o mesmo CPF não serve para 
   assert.equal(wallet.summary(a).withdrawals[0].pix_key,"390.***.***-05","sem digitar, usa o CPF ligado");
   assert.throws(()=>wallet.withdraw(b,{amount:"10",pixKey:"39053344705"}),/outra conta/);
 });
+
+test("depositar e sacar: só a lista liberada (dono + ADM), os outros só veem",()=>{
+  const old=process.env.WALLET_PIX_IDS;
+  const outro=user();
+  delete process.env.WALLET_PIX_IDS;
+  assert.equal(wallet.canMove("1005627760485597236"),true,"dono");
+  assert.equal(wallet.canMove(outro),false);
+  assert.throws(()=>wallet.requireMove(outro),e=>e.status===403);
+  assert.equal(wallet.summary(outro).canMove,false);
+  process.env.WALLET_PIX_IDS="  "+outro+" ,lixo";
+  assert.equal(wallet.canMove(outro),true,"WALLET_PIX_IDS troca a lista");
+  assert.equal(wallet.canMove("1005627760485597236"),false);
+  if(old===undefined)delete process.env.WALLET_PIX_IDS;else process.env.WALLET_PIX_IDS=old;
+});

@@ -56,7 +56,14 @@
     });
     box.appendChild(seg);
 
-    if(state.tab==="dep")renderDeposit(d);else renderWithdraw(d);
+    // Depósito e saque liberados só para quem o servidor permite (dono e ADM L4, 2026-12-03).
+    if(d&&!d.canMove){
+      var soon=el("div","bh-wallet-pending");
+      soon.appendChild(el("b",null,state.tab==="dep"?"Depósito em breve":"Saque em breve"));
+      soon.appendChild(el("span",null,"Ainda não está liberado para a sua conta. Seu saldo e o histórico continuam aqui."));
+      box.appendChild(soon);
+    }
+    else if(state.tab==="dep")renderDeposit(d);else renderWithdraw(d);
     if(state.note){var n=el("p","bh-wallet-note"+(state.noteKind?" is-"+state.noteKind:""),state.note);n.setAttribute("role","status");box.appendChild(n);}
 
     var hh=el("div","bh-wallet-hhead");hh.appendChild(el("span","bh-wallet-label",state.tab==="saq"?"Último saque":"Última partida"));box.appendChild(hh);

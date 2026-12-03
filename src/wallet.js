@@ -22,6 +22,18 @@ const MAX_DEPOSIT_CENTS=100000;   // R$ 1.000 por depósito
 const MAX_OPEN_DEPOSITS=5;        // pedidos 'pending' na última hora
 const DEP_REF=/^wc-dep-(\d+)$/;
 
+/*
+ * Quem pode depositar e sacar (dono, 2026-12-03): por enquanto só o dono e o ADM L4.
+ * WALLET_PIX_IDS (IDs do Discord, vírgula) troca a lista sem deploy; vazio = a lista de admins
+ * (ADMIN_DISCORD_IDS + dono). Os outros veem o saldo e o histórico, mas não movimentam.
+ */
+function pixIds(){
+  const own=String(process.env.WALLET_PIX_IDS||"").split(",").map(x=>x.trim()).filter(x=>/^\d{16,22}$/.test(x));
+  return own.length?new Set(own):config.adminIds;
+}
+function canMove(discordId){return pixIds().has(String(discordId||""));}
+function requireMove(discordId){if(!canMove(discordId))fail("Depósito e saque ainda não estão liberados para a sua conta.",403);}
+
 function fail(message,status=400){const e=new Error(message);e.expose=true;e.status=status;throw e;}
 function cents(amount){
   const reais=String(amount??"").trim().replace(/^R\$\s*/i,"").replace(/\./g,"").replace(",",".");
@@ -133,7 +145,7 @@ function matches(discordId,limit=40){
 function summary(discordId){
   const b=referrals.balance(discordId);
   const pending=store.row("SELECT amount_cents,created_at FROM referral_withdrawals WHERE discord_id=? AND status='requested' ORDER BY id DESC LIMIT 1",discordId)||null;
-  return {available:b.available,pendingWithdrawal:pending,cpf:referrals.maskCpf(referrals.boundCpf(discordId)),
+  return {canMove:canMove(discordId),available:b.available,pendingWithdrawal:pending,cpf:referrals.maskCpf(referrals.boundCpf(discordId)),
     minDeposit:MIN_DEPOSIT_CENTS,maxDeposit:MAX_DEPOSIT_CENTS,minWithdrawal:referrals.MIN_WITHDRAWAL_CENTS,payoutDays:referrals.PAYOUT_DAYS,
     matches:matches(discordId),
     withdrawals:store.all("SELECT id,amount_cents,pix_key,status,created_at,decided_at FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId)
@@ -149,4 +161,4 @@ function withdraw(discordId,{amount,pixKey}){
   return {id};
 }
 
-module.exports={MIN_DEPOSIT_CENTS,MAX_DEPOSIT_CENTS,cents,startDeposit,applyVerifiedDeposit,prizeCents,sharePct,matches,summary,withdraw,cancelWithdrawal,maskPix};
+module.exports={canMove,requireMove,MIN_DEPOSIT_CENTS,MAX_DEPOSIT_CENTS,cents,startDeposit,applyVerifiedDeposit,prizeCents,sharePct,matches,summary,withdraw,cancelWithdrawal,maskPix};
