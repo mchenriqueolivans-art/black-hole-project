@@ -170,7 +170,7 @@ function adminTournaments(session){
       <td>${statusOf(t)}</td><td class="is-num">${ct.confirmed}/${t.capacity}</td>
       <td class="is-num">${ct.pending}</td><td class="is-num">${ct.review}</td><td class="is-num">${h(money(s.revenue))}</td>
       <td class="bh-adm-row-actions"><a href="/admin/torneio/${t.id}">Gerir</a><a href="/admin/export/${t.id}">CSV</a>
-        <details class="bh-adm-del"><summary>Excluir</summary><form method="post" action="/admin/excluir">${csrf(session)}<input type="hidden" name="id" value="${t.id}">
+        <details class="bh-adm-del" data-bh-center="Excluir campeonato"><summary>Excluir</summary><form method="post" action="/admin/excluir">${csrf(session)}<input type="hidden" name="id" value="${t.id}">
           <p>Apagar <b>${h(t.title)}</b> e tudo dele (times, quedas, salas)? <b>Não dá para desfazer.</b></p>${c.button({label:"Sim, excluir",type:"submit",size:"sm",variant:"danger"})}</form></details></td></tr>`).join("");
   const content=`<div class="bh-adm-stats">
       ${stat(events.length,"campeonatos")}${stat(open,"com inscrições abertas")}${stat(data.confirmed,"inscrições confirmadas")}${stat(money(data.revenue),"receita bruta registrada")}

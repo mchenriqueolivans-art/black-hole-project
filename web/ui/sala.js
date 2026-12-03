@@ -6,6 +6,8 @@
  */
 (function(){
   "use strict";
+  // Confirmação no meio da tela (ui/interactions.js); sem ela, cai no confirm() do navegador.
+  function ask(text,opts){return window.BHUI&&window.BHUI.confirm?window.BHUI.confirm(text,opts):Promise.resolve(window.confirm(text));}
   var root=document.querySelector(".bh-sala[data-room]");
   var csrfMeta=document.querySelector('meta[name="bh-csrf"]');
   if(!root||!csrfMeta)return;
@@ -202,7 +204,7 @@
       if(m.id===data.me.id)card.appendChild(el("span","bh-sala-you","Você"));
       if(data.me.captain&&!m.captain&&!m.paid&&data.room.status==="open"){
         var x=el("button","bh-sala-kick","×");x.type="button";x.setAttribute("aria-label","Remover "+m.name);
-        x.addEventListener("click",function(){if(window.confirm("Remover "+m.name+" da sala?"))api("POST","/api/salas/"+roomId+"/remover",{id:m.id}).then(load).then(loadList).catch(fail);});
+        x.addEventListener("click",function(){ask("Remover "+m.name+" da sala?",{title:"Remover jogador",ok:"Remover"}).then(function(yes){if(yes)api("POST","/api/salas/"+roomId+"/remover",{id:m.id}).then(load).then(loadList).catch(fail);});});
         card.appendChild(x);
       }
       card.appendChild(face(m,"bh-sala-face"));
@@ -324,13 +326,13 @@
       var acts=el("span","bh-sala-cancel-acts");
       var undo=el("button","bh-sala-link","Cancelar inscrição");undo.type="button";
       undo.addEventListener("click",function(){
-        if(!window.confirm("Cancelar a inscrição? O time sai do campeonato e volta a montar, com os mesmos jogadores."))return;
-        api("POST","/api/salas/"+roomId+"/cancelar-inscricao",{}).then(function(){toast("Inscrição cancelada. O time voltou a montar.");load();}).catch(fail);
+        ask("O time sai do campeonato e volta a montar, com os mesmos jogadores.",{title:"Cancelar inscrição?",ok:"Cancelar inscrição",cancel:"Voltar"}).then(function(yes){if(!yes)return;
+        api("POST","/api/salas/"+roomId+"/cancelar-inscricao",{}).then(function(){toast("Inscrição cancelada. O time voltou a montar.");load();}).catch(fail);});
       });
       var del=el("button","bh-sala-link is-danger","Excluir time");del.type="button";
       del.addEventListener("click",function(){
-        if(!window.confirm("Excluir o time? A inscrição é cancelada e a sala some para todos. Não dá para desfazer."))return;
-        api("POST","/api/salas/"+roomId+"/cancelar-inscricao",{excluir:true}).then(function(){location.href="/jogo/"+game;}).catch(fail);
+        ask("A inscrição é cancelada e a sala some para todos. Não dá para desfazer.",{title:"Excluir o time?",ok:"Excluir time",cancel:"Voltar"}).then(function(yes){if(!yes)return;
+        api("POST","/api/salas/"+roomId+"/cancelar-inscricao",{excluir:true}).then(function(){location.href="/jogo/"+game;}).catch(fail);});
       });
       acts.appendChild(undo);acts.appendChild(del);wrap.appendChild(acts);f.appendChild(wrap);
       return;
@@ -341,8 +343,8 @@
     if(!cap&&data.me.paid)return;
     var a=el("button","bh-sala-link is-danger",cap?"Excluir time":"Sair da sala");a.type="button";
     a.addEventListener("click",function(){
-      if(!window.confirm(cap?"Excluir o time? Todos saem e os convites são cancelados.":"Sair desta sala?"))return;
-      api("POST","/api/salas/"+roomId+"/sair").then(function(){location.href="/jogo/"+game;}).catch(fail);
+      ask(cap?"Todos saem e os convites são cancelados.":"Você sai do time e libera a vaga.",{title:cap?"Excluir o time?":"Sair da sala?",ok:cap?"Excluir time":"Sair",cancel:"Voltar"}).then(function(yes){if(!yes)return;
+      api("POST","/api/salas/"+roomId+"/sair").then(function(){location.href="/jogo/"+game;}).catch(fail);});
     });
     f.appendChild(a);
   }

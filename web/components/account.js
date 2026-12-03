@@ -125,7 +125,7 @@ function profileEditor(session,p,game){
   const name=h(game?.name||"Jogo");
   return `<details class="bh-dash-edit"><summary aria-label="Editar perfil de ${name}">Editar perfil</summary>
     <div class="bh-dash-editor">${profileForm(session,p)}
-      <details class="bh-dash-remove"><summary aria-label="Remover perfil de ${name}">Remover perfil</summary>
+      <details class="bh-dash-remove" data-bh-center><summary aria-label="Remover perfil de ${name}">Remover perfil</summary>
         <div class="bh-dash-remove-body"><p>Remover o perfil de ${name}?</p><p>Os outros perfis não serão alterados.</p>
           <form class="bh-dash-remove-form" method="post" action="/perfil/jogo/remover">${csrf(session)}<input type="hidden" name="game" value="${h(p.game_id)}">${c.button({label:"Confirmar remoção",variant:"danger",type:"submit"})}</form></div>
       </details></div></details>`;

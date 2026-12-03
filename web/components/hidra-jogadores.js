@@ -33,7 +33,7 @@ function pauseForm(session,back){
 }
 /** Limpar o histórico de TODOS (com LIMPAR digitado; aba Ações). */
 function wipeAllForm(session,back){
-  return `<details class="bh-hd-wipe"><summary class="bh-btn" data-variant="danger" data-size="sm">Limpar histórico de todos</summary>
+  return `<details class="bh-hd-wipe" data-bh-center><summary class="bh-btn" data-variant="danger" data-size="sm">Limpar histórico de todos</summary>
       <form method="post" action="/admin/hidra/limpar" class="bh-hd-wipe-form">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
         <p>Apaga <b>todos</b> os dados coletados: alertas, prints, telagens e arquivos vistos, de todos os jogadores. Não tem volta. PCs conectados, banimentos e assinaturas continuam.</p>
         <label>Digite <b>LIMPAR</b> para confirmar<input class="bh-input" name="confirmar" required autocomplete="off" pattern="[Ll][Ii][Mm][Pp][Aa][Rr]"></label>
@@ -123,7 +123,7 @@ function pcInfoPanel(devices){
 
 /** "Limpar histórico" de UM jogador (com LIMPAR digitado). Mantém PC pareado, banimento e assinaturas. */
 function wipePlayerButton(session,discordId,back){
-  return `<details class="bh-hd-wipe"><summary class="bh-btn" data-variant="danger" data-size="sm">Limpar histórico deste jogador</summary>
+  return `<details class="bh-hd-wipe" data-bh-center><summary class="bh-btn" data-variant="danger" data-size="sm">Limpar histórico deste jogador</summary>
     <form method="post" action="/admin/hidra/limpar-jogador" class="bh-hd-wipe-form">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="discord_id" value="${h(discordId)}">
       <p>Apaga o histórico <b>só deste jogador</b>: alertas, prints, telagens e arquivos vistos. Não tem volta. O PC continua conectado e o banimento (se houver) continua.</p>
       <label>Digite <b>LIMPAR</b> para confirmar<input class="bh-input" name="confirmar" required autocomplete="off" pattern="[Ll][Ii][Mm][Pp][Aa][Rr]"></label>

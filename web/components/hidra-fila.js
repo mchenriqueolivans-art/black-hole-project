@@ -30,7 +30,7 @@ function actions(session,v,back){
   return `<div class="bh-hd-actions">
       ${c.button({label:"Abrir perfil",href:"/admin/hidra/jogador/"+v.discord_id,variant:"ghost",size:"sm"})}
       <form method="post" action="/admin/hidra/fila/liberar" class="bh-hd-inline">${csrf}${voltar}${who}${c.button({label:"Liberar (falso alarme)",type:"submit",size:"sm"})}</form>
-      <details class="bh-hd-wipe bh-hd-banpop"><summary class="bh-btn" data-variant="danger" data-size="sm">Banir…</summary>
+      <details class="bh-hd-wipe bh-hd-banpop" data-bh-center="Banir conta e PC"><summary class="bh-btn" data-variant="danger" data-size="sm">Banir…</summary>
         <form method="post" action="/admin/hidra/banir" class="bh-hd-wipe-form">${csrf}${voltar}${who}
           <label>Motivo do banimento<input class="bh-input" name="motivo" required minlength="3" maxlength="200" value="${h(reason)}"></label>
           ${c.button({label:"Banir conta e PC",variant:"danger",type:"submit",size:"sm"})}</form></details>

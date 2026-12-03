@@ -271,6 +271,33 @@ a.bh-card:hover{border-color:var(--bh-silver);background:var(--bh-surface-2)}
 .bh-modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--bh-space-3);margin-top:var(--bh-space-5)}
 @keyframes bh-rise{from{opacity:0;transform:translateY(12px) scale(.98)}}
 
+/* ---- confirmação no meio da tela (ui/interactions.js: BHUI.confirm, data-bh-confirm, data-bh-center) ---- */
+.bh-confirm{width:min(26rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:0;border:0;background:transparent;color:var(--bh-white);overflow:visible;margin:auto}
+.bh-confirm::backdrop{background:rgba(4,0,12,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.bh-confirm[open]{animation:bh-confirm-in .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes bh-confirm-in{from{opacity:0;transform:translateY(10px) scale(.96)}}
+.bh-confirm-card{display:grid;gap:.9rem;max-height:calc(100dvh - 2rem);overflow:auto;padding:1.25rem 1.25rem 1.1rem;border-radius:18px;
+  border:1px solid rgba(167,139,250,.32);background:linear-gradient(180deg,rgba(30,16,52,.97),rgba(12,6,22,.98));
+  box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.03) inset}
+.bh-confirm[data-tone="danger"] .bh-confirm-card{border-color:rgba(255,107,107,.42);box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 40px rgba(255,80,80,.08)}
+.bh-confirm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem}
+.bh-confirm .bh-confirm-title{margin:0;font-family:inherit;font-size:1.08rem;line-height:1.3;font-weight:750;letter-spacing:0;text-transform:none;color:#fff;max-width:none}
+.bh-confirm[data-tone="danger"] .bh-confirm-head .bh-confirm-title{color:#ffb4b4}
+.bh-confirm-x{flex:none;width:2rem;height:2rem;margin:-.35rem -.4rem 0 0;border:0;border-radius:50%;background:transparent;color:var(--bh-violet-mute);font-size:1.4rem;line-height:1;cursor:pointer}
+.bh-confirm-x:hover{background:rgba(255,255,255,.08);color:#fff}
+.bh-confirm-text{margin:0;color:var(--bh-violet-soft);line-height:1.5}
+.bh-confirm-body{color:var(--bh-violet-soft);line-height:1.5}
+/* O conteúdo que veio de um <details> perde o jeito de "balão" e vira o corpo da janela. */
+.bh-confirm .bh-confirm-body>*{position:static;inset:auto;width:auto;max-width:none;margin:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.bh-confirm-body form{display:grid;gap:.75rem}
+.bh-confirm-body p{margin:0;line-height:1.5}
+.bh-confirm .bh-confirm-body label{display:block;font-size:.9rem}
+.bh-confirm .bh-confirm-body input:not([type=hidden]),.bh-confirm .bh-confirm-body textarea{display:block;width:100%;margin-top:.4rem}
+.bh-confirm-body button[type=submit],.bh-confirm-body .bh-btn[type=submit]{width:100%;justify-content:center;margin-top:.2rem}
+.bh-confirm-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.6rem}
+.bh-confirm-actions.is-stack .bh-btn{width:100%;justify-content:center}
+@media (max-width:520px){.bh-confirm-actions .bh-btn{flex:1 1 auto;justify-content:center}}
+
 /* ---- avisos (toast) ----------------------------------------------------- */
 .bh-toasts{position:fixed;z-index:var(--bh-z-toast);right:var(--bh-space-4);bottom:var(--bh-space-4);display:flex;flex-direction:column;gap:var(--bh-space-2);
   width:min(24rem,calc(100% - 2rem));pointer-events:none}

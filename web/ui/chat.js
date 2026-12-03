@@ -185,7 +185,11 @@
       var rm=el("button",null,"Desfazer amizade");rm.type="button";
       rm.addEventListener("click",function(){api("DELETE",base+"/amigos/"+tg.id).then(function(){state.view="list";draw();}).catch(alertErr);});
       var bl=el("button","is-danger","Bloquear");bl.type="button";
-      bl.addEventListener("click",function(){if(!window.confirm("Bloquear "+tg.person.name+"? Ele não vai mais te chamar nem mandar mensagem."))return;api("POST","/api/bloqueios/"+tg.id).then(function(){state.view="list";draw();}).catch(alertErr);});
+      bl.addEventListener("click",function(){
+        var msg="Bloquear "+tg.person.name+"? Ele não vai mais te chamar nem mandar mensagem.";
+        var ask=window.BHUI&&window.BHUI.confirm?window.BHUI.confirm(msg,{title:"Bloquear jogador",ok:"Bloquear"}):Promise.resolve(window.confirm(msg));
+        ask.then(function(yes){if(!yes)return;api("POST","/api/bloqueios/"+tg.id).then(function(){state.view="list";draw();}).catch(alertErr);});
+      });
       menu.appendChild(rm);menu.appendChild(bl);more.appendChild(menu);head.appendChild(more);
       state.menu=menu;
       title.appendChild(el("b",null,tg.person.name));title.appendChild(el("small",null,tg.person.online?"online":"offline"));

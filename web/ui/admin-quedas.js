@@ -26,6 +26,16 @@
     if(warn)warn.hidden=!dup;
   }
   form.addEventListener("input",refresh);
-  form.addEventListener("submit",function(ev){refresh();if(warn&&!warn.hidden&&!window.confirm("Duas equipes estão com a mesma colocação. Salvar assim mesmo?"))ev.preventDefault();});
+  var okDup=false;
+  form.addEventListener("submit",function(ev){
+    refresh();
+    if(okDup){okDup=false;return;}
+    if(!warn||warn.hidden)return;
+    var msg="Duas equipes estão com a mesma colocação. Salvar assim mesmo?";
+    if(!(window.BHUI&&window.BHUI.confirm)){if(!window.confirm(msg))ev.preventDefault();return;}
+    ev.preventDefault();
+    var by=ev.submitter&&ev.submitter.form===form?ev.submitter:undefined;
+    window.BHUI.confirm(msg,{title:"Colocação repetida",ok:"Salvar assim mesmo",danger:false}).then(function(yes){if(!yes)return;okDup=true;if(form.requestSubmit)form.requestSubmit(by);else form.submit();});
+  });
   refresh();
 })();

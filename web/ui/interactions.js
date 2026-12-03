@@ -205,5 +205,89 @@
     var left=item.getBoundingClientRect().left-box.getBoundingClientRect().left+box.scrollLeft;
     box.scrollLeft=Math.max(0,left-(box.clientWidth-item.offsetWidth)/2);
   });
-  window.BHUI={toast:toast};
+  /*
+   * Confirmações no MEIO da tela (dono, 2026-12-03: "todo painel de limpar, sair ou remover alguém deve
+   * ser no meio da tela"). Três jeitos de usar:
+   *   BHUI.confirm("Texto",{ok:"Sim, excluir",title:"Excluir time"}).then(sim=>...)   (troca o confirm() do navegador)
+   *   <form data-bh-confirm="Remover Fulano?" data-bh-confirm-ok="Remover">           (pergunta antes de enviar)
+   *   <details data-bh-center><summary>Limpar…</summary><form>…</form></details>     (o painel abre centralizado)
+   * Tudo usa <dialog> com showModal: fica por cima de tudo e não depende de rolar a página.
+   */
+  function mk(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
+  function makeDialog(title,danger){
+    var dlg=mk("dialog","bh-confirm");
+    if(danger)dlg.setAttribute("data-tone","danger");
+    var card=mk("div","bh-confirm-card");
+    var head=mk("div","bh-confirm-head");
+    var h=mk("h2","bh-confirm-title",title||"Confirmar");
+    var x=mk("button","bh-confirm-x","×");x.type="button";x.setAttribute("aria-label","Fechar");
+    x.addEventListener("click",function(){dlg.close();});
+    head.appendChild(h);head.appendChild(x);card.appendChild(head);dlg.appendChild(card);
+    // Clique no fundo escuro fecha.
+    dlg.addEventListener("click",function(ev){if(ev.target===dlg)dlg.close();});
+    document.body.appendChild(dlg);
+    return {dlg:dlg,card:card};
+  }
+  function confirmBox(text,options){
+    options=options||{};
+    return new Promise(function(resolve){
+      if(typeof HTMLDialogElement!=="function"){resolve(window.confirm(text));return;}
+      var danger=options.danger!==false;
+      var m=makeDialog(options.title||"Tem certeza?",danger);
+      m.card.appendChild(mk("p","bh-confirm-text",text));
+      var row=mk("div","bh-confirm-actions");
+      var no=mk("button","bh-btn",options.cancel||"Cancelar");no.type="button";no.setAttribute("data-variant","ghost");
+      var yes=mk("button","bh-btn",options.ok||"Confirmar");yes.type="button";yes.setAttribute("data-variant",danger?"danger":"primary");
+      row.appendChild(no);row.appendChild(yes);m.card.appendChild(row);
+      var answer=false;
+      no.addEventListener("click",function(){m.dlg.close();});
+      yes.addEventListener("click",function(){answer=true;m.dlg.close();});
+      m.dlg.addEventListener("close",function(){m.dlg.remove();resolve(answer);});
+      m.dlg.showModal();
+      yes.focus();
+    });
+  }
+  // <form data-bh-confirm>: segura o envio, pergunta no meio da tela e só então envia (com o mesmo botão).
+  document.addEventListener("submit",function(event){
+    var form=event.target;
+    if(!(form instanceof HTMLFormElement)||!form.hasAttribute("data-bh-confirm"))return;
+    if(form.__bhConfirmed){form.__bhConfirmed=false;return;}
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    var by=event.submitter&&event.submitter.form===form?event.submitter:null;
+    confirmBox(form.getAttribute("data-bh-confirm"),{ok:form.getAttribute("data-bh-confirm-ok")||"Confirmar",title:form.getAttribute("data-bh-confirm-title")||undefined}).then(function(yes){
+      if(!yes)return;
+      form.__bhConfirmed=true;
+      if(typeof form.requestSubmit==="function")form.requestSubmit(by||undefined);else{form.__bhConfirmed=false;form.submit();}
+    });
+  },true);
+  // <details data-bh-center>: ao abrir, o conteúdo vai para uma janela no meio da tela; ao fechar, volta.
+  document.addEventListener("toggle",function(event){
+    var box=event.target;
+    if(!(box instanceof HTMLDetailsElement)||!box.open||!box.hasAttribute("data-bh-center")||box.__bhDialog)return;
+    if(typeof HTMLDialogElement!=="function")return;
+    var summary=box.querySelector(":scope > summary");
+    var title=(box.getAttribute("data-bh-center")||(summary?summary.textContent:"")||"Confirmar").replace(/[….\s]+$/,"").trim();
+    var m=makeDialog(title,true);
+    var moved=[].slice.call(box.childNodes).filter(function(n){return n!==summary;});
+    var body=mk("div","bh-confirm-body");
+    moved.forEach(function(n){body.appendChild(n);});
+    m.card.appendChild(body);
+    var row=mk("div","bh-confirm-actions is-stack");
+    var no=mk("button","bh-btn","Cancelar");no.type="button";no.setAttribute("data-variant","ghost");
+    no.addEventListener("click",function(){m.dlg.close();});
+    row.appendChild(no);m.card.appendChild(row);
+    box.__bhDialog=m.dlg;
+    m.dlg.addEventListener("close",function(){
+      moved.forEach(function(n){box.appendChild(n);});
+      m.dlg.remove();
+      box.__bhDialog=null;
+      box.open=false;
+      if(summary)summary.focus();
+    });
+    m.dlg.showModal();
+    var first=body.querySelector("input:not([type=hidden]),textarea,select");
+    if(first)first.focus();
+  },true);
+  window.BHUI={toast:toast,confirm:confirmBox};
 })();

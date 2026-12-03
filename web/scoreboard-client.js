@@ -12,5 +12,7 @@ for(const form of document.querySelectorAll('[data-score-form]')) {
   form.addEventListener('input',refresh);refresh();
 }
 for(const form of document.querySelectorAll('[data-delete-result]')){
+  // Com a interface nova, o data-bh-confirm do formulário já pergunta no meio da tela.
+  if(window.BHUI&&window.BHUI.confirm)continue;
   form.addEventListener('submit',event=>{if(!confirm('Excluir este resultado da classificação?'))event.preventDefault();});
 }

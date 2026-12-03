@@ -45,7 +45,7 @@ function signaturesTab(session,back){
       <td><code class="bh-hd-hash">${h(s.kind==="hash"?s.value:s.value)}</code></td><td>${h(s.label)}</td><td>${h(SEV[s.severity]||s.severity)}</td>
       <td>${s.kind==="hash"?Number(s.accounts||0)+" conta(s)":"—"}</td><td>${h(when(s.created_at))}</td>
       <td>${s.kind!=="hash"?"Não (só alerta)":s.auto_ban?'<b class="bh-hd-warn">Sim · Hacker confirmado</b>':"Não (só alerta) "+markForm(session,s.value,s.label,back,"Hacker confirmado",true)}</td>
-      <td><form method="post" action="/admin/hidra/assinatura/remover" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="id" value="${Number(s.id)}">${c.button({label:"Remover",variant:"ghost",type:"submit",size:"sm"})}</form></td></tr>`).join("");
+      <td><form method="post" action="/admin/hidra/assinatura/remover" class="bh-hd-inline" data-bh-confirm="O Hidra deixa de reconhecer essa assinatura." data-bh-confirm-title="Remover assinatura?" data-bh-confirm-ok="Remover">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="id" value="${Number(s.id)}">${c.button({label:"Remover",variant:"ghost",type:"submit",size:"sm"})}</form></td></tr>`).join("");
   const sug=ass.suggestions().map(f=>`<tr><td><b>${h(f.name||"(sem nome)")}</b><small class="bh-hd-sub">${h(f.path||"")}</small></td>
       <td><code class="bh-hd-hash" title="${h(f.sha256)}">${h(short(f.sha256))}</code></td><td>${h(size(f.size))}</td>
       <td>${Number(f.banned)} banida(s) · ${Number(f.accounts)} conta(s)</td><td>${fileActions(session,f.sha256,f.name,back)}</td></tr>`).join("");
@@ -93,7 +93,7 @@ function fileNamesPanel(session,back){
       <label>Palavra no nome do arquivo ou pasta<input class="bh-input" name="valor" required minlength="4" maxlength="40" placeholder="ex.: trapaceiro, painel vip, macro ff"></label>
       ${c.button({label:"Adicionar palavra",type:"submit"})}</form>`;
   const chips=custom.length?`<ul class="bh-hd-chips" aria-label="Palavras da staff">${custom.map(w=>`<li class="bh-hd-chip" title="Desde ${h(when(w.created_at))}">${h(w.value)}
-      <form method="post" action="/admin/hidra/assinatura/remover">${csrf}${voltar}<input type="hidden" name="id" value="${Number(w.id)}"><button type="submit" class="bh-hd-chip-x" aria-label="Remover ${h(w.value)}">×</button></form></li>`).join("")}</ul>`
+      <form method="post" action="/admin/hidra/assinatura/remover" data-bh-confirm="Tirar ${h(w.value)} da lista?" data-bh-confirm-title="Remover da lista?" data-bh-confirm-ok="Remover">${csrf}${voltar}<input type="hidden" name="id" value="${Number(w.id)}"><button type="submit" class="bh-hd-chip-x" aria-label="Remover ${h(w.value)}">×</button></form></li>`).join("")}</ul>`
     :'<p class="bh-adm-empty">Nenhuma palavra sua ainda. As fixas do Hidra já valem.</p>';
   const base=`<details class="bh-hd-chips-fixed"><summary>Ver as ${fixed.length} palavras fixas do Hidra</summary>
       <ul class="bh-hd-chips">${fixed.map(w=>`<li class="bh-hd-chip" data-fixed>${h(w)}</li>`).join("")}</ul></details>`;
