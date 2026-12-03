@@ -99,13 +99,13 @@ function adminKit(){return require("./admin");}
 const form=(session,action,fields,label,variant="ghost",back="")=>`<form method="post" action="${h(action)}" class="bh-hd-inline">${adminKit().csrf(session)}${back?`<input type="hidden" name="voltar" value="${h(back)}">`:""}${Object.entries(fields).map(([k,v])=>`<input type="hidden" name="${h(k)}" value="${h(String(v))}">`).join("")}${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
 
 function liveTab(session,tournamentId,back){
-  const {panel,stat,table}=adminKit();
+  const {panel,table}=adminKit();
   const board=hidra.liveBoard({tournamentId});
   const now=Date.now();
   const count=st=>board.devices.filter(d=>d.status===st).length;
   const events=store.tournaments().filter(t=>t.status==="open"||t.status==="closed").slice(0,40);
-  const picker=`<form method="get" action="/admin/hidra" class="bh-hd-filter"><label for="hd-t">Campeonato</label>
-    <select class="bh-input" id="hd-t" name="torneio" data-hidra-autosubmit><option value="">Todos os PCs conectados</option>
+  const picker=`<form method="get" action="/admin/hidra" class="bh-hd-filter"><label for="hd-t" class="bh-visually-hidden">Campeonato</label>
+    <select class="bh-input" id="hd-t" name="torneio" data-hidra-autosubmit aria-label="Campeonato"><option value="">Todos os PCs</option>
     ${events.map(t=>`<option value="${Number(t.id)}"${Number(t.id)===tournamentId?" selected":""}>${h(t.title)}${t.status==="closed"?" · em andamento":""}</option>`).join("")}</select>
     <noscript><button class="bh-btn" type="submit">Filtrar</button></noscript></form>`;
   const rows=board.devices.map(d=>`<tr data-st="${h(d.status)}">
@@ -118,12 +118,22 @@ function liveTab(session,tournamentId,back){
     </tr>`).join("");
   const missing=board.missing.length?panel("Inscritos sem o Hidra AC",`<ul class="bh-hd-missing">${board.missing.map(m=>`<li><a href="/admin/hidra/jogador/${h(m.discord_id)}">${h(m.name)}</a></li>`).join("")}</ul>`,
     {hint:"Jogadores deste campeonato que nunca conectaram o app. Cobre antes de começar a partida."}):"";
-  const connect=`<p class="bh-hd-connect">Para conectar um PC: o jogador abre o Hidra AC e digita o código gerado na página <a href="/hidra">/hidra</a> (cada um gera o seu, logado com a própria conta). ${c.button({label:"Gerar código para o meu PC",href:"/hidra",variant:"ghost",size:"sm"})}</p>`;
-  return `${require("./hidra-jogadores").analysisBar(session,back)}${picker}${connect}<div class="bh-adm-stats">${stat(board.devices.filter(d=>d.online).length,"conectados agora")}${stat(count("alerta"),"com alerta",count("alerta")?"warn":"")}
-      ${stat(count("servicos"),"com serviço desligado",count("servicos")?"warn":"")}${stat(count("sem-sinal")+count("fechou"),"sem sinal ou fecharam o app",(count("sem-sinal")+count("fechou"))?"warn":"")}</div>
-    ${panel("Ao vivo",table("PCs com o Hidra AC",'<th>Jogador</th><th>Situação</th><th>Jogo aberto</th><th>Serviços</th><th>Alertas</th><th>Último sinal</th>',rows,
-      tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado ainda. Para conectar: abra o Hidra AC no PC e digite o código gerado em blackholecup.com.br/hidra (menu Conectar PC).",6),
-      {hint:"Tudo automático: o app confere o PC sozinho a cada 1 min (30 s com o jogo aberto, e na hora em que o jogo abre) e esta tela se atualiza a cada 10 s. Sem sinal = o app parou de responder há mais de 45 s (PC desligado, internet caiu ou fecharam à força).",flush:true})}
+  // Atalhos em destaque (dono, 2026-12-03: "dando destaque a telas, alertas..."): o que a staff mais abre, com o número na cara.
+  const online=board.devices.filter(d=>d.online).length,quiet=count("sem-sinal")+count("fechou");
+  const alerts=hidra.countOpenAlerts();
+  let suspects=0;try{suspects=require("../../src/hidra-veredito").summary().suspeito;}catch{/* sem veredito */}
+  const ico=p=>`<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const card=(href,tone,label,value,sub,path)=>`<a class="bh-hd-hero" href="${href}" data-tone="${tone}">${ico(path)}<span class="bh-hd-hero-txt"><b class="bh-num">${h(String(value))}</b><span>${h(label)}</span><small>${h(sub)}</small></span><i aria-hidden="true">→</i></a>`;
+  const heroes=`<nav class="bh-hd-heroes" aria-label="Atalhos do Hidra AC">
+    ${card("/admin/hidra?aba=telas"+(tournamentId?"&torneio="+tournamentId:""),"tela","Telas ao vivo",online,online===1?"PC conectado agora":"PCs conectados agora",'<rect x="3.5" y="5" width="7.5" height="6" rx="1"/><rect x="13" y="5" width="7.5" height="6" rx="1"/><rect x="3.5" y="13" width="7.5" height="6" rx="1"/><rect x="13" y="13" width="7.5" height="6" rx="1"/>')}
+    ${card("/admin/hidra?aba=alertas",alerts?"alerta":"ok","Alertas",alerts,alerts?"esperando revisão":"nada para revisar",'<path d="M12 4 21 19H3z"/><path d="M12 10v4M12 16.5v.5"/>')}
+    ${card("/admin/hidra?aba=fila",suspects?"alerta":"ok","Fila de revisão",suspects,suspects?(suspects===1?"jogador suspeito":"jogadores suspeitos"):"nenhum suspeito",'<path d="M4 6h11M4 12h11M4 18h7"/><path d="m15.5 17 2 2 3.5-4"/>')}
+    ${card("/admin/hidra?aba=jogadores",quiet||count("servicos")?"aviso":"ok","Sem sinal",quiet,count("servicos")?count("servicos")+" com serviço desligado":"fecharam o app ou caíram",'<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5v.01"/><path d="M4 4l16 16"/>')}
+  </nav>`;
+  return `${require("./hidra-jogadores").analysisBar(session,back)}${heroes}
+    ${panel("PCs conectados",table("PCs com o Hidra AC",'<th>Jogador</th><th>Situação</th><th>Jogo aberto</th><th>Serviços</th><th>Alertas</th><th>Último sinal</th>',rows,
+      tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado agora.",6),
+      {hint:"Atualiza sozinho a cada 10 s.",actions:picker,flush:true})}
     ${missing}`;
 }
 
@@ -251,7 +261,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType=""}
       <td><a href="/admin/hidra/jogador/${h(b.discord_id)}">${h(b.name)}</a></td><td>${h(b.reason)}</td><td>${h(when(b.created_at))}</td>
       <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),
     {hint:"O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.",flush:true});
-  const TITLES={"ao-vivo":["Ao vivo","Quem está protegido agora, quem está com alerta e quem está sem sinal."],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
+  const TITLES={"ao-vivo":["Ao vivo","Quem está jogando com o Hidra AC agora."],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
     fila:["Fila de revisão"+(suspects?" ("+suspects+")":""),"O Hidra dá um veredito para cada jogador. Aqui ficam só os suspeitos: a staff olha esta fila, não o painel inteiro."],
     alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],

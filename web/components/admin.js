@@ -54,21 +54,25 @@ const NAV_CAMP=[
   ["new","Novo campeonato","/admin/campeonatos/novo",ICONS.new],
 ];
 const isCampArea=active=>active==="events"||active==="new";
-// Hidra AC (anti-cheat) é uma área própria, igual a Campeonatos (dono, 2026-12-02): menu lateral só dele.
+// Hidra AC é uma área própria, igual a Campeonatos (dono, 2026-12-02): menu lateral só dele.
+// Dono, 2026-12-03: o dia a dia (telas, alertas...) em destaque no topo; o que é configuração fica separado embaixo.
 const NAV_HIDRA=[
   ["hidra-ao-vivo","Ao vivo","/admin/hidra",'<circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/>'],
-  ["hidra-fila","Fila de revisão","/admin/hidra?aba=fila",'<path d="M4 6h11M4 12h11M4 18h7"/><path d="m15.5 17 2 2 3.5-4"/>'],
-  ["hidra-jogadores","Jogadores","/admin/hidra?aba=jogadores",'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6.2 4.4 1.8 5 4.8"/>'],
   ["hidra-telas","Telas","/admin/hidra?aba=telas",'<rect x="3.5" y="5" width="7.5" height="6" rx="1"/><rect x="13" y="5" width="7.5" height="6" rx="1"/><rect x="3.5" y="13" width="7.5" height="6" rx="1"/><rect x="13" y="13" width="7.5" height="6" rx="1"/>'],
   ["hidra-alertas","Alertas","/admin/hidra?aba=alertas",'<path d="M12 4 21 19H3z"/><path d="M12 10v4M12 16.5v.5"/>'],
+  ["hidra-fila","Fila de revisão","/admin/hidra?aba=fila",'<path d="M4 6h11M4 12h11M4 18h7"/><path d="m15.5 17 2 2 3.5-4"/>'],
+  ["hidra-jogadores","Jogadores","/admin/hidra?aba=jogadores",'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6.2 4.4 1.8 5 4.8"/>'],
   ["hidra-banidos","Banidos","/admin/hidra?aba=banidos",'<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>'],
+  ["--","Configurações"],
   ["hidra-acoes","Ações","/admin/hidra?aba=acoes",'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2"/>'],
   ["hidra-regras","Regras","/admin/hidra?aba=regras",'<path d="M8 6 3 12l5 6M16 6l5 6-5 6M13.5 4l-3 16"/>'],
   ["hidra-assinaturas","Assinaturas","/admin/hidra?aba=assinaturas",'<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="17.5" cy="16.5" r="3"/><path d="M19.6 18.6 21 20"/>'],
   ["hidra-auditoria","Auditoria","/admin/hidra?aba=auditoria",'<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>'],
-  // Onde se gera o código de pareamento (a mesma página que o jogador usa).
   ["hidra-conectar","Conectar PC (código)","/hidra",'<rect x="3.5" y="5" width="17" height="11" rx="1.5"/><path d="M9 20h6M12 16v4"/><path d="M9.5 10.5h5"/>'],
 ];
+function hidraBadges(){
+  try{return {"hidra-alertas":require("../../src/hidra-ac").countOpenAlerts(),"hidra-fila":require("../../src/hidra-veredito").summary().suspeito};}catch{return {};}
+}
 const isHidraArea=active=>String(active).startsWith("hidra");
 
 /**
@@ -79,7 +83,10 @@ const isHidraArea=active=>String(active).startsWith("hidra");
 function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[],side=true}){
   const camp=isCampArea(active),hidraArea=isHidraArea(active);
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
-  const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:NAV_PAINEL).map(([key,label,url,paths])=>`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span></a>`).join("");
+  // Contadores no menu do Hidra (alertas abertos e fila de suspeitos) para a staff ver de longe.
+  const badge=hidraArea?hidraBadges():{};
+  const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:NAV_PAINEL).map(([key,label,url,paths])=>key==="--"?`<span class="bh-adm-nav-group">${h(label)}</span>`
+    :`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span>${badge[key]?`<em class="bh-adm-nav-badge">${Number(badge[key])>99?"99+":Number(badge[key])}</em>`:""}</a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";
   const body=`<div class="bh-adm"><div class="bh-adm-shell${side?"":" bh-adm-shell--full"}">
     ${side?`<aside class="bh-adm-side">
