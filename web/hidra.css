@@ -277,3 +277,18 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-hd-analysis p{margin:0;flex:1 1 320px;line-height:1.5;color:rgba(237,233,254,.86)}
 .bh-hd-analysis.is-paused{border-color:rgba(244,63,94,.45);background:linear-gradient(90deg,rgba(244,63,94,.14),rgba(244,63,94,.04))}
 .bh-hd-analysis form{margin:0}
+
+/* ---- veredito e fila de revisão (Frente 2) ---- */
+.bh-hd-verdict{display:inline-block;padding:.14rem .55rem;border-radius:999px;font-size:.72rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;
+  border:1px solid rgba(74,222,128,.4);background:rgba(74,222,128,.12);color:#86efac}
+.bh-hd-verdict[data-v="suspeito"]{border-color:rgba(251,146,60,.5);background:rgba(251,146,60,.16);color:#fdba74}
+.bh-hd-verdict[data-v="detectado"]{border-color:rgba(244,63,94,.55);background:rgba(244,63,94,.2);color:#fda4af}
+.bh-hd-vstats{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:1.25rem}
+.bh-hd-vstat[data-v="detectado"] b{color:#fda4af}
+.bh-hd-vstat[data-v="limpo"] b{color:#86efac}
+.bh-hd-reasons{display:grid;gap:.2rem;min-width:13rem;margin:0;padding:0;list-style:none;font-size:var(--bh-text-xs)}
+.bh-hd-reasons li[data-sev="high"] small{color:#fda4af}
+.bh-hd-reasons li[data-sev="medium"] small{color:#fdba74}
+@media (max-width:640px){.bh-hd-vstats{grid-template-columns:1fr}}
+.bh-hd-banpop{display:block}
+.bh-hd-banpop .bh-hd-wipe-form{position:static;width:min(20rem,70vw);margin-top:.5rem;box-shadow:none}

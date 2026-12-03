@@ -227,6 +227,10 @@ test("segurança: app que não é o oficial, sinal de outro PC e Hidra derrubado
   assert.ok(hidra.findings({status:"all",discordId:p.id}).some(f=>f.code==="APP_UNOFFICIAL"&&f.severity==="high"));
   beat(3,{build_hash:hex("oficial-1.1.0"),hwid:{machine:hex("outro"),board:hex("outra-placa"),disk:hw("seg").disk}});
   assert.ok(hidra.findings({status:"all",discordId:p.id}).some(f=>f.code==="DEVICE_MISMATCH"),"2 de 3 peças diferentes");
+  // Os alertas graves acima deixaram a conta Suspeita e ligaram a análise sozinha (Frente 2); aqui o teste é da
+  // queda comum (fora da análise), então ela é encerrada antes.
+  assert.equal(hidra.reviewOf(p.id,T0+3000)?.by,hidra.AUTO_REVIEW_BY);
+  hidra.stopReview("admin",p.id,{now:T0+3500});
   // Jogo aberto e o app some: vigia acusa uma vez.
   beat(4,{build_hash:hex("oficial-1.1.0"),game:{id:"valorant",running:true}});
   const silent=()=>hidra.findings({status:"all",discordId:p.id}).filter(f=>f.code==="APP_SILENT_IN_GAME");
@@ -238,7 +242,7 @@ test("segurança: app que não é o oficial, sinal de outro PC e Hidra derrubado
   assert.match(silent()[0].detail,/VALORANT/);
   // Fechou pelo menu com o jogo aberto: médio.
   const q=paired(user(),"seg2");
-  hidra.heartbeat(q.device,{seq:1,boot_id:"boot-seg-00002",app_version:"1.1.0",game:{id:"fortnite",running:true}},{now:T0});
+  hidra.heartbeat(q.device,{seq:1,boot_id:"boot-seg-00002",app_version:"1.1.0",build_hash:hex("oficial-1.1.0"),game:{id:"fortnite",running:true}},{now:T0});
   hidra.stop(hidra.authDevice("Bearer "+q.token),{now:T0+1000});
   hidra.watchdog(T0+60000);
   assert.ok(hidra.findings({status:"all",discordId:q.id}).some(f=>f.code==="APP_CLOSED_IN_GAME"&&f.severity==="medium"));

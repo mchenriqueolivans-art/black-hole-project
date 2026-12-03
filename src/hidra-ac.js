@@ -704,6 +704,24 @@ function startReview(adminId,discordId,{now=Date.now(),minutes=REVIEW_MS/60000}=
   queueMenuProbe("discord_id=?",[String(discordId)],now);
   return until;
 }
+/*
+ * Análise automática (dono, 2026-12-02: "queria evitar total manual... temos muitos botões já"): quando um alerta
+ * novo deixa a conta "Suspeita" (veredito, src/hidra-veredito.js), os PCs conectados dela entram sozinhos em
+ * análise por 30 min — fechar o Hidra, puxar cabo ou apagar rastros nesse tempo vira grave. Só abre janela nova
+ * (não estica para sempre a cada alerta), sem teste de menu (não tira o mouse do jogador no meio da partida) e
+ * nunca com a análise pausada.
+ */
+const AUTO_REVIEW_BY="automatica";
+function autoReview(device,now=Date.now()){
+  if(isPaused())return false;
+  const ids=store.all("SELECT id,review_until FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL AND stopped_at IS NULL AND last_seen>?",
+    String(device.discord_id),now-ONLINE_MS);
+  if(!ids.length||ids.some(d=>inReview(d,now)))return false;
+  if(require("./hidra-veredito").verdictOf(device.discord_id,{now}).verdict!=="suspeito")return false;
+  extendReview(ids.map(d=>d.id),now+REVIEW_MS,AUTO_REVIEW_BY,now);
+  store.audit("hidra.review.auto",null,"hidra-auto",String(device.discord_id));
+  return true;
+}
 function stopReview(adminId,discordId,{now=Date.now()}={}){
   if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
   store.run("UPDATE hidra_devices SET review_until=? WHERE discord_id=? AND review_until>?",now,String(discordId),now);
@@ -892,7 +910,7 @@ function addFindings(device,body,{now=Date.now()}={}){
   const list=Array.isArray(body?.findings)?body.findings:null;
   if(!list||list.length>50)throw new HidraError(400,"invalid_request","Envie de 1 a 50 achados.");
   const fresh=store.row("SELECT id,game_id,review_from,review_until FROM hidra_devices WHERE id=?",device.id);
-  let accepted=0,room=FINDINGS_PER_HOUR-store.row("SELECT COUNT(*) n FROM hidra_findings WHERE device_id=? AND first_seen>?",device.id,now-3600000).n,flooded=false;
+  let accepted=0,room=FINDINGS_PER_HOUR-store.row("SELECT COUNT(*) n FROM hidra_findings WHERE device_id=? AND first_seen>?",device.id,now-3600000).n,flooded=false,alerted=false;
   const graves=[];
   store.tx(()=>{
     for(const f of list){
@@ -916,6 +934,7 @@ function addFindings(device,body,{now=Date.now()}={}){
         store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen,data_json)
           VALUES(?,?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now,JSON.stringify(cleanData(f?.data)));
         if(severity==="high")graves.push({code,label,detail});
+        if(severity==="high"||severity==="medium")alerted=true;
       }
       accepted++;
     }
@@ -926,6 +945,7 @@ function addFindings(device,body,{now=Date.now()}={}){
   // chamou foi o próprio motor de regras (evita laço).
   if(accepted&&!list.every(f=>f?.code==="RULE_MATCH"))
     try{require("./hidra-regras").evaluateDevice(device,{now});}catch(error){console.error("[HIDRA] regras:",error.message);}
+  if(alerted)try{autoReview(device,now);}catch(error){console.error("[HIDRA] análise automática:",error.message);}
   return {accepted};
 }
 /*
@@ -1187,4 +1207,4 @@ function purgeOld(now=Date.now()){
 module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
   ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
-  startReview,stopReview,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};
+  startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};

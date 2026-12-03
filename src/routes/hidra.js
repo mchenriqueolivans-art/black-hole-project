@@ -19,7 +19,7 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("..
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
 const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/analise","/admin/hidra/servidor"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -241,13 +241,9 @@ async function handleAdmin(req,res,u,session){
     else if(p==="/admin/hidra/assinatura/remover")require("../hidra-assinaturas").removeSignature(session.userId,Number(form.get("id")));
     else if(p==="/admin/hidra/comando")hidra.requestCommand(session.userId,Number(form.get("device_id")),String(form.get("comando")||""));
     else if(p==="/admin/hidra/banir")hidra.ban(session.userId,String(form.get("discord_id")||""),String(form.get("motivo")||""));
+    else if(p==="/admin/hidra/fila/liberar")require("../hidra-veredito").release(session.userId,String(form.get("discord_id")||""),{note:String(form.get("nota")||"")});
+    else if(p==="/admin/hidra/veredito/limites")require("../hidra-veredito").setLimits(session.userId,{graves:form.get("graves"),medios:form.get("medios"),dias:form.get("dias")});
     else if(p==="/admin/hidra/desbanir")hidra.liftBan(session.userId,String(form.get("discord_id")||""));
-    else if(p==="/admin/hidra/analise"){
-      // v1.11: "Iniciar análise" (screenshare) deixa os PCs do jogador em vigia apertada por 30 min; cair agora é grave.
-      const who=String(form.get("discord_id")||"");
-      if(String(form.get("acao")||"")==="encerrar")hidra.stopReview(session.userId,who);
-      else hidra.startReview(session.userId,who);
-    }
     else if(p==="/admin/hidra/servidor"){
       // Aba Discord: marca/desmarca um servidor como de cheat (vale para todos os jogadores).
       const D=require("../hidra-discord");

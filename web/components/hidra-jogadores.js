@@ -43,9 +43,12 @@ function wipeAllForm(session,back){
 function playersTab(session,q,back){
   const {panel,table}=kit();
   const list=hidra.players({q});
+  const verdicts=require("../../src/hidra-veredito").verdicts();
+  const badge=p=>require("./hidra-fila").verdictBadge(verdicts.get(String(p.discord_id)));
   const rows=list.map(p=>`<tr${p.banned?' data-st="banido"':p.alerts?' data-st="alerta"':""}>
       <td><span class="bh-hd-dot" data-on="${p.online?"1":"0"}" aria-hidden="true"></span> <a href="/admin/hidra/jogador/${h(p.discord_id)}"><b>${h(p.name)}</b></a><small class="bh-hd-sub">ID ${h(p.discord_id)}</small></td>
-      <td>${p.banned?'<span class="bh-hd-sev" data-sev="high">Banido</span>':p.online?"Conectado agora":"Último sinal "+h(when(p.last_seen))}</td>
+      <td>${badge(p)}</td>
+      <td>${p.online?"Conectado agora":"Último sinal "+h(when(p.last_seen))}</td>
       <td>${Number(p.pcs)}</td>
       <td>${p.alerts?`<span class="bh-hd-warn">${Number(p.alerts)} aberto(s)</span>`:"—"}</td>
       <td>${Number(p.reports)} telagem(ns) · ${Number(p.prints)} print(s)</td>
@@ -53,8 +56,8 @@ function playersTab(session,q,back){
   const search=`<form method="get" action="/admin/hidra" class="bh-hd-filter"><input type="hidden" name="aba" value="jogadores">
       <label for="hd-q">Buscar</label><input class="bh-input" id="hd-q" name="q" value="${h(q||"")}" maxlength="60" placeholder="Nome, ID do Discord ou nome do PC">
       ${c.button({label:"Buscar",type:"submit",size:"sm"})}</form>`;
-  return search+panel("Jogadores",table("Jogadores do Hidra AC",'<th>Jogador</th><th>Situação</th><th>PCs</th><th>Alertas</th><th>Histórico</th><th></th>',rows,
-    q?"Ninguém encontrado com essa busca.":"Ninguém conectou o Hidra AC ainda.",6),{hint:"Todo mundo que já conectou um PC. Clique para ver as informações do PC e o histórico completo do jogador.",flush:true});
+  return search+panel("Jogadores",table("Jogadores do Hidra AC",'<th>Jogador</th><th>Veredito</th><th>Situação</th><th>PCs</th><th>Alertas</th><th>Histórico</th><th></th>',rows,
+    q?"Ninguém encontrado com essa busca.":"Ninguém conectou o Hidra AC ainda.",7),{hint:"Todo mundo que já conectou um PC. Clique para ver as informações do PC e o histórico completo do jogador.",flush:true});
 }
 
 /*
