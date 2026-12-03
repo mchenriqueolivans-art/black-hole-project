@@ -11,7 +11,7 @@ const {html:h,fmtDayTime}=require("../../src/security");
 
 const kit=()=>require("./admin");
 const when=ms=>ms?fmtDayTime(new Date(Number(ms)).toISOString()):"—";
-const SEV_TAG={high:"GRAVE",medium:"MÉDIO"};
+const SEV_TAG={high:"GRAVE",medium:"MÉDIO",low:"LEVE"};
 
 /** Etiqueta do veredito (Limpo verde, Suspeito laranja, Detectado vermelho). */
 function verdictBadge(v){
@@ -41,10 +41,10 @@ function limitsPanel(session,back){
   const L=V.limits(),B=V.BOUNDS;
   const field=(k,label)=>`<label>${label}<input class="bh-input" type="number" name="${k}" min="${B[k][0]}" max="${B[k][1]}" value="${L[k]}" required></label>`;
   const form=`<form method="post" action="/admin/hidra/veredito/limites" class="bh-hd-sigform">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
-      ${field("graves","Alertas graves para ficar suspeito")}${field("medios","OU alertas médios para ficar suspeito")}${field("dias","Contando os últimos (dias)")}
+      ${field("graves","Alertas graves para ficar suspeito")}${field("medios","OU alertas médios")}${field("leves","OU avisos leves (somados)")}${field("dias","Contando os últimos (dias)")}
       ${c.button({label:"Salvar limites",type:"submit"})}</form>`;
   return panel("Quando alguém vira suspeito",form,
-    {hint:`Hoje: ${L.graves} grave(s) ou ${L.medios} médio(s) abertos nos últimos ${L.dias} dia(s). Leves não contam. Padrão: ${V.DEFAULTS.graves} grave, ${V.DEFAULTS.medios} médios, ${V.DEFAULTS.dias} dias. Se aparecer muito falso alarme, aumente; se passar cheater, diminua.`});
+    {hint:`Hoje: ${L.graves} grave(s) ou ${L.medios} médio(s) ou ${L.leves} leve(s) abertos nos últimos ${L.dias} dia(s). Os leves são sinais fracos: um sozinho não diz nada, muitos juntos dizem. Padrão: ${V.DEFAULTS.graves} grave, ${V.DEFAULTS.medios} médios, ${V.DEFAULTS.leves} leves, ${V.DEFAULTS.dias} dias. Se aparecer muito falso alarme, aumente; se passar cheater, diminua.`});
 }
 
 function queueTab(session,back){
@@ -53,7 +53,7 @@ function queueTab(session,back){
   const stat=(n,label,tone,k)=>`<div class="bh-adm-stat bh-hd-vstat" data-v="${k}"${tone?` data-tone="${tone}"`:""}><b>${Number(n)}</b><span>${h(label)}</span></div>`;
   const stats=`<div class="bh-adm-stats bh-hd-vstats">${stat(count.suspeito,"Suspeitos (na fila)",count.suspeito?"warn":"","suspeito")}${stat(count.detectado,"Detectados (banidos)","","detectado")}${stat(count.limpo,"Limpos","","limpo")}</div>`;
   const list=V.reviewQueue();
-  const rows=list.map(v=>`<tr><td><a href="/admin/hidra/jogador/${h(v.discord_id)}"><b>${h(v.name)}</b></a><small class="bh-hd-sub">${v.graves} grave(s) · ${v.medios} médio(s)</small></td>
+  const rows=list.map(v=>`<tr><td><a href="/admin/hidra/jogador/${h(v.discord_id)}"><b>${h(v.name)}</b></a><small class="bh-hd-sub">${v.graves} grave(s) · ${v.medios} médio(s)${v.leves?" · "+v.leves+" leve(s)":""}</small></td>
       <td>${reasonsList(v)}</td><td>${h(when(v.last_alert))}</td><td>${actions(session,v,back)}</td></tr>`).join("");
   return stats
     +panel("Fila de revisão",table("Jogadores suspeitos",'<th>Jogador</th><th>Por quê</th><th>Último alerta</th><th></th>',rows,

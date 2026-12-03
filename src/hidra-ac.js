@@ -56,6 +56,8 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // Destaque do relatório de telagem (gerado no servidor por src/hidra-telagem.js).
   "REPORT_FLAG",
   // Segurança (servidor): app modificado, sinal de outro PC, Hidra fechado/derrubado com o jogo aberto.
+  // Memória que aprende (src/hidra-memoria.js): peça de PC de banido e Discord de cheat marcado pela staff.
+  "HW_LINK_BANNED","DISCORD_CHEAT_GUILD",
   "APP_UNOFFICIAL","DEVICE_MISMATCH","APP_CLOSED_IN_GAME","APP_SILENT_IN_GAME","APP_FLOOD","APP_UPLOAD_LOSS",
   // v1.7: o próprio app percebe que ficou congelado (processo suspenso) ou sem conseguir falar com o site.
   "APP_SUSPENDED","HEARTBEAT_GAP",
@@ -344,7 +346,7 @@ function pair(body,{ip="",now=Date.now()}={}){
   if(!versionAtLeast(appVersion,POLICY.min_app_version))throw new HidraError(426,"outdated","Seu Hidra AC está desatualizado. Baixe a versão nova no site.");
   const hw=hwidOf(body?.hwid);
   if(!hw.machine)throw new HidraError(400,"invalid_hwid","Não foi possível identificar este PC. Abra o Hidra AC como administrador.");
-  return store.tx(()=>{
+  const paired=store.tx(()=>{
     const row=store.row("SELECT * FROM hidra_pair_codes WHERE code_hash=?",sha256("code:"+code));
     if(!row||row.used_at||row.expires_at<now)throw new HidraError(400,"invalid_code","Código inválido ou vencido. Gere outro no site.");
     store.run("UPDATE hidra_pair_codes SET used_at=? WHERE code_hash=?",now,row.code_hash);
@@ -360,8 +362,12 @@ function pair(body,{ip="",now=Date.now()}={}){
       VALUES(?,?,?,?,?,?,?,?,?,?)`,row.discord_id,sha256("token:"+token),clip(body?.device_name,60)||"PC",hw.machine,hw.board,hw.disk,
       appVersion,HEX64.test(String(body?.build_hash||"").toLowerCase())?String(body.build_hash).toLowerCase():"",now,clip(ip,64));
     store.audit("hidra.paired",Number(info.lastInsertRowid),row.discord_id,clip(body?.device_name,60));
-    return {token,player:{discord_id:row.discord_id,name:accountName(row.discord_id)},policy:policy()};
+    return {token,player:{discord_id:row.discord_id,name:accountName(row.discord_id)},policy:policy(),deviceId:Number(info.lastInsertRowid)};
   });
+  // Frente 3: uma peça igual à de um PC banido vira alerta grave (2 peças já bloquearam acima).
+  const {deviceId,...out}=paired;
+  try{require("./hidra-memoria").checkDevice(deviceId,{now});}catch(error){console.error("[HIDRA] memória (pareamento):",error.message);}
+  return out;
 }
 
 /** Aparelho dono do token (Bearer). 401 revoked se não existir ou foi desconectado. */
@@ -934,7 +940,7 @@ function addFindings(device,body,{now=Date.now()}={}){
         store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen,data_json)
           VALUES(?,?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now,JSON.stringify(cleanData(f?.data)));
         if(severity==="high")graves.push({code,label,detail});
-        if(severity==="high"||severity==="medium")alerted=true;
+        if(severity==="high"||severity==="medium"||severity==="low")alerted=true; // leves também somam (Frente 3)
       }
       accepted++;
     }
@@ -1154,6 +1160,8 @@ function ban(adminId,discordId,reason,{now=Date.now()}={}){
       String(discordId),m.hw_machine,m.hw_board,m.hw_disk,why,String(adminId),now);
   });
   store.audit("hidra.ban",null,String(adminId),String(discordId)+": "+why);
+  // Frente 3: PCs de outras contas com alguma peça igual aos do banido viram alerta.
+  try{require("./hidra-memoria").afterBan(discordId,{now});}catch(error){console.error("[HIDRA] memória (banimento):",error.message);}
   // v1.11: depois de um banimento todo mundo é chamado ao Discord (aviso v1.10) — é a hora de quem tem cheat puxar
   // o cabo/limpar. Todos os outros PCs conectados ficam em análise por 15 min.
   try{

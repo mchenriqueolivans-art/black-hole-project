@@ -79,11 +79,11 @@ test("Liberar descarta os alertas abertos, grava nota e auditoria; alerta novo v
 });
 
 test("limites editáveis: padrão, salvar, recusar fora da faixa",()=>{
-  assert.deepEqual(V.limits(),{graves:1,medios:3,dias:7});
+  assert.deepEqual(V.limits(),{graves:1,medios:3,leves:8,dias:7});
   const p=pc();
   alert(p,"high","um grave");
   V.setLimits(org,{graves:"2",medios:"5",dias:"14"});
-  assert.deepEqual(V.limits(),{graves:2,medios:5,dias:14});
+  assert.deepEqual(V.limits(),{graves:2,medios:5,leves:8,dias:14},"campo que não veio mantém o valor");
   assert.equal(V.verdictOf(p.id).verdict,"limpo","1 grave < 2");
   assert.throws(()=>V.setLimits(org,{graves:0,medios:3,dias:7}),/entre 1 e 10/);
   assert.throws(()=>V.setLimits(org,{graves:1,medios:3,dias:999}),/entre 1 e 60/);

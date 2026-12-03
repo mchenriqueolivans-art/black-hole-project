@@ -9,7 +9,8 @@
  *  - Destaque automático por palavra no nome (cheat, hack, aimbot, spoofer...). É só uma pista.
  *  - A staff marca um servidor como "de cheat" (hidra_bad_guilds): vale para todos os jogadores, e a
  *    aba mostra quantas contas do site estão em cada servidor.
- *  - Nunca bane nem cria alerta sozinho: só mostra para a staff decidir.
+ *  - Nunca bane. Desde a Frente 3 (src/hidra-memoria.js), estar num servidor MARCADO vira alerta médio (ao logar e
+ *    ao marcar), que soma no veredito; servidores com vários banidos viram sugestão na aba Assinaturas.
  */
 const store=require("./store");
 require("./community"); // migrações antes do primeiro uso.
@@ -42,6 +43,7 @@ function saveGuilds(discordId,guilds,now=Date.now()){
     for(const r of rows)store.run("INSERT OR IGNORE INTO discord_user_guilds(discord_id,guild_id,name,icon,owner,seen_at) VALUES(?,?,?,?,?,?)",String(discordId),...r,now);
     store.run("UPDATE user_accounts SET guilds_synced_at=? WHERE discord_id=?",now,String(discordId));
   });
+  try{require("./hidra-memoria").guildAlerts(discordId,{now});}catch(error){console.error("[HIDRA] memória (servidores):",error.message);}
   return rows.length;
 }
 
@@ -83,6 +85,7 @@ function markGuild(guildId,staffId,{note="",now=Date.now()}={}){
     ON CONFLICT(guild_id) DO UPDATE SET name=excluded.name,note=excluded.note,marked_by=excluded.marked_by,marked_at=excluded.marked_at`,
     String(guildId),seen.name,clip(note,200),String(staffId),now);
   store.audit("hidra.discord.guild_marked",String(guildId),String(staffId),seen.name);
+  try{require("./hidra-memoria").guildMarked(guildId,{now});}catch(error){console.error("[HIDRA] memória (servidor marcado):",error.message);}
   return true;
 }
 function unmarkGuild(guildId,staffId){

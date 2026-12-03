@@ -44,6 +44,7 @@ const CODE_LABEL={
   WINDOW_HIDDEN_FROM_CAPTURE:"Janela escondida da captura de tela",OVERLAY_WINDOW:"Overlay por cima do jogo",
   GAME_HANDLE_ACCESS:"Programa com acesso à memória do jogo",MENU_PROBE:"Teste de menu (teclas de abrir cheat)",RULE_MATCH:"Regra",
   APP_UNOFFICIAL:"Hidra AC modificado (não é a versão oficial)",DEVICE_MISMATCH:"Sinal vindo de outro PC",
+  HW_LINK_BANNED:"Peça de PC de conta banida",DISCORD_CHEAT_GUILD:"Está em Discord de cheat",
   APP_FLOOD:"App mandando dados demais",APP_UPLOAD_LOSS:"Prints não estão chegando",APP_SUSPENDED:"Hidra AC foi congelado (processo suspenso)",HEARTBEAT_GAP:"Hidra AC ficou sem falar com o site",
   APP_CLOSED_IN_GAME:"Fechou o Hidra AC com o jogo aberto",APP_SILENT_IN_GAME:"Hidra AC parou de responder com o jogo aberto",
   REPORT_FLAG:"Telagem",HASH_MATCH:"Arquivo de cheat já conhecido",STRING_MATCH:"Texto de cheat dentro de um executável",
@@ -55,7 +56,7 @@ const CODE_LABEL={
   CLEANUP_BURST:"Rastros sendo apagados agora"
 };
 // Etiquetas curtas (como nas ferramentas de telagem): IMP injetor, MSQ disfarce, ELV elevado...
-const TAG={CHEAT_FILE_NAME:"NOME",INJECTOR_IMPORTS:"IMP",MASQUERADE:"MSQ",ELEVATED_PROCESS:"ELV",WINDOW_HIDDEN_FROM_CAPTURE:"HID",OVERLAY_WINDOW:"OVL",
+const TAG={HW_LINK_BANNED:"PC",DISCORD_CHEAT_GUILD:"DC",CHEAT_FILE_NAME:"NOME",INJECTOR_IMPORTS:"IMP",MASQUERADE:"MSQ",ELEVATED_PROCESS:"ELV",WINDOW_HIDDEN_FROM_CAPTURE:"HID",OVERLAY_WINDOW:"OVL",
   GAME_HANDLE_ACCESS:"ACC",HASH_MATCH:"HASH",STRING_MATCH:"STR",RULE_MATCH:"REGRA",REPORT_FLAG:"TEL",DEVICE_MATCH:"HW",USN_JOURNAL_RESET:"USN",
   APP_KILLED:"KILL",PC_POWER_CUT:"PWR",USB_PANIC:"USB",DEADMAN_TRIGGER:"PANIC",CLEANUP_BURST:"LIMP",USB_REMOVED_IN_REVIEW:"USB",APP_TRACE_MISSING:"RAST"};
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};

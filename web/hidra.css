@@ -289,6 +289,7 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-hd-reasons{display:grid;gap:.2rem;min-width:13rem;margin:0;padding:0;list-style:none;font-size:var(--bh-text-xs)}
 .bh-hd-reasons li[data-sev="high"] small{color:#fda4af}
 .bh-hd-reasons li[data-sev="medium"] small{color:#fdba74}
+.bh-hd-reasons li[data-sev="low"] small{color:#fde68a}
 @media (max-width:640px){.bh-hd-vstats{grid-template-columns:1fr}}
 .bh-hd-banpop{display:block}
 .bh-hd-banpop .bh-hd-wipe-form{position:static;width:min(20rem,70vw);margin-top:.5rem;box-shadow:none}

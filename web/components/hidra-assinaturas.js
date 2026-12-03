@@ -51,11 +51,33 @@ function signaturesTab(session,back){
       <td>${Number(f.banned)} banida(s) · ${Number(f.accounts)} conta(s)</td><td>${fileActions(session,f.sha256,f.name,back)}</td></tr>`).join("");
   return panel("Nova assinatura",add,{hint:"Vale para todos os PCs no próximo sinal (até 10 s). Texto (string) é procurado dentro de executáveis sem assinatura digital ou em Downloads/Área de Trabalho/Temp; nunca em documentos nem dentro do jogo."})
     +fileNamesPanel(session,back)
-    +panel("Sugestões",table("Sugestões",'<th>Arquivo</th><th>Impressão digital</th><th>Tamanho</th><th>Onde apareceu</th><th></th>',sug,"Nenhuma sugestão agora. Aparecem aqui arquivos sem assinatura digital vistos em PCs de contas banidas.",5),
+    +panel("Arquivos sugeridos",table("Arquivos sugeridos",'<th>Arquivo</th><th>Impressão digital</th><th>Tamanho</th><th>Onde apareceu</th><th></th>',sug,"Nenhuma sugestão agora. Aparecem aqui arquivos sem assinatura digital vistos em PCs de contas banidas.",5),
       {hint:"Arquivos raros (no máximo 3 contas), sem assinatura digital, que apareceram em PCs de contas banidas. Confira o nome e o caminho antes de marcar. “Marcar como cheat” só alerta; “Hacker confirmado” bane sozinho quem aparecer com o arquivo depois.",flush:true})
+    +discordPanel(session,back)
     +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th>Bane sozinho?</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",8),{hint:"Só bane sozinho o arquivo marcado como \"Hacker confirmado\": quem aparecer com ele depois é banido na hora e a staff recebe o aviso no Discord. Gravidade não bane: \"Marcar como cheat\", texto, nome e alertas graves só alertam. Quem já tinha o arquivo antes da confirmação só vira alerta. Nunca bane arquivo com assinatura digital, nem arquivo visto em mais de 5 contas, nem com a análise pausada. Errou? Remova a assinatura e desbana na página do jogador.",flush:true})
     +probeKeysPanel(session,back)
     +gameExesPanel(session,back);
+}
+
+/**
+ * Discord de cheat (Frente 3, memória que aprende): servidores onde vários banidos estão viram sugestão; marcar um
+ * servidor dá alerta médio a todo jogador do Hidra que está nele (e a quem entrar depois, no próximo login).
+ */
+function discordPanel(session,back){
+  const {panel,table}=kit();
+  const D=require("../../src/hidra-discord"),M=require("../../src/hidra-memoria");
+  const csrf=kit().csrf(session),voltar=`<input type="hidden" name="voltar" value="${h(back)}">`;
+  const btn=(g,acao,label,variant)=>`<form method="post" action="/admin/hidra/servidor" class="bh-hd-inline">${csrf}${voltar}<input type="hidden" name="guild_id" value="${h(g.guild_id)}"><input type="hidden" name="acao" value="${acao}">${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
+  const learned=M.learnedGuilds().map(g=>`<tr><td><b>${h(g.name)}</b>${g.keyword?`<small class="bh-hd-sub">palavra suspeita no nome: “${h(g.keyword)}”</small>`:""}</td>
+      <td>${Number(g.banned)} banida(s) de ${Number(g.members)} conta(s) do site</td><td>${btn(g,"marcar","Marcar como de cheat","danger")}</td></tr>`).join("");
+  const marked=D.badGuilds().map(g=>`<tr><td><b>${h(g.name)}</b>${g.note?`<small class="bh-hd-sub">${h(g.note)}</small>`:""}</td>
+      <td>${Number(g.members)} conta(s) do site · desde ${h(when(g.marked_at))}</td><td>${btn(g,"desmarcar","Desmarcar","ghost")}</td></tr>`).join("");
+  return panel("Discord de cheat: sugeridos",table("Servidores sugeridos",'<th>Servidor</th><th>Quem está nele</th><th></th>',learned,
+      "Nenhuma sugestão agora. Aparecem aqui servidores onde estão 2 ou mais contas banidas (e pelo menos 20% das contas do site que estão nele).",3),
+      {hint:"O Hidra aprende com os banidos: servidor onde vários deles estão provavelmente é de venda ou troca de cheat. Confira o nome antes de marcar. O servidor oficial do BLACK HOLE nunca aparece aqui.",flush:true})
+    +panel("Discord de cheat: marcados",table("Servidores marcados",'<th>Servidor</th><th>Contas</th><th></th>',marked,
+      "Nenhum servidor marcado. Dá para marcar aqui em cima ou na aba Discord da página do jogador.",3),
+      {hint:"Quem está num servidor marcado recebe um alerta médio (uma vez) e soma no veredito. Não bane sozinho. Quem entrar no servidor depois recebe o alerta no próximo login no site.",flush:true});
 }
 
 /**
