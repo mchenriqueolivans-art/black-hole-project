@@ -386,7 +386,7 @@
       var q=list.filter.trim().toLowerCase();
       var people=list.people.filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0;});
       if(list.tab==="guild"&&!list.guild){rows.appendChild(el("p","bh-sala-muted","Você não está em uma guilda deste jogo."));}
-      else if(!people.length){rows.appendChild(el("p","bh-sala-muted",list.tab==="guild"?"Ninguém da guilda para chamar agora.":"Nenhum amigo neste jogo ainda. Use “+ Adicionar amigo”."));}
+      else if(!people.length){rows.appendChild(el("p","bh-sala-muted",list.tab==="guild"?"Ninguém da guilda para chamar agora.":"Nenhum amigo ainda. Use “+ Adicionar amigo”: o amigo vale para todos os jogos."));}
       if(list.tab==="guild")people=people.filter(function(p){return p.online||p.state!=="free";}).concat(people.filter(function(p){return !p.online&&p.state==="free";}));
       people.forEach(function(p){
         var row=el("label","bh-sala-row");row.setAttribute("data-state",p.state);
@@ -419,8 +419,8 @@
     }).catch(fail);
   }
   function renderAdd(s){
-    s.appendChild(el("p","bh-sala-muted","Busque pelo nick ou ID do jogo. Depois que ele aceitar a amizade, aparece na lista para chamar."));
-    var input=el("input","bh-sala-search");input.type="search";input.placeholder="Nick ou ID do jogo";input.setAttribute("aria-label","Nick ou ID do jogo");s.appendChild(input);
+    s.appendChild(el("p","bh-sala-muted","Busque pelo nick ou ID de qualquer jogo, ou pelo nome da conta. O amigo vale para todos os jogos: depois que ele aceitar, aparece aqui para chamar."));
+    var input=el("input","bh-sala-search");input.type="search";input.placeholder="Nick, ID do jogo ou nome";input.setAttribute("aria-label","Nick, ID do jogo ou nome");s.appendChild(input);
     var res=el("div","bh-sala-rows");s.appendChild(res);
     var t=null;
     input.addEventListener("input",function(){clearTimeout(t);t=setTimeout(function(){
@@ -431,7 +431,7 @@
           var row=el("div","bh-sala-row");row.appendChild(face(p,"bh-sala-rowface"));var nm=el("span","bh-sala-rowname");nm.appendChild(el("b",null,p.name));row.appendChild(nm);
           var label={none:"+ Adicionar",sent:"Enviado ✓",friend:"Já é amigo",received:"Aceitar"}[p.relation];
           var b=btn(label,"bh-sala-mini");b.disabled=p.relation==="sent"||p.relation==="friend";
-          b.addEventListener("click",function(){api("POST","/api/social/"+encodeURIComponent(game)+"/amigos",{alvo:p.id}).then(function(x){b.textContent=x.status==="friend"?"Amigos ✓":"Enviado ✓";b.disabled=true;}).catch(fail);});
+          b.addEventListener("click",function(){api("POST","/api/social/amigos",{alvo:p.id}).then(function(x){b.textContent=x.status==="friend"?"Amigos ✓":"Enviado ✓";b.disabled=true;}).catch(fail);});
           row.appendChild(b);res.appendChild(row);
         });
       }).catch(fail);

@@ -218,8 +218,6 @@ function cupAction(t,{session,loginHref,full}){
   if(full)return `<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}">Vagas esgotadas</a>`;
   return `<a class="bh-btn bh-gt-cta" href="/sala/nova/${Number(t.id)}">Inscrever meu time</a>`;
 }
-/** Abertura da página do jogo (dono, 2026-12-01: "próxima copa em destaque" em todos os jogos):
- *  fundo com as cores da arte do jogo, bem desfocadas; à direita, o cartão da próxima copa. */
 /** Imagem do tipo de campeonato no jogo (dono, 2026-12-01: "todo Contra Squad tem a mesma imagem,
  *  toda Eliminatória outra", geradas no ChatGPT). Sem imagem própria, usa a arte do jogo. */
 function typeArt(gameId,typeId){
@@ -268,7 +266,7 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   const allIcon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
   const types=market?"":[ALL,LIVE,...TYPES].map(x=>{
     const count=byType.get(x.id).length;
-    return `<li><a class="bh-gt-type${x===LIVE?" is-live":""}${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" title="${h(x.text)}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}?tipo=${h(x.id)}#campeonatos"${x.id===sel.id?' aria-current="true"':""}>
+    return `<li><a class="bh-gt-type${x===LIVE?" is-live":""}${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" title="${h(x.text)}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}?tipo=${h(x.id)}"${x.id===sel.id?' aria-current="true"':""}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${x===LIVE?liveIcon:x===ALL?allIcon:iconOf(x.id)}"/></svg><b>${h(x.name)}</b><em${count?"":' class="is-zero"'}>${count}</em></a></li>`;
   }).join("");
   // Contagem da próxima copa no pé da lateral (dono, 2026-12-02, modelo A4 do quadro).

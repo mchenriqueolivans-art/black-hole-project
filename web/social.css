@@ -121,3 +121,4 @@
 .bh-chat-mini[data-variant="bad"]{background:#dc2626}
 .bh-chat-mini[data-variant="bad"]:hover{background:#b91c1c}
 .bh-chat-mini[data-variant="ok"]:disabled,.bh-chat-mini[data-variant="bad"]:disabled{opacity:.5}
+.bh-chat-list>.bh-chat-input{flex:none;width:100%}
