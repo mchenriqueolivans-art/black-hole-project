@@ -208,7 +208,7 @@ function createScene(container,canvas,mode,dockArg){
     const w=Math.max(1,rect.width),h=Math.max(1,rect.height);
     // Telas pequenas/fracas: menos pixels para manter 60fps. A cena fixa da home
     // (dock) cobre a página inteira, então também fica um pouco abaixo.
-    const weak=window.innerWidth<720||(navigator.hardwareConcurrency||8)<=4;
+    const weak=window.innerWidth<720||(navigator.hardwareConcurrency||8)<=4||document.documentElement.classList.contains("bh-lite");
     const base=Math.min(window.devicePixelRatio||1,weak?1.25:dock?1.5:1.75);
     const ratio=Math.max(Math.min(base,1),base*state.quality);
     const rw=Math.round(w),rh=Math.round(h);

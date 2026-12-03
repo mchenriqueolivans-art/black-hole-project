@@ -43,7 +43,7 @@
   summary();
   // ---- tempo real (servidor do chat): avisos curtos; sem conexão, consulta periódica ----
   var live={on:false,es:null,retry:0};
-  setInterval(function(){if(!live.on||Date.now()-lastSummary>60000)summary();},8000);
+  setInterval(function(){if(document.hidden)return;if(!live.on||Date.now()-lastSummary>60000)summary();},8000);
   function onAviso(){
     summary();
     if(!win.hidden){

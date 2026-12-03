@@ -291,3 +291,66 @@
   },true);
   window.BHUI={toast:toast,confirm:confirmBox};
 })();
+
+/*
+ * Economia de processamento (dono, 2026-12-03: "não ficar pesado no PC do pessoal").
+ * Nada some e o site continua animando sempre; só deixa de gastar onde ninguém vê:
+ *  1. Animação infinita (brilhos, giros, pulsos) que saiu da tela fica parada e volta
+ *     do mesmo ponto quando a pessoa rola até ela. Quem pausa é o atributo
+ *     [data-bh-off] (CSS em ui.css), então o hover/pausa próprios de cada tela seguem valendo.
+ *  2. PC fraco (até 4 núcleos, até 4 GB, economia de dados ou quadros lentos medidos no
+ *     próprio navegador) ganha html.bh-lite: o vidro perde só o desfoque do fundo, que é
+ *     o efeito mais caro para a placa de vídeo. Cores, animações e funções ficam iguais.
+ */
+(function(){
+  "use strict";
+  var root=document.documentElement;
+  // ---- 2. PC fraco ----------------------------------------------------------
+  var KEY="bh-lite-v1",nav=navigator;
+  function lite(){root.classList.add("bh-lite");}
+  try{
+    var saved=localStorage.getItem(KEY);
+    if(saved&&Date.now()-Number(saved)<7*864e5)lite();
+  }catch(e){}
+  if((nav.hardwareConcurrency&&nav.hardwareConcurrency<=4)||(nav.deviceMemory&&nav.deviceMemory<=4)||(nav.connection&&nav.connection.saveData))lite();
+  if(!root.classList.contains("bh-lite")&&window.requestAnimationFrame){
+    // Mede ~2 s de quadros depois de a página assentar; abaixo de ~35 quadros/s liga a economia
+    // e lembra por 7 dias. Aba escondida não conta (o navegador segura os quadros).
+    var n=0,sum=0,prev=0;
+    var step=function(t){
+      if(document.hidden){prev=0;return requestAnimationFrame(step);}
+      if(prev){var d=t-prev;if(d<250){sum+=d;n++;}}
+      prev=t;
+      if(n<120)return requestAnimationFrame(step);
+      if(sum/n>28.5){lite();try{localStorage.setItem(KEY,String(Date.now()));}catch(e){}}
+    };
+    setTimeout(function(){requestAnimationFrame(step);},1500);
+  }
+  // ---- 1. animação infinita fora da tela -----------------------------------
+  if(!("IntersectionObserver" in window)||typeof document.getAnimations!=="function")return;
+  var watched=typeof WeakSet==="function"?new WeakSet():null;
+  if(!watched)return;
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting)e.target.removeAttribute("data-bh-off");
+      else e.target.setAttribute("data-bh-off","");
+    });
+  },{rootMargin:"160px 0px"});
+  function scan(){
+    var list;try{list=document.getAnimations();}catch(e){return;}
+    for(var i=0;i<list.length;i++){
+      var a=list[i],fx=a.effect,el=fx&&fx.target;
+      if(!el||el.nodeType!==1||watched.has(el))continue;
+      var t=fx.getTiming?fx.getTiming():null;
+      if(!t||t.iterations!==Infinity)continue;
+      // Fixo na tela (fundo, cursor, barra de aviso) está sempre visível: fica de fora.
+      if(getComputedStyle(el).position==="fixed")continue;
+      watched.add(el);io.observe(el);
+    }
+  }
+  var timer=0;
+  function later(){if(!timer)timer=setTimeout(function(){timer=0;scan();},600);}
+  if(document.readyState==="complete")later();else window.addEventListener("load",later);
+  setTimeout(scan,400);
+  if("MutationObserver" in window)new MutationObserver(later).observe(document.body||root,{childList:true,subtree:true,attributes:true,attributeFilter:["class","hidden","open"]});
+})();

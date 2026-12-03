@@ -63,7 +63,7 @@ function run(intro){
   let W=1,H=1,dpr=1,cx=0,cy=0,h=24,maxR=500;
   const anchor=intro.querySelector("[data-intro-anchor]");
   function size(){
-    W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);
+    W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,document.documentElement.classList.contains("bh-lite")?1.25:2);
     canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
     locate();
   }
