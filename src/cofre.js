@@ -1,0 +1,177 @@
+"use strict";
+/*
+ * Cofre (dono, 2026-12-03): o único lugar do site onde dinheiro é aceito ou recusado.
+ *
+ * Camadas, todas obrigatórias:
+ * 1. Endereço secreto: COFRE_PATH (24 a 64 letras/números). Sem ele o cofre não existe. Não fica
+ *    dentro de /admin e nada no site aponta para ele. Quem não pode entrar recebe o mesmo
+ *    "Página não encontrada" de qualquer endereço inventado.
+ * 2. Conta: só os IDs do Discord em COFRE_IDS (vazio = só o dono), com a sessão de painel em dia
+ *    (login do Discord com verificação em duas etapas, cai após 30 min sem uso).
+ * 3. Senha do cofre: guardada só como hash scrypt (sal aleatório). 5 erros travam o cofre por
+ *    30 minutos. Abrir o cofre vale 10 minutos, preso à sessão e ao endereço do cofre.
+ * 4. Cada decisão (pagar/recusar saque, aceitar/recusar depósito) pede a senha de novo.
+ * Tudo vai para a auditoria (audit_logs, eventos "cofre.*").
+ *
+ * Depósito: o Mercado Pago confirma sozinho (webhook confere valor, moeda e recebedor). O que não
+ * bate cai em 'review' e só sai daqui. Saque: a pessoa pede, o dono faz o Pix e marca "pago" aqui;
+ * quando a API de pagamentos for ligada, o "pagar" é o ponto para disparar a transferência.
+ */
+const crypto=require("node:crypto");
+const store=require("./store");
+const referrals=require("./referrals");
+
+const OWNER_ID="1005627760485597236";
+const UNLOCK_MS=10*60*1000;
+const MAX_FAILS=5;
+const LOCK_MS=30*60*1000;
+const SCRYPT={N:32768,r:8,p:1,maxmem:64*1024*1024};
+
+function fail(message,code){const e=new Error(message);e.code=code;e.expose=true;throw e;}
+
+/* ---------- endereço e quem entra ---------- */
+function slug(){
+  const s=String(process.env.COFRE_PATH||"").trim().replace(/^\/+|\/+$/g,"");
+  return /^[A-Za-z0-9_-]{24,64}$/.test(s)?s:"";
+}
+function base(){const s=slug();return s?"/"+s:"";}
+function isCofrePath(path){
+  const b=base(),p=String(path||"").split("?")[0];
+  return Boolean(b)&&(p===b||p.startsWith(b+"/"));
+}
+function allowedIds(){
+  const list=String(process.env.COFRE_IDS||"").split(",").map(x=>x.trim()).filter(x=>/^\d{16,22}$/.test(x));
+  return new Set(list.length?list:[OWNER_ID]);
+}
+const allowed=id=>allowedIds().has(String(id||""));
+
+/* ---------- senha ---------- */
+function hashPassword(password){
+  const salt=crypto.randomBytes(16);
+  const key=crypto.scryptSync(String(password),salt,32,SCRYPT);
+  return ["scrypt",SCRYPT.N,SCRYPT.r,SCRYPT.p,salt.toString("base64"),key.toString("base64")].join("$");
+}
+function matchesHash(password,stored){
+  const parts=String(stored||"").split("$");
+  if(parts.length!==6||parts[0]!=="scrypt")return false;
+  const [,N,r,p,salt,key]=parts;
+  const want=Buffer.from(key,"base64");
+  if(want.length<16)return false;
+  const got=crypto.scryptSync(String(password),Buffer.from(salt,"base64"),want.length,{N:Number(N),r:Number(r),p:Number(p),maxmem:SCRYPT.maxmem});
+  return crypto.timingSafeEqual(want,got);
+}
+const state=()=>store.row("SELECT * FROM cofre_state WHERE id=1")||{pass_hash:null,fails:0,locked_until:0};
+const hasPassword=()=>Boolean(state().pass_hash);
+/** A senha pode ser (re)criada só quando não existe, ou com COFRE_REDEFINIR_SENHA=1 na hospedagem. */
+const canSetPassword=()=>!hasPassword()||process.env.COFRE_REDEFINIR_SENHA==="1";
+
+function checkStrength(password){
+  const p=String(password||"");
+  if(p.length<10)fail("A senha do cofre precisa ter pelo menos 10 caracteres.","fraca");
+  if(p.length>128)fail("Senha longa demais (máximo 128 caracteres).","fraca");
+  if(/^(.)\1+$/.test(p)||/^(?:0123456789|1234567890|senha|password)/i.test(p))fail("Senha fácil demais. Misture letras, números e símbolos.","fraca");
+}
+function setPassword(actor,password,confirm){
+  if(!allowed(actor))fail("Sem permissão.","negado");
+  if(!canSetPassword())fail("A senha do cofre já existe.","negado");
+  checkStrength(password);
+  if(String(password)!==String(confirm||""))fail("As duas senhas não são iguais.","diferente");
+  const redefining=hasPassword();
+  store.run("INSERT OR IGNORE INTO cofre_state(id) VALUES(1)");
+  store.run("UPDATE cofre_state SET pass_hash=?,set_by=?,set_at=CURRENT_TIMESTAMP,fails=0,locked_until=0 WHERE id=1",hashPassword(password),String(actor));
+  store.audit(redefining?"cofre.senha.redefinida":"cofre.senha.criada",null,actor,"");
+}
+/** Confere a senha. Errar 5 vezes seguidas trava o cofre por 30 minutos (para todos). */
+function verify(actor,password,now=Date.now()){
+  if(!allowed(actor))fail("Sem permissão.","negado");
+  const s=state();
+  if(!s.pass_hash)fail("Crie a senha do cofre primeiro.","sem-senha");
+  if(Number(s.locked_until)>now)fail(`Cofre travado por excesso de tentativas. Tente de novo em ${Math.ceil((Number(s.locked_until)-now)/60000)} min.`,"travado");
+  if(typeof password!=="string"||!password||password.length>128||!matchesHash(password,s.pass_hash)){
+    const fails=Number(s.fails||0)+1;
+    if(fails>=MAX_FAILS){
+      store.run("UPDATE cofre_state SET fails=0,locked_until=? WHERE id=1",now+LOCK_MS);
+      store.audit("cofre.travado",null,actor,"5 senhas erradas");
+      console.warn("[COFRE] travado por 30 min após 5 senhas erradas");
+      fail("Senha errada. O cofre foi travado por 30 minutos.","travado");
+    }
+    store.run("UPDATE cofre_state SET fails=? WHERE id=1",fails);
+    store.audit("cofre.senha.errada",null,actor,`tentativa ${fails}/${MAX_FAILS}`);
+    fail(`Senha errada. Restam ${MAX_FAILS-fails} tentativa(s) antes de travar.`,"senha");
+  }
+  if(Number(s.fails))store.run("UPDATE cofre_state SET fails=0 WHERE id=1");
+  return true;
+}
+
+/* ---------- cofre aberto (10 min, preso à sessão) ---------- */
+const unlocked=new Map();
+const sha=v=>crypto.createHash("sha256").update(String(v)).digest("hex");
+function unlock(actor,sessionKey,password,now=Date.now()){
+  verify(actor,password,now);
+  for(const [k,v] of unlocked)if(v.exp<=now)unlocked.delete(k);
+  while(unlocked.size>=50)unlocked.delete(unlocked.keys().next().value);
+  const token=crypto.randomBytes(32).toString("hex");
+  unlocked.set(sha(token),{actor:String(actor),session:sha(sessionKey),exp:now+UNLOCK_MS});
+  store.audit("cofre.aberto",null,actor,"");
+  return token;
+}
+function isUnlocked(token,actor,sessionKey,now=Date.now()){
+  if(!/^[a-f0-9]{64}$/.test(String(token||"")))return false;
+  const entry=unlocked.get(sha(token));
+  if(!entry)return false;
+  if(entry.exp<=now){unlocked.delete(sha(token));return false;}
+  return entry.actor===String(actor)&&entry.session===sha(sessionKey)&&allowed(actor);
+}
+function lock(token){if(token)unlocked.delete(sha(token));}
+
+/* ---------- decisões (cada uma pede a senha) ---------- */
+const id=v=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<1)fail("Pedido inválido.","invalido");return n;};
+function decideWithdrawal(actor,password,withdrawalId,action,reason=""){
+  verify(actor,password);
+  const wid=id(withdrawalId);
+  const w=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
+  if(!w)fail("Saque não encontrado.","invalido");
+  if(w.status!=="requested")fail("Esse saque já foi resolvido.","resolvido");
+  if(action!=="pagar"&&action!=="recusar")fail("Ação inválida.","invalido");
+  referrals.decideWithdrawal(wid,action==="pagar"?"paid":"rejected",actor);
+  store.audit(action==="pagar"?"cofre.saque.pago":"cofre.saque.recusado",null,actor,
+    JSON.stringify({id:wid,quem:w.discord_id,valor:w.amount_cents,motivo:String(reason||"").slice(0,200)}));
+  return w;
+}
+function decideDeposit(actor,password,depositId,action,reason=""){
+  verify(actor,password);
+  const did=id(depositId);
+  const d=store.row("SELECT * FROM wallet_deposits WHERE id=?",did);
+  if(!d)fail("Depósito não encontrado.","invalido");
+  if(action==="aceitar"){
+    // Só o que caiu em análise (o Mercado Pago avisou, mas algo não bateu) pode ser aceito à mão.
+    if(d.status!=="review")fail("Só depósito em análise pode ser aceito aqui. Os outros o Mercado Pago confirma sozinho.","resolvido");
+    store.run("UPDATE wallet_deposits SET status='approved',approved_at=CURRENT_TIMESTAMP,decided_by=?,decided_at=CURRENT_TIMESTAMP WHERE id=? AND status='review'",String(actor),did);
+  }else if(action==="recusar"){
+    if(!["review","pending"].includes(d.status))fail("Esse depósito já foi resolvido.","resolvido");
+    store.run("UPDATE wallet_deposits SET status='refused',decided_by=?,decided_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('review','pending')",String(actor),did);
+  }else fail("Ação inválida.","invalido");
+  store.audit(action==="aceitar"?"cofre.deposito.aceito":"cofre.deposito.recusado",null,actor,
+    JSON.stringify({id:did,quem:d.discord_id,valor:d.amount_cents,motivo:String(reason||"").slice(0,200)}));
+  return d;
+}
+
+/* ---------- o que a tela mostra ---------- */
+function overview(){
+  const name="COALESCE(u.display_name,u.username,x.discord_id) name,u.username";
+  const withdrawals=store.all(`SELECT x.*,${name},
+      (SELECT COALESCE(SUM(amount_cents),0) FROM wallet_deposits d WHERE d.discord_id=x.discord_id AND d.status='approved' AND d.approved_at>=datetime('now','-7 days')) recent_deposits
+    FROM referral_withdrawals x LEFT JOIN user_accounts u ON u.discord_id=x.discord_id
+    ORDER BY (x.status='requested') DESC,x.id DESC LIMIT 100`);
+  const deposits=store.all(`SELECT x.*,${name} FROM wallet_deposits x LEFT JOIN user_accounts u ON u.discord_id=x.discord_id
+    ORDER BY (x.status='review') DESC,x.id DESC LIMIT 100`);
+  const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE event LIKE 'cofre.%' OR event LIKE 'wallet.deposit.%' ORDER BY id DESC LIMIT 30");
+  const open=withdrawals.filter(w=>w.status==="requested");
+  return {withdrawals,deposits,log,
+    openCount:open.length,openTotal:open.reduce((s,w)=>s+Number(w.amount_cents),0),
+    reviewCount:deposits.filter(d=>d.status==="review").length,
+    depositedToday:Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE status='approved' AND approved_at>=datetime('now','-1 day')").v)};
+}
+
+module.exports={base,isCofrePath,allowed,hasPassword,canSetPassword,setPassword,verify,unlock,isUnlocked,lock,
+  decideWithdrawal,decideDeposit,overview,hashPassword,matchesHash,UNLOCK_MS,money:referrals.money};

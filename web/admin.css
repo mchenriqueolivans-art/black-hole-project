@@ -511,3 +511,11 @@
 .bh-adm-error{display:grid;gap:.6rem}
 .bh-adm-error-msg{margin:0;padding:.8rem 1rem;border-radius:12px;border:1px solid rgba(248,113,113,.4);background:rgba(127,29,29,.18);color:#fecaca;font-weight:600}
 .bh-adm-error .bh-hint{margin:0}
+
+/* Cofre (dono, 2026-12-03): painel privado de pagamentos. */
+.bh-cofre-form{display:grid;gap:.9rem;max-width:380px}
+.bh-cofre-decide{display:grid;gap:.4rem;min-width:220px}
+.bh-cofre-decide .bh-input{padding:.45rem .6rem;font-size:.85rem}
+.bh-cofre-warn{margin-top:.35rem;font-size:.78rem;color:#fbbf24}
+.bh-cofre-flash[data-tone="danger"]{border-color:rgba(248,113,113,.45);color:#fecaca;background:rgba(127,29,29,.25)}
+.bh-adm tr[data-open="1"] td{background:rgba(124,58,237,.07)}

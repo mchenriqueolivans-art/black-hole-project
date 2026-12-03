@@ -30,6 +30,7 @@ const {createWebhookRoute}=require("./routes/webhook");
 const hidraRoutes=require("./routes/hidra");
 const hermesRoutes=require("./routes/hermes");
 const {createSquadPages}=require("./routes/squad-pages");
+const {createCofreRoutes}=require("./routes/cofre");
 const {createLimiter}=require("./rate-limit");
 const requestContext=require("./request-context");
 const {safeReturnPath}=require("./validate");
@@ -52,6 +53,7 @@ const apiRoutes=createApiRoutes({json,readBody,getSession:req=>accountRoutes.get
 const squadPages=createSquadPages({send,redirect,errorPage});
 const onWebhook=createWebhookRoute({send,readBody,processMercadoPagoEvent});
 const session=req=>accountRoutes.getSession(req);
+const cofreRoutes=createCofreRoutes({send,redirect,errorPage,readBody,cookies});
 
 function tooMany(res,limit,isApi,isGuildAjax=false){
   const retry={"Retry-After":String(limit.retryAfter)};
@@ -78,6 +80,8 @@ async function route(req,res,u,current) {
   const method=req.method;
   const isApi=u.pathname.startsWith("/api/");
   const isGuildAjax=u.pathname.startsWith("/guildas/")&&String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
+  // Cofre (endereço secreto): antes de tudo, para que visitante e conta sem permissão vejam o 404 comum.
+  if(await cofreRoutes.handle(req,res,u,current)) return;
   // Hermes Optimizer: /hermes/entrar leva quem não está logado direto ao Discord (sem a tela de login) e volta.
   if(await hermesRoutes.handleMember(req,res,u,current)) return;
   if(!current&&!(((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))||(method==="GET"&&visitorCanRead(u.pathname)))){

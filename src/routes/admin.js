@@ -25,7 +25,7 @@ const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/comecar","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/pontuacao/cronograma","/admin/oficial",
-  "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
+  "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -92,7 +92,6 @@ function backFor(pathname,id,form){
   const area=(backUrl,backLabel,active,crumbs)=>({backUrl,backLabel,active,crumbs});
   if(pathname==="/admin/produto"||pathname==="/admin/produto/ativar")
     return area(pathname==="/admin/produto"?"/admin/loja?aba=novo":"/admin/loja","Ir para a Loja","shop",[["Loja","/admin/loja"]]);
-  if(pathname==="/admin/afiliados/saque")return area("/admin/afiliados","Ir para Afiliados","referrals",[["Afiliados","/admin/afiliados"]]);
   if(pathname.startsWith("/admin/denuncias/"))return area("/admin/denuncias","Ir para Denúncias","home",[["Administração","/admin"],["Denúncias","/admin/denuncias"]]);
   if(pathname==="/admin/verificado")return area("/admin/verificados","Ir para Verificados","verified",[["Verificados","/admin/verificados"]]);
   if(pathname==="/admin/criar")return area("/admin/campeonatos/novo","Começar de novo","new",[["Campeonatos","/admin/campeonatos"],["Novo campeonato","/admin/campeonatos/novo"]]);
@@ -144,12 +143,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       licensing.setProductActive(pid,form.get("active")==="1");
       return redirect(res,"/admin/loja");
     }
-    // Programa de afiliados: marcar saque Pix como pago (ou recusar, devolvendo ao saldo).
-    if(u.pathname==="/admin/afiliados/saque"){
-      try{require("../referrals").decideWithdrawal(form.get("id"),form.get("status"),sess.userId);}
-      catch(error){return adminError(res,error,sess,backFor(u.pathname,0,form));}
-      return redirect(res,"/admin/afiliados");
-    }
+    // Saque (pagar/recusar) saiu do painel (dono, 2026-12-03): só no Cofre, com senha própria.
     // Denúncias do chat (dono, 2026-12-01): descartar, remover a mensagem ou silenciar quem abusou.
     if(u.pathname==="/admin/denuncias/decidir"){
       try{require("../social").decideReport(sess.userId,Number(form.get("report_id")),String(form.get("acao")||""));}

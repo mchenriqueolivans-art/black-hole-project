@@ -830,6 +830,41 @@ const MIGRATIONS=Object.freeze([
         expires_at INTEGER NOT NULL,
         used_at INTEGER
       );`)
+  },
+  {
+    version:38,
+    name:"cofre_pagamentos",
+    // 2026-12-03 (dono): Cofre — painel privado (endereço secreto + Discord com 2FA + senha própria)
+    // onde só o dono aceita ou recusa saques e depósitos que caíram em análise. A senha fica só como
+    // hash scrypt; erros seguidos travam o cofre. Depósito ganha 'refused' e quem decidiu.
+    up:db=>db.exec(`
+      CREATE TABLE IF NOT EXISTS cofre_state (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        pass_hash TEXT,
+        set_by TEXT,
+        set_at TEXT,
+        fails INTEGER NOT NULL DEFAULT 0,
+        locked_until INTEGER NOT NULL DEFAULT 0
+      );
+      INSERT OR IGNORE INTO cofre_state(id) VALUES(1);
+      CREATE TABLE wallet_deposits_v38 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','reversed','review','refused')),
+        preference_id TEXT,
+        payment_id TEXT UNIQUE,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        approved_at TEXT,
+        decided_by TEXT,
+        decided_at TEXT
+      );
+      INSERT INTO wallet_deposits_v38(id,discord_id,amount_cents,status,preference_id,payment_id,created_at,approved_at)
+        SELECT id,discord_id,amount_cents,status,preference_id,payment_id,created_at,approved_at FROM wallet_deposits;
+      DROP TABLE wallet_deposits;
+      ALTER TABLE wallet_deposits_v38 RENAME TO wallet_deposits;
+      CREATE INDEX wallet_deposits_user ON wallet_deposits(discord_id,status);
+      CREATE INDEX wallet_deposits_status ON wallet_deposits(status,id);`)
   }
 ]);
 

@@ -83,7 +83,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   // Para onde ir depois do login. returnTo já chega validado como caminho interno.
   // Quem não é da organização nunca é devolvido para dentro de /admin.
   function afterLogin(destination,isAdmin,returnTo) {
-    const wantsAdmin=Boolean(returnTo)&&(returnTo==="/admin"||returnTo.startsWith("/admin/"));
+    const wantsAdmin=Boolean(returnTo)&&(returnTo==="/admin"||returnTo.startsWith("/admin/")||require("./cofre").isCofrePath(returnTo));
     if(isAdmin&&(destination==="admin"||wantsAdmin)) return wantsAdmin?returnTo:"/admin";
     // Regra do dono (2026-11-20): quem cria a conta ou entra cai direto no próprio perfil.
     // Só segue para outro lugar quando o login foi pedido no meio de uma ação (inscrição, guilda...).
@@ -135,7 +135,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const adminById=config.adminIds.has(user.id);
     const mfaOk=user.mfa_enabled===true;
     let isAdmin=adminById&&mfaOk;
-    const wantsPanel=destination==="admin"||(Boolean(returnTo)&&(returnTo==="/admin"||returnTo.startsWith("/admin/")));
+    const wantsPanel=destination==="admin"||(Boolean(returnTo)&&(returnTo==="/admin"||returnTo.startsWith("/admin/")||require("./cofre").isCofrePath(returnTo)));
     if(adminById&&!mfaOk&&wantsPanel)
       return invalid(res,"Para abrir o painel, ative a verificação em duas etapas (2FA) na sua conta do Discord: Configurações > Minha conta > Ativar autenticação em duas etapas. Depois entre de novo.");
     // O acesso ao painel de organização depende de permissões do servidor,
