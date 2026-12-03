@@ -67,19 +67,21 @@ test("planos do Hermes: o link do app escolhe plano e pagamento; pagamento desli
   assert.equal(lic.product("hermes-1-ano").price_cents,27990);
   assert.equal(lic.product("hermes-30-dias").price_cents,3458);
 
-  const html=await (await get("/loja?produto=hermes-3-meses&pagamento=cartao",sAna)).text();
-  assert.ok(html.indexOf('id="hermes"')<html.indexOf("data-shop-promo"),"vindo do app, os planos aparecem primeiro");
+  // Oculto no site por enquanto (dono, 2026-12-03): nem a página nem o link do app mostram os planos.
+  const shop=require("../web/components/shop");
+  assert.equal(shop.HERMES_VISIBLE,false);
+  const oculto=await (await get("/loja?produto=hermes-3-meses&pagamento=cartao",sAna)).text();
+  assert.doesNotMatch(oculto,/id="hermes"|hermes-3-meses/,"Hermes oculto na loja");
+
+  // A seção continua pronta para quando for ligada.
+  const products=lic.products({activeOnly:true});
+  const html=shop.hermesSection({csrf:"t"},products,{produto:"hermes-3-meses",pagamento:"cartao",visible:true});
   assert.match(html,/value="hermes-3-meses" checked/);
   assert.match(html,/value="cartao" checked/);
   assert.match(html,/Pagamento em breve/,"com o Mercado Pago desligado, o botão diz a verdade");
   assert.match(html,/Economize 33%/,"1 ano: R\$ 23,33/mês contra R\$ 34,58");
-
-  const padrao=await (await get("/loja",sAna)).text();
-  assert.match(padrao,/value="hermes-1-ano" checked/,"sem link, o plano anual vem marcado");
-  assert.match(padrao,/value="pix" checked/);
-  assert.ok(padrao.indexOf('id="hermes"')>padrao.indexOf("data-shop-promo"));
-
-  const visitante=await (await get("/loja?produto=hermes-15-dias")).text();
+  assert.match(shop.hermesSection({csrf:"t"},products,{visible:true}),/value="hermes-1-ano" checked/,"sem link, o plano anual vem marcado");
+  const visitante=shop.hermesSection(null,products,{produto:"hermes-15-dias",visible:true});
   assert.match(visitante,/href="\/entrar\?next=%2Floja%3Fproduto%3Dhermes-15-dias%26pagamento%3Dpix%23hermes"/,"visitante entra e volta ao plano");
   assert.doesNotMatch(visitante,/name="csrf"/);
 

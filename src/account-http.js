@@ -468,6 +468,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Só funciona com pagamentos ligados (homologados); senão, bloqueia aqui.
       if(path==="/loja/comprar") {
         if(!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
+        if(newShop.isHermes(String(form.get("slug")||""))&&!newShop.HERMES_VISIBLE) throw new Error("O Hermes Optimizer ainda não está à venda. Nenhuma cobrança foi iniciada.");
         const created=licensing.createOrder(session.userId,form.get("slug"));
         const mp=require("./mercadopago");
         const checkout=await mp.checkoutOrder(licensing.product(created.product_id),created);

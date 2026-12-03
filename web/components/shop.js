@@ -192,8 +192,12 @@ function merchCard([shots,name,cat,line,shape]){
 const HERMES_MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-6-meses":6,"hermes-1-ano":12};
 const HERMES_SLUGS=Object.keys(HERMES_MONTHS);
 const isHermes=slug=>Object.prototype.hasOwnProperty.call(HERMES_MONTHS,slug);
+// 2026-12-03 (dono): Hermes oculto no site por enquanto. Os produtos continuam cadastrados;
+// para mostrar de novo, troque para true (a compra também só abre com isto ligado).
+const HERMES_VISIBLE=false;
 
-function hermesSection(session,products,{produto="",pagamento=""}={}){
+function hermesSection(session,products,{produto="",pagamento="",visible=HERMES_VISIBLE}={}){
+  if(!visible)return "";
   const plans=HERMES_SLUGS.map(slug=>products.find(p=>p.slug===slug)).filter(Boolean);
   if(!plans.length)return "";
   const chosen=isHermes(produto)&&plans.some(p=>p.slug===produto)?produto:(plans.find(p=>p.slug==="hermes-1-ano")||plans[0]).slug;
@@ -245,7 +249,7 @@ function hermesSection(session,products,{produto="",pagamento=""}={}){
 function shopPage(session,{affiliateSent=false,produto="",pagamento=""}={}){
   const products=licensing.products({activeOnly:true});
   // Quem chega pelo app (link com ?produto=hermes-…) vê os planos primeiro.
-  const fromApp=isHermes(produto);
+  const fromApp=HERMES_VISIBLE&&isHermes(produto);
   const hermes=hermesSection(session,products,{produto,pagamento});
   const cat=p=>p.category||"otimizador";
   const itens=products.filter(p=>cat(p)==="item");
@@ -331,4 +335,4 @@ function redeemDone(session,productName){
     </div></div></section>`;
   return c.page({title:"Código resgatado",body});
 }
-module.exports={redeemPage,shopPage,redeemDone,merchCard,HERMES_SLUGS};
+module.exports={redeemPage,shopPage,redeemDone,merchCard,HERMES_SLUGS,HERMES_VISIBLE,hermesSection,isHermes};
