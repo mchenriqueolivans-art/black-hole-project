@@ -48,14 +48,14 @@ test("saque: até o saldo, um pedido por vez, e a carteira mostra o pedido em an
   const me=user();
   const r=await wallet.startDeposit(me,"30",{mp:fakeMp});
   wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:30}));
-  assert.throws(()=>wallet.withdraw(me,{amount:"40",pixKey:"email@teste.com"}),/maior que o seu saldo/);
-  assert.throws(()=>wallet.withdraw(me,{amount:"5",pixKey:"email@teste.com"}),/mínimo/);
-  wallet.withdraw(me,{amount:"20",pixKey:"email@teste.com"});
-  assert.throws(()=>wallet.withdraw(me,{amount:"10",pixKey:"email@teste.com"}),/já tem um saque/);
+  assert.throws(()=>wallet.withdraw(me,{amount:"40",pixKey:"529.982.247-25"}),/maior que o seu saldo/);
+  assert.throws(()=>wallet.withdraw(me,{amount:"5",pixKey:"529.982.247-25"}),/mínimo/);
+  wallet.withdraw(me,{amount:"20",pixKey:"529.982.247-25"});
+  assert.throws(()=>wallet.withdraw(me,{amount:"10",pixKey:"529.982.247-25"}),/já tem um saque/);
   const s=wallet.summary(me);
   assert.equal(s.available,1000);
   assert.equal(s.pendingWithdrawal.amount_cents,2000);
-  assert.equal(s.lastPixKey,"email@teste.com");
+  assert.equal(s.cpf,"529.***.***-25","CPF ligado à conta, mascarado");
 });
 
 test("histórico: campeão ganha a parte do prêmio menos a inscrição; quem perdeu fica com o − da inscrição",()=>{
@@ -90,7 +90,7 @@ test("saque: o jogador cancela o próprio pedido em andamento e o valor volta ao
   const me=user(),other=user();
   const r=await wallet.startDeposit(me,"30",{mp:fakeMp});
   wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:30}));
-  const {id}=wallet.withdraw(me,{amount:"25",pixKey:"12345678900"});
+  const {id}=wallet.withdraw(me,{amount:"25",pixKey:"111.444.777-35"});
   assert.equal(wallet.summary(me).available,500);
   assert.throws(()=>wallet.cancelWithdrawal(other,id),/não pode mais ser cancelado/,"só o dono cancela");
   wallet.cancelWithdrawal(me,id);
@@ -98,7 +98,20 @@ test("saque: o jogador cancela o próprio pedido em andamento e o valor volta ao
   assert.equal(s.available,3000,"valor voltou");
   assert.equal(s.pendingWithdrawal,null);
   assert.equal(s.withdrawals[0].status,"cancelled");
-  assert.equal(s.withdrawals[0].pix_key,"123•••900","chave mascarada");
+  assert.equal(s.withdrawals[0].pix_key,"111.***.***-35","CPF mascarado");
   assert.throws(()=>wallet.cancelWithdrawal(me,id),/não pode mais/);
   assert.throws(()=>referrals.decideWithdrawal(id,"paid","admin"),/já foi resolvido/,"painel não paga saque cancelado");
+});
+
+test("saque só por CPF válido, um CPF por conta e o mesmo CPF não serve para outra conta",async()=>{
+  const a=user(),b=user();
+  for(const who of [a,b]){const r=await wallet.startDeposit(who,"50",{mp:fakeMp});wallet.applyVerifiedDeposit(pay(r.id));}
+  assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"meu@email.com"}),/CPF válido/,"e-mail não");
+  assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"111.111.111-11"}),/CPF válido/,"CPF inválido");
+  const {id}=wallet.withdraw(a,{amount:"10",pixKey:"390.533.447-05"});
+  wallet.cancelWithdrawal(a,id);
+  assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"529.982.247-25"}),/já está ligada ao CPF 390\.\*\*\*/,"conta presa ao primeiro CPF");
+  wallet.withdraw(a,{amount:"10",pixKey:""});
+  assert.equal(wallet.summary(a).withdrawals[0].pix_key,"390.***.***-05","sem digitar, usa o CPF ligado");
+  assert.throws(()=>wallet.withdraw(b,{amount:"10",pixKey:"39053344705"}),/outra conta/);
 });

@@ -128,8 +128,8 @@ function referralsPage(session,{flash="",error=""}={}){
       <p>Disponível: <b>${h(money(d.balance.available))}</b>. A organização paga em até ${h(referrals.PAYOUT_DAYS)}.</p>
       <label for="aff-amount">Valor (R$)</label>
       <input class="bh-input" id="aff-amount" name="amount" inputmode="decimal" required pattern="\\d{1,6}([.,]\\d{1,2})?" value="${h(String(Math.floor(d.balance.available/100)))}">
-      <label for="aff-pix">Chave Pix</label>
-      <input class="bh-input" id="aff-pix" name="pix_key" required minlength="5" maxlength="77" autocomplete="off" placeholder="CPF, celular, e-mail ou chave aleatória">
+      <label for="aff-pix">CPF (chave Pix)</label>
+      <input class="bh-input" id="aff-pix" name="pix_key" required minlength="11" maxlength="14" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
       <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Cancelar</button><button type="submit" class="bh-aff-cta">Pedir saque</button></div>
     </form>
   </dialog>

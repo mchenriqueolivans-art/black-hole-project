@@ -92,15 +92,15 @@ test("saque via Pix: mínimo, saldo, um pedido aberto por vez e decisão no pain
   for(let i=0;i<4;i++){const x=user();referrals.attachReferral(x,code);play(x,50);referrals.syncPlayer(x);}
   const bal=referrals.balance(inviter).available;
   assert.ok(bal>=1000,"saldo suficiente para o teste");
-  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"5",pixKey:"meu@email.com"}),/mínimo/);
-  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"99999",pixKey:"meu@email.com"}),/maior que o seu saldo/);
+  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"5",pixKey:"529.982.247-25"}),/mínimo/);
+  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"99999",pixKey:"529.982.247-25"}),/maior que o seu saldo/);
   assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"10",pixKey:"x"}),/chave Pix/);
-  const id=referrals.requestWithdrawal(inviter,{amount:"10,00",pixKey:"meu@email.com"});
+  const id=referrals.requestWithdrawal(inviter,{amount:"10,00",pixKey:"529.982.247-25"});
   assert.equal(referrals.balance(inviter).available,bal-1000);
-  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"10",pixKey:"meu@email.com"}),/em andamento/);
+  assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"10",pixKey:"529.982.247-25"}),/em andamento/);
   referrals.decideWithdrawal(id,"rejected","admin");
   assert.equal(referrals.balance(inviter).available,bal,"recusado volta ao saldo");
-  const id2=referrals.requestWithdrawal(inviter,{amount:"10",pixKey:"meu@email.com"});
+  const id2=referrals.requestWithdrawal(inviter,{amount:"10",pixKey:"529.982.247-25"});
   referrals.decideWithdrawal(id2,"paid","admin");
   assert.equal(referrals.balance(inviter).paid,1000);
   assert.throws(()=>referrals.decideWithdrawal(id2,"paid","admin"),/já foi resolvido/);

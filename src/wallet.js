@@ -133,8 +133,7 @@ function matches(discordId,limit=40){
 function summary(discordId){
   const b=referrals.balance(discordId);
   const pending=store.row("SELECT amount_cents,created_at FROM referral_withdrawals WHERE discord_id=? AND status='requested' ORDER BY id DESC LIMIT 1",discordId)||null;
-  const last=store.row("SELECT pix_key FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 1",discordId);
-  return {available:b.available,pendingWithdrawal:pending,lastPixKey:last?last.pix_key:"",
+  return {available:b.available,pendingWithdrawal:pending,cpf:referrals.maskCpf(referrals.boundCpf(discordId)),
     minDeposit:MIN_DEPOSIT_CENTS,maxDeposit:MAX_DEPOSIT_CENTS,minWithdrawal:referrals.MIN_WITHDRAWAL_CENTS,payoutDays:referrals.PAYOUT_DAYS,
     matches:matches(discordId),
     withdrawals:store.all("SELECT id,amount_cents,pix_key,status,created_at,decided_at FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId)
@@ -142,7 +141,7 @@ function summary(discordId){
 }
 
 /** Chave Pix mostrada no histórico: só o começo e o fim. */
-function maskPix(key){const k=String(key||"");return k.length<=6?k:k.slice(0,3)+"•••"+k.slice(-3);}
+function maskPix(key){const d=String(key||"").replace(/\D/g,"");return d.length===11?referrals.maskCpf(d):String(key||"").slice(0,3)+"•••";}
 function cancelWithdrawal(discordId,id){referrals.cancelWithdrawal(discordId,id);return {cancelled:true};}
 function withdraw(discordId,{amount,pixKey}){
   const id=referrals.requestWithdrawal(discordId,{amount,pixKey});

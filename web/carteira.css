@@ -35,6 +35,9 @@
 .bh-wallet-field{display:flex;flex-direction:column;gap:5px;font-size:.74rem;color:#a59cc0;font-weight:700}
 .bh-wallet-field input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#0d0a18;color:#fff;font:inherit;font-size:.92rem}
 .bh-wallet-field input:focus{outline:2px solid #a78bfa;outline-offset:0;border-color:transparent}
+.bh-wallet-cpf{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:#0d0a18;border:1px solid rgba(167,139,250,.3);font-size:.8rem;color:#a59cc0}
+.bh-wallet-cpf b{color:#fff;font-size:.95rem;letter-spacing:.02em}
+.bh-wallet-cpf small{margin-left:auto;color:#8b80a8;font-size:.72rem}
 .bh-wallet-inrow{display:flex;gap:6px}
 .bh-wallet-all{flex:none;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-weight:800;font-size:.8rem;cursor:pointer}
 .bh-wallet-go{padding:12px;border:0;border-radius:12px;font:inherit;font-weight:900;font-size:.95rem;cursor:pointer}

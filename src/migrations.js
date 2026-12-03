@@ -784,7 +784,13 @@ const MIGRATIONS=Object.freeze([
       DROP TABLE referral_withdrawals;
       ALTER TABLE referral_withdrawals_v36 RENAME TO referral_withdrawals;
       CREATE INDEX referral_withdrawals_owner ON referral_withdrawals(discord_id,id);
-      CREATE INDEX referral_withdrawals_status ON referral_withdrawals(status,id);`)
+      CREATE INDEX referral_withdrawals_status ON referral_withdrawals(status,id);
+      -- Saque só por CPF (dono, 2026-12-03): um CPF por conta, e o mesmo CPF não serve para outra conta.
+      CREATE TABLE account_pix_cpf (
+        discord_id TEXT PRIMARY KEY,
+        cpf TEXT NOT NULL UNIQUE CHECK(length(cpf)=11),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );`)
   }
 ]);
 

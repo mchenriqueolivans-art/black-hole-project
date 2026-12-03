@@ -160,20 +160,41 @@ function dashboard(discordId){
     player:{level:ply,count:played,next:PLAYER_STEPS[ply+1]??null}};
 }
 
-const cleanPix=value=>String(value??"").replace(/[\u0000-\u001f\u007f]/g,"").trim();
-/** Pedido de saque via Pix: um pedido aberto por vez, mínimo de R$ 10, até o saldo. */
+/* Saque só por CPF (dono, 2026-12-03). Um CPF por conta: o primeiro saque liga o CPF à conta e
+   os próximos só vão para ele; um CPF já ligado a outra conta é recusado. */
+function cpfDigits(value){return String(value??"").replace(/\D/g,"");}
+function validCpf(value){
+  const d=cpfDigits(value);
+  if(!/^\d{11}$/.test(d)||/^(\d)\1{10}$/.test(d))return false;
+  const dv=n=>{let sum=0;for(let i=0;i<n;i++)sum+=Number(d[i])*(n+1-i);const r=(sum*10)%11;return r===10?0:r;};
+  return dv(9)===Number(d[9])&&dv(10)===Number(d[10]);
+}
+const fmtCpf=d=>`${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6,9)}-${d.slice(9)}`;
+const maskCpf=d=>d?`${d.slice(0,3)}.***.***-${d.slice(9)}`:"";
+function boundCpf(discordId){const r=store.row("SELECT cpf FROM account_pix_cpf WHERE discord_id=?",String(discordId));return r?r.cpf:"";}
+/** Pedido de saque via Pix (CPF): um pedido aberto por vez, mínimo de R$ 10, até o saldo. */
 function requestWithdrawal(discordId,{amount,pixKey}){
   const reais=String(amount??"").trim().replace(",",".");
   if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(reais))throw new Error("Valor inválido. Use reais, por exemplo 25 ou 25,50.");
   const cents=Math.round(Number(reais)*100);
-  const key=cleanPix(pixKey);
-  if(key.length<5||key.length>77)throw new Error("Informe a sua chave Pix (CPF, celular, e-mail ou chave aleatória).");
   if(cents<MIN_WITHDRAWAL_CENTS)throw new Error(`O saque mínimo é ${money(MIN_WITHDRAWAL_CENTS)}.`);
   return store.tx(()=>{
+    const bound=boundCpf(discordId);
+    const typed=cpfDigits(pixKey);
+    const cpf=bound&&!typed?bound:typed;
+    if(!validCpf(cpf))throw new Error("Informe um CPF válido. Por enquanto o saque é só para chave Pix CPF.");
+    if(bound&&cpf!==bound)throw new Error(`Sua conta já está ligada ao CPF ${maskCpf(bound)}. O saque só vai para esse CPF.`);
+    if(!bound){
+      if(store.row("SELECT 1 FROM account_pix_cpf WHERE cpf=?",cpf))throw new Error("Esse CPF já está ligado a outra conta.");
+    }
     if(store.row("SELECT 1 FROM referral_withdrawals WHERE discord_id=? AND status='requested'",discordId))
       throw new Error("Você já tem um saque em andamento. Espere ele ser pago para pedir outro.");
     if(cents>balance(discordId).available)throw new Error("O valor é maior que o seu saldo disponível.");
-    const id=Number(store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key) VALUES(?,?,?)",discordId,cents,key).lastInsertRowid);
+    if(!bound){
+      store.run("INSERT INTO account_pix_cpf(discord_id,cpf) VALUES(?,?)",String(discordId),cpf);
+      store.audit("account.cpf.bound",null,discordId,maskCpf(cpf));
+    }
+    const id=Number(store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key) VALUES(?,?,?)",discordId,cents,fmtCpf(cpf)).lastInsertRowid);
     store.audit("referral.withdrawal.requested",null,discordId,JSON.stringify({id,amount_cents:cents}));
     return id;
   });
@@ -199,4 +220,4 @@ function decideWithdrawal(id,status,actor){
 
 module.exports={LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,
   money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
-  syncPlayer,syncTournament,syncInvitees,balance,dashboard,requestWithdrawal,cancelWithdrawal,withdrawalQueue,decideWithdrawal};
+  syncPlayer,syncTournament,syncInvitees,balance,dashboard,requestWithdrawal,cancelWithdrawal,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};

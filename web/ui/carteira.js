@@ -139,9 +139,17 @@
       p.appendChild(el("span",null,"A organização paga em até "+(d.payoutDays||"3 dias úteis")+". Mudou de ideia? Cancele no histórico abaixo e o valor volta para o saldo."));
       box.appendChild(p);return;
     }
-    var key=el("label","bh-wallet-field");key.appendChild(el("span",null,"Chave Pix"));
-    var k=el("input");k.type="text";k.placeholder="CPF, celular, e-mail ou chave aleatória";k.autocomplete="off";k.maxLength=77;k.value=d&&d.lastPixKey||"";
-    key.appendChild(k);box.appendChild(key);
+    // Saque só por CPF, um CPF por conta (dono, 2026-12-03): depois do primeiro saque o CPF fica travado.
+    var k=null;
+    if(d&&d.cpf){
+      var lock=el("div","bh-wallet-cpf");lock.appendChild(el("span",null,"Pix para o CPF"));lock.appendChild(el("b",null,d.cpf));
+      lock.appendChild(el("small",null,"ligado à sua conta"));box.appendChild(lock);
+    }else{
+      var key=el("label","bh-wallet-field");key.appendChild(el("span",null,"Seu CPF (chave Pix)"));
+      k=el("input");k.type="text";k.inputMode="numeric";k.placeholder="000.000.000-00";k.autocomplete="off";k.maxLength=14;
+      k.addEventListener("input",function(){var x=k.value.replace(/\D/g,"").slice(0,11);k.value=x.replace(/^(\d{3})(\d)/,"$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/,"$1.$2.$3").replace(/\.(\d{3})(\d{1,2})$/,".$1-$2");});
+      key.appendChild(k);box.appendChild(key);
+    }
     var val=el("label","bh-wallet-field");val.appendChild(el("span",null,"Valor"));
     var row=el("span","bh-wallet-inrow");var v=el("input");v.type="text";v.inputMode="decimal";v.placeholder="R$ 0,00";v.autocomplete="off";
     var all=el("button","bh-wallet-all","Tudo");all.type="button";
@@ -150,12 +158,12 @@
     var btn=el("button","bh-wallet-go is-saq","Pedir saque");btn.type="button";btn.disabled=state.busy;
     btn.addEventListener("click",function(){
       state.busy=true;btn.disabled=true;
-      api("POST","/api/carteira/saque",{valor:v.value,chave:k.value}).then(function(){
+      api("POST","/api/carteira/saque",{valor:v.value,chave:k?k.value:""}).then(function(){
         state.busy=false;state.note="Saque pedido. A organização paga por Pix em até "+(d&&d.payoutDays||"3 dias úteis")+".";state.noteKind="ok";return load();
       }).catch(function(e){state.busy=false;state.note=e.message;state.noteKind="err";render();});
     });
     box.appendChild(btn);
-    box.appendChild(el("p","bh-wallet-hint","Mínimo "+brl(d?d.minWithdrawal:1000)+" · um pedido por vez · o Pix vai para a chave informada"));
+    box.appendChild(el("p","bh-wallet-hint",d&&d.cpf?"Mínimo "+brl(d.minWithdrawal)+" · um pedido por vez":"Só CPF, e um por conta: o primeiro saque liga o CPF à sua conta · mínimo "+brl(d?d.minWithdrawal:1000)));
   }
 
   function place(){
