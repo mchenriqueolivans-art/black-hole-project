@@ -109,3 +109,15 @@
 .bh-chat-av--guild img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .bh-chat-tabs button .bh-chat-count{margin-left:6px}
 .bh-chat-ttl{margin:0;padding:4px 12px 8px;font-size:.7rem;color:var(--bh-violet-mute,#a78bfa);text-align:center;opacity:.8}
+/* Convite de squad no chat (dono, 2026-12-03): resumido, verde = aceitar, vermelho = recusar. */
+.bh-chat-squad{display:flex;flex-direction:column;gap:2px;min-width:200px}
+.bh-chat-squad-tag{font-size:.62rem;font-weight:800;letter-spacing:.14em;color:#c4b5fd;opacity:1}
+.bh-chat-squad-team{font-size:.98rem;font-weight:800;line-height:1.2}
+.bh-chat-squad-line{font-size:.74rem;opacity:.75}
+.bh-chat-squad .bh-chat-invite-acts{margin-top:.5rem}
+.bh-chat-squad .bh-chat-mini{flex:1;padding:7px 12px}
+.bh-chat-mini[data-variant="ok"]{background:#16a34a}
+.bh-chat-mini[data-variant="ok"]:hover{background:#15803d}
+.bh-chat-mini[data-variant="bad"]{background:#dc2626}
+.bh-chat-mini[data-variant="bad"]:hover{background:#b91c1c}
+.bh-chat-mini[data-variant="ok"]:disabled,.bh-chat-mini[data-variant="bad"]:disabled{opacity:.5}

@@ -82,6 +82,7 @@ const SOCIAL_ROUTES=[
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/pagar$`),access:"member",write:true,run:safe(ctx=>squads.pay(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/confirmar$`),access:"member",write:true,run:safe(ctx=>squads.confirmFree(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/sair$`),access:"member",write:true,run:safe(ctx=>squads.leave(me(ctx),ctx.params[0]))},
+  {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/cancelar-inscricao$`),access:"member",write:true,run:safe(ctx=>squads.cancelRegistration(me(ctx),ctx.params[0],{remove:body(ctx).excluir===true}))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/remover$`),access:"member",write:true,run:safe(ctx=>squads.kick(me(ctx),ctx.params[0],String(body(ctx).id||"")))},
   // Código do Hidra AC do próprio jogador (campeonato começou): copiado sem aparecer na tela.
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/hidra-codigo$`),access:"member",write:true,run:safe(ctx=>squads.hidraCode(me(ctx),ctx.params[0]))},

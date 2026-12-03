@@ -235,10 +235,29 @@
             }else{
               b.appendChild(el("small","bh-chat-invite-state",{pending:"aguardando resposta",accepted:"aceito ✓",declined:"recusado",expired:"vencido",cancelled:"não vale mais"}[gi.status]||""));
             }
+          }else if(m.kind==="squad_invite"&&m.squad){
+            // Convite de squad que venceu no popup (dono, 2026-12-03): cartão curto com Aceitar (verde) e Recusar (vermelho).
+            var sq=m.squad;b.classList.add("bh-chat-invite","bh-chat-squad");
+            b.appendChild(el("small","bh-chat-squad-tag","CONVITE DE SQUAD"));
+            b.appendChild(el("b","bh-chat-squad-team",sq.team||"Time"));
+            if(sq.tournament)b.appendChild(el("span","bh-chat-squad-line",sq.tournament+" · "+(sq.you_pay?"R$ "+(sq.you_pay/100).toFixed(2).replace(".",","):"Grátis")+" · "+sq.filled+" de "+sq.titulares));
+            if(sq.canAnswer){
+              var sacts=el("span","bh-chat-invite-acts");
+              var sy=el("button","bh-chat-mini","Aceitar");sy.type="button";sy.setAttribute("data-variant","ok");
+              var sn=el("button","bh-chat-mini","Recusar");sn.type="button";sn.setAttribute("data-variant","bad");
+              var answer=function(acao){sy.disabled=sn.disabled=true;api("POST","/api/convites/"+sq.id,{acao:acao}).then(function(x){
+                if(x&&x.status==="accepted"&&x.room_id){window.location.href="/sala/"+x.room_id;return;}
+                sacts.replaceWith(el("small","bh-chat-invite-state","recusado"));}).catch(function(e){sy.disabled=sn.disabled=false;alertErr(e);});};
+              sy.addEventListener("click",function(){answer("accept");});
+              sn.addEventListener("click",function(){answer("decline");});
+              sacts.appendChild(sy);sacts.appendChild(sn);b.appendChild(sacts);
+            }else{
+              b.appendChild(el("small","bh-chat-invite-state",{pending:"aguardando resposta",accepted:"aceito ✓",declined:"recusado",expired:"vencido",cancelled:"não vale mais"}[sq.status]||""));
+            }
           }else{
             var txt=el("span",null,m.body);if(m.kind==="removed")txt.className="bh-chat-removed";b.appendChild(txt);
           }
-          if(!m.mine&&m.kind!=="removed"){
+          if(!m.mine&&m.kind!=="removed"&&m.kind!=="squad_invite"){
             var flag=el("button","bh-chat-flag","⚑");flag.type="button";flag.title="Denunciar mensagem";flag.setAttribute("aria-label","Denunciar mensagem");
             flag.addEventListener("click",function(){
               var why=window.prompt("Denunciar esta mensagem para a organização? Conte o motivo (opcional):","");

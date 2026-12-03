@@ -313,13 +313,32 @@
   }
   function renderFoot(){
     var f=ui.foot;f.textContent="";
+    // Time inscrito: o líder tem 30 min para cancelar a inscrição ou excluir o time (dono, 2026-12-03).
+    if(data.room.status==="confirmed"&&data.me.captain&&data.cancel_ms>0){
+      var mins=Math.max(1,Math.ceil(data.cancel_ms/60000));
+      var wrap=el("div","bh-sala-cancel");
+      wrap.appendChild(el("span","bh-sala-muted","Mudou de ideia? Você tem "+mins+(mins===1?" minuto":" minutos")+" para desfazer a inscrição."));
+      var acts=el("span","bh-sala-cancel-acts");
+      var undo=el("button","bh-sala-link","Cancelar inscrição");undo.type="button";
+      undo.addEventListener("click",function(){
+        if(!window.confirm("Cancelar a inscrição? O time sai do campeonato e volta a montar, com os mesmos jogadores."))return;
+        api("POST","/api/salas/"+roomId+"/cancelar-inscricao",{}).then(function(){toast("Inscrição cancelada. O time voltou a montar.");load();}).catch(fail);
+      });
+      var del=el("button","bh-sala-link is-danger","Excluir time");del.type="button";
+      del.addEventListener("click",function(){
+        if(!window.confirm("Excluir o time? A inscrição é cancelada e a sala some para todos. Não dá para desfazer."))return;
+        api("POST","/api/salas/"+roomId+"/cancelar-inscricao",{excluir:true}).then(function(){location.href="/jogo/"+game;}).catch(fail);
+      });
+      acts.appendChild(undo);acts.appendChild(del);wrap.appendChild(acts);f.appendChild(wrap);
+      return;
+    }
     if(data.room.status!=="open")return;
     var cap=data.me.captain;
     if(cap&&data.paid_cents>0)return;
     if(!cap&&data.me.paid)return;
-    var a=el("button","bh-sala-link is-danger",cap?"Desfazer sala":"Sair da sala");a.type="button";
+    var a=el("button","bh-sala-link is-danger",cap?"Excluir time":"Sair da sala");a.type="button";
     a.addEventListener("click",function(){
-      if(!window.confirm(cap?"Desfazer a sala? Todos saem e os convites são cancelados.":"Sair desta sala?"))return;
+      if(!window.confirm(cap?"Excluir o time? Todos saem e os convites são cancelados.":"Sair desta sala?"))return;
       api("POST","/api/salas/"+roomId+"/sair").then(function(){location.href="/jogo/"+game;}).catch(fail);
     });
     f.appendChild(a);
@@ -377,7 +396,7 @@
         row.appendChild(box);
         var f=face(p,"bh-sala-rowface");var dot=el("i","bh-chat-dot");dot.setAttribute("data-on",p.online?"1":"0");f.appendChild(dot);row.appendChild(f);
         var nm=el("span","bh-sala-rowname");nm.appendChild(el("b",null,p.name));nm.appendChild(el("small",null,(p.role?p.role+" · ":"")+(p.online?"online":"offline")));row.appendChild(nm);
-        var st={in:["✓ No squad","ok"],sent:["⏳ Aguardando","wait"],no:["✕ Recusou","bad"],expired:["⌛ Não respondeu","muted"],cancelled:["Convite cancelado","muted"],busy:["Em outro time","muted"]}[p.state];
+        var st={in:["✓ No squad","ok"],sent:["⏳ Aguardando","wait"],no:["✕ Recusou","bad"],expired:["⌛ Não respondeu","muted"],chat:["💬 Convite no chat","wait"],cancelled:["Convite cancelado","muted"],busy:["Em outro time","muted"]}[p.state];
         if(st){var lab=el("span","bh-sala-rowstate",st[0]);lab.setAttribute("data-kind",st[1]);row.appendChild(lab);}
         rows.appendChild(row);
       });

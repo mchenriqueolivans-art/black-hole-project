@@ -106,4 +106,38 @@ test("time confirmado incompleto no modo teste: desligou o modo teste, o código
   const r2=squads.createRoom(cap2,t.id,"Time do ADM");
   squads.adminConfirm(r2.id,"1");
   assert.equal(squads.view(cap2,r2.id).room.status,"confirmed","confirmação do ADM fica");
+  // Reabriu as inscrições depois da confirmação do ADM: o time incompleto volta a montar e o código funciona.
+  store.updateStatus(t.id,"closed","1");
+  store.reopenTournament(t.id,"inscricoes","1");
+  const mate2=user();
+  assert.equal(squads.joinByCode(mate2,squads.room(r2.id).code).id,r2.id,"entrou pelo código depois de reabrir");
+  assert.equal(squads.room(r2.id).status,"open");
+});
+
+test("líder cancela a inscrição ou exclui o time em até 30 min; depois não dá mais",()=>{
+  const squads=require("../src/squads");
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:"1",title:"Copa Cancelar",startsAt:"2027-02-05T20:00",mode:"solo",teamSize:1,capacity:8,feeCents:0,rounds:2});
+  store.updateStatus(t.id,"open","1");
+  const mk=name=>{const cap=user();const r=squads.createRoom(cap,t.id,name);squads.setPrize(cap,r.id,"equal");squads.confirmFree(cap,r.id);return {cap,r:squads.room(r.id)};};
+  const now=Date.now();
+  // cancelar: volta a montar com os mesmos jogadores
+  const a=mk("Time Cancela");
+  assert.throws(()=>squads.cancelRegistration(user(),a.r.id,{},now),/Só o líder/);
+  assert.ok(squads.view(a.cap,a.r.id).cancel_ms>0,"botão aparece para o líder");
+  assert.equal(squads.cancelRegistration(a.cap,a.r.id,{},now).status,"open");
+  assert.equal(squads.room(a.r.id).status,"open");
+  assert.equal(store.row("SELECT status FROM registrations WHERE id=?",a.r.registration_id).status,"cancelled");
+  // e pode se inscrever de novo
+  assert.equal(squads.confirmFree(a.cap,a.r.id).confirmed,true);
+  // excluir: a sala some
+  const b=mk("Time Exclui");
+  assert.equal(squads.cancelRegistration(b.cap,b.r.id,{remove:true},now).status,"deleted");
+  assert.equal(squads.room(b.r.id).status,"cancelled");
+  // depois de 30 min, não dá mais
+  const c=mk("Time Atrasado");
+  assert.throws(()=>squads.cancelRegistration(c.cap,c.r.id,{},now+squads.CANCEL_MS+60000),/30 minutos/);
+  assert.equal(squads.view(c.cap,c.r.id,null,now+squads.CANCEL_MS+60000).cancel_ms,0,"botão some");
+  // campeonato começou: também não
+  store.updateStatus(t.id,"closed","1");
+  assert.throws(()=>squads.cancelRegistration(c.cap,c.r.id,{},now),/já começou/);
 });

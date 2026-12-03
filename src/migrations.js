@@ -713,6 +713,13 @@ const MIGRATIONS=Object.freeze([
       DROP TABLE hidra_signatures;
       ALTER TABLE hidra_signatures_new RENAME TO hidra_signatures;
       CREATE UNIQUE INDEX hidra_signatures_active ON hidra_signatures(kind,value) WHERE removed_at IS NULL;`)
+  },
+  {
+    version:33,
+    name:"convite_squad_no_chat",
+    // 2026-12-03 (dono): convite de squad que vence no popup vai para o chat como cartão. Marca simples (in_chat=1)
+    // em vez de um status novo, para não reconstruir a tabela por causa do CHECK.
+    up:db=>db.exec("ALTER TABLE squad_invites ADD COLUMN in_chat INTEGER NOT NULL DEFAULT 0")
   }
 ]);
 

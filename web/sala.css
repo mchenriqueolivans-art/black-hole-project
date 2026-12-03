@@ -457,3 +457,8 @@
 .bh-sala-slot.is-invite:hover .bh-sala-ring,.bh-sala-slot.is-invite:focus-visible .bh-sala-ring{transform:scale(1.08);background:rgba(124,58,237,.35);border:1px solid rgba(196,181,253,.7);color:#fff}
 .bh-sala-slot.is-invite:hover .bh-sala-muted,.bh-sala-slot.is-invite:focus-visible .bh-sala-muted{color:#c4b5fd}
 @media (prefers-reduced-motion:reduce){.bh-sala-slot.is-invite:hover{transform:none}}
+
+/* Líder desfaz a inscrição em até 30 min (dono, 2026-12-03): discreto, no rodapé da sala. */
+.bh-sala-cancel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 18px;padding:12px 18px;border-radius:14px;
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:.8rem;text-align:center}
+.bh-sala-cancel-acts{display:inline-flex;gap:18px}

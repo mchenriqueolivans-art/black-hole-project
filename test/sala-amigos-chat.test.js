@@ -114,11 +114,23 @@ test("sala: convite de 15 s, quem aceita entra na próxima vaga, 30 s para chama
   assert.equal(inv.you_pay,125,"R$ 5 dividido em 4");
   squads.respond(y,inv.id,"accept",now+1000);
   assert.equal(squads.view(cap,r.id).slots[1].member.id,y,"primeiro a aceitar vira titular 2");
-  // convite de x vence em 15 s
-  ok(()=>squads.respond(x,squads.pendingInvites(x,now)[0].id,"accept",now+16000),/tempo do convite/);
-  // chamar x de novo antes de 30 s é ignorado; depois de 30 s volta a valer
-  assert.equal(squads.invite(cap,r.id,[x],now+20000).sent.length,0);
-  assert.equal(squads.invite(cap,r.id,[x],now+31000).sent.length,1);
+  // convite de x vence em 15 s sem resposta: some do popup e vira cartão no chat privado (dono, 2026-12-03)
+  const xInv=squads.pendingInvites(x,now)[0].id;
+  assert.equal(squads.pendingInvites(x,now+16000).length,0,"popup sumiu");
+  const card=social.messages(x,"all",cap).find(m=>m.kind==="squad_invite");
+  assert.ok(card,"cartão no chat");
+  assert.equal(card.squad.canAnswer,true);
+  assert.equal(card.squad.team,"Void Squad");
+  assert.equal(social.messages(cap,"all",x).find(m=>m.kind==="squad_invite").squad.canAnswer,false,"capitão só vê aguardando");
+  squads.respond(x,xInv,"accept",now+17000);
+  assert.ok(squads.view(cap,r.id).slots.some(s=>s.member&&s.member.id===x),"aceitou pelo chat e entrou");
+  assert.equal(social.messages(x,"all",cap).find(m=>m.kind==="squad_invite").squad.status,"accepted");
+  // z também foi para o chat; chamar z de novo antes de 30 s é ignorado; depois de 30 s volta o popup e o cartão antigo deixa de valer
+  const zCard=social.messages(z,"all",cap).find(m=>m.kind==="squad_invite");
+  assert.equal(squads.invite(cap,r.id,[z],now+20000).sent.length,0);
+  assert.equal(squads.invite(cap,r.id,[z],now+31000).sent.length,1);
+  assert.equal(squads.chatInviteView(z,zCard.squad.id).status,"cancelled");
+  // quem não é amigo (só guilda) não recebe no chat: o convite só vence
 });
 
 test("sala completa: prêmio, pagamento simulado dividido e confirmação na chave",()=>{

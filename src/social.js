@@ -240,6 +240,7 @@ function messages(me,gameId,target,afterId=0){
     const out={id:r.id,mine:r.sender_id===String(me),from:{id:p.id,name:p.name,avatar:p.avatar},body:r.body,at:r.created_at,kind:r.kind||"text"};
     if(out.kind==="removed")out.body="Mensagem removida pela moderação.";
     if(out.kind==="guild_invite")out.invite=inviteView(me,r.ref_id);
+    if(out.kind==="squad_invite")out.squad=require("./squads").chatInviteView(me,r.ref_id);
     return out;
   });
 }
@@ -442,6 +443,18 @@ function answerGuildInvite(me,inviteId,accept,now=Date.now()){
   if(done.accepted)community.clearLookingForGuild(String(me));
   return done;
 }
+/** Convite de squad que venceu no popup vira cartão no chat privado (só entre amigos que não se bloquearam). */
+function chatSquadInvite(from,to,inviteId,text,now=Date.now()){
+  ensureGlobal();
+  if(!areFriends(ALL,from,to)||isBlocked(from,to))return false;
+  const channel=dmChannel(ALL,from,to);
+  const id=Number(store.run("INSERT INTO chat_messages(channel,sender_id,body,created_at,kind,ref_id) VALUES(?,?,?,?,?,?)",
+    channel,String(from),String(text).slice(0,200),now,"squad_invite",Number(inviteId)).lastInsertRowid);
+  store.run(`INSERT INTO chat_reads(discord_id,channel,last_id) VALUES(?,?,?)
+    ON CONFLICT(discord_id,channel) DO UPDATE SET last_id=MAX(last_id,excluded.last_id)`,String(from),channel,id);
+  notifyChannel({kind:"dm",channel,other:String(to)},from);
+  return true;
+}
 // ---- limpeza: mensagens com mais de 48 horas ------------------------------------------
 function purgeOld(now=Date.now()){
   const r=store.run("DELETE FROM chat_messages WHERE created_at<?",now-KEEP_MS);
@@ -467,7 +480,7 @@ function summary(me){
     online:f.friends.filter(x=>x.online).length};
 }
 
-module.exports={touch,isOnline,person,displayName,isBlocked,block,unblock,blockedList,friendship,areFriends,
+module.exports={chatSquadInvite,touch,isOnline,person,displayName,isBlocked,block,unblock,blockedList,friendship,areFriends,
   searchPlayers,requestFriend,answerFriend,removeFriend,friends,guildOf,guildRoster,myGuilds,messages,send,summary,ensureGlobal,
   dmChannel,guildChannel,ONLINE_MS,
   report,openReports,countOpenReports,decideReport,unmute,mutedUntil,inviteInfo,inviteToGuild,answerGuildInvite,purgeOld,
