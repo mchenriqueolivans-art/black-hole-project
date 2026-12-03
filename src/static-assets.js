@@ -48,6 +48,7 @@ const PUBLIC_FILES=Object.freeze({
   "cup-center.css":CSS,
   "ui/cup-center.js":JS,
   "social.css":CSS,
+  "carteira.css":CSS,
   // Hidra AC (anti-cheat dos campeonatos, 2026-12-01): página do jogador e painel.
   "hidra.css":CSS,
   "motion/core.js":JS,
@@ -79,6 +80,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/ranking-ring.js":JS,
   "ui/afiliados.js":JS,
   "ui/convites.js":JS,
+  "ui/carteira.js":JS,
   "ui/chat.js":JS,
   "ui/admin-quedas.js":JS, // prévia dos pontos em Quedas e placar (2026-12-03)
   "ui/admin-campeonato.js":JS, // Criar/Editar campeonato: campos que combinam e resumo ao vivo (P6)

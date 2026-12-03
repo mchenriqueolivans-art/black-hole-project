@@ -63,8 +63,10 @@ function navLinks({compact=false}={}){
   // Sempre no menu: é lá que se cria uma guilda ou entra com convite (dono, 2026-12-01).
   guildLink=link("Minhas guildas","/minhas-guildas",guildsOn);
   const accountOn=profileOn||guildsOn||affOn;
-  if(compact)return items+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+champLink+hidraLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
-  return items+admin+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
+  // Carteira (dono, 2026-12-03): saldo escondido no menu do topo; clicar abre a janela (ui/carteira.js).
+  const wallet=`<button type="button" class="bh-wallet-pill" data-wallet-open aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir carteira"><span aria-hidden="true">💰</span><span data-wallet-pill>R$ •••••</span><span class="bh-wallet-pill-eye" aria-hidden="true"></span></button>`;
+  if(compact)return items+wallet+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+champLink+hidraLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  return items+admin+wallet+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
     <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}${isOrg?`<div class="bh-account-sep" role="separator"></div>${champLink}${hidraLink}${link("Painel","/admin",false)}`:""}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
 }
 function header(){
@@ -99,7 +101,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
   const viewer=requestContext.current()?.session||null;
   // O balão do chat não aparece na página inicial (dono, 2026-12-03); o popup de convite continua.
   const naInicio=requestContext.current()?.path==="/";
-  if(viewer&&viewer.csrf){styles=[...styles,"social.css"];scripts=[...scripts.filter(x=>x!=="ui/chat.js"),"ui/convites.js",...(naInicio?[]:["ui/chat.js"])];}
+  if(viewer&&viewer.csrf){styles=[...styles,"social.css","carteira.css"];scripts=[...scripts.filter(x=>x!=="ui/chat.js"),"ui/convites.js","ui/carteira.js",...(naInicio?[]:["ui/chat.js"])];}
   const csrfMeta=viewer&&viewer.csrf?`<meta name="bh-csrf" content="${h(viewer.csrf)}"><meta name="bh-me" content="${h(viewer.userId)}">`:"";
   // GSAP + ScrollTrigger só servem às revelações [data-reveal]/[data-reveal-group]; o Lenis (rolagem suave) vai sempre.
   const needsReveal=reveal===undefined?/\bdata-reveal/.test(String(body)):Boolean(reveal);

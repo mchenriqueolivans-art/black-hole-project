@@ -124,7 +124,8 @@ function createApiRoutes({json,readBody,getSession,limiter}){
     {method:"PUT",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:saveMyProfile},
     {method:"DELETE",pattern:/^\/api\/me\/profiles\/([a-z0-9-]{1,40})$/,access:"member",write:true,run:removeMyProfile},
     // Sala do time, amigos por jogo, chat e convites (routes/social-api.js).
-    ...require("./social-api").SOCIAL_ROUTES
+    ...require("./social-api").SOCIAL_ROUTES,
+    ...require("./wallet-api").WALLET_ROUTES
   ];
 
   function checkCsrf(req,session){
@@ -165,7 +166,7 @@ function createApiRoutes({json,readBody,getSession,limiter}){
           ctx.body=v.jsonObject(await readBody(req,8000));
         }
       }
-      json(res,200,route.run(ctx));
+      json(res,200,await route.run(ctx));
     }catch(error){
       if(error instanceof HttpError)json(res,error.status,{error:error.code,message:error.message});
       else if(error.status===413)json(res,413,{error:"payload_too_large",message:"Requisição muito grande."});

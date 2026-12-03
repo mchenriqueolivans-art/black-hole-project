@@ -1,0 +1,33 @@
+"use strict";
+/*
+ * Carteira (dono, 2026-12-03): rotas JSON da janela do saldo no menu do topo. Entram em
+ * routes/api.js: sessão obrigatória, CSRF e limite nas escritas. Erro de regra vira 400 com a
+ * mensagem para a pessoa; erro do Mercado Pago vira 502 sem detalhes internos.
+ */
+const wallet=require("../wallet");
+const {HttpError}=require("../validate");
+
+function safe(fn){
+  return async ctx=>{
+    try{return await fn(ctx);}
+    catch(error){
+      if(error instanceof HttpError)throw error;
+      if(/Mercado Pago|Checkout|Pagamentos desativados/i.test(String(error&&error.message||""))){
+        console.error("[carteira]",String(error.message).slice(0,160));
+        throw new HttpError(502,"payment_unavailable","O Pix está indisponível agora. Tente de novo em alguns minutos.");
+      }
+      if(error&&(error.expose||/^[A-ZÀ-Ú]/.test(String(error.message||""))&&!/SQLITE|constraint|undefined|null|TypeError/i.test(String(error.message))))
+        throw new HttpError(error.status||400,"rule",String(error.message).slice(0,200));
+      throw error;
+    }
+  };
+}
+const me=ctx=>ctx.session.userId;
+const body=ctx=>ctx.body||{};
+
+const WALLET_ROUTES=[
+  {method:"GET",pattern:/^\/api\/carteira$/,access:"member",run:safe(ctx=>wallet.summary(me(ctx)))},
+  {method:"POST",pattern:/^\/api\/carteira\/deposito$/,access:"member",write:true,run:safe(ctx=>wallet.startDeposit(me(ctx),body(ctx).valor))},
+  {method:"POST",pattern:/^\/api\/carteira\/saque$/,access:"member",write:true,run:safe(ctx=>wallet.withdraw(me(ctx),{amount:body(ctx).valor,pixKey:body(ctx).chave}))}
+];
+module.exports={WALLET_ROUTES};

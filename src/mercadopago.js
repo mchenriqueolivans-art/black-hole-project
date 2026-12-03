@@ -73,6 +73,28 @@ async function checkoutOrder(product,orderRow){
   if(!preference.id) throw new Error("Checkout sem identificador de preferência.");
   return {preferenceId:String(preference.id),url:checkoutUrl(preference)};
 }
+// Carteira (2026-12-03): depósito só por Pix (tira cartão e boleto; cartão tem estorno).
+function buildDepositPreference(dep){
+  return {idempotencyKey:`wc-dep-pref-v1-${dep.id}`,body:{
+    items:[{id:`carteira-${dep.id}`,title:"Depósito na carteira Black Hole",description:"Saldo para campeonatos",currency_id:"BRL",quantity:1,
+      unit_price:dep.amount_cents/100}],
+    external_reference:`wc-dep-${dep.id}`,
+    metadata:{deposit_id:String(dep.id)},
+    payment_methods:{excluded_payment_types:[{id:"credit_card"},{id:"debit_card"},{id:"prepaid_card"},{id:"ticket"},{id:"atm"}],installments:1},
+    notification_url:config.mpWebhookUrl || config.publicBaseUrl+"/webhooks/mercadopago",
+    back_urls:{success:config.publicBaseUrl+"/?carteira=deposito",pending:config.publicBaseUrl+"/?carteira=deposito",failure:config.publicBaseUrl+"/?carteira=falha"},
+    auto_return:"approved",statement_descriptor:"BLACK HOLE",
+    expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:new Date(Date.now()+30*60000).toISOString()
+  }};
+}
+async function checkoutDeposit(dep){
+  const readiness=paymentReadiness();
+  if(!readiness.ready) throw new Error("Pagamentos desativados: "+readiness.issues.join(" "));
+  const built=buildDepositPreference(dep);
+  const preference=await request("POST","/checkout/preferences",built.body,{idempotencyKey:built.idempotencyKey});
+  if(!preference.id) throw new Error("Checkout sem identificador de preferência.");
+  return {preferenceId:String(preference.id),url:checkoutUrl(preference)};
+}
 async function payment(id) {
   return request("GET","/v1/payments/"+resourceId("payment",id));
 }
@@ -85,4 +107,4 @@ async function searchByReference(ref) {
   const data=await request("GET","/v1/payments/search?"+q);
   return Array.isArray(data.results)?data.results:[];
 }
-module.exports={buildPreference,checkoutUrl,resourceId,checkout,checkoutOrder,buildOrderPreference,payment,order,searchByReference};
+module.exports={buildPreference,checkoutUrl,resourceId,checkout,checkoutOrder,buildOrderPreference,buildDepositPreference,checkoutDeposit,payment,order,searchByReference};

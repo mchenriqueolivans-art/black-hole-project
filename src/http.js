@@ -42,7 +42,7 @@ const OAUTH_LIMITED=new Set(["/entrar/discord"]);
 
 const loginLimiter=createLimiter({limit:config.rateLoginPerMinute});
 const writeLimiter=createLimiter({limit:config.rateWritePerMinute});
-const processMercadoPagoEvent=createWebhookProcessor({store,mp,notifyPayment,licensing:require("./licensing")});
+const processMercadoPagoEvent=createWebhookProcessor({store,mp,notifyPayment,licensing:require("./licensing"),wallet:require("./wallet")});
 const RANKING_GAME_COOKIE="bh_rk_jogo";
 const accountRoutes=createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement});
 const adminRoutes=createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement});

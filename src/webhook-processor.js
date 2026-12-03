@@ -2,11 +2,14 @@
 
 // Isola o processamento financeiro para testar a integração com API simulada.
 // Em producao o chamador injeta a API oficial Mercado Pago e a base real.
-function createWebhookProcessor({store,mp,notifyPayment=async()=>{},licensing=null,log=console.error}) {
+function createWebhookProcessor({store,mp,notifyPayment=async()=>{},licensing=null,wallet=null,log=console.error}) {
   if(!store || !mp || typeof notifyPayment!=="function") throw new Error("Dependencias ausentes");
   // Decide se o pagamento é de uma INSCRIÇÃO (wc-reg-) ou de um PEDIDO do
   // Otimizador (wc-order-) pela referência externa, e aplica o fluxo certo.
   function applyPayment(resource) {
+    // Carteira (2026-12-03): depósito por Pix (wc-dep-).
+    if(wallet && /^wc-dep-\d+$/.test(String(resource&&resource.external_reference||"")))
+      return wallet.applyVerifiedDeposit(resource);
     if(licensing && /^wc-order-\d+$/.test(String(resource&&resource.external_reference||"")))
       return licensing.applyVerifiedOrderPayment(resource);
     return store.applyVerifiedPayment(resource);

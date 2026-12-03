@@ -1,0 +1,148 @@
+"use strict";
+/*
+ * Carteira (dono, 2026-12-03): saldo no menu do topo, depositar por Pix, sacar por Pix e o
+ * histórico das partidas (inscrição paga −, prêmio ganho +).
+ *
+ * Dinheiro:
+ * - Depósito: cria um pedido 'pending' e abre o checkout do Mercado Pago (só Pix). O saldo só
+ *   sobe quando o webhook confirma o pagamento com valor, moeda, modo e recebedor conferidos
+ *   (applyVerifiedDeposit). Estorno/contestação depois de aprovado tira o valor de novo.
+ * - Saque: a mesma fila dos afiliados (referrals.requestWithdrawal → /admin/afiliados), paga à
+ *   mão pela organização. Saldo único: referrals.balance soma ganhos + depósitos − saques.
+ * - No teste local (BH_PAGAMENTO_SIMULADO=1, fora de produção) o depósito entra na hora.
+ * O histórico de partidas é só informação: prêmio de campeonato continua pago pela organização.
+ */
+const store=require("./store");
+const referrals=require("./referrals");
+const games=require("./games");
+const {config,paymentReadiness}=require("./config");
+
+const MIN_DEPOSIT_CENTS=500;      // R$ 5
+const MAX_DEPOSIT_CENTS=100000;   // R$ 1.000 por depósito
+const MAX_OPEN_DEPOSITS=5;        // pedidos 'pending' na última hora
+const DEP_REF=/^wc-dep-(\d+)$/;
+
+function fail(message,status=400){const e=new Error(message);e.expose=true;e.status=status;throw e;}
+function cents(amount){
+  const reais=String(amount??"").trim().replace(/^R\$\s*/i,"").replace(/\./g,"").replace(",",".");
+  if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(reais))fail("Valor inválido. Use reais, por exemplo 25 ou 25,50.");
+  return Math.round(Number(reais)*100);
+}
+
+/** Cria o pedido de depósito. Devolve {url} do checkout, ou {simulated:true} no teste local. */
+async function startDeposit(discordId,amount,{mp=require("./mercadopago")}={}){
+  const value=cents(amount);
+  if(value<MIN_DEPOSIT_CENTS)fail(`O depósito mínimo é ${referrals.money(MIN_DEPOSIT_CENTS)}.`);
+  if(value>MAX_DEPOSIT_CENTS)fail(`O depósito máximo é ${referrals.money(MAX_DEPOSIT_CENTS)} por vez.`);
+  const open=Number(store.row("SELECT COUNT(*) n FROM wallet_deposits WHERE discord_id=? AND status='pending' AND created_at>=datetime('now','-1 hour')",discordId).n);
+  if(open>=MAX_OPEN_DEPOSITS)fail("Você abriu muitos depósitos agora. Pague um deles ou espere um pouco.");
+  const simulated=config.simulatedPayments&&!paymentReadiness().ready;
+  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents) VALUES(?,?)",discordId,value).lastInsertRowid);
+  store.audit("wallet.deposit.created",null,discordId,JSON.stringify({id,amount_cents:value,simulated}));
+  if(simulated){
+    store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=?","sim-"+id,id);
+    return {simulated:true,id};
+  }
+  const dep={id,amount_cents:value};
+  const checkout=await mp.checkoutDeposit(dep);
+  store.run("UPDATE wallet_deposits SET preference_id=? WHERE id=?",checkout.preferenceId,id);
+  return {url:checkout.url,id};
+}
+
+/** Webhook do Mercado Pago para referências wc-dep-N (já buscado na API oficial). */
+function applyVerifiedDeposit(payment){
+  const match=DEP_REF.exec(String(payment&&payment.external_reference||""));
+  if(!match)return {kind:"ignored",reason:"unknown-reference"};
+  const dep=store.row("SELECT * FROM wallet_deposits WHERE id=?",Number(match[1]));
+  if(!dep)return {kind:"review",reason:"unknown-deposit"};
+  const paymentId=String(payment.id||"").trim();
+  if(!/^\d{1,32}$/.test(paymentId)){store.audit("wallet.deposit.review",dep.id,paymentId,"bad-payment-id");return {kind:"review",reason:"bad-payment-id"};}
+  const paid=typeof payment.transaction_amount==="number"&&Number.isFinite(payment.transaction_amount)?Math.round(payment.transaction_amount*100):null;
+  const receiverId=String(payment.collector_id??(payment.collector&&payment.collector.id)??payment.user_id??"");
+  const receiverMismatch=Boolean(config.mpCollectorId)&&receiverId!==config.mpCollectorId;
+  const financialMismatch=paid!==dep.amount_cents||payment.currency_id!=="BRL"||payment.live_mode!==(config.mpCredentialMode==="production");
+  if(receiverMismatch||financialMismatch){
+    store.audit("wallet.deposit.review",dep.id,paymentId,JSON.stringify({receiverMismatch,financialMismatch,paid}));
+    if(dep.status==="pending")store.run("UPDATE wallet_deposits SET status='review' WHERE id=? AND status='pending'",dep.id);
+    return {kind:"review",reason:receiverMismatch?"receiver-mismatch":"amount-currency-or-mode"};
+  }
+  if(payment.status==="approved"){
+    if(dep.payment_id&&dep.payment_id!==paymentId){store.audit("wallet.deposit.review",dep.id,paymentId,"second-payment");return {kind:"review",reason:"second-payment"};}
+    const done=store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",paymentId,dep.id);
+    if(done.changes){store.audit("wallet.deposit.approved",dep.id,dep.discord_id,JSON.stringify({payment_id:paymentId,amount_cents:dep.amount_cents}));return {kind:"deposit-credited",deposit:dep.id};}
+    return {kind:"unchanged"};
+  }
+  if(["refunded","charged_back"].includes(payment.status)&&dep.status==="approved"&&dep.payment_id===paymentId){
+    store.run("UPDATE wallet_deposits SET status='reversed' WHERE id=? AND status='approved'",dep.id);
+    store.audit("wallet.deposit.reversed",dep.id,dep.discord_id,payment.status);
+    return {kind:"deposit-reversed",deposit:dep.id};
+  }
+  return {kind:"unchanged"};
+}
+
+/** Valor do prêmio (texto livre "R$ 1.500,00") em centavos; sem número → null. */
+function prizeCents(text){
+  const m=/(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?/.exec(String(text||""));
+  if(!m||!/\d/.test(String(text||"")))return null;
+  return Number(m[1].replace(/\./g,""))*100+Number((m[2]||"0").padEnd(2,"0"));
+}
+/** Parte do jogador no prêmio do time (% da divisão escolhida na sala). */
+function sharePct(room,me,titulares){
+  const mode=room.prize_mode||"equal",n=Math.max(1,titulares);
+  if(mode==="captain")return room.captain_id===me?100:0;
+  if(mode==="advanced"){const rest=100-Number(room.owner_pct||0);return rest/n+(room.captain_id===me?Number(room.owner_pct||0):0);}
+  return 100/n;
+}
+const gameName=id=>{const g=games.findGame?games.findGame(id):null;return g?g.name:String(id||"");};
+
+/** Campeonatos em que a pessoa jogou (time inscrito), do mais novo para o mais antigo. */
+function matches(discordId,limit=40){
+  const rows=store.all(`SELECT r.id room_id,r.captain_id,r.prize_mode,r.owner_pct,r.registration_id,m.reserve,m.pay_cents,m.paid_at,
+      t.id tid,t.title,t.game_id,t.status,t.starts_at,t.prize_first,t.prize_second,t.prize_third,t.players_per_team,reg.status reg_status
+    FROM squad_members m JOIN squad_rooms r ON r.id=m.room_id JOIN tournaments t ON t.id=r.tournament_id
+    LEFT JOIN registrations reg ON reg.id=r.registration_id
+    WHERE m.discord_id=? AND r.registration_id IS NOT NULL
+    ORDER BY t.starts_at DESC,t.id DESC LIMIT ?`,String(discordId),Number(limit));
+  return rows.map(x=>{
+    const fee=x.paid_at?Number(x.pay_cents)||0:0;
+    let result="Inscrito",tone="wait",prize=0,place=null;
+    if(x.status==="cancelled"||x.reg_status==="cancelled"||x.reg_status==="refused"){result="Cancelado";tone="off";}
+    else{
+      const table=store.standings(x.tid);
+      const idx=table.findIndex(s=>s.registration_id===x.registration_id);
+      const played=idx>=0&&Number(table[idx].rounds_played)>0;
+      const final=Boolean(store.officialState(x.tid).published);
+      if(played)place=idx+1;
+      if(final&&place){
+        result=`${place}º lugar`;
+        tone=place===1?"gold":place===2?"silver":place===3?"bronze":"lost";
+        const p=prizeCents([x.prize_first,x.prize_second,x.prize_third][place-1]);
+        if(p&&!x.reserve){
+          const tits=Number(store.row("SELECT COUNT(*) n FROM squad_members WHERE room_id=? AND reserve=0",x.room_id).n);
+          prize=Math.round(p*sharePct(x,String(discordId),tits)/100);
+        }
+      }else if(played){result=`Em andamento · ${place}º agora`;tone="live";}
+      else if(final){result="Sem resultado";tone="lost";}
+    }
+    return {tournamentId:x.tid,title:x.title,game:gameName(x.game_id),startsAt:x.starts_at,result,tone,place,
+      fee,prize,net:prize-fee};
+  });
+}
+
+/** Tudo o que a janela da carteira mostra. */
+function summary(discordId){
+  const b=referrals.balance(discordId);
+  const pending=store.row("SELECT amount_cents,created_at FROM referral_withdrawals WHERE discord_id=? AND status='requested' ORDER BY id DESC LIMIT 1",discordId)||null;
+  const last=store.row("SELECT pix_key FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 1",discordId);
+  return {available:b.available,pendingWithdrawal:pending,lastPixKey:last?last.pix_key:"",
+    minDeposit:MIN_DEPOSIT_CENTS,maxDeposit:MAX_DEPOSIT_CENTS,minWithdrawal:referrals.MIN_WITHDRAWAL_CENTS,payoutDays:referrals.PAYOUT_DAYS,
+    matches:matches(discordId)};
+}
+
+function withdraw(discordId,{amount,pixKey}){
+  const id=referrals.requestWithdrawal(discordId,{amount,pixKey});
+  store.audit("wallet.withdrawal.requested",id,discordId,"");
+  return {id};
+}
+
+module.exports={MIN_DEPOSIT_CENTS,MAX_DEPOSIT_CENTS,cents,startDeposit,applyVerifiedDeposit,prizeCents,sharePct,matches,summary,withdraw};

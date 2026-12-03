@@ -750,6 +750,24 @@ const MIGRATIONS=Object.freeze([
         ["hermes-1-ano","Hermes Optimizer · 1 ano",27990]
       ])add.run(slug,name,"Assinatura do Hermes Optimizer.",cents);
     }
+  },
+  {
+    version:36,
+    name:"carteira_depositos",
+    // 2026-12-03 (dono): carteira com depósito por Pix (Mercado Pago). O saldo só soma o depósito
+    // 'approved', confirmado pelo webhook com valor, moeda e recebedor conferidos. Saque usa a
+    // mesma fila de saques dos afiliados (referral_withdrawals), paga à mão pela organização.
+    up:db=>db.exec(`CREATE TABLE wallet_deposits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','reversed','review')),
+        preference_id TEXT,
+        payment_id TEXT UNIQUE,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        approved_at TEXT
+      );
+      CREATE INDEX wallet_deposits_user ON wallet_deposits(discord_id,status);`)
   }
 ]);
 

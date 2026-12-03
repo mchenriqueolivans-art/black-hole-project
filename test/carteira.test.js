@@ -1,0 +1,87 @@
+"use strict";
+// Carteira (dono, 2026-12-03): depósito por Pix, saque e histórico de partidas.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bh-wallet-")),"t.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
+const {config}=require("../src/config");
+const store=require("../src/store");
+const community=require("../src/community");
+const wallet=require("../src/wallet");
+const referrals=require("../src/referrals");
+const mp=require("../src/mercadopago");
+
+let n=0;
+const user=()=>{const id="64000000000000"+(1000+(++n));community.syncDiscordProfile({id,username:"w"+n,global_name:"Carteira "+n});return id;};
+const fakeMp={checkoutDeposit:async dep=>({preferenceId:"pref-"+dep.id,url:"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=pref-"+dep.id})};
+const pay=(dep,extra={})=>({id:9000+dep,external_reference:"wc-dep-"+dep,status:"approved",transaction_amount:50,currency_id:"BRL",live_mode:false,...extra});
+
+test("depósito: só entra no saldo depois do Pix confirmado, uma vez só, e sai se for estornado",async()=>{
+  const me=user();
+  await assert.rejects(wallet.startDeposit(me,"2",{mp:fakeMp}),/mínimo/);
+  await assert.rejects(wallet.startDeposit(me,"abc",{mp:fakeMp}),/Valor inválido/);
+  await assert.rejects(wallet.startDeposit(me,"5000",{mp:fakeMp}),/máximo/);
+  const r=await wallet.startDeposit(me,"50,00",{mp:fakeMp});
+  assert.match(r.url,/^https:\/\//);
+  assert.equal(referrals.balance(me).available,0,"pendente não conta");
+  assert.equal(wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:5})).kind,"review","valor diferente vai para revisão");
+  const r2=await wallet.startDeposit(me,"50",{mp:fakeMp});
+  assert.equal(wallet.applyVerifiedDeposit(pay(r2.id)).kind,"deposit-credited");
+  assert.equal(wallet.applyVerifiedDeposit(pay(r2.id)).kind,"unchanged","webhook repetido não soma de novo");
+  assert.equal(referrals.balance(me).available,5000);
+  assert.equal(wallet.applyVerifiedDeposit(pay(r2.id,{id:12345})).kind,"review","segundo pagamento no mesmo pedido");
+  assert.equal(wallet.applyVerifiedDeposit(pay(r2.id,{status:"refunded"})).kind,"deposit-reversed");
+  assert.equal(referrals.balance(me).available,0,"estorno tira o valor");
+  assert.equal(wallet.applyVerifiedDeposit({...pay(r2.id),external_reference:"wc-reg-1"}).kind,"ignored");
+});
+
+test("preferência do depósito: só Pix, referência wc-dep e volta para a carteira",()=>{
+  const p=mp.buildDepositPreference({id:7,amount_cents:2550});
+  assert.equal(p.body.external_reference,"wc-dep-7");
+  assert.equal(p.body.items[0].unit_price,25.5);
+  assert.ok(p.body.payment_methods.excluded_payment_types.some(x=>x.id==="credit_card"));
+  assert.match(p.body.back_urls.success,/carteira=deposito/);
+});
+
+test("saque: até o saldo, um pedido por vez, e a carteira mostra o pedido em andamento",async()=>{
+  const me=user();
+  const r=await wallet.startDeposit(me,"30",{mp:fakeMp});
+  wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:30}));
+  assert.throws(()=>wallet.withdraw(me,{amount:"40",pixKey:"email@teste.com"}),/maior que o seu saldo/);
+  assert.throws(()=>wallet.withdraw(me,{amount:"5",pixKey:"email@teste.com"}),/mínimo/);
+  wallet.withdraw(me,{amount:"20",pixKey:"email@teste.com"});
+  assert.throws(()=>wallet.withdraw(me,{amount:"10",pixKey:"email@teste.com"}),/já tem um saque/);
+  const s=wallet.summary(me);
+  assert.equal(s.available,1000);
+  assert.equal(s.pendingWithdrawal.amount_cents,2000);
+  assert.equal(s.lastPixKey,"email@teste.com");
+});
+
+test("histórico: campeão ganha a parte do prêmio menos a inscrição; quem perdeu fica com o − da inscrição",()=>{
+  const owner=user();
+  const t=store.createTournament({guildId:config.guildId,gameId:"superhero",ownerId:owner,title:"Copa da Carteira",startsAt:"2026-11-20T22:00",mode:"squad",teamSize:2,capacity:8,feeCents:1000,rounds:1,vehicle:"Livre",first:"R$ 100,00",second:"R$ 40",mvp:"-",banner:null});
+  // Campeonato pago não abre sem o Mercado Pago homologado: aqui só importa o resultado.
+  const team=(name,mode)=>{
+    const ids=[user(),user()];
+    const rid=Number(store.run("INSERT INTO registrations(tournament_id,captain_discord_id,captain_name,team_name,status) VALUES(?,?,?,?,'confirmed')",t.id,ids[0],"Cap",name).lastInsertRowid);
+    ids.forEach((d,k)=>store.run("INSERT INTO players(registration_id,game_name,role,discord_id) VALUES(?,?,?,?)",rid,name+k,"jogador",d));
+    const room=Number(store.run("INSERT INTO squad_rooms(tournament_id,captain_id,name,code,status,prize_mode,registration_id) VALUES(?,?,?,?,'confirmed',?,?)",t.id,ids[0],name,"C"+rid+"X"+n,mode,rid).lastInsertRowid);
+    ids.forEach((d,k)=>store.run("INSERT INTO squad_members(room_id,discord_id,slot,pay_cents,paid_at) VALUES(?,?,?,500,CURRENT_TIMESTAMP)",room,d,k+1));
+    return {rid,ids};
+  };
+  const a=team("Alfa","equal"),b=team("Beta","captain");
+  store.run("UPDATE tournaments SET status='closed' WHERE id=?",t.id);
+  store.saveRound(t.id,1,[{registrationId:a.rid,placement:1,kills:"5",players:[]},{registrationId:b.rid,placement:2,kills:"2",players:[]}],owner);
+  let m=wallet.matches(a.ids[0])[0];
+  assert.equal(m.result,"Em andamento · 1º agora");
+  assert.equal(m.net,-500,"antes da final, só a inscrição");
+  store.publishFinal(t.id,owner);
+  m=wallet.matches(a.ids[1])[0];
+  assert.equal(m.result,"1º lugar");
+  assert.equal(m.prize,5000,"metade de R$ 100 (divisão igual)");
+  assert.equal(m.net,4500);
+  assert.equal(wallet.matches(b.ids[0])[0].net,4000-500,"2º lugar: capitão leva tudo");
+  assert.equal(wallet.matches(b.ids[1])[0].net,-500,"não capitão no modo capitão");
+  assert.equal(wallet.summary(a.ids[0]).matches.length,1);
+});

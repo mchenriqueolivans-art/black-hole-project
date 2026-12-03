@@ -133,11 +133,13 @@ function syncInvitees(discordId){
   store.all("SELECT discord_id d FROM user_accounts WHERE referred_by=?",discordId).forEach(r=>syncPlayer(r.d));
 }
 
+/** Saldo da conta (um só): ganhos de afiliado + depósitos confirmados da carteira − saques. */
 function balance(discordId){
   const earned=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_rewards WHERE discord_id=?",discordId).v);
+  const deposits=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE discord_id=? AND status='approved'",discordId).v);
   const requested=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE discord_id=? AND status='requested'",discordId).v);
   const paid=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE discord_id=? AND status='paid'",discordId).v);
-  return {earned,requested,paid,available:earned-requested-paid};
+  return {earned,deposits,requested,paid,available:earned+deposits-requested-paid};
 }
 
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */
