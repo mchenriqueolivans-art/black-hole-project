@@ -65,7 +65,9 @@
   function render(){
     if(ui.name)ui.name.textContent=data.room.name;
     var t=data.tournament,n=t.titulares;
-    var showSide=data.me.captain&&data.room.status==="open";
+    // Dono (2026-12-03): depois de confirmar/começar, a sala fica igual (o painel de convite não some
+    // e as vagas não esticam); só os convites ficam travados.
+    var showSide=data.me.captain;
     root.classList.toggle("has-side",showSide&&!sideClosed);
     root.classList.toggle("has-rail",showSide&&sideClosed);
     ui.side.hidden=!showSide;
@@ -399,8 +401,10 @@
     }
     var rows=el("div","bh-sala-rows");s.appendChild(rows);
     var foot=el("div","bh-sala-side-foot");
-    var call=btn("Chamar selecionados","bh-sala-call");call.addEventListener("click",sendInvites);
-    foot.appendChild(call);foot.appendChild(el("small",null,"Quem aceitar primeiro entra no squad"));
+    var locked=data.room.status!=="open";
+    var call=btn(locked?"Time travado":"Chamar selecionados","bh-sala-call");
+    if(locked)call.disabled=true;else call.addEventListener("click",sendInvites);
+    foot.appendChild(call);foot.appendChild(el("small",null,locked?"O time já foi confirmado: não dá mais para chamar jogadores":"Quem aceitar primeiro entra no squad"));
     s.appendChild(foot);
     function drawRows(){
       rows.textContent="";
@@ -425,8 +429,8 @@
     }
     function updateCall(){
       var n=Object.keys(list.picked).length;
-      call.textContent=n?"Chamar "+n+(n===1?" selecionado":" selecionados"):"Marque quem você quer chamar";
-      call.disabled=!n;
+      call.textContent=locked?"Time travado":n?"Chamar "+n+(n===1?" selecionado":" selecionados"):"Marque quem você quer chamar";
+      call.disabled=locked||!n;
     }
     drawRows();sideDraw=drawRows;
   }
