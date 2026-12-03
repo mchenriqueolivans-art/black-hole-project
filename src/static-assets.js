@@ -191,7 +191,6 @@ const PUBLIC_FILES=Object.freeze({
   "images/loja/mochila-1.webp":"image/webp",
   "images/cursor-p3ninha.png":"image/png",
   // Hermes Optimizer (otimizador da BLACK HOLE) no destaque da loja e cursor de raio roxo (dono, 2026-12-03).
-  "images/hermes-logo-roxo.webp":"image/webp",
   "images/hermes-icone.webp":"image/webp",
   "images/cursor-raio.png":"image/png",
   "images/icone-blackhole-64.png":"image/png",

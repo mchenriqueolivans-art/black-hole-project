@@ -63,15 +63,21 @@ const HERMES_FEATURES=[
 ];
 const HERMES_TICKER=["Hermes Optimizer","Feito pela BLACK HOLE","Mais FPS","Modo de Jogo","Diagnóstico do PC","Tudo reversível","Licença no Discord"];
 
-// Palco: a logo do Hermes flutua atrás e a janela de vidro do app mostra os três passos
+// Palco: um raio roxo elétrico flutua atrás (dono, 2026-12-03: no lugar da logo completa) e a janela de vidro do app mostra os três passos
 // acendendo em sequência (Preparar → Otimizar → Modo de Jogo).
 function hermesStage(){
-  const logo=assetUrl("images/hermes-logo-roxo.webp"),icon=assetUrl("images/hermes-icone.webp");
+  const icon=assetUrl("images/hermes-icone.webp");
   const step=(n,t,d)=>`<li class="bh-hm-step s${n}"><i>${n}</i><span><b>${t}</b><small>${d}</small></span><em></em></li>`;
   return `<div class="bh-shop-stage bh-shop-stage--hm" aria-hidden="true">
     <div class="bh-shop-halo"></div>
     <div class="bh-hm-orbit"><i></i><i></i><i></i></div>
-    <img class="bh-shop-logo bh-shop-logo--hm" src="${logo}" alt="" width="520" height="520" decoding="async">
+    <svg class="bh-hm-bolt" viewBox="0 0 120 170" width="120" height="170">
+      <defs><linearGradient id="bhHmBoltFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5f0ff"/><stop offset=".4" stop-color="#c4b5fd"/><stop offset="1" stop-color="#6d28d9"/></linearGradient></defs>
+      <path class="bh-hm-bolt-glow" d="M78 4 L22 92 H58 L40 166 L100 70 H64 L86 4 Z"/>
+      <path class="bh-hm-bolt-body" d="M78 4 L22 92 H58 L40 166 L100 70 H64 L86 4 Z" fill="url(#bhHmBoltFill)"/>
+      <path class="bh-hm-bolt-edge" d="M78 4 L22 92 H58 L40 166 L100 70 H64 L86 4 Z"/>
+      <path class="bh-hm-bolt-arc a1" d="M30 40 l-14 8 l10 4 l-16 10"/><path class="bh-hm-bolt-arc a2" d="M96 110 l14 -6 l-8 -6 l16 -8"/><path class="bh-hm-bolt-arc a3" d="M20 120 l-10 10 l10 2 l-12 12"/>
+    </svg>
     <div class="bh-shop-window bh-shop-window--hm">
       <div class="bh-shop-window-bar"><img src="${icon}" alt="" width="96" height="96"><b>Hermes Optimizer</b><span><i></i><i></i><i></i></span></div>
       <div class="bh-hm-body">

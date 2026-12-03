@@ -55,7 +55,7 @@ test("loja é vitrine aberta; resgate antigo e admin da loja seguem protegidos",
 test("a loja destaca o Hermes Optimizer (logo própria) e não tem mais NoPing nem P3ninha",async()=>{
   const html=await (await get("/loja",sAna)).text();
   assert.match(html,/Hermes <span>Optimizer<\/span>/,"o destaque é o otimizador da BLACK HOLE");
-  assert.match(html,/images\/hermes-logo-roxo\.webp/,"usa a logo roxa do Hermes");
+  assert.match(html,/class="bh-hm-bolt"/,"raio roxo animado no destaque");
   assert.match(html,/Lançamento em breve/,"venda oculta: o botão diz que vem aí");
   assert.doesNotMatch(html,/P3ninha|NoPing|nopi\.ng/i,"parceiros antigos saíram");
   assert.doesNotMatch(html,/shop-afiliado/,"painel de afiliado do P3ninha saiu");

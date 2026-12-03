@@ -402,3 +402,20 @@
   .bh-shop-window--hm{margin:8.5rem auto 0}
   .bh-shop-logo--hm{left:50%;top:-2%;width:9rem;translate:-50% 0}
 }
+/* Raio roxo no lugar da logo completa (dono, 2026-12-03): pulsa, pisca como descarga
+   elétrica e solta arcos em volta. */
+.bh-hm-bolt{position:absolute;left:2%;top:-6%;z-index:1;width:min(9.5rem,30%);height:auto;overflow:visible;
+  filter:drop-shadow(0 0 18px rgba(167,139,250,.85)) drop-shadow(0 0 46px rgba(124,58,237,.6));animation:bh-hm-boltfloat 6s ease-in-out infinite}
+@keyframes bh-hm-boltfloat{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-12px) rotate(2deg)}}
+.bh-hm-bolt-glow{fill:none;stroke:#a78bfa;stroke-width:14;stroke-linejoin:round;opacity:.35;filter:blur(6px);animation:bh-hm-flash 3.2s steps(1) infinite}
+.bh-hm-bolt-body{animation:bh-hm-flicker 3.2s linear infinite}
+.bh-hm-bolt-edge{fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round;stroke-dasharray:26 210;animation:bh-hm-edge 2.4s linear infinite;opacity:.9}
+.bh-hm-bolt-arc{fill:none;stroke:#e9e1ff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:0;filter:drop-shadow(0 0 4px #a78bfa)}
+.bh-hm-bolt-arc.a1{animation:bh-hm-arc 3.2s .2s infinite}
+.bh-hm-bolt-arc.a2{animation:bh-hm-arc 3.2s 1.3s infinite}
+.bh-hm-bolt-arc.a3{animation:bh-hm-arc 3.2s 2.2s infinite}
+@keyframes bh-hm-flicker{0%,100%{opacity:1}46%{opacity:1}48%{opacity:.55}50%{opacity:1}52%{opacity:.7}54%{opacity:1}}
+@keyframes bh-hm-flash{0%,45%,56%,100%{opacity:.35}48%,52%{opacity:.85}}
+@keyframes bh-hm-edge{to{stroke-dashoffset:-236}}
+@keyframes bh-hm-arc{0%,100%{opacity:0}3%{opacity:1}6%{opacity:.2}9%{opacity:1}14%{opacity:0}}
+@media (max-width:899px){.bh-hm-bolt{left:50%;top:-2%;width:6.5rem;translate:-50% 0}}

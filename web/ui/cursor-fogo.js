@@ -25,11 +25,11 @@
     ctx.setTransform(dpr,0,0,dpr,0,0);
   }
   function spawn(n){
-    for(var i=0;i<n&&parts.length<120;i++){
+    for(var i=0;i<n&&parts.length<180;i++){
       var c=PAL[(Math.random()*PAL.length)|0];
       // O raio fica acima e à direita da ponta (o ponto de clique).
-      var ang=Math.random()*Math.PI*2,sp=20+Math.random()*60;
-      parts.push({x:mx+6+Math.random()*16,y:my-6-Math.random()*22,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0,max:.25+Math.random()*.35,len:4+Math.random()*7,c:c});
+      var ang=Math.random()*Math.PI*2,sp=30+Math.random()*90;
+      parts.push({x:mx+6+Math.random()*16,y:my-6-Math.random()*22,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:0,max:.35+Math.random()*.45,len:7+Math.random()*10,c:c});
     }
   }
   // Descarga do clique: alguns raios em zigue-zague saindo do ponto, com galhos.
@@ -54,7 +54,7 @@
     ctx.clearRect(0,0,W,H);
     ctx.globalCompositeOperation="lighter";ctx.lineCap="round";ctx.lineJoin="round";
     // Mesmo parado, o raio solta uma faísca de vez em quando.
-    if(inside){idle+=dt;if(idle>.12){idle=0;spawn(1);}}
+    if(inside){idle+=dt;if(idle>.07){idle=0;spawn(2);}}
     for(var i=parts.length-1;i>=0;i--){
       var p=parts[i];p.life+=dt;
       if(p.life>=p.max){parts.splice(i,1);continue;}
@@ -63,8 +63,8 @@
       // Faísca = traço curto que quebra no meio (cara de eletricidade).
       var dir=Math.atan2(p.vy,p.vx),h=p.len*(.4+k*.6),mxp=p.x-Math.cos(dir)*h*.5+(Math.random()-.5)*3,myp=p.y-Math.sin(dir)*h*.5+(Math.random()-.5)*3;
       var pts=[[p.x,p.y],[mxp,myp],[p.x-Math.cos(dir)*h,p.y-Math.sin(dir)*h]];
-      line(pts,3.2,"rgba("+c[0]+","+c[1]+","+c[2]+","+(k*.18).toFixed(3)+")");
-      line(pts,1.1,"rgba("+c[0]+","+c[1]+","+c[2]+","+(k*.95).toFixed(3)+")");
+      line(pts,4.5,"rgba("+c[0]+","+c[1]+","+c[2]+","+(k*.3).toFixed(3)+")");
+      line(pts,1.5,"rgba("+c[0]+","+c[1]+","+c[2]+","+(k*.95).toFixed(3)+")");
     }
     for(var b=bolts.length-1;b>=0;b--){
       var z=bolts[b];z.life+=dt;
@@ -93,7 +93,7 @@
     if(event.pointerType&&event.pointerType!=="mouse")return;
     if(!inZone(event.target)){inside=false;return;}
     var dx=event.clientX-mx,dy=event.clientY-my;mx=event.clientX;my=event.clientY;inside=true;
-    spawn(Math.min(3,1+((Math.abs(dx)+Math.abs(dy))/30|0)));start();
+    spawn(Math.min(6,2+((Math.abs(dx)+Math.abs(dy))/18|0)));start();
   },{passive:true});
   window.addEventListener("pointerdown",function(event){
     if(event.pointerType&&event.pointerType!=="mouse")return;
