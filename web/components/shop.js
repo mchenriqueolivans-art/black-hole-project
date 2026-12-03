@@ -143,11 +143,31 @@ const MERCH=[
   ["garrafa-1","Garrafa Térmica","acessorios","Preta ou branca","retrato"],
   ["mochila-1","Mochila","acessorios","Preta ou branca","retrato"]
 ];
-const MERCH_CATS=[["tudo","Tudo"],["masculino","Masculino"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
+const MERCH_CATS=[["tudo","Tudo"],["aplicativos","Aplicativos"],["masculino","Masculino"],["vestuario","Vestuário"],["feminino","Feminino"],["acessorios","Acessórios"],["kits","Kits"]];
 // O primeiro campo é a foto do produto. Para mais de um ângulo, use uma lista:
 // [["kit-branco","kit-branco-costas"],"Kit Branco","feminino","…"]. Com duas ou mais
 // fotos o cartão ganha as setas de esquerda/direita e os pontinhos (ui/loja.js).
 // Quinto campo opcional: "retrato" para foto em pé (foto de modelo, 3:4).
+// Categoria "Aplicativos" (dono, 2026-12-03): o Hermes vira um produto da loja, limpo como as
+// roupas, porém em destaque (cartão largo) e com a janela de vidro animada no lugar da foto.
+function hermesWindow(){
+  const icon=assetUrl("images/hermes-icone.webp");
+  const step=(n,t,d)=>`<li class="bh-hm-step s${n}"><i>${n}</i><span><b>${t}</b><small>${d}</small></span><em></em></li>`;
+  return `<div class="bh-shop-window bh-shop-window--hm bh-shop-window--card">
+      <div class="bh-shop-window-bar"><img src="${icon}" alt="" width="96" height="96"><b>Hermes Optimizer</b><span><i></i><i></i><i></i></span></div>
+      <div class="bh-hm-body">
+        <ol class="bh-hm-steps">${step(1,"Preparar","Limpa e organiza o Windows")}${step(2,"Otimizar","Ajustes de desempenho")}${step(3,"Modo de Jogo","Foco total no seu jogo")}</ol>
+        <div class="bh-hm-perf"><span>Desempenho</span><b><i></i></b><small>antes e depois, medido</small></div>
+      </div>
+      <div class="bh-shop-window-foot"><span class="bh-shop-run">Otimizar</span><span class="bh-shop-state"><i></i>PC pronto para jogar</span></div>
+    </div>`;
+}
+function appCard(){
+  const tag=HERMES_VISIBLE?`<a class="bh-shop-soon bh-shop-soon--go" href="#hermes">Ver planos</a>`:`<span class="bh-shop-soon">Em breve</span>`;
+  return `<li class="bh-shop-prod bh-shop-prod--app" data-shop-cat="aplicativos"><div class="bh-shop-prod-img bh-shop-app-art" aria-hidden="true"><span class="bh-shop-app-glow"></span>${hermesWindow()}</div>
+    <div class="bh-shop-prod-info"><span class="bh-shop-app-kicker">Aplicativo · feito pela BLACK HOLE</span><h3>Hermes Optimizer</h3><p>Otimizador de PC para Windows: Preparar, Otimizar e Modo de Jogo, com tudo reversível.</p>${tag}</div></li>`;
+}
+
 function merchCard([shots,name,cat,line,shape]){
   const list=Array.isArray(shots)?shots:[shots],many=list.length>1;
   const photos=list.map((slug,i)=>`<img src="${assetUrl("images/loja/"+slug+".webp")}" alt="${h(name)}${many?` — foto ${i+1} de ${list.length}`:""}" width="${shape==="retrato"?768:1000}" height="${shape==="retrato"?1024:1000}" loading="lazy" decoding="async" data-shop-shot${i?" hidden":""}>`).join("");
@@ -239,20 +259,20 @@ function shopPage(session,{affiliateSent=false,produto="",pagamento=""}={}){
       +soonCard("ico-gift","Gift cards","Créditos para as principais plataformas.")
       +soonCard("ico-star","Créditos BLACK HOLE","Saldo da casa para usar na loja e nos campeonatos.");
   // Filtro: só as categorias que têm produto (e some se sobrar uma só).
-  const merchCats=MERCH_CATS.filter(([value])=>value==="tudo"||MERCH.some(m=>m[2]===value));
+  const merchCats=MERCH_CATS.filter(([value])=>value==="tudo"||value==="aplicativos"||MERCH.some(m=>m[2]===value));
   // O painel "Seja afiliado do P3ninha" saiu junto com o P3ninha (dono, 2026-12-03). A rota
   // /loja/afiliado continua no servidor para pedidos antigos.
   const body=`<div class="bh-shop">
     ${affiliateSent?'<p class="bh-shop-flash" role="status">Pedido de afiliado enviado. A equipe vai entrar em contato.</p>':""}
     ${fromApp?hermes:""}
-    ${promo()}
+    ${/* Destaque grande do Hermes saiu (dono, 2026-12-03): ele agora é o cartão de Aplicativos da loja. */""}
     ${fromApp?"":hermes}
 
     <section class="bh-shop-section" id="loja">
       <div class="bh-shop-wrap">
         <header class="bh-shop-head"><h2>Loja</h2>
           <div class="bh-shop-tabs" role="group" aria-label="Filtrar produtos"${merchCats.length>2?"":" hidden"}>${merchCats.map(([value,label],i)=>`<button type="button" data-shop-filter="${value}" aria-pressed="${i===0?"true":"false"}">${h(label)}</button>`).join("")}</div></header>
-        <ul class="bh-shop-prods" data-shop-grid>${MERCH.map(merchCard).join("")}</ul>
+        <ul class="bh-shop-prods" data-shop-grid>${appCard()}${MERCH.map(merchCard).join("")}</ul>
         <p class="bh-shop-prods-note">Coleção em preparação: preços e venda serão anunciados aqui.</p>
 
         <header class="bh-shop-head bh-shop-head--sub"><h2>Digital</h2>

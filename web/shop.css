@@ -419,3 +419,29 @@
 @keyframes bh-hm-edge{to{stroke-dashoffset:-236}}
 @keyframes bh-hm-arc{0%,100%{opacity:0}3%{opacity:1}6%{opacity:.2}9%{opacity:1}14%{opacity:0}}
 @media (max-width:899px){.bh-hm-bolt{left:50%;top:-2%;width:6.5rem;translate:-50% 0}}
+
+/* ===================== Categoria Aplicativos: cartão do Hermes (dono, 2026-12-03) =====================
+   Limpo como as roupas (quadro + nome + linha + selo), mas em destaque: ocupa duas colunas,
+   borda roxa acesa e a janela de vidro animada dentro do quadro. */
+.bh-shop,.bh-shop :is(a,button,label,summary){cursor:url("/images/cursor-raio.png") 4 33,auto}
+.bh-shop :is(a,button,summary){cursor:url("/images/cursor-raio.png") 4 33,pointer}
+.bh-shop :is(input:not([type="checkbox"]):not([type="radio"]),textarea){cursor:text}
+.bh-shop-prod--app{grid-column:span 2}
+.bh-shop-prod--app .bh-shop-app-art{aspect-ratio:3/2;display:grid;place-items:center;overflow:hidden;isolation:isolate;
+  background:radial-gradient(120% 90% at 20% 0%,rgba(124,58,237,.55),transparent 60%),radial-gradient(90% 80% at 100% 100%,rgba(167,139,250,.28),transparent 60%),linear-gradient(160deg,#1a0d33,#07040f 70%);
+  border-color:rgba(var(--sh-rgb),.55);box-shadow:0 0 0 1px rgba(var(--sh-rgb),.25),0 0 40px -12px rgba(124,58,237,.7)}
+.bh-shop-prod--app .bh-shop-prod-img{display:grid}
+.bh-shop-app-glow{position:absolute;inset:-30%;z-index:-1;pointer-events:none;
+  background:conic-gradient(from 0deg,transparent 0 30%,rgba(167,139,250,.22) 40%,transparent 55% 80%,rgba(124,58,237,.25) 90%,transparent);
+  animation:bh-shop-spin 14s linear infinite}
+.bh-shop-window--card{margin:1.5rem;width:min(24rem,86%);animation:bh-shop-bob 8s ease-in-out infinite}
+.bh-shop-prod--app:hover .bh-shop-app-art{border-color:var(--sh-green);box-shadow:0 0 0 1px rgba(var(--sh-rgb),.5),0 0 54px -10px rgba(124,58,237,.9)}
+.bh-shop-app-kicker{display:block;margin-bottom:.25rem;font-size:.66rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--sh-green)}
+.bh-shop-prod--app .bh-shop-prod-info p{max-width:34rem}
+.bh-shop-soon--go{text-decoration:none}
+@media (max-width:699px){.bh-shop-prod--app .bh-shop-app-art{min-height:19rem}.bh-shop-window--card{margin:1rem;width:92%}}
+/* A regra das fotos de roupa (img 100%) não vale para o ícone da janela do app. */
+.bh-shop-prod--app .bh-shop-app-art .bh-shop-window-bar img{display:block;width:1.6rem;height:1.6rem;object-fit:contain;transform:none;transition:none}
+.bh-shop-prod--app:hover .bh-shop-app-art .bh-shop-window-bar img{transform:none}
+.bh-shop-window--card{scale:.86}
+@media (max-width:699px){.bh-shop-prod--app .bh-shop-app-art{aspect-ratio:auto;min-height:21rem}.bh-shop-window--card{scale:.92}}

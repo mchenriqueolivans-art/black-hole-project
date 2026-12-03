@@ -84,8 +84,8 @@
     else{running=false;ctx.clearRect(0,0,W,H);}
   }
   function start(){if(!running){running=true;last=performance.now();window.requestAnimationFrame(frame);}}
-  // O efeito só existe onde o cursor é o raio: do topo até antes da seção "Loja".
-  var ZONE=".bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja)";
+  // O efeito vale na loja inteira (o cursor é o raio em toda a página).
+  var ZONE=".bh-shop";
   function inZone(target){return !!(target&&target.closest&&target.closest(ZONE));}
   resize();
   window.addEventListener("resize",resize);

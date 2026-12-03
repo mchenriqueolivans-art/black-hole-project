@@ -52,11 +52,13 @@ test("loja é vitrine aberta; resgate antigo e admin da loja seguem protegidos",
   assert.equal((await get("/admin/loja",sOrg)).status,200);
 });
 
-test("a loja destaca o Hermes Optimizer (logo própria) e não tem mais NoPing nem P3ninha",async()=>{
+test("o Hermes Optimizer é o cartão da categoria Aplicativos; sem NoPing nem P3ninha",async()=>{
   const html=await (await get("/loja",sAna)).text();
-  assert.match(html,/Hermes <span>Optimizer<\/span>/,"o destaque é o otimizador da BLACK HOLE");
-  assert.match(html,/class="bh-hm-bolt"/,"raio roxo animado no destaque");
-  assert.match(html,/Lançamento em breve/,"venda oculta: o botão diz que vem aí");
+  assert.match(html,/data-shop-filter="aplicativos"/,"filtro Aplicativos na loja");
+  assert.match(html,/class="bh-shop-prod bh-shop-prod--app" data-shop-cat="aplicativos"/,"cartão em destaque do app");
+  assert.match(html,/<h3>Hermes Optimizer<\/h3>/);
+  assert.match(html,/bh-shop-window--card/,"janela de vidro animada no quadro");
+  assert.doesNotMatch(html,/bh-shop-hero/,"o destaque grande saiu");
   assert.doesNotMatch(html,/P3ninha|NoPing|nopi\.ng/i,"parceiros antigos saíram");
   assert.doesNotMatch(html,/shop-afiliado/,"painel de afiliado do P3ninha saiu");
   assert.match(html,/cursor-fogo\.js/,"efeito do cursor (raio) continua na loja");
