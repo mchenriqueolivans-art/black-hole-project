@@ -181,8 +181,17 @@
         card.classList.add(w?"is-waiting":"is-empty");
         var ring=el("span","bh-sala-ring",w?"⏳":"+");card.appendChild(ring);
         card.appendChild(el("b","bh-sala-slot-name",w?"Aguardando":s.label));
-        card.appendChild(el("span","bh-sala-muted",w?w.to.name:"vaga livre"));
-        if(data.me.captain&&data.room.status==="open"&&!w){var inv=btn("Convidar",null,"ghost");inv.addEventListener("click",openSide);card.appendChild(inv);}
+        // Vaga livre com a sala montando o time: o quadrado inteiro convida (dono, 2026-12-03).
+        // Capitão abre a lista de amigos; os outros copiam o código da sala para mandar a um amigo.
+        var canInvite=!w&&data.room.status==="open";
+        card.appendChild(el("span","bh-sala-muted",w?w.to.name:canInvite?(data.me.captain?"Convidar amigo":"Copiar código p/ amigo"):"vaga livre"));
+        if(canInvite){
+          card.classList.add("is-invite");card.tabIndex=0;card.setAttribute("role","button");
+          card.setAttribute("aria-label",(data.me.captain?"Convidar um amigo para ":"Copiar o código da sala para ")+s.label);
+          var go=function(){if(data.me.captain)openSide();else{var c=root.querySelector("[data-sala-copy]");if(c)c.click();}};
+          card.addEventListener("click",go);
+          card.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();go();}});
+        }
         box.appendChild(card);return;
       }
       if(m.id===data.me.id)card.classList.add("is-me");

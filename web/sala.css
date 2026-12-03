@@ -448,3 +448,12 @@
   .bh-sala-banner.is-progress{flex-wrap:wrap;gap:8px 10px}
   .bh-sala-banner.is-progress .bh-sala-progress{flex:1 1 100%;max-width:none}
 }
+
+/* Vaga livre clicável (dono, 2026-12-03: "clicar nesse quadrado e convidar um amigo"). Sem botão extra:
+   o próprio quadrado reage ao passar o mouse e o "+" acende em roxo. */
+.bh-sala-slot.is-invite{cursor:pointer}
+.bh-sala-slot.is-invite .bh-sala-ring{transition:transform .2s,background .2s,border-color .2s,color .2s}
+.bh-sala-slot.is-invite:hover,.bh-sala-slot.is-invite:focus-visible{transform:translateY(-2px);border-color:rgba(167,139,250,.6);background:rgba(124,58,237,.09);outline:none}
+.bh-sala-slot.is-invite:hover .bh-sala-ring,.bh-sala-slot.is-invite:focus-visible .bh-sala-ring{transform:scale(1.08);background:rgba(124,58,237,.35);border:1px solid rgba(196,181,253,.7);color:#fff}
+.bh-sala-slot.is-invite:hover .bh-sala-muted,.bh-sala-slot.is-invite:focus-visible .bh-sala-muted{color:#c4b5fd}
+@media (prefers-reduced-motion:reduce){.bh-sala-slot.is-invite:hover{transform:none}}
