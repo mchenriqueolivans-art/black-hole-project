@@ -80,3 +80,5 @@
   .bh-wallet{top:auto;right:0;left:0;bottom:0;width:100%;max-height:88dvh;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 }
 @media (prefers-reduced-motion:reduce){.bh-wallet{animation:none}}
+/* Dentro do menu "Meu perfil" (dono, 2026-12-03): primeira linha do menu, largura toda. */
+.bh-account-menu .bh-wallet-pill{margin:.2rem .2rem .45rem;justify-content:flex-start;align-self:stretch}

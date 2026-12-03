@@ -1,7 +1,7 @@
 /*
  * Carteira (dono, 2026-12-03): o saldo no menu do topo vem escondido (R$ •••••); o olhinho mostra.
  * Clicar abre a janela: Depositar (Pix pelo Mercado Pago) / Sacar (pedido para a organização) e o
- * histórico das partidas (4 à vista, o resto com rolagem). Tudo pelo /api/carteira.
+ * só a última partida e o último saque (sem lista empilhada). Tudo pelo /api/carteira.
  */
 (function(){
   "use strict";
@@ -59,12 +59,13 @@
     if(state.tab==="dep")renderDeposit(d);else renderWithdraw(d);
     if(state.note){var n=el("p","bh-wallet-note"+(state.noteKind?" is-"+state.noteKind:""),state.note);n.setAttribute("role","status");box.appendChild(n);}
 
-    var hh=el("div","bh-wallet-hhead");hh.appendChild(el("span","bh-wallet-label",state.tab==="saq"?"Histórico de saques":"Histórico de partidas"));box.appendChild(hh);
+    var hh=el("div","bh-wallet-hhead");hh.appendChild(el("span","bh-wallet-label",state.tab==="saq"?"Último saque":"Última partida"));box.appendChild(hh);
     var list=el("div","bh-wallet-hist");list.setAttribute("data-lenis-prevent","");
     if(!d)list.appendChild(el("p","bh-wallet-empty","Carregando…"));
     else if(state.tab==="saq")renderWithdrawals(list,d);
     else if(!d.matches.length)list.appendChild(el("p","bh-wallet-empty","Você ainda não jogou nenhum campeonato."));
-    else d.matches.forEach(function(m){
+    // Só o último ocorrido, sem lista empilhada (dono, 2026-12-03: evita poluição visual).
+    else d.matches.slice(0,1).forEach(function(m){
       var row=el("a","bh-wallet-row is-"+m.tone);row.href="/torneio/"+m.tournamentId+"/chave";
       var ic=el("span","bh-wallet-ic",{gold:"🏆",silver:"🥈",bronze:"🥉",lost:"✕",live:"⏳",off:"⊘",wait:"🎮"}[m.tone]||"🎮");ic.setAttribute("aria-hidden","true");
       var mid=el("span","bh-wallet-mid");mid.appendChild(el("b",null,m.title));
@@ -92,7 +93,7 @@
   }
   function renderWithdrawals(list,d){
     if(!d.withdrawals||!d.withdrawals.length){list.appendChild(el("p","bh-wallet-empty","Você ainda não pediu nenhum saque."));return;}
-    d.withdrawals.forEach(function(w){
+    d.withdrawals.slice(0,1).forEach(function(w){
       var st=WSTATUS[w.status]||[w.status,"off"];
       var row=el("div","bh-wallet-row is-w-"+st[1]);
       var ic=el("span","bh-wallet-ic","⬆");ic.setAttribute("aria-hidden","true");
@@ -136,7 +137,7 @@
     if(d&&d.pendingWithdrawal){
       var p=el("div","bh-wallet-pending");
       p.appendChild(el("b",null,"Saque de "+brl(d.pendingWithdrawal.amount_cents)+" em andamento"));
-      p.appendChild(el("span",null,"A organização paga em até "+(d.payoutDays||"3 dias úteis")+". Mudou de ideia? Cancele no histórico abaixo e o valor volta para o saldo."));
+      p.appendChild(el("span",null,"A organização paga em até "+(d.payoutDays||"3 dias úteis")+". Mudou de ideia? Cancele logo abaixo e o valor volta para o saldo."));
       box.appendChild(p);return;
     }
     // Saque só por CPF, um CPF por conta (dono, 2026-12-03): depois do primeiro saque o CPF fica travado.
@@ -180,7 +181,9 @@
       document.body.appendChild(box);
     }
     box.hidden=false;pills.forEach(function(p){p.setAttribute("aria-expanded","true");p.setAttribute("aria-controls","bh-wallet");});
-    var menu=from&&from.closest&&from.closest("details.bh-menu");if(menu)menu.open=false;
+    // Dentro do menu (celular ou "Meu perfil"): fecha o menu e a janela se alinha ao botão do menu.
+    var menu=from&&from.closest&&from.closest("details.bh-menu,details.bh-account");
+    if(menu){var sum=menu.querySelector("summary");if(sum&&menu.classList.contains("bh-account"))anchor=sum;menu.open=false;}
     render();place();load();
     var first=box.querySelector("button");if(first)first.focus({preventScroll:true});
   }

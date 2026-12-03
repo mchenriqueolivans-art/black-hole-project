@@ -63,11 +63,11 @@ function navLinks({compact=false}={}){
   // Sempre no menu: é lá que se cria uma guilda ou entra com convite (dono, 2026-12-01).
   guildLink=link("Minhas guildas","/minhas-guildas",guildsOn);
   const accountOn=profileOn||guildsOn||affOn;
-  // Carteira (dono, 2026-12-03): saldo escondido no menu do topo; clicar abre a janela (ui/carteira.js).
+  // Carteira (dono, 2026-12-03): saldo escondido dentro do menu "Meu perfil" (no celular, no menu); clicar abre a janela (ui/carteira.js).
   const wallet=`<button type="button" class="bh-wallet-pill" data-wallet-open aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir carteira"><span aria-hidden="true">💰</span><span data-wallet-pill>R$ •••••</span><span class="bh-wallet-pill-eye" aria-hidden="true"></span></button>`;
   if(compact)return items+wallet+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+champLink+hidraLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
-  return items+admin+wallet+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}${isOrg?`<div class="bh-account-sep" role="separator"></div>${champLink}${hidraLink}${link("Painel","/admin",false)}`:""}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
+  return items+admin+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
+    <div class="bh-account-menu">${wallet}${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}${isOrg?`<div class="bh-account-sep" role="separator"></div>${champLink}${hidraLink}${link("Painel","/admin",false)}`:""}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`;
 }
 function header(){
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">
