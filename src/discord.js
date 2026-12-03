@@ -39,7 +39,7 @@ const commands=[
   .addSubcommand(s=>s.setName("criar").setDescription("Criar campeonato (equipe de organização)")
     .addStringOption(o=>o.setName("nome").setDescription("Título do torneio").setRequired(true).setMaxLength(80))
     .addStringOption(o=>o.setName("jogo").setDescription("Jogo do campeonato").setRequired(true)
-      .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"},{name:"GTA 6",value:"gta-vi"},{name:"Free Fire",value:"free-fire"},{name:"Fortnite",value:"fortnite"},{name:"Capa Hero",value:"capa-hero"}))
+      .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"Super Hero",value:"superhero"},{name:"GTA 6",value:"gta-vi"},{name:"Free Fire",value:"free-fire"},{name:"Fortnite",value:"fortnite"},{name:"Capa Hero",value:"capa-hero"}))
     .addStringOption(o=>o.setName("inicio").setDescription("DD/MM/AAAA HH:mm (Bahia)").setRequired(true).setMaxLength(32))
     .addNumberOption(o=>o.setName("valor").setDescription("Inscrição em reais; 0 = grátis").setRequired(true).setMinValue(0).setMaxValue(100000))
     .addIntegerOption(o=>o.setName("vagas").setDescription("Quantidade de times/vagas").setRequired(true).setMinValue(2).setMaxValue(512))
@@ -89,13 +89,13 @@ const commands=[
   new SlashCommandBuilder().setName("perfil").setDescription("Ver o perfil de um jogador na BLACK HOLE")
     .addUserOption(o=>o.setName("usuario").setDescription("Quem (vazio = você)"))
     .addStringOption(o=>o.setName("jogo").setDescription("Focar num jogo")
-      .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"},{name:"GTA 6",value:"gta-vi"},{name:"Free Fire",value:"free-fire"},{name:"Fortnite",value:"fortnite"},{name:"Capa Hero",value:"capa-hero"})),
+      .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"Super Hero",value:"superhero"},{name:"GTA 6",value:"gta-vi"},{name:"Free Fire",value:"free-fire"},{name:"Fortnite",value:"fortnite"},{name:"Capa Hero",value:"capa-hero"})),
   new SlashCommandBuilder().setName("guilda").setDescription("Guildas da BLACK HOLE")
     .addSubcommand(s=>s.setName("info").setDescription("Ver uma guilda pelo número")
       .addIntegerOption(o=>o.setName("id").setDescription("Número da guilda").setRequired(true).setMinValue(1)))
     .addSubcommand(s=>s.setName("listar").setDescription("Listar guildas de um jogo")
       .addStringOption(o=>o.setName("jogo").setDescription("Jogo").setRequired(true)
-        .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"SuperHero",value:"superhero"},{name:"GTA 6",value:"gta-vi"},{name:"Free Fire",value:"free-fire"},{name:"Fortnite",value:"fortnite"},{name:"Capa Hero",value:"capa-hero"})))
+        .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"Super Hero",value:"superhero"},{name:"GTA 6",value:"gta-vi"},{name:"Free Fire",value:"free-fire"},{name:"Fortnite",value:"fortnite"},{name:"Capa Hero",value:"capa-hero"})))
 ].map(c=>c.toJSON());
 
 // Embrulha o resultado puro de messages.js num EmbedBuilder (o dono reestiliza em messages.js).

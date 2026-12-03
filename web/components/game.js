@@ -220,9 +220,11 @@ function cupAction(t,{session,loginHref,full}){
 }
 /** Imagem do tipo de campeonato no jogo (dono, 2026-12-01: "todo Contra Squad tem a mesma imagem,
  *  toda Eliminatória outra", geradas no ChatGPT). Sem imagem própria, usa a arte do jogo. */
-function typeArt(gameId,typeId){
-  const own=`images/tipo-${gameId}-${typeId}.webp`;
-  try{assetUrl(own);return own;}catch{}
+function typeArt(gameId,typeId,format){
+  // Tipo sem arte própria (ex.: Convite) usa a arte do formato do campeonato, não o banner do jogo
+  // com o logo cortado (dono, 2026-12-03: "imagem errada" no card de convite).
+  const tries=[typeId,format==="mata-mata"?"eliminatoria":"quedas"];
+  for(const id of tries){const own=`images/tipo-${gameId}-${id}.webp`;try{assetUrl(own);return own;}catch{}}
   return `images/jogo-${gameId}.webp`;
 }
 function cupCard(t,{session,hot,loginHref}){
@@ -232,7 +234,7 @@ function cupCard(t,{session,hot,loginHref}){
   const fee=cupFee(t);
   const action=cupAction(t,{session,loginHref,full});
   return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
-    <div class="bh-gt-card-art"><img src="${h(assetUrl(typeArt(t.game_id,type.id)))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span></div>
+    <div class="bh-gt-card-art"><img src="${h(assetUrl(typeArt(t.game_id,type.id,t.format)))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span></div>
     <div class="bh-gt-card-body">
       <p class="bh-gt-card-kind">${h(type.name)}</p>
       <h3><a href="${cupHref(t)}">${h(t.title)}</a></h3>

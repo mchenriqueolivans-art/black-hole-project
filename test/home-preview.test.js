@@ -61,7 +61,7 @@ test("o protótipo mostra a pré-visualização, os 3 jogos e a cena 3D",async()
   // Os três jogos saíram da home e têm página própria.
   assert.match(html,/href="\/jogos"/,"a home leva à página de jogos");
   const jogos=await (await get("/jogos",sOrg)).text();
-  for(const name of ["Fate Trigger","VALORANT","SuperHero"])assert.match(jogos,new RegExp(name),name);
+  for(const name of ["Fate Trigger","VALORANT","Super Hero"])assert.match(jogos,new RegExp(name),name);
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1,"um único h1");
 });
 

@@ -89,14 +89,14 @@ test("one registered game produces one usable radio choice in both pages",()=>{
     assert.match(competitive(html),/ID-valorant/);
     assert.doesNotMatch(competitive(html),/role="tablist"|role="tabpanel"/);
     // Owner's add-profile select must still offer games not yet registered.
-    assert.doesNotMatch(competitive(html).split("</fieldset>")[0],/Fate Trigger|SuperHero/);
+    assert.doesNotMatch(competitive(html).split("</fieldset>")[0],/Fate Trigger|Super Hero/);
   }
 });
 
 test("three registered games render exactly their three profiles without duplicated award catalog",()=>{
   const p=player(["fate-trigger","valorant","superhero"]);
   for(const html of pages(p)){
-    assert.deepEqual(labels(html),["Fate Trigger","SuperHero","VALORANT"]);
+    assert.deepEqual(labels(html),["Fate Trigger","Super Hero","VALORANT"]);
     assert.equal((competitive(html).match(/class="game-panel"/g)||[]).length,3);
     assert.equal((competitive(html).match(/class="award /g)||[]).length,6);
     assert.match(competitive(html),/Nick fate-trigger/);

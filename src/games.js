@@ -6,7 +6,7 @@ const GAMES=Object.freeze([
     intro:"Entre na arena. Conquiste sua trajetória."}),
   Object.freeze({id:"valorant",name:"VALORANT",tag:"VLR",type:"TACTICAL FPS",
     intro:"Precisão, comunicação e decisões que fazem a diferença."}),
-  Object.freeze({id:"superhero",name:"SuperHero",tag:"SH",type:"BATTLE ROYALE",
+  Object.freeze({id:"superhero",name:"Super Hero",tag:"SH",type:"BATTLE ROYALE",
     intro:"Reúna sua equipe. Faça parte de algo maior."}),
   Object.freeze({id:"gta-vi",name:"GTA 6",tag:"GTA",type:"OPEN WORLD",
     intro:"Monte sua crew. Domine as ruas."}),
