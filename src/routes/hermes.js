@@ -1,0 +1,115 @@
+"use strict";
+/*
+ * Rotas do login e da licença do Hermes Optimizer (dono, 2026-12-03). Ver src/hermes-licenca.js.
+ *  - handleDevice: API do app (/api/hermes/*), sem cookie. Atendida ANTES do portão de sessão (http.js).
+ *  - handleMember: /hermes/entrar — o app abre esta página no navegador; quem não está logado vai direto ao
+ *    Discord e volta; um clique em "Conectar" leva o código de uso único ao app em 127.0.0.1.
+ *  - handleAdmin: /admin/hermes — licenças, PCs, revogar, reativar, dar dias e soltar PC.
+ */
+const crypto=require("node:crypto");
+const {URLSearchParams}=require("node:url");
+const {config}=require("../config");
+const lic=require("../hermes-licenca");
+const {createLimiter}=require("../rate-limit");
+const {json,send,redirect,errorPage,readBody,clientIp,ipKey}=require("../http-kit");
+const {safeReturnPath}=require("../validate");
+
+// Por IP, por minuto. HERMES_API_RATE só para testes (muitas chamadas do mesmo 127.0.0.1).
+const RATE=Math.max(1,Number(process.env.HERMES_API_RATE)||20);
+const activateLimiter=createLimiter({limit:RATE});
+const renewLimiter=createLimiter({limit:RATE*3});
+const codeLimiter=createLimiter({limit:10});      // por conta, por minuto
+const API=new Set(["/api/hermes/ativar","/api/hermes/renovar","/api/hermes/sair"]);
+const ADMIN_ACTIONS=new Set(["revogar","reativar","dias","tirar-dias","soltar-pc"]);
+const PORT=/^\d{4,5}$/;
+const STATE=/^[A-Za-z0-9_-]{16,64}$/;
+const ID=/^\d{16,22}$/;
+
+async function readJson(req){
+  const type=String(req.headers["content-type"]||"").toLowerCase();
+  if(!type.startsWith("application/json"))throw new lic.HermesError(415,"pedido_invalido","Envie JSON.");
+  let raw;
+  try{raw=await readBody(req,16*1024);}catch{throw new lic.HermesError(413,"pedido_invalido","Envio grande demais.");}
+  try{const v=JSON.parse(raw||"{}");if(!v||typeof v!=="object"||Array.isArray(v))throw 0;return v;}
+  catch{throw new lic.HermesError(400,"pedido_invalido","JSON inválido.");}
+}
+function fail(res,error){
+  if(error instanceof lic.HermesError)
+    return json(res,error.status,{ok:false,erro:error.code,mensagem:error.message,...(error.extra||{})},error.status===429?{"Retry-After":"60"}:{});
+  console.error("[HERMES]",error&&error.message);
+  return json(res,500,{ok:false,erro:"interno",mensagem:"Falha no servidor. Tente de novo em instantes."});
+}
+const sameCsrf=(presented,expected)=>/^[a-f0-9]{64}$/.test(String(presented||""))&&/^[a-f0-9]{64}$/.test(String(expected||""))&&
+  crypto.timingSafeEqual(Buffer.from(presented,"hex"),Buffer.from(expected,"hex"));
+
+// ---- API do app ---------------------------------------------------------------------------------------
+async function handleDevice(req,res,u){
+  if(!u.pathname.startsWith("/api/hermes/"))return false;
+  if(!API.has(u.pathname)){json(res,404,{ok:false,erro:"nao_encontrado",mensagem:"Rota inexistente."});return true;}
+  const ip=clientIp(req,config.trustProxy);
+  try{
+    if(req.method!=="POST")throw new lic.HermesError(405,"metodo","Use POST.");
+    const limiter=u.pathname==="/api/hermes/ativar"?activateLimiter:renewLimiter;
+    const limit=limiter.hit("hermes:"+ipKey(ip));
+    if(!limit.ok)throw new lic.HermesError(429,"muitas_tentativas","Muitas tentativas. Espere um minuto.");
+    const body=await readJson(req);
+    if(u.pathname==="/api/hermes/ativar"){json(res,200,{ok:true,...lic.activate(body,{ip})});return true;}
+    if(u.pathname==="/api/hermes/renovar"){json(res,200,{ok:true,...lic.renew(req.headers.authorization,body,{ip})});return true;}
+    json(res,200,{ok:true,...lic.logout(req.headers.authorization)});return true;
+  }catch(error){fail(res,error);return true;}
+}
+
+// ---- navegador: conectar o app à conta ------------------------------------------------------------------
+function loopbackTarget(form){
+  const porta=String(form.get("porta")||""),estado=String(form.get("estado")||"");
+  if(!PORT.test(porta)||Number(porta)<1024||Number(porta)>65535||!STATE.test(estado))return null;
+  return {porta,estado};
+}
+async function handleMember(req,res,u,session){
+  if(u.pathname!=="/hermes/entrar")return false;
+  const view=require("../../web/components/hermes");
+  if(req.method==="GET"){
+    const target=loopbackTarget(u.searchParams);
+    if(!target){send(res,400,view.connectPage({error:"Abra esta página pelo botão Entrar com Discord do Hermes Optimizer."}));return true;}
+    // Sem sessão: direto para o Discord (sem a tela intermediária) e volta para cá.
+    if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent(safeReturnPath(u.pathname+u.search)||"/hermes/entrar"));return true;}
+    const license=lic.licenseOf(String(session.userId));
+    send(res,200,view.connectPage({session,target,who:lic.profile(String(session.userId)),license}));return true;
+  }
+  if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
+  if(!session){redirect(res,"/entrar/discord");return true;}
+  const form=new URLSearchParams(await readBody(req,4096));
+  if(!sameCsrf(form.get("csrf"),session.csrf)||req.headers["sec-fetch-site"]==="cross-site"){errorPage(res,403,"Sessão ou token de segurança expirado. Clique em Entrar com Discord no Hermes de novo.");return true;}
+  const target=loopbackTarget(form);
+  if(!target){send(res,400,view.connectPage({error:"Pedido inválido. Clique em Entrar com Discord no Hermes de novo."}));return true;}
+  const limit=codeLimiter.hit("hermes-code:"+session.userId);
+  if(!limit.ok){send(res,429,view.connectPage({error:"Muitas tentativas. Espere um minuto e tente de novo."}));return true;}
+  const code=lic.createLoginCode(String(session.userId));
+  // form-action 'self' (CSP) barra redirecionar o POST para fora: a página leva o app pelo meta refresh + link.
+  const url=`http://127.0.0.1:${target.porta}/hermes-login?codigo=${encodeURIComponent(code)}&estado=${encodeURIComponent(target.estado)}`;
+  send(res,200,view.handoffPage(url),undefined,{"Cache-Control":"no-store"});
+  return true;
+}
+
+// ---- painel ----------------------------------------------------------------------------------------------
+async function handleAdmin(req,res,u,session){
+  const p=u.pathname;
+  if(p!=="/admin/hermes"&&p!=="/admin/hermes/acao")return false;
+  const view=require("../../web/components/hermes");
+  if(p==="/admin/hermes"&&req.method==="GET"){
+    send(res,200,view.adminPage(session,{q:u.searchParams.get("q")||"",ok:u.searchParams.get("ok")||"",publicKey:lic.publicKeyBase64()}));return true;
+  }
+  if(p==="/admin/hermes/acao"&&req.method==="POST"){
+    const form=new URLSearchParams(await readBody(req,4096));
+    if(!sameCsrf(form.get("csrf"),session.csrf)||req.headers["sec-fetch-site"]==="cross-site"){errorPage(res,403,"Token de segurança expirado. Abra o painel de novo.");return true;}
+    const action=String(form.get("acao")||""),id=String(form.get("conta")||"");
+    if(!ADMIN_ACTIONS.has(action)||!ID.test(id)){errorPage(res,400,"Ação inválida.");return true;}
+    try{lic.adminAction(action,id,{days:form.get("dias"),reason:form.get("motivo")||"",actor:String(session.userId)});}
+    catch(error){if(error instanceof lic.HermesError){errorPage(res,400,error.message);return true;}throw error;}
+    const q=String(form.get("q")||"").slice(0,60);
+    redirect(res,"/admin/hermes?ok="+encodeURIComponent(action)+(q?"&q="+encodeURIComponent(q):""));return true;
+  }
+  errorPage(res,405,"Método não permitido.");return true;
+}
+
+module.exports={handleDevice,handleMember,handleAdmin};

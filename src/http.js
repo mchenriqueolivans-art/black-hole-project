@@ -28,6 +28,7 @@ const {createPublicRoutes}=require("./routes/public");
 const {createApiRoutes}=require("./routes/api");
 const {createWebhookRoute}=require("./routes/webhook");
 const hidraRoutes=require("./routes/hidra");
+const hermesRoutes=require("./routes/hermes");
 const {createSquadPages}=require("./routes/squad-pages");
 const {createLimiter}=require("./rate-limit");
 const requestContext=require("./request-context");
@@ -77,6 +78,8 @@ async function route(req,res,u,current) {
   const method=req.method;
   const isApi=u.pathname.startsWith("/api/");
   const isGuildAjax=u.pathname.startsWith("/guildas/")&&String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
+  // Hermes Optimizer: /hermes/entrar leva quem não está logado direto ao Discord (sem a tela de login) e volta.
+  if(await hermesRoutes.handleMember(req,res,u,current)) return;
   if(!current&&!(((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))||(method==="GET"&&visitorCanRead(u.pathname)))){
     if(isGuildAjax)return json(res,401,{ok:false,error:"Sua sessão expirou. Entre com Discord novamente."});
     if(isApi)return json(res,401,{error:"authentication_required",message:"Entre com Discord para continuar."});
@@ -133,6 +136,7 @@ async function route(req,res,u,current) {
     if(!current.isAdmin&&current.adminExpired) return errorPage(res,403,"O seu acesso ao painel venceu (cai após 30 minutos sem uso, por segurança). Abra o Painel de novo para entrar pelo Discord e repita o envio.");
     if(!current.isAdmin) return errorPage(res,403,"Acesso exclusivo da organização. Seu perfil pessoal está em Minha conta.");
     if(await hidraRoutes.handleAdmin(req,res,u,current)) return;
+    if(await hermesRoutes.handleAdmin(req,res,u,current)) return;
     if(await adminRoutes.handle(req,res,u,current)) return;
   }
   return errorPage(res,404,"Página não encontrada.");
@@ -185,6 +189,8 @@ function createHttp() {
       if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);
       // Hidra AC (anti-cheat): o app do jogador fala com /api/ac/* por token de aparelho, sem cookie.
       if(await hidraRoutes.handleDevice(req,res,u)) return;
+      // Hermes Optimizer: o app troca o código do navegador por token e recibo (/api/hermes/*), sem cookie.
+      if(await hermesRoutes.handleDevice(req,res,u)) return;
     } catch(error) {
       console.error("[HTTP]",error.message);
       if(!res.headersSent) return errorPage(res,400,"Requisição inválida.");

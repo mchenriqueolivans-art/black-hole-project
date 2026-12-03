@@ -51,6 +51,8 @@ const PUBLIC_FILES=Object.freeze({
   "carteira.css":CSS,
   // Hidra AC (anti-cheat dos campeonatos, 2026-12-01): página do jogador e painel.
   "hidra.css":CSS,
+  // Hermes Optimizer: login do app e licenças (2026-12-03).
+  "hermes.css":CSS,
   "motion/core.js":JS,
   "motion/blackhole.js":JS,
   "motion/void-hole.js":JS,
@@ -95,6 +97,7 @@ const PUBLIC_FILES=Object.freeze({
   // Logo do Hidra AC (anti-cheat), arte do dono (2026-12-02).
   "images/hidra-logo.webp":"image/webp",
   "images/hidra-logo-roxa.webp":"image/webp",
+  "images/hermes-logo.webp":"image/webp",
   "images/award-medal.png":"image/png",
   "images/player-award-mvp.png":"image/png",
   "images/player-award-sup.png":"image/png",

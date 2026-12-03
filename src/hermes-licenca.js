@@ -1,0 +1,290 @@
+"use strict";
+/*
+ * Licenças do Hermes Optimizer (dono, 2026-12-03): "login via Discord + banco do site, ligado ao PC".
+ *
+ *  - A LICENÇA sai das compras pagas (orders com produto hermes-*): cada compra soma os dias do plano a partir do
+ *    fim da anterior. Reembolso/cancelamento/chargeback muda o status do pedido e a licença cai sozinha — este
+ *    módulo só LÊ orders (o pagamento continua todo em licensing.js / webhook). Organização (ADMIN_DISCORD_IDS)
+ *    tem licença de equipe. A staff ainda pode revogar, reativar e dar dias (hermes_accounts).
+ *  - O PC: o app manda 5 peças embaralhadas (sha256, nunca o valor): MachineGuid, UUID da placa-mãe e serial do
+ *    disco (fortes) + processador e placa de vídeo (fracas, iguais em PCs do mesmo modelo). É o mesmo PC com 2 fortes
+ *    iguais, ou placa-mãe ou disco + as 2 fracas (Windows reinstalado e disco trocado). Uma conta = 1 PC ativo; trocar de PC
+ *    sozinho é 1 vez a cada 30 dias; a staff solta o PC quando precisar.
+ *  - O app recebe um RECIBO assinado (ECDSA P-256, formato v2 do app: conta + PC + emissão + vencimento) que vale
+ *    7 dias (ou até o fim do plano) e é conferido offline com a chave pública embutida. A cada abertura o app renova;
+ *    licença revogada/vencida volta "sem_licenca" e o app trava na hora. Chave privada: HERMES_LICENSE_KEY.
+ *  - Login: o site entrega ao app (pelo navegador, em 127.0.0.1) um código de uso único de 3 minutos; o app troca o
+ *    código por um token de aparelho (guardado só como hash aqui) e pelo recibo.
+ */
+const crypto=require("node:crypto");
+const store=require("./store");
+const {config}=require("./config");
+
+const DAY=86400000;
+const PLAN_DAYS=Object.freeze({"hermes-15-dias":15,"hermes-30-dias":30,"hermes-3-meses":90,"hermes-6-meses":180,"hermes-1-ano":365});
+const PLAN_NAME=Object.freeze({"hermes-15-dias":"15 dias","hermes-30-dias":"30 dias","hermes-3-meses":"3 meses","hermes-6-meses":"6 meses","hermes-1-ano":"1 ano"});
+const RECEIPT_DAYS=7;
+const CODE_TTL=3*60000;
+const SWAP_COOLDOWN=30*DAY;
+const STRONG=["machine","board","disk"];
+const WEAK=["cpu","gpu"];
+const PARTS=[...STRONG,...WEAK];
+const HEX64=/^[a-f0-9]{64}$/;
+const ID=/^\d{16,22}$/;
+const TOKEN=/^[a-f0-9]{64}$/;
+const CODE=/^[A-Za-z0-9_-]{32}$/;
+
+class HermesError extends Error{
+  constructor(status,code,message,extra){super(message);this.status=status;this.code=code;this.extra=extra||null;}
+}
+const sha=value=>crypto.createHash("sha256").update(String(value)).digest("hex");
+const accountId=discordId=>"discord:"+discordId;
+
+// ---- licença ------------------------------------------------------------------------------------
+/** "2026-12-03 15:04:05" (CURRENT_TIMESTAMP do SQLite, UTC) ou ISO → ms. */
+function parseTime(value){
+  if(value==null||value==="")return NaN;
+  if(typeof value==="number")return value;
+  const text=String(value).trim();
+  return Date.parse(/[zZ]$|[+-]\d\d:?\d\d$/.test(text)?text:text.replace(" ","T")+"Z");
+}
+/** Fim da licença comprada: cada pedido pago soma os dias do plano a partir do fim do anterior (ou da compra). */
+function purchasedUntil(orders){
+  let end=0,plan="";
+  for(const o of orders){
+    const days=PLAN_DAYS[o.slug];
+    if(!days)continue;
+    const paid=parseTime(o.paid_at||o.created_at);
+    if(!Number.isFinite(paid))continue;
+    end=Math.max(end,paid)+days*DAY;
+    plan=o.slug;
+  }
+  return {end,plan};
+}
+function paidOrders(discordId){
+  return store.all(`SELECT p.slug,o.paid_at,o.created_at FROM orders o JOIN products p ON p.id=o.product_id
+    WHERE o.discord_id=? AND o.status='paid' AND p.slug LIKE 'hermes-%' ORDER BY COALESCE(o.paid_at,o.created_at),o.id`,discordId);
+}
+const accountRow=discordId=>store.row("SELECT * FROM hermes_accounts WHERE discord_id=?",discordId);
+
+/** Estado da licença de uma conta. Puro a partir das linhas (testável): ver licenseOf. */
+function decideLicense({orders,account,staff,now=Date.now()}){
+  if(account&&account.revoked_at)return {active:false,reason:"revogada",message:account.revoked_reason||"Licença revogada pela organização.",endsAt:0,plan:""};
+  if(staff)return {active:true,staff:true,endsAt:0,plan:"Equipe"};
+  const bought=purchasedUntil(orders||[]);
+  const granted=Number(account?.granted_until||0);
+  const endsAt=Math.max(bought.end,granted);
+  const plan=bought.end>=granted?(PLAN_NAME[bought.plan]||""):"Liberado pela organização";
+  if(endsAt>now)return {active:true,staff:false,endsAt,plan};
+  return {active:false,reason:endsAt?"vencida":"sem_plano",message:endsAt?"O seu plano do Hermes venceu.":"Esta conta não tem plano do Hermes.",endsAt,plan};
+}
+function licenseOf(discordId,now=Date.now()){
+  return decideLicense({orders:paidOrders(discordId),account:accountRow(discordId),staff:config.adminIds.has(String(discordId)),now});
+}
+
+// ---- peças do PC ----------------------------------------------------------------------------------
+/** Peças vindas do app: só sha256 em hex (64); o resto vira "". A do Windows (machine) é obrigatória. */
+function cleanHardware(hw){
+  const src=hw&&typeof hw==="object"&&!Array.isArray(hw)?hw:{};
+  const out={};
+  for(const part of PARTS){const v=String(src[part]||"").toLowerCase();out[part]=HEX64.test(v)?v:"";}
+  if(!out.machine)throw new HermesError(400,"pc_invalido","O app não conseguiu identificar este PC. Atualize o Hermes e tente de novo.");
+  return out;
+}
+const fromRow=row=>({machine:row.hw_machine,board:row.hw_board,disk:row.hw_disk,cpu:row.hw_cpu,gpu:row.hw_gpu});
+const same=(a,b,part)=>Boolean(a[part])&&a[part]===b[part];
+/** Mesmo PC: 2 peças fortes iguais, ou placa-mãe/disco + processador e placa de vídeo iguais. */
+function samePc(stored,now){
+  const strong=STRONG.filter(p=>same(stored,now,p)).length;
+  const weak=WEAK.filter(p=>same(stored,now,p)).length;
+  // O MachineGuid se edita no registro: sozinho com as fracas (iguais em PCs do mesmo modelo) não basta.
+  const hardware=same(stored,now,"board")||same(stored,now,"disk");
+  return strong>=2||(hardware&&weak===WEAK.length);
+}
+const cleanLabel=v=>String(v||"").replace(/[\u0000-\u001f\u007f<>]/g,"").trim().slice(0,90);
+const cleanVersion=v=>/^\d{1,3}(\.\d{1,4}){1,3}$/.test(String(v||""))?String(v):"";
+
+// ---- recibo -----------------------------------------------------------------------------------------
+let cachedKey;
+function signingKey(){
+  if(cachedKey!==undefined)return cachedKey;
+  const raw=String(process.env.HERMES_LICENSE_KEY||"").trim();
+  cachedKey=null;
+  if(!raw)return null;
+  try{
+    cachedKey=raw.includes("BEGIN")?crypto.createPrivateKey(raw.replace(/\\n/g,"\n"))
+      :crypto.createPrivateKey({key:Buffer.from(raw,"base64"),format:"der",type:"pkcs8"});
+    if(cachedKey.asymmetricKeyType!=="ec"||cachedKey.asymmetricKeyDetails?.namedCurve!=="prime256v1"){console.error("[HERMES] HERMES_LICENSE_KEY não é P-256.");cachedKey=null;}
+  }catch(error){console.error("[HERMES] HERMES_LICENSE_KEY inválida:",error.message);cachedKey=null;}
+  return cachedKey;
+}
+/** Para os testes trocarem a chave. */
+function resetKeyCache(){cachedKey=undefined;}
+const isoSeconds=ms=>new Date(Math.floor(ms/1000)*1000).toISOString().replace(/\.\d{3}Z$/,"Z");
+/** Recibo v2 do app (SubscriptionReceipt.cs): mesmo texto canônico, assinatura IEEE P1363 em Base64. */
+function issueReceipt(discordId,machine,license,now=Date.now()){
+  const key=signingKey();
+  if(!key)throw new HermesError(503,"licencas_desligadas","As licenças do Hermes estão em manutenção. Tente de novo em alguns minutos.");
+  const issued=isoSeconds(now);
+  let expiresMs=now+RECEIPT_DAYS*DAY;
+  if(license.endsAt)expiresMs=Math.min(expiresMs,license.endsAt);
+  const expires=isoSeconds(expiresMs);
+  const account=accountId(discordId);
+  const payload=["BLACKHOLE-RECIBO-v2",account,machine,issued,expires].join("\n");
+  const signature=crypto.sign("sha256",Buffer.from(payload,"utf8"),{key,dsaEncoding:"ieee-p1363"}).toString("base64");
+  return {accountId:account,machineId:machine,issuedAtUtc:issued,expiresAtUtc:expires,signature};
+}
+/** Chave pública (SubjectPublicKeyInfo em Base64) para embutir no app. */
+function publicKeyBase64(){
+  const key=signingKey();
+  return key?crypto.createPublicKey(key).export({type:"spki",format:"der"}).toString("base64"):"";
+}
+
+// ---- login pelo navegador ---------------------------------------------------------------------------
+/** Código de uso único (3 min) que o navegador leva ao app em 127.0.0.1. */
+function createLoginCode(discordId,now=Date.now()){
+  if(!ID.test(String(discordId||"")))throw new HermesError(400,"conta_invalida","Conta inválida.");
+  store.run("DELETE FROM hermes_login_codes WHERE expires_at<? OR used_at IS NOT NULL",now);
+  const code=crypto.randomBytes(24).toString("base64url");
+  store.run("INSERT INTO hermes_login_codes(code_hash,discord_id,expires_at) VALUES(?,?,?)",sha("hermes-code:"+code),String(discordId),now+CODE_TTL);
+  return code;
+}
+function codeOwner(code,now){
+  if(!CODE.test(String(code||"")))throw new HermesError(400,"codigo_invalido","Login expirado. Clique em Entrar com Discord de novo.");
+  const row=store.row("SELECT * FROM hermes_login_codes WHERE code_hash=?",sha("hermes-code:"+code));
+  if(!row||row.used_at||row.expires_at<now)throw new HermesError(400,"codigo_invalido","Login expirado. Clique em Entrar com Discord de novo.");
+  return row;
+}
+
+// ---- conta e PC -------------------------------------------------------------------------------------
+function profile(discordId){
+  const community=require("./community");
+  const acc=community.account(discordId);
+  return {id:String(discordId),nome:acc?.display_name||acc?.username||"Conta do Discord",usuario:acc?.username||"",avatar:acc?community.avatarUrl(acc):""};
+}
+const licenseView=license=>({ativa:Boolean(license.active),ate:license.endsAt?new Date(license.endsAt).toISOString():null,plano:license.plan||"",equipe:Boolean(license.staff)});
+const activeDevice=discordId=>store.row("SELECT * FROM hermes_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1",discordId);
+function noLicense(discordId,license){
+  const extra={conta:profile(discordId),licenca:licenseView(license),motivo:license.reason};
+  throw new HermesError(license.reason==="revogada"?403:402,"sem_licenca",license.message,extra);
+}
+function touchAccount(discordId,fields,now){
+  store.run("INSERT OR IGNORE INTO hermes_accounts(discord_id,updated_at) VALUES(?,?)",discordId,now);
+  const keys=Object.keys(fields);
+  if(keys.length)store.run(`UPDATE hermes_accounts SET ${keys.map(k=>k+"=?").join(",")},updated_at=? WHERE discord_id=?`,...keys.map(k=>fields[k]),now,discordId);
+}
+function newToken(){const token=crypto.randomBytes(32).toString("hex");return {token,hash:sha("hermes-token:"+token)};}
+
+/**
+ * POST /api/hermes/ativar {codigo, pc:{machine,board,disk,cpu,gpu}, nome_pc, versao, trocar}
+ * Troca o código do navegador por um token deste PC + recibo. O código só é gasto quando dá certo
+ * (o app pode repetir com trocar:true depois de "outro_pc").
+ */
+function activate(body,{ip="",now=Date.now()}={}){
+  const src=body&&typeof body==="object"?body:{};
+  const hw=cleanHardware(src.pc);
+  return store.tx(()=>{
+    const code=codeOwner(src.codigo,now);
+    const discordId=code.discord_id;
+    const license=licenseOf(discordId,now);
+    if(!license.active)noLicense(discordId,license);
+    const current=activeDevice(discordId);
+    const label=cleanLabel(src.nome_pc),version=cleanVersion(src.versao);
+    const {token,hash}=newToken();
+    if(current&&!samePc(fromRow(current),hw)){
+      const acc=accountRow(discordId);
+      const nextSwap=Number(acc?.last_swap_at||0)+SWAP_COOLDOWN;
+      const canSwap=nextSwap<=now;
+      if(src.trocar!==true||!canSwap)
+        throw new HermesError(409,"outro_pc","Esta conta já está ligada a outro PC.",{conta:profile(discordId),pc_atual:current.label||"Outro PC",pode_trocar:canSwap,troca_em:canSwap?null:new Date(nextSwap).toISOString()});
+      store.run("UPDATE hermes_devices SET revoked_at=?,revoked_reason='troca de PC pelo jogador',token_hash=NULL WHERE id=?",now,current.id);
+      touchAccount(discordId,{last_swap_at:now},now);
+      store.audit("hermes.troca_pc",discordId,discordId,JSON.stringify({de:current.label||"",para:label}));
+    }
+    if(current&&samePc(fromRow(current),hw)){
+      store.run(`UPDATE hermes_devices SET token_hash=?,hw_machine=?,hw_board=?,hw_disk=?,hw_cpu=?,hw_gpu=?,label=?,app_version=?,last_seen_at=?,last_ip=? WHERE id=?`,
+        hash,hw.machine,hw.board,hw.disk,hw.cpu,hw.gpu,label||current.label,version||current.app_version,now,String(ip).slice(0,64),current.id);
+    }else{
+      store.run(`INSERT INTO hermes_devices(discord_id,token_hash,hw_machine,hw_board,hw_disk,hw_cpu,hw_gpu,label,app_version,created_at,last_seen_at,last_ip)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,discordId,hash,hw.machine,hw.board,hw.disk,hw.cpu,hw.gpu,label,version,now,now,String(ip).slice(0,64));
+    }
+    store.run("UPDATE hermes_login_codes SET used_at=? WHERE code_hash=?",now,code.code_hash);
+    return {token,recibo:issueReceipt(discordId,hw.machine,license,now),conta:profile(discordId),licenca:licenseView(license)};
+  });
+}
+
+function deviceByToken(header){
+  const m=/^Bearer ([a-f0-9]{64})$/.exec(String(header||""));
+  if(!m||!TOKEN.test(m[1]))throw new HermesError(401,"sessao_encerrada","Entre de novo com o Discord.");
+  const row=store.row("SELECT * FROM hermes_devices WHERE token_hash=?",sha("hermes-token:"+m[1]));
+  if(!row)throw new HermesError(401,"sessao_encerrada","Entre de novo com o Discord.");
+  if(row.revoked_at)throw new HermesError(401,"sessao_encerrada",row.revoked_reason==="troca de PC pelo jogador"?"A sua conta foi ligada a outro PC.":"O acesso deste PC foi encerrado pela organização.");
+  return row;
+}
+
+/** POST /api/hermes/renovar (Bearer) {pc, versao}: confere PC e licença e devolve um recibo novo. */
+function renew(header,body,{ip="",now=Date.now()}={}){
+  const device=deviceByToken(header);
+  const hw=cleanHardware(body?.pc);
+  if(!samePc(fromRow(device),hw))throw new HermesError(409,"outro_pc","Este login pertence a outro PC. Entre de novo com o Discord.",{conta:profile(device.discord_id),pc_atual:device.label||"Outro PC",pode_trocar:false});
+  const license=licenseOf(device.discord_id,now);
+  if(!license.active)noLicense(device.discord_id,license);
+  const version=cleanVersion(body?.versao);
+  store.run("UPDATE hermes_devices SET hw_machine=?,hw_board=?,hw_disk=?,hw_cpu=?,hw_gpu=?,app_version=?,last_seen_at=?,last_ip=? WHERE id=?",
+    hw.machine,hw.board,hw.disk,hw.cpu,hw.gpu,version||device.app_version,now,String(ip).slice(0,64),device.id);
+  return {recibo:issueReceipt(device.discord_id,hw.machine,license,now),conta:profile(device.discord_id),licenca:licenseView(license)};
+}
+
+/** POST /api/hermes/sair (Bearer): apaga o token deste PC. O PC continua sendo o da conta (sair não libera troca). */
+function logout(header){
+  let device;
+  try{device=deviceByToken(header);}catch{return {saiu:true};}
+  store.run("UPDATE hermes_devices SET token_hash=NULL WHERE id=?",device.id);
+  return {saiu:true};
+}
+
+// ---- painel da staff -----------------------------------------------------------------------------------
+/** Contas com compra do Hermes, PC ligado ou decisão da staff (mais recentes primeiro). */
+function adminList({q="",now=Date.now()}={}){
+  const ids=new Set([
+    ...store.all("SELECT DISTINCT o.discord_id AS id FROM orders o JOIN products p ON p.id=o.product_id WHERE p.slug LIKE 'hermes-%' AND o.status IN ('paid','refunded','cancelled')").map(r=>r.id),
+    ...store.all("SELECT DISTINCT discord_id AS id FROM hermes_devices").map(r=>r.id),
+    ...store.all("SELECT discord_id AS id FROM hermes_accounts").map(r=>r.id),
+  ].filter(id=>ID.test(String(id||""))));
+  const term=String(q||"").trim().toLowerCase();
+  const rows=[];
+  for(const id of ids){
+    const who=profile(id);
+    if(term&&!id.includes(term)&&!who.nome.toLowerCase().includes(term)&&!who.usuario.toLowerCase().includes(term))continue;
+    const device=activeDevice(id);
+    const acc=accountRow(id);
+    rows.push({id,who,license:licenseOf(id,now),device,account:acc,refunds:store.row("SELECT COUNT(*) AS n FROM orders o JOIN products p ON p.id=o.product_id WHERE o.discord_id=? AND p.slug LIKE 'hermes-%' AND o.status IN ('refunded','cancelled')",id).n});
+  }
+  rows.sort((a,b)=>Number(b.device?.last_seen_at||0)-Number(a.device?.last_seen_at||0)||a.who.nome.localeCompare(b.who.nome));
+  return rows;
+}
+function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}={}){
+  if(!ID.test(String(discordId||"")))throw new HermesError(400,"conta_invalida","Conta inválida.");
+  const id=String(discordId);
+  if(action==="revogar"){
+    touchAccount(id,{revoked_at:now,revoked_reason:cleanLabel(reason)||"Licença revogada pela organização."},now);
+    store.run("UPDATE hermes_devices SET token_hash=NULL WHERE discord_id=? AND revoked_at IS NULL",id);
+  }else if(action==="reativar"){
+    touchAccount(id,{revoked_at:null,revoked_reason:""},now);
+  }else if(action==="dias"){
+    const n=Math.trunc(Number(days));
+    if(!(n>=1&&n<=3650))throw new HermesError(400,"dias_invalidos","Escolha de 1 a 3650 dias.");
+    const base=Math.max(Number(accountRow(id)?.granted_until||0),licenseOf(id,now).endsAt||0,now);
+    touchAccount(id,{granted_until:base+n*DAY},now);
+  }else if(action==="tirar-dias"){
+    touchAccount(id,{granted_until:0},now);
+  }else if(action==="soltar-pc"){
+    store.run("UPDATE hermes_devices SET revoked_at=?,revoked_reason='PC solto pela organização',token_hash=NULL WHERE discord_id=? AND revoked_at IS NULL",now,id);
+    touchAccount(id,{last_swap_at:0},now);
+  }else throw new HermesError(400,"acao_invalida","Ação desconhecida.");
+  store.audit("hermes."+action,id,actor||"staff",JSON.stringify({...(action==="dias"?{dias:Math.trunc(Number(days))}:{}),...(reason?{motivo:cleanLabel(reason)}:{})}));
+  return true;
+}
+
+module.exports={HermesError,PLAN_DAYS,RECEIPT_DAYS,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
+  issueReceipt,publicKeyBase64,resetKeyCache,createLoginCode,activate,renew,logout,adminList,adminAction,profile,licenseView,accountId};

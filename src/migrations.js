@@ -791,6 +791,45 @@ const MIGRATIONS=Object.freeze([
         cpf TEXT NOT NULL UNIQUE CHECK(length(cpf)=11),
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );`)
+  },
+  {
+    version:37,
+    name:"licencas_hermes",
+    // 2026-12-03 (dono): login do Hermes Optimizer pelo Discord, licença ligada a 1 PC. A licença sai das
+    // compras pagas (orders) — reembolso/cancelamento derruba sozinho; aqui só o que a staff decide e os PCs.
+    up:db=>db.exec(`
+      CREATE TABLE IF NOT EXISTS hermes_accounts (
+        discord_id TEXT PRIMARY KEY,
+        granted_until INTEGER NOT NULL DEFAULT 0,
+        revoked_at INTEGER,
+        revoked_reason TEXT NOT NULL DEFAULT '',
+        last_swap_at INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS hermes_devices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        token_hash TEXT UNIQUE,
+        hw_machine TEXT NOT NULL,
+        hw_board TEXT NOT NULL DEFAULT '',
+        hw_disk TEXT NOT NULL DEFAULT '',
+        hw_cpu TEXT NOT NULL DEFAULT '',
+        hw_gpu TEXT NOT NULL DEFAULT '',
+        label TEXT NOT NULL DEFAULT '',
+        app_version TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        last_seen_at INTEGER NOT NULL,
+        last_ip TEXT NOT NULL DEFAULT '',
+        revoked_at INTEGER,
+        revoked_reason TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_hermes_devices_account ON hermes_devices(discord_id,revoked_at);
+      CREATE TABLE IF NOT EXISTS hermes_login_codes (
+        code_hash TEXT PRIMARY KEY,
+        discord_id TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        used_at INTEGER
+      );`)
   }
 ]);
 

@@ -56,6 +56,7 @@ const ICONS={
 const NAV_PAINEL=[
   ["home","Administração","/admin",ICONS.home],
   ["shop","Loja","/admin/loja",ICONS.shop],
+  ["hermes","Hermes","/admin/hermes",ICONS.verified],
   ["verified","Verificados","/admin/verificados",ICONS.verified],
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
 ];
