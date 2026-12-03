@@ -40,6 +40,7 @@
 /* ---- bolha do chat (página do jogo) ---- */
 .bh-chat-bubble{position:fixed;right:24px;bottom:24px;z-index:70;width:62px;height:62px;border-radius:50%;border:0;background:var(--bh-violet);color:#fff;font-size:1.6rem;cursor:pointer;box-shadow:0 10px 40px rgba(124,58,237,.6);display:grid;place-items:center;transition:transform .15s}
 .bh-chat-bubble:hover{transform:scale(1.06);background:var(--bh-violet-hover)}
+.bh-chat-badge[hidden]{display:none}
 .bh-chat-badge{position:absolute;top:-2px;right:-2px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#ef4444;font-size:.72rem;font-style:normal;font-weight:900;display:grid;place-items:center;border:2px solid #000}
 .bh-chat-win{position:fixed;right:24px;bottom:100px;z-index:70;width:min(380px,calc(100vw - 32px));height:min(540px,calc(100vh - 140px));display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;background:#120e1d;border:1px solid rgba(167,139,250,.45);box-shadow:0 30px 80px rgba(0,0,0,.7)}
 .bh-chat-win[hidden]{display:none}
