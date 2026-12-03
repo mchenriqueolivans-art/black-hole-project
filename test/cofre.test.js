@@ -142,6 +142,7 @@ test("limpar registros: some da tela o resolvido e o histórico; nada é apagado
   const ok=await post(B+"/entrar",sDono,{senha:SENHA});
   const ck="; bh_cofre="+/bh_cofre=([a-f0-9]{64})/.exec(ok.headers.get("set-cookie"))[1];
   const aberto=Number(store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key) VALUES(?,?,?)","2222222222222222222",1500,"529.982.247-25").lastInsertRowid);
+  store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status) VALUES(?,?,?)","2222222222222222222",4321,"pending");
   const saldoAntes=require("../src/referrals").balance("2222222222222222222").available;
   const linhas=n=>Number(store.row("SELECT COUNT(*) n FROM "+n).n);
   const antes={w:linhas("referral_withdrawals"),d:linhas("wallet_deposits"),a:linhas("audit_logs")};
@@ -150,6 +151,8 @@ test("limpar registros: some da tela o resolvido e o histórico; nada é apagado
   const tela=await (await get(B,sDono,ck)).text();
   assert.match(tela,/R\$\s?15,00/,"saque ainda aberto continua na tela");
   assert.doesNotMatch(tela,/R\$\s?20,00/,"saque já pago saiu da tela");
+  assert.doesNotMatch(tela,/R\$\s?43,21/,"depósito esperando o Pix sai da tela");
+  assert.equal(store.row("SELECT status FROM wallet_deposits WHERE amount_cents=4321").status,"pending","continua valendo se a pessoa pagar");
   assert.equal(linhas("referral_withdrawals"),antes.w);assert.equal(linhas("wallet_deposits"),antes.d);
   assert.ok(linhas("audit_logs")>antes.a,"auditoria só cresce");
   assert.equal(require("../src/referrals").balance("2222222222222222222").available,saldoAntes,"saldo igual");

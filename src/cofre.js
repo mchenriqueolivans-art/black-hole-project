@@ -173,7 +173,7 @@ function overview(){
     WHERE x.status='requested' OR COALESCE(x.decided_at,x.created_at)>?
     ORDER BY (x.status='requested') DESC,x.id DESC LIMIT 100`,cleared);
   const deposits=store.all(`SELECT x.*,${name} FROM wallet_deposits x LEFT JOIN user_accounts u ON u.discord_id=x.discord_id
-    WHERE x.status IN ('review','pending') OR COALESCE(x.decided_at,x.approved_at,x.created_at)>?
+    WHERE x.status='review' OR COALESCE(x.decided_at,x.approved_at,x.created_at)>?
     ORDER BY (x.status='review') DESC,x.id DESC LIMIT 100`,cleared);
   const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE (event LIKE 'cofre.%' OR event LIKE 'wallet.deposit.%') AND created_at>? ORDER BY id DESC LIMIT 30",cleared);
   const open=withdrawals.filter(w=>w.status==="requested");
