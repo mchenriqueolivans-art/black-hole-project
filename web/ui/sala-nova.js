@@ -18,7 +18,7 @@
       if(btn)btn.disabled=true;
       var req=kind==="codigo"?api("/api/salas/entrar",{codigo:(form.querySelector("input").value||"").trim().toUpperCase()})
         :api("/api/salas",{torneio:tid,nome:kind==="criar"?form.querySelector("input").value:"",salvo:kind==="salvo"});
-      req.then(function(r){location.href="/sala/"+r.room_id;})
+      req.then(function(r){location.href="/sala/"+r.room_id+"?novo=1";})
         .catch(function(e){error.textContent=e.message;error.hidden=false;if(btn)btn.disabled=false;});
     });
   });

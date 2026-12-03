@@ -462,3 +462,64 @@
 .bh-sala-cancel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 18px;padding:12px 18px;border-radius:14px;
   background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:.8rem;text-align:center}
 .bh-sala-cancel-acts{display:inline-flex;gap:18px}
+
+/* ---- Sala no modelo "Equilibrado" do quadro (dono, 2026-12-03) ----
+   Foto do time no fundo da página, nome e código no topo, vagas altas que preenchem a tela,
+   faixa de vidro Prêmio · Inscrição · O que aconteceu, botão no pé e chamar fixo à direita. */
+.bh-sala.is-sd{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;min-height:calc(100vh - 3.75rem);isolation:isolate;overflow:hidden}
+.bh-sala.is-sd.has-side{grid-template-columns:minmax(0,1fr) 340px}
+.bh-sala-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;filter:brightness(.3) saturate(1.1);z-index:-1;pointer-events:none}
+.bh-sala.is-sd::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 30%,rgba(0,0,0,.55));pointer-events:none}
+.bh-sala-top{grid-column:1;display:flex;justify-content:space-between;align-items:flex-end;gap:18px;padding:22px 32px 0}
+.bh-sala-top h1{margin:8px 0 0;font-size:clamp(1.8rem,3.2vw,2.7rem);font-weight:900;font-stretch:125%;line-height:.95;text-transform:uppercase}
+.bh-sala-rename{border:0;background:none;color:#a78bfa;font-size:1.1rem;cursor:pointer;vertical-align:middle;padding:4px}
+.bh-sala-rename:hover{color:#fff}
+.bh-sala-top-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.bh-sala-top-actions .bh-btn{min-height:2.5rem;font-size:.82rem;border-radius:11px}
+.bh-sala-codebox{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border-radius:13px;background:rgba(0,0,0,.5);border:1px solid rgba(250,204,21,.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.bh-sala-codebox b{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:1.05rem;letter-spacing:.18em;color:#fde68a;margin-right:6px;min-width:7.2em}
+.bh-sala-codebox button{width:34px;height:34px;border-radius:10px;border:0;background:rgba(255,255,255,.08);color:#fff;font-size:.95rem;cursor:pointer;display:grid;place-items:center}
+.bh-sala-codebox button:hover{background:rgba(250,204,21,.25)}
+.bh-sala-codebox [aria-pressed="true"]{background:rgba(250,204,21,.3)}
+.bh-sala.is-sd .bh-sala-main{grid-column:1;display:flex;flex-direction:column;gap:14px;padding:14px 32px 22px;min-height:0}
+.bh-sala.is-sd.has-side .bh-sala-main,.bh-sala.is-sd.has-rail .bh-sala-main{padding-right:18px}
+.bh-sala.is-sd .bh-sala-banner{margin:0}
+.bh-sala.is-sd .bh-sala-slots{flex:1;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;min-height:300px}
+.bh-sala.is-sd .bh-sala-slot{min-height:0;height:auto;justify-content:center;background:rgba(12,9,20,.7);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.bh-sala.is-sd .bh-sala-slot.is-empty{border-style:dashed;border-color:rgba(255,255,255,.18)}
+.bh-sala.is-sd .bh-sala-slot.is-me{background:rgba(60,30,120,.45);box-shadow:0 0 30px rgba(124,58,237,.35)}
+.bh-sala.is-sd .bh-sala-face{width:88px;height:88px}
+.bh-sala.is-sd .bh-sala-ring{width:76px;height:76px;border-style:dashed}
+.bh-sala.is-sd .bh-sala-boxes{margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-radius:16px;overflow:hidden;
+  background:rgba(10,8,18,.72);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.bh-sala.is-sd .bh-sala-box{position:relative;border:0;border-radius:0;background:none;box-shadow:none;padding:16px 18px 16px 68px;border-right:1px solid rgba(255,255,255,.08)}
+.bh-sala.is-sd .bh-sala-box:last-child{border-right:0}
+.bh-sala.is-sd .bh-sala-box::before{position:absolute;left:16px;top:16px;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:1.05rem;background:rgba(167,139,250,.16)}
+.bh-sala.is-sd .bh-sala-box:nth-child(1)::before{content:"🏆"}
+.bh-sala.is-sd .bh-sala-box:nth-child(2)::before{content:"🎟"}
+.bh-sala.is-sd .bh-sala-box:nth-child(3)::before{content:"🕑"}
+.bh-sala.is-sd .bh-sala-feed{max-height:4.6em;overflow:auto}
+.bh-sala-bottom{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
+.bh-sala.is-sd .bh-sala-cta{margin:0;justify-content:stretch}
+.bh-sala.is-sd .bh-sala-go{width:100%;min-width:0;min-height:50px;font-size:.95rem}
+.bh-sala.is-sd .bh-sala-foot{margin:0}
+.bh-sala.is-sd .bh-sala-side{position:relative;grid-column:2;grid-row:1/3;inset:auto;width:auto;margin:18px 18px 22px 0;border-radius:18px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(10,8,18,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);max-height:calc(100vh - 3.75rem - 40px);position:sticky;top:calc(3.75rem + 18px)}
+.bh-sala.is-sd .bh-sala-side .bh-sala-side-foot{margin-top:auto}
+.bh-sala.is-sd .bh-sala-handle[hidden]{display:none}
+@media (max-width:1000px){
+  .bh-sala.is-sd,.bh-sala.is-sd.has-side{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+  .bh-sala-top{flex-direction:column;align-items:flex-start;padding:18px 16px 0}
+  .bh-sala.is-sd .bh-sala-main{padding:12px 16px 120px}
+  .bh-sala.is-sd .bh-sala-slots{grid-template-columns:repeat(2,minmax(0,1fr));min-height:0}
+  .bh-sala.is-sd .bh-sala-slot{min-height:200px}
+  .bh-sala.is-sd .bh-sala-boxes{grid-template-columns:1fr}
+  .bh-sala.is-sd .bh-sala-box{border-right:0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .bh-sala-bottom{grid-template-columns:1fr}
+  .bh-sala.is-sd .bh-sala-side{grid-column:1;grid-row:auto;margin:0 16px 16px;position:relative;top:auto;max-height:none}
+}
+.bh-sala.is-sd .bh-sala-cta{display:block}
+.bh-sala.is-sd .bh-sala-side-head b{white-space:nowrap;font-size:.95rem}
+.bh-sala.is-sd .bh-sala-side-head .bh-btn{min-height:2.1rem;font-size:.76rem;padding-inline:.7rem}
+/* A bolinha do chat fica embaixo do painel de chamar, sem cobrir o botão dele. */
+@media (min-width:1001px){.bh-sala.is-sd .bh-sala-side{margin-bottom:96px;max-height:calc(100vh - 3.75rem - 114px)}}

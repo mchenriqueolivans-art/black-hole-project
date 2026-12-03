@@ -15,7 +15,9 @@
   var $=function(s){return root.querySelector(s);};
   var ui={banner:$("[data-sala-banner]"),lobby:$("[data-sala-lobby]"),slots:$("[data-sala-slots]"),boxes:$("[data-sala-boxes]"),cta:$("[data-sala-cta]"),foot:$("[data-sala-foot]"),side:$("[data-sala-side]"),modal:$("[data-sala-modal]"),name:$("[data-sala-name]")};
   var sideDraw=null,data=null,list={tab:"friends",people:[],guild:null,filter:"",picked:{},adding:false},sideClosed=false;
-  try{sideClosed=localStorage.getItem("bh-sala-side")==="fechado";}catch(_){}
+  // Modelo "Equilibrado" (dono, 2026-12-03): o painel de chamar fica sempre aberto à direita.
+  var fixedSide=root.classList.contains("is-sd");
+  if(!fixedSide)try{sideClosed=localStorage.getItem("bh-sala-side")==="fechado";}catch(_){}
 
   function api(method,url,body){
     var opt={method:method,credentials:"same-origin",headers:{"Accept":"application/json","X-CSRF-Token":csrf}};
@@ -87,7 +89,8 @@
   var ICON_KEY="M7 14a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm5.6-4H22v4h-2v3h-3v-3h-4.4a5 5 0 1 1 0-4Z";
   var ICON_LOCK="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z";
   var ICON_CLOCK="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm1 5h-2v6l5 3 1-1.7-4-2.3V7Z";
-  function btn(label,variant){
+  // Nome próprio: um segundo "btn" sobrescrevia o de cima e o botão principal perdia a classe bh-sala-go.
+  function lobbyBtn(label,variant){
     var b=el("button","bh-btn",label);b.type="button";b.setAttribute("data-size","sm");
     if(variant)b.setAttribute("data-variant",variant);return b;
   }
@@ -116,9 +119,9 @@
       state="ok";icon=ICON_KEY;pill=L.required?"Liberada · Hidra ligado":"Liberada";
       pass=lobbyShown?L.password:"••••••••";
       sub="Não mostre a senha na live. Boa partida!";
-      var show=btn(lobbyShown?"Esconder":"Mostrar","ghost");
+      var show=lobbyBtn(lobbyShown?"Esconder":"Mostrar","ghost");
       show.addEventListener("click",function(){lobbyShown=!lobbyShown;renderLobby();});
-      var copy=btn("Copiar senha");
+      var copy=lobbyBtn("Copiar senha");
       copy.addEventListener("click",function(){
         var fail=function(){toast("Não deu para copiar. Toque em Mostrar.",true);};
         if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(L.password).then(function(){toast("Senha copiada.");},fail);
@@ -260,13 +263,13 @@
     if(!prizeBtn)return;
     var can=data.me.captain&&data.room.status==="open"&&!(data.paid_cents>0);
     prizeBtn.hidden=!can;
-    if(can)prizeBtn.textContent=data.room.prize_mode?"🏆 Mudar divisão do prêmio":"🏆 Divisão do prêmio";
+    if(can)prizeBtn.textContent=data.room.prize_mode?"🏆 Mudar premiação":"🏆 Configurar premiação";
   }
   function renderBoxes(){
     var box=ui.boxes;box.textContent="";
     var t=data.tournament,open=data.room.status==="open",cap=data.me.captain,anyPaid=data.paid_cents>0;
     // Prêmio
-    var p=boxEl("Prêmio"+(t.prize_cents?" · "+money(t.prize_cents):""),cap&&open&&!anyPaid?(data.room.prize_mode?"Mudar":"Escolher"):"",openPrize);
+    var p=boxEl("Prêmio"+(t.prize_cents?" · "+money(t.prize_cents):""),cap&&open&&!anyPaid?(data.room.prize_mode?"Mudar":"Configurar"):"",openPrize);
     p.appendChild(el("b","bh-sala-big",data.room.prize_mode?MODE[data.room.prize_mode]:"Ainda não definido"));
     if(data.room.prize_mode){
       var bar=el("span","bh-sala-split");
@@ -349,7 +352,7 @@
   function renderSide(){
     var s=ui.side;if(!data||s.hidden)return;
     s.textContent="";sideDraw=null;
-    var handle=el("button","bh-sala-handle",sideClosed?"‹":"›");handle.type="button";
+    var handle=el("button","bh-sala-handle",sideClosed?"‹":"›");handle.type="button";if(fixedSide)handle.hidden=true;
     handle.setAttribute("aria-label",sideClosed?"Abrir painel de convite":"Fechar painel de convite");
     handle.setAttribute("aria-expanded",sideClosed?"false":"true");
     handle.addEventListener("click",function(){sideClosed=!sideClosed;try{localStorage.setItem("bh-sala-side",sideClosed?"fechado":"aberto");}catch(_){}render();renderSide();});
@@ -562,6 +565,21 @@
     var fail=function(){toast("Não deu para copiar. Tente de novo.");};
     if(navigator.clipboard)navigator.clipboard.writeText(code).then(done,fail);else fail();
   });
+  // Código oculto por padrão; o olhinho mostra e esconde (dono, 2026-12-03). Copiar funciona oculto.
+  var eye=root.querySelector("[data-sala-eye]"),codeText=root.querySelector("[data-sala-code-text]");
+  if(eye&&codeText&&copy)eye.addEventListener("click",function(){
+    var on=eye.getAttribute("aria-pressed")!=="true";
+    eye.setAttribute("aria-pressed",on?"true":"false");
+    eye.setAttribute("aria-label",on?"Esconder o código":"Mostrar o código");eye.title=eye.getAttribute("aria-label");
+    codeText.textContent=on?copy.getAttribute("data-sala-copy"):codeText.getAttribute("data-masked");
+    codeText.classList.toggle("is-open",on);
+  });
+  // Acabou de criar o time: abre a configuração da premiação (dono, 2026-12-03).
+  var justCreated=/[?&]novo=1\b/.test(location.search);
+  if(justCreated)try{history.replaceState(null,"",location.pathname+location.hash);}catch(_){}
+  var askedPrize=false;
+  var prevRender=render;
+  render=function(){prevRender();if(justCreated&&!askedPrize&&data&&data.me.captain&&data.room.status==="open"&&!data.room.prize_mode&&!(data.paid_cents>0)){askedPrize=true;openPrize();}};
   start();
   document.addEventListener("visibilitychange",function(){if(!document.hidden)load();});
 })();

@@ -72,16 +72,21 @@ function roomPage(session,roomId){
   const game=games.findGame(t.game_id);
   // Topo da sala (dono, 2026-12-01): a foto do time do jogo à direita, sumindo no preto.
   const art=game?assetUrl(entryArt(game.id,"salvo")):"";
-  const body=`<div class="bh-sala" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-chat-game="${h(t.game_id)}" data-chat-name="${h(game?game.name:"este jogo")}" data-captain="${v.me.captain?"1":"0"}">
-    <section class="bh-sala-hero${game&&ENTRY_ART.has(game.id)?" has-photo":""}">${art?`<img src="${h(art)}" alt="" aria-hidden="true">`:""}
-      <div class="bh-sala-hero-in">
-        <div class="bh-sala-hero-copy"><span class="bh-sala-hero-line">${formatTag(t)}<span>${h(t.title)} · ${h(cupLine(t))}</span></span>
-          <h1>Sala do <span data-sala-name>${h(v.room.name)}</span></h1>
-        <div class="bh-sala-hero-actions">
-          ${v.me.captain&&v.room.status==="open"?`<button class="bh-btn" type="button" data-variant="ghost" data-sala-rename>✎ Nome do time</button>`:""}
-          <button class="bh-btn bh-sala-code" type="button" data-sala-copy="${h(v.room.code)}" title="Copia o código sem mostrar na tela (bom para quem está em live)">🔗 Copiar código</button>
-          <button class="bh-btn" type="button" data-variant="ghost" data-sala-prize hidden>🏆 Divisão do prêmio</button>
-        </div></div>
+  // Sala no modelo "Equilibrado" do quadro (dono, 2026-12-03): foto do time no fundo da página inteira,
+  // nome e código no topo, vagas altas, faixa Prêmio · Inscrição · O que aconteceu e o botão no pé;
+  // chamar jogadores fixo à direita. O código vem oculto (olhinho mostra; copiar funciona oculto).
+  const code=String(v.room.code||"");
+  const masked=code?code.replace(/^(\w+-).*/,"$1")+"•".repeat(Math.max(4,code.length-3)):"";
+  const body=`<div class="bh-sala is-sd" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-chat-game="${h(t.game_id)}" data-chat-name="${h(game?game.name:"este jogo")}" data-captain="${v.me.captain?"1":"0"}">
+    ${art?`<img class="bh-sala-bg" src="${h(art)}" alt="" aria-hidden="true">`:""}
+    <section class="bh-sala-top">
+      <div class="bh-sala-top-copy"><span class="bh-sala-hero-line">${formatTag(t)}<span>${h(t.title)} · ${h(cupLine(t))}</span></span>
+        <h1>Sala do <span data-sala-name>${h(v.room.name)}</span>${v.me.captain&&v.room.status==="open"?` <button class="bh-sala-rename" type="button" data-sala-rename aria-label="Mudar o nome do time" title="Mudar o nome do time">✎</button>`:""}</h1></div>
+      <div class="bh-sala-top-actions">
+        <button class="bh-btn" type="button" data-variant="ghost" data-sala-prize hidden>🏆 Configurar premiação</button>
+        <span class="bh-sala-codebox" title="Código da sala"><b data-sala-code-text data-masked="${h(masked)}">${h(masked)}</b>
+          <button type="button" data-sala-eye aria-pressed="false" aria-label="Mostrar o código" title="Mostrar o código">👁</button>
+          <button type="button" class="bh-sala-code" data-sala-copy="${h(code)}" aria-label="Copiar o código" title="Copiar o código (funciona mesmo oculto)">⧉</button></span>
       </div>
     </section>
     <div class="bh-sala-main">
@@ -89,8 +94,7 @@ function roomPage(session,roomId){
       <section class="bh-sala-game" data-sala-lobby hidden aria-live="polite"></section>
       <div class="bh-sala-slots" data-sala-slots></div>
       <div class="bh-sala-boxes" data-sala-boxes></div>
-      <div class="bh-sala-cta" data-sala-cta></div>
-      <div class="bh-sala-foot" data-sala-foot></div>
+      <div class="bh-sala-bottom"><div class="bh-sala-cta" data-sala-cta></div><div class="bh-sala-foot" data-sala-foot></div></div>
     </div>
     <aside class="bh-sala-side" data-sala-side hidden></aside>
     <div class="bh-sala-modal" data-sala-modal hidden></div>
