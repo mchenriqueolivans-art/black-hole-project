@@ -1194,7 +1194,14 @@ function playerDetail(discordId,now=Date.now()){
 
 // ---- limpeza ----------------------------------------------------------------------------------
 /** Prints com mais de 7 dias e códigos vencidos saem. Chamado de hora em hora pelo servidor. */
-const AUDIT_KEEP_MS=24*60*60*1000;
+// Auditoria do Hidra zera todo dia à meia-noite de Brasília (dono, 2026-12-03). Chamado a cada minuto pelo servidor.
+// Só eventos hidra.*: pagamentos e pontuação ficam. Brasília = UTC-3 (sem horário de verão desde 2019).
+const DAY_MS=24*60*60*1000,BRT_MS=3*60*60*1000;
+const lastMidnightBrt=now=>Math.floor((now-BRT_MS)/DAY_MS)*DAY_MS+BRT_MS;
+function auditMidnight(now=Date.now()){
+  return Number(store.run("DELETE FROM audit_logs WHERE event LIKE 'hidra.%' AND created_at<?",
+    new Date(lastMidnightBrt(now)).toISOString().slice(0,19).replace("T"," ")).changes||0);
+}
 function purgeOld(now=Date.now()){
   const old=store.all("SELECT id,file FROM hidra_prints WHERE created_at<?",now-PRINT_KEEP_MS);
   for(const p of old){
@@ -1210,12 +1217,11 @@ function purgeOld(now=Date.now()){
   // Arquivos vistos há mais de 60 dias saem (os marcados como cheat continuam em hidra_signatures).
   store.run("DELETE FROM hidra_file_sightings WHERE last_seen<?",now-FINDINGS_KEEP_MS);
   store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
-  // Auditoria do Hidra apaga sozinha depois de 24 horas (dono, 2026-12-03). Só eventos hidra.*: pagamentos e pontuação ficam.
-  store.run("DELETE FROM audit_logs WHERE event LIKE 'hidra.%' AND created_at<?",new Date(now-AUDIT_KEEP_MS).toISOString().slice(0,19).replace("T"," "));
+  auditMidnight(now);
   return old.length;
 }
 
 module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
   startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};

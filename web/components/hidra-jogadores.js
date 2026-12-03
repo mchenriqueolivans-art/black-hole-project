@@ -161,7 +161,7 @@ function auditTab(session,{only=""}={}){
     ?"<b>Prints e telagens criptografados no servidor.</b> Quem copiar os arquivos do servidor não consegue abrir sem a chave."
     :"<b>Prints e telagens NÃO estão criptografados.</b> Falta configurar a variável HIDRA_DATA_KEY no servidor."}</p>`;
   const tabs=[["","Tudo"],["acoes","Ações"],["acessos","Acessos"]].map(([k,t])=>`<a href="/admin/hidra?aba=auditoria${k?"&tipo="+k:""}"${k===only?' aria-current="page"':""}>${t}</a>`).join("");
-  return sec+`<p class="bh-hd-sub">Os registros da auditoria somem sozinhos depois de 24 horas.</p><nav class="bh-hd-ptabs" aria-label="Filtro da auditoria">${tabs}</nav>`+panel("Auditoria",table("Auditoria do Hidra AC",'<th>Quando</th><th>Quem</th><th>O que fez</th><th>Jogador / detalhe</th>',body,"Nada registrado ainda.",4),
+  return sec+`<p class="bh-hd-sub">A auditoria é apagada sozinha todo dia à meia-noite (horário de Brasília).</p><nav class="bh-hd-ptabs" aria-label="Filtro da auditoria">${tabs}</nav>`+panel("Auditoria",table("Auditoria do Hidra AC",'<th>Quando</th><th>Quem</th><th>O que fez</th><th>Jogador / detalhe</th>',body,"Nada registrado ainda.",4),
     {hint:"Últimos 300 registros. Acessos contam uma vez a cada 10 minutos por pessoa e jogador. Em destaque: ações que apagam dados, banem ou mudam regras.",flush:true});
 }
 

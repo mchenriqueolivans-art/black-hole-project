@@ -217,6 +217,8 @@ function createHttp() {
       try{const n=require("./hidra-telagem").purgeOld();if(n)console.info("[HIDRA] relatórios antigos apagados:",n);}catch(error){console.error("[HIDRA]",error.message);}}
     // Hidra AC: Hidra fechado ou parado de responder com o jogo aberto vira alerta (a cada minuto).
     try{require("./hidra-ac").watchdog();}catch(error){console.error("[HIDRA] vigia:",error.message);}
+    // Auditoria do Hidra zera à meia-noite de Brasília (dono, 2026-12-03).
+    try{const n=require("./hidra-ac").auditMidnight();if(n)console.info("[HIDRA] auditoria zerada à meia-noite:",n);}catch(error){console.error("[HIDRA] auditoria:",error.message);}
     loginLimiter.sweep();
     writeLimiter.sweep();
   },60000);
