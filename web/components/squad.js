@@ -80,6 +80,7 @@ function roomPage(session,roomId){
       <div class="bh-sala-top-copy"><span class="bh-sala-hero-line">${formatTag(t)}<span>${h(t.title)} · ${h(cupLine(t))}</span></span>
         <h1>Sala do <span data-sala-name>${h(v.room.name)}</span>${v.me.captain&&v.room.status==="open"?` <button class="bh-sala-rename" type="button" data-sala-rename aria-label="Mudar o nome do time" title="Mudar o nome do time">✎</button>`:""}</h1></div>
       <div class="bh-sala-top-actions">
+        <button class="bh-btn" type="button" data-sala-over-open hidden>🎮 Sala do jogo</button>
         <button class="bh-btn" type="button" data-variant="ghost" data-sala-prize hidden>🏆 Configurar premiação</button>
         <span class="bh-sala-codebox" title="Código da sala"><b data-sala-code-text data-masked="${h(masked)}">${h(masked)}</b>
           <button type="button" data-sala-eye aria-pressed="false" aria-label="Mostrar o código" title="Mostrar o código">👁</button>
@@ -87,11 +88,12 @@ function roomPage(session,roomId){
       </div>
     </section>
     <div class="bh-sala-main">
-      <div class="bh-sala-over" data-sala-over>
+      <div class="bh-sala-over" data-sala-over><div class="bh-sala-over-card" role="dialog" aria-label="Sala do jogo">
+        <p class="bh-sala-over-head"><span class="bh-sala-over-pill">● A partida começou</span><b>Entre na sala do jogo</b></p>
         <div class="bh-sala-banner" data-sala-banner></div>
         <section class="bh-sala-game" data-sala-lobby hidden aria-live="polite"></section>
-        <button class="bh-sala-over-hide" type="button" data-sala-over-hide hidden aria-expanded="true">Ocultar ▴</button>
-      </div>
+        <button class="bh-btn bh-sala-over-hide" type="button" data-variant="ghost" data-sala-over-hide hidden>Fechar · ver o time</button>
+      </div></div>
       <div class="bh-sala-slots" data-sala-slots></div>
       <div class="bh-sala-boxes" data-sala-boxes></div>
       <div class="bh-sala-bottom"><div class="bh-sala-cta" data-sala-cta></div><div class="bh-sala-foot" data-sala-foot></div></div>

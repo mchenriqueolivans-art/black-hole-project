@@ -577,3 +577,21 @@
 .bh-sala.is-sd.is-live.is-over-closed .bh-sala-over-hide{position:absolute;right:0;top:-2px;background:rgba(124,58,237,.9);color:#fff}
 .bh-sala.is-sd.is-live.is-over-closed .bh-sala-over{left:50%;right:auto;transform:translateX(-50%)}
 .bh-sala.is-sd.is-live.is-over-closed .bh-sala-over-hide{position:static;display:block}
+
+/* ---- Partida começou: janela no meio (dono, 2026-12-03, layout 6 do quadro) ---- */
+.bh-sala-over-head{display:none}
+.bh-sala-over-card{display:contents}
+.bh-sala.is-sd.is-live .bh-sala-over,.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over{position:fixed;inset:3.75rem 0 0 0;left:0;right:0;top:3.75rem;transform:none;width:auto;height:auto;
+  z-index:55;display:grid;place-items:center;padding:16px;border:0;border-radius:0;box-shadow:none;background:rgba(3,2,8,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.bh-sala.is-sd.is-live.is-over-closed .bh-sala-over{display:none}
+.bh-sala.is-sd.is-live .bh-sala-over-card{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:min(620px,100%);max-height:calc(100dvh - 6rem);overflow:auto;padding:24px;border-radius:22px;
+  background:linear-gradient(165deg,rgba(30,20,54,.92),rgba(10,8,18,.96));border:1px solid rgba(250,204,21,.45);box-shadow:0 40px 120px rgba(0,0,0,.75);text-align:center}
+.bh-sala.is-sd.is-live .bh-sala-over-head{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0}
+.bh-sala-over-pill{display:inline-flex;padding:4px 12px;border-radius:999px;font-size:.66rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#6ee7b7;background:rgba(52,211,153,.16);border:1px solid rgba(52,211,153,.45)}
+.bh-sala-over-head b{font-size:1.5rem;font-weight:800}
+.bh-sala.is-sd.is-live .bh-sala-over-card .bh-sala-banner,.bh-sala.is-sd.is-live .bh-sala-over-card .bh-sala-game{text-align:left}
+.bh-sala.is-sd.is-live .bh-sala-over-hide{position:static;align-self:center;display:inline-flex;margin:4px 0 0;padding:0 18px;min-height:2.4rem;border:1px solid rgba(255,255,255,.25);border-radius:11px;background:transparent;color:#fff;font-size:.84rem}
+.bh-sala.is-sd.is-live:not(.is-over-closed) .bh-sala-slot{justify-content:center;padding-bottom:18px}
+.bh-sala-top-actions [data-sala-over-open]{background:#7c3aed;border-color:#7c3aed}
+@media (max-width:1000px){.bh-sala.is-sd.is-live .bh-sala-over{position:fixed;padding:12px}.bh-sala.is-sd.is-live .bh-sala-over-card{padding:18px}}
+.bh-sala.is-sd.is-live .bh-sala-over{grid-template-columns:1fr!important}

@@ -97,11 +97,13 @@
     if(variant)b.setAttribute("data-variant",variant);return b;
   }
   /* Cartão "Sala do jogo": estado (Aguardando · Travada · Liberada), mensagem principal e ações. */
-  var overHide=root.querySelector("[data-sala-over-hide]"),overClosed=false;
-  if(overHide)overHide.addEventListener("click",function(){
-    overClosed=!overClosed;overHide.textContent=overClosed?"Sala do jogo ▾":"Ocultar ▴";overHide.setAttribute("aria-expanded",overClosed?"false":"true");
-    root.classList.toggle("is-over-closed",overClosed);
-  });
+  // Partida começou: janela no meio da tela com a senha (dono, 2026-12-03, layout 6). "Fechar" mostra o time;
+  // o botão "Sala do jogo" no topo abre de novo. Quando a senha chega, a janela abre sozinha.
+  var overHide=root.querySelector("[data-sala-over-hide]"),overOpen=root.querySelector("[data-sala-over-open]"),overClosed=false,hadPass=null;
+  function setOver(closed){overClosed=closed;root.classList.toggle("is-over-closed",closed);}
+  if(overHide)overHide.addEventListener("click",function(){setOver(true);});
+  if(overOpen)overOpen.addEventListener("click",function(){setOver(false);});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&root.classList.contains("is-live")&&!overClosed&&ui.modal.hidden)setOver(true);});
   function renderLobby(){
     var box=ui.lobby;if(!box)return;
     var L=data.lobby;
@@ -109,6 +111,10 @@
     var live=Boolean(L&&L.started)||Boolean(data.tournament.status&&data.tournament.status!=="open"&&data.room.status==="confirmed");
     root.classList.toggle("is-live",live);
     if(overHide)overHide.hidden=!live;
+    if(overOpen)overOpen.hidden=!live;
+    var hasPass=Boolean(L&&L.password);
+    if(hadPass===false&&hasPass)overClosed=false;
+    hadPass=hasPass;
     root.classList.toggle("is-over-closed",live&&overClosed);
     box.textContent="";box.hidden=!L||!L.started;
     if(!L||!L.started)return;
