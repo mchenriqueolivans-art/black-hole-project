@@ -23,7 +23,7 @@ const {adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminS
 const communityData=require("../community");
 const licensing=require("../licensing");
 
-const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
+const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/oficial",
   "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/afiliados/saque","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
@@ -143,6 +143,16 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         else throw new Error("Ação oficial desconhecida.");
         await refreshAnnouncement(id);
         return redirect(res,"/admin/torneio/"+id+"/pontuacao");
+      }
+      // Reabrir campeonato (dono, 2026-12-02): desfaz a finalização ou reinicia do zero (xiter).
+      if(u.pathname==="/admin/reabrir") {
+        const t=store.tournamentInGuild(id,config.guildId);
+        if(!t) throw new Error("Campeonato não encontrado neste servidor.");
+        if(form.get("ack")!=="yes") throw new Error("Marque a confirmação para reabrir o campeonato.");
+        const mode=String(form.get("modo")||"");
+        store.reopenTournament(id,mode,sess.userId);
+        await refreshAnnouncement(id);
+        return redirect(res,"/admin/torneio/"+id+(mode==="andamento"?"/pontuacao":""));
       }
       if(u.pathname==="/admin/finalizar") {
         const t=store.tournamentInGuild(id,config.guildId);

@@ -695,6 +695,46 @@ function reopenFinal(tid,actor) {
     return finalReport(tid);
   });
 }
+/*
+ * Reabrir campeonato (dono, 2026-12-02: "refazer uma partida ou voltar pra inscrições caso o campeonato seja
+ * reiniciado por uso de xiter"). Dois modos:
+ *  - "andamento": desfaz a finalização; o campeonato volta a Em andamento com as quedas confirmadas
+ *    (cada queda pode ser reaberta e relançada na Pontuação).
+ *  - "inscricoes": reinício do zero; apaga TODOS os resultados lançados (quedas, kills, confirmações) e
+ *    reabre as inscrições. Times inscritos continuam inscritos.
+ */
+function reopenTournament(tid,mode,actor){
+  return tx(()=>{
+    const t=tournament(tid);
+    if(!t||t.status==='cancelled') throw new Error('Campeonato indisponível.');
+    if(!['andamento','inscricoes'].includes(mode)) throw new Error('Escolha como reabrir.');
+    const official=row('SELECT 1 x FROM official_tournaments WHERE tournament_id=?',tid);
+    if(mode==='andamento'){
+      if(!official) throw new Error('O campeonato não está finalizado.');
+      run('DELETE FROM official_tournaments WHERE tournament_id=?',tid);
+      removeArchive(tid);
+      if(t.status!=='closed') run("UPDATE tournaments SET status='closed' WHERE id=?",tid);
+      audit('tournament.reopened',tid,actor,'andamento: resultado final desfeito; quedas confirmadas mantidas');
+      return tournament(tid);
+    }
+    if(t.status==='draft') throw new Error('Rascunho ainda não tem inscrições para reabrir.');
+    requirePaidTournamentOpen(t);
+    const ids=all('SELECT id FROM matches WHERE tournament_id=?',tid).map(m=>m.id);
+    for(const id of ids) run('DELETE FROM player_match_stats WHERE match_id=?',id);
+    run('DELETE FROM matches WHERE tournament_id=?',tid);
+    const rounds=Number(row('SELECT COUNT(*) n FROM official_rounds WHERE tournament_id=?',tid).n);
+    run('DELETE FROM official_rounds WHERE tournament_id=?',tid);
+    run("UPDATE round_settings SET status='scheduled',updated_at=CURRENT_TIMESTAMP WHERE tournament_id=?",tid);
+    if(official){run('DELETE FROM official_tournaments WHERE tournament_id=?',tid);removeArchive(tid);}
+    // Finalizar cortou quedas não jogadas (ex.: 4 -> 2): o reinício devolve o número original.
+    const trim=row("SELECT metadata FROM audit_logs WHERE event='tournament.rounds.trimmed' AND entity_id=? ORDER BY id DESC LIMIT 1",Number(tid));
+    let restored=null;
+    try{const from=Number(JSON.parse(trim?.metadata||"null")?.from);if(Number.isSafeInteger(from)&&from>Number(t.rounds)&&from<=50){run('UPDATE tournaments SET rounds=? WHERE id=?',from,tid);restored=from;}}catch{}
+    run("UPDATE tournaments SET status='open' WHERE id=?",tid);
+    audit('tournament.reopened',tid,actor,JSON.stringify({mode:'inscricoes',resultados_apagados:ids.length,quedas_desfeitas:rounds,final_desfeita:Boolean(official)}));
+    return tournament(tid);
+  });
+}
 function scoreCsv(tid) {
   const esc=x=>'"'+String(x??'').replace(/^[=+\-@	]/,"'").replace(/"/g,'""')+'"';
   const values=[['Queda','Equipe','Colocação','Kills','Mortes','Bônus','Pontos','Pontuação manual','Justificativa']];
@@ -1009,7 +1049,7 @@ function deleteTournament(tid,actor) {
   return {deleted:true,title:t.title};
 }
 
-module.exports={deleteTournament,setTestMode,setRoomAccess,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+module.exports={deleteTournament,setTestMode,setRoomAccess,reopenTournament,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,

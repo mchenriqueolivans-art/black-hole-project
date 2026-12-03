@@ -314,6 +314,17 @@ function statusControls(t,hidden,paidNotOpen){
   const started=t.status==="closed";
   const steps='<ol class="bh-adm-steps">'+step(1,"Inscrições abertas",t.status==="open",started||finished)+step(2,"Em andamento",started&&!finished,finished)+step(3,"Finalizado",finished,false)+'</ol>';
   let body="";
+  // Reabrir (dono, 2026-12-02: refazer uma queda ou reiniciar o campeonato por uso de xiter). Recolhido para não encher de botões.
+  const reopenForm=(modo,title,text,ack,label,variant)=>'<form method="post" action="/admin/reabrir" class="bh-adm-reopen">'+hidden
+    +'<input type="hidden" name="modo" value="'+modo+'"><p><strong>'+title+'</strong><br>'+text+'</p>'
+    +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>'+ack+'</span></label>'
+    +c.button({label,variant,type:"submit"})+'</form>';
+  const reopenBox=isFinished=>'<details class="bh-adm-more"><summary>Reabrir campeonato</summary>'
+    +(isFinished?reopenForm("andamento","Voltar para Em andamento","Desfaz a finalização. As quedas confirmadas continuam; na Pontuação dá para reabrir e relançar qualquer queda e depois finalizar de novo.",
+      "Confirmo: tirar o resultado oficial do ar até finalizar de novo","Voltar para Em andamento","ghost"):"")
+    +reopenForm("inscricoes","Reiniciar do zero (voltar para inscrições)","Apaga todos os resultados lançados (quedas, kills e confirmações) e reabre as inscrições. Os times inscritos continuam; dá para tirar quem usou xiter e ajustar a data em Editar.",
+      "Confirmo: apagar todos os resultados deste campeonato","Reiniciar campeonato","danger")
+    +'</details>';
   // Publicar pelo próprio site (dono, 2026-12-01): o rascunho abre as inscrições aqui, sem precisar do Discord.
   if(t.status==="draft")body=(paidNotOpen?'<p class="bh-adm-note">Campeonato pago: só abre após o Mercado Pago ser homologado.</p>':"")
     +'<p class="bh-adm-empty">Rascunho: ninguém vê ainda. Ao publicar, ele aparece na página do jogo e as inscrições abrem.</p>'
@@ -328,9 +339,9 @@ function statusControls(t,hidden,paidNotOpen){
       +'<details class="bh-adm-more"><summary>Finalizar campeonato</summary><form method="post" action="/admin/finalizar">'+hidden
       +'<label class="bh-adm-check"><input type="checkbox" name="ack" value="yes" required><span>Confirmo: encerrar com '+confirmed+' '+(confirmed===1?"queda":"quedas")+' e publicar o campeão</span></label>'
       +c.button({label:"Finalizar campeonato",type:"submit",disabled:!confirmed})+'</form></details>'
-      +(confirmed?"":'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="open">'+c.button({label:"Reabrir inscrições",variant:"ghost",type:"submit"})+'</form>');
+      +(confirmed?reopenBox(false):'<form method="post" action="/admin/status">'+hidden+'<input type="hidden" name="status" value="open">'+c.button({label:"Reabrir inscrições",variant:"ghost",type:"submit"})+'</form>');
   }else if(finished){
-    body='<p class="bh-adm-state" data-on="1">Campeonato finalizado e resultado publicado.</p><p><a class="bh-adm-link" href="/torneio/'+t.id+'/resultado-final">Ver o resultado oficial</a></p>';
+    body='<p class="bh-adm-state" data-on="1">Campeonato finalizado e resultado publicado.</p><p><a class="bh-adm-link" href="/torneio/'+t.id+'/resultado-final">Ver o resultado oficial</a></p>'+reopenBox(true);
   }
   // Modo teste (dono, 2026-12-01): para a organização testar sozinha, sem precisar do time cheio.
   const test=Number(t.test_mode)===1;

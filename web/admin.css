@@ -168,6 +168,11 @@
 .bh-adm-more{border:1px dashed var(--adm-edge);border-radius:10px;padding:.2rem .85rem}
 .bh-adm-more>summary{cursor:pointer;padding:.5rem 0;font-size:var(--bh-text-xs);font-weight:650;color:var(--adm-soft)}
 .bh-adm-more[open]{padding-bottom:.85rem}
+.bh-adm-reopen{display:grid;gap:10px;padding:12px 0;border-top:1px solid var(--adm-edge)}
+.bh-adm-reopen:first-of-type{border-top:0}
+.bh-adm-reopen p{margin:0;max-width:none;font-size:.88rem;color:var(--adm-soft)}
+.bh-adm-reopen p strong{color:#fff}
+.bh-adm-reopen .bh-btn{justify-self:start}
 .bh-adm-check{display:inline-flex;align-items:center;gap:.55rem;font-size:var(--bh-text-xs);color:var(--adm-soft);cursor:pointer}
 .bh-adm-check input{width:1.05rem;height:1.05rem;accent-color:var(--bh-violet,#7c3aed)}
 .bh-adm-mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:var(--bh-text-sm)}

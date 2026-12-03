@@ -1,0 +1,71 @@
+"use strict";
+// Reabrir campeonato (dono, 2026-12-02): "refazer uma partida ou voltar pra inscrições caso o campeonato
+// seja reiniciado por uso de xiter".
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bh-reabrir-")),"t.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
+const {config}=require("../src/config");
+const store=require("../src/store");
+const community=require("../src/community");
+
+let n=0;
+function user(){const id="62000000000000"+String(1000+(++n));community.syncDiscordProfile({id,username:"x"+n,global_name:"Jogador "+n});return id;}
+function finished({rounds=4,played=2}={}){
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:"1",title:"Copa Reabrir "+(++n),startsAt:"2027-02-05T20:00",
+    mode:"solo",teamSize:1,capacity:8,feeCents:0,rounds});
+  store.updateStatus(t.id,"open","1");
+  const regs=[user(),user(),user()].map((d,i)=>store.register({tournamentId:t.id,discordId:d,teamName:"Solo "+i,captain:"C"+i,players:"C"+i}).registration);
+  store.updateStatus(t.id,"closed","1");
+  const rows=place=>regs.map((r,i)=>({registrationId:r.id,placement:place[i],kills:i+1}));
+  for(let q=1;q<=played;q++)store.saveRound(t.id,q,rows(q%2?[1,2,3]:[2,1,3]),"1");
+  store.finishTournament(t.id,"1");
+  return {t:store.tournament(t.id),regs};
+}
+const count=(sql,...a)=>Number(store.row(sql,...a).n);
+
+test("voltar para Em andamento: desfaz a finalização e mantém as quedas",()=>{
+  const {t}=finished();
+  assert.ok(store.row("SELECT 1 x FROM official_tournaments WHERE tournament_id=?",t.id));
+  store.reopenTournament(t.id,"andamento","1");
+  assert.equal(store.row("SELECT 1 x FROM official_tournaments WHERE tournament_id=?",t.id),undefined,"resultado oficial saiu do ar");
+  assert.equal(store.tournament(t.id).status,"closed","continua em andamento");
+  assert.equal(count("SELECT COUNT(*) n FROM official_rounds WHERE tournament_id=?",t.id),2,"quedas confirmadas mantidas");
+  // Agora dá para reabrir uma queda, relançar e finalizar de novo.
+  store.reopenRound(t.id,2,"1");
+  assert.throws(()=>store.finishTournament(t.id,"1"),/Queda 2 tem resultado lançado e não confirmado/,"queda reaberta para relançar");
+  store.publishRound(t.id,2,"1");
+  assert.ok(store.finishTournament(t.id,"1").publication,"finaliza de novo");
+  assert.throws(()=>store.reopenTournament(store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:"1",title:"Nunca finalizada",startsAt:"2027-02-05T20:00",mode:"solo",teamSize:1,capacity:8,feeCents:0,rounds:2}).id,"andamento","1"),/não está finalizado/);
+});
+
+test("reiniciar do zero: apaga resultados, reabre inscrições e devolve as quedas previstas",()=>{
+  const {t,regs}=finished({rounds:4,played:2});
+  assert.equal(t.rounds,2,"finalizar cortou as quedas não jogadas");
+  store.reopenTournament(t.id,"inscricoes","1");
+  const after=store.tournament(t.id);
+  assert.equal(after.status,"open","inscrições abertas de novo");
+  assert.equal(after.rounds,4,"volta ao número de quedas previsto");
+  assert.equal(count("SELECT COUNT(*) n FROM matches WHERE tournament_id=?",t.id),0,"resultados apagados");
+  assert.equal(count("SELECT COUNT(*) n FROM official_rounds WHERE tournament_id=?",t.id),0);
+  assert.equal(count("SELECT COUNT(*) n FROM official_tournaments WHERE tournament_id=?",t.id),0);
+  assert.equal(count("SELECT COUNT(*) n FROM registrations WHERE tournament_id=? AND status='confirmed'",t.id),regs.length,"times continuam inscritos");
+  assert.ok(store.row("SELECT 1 x FROM audit_logs WHERE event='tournament.reopened' AND entity_id=?",t.id),"fica no histórico");
+  // E o campeonato roda de novo normalmente.
+  store.updateStatus(t.id,"closed","1");
+  store.saveRound(t.id,1,regs.map((r,i)=>({registrationId:r.id,placement:i+1,kills:0})),"1");
+  assert.ok(store.finishTournament(t.id,"1").publication);
+});
+
+test("reiniciar no meio (antes de finalizar) e modo inválido",()=>{
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:"1",title:"Copa Meio",startsAt:"2027-02-05T20:00",mode:"solo",teamSize:1,capacity:8,feeCents:0,rounds:3});
+  store.updateStatus(t.id,"open","1");
+  const reg=store.register({tournamentId:t.id,discordId:user(),teamName:"Solo Xis",captain:"Xis",players:"Xis"}).registration;
+  store.updateStatus(t.id,"closed","1");
+  store.saveRound(t.id,1,[{registrationId:reg.id,placement:1,kills:5}],"1");
+  store.reopenTournament(t.id,"inscricoes","1");
+  assert.equal(store.tournament(t.id).status,"open");
+  assert.equal(count("SELECT COUNT(*) n FROM matches WHERE tournament_id=?",t.id),0);
+  assert.throws(()=>store.reopenTournament(t.id,"qualquer","1"),/Escolha como reabrir/);
+});
