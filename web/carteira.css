@@ -122,3 +122,26 @@ html.bh-lite .bh-wallet{background:linear-gradient(160deg,#1e1236,#0c0818 45%,#0
 .bh-wallet-row{height:50px;border-bottom:0;border-radius:12px;padding:0 8px;margin:0 -8px;background:rgba(255,255,255,.03)}
 .bh-wallet-row:hover{background:rgba(255,255,255,.06)}
 @media (max-width:760px){.bh-wallet{width:100%;border-radius:22px 22px 0 0}}
+/* Ajuste fino (dono, 2026-12-03: "diminuir o tamanho de algumas coisas, largura"). */
+.bh-wallet{width:min(318px,calc(100vw - 24px));gap:9px;padding:14px;border-radius:20px}
+.bh-wallet-label{font-size:.6rem}
+.bh-wallet-balance{gap:9px}
+.bh-wallet-balance b{font-size:1.45rem}
+.bh-wallet-balance b.is-hidden{font-size:1.2rem;letter-spacing:.04em}
+.bh-wallet-eye{width:28px;height:28px;border-radius:8px}
+.bh-wallet-eye::before{width:15px;height:15px}
+.bh-wallet-seg button{padding:6px;font-size:.78rem;border-radius:8px}
+.bh-wallet-chips{gap:4px}
+.bh-wallet-chips button{padding:5px 2px;font-size:.68rem;border-radius:8px}
+.bh-wallet-field{font-size:.68rem;gap:4px}
+.bh-wallet-field input{padding:7px 10px;font-size:.82rem;border-radius:9px}
+.bh-wallet-go{padding:9px;font-size:.84rem;border-radius:10px}
+.bh-wallet-hint{font-size:.64rem}
+.bh-wallet-note,.bh-wallet-pending{font-size:.76rem}
+.bh-wallet-row{height:44px}
+.bh-wallet-ic{width:26px;height:26px;border-radius:8px}
+.bh-wallet-mid>b{font-size:.78rem}
+.bh-wallet-sub{font-size:.66rem}
+.bh-wallet-val{font-size:.8rem}
+.bh-wallet-empty{font-size:.76rem;margin:6px 0}
+@media (max-width:760px){.bh-wallet{width:100%}}
