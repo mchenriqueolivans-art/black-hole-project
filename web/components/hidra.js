@@ -375,7 +375,7 @@ function discordTab(session,d,dc,back){
   const who=`<div class="bh-hd-dc-head">${avatar?`<img src="${h(avatar)}" alt="" width="72" height="72" loading="lazy">`:""}<dl class="bh-hd-dc-facts">${facts}</dl></div>`;
   const icon=g=>g.icon?`<img src="https://cdn.discordapp.com/icons/${h(g.guild_id)}/${h(g.icon)}.webp?size=64" alt="" width="32" height="32" loading="lazy">`:`<span class="bh-hd-dc-noicon">${h(String(g.name).slice(0,1).toUpperCase())}</span>`;
   const rows=dc.guilds.map(g=>`<tr${g.bad?' data-sev="high"':g.keyword?' data-sev="medium"':""}>
-      <td><span class="bh-hd-dc-guild">${icon(g)}<span><b>${h(g.name)}</b><small class="bh-hd-sub">${h(g.guild_id)}${g.owner?" · dono do servidor":""}</small></span></span></td>
+      <td><span class="bh-hd-dc-guild">${icon(g)}<span>${require("./hidra-servidor").guildName(g,{sub:g.owner?`<small class="bh-hd-sub">dono do servidor</small>`:""})}</span></span></td>
       <td>${g.bad?`<span class="bh-hd-sev" data-sev="high">MARCADO COMO CHEAT</span>${g.bad_note?`<small class="bh-hd-sub">${h(g.bad_note)}</small>`:""}`:g.keyword?`<span class="bh-hd-sev" data-sev="medium">nome com “${h(g.keyword)}”</span>`:"—"}</td>
       <td class="is-num">${Number(g.others)}</td>
       <td>${g.bad?form(session,"/admin/hidra/servidor",{guild_id:g.guild_id,acao:"desmarcar"},"Desmarcar","ghost",back)

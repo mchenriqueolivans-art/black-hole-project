@@ -68,9 +68,10 @@ function discordPanel(session,back){
   const D=require("../../src/hidra-discord"),M=require("../../src/hidra-memoria");
   const csrf=kit().csrf(session),voltar=`<input type="hidden" name="voltar" value="${h(back)}">`;
   const btn=(g,acao,label,variant)=>`<form method="post" action="/admin/hidra/servidor" class="bh-hd-inline">${csrf}${voltar}<input type="hidden" name="guild_id" value="${h(g.guild_id)}"><input type="hidden" name="acao" value="${acao}">${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
-  const learned=M.learnedGuilds().map(g=>`<tr><td><b>${h(g.name)}</b>${g.keyword?`<small class="bh-hd-sub">palavra suspeita no nome: “${h(g.keyword)}”</small>`:""}</td>
+  const {guildName}=require("./hidra-servidor");
+  const learned=M.learnedGuilds().map(g=>`<tr><td>${guildName(g,{sub:g.keyword?`<small class="bh-hd-sub">palavra suspeita no nome: “${h(g.keyword)}”</small>`:""})}</td>
       <td>${Number(g.banned)} banida(s) de ${Number(g.members)} conta(s) do site</td><td>${btn(g,"marcar","Marcar como de cheat","danger")}</td></tr>`).join("");
-  const marked=D.badGuilds().map(g=>`<tr><td><b>${h(g.name)}</b>${g.note?`<small class="bh-hd-sub">${h(g.note)}</small>`:""}</td>
+  const marked=D.badGuilds().map(g=>`<tr><td>${guildName(g,{sub:g.note?`<small class="bh-hd-sub">${h(g.note)}</small>`:""})}</td>
       <td>${Number(g.members)} conta(s) do site · desde ${h(when(g.marked_at))}</td><td>${btn(g,"desmarcar","Desmarcar","ghost")}</td></tr>`).join("");
   return panel("Discord de cheat: sugeridos",table("Servidores sugeridos",'<th>Servidor</th><th>Quem está nele</th><th></th>',learned,
       "Nenhuma sugestão agora. Aparecem aqui servidores onde estão 2 ou mais contas banidas (e pelo menos 20% das contas do site que estão nele).",3),

@@ -326,3 +326,13 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 @media (max-width:1100px){.bh-hd-heroes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.bh-hd-heroes{grid-template-columns:1fr}.bh-adm-panel-head .bh-hd-filter .bh-input{min-width:0;width:100%}}
 @media (prefers-reduced-motion:reduce){.bh-hd-hero[data-tone="alerta"] svg{animation:none}.bh-hd-hero{transition:none}}
+
+/* Nome do servidor clicável (dono, 2026-12-03): abre um quadro curto com "Tentar entrar" e buscas pelo nome. */
+.bh-hd-dc-more>summary{cursor:pointer;list-style:none;display:flex;flex-direction:column}
+.bh-hd-dc-more>summary::-webkit-details-marker{display:none}
+.bh-hd-dc-more>summary>b{text-decoration:underline dotted rgba(196,181,253,.6);text-underline-offset:3px}
+.bh-hd-dc-more>summary:hover>b,.bh-hd-dc-more[open]>summary>b{color:#c4b5fd}
+.bh-hd-dc-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;padding:10px;border-radius:12px;
+  background:rgba(124,58,237,.08);border:1px solid rgba(167,139,250,.25)}
+.bh-hd-dc-links small{flex-basis:100%;margin-top:2px}
+.bh-hd-dc-links code{user-select:all}

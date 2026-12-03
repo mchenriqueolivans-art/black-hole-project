@@ -39,3 +39,26 @@ test("login troca a lista inteira; marcado vale para todos e conta quem mais est
   assert.equal(D.unmarkGuild(G2,"1"),true);
   assert.equal(D.forPlayer(B).counts.bad,0);
 });
+
+test("convite público do servidor: só aceita link do Discord, guarda 10 min e falha calado",async()=>{
+  let calls=0;
+  const ok=async()=>{calls++;return {ok:true,json:async()=>({instant_invite:"https://discord.com/invite/abcXYZ12"})};};
+  assert.equal(await D.publicInvite("900000000000000777",{fetchImpl:ok}),"https://discord.com/invite/abcXYZ12");
+  assert.equal(await D.publicInvite("900000000000000777",{fetchImpl:ok}),"https://discord.com/invite/abcXYZ12");
+  assert.equal(calls,1,"guardou a resposta");
+  const evil=async()=>({ok:true,json:async()=>({instant_invite:"https://site-falso.com/discord"})});
+  assert.equal(await D.publicInvite("900000000000000778",{fetchImpl:evil}),null,"link que não é do Discord é ignorado");
+  const off=async()=>({ok:false,status:403,json:async()=>({message:"Widget Disabled"})});
+  assert.equal(await D.publicInvite("900000000000000779",{fetchImpl:off}),null);
+  const boom=async()=>{throw new Error("rede");};
+  assert.equal(await D.publicInvite("900000000000000780",{fetchImpl:boom}),null);
+  assert.equal(await D.publicInvite("abc",{fetchImpl:ok}),null,"ID inválido nem pergunta");
+});
+
+test("nome do servidor clicável: buscas pelo nome e escape de HTML",()=>{
+  const {guildName}=require("../web/components/hidra-servidor");
+  const html=guildName({guild_id:"900000000000000781",name:'FF <XIT> "VIP"'});
+  assert.match(html,/\/admin\/hidra\/servidor\/900000000000000781\/convite/);
+  assert.match(html,/disboard\.org\/search\?keyword=FF%20%3CXIT%3E%20%22VIP%22/);
+  assert.ok(!html.includes("<XIT>"),"nome escapado");
+});

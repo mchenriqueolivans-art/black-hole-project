@@ -188,6 +188,13 @@ async function handleAdmin(req,res,u,session){
     if(report){const r=require("../store").row("SELECT discord_id FROM hidra_reports WHERE id=?",Number(report[1]));
       if(r)auditView(session,"hidra.view.report",r.discord_id,Number(report[1]));
       send(res,200,view.adminReport(session,Number(report[1])));return true;}
+    // Clique no nome do servidor (aba Discord): tenta o convite público; sem convite, explica e manda buscar pelo nome.
+    const inv=/^\/admin\/hidra\/servidor\/(\d{16,22})\/convite$/.exec(p);
+    if(inv){
+      const url=await require("../hidra-discord").publicInvite(inv[1]);
+      if(url){redirect(res,url);return true;}
+      errorPage(res,404,"Esse servidor não deixa convite público aberto. Volte e use “Buscar no Disboard” ou “Buscar no Google” para achar o link de entrada.");return true;
+    }
     const shot=/^\/admin\/hidra\/print\/(\d{1,12})$/.exec(p);
     if(shot){
       const file=hidra.readPrint(Number(shot[1]));

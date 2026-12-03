@@ -99,4 +99,25 @@ function badGuilds(){
     FROM hidra_bad_guilds b ORDER BY b.marked_at DESC`);
 }
 
-module.exports={saveGuilds,forPlayer,membersOf,markGuild,unmarkGuild,badGuilds,keyword,createdAt,KEYWORDS};
+/*
+ * Convite público (dono, 2026-12-03: "clicar no nome e aparecer o link onde eu entro"). O login do Discord não traz
+ * link de convite; só existe link pronto quando o servidor deixa o "widget" ligado com um canal de convite.
+ * Pergunta ao Discord (sem login, só o ID público do servidor) e guarda a resposta por 10 min.
+ */
+const inviteCache=new Map();
+const INVITE_URL=/^https:\/\/(discord\.com\/invite|discord\.gg)\/[A-Za-z0-9-]{2,40}$/;
+async function publicInvite(guildId,{fetchImpl=globalThis.fetch,now=Date.now()}={}){
+  const id=String(guildId||"");
+  if(!ID.test(id))return null;
+  const hit=inviteCache.get(id);
+  if(hit&&now-hit.at<10*60000)return hit.url;
+  let url=null;
+  try{
+    const r=await fetchImpl("https://discord.com/api/v10/guilds/"+id+"/widget.json",{signal:AbortSignal.timeout(5000),headers:{"User-Agent":"BlackHoleHidra/1.0"}});
+    if(r.ok){const j=await r.json();if(j&&INVITE_URL.test(String(j.instant_invite||"")))url=String(j.instant_invite);}
+  }catch{url=null;}
+  inviteCache.set(id,{at:now,url});
+  if(inviteCache.size>2000)inviteCache.clear();
+  return url;
+}
+module.exports={publicInvite,saveGuilds,forPlayer,membersOf,markGuild,unmarkGuild,badGuilds,keyword,createdAt,KEYWORDS};
