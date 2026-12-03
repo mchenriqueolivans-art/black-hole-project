@@ -52,10 +52,14 @@ test("loja é vitrine aberta; resgate antigo e admin da loja seguem protegidos",
   assert.equal((await get("/admin/loja",sOrg)).status,200);
 });
 
-test("a loja destaca o P3ninha Otimizador e manda a compra para o site dele",async()=>{
+test("a loja destaca o Hermes Optimizer (logo própria) e não tem mais NoPing nem P3ninha",async()=>{
   const html=await (await get("/loja",sAna)).text();
-  assert.match(html,/P3ninha <span>Otimizador<\/span>/,"o destaque é o P3ninha Otimizador");
-  assert.match(html,/href="https:\/\/p3ninha\.com\/checkout\?escolher=1&ref=DESCONTO" target="_blank" rel="noopener"/,"compra no site do P3ninha, em outra aba");
+  assert.match(html,/Hermes <span>Optimizer<\/span>/,"o destaque é o otimizador da BLACK HOLE");
+  assert.match(html,/images\/hermes-logo-roxo\.webp/,"usa a logo roxa do Hermes");
+  assert.match(html,/Lançamento em breve/,"venda oculta: o botão diz que vem aí");
+  assert.doesNotMatch(html,/P3ninha|NoPing|nopi\.ng/i,"parceiros antigos saíram");
+  assert.doesNotMatch(html,/shop-afiliado/,"painel de afiliado do P3ninha saiu");
+  assert.match(html,/cursor-fogo\.js/,"efeito do cursor (raio) continua na loja");
   assert.doesNotMatch(html,/\/resgatar/,"o site não oferece mais resgate de código");
   assert.doesNotMatch(html,/value="otimizador-pro"/,"produto avulso do otimizador não vira compra na vitrine");
   assert.doesNotMatch(html,/ style="/);

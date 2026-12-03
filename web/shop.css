@@ -235,8 +235,8 @@
    (embaixo, à esquerda), como uma caneta. Campos de texto mantêm o cursor de digitação. */
 /* A pena vale só na parte do P3ninha: faixa, destaque, recursos e o painel de afiliado.
    Da seção "Loja" para baixo o cursor volta ao normal. */
-.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog),.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(a,button,label),.bh-shop-dialog::backdrop{cursor:url("/images/cursor-p3ninha.png") 10 35,auto}
-.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(a,button){cursor:url("/images/cursor-p3ninha.png") 10 35,pointer}
+.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog),.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(a,button,label),.bh-shop-dialog::backdrop{cursor:url("/images/cursor-raio.png") 4 33,auto}
+.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(a,button){cursor:url("/images/cursor-raio.png") 4 33,pointer}
 .bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(input:not([type="checkbox"]),textarea){cursor:text}
 /* Brasas e faísca do cursor (ui/cursor-fogo.js): por cima da página, sem receber clique. */
 .bh-shop-embers{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}
@@ -331,3 +331,74 @@
 .bh-shop-np-stats li{display:grid;gap:.15rem;padding:.55rem .6rem;border-radius:.7rem;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)}
 .bh-shop-np-stats span{font-size:.64rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sh-mute)}
 .bh-shop-np-stats b{font-size:.88rem;color:#fff}
+
+/* ===================== Hermes Optimizer em destaque (dono, 2026-12-03) =====================
+   Vidro premium: janela translúcida com desfoque forte, borda de luz que gira em volta,
+   reflexo passando e os três passos do app acendendo em sequência. */
+.bh-shop-promo--one .bh-shop-slide{display:block}
+.bh-shop-btn--soon{cursor:default;pointer-events:none;background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;border-color:rgba(255,255,255,.35)}
+.bh-shop-stage--hm{min-height:28rem}
+.bh-shop-stage--hm .bh-shop-halo{background:radial-gradient(circle at 50% 30%,rgba(var(--sh-rgb),.34),rgba(42,20,88,.55) 42%,#05030b 72%)}
+.bh-shop-logo--hm{left:-6%;top:-15%;width:min(15.5rem,46%);
+  filter:drop-shadow(0 0 30px rgba(124,58,237,.6)) drop-shadow(0 18px 26px rgba(0,0,0,.75))}
+/* Faíscas orbitando o palco. */
+.bh-hm-orbit{position:absolute;left:50%;top:50%;width:min(30rem,104%);aspect-ratio:1;translate:-50% -50%;pointer-events:none;animation:bh-shop-spin 18s linear infinite}
+.bh-hm-orbit i{position:absolute;width:.5rem;height:.5rem;border-radius:50%;background:#e9e1ff;box-shadow:0 0 12px 3px rgba(167,139,250,.9)}
+.bh-hm-orbit i:nth-child(1){left:50%;top:-.25rem}
+.bh-hm-orbit i:nth-child(2){right:6%;bottom:22%;width:.35rem;height:.35rem}
+.bh-hm-orbit i:nth-child(3){left:9%;bottom:16%;width:.28rem;height:.28rem}
+/* Janela de vidro premium + borda de luz girando. */
+.bh-shop-window--hm{width:min(25rem,94%);margin:8rem 0 0 18%;overflow:visible;isolation:isolate;
+  background:linear-gradient(155deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 40%,rgba(124,58,237,.12) 100%);
+  border:1px solid rgba(255,255,255,.22);
+  -webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 30px rgba(167,139,250,.08),0 40px 80px -30px #000,0 0 70px -14px rgba(124,58,237,.65)}
+.bh-shop-window--hm::before{content:"";position:absolute;inset:-1px;z-index:-1;border-radius:inherit;padding:1px;pointer-events:none;
+  background:conic-gradient(from var(--hm-a,0deg),transparent 0 62%,rgba(196,181,253,.95) 72%,#fff 75%,rgba(124,58,237,.9) 80%,transparent 90%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  animation:bh-hm-ring 5.5s linear infinite}
+@property --hm-a{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes bh-hm-ring{to{--hm-a:360deg}}
+.bh-shop-window--hm .bh-shop-window-bar,.bh-shop-window--hm .bh-shop-window-foot{background:rgba(8,4,18,.38)}
+.bh-shop-window--hm .bh-shop-window-bar{border-radius:20px 20px 0 0}
+.bh-shop-window--hm .bh-shop-window-foot{border-radius:0 0 20px 20px}
+.bh-shop-window--hm .bh-shop-window-bar img{border-radius:6px}
+.bh-shop-window--hm::after{border-radius:20px}
+.bh-hm-body{padding:1rem 1.05rem;display:grid;gap:.9rem}
+/* Três passos: cada um acende na sua vez (ciclo de 6 s). */
+.bh-hm-steps{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.bh-hm-step{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.7rem;padding:.55rem .7rem;border-radius:12px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);overflow:hidden;animation:bh-hm-step 6s ease-in-out infinite}
+.bh-hm-step i{display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;font-style:normal;font-weight:900;font-size:.78rem;
+  background:rgba(167,139,250,.14);color:#c4b5fd;border:1px solid rgba(167,139,250,.4);animation:bh-hm-num 6s ease-in-out infinite}
+.bh-hm-step span{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.bh-hm-step b{font-size:.84rem}
+.bh-hm-step small{font-size:.68rem;color:var(--sh-mute)}
+.bh-hm-step em{width:1.1rem;height:1.1rem;border-radius:50%;border:2px solid rgba(255,255,255,.15);animation:bh-hm-check 6s ease-in-out infinite}
+.bh-hm-step::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;transform-origin:left;transform:scaleX(0);
+  background:linear-gradient(90deg,#7c3aed,#e9e1ff);box-shadow:0 0 10px rgba(167,139,250,.9);animation:bh-hm-bar 6s ease-in-out infinite}
+.bh-hm-step.s2,.bh-hm-step.s2 i,.bh-hm-step.s2 em,.bh-hm-step.s2::after{animation-delay:1.5s}
+.bh-hm-step.s3,.bh-hm-step.s3 i,.bh-hm-step.s3 em,.bh-hm-step.s3::after{animation-delay:3s}
+@keyframes bh-hm-step{0%,4%{border-color:rgba(255,255,255,.08);background:rgba(255,255,255,.04)}10%,22%{border-color:rgba(167,139,250,.75);background:rgba(124,58,237,.2)}30%,92%{border-color:rgba(167,139,250,.3);background:rgba(124,58,237,.08)}100%{border-color:rgba(255,255,255,.08);background:rgba(255,255,255,.04)}}
+@keyframes bh-hm-num{0%,4%{background:rgba(167,139,250,.14);color:#c4b5fd}10%,92%{background:#a78bfa;color:#12062b;box-shadow:0 0 14px rgba(167,139,250,.8)}100%{background:rgba(167,139,250,.14);color:#c4b5fd}}
+@keyframes bh-hm-bar{0%,4%{transform:scaleX(0);opacity:1}24%{transform:scaleX(1);opacity:1}30%,100%{transform:scaleX(1);opacity:0}}
+@keyframes bh-hm-check{0%,22%{border-color:rgba(255,255,255,.15);background:transparent}28%,92%{border-color:#a78bfa;background:radial-gradient(circle,#e9e1ff 0 35%,#a78bfa 40%);box-shadow:0 0 10px rgba(167,139,250,.8)}100%{border-color:rgba(255,255,255,.15);background:transparent}}
+/* Medidor de desempenho (sem número: o app mede de verdade no PC de cada um). */
+.bh-hm-perf{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.35rem .7rem}
+.bh-hm-perf span{font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--sh-soft)}
+.bh-hm-perf b{position:relative;display:block;height:.42rem;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.bh-hm-perf b i{position:absolute;inset:0;border-radius:inherit;transform-origin:left;background:linear-gradient(90deg,#4c1d95,#a78bfa,#e9e1ff);
+  box-shadow:0 0 12px rgba(167,139,250,.8);animation:bh-hm-perf 6s ease-in-out infinite}
+.bh-hm-perf small{grid-column:2;font-size:.64rem;color:var(--sh-mute)}
+@keyframes bh-hm-perf{0%,40%{transform:scaleX(.35)}70%,92%{transform:scaleX(1)}100%{transform:scaleX(.35)}}
+.bh-shop-stage--hm .bh-shop-run{animation-duration:6s}
+.bh-shop-stage--hm .bh-shop-state{animation:bh-hm-state 6s ease-in-out infinite}
+@keyframes bh-hm-state{0%,66%{opacity:0;transform:translateX(6px)}74%,92%{opacity:1;transform:none}100%{opacity:0}}
+/* Recursos do Hermes em vidro. */
+.bh-shop-promo--one .bh-shop-feats li{background:linear-gradient(155deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 50%,rgba(124,58,237,.08));
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+@media (max-width:899px){
+  .bh-shop-stage--hm{min-height:27rem}
+  .bh-shop-window--hm{margin:8.5rem auto 0}
+  .bh-shop-logo--hm{left:50%;top:-2%;width:9rem;translate:-50% 0}
+}

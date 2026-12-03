@@ -2,8 +2,8 @@
 /*
  * Loja do Otimizador + resgate de código (Plano Mestre, Fase 10).
  * /loja (produtos) e /resgatar (código, com a animação do vídeo R1).
- * O destaque é o P3ninha Otimizador, vendido no site do P3ninha (link externo com o
- * desconto da BLACK HOLE). A compra interna por Mercado Pago (/loja/comprar) continua
+ * O destaque é o Hermes Optimizer, o otimizador da própria BLACK HOLE (2026-12-03; antes
+ * eram o P3ninha e a NoPing, que saíram da loja). A compra interna por Mercado Pago (/loja/comprar) continua
  * existindo no servidor, mas não aparece mais na vitrine.
  */
 const c=require("./index");
@@ -50,81 +50,48 @@ function productSoonCard(ico,p){
     <h3>${h(p.name)}</h3><p>${h(p.description||"Entrega direto na sua conta.")}${price}</p><span class="bh-shop-soon">Em breve</span></article>`;
 }
 
-// Destaque da loja: P3ninha Otimizador. A compra é feita no site do P3ninha (link
-// com o desconto da BLACK HOLE, decisão do dono em 19/11/2026); aqui é só vitrine.
-const P3_CHECKOUT="https://p3ninha.com/checkout?escolher=1&ref=DESCONTO";
-// Recursos citados pelo dono. Sem números de ganho: nada de promessa que não podemos medir.
-const P3_FEATURES=[
-  ["Otimizador","O principal: prepara o PC para o jogo com poucos cliques."],
-  ["Mais FPS","Ajustes de sistema para o jogo rodar mais solto."],
-  ["Microfone","Otimiza o áudio do mic para a call e para a live."],
-  ["Drivers","Ajuda a manter os drivers do PC em ordem."],
-  ["App de call","Chamada de voz com a equipe, dentro do próprio app."],
-  ["Área de streamers","Um espaço pensado para quem cria conteúdo."]
+// Destaque da loja: Hermes Optimizer, o otimizador da própria BLACK HOLE (dono, 2026-12-03:
+// "coloque meu otimizador, use sua logo"). NoPing e P3ninha saíram da loja no mesmo pedido.
+// Sem números de ganho inventados: só o que o app faz de verdade.
+const HERMES_FEATURES=[
+  ["Preparar e Otimizar","Ajustes do Windows em sequência guiada, um botão por vez."],
+  ["Modo de Jogo","Fecha o que pesa e nunca mexe no jogo, no navegador nem na call."],
+  ["Desempenho honesto","Mede o PC antes e depois, sem número inventado."],
+  ["Diagnóstico do PC","Relatório em PDF com o que dá para melhorar na sua máquina."],
+  ["Tudo reversível","O Desfazer volta cada ajuste para como estava."],
+  ["Licença no Discord","Entra com a conta do Discord e ativa no seu PC."]
 ];
-const P3_TICKER=["P3ninha Otimizador","Desconto pela BLACK HOLE","Mais FPS","Microfone","Drivers","App de call","Área de streamers"];
-// Link de afiliado da BLACK HOLE na NoPing (parceiro, 2026-11-23).
-const NOPING_LINK="https://nopi.ng/blackhole";
-const NOPING_FEATURES=[
-  ["Menos ping","Rota mais curta e estável até o servidor do jogo."],
-  ["Menos perda de pacote","Conexão firme no meio da partida, sem travar."],
-  ["Anti-lag","Prioriza o tráfego do jogo na sua internet."],
-  ["Teste grátis","Experimente antes de assinar, pela BLACK HOLE."]
-];
-const NOPING_TICKER=["NoPing","Desconto pela BLACK HOLE","Menos ping","Menos lag","Rota otimizada","Conexão estável","Teste grátis"];
+const HERMES_TICKER=["Hermes Optimizer","Feito pela BLACK HOLE","Mais FPS","Modo de Jogo","Diagnóstico do PC","Tudo reversível","Licença no Discord"];
 
-// Palco (janela de app) de cada parceiro. assetUrl é chamado na hora de renderizar.
-function p3Stage(){
-  const logo=assetUrl("images/p3ninha-logo.webp");
-  return `<div class="bh-shop-stage" aria-hidden="true">
+// Palco: a logo do Hermes flutua atrás e a janela de vidro do app mostra os três passos
+// acendendo em sequência (Preparar → Otimizar → Modo de Jogo).
+function hermesStage(){
+  const logo=assetUrl("images/hermes-logo-roxo.webp"),icon=assetUrl("images/hermes-icone.webp");
+  const step=(n,t,d)=>`<li class="bh-hm-step s${n}"><i>${n}</i><span><b>${t}</b><small>${d}</small></span><em></em></li>`;
+  return `<div class="bh-shop-stage bh-shop-stage--hm" aria-hidden="true">
     <div class="bh-shop-halo"></div>
-    <img class="bh-shop-logo" src="${logo}" alt="" width="480" height="480">
-    <div class="bh-shop-window">
-      <div class="bh-shop-window-bar"><img src="${logo}" alt="" width="64" height="64"><b>P3ninha</b><span><i></i><i></i><i></i></span></div>
-      <div class="bh-shop-window-body">
-        <div class="bh-shop-gauge"><i></i><b>FPS</b></div>
-        <div class="bh-shop-meters">
-          <div class="bh-shop-meter"><span>Sistema</span><b class="m1"></b></div>
-          <div class="bh-shop-meter"><span>Microfone</span><b class="m2"></b></div>
-          <div class="bh-shop-meter"><span>Drivers</span><b class="m3"></b></div>
-          <div class="bh-shop-meter"><span>Rede</span><b class="m4"></b></div>
-        </div>
+    <div class="bh-hm-orbit"><i></i><i></i><i></i></div>
+    <img class="bh-shop-logo bh-shop-logo--hm" src="${logo}" alt="" width="520" height="520" decoding="async">
+    <div class="bh-shop-window bh-shop-window--hm">
+      <div class="bh-shop-window-bar"><img src="${icon}" alt="" width="96" height="96"><b>Hermes Optimizer</b><span><i></i><i></i><i></i></span></div>
+      <div class="bh-hm-body">
+        <ol class="bh-hm-steps">${step(1,"Preparar","Limpa e organiza o Windows")}${step(2,"Otimizar","Ajustes de desempenho")}${step(3,"Modo de Jogo","Foco total no seu jogo")}</ol>
+        <div class="bh-hm-perf"><span>Desempenho</span><b><i></i></b><small>antes e depois, medido</small></div>
       </div>
       <div class="bh-shop-window-foot"><span class="bh-shop-run">Otimizar</span><span class="bh-shop-state"><i></i>PC pronto para jogar</span></div>
     </div>
   </div>`;
 }
-// Logo oficial da NoPing (noping.com, enviada pelo dono em 2026-11-24): a logo inteira
-// flutua sobre a janela, como a do P3ninha, e o símbolo verde vai na barra da janela.
-function nopingStage(){
-  const bars="<i></i>".repeat(11);
-  return `<div class="bh-shop-stage bh-shop-stage--np" aria-hidden="true">
-    <div class="bh-shop-halo"></div>
-    <img class="bh-shop-logo bh-shop-logo--np" src="${assetUrl("images/noping-logo.webp")}" alt="" width="720" height="166">
-    <div class="bh-shop-window bh-shop-window--np">
-      <div class="bh-shop-window-bar"><img src="${assetUrl("images/noping-icone.webp")}" alt="" width="64" height="64"><b>NoPing</b><span><i></i><i></i><i></i></span></div>
-      <div class="bh-shop-window-body bh-shop-np-body">
-        <div class="bh-shop-np-ping"><span>Seu ping</span><b><em class="bh-shop-np-old">128ms</em><em class="bh-shop-np-arrow">→</em><em class="bh-shop-np-new">24ms</em></b></div>
-        <div class="bh-shop-np-graph">${bars}</div>
-        <ul class="bh-shop-np-stats"><li><span>Perda</span><b>0%</b></li><li><span>Rota</span><b>Otimizada</b></li><li><span>Jitter</span><b>Baixo</b></li></ul>
-      </div>
-      <div class="bh-shop-window-foot"><span class="bh-shop-run">Conectar</span><span class="bh-shop-state"><i></i>Conectado · rota otimizada</span></div>
-    </div>
-  </div>`;
-}
 
 const PARTNERS=[
-  {id:"p3ninha",name:"P3ninha",titleA:"P3ninha",titleB:"Otimizador",
-    lead:"O app que deixa o seu PC pronto para o campeonato: otimizador, mais FPS, microfone, drivers, call e área de streamers num lugar só.",
-    cta:{label:"Garantir com desconto",url:P3_CHECKOUT},affiliate:true,
-    note:"A compra é finalizada no site do P3ninha, que abre em outra aba já com o desconto da BLACK HOLE.",
-    ticker:P3_TICKER,features:P3_FEATURES,stage:p3Stage},
-  {id:"noping",name:"NoPing",titleA:"NoPing",titleB:"Menos ping",
-    lead:"Rota otimizada até o servidor do jogo: menos ping, menos perda de pacote e uma conexão mais estável na hora da partida.",
-    cta:{label:"Reduzir meu ping",url:NOPING_LINK},affiliate:false,
-    note:"O teste grátis abre no site da NoPing, já com o desconto da BLACK HOLE.",
-    ticker:NOPING_TICKER,features:NOPING_FEATURES,stage:nopingStage}
+  {id:"hermes",name:"Hermes Optimizer",titleA:"Hermes",titleB:"Optimizer",
+    lead:"O otimizador da BLACK HOLE: prepara o Windows, otimiza o PC e liga o Modo de Jogo em três passos, com tudo reversível.",
+    ticker:HERMES_TICKER,features:HERMES_FEATURES,stage:hermesStage}
 ];
+// Botão do destaque: com a venda ligada leva aos planos; desligada, diz que vem aí.
+const hermesCta=()=>HERMES_VISIBLE
+  ?{html:`<a class="bh-shop-btn bh-shop-btn--main" href="#hermes">Ver planos <i aria-hidden="true">↓</i></a>`,note:"Escolha o plano logo abaixo. A licença fica na sua conta do Discord."}
+  :{html:`<span class="bh-shop-btn bh-shop-btn--main bh-shop-btn--soon" role="status">Lançamento em breve</span><a class="bh-shop-btn" href="#loja">Ver a loja</a>`,note:"A venda abre aqui na loja. O aviso sai no nosso Discord quando liberar."};
 
 const tickerTrack=p=>{const t=p.ticker.map(x=>`<span>${h(x)}</span>`).join("");return t+t+t+t;};
 
@@ -135,14 +102,11 @@ function promo(){
     <section class="bh-shop-hero"${i===0?' id="otimizador"':""}>
       <div class="bh-shop-wrap bh-shop-hero-grid">
         <div class="bh-shop-copy">
-          <span class="bh-shop-chip">Destaque principal</span>
+          <span class="bh-shop-chip">Feito pela BLACK HOLE</span>
           <h1 class="bh-shop-title">${h(p.titleA)} <span>${h(p.titleB)}</span></h1>
           <p class="bh-shop-lead">${h(p.lead)}</p>
-          <div class="bh-shop-actions">
-            <a class="bh-shop-btn bh-shop-btn--main" href="${p.cta.url}" target="_blank" rel="noopener">${h(p.cta.label)} <i aria-hidden="true">↗</i></a>
-            ${p.affiliate?'<button class="bh-shop-btn" type="button" data-bh-open="shop-afiliado">Quero ser afiliado</button>':""}
-          </div>
-          <p class="bh-shop-note">${h(p.note)}</p>
+          <div class="bh-shop-actions">${hermesCta().html}</div>
+          <p class="bh-shop-note">${h(hermesCta().note)}</p>
         </div>
         ${p.stage()}
       </div>
@@ -150,6 +114,7 @@ function promo(){
     </section>
   </article>`;
   const dots=PARTNERS.map((p,i)=>`<button type="button" class="bh-shop-dot${i===0?" is-on":""}" data-shop-dot="${i}" aria-current="${i===0?"true":"false"}"><span>${h(p.name)}</span></button>`).join("");
+  if(PARTNERS.length===1)return `<div class="bh-shop-promo bh-shop-promo--one">${slide(PARTNERS[0],0)}</div>`;
   return `<div class="bh-shop-promo" data-shop-promo aria-roledescription="carrossel" aria-label="Parceiros em destaque">
     <div class="bh-shop-slides" data-shop-slides>${PARTNERS.map(slide).join("")}</div>
     <div class="bh-shop-promo-nav">
@@ -269,34 +234,8 @@ function shopPage(session,{affiliateSent=false,produto="",pagamento=""}={}){
       +soonCard("ico-star","Créditos BLACK HOLE","Saldo da casa para usar na loja e nos campeonatos.");
   // Filtro: só as categorias que têm produto (e some se sobrar uma só).
   const merchCats=MERCH_CATS.filter(([value])=>value==="tudo"||MERCH.some(m=>m[2]===value));
-  const logo=assetUrl("images/p3ninha-logo.webp");
-
-  const field=(name,label,attrs,hint="")=>`<label class="bh-shop-field"><span>${h(label)}</span><input class="bh-shop-input" name="${name}" required ${attrs}>${hint?`<small>${h(hint)}</small>`:""}</label>`;
-  const affiliate=`<dialog class="bh-modal bh-shop-dialog" id="shop-afiliado" data-lenis-prevent aria-labelledby="shop-afiliado-title">
-    <div class="bh-shop-dialog-in">
-      <button type="button" class="bh-shop-x" data-bh-close aria-label="Fechar">×</button>
-      <img class="bh-shop-dialog-logo" src="${logo}" alt="Logo do P3ninha" width="480" height="480">
-      <h2 id="shop-afiliado-title">Seja afiliado do P3ninha</h2>
-      <p class="bh-shop-dialog-lead">Divulga o app e quer ganhar com isso? Deixe os seus contatos: a equipe recebe o pedido e fala com você.</p>
-      ${session?`<form class="bh-shop-form" method="post" action="/loja/afiliado" data-affiliate-form>
-        <input type="hidden" name="csrf" value="${h(session.csrf)}">
-        ${field("name","Nome",'minlength="2" maxlength="60" autocomplete="name"')}
-        ${field("social","Rede social principal",'minlength="3" maxlength="100" placeholder="@seuperfil ou link"')}
-        ${field("whatsapp","WhatsApp para contato",'type="tel" inputmode="tel" maxlength="20" placeholder="(11) 91234-5678" autocomplete="tel"',"Com DDD.")}
-        ${field("email","Gmail / e-mail",'type="email" maxlength="120" placeholder="voce@gmail.com" autocomplete="email"')}
-        <label class="bh-shop-check"><input type="checkbox" name="consent" value="1" required><span>Concordo em enviar estes dados para a equipe da BLACK HOLE e do P3ninha entrar em contato.</span></label>
-        <p class="bh-shop-form-msg" data-affiliate-msg role="alert" hidden></p>
-        <button class="bh-shop-btn bh-shop-btn--main" type="submit">Enviar pedido</button>
-      </form>`:`<p class="bh-shop-dialog-lead">Entre com a sua conta do Discord para enviar o pedido.</p><a class="bh-shop-btn bh-shop-btn--main" href="/entrar?next=%2Floja">Entrar com Discord</a>`}
-      <div class="bh-shop-sent" data-affiliate-done hidden role="status">
-        <svg class="bh-shop-sent-seal" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50"></circle><path d="M38 62 L54 78 L84 44"></path></svg>
-        <strong>Pedido enviado</strong>
-        <p>A equipe recebeu os seus dados e vai entrar em contato.</p>
-        <button class="bh-shop-btn" type="button" data-bh-close>Fechar</button>
-      </div>
-    </div>
-  </dialog>`;
-
+  // O painel "Seja afiliado do P3ninha" saiu junto com o P3ninha (dono, 2026-12-03). A rota
+  // /loja/afiliado continua no servidor para pedidos antigos.
   const body=`<div class="bh-shop">
     ${affiliateSent?'<p class="bh-shop-flash" role="status">Pedido de afiliado enviado. A equipe vai entrar em contato.</p>':""}
     ${fromApp?hermes:""}
@@ -318,9 +257,8 @@ function shopPage(session,{affiliateSent=false,produto="",pagamento=""}={}){
         <div class="bh-shop-grid">${moedasCards}</div>
       </div>
     </section>
-    ${affiliate}
   </div>`;
-  return c.page({title:"Loja",body,styles:["shop.css"],scripts:["ui/afiliado.js","ui/cursor-fogo.js","ui/loja.js","ui/loja-promo.js"]});
+  return c.page({title:"Loja",body,styles:["shop.css"],scripts:["ui/cursor-fogo.js","ui/loja.js","ui/loja-promo.js"]});
 }
 function redeemDone(session,productName){
   const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">
