@@ -71,6 +71,15 @@ const HERMES_POINTS=[
   ["Foco total no jogo","Nunca mexe no jogo, no navegador nem na call.","M6 11h4M8 9v4M15 12h.01M18 10h.01M7 6h10a5 5 0 0 1 5 5v2a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-2a5 5 0 0 1 5-5z"],
   ["Tudo reversível","O Desfazer volta cada ajuste como estava.","M3 12a9 9 0 1 0 3-6.7M3 4v5h5"]
 ];
+const HERMES_STEPS=["Prioridade alta para o jogo","Timer do Windows em 0,5 ms","Programas pesados fechados","Desfazer pronto"];
+function hermesHud(){
+  return `<div class="bh-hx-hud" aria-hidden="true">
+        <div class="bh-hx-hud-top"><b>HERMES</b><span class="bh-hx-live"><i></i>Modo jogo</span></div>
+        <ol class="bh-hx-steps">${HERMES_STEPS.map((t,i)=>`<li class="s${i+1}"><span class="bh-hx-st"></span>${h(t)}</li>`).join("")}</ol>
+        <div class="bh-hx-bar"><span></span></div>
+        <p class="bh-hx-ready">Pronto para jogar</p>
+      </div>`;
+}
 function hermesBanner(){
   const ic=d=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   return `<section class="bh-home-hermes" id="hermes-optimizer" data-scene="calm"><div class="bh-wrap">
@@ -84,7 +93,8 @@ function hermesBanner(){
         <p class="bh-hx-lead">Movimentos mais leves e fluidos, com foco em reduzir o atraso entre o seu comando e a imagem. O Hermes ajusta o Windows para jogo e busca deixar a mira e os disparos mais responsivos, e desfaz tudo com um clique.</p>
         <div class="bh-row">${c.button({label:"Conhecer o Hermes",size:"lg",href:"/loja#hermes"})}${c.button({label:"Ver a loja",variant:"ghost",size:"lg",href:"/loja"})}</div>
       </div>
-      <ul class="bh-hx-points">${HERMES_POINTS.map(([t,d,p],i)=>`<li class="bh-hx-point p${i+1}"><span class="bh-hx-ic">${ic(p)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span><i class="bh-hx-ok" aria-hidden="true">${ic("M5 12.5l4.5 4.5L19 7.5")}</i></li>`).join("")}</ul>
+      ${hermesHud()}
+      <ul class="bh-hx-points">${HERMES_POINTS.map(([t,d,p],i)=>`<li class="bh-hx-point p${i+1}"><em class="bh-hx-n">0${i+1}</em><span class="bh-hx-ic">${ic(p)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span><i class="bh-hx-ok" aria-hidden="true">${ic("M5 12.5l4.5 4.5L19 7.5")}</i></li>`).join("")}</ul>
     </div>
   </div></section>`;
 }
