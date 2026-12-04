@@ -258,7 +258,7 @@ async function handleAdmin(req,res,u,session){
     }
     else if(p==="/admin/hidra/teste-menu-todos"){const r=hidra.menuTestAll(session.userId);done="menu-"+r.sent;}
     else if(p==="/admin/hidra/fila/liberar")require("../hidra-veredito").release(session.userId,String(form.get("discord_id")||""),{note:String(form.get("nota")||"")});
-    else if(p==="/admin/hidra/veredito/limites")require("../hidra-veredito").setLimits(session.userId,{graves:form.get("graves"),medios:form.get("medios"),dias:form.get("dias")});
+    else if(p==="/admin/hidra/veredito/limites")require("../hidra-veredito").setLimits(session.userId,{graves:form.get("graves"),medios:form.get("medios"),leves:form.get("leves"),dias:form.get("dias")});
     else if(p==="/admin/hidra/desbanir"){hidra.liftBan(session.userId,String(form.get("discord_id")||""));done="desbanido";}
     else if(p==="/admin/hidra/servidor"){
       // Aba Discord: marca/desmarca um servidor como de cheat (vale para todos os jogadores).

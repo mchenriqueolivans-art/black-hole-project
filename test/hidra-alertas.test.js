@@ -79,3 +79,19 @@ test("sem alertas: Tudo limpo",async()=>{
   assert.match(html,/Tudo limpo/);
   assert.match(html,/<b>2<\/b><span>Revisados hoje<\/span>/,"o alerta leve não conta");
 });
+
+test("Fila de revisão: título no meio, cartão com AVALIAR e motivos; limites salvam os leves; sem a aba Ações",async()=>{
+  await api("/api/ac/achados",{findings:[{code:"PROCESS_MATCH",severity:"high",label:"Aimbot",detail:"aim.exe"}]});
+  const fila=await (await get("/admin/hidra?aba=fila")).text();
+  assert.match(fila,/class="bh-hd-wallhead"><span>Fila de revisão<\/span>/);
+  assert.ok(fila.includes(`<details class="bh-hd-alg" data-sev="high" id="fila-${player}">`),"um cartão fechado por suspeito");
+  assert.match(fila,/<span class="is-closed">Avaliar<\/span>/);
+  assert.match(fila,/<b>Programa suspeito aberto<\/b><span class="bh-hd-al-extra">Aimbot<\/span>/);
+  assert.match(fila,/action="\/admin\/hidra\/fila\/liberar"/);
+  assert.match(fila,/Quando alguém vira suspeito/);
+  assert.equal((await form("/admin/hidra/veredito/limites",{graves:"1",medios:"3",leves:"9",dias:"7",voltar:"/admin/hidra?aba=fila"})).status,302);
+  assert.equal(require("../src/hidra-veredito").limits().leves,9,"o campo de avisos leves é salvo");
+  assert.ok(!fila.includes('href="/admin/hidra?aba=acoes"'),"aba Ações saiu do menu");
+  assert.equal((await form("/admin/hidra/fila/liberar",{discord_id:player,voltar:"/admin/hidra?aba=fila"})).status,302);
+  assert.match(await (await get("/admin/hidra?aba=fila")).text(),/Fila vazia/);
+});

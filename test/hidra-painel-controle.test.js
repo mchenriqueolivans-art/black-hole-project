@@ -118,7 +118,7 @@ test("Marcar suspeito: vira Suspeito no veredito, na fila, na tabela e no perfil
   assert.match(await (await get("/admin/hidra/jogador/"+ana)).text(),/data-v="suspeito"/,"selo na página do jogador (a tabela de PCs saiu do Ao vivo)");
   assert.match(live,/Tirar suspeita/,"o botão vira Tirar suspeita");
   assert.match(live,/mira estranha na final/);
-  assert.match(await (await get("/admin/hidra?aba=fila")).text(),/Marcado suspeito pela staff · mira estranha na final/);
+  assert.match(await (await get("/admin/hidra?aba=fila")).text(),/<b>Marcado suspeito pela staff<\/b><span class="bh-hd-al-extra">mira estranha na final<\/span>/);
   const profile=await (await get("/admin/hidra/jogador/"+ana)).text();
   assert.match(profile,/data-v="suspeito"/);
   assert.match(profile,/Suspeito de cheater<\/b> \(marcado pela staff/);

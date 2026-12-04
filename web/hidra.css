@@ -653,3 +653,32 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-alg-foot a{font-size:.82rem;font-weight:600;color:#c4b5fd;text-decoration:none}
 .bh-adm .bh-hd-alg-foot a:hover{color:#fff;text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.bh-adm .bh-hd-alg[open] .bh-hd-als{animation:none}.bh-adm .bh-hd-alg-go svg{transition:none}}
+
+/* ---- Fila de revisão (dono, 2026-12-04): mesmo visual dos Alertas + regra em uma frase com "Ajustar" ------- */
+.bh-adm .bh-hd-alg[data-sev="low"]{--sev:250,204,21}
+.bh-adm .bh-hd-al[data-sev="low"]{border-left-color:#facc15}
+.bh-adm .bh-hd-fila-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-top:1px solid rgba(196,166,255,.08)}
+.bh-adm .bh-hd-fila-foot>a{font-size:.82rem;font-weight:600;color:#c4b5fd;text-decoration:none}
+.bh-adm .bh-hd-fila-foot>a:hover{color:#fff;text-decoration:underline}
+.bh-adm .bh-hd-fila-act{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+.bh-adm .bh-hd-fila-act .bh-hd-banpop{display:inline-block}
+.bh-adm .bh-hd-rule{margin:0 0 1.1rem;border-radius:14px;border:1px solid rgba(196,166,255,.14);background:rgba(14,9,28,.55)}
+.bh-adm .bh-hd-rule>summary{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;cursor:pointer;list-style:none}
+.bh-adm .bh-hd-rule>summary::-webkit-details-marker{display:none}
+.bh-adm .bh-hd-rule>summary:focus-visible{outline:2px solid #a78bfa;outline-offset:-2px;border-radius:14px}
+.bh-adm .bh-hd-rule-icon{flex:none;display:grid;place-items:center;width:2rem;height:2rem;border-radius:9px;background:rgba(167,139,250,.14);color:#c4b5fd}
+.bh-adm .bh-hd-rule-icon svg{width:1.1rem;height:1.1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.bh-adm .bh-hd-rule-text{display:grid;min-width:0}
+.bh-adm .bh-hd-rule-text b{font-size:.92rem;color:#fff}
+.bh-adm .bh-hd-rule-text span{font-size:.82rem;color:#a59fbd}
+.bh-adm .bh-hd-rule-go{margin-left:auto;flex:none;padding:.35rem .8rem;border-radius:9px;font-size:.8rem;font-weight:700;color:#c4b5fd;border:1px solid rgba(196,166,255,.3)}
+.bh-adm .bh-hd-rule[open] .bh-hd-rule-go{color:#fff;background:rgba(167,139,250,.2)}
+.bh-adm .bh-hd-rule-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:end;gap:.6rem;padding:.4rem 1rem .6rem;border-top:1px solid rgba(196,166,255,.08)}
+.bh-adm .bh-hd-rule-form label{display:grid;gap:.3rem;font-size:.8rem;color:#b9b2cf}
+.bh-adm .bh-hd-rule-form .bh-input{min-height:2.4rem;padding:.4rem .7rem}
+.bh-adm .bh-hd-rule-help{max-width:none;margin:0;padding:0 1rem .8rem;font-size:.8rem;color:#9d97b5}
+@media (max-width:720px){
+  .bh-adm .bh-hd-rule-form{grid-template-columns:1fr 1fr}
+  .bh-adm .bh-hd-rule-form>:last-child{grid-column:1/-1}
+  .bh-adm .bh-hd-fila-foot{flex-direction:column;align-items:flex-start}
+}

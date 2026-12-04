@@ -314,7 +314,7 @@ function alertGroups(session,list,backFor,now,openId=""){
   return [...groups.values()].map(g=>{
     const worst=g.items.some(f=>f.severity==="high")?"high":"medium";
     const n=g.items.length,back=backFor(g.id);
-    const initial=(String(g.name||"?").trim()[0]||"?").toUpperCase();
+    const initial=(Array.from(String(g.name||"?").trim())[0]||"?").toUpperCase();
     return `<details class="bh-hd-alg" data-sev="${worst}" id="al-${h(g.id)}"${g.id===openId?" open":""}>
       <summary class="bh-hd-alg-head"><span class="bh-hd-alg-av" aria-hidden="true">${h(initial)}</span>
         <span class="bh-hd-alg-who"><span class="bh-hd-alg-line"><b>${h(g.name)}</b><span class="bh-hd-alg-count">${n} ${n===1?"alerta":"alertas"}</span></span><small>${h([...g.devices].join(", "))}</small></span>
@@ -382,7 +382,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   const alerts=hidra.findings({status:"open"});
   const banned=hidra.bans();
   const suspects=require("../../src/hidra-veredito").summary().suspeito;
-  const tabs=[["ao-vivo","Ao vivo"],["fila","Fila de revisão",suspects],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["acoes","Ações"],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"]];
+  const tabs=[["ao-vivo","Ao vivo"],["fila","Fila de revisão",suspects],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"]];
   const current=tabs.some(([k])=>k===tab)?tab:"ao-vivo";
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
   let content="";
@@ -393,7 +393,6 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   else if(current==="regras")content=require("./hidra-regras").rulesTab(session,back,rules);
   else if(current==="assinaturas")content=require("./hidra-assinaturas").signaturesTab(session,back);
   else if(current==="auditoria")content=J.auditTab(session,{only:["acoes","acessos"].includes(auditType)?auditType:""});
-  else if(current==="acoes")content=actionsTab(session,back);
   else if(current==="alertas")content=alertsTab(session,{tournamentId,q,grav,jogo,ver});
   else content=panel("Banidos do Hidra AC",table("Banidos",'<th>Jogador</th><th>Motivo</th><th>Desde</th><th>Ação</th>',banned.map(b=>`<tr>
       <td><a href="/admin/hidra/jogador/${h(b.discord_id)}">${h(b.name)}</a></td><td>${h(b.reason)}</td><td>${h(when(b.created_at))}</td>
@@ -405,35 +404,21 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
     jogadores:["Jogadores","Todo mundo que já usou o Hidra AC. Clique num jogador para ver o PC e o histórico."],
     auditoria:["Auditoria","Quem da staff fez o quê no Hidra AC e quem abriu os dados de cada jogador."],
-    acoes:["Ações","Teste de menu PC por PC. Ligar/desligar o Hidra System, teste de menu em todos, suspeito, banir e limpar o histórico de todos ficam nos Controles do Ao vivo."],
     assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
   // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
   // Sem a faixa "Hidra System desligado" nas abas (dono, 2026-12-04: aviso que fica aparecendo é poluição); o estado fica nos Controles do Ao vivo.
   // Telas agora fica no menu como as outras abas (dono, 2026-12-04): para ganhar espaço, recolha o menu clicando na logo.
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:current==="telas"||current==="alertas"?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:["telas","alertas","fila"].includes(current)?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 
-/*
- * Aba Ações (dono, 2026-12-02: "uma aba só de botões e tirar esses botões de lugares aleatórios").
- * Botões que agem sobre um alerta (Confirmar/Descartar) ou um banido da lista continuam ao lado dele.
- */
+// Aba Ações saiu do menu (dono, 2026-12-04: "já temos tudo no Ao vivo"); o teste de menu PC por PC fica na página do jogador.
 const MENU_HINT="Com o jogo aberto, o app aperta sozinho as teclas mais usadas para abrir menu de cheat, tira um print a cada tecla e avisa se apareceu janela nova. Enquanto testa, o jogador vê a tela do Hidra \"Conectando o computador ao sistema\" e fica sem mouse e teclado por alguns segundos (app 1.7.0 ou mais novo). O resultado chega nos Avisos do jogador.";
 function menuButton(session,x,back){
   if(x.revoked_at||!x.online)return '<span class="bh-hd-sub">PC desligado ou sem sinal</span>';
   if(x.command==="teste-menu")return '<span class="bh-hd-sub">Teste de menu pedido… (roda quando o jogo estiver aberto e na frente)</span>';
   return form(session,"/admin/hidra/comando",{device_id:x.id,comando:"teste-menu"},"Teste de menu","primary",back);
 }
-function actionsTab(session,back){
-  const {panel,table}=adminKit();
-  const online=hidra.liveBoard({}).devices.filter(d=>d.online);
-  const rows=online.map(d=>`<tr><td><a href="/admin/hidra/jogador/${h(d.discord_id)}"><b>${h(d.name)}</b></a><small class="bh-hd-sub">${h(d.device_name||"PC")} · v${h(d.app_version||"?")}</small></td>
-      <td>${h(gameName(d.game_id))}</td><td>${menuButton(session,d,back)}</td></tr>`).join("");
-  // Ligar/desligar, teste de menu em todos e "Limpar histórico de todos" ficam nos Controles do Ao vivo (dono, 2026-12-04).
-  return panel("Teste de menu (revelar cheat escondido)",table("PCs conectados agora",'<th>Jogador</th><th>Jogo aberto</th><th></th>',rows,"Nenhum PC conectado agora.",3),
-    {hint:MENU_HINT+" Para mandar para todos de uma vez, use “Teste de menu em todos” nos Controles do Ao vivo.",flush:true});
-}
-
 // ---- página do jogador (dono, 2026-12-02): abas Linha do tempo (registro com horário), Prints, Avisos e PC ----
 const SEV_TAG={high:"GRAVE",medium:"MÉDIO",low:"LEVE",info:"INFO"};
 const clock=new Intl.DateTimeFormat("pt-BR",{timeZone:TZ,day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
