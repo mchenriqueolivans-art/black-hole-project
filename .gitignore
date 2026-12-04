@@ -3,3 +3,6 @@ obj/
 dist/
 *.user
 .vs/
+# artefatos de build/teste locais
+build.log
+tests.log
