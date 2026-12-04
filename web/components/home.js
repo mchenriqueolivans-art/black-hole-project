@@ -66,7 +66,7 @@ function stat(value,label){
  * promessas que o app cumpre de verdade (sem número inventado). Leva aos planos na loja.
  */
 const HERMES_POINTS=[
-  ["Mais desempenho","O Windows ajustado para jogo, em etapas guiadas.","M3 17l5-5 4 4 8-8M15 8h5v5"],
+  ["+FPS estável","Menos quedas de FPS: o Windows ajustado para jogo.","M3 17l5-5 4 4 8-8M15 8h5v5"],
   ["Menos travadas","Fecha o que pesa enquanto você joga.","M13 2L4 14h7l-1 8 9-12h-7z"],
   ["Foco total no jogo","Nunca mexe no jogo, no navegador nem na call.","M6 11h4M8 9v4M15 12h.01M18 10h.01M7 6h10a5 5 0 0 1 5 5v2a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-2a5 5 0 0 1 5-5z"],
   ["Tudo reversível","O Desfazer volta cada ajuste como estava.","M3 12a9 9 0 1 0 3-6.7M3 4v5h5"]
@@ -80,7 +80,7 @@ function hermesBanner(){
       <div class="bh-hx-copy">
         <span class="bh-hx-badge"><i aria-hidden="true"></i>Lançamento</span>
         <h2 class="bh-hx-title"><span>Hermes</span><span>Optimizer</span></h2>
-        <p class="bh-hx-tag">Mais desempenho, menos travadas e <em>tudo reversível</em>.</p>
+        <p class="bh-hx-tag"><strong class="bh-hx-fps">+FPS</strong> estável, menos travadas e <em>tudo reversível</em>.</p>
         <p class="bh-hx-lead">O otimizador de PC da BLACK HOLE: deixa o Windows pronto para jogar com mais estabilidade e fluidez, mede o antes e o depois de verdade e desfaz tudo com um clique.</p>
         <div class="bh-row">${c.button({label:"Conhecer o Hermes",size:"lg",href:"/loja#hermes"})}${c.button({label:"Ver a loja",variant:"ghost",size:"lg",href:"/loja"})}</div>
       </div>

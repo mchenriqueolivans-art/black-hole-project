@@ -268,6 +268,7 @@
   animation:bh-hx-shine 5s linear infinite;filter:drop-shadow(0 6px 24px rgba(147,51,234,.45))}
 .bh-hx-tag{margin:0 0 .6rem;font-size:clamp(1.05rem,1.6vw,1.3rem);font-weight:800;color:#fff}
 .bh-hx-tag em{font-style:normal;color:#c4b5fd}
+.bh-hx-fps{display:inline-block;padding:.05em .45em;margin-right:.1em;border-radius:.4em;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-style:italic;letter-spacing:.02em;box-shadow:0 0 18px rgba(168,85,247,.55)}
 .bh-hx-lead{margin:0 0 1.5rem;color:#c9c1e0;line-height:1.6;max-width:31rem}
 .bh-hx-points{position:relative;z-index:2;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}
 .bh-hx-point{display:flex;align-items:center;gap:.85rem;padding:.85rem 1rem;border-radius:16px;
