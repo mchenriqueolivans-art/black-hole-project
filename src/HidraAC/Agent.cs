@@ -284,6 +284,7 @@ public sealed class Agent : IDisposable
         _ = Task.Run(() => HeartbeatLoop(ct));
         _ = Task.Run(() => ScanLoop(ct));
         _ = Task.Run(() => GameAndPrintLoop(ct));
+        _ = Task.Run(() => GamePhaseLoop(ct)); // aprimoramento: fase lida a cada 1 s mesmo durante a varredura
         StartFreezeWatch(ct);
         Publish();
     }
@@ -514,6 +515,7 @@ public sealed class Agent : IDisposable
         if (gap is not null && !_paused)
         {
             Log.Warn("conexao voltou: " + gap);
+            Checks.Scanner.StampGamePhase(gap, SafeGameSnapshot()); // aprimoramento: a lacuna tambem leva a fase
             _queue.Add(new[] { gap });
         }
         if ((gap is not null || r.Ok) && _queue.Count > 0 && _cts is { } cts) _ = Task.Run(() => FlushQueueAsync(cts.Token));
@@ -585,6 +587,43 @@ public sealed class Agent : IDisposable
     }
 
     private GameSnapshot SafeGameSnapshot() => _gameWatcher.Snapshot;
+
+    /// <summary>
+    /// Aprimoramento (ramo aprimora-drael): le a fase num laco proprio de 1 s, separado da varredura. O ScanLoop e o
+    /// batimento continuam lendo tambem; como o tracker so soma a lacuna desde a leitura anterior, leitura extra nao
+    /// duplica tempo. Nao depende de "Parar analise" (a fase ja era lida com a analise parada).
+    /// </summary>
+    private async Task GamePhaseLoop(CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(GamePhases.TickInterval);
+            while (true)
+            {
+                try
+                {
+                    if (!await timer.WaitForNextTickAsync(ct).ConfigureAwait(false)) return;
+                    SafeGameTick();
+                }
+                catch (OperationCanceledException) { return; }
+                catch (Exception ex) { Log.Warn("laco da fase do jogo", ex); }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.Warn("laco da fase do jogo parou", ex); }
+    }
+
+    /// <summary>
+    /// Aprimoramento: carimba a fase (com <c>fase_idade_s</c>/<c>desde_a_abertura</c>) nos achados que saem fora do
+    /// Scanner. Quem ja tem "fase" fica como esta (o check ganha); nunca sobrescreve.
+    /// </summary>
+    internal static void StampAll(IEnumerable<Finding> findings, GameSnapshot game, DateTime nowMono)
+    {
+        foreach (var f in findings)
+        {
+            if (f is not null) Checks.Scanner.StampGamePhase(f, game, nowMono);
+        }
+    }
 
     /// <summary>Coloca a fase no estado do jogo que vai no sinal.</summary>
     internal static void FillGamePhase(GameState state, GameSnapshot snapshot)
@@ -762,7 +801,12 @@ public sealed class Agent : IDisposable
                 serviceStates = ctx.ServiceStates;
             }
             // Depois dos SERVICE_STOPPED/DISABLED (evidencia): desligado no meio da execucao e religamento automatico.
-            if (serviceStates is not null) result.Findings.AddRange(AutoFixServices(policy, serviceStates));
+            if (serviceStates is not null)
+            {
+                var fixes = AutoFixServices(policy, serviceStates);
+                StampAll(fixes, SafeGameSnapshot(), MonoClock.Now); // aprimoramento: fora do Scanner tambem leva a fase
+                result.Findings.AddRange(fixes);
+            }
             lock (_lock)
             {
                 _lastScan = result.Findings;
@@ -831,6 +875,7 @@ public sealed class Agent : IDisposable
             {
                 var policy = CurrentPolicy;
                 var (state, pid) = GameDetector.CurrentWithPid(policy);
+                _gameWatcher.Hint(pid, state.Id); // aprimoramento: a fase nao precisa enumerar tudo de novo
                 _input.GamePid = pid;
                 var opened = state.Running && !_gameOpen;
                 _gameOpen = state.Running;
@@ -1164,6 +1209,8 @@ public sealed class Agent : IDisposable
     /// <summary>Envia achados avulsos (fora da varredura); sem conexao, vao para a fila em disco. false = parar.</summary>
     private async Task<bool> SendFindingsAsync(List<Finding> findings, CancellationToken ct)
     {
+        // Aprimoramento: APP_SUSPENDED, MENU_PROBE, USB_REMOVED_IN_REVIEW... tambem levam a fase da partida.
+        StampAll(findings, SafeGameSnapshot(), MonoClock.Now);
         if (InBackoff || !_findingBudget.TryTake(MonoClock.Now, RateLimits.FindingsPerHour, findings.Count))
         {
             _queue.Add(findings);

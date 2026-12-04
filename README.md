@@ -198,6 +198,18 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   `EMULATOR_REG_CHANGED` diz qual dica casou (`dicas_emulador`), o software de mouse aberto, `so_ponteiro`, lê
   Tencent/NetEase só pelos filhos de emulador e fotografa `UpperFilters`/`LowerFilters` de mouse/teclado
   (`filtros_entrada`). Ver `docs/PROTOCOLO.md`, v1.13 › aprimoramentos.
+- **Aprimoramentos da 1.12.0 (aditivos, sem versão nova ainda)**: a fase da partida é lida num laço próprio de
+  1 s (também durante a varredura), com trava e soma em milissegundos; `em_partida` vale para qualquer executável
+  do mesmo jogo, o PID guardado é conferido pelo nome (PID reaproveitado não vira partida) e, sem jogo aberto, a
+  lista completa de processos só é lida a cada 5 s. A fase passa a ir também nos achados de fora da varredura
+  (`APP_SUSPENDED`, `MENU_PROBE`, `USB_REMOVED_IN_REVIEW`, `HEARTBEAT_GAP`, religamento de serviço), com
+  `fase_idade_s` e `desde_a_abertura`. `/api/ac/arquivos` ganha `pe_imp_id` (tabela de importação sem o tamanho)
+  e o `pe_id`, que saía sempre vazio, agora sai preenchido; a staff pode cadastrar perfis em
+  `signatures.pe_profiles` → código novo `PE_PROFILE_MATCH` (no máximo `medium`). `FINGERPRINT_NEAR` ganha
+  segunda passada entre baldes vizinhos (rebuild com uma DLL a mais, 63 → 65 funções), baldes do jogo primeiro,
+  comparação memorizada (`near_compared`/`near_memo` no `--selftest`) e `data.contexto` (mesmo caminho, mesma
+  pasta, existe, outra prova, APIs fora do runtime, passada, `perfil_imp`) — só informativo, nada é rebaixado.
+  Ver `docs/PROTOCOLO.md`, v1.16.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a

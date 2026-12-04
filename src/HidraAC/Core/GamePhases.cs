@@ -21,6 +21,18 @@ public static class GamePhases
     /// <summary>Saidas e voltas mais rapidas que isto nao contam como alt-tab (so troca de janela).</summary>
     public static readonly TimeSpan RealSeparation = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// Aprimoramento (ramo aprimora-drael): ritmo do laco proprio que le a fase (Agent.GamePhaseLoop), separado da
+    /// varredura - um alt-tab inteiro dentro de uma varredura longa passa a ser visto.
+    /// </summary>
+    public static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Aprimoramento: sem jogo aberto, o GameWatcher so enumera todos os processos (GetProcesses) a cada isto - o
+    /// mesmo ritmo do GameAndPrintLoop, que tambem passa a dica do PID. Jogo recem-aberto aparece em ate 5 s.
+    /// </summary>
+    public static readonly TimeSpan EnumerateEvery = TimeSpan.FromSeconds(5);
+
     public static string Of(bool running, bool inFocus) => !running ? SemJogo : inFocus ? EmPartida : Aberto;
 
     /// <summary>Texto curto para log/relatorio (ex.: "em_partida, jogo em frente 12 min, 3 alt-tabs").</summary>
@@ -63,6 +75,12 @@ public sealed record GameSnapshot(
 
     public bool EmPartida => Fase == GamePhases.EmPartida;
 
+    /// <summary>
+    /// Aprimoramento: quando esta foto foi tirada (relogio do <see cref="GameTracker"/>; no app e o MonoClock).
+    /// null = foto montada a mao (testes, <see cref="None"/>): sem <c>fase_idade_s</c>.
+    /// </summary>
+    public DateTime? TakenAt { get; init; }
+
     /// <summary>Dados extras para o achado: fase sempre, tempo/alt-tabs quando existirem.</summary>
     public IEnumerable<(string Key, object? Value)> Data()
     {
@@ -74,6 +92,17 @@ public sealed record GameSnapshot(
             if (AltTabs > 0) yield return ("alt_tabs", AltTabs);
         }
     }
+
+    /// <summary>
+    /// Aprimoramento (aditivo, nao entra em <see cref="Data"/>): <c>fase_idade_s</c> = idade da foto no momento do
+    /// carimbo (so com <see cref="TakenAt"/>, minimo 0) e, so em em_partida, <c>desde_a_abertura</c>. Vao DEPOIS das
+    /// chaves de <see cref="Data"/>: se o achado ja estiver perto do teto de 20 chaves, so estes extras sao cortados.
+    /// </summary>
+    public IEnumerable<(string Key, object? Value)> ExtraData(DateTime nowMono)
+    {
+        if (TakenAt is { } taken) yield return ("fase_idade_s", Math.Max(0L, (long)(nowMono - taken).TotalSeconds));
+        if (Fase == GamePhases.EmPartida) yield return ("desde_a_abertura", SinceOpenedSeconds);
+    }
 }
 
 /// <summary>
@@ -82,27 +111,38 @@ public sealed record GameSnapshot(
 /// (<see cref="InMatchSeconds"/> e <see cref="AltTabs"/>) vale para a execucao inteira do app.
 /// Alt-tab só conta na VOLTA: ficou fora da frente por pelo menos <see cref="GamePhases.RealSeparation"/>
 /// e voltou (quem sai e nao volta nao gera alt-tab).
+/// Aprimoramento: thread-safe (uma trava no Tick inteiro) e soma em milissegundos.
 /// </summary>
 public sealed class GameTracker
 {
+    // Aprimoramento: Tick e chamado pelo ScanLoop, pelo batimento e pelo laco proprio da fase (threads diferentes).
+    private readonly object _gate = new();
     private DateTime? _lastTick;
     private DateTime? _focusSince;
     private DateTime? _leftAt;
     private DateTime? _openedAt;
     private int _openedPid;
     private string? _openedId;
-    private long _inMatchSeconds;
-    private long _focusStreak;
+    // Aprimoramento: tempo somado em MILISSEGUNDOS (lacunas < 1 s nao viram 0); a foto e o protocolo seguem em segundos.
+    private long _inMatchMs;
+    private long _focusStreakMs;
     private int _altTabs;
+    private volatile GameSnapshot _current = GameSnapshot.None;
 
-    public GameSnapshot Current { get; private set; } = GameSnapshot.None;
+    /// <summary>Ultima foto (troca de referencia atomica: quem le de outra thread ve sempre uma foto inteira).</summary>
+    public GameSnapshot Current { get => _current; private set => _current = value; }
 
     /// <summary>Tempo com o jogo em frente nesta execucao do app.</summary>
-    public long InMatchSeconds => _inMatchSeconds;
+    public long InMatchSeconds => Interlocked.Read(ref _inMatchMs) / 1000;
 
-    public int AltTabs => _altTabs;
+    public int AltTabs => Volatile.Read(ref _altTabs);
 
     public GameSnapshot Tick(GameProbe probe, DateTime nowUtc)
+    {
+        lock (_gate) return TickLocked(probe, nowUtc);
+    }
+
+    private GameSnapshot TickLocked(GameProbe probe, DateTime nowUtc)
     {
         var now = nowUtc.Kind == DateTimeKind.Local ? nowUtc.ToUniversalTime() : nowUtc;
         if (nowUtc.Kind == DateTimeKind.Unspecified) now = DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc);
@@ -118,9 +158,9 @@ public sealed class GameTracker
             _openedAt = null;
             _openedPid = 0;
             _openedId = null;
-            _focusStreak = 0;
+            _focusStreakMs = 0;
             Current = new GameSnapshot(GamePhases.SemJogo, probe.GameId, probe.Exe, probe.Pid, false, 0,
-                _inMatchSeconds, 0, _altTabs, null);
+                Interlocked.Read(ref _inMatchMs) / 1000, 0, _altTabs, null) { TakenAt = now };
             return Current;
         }
 
@@ -131,7 +171,7 @@ public sealed class GameTracker
             _openedPid = probe.Pid;
             _openedId = probe.GameId;
             _focusSince = null;
-            _focusStreak = 0;
+            _focusStreakMs = 0;
         }
 
         var openedAt = _openedAt ?? now;
@@ -142,29 +182,32 @@ public sealed class GameTracker
             if (_leftAt is { } left)
             {
                 // Voltou para a frente: se ficou fora por tempo bom foi alt-tab de verdade (senao foi sã troca de janela).
-                if (now - left >= GamePhases.RealSeparation) _altTabs++;
+                if (now - left >= GamePhases.RealSeparation) Interlocked.Increment(ref _altTabs);
                 _leftAt = null;
             }
             if (_focusSince is null)
             {
                 _focusSince = now;
-                _focusStreak = 0;
+                _focusStreakMs = 0;
             }
             else if (gap > TimeSpan.Zero && gap <= GamePhases.MaxTickGap)
             {
-                _focusStreak += (long)Math.Floor(gap.TotalSeconds);
-                _inMatchSeconds += (long)Math.Floor(gap.TotalSeconds);
+                // mesmas condicoes de antes; so a unidade mudou (ms em vez de segundos truncados a cada leitura)
+                var ms = (long)gap.TotalMilliseconds;
+                _focusStreakMs += ms;
+                Interlocked.Add(ref _inMatchMs, ms);
             }
         }
         else
         {
             _leftAt ??= now; // desde quando está fora da frente
             _focusSince = null;
-            _focusStreak = 0;
+            _focusStreakMs = 0;
         }
 
-        Current = new GameSnapshot(fase, probe.GameId, probe.Exe, probe.Pid, probe.Focused, _focusStreak,
-            _inMatchSeconds, Math.Max(0, (long)(now - openedAt).TotalSeconds), _altTabs, openedAt);
+        Current = new GameSnapshot(fase, probe.GameId, probe.Exe, probe.Pid, probe.Focused, _focusStreakMs / 1000,
+            Interlocked.Read(ref _inMatchMs) / 1000, Math.Max(0, (long)(now - openedAt).TotalSeconds), _altTabs, openedAt)
+        { TakenAt = now };
         return Current;
     }
 }

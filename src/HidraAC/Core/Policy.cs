@@ -23,6 +23,11 @@ public sealed class Signatures
     public List<Signature> Strings { get; set; } = new();
     /// <summary>App 1.9.1: palavras de cheat no NOME de arquivos/pastas de Downloads e Area de Trabalho.</summary>
     public List<Signature> FileNames { get; set; } = new();
+    /// <summary>
+    /// Aprimoramento (pe_profiles): perfis de importacao (pe_imp_id) cadastrados pela staff -> PE_PROFILE_MATCH,
+    /// no maximo medium. Ausente = vazio (nada muda).
+    /// </summary>
+    public List<PeProfileSignature> PeProfiles { get; set; } = new();
 }
 
 public sealed class RequiredService
@@ -139,6 +144,17 @@ public sealed class Policy
                 Severity = Core.Severity.Normalize(h.Severity),
             })
             .GroupBy(h => h.Sha256).Select(g => g.First())
+            .ToList();
+        // Aprimoramento: so imp_id de 16 hex (minusculas) e label nao vazio; o resto e ignorado.
+        Signatures.PeProfiles = (Signatures.PeProfiles ?? new())
+            .Where(p => p is not null && PeProfileSignature.NormalizeImpId(p.ImpId).Length == 16 && !string.IsNullOrWhiteSpace(p.Label))
+            .Select(p => new PeProfileSignature
+            {
+                ImpId = PeProfileSignature.NormalizeImpId(p.ImpId),
+                Label = p.Label.Trim(),
+                Severity = Core.Severity.Normalize(p.Severity),
+            })
+            .GroupBy(p => p.ImpId).Select(g => g.First())
             .ToList();
         return this;
     }

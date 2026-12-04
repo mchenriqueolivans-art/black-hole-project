@@ -10,6 +10,25 @@ public sealed class HashSignature
     public string Severity { get; set; } = Core.Severity.High;
 }
 
+/// <summary>
+/// Aprimoramento (signatures.pe_profiles): perfil de importacao (pe_imp_id) cadastrado pela staff. Vira
+/// PE_PROFILE_MATCH com severidade no maximo medium (importacao parecida e prova mais fraca que hash).
+/// </summary>
+public sealed class PeProfileSignature
+{
+    /// <summary>pe_imp_id: 16 hex minusculos.</summary>
+    public string ImpId { get; set; } = "";
+    public string Label { get; set; } = "";
+    public string Severity { get; set; } = Core.Severity.Medium;
+
+    /// <summary>imp_id valido: exatamente 16 hex (normalizado para minusculas); senao "".</summary>
+    public static string NormalizeImpId(string? s)
+    {
+        var v = (s ?? "").Trim().ToLowerInvariant();
+        return v.Length == 16 && v.All(Uri.IsHexDigit) ? v : "";
+    }
+}
+
 /// <summary>Um arquivo do POST /api/ac/arquivos.</summary>
 public sealed class FileReport
 {
@@ -23,6 +42,12 @@ public sealed class FileReport
     /// <summary>v1.14: assinatura estrutural do PE (bits|DLLs|funcoes|tamanho) - 16 hex; vazio se nao leu o PE.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? PeId { get; set; }
+    /// <summary>
+    /// Aprimoramento: impressao so da tabela de importacao (bits|DLLs|funcoes, SEM tamanho) - 16 hex. Igual entre
+    /// builds do mesmo cheat. Ausente (null) quando o PE nao foi lido.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? PeImpId { get; set; }
 }
 
 public sealed class FilesRequest
@@ -145,6 +170,25 @@ public sealed class FingerprintCache
                 Source = e.File.Source,
                 PeId = e.Pe?.Id ?? "",
             });
+        }
+    }
+
+    /// <summary>
+    /// Aprimoramento: guarda o perfil do PE na entrada e, se o arquivo ainda esta na fila de envio, completa o
+    /// pe_id/pe_imp_id dele. Antes o perfil era lido DEPOIS do Add, e o pe_id saia sempre vazio.
+    /// </summary>
+    public void AttachPe(FingerprintEntry e, PeProfile? pe)
+    {
+        lock (_lock)
+        {
+            e.Pe = pe;
+            if (pe is null) return;
+            foreach (var p in _pending)
+            {
+                if (!string.Equals(p.Sha256, e.Sha256, StringComparison.OrdinalIgnoreCase)) continue;
+                p.PeId = pe.Id;
+                p.PeImpId = pe.ImportId;
+            }
         }
     }
 

@@ -25,7 +25,7 @@ public static class SelfTest
         Dictionary<string, object> stats;
         GameState game;
         var watcher = new GameWatcher();
-        using (var ctx = new ScanContext { Policy = policy, IsAdmin = isAdmin, StartupBuildHash = buildHash, Game = watcher.Tick(policy, DateTime.UtcNow) })
+        using (var ctx = new ScanContext { Policy = policy, IsAdmin = isAdmin, StartupBuildHash = buildHash, Game = watcher.Tick(policy, MonoClock.Now) })
         {
             result = new Scanner(input: input).Run(ctx);
             stats = ctx.Stats;

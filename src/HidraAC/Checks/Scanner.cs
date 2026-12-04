@@ -146,10 +146,17 @@ public sealed class Scanner
     /// <summary>
     /// Todo achado leva a fase da partida (v1.14). Se o proprio check ja escreveu "fase", ganha o check.
     /// </summary>
-    internal static void StampGamePhase(Finding f, GameSnapshot game)
+    internal static void StampGamePhase(Finding f, GameSnapshot game) => StampGamePhase(f, game, MonoClock.Now);
+
+    /// <summary>
+    /// Aprimoramento: mesmo carimbo, com o relogio explicito. As chaves de <see cref="GameSnapshot.Data"/> entram
+    /// primeiro e so depois os extras (<c>fase_idade_s</c>, <c>desde_a_abertura</c>): o teto de 20 chaves do
+    /// <see cref="Finding.With"/> corta os extras, nunca a fase.
+    /// </summary>
+    internal static void StampGamePhase(Finding f, GameSnapshot game, DateTime nowMono)
     {
-        if (game is null || f.Data?.ContainsKey("fase") == true) return;
-        f.With(game.Data().ToArray());
+        if (f is null || game is null || f.Data?.ContainsKey("fase") == true) return;
+        f.With(game.Data().Concat(game.ExtraData(nowMono)).ToArray());
     }
 }
 

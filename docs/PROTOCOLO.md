@@ -1155,3 +1155,154 @@ O outro lado do silêncio: algo que estava funcionando e deixou de responder.
 
 Nenhuma chave obrigatoria nova e nenhum default novo. Quem não quiser ignora os dois códigos; o resto do
 protocolo continua igual. Zero syscall: as duas coisas saem de números que os checks já gravavam.
+
+## v1.16 (ramo aprimora-drael): aprimoramentos da 1.12.0 — fase em todo achado e cheat recompilado
+
+Tudo aditivo: campos novos em `data`, um código novo (`PE_PROFILE_MATCH`), um campo opcional novo no POST de
+arquivos (`pe_imp_id`) e uma lista opcional nova na política (`signatures.pe_profiles`). Nenhum campo ou código
+existente mudou de nome, tipo ou significado; `DedupeKey` não muda.
+
+### Medição da fase
+
+- **Leitura a cada ~1 s num laço próprio, inclusive durante a varredura** (antes: "a cada ~1 s antes de cada
+  varredura e a cada sinal" — durante uma varredura longa, até 15 s só no `FingerprintCheck`, a fase ficava parada
+  e um alt-tab inteiro podia passar sem ser visto). O laço de varredura e o sinal continuam lendo também; leitura
+  extra não duplica tempo, porque cada leitura soma só a lacuna desde a anterior.
+- Tempo somado em **milissegundos** (antes cada leitura truncava para segundos inteiros, e leituras a menos de 1 s
+  de distância somavam 0). `jogo_segundos`, `segundos_em_partida` e o foco contínuo continuam em segundos inteiros.
+  `MaxTickGap` 20 s, `RealSeparation` 5 s, relógio para trás = 0 e troca de processo zerando o foco: iguais.
+- A leitura é protegida por uma trava (o laço, a varredura e o sinal leem de threads diferentes): o mesmo alt-tab
+  nunca conta duas vezes.
+- `em_partida` vale também quando a janela da frente é **outro executável listado para o MESMO jogo** em
+  `games[].exe` (ex.: o lançador foi achado primeiro e o cliente é quem está na frente).
+- O PID memorizado do jogo é conferido pelo nome a cada leitura: PID reaproveitado por outro programa não vira
+  `em_partida` (o jogo é procurado de novo).
+- Sem jogo aberto, a lista completa de processos só é lida a cada **5 s** (antes: a cada leitura); o laço de
+  prints passa a dica do PID. Um jogo recém-aberto aparece na fase em até 5 s.
+
+### Achados que agora também levam a fase
+
+Antes só os achados do `Scanner` (e o `CLEANUP_BURST`) eram carimbados. Agora também:
+
+- `SERVICE_RESTORED` / `SERVICE_TURNED_OFF_DURING_RUN` (religamento automático, somados depois da varredura);
+- `APP_SUSPENDED` (o Hidra ficou congelado), `MENU_PROBE` (inclusive "jogo fechado: teste não feito"), `USB_REMOVED_IN_REVIEW` e qualquer
+  outro achado avulso que sai pelo envio fora da varredura;
+- `HEARTBEAT_GAP` (a lacuna de conexão, quando a conexão volta).
+
+Se o achado já tem `fase` (o check escreveu a sua), nada é sobrescrito e nenhum extra entra.
+
+### Chaves novas do carimbo (aditivas; `fase`/`em_jogo`/`jogo_segundos`/`alt_tabs` continuam iguais)
+
+| Chave | Quando aparece | Valor |
+|---|---|---|
+| `fase_idade_s` | sempre que o PC já leu a fase pelo menos uma vez | idade, em segundos, da foto da fase no momento do carimbo (mínimo 0) |
+| `desde_a_abertura` | só em `em_partida` | segundos desde que este processo do jogo foi visto aberto |
+
+- **A fase é a do momento da leitura, não a do evento.** Isto vale sobretudo para evidência histórica
+  (`AMCACHE_MATCH`, `PREFETCH_MATCH`, `PCA_MATCH`, `BAM_MATCH`...): o arquivo pode ter rodado ontem; `fase` diz
+  em que fase o PC estava quando o Hidra **achou** o rastro. A presença de `fase_idade_s` mostra que a fase veio do
+  carimbo (e não do próprio check).
+- `data` continua com teto de **20 chaves**. As chaves da fase entram primeiro; os extras (`fase_idade_s`,
+  `desde_a_abertura`) entram por último e **podem faltar** quando o achado já está perto do teto.
+
+### `pe_imp_id` no POST /api/ac/arquivos e correção do `pe_id`
+
+```json
+{"files":[{"sha256":"…","name":"aimbot_v3.exe","path":"C:\\Users\\x\\Downloads\\aimbot_v3.exe",
+           "size":1030000,"signer":"","source":"downloads",
+           "pe_id":"3f9c1a0d84be77aa","pe_imp_id":"9b1e0c44d2a7f310"}]}
+```
+
+- `pe_id` = SHA-256(`"bits|dlls|nº de funções|bytes"`)[..16], 16 hex minúsculos (mesma fórmula da v1.14, texto
+  corrigido: entra a **quantidade** de funções, não os nomes). **Correção**: até aqui o perfil do PE era lido
+  depois de o arquivo entrar na fila de envio, então o `pe_id` saía sempre vazio. Agora o perfil completa o arquivo
+  que ainda está na fila.
+- `pe_imp_id` (novo, opcional) = SHA-256(`"bits|dlls|funções"`)[..16], com `bits` = 32/64, `dlls` = DLLs
+  distintas, minúsculas, ordenadas, unidas por `,` e `funções` = nomes das funções importadas em minúsculas,
+  distintos, ordenados (ordinal), unidos por `,`. **Não leva o tamanho**: o mesmo cheat recompilado muda de
+  tamanho e de SHA-256, mas costuma manter exatamente a mesma tabela de importação. Ausente quando o PE não foi
+  lido (arquivo com assinatura válida, ilegível, sem importações).
+
+### `signatures.pe_profiles` na política e `PE_PROFILE_MATCH` (código novo)
+
+```json
+{"signatures":{"pe_profiles":[{"imp_id":"9b1e0c44d2a7f310","label":"Aimbot X (builds 1-3)","severity":"high"}]}}
+```
+
+- Entram só `imp_id` com exatamente 16 hex (normalizado para minúsculas) e `label` não vazio; o resto é ignorado.
+  Ausente = lista vazia, nada muda.
+- Arquivo **sem assinatura válida**, com ≥ 12 funções importadas, cujo `pe_imp_id` está na lista →
+
+```json
+{"code":"PE_PROFILE_MATCH","severity":"medium","label":"Aimbot X (builds 1-3)",
+ "detail":"C:\\Users\\x\\Downloads\\aimbot_v4.exe",
+ "data":{"caminho":"C:\\Users\\x\\Downloads\\aimbot_v4.exe","sha256":"…","pe_imp_id":"9b1e0c44d2a7f310",
+         "apis":41,"origem":"downloads","assinatura":"nenhuma","fase":"sem_jogo","em_jogo":false,"fase_idade_s":0}}
+```
+
+- **Teto `medium`**: a severidade é a MENOR entre a cadastrada e `medium`. Importação igual é prova mais fraca que
+  hash (`HASH_MATCH`) e sozinha nunca chega a `high`.
+- **Aviso para o site**: antes de deixar a staff cadastrar um `pe_imp_id`, mostrar em quantos PCs ele aparece
+  (o `/api/ac/arquivos` já recebe o campo). Empacotadores genéricos (PyInstaller, Go, Electron, instaladores)
+  repetem a mesma tabela de importação em programas que não têm nada a ver — um `pe_imp_id` presente em muitos PCs
+  limpos não deve virar perfil.
+
+### `FINGERPRINT_NEAR`: segunda passada, ordem dos baldes e `data.contexto`
+
+Limiares, pontuação, teto de 60 por balde, **4000 comparações no total** (as duas passadas somadas), 6 achados por
+varredura, severidade e "esquerda = quem veio antes" não mudam.
+
+- **Ordem dos baldes**: primeiro o balde que tem o melhor arquivo (`process` → `module` → `driver` → downloads →
+  área de trabalho → temp), depois a chave. Antes era só a ordem alfabética da chave, e um balde do jogo podia ficar
+  sem comparação quando o teto acabava em baldes de Downloads.
+- **Segunda passada** (só com o orçamento que sobrou): agrupa por bits + faixa de 8 funções e compara dentro da
+  faixa (nº de DLLs diferente) e a faixa `f` contra `f+1`. Pega o rebuild que ganhou uma DLL ou que passou de 63
+  para 65 funções. Pares do mesmo balde e de hash igual são pulados.
+- Os pares são os mesmos de antes quando o conjunto de arquivos não muda: o app guarda o resultado e não refaz as
+  comparações (os achados continuam saindo a cada varredura). `--selftest`: `stats.fingerprints.near_compared`
+  (comparações feitas; 0 quando reaproveitou) e `near_memo` (`true` = reaproveitou).
+
+`data.contexto` (objeto, chave nova; as 14 chaves de antes não mudam — o achado tem 14 chaves + a fase, e o teto
+é 20, por isso tudo o que é novo vai numa chave só):
+
+| Campo | Valor |
+|---|---|
+| `mesmo_caminho` | `true` = os dois lados são o mesmo caminho (exe sem assinatura que se atualizou no lugar) |
+| `mesma_pasta` | `true` = mesma pasta (irmãos do mesmo pacote, ex.: `python.exe` e outro exe da mesma `.venv`) |
+| `existe_a` / `existe_b` | o arquivo da esquerda/direita ainda existe no disco agora |
+| `outra_evidencia` | códigos de prova forte que a mesma leitura gerou para qualquer um dos dois caminhos (`HASH_MATCH`, `STRING_MATCH`, `INJECTOR_IMPORTS`, unidos por `,`) ou `nenhuma` |
+| `apis_distintas_comuns` | funções em comum fora da lista fixa de rotinas de runtime/CRT (abaixo) |
+| `passada` | `1` = mesmo balde (como sempre), `2` = achado só na segunda passada |
+| `perfil_imp` | o `pe_imp_id` do arquivo da esquerda |
+
+Lista de runtime/CRT que não conta em `apis_distintas_comuns` (`PeProfileRules.RuntimeApis`): erro/heap
+(`GetLastError`, `SetLastError`, `HeapAlloc/Free/ReAlloc/Size/Create/Destroy`, `GetProcessHeap`), seção crítica
+(`Enter/LeaveCriticalSection`, `InitializeCriticalSection[AndSpinCount|Ex]`, `DeleteCriticalSection`,
+`InitializeSListHead`), carga de módulo (`GetProcAddress`, `LoadLibraryA/W`, `LoadLibraryExA/W`, `FreeLibrary`,
+`GetModuleHandle[Ex]A/W`, `GetModuleFileNameA/W`), relógio/ids (`QueryPerformanceCounter/Frequency`,
+`GetCurrentProcess[Id]`, `GetCurrentThread[Id]`, `GetSystemTimeAsFileTime`, `GetTickCount[64]`,
+`IsDebuggerPresent`, `IsProcessorFeaturePresent`), TLS/FLS (`TlsAlloc/GetValue/SetValue/Free`,
+`FlsAlloc/GetValue/SetValue/Free`), saída/exceções (`Sleep`, `ExitProcess`, `TerminateProcess`,
+`[Set]UnhandledExceptionFilter`, `RtlCaptureContext`, `RtlLookupFunctionEntry`, `RtlVirtualUnwind`, `RtlUnwind[Ex]`,
+`RaiseException`, `Encode/DecodePointer`), inicialização/console/texto (`GetStartupInfoW`, `GetCommandLineA/W`,
+`Get/FreeEnvironmentStringsW`, `Get/SetStdHandle`, `GetFileType`, `WriteFile`, `CloseHandle`, `FlushFileBuffers`,
+`GetConsoleMode`, `GetConsoleOutputCP`, `WriteConsoleW`, `MultiByteToWideChar`, `WideCharToMultiByte`, `GetACP`,
+`GetOEMCP`, `GetCPInfo`, `IsValidCodePage`, `GetStringTypeW`, `LCMapStringW`, `CompareStringW`, `GetLocaleInfoW`) e
+o CRT (`malloc`, `free`, `calloc`, `realloc`, `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `wcslen`,
+`_initterm[_e]`, `_cexit`, `_c_exit`, `_exit`, `exit`, `abort`, `terminate`, `_crt_atexit`, `_register_onexit_function`,
+`_initialize_onexit_table`, `_seh_filter_exe/dll`, `_set_app_type`, `__p___argc`, `__p___argv`, `__p__commode`,
+`_set_fmode`, `_configure_narrow/wide_argv`, `_initialize_narrow/wide_environment`,
+`_get_initial_narrow/wide_environment`, `__setusermatherr`, `_configthreadlocale`, `_set_new_mode`,
+`__std_type_info_destroy_list`, `__C_specific_handler`, `__CxxFrameHandler3/4`, `_CxxThrowException`,
+`__current_exception[_context]`, `_invalid_parameter_noinfo[_noreturn]`, `_purecall`, `__acrt_iob_func`,
+`__stdio_common_vfprintf/vsprintf/vswprintf`).
+
+O contexto é **só informativo**, para a staff separar update no lugar, irmãos na mesma pasta ou par que só
+divide rotina de runtime de uma cópia renomeada com outra prova. O app não rebaixa nem suprime nenhum par por
+causa dele.
+
+### Política
+
+Uma lista opcional nova (`signatures.pe_profiles`); nenhuma chave obrigatória nova, nenhum default novo. Servidor
+antigo continua funcionando: ignora `pe_imp_id`, `PE_PROFILE_MATCH`, `data.contexto`, `fase_idade_s` e
+`desde_a_abertura`.

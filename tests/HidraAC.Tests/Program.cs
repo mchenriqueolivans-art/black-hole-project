@@ -308,6 +308,7 @@ R19Tests.Run(t);
 R19AprimoraTests.Run(t);
 VisualTests.Run(t);
 R20Tests.Run(t);
+R20AprimoraTests.Run(t);
 R21Tests.Run(t);
 
 return t.Finish();

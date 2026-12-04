@@ -90,6 +90,8 @@ public static class FindingCodes
     public const string EvidenceGap = "EVIDENCE_GAP";
     // Aprimoramento do Raw Input (1.10.0, ramo aprimora-drael): mesmo VID/PID em duas unidades fisicas (clone do mouse)
     public const string InputDeviceClone = "INPUT_DEVICE_CLONE";
+    // Aprimoramento da 1.12.0 (ramo aprimora-drael): perfil de importacao (pe_imp_id) cadastrado pela staff; no maximo medium
+    public const string PeProfileMatch = "PE_PROFILE_MATCH";
 }
 
 public sealed class Finding
