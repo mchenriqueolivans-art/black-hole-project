@@ -152,12 +152,13 @@ const AD_ICON={
   megaphone:'<path d="M3 10.5v3a1 1 0 0 0 1 1h3l7 4.5v-14L7 9.5H4a1 1 0 0 0-1 1z"/><path d="M18 9a4.5 4.5 0 0 1 0 6"/><path d="M7 14.5 8.5 20h2.5"/>'
 };
 const adSvg=(name,size=22)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${AD_ICON[name]}</svg>`;
-// Os dois botões de contato (e-mail e WhatsApp do dono), com assunto e mensagem prontos.
+// Os dois botões de contato (e-mail e WhatsApp do dono), com assunto e mensagem prontos. Só o nome no botão: o
+// endereço e o número não aparecem escritos (dono, 4 Dez).
 function contactButtons(subject,text){
   const mail=`mailto:${AD_MAIL}?subject=${encodeURIComponent(subject)}`;
   const zap=`https://wa.me/${AD_ZAP}?text=${encodeURIComponent(text)}`;
-  return `<a class="bh-ad-btn is-mail" href="${h(mail)}">${adSvg("mail")}<span><b>E-mail</b><small>${h(AD_MAIL)}</small></span></a>
-          <a class="bh-ad-btn is-zap" href="${h(zap)}" target="_blank" rel="noopener">${adSvg("zap")}<span><b>WhatsApp</b><small>(73) 98190-7374</small></span></a>`;
+  return `<a class="bh-ad-btn is-mail" href="${h(mail)}">${adSvg("mail")}<b>E-mail</b></a>
+          <a class="bh-ad-btn is-zap" href="${h(zap)}" target="_blank" rel="noopener">${adSvg("zap")}<b>WhatsApp</b></a>`;
 }
 function adPane(){
   return `<div class="bh-st-pane is-ad" data-st-pane="anuncie" hidden>
