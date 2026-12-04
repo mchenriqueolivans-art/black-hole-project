@@ -270,3 +270,60 @@
 }
 @media (max-width:760px){.bh-hd-steps{grid-template-columns:1fr}.bh-hd-logo{width:120px}}
 @media (prefers-reduced-motion:reduce){.bh-hd-logo{animation:none}}
+/* Dono, 4 Dez ("muito colado do valor"): mais ar entre o título, o selo "Mais escolhido", os cartões de preço e a linha de baixo. */
+.bh-st h2.bh-hx-pick{margin-bottom:18px}
+.bh-st p.bh-hx-also{margin-top:16px}
+/* Títulos dos destaques (dono, 4 Dez: "letras genéricas demais"): o nome em prata metálica com brilho roxo, como as
+   letras cromadas da logo HIDRA SECURITY; a segunda palavra vira uma linha fina e espaçada, como o "SECURITY". */
+.bh-st .bh-hx-head .bh-st-title{display:flex;flex-direction:column;align-items:flex-start;gap:.14em;margin:10px 0 8px;
+  font-size:clamp(2.4rem,1rem + 3.2vw,4.1rem);line-height:.9;letter-spacing:.015em;color:#f4f1fb;
+  background:linear-gradient(180deg,#ffffff 0%,#f1eef8 34%,#9c93b5 50%,#e9e5f3 66%,#bdb4d1 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(196,181,253,.6)) drop-shadow(0 3px 0 rgba(76,29,149,.85)) drop-shadow(0 0 26px rgba(124,58,237,.45))}
+.bh-st .bh-hx-head .bh-st-title span{display:flex;align-items:center;gap:.7em;font-size:max(.95rem,.27em);font-weight:600;font-stretch:125%;letter-spacing:.62em;margin-right:-.62em;line-height:1;
+  -webkit-text-fill-color:#c4b5fd;color:#c4b5fd}
+.bh-st .bh-hx-head .bh-st-title span::before{content:"";width:2.2em;height:1px;flex:none;background:linear-gradient(90deg,transparent,#a78bfa)}
+/* Hidra embaixo (dono: "espaço sem sentido"): as duas colunas com a mesma altura; os passos ocupam a altura toda e o
+   "Grátis" vira uma faixa baixa. */
+.is-hidra .bh-hx-buy{align-items:stretch}
+.is-hidra .bh-hx-choose{display:flex;flex-direction:column}
+.is-hidra .bh-hd-steps{flex:1}
+.bh-hd-steps li{align-items:center}
+.bh-hd-free{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 14px;text-align:left}
+.bh-hd-free b{font-size:1.5rem}
+.bh-hd-free small{margin:0;max-width:12em;line-height:1.25}
+.is-hidra .bh-hx-pay{justify-content:center}
+.is-hidra .bh-hx-pay .bh-st-buy.is-off{min-height:2.9rem}
+.is-hidra .bh-hx-pay .bh-st-btn{min-height:2.75rem}
+/* Cabe na tela (dono: "ficou tiquinho grande", "ajuste de acordo com monitor"): em telas baixas (ou com zoom no
+   navegador) a faixa, o título, as promessas e os planos encolhem para o destaque inteiro caber sem rolar. */
+@media (min-width:1001px) and (max-height:900px){
+  .bh-st{padding-top:18px}
+  .bh-st-hero{padding-top:18px;padding-bottom:18px}
+  .bh-st-pane.is-hermes{gap:14px}
+  .bh-hx-banner{min-height:0;padding:20px 30px;row-gap:12px}
+  .bh-st .bh-hx-head .bh-st-title{font-size:clamp(2.2rem,7.2vh,3.6rem);margin:8px 0 6px}
+  .bh-hx-head .bh-st-sub{font-size:1rem}
+  .bh-hx-perks{gap:8px}
+  .bh-hx-perks li{padding:8px 11px}
+  .bh-hx-ico{width:32px;height:32px}
+  .bh-hd-logo{width:min(22vw,34vh,300px)}
+  .bh-st h2.bh-hx-pick{margin-bottom:14px;font-size:1.2rem}
+  .bh-hx-buy .bh-st-plan{padding:11px 16px}
+  .bh-hx-buy .bh-st-plan b{font-size:clamp(1.2rem,3.6vh,1.6rem)}
+  .bh-st p.bh-hx-also{margin-top:12px}
+  .bh-hx-pay{gap:8px}
+  .bh-hx-pay .bh-st-buy,.bh-hx-pay .bh-st-wallet{min-height:2.8rem}
+  .bh-hd-steps li{padding:12px 14px}
+  .bh-st-photo{max-height:min(470px,calc(100vh - 230px))}
+}
+/* Logo do Hidra com vida (dono, 4 Dez: "tá morta, parece que não tem"): fundo escuro atrás dela, halo roxo com anel
+   que respira devagar e a logo mais clara, com brilho forte. */
+.bh-hx-banner.is-hidra{background:radial-gradient(42% 70% at 77% 50%,rgba(20,10,40,.2),transparent 70%),linear-gradient(180deg,#0a0614,#040209)}
+.bh-hx-banner.is-hidra::after{content:"";position:absolute;z-index:-1;left:77%;top:50%;width:min(30vw,52vh,440px);aspect-ratio:1;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);
+  background:radial-gradient(circle,rgba(168,85,247,.55) 0%,rgba(124,58,237,.28) 32%,rgba(76,29,149,.08) 55%,transparent 68%);
+  box-shadow:0 0 0 1px rgba(196,181,253,.18),inset 0 0 70px rgba(168,85,247,.25);animation:bh-hd-halo 4.5s ease-in-out infinite}
+.bh-hd-logo{filter:brightness(1.14) contrast(1.1) saturate(1.2) drop-shadow(0 0 14px rgba(192,132,252,.85)) drop-shadow(0 0 48px rgba(147,51,234,.55)) drop-shadow(0 18px 28px rgba(0,0,0,.75))}
+@keyframes bh-hd-halo{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(.94)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}}
+@media (max-width:1180px){.bh-hx-banner.is-hidra::after{left:105px;top:105px;width:260px}}
+@media (max-width:760px){.bh-hx-banner.is-hidra::after{left:80px;top:80px;width:200px}}
+@media (prefers-reduced-motion:reduce){.bh-hx-banner.is-hidra::after{animation:none}}

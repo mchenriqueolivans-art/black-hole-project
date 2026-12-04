@@ -127,8 +127,8 @@ function hidraPane(){
     <div class="bh-hx-banner is-hidra">
       <img class="bh-hd-dragon" src="${assetUrl("images/hidra-dragao.webp")}" alt="" width="435" height="700" loading="lazy" decoding="async">
       <div class="bh-hx-head">
-        <span class="bh-st-kick">● Anti-cheat dos campeonatos</span>
-        <h2 class="bh-st-title">Hidra <span>AC</span></h2>
+        <span class="bh-st-kick">● Nos campeonatos</span>
+        <h2 class="bh-st-title">Hidra <span>Anti-Cheat</span></h2>
         <p class="bh-st-sub">Jogue contra quem joga limpo.</p>
       </div>
       <ul class="bh-hx-perks">${HIDRA_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${hidraSvg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
