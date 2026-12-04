@@ -31,17 +31,6 @@ function badge(level,size=40,dim=false){
 }
 const pill=level=>`<span class="bh-aff-pill bh-aff-pill--${LEVELS[level].key}">${h(LEVELS[level].name)}</span>`;
 
-/** Nível de jogador (saiu da aba Afiliados e foi para o Meu perfil, dono 2026-12-04). */
-function playerLevelCard(discordId){
-  const d=referrals.dashboard(discordId),p=d.player,lv=p.level;
-  const from=referrals.PLAYER_STEPS[lv],pct=p.next==null?100:Math.max(4,Math.round((p.count-from)/(p.next-from)*100));
-  return `<div class="bh-plv bh-plv--${LEVELS[lv].key}" data-plv>${badge(lv,40)}
-    <span class="bh-plv-text"><span class="bh-plv-eyebrow">Nível de jogador</span><b>${h(LEVELS[lv].name)}</b>
-      <span>${p.next==null?"Nível máximo":`${p.count} ${p.count===1?"campeonato":"campeonatos"} · faltam ${p.next-p.count} para ${h(LEVELS[lv+1].name)}`}</span>
-      <span class="bh-plv-bar" aria-hidden="true"><i data-pct="${pct}"></i></span>
-      ${d.referred&&p.next!=null?`<span class="bh-plv-gift">Ao chegar em ${h(LEVELS[lv+1].name)} você ganha ${h(money(referrals.PLAYER_REWARD[lv]))}</span>`:""}</span></div>`;
-}
-
 function referralsPage(session,{flash="",error=""}={}){
   const d=referrals.dashboard(session.userId);
   const base=String(config.publicBaseUrl||"").replace(/\/+$/,"");
@@ -167,7 +156,7 @@ function referralsPage(session,{flash="",error=""}={}){
         ${events?`<ul class="bh-aff-list" role="list">${events}</ul>`:`<p class="bh-aff-empty">Nenhuma recompensa ou saque ainda. Quando um convidado subir de nível, o ganho aparece aqui.</p>`}
       </section>
       <details class="bh-aff-card bh-aff-rules"><summary>Como funciona e quanto vale cada nível</summary>
-        <p>Convidado <b>ativo</b> é quem entrou pelo seu link e já jogou ao menos 1 campeonato homologado. Jogador sobe de nível com campeonatos homologados: Ferro com ${referrals.PLAYER_STEPS[1]}, Ouro com ${referrals.PLAYER_STEPS[2]}, Diamante com ${referrals.PLAYER_STEPS[3]}. O seu nível de jogador fica no Meu perfil.</p>
+        <p>Convidado <b>ativo</b> é quem entrou pelo seu link e já jogou ao menos 1 campeonato homologado. Jogador sobe de nível com campeonatos homologados: Ferro com ${referrals.PLAYER_STEPS[1]}, Ouro com ${referrals.PLAYER_STEPS[2]}, Diamante com ${referrals.PLAYER_STEPS[3]}.</p>
         <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Tabela de recompensas"><table class="bh-aff-table"><thead><tr><th>Seu nível de afiliado</th><th>Convidados ativos</th><th>Convidado → Ferro</th><th>→ Ouro</th><th>→ Diamante</th></tr></thead><tbody>${rulesRows}</tbody></table></div>
         <p>Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.</p>
       </details>
@@ -197,4 +186,4 @@ function referralsPage(session,{flash="",error=""}={}){
   return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css"],scripts:["ui/afiliados.js"]});
 }
 
-module.exports={referralsPage,badge,playerLevelCard};
+module.exports={referralsPage,badge};

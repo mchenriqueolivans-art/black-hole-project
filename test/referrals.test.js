@@ -149,11 +149,7 @@ test("HTTP: /c/CODIGO guarda o convite por 30 dias; código desconhecido não; /
   }finally{server.close();}
 });
 
-test("Meu perfil mostra o nível de jogador; QR do convite responde sem login",async()=>{
-  const {playerLevelCard}=require("../web/components/referrals");
-  const p=user("Jogador");play(p,3);
-  const card=playerLevelCard(p);
-  assert.match(card,/Nível de jogador/);assert.match(card,/3 campeonatos · faltam 7 para Ferro/);
+test("QR do convite responde sem login",async()=>{
   const inviter=user(),code=referrals.inviteCode(inviter);
   const server=require("../src/http").createHttp();
   await new Promise(r=>server.listening?r():server.once("listening",r));

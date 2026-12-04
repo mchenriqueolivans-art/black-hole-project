@@ -249,7 +249,6 @@ function myAccount(session,{preview=false,careerError=""}={}){
         <div class="bh-dash-card${firstVisit?" bh-dash-card--first":""}">
           ${identity.identityCard({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,showCareer:true,showShare:true,showConfig:true})}
           ${publicView(session.userId)}
-          ${require("./referrals").playerLevelCard(session.userId)}
           ${firstVisit?'<p class="bh-visually-hidden" role="status">Dica: use o botão Configurar perfil, a engrenagem, para finalizar o seu perfil.</p>':""}
           <p class="bh-dash-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Sua bio aparece aqui — use a engrenagem para editar.">${account.bio?h(account.bio):"Sua bio aparece aqui — use a engrenagem para editar."}</p>
         </div>

@@ -72,11 +72,3 @@
   });
 })();
 
-/* Barra do nível de jogador no Meu perfil (o CSP não deixa style="" no HTML). */
-(function(){
-  "use strict";
-  [].forEach.call(document.querySelectorAll("[data-plv] [data-pct]"),function(bar){
-    var pct=Math.max(0,Math.min(100,Number(bar.getAttribute("data-pct"))||0));
-    bar.style.width=pct+"%";
-  });
-})();
