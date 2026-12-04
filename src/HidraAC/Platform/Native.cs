@@ -110,6 +110,10 @@ internal static class Native
     [DllImport("dwmapi.dll")]
     internal static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT value, int size);
 
+    /// <summary>DWMWA_CLOAKED (14): a janela existe mas o DWM nao pinta.</summary>
+    [DllImport("dwmapi.dll")]
+    internal static extern int DwmGetWindowAttributeInt(IntPtr hwnd, int attr, out int value, int size);
+
     // ---------- setupapi ----------
     internal const uint DIGCF_PRESENT = 0x2;
     internal const uint DIGCF_ALLCLASSES = 0x4;
@@ -215,6 +219,66 @@ internal static class Native
     // ---------- hooks de entrada (no proprio Hidra) ----------
     internal const int WH_KEYBOARD_LL = 13;
     internal const int WH_MOUSE_LL = 14;
+    internal const uint WM_INPUT = 0x0273;
+    /// <summary>Janela que recebe mensagem: sem aparencia na tela, vive na thread de entrada do Hidra.</summary>
+    internal static readonly IntPtr MessageOnlyParent = new(-3);
+    internal delegate IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal struct WNDCLASSEXW
+    {
+        public uint cbSize;
+        public uint style;
+        public WndProc? lpfnWndProc;
+        public int cbClsExtra;
+        public int cbWndExtra;
+        public IntPtr hInstance;
+        public IntPtr hIcon;
+        public IntPtr hCursor;
+        public IntPtr hbrBackground;
+        [MarshalAs(UnmanagedType.LPWStr)] public string? lpszMenuName;
+        [MarshalAs(UnmanagedType.LPWStr)] public string lpszClassName;
+        public IntPtr hIconSm;
+    }
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern ushort RegisterClassExW(ref WNDCLASSEXW lpwcx);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern IntPtr CreateWindowExW(uint exStyle, string className, string windowName, uint style, int x, int y, int w, int h,
+        IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern bool DestroyWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern IntPtr DefWindowProcW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    // ---------- Raw Input: QUAL aparelho fisicos se mexeu (Arduino/KMBox/Cronus tem hDevice proprio) ----------
+    /// <summary>RIDI_DEVICENAME (20000007): caminho do aparelho tipo "\\\\?\hid#vid_258a&amp;pid_002a...".</summary>
+    internal const uint RIDI_DEVICENAME = 0x20000007;
+    internal const uint RIDEV_INPUTSINK = 0x00000100;
+    internal const ushort HIDUsagePage = 0x0001;
+    internal const ushort UsageMouse = 0x0002;
+    internal const ushort UsageKeyboard = 0x0006;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RAWINPUTDEVICE
+    {
+        public ushort UsagePage;
+        public ushort Usage;
+        public uint Flags;
+        public IntPtr Target;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern bool RegisterRawInputDevices([In] RAWINPUTDEVICE[] devices, uint count, uint size);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern uint GetRawInputDeviceInfo(IntPtr device, uint command, StringBuilder buffer, ref uint size);
+
+    /// <summary>RAWMOUSE.usFlags &amp; 0x1 = movimento absoluto (touchpad/tablet); o resto e relativo.</summary>
+    internal const ushort MouseMoveAbsolute = 0x01;
     internal const uint WM_QUIT = 0x0012;
     internal const uint LLMHF_INJECTED = 0x01;
     internal const uint LLMHF_LOWER_IL_INJECTED = 0x02;
@@ -253,6 +317,16 @@ internal static class Native
 
     [DllImport("user32.dll")]
     internal static extern IntPtr GetForegroundWindow();
+
+    /// <summary>Janela no ponto da tela: com WS_EX_TRANSPARENT ela e ignorada (o clique passa para baixo).</summary>
+    [DllImport("user32.dll")]
+    internal static extern IntPtr WindowFromPoint(System.Drawing.Point pt);
+
+    /// <summary>LWA_ALPHA (2) = opacidade por software; LWA_COLORKEY (1) = transparente por cor.</summary>
+    internal const uint LwaAlpha = 0x02;
+
+    [DllImport("user32.dll")]
+    internal static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out uint colorKey, out byte alpha, out uint flags);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     internal static extern IntPtr GetModuleHandleW(string? moduleName);

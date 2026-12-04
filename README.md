@@ -108,6 +108,26 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   bordas da arte se estendem até a beira, sem faixa preta) e com o motivo numa pílula legível. Quando alguém é banido,
   os outros PCs conectados recebem `ban_notice` e mostram um aviso pequeno no canto com som por 10 s
   (`UI/BanNoticeToast.cs`). `--notice-smoke` mostra o aviso de verdade por 2 s.
+- **1.9.0 (v1.11, revisão da queda)**: diário de sessão em disco (`sessao.dat`, DPAPI), `prev_run` no 1º sinal
+  (`APP_KILLED`, `PC_POWER_CUT`, `APP_CRASHED`, `USB_PANIC`…), USB ao vivo (`USB_REMOVED_IN_REVIEW`) e cabo de
+  pânico configurado (`DEADMAN_TRIGGER`).
+- **1.10.0 (v1.12, painel e hardware externo)**: detecção mais precisa do painel de cheat e do hardware que
+  controla o jogo. `CHEAT_PANEL`: nota 0..10 por janela de fora do Hidra/jogo (`PanelRules`) — classe de menu
+  (ImGui/GLFW/CEF/SDL), assinatura ausente/inválida, exe fora das pastas de confiança, janela flutuante fora da
+  barra de tarefas, clique atravessando a tela (ESP), cobertura ≥ 50% do monitor, semitransparente (layered com
+  alpha ≤ 200) e painel que **abre e fecha durante a partida** (`PanelTracker`, chave processo+classe);
+  Discord/Steam/NVIDIA assinado e listados descontam 4 pontos e a família do jogo 3 — abaixo da nota 2 não sai
+  nada. Quando a nota acusa vale `CHEAT_PANEL` (com `data.motivos`, `nota`, `cobertura_janela`, `varreduras`);
+  os caminhos antigos `OVERLAY_WINDOW`/ImGui/CEF seguem para o resto. Hardware externo: o Hidra passa a registrar
+  **Raw Input** (`WM_INPUT`, `RIM_TYPEMOUSE`/`KEYBOARD`, `RAW_MOUSEHARDWARE`/`RAWDATA.HARD`) e atribui o movimento
+  a um aparelho físico pelo `hDevice` → caminho do dispositivo → `VID/PID`; `INPUT_SECOND_DEVICE` sai quando dois
+  ou mais aparelhos se mexem com o jogo em foco, e a severidade vem de `signatures.devices` quando bate
+  (13 assinaturas embutidas: pcileech/Xilinx, Cronus/Titan, Arduino, Teensy `047E/0482/0487/0478`, pid.codes,
+  CH340, Adafruit, RP2040). Sem assinatura, dois aparelhos = `low` e três = `medium` (touchpad + mouse fica em low).
+  `INPUT_REGULARITY`: cadência do ponteiro com relógio monótono (`Stopwatch.GetTimestamp`, e não `TickCount64`
+  que tem granularidade de 15,6 ms) — Cv ≤ 3% = `high` (metrônomo), Cv ≤ 8% = `medium`; exige ≥ 150 movimentos e
+  média entre 1,5 e 200 ms. Hooks globais não enxergam Arduino/KMBox (o teclado nem chega a existir na máquina),
+  por isso a leitura por comportamento é independente do hook.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -137,10 +157,10 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 | `UsnCheck` | `UsnJournalID` de cada volume NTFS (muda = journal recriado) e Application 3079 | `USN_JOURNAL_RESET` |
 | `DeviceCheck` | aparelhos PnP (cabo: DMA, Cronus, KMBox, Arduino...); mouses externos sem touchpad nem teclado | `DEVICE_MATCH`, `DEVICE_CONNECTED`, `DEVICE_REMOVED`, `DEVICE_MULTIPLE_MICE` |
 | `PostureCheck` | VBS/HVCI/DMA (Win32_DeviceGuard) e Secure Boot, 1x por execução | `SECURITY_POSTURE` |
-| `InputCheck` | hook de mouse/teclado **no próprio Hidra**: só conta eventos injetados com o jogo em foco (nenhuma tecla é guardada) | `INPUT_INJECTED` |
+| `InputCheck` | hook de mouse/teclado **no próprio Hidra** (eventos injetados com o jogo em foco) **+** Raw Input (qual aparelho físico mexeu o ponteiro) **+** cadência do ponteiro (relógio monótono, ≤1024 instantes) | `INPUT_INJECTED`, `INPUT_SECOND_DEVICE`, `INPUT_REGULARITY` |
 | `SelfCheck` | depurador no Hidra AC e .exe alterado | `DEBUGGER`, `SELF_TAMPER` |
 | `AdminCheck` | aberto sem administrador | `NOT_ADMIN` |
-| `WindowCaptureCheck` | janelas escondidas da captura, classes de menu (ImGui/GLFW/CEF) e overlays por cima do jogo | `WINDOW_HIDDEN_FROM_CAPTURE`, `OVERLAY_WINDOW` |
+| `WindowCaptureCheck` | janelas escondidas da captura, classes de menu (ImGui/GLFW/CEF), overlays por cima do jogo e nota 0..10 do painel de cheat (`PanelRules`) com acompanhamento entre varreduras (`PanelTracker`) | `WINDOW_HIDDEN_FROM_CAPTURE`, `OVERLAY_WINDOW`, `CHEAT_PANEL` |
 | vigia de congelamento (`Agent`) | relógio de 1 s numa thread própria; falhas de envio seguidas | `APP_SUSPENDED`, `HEARTBEAT_GAP` |
 | comando `teste-menu` | aperta as teclas de `menu_probe_keys` e compara janelas e tela (só a pedido da staff) | `MENU_PROBE` |
 

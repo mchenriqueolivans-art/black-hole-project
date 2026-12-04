@@ -7,7 +7,17 @@ using HidraAC.Platform;
 namespace HidraAC.Checks;
 
 /// <summary>Uma janela de primeiro nivel com o que as regras precisam.</summary>
-public sealed record WindowInfo(IntPtr Handle, int Pid, string Title, string Class, bool Visible, uint ExStyle, uint Affinity, Rectangle Bounds);
+public sealed record WindowInfo(IntPtr Handle, int Pid, string Title, string Class, bool Visible, uint ExStyle, uint Affinity, Rectangle Bounds)
+{
+    /// <summary>
+    /// Estilos extras lidos na varredura (opacidade e DWMWA_CLOAKED). Quando ninguem preencheu, deriva do
+    /// ExStyle sozinho: regra de painel continua funcionando em teste que monta WindowInfo na mao.
+    /// </summary>
+    public WindowStyles Styles
+        => _styles ?? new WindowStyles(ExStyle, null, false);
+
+    internal WindowStyles? _styles { get; init; }
+}
 
 public static class WindowScanner
 {
@@ -39,7 +49,10 @@ public static class WindowScanner
                 GetWindowDisplayAffinity(h, out var aff);
                 GetWindowRect(h, out var r);
                 list.Add(new WindowInfo(h, (int)pid, title.ToString(), cls.ToString(), IsWindowVisible(h), ex, aff,
-                    Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom)));
+                    Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom))
+                {
+                    _styles = new WindowStyles(ex, ReadAlpha(h), ReadCloaked(h)),
+                });
             }
             catch
             {
@@ -51,15 +64,61 @@ public static class WindowScanner
         GC.KeepAlive(cb);
         return list;
     }
+
+    /// <summary>Opacidade 0..255 quando layered com LWA_ALPHA; null quando a transparencia e por cor-chave.</summary>
+    private static int? ReadAlpha(IntPtr h)
+    {
+        try
+        {
+            return Native.GetLayeredWindowAttributes(h, out _, out var alpha, out var flags) && (flags & Native.LwaAlpha) != 0
+                ? alpha
+                : (int?)null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool ReadCloaked(IntPtr h)
+    {
+        try { return Native.DwmGetWindowAttributeInt(h, 14 /* DWMWA_CLOAKED */, out var v, 4) == 0 && v != 0; }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// O clique da janela atravessa para baixo? WS_EX_TRANSPARENT diz; sem essa flag, WindowFromPoint no centro
+    /// devolve outra janela (painel grande e invisivel ao mouse, tipo ESP de hardware externo).
+    /// </summary>
+    public static bool ClicksThrough(WindowInfo w)
+    {
+        if (w.Bounds.IsEmpty || w.Bounds.Width <= 0 || w.Bounds.Height <= 0) return false;
+        if ((w.Styles.ExStyle & WindowStyles.Transparent) != 0) return true;
+        try
+        {
+            var under = Native.WindowFromPoint(new System.Drawing.Point(w.Bounds.X + w.Bounds.Width / 2, w.Bounds.Y + w.Bounds.Height / 2));
+            if (under == IntPtr.Zero || under == w.Handle) return false;
+            Native.GetWindowThreadProcessId(under, out var pid);
+            return pid != (uint)w.Pid;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 }
 
 /// <summary>
 /// WINDOW_HIDDEN_FROM_CAPTURE: janela visivel que some de print/live (WDA_EXCLUDEFROMCAPTURE/WDA_MONITOR).
 /// OVERLAY_WINDOW: janela topmost + layered/transparente cobrindo >= 50% do monitor do jogo, de outro processo.
+/// CHEAT_PANEL: a MESMA janela avaliada pela nota de evidencia (PanelRules); quando a nota acusa, o
+/// OVERLAY_WINDOW dela nao sai — um achado por janela, com os motivos dentro do data.
 /// </summary>
 public sealed class WindowCaptureCheck : ICheck
 {
     private readonly WindowRulesV2.Throttle _throttle = new();
+    /// <summary>Conta reaberturas de cada painel entre varreduras (chave = pid + classe de janela).</summary>
+    private readonly PanelTracker _panels = new();
     public string Name => "windows_capture";
 
     public IEnumerable<Finding> Run(ScanContext ctx)
@@ -99,9 +158,32 @@ public sealed class WindowCaptureCheck : ICheck
         }
 
         var gamePid = game?.Process.Id ?? -1;
-        foreach (var w in windows.Where(w => w.Visible && w.Pid != ctx.OwnPid && w.Pid != gamePid))
+        // Familia do jogo (jogo, launcher confiavel e pasta de instalacao): quem e da casa nao e painel.
+        var family = game is null ? GameFamily.None : ProcessTree.FamilyOf(game.Value.Process.Id);
+        var candidates = windows.Where(w => w.Visible && w.Pid != ctx.OwnPid && w.Pid != gamePid).ToList();
+        _panels.Update(candidates.Select(w => (w.Pid, w.Class, w.Title)));
+
+        foreach (var w in candidates)
         {
             var proc = names.TryGetValue(w.Pid, out var n) ? n : "?";
+            var (path, sig) = Info(w.Pid);
+            // Lista (embutida + overlay_allowlist + module_allowlist) so vale com assinatura VALIDA do exe; nome na
+            // lista sem assinatura segue o fluxo normal com data.lista.
+            var allow = FalseAlarmRules.Allow(proc, () => sig.Status,
+                FalseAlarmRules.KnownOverlays, ctx.Policy.ModuleAllowlist, ctx.Policy.OverlayAllowlist);
+            var listData = FalseAlarmRules.ListData(allow);
+
+            // Painel por evidencia: nota 0..10. Bateu => CHEAT_PANEL e nada de OVERLAY_WINDOW para a mesma janela.
+            if (gameMonitor is { } gmPanel)
+            {
+                var ev = Evidence(w, proc, path, sig.Status, allow, gmPanel, family, ctx.Policy);
+                if (PanelRules.Severity(ev) is { } panelSev)
+                {
+                    list.Add(_throttle.Gate("panel", proc, w.Class, MonoClock.Now, () => PanelFinding(ctx, w, ev, panelSev)));
+                    continue;
+                }
+            }
+
             if (WindowRules.IsHiddenFromCapture(w.Affinity))
             {
                 list.Add(_throttle.Gate("hidden", proc, w.Class, MonoClock.Now, () =>
@@ -118,18 +200,12 @@ public sealed class WindowCaptureCheck : ICheck
             var isMenuClass = WindowRulesV2.IsImGuiClass(w.Class) || WindowRulesV2.IsCefClass(w.Class);
             var isOverlay = gameMonitor is { } gm0 && WindowRules.IsOverlay(w.ExStyle, w.Bounds, gm0);
             if (!isMenuClass && !isOverlay) continue;
-            // Lista (embutida + overlay_allowlist + module_allowlist) so vale com assinatura VALIDA do exe; nome na
-            // lista sem assinatura segue o fluxo normal com data.lista.
-            var allow = FalseAlarmRules.Allow(proc, () => Info(w.Pid).Sig.Status,
-                FalseAlarmRules.KnownOverlays, ctx.Policy.ModuleAllowlist, ctx.Policy.OverlayAllowlist);
             if (allow == AllowState.ListedSigned) continue;
-            var listData = FalseAlarmRules.ListData(allow);
 
             // Classe tipica de menu: CEF high so sem assinatura valida; ImGui/GLFW sem assinatura high so sobre o
             // monitor do jogo (senao medium).
             if (isMenuClass)
             {
-                var (path, sig) = Info(w.Pid);
                 var onGame = gameMonitor is { } gmc && WindowRules.Coverage(w.Bounds, gmc) > 0;
                 if (FalseAlarmRules.ClassSeverity(w.Class, sig.Status, onGame) is { } sev)
                     list.Add(_throttle.Gate("overlay-class", proc, w.Class, MonoClock.Now, () =>
@@ -155,6 +231,45 @@ public sealed class WindowCaptureCheck : ICheck
             }
         }
         return list.Distinct().ToList(); // duas janelas do mesmo processo+classe = um achado
+    }
+
+    /// <summary>
+    /// Evidencia da regra de painel para UMA janela. Exe em pasta suspeita (policy.suspicious_dirs) entra como
+    /// pista de "fora do sistema/jogo"; exe ilegivel conta como suspeito tambem (nao e descricao, e falta).
+    /// </summary>
+    private PanelEvidence Evidence(WindowInfo w, string proc, string path, string sigStatus, AllowState allow,
+        Rectangle gameMonitor, GameFamily family, Policy policy)
+    {
+        var state = _panels.State(w.Pid, w.Class);
+        var coverage = gameMonitor.Width > 0 && gameMonitor.Height > 0
+            ? Math.Clamp(WindowRules.Coverage(w.Bounds, gameMonitor), 0, 1)
+            : 0;
+        var outside = path.Length == 0 || SignatureMatcher.InSuspiciousDir(path, policy.SuspiciousDirs, out _);
+        return new PanelEvidence(proc, path, sigStatus, allow == AllowState.ListedSigned, outside, coverage,
+            family.Contains(w.Pid, path), state.Reopened, state.ScansSeen)
+        {
+            WindowClass = w.Class,
+            Title = w.Title,
+            Bounds = w.Bounds,
+            Styles = new WindowStyles(w.Styles.ExStyle | (WindowScanner.ClicksThrough(w) ? WindowStyles.Transparent : 0),
+                w.Styles.Alpha, w.Styles.Cloaked),
+        };
+    }
+
+    /// <summary>CHEAT_PANEL: nota, cobertura e todos os motivos num so achado.</summary>
+    private static Finding PanelFinding(ScanContext ctx, WindowInfo w, PanelEvidence ev, string sev)
+    {
+        var score = PanelRules.Score(ev);
+        return Finding.Create(FindingCodes.CheatPanel, sev, "Painel por cima do jogo",
+            PanelRules.Detail(ev, ev.Proc, ev.Title), ctx.NowUtc)
+            .With(("processo", ev.Proc), ("pid", w.Pid), ("caminho", ev.Path), ("assinatura", ev.SigStatus),
+                ("titulo", Text.Truncate(ev.Title, 80)), ("classe", ev.WindowClass),
+                ("captura", WindowRules.CaptureText(w.Affinity)), ("nota", $"{score}/10"),
+                ("cobertura_janela", PanelRules.WhatCovers(ev)),
+                ("motivos", Text.Truncate(string.Join("; ", PanelRules.Reasons(ev)), 200)),
+                ("reabriu", ev.Reopened), ("varreduras", ev.ScansSeen),
+                ("retangulo", $"{w.Bounds.X},{w.Bounds.Y},{w.Bounds.Width}x{w.Bounds.Height}"),
+                ("transparencia", ev.Styles.AlphaText()), ("click_through", ev.Styles.IsClickThrough));
     }
 
     /// <summary>Quantas janelas visiveis estao escondidas da captura agora (vai no print como X-AC-Hidden-Windows).</summary>

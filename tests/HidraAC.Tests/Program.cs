@@ -65,9 +65,10 @@ t.False(SignatureMatcher.InSuspiciousDir(@"C:\Windows\System32\kernel32.dll", ne
 // ---------------------------------------------------------------- aparelhos (cabo)
 t.Group("Devices");
 var devSigs = Policy.BuiltIn().Signatures.Devices;
-t.Eq(devSigs.Count, 6, "politica embutida tem 6 assinaturas de aparelho");
+t.Eq(devSigs.Count, 13, "politica embutida tem 13 assinaturas de aparelho");
 t.Eq(SignatureMatcher.MatchesAny(new[] { @"USB\VID_2341&PID_8036\5&1A2B3C&0&2", "Arduino Leonardo" }, devSigs).Single().Label, "Arduino (pode emular mouse/teclado)", "Arduino por VID");
-t.Eq(SignatureMatcher.MatchesAny(new[] { @"usb\vid_2508&pid_0032\abc", "" }, devSigs).Single().Label, "ConsoleTuner/Cronus (família Titan/CronusMax)", "Cronus sem maiusculas");
+t.Eq(SignatureMatcher.BestMatch(new[] { @"usb\vid_2508&pid_0032\abc", "" }, devSigs)!.Label, "Titan Two se passando por controle", "trecho mais longo ganha no mesmo VID");
+t.Eq(SignatureMatcher.BestMatch(new[] { @"usb\vid_2508&pid_8000\abc", "" }, devSigs)!.Label, "ConsoleTuner/Cronus (família Titan/CronusMax)", "Cronus sem maiusculas");
 t.Eq(SignatureMatcher.MatchesAny(new[] { @"PCI\VEN_10EE&DEV_7021&SUBSYS_000710EE&REV_00\4&2", "Xilinx" }, devSigs).Single().Label, "Dispositivo PCI Xilinx/AMD FPGA (possível DMA)", "FPGA por VEN");
 t.Eq(SignatureMatcher.MatchesAny(new[] { @"USB\VID_046D&PID_C52B\6&1", "Logitech Unifying" }, devSigs).Count(), 0, "mouse comum nao bate");
 t.Eq(SignatureMatcher.MatchesAny(new[] { @"USB\VID_1234&PID_0001\1", "KMBox Net" },
@@ -300,6 +301,7 @@ R14Tests.Run(t);
 R15Tests.Run(t);
 R16Tests.Run(t);
 R17Tests.Run(t);
+R18Tests.Run(t);
 
 return t.Finish();
 

@@ -148,8 +148,9 @@ public static class PostureReader
 }
 
 /// <summary>
-/// Hooks de baixo nivel de mouse/teclado no PROPRIO Hidra (nunca no jogo). O callback so olha a flag
-/// "injetado" e, se o jogo estiver em foco, soma um contador. Nenhuma tecla e guardada.
+/// Hooks de baixo nivel de mouse/teclado no PROPRIO Hidra (nunca no jogo) + Raw Input para saber QUAL aparelho
+/// se mexeu. O callback so olha a flag "injetado" e anota o instante/aparelho; se o jogo estiver em foco, soma.
+/// Nenhuma tecla e guardada.
 /// </summary>
 public sealed class InputMonitor : IDisposable
 {
@@ -161,7 +162,14 @@ public sealed class InputMonitor : IDisposable
     private volatile int _gamePid;
 
     public InjectionStats Stats { get; } = new();
+
+    /// <summary>Quem se mexeu por aparelho fisico (Raw Input): mouses emulaDos (KMBox/Cronus) tem hDevice proprio.</summary>
+    public InputActivityLog Activity { get; } = new();
+
     public bool Active { get; private set; }
+
+    /// <summary>true quando o Raw Input ligado (janela de mensagem + RegisterRawInputDevices deu certo).</summary>
+    public bool RawInputActive => _rawWindow != IntPtr.Zero;
 
     /// <summary>PID do jogo detectado (0 = nenhum). So conta quando a janela em foco e deste processo.</summary>
     public int GamePid { get => _gamePid; set => _gamePid = value; }
@@ -188,7 +196,11 @@ public sealed class InputMonitor : IDisposable
     /// <summary>Evento injetado anotado pelo callback (so isso: nada de conta nem consulta pesada dentro do hook).</summary>
     private readonly record struct Pending(bool Mouse, IntPtr Foreground, long Minute);
 
+    /// <summary>Movimento de um aparelho fisico: chave VID/PID, caminho bruto e o instante alto-resolutiono da cadencia.</summary>
+    private readonly record struct RawPending(string Key, string DevPath, bool Mouse, bool Absolute, IntPtr Foreground, long Minute, long Stamp);
+
     private readonly System.Collections.Concurrent.ConcurrentQueue<Pending> _pending = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<RawPending> _rawPending = new();
     private const int MaxPending = 20_000;
 
     /// <summary>De quanto em quanto tempo os hooks sao reinstalados (o Windows remove hook lento sem avisar).</summary>
@@ -196,6 +208,98 @@ public sealed class InputMonitor : IDisposable
 
     /// <summary>Quantas vezes os hooks foram reinstalados (diagnostico).</summary>
     public int Reinstalls { get; private set; }
+
+    /// <summary>Janela de mensagem na thread de entrada: sem aparencia, recebe WM_INPUT dos aparelhos.</summary>
+    private IntPtr _rawWindow;
+    private Native.WndProc? _wndProcRef; // viva enquanto a janela existir (o delegate nao pode ser coletado)
+    private readonly Dictionary<IntPtr, string?> _devNames = new(); // hDevice -> caminho do aparelho
+    private readonly CadenceStats _cadence = new();
+
+    /// <summary>Foto da cadencia do ponteiro com o jogo em foco (zera a janela analisada).</summary>
+    public CadenceReport DrainCadence() => _cadence.Drain(() => System.Diagnostics.Stopwatch.Frequency);
+
+    /// <summary>Roba o hDevice do RAWINPUTHEADER (offset 8 no x64) e o usFlags do RAWMOUSE (offset 16).</summary>
+    private static void ParseRawInput(IntPtr lParam, out IntPtr device, out ushort mouseFlags)
+    {
+        device = Marshal.ReadIntPtr(lParam, 8);
+        mouseFlags = 0;
+        try
+        {
+            if (lParam != IntPtr.Zero && Marshal.ReadInt16(lParam, 0) == 0 /* RIM_TYPEMOUSE */)
+                mouseFlags = (ushort)Marshal.ReadInt16(lParam, 16);
+        }
+        catch (AccessViolationException)
+        {
+            // buffer menor que o esperado: fica sem flag
+        }
+    }
+
+    /// <summary>Dentro do WM_INPUT: so anota (cache de nome do aparelho ja quente; nada de lock pesado).</summary>
+    private IntPtr HandleRawInput(InputMonitor self, IntPtr lParam)
+    {
+        ParseRawInput(lParam, out var device, out var flags);
+        if (self._gamePid == 0 || self._suspended || device == IntPtr.Zero || self._rawPending.Count >= MaxPending)
+            return IntPtr.Zero;
+        var (key, path) = self.DeviceKey(device);
+        self._rawPending.Enqueue(new RawPending(key, path, true, (flags & Native.MouseMoveAbsolute) != 0,
+            Native.GetForegroundWindow(), Environment.TickCount64 / 60000, System.Diagnostics.Stopwatch.GetTimestamp()));
+        return IntPtr.Zero;
+    }
+
+    private void InstallMessageWindow()
+    {
+        try
+        {
+            _wndProcRef = (hWnd, msg, wParam, lParam) => msg == Native.WM_INPUT
+                ? HandleRawInput(this, lParam)
+                : Native.DefWindowProcW(hWnd, msg, wParam, lParam);
+            var wc = new Native.WNDCLASSEXW
+            {
+                cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Native.WNDCLASSEXW>(),
+                lpfnWndProc = _wndProcRef,
+                hInstance = Native.GetModuleHandleW(null),
+                lpszClassName = "HidraAC.RawInput",
+            };
+            Native.RegisterClassExW(ref wc);
+            _rawWindow = Native.CreateWindowExW(0, "HidraAC.RawInput", "", 0, 0, 0, 0, 0, Native.MessageOnlyParent, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
+            if (_rawWindow == IntPtr.Zero) return;
+            RegisterRaw();
+            Log.Info("raw input ligado: aparelhos de entrada acompanhados");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("raw input indisponivel", ex);
+        }
+    }
+
+    private void RegisterRaw()
+    {
+        var devices = new[]
+        {
+            new Native.RAWINPUTDEVICE { UsagePage = Native.HIDUsagePage, Usage = Native.UsageMouse, Flags = Native.RIDEV_INPUTSINK, Target = _rawWindow },
+            new Native.RAWINPUTDEVICE { UsagePage = Native.HIDUsagePage, Usage = Native.UsageKeyboard, Flags = Native.RIDEV_INPUTSINK, Target = _rawWindow },
+        };
+        var size = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Native.RAWINPUTDEVICE>();
+        if (!Native.RegisterRawInputDevices(devices, (uint)devices.Length, size))
+            Log.Warn("RegisterRawInputDevices falhou (" + System.Runtime.InteropServices.Marshal.GetLastWin32Error() + ")");
+    }
+
+    /// <summary>Caminho do aparelho ("\\\\?\hid#vid_258a&amp;pid_002a...") e a chave fisica VID/PID. Cacheia por hDevice.</summary>
+    private (string Key, string Path) DeviceKey(IntPtr device)
+    {
+        var path = _devNames.TryGetValue(device, out var cached) ? cached : QueryDeviceName(device);
+        _devNames.TryAdd(device, path);
+        return (DeviceClasses.PhysicalKey(path ?? ""), path ?? "");
+    }
+
+    private string? QueryDeviceName(IntPtr device)
+    {
+        var size = 0u;
+        Native.GetRawInputDeviceInfo(device, Native.RIDI_DEVICENAME, null!, ref size);
+        if (size == 0) return null;
+        var buf = new System.Text.StringBuilder((int)size + 1);
+        return Native.GetRawInputDeviceInfo(device, Native.RIDI_DEVICENAME, buf, ref size) > 0 ? buf.ToString().TrimEnd('\0') : null;
+    }
 
     private void InstallHooks()
     {
@@ -221,6 +325,8 @@ public sealed class InputMonitor : IDisposable
             _threadId = Native.GetCurrentThreadId();
             InstallHooks();
             Active = _mouseHook != IntPtr.Zero || _keyboardHook != IntPtr.Zero;
+            // Janela de mensagem na MESMA thread: e ela que recebe WM_INPUT dos aparelhos fisicos.
+            InstallMessageWindow();
             ready.Set();
             if (!Active) return;
             // Timer da propria thread (250 ms): conta a fila; a cada 30 s reinstala os hooks NA MESMA thread.
@@ -230,9 +336,8 @@ public sealed class InputMonitor : IDisposable
             {
                 while (Native.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0)
                 {
-                    if (msg.message != WmTimer) continue;
-                    Drain();
-                    if (Environment.TickCount64 - lastInstall >= (long)ReinstallEvery.TotalMilliseconds)
+                    if (msg.message == WmTimer) { Drain(); DrainRaw(); }
+                    else if (Environment.TickCount64 - lastInstall >= (long)ReinstallEvery.TotalMilliseconds)
                     {
                         lastInstall = Environment.TickCount64;
                         try
@@ -262,7 +367,7 @@ public sealed class InputMonitor : IDisposable
         };
         _thread.Start();
         ready.Wait(TimeSpan.FromSeconds(5));
-        Log.Info(Active ? "monitor de entrada ligado" : "monitor de entrada indisponivel");
+        Log.Info(Active ? "monitor de entrada ligado" + (RawInputActive ? " (com raw input)" : "") : "monitor de entrada indisponivel");
         return Active;
     }
 
@@ -308,6 +413,29 @@ public sealed class InputMonitor : IDisposable
                 Native.GetWindowThreadProcessId(p.Foreground, out lastPid);
             }
             if (lastPid == (uint)game) Stats.Record(p.Mouse, p.Minute);
+        }
+    }
+
+    /// <summary>
+    /// Conta o que cada aparelho FISICO fez com a janela do jogo em primeiro plano (Raw Input).
+    /// Movimento ABSOLUTO (touchpad/tablet) nao entra na cadencia: ele nao tem passo uniforme.
+    /// </summary>
+    internal void DrainRaw()
+    {
+        var game = _gamePid;
+        IntPtr lastFg = IntPtr.Zero;
+        uint lastPid = 0;
+        while (_rawPending.TryDequeue(out var r))
+        {
+            if (!r.Mouse || game == 0 || r.Foreground == IntPtr.Zero) continue;
+            if (r.Foreground != lastFg)
+            {
+                lastFg = r.Foreground;
+                Native.GetWindowThreadProcessId(r.Foreground, out lastPid);
+            }
+            if (lastPid != (uint)game) continue;
+            Activity.Record(r.Key, r.DevPath, r.Mouse, r.Minute);
+            if (!r.Absolute) _cadence.Record(r.Stamp);
         }
     }
 

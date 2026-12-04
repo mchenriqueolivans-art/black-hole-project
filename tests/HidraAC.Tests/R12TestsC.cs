@@ -32,7 +32,7 @@ internal static partial class R12Tests
         t.Group("B15: assinatura com match < 4 caracteres e descartada");
         t.Eq(string.Join(",", p.Signatures.Windows.Select(s => s.Match)), "cheat engine", "janela 'aim' descartada");
         t.Eq(string.Join(",", p.Signatures.Processes.Select(s => s.Match)), "x64dbg", "processo 'ida' descartado (pegaria nvidia)");
-        t.Eq(Policy.BuiltIn().Signatures.Devices.Count, 6, "assinaturas embutidas intactas");
+        t.Eq(Policy.BuiltIn().Signatures.Devices.Count, 13, "assinaturas embutidas intactas (6 + 7 aparelhos de controle da rodada 18)");
 
         t.Group("Adendo B: lista so vale com assinatura VALIDA");
         var calls = 0;

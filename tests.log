@@ -1,0 +1,122 @@
+-- PairCode
+-- SignatureMatcher
+-- Devices
+-- HwidHash
+-- FindingDeduper
+-- Finding
+-- BamParser
+-- ServerUrl / VersionUtil / CliOptions
+-- ServiceDefaults
+-- Policy
+-- Protocolo (ida e volta)
+-- Politica v1.1
+-- Severidade de servicos
+-- module_allowlist / melhor assinatura
+-- Mouses externos (sem touchpad e sem teclado)
+-- Threads suspensas
+-- Entrada injetada
+-- Journal USN
+-- Eventos (7036 / 4616 / 7045 / 3079)
+-- SECURITY_POSTURE
+-- Layout de varios monitores
+-- Imagem preta / marca d'agua
+-- Agendamento de prints
+-- Agendamento de varreduras
+-- Religamento automatico
+-- Autoelevacao
+-- Tarefa agendada (so montagem; nada e criado)
+-- Tela do jogador (nunca mostra alerta)
+-- Banimento: trava de 40 s
+-- Relatorio: filtros, USN e tetos
+-- Relatorio: $I, PCA, .lnk, Prefetch
+-- Relatorio: JSON do protocolo
+-- Strings dentro de executaveis
+-- Quais arquivos entram
+-- Cache e lote de envio
+-- Politica v1.3
+-- v1.4: pc no 1o sinal e paused
+-- v1.4: data estruturado nos achados
+-- v1.4: INJECTOR_IMPORTS (tabela de importacao do PE)
+-- v1.4: MASQUERADE e ELEVATED_PROCESS
+-- v1.4: janelas escondidas, overlay e acessos ao jogo
+-- v1.4: fontes novas da telagem
+-- v1.5: informacoes completas do PC
+-- Seguranca: DLL estranha dentro do Hidra
+-- Seguranca: DACL do processo
+-- Seguranca: guarda (--guard)
+-- Seguranca: rede e sinal
+-- Teste de menu: teclas
+-- Teste de menu: politica menu_probe_keys
+-- Teste de menu: nota do print (X-AC-Note)
+-- Teste de menu: comparar janelas
+-- Teste de menu: diferenca de imagem
+-- Teste de menu: area do jogo no print composto
+-- Teste de menu: severidade e dados
+-- Janelas: reforcos (OVERLAY_WINDOW / WINDOW_HIDDEN_FROM_CAPTURE)
+-- Janelas: um aviso por processo+classe a cada 30 min
+-- Congelamento (APP_SUSPENDED): relogio injetavel
+-- Queda de conexao (HEARTBEAT_GAP)
+-- Espera entre tentativas (429/5xx/rede)
+-- Limites por hora (janela deslizante)
+-- Limites do servidor: conta dos prints
+-- Arquivos distintos por execucao
+-- Fila de achados em disco
+-- A1: 401/403/426 so com o erro do servidor
+-- A2: congelamento so e high com jogo aberto
+-- A3: vigia de liberacao e trava
+-- A4: tempo maximo por chamada
+-- A5: relogio monotonico
+-- A6: servico precisa de 2 amostras seguidas desligado
+-- A7: PE truncado nunca derruba a varredura
+-- A8: hwid do pareamento quando a leitura falha
+-- A9: fila: limite devolvido e lote recusado vai para rejeitados.json
+-- A10: telagem cabe nos 4 MB
+-- B11: menu_probe_keys so aceita teclas que nao escrevem
+-- B11: tecla sem foco nao e apertada e vira info
+-- B12: comparacao sem o jogo, o pai e a pasta do jogo
+-- B12: pai do jogo so e familia com assinatura valida ou na pasta do jogo
+-- Adendo A: politica 2026.12.02-5 com as quatro listas (snake_case)
+-- B15: assinatura com match < 4 caracteres e descartada
+-- Adendo B: lista so vale com assinatura VALIDA
+-- Adendo C: masquerade com pasta certa e assinante vazio = nada
+-- C13: OVERLAY_WINDOW por classe
+-- C14: MODULE_SUSPICIOUS_DIR
+-- C15: WINDOW_MATCH com dono navegador/Discord assinado = low
+-- C16: DRIVER_SERVICE_INSTALLED e TIME_CHANGED
+-- D17: instalacao em Arquivos de Programas
+-- D18: pasta de dados
+-- D19: servidor oficial no build normal
+-- D20: auto_fix_services so nos 8 obrigatorios
+-- D21: trava solta ou o processo encerra
+-- D22: hooks de entrada
+-- D23: desconectar e ler servicos fora da thread da tela
+-- R13: teto de 30 s
+-- R13: mostrar ou nao a cobertura
+-- R13: status da cobertura e do bloqueio
+-- R13: campo cobertura no MENU_PROBE
+-- R13: jogador nao e avisado
+-- R13: bloqueio, teclas e desbloqueio na MESMA thread
+-- R13: vigia encerra se a thread do bloqueio travar
+-- R13: janelas do proprio Hidra nao contam
+-- 1.7.1: tamanho da janela
+-- 1.7.1: canto inferior direito
+-- R14: aviso de banimento (v1.10)
+-- R14: tela de banido em tela cheia
+-- R14: tema roxo
+-- R15: como a sessao anterior acabou
+-- R15: diario novo e relato pendente
+-- R15: USB no diario
+-- R15: diario em disco (protegido)
+-- R15: protocolo v1.11
+-- R15: cabo de panico configurado
+-- R15: limpeza em rajada
+-- R15: modo analise (varredura e prints)
+-- Nome de cheat em arquivo/pasta (CHEAT_FILE_NAME)
+-- R18: painel flutuante (CHEAT_PANEL)
+-- R18: mesma janela volta a aparecer (PanelTracker)
+-- R18: ponteiro regular demais (INPUT_REGULARITY)
+-- R18: aparelho no cabo (INPUT_SECOND_DEVICE)
+-- R18: InputCheck (os tres codigos)
+   (hook e raw input ligados nesta maquina: bloco abaixo rodou)
+
+Resultado: 1271 passaram, 0 falharam

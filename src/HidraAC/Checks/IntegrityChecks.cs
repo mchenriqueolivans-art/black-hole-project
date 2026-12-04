@@ -153,7 +153,9 @@ public sealed class PostureCheck : ICheck
     }
 }
 
-/// <summary>INPUT_INJECTED: eventos de mouse/teclado injetados com o jogo em foco desde a ultima varredura.</summary>
+/// <summary>Entrada em tres leituras independentes, cada uma com seu codigo:
+/// INPUT_INJECTED (hook viu LLMHF_INJECTED), INPUT_SECOND_DEVICE (Raw Input atribuiu movimento a um aparelho
+/// fisico que nao e o do jogador) e INPUT_REGULARITY (o ponteiro se move em metrônomo).</summary>
 public sealed class InputCheck : ICheck
 {
     private readonly InputMonitor? _monitor;
@@ -168,14 +170,44 @@ public sealed class InputCheck : ICheck
 
         var game = GameDetector.Find(ctx.Policy, ctx.Processes);
         _monitor.GamePid = game?.Process.Id ?? 0;
-
-        var r = _monitor.Stats.Drain();
-        if (r.Total <= 0) return Array.Empty<Finding>();
         var gameName = game?.Game.Name ?? "jogo";
-        return new[]
+        var list = new List<Finding>();
+
+        // 1) Hook global: o Windows diz que o evento foi injetado por outro processo.
+        var r = _monitor.Stats.Drain();
+        if (r.Total > 0)
+            list.Add(Finding.Create(FindingCodes.InputInjected, r.Severity, "Entrada injetada",
+                $"{r.Total} eventos injetados (mouse {r.Mouse}, teclado {r.Keyboard}) com {gameName} em foco; pico {r.PeakPerMinute}/min",
+                ctx.NowUtc));
+
+        // 2) Raw Input: dois aparelhos se mexendo ao mesmo tempo = mao no mouse e hardware externo no cabo.
+        var traffic = _monitor.Activity.Drain();
+        ctx.Stats["aparelhos_entrada"] = traffic.Count;
+        ctx.Stats["input_raw"] = _monitor.RawInputActive;
+        Signature? Match(string key) => SignatureMatcher.BestMatch(new[] { key }, ctx.Policy.Signatures.Devices);
+        var moving = HardwareInputRules.MovingOnly(traffic);
+        if (HardwareInputRules.Severity(traffic, Match) is { } sev)
         {
-            Finding.Create(FindingCodes.InputInjected, r.Severity, "Entrada injetada",
-                $"{r.Total} eventos injetados (mouse {r.Mouse}, teclado {r.Keyboard}) com {gameName} em foco; pico {r.PeakPerMinute}/min", ctx.NowUtc),
-        };
+            var quem = HardwareInputRules.Describe(moving, Match);
+            list.Add(Finding.Create(FindingCodes.InputSecondDevice, sev, "Segundo aparelho de entrada",
+                $"{moving.Count} aparelhos moveram o ponteiro com {gameName} em foco: {Text.Truncate(quem, 180)}", ctx.NowUtc)
+                .With(("quantidade", moving.Count))
+                .With(("aparelhos", quem))
+                .With(("chaves", string.Join(",", moving.Select(t => t.Key)))));
+        }
+
+        // 3) Cadencia: ponteiro que anda em intervalos quase identicos nao tem mao humana.
+        var cad = _monitor.DrainCadence();
+        ctx.Stats["cadencia_amostras"] = cad.Samples;
+        if (CadenceRules.Severity(cad) is { } csev)
+            list.Add(Finding.Create(FindingCodes.InputRegularity, csev, "Movimento de ponteiro regular demais",
+                CadenceRules.Detail(cad), ctx.NowUtc)
+                .With(("amostras", cad.Samples))
+                .With(("intervalo_medio_ms", Math.Round(cad.MeanMs, 1)))
+                .With(("desvio_ms", Math.Round(cad.StdevMs, 1)))
+                .With(("cv_pct", Math.Round(cad.CvPercent, 1)))
+                .With(("maior_pausa_ms", Math.Round(cad.MaxGapMs, 0))));
+
+        return list;
     }
 }

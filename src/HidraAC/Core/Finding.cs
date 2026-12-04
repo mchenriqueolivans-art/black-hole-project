@@ -73,6 +73,10 @@ public static class FindingCodes
     public const string DeadmanTrigger = "DEADMAN_TRIGGER";
     public const string CleanupBurst = "CLEANUP_BURST";
     public const string UsbRemovedInReview = "USB_REMOVED_IN_REVIEW";
+    // v1.12 (app 1.10.0): painel/overlay com evidencia, segundo aparelho fisico, cadencia de ponteiro
+    public const string CheatPanel = "CHEAT_PANEL";
+    public const string InputSecondDevice = "INPUT_SECOND_DEVICE";
+    public const string InputRegularity = "INPUT_REGULARITY";
 }
 
 public sealed class Finding

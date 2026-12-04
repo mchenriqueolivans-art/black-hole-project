@@ -1,6 +1,6 @@
-# Hidra AC — protocolo app ↔ servidor (v1.11 · app 1.9.0)
+# Hidra AC — protocolo app ↔ servidor (v1.12 · app 1.10.0)
 
-> Versão atual do protocolo: **v1.11** (app **1.9.0**, 2026-12-02). As seções abaixo vêm em ordem: a base
+> Versão atual do protocolo: **v1.12** (app **1.10.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
 > (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
@@ -129,7 +129,10 @@ Códigos de achado:
 | `TIME_CHANGED`           | Security 4616 (24 h) feito por processo que não é svchost — `high`. Desde o app 1.6.0 ignora salto < 2 s e origem vazia/kernel |
 | `DRIVER_SERVICE_INSTALLED` | System 7045 tipo kernel driver (24 h). Desde o app 1.6.0: com assinatura válida `medium` (+ `assinante`); sem assinatura válida (ou arquivo que sumiu) `high` |
 | `SECURITY_POSTURE`       | 1× por execução, `info`: VBS/HVCI/proteção DMA/Secure Boot (detail curto, ex. `vbs=on hvci=off dma=on secureboot=on`) |
-| `INPUT_INJECTED`         | eventos de mouse/teclado com `LLMHF_INJECTED` enquanto o jogo está em foco; só contagem/taxa — `low`/`medium` |
+| `INPUT_INJECTED`         | eventos de mouse/teclado com `LLMHF_INJECTED` enquanto o jogo está em foco; só contagem/taxa — `low`/`medium`. Desde o app 1.10.0 roda mesmo com hook desligado se houver monitor (mas sem hook nada é visto) |
+| `INPUT_SECOND_DEVICE`    | Raw Input atribuiu movimento do ponteiro a ≥ 2 aparelhos físicos ao mesmo tempo com o jogo em foco; severidade vem de `signatures.devices` quando bate, senão 2 aparelhos = `low`, 3 = `medium` |
+| `INPUT_REGULARITY`       | cadência do ponteiro regular demais para mão humana (Cv ≤ 3% = `high`, ≤ 8% = `medium`; exige ≥ 150 movimentos e média entre 1,5 e 200 ms) |
+| `CHEAT_PANEL`            | nota 0..10 da janela que fica por cima do jogo (`PanelRules`); ≥ 6 = `high`, ≥ 4 = `medium`, ≥ 2 = `low`, abaixo disso nada. data: `nota`, `cobertura_janela`, `motivos`, `classe`, `reabriu`, `varreduras`, `transparencia`, `click_through`, `captura` |
 
 Severidades: `info`, `low`, `medium`, `high`. A severidade de assinatura vem da política.
 
@@ -593,3 +596,83 @@ ferramenta conhecida (BusKill, usbkill, usbdeath) → grave. Gatilho de aparelho
 Prefetch zerado/desligado, serviço de registros reiniciado, hora mudada, serviço obrigatório desligado/congelado,
 programa de limpeza aberto) viram um achado só (grave na análise ou com jogo; médio fora). A 1ª varredura é a linha
 de base. No servidor, qualquer limpeza com hora dentro da janela de análise vira grave com "Durante a análise:".
+
+## v1.12 (2026-12-04): painel de cheat e hardware externo que controla o jogo (app 1.10.0)
+
+Duas famílias de cheat eram indistinguíveis: **menu de software emulado** (janela ImGui/GLFW/CEF, tool window,
+some do print) e **ESP de hardware externo** (janela transparente ao clique cobrindo o monitor inteiro).
+Além disso, o hook global de teclado/mouse só enxerga injeção de software: Arduino, KMBox, Cronus/XIM, Titan Two
+e DMA nem aparecem na máquina (teclado de conversor às vezes não é nem enumerado como teclado).
+
+### `CHEAT_PANEL` (código novo) — nota por janela, não por classe
+
+`WindowCaptureCheck` monta a evidência de cada janela visível de fora do Hidra e do jogo (`PanelEvidence`):
+processo, caminho do exe, status de assinatura, se o nome está em `overlay_allowlist`/`module_allowlist` **com
+assinatura válida**, se o exe está fora das pastas de confiança (`suspicious_dirs`; ilegível conta como fora),
+quanto do monitor do jogo a janela cobre, se o dono é da família do jogo, e o estilo extra (`WindowStyles`:
+`Topmost`, `ToolWindow`, `NoActivate`, `Transparent`, `Layered`, alpha, `DWMWA_CLOAKED`).
+
+Pontos (`PanelRules.Score`, teto 10):
+
+| Pista | Pontos |
+|---|---|
+| classe de menu (ImGui/GLFW/CEF/SDL_app) | +3 |
+| assinatura `invalida`/`nenhuma` | +2 |
+| exe fora das pastas do sistema/jogo (ou ilegível) | +2 |
+| janela flutuante fora da barra de tarefas (topmost + toolwindow/noactivate) | +2 |
+| o clique atravessa a janela (`WS_EX_TRANSPARENT`, ou `WindowFromPoint` devolvendo outra janela no centro) — ESP | +1 |
+| cobre ≥ 50% do monitor do jogo | +1 |
+| semitransparente (layered com alpha ≤ 200) | +1 |
+| abriu e fechou durante a partida | +1 |
+| nome na allowlist **com** assinatura válida | −4 |
+| processo da família do jogo (launcher, DLL de overlay) | −3 |
+
+Cortes: `HighAt = 6` → `high`, `MediumAt = 4` → `medium`, `LowAt = 2` → `low`, abaixo disso **não sai nada**
+(`Severity` devolve `null`). O Discord/Steam/NVIDIA assinado fecha em 2 pontos e some do alerta.
+
+Identidade do painel = **pid + classe de janela** (`PanelTracker`): o título muda demais (aba, pontuação) e
+identificava errado. Quem some numa varredura e volta conta uma nova aparição = `reabriu:true` (+1 ponto);
+esta rodada `data.varreduras` diz em quantas varreduras a janela já apareceu.
+
+`data` do achado: `nota` (`"9/10"`), `cobertura_janela` (`"72%"` ou `fora_do_monitor`), `motivos` (os motivos em
+português, separados por `; `), `classe`, `titulo`, `processo`, `pid`, `caminho`, `assinatura`, `assinante`,
+`captura`, `transparencia` (`"70%"`, `chave_de_cor`), `click_through`, `reabriu`, `varreduras`, `retangulo`.
+detail: `"Menu VIP" (cheat.exe): nota 9/10, cobre 100%`.
+
+Quando a nota acusa sai `CHEAT_PANEL` e os caminhos antigos de `OVERLAY_WINDOW` (classe ImGui/CEF/genérico) ficam
+para o resto do que o painel não cobre (janela escondida da captura continua `WINDOW_HIDDEN_FROM_CAPTURE`).
+
+### `INPUT_SECOND_DEVICE` (código novo) — Raw Input
+
+O Hidra registra `WM_INPUT` (`RIDEV_INPUTSINK`, `RIM_TYPEMOUSE`/`RIM_TYPEKEYBOARD`) na thread de entrada e resolve
+`hDevice` → caminho do dispositivo → chave `VID_xxxx&PID_yyyy` (`DeviceClasses.PhysicalKey`; cai para `VEN_` quando
+é PCI). `InputActivityLog.Drain()` zera a cada varredura: **cada varredura só fala do trecho novo**.
+Com o jogo em foco, `HardwareInputRules`: só aparelhos que **mexeram o ponteiro** contam; se algum bate com
+`signatures.devices` a severidade vem da política; sem assinatura, 2 aparelhos = `low`, 3 = `medium`
+(touchpad + mouse fica em `low`, não vira alarme falso).
+
+Assinaturas de aparelho embutidas subiram de 6 para **13**: `VEN_10EE&DEV_0666` (pcileech) e `VEN_10EE`,
+`VID_2508` (Cronus/Titan) + `VID_2508&PID_0032` (Titan Two, trecho mais longo vence), `VID_2341` (Arduino),
+Teensy `VID_16C0&PID_047E/0482/0487/0478`, `VID_1209` (pid.codes/KMBox), `VID_1A86` (CH340/CH9102),
+`VID_239A` (Adafruit, `low`) e `VID_2E8A` (RP2040/RP2350). O servidor manda as suas em `policy.signatures.devices`
+e substituem a lista embutida.
+
+`data`: `quantidade`, `aparelhos` (`"VID_258A&PID_002A, VID_2508&PID_0032 (Titan Two…)"`), `chaves`. Em `counters`
+do sinal: `input_raw` (monitor ligado), `aparelhos_entrada`, `cadencia_amostras`, `input_hook`.
+
+### `INPUT_REGULARITY` (código novo) — cadência do ponteiro
+
+Instantes dos movimentos guardados num ring buffer de 1024 com relógio **monótono** (`Stopwatch.GetTimestamp`;
+`GetTickCount64` tem granularidade de ~15,6 ms e daria intervalo de lixo). Regras puras (`CadenceRules`):
+≥ 150 movimentos (`MinSamples`), média entre 1,5 e 200 ms (`MinMeanMs`/`MaxMeanMs`); Cv ≤ 3% (`MetronomeCvPercent`)
+= `high`, Cv ≤ 8% (`RegularCvPercent`) = `medium`, acima disso nada.
+
+`data`: `amostras`, `intervalo_medio_ms`, `desvio_ms`, `cv_pct`, `maior_pausa_ms`. detail: `intervalo 6,3 ms,
+desvio 0,1 ms (1,7% em 900 movimentos; maior pausa 40 ms)`.
+
+### Política
+
+Nenhuma chave nova obrigatória: `signatures.devices` aceita as chaves acima e `menu_probe_keys`/allowlists
+continuam iguais. Um servidor antigo (que só conhece 6 dispositivos) continua funcionando — as chaves novas
+simplesmente não casam.
+

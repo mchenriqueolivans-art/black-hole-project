@@ -211,6 +211,13 @@ public sealed class Policy
           {"match":"VID_2508","label":"ConsoleTuner/Cronus (família Titan/CronusMax)","severity":"high"},
           {"match":"VID_2341","label":"Arduino (pode emular mouse/teclado)","severity":"medium"},
           {"match":"VID_16C0&PID_047E","label":"Teensy Mouse","severity":"high"},
+          {"match":"VID_16C0&PID_0482","label":"Teensy com firmware de mouse/teclado (controle externo)","severity":"high"},
+          {"match":"VID_16C0&PID_0487","label":"Teensy HID generico (emula teclado/mouse)","severity":"high"},
+          {"match":"VID_16C0&PID_0478","label":"Teensy em modo de controle (KMBox-like)","severity":"high"},
+          {"match":"VID_2508&PID_0032","label":"Titan Two se passando por controle","severity":"high"},
+          {"match":"VID_1209","label":"pid.codes/KMBox e equivalentes (aparelho de controle)","severity":"high"},
+          {"match":"VID_1A86","label":"CH340/CH9102 serial (base de KMBox e firmwares proprios)","severity":"medium"},
+          {"match":"VID_239A","label":"Adafruit (Feather/QTPy): pode ser so sensor, nao controle","severity":"low"},
           {"match":"VID_2E8A","label":"Raspberry Pi RP2040/RP2350 (pode emular mouse/teclado)","severity":"medium"}] } }
     """;
 }
