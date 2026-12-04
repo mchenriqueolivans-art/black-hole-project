@@ -22,6 +22,12 @@ public sealed class ScanContext : IDisposable
     public string StartupBuildHash { get; init; } = "";
     public DateTime NowUtc { get; init; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// v1.14: fase do campeonato nesta leitura (sem_jogo | aberto | em_partida). O Scanner carimba todo achado
+    /// com isto, entao a staff ve se o achado aconteceu durante a partida ou nos intervalos.
+    /// </summary>
+    public GameSnapshot Game { get; init; } = GameSnapshot.None;
+
     private Process[]? _processes;
     public Process[] Processes => _processes ??= SafeProcesses();
 
@@ -108,7 +114,11 @@ public sealed class Scanner
             try
             {
                 // ToList dentro do try: erros na enumeracao preguicosa tambem ficam presos aqui.
-                result.Findings.AddRange(check.Run(ctx).ToList());
+                foreach (var finding in check.Run(ctx).ToList())
+                {
+                    StampGamePhase(finding, ctx.Game);
+                    result.Findings.Add(finding);
+                }
             }
             catch (Exception ex)
             {
@@ -120,6 +130,15 @@ public sealed class Scanner
         result.Duration = sw.Elapsed;
         result.ErrorCount = result.Errors.Count + ctx.SoftErrors;
         return result;
+    }
+
+    /// <summary>
+    /// Todo achado leva a fase da partida (v1.14). Se o proprio check ja escreveu "fase", ganha o check.
+    /// </summary>
+    internal static void StampGamePhase(Finding f, GameSnapshot game)
+    {
+        if (game is null || f.Data?.ContainsKey("fase") == true) return;
+        f.With(game.Data().ToArray());
     }
 }
 

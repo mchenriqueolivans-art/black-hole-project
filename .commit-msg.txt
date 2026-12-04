@@ -1,0 +1,24 @@
+1.12.0 (v1.14): fase da partida em todo achado + cheat recompilado
+
+Frente A - carimbo de fase:
+GameWatcher le o jogo do campeonato a cada ~1 s (MenuProber.ForegroundPid, nunca lanca) e
+  GameTracker mede foco/abertura/tempo: lacuna > 20 s fora da conta, relogio voltando nao
+  subtrai, alt-tab so quando sai >= 5 s e volta; trocar de PID zera a memoria anterior.
+Scanner.StampGamePhase carimba TODO achado (fase, em_jogo, e na partida jogo_segundos/alt_tabs);
+  se o proprio check escreveu "fase", ganha o check. O CleanupBurst tambem é carimbado.
+Bloco game do sinal leva fase/em_foco/segundos_em_partida/alt_tabs; idem no --selftest.
+DedupeKey nao muda: fase é dado, não identidade do achado.
+
+Frente B - o cheat recompilado ou renomeado:
+PeProfile/PeProfileRules: perfil estrutural do PE (bits + DLLs + funções importadas + tamanho),
+  lido de graça na tabela de importação que já era parseada para INJECTOR_IMPORTS.
+FINGERPRINT_NEAR compara arquivos sem assinatura ja lidos (inclusive varreduras anteriores), com
+  balde barato por GroupKey, tetos (6 achados, 4000 comparações, 60 por balde) e pontuação
+  55%% funções + 30%% DLLs + 15%% tamanho (>= 8 funções em comum e >= 70%% de pontos).
+Severidade medium quando algum lado vem de process/module/driver; motivo em dígito puro
+  (sem formatação de cultura); par deduplicado por dupla não-ordenada de caminhos.
+FileReport.PeId (pe_id, 16 hex) no POST /api/ac/arquivos para correlacionar entre PCs.
+stats.fingerprints ganha near_candidates/near_pairs.
+
+Docs: PROTOCOLO.md v1.14 (seção nova) + README entrada 1.12.0 e tabela de verificações; versão
+do app 1.12.0. Build verde, testes verdes, --selftest OK (app_version 1.12.0).

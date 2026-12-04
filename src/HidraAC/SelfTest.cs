@@ -24,12 +24,14 @@ public static class SelfTest
         ScanResult result;
         Dictionary<string, object> stats;
         GameState game;
-        using (var ctx = new ScanContext { Policy = policy, IsAdmin = isAdmin, StartupBuildHash = buildHash })
+        var watcher = new GameWatcher();
+        using (var ctx = new ScanContext { Policy = policy, IsAdmin = isAdmin, StartupBuildHash = buildHash, Game = watcher.Tick(policy, DateTime.UtcNow) })
         {
             result = new Scanner(input: input).Run(ctx);
             stats = ctx.Stats;
             var hit = GameDetector.Find(policy, ctx.Processes);
             game = hit is null ? new GameState() : new GameState { Id = hit.Value.Game.Id, Running = true };
+            Agent.FillGamePhase(game, ctx.Game); // fase tambem sai no --selftest
         }
 
         object print;

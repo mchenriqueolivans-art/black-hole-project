@@ -1,6 +1,6 @@
-# Hidra AC — protocolo app ↔ servidor (v1.13 · app 1.11.0)
+# Hidra AC — protocolo app ↔ servidor (v1.14 · app 1.12.0)
 
-> Versão atual do protocolo: **v1.13** (app **1.11.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
+> Versão atual do protocolo: **v1.14** (app **1.12.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
 > (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
@@ -752,3 +752,103 @@ de "alguem entrou no regedit durante a partida".
 
 Nenhuma chave obrigatoria nova. A unica aditiva e `pca_window_hours` (48). Um servidor antigo continua
 funcionando: sem ela o app usa 48 h e os codigos novos chegam com os mesmos campos.
+## v1.14 (2026-12-04): em que fase do campeonato o PC estava, e o cheat que foi recompilado (app 1.12.0)
+
+Duas frentes que **não** criam rota nova: a primeira acrescenta campos aos achados e ao sinal, a segunda um código
+de achado novo (`FINGERPRINT_NEAR`) e um campo opcional no POST de arquivos (`pe_id`).
+
+### Todo achado diz em que fase o PC estava
+
+Antes o servidor só inferia "durante a analise" pela hora. Agora cada achado vem com a fase medida no PC:
+
+```json
+{"code":"AMCACHE_MATCH","severity":"high","label":"x64dbg","detail":"...",
+ "observed_at":"2026-12-04T15:48:07Z",
+ "data":{"nome":"x64dbg-unsigned.exe","fonte":"amcache","fase":"em_partida","em_jogo":true,
+         "jogo_segundos":754,"alt_tabs":2}}
+```
+
+| Chave | Quando aparece | Valores |
+|---|---|---|
+| `fase` | sempre | `sem_jogo` \| `aberto` \| `em_partida` |
+| `em_jogo` | sempre | `true` = o jogo esta na janela da frente nesta leitura |
+| `jogo_segundos` | só em `em_partida` | segundos com o jogo em frente **nesta execução do app** |
+| `alt_tabs` | só em `em_partida`, quando > 0 | saidas e voltas de verdade durante a partida |
+
+Regras da medicao (`GamePhases` + `GameTracker`, alimentados pelo `GameWatcher`):
+
+- leitura a cada ~1 s antes de cada varredura e a cada sinal; se a leitura falhar vale a ultima foto (nunca lanca);
+- lacuna entre duas leituras acima de `MaxTickGap` (**20 s**) não entra como tempo de jogo (PC dormiu, app
+  suspendido): nao infla o numero; relogio voltando no tempo tambem nao subtrai;
+- trocar o processo do jogo (reabriu, ou e outro jogo do campeonato) zera foco e `desde_a_abertura`, mas os
+  **totais da execução** continuam valendo;
+- quem fecha o jogo fica em `sem_jogo` e o contador para — nada de tempo fantasma;
+- alt-tab só conta quando o jogo ficou fora da frente por pelo menos `RealSeparation` (**5 s**) e **volta**: sair e
+  nao voltar (jogo fechou) nao gera alt-tab;
+- `DedupeKey` não muda: `fase` é dado, não identidade do achado (o mesmo codigo continua caindo uma vez só).
+
+No `POST /api/ac/sinal` o bloco `game` passa a levar os mesmos quatro campos:
+
+```json
+{"game":{"id":"superhero","running":true,"fase":"em_partida","em_foco":true,
+         "segundos_em_partida":754,"alt_tabs":2}}
+```
+
+Sem leitura ainda (primeiro sinal, ou `--selftest` sem jogo aberto) chegam `fase:"sem_jogo"` com os outros zeros —
+campo presente, nunca inventado. O relatório do `--selftest` também passa a trazer em
+`stats.fingerprints.near_candidates` quantos arquivos entraram na comparação e `near_pairs` quantos pares saíram.
+
+### O cheat recompilado ou renomeado: `FINGERPRINT_NEAR`
+
+SHA-256 é tudo-ou-nada: o jogador recompila o cheat, renomeia para `aimbot_final.exe` e o hash bate zero. Entao a
+impressão digital passou a guardar também um **perfil estrutural do PE** — que já era lido de graça, porque a tabela
+de importação é parseada para o `INJECTOR_IMPORTS`:
+
+```
+PeProfile(bytes, is64, DLLs[], funcoes[])  ->  Id = SHA-256("bits|dlls|funcoes|bytes")[..16]
+```
+
+Comparação (`PeProfileRules.FindPairs`) sobre todos os arquivos sem assinatura ja lidos (o cache guarda varreduras
+anteriores desta mesma execução):
+
+1. **Balde barato** por `GroupKey` = bits do PE + nº de DLLs + faixa de funções (na casa das 8): tabelas diferentes
+   nunca se comparam. Teto de 60 arquivos por balde e **4000 comparações** por varredura.
+2. `Similarity = 0,55 · Jaccard(funções) + 0,30 · Jaccard(DLLs) + 0,15 · (1 - diferença de tamanho / maior)`.
+3. Quase igual exige ≥ 12 funções de cada lado, ≥ **8** funções em comum, diferença de tamanho ≤ **25%** e
+   `Similarity ≥ 0,70`. Pares com hash igual são pulados (quem cuida deles é `HASH_MATCH`).
+4. No máximo **6** achados por varredura, do melhor para o pior. A ordem dos arquivos entregues é a prioridade
+   (`process` → `module` → `driver` → downloads → área de trabalho → temp), então o que está vivo no jogo fica à
+   esquerda do par.
+
+| Campo | Valor |
+|---|---|
+| `severity` | `medium` se algum dos lados veio de `process`/`module`/`driver`; senão `low` |
+| `data.caminho` / `parecido_com` | os dois caminhos |
+| `data.similaridade` | 0..100 (pontuação da comparação) |
+| `data.apis_comuns`, `apis_a`, `apis_b` | funções importadas em comum e o total de cada arquivo |
+| `data.bytes_a`, `bytes_b`, `sha_a`, `sha_b`, `origem_a`, `origem_b` | tamanho, hash e de onde cada um veio |
+| `data.perfil` | o `pe_id` do arquivo da esquerda |
+| `data.motivo` | `mesmo nome, conteudo trocado` ou `nome e/ou tamanho mudaram` + quantos bytes o maior tem a mais |
+
+Na máquina real dos testes (`--selftest`, 94 arquivos impressos) só **6** entraram na comparação (balde comum de
+funções em 8 bits, ≥ 12 funções dos dois lados) e saiu **1** par: `blender-mcp.exe` e `python.exe` da mesma
+`.venv\Scripts` — as duas com exatamente as mesmas 51 importações (similaridade 100, `medium` por serem processo).
+Barulho aceitável diante do caso que interessa (o mesmo cheat com outro nome e outro build).
+
+### `pe_id` no POST /api/ac/arquivos
+
+Cada arquivo do lote pode levar a assinatura estrutural (16 hex minúsculos), para o servidor reconhecer o mesmo
+perfil em PCs diferentes e montar a historia do "cheat que virou tres builds":
+
+```json
+{"files":[{"sha256":"…","name":"aimbot_v2.exe","path":"C:\\Users\\x\\Downloads\\aimbot_v2.exe",
+           "size":1000000,"signer":"","source":"downloads","pe_id":"3f9c1a0d84be77aa"}]}
+```
+
+Campo opcional e ignorado quando vazio (arquivo sem PE legível, `.txt`, truncado): um servidor antigo continua
+funcionando sem nada — só deixa de enxergar o perfil, nada quebra.
+
+### Política
+
+Nenhuma chave obrigatoria nova, nenhum valor default novo. Quem nao quiser `FINGERPRINT_NEAR` ignora o código;
+tudo o resto é dado a mais em campos que ja existiam.

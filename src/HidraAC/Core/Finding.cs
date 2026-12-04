@@ -83,6 +83,8 @@ public static class FindingCodes
     public const string PcaDisabled = "PCA_DISABLED";
     public const string AmcacheMatch = "AMCACHE_MATCH";
     public const string EmulatorRegChanged = "EMULATOR_REG_CHANGED";
+    // v1.14 (app 1.12.0): o cheat recompilado/renomeado, reconhecido pelas importacoes (nao pelo SHA-256)
+    public const string FingerprintNear = "FINGERPRINT_NEAR";
 }
 
 public sealed class Finding

@@ -42,6 +42,22 @@ public sealed class GameState
 {
     public string? Id { get; set; }
     public bool Running { get; set; }
+
+    /// <summary>v1.14: fase da partida - sem_jogo | aberto | em_partida.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Fase { get; set; }
+
+    /// <summary>O jogo esta na janela da frente nesta leitura.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? EmFoco { get; set; }
+
+    /// <summary>Segundos com o jogo em frente nesta execucao do app (v1.14).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? SegundosEmPartida { get; set; }
+
+    /// <summary>Saidas e voltas de verdade durante a partida (v1.14).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? AltTabs { get; set; }
 }
 
 public sealed class ServiceReport
