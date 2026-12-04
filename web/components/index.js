@@ -168,7 +168,7 @@ function status(state){
 // thumb: miniatura de 400px de largura (mesma arte, sem recorte) para listas pequenas como o /ranking.
 const GAME_ART={"fate-trigger":{src:"images/jogo-fate-trigger.webp",w:760,h:1072,thumb:{src:"images/jogo-fate-trigger-thumb.webp",w:400,h:564}},
   valorant:{src:"images/jogo-valorant.webp",w:900,h:1200,thumb:{src:"images/jogo-valorant-thumb.webp",w:400,h:533}},
-  superhero:{src:"images/jogo-superhero.webp",w:730,h:630,thumb:{src:"images/jogo-superhero-thumb.webp",w:400,h:345}},
+  superhero:{src:"images/jogo-superhero.webp",w:800,h:1200,thumb:{src:"images/jogo-superhero-thumb.webp",w:400,h:600}},
   "gta-vi":{src:"images/jogo-gta-vi.webp",w:810,h:1080,thumb:{src:"images/jogo-gta-vi-thumb.webp",w:400,h:533}},
   // Free Fire: arte oficial da página de personagens da Garena (ff.garena.com). Fortnite: arte
   // oficial da temporada na loja da Epic (cdn2.unrealengine.com). Baixadas em 2026-11-23.

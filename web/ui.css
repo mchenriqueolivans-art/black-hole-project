@@ -175,10 +175,6 @@ a.bh-card:hover{border-color:var(--bh-silver);background:var(--bh-surface-2)}
   transition:transform .9s var(--bh-ease-out)}
 .bh-game--art::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,rgba(0,0,0,0) 48%,rgba(0,0,0,.82) 74%,#000 94%)}
-/* A capa do SuperHero é horizontal e traz o título dentro: aparece inteira no topo
-   do cartão e some no preto, para o texto não cobrir o título. */
-.bh-game--art[href$="/superhero"] .bh-game-art{inset:0 0 auto 0;height:auto;aspect-ratio:730/630;object-position:50% 50%}
-.bh-game--art[href$="/superhero"]::after{background:linear-gradient(180deg,rgba(0,0,0,0) 44%,rgba(0,0,0,.85) 62%,#000 72%)}
 .bh-game--art:hover{border-color:var(--bh-violet-bright);box-shadow:0 18px 50px -24px var(--bh-violet-glow)}
 .bh-game--art:hover .bh-game-art{transform:scale(1.05)}
 .bh-game--art h3{font-size:var(--bh-text-xl)}
@@ -798,7 +794,6 @@ body:has(.bh-console) .bh-brand{font-size:19px}
 .bh-gc[data-game="capa-hero"]{--gc:139,92,246}
 .bh-gc-art{position:absolute;inset:0;z-index:-3;width:100%;height:100%;object-fit:cover;object-position:50% 0;transition:transform .8s cubic-bezier(.16,1,.3,1)}
 .bh-gc:hover .bh-gc-art,.is-front .bh-gc-art{transform:scale(1.05)}
-.bh-gc[data-game="superhero"] .bh-gc-art{object-position:50% 30%}
 /* capa tipográfica para jogo sem arte oficial ainda: sigla, anéis e grade na cor do jogo */
 .bh-gc-cover{position:absolute;inset:0;z-index:-3;display:grid;place-items:center;overflow:hidden;
   background:radial-gradient(120% 80% at 50% 28%,rgba(var(--gc),.55),rgba(var(--gc),.12) 45%,#050409 78%),
