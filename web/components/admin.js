@@ -93,7 +93,7 @@ const isHidraArea=active=>String(active).startsWith("hidra");
  */
 /** side:false = página de detalhe em tela cheia, sem o menu lateral (ex.: jogador do Hidra; dono, 2026-12-02). */
 /** flash (P7): aviso "Alterações salvas." etc., já em HTML (use flashHtml), logo acima do conteúdo. */
-function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[],side=true,flash=""}){
+function shell(session,active,{title,titleIcon="",lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[],side=true,flash=""}){
   const camp=isCampArea(active),hidraArea=isHidraArea(active);
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
   // Contadores no menu do Hidra (alertas abertos e fila de suspeitos) para a staff ver de longe.
@@ -112,7 +112,7 @@ function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="
     </aside>`:""}
     <div class="bh-adm-main">
       <header class="bh-adm-head">${trail}
-        <div class="bh-adm-head-row"><div class="bh-adm-title">${eyebrow?`<span class="bh-adm-eyebrow">${h(eyebrow)}</span>`:""}<h1>${h(title)}</h1>${lead?`<p>${h(lead)}</p>`:""}</div>
+        <div class="bh-adm-head-row"><div class="bh-adm-title">${eyebrow?`<span class="bh-adm-eyebrow">${h(eyebrow)}</span>`:""}<h1>${titleIcon}${h(title)}</h1>${lead?`<p>${h(lead)}</p>`:""}</div>
           ${actions?`<div class="bh-adm-actions">${actions}</div>`:""}</div>
         ${tabs}
       </header>

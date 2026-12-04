@@ -459,7 +459,6 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-hd-ctl-lead{font-size:.88rem;color:var(--adm-mute,#a79fc4)}
 .bh-hd-ctl-sys{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1rem;margin-bottom:1rem}
 .bh-hd-ctl-sys .bh-hd-big{width:auto;min-width:11.5rem;min-height:2.6rem;padding:.55rem 1.4rem;border-radius:10px;font-size:.92rem}
-.bh-hd-ctl-sys .bh-hd-more{grid-column:1/-1}
 .bh-hd-ctl-sys-state{display:flex;gap:.8rem;align-items:center}
 .bh-hd-ctl-sys-state .bh-hd-sys-dot{width:.8rem;height:.8rem}
 .bh-hd-ctl-sys h3{font-size:1.2rem;font-weight:600}
@@ -484,14 +483,6 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-hd-ctl-pair>div{min-width:0;padding:1rem;border-radius:14px;background:rgba(0,0,0,.25)}
 .bh-hd-pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto;gap:.6rem;align-items:center}
 .bh-hd-pick .bh-input{min-width:0;width:100%}
-/* "Como funciona": a explicação longa fica escondida */
-.bh-hd-more{font-size:.85rem;color:var(--adm-mute,#a79fc4)}
-.bh-hd-more summary{cursor:pointer;width:max-content;list-style:none}
-.bh-hd-more summary::-webkit-details-marker{display:none}
-.bh-hd-more summary::after{content:" ›";display:inline-block;transition:transform .15s ease}
-.bh-hd-more[open] summary::after{transform:rotate(90deg)}
-.bh-hd-more summary:hover{color:#ddd6fe}
-.bh-hd-more p{margin-top:.5rem!important;line-height:1.55;max-width:60ch}
 
 /* Botão grande do painel de controle */
 .bh-hd-big{display:flex;align-items:center;justify-content:center;width:100%;min-height:3rem;padding:.7rem 1.1rem;border-radius:14px;cursor:pointer;
@@ -548,3 +539,26 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-hd-topline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin:0 0 1rem}
 .bh-hd-topline .bh-hd-filter{margin:0}
 .bh-hd-topline .bh-hd-filter .bh-input{padding:.3rem .6rem;font-size:.82rem;min-height:0;height:auto}
+
+/* Controles caprichados (dono, 2026-12-04): cartões do mesmo jeito, botão sempre no pé, tamanhos iguais. */
+.bh-hd-ctl-grid>.bh-hd-ctl-card{display:flex;flex-direction:column;gap:.75rem}
+.bh-hd-ctl-grid>.bh-hd-ctl-card>.bh-hd-ctl-form,.bh-hd-ctl-grid>.bh-hd-ctl-card>.bh-hd-ctl-wipe{margin-top:auto}
+.bh-hd-ctl-top{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.bh-hd-ctl-count{font-size:.78rem;padding:.15rem .6rem;border-radius:999px;color:#ddd6fe;background:rgba(124,58,237,.16);border:1px solid rgba(196,166,255,.18)}
+.bh-hd-ctl-lead{margin:0!important;font-size:.88rem;color:var(--adm-mute,#a79fc4)}
+.bh-hd-big{min-height:2.75rem;padding:.6rem 1.1rem;border-radius:11px;font-size:.93rem}
+.bh-hd-big:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.bh-hd-ctl-pair>div{display:flex;flex-direction:column;gap:.6rem;padding:1rem 1.1rem;border:1px solid rgba(214,196,255,.08);background:rgba(0,0,0,.28)}
+.bh-hd-ctl-pair>div>.bh-hd-ctl-form{margin-top:auto}
+.bh-hd-ctl-pair h4{margin:0;font-size:.95rem;font-weight:600;color:#ede9fe}
+.bh-hd-ctl-player{display:flex;flex-direction:column;gap:1rem}
+.bh-hd-pick{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto}
+.bh-hd-pick:has(noscript:only-of-type){grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+.bh-hd-ctl-wipe>summary{min-height:2.75rem;border-radius:11px}
+
+/* Selo LIVE antes de "Ao vivo" (dono, 2026-12-04: "símbolo de ao vivo de verdade"). */
+.bh-hd-live{display:inline-flex;align-items:center;gap:.4rem;margin-right:.75rem;padding:.3rem .65rem .3rem .55rem;border-radius:6px;vertical-align:middle;
+  position:relative;top:-.12em;font-size:.85rem;font-weight:800;letter-spacing:.08em;line-height:1;color:#fff;background:#e11d48;box-shadow:0 0 18px rgba(225,29,72,.45)}
+.bh-hd-live i{width:.5rem;height:.5rem;border-radius:50%;background:#fff;animation:bh-hd-live-blink 1.4s ease-in-out infinite}
+@keyframes bh-hd-live-blink{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.bh-hd-live i{animation:none}}

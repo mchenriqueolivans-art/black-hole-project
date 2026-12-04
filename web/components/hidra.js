@@ -136,7 +136,7 @@ function liveTab(session,tournamentId,back,{target="",done=""}={}){
   const C=require("./hidra-controle");
   // Dashboard em cima, botões embaixo (dono, 2026-12-04). No topo fica só o estado do Hidra System (atalho para os Controles).
   // Sem a tabela "PCs conectados" (dono, 2026-12-04: os jogadores já ficam na aba Jogadores).
-  return `<div class="bh-hd-topline">${C.systemChip()}${events.length?picker:""}</div>${heroes}
+  return `${events.length?`<div class="bh-hd-topline">${picker}</div>`:""}${heroes}
     ${missing}
     ${C.controls(session,back,{target,tournamentId,done})}`;
 }
@@ -295,7 +295,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   if(current==="telas")return shell(session,"hidra-telas",{title:TITLES.telas[0],pageTitle:"Hidra AC · Telas",lead:TITLES.telas[1],
     crumbs:[["Hidra AC","/admin/hidra"],["Telas"]],actions:c.button({label:"← Voltar",href:"/admin/hidra"+(tournamentId?"?torneio="+Number(tournamentId):""),variant:"ghost",size:"sm"}),
     content,styles:["hidra.css"],scripts:["ui/hidra-painel.js","ui/hidra-calma.js"],side:false});
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:""}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:"<span class=\"bh-hd-live\" aria-hidden=\"true\"><i></i>LIVE</span>"}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 

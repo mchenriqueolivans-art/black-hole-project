@@ -69,7 +69,6 @@ test("Desligar e Iniciar Hidra System: o app recebe paused, o estado aparece e v
   assert.match(page,/Iniciar Hidra System/);
   assert.doesNotMatch(page,/Desligar Hidra System/);
   assert.match(page,/Hidra System desligado\. Os apps só mandam sinal/,"aviso do que foi feito");
-  assert.match(page,/Inicie o Hidra System para mandar o teste de menu/);
   assert.ok(audited("hidra.paused"));
   const on=await ctl("/admin/hidra/pausar",{acao:"retomar"});
   assert.equal(on.headers.get("location"),"/admin/hidra?feito=ligado#controles");
@@ -149,7 +148,6 @@ test("Banir pelo controle vira Desbanir; desbanir tira o bloqueio (o app confere
   assert.equal(V.verdictOf(bia).verdict,"detectado");
   page=await (await get("/admin/hidra?alvo="+bia)).text();
   assert.match(page,/>Desbanir</,"o botão vira Desbanir");
-  assert.match(page,/volta ao normal sozinho em até 20 s/);
   assert.doesNotMatch(page,/Banir jogador/);
   assert.match(page,/Banido: a suspeita não muda nada/);
   const back=await ctl("/admin/hidra/desbanir",{discord_id:bia,voltar:"/admin/hidra?alvo="+bia});
