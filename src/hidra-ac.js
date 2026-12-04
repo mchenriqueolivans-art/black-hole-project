@@ -82,7 +82,9 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // 1.12: cheat recompilado (impressão digital parecida). 1.13: o que o Hidra conseguiu (ou não) conferir.
   "FINGERPRINT_NEAR","EVIDENCE_COVERAGE","EVIDENCE_GAP",
   // 1.14: o jogador apertou "Desconectar este PC" no app.
-  "APP_DISCONNECTED"]);
+  "APP_DISCONNECTED",
+  // 1.14: cheat cadastrado pela staff (perfil de importações) e PC com conta antiga banida (outra conta pareada agora).
+  "PE_PROFILE_MATCH","WATCH_TOKEN_BANNED"]);
 const COMMANDS=["print","rescan","report","teste-menu"];
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 

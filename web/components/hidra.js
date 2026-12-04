@@ -59,14 +59,16 @@ const CODE_LABEL={
   INPUT_DEVICE_CLONE:"Dois aparelhos iguais (clone de mouse)",PCA_MATCH:"Cheat rodou e foi apagado (PCA)",PCA_DRIVER_BLOCKED:"Driver barrado pelo Windows (PCA)",
   PCA_DISABLED:"Registro de programas do Windows desligado (PCA)",AMCACHE_MATCH:"Cheat rodou neste PC (Amcache)",EMULATOR_REG_CHANGED:"Mouse/teclado falso (emulador) instalado",
   FINGERPRINT_NEAR:"Cheat recompilado (parecido com um conhecido)",EVIDENCE_COVERAGE:"O que o Hidra conseguiu conferir",EVIDENCE_GAP:"Fonte de prova sem leitura",
-  APP_DISCONNECTED:"Desconectou o PC do Hidra AC"
+  APP_DISCONNECTED:"Desconectou o PC do Hidra AC",
+  PE_PROFILE_MATCH:"Programa igual a cheat cadastrado",
+  WATCH_TOKEN_BANNED:"PC tem conta antiga banida"
 };
 // Etiquetas curtas (como nas ferramentas de telagem): IMP injetor, MSQ disfarce, ELV elevado...
 const TAG={HW_LINK_BANNED:"PC",DISCORD_CHEAT_GUILD:"DC",CHEAT_FILE_NAME:"NOME",INJECTOR_IMPORTS:"IMP",MASQUERADE:"MSQ",ELEVATED_PROCESS:"ELV",WINDOW_HIDDEN_FROM_CAPTURE:"HID",OVERLAY_WINDOW:"OVL",
   GAME_HANDLE_ACCESS:"ACC",HASH_MATCH:"HASH",STRING_MATCH:"STR",RULE_MATCH:"REGRA",REPORT_FLAG:"TEL",DEVICE_MATCH:"HW",USN_JOURNAL_RESET:"USN",
   APP_KILLED:"KILL",PC_POWER_CUT:"PWR",USB_PANIC:"USB",DEADMAN_TRIGGER:"PANIC",CLEANUP_BURST:"LIMP",USB_REMOVED_IN_REVIEW:"USB",APP_TRACE_MISSING:"RAST",
   CHEAT_PANEL:"MENU",INPUT_SECOND_DEVICE:"2MOUSE",INPUT_REGULARITY:"MIRA",INPUT_DEVICE_CLONE:"CLONE",PCA_MATCH:"PCA",PCA_DRIVER_BLOCKED:"PCA",AMCACHE_MATCH:"AMC",
-  EMULATOR_REG_CHANGED:"EMU",FINGERPRINT_NEAR:"RECOMP",EVIDENCE_GAP:"GAP",APP_DISCONNECTED:"DESC"};
+  EMULATOR_REG_CHANGED:"EMU",FINGERPRINT_NEAR:"RECOMP",EVIDENCE_GAP:"GAP",APP_DISCONNECTED:"DESC",PE_PROFILE_MATCH:"PERFIL",WATCH_TOKEN_BANNED:"PC BAN"};
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};
 const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta:"Alerta","sem-sinal":"Sem sinal",fechou:"Fechou o app"};
 const sev=s=>`<span class="bh-hd-sev" data-sev="${h(s)}">${h(SEV_LABEL[s]||s)}</span>`;
