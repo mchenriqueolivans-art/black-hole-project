@@ -111,7 +111,7 @@ function adminKit(){return require("./admin");}
 const form=(session,action,fields,label,variant="ghost",back="")=>`<form method="post" action="${h(action)}" class="bh-hd-inline">${adminKit().csrf(session)}${back?`<input type="hidden" name="voltar" value="${h(back)}">`:""}${Object.entries(fields).map(([k,v])=>`<input type="hidden" name="${h(k)}" value="${h(String(v))}">`).join("")}${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
 
 /** Filtro de campeonato do Ao vivo: no canto direito do topo (dono, 2026-12-04). */
-const LIVE_ICON='<svg class="bh-hd-live" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="6.5"/><path class="w1" d="M15.5 15.5a12 12 0 0 0 0 17M32.5 15.5a12 12 0 0 1 0 17"/><path class="w2" d="M9.5 9.5a20.5 20.5 0 0 0 0 29M38.5 9.5a20.5 20.5 0 0 1 0 29"/></svg>';
+const LIVE_ICON='<svg class="bh-hd-onair" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="6.5"/><path class="w1" d="M15.5 15.5a12 12 0 0 0 0 17M32.5 15.5a12 12 0 0 1 0 17"/><path class="w2" d="M9.5 9.5a20.5 20.5 0 0 0 0 29M38.5 9.5a20.5 20.5 0 0 1 0 29"/></svg>';
 function liveFilter(tournamentId){
   const events=store.tournaments().filter(t=>t.status==="open"||t.status==="closed").slice(0,40);
   const picker=`<form method="get" action="/admin/hidra" class="bh-hd-filter"><label for="hd-t" class="bh-visually-hidden">Campeonato</label>

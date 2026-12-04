@@ -94,8 +94,18 @@ const isHidraArea=active=>String(active).startsWith("hidra");
  */
 /** side:false = página de detalhe em tela cheia, sem o menu lateral (ex.: jogador do Hidra; dono, 2026-12-02). */
 /** flash (P7): aviso "Alterações salvas." etc., já em HTML (use flashHtml), logo acima do conteúdo. */
+const ICON_SAIR='<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>';
+/** Logo do Hidra no topo do menu do lado: é o botão que recolhe/abre o menu (dono, 2026-12-04). */
+function hidraBrand(closed){
+  const t=closed?"Abrir o menu":"Recolher o menu";
+  return `<button type="button" class="bh-hd-brand" data-hd-side-toggle aria-controls="bh-hd-menu" aria-expanded="${closed?"false":"true"}" aria-label="Hidra AC: ${t.toLowerCase()}" title="${t}">
+    <img src="${assetUrl("images/hidra-emblema.webp")}" alt="" width="176" height="176">
+    <span class="bh-hd-brand-txt"><small>Black Hole</small><strong>Hidra AC</strong></span>
+    <svg class="bh-hd-brand-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14.5 6-6 6 6 6"/></svg></button>`;
+}
 function shell(session,active,{title,titleIcon="",lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[],side=true,flash=""}){
   const camp=isCampArea(active),hidraArea=isHidraArea(active);
+  const sideClosed=hidraArea&&side&&require("../../src/request-context").current()?.hdSide==="fechado";
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
   // Contadores no menu do Hidra (alertas abertos e fila de suspeitos) para a staff ver de longe.
   const badge=hidraArea?hidraBadges():{};
@@ -103,12 +113,13 @@ function shell(session,active,{title,titleIcon="",lead="",eyebrow,crumbs=[],acti
   let painel=NAV_PAINEL;
   if(!camp&&!hidraArea){try{const cofre=require("../../src/cofre");if(cofre.base()&&cofre.allowed(session&&session.userId))painel=[...NAV_PAINEL,["cofre","Cofre",cofre.base(),ICONS.cofre]];}catch{/* sem cofre */}}
   const nav=(camp?NAV_CAMP:hidraArea?NAV_HIDRA:painel).map(([key,label,url,paths])=>key==="--"?`<span class="bh-adm-nav-group">${h(label)}</span>`
-    :`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span>${badge[key]?`<em class="bh-adm-nav-badge">${Number(badge[key])>99?"99+":Number(badge[key])}</em>`:""}</a>`).join("");
+    :`<a href="${url}"${key===active?' aria-current="page"':""}${hidraArea?` title="${h(label)}" aria-label="${h(label)}${badge[key]?" ("+Number(badge[key])+")":""}" data-tip="${h(label)}"`:""}>${icon(paths)}<span>${h(label)}</span>${badge[key]?`<em class="bh-adm-nav-badge">${Number(badge[key])>99?"99+":Number(badge[key])}</em>`:""}</a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";
-  const body=`<div class="bh-adm"><div class="bh-adm-shell${side?"":" bh-adm-shell--full"}">
-    ${side?`<aside class="bh-adm-side" id="bh-hd-menu">
-      <div class="bh-adm-brand"><span>BLACK HOLE</span><strong>${camp?"Campeonatos":hidraArea?"Hidra AC":"Painel"}</strong></div>
+  const body=`<div class="bh-adm${hidraArea?" bh-adm--hidra":""}"><div class="bh-adm-shell${side?"":" bh-adm-shell--full"}${sideClosed?" is-side-closed":""}">
+    ${side?`<aside class="bh-adm-side${hidraArea?" bh-hd-side":""}" id="bh-hd-menu">
+      ${hidraArea?hidraBrand(sideClosed):`<div class="bh-adm-brand"><span>BLACK HOLE</span><strong>${camp?"Campeonatos":"Painel"}</strong></div>`}
       <nav class="bh-adm-nav" aria-label="${camp?"Seções de campeonatos":hidraArea?"Seções do Hidra AC":"Seções do painel"}">${nav}</nav>
+      ${hidraArea?`<a class="bh-hd-exit" href="/admin" title="Sair do Hidra" data-tip="Sair do Hidra">${icon(ICON_SAIR)}<span>Sair do Hidra</span></a>`:""}
       <p class="bh-adm-who">Organização<b>${h(session.username||"conta verificada")}</b></p>
     </aside>`:""}
     <div class="bh-adm-main">
@@ -119,11 +130,9 @@ function shell(session,active,{title,titleIcon="",lead="",eyebrow,crumbs=[],acti
       </header>
       ${flash}${content}
     </div></div></div>`;
-  // Área do Hidra (dono, 2026-12-04): some o menu do site e o nome BLACK HOLE ESPORTS; no topo fica só a logo do Hidra,
-  // que recolhe o menu do lado para a esquerda (mais espaço na tela) e abre de novo. "Sair do Hidra" volta ao painel.
-  const top=hidraArea?`<header class="bh-header bh-hd-top"><div class="bh-hd-top-inner">
-    ${side?`<button type="button" class="bh-hd-top-logo" data-hd-side-toggle aria-controls="bh-hd-menu" aria-expanded="true" aria-label="Recolher ou abrir o menu do Hidra AC"><img src="${assetUrl("images/hidra-logo-roxa.webp")}" alt="" width="390" height="360"><span>Hidra AC</span></button>`:`<a class="bh-hd-top-logo" href="/admin/hidra"><img src="${assetUrl("images/hidra-logo-roxa.webp")}" alt="" width="390" height="360"><span>Hidra AC</span></a>`}
-    <a class="bh-hd-top-exit" href="/admin">Sair do Hidra</a></div></header>`:null;
+  // Área do Hidra (dono, 2026-12-04): sem o menu do site nem "BLACK HOLE ESPORTS". A logo do Hidra fica DENTRO do menu do lado
+  // e recolhe o menu num trilho de ícones (mais espaço na tela); clicar de novo abre. Telas cheias (sem menu): só a logo, que volta ao Ao vivo.
+  const top=hidraArea?(side?"":`<header class="bh-hd-top"><a class="bh-hd-top-logo" href="/admin/hidra" title="Voltar ao Ao vivo"><img src="${assetUrl("images/hidra-emblema.webp")}" alt="" width="176" height="176"><span>Hidra AC</span></a></header>`):null;
   return c.page({title:pageTitle||title,body,motion:false,styles:["admin.css",...styles],scripts,top});
 }
 const panel=(title,inner,{hint="",actions="",flush=false}={})=>`<section class="bh-adm-panel${flush?" bh-adm-panel--flush":""}"><div class="bh-adm-panel-head"><div><h2>${h(title)}</h2>${hint?`<p>${h(hint)}</p>`:""}</div>${actions?`<div class="bh-adm-actions">${actions}</div>`:""}</div>${inner}</section>`;

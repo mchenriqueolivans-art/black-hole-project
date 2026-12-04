@@ -213,7 +213,8 @@ function createHttp() {
     // Conta comum que chegou ao endereço secreto do painel: mesma página inexistente de qualquer endereço.
     else if(current&&req.__viaPainel&&!u.pathname.startsWith("/admin/login"))u.pathname=painelPath.HIDDEN;
     // O layout lê este contexto para montar o menu de visitante, membro ou organização.
-    await requestContext.run({session:current,path:u.pathname},async()=>{
+    // hdSide: menu do Hidra recolhido pela pessoa (cookie bh_hd_side), para a página já vir recolhida, sem pulo ao carregar.
+    await requestContext.run({session:current,path:u.pathname,hdSide:/(?:^|;\s*)bh_hd_side=fechado(?:;|$)/.test(String(req.headers.cookie||""))?"fechado":""},async()=>{
       try {
         await route(req,res,u,current);
       } catch(error) {

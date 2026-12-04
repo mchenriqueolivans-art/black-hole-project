@@ -554,10 +554,10 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 
 
 /* Ícone de "ao vivo" antes do título (dono, 2026-12-04): ponto vermelho com ondas de transmissão. */
-.bh-hd-live{display:inline-block;width:.95em;height:.95em;margin-right:.3em;vertical-align:-.08em;overflow:visible}
-.bh-hd-live circle{fill:#ef4444}
-.bh-hd-live path{fill:none;stroke:#ef4444;stroke-width:4.2;stroke-linecap:round}
-.bh-hd-live .w1{animation:bh-hd-wave 1.6s ease-in-out infinite}
-.bh-hd-live .w2{animation:bh-hd-wave 1.6s ease-in-out .25s infinite}
+.bh-adm .bh-adm-title h1 .bh-hd-onair{display:inline-block;width:.9em;height:.9em;margin-right:.32em;vertical-align:-.06em;overflow:visible}
+.bh-hd-onair circle{fill:#ef4444}
+.bh-hd-onair path{fill:none;stroke:#ef4444;stroke-width:4.4;stroke-linecap:round}
+.bh-hd-onair .w1{animation:bh-hd-wave 1.6s ease-in-out infinite}
+.bh-hd-onair .w2{animation:bh-hd-wave 1.6s ease-in-out .25s infinite}
 @keyframes bh-hd-wave{0%,100%{opacity:1}50%{opacity:.25}}
-@media (prefers-reduced-motion:reduce){.bh-hd-live path{animation:none}}
+@media (prefers-reduced-motion:reduce){.bh-hd-onair path{animation:none}}

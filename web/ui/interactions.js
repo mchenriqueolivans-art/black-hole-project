@@ -413,10 +413,10 @@
   var btn=document.querySelector("[data-hd-side-toggle]"),shell=document.querySelector(".bh-adm-shell");
   if(!btn||!shell||!document.querySelector(".bh-adm-side"))return;
   function set(closed,save){
-    shell.classList.toggle("is-side-closed",closed);btn.setAttribute("aria-expanded",closed?"false":"true");
-    if(save){try{localStorage.setItem("bh-hd-side",closed?"fechado":"aberto");}catch(e){}}
+    shell.classList.toggle("is-side-closed",closed);btn.setAttribute("aria-expanded",closed?"false":"true");var t=closed?"Abrir o menu":"Recolher o menu";btn.setAttribute("aria-label","Hidra AC: "+t.toLowerCase());btn.setAttribute("title",t);
+    if(save){document.cookie="bh_hd_side="+(closed?"fechado":"aberto")+";path=/;max-age=31536000;SameSite=Lax";try{localStorage.setItem("bh-hd-side",closed?"fechado":"aberto");}catch(e){}}
   }
   var saved="";try{saved=localStorage.getItem("bh-hd-side")||"";}catch(e){}
-  if(saved==="fechado"){shell.classList.add("no-anim");set(true,false);requestAnimationFrame(function(){requestAnimationFrame(function(){shell.classList.remove("no-anim");});});}
+  if(saved==="fechado"&&!shell.classList.contains("is-side-closed")&&!/bh_hd_side=aberto/.test(document.cookie)){shell.classList.add("no-anim");set(true,true);requestAnimationFrame(function(){requestAnimationFrame(function(){shell.classList.remove("no-anim");});});}
   btn.addEventListener("click",function(){set(!shell.classList.contains("is-side-closed"),true);});
 })();

@@ -585,20 +585,57 @@
 .bh-adm-check--test span{display:grid;gap:.2rem}
 .bh-adm-check--test b{color:#fff;font-size:var(--bh-text-sm)}
 
-/* Topo do Hidra AC (dono, 2026-12-04): só a logo; ela recolhe/abre o menu do lado. */
-.bh-hd-top .bh-hd-top-inner{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:min(110rem,100% - 2.5rem);margin-inline:auto;min-height:3.75rem}
-.bh-hd-top-logo{display:inline-flex;align-items:center;gap:.6rem;padding:.3rem .7rem .3rem .3rem;border:1px solid transparent;border-radius:12px;background:none;color:#fff;
-  font:inherit;font-weight:700;font-size:1.02rem;letter-spacing:.01em;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
-.bh-hd-top-logo img{width:2.4rem;height:auto;filter:drop-shadow(0 0 10px rgba(168,85,247,.45))}
-.bh-hd-top-logo:hover{background:rgba(124,58,237,.14);border-color:rgba(196,166,255,.2)}
-.bh-hd-top-logo:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
-.bh-hd-top-exit{font-size:.85rem;color:var(--adm-mute,#a79fc4);text-decoration:none}
-.bh-hd-top-exit:hover{color:#fff}
-.bh-adm-shell{transition:grid-template-columns .25s ease}
-.bh-adm-shell.no-anim,.bh-adm-shell.no-anim .bh-adm-side{transition:none}
-.bh-adm-side{transition:transform .25s ease,opacity .2s ease}
-.bh-adm-shell.is-side-closed{grid-template-columns:0 minmax(0,1fr);column-gap:0;width:min(110rem,100% - 2.5rem)}
-.bh-adm-shell.is-side-closed .bh-adm-side{transform:translateX(-110%);opacity:0;visibility:hidden;pointer-events:none;overflow:hidden}
-@media (max-width:860px){.bh-adm-shell.is-side-closed{grid-template-columns:1fr}.bh-adm-shell.is-side-closed .bh-adm-side{display:none}}
-@media (prefers-reduced-motion:reduce){.bh-adm-shell,.bh-adm-side{transition:none}}
-.bh-hd-top a.bh-hd-top-logo{text-decoration:none}
+/* Hidra AC (dono, 2026-12-04): logo e menu do lado são uma peça só. A logo (sem fundo) fica no topo do menu;
+   clicar recolhe o menu num trilho de ícones e clicar de novo abre. Sem o topo do site nessas páginas. */
+.bh-adm--hidra .bh-adm-shell{padding-top:1.25rem;transition:grid-template-columns .28s cubic-bezier(.2,.7,.2,1)}
+.bh-adm--hidra .bh-adm-side{top:1.25rem;max-height:calc(100vh - 2.5rem);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(167,139,250,.35) transparent;gap:.9rem}
+.bh-adm--hidra .bh-adm-side::-webkit-scrollbar{width:6px}
+.bh-adm--hidra .bh-adm-side::-webkit-scrollbar-thumb{border-radius:6px;background:rgba(167,139,250,.35)}
+@media (max-height:820px) and (min-width:861px){.bh-adm--hidra .bh-adm-nav a{padding-block:.5rem}.bh-adm--hidra .bh-adm-side{gap:.6rem}.bh-adm--hidra .bh-adm-who{display:none}}
+.bh-hd-brand{position:relative;display:flex;align-items:center;gap:.7rem;width:100%;padding:.35rem .45rem .95rem;border:0;border-bottom:1px solid var(--adm-edge);
+  background:none;color:#fff;font:inherit;text-align:left;cursor:pointer;border-radius:12px 12px 0 0}
+.bh-hd-brand img{flex:none;width:3.2rem;height:3.2rem;object-fit:contain;filter:drop-shadow(0 0 12px rgba(168,85,247,.55));transition:transform .25s ease,filter .25s ease}
+.bh-hd-brand:hover img{transform:scale(1.06);filter:drop-shadow(0 0 16px rgba(168,85,247,.8))}
+.bh-hd-brand-txt{display:grid;gap:.05rem;min-width:0;flex:1}
+.bh-hd-brand-txt small{font-size:.6rem;letter-spacing:.2em;font-weight:700;text-transform:uppercase;color:var(--adm-mute)}
+.bh-hd-brand-txt strong{font-size:1.12rem;font-weight:800;font-stretch:125%;line-height:1.1;white-space:nowrap}
+.bh-hd-brand-arrow{flex:none;color:var(--adm-mute);transition:transform .28s ease,color .15s ease}
+.bh-hd-brand:hover .bh-hd-brand-arrow{color:#fff}
+.bh-hd-brand:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+.bh-hd-exit{display:flex;align-items:center;gap:.7rem;padding:.6rem .7rem;border-radius:10px;color:var(--adm-mute);font-size:var(--bh-text-sm);font-weight:600;text-decoration:none;border-top:1px solid var(--adm-edge);border-radius:0;padding-top:.85rem}
+.bh-hd-exit svg{flex:none}
+.bh-hd-exit:hover{color:#fff}
+.bh-adm--hidra .bh-adm-nav a,.bh-hd-exit{white-space:nowrap}
+.bh-adm--hidra .bh-adm-nav a{position:relative}
+/* Recolhido: trilho fino só com a logo e os ícones */
+.bh-adm--hidra .bh-adm-shell.is-side-closed{grid-template-columns:4.6rem minmax(0,1fr)}
+.bh-adm-shell.no-anim,.bh-adm-shell.no-anim *{transition:none!important}
+.is-side-closed .bh-hd-side{padding:.8rem .5rem}
+.is-side-closed .bh-hd-brand{justify-content:center;padding:.3rem 0 .85rem}
+.is-side-closed .bh-hd-brand img{width:2.9rem;height:2.9rem}
+.is-side-closed .bh-hd-brand-txt,.is-side-closed .bh-hd-side .bh-adm-nav a>span,.is-side-closed .bh-hd-exit span,
+.is-side-closed .bh-hd-side .bh-adm-who,.is-side-closed .bh-hd-side .bh-adm-nav-group{display:none}
+.is-side-closed .bh-hd-brand-arrow{position:absolute;right:-.2rem;bottom:.25rem;width:14px;height:14px;transform:rotate(180deg)}
+.is-side-closed .bh-hd-side .bh-adm-nav a,.is-side-closed .bh-hd-exit{justify-content:center;padding:.65rem 0}
+.is-side-closed .bh-hd-side .bh-adm-nav-badge{position:absolute;top:.25rem;right:.35rem;min-width:1rem;height:1rem;padding:0 .25rem;font-size:.6rem;line-height:1rem}
+/* Topo mínimo das telas cheias (Telas, página do jogador) */
+.bh-hd-top{width:min(110rem,100% - 2.5rem);margin:1rem auto 0}
+.bh-hd-top-logo{display:inline-flex;align-items:center;gap:.6rem;color:#fff;font-weight:800;font-stretch:125%;font-size:1.05rem;text-decoration:none}
+.bh-hd-top-logo img{width:2.5rem;height:2.5rem;object-fit:contain;filter:drop-shadow(0 0 12px rgba(168,85,247,.55))}
+@media (max-width:860px){
+  .bh-adm--hidra .bh-adm-side{position:static;max-height:none}
+  .bh-adm--hidra .bh-adm-shell.is-side-closed{grid-template-columns:1fr}
+  .is-side-closed .bh-hd-side .bh-adm-nav,.is-side-closed .bh-hd-exit,.is-side-closed .bh-hd-side .bh-adm-who{display:none}
+  .is-side-closed .bh-hd-brand{justify-content:flex-start;border-bottom:0;padding-bottom:.3rem}
+  .is-side-closed .bh-hd-brand-txt{display:grid}
+  .is-side-closed .bh-hd-brand-arrow{position:static;width:18px;height:18px;transform:rotate(-90deg)}
+}
+@media (prefers-reduced-motion:reduce){.bh-adm--hidra .bh-adm-shell,.bh-hd-brand img,.bh-hd-brand-arrow{transition:none}}
+/* Trilho: nome do item numa dica ao lado do ícone (mouse, Tab e toque) — o menu recolhido não vira só ícones mudos. */
+.is-side-closed .bh-hd-side{overflow:visible}
+.is-side-closed .bh-hd-side [data-tip]{position:relative}
+.is-side-closed .bh-hd-side [data-tip]::after{content:attr(data-tip);position:absolute;left:calc(100% + .7rem);top:50%;z-index:20;transform:translate(-4px,-50%);
+  padding:.35rem .6rem;border-radius:8px;white-space:nowrap;font-size:.8rem;font-weight:600;color:#fff;background:#1a1030;border:1px solid rgba(196,166,255,.25);
+  box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .12s ease,transform .12s ease}
+.is-side-closed .bh-hd-side [data-tip]:hover::after,.is-side-closed .bh-hd-side [data-tip]:focus-visible::after,.is-side-closed .bh-hd-side [data-tip]:active::after{opacity:1;transform:translate(0,-50%)}
+@media (max-width:860px){.is-side-closed .bh-hd-side [data-tip]::after{display:none}}
