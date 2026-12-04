@@ -170,9 +170,9 @@ test("API do app: código errado, JSON inválido, rota desconhecida e limite por
 
 test("menu: o item Hidra AC aparece só para a organização e abre o painel",async()=>{
   const member=await (await get("/minha-conta",sAna)).text();
-  assert.doesNotMatch(member,/>Hidra AC</);
+  assert.doesNotMatch(member,/>Hidra Anti Cheater</);
   const org=await (await get("/minha-conta",sOrg)).text();
-  assert.match(org,/href="\/admin\/hidra"[^>]*>Hidra AC</);
+  assert.match(org,/href="\/admin\/hidra"[^>]*>Hidra Anti Cheater</);
 });
 
 test("aba Telas mostra o último print de cada PC e marca tela preta",async()=>{

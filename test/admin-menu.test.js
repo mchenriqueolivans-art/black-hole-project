@@ -19,14 +19,17 @@ test("admin da lista vê Campeonatos e Painel no menu mesmo sem sessão de paine
   const html=at({userId:"100000000000000002",csrf,isAdmin:false,adminExpired:false});
   const m=menu(html);
   assert.match(m,/href="\/admin\/campeonatos"[^>]*>Campeonatos</);
-  assert.match(m,/href="\/admin"[^>]*>Painel</);
-  assert.match(html,/href="\/admin"[^>]*>Painel</,"Painel também no topo");
+  assert.match(m,/href="\/admin"[^>]*>Painel de controle</);
+  assert.match(m,/bh-account-head">Administração</);
+  const topo=html.slice(html.indexOf('aria-label="Principal"'),html.indexOf('<details class="bh-account">'));
+  assert.doesNotMatch(topo,/>Painel/,"Painel não fica mais solto no topo");
 });
 
 test("conta comum não vê área de organização",()=>{
   const html=at({userId:"200000000000000009",csrf,isAdmin:false,adminExpired:false});
   assert.doesNotMatch(html,/\/admin\/campeonatos/);
-  assert.doesNotMatch(html,/>Painel</);
+  assert.doesNotMatch(html,/>Painel/);
+  assert.doesNotMatch(html,/Administração/);
 });
 
 test("sessão de painel ativa continua mostrando os links",()=>{

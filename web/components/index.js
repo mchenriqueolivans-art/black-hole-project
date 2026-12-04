@@ -43,7 +43,8 @@ function navLinks({compact=false}={}){
   const isOrg=Boolean(session&&(session.isAdmin||session.adminExpired||config.adminIds.has(String(session.userId))));
   const champOn=/^\/admin\/(campeonatos|torneio|export|pontuacao)(\/|$)/.test(path);
   const hidraArea=path==="/admin/hidra"||path.startsWith("/admin/hidra/");
-  const admin=isOrg?link("Painel","/admin",path==="/admin"||(path.startsWith("/admin/")&&!champOn&&!hidraArea)):"";
+  const adminOn=path==="/admin"||(path.startsWith("/admin/")&&!champOn&&!hidraArea);
+  const admin=isOrg?link("Painel de controle","/admin",path==="/admin"||(path.startsWith("/admin/")&&!champOn&&!hidraArea)):"";
   const champLink=isOrg?link("Campeonatos","/admin/campeonatos",champOn):"";
   // "Entrar" (só para visitante) ganha cara de botão, sem crescer.
   if(!session)return items+link("Entrar","/entrar",path==="/entrar","bh-nav-cta");
@@ -58,19 +59,22 @@ function navLinks({compact=false}={}){
   const affLink=link("Afiliados","/afiliados",affOn);
   // Anti-cheat dos campeonatos (dono, 2026-12-01): "Hidra AC" no menu é SÓ da organização e abre o
   // painel. O jogador chega em /hidra pelo endereço que o próprio app mostra.
-  const hidraLink=isOrg?link("Hidra AC","/admin/hidra",path==="/admin/hidra"||path.startsWith("/admin/hidra/")):"";
+  const hidraLink=isOrg?link("Hidra Anti Cheater","/admin/hidra",path==="/admin/hidra"||path.startsWith("/admin/hidra/")):"";
   let guildLink="";
   // Sempre no menu: é lá que se cria uma guilda ou entra com convite (dono, 2026-12-01).
   guildLink=link("Minhas guildas","/minhas-guildas",guildsOn);
-  const accountOn=profileOn||guildsOn||affOn;
+  // Administração (dono, 2026-12-04): sem "Painel" solto no topo; tudo de ADM fica num bloco próprio
+  // dentro de "Meu perfil", só para a organização.
+  const adminBlock=isOrg?`<div class="bh-account-sep" role="separator"></div><p class="bh-account-head">Administração</p>${hidraLink}${admin}${champLink}`:"";
+  const accountOn=profileOn||guildsOn||affOn||(isOrg&&(adminOn||champOn||hidraArea));
   // Carteira (dono, 2026-12-03): saldo escondido dentro do menu "Meu perfil" (no celular, no menu); clicar abre a janela (ui/carteira.js).
   const wallet=`<button type="button" class="bh-wallet-pill" data-wallet-open aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir carteira"><span aria-hidden="true">💰</span><span data-wallet-pill>R$ •••••</span><span class="bh-wallet-pill-eye" aria-hidden="true"></span></button>`;
   // Versão de cartão para dentro dos menus (dono, 2026-12-03: "melhoria visual"): ícone, rótulo, valor e seta.
   const walletCard=`<button type="button" class="bh-wallet-pill bh-wallet-card" data-wallet-open aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir carteira"><span class="bh-wc-ic" aria-hidden="true">💰</span><span class="bh-wc-txt"><small>Carteira</small><span data-wallet-pill>R$ •••••</span></span><span class="bh-wallet-pill-eye" aria-hidden="true"></span><span class="bh-wc-go" aria-hidden="true">›</span></button>`;
-  if(compact)return items+walletCard+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+champLink+hidraLink+admin+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  if(compact)return items+walletCard+link("Meu perfil","/minha-conta",profileOn)+guildLink+affLink+adminBlock+'<div class="bh-account-sep" role="separator"></div>'+logout;
   // Dono (2026-12-03): carteira visível no menu do topo, à direita de "Meu perfil".
-  return items+admin+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}${isOrg?`<div class="bh-account-sep" role="separator"></div>${champLink}${hidraLink}${link("Painel","/admin",false)}`:""}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
+  return items+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
+    <div class="bh-account-menu">${link("Meu perfil","/minha-conta",profileOn)}${guildLink}${affLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
 }
 function header(){
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">

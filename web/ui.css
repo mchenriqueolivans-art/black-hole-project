@@ -848,3 +848,5 @@ body:has(.bh-console) .bh-brand{font-size:19px}
 /* PC fraco: o vidro fica sem o desfoque do fundo (o efeito mais caro para a placa de vídeo).
    O resto do visual e todas as animações continuam iguais. */
 html.bh-lite *,html.bh-lite *::before,html.bh-lite *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* Bloco "Administração" no menu do perfil (dono, 2026-12-04). */
+.bh-account-head{margin:.4rem .7rem .2rem;font-size:.66rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#a78bfa}
