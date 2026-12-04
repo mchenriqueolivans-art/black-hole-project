@@ -121,7 +121,7 @@ test("teste de menu: a staff pede, o app recebe o comando uma vez e o resultado 
   assert.match(acoes,/Banir conta e PCs/);assert.match(acoes,/Limpar histórico deste jogador/);
   assert.ok(!(await (await get("/admin/hidra/jogador/"+player+"?aba=pc")).text()).includes('value="teste-menu"'),"aba PC sem botão");
   const geral=await (await get("/admin/hidra?aba=acoes")).text();
-  assert.ok(geral.includes('name="comando" value="teste-menu"'));assert.doesNotMatch(geral,/Parar análise|Retomar análise/,"o botão saiu das Ações");assert.match(await (await get("/admin/hidra")).text(),/Parar análise|Retomar análise/,"e foi para o Ao vivo");assert.match(geral,/Limpar histórico de todos/);
+  assert.ok(geral.includes('name="comando" value="teste-menu"'));assert.doesNotMatch(geral,/Desligar Hidra System|Iniciar Hidra System/,"o botão saiu das Ações");assert.match(await (await get("/admin/hidra")).text(),/Desligar Hidra System|Iniciar Hidra System/,"e foi para o Ao vivo");assert.doesNotMatch(geral,/Limpar histórico de todos/);assert.match(await (await get("/admin/hidra")).text(),/Limpar histórico de todos/,"limpar tudo foi para os Controles");
   assert.ok(!(await (await get("/admin/hidra?aba=alertas")).text()).includes('action="/admin/hidra/pausar"'),"topo das outras abas sem botões");
   assert.equal((await form("/admin/hidra/comando",{device_id:device.id,comando:"teste-menu",voltar:"/admin/hidra/jogador/"+player+"?aba=acoes"})).status,302);
   assert.match(await (await get("/admin/hidra?aba=acoes")).text(),/Teste de menu pedido/);

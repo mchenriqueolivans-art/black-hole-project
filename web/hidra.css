@@ -432,3 +432,113 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-hd-pager-pause:hover{background:rgba(255,255,255,.06)}
 @keyframes bh-hd-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (max-width:640px){.bh-hd-pager-pause{display:none}.bh-hd-pager-dots{display:none}}
+
+/* ---- Controles do Ao vivo (dono, 2026-12-04: "dashboard em cima, botões embaixo"; depois "menos poluição, letras melhores") ----
+   Uma fonte (a do site), pesos 500/600/700, nada de caixa-alta além do estado do sistema, texto mínimo ~13px,
+   roxo e preto; verde/vermelho só no ligar/desligar e no banir. */
+.bh-hd-sys-chip{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .75rem;margin:0 0 1.25rem;padding:.65rem 1rem;border-radius:14px;
+  text-decoration:none;color:rgba(237,233,254,.92);font-size:.9rem;border:1px solid rgba(214,196,255,.14);background:rgba(10,6,20,.55)}
+.bh-hd-sys-chip b{font-weight:700;color:#86efac}
+.bh-hd-sys-chip[data-on="0"] b{color:#fda4af}
+.bh-hd-sys-chip small{font-size:.82rem;color:var(--adm-mute,#a79fc4)}
+.bh-hd-sys-chip:hover{border-color:rgba(196,166,255,.35)}
+.bh-hd-sys-dot{flex:none;width:.6rem;height:.6rem;border-radius:50%;background:#22c55e;animation:bh-hidra-live2 2s ease-out infinite}
+[data-on="0"] .bh-hd-sys-dot{background:#f43f5e;animation:none}
+
+.bh-hd-ctl{margin-top:2.25rem;scroll-margin-top:1rem}
+.bh-hd-ctl-head{display:grid;gap:.3rem;margin-bottom:1.1rem}
+.bh-hd-ctl-head h2{margin:0;font-size:1.25rem;font-weight:700}
+.bh-hd-ctl-rule{margin:0;font-size:.88rem;color:var(--adm-mute,#a79fc4)}
+.bh-hd-ctl>.bh-hd-flash{margin-bottom:1rem;font-size:.9rem}
+.bh-hd-ctl-card{display:grid;align-content:start;gap:.85rem;padding:1.35rem;border-radius:18px;min-width:0;
+  border:1px solid rgba(214,196,255,.12);background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(124,58,237,.05)),rgba(10,6,20,.6);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.bh-hd-ctl-card h3{margin:0;font-size:1rem;font-weight:700}
+.bh-hd-ctl-card h4{margin:0 0 .6rem;font-size:.85rem;font-weight:600;color:var(--adm-mute,#a79fc4)}
+.bh-hd-ctl-card p{margin:0}
+.bh-hd-ctl-lead{font-size:.88rem;color:var(--adm-mute,#a79fc4)}
+.bh-hd-ctl-sys{grid-template-columns:minmax(0,1fr) minmax(14rem,20rem);align-items:center;margin-bottom:1rem}
+.bh-hd-ctl-sys .bh-hd-more{grid-column:1/-1}
+.bh-hd-ctl-sys-state{display:flex;gap:.8rem;align-items:center}
+.bh-hd-ctl-sys-state .bh-hd-sys-dot{width:.8rem;height:.8rem}
+.bh-hd-ctl-sys h3{font-size:1.2rem;font-weight:600}
+.bh-hd-ctl-sys h3 b{font-weight:700;color:#86efac;letter-spacing:.02em}
+.bh-hd-ctl-sys[data-on="0"] h3 b{color:#fda4af}
+.bh-hd-ctl-sys p{margin-top:.2rem;font-size:.85rem;color:var(--adm-mute,#a79fc4)}
+.bh-hd-ctl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.bh-hd-ctl-player{grid-column:1/-1}
+.bh-hd-ctl-form{margin:0;display:grid;gap:.5rem}
+.bh-hd-ctl-form label{font-size:.85rem;color:var(--adm-mute,#a79fc4)}
+.bh-hd-ctl-form p{font-size:.9rem;line-height:1.5}
+.bh-hd-ctl-off,.bh-hd-ctl-hint{font-size:.88rem;color:var(--adm-mute,#a79fc4)}
+.bh-hd-ctl-note{display:grid;gap:.2rem;margin-bottom:.7rem!important;padding:.65rem .85rem;border-radius:12px;font-size:.88rem;
+  color:var(--adm-mute,#a79fc4);background:rgba(124,58,237,.12)}
+.bh-hd-ctl-note span{color:#fff;font-size:.92rem}
+.bh-hd-ctl-note[data-tone="danger"]{background:rgba(244,63,94,.1)}
+.bh-hd-ctl-hint{margin-top:.5rem!important}
+.bh-hd-ctl-who{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
+.bh-hd-ctl-who a{color:#fff;font-size:1.05rem;font-weight:600;text-decoration:none}
+.bh-hd-ctl-who a:hover{text-decoration:underline}
+.bh-hd-ctl-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.bh-hd-ctl-pair>div{min-width:0;padding:1rem;border-radius:14px;background:rgba(0,0,0,.25)}
+.bh-hd-pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto;gap:.6rem;align-items:center}
+.bh-hd-pick .bh-input{min-width:0;width:100%}
+/* "Como funciona": a explicação longa fica escondida */
+.bh-hd-more{font-size:.85rem;color:var(--adm-mute,#a79fc4)}
+.bh-hd-more summary{cursor:pointer;width:max-content;list-style:none}
+.bh-hd-more summary::-webkit-details-marker{display:none}
+.bh-hd-more summary::after{content:" ›";display:inline-block;transition:transform .15s ease}
+.bh-hd-more[open] summary::after{transform:rotate(90deg)}
+.bh-hd-more summary:hover{color:#ddd6fe}
+.bh-hd-more p{margin-top:.5rem!important;line-height:1.55;max-width:60ch}
+
+/* Botão grande do painel de controle */
+.bh-hd-big{display:flex;align-items:center;justify-content:center;width:100%;min-height:3rem;padding:.7rem 1.1rem;border-radius:14px;cursor:pointer;
+  font:inherit;font-size:.98rem;font-weight:600;color:#fff;list-style:none;border:1px solid rgba(196,166,255,.35);background:#7c3aed;
+  transition:background-color .15s ease,border-color .15s ease,transform .15s ease}
+.bh-hd-big::-webkit-details-marker{display:none}
+.bh-hd-big:hover{background:#8b5cf6;transform:translateY(-1px)}
+.bh-hd-big:focus-visible{outline:2px solid #c4b5fd;outline-offset:3px}
+.bh-hd-big[data-tone="on"]{border-color:transparent;background:#16a34a}
+.bh-hd-big[data-tone="on"]:hover{background:#22c55e}
+.bh-hd-big[data-tone="off"]{border-color:transparent;background:#be123c}
+.bh-hd-big[data-tone="off"]:hover{background:#e11d48}
+.bh-hd-big[data-tone="ghost"]{background:transparent}
+.bh-hd-big[data-tone="ghost"]:hover{background:rgba(124,58,237,.16)}
+.bh-hd-big[data-tone="danger-ghost"]{background:transparent;border-color:rgba(244,63,94,.45);color:#fda4af}
+.bh-hd-big[data-tone="danger-ghost"]:hover{background:rgba(244,63,94,.1)}
+.bh-hd-ctl-wipe[open]>summary{margin-bottom:.8rem}
+.bh-hd-ctl-wipe .bh-hd-ctl-form{padding:1rem;border-radius:14px;border:1px solid rgba(244,63,94,.35);background:rgba(18,10,14,.8)}
+.bh-hd-flash.is-warn,.bh-hd-suspect-note{border-color:rgba(196,166,255,.35);background:rgba(124,58,237,.14)}
+@media (max-width:860px){.bh-hd-ctl-sys{grid-template-columns:1fr}.bh-hd-ctl-grid,.bh-hd-ctl-pair{grid-template-columns:1fr}.bh-hd-pick{grid-template-columns:1fr}.bh-hd-ctl-card{padding:1.1rem}}
+@media (prefers-reduced-motion:reduce){.bh-hd-sys-dot{animation:none}.bh-hd-big{transition:none}}
+
+/* ---- Painel do Hidra mais calmo (dono, 2026-12-04: "poluição visual, letras feias") ----
+   Vale para toda a área Hidra do /admin (este CSS só carrega nas telas do Hidra; .bh-adm deixa a página /hidra do
+   jogador de fora). Etiquetas sem caixa-alta e sem fonte de código, pesos 600/700, texto mínimo ~13px, menos borda. */
+.bh-adm .bh-hd-sev,.bh-adm .bh-hd-verdict,.bh-adm .bh-hd-tag{text-transform:none;letter-spacing:0;font-family:inherit;font-weight:600;font-size:.8rem;line-height:1.45}
+.bh-adm .bh-hd-sev{padding:.12rem .55rem;border-radius:999px}
+.bh-adm .bh-hd-verdict{padding:.12rem .6rem}
+.bh-adm .bh-hd-tag{padding:.1rem .5rem;border-radius:999px;border-color:transparent}
+.bh-adm .bh-hd-sub,.bh-adm .bh-adm-panel-hint{font-size:.85rem;line-height:1.5}
+.bh-adm .bh-hd-dc-facts dt{text-transform:none;letter-spacing:0;font-size:.82rem;font-weight:600;color:var(--adm-mute,#a79fc4)}
+.bh-adm .bh-hd-ptabs span,.bh-adm .bh-hd-link,.bh-adm .bh-hd-shot-time{font-size:.8rem;font-weight:600}
+.bh-adm .bh-hd-hash{font-size:.8rem}
+.bh-adm .bh-hd-pc-grid dd{font-family:inherit;font-size:.9rem}
+.bh-adm .bh-hd-hero-txt b{font-weight:700;font-size:2.1rem}
+.bh-adm .bh-hd-hero-txt span{font-weight:600;font-size:.95rem}
+.bh-adm .bh-hd-hero-txt small{font-size:.82rem}
+.bh-adm .bh-hd-hero[data-tone="alerta"] svg{animation:none}
+.bh-adm .bh-hd-hero{border-color:rgba(214,196,255,.12)}
+.bh-adm .bh-hd-hero[data-tone="alerta"]{border-color:rgba(248,113,113,.35)}
+.bh-adm .bh-hd-hero[data-tone="aviso"]{border-color:rgba(251,191,36,.3)}
+.bh-adm .bh-hd-detail{font-size:.85rem;font-weight:400}
+.bh-adm .bh-hd-screen-info small{font-size:.8rem}
+@media (max-width:640px){.bh-adm .bh-hd-screen-info small{font-size:.78rem}}
+.bh-adm .bh-hd-clamp{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.bh-adm .bh-hd-clamp.is-open{display:block}
+.bh-hd-clamp-btn{padding:0;margin-top:.15rem;border:0;background:none;cursor:pointer;font:inherit;font-size:.82rem;color:#c4b5fd}
+.bh-hd-clamp-btn:hover{text-decoration:underline}
+.bh-adm .bh-table th{text-transform:none;letter-spacing:0;font-size:.85rem;font-weight:600}
+.bh-adm .bh-hd-reasons{font-size:.85rem;gap:.35rem}
+.bh-adm .bh-hd-reasons small{font-size:.8rem;font-weight:600}

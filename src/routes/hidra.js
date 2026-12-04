@@ -19,7 +19,7 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("..
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
 const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -180,7 +180,7 @@ async function handleAdmin(req,res,u,session){
   if(req.method==="GET"){
     if(p==="/admin/hidra"){
       const tid=Number(u.searchParams.get("torneio"))||null;
-      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||"",auditType:u.searchParams.get("tipo")||"",rules:{saved:u.searchParams.get("salvo")==="1"},demo:Math.min(96,Number(u.searchParams.get("teste"))||0)}));return true;
+      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||"",auditType:u.searchParams.get("tipo")||"",rules:{saved:u.searchParams.get("salvo")==="1"},target:u.searchParams.get("alvo")||"",done:u.searchParams.get("feito")||"",demo:Math.min(96,Number(u.searchParams.get("teste"))||0)}));return true;
     }
     const player=/^\/admin\/hidra\/jogador\/(\d{16,22})$/.exec(p);
     if(player){auditView(session,"hidra.view.player",player[1],null);send(res,200,view.adminPlayer(session,player[1],{tab:u.searchParams.get("aba")||""}));return true;}
@@ -229,6 +229,8 @@ async function handleAdmin(req,res,u,session){
   if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}
   const back=String(form.get("voltar")||"");
   const safeBack=/^\/admin\/hidra(?:\/jogador\/\d{16,22})?(?:\?[\w=&%-]{0,120})?$/.test(back)?back:"/admin/hidra";
+  // Painel de controle do Ao vivo (dono, 2026-12-04): depois da ação, um aviso curto do que aconteceu (?feito=...).
+  let done="";
   try{
     if(p==="/admin/hidra/achado")hidra.decideFinding(session.userId,Number(form.get("id")),String(form.get("acao")||""),{note:form.get("nota")||""});
     else if(p==="/admin/hidra/limpar-jogador"){
@@ -236,21 +238,28 @@ async function handleAdmin(req,res,u,session){
       hidra.wipePlayer(session.userId,String(form.get("discord_id")||""));
     }
     else if(p==="/admin/hidra/regras/restaurar")require("../hidra-regras").restore(session.userId,Number(form.get("id")));
-    else if(p==="/admin/hidra/pausar")hidra.setPaused(session.userId,String(form.get("acao")||"")==="parar");
+    else if(p==="/admin/hidra/pausar"){const off=String(form.get("acao")||"")==="parar";hidra.setPaused(session.userId,off);done=off?"desligado":"ligado";}
     else if(p==="/admin/hidra/limpar"){
       // Irreversível: só com a palavra digitada.
       if(String(form.get("confirmar")||"").trim().toUpperCase()!=="LIMPAR")throw new hidra.HidraError(400,"confirm","Para limpar o histórico, digite LIMPAR no campo de confirmação.");
-      hidra.wipeCollected(session.userId);
+      hidra.wipeCollected(session.userId);done="limpo";
     }
     else if(p==="/admin/hidra/assinatura")require("../hidra-assinaturas").addSignature(session.userId,{kind:String(form.get("tipo")||""),value:String(form.get("valor")||""),label:String(form.get("nome")||""),severity:String(form.get("gravidade")||"high"),autoBan:form.get("confirmado")==="1"});
     else if(p==="/admin/hidra/teclas")require("../hidra-assinaturas").setProbeKeys(session.userId,String(form.get("teclas")||""));
     else if(p==="/admin/hidra/jogos")require("../hidra-assinaturas").setGameExes(session.userId,String(form.get("jogo")||""),String(form.get("exes")||""));
     else if(p==="/admin/hidra/assinatura/remover")require("../hidra-assinaturas").removeSignature(session.userId,Number(form.get("id")));
     else if(p==="/admin/hidra/comando")hidra.requestCommand(session.userId,Number(form.get("device_id")),String(form.get("comando")||""));
-    else if(p==="/admin/hidra/banir")hidra.ban(session.userId,String(form.get("discord_id")||""),String(form.get("motivo")||""));
+    else if(p==="/admin/hidra/banir"){hidra.ban(session.userId,String(form.get("discord_id")||""),String(form.get("motivo")||""));done="banido";}
+    else if(p==="/admin/hidra/suspeito"){
+      // Painel de controle: marcar ou tirar "Suspeito de cheater" (sem banir).
+      const V=require("../hidra-veredito"),who=String(form.get("discord_id")||"");
+      if(String(form.get("acao")||"")==="tirar"){V.clearSuspect(session.userId,who);done="sem-suspeita";}
+      else{V.markSuspect(session.userId,who,String(form.get("motivo")||""));done="suspeito";}
+    }
+    else if(p==="/admin/hidra/teste-menu-todos"){const r=hidra.menuTestAll(session.userId);done="menu-"+r.sent;}
     else if(p==="/admin/hidra/fila/liberar")require("../hidra-veredito").release(session.userId,String(form.get("discord_id")||""),{note:String(form.get("nota")||"")});
     else if(p==="/admin/hidra/veredito/limites")require("../hidra-veredito").setLimits(session.userId,{graves:form.get("graves"),medios:form.get("medios"),dias:form.get("dias")});
-    else if(p==="/admin/hidra/desbanir")hidra.liftBan(session.userId,String(form.get("discord_id")||""));
+    else if(p==="/admin/hidra/desbanir"){hidra.liftBan(session.userId,String(form.get("discord_id")||""));done="desbanido";}
     else if(p==="/admin/hidra/servidor"){
       // Aba Discord: marca/desmarca um servidor como de cheat (vale para todos os jogadores).
       const D=require("../hidra-discord");
@@ -266,7 +275,9 @@ async function handleAdmin(req,res,u,session){
     if(error instanceof hidra.HidraError){errorPage(res,error.status,error.message);return true;}
     throw error;
   }
-  redirect(res,safeBack);return true;
+  // Só as ações do painel de controle (controle=1, Ao vivo) voltam com o aviso; as outras telas não mostram ?feito.
+  const target=done&&form.get("controle")==="1"&&/^\/admin\/hidra(?:\?|$)/.test(safeBack)?safeBack+(safeBack.includes("?")?"&":"?")+"feito="+done+"#controles":safeBack;
+  redirect(res,target);return true;
 }
 
 module.exports={handleDevice,handleMember,handleAdmin,installer,installerDir};

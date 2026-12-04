@@ -61,7 +61,9 @@ const CODE_LABEL={
   FINGERPRINT_NEAR:"Cheat recompilado (parecido com um conhecido)",EVIDENCE_COVERAGE:"O que o Hidra conseguiu conferir",EVIDENCE_GAP:"Fonte de prova sem leitura",
   APP_DISCONNECTED:"Desconectou o PC do Hidra AC",
   PE_PROFILE_MATCH:"Programa igual a cheat cadastrado",
-  WATCH_TOKEN_BANNED:"PC tem conta antiga banida"
+  WATCH_TOKEN_BANNED:"PC tem conta antiga banida",
+  // Painel de controle (dono, 2026-12-04): motivo da fila quando a staff marca o jogador como suspeito.
+  MANUAL_SUSPECT:"Marcado suspeito pela staff"
 };
 // Etiquetas curtas (como nas ferramentas de telagem): IMP injetor, MSQ disfarce, ELV elevado...
 const TAG={HW_LINK_BANNED:"PC",DISCORD_CHEAT_GUILD:"DC",CHEAT_FILE_NAME:"NOME",INJECTOR_IMPORTS:"IMP",MASQUERADE:"MSQ",ELEVATED_PROCESS:"ELV",WINDOW_HIDDEN_FROM_CAPTURE:"HID",OVERLAY_WINDOW:"OVL",
@@ -108,7 +110,7 @@ function downloadPage({inst=null,ban=null}={}){
 function adminKit(){return require("./admin");}
 const form=(session,action,fields,label,variant="ghost",back="")=>`<form method="post" action="${h(action)}" class="bh-hd-inline">${adminKit().csrf(session)}${back?`<input type="hidden" name="voltar" value="${h(back)}">`:""}${Object.entries(fields).map(([k,v])=>`<input type="hidden" name="${h(k)}" value="${h(String(v))}">`).join("")}${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
 
-function liveTab(session,tournamentId,back){
+function liveTab(session,tournamentId,back,{target="",done=""}={}){
   const {panel,table}=adminKit();
   const board=hidra.liveBoard({tournamentId});
   const now=Date.now();
@@ -118,8 +120,11 @@ function liveTab(session,tournamentId,back){
     <select class="bh-input" id="hd-t" name="torneio" data-hidra-autosubmit aria-label="Campeonato"><option value="">Todos os PCs</option>
     ${events.map(t=>`<option value="${Number(t.id)}"${Number(t.id)===tournamentId?" selected":""}>${h(t.title)}${t.status==="closed"?" · em andamento":""}</option>`).join("")}</select>
     <noscript><button class="bh-btn" type="submit">Filtrar</button></noscript></form>`;
+  // Selo do veredito na tabela (dono, 2026-12-04): Suspeito (alertas ou marcado pela staff) e Detectado (banido).
+  const verdicts=require("../../src/hidra-veredito").verdicts();
+  const seal=id=>{const v=verdicts.get(String(id));return v&&v.verdict!=="limpo"?" "+require("./hidra-fila").verdictBadge(v):"";};
   const rows=board.devices.map(d=>`<tr data-st="${h(d.status)}">
-      <td><a href="/admin/hidra/jogador/${h(d.discord_id)}"><b>${h(d.name)}</b></a><small class="bh-hd-sub">${h(d.device_name)} · v${h(d.app_version||"?")}${d.monitors>1?` · <span class="bh-hd-warn">${d.monitors} monitores</span>`:""}${d.admin?"":" · sem admin"}</small></td>
+      <td><a href="/admin/hidra/jogador/${h(d.discord_id)}"><b>${h(d.name)}</b></a>${seal(d.discord_id)}<small class="bh-hd-sub">${h(d.device_name)} · v${h(d.app_version||"?")}${d.monitors>1?` · <span class="bh-hd-warn">${d.monitors} monitores</span>`:""}${d.admin?"":" · sem admin"}</small></td>
       <td>${pill(d.status)}${d.debugger?' <span class="bh-hd-sev" data-sev="high">Depurador</span>':""}</td>
       <td>${h(gameName(d.game_id))}</td>
       <td>${d.servicesOff.length?`<span class="bh-hd-warn">${h(d.servicesOff.join(", "))}</span>`:"Todos ligados"}</td>
@@ -140,11 +145,14 @@ function liveTab(session,tournamentId,back){
     ${card("/admin/hidra?aba=fila",suspects?"alerta":"ok","Fila de revisão",suspects,suspects?(suspects===1?"jogador suspeito":"jogadores suspeitos"):"nenhum suspeito",'<path d="M4 6h11M4 12h11M4 18h7"/><path d="m15.5 17 2 2 3.5-4"/>')}
     ${card("/admin/hidra?aba=jogadores",quiet||count("servicos")?"aviso":"ok","Sem sinal",quiet,count("servicos")?count("servicos")+" com serviço desligado":"fecharam o app ou caíram",'<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5v.01"/><path d="M4 4l16 16"/>')}
   </nav>`;
-  return `${require("./hidra-jogadores").analysisBar(session,back)}${heroes}
+  const C=require("./hidra-controle");
+  // Dashboard em cima, botões embaixo (dono, 2026-12-04). No topo fica só o estado do Hidra System (atalho para os Controles).
+  return `${C.systemChip()}${heroes}
     ${panel("PCs conectados",table("PCs com o Hidra AC",'<th>Jogador</th><th>Situação</th><th>Jogo aberto</th><th>Serviços</th><th>Alertas</th><th>Último sinal</th>',rows,
       tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado agora.",6),
       {hint:"Atualiza sozinho a cada 10 s.",actions:picker,flush:true})}
-    ${missing}`;
+    ${missing}
+    ${C.controls(session,back,{target,tournamentId,done})}`;
 }
 
 const REASON_LABEL={periodico:"automático",achado:"por alerta",pedido:"pedido pela staff"};
@@ -263,7 +271,7 @@ function findingRows(session,list,back,{showPlayer=true}={}){
     </li>`).join("");
 }
 
-function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0}={}){
+function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done=""}={}){
   const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
@@ -273,7 +281,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   const current=tabs.some(([k])=>k===tab)?tab:"ao-vivo";
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
   let content="";
-  if(current==="ao-vivo")content=liveTab(session,tournamentId,back);
+  if(current==="ao-vivo")content=liveTab(session,tournamentId,back,{target,done});
   else if(current==="telas")content=screensTab(session,tournamentId,back,demo);
   else if(current==="fila")content=require("./hidra-fila").queueTab(session,back);
   else if(current==="jogadores")content=J.playersTab(session,q,back);
@@ -287,22 +295,22 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
       <td><a href="/admin/hidra/jogador/${h(b.discord_id)}">${h(b.name)}</a></td><td>${h(b.reason)}</td><td>${h(when(b.created_at))}</td>
       <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),
     {hint:"O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.",flush:true});
-  const TITLES={"ao-vivo":["Ao vivo","Quem está jogando com o Hidra AC agora."],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
+  const TITLES={"ao-vivo":["Ao vivo","Quem está jogando com o Hidra AC agora. Os controles ficam embaixo."],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
     fila:["Fila de revisão"+(suspects?" ("+suspects+")":""),"O Hidra dá um veredito para cada jogador. Aqui ficam só os suspeitos: a staff olha esta fila, não o painel inteiro."],
     alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
     jogadores:["Jogadores","Todo mundo que já usou o Hidra AC. Clique num jogador para ver o PC e o histórico."],
     auditoria:["Auditoria","Quem da staff fez o quê no Hidra AC e quem abriu os dados de cada jogador."],
-    acoes:["Ações","Botões do Hidra AC: teste de menu e apagar dados. Parar ou retomar a análise fica no Ao vivo."],
+    acoes:["Ações","Teste de menu PC por PC. Ligar/desligar o Hidra System, teste de menu em todos, suspeito, banir e limpar o histórico de todos ficam nos Controles do Ao vivo."],
     assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
-  // No Ao vivo a situação já aparece junto do botão (analysisBar); nas outras abas fica a faixa vermelha.
+  // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
   if(current!=="ao-vivo")content=J.pausedBanner()+content;
   // Telas em tela cheia (dono, 2026-12-03): sem o menu do lado, só "← Voltar", para caber mais telas.
   if(current==="telas")return shell(session,"hidra-telas",{title:TITLES.telas[0],pageTitle:"Hidra AC · Telas",lead:TITLES.telas[1],
     crumbs:[["Hidra AC","/admin/hidra"],["Telas"]],actions:c.button({label:"← Voltar",href:"/admin/hidra"+(tournamentId?"?torneio="+Number(tournamentId):""),variant:"ghost",size:"sm"}),
-    content,styles:["hidra.css"],scripts:["ui/hidra-painel.js"],side:false});
+    content,styles:["hidra.css"],scripts:["ui/hidra-painel.js","ui/hidra-calma.js"],side:false});
   return shell(session,"hidra-"+current,{title:TITLES[current][0],pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
-    content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js"]:[]});
+    content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 
 /*
@@ -316,14 +324,13 @@ function menuButton(session,x,back){
   return form(session,"/admin/hidra/comando",{device_id:x.id,comando:"teste-menu"},"Teste de menu","primary",back);
 }
 function actionsTab(session,back){
-  const J=require("./hidra-jogadores");
   const {panel,table}=adminKit();
   const online=hidra.liveBoard({}).devices.filter(d=>d.online);
   const rows=online.map(d=>`<tr><td><a href="/admin/hidra/jogador/${h(d.discord_id)}"><b>${h(d.name)}</b></a><small class="bh-hd-sub">${h(d.device_name||"PC")} · v${h(d.app_version||"?")}</small></td>
       <td>${h(gameName(d.game_id))}</td><td>${menuButton(session,d,back)}</td></tr>`).join("");
-  // Parar/Retomar a análise de todos os PCs fica no topo do Ao vivo (dono, 2026-12-02).
-  return panel("Teste de menu (revelar cheat escondido)",table("PCs conectados agora",'<th>Jogador</th><th>Jogo aberto</th><th></th>',rows,"Nenhum PC conectado agora.",3),{hint:MENU_HINT,flush:true})
-    +panel("Apagar dados",J.wipeAllForm(session,back),{hint:"Apaga alertas, prints, telagens e arquivos vistos de todos os jogadores. Para apagar de um jogador só, use a aba Ações na página dele."});
+  // Ligar/desligar, teste de menu em todos e "Limpar histórico de todos" ficam nos Controles do Ao vivo (dono, 2026-12-04).
+  return panel("Teste de menu (revelar cheat escondido)",table("PCs conectados agora",'<th>Jogador</th><th>Jogo aberto</th><th></th>',rows,"Nenhum PC conectado agora.",3),
+    {hint:MENU_HINT+" Para mandar para todos de uma vez, use “Teste de menu em todos” nos Controles do Ao vivo.",flush:true});
 }
 
 // ---- página do jogador (dono, 2026-12-02): abas Linha do tempo (registro com horário), Prints, Avisos e PC ----
@@ -398,7 +405,7 @@ function discordTab(session,d,dc,back){
     ["ID do Discord",`<code class="bh-hd-detail">${h(d.discord_id)}</code>`],
     ["Nome de exibição",h(a?.display_name||d.name||"—")],
     ["Usuário",a?.username?"@"+h(a.username):"—"],
-    ["Conta do Discord criada",dc.discord_created_at?`${h(when(dc.discord_created_at))} <small class="bh-hd-sub">(${age} dia(s))</small>${age<30?' <span class="bh-hd-sev" data-sev="medium">CONTA NOVA</span>':""}`:"—"],
+    ["Conta do Discord criada",dc.discord_created_at?`${h(when(dc.discord_created_at))} <small class="bh-hd-sub">(${age} dia(s))</small>${age<30?' <span class="bh-hd-sev" data-sev="medium">Conta nova</span>':""}`:"—"],
     ["No site desde",h(sqlTime(a?.site_since))],
     ["Último login",h(sqlTime(a?.last_login))]
   ].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
@@ -406,7 +413,7 @@ function discordTab(session,d,dc,back){
   const icon=g=>g.icon?`<img src="https://cdn.discordapp.com/icons/${h(g.guild_id)}/${h(g.icon)}.webp?size=64" alt="" width="32" height="32" loading="lazy">`:`<span class="bh-hd-dc-noicon">${h(String(g.name).slice(0,1).toUpperCase())}</span>`;
   const rows=dc.guilds.map(g=>`<tr${g.bad?' data-sev="high"':g.keyword?' data-sev="medium"':""}>
       <td><span class="bh-hd-dc-guild">${icon(g)}<span>${require("./hidra-servidor").guildName(g,{sub:g.owner?`<small class="bh-hd-sub">dono do servidor</small>`:""})}</span></span></td>
-      <td>${g.bad?`<span class="bh-hd-sev" data-sev="high">MARCADO COMO CHEAT</span>${g.bad_note?`<small class="bh-hd-sub">${h(g.bad_note)}</small>`:""}`:g.keyword?`<span class="bh-hd-sev" data-sev="medium">nome com “${h(g.keyword)}”</span>`:"—"}</td>
+      <td>${g.bad?`<span class="bh-hd-sev" data-sev="high">Marcado como cheat</span>${g.bad_note?`<small class="bh-hd-sub">${h(g.bad_note)}</small>`:""}`:g.keyword?`<span class="bh-hd-sev" data-sev="medium">nome com “${h(g.keyword)}”</span>`:"—"}</td>
       <td class="is-num">${Number(g.others)}</td>
       <td>${g.bad?form(session,"/admin/hidra/servidor",{guild_id:g.guild_id,acao:"desmarcar"},"Desmarcar","ghost",back)
         :form(session,"/admin/hidra/servidor",{guild_id:g.guild_id,acao:"marcar"},"Marcar como cheat","danger",back)}</td></tr>`).join("");
@@ -418,7 +425,7 @@ function discordTab(session,d,dc,back){
   const linkRows=linked.map(x=>`<tr${x.banned?' data-sev="high"':""}>
       <td><a href="/admin/hidra/jogador/${h(x.discord_id)}"><b>${h(x.name)}</b></a><small class="bh-hd-sub">${h(x.discord_id)}</small></td>
       <td><span class="bh-hd-links">${x.reasons.map(r=>`<span class="bh-hd-link" data-strong="${r.strong?"1":"0"}" title="${h(when(r.at))}">${h(r.text)}</span>`).join("")}</span></td>
-      <td>${x.banned?'<span class="bh-hd-sev" data-sev="high">BANIDA</span>':x.strong?'<span class="bh-hd-sev" data-sev="medium">pista forte</span>':'<span class="bh-hd-sub">pista fraca</span>'}</td></tr>`).join("");
+      <td>${x.banned?'<span class="bh-hd-sev" data-sev="high">Banida</span>':x.strong?'<span class="bh-hd-sev" data-sev="medium">pista forte</span>':'<span class="bh-hd-sub">pista fraca</span>'}</td></tr>`).join("");
   return panel("Conta do Discord",who,{hint:"Dados que o próprio Discord entrega no login. Conta criada há poucos dias pode ser conta secundária (smurf) de quem já foi banido."})
     +panel("Contas ligadas"+(linked.length?" ("+linked.length+")":""),table("Contas ligadas",'<th>Conta</th><th>Por quê</th><th></th>',linkRows,
       "Nenhuma conta ligada. O navegador e a internet passam a ser anotados a cada login com o Discord (desde 3 Dez); o PC vem do Hidra AC.",3),
@@ -496,6 +503,9 @@ function adminPlayer(session,discordId,{tab=""}={}){
       ${require("./hidra-assinaturas").filesPanel(session,d.discord_id,back)}
       ${panel("Telagem (últimos 7 dias)",telagemList(d.discord_id),{hint:"Relatórios de rastros do PC (diário do disco, Prefetch, BAM, lixeira, downloads, logs de jogo). Saem sozinhos ao abrir o app e quando o jogo abre.",flush:true})}`;
   }
+  // Suspeito marcado à mão (Controles do Ao vivo): o motivo fica no topo da página do jogador.
+  const sus=d.ban?null:require("../../src/hidra-veredito").suspectOf(d.discord_id);
+  if(sus)content=`<p class="bh-hd-flash bh-hd-suspect-note" role="status"><b>Suspeito de cheater</b> (marcado pela staff em ${h(when(sus.created_at))}): ${h(sus.reason)} · <a href="/admin/hidra?alvo=${h(d.discord_id)}#controles">Controles</a></p>`+content;
   content=require("./hidra-jogadores").pausedBanner()+content;
   // Tela cheia sem o menu lateral, só "Voltar" e "Marcar como cheater" ao lado do nome (dono, 2026-12-02).
   // Banir pede motivo: o botão leva ao painel Banimento da aba Ações, que continua sendo onde o ban é feito.
@@ -505,7 +515,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
     +(d.ban?`<span class="bh-hd-sev" data-sev="high">Banido</span>`
       :c.button({label:"Marcar como cheater",href:base+"?aba=acoes#banimento",variant:"danger",size:"sm"}));
   return shell(session,"hidra-jogadores",{title:d.name,pageTitle:"Hidra AC · "+d.name,crumbs:[["Hidra AC","/admin/hidra"],["Jogadores","/admin/hidra?aba=jogadores"],[d.name]],
-    lead,actions,tabs:tabsHtml,content,styles:["hidra.css"],side:false});
+    lead,actions,tabs:tabsHtml,content,styles:["hidra.css"],scripts:["ui/hidra-calma.js"],side:false});
 }
 
 /** Lista dos relatórios de telagem de uma conta (página do jogador no painel). */

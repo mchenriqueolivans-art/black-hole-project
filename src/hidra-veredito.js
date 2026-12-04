@@ -3,7 +3,8 @@
  * Veredito automático do Hidra AC (Frente 2 do plano mestre, dono, 2026-12-02): "em vez de um painel onde ficamos
  * olhando, o anti-cheat vai trabalhar sozinho". Cada conta recebe um rótulo calculado na hora, sem cron:
  *   - Detectado: conta banida (inclui o ban automático de arquivo "Hacker confirmado");
- *   - Suspeito:  alertas abertos recentes que passam dos limites da staff → entra na Fila de revisão;
+ *   - Suspeito:  alertas abertos recentes que passam dos limites da staff, OU marcado "Suspeito de cheater" pela staff
+ *                no painel de controle (hidra_suspects, dono 2026-12-04) → entra na Fila de revisão;
  *   - Limpo:     o resto.
  * Os alertas já incluem as regras da staff (RULE_MATCH) e as assinaturas, então o veredito é a soma de tudo.
  * Nada aqui pune: o veredito só organiza o trabalho. Banir continua sendo decisão da staff (ou "Hacker confirmado").
@@ -18,6 +19,7 @@ const DEFAULTS=Object.freeze({graves:1,medios:3,leves:8,dias:7});
 const BOUNDS={graves:[1,10],medios:[1,50],leves:[2,100],dias:[1,60]};
 const VERDICTS=["limpo","suspeito","detectado"];
 const VERDICT_LABEL={limpo:"Limpo",suspeito:"Suspeito",detectado:"Detectado"};
+const MANUAL_CODE="MANUAL_SUSPECT"; // motivo "Marcado suspeito pela staff" na fila de revisão
 
 const clampInt=(v,[lo,hi],fallback)=>{const n=Math.round(Number(v));return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):fallback;};
 
@@ -53,7 +55,7 @@ function verdicts({now=Date.now(),discordId=null}={}){
   // discordId: só uma conta (usado a cada alerta novo, para ligar a análise sozinha sem varrer todo mundo).
   const one=discordId!=null?" AND discord_id=?":"",args=discordId!=null?[String(discordId)]:[];
   for(const r of store.all("SELECT DISTINCT discord_id FROM hidra_devices WHERE 1=1"+one,...args))
-    out.set(String(r.discord_id),{discord_id:String(r.discord_id),verdict:"limpo",graves:0,medios:0,leves:0,reasons:[],last_alert:null,ban:null});
+    out.set(String(r.discord_id),{discord_id:String(r.discord_id),verdict:"limpo",graves:0,medios:0,leves:0,reasons:[],last_alert:null,ban:null,manual:null});
   // Alertas abertos recentes, agrupados por motivo (código + nome), do mais grave para o mais leve.
   const rows=store.all(`SELECT discord_id,code,label,severity,COUNT(*) n,MAX(last_seen) last
       FROM hidra_findings WHERE status='open' AND severity IN ('low','medium','high') AND last_seen>=?${one}
@@ -69,14 +71,22 @@ function verdicts({now=Date.now(),discordId=null}={}){
     const v=out.get(String(b.discord_id));
     if(v&&!v.ban)v.ban=b;
   }
+  // Suspeito marcado à mão (painel de controle): conta como Suspeito mesmo sem alerta. Vai primeiro nos motivos.
+  for(const s of store.all("SELECT discord_id,reason,created_by,created_at FROM hidra_suspects WHERE lifted_at IS NULL"+one,...args)){
+    const v=out.get(String(s.discord_id));
+    if(!v)continue;
+    v.manual={reason:s.reason,by:s.created_by,at:Number(s.created_at)};
+    v.reasons.unshift({code:MANUAL_CODE,label:s.reason,severity:"high",count:1});
+    v.last_alert=Math.max(v.last_alert||0,Number(s.created_at));
+  }
   for(const v of out.values()){
     if(v.ban)v.verdict="detectado";
-    else if(v.graves>=L.graves||v.medios>=L.medios||v.leves>=L.leves)v.verdict="suspeito";
+    else if(v.manual||v.graves>=L.graves||v.medios>=L.medios||v.leves>=L.leves)v.verdict="suspeito";
   }
   return out;
 }
 function verdictOf(discordId,opts={}){
-  return verdicts({...opts,discordId}).get(String(discordId))||{discord_id:String(discordId),verdict:"limpo",graves:0,medios:0,leves:0,reasons:[],last_alert:null,ban:null};
+  return verdicts({...opts,discordId}).get(String(discordId))||{discord_id:String(discordId),verdict:"limpo",graves:0,medios:0,leves:0,reasons:[],last_alert:null,ban:null,manual:null};
 }
 /** Quantos Limpo / Suspeito / Detectado agora (o "medir" do plano). */
 function summary(opts){
@@ -88,7 +98,7 @@ function summary(opts){
 function reviewQueue({now=Date.now()}={}){
   return [...verdicts({now}).values()].filter(v=>v.verdict==="suspeito")
     .map(v=>({...v,name:hidra.accountName(v.discord_id)}))
-    .sort((a,b)=>(b.graves-a.graves)||(b.medios-a.medios)||(b.leves-a.leves)||((b.last_alert||0)-(a.last_alert||0)));
+    .sort((a,b)=>(Number(Boolean(b.manual))-Number(Boolean(a.manual)))||(b.graves-a.graves)||(b.medios-a.medios)||(b.leves-a.leves)||((b.last_alert||0)-(a.last_alert||0)));
 }
 /**
  * "Liberar" na fila: a staff olhou e é falso alarme. Descarta os alertas abertos (leves, médios e graves) da conta (ficam no
@@ -100,8 +110,45 @@ function release(adminId,discordId,{note="",now=Date.now()}={}){
   const text=("Liberado na fila de revisão"+(String(note||"").trim()?": "+String(note).trim():"")).slice(0,300);
   const r=store.run("UPDATE hidra_findings SET status='dismissed',decided_by=?,decided_at=?,note=? WHERE discord_id=? AND status='open' AND severity IN ('low','medium','high')",
     String(adminId),now,text,id);
-  store.audit("hidra.verdict.release",null,String(adminId),id+": "+r.changes+" alerta(s)");
+  // Liberar também tira a suspeita marcada à mão: a staff olhou e a conta volta a Limpo.
+  const m=store.run("UPDATE hidra_suspects SET lifted_by=?,lifted_at=? WHERE discord_id=? AND lifted_at IS NULL",String(adminId),now,id);
+  store.audit("hidra.verdict.release",null,String(adminId),id+": "+r.changes+" alerta(s)"+(m.changes?" · suspeita tirada":""));
   return r.changes;
 }
 
-module.exports={limits,setLimits,verdicts,verdictOf,summary,reviewQueue,release,DEFAULTS,BOUNDS,VERDICTS,VERDICT_LABEL};
+/*
+ * "Marcar suspeito" (painel de controle, dono 2026-12-04): a staff marca a conta como Suspeito de cheater com um
+ * motivo curto, sem banir. A conta entra na Fila de revisão e, se o PC estiver conectado, a análise automática
+ * (30 min de vigia mais de perto) liga como em qualquer Suspeito. "Tirar suspeita" desfaz.
+ */
+const ID=/^\d{16,22}$/;
+const clip=(t,max)=>String(t??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max);
+function suspectOf(discordId){
+  return store.row("SELECT * FROM hidra_suspects WHERE discord_id=? AND lifted_at IS NULL",String(discordId))||null;
+}
+function markSuspect(adminId,discordId,reason,{now=Date.now()}={}){
+  const id=String(discordId||"");
+  if(!ID.test(id))throw new hidra.HidraError(400,"invalid_account","Conta inválida.");
+  if(!store.row("SELECT 1 x FROM hidra_devices WHERE discord_id=? LIMIT 1",id))throw new hidra.HidraError(404,"not_found","Esse jogador nunca conectou o Hidra AC.");
+  const why=clip(reason,200);
+  if(why.length<3)throw new hidra.HidraError(400,"invalid_reason","Escreva o motivo da suspeita (pelo menos 3 letras).");
+  if(suspectOf(id))throw new hidra.HidraError(409,"already","Esse jogador já está marcado como suspeito.");
+  store.run("INSERT INTO hidra_suspects(discord_id,reason,created_by,created_at) VALUES(?,?,?,?)",id,why,String(adminId),now);
+  store.audit("hidra.suspect",null,String(adminId),id+": "+why);
+  // Mesmo caminho do Suspeito automático: liga a análise de 30 min nos PCs conectados (não liga com o Hidra System desligado).
+  try{
+    const dev=store.row("SELECT * FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY last_seen DESC LIMIT 1",id);
+    if(dev)hidra.autoReview(dev,now);
+  }catch(error){console.error("[HIDRA] análise do suspeito:",error.message);}
+  return true;
+}
+function clearSuspect(adminId,discordId,{now=Date.now()}={}){
+  const id=String(discordId||"");
+  if(!ID.test(id))throw new hidra.HidraError(400,"invalid_account","Conta inválida.");
+  const r=store.run("UPDATE hidra_suspects SET lifted_by=?,lifted_at=? WHERE discord_id=? AND lifted_at IS NULL",String(adminId),now,id);
+  if(!r.changes)throw new hidra.HidraError(404,"not_found","Esse jogador não está marcado como suspeito.");
+  store.audit("hidra.unsuspect",null,String(adminId),id);
+  return true;
+}
+
+module.exports={limits,setLimits,verdicts,verdictOf,summary,reviewQueue,release,suspectOf,markSuspect,clearSuspect,MANUAL_CODE,DEFAULTS,BOUNDS,VERDICTS,VERDICT_LABEL};

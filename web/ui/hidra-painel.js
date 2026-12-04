@@ -9,16 +9,41 @@
  */
 (function(){
   "use strict";
-  var select=document.querySelector("[data-hidra-autosubmit]");
-  if(select)select.addEventListener("change",function(){if(select.form)select.form.submit();});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-hidra-autosubmit]"),function(select){
+    select.addEventListener("change",function(){if(select.form&&select.value!=="")select.form.submit();});
+  });
   var busy=false;
   document.addEventListener("focusin",function(e){busy=/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);});
   document.addEventListener("focusout",function(){busy=false;});
 
+  // Controles do Ao vivo (dono, 2026-12-04): a busca filtra a lista de jogadores enquanto digita.
+  Array.prototype.forEach.call(document.querySelectorAll("[data-hd-filter]"),function(input){
+    var list=document.getElementById(input.getAttribute("data-hd-filter"));
+    if(!list)return;
+    input.addEventListener("input",function(){
+      var q=input.value.trim().toLowerCase();
+      Array.prototype.forEach.call(list.options,function(o){
+        if(!o.value)return;
+        var show=!q||o.textContent.toLowerCase().indexOf(q)>=0;
+        o.hidden=!show;o.disabled=!show;
+      });
+      list.size=q?Math.min(8,Math.max(2,Array.prototype.filter.call(list.options,function(o){return !o.hidden;}).length)):0;
+    });
+  });
+  // Não recarrega com um controle em uso: confirmação aberta, motivo ou busca digitados.
+  function holding(){
+    if(document.querySelector(".bh-hd-ctl details[open]"))return true;
+    return Array.prototype.some.call(document.querySelectorAll(".bh-hd-ctl input[name='motivo'],.bh-hd-ctl input[name='confirmar'],.bh-hd-ctl [data-hd-filter]"),function(i){return i.value!=="";});
+  }
+
+  // O aviso "feito" aparece uma vez: some do endereço para não voltar a cada recarga de 10 s.
+  if(/[?&]feito=/.test(location.search)&&window.history&&history.replaceState){
+    var u=new URL(location.href);u.searchParams.delete("feito");history.replaceState(null,"",u.pathname+u.search+u.hash);
+  }
   var wall=document.querySelector(".bh-hd-screens");
   if(!wall){
     setInterval(function(){
-      if(busy||document.hidden)return;
+      if(busy||document.hidden||holding())return;
       window.location.reload();
     },10000);
     return;

@@ -1167,6 +1167,22 @@ function requestCommand(adminId,deviceId,command,{now=Date.now()}={}){
   extendReview([Number(deviceId)],now+REVIEW_COMMAND_MS,adminId,now);
   store.audit("hidra.command."+command,Number(deviceId),String(adminId),"");
 }
+/*
+ * "Teste de menu" para TODOS (painel de controle, dono 2026-12-04): o mesmo comando "teste-menu" do botão por PC,
+ * mandado em laço para cada PC conectado agora. Só com o Hidra System ligado. Não passa por cima de outro comando
+ * que o PC ainda não buscou (print, varredura, telagem ou um teste já pedido). Devolve quantos PCs receberam.
+ */
+function menuTestAll(adminId,{now=Date.now()}={}){
+  if(isPaused())throw new HidraError(409,"paused","O Hidra System está desligado. Clique em “Iniciar Hidra System” antes do teste de menu.");
+  const rows=store.all("SELECT id,command FROM hidra_devices WHERE revoked_at IS NULL AND stopped_at IS NULL AND last_seen>?",now-ONLINE_MS);
+  let sent=0,skipped=0;
+  for(const d of rows){
+    if(d.command){skipped++;continue;}
+    try{requestCommand(adminId,d.id,"teste-menu",{now});sent++;}catch{skipped++;}
+  }
+  store.audit("hidra.command.teste-menu.todos",null,String(adminId),`${sent} PC(s) receberam · ${skipped} com outro pedido na fila`);
+  return {sent,skipped,online:rows.length};
+}
 /** Bane a conta e as máquinas dela (todas as já pareadas). Reversível em liftBan. */
 function ban(adminId,discordId,reason,{now=Date.now()}={}){
   if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
@@ -1241,6 +1257,6 @@ function purgeOld(now=Date.now()){
 }
 
 module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
-  savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,
+  savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,menuTestAll,
   ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
   startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};

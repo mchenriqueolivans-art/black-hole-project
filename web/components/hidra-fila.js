@@ -11,7 +11,7 @@ const {html:h,fmtDayTime}=require("../../src/security");
 
 const kit=()=>require("./admin");
 const when=ms=>ms?fmtDayTime(new Date(Number(ms)).toISOString()):"—";
-const SEV_TAG={high:"GRAVE",medium:"MÉDIO",low:"LEVE"};
+const SEV_TAG={high:"grave",medium:"médio",low:"leve"};
 
 /** Etiqueta do veredito (Limpo verde, Suspeito laranja, Detectado vermelho). */
 function verdictBadge(v){

@@ -16,29 +16,10 @@ const when=ms=>ms?fmtDayTime(new Date(Number(ms)).toISOString()):"—";
 function pausedBanner(){
   const p=hidra.pausedInfo();
   if(!p)return "";
-  return `<p class="bh-hd-flash is-error bh-hd-paused" role="status"><b>Análise parada.</b> Os apps não conferem os PCs, não tiram prints nem fazem telagem até alguém clicar em “Retomar análise” na aba <a href="/admin/hidra">Ao vivo</a> (parada por ${h(p.display_name||p.username||"organização")} em ${h(when(p.updated_at))}).</p>`;
+  return `<p class="bh-hd-flash is-error bh-hd-paused" role="status"><b>Hidra System desligado.</b> Os apps não conferem os PCs, não tiram prints nem fazem telagem até alguém clicar em “Iniciar Hidra System” nos Controles do <a href="/admin/hidra#controles">Ao vivo</a> (desligado por ${h(p.display_name||p.username||"organização")} em ${h(when(p.updated_at))}).</p>`;
 }
-/** Situação + botão parar/retomar a análise de todos os PCs, no topo do Ao vivo (dono, 2026-12-02). */
-function analysisBar(session,back){
-  const p=hidra.pausedInfo();
-  const text=p?`<b>Análise parada.</b> Os apps não conferem os PCs, não tiram prints nem fazem telagem (parada por ${h(p.display_name||p.username||"organização")} em ${h(when(p.updated_at))}).`
-    :`<b>Análise rodando</b> em todos os PCs. Parar serve para manutenção ou teste; para o jogador continua aparecendo "Protegido".`;
-  return `<div class="bh-hd-analysis${p?" is-paused":""}" role="status"><p>${text}</p>${pauseForm(session,back)}</div>`;
-}
-
-/** Botão parar/retomar a análise (aba Ao vivo). */
-function pauseForm(session,back){
-  const paused=hidra.isPaused();
-  return `<form method="post" action="/admin/hidra/pausar" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="acao" value="${paused?"retomar":"parar"}">${c.button({label:paused?"Retomar análise":"Parar análise",variant:paused?"primary":"danger",type:"submit",size:"sm"})}</form>`;
-}
-/** Limpar o histórico de TODOS (com LIMPAR digitado; aba Ações). */
-function wipeAllForm(session,back){
-  return `<details class="bh-hd-wipe" data-bh-center><summary class="bh-btn" data-variant="danger" data-size="sm">Limpar histórico de todos</summary>
-      <form method="post" action="/admin/hidra/limpar" class="bh-hd-wipe-form">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
-        <p>Apaga <b>todos</b> os dados coletados: alertas, prints, telagens e arquivos vistos, de todos os jogadores. Não tem volta. PCs conectados, banimentos e assinaturas continuam.</p>
-        <label>Digite <b>LIMPAR</b> para confirmar<input class="bh-input" name="confirmar" required autocomplete="off" pattern="[Ll][Ii][Mm][Pp][Aa][Rr]"></label>
-        ${c.button({label:"Apagar tudo agora",variant:"danger",type:"submit",size:"sm"})}</form></details>`;
-}
+// Ligar/desligar (antes "Parar/Retomar análise") e "Limpar histórico de todos" foram para os Controles do Ao vivo
+// (web/components/hidra-controle.js, dono 2026-12-04).
 
 function playersTab(session,q,back){
   const {panel,table}=kit();
@@ -137,13 +118,13 @@ function wipePlayerButton(session,discordId,back){
 const AUDIT_LABEL={
   "hidra.view.player":"Abriu o perfil","hidra.view.print":"Viu print","hidra.view.report":"Abriu telagem",
   "hidra.paired":"PC conectado","hidra.revoked":"PC desconectado","hidra.ban":"Baniu","hidra.unban":"Tirou banimento",
-  "hidra.paused":"Parou a análise","hidra.resumed":"Retomou a análise","hidra.wipe":"Limpou o histórico de todos",
+  "hidra.paused":"Desligou o Hidra System","hidra.resumed":"Ligou o Hidra System","hidra.suspect":"Marcou suspeito","hidra.unsuspect":"Tirou suspeita","hidra.command.teste-menu.todos":"Teste de menu em todos","hidra.autoban":"Banido sozinho (Hacker confirmado)","hidra.wipe":"Limpou o histórico de todos",
   "hidra.wipe.player":"Limpou o histórico de um jogador","hidra.rules.save":"Salvou regras","hidra.rules.restore":"Restaurou regras",
   "hidra.probe_keys":"Trocou as teclas do teste de menu","hidra.game_exes":"Trocou os executáveis de um jogo","hidra.signature.add":"Adicionou assinatura","hidra.signature.remove":"Removeu assinatura",
   "hidra.finding.confirmed":"Confirmou alerta","hidra.finding.dismissed":"Descartou alerta",
 };
 const auditLabel=e=>AUDIT_LABEL[e]||(String(e).startsWith("hidra.command.")?"Mandou comando: "+String(e).slice(14):String(e).replace(/^hidra\./,""));
-const SENSITIVE=new Set(["hidra.ban","hidra.wipe","hidra.wipe.player","hidra.paused","hidra.signature.remove","hidra.rules.save","hidra.rules.restore"]);
+const SENSITIVE=new Set(["hidra.ban","hidra.suspect","hidra.wipe","hidra.wipe.player","hidra.paused","hidra.signature.remove","hidra.rules.save","hidra.rules.restore"]);
 function auditTab(session,{only=""}={}){
   const {panel,table}=kit();
   const store=require("../../src/store");
@@ -165,4 +146,4 @@ function auditTab(session,{only=""}={}){
     {hint:"Últimos 300 registros. Acessos contam uma vez a cada 10 minutos por pessoa e jogador. Em destaque: ações que apagam dados, banem ou mudam regras.",flush:true});
 }
 
-module.exports={pausedBanner,analysisBar,pauseForm,wipeAllForm,playersTab,pcInfoPanel,wipePlayerButton,auditTab,auditLabel};
+module.exports={pausedBanner,playersTab,pcInfoPanel,wipePlayerButton,auditTab,auditLabel};

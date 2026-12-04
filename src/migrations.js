@@ -887,6 +887,23 @@ const MIGRATIONS=Object.freeze([
         reverted_at TEXT
       );
       CREATE INDEX wallet_spends_user ON wallet_spends(discord_id);`)
+  },
+  {
+    version:41,
+    name:"hidra_suspeitos",
+    // 2026-12-04 (dono): "Marcar suspeito" no painel de controle do Hidra. A staff marca um jogador como
+    // Suspeito de cheater com um motivo curto (sem banir). Uma linha ativa por conta (lifted_at nulo);
+    // "Tirar suspeita" preenche lifted_at e a linha fica de histórico. O veredito conta isso como Suspeito.
+    up:db=>db.exec(`CREATE TABLE hidra_suspects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        lifted_by TEXT,
+        lifted_at INTEGER
+      );
+      CREATE UNIQUE INDEX hidra_suspects_active ON hidra_suspects(discord_id) WHERE lifted_at IS NULL;`)
   }
 ]);
 
