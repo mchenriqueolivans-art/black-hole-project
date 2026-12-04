@@ -25,7 +25,7 @@ internal sealed class MainForm : Form
     private PlayerView _view;
     private float _s = 1f;
     private readonly Dictionary<string, RectangleF> _hit = new();
-    private readonly System.Windows.Forms.Timer _timer = new() { Interval = 33 };
+    private readonly System.Windows.Forms.Timer _timer = new() { Interval = 250 }; // sem pulso no painel (dono): so atualizacoes de texto
     private readonly ToolTip _tip = new() { InitialDelay = 250, ReshowDelay = 100, AutoPopDelay = 12000 };
     private long _lastFull;
     private RectangleF _emblemArea;   // area redesenhada a cada quadro (emblema + halo)
@@ -53,6 +53,10 @@ internal sealed class MainForm : Form
     private int _emblemPad, _auraSize;
     private Color _auraColor;
     private float _auraStrength;
+
+    // fundo de vidro (pre-renderizado por tamanho)
+    private Bitmap? _bg, _bgFrost;
+    private Size _bgSize;
 
     private bool _allowClose;
     private bool _hintShown;
@@ -318,6 +322,16 @@ internal sealed class MainForm : Form
     /// <summary>Fundo: preto (o roxo vem do halo do emblema) e uma linha de luz no topo.</summary>
     private void PaintBackdrop(Graphics g)
     {
+        var size = new Size((int)Math.Round(LW * _s), (int)Math.Round(LH * _s));
+        if (_bg is null || _bgSize != size)
+        {
+            _bg?.Dispose();
+            _bgFrost?.Dispose();
+            _bg = Glass.Backdrop(size, _s);
+            _bgFrost = Glass.Blur(_bg, Math.Max(2, (int)Math.Round(14 * _s)));
+            _bgSize = size;
+        }
+        g.DrawImageUnscaled(_bg, 0, 0);
         using var line = new LinearGradientBrush(new RectangleF(0, 0, D(LW), D(1.5f)), Color.FromArgb(0, 167, 139, 250), Color.FromArgb(0, 167, 139, 250), LinearGradientMode.Horizontal)
         {
             InterpolationColors = new ColorBlend
@@ -365,12 +379,8 @@ internal sealed class MainForm : Form
             wg.CompositingMode = CompositingMode.SourceCopy;
             wg.DrawImageUnscaled(_emblemBase!, 0, 0);
         }
-        if (Assets.EmblemHasEyes)
-        {
-            var eyes = EyeGlow.EmblemEyes.Select(e => new PointF(_emblemPad + e.X * size.Width, _emblemPad + e.Y * size.Height)).ToArray();
-            var level = look.Eyes * (1f - look.EyePulse + look.EyePulse * p);
-            EyeGlow.Apply(_emblemWork!, eyes, EyeGlow.EmblemEyeRadius * size.Width, level, look.EyeTint, streak: level > 0.8f);
-        }
+        // painel: emblema parado, como banner (dono, 2026-12-04); o brilho dos olhos fica so na abertura
+        _ = p;
         g.DrawImageUnscaled(_emblemWork!, (int)Math.Round(r.X) - _emblemPad, (int)Math.Round(r.Y) - _emblemPad);
 
         if (look.Badge != ' ') PaintBadge(g, new PointF(c.X, r.Bottom - D(4)), look.Badge, look.BadgeColor);
@@ -493,6 +503,9 @@ internal sealed class MainForm : Form
         var look = CurrentLook();
         var problem = Problem();
 
+        // placa de vidro grande atras do bloco central
+        Glass.Panel(g, _bgFrost!, R(14, 72, LW - 28, LH - 72 - 52), D(22), _s, veil: 7);
+
         PaintTopBar(g);
 
         // bloco central (emblema + estado + aviso), centrado no espaco entre o topo e o rodape
@@ -564,13 +577,7 @@ internal sealed class MainForm : Form
     private void PaintProblem(Graphics g, RectangleF card, (string Title, string Sub, string? Button, bool Ok) p)
     {
         var accent = p.Ok ? Theme.Ok : Theme.Warn;
-        using (var path = Draw.RoundRect(card, D(14)))
-        {
-            using var fill = new SolidBrush(Theme.Card);
-            g.FillPath(fill, path);
-            using var pen = new Pen(Theme.WithAlpha(accent, 110), Math.Max(1f, D(1)));
-            g.DrawPath(pen, path);
-        }
+        Glass.Panel(g, _bgFrost!, card, D(14), _s, veil: 12, edge: accent, shadow: false);
         // icone
         var ic = new PointF(card.X + D(26), card.Y + card.Height / 2);
         var ir = D(11);
@@ -634,20 +641,8 @@ internal sealed class MainForm : Form
     private void PaintMenu(Graphics g)
     {
         var m = MenuRect;
-        // sombra
-        for (var i = 4; i >= 1; i--)
-        {
-            using var sp = Draw.RoundRect(RectangleF.Inflate(new RectangleF(m.X, m.Y + D(4), m.Width, m.Height), D(i * 3), D(i * 3)), D(14 + i * 3));
-            using var sb = new SolidBrush(Color.FromArgb(28, 0, 0, 0));
-            g.FillPath(sb, sp);
-        }
-        using (var path = Draw.RoundRect(m, D(14)))
-        {
-            using var fill = new SolidBrush(ColorTranslator.FromHtml("#140E22"));
-            g.FillPath(fill, path);
-            using var pen = new Pen(Theme.WithAlpha(Theme.Accent, 120), Math.Max(1f, D(1)));
-            g.DrawPath(pen, path);
-        }
+        // menu de vidro (sombra, fundo desfocado, veu e borda de luz)
+        Glass.Panel(g, _bgFrost!, m, D(14), _s, veil: 14);
 
         // cabecalho: nome + versao
         var head = new RectangleF(m.X + D(16), m.Y + D(10), m.Width - D(32), D(24));
@@ -954,7 +949,6 @@ internal sealed class MainForm : Form
             return;
         }
         if (_menuOpen) return; // o menu fica por cima do emblema: sem pulso enquanto aberto
-        Invalidate(Rectangle.Round(_emblemArea));
     }
 
     private void UpdateTimer()
@@ -1044,6 +1038,8 @@ internal sealed class MainForm : Form
             _emblemBase?.Dispose();
             _emblemWork?.Dispose();
             _aura?.Dispose();
+            _bg?.Dispose();
+            _bgFrost?.Dispose();
         }
         base.Dispose(disposing);
     }
