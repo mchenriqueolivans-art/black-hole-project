@@ -99,7 +99,7 @@ const modulePreloadLinks=modules=>[...new Set(modules.flatMap(file=>[assetUrl(fi
  * reveal:false força sem GSAP). scripts: arquivos .js clássicos.
  * modules: arquivos ES Module (ex.: motion/blackhole.js, que importa Three.js).
  */
-function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[]}){
+function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null}){
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;
   // O balão do chat não aparece na página inicial (dono, 2026-12-03); o popup de convite continua.
@@ -116,7 +116,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${modulePreloadLinks(modules)}
 </head><body class="bh"><a class="bh-skip" href="#conteudo">Pular para o conteúdo</a>
-${header()}<main id="conteudo">${body}</main>${footer()}
+${top==null?header():top}<main id="conteudo">${body}</main>${footer()}
 ${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;
 }
 /**

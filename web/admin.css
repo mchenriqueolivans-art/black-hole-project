@@ -584,3 +584,21 @@
 .bh-adm-check--test input{margin-top:.15rem;flex:none}
 .bh-adm-check--test span{display:grid;gap:.2rem}
 .bh-adm-check--test b{color:#fff;font-size:var(--bh-text-sm)}
+
+/* Topo do Hidra AC (dono, 2026-12-04): só a logo; ela recolhe/abre o menu do lado. */
+.bh-hd-top .bh-hd-top-inner{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:min(110rem,100% - 2.5rem);margin-inline:auto;min-height:3.75rem}
+.bh-hd-top-logo{display:inline-flex;align-items:center;gap:.6rem;padding:.3rem .7rem .3rem .3rem;border:1px solid transparent;border-radius:12px;background:none;color:#fff;
+  font:inherit;font-weight:700;font-size:1.02rem;letter-spacing:.01em;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
+.bh-hd-top-logo img{width:2.4rem;height:auto;filter:drop-shadow(0 0 10px rgba(168,85,247,.45))}
+.bh-hd-top-logo:hover{background:rgba(124,58,237,.14);border-color:rgba(196,166,255,.2)}
+.bh-hd-top-logo:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+.bh-hd-top-exit{font-size:.85rem;color:var(--adm-mute,#a79fc4);text-decoration:none}
+.bh-hd-top-exit:hover{color:#fff}
+.bh-adm-shell{transition:grid-template-columns .25s ease}
+.bh-adm-shell.no-anim,.bh-adm-shell.no-anim .bh-adm-side{transition:none}
+.bh-adm-side{transition:transform .25s ease,opacity .2s ease}
+.bh-adm-shell.is-side-closed{grid-template-columns:0 minmax(0,1fr);column-gap:0;width:min(110rem,100% - 2.5rem)}
+.bh-adm-shell.is-side-closed .bh-adm-side{transform:translateX(-110%);opacity:0;visibility:hidden;pointer-events:none;overflow:hidden}
+@media (max-width:860px){.bh-adm-shell.is-side-closed{grid-template-columns:1fr}.bh-adm-shell.is-side-closed .bh-adm-side{display:none}}
+@media (prefers-reduced-motion:reduce){.bh-adm-shell,.bh-adm-side{transition:none}}
+.bh-hd-top a.bh-hd-top-logo{text-decoration:none}

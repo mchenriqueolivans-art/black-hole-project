@@ -9,6 +9,7 @@
  * trilha de auditoria (no backend, store.audit).
  */
 const c=require("./index");
+const {assetUrl}=require("../../src/static-assets");
 const {GAMES,findGame}=require("../../src/games");
 const store=require("../../src/store");
 const {html:h,money,fmtDate,fmtDayTime,fmtRoundTime,fmtSqlTime}=require("../../src/security");
@@ -105,7 +106,7 @@ function shell(session,active,{title,titleIcon="",lead="",eyebrow,crumbs=[],acti
     :`<a href="${url}"${key===active?' aria-current="page"':""}>${icon(paths)}<span>${h(label)}</span>${badge[key]?`<em class="bh-adm-nav-badge">${Number(badge[key])>99?"99+":Number(badge[key])}</em>`:""}</a>`).join("");
   const trail=crumbs.length?`<nav class="bh-adm-crumbs" aria-label="Você está em">${crumbs.map(([label,url])=>url?`<a href="${h(url)}">${h(label)}</a>`:`<span aria-current="page">${h(label)}</span>`).join('<span aria-hidden="true">/</span>')}</nav>`:"";
   const body=`<div class="bh-adm"><div class="bh-adm-shell${side?"":" bh-adm-shell--full"}">
-    ${side?`<aside class="bh-adm-side">
+    ${side?`<aside class="bh-adm-side" id="bh-hd-menu">
       <div class="bh-adm-brand"><span>BLACK HOLE</span><strong>${camp?"Campeonatos":hidraArea?"Hidra AC":"Painel"}</strong></div>
       <nav class="bh-adm-nav" aria-label="${camp?"Seções de campeonatos":hidraArea?"Seções do Hidra AC":"Seções do painel"}">${nav}</nav>
       <p class="bh-adm-who">Organização<b>${h(session.username||"conta verificada")}</b></p>
@@ -118,7 +119,12 @@ function shell(session,active,{title,titleIcon="",lead="",eyebrow,crumbs=[],acti
       </header>
       ${flash}${content}
     </div></div></div>`;
-  return c.page({title:pageTitle||title,body,motion:false,styles:["admin.css",...styles],scripts});
+  // Área do Hidra (dono, 2026-12-04): some o menu do site e o nome BLACK HOLE ESPORTS; no topo fica só a logo do Hidra,
+  // que recolhe o menu do lado para a esquerda (mais espaço na tela) e abre de novo. "Sair do Hidra" volta ao painel.
+  const top=hidraArea?`<header class="bh-header bh-hd-top"><div class="bh-hd-top-inner">
+    ${side?`<button type="button" class="bh-hd-top-logo" data-hd-side-toggle aria-controls="bh-hd-menu" aria-expanded="true" aria-label="Recolher ou abrir o menu do Hidra AC"><img src="${assetUrl("images/hidra-logo-roxa.webp")}" alt="" width="390" height="360"><span>Hidra AC</span></button>`:`<a class="bh-hd-top-logo" href="/admin/hidra"><img src="${assetUrl("images/hidra-logo-roxa.webp")}" alt="" width="390" height="360"><span>Hidra AC</span></a>`}
+    <a class="bh-hd-top-exit" href="/admin">Sair do Hidra</a></div></header>`:null;
+  return c.page({title:pageTitle||title,body,motion:false,styles:["admin.css",...styles],scripts,top});
 }
 const panel=(title,inner,{hint="",actions="",flush=false}={})=>`<section class="bh-adm-panel${flush?" bh-adm-panel--flush":""}"><div class="bh-adm-panel-head"><div><h2>${h(title)}</h2>${hint?`<p>${h(hint)}</p>`:""}</div>${actions?`<div class="bh-adm-actions">${actions}</div>`:""}</div>${inner}</section>`;
 const stat=(value,label,tone="")=>`<div class="bh-adm-stat"${tone?` data-tone="${tone}"`:""}><b class="bh-num">${h(String(value))}</b><span>${h(label)}</span></div>`;

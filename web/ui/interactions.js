@@ -407,3 +407,16 @@
   setTimeout(scan,400);
   if("MutationObserver" in window)new MutationObserver(later).observe(document.body||root,{childList:true,subtree:true,attributes:true,attributeFilter:["class","hidden","open"]});
 })();
+
+/* Hidra AC (dono, 2026-12-04): a logo no topo recolhe o menu do lado para a esquerda e abre de novo; lembra a escolha. */
+(function(){
+  var btn=document.querySelector("[data-hd-side-toggle]"),shell=document.querySelector(".bh-adm-shell");
+  if(!btn||!shell||!document.querySelector(".bh-adm-side"))return;
+  function set(closed,save){
+    shell.classList.toggle("is-side-closed",closed);btn.setAttribute("aria-expanded",closed?"false":"true");
+    if(save){try{localStorage.setItem("bh-hd-side",closed?"fechado":"aberto");}catch(e){}}
+  }
+  var saved="";try{saved=localStorage.getItem("bh-hd-side")||"";}catch(e){}
+  if(saved==="fechado"){shell.classList.add("no-anim");set(true,false);requestAnimationFrame(function(){requestAnimationFrame(function(){shell.classList.remove("no-anim");});});}
+  btn.addEventListener("click",function(){set(!shell.classList.contains("is-side-closed"),true);});
+})();
