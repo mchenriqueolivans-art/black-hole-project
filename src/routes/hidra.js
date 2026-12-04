@@ -180,7 +180,7 @@ async function handleAdmin(req,res,u,session){
   if(req.method==="GET"){
     if(p==="/admin/hidra"){
       const tid=Number(u.searchParams.get("torneio"))||null;
-      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||"",auditType:u.searchParams.get("tipo")||"",rules:{saved:u.searchParams.get("salvo")==="1"},target:u.searchParams.get("alvo")||"",done:u.searchParams.get("feito")||"",demo:Math.min(96,Number(u.searchParams.get("teste"))||0)}));return true;
+      send(res,200,view.adminPage(session,{tab:u.searchParams.get("aba")||"",tournamentId:tid,q:u.searchParams.get("q")||"",auditType:u.searchParams.get("tipo")||"",rules:{saved:u.searchParams.get("salvo")==="1"},target:u.searchParams.get("alvo")||"",done:u.searchParams.get("feito")||"",grav:u.searchParams.get("grav")||"",jogo:u.searchParams.get("jogo")||"",demo:Math.min(96,Number(u.searchParams.get("teste"))||0)}));return true;
     }
     const player=/^\/admin\/hidra\/jogador\/(\d{16,22})$/.exec(p);
     if(player){auditView(session,"hidra.view.player",player[1],null);send(res,200,view.adminPlayer(session,player[1],{tab:u.searchParams.get("aba")||""}));return true;}

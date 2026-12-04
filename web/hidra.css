@@ -579,3 +579,60 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-wallhead span{flex:none;padding-left:.32em}
 .bh-adm .bh-hd-wallhead::before,.bh-adm .bh-hd-wallhead::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(167,139,250,.55))}
 .bh-adm .bh-hd-wallhead::after{background:linear-gradient(90deg,rgba(167,139,250,.55),transparent)}
+
+/* ---- Aba Alertas (dono, 2026-12-04): contadores, filtros, alertas por jogador e "Tudo limpo" ---------------- */
+.bh-adm .bh-hd-alstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:0 0 .9rem}
+.bh-adm .bh-hd-alstat{--tone:167,139,250;position:relative;display:flex;align-items:baseline;gap:.6rem;padding:.85rem 1.1rem;border-radius:14px;border:1px solid rgba(var(--tone),.22);background:linear-gradient(135deg,rgba(var(--tone),.1),rgba(15,10,30,.55));color:#e9e5f5;text-decoration:none;transition:border-color .15s,background .15s,transform .15s}
+.bh-adm .bh-hd-alstat[data-tone="high"]{--tone:244,63,94}
+.bh-adm .bh-hd-alstat[data-tone="medium"]{--tone:251,146,60}
+.bh-adm .bh-hd-alstat[data-tone="ok"]{--tone:52,211,153}
+.bh-adm .bh-hd-alstat b{font-size:1.7rem;font-weight:800;font-stretch:115%;line-height:1;color:rgb(var(--tone))}
+.bh-adm .bh-hd-alstat span{font-size:.85rem;color:#b9b2cf}
+.bh-adm a.bh-hd-alstat:hover{border-color:rgba(var(--tone),.5);transform:translateY(-1px)}
+.bh-adm a.bh-hd-alstat:focus-visible{outline:2px solid rgb(var(--tone));outline-offset:2px}
+.bh-adm .bh-hd-alstat[aria-current="true"]{border-color:rgb(var(--tone));background:linear-gradient(135deg,rgba(var(--tone),.24),rgba(15,10,30,.55))}
+.bh-adm .bh-hd-alstat[aria-current="true"]::after{content:"filtro";position:absolute;top:.55rem;right:.75rem;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgb(var(--tone))}
+.bh-adm .bh-hd-albar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 1.1rem}
+.bh-adm .bh-hd-albar .bh-input{width:auto;min-height:2.4rem;padding:.4rem .75rem;font-size:.88rem}
+.bh-adm .bh-hd-albar-q{flex:1 1 16rem;min-width:12rem}
+.bh-adm .bh-hd-albar select.bh-input{flex:0 1 14rem;max-width:16rem}
+.bh-adm .bh-hd-albar-clear{font-size:.85rem;color:#c4b5fd;text-decoration:underline;text-underline-offset:3px}
+.bh-adm .bh-hd-algs{display:grid;gap:.85rem}
+.bh-adm .bh-hd-alg{--sev:251,146,60;border-radius:16px;border:1px solid rgba(196,166,255,.14);background:rgba(14,9,28,.6);overflow:hidden}
+.bh-adm .bh-hd-alg[data-sev="high"]{--sev:244,63,94}
+.bh-adm .bh-hd-alg-head{display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid rgba(196,166,255,.1);background:linear-gradient(90deg,rgba(var(--sev),.1),transparent 60%)}
+.bh-adm .bh-hd-alg-av{flex:none;display:grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:50%;font-weight:800;color:#fff;background:rgba(var(--sev),.28);box-shadow:inset 0 0 0 1px rgba(var(--sev),.55)}
+.bh-adm .bh-hd-alg-who{display:grid;min-width:0}
+.bh-adm .bh-hd-alg-who a{color:#fff;text-decoration:none}
+.bh-adm .bh-hd-alg-who a:hover{text-decoration:underline}
+.bh-adm .bh-hd-alg-who small{font-size:.8rem;color:#a59fbd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-adm .bh-hd-alg-open{margin-left:auto;flex:none;font-size:.85rem;font-weight:600;color:#c4b5fd;text-decoration:none}
+.bh-adm .bh-hd-alg-open:hover{color:#fff}
+.bh-adm .bh-hd-als{margin:0;padding:0;list-style:none}
+.bh-adm .bh-hd-al{display:flex;align-items:flex-start;gap:1rem;padding:.75rem 1rem .75rem 1.1rem;border-left:3px solid #fb923c;transition:background .15s}
+.bh-adm .bh-hd-al[data-sev="high"]{border-left-color:#f43f5e}
+.bh-adm .bh-hd-al+.bh-hd-al{border-top:1px solid rgba(196,166,255,.08)}
+.bh-adm .bh-hd-al:hover{background:rgba(167,139,250,.05)}
+.bh-adm .bh-hd-al-main{flex:1;min-width:0;display:grid;gap:.3rem}
+.bh-adm .bh-hd-al-title{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+.bh-adm .bh-hd-al-title b{color:#fff}
+.bh-adm .bh-hd-al-extra{color:#b9b2cf;font-size:.88rem}
+.bh-adm .bh-hd-al-meta{margin:0;font-size:.8rem;color:#9d97b5}
+.bh-adm .bh-hd-al-more summary{display:inline-block;cursor:pointer;font-size:.8rem;font-weight:600;color:#c4b5fd;list-style:none}
+.bh-adm .bh-hd-al-more summary::-webkit-details-marker{display:none}
+.bh-adm .bh-hd-al-more summary::before{content:"›";display:inline-block;margin-right:.35rem;transition:transform .15s}
+.bh-adm .bh-hd-al-more[open] summary::before{transform:rotate(90deg)}
+.bh-adm .bh-hd-al-more[open]>:not(summary){margin-top:.45rem}
+.bh-adm .bh-hd-al-act{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:.4rem;max-width:50%}
+.bh-adm .bh-hd-alempty{display:grid;justify-items:center;gap:.4rem;padding:4.5rem 1rem;text-align:center}
+.bh-adm .bh-hd-alempty svg{width:4.5rem;height:4.5rem;margin-bottom:.6rem;fill:rgba(167,139,250,.1);stroke:#a78bfa;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 18px rgba(168,85,247,.45))}
+.bh-adm .bh-hd-alempty svg .ok{fill:none;stroke:#34d399}
+.bh-adm .bh-hd-alempty h2{margin:0;font-size:1.35rem;font-weight:800;color:#fff}
+.bh-adm .bh-hd-alempty p{margin:0;color:#a59fbd}
+@media (max-width:720px){
+  .bh-adm .bh-hd-alstats{grid-template-columns:1fr 1fr}
+  .bh-adm .bh-hd-alstat[data-tone="ok"]{grid-column:1/-1}
+  .bh-adm .bh-hd-al{flex-direction:column;gap:.55rem}
+  .bh-adm .bh-hd-al-act{max-width:none;justify-content:flex-start}
+  .bh-adm .bh-hd-alg-open{display:none}
+}

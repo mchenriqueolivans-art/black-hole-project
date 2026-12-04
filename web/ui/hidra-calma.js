@@ -16,3 +16,13 @@
     p.insertAdjacentElement("afterend",b);
   });
 })();
+/* Filtros da aba Alertas (dono, 2026-12-04): escolher o jogo ou o campeonato com o mouse já filtra; pelo teclado, Enter ou "Filtrar". */
+(function(){
+  "use strict";
+  Array.prototype.forEach.call(document.querySelectorAll("[data-hd-autosend]"),function(select){
+    var keys=false;
+    select.addEventListener("keydown",function(e){keys=true;if(e.key==="Enter"&&select.form){e.preventDefault();select.form.submit();}});
+    select.addEventListener("pointerdown",function(){keys=false;});
+    select.addEventListener("change",function(){if(!keys&&select.form)select.form.submit();});
+  });
+})();

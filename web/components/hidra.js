@@ -255,19 +255,120 @@ function probeSummary(f){
 const extraLabel=f=>f.label&&f.label.trim().toLowerCase()!==String(CODE_LABEL[f.code]||f.code).trim().toLowerCase()?f.label:"";
 /** Horários antigos gravados em UTC ("2026-12-02 16:16Z") aparecem no horário de Brasília ("2 Dez · 13:16"). */
 const localDetail=t=>String(t||"").replace(/\b(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})Z\b/g,(m,d,hm)=>fmtDayTime(d+"T"+hm+":00Z")||m);
-function findingRows(session,list,back,{showPlayer=true}={}){
-  return list.map(f=>`<li class="bh-hd-find" data-sev="${h(f.severity)}">
-      <div class="bh-hd-find-head">${sev(f.severity)}${TAG[f.code]?`<span class="bh-hd-tag">${TAG[f.code]}</span>`:""}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${extraLabel(f)?`<span>· ${h(extraLabel(f))}</span>`:""}
-        ${f.status!=="open"?`<span class="bh-hd-sub">· ${f.status==="dismissed"?"descartado":"confirmado"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
-      ${f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:""}${probeSummary(f)}
-      <p class="bh-hd-sub">${showPlayer?`<a href="/admin/hidra/jogador/${h(f.discord_id)}">${h(f.name)}</a> · `:""}${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""} · ${h(when(f.first_seen))}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(when(f.last_seen))}`:""}</p>
-      <div class="bh-hd-actions">${f.status==="open"
-        ?form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)+markFileButton(session,f,back)
-        :form(session,"/admin/hidra/achado",{id:f.id,acao:"reopen"},"Reabrir","ghost",back)}</div>
-    </li>`).join("");
+// ---- aba Alertas (dono, 2026-12-04: "como podemos melhorar a tela de alertas") ------------------------------
+// Título no meio entre linhas finas (igual às Telas), contadores (Graves, Médios, Revisados hoje), filtros
+// (gravidade, jogo, campeonato, busca por jogador), alertas agrupados por jogador em linhas compactas com o
+// detalhe técnico fechado, e uma tela vazia "Tudo limpo". Nada muda na decisão: Descartar/Confirmar são os de sempre.
+const GRAV={grave:"high",medio:"medium"};
+/** Pedaço de endereço só com letras, números, _ e - (o resto vira %XX), para caber no "voltar" que o servidor aceita. */
+const urlPart=v=>Array.from(Buffer.from(String(v),"utf8")).map(b=>(b>=48&&b<=57)||(b>=65&&b<=90)||(b>=97&&b<=122)||b===95||b===45?String.fromCharCode(b):"%"+b.toString(16).toUpperCase().padStart(2,"0")).join("");
+function alertsHref(o={}){
+  const fit=u=>u.length-"/admin/hidra?".length<=120;
+  let u=alertsUrl(o);
+  if(!fit(u))u=alertsUrl({...o,q:""});
+  if(!fit(u))u=alertsUrl({...o,q:"",jogo:""});
+  return u;
+}
+function alertsUrl({grav="",jogo="",torneio=null,q=""}={}){
+  const p=["aba=alertas"];
+  if(GRAV[grav])p.push("grav="+grav);
+  if(jogo)p.push("jogo="+urlPart(jogo));
+  if(torneio)p.push("torneio="+Number(torneio));
+  if(q)p.push("q="+urlPart(q));
+  return "/admin/hidra?"+p.join("&");
+}
+const fold=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const ICON_SHIELD_OK='<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5 39 10.5v11.2c0 9.6-6.3 17.4-15 20.8-8.7-3.4-15-11.2-15-20.8V10.5z"/><path class="ok" d="m16.8 24.2 5 5 9.4-10"/></svg>';
+const ICON_FILTER_OFF='<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M8 11h32L28 25.5V37l-8 4V25.5z"/><path class="ok" d="m31 31 8 8m0-8-8 8"/></svg>';
+
+/** Uma linha por alerta: gravidade, nome, quando; o detalhe técnico abre ao clicar. */
+function alertRow(session,f,back,now){
+  const more=[f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:"",probeSummary(f)].join("");
+  const meta=[h(f.device_name||"PC"),f.game_id?h(gameName(f.game_id)):"",`<time datetime="${h(new Date(Number(f.last_seen||f.first_seen)).toISOString())}" title="${h(when(f.last_seen||f.first_seen))}">${h(ago(f.last_seen||f.first_seen,now))}</time>`,
+    f.hits>1?`visto ${Number(f.hits)}×`:""].filter(Boolean).join(" · ");
+  return `<li class="bh-hd-al" data-sev="${h(f.severity)}">
+      <div class="bh-hd-al-main">
+        <div class="bh-hd-al-title">${sev(f.severity)}${TAG[f.code]?`<span class="bh-hd-tag">${TAG[f.code]}</span>`:""}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${extraLabel(f)?`<span class="bh-hd-al-extra">${h(extraLabel(f))}</span>`:""}</div>
+        <p class="bh-hd-al-meta">${meta}</p>
+        ${more?`<details class="bh-hd-al-more"><summary>Detalhes</summary>${more}</details>`:""}
+      </div>
+      <div class="bh-hd-al-act">${form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar","ghost",back)}${form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)}${markFileButton(session,f,back)}</div>
+    </li>`;
 }
 
-function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done=""}={}){
+/** Um cartão por jogador, com o pior alerta dele dando a cor. A ordem segue a do servidor (graves e mais novos primeiro). */
+function alertGroups(session,list,back,now){
+  const groups=new Map();
+  for(const f of list){
+    const k=String(f.discord_id);
+    if(!groups.has(k))groups.set(k,{id:k,name:f.name,items:[],devices:new Set()});
+    const g=groups.get(k);g.items.push(f);g.devices.add(f.device_name||"PC");
+  }
+  return [...groups.values()].map(g=>{
+    const worst=g.items.some(f=>f.severity==="high")?"high":"medium";
+    const n=g.items.length;
+    const initial=(String(g.name||"?").trim()[0]||"?").toUpperCase();
+    return `<section class="bh-hd-alg" data-sev="${worst}" aria-label="${h(g.name)}: ${n} ${n===1?"alerta":"alertas"}">
+      <header class="bh-hd-alg-head"><span class="bh-hd-alg-av" aria-hidden="true">${h(initial)}</span>
+        <div class="bh-hd-alg-who"><a href="/admin/hidra/jogador/${h(g.id)}"><b>${h(g.name)}</b></a><small>${n} ${n===1?"alerta":"alertas"} · ${h([...g.devices].join(", "))}</small></div>
+        <a class="bh-hd-alg-open" href="/admin/hidra/jogador/${h(g.id)}">Abrir jogador<span aria-hidden="true"> →</span></a></header>
+      <ul class="bh-hd-als">${g.items.map(f=>alertRow(session,f,back,now)).join("")}</ul></section>`;
+  }).join("");
+}
+
+function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",now=Date.now()}={}){
+  const all=hidra.findings({status:"open",limit:5000});
+  grav=GRAV[grav]?grav:"";
+  q=String(q||"").trim().slice(0,40);
+  jogo=String(jogo||"").slice(0,40);
+  const only=tournamentId?new Set(hidra.participants(tournamentId)):null;
+  const needle=fold(q);
+  // Graves/Médios contam com os outros filtros ligados (jogo, campeonato, busca); a gravidade escolhe a lista.
+  const scoped=all.filter(f=>(!jogo||f.game_id===jogo)&&(!only||only.has(String(f.discord_id)))
+    &&(!needle||fold(f.name).includes(needle)||String(f.discord_id).includes(needle)));
+  const matched=scoped.filter(f=>!grav||f.severity===GRAV[grav]);
+  const SHOW=200,list=matched.slice(0,SHOW);
+  const back=alertsHref({grav,jogo,torneio:tournamentId,q});
+  const highs=scoped.filter(f=>f.severity==="high").length,mediums=scoped.length-highs;
+  // Só médios e graves, como a lista (os leves nunca aparecem aqui).
+  const reviewed=store.row("SELECT COUNT(*) n FROM hidra_findings WHERE status<>'open' AND severity IN ('medium','high') AND decided_at>=?",hidra.lastMidnightBrt(now)).n;
+  const filtered=Boolean(grav||jogo||tournamentId||q);
+
+  // Contadores: Graves e Médios também filtram (clicar de novo tira o filtro).
+  const stat=(key,label,n,tone)=>{
+    const on=grav===key;
+    return `<a class="bh-hd-alstat" data-tone="${tone}" href="${h(alertsHref({grav:on?"":key,jogo,torneio:tournamentId,q}))}"${on?' aria-current="true"':""}>
+      <b>${n}</b><span>${label}</span></a>`;
+  };
+  const stats=`<div class="bh-hd-alstats">${stat("grave","Graves",highs,"high")}${stat("medio","Médios",mediums,"medium")}
+    <div class="bh-hd-alstat" data-tone="ok"><b>${Number(reviewed)}</b><span>Revisados hoje</span></div></div>`;
+
+  // Filtros: jogos que aparecem nos alertas abertos, campeonatos abertos/em andamento e busca por nome ou ID.
+  const games=[...new Set(all.map(f=>f.game_id).filter(Boolean))].map(id=>({id,name:gameName(id)})).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  if(jogo&&!games.some(g=>g.id===jogo))games.unshift({id:jogo,name:gameName(jogo)});
+  const events=store.tournaments().filter(t=>t.status==="open"||t.status==="closed").slice(0,40);
+  if(tournamentId&&!events.some(t=>Number(t.id)===tournamentId)){const t=store.tournament(tournamentId);events.unshift({id:tournamentId,title:t?.title||"Campeonato "+tournamentId});}
+  const bar=`<form method="get" action="/admin/hidra" class="bh-hd-albar" role="search" aria-label="Filtrar alertas">
+      <input type="hidden" name="aba" value="alertas">${grav?`<input type="hidden" name="grav" value="${h(grav)}">`:""}
+      <label for="hd-al-q" class="bh-visually-hidden">Buscar jogador</label>
+      <input class="bh-input bh-hd-albar-q" id="hd-al-q" type="search" name="q" value="${h(q)}" maxlength="40" placeholder="Buscar jogador por nome ou ID" autocomplete="off">
+      <label for="hd-al-j" class="bh-visually-hidden">Jogo</label>
+      <select class="bh-input" id="hd-al-j" name="jogo" data-hd-autosend><option value="">Todos os jogos</option>${games.map(g=>`<option value="${h(g.id)}"${g.id===jogo?" selected":""}>${h(g.name)}</option>`).join("")}</select>
+      ${events.length?`<label for="hd-al-t" class="bh-visually-hidden">Campeonato</label>
+      <select class="bh-input" id="hd-al-t" name="torneio" data-hd-autosend><option value="">Todos os campeonatos</option>${events.map(t=>`<option value="${Number(t.id)}"${Number(t.id)===tournamentId?" selected":""}>${h(t.title)}</option>`).join("")}</select>`:""}
+      <button class="bh-btn bh-hd-albar-go" type="submit" data-variant="ghost" data-size="sm">Filtrar</button>
+      ${filtered?`<a class="bh-hd-albar-clear" href="/admin/hidra?aba=alertas">Limpar filtros</a>`:""}
+    </form>`;
+
+  const empty=(icon,title,text,extra="")=>`<div class="bh-hd-alempty">${icon}<h2>${title}</h2><p>${text}</p>${extra}</div>`;
+  const body=list.length?`<div class="bh-hd-algs">${alertGroups(session,list,back,now)}</div>`
+    :all.length?empty(ICON_FILTER_OFF,"Nada com esses filtros",`Há ${all.length} ${all.length===1?"alerta aberto":"alertas abertos"} fora deste filtro.`,'<a class="bh-hd-albar-clear" href="/admin/hidra?aba=alertas">Limpar filtros</a>')
+    :empty(ICON_SHIELD_OK,"Tudo limpo","Nenhum alerta grave ou médio esperando revisão.");
+  const cut=matched.length>SHOW?`<p class="bh-hd-sub">Mostrando os ${SHOW} mais importantes de ${matched.length}. Revise estes para ver os próximos.</p>`:"";
+  return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${stats}${bar}${cut}${body}`;
+}
+
+function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done="",grav="",jogo=""}={}){
   const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
@@ -285,8 +386,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   else if(current==="assinaturas")content=require("./hidra-assinaturas").signaturesTab(session,back);
   else if(current==="auditoria")content=J.auditTab(session,{only:["acoes","acessos"].includes(auditType)?auditType:""});
   else if(current==="acoes")content=actionsTab(session,back);
-  else if(current==="alertas")content=panel("Alertas abertos",alerts.length?`<ul class="bh-hd-finds">${findingRows(session,alerts,back)}</ul>`:'<p class="bh-adm-empty">Nenhum alerta aberto.</p>',
-    {hint:"Só aparecem alertas médios e graves. Descartar = falso alarme (ex.: programa legítimo). Confirmar não bane: o banimento é feito na página do jogador."});
+  else if(current==="alertas")content=alertsTab(session,{tournamentId,q,grav,jogo});
   else content=panel("Banidos do Hidra AC",table("Banidos",'<th>Jogador</th><th>Motivo</th><th>Desde</th><th>Ação</th>',banned.map(b=>`<tr>
       <td><a href="/admin/hidra/jogador/${h(b.discord_id)}">${h(b.name)}</a></td><td>${h(b.reason)}</td><td>${h(when(b.created_at))}</td>
       <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),
@@ -302,7 +402,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
   // Sem a faixa "Hidra System desligado" nas abas (dono, 2026-12-04: aviso que fica aparecendo é poluição); o estado fica nos Controles do Ao vivo.
   // Telas agora fica no menu como as outras abas (dono, 2026-12-04): para ganhar espaço, recolha o menu clicando na logo.
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:current==="telas"?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:current==="telas"||current==="alertas"?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 
