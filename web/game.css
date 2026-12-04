@@ -822,3 +822,5 @@
   .bh-gx-next-k{display:inline;margin-right:6px}
   .bh-gx-next-t{display:inline}
 }
+/* Super Hero: a capa é vertical e já tem o nome escrito; na lateral mostra a ilha e o carro, sem repetir o título */
+.bh-ga[data-game="superhero"] .bh-gx-art img{object-position:50% 76%}
