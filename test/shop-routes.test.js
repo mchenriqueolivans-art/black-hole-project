@@ -61,6 +61,7 @@ test("vitrine nova: destaque troca de produto, Hermes com planos, programas por 
   assert.doesNotMatch(html,/href="mailto:/,"sem mailto: (nem todo PC tem programa de e-mail)");
   assert.ok(html.includes('href="https://wa.me/5573981907374?text='),"botão de WhatsApp");
   assert.ok(html.includes("<summary>Contrate-nos</summary>"),"Contrate-nos no Hidra");
+  assert.match(html,/<summary>Contrate-nos<\/summary>\s*<div class="bh-hd-pop" role="dialog"/,"Contrate-nos abre um painel flutuante");
   assert.doesNotMatch(html.replace(/<[^>]+>/g," "),/98190|olivans/,"e-mail e número só no link, não escritos na tela");
   assert.doesNotMatch(html,/data-st-show="mochila"|Página do Hidra/,"sem Mochila no destaque e sem botão Página do Hidra");
   assert.doesNotMatch(html,/data-shop-step|data-shop-gallery|kit-casaco-fem-4|kit-masc-preto-2/,"uma foto por card, sem setas, sem as fotos tiradas");

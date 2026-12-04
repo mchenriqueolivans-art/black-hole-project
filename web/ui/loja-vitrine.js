@@ -80,6 +80,13 @@
     if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(ok,old);else old();
   });
 
+  // Contrate-nos (Hidra): o painel flutuante fecha ao clicar fora ou com Esc.
+  var hire=root.querySelector("[data-hd-hire]");
+  if(hire){
+    document.addEventListener("click",function(e){if(hire.open&&!hire.contains(e.target))hire.open=false;});
+    document.addEventListener("keydown",function(e){if(e.key==="Escape"&&hire.open){hire.open=false;hire.querySelector("summary").focus();}});
+  }
+
   // Cores (Preto/Branco) nos destaques de roupa e acessório: só marca a escolhida.
   root.addEventListener("click",function(e){
     var c=e.target.closest&&e.target.closest(".bh-st-colors span");

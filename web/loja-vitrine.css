@@ -421,3 +421,22 @@
 .bh-hd-hire .bh-ad-mail .bh-ad-btn{flex:1}
 .bh-hd-hire .bh-ad-copy{width:2.9rem;border-radius:12px}
 @media (max-width:760px){.bh-ad-mail{width:100%}.bh-ad-mail .bh-ad-btn{flex:1}}
+
+/* Contrate-nos: painel pequeno flutuando acima do botão (dono, 4 Dez). Sem blur nem animação contínua: só um
+   fade curto ao abrir. */
+.bh-hd-hire{position:relative}
+.bh-hd-pop{position:absolute;right:0;bottom:calc(100% + 12px);z-index:30;width:min(290px,86vw);padding:14px;border-radius:16px;
+  background:linear-gradient(180deg,#160c28,#0c0617);border:1px solid rgba(196,181,253,.32);box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.4);
+  animation:bh-hd-pop .16s ease-out}
+.bh-hd-pop::after{content:"";position:absolute;right:28px;bottom:-7px;width:12px;height:12px;background:#0c0617;border-right:1px solid rgba(196,181,253,.32);border-bottom:1px solid rgba(196,181,253,.32);transform:rotate(45deg)}
+@keyframes bh-hd-pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.bh-st p.bh-hd-pop-head{margin:0 0 12px;text-align:left}
+.bh-hd-pop-head b{display:block;color:#fff;font-size:.98rem}
+.bh-hd-pop-head small{display:block;color:#b9aed3;font-size:.8rem;margin-top:2px}
+.bh-hd-hire .bh-hd-pop .bh-ad-actions{margin-top:0;gap:8px}
+.bh-hd-hire .bh-hd-pop .bh-ad-btn{min-height:2.5rem;padding:8px 12px;border-radius:12px;font-size:.92rem;box-shadow:none}
+.bh-hd-hire .bh-hd-pop .bh-ad-btn b{font-size:.92rem}
+.bh-hd-hire .bh-hd-pop .bh-ad-btn svg{width:18px;height:18px}
+.bh-hd-hire .bh-hd-pop .bh-ad-copy{width:2.5rem;border-radius:12px}
+.bh-hd-hire[open] summary{box-shadow:0 0 0 2px rgba(196,181,253,.5)}
+@media (prefers-reduced-motion:reduce){.bh-hd-pop{animation:none}}

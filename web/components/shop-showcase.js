@@ -134,8 +134,11 @@ function hidraPane(){
       </div>
       <div class="bh-hx-pay">
         <span class="bh-st-buy is-off bh-hd-lock" tabindex="0" aria-disabled="true" title="Apenas em campeonatos">🔒 <em class="is-def">Download bloqueado</em><em class="is-hover">Apenas em campeonatos</em></span>
-        <details class="bh-hd-hire"><summary>Contrate-nos</summary>
-          <div class="bh-ad-actions">${contactButtons("Contratar o Hidra","Olá! Quero contratar o Hidra para o meu campeonato.")}</div>
+        <details class="bh-hd-hire" data-hd-hire><summary>Contrate-nos</summary>
+          <div class="bh-hd-pop" role="dialog" aria-label="Contratar o Hidra">
+            <p class="bh-hd-pop-head"><b>Hidra no seu campeonato</b><small>Fale com a gente por onde preferir</small></p>
+            <div class="bh-ad-actions">${contactButtons("Contratar o Hidra","Olá! Quero contratar o Hidra para o meu campeonato.")}</div>
+          </div>
         </details>
       </div>
     </div>
