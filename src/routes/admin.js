@@ -92,7 +92,7 @@ function backFor(pathname,id,form){
   const area=(backUrl,backLabel,active,crumbs)=>({backUrl,backLabel,active,crumbs});
   if(pathname==="/admin/produto"||pathname==="/admin/produto/ativar")
     return area(pathname==="/admin/produto"?"/admin/loja?aba=novo":"/admin/loja","Ir para a Loja","shop",[["Loja","/admin/loja"]]);
-  if(pathname.startsWith("/admin/denuncias/"))return area("/admin/denuncias","Ir para Denúncias","home",[["Administração","/admin"],["Denúncias","/admin/denuncias"]]);
+  if(pathname.startsWith("/admin/denuncias/"))return area("/admin/denuncias","Ir para Denúncias","reports",[["Administração","/admin"],["Denúncias","/admin/denuncias"]]);
   if(pathname==="/admin/verificado")return area("/admin/verificados","Ir para Verificados","verified",[["Verificados","/admin/verificados"]]);
   if(pathname==="/admin/criar")return area("/admin/campeonatos/novo","Começar de novo","new",[["Campeonatos","/admin/campeonatos"],["Novo campeonato","/admin/campeonatos/novo"]]);
   let tid=Number.isSafeInteger(id)&&id>0?id:0;

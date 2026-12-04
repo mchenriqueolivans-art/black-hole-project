@@ -60,6 +60,14 @@ test("dashboard novo: design system, criar campeonato e lista de eventos",async(
   assert.ok(!html.includes('action="/admin/'),"visão geral sem formulários: cada tarefa tem a sua tela");
   for(const link of ["/admin/loja","/admin/verificados","/admin/afiliados"])assert.ok(html.includes('href="'+link+'"'),link+" no menu do Painel");
   assert.ok(html.includes('<a href="/admin" aria-current="page">'),"menu marca a tela atual");
+  // Dono (4 Dez 2026): resumo do dia com 4 números clicáveis, fila "Pede atenção" e últimas atividades; Denúncias no menu.
+  assert.equal((html.match(/class="bh-adm-stat bh-adm-kpi"/g)||[]).length,4,"quatro números úteis");
+  for(const label of ["Vendas hoje","Hermes","Hidra","Para decidir"])assert.ok(html.includes("<em>"+label+"</em>"),label);
+  assert.ok(html.includes('href="/admin/denuncias"'),"Denúncias no menu do Painel");
+  assert.match(html,/Tudo em dia/,"sem pendências, a fila diz que está tudo em dia");
+  assert.match(html,/Últimas atividades/);
+  assert.doesNotMatch(html,/Atalhos|bh-adm-shortcut/,"sem atalhos repetindo o menu");
+  assert.doesNotMatch(html,/Olá, /,"texto do topo sem o nome (nomes com símbolo ficavam estranhos)");
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   assert.doesNotMatch(html,/ style="/,"sem inline (CSP)");
   const list=await (await get("/admin/campeonatos",sOrg)).text();

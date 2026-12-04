@@ -58,9 +58,10 @@ ICONS.cofre='<rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy
 const NAV_PAINEL=[
   ["home","Administração","/admin",ICONS.home],
   ["shop","Loja","/admin/loja",ICONS.shop],
-  ["hermes","Hermes","/admin/hermes",ICONS.verified],
+  ["hermes","Hermes","/admin/hermes",'<path d="M13 3 5 13.5h6L10.5 21 19 10h-6z"/>'],
   ["verified","Verificados","/admin/verificados",ICONS.verified],
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
+  ["reports","Denúncias","/admin/denuncias",'<path d="M5 21V4.5"/><path d="M5 5h11.5l-2 3.8 2 3.7H5"/>'],
 ];
 const NAV_CAMP=[
   ["events","Campeonatos","/admin/campeonatos",ICONS.events],
@@ -106,7 +107,7 @@ function shell(session,active,{title,titleIcon="",head=true,lead="",eyebrow,crum
   const sideClosed=hidraArea&&side&&require("../../src/request-context").current()?.hdSide==="fechado";
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
   // Contadores no menu do Hidra (alertas abertos) para a staff ver de longe.
-  const badge=hidraArea?hidraBadges():{};
+  const badge=hidraArea?hidraBadges():(!camp?(()=>{try{return {reports:require("../../src/social").countOpenReports()};}catch{return {};}})():{});
   // Cofre (dono, 2026-12-03): só quem pode abrir o cofre vê o item; o endereço secreto não aparece para mais ninguém.
   let painel=NAV_PAINEL;
   if(!camp&&!hidraArea){try{const cofre=require("../../src/cofre");if(cofre.base()&&cofre.allowed(session&&session.userId))painel=[...NAV_PAINEL,["cofre","Cofre",cofre.base(),ICONS.cofre]];}catch{/* sem cofre */}}
@@ -364,38 +365,86 @@ function totals(events){
   return {rows,confirmed,revenue,review,pending};
 }
 
-/** /admin — Administração: loja, verificados e afiliados. Campeonatos têm a área própria. */
+/**
+ * /admin — Administração (refeita, dono 4 Dez 2026): o resumo do dia. Quatro números que mudam de verdade
+ * (vendas, Hermes, Hidra, dinheiro para decidir), uma fila única do que pede ação e as últimas movimentações.
+ * Só LÊ dados para mostrar: nada aqui movimenta dinheiro. Cada leitura tem fallback, então um módulo fora do ar
+ * não derruba a tela. Campeonatos e o Hidra continuam nas áreas próprias.
+ */
+const DASH_ICON={
+  sale:'<path d="M4.5 8h15l-1 11.5h-13z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  hermes:'<path d="M13 3 5 13.5h6L10.5 21 19 10h-6z"/>',
+  hidra:'<path d="M12 3.2 19 6v5.4c0 4.3-2.9 7.9-7 9.4-4.1-1.5-7-5.1-7-9.4V6z"/><path d="M12 8.5v4M12 15.5v.4"/>',
+  money:'<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
+  flag:'<path d="M5 21V4.5"/><path d="M5 5h11.5l-2 3.8 2 3.7H5"/>',
+  deposit:'<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/>',
+  withdraw:'<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 19.5h14"/>',
+  queue:'<path d="M4 6h11M4 12h11M4 18h7"/><path d="m15.5 17 2 2 3.5-4"/>',
+  ok:'<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.3 2.5 2.5 4.9-5.2"/>',
+};
+function dashData(session){
+  const safe=(fn,fallback)=>{try{return fn();}catch{return fallback;}};
+  // Início de hoje no horário de Brasília (UTC-3), no formato UTC que o SQLite grava em CURRENT_TIMESTAMP.
+  const TODAY="datetime(date('now','-3 hours'),'+3 hours')";
+  const sum=(sql)=>safe(()=>{const r=store.row(sql);return {n:Number(r.n)||0,v:Number(r.v)||0};},{n:0,v:0});
+  const name=r=>String(r.display_name||r.username||"Jogador");
+  const cofreUrl=safe(()=>{const cf=require("../../src/cofre");return cf.base()&&cf.allowed(session&&session.userId)?cf.base():"";},"");
+  const feed=[
+    ...safe(()=>store.all(`SELECT o.price_cents v,o.paid_at t,p.name item,u.display_name,u.username FROM orders o JOIN products p ON p.id=o.product_id
+      LEFT JOIN user_accounts u ON u.discord_id=o.discord_id WHERE o.status='paid' AND o.paid_at IS NOT NULL ORDER BY o.paid_at DESC LIMIT 8`),[])
+      .map(r=>({kind:"sale",title:r.item,text:"Venda · "+name(r),v:r.v,t:r.t})),
+    ...safe(()=>store.all(`SELECT d.amount_cents v,d.approved_at t,u.display_name,u.username FROM wallet_deposits d LEFT JOIN user_accounts u ON u.discord_id=d.discord_id
+      WHERE d.status='approved' AND d.approved_at IS NOT NULL ORDER BY d.approved_at DESC LIMIT 8`),[])
+      .map(r=>({kind:"deposit",title:"Depósito na carteira",text:name(r),v:r.v,t:r.t})),
+    ...safe(()=>store.all(`SELECT w.amount_cents v,w.created_at t,u.display_name,u.username FROM referral_withdrawals w LEFT JOIN user_accounts u ON u.discord_id=w.discord_id
+      ORDER BY w.id DESC LIMIT 8`),[])
+      .map(r=>({kind:"withdraw",title:"Saque pedido",text:name(r),v:r.v,t:r.t})),
+  ].filter(x=>x.t).sort((a,b)=>String(b.t).localeCompare(String(a.t))).slice(0,8);
+  return {
+    today:sum(`SELECT COUNT(*) n,COALESCE(SUM(price_cents),0) v FROM orders WHERE status='paid' AND paid_at>=${TODAY}`),
+    week:sum("SELECT COUNT(*) n,COALESCE(SUM(price_cents),0) v FROM orders WHERE status='paid' AND paid_at>=datetime('now','-7 days')"),
+    hermes:safe(()=>require("../../src/hermes-licenca").adminList().filter(r=>r.license.active&&!r.license.staff).length,null),
+    alerts:safe(()=>Number(require("../../src/hidra-ac").countOpenAlerts())||0,0),
+    suspects:safe(()=>Number(require("../../src/hidra-veredito").summary().suspeito)||0,0),
+    reports:safe(()=>Number(require("../../src/social").countOpenReports())||0,0),
+    payouts:sum("SELECT COUNT(*) n,COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE status='requested'"),
+    deposits:sum("SELECT COUNT(*) n,COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE status='review'"),
+    cofreUrl,feed,
+  };
+}
+const plural=(n,one,many)=>Number(n)+" "+(Number(n)===1?one:many);
 function adminDashboard(session){
-  const licensing=require("../../src/licensing");
-  const community=require("../../src/community");
-  const referrals=require("../../src/referrals");
-  let products=[],verified=[],queue=[];
-  try{products=licensing.products();}catch{products=[];}
-  try{verified=community.verifiedAccounts();}catch{verified=[];}
-  try{queue=referrals.withdrawalQueue();}catch{queue=[];}
-  let reports=0;try{reports=require("../../src/social").countOpenReports();}catch{reports=0;}
-  const active=products.filter(p=>Number(p.active)===1).length;
-  const openPayouts=queue.filter(w=>w.status==="requested");
-  const owed=openPayouts.reduce((sum,w)=>sum+Number(w.amount_cents||0),0);
-  const alerts=[
-    reports?`<li data-tone="warn"><a class="bh-adm-link" href="/admin/denuncias"><b>${reports}</b> denúncia(s) do chat para analisar</a></li>`:"",
-    openPayouts.length?`<li data-tone="warn"><b>${openPayouts.length}</b> saque(s) de afiliado aguardando: ${h(referrals.money(owed))}</li>`:"",
+  const d=dashData(session);
+  const moneyUrl=d.cofreUrl||"/admin/afiliados";
+  const pendingMoney=d.payouts.n+d.deposits.n;
+  const kpi=(href,ico,label,value,sub,tone="")=>`<a class="bh-adm-stat bh-adm-kpi" href="${h(href)}"${tone?` data-tone="${tone}"`:""}>
+      <span class="bh-adm-kpi-top">${icon(ico)}<em>${h(label)}</em></span><b class="bh-num">${h(String(value))}</b><span>${h(sub)}</span></a>`;
+  const stats=`<div class="bh-adm-stats">
+      ${kpi("/admin/loja",DASH_ICON.sale,"Vendas hoje",money(d.today.v),plural(d.today.n,"venda","vendas")+" · "+money(d.week.v)+" em 7 dias")}
+      ${kpi("/admin/hermes",DASH_ICON.hermes,"Hermes",d.hermes==null?"—":d.hermes,d.hermes===1?"licença ativa":"licenças ativas")}
+      ${kpi("/admin/hidra?aba=alertas",DASH_ICON.hidra,"Hidra",d.alerts,(d.alerts===1?"alerta aberto":"alertas abertos")+" · "+plural(d.suspects,"suspeito","suspeitos"),d.alerts?"warn":"")}
+      ${kpi(moneyUrl,DASH_ICON.money,"Para decidir",pendingMoney,pendingMoney?money(d.payouts.v+d.deposits.v)+" em saques e depósitos":"nenhum saque ou depósito",pendingMoney?"warn":"")}
+    </div>`;
+  const item=(ico,html,href,go)=>`<li data-tone="warn"><span class="bh-adm-todo-txt">${icon(ico)}<span>${html}</span></span>${href?`<a class="bh-adm-go" href="${h(href)}">${h(go)}</a>`:`<small class="bh-adm-todo-note">Decisão no Cofre</small>`}</li>`;
+  const todo=[
+    d.reports?item(DASH_ICON.flag,`<b>${d.reports}</b> ${d.reports===1?"denúncia do chat":"denúncias do chat"} para analisar`,"/admin/denuncias","Ver denúncias"):"",
+    d.payouts.n?item(DASH_ICON.withdraw,`<b>${d.payouts.n}</b> ${d.payouts.n===1?"saque aguardando":"saques aguardando"} · ${h(money(d.payouts.v))}`,moneyUrl,d.cofreUrl?"Abrir Cofre":"Ver saques"):"",
+    d.deposits.n?item(DASH_ICON.deposit,`<b>${d.deposits.n}</b> ${d.deposits.n===1?"depósito da carteira":"depósitos da carteira"} em análise · ${h(money(d.deposits.v))}`,d.cofreUrl,"Abrir Cofre"):"",
+    d.alerts?item(DASH_ICON.hidra,`<b>${d.alerts}</b> ${d.alerts===1?"alerta do Hidra aberto":"alertas do Hidra abertos"}`,"/admin/hidra?aba=alertas","Ver alertas"):"",
+    d.suspects?item(DASH_ICON.queue,`<b>${d.suspects}</b> ${d.suspects===1?"jogador":"jogadores"} marcado${d.suspects===1?"":"s"} como suspeito${d.suspects===1?"":"s"} no Hidra`,"/admin/hidra?aba=alertas","Revisar"):"",
   ].filter(Boolean).join("");
-  const attention=alerts?`<ul class="bh-adm-alerts">${alerts}</ul>`:'<p class="bh-adm-empty">Nada pendente agora.</p>';
-  const shortcut=(url,title,text,paths)=>`<a class="bh-adm-shortcut" href="${url}">${icon(paths)}<span><b>${h(title)}</b><small>${h(text)}</small></span></a>`;
-  const content=`<div class="bh-adm-stats">
-      ${stat(active,"produtos ativos na loja")}${stat(verified.length,"perfis verificados")}${stat(openPayouts.length,"saques pendentes",openPayouts.length?"warn":"")}
-    </div>
-    <div class="bh-adm-cols">
-      ${panel("Pede atenção",attention,{actions:openPayouts.length?c.button({label:"Ver saques",variant:"ghost",href:"/admin/afiliados"}):""})}
-      ${panel("Atalhos",`<div class="bh-adm-shortcuts">
-        ${shortcut("/admin/loja","Loja","Produtos da vitrine",ICONS.shop)}
-        ${shortcut("/admin/verificados","Verificados","Dar ou tirar o selo",ICONS.verified)}
-        ${shortcut("/admin/afiliados","Afiliados","Saques do programa",ICONS.referrals)}
-        ${shortcut("/admin/denuncias","Denúncias do chat","Mensagens denunciadas"+(reports?" · "+reports:""),ICONS.verified)}</div>`)}
+  const attention=todo?`<ul class="bh-adm-alerts bh-adm-todo">${todo}</ul>`
+    :`<p class="bh-adm-allclear">${icon(DASH_ICON.ok)}<span><b>Tudo em dia</b><small>Nenhuma denúncia, saque, depósito ou alerta esperando você.</small></span></p>`;
+  const feed=d.feed.length?`<ol class="bh-adm-feed">${d.feed.map(x=>`<li><span class="bh-adm-feed-ico" data-kind="${x.kind}">${icon(DASH_ICON[x.kind])}</span>
+      <span class="bh-adm-feed-txt"><b>${h(x.title)}</b><small>${h(x.text)} · ${h(fmtSqlTime(x.t))}</small></span><em class="bh-num">${h(money(Number(x.v)||0))}</em></li>`).join("")}</ol>`
+    :'<p class="bh-adm-empty">Nenhuma venda, depósito ou saque ainda.</p>';
+  const content=`${stats}
+    <div class="bh-adm-cols bh-adm-cols--dash">
+      ${panel("Pede atenção",attention,{hint:todo?"Cada item leva direto ao lugar onde se resolve.":""})}
+      ${panel("Últimas atividades",feed,{hint:"Vendas, depósitos e saques mais recentes."})}
     </div>`;
   return shell(session,"home",{title:"Central de operações",pageTitle:"Painel",
-    lead:`Olá, ${session.username||"organização"}. Administração do site: loja, verificados e afiliados. Campeonatos ficam na aba Campeonatos.`,content});
+    lead:"O resumo do dia: vendas, o que pede a sua atenção e as últimas movimentações.",content});
 }
 
 /**
@@ -1274,7 +1323,7 @@ function adminReferrals(session){
       {hint:`Só leitura. Pagar ou recusar um saque é feito no Cofre, o painel privado do dono (endereço secreto e senha própria). Prazo de pagamento: ${referrals.PAYOUT_DAYS}.`,flush:true})}`;
   return shell(session,"referrals",{title:"Afiliados",pageTitle:"Afiliados · Painel",lead:"Saques do programa de afiliados.",content});
 }
-/** /admin/denuncias — denúncias do chat (dentro da Administração; sem item novo no menu). */
+/** /admin/denuncias — denúncias do chat (item Denúncias no menu do Painel, dono 4 Dez 2026). */
 function adminReports(session){
   const social=require("../../src/social");
   const list=social.openReports(100);
@@ -1289,7 +1338,7 @@ function adminReports(session){
     </li>`).join("");
   const content=panel("Denúncias do chat",list.length?`<ul class="bh-adm-reports">${cards}</ul>`:'<p class="bh-adm-empty">Nenhuma denúncia aberta.</p>',
     {hint:"Silenciar também remove a mensagem. A pessoa silenciada não consegue mandar mensagens nem convites até o prazo acabar."});
-  return shell(session,"home",{title:"Denúncias do chat",pageTitle:"Denúncias · Painel",crumbs:[["Administração","/admin"],["Denúncias"]],
+  return shell(session,"reports",{title:"Denúncias do chat",pageTitle:"Denúncias · Painel",crumbs:[["Administração","/admin"],["Denúncias"]],
     lead:"Mensagens que os jogadores denunciaram nas conversas privadas e nos canais das guildas.",content});
 }
 module.exports={shell,panel,stat,table,csrf,tabsNav,flashHtml,flashText,adminErrorScreen,adminReports,adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminReferrals};

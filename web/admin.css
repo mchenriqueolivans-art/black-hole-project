@@ -639,3 +639,38 @@
   box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .12s ease,transform .12s ease}
 .is-side-closed .bh-hd-side [data-tip]:hover::after,.is-side-closed .bh-hd-side [data-tip]:focus-visible::after,.is-side-closed .bh-hd-side [data-tip]:active::after{opacity:1;transform:translate(0,-50%)}
 @media (max-width:860px){.is-side-closed .bh-hd-side [data-tip]::after{display:none}}
+
+/* Administração (dono, 4 Dez 2026): números clicáveis, fila "Pede atenção" com botão em cada item e últimas atividades. */
+.bh-adm-kpi{color:inherit;text-decoration:none;transition:border-color .15s,background .15s,transform .15s}
+.bh-adm-kpi:hover{border-color:var(--adm-edge-strong);background:rgba(124,58,237,.12);transform:translateY(-1px)}
+.bh-adm-kpi:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+.bh-adm-kpi-top{display:flex;align-items:center;gap:.45rem;color:var(--adm-mute)}
+.bh-adm-kpi-top svg{width:1.05rem;height:1.05rem;color:var(--bh-violet-bright,#a78bfa)}
+.bh-adm-kpi-top em{font-style:normal;font-size:var(--bh-text-xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.bh-adm-kpi[data-tone="warn"] .bh-adm-kpi-top svg{color:#fdba74}
+.bh-adm-cols--dash{align-items:stretch}
+.bh-adm-todo li{display:flex;align-items:center;justify-content:space-between;gap:.8rem}
+.bh-adm-todo-txt{display:flex;align-items:center;gap:.6rem;min-width:0}
+.bh-adm-todo-txt svg{flex:none;width:1.15rem;height:1.15rem}
+.bh-adm-go{flex:none;padding:.42rem .8rem;border-radius:999px;border:1px solid rgba(251,146,60,.5);color:#fed7aa;font-size:var(--bh-text-xs);font-weight:700;text-decoration:none;white-space:nowrap}
+.bh-adm-go:hover{background:rgba(251,146,60,.16);color:#fff}
+.bh-adm-go:focus-visible{outline:2px solid #fdba74;outline-offset:2px}
+.bh-adm-allclear{display:flex;align-items:center;gap:.9rem;margin:0;padding:1.1rem 1.2rem;border-radius:14px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.07)}
+.bh-adm-allclear svg{flex:none;width:2rem;height:2rem;color:#4ade80}
+.bh-adm-allclear span{display:grid;gap:.15rem}
+.bh-adm-allclear b{color:#fff;font-size:var(--bh-text-md,1.05rem)}
+.bh-adm-allclear small{color:var(--adm-mute);font-size:var(--bh-text-sm)}
+.bh-adm-feed{list-style:none;margin:0;padding:0;display:grid;gap:.15rem}
+.bh-adm-feed li{display:flex;align-items:center;gap:.75rem;padding:.6rem .35rem;border-bottom:1px solid var(--adm-edge)}
+.bh-adm-feed li:last-child{border-bottom:0}
+.bh-adm-feed-ico{flex:none;display:grid;place-items:center;width:2.1rem;height:2.1rem;border-radius:10px;background:rgba(124,58,237,.16);color:#c4b5fd}
+.bh-adm-feed-ico svg{width:1.05rem;height:1.05rem}
+.bh-adm-feed-ico[data-kind="deposit"]{background:rgba(34,197,94,.12);color:#4ade80}
+.bh-adm-feed-ico[data-kind="withdraw"]{background:rgba(251,146,60,.12);color:#fdba74}
+.bh-adm-feed-txt{display:grid;gap:.1rem;min-width:0;flex:1}
+.bh-adm-feed-txt b{font-size:var(--bh-text-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-adm-feed-txt small{font-size:var(--bh-text-xs);color:var(--adm-mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-adm-feed em{font-style:normal;font-weight:700;font-size:var(--bh-text-sm);color:#fff;white-space:nowrap}
+@media (max-width:520px){.bh-adm-todo li{flex-wrap:wrap}.bh-adm-go{margin-left:auto}}
+.bh-adm-allclear,.bh-adm-cols--dash .bh-adm-empty{max-width:none}
+.bh-adm-todo-note{flex:none;font-size:var(--bh-text-xs);color:var(--adm-mute)}
