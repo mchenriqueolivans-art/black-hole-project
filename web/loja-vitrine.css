@@ -138,3 +138,110 @@
   .bh-st-hero>.bh-st-pane{grid-area:1/1;align-self:stretch}
   .bh-st-hero>.bh-st-pane[hidden]{display:grid;visibility:hidden;pointer-events:none;animation:none}
 }
+
+/* Dono, 4 Dez 2026: destaque do Hermes refeito (faixa com o soldado + emblema + 4 promessas; planos em linha e
+   pagamento à direita). */
+.bh-st-pane.is-hermes{grid-template-columns:minmax(0,1fr);gap:clamp(16px,2vw,24px);align-items:stretch;align-content:start}
+.bh-hx-banner{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.05fr) auto minmax(0,1.15fr);align-items:center;gap:clamp(14px,2vw,30px);
+  min-height:clamp(250px,24vw,300px);padding:clamp(20px,2.4vw,34px) clamp(20px,2.6vw,38px);border-radius:22px;background:#07040f;border:1px solid rgba(167,139,250,.32)}
+.bh-hx-bg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:62% 30%;opacity:.55}
+.bh-hx-banner::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(7,4,15,.97) 0%,rgba(7,4,15,.86) 34%,rgba(7,4,15,.45) 58%,rgba(7,4,15,.7) 100%),
+             linear-gradient(115deg,transparent 40%,rgba(167,139,250,.14) 48%,transparent 56%),
+             radial-gradient(40% 70% at 40% 50%,rgba(124,58,237,.35),transparent 70%)}
+.bh-hx-head .bh-st-title{margin:12px 0 10px;font-size:clamp(2.4rem,1rem + 3.4vw,4rem)}
+.bh-hx-head .bh-st-sub{margin:0;font-size:clamp(.98rem,.8rem + .45vw,1.2rem);font-weight:800;color:#ece7fb}
+.bh-hx-emblem{width:clamp(150px,15vw,220px);height:auto;filter:drop-shadow(0 0 38px rgba(167,139,250,.75)) drop-shadow(0 18px 30px rgba(0,0,0,.7));animation:bh-st-float 5s ease-in-out infinite}
+.bh-hx-perks{list-style:none;margin:0;padding:0 0 0 clamp(14px,2vw,30px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border-left:1px solid rgba(167,139,250,.25)}
+.bh-hx-perks li{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:rgba(10,7,20,.62);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(10px)}
+.bh-hx-ico{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#e9d5ff;background:linear-gradient(135deg,rgba(124,58,237,.75),rgba(124,58,237,.25));border:1px solid rgba(196,181,253,.45)}
+.bh-hx-perks b{display:block;font-size:1rem;line-height:1.2}
+.bh-hx-perks small{display:block;margin-top:3px;color:#b9b1d3;font-size:.78rem;line-height:1.35}
+
+.bh-hx-buy{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,330px);gap:clamp(16px,2.2vw,30px);align-items:end}
+.bh-hx-pick{margin:0 0 12px;font-size:clamp(1.2rem,1rem + .5vw,1.55rem);font-weight:900;color:#fff}
+.bh-hx-buy .bh-st-plans{margin:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.bh-hx-buy .bh-st-plan{padding:16px 18px;border-radius:16px;gap:2px;background:rgba(14,10,26,.85)}
+.bh-hx-buy .bh-st-plan:hover{border-color:rgba(167,139,250,.6)}
+.bh-hx-buy .bh-st-plan span{font-size:.78rem;letter-spacing:.06em;color:#d6cfe9}
+.bh-hx-buy .bh-st-plan b{font-size:clamp(1.3rem,1rem + .8vw,1.75rem);letter-spacing:-.01em}
+.bh-hx-buy .bh-st-plan small{font-size:.8rem}
+.bh-st-plan.is-save small{color:#c4b5fd;font-weight:800}
+.bh-hx-tick{position:absolute;top:12px;right:12px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.8rem;font-weight:900;color:#fff;background:#7c3aed;opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s}
+.bh-st-plan:has(input:checked) .bh-hx-tick{opacity:1;transform:none}
+.bh-hx-buy .bh-st-plan:has(input:checked){box-shadow:0 0 0 1px #a78bfa,0 14px 40px rgba(124,58,237,.35)}
+.bh-hx-buy .bh-st-plan em{top:-10px;left:14px;right:auto}
+.bh-hx-also{margin:12px 0 0;color:#a59cc0;font-size:.82rem}
+.bh-hx-also b{color:#e9e4f7;font-weight:800}
+
+.bh-hx-pay{display:flex;flex-direction:column;gap:10px;padding-left:clamp(16px,2.2vw,30px);border-left:1px solid rgba(167,139,250,.22)}
+.bh-hx-pay .bh-st-actions{flex-direction:column;align-items:stretch;margin:0;gap:10px}
+.bh-hx-pay .bh-st-buy,.bh-hx-pay .bh-st-wallet{width:100%;min-height:3.25rem}
+.bh-hx-pay .bh-st-wallet{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;box-shadow:0 12px 34px rgba(124,58,237,.45)}
+.bh-hx-pay .is-second{background:rgba(255,255,255,.04);color:#e9e4f7;border:1px solid rgba(255,255,255,.18);box-shadow:none}
+.bh-hx-pay .bh-st-buy.is-second:disabled{opacity:1;color:#8f88a8}
+.bh-hx-safe{display:flex;align-items:center;justify-content:center;gap:7px;margin:2px 0 0;color:#a59cc0;font-size:.78rem;text-align:center}
+.bh-hx-pay .bh-st-terms{margin:0;text-align:center}
+
+/* cartõezinhos dos destaques: uma linha de 4, como na grade */
+@media (min-width:1001px){
+  .bh-st-switch{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:14px}
+  .bh-st-switch button{width:auto;padding:12px 16px;position:relative}
+  .bh-st-switch button::after{content:"›";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:1.4rem;color:#a59cc0}
+  .bh-st-switch img{width:52px;height:52px}
+}
+
+@media (max-width:1180px){
+  .bh-hx-banner{grid-template-columns:minmax(0,1fr) auto}
+  .bh-hx-perks{grid-column:1/-1;padding:16px 0 0;border-left:0;border-top:1px solid rgba(167,139,250,.25)}
+  .bh-hx-buy{grid-template-columns:1fr}
+  .bh-hx-pay{padding:16px 0 0;border-left:0;border-top:1px solid rgba(167,139,250,.22)}
+  .bh-hx-pay .bh-st-actions{flex-direction:row}
+  .bh-hx-pay .bh-st-actions>*{flex:1 1 220px}
+}
+@media (max-width:760px){
+  .bh-hx-banner{grid-template-columns:1fr;text-align:left}
+  .bh-hx-emblem{grid-row:1;width:120px;justify-self:start}
+  .bh-hx-perks{grid-template-columns:1fr}
+  .bh-hx-buy .bh-st-plans{grid-template-columns:1fr 1fr}
+  .bh-hx-pay .bh-st-actions{flex-direction:column}
+}
+@media (prefers-reduced-motion:reduce){.bh-hx-emblem{animation:none}}
+/* ajustes depois de ver na tela */
+.bh-st h2.bh-hx-pick{margin:0 0 12px;max-width:none;font-size:clamp(1.15rem,1rem + .45vw,1.45rem);line-height:1.2;font-weight:900;font-stretch:normal;letter-spacing:0;text-transform:none}
+.bh-hx-bg{opacity:.85;object-position:70% 28%}
+.bh-hx-banner::before{background:linear-gradient(90deg,rgba(7,4,15,.97) 0%,rgba(7,4,15,.9) 30%,rgba(7,4,15,.35) 55%,rgba(7,4,15,.25) 75%,rgba(7,4,15,.55) 100%),
+  linear-gradient(0deg,rgba(7,4,15,.55),transparent 45%),radial-gradient(32% 70% at 38% 50%,rgba(124,58,237,.32),transparent 70%)}
+.bh-hx-perks li{background:rgba(10,7,20,.5);border-color:rgba(255,255,255,.12)}
+.bh-hx-safe{white-space:nowrap;font-size:.76rem}
+/* faixa: texto + promessas à esquerda, emblema no meio, soldado livre à direita */
+.bh-hx-banner{grid-template-columns:minmax(0,1.25fr) auto minmax(0,.75fr);grid-template-rows:auto auto;row-gap:18px;min-height:clamp(320px,28vw,370px)}
+.bh-hx-head{grid-column:1;grid-row:1}
+.bh-hx-perks{grid-column:1;grid-row:2;padding:0;border-left:0;gap:10px}
+.bh-hx-perks li{padding:11px 12px;gap:10px;align-items:center;background:rgba(14,10,26,.72)}
+.bh-hx-ico{width:36px;height:36px;border-radius:10px}
+.bh-hx-ico svg{width:19px;height:19px}
+.bh-hx-perks b{font-size:.92rem}.bh-hx-perks small{font-size:.74rem}
+.bh-hx-emblem{grid-column:2;grid-row:1/3;align-self:center;width:clamp(170px,16vw,240px)}
+.bh-hx-bg{opacity:1;object-position:78% 30%}
+.bh-hx-banner::before{background:linear-gradient(90deg,rgba(7,4,15,.98) 0%,rgba(7,4,15,.93) 38%,rgba(7,4,15,.55) 56%,rgba(7,4,15,.05) 72%,transparent 100%),
+  linear-gradient(0deg,rgba(7,4,15,.6),transparent 35%),radial-gradient(26% 60% at 50% 50%,rgba(124,58,237,.35),transparent 70%)}
+@media (max-width:1180px){
+  .bh-hx-banner{grid-template-columns:minmax(0,1fr) auto}
+  .bh-hx-perks{grid-column:1/-1;grid-row:2;padding:0;border-top:0}
+  .bh-hx-emblem{grid-row:1}
+  .bh-hx-bg{object-position:85% 30%;opacity:.6}
+}
+@media (max-width:760px){
+  .bh-hx-banner{grid-template-columns:1fr}
+  .bh-hx-head{grid-row:2}.bh-hx-perks{grid-row:3}
+  .bh-hx-emblem{grid-column:1;grid-row:1;width:110px}
+}
+.bh-st p.bh-hx-also{max-width:none}
+/* sem o emblema no meio (dono, 4 Dez): texto + promessas à esquerda, soldado à direita */
+.bh-hx-banner{grid-template-columns:minmax(0,1fr) minmax(0,.85fr)}
+.bh-hx-bg{object-position:70% 30%}
+.bh-hx-banner::before{background:linear-gradient(90deg,rgba(7,4,15,.98) 0%,rgba(7,4,15,.92) 40%,rgba(7,4,15,.45) 58%,transparent 78%),
+  linear-gradient(0deg,rgba(7,4,15,.6),transparent 35%)}
+@media (max-width:1180px){.bh-hx-banner{grid-template-columns:minmax(0,1fr)}.bh-hx-perks{grid-column:1}}
+@media (max-width:760px){.bh-hx-head{grid-row:1}.bh-hx-perks{grid-row:2}}

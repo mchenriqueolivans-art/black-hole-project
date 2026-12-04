@@ -14,17 +14,6 @@ const {assetUrl}=require("../../src/static-assets");
 
 const HERMES_PLANS=["hermes-15-dias","hermes-30-dias","hermes-3-meses","hermes-1-ano"];
 const MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-6-meses":6,"hermes-1-ano":12};
-// Revisão de 3 Dez 2026 (para anunciar): só o que o app entrega hoje. "Resultado medido / antes e depois" saiu porque
-// a aba Desempenho foi tirada do app; "Zero risco" virou "Tudo reversível" (a verificação sfc não tem volta);
-// "Mais FPS" virou "Mais desempenho" (o ganho medido é de engasgo/timer, não um número de FPS).
-const HERMES_PROMISES=[
-  ["Mais desempenho","o Windows ajustado para jogo"],
-  ["Menos travadas","timer mais preciso e o que pesa fechado no jogo"],
-  ["Foco total no jogo","nunca fecha o jogo, o navegador nem a call"],
-  ["Relatório real","mostra o que foi feito no seu PC, sem número inventado"],
-  ["Tudo reversível","guarda tudo antes e desfaz em Restauração"],
-  ["Diagnóstico","mostra o que dá para melhorar no seu PC"]
-];
 const HIDRA_PROMISES=[
   ["Tela ao vivo","a organização acompanha a partida"],
   ["PC verificado","arquivos e programas suspeitos"],
@@ -56,6 +45,24 @@ const walletIcon='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="t
 const dots='<span class="bh-st-dots" aria-hidden="true"><i class="is-black"></i><i class="is-white"></i></span>';
 const notify=()=>{const url=discordUrl();return url?`<a class="bh-st-btn" href="${h(url)}" target="_blank" rel="noopener">🔔 Avisos no Discord</a>`:`<span class="bh-st-btn is-off">🔔 Avisos no Discord</span>`;};
 
+// Dono, 4 Dez 2026 ("tá feio"): destaque do Hermes no formato do anexo — faixa com o soldado da home e 4
+// promessas (sem o emblema no meio: dono, 4 Dez) com ícone; embaixo "Escolha seu plano" com os planos em linha e o pagamento à direita.
+// Textos iguais aos da home (+FPS estável, Tudo reversível); "Zero risco" fica de fora (a verificação sfc não tem volta).
+const ICON={
+  gauge:'<path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  pad:'<path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/><rect x="2" y="6" width="20" height="12" rx="6"/>',
+  undo:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  pix:'<path d="m12 3 4 4-4 4-4-4z"/><path d="m12 13 4 4-4 4-4-4z"/><path d="m3 12 4-4 4 4-4 4z"/><path d="m13 12 4-4 4 4-4 4z"/>'
+};
+const svg=(name,size=22)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+const HERMES_PERKS=[
+  ["gauge","+FPS estável","Menos quedas: o Windows ajustado para jogo"],
+  ["pad","Foco total no jogo","Nunca fecha o jogo, o navegador nem a call"],
+  ["bolt","Menos travadas","Fecha o que pesa enquanto você joga"],
+  ["undo","Tudo reversível","O Desfazer volta cada ajuste como estava"]
+];
 function hermesPane(session,plans,{csrf,payOn,error}){
   const base=plans.find(p=>p.slug==="hermes-30-dias");
   const chosen=plans.some(p=>p.slug==="hermes-30-dias")?"hermes-30-dias":plans[0].slug;
@@ -63,31 +70,41 @@ function hermesPane(session,plans,{csrf,payOn,error}){
   const tile=p=>{
     const months=MONTHS[p.slug]||1,perMonth=Math.round(p.price_cents/months);
     const save=base&&months>1?Math.round((1-perMonth/base.price_cents)*100):0;
-    const sub=months<1?"teste rápido":months===1?`${money(Math.round(p.price_cents/30))}/dia`:save>0?`economize ${save}%`:`${money(perMonth)}/mês`;
-    return `<label class="bh-st-plan"><input type="radio" name="slug" value="${h(p.slug)}" data-price="${h(money(p.price_cents))}" data-plan="${h(label(p))}"${p.slug===chosen?" checked":""}>
-      ${p.slug==="hermes-30-dias"?'<em>Mais escolhido</em>':""}<span>${h(label(p))}</span><b>${h(money(p.price_cents))}</b><small>${h(sub)}</small></label>`;
+    const sub=months<1?"Teste rápido":months===1?`${money(Math.round(p.price_cents/30))}/dia`:save>0?`Economize ${save}%`:`${money(perMonth)}/mês`;
+    return `<label class="bh-st-plan${save>0?" is-save":""}"><input type="radio" name="slug" value="${h(p.slug)}" data-price="${h(money(p.price_cents))}" data-plan="${h(label(p))}"${p.slug===chosen?" checked":""}>
+      ${p.slug==="hermes-30-dias"?'<em>Mais escolhido</em>':""}<i class="bh-hx-tick" aria-hidden="true">✓</i><span>${h(label(p))}</span><b>${h(money(p.price_cents))}</b><small>${h(sub)}</small></label>`;
   };
   const first=plans.find(p=>p.slug===chosen);
   const next="/entrar?next="+encodeURIComponent("/loja#destaque");
+  const wallet=`<button class="bh-st-wallet${payOn?" is-second":""}" type="submit" formaction="/loja/carteira">${walletIcon} Pagar com a carteira</button>`;
+  const pix=`<button class="bh-st-buy${payOn?"":" is-second"}" type="submit"${payOn?"":" disabled"} data-st-buy>${payOn?`Comprar ${h(label(first))} · ${h(money(first.price_cents))}`:"Pix em breve"}</button>`;
   const actions=!session
     ?`<a class="bh-st-buy" href="${h(next)}">Entrar com Discord para comprar</a>`
-    :`<button class="bh-st-buy" type="submit"${payOn?"":" disabled"} data-st-buy>${payOn?`Comprar ${h(label(first))} · ${h(money(first.price_cents))}`:"Pix em breve"}</button>
-      <button class="bh-st-wallet" type="submit" formaction="/loja/carteira">${walletIcon} Pagar com a carteira</button>`;
-  return `<div class="bh-st-pane" data-st-pane="hermes">
-    <div class="bh-st-text">
-      <span class="bh-st-kick">● Lançamento</span>
-      <h1 class="bh-st-title">Hermes <span>Optimizer</span></h1>
-      <p class="bh-st-sub">Mais desempenho, menos travadas e tudo reversível.</p>
-      ${error?`<p class="bh-st-error" role="alert">${h(error)}</p>`:""}
-      <form class="bh-st-form" method="post" action="/loja/comprar">
-        ${csrf?`<input type="hidden" name="csrf" value="${h(csrf)}">`:""}<input type="hidden" name="pagamento" value="pix">
-        <div class="bh-st-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}</div>
-        <div class="bh-st-actions">${actions}</div>
-      </form>
-      <a class="bh-st-terms" href="/hermes/termos">Termos de uso e reembolso</a>
+    :(payOn?pix+wallet:wallet+pix);
+  return `<div class="bh-st-pane is-hermes" data-st-pane="hermes">
+    <div class="bh-hx-banner">
+      <img class="bh-hx-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" decoding="async">
+      <div class="bh-hx-head">
+        <span class="bh-st-kick">● Lançamento</span>
+        <h1 class="bh-st-title">Hermes <span>Optimizer</span></h1>
+        <p class="bh-st-sub">+FPS estável, menos travadas e tudo reversível.</p>
+      </div>
+      <ul class="bh-hx-perks">${HERMES_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${svg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
     </div>
-    <ul class="bh-st-checks">${HERMES_PROMISES.map(check).join("")}</ul>
-    <div class="bh-st-art"><img src="${assetUrl("images/hermes-logo.webp")}" alt="Hermes Optimizer" width="440" height="440"></div>
+    ${error?`<p class="bh-st-error" role="alert">${h(error)}</p>`:""}
+    <form class="bh-st-form bh-hx-buy" method="post" action="/loja/comprar">
+      ${csrf?`<input type="hidden" name="csrf" value="${h(csrf)}">`:""}<input type="hidden" name="pagamento" value="pix">
+      <div class="bh-hx-choose">
+        <h2 class="bh-hx-pick">Escolha seu plano</h2>
+        <div class="bh-st-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}</div>
+        <p class="bh-hx-also">Em todos os planos: <b>Diagnóstico</b> do PC, <b>Modo de Jogo</b> e <b>Relatório real</b> do que foi feito.</p>
+      </div>
+      <div class="bh-hx-pay">
+        <div class="bh-st-actions">${actions}</div>
+        <p class="bh-hx-safe">${svg("lock",15)} Ativação automática · 1 PC por licença</p>
+        <a class="bh-st-terms" href="/hermes/termos">Termos de uso e reembolso</a>
+      </div>
+    </form>
   </div>`;
 }
 // 2026-12-03 (dono): download do Hidra bloqueado na loja para todo mundo (sem link, botão travado).
