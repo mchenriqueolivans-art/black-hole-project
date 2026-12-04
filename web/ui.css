@@ -871,7 +871,6 @@ html.bh-lite *,html.bh-lite *::before,html.bh-lite *::after{-webkit-backdrop-fil
 .bh-account-admin{display:flex;flex-direction:column;gap:.1rem;margin:.4rem 0 .1rem;padding:.4rem;border-radius:13px;
   background:linear-gradient(160deg,rgba(124,58,237,.2),rgba(124,58,237,.04));border:1px solid rgba(167,139,250,.3)}
 .bh-account-admin .bh-account-head{display:flex;align-items:center;justify-content:space-between;margin:.15rem .5rem .35rem;font-size:.64rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#c4b5fd}
-.bh-account-admin .bh-account-head::after{content:"ADM";padding:.15rem .5rem;border-radius:999px;font-size:.56rem;letter-spacing:.12em;color:#fff;background:linear-gradient(135deg,#7c3aed,#a855f7);box-shadow:0 0 12px rgba(168,85,247,.5)}
 .bh-account-admin .bh-mi::before{background-color:rgba(124,58,237,.28);border-color:rgba(192,132,252,.35)}
 .bh-nav .bh-account-logout button{display:flex;align-items:center;gap:.7rem;padding:.45rem .55rem;border-radius:10px;font-size:.8rem;font-weight:600}
 .bh-nav .bh-account-logout button::before{content:"";flex:none;width:2rem;height:2rem;border-radius:9px;background:rgba(255,255,255,.04) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238f88a6%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10%27/%3E%3C/svg%3E") center/15px no-repeat}
