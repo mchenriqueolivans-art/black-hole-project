@@ -27,13 +27,13 @@
   var first=tabs.filter(function(t){return t.getAttribute("aria-selected")==="true";})[0];
   if(first)root.setAttribute("data-st-current",first.getAttribute("data-st-show"));
 
-  // Troca sozinho a cada 3 s (dono, 2026-12-04). Para de vez quando a pessoa escolhe algo no destaque;
+  // Troca sozinho a cada 5 s (dono, 4 Dez 2026). Para de vez quando a pessoa escolhe algo no destaque;
   // pausa com o mouse ou o foco dentro dele e com a aba escondida.
   var userPicked=false,paused=false,timer=null;
   function current(){var i=0;tabs.forEach(function(t,k){if(t.getAttribute("aria-selected")==="true")i=k;});return i;}
   function tick(){if(userPicked||paused||document.hidden||tabs.length<2)return;show(tabs[(current()+1)%tabs.length].getAttribute("data-st-show"));}
   function stop(){userPicked=true;if(timer){clearInterval(timer);timer=null;}}
-  if(tabs.length>1)timer=setInterval(tick,3000);
+  if(tabs.length>1)timer=setInterval(tick,5000);
   root.addEventListener("pointerenter",function(){paused=true;});
   root.addEventListener("pointerleave",function(){paused=false;});
   root.addEventListener("focusin",function(){paused=true;});
