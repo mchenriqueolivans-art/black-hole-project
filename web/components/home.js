@@ -20,6 +20,7 @@ const {GAMES}=require("../../src/games");
 const store=require("../../src/store");
 const community=require("../../src/community");
 const {html:h}=require("../../src/security");
+const {assetUrl}=require("../../src/static-assets");
 
 function membersBanner(){
   const members=community.featuredBhlMembers();
@@ -58,6 +59,34 @@ function marquee(){
 
 function stat(value,label){
   return `<div class="bh-home-stat"><b data-count="${Number(value)}">${Number(value)}</b><span>${h(label)}</span></div>`;
+}
+
+/*
+ * Destaque do Hermes Optimizer (dono, 2026-12-04): banner com a arte do soldado, título grande e três
+ * promessas que o app cumpre de verdade (sem número inventado). Leva aos planos na loja.
+ */
+const HERMES_POINTS=[
+  ["Mais desempenho","O Windows ajustado para jogo, em etapas guiadas.","M3 17l5-5 4 4 8-8M15 8h5v5"],
+  ["Menos travadas","Fecha o que pesa enquanto você joga.","M13 2L4 14h7l-1 8 9-12h-7z"],
+  ["Foco total no jogo","Nunca mexe no jogo, no navegador nem na call.","M6 11h4M8 9v4M15 12h.01M18 10h.01M7 6h10a5 5 0 0 1 5 5v2a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-2a5 5 0 0 1 5-5z"],
+  ["Tudo reversível","O Desfazer volta cada ajuste como estava.","M3 12a9 9 0 1 0 3-6.7M3 4v5h5"]
+];
+function hermesBanner(){
+  const ic=d=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  return `<section class="bh-home-hermes" id="hermes-optimizer" data-scene="calm"><div class="bh-wrap">
+    <div class="bh-hx">
+      <img class="bh-hx-art" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" loading="lazy" decoding="async">
+      <span class="bh-hx-visor" aria-hidden="true"></span><span class="bh-hx-shade" aria-hidden="true"></span>
+      <div class="bh-hx-copy">
+        <span class="bh-hx-badge"><i aria-hidden="true"></i>Lançamento</span>
+        <h2 class="bh-hx-title"><span>Hermes</span><span>Optimizer</span></h2>
+        <p class="bh-hx-tag">Mais desempenho, menos travadas e <em>tudo reversível</em>.</p>
+        <p class="bh-hx-lead">O otimizador de PC da BLACK HOLE: deixa o Windows pronto para jogar com mais estabilidade e fluidez, mede o antes e o depois de verdade e desfaz tudo com um clique.</p>
+        <div class="bh-row">${c.button({label:"Conhecer o Hermes",size:"lg",href:"/loja#hermes"})}${c.button({label:"Ver a loja",variant:"ghost",size:"lg",href:"/loja"})}</div>
+      </div>
+      <ul class="bh-hx-points">${HERMES_POINTS.map(([t,d,p],i)=>`<li class="bh-hx-point p${i+1}"><span class="bh-hx-ic">${ic(p)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span><i class="bh-hx-ok" aria-hidden="true">${ic("M5 12.5l4.5 4.5L19 7.5")}</i></li>`).join("")}</ul>
+    </div>
+  </div></section>`;
 }
 
 function home({preview=false}={}){
@@ -126,7 +155,7 @@ function home({preview=false}={}){
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>':""}
     <div class="bh-home" data-home>
       <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-hole" data-void-hole data-home-hole></div><canvas class="bh-home-dust" data-home-dust></canvas></div>
-      ${hero}${story}${manifesto}${marquee()}${comunidade}${faq}
+      ${hero}${hermesBanner()}${story}${manifesto}${marquee()}${comunidade}${faq}
       <a class="bh-home-hole-cta" href="/jogos" data-hole-cta><small>Próxima parada</small><b><span>Continue</span><span>explorando</span></b><i aria-hidden="true">→</i></a>
     </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",

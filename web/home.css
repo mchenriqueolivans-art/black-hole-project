@@ -240,3 +240,59 @@
   .bh-home-finale .bh-wrap{transform:translateY(-10vh)}
   .bh-home-story,.bh-home-manifesto,.bh-home-community,.bh-home-faq{background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.6) 12%,rgba(0,0,0,.6) 88%,rgba(0,0,0,0))}
 }
+
+/* ---- Destaque do Hermes Optimizer (dono, 2026-12-04) ----
+   Banner com a arte do soldado à direita, sombra para o texto à esquerda e quatro cartões de vidro.
+   A arte respira devagar, o visor pulsa e os cartões têm um brilho que passa. */
+.bh-home-hermes{position:relative;z-index:2;padding-block:clamp(3rem,7vw,6rem)}
+.bh-hx{position:relative;overflow:hidden;isolation:isolate;border-radius:28px;min-height:clamp(30rem,46vw,38rem);
+  display:grid;grid-template-columns:minmax(0,1fr);align-content:end;gap:2rem;padding:clamp(1.6rem,4vw,3.4rem);
+  border:1px solid rgba(167,139,250,.32);background:#05030c;box-shadow:0 40px 120px rgba(76,29,149,.35),inset 0 1px 0 rgba(255,255,255,.06)}
+.bh-hx::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;
+  background:linear-gradient(115deg,transparent 30%,rgba(196,181,253,.16) 45%,transparent 60%) no-repeat;background-size:250% 100%;animation:bh-hx-sheen 7s ease-in-out infinite}
+.bh-hx-art{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:62% 30%;
+  transform-origin:70% 40%;animation:bh-hx-breathe 16s ease-in-out infinite alternate}
+.bh-hx-shade{position:absolute;inset:0;z-index:1;background:
+  linear-gradient(90deg,rgba(4,2,10,.96) 0%,rgba(4,2,10,.82) 32%,rgba(4,2,10,.25) 62%,rgba(4,2,10,.55) 100%),
+  linear-gradient(0deg,rgba(4,2,10,.85) 0%,transparent 35%)}
+/* Brilho do visor (fica sobre os olhos do soldado na arte). */
+.bh-hx-visor{position:absolute;z-index:1;left:78%;top:30%;width:9%;aspect-ratio:2/1;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(216,180,254,.9),rgba(147,51,234,.45) 55%,transparent);filter:blur(6px);mix-blend-mode:screen;animation:bh-hx-visor 2.8s ease-in-out infinite}
+.bh-hx-copy{position:relative;z-index:2;max-width:36rem}
+.bh-hx-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.42rem .9rem;border-radius:999px;font-size:.72rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;
+  color:#e9d5ff;background:rgba(124,58,237,.22);border:1px solid rgba(167,139,250,.45)}
+.bh-hx-badge i{width:.5rem;height:.5rem;border-radius:50%;background:#c084fc;box-shadow:0 0 10px #a855f7;animation:bh-hx-visor 1.6s ease-in-out infinite}
+.bh-home .bh-hx-title{margin:1rem 0 .6rem;display:flex;flex-direction:column;line-height:.88;font-size:clamp(2.6rem,6vw,4.8rem);font-weight:900;font-style:italic;padding-right:.12em;letter-spacing:-.02em;text-transform:uppercase}
+.bh-hx-title span:first-child{background:linear-gradient(180deg,#fff 0%,#e7e3f3 55%,#9d93b8 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bh-hx-title span:last-child{background:linear-gradient(100deg,#7c3aed,#c084fc 40%,#ede9fe 50%,#a855f7 60%,#6d28d9);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:bh-hx-shine 5s linear infinite;filter:drop-shadow(0 6px 24px rgba(147,51,234,.45))}
+.bh-hx-tag{margin:0 0 .6rem;font-size:clamp(1.05rem,1.6vw,1.3rem);font-weight:800;color:#fff}
+.bh-hx-tag em{font-style:normal;color:#c4b5fd}
+.bh-hx-lead{margin:0 0 1.5rem;color:#c9c1e0;line-height:1.6;max-width:31rem}
+.bh-hx-points{position:relative;z-index:2;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}
+.bh-hx-point{display:flex;align-items:center;gap:.85rem;padding:.85rem 1rem;border-radius:16px;
+  background:linear-gradient(150deg,rgba(124,58,237,.2),rgba(10,6,22,.72));border:1px solid rgba(167,139,250,.3);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 12px 34px rgba(0,0,0,.35);
+  animation:bh-hx-float 6s ease-in-out infinite}
+.bh-hx-point.p2{animation-delay:-1.5s}.bh-hx-point.p3{animation-delay:-3s}.bh-hx-point.p4{animation-delay:-4.5s}
+.bh-hx-point b{display:block;color:#fff;font-size:.98rem}
+.bh-hx-point small{display:block;color:#b7aed3;font-size:.8rem;margin-top:.1rem}
+.bh-hx-ic{flex:none;display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:12px;color:#d8b4fe;background:rgba(124,58,237,.28);border:1px solid rgba(167,139,250,.35)}
+.bh-hx-ok{margin-left:auto;flex:none;display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;color:#c4b5fd;border:1px solid rgba(167,139,250,.5)}
+.bh-hx-ok svg{width:14px;height:14px}
+.bh-hx-ok{display:none}
+.bh-lite .bh-hx-point{backdrop-filter:none;-webkit-backdrop-filter:none;background:#120b24}
+@keyframes bh-hx-breathe{from{transform:scale(1.02) translate3d(0,0,0)}to{transform:scale(1.09) translate3d(-1.5%,-1%,0)}}
+@keyframes bh-hx-visor{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes bh-hx-shine{to{background-position:-220% 0}}
+@keyframes bh-hx-sheen{0%,60%{background-position:150% 0}100%{background-position:-60% 0}}
+@keyframes bh-hx-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (max-width:1100px) and (min-width:901px){.bh-hx-points{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){
+  .bh-hx{grid-template-columns:minmax(0,1fr);align-items:end;min-height:0;padding-top:14rem}
+  .bh-hx-art{object-position:75% 20%;height:62%;bottom:auto}
+  .bh-hx-shade{background:linear-gradient(0deg,rgba(4,2,10,.98) 45%,rgba(4,2,10,.4) 70%,rgba(4,2,10,.2) 100%)}
+  .bh-hx-visor{left:73%;top:16%;width:16%}
+  .bh-hx-points{grid-template-columns:minmax(0,1fr)}
+  .bh-home .bh-hx-title{font-size:clamp(2rem,10.5vw,3.4rem)}
+}
