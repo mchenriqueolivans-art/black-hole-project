@@ -53,12 +53,20 @@ const CODE_LABEL={
   PC_SHUTDOWN:"PC desligado com o Hidra aberto",APP_TRACE_MISSING:"Registro da sessão do Hidra apagado",
   USB_PANIC:"Cabo/pendrive puxado logo antes do Hidra cair",APP_CLOSED_IN_REVIEW:"Fechou o Hidra AC durante a análise",
   APP_SILENT_IN_REVIEW:"Hidra AC caiu durante a análise",DEADMAN_TRIGGER:"Gatilho de pânico configurado no PC",USB_REMOVED_IN_REVIEW:"USB removido durante a análise",
-  CLEANUP_BURST:"Rastros sendo apagados agora"
+  CLEANUP_BURST:"Rastros sendo apagados agora",
+  // App 1.10–1.14.
+  CHEAT_PANEL:"Painel de cheat na tela",INPUT_SECOND_DEVICE:"Segundo mouse/teclado mexendo junto",INPUT_REGULARITY:"Mira com movimento regular demais",
+  INPUT_DEVICE_CLONE:"Dois aparelhos iguais (clone de mouse)",PCA_MATCH:"Cheat rodou e foi apagado (PCA)",PCA_DRIVER_BLOCKED:"Driver barrado pelo Windows (PCA)",
+  PCA_DISABLED:"Registro de programas do Windows desligado (PCA)",AMCACHE_MATCH:"Cheat rodou neste PC (Amcache)",EMULATOR_REG_CHANGED:"Mouse/teclado falso (emulador) instalado",
+  FINGERPRINT_NEAR:"Cheat recompilado (parecido com um conhecido)",EVIDENCE_COVERAGE:"O que o Hidra conseguiu conferir",EVIDENCE_GAP:"Fonte de prova sem leitura",
+  APP_DISCONNECTED:"Desconectou o PC do Hidra AC"
 };
 // Etiquetas curtas (como nas ferramentas de telagem): IMP injetor, MSQ disfarce, ELV elevado...
 const TAG={HW_LINK_BANNED:"PC",DISCORD_CHEAT_GUILD:"DC",CHEAT_FILE_NAME:"NOME",INJECTOR_IMPORTS:"IMP",MASQUERADE:"MSQ",ELEVATED_PROCESS:"ELV",WINDOW_HIDDEN_FROM_CAPTURE:"HID",OVERLAY_WINDOW:"OVL",
   GAME_HANDLE_ACCESS:"ACC",HASH_MATCH:"HASH",STRING_MATCH:"STR",RULE_MATCH:"REGRA",REPORT_FLAG:"TEL",DEVICE_MATCH:"HW",USN_JOURNAL_RESET:"USN",
-  APP_KILLED:"KILL",PC_POWER_CUT:"PWR",USB_PANIC:"USB",DEADMAN_TRIGGER:"PANIC",CLEANUP_BURST:"LIMP",USB_REMOVED_IN_REVIEW:"USB",APP_TRACE_MISSING:"RAST"};
+  APP_KILLED:"KILL",PC_POWER_CUT:"PWR",USB_PANIC:"USB",DEADMAN_TRIGGER:"PANIC",CLEANUP_BURST:"LIMP",USB_REMOVED_IN_REVIEW:"USB",APP_TRACE_MISSING:"RAST",
+  CHEAT_PANEL:"MENU",INPUT_SECOND_DEVICE:"2MOUSE",INPUT_REGULARITY:"MIRA",INPUT_DEVICE_CLONE:"CLONE",PCA_MATCH:"PCA",PCA_DRIVER_BLOCKED:"PCA",AMCACHE_MATCH:"AMC",
+  EMULATOR_REG_CHANGED:"EMU",FINGERPRINT_NEAR:"RECOMP",EVIDENCE_GAP:"GAP",APP_DISCONNECTED:"DESC"};
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};
 const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta:"Alerta","sem-sinal":"Sem sinal",fechou:"Fechou o app"};
 const sev=s=>`<span class="bh-hd-sev" data-sev="${h(s)}">${h(SEV_LABEL[s]||s)}</span>`;

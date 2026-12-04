@@ -83,7 +83,7 @@ async function handleDevice(req,res,u){
       json(res,200,{ok:true,...telagem.saveReport(device,buffer)});return true;
     }
     if(u.pathname==="/api/ac/arquivos"){json(res,200,{ok:true,...require("../hidra-assinaturas").addFiles(device,await readJson(req))});return true;}
-    if(u.pathname==="/api/ac/sair"){await readJson(req);json(res,200,{ok:true,...hidra.stop(device)});return true;}
+    if(u.pathname==="/api/ac/sair"){const body=await readJson(req);json(res,200,{ok:true,...hidra.stop(device,{motivo:String(body?.motivo||"")})});return true;}
     if(u.pathname==="/api/ac/print"){
       if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("image/jpeg"))throw new hidra.HidraError(415,"invalid_image","Envie image/jpeg.");
       const buffer=await readRaw(req,hidra.PRINT_MAX_BYTES);

@@ -73,7 +73,16 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   "APP_KILLED","APP_CRASHED","PC_POWER_CUT","PC_SHUTDOWN","APP_TRACE_MISSING","USB_PANIC",
   "APP_CLOSED_IN_REVIEW","APP_SILENT_IN_REVIEW","DEADMAN_TRIGGER","CLEANUP_BURST","USB_REMOVED_IN_REVIEW",
   // App 1.9.1: arquivo ou pasta com nome de cheat em Downloads/Área de Trabalho (qualquer tipo, não só programa).
-  "CHEAT_FILE_NAME"]);
+  "CHEAT_FILE_NAME",
+  // App 1.10–1.14 (Drael + aprimoramentos, 2026-12-04): até aqui o site DESCARTAVA estes códigos (não estavam na lista).
+  // 1.10: painel de cheat na tela (nota 0..10), segundo mouse/teclado (Raw Input) e cadência do ponteiro.
+  "CHEAT_PANEL","INPUT_SECOND_DEVICE","INPUT_REGULARITY","INPUT_DEVICE_CLONE",
+  // 1.11: rastro do cheat apagado (PCA/Amcache) e mouse falso (emulador).
+  "PCA_MATCH","PCA_DRIVER_BLOCKED","PCA_DISABLED","AMCACHE_MATCH","EMULATOR_REG_CHANGED",
+  // 1.12: cheat recompilado (impressão digital parecida). 1.13: o que o Hidra conseguiu (ou não) conferir.
+  "FINGERPRINT_NEAR","EVIDENCE_COVERAGE","EVIDENCE_GAP",
+  // 1.14: o jogador apertou "Desconectar este PC" no app.
+  "APP_DISCONNECTED"]);
 const COMMANDS=["print","rescan","report","teste-menu"];
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
@@ -865,7 +874,15 @@ function players({q="",now=Date.now()}={}){
 }
 
 /** POST /api/ac/sair: o jogador fechou o app normalmente. */
-function stop(device,{now=Date.now()}={}){
+function stop(device,{now=Date.now(),motivo=""}={}){
+  // App 1.14: "Desconectar este PC" avisa o site (motivo "desconectado"). O token NÃO é revogado aqui: o app guarda
+  // esse token como vigia e continua perguntando se o PC foi banido (o ban aparece mesmo depois de desconectar).
+  if(motivo==="desconectado"){
+    const review=inReview(device,now);
+    try{addFindings(device,{findings:[{code:"APP_DISCONNECTED",severity:review?"high":"medium",label:"Desconectou o PC do Hidra AC",
+      detail:(review?"durante a análise · ":"")+"botão Desconectar às "+shortUtc(now)}]},{now});}
+    catch(error){console.error("[HIDRA] desconectar:",error.message);}
+  }
   // v1.11: fechar pelo menu DURANTE a análise da staff é grave (o vigia não repete: stopped_at fica gravado).
   if(inReview(device,now)){
     const game=device.game_id?POLICY.games.find(g=>g.id===device.game_id)?.name||device.game_id:null;

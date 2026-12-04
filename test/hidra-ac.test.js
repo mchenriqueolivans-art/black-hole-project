@@ -429,3 +429,23 @@ test("v1.11 limpeza durante a análise vira grave; antes dela não muda",()=>{
   hidra.addFindings(dev(r),{findings:[{code:"PREFETCH_EMPTY",severity:"medium",label:"Prefetch quase vazio",detail:"0 arquivo(s) .pf"}]},{now:T0+120000});
   assert.ok(codes(r.id).some(x=>x.code==="PREFETCH_EMPTY"&&x.severity==="high"),"esvaziou durante a análise");
 });
+
+test("app 1.10–1.14: códigos novos aceitos; Desconectar avisa a staff e o ban ainda chega pelo token antigo",()=>{
+  const p=paired(user(),"desconecta");
+  const novos=["CHEAT_PANEL","INPUT_SECOND_DEVICE","INPUT_REGULARITY","INPUT_DEVICE_CLONE","PCA_MATCH","PCA_DRIVER_BLOCKED","PCA_DISABLED",
+    "AMCACHE_MATCH","EMULATOR_REG_CHANGED","FINGERPRINT_NEAR","EVIDENCE_COVERAGE","EVIDENCE_GAP"];
+  const r=hidra.addFindings(p.device,{findings:novos.map((code,i)=>({code,severity:"medium",label:"teste "+i,detail:"d"+i}))},{now:T0});
+  assert.equal(r.accepted,novos.length,"antes o site descartava todos estes");
+  // "Desconectar este PC" no app: POST /api/ac/sair com motivo "desconectado".
+  hidra.stop(p.device,{now:T0+1000,motivo:"desconectado"});
+  const rows=hidra.findings({status:"all",discordId:p.id}).filter(f=>f.code==="APP_DISCONNECTED");
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].severity,"medium");
+  // Sair normal (fechar o app) não vira alerta de desconectar.
+  hidra.stop(p.device,{now:T0+2000});
+  assert.equal(hidra.findings({status:"all",discordId:p.id}).filter(f=>f.code==="APP_DISCONNECTED").length,1);
+  // O token continua valendo (o app guarda como vigia) e, banido depois, a resposta é 403 banned -> tela de ban.
+  assert.doesNotThrow(()=>hidra.authDevice("Bearer "+p.token));
+  hidra.ban("admin",p.id,"Cheat depois de desconectar",{now:T0+3000});
+  assert.throws(()=>hidra.authDevice("Bearer "+p.token),e=>e.code==="banned"&&e.status===403);
+});
