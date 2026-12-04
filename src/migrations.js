@@ -904,6 +904,29 @@ const MIGRATIONS=Object.freeze([
         lifted_at INTEGER
       );
       CREATE UNIQUE INDEX hidra_suspects_active ON hidra_suspects(discord_id) WHERE lifted_at IS NULL;`)
+  },
+  {
+    version:42,
+    name:"afiliados_deposito",
+    // 2026-12-04 (dono): o afiliado ganha R$ 4 quando o convidado deposita R$ 20 na carteira (nível 0,
+    // tipo 'deposit'), além de R$ 10 / R$ 20 / R$ 100 quando ele chega em Ferro / Ouro / Diamante.
+    // O SQLite não muda CHECK com ALTER: a tabela é recriada com as mesmas linhas.
+    up:db=>db.exec(`CREATE TABLE referral_rewards_v42 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('affiliate','player','deposit')),
+        source_discord_id TEXT NOT NULL,
+        level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 3),
+        affiliate_level INTEGER,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>=0),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(kind,source_discord_id,level)
+      );
+      INSERT INTO referral_rewards_v42(id,discord_id,kind,source_discord_id,level,affiliate_level,amount_cents,created_at)
+        SELECT id,discord_id,kind,source_discord_id,level,affiliate_level,amount_cents,created_at FROM referral_rewards;
+      DROP TABLE referral_rewards;
+      ALTER TABLE referral_rewards_v42 RENAME TO referral_rewards;
+      CREATE INDEX referral_rewards_owner ON referral_rewards(discord_id,id);`)
   }
 ]);
 

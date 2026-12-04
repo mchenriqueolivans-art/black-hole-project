@@ -30,19 +30,15 @@ const LEVELS=[
   {key:"ouro",name:"Ouro"},
   {key:"diamante",name:"Diamante"},
 ];
-// Campeonatos homologados jogados para o JOGADOR chegar em cada nível.
-const PLAYER_STEPS=[0,10,25,50];
-// Convidados ativos para o AFILIADO chegar em cada nível.
+// Elo do JOGADOR pelo gasto em inscrições pagas, em centavos (dono, 2026-12-04): todo mundo começa
+// no Bronze; Ferro com R$ 100, Ouro com R$ 300 e Diamante com R$ 5.000 gastos em inscrições.
+const PLAYER_STEPS=[0,10000,30000,500000];
+// Convidados ativos para o AFILIADO chegar em cada nível (a aba não mostra mais; fica para relatório).
 const AFFILIATE_STEPS=[0,5,15,40];
-// O que o AFILIADO ganha quando um convidado chega em Ferro, Ouro e Diamante, conforme o
-// nível de afiliado dele (linha). Lucro do convidado em cada trecho: R$ 10, R$ 15 e R$ 25.
-// Bronze ≈10%, Ferro ≈15%, Ouro ≈20%, Diamante ≈30%, arredondado para reais inteiros.
-const AFFILIATE_REWARD=[
-  [100,200,300],  // afiliado Bronze
-  [200,200,400],  // afiliado Ferro
-  [200,300,500],  // afiliado Ouro
-  [300,500,800],  // afiliado Diamante
-];
+// O que o AFILIADO ganha por convidado (dono, 2026-12-04), igual para todo afiliado:
+// [0] convidado depositou R$ 20 na carteira · [1] chegou em Ferro · [2] Ouro · [3] Diamante.
+const AFFILIATE_REWARD=[400,1000,2000,10000];
+const DEPOSIT_TRIGGER_CENTS=2000;
 // O que o JOGADOR convidado ganha ao chegar em Ferro, Ouro e Diamante.
 const PLAYER_REWARD=[100,100,200];
 const MIN_WITHDRAWAL_CENTS=1000;   // saque mínimo: R$ 10
@@ -94,7 +90,20 @@ const tournamentsPlayed=discordId=>Number(store.row(`SELECT COUNT(DISTINCT p.arc
   JOIN tournament_archive a ON a.id=p.archive_id WHERE p.discord_id=?`,discordId)?.n||0);
 const activeInvitees=discordId=>Number(store.row(`SELECT COUNT(*) n FROM user_accounts u WHERE u.referred_by=? AND EXISTS(
   SELECT 1 FROM tournament_archive_players p JOIN tournament_archive a ON a.id=p.archive_id WHERE p.discord_id=u.discord_id)`,discordId)?.n||0);
-const playerLevel=discordId=>levelFor(tournamentsPlayed(discordId),PLAYER_STEPS);
+// Gasto em inscrições: a parte de cada titular que pagou numa sala que virou inscrição (não cancelada).
+const entrySpent=discordId=>Number(store.row(`SELECT COALESCE(SUM(m.pay_cents),0) v FROM squad_members m
+  JOIN squad_rooms r ON r.id=m.room_id LEFT JOIN registrations reg ON reg.id=r.registration_id
+  WHERE m.discord_id=? AND m.paid_at IS NOT NULL AND r.registration_id IS NOT NULL
+    AND COALESCE(reg.status,'') NOT IN ('cancelled','refused')`,String(discordId))?.v||0);
+const playerLevel=discordId=>levelFor(entrySpent(discordId),PLAYER_STEPS);
+/** Elo do jogador para a barrinha do menu: nível, % até o próximo e o próximo nome. */
+function playerElo(discordId){
+  const spent=entrySpent(discordId),level=levelFor(spent,PLAYER_STEPS);
+  const next=PLAYER_STEPS[level+1];
+  const pct=next==null?100:Math.max(0,Math.min(99,Math.floor((spent-PLAYER_STEPS[level])/(next-PLAYER_STEPS[level])*100)));
+  return {level,name:LEVELS[level].name,key:LEVELS[level].key,pct,next:next==null?null:LEVELS[level+1].name};
+}
+const approvedDeposits=discordId=>Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE discord_id=? AND status='approved'",String(discordId))?.v||0);
 const affiliateLevel=discordId=>levelFor(activeInvitees(discordId),AFFILIATE_STEPS);
 
 /**
@@ -108,14 +117,16 @@ function syncPlayer(discordId){
   const account=store.row("SELECT referred_by FROM user_accounts WHERE discord_id=?",id);
   if(!account?.referred_by)return 0;
   const reached=playerLevel(id);
-  if(reached<1)return 0;
+  const deposited=approvedDeposits(id)>=DEPOSIT_TRIGGER_CENTS;
+  if(reached<1&&!deposited)return 0;
   let created=0;
   store.tx(()=>{
     const inviter=account.referred_by;
-    const inviterLevel=affiliateLevel(inviter);
+    if(deposited)created+=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents)
+      VALUES(?,?,?,?,?,?)`,inviter,"deposit",id,0,null,AFFILIATE_REWARD[0]).changes;
     for(let level=1;level<=reached;level++){
       const a=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents)
-        VALUES(?,?,?,?,?,?)`,inviter,"affiliate",id,level,inviterLevel,AFFILIATE_REWARD[inviterLevel][level-1]);
+        VALUES(?,?,?,?,?,?)`,inviter,"affiliate",id,level,null,AFFILIATE_REWARD[level]);
       const p=store.run(`INSERT OR IGNORE INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents)
         VALUES(?,?,?,?,?,?)`,id,"player",id,level,null,PLAYER_REWARD[level-1]);
       created+=a.changes+p.changes;
@@ -149,16 +160,13 @@ function dashboard(discordId){
   const code=inviteCode(discordId);
   const invited=store.all(`SELECT u.discord_id,u.display_name,u.username,u.avatar_hash,u.referred_at
     FROM user_accounts u WHERE u.referred_by=? ORDER BY u.referred_at DESC,u.discord_id`,discordId)
-    .map(u=>({...u,tournaments:tournamentsPlayed(u.discord_id),level:playerLevel(u.discord_id)}));
+    .map(u=>({...u,level:playerLevel(u.discord_id),deposited:approvedDeposits(u.discord_id)>=DEPOSIT_TRIGGER_CENTS}));
   const rewards=store.all(`SELECT r.*,u.display_name source_name,u.avatar_hash source_avatar FROM referral_rewards r
     LEFT JOIN user_accounts u ON u.discord_id=r.source_discord_id WHERE r.discord_id=? ORDER BY r.id DESC LIMIT 60`,discordId);
   const withdrawals=store.all("SELECT * FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId);
-  const active=activeInvitees(discordId),played=tournamentsPlayed(discordId);
-  const aff=levelFor(active,AFFILIATE_STEPS),ply=levelFor(played,PLAYER_STEPS);
-  const referred=Boolean(store.row("SELECT referred_by r FROM user_accounts WHERE discord_id=?",discordId)?.r);
-  return {code,invited,rewards,withdrawals,balance:balance(discordId),referred,
-    affiliate:{level:aff,count:active,next:AFFILIATE_STEPS[aff+1]??null},
-    player:{level:ply,count:played,next:PLAYER_STEPS[ply+1]??null}};
+  // Quantos convidados já passaram por cada degrau da escada (sem mostrar o elo de cada um).
+  const reached=[invited.filter(u=>u.deposited).length,...[1,2,3].map(l=>invited.filter(u=>u.level>=l).length)];
+  return {code,invited,rewards,withdrawals,balance:balance(discordId),reached};
 }
 
 /* Saque só por CPF (dono, 2026-12-03). Um CPF por conta: o primeiro saque liga o CPF à conta e
@@ -219,6 +227,6 @@ function decideWithdrawal(id,status,actor){
   store.audit("referral.withdrawal."+status,null,actor,JSON.stringify({id:Number(id)}));
 }
 
-module.exports={LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,
+module.exports={LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,playerElo,approvedDeposits,
   money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
   syncPlayer,syncTournament,syncInvitees,balance,dashboard,requestWithdrawal,cancelWithdrawal,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};

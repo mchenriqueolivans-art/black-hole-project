@@ -54,7 +54,7 @@
     chip.addEventListener("click",function(){
       var f=chip.getAttribute("data-aff-filter");
       [].forEach.call(chips,function(c){var on=c===chip;c.classList.toggle("is-on",on);c.setAttribute("aria-pressed",on?"true":"false");});
-      [].forEach.call(root.querySelectorAll("[data-aff-guest]"),function(row){row.hidden=!(f==="todos"||row.getAttribute("data-aff-guest")===f);});
+      [].forEach.call(root.querySelectorAll("[data-aff-ev]"),function(row){row.hidden=!(f==="todos"||row.getAttribute("data-aff-ev")===f);});
     });
   });
   var text=root.querySelector("[data-aff-text]"),input=root.querySelector("[data-aff-link]");

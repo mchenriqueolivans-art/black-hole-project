@@ -81,7 +81,9 @@ function applyVerifiedDeposit(payment){
   if(payment.status==="approved"){
     if(dep.payment_id&&dep.payment_id!==paymentId){store.audit("wallet.deposit.review",dep.id,paymentId,"second-payment");return {kind:"review",reason:"second-payment"};}
     const done=store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",paymentId,dep.id);
-    if(done.changes){store.audit("wallet.deposit.approved",dep.id,dep.discord_id,JSON.stringify({payment_id:paymentId,amount_cents:dep.amount_cents}));return {kind:"deposit-credited",deposit:dep.id};}
+    if(done.changes){store.audit("wallet.deposit.approved",dep.id,dep.discord_id,JSON.stringify({payment_id:paymentId,amount_cents:dep.amount_cents}));
+      try{referrals.syncPlayer(dep.discord_id);}catch(error){console.error("[afiliados] depósito",error?.message);}
+      return {kind:"deposit-credited",deposit:dep.id};}
     return {kind:"unchanged"};
   }
   if(["refunded","charged_back"].includes(payment.status)&&dep.status==="approved"&&dep.payment_id===paymentId){

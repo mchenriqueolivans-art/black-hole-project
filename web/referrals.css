@@ -193,3 +193,18 @@
   .bh-aff-guest-gain{grid-column:2;grid-row:1}
   .bh-aff-guest .bh-aff-pill{grid-column:1;grid-row:2;display:none}
 }
+/* Escada de ganhos por convidado + lista única de movimentações (dono, 2026-12-04) */
+.bh-aff-ladder-title{margin:0 0 1.2rem;text-align:center;font-size:.72rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--bh-violet-bright)}
+.bh-aff-step-pay{font-size:1rem;color:#6fd6a0}
+.bh-aff-step-count{font-size:.72rem;color:var(--bh-violet-mute)}
+.bh-aff-ladder-note{text-align:center;margin-top:1rem}
+.bh-aff-feed .bh-aff-feed-head{align-items:center;flex-wrap:wrap}
+.bh-aff-feed .bh-aff-row{grid-template-columns:2.4rem minmax(0,1fr) 7rem}
+.bh-aff-row[hidden]{display:none}
+.bh-aff-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;font-weight:900;font-size:1rem;border:1px solid}
+.bh-aff-ic--conv{color:#c4b5fd;background:rgba(167,139,250,.12);border-color:rgba(167,139,250,.4)}
+.bh-aff-ic--gain{color:#6fd6a0;background:rgba(111,214,160,.12);border-color:rgba(111,214,160,.4)}
+.bh-aff-ic--pix{font-size:.6rem;letter-spacing:.04em;color:#7fe3d4;background:rgba(127,227,212,.1);border-color:rgba(127,227,212,.45)}
+@media (max-width:640px){.bh-aff-feed .bh-aff-row{grid-template-columns:2.4rem minmax(0,1fr) auto}}
+.bh-aff .bh-aff-ladder-title{font-size:.72rem;line-height:1.4;font-stretch:normal;letter-spacing:.16em;margin:0 0 1.3rem}
+.bh-aff .bh-aff-ladder-note{display:block;max-width:none;margin:1.1rem 0 0;text-align:center}

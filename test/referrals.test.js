@@ -27,7 +27,20 @@ function play(discordId,times){
     store.run("INSERT INTO tournament_archive_players(archive_id,position,discord_id,game_name,team_name,team_position,kills,deaths,games) VALUES(?,?,?,?,?,?,?,?,?)",a,1,discordId,"p","T",2,3,1,1);
   }
 }
-const session=id=>({userId:id,csrf:"c".repeat(64),avatar:"",isAdmin:false});
+const session=id=>({userId:id,csrf:"c".repeat(64),avatar:"",isAdmin:false,username:"Jogador"});
+/** Simula inscrições pagas (gasto em centavos) por uma conta: uma sala confirmada com a parte dela paga. */
+let cfg=null,camp=null,roomN=0;
+function spend(discordId,cents){
+  cfg=cfg||require("../src/config").config;
+  camp=camp||store.createTournament({guildId:cfg.guildId,gameId:"superhero",ownerId:discordId,title:"Copa Elo",startsAt:"2026-11-20T22:00",mode:"squad",teamSize:2,capacity:200,feeCents:1000,rounds:1,vehicle:"Livre",first:"-",second:"-",mvp:"-",banner:null});
+  const cap=user("Capitão");
+  const rid=Number(store.run("INSERT INTO registrations(tournament_id,captain_discord_id,captain_name,team_name,status) VALUES(?,?,?,?,'confirmed')",camp.id,cap,"Cap","T"+(++roomN)).lastInsertRowid);
+  const room=Number(store.run("INSERT INTO squad_rooms(tournament_id,captain_id,name,code,status,prize_mode,registration_id) VALUES(?,?,?,?,'confirmed','equal',?)",camp.id,discordId,"T"+roomN,"E"+roomN+"X"+rid,rid).lastInsertRowid);
+  store.run("INSERT INTO squad_members(room_id,discord_id,slot,pay_cents,paid_at) VALUES(?,?,1,?,CURRENT_TIMESTAMP)",room,discordId,cents);
+}
+function deposit(discordId,cents){
+  store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,payment_id,approved_at) VALUES(?,?,'approved',?,CURRENT_TIMESTAMP)",discordId,cents,String(Date.now())+String(++roomN));
+}
 
 test("código de convite: 6 caracteres, estável e único por conta",()=>{
   const a=user(),b=user();
@@ -48,48 +61,45 @@ test("convite liga a conta nova uma única vez e nunca a própria conta",()=>{
   assert.equal(store.row("SELECT referred_by r FROM user_accounts WHERE discord_id=?",fresh).r,inviter);
 });
 
-test("níveis: jogador por campeonatos, afiliado por convidados ativos",()=>{
+test("elo do jogador pelo gasto em inscrições: começa no Bronze, Ferro R$ 100, Ouro R$ 300, Diamante R$ 5.000",()=>{
   assert.deepEqual(referrals.LEVELS.map(l=>l.name),["Bronze","Ferro","Ouro","Diamante"]);
-  assert.equal(referrals.levelFor(9,referrals.PLAYER_STEPS),0);
-  assert.equal(referrals.levelFor(10,referrals.PLAYER_STEPS),1);
-  assert.equal(referrals.levelFor(50,referrals.PLAYER_STEPS),3);
-  const inviter=user(),code=referrals.inviteCode(inviter);
-  const a=user(),b=user();referrals.attachReferral(a,code);referrals.attachReferral(b,code);
-  assert.equal(referrals.activeInvitees(inviter),0,"convidado sem campeonato não conta");
-  play(a,1);
-  assert.equal(referrals.activeInvitees(inviter),1);
+  assert.deepEqual(referrals.PLAYER_STEPS,[0,10000,30000,500000]);
+  const p=user();
+  assert.equal(referrals.playerElo(p).name,"Bronze","todo mundo começa no Bronze");
+  assert.equal(referrals.playerElo(p).pct,0);
+  spend(p,4000);
+  assert.deepEqual(referrals.playerElo(p),{level:0,name:"Bronze",key:"bronze",pct:40,next:"Ferro"});
+  spend(p,6000);assert.equal(referrals.playerElo(p).name,"Ferro");
+  spend(p,20000);assert.equal(referrals.playerElo(p).name,"Ouro");
+  spend(p,470000);assert.equal(referrals.playerElo(p).name,"Diamante");assert.equal(referrals.playerElo(p).next,null);
 });
 
-test("convidado sobe de nível: afiliado e jogador ganham, uma vez só por nível",()=>{
+test("afiliado: R$ 4 no depósito de R$ 20 e R$ 10 / R$ 20 / R$ 100 em Ferro / Ouro / Diamante, uma vez só",()=>{
+  assert.deepEqual(referrals.AFFILIATE_REWARD,[400,1000,2000,10000]);
   const inviter=user("Padrinho"),code=referrals.inviteCode(inviter);
   const p=user("Convidado");referrals.attachReferral(p,code);
-  play(p,9);referrals.syncPlayer(p);
-  assert.equal(referrals.balance(inviter).earned,0,"ainda Bronze: nada");
-  play(p,1);referrals.syncPlayer(p);referrals.syncPlayer(p);
-  assert.equal(referrals.balance(inviter).earned,referrals.AFFILIATE_REWARD[0][0],"chegou em Ferro: valor do afiliado Bronze");
+  deposit(p,1500);referrals.syncPlayer(p);
+  assert.equal(referrals.balance(inviter).earned,0,"depósito abaixo de R$ 20: nada");
+  deposit(p,500);referrals.syncPlayer(p);referrals.syncPlayer(p);
+  assert.equal(referrals.balance(inviter).earned,400,"somou R$ 20: R$ 4");
+  spend(p,9999);referrals.syncPlayer(p);
+  assert.equal(referrals.balance(inviter).earned,400,"ainda Bronze");
+  spend(p,1);referrals.syncPlayer(p);
+  assert.equal(referrals.balance(inviter).earned,1400,"Ferro: + R$ 10");
   assert.equal(referrals.balance(p).earned,referrals.PLAYER_REWARD[0],"o convidado também ganha");
-  play(p,15);referrals.syncPlayer(p);
-  assert.equal(referrals.balance(inviter).earned,referrals.AFFILIATE_REWARD[0][0]+referrals.AFFILIATE_REWARD[0][1]);
-  assert.equal(store.row("SELECT COUNT(*) n FROM referral_rewards WHERE source_discord_id=?",p).n,4,"2 níveis × (afiliado + jogador)");
+  spend(p,490000);referrals.syncPlayer(p);referrals.syncPlayer(p);
+  assert.equal(referrals.balance(inviter).earned,400+1000+2000+10000,"Ouro e Diamante");
 });
 
 test("quem não entrou por convite não gera recompensa",()=>{
-  const solo=user();play(solo,12);
+  const solo=user();spend(solo,50000);deposit(solo,5000);
   assert.equal(referrals.syncPlayer(solo),0);
   assert.equal(referrals.balance(solo).earned,0);
 });
 
-test("nível de afiliado maior paga mais pela mesma subida",()=>{
-  const inviter=user("Afiliado Ferro"),code=referrals.inviteCode(inviter);
-  for(let i=0;i<5;i++){const x=user();referrals.attachReferral(x,code);play(x,1);}
-  assert.equal(referrals.affiliateLevel(inviter),1,"5 convidados ativos: Ferro");
-  const star=user();referrals.attachReferral(star,code);play(star,10);referrals.syncPlayer(star);
-  assert.equal(store.row("SELECT amount_cents v FROM referral_rewards WHERE kind='affiliate' AND source_discord_id=?",star).v,referrals.AFFILIATE_REWARD[1][0]);
-});
-
 test("saque via Pix: mínimo, saldo, um pedido aberto por vez e decisão no painel",()=>{
   const inviter=user(),code=referrals.inviteCode(inviter);
-  for(let i=0;i<4;i++){const x=user();referrals.attachReferral(x,code);play(x,50);referrals.syncPlayer(x);}
+  for(let i=0;i<2;i++){const x=user();referrals.attachReferral(x,code);spend(x,10000);referrals.syncPlayer(x);}
   const bal=referrals.balance(inviter).available;
   assert.ok(bal>=1000,"saldo suficiente para o teste");
   assert.throws(()=>referrals.requestWithdrawal(inviter,{amount:"5",pixKey:"529.982.247-25"}),/mínimo/);
@@ -106,23 +116,34 @@ test("saque via Pix: mínimo, saldo, um pedido aberto por vez e decisão no pain
   assert.throws(()=>referrals.decideWithdrawal(id2,"paid","admin"),/já foi resolvido/);
 });
 
-test("aba Afiliados: carteira com olhinho, link, níveis e saque",()=>{
+test("aba Afiliados: escada de ganhos, link, lista única de movimentações e saque",()=>{
   const {referralsPage}=require("../web/components/referrals");
   const inviter=user("Dono do link"),code=referrals.inviteCode(inviter);
-  const p=user("Amigo");referrals.attachReferral(p,code);play(p,10);
+  const p=user("Amigo");referrals.attachReferral(p,code);spend(p,10000);deposit(p,2000);
   const html=requestContext.run({session:session(inviter),path:"/afiliados"},()=>referralsPage(session(inviter)));
   assert.match(html,/data-aff-eye aria-pressed="false" aria-label="Esconder saldo"/,"olhinho para esconder o saldo");
   assert.match(html,/class="bh-aff-mask" aria-hidden="true">R\$ ••••</,"máscara do saldo");
   assert.match(html,new RegExp(`/c/${code}"`),"link de convite");
-  assert.match(html,/class="bh-aff-steps"/,"escada de níveis");assert.match(html,/Você está aqui/);
-  assert.doesNotMatch(html,/Você como jogador/,"nível de jogador saiu da aba (foi para o Meu perfil)");
-  assert.match(html,/Histórico de convidados/);assert.match(html,/data-aff-guest="ativo"/,"amigo que jogou é ativo");
-  assert.match(html,/10\/25 campeonatos para Ouro/,"progresso do convidado");
-  assert.match(html,/data-aff-filter="novo"/);assert.match(html,/data-src="\/c\/[A-Z0-9]{6}\/qr\.svg"/,"QR do convite");
-  assert.match(html,/Subiu para Ferro/,"movimentação da subida do convidado");
+  assert.match(html,/Quanto você ganha por convidado/);assert.match(html,/\+ R\$\s?100,00/,"Diamante paga R$ 100");
+  assert.doesNotMatch(html,/Histórico de convidados/,"uma lista só");
+  assert.match(html,/Amigo \d+ entrou com o seu link/);
+  assert.match(html,/Amigo \d+ chegou em Ferro/);assert.match(html,/Amigo \d+ depositou R\$\s?20,00/);
+  assert.match(html,/data-aff-filter="convidado"/);assert.match(html,/data-aff-filter="saque"/);
+  assert.doesNotMatch(html,/bh-aff-pill--ferro/,"não mostra o elo de cada convidado");
+  assert.match(html,/data-src="\/c\/[A-Z0-9]{6}\/qr\.svg"/,"QR do convite");
   assert.match(html,/action="\/afiliados\/saque"/);
   assert.match(html,/ui\/afiliados\.js/);
   assert.doesNotMatch(html,/ style="/,"sem style inline (CSP)");
+});
+
+test("menu do perfil: barrinha de elo em %",()=>{
+  const c=require("../web/components/index");
+  const id=user();spend(id,4000);
+  const menu=requestContext.run({session:session(id),path:"/"},()=>c.header());
+  assert.match(menu,/class="bh-elo bh-elo--bronze"/);
+  assert.match(menu,/<progress class="bh-elo-bar" max="100" value="40"/);
+  assert.match(menu,/<span>40%<\/span><b>Ferro<\/b>/);
+  assert.doesNotMatch(menu,/R\$\s?(40|100),00/,"só %, sem valores");
 });
 
 test("menu do perfil tem Afiliados",()=>{

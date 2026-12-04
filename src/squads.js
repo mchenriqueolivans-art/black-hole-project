@@ -404,7 +404,11 @@ function pay(me,roomId){
     if(m.paid_at)return {status:"already"};
     store.run("UPDATE squad_members SET paid_at=CURRENT_TIMESTAMP,pay_cents=? WHERE room_id=? AND discord_id=?",dues(r,t).get(String(me))||0,r.id,String(me));
     store.audit("squad.paid_simulated",r.id,String(me),String(dues(r,t).get(String(me))||0));
-    return {status:"paid",...tryConfirm(r.id)};
+    const confirmed=tryConfirm(r.id);
+    // Elo pelo gasto em inscrições (dono, 2026-12-04): confere as recompensas de afiliado dos titulares.
+    try{const ref=require("./referrals");store.all("SELECT discord_id d FROM squad_members WHERE room_id=? AND paid_at IS NOT NULL",r.id).forEach(x=>ref.syncPlayer(x.d));}
+    catch(error){console.error("[afiliados] inscrição",error?.message);}
+    return {status:"paid",...confirmed};
   });
 }
 /** Gratuito: o capitão confirma. Pago: confirma sozinho quando o último titular paga. */

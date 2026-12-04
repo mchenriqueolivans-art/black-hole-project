@@ -875,3 +875,19 @@ html.bh-lite *,html.bh-lite *::before,html.bh-lite *::after{-webkit-backdrop-fil
 .bh-nav .bh-account-logout button{display:flex;align-items:center;gap:.7rem;padding:.45rem .55rem;border-radius:10px;font-size:.8rem;font-weight:600}
 .bh-nav .bh-account-logout button::before{content:"";flex:none;width:2rem;height:2rem;border-radius:9px;background:rgba(255,255,255,.04) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238f88a6%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10%27/%3E%3C/svg%3E") center/15px no-repeat}
 .bh-nav .bh-account-logout button:hover::before{background-color:rgba(179,54,78,.2)}
+
+/* Elo do jogador no topo do menu do perfil (dono, 2026-12-04): barrinha em %, sem valores. */
+.bh-elo{--elo:208,144,90;display:grid;gap:.45rem;padding:.6rem .7rem .8rem;margin-bottom:.35rem;border-bottom:1px solid rgba(255,255,255,.08)}
+.bh-elo--ferro{--elo:163,173,184}.bh-elo--ouro{--elo:239,201,90}.bh-elo--diamante{--elo:127,227,255}
+.bh-elo-top{display:flex;align-items:center;gap:.65rem;min-width:0}
+.bh-elo-top img{width:40px;height:40px;border-radius:12px;object-fit:cover;flex:none}
+.bh-elo-who{display:grid;min-width:0}
+.bh-elo-who>b{font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.bh-elo-name{display:inline-flex;align-items:center;gap:.3rem;font-size:.74rem;font-weight:800;color:rgb(var(--elo))}
+.bh-elo-name svg{fill:rgb(var(--elo))}
+.bh-elo-bar{-webkit-appearance:none;appearance:none;display:block;width:100%;height:6px;border:0;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.08)}
+.bh-elo-bar::-webkit-progress-bar{background:rgba(255,255,255,.08);border-radius:9px}
+.bh-elo-bar::-webkit-progress-value{background:rgb(var(--elo));border-radius:9px;box-shadow:0 0 10px rgba(var(--elo),.8)}
+.bh-elo-bar::-moz-progress-bar{background:rgb(var(--elo));border-radius:9px}
+.bh-elo-foot{display:flex;justify-content:space-between;font-size:.72rem;color:var(--bh-violet-mute)}
+.bh-elo-foot b{color:#e9e4f8;font-weight:800}

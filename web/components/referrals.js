@@ -39,70 +39,54 @@ function referralsPage(session,{flash="",error=""}={}){
   const open=d.withdrawals.find(w=>w.status==="requested");
 
   const avatar=(id,hash)=>community.avatarUrl({discord_id:id,avatar_hash:hash});
-  const aff=d.affiliate,affLv=aff.level;
   const shareText="Bora jogar campeonatos na BLACK HOLE ESPORTS? Cria a conta pelo meu link: "+link;
+  const R=referrals.AFFILIATE_REWARD,S=referrals.PLAYER_STEPS;
 
-  // Escada de níveis (layout escolhido pelo dono, 2026-12-04): Bronze → Ferro → Ouro → Diamante,
-  // onde a pessoa está e quanto cada degrau paga por convidado que chega em Ferro / Ouro / Diamante.
-  const ladderPct=Math.round(affLv/(LEVELS.length-1)*100);
-  const nextPct=aff.next==null?100:Math.max(4,Math.round((aff.count-referrals.AFFILIATE_STEPS[affLv])/(aff.next-referrals.AFFILIATE_STEPS[affLv])*100));
+  // Escada (layout escolhido pelo dono, 2026-12-04): quanto você ganha por convidado em cada degrau.
+  // Bronze = convidado depositou R$ 20; Ferro / Ouro / Diamante = gasto dele em inscrições.
+  const steps=[
+    {name:"Bronze",need:`depositou ${money(referrals.DEPOSIT_TRIGGER_CENTS)}`},
+    {name:"Ferro",need:`${money(S[1])} em inscrições`},
+    {name:"Ouro",need:`${money(S[2])} em inscrições`},
+    {name:"Diamante",need:`${money(S[3])} em inscrições`}];
   const ladder=`<section class="bh-aff-card bh-aff-ladder" aria-labelledby="aff-nivel-title">
-    <h2 class="bh-visually-hidden" id="aff-nivel-title">Seu nível de afiliado</h2>
+    <h2 class="bh-aff-ladder-title" id="aff-nivel-title">Quanto você ganha por convidado</h2>
     <ol class="bh-aff-steps" role="list">
-      <li class="bh-aff-steps-line" aria-hidden="true"><i data-pct="${ladderPct}"></i></li>
-      ${LEVELS.map((l,i)=>`<li class="bh-aff-step bh-aff-step--${l.key}${i===affLv?" is-you":i<affLv?" is-done":""}"${i===affLv?' aria-current="step"':""}>
-        ${badge(i,46,i>affLv)}<b>${h(l.name)}</b>
-        <span class="bh-aff-step-need">${referrals.AFFILIATE_STEPS[i]===0?"início":referrals.AFFILIATE_STEPS[i]+" ativos"}</span>
-        <span class="bh-aff-step-pay">${referrals.AFFILIATE_REWARD[i].map(v=>h(money(v))).join(" / ")}</span>
-        ${i===affLv?'<span class="bh-aff-here">Você está aqui</span>':""}</li>`).join("")}
+      <li class="bh-aff-steps-line" aria-hidden="true"><i data-pct="100"></i></li>
+      ${steps.map((st,i)=>`<li class="bh-aff-step bh-aff-step--${LEVELS[i].key}">
+        ${badge(i,46)}<b>${h(st.name)}</b>
+        <span class="bh-aff-step-need">${h(st.need)}</span>
+        <span class="bh-aff-step-pay">+ ${h(money(R[i]))}</span>
+        <span class="bh-aff-step-count">${d.reached[i]} ${d.reached[i]===1?"convidado chegou":"convidados chegaram"}</span></li>`).join("")}
     </ol>
-    <div class="bh-aff-ladder-foot">
-      <span>${aff.next==null?"Você chegou no nível máximo de afiliado.":`${aff.count} ${aff.count===1?"convidado ativo":"convidados ativos"} · faltam <b>${aff.next-aff.count}</b> para <b>${h(LEVELS[affLv+1].name)}</b>`}</span>
-      <span class="bh-aff-bar bh-aff-bar--${LEVELS[affLv].key}" aria-hidden="true"><i data-pct="${nextPct}"></i></span>
-      <span class="bh-aff-small">Valores por convidado que chega em Ferro / Ouro / Diamante.</span>
-    </div>
+    <p class="bh-aff-small bh-aff-ladder-note">Cada convidado rende uma vez em cada degrau. Vale para quem criou a conta pelo seu link.</p>
   </section>`;
 
-  // Histórico de convidados: todos que entraram pelo link, com nível, progresso e o próximo ganho.
-  const guests=d.invited.map(u=>{
-    const next=referrals.PLAYER_STEPS[u.level+1];
-    const from=referrals.PLAYER_STEPS[u.level];
-    const pct=next==null?100:Math.max(3,Math.round((u.tournaments-from)/(next-from)*100));
-    const gain=next==null?null:referrals.AFFILIATE_REWARD[affLv][u.level];
-    const name=u.display_name||u.username||"Convidado";
-    return `<li class="bh-aff-guest" data-aff-guest="${u.tournaments>0?"ativo":"novo"}">
-      <a class="bh-aff-guest-who" href="/perfil/${h(u.discord_id)}"><img class="bh-aff-av" src="${h(avatar(u.discord_id,u.avatar_hash))}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer">
-        <span><b>${h(name)}</b><span>entrou em ${h(day(u.referred_at))}</span></span></a>
-      ${pill(u.level)}
-      <span class="bh-aff-guest-prog"><span class="bh-aff-bar bh-aff-bar--${LEVELS[u.level].key}" aria-hidden="true"><i data-pct="${pct}"></i></span>
-        <span>${next==null?"nível máximo":`${u.tournaments}/${next} campeonatos para ${h(LEVELS[u.level+1].name)}`}</span></span>
-      <span class="bh-aff-guest-gain">${gain==null?"—":`<b>+ ${cash(gain)}</b><span>para você</span>`}</span></li>`;
-  }).join("");
-  const actives=d.invited.filter(u=>u.tournaments>0).length;
-  const guestsCard=`<section class="bh-aff-card bh-aff-guests" id="convidados" aria-labelledby="aff-conv-title">
-    <div class="bh-aff-feed-head"><h2 id="aff-conv-title">Histórico de convidados</h2>
-      ${d.invited.length?`<div class="bh-aff-filters" role="group" aria-label="Filtrar convidados">
-        <button type="button" class="bh-aff-chip is-on" data-aff-filter="todos" aria-pressed="true">Todos <i>${d.invited.length}</i></button>
-        <button type="button" class="bh-aff-chip" data-aff-filter="ativo" aria-pressed="false">Ativos <i>${actives}</i></button>
-        <button type="button" class="bh-aff-chip" data-aff-filter="novo" aria-pressed="false">Ainda não jogaram <i>${d.invited.length-actives}</i></button></div>`:""}</div>
-    ${d.invited.length?`<div class="bh-aff-guest-head" aria-hidden="true"><span>Convidado</span><span>Nível</span><span>Progresso</span><span>Próximo ganho</span></div>
-      <ul class="bh-aff-guest-list" role="list">${guests}</ul>`
-      :`<p class="bh-aff-empty">Ninguém entrou pelo seu link ainda. Quem criar a conta pelo link aparece aqui, com o nível e quanto falta para você ganhar.</p>`}
-  </section>`;
-
-  // Movimentações: recompensas e saques (os convidados têm o histórico próprio acima).
+  // Movimentações (uma lista só): quem entrou pelo link, o que você ganhou e os saques. Sem o elo de cada um.
+  const who=u=>h(u||"Convidado");
+  const rewardText=r=>r.kind==="deposit"?`${who(r.source_name)} depositou ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} na carteira`
+    :r.kind==="player"?`Prêmio de jogador: você chegou em ${h(LEVELS[r.level].name)}`
+    :`${who(r.source_name)} chegou em ${h(LEVELS[r.level].name)}`;
+  const icon=(k,txt)=>`<span class="bh-aff-ic bh-aff-ic--${k}" aria-hidden="true">${txt}</span>`;
   const events=[
-    ...d.rewards.map(r=>({at:r.created_at,html:`<li class="bh-aff-row"><img class="bh-aff-av" src="${h(avatar(r.source_discord_id,r.source_avatar))}" alt="" width="34" height="34" loading="lazy" referrerpolicy="no-referrer">
-      <span class="bh-aff-who"><b>${r.kind==="player"?"Você":h(r.source_name||"Convidado")}</b><span>${r.kind==="player"?"Prêmio de jogador: você subiu para "+h(LEVELS[r.level].name):"Subiu para "+h(LEVELS[r.level].name)+" · você era "+h(LEVELS[r.affiliate_level??0].name)}</span></span>
-      ${pill(r.level)}<span class="bh-aff-amount is-plus">${cash(r.amount_cents,"+ ")}</span><span class="bh-aff-when">${h(day(r.created_at))}</span></li>`})),
-    ...d.withdrawals.map(w=>({at:w.created_at,html:`<li class="bh-aff-row"><span class="bh-aff-av bh-aff-av--pix" aria-hidden="true">PIX</span>
-      <span class="bh-aff-who"><b>Saque via Pix</b><span>${w.status==="requested"?`Pedido · pago em até ${h(referrals.PAYOUT_DAYS)}`:w.status==="paid"?"Pago":w.status==="cancelled"?"Cancelado por você · o valor voltou ao saldo":"Recusado · o valor voltou ao saldo"}</span></span>
-      <span class="bh-aff-pill bh-aff-pill--${w.status}">${w.status==="requested"?"Em análise":w.status==="paid"?"Pago":w.status==="cancelled"?"Cancelado":"Recusado"}</span>
-      <span class="bh-aff-amount is-minus">${cash(w.amount_cents,"− ")}</span><span class="bh-aff-when">${h(day(w.created_at))}</span></li>`})),
-  ].sort((a,b)=>String(b.at).localeCompare(String(a.at))).map(e=>e.html).join("");
-
-  const rulesRows=LEVELS.map((l,i)=>`<tr${i===affLv?' class="is-you"':""}><th scope="row">${badge(i,22)} ${h(l.name)}</th><td>${referrals.AFFILIATE_STEPS[i]}+</td>
-    ${referrals.AFFILIATE_REWARD[i].map(v=>`<td>${h(money(v))}</td>`).join("")}</tr>`).join("");
+    ...d.invited.map(u=>({at:u.referred_at,kind:"convidado",html:`${icon("conv","+")}
+      <span class="bh-aff-who"><b>${who(u.display_name||u.username)} entrou com o seu link</b><span>${h(day(u.referred_at))}</span></span>
+      <span class="bh-aff-amount is-zero">—</span>`})),
+    ...d.rewards.map(r=>({at:r.created_at,kind:"ganho",html:`${icon("gain","↑")}
+      <span class="bh-aff-who"><b>${rewardText(r)}</b><span>${h(day(r.created_at))}</span></span>
+      <span class="bh-aff-amount is-plus">${cash(r.amount_cents,"+ ")}</span>`})),
+    ...d.withdrawals.map(w=>({at:w.created_at,kind:"saque",html:`${icon("pix","PIX")}
+      <span class="bh-aff-who"><b>Saque via Pix</b><span>${h(day(w.created_at))} · ${w.status==="requested"?`pedido, pago em até ${h(referrals.PAYOUT_DAYS)}`:w.status==="paid"?"pago":w.status==="cancelled"?"cancelado, o valor voltou ao saldo":"recusado, o valor voltou ao saldo"}</span></span>
+      <span class="bh-aff-amount is-minus">${cash(w.amount_cents,"− ")}</span>`})),
+  ].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  const count=k=>events.filter(e=>e.kind===k).length;
+  const feed=events.length?`<ul class="bh-aff-list" role="list">${events.map(e=>`<li class="bh-aff-row" data-aff-ev="${e.kind}">${e.html}</li>`).join("")}</ul>`
+    :`<p class="bh-aff-empty">Nada por aqui ainda. Copie o seu link e chame a galera para jogar.</p>`;
+  const filters=events.length?`<div class="bh-aff-filters" role="group" aria-label="Filtrar movimentações">
+    <button type="button" class="bh-aff-chip is-on" data-aff-filter="todos" aria-pressed="true">Tudo <i>${events.length}</i></button>
+    <button type="button" class="bh-aff-chip" data-aff-filter="convidado" aria-pressed="false">Convidados <i>${count("convidado")}</i></button>
+    <button type="button" class="bh-aff-chip" data-aff-filter="ganho" aria-pressed="false">Ganhos <i>${count("ganho")}</i></button>
+    <button type="button" class="bh-aff-chip" data-aff-filter="saque" aria-pressed="false">Saques <i>${count("saque")}</i></button></div>`:"";
 
   const shareIcon={
     wa:'<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3Z"/></svg>',
@@ -150,14 +134,13 @@ function referralsPage(session,{flash="",error=""}={}){
           </div>
         </section>
       </div>
-      ${guestsCard}
       <section class="bh-aff-card bh-aff-feed" id="movimentacoes" aria-labelledby="aff-mov-title">
-        <div class="bh-aff-feed-head"><h2 id="aff-mov-title">Movimentações</h2><span>${d.rewards.length} ${d.rewards.length===1?"recompensa":"recompensas"} · ${d.withdrawals.length} ${d.withdrawals.length===1?"saque":"saques"}</span></div>
-        ${events?`<ul class="bh-aff-list" role="list">${events}</ul>`:`<p class="bh-aff-empty">Nenhuma recompensa ou saque ainda. Quando um convidado subir de nível, o ganho aparece aqui.</p>`}
+        <div class="bh-aff-feed-head"><h2 id="aff-mov-title">Movimentações</h2>${filters}</div>
+        ${feed}
       </section>
-      <details class="bh-aff-card bh-aff-rules"><summary>Como funciona e quanto vale cada nível</summary>
-        <p>Convidado <b>ativo</b> é quem entrou pelo seu link e já jogou ao menos 1 campeonato homologado. Jogador sobe de nível com campeonatos homologados: Ferro com ${referrals.PLAYER_STEPS[1]}, Ouro com ${referrals.PLAYER_STEPS[2]}, Diamante com ${referrals.PLAYER_STEPS[3]}.</p>
-        <div class="bh-table-scroll" tabindex="0" role="region" aria-label="Tabela de recompensas"><table class="bh-aff-table"><thead><tr><th>Seu nível de afiliado</th><th>Convidados ativos</th><th>Convidado → Ferro</th><th>→ Ouro</th><th>→ Diamante</th></tr></thead><tbody>${rulesRows}</tbody></table></div>
+      <details class="bh-aff-card bh-aff-rules"><summary>Como funciona</summary>
+        <p>Quem cria a conta pelo seu link vira seu convidado. Você ganha <b>${h(money(R[0]))}</b> quando ele deposita ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} na carteira, e <b>${h(money(R[1]))}</b>, <b>${h(money(R[2]))}</b> e <b>${h(money(R[3]))}</b> quando ele chega em Ferro, Ouro e Diamante.</p>
+        <p>O elo sobe com o valor gasto em inscrições de campeonatos: Ferro com ${h(money(S[1]))}, Ouro com ${h(money(S[2]))} e Diamante com ${h(money(S[3]))}. Todo mundo começa no Bronze.</p>
         <p>Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.</p>
       </details>
     </div>
