@@ -130,13 +130,11 @@ function liveTab(session,tournamentId,back,{target="",done=""}={}){
   // Atalhos em destaque (dono, 2026-12-03: "dando destaque a telas, alertas..."): o que a staff mais abre, com o número na cara.
   const online=board.devices.filter(d=>d.online).length,quiet=count("sem-sinal")+count("fechou");
   const alerts=hidra.countOpenAlerts();
-  let suspects=0;try{suspects=require("../../src/hidra-veredito").summary().suspeito;}catch{/* sem veredito */}
   const ico=p=>`<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const card=(href,tone,label,value,sub,path)=>`<a class="bh-hd-hero" href="${href}" data-tone="${tone}">${ico(path)}<span class="bh-hd-hero-txt"><b class="bh-num">${h(String(value))}</b><span>${h(label)}</span><small>${h(sub)}</small></span><i aria-hidden="true">→</i></a>`;
   const heroes=`<nav class="bh-hd-heroes" aria-label="Atalhos do Hidra AC">
     ${card("/admin/hidra?aba=telas"+(tournamentId?"&torneio="+tournamentId:""),"tela","Telas ao vivo",online,online===1?"PC conectado agora":"PCs conectados agora",'<rect x="3.5" y="5" width="7.5" height="6" rx="1"/><rect x="13" y="5" width="7.5" height="6" rx="1"/><rect x="3.5" y="13" width="7.5" height="6" rx="1"/><rect x="13" y="13" width="7.5" height="6" rx="1"/>')}
     ${card("/admin/hidra?aba=alertas",alerts?"alerta":"ok","Alertas",alerts,alerts?"esperando revisão":"nada para revisar",'<path d="M12 4 21 19H3z"/><path d="M12 10v4M12 16.5v.5"/>')}
-    ${card("/admin/hidra?aba=fila",suspects?"alerta":"ok","Fila de revisão",suspects,suspects?(suspects===1?"jogador suspeito":"jogadores suspeitos"):"nenhum suspeito",'<path d="M4 6h11M4 12h11M4 18h7"/><path d="m15.5 17 2 2 3.5-4"/>')}
     ${card("/admin/hidra?aba=jogadores",quiet||count("servicos")?"aviso":"ok","Sem sinal",quiet,count("servicos")?count("servicos")+" com serviço desligado":"fecharam o app ou caíram",'<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5v.01"/><path d="M4 4l16 16"/>')}
   </nav>`;
   const C=require("./hidra-controle");
@@ -304,7 +302,7 @@ function alertRow(session,f,back,now){
  * com o mesmo cartão aberto (?ver=ID), para seguir revisando sem procurar de novo.
  */
 const CHEVRON='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>';
-function alertGroups(session,list,backFor,now,openId=""){
+function alertGroups(session,list,backFor,now,openId="",verdicts=new Map()){
   const groups=new Map();
   for(const f of list){
     const k=String(f.discord_id);
@@ -317,10 +315,39 @@ function alertGroups(session,list,backFor,now,openId=""){
     const initial=(Array.from(String(g.name||"?").trim())[0]||"?").toUpperCase();
     return `<details class="bh-hd-alg" data-sev="${worst}" id="al-${h(g.id)}"${g.id===openId?" open":""}>
       <summary class="bh-hd-alg-head"><span class="bh-hd-alg-av" aria-hidden="true">${h(initial)}</span>
-        <span class="bh-hd-alg-who"><span class="bh-hd-alg-line"><b>${h(g.name)}</b><span class="bh-hd-alg-count">${n} ${n===1?"alerta":"alertas"}</span></span><small>${h([...g.devices].join(", "))}</small></span>
+        <span class="bh-hd-alg-who"><span class="bh-hd-alg-line"><b>${h(g.name)}</b><span class="bh-hd-alg-count">${n} ${n===1?"alerta":"alertas"}</span>${verdicts.get(g.id)?.verdict==="suspeito"?'<span class="bh-hd-alg-sus">Suspeito</span>':""}</span><small>${h([...g.devices].join(", "))}</small></span>
         <span class="bh-hd-alg-go"><span class="is-closed">Avaliar</span><span class="is-open">Fechar</span>${CHEVRON}</span></summary>
       <ul class="bh-hd-als">${g.items.map(f=>alertRow(session,f,back,now)).join("")}</ul>
-      <p class="bh-hd-alg-foot"><a href="/admin/hidra/jogador/${h(g.id)}">Ver perfil do jogador<span aria-hidden="true"> →</span></a></p></details>`;
+      ${groupFoot(session,g.id,back,verdicts.get(g.id)?.verdict==="suspeito")}</details>`;
+  }).join("");
+}
+/** Rodapé do cartão: perfil e, se for Suspeito, "Liberar (falso alarme)" (descarta os alertas abertos dele, até os leves). */
+function groupFoot(session,id,back,suspect){
+  const free=suspect?form(session,"/admin/hidra/fila/liberar",{discord_id:id},"Liberar (falso alarme)","ghost",back):"";
+  return `<div class="bh-hd-alg-foot"><a href="/admin/hidra/jogador/${h(id)}">Ver perfil do jogador<span aria-hidden="true"> →</span></a>${free}</div>`;
+}
+/**
+ * Suspeitos sem alerta médio/grave aberto (marcados pela staff, ou só com avisos leves somados): também aparecem nos
+ * Alertas (a aba Fila saiu, dono 2026-12-04), com os motivos e o Liberar, para ninguém ficar Suspeito sem ser visto.
+ */
+const SEV_NAME={high:"Grave",medium:"Médio",low:"Leve"};
+function suspectGroups(session,list,backFor,openId,days){
+  return list.map(v=>{
+    const back=backFor(v.discord_id);
+    const worst=v.manual||v.graves?"high":v.medios?"medium":"low";
+    const pill=v.manual&&!v.leves?"marcado pela staff":v.leves+" "+(v.leves===1?"aviso leve":"avisos leves");
+    const initial=(Array.from(String(v.name||"?").trim())[0]||"?").toUpperCase();
+    const rows=v.reasons.map(r=>{
+      const kind=CODE_LABEL[r.code]||r.code,extra=r.label&&r.label!==kind?r.label:"";
+      const meta=r.code==="MANUAL_SUSPECT"?(v.manual?.at?"marcado "+when(v.manual.at):"marcado pela staff"):`${r.count}× nos últimos ${days} ${days===1?"dia":"dias"}`;
+      return `<li class="bh-hd-al" data-sev="${h(r.severity)}"><div class="bh-hd-al-main"><div class="bh-hd-al-title"><span class="bh-hd-sev" data-sev="${h(r.severity)}">${h(SEV_NAME[r.severity]||r.severity)}</span><b>${h(kind)}</b>${extra?`<span class="bh-hd-al-extra">${h(extra)}</span>`:""}</div><p class="bh-hd-al-meta">${h(meta)}</p></div></li>`;
+    }).join("");
+    return `<details class="bh-hd-alg" data-sev="${worst}" id="al-${h(v.discord_id)}"${v.discord_id===openId?" open":""}>
+      <summary class="bh-hd-alg-head"><span class="bh-hd-alg-av" aria-hidden="true">${h(initial)}</span>
+        <span class="bh-hd-alg-who"><span class="bh-hd-alg-line"><b>${h(v.name)}</b><span class="bh-hd-alg-count">${h(pill)}</span><span class="bh-hd-alg-sus">Suspeito</span></span><small>sem alerta grave ou médio aberto</small></span>
+        <span class="bh-hd-alg-go"><span class="is-closed">Avaliar</span><span class="is-open">Fechar</span>${CHEVRON}</span></summary>
+      <ul class="bh-hd-als">${rows}</ul>
+      ${groupFoot(session,v.discord_id,back,true)}</details>`;
   }).join("");
 }
 
@@ -336,6 +363,7 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Da
     &&(!needle||fold(f.name).includes(needle)||String(f.discord_id).includes(needle)));
   const matched=scoped.filter(f=>!grav||f.severity===GRAV[grav]);
   const SHOW=200,list=matched.slice(0,SHOW);
+  let verdicts=new Map();try{verdicts=require("../../src/hidra-veredito").verdicts({now});}catch{/* sem veredito: sem o selo */}
   const back=alertsHref({grav,jogo,torneio:tournamentId,q});
   const highs=scoped.filter(f=>f.severity==="high").length,mediums=scoped.length-highs;
   // Só médios e graves, como a lista (os leves nunca aparecem aqui).
@@ -369,11 +397,18 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Da
     </form>`;
 
   const empty=(icon,title,text,extra="")=>`<div class="bh-hd-alempty">${icon}<h2>${title}</h2><p>${text}</p>${extra}</div>`;
-  const body=list.length?`<div class="bh-hd-algs">${alertGroups(session,list,id=>alertsHref({grav,jogo,torneio:tournamentId,q,ver:id}),now,String(ver||""))}</div>`
+  const backFor=id=>alertsHref({grav,jogo,torneio:tournamentId,q,ver:id});
+  const inList=new Set(list.map(f=>String(f.discord_id)));
+  let quiet=[];
+  if(!grav&&!jogo){try{quiet=require("../../src/hidra-veredito").reviewQueue({now}).filter(v=>!inList.has(String(v.discord_id))&&(!only||only.has(String(v.discord_id)))
+    &&(!needle||fold(v.name).includes(needle)||String(v.discord_id).includes(needle)));}catch{quiet=[];}}
+  let days=7;try{days=require("../../src/hidra-veredito").limits().dias;}catch{/* padrão */}
+  const cards=(list.length?alertGroups(session,list,backFor,now,String(ver||""),verdicts):"")+suspectGroups(session,quiet,backFor,String(ver||""),days);
+  const body=cards?`<div class="bh-hd-algs">${cards}</div>`
     :all.length?empty(ICON_FILTER_OFF,"Nada com esses filtros",`Há ${all.length} ${all.length===1?"alerta aberto":"alertas abertos"} fora deste filtro.`,'<a class="bh-hd-albar-clear" href="/admin/hidra?aba=alertas">Limpar filtros</a>')
     :empty(ICON_SHIELD_OK,"Tudo limpo","Nenhum alerta grave ou médio esperando revisão.");
   const cut=matched.length>SHOW?`<p class="bh-hd-sub">Mostrando os ${SHOW} mais importantes de ${matched.length}. Revise estes para ver os próximos.</p>`:"";
-  return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${stats}${bar}${cut}${body}`;
+  return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${stats}${bar}${cut}${body}${require("./hidra-fila").limitsPanel(session,back)}`;
 }
 
 function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done="",grav="",jogo="",ver=""}={}){
@@ -381,14 +416,13 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
   const banned=hidra.bans();
-  const suspects=require("../../src/hidra-veredito").summary().suspeito;
-  const tabs=[["ao-vivo","Ao vivo"],["fila","Fila de revisão",suspects],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"]];
+  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"]];
+  if(tab==="fila")tab="alertas"; // a Fila de revisão saiu (dono, 2026-12-04); links antigos abrem os Alertas
   const current=tabs.some(([k])=>k===tab)?tab:"ao-vivo";
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
   let content="";
   if(current==="ao-vivo")content=liveTab(session,tournamentId,back,{target,done});
   else if(current==="telas")content=screensTab(session,tournamentId,back,demo);
-  else if(current==="fila")content=require("./hidra-fila").queueTab(session,back);
   else if(current==="jogadores")content=J.playersTab(session,q,back);
   else if(current==="regras")content=require("./hidra-regras").rulesTab(session,back,rules);
   else if(current==="assinaturas")content=require("./hidra-assinaturas").signaturesTab(session,back);
@@ -399,7 +433,6 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
       <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),
     {hint:"O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.",flush:true});
   const TITLES={"ao-vivo":["Ao vivo",""],telas:["Telas",""],
-    fila:["Fila de revisão"+(suspects?" ("+suspects+")":""),"O Hidra dá um veredito para cada jogador. Aqui ficam só os suspeitos: a staff olha esta fila, não o painel inteiro."],
     alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
     jogadores:["Jogadores","Todo mundo que já usou o Hidra AC. Clique num jogador para ver o PC e o histórico."],
@@ -408,7 +441,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
   // Sem a faixa "Hidra System desligado" nas abas (dono, 2026-12-04: aviso que fica aparecendo é poluição); o estado fica nos Controles do Ao vivo.
   // Telas agora fica no menu como as outras abas (dono, 2026-12-04): para ganhar espaço, recolha o menu clicando na logo.
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:["telas","alertas","fila"].includes(current)?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:["telas","alertas"].includes(current)?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 

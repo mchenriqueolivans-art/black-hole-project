@@ -99,13 +99,12 @@ test("sinais fracos: 8 avisos leves abertos viram Suspeito (7 não); Liberar des
   assert.equal(V.verdictOf(w.id).verdict,"limpo");
 });
 
-test("tela: Assinaturas mostra Discord sugerido e marcado; fila mostra o campo de leves",()=>{
+test("tela: Assinaturas mostra Discord sugerido e marcado; a regra dos limites mostra o campo de leves",()=>{
   const session={userId:org,csrf:"t",name:"Org"};
   const html=require("../web/components/hidra-assinaturas").signaturesTab(session,"/admin/hidra?aba=assinaturas");
   assert.match(html,/Discord de cheat: sugeridos/);
   assert.match(html,/Discord de cheat: marcados/);
   assert.match(html,/Painel Free Fire VIP/);
   assert.match(html,/Arquivos sugeridos/);
-  const fila=require("../web/components/hidra-fila").queueTab(session,"/admin/hidra?aba=fila");
-  assert.match(fila,/name="leves"/);
+  assert.match(require("../web/components/hidra-fila").limitsPanel(session,"/admin/hidra?aba=alertas"),/name="leves"/);
 });

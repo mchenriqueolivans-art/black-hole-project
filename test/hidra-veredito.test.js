@@ -92,16 +92,14 @@ test("limites editáveis: padrão, salvar, recusar fora da faixa",()=>{
   assert.equal(s.limpo+s.suspeito+s.detectado,new Set(store.all("SELECT discord_id FROM hidra_devices").map(r=>r.discord_id)).size);
 });
 
-test("tela: aba Fila de revisão com números, motivo, Liberar, Banir e limites; selo no perfil e na lista",()=>{
+test("tela: a regra dos limites fica nos Alertas; selo do veredito no perfil e na lista",()=>{
   const p=pc();
   alert(p,"high","Downloads/menu.exe");
   const session={userId:org,csrf:"t",name:"Org"};
-  const fila=require("../web/components/hidra-fila").queueTab(session,"/admin/hidra?aba=fila");
-  assert.match(fila,/Suspeitos \(na fila\)/);
-  assert.match(fila,/action="\/admin\/hidra\/fila\/liberar"/);
-  assert.match(fila,/action="\/admin\/hidra\/banir"/);
-  assert.match(fila,/action="\/admin\/hidra\/veredito\/limites"/);
-  assert.match(fila,new RegExp(p.id));
+  // A aba Fila de revisão saiu (dono, 2026-12-04): a regra dos limites fica no fim da aba Alertas.
+  const regra=require("../web/components/hidra-fila").limitsPanel(session,"/admin/hidra?aba=alertas");
+  assert.match(regra,/action="\/admin\/hidra\/veredito\/limites"/);
+  assert.match(regra,/Quando alguém vira suspeito/);
   const badge=require("../web/components/hidra-fila").verdictBadge(V.verdictOf(p.id));
   assert.match(badge,/data-v="suspeito"/);
 });

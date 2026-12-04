@@ -39,7 +39,7 @@ const DONE={
   ligado:["ok","Hidra System ligado. Os apps voltam a conferir no próximo sinal (cerca de 10 s)."],
   desligado:["warn","Hidra System desligado. Os apps só mandam sinal até você iniciar de novo."],
   limpo:["ok","Histórico de todos apagado."],
-  suspeito:["warn","Jogador marcado como suspeito e colocado na Fila de revisão."],
+  suspeito:["warn","Jogador marcado como suspeito. Ele aparece nos Alertas com o selo Suspeito."],
   "sem-suspeita":["ok","Suspeita tirada."],
   banido:["warn","Jogador banido. O app dele mostra o bloqueio de tela em até 20 s."],
   desbanido:["ok","Banimento tirado. O app volta ao normal sozinho em até 20 s."]

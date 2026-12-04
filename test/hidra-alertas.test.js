@@ -57,7 +57,7 @@ test("aba Alertas: título no meio, contadores, agrupado por jogador e filtro de
 
 test("Descartar volta para a mesma tela filtrada e conta em Revisados hoje",async()=>{
   const html=await (await get("/admin/hidra?aba=alertas&grav=grave")).text();
-  const back=backOf(html);
+  const back=backOf(html.split('<details class="bh-hd-rule">')[0]); // só os botões dos alertas (a regra dos limites volta para a aba)
   assert.ok(back.length&&back.every(b=>b==="/admin/hidra?aba=alertas&grav=grave&ver="+player),"voltar mantém o filtro e o cartão aberto: "+back.join(" "));
   const id=store.row("SELECT id FROM hidra_findings WHERE severity='high' AND status='open'").id;
   const r=await form("/admin/hidra/achado",{id,acao:"dismiss",voltar:back[0]});
@@ -80,18 +80,28 @@ test("sem alertas: Tudo limpo",async()=>{
   assert.match(html,/<b>2<\/b><span>Revisados hoje<\/span>/,"o alerta leve não conta");
 });
 
-test("Fila de revisão: título no meio, cartão com AVALIAR e motivos; limites salvam os leves; sem a aba Ações",async()=>{
+test("sem a Fila de revisão: suspeito com selo nos Alertas, limites no fim (salvam os leves); sem Fila e sem Ações no menu",async()=>{
   await api("/api/ac/achados",{findings:[{code:"PROCESS_MATCH",severity:"high",label:"Aimbot",detail:"aim.exe"}]});
-  const fila=await (await get("/admin/hidra?aba=fila")).text();
-  assert.match(fila,/class="bh-hd-wallhead"><span>Fila de revisão<\/span>/);
-  assert.ok(fila.includes(`<details class="bh-hd-alg" data-sev="high" id="fila-${player}">`),"um cartão fechado por suspeito");
-  assert.match(fila,/<span class="is-closed">Avaliar<\/span>/);
-  assert.match(fila,/<b>Programa suspeito aberto<\/b><span class="bh-hd-al-extra">Aimbot<\/span>/);
-  assert.match(fila,/action="\/admin\/hidra\/fila\/liberar"/);
-  assert.match(fila,/Quando alguém vira suspeito/);
-  assert.equal((await form("/admin/hidra/veredito/limites",{graves:"1",medios:"3",leves:"9",dias:"7",voltar:"/admin/hidra?aba=fila"})).status,302);
+  const html=await (await get("/admin/hidra?aba=alertas")).text();
+  assert.match(html,/<span class="bh-hd-alg-sus">Suspeito<\/span>/,"selo Suspeito no cartão");
+  assert.match(html,/Quando alguém vira suspeito/,"regra dos limites no fim dos Alertas");
+  assert.ok(!html.includes('href="/admin/hidra?aba=fila"'),"aba Fila saiu do menu");
+  assert.ok(!html.includes('href="/admin/hidra?aba=acoes"'),"aba Ações saiu do menu");
+  assert.match(await (await get("/admin/hidra?aba=fila")).text(),/class="bh-hd-wallhead"><span>Alertas<\/span>/,"endereço antigo abre os Alertas");
+  assert.equal((await form("/admin/hidra/veredito/limites",{graves:"1",medios:"3",leves:"9",dias:"7",voltar:"/admin/hidra?aba=alertas"})).status,302);
   assert.equal(require("../src/hidra-veredito").limits().leves,9,"o campo de avisos leves é salvo");
-  assert.ok(!fila.includes('href="/admin/hidra?aba=acoes"'),"aba Ações saiu do menu");
-  assert.equal((await form("/admin/hidra/fila/liberar",{discord_id:player,voltar:"/admin/hidra?aba=fila"})).status,302);
-  assert.match(await (await get("/admin/hidra?aba=fila")).text(),/Fila vazia/);
+});
+
+test("suspeito sem alerta médio/grave (marcado pela staff) aparece nos Alertas com Liberar; Liberar tira da lista",async()=>{
+  const V=require("../src/hidra-veredito");
+  for(const f of store.all("SELECT id FROM hidra_findings WHERE status='open'"))hidra.decideFinding(org,f.id,"dismiss");
+  V.markSuspect(org,player,"mira estranha");
+  const html=await (await get("/admin/hidra?aba=alertas")).text();
+  assert.match(html,/<b>Marcado suspeito pela staff<\/b><span class="bh-hd-al-extra">mira estranha<\/span>/,"motivo aparece no cartão");
+  assert.match(html,/<span class="bh-hd-alg-count">marcado pela staff<\/span><span class="bh-hd-alg-sus">Suspeito<\/span>/);
+  assert.match(html,/action="\/admin\/hidra\/fila\/liberar"/,"Liberar no cartão");
+  assert.doesNotMatch(html,/Tudo limpo/);
+  assert.equal((await form("/admin/hidra/fila/liberar",{discord_id:player,voltar:"/admin/hidra?aba=alertas"})).status,302);
+  assert.equal(V.verdictOf(player).verdict,"limpo");
+  assert.match(await (await get("/admin/hidra?aba=alertas")).text(),/Tudo limpo/);
 });

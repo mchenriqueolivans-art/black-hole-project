@@ -296,7 +296,7 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 
 /* ---- Ao vivo em destaque (dono, 2026-12-03: "muita informação; destaque a telas, alertas") ---- */
 @keyframes bh-hd-glow{0%,100%{box-shadow:0 0 0 0 rgba(248,113,113,.45)}50%{box-shadow:0 0 0 6px rgba(248,113,113,0)}}
-.bh-hd-heroes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem}
+.bh-hd-heroes{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.9rem}
 .bh-hd-hero{position:relative;display:flex;align-items:center;gap:.9rem;padding:1.1rem 1.15rem;border-radius:20px;text-decoration:none;color:#fff;overflow:hidden;
   border:1px solid rgba(214,196,255,.16);background:linear-gradient(155deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 40%,rgba(124,58,237,.08)),rgba(10,6,20,.55);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -28px rgba(124,58,237,.7);
@@ -323,7 +323,6 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
   border-color:rgba(214,196,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.07);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .bh-adm-panel-head .bh-hd-filter{margin:0;display:flex;align-items:center;gap:.5rem}
 .bh-adm-panel-head .bh-hd-filter .bh-input{min-width:13rem;padding-block:.45rem}
-@media (max-width:1100px){.bh-hd-heroes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.bh-hd-heroes{grid-template-columns:1fr}.bh-adm-panel-head .bh-hd-filter .bh-input{min-width:0;width:100%}}
 @media (prefers-reduced-motion:reduce){.bh-hd-hero[data-tone="alerta"] svg{animation:none}.bh-hd-hero{transition:none}}
 
@@ -649,20 +648,16 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-alg[open] .bh-hd-alg-go svg{transform:rotate(180deg)}
 .bh-adm .bh-hd-alg[open] .bh-hd-als{animation:bh-hd-al-drop .22s ease-out}
 @keyframes bh-hd-al-drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-.bh-adm .bh-hd-alg-foot{margin:0;padding:.6rem 1rem;border-top:1px solid rgba(196,166,255,.08);text-align:right}
+.bh-adm .bh-hd-alg-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem;margin:0;padding:.6rem 1rem;border-top:1px solid rgba(196,166,255,.08)}
 .bh-adm .bh-hd-alg-foot a{font-size:.82rem;font-weight:600;color:#c4b5fd;text-decoration:none}
 .bh-adm .bh-hd-alg-foot a:hover{color:#fff;text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.bh-adm .bh-hd-alg[open] .bh-hd-als{animation:none}.bh-adm .bh-hd-alg-go svg{transition:none}}
 
-/* ---- Fila de revisão (dono, 2026-12-04): mesmo visual dos Alertas + regra em uma frase com "Ajustar" ------- */
+/* ---- Alertas: selo Suspeito e a regra "Quando alguém vira suspeito" (a aba Fila saiu, dono 2026-12-04) ---- */
+.bh-adm .bh-hd-alg-sus{display:inline-flex;align-items:center;padding:.1rem .55rem;border-radius:999px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fde68a;background:rgba(250,204,21,.14);border:1px solid rgba(250,204,21,.45)}
 .bh-adm .bh-hd-alg[data-sev="low"]{--sev:250,204,21}
 .bh-adm .bh-hd-al[data-sev="low"]{border-left-color:#facc15}
-.bh-adm .bh-hd-fila-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-top:1px solid rgba(196,166,255,.08)}
-.bh-adm .bh-hd-fila-foot>a{font-size:.82rem;font-weight:600;color:#c4b5fd;text-decoration:none}
-.bh-adm .bh-hd-fila-foot>a:hover{color:#fff;text-decoration:underline}
-.bh-adm .bh-hd-fila-act{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
-.bh-adm .bh-hd-fila-act .bh-hd-banpop{display:inline-block}
-.bh-adm .bh-hd-rule{margin:0 0 1.1rem;border-radius:14px;border:1px solid rgba(196,166,255,.14);background:rgba(14,9,28,.55)}
+.bh-adm .bh-hd-rule{margin:1.1rem 0 0;border-radius:14px;border:1px solid rgba(196,166,255,.14);background:rgba(14,9,28,.55)}
 .bh-adm .bh-hd-rule>summary{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;cursor:pointer;list-style:none}
 .bh-adm .bh-hd-rule>summary::-webkit-details-marker{display:none}
 .bh-adm .bh-hd-rule>summary:focus-visible{outline:2px solid #a78bfa;outline-offset:-2px;border-radius:14px}
@@ -680,5 +675,4 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 @media (max-width:720px){
   .bh-adm .bh-hd-rule-form{grid-template-columns:1fr 1fr}
   .bh-adm .bh-hd-rule-form>:last-child{grid-column:1/-1}
-  .bh-adm .bh-hd-fila-foot{flex-direction:column;align-items:flex-start}
 }

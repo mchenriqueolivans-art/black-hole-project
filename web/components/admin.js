@@ -73,7 +73,6 @@ const NAV_HIDRA=[
   ["hidra-ao-vivo","Ao vivo","/admin/hidra",'<circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/>'],
   ["hidra-telas","Telas","/admin/hidra?aba=telas",'<rect x="3.5" y="5" width="7.5" height="6" rx="1"/><rect x="13" y="5" width="7.5" height="6" rx="1"/><rect x="3.5" y="13" width="7.5" height="6" rx="1"/><rect x="13" y="13" width="7.5" height="6" rx="1"/>'],
   ["hidra-alertas","Alertas","/admin/hidra?aba=alertas",'<path d="M12 4 21 19H3z"/><path d="M12 10v4M12 16.5v.5"/>'],
-  ["hidra-fila","Fila de revisão","/admin/hidra?aba=fila",'<path d="M4 6h11M4 12h11M4 18h7"/><path d="m15.5 17 2 2 3.5-4"/>'],
   ["hidra-jogadores","Jogadores","/admin/hidra?aba=jogadores",'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6.2 4.4 1.8 5 4.8"/>'],
   ["hidra-banidos","Banidos","/admin/hidra?aba=banidos",'<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>'],
   ["--","Configurações"],
@@ -83,7 +82,7 @@ const NAV_HIDRA=[
   ["hidra-conectar","Conectar PC (código)","/hidra",'<rect x="3.5" y="5" width="17" height="11" rx="1.5"/><path d="M9 20h6M12 16v4"/><path d="M9.5 10.5h5"/>'],
 ];
 function hidraBadges(){
-  try{return {"hidra-alertas":require("../../src/hidra-ac").countOpenAlerts(),"hidra-fila":require("../../src/hidra-veredito").summary().suspeito};}catch{return {};}
+  try{return {"hidra-alertas":require("../../src/hidra-ac").countOpenAlerts()};}catch{return {};}
 }
 const isHidraArea=active=>String(active).startsWith("hidra");
 
@@ -106,7 +105,7 @@ function shell(session,active,{title,titleIcon="",head=true,lead="",eyebrow,crum
   const camp=isCampArea(active),hidraArea=isHidraArea(active);
   const sideClosed=hidraArea&&side&&require("../../src/request-context").current()?.hdSide==="fechado";
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
-  // Contadores no menu do Hidra (alertas abertos e fila de suspeitos) para a staff ver de longe.
+  // Contadores no menu do Hidra (alertas abertos) para a staff ver de longe.
   const badge=hidraArea?hidraBadges():{};
   // Cofre (dono, 2026-12-03): só quem pode abrir o cofre vê o item; o endereço secreto não aparece para mais ninguém.
   let painel=NAV_PAINEL;
