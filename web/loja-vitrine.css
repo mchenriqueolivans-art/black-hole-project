@@ -119,3 +119,16 @@
 .bh-st-plans{margin-top:14px}
 .bh-st-card.is-program [data-st-goto="hidra"] img{-webkit-mask-image:radial-gradient(closest-side,#000 70%,transparent);mask-image:radial-gradient(closest-side,#000 70%,transparent)}
 .bh-st-sub{margin-bottom:22px}
+
+/* Dono, 2026-12-04 (layout "Painel com borda"): tudo numa faixa central; o destaque fica num painel com borda roxa. */
+.bh-st-wrap{position:relative;max-width:1360px;margin:0 auto}
+.bh-st-hero{padding:clamp(20px,2.4vw,32px) clamp(18px,2.4vw,34px);border-radius:28px;background:rgba(10,7,20,.45);border:1px solid rgba(167,139,250,.35);box-shadow:0 0 80px rgba(124,58,237,.25);min-height:0}
+.bh-st-pane{align-items:center}
+.bh-st-art img{width:min(100%,300px)}
+.bh-st-plan b{font-size:1.2rem}
+.bh-st-terms{display:inline-block;margin-top:12px;color:#a59cc0;font-size:.78rem;text-decoration:underline;text-underline-offset:3px}
+.bh-st-terms:hover{color:#fff}
+.bh-st-sky::after{background:linear-gradient(0deg,#030208,transparent 22%)}
+@media (max-width:760px){.bh-st-hero{padding:16px;border-radius:20px}}
+.bh-st-plan em{white-space:nowrap;right:6px}
+.bh-st-plans{gap:8px}.bh-st-plan{padding:12px}

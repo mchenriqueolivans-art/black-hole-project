@@ -84,7 +84,7 @@ function hermesPane(session,plans,{csrf,payOn,error}){
         <div class="bh-st-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}</div>
         <div class="bh-st-actions">${actions}</div>
       </form>
-      <div class="bh-st-actions"><a class="bh-st-btn" href="/hermes/baixar">⬇ Baixar o instalador</a><a class="bh-st-btn" href="/hermes/termos">Termos e reembolso</a></div>
+      <a class="bh-st-terms" href="/hermes/termos">Termos de uso e reembolso</a>
     </div>
     <ul class="bh-st-checks">${HERMES_PROMISES.map(check).join("")}</ul>
     <div class="bh-st-art"><img src="${assetUrl("images/hermes-logo.webp")}" alt="Hermes Optimizer" width="440" height="440"></div>
@@ -171,13 +171,15 @@ function showcase(session,products,{hermesVisible=false,error=""}={}){
   const tabs=[["tudo","Todos",total],["roupas","Roupas",count("roupas")],["acessorios","Acessórios",count("acessorios")],["programas","Programas",count("programas")]];
   return `<section class="bh-st" id="destaque" data-st>
     <div class="bh-st-sky" aria-hidden="true"></div>
-    <div class="bh-st-hero">${panes}</div>
-    ${switcher(show)}
+    <div class="bh-st-wrap">
+      <div class="bh-st-hero">${panes}</div>
+      ${switcher(show)}
+    </div>
   </section>
-  <section class="bh-st-list" id="loja">
+  <section class="bh-st-list" id="loja"><div class="bh-st-wrap">
     <header class="bh-st-list-head"><div><h2>Todos os produtos</h2><p>${total} produtos · roupas, acessórios e programas</p></div>
       <div class="bh-st-tabs" role="group" aria-label="Filtrar produtos">${tabs.map(([v,l,n],i)=>`<button type="button" data-shop-filter="${v}" aria-pressed="${i===0}">${l} <span>${n}</span></button>`).join("")}</div></header>
     <ul class="bh-st-grid" data-shop-grid>${GRID.map(gridCard).join("")}${progs.join("")}</ul>
-  </section>`;
+  </div></section>`;
 }
 module.exports={showcase,HERMES_PLANS};
