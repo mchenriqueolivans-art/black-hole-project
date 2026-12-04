@@ -149,15 +149,17 @@ const AD_ZAP="5573981907374";
 const AD_ICON={
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   zap:'<path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z"/><path d="M9 8.8c0 3.4 2.8 6.2 6.2 6.2l1.1-1.5-2.1-1.1-1 .9a4 4 0 0 1-2.4-2.4l.9-1-1.1-2.1z"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   megaphone:'<path d="M3 10.5v3a1 1 0 0 0 1 1h3l7 4.5v-14L7 9.5H4a1 1 0 0 0-1 1z"/><path d="M18 9a4.5 4.5 0 0 1 0 6"/><path d="M7 14.5 8.5 20h2.5"/>'
 };
 const adSvg=(name,size=22)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${AD_ICON[name]}</svg>`;
 // Os dois botões de contato (e-mail e WhatsApp do dono), com assunto e mensagem prontos. Só o nome no botão: o
-// endereço e o número não aparecem escritos (dono, 4 Dez).
+// endereço e o número não aparecem escritos (dono, 4 Dez). O e-mail abre o Gmail no navegador (nem todo mundo tem
+// programa de e-mail; o mailto: não fazia nada nesses PCs) e o botão ao lado copia o endereço para quem usa outro.
 function contactButtons(subject,text){
-  const mail=`mailto:${AD_MAIL}?subject=${encodeURIComponent(subject)}`;
+  const mail=`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(AD_MAIL)}&su=${encodeURIComponent(subject)}`;
   const zap=`https://wa.me/${AD_ZAP}?text=${encodeURIComponent(text)}`;
-  return `<a class="bh-ad-btn is-mail" href="${h(mail)}">${adSvg("mail")}<b>E-mail</b></a>
+  return `<span class="bh-ad-mail"><a class="bh-ad-btn is-mail" href="${h(mail)}" target="_blank" rel="noopener">${adSvg("mail")}<b>E-mail</b></a><button type="button" class="bh-ad-copy" data-ad-copy="${h(AD_MAIL)}" title="Copiar e-mail" aria-label="Copiar e-mail">${adSvg("copy",20)}<em>Copiado!</em></button></span>
           <a class="bh-ad-btn is-zap" href="${h(zap)}" target="_blank" rel="noopener">${adSvg("zap")}<b>WhatsApp</b></a>`;
 }
 function adPane(){

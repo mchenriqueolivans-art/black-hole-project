@@ -27,7 +27,7 @@
   var first=tabs.filter(function(t){return t.getAttribute("aria-selected")==="true";})[0];
   if(first)root.setAttribute("data-st-current",first.getAttribute("data-st-show"));
 
-  // Troca sozinho a cada 5 s (dono, 2026-12-04). Para de vez quando a pessoa escolhe algo no destaque;
+  // Troca sozinho a cada 3 s (dono, 2026-12-04). Para de vez quando a pessoa escolhe algo no destaque;
   // pausa com o mouse ou o foco dentro dele e com a aba escondida.
   var userPicked=false,paused=false,timer=null;
   function current(){var i=0;tabs.forEach(function(t,k){if(t.getAttribute("aria-selected")==="true")i=k;});return i;}
@@ -68,6 +68,16 @@
     var r=e.target;
     if(!r||r.name!=="slug")return;
     buy.textContent="Comprar "+r.getAttribute("data-plan")+" · "+r.getAttribute("data-price");
+  });
+
+  // Copiar e-mail do contato (anúncio e Contrate-nos): avisa "Copiado!" por 1,6 s.
+  document.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("[data-ad-copy]");
+    if(!b)return;
+    var text=b.getAttribute("data-ad-copy");
+    function ok(){b.setAttribute("data-copied","");setTimeout(function(){b.removeAttribute("data-copied");},1600);}
+    function old(){var t=document.createElement("textarea");t.value=text;t.setAttribute("readonly","");t.className="bh-ad-copy-tmp";document.body.appendChild(t);t.select();try{document.execCommand("copy");ok();}catch(_){}t.remove();}
+    if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(ok,old);else old();
   });
 
   // Cores (Preto/Branco) nos destaques de roupa e acessório: só marca a escolhida.

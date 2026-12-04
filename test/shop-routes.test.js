@@ -56,7 +56,9 @@ test("vitrine nova: destaque troca de produto, Hermes com planos, programas por 
   const html=await (await get("/loja",sAna)).text();
   for(const id of ["hermes","hidra","anuncie"])assert.match(html,new RegExp(`data-st-show="${id}"`),"cartãozinho "+id);
   assert.ok(html.includes("Seu anúncio <span>aqui</span>"),"espaço de anúncio no lugar da Coleção");
-  assert.ok(html.includes('href="mailto:mchenrique.olivans@gmail.com?subject='),"botão de e-mail");
+  assert.ok(html.includes('href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=mchenrique.olivans%40gmail.com&amp;su='),"e-mail abre o Gmail no navegador");
+  assert.ok(html.includes('data-ad-copy="mchenrique.olivans@gmail.com"'),"botão de copiar o e-mail");
+  assert.doesNotMatch(html,/href="mailto:/,"sem mailto: (nem todo PC tem programa de e-mail)");
   assert.ok(html.includes('href="https://wa.me/5573981907374?text='),"botão de WhatsApp");
   assert.ok(html.includes("<summary>Contrate-nos</summary>"),"Contrate-nos no Hidra");
   assert.doesNotMatch(html.replace(/<[^>]+>/g," "),/98190|olivans/,"e-mail e número só no link, não escritos na tela");
