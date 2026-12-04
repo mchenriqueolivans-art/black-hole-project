@@ -77,6 +77,12 @@ public static class FindingCodes
     public const string CheatPanel = "CHEAT_PANEL";
     public const string InputSecondDevice = "INPUT_SECOND_DEVICE";
     public const string InputRegularity = "INPUT_REGULARITY";
+    // v1.13 (app 1.11.0): rastro do cheat que ja foi apagado (PCA/Amcache) e o "mouse falso" do emulador
+    public const string PcaMatch = "PCA_MATCH";
+    public const string PcaDriverBlocked = "PCA_DRIVER_BLOCKED";
+    public const string PcaDisabled = "PCA_DISABLED";
+    public const string AmcacheMatch = "AMCACHE_MATCH";
+    public const string EmulatorRegChanged = "EMULATOR_REG_CHANGED";
 }
 
 public sealed class Finding

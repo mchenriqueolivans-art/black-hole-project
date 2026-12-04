@@ -112,7 +112,8 @@ public sealed class PrefetchCheck : ICheck
         return list;
     }
 
-    private static int? ReadEnablePrefetcher()
+    /// <summary>EnablePrefetcher do registro. internal: o PcaCheck usa para decidir o que reportar ele mesmo.</summary>
+    internal static int? ReadEnablePrefetcher()
     {
         try
         {

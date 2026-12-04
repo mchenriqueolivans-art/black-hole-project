@@ -58,6 +58,8 @@ public sealed class Policy
     public bool AutoFixServices { get; set; }
     /// <summary>Janela (horas) do relatorio de telagem para USN/BAM/PCA (v1.2). Padrao 48.</summary>
     public int ReportWindowHours { get; set; } = 48;
+    /// <summary>v1.13: janela (horas) do PCA para PCA_MATCH/PCA_DRIVER_BLOCKED. Ausente = 48 (mesma da telagem).</summary>
+    public int PcaWindowHours { get; set; } = 48;
     /// <summary>Pastas de log de jogos para o relatorio (ex.: FiveM), com variaveis de ambiente.</summary>
     public List<GameLogDir> GameLogDirs { get; set; } = new();
     /// <summary>v1.4: softwares conhecidos (nome, assinante esperado, pastas esperadas) para MASQUERADE.</summary>
@@ -91,6 +93,7 @@ public sealed class Policy
         if (PrintMinutesInGame is not null)
             PrintMinutesInGame = PrintMinutesInGame <= 0 ? null : Math.Clamp(PrintMinutesInGame.Value, 0.25, 240);
         ReportWindowHours = Math.Clamp(ReportWindowHours <= 0 ? 48 : ReportWindowHours, 1, 24 * 30);
+        PcaWindowHours = Math.Clamp(PcaWindowHours <= 0 ? PcaRules.DefaultWindowHours : PcaWindowHours, 1, 24 * 30);
         GameLogDirs = (GameLogDirs ?? new()).Where(d => d is not null && !string.IsNullOrWhiteSpace(d.Dir)).ToList();
         Masquerade = (Masquerade ?? new()).Where(m => m is not null && !string.IsNullOrWhiteSpace(m.Name)).ToList();
         foreach (var m in Masquerade) m.Paths = (m.Paths ?? new()).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
@@ -193,6 +196,7 @@ public sealed class Policy
         {"name":"DcomLaunch","label":"DcomLaunch","severity":"high"},
         {"name":"CDPUserSvc_*","label":"CDPUserSvc","severity":"medium"}],
       "report_window_hours":48,
+      "pca_window_hours":48,
       "game_log_dirs":[{"game":"fivem","dir":"%LOCALAPPDATA%\\FiveM\\FiveM Application Data\\logs"}],
       "module_allowlist":["gameoverlayrenderer","discordhook","graphics-hook","rtsshooks","amdihk","nvspcap","nvinject"],
       "games":[{"id":"superhero","name":"Super Hero","exe":["SuperHero.exe"]}],

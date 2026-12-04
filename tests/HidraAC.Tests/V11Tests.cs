@@ -102,7 +102,7 @@ internal static class V11Tests
         var s = 1600f / 1672f;
         t.True(Math.Abs(d.X - 674 * s) < 0.01 && Math.Abs(d.Y - (c43.OffsetY + 780 * s)) < 0.01 && Math.Abs(d.Width - 330 * s) < 0.01, "cronometro mapeado pela escala do contain");
         t.True(BanArt.Cover.Contains(BanArt.Digits), "area apagada contem os digitos");
-        t.True(BanArt.SafetySeconds > BanArt.LockSeconds && BanArt.SafetySeconds <= 45, "liberacao garantida ate 45 s");
+        t.True(BanArt.SafetySeconds > BanArt.LockSeconds && BanArt.SafetySeconds <= 130, "liberacao garantida ate 130 s (v1.13: trava de 2 min)");
     }
 
     private static void Startup(T t)

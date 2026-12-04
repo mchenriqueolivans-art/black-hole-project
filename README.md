@@ -33,9 +33,12 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   na cor do estado. O jogador só vê: Protegido, Conectando…, Sem conexão, Precisa de administrador,
   Banido (com o motivo) ou a tela do código. **Alertas/achados nunca aparecem para o jogador**, só para a staff.
 - **Trava de banimento**: no 403 `banned` com um `ban.id` ainda não mostrado neste PC
-  (`%ProgramData%\HidraAC\bans.json`), cobre todos os monitores com a arte `assets/hidra-ban.jpg` e um
-  cronômetro de 40 s, minimiza o jogo e bloqueia mouse/teclado. A liberação é garantida (fim normal,
-  timer de 45 s, saída do processo). Depois fica na tela "Banido" e consulta o servidor a cada 20 s (tirar o ban no painel vale quase na hora).
+  (`%ProgramData%\HidraAC\bans.json`), cobre **todos os monitores** com a arte `assets/hidra-ban.jpg` e um
+  cronômetro de **2 minutos**: o jogador não mexe em nada do PC — teclado e mouse engolidos por hook, cursor
+  escondido/preso num pixel, jogo minimizado e `BlockInput` religado a cada segundo (se outro programa soltar).
+  Sem acesso ao botão de iniciar/desligar (Ctrl+Alt+Del continua sendo do Windows). A liberação é garantida
+  (fim normal, timer de 130 s, saída do processo; se algo travar, o Hidra se encerra 2 s depois e o Windows
+  devolve mouse/teclado). Depois fica na tela "Banido" e consulta o servidor a cada 20 s (tirar o ban no painel vale quase na hora).
   `HidraAC.exe --ban-preview` mostra a trava por 8 s sem bloquear nada (Esc fecha).
 - **Relatório de telagem** (`/api/ac/relatorio`, JSON em gzip): ao abrir, quando o jogo abre e no
   comando `report` da staff (no máximo 1 a cada 2 min, fora o pedido). Seções: USN Journal (lido com
@@ -128,6 +131,19 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   que tem granularidade de 15,6 ms) — Cv ≤ 3% = `high` (metrônomo), Cv ≤ 8% = `medium`; exige ≥ 150 movimentos e
   média entre 1,5 e 200 ms. Hooks globais não enxergam Arduino/KMBox (o teclado nem chega a existir na máquina),
   por isso a leitura por comportamento é independente do hook.
+- **1.11.0 (v1.13, o cheat que ja foi apagado + trava de 2 min)**: tres frentes.
+  (a) **Botao de banir = PC inteiro parado**: a trava passa de 40 s para **120 s** em todos os monitores, com
+  hook `WH_MOUSE_LL` junto do de teclado (antes só `BlockInput`, que outro programa solta no meio), cursor
+  escondido/preso e reforço `BlockInput(true)` a cada segundo (`BanLockRules.ReassertEvery`). Rede de seguranca
+  em 130 s (`BanArt.SafetySeconds`).
+  (b) **Rastro do cheat que ja foi apagado**: Prefetch/BAM so conhecem o que existe hoje, entao agora leem-se
+  `%WINDIR%\appcompat\pca\Pca*.txt` (`PcaCheck`, janela `pca_window_hours` = 48 h) e `Amcache.hve` sem VSS
+  (`AmcacheReader`, UTF-16LE nos dois alinhamentos). Códigos `PCA_MATCH`, `PCA_DRIVER_BLOCKED`, `PCA_DISABLED`
+  e `AMCACHE_MATCH`; o PCA fala quando o arquivo **sumiu** (ou quando Prefetch está desligado/velho), assim o
+  mesmo lancamento nao aparece tres vezes.
+  (c) **O "mouse falso"**: `EMULATOR_REG_CHANGED` compara duas fotos do registro entre varreduras
+  (`HKCU\Control Panel\Mouse` + subchaves de emulador — BlueStacks/LDPlayer/Nox/MEmu/Gameloop…), a primeira
+  varredura só fotografa e o achado diz se `regedit` foi aberto nas ultimas 2 h (`MouseRegCheck`).
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a

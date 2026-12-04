@@ -54,8 +54,14 @@ public static class BanMemory
 /// <summary>Geometria da arte de banimento (hidra-ban.jpg) e do cronometro desenhado nela.</summary>
 public static class BanArt
 {
-    public const int LockSeconds = 40;
-    public const int SafetySeconds = 45;
+    /// <summary>
+    /// A trava dura 2 minutos (dono, 2026-12-04): antes eram 40 s. Nesses 2 min o PC inteiro fica sem teclado,
+    /// sem mouse e sem acesso ao botao de desligar/iniciar.
+    /// </summary>
+    public const int LockSeconds = 120;
+
+    /// <summary>Rede de seguranca: solta tudo 10 s depois do fim da trava mesmo que a tela esteja presa.</summary>
+    public const int SafetySeconds = 130;
 
     /// <summary>Tamanho da arte original.</summary>
     public static readonly Size ImageSize = new(1672, 941);
@@ -107,6 +113,14 @@ public static class BanLockRules
 
     /// <summary>Intervalo do vigia de liberacao: banido 20 s (tirar o ban vale quase na hora), desatualizado 60 s.</summary>
     public static TimeSpan WatchEvery(bool banned) => TimeSpan.FromSeconds(banned ? 20 : 60);
+
+    /// <summary>
+    /// A cada quanto tempo o bloqueio e reforçado (relogio do tick de 200 ms). BlockInput e estado GLOBAL: um
+    /// TeamViewer/AnyDesk/software de mouse pode solta-lo no meio dos 2 min; o reforco devolve em 1 s.
+    /// </summary>
+    public static readonly TimeSpan ReassertEvery = TimeSpan.FromSeconds(1);
+
+    internal const long ReassertEveryMs = 1000;
 
     /// <summary>
     /// Trava real que ainda existe este tempo depois do Release(): o processo e encerrado (BlockInput so solta na

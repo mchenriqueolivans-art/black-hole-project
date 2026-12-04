@@ -1,6 +1,6 @@
-# Hidra AC — protocolo app ↔ servidor (v1.12 · app 1.10.0)
+# Hidra AC — protocolo app ↔ servidor (v1.13 · app 1.11.0)
 
-> Versão atual do protocolo: **v1.12** (app **1.10.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
+> Versão atual do protocolo: **v1.13** (app **1.11.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
 > (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
@@ -133,6 +133,11 @@ Códigos de achado:
 | `INPUT_SECOND_DEVICE`    | Raw Input atribuiu movimento do ponteiro a ≥ 2 aparelhos físicos ao mesmo tempo com o jogo em foco; severidade vem de `signatures.devices` quando bate, senão 2 aparelhos = `low`, 3 = `medium` |
 | `INPUT_REGULARITY`       | cadência do ponteiro regular demais para mão humana (Cv ≤ 3% = `high`, ≤ 8% = `medium`; exige ≥ 150 movimentos e média entre 1,5 e 200 ms) |
 | `CHEAT_PANEL`            | nota 0..10 da janela que fica por cima do jogo (`PanelRules`); ≥ 6 = `high`, ≥ 4 = `medium`, ≥ 2 = `low`, abaixo disso nada. data: `nota`, `cobertura_janela`, `motivos`, `classe`, `reabriu`, `varreduras`, `transparencia`, `click_through`, `captura` |
+| `PCA_MATCH`              | o programa das assinaturas rodou e o rastro sobrou nos `Pca*.txt` mesmo com o `.exe` **já apagado** (janela `pca_window_hours`). data: `caminho`, `data_utc`, `fonte`, `apagado`, `assinante`, `status` |
+| `PCA_DRIVER_BLOCKED`     | driver barrado pelo PCA (status 1 ou mensagem com "block"+"driver") — `medium`. data: `caminho`, `status`, `fonte` |
+| `PCA_DISABLED`           | `DisablePCA=1` em `SOFTWARE\Policies\Microsoft\Windows\AppCompat` (HKLM/HKCU) — `medium` |
+| `AMCACHE_MATCH`          | nome de executável das assinaturas que está no `Amcache.hve`; casa por NOME (o hive grava caminho de dispositivo). data: `nome`, `caminho_amcache`, `ocorrencias`, `fonte`, `apagado` |
+| `EMULATOR_REG_CHANGED`   | valores do registro trocados entre duas varreduras (`HKCU\Control Panel\Mouse` + chaves de emulador) — `medium`. data: `valores_mudados`, `detalhes`, `chaves_emulador`, `regedit_recente` |
 
 Severidades: `info`, `low`, `medium`, `high`. A severidade de assinatura vem da política.
 
@@ -676,3 +681,74 @@ Nenhuma chave nova obrigatória: `signatures.devices` aceita as chaves acima e `
 continuam iguais. Um servidor antigo (que só conhece 6 dispositivos) continua funcionando — as chaves novas
 simplesmente não casam.
 
+## v1.13 (2026-12-04): o cheat que ja foi apagado, o mouse falso e a trava de 2 min (app 1.11.0)
+
+Tres frentes. Duas trazem codigo novo para o servidor (`PCA_*`, `AMCACHE_MATCH`, `EMULATOR_REG_CHANGED`) e a
+terceira muda so o comportamento da tela de banimento — nenhuma chamada nova.
+
+### Botao de banir = PC inteiro parado (sem chamada nova)
+
+- `BanArt.LockSeconds` 40 -> **120** s; rede de seguranca `BanArt.SafetySeconds` 45 -> **130** s.
+- Trava em **todos** os monitores (uma janela topmost por tela, como antes) e agora com hook `WH_MOUSE_LL` junto
+  do `WH_KEYBOARD_LL`: era o ponteiro que escapava.
+- `BlockInput` e estado **global**: outro programa pode soltalo no meio dos 2 min. `BanLockRules.ReassertEvery`
+  = 1 s religa `BlockInput(true)` + esconde o cursor (contador `reblocks`).
+- Se o Hidra travar, o vigia encerra o processo 2 s depois do fim — `BlockInput` cai junto e o Windows devolve
+  teclado/mouse sozinho (por isso a trava nunca e permanente). Ctrl+Alt+Del continua sendo do Windows.
+- `--ban-preview` segue igual: 8 s, nada bloqueado, Esc fecha.
+
+### Rastro do que foi apagado: PCA e Amcache
+
+Prefetch e BAM só conhecem o arquivo que ainda existe. Quem apaga o cheat depois de jogar deixa rastro em dois
+lugares que o app agora le:
+
+- **PCA** (`C:\Windows\appcompat\pca\PcaAppLaunchDic.txt` e `PcaGeneralDb*.txt`): o `PcaAppLaunchDic` é texto
+  `caminho|AAAA-mm-dd HH:mm:ss.fff` em CP-1252; o `PcaGeneralDb*` é UTF-16LE com BOM e 8 campos separados por
+  `|` (`data UTC|status|caminho|produto|assinante|versao|mrida-hash|mensagem`). Status ja vistos: `0`
+  "Installer failed", `2` "Abnormal process exit with code 0x…", `3` "PCA resolve is called, resolver name:
+  DetectorShim_KernelDriver, result: 0".
+- **Amcache** (`%WINDIR%\AppCompat\Programs\Amcache.hve`, ~6 MB): lido **sem VSS**, com
+  `FileShare.ReadWrite | FileShare.Delete`, varredura de strings UTF-16LE nos **dois alinhamentos** (offset 0 e 1)
+  e cache estatico pela chave (tamanho + hora de escrita). Na maquina real saem ~3900 executaveis do hive. O nome
+  de la vem de caminho de dispositivo (`\Device\HarddiskVolume3\...`), por isso `AMCACHE_MATCH` casa por **nome**
+  do arquivo e nao por caminho.
+
+| Codigo | Quando | data |
+|---|---|---|
+| `PCA_MATCH` | assinaturas casam com o registro do PCA e o `.exe` sumiu do disco (ou Prefetch desligado/stale/fora da janela) | `caminho`, `data_utc`, `fonte`, `apagado`, `assinante`, `status` |
+| `PCA_DRIVER_BLOCKED` | `status=1` ou mensagem com block+driver (`medium`; o shim KernelDriver fica só em contador) | `caminho`, `status`, `fonte` |
+| `PCA_DISABLED` | `DisablePCA=1` em `SOFTWARE\Policies\Microsoft\Windows\AppCompat` (HKLM/HKCU) | `onde` |
+| `AMCACHE_MATCH` | executavel de assinatura esta no `Amcache.hve` | `nome`, `caminho_amcache`, `ocorrencias`, `fonte`, `apagado` |
+
+Anti-duplicacao do PCA (`PcaRules.ShouldReport`): reporta se o arquivo **nao existe mais no disco**, OU se o
+Prefetch está desligado, OU se a entrada tem mais de 24 h, OU se a data esta no futuro. Nos outros casos quem
+conta é `PREFETCH_MATCH`/`BAM_MATCH` — o mesmo lancamento nao aparece tres vezes. Tetos: 15 achados e 4000
+entradas lidas no PCA, 12 achados e 40.000 nomes no Amcache.
+
+Politica nova (opcional): **`pca_window_hours`** (padrao 48, aceito de 1 a 720). Sem essa chave no servidor nada
+muda.
+
+Em `counters` do sinal, junto dos ja existentes:
+
+```json
+{"counters":{"extras":{"pca_entries":131,"pca_driver_shims":3,"pca_disable_policy":0,
+  "amcache_files":3912,"mouse_reg_values":42,"mouse_reg_changes":0}}}
+```
+
+### O "mouse falso": `EMULATOR_REG_CHANGED`
+
+`MouseRegCheck` tira duas fotos do registro entre varreduras e compara:
+
+- `HKCU\Control Panel\Mouse` (todos os valores: MouseSpeed, MouseThreshold1/2, MouseTrails, SmoothMouseXCurve…);
+- chaves sob `HKCU\Software` cujo nome diga emulador de Android, com profundidade <= 2 e teto de 2000 valores
+  (`BlueStacks`, `LDPlayer`, `Nox`, `MEmu`/Microvirt, `MSI App Player`, `Gameloop`/TiMi, `Droid4X`, `YouWave`, `Android`).
+
+A **primeira** varredura é só linha de base (nao vira alarme). Cada valor serializado como `"{prefixo}!{valor}"`.
+Achado `medium`, detalhe com as primeiras 6 mudancas e o total em `valores_mudados`. Se algum `.pf` do Prefetch
+comeca com `REGEDIT`/`REG.` nas ultimas 2 h, `regedit_recente: true` no `data` — separa "o proprio Windows mexeu"
+de "alguem entrou no regedit durante a partida".
+
+### Politica
+
+Nenhuma chave obrigatoria nova. A unica aditiva e `pca_window_hours` (48). Um servidor antigo continua
+funcionando: sem ela o app usa 48 h e os codigos novos chegam com os mesmos campos.

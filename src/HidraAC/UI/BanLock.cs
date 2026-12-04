@@ -296,10 +296,12 @@ internal sealed class BanLockWindow : Form
 }
 
 /// <summary>
-/// Trava de 40 s depois de um banimento novo: janela em todos os monitores, BlockInput, hook de teclado que engole
-/// tudo e cursor escondido/preso. A LIBERACAO E GARANTIDA: fim normal, timer independente de 45 s, finally e
-/// saida do processo. BlockInput(false) so funciona na thread que bloqueou (a da tela): de outra thread o Release
-/// pede para a tela soltar e, se a trava ainda existir 2 s depois, o processo e encerrado (o Windows solta tudo).
+/// Trava de banimento: 2 min (dono, 2026-12-04) com um jogo de janelas em TODOS os monitores, BlockInput, hook de
+/// teclado E de mouse que engolem tudo, cursor escondido/preso e o ponteiro reduzido a 1 pixel. O jogador nao mexe
+/// em nada do PC: nem teclado, nem mouse, nem botao de iniciar/desligar (Ctrl+Alt+Del continua funcionando: eh do
+/// Windows). A LIBERACAO E GARANTIDA: fim normal, timer independente de 130 s, finally e saida do processo.
+/// BlockInput(false) so funciona na thread que bloqueou (a da tela): de outra thread o Release pede para a tela
+/// soltar e, se a trava ainda existir 2 s depois, o processo e encerrado (o Windows solta tudo).
 /// </summary>
 internal sealed class BanLock
 {
@@ -321,10 +323,16 @@ internal sealed class BanLock
     private readonly System.Windows.Forms.Timer _ui = new() { Interval = 200 };
     private System.Threading.Timer? _safety;
     private readonly Native.LowLevelProc _hookProc;
+    private readonly Native.LowLevelProc _mouseProc;
     private IntPtr _hook;
+    private IntPtr _mouseHook;
+    private long _lastReassert;
     private int _released;
     private bool _cursorHidden;
     private readonly Action? _onDone;
+
+    /// <summary>Vezes em que o reforco de BlockInput teve que religar o bloqueio (outro programa soltou).</summary>
+    public int Reblocks { get; private set; }
 
     public static bool Active => _current is not null;
 
@@ -334,6 +342,8 @@ internal sealed class BanLock
         _onDone = onDone;
         _endTick = Environment.TickCount64 + seconds * 1000L;
         _hookProc = (n, w, l) => n >= 0 ? (IntPtr)1 : Native.CallNextHookEx(IntPtr.Zero, n, w, l); // engole todas as teclas
+        // Se algum programa der BlockInput(FALSE) no meio dos 2 min, o mouse LL segura o ponteiro mesmo assim.
+        _mouseProc = (n, w, l) => n >= 0 ? (IntPtr)1 : Native.CallNextHookEx(IntPtr.Zero, n, w, l);
     }
 
     public double SecondsLeft => Math.Max(0, (_endTick - Environment.TickCount64) / 1000.0);
@@ -364,7 +374,7 @@ internal sealed class BanLock
 
     private void Begin(BanInfo ban, Rectangle[]? boundsForTest)
     {
-        // Rede de seguranca independente da tela: em 45 s solta tudo, aconteca o que acontecer.
+        // Rede de seguranca independente da tela: em 130 s solta tudo, aconteca o que acontecer.
         _safety = new System.Threading.Timer(_ => Release(), null, TimeSpan.FromSeconds(BanArt.SafetySeconds), Timeout.InfiniteTimeSpan);
 
         foreach (var bounds in boundsForTest ?? Screen.AllScreens.Select(s => s.Bounds).ToArray())
@@ -379,12 +389,14 @@ internal sealed class BanLock
         {
             _blockThreadId = Native.GetCurrentThreadId(); // so esta thread consegue chamar BlockInput(false)
             _hook = Native.SetWindowsHookExW(Native.WH_KEYBOARD_LL, _hookProc, Native.GetModuleHandleW(null), 0);
-            if (!Native.BlockInput(true)) Log.Warn("BlockInput falhou (sem admin?) - segue com o hook de teclado");
+            _mouseHook = Native.SetWindowsHookExW(Native.WH_MOUSE_LL, _mouseProc, Native.GetModuleHandleW(null), 0);
+            if (!Native.BlockInput(true)) Log.Warn("BlockInput falhou (sem admin?) - segue com os hooks de teclado/mouse");
             Cursor.Hide();
             _cursorHidden = true;
             ClipToFirstWindow();
+            _lastReassert = Environment.TickCount64;
         }
-        Log.Info($"trava de banimento ligada ({(_preview ? "previa" : "real")}, {_windows.Count} monitor(es))");
+        Log.Info($"trava de banimento ligada ({(_preview ? "previa" : "real")}, {_windows.Count} monitor(es), {Math.Max(1, Math.Round(SecondsLeft))} s)");
 
         _ui.Tick += (_, _) => Tick();
         _ui.Start();
@@ -420,7 +432,25 @@ internal sealed class BanLock
             _windows[0].Activate();
             Native.SetForegroundWindow(_windows[0].Handle);
             ClipToFirstWindow();
+            ReassertBlock();
         }
+    }
+
+    /// <summary>
+    /// Reforca o bloqueio a cada segundo: BlockInput e estado global, qualquer outro programa (TeamViewer, AnyDesk,
+    /// software de mouse) pode solta-lo no meio dos 2 min. Sem isso o jogador voltaria a mexer antes da hora.
+    /// </summary>
+    private void ReassertBlock()
+    {
+        var now = Environment.TickCount64;
+        if (now - _lastReassert < BanLockRules.ReassertEveryMs) return;
+        _lastReassert = now;
+        try
+        {
+            if (!Native.BlockInput(true)) Reblocks++;
+        }
+        catch { /* ignora */ }
+        if (_cursorHidden) Cursor.Hide();
     }
 
     /// <summary>
@@ -438,6 +468,11 @@ internal sealed class BanLock
         if (h != IntPtr.Zero)
         {
             try { Native.UnhookWindowsHookEx(h); } catch { /* ignora */ }
+        }
+        var mh = Interlocked.Exchange(ref _mouseHook, IntPtr.Zero);
+        if (mh != IntPtr.Zero)
+        {
+            try { Native.UnhookWindowsHookEx(mh); } catch { /* ignora */ }
         }
     }
 
