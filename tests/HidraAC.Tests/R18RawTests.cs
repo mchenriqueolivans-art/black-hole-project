@@ -310,7 +310,11 @@ internal static class R18RawTests
             usb.Record(i * 2000L + rnd.Next(-100, 101), (short)rnd.Next(-20, 21), (short)rnd.Next(-20, 21));
         var u = usb.Drain(() => freq).Context!;
         t.True(u.BateComPollingUsb, "2 ms com jitter: bate com polling USB");
-        t.Eq(u.PollingHzEstimado, 500, "500 Hz");
+        // Com jitter a mediana anda uns microssegundos (1000/1,996 = 501): o estimado fica a ±1 Hz do nominal.
+        t.True(Math.Abs(u.PollingHzEstimado - 500) <= 1, $"~500 Hz com jitter ({u.PollingHzEstimado})");
+        var exato = new CadenceStats();
+        for (var i = 0; i < 600; i++) exato.Record(i * 2000L, 1, 1);
+        t.Eq(exato.Drain(() => freq).Context!.PollingHzEstimado, 500, "500 Hz sem jitter");
         t.True(u.DeltaRepetidoPct < 10, $"passo aleatorio quase nunca repete ({u.DeltaRepetidoPct}%)");
         t.True(u.MaiorTrechoContinuoMs > 1000, "trecho continuo longo");
 

@@ -628,7 +628,9 @@ public sealed class InputMonitor : IDisposable
             if (r.Foreground != lastFg)
             {
                 lastFg = r.Foreground;
-                Native.GetWindowThreadProcessId(r.Foreground, out lastPid);
+                // Janela que ja nao existe devolve thread 0 e NAO escreve o pid: sem zerar, o pid da janela anterior
+                // (o jogo) ficaria valendo para ela.
+                if (Native.GetWindowThreadProcessId(r.Foreground, out lastPid) == 0) lastPid = 0;
             }
             if (lastPid != (uint)game) continue;
             Interlocked.Increment(ref _rawEventsGame);

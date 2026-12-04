@@ -132,6 +132,7 @@ Códigos de achado:
 | `INPUT_INJECTED`         | eventos de mouse/teclado com `LLMHF_INJECTED` enquanto o jogo está em foco; só contagem/taxa — `low`/`medium`. Desde o app 1.10.0 roda mesmo com hook desligado se houver monitor (mas sem hook nada é visto) |
 | `INPUT_SECOND_DEVICE`    | Raw Input atribuiu movimento do ponteiro a ≥ 2 aparelhos físicos ao mesmo tempo com o jogo em foco; severidade vem de `signatures.devices` quando bate, senão 2 aparelhos = `low`, 3 = `medium` |
 | `INPUT_REGULARITY`       | cadência do ponteiro regular demais para mão humana (Cv ≤ 3% = `high`, ≤ 8% = `medium`; exige ≥ 150 movimentos e média entre 1,5 e 200 ms) |
+| `INPUT_DEVICE_CLONE`     | (aditivo) a mesma chave `VID/PID` mexeu o ponteiro vinda de ≥ 2 unidades físicas (clone do mouse) — `low`, `medium` só se as duas mexeram na mesma janela de 250 ms; nunca `high`. data: `chave`, `unidades`, `janelas_simultaneas` (ver v1.12 › `INPUT_DEVICE_CLONE`) |
 | `CHEAT_PANEL`            | nota 0..10 da janela que fica por cima do jogo (`PanelRules`); ≥ 6 = `high`, ≥ 4 = `medium`, ≥ 2 = `low`, abaixo disso nada. data: `nota`, `cobertura_janela`, `motivos`, `classe`, `reabriu`, `varreduras`, `transparencia`, `click_through`, `captura`; e (aditivo) `painel` — objeto plano com `pontos`, `assinante`, `lista`, `transparencia_tipo`, `piso`, `acima_do_jogo`, `click_through_fonte`, `assinante_confere` (ver v1.12 › aprimoramentos) |
 | `PCA_MATCH`              | o programa das assinaturas rodou e o rastro sobrou nos `Pca*.txt` mesmo com o `.exe` **já apagado** (janela `pca_window_hours`). data: `caminho`, `data_utc`, `fonte`, `apagado`, `assinante`, `status` |
 | `PCA_DRIVER_BLOCKED`     | driver barrado pelo PCA (status 1 ou mensagem com "block"+"driver") — `medium`. data: `caminho`, `status`, `fonte` |
@@ -722,6 +723,49 @@ e substituem a lista embutida.
 `data`: `quantidade`, `aparelhos` (`"VID_258A&PID_002A, VID_2508&PID_0032 (Titan Two…)"`), `chaves`. Em `counters`
 do sinal: `input_raw` (monitor ligado), `aparelhos_entrada`, `cadencia_amostras`, `input_hook`.
 
+#### Raw Input — aprimoramentos (aditivos, ramo aprimora-drael)
+
+Nenhum campo ou código existente mudou de nome, tipo ou severidade; só entram campos e counters novos.
+
+- **O `WM_INPUT` agora é lido de verdade.** O laço da thread de entrada passa a chamar `DispatchMessageW` (antes a
+  janela nunca recebia o `WM_INPUT`) e o evento é lido com `GetRawInputData(RID_INPUT)` — o `lParam` é um handle
+  `HRAWINPUT`, não um ponteiro. O parser puro (`RawInputParser.Parse`) usa o cabeçalho de `8 + 2×ponteiro` bytes
+  (24 no x64): `hDevice` em +8, `RAWMOUSE.usFlags` em +0, `usButtonFlags` em +4, `lLastX` em +12, `lLastY` em +16
+  depois do cabeçalho. Buffer curto/tipo desconhecido = nada anotado; nenhuma exceção sai do callback; o `WM_INPUT`
+  sempre termina em `DefWindowProcW`. A regex do `VID/PID` roda uma vez por `hDevice` (cache de até 64).
+- **`input_raw` agora exige registro aceito e laço vivo**: `true` só com a janela de mensagem criada **e**
+  `RegisterRawInputDevices` devolvendo sucesso **e** o laço de mensagens rodando. Mesmo nome e tipo (bool); antes
+  olhava só a janela e dizia "ligado" sem ler nada.
+- **Teclado não é aparelho de ponteiro.** Evento de teclado conta como teclado (`KeyboardEvents`) e nunca entra
+  em `INPUT_SECOND_DEVICE` nem na cadência. Evento de mouse sem movimento e sem botão (coleção de mouse vazia de
+  teclado gamer) não conta. Clique sozinho de um segundo aparelho **continua contando** como ponteiro (triggerbot
+  por hardware); internamente esses eventos ficam em `ButtonEvents` (só usado em `data.eventos`).
+- **Janelas de 250 ms** (`InputActivityLog.WindowMs`): cada evento de ponteiro (depois do filtro de foco; teclado
+  nunca) cai numa janela de 250 ms; a janela fecha quando chega um evento ≥ 250 ms depois do início dela, e a aberta
+  é fechada no fim de cada varredura. Até 8 chaves por janela.
+- **`data` novos no `INPUT_SECOND_DEVICE`** (os 3 de antes e a severidade ficam iguais):
+
+  | chave | o que é |
+  |---|---|
+  | `janelas_com_movimento` | janelas de 250 ms com algum ponteiro se mexendo nesta varredura |
+  | `janelas_simultaneas` | janelas de 250 ms com ≥ 2 aparelhos (chaves) mexendo o ponteiro — o "ao mesmo tempo" medido. Trocar de mouse no meio do intervalo dá 0 |
+  | `eventos` | `"VID_258A&PID_002A:812 mov/3 cliques; VID_2508&PID_0032:44 mov"` — só quem mexeu o ponteiro, do maior total para o menor; `mov` = eventos de movimento, `cliques` omitido quando 0; até 300 caracteres |
+  | `tipos` | lista separada por vírgula, na mesma ordem de `chaves`: `usb`, `bluetooth` (GUID de HID Bluetooth no caminho ou `BTH…`), `touchpad` (palavra de touchpad no caminho ou HID sem `VID_`, I2C/ACPI) ou `desconhecido` |
+
+- **Saúde do Raw Input — counters novos** em `counters` do sinal (nenhum achado sai deles; `input_raw`,
+  `aparelhos_entrada`, `cadencia_amostras` e `input_hook` não mudaram). Zeram a cada varredura:
+
+  | counter | o que é |
+  |---|---|
+  | `raw_eventos` | `WM_INPUT` lidos com sucesso (antes do filtro do jogo) |
+  | `raw_eventos_jogo` | eventos com a janela do jogo em primeiro plano |
+  | `raw_sem_aparelho` | eventos com `hDevice = 0` com o jogo em foco (o Windows não disse de qual aparelho veio); nunca entram em tráfego nem cadência |
+  | `raw_registrado` | bool: `RegisterRawInputDevices` aceitou o registro |
+  | `raw_descartados_fila` | eventos jogados fora porque a fila (20 000) estava cheia |
+
+  O painel pode cruzar `raw_sem_aparelho > 0` com `INPUT_INJECTED = 0` na mesma varredura (entrada sintética que
+  não passou pelo hook) — **só dado**, o app não acusa nada com isso.
+
 ### `INPUT_REGULARITY` (código novo) — cadência do ponteiro
 
 Instantes dos movimentos guardados num ring buffer de 1024 com relógio **monótono** (`Stopwatch.GetTimestamp`;
@@ -731,6 +775,53 @@ Instantes dos movimentos guardados num ring buffer de 1024 com relógio **monót
 
 `data`: `amostras`, `intervalo_medio_ms`, `desvio_ms`, `cv_pct`, `maior_pausa_ms`. detail: `intervalo 6,3 ms,
 desvio 0,1 ms (1,7% em 900 movimentos; maior pausa 40 ms)`.
+
+#### `INPUT_REGULARITY` — aprimoramentos (aditivos, ramo aprimora-drael)
+
+Limiares (`MinSamples`, `MinMeanMs`, `MaxMeanMs`, `MetronomeCvPercent`, `RegularCvPercent`), detail e os 5 campos
+de antes **não mudaram**.
+
+- **Anel em ordem e sem corrida.** Gravar e drenar usam o mesmo lock, e o anel de 1024 é copiado em ordem
+  cronológica depois de dar a volta (antes o intervalo da emenda virava negativo e o real se perdia).
+- **Só movimento relativo de ponteiro** entra na cadência: teclado, clique sem movimento e movimento absoluto
+  (touchpad/tablet) ficam de fora.
+- **Cadência por aparelho, além da misturada.** A cadência de todos os aparelhos juntos (a de sempre) continua sendo
+  avaliada igual; além dela cada aparelho (chave `VID/PID`, até 4 por varredura; no máximo 5 anéis de 8 KB) tem a
+  sua. Um conversor a 4 ms intercalado com o mouse real não dilui mais o Cv. Sai **um** `INPUT_REGULARITY` só: o
+  relatório de maior severidade; no empate, o de menor Cv; no empate total, o misturado.
+- **`data` novos** (todos informativos — **nenhum muda a severidade**; deltas brutos nunca saem do PC):
+
+  | chave | o que é |
+  |---|---|
+  | `dispositivo` | chave `VID/PID` do aparelho cujo relatório venceu, ou `misturado` quando venceu a cadência de todos juntos |
+  | `aparelhos_analisados` | quantos aparelhos tiveram cadência própria nesta varredura (0..4) |
+  | `polling_hz_estimado` | `round(1000 / mediana dos intervalos ≥ 0)`; 0 quando a mediana é 0 |
+  | `bate_com_polling_usb` | bool: a mediana está a ±5% de 1, 2, 4, 8 ou 10 ms (intervalo de polling de mouse USB em movimento contínuo) |
+  | `delta_repetido_pct` | % dos movimentos com o mesmo `(dx, dy)` do anterior, sobre os movimentos ≠ (0,0); 1 casa |
+  | `delta_vertical_fixo_pct` | % com `dx = 0` nos dois e o mesmo `dy ≠ 0` (puxada de recoil fixa), mesmo denominador; 1 casa |
+  | `maior_trecho_continuo_ms` | maior soma de intervalos seguidos em que cada um é ≤ max(3 × mediana, 20 ms) |
+
+- **Counter novo** `cadencia_aparelhos_excedentes`: aparelhos distintos que passaram do teto de 4 e ficaram sem
+  cadência própria nesta varredura (eles continuam na misturada). `cadencia_amostras` continua sendo a contagem da
+  cadência misturada, como antes.
+
+### `INPUT_DEVICE_CLONE` (código novo, aditivo) — mesmo VID/PID em duas unidades físicas
+
+Um Arduino/Pico com o `VID/PID` clonado do mouse do jogador, ligado ao lado do mouse real, tem a mesma chave e o
+`INPUT_SECOND_DEVICE` vê **1** aparelho (a chave de agrupamento dele não mudou). O app resolve a **unidade física**
+de cada `hDevice` uma vez (fora do `WM_INPUT`, com cache de 64) pelo `cfgmgr32`, sem admin: instance id da
+interface → `ContainerId` do nó; sem container (ou com o container "da própria máquina"
+`{00000000-0000-0000-FFFF-FFFFFFFFFFFF}`), o id do primeiro nó pai `USB\VID_…` sem `&MI_`. Só para chave
+`VID_xxxx&PID_yyyy` (Bluetooth/RDP/sem VID ficam de fora). As coleções `COL01/COL02` do mesmo mouse são a mesma
+unidade. Aparelho que sai (`RIDEV_DEVNOTIFY`, `WM_INPUT_DEVICE_CHANGE`) é esquecido, porque o Windows reaproveita o
+handle.
+
+- Sai quando a mesma chave mexeu o ponteiro vinda de **≥ 2 unidades** na varredura (teto de 4 unidades por chave).
+- Severidade: `low`; `medium` só se duas unidades da mesma chave mexeram o ponteiro na mesma janela de 250 ms.
+  **Nunca `high`.** Unidade desconhecida (qualquer falha no `cfgmgr32`) **nunca acusa**.
+- detail: `VID_046D&PID_C08B: 2 unidades físicas moveram o ponteiro com SuperHero em foco`.
+- `data`: `chave` (`VID_xxxx&PID_yyyy`), `unidades` (int), `janelas_simultaneas` (int, janelas de 250 ms com duas
+  unidades da chave juntas).
 
 ### Política
 

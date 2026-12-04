@@ -177,6 +177,15 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   severidade por 30 min; `PanelTracker` usa o início do processo (pid reaproveitado) e tem memória limitada.
   Detalhe da nota na chave nova `data.painel` (`pontos`, `assinante`, `transparencia_tipo`, `acima_do_jogo`, …).
   Ver `docs/PROTOCOLO.md`, v1.12 › aprimoramentos.
+- **Aprimoramentos do Raw Input (aditivos, sem versão nova ainda)**: o `WM_INPUT` passa a ser lido de verdade
+  (`DispatchMessageW` + `GetRawInputData` + parser com o deslocamento certo no x64/x86) e `input_raw` só diz `true`
+  com registro aceito e laço vivo; teclado deixa de contar como aparelho de ponteiro e evento de mouse vazio não
+  conta; anel da cadência em ordem cronológica e sem corrida; cadência por aparelho além da misturada
+  (`data.dispositivo`, `aparelhos_analisados`) e contexto de polling/passo no `INPUT_REGULARITY` (só dados, nota
+  igual); `INPUT_SECOND_DEVICE` ganha `janelas_com_movimento`/`janelas_simultaneas` (250 ms), `eventos` e `tipos`;
+  código novo `INPUT_DEVICE_CLONE` (mesmo VID/PID em duas unidades físicas, `low`/`medium`, nunca `high`); counters
+  `raw_eventos`, `raw_eventos_jogo`, `raw_sem_aparelho`, `raw_registrado`, `raw_descartados_fila` e
+  `cadencia_aparelhos_excedentes`. Ver `docs/PROTOCOLO.md`, v1.12 › Raw Input.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -210,7 +219,7 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 | `FingerprintCheck` | impressões digitais dos arquivos já lidos: hash conhecido, strings suspeitas e **perfil de PE** para achar o mesmo cheat recompilado/renomeado (`PeProfileRules`) | `HASH_MATCH`, `STRING_MATCH`, `INJECTOR_IMPORTS`, `FINGERPRINT_NEAR` |
 | `DeviceCheck` | aparelhos PnP (cabo: DMA, Cronus, KMBox, Arduino...); mouses externos sem touchpad nem teclado | `DEVICE_MATCH`, `DEVICE_CONNECTED`, `DEVICE_REMOVED`, `DEVICE_MULTIPLE_MICE` |
 | `PostureCheck` | VBS/HVCI/DMA (Win32_DeviceGuard) e Secure Boot, 1x por execução | `SECURITY_POSTURE` |
-| `InputCheck` | hook de mouse/teclado **no próprio Hidra** (eventos injetados com o jogo em foco) **+** Raw Input (qual aparelho físico mexeu o ponteiro) **+** cadência do ponteiro (relógio monótono, ≤1024 instantes) | `INPUT_INJECTED`, `INPUT_SECOND_DEVICE`, `INPUT_REGULARITY` |
+| `InputCheck` | hook de mouse/teclado **no próprio Hidra** (eventos injetados com o jogo em foco) **+** Raw Input (qual aparelho físico mexeu o ponteiro) **+** cadência do ponteiro (relógio monótono, ≤1024 instantes) | `INPUT_INJECTED`, `INPUT_SECOND_DEVICE`, `INPUT_REGULARITY`, `INPUT_DEVICE_CLONE` |
 | `SelfCheck` | depurador no Hidra AC e .exe alterado | `DEBUGGER`, `SELF_TAMPER` |
 | `AdminCheck` | aberto sem administrador | `NOT_ADMIN` |
 | `WindowCaptureCheck` | janelas escondidas da captura, classes de menu (ImGui/GLFW/CEF), overlays por cima do jogo e nota 0..10 do painel de cheat (`PanelRules`) com acompanhamento entre varreduras (`PanelTracker`) | `WINDOW_HIDDEN_FROM_CAPTURE`, `OVERLAY_WINDOW`, `CHEAT_PANEL` |
