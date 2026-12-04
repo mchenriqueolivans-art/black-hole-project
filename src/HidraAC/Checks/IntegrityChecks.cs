@@ -182,8 +182,16 @@ public sealed class InputCheck : ICheck
 
         // 2) Raw Input: dois aparelhos se mexendo ao mesmo tempo = mao no mouse e hardware externo no cabo.
         var traffic = _monitor.Activity.Drain();
+        var (janelasMov, janelasSim) = _monitor.Activity.DrainWindows();
         ctx.Stats["aparelhos_entrada"] = traffic.Count;
         ctx.Stats["input_raw"] = _monitor.RawInputActive;
+        // Saude do Raw Input (aditivo, so counters: nenhum achado sai daqui).
+        var h = _monitor.DrainHealth();
+        ctx.Stats["raw_eventos"] = h.Eventos;
+        ctx.Stats["raw_eventos_jogo"] = h.EventosJogo;
+        ctx.Stats["raw_sem_aparelho"] = h.SemAparelho;
+        ctx.Stats["raw_registrado"] = h.Registrado;
+        ctx.Stats["raw_descartados_fila"] = h.DescartadosFila;
         Signature? Match(string key) => SignatureMatcher.BestMatch(new[] { key }, ctx.Policy.Signatures.Devices);
         var moving = HardwareInputRules.MovingOnly(traffic);
         if (HardwareInputRules.Severity(traffic, Match) is { } sev)
@@ -193,21 +201,62 @@ public sealed class InputCheck : ICheck
                 $"{moving.Count} aparelhos moveram o ponteiro com {gameName} em foco: {Text.Truncate(quem, 180)}", ctx.NowUtc)
                 .With(("quantidade", moving.Count))
                 .With(("aparelhos", quem))
-                .With(("chaves", string.Join(",", moving.Select(t => t.Key)))));
+                .With(("chaves", string.Join(",", moving.Select(t => t.Key))))
+                // aditivo: o "ao mesmo tempo" medido em janelas de 250 ms e o detalhe por aparelho (severidade igual)
+                .With(("janelas_com_movimento", janelasMov))
+                .With(("janelas_simultaneas", janelasSim))
+                .With(("eventos", HardwareInputRules.DescribeEvents(moving)))
+                .With(("tipos", string.Join(",", moving.Select(t => HardwareInputRules.DeviceType(t.DevPath))))));
         }
+
+        // 2b) Mesmo VID/PID vindo de duas unidades fisicas (clone do mouse do jogador). Nunca high.
+        list.AddRange(CloneFindings(ctx, traffic, gameName));
 
         // 3) Cadencia: ponteiro que anda em intervalos quase identicos nao tem mao humana.
         var cad = _monitor.DrainCadence();
         ctx.Stats["cadencia_amostras"] = cad.Samples;
-        if (CadenceRules.Severity(cad) is { } csev)
-            list.Add(Finding.Create(FindingCodes.InputRegularity, csev, "Movimento de ponteiro regular demais",
-                CadenceRules.Detail(cad), ctx.NowUtc)
-                .With(("amostras", cad.Samples))
-                .With(("intervalo_medio_ms", Math.Round(cad.MeanMs, 1)))
-                .With(("desvio_ms", Math.Round(cad.StdevMs, 1)))
-                .With(("cv_pct", Math.Round(cad.CvPercent, 1)))
-                .With(("maior_pausa_ms", Math.Round(cad.MaxGapMs, 0))));
+        var per = _monitor.DrainCadencePerDevice();
+        ctx.Stats["cadencia_aparelhos_excedentes"] = _monitor.LastCadenceOverflow;
+        if (RegularityFinding(ctx, cad, per) is { } reg) list.Add(reg);
 
         return list;
+    }
+
+    /// <summary>INPUT_DEVICE_CLONE para cada chave VID/PID com ≥ 2 unidades fisicas que moveram o ponteiro.</summary>
+    internal static IEnumerable<Finding> CloneFindings(ScanContext ctx, IReadOnlyList<DeviceTraffic> traffic, string gameName)
+        => HardwareInputRules.Clones(traffic).Select(c =>
+            Finding.Create(FindingCodes.InputDeviceClone, HardwareInputRules.CloneSeverity(c.JanelasSimultaneas),
+                    "Mesmo aparelho em duas unidades",
+                    $"{c.Key}: {c.Units} unidades físicas moveram o ponteiro com {gameName} em foco", ctx.NowUtc)
+                .With(("chave", c.Key))
+                .With(("unidades", c.Units))
+                .With(("janelas_simultaneas", c.JanelasSimultaneas)));
+
+    /// <summary>
+    /// INPUT_REGULARITY: a cadencia misturada (a de sempre) e a de cada aparelho concorrem; sai UM achado com o
+    /// relatorio de maior severidade (empate: menor Cv; empate total: o misturado). Limiares iguais.
+    /// </summary>
+    internal static Finding? RegularityFinding(ScanContext ctx, CadenceReport global, IReadOnlyList<(string Key, CadenceReport Report)> per)
+    {
+        var candidates = new List<(string, CadenceReport)> { (CadenceRules.Mixed, global) };
+        candidates.AddRange(per.Select(p => (p.Key, p.Report)));
+        var (device, cad, csev) = CadenceRules.Pick(candidates);
+        if (csev is null) return null;
+        var f = Finding.Create(FindingCodes.InputRegularity, csev, "Movimento de ponteiro regular demais",
+                CadenceRules.Detail(cad), ctx.NowUtc)
+            .With(("amostras", cad.Samples))
+            .With(("intervalo_medio_ms", Math.Round(cad.MeanMs, 1)))
+            .With(("desvio_ms", Math.Round(cad.StdevMs, 1)))
+            .With(("cv_pct", Math.Round(cad.CvPercent, 1)))
+            .With(("maior_pausa_ms", Math.Round(cad.MaxGapMs, 0)))
+            .With(("dispositivo", device))
+            .With(("aparelhos_analisados", per.Count));
+        if (cad.Context is { } c)
+            f.With(("polling_hz_estimado", c.PollingHzEstimado))
+                .With(("bate_com_polling_usb", c.BateComPollingUsb))
+                .With(("delta_repetido_pct", c.DeltaRepetidoPct))
+                .With(("delta_vertical_fixo_pct", c.DeltaVerticalFixoPct))
+                .With(("maior_trecho_continuo_ms", Math.Round(c.MaiorTrechoContinuoMs, 0)));
+        return f;
     }
 }

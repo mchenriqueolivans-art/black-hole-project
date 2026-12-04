@@ -88,6 +88,8 @@ public static class FindingCodes
     // v1.15 (app 1.13.0): cobertura das fontes de evidencia (1 por abertura) e fonte que parou de responder
     public const string EvidenceCoverage = "EVIDENCE_COVERAGE";
     public const string EvidenceGap = "EVIDENCE_GAP";
+    // Aprimoramento do Raw Input (1.10.0, ramo aprimora-drael): mesmo VID/PID em duas unidades fisicas (clone do mouse)
+    public const string InputDeviceClone = "INPUT_DEVICE_CLONE";
 }
 
 public sealed class Finding

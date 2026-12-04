@@ -168,8 +168,17 @@ public sealed class InputMonitor : IDisposable
 
     public bool Active { get; private set; }
 
-    /// <summary>true quando o Raw Input ligado (janela de mensagem + RegisterRawInputDevices deu certo).</summary>
-    public bool RawInputActive => _rawWindow != IntPtr.Zero;
+    /// <summary>
+    /// true quando o Raw Input ligado (janela de mensagem + RegisterRawInputDevices deu certo + laco de mensagens
+    /// vivo despachando o WM_INPUT). Antes so olhava a janela; agora diz a verdade sobre "monitor ligado".
+    /// </summary>
+    public bool RawInputActive => _rawWindow != IntPtr.Zero && _rawRegistered && _pumping;
+
+    /// <summary>RegisterRawInputDevices devolveu true (counter raw_registrado).</summary>
+    public bool RawRegistered => _rawRegistered;
+
+    private volatile bool _rawRegistered;
+    private volatile bool _pumping;
 
     /// <summary>PID do jogo detectado (0 = nenhum). So conta quando a janela em foco e deste processo.</summary>
     public int GamePid { get => _gamePid; set => _gamePid = value; }
@@ -196,8 +205,12 @@ public sealed class InputMonitor : IDisposable
     /// <summary>Evento injetado anotado pelo callback (so isso: nada de conta nem consulta pesada dentro do hook).</summary>
     private readonly record struct Pending(bool Mouse, IntPtr Foreground, long Minute);
 
-    /// <summary>Movimento de um aparelho fisico: chave VID/PID, caminho bruto e o instante alto-resolutiono da cadencia.</summary>
-    private readonly record struct RawPending(string Key, string DevPath, bool Mouse, bool Absolute, IntPtr Foreground, long Minute, long Stamp);
+    /// <summary>
+    /// Evento de um aparelho fisico: chave VID/PID, caminho bruto, o instante alto-resolucao da cadencia e (aprimoramento)
+    /// o tipo (mouse/teclado), os botoes, o passo dx/dy (limitado a ±32767) e o hDevice (0 = o Windows nao disse).
+    /// </summary>
+    private readonly record struct RawPending(string Key, string DevPath, bool Mouse, bool Absolute, IntPtr Foreground, long Minute, long Stamp,
+        uint Type, ushort ButtonFlags, short DX, short DY, IntPtr Device);
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<Pending> _pending = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<RawPending> _rawPending = new();
@@ -212,47 +225,173 @@ public sealed class InputMonitor : IDisposable
     /// <summary>Janela de mensagem na thread de entrada: sem aparencia, recebe WM_INPUT dos aparelhos.</summary>
     private IntPtr _rawWindow;
     private Native.WndProc? _wndProcRef; // viva enquanto a janela existir (o delegate nao pode ser coletado)
-    private readonly Dictionary<IntPtr, string?> _devNames = new(); // hDevice -> caminho do aparelho
+    // hDevice -> (chave VID/PID, caminho). A regex do PhysicalKey roda so na 1a vez de cada hDevice (antes rodava a
+    // cada evento). Teto de 64: estourou, limpa (o Windows reaproveita handle e aparelho vai e volta).
+    private readonly Dictionary<IntPtr, (string Key, string Path)> _devNames = new();
+    private const int MaxDevNames = 64;
     private readonly CadenceStats _cadence = new();
+
+    // Cadencia POR APARELHO (aditivo; a misturada de cima continua igual). So a thread de entrada grava (DrainRaw);
+    // a varredura troca o dicionario dentro do _cadenceLock e drena fora dele.
+    private Dictionary<string, CadenceStats> _cadenceByKey = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _cadenceOverflowKeys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _cadenceLock = new();
+    private const int MaxCadenceDevices = CadenceRules.MaxDevices;
+    private const int MaxOverflowKeys = 64;
+
+    /// <summary>Aparelhos que ficaram sem cadencia propria (passaram do teto de 4) no ultimo DrainCadencePerDevice.</summary>
+    public int LastCadenceOverflow { get; private set; }
+
+    // Unidade fisica por hDevice (ContainerId ou no USB pai): resolvida no DrainRaw, nunca no WM_INPUT. Teto 64.
+    private readonly Dictionary<IntPtr, string?> _unitByDevice = new();
+    private const int MaxUnits = 64;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<IntPtr> _removedDevices = new();
+    private const int MaxRemovedPending = 256;
+
+    // Saude do Raw Input (counters raw_*). Interlocked: o WM_INPUT/DrainRaw gravam, a varredura zera.
+    private long _rawEvents, _rawEventsGame, _rawNoDeviceGame, _rawDroppedQueue;
 
     /// <summary>Foto da cadencia do ponteiro com o jogo em foco (zera a janela analisada).</summary>
     public CadenceReport DrainCadence() => _cadence.Drain(() => System.Diagnostics.Stopwatch.Frequency);
 
-    /// <summary>Roba o hDevice do RAWINPUTHEADER (offset 8 no x64) e o usFlags do RAWMOUSE (offset 16).</summary>
-    private static void ParseRawInput(IntPtr lParam, out IntPtr device, out ushort mouseFlags)
+    /// <summary>
+    /// Foto da cadencia de cada aparelho (no maximo 4) e zera. A cadencia misturada (DrainCadence) continua sendo
+    /// avaliada do mesmo jeito; esta so acrescenta candidatos para o INPUT_REGULARITY.
+    /// </summary>
+    public IReadOnlyList<(string Key, CadenceReport Report)> DrainCadencePerDevice()
     {
-        device = Marshal.ReadIntPtr(lParam, 8);
-        mouseFlags = 0;
-        try
+        Dictionary<string, CadenceStats> old;
+        HashSet<string> overflow;
+        lock (_cadenceLock)
         {
-            if (lParam != IntPtr.Zero && Marshal.ReadInt16(lParam, 0) == 0 /* RIM_TYPEMOUSE */)
-                mouseFlags = (ushort)Marshal.ReadInt16(lParam, 16);
+            old = _cadenceByKey;
+            overflow = _cadenceOverflowKeys;
+            _cadenceByKey = new Dictionary<string, CadenceStats>(StringComparer.OrdinalIgnoreCase);
+            _cadenceOverflowKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
-        catch (AccessViolationException)
-        {
-            // buffer menor que o esperado: fica sem flag
-        }
+        LastCadenceOverflow = overflow.Count;
+        var f = System.Diagnostics.Stopwatch.Frequency;
+        return old.Select(kv => (kv.Key, kv.Value.Drain(() => f))).ToList();
     }
 
-    /// <summary>Dentro do WM_INPUT: so anota (cache de nome do aparelho ja quente; nada de lock pesado).</summary>
-    private IntPtr HandleRawInput(InputMonitor self, IntPtr lParam)
+    /// <summary>Saude do Raw Input desde a ultima varredura (zera os contadores).</summary>
+    public RawHealth DrainHealth() => new(
+        Interlocked.Exchange(ref _rawEvents, 0),
+        Interlocked.Exchange(ref _rawEventsGame, 0),
+        Interlocked.Exchange(ref _rawNoDeviceGame, 0),
+        _rawRegistered,
+        Interlocked.Exchange(ref _rawDroppedQueue, 0));
+
+    // ---------------------------------------------------------------- seams de teste (internal)
+    private int _wndProcCalls;
+
+    /// <summary>Teste: quantas vezes o WndProc recebeu WM_APP+1 (prova de que o laco despacha mensagens).</summary>
+    internal int WndProcCalls => Volatile.Read(ref _wndProcCalls);
+
+    /// <summary>Teste: com true, o WM_INPUT real nao anota nada (o teste fica deterministico com alguem mexendo o mouse).</summary>
+    internal volatile bool PauseRealRaw;
+
+    /// <summary>Teste: simula o resultado do RegisterRawInputDevices (null = chamada de verdade).</summary>
+    internal Func<bool>? RegisterOverride;
+
+    /// <summary>Teste: unidade fisica no lugar do cfgmgr32 (hDevice, chave) -> unidade.</summary>
+    internal Func<IntPtr, string, string?>? UnitOverride;
+
+    /// <summary>Teste: janela de mensagem do Raw Input.</summary>
+    internal IntPtr RawWindow => _rawWindow;
+
+    /// <summary>Teste: tamanho do cache hDevice -> nome.</summary>
+    internal int DevNameCacheCount => _devNames.Count;
+
+    /// <summary>Teste: o que o WM_INPUT enfileiraria (mesmo RawPending, mesmos filtros e contadores).</summary>
+    internal void SimulateRaw(uint type, string key, string path, short dx, short dy, ushort buttons, bool absolute, long stamp,
+        IntPtr foreground, bool countAsWmInput = true, IntPtr? device = null)
     {
-        ParseRawInput(lParam, out var device, out var flags);
-        if (self._gamePid == 0 || self._suspended || device == IntPtr.Zero || self._rawPending.Count >= MaxPending)
-            return IntPtr.Zero;
-        var (key, path) = self.DeviceKey(device);
-        self._rawPending.Enqueue(new RawPending(key, path, true, (flags & Native.MouseMoveAbsolute) != 0,
-            Native.GetForegroundWindow(), Environment.TickCount64 / 60000, System.Diagnostics.Stopwatch.GetTimestamp()));
-        return IntPtr.Zero;
+        if (countAsWmInput) Interlocked.Increment(ref _rawEvents);
+        var dev = device ?? new IntPtr(1);
+        EnqueueRaw(type, dev, dev == IntPtr.Zero ? "" : key, dev == IntPtr.Zero ? "" : path,
+            absolute ? Native.MouseMoveAbsolute : (ushort)0, buttons, dx, dy, foreground, stamp);
+    }
+
+    /// <summary>Teste: chama o cache de nome do aparelho direto.</summary>
+    internal (string Key, string Path) DeviceKeyForTest(IntPtr device) => DeviceKey(device);
+
+    /// <summary>Filtros comuns do WM_INPUT real e do SimulateRaw: jogo, teste-menu e fila cheia (contada).</summary>
+    private void EnqueueRaw(uint type, IntPtr device, string key, string path, ushort mouseFlags, ushort buttons, int dx, int dy,
+        IntPtr foreground, long stamp)
+    {
+        if (_gamePid == 0 || _suspended) return;
+        if (_rawPending.Count >= MaxPending)
+        {
+            Interlocked.Increment(ref _rawDroppedQueue);
+            return;
+        }
+        var mouse = type == Native.RIM_TYPEMOUSE;
+        _rawPending.Enqueue(new RawPending(key, path, mouse, mouse && (mouseFlags & Native.MouseMoveAbsolute) != 0,
+            foreground, Environment.TickCount64 / 60000, stamp,
+            type, mouse ? buttons : (ushort)0, mouse ? RawInputParser.ClampDelta(dx) : (short)0, mouse ? RawInputParser.ClampDelta(dy) : (short)0,
+            device));
+    }
+
+    /// <summary>
+    /// Dentro do WM_INPUT: le o RAWINPUT pelo HRAWINPUT (GetRawInputData) e so anota (cache de nome ja quente; nada de
+    /// lock pesado). Nenhuma excecao pode escapar de callback nativo. Sempre devolve DefWindowProcW (o WM_INPUT exige,
+    /// para o Windows liberar o buffer).
+    /// </summary>
+    private unsafe IntPtr HandleRawInput(InputMonitor self, IntPtr hWnd, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            uint size = 64;
+            byte* buf = stackalloc byte[64];
+            var hdr = (uint)RawInputParser.HeaderSize(IntPtr.Size);
+            var got = Native.GetRawInputData(lParam, Native.RID_INPUT, buf, ref size, hdr);
+            // -1 = handle invalido/buffer pequeno; 0 = nada. Nos dois casos nada e anotado.
+            if (got != uint.MaxValue && got != 0 && got <= 64 && !self.PauseRealRaw)
+            {
+                Interlocked.Increment(ref self._rawEvents); // lido com sucesso, antes do filtro do jogo
+                var ev = RawInputParser.Parse(new ReadOnlySpan<byte>(buf, (int)got), IntPtr.Size);
+                if (ev.Valid && self._gamePid != 0 && !self._suspended)
+                {
+                    var device = new IntPtr(ev.Device);
+                    var (key, path) = device == IntPtr.Zero ? ("", "") : self.DeviceKey(device);
+                    self.EnqueueRaw(ev.Type, device, key, path, ev.MouseFlags, ev.ButtonFlags, ev.DX, ev.DY,
+                        Native.GetForegroundWindow(), System.Diagnostics.Stopwatch.GetTimestamp());
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // nunca derruba o app por causa de um evento de entrada
+        }
+        return Native.DefWindowProcW(hWnd, Native.WM_INPUT, wParam, lParam);
+    }
+
+    /// <summary>WM_INPUT_DEVICE_CHANGE (RIDEV_DEVNOTIFY): aparelho saiu = aviso para o DrainRaw esquecer o hDevice.</summary>
+    private void OnDeviceChange(IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            if ((uint)wParam.ToInt64() == Native.GIDC_REMOVAL && _removedDevices.Count < MaxRemovedPending)
+                _removedDevices.Enqueue(lParam);
+        }
+        catch (Exception)
+        {
+            // so aviso
+        }
     }
 
     private void InstallMessageWindow()
     {
         try
         {
-            _wndProcRef = (hWnd, msg, wParam, lParam) => msg == Native.WM_INPUT
-                ? HandleRawInput(this, lParam)
-                : Native.DefWindowProcW(hWnd, msg, wParam, lParam);
+            _wndProcRef = (hWnd, msg, wParam, lParam) =>
+            {
+                if (msg == Native.WM_INPUT) return HandleRawInput(this, hWnd, wParam, lParam);
+                if (msg == Native.WM_APP + 1) Interlocked.Increment(ref _wndProcCalls);
+                else if (msg == Native.WM_INPUT_DEVICE_CHANGE) OnDeviceChange(wParam, lParam);
+                return Native.DefWindowProcW(hWnd, msg, wParam, lParam);
+            };
             var wc = new Native.WNDCLASSEXW
             {
                 cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Native.WNDCLASSEXW>(),
@@ -274,22 +413,62 @@ public sealed class InputMonitor : IDisposable
 
     private void RegisterRaw()
     {
+        // RIDEV_DEVNOTIFY (aditivo): o Windows avisa quando o aparelho sai (WM_INPUT_DEVICE_CHANGE), para o cache
+        // de nome/unidade nao confundir um hDevice reaproveitado. INPUTSINK continua.
+        var flags = Native.RIDEV_INPUTSINK | Native.RIDEV_DEVNOTIFY;
         var devices = new[]
         {
-            new Native.RAWINPUTDEVICE { UsagePage = Native.HIDUsagePage, Usage = Native.UsageMouse, Flags = Native.RIDEV_INPUTSINK, Target = _rawWindow },
-            new Native.RAWINPUTDEVICE { UsagePage = Native.HIDUsagePage, Usage = Native.UsageKeyboard, Flags = Native.RIDEV_INPUTSINK, Target = _rawWindow },
+            new Native.RAWINPUTDEVICE { UsagePage = Native.HIDUsagePage, Usage = Native.UsageMouse, Flags = flags, Target = _rawWindow },
+            new Native.RAWINPUTDEVICE { UsagePage = Native.HIDUsagePage, Usage = Native.UsageKeyboard, Flags = flags, Target = _rawWindow },
         };
         var size = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Native.RAWINPUTDEVICE>();
-        if (!Native.RegisterRawInputDevices(devices, (uint)devices.Length, size))
+        var ok = RegisterOverride is { } fake ? fake() : Native.RegisterRawInputDevices(devices, (uint)devices.Length, size);
+        _rawRegistered = ok;
+        if (!ok)
             Log.Warn("RegisterRawInputDevices falhou (" + System.Runtime.InteropServices.Marshal.GetLastWin32Error() + ")");
     }
 
-    /// <summary>Caminho do aparelho ("\\\\?\hid#vid_258a&amp;pid_002a...") e a chave fisica VID/PID. Cacheia por hDevice.</summary>
+    /// <summary>Desfaz o Raw Input na saida da thread: tira o registro, destroi a janela e libera a classe.</summary>
+    private void CleanupRaw()
+    {
+        try
+        {
+            if (_rawRegistered && RegisterOverride is null)
+            {
+                var devices = new[]
+                {
+                    new Native.RAWINPUTDEVICE { UsagePage = Native.HIDUsagePage, Usage = Native.UsageMouse, Flags = Native.RIDEV_REMOVE, Target = IntPtr.Zero },
+                    new Native.RAWINPUTDEVICE { UsagePage = Native.HIDUsagePage, Usage = Native.UsageKeyboard, Flags = Native.RIDEV_REMOVE, Target = IntPtr.Zero },
+                };
+                Native.RegisterRawInputDevices(devices, (uint)devices.Length, (uint)Marshal.SizeOf<Native.RAWINPUTDEVICE>());
+            }
+            _rawRegistered = false;
+            if (_rawWindow != IntPtr.Zero)
+            {
+                Native.DestroyWindow(_rawWindow);
+                _rawWindow = IntPtr.Zero;
+                // A classe aponta para o delegate DESTE monitor: liberada, o proximo monitor registra a sua.
+                Native.UnregisterClassW("HidraAC.RawInput", Native.GetModuleHandleW(null));
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("desligar raw input falhou", ex);
+        }
+    }
+
+    /// <summary>
+    /// Caminho do aparelho ("\\\\?\hid#vid_258a&amp;pid_002a...") e a chave fisica VID/PID. Cacheia por hDevice a chave
+    /// JA calculada (a regex roda uma vez por aparelho, nao a cada evento). Teto de 64 entradas.
+    /// </summary>
     private (string Key, string Path) DeviceKey(IntPtr device)
     {
-        var path = _devNames.TryGetValue(device, out var cached) ? cached : QueryDeviceName(device);
-        _devNames.TryAdd(device, path);
-        return (DeviceClasses.PhysicalKey(path ?? ""), path ?? "");
+        if (_devNames.TryGetValue(device, out var cached)) return cached;
+        var path = QueryDeviceName(device) ?? "";
+        var entry = (DeviceClasses.PhysicalKey(path), path);
+        if (_devNames.Count >= MaxDevNames) _devNames.Clear();
+        _devNames[device] = entry;
+        return entry;
     }
 
     private string? QueryDeviceName(IntPtr device)
@@ -327,8 +506,16 @@ public sealed class InputMonitor : IDisposable
             Active = _mouseHook != IntPtr.Zero || _keyboardHook != IntPtr.Zero;
             // Janela de mensagem na MESMA thread: e ela que recebe WM_INPUT dos aparelhos fisicos.
             InstallMessageWindow();
+            if (!Active)
+            {
+                CleanupRaw(); // sem laco: o raw input nao ficaria vivo (e a classe nao pode apontar para um delegate morto)
+                ready.Set();
+                return;
+            }
+            // O laco logo abaixo e o que despacha o WM_INPUT: a partir daqui o raw input esta vivo. Marcado antes do
+            // ready para o Start() ja devolver o estado certo (as mensagens que chegarem ate o while ficam na fila).
+            _pumping = true;
             ready.Set();
-            if (!Active) return;
             // Timer da propria thread (250 ms): conta a fila; a cada 30 s reinstala os hooks NA MESMA thread.
             var timer = SetTimer(IntPtr.Zero, UIntPtr.Zero, 250, IntPtr.Zero);
             var lastInstall = Environment.TickCount64;
@@ -337,26 +524,33 @@ public sealed class InputMonitor : IDisposable
                 while (Native.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0)
                 {
                     if (msg.message == WmTimer) { Drain(); DrainRaw(); }
-                    else if (Environment.TickCount64 - lastInstall >= (long)ReinstallEvery.TotalMilliseconds)
+                    else
                     {
-                        lastInstall = Environment.TickCount64;
-                        try
+                        // Sem DispatchMessageW o WndProc (e o HandleRawInput) nunca rodava.
+                        Native.DispatchMessageW(ref msg);
+                        if (Environment.TickCount64 - lastInstall >= (long)ReinstallEvery.TotalMilliseconds)
                         {
-                            InstallHooks();
-                            Reinstalls++;
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Warn("reinstalar hooks de entrada falhou", ex);
+                            lastInstall = Environment.TickCount64;
+                            try
+                            {
+                                InstallHooks();
+                                Reinstalls++;
+                            }
+                            catch (Exception ex)
+                            {
+                                Log.Warn("reinstalar hooks de entrada falhou", ex);
+                            }
                         }
                     }
                 }
             }
             finally
             {
+                _pumping = false;
                 if (timer != UIntPtr.Zero) KillTimer(IntPtr.Zero, timer);
                 if (_mouseHook != IntPtr.Zero) Native.UnhookWindowsHookEx(_mouseHook);
                 if (_keyboardHook != IntPtr.Zero) Native.UnhookWindowsHookEx(_keyboardHook);
+                CleanupRaw();
                 Active = false;
             }
         })
@@ -419,23 +613,92 @@ public sealed class InputMonitor : IDisposable
     /// <summary>
     /// Conta o que cada aparelho FISICO fez com a janela do jogo em primeiro plano (Raw Input).
     /// Movimento ABSOLUTO (touchpad/tablet) nao entra na cadencia: ele nao tem passo uniforme.
+    /// Teclado conta como teclado (nunca como aparelho de ponteiro nem na cadencia); evento de mouse vazio
+    /// (sem movimento e sem botao: colecao de mouse de teclado gamer) nao conta.
     /// </summary>
     internal void DrainRaw()
     {
         var game = _gamePid;
         IntPtr lastFg = IntPtr.Zero;
         uint lastPid = 0;
+        var freq = System.Diagnostics.Stopwatch.Frequency;
         while (_rawPending.TryDequeue(out var r))
         {
-            if (!r.Mouse || game == 0 || r.Foreground == IntPtr.Zero) continue;
+            if (game == 0 || r.Foreground == IntPtr.Zero) continue;
             if (r.Foreground != lastFg)
             {
                 lastFg = r.Foreground;
                 Native.GetWindowThreadProcessId(r.Foreground, out lastPid);
             }
             if (lastPid != (uint)game) continue;
-            Activity.Record(r.Key, r.DevPath, r.Mouse, r.Minute);
-            if (!r.Absolute) _cadence.Record(r.Stamp);
+            Interlocked.Increment(ref _rawEventsGame);
+            if (r.Device == IntPtr.Zero)
+            {
+                // hDevice 0 com o jogo em foco: o Windows nao disse de onde veio (SendInput costuma vir assim). So dado.
+                Interlocked.Increment(ref _rawNoDeviceGame);
+                continue;
+            }
+            if (r.Type != Native.RIM_TYPEMOUSE)
+            {
+                Activity.Record(r.Key, r.DevPath, false, r.Minute);
+                continue;
+            }
+            var moved = r.Absolute || r.DX != 0 || r.DY != 0;
+            var button = r.ButtonFlags != 0;
+            if (!moved && !button) continue;
+            Activity.Record(r.Key, r.DevPath, true, r.Minute, button: button && !moved);
+            Activity.RecordPointer(r.Key, r.Stamp, freq, ResolveUnit(r.Device, r.Key, r.DevPath));
+            if (!r.Absolute && (r.DX != 0 || r.DY != 0))
+            {
+                _cadence.Record(r.Stamp, r.DX, r.DY);
+                RecordDeviceCadence(r.Key, r.Stamp, r.DX, r.DY);
+            }
+        }
+        // Aparelho que saiu: esquece o hDevice (o Windows reaproveita o handle para outro aparelho).
+        while (_removedDevices.TryDequeue(out var gone))
+        {
+            _devNames.Remove(gone);
+            _unitByDevice.Remove(gone);
+        }
+    }
+
+    /// <summary>Segundo nivel da cadencia: um anel por aparelho (teto 4; os demais so contam como excedentes).</summary>
+    private void RecordDeviceCadence(string key, long stamp, short dx, short dy)
+    {
+        lock (_cadenceLock)
+        {
+            if (!_cadenceByKey.TryGetValue(key, out var stats))
+            {
+                if (_cadenceByKey.Count >= MaxCadenceDevices)
+                {
+                    if (_cadenceOverflowKeys.Count < MaxOverflowKeys) _cadenceOverflowKeys.Add(key);
+                    return;
+                }
+                _cadenceByKey[key] = stats = new CadenceStats();
+            }
+            stats.Record(stamp, dx, dy);
+        }
+    }
+
+    /// <summary>
+    /// Unidade fisica do hDevice (uma consulta ao cfgmgr32 por aparelho, cacheada). So para chave VID_xxxx&amp;PID_yyyy;
+    /// qualquer falha = null (desconhecida, nunca acusa).
+    /// </summary>
+    private string? ResolveUnit(IntPtr device, string key, string devPath)
+    {
+        try
+        {
+            if (UnitOverride is { } fake) return fake(device, key);
+            if (device == IntPtr.Zero || !DeviceClasses.IsVidPidKey(key)) return null;
+            if (_unitByDevice.TryGetValue(device, out var unit)) return unit;
+            unit = DeviceUnits.Resolve(devPath);
+            if (_unitByDevice.Count >= MaxUnits) _unitByDevice.Clear();
+            _unitByDevice[device] = unit;
+            return unit;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 
@@ -448,5 +711,84 @@ public sealed class InputMonitor : IDisposable
         Native.PostThreadMessageW(_threadId, Native.WM_QUIT, IntPtr.Zero, IntPtr.Zero);
         _thread.Join(TimeSpan.FromSeconds(2));
         _thread = null;
+    }
+}
+
+/// <summary>
+/// Unidade fisica de um aparelho de Raw Input pelo cfgmgr32 (sem admin): ContainerId do no do aparelho; sem ele (ou
+/// com o container da propria maquina, que e de todo aparelho interno), o id do primeiro no USB pai sem "&amp;MI_".
+/// Qualquer falha = null. Roda uma vez por hDevice (cacheado no InputMonitor), nunca dentro do WM_INPUT.
+/// </summary>
+public static class DeviceUnits
+{
+    /// <summary>Container "da propria maquina": aparelho interno, nao diferencia unidade.</summary>
+    public static readonly Guid MachineContainer = new("00000000-0000-0000-ffff-ffffffffffff");
+    private const int MaxParents = 16;
+
+    public static string? Resolve(string? interfacePath)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(interfacePath)) return null;
+            var instanceId = InterfaceInstanceId(interfacePath) ?? DeviceClasses.InterfacePathToInstanceId(interfacePath);
+            if (instanceId.Length == 0) return null;
+            if (Native.CM_Locate_DevNodeW(out var devInst, instanceId, 0) != Native.CR_SUCCESS) return null;
+            var container = ContainerId(devInst);
+            if (container is { } c && c != Guid.Empty && c != MachineContainer) return c.ToString("B").ToUpperInvariant();
+            var cur = devInst;
+            for (var i = 0; i < MaxParents; i++)
+            {
+                if (Native.CM_Get_Parent(out var parent, cur, 0) != Native.CR_SUCCESS) return null;
+                var id = DeviceId(parent);
+                if (id is null) return null;
+                if (id.StartsWith(@"USB\VID_", StringComparison.OrdinalIgnoreCase) && !id.Contains("&MI_", StringComparison.OrdinalIgnoreCase))
+                    return id.ToUpperInvariant();
+                cur = parent;
+            }
+            return null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static string? InterfaceInstanceId(string path)
+    {
+        try
+        {
+            var key = Native.DEVPKEY_Device_InstanceId;
+            uint size = 0;
+            Native.CM_Get_Device_Interface_PropertyW(path, ref key, out _, null, ref size, 0);
+            if (size == 0 || size > 4096) return null;
+            var buf = new byte[size];
+            if (Native.CM_Get_Device_Interface_PropertyW(path, ref key, out var type, buf, ref size, 0) != Native.CR_SUCCESS) return null;
+            if (type != Native.DEVPROP_TYPE_STRING) return null;
+            var s = System.Text.Encoding.Unicode.GetString(buf, 0, (int)Math.Min(size, (uint)buf.Length)).TrimEnd('\0');
+            return s.Length == 0 ? null : s;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static Guid? ContainerId(uint devInst)
+    {
+        var key = Native.DEVPKEY_Device_ContainerId;
+        var buf = new byte[16];
+        uint size = 16;
+        if (Native.CM_Get_DevNode_PropertyW(devInst, ref key, out var type, buf, ref size, 0) != Native.CR_SUCCESS) return null;
+        if (type != Native.DEVPROP_TYPE_GUID || size < 16) return null;
+        return new Guid(buf);
+    }
+
+    private static string? DeviceId(uint devInst)
+    {
+        var buf = new char[Native.MAX_DEVICE_ID_LEN + 1];
+        if (Native.CM_Get_Device_IDW(devInst, buf, (uint)buf.Length, 0) != Native.CR_SUCCESS) return null;
+        var s = new string(buf).TrimEnd('\0');
+        var nul = s.IndexOf('\0');
+        return nul >= 0 ? s[..nul] : s;
     }
 }

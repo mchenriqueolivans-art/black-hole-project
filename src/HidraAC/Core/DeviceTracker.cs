@@ -34,12 +34,34 @@ public static class DeviceClasses
         @"VID_[0-9A-F]{4}&PID_[0-9A-F]{4}(&MI_[0-9A-F]{2})?",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    private static readonly string[] TouchpadWords = { "touchpad", "touch pad", "precision", "i2c hid", "trackpad" };
-    private static readonly string[] BluetoothHid =
+    internal static readonly string[] TouchpadWords = { "touchpad", "touch pad", "precision", "i2c hid", "trackpad" };
+    internal static readonly string[] BluetoothHid =
     {
         "{00001124-0000-1000-8000-00805F9B34FB}", // HID classico
         "{00001812-0000-1000-8000-00805F9B34FB}", // HID sobre Bluetooth LE (HOGP)
     };
+
+    private static readonly System.Text.RegularExpressions.Regex VidPidKeyRx = new(
+        @"^VID_[0-9A-F]{4}&PID_[0-9A-F]{4}$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>Chave fisica no formato VID_xxxx&amp;PID_yyyy (Bluetooth/RDP/sem VID ficam de fora da unidade fisica).</summary>
+    public static bool IsVidPidKey(string? key) => key is not null && VidPidKeyRx.IsMatch(key);
+
+    /// <summary>
+    /// Caminho de interface (Raw Input) para instance id, so como plano B do CM_Get_Device_Interface_PropertyW:
+    /// tira o "\\?\", corta o ultimo "#{guid}", troca '#' por '\' e poe em maiusculas.
+    /// Ex.: \\?\HID#VID_046D&amp;PID_C08B&amp;MI_01&amp;Col01#7&amp;1fd9b0d&amp;0&amp;0000#{guid}
+    ///  -> HID\VID_046D&amp;PID_C08B&amp;MI_01&amp;COL01\7&amp;1FD9B0D&amp;0&amp;0000
+    /// </summary>
+    public static string InterfacePathToInstanceId(string? path)
+    {
+        var p = (path ?? "").Trim().TrimEnd('\0');
+        if (p.StartsWith(@"\\?\", StringComparison.Ordinal) || p.StartsWith(@"\\.\", StringComparison.Ordinal)) p = p[4..];
+        var cut = p.LastIndexOf("#{", StringComparison.Ordinal);
+        if (cut >= 0) p = p[..cut];
+        return p.Replace('#', '\\').ToUpperInvariant();
+    }
 
     /// <summary>Interface USB (VID+PID+MI). Usada para saber se a colecao de mouse e de um teclado.</summary>
     public static string InterfaceKey(string instanceId)

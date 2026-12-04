@@ -312,6 +312,84 @@ internal static class Native
     [DllImport("user32.dll")]
     internal static extern int GetMessageW(out MSG msg, IntPtr hWnd, uint min, uint max);
 
+    // ---------- Raw Input de verdade (aprimoramento da 1.10.0): o WM_INPUT precisa ser despachado e lido ----------
+    /// <summary>Entrega a mensagem ao WndProc da janela (sem isso o WM_INPUT nunca chega ao HandleRawInput).</summary>
+    [DllImport("user32.dll")]
+    internal static extern IntPtr DispatchMessageW(ref MSG msg);
+
+    /// <summary>Le o RAWINPUT do HRAWINPUT (lParam do WM_INPUT). O lParam e um handle, nao um ponteiro.</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern unsafe uint GetRawInputData(IntPtr hRawInput, uint uiCommand, byte* pData, ref uint pcbSize, uint cbSizeHeader);
+
+    internal const uint RID_INPUT = 0x10000003;
+    internal const uint RIM_TYPEMOUSE = 0;
+    internal const uint RIM_TYPEKEYBOARD = 1;
+    internal const uint RIDEV_REMOVE = 0x00000001;
+    internal const uint RIDEV_DEVNOTIFY = 0x00002000;
+    internal const uint WM_INPUT_DEVICE_CHANGE = 0x00FE;
+    internal const uint GIDC_ARRIVAL = 1;
+    internal const uint GIDC_REMOVAL = 2;
+    internal const uint WM_APP = 0x8000;
+    internal const uint SMTO_ABORTIFHUNG = 0x0002;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern bool UnregisterClassW(string className, IntPtr instance);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RAWINPUTDEVICELIST
+    {
+        public IntPtr hDevice;
+        public uint dwType;
+    }
+
+    /// <summary>Lista dos aparelhos de Raw Input (so para teste/diagnostico; nao roda por varredura).</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern uint GetRawInputDeviceList([Out] RAWINPUTDEVICELIST[]? list, ref uint count, uint size);
+
+    // ---------- cfgmgr32 (sem admin): unidade fisica do aparelho (ContainerId / no USB pai) ----------
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct DEVPROPKEY
+    {
+        public Guid fmtid;
+        public uint pid;
+
+        public DEVPROPKEY(Guid g, uint p)
+        {
+            fmtid = g;
+            pid = p;
+        }
+    }
+
+    internal static readonly DEVPROPKEY DEVPKEY_Device_InstanceId = new(new Guid("78c34fc8-104a-4aca-9ea4-524d52996e57"), 256);
+    internal static readonly DEVPROPKEY DEVPKEY_Device_ContainerId = new(new Guid("8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c"), 2);
+    internal const uint CR_SUCCESS = 0;
+    internal const uint DEVPROP_TYPE_GUID = 0x0000000D;
+    internal const uint DEVPROP_TYPE_STRING = 0x00000012;
+    internal const int MAX_DEVICE_ID_LEN = 200;
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    internal static extern uint CM_Get_Device_Interface_PropertyW(string pszDeviceInterface, ref DEVPROPKEY propertyKey, out uint propertyType,
+        byte[]? propertyBuffer, ref uint propertyBufferSize, uint flags);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    internal static extern uint CM_Locate_DevNodeW(out uint devInst, string deviceId, uint flags = 0);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    internal static extern uint CM_Get_DevNode_PropertyW(uint devInst, ref DEVPROPKEY propertyKey, out uint propertyType,
+        byte[]? propertyBuffer, ref uint propertyBufferSize, uint flags);
+
+    [DllImport("cfgmgr32.dll")]
+    internal static extern uint CM_Get_Parent(out uint parent, uint devInst, uint flags);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    internal static extern uint CM_Get_Device_IDW(uint devInst, char[] buffer, uint bufferLen, uint flags);
+
     [DllImport("user32.dll", SetLastError = true)]
     internal static extern bool PostThreadMessageW(uint threadId, uint msg, IntPtr wParam, IntPtr lParam);
 

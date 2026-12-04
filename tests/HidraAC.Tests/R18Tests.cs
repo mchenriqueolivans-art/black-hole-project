@@ -215,6 +215,7 @@ internal static class R18Tests
             {
                 Console.WriteLine("   (hook e raw input ligados nesta maquina: bloco abaixo rodou)");
                 t.True(mon.RawInputActive, "raw input ligado junto com os hooks");
+                mon.PauseRealRaw = true; // alguem mexendo o mouse durante o teste nao muda o resultado
                 var fg = MenuProber.ForegroundPid();
                 mon.GamePid = fg;
                 mon.Activity.Record("VID_258A&PID_002A", @"\\?\hid#vid_258a", true, Environment.TickCount64 / 60000);
@@ -225,8 +226,30 @@ internal static class R18Tests
                 t.Eq(segundo!.Severity, Severity.High, "com o conversor conhecido, a nota vem da politica");
                 t.Eq(Convert.ToInt32(ctx.Stats["aparelhos_entrada"]), 2, "stats trazem quantos aparelhos se mexeram");
                 t.True(segundo.Data!["quantidade"]!.ToString() == "2", "data.quantidade = aparelhos que moveram o ponteiro");
+                t.True(new[] { "quantidade", "aparelhos", "chaves", "janelas_com_movimento", "janelas_simultaneas", "eventos", "tipos" }
+                    .All(segundo.Data.ContainsKey), "data antiga inteira + campos novos (janelas, eventos, tipos)");
+                t.Eq(segundo.Data["tipos"]!.ToString(), "usb,usb", "tipos na ordem das chaves");
+                t.True(ctx.Stats.ContainsKey("raw_eventos") && ctx.Stats.ContainsKey("raw_registrado") && ctx.Stats.ContainsKey("raw_descartados_fila"),
+                    "counters de saude do raw input");
+                t.Eq(ctx.Stats["raw_registrado"], (object)true, "raw_registrado = registro aceito");
                 t.True(!achados.Any(f => f.Code == FindingCodes.InputRegularity), "sem WM_INPUT nao ha cadencia: nada de INPUT_REGULARITY");
+
+                // Aprimoramento: o laco despacha de verdade e um WM_INPUT com lParam lixo nao derruba o processo.
+                t.True(mon.RawWindow != IntPtr.Zero, "janela do raw input existe");
+                mon.GamePid = fg;
+                var sent = Native.SendMessageTimeoutW(mon.RawWindow, Native.WM_INPUT, IntPtr.Zero, new IntPtr(0x12345678),
+                    Native.SMTO_ABORTIFHUNG, 1000, out _);
+                t.True(sent != IntPtr.Zero, "WM_INPUT com handle lixo foi atendido (GetRawInputData devolve -1, nada anotado)");
+                Thread.Sleep(300); // um tique do timer (250 ms) drena a fila na propria thread de entrada
+                t.Eq(mon.Activity.Traffic().Count, 0, "handle lixo: Activity continua vazia");
+                var chamadas0 = mon.WndProcCalls;
+                Native.PostMessageW(mon.RawWindow, Native.WM_APP + 1, IntPtr.Zero, IntPtr.Zero);
+                var sw = Stopwatch.StartNew();
+                while (mon.WndProcCalls <= chamadas0 && sw.ElapsedMilliseconds < 1000) Thread.Sleep(10);
+                t.True(mon.WndProcCalls >= chamadas0 + 1, $"DispatchMessageW entrega ao WndProc ({mon.WndProcCalls})");
+                t.True(mon.RawRegistered, "registro do raw input aceito");
                 mon.Dispose();
+                t.False(mon.RawInputActive, "depois do Dispose o raw input nao diz que esta ligado");
             }
         }
         t.True(FindingCodes.InputSecondDevice == "INPUT_SECOND_DEVICE" && FindingCodes.InputRegularity == "INPUT_REGULARITY",

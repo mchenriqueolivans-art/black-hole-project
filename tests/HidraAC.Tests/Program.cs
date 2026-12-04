@@ -303,6 +303,7 @@ R15Tests.Run(t);
 R16Tests.Run(t);
 R17Tests.Run(t);
 R18Tests.Run(t);
+R18RawTests.Run(t);
 R19Tests.Run(t);
 VisualTests.Run(t);
 R20Tests.Run(t);
