@@ -34,7 +34,7 @@ test("conta comum não vê área de organização",()=>{
 
 test("sessão de painel ativa continua mostrando os links",()=>{
   const html=at({userId:"200000000000000009",csrf,isAdmin:true},"/admin/campeonatos");
-  assert.match(menu(html),/href="\/admin\/campeonatos" aria-current="page">Campeonatos</);
+  assert.match(menu(html),/href="\/admin\/campeonatos"[^>]*aria-current="page">Campeonatos</);
 });
 
 test("visitante não vê nada de organização",()=>{

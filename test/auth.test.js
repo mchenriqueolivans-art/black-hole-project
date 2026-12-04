@@ -288,7 +288,7 @@ test("privilégio de organização na sessão expira sozinho",async()=>{
   const expired=await get("/admin",staff.cookie);
   assert.equal(expired.status,302,"após 1h o painel exige novo login");
   assert.equal(expired.headers.get("location"),"/admin/login?next=%2Fadmin","e leva direto ao login, de volta para a mesma tela");
-  assert.match(await (await get("/minha-conta",staff.cookie)).text(),/<a href="\/admin">Painel de controle<\/a>/,"o link do painel continua no menu");
+  assert.match(await (await get("/minha-conta",staff.cookie)).text(),/<a href="\/admin"[^>]*>Painel de controle<\/a>/,"o link do painel continua no menu");
   assert.equal((await get("/minha-conta",staff.cookie)).status,200,"a conta comum continua valendo");
 });
 

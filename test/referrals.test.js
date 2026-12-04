@@ -125,7 +125,7 @@ test("menu do perfil tem Afiliados",()=>{
   const c=require("../web/components/index");
   const id=user();
   const menu=requestContext.run({session:session(id),path:"/afiliados"},()=>c.header());
-  assert.match(menu,/<a href="\/afiliados" aria-current="page">Afiliados<\/a>/);
+  assert.match(menu,/<a href="\/afiliados"[^>]*aria-current="page">Afiliados<\/a>/);
 });
 
 test("HTTP: /c/CODIGO guarda o convite por 30 dias; código desconhecido não; /afiliados pede login",async()=>{

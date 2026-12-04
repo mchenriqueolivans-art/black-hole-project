@@ -29,7 +29,7 @@ test("menu do perfil: só Meu perfil e Minhas guildas, sem perfil público nem u
   assert.match(solo,/Minhas guildas/,"sem guilda o atalho aparece: é lá que se cria ou entra com convite");
   community.createGuild(id,"Void Squad","VOID","","valorant");
   const menu=at("/",session(id),()=>c.header());
-  assert.match(menu,/<a href="\/minhas-guildas">Minhas guildas<\/a>/);
+  assert.match(menu,/<a href="\/minhas-guildas"[^>]*>Minhas guildas<\/a>/);
   assert.doesNotMatch(menu,/href="\/guilda\/\d+"/,"as guildas não são listadas uma a uma no menu");
   assert.match(at("/minhas-guildas",session(id),()=>c.header()),/<summary aria-current="page">/);
 });
