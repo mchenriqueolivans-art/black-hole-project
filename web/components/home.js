@@ -81,7 +81,7 @@ function hermesBanner(){
         <span class="bh-hx-badge"><i aria-hidden="true"></i>Lançamento</span>
         <h2 class="bh-hx-title"><span>Hermes</span><span>Optimizer</span></h2>
         <p class="bh-hx-tag"><strong class="bh-hx-fps">+FPS</strong> estável, menos travadas e <em>tudo reversível</em>.</p>
-        <p class="bh-hx-lead">O otimizador de PC da BLACK HOLE: deixa o Windows pronto para jogar com mais estabilidade e fluidez, mede o antes e o depois de verdade e desfaz tudo com um clique.</p>
+        <p class="bh-hx-lead">Movimentos mais leves e fluidos, com foco em reduzir o atraso entre o seu comando e a imagem. O Hermes ajusta o Windows para jogo e busca deixar a mira e os disparos mais responsivos, e desfaz tudo com um clique.</p>
         <div class="bh-row">${c.button({label:"Conhecer o Hermes",size:"lg",href:"/loja#hermes"})}${c.button({label:"Ver a loja",variant:"ghost",size:"lg",href:"/loja"})}</div>
       </div>
       <ul class="bh-hx-points">${HERMES_POINTS.map(([t,d,p],i)=>`<li class="bh-hx-point p${i+1}"><span class="bh-hx-ic">${ic(p)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span><i class="bh-hx-ok" aria-hidden="true">${ic("M5 12.5l4.5 4.5L19 7.5")}</i></li>`).join("")}</ul>
