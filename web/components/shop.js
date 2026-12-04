@@ -190,10 +190,10 @@ function appCard(){
 }
 // Hidra AC ao lado do Hermes: download continua só pelo cargo (Discord), por isso sem botão aqui.
 function hidraCard(){
-  return appTile({variant:"hidra",logo:{src:"images/hidra-logo-roxa.webp",w:390,h:360},kicker:"Anti-cheat",name:"Hidra AC",
+  return appTile({variant:"hidra",logo:{src:"images/hidra-anticheater.webp",w:620,h:620},kicker:"Anti-cheat",name:"Hidra AC",
     desc:"O anti-cheat dos nossos campeonatos: a organização vê a tela ao vivo e o PC é verificado durante a partida.",
     chips:["Tela ao vivo","Verificação do PC","Fila de revisão"],tag:`<span class="bh-shop-soon">Nos campeonatos</span>`,
-    win:{icon:"images/hidra-logo-roxa.webp",iw:390,ih:360,name:"Hidra AC",
+    win:{icon:"images/hidra-anticheater.webp",iw:620,ih:620,name:"Hidra AC",
       steps:[["Conectar o PC","Código da partida no app"],["Tela ao vivo","A organização acompanha"],["Verificação","Arquivos e programas suspeitos"]],
       meter:"Varredura",meterNote:"em tempo real durante o jogo",run:"Proteger",state:"Partida protegida"}});
 }

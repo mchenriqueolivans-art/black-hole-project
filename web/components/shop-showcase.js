@@ -125,14 +125,13 @@ const hidraSvg=name=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidde
 function hidraPane(){
   return `<div class="bh-st-pane is-hermes is-hidra" data-st-pane="hidra" hidden>
     <div class="bh-hx-banner is-hidra">
-      <img class="bh-hd-dragon" src="${assetUrl("images/hidra-dragao.webp")}" alt="" width="435" height="700" loading="lazy" decoding="async">
       <div class="bh-hx-head">
         <span class="bh-st-kick">● Nos campeonatos</span>
         <h2 class="bh-st-title">Hidra <span>Anti-Cheat</span></h2>
         <p class="bh-st-sub">Jogue contra quem joga limpo.</p>
       </div>
       <ul class="bh-hx-perks">${HIDRA_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${hidraSvg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
-      <img class="bh-hd-logo" src="${assetUrl("images/hidra-security.webp")}" alt="Hidra Security" width="620" height="620" loading="lazy" decoding="async">
+      <img class="bh-hd-logo" src="${assetUrl("images/hidra-anticheater.webp")}" alt="Hidra Anti Cheater" width="620" height="620" loading="lazy" decoding="async">
     </div>
     <div class="bh-hx-buy">
       <div class="bh-hx-choose">
@@ -208,7 +207,7 @@ function showcase(session,products,{hermesVisible=false,error=""}={}){
   const payOn=Boolean(config.paymentsEnabled);
   const panes=(show.hermes?hermesPane(session,plans,{csrf,payOn,error}):"")+hidraPane().replace(show.hermes?"":" hidden","")+kitPane()+bagPane();
   const progs=[...(show.hermes?[programCard("hermes","Hermes Optimizer","Otimizador de PC",`a partir de ${money(plans[0].price_cents)}`,"#destaque","images/hermes-logo.webp",440,440)]:[]),
-    programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-security.webp",620,620)];
+    programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-anticheater.webp",620,620)];
   const total=GRID.length+progs.length,count=cat=>cat==="programas"?progs.length:GRID.filter(p=>p.cat===cat).length;
   const tabs=[["tudo","Todos",total],["roupas","Roupas",count("roupas")],["acessorios","Acessórios",count("acessorios")],["programas","Programas",count("programas")]];
   return `<section class="bh-st" id="destaque" data-st>

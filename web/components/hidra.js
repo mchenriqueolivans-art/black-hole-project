@@ -78,7 +78,7 @@ const pill=st=>`<span class="bh-hd-pill" data-st="${h(st)}">${h(STATUS_LABEL[st]
 
 // ---- painel de download (dono, 2026-12-02) ------------------------------------------------------
 // Página /hidra: logo, botão Baixar (/hidra/arquivo), passos. O código de pareamento sai da sala do campeonato.
-const LOGO=()=>`<img class="bh-dl-logo" src="${assetUrl("images/hidra-logo-roxa.webp")}" alt="Hidra Ant Cheater" width="390" height="360">`;
+const LOGO=()=>`<img class="bh-dl-logo" src="${assetUrl("images/hidra-anticheater.webp")}" alt="Hidra Anti Cheater" width="620" height="620">`;
 const ICON_WIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.2 10.2 4v7.3H3V5.2Zm0 13.6 7.2 1.2v-7.2H3v6Zm8.1 1.4L21 21.6v-8.8h-9.9v7.4Zm0-16.4v7.5H21V2.4l-9.9 1.4Z"/></svg>';
 function downloadShell(inner){
   const body=`<div class="bh-dl"><div class="bh-dl-glow" aria-hidden="true"></div><div class="bh-wrap bh-dl-wrap">${inner}</div></div>`;
