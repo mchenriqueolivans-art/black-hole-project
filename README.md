@@ -144,6 +144,23 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   (c) **O "mouse falso"**: `EMULATOR_REG_CHANGED` compara duas fotos do registro entre varreduras
   (`HKCU\Control Panel\Mouse` + subchaves de emulador — BlueStacks/LDPlayer/Nox/MEmu/Gameloop…), a primeira
   varredura só fotografa e o achado diz se `regedit` foi aberto nas ultimas 2 h (`MouseRegCheck`).
+- **1.12.0 (v1.14, fase da partida + cheat recompilado)**: duas frentes.
+  (a) **Todo achado carimba em que fase o PC está**: `fase` (`sem_jogo` | `aberto` | `em_partida`), `em_jogo` e,
+  durante a partida, `jogo_segundos`/`alt_tabs`. Quem mede é `GameWatcher` + `GameTracker` (leitura a cada 1 s no
+  laço de varredura e no sinal, `MenuProber.ForegroundPid()`): lacuna acima de 20 s não conta como tempo de jogo,
+  relógio voltando não subtrai, troca de processo zera a memória anterior (mas os totais da execução ficam) e só
+  sai/volta com ≥ 5 s fora da frente vira alt-tab — quem fecha o jogo sem voltar não gera alt-tab. O carimbo é
+  centralizado no `Scanner.StampGamePhase`, então vale para **todo** achado de qualquer verificação (e se o próprio
+  check escrever `fase`, ganha o check). `fase`/`em_foco`/`segundos_em_partida`/`alt_tabs` também vão no `game` do
+  sinal e no `--selftest`.
+  (b) **O cheat recompilado ou renomeado**: o SHA-256 muda no rebuild, entao a impressao digital agora guarda um
+  perfil estrutural do PE (tamanho + DLLs importadas + funções importadas, lidas de graça na tabela de importação
+  que já era parseada) — `PeProfile`/`PeProfileRules`. Arquivos sem assinatura ja lidos (inclusive de varreduras
+  anteriores desta execução) são comparados por balde barato (bits do PE + nº de DLLs + faixa de funções), com
+  pontuação `55% funções + 30% DLLs + 15% tamanho`; parecido exige ≥ 8 funções em comum e ≥ 70% de pontos, e sai
+  no máximo 6 pares (4000 comparações) por varredura, `process`/`module`/`driver` primeiro (`FINGERPRINT_NEAR`,
+  `medium` quando um dos lados está vivo no jogo). Cada arquivo no `/api/ac/arquivos` leva `pe_id` (16 hex) para o
+  servidor correlacionar o mesmo perfil entre PCs.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -171,6 +188,10 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 | `EventLogCheck` | logs limpos nos últimos 7 dias (Security 1102 / System 104) | `EVENTLOG_CLEARED` |
 | `EventIntegrityCheck` | 24 h: System 7036 (serviço vigiado parando), Security 4616 (hora alterada fora do svchost), System 7045 (driver instalado) | `EVENTLOG_SERVICE_RESTART`, `TIME_CHANGED`, `DRIVER_SERVICE_INSTALLED` |
 | `UsnCheck` | `UsnJournalID` de cada volume NTFS (muda = journal recriado) e Application 3079 | `USN_JOURNAL_RESET` |
+| `PcaCheck` | `%WINDIR%\appcompat\pca\Pca*.txt` (48 h, `pca_window_hours`): o exe que existiu ontem e sumiu | `PCA_MATCH`, `PCA_DRIVER_BLOCKED`, `PCA_DISABLED` |
+| `AmcacheCheck` | hive `Amcache.hve` sem VSS (`AmcacheReader`): executáveis lançados nesta máquina | `AMCACHE_MATCH` |
+| `MouseRegCheck` | duas fotos do registro entre varreduras (`HKCU\Control Panel\Mouse` + subchaves de emulador) | `EMULATOR_REG_CHANGED` |
+| `FingerprintCheck` | impressões digitais dos arquivos já lidos: hash conhecido, strings suspeitas e **perfil de PE** para achar o mesmo cheat recompilado/renomeado (`PeProfileRules`) | `HASH_MATCH`, `STRING_MATCH`, `INJECTOR_IMPORTS`, `FINGERPRINT_NEAR` |
 | `DeviceCheck` | aparelhos PnP (cabo: DMA, Cronus, KMBox, Arduino...); mouses externos sem touchpad nem teclado | `DEVICE_MATCH`, `DEVICE_CONNECTED`, `DEVICE_REMOVED`, `DEVICE_MULTIPLE_MICE` |
 | `PostureCheck` | VBS/HVCI/DMA (Win32_DeviceGuard) e Secure Boot, 1x por execução | `SECURITY_POSTURE` |
 | `InputCheck` | hook de mouse/teclado **no próprio Hidra** (eventos injetados com o jogo em foco) **+** Raw Input (qual aparelho físico mexeu o ponteiro) **+** cadência do ponteiro (relógio monótono, ≤1024 instantes) | `INPUT_INJECTED`, `INPUT_SECOND_DEVICE`, `INPUT_REGULARITY` |

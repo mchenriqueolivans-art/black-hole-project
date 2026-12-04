@@ -20,6 +20,9 @@ public sealed class FileReport
     public string Signer { get; set; } = "";
     /// <summary>process | driver | module | downloads | desktop | temp</summary>
     public string Source { get; set; } = "";
+    /// <summary>v1.14: assinatura estrutural do PE (bits|DLLs|funcoes|tamanho) - 16 hex; vazio se nao leu o PE.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? PeId { get; set; }
 }
 
 public sealed class FilesRequest
@@ -103,6 +106,8 @@ public sealed class FingerprintEntry
     public List<string> StringHits { get; set; } = new();
     /// <summary>APIs do conjunto de injecao (null = ainda nao analisado; vazio = nao e injetor).</summary>
     public IReadOnlyList<string>? InjectionApis { get; set; }
+    /// <summary>Assinatura estrutural do PE (v1.14), para o FINGERPRINT_NEAR.</summary>
+    public PeProfile? Pe { get; set; }
 }
 
 /// <summary>Cache por execucao: nunca o mesmo arquivo duas vezes; controla quais hashes ja foram enviados.</summary>
@@ -138,6 +143,7 @@ public sealed class FingerprintCache
                 Size = e.File.Size,
                 Signer = e.Signer,
                 Source = e.File.Source,
+                PeId = e.Pe?.Id ?? "",
             });
         }
     }

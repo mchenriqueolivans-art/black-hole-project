@@ -88,9 +88,15 @@ public sealed class FingerprintCheck : ICheck
                 if (entry.InjectionApis is null)
                 {
                     var status = Signer.Inspect(c.Path).Status;
-                    entry.InjectionApis = status == "valida"
-                        ? Array.Empty<string>()
-                        : PeImports.Parse(File.ReadAllBytes(c.Path)) is { } pe ? PeImports.InjectionApis(pe.Functions) : Array.Empty<string>();
+                    PeImports.Result? pe = null;
+                    if (status != "valida")
+                    {
+                        try { pe = PeImports.Parse(File.ReadAllBytes(c.Path)); }
+                        catch (IOException) { pe = null; }
+                    }
+                    entry.InjectionApis = pe is null ? Array.Empty<string>() : PeImports.InjectionApis(pe.Functions);
+                    // v1.14: guarda a assinatura estrutural do PE mesmo sem injecao (serve para o FINGERPRINT_NEAR).
+                    if (pe is not null) entry.Pe = PeProfileRules.Of(pe, c.Size);
                 }
                 if (entry.InjectionApis.Count > 0)
                 {
@@ -127,6 +133,29 @@ public sealed class FingerprintCheck : ICheck
         }
 
         ctx.SoftErrors += fileErrors;
+
+        // v1.14: o cheat recompilado/renomeado nao bate mais no SHA-256. Compara as importacoes entre os
+        // arquivos sem assinatura ja lidos (cache inclui os de varreduras anteriores desta execucao).
+        var subjects = _cache.Entries()
+            .Where(e => e.Pe is not null)
+            .OrderBy(e => SourceRank(e.File.Source))
+            .ThenBy(e => e.File.Path, StringComparer.Ordinal)
+            .Select(e => new PeSubject(e.File.Path, e.File.Size, e.Sha256, e.File.Source, e.Pe!))
+            .ToList();
+        var near = PeProfileRules.FindPairs(subjects);
+        foreach (var pair in near)
+        {
+            findings.Add(Finding.Create(FindingCodes.FingerprintNear, PeProfileRules.SeverityOf(pair),
+                    "Cheat recompilado ou renomeado",
+                    $"{pair.Left.Path} quase igual a {pair.Right.Path} ({pair.Score}% das importacoes iguais, {PeProfileRules.Reason(pair)})", ctx.NowUtc)
+                .With(("caminho", pair.Left.Path), ("parecido_com", pair.Right.Path), ("similaridade", pair.Score),
+                    ("apis_comuns", pair.SharedFunctions), ("apis_a", pair.Left.Profile.FunctionCount),
+                    ("apis_b", pair.Right.Profile.FunctionCount), ("bytes_a", pair.Left.Size), ("bytes_b", pair.Right.Size),
+                    ("sha_a", pair.Left.Sha256), ("sha_b", pair.Right.Sha256), ("origem_a", pair.Left.Source), ("origem_b", pair.Right.Source),
+                    ("perfil", pair.Left.Profile.Id),
+                    ("motivo", PeProfileRules.Reason(pair))));
+        }
+
         ctx.Stats["fingerprints"] = new
         {
             Candidates = candidates.Count,
@@ -137,7 +166,22 @@ public sealed class FingerprintCheck : ICheck
             Cached = _cache.Count,
             PendingUpload = _cache.PendingCount,
             Ms = (long)sw.Elapsed.TotalMilliseconds,
+            // v1.14
+            NearCandidates = subjects.Count,
+            NearPairs = near.Count,
         };
         return findings;
     }
+
+    /// <summary>Ordem em que as origens entram na comparacao (o que esta vivo no jogo primeiro).</summary>
+    internal static int SourceRank(string source) => source switch
+    {
+        "process" => 0,
+        "module" => 1,
+        "driver" => 2,
+        "downloads" => 3,
+        "desktop" => 4,
+        "temp" => 5,
+        _ => 6,
+    };
 }

@@ -305,6 +305,7 @@ R17Tests.Run(t);
 R18Tests.Run(t);
 R19Tests.Run(t);
 VisualTests.Run(t);
+R20Tests.Run(t);
 
 return t.Finish();
 

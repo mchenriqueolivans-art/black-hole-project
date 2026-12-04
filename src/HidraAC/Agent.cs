@@ -55,6 +55,8 @@ public sealed class Agent : IDisposable
     private readonly ScanScheduler _scanScheduler = new();
     private volatile bool _gameOpen;
     private volatile string? _gameId;
+    /// <summary>v1.14: fase da partida (jogo aberto / em primeiro plano) - carimba todo achado e vai no sinal.</summary>
+    private readonly GameWatcher _gameWatcher = new();
     private DateTime? _lastReportUtc;
     private int _reportBusy;
     private readonly ServiceWatch _serviceWatch = new();
@@ -575,6 +577,24 @@ public sealed class Agent : IDisposable
         }
     }
 
+    /// <summary>v1.14: fase da partida desta leitura (nunca lanca: sem leitura ainda = sem_jogo).</summary>
+    private GameSnapshot SafeGameTick()
+    {
+        try { return _gameWatcher.Tick(CurrentPolicy, MonoClock.Now); }
+        catch (Exception ex) { Log.Warn("fase do jogo falhou", ex); return _gameWatcher.Snapshot; }
+    }
+
+    private GameSnapshot SafeGameSnapshot() => _gameWatcher.Snapshot;
+
+    /// <summary>Coloca a fase no estado do jogo que vai no sinal.</summary>
+    internal static void FillGamePhase(GameState state, GameSnapshot snapshot)
+    {
+        state.Fase = snapshot.Fase;
+        state.EmFoco = snapshot.InFocus;
+        state.SegundosEmPartida = snapshot.InMatchSeconds;
+        state.AltTabs = snapshot.AltTabs;
+    }
+
     private async Task<int> HeartbeatOnce(CancellationToken ct)
     {
         if (!_policyFromServer) await RefreshPolicyAsync(ct).ConfigureAwait(false);
@@ -583,6 +603,7 @@ public sealed class Agent : IDisposable
         var policy = CurrentPolicy;
         var services = SafeInspect(policy);
         var game = GameDetector.Current(policy);
+        FillGamePhase(game, SafeGameTick());
         List<Finding> last;
         bool scanned;
         lock (_lock)
@@ -704,6 +725,9 @@ public sealed class Agent : IDisposable
             try { woke = await _scanWake.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
 
+            // Le a fase da partida a cada 1 s: e o que separa "achado durante a partida" de "achado com o jogo fechado".
+            var snapshot = SafeGameTick();
+
             var due = _scanScheduler.Due(MonoClock.Now, _gameOpen, CurrentPolicy, out var why, _review && !_paused);
             if (_paused) continue; // "Parar analise": sem varredura (o agendador continua contando)
             if (!woke && !due) continue;
@@ -732,7 +756,7 @@ public sealed class Agent : IDisposable
             ScanResult result;
             List<ServiceState>? serviceStates;
             var policy = CurrentPolicy;
-            using (var ctx = new ScanContext { Policy = policy, IsAdmin = IsAdmin, StartupBuildHash = BuildHash })
+            using (var ctx = new ScanContext { Policy = policy, IsAdmin = IsAdmin, StartupBuildHash = BuildHash, Game = SafeGameSnapshot() })
             {
                 result = _scanner.Run(ctx);
                 serviceStates = ctx.ServiceStates;
@@ -756,6 +780,7 @@ public sealed class Agent : IDisposable
             {
                 Log.Warn("limpeza em rajada: " + burst.Detail);
                 result.Findings.Add(burst);
+                Checks.Scanner.StampGamePhase(burst, SafeGameSnapshot());
                 firstSeen = firstSeen.Append(burst).ToList();
                 _dedupe.FirstSeen(new[] { burst });
             }
