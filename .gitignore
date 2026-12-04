@@ -6,3 +6,4 @@ dist/
 # artefatos de build/teste locais
 build.log
 tests.log
+.commit-msg.txt
