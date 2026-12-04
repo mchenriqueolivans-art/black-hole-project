@@ -33,7 +33,7 @@
   function current(){var i=0;tabs.forEach(function(t,k){if(t.getAttribute("aria-selected")==="true")i=k;});return i;}
   function tick(){if(userPicked||paused||document.hidden||tabs.length<2)return;show(tabs[(current()+1)%tabs.length].getAttribute("data-st-show"));}
   function stop(){userPicked=true;if(timer){clearInterval(timer);timer=null;}}
-  if(tabs.length>1)timer=setInterval(tick,5000);
+  if(tabs.length>1)timer=setInterval(tick,3000);
   root.addEventListener("pointerenter",function(){paused=true;});
   root.addEventListener("pointerleave",function(){paused=false;});
   root.addEventListener("focusin",function(){paused=true;});

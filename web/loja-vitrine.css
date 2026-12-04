@@ -132,3 +132,9 @@
 @media (max-width:760px){.bh-st-hero{padding:16px;border-radius:20px}}
 .bh-st-plan em{white-space:nowrap;right:6px}
 .bh-st-plans{gap:8px}.bh-st-plan{padding:12px}
+/* todos os destaques ocupam a mesma área: o painel fica sempre com a altura do maior e não pula ao trocar */
+@media (min-width:761px){
+  .bh-st-hero{display:grid}
+  .bh-st-hero>.bh-st-pane{grid-area:1/1;align-self:stretch}
+  .bh-st-hero>.bh-st-pane[hidden]{display:grid;visibility:hidden;pointer-events:none;animation:none}
+}
