@@ -65,6 +65,9 @@
     <EmbeddedResource Include="../../assets/hidra-logo.png" LogicalName="HidraAC.logo.png" Condition="!Exists('../../assets/hidra-logo-sem-fundo.png') And !Exists('../../assets/hidra-logo-app.png')" />
     <EmbeddedResource Include="../../assets/hidra-ban-hd.jpg" LogicalName="HidraAC.ban.jpg" Condition="Exists('../../assets/hidra-ban-hd.jpg')" />
     <EmbeddedResource Include="../../assets/hidra-ban.jpg" LogicalName="HidraAC.ban.jpg" Condition="!Exists('../../assets/hidra-ban-hd.jpg')" />
+    <!-- Visual novo (dono, 2026-12-04): emblema sem texto (painel) e o icone 256 (fonte do hidra.ico). -->
+    <EmbeddedResource Include="../../assets/hidra-emblema.png" LogicalName="HidraAC.emblem.png" Condition="Exists('../../assets/hidra-emblema.png')" />
+    <EmbeddedResource Include="../../assets/hidra-icon-256.png" LogicalName="HidraAC.icon256.png" Condition="Exists('../../assets/hidra-icon-256.png')" />
     <EmbeddedResource Include="Assets/hidra.ico" LogicalName="HidraAC.hidra.ico" Condition="Exists('Assets/hidra.ico')" />
   </ItemGroup>
   <PropertyGroup Condition="Exists('Assets/hidra.ico')">

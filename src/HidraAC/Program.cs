@@ -100,7 +100,7 @@ internal static class Program
 
         var api = new ApiClient(baseUri!, SystemProbe.AppVersion);
         using var agent = new Agent(api, new TokenStore());
-        using var ctx = new TrayContext(agent);
+        using var ctx = new TrayContext(agent, intro: true);
         Application.Run(ctx);
         GC.KeepAlive(mutex);
         return 0;

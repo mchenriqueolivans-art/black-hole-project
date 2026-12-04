@@ -9,6 +9,7 @@ using HidraAC.Net;
 if (args.Length == 2 && args[0] == "--ui-preview") return UiPreview.Render(args[1]);
 if (args.Length == 1 && args[0] == "--agent-smoke") return AgentSmoke.Run();
 if (args.Length == 1 && args[0] == "--tray-smoke") return TraySmoke.Run();
+if (args.Length == 1 && args[0] == "--splash-smoke") return SplashSmoke.Run();
 if (args.Length == 1 && args[0] == "--ban-smoke") return BanSmoke.Run();
 if (args.Length == 1 && args[0] == "--notice-smoke") return NoticeSmoke.Run();
 if (args.Length == 1 && args[0] == "--ui-stress") return UiStress.Run();
@@ -16,7 +17,7 @@ if (args.Length >= 1 && args[0] == "--cover-smoke") return CoverSmoke.Run(args.L
 if (args.Length == 2 && args[0] == "--make-icon")
 {
     using var ico = File.Create(args[1]);
-    HidraAC.UI.IconFactory.WriteIco(ico, new[] { 16, 20, 24, 32, 40, 48, 64, 128, 256 });
+    HidraAC.UI.IconFactory.WriteIco(ico, new[] { 16, 24, 32, 48, 64, 256 }); // do emblema (assets/hidra-icon-256.png)
     Console.WriteLine("icone gravado em " + args[1]);
     return 0;
 }
@@ -303,6 +304,7 @@ R16Tests.Run(t);
 R17Tests.Run(t);
 R18Tests.Run(t);
 R19Tests.Run(t);
+VisualTests.Run(t);
 
 return t.Finish();
 
