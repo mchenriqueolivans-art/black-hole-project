@@ -14,12 +14,15 @@ const {assetUrl}=require("../../src/static-assets");
 
 const HERMES_PLANS=["hermes-15-dias","hermes-30-dias","hermes-3-meses","hermes-1-ano"];
 const MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-6-meses":6,"hermes-1-ano":12};
+// Revisão de 3 Dez 2026 (para anunciar): só o que o app entrega hoje. "Resultado medido / antes e depois" saiu porque
+// a aba Desempenho foi tirada do app; "Zero risco" virou "Tudo reversível" (a verificação sfc não tem volta);
+// "Mais FPS" virou "Mais desempenho" (o ganho medido é de engasgo/timer, não um número de FPS).
 const HERMES_PROMISES=[
-  ["Mais FPS","o Windows ajustado para jogo"],
-  ["Menos travadas","fecha o que pesa enquanto você joga"],
-  ["Foco total no jogo","nunca mexe no jogo, no navegador nem na call"],
-  ["Resultado medido","antes e depois no seu PC, sem número inventado"],
-  ["Zero risco","desfaz tudo com 1 clique"],
+  ["Mais desempenho","o Windows ajustado para jogo"],
+  ["Menos travadas","timer mais preciso e o que pesa fechado no jogo"],
+  ["Foco total no jogo","nunca fecha o jogo, o navegador nem a call"],
+  ["Relatório real","mostra o que foi feito no seu PC, sem número inventado"],
+  ["Tudo reversível","guarda tudo antes e desfaz em Restauração"],
   ["Diagnóstico","mostra o que dá para melhorar no seu PC"]
 ];
 const HIDRA_PROMISES=[
@@ -74,13 +77,14 @@ function hermesPane(session,plans,{csrf,payOn,error}){
     <div class="bh-st-text">
       <span class="bh-st-kick">● Lançamento</span>
       <h1 class="bh-st-title">Hermes <span>Optimizer</span></h1>
-      <p class="bh-st-sub">Mais FPS, menos travadas e zero risco.</p>
+      <p class="bh-st-sub">Mais desempenho, menos travadas e tudo reversível.</p>
       ${error?`<p class="bh-st-error" role="alert">${h(error)}</p>`:""}
       <form class="bh-st-form" method="post" action="/loja/comprar">
         ${csrf?`<input type="hidden" name="csrf" value="${h(csrf)}">`:""}<input type="hidden" name="pagamento" value="pix">
         <div class="bh-st-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}</div>
         <div class="bh-st-actions">${actions}</div>
       </form>
+      <div class="bh-st-actions"><a class="bh-st-btn" href="/hermes/baixar">⬇ Baixar o instalador</a><a class="bh-st-btn" href="/hermes/termos">Termos e reembolso</a></div>
     </div>
     <ul class="bh-st-checks">${HERMES_PROMISES.map(check).join("")}</ul>
     <div class="bh-st-art"><img src="${assetUrl("images/hermes-logo.webp")}" alt="Hermes Optimizer" width="440" height="440"></div>

@@ -236,3 +236,35 @@ test("atualização: versão nova vai assinada na renovação; download só com 
   fs.rmSync(dir,{recursive:true,force:true});
 });
 function hx2(buf){return crypto.createHash("sha256").update(buf).digest("hex");}
+
+test("instalador do site: página e termos abertos a todos; o arquivo pede login e chega inteiro com o nome da versão",async()=>{
+  const upd=require("../src/hermes-atualizacao");
+  const page=await fetch(base+"/hermes/baixar");
+  assert.equal(page.status,200);
+  assert.match(await page.text(),/ainda não foi publicado/,"sem pacote: avisa em vez de dar link quebrado");
+  const terms=await fetch(base+"/hermes/termos");
+  assert.equal(terms.status,200);
+  const tt=await terms.text();
+  assert.match(tt,/7 dias/);assert.match(tt,/pausa o Windows Update/);assert.match(tt,/SHA-256/);
+
+  const dir=upd.dir();fs.mkdirSync(dir,{recursive:true});
+  const a=crypto.randomBytes(2048),b=crypto.randomBytes(777),whole=Buffer.concat([a,b]);
+  fs.writeFileSync(path.join(dir,"Hermes-Optimizer-atualizacao.zip.001"),a);
+  fs.writeFileSync(path.join(dir,"Hermes-Optimizer-atualizacao.zip.002"),b);
+  fs.writeFileSync(path.join(dir,"HermesApp.json"),JSON.stringify({version:"1.0.7",size:whole.length,sha256:hx2(whole),parts:["Hermes-Optimizer-atualizacao.zip.001","Hermes-Optimizer-atualizacao.zip.002"]}));
+
+  const anonPage=await (await fetch(base+"/hermes/baixar")).text();
+  assert.match(anonPage,/Entrar com Discord para baixar/);assert.match(anonPage,/Versão 1\.0\.7/);assert.match(anonPage,new RegExp(hx2(whole)));
+  const anon=await fetch(base+"/hermes/baixar/arquivo",{redirect:"manual"});
+  assert.equal(anon.status,302,"sem login não baixa");
+  assert.equal(anon.headers.get("location"),"/entrar/discord?next="+encodeURIComponent("/hermes/baixar"));
+
+  const who=signIn("6666666666666666666","Duda");
+  assert.match(await (await fetch(base+"/hermes/baixar",{headers:{Cookie:who.cookie}})).text(),/href="\/hermes\/baixar\/arquivo"/);
+  const got=await fetch(base+"/hermes/baixar/arquivo",{headers:{Cookie:who.cookie}});
+  assert.equal(got.status,200);
+  assert.match(got.headers.get("content-disposition"),/filename="Hermes-Optimizer-1\.0\.7\.zip"/);
+  assert.deepEqual(Buffer.from(await got.arrayBuffer()),whole,"mesmo arquivo da atualização automática");
+  assert.equal((await fetch(base+"/hermes/baixar/arquivo",{method:"POST",headers:{Cookie:who.cookie}})).status,405);
+  fs.rmSync(dir,{recursive:true,force:true});
+});

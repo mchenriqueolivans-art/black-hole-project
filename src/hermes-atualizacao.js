@@ -63,8 +63,10 @@ function offer(currentVersion,sign,base=dir()){
 }
 
 /** Manda os pedaços em ordem, um depois do outro. */
-function stream(res,p,headers){
-  res.writeHead(200,headers({"Content-Type":"application/zip","Content-Disposition":`attachment; filename="${FILE_NAME}"`,
+/** Envia os pedaços em sequência. `fileName` só muda o nome salvo (o instalador do site usa Hermes-Optimizer-<ver>.zip). */
+function stream(res,p,headers,fileName=FILE_NAME){
+  const name=/^[A-Za-z0-9._-]{1,80}$/.test(String(fileName))?fileName:FILE_NAME;
+  res.writeHead(200,headers({"Content-Type":"application/zip","Content-Disposition":`attachment; filename="${name}"`,
     "Content-Length":String(p.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex","X-Hermes-Versao":p.version}));
   (async()=>{
     try{for(const file of p.files){

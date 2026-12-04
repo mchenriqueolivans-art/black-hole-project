@@ -40,3 +40,15 @@
 .bh-hm-pill[data-st="rev"]{background:rgba(244,63,94,.16);color:#fda4af;border-color:rgba(244,63,94,.5)}
 .bh-hm-give{display:flex;flex-wrap:wrap;align-items:end;gap:.6rem}
 .bh-hm-give label{display:grid;gap:.25rem;font-size:var(--bh-text-sm,.9rem);color:var(--adm-mute,#a79fc4)}
+
+/* Download e termos do Hermes (3 Dez 2026) */
+.bh-hm-wrap.is-wide{width:min(100%,46rem)}
+.bh-hm-card a:not(.bh-hm-btn){color:#c4b5fd}
+.bh-hm-steps{margin:0;padding-left:1.3rem;display:grid;gap:.6rem;text-align:left;font-size:var(--bh-text-sm,.9rem);color:rgba(237,233,254,.86)}
+.bh-hm-steps b,.bh-hm-doc b{color:#fff}
+.bh-hm-hash code{display:block;margin-top:.3rem;font-size:.72rem;word-break:break-all;color:rgba(237,233,254,.6)}
+.bh-hm-doc{justify-items:stretch;text-align:left;gap:.7rem}
+.bh-hm-doc>.bh-hm-eyebrow,.bh-hm-doc>h1{justify-self:center;text-align:center}
+.bh-hm-doc h2{margin:.8rem 0 0;font-size:1.05rem;font-weight:800;color:#ddd6fe}
+.bh-hm-doc p,.bh-hm-doc li{margin:0;font-size:var(--bh-text-sm,.9rem);line-height:1.55;color:rgba(237,233,254,.84)}
+.bh-hm-doc ul{margin:0;padding-left:1.2rem;display:grid;gap:.45rem}

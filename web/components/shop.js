@@ -61,7 +61,7 @@ const HERMES_FEATURES=[
   ["Tudo reversível","O Desfazer volta cada ajuste para como estava."],
   ["Licença no Discord","Entra com a conta do Discord e ativa no seu PC."]
 ];
-const HERMES_TICKER=["Hermes Optimizer","Feito pela BLACK HOLE","Mais FPS","Modo de Jogo","Diagnóstico do PC","Tudo reversível","Licença no Discord"];
+const HERMES_TICKER=["Hermes Optimizer","Feito pela BLACK HOLE","Mais desempenho","Modo de Jogo","Diagnóstico do PC","Tudo reversível","Licença no Discord"];
 
 // Palco: um raio roxo elétrico flutua atrás (dono, 2026-12-03: no lugar da logo completa) e a janela de vidro do app mostra os três passos
 // acendendo em sequência (Preparar → Otimizar → Modo de Jogo).

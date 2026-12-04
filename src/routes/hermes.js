@@ -82,6 +82,13 @@ function loopbackTarget(form){
 }
 async function handleMember(req,res,u,session){
   if(u.pathname==="/hermes/teste/baixar")return downloadTest(req,res,u,session);
+  if(u.pathname==="/hermes/baixar/arquivo")return downloadInstaller(req,res,session);
+  if(u.pathname==="/hermes/baixar"||u.pathname==="/hermes/termos"){
+    if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
+    const view=require("../../web/components/hermes");
+    send(res,200,u.pathname==="/hermes/termos"?view.termsPage():view.downloadPage({session,pkg:upd.pkg()}));
+    return true;
+  }
   if(u.pathname!=="/hermes/entrar")return false;
   const view=require("../../web/components/hermes");
   if(req.method==="GET"){
@@ -118,6 +125,20 @@ async function downloadTest(req,res,u,session){
   if(req.method==="HEAD"){res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Length":String(inst.size)}));res.end();return true;}
   require("../store").audit("hermes.teste.download",String(session.userId),String(session.userId),inst.version||"");
   teste.stream(res,inst,headers);
+  return true;
+}
+
+// ---- instalador oficial (3 Dez 2026): qualquer conta logada; é o mesmo pacote da atualização automática ------
+const installerLimiter=createLimiter({limit:3});  // por conta, por minuto: o arquivo tem ~70 MB
+async function downloadInstaller(req,res,session){
+  if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
+  if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent("/hermes/baixar"));return true;}
+  const p=upd.pkg();
+  if(!p){errorPage(res,503,"O instalador ainda não foi publicado. Volte em breve.");return true;}
+  if(req.method==="HEAD"){res.writeHead(200,headers({"Content-Type":"application/zip","Content-Length":String(p.size)}));res.end();return true;}
+  if(!installerLimiter.hit("hermes-baixar:"+session.userId).ok){errorPage(res,429,"Muitos downloads seguidos. Espere um minuto.");return true;}
+  require("../store").audit("hermes.instalador.download",String(session.userId),String(session.userId),p.version);
+  upd.stream(res,p,headers,"Hermes-Optimizer-"+p.version+".zip");
   return true;
 }
 
