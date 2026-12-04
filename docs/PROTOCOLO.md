@@ -1,6 +1,6 @@
-# Hidra AC — protocolo app ↔ servidor (v1.14 · app 1.12.0)
+# Hidra AC — protocolo app ↔ servidor (v1.15 · app 1.13.0)
 
-> Versão atual do protocolo: **v1.14** (app **1.12.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
+> Versão atual do protocolo: **v1.15** (app **1.13.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
 > (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
@@ -852,3 +852,64 @@ funcionando sem nada — só deixa de enxergar o perfil, nada quebra.
 
 Nenhuma chave obrigatoria nova, nenhum valor default novo. Quem nao quiser `FINGERPRINT_NEAR` ignora o código;
 tudo o resto é dado a mais em campos que ja existiam.
+
+## v1.15 (2026-12-04): o Hidra diz que estava olhando (app 1.13.0)
+
+Até aqui cada verificação falava quando achava alguma coisa. Quando o PC estava limpo, o servidor só via
+silêncio — e silêncio é igual a "olhou e não tinha nada" ou "a verificação morreu". Esta versão dá um número
+para o que o Hidra conseguiu ler nesta máquina, sem syscall nova: tudo já era escrito em `ctx.Stats` pelos
+checks, agora os nomes dessas leituras são declarados num lugar só (`Core/EvidenceCoverage.cs`).
+
+### `EVIDENCE_COVERAGE` — uma vez por abertura, nunca por varredura
+
+Cabeçalho da execução: quantas das fontes de evidencia estavam lendo e quais ficaram mudas.
+
+```json
+{"code":"EVIDENCE_COVERAGE","severity":"info",
+ "label":"Cobertura das fontes de evidencia",
+ "detail":"13 de 14 fontes de evidencia lendo nesta execucao; sem leitura nesta varredura: amcache",
+ "data":{"vivas":13,"total":14,
+         "fontes":{"amcache":null,"pca":103,"prefetch":288,"bam":114,"drivers":230,
+                   "modulos_do_hidra":82,"janelas":159,"threads_dos_servicos":11,"eventos_24h":4,
+                   "journal_usn":1,"aparelhos_pnp":180,"registro_do_mouse":22,
+                   "impressoes_digitais":89,"processos_elevados":167},
+         "mortas":"amcache (Amcache.hve ilegivel ou sem execucao registrada)",
+         "fase":"sem_jogo","em_jogo":false}}
+```
+
+- **Chave ausente = verificação nem foi consultada.** Sai da conta inteira (`total`) e do histórico. É por isso
+  que `drivers` some quando a política não traz assinaturas e `modulos_do_jogo` sai com o jogo fechado: fechar o
+  jogo todo dia não é fonte morta.
+- **Fonte morta leva o motivo**, quando existe explicação conhecida: `pca_disable_policy` com `1` →
+  "DisablePCA=1: o Windows parou de anotar aplicativo e driver"; `enable_prefetcher=0` → "EnablePrefetcher=0 e
+  nenhum .pf na pasta"; sem regra → "a verificacao nao leu nada nesta varredura".
+- `fontes` é objeto aninhado (nome → valor lido, `null` quando morta); `mortas` é uma string única para caber no
+  teto de chaves de `data`. Severidade `info`: cobertura não é alerta.
+- Sai **uma vez** por execução do app (na primeira varredura que tem leitura), do `Agent`, do `--selftest` e de
+  qualquer caminho que passe pelo `Scanner` — é o `Scanner` que emite, não o `Agent`.
+
+### `EVIDENCE_GAP` — a fonte que deu evidencia e parou
+
+O outro lado do silêncio: algo que estava funcionando e deixou de responder.
+
+- Só por **mudança**: a fonte precisa ter dado evidencia nesta execução e ficar zero em
+  `EvidenceRules.GapVarreduras` (= 2) varreduras **seguidas**. Quem nunca ligou (ex.: `eventos_24h` zerado o dia
+  inteiro, `processos_elevados` = 0 num PC sem elevação) nunca é acusado.
+- No máximo **1 aviso por fonte por execução**; voltou a ler, o contador zera e a fonte pode avisar de novo depois.
+- Fonte que só existe com o jogo aberto é ignorada quando `fase == sem_jogo` — fechar o jogo não vira gap.
+- `medium` durante a partida, `low` fora dela.
+
+```json
+{"code":"EVIDENCE_GAP","severity":"low",
+ "label":"amcache parou de responder",
+ "detail":"amcache: 3911 na ultima leitura com dado (2026-12-04T15:58:12Z) e zero em 2 varreduras seguidas. Amcache.hve ilegivel ou sem execucao registrada.",
+ "data":{"fonte":"amcache","stat":"amcache_files","ultima_leitura":3911,"varreduras_sem_dado":2,
+         "motivo":"Amcache.hve ilegivel ou sem execucao registrada"}}
+```
+
+`data.stat` é a chave de `ctx.Stats` que a fonte lê — dá para ligar cada acusação ao check que a escreve.
+
+### Política
+
+Nenhuma chave obrigatoria nova e nenhum default novo. Quem não quiser ignora os dois códigos; o resto do
+protocolo continua igual. Zero syscall: as duas coisas saem de números que os checks já gravavam.

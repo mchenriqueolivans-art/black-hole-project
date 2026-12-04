@@ -109,7 +109,7 @@ internal static class R20Tests
             NowUtc = Now,
         };
         var scanned = scan.Run(ctx);
-        t.Eq(scanned.Findings.Count, 3, "3 achados do teste");
+        t.Eq(scanned.Findings.Count, 3, "3 achados do teste (a cobertura v1.15 so sai quando ha stats escritos)");
         var stamped = scanned.Findings.First(f => f.Code == "FAKE");
         t.Eq(stamped.Data!["fase"].ToString(), "em_partida", "todo achado leva a fase");
         t.Eq((bool)stamped.Data!["em_jogo"]!, true, "todo achado leva em_jogo");

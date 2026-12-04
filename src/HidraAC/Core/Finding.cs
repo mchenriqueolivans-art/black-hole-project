@@ -85,6 +85,9 @@ public static class FindingCodes
     public const string EmulatorRegChanged = "EMULATOR_REG_CHANGED";
     // v1.14 (app 1.12.0): o cheat recompilado/renomeado, reconhecido pelas importacoes (nao pelo SHA-256)
     public const string FingerprintNear = "FINGERPRINT_NEAR";
+    // v1.15 (app 1.13.0): cobertura das fontes de evidencia (1 por abertura) e fonte que parou de responder
+    public const string EvidenceCoverage = "EVIDENCE_COVERAGE";
+    public const string EvidenceGap = "EVIDENCE_GAP";
 }
 
 public sealed class Finding
@@ -121,9 +124,18 @@ public sealed class Finding
             {
                 string s => Text.Truncate(s, MaxDetail),
                 bool or int or long or double => v,
+                // v1.15: dicionario plano vai inteiro como objeto (ex.: data.fontes do EVIDENCE_COVERAGE).
+                System.Collections.IDictionary dict => dict,
                 _ => Text.Truncate(v.ToString(), MaxDetail),
             };
         }
+        return this;
+    }
+
+    /// <summary>v1.15: mesmo que <see cref="With"/>, para um dicionario ja montado (EVIDENCE_COVERAGE/GAP).</summary>
+    public Finding WithAll(Dictionary<string, object?> values)
+    {
+        foreach (var (k, v) in values) With((k, v));
         return this;
     }
 

@@ -71,6 +71,9 @@ public sealed class Scanner
 {
     private readonly ICheck[] _checks;
 
+    /// <summary>v1.15: memoria das fontes de evidencia entre varreduras (cobertura 1x + fonte muda).</summary>
+    private readonly EvidenceTracker _evidence = new();
+
     public Scanner(IEnumerable<ICheck>? checks = null, InputMonitor? input = null, FingerprintCache? fingerprints = null)
     {
         _checks = (checks ?? DefaultChecks(input, fingerprints)).ToArray();
@@ -129,6 +132,14 @@ public sealed class Scanner
         }
         result.Duration = sw.Elapsed;
         result.ErrorCount = result.Errors.Count + ctx.SoftErrors;
+
+        // v1.15: por ultimo, o que as verificacoes conseguiram ver nesta leitura (tambem sai no --selftest).
+        foreach (var finding in _evidence.Avaliar(ctx.Game, ctx.Stats, ctx.NowUtc, result.ErrorCount))
+        {
+            StampGamePhase(finding, ctx.Game);
+            result.Findings.Add(finding);
+        }
+
         return result;
     }
 

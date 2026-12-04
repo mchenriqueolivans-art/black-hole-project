@@ -161,6 +161,14 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   no máximo 6 pares (4000 comparações) por varredura, `process`/`module`/`driver` primeiro (`FINGERPRINT_NEAR`,
   `medium` quando um dos lados está vivo no jogo). Cada arquivo no `/api/ac/arquivos` leva `pe_id` (16 hex) para o
   servidor correlacionar o mesmo perfil entre PCs.
+- **1.13.0 (v1.15, o Hidra diz que estava olhando)**: cobertura de evidencia em `EVIDENCE_COVERAGE` (uma vez por
+  abertura, nunca por varredura): `data.fontes` com nome → valor lido (`null` = morta), `vivas`, `total`,
+  `mortas` com o motivo deduzido dos próprios stats (`DisablePCA=1`, `EnablePrefetcher=0`, …) e a fase da
+  partida carimbada. Chave de stat ausente = verificação nem foi consultada (sai da conta: `drivers` sem
+  assinaturas na política e `modulos_do_jogo` com o jogo fechado não são fonte morta). `EVIDENCE_GAP` só por
+  mudança: a fonte precisa ter dado evidencia nesta execução e ficar zero em 2 varreduras seguidas, 1 aviso por
+  fonte, `medium` em partida e `low` fora; quem nunca ligou não é acusado. Zero syscall nova — os números já eram
+  escritos em `ctx.Stats` pelos checks; `EvidenceRules` só declara os nomes das fontes e o `Scanner` emite uma vez.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -266,3 +274,4 @@ Só no **build de teste** (`-p:HidraTestManifest=true`): HTTP é aceito para `12
 qualquer outro endereço precisa ser `https://`. O build normal só aceita `https://blackholecup.com.br`
 (ou `www.`). Sem `--server`, usa `https://blackholecup.com.br`. O token salvo vale só para o servidor em que foi
 pareado.
+

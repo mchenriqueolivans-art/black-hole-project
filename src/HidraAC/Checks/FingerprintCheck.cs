@@ -156,6 +156,9 @@ public sealed class FingerprintCheck : ICheck
                     ("motivo", PeProfileRules.Reason(pair))));
         }
 
+        // v1.15: chave plana para a cobertura de evidencia (o bloco abaixo continua feedando o --selftest).
+        ctx.Stats["fingerprints_candidates"] = candidates.Count;
+
         ctx.Stats["fingerprints"] = new
         {
             Candidates = candidates.Count,
