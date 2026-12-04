@@ -103,7 +103,7 @@ function hidraBrand(closed){
     <span class="bh-hd-brand-txt"><small>Black Hole</small><strong>Hidra AC</strong></span>
     <svg class="bh-hd-brand-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14.5 6-6 6 6 6"/></svg></button>`;
 }
-function shell(session,active,{title,titleIcon="",lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[],side=true,flash=""}){
+function shell(session,active,{title,titleIcon="",head=true,lead="",eyebrow,crumbs=[],actions="",tabs="",content,pageTitle,scripts=[],styles=[],side=true,flash=""}){
   const camp=isCampArea(active),hidraArea=isHidraArea(active);
   const sideClosed=hidraArea&&side&&require("../../src/request-context").current()?.hdSide==="fechado";
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
@@ -123,11 +123,11 @@ function shell(session,active,{title,titleIcon="",lead="",eyebrow,crumbs=[],acti
       <p class="bh-adm-who">Organização<b>${h(session.username||"conta verificada")}</b></p>
     </aside>`:""}
     <div class="bh-adm-main">
-      <header class="bh-adm-head">${trail}
+      ${head?`<header class="bh-adm-head">${trail}
         <div class="bh-adm-head-row"><div class="bh-adm-title">${eyebrow?`<span class="bh-adm-eyebrow">${h(eyebrow)}</span>`:""}<h1>${titleIcon}${h(title)}</h1>${lead?`<p>${h(lead)}</p>`:""}</div>
           ${actions?`<div class="bh-adm-actions">${actions}</div>`:""}</div>
         ${tabs}
-      </header>
+      </header>`:""}
       ${flash}${content}
     </div></div></div>`;
   // Área do Hidra (dono, 2026-12-04): sem o menu do site nem "BLACK HOLE ESPORTS". A logo do Hidra fica DENTRO do menu do lado

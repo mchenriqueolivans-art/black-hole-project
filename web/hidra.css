@@ -572,3 +572,10 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
   background:radial-gradient(120% 90% at 50% 40%,rgba(124,58,237,.10),rgba(0,0,0,.55) 70%),#05030a;box-shadow:inset 0 0 0 1px rgba(196,166,255,.06)}
 .bh-hd-blank-info{display:flex;align-items:center;gap:.5rem;padding:0 .2rem;color:var(--adm-mute,#a79fc4)}
 .bh-hd-blank-info b{font-size:.95rem;font-weight:600;color:rgba(237,233,254,.45)}
+
+/* Título da parede de telas: HIDRA SECURITY centralizado entre duas linhas finas (dono, 2026-12-04). */
+.bh-adm .bh-hd-wallhead{display:flex;align-items:center;gap:1.25rem;margin:.35rem 0 1.1rem;font-size:clamp(1.05rem,.9rem + .6vw,1.4rem);
+  font-weight:800;font-stretch:125%;letter-spacing:.32em;text-transform:uppercase;line-height:1;color:#fff;text-shadow:0 0 22px rgba(168,85,247,.45)}
+.bh-adm .bh-hd-wallhead span{flex:none;padding-left:.32em}
+.bh-adm .bh-hd-wallhead::before,.bh-adm .bh-hd-wallhead::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(167,139,250,.55))}
+.bh-adm .bh-hd-wallhead::after{background:linear-gradient(90deg,rgba(167,139,250,.55),transparent)}

@@ -180,7 +180,9 @@ function screensTab(session,tournamentId,back,demo=0){
   // Sem título, explicação nem aviso (dono, 2026-12-04: "poluição"). Telas desligadas completam a 1ª fileira só para preencher;
   // ui/hidra-painel.js esconde as que passariam para a 2ª fileira.
   const blanks=Array.from({length:8},()=>`<li class="bh-hd-blank" aria-hidden="true"><div class="bh-hd-blank-img">${OFF_ICON}</div><div class="bh-hd-blank-info"><span class="bh-hd-dot" data-on="0"></span><b>Tela desligada</b></div></li>`).join("");
-  return demoBar+`<ul class="bh-hd-screens" aria-label="Telas dos jogadores">${cards}${blanks}</ul>`;
+  // Título da parede (dono, 2026-12-04): "HIDRA SECURITY" no meio, entre duas linhas finas.
+  const wallHead=`<h1 class="bh-hd-wallhead"><span>Hidra Security</span></h1>`;
+  return wallHead+demoBar+`<ul class="bh-hd-screens" aria-label="Telas dos jogadores">${cards}${blanks}</ul>`;
 }
 
 /** Alerta que aponta para um arquivo já visto (com impressão digital): "Marcar arquivo como cheat". */
@@ -300,7 +302,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
   // Sem a faixa "Hidra System desligado" nas abas (dono, 2026-12-04: aviso que fica aparecendo é poluição); o estado fica nos Controles do Ao vivo.
   // Telas agora fica no menu como as outras abas (dono, 2026-12-04): para ganhar espaço, recolha o menu clicando na logo.
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:current==="telas"?{eyebrow:""}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:current==="telas"?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 
