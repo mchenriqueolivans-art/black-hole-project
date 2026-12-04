@@ -14,12 +14,6 @@ const {assetUrl}=require("../../src/static-assets");
 
 const HERMES_PLANS=["hermes-15-dias","hermes-30-dias","hermes-3-meses","hermes-1-ano"];
 const MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-6-meses":6,"hermes-1-ano":12};
-const HIDRA_PROMISES=[
-  ["Tela ao vivo","a organização acompanha a partida"],
-  ["PC verificado","arquivos e programas suspeitos"],
-  ["Jogo limpo","quem trapaceia vai para a revisão"],
-  ["Grátis nos campeonatos","exigido nas copas da Black Hole"]
-];
 const KITS=[
   ["kit-casaco-fem-1","Kit Casaco Feminino","Casaco branco ou preto e calça"],
   ["kit-casaco-masc-1","Kit Casaco Masculino","Casaco branco ou preto, calça e tênis"],
@@ -107,18 +101,49 @@ function hermesPane(session,plans,{csrf,payOn,error}){
     </form>
   </div>`;
 }
+// Dono, 4 Dez 2026 ("deixa ele mais bonito e põe a logo nova"): destaque do Hidra no mesmo formato do Hermes —
+// faixa com a logo nova (escudo dos 3 dragões) e 4 promessas com ícone; embaixo os passos (os mesmos de /hidra).
 // 2026-12-03 (dono): download do Hidra bloqueado na loja para todo mundo (sem link, botão travado).
+const HIDRA_ICON={
+  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/>',
+  shield:'<path d="M12 3 4 6v6c0 5 3.4 8.2 8 9 4.6-.8 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  ticket:'<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M12 6v12" stroke-dasharray="2 2"/>'
+};
+const HIDRA_PERKS=[
+  ["eye","Tela ao vivo","A organização acompanha a partida"],
+  ["scan","PC verificado","Arquivos e programas suspeitos"],
+  ["shield","Jogo limpo","Quem trapaceia vai para a revisão"],
+  ["ticket","Grátis nos campeonatos","Exigido nas copas da Black Hole"]
+];
+const HIDRA_STEPS=[
+  ["Inscreva-se","Entre num campeonato da Black Hole."],
+  ["Copie o código","Na sala do campeonato aparece o botão Copiar código no seu card."],
+  ["Cole no Hidra","Ele fica perto do relógio do Windows e trabalha sozinho."]
+];
+const hidraSvg=name=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HIDRA_ICON[name]}</svg>`;
 function hidraPane(){
-  return `<div class="bh-st-pane" data-st-pane="hidra" hidden>
-    <div class="bh-st-text">
-      <span class="bh-st-kick">● Nos campeonatos</span>
-      <h2 class="bh-st-title">Hidra <span>AC</span></h2>
-      <p class="bh-st-sub">Jogue contra quem joga limpo.</p>
-      <div class="bh-st-free"><span aria-hidden="true">🎟</span><span><b>Grátis</b><small>para quem joga os campeonatos · download fechado por enquanto</small></span></div>
-      <div class="bh-st-actions"><span class="bh-st-buy is-off" aria-disabled="true">🔒 Download bloqueado</span><a class="bh-st-btn" href="/hidra">Como funciona</a></div>
+  return `<div class="bh-st-pane is-hermes is-hidra" data-st-pane="hidra" hidden>
+    <div class="bh-hx-banner is-hidra">
+      <img class="bh-hd-dragon" src="${assetUrl("images/hidra-dragao.webp")}" alt="" width="435" height="700" loading="lazy" decoding="async">
+      <div class="bh-hx-head">
+        <span class="bh-st-kick">● Anti-cheat dos campeonatos</span>
+        <h2 class="bh-st-title">Hidra <span>AC</span></h2>
+        <p class="bh-st-sub">Jogue contra quem joga limpo.</p>
+      </div>
+      <ul class="bh-hx-perks">${HIDRA_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${hidraSvg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
+      <img class="bh-hd-logo" src="${assetUrl("images/hidra-security.webp")}" alt="Hidra Security" width="620" height="620" loading="lazy" decoding="async">
     </div>
-    <ul class="bh-st-checks">${HIDRA_PROMISES.map(check).join("")}</ul>
-    <div class="bh-st-art is-hidra"><img src="${assetUrl("images/hidra-logo-roxa.webp")}" alt="Hidra AC" width="390" height="360"></div>
+    <div class="bh-hx-buy">
+      <div class="bh-hx-choose">
+        <h2 class="bh-hx-pick">Como funciona</h2>
+        <ol class="bh-hd-steps">${HIDRA_STEPS.map(([t,d],i)=>`<li><em>${i+1}</em><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ol>
+      </div>
+      <div class="bh-hx-pay">
+        <div class="bh-hd-free"><b>Grátis</b><small>para quem joga os campeonatos</small></div>
+        <div class="bh-st-actions"><span class="bh-st-buy is-off" aria-disabled="true">🔒 Download bloqueado</span><a class="bh-st-btn" href="/hidra">Página do Hidra</a></div>
+      </div>
+    </div>
   </div>`;
 }
 const colors=`<span class="bh-st-label">Cor</span><div class="bh-st-colors"><span class="is-on"><i class="is-black"></i>Preto</span><span><i class="is-white"></i>Branco</span></div>`;
@@ -156,7 +181,7 @@ function bagPane(){
 }
 function switcher(show){
   const items=[...(show.hermes?[["hermes",assetUrl("images/hermes-logo.webp"),"Hermes Optimizer","Otimizador"]]:[]),
-    ["hidra",assetUrl("images/hidra-logo-roxa.webp"),"Hidra AC","Nos campeonatos"],
+    ["hidra",assetUrl("images/hidra-emblema.webp"),"Hidra AC","Anti-cheat"],
     ["colecao",img("kit-casaco-fem-1"),"Coleção 2026","Roupas"],
     ["mochila",img("mochila-1"),"Mochila","Acessórios"]];
   return `<div class="bh-st-switch" role="tablist" aria-label="Destaques da loja">${items.map(([id,src,name,sub],i)=>`<button type="button" role="tab" data-st-show="${id}" aria-selected="${i===0}"><img src="${src}" alt="" width="44" height="44"><span><b>${h(name)}</b><small>${h(sub)}</small></span></button>`).join("")}</div>`;
@@ -183,7 +208,7 @@ function showcase(session,products,{hermesVisible=false,error=""}={}){
   const payOn=Boolean(config.paymentsEnabled);
   const panes=(show.hermes?hermesPane(session,plans,{csrf,payOn,error}):"")+hidraPane().replace(show.hermes?"":" hidden","")+kitPane()+bagPane();
   const progs=[...(show.hermes?[programCard("hermes","Hermes Optimizer","Otimizador de PC",`a partir de ${money(plans[0].price_cents)}`,"#destaque","images/hermes-logo.webp",440,440)]:[]),
-    programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-logo-roxa.webp",390,360)];
+    programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-security.webp",620,620)];
   const total=GRID.length+progs.length,count=cat=>cat==="programas"?progs.length:GRID.filter(p=>p.cat===cat).length;
   const tabs=[["tudo","Todos",total],["roupas","Roupas",count("roupas")],["acessorios","Acessórios",count("acessorios")],["programas","Programas",count("programas")]];
   return `<section class="bh-st" id="destaque" data-st>
