@@ -112,7 +112,7 @@ function shell(session,active,{title,lead="",eyebrow,crumbs=[],actions="",tabs="
     </aside>`:""}
     <div class="bh-adm-main">
       <header class="bh-adm-head">${trail}
-        <div class="bh-adm-head-row"><div class="bh-adm-title"><span class="bh-adm-eyebrow">${h(eyebrow)}</span><h1>${h(title)}</h1>${lead?`<p>${h(lead)}</p>`:""}</div>
+        <div class="bh-adm-head-row"><div class="bh-adm-title">${eyebrow?`<span class="bh-adm-eyebrow">${h(eyebrow)}</span>`:""}<h1>${h(title)}</h1>${lead?`<p>${h(lead)}</p>`:""}</div>
           ${actions?`<div class="bh-adm-actions">${actions}</div>`:""}</div>
         ${tabs}
       </header>

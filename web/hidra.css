@@ -436,13 +436,13 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 /* ---- Controles do Ao vivo (dono, 2026-12-04: "dashboard em cima, botões embaixo"; depois "menos poluição, letras melhores") ----
    Uma fonte (a do site), pesos 500/600/700, nada de caixa-alta além do estado do sistema, texto mínimo ~13px,
    roxo e preto; verde/vermelho só no ligar/desligar e no banir. */
-.bh-hd-sys-chip{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .75rem;margin:0 0 1.25rem;padding:.65rem 1rem;border-radius:14px;
-  text-decoration:none;color:rgba(237,233,254,.92);font-size:.9rem;border:1px solid rgba(214,196,255,.14);background:rgba(10,6,20,.55)}
+.bh-hd-sys-chip{display:inline-flex;align-items:center;gap:.45rem;padding:.22rem .7rem;border-radius:999px;
+  text-decoration:none;color:rgba(237,233,254,.85);font-size:.8rem;line-height:1.2;border:1px solid rgba(214,196,255,.12);background:rgba(10,6,20,.5)}
 .bh-hd-sys-chip b{font-weight:700;color:#86efac}
 .bh-hd-sys-chip[data-on="0"] b{color:#fda4af}
 .bh-hd-sys-chip small{font-size:.82rem;color:var(--adm-mute,#a79fc4)}
 .bh-hd-sys-chip:hover{border-color:rgba(196,166,255,.35)}
-.bh-hd-sys-dot{flex:none;width:.6rem;height:.6rem;border-radius:50%;background:#22c55e;animation:bh-hidra-live2 2s ease-out infinite}
+.bh-hd-sys-dot{flex:none;width:.45rem;height:.45rem;border-radius:50%;background:#22c55e;animation:bh-hidra-live2 2s ease-out infinite}
 [data-on="0"] .bh-hd-sys-dot{background:#f43f5e;animation:none}
 
 .bh-hd-ctl{margin-top:2.25rem;scroll-margin-top:1rem}
@@ -542,3 +542,8 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-table th{text-transform:none;letter-spacing:0;font-size:.85rem;font-weight:600}
 .bh-adm .bh-hd-reasons{font-size:.85rem;gap:.35rem}
 .bh-adm .bh-hd-reasons small{font-size:.8rem;font-weight:600}
+
+/* Ao vivo (dono, 2026-12-04): faixa fininha do Hidra System + filtro de campeonato na mesma linha. */
+.bh-hd-topline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin:0 0 1rem}
+.bh-hd-topline .bh-hd-filter{margin:0}
+.bh-hd-topline .bh-hd-filter .bh-input{padding:.3rem .6rem;font-size:.82rem;min-height:0;height:auto}

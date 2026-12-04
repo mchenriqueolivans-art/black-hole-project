@@ -32,7 +32,7 @@ const stateLine=s=>s.at?`${s.on?"Ligado":"Desligado"} por ${h(s.by)} · ${h(when
 function systemChip(){
   const s=systemState();
   return `<a class="bh-hd-sys-chip" href="#controles" data-on="${s.on?"1":"0"}"><span class="bh-hd-sys-dot" aria-hidden="true"></span>
-    <span>Hidra System <b>${s.on?"ligado":"desligado"}</b></span><small>${stateLine(s)}</small></a>`;
+    <span>Hidra System <b>${s.on?"ligado":"desligado"}</b></span></a>`;
 }
 
 const DONE={

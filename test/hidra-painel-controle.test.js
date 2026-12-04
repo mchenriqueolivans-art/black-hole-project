@@ -116,7 +116,7 @@ test("Marcar suspeito: vira Suspeito no veredito, na fila, na tabela e no perfil
   assert.equal(V.summary().suspeito,1);
   assert.equal((await ctl("/admin/hidra/suspeito",{acao:"marcar",discord_id:ana,motivo:"de novo"})).status,409,"não marca duas vezes");
   const live=await (await get("/admin/hidra?alvo="+ana)).text();
-  assert.match(live,/Ana Jogadora<\/b><\/a> <span class="bh-hd-verdict" data-v="suspeito">/,"selo na tabela de PCs");
+  assert.match(await (await get("/admin/hidra/jogador/"+ana)).text(),/data-v="suspeito"/,"selo na página do jogador (a tabela de PCs saiu do Ao vivo)");
   assert.match(live,/Tirar suspeita/,"o botão vira Tirar suspeita");
   assert.match(live,/mira estranha na final/);
   assert.match(await (await get("/admin/hidra?aba=fila")).text(),/Marcado suspeito pela staff · mira estranha na final/);

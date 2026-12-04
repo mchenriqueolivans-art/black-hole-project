@@ -85,7 +85,6 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   const live=await (await get("/admin/hidra",sOrg)).text();
   assert.match(live,/Ana/);
   assert.match(live,/Alerta/);
-  assert.match(live,/DiagTrack/);
   const alerts=await (await get("/admin/hidra?aba=alertas",sOrg)).text();
   assert.match(alerts,/Driver suspeito carregado/);
   const img=await get("/admin/hidra/print/"+printId,sOrg);

@@ -111,26 +111,14 @@ function adminKit(){return require("./admin");}
 const form=(session,action,fields,label,variant="ghost",back="")=>`<form method="post" action="${h(action)}" class="bh-hd-inline">${adminKit().csrf(session)}${back?`<input type="hidden" name="voltar" value="${h(back)}">`:""}${Object.entries(fields).map(([k,v])=>`<input type="hidden" name="${h(k)}" value="${h(String(v))}">`).join("")}${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
 
 function liveTab(session,tournamentId,back,{target="",done=""}={}){
-  const {panel,table}=adminKit();
+  const {panel}=adminKit();
   const board=hidra.liveBoard({tournamentId});
-  const now=Date.now();
   const count=st=>board.devices.filter(d=>d.status===st).length;
   const events=store.tournaments().filter(t=>t.status==="open"||t.status==="closed").slice(0,40);
   const picker=`<form method="get" action="/admin/hidra" class="bh-hd-filter"><label for="hd-t" class="bh-visually-hidden">Campeonato</label>
     <select class="bh-input" id="hd-t" name="torneio" data-hidra-autosubmit aria-label="Campeonato"><option value="">Todos os PCs</option>
     ${events.map(t=>`<option value="${Number(t.id)}"${Number(t.id)===tournamentId?" selected":""}>${h(t.title)}${t.status==="closed"?" · em andamento":""}</option>`).join("")}</select>
     <noscript><button class="bh-btn" type="submit">Filtrar</button></noscript></form>`;
-  // Selo do veredito na tabela (dono, 2026-12-04): Suspeito (alertas ou marcado pela staff) e Detectado (banido).
-  const verdicts=require("../../src/hidra-veredito").verdicts();
-  const seal=id=>{const v=verdicts.get(String(id));return v&&v.verdict!=="limpo"?" "+require("./hidra-fila").verdictBadge(v):"";};
-  const rows=board.devices.map(d=>`<tr data-st="${h(d.status)}">
-      <td><a href="/admin/hidra/jogador/${h(d.discord_id)}"><b>${h(d.name)}</b></a>${seal(d.discord_id)}<small class="bh-hd-sub">${h(d.device_name)} · v${h(d.app_version||"?")}${d.monitors>1?` · <span class="bh-hd-warn">${d.monitors} monitores</span>`:""}${d.admin?"":" · sem admin"}</small></td>
-      <td>${pill(d.status)}${d.debugger?' <span class="bh-hd-sev" data-sev="high">Depurador</span>':""}</td>
-      <td>${h(gameName(d.game_id))}</td>
-      <td>${d.servicesOff.length?`<span class="bh-hd-warn">${h(d.servicesOff.join(", "))}</span>`:"Todos ligados"}</td>
-      <td>${d.open_alerts?`<a class="bh-hd-warn" href="/admin/hidra/jogador/${h(d.discord_id)}">${d.open_alerts} alerta(s)</a>`:"—"}</td>
-      <td>${h(ago(d.last_seen,now))}${d.last_print?` · <a href="/admin/hidra/print/${Number(d.last_print)}" target="_blank" rel="noopener">último print</a>`:""}</td>
-    </tr>`).join("");
   const missing=board.missing.length?panel("Inscritos sem o Hidra AC",`<ul class="bh-hd-missing">${board.missing.map(m=>`<li><a href="/admin/hidra/jogador/${h(m.discord_id)}">${h(m.name)}</a></li>`).join("")}</ul>`,
     {hint:"Jogadores deste campeonato que nunca conectaram o app. Cobre antes de começar a partida."}):"";
   // Atalhos em destaque (dono, 2026-12-03: "dando destaque a telas, alertas..."): o que a staff mais abre, com o número na cara.
@@ -147,10 +135,8 @@ function liveTab(session,tournamentId,back,{target="",done=""}={}){
   </nav>`;
   const C=require("./hidra-controle");
   // Dashboard em cima, botões embaixo (dono, 2026-12-04). No topo fica só o estado do Hidra System (atalho para os Controles).
-  return `${C.systemChip()}${heroes}
-    ${panel("PCs conectados",table("PCs com o Hidra AC",'<th>Jogador</th><th>Situação</th><th>Jogo aberto</th><th>Serviços</th><th>Alertas</th><th>Último sinal</th>',rows,
-      tournamentId?"Nenhum jogador deste campeonato conectou o Hidra AC.":"Nenhum PC conectado agora.",6),
-      {hint:"Atualiza sozinho a cada 10 s.",actions:picker,flush:true})}
+  // Sem a tabela "PCs conectados" (dono, 2026-12-04: os jogadores já ficam na aba Jogadores).
+  return `<div class="bh-hd-topline">${C.systemChip()}${events.length?picker:""}</div>${heroes}
     ${missing}
     ${C.controls(session,back,{target,tournamentId,done})}`;
 }
@@ -295,7 +281,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
       <td><a href="/admin/hidra/jogador/${h(b.discord_id)}">${h(b.name)}</a></td><td>${h(b.reason)}</td><td>${h(when(b.created_at))}</td>
       <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),
     {hint:"O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.",flush:true});
-  const TITLES={"ao-vivo":["Ao vivo","Quem está jogando com o Hidra AC agora. Os controles ficam embaixo."],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
+  const TITLES={"ao-vivo":["Ao vivo",""],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
     fila:["Fila de revisão"+(suspects?" ("+suspects+")":""),"O Hidra dá um veredito para cada jogador. Aqui ficam só os suspeitos: a staff olha esta fila, não o painel inteiro."],
     alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
@@ -309,7 +295,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   if(current==="telas")return shell(session,"hidra-telas",{title:TITLES.telas[0],pageTitle:"Hidra AC · Telas",lead:TITLES.telas[1],
     crumbs:[["Hidra AC","/admin/hidra"],["Telas"]],actions:c.button({label:"← Voltar",href:"/admin/hidra"+(tournamentId?"?torneio="+Number(tournamentId):""),variant:"ghost",size:"sm"}),
     content,styles:["hidra.css"],scripts:["ui/hidra-painel.js","ui/hidra-calma.js"],side:false});
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:""}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 
