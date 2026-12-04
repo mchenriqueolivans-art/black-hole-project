@@ -269,14 +269,16 @@ function alertsHref(o={}){
   if(!fit(u))u=alertsUrl({...o,q:"",jogo:""});
   return u;
 }
-function alertsUrl({grav="",jogo="",torneio=null,q=""}={}){
+function alertsUrl({grav="",jogo="",torneio=null,q="",ver=""}={}){
   const p=["aba=alertas"];
   if(GRAV[grav])p.push("grav="+grav);
   if(jogo)p.push("jogo="+urlPart(jogo));
   if(torneio)p.push("torneio="+Number(torneio));
   if(q)p.push("q="+urlPart(q));
+  if(ID_RE.test(String(ver||"")))p.push("ver="+ver);
   return "/admin/hidra?"+p.join("&");
 }
+const ID_RE=/^\d{16,22}$/;
 const fold=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const ICON_SHIELD_OK='<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5 39 10.5v11.2c0 9.6-6.3 17.4-15 20.8-8.7-3.4-15-11.2-15-20.8V10.5z"/><path class="ok" d="m16.8 24.2 5 5 9.4-10"/></svg>';
 const ICON_FILTER_OFF='<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M8 11h32L28 25.5V37l-8 4V25.5z"/><path class="ok" d="m31 31 8 8m0-8-8 8"/></svg>';
@@ -296,8 +298,13 @@ function alertRow(session,f,back,now){
     </li>`;
 }
 
-/** Um cartão por jogador, com o pior alerta dele dando a cor. A ordem segue a do servidor (graves e mais novos primeiro). */
-function alertGroups(session,list,back,now){
+/**
+ * Um cartão por jogador (dono, 2026-12-04): fechado mostra a foto na cor do pior alerta, o nome, o número de alertas
+ * ao lado e o botão AVALIAR; ao clicar abre para baixo com os alertas. Depois de Descartar/Confirmar a página volta
+ * com o mesmo cartão aberto (?ver=ID), para seguir revisando sem procurar de novo.
+ */
+const CHEVRON='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>';
+function alertGroups(session,list,backFor,now,openId=""){
   const groups=new Map();
   for(const f of list){
     const k=String(f.discord_id);
@@ -306,17 +313,18 @@ function alertGroups(session,list,back,now){
   }
   return [...groups.values()].map(g=>{
     const worst=g.items.some(f=>f.severity==="high")?"high":"medium";
-    const n=g.items.length;
+    const n=g.items.length,back=backFor(g.id);
     const initial=(String(g.name||"?").trim()[0]||"?").toUpperCase();
-    return `<section class="bh-hd-alg" data-sev="${worst}" aria-label="${h(g.name)}: ${n} ${n===1?"alerta":"alertas"}">
-      <header class="bh-hd-alg-head"><span class="bh-hd-alg-av" aria-hidden="true">${h(initial)}</span>
-        <div class="bh-hd-alg-who"><a href="/admin/hidra/jogador/${h(g.id)}"><b>${h(g.name)}</b></a><small>${n} ${n===1?"alerta":"alertas"} · ${h([...g.devices].join(", "))}</small></div>
-        <a class="bh-hd-alg-open" href="/admin/hidra/jogador/${h(g.id)}">Abrir jogador<span aria-hidden="true"> →</span></a></header>
-      <ul class="bh-hd-als">${g.items.map(f=>alertRow(session,f,back,now)).join("")}</ul></section>`;
+    return `<details class="bh-hd-alg" data-sev="${worst}" id="al-${h(g.id)}"${g.id===openId?" open":""}>
+      <summary class="bh-hd-alg-head"><span class="bh-hd-alg-av" aria-hidden="true">${h(initial)}</span>
+        <span class="bh-hd-alg-who"><span class="bh-hd-alg-line"><b>${h(g.name)}</b><span class="bh-hd-alg-count">${n} ${n===1?"alerta":"alertas"}</span></span><small>${h([...g.devices].join(", "))}</small></span>
+        <span class="bh-hd-alg-go"><span class="is-closed">Avaliar</span><span class="is-open">Fechar</span>${CHEVRON}</span></summary>
+      <ul class="bh-hd-als">${g.items.map(f=>alertRow(session,f,back,now)).join("")}</ul>
+      <p class="bh-hd-alg-foot"><a href="/admin/hidra/jogador/${h(g.id)}">Ver perfil do jogador<span aria-hidden="true"> →</span></a></p></details>`;
   }).join("");
 }
 
-function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",now=Date.now()}={}){
+function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Date.now()}={}){
   const all=hidra.findings({status:"open",limit:5000});
   grav=GRAV[grav]?grav:"";
   q=String(q||"").trim().slice(0,40);
@@ -361,14 +369,14 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",now=Date.now(
     </form>`;
 
   const empty=(icon,title,text,extra="")=>`<div class="bh-hd-alempty">${icon}<h2>${title}</h2><p>${text}</p>${extra}</div>`;
-  const body=list.length?`<div class="bh-hd-algs">${alertGroups(session,list,back,now)}</div>`
+  const body=list.length?`<div class="bh-hd-algs">${alertGroups(session,list,id=>alertsHref({grav,jogo,torneio:tournamentId,q,ver:id}),now,String(ver||""))}</div>`
     :all.length?empty(ICON_FILTER_OFF,"Nada com esses filtros",`Há ${all.length} ${all.length===1?"alerta aberto":"alertas abertos"} fora deste filtro.`,'<a class="bh-hd-albar-clear" href="/admin/hidra?aba=alertas">Limpar filtros</a>')
     :empty(ICON_SHIELD_OK,"Tudo limpo","Nenhum alerta grave ou médio esperando revisão.");
   const cut=matched.length>SHOW?`<p class="bh-hd-sub">Mostrando os ${SHOW} mais importantes de ${matched.length}. Revise estes para ver os próximos.</p>`:"";
   return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${stats}${bar}${cut}${body}`;
 }
 
-function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done="",grav="",jogo=""}={}){
+function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done="",grav="",jogo="",ver=""}={}){
   const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
@@ -386,7 +394,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   else if(current==="assinaturas")content=require("./hidra-assinaturas").signaturesTab(session,back);
   else if(current==="auditoria")content=J.auditTab(session,{only:["acoes","acessos"].includes(auditType)?auditType:""});
   else if(current==="acoes")content=actionsTab(session,back);
-  else if(current==="alertas")content=alertsTab(session,{tournamentId,q,grav,jogo});
+  else if(current==="alertas")content=alertsTab(session,{tournamentId,q,grav,jogo,ver});
   else content=panel("Banidos do Hidra AC",table("Banidos",'<th>Jogador</th><th>Motivo</th><th>Desde</th><th>Ação</th>',banned.map(b=>`<tr>
       <td><a href="/admin/hidra/jogador/${h(b.discord_id)}">${h(b.name)}</a></td><td>${h(b.reason)}</td><td>${h(when(b.created_at))}</td>
       <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),

@@ -44,7 +44,9 @@ test("aba Alertas: título no meio, contadores, agrupado por jogador e filtro de
   assert.doesNotMatch(all,/Alertas abertos/,"sem o quadro antigo");
   assert.match(all,/<b>1<\/b><span>Graves<\/span>/);
   assert.match(all,/<b>1<\/b><span>Médios<\/span>/);
-  assert.match(all,/class="bh-hd-alg"[^>]*aria-label="Lia Alerta: 2 alertas"/,"um cartão por jogador, sem o alerta leve");
+  assert.ok(all.includes(`<details class="bh-hd-alg" data-sev="high" id="al-${player}">`),"um cartão por jogador, fechado");
+  assert.match(all,/<b>Lia Alerta<\/b><span class="bh-hd-alg-count">2 alertas<\/span>/,"nº de alertas ao lado do nome, sem o leve");
+  assert.match(all,/<span class="is-closed">Avaliar<\/span>/);
   assert.match(all,/<details class="bh-hd-al-more"><summary>Detalhes<\/summary><code class="bh-hd-detail">cheat.exe/,"detalhe técnico fechado");
   const graves=await (await get("/admin/hidra?aba=alertas&grav=grave")).text();
   assert.match(graves,/Programa suspeito aberto/);
@@ -56,11 +58,12 @@ test("aba Alertas: título no meio, contadores, agrupado por jogador e filtro de
 test("Descartar volta para a mesma tela filtrada e conta em Revisados hoje",async()=>{
   const html=await (await get("/admin/hidra?aba=alertas&grav=grave")).text();
   const back=backOf(html);
-  assert.ok(back.length&&back.every(b=>b==="/admin/hidra?aba=alertas&grav=grave"),"voltar mantém o filtro");
+  assert.ok(back.length&&back.every(b=>b==="/admin/hidra?aba=alertas&grav=grave&ver="+player),"voltar mantém o filtro e o cartão aberto: "+back.join(" "));
   const id=store.row("SELECT id FROM hidra_findings WHERE severity='high' AND status='open'").id;
   const r=await form("/admin/hidra/achado",{id,acao:"dismiss",voltar:back[0]});
   assert.equal(r.status,302);
-  assert.match(r.headers.get("location"),/^\/admin\/hidra\?aba=alertas&grav=grave/);
+  assert.match(r.headers.get("location"),/^\/admin\/hidra\?aba=alertas&grav=grave&ver=\d+/);
+  assert.ok((await (await get("/admin/hidra?aba=alertas&ver="+player)).text()).includes(`id="al-${player}" open>`),"volta com o cartão aberto");
   assert.match(await (await get("/admin/hidra?aba=alertas")).text(),/<b>1<\/b><span>Revisados hoje<\/span>/);
 });
 
