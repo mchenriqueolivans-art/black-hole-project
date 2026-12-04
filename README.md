@@ -210,6 +210,15 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   comparação memorizada (`near_compared`/`near_memo` no `--selftest`) e `data.contexto` (mesmo caminho, mesma
   pasta, existe, outra prova, APIs fora do runtime, passada, `perfil_imp`) — só informativo, nada é rebaixado.
   Ver `docs/PROTOCOLO.md`, v1.16.
+- **Aprimoramentos da 1.13.0 (aditivos, sem versão nova ainda)**: a cobertura de evidência roda isolada (se ela
+  falhar, a varredura sai inteira com um erro `evidence:` a mais). Verificação que lança exceção antes de gravar o
+  stat conta como "falhou" em vez de sumir da conta: `EVIDENCE_COVERAGE.data.falharam` (fonte → exceção) e
+  `EVIDENCE_GAP` com `data.causa` (`zero`|`falha`) e `data.erro`. O gap re-arma depois de 2 leituras boas seguidas,
+  com teto de 3 avisos por fonte por execução (`data.aviso`), e um aviso `low` ainda aberto sobe uma única vez
+  para `medium` quando a partida começa (`data.escalado`, `data.continua_desde`). A cobertura ganha
+  `data.motivos` (fonte → motivo, inteiro; `data.mortas` igual) e o gap ganha `data.detalhe_fonte` (USN sem
+  journal × sem acesso, erro do registro do mouse, política do PCA, EnablePrefetcher). Ver `docs/PROTOCOLO.md`,
+  v1.17.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a

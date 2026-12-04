@@ -163,6 +163,370 @@ internal static class R21Tests
         t.True(json.Contains("\"fontes\":{"), "fontes sai como objeto");
         t.True(json.Contains("\"amcache\":null"), "morta = null no JSON");
         t.True(json.Contains("\"varreduras_sem_dado\"") == false, "cobertura nao leva campo de gap");
+
+        // ---------------------------------------------------------------- aprimoramentos da 1.13.0 (ramo aprimora-drael)
+        Aprimoramentos(t);
+    }
+
+    // ==================================================================================================================
+    // Aprimoramentos da 1.13.0 (ramo aprimora-drael). Tudo aditivo: nenhuma assercao acima mudou.
+    // ==================================================================================================================
+    private static void Aprimoramentos(T t)
+    {
+        var relogio = Now;
+        DateTime Prox() => relogio = relogio.AddSeconds(30);
+
+        // ---------------------------------------------------------------- 1. Avaliar isolado
+        t.Group("Aprimora 1.13.0: avaliacao da fonte nunca lanca");
+        var motivoQuebrado = new EvidenceSource("x", "x", _ => 0, _ => throw new InvalidOperationException("regra quebrada"));
+        Evidence? ev1 = null;
+        var lancou1 = false;
+        try { ev1 = motivoQuebrado.Avaliar(new Dictionary<string, object> { ["x"] = 0 }); }
+        catch (Exception) { lancou1 = true; }
+        t.False(lancou1, "Motivo que lanca nao derruba Avaliar");
+        t.False(ev1?.Viva ?? true, "a fonte continua morta");
+        t.Eq(ev1?.Motivo, EvidenceSource.MotivoPadrao, "motivo quebrado cai no motivo padrao");
+
+        var detalheQuebrado = new EvidenceSource("x", "x", _ => 0, Detalhe: _ => throw new InvalidOperationException());
+        var ev1b = detalheQuebrado.Avaliar(new Dictionary<string, object> { ["x"] = 0 });
+        t.True(ev1b is not null && ev1b.Detalhe is null, "Detalhe que lanca vira null, sem derrubar");
+
+        var decimalGrande = new EvidenceSource("x", "x", s => EvidenceRules.De(s["x"]));
+        Evidence? ev2 = null;
+        var lancou2 = false;
+        try { ev2 = decimalGrande.Avaliar(new Dictionary<string, object> { ["x"] = decimal.MaxValue }); }
+        catch (Exception) { lancou2 = true; }
+        t.False(lancou2, "decimal.MaxValue (OverflowException) nao derruba Avaliar");
+        t.Eq(ev2?.Valor ?? -1, 0L, "estouro vira zero");
+
+        t.Group("Aprimora 1.13.0: cobertura que lanca nao apaga a varredura");
+        var fonteRuim = new EvidenceSource("ruim", "ruim", _ => throw new ArgumentException("fora do filtro de proposito"));
+        var scanRuim = new Scanner(new ICheck[] { new HighCheck() }, new EvidenceTracker(new[] { fonteRuim }));
+        ScanResult? rRuim = null;
+        var lancou3 = false;
+        using (var ctxRuim = NovoCtx(GameSnapshot.None))
+        {
+            try { rRuim = scanRuim.Run(ctxRuim); }
+            catch (Exception) { lancou3 = true; }
+        }
+        t.False(lancou3, "Scanner.Run nao lanca");
+        t.True(rRuim?.Findings.Any(f => f.Code == FindingCodes.ProcessMatch && f.Severity == Severity.High) == true,
+            "o achado HIGH do check continua no resultado");
+        t.True(rRuim?.Errors.Any(e => e.StartsWith("evidence:", StringComparison.Ordinal)) == true, "erro registrado como evidence:");
+        t.Eq(rRuim?.ErrorCount ?? 0, 1, "e conta como erro de verificacao");
+        var trTesteInj = new EvidenceTracker(new[] { new EvidenceSource("so_essa", "k", s => EvidenceRules.DeNumero(s, "k")) });
+        var covInj = trTesteInj.Avaliar(GameSnapshot.None, new Dictionary<string, object> { ["k"] = 4, ["amcache_files"] = 9 }, Now);
+        t.Eq((int)covInj.Single().Data!["total"]!, 1, "tracker injetado usa so a propria lista de fontes");
+
+        // ---------------------------------------------------------------- 2. verificacao que lanca = falhou
+        t.Group("Aprimora 1.13.0: verificacao que lanca conta como falhou");
+        var flaky = new AmcacheFlaky(5, new UnauthorizedAccessException("negado"), new UnauthorizedAccessException("negado"));
+        var scanFlaky = new Scanner(new ICheck[] { flaky });
+        ScanResult RodarFlaky()
+        {
+            using var c = NovoCtx(GameSnapshot.None);
+            return scanFlaky.Run(c);
+        }
+        var f1 = RodarFlaky();
+        t.Eq(f1.Findings.Count(f => f.Code == FindingCodes.EvidenceCoverage), 1, "1a varredura: cobertura");
+        var f2 = RodarFlaky();
+        t.Eq(f2.Findings.Count(f => f.Code == FindingCodes.EvidenceGap), 0, "1a falha ainda nao acusa");
+        t.True(f2.Errors.Any(e => e.StartsWith("amcache: UnauthorizedAccessException", StringComparison.Ordinal)),
+            "o erro do check continua em Errors como antes");
+        var f3 = RodarFlaky();
+        var gapFalha = f3.Findings.Where(f => f.Code == FindingCodes.EvidenceGap).ToList();
+        t.Eq(gapFalha.Count, 1, "2 falhas seguidas depois de ter dado dado: 1 EVIDENCE_GAP");
+        if (gapFalha.Count == 1)
+        {
+            var gf = gapFalha[0];
+            t.Eq(gf.Data!["fonte"], (object)"amcache", "data.fonte");
+            t.Eq(gf.Data!["causa"], (object)"falha", "data.causa = falha");
+            t.Eq(gf.Data!["erro"], (object)"UnauthorizedAccessException", "data.erro = tipo da excecao");
+            t.True(gf.Detail.Contains("falhou em 2 varreduras seguidas"), "detail diz que a verificacao falhou");
+            t.False(gf.Detail.Contains("e zero em"), "e nao diz zero");
+            t.Eq(gf.Severity, "low", "fora da partida continua low");
+            t.Eq((long)gf.Data!["ultima_leitura"], 5L, "ultima leitura com dado");
+        }
+        t.True(f3.Errors.Any(e => e.StartsWith("amcache:", StringComparison.Ordinal)), "Errors segue com o item do check");
+
+        t.Group("Aprimora 1.13.0: check pulado de proposito continua sem gap");
+        var pulado = new AmcacheFlaky(5, null, null, null);
+        var scanPulado = new Scanner(new ICheck[] { pulado });
+        var gapsPulado = 0;
+        for (var i = 0; i < 4; i++)
+        {
+            using var c = NovoCtx(GameSnapshot.None);
+            gapsPulado += scanPulado.Run(c).Findings.Count(f => f.Code == FindingCodes.EvidenceGap);
+        }
+        t.Eq(gapsPulado, 0, "chave ausente sem excecao = nao consultada (como antes)");
+
+        t.Group("Aprimora 1.13.0: falharam na cobertura");
+        var trFalhou = new EvidenceTracker();
+        var covFalhou = trFalhou.Avaliar(GameSnapshot.None, new Dictionary<string, object> { ["windows"] = 3 }, Now, 1,
+            new Dictionary<string, string> { ["amcache"] = "IOException" }).Single(f => f.Code == FindingCodes.EvidenceCoverage);
+        var falharam = covFalhou.Data!["falharam"] as System.Collections.IDictionary;
+        t.True(falharam is not null && (string?)falharam["amcache"] == "IOException", "data.falharam[amcache] = IOException");
+        var fontesFalhou = (System.Collections.IDictionary)covFalhou.Data!["fontes"];
+        t.False(fontesFalhou.Contains("amcache"), "fonte que falhou fica fora de data.fontes");
+        t.Eq((int)covFalhou.Data!["total"], fontesFalhou.Count, "total = fontes.Count (nao muda)");
+        t.Eq((int)covFalhou.Data!["vivas"], 1, "vivas nao muda");
+        t.False(covFalhou.Detail.Contains("amcache"), "detail da cobertura igual ao de antes");
+        var semFalha = new EvidenceTracker().Avaliar(GameSnapshot.None, new Dictionary<string, object> { ["windows"] = 3 }, Now)
+            .Single();
+        t.False(semFalha.Data!.ContainsKey("falharam"), "sem falha nao existe data.falharam");
+        t.Eq(new EvidenceTracker().Avaliar(GameSnapshot.None, new Dictionary<string, object>(), Now, 1,
+            new Dictionary<string, string> { ["amcache"] = "IOException" }).Count, 0, "so falha, nenhuma leitura: sem cobertura");
+
+        t.Group("Aprimora 1.13.0: gap de causa zero igual ao de antes");
+        var zero = new EvidenceTracker();
+        zero.Avaliar(GameSnapshot.None, TudoOk(), Now);
+        zero.Avaliar(GameSnapshot.None, AmcacheMorto(), Now.AddSeconds(30));
+        var gz = zero.Avaliar(GameSnapshot.None, AmcacheMorto(), Now.AddMinutes(1)).Single(f => f.Code == FindingCodes.EvidenceGap);
+        t.Eq(gz.Data!["causa"], (object)"zero", "data.causa = zero");
+        t.False(gz.Data!.ContainsKey("erro"), "sem data.erro quando nao falhou");
+        t.Eq(gz.Detail, "amcache: 3911 na ultima leitura com dado (" + Finding.FormatUtc(Now)
+            + ") e zero em 2 varreduras seguidas. Amcache.hve ilegivel ou sem execucao registrada.", "detail byte a byte igual");
+        t.Eq(gz.Data!["aviso"], (object)1, "data.aviso = 1");
+
+        t.Group("Aprimora 1.13.0: falha do check do jogo com o jogo fechado");
+        var jogoFalha = new EvidenceTracker();
+        jogoFalha.Avaliar(Partida(), TudoOk(), Now);
+        var falhaJogo = new Dictionary<string, string> { ["game"] = "Win32Exception" };
+        var gapsJogo = 0;
+        for (var i = 1; i <= 3; i++)
+            gapsJogo += jogoFalha.Avaliar(GameSnapshot.None, SemJogo(), Now.AddMinutes(i), 1, falhaJogo)
+                .Count(f => f.Code == FindingCodes.EvidenceGap);
+        t.Eq(gapsJogo, 0, "fase sem_jogo: falha da fonte do jogo nao vira gap");
+        var jogoAberto = new EvidenceTracker();
+        jogoAberto.Avaliar(Partida(), TudoOk(), Now);
+        jogoAberto.Avaliar(Partida(), SemJogo(), Now.AddMinutes(1), 1, falhaJogo);
+        var gJogo = jogoAberto.Avaliar(Partida(), SemJogo(), Now.AddMinutes(2), 1, falhaJogo).Where(f => f.Code == FindingCodes.EvidenceGap).ToList();
+        t.Eq(gJogo.Count, 1, "em partida a falha do check do jogo conta");
+        t.True(gJogo.Count == 1 && (string)gJogo[0].Data!["fonte"] == "modulos_do_jogo" && gJogo[0].Severity == "medium",
+            "modulos_do_jogo, medium em partida (regra de sempre)");
+
+        // ---------------------------------------------------------------- 3. re-armar, teto e escalada
+        t.Group("Aprimora 1.13.0: escalada unica ao entrar na partida");
+        relogio = Now;
+        var esc = new EvidenceTracker();
+        esc.Avaliar(GameSnapshot.None, TudoOk(), relogio);
+        esc.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox());
+        var lowGap = esc.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox()).Where(f => f.Code == FindingCodes.EvidenceGap).ToList();
+        var lowQuando = relogio;
+        t.Eq(lowGap.Count, 1, "fora da partida: 1 gap");
+        t.True(lowGap.Count == 1 && lowGap[0].Severity == "low" && (int)lowGap[0].Data!["aviso"] == 1, "low com aviso=1");
+        t.False(lowGap.Count == 1 && lowGap[0].Data!.ContainsKey("escalado"), "aviso normal nao leva escalado");
+        var subiu = esc.Avaliar(Partida(), AmcacheMorto(), Prox()).Where(f => f.Code == FindingCodes.EvidenceGap).ToList();
+        t.Eq(subiu.Count, 1, "entrou em partida ainda muda: 1 escalada");
+        if (subiu.Count == 1)
+        {
+            t.Eq(subiu[0].Severity, "medium", "escalada = medium (regra de partida)");
+            t.Eq(subiu[0].Data!["escalado"], (object)true, "data.escalado");
+            t.Eq(subiu[0].Data!["continua_desde"], (object)Finding.FormatUtc(lowQuando), "data.continua_desde = hora do aviso low");
+            t.Eq(subiu[0].Data!["aviso"], (object)1, "escalada nao conta aviso novo");
+            t.Eq(subiu[0].Detail, "amcache: continua sem dado desde " + Finding.FormatUtc(lowQuando) + ". Agora durante a partida.",
+                "detail da escalada");
+        }
+        t.Eq(esc.Avaliar(Partida(), AmcacheMorto(), Prox()).Count, 0, "depois da escalada: nada");
+        t.Eq(esc.Avaliar(Partida(), AmcacheMorto(), Prox()).Count, 0, "nem na seguinte");
+        esc.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox());
+        t.Eq(esc.Avaliar(Partida(), AmcacheMorto(), Prox()).Count, 0, "sair e voltar para a partida nao escala de novo");
+
+        t.Group("Aprimora 1.13.0: re-arma depois de 2 leituras boas, teto de 3");
+        relogio = Now;
+        var teto = new EvidenceTracker();
+        teto.Avaliar(GameSnapshot.None, TudoOk(), relogio);
+        var avisos = new List<int>();
+        for (var rodada = 0; rodada < 4; rodada++)
+        {
+            if (rodada > 0)
+            {
+                teto.Avaliar(GameSnapshot.None, TudoOk(), Prox());
+                teto.Avaliar(GameSnapshot.None, TudoOk(), Prox());
+            }
+            for (var m = 0; m < 3; m++)
+                foreach (var f in teto.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox()).Where(f => f.Code == FindingCodes.EvidenceGap))
+                    avisos.Add((int)f.Data!["aviso"]);
+        }
+        t.Eq(avisos, new List<int> { 1, 2, 3 }, "3 quedas = avisos 1, 2, 3; a 4a queda fica calada (teto)");
+
+        t.Group("Aprimora 1.13.0: 1 leitura boa nao re-arma");
+        relogio = Now;
+        var umaSo = new EvidenceTracker();
+        umaSo.Avaliar(GameSnapshot.None, TudoOk(), relogio);
+        umaSo.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox());
+        t.Eq(umaSo.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox()).Count(f => f.Code == FindingCodes.EvidenceGap), 1, "1o aviso");
+        umaSo.Avaliar(GameSnapshot.None, TudoOk(), Prox());
+        var gapsUmaSo = umaSo.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox()).Count(f => f.Code == FindingCodes.EvidenceGap)
+            + umaSo.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox()).Count(f => f.Code == FindingCodes.EvidenceGap);
+        t.Eq(gapsUmaSo, 0, "voltou so 1 varredura e morreu de novo: sem aviso novo");
+        umaSo.Avaliar(GameSnapshot.None, TudoOk(), Prox());
+        umaSo.Avaliar(GameSnapshot.None, new Dictionary<string, object> { ["windows"] = 3 }, Prox());   // amcache nao consultado
+        umaSo.Avaliar(GameSnapshot.None, TudoOk(), Prox());
+        umaSo.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox());
+        t.Eq(umaSo.Avaliar(GameSnapshot.None, AmcacheMorto(), Prox()).Count(f => f.Code == FindingCodes.EvidenceGap), 0,
+            "leitura boa interrompida por 'nao consultada' tambem nao re-arma");
+
+        t.Group("Aprimora 1.13.0: gap que ja saiu medium nao escala");
+        var jaMedium = new EvidenceTracker();
+        jaMedium.Avaliar(Partida(), TudoOk(), Now);
+        jaMedium.Avaliar(Partida(), AmcacheMorto(), Now.AddSeconds(30));
+        var gMedium = jaMedium.Avaliar(Partida(), AmcacheMorto(), Now.AddSeconds(60)).Single(f => f.Code == FindingCodes.EvidenceGap);
+        t.Eq(gMedium.Severity, "medium", "saiu medium em partida");
+        var depoisMedium = 0;
+        for (var i = 3; i <= 5; i++)
+            depoisMedium += jaMedium.Avaliar(Partida(), AmcacheMorto(), Now.AddSeconds(30 * i)).Count;
+        t.Eq(depoisMedium, 0, "nenhum escalado depois de um medium");
+
+        // ---------------------------------------------------------------- 4. data.motivos
+        t.Group("Aprimora 1.13.0: data.motivos na cobertura");
+        var covVazio = new EvidenceTracker().Avaliar(GameSnapshot.None, MuitoVazio(), Now).Single(f => f.Code == FindingCodes.EvidenceCoverage);
+        var motivos = covVazio.Data!["motivos"] as System.Collections.IDictionary;
+        t.True(motivos is not null, "data.motivos e objeto");
+        t.Eq(motivos?.Count ?? 0, EvidenceRules.Fontes.Count - 1, "uma entrada por fonte morta (14; sem modulos_do_jogo)");
+        t.Eq(motivos?["pca"] as string, "DisablePCA=1: o Windows parou de anotar aplicativo e driver", "motivos[pca]");
+        t.Eq(motivos?["prefetch"] as string, "EnablePrefetcher=0 e nenhum .pf na pasta", "motivos[prefetch]");
+        t.True(((string)covVazio.Data!["mortas"]).Contains("amcache (Amcache.hve"), "data.mortas continua igual");
+        t.True(Json.Serialize(new List<Finding> { covVazio }).Contains("\"motivos\":{"), "motivos sai como objeto no JSON");
+        var covCheia = new EvidenceTracker().Avaliar(Partida(), TudoOk(), Now).Single();
+        t.False(covCheia.Data!.ContainsKey("motivos"), "sem morta, sem motivos");
+        var covPior = new EvidenceTracker().Avaliar(Partida(), MuitoVazio(), Now, 2,
+            new Dictionary<string, string> { ["game"] = "IOException" }).Single(f => f.Code == FindingCodes.EvidenceCoverage);
+        Scanner.StampGamePhase(covPior, Partida());
+        t.True(covPior.Data!.Count <= Finding.MaxDataKeys, "pior caso cabe no teto de chaves");
+        t.True(covPior.Data!.ContainsKey("fase") && covPior.Data!.ContainsKey("alt_tabs"), "o carimbo da fase nao foi cortado");
+        t.True(covPior.Data!.ContainsKey("motivos") && covPior.Data!.ContainsKey("falharam") && covPior.Data!.ContainsKey("erros_de_verificacao"),
+            "motivos, falharam e erros juntos");
+
+        // ---------------------------------------------------------------- 5. data.detalhe_fonte
+        t.Group("Aprimora 1.13.0: data.detalhe_fonte no gap");
+        var gUsn = GapDe("journal_usn", GameSnapshot.None, new Dictionary<string, object>(TudoOk()) { ["usn_volumes"] = new List<string> { "C::sem journal" } });
+        t.True(gUsn is not null && ((string)gUsn.Data!["detalhe_fonte"]).Contains("C: sem journal"), "USN: C: sem journal");
+        t.Eq(gUsn?.Data!["motivo"] as string, "journal USN indisponivel nos volumes", "data.motivo do USN inalterado");
+        t.Eq(gUsn?.Severity, "low", "severidade inalterada (low fora da partida)");
+        var gUsnErro = GapDe("journal_usn", GameSnapshot.None, new Dictionary<string, object>(TudoOk()) { ["usn_volumes"] = new List<string> { "C::E-ACESSE" } });
+        t.True(gUsnErro is not null && ((string)gUsnErro.Data!["detalhe_fonte"]).Contains("E-ACESSE"), "USN: erro do volume");
+        var gMouse = GapDe("registro_do_mouse", Partida(), new Dictionary<string, object>(TudoOk()) { ["mouse_reg_values"] = 0, ["mouse_reg_error"] = "sem acesso" });
+        t.Eq(gMouse?.Data!["detalhe_fonte"] as string, "sem acesso", "mouse: texto do mouse_reg_error");
+        t.Eq(gMouse?.Severity, "medium", "severidade inalterada (medium em partida)");
+        var gMouseSem = GapDe("registro_do_mouse", GameSnapshot.None, new Dictionary<string, object>(TudoOk()) { ["mouse_reg_values"] = 0 });
+        t.True(gMouseSem is not null && !gMouseSem.Data!.ContainsKey("detalhe_fonte"), "sem mouse_reg_error: sem detalhe_fonte");
+        var gDrivers = GapDe("drivers", GameSnapshot.None, DriversMortos());
+        t.True(gDrivers is not null && !gDrivers.Data!.ContainsKey("detalhe_fonte"), "drivers: sem detalhe_fonte");
+        var gPrefetch = GapDe("prefetch", GameSnapshot.None, PrefetchMorto());
+        t.Eq(gPrefetch?.Data!["detalhe_fonte"] as string, "EnablePrefetcher=1", "prefetch: EnablePrefetcher=valor");
+        var gPca = GapDe("pca", GameSnapshot.None, new Dictionary<string, object>(TudoOk()) { ["pca_entries"] = 0, ["pca_disable_policy"] = "1/?" });
+        t.Eq(gPca?.Data!["detalhe_fonte"] as string, "pca_disable_policy=1/?", "pca: valor bruto da politica");
+        var covSemDetalhe = new EvidenceTracker().Avaliar(GameSnapshot.None, MuitoVazio(), Now).Single();
+        t.False(Json.Serialize(new List<Finding> { covSemDetalhe }).Contains("detalhe_fonte"), "cobertura nao leva detalhe_fonte");
+
+        // ---------------------------------------------------------------- 6. contratos
+        t.Group("Contratos da cobertura");
+        var pastaChecks = AcharPastaChecks();
+        if (pastaChecks is null)
+        {
+            t.True(true, "contrato pulado: src nao encontrado");
+        }
+        else
+        {
+            var fonte = string.Join("\n", Directory.GetFiles(pastaChecks, "*.cs").Select(File.ReadAllText));
+            foreach (var f in EvidenceRules.Fontes)
+            {
+                t.True(fonte.Contains("Stats[\"" + f.Chave + "\"] ="), "algum check grava Stats[\"" + f.Chave + "\"]");
+                if (f.Verificacao is not null)
+                    t.True(fonte.Contains("Name => \"" + f.Verificacao + "\""), "existe check com Name \"" + f.Verificacao + "\" (" + f.Nome + ")");
+            }
+            t.True(EvidenceRules.Fontes.All(f => f.Verificacao is not null), "toda fonte declara a verificacao que a grava");
+        }
+
+        relogio = Now;
+        var deNovo = new EvidenceTracker();
+        deNovo.Avaliar(GameSnapshot.None, TudoOk(), relogio);
+        var avisosDeNovo = new List<int>();
+        foreach (var leitura in new[] { AmcacheMorto(), AmcacheMorto(), TudoOk(), TudoOk(), AmcacheMorto(), AmcacheMorto() })
+            foreach (var f in deNovo.Avaliar(GameSnapshot.None, leitura, Prox()).Where(f => f.Code == FindingCodes.EvidenceGap))
+                avisosDeNovo.Add((int)f.Data!["aviso"]);
+        t.Eq(avisosDeNovo, new List<int> { 1, 2 }, "mesma fonte que volta e morre de novo: 2o gap com aviso=2");
+
+        var usnReal = new List<string> { $"{"C:"}:{"ok"}", $"{"D:"}:{"sem journal"}" };
+        t.Eq(EvidenceRules.Collect(new Dictionary<string, object> { ["usn_volumes"] = usnReal }).Single(e => e.Nome == "journal_usn").Valor, 1L,
+            "usn_volumes no formato do UsnCheck: 1 volume ok");
+
+        var covMouse = new EvidenceTracker().Avaliar(GameSnapshot.None, new Dictionary<string, object>(TudoOk()) { ["mouse_reg_values"] = 0 }, Now);
+        var jsonMouse = Json.Serialize(covMouse);
+        string? mortasLidas = null;
+        var parseOk = true;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(jsonMouse);
+            mortasLidas = doc.RootElement[0].GetProperty("data").GetProperty("mortas").GetString();
+        }
+        catch (Exception) { parseOk = false; }
+        t.True(parseOk, "JSON da cobertura e valido");
+        t.True(mortasLidas is not null && mortasLidas.Contains("HKCU\\Control Panel\\Mouse"), "barra invertida volta simples depois do parse");
+
+        var nanLancou = false;
+        long nan = 1;
+        try { nan = EvidenceRules.De(double.NaN); }
+        catch (Exception) { nanLancou = true; }
+        t.False(nanLancou, "De(NaN) nao lanca");
+        t.True(nan <= 0, "De(NaN) nao vira fonte viva");
+        t.Eq(EvidenceRules.De(uint.MaxValue), 4294967295L, "uint inteiro, sem sinal");
+    }
+
+    private static ScanContext NovoCtx(GameSnapshot game)
+        => new() { Policy = Policy.BuiltIn(), IsAdmin = true, NowUtc = Now, Game = game };
+
+    /// <summary>TudoOk, depois 2 leituras com <paramref name="morto"/>: devolve o gap da fonte pedida (ou null).</summary>
+    private static Finding? GapDe(string fonte, GameSnapshot game, Dictionary<string, object> morto)
+    {
+        var tr = new EvidenceTracker();
+        tr.Avaliar(game, TudoOk(), Now);
+        tr.Avaliar(game, morto, Now.AddSeconds(30));
+        return tr.Avaliar(game, morto, Now.AddSeconds(60))
+            .FirstOrDefault(f => f.Code == FindingCodes.EvidenceGap && f.Data?["fonte"] as string == fonte);
+    }
+
+    private static string? AcharPastaChecks()
+    {
+        try
+        {
+            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            {
+                var alvo = Path.Combine(dir.FullName, "src", "HidraAC", "Checks");
+                if (Directory.Exists(alvo)) return alvo;
+            }
+        }
+        catch (Exception) { }
+        return null;
+    }
+
+    private sealed class HighCheck : ICheck
+    {
+        public string Name => "high_fake";
+
+        public IEnumerable<Finding> Run(ScanContext ctx)
+        {
+            ctx.Stats["ruim"] = 1;
+            return new[] { Finding.Create(FindingCodes.ProcessMatch, Severity.High, "cheat aberto", "fake", ctx.NowUtc) };
+        }
+    }
+
+    /// <summary>Check fake com o Name real do Amcache. Cada passo: int = grava, Exception = lanca, null = pula.</summary>
+    private sealed class AmcacheFlaky : ICheck
+    {
+        private readonly Queue<object?> _plano;
+
+        public AmcacheFlaky(params object?[] plano) { _plano = new Queue<object?>(plano); }
+        public string Name => "amcache";
+
+        public IEnumerable<Finding> Run(ScanContext ctx)
+        {
+            var passo = _plano.Count > 0 ? _plano.Dequeue() : null;
+            if (passo is Exception ex) throw ex;
+            if (passo is int v) ctx.Stats["amcache_files"] = v;
+            return Array.Empty<Finding>();
+        }
     }
 
     // ---------------------------------------------------------------- fixtures

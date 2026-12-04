@@ -72,11 +72,19 @@ public sealed class Scanner
     private readonly ICheck[] _checks;
 
     /// <summary>v1.15: memoria das fontes de evidencia entre varreduras (cobertura 1x + fonte muda).</summary>
-    private readonly EvidenceTracker _evidence = new();
+    private readonly EvidenceTracker _evidence;
 
     public Scanner(IEnumerable<ICheck>? checks = null, InputMonitor? input = null, FingerprintCache? fingerprints = null)
     {
         _checks = (checks ?? DefaultChecks(input, fingerprints)).ToArray();
+        _evidence = new EvidenceTracker();
+    }
+
+    /// <summary>Aprimoramento da 1.13.0: Scanner com o tracker de evidencia injetado (testes).</summary>
+    internal Scanner(IEnumerable<ICheck> checks, EvidenceTracker evidence)
+    {
+        _checks = checks.ToArray();
+        _evidence = evidence ?? new EvidenceTracker();
     }
 
     public static IEnumerable<ICheck> DefaultChecks(InputMonitor? input = null, FingerprintCache? fingerprints = null) => new ICheck[]
@@ -112,6 +120,9 @@ public sealed class Scanner
     {
         var sw = Stopwatch.StartNew();
         var result = new ScanResult();
+        // Aprimoramento da 1.13.0: verificacoes que lancaram excecao (Name -> tipo), para a cobertura de evidencia
+        // contar a fonte como "falhou" em vez de "nao consultada".
+        var falhas = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var check in _checks)
         {
             try
@@ -128,16 +139,29 @@ public sealed class Scanner
                 var msg = $"{check.Name}: {ex.GetType().Name}: {ex.Message}";
                 result.Errors.Add(msg);
                 Log.Warn("verificacao falhou: " + msg);
+                falhas[check.Name ?? ""] = ex.GetType().Name;
             }
         }
         result.Duration = sw.Elapsed;
         result.ErrorCount = result.Errors.Count + ctx.SoftErrors;
 
         // v1.15: por ultimo, o que as verificacoes conseguiram ver nesta leitura (tambem sai no --selftest).
-        foreach (var finding in _evidence.Avaliar(ctx.Game, ctx.Stats, ctx.NowUtc, result.ErrorCount))
+        // Aprimoramento da 1.13.0: isolado. Uma falha aqui vira erro de verificacao, nunca derruba a varredura
+        // (os achados dos checks ja estao em result.Findings).
+        try
         {
-            StampGamePhase(finding, ctx.Game);
-            result.Findings.Add(finding);
+            foreach (var finding in _evidence.Avaliar(ctx.Game, ctx.Stats, ctx.NowUtc, result.ErrorCount, falhas))
+            {
+                StampGamePhase(finding, ctx.Game);
+                result.Findings.Add(finding);
+            }
+        }
+        catch (Exception ex)
+        {
+            var msg = $"evidence: {ex.GetType().Name}: {ex.Message}";
+            result.Errors.Add(msg);
+            result.ErrorCount++;
+            Log.Warn("cobertura de evidencia falhou: " + msg);
         }
 
         return result;

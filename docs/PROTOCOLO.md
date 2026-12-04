@@ -1306,3 +1306,103 @@ causa dele.
 Uma lista opcional nova (`signatures.pe_profiles`); nenhuma chave obrigatória nova, nenhum default novo. Servidor
 antigo continua funcionando: ignora `pe_imp_id`, `PE_PROFILE_MATCH`, `data.contexto`, `fase_idade_s` e
 `desde_a_abertura`.
+
+## v1.17 (ramo aprimora-drael): aprimoramentos da 1.13.0 — cobertura de evidência
+
+Tudo aditivo: campos novos em `data` do `EVIDENCE_COVERAGE` e do `EVIDENCE_GAP`, nenhum código novo. Nenhum campo
+existente mudou de nome, tipo ou significado: `vivas`, `total`, `fontes`, `mortas`, `erros_de_verificacao`,
+`fonte`, `stat`, `ultima_leitura`, `varreduras_sem_dado` e `motivo` continuam iguais, e o `detail` de um gap comum
+(causa zero) é byte a byte o mesmo da v1.15. A seção v1.15 fica como registro histórico; onde esta seção diz
+"substitui", vale esta a partir desta versão.
+
+### A cobertura nunca derruba a varredura
+
+A avaliação das fontes roda isolada no `Scanner`: se ela lançar, a varredura sai inteira (achados dos checks
+inclusos) com um item a mais em `scan_errors`, prefixado `evidence:`. Um motivo/detalhe de fonte que lança cai no
+motivo padrão; número que estoura (`decimal` gigante, `NaN`) vira zero.
+
+### Verificação que lança exceção = "falhou" (antes: sumia da conta)
+
+Até a v1.15, se o check que grava a chave de uma fonte lançava exceção antes de gravar, a chave ficava ausente e a
+fonte era tratada como "não consultada": saía do histórico e nunca virava `EVIDENCE_GAP` (ex.: `PrefetchCheck`
+com admin e erro de disco). Agora cada fonte declara a verificação que a grava (`EvidenceSource.Verificacao` = `Name`
+do check: `amcache`, `pca`, `prefetch`, `bam`, `drivers`, `self`, `windows_capture`, `service_threads`,
+`event_integrity`, `usn`, `devices`, `mouse_reg`, `fingerprints`, `elevated`, `game`), e o `Scanner` passa ao
+tracker quais checks lançaram nesta varredura.
+
+- Chave ausente **e** a verificação dela lançou → a fonte conta como leitura sem dado para o gap (mesmas regras:
+  2 varreduras seguidas, precisa ter dado evidência antes, fonte do jogo ignorada em `sem_jogo`, `low` fora da
+  partida e `medium` em partida). Chave ausente sem exceção (check pulado de propósito) continua fora da conta,
+  como antes.
+- **`EVIDENCE_COVERAGE.data.falharam`** (novo, só quando houver): objeto fonte → tipo da exceção, ex.:
+  `{"amcache":"IOException"}`. Essas fontes ficam **fora** de `vivas`, `total`, `fontes` e `mortas` (que não mudam
+  de significado), e o `detail` da cobertura não muda.
+- **`EVIDENCE_GAP.data.causa`** (novo, sempre): `"zero"` (leu e veio zero, o caso da v1.15) ou `"falha"` (a
+  verificação lançou exceção). Com `"falha"`: **`data.erro`** = tipo da exceção (ex.: `"UnauthorizedAccessException"`)
+  e o `detail` troca "e zero em N varreduras seguidas" por "e a verificacao falhou em N varreduras seguidas".
+
+```json
+{"code":"EVIDENCE_GAP","severity":"low","label":"amcache parou de responder",
+ "detail":"amcache: 3911 na ultima leitura com dado (2026-12-04T15:58:12Z) e a verificacao falhou em 2 varreduras seguidas. a verificacao amcache falhou: UnauthorizedAccessException.",
+ "data":{"fonte":"amcache","stat":"amcache_files","ultima_leitura":3911,"varreduras_sem_dado":2,
+         "motivo":"a verificacao amcache falhou: UnauthorizedAccessException",
+         "causa":"falha","erro":"UnauthorizedAccessException","aviso":1}}
+```
+
+### Re-armação, teto de 3 e escalada única (substitui o "1 aviso por fonte por execução")
+
+Com 1 aviso por execução dava para "gastar" o aviso fora da partida e desligar a fonte de novo durante a partida
+sem nenhum aviso. A partir desta versão:
+
+- Depois de um aviso, a fonte só **re-arma** com `EvidenceRules.GapVarreduras` (= 2) **leituras boas seguidas**
+  (uma varredura em que a fonte não foi consultada quebra a sequência). Voltou por 1 varredura e caiu de novo: sem
+  aviso novo.
+- **Teto de `EvidenceRules.MaxGapsPorFonte` (= 3) avisos por fonte por execução.** Passou disso, a fonte fica calada
+  até o app reabrir.
+- **`data.aviso`** (novo, em todo gap): número do aviso desta fonte nesta execução (1..3).
+- **Escalada única**: um aviso que saiu `low` (fora da partida) e continua aberto (a fonte não re-armou) sobe **uma
+  vez** para `medium` se a fonte ainda estiver muda quando a partida começa. Sai um `EVIDENCE_GAP` com
+  **`data.escalado`** = `true`, **`data.continua_desde`** (hora UTC do aviso `low`) e o mesmo `data.aviso` (não
+  conta como aviso novo). `detail`: `"{fonte}: continua sem dado desde {continua_desde}. Agora durante a partida."`.
+  A severidade é a regra que já existia (medium em partida); nenhum outro caminho sobe severidade, e um aviso que
+  já saiu `medium` nunca escala.
+
+```json
+{"code":"EVIDENCE_GAP","severity":"medium","label":"amcache parou de responder",
+ "detail":"amcache: continua sem dado desde 2026-12-04T15:58:12Z. Agora durante a partida.",
+ "data":{"fonte":"amcache","stat":"amcache_files","ultima_leitura":3911,"varreduras_sem_dado":3,
+         "motivo":"Amcache.hve ilegivel ou sem execucao registrada","causa":"zero","aviso":1,
+         "escalado":true,"continua_desde":"2026-12-04T15:58:12Z","fase":"em_partida","em_jogo":true}}
+```
+
+### `EVIDENCE_COVERAGE.data.motivos`
+
+Objeto fonte → motivo, só quando houver fonte morta, logo depois de `data.mortas`. É o mesmo "por quê" de
+`mortas`, estruturado e **inteiro**: `data.mortas` é uma string cortada em 300 caracteres (com muitas fontes mortas
+ela perde o fim), `data.motivos` é objeto e não é cortado. `data.mortas` continua exatamente igual. Fontes que
+falharam vão em `data.falharam`, não em `motivos`.
+
+```json
+"motivos":{"amcache":"Amcache.hve ilegivel ou sem execucao registrada",
+           "pca":"DisablePCA=1: o Windows parou de anotar aplicativo e driver",
+           "prefetch":"EnablePrefetcher=0 e nenhum .pf na pasta"}
+```
+
+### `EVIDENCE_GAP.data.detalhe_fonte`
+
+Opcional e só informativo: texto bruto dos stats que o próprio check já gravou, para a staff separar causas que
+o `motivo` (fixo) junta. Zero syscall nova. Só no gap (não vai na cobertura); cortado em 300 como todo texto.
+
+| fonte | `detalhe_fonte` |
+| --- | --- |
+| `journal_usn` | itens de `usn_volumes` com "; ", ex.: `"C: ok; D: sem journal"` ou `"C: E-ACESSE"` (journal desligado × sem acesso) |
+| `registro_do_mouse` | `mouse_reg_error`, quando o check gravou (ex.: `"sem acesso"`) |
+| `pca` | `"pca_disable_policy=<valor bruto>"` |
+| `prefetch` | `"EnablePrefetcher=<valor>"` |
+
+As outras fontes não levam `detalhe_fonte`. Os textos de `motivo` não mudaram.
+
+### Política
+
+Nenhuma chave nova na política, nenhum default novo. Servidor antigo continua funcionando: ignora `falharam`,
+`motivos`, `causa`, `erro`, `aviso`, `escalado`, `continua_desde` e `detalhe_fonte`.
