@@ -1,8 +1,8 @@
 /* Carteira (dono, 2026-12-03): saldo escondido no menu + janela de depositar/sacar e histórico. */
-.bh-nav .bh-wallet-pill,.bh-wallet-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid #4ade80;background:#1d1830;color:#fff;
-  font:inherit;font-size:.8rem;font-weight:900;cursor:pointer;white-space:nowrap;box-shadow:0 0 14px rgba(74,222,128,.22);transition:box-shadow .15s,transform .15s}
-.bh-nav .bh-wallet-pill:hover,.bh-wallet-pill:hover{color:#fff;box-shadow:0 0 20px rgba(74,222,128,.4);transform:translateY(-1px)}
-.bh-wallet-pill:focus-visible{outline:2px solid #86efac;outline-offset:2px}
+.bh-nav .bh-wallet-pill,.bh-wallet-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid #a78bfa;background:#1d1830;color:#fff;
+  font:inherit;font-size:.8rem;font-weight:900;cursor:pointer;white-space:nowrap;box-shadow:0 0 14px rgba(167,139,250,.3);transition:box-shadow .15s,transform .15s}
+.bh-nav .bh-wallet-pill:hover,.bh-wallet-pill:hover{color:#fff;box-shadow:0 0 20px rgba(167,139,250,.5);transform:translateY(-1px)}
+.bh-wallet-pill:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
 .bh-wallet-pill-eye,.bh-wallet-eye::before{width:14px;height:14px;background:currentColor;opacity:.75;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z'/%3E%3C/svg%3E") center/contain no-repeat}
