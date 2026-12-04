@@ -135,10 +135,10 @@ function promo(){
 // do dono, como ele fez (web/images/loja/): nada de recortar peça nem de recriar por IA
 // (ele testou e não gostou). Sem preço e sem compra por enquanto: tudo "Em breve".
 const MERCH=[
-  [["kit-masc-preto-1","kit-masc-preto-2"],"Kit Masculino Preto","masculino","Camisa, shorts, meias e tênis","retrato"],
+  ["kit-masc-preto-1","Kit Masculino Preto","masculino","Camisa, shorts, meias e tênis","retrato"],
   ["kit-masc-branco-1","Kit Masculino Branco","masculino","Camisa, calça, meias e tênis","retrato"],
   [["kit-casaco-masc-1","kit-casaco-masc-2"],"Kit Casaco Masculino","masculino","Casaco branco ou preto, calça e tênis","retrato"],
-  [["kit-casaco-fem-1","kit-casaco-fem-2","kit-casaco-fem-4","kit-casaco-fem-3"],"Kit Casaco Feminino","feminino","Casaco branco ou preto e calça","retrato"],
+  [["kit-casaco-fem-1","kit-casaco-fem-2","kit-casaco-fem-3"],"Kit Casaco Feminino","feminino","Casaco branco ou preto e calça","retrato"],
   ["kit-fem-branco-1","Kit Feminino Branco","feminino","Camisa, saia, meias e tênis","retrato"],
   ["garrafa-1","Garrafa Térmica","acessorios","Preta ou branca","retrato"],
   ["mochila-1","Mochila","acessorios","Preta ou branca","retrato"]

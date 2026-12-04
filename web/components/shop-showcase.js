@@ -14,20 +14,24 @@ const {assetUrl}=require("../../src/static-assets");
 
 const HERMES_PLANS=["hermes-15-dias","hermes-30-dias","hermes-3-meses","hermes-1-ano"];
 const MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-6-meses":6,"hermes-1-ano":12};
-// Grade: roupas e acessórios primeiro, programas por último (dono, 2026-12-03).
+// Grade: roupas e acessórios primeiro, programas por último (dono, 2026-12-03). Dono, 4 Dez: uma foto por card (nada
+// de várias peças dentro do mesmo card com setas) para a vitrine ficar maior; as fotos fora dos anexos dele saíram
+// (kit-casaco-fem-4 e kit-masc-preto-2). `colors` = as cores que aparecem na foto.
 const GRID=[
-  {cat:"roupas",shots:["kit-casaco-fem-1","kit-casaco-fem-2","kit-casaco-fem-4","kit-casaco-fem-3"],name:"Kit Casaco Feminino",line:"Casaco branco ou preto e calça"},
-  {cat:"roupas",shots:["kit-casaco-masc-1","kit-casaco-masc-2"],name:"Kit Casaco Masculino",line:"Casaco branco ou preto, calça e tênis"},
-  {cat:"roupas",shots:["kit-masc-preto-1","kit-masc-preto-2"],name:"Kit Masculino Preto",line:"Camisa, shorts, meias e tênis"},
-  {cat:"roupas",shots:["kit-masc-branco-1"],name:"Kit Masculino Branco",line:"Camisa, calça, meias e tênis"},
-  {cat:"roupas",shots:["kit-fem-branco-1"],name:"Kit Feminino Branco",line:"Camisa, saia, meias e tênis"},
-  {cat:"acessorios",shots:["garrafa-1"],name:"Garrafa Térmica",line:"Preta ou branca"},
-  {cat:"acessorios",shots:["mochila-1"],name:"Mochila",line:"Preta ou branca"}
+  {cat:"roupas",shot:"kit-casaco-fem-2",name:"Casaco Feminino Branco",line:"Casaco branco e calça preta",colors:["white"]},
+  {cat:"roupas",shot:"kit-casaco-fem-3",name:"Casaco Feminino Preto",line:"Casaco preto e calça",colors:["black"]},
+  {cat:"roupas",shot:"kit-casaco-fem-1",name:"Kit Casaco Feminino",line:"Casaco preto ou branco e calça",colors:["black","white"]},
+  {cat:"roupas",shot:"kit-casaco-masc-1",name:"Casaco Masculino Branco",line:"Casaco branco, calça e tênis",colors:["white"]},
+  {cat:"roupas",shot:"kit-casaco-masc-2",name:"Casaco Masculino Preto",line:"Casaco preto, calça e tênis",colors:["black"]},
+  {cat:"roupas",shot:"kit-masc-preto-1",name:"Kit Masculino Preto",line:"Camisa, shorts, meias e tênis",colors:["black"]},
+  {cat:"roupas",shot:"kit-masc-branco-1",name:"Kit Masculino Branco",line:"Camisa, calça, meias e tênis",colors:["white"]},
+  {cat:"roupas",shot:"kit-fem-branco-1",name:"Kit Feminino Branco",line:"Camisa, saia, meias e tênis",colors:["white"]},
+  {cat:"acessorios",shot:"garrafa-1",name:"Garrafa Térmica",line:"Preta ou branca",colors:["black","white"]},
+  {cat:"acessorios",shot:"mochila-1",name:"Mochila",line:"Preta ou branca",colors:["black","white"]}
 ];
 const CAT_LABEL={roupas:"Roupas",acessorios:"Acessórios",programas:"Programa"};
 const img=slug=>assetUrl("images/loja/"+slug+".webp");
 const walletIcon='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="14" rx="3"/><path d="M16 13h2.5M2.5 10h19M6 6V4.5A1.5 1.5 0 0 1 7.5 3h9"/></svg>';
-const dots='<span class="bh-st-dots" aria-hidden="true"><i class="is-black"></i><i class="is-white"></i></span>';
 
 // Dono, 4 Dez 2026 ("tá feio"): destaque do Hermes no formato do anexo — faixa com o soldado da home e 4
 // promessas (sem o emblema no meio: dono, 4 Dez) com ícone; embaixo "Escolha seu plano" com os planos em linha e o pagamento à direita.
@@ -180,10 +184,8 @@ function switcher(show){
 }
 
 function gridCard(p){
-  const many=p.shots.length>1;
-  const photos=p.shots.map((s,i)=>`<img src="${img(s)}" alt="${h(p.name)}${many?` — foto ${i+1} de ${p.shots.length}`:""}" width="768" height="1024" loading="lazy" decoding="async" data-shop-shot${i?" hidden":""}>`).join("");
-  const nav=many?`<button type="button" class="bh-st-arrow is-prev" data-shop-step="-1" aria-label="Foto anterior de ${h(p.name)}">‹</button><button type="button" class="bh-st-arrow is-next" data-shop-step="1" aria-label="Próxima foto de ${h(p.name)}">›</button>`:"";
-  return `<li class="bh-st-card" data-shop-cat="${p.cat}"><div class="bh-st-card-img"${many?" data-shop-gallery":""}>${photos}${nav}${soonTag}</div>
+  const dots=`<span class="bh-st-dots" aria-hidden="true">${p.colors.map(c=>`<i class="is-${c}"></i>`).join("")}</span>`;
+  return `<li class="bh-st-card" data-shop-cat="${p.cat}"><div class="bh-st-card-img"><img src="${img(p.shot)}" alt="${h(p.name)}" width="768" height="1024" loading="lazy" decoding="async">${soonTag}</div>
     <div class="bh-st-card-info"><span class="bh-st-label">${CAT_LABEL[p.cat]}</span><h3>${h(p.name)}</h3><p>${h(p.line)}</p>
       <div class="bh-st-card-foot">${dots}<span class="bh-st-notify">🔔 Em breve</span></div></div></li>`;
 }

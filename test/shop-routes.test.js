@@ -60,6 +60,8 @@ test("vitrine nova: destaque troca de produto, Hermes com planos, programas por 
   assert.ok(html.includes('href="https://wa.me/5573981907374?text='),"botão de WhatsApp");
   assert.ok(html.includes("<summary>Contrate-nos</summary>"),"Contrate-nos no Hidra");
   assert.doesNotMatch(html,/data-st-show="mochila"|Página do Hidra/,"sem Mochila no destaque e sem botão Página do Hidra");
+  assert.doesNotMatch(html,/data-shop-step|data-shop-gallery|kit-casaco-fem-4|kit-masc-preto-2/,"uma foto por card, sem setas, sem as fotos tiradas");
+  assert.equal((html.match(/class="bh-st-card" data-shop-cat=/g)||[]).length,10,"10 cards de roupas e acessórios");
   assert.match(html,/data-st-pane="hermes"/);
   assert.match(html,/value="hermes-30-dias"[^>]*checked/,"30 dias vem marcado");
   assert.match(html,/Mais escolhido/);
@@ -115,7 +117,7 @@ test("cartão de produto: setas só aparecem quando há mais de uma foto",()=>{
   assert.equal((one.match(/data-shop-shot/g)||[]).length,1);
   assert.doesNotMatch(one,/data-shop-step|data-shop-gallery|bh-shop-dots/);
   assert.doesNotMatch(one,/<b>/,"nome do produto escapado");
-  const two=merchCard([["kit-masc-preto-1","kit-masc-preto-2"],"Kit","feminino","Linha"]);
+  const two=merchCard([["kit-casaco-masc-1","kit-casaco-masc-2"],"Kit","feminino","Linha"]);
   assert.equal((two.match(/data-shop-shot/g)||[]).length,2);
   assert.equal((two.match(/data-shop-shot hidden/g)||[]).length,1,"só a primeira foto começa visível");
   assert.match(two,/data-shop-step="-1"/);assert.match(two,/data-shop-step="1"/);

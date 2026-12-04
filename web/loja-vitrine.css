@@ -402,3 +402,5 @@
 .bh-hd-hire summary:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
 .bh-hd-hire .bh-ad-actions{flex-direction:column;flex-wrap:nowrap;margin-top:10px;gap:8px}
 .bh-hd-hire .bh-ad-btn{min-width:0;width:100%;padding:10px 14px}
+/* Vitrine maior (dono, 4 Dez: uma foto por card): 4 colunas no computador, as 12 peças fecham 3 linhas certinhas. */
+@media (min-width:1181px){.bh-st-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}}
