@@ -134,11 +134,11 @@ Códigos de achado:
 | `INPUT_REGULARITY`       | cadência do ponteiro regular demais para mão humana (Cv ≤ 3% = `high`, ≤ 8% = `medium`; exige ≥ 150 movimentos e média entre 1,5 e 200 ms) |
 | `INPUT_DEVICE_CLONE`     | (aditivo) a mesma chave `VID/PID` mexeu o ponteiro vinda de ≥ 2 unidades físicas (clone do mouse) — `low`, `medium` só se as duas mexeram na mesma janela de 250 ms; nunca `high`. data: `chave`, `unidades`, `janelas_simultaneas` (ver v1.12 › `INPUT_DEVICE_CLONE`) |
 | `CHEAT_PANEL`            | nota 0..10 da janela que fica por cima do jogo (`PanelRules`); ≥ 6 = `high`, ≥ 4 = `medium`, ≥ 2 = `low`, abaixo disso nada. data: `nota`, `cobertura_janela`, `motivos`, `classe`, `reabriu`, `varreduras`, `transparencia`, `click_through`, `captura`; e (aditivo) `painel` — objeto plano com `pontos`, `assinante`, `lista`, `transparencia_tipo`, `piso`, `acima_do_jogo`, `click_through_fonte`, `assinante_confere` (ver v1.12 › aprimoramentos) |
-| `PCA_MATCH`              | o programa das assinaturas rodou e o rastro sobrou nos `Pca*.txt` mesmo com o `.exe` **já apagado** (janela `pca_window_hours`). data: `caminho`, `data_utc`, `fonte`, `apagado`, `assinante`, `status` |
-| `PCA_DRIVER_BLOCKED`     | driver barrado pelo PCA (status 1 ou mensagem com "block"+"driver") — `medium`. data: `caminho`, `status`, `fonte` |
-| `PCA_DISABLED`           | `DisablePCA=1` em `SOFTWARE\Policies\Microsoft\Windows\AppCompat` (HKLM/HKCU) — `medium` |
-| `AMCACHE_MATCH`          | nome de executável das assinaturas que está no `Amcache.hve`; casa por NOME (o hive grava caminho de dispositivo). data: `nome`, `caminho_amcache`, `ocorrencias`, `fonte`, `apagado` |
-| `EMULATOR_REG_CHANGED`   | valores do registro trocados entre duas varreduras (`HKCU\Control Panel\Mouse` + chaves de emulador) — `medium`. data: `valores_mudados`, `detalhes`, `chaves_emulador`, `regedit_recente` |
+| `PCA_MATCH`              | o programa das assinaturas rodou e o rastro sobrou nos `Pca*.txt` mesmo com o `.exe` **já apagado** (janela `pca_window_hours`). data: `caminho`, `data_utc`, `fonte`, `apagado`, `assinante`, `status`; e (aditivo) `prefetch_cobre`, `produto`, `versao`, `mensagem`, `ocorrencias_pca`, `caminho_resolvido`, `caminho_sem_letra`, `unidades_conferidas` (ver v1.13 › aprimoramentos) — `apagado` agora considera as outras unidades |
+| `PCA_DRIVER_BLOCKED`     | driver barrado pelo PCA (status 1 ou mensagem com "block"+"driver") — `medium`. data: `caminho`, `status`, `fonte`; e `data_utc` (já mandado desde a 1.11.0) e (aditivo) `produto`, `versao`, `mensagem` |
+| `PCA_DISABLED`           | `DisablePCA=1` em `SOFTWARE\Policies\Microsoft\Windows\AppCompat` (HKLM/HKCU) — `medium`. data (aditivo): `onde` (`hklm`\|`hkcu`\|`hklm+hkcu`), `hklm`, `hkcu` |
+| `AMCACHE_MATCH`          | nome de executável das assinaturas que está no `Amcache.hve`; casa por NOME (o hive grava caminho de dispositivo). data: `nome`, `caminho_amcache`, `ocorrencias`, `fonte`, `apagado`; e (aditivo) `ultima_gravacao_utc`, `idade_dias`, `fonte_log` |
+| `EMULATOR_REG_CHANGED`   | valores do registro trocados entre duas varreduras (`HKCU\Control Panel\Mouse` + chaves de emulador + `UpperFilters`/`LowerFilters` das classes mouse/teclado) — `medium`. data: `valores_mudados`, `detalhes`, `chaves_emulador`, `regedit_recente`; e (aditivo) `dicas_emulador`, `software_mouse`, `so_ponteiro`, `filtros_entrada` |
 
 Severidades: `info`, `low`, `medium`, `high`. A severidade de assinatura vem da política.
 
@@ -893,13 +893,107 @@ Em `counters` do sinal, junto dos ja existentes:
 
 A **primeira** varredura é só linha de base (nao vira alarme). Cada valor serializado como `"{prefixo}!{valor}"`.
 Achado `medium`, detalhe com as primeiras 6 mudancas e o total em `valores_mudados`. Se algum `.pf` do Prefetch
-comeca com `REGEDIT`/`REG.` nas ultimas 2 h, `regedit_recente: true` no `data` — separa "o proprio Windows mexeu"
+comeca com `REGEDIT`/`REG.` nas ultimas 2 h, `regedit_recente: "sim"` no `data` (senao `"nao"`; texto, nao booleano) — separa "o proprio Windows mexeu"
 de "alguem entrou no regedit durante a partida".
 
 ### Politica
 
 Nenhuma chave obrigatoria nova. A unica aditiva e `pca_window_hours` (48). Um servidor antigo continua
 funcionando: sem ela o app usa 48 h e os codigos novos chegam com os mesmos campos.
+
+### Aprimoramentos da v1.13 (aditivos, ramo aprimora-drael)
+
+Nada foi tirado: os mesmos codigos, os mesmos campos com o mesmo significado, a mesma severidade (sempre a da
+assinatura ou `medium`). So campos novos em `data`, stats novos e mais casos cobertos. Um servidor antigo ignora
+as chaves que nao conhece.
+
+#### Trava de 2 min (sem chamada nova, mesma duracao e mesmo desenho)
+
+- O cursor era escondido a cada reforco de 1 s e mostrado uma vez so no fim: o contador do Windows (por thread)
+  ficava negativo e o cursor sumia de vez das janelas do Hidra. Agora cada `ShowCursor(FALSE)` passa por um
+  `BanLockRules.CursorLedger`: o que so empilharia (ja escondido) e desfeito na hora, e a liberacao devolve
+  exatamente os que valeram (teto 1000).
+- `BlockInput(TRUE)` devolve 0 quando a entrada **ja** esta bloqueada. O reforco agora usa
+  `BanLockRules.Classify`: so conta `reblocks` quando religou de verdade e conta `falhas` quando o bloqueio inicial
+  tambem tinha falhado (sem admin).
+- Hooks `WH_KEYBOARD_LL`/`WH_MOUSE_LL` reinstalados logo depois da primeira pintura (feita na hora, com o bloqueio
+  ja ligado) e a cada `RehookEveryMs` = 5 s — o novo entra antes de o velho sair; o Windows remove hook LL em
+  silencio quando a thread demora (LowLevelHooksTimeout). `LockSeconds` 120, `SafetySeconds` 130, `KillAfter` 2 s
+  e `MinGap` 10 min continuam iguais.
+- O log local da liberacao diz `reblocks=X falhas=Y hides=Z rehooks=N`.
+
+#### `PCA_MATCH` / `PCA_DRIVER_BLOCKED` / `PCA_DISABLED`
+
+| Codigo | Campo novo | Quando aparece | Valor |
+|---|---|---|---|
+| `PCA_MATCH` | `prefetch_cobre` | sempre | `"sim"` \| `"nao"` — se o Prefetch estava cobrindo as ultimas 24 h nesta varredura |
+| `PCA_MATCH` | `caminho_resolvido` | o arquivo foi achado | caminho onde ele esta (ex.: `D:\Riot Games\x.exe`) |
+| `PCA_MATCH` | `caminho_sem_letra` | o PCA gravou o caminho sem letra de unidade (`\drives\AnyDesk.exe`) | `"sim"` |
+| `PCA_MATCH` | `unidades_conferidas` | junto de `caminho_sem_letra` | quantas unidades (Fixas/Removiveis prontas, ate 26) foram testadas |
+| `PCA_MATCH` | `ocorrencias_pca` | sempre | linhas na janela com o mesmo caminho (sem diferenciar maiusculas) |
+| `PCA_MATCH`, `PCA_DRIVER_BLOCKED` | `produto`, `versao`, `mensagem` | quando o `PcaGeneralDb` tem (campos 4, 6 e 8) | texto |
+| `PCA_DRIVER_BLOCKED` | `data_utc` | sempre (ja mandado desde a 1.11.0, agora documentado) | ISO 8601 UTC |
+| `PCA_DISABLED` | `onde`, `hklm`, `hkcu` | sempre | `onde` = `hklm` \| `hkcu` \| `hklm+hkcu`; `hklm`/`hkcu` = valor lido (`1`, `0` ou `?`) |
+
+- **`apagado` agora considera as outras unidades.** O `PcaGeneralDb` grava arquivo de outro disco sem a letra
+  (`\drives\AnyDesk.exe`); antes isso era testado so no disco atual e virava "JA APAGADO" falso. A regra de
+  QUANDO reportar (`PcaRules.ShouldReport`) e a mesma; so para quem vira `PCA_MATCH` (no maximo 15 por varredura,
+  uma vez por caminho) o app procura o arquivo nas outras unidades e em caminho longo (> 260). Achou: `apagado`
+  = `"nao"` e o detail diz `arquivo ainda existe em <caminho>` no lugar de `JA APAGADO do disco`.
+- O `PcaAppLaunchDic.txt` (ANSI) e lido pela code page ANSI do Windows (1252 no Brasil) em vez de Latin1: `’` e
+  `“”` deixam de virar caracteres de controle. UTF-16 igual a antes.
+- **Prefetch so "cobre" de verdade** quando `EnablePrefetcher != 0` **e** o servico SysMain esta rodando **e** o
+  app tem admin (sem admin a pasta Prefetch nao e legivel, entao `PREFETCH_MATCH` nao existe). Fora disso o PCA
+  reporta ele mesmo o lancamento fresco de arquivo que existe — so aumenta cobertura, nunca esconde achado.
+- **Dois orcamentos de 15**: antes drivers barrados e `PCA_MATCH` dividiam um teto so de 15 por varredura. Agora
+  cada tipo tem os seus 15 (`MaxDriverFindings` = `MaxFindings`): nenhum dos dois sai com menos que antes, e o
+  maximo somado e 30. Driver barrado e deduplicado por `caminho|status|mensagem` (antes so `status|mensagem`
+  escondia o segundo driver com a mesma mensagem). Se os `PCA_MATCH` passarem de 15, cada caminho distinto ganha
+  vaga antes das repeticoes do mesmo caminho (ordem original mantida); ate 15, sai exatamente como antes.
+
+Em `counters.extras`, novo: `"pca_prefetch_cobre": "sim"|"nao"`.
+
+#### `AMCACHE_MATCH`
+
+| Campo novo | Quando aparece | Valor |
+|---|---|---|
+| `ultima_gravacao_utc` | a chave `InventoryApplicationFile` do nome foi achada no hive | ISO 8601 UTC |
+| `idade_dias` | junto do anterior | dias inteiros (para baixo) desde essa gravacao |
+| `fonte_log` | o nome so apareceu em `Amcache.hve.LOG1`/`.LOG2` | `"sim"` |
+
+- `ultima_gravacao_utc` e o **LastWriteTime da chave** `Root\InventoryApplicationFile\<arquivo>.exe|<hash>` do
+  Amcache, **nao** a hora em que o programa rodou: o Windows (Compatibility Appraiser) pode regravar a chave. Serve
+  para o juiz separar historico antigo (anos atras) de coisa recente; **nunca** sobe severidade. Leitura por um
+  parser minimo de hive (`RegfMini`) no mesmo buffer ja lido, com teto de passos e sem lancar.
+- Os logs de transacao `Amcache.hve.LOG1`/`.LOG2` (mesma pasta, ate 16 MB cada, cache proprio por tamanho+hora)
+  sao varridos so por nome: gravacao recente que ainda nao foi consolidada no hive passa a contar.
+- Nomes com acento e cirilico passam a ser lidos (`CheatEngineç.exe`, `AimbotGrátis.exe`); se nenhuma assinatura
+  casar, o nome sem acento (`Trapaça.exe` -> `Trapaca.exe`) tem uma segunda chance. O nome reportado e o original.
+- Estouro de tempo do regex nao joga fora o que ja foi lido (e a leitura parcial fica no cache, sem refazer a cada
+  passada).
+
+Em `counters.extras`, novos: `"amcache_erro"` = `ok` \| `sem_acesso` \| `ausente` \| `timeout` \| `erro` e
+`"amcache_ms"` (milissegundos da ultima leitura real; 0 quando veio do cache). `amcache_files` e a regra do
+`EVIDENCE_COVERAGE` nao mudaram.
+
+#### `EMULATOR_REG_CHANGED`
+
+| Campo novo | Quando aparece | Valor |
+|---|---|---|
+| `dicas_emulador` | alguma chave mudada e de emulador | ate 6 itens `Dica@chave` separados por `; ` (ex.: `TiMi@HKCU\Software\XOptimizer` — o juiz ve na hora que foi alarme falso) |
+| `software_mouse` | software de mouse/teclado de fabricante aberto | ate 6 processos (`lghub`, `RazerCentralService`, `iCUE`, `SteelSeriesGG`, `Bloody`...) separados por `; ` |
+| `so_ponteiro` | nenhuma chave mudada e de emulador nem de filtro | `"sim"` |
+| `filtros_entrada` | alguma chave de filtro mudou | filtros fora o `mouclass`/`kbdclass` do Windows (ex.: `mouse` do Interception), ou `nenhum` |
+
+- Dicas novas: `XuanZhi`, `MuMu`, `MobileGamePC`. `Netease` **nao** e dica de raiz (pegaria jogos da NetEase).
+- Pares fabricante -> filho: a raiz `HKCU\Software\Tencent` so entra pelos filhos `MobileGamePC*`/`GameLoop*`, e
+  `HKCU\Software\Netease` so pelos `MuMu*` (filho + um nivel abaixo, mesmo teto de 2000 valores).
+- A foto inclui `UpperFilters` e `LowerFilters` das classes de mouse `{4d36e96f-e325-11ce-bfc1-08002be10318}` e
+  teclado `{4d36e96b-e325-11ce-bfc1-08002be10318}` em `HKLM\SYSTEM\CurrentControlSet\Control\Class` (so leitura,
+  funciona sem admin), chave `HKLM\SYSTEM\CurrentControlSet\Control\Class\{guid}!UpperFilters`. Filtro de entrada
+  novo (Interception e parecidos) muda isso. Chave de filtro nao conta em `chaves_emulador`; quando SO filtro
+  mudou, label = `Filtro de entrada de mouse/teclado mudou` (os outros textos ficaram iguais). Continua `medium`
+  e a primeira varredura continua so referencia.
 ## v1.14 (2026-12-04): em que fase do campeonato o PC estava, e o cheat que foi recompilado (app 1.12.0)
 
 Duas frentes que **não** criam rota nova: a primeira acrescenta campos aos achados e ao sinal, a segunda um código

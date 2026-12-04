@@ -128,10 +128,30 @@ public sealed class PrefetchCheck : ICheck
     }
 
 
-    private static Platform.ServiceState? SafeSysMain()
+    /// <summary>internal: o PcaCheck reusa (mesma consulta, nada de leitura nova).</summary>
+    internal static Platform.ServiceState? SafeSysMain()
     {
         try { return ServiceInspector.Inspect(new[] { new RequiredService { Name = "SysMain", Label = "SysMain" } }).FirstOrDefault(); }
         catch (ServiceListUnavailableException) { return null; }
+    }
+
+    /// <summary>
+    /// SysMain rodando de verdade (existe, rodando e nao desativado)? Primeiro o que o ServicesCheck ja leu nesta
+    /// varredura; senao a mesma consulta do PrefetchCheck. null = nao deu para saber.
+    /// </summary>
+    internal static bool? SysMainRunning(ScanContext ctx)
+    {
+        try
+        {
+            var s = ctx.ServiceStates?.FirstOrDefault(x => string.Equals(x.Name, "SysMain", StringComparison.OrdinalIgnoreCase))
+                    ?? SafeSysMain();
+            if (s is null) return null;
+            return s.Exists && s.Running && s.Start != "disabled";
+        }
+        catch
+        {
+            return null;
+        }
     }
     private static string SysMainText(ScanContext ctx)
     {

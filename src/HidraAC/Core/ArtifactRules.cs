@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace HidraAC.Core;
@@ -10,10 +12,19 @@ public enum PcaKind { AppLaunch, GeneralDb }
 /// Uma linha dos .txt do PCA (<c>%WINDIR%\appcompat\pca</c>). <see cref="Utc"/> e a hora gravada no proprio arquivo.
 /// E' aqui que fica o rastro de quem rodou no PC mesmo DEPOIS de o executavel ser apagado.
 /// </summary>
-public sealed record PcaEntry(string Path, DateTime Utc, string Source, string? Status, string? Message, string? Publisher);
+/// <remarks>
+/// Aprimoramento (ramo aprimora-drael): <see cref="Product"/> (campo 4) e <see cref="Version"/> (campo 6) do
+/// PcaGeneralDb tambem sao guardados; parametros opcionais no fim, o record continua compativel.
+/// </remarks>
+public sealed record PcaEntry(string Path, DateTime Utc, string Source, string? Status, string? Message, string? Publisher,
+    string? Product = null, string? Version = null);
 
 /// <summary>Um .exe que o Amcache registrou em algum momento da vida util do Windows (o hive guarda o nome).</summary>
-public sealed record AmcacheFile(string Name, string Raw);
+/// <param name="FromLog">
+/// Aprimoramento: true = o nome so apareceu no Amcache.hve.LOG1/.LOG2 (gravacao recente ainda nao consolidada no
+/// hive principal).
+/// </param>
+public sealed record AmcacheFile(string Name, string Raw, bool FromLog = false);
 
 /// <summary>Mudanca de valor do registro entre duas fotos do mesmo lugar.</summary>
 public readonly record struct RegChange(string Key, string Before, string After)
@@ -40,6 +51,34 @@ public static class PcaRules
 
     /// <summary>Teto de achados de PCA por varredura.</summary>
     public const int MaxFindings = 15;
+
+    /// <summary>
+    /// Aprimoramento: PCA_DRIVER_BLOCKED tem orcamento PROPRIO, do mesmo tamanho do de PCA_MATCH (15). Nenhum dos dois
+    /// tipos sai com menos achados do que antes (quando dividiam um teto so); no total sao no maximo 30.
+    /// </summary>
+    public const int MaxDriverFindings = MaxFindings;
+
+    /// <summary>
+    /// O Prefetch so "cobre" as ultimas 24 h (e o PCA pode deixar o lancamento fresco para PREFETCH_MATCH/BAM_MATCH)
+    /// quando ele de fato esta gravando e sendo lido: EnablePrefetcher != 0, SysMain rodando e o app com admin (sem
+    /// admin a pasta Prefetch nao e legivel). Qualquer duvida (null) = nao cobre, e o PCA reporta ele mesmo.
+    /// </summary>
+    public static bool PrefetchCovers(int? enablePrefetcher, bool? sysMainRunning, bool isAdmin)
+        => enablePrefetcher is int e && e != 0 && sysMainRunning == true && isAdmin;
+
+    /// <summary>Onde o DisablePCA=1 esta: "hklm", "hkcu", "hklm+hkcu" (vazio quando nenhum dos dois).</summary>
+    public static string DisabledWhere(int? machinePolicy, int? userPolicy)
+        => machinePolicy == 1 && userPolicy == 1 ? "hklm+hkcu"
+            : machinePolicy == 1 ? "hklm"
+            : userPolicy == 1 ? "hkcu"
+            : "";
+
+    /// <summary>
+    /// Caminho sem letra de unidade (o PcaGeneralDb grava arquivo de outro disco como "\drives\AnyDesk.exe"):
+    /// comeca com UMA barra so (nada de "\\server\..." nem "\\?\...").
+    /// </summary>
+    public static bool IsDriveLess(string? path)
+        => !string.IsNullOrEmpty(path) && path.Length >= 2 && path[0] == '\\' && path[1] != '\\';
 
     /// <summary>Nome da fonte que vai no campo "fonte" do achado.</summary>
     public static string SourceOf(PcaKind kind) => kind == PcaKind.GeneralDb ? "general_db" : "app_launch";
@@ -70,11 +109,15 @@ public static class PcaRules
         var status = parts[1].Trim();
         var message = parts[^1].Trim();
         var publisher = parts.Length >= 5 ? parts[4].Trim() : "";
+        var product = parts.Length >= 4 ? parts[3].Trim() : "";
+        var version = parts.Length >= 6 ? parts[5].Trim() : "";
         return new PcaEntry(
             path2, when2, SourceOf(kind),
             status.Length == 0 ? null : status,
             message.Length == 0 ? null : message,
-            publisher.Length == 0 ? null : publisher);
+            publisher.Length == 0 ? null : publisher,
+            product.Length == 0 ? null : product,
+            version.Length == 0 ? null : version);
     }
 
     /// <summary>Data como o Windows escreve ("2026-12-02 22:18:10.011"): sempre UTC.</summary>
@@ -127,11 +170,16 @@ public static class AmcacheRules
     /// Treco qualquer terminando em .exe, com espaco e barra dentro ("Cheat Engine.exe", "C:\Users\x\a.exe"):
     /// o hive mistura caminhos e lixo nas mesmas celulas. Casa e valida depois.
     /// </summary>
-    private static readonly Regex ExeRun = new(@"[A-Za-z0-9._'()+\- \\:]{2,240}?\.exe\b",
+    /// <remarks>
+    /// Aprimoramento: as duas classes aceitam tambem letra acentuada (Latin-1 sem × e ÷, Latin Extended-A) e
+    /// cirilico, entao "CheatEngineç.exe"/"AimbotGrátis.exe" entram. Quantificador, \b e timeouts iguais.
+    /// </remarks>
+    private static readonly Regex ExeRun = new(@"[A-Za-z0-9._'()+\- \\:\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u017F\u0400-\u04FF]{2,240}?\.exe\b",
         RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
 
-    /// <summary>Só nome de arquivo: sem acento, sem virgula, sem parentese solto.</summary>
-    private static readonly Regex ValidName = new(@"^[A-Za-z0-9._'()+\- ]+$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
+    /// <summary>Só nome de arquivo: sem virgula, sem parentese solto (letra acentuada/cirilica vale, como no ExeRun).</summary>
+    private static readonly Regex ValidName = new(@"^[A-Za-z0-9._'()+\- \u00C0-\u00D6\u00D8-\u00F6\u00F8-\u017F\u0400-\u04FF]+$",
+        RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
 
     /// <summary>Prefijo de disco que o hive grava ("\\Device\\HarddiskVolume3\\") e nao significa nada pro jogador.</summary>
     private static readonly Regex DevicePrefix = new(@"^\\Device\\[A-Za-z]+?[0-9]*\\", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
@@ -152,6 +200,40 @@ public static class AmcacheRules
             into.Add(new AmcacheFile(name, m.Value.Trim()));
             if (into.Count >= MaxFiles) return;
         }
+    }
+
+    /// <summary>
+    /// Igual a <see cref="Extract"/>, mas estouro de tempo do regex nao perde o que ja foi acumulado em
+    /// <paramref name="into"/>: devolve false (varredura parcial) em vez de lancar.
+    /// </summary>
+    public static bool TryExtract(string decoded, List<AmcacheFile> into, HashSet<AmcacheFile>? seen = null)
+    {
+        try
+        {
+            Extract(decoded, into, seen);
+            return true;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Nome sem acento ("Trapaça.exe" -&gt; "Trapaca.exe"): segunda chance para assinatura escrita em ASCII.
+    /// So tira as marcas da decomposicao (FormD); o resto fica igual.
+    /// </summary>
+    public static string Fold(string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        string decomposed;
+        try { decomposed = name.Normalize(NormalizationForm.FormD); }
+        catch (ArgumentException) { return name; }
+        var sb = new StringBuilder(decomposed.Length);
+        foreach (var c in decomposed)
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
+        try { return sb.ToString().Normalize(NormalizationForm.FormC); }
+        catch (ArgumentException) { return sb.ToString(); }
     }
 
     /// <summary>
@@ -176,6 +258,88 @@ public static class AmcacheRules
         => files.GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase).ToList();
 }
 
+/// <summary>
+/// Leitor MINIMO de hive do registro (formato regf), so para uma coisa: a hora de gravacao (LastWriteTime) das
+/// chaves InventoryApplicationFile do Amcache, cujo nome e "&lt;arquivo&gt;.exe|&lt;hash hex&gt;". Serve para separar
+/// historico antigo de coisa recente — NAO e hora de execucao (o Windows regrava a chave) e nunca sobe severidade.
+/// Tudo com checagem de limite; buffer estranho devolve o que ja achou e nunca lanca.
+/// </summary>
+public static class RegfMini
+{
+    private const int BaseBlock = 0x1000;
+    private const int HbinHeader = 0x20;
+    private const int NkNameLength = 0x48;
+    private const int NkName = 0x4C;
+    private const ushort CompressedName = 0x20;
+
+    /// <summary>"arquivo.exe" (minusculas) -&gt; maior LastWriteTime (UTC) visto numa chave "arquivo.exe|hex".</summary>
+    public static Dictionary<string, DateTime> InventoryTimes(ReadOnlySpan<byte> hive, int maxSteps = 2_000_000)
+    {
+        var map = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        try { Walk(hive, maxSteps, map); }
+        catch { /* buffer estranho: fica o que ja foi achado */ }
+        return map;
+    }
+
+    private static void Walk(ReadOnlySpan<byte> hive, int maxSteps, Dictionary<string, DateTime> map)
+    {
+        if (hive.Length < BaseBlock + HbinHeader) return;
+        if (hive[0] != (byte)'r' || hive[1] != (byte)'e' || hive[2] != (byte)'g' || hive[3] != (byte)'f') return;
+        var min = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var max = DateTime.UtcNow.AddDays(1);
+        long steps = 0;
+        long pos = BaseBlock;
+        while (pos + HbinHeader <= hive.Length)
+        {
+            if (++steps > maxSteps) return;
+            var at = (int)pos;
+            if (hive[at] != (byte)'h' || hive[at + 1] != (byte)'b' || hive[at + 2] != (byte)'i' || hive[at + 3] != (byte)'n') return;
+            long size = BinaryPrimitives.ReadInt32LittleEndian(hive.Slice(at + 8, 4));
+            if (size <= 0 || size % BaseBlock != 0 || pos + size > hive.Length) return;
+            var end = pos + size;
+            long cell = pos + HbinHeader;
+            while (cell + 4 <= end)
+            {
+                if (++steps > maxSteps) return;
+                long raw = BinaryPrimitives.ReadInt32LittleEndian(hive.Slice((int)cell, 4));
+                var abs = Math.Abs(raw);
+                if (abs < 8 || abs % 8 != 0 || cell + abs > end) break; // celula corrompida: abandona este hbin
+                if (raw < 0) TryNk(hive.Slice((int)cell + 4, (int)abs - 4), map, min, max);
+                cell += abs;
+            }
+            pos = end;
+        }
+    }
+
+    private static void TryNk(ReadOnlySpan<byte> data, Dictionary<string, DateTime> map, DateTime min, DateTime max)
+    {
+        if (data.Length < NkName || data[0] != (byte)'n' || data[1] != (byte)'k') return;
+        var flags = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(2, 2));
+        var fileTime = BinaryPrimitives.ReadInt64LittleEndian(data.Slice(4, 8));
+        int nameLength = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(NkNameLength, 2));
+        if (nameLength < 7 || NkName + nameLength > data.Length) return;
+        var rawName = data.Slice(NkName, nameLength);
+        string name;
+        if ((flags & CompressedName) != 0) name = Encoding.Latin1.GetString(rawName);
+        else if (nameLength % 2 == 0) name = Encoding.Unicode.GetString(rawName);
+        else return;
+
+        var bar = name.IndexOf('|');
+        if (bar < 5 || bar == name.Length - 1) return;
+        var file = name[..bar];
+        if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return;
+        for (var i = bar + 1; i < name.Length; i++)
+            if (!Uri.IsHexDigit(name[i])) return;
+        if (fileTime <= 0) return;
+        DateTime when;
+        try { when = DateTime.FromFileTimeUtc(fileTime); }
+        catch (ArgumentOutOfRangeException) { return; }
+        if (when < min || when > max) return;
+        var key = file.ToLowerInvariant();
+        if (!map.TryGetValue(key, out var was) || when > was) map[key] = when;
+    }
+}
+
 /// <summary>Foto de valores do registro ("<c>raiz!subchave!valor</c>" -&gt; texto). A primeira foto e so referencia.</summary>
 public sealed record RegSnapshot(Dictionary<string, string> Values, string? Error)
 {
@@ -193,7 +357,94 @@ public static class EmulatorRegRules
     {
         "BlueStacks", "Bluestacks", "LDPlayer", "Nox", "MEmu", "Microvirt",
         "MSI App Player", "Gameloop", "TiMi", "Droid4X", "YouWave", "Android",
+        // aprimoramento (aprimora-drael): XuanZhi (LDPlayer), MuMu (NetEase), MobileGamePC (Gameloop da Tencent).
+        // "Netease" de proposito NAO e dica de raiz: pegaria jogos da NetEase (Marvel Rivals, Naraka).
+        "XuanZhi", "MuMu", "MobileGamePC",
     };
+
+    /// <summary>
+    /// Fabricante cuja raiz sob HKCU\Software NAO e emulador, mas que tem filho que e: so esses filhos sao lidos
+    /// (prefixo do nome, sem diferenciar maiusculas). O resto da raiz do fabricante nunca entra na foto.
+    /// </summary>
+    public static readonly (string Vendor, string[] ChildPrefixes)[] VendorChildren =
+    {
+        ("Tencent", new[] { "MobileGamePC", "GameLoop" }),
+        ("Netease", new[] { "MuMu" }),
+    };
+
+    /// <summary>Classe de dispositivo Mouse (UpperFilters/LowerFilters legiveis sem admin).</summary>
+    public const string MouseClass = "{4d36e96f-e325-11ce-bfc1-08002be10318}";
+
+    /// <summary>Classe de dispositivo Teclado.</summary>
+    public const string KeyboardClass = "{4d36e96b-e325-11ce-bfc1-08002be10318}";
+
+    /// <summary>Prefixo das chaves das classes na foto ("...\Class\{guid}!UpperFilters").</summary>
+    public const string ClassKeyPrefix = @"HKLM\SYSTEM\CurrentControlSet\Control\Class\";
+
+    /// <summary>Filtros que o proprio Windows poe nas duas classes (nao contam como filtro de entrada extra).</summary>
+    public static readonly string[] DefaultInputFilters = { "mouclass", "kbdclass" };
+
+    /// <summary>Processos de software de mouse/teclado de fabricante (contexto para o juiz, nunca acusa).</summary>
+    public static readonly string[] MouseSoftware =
+    {
+        "lghub", "lghub_agent", "RazerCentralService", "Razer Synapse", "RazerSynapse", "iCUE",
+        "SteelSeriesGG", "SteelSeriesEngine", "Bloody",
+    };
+
+    /// <summary>Teto de itens nas listas novas do achado (dicas_emulador, software_mouse).</summary>
+    public const int MaxListed = 6;
+
+    /// <summary>Primeira dica de emulador que casa (mesma regra do <see cref="LooksLikeEmulator"/>); null = nenhuma.</summary>
+    public static string? MatchedHint(string? key)
+        => string.IsNullOrWhiteSpace(key)
+            ? null
+            : EmulatorHints.FirstOrDefault(h => key.Contains(h, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Filho aprovado de um fabricante (Tencent\MobileGamePC, Netease\MuMuPlayer-12.0...).</summary>
+    public static bool IsVendorChild(string? vendor, string? child)
+        => !string.IsNullOrWhiteSpace(vendor) && !string.IsNullOrWhiteSpace(child)
+           && VendorChildren.Any(v => string.Equals(v.Vendor, vendor, StringComparison.OrdinalIgnoreCase)
+                                      && v.ChildPrefixes.Any(p => child.StartsWith(p, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>A raiz e de um fabricante da lista <see cref="VendorChildren"/>?</summary>
+    public static bool IsVendor(string? name)
+        => !string.IsNullOrWhiteSpace(name)
+           && VendorChildren.Any(v => string.Equals(v.Vendor, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Chave de UpperFilters/LowerFilters da classe de mouse ou de teclado.</summary>
+    public static bool IsInputFilterKey(string? key)
+        => !string.IsNullOrEmpty(key)
+           && key.StartsWith(ClassKeyPrefix, StringComparison.OrdinalIgnoreCase)
+           && (key.Contains(MouseClass, StringComparison.OrdinalIgnoreCase) || key.Contains(KeyboardClass, StringComparison.OrdinalIgnoreCase))
+           && (key.EndsWith("!UpperFilters", StringComparison.OrdinalIgnoreCase) || key.EndsWith("!LowerFilters", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Filtros de entrada que nao sao os do Windows (mouclass/kbdclass), distintos e em ordem.</summary>
+    public static List<string> NonDefaultFilters(RegSnapshot? snapshot)
+    {
+        if (snapshot is null) return new List<string>();
+        return snapshot.Values
+            .Where(kv => IsInputFilterKey(kv.Key))
+            .SelectMany(kv => (kv.Value ?? "").Split('|'))
+            .Select(n => n.Trim())
+            .Where(n => n.Length > 0 && !DefaultInputFilters.Contains(n, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Processos de software de mouse rodando (prefixo do nome), distintos, em ordem, no maximo 6.</summary>
+    public static List<string> MouseSoftwareRunning(IEnumerable<string?>? processNames)
+    {
+        if (processNames is null) return new List<string>();
+        return processNames
+            .Where(n => !string.IsNullOrWhiteSpace(n)
+                        && MouseSoftware.Any(m => n!.StartsWith(m, StringComparison.OrdinalIgnoreCase)))
+            .Select(n => n!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .Take(MaxListed)
+            .ToList();
+    }
 
     /// <summary>Quantas mudancas ir para o detail; o total vai em "valores_mudados".</summary>
     public const int MaxReportedChanges = 6;

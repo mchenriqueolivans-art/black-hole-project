@@ -432,6 +432,13 @@ internal static class Native
     [DllImport("user32.dll", SetLastError = true)]
     internal static extern bool BlockInput(bool block);
 
+    /// <summary>
+    /// Contador de exibicao do cursor desta thread (+1 mostrar / -1 esconder); devolve o contador novo. Cursor
+    /// visivel quando &gt;= 0. A trava de banimento usa direto para poder contar e desfazer o que escondeu.
+    /// </summary>
+    [DllImport("user32.dll")]
+    internal static extern int ShowCursor(bool show);
+
     [StructLayout(LayoutKind.Sequential)]
     internal struct RECT
     {

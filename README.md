@@ -186,6 +186,18 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   código novo `INPUT_DEVICE_CLONE` (mesmo VID/PID em duas unidades físicas, `low`/`medium`, nunca `high`); counters
   `raw_eventos`, `raw_eventos_jogo`, `raw_sem_aparelho`, `raw_registrado`, `raw_descartados_fila` e
   `cadencia_aparelhos_excedentes`. Ver `docs/PROTOCOLO.md`, v1.12 › Raw Input.
+- **Aprimoramentos da 1.11.0 (aditivos, sem versão nova ainda)**: trava de 2 min mais robusta (mesma duração e
+  mesmo desenho): cursor devolvido certo no fim, reforço do `BlockInput` que não conta "já bloqueado" e hooks de
+  teclado/mouse reinstalados a cada 5 s e logo após a primeira pintura. `PCA_MATCH` não diz mais "JA APAGADO" de
+  arquivo que está em outra unidade (`caminho_resolvido`, `caminho_sem_letra`, `unidades_conferidas`), lê o PCA
+  ANSI na code page do Windows, só deixa o lançamento fresco para o Prefetch quando ele está gravando de verdade
+  (`prefetch_cobre`: EnablePrefetcher + SysMain + admin) e ganha `produto`/`versao`/`mensagem`/`ocorrencias_pca`;
+  drivers barrados e `PCA_MATCH` têm cada um seu teto de 15; `PCA_DISABLED` diz `onde`. `AMCACHE_MATCH` lê nome
+  acentuado/cirílico, guarda a leitura parcial em timeout, varre `.LOG1/.LOG2` (`fonte_log`) e traz a hora da chave
+  (`ultima_gravacao_utc`, `idade_dias` — histórico, nunca sobe severidade); stats `amcache_erro`/`amcache_ms`.
+  `EMULATOR_REG_CHANGED` diz qual dica casou (`dicas_emulador`), o software de mouse aberto, `so_ponteiro`, lê
+  Tencent/NetEase só pelos filhos de emulador e fotografa `UpperFilters`/`LowerFilters` de mouse/teclado
+  (`filtros_entrada`). Ver `docs/PROTOCOLO.md`, v1.13 › aprimoramentos.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
@@ -215,7 +227,7 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 | `UsnCheck` | `UsnJournalID` de cada volume NTFS (muda = journal recriado) e Application 3079 | `USN_JOURNAL_RESET` |
 | `PcaCheck` | `%WINDIR%\appcompat\pca\Pca*.txt` (48 h, `pca_window_hours`): o exe que existiu ontem e sumiu | `PCA_MATCH`, `PCA_DRIVER_BLOCKED`, `PCA_DISABLED` |
 | `AmcacheCheck` | hive `Amcache.hve` sem VSS (`AmcacheReader`): executáveis lançados nesta máquina | `AMCACHE_MATCH` |
-| `MouseRegCheck` | duas fotos do registro entre varreduras (`HKCU\Control Panel\Mouse` + subchaves de emulador) | `EMULATOR_REG_CHANGED` |
+| `MouseRegCheck` | duas fotos do registro entre varreduras (`HKCU\Control Panel\Mouse` + subchaves de emulador + filtros das classes mouse/teclado em HKLM) | `EMULATOR_REG_CHANGED` |
 | `FingerprintCheck` | impressões digitais dos arquivos já lidos: hash conhecido, strings suspeitas e **perfil de PE** para achar o mesmo cheat recompilado/renomeado (`PeProfileRules`) | `HASH_MATCH`, `STRING_MATCH`, `INJECTOR_IMPORTS`, `FINGERPRINT_NEAR` |
 | `DeviceCheck` | aparelhos PnP (cabo: DMA, Cronus, KMBox, Arduino...); mouses externos sem touchpad nem teclado | `DEVICE_MATCH`, `DEVICE_CONNECTED`, `DEVICE_REMOVED`, `DEVICE_MULTIPLE_MICE` |
 | `PostureCheck` | VBS/HVCI/DMA (Win32_DeviceGuard) e Secure Boot, 1x por execução | `SECURITY_POSTURE` |

@@ -108,6 +108,9 @@ public static class BanArt
         => (string.IsNullOrWhiteSpace(reason) ? "" : $"Motivo: {reason.Trim()} · ") + "Para contestar, fale com a organização.";
 }
 
+/// <summary>Resultado de um reforco do BlockInput (ver <see cref="BanLockRules.Classify"/>).</summary>
+public enum ReblockOutcome { Reblocked, AlreadyBlocked, Failed }
+
 /// <summary>Trava de banimento: no maximo uma a cada 10 minutos (relogio monotonico).</summary>
 public static class BanLockRules
 {
@@ -125,6 +128,50 @@ public static class BanLockRules
     public static readonly TimeSpan ReassertEvery = TimeSpan.FromSeconds(1);
 
     internal const long ReassertEveryMs = 1000;
+
+    /// <summary>
+    /// Aprimoramento: a cada 5 s os hooks LL de teclado/mouse sao reinstalados (novo antes de soltar o velho). O
+    /// Windows remove hook LL em silencio quando a thread demora mais que o LowLevelHooksTimeout para responder.
+    /// </summary>
+    internal const long RehookEveryMs = 5000;
+
+    /// <summary>Hora de reinstalar os hooks (relogio monotonico em ms).</summary>
+    public static bool ShouldRehook(long lastRehookTick, long nowTick) => nowTick - lastRehookTick >= RehookEveryMs;
+
+    /// <summary>
+    /// O que o reforco do BlockInput(true) quer dizer. A doc do BlockInput diz que ele devolve 0 quando a entrada JA
+    /// esta bloqueada: entao "false" so e falha de verdade se o bloqueio inicial tambem falhou.
+    /// </summary>
+    public static ReblockOutcome Classify(bool blockInputReturned, bool initiallyBlocked)
+        => blockInputReturned ? ReblockOutcome.Reblocked
+            : initiallyBlocked ? ReblockOutcome.AlreadyBlocked
+            : ReblockOutcome.Failed;
+
+    /// <summary>
+    /// Conta os ShowCursor(FALSE) da trava para devolver o cursor certinho no fim. O contador do Windows e por
+    /// thread e acumula: esconder a cada 1 s e mostrar uma vez so deixava o cursor sumido de vez nas janelas do Hidra.
+    /// Regra: o hide que deixou o contador abaixo de -1 (ja estava escondido) e desfeito na hora e nao e contado.
+    /// </summary>
+    public sealed class CursorLedger
+    {
+        /// <summary>Teto de ShowCursor(TRUE) na liberacao (nunca um laco sem fim).</summary>
+        public const int MaxRestore = 1000;
+
+        /// <summary>Hides que ficaram valendo (cada um precisa de um ShowCursor(TRUE) na liberacao).</summary>
+        public int Hides { get; private set; }
+
+        /// <summary>true = desfaca este hide (ShowCursor(TRUE) ja); false = contado.</summary>
+        public bool OnHide(int counterAfterHide)
+        {
+            if (counterAfterHide < -1) return true;
+            Hides++;
+            return false;
+        }
+
+        public int ShowsToRestore => Math.Min(Hides, MaxRestore);
+
+        public void Reset() => Hides = 0;
+    }
 
     /// <summary>
     /// Trava real que ainda existe este tempo depois do Release(): o processo e encerrado (BlockInput so solta na

@@ -65,6 +65,110 @@ public static class PcaReader
         catch { return false; }
     }
 
+    /// <summary>Teto de unidades testadas para um caminho sem letra (A: a Z:).</summary>
+    public const int MaxDrives = 26;
+
+    /// <summary>
+    /// Onde o arquivo do PCA esta de verdade. Diferente de <see cref="ExistsOnDisk"/> (que continua sendo o booleano
+    /// do <see cref="PcaRules.ShouldReport"/>, com o teto de 260): caminho sem letra ("\drives\AnyDesk.exe", que o
+    /// PcaGeneralDb grava para arquivo de outro disco) e testado em cada unidade, e caminho longo nao tem teto.
+    /// Raizes padrao: unidades Fixas/Removiveis prontas (passe a lista ja lida, uma vez por varredura). Nunca lanca.
+    /// </summary>
+    public static PcaLocation Locate(string? pcaPath, Func<IEnumerable<string>>? driveRoots = null, Func<string, bool>? exists = null)
+    {
+        var path = PcaRules.Expand(pcaPath);
+        if (path.Length == 0) return new PcaLocation(null, false, 0);
+        exists ??= DefaultExists;
+        if (PcaRules.IsDriveLess(path))
+        {
+            IEnumerable<string> roots;
+            try { roots = (driveRoots ?? DriveRoots)(); }
+            catch { roots = Array.Empty<string>(); }
+            var checkedDrives = 0;
+            foreach (var root in roots.Take(MaxDrives))
+            {
+                if (string.IsNullOrWhiteSpace(root)) continue;
+                checkedDrives++;
+                var candidate = root.TrimEnd('\\', '/') + path;
+                if (SafeExists(exists, candidate)) return new PcaLocation(candidate, true, checkedDrives);
+            }
+            return new PcaLocation(null, true, checkedDrives);
+        }
+        return SafeExists(exists, path) ? new PcaLocation(path, false, 0) : new PcaLocation(null, false, 0);
+    }
+
+    /// <summary>Raizes das unidades Fixas e Removiveis prontas ("C:\", "D:\"...), no maximo 26. Nunca lanca.</summary>
+    public static IReadOnlyList<string> DriveRoots()
+    {
+        var roots = new List<string>();
+        DriveInfo[] drives;
+        try { drives = DriveInfo.GetDrives(); }
+        catch { return roots; }
+        foreach (var d in drives)
+        {
+            try
+            {
+                if ((d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady)
+                    roots.Add(d.RootDirectory.FullName);
+            }
+            catch { /* unidade sumiu no meio: pula */ }
+            if (roots.Count >= MaxDrives) break;
+        }
+        return roots;
+    }
+
+    private static bool DefaultExists(string path) => File.Exists(path) || Directory.Exists(path);
+
+    private static bool SafeExists(Func<string, bool> exists, string path)
+    {
+        try { return exists(path); }
+        catch { return false; }
+    }
+
+    /// <summary>Provedor de code pages (1252 etc.) registrado uma vez so.</summary>
+    private static readonly Lazy<bool> CodePages = new(() =>
+    {
+        try
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    });
+
+    /// <summary>
+    /// Codificacao do ramo ANSI: a code page ANSI da cultura (1252 no Brasil, o que o PcaAppLaunchDic usa).
+    /// Qualquer falha volta para Latin1, como era antes.
+    /// </summary>
+    internal static Encoding AnsiEncoding(int? ansiCodePage = null)
+    {
+        try
+        {
+            _ = CodePages.Value;
+            var cp = ansiCodePage ?? CultureInfo.CurrentCulture.TextInfo.ANSICodePage;
+            return cp > 0 ? Encoding.GetEncoding(cp) : Encoding.Latin1;
+        }
+        catch
+        {
+            return Encoding.Latin1;
+        }
+    }
+
+    /// <summary>
+    /// Decodifica os bytes de um Pca*.txt: UTF-16LE (com ou sem BOM) igual a antes; o resto pela code page ANSI
+    /// (<paramref name="ansiCodePage"/> para teste; null = a da cultura atual).
+    /// </summary>
+    public static string ReadText(byte[] bytes, int? ansiCodePage = null)
+    {
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.Length >= 4 && bytes[1] == 0 && bytes[3] == 0) return Encoding.Unicode.GetString(bytes);
+        try { return AnsiEncoding(ansiCodePage).GetString(bytes); }
+        catch { return Encoding.Latin1.GetString(bytes); }
+    }
+
     /// <summary>UTF-16LE (com ou sem BOM) ou ANSI, igual a leitura usada na telagem.</summary>
     public static string ReadText(string file)
     {
@@ -83,11 +187,15 @@ public static class PcaReader
             }
             if (total < length) Array.Resize(ref bytes, total);
         }
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-        if (bytes.Length >= 4 && bytes[1] == 0 && bytes[3] == 0) return Encoding.Unicode.GetString(bytes);
-        return Encoding.Latin1.GetString(bytes);
+        return ReadText(bytes);
     }
 }
+
+/// <summary>
+/// Resultado do <see cref="PcaReader.Locate"/>: caminho onde o arquivo foi achado (null = em lugar nenhum), se o
+/// caminho do PCA vinha sem letra de unidade e quantas unidades foram testadas.
+/// </summary>
+public sealed record PcaLocation(string? ResolvedPath, bool DriveLess, int DrivesChecked);
 
 /// <summary>
 /// Amcache.hve: banco que guarda nome/caminho de todo executavel ja registrado. O arquivo FICA para tras mesmo
@@ -101,62 +209,200 @@ public static class AmcacheReader
     public static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"AppCompat\Programs", "Amcache.hve");
 
+    /// <summary>Teto de leitura de cada Amcache.hve.LOG1/.LOG2.</summary>
+    private const long MaxLogBytes = 16L * 1024 * 1024;
+
     private static List<AmcacheFile>? _cache;
     private static long _cachedSize = -1;
     private static long _cachedMtimeTicks = -1;
+    private static Dictionary<string, DateTime>? _times;
+
+    /// <summary>Cache proprio de cada log (.LOG1/.LOG2) por (tamanho, hora de escrita).</summary>
+    private sealed class LogCache
+    {
+        public List<AmcacheFile> Files = new();
+        public long Size = -1;
+        public long MtimeTicks = -1;
+    }
+
+    private static readonly LogCache[] Logs = { new(), new() };
+    private static List<AmcacheFile>? _merged;
+
+    /// <summary>
+    /// Aprimoramento: como foi a ultima leitura do hive principal — "ok", "sem_acesso" (UnauthorizedAccess),
+    /// "ausente" (arquivo nao existe), "timeout" (regex estourou: ficou o parcial, cacheado) ou "erro".
+    /// </summary>
+    public static string LastStatus { get; private set; } = "ok";
+
+    /// <summary>Milissegundos da ultima varredura real (0 quando tudo veio do cache).</summary>
+    public static long LastMs { get; private set; }
+
+    /// <summary>
+    /// Aprimoramento: "arquivo.exe" (minusculas) -&gt; LastWriteTime da chave InventoryApplicationFile do hive (ver
+    /// <see cref="RegfMini"/>). Vazio quando nao deu para ler. Mesma chave de cache da lista.
+    /// </summary>
+    public static IReadOnlyDictionary<string, DateTime> Times
+        => (IReadOnlyDictionary<string, DateTime>?)_times ?? new Dictionary<string, DateTime>();
 
     /// <summary>
     /// Lista de .exe registrados. Cacheia por (tamanho, hora de modificacao): enquanto o hive nao muda, a varredura
     /// de 6,5 MB nao se repete. Nunca lanca (sem acesso = lista anterior ou vazia).
+    /// Aprimoramento: estouro do regex nao joga fora o parcial (e grava o cache igual, para nao refazer tudo a cada
+    /// passada); os logs .LOG1/.LOG2 tambem sao varridos e nome que so esta neles entra com FromLog=true.
     /// </summary>
     public static List<AmcacheFile> Scan(bool force = false)
     {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var scanned = false;
         try
         {
             var info = new FileInfo(FilePath);
             if (!info.Exists)
             {
                 _cache = null;
+                _times = null;
+                _merged = null;
+                LastStatus = ProbeMissing(FilePath);
+                LastMs = 0;
                 return new List<AmcacheFile>();
             }
             var size = info.Length;
             var mtime = info.LastWriteTimeUtc.Ticks;
-            if (!force && _cache is not null && _cachedSize == size && _cachedMtimeTicks == mtime) return _cache;
-
-            var buffer = new byte[(int)Math.Min(size, MaxBytes)];
-            int total;
-            using (var stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read,
-                       FileShare.ReadWrite | FileShare.Delete, 1 << 20, FileOptions.SequentialScan))
+            var mainChanged = force || _cache is null || _cachedSize != size || _cachedMtimeTicks != mtime;
+            if (mainChanged)
             {
-                total = 0;
-                while (total < buffer.Length)
+                scanned = true;
+                var (buffer, total) = ReadAll(FilePath, MaxBytes);
+
+                var found = new List<AmcacheFile>();
+                var seen = new HashSet<AmcacheFile>();
+                var complete = true;
+                var slice = Math.Min(total, buffer.Length);
+                if (slice > 0)
                 {
-                    var read = stream.Read(buffer, total, buffer.Length - total);
-                    if (read <= 0) break;
-                    total += read;
+                    // alinhamento par: o normal no hive
+                    complete &= AmcacheRules.TryExtract(Encoding.Unicode.GetString(buffer, 0, slice - (slice % 2)), found, seen);
+                    // alinhamento impar: parte das celulas comeca num byte torto
+                    if (slice > 1 && found.Count < AmcacheRules.MaxFiles)
+                        complete &= AmcacheRules.TryExtract(Encoding.Unicode.GetString(buffer, 1, slice - 1), found, seen);
                 }
+
+                _times = RegfMini.InventoryTimes(buffer.AsSpan(0, slice));
+                _cache = found;
+                _cachedSize = size;
+                _cachedMtimeTicks = mtime;
+                _merged = null;
+                LastStatus = complete ? "ok" : "timeout";
             }
 
-            var found = new List<AmcacheFile>();
-            var seen = new HashSet<AmcacheFile>();
-            var slice = Math.Min(total, buffer.Length);
-            if (slice > 0)
-            {
-                // alinhamento par: o normal no hive
-                AmcacheRules.Extract(Encoding.Unicode.GetString(buffer, 0, slice - (slice % 2)), found, seen);
-                // alinhamento impar: parte das celulas comeca num byte torto
-                if (slice > 1) AmcacheRules.Extract(Encoding.Unicode.GetString(buffer, 1, slice - 1), found, seen);
-            }
+            var logsChanged = false;
+            for (var i = 0; i < Logs.Length; i++)
+                logsChanged |= ScanLog(FilePath + ".LOG" + (i + 1), Logs[i], force);
+            if (logsChanged) scanned = true;
 
-            _cache = found;
-            _cachedSize = size;
-            _cachedMtimeTicks = mtime;
-            return found;
+            if (_merged is null || mainChanged || logsChanged) _merged = Merge(_cache!, Logs);
+            LastMs = scanned ? watch.ElapsedMilliseconds : 0;
+            return _merged;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            LastStatus = "sem_acesso";
+            LastMs = scanned ? watch.ElapsedMilliseconds : 0;
+            return _merged ?? _cache ?? new List<AmcacheFile>();
         }
         catch
         {
-            return _cache ?? new List<AmcacheFile>();
+            LastStatus = "erro";
+            LastMs = scanned ? watch.ElapsedMilliseconds : 0;
+            return _merged ?? _cache ?? new List<AmcacheFile>();
         }
+    }
+
+    /// <summary>
+    /// FileInfo.Exists diz false tanto para "nao existe" quanto para "pasta sem permissao" (app sem admin): uma
+    /// abertura de teste separa os dois casos. Nada e lido.
+    /// </summary>
+    private static string ProbeMissing(string path)
+    {
+        try
+        {
+            using var _ = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+            return "erro"; // abriu mas o FileInfo dizia que nao existia: estado estranho
+        }
+        catch (UnauthorizedAccessException) { return "sem_acesso"; }
+        catch (FileNotFoundException) { return "ausente"; }
+        catch (DirectoryNotFoundException) { return "ausente"; }
+        catch { return "erro"; }
+    }
+
+    /// <summary>Hive principal primeiro; do log so entra nome que o hive nao tem (FromLog=true). Teto MaxFiles no total.</summary>
+    private static List<AmcacheFile> Merge(List<AmcacheFile> main, LogCache[] logs)
+    {
+        var merged = new List<AmcacheFile>(main);
+        var names = new HashSet<string>(main.Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
+        var added = new HashSet<AmcacheFile>();
+        foreach (var log in logs)
+            foreach (var f in log.Files)
+            {
+                if (merged.Count >= AmcacheRules.MaxFiles) return merged;
+                if (names.Contains(f.Name)) continue;
+                var fromLog = f with { FromLog = true };
+                if (added.Add(fromLog)) merged.Add(fromLog);
+            }
+        return merged;
+    }
+
+    /// <summary>Varre um .LOGn (so nomes de .exe). Devolve true quando leu de novo (mudou). Falha = log vazio.</summary>
+    private static bool ScanLog(string path, LogCache cache, bool force)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length == 0)
+            {
+                var had = cache.Files.Count > 0;
+                cache.Files = new List<AmcacheFile>();
+                cache.Size = -1;
+                cache.MtimeTicks = -1;
+                return had;
+            }
+            var size = info.Length;
+            var mtime = info.LastWriteTimeUtc.Ticks;
+            if (!force && cache.Size == size && cache.MtimeTicks == mtime) return false;
+
+            var (buffer, total) = ReadAll(path, MaxLogBytes);
+            var found = new List<AmcacheFile>();
+            var seen = new HashSet<AmcacheFile>();
+            if (total > 0)
+            {
+                AmcacheRules.TryExtract(Encoding.Unicode.GetString(buffer, 0, total - (total % 2)), found, seen);
+                if (total > 1 && found.Count < AmcacheRules.MaxFiles)
+                    AmcacheRules.TryExtract(Encoding.Unicode.GetString(buffer, 1, total - 1), found, seen);
+            }
+            cache.Files = found;
+            cache.Size = size;
+            cache.MtimeTicks = mtime;
+            return true;
+        }
+        catch
+        {
+            return false; // log trancado/sem acesso: fica o que ja havia (nunca derruba a leitura do hive)
+        }
+    }
+
+    private static (byte[] Buffer, int Total) ReadAll(string path, long max)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete, 1 << 20, FileOptions.SequentialScan);
+        var buffer = new byte[(int)Math.Min(stream.Length, max)];
+        var total = 0;
+        while (total < buffer.Length)
+        {
+            var read = stream.Read(buffer, total, buffer.Length - total);
+            if (read <= 0) break;
+            total += read;
+        }
+        return (buffer, total);
     }
 }
 
@@ -186,6 +432,7 @@ public static class EmulatorRegReader
         {
             problems.Add(ex.GetType().Name);
         }
+        AddInputFilters(values);
         if (values.Count == 0 && problems.Count > 0)
             return new RegSnapshot(values, string.Join("; ", problems.Distinct()));
         return new RegSnapshot(values, null);
@@ -231,7 +478,12 @@ public static class EmulatorRegReader
         foreach (var rootName in roots)
         {
             if (into.Count >= EmulatorRegRules.MaxValues) return;
-            if (!EmulatorRegRules.LooksLikeEmulator(rootName)) continue;
+            if (!EmulatorRegRules.LooksLikeEmulator(rootName))
+            {
+                // aprimoramento: raiz de fabricante (Tencent, Netease) -> so os filhos aprovados entram
+                if (EmulatorRegRules.IsVendor(rootName)) AddVendorChildren(into, software, rootName, problems);
+                continue;
+            }
             using RegistryKey? root = OpenOrNote(software, rootName, problems);
             if (root is null) continue;
             var prefix = $@"HKCU\Software\{rootName}";
@@ -247,6 +499,69 @@ public static class EmulatorRegReader
                 AddKey(into, leaf, $"{prefix}\\{leafName}");
             }
         }
+    }
+
+    /// <summary>
+    /// Fabricante cuja raiz nao e emulador (Tencent, Netease): le so os filhos aprovados por
+    /// <see cref="EmulatorRegRules.IsVendorChild"/> e um nivel abaixo deles (mesmo teto, mesmo OpenOrNote).
+    /// </summary>
+    private static void AddVendorChildren(Dictionary<string, string> into, RegistryKey software, string vendorName, List<string> problems)
+    {
+        using RegistryKey? vendor = OpenOrNote(software, vendorName, problems);
+        if (vendor is null) return;
+        string[] children;
+        try { children = vendor.GetSubKeyNames(); }
+        catch { return; }
+        foreach (var childName in children)
+        {
+            if (into.Count >= EmulatorRegRules.MaxValues) return;
+            if (!EmulatorRegRules.IsVendorChild(vendorName, childName)) continue;
+            using RegistryKey? child = OpenOrNote(vendor, childName, problems);
+            if (child is null) continue;
+            var prefix = $@"HKCU\Software\{vendorName}\{childName}";
+            AddKey(into, child, prefix);
+            string[] leaves;
+            try { leaves = child.GetSubKeyNames(); }
+            catch { continue; }
+            foreach (var leafName in leaves)
+            {
+                if (into.Count >= EmulatorRegRules.MaxValues) return;
+                using RegistryKey? leaf = OpenOrNote(child, leafName, problems);
+                if (leaf is null) continue;
+                AddKey(into, leaf, $"{prefix}\\{leafName}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// UpperFilters/LowerFilters das classes de mouse e teclado (HKLM, so leitura, sem admin): filtro de entrada
+    /// novo (ex.: Interception) aparece aqui. Falha de leitura e so ignorada (nao vira Error da foto).
+    /// </summary>
+    private static void AddInputFilters(Dictionary<string, string> into)
+    {
+        try
+        {
+            using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            foreach (var cls in new[] { EmulatorRegRules.MouseClass, EmulatorRegRules.KeyboardClass })
+            {
+                try
+                {
+                    using var key = hklm.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Class\{cls}");
+                    if (key is null) continue;
+                    foreach (var name in new[] { "UpperFilters", "LowerFilters" })
+                    {
+                        try
+                        {
+                            if (key.GetValue(name) is null) continue;
+                            into[$"{EmulatorRegRules.ClassKeyPrefix}{cls}!{name}"] = AsText(key, name);
+                        }
+                        catch { /* ignora */ }
+                    }
+                }
+                catch { /* ignora */ }
+            }
+        }
+        catch { /* ignora */ }
     }
 
     private static RegistryKey? OpenOrNote(RegistryKey parent, string name, List<string> problems)

@@ -21,6 +21,18 @@ internal static class BanScreen
         return "Segoe UI";
     });
 
+    /// <summary>
+    /// Aprimoramento (robustez da trava): prepara a arte, a arte com bordas suaves e a fonte dos digitos antes da
+    /// primeira pintura, para a parte pesada acontecer num ponto conhecido (logo seguido de hooks novos). Nenhuma
+    /// linha de desenho muda; falha aqui so e anotada (a pintura tenta de novo como antes).
+    /// </summary>
+    internal static void Warm()
+    {
+        try { _ = Art.Value; } catch (Exception ex) { Log.Warn("arte da trava nao carregou", ex); }
+        try { _ = Feathered.Value; } catch (Exception ex) { Log.Warn("arte suave da trava nao carregou", ex); }
+        try { _ = DigitFamily.Value; } catch (Exception ex) { Log.Warn("fonte dos digitos da trava", ex); }
+    }
+
     public static (float Scale, float OffsetX, float OffsetY) Fit(Size size)
         => BanArt.Contain(new SizeF(BanArt.ImageSize.Width, BanArt.ImageSize.Height), new SizeF(size.Width, size.Height));
 
@@ -333,12 +345,25 @@ internal sealed class BanLock
     private IntPtr _hook;
     private IntPtr _mouseHook;
     private long _lastReassert;
+    private long _lastRehook;
     private int _released;
     private bool _cursorHidden;
+    private bool _blockedInitially;
+    private int _hidesAtRelease;
+    private readonly BanLockRules.CursorLedger _ledger = new();
     private readonly Action? _onDone;
 
     /// <summary>Vezes em que o reforco de BlockInput teve que religar o bloqueio (outro programa soltou).</summary>
     public int Reblocks { get; private set; }
+
+    /// <summary>
+    /// Aprimoramento: reforcos em que o BlockInput falhou de verdade (o bloqueio inicial tambem tinha falhado, ex.:
+    /// sem admin). "Ja estava bloqueado" nao conta mais como reforco.
+    /// </summary>
+    public int ReblockFailures { get; private set; }
+
+    /// <summary>Aprimoramento: vezes que os hooks LL foram reinstalados (o Windows pode tira-los em silencio).</summary>
+    public int Rehooks { get; private set; }
 
     public static bool Active => _current is not null;
 
@@ -396,11 +421,31 @@ internal sealed class BanLock
             _blockThreadId = Native.GetCurrentThreadId(); // so esta thread consegue chamar BlockInput(false)
             _hook = Native.SetWindowsHookExW(Native.WH_KEYBOARD_LL, _hookProc, Native.GetModuleHandleW(null), 0);
             _mouseHook = Native.SetWindowsHookExW(Native.WH_MOUSE_LL, _mouseProc, Native.GetModuleHandleW(null), 0);
-            if (!Native.BlockInput(true)) Log.Warn("BlockInput falhou (sem admin?) - segue com os hooks de teclado/mouse");
-            Cursor.Hide();
+            _blockedInitially = Native.BlockInput(true);
+            if (!_blockedInitially) Log.Warn("BlockInput falhou (sem admin?) - segue com os hooks de teclado/mouse");
+            HideCursorCounted();
             _cursorHidden = true;
             ClipToFirstWindow();
             _lastReassert = Environment.TickCount64;
+        }
+
+        // Aprimoramento: a primeira pintura (arte suave + fundo por monitor) e pesada e roda na thread dos hooks LL;
+        // faz agora, com o bloqueio ja ligado, e logo depois instala hooks novos (o Windows pode ter tirado os de
+        // cima em silencio por demora). Mesmo desenho de sempre, so antecipado.
+        try
+        {
+            BanScreen.Warm();
+            foreach (var w in _windows)
+                if (!w.IsDisposed) w.Update();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("pintura antecipada da trava", ex);
+        }
+        if (!_preview)
+        {
+            Rehook();
+            _lastRehook = Environment.TickCount64;
         }
         Log.Info($"trava de banimento ligada ({(_preview ? "previa" : "real")}, {_windows.Count} monitor(es), {Math.Max(1, Math.Round(SecondsLeft))} s)");
 
@@ -453,10 +498,75 @@ internal sealed class BanLock
         _lastReassert = now;
         try
         {
-            if (!Native.BlockInput(true)) Reblocks++;
+            var ok = Native.BlockInput(true);
+            switch (BanLockRules.Classify(ok, _blockedInitially))
+            {
+                case ReblockOutcome.Reblocked:
+                    Reblocks++;
+                    break;
+                case ReblockOutcome.Failed:
+                    ReblockFailures++;
+                    break;
+            }
         }
         catch { /* ignora */ }
-        if (_cursorHidden) Cursor.Hide();
+        if (_cursorHidden) HideCursorCounted();
+        if (BanLockRules.ShouldRehook(_lastRehook, now))
+        {
+            _lastRehook = now;
+            Rehook();
+        }
+    }
+
+    /// <summary>ShowCursor(FALSE) contado pelo ledger; hide que so empilharia (ja escondido) e desfeito na hora.</summary>
+    private void HideCursorCounted()
+    {
+        try
+        {
+            var counter = Native.ShowCursor(false);
+            if (_ledger.OnHide(counter)) Native.ShowCursor(true);
+        }
+        catch { /* ignora */ }
+    }
+
+    /// <summary>
+    /// Reinstala os hooks LL (so trava real, so na thread da tela, so antes de liberar): instala o novo e so entao
+    /// solta o velho — nunca fica sem hook. Se a instalacao falhar, mantem o antigo. Se a liberacao chegou no meio,
+    /// solta o que acabou de instalar (NativeRelease e o finally de CloseWindows cobrem o resto; o vigia KillAfter
+    /// continua sendo a garantia final).
+    /// </summary>
+    private void Rehook()
+    {
+        if (_preview || Volatile.Read(ref _released) != 0) return;
+        if (_blockThreadId == 0 || Native.GetCurrentThreadId() != _blockThreadId) return;
+        var swapped = false;
+        try
+        {
+            var module = Native.GetModuleHandleW(null);
+            var kb = Native.SetWindowsHookExW(Native.WH_KEYBOARD_LL, _hookProc, module, 0);
+            if (kb != IntPtr.Zero)
+            {
+                var old = Interlocked.Exchange(ref _hook, kb);
+                if (old != IntPtr.Zero) Native.UnhookWindowsHookEx(old);
+                swapped = true;
+            }
+            var mouse = Native.SetWindowsHookExW(Native.WH_MOUSE_LL, _mouseProc, module, 0);
+            if (mouse != IntPtr.Zero)
+            {
+                var old = Interlocked.Exchange(ref _mouseHook, mouse);
+                if (old != IntPtr.Zero) Native.UnhookWindowsHookEx(old);
+                swapped = true;
+            }
+        }
+        catch { /* ignora: hooks antigos continuam */ }
+        if (Volatile.Read(ref _released) != 0)
+        {
+            var h = Interlocked.Exchange(ref _hook, IntPtr.Zero);
+            if (h != IntPtr.Zero) { try { Native.UnhookWindowsHookEx(h); } catch { /* ignora */ } }
+            var mh = Interlocked.Exchange(ref _mouseHook, IntPtr.Zero);
+            if (mh != IntPtr.Zero) { try { Native.UnhookWindowsHookEx(mh); } catch { /* ignora */ } }
+        }
+        if (swapped) Rehooks++;
     }
 
     /// <summary>
@@ -510,7 +620,15 @@ internal sealed class BanLock
             _ui.Dispose();
             if (_cursorHidden)
             {
-                Cursor.Show();
+                // devolve exatamente os hides que ficaram valendo (antes era um Show so para N hides)
+                _hidesAtRelease = _ledger.Hides;
+                try
+                {
+                    var shows = _ledger.ShowsToRestore;
+                    for (var i = 0; i < shows; i++) Native.ShowCursor(true);
+                }
+                catch { /* ignora */ }
+                _ledger.Reset();
                 _cursorHidden = false;
             }
             foreach (var w in _windows)
@@ -525,7 +643,7 @@ internal sealed class BanLock
         {
             NativeRelease();
             _current = null;
-            Log.Info("trava de banimento liberada");
+            Log.Info($"trava de banimento liberada (reblocks={Reblocks} falhas={ReblockFailures} hides={_hidesAtRelease} rehooks={Rehooks})");
             try { _onDone?.Invoke(); } catch (Exception ex) { Log.Warn("depois da trava", ex); }
         }
     }
