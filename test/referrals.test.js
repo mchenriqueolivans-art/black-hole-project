@@ -114,7 +114,11 @@ test("aba Afiliados: carteira com olhinho, link, níveis e saque",()=>{
   assert.match(html,/data-aff-eye aria-pressed="false" aria-label="Esconder saldo"/,"olhinho para esconder o saldo");
   assert.match(html,/class="bh-aff-mask" aria-hidden="true">R\$ ••••</,"máscara do saldo");
   assert.match(html,new RegExp(`/c/${code}"`),"link de convite");
-  assert.match(html,/Você como afiliado/);assert.match(html,/Você como jogador/);
+  assert.match(html,/class="bh-aff-steps"/,"escada de níveis");assert.match(html,/Você está aqui/);
+  assert.doesNotMatch(html,/Você como jogador/,"nível de jogador saiu da aba (foi para o Meu perfil)");
+  assert.match(html,/Histórico de convidados/);assert.match(html,/data-aff-guest="ativo"/,"amigo que jogou é ativo");
+  assert.match(html,/10\/25 campeonatos para Ouro/,"progresso do convidado");
+  assert.match(html,/data-aff-filter="novo"/);assert.match(html,/data-src="\/c\/[A-Z0-9]{6}\/qr\.svg"/,"QR do convite");
   assert.match(html,/Subiu para Ferro/,"movimentação da subida do convidado");
   assert.match(html,/action="\/afiliados\/saque"/);
   assert.match(html,/ui\/afiliados\.js/);
@@ -142,5 +146,22 @@ test("HTTP: /c/CODIGO guarda o convite por 30 dias; código desconhecido não; /
     assert.equal(bad.headers.get("set-cookie"),null);
     const page=await fetch(base+"/afiliados",{redirect:"manual",signal:AbortSignal.timeout(5000)});
     assert.equal(page.status,302,"sem sessão vai para o login");
+  }finally{server.close();}
+});
+
+test("Meu perfil mostra o nível de jogador; QR do convite responde sem login",async()=>{
+  const {playerLevelCard}=require("../web/components/referrals");
+  const p=user("Jogador");play(p,3);
+  const card=playerLevelCard(p);
+  assert.match(card,/Nível de jogador/);assert.match(card,/3 campeonatos · faltam 7 para Ferro/);
+  const inviter=user(),code=referrals.inviteCode(inviter);
+  const server=require("../src/http").createHttp();
+  await new Promise(r=>server.listening?r():server.once("listening",r));
+  const base="http://127.0.0.1:"+server.address().port;
+  try{
+    const svg=await fetch(base+"/c/"+code+"/qr.svg",{redirect:"manual",signal:AbortSignal.timeout(5000)});
+    assert.equal(svg.status,200);assert.match(svg.headers.get("content-type"),/image\/svg\+xml/);
+    const png=await fetch(base+"/c/"+code+"/qr.png",{redirect:"manual",signal:AbortSignal.timeout(5000)});
+    assert.equal(png.status,200);assert.match(png.headers.get("content-disposition")||"",/convite-blackhole\.png/);
   }finally{server.close();}
 });

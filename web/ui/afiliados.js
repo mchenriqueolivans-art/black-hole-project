@@ -43,3 +43,38 @@
     }catch(e){manual();}
   });
 })();
+
+/* Histórico de convidados (filtro), mensagem pronta para Discord/Instagram e QR do convite. */
+(function(){
+  "use strict";
+  var root=document.querySelector("[data-aff]");
+  if(!root)return;
+  var chips=root.querySelectorAll("[data-aff-filter]");
+  [].forEach.call(chips,function(chip){
+    chip.addEventListener("click",function(){
+      var f=chip.getAttribute("data-aff-filter");
+      [].forEach.call(chips,function(c){var on=c===chip;c.classList.toggle("is-on",on);c.setAttribute("aria-pressed",on?"true":"false");});
+      [].forEach.call(root.querySelectorAll("[data-aff-guest]"),function(row){row.hidden=!(f==="todos"||row.getAttribute("data-aff-guest")===f);});
+    });
+  });
+  var text=root.querySelector("[data-aff-text]"),input=root.querySelector("[data-aff-link]");
+  function message(){
+    var t=text?text.value:"";
+    if(input&&t.indexOf(input.value)<0){t=t.replace(/\S*\/c\/[A-Z0-9]+/,input.value);}
+    return t;
+  }
+  [].forEach.call(root.querySelectorAll("[data-aff-msg]"),function(btn){
+    btn.addEventListener("click",function(){
+      var label=btn.querySelector("span"),old=label?label.textContent:"";
+      function done(t){if(label){label.textContent=t;setTimeout(function(){label.textContent=old;},2000);}}
+      var msg=message();
+      try{
+        if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(msg).then(function(){done("Mensagem copiada!");},function(){done("Não deu para copiar");});
+        else{var ta=document.createElement("textarea");ta.value=msg;ta.setAttribute("readonly","");ta.className="bh-visually-hidden";document.body.appendChild(ta);ta.select();var ok=document.execCommand("copy");ta.remove();done(ok?"Mensagem copiada!":"Não deu para copiar");}
+      }catch(e){done("Não deu para copiar");}
+    });
+  });
+  var qr=root.querySelector("[data-aff-qr]");
+  var open=root.querySelector('[data-bh-open="aff-qr"]');
+  if(qr&&open)open.addEventListener("click",function(){if(!qr.getAttribute("src"))qr.setAttribute("src",qr.getAttribute("data-src"));});
+})();

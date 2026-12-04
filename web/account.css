@@ -463,3 +463,16 @@ button.bh-hist-row{appearance:none;width:100%;border:0;background:none;color:inh
 .bh-dash-card a.bh-id-edit:hover{color:#12062b;border-color:#fff;box-shadow:0 0 26px -4px rgba(196,166,255,1)}
 @media (max-width:760px){.bh-id-public{position:static;display:flex;width:max-content;margin:var(--bh-space-3) auto 0}}
 
+
+/* Nível de jogador no Meu perfil (saiu da aba Afiliados, dono 2026-12-04). */
+.bh-plv{--aff-bronze:208,144,90;--aff-ferro:163,173,184;--aff-ouro:239,201,90;--aff-diamante:127,227,255;
+  display:flex;align-items:center;gap:.9rem;margin-top:1rem;padding:.8rem 1rem;border-radius:1rem;border:1px solid rgba(var(--lv),.45);background:rgba(var(--lv),.08);max-width:26rem}
+.bh-plv--bronze{--lv:var(--aff-bronze)}.bh-plv--ferro{--lv:var(--aff-ferro)}.bh-plv--ouro{--lv:var(--aff-ouro)}.bh-plv--diamante{--lv:var(--aff-diamante)}
+.bh-plv .bh-aff-badge{flex:none;color:#000;filter:drop-shadow(0 0 10px rgba(var(--lv),.5))}
+.bh-plv .bh-aff-badge-fill{fill:rgb(var(--lv));stroke:rgba(255,255,255,.6);stroke-width:2}
+.bh-plv-text{display:grid;gap:.2rem;min-width:0;flex:1;font-size:.8rem;color:var(--bh-violet-soft)}
+.bh-plv-eyebrow{font-size:.62rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--bh-violet-mute)}
+.bh-plv-text>b{font-size:1.2rem;font-weight:900;font-stretch:112%;line-height:1;color:rgb(var(--lv))}
+.bh-plv-bar{display:block;height:.4rem;border-radius:1rem;background:rgba(255,255,255,.08);overflow:hidden;margin-top:.15rem}
+.bh-plv-bar i{display:block;width:0;height:100%;border-radius:1rem;background:rgb(var(--lv))}
+.bh-plv-gift{font-size:.74rem;color:#6fd6a0}

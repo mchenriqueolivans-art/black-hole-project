@@ -254,6 +254,25 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       else send(res,200,image,"image/png",{...cache,"Content-Disposition":'attachment; filename="qrcode-perfil-blackhole.png"'});
       return true;
     }
+    // QR do link de convite de afiliado (dono, 2026-12-04): /c/CODIGO/qr.svg|png.
+    const inviteQr=/^\/c\/([A-HJ-NP-Z2-9]{6})\/qr\.(svg|png)$/.exec(path);
+    if(method==="GET"&&inviteQr){
+      const host=String(req.headers.host||"");
+      const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
+      if(!origin){errorPage(res,400,"Endereço do site indisponível.");return true;}
+      const target=origin.replace(/\/+$/,"")+"/c/"+inviteQr[1];
+      const cache={"Cache-Control":"public, max-age=3600"};
+      const key=inviteQr[2]+":"+target;
+      let image=qrCache.get(key);
+      if(!image){
+        image=inviteQr[2]==="svg"?qr.svg(target):qr.png(target,16);
+        if(qrCache.size>=200)qrCache.delete(qrCache.keys().next().value);
+        qrCache.set(key,image);
+      }
+      if(inviteQr[2]==="svg")send(res,200,image,"image/svg+xml; charset=utf-8",cache);
+      else send(res,200,image,"image/png",{...cache,"Content-Disposition":'attachment; filename="convite-blackhole.png"'});
+      return true;
+    }
     const publicProfile=/^\/perfil\/(\d{16,22})$/.exec(path);
     if(method==="GET"&&publicProfile){send(res,200,newProfile.playerProfile(publicProfile[1]));return true;}
     const publicGuild=/^\/guilda\/(\d+)$/.exec(path);
