@@ -149,14 +149,63 @@ public static class PanelRules
             p.Chave + ":" + (p.Pontos >= 0 ? "+" : "") + p.Pontos.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
     /// <summary>
-    /// Clique atravessa: WS_EX_TRANSPARENT do estilo original vale sempre; o inferido (WindowFromPoint) so com a
-    /// janela acima do jogo (janela ATRAS do jogo sempre "deixa o clique passar"). Fonte "" = regra antiga.
+    /// Clique atravessa: regra do main 9b2e949 (WS_EX_TRANSPARENT ou WindowFromPoint de outro processo, inclusive
+    /// janela desabilitada). Fechamento do ramo (1.14.0): o corte "so acima do jogo" saiu da NOTA (era enfraquecer
+    /// sem decisao do dono, e o z-order do jogo pode vir da janela errada); <c>acima_do_jogo</c> e
+    /// <c>click_through_fonte</c> continuam em data.painel para a staff. Ver "precisa_remover" no relato.
     /// </summary>
-    public static bool ClickThroughCounts(PanelEvidence e)
-        => e.Styles.IsClickThrough && (e.AboveGame || e.ClickThroughSource is "" or "estilo");
+    public static bool ClickThroughCounts(PanelEvidence e) => e.Styles.IsClickThrough;
 
-    /// <summary>Cobre >= 50% do monitor do jogo E esta acima do jogo (janela maximizada atras do jogo nao cobre nada).</summary>
-    public static bool CoverageCounts(PanelEvidence e) => e.Coverage >= 0.5 && e.AboveGame;
+    /// <summary>Cobre >= 50% do monitor do jogo (regra do main; acima/atras do jogo vai so em data.painel.acima_do_jogo).</summary>
+    public static bool CoverageCounts(PanelEvidence e) => e.Coverage >= 0.5;
+
+    /// <summary>
+    /// Fechamento do ramo: processos do SHELL do Windows que podem ganhar o desconto de componente (lista fechada).
+    /// Host de script/DLL (rundll32, powershell, mshta, wscript, dllhost, conhost, cmd...) NUNCA ganha: um painel de
+    /// cheat hospedado neles com janela comum perdia a nota inteira.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ShellHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer.exe", "ShellExperienceHost.exe", "StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe",
+        "TextInputHost.exe",
+    };
+
+    /// <summary>Hosts de script/DLL que nunca sao "componente do Windows" para o painel (mesmo assinados pela Microsoft).</summary>
+    public static readonly IReadOnlySet<string> ScriptHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "rundll32.exe", "powershell.exe", "pwsh.exe", "powershell_ise.exe", "mshta.exe", "wscript.exe", "cscript.exe",
+        "dllhost.exe", "conhost.exe", "cmd.exe", "regsvr32.exe", "msbuild.exe", "installutil.exe",
+    };
+
+    /// <summary>
+    /// O exe e um processo do shell da lista fechada, no lugar dele: explorer.exe direto na pasta do Windows; os
+    /// demais em System32 ou SystemApps. Assinatura Microsoft e conferida por quem chama.
+    /// </summary>
+    public static bool IsShellHost(string? proc, string? path, string windowsDir)
+    {
+        if (string.IsNullOrWhiteSpace(proc) || string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(windowsDir)) return false;
+        var file = System.IO.Path.GetFileName(path);
+        if (!string.Equals(file, proc, StringComparison.OrdinalIgnoreCase)) return false;
+        if (ScriptHosts.Contains(file) || !ShellHosts.Contains(file)) return false;
+        string? dir;
+        try { dir = System.IO.Path.GetDirectoryName(path); }
+        catch (ArgumentException) { return false; }
+        if (string.IsNullOrEmpty(dir)) return false;
+        var win = windowsDir.TrimEnd('\\', '/');
+        if (string.Equals(file, "explorer.exe", StringComparison.OrdinalIgnoreCase))
+            return string.Equals(dir.TrimEnd('\\'), win, StringComparison.OrdinalIgnoreCase);
+        return GameFamily.InDir(path, System.IO.Path.Combine(win, "System32"))
+               || GameFamily.InDir(path, System.IO.Path.Combine(win, "SystemApps"));
+    }
+
+    /// <summary>
+    /// Fechamento do ramo: tipo do clique inferido pelo WindowFromPoint (vai em data.painel.click_through_fonte).
+    /// "desabilitada" = a janela esta com WS_DISABLED (o WindowFromPoint pula ela: tecnica de ESP topmost desabilitada);
+    /// "inferido" = a atingida esta abaixo dela (ou sem z-order); "tapada" = a atingida esta ACIMA (a janela so esta
+    /// coberta por outra). As tres contam na nota, como no main; o tipo e so para a staff.
+    /// </summary>
+    public static string InferredClickThroughKind(int wZ, int hitZ, bool enabled)
+        => !enabled ? "desabilitada" : InferredClickThroughValid(wZ, hitZ, true) ? "inferido" : "tapada";
 
     /// <summary>
     /// Desconto de componente do Windows (barra de tarefas, explorer) so para janela SEM cara de overlay: nada de
@@ -164,16 +213,16 @@ public static class PanelRules
     /// sequestrado dentro de processo da Microsoft (ESP) continua com a nota inteira.
     /// </summary>
     public static bool WindowsComponentDiscount(PanelEvidence e)
-        => e.WindowsComponent && !e.Styles.IsClickThrough && !e.Styles.SemiTransparent
+        => e.WindowsComponent && !ScriptHosts.Contains(e.Proc) && !e.Styles.IsClickThrough && !e.Styles.SemiTransparent
            && (e.Styles.ExStyle & WindowStyles.Layered) == 0 && !MenuLikeClass(e.WindowClass);
 
     /// <summary>
-    /// null = nao acusa (overlay assinado e conhecido, ou evidencias fracas). Janela cloaked (o DWM nao pinta) nao
-    /// vira painel: segue o caminho antigo (escondida da captura, classe, overlay), que fica igual.
+    /// null = nao acusa (overlay assinado e conhecido, ou evidencias fracas). Fechamento do ramo (1.14.0): janela
+    /// cloaked (o DWM nao pinta) volta a valer como no main 9b2e949 — a nota decide; o "cloaked" vai so em
+    /// data.painel.cloaked para a staff (o corte que devolvia null enfraquecia o CHEAT_PANEL; ver precisa_remover).
     /// </summary>
     public static string? Severity(PanelEvidence e)
     {
-        if (e.Styles.Cloaked) return null;
         return Score(e) switch
         {
             >= HighAt => HidraAC.Core.Severity.High,
@@ -226,6 +275,18 @@ public static class PanelRules
     /// <summary>A janela esta acima do jogo? Topmost, z-order desconhecido (-1) ou indice menor que o do jogo.</summary>
     public static bool IsAboveGame(bool topmost, int wZ, int gameZ)
         => topmost || wZ < 0 || gameZ < 0 || wZ < gameZ;
+
+    /// <summary>
+    /// Fechamento do ramo: z do jogo = o MENOR indice (mais de cima) entre as janelas visiveis do PID do jogo; sem
+    /// nenhuma conhecida, o z do MainWindowHandle (<paramref name="mainWindowZ"/>, -1 = desconhecido).
+    /// </summary>
+    public static int GameZ(IEnumerable<int> visibleGameWindowZ, int mainWindowZ)
+    {
+        var best = -1;
+        foreach (var z in visibleGameWindowZ ?? Enumerable.Empty<int>())
+            if (z >= 0 && (best < 0 || z < best)) best = z;
+        return best >= 0 ? best : mainWindowZ;
+    }
 
     /// <summary>
     /// WindowFromPoint no centro devolveu janela de outro processo: so vale como "clique atravessa" se a janela
@@ -282,6 +343,7 @@ public static class PanelRules
         Put("acima_do_jogo", e.AboveGame);
         Put("click_through_fonte", e.ClickThroughSource);
         Put("assinante_confere", e.SignerMatches);
+        if (e.Styles.Cloaked) Put("cloaked", true); // fechamento do ramo: so dado (a nota decide, como no main)
         return d;
     }
 

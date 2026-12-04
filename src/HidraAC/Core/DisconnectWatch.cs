@@ -102,4 +102,73 @@ public static class DisconnectWatchRules
     /// de vigia E o jogador nao tinha desligado o interruptor. Sem vigia, continua como antes (apaga).
     /// </summary>
     public static bool KeepAutostart(int watchCount, bool startWithWindows) => watchCount > 0 && startWithWindows;
+
+    // ------------------------------------------------------------------ fechamento do ramo (app 1.14.0)
+
+    /// <summary>
+    /// Validade de um token de vigia, contada do <see cref="WatchToken.SavedAt"/>: passou disso o token sai da lista
+    /// (sem nenhum GET) e, sem token principal e sem outro vigia, a tarefa "abrir com o Windows" sai tambem. Antes o
+    /// token so saia com 401, e o site nao revoga no desconectar: o PC ficava abrindo o app para sempre.
+    /// </summary>
+    public static readonly TimeSpan ValidFor = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// O token venceu? SavedAt ilegivel conta como vencido (o vigia.dat e sempre gravado pelo proprio app com a hora;
+    /// sem hora nao ha como saber a idade). SavedAt no futuro (relogio mexido) nao vence.
+    /// </summary>
+    public static bool Expired(WatchToken? t, DateTime nowUtc)
+    {
+        if (t is null) return true;
+        if (!DateTime.TryParse(t.SavedAt, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var saved))
+            return true;
+        return nowUtc - saved > ValidFor;
+    }
+
+    /// <summary>Tira os tokens vencidos. Nunca muda a lista recebida.</summary>
+    public static List<WatchToken> Prune(IEnumerable<WatchToken>? list, DateTime nowUtc)
+        => Normalize(list).Where(t => !Expired(t, nowUtc)).ToList();
+
+    /// <summary>Valor (aditivo) de <c>ban.escopo</c> no 403 que diz que o ban e da MAQUINA (o PC todo).</summary>
+    public const string MachineScope = "maquina";
+
+    /// <summary>
+    /// O que um 403 banned vindo de um token de VIGIA faz. Sem token principal (tela de codigo): tela de ban e trava,
+    /// como antes. Com token principal valido (outra conta pareada neste PC: lan house, PC da familia), o 403 do token
+    /// antigo nao diz se o ban e da conta antiga ou da maquina — se fosse da maquina, o token principal ja receberia
+    /// 403 pelo caminho de sempre. Entao so vira aviso para a staff, a nao ser que o site mande
+    /// <c>ban.escopo = "maquina"</c> (campo novo, aditivo).
+    /// </summary>
+    public static WatchBanEffect OnBan(bool hasMainToken, string? scope)
+    {
+        if (!hasMainToken) return WatchBanEffect.BanScreen;
+        return string.Equals(scope?.Trim(), MachineScope, StringComparison.OrdinalIgnoreCase)
+            ? WatchBanEffect.BanScreen
+            : WatchBanEffect.NoticeOnly;
+    }
+
+    /// <summary>
+    /// Achado informativo WATCH_TOKEN_BANNED (so no <see cref="WatchBanEffect.NoticeOnly"/>): sai com o token
+    /// principal (o do jogador atual), uma vez por token antigo + ban.id por execucao. Nao leva o token nem o nome de
+    /// ninguem: so o id/motivo/escopo do ban e a idade do token guardado, para a staff decidir.
+    /// </summary>
+    public static Finding NoticeFinding(BanInfo? ban, WatchToken? token, DateTime nowUtc)
+    {
+        var f = Finding.Create(FindingCodes.WatchTokenBanned, Severity.Info, "Conta antiga deste PC está banida",
+            "um token guardado no \"Desconectar este PC\" recebeu 403 banned; outra conta está pareada agora e segue normal"
+            + (ban?.Id is { } id ? $" (ban {id})" : ""), nowUtc);
+        f.With(("ban_id", ban?.Id), ("motivo", ban?.Reason is { } r ? Text.Truncate(r.Trim(), 200) : null),
+            ("desde", ban?.Since), ("escopo", ban?.Escopo), ("token_guardado_em", token?.SavedAt),
+            ("efeito", "so_aviso"));
+        return f;
+    }
+}
+
+/// <summary>Efeito de um 403 banned num token de vigia (ver <see cref="DisconnectWatchRules.OnBan"/>).</summary>
+public enum WatchBanEffect
+{
+    /// <summary>Tela de ban + trava (mesma reacao do HandleFatal banido).</summary>
+    BanScreen,
+    /// <summary>So log + achado informativo WATCH_TOKEN_BANNED; o jogador atual segue normal.</summary>
+    NoticeOnly,
 }

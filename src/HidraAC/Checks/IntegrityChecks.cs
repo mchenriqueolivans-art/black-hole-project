@@ -206,11 +206,15 @@ public sealed class InputCheck : ICheck
                 .With(("janelas_com_movimento", janelasMov))
                 .With(("janelas_simultaneas", janelasSim))
                 .With(("eventos", HardwareInputRules.DescribeEvents(moving)))
-                .With(("tipos", string.Join(",", moving.Select(t => HardwareInputRules.DeviceType(t.DevPath))))));
+                .With(("tipos", string.Join(",", moving.Select(t => HardwareInputRules.DeviceType(t.DevPath)))))
+                // fechamento do ramo (aditivo): quem mexeu mas ficou fora da conta (so clique ou movimento absoluto)
+                .With(("fora_da_conta", HardwareInputRules.OutOfCount(traffic, Match))));
         }
 
         // 2b) Mesmo VID/PID vindo de duas unidades fisicas (clone do mouse do jogador). Nunca high.
+        // Fechamento do ramo: achado so com simultaneidade; sem ela (troca de porta USB, chip igual) vai so como dado.
         list.AddRange(CloneFindings(ctx, traffic, gameName));
+        ctx.Stats["clone_sem_simultaneidade"] = HardwareInputRules.ClonesAsData(traffic);
 
         // 3) Cadencia: ponteiro que anda em intervalos quase identicos nao tem mao humana.
         var cad = _monitor.DrainCadence();
@@ -222,9 +226,12 @@ public sealed class InputCheck : ICheck
         return list;
     }
 
-    /// <summary>INPUT_DEVICE_CLONE para cada chave VID/PID com ≥ 2 unidades fisicas que moveram o ponteiro.</summary>
+    /// <summary>
+    /// INPUT_DEVICE_CLONE para cada chave VID/PID com ≥ 2 unidades fisicas que moveram o ponteiro AO MESMO TEMPO
+    /// (fechamento do ramo: <see cref="HardwareInputRules.ClonesToReport"/>; por isso sai sempre medium).
+    /// </summary>
     internal static IEnumerable<Finding> CloneFindings(ScanContext ctx, IReadOnlyList<DeviceTraffic> traffic, string gameName)
-        => HardwareInputRules.Clones(traffic).Select(c =>
+        => HardwareInputRules.ClonesToReport(traffic).Select(c =>
             Finding.Create(FindingCodes.InputDeviceClone, HardwareInputRules.CloneSeverity(c.JanelasSimultaneas),
                     "Mesmo aparelho em duas unidades",
                     $"{c.Key}: {c.Units} unidades físicas moveram o ponteiro com {gameName} em foco", ctx.NowUtc)
@@ -257,6 +264,8 @@ public sealed class InputCheck : ICheck
                 .With(("delta_repetido_pct", c.DeltaRepetidoPct))
                 .With(("delta_vertical_fixo_pct", c.DeltaVerticalFixoPct))
                 .With(("maior_trecho_continuo_ms", Math.Round(c.MaiorTrechoContinuoMs, 0)));
+        // Fechamento do ramo (aditivo): a nota foi limitada a low pelo polling USB; aqui a que os limiares davam.
+        if (CadenceRules.RawSeverity(cad) is { } raw && raw != csev) f.With(("severidade_sem_teto", raw));
         return f;
     }
 }

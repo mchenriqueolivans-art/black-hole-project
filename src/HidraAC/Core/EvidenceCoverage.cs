@@ -93,6 +93,23 @@ public static class EvidenceRules
     /// </summary>
     public const int MaxGapsPorFonte = 3;
 
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): verificacao que LANCA excecao so vira gap depois de tantas varreduras seguidas
+    /// falhando (uma excecao passageira em 2 varreduras e bug/antivirus, nao sinal do jogador).
+    /// </summary>
+    public const int GapVarredurasFalha = 3;
+
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): fontes que sobem e descem por natureza (processo elevado aberto/fechado, evento
+    /// que sai da janela de 24 h, servico sem processo naquela hora). Para elas vale o "1 aviso por fonte por execucao"
+    /// de antes (sem re-armacao); o teto de <see cref="MaxGapsPorFonte"/> fica para as fontes estaveis.
+    /// </summary>
+    public static readonly IReadOnlySet<string> FontesQueOscilam =
+        new HashSet<string>(StringComparer.Ordinal) { "processos_elevados", "eventos_24h", "threads_dos_servicos" };
+
+    /// <summary>Teto de avisos da fonte nesta execucao: 1 para as que oscilam, <see cref="MaxGapsPorFonte"/> para o resto.</summary>
+    public static int MaxGaps(string fonte) => FontesQueOscilam.Contains(fonte) ? 1 : MaxGapsPorFonte;
+
     private static EvidenceSource Numero(string nome, string chave, string motivo, bool dependeDoJogo = false,
         string? verificacao = null, Func<IDictionary<string, object>, string?>? detalhe = null)
         => new(nome, chave, s => DeNumero(s, chave), _ => motivo, dependeDoJogo, verificacao, detalhe);
@@ -245,7 +262,10 @@ public static class EvidenceRules
 ///   Aprimoramento da 1.13.0: depois do aviso a fonte so re-arma com <see cref="EvidenceRules.GapVarreduras"/> leituras
 ///   boas seguidas, no maximo <see cref="EvidenceRules.MaxGapsPorFonte"/> avisos por fonte por execucao, e um aviso
 ///   <c>low</c> ainda aberto sobe UMA vez para <c>medium</c> se a fonte continuar muda quando a partida comeca
-///   (<c>data.escalado</c>; nao conta como aviso novo).</description></item>
+///   (<c>data.escalado</c>; nao conta como aviso novo).
+///   Fechamento do ramo (1.14.0): a "escalada" sai como <c>info</c> (so dado, sem prova nova nao sobe severidade) e
+///   so para causa=zero; causa=falha fica <c>low</c> e exige <see cref="EvidenceRules.GapVarredurasFalha"/>
+///   varreduras seguidas; fontes de <see cref="EvidenceRules.FontesQueOscilam"/> avisam 1 vez por execucao.</description></item>
 /// </list>
 /// </summary>
 public sealed class EvidenceTracker
@@ -287,6 +307,8 @@ public sealed class EvidenceTracker
         // ultima leitura com dado no momento do aviso (a escalada repete a mesma referencia)
         public long UltimaValor;
         public DateTime UltimaUtc;
+        // fechamento do ramo: o aviso aberto foi por excecao do check (causa=falha): nunca escala
+        public bool CausaFalha;
     }
 
     /// <summary>Fontes que ja deram evidencia nesta execucao (para nao acusar quem nunca ligou).</summary>
@@ -342,21 +364,23 @@ public sealed class EvidenceTracker
 
             if (estado is { Ativo: true })
             {
-                // aviso ja aberto para esta fonte: so pode subir de low para medium UMA vez, quando a partida comeca
+                // aviso ja aberto para esta fonte: a partida comecou com ela ainda muda. Fechamento do ramo (1.14.0):
+                // isso NAO e prova nova — sai UMA vez como dado (severidade info, data.escalado), nunca um medium novo,
+                // e so para causa=zero (falha interna do Hidra nao e sinal do jogador).
                 estado.VivasSeguidas = 0;
-                if (!estado.Escalado && estado.Severidade == Severity.Low && game.EmPartida)
+                if (!estado.Escalado && estado.Severidade == Severity.Low && !estado.CausaFalha && !e.Falhou && game.EmPartida)
                 {
                     estado.Escalado = true;
-                    estado.Severidade = Severity.Medium;
                     saida.Add(Gap(e, (estado.UltimaValor, estado.UltimaUtc), seq, game, agoraUtc, estado.Avisos,
                         TipoDaFalha(e, falhas), escaladoDesde: estado.DesdeUtc));
                 }
                 continue;
             }
 
-            if (seq < EvidenceRules.GapVarreduras) continue;
+            // Fechamento do ramo: excecao do check precisa de 3 varreduras seguidas; zero continua com 2.
+            if (seq < (e.Falhou ? EvidenceRules.GapVarredurasFalha : EvidenceRules.GapVarreduras)) continue;
             if (!_vivaAntes.TryGetValue(e.Nome, out var antes)) continue;   // nunca deu evidencia: silencio
-            if (estado is not null && estado.Avisos >= EvidenceRules.MaxGapsPorFonte) continue;   // teto por execucao
+            if (estado is not null && estado.Avisos >= EvidenceRules.MaxGaps(e.Nome)) continue;   // teto por execucao
 
             estado ??= _gaps[e.Nome] = new GapEstado();
             estado.Avisos++;
@@ -366,6 +390,7 @@ public sealed class EvidenceTracker
             estado.VivasSeguidas = 0;
             estado.UltimaValor = antes.Valor;
             estado.UltimaUtc = antes.QuandoUtc;
+            estado.CausaFalha = e.Falhou;
             var gap = Gap(e, antes, seq, game, agoraUtc, estado.Avisos, TipoDaFalha(e, falhas));
             estado.Severidade = gap.Severity;
             saida.Add(gap);
@@ -459,8 +484,12 @@ public sealed class EvidenceTracker
             dados["continua_desde"] = Finding.FormatUtc(d2);
         }
 
-        return Finding.Create(FindingCodes.EvidenceGap, emPartida ? Severity.Medium : Severity.Low,
-                $"{e.Nome} parou de responder", detalhe, agoraUtc)
+        // Fechamento do ramo (1.14.0): escalada = so dado (info); causa=falha (excecao do proprio check) fica low mesmo
+        // em partida. causa=zero segue a regra de sempre (medium em partida, low fora).
+        var severidade = escaladoDesde is not null ? Severity.Info
+            : e.Falhou ? Severity.Low
+            : emPartida ? Severity.Medium : Severity.Low;
+        return Finding.Create(FindingCodes.EvidenceGap, severidade, $"{e.Nome} parou de responder", detalhe, agoraUtc)
             .WithAll(dados);
     }
 }

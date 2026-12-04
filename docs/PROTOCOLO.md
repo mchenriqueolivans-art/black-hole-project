@@ -1,6 +1,6 @@
-# Hidra AC — protocolo app ↔ servidor (v1.15 · app 1.13.0)
+# Hidra AC — protocolo app ↔ servidor (v1.16 · app 1.14.0)
 
-> Versão atual do protocolo: **v1.15** (app **1.13.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
+> Versão atual do protocolo: **v1.16** (app **1.14.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
 > (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
@@ -151,7 +151,7 @@ Cabeçalhos: `X-AC-Boot: <boot_id>`, `X-AC-Reason: periodico|achado|pedido`.
 ### `POST /api/ac/sair`
 `{"boot_id":"…"}` quando o jogador fecha o app normalmente → o painel mostra "fechou o app".
 
-Aditivo (ramo aprimora-drael, ver "v1.18"): no botão **Desconectar este PC** o app manda o mesmo corpo com um campo
+Aditivo (app 1.14.0, ver "v1.16 · parte 3"): no botão **Desconectar este PC** o app manda o mesmo corpo com um campo
 novo, `{"boot_id":"…","motivo":"desconectado"}`. O sair de sempre (menu da bandeja) continua **sem** `motivo` (o
 corpo é byte a byte o antigo). Servidor antigo ignora o campo desconhecido.
 
@@ -1160,7 +1160,7 @@ O outro lado do silêncio: algo que estava funcionando e deixou de responder.
 Nenhuma chave obrigatoria nova e nenhum default novo. Quem não quiser ignora os dois códigos; o resto do
 protocolo continua igual. Zero syscall: as duas coisas saem de números que os checks já gravavam.
 
-## v1.16 (ramo aprimora-drael): aprimoramentos da 1.12.0 — fase em todo achado e cheat recompilado
+## v1.16 · parte 1 (app 1.14.0): aprimoramentos da 1.12.0 — fase em todo achado e cheat recompilado
 
 Tudo aditivo: campos novos em `data`, um código novo (`PE_PROFILE_MATCH`), um campo opcional novo no POST de
 arquivos (`pe_imp_id`) e uma lista opcional nova na política (`signatures.pe_profiles`). Nenhum campo ou código
@@ -1311,7 +1311,7 @@ Uma lista opcional nova (`signatures.pe_profiles`); nenhuma chave obrigatória n
 antigo continua funcionando: ignora `pe_imp_id`, `PE_PROFILE_MATCH`, `data.contexto`, `fase_idade_s` e
 `desde_a_abertura`.
 
-## v1.17 (ramo aprimora-drael): aprimoramentos da 1.13.0 — cobertura de evidência
+## v1.16 · parte 2 (app 1.14.0): aprimoramentos da 1.13.0 — cobertura de evidência
 
 Tudo aditivo: campos novos em `data` do `EVIDENCE_COVERAGE` e do `EVIDENCE_GAP`, nenhum código novo. Nenhum campo
 existente mudou de nome, tipo ou significado: `vivas`, `total`, `fontes`, `mortas`, `erros_de_verificacao`,
@@ -1411,7 +1411,7 @@ As outras fontes não levam `detalhe_fonte`. Os textos de `motivo` não mudaram.
 Nenhuma chave nova na política, nenhum default novo. Servidor antigo continua funcionando: ignora `falharam`,
 `motivos`, `causa`, `erro`, `aviso`, `escalado`, `continua_desde` e `detalhe_fonte`.
 
-## v1.18 (ramo aprimora-drael): vigia de ban depois de "Desconectar este PC" (correção pedida pelo dono)
+## v1.16 · parte 3 (app 1.14.0): vigia de ban depois de "Desconectar este PC" (correção pedida pelo dono)
 
 Bug: o jogador clicava em **Desconectar este PC**, era banido **depois** e a tela de ban não aparecia no PC dele. O
 app só apagava o token local e ia para a tela de código, sem falar mais com o site — mas no site o token continua
@@ -1467,3 +1467,81 @@ vigia sai (401) e não há token principal, as tarefas são apagadas.
   app". Servidor antigo funciona igual.
 - O servidor **não precisa mudar nada** para o ban aparecer: basta continuar respondendo `403 banned` para o token
   antigo (conta ou máquina banida) e `401 revoked` quando o token for revogado/substituído.
+
+## v1.16 · parte 4 (app 1.14.0): fechamento do ramo — correções dos revisores
+
+Tudo aditivo: nenhuma rota, código ou campo antigo mudou de nome ou de sentido. Um código novo (`WATCH_TOKEN_BANNED`,
+sempre `info`) e campos opcionais em `data`. Nada bane sozinho e nenhuma severidade sobe sem prova nova.
+
+### Vigia de ban (complementa a parte 3)
+
+- **Validade de 30 dias.** Token de vigia guardado há mais de 30 dias (`SavedAt` do `vigia.dat`) sai da lista sem
+  consultar o site; data ilegível conta como vencida; data no futuro não vence. A limpeza roda ao abrir o vigia e a
+  cada rodada; quando a lista esvazia e não há token principal, as tarefas "Hidra AC"/"Hidra AC Guarda" são
+  apagadas (como no `401 revoked`).
+- **PC compartilhado.** `403 banned` num token de vigia **com** um token principal pareado (outra conta jogando
+  agora neste PC) não abre a tela de banido nem trava: vira só o achado `WATCH_TOKEN_BANNED` (abaixo), uma vez por
+  token + `ban.id`, e o vigia passa para o próximo token. Sem token principal, ou com `ban.escopo = "maquina"`, vale
+  a regra da parte 3 (tela de banido + `MaybeLock`).
+- **`ban.escopo`** (opcional, aditivo no objeto `ban` do `403`): `"conta"` ou `"maquina"`. Ausente = desconhecido,
+  tratado como conta. O servidor que quiser travar o PC compartilhado quando a **máquina** está banida manda
+  `"escopo":"maquina"`.
+
+| código | sev | quando | data |
+|---|---|---|---|
+| `WATCH_TOKEN_BANNED` | `info` | token antigo deste PC (guardado no "Desconectar este PC") está banido, mas outra conta está pareada agora | `ban_id`, `motivo`, `desde`, `escopo`, `token_guardado_em`, `efeito` (`so_aviso`). O token nunca vai no achado. |
+
+### Fase e foco
+
+- **`HEARTBEAT_GAP`**: a fase carimbada (`fase`, `fase_idade_s`, …) passa a ser a do **início** da queda de conexão
+  (antes era a da hora do envio — quem caiu em partida e voltou com o jogo fechado saía `sem_jogo`). Campo novo
+  `fase_no_envio` = a fase na hora do envio.
+- **`foco_por`** (extra da fase, só em `em_partida`): de quem é a janela em primeiro plano — `jogo` (o PID do jogo ou
+  outro exe da mesma instalação) ou `outro_exe` (mesmo nome de exe em outra pasta, ex. lançador instalado à parte;
+  não conta como foco do jogo). Ausente = não deu para dizer.
+- Sem jogo aberto, o laço de 1 s avisa o leitor de processos (`HintNoGame`) e a lista completa continua a cada 5 s
+  em vez de ser relida pelo outro laço.
+
+### Raw Input
+
+- **`INPUT_REGULARITY`**: quando o passo repetido é explicado pelo polling USB (`bate_com_polling_usb = true` e passo
+  fixo/vertical < 25%), a severidade tem teto `low`. A severidade que sairia sem o teto vai em
+  `data.severidade_sem_teto` (só quando difere). A nota/detail não mudam.
+- **`INPUT_SECOND_DEVICE`**: só conta como segundo ponteiro o aparelho com movimento **relativo** (ou que bate numa
+  assinatura de hardware). Quem só clicou ou só mandou posição absoluta (mesa digitalizadora, toque) vai em
+  `data.fora_da_conta` (texto) e não sobe a contagem.
+- **`INPUT_DEVICE_CLONE`**: só sai quando as duas unidades se moveram na mesma janela de 250 ms
+  (`janelas_simultaneas > 0`). Clone sem simultaneidade vira só dado: stat `clone_sem_simultaneidade`.
+
+### Painel (`CHEAT_PANEL`) — volta à nota do main, com dados a mais
+
+Substitui as regras "Componente do Windows" e "Ordem das janelas" de v1.12 › aprimoramentos:
+
+- Janela *cloaked* volta a ser avaliada pela nota (como antes do ramo); o fato vai em `data.painel.cloaked = true`.
+- Cobertura (+1) e clique atravessando inferido voltam a contar como no main (sem exigir a janela acima do jogo).
+  `data.painel.acima_do_jogo` continua indo, só como dado; a ordem do jogo usa a janela visível mais alta do PID do
+  jogo.
+- `data.painel.click_through_fonte` ganha valores: `estilo`, `inferido` (atingida abaixo dela), `desabilitada`
+  (janela desabilitada) e `tapada` (outra janela por cima no ponto), além de `nao`. Todos os inferidos contam como
+  clique atravessando (regra do main); o tipo é só para a staff.
+- O desconto `componente_windows` (−3) passa a valer só para uma lista fechada de hosts do shell no lugar certo:
+  `explorer.exe` direto na pasta do Windows; `ShellExperienceHost`, `StartMenuExperienceHost`, `SearchHost`,
+  `SearchApp`, `TextInputHost` em `System32` ou `SystemApps`. Hosts de script (`rundll32`, `mshta`, `wscript`,
+  `cscript`, `powershell`, …) nunca descontam.
+
+### Cobertura de evidência (`EVIDENCE_GAP`, complementa a parte 2)
+
+- `causa = falha` (exceção do próprio check) precisa de **3** varreduras seguidas (zero continua com 2) e sai
+  sempre `low`, mesmo em partida; nunca escala.
+- A "escalada" ao entrar na partida (`data.escalado`, `data.continua_desde`) sai como **`info`** (só dado), e só para
+  `causa = zero`. Nenhum `medium` novo sem prova nova.
+- Fontes que oscilam por natureza — `processos_elevados`, `eventos_24h`, `threads_dos_servicos` — avisam no máximo
+  **1** vez por execução (sem re-armar); as outras mantêm o teto de 3.
+
+### Artefatos
+
+- **Amcache**: o `.LOG1/.LOG2` é relido no máximo a cada 10 min; leitura incompleta (timeout) é refeita depois de
+  5 min e o resultado parcial é somado ao anterior em vez de substituí-lo. Nome com lixo não-ASCII no começo
+  (ex. byte de tamanho do hive) é limpo antes de comparar.
+- **PCA**: o texto ANSI é lido com a code page do sistema (`GetACP`), não a da cultura do usuário; `PCA_MATCH`
+  confere a existência do arquivo no disco uma vez por caminho por varredura.

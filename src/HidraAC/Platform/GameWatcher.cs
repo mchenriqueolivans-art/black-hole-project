@@ -14,6 +14,11 @@ namespace HidraAC.Platform;
 /// qualquer executavel listado para o MESMO jogo (lancador + cliente); sem jogo aberto, o GetProcesses() completo
 /// so roda a cada <see cref="GamePhases.EnumerateEvery"/> e o GameAndPrintLoop passa a dica do PID (<see cref="Hint"/>).
 /// </para>
+/// <para>
+/// Fechamento do ramo (1.14.0): o "outro executavel do mesmo jogo" so da foco se for da MESMA instalacao do processo
+/// do jogo (<see cref="FocusBy"/>; o lancador instalado em outra pasta nao conta) e a foto leva <c>foco_por</c>; e o
+/// "sem jogo" do GameAndPrintLoop tambem vira dica (<see cref="HintNoGame"/>): uma enumeracao a cada 5 s, nao duas.
+/// </para>
 /// </summary>
 public sealed class GameWatcher
 {
@@ -61,6 +66,20 @@ public sealed class GameWatcher
         }
     }
 
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): o GameAndPrintLoop acabou de enumerar tudo e NAO achou o jogo. Conta como a
+    /// enumeracao do Tick (o proximo GetProcesses() completo daqui so roda <see cref="GamePhases.EnumerateEvery"/>
+    /// depois): sem jogo aberto, uma enumeracao a cada 5 s no app inteiro, nao duas.
+    /// </summary>
+    public void HintNoGame(DateTime nowMono)
+    {
+        lock (_gate)
+        {
+            if (_pid > 0) return; // ja memorizou um PID: quem decide e a conferencia por PID
+            if (_lastEnum is not { } last || nowMono > last) _lastEnum = nowMono;
+        }
+    }
+
     /// <summary>Leitura sem limite de enumeracao (comportamento de sempre; usada fora do Tick).</summary>
     public GameProbe Probe(Policy policy)
     {
@@ -76,6 +95,35 @@ public sealed class GameWatcher
     /// <summary>Foco: a janela da frente e o processo guardado ou outro executavel listado para o MESMO jogo.</summary>
     internal static bool IsFocused(int fgPid, string? fgName, int gamePid, GameDef game)
         => fgPid > 0 && (fgPid == gamePid || SignatureMatcher.IsGameExe(fgName, game));
+
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): de quem e o foco — "jogo" (o PID guardado), "outro_exe" (outro executavel listado
+    /// para o MESMO jogo e da MESMA instalacao: um dentro da pasta do outro) ou "" (sem foco). Um lancador listado em
+    /// games[].exe mas instalado em outra pasta (cliente Riot/Epic) nao conta mais como em_partida. Caminho
+    /// desconhecido = so o PID vale (regra do main).
+    /// </summary>
+    internal static string FocusBy(int fgPid, string? fgName, string? fgPath, int gamePid, string? gamePath, GameDef game)
+    {
+        if (fgPid <= 0) return "";
+        if (fgPid == gamePid) return "jogo";
+        if (!SignatureMatcher.IsGameExe(fgName, game)) return "";
+        return SameInstall(fgPath, gamePath) ? "outro_exe" : "";
+    }
+
+    /// <summary>Um exe esta dentro da pasta do outro (VALORANT.exe na raiz + Shipping em ShooterGame\Binaries\Win64).</summary>
+    internal static bool SameInstall(string? pathA, string? pathB)
+    {
+        if (string.IsNullOrWhiteSpace(pathA) || string.IsNullOrWhiteSpace(pathB)) return false;
+        string? dirA, dirB;
+        try
+        {
+            dirA = Path.GetDirectoryName(pathA);
+            dirB = Path.GetDirectoryName(pathB);
+        }
+        catch (ArgumentException) { return false; }
+        if (string.IsNullOrEmpty(dirA) || string.IsNullOrEmpty(dirB)) return false;
+        return GameFamily.InDir(pathA, dirB) || GameFamily.InDir(pathB, dirA);
+    }
 
     /// <summary>O PID guardado ainda e do jogo (nome confere com games[].exe)? PID reaproveitado = nao.</summary>
     internal static bool StillGame(string? liveName, GameDef game) => SignatureMatcher.IsGameExe(liveName, game);
@@ -93,7 +141,7 @@ public sealed class GameWatcher
                     var name = Name(live);
                     var game = _game ?? FindGame(policy, _gameId);
                     if (game is not null && StillGame(name, game))
-                        return new GameProbe(_gameId, name, _pid, Focused(foreground, _pid, game));
+                        return Make(_gameId, name, _pid, Focused(foreground, _pid, game));
                     // PID reaproveitado por outro programa: esquece e procura de novo (mesmo caminho de quando fecha)
                 }
                 catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
@@ -123,7 +171,7 @@ public sealed class GameWatcher
                             _pid = hintPid;
                             _gameId = hintGame.Id;
                             _game = hintGame;
-                            return new GameProbe(_gameId, name, _pid, Focused(foreground, _pid, hintGame));
+                            return Make(_gameId, name, _pid, Focused(foreground, _pid, hintGame));
                         }
                     }
                     catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
@@ -155,7 +203,7 @@ public sealed class GameWatcher
                 _pid = hit.Value.Process.Id;
                 _gameId = hit.Value.Game.Id;
                 _game = hit.Value.Game;
-                return new GameProbe(_gameId, Name(hit.Value.Process), _pid, Focused(foreground, _pid, _game));
+                return Make(_gameId, Name(hit.Value.Process), _pid, Focused(foreground, _pid, _game));
             }
             finally
             {
@@ -173,10 +221,10 @@ public sealed class GameWatcher
     /// Foco com o PID guardado ou com outro executavel do mesmo jogo. O nome da janela da frente so e relido quando o
     /// PID da frente muda (cache de uma entrada): no maximo uma leitura extra por troca de janela.
     /// </summary>
-    private bool Focused(int foreground, int gamePid, GameDef game)
+    private string Focused(int foreground, int gamePid, GameDef game)
     {
-        if (foreground <= 0) return false;
-        if (foreground == gamePid) return true;
+        if (foreground <= 0) return "";
+        if (foreground == gamePid) return "jogo";
         if (_foreground.Pid != foreground)
         {
             string fgName;
@@ -187,9 +235,28 @@ public sealed class GameWatcher
             }
             catch { fgName = ""; }
             _foreground = (foreground, fgName);
+            _foregroundPath = null;
         }
-        return IsFocused(foreground, _foreground.Name, gamePid, game);
+        if (!IsFocused(foreground, _foreground.Name, gamePid, game)) return "";
+        // Fechamento do ramo: outro exe do mesmo jogo so vale se for da mesma instalacao. Os caminhos so sao lidos
+        // aqui (nome ja bateu), uma vez por PID da frente e uma vez por PID do jogo.
+        _foregroundPath ??= SafeImagePath(foreground) ?? "";
+        if (_gamePath.Pid != gamePid) _gamePath = (gamePid, SafeImagePath(gamePid) ?? "");
+        return FocusBy(foreground, _foreground.Name, _foregroundPath, gamePid, _gamePath.Path, game);
     }
+
+    private string? _foregroundPath;
+    private (int Pid, string Path) _gamePath;
+
+    private static string? SafeImagePath(int pid)
+    {
+        try { return FileCandidates.ImagePath(pid); }
+        catch { return null; }
+    }
+
+    /// <summary>Monta a leitura com o foco e de quem ele e (data.foco_por).</summary>
+    private static GameProbe Make(string? gameId, string exe, int pid, string focusBy)
+        => new(gameId, exe, pid, focusBy.Length > 0) { FocusBy = focusBy };
 
     private static GameDef? FindGame(Policy policy, string gameId)
         => policy.Games.FirstOrDefault(g => string.Equals(g.Id, gameId, StringComparison.OrdinalIgnoreCase));

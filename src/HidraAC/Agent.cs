@@ -494,6 +494,22 @@ public sealed class Agent : IDisposable
         return false;
     }
 
+    /// <summary>Fase do jogo na primeira falha da queda atual (null = sem queda aberta).</summary>
+    private (GameSnapshot Snap, DateTime Mono)? _gapStart;
+
+    /// <summary>
+    /// Carimbo do HEARTBEAT_GAP (fechamento do ramo): <c>fase</c> e companhia = a fase no INICIO da queda (uma queda
+    /// em partida que volta com o jogo fechado nao sai "sem_jogo"); <c>fase_no_envio</c> (aditivo) = a fase de agora.
+    /// Sem foto do inicio, igual a antes (fase de agora).
+    /// </summary>
+    internal static void StampGap(Finding gap, GameSnapshot? atStart, DateTime startMono, GameSnapshot nowSnap, DateTime nowMono)
+    {
+        if (gap is null) return;
+        if (atStart is not null) Checks.Scanner.StampGamePhase(gap, atStart, startMono);
+        else Checks.Scanner.StampGamePhase(gap, nowSnap ?? GameSnapshot.None, nowMono);
+        gap.With(("fase_no_envio", (nowSnap ?? GameSnapshot.None).Fase));
+    }
+
     /// <param name="upload">print/telagem: estourar os 120 s (internet lenta) nao conta como falha do batimento.</param>
     private void NoteResult<T>(ApiResult<T> r, bool upload = false)
     {
@@ -501,10 +517,13 @@ public sealed class Agent : IDisposable
         var changed = false;
         Finding? gap = null;
         var now = Clocks.UnbiasedMs;
+        (GameSnapshot Snap, DateTime Mono)? gapStart = null;
         lock (_lock)
         {
             if (r.Transient)
             {
+                // Fechamento do ramo: a fase do INICIO da queda (a lacuna sai depois, quando a conexao volta).
+                if (_gap.Failures == 0) _gapStart = (SafeGameSnapshot(), MonoClock.Now);
                 _failures++;
                 changed = _failures == FailuresForOffline;
                 _gap.Fail(now, r.NetworkError ? r.Error ?? "rede" : $"status {r.Status}");
@@ -518,13 +537,16 @@ public sealed class Agent : IDisposable
                 _everConnected = true;
                 Interlocked.Exchange(ref _backoffUntilMs, 0);
                 gap = _gap.Success(now, DateTime.UtcNow);
+                gapStart = _gapStart;
+                _gapStart = null;
             }
         }
         if (changed) Publish();
         if (gap is not null && !_paused)
         {
             Log.Warn("conexao voltou: " + gap);
-            Checks.Scanner.StampGamePhase(gap, SafeGameSnapshot()); // aprimoramento: a lacuna tambem leva a fase
+            // aprimoramento: a lacuna tambem leva a fase — a do inicio da queda (fechamento do ramo) + fase_no_envio
+            StampGap(gap, gapStart?.Snap, gapStart?.Mono ?? MonoClock.Now, SafeGameSnapshot(), MonoClock.Now);
             _queue.Add(new[] { gap });
         }
         if ((gap is not null || r.Ok) && _queue.Count > 0 && _cts is { } cts) _ = Task.Run(() => FlushQueueAsync(cts.Token));
@@ -885,6 +907,7 @@ public sealed class Agent : IDisposable
                 var policy = CurrentPolicy;
                 var (state, pid) = GameDetector.CurrentWithPid(policy);
                 _gameWatcher.Hint(pid, state.Id); // aprimoramento: a fase nao precisa enumerar tudo de novo
+                if (pid <= 0) _gameWatcher.HintNoGame(MonoClock.Now); // fechamento: "sem jogo" tambem e dica
                 _input.GamePid = pid;
                 var opened = state.Running && !_gameOpen;
                 _gameOpen = state.Running;
@@ -1586,6 +1609,11 @@ public sealed class Agent : IDisposable
     // e a cada 30 s um GET /api/ac/politica com ele diz se houve ban. So o 401 revoked tira um token da lista; parear
     // de novo NAO apaga (o banido nao escapa pareando outra conta no mesmo PC). A trava nunca vem do pareamento:
     // so do vigia ou do HandleFatal, pelo mesmo MaybeLock (1 por ban.id, 1 a cada 10 min).
+    //
+    // Fechamento do ramo (1.14.0): (1) com OUTRA conta pareada e valida, o ban de um token antigo nao para nem trava
+    // o jogador atual (PC compartilhado: lan house, familia) — vira so WATCH_TOKEN_BANNED informativo, salvo se o site
+    // mandar ban.escopo = "maquina"; se o ban fosse da maquina o token principal ja receberia 403 pelo HandleFatal.
+    // (2) Token de vigia vale 30 dias (SavedAt); vencido sai sem GET e, sem nada mais, a tarefa do Windows sai junto.
 
     private readonly WatchTokenStore _watchStore;
     private readonly object _watchLock = new();
@@ -1608,7 +1636,47 @@ public sealed class Agent : IDisposable
     /// <summary>O ban mostrado agora veio de um token de vigia.</summary>
     internal bool BannedByWatch => _watchBanned is not null;
 
-    private List<WatchToken> ActiveWatchTokens() => _watchTokens.Where(t => SameServer(t.Server)).ToList();
+    /// <summary>Relogio da validade dos tokens de vigia (testes trocam; o app usa a hora UTC).</summary>
+    internal Func<DateTime> WatchClock { get; set; } = () => DateTime.UtcNow;
+
+    /// <summary>Avisos WATCH_TOKEN_BANNED ja enviados nesta execucao (token + ban.id).</summary>
+    private readonly HashSet<string> _watchNoticed = new(StringComparer.Ordinal);
+
+    /// <summary>Quantos WATCH_TOKEN_BANNED ja foram para a fila (so testes/diagnostico).</summary>
+    internal int WatchNotices
+    {
+        get { lock (_watchLock) return _watchNoticed.Count; }
+    }
+
+    /// <summary>Tokens de vigia deste servidor ainda dentro da validade (<see cref="DisconnectWatchRules.ValidFor"/>).</summary>
+    private List<WatchToken> ActiveWatchTokens()
+    {
+        var now = WatchClock();
+        return _watchTokens.Where(t => SameServer(t.Server) && !DisconnectWatchRules.Expired(t, now)).ToList();
+    }
+
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): tira da lista (e do vigia.dat) os tokens vencidos. Sem token principal e sem
+    /// nenhum vigia valido, a tarefa "abrir com o Windows" sai tambem (o mesmo caminho do 401 revoked).
+    /// </summary>
+    private void PruneExpiredWatch()
+    {
+        bool removed, empty;
+        lock (_watchLock)
+        {
+            var kept = DisconnectWatchRules.Prune(_watchTokens, WatchClock());
+            removed = kept.Count != DisconnectWatchRules.Normalize(_watchTokens).Count;
+            if (removed)
+            {
+                _watchTokens = kept;
+                _watchStore.Save(_watchTokens);
+            }
+            empty = ActiveWatchTokens().Count == 0;
+        }
+        if (!removed) return;
+        Log.Info($"vigia: token(s) com mais de {DisconnectWatchRules.ValidFor.TotalDays:0} dias sairam da lista");
+        if (empty && _device is null) ApplyAutostart(false);
+    }
 
     /// <summary>
     /// Liga o vigia (se houver token de vigia) ou acorda o que ja roda para conferir agora. Chamado pela tela logo
@@ -1616,6 +1684,8 @@ public sealed class Agent : IDisposable
     /// </summary>
     public void StartWatch()
     {
+        try { PruneExpiredWatch(); }
+        catch (Exception ex) { Log.Warn("vigia: limpar tokens vencidos falhou", ex); }
         lock (_watchLock)
         {
             if (_watchLife.IsCancellationRequested || ActiveWatchTokens().Count == 0) return;
@@ -1647,6 +1717,8 @@ public sealed class Agent : IDisposable
                     catch (OperationCanceledException) { return; }
                 }
                 first = false;
+                try { PruneExpiredWatch(); } // fechamento do ramo: token vencido sai sem GET
+                catch (Exception ex) { Log.Warn("vigia: limpar tokens vencidos falhou", ex); }
                 List<WatchToken> tokens;
                 lock (_watchLock)
                 {
@@ -1680,8 +1752,8 @@ public sealed class Agent : IDisposable
             switch (DisconnectWatchRules.React(r.Status, r.Error, r.Data is not null))
             {
                 case WatchReaction.Ban:
-                    OnWatchBanned(w.Token, r);
-                    return;
+                    if (OnWatchBanned(w, r)) return;
+                    break; // so aviso (outra conta pareada): segue conferindo os outros tokens
                 case WatchReaction.Drop:
                     DropWatchToken(w.Token);
                     break;
@@ -1695,12 +1767,24 @@ public sealed class Agent : IDisposable
         get { lock (_lock) return _phase; }
     }
 
-    /// <summary>403 banned num token de vigia: mesma reacao do HandleFatal banido.</summary>
-    private void OnWatchBanned(string token, ApiResult<PolicyResponse> r)
+    /// <summary>
+    /// 403 banned num token de vigia. Sem token principal (ou com <c>ban.escopo = "maquina"</c>): mesma reacao do
+    /// HandleFatal banido (devolve true). Com outra conta pareada e valida (fechamento do ramo, 1.14.0): o jogador
+    /// atual NAO e parado, a fase nao muda e nao ha trava — so log e um WATCH_TOKEN_BANNED informativo (devolve false).
+    /// </summary>
+    private bool OnWatchBanned(WatchToken w, ApiResult<PolicyResponse> r)
     {
+        var token = w.Token;
+        bool hasMain;
         lock (_lock)
         {
-            if (_phase == AgentPhase.Banned) return; // ja banido (pelo principal ou por outro vigia)
+            if (_phase == AgentPhase.Banned) return true; // ja banido (pelo principal ou por outro vigia)
+            hasMain = _device is not null && !string.IsNullOrEmpty(_api.Token);
+        }
+        if (DisconnectWatchRules.OnBan(hasMain, r.Ban?.Escopo) == WatchBanEffect.NoticeOnly)
+        {
+            NoteWatchBanNotice(w, r.Ban);
+            return false;
         }
         Log.Warn($"vigia: banido (403) por um token guardado no desconectar ban={r.Ban?.Id} motivo={r.Ban?.Reason}");
         Stop();
@@ -1709,6 +1793,32 @@ public sealed class Agent : IDisposable
         SetPhase(AgentPhase.Banned, BanText(r));
         MaybeLock(r.Ban);
         StartBanWatch(token);
+        return true;
+    }
+
+    /// <summary>
+    /// Token antigo banido com outra conta pareada: um WATCH_TOKEN_BANNED (info) por token + ban.id por execucao, na
+    /// fila de sempre (sai com o token principal). Nada de Stop, fase ou trava.
+    /// </summary>
+    private void NoteWatchBanNotice(WatchToken w, BanInfo? ban)
+    {
+        var key = w.Token + "|" + (ban?.Id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?");
+        lock (_watchLock)
+        {
+            if (!_watchNoticed.Add(key)) return;
+        }
+        Log.Warn($"vigia: token antigo deste PC banido (403) ban={ban?.Id} escopo={ban?.Escopo ?? "?"}; outra conta pareada segue normal (so aviso)");
+        try
+        {
+            var f = DisconnectWatchRules.NoticeFinding(ban, w, DateTime.UtcNow);
+            Checks.Scanner.StampGamePhase(f, SafeGameSnapshot());
+            _queue.Add(new[] { f });
+            if (_cts is { } cts) _ = Task.Run(() => FlushQueueAsync(cts.Token));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("vigia: aviso do token antigo banido falhou", ex);
+        }
     }
 
     /// <summary>

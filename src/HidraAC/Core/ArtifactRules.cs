@@ -191,7 +191,7 @@ public static class AmcacheRules
     {
         foreach (Match m in ExeRun.Matches(decoded))
         {
-            var name = Pick(SignatureMatcher.FileName(m.Value.Trim()));
+            var name = StripLeadingNonAscii(Pick(SignatureMatcher.FileName(m.Value.Trim())));
             if (name.Length < 5 || name.Length > 200) continue;
             if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
             if (!ValidName.IsMatch(name)) continue;
@@ -200,6 +200,23 @@ public static class AmcacheRules
             into.Add(new AmcacheFile(name, m.Value.Trim()));
             if (into.Count >= MaxFiles) return;
         }
+    }
+
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): byte de cabecalho de celula do hive (0xC0..0xFF / 0x04xx) decodificado como letra
+    /// acentuada/cirilica GRUDADA antes de um nome ASCII ("àcheat.exe") virava outro nome — partia o agrupamento e
+    /// gastava vaga do teto. Letra nao ASCII no INICIO sai quando o resto comeca com letra/digito ASCII e ainda e um
+    /// nome (≥ 5 caracteres): fica igual ao que o regex ASCII do main achava ("Ácaro.exe" → "caro.exe"). Acento no
+    /// meio ("AimbotGrátis.exe") e nome todo cirilico ("читер.exe") continuam inteiros.
+    /// </summary>
+    public static string StripLeadingNonAscii(string name)
+    {
+        if (string.IsNullOrEmpty(name) || name[0] < 128) return name;
+        var i = 0;
+        while (i < name.Length && name[i] >= 128) i++;
+        if (i >= name.Length || !char.IsAsciiLetterOrDigit(name[i])) return name;
+        var rest = name[i..];
+        return rest.Length >= 5 ? rest : name;
     }
 
     /// <summary>

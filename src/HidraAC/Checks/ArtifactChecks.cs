@@ -84,6 +84,7 @@ public sealed class PcaCheck : ICheck
         var slots = new List<(Finding? Driver, PcaEntry? Entry, Signature? Sig, bool Exists)>();
         var candidates = new List<int>();
         var candidatePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var existsByPath = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var entry in entries)
         {
@@ -111,7 +112,10 @@ public sealed class PcaCheck : ICheck
             var file = SignatureMatcher.FileName(entry.Path);
             var sigs = SignatureMatcher.Matches(file, policy.Signatures.Processes).ToList();
             if (sigs.Count == 0) continue; // sem assinatura nem precisa olhar o disco
-            var exists = existsOnDisk(entry.Path);
+            // Fechamento do ramo: um File.Exists por CAMINHO por varredura (cheat rodado centenas de vezes em 48 h
+            // repetia o mesmo caminho centenas de vezes).
+            if (!existsByPath.TryGetValue(entry.Path, out var exists))
+                existsByPath[entry.Path] = exists = existsOnDisk(entry.Path);
             if (!PcaRules.ShouldReport(entry, nowUtc, exists, prefetchCovers)) continue;
             candidatePaths.Add(entry.Path);
             foreach (var sig in sigs)

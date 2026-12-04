@@ -9,6 +9,12 @@ public sealed class BanInfo
     public long? Id { get; set; }
     public string? Reason { get; set; }
     public string? Since { get; set; }
+
+    /// <summary>
+    /// Aditivo (app 1.14.0, protocolo v1.16): "conta" ou "maquina", quando o site mandar. Ausente = desconhecido (como
+    /// antes). So o vigia de ban usa: com outra conta pareada no PC, um token antigo banido so trava se for "maquina".
+    /// </summary>
+    public string? Escopo { get; set; }
 }
 
 /// <summary>Aviso de banimento de outro jogador (v1.10): regras puras do que mostrar e por quanto tempo.</summary>

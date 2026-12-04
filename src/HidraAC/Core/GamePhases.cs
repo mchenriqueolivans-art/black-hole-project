@@ -56,6 +56,9 @@ public sealed record GameProbe(string? GameId, string Exe, int Pid, bool Focused
     public static GameProbe None { get; } = new(null, "", 0, false);
 
     public bool HasGame => !string.IsNullOrEmpty(GameId) && Pid > 0;
+
+    /// <summary>Fechamento do ramo (1.14.0): de quem e o foco — "jogo", "outro_exe" ou "" (sem foco / nao informado).</summary>
+    public string FocusBy { get; init; } = "";
 }
 
 /// <summary>Foto imutavel da fase da partida (que vai no achado, no sinal e no relatorio).</summary>
@@ -81,6 +84,13 @@ public sealed record GameSnapshot(
     /// </summary>
     public DateTime? TakenAt { get; init; }
 
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): de quem era o foco nesta foto — "jogo" (o processo do jogo) ou "outro_exe" (outro
+    /// executavel do mesmo jogo, da mesma instalacao). null/"" = sem foco ou foto montada a mao. Vai em
+    /// <c>data.foco_por</c> (extra, so em em_partida).
+    /// </summary>
+    public string? FocoPor { get; init; }
+
     /// <summary>Dados extras para o achado: fase sempre, tempo/alt-tabs quando existirem.</summary>
     public IEnumerable<(string Key, object? Value)> Data()
     {
@@ -102,6 +112,7 @@ public sealed record GameSnapshot(
     {
         if (TakenAt is { } taken) yield return ("fase_idade_s", Math.Max(0L, (long)(nowMono - taken).TotalSeconds));
         if (Fase == GamePhases.EmPartida) yield return ("desde_a_abertura", SinceOpenedSeconds);
+        if (Fase == GamePhases.EmPartida && !string.IsNullOrEmpty(FocoPor)) yield return ("foco_por", FocoPor);
     }
 }
 
@@ -207,7 +218,7 @@ public sealed class GameTracker
 
         Current = new GameSnapshot(fase, probe.GameId, probe.Exe, probe.Pid, probe.Focused, _focusStreakMs / 1000,
             Interlocked.Read(ref _inMatchMs) / 1000, Math.Max(0, (long)(now - openedAt).TotalSeconds), _altTabs, openedAt)
-        { TakenAt = now };
+        { TakenAt = now, FocoPor = probe.Focused && probe.FocusBy.Length > 0 ? probe.FocusBy : null };
         return Current;
     }
 }

@@ -648,7 +648,7 @@ public sealed class InputMonitor : IDisposable
             var moved = r.Absolute || r.DX != 0 || r.DY != 0;
             var button = r.ButtonFlags != 0;
             if (!moved && !button) continue;
-            Activity.Record(r.Key, r.DevPath, true, r.Minute, button: button && !moved);
+            Activity.Record(r.Key, r.DevPath, true, r.Minute, button && !moved, r.Absolute); // 1.14.0: absoluto contado a parte
             Activity.RecordPointer(r.Key, r.Stamp, freq, ResolveUnit(r.Device, r.Key, r.DevPath));
             if (!r.Absolute && (r.DX != 0 || r.DY != 0))
             {

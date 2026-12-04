@@ -209,7 +209,7 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   segunda passada entre baldes vizinhos (rebuild com uma DLL a mais, 63 → 65 funções), baldes do jogo primeiro,
   comparação memorizada (`near_compared`/`near_memo` no `--selftest`) e `data.contexto` (mesmo caminho, mesma
   pasta, existe, outra prova, APIs fora do runtime, passada, `perfil_imp`) — só informativo, nada é rebaixado.
-  Ver `docs/PROTOCOLO.md`, v1.16.
+  Ver `docs/PROTOCOLO.md`, v1.16 · parte 1.
 - **Aprimoramentos da 1.13.0 (aditivos, sem versão nova ainda)**: a cobertura de evidência roda isolada (se ela
   falhar, a varredura sai inteira com um erro `evidence:` a mais). Verificação que lança exceção antes de gravar o
   stat conta como "falhou" em vez de sumir da conta: `EVIDENCE_COVERAGE.data.falharam` (fonte → exceção) e
@@ -218,14 +218,23 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   para `medium` quando a partida começa (`data.escalado`, `data.continua_desde`). A cobertura ganha
   `data.motivos` (fonte → motivo, inteiro; `data.mortas` igual) e o gap ganha `data.detalhe_fonte` (USN sem
   journal × sem acesso, erro do registro do mouse, política do PCA, EnablePrefetcher). Ver `docs/PROTOCOLO.md`,
-  v1.17.
+  v1.16 · parte 2.
 - **Vigia de ban depois de "Desconectar este PC" (correção pedida pelo dono)**: antes, quem desconectava e era
   banido depois não via a tela de ban. Agora, antes de apagar, o token vai para `vigia.dat` (mesma proteção do
   `device.dat`, no máximo 3, o mais novo fica) e o site recebe `sair` com `"motivo":"desconectado"`. A cada 30 s
   (e logo ao abrir o app) um `GET /api/ac/politica` com cada token de vigia: `403 banned` = tela de banido, trava
   (mesma regra de 1 por `ban.id` / 10 min) e o vigia de liberação de sempre; `401 revoked` = o token sai da lista;
   rede/proxy = tenta de novo. Parear de novo **não** apaga a lista. Com vigia, as tarefas do Windows ficam (se o
-  interruptor estava ligado). Ver `docs/PROTOCOLO.md`, v1.18.
+  interruptor estava ligado). Ver `docs/PROTOCOLO.md`, v1.16 · parte 3.
+- **1.14.0 (v1.16, fechamento do ramo aprimora-drael)**: junta os aprimoramentos da 1.12.0/1.13.0 e o vigia de ban
+  (partes 1–3) e corrige o que os revisores acharam (parte 4): token de vigia vence em 30 dias; PC compartilhado
+  com outra conta pareada só recebe `WATCH_TOKEN_BANNED` (`info`) em vez de tela de ban/trava, a não ser com
+  `ban.escopo = "maquina"`; `HEARTBEAT_GAP` com a fase do início da queda + `fase_no_envio`; `foco_por` na partida;
+  `INPUT_REGULARITY` com teto `low` quando o polling USB explica o passo (`severidade_sem_teto`); segundo aparelho
+  só com movimento relativo (`fora_da_conta`); `INPUT_DEVICE_CLONE` só com movimento simultâneo; `CHEAT_PANEL` volta
+  à nota do main (cloaked e z-order viram dado) com desconto de shell só numa lista fechada; `EVIDENCE_GAP` de
+  exceção pede 3 varreduras e fica `low`, escalada vira `info`, fontes que oscilam avisam 1 vez; Amcache/PCA mais
+  leves (LOG a cada 10 min, parcial somado, code page do sistema). Ver `docs/PROTOCOLO.md`, v1.16 · parte 4.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a

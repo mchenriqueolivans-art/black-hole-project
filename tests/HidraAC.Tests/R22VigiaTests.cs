@@ -14,8 +14,9 @@ using HidraAC.Platform;
 /// </summary>
 internal static class R22VigiaTests
 {
+    // Fechamento do ramo: o token vale 30 dias; a hora de "agora" deixa os testes validos em qualquer data.
     private static WatchToken W(string token, string server = "https://blackholecup.com.br/")
-        => new() { Server = server, Token = token, SavedAt = "2026-12-04T12:00:00Z" };
+        => new() { Server = server, Token = token, SavedAt = Finding.FormatUtc(DateTime.UtcNow) };
 
     private static string Tok(char c) => new(c, 64);
 
@@ -26,6 +27,82 @@ internal static class R22VigiaTests
         Protocolo(t);
         AgenteContraSiteFalso(t);
         ParearDeNovoNaoApaga(t);
+        Fechamento(t);
+        ValidadeNoAgente(t);
+    }
+
+    // ------------------------------------------------------------------ fechamento do ramo (app 1.14.0)
+
+    private static void Fechamento(T t)
+    {
+        t.Group("Vigia 1.14.0: validade de 30 dias");
+        var agora = new DateTime(2027, 2, 1, 12, 0, 0, DateTimeKind.Utc);
+        WatchToken Em(DateTime quando, char c = 'a') => new() { Server = "s", Token = Tok(c), SavedAt = Finding.FormatUtc(quando) };
+        t.Eq(DisconnectWatchRules.ValidFor, TimeSpan.FromDays(30), "vale 30 dias");
+        t.False(DisconnectWatchRules.Expired(Em(agora.AddDays(-29)), agora), "29 dias: vale");
+        t.False(DisconnectWatchRules.Expired(Em(agora.AddDays(-30)), agora), "30 dias cravados: ainda vale");
+        t.True(DisconnectWatchRules.Expired(Em(agora.AddDays(-31)), agora), "31 dias: venceu");
+        t.False(DisconnectWatchRules.Expired(Em(agora.AddDays(2)), agora), "SavedAt no futuro (relogio mexido) nao vence");
+        t.True(DisconnectWatchRules.Expired(new WatchToken { Token = Tok('x'), SavedAt = "" }, agora), "sem hora = vencido");
+        t.True(DisconnectWatchRules.Expired(new WatchToken { Token = Tok('x'), SavedAt = "lixo" }, agora), "hora ilegivel = vencido");
+        t.True(DisconnectWatchRules.Expired(null, agora), "nulo = vencido");
+        var mista = new List<WatchToken> { Em(agora.AddDays(-40), 'a'), Em(agora.AddDays(-1), 'b') };
+        t.Eq(DisconnectWatchRules.Prune(mista, agora).Select(x => x.Token[0]).ToList(), new List<char> { 'b' }, "Prune tira so o vencido");
+        t.Eq(mista.Count, 2, "Prune nao muda a lista recebida");
+
+        t.Group("Vigia 1.14.0: ban de token antigo com outra conta pareada");
+        t.Eq(DisconnectWatchRules.OnBan(false, null), WatchBanEffect.BanScreen, "sem token principal: tela de ban (como antes)");
+        t.Eq(DisconnectWatchRules.OnBan(false, "conta"), WatchBanEffect.BanScreen, "sem token principal, escopo conta: tela de ban");
+        t.Eq(DisconnectWatchRules.OnBan(true, null), WatchBanEffect.NoticeOnly, "outra conta pareada, escopo desconhecido: so aviso");
+        t.Eq(DisconnectWatchRules.OnBan(true, "conta"), WatchBanEffect.NoticeOnly, "outra conta pareada, ban da conta: so aviso");
+        t.Eq(DisconnectWatchRules.OnBan(true, "maquina"), WatchBanEffect.BanScreen, "ban da MAQUINA: trava mesmo com outra conta");
+        t.Eq(DisconnectWatchRules.OnBan(true, " MAQUINA "), WatchBanEffect.BanScreen, "escopo sem diferenca de caixa/espaco");
+        var ban = Json.Deserialize<BanInfo>("""{"id":12,"reason":"HACKER","since":"2026-12-04T10:00:00Z","escopo":"conta"}""")!;
+        t.Eq(ban.Escopo, "conta", "le ban.escopo (aditivo)");
+        t.True(Json.Deserialize<BanInfo>("""{"id":12,"reason":"x"}""")!.Escopo is null, "sem escopo: null (como antes)");
+        var nf = DisconnectWatchRules.NoticeFinding(ban, Em(agora.AddDays(-2)), agora);
+        t.Eq(nf.Code, FindingCodes.WatchTokenBanned, "codigo WATCH_TOKEN_BANNED");
+        t.Eq(nf.Severity, Severity.Info, "so informacao (nunca sobe)");
+        t.Eq(nf.Data!["ban_id"], (object)12L, "data.ban_id");
+        t.Eq(nf.Data!["escopo"], (object)"conta", "data.escopo");
+        t.Eq(nf.Data!["efeito"], (object)"so_aviso", "data.efeito");
+        t.False(Json.Serialize(new List<Finding> { nf }).Contains(Tok('a')), "o token nunca vai no achado");
+    }
+
+    private static void ValidadeNoAgente(T t)
+    {
+        t.Group("Vigia 1.14.0: token vencido sai sem GET");
+        var devicePath = Path.Combine(Path.GetTempPath(), "hidra-r22c-dev-" + Guid.NewGuid().ToString("N") + ".dat");
+        var watchPath = Path.Combine(Path.GetTempPath(), "hidra-r22c-vig-" + Guid.NewGuid().ToString("N") + ".dat");
+        using var site = new FakeSite();
+        site.Handler = (_, _, _, _) => (200, PolicyOk);
+        try
+        {
+            var velho = new WatchToken { Server = site.Base.ToString(), Token = Tok('v'), SavedAt = Finding.FormatUtc(DateTime.UtcNow.AddDays(-45)) };
+            var novo = new WatchToken { Server = site.Base.ToString(), Token = Tok('n'), SavedAt = Finding.FormatUtc(DateTime.UtcNow) };
+            var watch = new WatchTokenStore(watchPath);
+            watch.Save(new[] { velho, novo });
+            var api = new ApiClient(site.Base, "1.0.0");
+            using var agent = new Agent(api, new TokenStore(devicePath), manageAutostart: false, watchStore: watch) { TestWatchEvery = TimeSpan.FromMilliseconds(150) };
+            t.Eq(agent.WatchCount, 1, "so o token dentro dos 30 dias conta");
+            agent.StartWatch();
+            t.True(WaitFor(() => site.Seen.Any(s => s.Bearer == novo.Token)), "o token valido e conferido");
+            t.False(site.Seen.Any(s => s.Bearer == velho.Token), "o vencido nunca vai para o site");
+            t.Eq(new WatchTokenStore(watchPath).Load().Select(x => x.Token).ToList(), new List<string> { novo.Token }, "vencido saiu do vigia.dat");
+            agent.WatchClock = () => DateTime.UtcNow.AddDays(31);
+            agent.StartWatch();
+            t.True(WaitFor(() => !File.Exists(watchPath)), "todos vencidos: vigia.dat apagado (e a tarefa do Windows sai)");
+            t.Eq(agent.WatchCount, 0, "nenhum token de vigia");
+            Thread.Sleep(400);
+            var antes = site.Seen.Count;
+            Thread.Sleep(400);
+            t.Eq(site.Seen.Count, antes, "sem token valido: nada mais vai para o site");
+        }
+        finally
+        {
+            foreach (var p in new[] { devicePath, watchPath })
+                try { File.Delete(p); } catch { /* ignora */ }
+        }
     }
 
     private static void Regras(T t)
@@ -136,6 +213,7 @@ internal static class R22VigiaTests
 
     private const string Banned777 = """{"ok":false,"error":"banned","message":"Banido.","ban":{"id":777,"reason":"HACKER"}}""";
     private const string Banned778 = """{"ok":false,"error":"banned","message":"Banido.","ban":{"id":778,"reason":"HACKER"}}""";
+    private const string BannedMaquina779 = """{"ok":false,"error":"banned","message":"Banido.","ban":{"id":779,"reason":"HACKER","escopo":"maquina"}}""";
     private const string Revoked = """{"ok":false,"error":"revoked","message":"Token revogado."}""";
     private const string PolicyOk = """{"ok":true}""";
 
@@ -249,7 +327,12 @@ internal static class R22VigiaTests
             if (path.StartsWith("/api/ac/parear"))
                 return (200, "{\"ok\":true,\"token\":\"" + tokB + "\",\"player\":{\"name\":\"Outra conta\",\"discord_id\":\"2\"}}");
             if (path.StartsWith("/api/ac/politica") && bearer == tokA)
-                return Volatile.Read(ref modeA) == "ban" ? (403, Banned777) : (200, PolicyOk);
+                return Volatile.Read(ref modeA) switch
+                {
+                    "ban" => (403, Banned777),
+                    "maquina" => (403, BannedMaquina779),
+                    _ => (200, PolicyOk),
+                };
             if (path.StartsWith("/api/ac/politica") && bearer == tokB) return (200, PolicyOk);
             return (503, """{"ok":false,"error":"x"}""");
         };
@@ -274,11 +357,26 @@ internal static class R22VigiaTests
             t.Eq(agent.WatchCount, 1, "parear de novo NAO apaga a lista de vigia");
             t.Eq(new WatchTokenStore(watchPath).Load().Count, 2, "vigia.dat continua igual no disco");
 
+            // Fechamento do ramo (1.14.0): PC compartilhado. A conta ANTIGA banida nao derruba a conta B pareada agora:
+            // sem Stop, sem tela de ban, sem trava — so o aviso WATCH_TOKEN_BANNED para a staff.
+            var faseAntes = agent.Snapshot().Phase; // o teste nao chama Start() (quem chama e a tela)
             Volatile.Write(ref modeA, "ban");
-            t.True(WaitFor(() => agent.Snapshot().Phase == AgentPhase.Banned), "conta antiga banida: banido mesmo pareado com outra");
+            t.True(WaitFor(() => agent.WatchNotices == 1), "conta antiga banida: o vigia viu o 403 e guardou o aviso");
+            Thread.Sleep(600); // varias rodadas do vigia (150 ms) depois do 403
+            t.Eq(agent.Snapshot().Phase, faseAntes, "conta B pareada: fase nao muda (nao e banida pelo ban da conta A)");
+            t.False(agent.Snapshot().Phase == AgentPhase.Banned, "conta B nao vai para a tela de ban");
+            t.False(agent.BannedByWatch, "nada de ban pelo vigia com token principal valido");
+            t.Eq(locks.Count, 0, "conta B NAO e travada (mouse e teclado livres)");
+            t.Eq(agent.WatchNotices, 1, "um aviso so por token + ban.id (sem repetir a cada 30 s)");
+            t.Eq(api.Token, tokB, "token principal nao mudou");
+            t.True(agent.HasToken, "continua pareado");
+
+            // Site diz que o ban e da MAQUINA (campo novo, aditivo): ai o PC trava mesmo com outra conta pareada.
+            Volatile.Write(ref modeA, "maquina");
+            t.True(WaitFor(() => agent.Snapshot().Phase == AgentPhase.Banned), "ban.escopo = maquina: tela de ban");
             t.True(agent.BannedByWatch, "ban veio do vigia");
             t.Eq(api.Token, tokB, "token principal nao mudou");
-            t.True(WaitFor(() => locks.Count == 1, 3000), "trava pedida (vigia, nao o pareamento)");
+            t.True(WaitFor(() => locks.Count == 1, 3000), "trava pedida (vigia com escopo maquina, nao o pareamento)");
             t.False(site.Seen.Any(s => s.Path.StartsWith("/api/ac/parear") && s.Bearer is not null), "pareamento sem token (como antes)");
         }
         finally

@@ -124,8 +124,9 @@ public static class WindowScanner
 
     /// <summary>
     /// Mesmo que <see cref="ClicksThrough(WindowInfo)"/>, conferindo a ordem das janelas: WS_EX_TRANSPARENT =
-    /// "estilo" (vale sempre); WindowFromPoint de outro processo so vale ("inferido") se a janela esta habilitada
-    /// e a atingida esta ABAIXO dela (PanelRules.InferredClickThroughValid). Senao "nao".
+    /// "estilo"; WindowFromPoint de outro processo = "inferido" (atingida abaixo), "desabilitada" (WS_DISABLED: o
+    /// WindowFromPoint pula a janela) ou "tapada" (atingida acima). Fechamento do ramo (1.14.0): os tres contam, como
+    /// o <see cref="ClicksThrough(WindowInfo)"/> do main; o tipo vai so em data.painel.click_through_fonte. Senao "nao".
     /// </summary>
     public static bool ClicksThrough(WindowInfo w, IReadOnlyDictionary<IntPtr, int> z, out string fonte)
     {
@@ -144,8 +145,10 @@ public static class WindowScanner
             if (pid == (uint)w.Pid) return false;
             var root = Native.GetAncestor(under, Native.GaRoot);
             var hitZ = root != IntPtr.Zero && z.TryGetValue(root, out var hz) ? hz : -1;
-            if (!PanelRules.InferredClickThroughValid(w.ZOrder, hitZ, Native.IsWindowEnabled(w.Handle))) return false;
-            fonte = "inferido";
+            bool enabled;
+            try { enabled = Native.IsWindowEnabled(w.Handle); }
+            catch { enabled = true; }
+            fonte = PanelRules.InferredClickThroughKind(w.ZOrder, hitZ, enabled);
             return true;
         }
         catch
@@ -234,10 +237,13 @@ public sealed class WindowCaptureCheck : ICheck
         long StartOf(int pid) => startTicks.TryGetValue(pid, out var t) ? t : 0;
         _panels.Update(candidates.Select(w => (w.Pid, StartOf(w.Pid), w.Class, w.Title)), DateTime.UtcNow);
 
-        // Ordem das janelas: quem esta ATRAS do jogo nao cobre nada e nao "deixa o clique passar".
+        // Ordem das janelas (data.painel.acima_do_jogo; a nota segue a regra do main, ver PanelRules).
         var zByHandle = new Dictionary<IntPtr, int>();
         foreach (var win in windows) zByHandle.TryAdd(win.Handle, win.ZOrder);
-        var gameZ = gameHwnd != IntPtr.Zero && zByHandle.TryGetValue(gameHwnd, out var gz) ? gz : -1;
+        // Fechamento do ramo: o z do jogo e o da janela VISIVEL mais de cima do PID do jogo (o MainWindowHandle pode ser
+        // a janela errada quando o jogo tem varias de primeiro nivel); sem nenhuma, o MainWindowHandle como antes.
+        var gameZ = PanelRules.GameZ(windows.Where(x => x.Pid == gamePid && x.Visible).Select(x => x.ZOrder),
+            gameHwnd != IntPtr.Zero && zByHandle.TryGetValue(gameHwnd, out var gz) ? gz : -1);
 
         foreach (var w in candidates)
         {
@@ -344,7 +350,7 @@ public sealed class WindowCaptureCheck : ICheck
             Title = w.Title,
             Bounds = w.Bounds,
             Styles = w.Styles with { ExStyle = w.Styles.ExStyle | (clicks ? WindowStyles.Transparent : 0) },
-            WindowsComponent = GameFamily.InDir(path, Environment.GetFolderPath(Environment.SpecialFolder.Windows))
+            WindowsComponent = PanelRules.IsShellHost(proc, path, Environment.GetFolderPath(Environment.SpecialFolder.Windows)) // fechamento: lista fechada do shell
                 && sig.Status == "valida" && sig.Name.Contains("Microsoft", StringComparison.OrdinalIgnoreCase),
             AboveGame = PanelRules.IsAboveGame((w.Styles.ExStyle & WindowStyles.Topmost) != 0, w.ZOrder, gameZ),
             ClickThroughSource = clickSource,

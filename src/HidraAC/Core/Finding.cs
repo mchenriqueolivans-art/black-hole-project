@@ -92,6 +92,9 @@ public static class FindingCodes
     public const string InputDeviceClone = "INPUT_DEVICE_CLONE";
     // Aprimoramento da 1.12.0 (ramo aprimora-drael): perfil de importacao (pe_imp_id) cadastrado pela staff; no maximo medium
     public const string PeProfileMatch = "PE_PROFILE_MATCH";
+    // App 1.14.0 (protocolo v1.16): token antigo deste PC (guardado no "Desconectar este PC") esta banido, mas ha outra
+    // conta pareada agora. So informacao para a staff: o jogador atual nao e parado nem travado.
+    public const string WatchTokenBanned = "WATCH_TOKEN_BANNED";
 }
 
 public sealed class Finding

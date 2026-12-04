@@ -485,6 +485,7 @@ internal static class R18RawTests
             n = (uint)list.Length;
             var got = n == 0 ? 0 : (int)Native.GetRawInputDeviceList(list, ref n, sz);
             using var probe = new InputMonitor();
+            var formatoOk = 0;
             foreach (var d in list.Take(Math.Max(0, got)).Where(d => d.dwType == 0))
             {
                 mouses++;
@@ -493,9 +494,14 @@ internal static class R18RawTests
                 {
                     resolvidos++;
                     Console.WriteLine($"   (unidade de {k}: {unit})");
+                    // Fechamento do ramo: confere o formato de verdade — ContainerId "{GUID}" ou no USB "USB\VID_...".
+                    var guidOk = unit.StartsWith('{') && Guid.TryParse(unit, out var g) && g != Guid.Empty && g != DeviceUnits.MachineContainer;
+                    var usbOk = unit.StartsWith(@"USB\VID_", StringComparison.Ordinal) && !unit.Contains("&MI_", StringComparison.Ordinal);
+                    if (guidOk || usbOk) formatoOk++;
                 }
             }
-            t.True(true, $"aparelhos reais: {mouses} mouses, {resolvidos} unidades resolvidas sem excecao");
+            t.Eq(formatoOk, resolvidos, $"aparelhos reais: {mouses} mouses, {resolvidos} unidades, todas em formato valido ({{GUID}} ou USB\\VID_)");
+            t.True(resolvidos <= mouses, "nunca mais unidades que mouses");
         }
         catch (Exception ex)
         {

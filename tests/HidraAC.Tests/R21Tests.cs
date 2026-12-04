@@ -220,7 +220,8 @@ internal static class R21Tests
 
         // ---------------------------------------------------------------- 2. verificacao que lanca = falhou
         t.Group("Aprimora 1.13.0: verificacao que lanca conta como falhou");
-        var flaky = new AmcacheFlaky(5, new UnauthorizedAccessException("negado"), new UnauthorizedAccessException("negado"));
+        var flaky = new AmcacheFlaky(5, new UnauthorizedAccessException("negado"), new UnauthorizedAccessException("negado"),
+            new UnauthorizedAccessException("negado"));
         var scanFlaky = new Scanner(new ICheck[] { flaky });
         ScanResult RodarFlaky()
         {
@@ -233,16 +234,19 @@ internal static class R21Tests
         t.Eq(f2.Findings.Count(f => f.Code == FindingCodes.EvidenceGap), 0, "1a falha ainda nao acusa");
         t.True(f2.Errors.Any(e => e.StartsWith("amcache: UnauthorizedAccessException", StringComparison.Ordinal)),
             "o erro do check continua em Errors como antes");
+        // Fechamento do ramo (1.14.0): excecao passageira em 2 varreduras nao vira gap; so a 3a seguida.
+        var f2b = RodarFlaky();
+        t.Eq(f2b.Findings.Count(f => f.Code == FindingCodes.EvidenceGap), 0, "2 falhas seguidas: ainda nao acusa (1.14.0)");
         var f3 = RodarFlaky();
         var gapFalha = f3.Findings.Where(f => f.Code == FindingCodes.EvidenceGap).ToList();
-        t.Eq(gapFalha.Count, 1, "2 falhas seguidas depois de ter dado dado: 1 EVIDENCE_GAP");
+        t.Eq(gapFalha.Count, 1, "3 falhas seguidas depois de ter dado dado: 1 EVIDENCE_GAP");
         if (gapFalha.Count == 1)
         {
             var gf = gapFalha[0];
             t.Eq(gf.Data!["fonte"], (object)"amcache", "data.fonte");
             t.Eq(gf.Data!["causa"], (object)"falha", "data.causa = falha");
             t.Eq(gf.Data!["erro"], (object)"UnauthorizedAccessException", "data.erro = tipo da excecao");
-            t.True(gf.Detail.Contains("falhou em 2 varreduras seguidas"), "detail diz que a verificacao falhou");
+            t.True(gf.Detail.Contains("falhou em 3 varreduras seguidas"), "detail diz que a verificacao falhou");
             t.False(gf.Detail.Contains("e zero em"), "e nao diz zero");
             t.Eq(gf.Severity, "low", "fora da partida continua low");
             t.Eq((long)gf.Data!["ultima_leitura"], 5L, "ultima leitura com dado");
@@ -300,10 +304,15 @@ internal static class R21Tests
         var jogoAberto = new EvidenceTracker();
         jogoAberto.Avaliar(Partida(), TudoOk(), Now);
         jogoAberto.Avaliar(Partida(), SemJogo(), Now.AddMinutes(1), 1, falhaJogo);
-        var gJogo = jogoAberto.Avaliar(Partida(), SemJogo(), Now.AddMinutes(2), 1, falhaJogo).Where(f => f.Code == FindingCodes.EvidenceGap).ToList();
+        t.Eq(jogoAberto.Avaliar(Partida(), SemJogo(), Now.AddMinutes(2), 1, falhaJogo).Count(f => f.Code == FindingCodes.EvidenceGap), 0,
+            "2 falhas seguidas: ainda nao (1.14.0 exige 3)");
+        var gJogo = jogoAberto.Avaliar(Partida(), SemJogo(), Now.AddMinutes(3), 1, falhaJogo).Where(f => f.Code == FindingCodes.EvidenceGap).ToList();
         t.Eq(gJogo.Count, 1, "em partida a falha do check do jogo conta");
-        t.True(gJogo.Count == 1 && (string)gJogo[0].Data!["fonte"] == "modulos_do_jogo" && gJogo[0].Severity == "medium",
-            "modulos_do_jogo, medium em partida (regra de sempre)");
+        // Fechamento do ramo: causa=falha (excecao do proprio Hidra) fica low mesmo em partida.
+        t.True(gJogo.Count == 1 && (string)gJogo[0].Data!["fonte"] == "modulos_do_jogo" && gJogo[0].Severity == "low",
+            "modulos_do_jogo, causa=falha: low mesmo em partida (1.14.0)");
+        t.Eq(jogoAberto.Avaliar(Partida(), SemJogo(), Now.AddMinutes(4), 1, falhaJogo).Count, 0, "causa=falha nunca escala");
+        t.Eq(jogoAberto.Avaliar(Partida(), SemJogo(), Now.AddMinutes(5), 1, falhaJogo).Count, 0, "nem na seguinte");
 
         // ---------------------------------------------------------------- 3. re-armar, teto e escalada
         t.Group("Aprimora 1.13.0: escalada unica ao entrar na partida");
@@ -320,7 +329,8 @@ internal static class R21Tests
         t.Eq(subiu.Count, 1, "entrou em partida ainda muda: 1 escalada");
         if (subiu.Count == 1)
         {
-            t.Eq(subiu[0].Severity, "medium", "escalada = medium (regra de partida)");
+            // Fechamento do ramo (1.14.0): a partida comecar nao e prova nova — a escalada e so dado (info).
+            t.Eq(subiu[0].Severity, "info", "escalada = info (so dado, sem prova nova nao sobe)");
             t.Eq(subiu[0].Data!["escalado"], (object)true, "data.escalado");
             t.Eq(subiu[0].Data!["continua_desde"], (object)Finding.FormatUtc(lowQuando), "data.continua_desde = hora do aviso low");
             t.Eq(subiu[0].Data!["aviso"], (object)1, "escalada nao conta aviso novo");
@@ -349,6 +359,30 @@ internal static class R21Tests
                     avisos.Add((int)f.Data!["aviso"]);
         }
         t.Eq(avisos, new List<int> { 1, 2, 3 }, "3 quedas = avisos 1, 2, 3; a 4a queda fica calada (teto)");
+
+        t.Group("Fechamento 1.14.0: fonte que oscila avisa 1 vez por execucao");
+        t.True(EvidenceRules.FontesQueOscilam.SetEquals(new[] { "processos_elevados", "eventos_24h", "threads_dos_servicos" }),
+            "lista das fontes que oscilam");
+        t.Eq(EvidenceRules.MaxGaps("processos_elevados"), 1, "processos_elevados: 1");
+        t.Eq(EvidenceRules.MaxGaps("amcache"), EvidenceRules.MaxGapsPorFonte, "amcache: teto de sempre");
+        t.Eq(EvidenceRules.GapVarredurasFalha, 3, "excecao: 3 varreduras seguidas");
+        relogio = Now;
+        var oscila = new EvidenceTracker();
+        oscila.Avaliar(GameSnapshot.None, TudoOk(), relogio);
+        Dictionary<string, object> SemElevado() => new(TudoOk()) { ["elevated_processes"] = 0 };
+        var avisosOscila = 0;
+        for (var rodada = 0; rodada < 3; rodada++)
+        {
+            if (rodada > 0)
+            {
+                oscila.Avaliar(GameSnapshot.None, TudoOk(), Prox());
+                oscila.Avaliar(GameSnapshot.None, TudoOk(), Prox());
+            }
+            for (var m = 0; m < 3; m++)
+                avisosOscila += oscila.Avaliar(GameSnapshot.None, SemElevado(), Prox())
+                    .Count(f => f.Code == FindingCodes.EvidenceGap && (string)f.Data!["fonte"] == "processos_elevados");
+        }
+        t.Eq(avisosOscila, 1, "processos_elevados cai 3 vezes: 1 aviso so (sem re-armacao)");
 
         t.Group("Aprimora 1.13.0: 1 leitura boa nao re-arma");
         relogio = Now;
@@ -422,12 +456,17 @@ internal static class R21Tests
 
         // ---------------------------------------------------------------- 6. contratos
         t.Group("Contratos da cobertura");
+        // Fechamento do ramo (1.14.0): os nomes das verificacoes vem do proprio Scanner.DefaultChecks() (sem ler o
+        // codigo-fonte): se um check mudar de nome, este contrato quebra mesmo fora do repositorio.
+        var nomesDosChecks = Scanner.DefaultChecks().Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
+        t.True(nomesDosChecks.Count >= 10, $"Scanner.DefaultChecks() tem os checks ({nomesDosChecks.Count})");
+        foreach (var f in EvidenceRules.Fontes.Where(f => f.Verificacao is not null))
+            t.True(nomesDosChecks.Contains(f.Verificacao!), "Scanner.DefaultChecks() tem o check \"" + f.Verificacao + "\" (" + f.Nome + ")");
+        t.True(EvidenceRules.Fontes.All(f => f.Verificacao is not null), "toda fonte declara a verificacao que a grava");
         var pastaChecks = AcharPastaChecks();
-        if (pastaChecks is null)
-        {
-            t.True(true, "contrato pulado: src nao encontrado");
-        }
-        else
+        // Sem a pasta src o contrato das chaves de stats nao pode ser conferido: FALHA (antes passava sozinho).
+        t.True(pastaChecks is not null, "contrato das chaves de stats: pasta src/HidraAC/Checks encontrada");
+        if (pastaChecks is not null)
         {
             var fonte = string.Join("\n", Directory.GetFiles(pastaChecks, "*.cs").Select(File.ReadAllText));
             foreach (var f in EvidenceRules.Fontes)
@@ -436,7 +475,6 @@ internal static class R21Tests
                 if (f.Verificacao is not null)
                     t.True(fonte.Contains("Name => \"" + f.Verificacao + "\""), "existe check com Name \"" + f.Verificacao + "\" (" + f.Nome + ")");
             }
-            t.True(EvidenceRules.Fontes.All(f => f.Verificacao is not null), "toda fonte declara a verificacao que a grava");
         }
 
         relogio = Now;

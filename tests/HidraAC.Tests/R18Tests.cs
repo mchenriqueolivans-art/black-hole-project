@@ -322,8 +322,33 @@ internal static class R18Tests
         t.Eq(PanelRules.Score(trayAntigo), 2, "sem o campo novo continua 2");
         t.Eq(PanelRules.Severity(trayAntigo), Severity.Low, "e low (so o campo novo muda)");
         var cloaked = Evidence(cls: "ImGui Platform Window", sig: "nenhuma", cloaked: true, exStyle: topmost | toolWindow);
-        t.True(PanelRules.Severity(cloaked) is null, "cloaked: cai no caminho antigo");
-        t.Eq(PanelRules.Score(cloaked), PanelRules.Score(menu), "nota de cloaked nao muda (so a severidade)");
+        // Fechamento do ramo (1.14.0): cloaked volta a valer como no main 9b2e949 (a nota decide); vai so como dado.
+        t.Eq(PanelRules.Severity(cloaked), PanelRules.Severity(menu), "cloaked: mesma severidade da nota (como no main)");
+        t.Eq(PanelRules.Severity(cloaked), Severity.High, "menu ImGui cloaked continua high");
+        t.Eq(PanelRules.Score(cloaked), PanelRules.Score(menu), "nota de cloaked nao muda");
+        t.Eq(PanelRules.PanelData(cloaked, null)["cloaked"], (object?)true, "data.painel.cloaked = true para a staff");
+        t.False(PanelRules.PanelData(menu, null).ContainsKey("cloaked"), "sem cloaked: sem a chave");
+
+        t.Group("Fechamento 1.14.0: desconto do Windows so para o shell (lista fechada)");
+        const string winDir = @"C:\Windows";
+        t.True(PanelRules.IsShellHost("explorer.exe", @"C:\Windows\explorer.exe", winDir), "explorer.exe na pasta do Windows");
+        t.False(PanelRules.IsShellHost("explorer.exe", @"C:\Windows\System32\explorer.exe", winDir), "explorer fora do lugar: nao");
+        t.True(PanelRules.IsShellHost("ShellExperienceHost.exe",
+            @"C:\Windows\SystemApps\ShellExperienceHost_cw5n1h2txyewy\ShellExperienceHost.exe", winDir), "ShellExperienceHost em SystemApps");
+        t.True(PanelRules.IsShellHost("TextInputHost.exe",
+            @"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\TextInputHost.exe", winDir), "TextInputHost");
+        foreach (var host in new[] { "rundll32.exe", "powershell.exe", "pwsh.exe", "mshta.exe", "wscript.exe", "cscript.exe",
+                     "dllhost.exe", "conhost.exe", "cmd.exe" })
+            t.False(PanelRules.IsShellHost(host, @"C:\Windows\System32\" + host, winDir), host + ": nunca componente do Windows");
+        t.False(PanelRules.IsShellHost("notepad.exe", @"C:\Windows\System32\notepad.exe", winDir), "fora da lista: nao");
+        t.False(PanelRules.IsShellHost("explorer.exe", @"C:\Users\x\explorer.exe", winDir), "explorer falso fora do Windows");
+        t.False(PanelRules.IsShellHost("explorer.exe", "", winDir), "caminho vazio: nao");
+        // Painel em rundll32 (janela comum: flutuante +2, cobre +1, reabriu +1 = 4) volta a ser medium mesmo marcado.
+        var rundll = Evidence(proc: "rundll32.exe", path: @"C:\Windows\System32\rundll32.exe", sig: "valida", outsideTrust: false,
+            exStyle: topmost | toolWindow, coverage: 0.6, reopened: true, cls: "WindowsForms10.Window.8.app", windowsComponent: true);
+        t.False(PanelRules.WindowsComponentDiscount(rundll), "host de script/DLL nunca ganha o desconto");
+        t.Eq(PanelRules.Score(rundll), 4, "painel no rundll32: 4");
+        t.Eq(PanelRules.Severity(rundll), Severity.Medium, "painel no rundll32: medium (sem burla pelo desconto)");
         var espExplorer = Evidence(proc: "explorer.exe", path: @"C:\Windows\explorer.exe", sig: "valida", outsideTrust: false,
             exStyle: topmost | toolWindow | transparent, coverage: 1.0, cls: "ImGui Platform Window", windowsComponent: true);
         t.Eq(PanelRules.Score(espExplorer), 7, "ImGui dentro do explorer: sem desconto, 3+2+1+1");
@@ -347,15 +372,30 @@ internal static class R18Tests
         t.False(PanelRules.InferredClickThroughValid(2, 7, false), "janela desabilitada: WindowFromPoint pula sozinho");
         t.True(PanelRules.InferredClickThroughValid(-1, -1, true), "sem z-order: regra antiga");
         // O Evidence() do check soma WS_EX_TRANSPARENT ao estilo quando o clique foi inferido: o teste monta igual.
+        // Fechamento do ramo (1.14.0): o corte por z-order saiu da NOTA (enfraquecia o main sem decisao do dono);
+        // acima_do_jogo e click_through_fonte ficam so como dado. Ver precisa_remover no relato.
         var chromeAtras = Evidence(proc: "chrome.exe", path: @"C:\Program Files\Google\Chrome\chrome.exe", sig: "valida",
             outsideTrust: false, coverage: 1.0, exStyle: transparent, aboveGame: false, clickSource: "inferido");
-        t.Eq(PanelRules.Score(chromeAtras), 0, "Chrome maximizado atras do jogo: nota 0");
-        t.True(PanelRules.Severity(chromeAtras) is null, "nada de CHEAT_PANEL low");
+        t.Eq(PanelRules.Score(chromeAtras), 2, "Chrome maximizado atras do jogo: 2 (regra do main)");
+        t.Eq(PanelRules.Severity(chromeAtras), Severity.Low, "low como no main");
+        t.Eq(PanelRules.PanelData(chromeAtras, null)["acima_do_jogo"], (object?)false, "data.painel.acima_do_jogo = false para a staff");
         t.Eq(PanelRules.Score(chromeAtras with { AboveGame = true }), 2, "o mesmo acima do jogo: 2 como antes");
         var estiloAtras = chromeAtras with { ClickThroughSource = "estilo" };
-        t.Eq(PanelRules.Score(estiloAtras), 1, "WS_EX_TRANSPARENT de verdade continua valendo atras do jogo (+1)");
+        t.Eq(PanelRules.Score(estiloAtras), 2, "WS_EX_TRANSPARENT de verdade vale atras do jogo (+1) e cobre (+1)");
         t.True(PanelRules.Reasons(estiloAtras).Contains("desenhada por cima sem receber o mouse"), "motivo do estilo continua");
-        t.False(PanelRules.Reasons(chromeAtras).Any(m => m.Contains("cobre")), "atras do jogo nao 'cobre'");
+        t.True(PanelRules.Reasons(chromeAtras).Any(m => m.Contains("cobre")), "cobre conta como no main");
+
+        t.Group("Fechamento 1.14.0: clique por janela desabilitada e z do jogo");
+        t.Eq(PanelRules.InferredClickThroughKind(2, 7, true), "inferido", "atingida abaixo: inferido");
+        t.Eq(PanelRules.InferredClickThroughKind(7, 2, true), "tapada", "atingida acima: tapada");
+        t.Eq(PanelRules.InferredClickThroughKind(2, 7, false), "desabilitada", "WS_DISABLED: desabilitada (ESP topmost desabilitada)");
+        t.Eq(PanelRules.InferredClickThroughKind(-1, -1, true), "inferido", "sem z-order: inferido");
+        var espDesabilitada = Evidence(exStyle: topmost | transparent, coverage: 1.0, clickSource: "desabilitada");
+        t.True(PanelRules.ClickThroughCounts(espDesabilitada), "janela desabilitada por cima: o clique atravessa conta (+1)");
+        t.Eq(PanelRules.PanelData(espDesabilitada, null)["click_through_fonte"], (object?)"desabilitada", "fonte nova no data.painel");
+        t.Eq(PanelRules.GameZ(new[] { 9, 4, 12 }, 9), 4, "z do jogo = janela visivel mais de cima do PID");
+        t.Eq(PanelRules.GameZ(Array.Empty<int>(), 7), 7, "sem janela visivel: MainWindowHandle");
+        t.Eq(PanelRules.GameZ(new[] { -1 }, -1), -1, "nada conhecido: -1 (regra antiga)");
         t.Eq(PanelRules.Score(Evidence(cls: "ImGui Platform Window", exStyle: topmost | toolWindow)), 9, "menu com os padroes: 9");
         t.True(new WindowInfo(IntPtr.Zero, 1, "", "", true, 0, 0, default).ZOrder == -1, "WindowInfo sem z-order = -1");
 

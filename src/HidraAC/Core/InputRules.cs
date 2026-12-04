@@ -148,11 +148,11 @@ public sealed record CadenceReport(int Samples, double MeanMs, double StdevMs, d
     /// <summary>Intervalos usados na conta (os negativos ficam de fora). So informativo: a regra usa Samples.</summary>
     public int Intervals { get; init; }
 
-    /// <summary>Contexto de polling/passo (so no Drain; null no Analyze puro). Nao muda a severidade.</summary>
+    /// <summary>Contexto de polling/passo (so no Drain; null no Analyze puro). So limita a nota (teto low do polling USB, 1.14.0).</summary>
     public CadenceContext? Context { get; init; }
 }
 
-/// <summary>Contexto do INPUT_REGULARITY para a revisao humana (nenhum campo muda a severidade).</summary>
+/// <summary>Contexto do INPUT_REGULARITY para a revisao humana (1.14.0: polling USB + deltas variados limitam a nota a low; nunca sobe).</summary>
 /// <param name="PollingHzEstimado">round(1000 / mediana dos intervalos); 0 quando a mediana e 0.</param>
 /// <param name="BateComPollingUsb">Mediana a ±5% de 1, 2, 4, 8 ou 10 ms (mouse USB em tracking continuo).</param>
 /// <param name="DeltaRepetidoPct">% dos movimentos com o mesmo (dx,dy) do anterior (sobre os movimentos != (0,0)).</param>
@@ -174,8 +174,19 @@ public static class CadenceRules
     /// <summary>Desvio até aqui ainda é "regular demais" para mao humana: media = 4%, alto = 12%.</summary>
     public const double RegularCvPercent = 8.0;
 
-    /// <summary>null = cadencia normal de mao. Ordem: sem amostra -> fora da faixa -> notas.</summary>
+    /// <summary>
+    /// null = cadencia normal de mao. Ordem: sem amostra -> fora da faixa -> notas -> teto do polling USB
+    /// (<see cref="ExplainedByUsbPolling"/>). Sem contexto (Analyze puro) e igual a <see cref="RawSeverity"/>.
+    /// </summary>
     public static string? Severity(CadenceReport r)
+    {
+        var raw = RawSeverity(r);
+        if (raw is null || !ExplainedByUsbPolling(r.Context)) return raw;
+        return HidraAC.Core.Severity.Low;
+    }
+
+    /// <summary>A nota so pelos limiares de sempre (sem o teto do polling USB). Limiares nao mudaram.</summary>
+    public static string? RawSeverity(CadenceReport r)
     {
         if (r.Samples < MinSamples) return null;
         if (r.MeanMs < MinMeanMs || r.MeanMs > MaxMeanMs) return null;
@@ -183,6 +194,21 @@ public static class CadenceRules
         if (r.CvPercent <= RegularCvPercent) return HidraAC.Core.Severity.Medium;
         return null;
     }
+
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): passo repetido ou vertical fixo abaixo disto (em %) = os deltas variam como mao.
+    /// </summary>
+    public const double FixedStepPct = 25.0;
+
+    /// <summary>
+    /// A regularidade se explica so pelo polling do USB? Mouse comum de 125/250/500 Hz em rastreio continuo entrega o
+    /// intervalo do polling com Cv baixo (metrônomo do proprio USB). Com a mediana batendo no polling E os deltas
+    /// variando (passo repetido e vertical fixo baixos), o INPUT_REGULARITY fica no maximo <c>low</c> enquanto nao ha
+    /// validacao em campo — antes deste ramo o WM_INPUT nem chegava ao HandleRawInput (sem DispatchMessageW), entao
+    /// isto nao enfraquece nada que ja rodava. Passo repetido ou vertical fixo alto (macro/recoil) mantem a nota.
+    /// </summary>
+    public static bool ExplainedByUsbPolling(CadenceContext? c)
+        => c is { BateComPollingUsb: true } && c.DeltaRepetidoPct < FixedStepPct && c.DeltaVerticalFixoPct < FixedStepPct;
 
     public static string Detail(CadenceReport r)
         => $"intervalo {r.MeanMs:F1} ms, desvio {r.StdevMs:F1} ms ({r.CvPercent:F1}% em {r.Samples} movimentos; maior pausa {r.MaxGapMs:F0} ms)";
@@ -237,6 +263,12 @@ public sealed record DeviceTraffic(string Key, string DevPath, long MouseEvents,
 
     /// <summary>Janelas de 250 ms em que duas unidades DESTA chave mexeram o ponteiro juntas.</summary>
     public long UnitSimultaneousWindows { get; init; }
+
+    /// <summary>Fechamento do ramo (1.14.0): eventos de movimento ABSOLUTO (ja dentro de MouseEvents).</summary>
+    public long AbsoluteEvents { get; init; }
+
+    /// <summary>Eventos com movimento RELATIVO de verdade (nem so clique/roda, nem absoluto).</summary>
+    public long RelativeMoves => Math.Max(0, MouseEvents - ButtonEvents - AbsoluteEvents);
 }
 
 /// <summary>
@@ -251,6 +283,7 @@ public sealed class InputActivityLog
         public long Mouse;
         public long Keyboard;
         public long Buttons;
+        public long Absolute;
         public HashSet<string>? Units;
         public long UnitWindows;
     }
@@ -272,6 +305,13 @@ public sealed class InputActivityLog
     private (long ComMovimento, long Simultaneas) _lastWindows;
 
     public void Record(string key, string devPath, bool mouse, long minute, bool button = false)
+        => Record(key, devPath, mouse, minute, button, absolute: false);
+
+    /// <param name="absolute">
+    /// Fechamento do ramo (1.14.0): evento de movimento ABSOLUTO (mesa digitalizadora, ponteiro de VM, tela de toque).
+    /// Conta em MouseEvents como antes e tambem em <see cref="DeviceTraffic.AbsoluteEvents"/>.
+    /// </param>
+    public void Record(string key, string devPath, bool mouse, long minute, bool button, bool absolute)
     {
         lock (_lock)
         {
@@ -281,6 +321,7 @@ public sealed class InputActivityLog
             {
                 c.Mouse++;
                 if (button) c.Buttons++;
+                if (absolute) c.Absolute++;
             }
             else c.Keyboard++;
         }
@@ -335,6 +376,7 @@ public sealed class InputActivityLog
             return _byKey.Select(kv => new DeviceTraffic(kv.Key, kv.Value.DevPath, kv.Value.Mouse, kv.Value.Keyboard)
                 {
                     ButtonEvents = kv.Value.Buttons,
+                    AbsoluteEvents = kv.Value.Absolute,
                     Units = kv.Value.Units?.Count ?? 0,
                     UnitSimultaneousWindows = kv.Value.UnitWindows,
                 })
@@ -401,13 +443,27 @@ public static class HardwareInputRules
     /// <param name="match">Assinatura da politica pelo aparelho (null = nenhuma bateu).</param>
     public static string? Severity(IReadOnlyList<DeviceTraffic> traffic, Func<string, Signature?> match)
     {
-        var moving = traffic.Where(t => t.Moving).ToList();
+        var moving = traffic.Where(t => CountsAsPointer(t, match)).ToList();
         if (moving.Count < SecondDeviceAt) return null;
         var best = moving.Select(t => (Traffic: t, Sig: Key(t, match))).Where(x => x.Sig is not null)
             .OrderByDescending(x => HidraAC.Core.Severity.Rank(x.Sig!.Severity)).FirstOrDefault();
         if (best.Sig is not null) return best.Sig.Severity;
         return moving.Count >= ThreeDevicesAt ? HidraAC.Core.Severity.Medium : HidraAC.Core.Severity.Low;
     }
+
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): o aparelho entra na CONTA de "dois aparelhos movendo o ponteiro"? So com movimento
+    /// RELATIVO de verdade. Fica fora: so clique/roda (macro de teclado gamer manda botao pela colecao de mouse) e
+    /// movimento absoluto (mesa digitalizadora, ponteiro de VM). Aparelho da lista de assinaturas (KMBox/Cronus...)
+    /// conta sempre, mesmo so com clique. Antes deste ramo o WM_INPUT nem chegava aqui (sem DispatchMessageW).
+    /// </summary>
+    public static bool CountsAsPointer(DeviceTraffic t, Func<string, Signature?> match)
+        => t.Moving && (t.RelativeMoves > 0 || Key(t, match) is not null);
+
+    /// <summary>data.fora_da_conta (aditivo): quem mexeu o ponteiro mas nao entrou na conta (so clique ou absoluto).</summary>
+    public static string OutOfCount(IReadOnlyList<DeviceTraffic> traffic, Func<string, Signature?> match)
+        => Text.Truncate(string.Join(", ", traffic.Where(t => t.Moving && !CountsAsPointer(t, match))
+            .Select(t => t.Key + (t.AbsoluteEvents > 0 ? " (absoluto)" : " (so clique)"))), 300);
 
     private static Signature? Key(DeviceTraffic t, Func<string, Signature?> match)
         => match(t.Key) ?? (t.DevPath.Length > 0 ? match(t.DevPath) : null);
@@ -456,6 +512,20 @@ public static class HardwareInputRules
     /// <summary>low; medium so se as duas unidades mexeram juntas (mesma janela de 250 ms). Nunca high.</summary>
     public static string CloneSeverity(long janelasSimultaneas)
         => janelasSimultaneas > 0 ? HidraAC.Core.Severity.Medium : HidraAC.Core.Severity.Low;
+
+    /// <summary>
+    /// Fechamento do ramo (1.14.0): so vira achado INPUT_DEVICE_CLONE o clone com simultaneidade de verdade (as duas
+    /// unidades mexeram na mesma janela de 250 ms). Sem simultaneidade e o caso do jogador que trocou o mouse de porta
+    /// USB/hub/KVM no meio da varredura (instance id derivado da porta) ou de dois mouses baratos com o mesmo chip:
+    /// vai so como dado (<see cref="ClonesAsData"/>, stats <c>clone_sem_simultaneidade</c>).
+    /// </summary>
+    public static List<(string Key, int Units, long JanelasSimultaneas)> ClonesToReport(IReadOnlyList<DeviceTraffic> traffic)
+        => Clones(traffic).Where(c => c.JanelasSimultaneas > 0).ToList();
+
+    /// <summary>"VID_x&amp;PID_y:2" dos clones sem simultaneidade (so dado; "" quando nao ha).</summary>
+    public static string ClonesAsData(IReadOnlyList<DeviceTraffic> traffic)
+        => Text.Truncate(string.Join(", ", Clones(traffic).Where(c => c.JanelasSimultaneas <= 0)
+            .Select(c => c.Key + ":" + c.Units.ToString(System.Globalization.CultureInfo.InvariantCulture))), 300);
 }
 /// <summary>
 /// Saude do Raw Input entre duas varreduras (counters raw_*; nenhum achado sai disto).
