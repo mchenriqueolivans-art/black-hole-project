@@ -235,8 +235,8 @@
    (embaixo, à esquerda), como uma caneta. Campos de texto mantêm o cursor de digitação. */
 /* A pena vale só na parte do P3ninha: faixa, destaque, recursos e o painel de afiliado.
    Da seção "Loja" para baixo o cursor volta ao normal. */
-.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog),.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(a,button,label),.bh-shop-dialog::backdrop{cursor:url("/images/cursor-raio.png") 4 33,auto}
-.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(a,button){cursor:url("/images/cursor-raio.png") 4 33,pointer}
+.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog),.bh-shop-dialog::backdrop{cursor:url("/images/cursor-raio.png") 4 33,auto}
+.bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(a,button,label){cursor:pointer}
 .bh-shop :is(.bh-shop-ticker,.bh-shop-hero,.bh-shop-section:not(#loja),.bh-shop-dialog) :is(input:not([type="checkbox"]),textarea){cursor:text}
 /* Brasas e faísca do cursor (ui/cursor-fogo.js): por cima da página, sem receber clique. */
 .bh-shop-embers{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}
@@ -423,8 +423,9 @@
 /* ===================== Categoria Aplicativos: cartão do Hermes (dono, 2026-12-03) =====================
    Limpo como as roupas (quadro + nome + linha + selo), mas em destaque: ocupa duas colunas,
    borda roxa acesa e a janela de vidro animada dentro do quadro. */
-.bh-shop,.bh-shop :is(a,button,label,summary){cursor:url("/images/cursor-raio.png") 4 33,auto}
-.bh-shop :is(a,button,summary){cursor:url("/images/cursor-raio.png") 4 33,pointer}
+.bh-shop{cursor:url("/images/cursor-raio.png") 4 33,auto}
+/* Em botão, link e seleção volta a mãozinha comum (dono, 2026-12-04: o raio atrapalhava acertar o clique). */
+.bh-shop :is(a,button,label,summary,select,[role="button"],[data-shop-filter]),.bh-shop :is(a,button,label,summary) *{cursor:pointer}
 .bh-shop :is(input:not([type="checkbox"]):not([type="radio"]),textarea){cursor:text}
 .bh-shop-prod--app{grid-column:span 2}
 .bh-shop-prod--app .bh-shop-app-art{aspect-ratio:3/2;display:grid;place-items:center;overflow:hidden;isolation:isolate;
