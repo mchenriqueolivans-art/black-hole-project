@@ -535,10 +535,6 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-reasons{font-size:.85rem;gap:.35rem}
 .bh-adm .bh-hd-reasons small{font-size:.8rem;font-weight:600}
 
-/* Ao vivo (dono, 2026-12-04): faixa fininha do Hidra System + filtro de campeonato na mesma linha. */
-.bh-hd-topline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin:0 0 1rem}
-.bh-hd-topline .bh-hd-filter{margin:0}
-.bh-hd-topline .bh-hd-filter .bh-input{padding:.3rem .6rem;font-size:.82rem;min-height:0;height:auto}
 
 /* Controles caprichados (dono, 2026-12-04): cartões do mesmo jeito, botão sempre no pé, tamanhos iguais. */
 .bh-hd-ctl-grid>.bh-hd-ctl-card{display:flex;flex-direction:column;gap:.75rem}
@@ -556,9 +552,12 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-hd-pick:has(noscript:only-of-type){grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
 .bh-hd-ctl-wipe>summary{min-height:2.75rem;border-radius:11px}
 
-/* Selo LIVE antes de "Ao vivo" (dono, 2026-12-04: "símbolo de ao vivo de verdade"). */
-.bh-hd-live{display:inline-flex;align-items:center;gap:.4rem;margin-right:.75rem;padding:.3rem .65rem .3rem .55rem;border-radius:6px;vertical-align:middle;
-  position:relative;top:-.12em;font-size:.85rem;font-weight:800;letter-spacing:.08em;line-height:1;color:#fff;background:#e11d48;box-shadow:0 0 18px rgba(225,29,72,.45)}
-.bh-hd-live i{width:.5rem;height:.5rem;border-radius:50%;background:#fff;animation:bh-hd-live-blink 1.4s ease-in-out infinite}
-@keyframes bh-hd-live-blink{0%,100%{opacity:1}50%{opacity:.25}}
-@media (prefers-reduced-motion:reduce){.bh-hd-live i{animation:none}}
+
+/* Ícone de "ao vivo" antes do título (dono, 2026-12-04): ponto vermelho com ondas de transmissão. */
+.bh-hd-live{display:inline-block;width:.95em;height:.95em;margin-right:.3em;vertical-align:-.08em;overflow:visible}
+.bh-hd-live circle{fill:#ef4444}
+.bh-hd-live path{fill:none;stroke:#ef4444;stroke-width:4.2;stroke-linecap:round}
+.bh-hd-live .w1{animation:bh-hd-wave 1.6s ease-in-out infinite}
+.bh-hd-live .w2{animation:bh-hd-wave 1.6s ease-in-out .25s infinite}
+@keyframes bh-hd-wave{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.bh-hd-live path{animation:none}}

@@ -110,15 +110,21 @@ function downloadPage({inst=null,ban=null}={}){
 function adminKit(){return require("./admin");}
 const form=(session,action,fields,label,variant="ghost",back="")=>`<form method="post" action="${h(action)}" class="bh-hd-inline">${adminKit().csrf(session)}${back?`<input type="hidden" name="voltar" value="${h(back)}">`:""}${Object.entries(fields).map(([k,v])=>`<input type="hidden" name="${h(k)}" value="${h(String(v))}">`).join("")}${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
 
-function liveTab(session,tournamentId,back,{target="",done=""}={}){
-  const {panel}=adminKit();
-  const board=hidra.liveBoard({tournamentId});
-  const count=st=>board.devices.filter(d=>d.status===st).length;
+/** Filtro de campeonato do Ao vivo: no canto direito do topo (dono, 2026-12-04). */
+const LIVE_ICON='<svg class="bh-hd-live" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="6.5"/><path class="w1" d="M15.5 15.5a12 12 0 0 0 0 17M32.5 15.5a12 12 0 0 1 0 17"/><path class="w2" d="M9.5 9.5a20.5 20.5 0 0 0 0 29M38.5 9.5a20.5 20.5 0 0 1 0 29"/></svg>';
+function liveFilter(tournamentId){
   const events=store.tournaments().filter(t=>t.status==="open"||t.status==="closed").slice(0,40);
   const picker=`<form method="get" action="/admin/hidra" class="bh-hd-filter"><label for="hd-t" class="bh-visually-hidden">Campeonato</label>
     <select class="bh-input" id="hd-t" name="torneio" data-hidra-autosubmit aria-label="Campeonato"><option value="">Todos os campeonatos</option>
     ${events.map(t=>`<option value="${Number(t.id)}"${Number(t.id)===tournamentId?" selected":""}>${h(t.title)}${t.status==="closed"?" · em andamento":""}</option>`).join("")}</select>
     <noscript><button class="bh-btn" type="submit">Filtrar</button></noscript></form>`;
+  return events.length?picker:"";
+}
+
+function liveTab(session,tournamentId,back,{target="",done=""}={}){
+  const {panel}=adminKit();
+  const board=hidra.liveBoard({tournamentId});
+  const count=st=>board.devices.filter(d=>d.status===st).length;
   const missing=board.missing.length?panel("Inscritos sem o Hidra AC",`<ul class="bh-hd-missing">${board.missing.map(m=>`<li><a href="/admin/hidra/jogador/${h(m.discord_id)}">${h(m.name)}</a></li>`).join("")}</ul>`,
     {hint:"Jogadores deste campeonato que nunca conectaram o app. Cobre antes de começar a partida."}):"";
   // Atalhos em destaque (dono, 2026-12-03: "dando destaque a telas, alertas..."): o que a staff mais abre, com o número na cara.
@@ -136,7 +142,7 @@ function liveTab(session,tournamentId,back,{target="",done=""}={}){
   const C=require("./hidra-controle");
   // Dashboard em cima, botões embaixo (dono, 2026-12-04). No topo fica só o estado do Hidra System (atalho para os Controles).
   // Sem a tabela "PCs conectados" (dono, 2026-12-04: os jogadores já ficam na aba Jogadores).
-  return `${events.length?`<div class="bh-hd-topline">${picker}</div>`:""}${heroes}
+  return `${heroes}
     ${missing}
     ${C.controls(session,back,{target,tournamentId,done})}`;
 }
@@ -295,7 +301,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   if(current==="telas")return shell(session,"hidra-telas",{title:TITLES.telas[0],pageTitle:"Hidra AC · Telas",lead:TITLES.telas[1],
     crumbs:[["Hidra AC","/admin/hidra"],["Telas"]],actions:c.button({label:"← Voltar",href:"/admin/hidra"+(tournamentId?"?torneio="+Number(tournamentId):""),variant:"ghost",size:"sm"}),
     content,styles:["hidra.css"],scripts:["ui/hidra-painel.js","ui/hidra-calma.js"],side:false});
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:"<span class=\"bh-hd-live\" aria-hidden=\"true\"><i></i>LIVE</span>"}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 
