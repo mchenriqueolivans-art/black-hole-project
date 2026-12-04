@@ -34,6 +34,7 @@
 .bh-st-buy,.bh-st-wallet,.bh-st-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:3rem;padding:0 24px;border-radius:14px;font:inherit;font-weight:900;font-size:.95rem;text-decoration:none;cursor:pointer;border:0}
 .bh-st-buy{background:linear-gradient(135deg,#7c3aed,#a78bfa);color:#fff;box-shadow:0 12px 34px rgba(124,58,237,.5)}
 .bh-st-buy:disabled{opacity:.6;cursor:not-allowed;box-shadow:none}
+.bh-st-buy.is-off{background:rgba(255,255,255,.06);color:#a1a1aa;border:1px dashed rgba(167,139,250,.35);box-shadow:none;cursor:not-allowed;transform:none!important}
 .bh-st-wallet{background:linear-gradient(135deg,#facc15,#f59e0b);color:#1a1200;box-shadow:0 12px 34px rgba(250,204,21,.4)}
 .bh-st-btn{background:rgba(255,255,255,.06);color:#fff;border:1px solid rgba(255,255,255,.25)}
 .bh-st-btn.is-off{opacity:.6;cursor:default}

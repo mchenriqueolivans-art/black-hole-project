@@ -86,15 +86,15 @@ function hermesPane(session,plans,{csrf,payOn,error}){
     <div class="bh-st-art"><img src="${assetUrl("images/hermes-logo.webp")}" alt="Hermes Optimizer" width="440" height="440"></div>
   </div>`;
 }
+// 2026-12-03 (dono): download do Hidra bloqueado na loja para todo mundo (sem link, botão travado).
 function hidraPane(){
-  const url=discordUrl();
   return `<div class="bh-st-pane" data-st-pane="hidra" hidden>
     <div class="bh-st-text">
       <span class="bh-st-kick">● Nos campeonatos</span>
       <h2 class="bh-st-title">Hidra <span>AC</span></h2>
       <p class="bh-st-sub">Jogue contra quem joga limpo.</p>
-      <div class="bh-st-free"><span aria-hidden="true">🎟</span><span><b>Grátis</b><small>para quem joga os campeonatos · download pelo cargo no Discord</small></span></div>
-      <div class="bh-st-actions">${url?`<a class="bh-st-buy" href="${h(url)}" target="_blank" rel="noopener">Baixar pelo Discord</a>`:""}<a class="bh-st-btn" href="/hidra">Como funciona</a></div>
+      <div class="bh-st-free"><span aria-hidden="true">🎟</span><span><b>Grátis</b><small>para quem joga os campeonatos · download fechado por enquanto</small></span></div>
+      <div class="bh-st-actions"><span class="bh-st-buy is-off" aria-disabled="true">🔒 Download bloqueado</span><a class="bh-st-btn" href="/hidra">Como funciona</a></div>
     </div>
     <ul class="bh-st-checks">${HIDRA_PROMISES.map(check).join("")}</ul>
     <div class="bh-st-art is-hidra"><img src="${assetUrl("images/hidra-logo-roxa.webp")}" alt="Hidra AC" width="390" height="360"></div>
