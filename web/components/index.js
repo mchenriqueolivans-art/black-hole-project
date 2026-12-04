@@ -25,9 +25,9 @@ const uid=prefix=>`${prefix}-${++serial}`;
 // ficam dentro de "Jogos"; resgatar código fica dentro de "Loja".
 const NAV=[
   {label:"Início",url:"/",match:p=>p==="/"},
+  {label:"Loja",url:"/loja",match:p=>/^\/(loja|resgatar)(\/|$)/.test(p)},
   {label:"Jogos",url:"/jogos",match:p=>/^\/(jogos|jogo|guildas?|torneio)(\/|$)/.test(p)},
   {label:"Ranking",url:"/ranking",match:p=>p==="/ranking"},
-  {label:"Loja",url:"/loja",match:p=>/^\/(loja|resgatar)(\/|$)/.test(p)},
 ];
 function navLinks({compact=false}={}){
   const viewer=requestContext.current();
