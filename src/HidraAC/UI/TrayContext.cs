@@ -13,6 +13,7 @@ internal sealed class TrayContext : ApplicationContext
     private bool _exiting;
     private AgentPhase? _lastPhase;
     private readonly Platform.UsbWatcher? _usb;
+    private readonly bool _intro;
 
     private void OnSessionEnding(object? sender, Microsoft.Win32.SessionEndingEventArgs e)
     {
@@ -24,9 +25,11 @@ internal sealed class TrayContext : ApplicationContext
     /// <summary>Para testes: a janela principal.</summary>
     internal MainForm Window => _form;
 
-    public TrayContext(Agent agent)
+    /// <param name="intro">Abertura com a logo (so quando o usuario abre o app; os testes de fumaca passam false).</param>
+    public TrayContext(Agent agent, bool intro = false)
     {
         _agent = agent;
+        _intro = intro;
         _form = new MainForm(agent);
         // Sem "MainForm = _form": o Application.Run mostraria a janela sozinho ao iniciar.
 
@@ -76,7 +79,12 @@ internal sealed class TrayContext : ApplicationContext
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowEventName);
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) =>
         {
-            if (_form.IsHandleCreated) _form.BeginInvoke(_form.ShowAndFocus);
+            if (_form.IsHandleCreated) _form.BeginInvoke(() =>
+            {
+                // abriu o app de novo (duplo clique no atalho): com a janela escondida, abertura antes
+                if (!_form.Visible && _intro) PlayIntro(_form.ShowAndFocus);
+                else _form.ShowAndFocus();
+            });
         }, null, Timeout.Infinite, false);
 
         // v1.11: aparelho USB saindo (cabo de panico) e Windows encerrando a sessao vao para o diario na hora.
@@ -92,9 +100,39 @@ internal sealed class TrayContext : ApplicationContext
         }
         else
         {
-            _form.Show(); // sem token: mostra a tela do codigo
+            // sem token: mostra a tela do codigo (com a abertura antes, se o usuario abriu o app)
+            _ = _form.Handle; // janela criada ja: as atualizacoes de estado chegam na thread certa
+            if (_intro) PlayIntro(_form.Show);
+            else _form.Show();
         }
     }
+
+    /// <summary>
+    /// Abertura com a logo; <paramref name="reveal"/> mostra a janela no fim dela (ou na hora, se nao puder tocar).
+    /// O agente ja esta rodando: a protecao nunca espera pela abertura.
+    /// </summary>
+    private void PlayIntro(Action reveal)
+    {
+        if (_introPlaying) return; // abriu de novo durante a abertura: a janela ja vai aparecer no fim dela
+        _introPlaying = true;
+        try
+        {
+            SplashWindow.Play(userLaunch: true, gameDetected: !string.IsNullOrWhiteSpace(_agent.Snapshot().GameName), () =>
+            {
+                _introPlaying = false;
+                try { reveal(); }
+                catch (Exception ex) { Log.Warn("mostrar janela depois da abertura", ex); }
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("abertura falhou", ex);
+            _introPlaying = false;
+            reveal();
+        }
+    }
+
+    private bool _introPlaying;
 
     private void OnStatus(AgentStatus s)
     {

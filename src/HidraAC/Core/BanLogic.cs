@@ -63,14 +63,18 @@ public static class BanArt
     /// <summary>Rede de seguranca: solta tudo 10 s depois do fim da trava mesmo que a tela esteja presa.</summary>
     public const int SafetySeconds = 130;
 
-    /// <summary>Tamanho da arte original.</summary>
-    public static readonly Size ImageSize = new(1672, 941);
+    /// <summary>Tamanho da arte (arte nova do dono, 2026-12-04: hidra-ban-novo.jpg, 2000x1126).</summary>
+    public static readonly Size ImageSize = new(2000, 1126);
 
-    /// <summary>Digitos "00:40" na arte (medidos nos pixels: vermelho forte em x 674..1003, y 780..853).</summary>
-    public static readonly RectangleF Digits = new(674, 780, 330, 74);
+    /// <summary>
+    /// Caixa do cronometro: no lugar do cadeado pequeno, entre as duas linhas roxas, logo abaixo de
+    /// "USO DE SOFTWARE NAO AUTORIZADO (CHEAT)" (centro em x 1000, y 947). A arte embutida ja vem sem o cadeado
+    /// (hidra-ban-novo-limpo.jpg), entao nada precisa ser apagado na hora.
+    /// </summary>
+    public static readonly RectangleF Digits = new(860, 914, 280, 66);
 
-    /// <summary>Area coberta para apagar os digitos e o brilho deles (dentro da caixa, sem tocar na moldura).</summary>
-    public static readonly RectangleF Cover = new(658, 768, 362, 98);
+    /// <summary>Area apagada na hora (vazia: a arte nova ja vem limpa).</summary>
+    public static readonly RectangleF Cover = RectangleF.Empty;
 
     /// <summary>Modo "contain": maior escala que cabe inteira, centralizada (sobra preta).</summary>
     public static (float Scale, float OffsetX, float OffsetY) Contain(SizeF image, SizeF screen)

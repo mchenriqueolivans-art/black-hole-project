@@ -71,8 +71,45 @@ internal static class Assets
         return Feather(raw);
     });
 
-    /// <summary>Logo da Hidra (escudo + 3 cabecas + "HIDRA ANT CHEATER").</summary>
+    /// <summary>Logo da Hidra (escudo + 3 cabecas + "HIDRA SECURITY").</summary>
     public static Image Logo => LogoImage.Value;
+
+    private static readonly Lazy<Bitmap> EmblemImage = new(() =>
+    {
+        try
+        {
+            using var s = Open("HidraAC.emblem.png");
+            using var raw = new Bitmap(s);
+            return Feather(raw);
+        }
+        catch
+        {
+            return new Bitmap(LogoImage.Value);
+        }
+    });
+
+    /// <summary>Emblema sem texto (escudo + 3 cabecas, 880x700): o desenho grande do painel.</summary>
+    public static Image Emblem => EmblemImage.Value;
+
+    /// <summary>O emblema embutido e o novo (com os olhos medidos em <see cref="EyeGlow.EmblemEyes"/>)?</summary>
+    public static bool EmblemHasEyes => Emblem.Width == 880 && Emblem.Height == 700;
+
+    private static readonly Lazy<Bitmap?> Icon256Image = new(() =>
+    {
+        try
+        {
+            using var s = Open("HidraAC.icon256.png");
+            using var raw = new Bitmap(s);
+            return new Bitmap(raw);
+        }
+        catch
+        {
+            return null;
+        }
+    });
+
+    /// <summary>Arte do icone (emblema 256x256, fundo transparente); null se nao veio no exe.</summary>
+    public static Image? Icon256 => Icon256Image.Value;
 
     /// <summary>
     /// Arte com fundo opaco (canto sem transparencia) ganha bordas que somem no preto, para nao aparecer um
@@ -223,6 +260,7 @@ internal static class IconFactory
     /// </summary>
     public static Bitmap Render(int size)
     {
+        if (Assets.Icon256 is { } art) return RenderEmblem(art, size);
         var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
         Theme.HighQuality(g);
@@ -239,6 +277,90 @@ internal static class IconFactory
         var dest = new RectangleF((size - src.Width * s) / 2, (size - src.Height * s) / 2, src.Width * s, src.Height * s);
         g.DrawImage(logo, dest, src, GraphicsUnit.Pixel);
         return bmp;
+    }
+
+    /// <summary>
+    /// Icone novo (dono, 2026-12-04): o emblema sem texto (assets/hidra-icon-256.png), sem fundo, aparado nas bordas
+    /// vazias e reduzido em etapas de metade (fica nitido em 16/24 px).
+    /// </summary>
+    private static Bitmap RenderEmblem(Image art, int size)
+    {
+        var src = ContentBounds(art);
+        if (size <= 32 && src.Width > src.Height)
+        {
+            // pequeno: quadrado do meio (cabeca central + escudo grandes; as pontas das cabecas laterais saem)
+            var side = Math.Max(src.Height, src.Width * 0.82f);
+            src = new RectangleF(src.X + (src.Width - side) / 2, src.Y, side, src.Height);
+        }
+        var pad = size <= 32 ? 0f : size * 0.02f;
+        var box = size - pad * 2;
+        var s = Math.Min(box / src.Width, box / src.Height);
+        var w = src.Width * s;
+        var h = src.Height * s;
+
+        // reduz pela metade ate ficar perto do tamanho final (o bicubico do GDI+ borra muito em 256 -> 16 direto)
+        Image cur = art;
+        var curSrc = src;
+        var owned = new List<Bitmap>();
+        try
+        {
+            while (curSrc.Width * 0.5f > w * 1.05f && curSrc.Width > 8)
+            {
+                var nw = (int)Math.Ceiling(curSrc.Width / 2);
+                var nh = (int)Math.Ceiling(curSrc.Height / 2);
+                var half = new Bitmap(nw, nh, PixelFormat.Format32bppPArgb);
+                using (var g = Graphics.FromImage(half))
+                {
+                    Theme.HighQuality(g);
+                    g.Clear(Color.Transparent);
+                    g.DrawImage(cur, new RectangleF(0, 0, nw, nh), curSrc, GraphicsUnit.Pixel);
+                }
+                owned.Add(half);
+                cur = half;
+                curSrc = new RectangleF(0, 0, nw, nh);
+            }
+            var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                Theme.HighQuality(g);
+                g.Clear(Color.Transparent);
+                g.DrawImage(cur, new RectangleF((size - w) / 2, (size - h) / 2, w, h), curSrc, GraphicsUnit.Pixel);
+            }
+            return bmp;
+        }
+        finally
+        {
+            foreach (var b in owned) b.Dispose();
+        }
+    }
+
+    /// <summary>Retangulo com conteudo (alfa &gt; 8) da arte, para o icone nao gastar pixels com borda vazia.</summary>
+    internal static RectangleF ContentBounds(Image art)
+    {
+        using var bmp = new Bitmap(art);
+        int minX = bmp.Width, minY = bmp.Height, maxX = -1, maxY = -1;
+        var d = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            var row = new byte[bmp.Width * 4];
+            for (var y = 0; y < bmp.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(d.Scan0 + y * d.Stride, row, 0, row.Length);
+                for (var x = 0; x < bmp.Width; x++)
+                {
+                    if (row[x * 4 + 3] <= 8) continue;
+                    minX = Math.Min(minX, x);
+                    maxX = Math.Max(maxX, x);
+                    minY = Math.Min(minY, y);
+                    maxY = Math.Max(maxY, y);
+                }
+            }
+        }
+        finally
+        {
+            bmp.UnlockBits(d);
+        }
+        return maxX < 0 ? new RectangleF(0, 0, art.Width, art.Height) : new RectangleF(minX, minY, maxX - minX + 1, maxY - minY + 1);
     }
 
     /// <summary>Parte da logo usada em cada tamanho (fracoes, servem para a logo nova em alta tambem).</summary>

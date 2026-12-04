@@ -4,7 +4,7 @@ using HidraAC.UI;
 /// <summary>1.7.1: janela principal 20% menor, no canto inferior direito, cabendo em qualquer tela.</summary>
 internal static class WindowPlacementTests
 {
-    private const float LW = 420, LH = 620;
+    private const float LW = 400, LH = 510; // visual novo (2026-12-04)
 
     public static void Run(T t)
     {
