@@ -130,6 +130,7 @@ test("aba Afiliados: escada de ganhos, link, lista única de movimentações e s
   assert.match(html,/Amigo \d+ chegou em Ferro/);assert.match(html,/Amigo \d+ depositou R\$\s?20,00/);
   assert.match(html,/data-aff-filter="convidado"/);assert.match(html,/data-aff-filter="saque"/);
   assert.doesNotMatch(html,/bh-aff-pill--ferro/,"não mostra o elo de cada convidado");
+  assert.doesNotMatch(html,/R\$\s?(300,00|5\.000,00)|em inscrições/,"não mostra quanto falta gastar para cada elo");
   assert.match(html,/data-src="\/c\/[A-Z0-9]{6}\/qr\.svg"/,"QR do convite");
   assert.match(html,/action="\/afiliados\/saque"/);
   assert.match(html,/ui\/afiliados\.js/);

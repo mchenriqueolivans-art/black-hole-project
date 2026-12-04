@@ -40,15 +40,15 @@ function referralsPage(session,{flash="",error=""}={}){
 
   const avatar=(id,hash)=>community.avatarUrl({discord_id:id,avatar_hash:hash});
   const shareText="Bora jogar campeonatos na BLACK HOLE ESPORTS? Cria a conta pelo meu link: "+link;
-  const R=referrals.AFFILIATE_REWARD,S=referrals.PLAYER_STEPS;
+  const R=referrals.AFFILIATE_REWARD;
 
   // Escada (layout escolhido pelo dono, 2026-12-04): quanto você ganha por convidado em cada degrau.
   // Bronze = convidado depositou R$ 20; Ferro / Ouro / Diamante = gasto dele em inscrições.
   const steps=[
     {name:"Bronze",need:`depositou ${money(referrals.DEPOSIT_TRIGGER_CENTS)}`},
-    {name:"Ferro",need:`${money(S[1])} em inscrições`},
-    {name:"Ouro",need:`${money(S[2])} em inscrições`},
-    {name:"Diamante",need:`${money(S[3])} em inscrições`}];
+    {name:"Ferro",need:"chegou em Ferro"},
+    {name:"Ouro",need:"chegou em Ouro"},
+    {name:"Diamante",need:"chegou em Diamante"}];
   const ladder=`<section class="bh-aff-card bh-aff-ladder" aria-labelledby="aff-nivel-title">
     <h2 class="bh-aff-ladder-title" id="aff-nivel-title">Quanto você ganha por convidado</h2>
     <ol class="bh-aff-steps" role="list">
@@ -140,7 +140,7 @@ function referralsPage(session,{flash="",error=""}={}){
       </section>
       <details class="bh-aff-card bh-aff-rules"><summary>Como funciona</summary>
         <p>Quem cria a conta pelo seu link vira seu convidado. Você ganha <b>${h(money(R[0]))}</b> quando ele deposita ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} na carteira, e <b>${h(money(R[1]))}</b>, <b>${h(money(R[2]))}</b> e <b>${h(money(R[3]))}</b> quando ele chega em Ferro, Ouro e Diamante.</p>
-        <p>O elo sobe com o valor gasto em inscrições de campeonatos: Ferro com ${h(money(S[1]))}, Ouro com ${h(money(S[2]))} e Diamante com ${h(money(S[3]))}. Todo mundo começa no Bronze.</p>
+        <p>Todo mundo começa no Bronze, e o elo sobe conforme a pessoa joga campeonatos pagos.</p>
         <p>Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.</p>
       </details>
     </div>
