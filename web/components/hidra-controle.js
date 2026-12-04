@@ -65,8 +65,6 @@ function systemCard(session,back){
       <h3 id="hd-sys-t">Hidra System <b>${s.on?"LIGADO":"DESLIGADO"}</b></h3>
       <p>${stateLine(s)}</p></div></div>
     ${post(session,"/admin/hidra/pausar",back,{acao:s.on?"parar":"retomar"},s.on?big("Desligar Hidra System","off"):big("Iniciar Hidra System","on"))}
-    ${more(s.on?"Ligado: os apps conferem os PCs, tiram print e fazem telagem durante as partidas. Desligar para tudo em todos os PCs e deixa o PC do jogador leve; dá para iniciar de novo a qualquer hora."
-      :"Desligado: os apps só mandam sinal, sem conferir, sem print e sem telagem. Inicie na hora do campeonato; os apps voltam no próximo sinal.")}
   </section>`;
 }
 

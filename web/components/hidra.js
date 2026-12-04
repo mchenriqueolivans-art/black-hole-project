@@ -116,7 +116,7 @@ function liveTab(session,tournamentId,back,{target="",done=""}={}){
   const count=st=>board.devices.filter(d=>d.status===st).length;
   const events=store.tournaments().filter(t=>t.status==="open"||t.status==="closed").slice(0,40);
   const picker=`<form method="get" action="/admin/hidra" class="bh-hd-filter"><label for="hd-t" class="bh-visually-hidden">Campeonato</label>
-    <select class="bh-input" id="hd-t" name="torneio" data-hidra-autosubmit aria-label="Campeonato"><option value="">Todos os PCs</option>
+    <select class="bh-input" id="hd-t" name="torneio" data-hidra-autosubmit aria-label="Campeonato"><option value="">Todos os campeonatos</option>
     ${events.map(t=>`<option value="${Number(t.id)}"${Number(t.id)===tournamentId?" selected":""}>${h(t.title)}${t.status==="closed"?" · em andamento":""}</option>`).join("")}</select>
     <noscript><button class="bh-btn" type="submit">Filtrar</button></noscript></form>`;
   const missing=board.missing.length?panel("Inscritos sem o Hidra AC",`<ul class="bh-hd-missing">${board.missing.map(m=>`<li><a href="/admin/hidra/jogador/${h(m.discord_id)}">${h(m.name)}</a></li>`).join("")}</ul>`,
