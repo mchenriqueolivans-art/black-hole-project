@@ -94,6 +94,13 @@ public sealed class ApiClient : IDisposable
     public Task<ApiResult<T>> GetJsonAsync<T>(string path, CancellationToken ct)
         => SendAsync<T>(new HttpRequestMessage(HttpMethod.Get, path), true, JsonTimeout, ct);
 
+    /// <summary>
+    /// GET com um token so desta chamada (vigia de ban depois de "Desconectar este PC"): o <see cref="Token"/>
+    /// principal nao muda. Token vazio = sem Authorization. O token nunca vai para o log.
+    /// </summary>
+    public Task<ApiResult<T>> GetJsonWithTokenAsync<T>(string path, string bearer, CancellationToken ct)
+        => SendAsync<T>(new HttpRequestMessage(HttpMethod.Get, path), true, JsonTimeout, ct, bearer ?? "");
+
     public Task<ApiResult<T>> PostBytesAsync<T>(string path, byte[] body, string contentType,
         IEnumerable<KeyValuePair<string, string>> headers, CancellationToken ct, string? contentEncoding = null)
     {
@@ -105,11 +112,13 @@ public sealed class ApiClient : IDisposable
         return SendAsync<T>(req, true, UploadTimeout, ct);
     }
 
-    private async Task<ApiResult<T>> SendAsync<T>(HttpRequestMessage req, bool auth, TimeSpan timeout, CancellationToken ct)
+    /// <param name="tokenOverride">null = token principal; texto = usa este so nesta chamada.</param>
+    private async Task<ApiResult<T>> SendAsync<T>(HttpRequestMessage req, bool auth, TimeSpan timeout, CancellationToken ct,
+        string? tokenOverride = null)
     {
         using (req)
         {
-            if (auth && _token is { Length: > 0 } t)
+            if (auth && (tokenOverride ?? _token) is { Length: > 0 } t)
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", t);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(timeout);

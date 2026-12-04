@@ -92,6 +92,10 @@ internal sealed class TrayContext : ApplicationContext
         catch (Exception ex) { Log.Warn("vigia de USB nao iniciou", ex); }
         Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
 
+        // Vigia de ban depois de "Desconectar este PC" (tokens guardados em vigia.dat): liga so agora, com a trava
+        // (BanLockRequested) ja assinada. Sem token de vigia nao faz nada.
+        _agent.StartWatch();
+
         if (_agent.HasToken)
         {
             // Ja pareado: nao abre janela na frente do jogo; fica so o icone na bandeja.

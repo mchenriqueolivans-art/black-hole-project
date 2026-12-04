@@ -219,12 +219,19 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   `data.motivos` (fonte → motivo, inteiro; `data.mortas` igual) e o gap ganha `data.detalhe_fonte` (USN sem
   journal × sem acesso, erro do registro do mouse, política do PCA, EnablePrefetcher). Ver `docs/PROTOCOLO.md`,
   v1.17.
+- **Vigia de ban depois de "Desconectar este PC" (correção pedida pelo dono)**: antes, quem desconectava e era
+  banido depois não via a tela de ban. Agora, antes de apagar, o token vai para `vigia.dat` (mesma proteção do
+  `device.dat`, no máximo 3, o mais novo fica) e o site recebe `sair` com `"motivo":"desconectado"`. A cada 30 s
+  (e logo ao abrir o app) um `GET /api/ac/politica` com cada token de vigia: `403 banned` = tela de banido, trava
+  (mesma regra de 1 por `ban.id` / 10 min) e o vigia de liberação de sempre; `401 revoked` = o token sai da lista;
+  rede/proxy = tenta de novo. Parear de novo **não** apaga a lista. Com vigia, as tarefas do Windows ficam (se o
+  interruptor estava ligado). Ver `docs/PROTOCOLO.md`, v1.18.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
   tarefa agendada "Hidra AC" (no logon do usuário, privilégios mais altos, sem UAC, sem limite de tempo,
   não para na bateria). Se o exe mudar de lugar, a tarefa é atualizada na próxima abertura. "Desconectar
-  este PC" ou token revogado apagam a tarefa.
+  este PC" ou token revogado apagam a tarefa — a não ser que haja token de vigia (ver acima), aí ela fica.
 - **Já pareado, abre só na bandeja** (sem janela na frente do jogo). A janela aparece sem token (tela do
   código) ou no clique do ícone.
 - **Serviços ligados automaticamente** (`auto_fix_services` na política, com admin): na abertura e a cada
@@ -266,6 +273,8 @@ Cada verificação roda isolada: se uma falhar, as outras continuam.
 - Programa (1.6.0+): `%ProgramFiles%\HidraAC\HidraAC.exe` (a primeira execução elevada copia para lá e relança).
 - Token do aparelho: `%ProgramData%\HidraAC\device.dat` (protegido com DPAPI da máquina; pasta só de
   Administradores/SYSTEM, criada elevada; junction/symlink é recusado).
+- Tokens de vigia (depois de "Desconectar este PC"): `%ProgramData%\HidraAC\vigia.dat` (mesma proteção do
+  `device.dat`; no máximo 3; some quando a lista fica vazia).
 - Fila de achados: `%ProgramData%\HidraAC\pendentes.json` e `rejeitados.json`.
 - Logs: `%ProgramData%\HidraAC\logs\hidra-AAAAMMDD.log` (guarda 7 dias; o token nunca vai para o log).
 

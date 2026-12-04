@@ -151,6 +151,10 @@ Cabeçalhos: `X-AC-Boot: <boot_id>`, `X-AC-Reason: periodico|achado|pedido`.
 ### `POST /api/ac/sair`
 `{"boot_id":"…"}` quando o jogador fecha o app normalmente → o painel mostra "fechou o app".
 
+Aditivo (ramo aprimora-drael, ver "v1.18"): no botão **Desconectar este PC** o app manda o mesmo corpo com um campo
+novo, `{"boot_id":"…","motivo":"desconectado"}`. O sair de sempre (menu da bandeja) continua **sem** `motivo` (o
+corpo é byte a byte o antigo). Servidor antigo ignora o campo desconhecido.
+
 ## Política (`policy`)
 
 ```json
@@ -1406,3 +1410,60 @@ As outras fontes não levam `detalhe_fonte`. Os textos de `motivo` não mudaram.
 
 Nenhuma chave nova na política, nenhum default novo. Servidor antigo continua funcionando: ignora `falharam`,
 `motivos`, `causa`, `erro`, `aviso`, `escalado`, `continua_desde` e `detalhe_fonte`.
+
+## v1.18 (ramo aprimora-drael): vigia de ban depois de "Desconectar este PC" (correção pedida pelo dono)
+
+Bug: o jogador clicava em **Desconectar este PC**, era banido **depois** e a tela de ban não aparecia no PC dele. O
+app só apagava o token local e ia para a tela de código, sem falar mais com o site — mas no site o token continua
+válido (desconectar não revoga) e qualquer rota autenticada responde `403 {"error":"banned","ban":{…}}` quando a
+conta **ou** a máquina está banida.
+
+Nenhuma rota nova, nenhum código novo, nenhum campo existente mudou. Só um campo opcional novo no `sair` (`motivo`)
+e um uso novo de `GET /api/ac/politica`.
+
+### Ao desconectar
+
+1. **Antes** de apagar o `device.dat`, o token atual vai para a **lista de vigia** em `%ProgramData%\HidraAC\vigia.dat`,
+   com a mesma proteção do token (DPAPI da máquina com entropia própria, pasta só de Administradores/SYSTEM, gravação
+   atômica). No máximo **3** tokens; o mais novo fica (o mais antigo sai). O mesmo token de novo não duplica.
+2. `POST /api/ac/sair` com o token que está saindo e `{"boot_id":"…","motivo":"desconectado"}`. Espera no máximo
+   ~3 s (como o sair de sempre); falha de rede não impede desconectar.
+3. Depois disso, igual a antes: apaga o token, volta para a tela de código.
+
+### O vigia
+
+- Enquanto houver token de vigia (deste servidor), a cada **30 s** o app faz `GET /api/ac/politica` com **cada**
+  token de vigia (no máximo 3 GETs pequenos por rodada), num cabeçalho `Authorization` só daquela chamada — o token
+  principal (se o jogador parear de novo) não muda. Roda também logo ao abrir o app (o app reabre sem token
+  principal, mas com vigia) e logo depois de desconectar. Não consulta enquanto o app já está na tela de banido (o
+  vigia de liberação de sempre já consulta a cada 20 s).
+- Resposta, com as regras de sempre (vale o `error` do JSON, não só o status):
+
+| resposta | o que o app faz |
+| --- | --- |
+| `200` (JSON) | nada: token válido e sem ban. Continua vigiando. |
+| `403 {"error":"banned"}` | igual ao 403 de sempre: tela de banido com o motivo, trava pelo mesmo `MaybeLock` (uma vez por `ban.id`, no máximo uma a cada 10 min) e o vigia de liberação de sempre (20 s), consultando com esse token de vigia. |
+| `401 {"error":"revoked"}` | tira aquele token da lista (único jeito de sair da lista). |
+| rede, 5xx, 408/429, 426, 401/403 sem o JSON do servidor (proxy, Cloudflare, portal de Wi-Fi) | nada: tenta de novo na próxima rodada. |
+
+- **Liberação**: no vigia de liberação, `200` com o token de vigia = ban retirado → volta ao normal (com token
+  principal) ou para a tela de código (sem token principal); `401 revoked` = o token sai da lista e libera do mesmo
+  jeito; `403 banned` continua banido.
+- **Parear de novo não apaga a lista**: o jogador banido não escapa pareando outra conta no mesmo PC. Só o `401
+  revoked` tira um token. Para o servidor, revogar o token antigo (ou o parear da mesma conta substituí-lo) encerra
+  o vigia dele.
+- A trava continua **nunca** vindo do pareamento: só do vigia ou do 403 de qualquer rota com o token principal.
+
+### "Abrir junto com o Windows"
+
+Antes: desconectar apagava as tarefas "Hidra AC" e "Hidra AC Guarda". Agora: **sem** token de vigia, igual (apaga).
+**Com** token de vigia e o interruptor ligado, as duas tarefas ficam (a "Guarda" com `--guard` também), para o vigia
+rodar depois de reiniciar. Se o jogador tinha desligado o interruptor, continua desligado. Quando o último token de
+vigia sai (401) e não há token principal, as tarefas são apagadas.
+
+### Para o servidor
+
+- Opcional: guardar `motivo` do `sair` (`desconectado`) para o painel mostrar "desconectou o PC" em vez de "fechou o
+  app". Servidor antigo funciona igual.
+- O servidor **não precisa mudar nada** para o ban aparecer: basta continuar respondendo `403 banned` para o token
+  antigo (conta ou máquina banida) e `401 revoked` quando o token for revogado/substituído.

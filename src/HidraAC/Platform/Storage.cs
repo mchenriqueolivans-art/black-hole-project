@@ -72,6 +72,70 @@ public sealed class TokenStore
 }
 
 
+/// <summary>
+/// Tokens de vigia (ramo aprimora-drael): %ProgramData%\HidraAC\vigia.dat, com a MESMA protecao do device.dat
+/// (DPAPI LocalMachine + entropia propria, pasta so de Administradores/SYSTEM, gravacao atomica). No maximo 3.
+/// Lista vazia apaga o arquivo.
+/// </summary>
+public sealed class WatchTokenStore
+{
+    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("HidraAC/vigia.dat/v1/blackhole");
+    private readonly object _lock = new();
+    public string FilePath { get; }
+
+    public WatchTokenStore(string? filePath = null)
+    {
+        FilePath = filePath ?? Path.Combine(Log.DataDir, "vigia.dat");
+    }
+
+    public List<WatchToken> Load()
+    {
+        lock (_lock)
+        {
+            try
+            {
+                if (!File.Exists(FilePath)) return new();
+                var plain = ProtectedData.Unprotect(File.ReadAllBytes(FilePath), Entropy, DataProtectionScope.LocalMachine);
+                return DisconnectWatchRules.Normalize(Json.Deserialize<List<WatchToken>>(Encoding.UTF8.GetString(plain)));
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("vigia.dat ilegivel; vigia comeca vazio", ex);
+                return new();
+            }
+        }
+    }
+
+    /// <summary>Grava a lista (ja normalizada: 3 no maximo). Vazia = apaga o arquivo. Nunca lanca.</summary>
+    public bool Save(IEnumerable<WatchToken> list)
+    {
+        lock (_lock)
+        {
+            try
+            {
+                var clean = DisconnectWatchRules.Normalize(list);
+                if (clean.Count == 0)
+                {
+                    if (File.Exists(FilePath)) File.Delete(FilePath);
+                    return true;
+                }
+                DataDirGuard.EnsureFor(FilePath);
+                var plain = Encoding.UTF8.GetBytes(Json.Serialize(clean));
+                var data = ProtectedData.Protect(plain, Entropy, DataProtectionScope.LocalMachine);
+                var tmp = FilePath + ".tmp";
+                File.WriteAllBytes(tmp, data);
+                File.Move(tmp, FilePath, overwrite: true);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("nao deu para gravar vigia.dat", ex);
+                return false;
+            }
+        }
+    }
+}
+
 /// <summary>Ids de banimento ja mostrados na trava (%ProgramData%\HidraAC\bans.json).</summary>
 public static class BanStore
 {

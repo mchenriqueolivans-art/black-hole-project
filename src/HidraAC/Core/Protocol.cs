@@ -147,6 +147,13 @@ public sealed class PrintResponse
 public sealed class ExitRequest
 {
     public string BootId { get; set; } = "";
+
+    /// <summary>
+    /// Aditivo (ramo aprimora-drael): "desconectado" quando o sair vem do botao "Desconectar este PC". Nulo no sair
+    /// de sempre (fechou pelo menu) e entao nem vai no JSON: o corpo antigo fica byte a byte igual.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Motivo { get; set; }
 }
 
 public sealed class OkResponse

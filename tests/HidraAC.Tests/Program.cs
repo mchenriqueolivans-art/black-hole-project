@@ -310,6 +310,7 @@ VisualTests.Run(t);
 R20Tests.Run(t);
 R20AprimoraTests.Run(t);
 R21Tests.Run(t);
+R22VigiaTests.Run(t);
 
 return t.Finish();
 

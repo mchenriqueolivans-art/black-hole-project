@@ -117,9 +117,12 @@ public sealed class Agent : IDisposable
     private readonly HashSet<long> _noticesShown = new();
 
     /// <param name="manageAutostart">false nos testes: nunca mexe na tarefa agendada de verdade.</param>
-    public Agent(ApiClient api, TokenStore store, bool manageAutostart = true)
+    /// <param name="watchStore">Tokens de vigia (null = %ProgramData%\HidraAC\vigia.dat; nos testes, um arquivo temporario).</param>
+    public Agent(ApiClient api, TokenStore store, bool manageAutostart = true, WatchTokenStore? watchStore = null)
     {
         _manageAutostart = manageAutostart;
+        _watchStore = watchStore ?? new WatchTokenStore(manageAutostart ? null : Path.Combine(Path.GetTempPath(), $"hidra-vigia-{Guid.NewGuid():N}.dat"));
+        _watchTokens = _watchStore.Load();
         // Testes (manageAutostart=false) nunca tocam o %ProgramData% de verdade.
         _queue = new PendingFindings(manageAutostart
             ? Path.Combine(Log.DataDir, "pendentes.json")
@@ -421,14 +424,19 @@ public sealed class Agent : IDisposable
         }
     }
 
-    /// <summary>Botao "Desconectar este PC": esquece o token localmente.</summary>
+    /// <summary>
+    /// Esquece o token localmente (botao "Desconectar este PC" via <see cref="ForgetDeviceAsync"/>, ou 401 revoked).
+    /// Aprimoramento: a tarefa "abrir com o Windows" so e apagada quando nao ha token de vigia (com vigia ela fica,
+    /// para o vigia de ban rodar depois de reiniciar). O vigia e acordado no fim.
+    /// </summary>
     public void ForgetDevice(string? message = null)
     {
         Stop();
         StopBanWatch();
+        _watchBanned = null; // o vigia confere de novo logo abaixo (ban por token de vigia volta na hora)
         _store.Delete();
         _journal.Delete();
-        ApplyAutostart(false);
+        ApplyAutostart(DisconnectWatchRules.KeepAutostart(WatchCount, _device?.StartWithWindows ?? true));
         lock (_lock)
         {
             // Pareado de novo nesta abertura: diario novo, sem relato antigo (o PC nao tinha diario para perder).
@@ -444,6 +452,7 @@ public sealed class Agent : IDisposable
         }
         Log.Info("aparelho desconectado localmente");
         Publish();
+        StartWatch();
     }
 
     private void SetPhase(AgentPhase phase, string? message)
@@ -1490,12 +1499,17 @@ public sealed class Agent : IDisposable
     /// que o "Tirar banimento" valha quase na hora; desatualizado a cada 60 s). Volta sozinho quando liberar. Uma
     /// resposta estranha nunca mata o vigia.
     /// </summary>
-    private void StartBanWatch()
+    /// <param name="watchToken">
+    /// Aprimoramento: ban achado pelo vigia (token guardado no "Desconectar este PC"). A consulta usa esse token so
+    /// na chamada (o token principal nao muda); 200 libera (volta ao normal, ou a tela de codigo sem token principal),
+    /// 401 tira o token da lista e libera, 403 continua banido. null = o vigia de liberacao de sempre.
+    /// </param>
+    private void StartBanWatch(string? watchToken = null)
     {
         CancellationToken ct;
         lock (_lock)
         {
-            if (_banWatch is not null || _device is null) return;
+            if (_banWatch is not null || (_device is null && watchToken is null)) return;
             _banWatch = new CancellationTokenSource();
             ct = _banWatch.Token;
         }
@@ -1505,10 +1519,15 @@ public sealed class Agent : IDisposable
             {
                 AgentPhase phase;
                 lock (_lock) phase = _phase;
-                try { await Task.Delay(BanLockRules.WatchEvery(phase == AgentPhase.Banned), ct).ConfigureAwait(false); }
+                try { await Task.Delay(TestWatchEvery ?? BanLockRules.WatchEvery(phase == AgentPhase.Banned), ct).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
                 try
                 {
+                    if (watchToken is not null)
+                    {
+                        if (await WatchBanStillOnAsync(watchToken, phase, ct).ConfigureAwait(false)) continue;
+                        return;
+                    }
                     var r = await _api.GetJsonAsync<PolicyResponse>("api/ac/politica", ct).ConfigureAwait(false);
                     if (r.Revoked)
                     {
@@ -1557,6 +1576,234 @@ public sealed class Agent : IDisposable
             _banWatch = null;
         }
         try { cts?.Cancel(); } catch { /* ignora */ }
+    }
+
+    // ------------------------------------------------------------------ vigia depois de desconectar (aprimora-drael)
+    //
+    // Bug do dono: o jogador clicava em "Desconectar este PC", era banido depois e a tela de ban NAO aparecia (o app
+    // ficava na tela de codigo sem falar com o site). O site nao revoga o token no desconectar e responde 403 banned
+    // (conta OU maquina) em qualquer rota autenticada. Entao o token vai para a lista de vigia (vigia.dat, no maximo 3)
+    // e a cada 30 s um GET /api/ac/politica com ele diz se houve ban. So o 401 revoked tira um token da lista; parear
+    // de novo NAO apaga (o banido nao escapa pareando outra conta no mesmo PC). A trava nunca vem do pareamento:
+    // so do vigia ou do HandleFatal, pelo mesmo MaybeLock (1 por ban.id, 1 a cada 10 min).
+
+    private readonly WatchTokenStore _watchStore;
+    private readonly object _watchLock = new();
+    private List<WatchToken> _watchTokens;
+    private bool _watchRunning;
+    private readonly SemaphoreSlim _watchWake = new(0, 1);
+    private readonly CancellationTokenSource _watchLife = new();
+    /// <summary>Token de vigia que causou o ban mostrado agora (null = ban pelo token principal, ou sem ban).</summary>
+    private volatile string? _watchBanned;
+
+    /// <summary>So nos testes: intervalo curto do vigia e do vigia de liberacao (null = 30 s / 20 s / 60 s de sempre).</summary>
+    internal TimeSpan? TestWatchEvery { get; set; }
+
+    /// <summary>Tokens de vigia deste servidor.</summary>
+    internal int WatchCount
+    {
+        get { lock (_watchLock) return ActiveWatchTokens().Count; }
+    }
+
+    /// <summary>O ban mostrado agora veio de um token de vigia.</summary>
+    internal bool BannedByWatch => _watchBanned is not null;
+
+    private List<WatchToken> ActiveWatchTokens() => _watchTokens.Where(t => SameServer(t.Server)).ToList();
+
+    /// <summary>
+    /// Liga o vigia (se houver token de vigia) ou acorda o que ja roda para conferir agora. Chamado pela tela logo
+    /// depois de assinar os eventos (o app reabre sem token principal mas com vigia) e no fim do desconectar.
+    /// </summary>
+    public void StartWatch()
+    {
+        lock (_watchLock)
+        {
+            if (_watchLife.IsCancellationRequested || ActiveWatchTokens().Count == 0) return;
+            if (_watchRunning)
+            {
+                if (_watchWake.CurrentCount == 0)
+                {
+                    try { _watchWake.Release(); } catch (SemaphoreFullException) { /* ja acordado */ }
+                }
+                return;
+            }
+            _watchRunning = true;
+        }
+        var life = _watchLife.Token;
+        _ = Task.Run(() => WatchLoop(life));
+    }
+
+    private async Task WatchLoop(CancellationToken life)
+    {
+        var first = true;
+        var released = false; // ja soltou o _watchRunning dentro do lock (lista vazia)
+        try
+        {
+            while (!life.IsCancellationRequested)
+            {
+                if (!first)
+                {
+                    try { await _watchWake.WaitAsync(TestWatchEvery ?? DisconnectWatchRules.Every, life).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { return; }
+                }
+                first = false;
+                List<WatchToken> tokens;
+                lock (_watchLock)
+                {
+                    tokens = ActiveWatchTokens();
+                    if (tokens.Count == 0)
+                    {
+                        _watchRunning = false; // dentro do lock: um StartWatch ao mesmo tempo liga outro laco
+                        released = true;
+                        return;
+                    }
+                }
+                try { await WatchTickAsync(tokens, life).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (life.IsCancellationRequested) { return; }
+                catch (Exception ex) { Log.Warn("vigia de ban falhou; tenta de novo", ex); }
+            }
+        }
+        finally
+        {
+            if (!released) lock (_watchLock) _watchRunning = false;
+        }
+    }
+
+    /// <summary>Uma rodada: um GET /api/ac/politica por token de vigia (no maximo 3). Para no primeiro ban.</summary>
+    private async Task WatchTickAsync(List<WatchToken> tokens, CancellationToken life)
+    {
+        foreach (var w in tokens)
+        {
+            if (!DisconnectWatchRules.ShouldCheck(CurrentPhase == AgentPhase.Banned)) return;
+            if (w.Token == _api.Token) continue; // o principal ja e conferido pelo sinal de sempre
+            var r = await _api.GetJsonWithTokenAsync<PolicyResponse>("api/ac/politica", w.Token, life).ConfigureAwait(false);
+            switch (DisconnectWatchRules.React(r.Status, r.Error, r.Data is not null))
+            {
+                case WatchReaction.Ban:
+                    OnWatchBanned(w.Token, r);
+                    return;
+                case WatchReaction.Drop:
+                    DropWatchToken(w.Token);
+                    break;
+                // Clear: token valido e sem ban (continua vigiando). Retry: rede/5xx/proxy, tenta na proxima rodada.
+            }
+        }
+    }
+
+    private AgentPhase CurrentPhase
+    {
+        get { lock (_lock) return _phase; }
+    }
+
+    /// <summary>403 banned num token de vigia: mesma reacao do HandleFatal banido.</summary>
+    private void OnWatchBanned(string token, ApiResult<PolicyResponse> r)
+    {
+        lock (_lock)
+        {
+            if (_phase == AgentPhase.Banned) return; // ja banido (pelo principal ou por outro vigia)
+        }
+        Log.Warn($"vigia: banido (403) por um token guardado no desconectar ban={r.Ban?.Id} motivo={r.Ban?.Reason}");
+        Stop();
+        StopBanWatch(); // desatualizado (vigia de 60 s com o principal): o ban manda
+        _watchBanned = token;
+        SetPhase(AgentPhase.Banned, BanText(r));
+        MaybeLock(r.Ban);
+        StartBanWatch(token);
+    }
+
+    /// <summary>
+    /// Vigia de liberacao com o token de vigia. true = continua banido (ou so deu erro: tenta de novo); false = liberou
+    /// e o laco acaba.
+    /// </summary>
+    private async Task<bool> WatchBanStillOnAsync(string token, AgentPhase phase, CancellationToken ct)
+    {
+        var r = await _api.GetJsonWithTokenAsync<PolicyResponse>("api/ac/politica", token, ct).ConfigureAwait(false);
+        switch (DisconnectWatchRules.React(r.Status, r.Error, r.Data is not null))
+        {
+            case WatchReaction.Ban:
+                if (phase != AgentPhase.Banned) SetPhase(AgentPhase.Banned, BanText(r));
+                return true;
+            case WatchReaction.Drop:
+                DropWatchToken(token);
+                ReleaseWatchBan("token de vigia revogado (401)");
+                return false;
+            case WatchReaction.Clear:
+                ReleaseWatchBan("banimento retirado");
+                return false;
+            default:
+                return true;
+        }
+    }
+
+    /// <summary>Tiraram o ban (ou o token): volta ao normal com o token principal, ou para a tela de codigo sem ele.</summary>
+    private void ReleaseWatchBan(string why)
+    {
+        Log.Info($"vigia: {why}: voltando ao normal");
+        StopBanWatch();
+        _watchBanned = null;
+        if (_device is not null)
+        {
+            SetPhase(AgentPhase.Running, null);
+            Start(); // o sinal confere o token principal na hora (banido de novo = HandleFatal de sempre)
+        }
+        else
+        {
+            SetPhase(AgentPhase.NeedCode, null);
+        }
+        StartWatch();
+    }
+
+    /// <summary>Guarda o token principal na lista de vigia (antes de apagar o device.dat).</summary>
+    private void RememberForWatch(DeviceRecord rec)
+    {
+        lock (_watchLock)
+        {
+            _watchTokens = DisconnectWatchRules.Add(_watchTokens, new WatchToken
+            {
+                Server = rec.Server,
+                Token = rec.Token,
+                PlayerName = rec.PlayerName,
+                SavedAt = Finding.FormatUtc(DateTime.UtcNow),
+            });
+            _watchStore.Save(_watchTokens);
+        }
+        Log.Info("vigia: token do PC desconectado guardado para conferir banimento depois");
+    }
+
+    /// <summary>401 revoked: o token sai da lista. Lista vazia sem token principal = a tarefa do Windows sai tambem.</summary>
+    private void DropWatchToken(string token)
+    {
+        bool empty;
+        lock (_watchLock)
+        {
+            _watchTokens = DisconnectWatchRules.Remove(_watchTokens, token);
+            _watchStore.Save(_watchTokens);
+            empty = ActiveWatchTokens().Count == 0;
+        }
+        Log.Info("vigia: token revogado (401) saiu da lista");
+        if (empty && _device is null) ApplyAutostart(false);
+    }
+
+    /// <summary>
+    /// "Desconectar este PC" (parte de rede, antes de apagar): guarda o token na lista de vigia e avisa o site com
+    /// POST /api/ac/sair + "motivo":"desconectado". Espera no maximo ~3 s; falha nao impede desconectar.
+    /// </summary>
+    private async Task BeforeUserDisconnectAsync()
+    {
+        var rec = _device;
+        if (rec is null || string.IsNullOrWhiteSpace(rec.Token)) return;
+        try { RememberForWatch(rec); }
+        catch (Exception ex) { Log.Warn("vigia: guardar o token falhou", ex); }
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            await _api.PostJsonAsync<OkResponse>("api/ac/sair",
+                new ExitRequest { BootId = BootId, Motivo = DisconnectWatchRules.ExitReason }, true, cts.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("sair (desconectado) falhou", ex);
+        }
     }
 
     /// <summary>Minimiza a janela do jogo aberto (so ShowWindow; nao toca no processo do jogo).</summary>
@@ -1640,9 +1887,15 @@ public sealed class Agent : IDisposable
         catch (Exception ex) { Log.Warn("atualizar servicos falhou", ex); }
     });
 
-    /// <summary>Para a tela: desconectar fora da thread da janela (para o agente e chama o schtasks).</summary>
-    public Task ForgetDeviceAsync(string? message = null) => Task.Run(() =>
+    /// <summary>
+    /// Para a tela (botao "Desconectar este PC"): desconectar fora da thread da janela (para o agente e chama o
+    /// schtasks). Aprimoramento: antes de apagar, guarda o token na lista de vigia e avisa o site (sair com
+    /// "motivo":"desconectado", ate ~3 s); depois o vigia de ban confere esse token a cada 30 s.
+    /// </summary>
+    public Task ForgetDeviceAsync(string? message = null) => Task.Run(async () =>
     {
+        try { await BeforeUserDisconnectAsync().ConfigureAwait(false); }
+        catch (Exception ex) { Log.Warn("vigia: preparar o desconectar falhou", ex); }
         try { ForgetDevice(message); }
         catch (Exception ex) { Log.Warn("desconectar falhou", ex); }
     });
@@ -1656,6 +1909,8 @@ public sealed class Agent : IDisposable
     public void Dispose()
     {
         Stop();
+        try { _watchLife.Cancel(); } catch { /* ignora */ }
+        StopBanWatch();
         // App fechando no meio do teste de menu: tira a cobertura e devolve mouse/teclado na hora.
         try { _probeCover?.Close(); } catch { /* ignora */ }
         try { _probeLock?.Dispose(); } catch { /* ignora */ }
