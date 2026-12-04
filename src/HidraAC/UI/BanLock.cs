@@ -77,6 +77,12 @@ internal static class BanScreen
 
         // Apaga o "00:40" da arte com uma fatia do proprio fundo da caixa (logo a esquerda dos digitos) esticada:
         // mesmo degrade e mesma textura, sem retangulo preto aparecendo.
+        if (!BanArt.Cover.IsEmpty) EraseCover(g, c);
+        PaintFooter(g, size, dest, reason);
+    }
+
+    private static void EraseCover(Graphics g, (float Scale, float OffsetX, float OffsetY) c)
+    {
         var cover = BanArt.Map(BanArt.Cover, c);
         var k = Art.Value.Width / (float)BanArt.ImageSize.Width; // arte embutida em 2x
         var slice = new RectangleF((BanArt.Cover.X - 14) * k, BanArt.Cover.Y * k, 6 * k, BanArt.Cover.Height * k);
@@ -88,7 +94,10 @@ internal static class BanScreen
             g.DrawImage(Art.Value, Rectangle.Round(cover), slice.X, slice.Y, slice.Width, slice.Height, GraphicsUnit.Pixel, attrs);
         }
         g.InterpolationMode = oldMode;
+    }
 
+    private static void PaintFooter(Graphics g, Size size, RectangleF dest, string? reason)
+    {
         // Rodape: no espaco preto embaixo se couber; senao sobre a faixa escura do fim da arte.
         var text = BanArt.Footer(reason);
         var px = Math.Max(13f, dest.Height * 0.022f);
@@ -103,9 +112,9 @@ internal static class BanScreen
         var pill = new RectangleF((size.Width - w) / 2, line.Y - px * 0.35f, w, th + px * 0.7f);
         using (var path = Draw.RoundRect(pill, pill.Height / 2))
         {
-            using var back = new SolidBrush(Color.FromArgb(185, 8, 0, 0));
+            using var back = new SolidBrush(Color.FromArgb(190, 8, 4, 16));
             g.FillPath(back, path);
-            using var edge = new Pen(Color.FromArgb(120, 255, 40, 50), Math.Max(1f, px * 0.08f));
+            using var edge = new Pen(Color.FromArgb(130, 168, 85, 247), Math.Max(1f, px * 0.08f)); // roxo da arte nova
             g.DrawPath(edge, path);
         }
         Draw.Text(g, text, font, ColorTranslator.FromHtml("#F1F2F5"), line, StringAlignment.Center);
@@ -175,16 +184,11 @@ internal static class BanScreen
             path.AddString(BanArt.Format(secondsLeft), family, (int)FontStyle.Bold, 100f, PointF.Empty, StringFormat.GenericTypographic);
         var b = path.GetBounds();
         if (b.Width <= 0 || b.Height <= 0) return;
-        // Ocupa a mesma caixa dos digitos da arte (largura e altura) e inclina como o "00:40" original.
-        const float shear = -0.14f;
-        var slantW = b.Width + b.Height * Math.Abs(shear);
-        var sx = box.Width / slantW;
-        var sy = box.Height / b.Height;
+        // Arte nova: digitos retos, proporcao do proprio texto (sem esticar), cabendo na caixa e centralizados.
+        var k = Math.Min(box.Width / b.Width, box.Height / b.Height);
         using (var m = new Matrix())
         {
-            m.Translate(box.X, box.Y);
-            m.Scale(sx, sy);
-            m.Shear(shear, 0);
+            m.Scale(k, k);
             m.Translate(-b.X, -b.Y);
             path.Transform(m);
         }
@@ -194,13 +198,15 @@ internal static class BanScreen
             fix.Translate(box.X + (box.Width - nb.Width) / 2 - nb.X, box.Y + (box.Height - nb.Height) / 2 - nb.Y);
             path.Transform(fix);
         }
-        var glow = Color.FromArgb(255, 40, 40);
-        for (var i = 4; i >= 1; i--)
+        // branco com brilho roxo, como as letras e as linhas da arte nova
+        var glow = Color.FromArgb(168, 85, 247);
+        for (var i = 5; i >= 1; i--)
         {
-            using var pen = new Pen(Color.FromArgb(22, glow), box.Height * 0.03f * i) { LineJoin = LineJoin.Round };
+            using var pen = new Pen(Color.FromArgb(26, glow), box.Height * 0.035f * i) { LineJoin = LineJoin.Round };
             g.DrawPath(pen, path);
         }
-        using (var fill = new LinearGradientBrush(box, Color.FromArgb(255, 70, 70), Color.FromArgb(225, 18, 30), LinearGradientMode.Vertical))
+        var fb = path.GetBounds();
+        using (var fill = new LinearGradientBrush(RectangleF.Inflate(fb, 0, 1), Color.FromArgb(255, 255, 255), Color.FromArgb(216, 196, 255), LinearGradientMode.Vertical))
             g.FillPath(fill, path);
     }
 

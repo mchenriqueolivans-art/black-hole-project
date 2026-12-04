@@ -123,6 +123,13 @@ internal static class UiPreview
             }
             sheet.Save(Path.Combine(dir, "icones.png"), ImageFormat.Png);
         }
+        // tela de banido (arte nova) nas proporcoes comuns de monitor, cronometro em 01:47 e motivo
+        foreach (var (ratio, w, h) in new[] { ("16x9", 1920, 1080), ("16x10", 1920, 1200), ("21x9", 2560, 1080), ("4x3", 1600, 1200) })
+        {
+            using var ban = new Bitmap(w, h);
+            using (var g = Graphics.FromImage(ban)) BanScreen.Paint(g, new Size(w, h), 107, "HACKER");
+            ban.Save(Path.Combine(dir, $"banido-{ratio}.png"), ImageFormat.Png);
+        }
         // 16/24/32 ampliados 6x (pixel a pixel) para conferir a leitura no tamanho da bandeja
         using (var zoom = new Bitmap((16 + 24 + 32) * 6 + 80, 32 * 6 * 2 + 60))
         {
