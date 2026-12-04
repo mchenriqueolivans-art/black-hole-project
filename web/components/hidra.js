@@ -162,8 +162,8 @@ function fakeScreens(n,now){
       created_at:now-((i*17)%60)*1000,reason:i%9===0?"achado":"periodico",game_id:null,game_label:games[i%4],note:"",hidden_windows:0,monitors:1,fake:true};
   });
 }
+const OFF_ICON='<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12.5" rx="1.8"/><path d="M9 20.5h6M12 16.5v4"/><path d="M12 7.6v2.6"/><path d="M9.6 8.7a3.4 3.4 0 1 0 4.8 0"/></svg>';
 function screensTab(session,tournamentId,back,demo=0){
-  const {panel}=adminKit();
   const now=Date.now();
   const list=demo?fakeScreens(demo,now):hidra.latestScreens({tournamentId,now});
   // Parede de câmeras (dono, 2026-12-03): clique abre em tela cheia (ui/hidra-painel.js); os prints trocam sozinhos.
@@ -177,8 +177,10 @@ function screensTab(session,tournamentId,back,demo=0){
       ${p.online?"":'<small class="bh-hd-sub">Sem sinal</small>'}
     </li>`).join("");
   const demoBar=demo?`<p class="bh-hd-demo">Modo teste: ${list.length} telas falsas, só para ver a organização. Nada disso existe no banco. <a href="/admin/hidra?aba=telas">Sair do teste</a></p>`:"";
-  return demoBar+panel("Telas dos jogadores",cards?`<ul class="bh-hd-screens">${cards}</ul>`:'<p class="bh-adm-empty">Nenhum print ainda. Os prints chegam sozinhos a cada 1 minuto enquanto o jogo do campeonato está aberto.</p>',
-    {hint:"Último print de cada PC. Chegam sozinhos a cada 1 min com o jogo aberto, e na hora de um alerta grave. Clique numa tela para ver em tela cheia (setas trocam de jogador, Esc fecha)."});
+  // Sem título, explicação nem aviso (dono, 2026-12-04: "poluição"). Telas desligadas completam a 1ª fileira só para preencher;
+  // ui/hidra-painel.js esconde as que passariam para a 2ª fileira.
+  const blanks=Array.from({length:8},()=>`<li class="bh-hd-blank" aria-hidden="true"><div class="bh-hd-blank-img">${OFF_ICON}</div><div class="bh-hd-blank-info"><span class="bh-hd-dot" data-on="0"></span><b>Tela desligada</b></div></li>`).join("");
+  return demoBar+`<ul class="bh-hd-screens" aria-label="Telas dos jogadores">${cards}${blanks}</ul>`;
 }
 
 /** Alerta que aponta para um arquivo já visto (com impressão digital): "Marcar arquivo como cheat". */
@@ -287,7 +289,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
       <td><a href="/admin/hidra/jogador/${h(b.discord_id)}">${h(b.name)}</a></td><td>${h(b.reason)}</td><td>${h(when(b.created_at))}</td>
       <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),
     {hint:"O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.",flush:true});
-  const TITLES={"ao-vivo":["Ao vivo",""],telas:["Telas","O último print de cada jogador, atualizado sozinho."],
+  const TITLES={"ao-vivo":["Ao vivo",""],telas:["Telas",""],
     fila:["Fila de revisão"+(suspects?" ("+suspects+")":""),"O Hidra dá um veredito para cada jogador. Aqui ficam só os suspeitos: a staff olha esta fila, não o painel inteiro."],
     alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
@@ -296,9 +298,9 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
     acoes:["Ações","Teste de menu PC por PC. Ligar/desligar o Hidra System, teste de menu em todos, suspeito, banir e limpar o histórico de todos ficam nos Controles do Ao vivo."],
     assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
   // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
-  if(current!=="ao-vivo")content=J.pausedBanner()+content;
+  // Sem a faixa "Hidra System desligado" nas abas (dono, 2026-12-04: aviso que fica aparecendo é poluição); o estado fica nos Controles do Ao vivo.
   // Telas agora fica no menu como as outras abas (dono, 2026-12-04): para ganhar espaço, recolha o menu clicando na logo.
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:current==="telas"?{eyebrow:""}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 
@@ -495,7 +497,6 @@ function adminPlayer(session,discordId,{tab=""}={}){
   // Suspeito marcado à mão (Controles do Ao vivo): o motivo fica no topo da página do jogador.
   const sus=d.ban?null:require("../../src/hidra-veredito").suspectOf(d.discord_id);
   if(sus)content=`<p class="bh-hd-flash bh-hd-suspect-note" role="status"><b>Suspeito de cheater</b> (marcado pela staff em ${h(when(sus.created_at))}): ${h(sus.reason)} · <a href="/admin/hidra?alvo=${h(d.discord_id)}#controles">Controles</a></p>`+content;
-  content=require("./hidra-jogadores").pausedBanner()+content;
   // Tela cheia sem o menu lateral, só "Voltar" e "Marcar como cheater" ao lado do nome (dono, 2026-12-02).
   // Banir pede motivo: o botão leva ao painel Banimento da aba Ações, que continua sendo onde o ban é feito.
   const actions=c.button({label:"← Voltar",href:"/admin/hidra?aba=jogadores",variant:"ghost",size:"sm"})

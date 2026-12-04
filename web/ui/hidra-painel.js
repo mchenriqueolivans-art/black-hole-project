@@ -68,6 +68,7 @@
       c.hidden=!on;
       if(on&&animate){c.style.setProperty("--i",String(i%PER));c.classList.remove("is-arriving");void c.offsetWidth;c.classList.add("is-arriving");}
     });
+    fillRow();
     if(!pager)return;
     pager.hidden=n<2;
     var from=page*PER+1,to=Math.min(list.length,(page+1)*PER);
@@ -110,6 +111,15 @@
   // ---- tela cheia ----------------------------------------------------------------------------------------
   var viewer=null,current=null,wentFull=false;
   function cards(){return Array.prototype.slice.call(wall.querySelectorAll(".bh-hd-screen"));}
+  // Telas desligadas (dono, 2026-12-04): ficam no fim e só completam a 1ª fileira; o resto some.
+  function fillRow(){
+    var blanks=Array.prototype.slice.call(wall.querySelectorAll(".bh-hd-blank"));if(!blanks.length)return;
+    blanks.forEach(function(b){b.hidden=false;wall.appendChild(b);});
+    var first=null;for(var k=0;k<wall.children.length;k++){if(!wall.children[k].hidden){first=wall.children[k];break;}}
+    if(!first)return;var top=first.offsetTop;
+    blanks.forEach(function(b){if(b.offsetTop>top+4)b.hidden=true;});
+  }
+  window.addEventListener("resize",function(){fillRow();});
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
   function button(cls,label,text){var b=el("button",cls,text);b.type="button";b.setAttribute("aria-label",label);b.title=label;return b;}
   function build(){

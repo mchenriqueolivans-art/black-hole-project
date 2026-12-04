@@ -68,7 +68,7 @@ test("Parar análise: o app recebe paused, o site ignora o que chega; Retomar vo
   assert.equal(store.row("SELECT COUNT(*) n FROM hidra_findings").n,before,"nada guardado enquanto parado");
   assert.match(await (await get("/admin/hidra")).text(),/Hidra System <b>DESLIGADO<\/b>/);
   assert.match(await (await get("/admin/hidra")).text(),/Iniciar Hidra System/);
-  assert.match(await (await get("/admin/hidra?aba=alertas")).text(),/Hidra System desligado\./,"faixa nas outras abas continua");
+  assert.doesNotMatch(await (await get("/admin/hidra?aba=alertas")).text(),/Hidra System desligado\./,"sem faixa nas outras abas (dono, 2026-12-04: poluição)");
   await form("/admin/hidra/pausar",{acao:"retomar"});
   assert.equal(hidra.isPaused(),false);
   assert.equal((await (await api("/api/ac/sinal",{seq:3,boot_id:"boot-ctl-00001",app_version:"1.0.0"},token)).json()).paused,false);
