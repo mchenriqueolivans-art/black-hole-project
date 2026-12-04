@@ -202,6 +202,23 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         await refreshAnnouncement(id);
         return redirect(res,withOk("/admin/torneio/"+id,"finalizado"));
       }
+      // Teste em todos os jogos (dono, 2026-12-04): um campeonato igual em cada jogo, já com
+      // inscrições abertas e modo teste ligado. O tipo e a chave voltam ao padrão de cada jogo.
+      if(u.pathname==="/admin/criar"&&form.get("todos_jogos")==="1") {
+        const made=[],failed=[];
+        for(const g of games.GAMES){
+          const f=new URLSearchParams(form);
+          f.set("game",g.id);f.delete("category");f.delete("format");
+          try{
+            const event=store.createTournament(eventForm(f,sess));
+            made.push(event.id);
+            try{store.setTestMode(event.id,true,sess.userId);}catch(error){console.error("[todos os jogos] teste",error?.message);}
+            try{store.updateStatus(event.id,"open",sess.userId);}catch(error){console.error("[todos os jogos] abrir",g.id,error?.message);failed.push(g.name);}
+          }catch(error){console.error("[todos os jogos] criar",g.id,error?.message);failed.push(g.name);}
+        }
+        if(!made.length) throw new Error("Não foi possível criar os campeonatos de teste.");
+        return redirect(res,withOk("/admin/campeonatos",failed.length?"todos-jogos-parcial":"todos-jogos","&n="+made.length));
+      }
       if(u.pathname==="/admin/criar") {
         const data=eventForm(form,sess);
         // Nova edição (P5): as regras de pontuação da base são lidas ANTES de criar e gravadas depois,

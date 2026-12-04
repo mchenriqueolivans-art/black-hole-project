@@ -580,3 +580,7 @@
 .bh-cofre-clear{display:flex;gap:.45rem;align-items:center}
 .bh-cofre-clear .bh-input{width:170px;padding:.55rem .7rem;font-size:.85rem}
 @media (max-width:700px){.bh-cofre-clear{flex-wrap:wrap}.bh-cofre-clear .bh-input{width:100%}}
+.bh-adm-check--test{display:flex;align-items:flex-start;padding:.8rem 1rem;border:1px dashed rgba(167,139,250,.5);border-radius:12px;background:rgba(124,58,237,.08)}
+.bh-adm-check--test input{margin-top:.15rem;flex:none}
+.bh-adm-check--test span{display:grid;gap:.2rem}
+.bh-adm-check--test b{color:#fff;font-size:var(--bh-text-sm)}

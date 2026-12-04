@@ -131,6 +131,8 @@ const pickTab=(list,wanted)=>list.some(([key])=>key===wanted)?wanted:list[0][0];
 // Código desconhecido não mostra nada: o texto nunca vem da URL.
 const ADM_FLASH={
   "criado":"Campeonato criado. Confira os dados e publique quando estiver pronto.",
+  "todos-jogos":"Campeonatos de teste criados em todos os jogos, com inscrições abertas e modo teste ligado.",
+  "todos-jogos-parcial":"Campeonatos de teste criados, mas alguns jogos ficaram como rascunho. Confira na lista.",
   "salvo":"Alterações salvas.",
   "escalacao":"Escalação salva.",
   "inscricoes-abertas":"Inscrições abertas.",
@@ -1033,6 +1035,7 @@ function adminTournamentNew(session,base=null){
   const note=b?'<p class="bh-adm-note bh-adm-note--info">Copiamos tudo de <b>'+h(b.title)+'</b>. Confira a data e crie: ele nasce como rascunho, ninguém vê até você publicar.</p>':"";
   const content=note+panel("Dados do campeonato",`<form class="bh-admin-form" method="post" action="/admin/criar" data-camp-form data-camp-new="1">${csrf(session)}
       ${eventFields(v,{isNew:true})}
+      ${b?"":'<label class="bh-adm-check bh-adm-check--test"><input type="checkbox" name="todos_jogos" value="1"><span><b>Publicar em todos os jogos ao mesmo tempo (teste)</b><small>Cria um campeonato igual em cada um dos '+require("../../src/games").GAMES.length+' jogos, já com inscrições abertas e modo teste ligado. O tipo e a chave ficam no padrão de cada jogo.</small></span></label>'}
       ${copyRules?'<input type="hidden" name="regras_de" value="'+Number(b.id)+'"><label class="bh-adm-check"><input type="checkbox" name="copiar_regras" value="1" checked><span>Copiar as regras de pontuação</span></label>':""}
       <div class="bh-adm-form-actions">${c.button({label:"Criar campeonato",type:"submit"})}${c.button({label:"Cancelar",variant:"ghost",href:"/admin/campeonatos"})}</div>
       ${campSummary}</form>`,

@@ -103,6 +103,16 @@
     render();
   });
   form.addEventListener("input",render);
+  // "Publicar em todos os jogos (teste)": o jogo e o tipo deixam de valer (o servidor usa o padrão de cada jogo).
+  var allGames=q('input[name="todos_jogos"]');
+  function applyAll(){
+    if(!allGames||!game)return;
+    var on=allGames.checked;
+    game.required=!on;game.disabled=on;if(type)type.disabled=on;
+    var btn=form.querySelector('button[type="submit"]');
+    if(btn){if(!btn.getAttribute("data-label"))btn.setAttribute("data-label",btn.textContent);btn.textContent=on?"Publicar em todos os jogos":btn.getAttribute("data-label");}
+  }
+  if(allGames){allGames.addEventListener("change",applyAll);applyAll();}
 
   rebuildTypes();applyType();applyFormat();applyMode(false);render();
 })();

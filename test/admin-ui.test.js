@@ -1154,3 +1154,23 @@ test("revisão: checklist e aviso do Iniciar usam o mesmo critério; campo de in
   assert.match(js,/\[data-cron-gap\][\s\S]*?preventDefault\(\)[\s\S]*?\[data-cron-fill\][\s\S]*?\.click\(\)/,"Enter no intervalo preenche em vez de salvar");
   assert.match(js,/addEventListener\("wheel"[\s\S]*?blur\(\)[\s\S]*?passive:true/,"roda do mouse não muda colocação focada");
 });
+
+test("Novo campeonato: publicar em todos os jogos ao mesmo tempo (teste)",async()=>{
+  const games=require("../src/games");
+  const html=await (await get("/admin/campeonatos/novo",sOrg)).text();
+  assert.ok(html.includes('name="todos_jogos" value="1"'),"opção no formulário");
+  assert.ok(!/name="todos_jogos"[^>]*checked/.test(html),"desmarcada por padrão");
+  const before=new Set(store.all("SELECT id FROM tournaments").map(r=>r.id));
+  const r=await postForm("/admin/criar",sOrg,{csrf:sOrg.csrf,title:"Copa Teste Geral",game:"",category:"quedas",starts_at:"2027-10-02T20:00",mode:"squad",team_size:"4",
+    capacity:"8",fee:"0",format:"quedas",rounds:"2",todos_jogos:"1"});
+  assert.equal(r.status,302);
+  assert.match(r.headers.get("location"),/^\/admin\/campeonatos\?ok=todos-jogos&n=\d+$/);
+  const made=store.all("SELECT * FROM tournaments").filter(t=>!before.has(t.id));
+  assert.equal(made.length,games.GAMES.length,"um por jogo");
+  assert.deepEqual(made.map(t=>t.game_id).sort(),games.GAMES.map(g=>g.id).sort());
+  for(const t of made){assert.equal(t.status,"open");assert.equal(Number(t.test_mode),1);assert.equal(t.title,"Copa Teste Geral");}
+  assert.equal(made.find(t=>t.game_id==="valorant").format,"mata-mata","FPS vai para mata-mata");
+  // Na tela de nova edição a opção não aparece.
+  const ed=await (await get("/admin/campeonatos/novo?base="+made[0].id,sOrg)).text();
+  assert.ok(!ed.includes('name="todos_jogos"'));
+});
