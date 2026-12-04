@@ -17,6 +17,9 @@ public sealed record WindowInfo(IntPtr Handle, int Pid, string Title, string Cla
         => _styles ?? new WindowStyles(ExStyle, null, false);
 
     internal WindowStyles? _styles { get; init; }
+
+    /// <summary>Posicao na ordem das janelas (EnumWindows, de cima para baixo; 0 = a de cima). -1 = desconhecida.</summary>
+    public int ZOrder { get; init; } = -1;
 }
 
 public static class WindowScanner
@@ -36,8 +39,10 @@ public static class WindowScanner
     public static List<WindowInfo> All()
     {
         var list = new List<WindowInfo>();
+        var z = 0; // EnumWindows entrega de cima para baixo: o indice e a ordem das janelas (z-order)
         EnumProc cb = (h, _) =>
         {
+            var zOrder = z++;
             try
             {
                 GetWindowThreadProcessId(h, out var pid);
@@ -51,7 +56,8 @@ public static class WindowScanner
                 list.Add(new WindowInfo(h, (int)pid, title.ToString(), cls.ToString(), IsWindowVisible(h), ex, aff,
                     Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom))
                 {
-                    _styles = new WindowStyles(ex, ReadAlpha(h), ReadCloaked(h)),
+                    _styles = ReadStyles(h, ex),
+                    ZOrder = zOrder,
                 });
             }
             catch
@@ -65,18 +71,27 @@ public static class WindowScanner
         return list;
     }
 
-    /// <summary>Opacidade 0..255 quando layered com LWA_ALPHA; null quando a transparencia e por cor-chave.</summary>
-    private static int? ReadAlpha(IntPtr h)
+    /// <summary>Estilos extras: opacidade, DWMWA_CLOAKED e o tipo da transparencia (mesma leitura de antes).</summary>
+    private static WindowStyles ReadStyles(IntPtr h, uint ex)
+    {
+        var (alpha, kind) = ReadAlpha(h, ex);
+        return new WindowStyles(ex, alpha, ReadCloaked(h)) { LayerKind = kind };
+    }
+
+    /// <summary>
+    /// Opacidade 0..255 quando layered com LWA_ALPHA; null quando a transparencia e por cor-chave. Junto, o tipo
+    /// da transparencia (WindowStyles.KindFrom) com o mesmo GetLayeredWindowAttributes.
+    /// </summary>
+    private static (int? Alpha, string Kind) ReadAlpha(IntPtr h, uint ex)
     {
         try
         {
-            return Native.GetLayeredWindowAttributes(h, out _, out var alpha, out var flags) && (flags & Native.LwaAlpha) != 0
-                ? alpha
-                : (int?)null;
+            var ok = Native.GetLayeredWindowAttributes(h, out _, out var alpha, out var flags);
+            return (ok && (flags & Native.LwaAlpha) != 0 ? alpha : (int?)null, WindowStyles.KindFrom(ex, ok, flags));
         }
         catch
         {
-            return null;
+            return (null, WindowStyles.KindFrom(ex, false, 0));
         }
     }
 
@@ -106,13 +121,46 @@ public static class WindowScanner
             return false;
         }
     }
+
+    /// <summary>
+    /// Mesmo que <see cref="ClicksThrough(WindowInfo)"/>, conferindo a ordem das janelas: WS_EX_TRANSPARENT =
+    /// "estilo" (vale sempre); WindowFromPoint de outro processo so vale ("inferido") se a janela esta habilitada
+    /// e a atingida esta ABAIXO dela (PanelRules.InferredClickThroughValid). Senao "nao".
+    /// </summary>
+    public static bool ClicksThrough(WindowInfo w, IReadOnlyDictionary<IntPtr, int> z, out string fonte)
+    {
+        fonte = "nao";
+        if (w.Bounds.IsEmpty || w.Bounds.Width <= 0 || w.Bounds.Height <= 0) return false;
+        if ((w.Styles.ExStyle & WindowStyles.Transparent) != 0)
+        {
+            fonte = "estilo";
+            return true;
+        }
+        try
+        {
+            var under = Native.WindowFromPoint(new System.Drawing.Point(w.Bounds.X + w.Bounds.Width / 2, w.Bounds.Y + w.Bounds.Height / 2));
+            if (under == IntPtr.Zero || under == w.Handle) return false;
+            Native.GetWindowThreadProcessId(under, out var pid);
+            if (pid == (uint)w.Pid) return false;
+            var root = Native.GetAncestor(under, Native.GaRoot);
+            var hitZ = root != IntPtr.Zero && z.TryGetValue(root, out var hz) ? hz : -1;
+            if (!PanelRules.InferredClickThroughValid(w.ZOrder, hitZ, Native.IsWindowEnabled(w.Handle))) return false;
+            fonte = "inferido";
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 }
 
 /// <summary>
 /// WINDOW_HIDDEN_FROM_CAPTURE: janela visivel que some de print/live (WDA_EXCLUDEFROMCAPTURE/WDA_MONITOR).
 /// OVERLAY_WINDOW: janela topmost + layered/transparente cobrindo >= 50% do monitor do jogo, de outro processo.
 /// CHEAT_PANEL: a MESMA janela avaliada pela nota de evidencia (PanelRules); quando a nota acusa, o
-/// OVERLAY_WINDOW dela nao sai — um achado por janela, com os motivos dentro do data.
+/// OVERLAY_WINDOW dela nao sai — um achado por janela, com os motivos dentro do data. Janela escondida da captura
+/// sai como WINDOW_HIDDEN_FROM_CAPTURE junto do CHEAT_PANEL (PanelRules.Decide e a unica copia da regra).
 /// </summary>
 public sealed class WindowCaptureCheck : ICheck
 {
@@ -132,11 +180,13 @@ public sealed class WindowCaptureCheck : ICheck
         }
         var game = GameDetector.Find(ctx.Policy, ctx.Processes);
         Rectangle? gameMonitor = null;
+        var gameHwnd = IntPtr.Zero;
         if (game is not null)
         {
             try
             {
                 var gh = game.Value.Process.MainWindowHandle;
+                gameHwnd = gh;
                 if (gh != IntPtr.Zero) gameMonitor = Screen.FromHandle(gh).Bounds;
             }
             catch
@@ -161,7 +211,33 @@ public sealed class WindowCaptureCheck : ICheck
         // Familia do jogo (jogo, launcher confiavel e pasta de instalacao): quem e da casa nao e painel.
         var family = game is null ? GameFamily.None : ProcessTree.FamilyOf(game.Value.Process.Id);
         var candidates = windows.Where(w => w.Visible && w.Pid != ctx.OwnPid && w.Pid != gamePid).ToList();
-        _panels.Update(candidates.Select(w => (w.Pid, w.Class, w.Title)));
+
+        // Inicio de cada processo dono de janela candidata (UMA vez por varredura): pid reaproveitado nao herda
+        // o "reabriu" de outro processo. 0 = nao deu para ler (a chave antiga continua funcionando).
+        var candidatePids = candidates.Select(w => w.Pid).ToHashSet();
+        var startTicks = new Dictionary<int, long>();
+        foreach (var p in ctx.Processes)
+        {
+            try
+            {
+                if (!candidatePids.Contains(p.Id) || startTicks.ContainsKey(p.Id)) continue;
+                long ticks;
+                try { ticks = p.StartTime.ToUniversalTime().Ticks; }
+                catch { ticks = 0; }
+                startTicks[p.Id] = ticks;
+            }
+            catch
+            {
+                // saiu
+            }
+        }
+        long StartOf(int pid) => startTicks.TryGetValue(pid, out var t) ? t : 0;
+        _panels.Update(candidates.Select(w => (w.Pid, StartOf(w.Pid), w.Class, w.Title)), DateTime.UtcNow);
+
+        // Ordem das janelas: quem esta ATRAS do jogo nao cobre nada e nao "deixa o clique passar".
+        var zByHandle = new Dictionary<IntPtr, int>();
+        foreach (var win in windows) zByHandle.TryAdd(win.Handle, win.ZOrder);
+        var gameZ = gameHwnd != IntPtr.Zero && zByHandle.TryGetValue(gameHwnd, out var gz) ? gz : -1;
 
         foreach (var w in candidates)
         {
@@ -174,60 +250,75 @@ public sealed class WindowCaptureCheck : ICheck
             var listData = FalseAlarmRules.ListData(allow);
 
             // Painel por evidencia: nota 0..10. Bateu => CHEAT_PANEL e nada de OVERLAY_WINDOW para a mesma janela.
+            // O desconto de lista do painel exige tambem o assinante esperado do overlay embutido (as listas da
+            // politica do site seguem a regra de antes). Piso: nunca abaixo do OVERLAY_WINDOW por classe.
+            PanelEvidence? ev = null;
+            string? panelSev = null;
+            string? piso = null;
             if (gameMonitor is { } gmPanel)
             {
-                var ev = Evidence(w, proc, path, sig.Status, allow, gmPanel, family, ctx.Policy);
-                if (PanelRules.Severity(ev) is { } panelSev)
+                var listedSignedPanel = allow == AllowState.ListedSigned
+                    && (WindowRules.Allowed(proc, ctx.Policy.ModuleAllowlist, ctx.Policy.OverlayAllowlist)
+                        || FalseAlarmRules.PublisherMatches(proc, sig.Name));
+                ev = Evidence(w, proc, path, sig, allow, listedSignedPanel, gmPanel, family, ctx.Policy,
+                    StartOf(w.Pid), gameZ, zByHandle);
+                if (PanelRules.Severity(ev) is { } rawSev)
                 {
-                    list.Add(_throttle.Gate("panel", proc, w.Class, MonoClock.Now, () => PanelFinding(ctx, w, ev, panelSev)));
-                    continue;
+                    panelSev = PanelRules.WithFloor(rawSev, PanelRules.LegacyFloor(ev));
+                    if (PanelRules.FloorRank(panelSev) > PanelRules.FloorRank(rawSev)) piso = "classe";
                 }
             }
 
-            if (WindowRules.IsHiddenFromCapture(w.Affinity))
-            {
-                list.Add(_throttle.Gate("hidden", proc, w.Class, MonoClock.Now, () =>
-                {
-                    var (path, sig) = Info(w.Pid);
-                    return Finding.Create(FindingCodes.WindowHiddenFromCapture, WindowRulesV2.HiddenSeverity(sig.Status, path), "Janela escondida do print",
-                            $"\"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid})", ctx.NowUtc)
-                        .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("assinante", sig.Name),
-                            ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class), ("captura", "escondida"),
-                            ("retangulo", $"{w.Bounds.X},{w.Bounds.Y},{w.Bounds.Width}x{w.Bounds.Height}"), ("afinidade", (long)w.Affinity));
-                }));
-            }
-
+            var hidden = WindowRules.IsHiddenFromCapture(w.Affinity);
             var isMenuClass = WindowRulesV2.IsImGuiClass(w.Class) || WindowRulesV2.IsCefClass(w.Class);
             var isOverlay = gameMonitor is { } gm0 && WindowRules.IsOverlay(w.ExStyle, w.Bounds, gm0);
-            if (!isMenuClass && !isOverlay) continue;
-            if (allow == AllowState.ListedSigned) continue;
-
             // Classe tipica de menu: CEF high so sem assinatura valida; ImGui/GLFW sem assinatura high so sobre o
             // monitor do jogo (senao medium).
-            if (isMenuClass)
-            {
-                var onGame = gameMonitor is { } gmc && WindowRules.Coverage(w.Bounds, gmc) > 0;
-                if (FalseAlarmRules.ClassSeverity(w.Class, sig.Status, onGame) is { } sev)
-                    list.Add(_throttle.Gate("overlay-class", proc, w.Class, MonoClock.Now, () =>
-                        Finding.Create(FindingCodes.OverlayWindow, sev, "Janela de menu (ImGui/GLFW/CEF)",
-                                $"classe {w.Class}: \"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid})", ctx.NowUtc)
-                            .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("assinante", sig.Name),
-                                ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)),
-                                ("monitor_do_jogo", onGame))
-                            .With(listData)));
-            }
+            var onGame = gameMonitor is { } gmc && WindowRules.Coverage(w.Bounds, gmc) > 0;
+            var legacyClassSev = isMenuClass ? FalseAlarmRules.ClassSeverity(w.Class, sig.Status, onGame) : null;
+            var hiddenSev = hidden ? WindowRulesV2.HiddenSeverity(sig.Status, path) : "";
 
-            if (isOverlay && gameMonitor is { } gm)
+            // Uma regra so (PanelRules.Decide): escondida da captura sai SEMPRE, inclusive junto do CHEAT_PANEL.
+            foreach (var (_, sev, kind) in PanelRules.DecideKinds(panelSev, legacyClassSev, hidden, hiddenSev, isMenuClass, isOverlay, allow))
             {
-                list.Add(_throttle.Gate("overlay", proc, w.Class, MonoClock.Now, () =>
+                switch (kind)
                 {
-                    var (path, sig) = Info(w.Pid);
-                    return Finding.Create(FindingCodes.OverlayWindow, Severity.Low, "Janela por cima do jogo",
-                            $"\"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid}) cobre {WindowRules.Coverage(w.Bounds, gm):P0} do monitor do jogo", ctx.NowUtc)
-                        .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("assinante", sig.Name),
-                            ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)))
-                        .With(listData);
-                }));
+                    case "hidden":
+                        list.Add(_throttle.Gate("hidden", proc, w.Class, MonoClock.Now, () =>
+                        {
+                            var (path, sig) = Info(w.Pid);
+                            return Finding.Create(FindingCodes.WindowHiddenFromCapture, WindowRulesV2.HiddenSeverity(sig.Status, path), "Janela escondida do print",
+                                    $"\"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid})", ctx.NowUtc)
+                                .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("assinante", sig.Name),
+                                    ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class), ("captura", "escondida"),
+                                    ("retangulo", $"{w.Bounds.X},{w.Bounds.Y},{w.Bounds.Width}x{w.Bounds.Height}"), ("afinidade", (long)w.Affinity));
+                        }));
+                        break;
+                    case "panel" when ev is not null:
+                        // Anti-spam por severidade: subir de medium para high nao fica preso 30 min no objeto antigo.
+                        list.Add(_throttle.Gate("panel:" + sev, proc, w.Class, MonoClock.Now, () => PanelFinding(ctx, w, ev, sev, piso)));
+                        break;
+                    case "overlay-class":
+                        list.Add(_throttle.Gate("overlay-class", proc, w.Class, MonoClock.Now, () =>
+                            Finding.Create(FindingCodes.OverlayWindow, sev, "Janela de menu (ImGui/GLFW/CEF)",
+                                    $"classe {w.Class}: \"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid})", ctx.NowUtc)
+                                .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("assinante", sig.Name),
+                                    ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)),
+                                    ("monitor_do_jogo", onGame))
+                                .With(listData)));
+                        break;
+                    case "overlay" when gameMonitor is { } gm:
+                        list.Add(_throttle.Gate("overlay", proc, w.Class, MonoClock.Now, () =>
+                        {
+                            var (path, sig) = Info(w.Pid);
+                            return Finding.Create(FindingCodes.OverlayWindow, Severity.Low, "Janela por cima do jogo",
+                                    $"\"{Text.Truncate(w.Title, 120)}\" ({proc}, pid {w.Pid}) cobre {WindowRules.Coverage(w.Bounds, gm):P0} do monitor do jogo", ctx.NowUtc)
+                                .With(("processo", proc), ("pid", w.Pid), ("caminho", path), ("assinatura", sig.Status), ("assinante", sig.Name),
+                                    ("titulo", Text.Truncate(w.Title, 80)), ("classe", w.Class), ("captura", WindowRules.CaptureText(w.Affinity)))
+                                .With(listData);
+                        }));
+                        break;
+                }
             }
         }
         return list.Distinct().ToList(); // duas janelas do mesmo processo+classe = um achado
@@ -237,27 +328,34 @@ public sealed class WindowCaptureCheck : ICheck
     /// Evidencia da regra de painel para UMA janela. Exe em pasta suspeita (policy.suspicious_dirs) entra como
     /// pista de "fora do sistema/jogo"; exe ilegivel conta como suspeito tambem (nao e descricao, e falta).
     /// </summary>
-    private PanelEvidence Evidence(WindowInfo w, string proc, string path, string sigStatus, AllowState allow,
-        Rectangle gameMonitor, GameFamily family, Policy policy)
+    private PanelEvidence Evidence(WindowInfo w, string proc, string path, SignatureInfo sig, AllowState allow, bool listedSignedPanel,
+        Rectangle gameMonitor, GameFamily family, Policy policy, long startTicks, int gameZ, IReadOnlyDictionary<IntPtr, int> zByHandle)
     {
-        var state = _panels.State(w.Pid, w.Class);
+        var state = _panels.State(w.Pid, startTicks, w.Class);
         var coverage = gameMonitor.Width > 0 && gameMonitor.Height > 0
             ? Math.Clamp(WindowRules.Coverage(w.Bounds, gameMonitor), 0, 1)
             : 0;
         var outside = path.Length == 0 || SignatureMatcher.InSuspiciousDir(path, policy.SuspiciousDirs, out _);
-        return new PanelEvidence(proc, path, sigStatus, allow == AllowState.ListedSigned, outside, coverage,
+        var clicks = WindowScanner.ClicksThrough(w, zByHandle, out var clickSource);
+        return new PanelEvidence(proc, path, sig.Status, listedSignedPanel, outside, coverage,
             family.Contains(w.Pid, path), state.Reopened, state.ScansSeen)
         {
             WindowClass = w.Class,
             Title = w.Title,
             Bounds = w.Bounds,
-            Styles = new WindowStyles(w.Styles.ExStyle | (WindowScanner.ClicksThrough(w) ? WindowStyles.Transparent : 0),
-                w.Styles.Alpha, w.Styles.Cloaked),
+            Styles = w.Styles with { ExStyle = w.Styles.ExStyle | (clicks ? WindowStyles.Transparent : 0) },
+            WindowsComponent = GameFamily.InDir(path, Environment.GetFolderPath(Environment.SpecialFolder.Windows))
+                && sig.Status == "valida" && sig.Name.Contains("Microsoft", StringComparison.OrdinalIgnoreCase),
+            AboveGame = PanelRules.IsAboveGame((w.Styles.ExStyle & WindowStyles.Topmost) != 0, w.ZOrder, gameZ),
+            ClickThroughSource = clickSource,
+            Signer = sig.Name,
+            ListedUnsigned = allow == AllowState.ListedUnsigned,
+            SignerMatches = FalseAlarmRules.PublisherMapped(proc) ? FalseAlarmRules.PublisherMatches(proc, sig.Name) : null,
         };
     }
 
-    /// <summary>CHEAT_PANEL: nota, cobertura e todos os motivos num so achado.</summary>
-    private static Finding PanelFinding(ScanContext ctx, WindowInfo w, PanelEvidence ev, string sev)
+    /// <summary>CHEAT_PANEL: nota, cobertura e todos os motivos num so achado (+ data.painel com o detalhe da nota).</summary>
+    internal static Finding PanelFinding(ScanContext ctx, WindowInfo w, PanelEvidence ev, string sev, string? piso = null)
     {
         var score = PanelRules.Score(ev);
         return Finding.Create(FindingCodes.CheatPanel, sev, "Painel por cima do jogo",
@@ -269,7 +367,9 @@ public sealed class WindowCaptureCheck : ICheck
                 ("motivos", Text.Truncate(string.Join("; ", PanelRules.Reasons(ev)), 200)),
                 ("reabriu", ev.Reopened), ("varreduras", ev.ScansSeen),
                 ("retangulo", $"{w.Bounds.X},{w.Bounds.Y},{w.Bounds.Width}x{w.Bounds.Height}"),
-                ("transparencia", ev.Styles.AlphaText()), ("click_through", ev.Styles.IsClickThrough));
+                ("transparencia", ev.Styles.AlphaText()), ("click_through", ev.Styles.IsClickThrough),
+                // Aprimoramento (aditivo): UMA chave nova; com as 4 da fase da partida fecha nas 20 do protocolo.
+                ("painel", PanelRules.PanelData(ev, piso)));
     }
 
     /// <summary>Quantas janelas visiveis estao escondidas da captura agora (vai no print como X-AC-Hidden-Windows).</summary>

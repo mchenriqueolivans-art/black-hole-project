@@ -328,6 +328,16 @@ internal static class Native
     [DllImport("user32.dll")]
     internal static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out uint colorKey, out byte alpha, out uint flags);
 
+    /// <summary>GA_ROOT (2): janela de primeiro nivel que contem 'hwnd' (WindowFromPoint pode devolver um filho).</summary>
+    internal const uint GaRoot = 2;
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+    /// <summary>Janela desabilitada (WS_DISABLED) e pulada pelo WindowFromPoint.</summary>
+    [DllImport("user32.dll")]
+    internal static extern bool IsWindowEnabled(IntPtr hwnd);
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     internal static extern IntPtr GetModuleHandleW(string? moduleName);
 

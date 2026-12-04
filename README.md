@@ -169,6 +169,14 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   mudança: a fonte precisa ter dado evidencia nesta execução e ficar zero em 2 varreduras seguidas, 1 aviso por
   fonte, `medium` em partida e `low` fora; quem nunca ligou não é acusado. Zero syscall nova — os números já eram
   escritos em `ctx.Stats` pelos checks; `EvidenceRules` só declara os nomes das fontes e o `Scanner` emite uma vez.
+- **Aprimoramentos do `CHEAT_PANEL` (aditivos, sem versão nova ainda)**: janela escondida da captura volta a sair
+  como `WINDOW_HIDDEN_FROM_CAPTURE` junto do painel; o painel nunca fica abaixo do `OVERLAY_WINDOW` por classe da
+  mesma janela (`data.painel.piso`); barra de tarefas/explorer sem cara de overlay e janela cloaked não viram
+  painel; cobertura e clique inferido só contam com a janela acima do jogo na ordem das janelas; o desconto de
+  Discord/Steam/NVIDIA/Game Bar/AMD/Overwolf exige o assinante esperado; o anti-spam não segura uma subida de
+  severidade por 30 min; `PanelTracker` usa o início do processo (pid reaproveitado) e tem memória limitada.
+  Detalhe da nota na chave nova `data.painel` (`pontos`, `assinante`, `transparencia_tipo`, `acima_do_jogo`, …).
+  Ver `docs/PROTOCOLO.md`, v1.12 › aprimoramentos.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a

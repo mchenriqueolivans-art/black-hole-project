@@ -15,13 +15,16 @@ internal static class R18Tests
         string proc = "cheat.exe", string path = @"C:\Users\x\Downloads\CheatPanel.exe", string sig = "nenhuma",
         bool listedSigned = false, double coverage = 0, bool inGameFamily = false, bool reopened = false, int scansSeen = 1,
         uint exStyle = 0, int? alpha = null, bool cloaked = false, string cls = "Panel", string title = "Menu",
-        bool outsideTrust = true)
+        bool outsideTrust = true, bool windowsComponent = false, bool aboveGame = true, string clickSource = "")
         => new(proc, path, sig, listedSigned, outsideTrust, coverage, inGameFamily, reopened, scansSeen)
         {
             Styles = new WindowStyles(exStyle, alpha, cloaked),
             WindowClass = cls,
             Title = title,
             Bounds = new System.Drawing.Rectangle(0, 0, 1920, 1080),
+            WindowsComponent = windowsComponent,
+            AboveGame = aboveGame,
+            ClickThroughSource = clickSource,
         };
 
     public static void Run(T t)
@@ -228,5 +231,249 @@ internal static class R18Tests
         }
         t.True(FindingCodes.InputSecondDevice == "INPUT_SECOND_DEVICE" && FindingCodes.InputRegularity == "INPUT_REGULARITY",
             "codigos novos com nome de sempre");
+
+        Aprimoramentos(t);
+    }
+
+    /// <summary>
+    /// Aprimoramentos aditivos do CHEAT_PANEL (ramo aprimora-drael): escondida sai junto do painel, piso de classe,
+    /// barra de tarefas/cloaked, z-order, assinante esperado, anti-spam por severidade, data.painel e PanelTracker.
+    /// Nada existente mudou de nome, tipo ou severidade.
+    /// </summary>
+    private static void Aprimoramentos(T t)
+    {
+        var toolWindow = WindowStyles.ToolWindow;
+        var topmost = WindowStyles.Topmost;
+        var transparent = WindowStyles.Transparent;
+        var layered = WindowStyles.Layered;
+        var menu = Evidence(cls: "ImGui Platform Window", exStyle: topmost | toolWindow);
+        var esp = Evidence(proc: "esp.exe", sig: "valida", path: @"C:\Tools\Esp\esp.exe", exStyle: transparent, coverage: 0.72, cls: "Qt5QWindowIcon");
+
+        // ------------------------------------------------------------- (B) escondida + painel
+        t.Group("R18+: janela escondida continua saindo junto do painel");
+        var nl = AllowState.NotListed;
+        var d1 = PanelRules.Decide(Severity.Medium, null, true, Severity.High, false, false, nl);
+        t.True(d1.Contains((FindingCodes.CheatPanel, Severity.Medium)), "painel medium sai");
+        t.True(d1.Contains((FindingCodes.WindowHiddenFromCapture, Severity.High)), "e a escondida high sai junto");
+        t.Eq(d1.Count, 2, "so os dois (nada de OVERLAY_WINDOW)");
+        var d2 = PanelRules.Decide(Severity.Medium, null, false, Severity.High, false, false, nl);
+        t.True(d2.Count == 1 && d2[0] == (FindingCodes.CheatPanel, Severity.Medium), "sem escondida: so CHEAT_PANEL");
+        var d3 = PanelRules.Decide(null, null, true, Severity.High, false, false, nl);
+        t.True(d3.Count == 1 && d3[0] == (FindingCodes.WindowHiddenFromCapture, Severity.High), "sem painel: so a escondida");
+        t.Eq(PanelRules.Decide(null, Severity.High, false, "", true, false, AllowState.ListedSigned).Count, 0,
+            "lista assinada continua descontando o caminho antigo");
+        var d5 = PanelRules.Decide(null, null, true, Severity.Medium, false, false, AllowState.ListedSigned);
+        t.True(d5.Count == 1 && d5[0] == (FindingCodes.WindowHiddenFromCapture, Severity.Medium), "escondida sai mesmo na lista assinada (como antes da 1.10)");
+        var d6 = PanelRules.Decide(null, Severity.High, false, "", true, true, nl);
+        t.True(d6.SequenceEqual(new[] { (FindingCodes.OverlayWindow, Severity.High), (FindingCodes.OverlayWindow, Severity.Low) }),
+            "sem painel: OVERLAY_WINDOW por classe e generico como antes");
+        t.Eq(PanelRules.Decide(null, null, false, "", false, false, nl).Count, 0, "janela comum: nada");
+
+        // ------------------------------------------------------------- (C) piso de classe
+        t.Group("R18+: CHEAT_PANEL nunca abaixo do OVERLAY_WINDOW por classe");
+        var imguiFerramentas = Evidence(cls: "ImGui Platform Window", sig: "nenhuma", outsideTrust: false, coverage: 0.3,
+            path: @"D:\Ferramentas\menu.exe");
+        t.Eq(PanelRules.Score(imguiFerramentas), 5, "ImGui sem assinatura fora de pasta suspeita: nota 5");
+        t.Eq(PanelRules.Severity(imguiFerramentas), Severity.Medium, "a nota sozinha dava medium");
+        t.Eq(PanelRules.WithFloor(PanelRules.Severity(imguiFerramentas), PanelRules.LegacyFloor(imguiFerramentas)), Severity.High,
+            "com o piso volta a high (o que OVERLAY_WINDOW por classe dava)");
+        var imguiAssinado = Evidence(cls: "ImGui Platform Window", sig: "valida", outsideTrust: false, coverage: 0.3);
+        t.True(PanelRules.LegacyFloor(imguiAssinado) is null, "ImGui assinado: sem piso");
+        var cef = Evidence(cls: "CEF-OSC-WIDGET", sig: "valida");
+        t.Eq(PanelRules.LegacyFloor(cef), Severity.Low, "CEF assinado: piso low");
+        t.Eq(PanelRules.WithFloor(PanelRules.Severity(cef), PanelRules.LegacyFloor(cef)), PanelRules.Severity(cef), "nota acima do piso nao desce");
+        t.True(PanelRules.LegacyFloor(Evidence(cls: "ImGui Platform Window", listedSigned: true)) is null, "lista assinada: sem piso");
+        t.Eq(PanelRules.WithFloor(Severity.High, Severity.Low), Severity.High, "piso menor nao rebaixa");
+        t.Eq(PanelRules.WithFloor(Severity.Low, null), Severity.Low, "sem piso fica a nota");
+        t.Eq(PanelRules.WithFloor(null, Severity.High), Severity.High, "null conta como a mais baixa");
+        t.True(PanelRules.WithFloor(null, null) is null, "nada com nada = nada");
+
+        // ------------------------------------------------------------- (D) barra de tarefas e cloaked
+        t.Group("R18+: barra de tarefas e janela cloaked");
+        var tray = Evidence(proc: "explorer.exe", path: @"C:\Windows\explorer.exe", sig: "valida", outsideTrust: false,
+            exStyle: 0x88, cls: "Shell_TrayWnd", windowsComponent: true);
+        t.Eq(PanelRules.Score(tray), 0, "Shell_TrayWnd do explorer: nota 0");
+        t.True(PanelRules.Severity(tray) is null, "barra de tarefas nao vira CHEAT_PANEL");
+        t.True(PanelRules.Reasons(tray).Contains("componente do Windows assinado pela Microsoft"), "motivo do desconto");
+        var trayAntigo = tray with { WindowsComponent = false };
+        t.Eq(PanelRules.Score(trayAntigo), 2, "sem o campo novo continua 2");
+        t.Eq(PanelRules.Severity(trayAntigo), Severity.Low, "e low (so o campo novo muda)");
+        var cloaked = Evidence(cls: "ImGui Platform Window", sig: "nenhuma", cloaked: true, exStyle: topmost | toolWindow);
+        t.True(PanelRules.Severity(cloaked) is null, "cloaked: cai no caminho antigo");
+        t.Eq(PanelRules.Score(cloaked), PanelRules.Score(menu), "nota de cloaked nao muda (so a severidade)");
+        var espExplorer = Evidence(proc: "explorer.exe", path: @"C:\Windows\explorer.exe", sig: "valida", outsideTrust: false,
+            exStyle: topmost | toolWindow | transparent, coverage: 1.0, cls: "ImGui Platform Window", windowsComponent: true);
+        t.Eq(PanelRules.Score(espExplorer), 7, "ImGui dentro do explorer: sem desconto, 3+2+1+1");
+        t.Eq(PanelRules.Severity(espExplorer), Severity.High, "ImGui sequestrado no explorer continua high");
+        var hijack = Evidence(proc: "explorer.exe", path: @"C:\Windows\explorer.exe", sig: "valida", outsideTrust: false,
+            exStyle: layered | transparent | topmost, coverage: 1.0, cls: "Hijacked", windowsComponent: true);
+        t.True(PanelRules.Score(hijack) >= 2, $"overlay layered/transparente no explorer nao ganha desconto ({PanelRules.Score(hijack)})");
+        t.False(PanelRules.WindowsComponentDiscount(hijack), "desconto nao se aplica a janela com cara de overlay");
+        t.Eq(PanelRules.Score(menu), 9, "menu continua 9");
+        t.Eq(PanelRules.Severity(esp), Severity.Medium, "esp continua medium");
+
+        // ------------------------------------------------------------- (E) z-order
+        t.Group("R18+: cobertura e clique so acima do jogo (z-order)");
+        t.False(PanelRules.IsAboveGame(false, 10, 5), "atras do jogo");
+        t.True(PanelRules.IsAboveGame(true, 10, 5), "topmost fica acima");
+        t.True(PanelRules.IsAboveGame(false, 3, 5), "indice menor = acima");
+        t.True(PanelRules.IsAboveGame(false, -1, 5), "z da janela desconhecido: regra antiga");
+        t.True(PanelRules.IsAboveGame(false, 10, -1), "z do jogo desconhecido: regra antiga");
+        t.True(PanelRules.InferredClickThroughValid(2, 7, true), "atingida abaixo: clique atravessa");
+        t.False(PanelRules.InferredClickThroughValid(7, 2, true), "atingida acima: a janela so esta tapada");
+        t.False(PanelRules.InferredClickThroughValid(2, 7, false), "janela desabilitada: WindowFromPoint pula sozinho");
+        t.True(PanelRules.InferredClickThroughValid(-1, -1, true), "sem z-order: regra antiga");
+        // O Evidence() do check soma WS_EX_TRANSPARENT ao estilo quando o clique foi inferido: o teste monta igual.
+        var chromeAtras = Evidence(proc: "chrome.exe", path: @"C:\Program Files\Google\Chrome\chrome.exe", sig: "valida",
+            outsideTrust: false, coverage: 1.0, exStyle: transparent, aboveGame: false, clickSource: "inferido");
+        t.Eq(PanelRules.Score(chromeAtras), 0, "Chrome maximizado atras do jogo: nota 0");
+        t.True(PanelRules.Severity(chromeAtras) is null, "nada de CHEAT_PANEL low");
+        t.Eq(PanelRules.Score(chromeAtras with { AboveGame = true }), 2, "o mesmo acima do jogo: 2 como antes");
+        var estiloAtras = chromeAtras with { ClickThroughSource = "estilo" };
+        t.Eq(PanelRules.Score(estiloAtras), 1, "WS_EX_TRANSPARENT de verdade continua valendo atras do jogo (+1)");
+        t.True(PanelRules.Reasons(estiloAtras).Contains("desenhada por cima sem receber o mouse"), "motivo do estilo continua");
+        t.False(PanelRules.Reasons(chromeAtras).Any(m => m.Contains("cobre")), "atras do jogo nao 'cobre'");
+        t.Eq(PanelRules.Score(Evidence(cls: "ImGui Platform Window", exStyle: topmost | toolWindow)), 9, "menu com os padroes: 9");
+        t.True(new WindowInfo(IntPtr.Zero, 1, "", "", true, 0, 0, default).ZOrder == -1, "WindowInfo sem z-order = -1");
+
+        // ------------------------------------------------------------- (F) assinante esperado
+        t.Group("R18+: desconto de overlay conhecido so com o assinante esperado");
+        t.True(FalseAlarmRules.PublisherMatches("Discord.exe", "Discord Inc."), "Discord assinado pela Discord");
+        t.False(FalseAlarmRules.PublisherMatches("discord-helper.exe", "Shenzhen Foo Ltd"), "impostor com nome de Discord");
+        t.True(FalseAlarmRules.PublisherMatches("NVIDIA Share.exe", "NVIDIA Corporation"), "NVIDIA Share");
+        t.True(FalseAlarmRules.PublisherMatches("steamwebhelper.exe", "Valve Corp."), "Steam pela Valve");
+        t.True(FalseAlarmRules.PublisherMatches("atieclxx.exe", FalseAlarmRules.CatalogSignerName), "catalogo do Windows vale");
+        t.True(FalseAlarmRules.PublisherMatches("obs64.exe", "Qualquer"), "OBS sem mapeamento: regra de hoje");
+        t.True(FalseAlarmRules.PublisherMatches("cheat.exe", "X"), "fora da lista: true");
+        t.True(FalseAlarmRules.PublisherMatches("GameBar.exe", "Microsoft Corporation"), "Game Bar pela Microsoft");
+        t.True(FalseAlarmRules.PublisherMatches("RadeonSoftware.exe", "Advanced Micro Devices, Inc."), "AMD");
+        t.False(FalseAlarmRules.PublisherMatches("steam_menu.exe", "Evil Corp"), "steam_menu de outra empresa");
+        t.True(FalseAlarmRules.PublisherMapped("Discord.exe") && !FalseAlarmRules.PublisherMapped("obs64.exe"), "mapeado so o que tem assinante conhecido");
+        var impostor = Evidence(proc: "discord-helper.exe", sig: "valida", listedSigned: false, cls: "ImGui Platform Window",
+            exStyle: topmost | toolWindow, outsideTrust: false);
+        t.Eq(PanelRules.Score(impostor), 5, "impostor sem o desconto: nota 5");
+        t.Eq(PanelRules.Severity(impostor), Severity.Medium, "impostor: medium");
+        t.Eq(PanelRules.Score(impostor with { ListedSigned = true }), 1, "com o desconto seria 1");
+        var discord = Evidence(proc: "Discord.exe", sig: "valida", listedSigned: true, exStyle: transparent,
+            coverage: 0.9, cls: "Chrome_RenderWidgetHostHWND", title: "Discord");
+        t.Eq(PanelRules.Score(discord), 0, "Discord de verdade continua 0");
+
+        // ------------------------------------------------------------- (G) anti-spam por severidade
+        t.Group("R18+: anti-spam do CHEAT_PANEL nao congela a severidade");
+        var th = new WindowRulesV2.Throttle();
+        var t0 = new DateTime(2026, 12, 4, 20, 0, 0, DateTimeKind.Utc);
+        Finding Make() => Finding.Create(FindingCodes.CheatPanel, Severity.Medium, "x", "y", t0);
+        var a = th.Gate("panel:medium", "x.exe", "C", t0, Make);
+        var b = th.Gate("panel:high", "x.exe", "C", t0.AddMinutes(1), Make);
+        t.False(ReferenceEquals(a, b), "subiu para high: achado novo na hora");
+        t.True(ReferenceEquals(a, th.Gate("panel:medium", "x.exe", "C", t0.AddSeconds(30), Make)), "mesma severidade no mesmo minuto: mesmo objeto");
+        t.False(ReferenceEquals(a, th.Gate("panel:medium", "x.exe", "C", t0.AddMinutes(31), Make)), "passou 30 min: objeto novo");
+        t.Eq(WindowRulesV2.Throttle.Window, TimeSpan.FromMinutes(30), "janela do anti-spam continua 30 min");
+
+        // ------------------------------------------------------------- (H) data.painel
+        t.Group("R18+: data.painel (pontos, assinante, transparencia)");
+        t.Eq(PanelRules.Points(menu).Sum(p => p.Pontos), 9, "soma dos pontos do menu = 9");
+        t.Eq(PanelRules.Score(menu), 9, "= nota");
+        var todos = new[] { menu, esp, discord, tray, trayAntigo, cloaked, espExplorer, hijack, chromeAtras, estiloAtras, impostor,
+            imguiFerramentas, imguiAssinado, cef, Evidence(), Evidence(exStyle: layered, alpha: 180),
+            Evidence(proc: "SuperHero.exe", sig: "valida", inGameFamily: true, exStyle: topmost, coverage: 0.4) };
+        t.True(todos.All(e => Math.Clamp(PanelRules.Points(e).Sum(p => p.Pontos), 0, 10) == PanelRules.Score(e)), "soma dos pontos bate com a nota em todos");
+        t.Eq(PanelRules.PointsText(menu), "classe_menu:+3,sem_assinatura:+2,fora_pastas:+2,flutuante:+2", "texto dos pontos");
+        t.True(PanelRules.PointsText(discord).Contains("lista_assinada:-4"), "desconto com sinal");
+        t.True(PanelRules.PointsText(tray).Contains("componente_windows:-3"), "desconto do Windows com chave propria");
+        var cultura = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            t.Eq(PanelRules.CoverageText(0.72), "72%", "cobertura em tr-TR");
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("fr-FR");
+            t.Eq(PanelRules.CoverageText(0.72), "72%", "cobertura em fr-FR (sem espaco)");
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = cultura;
+        }
+        t.Eq(PanelRules.CoverageText(0.72), "72%", "cobertura na cultura do PC");
+        t.Eq(PanelRules.CoverageText(1.0), "100%", "cheio");
+
+        t.Eq(WindowStyles.KindFrom(0, true, WindowStyles.LwaAlpha), "nenhuma", "sem layered: nenhuma");
+        t.Eq(WindowStyles.KindFrom(layered, false, 0), "por_pixel", "layered sem atributo legivel: por_pixel");
+        t.Eq(WindowStyles.KindFrom(layered, true, WindowStyles.LwaAlpha), "alpha", "LWA_ALPHA");
+        t.Eq(WindowStyles.KindFrom(layered, true, WindowStyles.LwaAlpha | WindowStyles.LwaColorKey), "alpha", "alpha vence");
+        t.Eq(WindowStyles.KindFrom(layered, true, WindowStyles.LwaColorKey), "chave_de_cor", "so LWA_COLORKEY");
+        t.Eq(new WindowStyles(0, null, false).LayerKind, "", "sem leitura: vazio (nao vai no data)");
+        t.Eq(new WindowStyles(layered, 180, false) { LayerKind = WindowStyles.KindFrom(layered, true, 2) }.AlphaText(), "70%", "AlphaText nao muda");
+
+        var win = new WindowInfo(new IntPtr(0x1234), 4242, "Mod Menu VIP", "ImGui Platform Window", true, topmost | toolWindow, 0x11,
+            new System.Drawing.Rectangle(0, 0, 1920, 1080));
+        var evFull = Evidence(cls: "ImGui Platform Window", exStyle: topmost | toolWindow, coverage: 1.0, title: "Mod Menu VIP", reopened: true) with
+        {
+            Styles = new WindowStyles(topmost | toolWindow | layered, 180, false) { LayerKind = "alpha" },
+            Signer = "Foo Ltd",
+            ListedUnsigned = true,
+            ClickThroughSource = "nao",
+            SignerMatches = false,
+        };
+        using (var ctx = new ScanContext { Policy = Policy.BuiltIn(), NowUtc = t0 })
+        {
+            var f = WindowCaptureCheck.PanelFinding(ctx, win, evFull, Severity.High, "classe");
+            t.Eq(f.Code, FindingCodes.CheatPanel, "codigo de sempre");
+            t.Eq(f.Data!.Count, 16, "15 chaves de antes + painel");
+            foreach (var k in new[] { "processo", "pid", "caminho", "assinatura", "titulo", "classe", "captura", "nota", "cobertura_janela",
+                         "motivos", "reabriu", "varreduras", "retangulo", "transparencia", "click_through" })
+                t.True(f.Data.ContainsKey(k), $"chave antiga {k} continua");
+            var snap = new GameSnapshot(GamePhases.EmPartida, "superhero", "SuperHero.exe", 100, true, 30, 600, 700, 3, t0);
+            Scanner.StampGamePhase(f, snap);
+            t.True(f.Data.Count <= Finding.MaxDataKeys, $"cabe nas 20 chaves ({f.Data.Count})");
+            t.True(new[] { "fase", "em_jogo", "jogo_segundos", "alt_tabs" }.All(f.Data.ContainsKey), "fase da partida continua inteira");
+            t.True(f.Data["painel"] is System.Collections.IDictionary, "data.painel e objeto");
+            var painel = (Dictionary<string, object?>)f.Data["painel"];
+            t.Eq(painel["piso"], (object?)"classe", "piso gravado");
+            t.Eq(painel["transparencia_tipo"], (object?)"alpha", "tipo da transparencia");
+            t.Eq(painel["assinante"], (object?)"Foo Ltd", "assinante");
+            t.Eq(painel["lista"], (object?)FalseAlarmRules.ListedUnsignedText, "lista sem assinatura");
+            t.Eq(painel["assinante_confere"], (object?)false, "assinante nao confere");
+            t.Eq(painel["acima_do_jogo"], (object?)true, "acima do jogo");
+            t.Eq(painel["click_through_fonte"], (object?)"nao", "fonte do clique");
+            t.True(((string)painel["pontos"]!).StartsWith("classe_menu:+3"), "pontos no painel");
+            t.Eq(f.Data["nota"], (object)$"{PanelRules.Score(evFull)}/10", "nota de antes");
+            var json = System.Text.Json.JsonSerializer.Serialize(f);
+            t.True(json.Contains("\"painel\":{") && json.Contains("\"piso\":\"classe\""), "painel vira objeto no JSON");
+            var semPiso = PanelRules.PanelData(esp, null);
+            t.False(semPiso.ContainsKey("piso") || semPiso.ContainsKey("lista") || semPiso.ContainsKey("assinante_confere"), "nulos nao vao");
+        }
+
+        // ------------------------------------------------------------- (I) PanelTracker
+        t.Group("R18+: PanelTracker com pid reaproveitado e poda");
+        var now = new DateTime(2026, 12, 4, 22, 0, 0, DateTimeKind.Utc);
+        var tr = new PanelTracker();
+        long t1 = 638_000_000_000_000_000, t2 = 638_000_000_100_000_000;
+        tr.Update(new[] { (4242, t1, "Menu", "a") }, now);
+        tr.Update(Array.Empty<(int, long, string, string)>(), now.AddSeconds(30));
+        tr.Update(new[] { (4242, t2, "Menu", "b") }, now.AddSeconds(60));
+        t.Eq(tr.State(4242, t2, "Menu"), (false, 1, 1), "pid reaproveitado por outro processo: janela nova");
+        var tr2 = new PanelTracker();
+        tr2.Update(new[] { (4242, t1, "Menu", "a") }, now);
+        tr2.Update(Array.Empty<(int, long, string, string)>(), now.AddSeconds(30));
+        tr2.Update(new[] { (4242, t1, "Menu", "b") }, now.AddSeconds(60));
+        t.Eq(tr2.State(4242, t1, "Menu").Reopened, true, "mesmo processo voltou: reabriu");
+        t.Eq(PanelTracker.Key(7, "C"), PanelTracker.Key(7, 0, "C"), "chave antiga = inicio 0");
+
+        var tp = new PanelTracker();
+        tp.Update(new[] { (1, 0L, "Velha", "") }, now.AddHours(-7));
+        tp.Update(new[] { (2, 0L, "Recente", "") }, now.AddHours(-5));
+        tp.Update(new[] { (3, 0L, "Presente", "") }, now.AddHours(-8));
+        tp.Update(new[] { (3, 0L, "Presente", "") }, now);
+        t.Eq(tp.State(1, 0, "Velha"), (false, 0, 0), "ausente ha 7 h: saiu da memoria");
+        t.Eq(tp.State(2, 0, "Recente").Appearances, 1, "ausente ha 5 h: fica (reabriu de partida longa nao se perde)");
+        t.Eq(tp.State(3, 0, "Presente").ScansSeen, 2, "presente nunca sai");
+
+        var tl = new PanelTracker();
+        tl.Update(Enumerable.Range(1, 2100).Select(i => (i, 0L, "C", "")), now);
+        tl.Update(new[] { (99999, 0L, "Viva", "") }, now.AddMinutes(1));
+        t.True(tl.Count <= PanelTracker.MaxEntries, $"teto de {PanelTracker.MaxEntries} entradas ({tl.Count})");
+        t.Eq(tl.State(99999, 0, "Viva").Appearances, 1, "a presente continua la mesmo acima do teto");
+        t.Eq(PanelTracker.MaxEntries, 2000, "teto 2000");
+        t.Eq(PanelTracker.PruneAfter, TimeSpan.FromHours(6), "poda em 6 h");
     }
 }

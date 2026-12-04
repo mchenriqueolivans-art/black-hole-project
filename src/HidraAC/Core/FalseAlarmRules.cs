@@ -34,6 +34,45 @@ public static class FalseAlarmRules
         "amdrsserv", "amdow", "radeonsoftware", "amddvr", "atieclxx",
     };
 
+    /// <summary>Assinante que o Signer devolve para exe do catalogo do Windows (nao se forja sem admin).</summary>
+    public const string CatalogSignerName = "Microsoft Windows (catálogo)";
+
+    /// <summary>
+    /// CHEAT_PANEL (aprimoramento): trecho da lista EMBUTIDA de overlays -> trechos esperados no nome do assinante
+    /// (minusculas). So os casos seguros; obs64/obs32, rtss, msiafterburner, encoderserver e medal ficam sem
+    /// mapeamento e mantem a regra de hoje (qualquer assinatura valida).
+    /// </summary>
+    public static readonly (string Name, string[] Signers)[] KnownOverlayPublishers =
+    {
+        ("discord", new[] { "discord" }),
+        ("steam", new[] { "valve" }), ("gameoverlayui", new[] { "valve" }),
+        ("nvcontainer", new[] { "nvidia" }), ("nvidia share", new[] { "nvidia" }), ("nvidia overlay", new[] { "nvidia" }),
+        ("nvoawrappercache", new[] { "nvidia" }), ("nvsphelper", new[] { "nvidia" }), ("geforce", new[] { "nvidia" }),
+        ("gamebar", new[] { "microsoft" }), ("xboxgamebar", new[] { "microsoft" }), ("gamebarftserver", new[] { "microsoft" }),
+        ("xboxpcappft", new[] { "microsoft" }),
+        ("amdrsserv", new[] { "advanced micro devices" }), ("amdow", new[] { "advanced micro devices" }),
+        ("radeonsoftware", new[] { "advanced micro devices" }), ("amddvr", new[] { "advanced micro devices" }),
+        ("atieclxx", new[] { "advanced micro devices" }),
+        ("overwolf", new[] { "overwolf" }),
+    };
+
+    /// <summary>O nome do processo bate em algum trecho mapeado em <see cref="KnownOverlayPublishers"/>?</summary>
+    public static bool PublisherMapped(string proc)
+        => KnownOverlayPublishers.Any(k => proc.Contains(k.Name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// O assinante confere com o overlay conhecido que o nome imita? true quando o nome nao bate em nenhum trecho
+    /// mapeado (regra de hoje), quando o assinante e o catalogo do Windows, ou quando contem um dos trechos
+    /// esperados de algum trecho que bateu. "discord-helper.exe" assinado por outra empresa = false.
+    /// </summary>
+    public static bool PublisherMatches(string proc, string signerName)
+    {
+        var hits = KnownOverlayPublishers.Where(k => proc.Contains(k.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (hits.Count == 0) return true;
+        if (signerName == CatalogSignerName) return true;
+        return hits.Any(h => h.Signers.Any(s => signerName.Contains(s, StringComparison.OrdinalIgnoreCase)));
+    }
+
     /// <summary>
     /// Nome na lista so vale com assinatura VALIDA do exe. 'sigStatus' so e chamado quando o nome bate (a
     /// verificacao de assinatura custa caro).

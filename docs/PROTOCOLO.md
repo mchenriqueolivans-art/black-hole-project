@@ -132,7 +132,7 @@ Códigos de achado:
 | `INPUT_INJECTED`         | eventos de mouse/teclado com `LLMHF_INJECTED` enquanto o jogo está em foco; só contagem/taxa — `low`/`medium`. Desde o app 1.10.0 roda mesmo com hook desligado se houver monitor (mas sem hook nada é visto) |
 | `INPUT_SECOND_DEVICE`    | Raw Input atribuiu movimento do ponteiro a ≥ 2 aparelhos físicos ao mesmo tempo com o jogo em foco; severidade vem de `signatures.devices` quando bate, senão 2 aparelhos = `low`, 3 = `medium` |
 | `INPUT_REGULARITY`       | cadência do ponteiro regular demais para mão humana (Cv ≤ 3% = `high`, ≤ 8% = `medium`; exige ≥ 150 movimentos e média entre 1,5 e 200 ms) |
-| `CHEAT_PANEL`            | nota 0..10 da janela que fica por cima do jogo (`PanelRules`); ≥ 6 = `high`, ≥ 4 = `medium`, ≥ 2 = `low`, abaixo disso nada. data: `nota`, `cobertura_janela`, `motivos`, `classe`, `reabriu`, `varreduras`, `transparencia`, `click_through`, `captura` |
+| `CHEAT_PANEL`            | nota 0..10 da janela que fica por cima do jogo (`PanelRules`); ≥ 6 = `high`, ≥ 4 = `medium`, ≥ 2 = `low`, abaixo disso nada. data: `nota`, `cobertura_janela`, `motivos`, `classe`, `reabriu`, `varreduras`, `transparencia`, `click_through`, `captura`; e (aditivo) `painel` — objeto plano com `pontos`, `assinante`, `lista`, `transparencia_tipo`, `piso`, `acima_do_jogo`, `click_through_fonte`, `assinante_confere` (ver v1.12 › aprimoramentos) |
 | `PCA_MATCH`              | o programa das assinaturas rodou e o rastro sobrou nos `Pca*.txt` mesmo com o `.exe` **já apagado** (janela `pca_window_hours`). data: `caminho`, `data_utc`, `fonte`, `apagado`, `assinante`, `status` |
 | `PCA_DRIVER_BLOCKED`     | driver barrado pelo PCA (status 1 ou mensagem com "block"+"driver") — `medium`. data: `caminho`, `status`, `fonte` |
 | `PCA_DISABLED`           | `DisablePCA=1` em `SOFTWARE\Policies\Microsoft\Windows\AppCompat` (HKLM/HKCU) — `medium` |
@@ -646,6 +646,63 @@ detail: `"Menu VIP" (cheat.exe): nota 9/10, cobre 100%`.
 
 Quando a nota acusa sai `CHEAT_PANEL` e os caminhos antigos de `OVERLAY_WINDOW` (classe ImGui/CEF/genérico) ficam
 para o resto do que o painel não cobre (janela escondida da captura continua `WINDOW_HIDDEN_FROM_CAPTURE`).
+
+#### `CHEAT_PANEL` — aprimoramentos (aditivos)
+
+Nenhum código, campo ou severidade existente mudou de nome ou de tipo; o servidor que não conhece o que segue
+simplesmente ignora.
+
+- **Escondida da captura sai junto do painel.** Janela com `WDA_EXCLUDEFROMCAPTURE`/`WDA_MONITOR` volta a gerar
+  `WINDOW_HIDDEN_FROM_CAPTURE` (mesma severidade e mesmos campos de antes) **também** quando a mesma janela vira
+  `CHEAT_PANEL` — como este documento já dizia. O `CHEAT_PANEL` continua tirando só o `OVERLAY_WINDOW` (classe e
+  genérico) da mesma janela. Regra única em `PanelRules.Decide`.
+- **Piso de classe.** `CHEAT_PANEL` nunca sai abaixo do `OVERLAY_WINDOW` por classe que a mesma janela daria
+  (`FalseAlarmRules.ClassSeverity`: ImGui/GLFW sem assinatura sobre o monitor do jogo = `high`, CEF sem assinatura
+  = `high`, CEF assinado = `low`). Ex.: ImGui sem assinatura em `D:\Ferramentas` tem nota 5 (`medium`) e sai `high`.
+  O piso só vale quando a nota já acusou; a nota e o detail não mudam. Quando o piso subiu a severidade:
+  `data.painel.piso = "classe"`. Overlay da lista com assinatura conferida não tem piso.
+- **Componente do Windows.** Janela *cloaked* (`DWMWA_CLOAKED`, o DWM não pinta) não vira `CHEAT_PANEL` (segue o
+  caminho antigo, igual). Exe dentro da pasta do Windows, assinatura válida e assinante com "Microsoft" desconta
+  **−3** (`componente_windows`, motivo "componente do Windows assinado pela Microsoft") **só** quando a janela não
+  tem cara de overlay: sem clique atravessando (estilo ou inferido), sem semitransparência, sem `WS_EX_LAYERED` e
+  sem classe de menu. A barra de tarefas (`Shell_TrayWnd`, nota 2 → `low` em todo PC) cai para 0; overlay
+  sequestrado dentro do explorer continua com a nota inteira.
+- **Ordem das janelas (z-order).** A cobertura (+1, "cobre X%") e o clique atravessando **inferido**
+  (`WindowFromPoint`) só contam com a janela **acima do jogo** (topmost, ou índice menor que o do jogo na ordem do
+  `EnumWindows`; ordem desconhecida = regra antiga). O inferido também exige a janela habilitada e a janela
+  atingida **abaixo** dela. `WS_EX_TRANSPARENT` do estilo original vale sempre. Um Chrome maximizado atrás do jogo
+  deixa de dar `low`. `data.click_through` mantém o sentido de antes; em `data.painel`: `acima_do_jogo` (bool) e
+  `click_through_fonte` (`estilo` | `inferido` | `nao`).
+- **Assinante conferido.** O desconto de lista (−4) do painel, para nome que bate na lista **embutida**, exige o
+  assinante esperado: `discord` → Discord; `steam`/`gameoverlayui` → Valve; `nvcontainer`, `nvidia share`,
+  `nvidia overlay`, `nvoawrappercache`, `nvsphelper`, `geforce` → NVIDIA; `gamebar`, `xboxgamebar`,
+  `gamebarftserver`, `xboxpcappft` → Microsoft; `amdrsserv`, `amdow`, `radeonsoftware`, `amddvr`, `atieclxx` →
+  Advanced Micro Devices; `overwolf` → Overwolf. Assinante `Microsoft Windows (catálogo)` sempre confere. OBS, RTSS,
+  Afterburner, `encoderserver` e Medal ficam sem mapeamento (regra de antes). `overlay_allowlist`/`module_allowlist`
+  da política seguem a regra de antes, e o caminho antigo de `OVERLAY_WINDOW` não mudou. Só tira desconto, nunca
+  soma ponto: `discord-helper.exe` assinado por outra empresa com janela ImGui flutuante = nota 5 (`medium`) em vez
+  de 1. Em `data.painel`: `assinante` e `assinante_confere` (bool, só quando o nome bateu no mapeamento).
+- **Anti-spam por severidade.** A chave do anti-spam do painel inclui a severidade final (`panel:low|medium|high`):
+  uma subida de `medium` para `high` chega ao site na hora, em vez de esperar 30 min. Máximo de 3 `CHEAT_PANEL`
+  por janela a cada 30 min; a janela de 30 min e as outras chaves não mudaram.
+- **Identidade com o início do processo.** `PanelTracker` usa `pid + início do processo + classe`: pid reaproveitado
+  não herda o `reabriu`. Memória limitada: entrada ausente há mais de 6 h sai; acima de 2000 entradas saem as
+  ausentes mais antigas (presente nunca sai).
+- **`data.painel`** (uma chave nova; com as 4 da fase da partida o achado fecha nas 20 do protocolo). Objeto plano,
+  só chaves com valor:
+
+  | chave | o que é |
+  |---|---|
+  | `pontos` | texto `chave:+N` separado por vírgula, a soma (teto 0..10) é a nota. Chaves: `classe_menu`, `sem_assinatura`, `fora_pastas`, `flutuante`, `clique_atravessa`, `cobre_monitor`, `semitransparente`, `reabriu`, `lista_assinada`, `familia_jogo`, `componente_windows` |
+  | `assinante` | nome do assinante do exe |
+  | `lista` | `nome na lista, sem assinatura` quando o nome está na lista sem assinatura válida |
+  | `transparencia_tipo` | `nenhuma` (sem `WS_EX_LAYERED`), `por_pixel` (layered sem atributo legível, típico de overlay desenhado), `alpha`, `chave_de_cor`, `sem_atributo` (layered lida sem alpha nem chave) |
+  | `piso` | `classe` quando o piso subiu a severidade |
+  | `acima_do_jogo` | bool |
+  | `click_through_fonte` | `estilo`, `inferido` ou `nao` |
+  | `assinante_confere` | bool, só para nome mapeado acima |
+
+  `data.cobertura_janela` e o "cobre X%" dos motivos saem sempre como `72%` (sem espaço), em qualquer cultura do PC.
 
 ### `INPUT_SECOND_DEVICE` (código novo) — Raw Input
 
