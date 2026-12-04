@@ -1,11 +1,11 @@
 "use strict";
 /*
  * Vitrine nova da loja (dono, 2026-12-03, layout "pg01"): fundo cosmos com nebulosa roxa, um destaque que troca
- * entre os produtos pelos cartõezinhos embaixo (Hermes, Hidra AC, Coleção 2026, Mochila) e, abaixo, todos os
+ * entre os cartõezinhos embaixo (Hermes, Hidra AC e o espaço "Seu anúncio aqui") e, abaixo, todos os
  * produtos em cards grandes — roupas e acessórios primeiro, programas por último.
  *  - Hermes: 4 planos, "Comprar" (Mercado Pago, quando ativo) e "Pagar com a carteira" (saldo da conta).
  *  - Hidra AC: grátis nos campeonatos; o download continua pelo cargo no Discord.
- *  - Coleção e acessórios: "Em breve" (sem preço), com setas para trocar de kit/foto.
+ *  - Roupas e acessórios: só na grade, "Em breve" (sem preço), com setas para trocar de foto.
  * Sem JavaScript aparece só o destaque do Hermes e a grade inteira (ui/loja-vitrine.js troca os destaques).
  */
 const {html:h,money}=require("../../src/security");
@@ -14,13 +14,6 @@ const {assetUrl}=require("../../src/static-assets");
 
 const HERMES_PLANS=["hermes-15-dias","hermes-30-dias","hermes-3-meses","hermes-1-ano"];
 const MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-6-meses":6,"hermes-1-ano":12};
-const KITS=[
-  ["kit-casaco-fem-1","Kit Casaco Feminino","Casaco branco ou preto e calça"],
-  ["kit-casaco-masc-1","Kit Casaco Masculino","Casaco branco ou preto, calça e tênis"],
-  ["kit-masc-preto-1","Kit Masculino Preto","Camisa, shorts, meias e tênis"],
-  ["kit-masc-branco-1","Kit Masculino Branco","Camisa, calça, meias e tênis"],
-  ["kit-fem-branco-1","Kit Feminino Branco","Camisa, saia, meias e tênis"]
-];
 // Grade: roupas e acessórios primeiro, programas por último (dono, 2026-12-03).
 const GRID=[
   {cat:"roupas",shots:["kit-casaco-fem-1","kit-casaco-fem-2","kit-casaco-fem-4","kit-casaco-fem-3"],name:"Kit Casaco Feminino",line:"Casaco branco ou preto e calça"},
@@ -32,12 +25,9 @@ const GRID=[
   {cat:"acessorios",shots:["mochila-1"],name:"Mochila",line:"Preta ou branca"}
 ];
 const CAT_LABEL={roupas:"Roupas",acessorios:"Acessórios",programas:"Programa"};
-const discordUrl=()=>config.guildId?`https://discord.com/channels/${encodeURIComponent(config.guildId)}`:"";
 const img=slug=>assetUrl("images/loja/"+slug+".webp");
-const check=([t,d])=>`<li><i aria-hidden="true">✓</i><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`;
 const walletIcon='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="14" rx="3"/><path d="M16 13h2.5M2.5 10h19M6 6V4.5A1.5 1.5 0 0 1 7.5 3h9"/></svg>';
 const dots='<span class="bh-st-dots" aria-hidden="true"><i class="is-black"></i><i class="is-white"></i></span>';
-const notify=()=>{const url=discordUrl();return url?`<a class="bh-st-btn" href="${h(url)}" target="_blank" rel="noopener">🔔 Avisos no Discord</a>`:`<span class="bh-st-btn is-off">🔔 Avisos no Discord</span>`;};
 
 // Dono, 4 Dez 2026 ("tá feio"): destaque do Hermes no formato do anexo — faixa com o soldado da home e 4
 // promessas (sem o emblema no meio: dono, 4 Dez) com ícone; embaixo "Escolha seu plano" com os planos em linha e o pagamento à direita.
@@ -139,51 +129,54 @@ function hidraPane(){
         <ol class="bh-hd-steps">${HIDRA_STEPS.map(([t,d],i)=>`<li><em>${i+1}</em><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ol>
       </div>
       <div class="bh-hx-pay">
-        <div class="bh-hd-free"><b>Grátis</b><small>para quem joga os campeonatos</small></div>
-        <div class="bh-st-actions"><span class="bh-st-buy is-off" aria-disabled="true">🔒 Download bloqueado</span><a class="bh-st-btn" href="/hidra">Página do Hidra</a></div>
+        <span class="bh-st-buy is-off bh-hd-lock" tabindex="0" aria-disabled="true" title="Apenas em campeonatos">🔒 <em class="is-def">Download bloqueado</em><em class="is-hover">Apenas em campeonatos</em></span>
+        <details class="bh-hd-hire"><summary>Contrate-nos</summary>
+          <div class="bh-ad-actions">${contactButtons("Contratar o Hidra","Olá! Quero contratar o Hidra para o meu campeonato.")}</div>
+        </details>
       </div>
     </div>
   </div>`;
 }
-const colors=`<span class="bh-st-label">Cor</span><div class="bh-st-colors"><span class="is-on"><i class="is-black"></i>Preto</span><span><i class="is-white"></i>Branco</span></div>`;
 const soonTag='<span class="bh-st-soon">Em breve</span>';
-function kitPane(){
-  const photos=KITS.map(([slug,name],i)=>`<img src="${img(slug)}" alt="${h(name)}" width="768" height="1024" loading="lazy" data-st-kit="${i}" data-st-name="${h(name)}"${i?" hidden":""}>`).join("");
-  return `<div class="bh-st-pane" data-st-pane="colecao" hidden>
-    <div class="bh-st-text">
-      <span class="bh-st-kick">● Coleção 2026</span>
-      <h2 class="bh-st-title">Kit <span>Casaco</span></h2>
-      <p class="bh-st-sub">O uniforme da Black Hole.</p>
-      ${colors}
-      <div class="bh-st-actions">${notify()}${soonTag}</div>
-    </div>
-    <ul class="bh-st-checks">${[["Casaco + calça","kit completo"],["Branco ou preto","escolha a cor"],["Feminino e masculino","modelos para os dois"],["Logo Black Hole","no peito do casaco"]].map(check).join("")}</ul>
-    <div class="bh-st-photo" data-st-gallery>${photos}
-      <button type="button" class="bh-st-arrow is-prev" data-st-kitstep="-1" aria-label="Kit anterior">‹</button>
-      <button type="button" class="bh-st-arrow is-next" data-st-kitstep="1" aria-label="Próximo kit">›</button>
-      <span class="bh-st-count" data-st-count>1 de ${KITS.length} · ${h(KITS[0][1])}</span>
-    </div>
-  </div>`;
+// Dono, 4 Dez 2026: o destaque da Coleção virou espaço de anúncio ("Seu anúncio aqui") e o da Mochila saiu (os produtos
+// seguem na grade). Uma tela de vidro com moldura de monitor; contato por e-mail ou WhatsApp do dono (pedido dele).
+const AD_MAIL="mchenrique.olivans@gmail.com";
+const AD_ZAP="5573981907374";
+const AD_ICON={
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  zap:'<path d="M3.5 20.5 5 16a8.5 8.5 0 1 1 3.2 3.1z"/><path d="M9 8.8c0 3.4 2.8 6.2 6.2 6.2l1.1-1.5-2.1-1.1-1 .9a4 4 0 0 1-2.4-2.4l.9-1-1.1-2.1z"/>',
+  megaphone:'<path d="M3 10.5v3a1 1 0 0 0 1 1h3l7 4.5v-14L7 9.5H4a1 1 0 0 0-1 1z"/><path d="M18 9a4.5 4.5 0 0 1 0 6"/><path d="M7 14.5 8.5 20h2.5"/>'
+};
+const adSvg=(name,size=22)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${AD_ICON[name]}</svg>`;
+// Os dois botões de contato (e-mail e WhatsApp do dono), com assunto e mensagem prontos.
+function contactButtons(subject,text){
+  const mail=`mailto:${AD_MAIL}?subject=${encodeURIComponent(subject)}`;
+  const zap=`https://wa.me/${AD_ZAP}?text=${encodeURIComponent(text)}`;
+  return `<a class="bh-ad-btn is-mail" href="${h(mail)}">${adSvg("mail")}<span><b>E-mail</b><small>${h(AD_MAIL)}</small></span></a>
+          <a class="bh-ad-btn is-zap" href="${h(zap)}" target="_blank" rel="noopener">${adSvg("zap")}<span><b>WhatsApp</b><small>(73) 98190-7374</small></span></a>`;
 }
-function bagPane(){
-  return `<div class="bh-st-pane" data-st-pane="mochila" hidden>
-    <div class="bh-st-text">
-      <span class="bh-st-kick">● Acessórios</span>
-      <h2 class="bh-st-title is-small">Mochila <span>Black Hole</span></h2>
-      <p class="bh-st-sub">Leve o setup para o campeonato.</p>
-      ${colors}
-      <div class="bh-st-actions">${notify()}${soonTag}</div>
+function adPane(){
+  return `<div class="bh-st-pane is-ad" data-st-pane="anuncie" hidden>
+    <div class="bh-ad-screen">
+      <div class="bh-ad-glass">
+        <i class="bh-ad-corner is-tl" aria-hidden="true"></i><i class="bh-ad-corner is-tr" aria-hidden="true"></i><i class="bh-ad-corner is-bl" aria-hidden="true"></i><i class="bh-ad-corner is-br" aria-hidden="true"></i>
+        <span class="bh-ad-live" aria-hidden="true"><b></b>Espaço disponível</span>
+        <span class="bh-ad-ico" aria-hidden="true">${adSvg("megaphone",34)}</span>
+        <h2 class="bh-ad-title">Seu anúncio <span>aqui</span></h2>
+        <p class="bh-ad-sub">Coloque a sua marca na vitrine da Black Hole, na frente de quem joga os campeonatos.</p>
+        <p class="bh-ad-cta">Entre em contato via</p>
+        <div class="bh-ad-actions">
+          ${contactButtons("Anúncio na Black Hole","Olá! Quero anunciar no site da Black Hole.")}
+        </div>
+      </div>
     </div>
-    <ul class="bh-st-checks">${[["Preta ou branca","escolha a cor"],["Logo Black Hole","estampa da equipe"],["Para o dia a dia","e para os eventos"]].map(check).join("")}</ul>
-    <div class="bh-st-photo"><img src="${img("mochila-1")}" alt="Mochila Black Hole" width="768" height="1024" loading="lazy"></div>
   </div>`;
 }
 function switcher(show){
-  const items=[...(show.hermes?[["hermes",assetUrl("images/hermes-logo.webp"),"Hermes Optimizer","Otimizador"]]:[]),
-    ["hidra",assetUrl("images/hidra-emblema.webp"),"Hidra AC","Anti-cheat"],
-    ["colecao",img("kit-casaco-fem-1"),"Coleção 2026","Roupas"],
-    ["mochila",img("mochila-1"),"Mochila","Acessórios"]];
-  return `<div class="bh-st-switch" role="tablist" aria-label="Destaques da loja">${items.map(([id,src,name,sub],i)=>`<button type="button" role="tab" data-st-show="${id}" aria-selected="${i===0}"><img src="${src}" alt="" width="44" height="44"><span><b>${h(name)}</b><small>${h(sub)}</small></span></button>`).join("")}</div>`;
+  const items=[...(show.hermes?[["hermes",`<img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="44" height="44">`,"Hermes Optimizer","Otimizador"]]:[]),
+    ["hidra",`<img src="${assetUrl("images/hidra-emblema.webp")}" alt="" width="44" height="44">`,"Hidra AC","Anti-cheat"],
+    ["anuncie",`<span class="bh-st-switch-ico">${adSvg("megaphone",24)}</span>`,"Seu anúncio aqui","Espaço disponível"]];
+  return `<div class="bh-st-switch" role="tablist" aria-label="Destaques da loja">${items.map(([id,pic,name,sub],i)=>`<button type="button" role="tab" data-st-show="${id}" aria-selected="${i===0}">${pic}<span><b>${h(name)}</b><small>${h(sub)}</small></span></button>`).join("")}</div>`;
 }
 
 function gridCard(p){
@@ -205,7 +198,7 @@ function showcase(session,products,{hermesVisible=false,error=""}={}){
   const show={hermes:hermesVisible&&plans.length>0};
   const csrf=session?session.csrf:"";
   const payOn=Boolean(config.paymentsEnabled);
-  const panes=(show.hermes?hermesPane(session,plans,{csrf,payOn,error}):"")+hidraPane().replace(show.hermes?"":" hidden","")+kitPane()+bagPane();
+  const panes=(show.hermes?hermesPane(session,plans,{csrf,payOn,error}):"")+hidraPane().replace(show.hermes?"":" hidden","")+adPane();
   const progs=[...(show.hermes?[programCard("hermes","Hermes Optimizer","Otimizador de PC",`a partir de ${money(plans[0].price_cents)}`,"#destaque","images/hermes-logo.webp",440,440)]:[]),
     programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-anticheater.webp",620,620)];
   const total=GRID.length+progs.length,count=cat=>cat==="programas"?progs.length:GRID.filter(p=>p.cat===cat).length;

@@ -54,7 +54,12 @@ test("loja é vitrine aberta; resgate antigo e admin da loja seguem protegidos",
 
 test("vitrine nova: destaque troca de produto, Hermes com planos, programas por último; sem NoPing nem P3ninha",async()=>{
   const html=await (await get("/loja",sAna)).text();
-  for(const id of ["hermes","hidra","colecao","mochila"])assert.match(html,new RegExp(`data-st-show="${id}"`),"cartãozinho "+id);
+  for(const id of ["hermes","hidra","anuncie"])assert.match(html,new RegExp(`data-st-show="${id}"`),"cartãozinho "+id);
+  assert.ok(html.includes("Seu anúncio <span>aqui</span>"),"espaço de anúncio no lugar da Coleção");
+  assert.ok(html.includes('href="mailto:mchenrique.olivans@gmail.com?subject='),"botão de e-mail");
+  assert.ok(html.includes('href="https://wa.me/5573981907374?text='),"botão de WhatsApp");
+  assert.ok(html.includes("<summary>Contrate-nos</summary>"),"Contrate-nos no Hidra");
+  assert.doesNotMatch(html,/data-st-show="mochila"|Página do Hidra/,"sem Mochila no destaque e sem botão Página do Hidra");
   assert.match(html,/data-st-pane="hermes"/);
   assert.match(html,/value="hermes-30-dias"[^>]*checked/,"30 dias vem marcado");
   assert.match(html,/Mais escolhido/);
