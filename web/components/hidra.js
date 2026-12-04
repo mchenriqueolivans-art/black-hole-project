@@ -297,10 +297,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
     assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
   // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
   if(current!=="ao-vivo")content=J.pausedBanner()+content;
-  // Telas em tela cheia (dono, 2026-12-03): sem o menu do lado, só "← Voltar", para caber mais telas.
-  if(current==="telas")return shell(session,"hidra-telas",{title:TITLES.telas[0],pageTitle:"Hidra AC · Telas",lead:TITLES.telas[1],
-    crumbs:[["Hidra AC","/admin/hidra"],["Telas"]],actions:c.button({label:"← Voltar",href:"/admin/hidra"+(tournamentId?"?torneio="+Number(tournamentId):""),variant:"ghost",size:"sm"}),
-    content,styles:["hidra.css"],scripts:["ui/hidra-painel.js","ui/hidra-calma.js"],side:false});
+  // Telas agora fica no menu como as outras abas (dono, 2026-12-04): para ganhar espaço, recolha o menu clicando na logo.
   return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
