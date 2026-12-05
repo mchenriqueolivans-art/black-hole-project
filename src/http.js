@@ -73,7 +73,7 @@ function tooMany(res,limit,isApi,isGuildAjax=false){
  * homologados. Uma escrita recusada nunca vira ação para repetir após login.
  */
 // Páginas que o visitante pode ler sem conta. Só leitura (GET/HEAD); nada aqui muda estado.
-const VISITOR_PAGES=new Set(["/","/jogos","/loja","/guildas","/ranking"]);
+const VISITOR_PAGES=new Set(["/","/campeonatos","/jogos","/loja","/guildas","/ranking"]);
 // /c/CODIGO: link de convite do programa de afiliados (só guarda o código num cookie e leva ao início).
 const VISITOR_PATTERNS=[/^\/c\/[A-Za-z0-9]{6}(?:\/qr\.(?:svg|png))?$/,/^\/jogo\/[a-z0-9-]{1,40}(?:\/guildas)?$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png))?$/,/^\/torneio\/\d{1,15}$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/];
 const visitorCanRead=path=>VISITOR_PAGES.has(path)||VISITOR_PATTERNS.some(pattern=>pattern.test(path));
@@ -95,7 +95,9 @@ async function route(req,res,u,current) {
   }
   // Fase 7: a home publica agora usa o visual novo (design system + buraco negro 3D).
   if(method==="GET"&&u.pathname==="/") return send(res,200,home());
-  if(method==="GET"&&u.pathname==="/jogos") return send(res,200,gamesPage());
+  // Aba "Jogos" virou "Campeonatos" (dono, 2026-12-05); o endereço antigo leva para o novo.
+  if(method==="GET"&&u.pathname==="/campeonatos") return send(res,200,gamesPage());
+  if(method==="GET"&&u.pathname==="/jogos") return redirect(res,"/campeonatos"+(u.search||""));
   // Link de convite do programa de afiliados: guarda o código por 30 dias e leva ao início.
   // Só vale para quem ainda vai criar a conta (ver o login em account-http.js).
   {const invite=method==="GET"&&u.pathname.match(/^\/c\/([A-Za-z0-9]{6})$/);

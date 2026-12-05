@@ -25,7 +25,7 @@ const {assetUrl}=require("../../src/static-assets");
 function membersBanner(){
   const members=community.featuredBhlMembers();
   if(!members.length){
-    return `<p class="bh-home-empty">Em breve, os integrantes da guilda BLACK HOLE aparecem aqui. Por enquanto, <a href="/jogos">conheça as guildas de cada jogo</a>.</p>`;
+    return `<p class="bh-home-empty">Em breve, os integrantes da guilda BLACK HOLE aparecem aqui. Por enquanto, <a href="/campeonatos">conheça as guildas de cada jogo</a>.</p>`;
   }
   return `<div class="bh-home-members">${members.map(u=>`<a class="bh-home-member" href="/perfil/${h(u.discord_id)}">
     <img loading="lazy" src="${h(community.avatarUrl(u))}" alt="Foto de ${h(u.display_name)}" referrerpolicy="no-referrer">
@@ -34,13 +34,13 @@ function membersBanner(){
 }
 
 const STEPS=[
-  {title:"Para quem compete",text:"Campeonatos oficiais, regulamento claro e resultado homologado. Você evolui queda após queda.",label:"Ver os jogos",href:"/jogos"},
-  {title:"Para quem joga junto",text:"Monte sua equipe ou entre em uma guilda com convite. Um jogo, um time, um propósito.",label:"Escolher o jogo",href:"/jogos"},
+  {title:"Para quem compete",text:"Campeonatos oficiais, regulamento claro e resultado homologado. Você evolui queda após queda.",label:"Ver os jogos",href:"/campeonatos"},
+  {title:"Para quem joga junto",text:"Monte sua equipe ou entre em uma guilda com convite. Um jogo, um time, um propósito.",label:"Escolher o jogo",href:"/campeonatos"},
   {title:"Para quem cria",text:"Seu perfil reúne conquistas, redes e história. Dê voz à comunidade com o seu conteúdo.",label:"Abrir meu perfil",href:"/minha-conta"}
 ];
 const FIND=[
-  {title:"Campeonatos",text:"Inscrição, regulamento e resultado oficial.",href:"/jogos"},
-  {title:"Guildas",text:"Em cada jogo, monte sua equipe ou entre em uma.",href:"/jogos"},
+  {title:"Campeonatos",text:"Inscrição, regulamento e resultado oficial.",href:"/campeonatos"},
+  {title:"Guildas",text:"Em cada jogo, monte sua equipe ou entre em uma.",href:"/campeonatos"},
   {title:"Loja",text:"Otimizador e itens oficiais da BLACK HOLE.",href:"/loja"},
   {title:"Seu perfil",text:"Conquistas, redes e histórico.",href:"/minha-conta"}
 ];
@@ -108,7 +108,7 @@ function home({preview=false}={}){
     <div class="bh-wrap"><div class="bh-home-hero-copy" data-hero-copy>
       <h1>Boas-Vindas ao VOID</h1>
       <p class="bh-home-lead">Comunidade, guildas e campeonatos de esports sob uma só identidade.</p>
-      <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",size:"lg",href:"#sobre",data:{"hero-dive":""}})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/jogos"})}</div>
+      <div class="bh-row">${c.button({label:"Conheça a BLACK HOLE",size:"lg",href:"#sobre",data:{"hero-dive":""}})}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/campeonatos"})}</div>
     </div></div>
     <p class="bh-home-inside" data-hero-inside aria-hidden="true"><span>Bem-vindo à</span><strong>BLACK HOLE</strong></p>
     <div class="bh-home-welcome" data-hero-welcome><div class="bh-wrap">
@@ -166,7 +166,7 @@ function home({preview=false}={}){
     <div class="bh-home" data-home>
       <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-hole" data-void-hole data-home-hole></div><canvas class="bh-home-dust" data-home-dust></canvas></div>
       ${hero}${story}${hermesBanner()}${manifesto}${marquee()}${comunidade}${faq}
-      <a class="bh-home-hole-cta" href="/jogos" data-hole-cta><small>Próxima parada</small><b><span>Continue</span><span>explorando</span></b><i aria-hidden="true">→</i></a>
+      <a class="bh-home-hole-cta" href="/campeonatos" data-hole-cta><small>Próxima parada</small><b><span>Continue</span><span>explorando</span></b><i aria-hidden="true">→</i></a>
     </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["home.css"],scripts:["ui/home-scroll.js"],modules:["motion/void-hole.js"]});

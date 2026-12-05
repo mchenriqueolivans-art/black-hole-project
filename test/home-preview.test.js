@@ -59,8 +59,8 @@ test("o protótipo mostra a pré-visualização, os 3 jogos e a cena 3D",async()
   assert.match(html,/type="module"[^>]*void-hole/);
   assert.match(html,/ui\/home-scroll\.js/,"motor de scroll da home");
   // Os três jogos saíram da home e têm página própria.
-  assert.match(html,/href="\/jogos"/,"a home leva à página de jogos");
-  const jogos=await (await get("/jogos",sOrg)).text();
+  assert.match(html,/href="\/campeonatos"/,"a home leva à página de jogos");
+  const jogos=await (await get("/campeonatos",sOrg)).text();
   for(const name of ["Fate Trigger","VALORANT","Super Hero"])assert.match(jogos,new RegExp(name),name);
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1,"um único h1");
 });
@@ -68,7 +68,7 @@ test("o protótipo mostra a pré-visualização, os 3 jogos e a cena 3D",async()
 test("usa dados reais: publica o que está aberto, esconde rascunho, isola por jogo",async()=>{
   // Os cartões de /jogos com arte de capa não mostram mais contadores; os dados
   // reais ficam na página de cada jogo.
-  const cards=await (await get("/jogos",sOrg)).text();
+  const cards=await (await get("/campeonatos",sOrg)).text();
   assert.match(cards,/data-game="fate-trigger"/);
   assert.match(cards,/data-game="free-fire"/);
   assert.match(cards,/data-game="fortnite"/);

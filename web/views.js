@@ -21,7 +21,7 @@ function gameSelect(selected="",{allowLegacy=false}={}){
 // painel, e não há botão "Entrar": o login acontece ao abrir uma área que exige conta.
 function navItems(admin) {
   const viewer=requestContext.current();
-  const common=[["Início","/"],["Jogos","/jogos"],["Guildas","/guildas"]];
+  const common=[["Início","/"],["Campeonatos","/campeonatos"],["Guildas","/guildas"]];
   // Sem requisição em andamento (página renderizada direto): menu completo, como antes.
   if(!viewer) return [...common,["Meu perfil","/minha-conta"],[admin?"Painel":"Organização","/admin"],["Sair","/sair"]];
   if(!viewer.session) return [...common,["Minha conta","/minha-conta"]];

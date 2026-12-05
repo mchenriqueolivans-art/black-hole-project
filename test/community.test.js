@@ -566,7 +566,7 @@ test("universos filtram campeonatos e guildas sem misturar jogos",async()=>{
   const home=await realFetch(base+"/",{headers:{Cookie:a.cookie}});
   const page=await home.text();
   // Os cards dos jogos saíram da home e ficam na página /jogos.
-  const jogos=await (await realFetch(base+"/jogos",{headers:{Cookie:a.cookie}})).text();
+  const jogos=await (await realFetch(base+"/campeonatos",{headers:{Cookie:a.cookie}})).text();
   for(const game of ["fate-trigger","valorant","superhero"])
     assert.match(jogos,new RegExp('href="/jogo/'+game+'"'));
   assert.match(page,/Não é apenas/,"seção quem somos");

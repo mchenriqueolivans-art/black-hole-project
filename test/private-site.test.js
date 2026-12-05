@@ -29,7 +29,9 @@ test.before(async()=>{
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
 test("visitante lê a vitrine; conta e caminhos desconhecidos pedem login com retorno preservado",async()=>{
-  for(const url of ["/","/jogos","/jogo/valorant","/guildas?game=valorant","/loja"]){
+  const old=await get("/jogos");
+  assert.equal(old.headers.get("location"),"/campeonatos","o endereço antigo /jogos leva para /campeonatos");
+  for(const url of ["/","/campeonatos","/jogo/valorant","/guildas?game=valorant","/loja"]){
     const response=await get(url);
     assert.equal(response.status,200,url+" é vitrine aberta");
     const html=await response.text();

@@ -30,7 +30,7 @@ function canWatch(t,session){
 function tournamentPage(id,{preview=false,tab=""}={}){
   const t=store.tournament(Number(id));
   if(!t||t.status==="draft")return c.page({title:"Campeonato",body:`<section class="bh-section"><div class="bh-wrap">${
-    c.emptyState({title:"Campeonato indisponível",text:"Este campeonato não está publicado.",action:c.button({label:"Ver jogos",variant:"gold",href:"/jogos"})})}</div></section>`});
+    c.emptyState({title:"Campeonato indisponível",text:"Este campeonato não está publicado.",action:c.button({label:"Ver jogos",variant:"gold",href:"/campeonatos"})})}</div></section>`});
 
   const game=findGame(t.game_id,{includeLegacy:true});
   const counts=store.counts(t.id);

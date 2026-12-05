@@ -88,9 +88,9 @@ test("cabeçalho: aba atual destacada e 'Sair' só dentro do menu do perfil",()=
   const s={...session(id),avatar:""};
   const at=(path,sess)=>requestContext.run({session:sess,path},()=>c.header());
   const jogos=at("/jogo/valorant",s);
-  assert.match(jogos,/<a href="\/jogos" aria-current="page">Jogos<\/a>/,"página de um jogo acende Jogos");
+  assert.match(jogos,/<a href="\/campeonatos" aria-current="page">Campeonatos<\/a>/,"página de um jogo acende Jogos");
   assert.doesNotMatch(jogos,/<a href="\/ranking" aria-current/);
-  assert.match(at("/guilda/3",s),/<a href="\/jogos" aria-current="page">Jogos<\/a>/,"guilda fica dentro de Jogos");
+  assert.match(at("/guilda/3",s),/<a href="\/campeonatos" aria-current="page">Campeonatos<\/a>/,"guilda fica dentro de Jogos");
   assert.match(at("/resgatar",s),/<a href="\/loja" aria-current="page">Loja<\/a>/);
   assert.match(at("/ranking",s),/<a href="\/ranking" aria-current="page">Ranking<\/a>/);
   assert.match(at("/minha-conta",s),/<summary aria-current="page">/);

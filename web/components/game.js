@@ -84,7 +84,7 @@ function hero(game,{market,guildActions=""}){
     <div class="bh-wrap bh-ga-hero-inner">
     ${figure}
     <div class="bh-ga-copy">
-      <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/">BLACK HOLE</a> <span aria-hidden="true">/</span> <a href="/jogos">Jogos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
+      <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/">BLACK HOLE</a> <span aria-hidden="true">/</span> <a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
       <p class="bh-ga-type">${h(sentence(game.type))}</p>
       <h1>${h(game.name)}</h1>
       <p class="bh-ga-lead">${h(game.intro)}</p>
@@ -278,7 +278,7 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k">Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b></a>`:"";
   const side=`<aside class="bh-gx-side">
     <div class="bh-gx-art"><img src="${art}" alt="" fetchpriority="high"><div class="bh-gx-name">
-      <nav class="bh-gt-crumb" aria-label="Você está em"><a href="/jogos">Jogos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
+      <nav class="bh-gt-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
       <p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div></div>
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
       :`<p class="bh-gx-label">Campeonatos</p><ul class="bh-gt-types">${types}</ul>`}
@@ -311,7 +311,7 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
 function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
-    c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/jogos"})})}</div></section>`});
+    c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/campeonatos"})})}</div></section>`});
 
   const market=MARKET.has(game.id);
   const tournaments=store.tournamentsByGame(game.id).filter(t=>t.status!=="draft"&&t.status!=="cancelled");
@@ -364,7 +364,7 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
       :c.button({label,variant:label==="Criar guilda"?undefined:"ghost",href:loginHref});
     const actions=soon?"":btn("Criar guilda",{"bh-open":"guild-create"})+btn("Entrar com convite",{"bh-open":"guild-join"});
     const head=`<section class="bh-gg-top"><div class="bh-wrap">
-      <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/jogos">Jogos</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(game.id)}">${h(game.name)}</a> <span aria-hidden="true">/</span> Guildas</nav>
+      <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(game.id)}">${h(game.name)}</a> <span aria-hidden="true">/</span> Guildas</nav>
       <header class="bh-gg-head">
         ${cover?`<img class="bh-gg-cover" src="${h(assetUrl(cover.src))}" alt="" width="${cover.w}" height="${cover.h}">`:""}
         <div class="bh-gg-title"><p class="bh-gg-kicker">${h(game.name)} · Guildas</p>

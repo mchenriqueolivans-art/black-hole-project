@@ -266,7 +266,7 @@ function myAccount(session,{preview=false,careerError=""}={}){
       ${competitiveBlock({gameProfiles,extras,records:competitiveRecords})}
       <section class="bh-dash-sec bh-player-history" id="historico" aria-labelledby="historico-title">
         <div class="bh-dash-sec-head"><h2 id="historico-title">Histórico</h2><span class="bh-dash-count">${String(championships.length).padStart(2,"0")}</span></div>
-        <div class="bh-dash-hist">${championships.map(historyRow).join("")||emptyState("Seu próximo desafio está lá fora.","Você ainda não jogou um campeonato.",["Explorar campeonatos","/jogos"])}</div>
+        <div class="bh-dash-hist">${championships.map(historyRow).join("")||emptyState("Seu próximo desafio está lá fora.","Você ainda não jogou um campeonato.",["Explorar campeonatos","/campeonatos"])}</div>
       </section>
     </div>
   </div>
