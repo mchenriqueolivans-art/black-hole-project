@@ -484,6 +484,8 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   // v1.11: PC em análise da staff — o app aperta a vigia (varredura a cada 10 s, prints a cada 1 min mesmo sem jogo,
   // cabo USB e limpeza de rastros vigiados na hora). O jogador não é avisado.
   if(!paused&&inReview(device,now))out.review=true;
+  // v1.17 (app 1.15.0): cofre de cheats — arquivos que o site quer guardar e que este PC tem (só a impressão digital).
+  if(!paused)try{const a=require("./hidra-cofre").asksFor(device,{now});if(a.length)out.amostras=a;}catch(error){console.error("[HIDRA] cofre:",error.message);}
   return out;
 }
 
@@ -1418,6 +1420,8 @@ function purgeOld(now=Date.now()){
   // Arquivos vistos há mais de 60 dias saem (os marcados como cheat continuam em hidra_signatures).
   store.run("DELETE FROM hidra_file_sightings WHERE last_seen<?",now-FINDINGS_KEEP_MS);
   store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
+  // Cofre de cheats: arquivo não marcado como cheat sai em 30 dias (o marcado fica: é o banco de cheats).
+  try{require("./hidra-cofre").purge(now);}catch(error){console.error("[HIDRA] cofre:",error.message);}
   auditMidnight(now);
   return old.length;
 }
