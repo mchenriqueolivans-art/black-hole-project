@@ -43,10 +43,9 @@ test("aba Jogadores: título no meio, 4 contadores, cartões com plural certo e 
   assert.match(html,/<b>1<\/b><span>Conectados agora<\/span>/);
   assert.match(html,/<b>1<\/b><span>Com alerta<\/span>/);
   assert.match(html,/<b>0<\/b><span>Banidos<\/span>/);
-  assert.match(html,/<b>2<\/b> alertas abertos/);
-  assert.ok(html.includes(`href="/admin/hidra?aba=alertas&amp;ver=${lia}#al-${lia}"`),"alertas levam ao cartão do jogador nos Alertas");
-  assert.match(html,/<b>1<\/b> PC</);
-  assert.match(html,/<b>0<\/b> telagens/);
+  assert.match(html,/class="bh-hd-pl-alert"><b>2<\/b> alertas</);
+  assert.match(html,new RegExp(`<a class="bh-hd-pl" data-tone="\\w+" href="/admin/hidra/jogador/${lia}">`),"a linha inteira abre o perfil");
+  assert.doesNotMatch(html.split('class="bh-hd-pls"')[1]||"",/<b>0<\/b>|<b>1<\/b> PC|>Limpo</,"sem zeros, sem 1 PC e sem selo Limpo");
   assert.match(html,/bh-hd-pl-av" aria-hidden="true">L</,"inicial pula o símbolo do começo do nome");
   assert.ok(html.indexOf("! Lia Jogadora")<html.indexOf("Teo Quieto"),"conectado e com alerta vem primeiro");
   assert.match(html,/2 jogadores/);

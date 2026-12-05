@@ -69,23 +69,19 @@ function playersTab(session,q,back,{st="",now=Date.now()}={}){
       ${filtered?`<a class="bh-hd-albar-clear" href="/admin/hidra?aba=jogadores">Limpar filtros</a>`:""}
     </form>`;
 
+  // Visual limpo (dono, 2026-12-05: "deixa mais clean"): a linha inteira abre o perfil, selo só para Suspeito/Banido,
+  // números só quando existem (1 PC e zeros somem), alerta em laranja e uma seta discreta no lugar do botão.
   const cards=list.map(p=>{
     const id=String(p.discord_id),profile="/admin/hidra/jogador/"+id,v=verdictOf(p);
     const tone=p.banned?"high":v?.verdict==="suspeito"?"sus":Number(p.alerts)>0?"medium":p.online?"ok":"idle";
-    const badge=p.banned?'<span class="bh-hd-verdict" data-v="detectado">Banido</span>':require("./hidra-fila").verdictBadge(v);
-    const alerts=Number(p.alerts)>0
-      ?`<li data-warn="1"><a href="${h("/admin/hidra?aba=alertas&ver="+id+"#al-"+id)}">${plural(p.alerts,"alerta aberto","alertas abertos")}</a></li>`
-      :`<li>${plural(0,"alerta","alertas")}</li>`;
-    return `<li class="bh-hd-pl" data-tone="${tone}">
+    const badge=p.banned?'<span class="bh-hd-pl-tag" data-tone="high">Banido</span>':v?.verdict==="suspeito"?'<span class="bh-hd-pl-tag" data-tone="sus">Suspeito</span>':"";
+    const facts=[Number(p.pcs)>1?plural(p.pcs,"PC","PCs"):"",Number(p.reports)>0?plural(p.reports,"telagem","telagens"):"",Number(p.prints)>0?plural(p.prints,"print","prints"):""].filter(Boolean).join(" · ");
+    const alerts=Number(p.alerts)>0?`<span class="bh-hd-pl-alert">${plural(p.alerts,"alerta","alertas")}</span>`:"";
+    return `<li><a class="bh-hd-pl" data-tone="${tone}" href="${h(profile)}">
       <span class="bh-hd-pl-av" aria-hidden="true">${h(initialOf(p.name))}<i class="bh-hd-dot" data-on="${p.online?"1":"0"}"></i></span>
-      <div class="bh-hd-pl-who">
-        <div class="bh-hd-pl-line"><a class="bh-hd-pl-name" href="${h(profile)}">${h(p.name)}</a>${badge}</div>
-        <small>${p.online?'<span class="bh-hd-pl-on">Conectado agora</span>':"Último sinal "+h(when(p.last_seen))} · <span class="bh-hd-pl-id">ID ${h(id)}</span></small>
-      </div>
-      <ul class="bh-hd-pl-facts" aria-label="Histórico">
-        <li>${plural(p.pcs,"PC","PCs")}</li>${alerts}<li>${plural(p.reports,"telagem","telagens")}</li><li>${plural(p.prints,"print","prints")}</li>
-      </ul>
-      <a class="bh-hd-pl-go" href="${h(profile)}" aria-label="${h("Abrir perfil de "+p.name)}">Abrir perfil ${ARROW}</a></li>`;
+      <span class="bh-hd-pl-who"><span class="bh-hd-pl-line"><b class="bh-hd-pl-name">${h(p.name)}</b>${badge}</span>
+        <small>${p.online?'<span class="bh-hd-pl-on">Conectado agora</span>':"Visto "+h(when(p.last_seen))} · <span class="bh-hd-pl-id">ID ${h(id)}</span></small></span>
+      ${facts?`<span class="bh-hd-pl-facts">${facts}</span>`:""}${alerts}<span class="bh-hd-pl-go" aria-hidden="true">${ARROW}</span></a></li>`;
   }).join("");
 
   const empty=(icon,title,text,extra="")=>`<div class="bh-hd-alempty">${icon}<h2>${title}</h2><p>${text}</p>${extra}</div>`;
