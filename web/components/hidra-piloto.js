@@ -7,6 +7,7 @@ const P=require("../../src/hidra-piloto");
 const {html:h,fmtDayTime}=require("../../src/security");
 
 const kit=()=>require("./admin");
+const store=()=>require("../../src/store");
 const when=ms=>ms?fmtDayTime(new Date(Number(ms)).toISOString())||"—":"—";
 const CODE_LABEL=()=>require("./hidra").CODE_LABEL;
 
@@ -67,17 +68,33 @@ function gamesTable(r){
   return table("Jogos vistos",'<th>Jogo</th><th>Tempo aberto</th>',rows,"Nenhum jogo visto ainda. Se o jogo estava aberto, confira os .exe em Assinaturas.",2);
 }
 
+/** Roteiro de testes de burla: cada burla fica ✓ sozinha quando o Hidra pega (src/hidra-burla.js). */
+function bypassPanel(now){
+  const {panel}=kit();
+  const B=require("../../src/hidra-burla");
+  const b=B.status({now});
+  const anyTest=store().row("SELECT 1 x FROM hidra_settings WHERE key='test_pcs'");
+  const items=b.tests.map(t=>{const r=t.caught_at?"ok":"wait";
+    return `<li data-result="${r}"><span class="bh-hd-pilot-mark" aria-hidden="true">${MARK[r][0]}</span>
+      <div><b>${h(t.title)}</b>${t.core?"":' <small class="bh-hd-pilot-opt">opcional</small>'}<small>${h(t.how)}</small></div>
+      <span class="bh-hd-pilot-val">${t.caught_at?"pegou "+h(when(t.caught_at)):"ainda não"}</span></li>`;}).join("");
+  const warn=anyTest?"":`<p class="bh-hd-pilot-tip">Primeiro marque seu PC como PC de teste: página do seu jogador → Ações → “Marcar como PC de teste”.</p>`;
+  return panel(`Testes de burla · ${b.core_caught} de ${b.core_total}`,`${warn}<ul class="bh-hd-pilot-checks bh-hd-pilot-burla" aria-label="Testes de burla">${items}</ul>`,
+    {hint:"Faça cada burla no PC de teste. Quando o Hidra pegar, o item fica ✓ sozinho. Vale o que aconteceu nos últimos 7 dias."});
+}
+
 function pilotTab(session,back,{now=Date.now()}={}){
   const {panel,stat}=kit();
   const s=P.state();
   const r=s?P.report({now}):null;
-  if(!r)return `<h1 class="bh-hd-wallhead"><span>Piloto</span></h1>${stateCard(session,back,s)}`;
+  if(!r)return `<h1 class="bh-hd-wallhead"><span>Piloto</span></h1>${stateCard(session,back,s)}${bypassPanel(now)}`;
   const t=r.totals;
   const stats=`<div class="bh-adm-stats">${stat(P.hours(t.game_ms),"de jogo")}${stat(r.pcs.length,r.pcs.length===1?"PC":"PCs")}${stat(t.alerts,"alertas")}${stat(t.noise,"descartados",t.noise?"warn":"")}${t.held?stat(t.held,"teria banido","warn"):""}</div>`;
   return `<h1 class="bh-hd-wallhead"><span>Piloto</span></h1>${stateCard(session,back,s)}${checklist(r)}${stats}
     ${panel("PCs do piloto",pcsTable(r),{hint:"Descartado = falso alarme. Quedas no jogo = o Hidra caiu ou fechou com o jogo aberto.",flush:true})}
     ${panel("Alertas por tipo",codesTable(r),{hint:"Os tipos com mais descartados são os que precisam de ajuste.",flush:true})}
-    ${panel("Jogos vistos",gamesTable(r),{flush:true})}`;
+    ${panel("Jogos vistos",gamesTable(r),{flush:true})}
+    ${bypassPanel(now)}`;
 }
 
 module.exports={pilotTab};

@@ -768,3 +768,6 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-pilot-val{font-size:.85rem;font-weight:600;white-space:nowrap}
 .bh-adm .bh-hd-pilot-bad{color:#fda4af}
 .bh-adm .bh-hd-ctl-rule a{color:#c4b5fd}
+.bh-adm .bh-hd-pilot-burla{margin:0;padding:.2rem 1rem 1rem}
+.bh-adm .bh-hd-pilot-opt{display:inline!important;margin-left:.3rem;padding:.05rem .4rem;border-radius:6px;background:rgba(255,255,255,.06);font-size:.72rem!important}
+.bh-adm .bh-hd-pilot-tip{margin:0 1rem .6rem;padding:.6rem .8rem;border-radius:10px;background:rgba(167,139,250,.1);color:#ddd6fe;font-size:.86rem}

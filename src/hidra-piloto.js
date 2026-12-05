@@ -156,6 +156,10 @@ function report({now=Date.now()}={}){
       value:`${noise} ${noise===1?"descartado":"descartados"}`,result:!gameMs?"wait":per10h(noise,gameMs)<=CRITERIA.max_noise_per_10h?(sample?"ok":"wait"):"fail"},
     {key:"revisado",label:"Todo alerta revisado",goal:"nenhum alerta médio ou grave aberto",
       value:open?open+" "+(open===1?"aberto":"abertos"):"nenhum aberto",result:open?"fail":"ok"},
+    // Roteiro de testes de burla (src/hidra-burla.js): só passa quando o Hidra pegou todos os testes principais.
+    (()=>{const b=require("./hidra-burla").status({now});
+      return {key:"burla",label:"Testes de burla",goal:"o Hidra pegou todos os testes principais do roteiro",
+        value:`${b.core_caught} de ${b.core_total}`,result:b.core_caught>=b.core_total?"ok":"wait"};})(),
     {key:"discord",label:"Discord recebendo os avisos",goal:"nenhuma falha de entrega",
       value:discordFail?"falhou":"ok",result:discordFail?"fail":"ok"}
   ];

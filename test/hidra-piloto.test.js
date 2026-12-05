@@ -103,6 +103,9 @@ test("relatório: quedas, falsos alarmes, jogo não visto e o veredito",async()=
     "piloto:"+id,JSON.stringify({on:6*3600000,game:5*3600000,games:{valorant:5*3600000},gaps:0,gap_game:0,first:at,last:at}),"t",at);
   // Os alertas já abertos dos outros testes ficam revisados (senão "Todo alerta revisado" reprova).
   store.run("UPDATE hidra_findings SET status='confirmed' WHERE status='open'");
+  // Roteiro de burla feito no PC de teste (entra como "PC de teste": fora da conta de alertas do piloto).
+  const tp=player();T.mark(owner,tp.device().id);
+  hidra.addFindings(tp.device(),{findings:require("../src/hidra-burla").TESTS.filter(t=>t.core).map(t=>({code:t.codes[0],severity:"medium",label:t.title,detail:t.key}))});
   let r=P.report();
   assert.equal(r.checks.find(c=>c.key==="amostra").result,"ok");
   assert.equal(r.checks.find(c=>c.key==="revisado").result,"ok");

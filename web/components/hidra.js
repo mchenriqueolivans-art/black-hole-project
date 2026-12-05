@@ -47,7 +47,7 @@ const CODE_LABEL={
   HW_LINK_BANNED:"Peça de PC de conta banida",DISCORD_CHEAT_GUILD:"Está em Discord de cheat",
   APP_FLOOD:"App mandando dados demais",APP_UPLOAD_LOSS:"Prints não estão chegando",APP_SUSPENDED:"Hidra AC foi congelado (processo suspenso)",HEARTBEAT_GAP:"Hidra AC ficou sem falar com o site",
   APP_CLOSED_IN_GAME:"Fechou o Hidra AC com o jogo aberto",APP_SILENT_IN_GAME:"Hidra AC parou de responder com o jogo aberto",
-  GAME_NOT_SEEN:"Jogo do campeonato não abriu no PC do Hidra",AUTO_BAN_HELD:"Teria banido sozinho (modo piloto)",APP_OFFLINE_IN_MATCH:"Hidra AC sumiu depois da senha da sala",
+  GAME_NOT_SEEN:"Jogo do campeonato não abriu no PC do Hidra",AUTO_BAN_HELD:"Teria banido sozinho (modo piloto)",VM_DETECTED:"Hidra rodando em máquina virtual",APP_OFFLINE_IN_MATCH:"Hidra AC sumiu depois da senha da sala",
   REPORT_FLAG:"Telagem",HASH_MATCH:"Arquivo de cheat já conhecido",STRING_MATCH:"Texto de cheat dentro de um executável",
   // v1.11: queda do Hidra, cabo de pânico e limpeza durante a análise.
   APP_KILLED:"Hidra AC encerrado à força",APP_CRASHED:"Hidra AC travou (erro do app)",PC_POWER_CUT:"PC desligou de repente (tomada/botão)",
