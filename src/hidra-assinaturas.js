@@ -325,6 +325,7 @@ function addFiles(device,body,{now=Date.now()}={}){
  */
 const AUTO_BAN_MAX_ACCOUNTS=5;
 const AUTO_BAN_BY="hidra-auto";
+const heldAt=new Map(); // piloto: não repete a auditoria do mesmo arquivo no mesmo PC por 30 min
 function autoBan(device,list,now){
   if(!list.length||!device?.discord_id)return false;
   if(hidra.isPaused())return false; // análise pausada pela staff: ninguém é banido, só fica o alerta
@@ -338,6 +339,18 @@ function autoBan(device,list,now){
     return n<=AUTO_BAN_MAX_ACCOUNTS;
   });
   if(!hit)return false;
+  // Piloto (Fase 2): ninguém é banido sozinho. Vira o alerta grave "Teria banido sozinho" (o Discord avisa pelo caminho
+  // normal dos graves) e a staff decide.
+  if(require("./hidra-piloto").isOn()){
+    const detail="Hacker confirmado: "+hit.sig.label+" · "+String(hit.detail||"—");
+    hidra.addFindings(device,{findings:[{code:"AUTO_BAN_HELD",severity:"high",label:"Teria banido sozinho (modo piloto)",detail}]},{now});
+    const key=device.id+"|"+hit.sha;
+    if(now-(heldAt.get(key)||0)>=30*60000){
+      heldAt.set(key,now);
+      store.audit("hidra.autoban.held",null,AUTO_BAN_BY,String(device.discord_id)+": "+hit.sha.slice(0,16)+" "+String(hit.detail||"").slice(0,120));
+    }
+    return false;
+  }
   try{
     hidra.ban(AUTO_BAN_BY,device.discord_id,"Banido sozinho: cheat conhecido ("+hit.sig.label+")",{now});
   }catch(error){console.error("[HIDRA] banimento automático:",error.message);return false;}

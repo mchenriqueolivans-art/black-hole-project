@@ -745,3 +745,26 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-testlog li{display:flex;flex-wrap:wrap;gap:.35rem .8rem;align-items:baseline;padding:.5rem .7rem;border-radius:10px;background:rgba(255,255,255,.03)}
 .bh-adm .bh-hd-testlog small{color:var(--bh-muted,#a1a1aa)}
 .bh-adm .bh-hd-note{margin:0;padding:.6rem .8rem;border-radius:10px;background:rgba(239,68,68,.08);color:#fca5a5;font-size:.88rem}
+/* Aba Piloto (Fase 2, 2026-12-05) */
+.bh-adm .bh-hd-pilot-state{margin-bottom:1rem}
+.bh-adm .bh-hd-pilot-state .bh-hd-pilot-how{grid-column:1/-1}
+.bh-adm .bh-hd-pilot-state[data-on="0"] h3 b{color:#c4b5fd}
+.bh-adm .bh-hd-pilot-state[data-on="0"] .bh-hd-sys-dot{background:#71717a}
+.bh-adm .bh-hd-pilot-how summary{cursor:pointer;font-size:.85rem;color:#c4b5fd}
+.bh-adm .bh-hd-pilot-how ul{margin:.6rem 0 0;padding-left:1.1rem;display:grid;gap:.3rem;font-size:.85rem;color:var(--adm-mute,#a79fc4)}
+.bh-adm .bh-hd-pilot-verdict{margin:0 0 .8rem;padding:1rem 1.2rem;border-radius:16px;border:1px solid rgba(167,139,250,.4);background:rgba(255,255,255,.03)}
+.bh-adm .bh-hd-pilot-verdict h2{margin:0;font-size:1.25rem;color:#c4b5fd}
+.bh-adm .bh-hd-pilot-verdict p{margin:.25rem 0 0;font-size:.88rem;color:var(--adm-mute,#a79fc4)}
+.bh-adm .bh-hd-pilot-verdict[data-result="ok"]{border-color:rgba(34,197,94,.45)}
+.bh-adm .bh-hd-pilot-verdict[data-result="ok"] h2{color:#86efac}
+.bh-adm .bh-hd-pilot-verdict[data-result="fail"]{border-color:rgba(244,63,94,.45)}
+.bh-adm .bh-hd-pilot-verdict[data-result="fail"] h2{color:#fda4af}
+.bh-adm .bh-hd-pilot-checks{list-style:none;margin:0 0 1rem;padding:0;display:grid;gap:.4rem}
+.bh-adm .bh-hd-pilot-checks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.8rem;align-items:center;padding:.65rem .9rem;border-radius:12px;background:rgba(255,255,255,.03)}
+.bh-adm .bh-hd-pilot-checks small{display:block;font-size:.8rem;color:var(--adm-mute,#a79fc4)}
+.bh-adm .bh-hd-pilot-mark{display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;font-weight:700;background:rgba(167,139,250,.15);color:#c4b5fd}
+.bh-adm .bh-hd-pilot-checks li[data-result="ok"] .bh-hd-pilot-mark{background:rgba(34,197,94,.15);color:#86efac}
+.bh-adm .bh-hd-pilot-checks li[data-result="fail"] .bh-hd-pilot-mark{background:rgba(244,63,94,.15);color:#fda4af}
+.bh-adm .bh-hd-pilot-val{font-size:.85rem;font-weight:600;white-space:nowrap}
+.bh-adm .bh-hd-pilot-bad{color:#fda4af}
+.bh-adm .bh-hd-ctl-rule a{color:#c4b5fd}

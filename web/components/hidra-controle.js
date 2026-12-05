@@ -125,7 +125,9 @@ function controls(session,back,{target="",tournamentId=null,done=""}={}){
   const t=ID.test(String(target||""))?String(target):"";
   return `<section class="bh-hd-ctl" id="controles" aria-labelledby="hd-ctl-t">
     <header class="bh-hd-ctl-head"><h2 id="hd-ctl-t">Controles</h2>
-      <p class="bh-hd-ctl-rule">Sem certeza = Suspeito, nunca ban automático. Só arquivo marcado “Hacker confirmado” bane sozinho.</p></header>
+      <p class="bh-hd-ctl-rule">${require("../../src/hidra-piloto").isOn()
+        ?'Modo piloto ligado: ninguém é banido sozinho, nem por arquivo “Hacker confirmado”. <a href="/admin/hidra?aba=piloto">Ver piloto</a>'
+        :"Sem certeza = Suspeito, nunca ban automático. Só arquivo marcado “Hacker confirmado” bane sozinho."}</p></header>
     ${doneFlash(done)}
     ${systemCard(session,back)}
     <div class="bh-hd-ctl-grid">

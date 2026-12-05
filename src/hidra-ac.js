@@ -55,6 +55,8 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   "SERVICE_RESTORED","SERVICE_TURNED_OFF_DURING_RUN",
   // Destaque do relatório de telagem (gerado no servidor por src/hidra-telagem.js).
   "REPORT_FLAG","GAME_NOT_SEEN","APP_OFFLINE_IN_MATCH",
+  // Piloto (Fase 2): arquivo "Hacker confirmado" com o modo piloto ligado — teria banido, a staff decide.
+  "AUTO_BAN_HELD",
   // Segurança (servidor): app modificado, sinal de outro PC, Hidra fechado/derrubado com o jogo aberto.
   // Memória que aprende (src/hidra-memoria.js): peça de PC de banido e Discord de cheat marcado pela staff.
   "HW_LINK_BANNED","DISCORD_CHEAT_GUILD",
@@ -461,6 +463,8 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
       monitors=CASE WHEN ?>0 THEN ? ELSE monitors END,game_seen_at=CASE WHEN ? THEN ? ELSE game_seen_at END WHERE id=?`,
     bootId,seq,now,clip(ip,64),state,game,JSON.stringify(services),body?.admin===true?1:0,body?.debugger===true?1:0,
     clip(body?.app_version,20),HEX64.test(build)?1:0,build,monitors,monitors,game?1:0,now,device.id);
+  // Piloto (Fase 2): mede tempo ligado, tempo de jogo e quedas de cada PC. `device` ainda é a linha de antes deste sinal.
+  try{require("./hidra-piloto").tick(device,{bootId,game,now});}catch(error){console.error("[HIDRA] piloto:",error.message);}
   // Segurança: versão oficial do app e mesmo PC do pareamento (achados do servidor).
   try{securityChecks(device,body,now);}catch(error){console.error("[HIDRA] segurança:",error.message);}
   const paused=isPaused();
@@ -1067,7 +1071,7 @@ function trustedPath(text){
 // Médios que avisam o Discord mesmo sem jogo aberto no momento (a partida está rolando).
 const MATCH_CODES=new Set(["APP_SILENT_IN_GAME","APP_CLOSED_IN_GAME","GAME_NOT_SEEN","APP_OFFLINE_IN_MATCH","APP_DISCONNECTED"]);
 // Achados fortes nunca são descartados pela pasta: o conteúdo do arquivo é que acusa, não o lugar.
-const NEVER_TRUSTED=new Set(["HASH_MATCH","STRING_MATCH","PE_PROFILE_MATCH","FINGERPRINT_NEAR","SELF_TAMPER","MODULE_SUSPICIOUS_DIR","CHEAT_PANEL"]);
+const NEVER_TRUSTED=new Set(["HASH_MATCH","STRING_MATCH","PE_PROFILE_MATCH","FINGERPRINT_NEAR","SELF_TAMPER","MODULE_SUSPICIOUS_DIR","CHEAT_PANEL","AUTO_BAN_HELD"]);
 function addFindings(device,body,{now=Date.now()}={}){
   const list=Array.isArray(body?.findings)?body.findings:null;
   if(!list||list.length>50)throw new HidraError(400,"invalid_request","Envie de 1 a 50 achados.");
