@@ -69,7 +69,7 @@ function matchWatch({now=Date.now()}={}){
     const want=String(v.game||"");
     if(d.game_id&&(!want||d.game_id===want)){v.seen=true;writeMatch(r.key,v,now);continue;}
     const tid=r.key.split(":")[1];
-    const gameName=hidra.POLICY.games.find(g=>g.id===want)?.name||want||"o jogo";
+    const gameName=hidra.gameNameOf(want)||want||"o jogo";
     const sent=new Set(v.sent||[]);
     let f=null;
     if(!sent.has("offline")&&!hidra.isOnline(d,now)){

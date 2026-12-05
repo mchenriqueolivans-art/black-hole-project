@@ -105,12 +105,22 @@ function fileNamesPanel(session,back){
 function gameExesPanel(session,back){
   const {panel,table}=kit();
   const {games,custom}=ass.gameExes();
-  const rows=games.map(g=>`<tr><td><b>${h(g.name)}</b><small class="bh-hd-sub">${custom.has(g.id)?"corrigido pela staff":"padrão do Hidra"}</small></td>
+  // Dono (2026-12-05): ele mesmo adiciona jogo novo (nome + .exe) e remove os que adicionou.
+  const remove=g=>`<form method="post" action="/admin/hidra/jogos/remover" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="jogo" value="${h(g.id)}">${c.button({label:"Remover",variant:"ghost",type:"submit",size:"sm"})}</form>`;
+  const rows=games.map(g=>`<tr><td><b>${h(g.name)}</b><small class="bh-hd-sub">${g.added?"adicionado pela staff":custom.has(g.id)?"corrigido pela staff":"padrão do Hidra"}</small>${g.added?remove(g):""}</td>
       <td><form method="post" action="/admin/hidra/jogos" class="bh-hd-sigform bh-hd-exeform">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="jogo" value="${h(g.id)}">
         <input class="bh-input" name="exes" maxlength="600" value="${h(g.exe.join(", "))}" aria-label="Executáveis de ${h(g.name)}">
         ${c.button({label:"Salvar",type:"submit"})}</form></td></tr>`).join("");
-  return panel("Executáveis dos jogos",table("Executáveis de cada jogo",'<th>Jogo</th><th>Nomes do processo (separados por vírgula)</th>',rows,"Nenhum jogo.",2),
-    {hint:"É assim que o Hidra sabe que o jogo está aberto (prints, teste de menu, acessos ao jogo). Para achar o nome certo: com o jogo aberto, Gerenciador de Tarefas → Detalhes. Apague o campo e salve para voltar ao padrão. Vale para todos os PCs no próximo sinal.",flush:true});
+  const have=new Set(games.map(g=>g.name.toLowerCase()));
+  const suggest=require("../../src/games").GAMES.filter(g=>!have.has(g.name.toLowerCase())&&!games.some(x=>x.id===g.id));
+  const add=`<tr class="bh-hd-exeadd"><td><label class="bh-hd-exeadd-name"><b>Adicionar jogo</b>
+        <input class="bh-input" name="nome" form="bh-hd-addgame" required minlength="2" maxlength="40" list="bh-hd-gamelist" placeholder="Nome do jogo" autocomplete="off"></label>
+        ${suggest.length?`<datalist id="bh-hd-gamelist">${suggest.map(g=>`<option value="${h(g.name)}">`).join("")}</datalist>`:""}</td>
+      <td><form method="post" action="/admin/hidra/jogos/adicionar" id="bh-hd-addgame" class="bh-hd-sigform bh-hd-exeform">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}">
+        <input class="bh-input" name="exes" required maxlength="600" placeholder="Jogo.exe, Jogo-Win64-Shipping.exe" aria-label="Executáveis do jogo novo">
+        ${c.button({label:"Adicionar",type:"submit"})}</form></td></tr>`;
+  return panel("Executáveis dos jogos",table("Executáveis de cada jogo",'<th>Jogo</th><th>Nomes do processo (separados por vírgula)</th>',rows+add,"Nenhum jogo.",2),
+    {hint:"É assim que o Hidra sabe que o jogo está aberto (prints, teste de menu, acessos ao jogo). Para achar o nome certo: com o jogo aberto, Gerenciador de Tarefas → Detalhes. Apague o campo e salve para voltar ao padrão. Jogo novo: escreva o nome e os .exe na última linha e clique em Adicionar; os que você adicionar têm o botão Remover. Vale para todos os PCs no próximo sinal, sem atualizar o app.",flush:true});
 }
 
 /** Teclas que o "Teste de menu" aperta no PC do jogador (padrão do Hidra ou as escolhidas pela staff). */

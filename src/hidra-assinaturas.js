@@ -49,7 +49,7 @@ function policy(){
   }
   const keys=probeKeys().keys;
   const {games,custom}=gameExes();
-  const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys,custom.size?games:0])).digest("hex").slice(0,8);
+  const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys,custom.size||games.some(g=>g.added)?games:0])).digest("hex").slice(0,8);
   const value={...base,version:base.version+"+"+rev,signatures,menu_probe_keys:keys,games};
   cache={at:Date.now(),value};
   return value;
@@ -103,10 +103,11 @@ function savedGameExes(){
     return saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{};
   }catch{return {};}
 }
-/** Jogos com os .exe em uso: os fixos, trocados pelos que a staff salvou. */
+/** Jogos com os .exe em uso: os fixos (trocados pelos que a staff salvou) e os adicionados pela staff. */
 function gameExes(){
   const saved=savedGameExes(),custom=new Set();
-  const games=hidra.POLICY.games.map(g=>{
+  const games=hidra.allGames().map(g=>{
+    if(g.added)return {...g,exe:[...g.exe]};
     const list=saved[g.id];
     if(Array.isArray(list)&&list.length&&list.length<=MAX_GAME_EXES&&list.every(x=>typeof x==="string"&&GAME_EXE.test(x))){
       custom.add(g.id);
@@ -116,10 +117,8 @@ function gameExes(){
   });
   return {games,custom};
 }
-/** Staff troca os .exe de um jogo (separados por vírgula). Vazio = volta para os nomes fixos. */
-function setGameExes(adminId,gameId,text,{now=Date.now()}={}){
-  const game=hidra.POLICY.games.find(g=>g.id===String(gameId||""));
-  if(!game)throw new hidra.HidraError(400,"invalid_game","Jogo desconhecido.");
+/** Lista de .exe digitada pela staff (vírgula, ponto e vírgula ou linha), conferida e sem repetidos. */
+function parseExes(text){
   const seen=new Set(),list=[],system=SYSTEM_EXES();
   for(const raw of String(text??"").split(/[,;\r\n]+/)){
     const x=raw.trim();
@@ -130,6 +129,19 @@ function setGameExes(adminId,gameId,text,{now=Date.now()}={}){
     seen.add(x.toLowerCase());list.push(x);
   }
   if(list.length>MAX_GAME_EXES)throw new hidra.HidraError(400,"too_many_exes","No máximo "+MAX_GAME_EXES+" nomes por jogo.");
+  return list;
+}
+/** Staff troca os .exe de um jogo (separados por vírgula). Vazio = volta para os nomes fixos. */
+function setGameExes(adminId,gameId,text,{now=Date.now()}={}){
+  const game=hidra.allGames().find(g=>g.id===String(gameId||""));
+  if(!game)throw new hidra.HidraError(400,"invalid_game","Jogo desconhecido.");
+  const list=parseExes(text);
+  if(game.added){
+    if(!list.length)throw new hidra.HidraError(400,"empty_exes","Coloque pelo menos um .exe. Para tirar o jogo da lista, use Remover.");
+    saveCustomGames(adminId,hidra.customGames().map(g=>g.id===game.id?{...g,exe:list}:g),now);
+    store.audit("hidra.game_exes",null,String(adminId),game.name+": "+list.join(", "));
+    return gameExes();
+  }
   const saved=savedGameExes();
   if(list.length)saved[game.id]=list;else delete saved[game.id];
   if(!Object.keys(saved).length)store.run("DELETE FROM hidra_settings WHERE key='game_exes'");
@@ -138,6 +150,48 @@ function setGameExes(adminId,gameId,text,{now=Date.now()}={}){
   store.audit("hidra.game_exes",null,String(adminId),game.name+": "+(list.length?list.join(", "):"padrão"));
   invalidate();
   return gameExes();
+}
+
+// ---- jogos adicionados pela staff (dono, 2026-12-05) -------------------------------------------
+// "a possibilidade de eu mesmo adicionar o arquivo e jogo ali e salvar". Se o nome bate com um jogo do site
+// (src/games.js), usa o mesmo id: o vigia da partida liga o campeonato daquele jogo ao Hidra.
+const MAX_CUSTOM_GAMES=30;
+function saveCustomGames(adminId,list,now){
+  const clean=list.map(g=>({id:g.id,name:g.name,exe:g.exe}));
+  if(!clean.length)store.run("DELETE FROM hidra_settings WHERE key='game_custom'");
+  else store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES('game_custom',?,?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,JSON.stringify(clean),String(adminId),now);
+  hidra.forgetCustomGames();invalidate();
+}
+const slug=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);
+function addGame(adminId,{name="",exes=""}={},{now=Date.now()}={}){
+  const label=clip(name,40);
+  if(label.length<2)throw new hidra.HidraError(400,"invalid_name","Escreva o nome do jogo (pelo menos 2 letras).");
+  const {GAMES}=require("./games");
+  const site=GAMES.find(g=>g.name.toLowerCase()===label.toLowerCase()||g.id===slug(label));
+  const id=site?site.id:slug(label);
+  if(!hidra.GAME_ID.test(id))throw new hidra.HidraError(400,"invalid_name","Use letras ou números no nome do jogo.");
+  const all=hidra.allGames();
+  const twin=all.find(g=>g.id===id||g.name.toLowerCase()===label.toLowerCase());
+  if(twin)throw new hidra.HidraError(409,"game_exists","\""+twin.name+"\" já está na lista. Troque os .exe na linha dele.");
+  const list=parseExes(exes);
+  if(!list.length)throw new hidra.HidraError(400,"empty_exes","Coloque pelo menos um .exe do jogo (Gerenciador de Tarefas → Detalhes, com o jogo aberto).");
+  const taken=new Map(all.flatMap(g=>g.exe.map(x=>[x.toLowerCase(),g.name])));
+  const dup=list.find(x=>taken.has(x.toLowerCase()));
+  if(dup)throw new hidra.HidraError(409,"exe_taken","\""+dup+"\" já é de "+taken.get(dup.toLowerCase())+".");
+  const custom=hidra.customGames();
+  if(custom.length>=MAX_CUSTOM_GAMES)throw new hidra.HidraError(400,"too_many_games","No máximo "+MAX_CUSTOM_GAMES+" jogos adicionados.");
+  saveCustomGames(adminId,[...custom,{id,name:site?site.name:label,exe:list}],now);
+  store.audit("hidra.game_add",null,String(adminId),(site?site.name:label)+": "+list.join(", "));
+  return id;
+}
+/** Só os jogos adicionados pela staff saem; os fixos do Hidra só trocam de .exe. */
+function removeGame(adminId,gameId,{now=Date.now()}={}){
+  const custom=hidra.customGames();
+  const game=custom.find(g=>g.id===String(gameId||""));
+  if(!game)throw new hidra.HidraError(400,"invalid_game","Só dá para remover jogo adicionado pela staff.");
+  saveCustomGames(adminId,custom.filter(g=>g.id!==game.id),now);
+  store.audit("hidra.game_remove",null,String(adminId),game.name);
 }
 
 // ---- cadastro pela staff ----------------------------------------------------------------------
@@ -322,4 +376,4 @@ function shaForPath(deviceId,path){
   return store.row("SELECT sha256 FROM hidra_file_sightings WHERE device_id=? AND path=? ORDER BY last_seen DESC LIMIT 1",Number(deviceId),String(path||""))?.sha256||null;
 }
 
-module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addSignature,removeSignature,signatures,addFiles,autoBan,setAutoBanNotifier,AUTO_BAN_MAX_ACCOUNTS,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL,GENERIC_KINDS,fileNameWords,normFileWord};
+module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addGame,removeGame,addSignature,removeSignature,signatures,addFiles,autoBan,setAutoBanNotifier,AUTO_BAN_MAX_ACCOUNTS,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL,GENERIC_KINDS,fileNameWords,normFileWord};

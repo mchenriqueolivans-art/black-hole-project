@@ -404,7 +404,32 @@ function cleanServices(list){
   }
   return out;
 }
-const gameIdOf=raw=>{const id=String(raw||"");return POLICY.games.some(g=>g.id===id)?id:null;};
+/*
+ * Jogos adicionados pela staff (dono, 2026-12-05: "eu mesmo adicionar o arquivo e jogo ali e salvar"). Ficam em
+ * hidra_settings('game_custom') = [{id,name,exe:[...]}] e entram na política servida aos apps: o app 1.x já segue a
+ * lista que o site manda, sem atualizar. Cadastro e validação em src/hidra-assinaturas.js (addGame/removeGame).
+ */
+const GAME_ID=/^[a-z0-9][a-z0-9-]{1,39}$/;
+let customCache=null;
+function customGames(){
+  if(customCache&&Date.now()-customCache.at<5000)return customCache.list;
+  let list=[];
+  try{
+    const raw=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key='game_custom'")?.value||"[]");
+    if(Array.isArray(raw))list=raw.filter(g=>g&&GAME_ID.test(String(g.id))&&typeof g.name==="string"&&Array.isArray(g.exe)&&g.exe.length)
+      .map(g=>({id:String(g.id),name:String(g.name).slice(0,40),exe:g.exe.map(String).slice(0,8),added:true}));
+  }catch{list=[];}
+  customCache={at:Date.now(),list};
+  return list;
+}
+function forgetCustomGames(){customCache=null;}
+/** Os jogos fixos do Hidra + os adicionados pela staff (os fixos vêm primeiro). */
+function allGames(){
+  const fixed=new Set(POLICY.games.map(g=>g.id));
+  return [...POLICY.games,...customGames().filter(g=>!fixed.has(g.id))];
+}
+const gameNameOf=id=>id?allGames().find(g=>g.id===id)?.name||null:null;
+const gameIdOf=raw=>{const id=String(raw||"");return allGames().some(g=>g.id===id)?id:null;};
 
 /** POST /api/ac/sinal. */
 function heartbeat(device,body,{ip="",now=Date.now()}={}){
@@ -695,7 +720,7 @@ function watchdog(now=Date.now()){
       AND COALESCE(watch_flagged_seen,0)<>last_seen`,now-15*60000,now-ONLINE_MS);
   let n=0;
   for(const d of rows){
-    const game=d.game_id?POLICY.games.find(g=>g.id===d.game_id)?.name||d.game_id:null;
+    const game=d.game_id?gameNameOf(d.game_id)||d.game_id:null;
     const review=Number(d.review_until||0)>=Number(d.last_seen);
     let f=null;
     if(review&&!d.stopped_at){
@@ -936,7 +961,7 @@ function stop(device,{now=Date.now(),motivo=""}={}){
   }
   // v1.11: fechar pelo menu DURANTE a análise da staff é grave (o vigia não repete: stopped_at fica gravado).
   if(inReview(device,now)){
-    const game=device.game_id?POLICY.games.find(g=>g.id===device.game_id)?.name||device.game_id:null;
+    const game=device.game_id?gameNameOf(device.game_id)||device.game_id:null;
     try{addFindings(device,{findings:[{code:"APP_CLOSED_IN_REVIEW",severity:"high",label:"Fechou o Hidra AC durante a análise",
       detail:(game?game+" aberto · ":"")+"fechou pelo menu às "+shortUtc(now)}]},{now});}
     catch(error){console.error("[HIDRA] sair na análise:",error.message);}
@@ -979,7 +1004,7 @@ function notifyStaff(device,list,now){
   const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id;
   const alert={title:"Hidra AC · "+(grave?"alerta grave":"alerta na partida")+": "+accountName(device.discord_id),
     url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",
-    fields:[["PC",device.device_name||"PC"],["Jogo aberto",POLICY.games.find(g=>g.id===game)?.name||"nenhum"],
+    fields:[["PC",device.device_name||"PC"],["Jogo aberto",gameNameOf(game)||"nenhum"],
       ...list.slice(0,5).map(f=>[f.label||f.code,f.detail||f.code])]};
   const send=notifier||require("./discord").sendHidraAlert;
   Promise.resolve().then(()=>send(alert)).then(ok=>{
@@ -1364,5 +1389,5 @@ function purgeOld(now=Date.now()){
 
 module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,menuTestAll,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,allGames,customGames,forgetCustomGames,gameNameOf,GAME_ID,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
   startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};

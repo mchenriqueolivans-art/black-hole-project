@@ -24,7 +24,7 @@ function ago(ms,now=Date.now()){
   if(s<86400)return `há ${Math.round(s/3600)} h`;
   return when(ms);
 }
-const gameName=id=>id?(hidra.POLICY.games.find(g=>g.id===id)?.name||findGame(id)?.name||id):"—";
+const gameName=id=>id?(hidra.gameNameOf(id)||findGame(id)?.name||id):"—";
 
 const CODE_LABEL={
   PROCESS_MATCH:"Programa suspeito aberto",WINDOW_MATCH:"Janela suspeita aberta",DRIVER_MATCH:"Driver suspeito carregado",
