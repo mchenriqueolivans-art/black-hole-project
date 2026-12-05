@@ -328,6 +328,7 @@ const AUTO_BAN_BY="hidra-auto";
 function autoBan(device,list,now){
   if(!list.length||!device?.discord_id)return false;
   if(hidra.isPaused())return false; // análise pausada pela staff: ninguém é banido, só fica o alerta
+  if(require("./hidra-pc-teste").isTestDevice(device.id,now))return false; // PC de teste: testar cheat conhecido não bane o dono
   if(hidra.activeBan({discordId:device.discord_id}))return false;
   const hit=list.find(h=>{
     if(!h.sig.auto_ban)return false;

@@ -155,9 +155,11 @@ function pcInfoPanel(devices){
 
 /** "Limpar histórico" de UM jogador (com LIMPAR digitado). Mantém PC pareado, banimento e assinaturas. */
 function wipePlayerButton(session,discordId,back){
+  // Fase 1: banido não se limpa — a prova fica enquanto o ban estiver ativo.
+  if(hidra.activeBan({discordId:String(discordId)}))return `<p class="bh-hd-note">Jogador banido: a prova fica guardada enquanto o banimento estiver ativo. Tire o banimento antes de limpar.</p>`;
   return `<details class="bh-hd-wipe" data-bh-center><summary class="bh-btn" data-variant="danger" data-size="sm">Limpar histórico deste jogador</summary>
     <form method="post" action="/admin/hidra/limpar-jogador" class="bh-hd-wipe-form">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="discord_id" value="${h(discordId)}">
-      <p>Apaga o histórico <b>só deste jogador</b>: alertas, prints, telagens e arquivos vistos. Não tem volta. O PC continua conectado e o banimento (se houver) continua.</p>
+      <p>Apaga o histórico <b>só deste jogador</b>: alertas, prints, telagens e arquivos vistos. Não tem volta. O PC continua conectado. Os alertas marcados “É cheat” ficam.</p>
       <label>Digite <b>LIMPAR</b> para confirmar<input class="bh-input" name="confirmar" required autocomplete="off" pattern="[Ll][Ii][Mm][Pp][Aa][Rr]"></label>
       ${c.button({label:"Apagar o histórico deste jogador",variant:"danger",type:"submit",size:"sm"})}</form></details>`;
 }
@@ -171,7 +173,7 @@ const AUDIT_LABEL={
   "hidra.paired":"PC conectado","hidra.revoked":"PC desconectado","hidra.ban":"Baniu","hidra.unban":"Tirou banimento",
   "hidra.paused":"Desligou o Hidra System","hidra.resumed":"Ligou o Hidra System","hidra.suspect":"Marcou suspeito","hidra.unsuspect":"Tirou suspeita","hidra.command.teste-menu.todos":"Teste de menu em todos","hidra.autoban":"Banido sozinho (Hacker confirmado)","hidra.wipe":"Limpou o histórico de todos",
   "hidra.wipe.player":"Limpou o histórico de um jogador","hidra.rules.save":"Salvou regras","hidra.rules.restore":"Restaurou regras",
-  "hidra.probe_keys":"Trocou as teclas do teste de menu","hidra.game_exes":"Trocou os executáveis de um jogo","hidra.game_add":"Adicionou um jogo","hidra.exception.add":"Falso alarme: não avisar mais","hidra.exception.remove":"Voltou a avisar um falso alarme","hidra.game_remove":"Removeu um jogo","hidra.signature.add":"Adicionou assinatura","hidra.signature.remove":"Removeu assinatura",
+  "hidra.probe_keys":"Trocou as teclas do teste de menu","hidra.game_exes":"Trocou os executáveis de um jogo","hidra.game_add":"Adicionou um jogo","hidra.exception.add":"Falso alarme: não avisar mais","hidra.test_pc.on":"Marcou PC de teste","hidra.test_pc.off":"Tirou a marca de PC de teste","hidra.exception.remove":"Voltou a avisar um falso alarme","hidra.game_remove":"Removeu um jogo","hidra.signature.add":"Adicionou assinatura","hidra.signature.remove":"Removeu assinatura",
   "hidra.finding.confirmed":"Confirmou alerta","hidra.finding.dismissed":"Descartou alerta",
 };
 const auditLabel=e=>AUDIT_LABEL[e]||(String(e).startsWith("hidra.command.")?"Mandou comando: "+String(e).slice(14):String(e).replace(/^hidra\./,""));

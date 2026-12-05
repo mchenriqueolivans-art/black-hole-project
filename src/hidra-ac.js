@@ -487,6 +487,7 @@ function banNotice(device,now=Date.now()){
   const b=store.row(`SELECT id,discord_id,reason,created_at FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND created_at>=?
       AND discord_id<>? ORDER BY id DESC LIMIT 1`,now-BAN_NOTICE_MS,String(device.discord_id||""));
   if(!b)return null;
+  try{if(require("./hidra-pc-teste").isTestAccount(b.discord_id,now))return null;}catch{/* sem marca */}
   return {id:Number(b.id),name:clip(accountName(b.discord_id),60),reason:clip(b.reason,200),at:new Date(Number(b.created_at)).toISOString(),
     message:"Todos os jogadores: voltem ao Discord para a análise."};
 }
@@ -621,18 +622,24 @@ function pausedInfo(){
   return store.row("SELECT s.updated_at,a.display_name,a.username FROM hidra_settings s LEFT JOIN user_accounts a ON a.discord_id=s.updated_by WHERE s.key='paused' AND s.value='1'")||null;
 }
 /** Apaga TODOS os dados coletados (alertas, prints, telagens, arquivos vistos). Mantém PCs, banimentos e assinaturas. */
+/*
+ * Fase 1 (2026-12-05): "Limpar" não apaga prova. Ficam os alertas marcados "É cheat" e TUDO de quem está banido
+ * (alertas, prints, telagens, arquivos vistos) enquanto o ban estiver ativo. O resto sai como antes.
+ */
 function wipeCollected(adminId){
   const counts={};
   const rm=(dir,re,rows)=>{for(const r of rows)if(re.test(r.file))try{fs.unlinkSync(path.join(dir,r.file));}catch{/* já apagado */}};
+  const keep=`discord_id NOT IN (${BANNED_IDS})`;
   store.tx(()=>{
-    const prints=store.all("SELECT file FROM hidra_prints");
+    const prints=store.all(`SELECT file FROM hidra_prints WHERE ${keep}`);
     rm(printsDir(),/^[\w.-]+\.jpg$/,prints);counts.prints=prints.length;
-    const reports=store.all("SELECT file FROM hidra_reports");
+    const reports=store.all(`SELECT file FROM hidra_reports WHERE ${keep}`);
     rm(require("./hidra-telagem").dir(),/^[\w.-]+\.json\.gz$/,reports);counts.reports=reports.length;
-    counts.findings=store.run("DELETE FROM hidra_findings").changes;
-    store.run("DELETE FROM hidra_prints");store.run("DELETE FROM hidra_reports");
-    counts.files=store.run("DELETE FROM hidra_file_sightings").changes;
-    store.run("DELETE FROM hidra_files");
+    counts.findings=store.run(`DELETE FROM hidra_findings WHERE status<>'confirmed' AND ${keep}`).changes;
+    store.run(`DELETE FROM hidra_prints WHERE ${keep}`);store.run(`DELETE FROM hidra_reports WHERE ${keep}`);
+    counts.files=store.run(`DELETE FROM hidra_file_sightings WHERE ${keep}`).changes;
+    store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
+    counts.kept_banned=store.row(`SELECT COUNT(*) n FROM (${BANNED_IDS})`).n;
     try{store.run("DELETE FROM hidra_rule_hits");}catch{/* tabela das regras ainda não existe */}
   });
   store.audit("hidra.wipe",null,String(adminId),JSON.stringify(counts));
@@ -641,6 +648,8 @@ function wipeCollected(adminId){
 /** Limpa o histórico de UMA conta (botão na página do jogador). Mantém PCs pareados, banimento e assinaturas. */
 function wipePlayer(adminId,discordId){
   if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
+  // Fase 1: a prova de quem está banido fica guardada enquanto o ban estiver ativo.
+  if(activeBan({discordId:String(discordId)}))throw new HidraError(409,"banned_keep","Jogador banido: a prova fica guardada enquanto o banimento estiver ativo. Tire o banimento antes de limpar.");
   const id=String(discordId),counts={};
   const rm=(dir,re,rows)=>{for(const r of rows)if(re.test(r.file))try{fs.unlinkSync(path.join(dir,r.file));}catch{/* já apagado */}};
   store.tx(()=>{
@@ -648,7 +657,7 @@ function wipePlayer(adminId,discordId){
     rm(printsDir(),/^[\w.-]+\.jpg$/,prints);counts.prints=prints.length;
     const reports=store.all("SELECT file FROM hidra_reports WHERE discord_id=?",id);
     rm(require("./hidra-telagem").dir(),/^[\w.-]+\.json\.gz$/,reports);counts.reports=reports.length;
-    counts.findings=store.run("DELETE FROM hidra_findings WHERE discord_id=?",id).changes;
+    counts.findings=store.run("DELETE FROM hidra_findings WHERE discord_id=? AND status<>'confirmed'",id).changes;
     store.run("DELETE FROM hidra_prints WHERE discord_id=?",id);
     store.run("DELETE FROM hidra_reports WHERE discord_id=?",id);
     counts.files=store.run("DELETE FROM hidra_file_sightings WHERE discord_id=?",id).changes;
@@ -790,6 +799,7 @@ function startReview(adminId,discordId,{now=Date.now(),minutes=REVIEW_MS/60000}=
 const AUTO_REVIEW_BY="automatica";
 function autoReview(device,now=Date.now()){
   if(isPaused())return false;
+  try{if(require("./hidra-pc-teste").isTestDevice(device.id,now))return false;}catch{/* sem marca */}
   const ids=store.all("SELECT id,review_until FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL AND stopped_at IS NULL AND last_seen>?",
     String(device.discord_id),now-ONLINE_MS);
   if(!ids.length||ids.some(d=>inReview(d,now)))return false;
@@ -1064,6 +1074,8 @@ function addFindings(device,body,{now=Date.now()}={}){
   const fresh=store.row("SELECT id,game_id,review_from,review_until FROM hidra_devices WHERE id=?",device.id);
   let accepted=0,room=FINDINGS_PER_HOUR-store.row("SELECT COUNT(*) n FROM hidra_findings WHERE device_id=? AND first_seen>?",device.id,now-3600000).n,flooded=false,alerted=false;
   const graves=[];
+  // PC de teste da staff (Fase 1): grava tudo, mas já descartado — fora dos Alertas, do Suspeito e do Discord.
+  let testPc=false;try{testPc=require("./hidra-pc-teste").isTestDevice(device.id,now);}catch(error){console.error("[HIDRA] PC de teste:",error.message);}
   store.tx(()=>{
     for(const f of list){
       const code=String(f?.code||"");
@@ -1091,8 +1103,10 @@ function addFindings(device,body,{now=Date.now()}={}){
       else if(room<=0&&code!=="APP_FLOOD"){flooded=true;continue;}
       else{
         room--;
-        store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen,data_json)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now,JSON.stringify(cleanData(f?.data)));
+        store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen,data_json,status,decided_by,decided_at,note)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now,JSON.stringify(cleanData(f?.data)),
+          testPc?"dismissed":"open",testPc?"hidra-teste":null,testPc?now:null,testPc?"PC de teste":"");
+        if(testPc){accepted++;continue;}
         if(severity==="high"||(severity==="medium"&&(fresh?.game_id||MATCH_CODES.has(code))))graves.push({code,label,detail,severity});
         if(severity==="high"||severity==="medium"||severity==="low")alerted=true; // leves também somam (Frente 3)
       }
@@ -1323,13 +1337,16 @@ function ban(adminId,discordId,reason,{now=Date.now()}={}){
   if(!ID.test(String(discordId||"")))throw new HidraError(400,"invalid_account","Conta inválida.");
   const why=clip(reason,200);
   if(why.length<3)throw new HidraError(400,"invalid_reason","Escreva o motivo do banimento.");
-  const machines=store.all("SELECT DISTINCT hw_machine,hw_board,hw_disk FROM hidra_devices WHERE discord_id=?",String(discordId));
+  // Conta com PC de teste: bane só a conta (o PC real do dono continua liberado), sem acusar outros PCs nem chamar todos.
+  let testAccount=false;try{testAccount=require("./hidra-pc-teste").isTestAccount(discordId,now);}catch{testAccount=false;}
+  const machines=testAccount?[]:store.all("SELECT DISTINCT hw_machine,hw_board,hw_disk FROM hidra_devices WHERE discord_id=?",String(discordId));
   store.tx(()=>{
     store.run("INSERT INTO hidra_bans(kind,discord_id,reason,created_by,created_at) VALUES('account',?,?,?,?)",String(discordId),why,String(adminId),now);
     for(const m of machines)store.run("INSERT INTO hidra_bans(kind,discord_id,hw_machine,hw_board,hw_disk,reason,created_by,created_at) VALUES('machine',?,?,?,?,?,?,?)",
       String(discordId),m.hw_machine,m.hw_board,m.hw_disk,why,String(adminId),now);
   });
-  store.audit("hidra.ban",null,String(adminId),String(discordId)+": "+why);
+  store.audit("hidra.ban",null,String(adminId),String(discordId)+": "+why+(testAccount?" (PC de teste)":""));
+  if(testAccount)return 0;
   // Frente 3: PCs de outras contas com alguma peça igual aos do banido viram alerta.
   try{require("./hidra-memoria").afterBan(discordId,{now});}catch(error){console.error("[HIDRA] memória (banimento):",error.message);}
   // v1.11: depois de um banimento todo mundo é chamado ao Discord (aviso v1.10) — é a hora de quem tem cheat puxar
@@ -1382,6 +1399,7 @@ function purgeOld(now=Date.now()){
   }
   store.run("DELETE FROM hidra_pair_codes WHERE expires_at<?",now-86400000);
   store.run("DELETE FROM hidra_settings WHERE key LIKE 'menu-probe:%' AND updated_at<?",now-86400000);
+  try{require("./hidra-pc-teste").purgeExpired(now);}catch(error){console.error("[HIDRA] PC de teste:",error.message);}
   // O banco não cresce para sempre: avisos informativos/leves saem em 7 dias; médios e graves em 60 dias.
   // Alerta CONFIRMADO pela staff nunca sai sozinho (é a prova de um banimento).
   store.run(`DELETE FROM hidra_findings WHERE status!='confirmed' AND severity IN ('info','low') AND last_seen<? AND discord_id NOT IN (${BANNED_IDS})`,now-FINDINGS_KEEP_LOW_MS);

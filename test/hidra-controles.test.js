@@ -74,7 +74,7 @@ test("Parar análise: o app recebe paused, o site ignora o que chega; Retomar vo
   assert.equal((await (await api("/api/ac/sinal",{seq:3,boot_id:"boot-ctl-00001",app_version:"1.0.0"},token)).json()).paused,false);
 });
 
-test("Limpar histórico: exige LIMPAR; apaga alertas, prints, telagens e arquivos; mantém PC e banimento",async()=>{
+test("Limpar histórico: exige LIMPAR; guarda a prova de banido e o 'É cheat'; mantém PC e banimento",async()=>{
   await api("/api/ac/achados",{findings:[{code:"PROCESS_MATCH",severity:"high",label:"X",detail:"x.exe"}]},token);
   const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(400,1)]);
   const {id:printId}=await (await api("/api/ac/print",jpeg,token,{"Content-Type":"image/jpeg","X-AC-Reason":"pedido"})).json();
@@ -84,11 +84,24 @@ test("Limpar histórico: exige LIMPAR; apaga alertas, prints, telagens e arquivo
   const printFile=hidra.printFile(printId).full;
   assert.equal((await form("/admin/hidra/limpar",{confirmar:"talvez"})).status,400,"sem a palavra não limpa");
   assert.ok(store.row("SELECT COUNT(*) n FROM hidra_findings").n>0);
+  // Banido: a prova fica.
   assert.equal((await form("/admin/hidra/limpar",{confirmar:"limpar"})).status,302);
   for(const t of ["hidra_findings","hidra_prints","hidra_reports","hidra_file_sightings","hidra_files"])
+    assert.ok(store.row("SELECT COUNT(*) n FROM "+t).n>0,t+" do banido fica");
+  assert.equal(fs.existsSync(printFile),true,"print do banido fica");
+  assert.equal((await form("/admin/hidra/limpar-jogador",{confirmar:"LIMPAR",discord_id:player})).status,409,"banido não se limpa sozinho");
+  assert.match(await (await get("/admin/hidra/jogador/"+player+"?aba=acoes")).text(),/a prova fica guardada enquanto o banimento estiver ativo/);
+  // Tirou o ban: limpa tudo, menos o alerta marcado "É cheat".
+  const fid=store.row("SELECT id FROM hidra_findings WHERE discord_id=? ORDER BY id LIMIT 1",player).id;
+  store.run("UPDATE hidra_findings SET status='confirmed' WHERE id=?",fid);
+  const confirmed=store.row("SELECT COUNT(*) n FROM hidra_findings WHERE status='confirmed'").n;
+  hidra.liftBan(org,player);
+  assert.equal((await form("/admin/hidra/limpar",{confirmar:"limpar"})).status,302);
+  for(const t of ["hidra_prints","hidra_reports","hidra_file_sightings","hidra_files"])
     assert.equal(store.row("SELECT COUNT(*) n FROM "+t).n,0,t+" vazio");
+  assert.equal(store.row("SELECT COUNT(*) n FROM hidra_findings").n,confirmed,"só o 'É cheat' fica");
+  assert.ok(store.row("SELECT 1 x FROM hidra_findings WHERE id=?",fid),"o alerta 'É cheat' continua");
   assert.equal(fs.existsSync(printFile),false,"arquivo do print apagado");
   assert.equal(store.row("SELECT COUNT(*) n FROM hidra_devices WHERE discord_id=?",player).n,1,"PC continua conectado");
-  assert.ok(hidra.activeBan({discordId:player}),"banimento continua");
   assert.ok(store.row("SELECT 1 FROM audit_logs WHERE event='hidra.wipe'"),"fica na auditoria");
 });

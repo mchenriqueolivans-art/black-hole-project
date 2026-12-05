@@ -737,3 +737,11 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 /* Falso alarme que ensina: "Não avisar mais" com a escolha neste PC / em todos */
 .bh-adm .bh-hd-learn{display:inline-flex;gap:.35rem;align-items:center}
 .bh-adm .bh-hd-learn select.bh-input{width:auto;min-height:32px;padding:.2rem 1.8rem .2rem .55rem;font-size:.85rem}
+/* PC de teste da staff: selo TESTE e seção nos Alertas */
+.bh-adm .bh-hd-testtag{display:inline-block;margin-left:.45rem;padding:.08rem .45rem;border-radius:999px;border:1px solid rgba(56,189,248,.55);background:rgba(56,189,248,.12);color:#7dd3fc;font-size:.68rem;font-weight:800;letter-spacing:.08em;vertical-align:middle}
+.bh-adm .bh-hd-testlog{margin-top:1.2rem}
+.bh-adm .bh-hd-testlog summary{cursor:pointer;color:#a5b4fc;font-weight:700}
+.bh-adm .bh-hd-testlog ul{list-style:none;margin:.6rem 0 0;padding:0;display:grid;gap:.35rem}
+.bh-adm .bh-hd-testlog li{display:flex;flex-wrap:wrap;gap:.35rem .8rem;align-items:baseline;padding:.5rem .7rem;border-radius:10px;background:rgba(255,255,255,.03)}
+.bh-adm .bh-hd-testlog small{color:var(--bh-muted,#a1a1aa)}
+.bh-adm .bh-hd-note{margin:0;padding:.6rem .8rem;border-radius:10px;background:rgba(239,68,68,.08);color:#fca5a5;font-size:.88rem}

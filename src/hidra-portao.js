@@ -14,7 +14,8 @@ const REASON={
   "sem-pc":"Instale o Hidra AC e conecte este PC à sua conta.",
   desligado:"Abra o Hidra AC no seu PC. Ele precisa ficar ligado durante toda a partida.",
   desatualizado:"Seu Hidra AC está desatualizado. Baixe a versão nova.",
-  "nao-oficial":"Esse Hidra AC não é o oficial. Baixe de novo pelo link do Discord."
+  "nao-oficial":"Esse Hidra AC não é o oficial. Baixe de novo pelo link do Discord.",
+  teste:"Este PC está marcado como PC de teste da staff e não vale para campeonato. Abra o Hidra no PC em que você vai jogar."
 };
 
 /** O Hidra desta conta está pronto para a partida agora? {ok, reason, text, device}. */
@@ -25,8 +26,11 @@ function gate(discordId,{now=Date.now()}={}){
   if(hidra.activeBan({discordId:id}))return no("banido");
   const devices=store.all("SELECT * FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY last_seen DESC NULLS LAST",id);
   if(!devices.length)return no("sem-pc");
-  const live=devices.find(d=>hidra.isOnline(d,now));
-  if(!live)return no("desligado");
+  // PC de teste da staff (Fase 1) nunca libera a senha da sala.
+  const T=require("./hidra-pc-teste");
+  const online=devices.filter(d=>hidra.isOnline(d,now));
+  const live=online.find(d=>!T.isTestDevice(d.id,now));
+  if(!live)return no(online.length?"teste":"desligado");
   if(!hidra.versionAtLeast(live.app_version,hidra.POLICY.min_app_version))return no("desatualizado");
   const official=hidra.officialBuilds();
   if(official.size&&!official.has(String(live.build_hash||"").toLowerCase()))return no("nao-oficial");

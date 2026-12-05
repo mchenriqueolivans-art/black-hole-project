@@ -113,7 +113,7 @@ function playerCard(session,target,tournamentId){
 
 function wipeCard(session,back){
   return `<section class="bh-hd-ctl-card" aria-labelledby="hd-wipe-t"><div class="bh-hd-ctl-top"><h3 id="hd-wipe-t">Histórico</h3></div>
-    <p class="bh-hd-ctl-lead">Apaga alertas, prints, telagens e arquivos vistos de todos.</p>
+    <p class="bh-hd-ctl-lead">Apaga alertas, prints, telagens e arquivos vistos de todos. Ficam os alertas marcados “É cheat” e a prova de quem está banido.</p>
     <details class="bh-hd-ctl-wipe"><summary class="bh-hd-big" data-tone="danger-ghost">Limpar histórico de todos</summary>
       ${post(session,"/admin/hidra/limpar",back,{},`<p>Apaga os dados coletados de <b>todos</b> os jogadores. Não tem volta. PCs, banimentos, suspeitas e assinaturas continuam.</p>
         <label for="hd-wipe-c">Digite LIMPAR para confirmar</label><input class="bh-input" id="hd-wipe-c" name="confirmar" required autocomplete="off" pattern="[Ll][Ii][Mm][Pp][Aa][Rr]">

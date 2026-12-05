@@ -111,6 +111,36 @@ function downloadPage({inst=null,ban=null}={}){
 function adminKit(){return require("./admin");}
 const form=(session,action,fields,label,variant="ghost",back="")=>`<form method="post" action="${h(action)}" class="bh-hd-inline">${adminKit().csrf(session)}${back?`<input type="hidden" name="voltar" value="${h(back)}">`:""}${Object.entries(fields).map(([k,v])=>`<input type="hidden" name="${h(k)}" value="${h(String(v))}">`).join("")}${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
 
+/** Alertas: o que os PCs de teste pegaram nas últimas 24 h (fechado; não conta em nada). */
+function testLog(now){
+  let list=[];try{list=require("../../src/hidra-pc-teste").recentFindings({now});}catch{list=[];}
+  if(!list.length)return "";
+  const rows=list.map(f=>`<li>${sev(f.severity)}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:""}<small>${h(f.device_name||"PC")} · ${h(ago(f.last_seen,now))}${f.hits>1?` · ${Number(f.hits)}×`:""}</small></li>`).join("");
+  return `<details class="bh-hd-testlog"><summary>PC de teste: ${list.length} ${list.length===1?"achado":"achados"} nas últimas 24 h (não contam em nada)</summary><ul>${rows}</ul></details>`;
+}
+/** Selo "TESTE" ao lado do nome do PC marcado como PC de teste da staff. */
+function testTag(deviceId){
+  try{return require("../../src/hidra-pc-teste").isTestDevice(deviceId)?'<span class="bh-hd-testtag" title="PC de teste da staff: os achados ficam fora dos Alertas, do Suspeito e do Discord">TESTE</span>':"";}
+  catch{return "";}
+}
+/**
+ * PC de teste (Fase 1): só o dono vê e marca. Testar o Hidra sem desligar o Hidra System nem apagar a prova dos outros.
+ */
+function testPcPanel(session,d,back){
+  const T=require("../../src/hidra-pc-teste");
+  if(!T.canMark(session.userId))return "";
+  const {panel,table}=adminKit();
+  const now=Date.now();
+  const rows=d.devices.filter(x=>!x.revoked_at).map(x=>{
+    const t=T.testOf(x.id,now);
+    return `<tr><td><b>${h(x.device_name||"PC")}</b>${t?testTag(x.id):""}<small class="bh-hd-sub">${t?"teste até "+h(when(t.until)):"PC normal"}</small></td>
+      <td>${t?form(session,"/admin/hidra/pc-teste",{device_id:x.id,acao:"tirar"},"Tirar marca de teste","ghost",back)
+        :form(session,"/admin/hidra/pc-teste",{device_id:x.id,acao:"marcar"},"Marcar como PC de teste","ghost",back)}</td></tr>`;
+  }).join("");
+  return panel("PC de teste (só o dono)",table("PCs de teste",'<th>PC</th><th></th>',rows,"Nenhum PC conectado.",2),
+    {hint:"Para testar o Hidra sem desligar o Hidra System. Tudo o que esse PC mandar fica gravado, mas já descartado como \"PC de teste\": não aparece nos Alertas, não deixa Suspeito, não avisa o Discord e não bane sozinho. Banir esta conta não bane as peças do PC nem chama os outros jogadores. O PC de teste não libera a senha da sala. A marca cai sozinha em 7 dias.",flush:true});
+}
+
 /** Falso alarme que ensina (Fase 1): "Não avisar mais" neste PC ou em todos. Só onde a regra deixa (ver canLearn). */
 function learnForm(session,f,back){
   if(f.status&&f.status!=="open")return "";
@@ -380,7 +410,7 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Da
   const back=alertsHref({grav,jogo,torneio:tournamentId,q});
   const highs=scoped.filter(f=>f.severity==="high").length,mediums=scoped.length-highs;
   // Só médios e graves, como a lista (os leves nunca aparecem aqui).
-  const reviewed=store.row("SELECT COUNT(*) n FROM hidra_findings WHERE status<>'open' AND severity IN ('medium','high') AND decided_at>=?",hidra.lastMidnightBrt(now)).n;
+  const reviewed=store.row("SELECT COUNT(*) n FROM hidra_findings WHERE status<>'open' AND severity IN ('medium','high') AND COALESCE(decided_by,'')<>'hidra-teste' AND decided_at>=?",hidra.lastMidnightBrt(now)).n;
   const filtered=Boolean(grav||jogo||tournamentId||q);
   const paused=hidra.isPaused();
 
@@ -425,7 +455,7 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Da
   const cut=matched.length>SHOW?`<p class="bh-hd-sub">Mostrando os ${SHOW} mais importantes de ${matched.length}. Revise estes para ver os próximos.</p>`:"";
   const fail=hidra.discordFail();
   const discordBar=fail?`<p class="bh-hd-warnbar" role="status"><b>Aviso no Discord não saiu</b> (${h(fail.why)}, ${h(ago(fail.at,now))}). Os alertas continuam aqui no painel.</p>`:"";
-  return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${discordBar}${stats}${bar}${cut}${body}${require("./hidra-fila").limitsPanel(session,back)}`;
+  return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${discordBar}${stats}${bar}${cut}${body}${testLog(now)}${require("./hidra-fila").limitsPanel(session,back)}`;
 }
 
 /** Banidos (dono, 2026-12-05: "ajeitada leve, só a lista"): título no meio e a mesma lista limpa dos Jogadores. */
@@ -640,10 +670,11 @@ function adminPlayer(session,discordId,{tab=""}={}){
     content=panel("Análise automática",reviewBox(d),{hint:REVIEW_HINT})
       +panel("Teste de menu (revelar cheat escondido)",table("PCs do jogador",'<th>PC</th><th>Jogo aberto</th><th></th>',pcs,"Nenhum PC conectado.",3),{hint:MENU_HINT,flush:true})
       +`<div id="banimento">${panel("Banimento",banBox,{hint:"Bane a conta e os PCs já pareados por ela. Revise os prints e avisos antes. Dá para desfazer."})}</div>`
-      +panel("Apagar dados deste jogador",require("./hidra-jogadores").wipePlayerButton(session,d.discord_id,back),{hint:"Apaga alertas, prints, telagens e arquivos vistos só deste jogador. O PC continua conectado."});
+      +testPcPanel(session,d,back)
+      +panel("Apagar dados deste jogador",require("./hidra-jogadores").wipePlayerButton(session,d.discord_id,back),{hint:"Apaga alertas, prints, telagens e arquivos vistos só deste jogador. O PC continua conectado. Ficam os alertas marcados “É cheat”; jogador banido não pode ser limpo enquanto o ban estiver ativo (é a prova)."});
   }else{
     const devices=d.devices.map(x=>`<tr>
-      <td><b>${h(x.device_name||"PC")}</b><small class="bh-hd-sub">v${h(x.app_version||"?")} · pareado ${h(when(x.created_at))}${x.revoked_at?" · desconectado":""}</small></td>
+      <td><b>${h(x.device_name||"PC")}</b>${testTag(x.id)}<small class="bh-hd-sub">v${h(x.app_version||"?")} · pareado ${h(when(x.created_at))}${x.revoked_at?" · desconectado":""}</small></td>
       <td>${x.revoked_at?"—":x.online?"Conectado":"Último sinal "+h(ago(x.last_seen,now))}</td>
       <td>${h(gameName(x.online?x.game_id:null))}</td>
       <td>${x.services.length?x.services.map(s=>`<span class="${s.running?"":"bh-hd-warn"}">${h(s.name)}${s.running?"":" ("+(s.start==="disabled"?"desativado":"parado")+")"}</span>`).join(", "):"—"}</td>
