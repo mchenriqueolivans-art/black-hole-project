@@ -411,6 +411,23 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Da
   return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${stats}${bar}${cut}${body}${require("./hidra-fila").limitsPanel(session,back)}`;
 }
 
+/** Banidos (dono, 2026-12-05: "ajeitada leve, só a lista"): título no meio e a mesma lista limpa dos Jogadores. */
+function bannedTab(session,banned,back){
+  const rows=banned.map(b=>{
+    const id=String(b.discord_id);
+    return `<li><div class="bh-hd-pl" data-tone="high">
+      <span class="bh-hd-pl-av" aria-hidden="true">${h(require("./hidra-jogadores").initialOf(b.name))}</span>
+      <span class="bh-hd-pl-who"><span class="bh-hd-pl-line"><a class="bh-hd-pl-name" href="/admin/hidra/jogador/${h(id)}">${h(b.name)}</a></span>
+        <small>${h(b.reason||"Sem motivo anotado")}</small></span>
+      <span class="bh-hd-pl-facts">desde <b>${h(when(b.created_at))}</b></span>
+      ${form(session,"/admin/hidra/desbanir",{discord_id:id},"Tirar banimento","ghost",back)}</div></li>`;
+  }).join("");
+  const body=rows?`<ul class="bh-hd-pls" aria-label="Banidos do Hidra AC">${rows}</ul>`
+    :`<div class="bh-hd-alempty">${ICON_SHIELD_OK}<h2>Ninguém banido</h2><p>Quando alguém for banido, aparece aqui.</p></div>`;
+  return `<h1 class="bh-hd-wallhead"><span>Banidos</span></h1>${body}
+    <p class="bh-hd-sub bh-hd-ban-note">O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.</p>`;
+}
+
 function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done="",grav="",jogo="",ver="",st=""}={}){
   const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
@@ -428,10 +445,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   else if(current==="assinaturas")content=require("./hidra-assinaturas").signaturesTab(session,back);
   else if(current==="auditoria")content=J.auditTab(session,{only:["acoes","acessos"].includes(auditType)?auditType:""});
   else if(current==="alertas")content=alertsTab(session,{tournamentId,q,grav,jogo,ver});
-  else content=panel("Banidos do Hidra AC",table("Banidos",'<th>Jogador</th><th>Motivo</th><th>Desde</th><th>Ação</th>',banned.map(b=>`<tr>
-      <td><a href="/admin/hidra/jogador/${h(b.discord_id)}">${h(b.name)}</a></td><td>${h(b.reason)}</td><td>${h(when(b.created_at))}</td>
-      <td>${form(session,"/admin/hidra/desbanir",{discord_id:b.discord_id},"Tirar banimento","ghost",back)}</td></tr>`).join(""),"Ninguém banido.",4),
-    {hint:"O banimento pega a conta e os PCs dela (basta 2 das 3 peças do PC baterem). Tirar o banimento libera os dois.",flush:true});
+  else content=bannedTab(session,banned,back);
   const TITLES={"ao-vivo":["Ao vivo",""],telas:["Telas",""],
     alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
@@ -441,7 +455,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
   // Sem a faixa "Hidra System desligado" nas abas (dono, 2026-12-04: aviso que fica aparecendo é poluição); o estado fica nos Controles do Ao vivo.
   // Telas agora fica no menu como as outras abas (dono, 2026-12-04): para ganhar espaço, recolha o menu clicando na logo.
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:["telas","alertas","jogadores"].includes(current)?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:["telas","alertas","jogadores","banidos"].includes(current)?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 

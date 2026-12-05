@@ -721,3 +721,9 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
   .bh-adm .bh-hd-pl-alert{order:3}
 }
 @media (prefers-reduced-motion:reduce){.bh-adm .bh-hd-pl,.bh-adm .bh-hd-pl-go{transition:none}.bh-adm .bh-hd-pl:hover .bh-hd-pl-go{transform:none}}
+/* Banidos (dono, 2026-12-05): mesma lista dos Jogadores, com o nome como link e o botão Tirar banimento. */
+.bh-adm a.bh-hd-pl-name{text-decoration:none}
+.bh-adm a.bh-hd-pl-name:hover{text-decoration:underline;text-underline-offset:3px}
+.bh-adm .bh-hd-pl .bh-hd-inline{flex:none;margin:0}
+.bh-adm .bh-hd-ban-note{max-width:none;margin:.8rem .2rem 0;text-align:center}
+@media (max-width:720px){.bh-adm .bh-hd-pl .bh-hd-inline{order:4;margin-left:3.2rem}}

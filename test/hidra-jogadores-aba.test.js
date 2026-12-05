@@ -67,3 +67,17 @@ test("contador filtra; clicar de novo tira; busca mantém o filtro e o vazio exp
   const q=await (await get("/admin/hidra?aba=jogadores&q=Teo&st=online")).text();
   assert.match(q,/href="\/admin\/hidra\?aba=jogadores&amp;st=alerta&amp;q=Teo"/,"contadores mantêm a busca");
 });
+
+test("aba Banidos: título no meio, lista limpa com motivo e Tirar banimento; vazio explica",async()=>{
+  const empty=await (await get("/admin/hidra?aba=banidos")).text();
+  assert.match(empty,/class="bh-hd-wallhead"><span>Banidos<\/span>/);
+  assert.match(empty,/<h2>Ninguém banido<\/h2>/);
+  assert.doesNotMatch(empty,/<table/);
+  hidra.ban(org,teo,"Cheat confirmado na telagem");
+  const html=await (await get("/admin/hidra?aba=banidos")).text();
+  assert.ok(html.includes(`<a class="bh-hd-pl-name" href="/admin/hidra/jogador/${teo}">Teo Quieto</a>`));
+  assert.match(html,/Cheat confirmado na telagem/);
+  assert.match(html,/action="\/admin\/hidra\/desbanir"/);
+  assert.match(html,/Tirar banimento/);
+  hidra.unban?.(org,teo);
+});

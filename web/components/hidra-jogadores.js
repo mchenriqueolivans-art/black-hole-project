@@ -197,4 +197,4 @@ function auditTab(session,{only=""}={}){
     {hint:"Últimos 300 registros. Acessos contam uma vez a cada 10 minutos por pessoa e jogador. Em destaque: ações que apagam dados, banem ou mudam regras.",flush:true});
 }
 
-module.exports={pausedBanner,playersTab,pcInfoPanel,wipePlayerButton,auditTab,auditLabel};
+module.exports={initialOf,pausedBanner,playersTab,pcInfoPanel,wipePlayerButton,auditTab,auditLabel};
