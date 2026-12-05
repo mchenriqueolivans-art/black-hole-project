@@ -55,16 +55,17 @@ function verdicts({now=Date.now(),discordId=null}={}){
   // discordId: só uma conta (usado a cada alerta novo, para ligar a análise sozinha sem varrer todo mundo).
   const one=discordId!=null?" AND discord_id=?":"",args=discordId!=null?[String(discordId)]:[];
   for(const r of store.all("SELECT DISTINCT discord_id FROM hidra_devices WHERE 1=1"+one,...args))
-    out.set(String(r.discord_id),{discord_id:String(r.discord_id),verdict:"limpo",graves:0,medios:0,leves:0,reasons:[],last_alert:null,ban:null,manual:null});
-  // Alertas abertos recentes, agrupados por motivo (código + nome), do mais grave para o mais leve.
-  const rows=store.all(`SELECT discord_id,code,label,severity,COUNT(*) n,MAX(last_seen) last
-      FROM hidra_findings WHERE status='open' AND severity IN ('low','medium','high') AND last_seen>=?${one}
+    out.set(String(r.discord_id),{discord_id:String(r.discord_id),verdict:"limpo",graves:0,medios:0,leves:0,confirmados:0,reasons:[],last_alert:null,ban:null,manual:null});
+  // Alertas abertos (e os marcados "É cheat", que continuam contando: Fase 1, 2026-12-05) recentes, agrupados por motivo (código + nome), do mais grave para o mais leve.
+  const rows=store.all(`SELECT discord_id,code,label,severity,COUNT(*) n,SUM(status='confirmed') ok,MAX(last_seen) last
+      FROM hidra_findings WHERE status IN ('open','confirmed') AND severity IN ('low','medium','high') AND last_seen>=?${one}
       GROUP BY discord_id,code,label,severity ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,n DESC`,since,...args);
   for(const r of rows){
     const v=out.get(String(r.discord_id));
     if(!v)continue;
     if(r.severity==="high")v.graves+=Number(r.n);else if(r.severity==="medium")v.medios+=Number(r.n);else v.leves+=Number(r.n);
-    v.reasons.push({code:r.code,label:r.label,severity:r.severity,count:Number(r.n)});
+    v.confirmados+=Number(r.ok||0);
+    v.reasons.push({code:r.code,label:r.label,severity:r.severity,count:Number(r.n),confirmed:Number(r.ok||0)});
     v.last_alert=Math.max(v.last_alert||0,Number(r.last));
   }
   for(const b of store.all("SELECT discord_id,reason,created_by,created_at FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL"+one,...args)){
@@ -86,7 +87,7 @@ function verdicts({now=Date.now(),discordId=null}={}){
   return out;
 }
 function verdictOf(discordId,opts={}){
-  return verdicts({...opts,discordId}).get(String(discordId))||{discord_id:String(discordId),verdict:"limpo",graves:0,medios:0,leves:0,reasons:[],last_alert:null,ban:null,manual:null};
+  return verdicts({...opts,discordId}).get(String(discordId))||{discord_id:String(discordId),verdict:"limpo",graves:0,medios:0,leves:0,confirmados:0,reasons:[],last_alert:null,ban:null,manual:null};
 }
 /** Quantos Limpo / Suspeito / Detectado agora (o "medir" do plano). */
 function summary(opts){
@@ -108,7 +109,7 @@ function release(adminId,discordId,{note="",now=Date.now()}={}){
   const id=String(discordId||"");
   if(!/^\d{16,22}$/.test(id))throw new hidra.HidraError(400,"invalid_account","Conta inválida.");
   const text=("Liberado na fila de revisão"+(String(note||"").trim()?": "+String(note).trim():"")).slice(0,300);
-  const r=store.run("UPDATE hidra_findings SET status='dismissed',decided_by=?,decided_at=?,note=? WHERE discord_id=? AND status='open' AND severity IN ('low','medium','high')",
+  const r=store.run("UPDATE hidra_findings SET status='dismissed',decided_by=?,decided_at=?,note=? WHERE discord_id=? AND status IN ('open','confirmed') AND severity IN ('low','medium','high')",
     String(adminId),now,text,id);
   // Liberar também tira a suspeita marcada à mão: a staff olhou e a conta volta a Limpo.
   const m=store.run("UPDATE hidra_suspects SET lifted_by=?,lifted_at=? WHERE discord_id=? AND lifted_at IS NULL",String(adminId),now,id);

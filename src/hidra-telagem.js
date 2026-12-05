@@ -208,7 +208,8 @@ function loadReport(id){
   try{return {row,data:JSON.parse(zlib.gunzipSync(require("./hidra-crypto").open(fs.readFileSync(full))).toString("utf8"))};}catch{return null;}
 }
 function purgeOld(now=Date.now()){
-  const old=store.all("SELECT id,file FROM hidra_reports WHERE created_at<?",now-KEEP_MS);
+  // Fase 1 (2026-12-05): telagem de conta banida não vence enquanto o ban estiver ativo (é a prova).
+  const old=store.all("SELECT id,file FROM hidra_reports WHERE created_at<? AND discord_id NOT IN (SELECT discord_id FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND discord_id IS NOT NULL)",now-KEEP_MS);
   for(const r of old){
     if(/^[\w.-]+\.json\.gz$/.test(r.file))try{fs.unlinkSync(path.join(dir(),r.file));}catch{/* já apagado */}
     store.run("DELETE FROM hidra_reports WHERE id=?",r.id);

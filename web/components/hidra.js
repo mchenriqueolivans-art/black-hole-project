@@ -47,6 +47,7 @@ const CODE_LABEL={
   HW_LINK_BANNED:"Peça de PC de conta banida",DISCORD_CHEAT_GUILD:"Está em Discord de cheat",
   APP_FLOOD:"App mandando dados demais",APP_UPLOAD_LOSS:"Prints não estão chegando",APP_SUSPENDED:"Hidra AC foi congelado (processo suspenso)",HEARTBEAT_GAP:"Hidra AC ficou sem falar com o site",
   APP_CLOSED_IN_GAME:"Fechou o Hidra AC com o jogo aberto",APP_SILENT_IN_GAME:"Hidra AC parou de responder com o jogo aberto",
+  GAME_NOT_SEEN:"Jogo do campeonato não abriu no PC do Hidra",APP_OFFLINE_IN_MATCH:"Hidra AC sumiu depois da senha da sala",
   REPORT_FLAG:"Telagem",HASH_MATCH:"Arquivo de cheat já conhecido",STRING_MATCH:"Texto de cheat dentro de um executável",
   // v1.11: queda do Hidra, cabo de pânico e limpeza durante a análise.
   APP_KILLED:"Hidra AC encerrado à força",APP_CRASHED:"Hidra AC travou (erro do app)",PC_POWER_CUT:"PC desligou de repente (tomada/botão)",
@@ -184,10 +185,13 @@ function screensTab(session,tournamentId,back,demo=0){
 }
 
 /** Alerta que aponta para um arquivo já visto (com impressão digital): "Marcar arquivo como cheat". */
-function markFileButton(session,f,back){
+function markFileButton(session,f,back,{alertOnly=false}={}){
   const sha=require("../../src/hidra-assinaturas").shaForPath(f.device_id,f.detail);
   if(!sha)return "";
   const sig=require("../../src/store").row("SELECT id,auto_ban FROM hidra_signatures WHERE kind='hash' AND value=? AND removed_at IS NULL",sha);
+  // Fase 1 (2026-12-05): no alerta só "Marcar como cheat" (só alerta). "Hacker confirmado" (bane sozinho) fica na
+  // página de Executáveis do PC, longe do botão "É cheat", para ninguém banir no clique errado.
+  if(alertOnly&&!sig?.auto_ban)return sig?'<span class="bh-hd-sev" data-sev="medium">Marcado como cheat · só alerta</span>':require("./hidra-assinaturas").markForm(session,sha,f.label||"Arquivo marcado como cheat",back);
   return require("./hidra-assinaturas").fileActions(session,sha,f.label||"Arquivo marcado como cheat",back,{signatureId:sig?.id,autoBan:sig?.auto_ban});
 }
 
@@ -292,7 +296,7 @@ function alertRow(session,f,back,now){
         <p class="bh-hd-al-meta">${meta}</p>
         ${more?`<details class="bh-hd-al-more"><summary>Detalhes</summary>${more}</details>`:""}
       </div>
-      <div class="bh-hd-al-act">${form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar","ghost",back)}${form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)}${markFileButton(session,f,back)}</div>
+      <div class="bh-hd-al-act">${form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar","ghost",back)}${form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"É cheat","danger",back)}${markFileButton(session,f,back,{alertOnly:true})}</div>
     </li>`;
 }
 
@@ -335,7 +339,7 @@ function suspectGroups(session,list,backFor,openId,days){
   return list.map(v=>{
     const back=backFor(v.discord_id);
     const worst=v.manual||v.graves?"high":v.medios?"medium":"low";
-    const pill=v.manual&&!v.leves?"marcado pela staff":v.leves+" "+(v.leves===1?"aviso leve":"avisos leves");
+    const pill=v.confirmados?v.confirmados+" "+(v.confirmados===1?"marcado É cheat":"marcados É cheat"):v.manual&&!v.leves?"marcado pela staff":v.leves+" "+(v.leves===1?"aviso leve":"avisos leves");
     const initial=(Array.from(String(v.name||"?").trim())[0]||"?").toUpperCase();
     const rows=v.reasons.map(r=>{
       const kind=CODE_LABEL[r.code]||r.code,extra=r.label&&r.label!==kind?r.label:"";
@@ -344,7 +348,7 @@ function suspectGroups(session,list,backFor,openId,days){
     }).join("");
     return `<details class="bh-hd-alg" data-sev="${worst}" id="al-${h(v.discord_id)}"${v.discord_id===openId?" open":""}>
       <summary class="bh-hd-alg-head"><span class="bh-hd-alg-av" aria-hidden="true">${h(initial)}</span>
-        <span class="bh-hd-alg-who"><span class="bh-hd-alg-line"><b>${h(v.name)}</b><span class="bh-hd-alg-count">${h(pill)}</span><span class="bh-hd-alg-sus">Suspeito</span></span><small>sem alerta grave ou médio aberto</small></span>
+        <span class="bh-hd-alg-who"><span class="bh-hd-alg-line"><b>${h(v.name)}</b><span class="bh-hd-alg-count">${h(pill)}</span><span class="bh-hd-alg-sus">Suspeito</span></span><small>${v.confirmados?"já revisado: a staff marcou É cheat":"sem alerta grave ou médio aberto"}</small></span>
         <span class="bh-hd-alg-go"><span class="is-closed">Avaliar</span><span class="is-open">Fechar</span>${CHEVRON}</span></summary>
       <ul class="bh-hd-als">${rows}</ul>
       ${groupFoot(session,v.discord_id,back,true)}</details>`;
@@ -369,6 +373,7 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Da
   // Só médios e graves, como a lista (os leves nunca aparecem aqui).
   const reviewed=store.row("SELECT COUNT(*) n FROM hidra_findings WHERE status<>'open' AND severity IN ('medium','high') AND decided_at>=?",hidra.lastMidnightBrt(now)).n;
   const filtered=Boolean(grav||jogo||tournamentId||q);
+  const paused=hidra.isPaused();
 
   // Contadores: Graves e Médios também filtram (clicar de novo tira o filtro).
   const stat=(key,label,n,tone)=>{
@@ -406,9 +411,12 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Da
   const cards=(list.length?alertGroups(session,list,backFor,now,String(ver||""),verdicts):"")+suspectGroups(session,quiet,backFor,String(ver||""),days);
   const body=cards?`<div class="bh-hd-algs">${cards}</div>`
     :all.length?empty(ICON_FILTER_OFF,"Nada com esses filtros",`Há ${all.length} ${all.length===1?"alerta aberto":"alertas abertos"} fora deste filtro.`,'<a class="bh-hd-albar-clear" href="/admin/hidra?aba=alertas">Limpar filtros</a>')
+    :paused?empty(ICON_FILTER_OFF,"Hidra System desligado","Sem alertas porque o Hidra não está conferindo nada agora. Ligue em Ao vivo → Iniciar Hidra System.")
     :empty(ICON_SHIELD_OK,"Tudo limpo","Nenhum alerta grave ou médio esperando revisão.");
   const cut=matched.length>SHOW?`<p class="bh-hd-sub">Mostrando os ${SHOW} mais importantes de ${matched.length}. Revise estes para ver os próximos.</p>`:"";
-  return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${stats}${bar}${cut}${body}${require("./hidra-fila").limitsPanel(session,back)}`;
+  const fail=hidra.discordFail();
+  const discordBar=fail?`<p class="bh-hd-warnbar" role="status"><b>Aviso no Discord não saiu</b> (${h(fail.why)}, ${h(ago(fail.at,now))}). Os alertas continuam aqui no painel.</p>`:"";
+  return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${discordBar}${stats}${bar}${cut}${body}${require("./hidra-fila").limitsPanel(session,back)}`;
 }
 
 /** Banidos (dono, 2026-12-05: "ajeitada leve, só a lista"): título no meio e a mesma lista limpa dos Jogadores. */
@@ -599,17 +607,17 @@ function adminPlayer(session,discordId,{tab=""}={}){
   }else if(current==="avisos"){
     const rows=alerts.map(f=>{const p=probePrint(d.prints,f)||printNear(d.prints,f.first_seen);
       return `<li class="bh-hd-aviso" data-sev="${h(f.severity)}"><div class="bh-hd-aviso-text">
-        <div class="bh-hd-aviso-top">${sev(f.severity)}<time>${h(when(f.first_seen))}</time>${f.status!=="open"?`<span class="bh-hd-sub">${f.status==="dismissed"?"descartado":"confirmado"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
+        <div class="bh-hd-aviso-top">${sev(f.severity)}<time>${h(when(f.first_seen))}</time>${f.status!=="open"?`<span class="bh-hd-sub">${f.status==="dismissed"?"descartado":"marcado É cheat"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
         <b>${h(CODE_LABEL[f.code]||f.code)}</b>${extraLabel(f)?`<span class="bh-hd-sub">${h(extraLabel(f))}</span>`:""}
         ${f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:""}${probeSummary(f)}${probeStrip(d.prints,f)}
         <p class="bh-hd-sub">${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(stamp(f.last_seen))}`:""}</p>
         <div class="bh-hd-actions">${f.status==="open"
-          ?form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"Confirmar","danger",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+markFileButton(session,f,back)
+          ?form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"É cheat","danger",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+markFileButton(session,f,back,{alertOnly:true})
           :form(session,"/admin/hidra/achado",{id:f.id,acao:"reopen"},"Reabrir","ghost",back)}</div></div>
         ${p?`<a class="bh-hd-aviso-shot" href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener"><img src="/admin/hidra/print/${Number(p.id)}" alt="Print do momento" loading="lazy" width="320" height="180"><b class="bh-hd-shot-time">${h(stamp(p.created_at))} · print do momento</b></a>`
           :'<span class="bh-hd-aviso-shot is-empty">Sem print deste momento</span>'}</li>`;}).join("");
     content=panel("Avisos",rows?`<ul class="bh-hd-avisos">${rows}</ul>`:'<p class="bh-adm-empty">Nenhum aviso médio ou grave.</p>',
-      {hint:"Avisos médios e graves, com o print tirado no momento. Confirmar não bane: para banir, use \"Marcar como cheater\" no topo."});
+      {hint:"Avisos médios e graves, com o print tirado no momento. “É cheat” não bane, mas o alerta continua contando no Suspeito. Para banir, use \"Marcar como cheater\" no topo."});
   }else if(current==="discord"){
     content=discordTab(session,d,dc,back);
   }else if(current==="acoes"){

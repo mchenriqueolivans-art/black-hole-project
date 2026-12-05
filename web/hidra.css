@@ -727,3 +727,6 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-pl .bh-hd-inline{flex:none;margin:0}
 .bh-adm .bh-hd-ban-note{max-width:none;margin:.8rem .2rem 0;text-align:center}
 @media (max-width:720px){.bh-adm .bh-hd-pl .bh-hd-inline{order:4;margin-left:3.2rem}}
+/* Fase 1: aviso do Discord que não saiu (o "Tudo limpo" com o System desligado virou a tela vazia própria) */
+.bh-adm .bh-hd-warnbar{margin:0 0 1rem;padding:.8rem 1rem;border:1px solid rgba(255,77,94,.55);border-radius:12px;background:rgba(255,77,94,.12);color:#ffd6da;text-align:center;line-height:1.5}
+.bh-adm .bh-hd-warnbar b{color:#ff6b78}

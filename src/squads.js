@@ -589,6 +589,8 @@ function view(me,roomId,session=null,now=Date.now()){
       const gate=required?require("./hidra-portao").gate(String(me),{now}):null;
       if(gate)lobby.gate={ok:gate.ok,reason:gate.reason,text:gate.text};
       if(lobby.has_password&&(!gate||gate.ok))lobby.password=String(t.room_password);
+      // Fase 1 do Hidra: a senha saiu → vigia da partida confere se o jogo abre neste PC.
+      if(lobby.password&&gate?.ok)try{require("./hidra-portao").recordDelivery(t,String(me),gate.device,{now});}catch(error){console.error("[HIDRA] vigia da partida:",error.message);}
     }
   }
   const paidCents=tits.reduce((s,m)=>s+(m.paid_at?(owed.get(m.discord_id)||0):0),0);

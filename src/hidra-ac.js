@@ -54,7 +54,7 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // Religamento automático dos serviços obrigatórios.
   "SERVICE_RESTORED","SERVICE_TURNED_OFF_DURING_RUN",
   // Destaque do relatório de telagem (gerado no servidor por src/hidra-telagem.js).
-  "REPORT_FLAG",
+  "REPORT_FLAG","GAME_NOT_SEEN","APP_OFFLINE_IN_MATCH",
   // Segurança (servidor): app modificado, sinal de outro PC, Hidra fechado/derrubado com o jogo aberto.
   // Memória que aprende (src/hidra-memoria.js): peça de PC de banido e Discord de cheat marcado pela staff.
   "HW_LINK_BANNED","DISCORD_CHEAT_GUILD",
@@ -550,13 +550,36 @@ function setPaused(adminId,on,{now=Date.now()}={}){
 const AUTO_PROBE_DELAY_MS=45*1000;  // espera o jogo carregar (menu de cheat costuma entrar depois)
 const GAME_GAP_MS=3*60000;          // jogo sumido por mais que isso = partida nova
 const gameRuns=new Map();           // id do PC -> {game,start,last,done}
+/*
+ * Fase 1 (2026-12-05): o "já testou nesta partida" ficava só na memória e cada deploy reiniciava a conta — todo PC
+ * com jogo aberto levava outro teste de menu (e as teclas no meio da partida). Agora o teste feito fica anotado em
+ * hidra_settings('menu-probe:<PC>'); nos 10 primeiros minutos depois de o servidor subir, partida do mesmo jogo
+ * testada nas últimas 3 h conta como a mesma partida.
+ */
+const BOOT_AT=Date.now();
+const PROBE_RESUME_MS=10*60000,PROBE_SAME_MATCH_MS=3*3600000;
+function probedBeforeBoot(deviceId,game,now){
+  if(now-BOOT_AT>PROBE_RESUME_MS)return false;
+  try{
+    const v=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?","menu-probe:"+deviceId)?.value||"null");
+    return Boolean(v&&v.game===game&&now-Number(v.at||0)<PROBE_SAME_MATCH_MS);
+  }catch{return false;}
+}
+function rememberProbe(deviceId,game,now){
+  try{store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,NULL,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`,"menu-probe:"+deviceId,JSON.stringify({game,at:now}),now);}
+  catch(error){console.error("[HIDRA] teste de menu:",error.message);}
+}
 function autoMenuProbeDue(deviceId,game,now=Date.now()){
   if(!game){return false;}
   let run=gameRuns.get(deviceId);
-  if(!run||run.game!==game||now-run.last>GAME_GAP_MS){run={game,start:now,last:now,done:false};gameRuns.set(deviceId,run);}
+  if(!run||run.game!==game||now-run.last>GAME_GAP_MS){
+    run={game,start:now,last:now,done:!gameRuns.has(deviceId)&&probedBeforeBoot(deviceId,game,now)};gameRuns.set(deviceId,run);
+  }
   run.last=now;
   if(run.done||now-run.start<AUTO_PROBE_DELAY_MS)return false;
   run.done=true;
+  rememberProbe(deviceId,game,now);
   if(gameRuns.size>5000)for(const [k,v] of gameRuns)if(now-v.last>GAME_GAP_MS)gameRuns.delete(k);
   return true;
 }
@@ -657,7 +680,16 @@ function securityChecks(device,body,now){
  * que alguém faz para jogar com cheat sem ser visto. v1.11: também durante a ANÁLISE da staff, com ou sem jogo
  * (é a hora do "cabo de pânico"), e aí é grave. Um alerta por queda (watch_flagged_seen = o último sinal acusado).
  */
+/*
+ * Fase 1 (2026-12-05): carência de 3 min depois de o servidor subir. No deploy os PCs ficam sem resposta por um
+ * minuto e voltam sozinhos; sem a carência o vigia acusava "parou de responder" em todo mundo com jogo aberto.
+ * Quem não voltar depois da carência é acusado normalmente (o silêncio continua contando).
+ */
+// Nos testes (node --test) a carência é zero, a não ser que HIDRA_BOOT_GRACE_MS diga outra coisa.
+const BOOT_GRACE_MS=Number(process.env.HIDRA_BOOT_GRACE_MS??(process.env.NODE_TEST_CONTEXT?0:3*60000));
+const inBootGrace=now=>now-BOOT_AT<BOOT_GRACE_MS;
 function watchdog(now=Date.now()){
+  if(inBootGrace(now))return 0;
   const rows=store.all(`SELECT * FROM hidra_devices WHERE revoked_at IS NULL AND last_seen BETWEEN ? AND ?
       AND (game_id IS NOT NULL OR (stopped_at IS NULL AND COALESCE(review_until,0)>=last_seen))
       AND COALESCE(watch_flagged_seen,0)<>last_seen`,now-15*60000,now-ONLINE_MS);
@@ -682,6 +714,8 @@ function watchdog(now=Date.now()){
     store.run("UPDATE hidra_devices SET game_id=NULL,watch_flagged_seen=last_seen WHERE id=?",d.id);
     if(f)n++;
   }
+  // Fase 1: vigia da partida ligado à senha da sala (src/hidra-portao.js).
+  try{n+=require("./hidra-portao").matchWatch({now});}catch(error){console.error("[HIDRA] vigia da partida:",error.message);}
   return n;
 }
 
@@ -859,6 +893,21 @@ function weighCleanup(row,code,severity,label,detail,now){
   return {severity,label,detail};
 }
 
+/*
+ * "Contexto do PC" (Fase 1, 2026-12-05): no PC de teste ~3/4 dos alertas eram ruído. Fora da partida e fora da
+ * análise da staff, estes viram informativos (ficam na página do jogador, não somam no Suspeito nem tocam o painel):
+ * Prefetch vazio/desligado e PCA desligado (otimizadores fazem isso), e telagem MÉDIA de arquivo em pasta
+ * temporária ou de instalador do Windows. Com o jogo aberto ou durante a análise, continuam como estavam.
+ */
+const CONTEXT_CODES=new Set(["PREFETCH_EMPTY","PREFETCH_DISABLED","PCA_DISABLED"]);
+const NOISY_DIR=/^(?:\\\\\?\\)?[a-z]:\\(?:windows\\(?:temp|installer|softwaredistribution)\\|users\\[^\\]+\\appdata\\local\\temp\\)/i;
+function pcContext(row,code,severity,label,detail){
+  if(row?.game_id||/^Durante a análise/.test(label)||severity==="info")return {severity,detail};
+  const noisy=CONTEXT_CODES.has(code)
+    ||(code==="REPORT_FLAG"&&severity==="medium"&&NOISY_DIR.test(String(detail||"").replace(/\//g,"\\")));
+  return noisy?{severity:"info",detail:clip(detail+" — contexto do PC (fora da partida)",300)}:{severity,detail};
+}
+
 // ---- jogadores ----------------------------------------------------------------------------------
 /** Todas as contas que já conectaram um PC (aba Jogadores), com busca por nome ou ID do Discord. */
 function players({q="",now=Date.now(),limit=500}={}){
@@ -900,21 +949,44 @@ function stop(device,{now=Date.now(),motivo=""}={}){
 // Achado GRAVE novo avisa o canal da staff (config.hidraChannel), no máximo 1 aviso por PC a cada
 // 5 min. Fogo-e-esquece: o Discord fora do ar não atrapalha o app. Nos testes, setNotifier troca o envio.
 const NOTIFY_GAP_MS=5*60*1000;
-const lastNotified=new Map();
+/*
+ * Fase 1 (2026-12-05): o aviso também sai para os MÉDIOS da partida (jogo aberto, ou caiu/fechou/sumiu o jogo depois
+ * da senha da sala). O "já avisei" só é gravado quando o Discord aceitou; falha fica em hidra_settings('discord_fail')
+ * e aparece no painel (antes o canal faltando deixava tudo calado). Tentativas ficam a 1 min uma da outra por PC.
+ */
+const NOTIFY_RETRY_MS=60*1000;
+const lastNotified=new Map(),lastTried=new Map();
 let notifier=null;
-function setNotifier(fn){notifier=fn;lastNotified.clear();}
+function setNotifier(fn){notifier=fn;lastNotified.clear();lastTried.clear();}
+function discordFail(){
+  try{const v=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key='discord_fail'")?.value||"null");return v&&v.at?v:null;}catch{return null;}
+}
+function saveDiscordState(ok,now){
+  try{
+    if(ok)store.run("DELETE FROM hidra_settings WHERE key='discord_fail'");
+    else store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES('discord_fail',?,NULL,?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`,
+      JSON.stringify({at:now,why:require("./config").config.hidraChannel?"o Discord recusou ou está fora do ar":"canal do Hidra não configurado (HIDRA_CHANNEL_ID)"}),now);
+  }catch(error){console.error("[HIDRA] estado do Discord:",error.message);}
+}
 function notifyStaff(device,list,now){
   if(!list.length)return;
   if(now-(lastNotified.get(device.id)||0)<NOTIFY_GAP_MS)return;
-  lastNotified.set(device.id,now);
+  if(now-(lastTried.get(device.id)||0)<NOTIFY_RETRY_MS)return;
+  lastTried.set(device.id,now);
+  const grave=list.some(f=>f.severity!=="medium");
   const base=String(require("./config").config.publicBaseUrl||"").replace(/\/+$/,"");
   const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id;
-  const alert={title:"Hidra AC · alerta grave: "+accountName(device.discord_id),
+  const alert={title:"Hidra AC · "+(grave?"alerta grave":"alerta na partida")+": "+accountName(device.discord_id),
     url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",
     fields:[["PC",device.device_name||"PC"],["Jogo aberto",POLICY.games.find(g=>g.id===game)?.name||"nenhum"],
       ...list.slice(0,5).map(f=>[f.label||f.code,f.detail||f.code])]};
   const send=notifier||require("./discord").sendHidraAlert;
-  Promise.resolve().then(()=>send(alert)).catch(()=>{/* Discord fora: o painel continua mostrando */});
+  Promise.resolve().then(()=>send(alert)).then(ok=>{
+    if(ok!==false)lastNotified.set(device.id,now);
+    else console.warn("[HIDRA] aviso no Discord não saiu (PC "+device.id+")");
+    saveDiscordState(ok!==false,now);
+  }).catch(error=>{console.warn("[HIDRA] aviso no Discord:",error?.message||error);saveDiscordState(false,now);});
 }
 
 // ---- achados ----------------------------------------------------------------------------------
@@ -925,12 +997,42 @@ function notifyStaff(device,list,now){
  * ("deve ignorar o Otimizador em específico nomeado de Black Hole"). Só pelas pastas deles, que exigem
  * administrador; nunca só pelo nome do arquivo (um cheat poderia se chamar HidraAC.exe ou BlackHole.exe).
  */
-const TRUSTED_DIRS=["\\program files\\hidraac\\","\\programdata\\hidraac\\","\\hidra-ac\\src\\hidraac\\","\\hidra-ac\\dist\\",
+/*
+ * Fase 1 (2026-12-05): a pasta tem de estar NA RAIZ do disco. Antes bastava o trecho aparecer em qualquer ponto
+ * do caminho, e "C:\Users\x\Program Files\HidraAC\cheat.exe" (pasta que qualquer um cria sem administrador)
+ * passava calado. Agora: todo caminho absoluto do texto tem de começar numa pasta da casa, logo depois da letra
+ * do disco; "..\" derruba; as pastas de desenvolvimento (hidra-ac\dist) só valem com HIDRA_TRUST_DEV=1.
+ */
+const TRUSTED_ROOTS=["\\program files\\hidraac\\","\\programdata\\hidraac\\",
   "\\program files\\blackhole\\","\\program files (x86)\\blackhole\\","\\programdata\\blackhole\\","\\programdata\\blackhole-"];
+const TRUSTED_ENV=["%programfiles%\\hidraac\\","%programdata%\\hidraac\\","%programfiles%\\blackhole\\",
+  "%programfiles(x86)%\\blackhole\\","%programdata%\\blackhole\\","%programdata%\\blackhole-"];
+const TRUSTED_DEV=["\\hidra-ac\\src\\hidraac\\","\\hidra-ac\\dist\\"];
+const PATH_START=/(?:\\\\\?\\)?(?:[a-z]:(?=\\)|\\device\\harddiskvolume\d+(?=\\)|%[a-z()0-9]+%(?=\\))/g;
+// ProgramData aceita pasta nova de qualquer usuário: lá só valem arquivos que não rodam (diário, logs, backups).
+// O .exe do Hidra e do Otimizador fica em Program Files, que exige administrador.
+const RUNNABLE=/\.(exe|dll|sys|scr|com|pif|bat|cmd|ps1|vbs|js|jse|wsf|msi|lnk|cpl|ocx|drv)\b/;
+const isProgramData=root=>root.includes("programdata");
 function trustedPath(text){
   const v=String(text||"").toLowerCase().replace(/\//g,"\\");
-  return Boolean(v)&&TRUSTED_DIRS.some(d=>v.includes(d));
+  if(!v||/\\\.\.(\\|$|\s)/.test(v))return false;
+  // Caminho de rede (\\servidor\...), \\.\ e \??\ nunca são da casa e derrubam o texto inteiro.
+  if(/\\\\(?!\?\\[a-z]:)/.test(v)||v.includes("\\??\\"))return false;
+  const starts=[...v.matchAll(PATH_START)];
+  if(!starts.length)return false;
+  const dev=process.env.HIDRA_TRUST_DEV==="1";
+  return starts.every((m,i)=>{
+    const piece=v.slice(m.index,i+1<starts.length?starts[i+1].index:v.length);
+    const env=piece.startsWith("%"),rest=env?piece:piece.slice(m[0].length);
+    const root=(env?TRUSTED_ENV:TRUSTED_ROOTS).find(d=>rest.startsWith(d));
+    if(root)return !(isProgramData(root)&&RUNNABLE.test(rest));
+    return dev&&TRUSTED_DEV.some(d=>rest.includes(d));
+  });
 }
+// Médios que avisam o Discord mesmo sem jogo aberto no momento (a partida está rolando).
+const MATCH_CODES=new Set(["APP_SILENT_IN_GAME","APP_CLOSED_IN_GAME","GAME_NOT_SEEN","APP_OFFLINE_IN_MATCH","APP_DISCONNECTED"]);
+// Achados fortes nunca são descartados pela pasta: o conteúdo do arquivo é que acusa, não o lugar.
+const NEVER_TRUSTED=new Set(["HASH_MATCH","STRING_MATCH","PE_PROFILE_MATCH","FINGERPRINT_NEAR","SELF_TAMPER","MODULE_SUSPICIOUS_DIR","CHEAT_PANEL"]);
 function addFindings(device,body,{now=Date.now()}={}){
   const list=Array.isArray(body?.findings)?body.findings:null;
   if(!list||list.length>50)throw new HidraError(400,"invalid_request","Envie de 1 a 50 achados.");
@@ -943,13 +1045,14 @@ function addFindings(device,body,{now=Date.now()}={}){
       if(!FINDING_CODES.has(code))continue;
       let severity=SEVERITIES.includes(f?.severity)?f.severity:"medium";
       let label=clip(f?.label,80),detail=clip(f?.detail,300);
-      if(!code.startsWith("APP_")&&trustedPath(detail))continue; // o próprio Hidra e o Otimizador BLACK HOLE
+      if(!code.startsWith("APP_")&&!NEVER_TRUSTED.has(code)&&trustedPath(detail))continue; // o próprio Hidra e o Otimizador BLACK HOLE
       if(code==="EVENTLOG_CLEARED"&&severity==="high"&&clearedBeforeActivation(device,detail)){
         severity="low";label="Registros limpos antes de ativar o Hidra";
         detail=clip(detail+" — antes de ativar o Hidra neste PC (pode ser o otimizador)",300);
       }
       // v1.11: limpeza de rastros durante a análise da staff vira grave (e média com o jogo aberto).
       ({severity,label,detail}=weighCleanup(fresh,code,severity,label,detail,now));
+      ({severity,detail}=pcContext(fresh,code,severity,label,detail));
       const key=sha256(code+"|"+label.toLowerCase()+"|"+detail.toLowerCase());
       const existing=store.row("SELECT id FROM hidra_findings WHERE device_id=? AND dedupe_key=? AND last_seen>? ORDER BY id DESC LIMIT 1",device.id,key,now-DEDUPE_MS);
       if(existing)store.run("UPDATE hidra_findings SET last_seen=?,hits=hits+1 WHERE id=?",now,existing.id);
@@ -958,7 +1061,7 @@ function addFindings(device,body,{now=Date.now()}={}){
         room--;
         store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,game_id,first_seen,last_seen,data_json)
           VALUES(?,?,?,?,?,?,?,?,?,?,?)`,device.id,device.discord_id,code,severity,label,detail,key,fresh?.game_id||null,now,now,JSON.stringify(cleanData(f?.data)));
-        if(severity==="high")graves.push({code,label,detail});
+        if(severity==="high"||(severity==="medium"&&(fresh?.game_id||MATCH_CODES.has(code))))graves.push({code,label,detail,severity});
         if(severity==="high"||severity==="medium"||severity==="low")alerted=true; // leves também somam (Frente 3)
       }
       accepted++;
@@ -1237,17 +1340,20 @@ function auditMidnight(now=Date.now()){
   return Number(store.run("DELETE FROM audit_logs WHERE event LIKE 'hidra.%' AND created_at<?",
     new Date(lastMidnightBrt(now)).toISOString().slice(0,19).replace("T"," ")).changes||0);
 }
+const BANNED_IDS="SELECT discord_id FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND discord_id IS NOT NULL";
 function purgeOld(now=Date.now()){
-  const old=store.all("SELECT id,file FROM hidra_prints WHERE created_at<?",now-PRINT_KEEP_MS);
+  // Fase 1: prints, telagens e alertas de conta banida não vencem enquanto o ban estiver ativo (são a prova).
+  const old=store.all(`SELECT id,file FROM hidra_prints WHERE created_at<? AND discord_id NOT IN (${BANNED_IDS})`,now-PRINT_KEEP_MS);
   for(const p of old){
     if(/^[\w.-]+\.jpg$/.test(p.file))try{fs.unlinkSync(path.join(printsDir(),p.file));}catch{/* já apagado */}
     store.run("DELETE FROM hidra_prints WHERE id=?",p.id);
   }
   store.run("DELETE FROM hidra_pair_codes WHERE expires_at<?",now-86400000);
+  store.run("DELETE FROM hidra_settings WHERE key LIKE 'menu-probe:%' AND updated_at<?",now-86400000);
   // O banco não cresce para sempre: avisos informativos/leves saem em 7 dias; médios e graves em 60 dias.
   // Alerta CONFIRMADO pela staff nunca sai sozinho (é a prova de um banimento).
-  store.run("DELETE FROM hidra_findings WHERE status!='confirmed' AND severity IN ('info','low') AND last_seen<?",now-FINDINGS_KEEP_LOW_MS);
-  store.run("DELETE FROM hidra_findings WHERE status!='confirmed' AND last_seen<?",now-FINDINGS_KEEP_MS);
+  store.run(`DELETE FROM hidra_findings WHERE status!='confirmed' AND severity IN ('info','low') AND last_seen<? AND discord_id NOT IN (${BANNED_IDS})`,now-FINDINGS_KEEP_LOW_MS);
+  store.run(`DELETE FROM hidra_findings WHERE status!='confirmed' AND last_seen<? AND discord_id NOT IN (${BANNED_IDS})`,now-FINDINGS_KEEP_MS);
   try{store.run("DELETE FROM hidra_rule_hits WHERE fired_at<?",now-FINDINGS_KEEP_LOW_MS);}catch{/* sem regras */}
   // Arquivos vistos há mais de 60 dias saem (os marcados como cheat continuam em hidra_signatures).
   store.run("DELETE FROM hidra_file_sightings WHERE last_seen<?",now-FINDINGS_KEEP_MS);
@@ -1258,5 +1364,5 @@ function purgeOld(now=Date.now()){
 
 module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,menuTestAll,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
   startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};

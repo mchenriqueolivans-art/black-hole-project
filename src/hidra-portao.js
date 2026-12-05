@@ -33,4 +33,59 @@ function gate(discordId,{now=Date.now()}={}){
   return {ok:true,reason:"pronto",text:"Hidra AC ligado. Tudo certo para a partida.",device:live};
 }
 
-module.exports={gate,REASON};
+/*
+ * Vigia da partida (Fase 1, 2026-12-05). O portão só olhava se o Hidra estava ligado na hora de mostrar a senha:
+ * Hidra no notebook e jogo em outro PC, ou Hidra bloqueado no firewall logo depois, passavam. Agora, quando a senha
+ * sai, fica anotado qual PC liberou (hidra_settings 'partida:<campeonato>:<conta>'). Depois disso:
+ *  - o jogo do campeonato não apareceu nesse PC em 5 min → alerta GAME_NOT_SEEN (médio, avisa o Discord);
+ *  - o Hidra desse PC sumiu antes do jogo aparecer → APP_OFFLINE_IN_MATCH (grave). Com o jogo já visto, o vigia
+ *    normal (APP_SILENT_IN_GAME) cuida da queda.
+ * Cada aviso sai uma vez por partida. A anotação some depois de 6 h.
+ */
+const MATCH_GRACE_MS=5*60000,MATCH_KEEP_MS=6*3600000;
+const matchKey=(tid,id)=>"partida:"+Number(tid)+":"+String(id);
+function readMatch(key){try{return JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",key)?.value||"null");}catch{return null;}}
+function writeMatch(key,v,now){
+  store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,NULL,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`,key,JSON.stringify(v),now);
+}
+/** A senha da sala acabou de ser mostrada para esta conta (portão ok). Só a primeira vez de cada partida conta. */
+function recordDelivery(tournament,discordId,device,{now=Date.now()}={}){
+  if(!tournament||!device)return;
+  const key=matchKey(tournament.id,discordId);
+  const cur=readMatch(key);
+  if(cur&&now-Number(cur.at||0)<MATCH_KEEP_MS)return;
+  writeMatch(key,{at:now,device:Number(device.id),game:String(tournament.game_id||""),seen:false,sent:[]},now);
+}
+function matchWatch({now=Date.now()}={}){
+  if(hidra.isPaused())return 0;
+  let n=0;
+  for(const r of store.all("SELECT key,value FROM hidra_settings WHERE key LIKE 'partida:%'")){
+    let v;try{v=JSON.parse(r.value);}catch{v=null;}
+    if(!v||now-Number(v.at||0)>MATCH_KEEP_MS){store.run("DELETE FROM hidra_settings WHERE key=?",r.key);continue;}
+    if(v.seen)continue;
+    const d=store.row("SELECT * FROM hidra_devices WHERE id=?",Number(v.device));
+    if(!d||d.revoked_at)continue;
+    const want=String(v.game||"");
+    if(d.game_id&&(!want||d.game_id===want)){v.seen=true;writeMatch(r.key,v,now);continue;}
+    const tid=r.key.split(":")[1];
+    const gameName=hidra.POLICY.games.find(g=>g.id===want)?.name||want||"o jogo";
+    const sent=new Set(v.sent||[]);
+    let f=null;
+    if(!sent.has("offline")&&!hidra.isOnline(d,now)){
+      f={code:"APP_OFFLINE_IN_MATCH",severity:"high",label:"Hidra AC sumiu depois da senha da sala",
+        detail:"campeonato "+tid+" · senha às "+new Date(v.at).toISOString().slice(11,16)+"Z · "+gameName+" ainda não tinha aparecido neste PC"};
+      sent.add("offline");
+    }else if(!sent.has("game")&&now-Number(v.at)>=MATCH_GRACE_MS&&hidra.isOnline(d,now)){
+      f={code:"GAME_NOT_SEEN",severity:"medium",label:gameName+" não abriu no PC do Hidra",
+        detail:"campeonato "+tid+" · 5 min depois da senha da sala o Hidra deste PC não viu "+gameName+" aberto (jogando em outro PC?)"};
+      sent.add("game");
+    }
+    if(!f)continue;
+    v.sent=[...sent];writeMatch(r.key,v,now);
+    try{hidra.addFindings(d,{findings:[f]},{now});n++;}catch(error){console.error("[HIDRA] vigia da partida:",error.message);}
+  }
+  return n;
+}
+
+module.exports={gate,REASON,recordDelivery,matchWatch,MATCH_GRACE_MS};
