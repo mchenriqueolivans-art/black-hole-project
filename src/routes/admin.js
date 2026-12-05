@@ -57,7 +57,9 @@ function eventForm(form,sess){
     first:String(form.get("first")||"A definir").slice(0,90),second:String(form.get("second")||"A definir").slice(0,90),third:String(form.get("third")||"A definir").slice(0,90),
     mvp:String(form.get("mvp")||"A definir").slice(0,90),banner:banner||null,
     // Formato da chave (2026-12-01): 'quedas' (pontos por queda) ou 'mata-mata' (chave espelhada).
-    format,category:chosen?chosen.id:null};
+    format,category:chosen?chosen.id:null,
+    // Exclusivo para guildas com plano Pro ou Elite (dono, 2026-12-05).
+    exclusiveTier:String(form.get("exclusive_tier")||"")};
 }
 
 // Erro de banco, disco ou programação nunca vai para a tela: lá aparece só uma

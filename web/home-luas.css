@@ -1,0 +1,61 @@
+/*
+ * Luas em órbita — layout 9 "Capítulos" (dono, 2026-12-05). Substitui a carta (home-carta.css).
+ * Sem JavaScript: as duas fichas (lua + card) ficam empilhadas e legíveis.
+ * Com o script (.bh-home.is-live + .is-on), vira uma cena presa de 380vh: luas, cards,
+ * rastros e linhas ficam em posição absoluta e o ui/home-luas.js só mexe em transform/opacity.
+ */
+.bh-home-luas{padding-block:var(--bh-space-9)}
+.bh-luas-list{width:var(--bh-page);margin-inline:auto;display:grid;gap:var(--bh-space-6)}
+.bh-luas-item{display:flex;align-items:center;gap:var(--bh-space-6);flex-wrap:wrap}
+.bh-luas-moon{flex:none;display:block;width:8rem;height:8rem;border-radius:50%;overflow:hidden;
+  background:radial-gradient(circle at 35% 30%,#3a2470,#0d0818 70%);border:2px solid var(--bh-violet-bright);
+  box-shadow:0 0 34px rgba(167,139,250,.75),inset -10px -14px 30px rgba(0,0,0,.6)}
+.bh-luas-moon img{display:block;width:100%;height:100%;object-fit:cover}
+.bh-luas-card{width:min(20rem,calc(100vw - 2rem));display:grid;gap:.65rem;padding:1.1rem 1.2rem 1.2rem;border-radius:16px;
+  background:linear-gradient(160deg,rgba(40,22,74,.72),rgba(10,6,20,.86));border:1px solid rgba(167,139,250,.38);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  box-shadow:0 30px 80px -30px rgba(0,0,0,.9),0 0 60px -20px rgba(124,58,237,.6)}
+.bh-luas-tag{justify-self:start;display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .65rem;border-radius:999px;
+  background:rgba(0,0,0,.45);border:1px solid rgba(167,139,250,.35);color:var(--bh-violet-bright);
+  font-size:.625rem;font-weight:700;font-stretch:var(--bh-label-stretch);letter-spacing:.2em;text-transform:uppercase}
+.bh-luas-tag i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.bh-luas-card .bh-luas-title{margin:0;font-size:1.35rem;font-weight:900;font-stretch:var(--bh-display-stretch);
+  text-transform:uppercase;letter-spacing:-.01em;line-height:1}
+.bh-luas-title span{color:var(--bh-violet-bright)}
+.bh-luas-card p{margin:0;color:var(--bh-violet-soft);font-size:.875rem;line-height:1.45}
+.bh-luas-card p strong{color:var(--bh-white)}
+.bh-luas-btn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;
+  background:var(--bh-violet);color:var(--bh-white);font-weight:800;font-stretch:var(--bh-label-stretch);font-size:.875rem;text-decoration:none}
+.bh-luas-btn:hover{background:var(--bh-violet-hover);color:var(--bh-white)}
+.bh-luas-btn:focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:3px}
+.bh-luas-card.is-free .bh-luas-tag{color:var(--bh-ok);border-color:rgba(111,214,160,.35)}
+.bh-luas-card.is-free .bh-luas-btn{background:transparent;box-shadow:inset 0 0 0 1px rgba(167,139,250,.5)}
+.bh-luas-card.is-free .bh-luas-btn:hover{background:rgba(124,58,237,.18)}
+.bh-luas-cap,.bh-luas-link,.bh-luas-rail{display:none}
+
+/* Cena presa (com o script) */
+.bh-home.is-live .bh-home-luas.is-on{height:380vh;padding:0}
+.bh-home.is-live .bh-home-luas.is-on .bh-luas-pin{position:sticky;top:0;height:100dvh;overflow:clip}
+.bh-home.is-live .bh-home-luas.is-on .bh-luas-list{display:block;width:auto}
+.bh-home.is-live .bh-home-luas.is-on .bh-luas-item{display:contents}
+.bh-home.is-live .bh-home-luas.is-on .bh-luas-moon{position:absolute;left:0;top:0;z-index:3;width:200px;height:200px;
+  transform-origin:50% 50%;will-change:transform}
+.bh-home.is-live .bh-home-luas.is-on .bh-luas-card{position:absolute;left:0;top:0;z-index:4;opacity:0;visibility:hidden;
+  will-change:transform,opacity}
+.bh-luas-trails{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible;
+  filter:drop-shadow(0 0 6px rgba(167,139,250,.9))}
+.bh-home.is-live .bh-home-luas.is-on .bh-luas-link{display:block;position:absolute;left:0;top:0;z-index:2;height:1.5px;width:0;
+  background:linear-gradient(90deg,rgba(167,139,250,.25),#d8ccff);opacity:0;pointer-events:none}
+.bh-home.is-live .bh-home-luas.is-on .bh-luas-cap{display:grid;gap:.25rem;position:absolute;left:clamp(1.5rem,4vw,3rem);
+  bottom:clamp(1.5rem,6vh,3rem);z-index:4;margin:0;opacity:0;pointer-events:none}
+.bh-luas-cap small{color:var(--bh-violet-bright);font-size:.625rem;font-weight:700;font-stretch:var(--bh-label-stretch);
+  letter-spacing:.2em;text-transform:uppercase}
+.bh-luas-cap b{font-size:clamp(1.6rem,1rem + 1.6vw,2.2rem);font-weight:900;font-style:italic;font-stretch:var(--bh-display-stretch);
+  text-transform:uppercase;line-height:1}
+.bh-home.is-live .bh-home-luas.is-on .bh-luas-rail{display:block;position:absolute;right:1.4rem;top:22%;height:56%;width:3px;
+  border-radius:9px;background:#1f1a2b;z-index:4}
+.bh-luas-rail i{display:block;height:100%;border-radius:9px;background:var(--bh-violet-bright);transform-origin:50% 0;transform:scaleY(0)}
+@media (max-width:899px){
+  .bh-home.is-live .bh-home-luas.is-on{height:320vh}
+  .bh-home.is-live .bh-home-luas.is-on .bh-luas-rail{right:.6rem}
+}

@@ -115,6 +115,8 @@ function teamNameTaken(t,name,exceptRoom=0){
 function createRoom(me,tournamentId,name){
   return store.tx(()=>{
     const t=openTournament(tournamentId);
+    // Campeonato exclusivo (dono, 2026-12-05): o capitão precisa estar numa guilda do jogo com o plano.
+    require("./guild-teams").exclusiveGate(me,t);
     // Guilda NÃO é obrigatória para inscrever time (dono, 2026-12-01, 22:34): quem clica em
     // Inscrever vai direto para Criar sala / Time salvo / Tenho código.
     if(busyElsewhere(me,t.id))fail("Você já está em uma sala ou equipe deste campeonato.");

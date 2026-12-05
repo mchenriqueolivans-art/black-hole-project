@@ -175,6 +175,8 @@ function tournamentsByGame(gameId,guildId=config.guildId){
 function createTournament(data) {
   const name = cleanName(data.title,80);
   const gameId=games.requireGame(data.gameId||"legacy",{allowLegacy:true});
+  if(data.exclusiveTier!==undefined&&!["","pro"].includes(String(data.exclusiveTier==null?"":data.exclusiveTier)))
+    throw new Error("Exclusivo: escolha Não ou Pro.");
   const result = run(`INSERT INTO tournaments (guild_id,owner_id,title,starts_at,mode,players_per_team,capacity,fee_cents,rounds,vehicle,prize_first,prize_second,prize_mvp,banner_url,game_id)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     data.guildId,data.ownerId,name,data.startsAt,data.mode,data.teamSize,data.capacity,data.feeCents,
@@ -184,6 +186,10 @@ function createTournament(data) {
   // FPS não tem quedas: sem formato escolhido, vira mata-mata.
   if(data.format==="mata-mata"||(!data.format&&require("./tournament-types").genreOf(gameId)==="fps")) run("UPDATE tournaments SET format='mata-mata' WHERE id=?",id);
   if(data.category) run("UPDATE tournaments SET category=? WHERE id=?",String(data.category),id);
+  // Campeonato exclusivo para guildas assinantes (dono, 2026-12-05): '' (aberto), 'pro' ou 'elite'.
+  if(data.exclusiveTier!==undefined){const tier=String(data.exclusiveTier==null?"":data.exclusiveTier);
+  if(!["","pro"].includes(tier))throw new Error("Exclusivo: escolha Não ou Pro.");
+    run("UPDATE tournaments SET exclusive_tier=? WHERE id=?",tier,id);}
   audit("tournament.created",id,data.ownerId,name);
   return tournament(id);
 }
@@ -222,6 +228,9 @@ function editTournament(id,data,actor) {
     run("UPDATE tournaments SET prize_third=? WHERE id=?",String(data.third||"A definir").slice(0,90),id);
     if(data.format==="mata-mata"||data.format==="quedas") run("UPDATE tournaments SET format=? WHERE id=?",data.format,id);
     if(data.category) run("UPDATE tournaments SET category=? WHERE id=?",String(data.category),id);
+    if(data.exclusiveTier!==undefined){const tier=String(data.exclusiveTier==null?"":data.exclusiveTier);
+  if(!["","pro"].includes(tier))throw new Error("Exclusivo: escolha Não ou Pro.");
+      run("UPDATE tournaments SET exclusive_tier=? WHERE id=?",tier,id);}
     audit("tournament.edited",id,actor,title);
     return tournament(id);
   });

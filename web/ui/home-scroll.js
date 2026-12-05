@@ -33,6 +33,8 @@
       [.5,{x:.5,y:.5,r:.43,e:.62,t:.34,d:.92}],[.74,{x:.5,y:.2,r:.085,e:.3,t:.2,d:1}],[1,{x:.5,y:.2,r:.085,e:.2,t:.2,d:1}]]},
     // depois acompanha o conteúdo, alternando os lados
     story:{from:{x:.2,y:.5,r:.18,e:.3,t:.12,d:1},to:{x:.23,y:.54,r:.16,e:.12,t:.02,d:1}},
+    // luas (Hermes e Hidra, layout 9 "Capítulos", 2026-12-05): desliza para a esquerda enquanto as luas passam
+    luas:{from:{x:.2,y:.52,r:.17,e:.15,t:.14,d:1},to:{x:.03,y:.52,r:.15,e:.08,t:.14,d:.9}},
     manifesto:{from:{x:.82,y:.5,r:.15,e:.05,t:.2,d:.95}},
     calm:{from:{x:.17,y:.52,r:.15,e:.05,t:.16,d:.85}},
     finale:{from:{x:.5,y:1.0,r:.3,e:.45,t:.04,d:1}}
@@ -41,6 +43,7 @@
     hero:{path:[[0,{x:.5,y:.28,r:.17,e:0,t:0,d:1}],[.3,{x:.5,y:.45,r:.48,e:.5,t:.3,d:.92}],
       [.5,{x:.5,y:.45,r:.52,e:.62,t:.3,d:.92}],[.74,{x:.5,y:.15,r:.12,e:.3,t:.2,d:1}],[1,{x:.5,y:.15,r:.12,e:.2,t:.2,d:1}]]},
     story:{from:{x:.84,y:.14,r:.12,e:.1,t:.2,d:.7}},
+    luas:{from:{x:.5,y:.12,r:.1,e:.1,t:.2,d:.8},to:{x:.5,y:.08,r:.09,e:.05,t:.2,d:.6}},
     manifesto:{from:{x:.16,y:.16,r:.11,e:0,t:.25,d:.6}},
     calm:{from:{x:.84,y:.14,r:.1,e:0,t:.3,d:.55}},
     finale:{from:{x:.5,y:1.0,r:.36,e:.45,t:.04,d:1}}
