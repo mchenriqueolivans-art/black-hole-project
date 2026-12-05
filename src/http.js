@@ -31,6 +31,7 @@ const hidraRoutes=require("./routes/hidra");
 const hermesRoutes=require("./routes/hermes");
 const {createSquadPages}=require("./routes/squad-pages");
 const {createCofreRoutes}=require("./routes/cofre");
+const {createOverlayRoutes}=require("./routes/overlay");
 const painelPath=require("./painel-path");
 const {createLimiter}=require("./rate-limit");
 const requestContext=require("./request-context");
@@ -55,6 +56,8 @@ const squadPages=createSquadPages({send,redirect,errorPage});
 const onWebhook=createWebhookRoute({send,readBody,processMercadoPagoEvent});
 const session=req=>accountRoutes.getSession(req);
 const cofreRoutes=createCofreRoutes({send,redirect,errorPage,readBody,cookies});
+// Overlay de divulgação para lives (2026-12-05): /overlay/divulgacao e /overlay/cena (OBS) e /overlay (gerador).
+const overlayRoutes=createOverlayRoutes({send,errorPage});
 
 function tooMany(res,limit,isApi,isGuildAjax=false){
   const retry={"Retry-After":String(limit.retryAfter)};
@@ -75,7 +78,7 @@ function tooMany(res,limit,isApi,isGuildAjax=false){
 // Páginas que o visitante pode ler sem conta. Só leitura (GET/HEAD); nada aqui muda estado.
 const VISITOR_PAGES=new Set(["/","/campeonatos","/jogos","/loja","/guildas","/ranking"]);
 // /c/CODIGO: link de convite do programa de afiliados (só guarda o código num cookie e leva ao início).
-const VISITOR_PATTERNS=[/^\/c\/[A-Za-z0-9]{6}(?:\/qr\.(?:svg|png))?$/,/^\/jogo\/[a-z0-9-]{1,40}(?:\/guildas)?$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png))?$/,/^\/torneio\/\d{1,15}$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/];
+const VISITOR_PATTERNS=[/^\/c\/[A-Za-z0-9]{6}(?:\/qr\.(?:svg|png))?$/,/^\/jogo\/[a-z0-9-]{1,40}(?:\/guildas)?$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png))?$/,/^\/torneio\/\d{1,15}$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/,/^\/overlay\/(?:divulgacao|cena)$/];
 const visitorCanRead=path=>VISITOR_PAGES.has(path)||VISITOR_PATTERNS.some(pattern=>pattern.test(path));
 async function route(req,res,u,current) {
   const method=req.method;
@@ -103,7 +106,10 @@ async function route(req,res,u,current) {
   {const invite=method==="GET"&&u.pathname.match(/^\/c\/([A-Za-z0-9]{6})$/);
   if(invite){const referrals=require("./referrals");const code=invite[1].toUpperCase();
     const known=referrals.ownerOfCode(code);
-    return redirect(res,"/",known?{"Set-Cookie":cookie("bh_ref",code,30*86400)}:{});}}
+    // ?ir=hermes|hidra (QR dos overlays de live, 2026-12-05): cai direto no produto. Só destinos da lista.
+    const {PRODUTO_DESTINO}=require("./routes/overlay"),ir=u.searchParams.get("ir")||"";
+    const destino=Object.hasOwn(PRODUTO_DESTINO,ir)?PRODUTO_DESTINO[ir]:"/";
+    return redirect(res,destino,known?{"Set-Cookie":cookie("bh_ref",code,30*86400)}:{});}}
   if(method==="GET"&&u.pathname==="/ranking") {
     // O site lembra o último jogo escolhido no ranking (dono, 2026-11-24): voltar para
     // /ranking sem ?jogo= abre nele de novo; só a classificação é atualizada.
@@ -126,6 +132,7 @@ async function route(req,res,u,current) {
   if(squadPages.handle(req,res,u,current)) return;
   // Hidra AC: página do jogador (/hidra) para parear o PC com a conta.
   if(await hidraRoutes.handleMember(req,res,u,current)) return;
+  if(overlayRoutes.handle(req,res,u,current)) return;
   if(publicRoutes.handle(req,res,u)) return;
   if(await apiRoutes.handle(req,res,u)) return;
   if(await accountRoutes.handle(req,res,u)) return;

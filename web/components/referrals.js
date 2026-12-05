@@ -151,6 +151,7 @@ function referralsPage(session,{flash="",error=""}={}){
       <p>Mostre na live, no vídeo ou numa arte: quem escanear cai no seu link.</p>
       <img class="bh-aff-qr-img" data-aff-qr data-src="/c/${h(d.code)}/qr.svg" width="220" height="220" alt="QR code do seu link de convite">
       <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Fechar</button><a class="bh-aff-cta" href="/c/${h(d.code)}/qr.png" download="convite-blackhole.png">Baixar PNG</a></div>
+      <p><a class="bh-aff-ghost" href="/overlay">Overlay para a live (QR aparece sozinho de tempo em tempo)</a></p>
     </div>
   </dialog>
   <dialog class="bh-modal bh-aff-dialog" id="aff-saque" aria-labelledby="aff-saque-title" data-lenis-prevent>

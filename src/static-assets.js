@@ -54,6 +54,9 @@ const PUBLIC_FILES=Object.freeze({
   "hidra.css":CSS,
   // Hermes Optimizer: login do app e licenças (2026-12-03).
   "hermes.css":CSS,
+  // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
+  "overlay.css":CSS,
+  "ui/overlay.js":JS,
   "motion/core.js":JS,
   "motion/blackhole.js":JS,
   "motion/void-hole.js":JS,
