@@ -861,7 +861,7 @@ function weighCleanup(row,code,severity,label,detail,now){
 
 // ---- jogadores ----------------------------------------------------------------------------------
 /** Todas as contas que já conectaram um PC (aba Jogadores), com busca por nome ou ID do Discord. */
-function players({q="",now=Date.now()}={}){
+function players({q="",now=Date.now(),limit=500}={}){
   const term="%"+String(q||"").trim().slice(0,60)+"%";
   return store.all(`SELECT d.discord_id,a.display_name,a.username,COUNT(*) pcs,MAX(d.last_seen) last_seen,
       MAX(CASE WHEN d.revoked_at IS NULL AND d.stopped_at IS NULL AND d.last_seen>? THEN 1 ELSE 0 END) online,
@@ -871,7 +871,7 @@ function players({q="",now=Date.now()}={}){
       EXISTS(SELECT 1 FROM hidra_bans b WHERE b.discord_id=d.discord_id AND b.kind='account' AND b.lifted_at IS NULL) banned
     FROM hidra_devices d LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
     WHERE (?='%%' OR a.display_name LIKE ? OR a.username LIKE ? OR d.discord_id LIKE ? OR d.device_name LIKE ?)
-    GROUP BY d.discord_id ORDER BY online DESC,alerts DESC,last_seen DESC LIMIT 500`,now-ONLINE_MS,term,term,term,term,term)
+    GROUP BY d.discord_id ORDER BY online DESC,alerts DESC,last_seen DESC LIMIT ?`,now-ONLINE_MS,term,term,term,term,term,limit>0?Math.floor(limit):-1)
     .map(p=>({...p,name:p.display_name||p.username||"Jogador",online:Boolean(p.online),banned:Boolean(p.banned)}));
 }
 

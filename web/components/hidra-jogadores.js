@@ -21,24 +21,79 @@ function pausedBanner(){
 // Ligar/desligar (antes "Parar/Retomar análise") e "Limpar histórico de todos" foram para os Controles do Ao vivo
 // (web/components/hidra-controle.js, dono 2026-12-04).
 
-function playersTab(session,q,back){
-  const {panel,table}=kit();
-  const list=hidra.players({q});
-  const verdicts=require("../../src/hidra-veredito").verdicts();
-  const badge=p=>require("./hidra-fila").verdictBadge(verdicts.get(String(p.discord_id)));
-  const rows=list.map(p=>`<tr${p.banned?' data-st="banido"':p.alerts?' data-st="alerta"':""}>
-      <td><span class="bh-hd-dot" data-on="${p.online?"1":"0"}" aria-hidden="true"></span> <a href="/admin/hidra/jogador/${h(p.discord_id)}"><b>${h(p.name)}</b></a><small class="bh-hd-sub">ID ${h(p.discord_id)}</small></td>
-      <td>${badge(p)}</td>
-      <td>${p.online?"Conectado agora":"Último sinal "+h(when(p.last_seen))}</td>
-      <td>${Number(p.pcs)}</td>
-      <td>${p.alerts?`<span class="bh-hd-warn">${Number(p.alerts)} aberto(s)</span>`:"—"}</td>
-      <td>${Number(p.reports)} telagem(ns) · ${Number(p.prints)} print(s)</td>
-      <td><a href="/admin/hidra/jogador/${h(p.discord_id)}">Abrir perfil</a></td></tr>`).join("");
-  const search=`<form method="get" action="/admin/hidra" class="bh-hd-filter"><input type="hidden" name="aba" value="jogadores">
-      <label for="hd-q">Buscar</label><input class="bh-input" id="hd-q" name="q" value="${h(q||"")}" maxlength="60" placeholder="Nome, ID do Discord ou nome do PC">
-      ${c.button({label:"Buscar",type:"submit",size:"sm"})}</form>`;
-  return search+panel("Jogadores",table("Jogadores do Hidra AC",'<th>Jogador</th><th>Veredito</th><th>Situação</th><th>PCs</th><th>Alertas</th><th>Histórico</th><th></th>',rows,
-    q?"Ninguém encontrado com essa busca.":"Ninguém conectou o Hidra AC ainda.",7),{hint:"Todo mundo que já conectou um PC. Clique para ver as informações do PC e o histórico completo do jogador.",flush:true});
+/*
+ * Aba Jogadores (dono, 2026-12-05: "melhoria nessa aba"): mesmo visual dos Alertas. Título no centro, 4 contadores
+ * que também filtram (Conectados agora, Com alerta, Suspeitos, Banidos), busca e um cartão por jogador com a
+ * inicial na cor da situação, o veredito, os números do histórico e "Abrir perfil".
+ */
+const PL_FILTERS={online:"Conectados agora",alerta:"Com alerta",suspeito:"Suspeitos",banido:"Banidos"};
+const PL_LIMIT=500;
+function playersHref({q="",st=""}={}){
+  return "/admin/hidra?aba=jogadores"+(st?"&st="+encodeURIComponent(st):"")+(q?"&q="+encodeURIComponent(q):"");
+}
+const plural=(n,one,many)=>`<b>${Number(n)||0}</b> ${Number(n)===1?one:many}`;
+const ICON_PEOPLE='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6.2 4.4 1.8 5 4.8"/></svg>';
+const ICON_SEARCH_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/><path d="M8 8.5l5 4M13 8.5l-5 4"/></svg>';
+const ARROW='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+/** Letra do avatar: a primeira letra ou número do nome (pula símbolos como "!" e emojis). */
+const initialOf=name=>(Array.from(String(name||"")).find(ch=>/[\p{L}\p{N}]/u.test(ch))||"?").toLocaleUpperCase("pt-BR");
+
+function playersTab(session,q,back,{st="",now=Date.now()}={}){
+  q=String(q||"").trim().slice(0,60);
+  st=PL_FILTERS[st]?st:"";
+  const all=hidra.players({q,now,limit:0}); // tudo: os contadores e filtros contam todo mundo; só a lista é cortada
+  let verdicts=new Map();try{verdicts=require("../../src/hidra-veredito").verdicts({now});}catch{/* sem veredito: sem o selo */}
+  const verdictOf=p=>verdicts.get(String(p.discord_id));
+  const is={
+    online:p=>p.online,
+    alerta:p=>Number(p.alerts)>0,
+    suspeito:p=>!p.banned&&verdictOf(p)?.verdict==="suspeito",
+    banido:p=>p.banned,
+  };
+  const matched=st?all.filter(is[st]):all,list=matched.slice(0,PL_LIMIT);
+
+  // Contadores: contam com a busca ligada; clicar filtra (clicar de novo tira o filtro).
+  const stat=(key,tone)=>{
+    const on=st===key,n=all.filter(is[key]).length;
+    return `<a class="bh-hd-alstat" data-tone="${tone}" href="${h(playersHref({q,st:on?"":key}))}"${on?' aria-current="true"':""}><b>${n}</b><span>${PL_FILTERS[key]}</span></a>`;
+  };
+  const stats=`<div class="bh-hd-alstats is-4">${stat("online","ok")}${stat("alerta","medium")}${stat("suspeito","sus")}${stat("banido","high")}</div>`;
+
+  const filtered=Boolean(q||st);
+  const bar=`<form method="get" action="/admin/hidra" class="bh-hd-albar" role="search" aria-label="Buscar jogadores">
+      <input type="hidden" name="aba" value="jogadores">${st?`<input type="hidden" name="st" value="${h(st)}">`:""}
+      <label for="hd-q" class="bh-visually-hidden">Buscar jogador</label>
+      <input class="bh-input bh-hd-albar-q" id="hd-q" type="search" name="q" value="${h(q)}" maxlength="60" placeholder="Buscar por nome, ID do Discord ou nome do PC" autocomplete="off">
+      <button class="bh-btn" type="submit" data-variant="ghost" data-size="sm">Buscar</button>
+      <span class="bh-hd-pl-total">${matched.length===1?"1 jogador":matched.length+" jogadores"}</span>
+      ${filtered?`<a class="bh-hd-albar-clear" href="/admin/hidra?aba=jogadores">Limpar filtros</a>`:""}
+    </form>`;
+
+  const cards=list.map(p=>{
+    const id=String(p.discord_id),profile="/admin/hidra/jogador/"+id,v=verdictOf(p);
+    const tone=p.banned?"high":v?.verdict==="suspeito"?"sus":Number(p.alerts)>0?"medium":p.online?"ok":"idle";
+    const badge=p.banned?'<span class="bh-hd-verdict" data-v="detectado">Banido</span>':require("./hidra-fila").verdictBadge(v);
+    const alerts=Number(p.alerts)>0
+      ?`<li data-warn="1"><a href="${h("/admin/hidra?aba=alertas&ver="+id+"#al-"+id)}">${plural(p.alerts,"alerta aberto","alertas abertos")}</a></li>`
+      :`<li>${plural(0,"alerta","alertas")}</li>`;
+    return `<li class="bh-hd-pl" data-tone="${tone}">
+      <span class="bh-hd-pl-av" aria-hidden="true">${h(initialOf(p.name))}<i class="bh-hd-dot" data-on="${p.online?"1":"0"}"></i></span>
+      <div class="bh-hd-pl-who">
+        <div class="bh-hd-pl-line"><a class="bh-hd-pl-name" href="${h(profile)}">${h(p.name)}</a>${badge}</div>
+        <small>${p.online?'<span class="bh-hd-pl-on">Conectado agora</span>':"Último sinal "+h(when(p.last_seen))} · <span class="bh-hd-pl-id">ID ${h(id)}</span></small>
+      </div>
+      <ul class="bh-hd-pl-facts" aria-label="Histórico">
+        <li>${plural(p.pcs,"PC","PCs")}</li>${alerts}<li>${plural(p.reports,"telagem","telagens")}</li><li>${plural(p.prints,"print","prints")}</li>
+      </ul>
+      <a class="bh-hd-pl-go" href="${h(profile)}" aria-label="${h("Abrir perfil de "+p.name)}">Abrir perfil ${ARROW}</a></li>`;
+  }).join("");
+
+  const empty=(icon,title,text,extra="")=>`<div class="bh-hd-alempty">${icon}<h2>${title}</h2><p>${text}</p>${extra}</div>`;
+  const body=cards?`<ul class="bh-hd-pls" aria-label="Jogadores do Hidra AC">${cards}</ul>`
+    :filtered?empty(ICON_SEARCH_OFF,"Ninguém encontrado",q?"Nenhum jogador com esse nome, ID ou PC"+(st?" neste filtro.":"."):"Nenhum jogador neste filtro agora.",'<a class="bh-hd-albar-clear" href="/admin/hidra?aba=jogadores">Limpar filtros</a>')
+    :empty(ICON_PEOPLE,"Ninguém conectou ainda","Quando alguém conectar o PC no Hidra AC, ele aparece aqui.");
+  const cut=matched.length>PL_LIMIT?`<p class="bh-hd-sub">Mostrando os ${PL_LIMIT} primeiros de ${matched.length} (conectados e com alerta vêm antes). Use a busca para achar os outros.</p>`:"";
+  return `<h1 class="bh-hd-wallhead"><span>Jogadores</span></h1>${stats}${bar}${cut}${body}`;
 }
 
 /*

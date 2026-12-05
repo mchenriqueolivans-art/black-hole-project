@@ -411,7 +411,7 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Da
   return `<h1 class="bh-hd-wallhead"><span>Alertas</span></h1>${stats}${bar}${cut}${body}${require("./hidra-fila").limitsPanel(session,back)}`;
 }
 
-function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done="",grav="",jogo="",ver=""}={}){
+function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done="",grav="",jogo="",ver="",st=""}={}){
   const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
@@ -423,7 +423,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   let content="";
   if(current==="ao-vivo")content=liveTab(session,tournamentId,back,{target,done});
   else if(current==="telas")content=screensTab(session,tournamentId,back,demo);
-  else if(current==="jogadores")content=J.playersTab(session,q,back);
+  else if(current==="jogadores")content=J.playersTab(session,q,back,{st});
   else if(current==="regras")content=require("./hidra-regras").rulesTab(session,back,rules);
   else if(current==="assinaturas")content=require("./hidra-assinaturas").signaturesTab(session,back);
   else if(current==="auditoria")content=J.auditTab(session,{only:["acoes","acessos"].includes(auditType)?auditType:""});
@@ -441,7 +441,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
   // Sem a faixa "Hidra System desligado" nas abas (dono, 2026-12-04: aviso que fica aparecendo é poluição); o estado fica nos Controles do Ao vivo.
   // Telas agora fica no menu como as outras abas (dono, 2026-12-04): para ganhar espaço, recolha o menu clicando na logo.
-  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:["telas","alertas"].includes(current)?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
+  return shell(session,"hidra-"+current,{title:TITLES[current][0],...(current==="ao-vivo"?{eyebrow:"",titleIcon:LIVE_ICON,actions:liveFilter(tournamentId)}:["telas","alertas","jogadores"].includes(current)?{head:false}:{}),pageTitle:"Hidra AC · "+TITLES[current][0],lead:TITLES[current][1],
     content,styles:["hidra.css"],scripts:current==="ao-vivo"||current==="telas"?["ui/hidra-painel.js","ui/hidra-calma.js"]:["ui/hidra-calma.js"]});
 }
 
