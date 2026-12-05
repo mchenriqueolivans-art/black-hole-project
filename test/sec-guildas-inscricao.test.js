@@ -106,10 +106,10 @@ test("(e) troca de jogo da guilda respeita uma guilda por jogo, limite e 'em bre
   const gf=guildOf(l3,"fate-trigger");addMember(gf.id,x);
   assert.throws(()=>edit(gv2,l2,"fate-trigger"),/uma guilda por jogo/);
   assert.equal(community.guild(gv2.id).game_id,"valorant");
-  // 31 membros não cabem no limite de 30 do Fate Trigger.
+  // Guilda antiga acima do limite (12 em todos os jogos desde 2026-12-05) não troca de jogo.
   const l4=user();const big=guildOf(l4,"valorant");
-  for(let i=0;i<30;i++)addMember(big.id,user());
-  assert.throws(()=>edit(big,l4,"fate-trigger"),/limite de 30/);
+  for(let i=0;i<12;i++)addMember(big.id,user());
+  assert.throws(()=>edit(big,l4,"fate-trigger"),/limite de 12/);
   assert.equal(community.guild(big.id).game_id,"valorant");
   // Jogo ainda sem guildas.
   const l5=user();const gs=guildOf(l5,"valorant");

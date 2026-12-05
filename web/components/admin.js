@@ -1063,6 +1063,7 @@ function eventFields(v,{isNew=false,regLocked=false,maxRound=0}={}){
     </fieldset>
     <fieldset class="bh-adm-fset"><legend>2. Times e formato</legend>
       ${field("Tipo (aparece na página do jogo)",typeInput,"Cada jogo tem os seus tipos. Eliminatória, Contra Squad e Duelo usam Mata-mata; Por quedas usa Por quedas.")}
+      ${field("Exclusivo para guildas assinantes",`<select class="bh-input" name="exclusive_tier">${[["","Não: aberto para todos"],["pro","Sim: só guildas do plano Pro"]].map(([m,l])=>opt(m,l,v.exclusive==="elite"?"pro":v.exclusive||"")).join("")}</select>`,"Só entra quem está numa guilda do jogo com o plano Pro.")}
       ${fieldWrap("data-camp-format","Formato da chave",`<select class="bh-input" name="format">${FORMATS.map(([m,l])=>opt(m,l,v.format||"quedas")).join("")}</select>`,"Por quedas: os squads jogam juntos e somam pontos. Mata-mata: um contra um, quem perde sai.")}
       ${field("Modo",modeInput,lock?LOCK_HINT:"")}
       ${field("Jogadores por equipe",'<input class="bh-input" name="team_size" type="number" min="1" max="10" required'+val(v.size)+ro+' data-camp-size>',lock?LOCK_HINT:"")}
@@ -1091,7 +1092,7 @@ function adminTournamentNew(session,base=null){
   const v=b?{title:nextEditionTitle(b.title),game:b.game_id&&b.game_id!=="legacy"?b.game_id:"",starts:nextEditionDate(b.starts_at),
       mode:b.mode,size:Number(b.players_per_team),capacity:Number(b.capacity),fee:(Number(b.fee_cents)/100).toFixed(2),rounds:Number(b.rounds),
       category:types.typeOf(b).id,format:b.format||"quedas",vehicle:b.vehicle,first:b.prize_first,second:b.prize_second,third:b.prize_third||"A definir",
-      mvp:b.prize_mvp,banner:b.banner_url||""}
+      mvp:b.prize_mvp,banner:b.banner_url||"",exclusive:b.exclusive_tier||""}
     :{title:"",game:"",starts:tomorrowAt20(),mode:"squad",size:4,capacity:16,fee:"0",rounds:3,category:"quedas",format:"quedas",
       vehicle:"Não se aplica",first:"A definir",second:"A definir",third:"A definir",mvp:"A definir",banner:""};
   const note=b?'<p class="bh-adm-note bh-adm-note--info">Copiamos tudo de <b>'+h(b.title)+'</b>. Confira a data e crie: ele nasce como rascunho, ninguém vê até você publicar.</p>':"";
@@ -1221,7 +1222,7 @@ function adminTournament(t,session,wantedTab="",msg=null){
     const v={title:t.title,game:t.game_id||"legacy",starts:require("../../src/security").inputDateTime(t.starts_at),mode:t.mode,
       size:Number(t.players_per_team),capacity:Number(t.capacity),fee:(Number(t.fee_cents)/100).toFixed(2),rounds:Number(t.rounds),
       category:require("../../src/tournament-types").typeOf(t).id,format:t.format||"quedas",vehicle:t.vehicle,
-      first:t.prize_first,second:t.prize_second,third:t.prize_third||"A definir",mvp:t.prize_mvp,banner:t.banner_url||""};
+      first:t.prize_first,second:t.prize_second,third:t.prize_third||"A definir",mvp:t.prize_mvp,banner:t.banner_url||"",exclusive:t.exclusive_tier||""};
     const fields=eventFields(v,{regLocked,maxRound});
     const form=`<form class="bh-admin-form" method="post" action="/admin/editar" data-camp-form>${hidden}
       ${frozen?'<fieldset disabled class="bh-adm-locked">'+fields+'</fieldset>'

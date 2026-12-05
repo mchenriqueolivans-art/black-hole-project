@@ -50,7 +50,7 @@ test("banco v6 com guilda e convite reais continua funcionando após v7, v8, v9 
     store.run('INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(1,?,?)',owner,'owner');
     assert.equal(store.row('SELECT MAX(version) version FROM schema_migrations').version,6);
     migrations.runMigrations=original;
-    assert.deepEqual(original(store.db),[7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42]);
+    assert.deepEqual(original(store.db),[7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43]);
     assert.equal(store.row("SELECT photo_url FROM player_profiles LIMIT 1"),undefined);
     assert.equal(community.guild(1).description,'Dados preservados');
     assert.equal(community.guildMembers(1)[0].discord_id,owner);
@@ -190,16 +190,16 @@ test("encerrar guilda remove seus convites sem afetar outras guildas",()=>{
   assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_invites WHERE guild_id=?",a.guild.id).n,0);
   assert.ok(community.peekInvite(b.invite));
 });
-test("guilda de Fate Trigger aceita no máximo 30 membros; os outros jogos seguem com 100",()=>{
-  assert.equal(community.guildMemberLimit("fate-trigger"),30);
-  assert.equal(community.guildMemberLimit("valorant"),100);
+test("toda guilda aceita no máximo 12 integrantes, em qualquer jogo (dono, 2026-12-05)",()=>{
+  assert.equal(community.guildMemberLimit("fate-trigger"),12);
+  assert.equal(community.guildMemberLimit("valorant"),12);
   const owner=user();
   const {guild}=community.createGuild(owner,"Limite FT","LFT","Equipe","fate-trigger","");
   const {code}=community.createInvite(guild.id,owner,{});
-  for(let i=0;i<29;i++)assert.equal(community.joinByInvite(user(),code).already,false);
-  assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",guild.id).n,30);
-  assert.throws(()=>community.joinByInvite(user(),code),/limite de 30 membros/);
-  assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",guild.id).n,30);
+  for(let i=0;i<11;i++)assert.equal(community.joinByInvite(user(),code).already,false);
+  assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",guild.id).n,12);
+  assert.throws(()=>community.joinByInvite(user(),code),/limite de 12 membros/);
+  assert.equal(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",guild.id).n,12);
 });
 test("grupo CODE VIBE / Streamers: o líder define, staff tem prioridade e chamada antiga não mexe no grupo",()=>{
   const {guild,owner}=fixture();const {code}=community.createInvite(guild.id,owner,{});

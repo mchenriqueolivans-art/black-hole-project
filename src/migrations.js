@@ -927,6 +927,59 @@ const MIGRATIONS=Object.freeze([
       DROP TABLE referral_rewards;
       ALTER TABLE referral_rewards_v42 RENAME TO referral_rewards;
       CREATE INDEX referral_rewards_owner ON referral_rewards(discord_id,id);`)
+  },
+  {
+    version:43,
+    name:"guildas_times_taxa_plano",
+    // 2026-12-05 (dono): times dentro da guilda (formato do jogo), sublíderes, taxa da guilda sobre
+    // o prêmio dos times (dividida pelo líder) e plano mensal da guilda (Livre, Pro, Elite), que
+    // libera os campeonatos exclusivos (tournaments.exclusive_tier).
+    up:db=>db.exec(`CREATE TABLE guild_vices (
+        guild_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(guild_id,discord_id)
+      );
+      CREATE TABLE guild_teams (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        captain_id TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE UNIQUE INDEX guild_teams_name ON guild_teams(guild_id,name COLLATE NOCASE);
+      CREATE TABLE guild_team_members (
+        team_id INTEGER NOT NULL REFERENCES guild_teams(id) ON DELETE CASCADE,
+        guild_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        slot TEXT NOT NULL CHECK(slot IN ('starter','reserve')),
+        position INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(team_id,discord_id)
+      );
+      CREATE UNIQUE INDEX guild_team_one_per_player ON guild_team_members(guild_id,discord_id);
+      CREATE TABLE guild_fees (
+        guild_id INTEGER PRIMARY KEY,
+        fee_pct INTEGER NOT NULL DEFAULT 0 CHECK(fee_pct BETWEEN 0 AND 30),
+        updated_by TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE guild_fee_split (
+        guild_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        pct INTEGER NOT NULL CHECK(pct BETWEEN 1 AND 30),
+        PRIMARY KEY(guild_id,discord_id)
+      );
+      CREATE TABLE guild_plans (
+        guild_id INTEGER PRIMARY KEY,
+        plan TEXT NOT NULL DEFAULT 'livre' CHECK(plan IN ('livre','pro','elite')),
+        renews_at TEXT,
+        simulated INTEGER NOT NULL DEFAULT 0 CHECK(simulated IN (0,1)),
+        updated_by TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      ALTER TABLE tournaments ADD COLUMN exclusive_tier TEXT NOT NULL DEFAULT '' CHECK(exclusive_tier IN ('','pro','elite'));`)
   }
 ]);
 
