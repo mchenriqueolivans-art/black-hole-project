@@ -121,6 +121,20 @@ public sealed class HeartbeatResponse
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? Amostras { get; set; }
+    /// <summary>
+    /// v1.18 (app 1.16.0): versao oficial mais nova publicada no site. Vem so com o jogo fechado, sem analise e fora
+    /// da partida. O app baixa por GET /api/ac/atualizacao, confere e se reinstala (ver UpdateRules / Updater).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public UpdateOffer? Atualizacao { get; set; }
+}
+
+/// <summary>v1.18: {version, sha256, size} do instalador oficial publicado.</summary>
+public sealed class UpdateOffer
+{
+    public string Version { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public long Size { get; set; }
 }
 
 /// <summary>v1.17: POST /api/ac/amostra em JSON quando nao deu para mandar o arquivo pedido.</summary>

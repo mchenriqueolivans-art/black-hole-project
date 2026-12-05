@@ -1,4 +1,5 @@
 using HidraAC.Core;
+using HidraAC.Platform;
 
 namespace HidraAC.UI;
 
@@ -68,6 +69,21 @@ internal sealed class TrayContext : ApplicationContext
             try
             {
                 if (_form.IsHandleCreated) _form.BeginInvoke(() => BanNoticeToast.Show(notice));
+            }
+            catch
+            {
+                // fechando
+            }
+        };
+
+        // Atualizacao automatica (v1.18): versao nova conferida -> abre o exe novo e fecha esta pelo caminho do "Sair".
+        var ui = SynchronizationContext.Current;
+        _agent.UpdateReady += (path, sha) =>
+        {
+            try
+            {
+                if (_form.IsHandleCreated) _form.BeginInvoke(async () => await ExitForUpdateAsync(path, sha));
+                else ui?.Post(async _ => await ExitForUpdateAsync(path, sha), null);
             }
             catch
             {
@@ -178,6 +194,28 @@ internal sealed class TrayContext : ApplicationContext
         _exiting = true;
         _tray.Text = "Hidra AC - fechando...";
         Log.Info("saindo pelo menu da bandeja");
+        await _agent.SendExitAsync();
+        _agent.Stop();
+        _tray.Visible = false;
+        _form.CloseForReal();
+        ExitThread();
+    }
+
+    /// <summary>
+    /// Atualizacao automatica: primeiro abre o exe novo (ele espera este processo terminar); so se abriu, fecha como
+    /// no "Sair" (avisa o site e marca a sessao como fechada pelo app, entao a proxima abertura nao acusa queda).
+    /// </summary>
+    private async Task ExitForUpdateAsync(string staged, string sha)
+    {
+        if (_exiting) return;
+        _exiting = true;
+        if (!Updater.Launch(staged, sha))
+        {
+            _exiting = false; // nao abriu: segue tudo como estava
+            return;
+        }
+        _tray.Text = "Hidra AC - atualizando...";
+        Log.Info("saindo para atualizar");
         await _agent.SendExitAsync();
         _agent.Stop();
         _tray.Visible = false;

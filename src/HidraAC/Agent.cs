@@ -114,6 +114,9 @@ public sealed class Agent : IDisposable
 
     /// <summary>v1.10: outro jogador foi banido — aviso pequeno no canto com som (uma vez por id).</summary>
     public event Action<BanNotice>? BanNoticeReceived;
+
+    /// <summary>v1.18 (app 1.16.0): versao nova baixada e conferida (caminho, SHA-256). A tela abre o exe novo e fecha pelo caminho normal.</summary>
+    public event Action<string, string>? UpdateReady;
     private readonly HashSet<long> _noticesShown = new();
 
     /// <param name="manageAutostart">false nos testes: nunca mexe na tarefa agendada de verdade.</param>
@@ -765,6 +768,9 @@ public sealed class Agent : IDisposable
         // v1.17: cofre de cheats - o site pediu o proprio arquivo de executaveis que este PC ja listou.
         var amostras = _paused ? new List<string>() : SampleRules.Clean(resp.Amostras);
         if (amostras.Count > 0) _ = Task.Run(() => SendSamplesAsync(amostras, ct));
+
+        // v1.18: atualizacao automatica (o servidor so oferece com o jogo fechado, sem analise e fora da partida).
+        if (resp.Atualizacao is { } oferta) _ = Task.Run(() => UpdateAsync(oferta, ct));
 
         var next = resp.NextSeconds is > 0 ? resp.NextSeconds.Value : CurrentPolicy.HeartbeatSeconds;
         if (_review) next = Math.Min(next, ReviewHeartbeatSeconds); // analise: queda aparece em segundos no painel
@@ -1441,6 +1447,60 @@ public sealed class Agent : IDisposable
                 return true;
             }
             Log.Info($"impressoes digitais: {batch.Count} enviadas, {r.Data!.Accepted} aceitas, {r.Data.Known} ja conhecidas");
+        }
+    }
+
+    // ------------------------------------------------------------------ atualizacao automatica (v1.18)
+
+    private int _updateBusy;
+    private readonly Dictionary<string, DateTime> _updateTried = new(StringComparer.Ordinal);
+    /// <summary>Nos testes: troca o download de verdade (e libera rodar fora de Arquivos de Programas).</summary>
+    internal Func<UpdateOffer, CancellationToken, Task<string?>>? TestUpdateDownload { get; set; }
+
+    /// <summary>
+    /// Baixa a versao oferecida, confere tamanho, impressao digital e versao do exe e avisa a tela (UpdateReady).
+    /// Uma por vez; a mesma versao no maximo a cada 30 min. Confere de novo o jogo, a analise e o teste de menu
+    /// antes e depois do download.
+    /// </summary>
+    private async Task UpdateAsync(UpdateOffer raw, CancellationToken ct)
+    {
+        if (Interlocked.Exchange(ref _updateBusy, 1) == 1) return;
+        try
+        {
+            if (!UpdateRules.TryVersion(AppVersion, out var current)) return;
+            var offer = UpdateRules.Clean(raw, current);
+            if (offer is null) return;
+            var fake = TestUpdateDownload;
+            bool Ready() => UpdateRules.CanStart(new UpdateRules.Context(
+                RunningInstalled: fake is not null || Updater.RunningInstalled(),
+                TestBuild: fake is null && BuildInfo.TestManifest,
+                GameOpen: _gameOpen, Review: _review, Probing: Volatile.Read(ref _probeBusy) == 1,
+                Banned: CurrentPhase == AgentPhase.Banned));
+            if (!Ready()) return;
+            if (!UpdateRules.ShouldTry(_updateTried, offer.Version, DateTime.UtcNow)) return;
+            Log.Info("atualizacao: baixando " + offer.Version);
+            var staged = fake is not null ? await fake(offer, ct).ConfigureAwait(false)
+                : await Updater.DownloadAsync(_api, offer, ct).ConfigureAwait(false);
+            if (staged is null) return;
+            if (!Ready())
+            {
+                Log.Info("atualizacao: jogo ou analise comecou durante o download; fica para a proxima");
+                return;
+            }
+            Log.Info("atualizacao: " + offer.Version + " conferida; reiniciando o Hidra");
+            UpdateReady?.Invoke(staged, offer.Sha256);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // fechando
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("atualizacao falhou", ex);
+        }
+        finally
+        {
+            Volatile.Write(ref _updateBusy, 0);
         }
     }
 

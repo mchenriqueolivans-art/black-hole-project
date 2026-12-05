@@ -112,6 +112,53 @@ public sealed class ApiClient : IDisposable
         return SendAsync<T>(req, true, UploadTimeout, ct);
     }
 
+    /// <summary>Tempo maximo do download da atualizacao (~70 MB em internet lenta).</summary>
+    public static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// v1.18: GET que grava o corpo num arquivo (atualizacao do app), sem passar pelo limite de 1 MB das respostas JSON.
+    /// Para se passar de maxBytes; calcula o SHA-256 enquanto grava. Nunca lanca (so cancelamento de quem chamou).
+    /// </summary>
+    public async Task<DownloadResult> DownloadToFileAsync(string path, string file, long maxBytes, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, path);
+        if (_token is { Length: > 0 } t) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", t);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(DownloadTimeout);
+        try
+        {
+            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+            var status = (int)resp.StatusCode;
+            if (status is < 200 or >= 300) return new DownloadResult(status, 0, "");
+            if (resp.Content.Headers.ContentLength is long len && len > maxBytes) return new DownloadResult(413, 0, "");
+            await using var input = await resp.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
+            using var sha = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            long total = 0;
+            await using (var output = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            {
+                var buf = new byte[81920];
+                int n;
+                while ((n = await input.ReadAsync(buf, limit.Token).ConfigureAwait(false)) > 0)
+                {
+                    total += n;
+                    if (total > maxBytes) return new DownloadResult(413, 0, "");
+                    sha.AppendData(buf, 0, n);
+                    await output.WriteAsync(buf.AsMemory(0, n), limit.Token).ConfigureAwait(false);
+                }
+            }
+            return new DownloadResult(status, total, Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant());
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("rede: download " + path + " falhou: " + ex.GetType().Name);
+            return new DownloadResult(0, 0, "");
+        }
+    }
+
     /// <param name="tokenOverride">null = token principal; texto = usa este so nesta chamada.</param>
     private async Task<ApiResult<T>> SendAsync<T>(HttpRequestMessage req, bool auth, TimeSpan timeout, CancellationToken ct,
         string? tokenOverride = null)
@@ -176,6 +223,12 @@ public sealed class ApiClient : IDisposable
     }
 
     public void Dispose() => _http.Dispose();
+}
+
+/// <summary>v1.18: resultado do download da atualizacao (Status 0 = rede, 413 = maior que o permitido).</summary>
+public sealed record DownloadResult(int Status, long Size, string Sha256)
+{
+    public bool Ok => Status is >= 200 and < 300 && Size > 0;
 }
 
 /// <summary>Mensagens em portugues simples para os erros do servidor.</summary>

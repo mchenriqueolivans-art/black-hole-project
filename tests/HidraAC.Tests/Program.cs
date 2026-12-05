@@ -313,6 +313,7 @@ R21Tests.Run(t);
 R22VigiaTests.Run(t);
 R23FechamentoTests.Run(t);
 R24CofreTests.Run(t);
+R25AtualizacaoTests.Run(t);
 
 return t.Finish();
 

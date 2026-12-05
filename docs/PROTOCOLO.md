@@ -1571,3 +1571,26 @@ O app (`SampleRules`, `Agent.SendSamplesAsync`):
 
 ### No site
 Cifrado com `HIDRA_DATA_KEY` (AES-256-GCM, igual aos prints). Guardado no Blob storage da Square (privado) quando a variável `HIDRA_BLOB_KEY` existe; senão no disco do site (`data/hidra/cofre`) e sobe para o Blob sozinho quando a chave aparecer. Baixar: só o dono (`HIDRA_OWNER_IDS`), num .zip com a senha `infected`, arquivo dentro terminando em `.amostra`. Não marcado sai em 30 dias; marcado fica.
+
+## v1.18 (app 1.16.0): atualização automática
+
+Pedido do dono (Fase 3, 2026-12-05): o PC do jogador passa para a versão oficial nova sozinho, sem ninguém baixar nada. Site: `src/hidra-atualizacao.js`. App: `Core/UpdateRules.cs`, `Platform/Updater.cs`.
+
+### Quando o site oferece
+No `POST /api/ac/sinal`, a resposta traz `atualizacao: {"version":"1.17.0","sha256":"…","size":71555580}` só quando TUDO vale:
+- o app que mandou o sinal é 1.16.0 ou mais novo (as versões antigas não sabem se atualizar) e mais velho que a versão publicada em `data/hidra/HidraAC.json`;
+- nenhum jogo aberto, nada pedido ao PC neste sinal (análise, teste de menu) e o jogador não está na janela de uma partida do campeonato;
+- a variável `HIDRA_AUTO_UPDATE` não é `off` (desliga tudo na hora, sem publicar nada).
+
+### Download
+`GET /api/ac/atualizacao` com o token do PC (`Authorization: Bearer …`). Resposta `200 application/octet-stream` com o exe inteiro (as partes juntadas), `Content-Length`, `X-AC-Version` e `X-AC-Sha256`. No máximo 1 download a cada 10 min por PC (`429`); sem versão publicada `404 no_update`; sem token `401`; outro método `405`. Fica no registro do site como `hidra.update.download`.
+
+### No app
+1. Confere a oferta: impressão digital válida, tamanho entre 1 MB e 200 MB, versão maior que a dele. A mesma versão é tentada no máximo a cada 30 min.
+2. Só segue com o Hidra instalado em Arquivos de Programas (exe solto e build de teste nunca se atualizam), sem jogo aberto, sem análise, sem teste de menu e sem ban. Confere isso antes e depois de baixar.
+3. Baixa para `%ProgramFiles%\HidraAC\atualizacao\HidraAC-<versão>.exe` (pasta que só administrador altera; link na pasta = recusa). Confere tamanho, impressão digital e a versão gravada no próprio exe; qualquer diferença apaga o arquivo.
+4. Abre o exe novo com `--esperar=<pid>` (impressão digital conferida de novo logo antes). **Só se abriu**, fecha pelo caminho do "Sair": avisa o site e marca a sessão como fechada pelo app (não vira queda nem `APP_KILLED`). Se não abriu, o Hidra antigo segue ligado.
+5. O exe novo espera o antigo fechar (até 2 min), se instala em Arquivos de Programas e abre de lá. 30 s depois a pasta `atualizacao` é limpa.
+
+### Publicar uma versão nova
+Igual a antes: partes `data/hidra/HidraAC.exe.NNN` e por último o índice `data/hidra/HidraAC.json`. Os PCs com 1.16.0+ passam para ela no próximo sinal parado.

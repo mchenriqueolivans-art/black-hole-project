@@ -70,6 +70,10 @@ internal static class Program
             return 2;
         }
 
+        // Atualizacao automatica (1.16.0): o Hidra antigo abriu este exe novo e esta fechando; espera ele soltar o
+        // "ja estou aberto" e o exe de Arquivos de Programas (ate 2 min) antes de seguir e se instalar.
+        if (opts.WaitPid > 0) Updater.WaitForExit(opts.WaitPid, TimeSpan.FromSeconds(120));
+
         using var mutex = new Mutex(true, MutexName, out var createdNew);
         if (!createdNew)
         {
@@ -89,6 +93,7 @@ internal static class Program
 
         // Primeira execucao elevada: vai para %ProgramFiles%\HidraAC e relanca de la (tarefas apontam para la).
         if (Installer.Run(args, mutex) is { } installed) return installed;
+        Updater.CleanStagingLater(); // exe baixado pela atualizacao automatica ja nao serve
 
         // Protecoes do proprio processo e da pasta de dados (so com admin: o app real sempre roda elevado;
         // o build de teste sem admin continua podendo ser fechado pelo usuario).

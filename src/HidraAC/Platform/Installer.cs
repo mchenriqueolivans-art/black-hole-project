@@ -53,7 +53,7 @@ public static class Installer
             catch (ApplicationException) { /* nao era dono */ }
             mutex.Dispose();
             var psi = new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! };
-            foreach (var a in args) psi.ArgumentList.Add(a);
+            foreach (var a in UpdateRules.InstalledArgs(args)) psi.ArgumentList.Add(a);
             Process.Start(psi);
             Log.Info($"relancado de {target}");
             return 0;
