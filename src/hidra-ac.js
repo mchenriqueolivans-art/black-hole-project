@@ -486,6 +486,9 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   if(!paused&&inReview(device,now))out.review=true;
   // v1.17 (app 1.15.0): cofre de cheats — arquivos que o site quer guardar e que este PC tem (só a impressão digital).
   if(!paused)try{const a=require("./hidra-cofre").asksFor(device,{now});if(a.length)out.amostras=a;}catch(error){console.error("[HIDRA] cofre:",error.message);}
+  // v1.18 (app 1.16.0): atualização automática — só com o jogo fechado, sem análise, sem comando e fora da partida.
+  try{const up=require("./hidra-atualizacao").offer(device,{appVersion:clip(body?.app_version,20),game,busy:Boolean(command||out.review),now});
+    if(up)out.atualizacao=up;}catch(error){console.error("[HIDRA] atualização:",error.message);}
   return out;
 }
 
@@ -762,6 +765,8 @@ function watchdog(now=Date.now()){
   }
   // Fase 1: vigia da partida ligado à senha da sala (src/hidra-portao.js).
   try{n+=require("./hidra-portao").matchWatch({now});}catch(error){console.error("[HIDRA] vigia da partida:",error.message);}
+  // Fase 3: resumo de hora em hora dos médios fora da partida no Discord.
+  try{discordDigest(now);}catch(error){console.error("[HIDRA] resumo do Discord:",error.message);}
   return n;
 }
 
@@ -1025,7 +1030,7 @@ function notifyStaff(device,list,now){
   const base=String(require("./config").config.publicBaseUrl||"").replace(/\/+$/,"");
   const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id;
   const alert={title:"Hidra AC · "+(grave?"alerta grave":"alerta na partida")+": "+accountName(device.discord_id),
-    url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",
+    url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",mention:grave,
     fields:[["PC",device.device_name||"PC"],["Jogo aberto",gameNameOf(game)||"nenhum"],
       ...list.slice(0,5).map(f=>[f.label||f.code,f.detail||f.code])]};
   const send=notifier||require("./discord").sendHidraAlert;
@@ -1034,6 +1039,57 @@ function notifyStaff(device,list,now){
     else console.warn("[HIDRA] aviso no Discord não saiu (PC "+device.id+")");
     saveDiscordState(ok!==false,now);
   }).catch(error=>{console.warn("[HIDRA] aviso no Discord:",error?.message||error);saveDiscordState(false,now);});
+}
+/*
+ * Discord em camadas (Fase 3, dono 2026-12-05): GRAVE sai na hora e marca o cargo da staff (HIDRA_STAFF_ROLE_ID);
+ * MÉDIO da partida sai na hora sem marcar ninguém; os outros MÉDIOS (fora da partida) vão num resumo a cada hora
+ * (HIDRA_RESUMO_MIN, mínimo 15). Leves e informativos nunca vão ao Discord. Roda no vigia de cada minuto.
+ * Na 1ª vez só marca o ponto de partida (não despeja alertas antigos); falha tenta de novo em 10 min.
+ */
+const DIGEST_KEY="discord_resumo",DIGEST_RETRY_MS=10*60*1000;
+let digestBusy=false;
+function digestGapMs(){
+  const m=Number(process.env.HIDRA_RESUMO_MIN||60);
+  return Math.max(15,Number.isFinite(m)&&m>0?m:60)*60000;
+}
+function digestState(){
+  try{const v=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",DIGEST_KEY)?.value||"null");return v&&v.at?v:null;}catch{return null;}
+}
+function saveDigest(v,now){
+  store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,NULL,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`,DIGEST_KEY,JSON.stringify(v),now);
+}
+function discordDigest(now=Date.now()){
+  if(digestBusy)return 0;
+  const st=digestState();
+  if(!st){saveDigest({at:now},now);return 0;}
+  if(now-Number(st.at)<digestGapMs())return 0;
+  if(st.tried&&now-Number(st.tried)<DIGEST_RETRY_MS)return 0;
+  const codes=[...MATCH_CODES];
+  const rows=store.all(`SELECT discord_id,code,label FROM hidra_findings WHERE status='open' AND severity='medium' AND game_id IS NULL
+      AND code NOT IN (${codes.map(()=>"?").join(",")}) AND first_seen>? AND first_seen<=? ORDER BY first_seen`,...codes,Number(st.at),now);
+  if(!rows.length){saveDigest({at:now},now);return 0;}
+  const by=new Map();
+  for(const r of rows){
+    const k=String(r.discord_id);
+    if(!by.has(k))by.set(k,{n:0,labels:new Set()});
+    const g=by.get(k);g.n++;g.labels.add(String(r.label||r.code).slice(0,60));
+  }
+  const top=[...by.entries()].sort((a,b)=>b[1].n-a[1].n);
+  const base=String(require("./config").config.publicBaseUrl||"").replace(/\/+$/,"");
+  const fields=top.slice(0,8).map(([id,g])=>[accountName(id),`${g.n} ${g.n===1?"aviso":"avisos"}: ${[...g.labels].slice(0,3).join(" · ")}`]);
+  if(top.length>8)fields.push(["E mais",`${top.length-8} ${top.length-8===1?"jogador":"jogadores"} no painel`]);
+  const alert={title:`Hidra AC · resumo: ${rows.length} ${rows.length===1?"aviso médio":"avisos médios"} fora da partida`,
+    url:base?base+"/admin/hidra?aba=alertas":"",mention:false,fields,
+    footer:"Resumo a cada hora · fora da partida · quem decide é a staff"};
+  digestBusy=true;
+  const send=notifier||require("./discord").sendHidraAlert;
+  Promise.resolve().then(()=>send(alert)).then(ok=>{
+    saveDigest(ok!==false?{at:now}:{at:st.at,tried:now},now);
+    saveDiscordState(ok!==false,now);
+  }).catch(error=>{console.warn("[HIDRA] resumo no Discord:",error?.message||error);saveDigest({at:st.at,tried:now},now);saveDiscordState(false,now);})
+    .finally(()=>{digestBusy=false;});
+  return rows.length;
 }
 
 // ---- achados ----------------------------------------------------------------------------------
@@ -1428,5 +1484,5 @@ function purgeOld(now=Date.now()){
 
 module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,menuTestAll,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,NEVER_TRUSTED,MATCH_CODES,allGames,customGames,forgetCustomGames,gameNameOf,GAME_ID,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,discordDigest,NEVER_TRUSTED,MATCH_CODES,allGames,customGames,forgetCustomGames,gameNameOf,GAME_ID,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
   startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};

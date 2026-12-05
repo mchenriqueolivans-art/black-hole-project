@@ -783,3 +783,23 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-vault-acts{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:flex-end}
 .bh-adm a.bh-hd-vault-in{text-decoration:none}
 .bh-adm .bh-hd-warn small,.bh-adm small.bh-hd-warn{display:block}
+/* Fase 3 (dono, 2026-12-05): força da prova, "Entender este aviso", print do momento no cartão e selo da análise */
+.bh-adm .bh-hd-forca{display:inline-flex;align-items:center;padding:.08rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700;letter-spacing:.02em;border:1px solid rgba(196,166,255,.35);color:#d8ccff;background:rgba(139,92,246,.12)}
+.bh-adm .bh-hd-forca[data-forca="forte"]{color:#fecdd3;border-color:rgba(244,63,94,.5);background:rgba(244,63,94,.14)}
+.bh-adm .bh-hd-forca[data-forca="media"]{color:#fed7aa;border-color:rgba(251,146,60,.45);background:rgba(251,146,60,.12)}
+.bh-adm .bh-hd-forca[data-forca="fraca"]{color:#c9c3dd;border-color:rgba(157,151,181,.4);background:rgba(157,151,181,.1)}
+.bh-adm .bh-hd-explica{display:grid;grid-template-columns:max-content 1fr;gap:.25rem .75rem;margin:0 0 .5rem;font-size:.84rem;line-height:1.45}
+.bh-adm .bh-hd-explica dt{color:#c4b5fd;font-weight:700}
+.bh-adm .bh-hd-explica dd{margin:0;color:#e7e3f3}
+.bh-adm .bh-hd-al-shot{flex:none;display:block;border-radius:8px;overflow:hidden;border:1px solid rgba(196,166,255,.25);line-height:0}
+.bh-adm .bh-hd-al-shot img{display:block;width:128px;height:72px;object-fit:cover;background:#0b0912}
+.bh-adm .bh-hd-al-shot:hover,.bh-adm .bh-hd-al-shot:focus-visible{border-color:#a78bfa}
+.bh-adm .bh-hd-alg-rev{display:inline-flex;align-items:center;padding:.1rem .55rem;border-radius:999px;font-size:.72rem;font-weight:700;color:#bfdbfe;background:rgba(59,130,246,.14);border:1px solid rgba(96,165,250,.45)}
+@media (max-width:640px){.bh-adm .bh-hd-explica{grid-template-columns:1fr}.bh-adm .bh-hd-explica dd{margin-bottom:.35rem}}
+/* Manual da staff (Fase 3, dono 2026-12-05) */
+.bh-adm .bh-hd-manual-toc{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
+.bh-adm .bh-hd-manual-toc a{display:inline-flex;align-items:center;min-height:2rem;padding:.25rem .75rem;border-radius:999px;font-size:.82rem;font-weight:600;color:#e7e3f3;text-decoration:none;border:1px solid rgba(196,166,255,.25);background:rgba(139,92,246,.08)}
+.bh-adm .bh-hd-manual-toc a:hover,.bh-adm .bh-hd-manual-toc a:focus-visible{border-color:#a78bfa;background:rgba(139,92,246,.18)}
+.bh-adm .bh-hd-manual-sec{scroll-margin-top:1rem}
+.bh-adm .bh-hd-manual-list{margin:0;padding:0 1.25rem 1.1rem 2.4rem;display:grid;gap:.5rem;line-height:1.55;color:#e7e3f3;max-width:75ch}
+.bh-adm .bh-hd-manual-list b{color:#fff}

@@ -324,17 +324,36 @@ const fold=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase(
 const ICON_SHIELD_OK='<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 5 39 10.5v11.2c0 9.6-6.3 17.4-15 20.8-8.7-3.4-15-11.2-15-20.8V10.5z"/><path class="ok" d="m16.8 24.2 5 5 9.4-10"/></svg>';
 const ICON_FILTER_OFF='<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M8 11h32L28 25.5V37l-8 4V25.5z"/><path class="ok" d="m31 31 8 8m0-8-8 8"/></svg>';
 
+/**
+ * Print do momento do aviso: no teste de menu, o da tecla que fez algo aparecer; nos outros, o mais perto do
+ * alerta (até 1 min antes ou 3 min depois), do mesmo PC. Usa o índice (discord_id, created_at) de hidra_prints.
+ */
+function alertPrint(f){
+  const at=Number(f.first_seen);
+  if(!at||!f.discord_id)return null;
+  let rows=[];
+  try{rows=store.all("SELECT id,device_id,reason,note,created_at FROM hidra_prints WHERE discord_id=? AND created_at BETWEEN ? AND ? ORDER BY id DESC LIMIT 40",
+    String(f.discord_id),at-120000,at+180000);}catch{return null;}
+  if(f.device_id)rows=rows.filter(p=>Number(p.device_id)===Number(f.device_id));
+  return probePrint(rows,f)||printNear(rows,at);
+}
 /** Uma linha por alerta: gravidade, nome, quando; o detalhe técnico abre ao clicar. */
 function alertRow(session,f,back,now){
-  const more=[f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:"",probeSummary(f)].join("");
+  // Fase 3 (dono, 2026-12-05): força da prova no título, "o que é / pode ser inocente / o que fazer" no Detalhes e
+  // o print do momento no próprio cartão (antes só aparecia no perfil do jogador).
+  const X=require("./hidra-explica");
+  const more=[X.explainBlock(f.code),f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:"",probeSummary(f)].join("");
+  const shot=alertPrint(f);
+  const shotHtml=shot?`<a class="bh-hd-al-shot" href="/admin/hidra/print/${Number(shot.id)}" target="_blank" rel="noopener" title="Print do momento (${h(when(shot.created_at))})"><img src="/admin/hidra/print/${Number(shot.id)}" alt="Print do momento do aviso" loading="lazy" width="128" height="72"></a>`:"";
   const meta=[h(f.device_name||"PC"),f.game_id?h(gameName(f.game_id)):"",`<time datetime="${h(new Date(Number(f.last_seen||f.first_seen)).toISOString())}" title="${h(when(f.last_seen||f.first_seen))}">${h(ago(f.last_seen||f.first_seen,now))}</time>`,
     f.hits>1?`visto ${Number(f.hits)}×`:""].filter(Boolean).join(" · ");
   return `<li class="bh-hd-al" data-sev="${h(f.severity)}">
       <div class="bh-hd-al-main">
-        <div class="bh-hd-al-title">${sev(f.severity)}${TAG[f.code]?`<span class="bh-hd-tag">${TAG[f.code]}</span>`:""}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${extraLabel(f)?`<span class="bh-hd-al-extra">${h(extraLabel(f))}</span>`:""}</div>
+        <div class="bh-hd-al-title">${sev(f.severity)}${TAG[f.code]?`<span class="bh-hd-tag">${TAG[f.code]}</span>`:""}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${X.forcaBadge(f.code)}${extraLabel(f)?`<span class="bh-hd-al-extra">${h(extraLabel(f))}</span>`:""}</div>
         <p class="bh-hd-al-meta">${meta}</p>
-        ${more?`<details class="bh-hd-al-more"><summary>Detalhes</summary>${more}</details>`:""}
+        ${more?`<details class="bh-hd-al-more"><summary>Entender este aviso</summary>${more}</details>`:""}
       </div>
+      ${shotHtml}
       <div class="bh-hd-al-act">${form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar","ghost",back)}${form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"É cheat","danger",back)}${markFileButton(session,f,back,{alertOnly:true})}${learnForm(session,f,back)}</div>
     </li>`;
 }
@@ -358,11 +377,19 @@ function alertGroups(session,list,backFor,now,openId="",verdicts=new Map()){
     const initial=(Array.from(String(g.name||"?").trim())[0]||"?").toUpperCase();
     return `<details class="bh-hd-alg" data-sev="${worst}" id="al-${h(g.id)}"${g.id===openId?" open":""}>
       <summary class="bh-hd-alg-head"><span class="bh-hd-alg-av" aria-hidden="true">${h(initial)}</span>
-        <span class="bh-hd-alg-who"><span class="bh-hd-alg-line"><b>${h(g.name)}</b><span class="bh-hd-alg-count">${n} ${n===1?"alerta":"alertas"}</span>${verdicts.get(g.id)?.verdict==="suspeito"?'<span class="bh-hd-alg-sus">Suspeito</span>':""}</span><small>${h([...g.devices].join(", "))}</small></span>
+        <span class="bh-hd-alg-who"><span class="bh-hd-alg-line"><b>${h(g.name)}</b><span class="bh-hd-alg-count">${n} ${n===1?"alerta":"alertas"}</span>${verdicts.get(g.id)?.verdict==="suspeito"?'<span class="bh-hd-alg-sus">Suspeito</span>':""}${reviewBadge(g.id,now)}</span><small>${h([...g.devices].join(", "))}</small></span>
         <span class="bh-hd-alg-go"><span class="is-closed">Avaliar</span><span class="is-open">Fechar</span>${CHEVRON}</span></summary>
       <ul class="bh-hd-als">${g.items.map(f=>alertRow(session,f,back,now)).join("")}</ul>
       ${groupFoot(session,g.id,back,verdicts.get(g.id)?.verdict==="suspeito")}</details>`;
   }).join("");
+}
+/**
+ * Selo "Em análise até 21:40" no cartão do jogador (Fase 3, dono 2026-12-05): a análise escondida de 30 min está
+ * rodando; depois desse horário a staff já tem os prints e pode chamar o jogador.
+ */
+function reviewBadge(id,now){
+  let r=null;try{r=hidra.reviewOf(id,now);}catch{r=null;}
+  return r?`<span class="bh-hd-alg-rev" title="Análise escondida: prints e vigia reforçada até esse horário">Em análise até ${h(hhmm(r.until))}</span>`:"";
 }
 /** Rodapé do cartão: perfil e, se for Suspeito, "Liberar (falso alarme)" (descarta os alertas abertos dele, até os leves). */
 function groupFoot(session,id,back,suspect){
@@ -480,7 +507,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   const {shell,panel,table,tabsNav}=adminKit();
   const alerts=hidra.findings({status:"open"});
   const banned=hidra.bans();
-  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"],["piloto","Piloto"],["cofre","Cofre"]];
+  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"],["piloto","Piloto"],["cofre","Cofre"],["manual","Manual"]];
   if(tab==="fila")tab="alertas"; // a Fila de revisão saiu (dono, 2026-12-04); links antigos abrem os Alertas
   const current=tabs.some(([k])=>k===tab)?tab:"ao-vivo";
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
@@ -494,6 +521,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   else if(current==="alertas")content=alertsTab(session,{tournamentId,q,grav,jogo,ver});
   else if(current==="piloto")content=require("./hidra-piloto").pilotTab(session,back);
   else if(current==="cofre")content=require("./hidra-cofre").cofreTab(session,back);
+  else if(current==="manual")content=require("./hidra-manual").manualTab();
   else content=bannedTab(session,banned,back);
   const TITLES={"ao-vivo":["Ao vivo",""],telas:["Telas",""],
     alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
@@ -501,6 +529,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
     jogadores:["Jogadores","Todo mundo que já usou o Hidra AC. Clique num jogador para ver o PC e o histórico."],
     piloto:["Piloto","Antes de valer: PCs de jogadores reais usam o Hidra só observando."],
     cofre:["Cofre de cheats","Os arquivos de cheat que os PCs mandaram, guardados com segurança."],
+    manual:["Manual da staff","Como usar o Hidra AC do começo ao fim, e o que cada aviso quer dizer."],
     auditoria:["Auditoria","Quem da staff fez o quê no Hidra AC e quem abriu os dados de cada jogador."],
     assinaturas:["Assinaturas","O que o Hidra AC reconhece como cheat. Cada arquivo marcado passa a ser acusado em qualquer PC, mesmo renomeado."]};
   // No Ao vivo o estado do Hidra System aparece no topo e nos Controles; nas outras abas fica a faixa vermelha.
@@ -651,7 +680,8 @@ function adminPlayer(session,discordId,{tab=""}={}){
     const rows=alerts.map(f=>{const p=probePrint(d.prints,f)||printNear(d.prints,f.first_seen);
       return `<li class="bh-hd-aviso" data-sev="${h(f.severity)}"><div class="bh-hd-aviso-text">
         <div class="bh-hd-aviso-top">${sev(f.severity)}<time>${h(when(f.first_seen))}</time>${f.status!=="open"?`<span class="bh-hd-sub">${f.status==="dismissed"?"descartado":"marcado É cheat"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
-        <b>${h(CODE_LABEL[f.code]||f.code)}</b>${extraLabel(f)?`<span class="bh-hd-sub">${h(extraLabel(f))}</span>`:""}
+        <b>${h(CODE_LABEL[f.code]||f.code)}</b>${require("./hidra-explica").forcaBadge(f.code)}${extraLabel(f)?`<span class="bh-hd-sub">${h(extraLabel(f))}</span>`:""}
+        ${require("./hidra-explica").explainBlock(f.code)?`<details class="bh-hd-al-more"><summary>Entender este aviso</summary>${require("./hidra-explica").explainBlock(f.code)}</details>`:""}
         ${f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:""}${probeSummary(f)}${probeStrip(d.prints,f)}
         <p class="bh-hd-sub">${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(stamp(f.last_seen))}`:""}</p>
         <div class="bh-hd-actions">${f.status==="open"

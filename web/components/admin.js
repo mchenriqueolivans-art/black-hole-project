@@ -81,6 +81,7 @@ const NAV_HIDRA=[
   ["hidra-assinaturas","Assinaturas","/admin/hidra?aba=assinaturas",'<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="17.5" cy="16.5" r="3"/><path d="M19.6 18.6 21 20"/>'],
   ["hidra-auditoria","Auditoria","/admin/hidra?aba=auditoria",'<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>'],
   ["hidra-cofre","Cofre de cheats","/admin/hidra?aba=cofre",'<rect x="4" y="5" width="16" height="15" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M12 9.5V8M12 17v-1.5M4 9h-1M4 16h-1"/>'],
+  ["hidra-manual","Manual da staff","/admin/hidra?aba=manual",'<path d="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v12.5H7.5A2.5 2.5 0 0 1 5 17z"/><path d="M17 7h2v14H7.5"/><path d="M8.5 8.5h5M8.5 12h5"/>'],
   ["hidra-piloto","Piloto","/admin/hidra?aba=piloto",'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="m9 13 2 2 4-4"/>'],
   ["hidra-conectar","Conectar PC (código)","/hidra",'<rect x="3.5" y="5" width="17" height="11" rx="1.5"/><path d="M9 20h6M12 16v4"/><path d="M9.5 10.5h5"/>'],
 ];

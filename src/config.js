@@ -33,6 +33,8 @@ const config = Object.freeze({
   logChannel: process.env.STAFF_LOG_CHANNEL_ID || "",
   // Hidra AC (anti-cheat): canal da staff que recebe os alertas graves. Sem ele, usa o de log.
   hidraChannel: String(process.env.HIDRA_CHANNEL_ID || process.env.STAFF_LOG_CHANNEL_ID || "").trim(),
+  // Hidra AC (Fase 3, Discord em camadas): cargo da staff marcado só nos avisos GRAVES. Sem ele, ninguém é marcado.
+  hidraStaffRole: String(process.env.HIDRA_STAFF_ROLE_ID || "").trim(),
   // Hidra AC: canal público com o painel "Baixar Hidra AC" (o bot posta uma vez e depois só edita).
   hidraDownloadChannel: String(process.env.HIDRA_DOWNLOAD_CHANNEL_ID ?? "1577710665324433539").trim(),
   // Hermes Optimizer: canal do otimizador com o painel "Baixar versão de teste" (dono, 2026-12-03).

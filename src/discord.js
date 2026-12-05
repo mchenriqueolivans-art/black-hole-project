@@ -167,7 +167,9 @@ async function sendHidraAlert(alert) {
       .addFields(alert.fields.map(([name,value])=>({name:String(name).slice(0,250),value:String(value||"—").slice(0,1000)})))
       .setFooter({text:String(alert.footer||"Hidra AC · quem decide é a staff (só arquivo \"Hacker confirmado\" bane sozinho)").slice(0,200)}).setTimestamp(new Date());
     if(alert.url) embed.setURL(alert.url);
-    await channel.send({embeds:[embed],allowedMentions:{parse:[]}});
+    // Discord em camadas (Fase 3): só o urgente (alert.mention) marca o cargo da staff; o resto chega calado.
+    const role=alert.mention&&/^\d{16,22}$/.test(config.hidraStaffRole||"")?config.hidraStaffRole:"";
+    await channel.send(role?{content:`<@&${role}>`,embeds:[embed],allowedMentions:{roles:[role]}}:{embeds:[embed],allowedMentions:{parse:[]}});
     return true;
   } catch(error) { console.warn("[Hidra] alerta no Discord",error.message); return false; }
 }
