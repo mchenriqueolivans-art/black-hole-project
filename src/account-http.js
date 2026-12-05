@@ -51,7 +51,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
     "/guildas/transferir","/guildas/excluir","/guildas/convite","/guildas/convite/criar",
     "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/sair","/guildas/remover",
-    "/guildas/pedido","/guildas/pedido/decidir","/guildas/pedido/cancelar","/guildas/entrada","/guildas/entrar-aberta"]);
+    "/guildas/pedido","/guildas/pedido/decidir","/guildas/pedido/cancelar","/guildas/entrada","/guildas/entrar-aberta",
+    // Times, sublíderes, taxa e plano da guilda (dono, 2026-12-05).
+    "/guildas/time/salvar","/guildas/time/excluir","/guildas/sublider","/guildas/taxa","/guildas/plano"]);
   const wantsJson=req=>String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
   const guildJson=(res,status,data)=>send(res,status,JSON.stringify(data),"application/json; charset=utf-8");
   const guildError=(req,res,status,message)=>wantsJson(req)?guildJson(res,status,{ok:false,error:message}):errorPage(res,status,message);
@@ -275,11 +277,18 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     }
     const publicProfile=/^\/perfil\/(\d{16,22})$/.exec(path);
     if(method==="GET"&&publicProfile){send(res,200,newProfile.playerProfile(publicProfile[1]));return true;}
+    // Planos da guilda (dono, 2026-12-05): aberto para ver; assinar é só do líder (POST /guildas/plano).
+    const guildPlan=/^\/guilda\/(\d+)\/plano$/.exec(path);
+    if(method==="GET"&&guildPlan){
+      const g=community.guild(Number(guildPlan[1]));
+      if(!g){errorPage(res,404,"Guilda inexistente.");return true;}
+      send(res,200,require("../web/components/guild-teams").planPage(g,getSession(req)));return true;
+    }
     const publicGuild=/^\/guilda\/(\d+)$/.exec(path);
     if(method==="GET"&&publicGuild) {
       const g=community.guild(Number(publicGuild[1]));
       if(!g){errorPage(res,404,"Guilda inexistente.");return true;}
-      send(res,200,newGuilds.guildPage(g,getSession(req)));return true;
+      send(res,200,newGuilds.guildPage(g,getSession(req),{teamId:u.searchParams.get("time")}));return true;
     }
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
@@ -605,6 +614,17 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         if(decision!=="accept"&&decision!=="reject")throw new Error("Decisão inválida.");
         community.decideJoinRequest(guildId,session.userId,form.get("request_id"),decision==="accept");
         guildDone(req,res,"/guilda/"+guildId);return true;
+      }
+      if(path.startsWith("/guildas/time/")||path==="/guildas/sublider"||path==="/guildas/taxa"||path==="/guildas/plano"){
+        const gt=require("./guild-teams"),gtUi=require("../web/components/guild-teams");
+        const g=community.guild(guildId);
+        if(!g){const e=new Error("Guilda inexistente.");e.statusCode=404;throw e;}
+        if(path==="/guildas/time/salvar")gt.saveTeam(g.id,session.userId,gtUi.teamFromForm(form,g.game_id));
+        else if(path==="/guildas/time/excluir")gt.deleteTeam(g.id,session.userId,form.get("team_id"));
+        else if(path==="/guildas/sublider")gt.setVice(g.id,session.userId,form.get("target_id"),form.get("on")==="1");
+        else if(path==="/guildas/taxa")gt.setFee(g.id,session.userId,form.get("fee_pct"),gtUi.splitFromForm(form));
+        else if(path==="/guildas/plano"){gt.subscribe(g.id,session.userId,form.get("plan"));guildDone(req,res,"/guilda/"+g.id+"/plano");return true;}
+        guildDone(req,res,"/guilda/"+g.id);return true;
       }
       if(path==="/guildas/sair") {
         community.leaveGuild(guildId,session.userId);

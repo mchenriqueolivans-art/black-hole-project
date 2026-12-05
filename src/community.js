@@ -533,8 +533,9 @@ function peekInvite(code){
 }
 // Máximo de membros por guilda (o líder conta). Padrão 100; Fate Trigger tem 30 por
 // decisão do dono (19/11/2026). Vale para novas entradas: ninguém é removido.
-const GUILD_MEMBER_LIMIT=100;
-const GUILD_MEMBER_LIMITS=Object.freeze({"fate-trigger":30});
+// Regra do dono (2026-12-05): cada guilda tem até 12 integrantes, em todos os jogos.
+const GUILD_MEMBER_LIMIT=12;
+const GUILD_MEMBER_LIMITS=Object.freeze({});
 function guildMemberLimit(gameId){return GUILD_MEMBER_LIMITS[gameId]||GUILD_MEMBER_LIMIT;}
 function joinByInvite(userId,code){const joined=joinByInviteRecord(userId,code);clearLookingForGuild(userId);return joined;}
 function joinByInviteRecord(userId,code){
@@ -697,6 +698,7 @@ function leaveGuild(guildId,userId) {
   if(store.openGuildEntry(g.id,userId))
     throw new Error("Você é capitão de uma inscrição desta guilda em campeonato em andamento. Cancele a inscrição ou fale com a organização antes de sair.");
   store.run("DELETE FROM esports_guild_members WHERE guild_id=? AND discord_id=?",g.id,userId);
+  require("./guild-teams").forgetMember(g.id,userId);
 }
 function removeMember(guildId,ownerId,targetId) {
   const g=guild(guildId);
@@ -704,6 +706,7 @@ function removeMember(guildId,ownerId,targetId) {
   if(g.owner_discord_id===targetId) throw new Error("O lider nao pode remover a propria conta.");
   if(!member(g.id,targetId)) throw new Error("Jogador nao pertence a esta guilda.");
   store.run("DELETE FROM esports_guild_members WHERE guild_id=? AND discord_id=?",g.id,targetId);
+  require("./guild-teams").forgetMember(g.id,targetId);
 }
 function editGuild(guildId,ownerId,values) {
   const g=guild(guildId);

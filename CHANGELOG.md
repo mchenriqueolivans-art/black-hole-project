@@ -2,6 +2,17 @@
 
 ## Em desenvolvimento (branch `redesign/v2`) — Plano Mestre
 
+### Guildas: times, taxa, plano Pro e nova página · Início: luas do Hermes e do Hidra (Claude) (05/12/2026)
+
+- **Guilda com até 12 integrantes** em todos os jogos (antes 100; Fate Trigger 30).
+- **Sublíderes** (até 2) e **times dentro da guilda** no formato do jogo: Free Fire 4 + 2 reservas, VALORANT 5 + 2, Super Hero 4 + 1 (demais jogos 4 + 1 por enquanto). Cada jogador fica em um time só; o time só está pronto com os titulares e 1 reserva.
+- **Taxa da guilda**: 0% a 30% do prêmio dos times, definida e dividida pelo líder (até 4 pessoas, a soma fecha na taxa). Por enquanto é registrada e exibida; o pagamento do prêmio ainda não desconta a taxa.
+- **Plano mensal: Livre e Pro.** O Pro libera os **campeonatos exclusivos** (campo novo "Exclusivo para guildas assinantes" no painel; selo "Pro" no card). A sala de um exclusivo só abre para quem está numa guilda Pro do jogo. Assinar fica "Em breve" até o pagamento ser ligado.
+- **Nova página da guilda** (layout "Escalação + histórico"): integrantes, taxa e plano à esquerda; escalação do time com abas por time no centro e o histórico de campeonatos (posição, time e data); conquistas e exclusivos Pro à direita.
+- **Início:** o banner gigante do Hermes Optimizer saiu. No lugar, uma cena presa ("Capítulos") em que o buraco negro desliza e as luas do Hermes e do Hidra passam pelo centro com o card de cada um; a órbita se desenha com a rolagem.
+- Migração 43 (`guildas_times_taxa_plano`): tabelas novas `guild_vices`, `guild_teams`, `guild_team_members`, `guild_fees`, `guild_fee_split`, `guild_plans` e a coluna `tournaments.exclusive_tier`. Só acrescenta.
+- Testes em `test/guild-teams.test.js`; testes de limite de guilda atualizados para 12.
+
 ### Programa de afiliados: aba Afiliados no Meu perfil (Claude) (28/11/2026)
 
 - **Nova aba `/afiliados`** (menu "Meu perfil ▾" → Afiliados), no modelo "Carteira" escolhido pelo dono: saldo em destaque com **olhinho para esconder** (lembrado no navegador), "Sacar via Pix", resumo (em saque, já recebido, ganho total), link de convite com Copiar e WhatsApp, os dois níveis e as movimentações.

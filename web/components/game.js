@@ -234,7 +234,7 @@ function cupCard(t,{session,hot,loginHref}){
   const fee=cupFee(t);
   const action=cupAction(t,{session,loginHref,full});
   return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
-    <div class="bh-gt-card-art"><img src="${h(assetUrl(typeArt(t.game_id,type.id,t.format)))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span></div>
+    <div class="bh-gt-card-art"><img src="${h(assetUrl(typeArt(t.game_id,type.id,t.format)))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
     <div class="bh-gt-card-body">
       <p class="bh-gt-card-kind">${h(type.name)}</p>
       <h3><a href="${cupHref(t)}">${h(t.title)}</a></h3>

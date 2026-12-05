@@ -99,6 +99,32 @@ function hermesBanner(){
   </div></section>`;
 }
 
+// Luas em órbita, layout 9 "Capítulos" (dono, 2026-12-05): troca a carta. Uma cena presa em que o
+// buraco negro desliza para a esquerda e cada produto vira uma lua que ocupa o centro com o seu card.
+// O movimento é do ui/home-luas.js; sem JavaScript as duas fichas aparecem empilhadas e legíveis.
+const LUAS=[
+  {id:"hermes",n:"Capítulo 01",name:"Hermes Optimizer",title:'Hermes <span>Optimizer</span>',img:"images/hermes-logo.webp",
+    tag:"Lançamento",text:"<strong>+FPS estável</strong>, menos travadas e tudo reversível.",cta:"Conhecer na loja",href:"/loja#hermes"},
+  {id:"hidra",n:"Capítulo 02",name:"Hidra AC",title:'Hidra <span>AC</span>',img:"images/hidra-emblema.webp",free:true,
+    tag:"Grátis nos campeonatos",text:"Jogue contra quem joga limpo.",cta:"Como funciona",href:"/loja#hidra"}
+];
+function luas(){
+  return `<section class="bh-home-luas" id="produtos" data-scene="luas" data-luas aria-label="Produtos BLACK HOLE"><div class="bh-luas-pin">
+    ${LUAS.map((l,i)=>`<span class="bh-luas-link" data-luas-link="${i}" aria-hidden="true"></span>`).join("")}
+    <div class="bh-luas-list">${LUAS.map((l,i)=>`<div class="bh-luas-item bh-luas-item--${l.id}">
+      <a class="bh-luas-moon" href="${l.href}" data-luas-moon="${i}" tabindex="-1" aria-hidden="true"><img src="${assetUrl(l.img)}" alt="" width="440" height="440" loading="lazy" decoding="async"></a>
+      <article class="bh-luas-card${l.free?" is-free":""}" data-luas-card="${i}">
+        <span class="bh-luas-tag"><i aria-hidden="true"></i>${h(l.tag)}</span>
+        <h3 class="bh-luas-title">${l.title}</h3>
+        <p>${l.text}</p>
+        <a class="bh-luas-btn" href="${l.href}">${h(l.cta)}</a>
+      </article>
+      <p class="bh-luas-cap" data-luas-cap="${i}" aria-hidden="true"><small>${h(l.n)}</small><b>${h(l.name)}</b></p>
+    </div>`).join("")}</div>
+    <span class="bh-luas-rail" aria-hidden="true"><i data-luas-bar></i></span>
+  </div></section>`;
+}
+
 function home({preview=false}={}){
   const published=store.tournaments().filter(t=>t.status!=="draft"&&t.status!=="cancelled");
   const openNow=published.filter(t=>t.status==="open").length;
@@ -165,10 +191,10 @@ function home({preview=false}={}){
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização da nova home — ainda não publicada</div>':""}
     <div class="bh-home" data-home>
       <div class="bh-home-scene" aria-hidden="true"><div class="bh-home-hole" data-void-hole data-home-hole></div><canvas class="bh-home-dust" data-home-dust></canvas></div>
-      ${hero}${story}${hermesBanner()}${manifesto}${marquee()}${comunidade}${faq}
+      ${hero}${story}${luas()}${manifesto}${marquee()}${comunidade}${faq}
       <a class="bh-home-hole-cta" href="/campeonatos" data-hole-cta><small>Próxima parada</small><b><span>Continue</span><span>explorando</span></b><i aria-hidden="true">→</i></a>
     </div>`;
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
-    body,styles:["home.css"],scripts:["ui/home-scroll.js"],modules:["motion/void-hole.js"]});
+    body,styles:["home.css","home-luas.css"],scripts:["ui/home-scroll.js","ui/home-luas.js"],modules:["motion/void-hole.js"]});
 }
 module.exports={home,previewHome:()=>home({preview:true})};
