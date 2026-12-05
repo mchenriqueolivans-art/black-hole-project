@@ -11,6 +11,7 @@
  *                        Parâmetros: tipo (inicio|volto|fim), fmt (h|v), min ou ate (HH:MM),
  *                        n (canal), c (código). Só no "Começando": modelo (1 a 10) e anuncio
  *                        (segundos entre as cartas do Hermes Optimizer e do Hidra AC; 0 desliga).
+ *                        Personagem: av=1 e os campos de web/ui/personagem.js (pele, rosto...).
  * /overlay             — gerador (precisa de conta), em abas, com a prévia como no OBS.
  *
  * As duas páginas do OBS são abertas ao visitante (o OBS não tem sessão) e só leem.
@@ -22,6 +23,8 @@ const qr=require("../qr");
 const referrals=require("../referrals");
 const {html:h}=require("../security");
 const {assetUrl}=require("../static-assets");
+// Criador de personagem: o mesmo arquivo desenha no servidor e na prévia do navegador.
+const personagem=require("../../web/ui/personagem");
 
 /* ---------- utilidades ---------- */
 const qrCache=new Map();
@@ -165,7 +168,8 @@ function lerCena(sp){
   const min=ate?0:inteiro(sp.get("min"),0,180,0);
   const modelo=inteiro(sp.get("modelo"),1,MODELOS.length,MODELO_PADRAO);
   const anuncio=sp.get("anuncio")==="0"?0:inteiro(sp.get("anuncio"),8,600,20);
-  return {tipo,fmt,ate,min,modelo,anuncio,n:canalLimpo(sp.get("n")),c:codigoValido(sp.get("c"))};
+  const pg=sp.get("av")==="1"?personagem.normalizar(k=>sp.get(k)):null;
+  return {tipo,fmt,ate,min,modelo,anuncio,pg,n:canalLimpo(sp.get("n")),c:codigoValido(sp.get("c"))};
 }
 
 function cartaHtml(carta,par,{aff,ambos}){
@@ -185,7 +189,7 @@ function cartaHtml(carta,par,{aff,ambos}){
  * Uma tela, desenhada em 1920x1080 (ou 1080x1920) e encaixada no quadro pelo ui/overlay.js.
  * ambos: põe os QR com e sem afiliado, para a prévia trocar sem recarregar.
  */
-function cenaHtml(tipo,{fmt="h",canal="",min=0,ate="",modelo=MODELO_PADRAO,anuncio=20,dest,aff=true,ambos=false}){
+function cenaHtml(tipo,{fmt="h",canal="",min=0,ate="",modelo=MODELO_PADRAO,anuncio=20,pg=null,dest,aff=true,ambos=false}){
   const t=TIPOS[tipo];
   const inicio=tipo==="inicio";
   const extras=inicio
@@ -217,6 +221,7 @@ function cenaHtml(tipo,{fmt="h",canal="",min=0,ate="",modelo=MODELO_PADRAO,anunc
     </div>
     <p class="bh-sc-sub">${h(t.sub)}</p>
   </div>
+  ${pg||ambos?`<div class="bh-sc-pg" data-pos="${h(pg?pg.pos:"c")}"${pg?"":" hidden"}>${pg?personagem.svg(pg):""}</div>`:""}
   ${extras}
 </div>`;
 }
@@ -225,7 +230,7 @@ function cenaPage(req,o){
   const origin=siteOrigin(req);
   if(!origin)return null;
   return `${docHead(TIPOS[o.tipo].titulo)}<body class="bh-cena" data-bh-cena>
-<div class="bh-sc-frame bh-sc-frame--full" data-fmt="${h(o.fmt)}">${cenaHtml(o.tipo,{fmt:o.fmt,canal:o.n,min:o.min,ate:o.ate,modelo:o.modelo,anuncio:o.anuncio,dest:destinos(origin,o.c),aff:Boolean(o.c)})}</div>
+<div class="bh-sc-frame bh-sc-frame--full" data-fmt="${h(o.fmt)}">${cenaHtml(o.tipo,{fmt:o.fmt,canal:o.n,min:o.min,ate:o.ate,modelo:o.modelo,anuncio:o.anuncio,pg:o.pg,dest:destinos(origin,o.c),aff:Boolean(o.c)})}</div>
 <script defer src="${assetUrl("ui/overlay.js")}"></script>
 </body></html>`;
 }
@@ -241,13 +246,15 @@ function generatorPage(req,session){
   const origin=siteOrigin(req);
   const dest=destinos(origin,codigo);
   const aff=Boolean(codigo);
-  const abas=[["cartao","Cartão QR"],["inicio","Começando"],["volto","Já volto"],["fim","Encerramento"]];
+  const abas=[["cartao","Cartão QR"],["inicio","Começando"],["volto","Já volto"],["fim","Encerramento"],["personagem","Personagem"]];
+  const P=personagem,PP=P.PADRAO;
+  const sel=(nome,lista,atual)=>`<select name="pg_${nome}">${lista.map((t,i)=>`<option value="${i}"${i===atual?" selected":""}>${h(t)}</option>`).join("")}</select>`;
   const cartaoPrevia=`<div class="bh-sc bh-sc--jogo" data-fmt="h">
       <img class="bh-sc-jogo" src="${assetUrl("images/heroi-free-fire.webp")}" alt="" decoding="async">
       <span class="bh-sc-live" aria-hidden="true">AO VIVO</span>
       ${cartaoHtml({...PADRAO,t:"",c:codigo},dest,{ambos:true})}
     </div>`;
-  const quadros=abas.map(([id])=>`<div class="bh-sc-frame bh-ovs-frame" data-fmt="h" data-ovs-frame="${id}"${id==="cartao"?"":" hidden"}>${
+  const quadros=abas.filter(([id])=>id!=="personagem").map(([id])=>`<div class="bh-sc-frame bh-ovs-frame" data-fmt="h" data-ovs-frame="${id}"${id==="cartao"?"":" hidden"}>${
     id==="cartao"?cartaoPrevia:cenaHtml(id,{fmt:"h",min:5,dest,aff,ambos:true})}</div>`).join("");
   const body=`<section class="bh-ovs" data-ovs data-base="${h(origin)}" data-codigo="${h(codigo)}">
   <header class="bh-ovs-head">
@@ -289,6 +296,34 @@ function generatorPage(req,session){
         </fieldset>
         ${campo("Cartas do Hermes e do Hidra",`<select name="anuncio">${opcoesHtml(ANUNCIOS,20)}</select>`)}
       </div>
+      <div class="bh-ovs-group" data-show="personagem" hidden>
+        <label class="bh-ovs-check bh-ovs-check--forte"><input type="checkbox" name="av" value="1"><span><b>Mostrar meu personagem nas telas da live</b></span></label>
+        <fieldset class="bh-ovs-set"><legend>Pele</legend>
+          <div class="bh-ovs-peles">${P.PELES.map((cor,i)=>`<label title="${h(P.OPCOES.pele[i])}"><input type="radio" name="pg_pele" value="${i}"${i===PP.pele?" checked":""}><span data-cor="${i}"></span></label>`).join("")}</div>
+        </fieldset>
+        <div class="bh-ovs-row">
+          ${campo("Rosto",sel("rosto",P.OPCOES.rosto,PP.rosto))}
+          ${campo("Cabelo",sel("cabelo",P.OPCOES.cabelo,PP.cabelo))}
+        </div>
+        <div class="bh-ovs-row">
+          ${campo("Olhos",sel("olhos",P.OPCOES.olhos,PP.olhos))}
+          ${campo("Boca",sel("boca",P.OPCOES.boca,PP.boca))}
+        </div>
+        <div class="bh-ovs-row">
+          ${campo("Acessório",sel("ace",P.OPCOES.ace,PP.ace))}
+          ${campo("Roupa",sel("roupa",P.OPCOES.roupa,PP.roupa))}
+        </div>
+        <div class="bh-ovs-cores">
+          ${campo("Cabelo",`<input type="color" name="pg_cc" value="#${PP.cc}">`)}
+          ${campo("Roupa",`<input type="color" name="pg_cr" value="#${PP.cr}">`)}
+          ${campo("Olhos",`<input type="color" name="pg_co" value="#${PP.co}">`)}
+        </div>
+        <label class="bh-ovs-check"><input type="checkbox" name="pg_bo" value="1" checked><span>Bochechas rosadas</span></label>
+        <div class="bh-ovs-seg bh-ovs-seg--3" role="radiogroup" aria-label="Posição do personagem">
+          ${P.OPCOES.pos.map(([v,t])=>`<label><input type="radio" name="pg_pos" value="${v}"${v===PP.pos?" checked":""}><span>${h(t)}</span></label>`).join("")}
+        </div>
+        <button class="bh-ovs-sorte" type="button" data-pg-sorte>🎲 Personagem aleatório</button>
+      </div>
       ${aff?`<label class="bh-ovs-check"><input type="checkbox" name="afiliado" value="1" checked><span>QR com meu link de afiliado (<b>/c/${h(codigo)}</b>)</span></label>`:""}
       <div class="bh-ovs-link">
         <span class="bh-ovs-linklabel">Link para o OBS <small data-ovs-tamanho>· 1920 × 1080</small></span>
@@ -305,7 +340,7 @@ function generatorPage(req,session){
     </div>
   </div>
 </section>`;
-  return page({title:"Overlays da live",body,styles:["overlay.css"],scripts:["ui/overlay.js"]});
+  return page({title:"Overlays da live",body,styles:["overlay.css"],scripts:["ui/personagem.js","ui/overlay.js"]});
 }
 
 function createOverlayRoutes({send,errorPage}){

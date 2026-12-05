@@ -409,3 +409,48 @@ html:has(body.bh-cena),body.bh-cena{margin:0;height:100%;overflow:hidden;backgro
   .bh-ovs-link{padding-top:8px;gap:6px}
   .bh-ovs-side select,.bh-ovs-side input[type=text],.bh-ovs-side input[type=number],.bh-ovs-side input[type=time]{padding:.3rem .5rem}
 }
+
+/* ---------- Personagem nas telas da live (web/ui/personagem.js) ----------
+ * Fica de pé na parte de baixo da tela; respira, pisca e o LED do headset pulsa.
+ * Só CSS: nenhuma imagem e nenhum script a mais na tela do OBS.
+ */
+.bh-sc-pg{position:absolute;bottom:0;width:380px;height:494px;z-index:1;pointer-events:none}
+.bh-sc-pg[hidden]{display:none}
+.bh-sc-pg[data-pos="e"]{left:40px}
+.bh-sc-pg[data-pos="c"]{left:50%;margin-left:-190px}
+.bh-sc-pg[data-pos="d"]{right:40px}
+.bh-sc-pg::before{content:"";position:absolute;left:10%;right:10%;bottom:-40px;height:120px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(139,92,246,.55),transparent);filter:blur(6px)}
+.bh-sc-pg svg{position:relative;display:block;width:100%;height:100%;transform-origin:50% 100%;
+  animation:bh-pg-respira 4.2s var(--bh-ease-in-out) infinite;filter:drop-shadow(0 0 24px rgba(139,92,246,.45))}
+.bh-pg-olhos{transform-box:view-box;transform-origin:200px 219px;animation:bh-pg-pisca 5.5s infinite}
+.bh-pg-olhos.is-fixo{animation:none}
+.bh-pg-led{animation:bh-pg-led 1.8s ease-in-out infinite}
+@keyframes bh-pg-respira{50%{transform:translateY(-8px) scale(1.012)}}
+@keyframes bh-pg-pisca{0%,93%,100%{transform:scaleY(1)}95.5%{transform:scaleY(.08)}}
+@keyframes bh-pg-led{50%{opacity:.35}}
+/* em pé: o personagem fica ao lado do buraco negro, acima do texto */
+.bh-sc[data-fmt="v"] .bh-sc-pg{width:320px;height:416px;bottom:auto;top:520px}
+.bh-sc[data-fmt="v"] .bh-sc-pg[data-pos="c"]{left:auto;margin-left:0;right:24px}
+.bh-sc[data-fmt="v"] .bh-sc-pg[data-pos="e"]{left:24px}
+.bh-sc[data-fmt="v"] .bh-sc-pg[data-pos="d"]{right:24px}
+
+/* ---------- Editor do personagem (aba Personagem) ---------- */
+.bh-ovs-check--forte{padding:8px 10px;border-radius:var(--bh-radius-sm);background:rgba(124,58,237,.14);border:1px solid rgba(167,139,250,.4);font-size:var(--bh-text-sm)}
+.bh-ovs-peles{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.bh-ovs-peles label{position:relative;cursor:pointer}
+.bh-ovs-peles input{position:absolute;opacity:0;pointer-events:none}
+.bh-ovs-peles span{display:block;aspect-ratio:1;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
+.bh-ovs-peles input:checked+span{border-color:#fff;box-shadow:0 0 0 2px var(--bh-violet),inset 0 0 0 2px rgba(0,0,0,.2)}
+.bh-ovs-peles input:focus-visible+span{outline:2px solid var(--bh-violet-bright);outline-offset:2px}
+.bh-ovs-peles [data-cor="0"]{background:#ffe1c9}.bh-ovs-peles [data-cor="1"]{background:#f6c9a4}
+.bh-ovs-peles [data-cor="2"]{background:#e2a97c}.bh-ovs-peles [data-cor="3"]{background:#c68a5b}
+.bh-ovs-peles [data-cor="4"]{background:#9b6440}.bh-ovs-peles [data-cor="5"]{background:#6a4029}
+.bh-ovs-peles [data-cor="6"]{background:#b9a6ff}.bh-ovs-peles [data-cor="7"]{background:#8fd8c9}
+.bh-ovs-cores{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bh-ovs-cores input[type=color]{width:100%;height:2.1rem;padding:2px;border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-sm);background:var(--bh-surface-3);cursor:pointer}
+.bh-ovs-seg--3{grid-template-columns:repeat(3,1fr)}
+.bh-ovs-sorte{font:inherit;font-weight:700;font-size:var(--bh-text-sm);color:var(--bh-white);background:var(--bh-surface-3);border:1px dashed var(--bh-line-strong);border-radius:var(--bh-radius-sm);padding:.5rem;cursor:pointer}
+.bh-ovs-sorte:hover{border-color:var(--bh-violet-bright)}
+/* Já volto / Encerramento: com personagem na tela, o cartão do QR sobe para não ficar atrás dele */
+.bh-sc[data-fmt="h"]:has(.bh-sc-pg:not([hidden])) .bh-sc-qr{bottom:auto;top:170px}

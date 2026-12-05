@@ -59,6 +59,7 @@ const PUBLIC_FILES=Object.freeze({
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
+  "ui/personagem.js":JS, // criador de personagem dos overlays (SVG, sem imagens)
   "motion/core.js":JS,
   "motion/blackhole.js":JS,
   "motion/void-hole.js":JS,
