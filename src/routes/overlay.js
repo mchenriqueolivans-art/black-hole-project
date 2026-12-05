@@ -9,14 +9,11 @@
  * /overlay/cena        — telas cheias: Começando em breve, Já volto e Encerramento, deitadas
  *                        (16:9) ou em pé (9:16), com contagem regressiva.
  *                        Parâmetros: tipo (inicio|volto|fim), fmt (h|v), min ou ate (HH:MM),
- *                        n (canal), c (código). Só no "Começando": modelo (1 a 10) e anuncio
- *                        (segundos entre as cartas do Hermes Optimizer e do Hidra AC; 0 desliga).
- *                        Redes sociais: ig, tt, yt, tw, kk, dc, xx (o @ ou o convite de cada uma)
- *                        e estilo (1 a 10: a fonte e o jeito das letras e das redes).
- *                        Ajustes por parte (t = título, r = relógio, s = redes): f? fonte (0 = a
- *                        do estilo), z? tamanho em %, g? brilho 0-100, gc cor do brilho; redes:
- *                        ordem (ex.: tt,yt,ig), rl formato (linha|coluna|grade), rp posição
- *                        (texto|rodape|topo).
+ *                        n (canal), c (código), fundo (1 a 5), layout (A a E) e lay (posições
+ *                        arrastadas no editor), anuncio (segundos entre as cartas; 0 = só o site).
+ *                        Redes: ig, tt, yt, tw, kk, dc, xx; ordem (ex.: tt,yt,ig); rl formato.
+ *                        Letras: estilo (1 a 10); por parte (t título, r relógio, s redes):
+ *                        f? fonte (0 = a do estilo) e g? brilho 0-100; gc cor do brilho.
  * /overlay             — gerador (precisa de conta), em abas, com a prévia como no OBS.
  *
  * As duas páginas do OBS são abertas ao visitante (o OBS não tem sessão) e só leem.
@@ -130,7 +127,12 @@ ${cartaoHtml(o,destinos(origin,o.c))}
 </body></html>`;
 }
 
-/* ---------- Telas da live ---------- */
+/* ---------- Telas da live ----------
+ * Cada tela tem um FUNDO (5 opções, só CSS) e ELEMENTOS que o streamer posiciona: marca,
+ * @ do canal, título, relógio, redes e cartas. A posição de cada um vem de um layout pronto
+ * (layout=A..E) e, se a pessoa arrastou no editor, do parâmetro lay. O ui/overlay.js aplica
+ * as posições (transform pelo CSSOM, que a CSP permite).
+ */
 const TIPOS={
   inicio:{nome:"Começando",kicker:"Ao vivo em breve",titulo:"Começando em breve",rotulo:"A live começa em",agora:"Começando agora!",sub:"Chama a galera e pega a água: já já tem jogo."},
   volto:{nome:"Já volto",kicker:"Pausa rápida",titulo:"Já volto",rotulo:"Volto em",agora:"Voltando agora!",sub:"Não sai daí: a live continua em instantes."},
@@ -139,19 +141,28 @@ const TIPOS={
 const FORMATOS={h:"Deitado 16:9",v:"Em pé 9:16"};
 const MINUTOS=[1,2,3,5,10,15,20,30,45,60];
 const HORA=/^([01]\d|2[0-3]):[0-5]\d$/;
-// Modelos do "Começando em breve" (desenhados para 16:9; em pé usam a versão adaptada).
-const MODELOS=[
-  [1,"Órbita","Texto à esquerda, buraco negro à direita e a carta no canto."],
-  [2,"Portal","Contagem dentro do buraco negro; a carta sobe no centro."],
-  [3,"Cartas","Três cartas lado a lado; uma de cada vez vira para o QR."],
-  [4,"Faixa","Faixa de notícias embaixo com a carta à direita."],
-  [5,"Split","Metade da tela é a vitrine do produto, com carta grande."],
-  [6,"Gigante","Relógio enorme no centro; a carta entra pela lateral."],
-  [7,"Minimal","Texto pequeno embaixo; buraco negro gigante e carta no topo."],
-  [8,"Cinema","Faixas pretas de cinema; a carta aparece na faixa de baixo."],
-  [9,"Vitrine","Carta grande no centro como destaque principal."],
-  [10,"Holograma","Carta flutuando em 3D, com brilho de holograma."]
-];
+// Fundos (o 1 é o Split que o dono escolheu; os outros 4 são novos). Ver overlay.css.
+const FUNDOS=[[1,"Split","Arte do produto na metade direita, que troca junto com a carta."],
+  [2,"Órbita","Buraco negro grande girando à direita."],
+  [3,"Nebulosa","Nuvens de nebulosa roxa e ciano se mexendo devagar."],
+  [4,"Synthwave","Chão de grade neon e o buraco negro como sol no horizonte."],
+  [5,"Hiperespaço","Estrelas passando em velocidade de dobra."]];
+const FUNDO_PADRAO=1;
+// Layouts prontos (as posições ficam no ui/overlay.js). Em pé usa A ou B.
+const LAYOUTS=[["A","Clássico"],["B","Central"],["C","Invertido"],["D","Rodapé"],["E","Cartas no centro"]];
+const ELEMENTOS=[["marca","Marca"],["canal","@ do canal"],["titulo","Título"],["relogio","Relógio"],["redes","Redes"],["cartas","Cartas"]];
+const ITEM_LAY=/^(marca|canal|titulo|relogio|redes|cartas)\.(-?\d{1,4})\.(-?\d{1,4})\.(\d{2,3})\.([ecd])$/;
+/** lay = "titulo.120.250.100.e~cartas.1250.230.100.e" (x, y, escala %, alinhamento). */
+function layLimpo(valor){
+  const vistos=new Set();
+  return String(valor||"").split("~").slice(0,ELEMENTOS.length).filter(item=>{
+    const m=ITEM_LAY.exec(item);
+    if(!m||vistos.has(m[1]))return false;
+    const [x,y,s]=[Number(m[2]),Number(m[3]),Number(m[4])];
+    if(x<-600||x>2600||y<-600||y>2600||s<30||s>250)return false;
+    vistos.add(m[1]);return true;
+  }).join("~");
+}
 const ANUNCIOS=[[12,"A cada 12 s"],[20,"A cada 20 s"],[30,"A cada 30 s"],[60,"A cada 1 min"],[0,"Só o QR do site"]];
 // As cartas: frente com o produto, verso com o QR.
 const CARTAS=[
@@ -159,9 +170,8 @@ const CARTAS=[
   {id:"hermes",img:"images/hermes-logo.webp",kicker:"Otimizador de PC",nome:"Hermes Optimizer",tag:"Mais FPS e menos travadas no seu jogo",verso:"Escaneie e veja os planos"},
   {id:"hidra",img:"images/hidra-anticheater.webp",kicker:"Anti-cheat oficial",nome:"Hidra AC",tag:"Jogo limpo nos nossos campeonatos",verso:"Escaneie e baixe o Hidra"}
 ];
-// Arte da metade da tela (modelo Split): troca junto com a carta ativa.
+// Arte da metade da tela (fundo Split): troca junto com a carta ativa.
 const ARTES=[["site","images/buraco-negro-roxo-poster.webp"],["hermes","images/home-hermes.webp"],["hidra","images/hidra-anticheater.webp"]];
-const MODELO_PADRAO=5; // o Split, escolhido pelo dono (2026-12-05)
 /* Redes sociais na tela. Ícones genéricos (não são os logotipos das marcas), com o nome
  * e a cor de cada rede. O texto aceita só letras, números e . _ - / @ (até 32). */
 const REDES=[
@@ -190,24 +200,22 @@ const FONTES=["Do estilo","Archivo (do site)","Orbitron","Bebas Neue","Press Sta
   "Playfair itálico","Permanent Marker","Russo One","Exo 2 itálico","Space Grotesk","Rubik Glitch"];
 const PARTES=[["t","Título"],["r","Relógio"],["s","Redes sociais"]];
 const FORMATOS_REDES=[["","Do estilo"],["linha","Linha"],["coluna","Coluna"],["grade","Grade"]];
-const POSICOES_REDES=[["texto","Abaixo do relógio"],["rodape","Rodapé"],["topo","Topo"]];
 const IDS_REDES=REDES.map(([id])=>id);
+/** Fonte e brilho de cada parte; ordem e formato das redes. (O tamanho agora é a caixa.) */
 function lerAjustes(sp){
   const aj={gc:/^[0-9a-f]{6}$/i.test(sp.get("gc")||"")?sp.get("gc").toLowerCase():"a78bfa"};
   for(const [p] of PARTES){
     aj["f"+p]=inteiro(sp.get("f"+p),0,FONTES.length-1,0);
-    aj["z"+p]=inteiro(sp.get("z"+p),60,160,100);
     aj["g"+p]=inteiro(sp.get("g"+p),0,100,0);
   }
   const pedida=String(sp.get("ordem")||"").split(",").filter((id,i,lista)=>IDS_REDES.includes(id)&&lista.indexOf(id)===i);
   aj.ordem=[...pedida,...IDS_REDES.filter(id=>!pedida.includes(id))];
   aj.rl=FORMATOS_REDES.some(([v])=>v&&v===sp.get("rl"))?sp.get("rl"):"";
-  aj.rp=POSICOES_REDES.some(([v])=>v===sp.get("rp"))?sp.get("rp"):"texto";
   return aj;
 }
 const AJUSTE_PADRAO=lerAjustes(new URLSearchParams());
-/** Atributos dos ajustes na tela (o ui/overlay.js aplica tamanho e brilho). */
-const ajusteAttrs=aj=>PARTES.map(([p])=>`${aj["f"+p]?` data-f${p}="${aj["f"+p]}"`:""} data-z${p}="${aj["z"+p]}" data-g${p}="${aj["g"+p]}"`).join("")+` data-gc="${h(aj.gc)}" data-rp="${h(aj.rp)}"`;
+/** Atributos dos ajustes na tela (o ui/overlay.js aplica o brilho). */
+const ajusteAttrs=aj=>PARTES.map(([p])=>`${aj["f"+p]?` data-f${p}="${aj["f"+p]}"`:""} data-g${p}="${aj["g"+p]}"`).join("")+` data-gc="${h(aj.gc)}"`;
 const redesHtml=(redes,{ambos=false,ordem=IDS_REDES,rl=""}={})=>{
   const lista=ordem.map(id=>REDES.find(r=>r[0]===id)).filter(r=>r&&(ambos||redes[r[0]]));
   if(!lista.length)return "";
@@ -216,18 +224,19 @@ const redesHtml=(redes,{ambos=false,ordem=IDS_REDES,rl=""}={})=>{
     return `<li class="bh-sc-rede" data-rede="${id}"${v?"":" hidden"}><span class="bh-sc-rede-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ico}</svg></span><span class="bh-sc-rede-txt"><small>${h(nome)}</small><b data-rede-txt>${v?h(redeTexto(id,v)):""}</b></span></li>`;
   }).join("")}</ul>`;
 };
-const TICKER="HERMES OPTIMIZER · mais FPS e menos travadas · HIDRA AC · o anti-cheat dos campeonatos · BLACK HOLE · campeonatos valendo prêmio · ";
 
 function lerCena(sp){
   const tipo=Object.hasOwn(TIPOS,sp.get("tipo")||"")?sp.get("tipo"):"inicio";
   const fmt=Object.hasOwn(FORMATOS,sp.get("fmt")||"")?sp.get("fmt"):"h";
   const ate=HORA.test(sp.get("ate")||"")?sp.get("ate"):"";
   const min=ate?0:inteiro(sp.get("min"),0,180,0);
-  const modelo=inteiro(sp.get("modelo"),1,MODELOS.length,MODELO_PADRAO);
+  const fundo=inteiro(sp.get("fundo"),1,FUNDOS.length,FUNDO_PADRAO);
+  const layout=LAYOUTS.some(([id])=>id===sp.get("layout"))?sp.get("layout"):"A";
   const anuncio=sp.get("anuncio")==="0"?0:inteiro(sp.get("anuncio"),8,600,20);
   const redes=Object.fromEntries(REDES.map(([id])=>[id,redeLimpa(id,sp.get(id))]).filter(([,v])=>v));
   const estilo=inteiro(sp.get("estilo"),1,ESTILOS.length,ESTILO_PADRAO);
-  return {tipo,fmt,ate,min,modelo,anuncio,redes,estilo,aj:lerAjustes(sp),n:canalLimpo(sp.get("n")),c:codigoValido(sp.get("c"))};
+  return {tipo,fmt,ate,min,fundo,layout,lay:layLimpo(sp.get("lay")),anuncio,redes,estilo,aj:lerAjustes(sp),
+    n:canalLimpo(sp.get("n")),c:codigoValido(sp.get("c"))};
 }
 
 function cartaHtml(carta,par,{aff,ambos}){
@@ -243,47 +252,36 @@ function cartaHtml(carta,par,{aff,ambos}){
   </div></div>`;
 }
 
+/** Camadas do fundo. Na prévia (ambos) vão todas, para trocar de fundo sem recarregar. */
+function fundoHtml(fundo,{ambos}){
+  const quer=n=>ambos||fundo===n;
+  return `<div class="bh-sc-fundo" aria-hidden="true">
+    ${quer(3)?`<div class="bh-sc-neb"><i></i><i></i><i></i></div>`:""}
+    ${quer(4)?`<div class="bh-sc-synth"><i class="bh-sc-chao"></i><i class="bh-sc-horizonte"></i></div>`:""}
+    ${quer(5)?`<div class="bh-sc-warp"><i></i><i></i></div>`:""}
+    <div class="bh-sc-stars"></div>
+    <div class="bh-sc-bh"><i class="bh-sc-halo"></i><i class="bh-sc-core"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span></div>
+    ${quer(1)?`<div class="bh-sc-arte">${ARTES.map(([id,img])=>`<img data-arte="${id}" src="${assetUrl(img)}" alt="" decoding="async">`).join("")}</div>`:""}
+  </div>`;
+}
+
 /**
  * Uma tela, desenhada em 1920x1080 (ou 1080x1920) e encaixada no quadro pelo ui/overlay.js.
- * ambos: põe os QR com e sem afiliado, para a prévia trocar sem recarregar.
+ * ambos: põe os QR com e sem afiliado e todas as camadas de fundo, para a prévia trocar ao vivo.
  */
-function cenaHtml(tipo,{fmt="h",canal="",min=0,ate="",modelo=MODELO_PADRAO,anuncio=20,redes={},estilo=ESTILO_PADRAO,aj=AJUSTE_PADRAO,dest,aff=true,ambos=false}){
+function cenaHtml(tipo,{fmt="h",canal="",min=0,ate="",fundo=FUNDO_PADRAO,layout="A",lay="",anuncio=20,redes={},estilo=ESTILO_PADRAO,aj=AJUSTE_PADRAO,dest,aff=true,ambos=false}){
   const temRedes=Object.keys(redes).length>0;
-  const blocoRedes=redesHtml(redes,{ambos,ordem:aj.ordem,rl:aj.rl});
   const t=TIPOS[tipo];
-  const inicio=tipo==="inicio";
-  const extras=inicio
-    ?`<div class="bh-sc-arte" aria-hidden="true">${ARTES.map(([id,img])=>`<img data-arte="${id}" src="${assetUrl(img)}" alt="" decoding="async">`).join("")}</div>
-  <div class="bh-sc-ticker" aria-hidden="true"><div class="bh-sc-ticker-track"><span>${h(TICKER.repeat(3))}</span><span>${h(TICKER.repeat(3))}</span></div></div>
-  <div class="bh-sc-ads">${CARTAS.map(c=>cartaHtml(c,dest[c.id],{aff,ambos})).join("")}</div>`
-    :`<aside class="bh-sc-qr">
-    <div class="bh-sc-qrbox">${qrPar(dest.site,{aff,ambos})}</div>
-    <div class="bh-sc-qrtxt">
-      <p class="bh-sc-qrtitulo">Campeonatos valendo prêmio</p>
-      <p class="bh-sc-qrcta">Aponte a câmera ou acesse</p>
-      <p class="bh-sc-qrlink">${linkPar(dest.site,{aff,ambos})}</p>
-    </div>
-  </aside>`;
-  return `<div class="bh-sc" data-tipo="${h(tipo)}" data-fmt="${h(fmt)}" data-aff="${aff?"1":"0"}" data-estilo="${estilo}"${ajusteAttrs(aj)}${temRedes?" data-redes":""}${inicio?` data-modelo="${modelo}" data-anuncio="${anuncio}"`:""}${min?` data-min="${min}"`:""}${ate?` data-ate="${h(ate)}"`:""}${!min&&!ate?" data-sem-tempo":""}>
-  <div class="bh-sc-stars" aria-hidden="true"></div>
-  <div class="bh-sc-bh" aria-hidden="true"><i class="bh-sc-halo"></i><i class="bh-sc-core"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span></div>
-  <header class="bh-sc-top">
-    <span class="bh-sc-brand"><img src="${assetUrl("images/icone-blackhole-192.png")}" alt="" width="56" height="56">BLACK HOLE ESPORTS</span>
-    <span class="bh-sc-canal" data-sc-canal${canal?"":" hidden"}>@${h(canal)}</span>
-  </header>
-  <div class="bh-sc-main">
-    <p class="bh-sc-kicker">${h(t.kicker)}</p>
-    <div class="bh-sc-titulo"><h1 class="bh-sc-title">${h(t.titulo)}</h1></div>
-    <div class="bh-sc-tempo">
-      <p class="bh-sc-rotulo">${h(t.rotulo)}</p>
-      <p class="bh-sc-timer" data-sc-timer>--:--</p>
-      <p class="bh-sc-agora">${h(t.agora)}</p>
-    </div>
-    <p class="bh-sc-sub">${h(t.sub)}</p>
-    ${aj.rp==="texto"?blocoRedes:""}
-  </div>
-  ${aj.rp==="texto"?"":blocoRedes}
-  ${extras}
+  const blocoRedes=redesHtml(redes,{ambos,ordem:aj.ordem,rl:aj.rl});
+  const el=(id,conteudo,oculto=false)=>`<div class="bh-sc-el" data-el="${id}"${oculto?" hidden":""}>${conteudo}</div>`;
+  return `<div class="bh-sc" data-tipo="${h(tipo)}" data-fmt="${h(fmt)}" data-fundo="${fundo}" data-layout="${h(layout)}" data-lay="${h(lay)}" data-aff="${aff?"1":"0"}" data-estilo="${estilo}"${ajusteAttrs(aj)}${temRedes?" data-redes":""} data-anuncio="${anuncio}"${min?` data-min="${min}"`:""}${ate?` data-ate="${h(ate)}"`:""}${!min&&!ate?" data-sem-tempo":""}>
+  ${fundoHtml(fundo,{ambos})}
+  ${el("marca",`<span class="bh-sc-brand"><img src="${assetUrl("images/icone-blackhole-192.png")}" alt="" width="56" height="56">BLACK HOLE ESPORTS</span>`)}
+  ${el("canal",`<span class="bh-sc-canal" data-sc-canal>@${h(canal)}</span>`,!canal)}
+  ${el("titulo",`<p class="bh-sc-kicker">${h(t.kicker)}</p><div class="bh-sc-titulo"><h1 class="bh-sc-title">${h(t.titulo)}</h1></div><p class="bh-sc-sub">${h(t.sub)}</p>`)}
+  ${el("relogio",`<div class="bh-sc-tempo"><p class="bh-sc-rotulo">${h(t.rotulo)}</p><p class="bh-sc-timer" data-sc-timer>--:--</p><p class="bh-sc-agora">${h(t.agora)}</p></div>`,!min&&!ate&&!ambos)}
+  ${blocoRedes?el("redes",blocoRedes,!temRedes):""}
+  ${el("cartas",`<div class="bh-sc-ads">${CARTAS.map(c=>cartaHtml(c,dest[c.id],{aff,ambos})).join("")}</div>`)}
 </div>`;
 }
 
@@ -291,7 +289,7 @@ function cenaPage(req,o){
   const origin=siteOrigin(req);
   if(!origin)return null;
   return `${docHead(TIPOS[o.tipo].titulo)}<body class="bh-cena" data-bh-cena>
-<div class="bh-sc-frame bh-sc-frame--full" data-fmt="${h(o.fmt)}">${cenaHtml(o.tipo,{fmt:o.fmt,canal:o.n,min:o.min,ate:o.ate,modelo:o.modelo,anuncio:o.anuncio,redes:o.redes,estilo:o.estilo,aj:o.aj,dest:destinos(origin,o.c),aff:Boolean(o.c)})}</div>
+<div class="bh-sc-frame bh-sc-frame--full" data-fmt="${h(o.fmt)}">${cenaHtml(o.tipo,{fmt:o.fmt,canal:o.n,min:o.min,ate:o.ate,fundo:o.fundo,layout:o.layout,lay:o.lay,anuncio:o.anuncio,redes:o.redes,estilo:o.estilo,aj:o.aj,dest:destinos(origin,o.c),aff:Boolean(o.c)})}</div>
 <script defer src="${assetUrl("ui/overlay.js")}"></script>
 </body></html>`;
 }
@@ -299,6 +297,8 @@ function cenaPage(req,o){
 /* ---------- Gerador em abas (/overlay) ---------- */
 const opcoesHtml=(lista,atual)=>lista.map(([valor,texto])=>`<option value="${h(valor)}"${String(valor)===String(atual)?" selected":""}>${h(texto)}</option>`).join("");
 const campo=(label,conteudo,extra="")=>`<label class="bh-ovs-field"${extra}><span>${h(label)}</span>${conteudo}</label>`;
+const botoesRadio=(nome,lista,atual,classe="bh-ovs-modelos")=>`<div class="${classe}">${lista.map(([v,t,desc])=>
+  `<label title="${h(desc?`${t}: ${desc}`:t)}"><input type="radio" name="${h(nome)}" value="${h(v)}"${String(v)===String(atual)?" checked":""} data-nome="${h(t)}"><span>${h(v)}</span></label>`).join("")}</div>`;
 
 function generatorPage(req,session){
   const {page}=require("../../web/components/index");
@@ -315,7 +315,7 @@ function generatorPage(req,session){
       <span class="bh-sc-live" aria-hidden="true">AO VIVO</span>
       ${cartaoHtml({...PADRAO,t:"",c:codigo},dest,{ambos:true})}
     </div>`;
-  const quadros=abas.filter(([id])=>comQuadro.has(id)).map(([id])=>`<div class="bh-sc-frame bh-ovs-frame" data-fmt="h" data-ovs-frame="${id}"${id==="cartao"?"":" hidden"}>${
+  const quadros=abas.filter(([id])=>comQuadro.has(id)).map(([id])=>`<div class="bh-sc-frame bh-ovs-frame${id==="cartao"?"":" is-editavel"}" data-fmt="h" data-ovs-frame="${id}"${id==="cartao"?"":" hidden"}>${
     id==="cartao"?cartaoPrevia:cenaHtml(id,{fmt:"h",min:5,dest,aff,ambos:true})}</div>`).join("");
   const body=`<section class="bh-ovs" data-ovs data-base="${h(origin)}" data-codigo="${h(codigo)}">
   <header class="bh-ovs-head">
@@ -337,7 +337,24 @@ function generatorPage(req,session){
         </div>
         ${campo("Frase (opcional)",`<input type="text" name="t" maxlength="48" placeholder="Sem frase, alterna 3 frases">`)}
       </div>
+      ${["inicio","volto","fim"].map(tipo=>`<fieldset class="bh-ovs-set" data-show="${tipo}" hidden><legend>Fundo da tela ${h(TIPOS[tipo].nome)} <span data-ovs-fundo-nome="${tipo}">${FUNDO_PADRAO} · ${h(FUNDOS[FUNDO_PADRAO-1][1])}</span></legend>
+        ${botoesRadio("fundo_"+tipo,FUNDOS,FUNDO_PADRAO,"bh-ovs-modelos bh-ovs-modelos--5")}</fieldset>`).join("")}
       <div class="bh-ovs-group" data-show="inicio volto fim" hidden>
+        <fieldset class="bh-ovs-set"><legend>Layout <span data-ovs-layout-nome>A · Clássico</span></legend>
+          ${botoesRadio("layout",LAYOUTS,"A","bh-ovs-modelos bh-ovs-modelos--5")}
+          <input type="hidden" name="lay_h" value=""><input type="hidden" name="lay_v" value="">
+        </fieldset>
+        <div class="bh-ovs-editor" data-editor>
+          <p class="bh-ovs-help" data-editor-dica>Na prévia, <b>arraste</b> cada caixa para mudar de lugar e puxe o <b>canto</b> para aumentar ou diminuir.</p>
+          <div class="bh-ovs-editor-sel" data-editor-sel hidden>
+            <b data-editor-nome>Título</b>
+            <div class="bh-ovs-alinha" role="group" aria-label="Alinhamento">
+              <button type="button" data-alinha="e" title="Alinhar à esquerda">⟸</button><button type="button" data-alinha="c" title="Centralizar">⇔</button><button type="button" data-alinha="d" title="Alinhar à direita">⟹</button>
+            </div>
+            <button type="button" class="bh-ovs-mini" data-centraliza title="Levar para o meio da tela">Meio da tela</button>
+          </div>
+          <button type="button" class="bh-ovs-mini" data-layout-zerar>Desfazer arrastes (voltar ao layout)</button>
+        </div>
         <div class="bh-ovs-seg" role="radiogroup" aria-label="Formato">
           <label><input type="radio" name="fmt" value="h" checked><span>Deitado 16:9</span></label>
           <label><input type="radio" name="fmt" value="v"><span>Em pé 9:16</span></label>
@@ -348,19 +365,19 @@ function generatorPage(req,session){
           <label class="bh-ovs-radio"><input type="radio" name="tempo" value="hora"><b>Horário</b><input type="time" name="ate" value="20:00" aria-label="Horário"></label>
           <label class="bh-ovs-radio"><input type="radio" name="tempo" value="nao"><b>Sem contagem</b></label>
         </fieldset>
-        ${campo("Nome do canal (opcional)",`<input type="text" name="n" maxlength="30" placeholder="ex.: seucanal">`)}
+        <div class="bh-ovs-row">
+          ${campo("Nome do canal",`<input type="text" name="n" maxlength="30" placeholder="ex.: seucanal">`)}
+          ${campo("Cartas Hermes/Hidra",`<select name="anuncio">${opcoesHtml(ANUNCIOS,20)}</select>`)}
+        </div>
       </div>
       <div class="bh-ovs-group" data-show="redes" hidden>
-        <p class="bh-ovs-help">Só aparecem as redes preenchidas. Use as setas para mudar a ordem.</p>
+        <p class="bh-ovs-help">Só aparecem as redes preenchidas. Use as setas para mudar a ordem; a posição na tela você arrasta na prévia.</p>
         <input type="hidden" name="ordem" value="${h(AJUSTE_PADRAO.ordem.join(","))}">
         <div class="bh-ovs-redes" data-redes-lista>${REDES.map(([id,nome])=>
           `<div class="bh-ovs-rede" data-rede-linha="${id}"><label><span>${h(nome)}</span><input type="text" name="${id}" maxlength="32" autocomplete="off" placeholder="${id==="dc"?"discord.gg/seuconvite":"@seuperfil"}"></label>
             <button type="button" class="bh-ovs-seta" data-rede-sobe aria-label="Subir ${h(nome)}">↑</button><button type="button" class="bh-ovs-seta" data-rede-desce aria-label="Descer ${h(nome)}">↓</button></div>`).join("")}</div>
         <fieldset class="bh-ovs-set"><legend>Formato</legend>
           <div class="bh-ovs-seg bh-ovs-seg--4">${FORMATOS_REDES.map(([v,t])=>`<label><input type="radio" name="rl" value="${v}"${v===""?" checked":""}><span>${h(t)}</span></label>`).join("")}</div>
-        </fieldset>
-        <fieldset class="bh-ovs-set"><legend>Posição na tela</legend>
-          <div class="bh-ovs-seg bh-ovs-seg--3">${POSICOES_REDES.map(([v,t])=>`<label><input type="radio" name="rp" value="${v}"${v==="texto"?" checked":""}><span>${h(t)}</span></label>`).join("")}</div>
         </fieldset>
       </div>
       <div class="bh-ovs-group" data-show="letras" hidden>
@@ -370,20 +387,13 @@ function generatorPage(req,session){
         </fieldset>
         ${PARTES.map(([p,nome])=>`<fieldset class="bh-ovs-parte"><legend>${h(nome)}</legend>
           ${campo("Fonte",`<select name="f${p}">${FONTES.map((f,i)=>`<option value="${i}">${h(f)}</option>`).join("")}</select>`)}
-          <label class="bh-ovs-range"><span>Tamanho</span><input type="range" name="z${p}" min="60" max="160" step="5" value="100"><output data-saida="z${p}">100%</output></label>
           <label class="bh-ovs-range"><span>Brilho</span><input type="range" name="g${p}" min="0" max="100" step="5" value="0"><output data-saida="g${p}">0</output></label>
         </fieldset>`).join("")}
+        <p class="bh-ovs-help">O tamanho de cada parte você muda puxando o canto da caixa na prévia.</p>
         <div class="bh-ovs-row">
           ${campo("Cor do brilho",`<input type="color" name="gc" value="#${AJUSTE_PADRAO.gc}">`)}
           <button type="button" class="bh-ovs-sorte" data-ajustes-zerar>Voltar ao estilo</button>
         </div>
-      </div>
-      <div class="bh-ovs-group" data-show="inicio" hidden>
-        <fieldset class="bh-ovs-set"><legend>Modelo da tela <span data-ovs-modelo-nome>${MODELO_PADRAO} · ${h(MODELOS[MODELO_PADRAO-1][1])}</span></legend>
-          <div class="bh-ovs-modelos">${MODELOS.map(([n,nome,desc])=>
-            `<label title="${h(nome)}: ${h(desc)}"><input type="radio" name="modelo" value="${n}"${n===MODELO_PADRAO?" checked":""} data-nome="${h(nome)}"><span>${n}</span></label>`).join("")}</div>
-        </fieldset>
-        ${campo("Cartas do Hermes e do Hidra",`<select name="anuncio">${opcoesHtml(ANUNCIOS,20)}</select>`)}
       </div>
       ${aff?`<label class="bh-ovs-check"><input type="checkbox" name="afiliado" value="1" checked><span>QR com meu link de afiliado (<b>/c/${h(codigo)}</b>)</span></label>`:""}
       <div class="bh-ovs-link">
@@ -426,4 +436,4 @@ function createOverlayRoutes({send,errorPage}){
   return {handle};
 }
 
-module.exports={createOverlayRoutes,lerOpcoes,lerCena,destinos,PRODUTO_DESTINO};
+module.exports={createOverlayRoutes,lerOpcoes,lerCena,layLimpo,destinos,PRODUTO_DESTINO};
