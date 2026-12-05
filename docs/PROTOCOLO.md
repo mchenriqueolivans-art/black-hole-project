@@ -1545,3 +1545,29 @@ Substitui as regras "Componente do Windows" e "Ordem das janelas" de v1.12 › a
   (ex. byte de tamanho do hive) é limpo antes de comparar.
 - **PCA**: o texto ANSI é lido com a code page do sistema (`GetACP`), não a da cultura do usuário; `PCA_MATCH`
   confere a existência do arquivo no disco uma vez por caminho por varredura.
+
+## v1.17 (app 1.15.0): cofre de cheats — o próprio arquivo do cheat
+
+Pedido do dono (2026-12-05): além da impressão digital, guardar o PRÓPRIO arquivo do cheat no site, para a staff ter a prova antes e depois de marcar "Hacker confirmado". Site: `src/hidra-cofre.js`, aba **Cofre** do painel.
+
+### Quando o site pede
+- A staff marcou o arquivo ("Marcar como cheat" ou "Hacker confirmado") ou clicou em "Pedir o arquivo" (página do jogador → PC → Arquivos vistos).
+- Um alerta médio/grave aponta para um executável já visto neste PC, sem assinatura digital (o detalhe do alerta é o caminho).
+- O arquivo de uma impressão digital conhecida ou disfarçado (`MASQUERADE`) chegou em `/api/ac/arquivos`.
+
+### No sinal
+`POST /api/ac/sinal` → resposta com `amostras: ["<sha256>", ...]` (até 2, só de arquivos que ESTE PC já listou, cada um no máximo a cada 10 min por PC). Hidra System desligado: nunca vem.
+
+O app (`SampleRules`, `Agent.SendSamplesAsync`):
+1. Procura a impressão digital na lista desta execução (`FingerprintCache.FindBySha`). Não achou: não responde (o site pede de novo depois). **O site nunca manda caminho**: documento, foto ou qualquer arquivo que o Hidra não listou como executável nunca sai.
+2. Arquivo sumiu / maior que 16 MB / não deu para ler / impressão digital mudou: `POST /api/ac/amostra` em JSON `{"sha256":"…","falta":"sumiu|grande|erro|mudou"}`. O site anota e não pede mais a ESTE PC.
+3. Senão: `POST /api/ac/amostra` com o arquivo em gzip — `Content-Type: application/octet-stream`, `Content-Encoding: gzip`, `X-AC-Sha256: <sha256>`, `X-AC-Name: <nome escapado com %>`. Até 18 MB comprimido, 16 MB original.
+
+### Respostas de `/api/ac/amostra`
+- `{"ok":true,"stored":true}` guardado; `{"ok":true,"stored":true,"already":true}` já estava; `{"ok":true,"stored":false,"full":true}` cofre cheio (só entra o que está marcado como cheat).
+- `{"ok":true,"noted":true}` aviso de falta anotado.
+- `400 sample_mismatch` o conteúdo não bate com a impressão digital; `409 not_wanted` o site não pediu esse arquivo a este PC; `413 too_large`; `415` sem gzip.
+- Hidra System desligado: `{"ok":true,"paused":true,...}` (nada guardado).
+
+### No site
+Cifrado com `HIDRA_DATA_KEY` (AES-256-GCM, igual aos prints). Guardado no Blob storage da Square (privado) quando a variável `HIDRA_BLOB_KEY` existe; senão no disco do site (`data/hidra/cofre`) e sobe para o Blob sozinho quando a chave aparecer. Baixar: só o dono (`HIDRA_OWNER_IDS`), num .zip com a senha `infected`, arquivo dentro terminando em `.amostra`. Não marcado sai em 30 dias; marcado fica.

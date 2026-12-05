@@ -218,6 +218,21 @@ public sealed class FingerprintCache
 
     public List<FingerprintEntry> Entries() { lock (_lock) return _byKey.Values.ToList(); }
 
+    /// <summary>
+    /// v1.17 (cofre de cheats): a entrada mais recente com esta impressao digital, ou null se o Hidra nao listou esse
+    /// arquivo nesta execucao. E o UNICO jeito de o app achar o arquivo pedido: o site manda so a impressao digital.
+    /// </summary>
+    public FingerprintEntry? FindBySha(string? sha)
+    {
+        var v = FingerprintRules.NormalizeSha(sha);
+        if (v.Length == 0) return null;
+        lock (_lock)
+            return _byKey.Values
+                .Where(e => string.Equals(e.Sha256, v, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(e => e.File.LastWriteUtc)
+                .FirstOrDefault();
+    }
+
     public int PendingCount { get { lock (_lock) return _pending.Count; } }
     public int Count { get { lock (_lock) return _byKey.Count; } }
 }

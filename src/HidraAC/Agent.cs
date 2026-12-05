@@ -762,6 +762,10 @@ public sealed class Agent : IDisposable
                 break;
         }
 
+        // v1.17: cofre de cheats - o site pediu o proprio arquivo de executaveis que este PC ja listou.
+        var amostras = _paused ? new List<string>() : SampleRules.Clean(resp.Amostras);
+        if (amostras.Count > 0) _ = Task.Run(() => SendSamplesAsync(amostras, ct));
+
         var next = resp.NextSeconds is > 0 ? resp.NextSeconds.Value : CurrentPolicy.HeartbeatSeconds;
         if (_review) next = Math.Min(next, ReviewHeartbeatSeconds); // analise: queda aparece em segundos no painel
         _nextSeconds = Math.Clamp(next, 5, 600);
@@ -1438,6 +1442,100 @@ public sealed class Agent : IDisposable
             }
             Log.Info($"impressoes digitais: {batch.Count} enviadas, {r.Data!.Accepted} aceitas, {r.Data.Known} ja conhecidas");
         }
+    }
+
+    // ------------------------------------------------------------------ cofre de cheats (v1.17)
+
+    private int _sampleBusy;
+    private readonly Dictionary<string, DateTime> _sampleTried = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// O site pediu o proprio arquivo (cofre de cheats). So sai arquivo que o Hidra ja listou nesta execucao (a
+    /// impressao digital veio da varredura dele, nunca um caminho do site), com a impressao digital conferida de novo
+    /// na hora de ler. Um envio por vez; cada pedido no maximo a cada 10 min.
+    /// </summary>
+    private async Task SendSamplesAsync(IReadOnlyList<string> shas, CancellationToken ct)
+    {
+        if (Interlocked.Exchange(ref _sampleBusy, 1) == 1) return;
+        try
+        {
+            foreach (var sha in shas)
+            {
+                if (ct.IsCancellationRequested || _paused || InBackoff) return;
+                lock (_lock)
+                {
+                    if (!SampleRules.ShouldTry(_sampleTried, sha, DateTime.UtcNow)) continue;
+                }
+                var entry = _fingerprints.FindBySha(sha);
+                var path = entry?.File.Path ?? "";
+                FileInfo? info = null;
+                try { if (entry is not null) info = new FileInfo(path); }
+                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException) { info = null; }
+                var exists = info?.Exists == true;
+                switch (SampleRules.Decide(entry is not null, exists, exists ? info!.Length : 0))
+                {
+                    case SampleRules.Decision.NotListed:
+                        Log.Info($"cofre: {sha[..12]} ainda nao listado nesta execucao (o site pede de novo depois)");
+                        continue;
+                    case SampleRules.Decision.Missing:
+                        await SendSampleMissAsync(sha, SampleRules.Falta.Sumiu, ct).ConfigureAwait(false);
+                        continue;
+                    case SampleRules.Decision.TooBig:
+                        await SendSampleMissAsync(sha, SampleRules.Falta.Grande, ct).ConfigureAwait(false);
+                        continue;
+                }
+                byte[]? bytes;
+                try { bytes = await ReadSampleAsync(path, ct).ConfigureAwait(false); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Log.Warn($"cofre: {sha[..12]} nao deu para ler: {ex.GetType().Name}");
+                    await SendSampleMissAsync(sha, SampleRules.Falta.Erro, ct).ConfigureAwait(false);
+                    continue;
+                }
+                if (bytes is null)
+                {
+                    await SendSampleMissAsync(sha, SampleRules.Falta.Grande, ct).ConfigureAwait(false);
+                    continue;
+                }
+                if (SampleRules.Sha256Hex(bytes) != sha)
+                {
+                    await SendSampleMissAsync(sha, SampleRules.Falta.Mudou, ct).ConfigureAwait(false);
+                    continue;
+                }
+                var headers = new[]
+                {
+                    new KeyValuePair<string, string>("X-AC-Sha256", sha),
+                    new KeyValuePair<string, string>("X-AC-Name", SampleRules.HeaderName(path)),
+                };
+                var r = await _api.PostBytesAsync<SampleResponse>("api/ac/amostra", SampleRules.Gzip(bytes), "application/octet-stream",
+                    headers, ct, "gzip").ConfigureAwait(false);
+                NoteResult(r, upload: true);
+                if (HandleFatal(r)) return;
+                if (r.Ok) Log.Info($"cofre: {sha[..12]} enviado ({bytes.Length} bytes){(r.Data?.Full == true ? " - cofre cheio, nao guardado" : "")}");
+                else Log.Warn($"cofre: {sha[..12]} nao foi ({r.Status} {r.Error})");
+            }
+        }
+        catch (OperationCanceledException) { /* fechando */ }
+        catch (Exception ex) { Log.Warn("cofre", ex); }
+        finally { Volatile.Write(ref _sampleBusy, 0); }
+    }
+
+    /// <summary>Le o arquivo sem travar quem esta usando (programa aberto continua aberto). null = maior que 16 MB.</summary>
+    private static async Task<byte[]?> ReadSampleAsync(string path, CancellationToken ct)
+    {
+        await using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920, useAsync: true);
+        if (fs.Length > SampleRules.MaxBytes) return null;
+        using var ms = new MemoryStream((int)fs.Length);
+        await fs.CopyToAsync(ms, ct).ConfigureAwait(false);
+        return ms.Length > SampleRules.MaxBytes ? null : ms.ToArray();
+    }
+
+    private async Task SendSampleMissAsync(string sha, string falta, CancellationToken ct)
+    {
+        Log.Info($"cofre: {sha[..12]} nao enviado ({falta})");
+        var r = await _api.PostJsonAsync<SampleResponse>("api/ac/amostra", new SampleMissRequest { Sha256 = sha, Falta = falta }, true, ct).ConfigureAwait(false);
+        NoteResult(r, upload: true);
+        HandleFatal(r);
     }
 
     // ------------------------------------------------------------------ relatorio de telagem (v1.2)

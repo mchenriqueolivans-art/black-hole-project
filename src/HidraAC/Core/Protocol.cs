@@ -115,6 +115,31 @@ public sealed class HeartbeatResponse
     /// <summary>v1.11: a staff esta analisando este jogador agora (screenshare). Varredura a cada 10 s e print por minuto.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? Review { get; set; }
+    /// <summary>
+    /// v1.17 (app 1.15.0): cofre de cheats. Impressoes digitais (SHA-256) de arquivos que o site quer guardar e que
+    /// este PC ja listou. O site nunca manda caminho: o app so manda arquivo que ele mesmo achou (ver SampleRules).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Amostras { get; set; }
+}
+
+/// <summary>v1.17: POST /api/ac/amostra em JSON quando nao deu para mandar o arquivo pedido.</summary>
+public sealed class SampleMissRequest
+{
+    public string Sha256 { get; set; } = "";
+    /// <summary>sumiu | grande | mudou | erro</summary>
+    public string Falta { get; set; } = "";
+}
+
+/// <summary>v1.17: resposta do POST /api/ac/amostra.</summary>
+public sealed class SampleResponse
+{
+    public bool Ok { get; set; }
+    public bool? Stored { get; set; }
+    public bool? Already { get; set; }
+    public bool? Full { get; set; }
+    public bool? Noted { get; set; }
+    public bool? Paused { get; set; }
 }
 
 public sealed class BanNotice
