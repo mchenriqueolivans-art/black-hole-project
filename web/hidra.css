@@ -734,3 +734,6 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-exeadd td{border-top:1px dashed rgba(139,92,246,.45);background:rgba(139,92,246,.06)}
 .bh-adm .bh-hd-exeadd-name{display:grid;gap:.45rem}
 .bh-adm .bh-hd-exeadd-name b{color:#c4b5fd}
+/* Falso alarme que ensina: "Não avisar mais" com a escolha neste PC / em todos */
+.bh-adm .bh-hd-learn{display:inline-flex;gap:.35rem;align-items:center}
+.bh-adm .bh-hd-learn select.bh-input{width:auto;min-height:32px;padding:.2rem 1.8rem .2rem .55rem;font-size:.85rem}

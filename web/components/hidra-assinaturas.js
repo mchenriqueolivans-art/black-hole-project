@@ -56,7 +56,22 @@ function signaturesTab(session,back){
     +discordPanel(session,back)
     +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th>Bane sozinho?</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",8),{hint:"Só bane sozinho o arquivo marcado como \"Hacker confirmado\": quem aparecer com ele depois é banido na hora e a staff recebe o aviso no Discord. Gravidade não bane: \"Marcar como cheat\", texto, nome e alertas graves só alertam. Quem já tinha o arquivo antes da confirmação só vira alerta. Nunca bane arquivo com assinatura digital, nem arquivo visto em mais de 5 contas, nem com a análise pausada. Errou? Remova a assinatura e desbana na página do jogador.",flush:true})
     +probeKeysPanel(session,back)
-    +gameExesPanel(session,back);
+    +gameExesPanel(session,back)
+    +exceptionsPanel(session,back);
+}
+
+/** Falsos alarmes aprendidos (Fase 1): o que a staff mandou "não avisar mais", com o botão para voltar a avisar. */
+function exceptionsPanel(session,back){
+  const {panel,table}=kit();
+  const X=require("../../src/hidra-excecoes");
+  const label=code=>{try{return require("./hidra").CODE_LABEL?.[code]||code;}catch{return code;}};
+  const rows=X.listForPanel().map(e=>`<tr><td><b>${h(label(e.code))}</b>${e.label&&e.label!==label(e.code)?`<small class="bh-hd-sub">${h(e.label)}</small>`:""}</td>
+      <td><code class="bh-hd-detail">${h(e.sample||"—")}</code></td>
+      <td>${e.scope==="todos"?"<b>Todos os PCs</b>":h((e.device_name||"PC")+(e.player?" · "+e.player:""))}</td>
+      <td>${h(e.by_name||"staff")}<small class="bh-hd-sub">${h(when(e.at))}</small></td>
+      <td><form method="post" action="/admin/hidra/excecao" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="acao" value="remover"><input type="hidden" name="id" value="${h(e.id)}">${c.button({label:"Voltar a avisar",variant:"ghost",type:"submit",size:"sm"})}</form></td></tr>`).join("");
+  return panel("Falsos alarmes aprendidos",table("Falsos alarmes aprendidos",'<th>Alerta</th><th>Detalhe</th><th>Onde</th><th>Quem</th><th></th>',rows,"Nenhum ainda. Nos Alertas, use “Não avisar mais” num falso alarme que se repete.",5),
+    {hint:"O Hidra continua anotando esses casos (aparecem como informativo na página do jogador), só não avisa nem soma no Suspeito. Nunca vale para cheat conhecido, adulteração ou queda do Hidra, nem durante a análise da staff.",flush:true});
 }
 
 /**

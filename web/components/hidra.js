@@ -111,6 +111,15 @@ function downloadPage({inst=null,ban=null}={}){
 function adminKit(){return require("./admin");}
 const form=(session,action,fields,label,variant="ghost",back="")=>`<form method="post" action="${h(action)}" class="bh-hd-inline">${adminKit().csrf(session)}${back?`<input type="hidden" name="voltar" value="${h(back)}">`:""}${Object.entries(fields).map(([k,v])=>`<input type="hidden" name="${h(k)}" value="${h(String(v))}">`).join("")}${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
 
+/** Falso alarme que ensina (Fase 1): "Não avisar mais" neste PC ou em todos. Só onde a regra deixa (ver canLearn). */
+function learnForm(session,f,back){
+  if(f.status&&f.status!=="open")return "";
+  if(!require("../../src/hidra-excecoes").canLearn(f.code)||/^Durante a análise/.test(String(f.label||"")))return "";
+  const id="hd-ex-"+Number(f.id);
+  return `<form method="post" action="/admin/hidra/excecao" class="bh-hd-inline bh-hd-learn">${adminKit().csrf(session)}${back?`<input type="hidden" name="voltar" value="${h(back)}">`:""}<input type="hidden" name="id" value="${Number(f.id)}">
+    <label class="bh-visually-hidden" for="${id}">Onde parar de avisar</label><select class="bh-input" id="${id}" name="escopo"><option value="pc">neste PC</option>${f.severity==="high"?"":'<option value="todos">em todos os PCs</option>'}</select>${c.button({label:"Não avisar mais",variant:"ghost",type:"submit",size:"sm"})}</form>`;
+}
+
 /** Filtro de campeonato do Ao vivo: no canto direito do topo (dono, 2026-12-04). */
 const LIVE_ICON='<svg class="bh-hd-onair" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="6.5"/><path class="w1" d="M15.5 15.5a12 12 0 0 0 0 17M32.5 15.5a12 12 0 0 1 0 17"/><path class="w2" d="M9.5 9.5a20.5 20.5 0 0 0 0 29M38.5 9.5a20.5 20.5 0 0 1 0 29"/></svg>';
 function liveFilter(tournamentId){
@@ -296,7 +305,7 @@ function alertRow(session,f,back,now){
         <p class="bh-hd-al-meta">${meta}</p>
         ${more?`<details class="bh-hd-al-more"><summary>Detalhes</summary>${more}</details>`:""}
       </div>
-      <div class="bh-hd-al-act">${form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar","ghost",back)}${form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"É cheat","danger",back)}${markFileButton(session,f,back,{alertOnly:true})}</div>
+      <div class="bh-hd-al-act">${form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar","ghost",back)}${form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"É cheat","danger",back)}${markFileButton(session,f,back,{alertOnly:true})}${learnForm(session,f,back)}</div>
     </li>`;
 }
 
@@ -612,7 +621,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
         ${f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:""}${probeSummary(f)}${probeStrip(d.prints,f)}
         <p class="bh-hd-sub">${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(stamp(f.last_seen))}`:""}</p>
         <div class="bh-hd-actions">${f.status==="open"
-          ?form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"É cheat","danger",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+markFileButton(session,f,back,{alertOnly:true})
+          ?form(session,"/admin/hidra/achado",{id:f.id,acao:"confirm"},"É cheat","danger",back)+form(session,"/admin/hidra/achado",{id:f.id,acao:"dismiss"},"Descartar (falso alarme)","ghost",back)+markFileButton(session,f,back,{alertOnly:true})+learnForm(session,f,back)
           :form(session,"/admin/hidra/achado",{id:f.id,acao:"reopen"},"Reabrir","ghost",back)}</div></div>
         ${p?`<a class="bh-hd-aviso-shot" href="/admin/hidra/print/${Number(p.id)}" target="_blank" rel="noopener"><img src="/admin/hidra/print/${Number(p.id)}" alt="Print do momento" loading="lazy" width="320" height="180"><b class="bh-hd-shot-time">${h(stamp(p.created_at))} · print do momento</b></a>`
           :'<span class="bh-hd-aviso-shot is-empty">Sem print deste momento</span>'}</li>`;}).join("");

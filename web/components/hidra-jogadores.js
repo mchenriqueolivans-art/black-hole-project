@@ -171,7 +171,7 @@ const AUDIT_LABEL={
   "hidra.paired":"PC conectado","hidra.revoked":"PC desconectado","hidra.ban":"Baniu","hidra.unban":"Tirou banimento",
   "hidra.paused":"Desligou o Hidra System","hidra.resumed":"Ligou o Hidra System","hidra.suspect":"Marcou suspeito","hidra.unsuspect":"Tirou suspeita","hidra.command.teste-menu.todos":"Teste de menu em todos","hidra.autoban":"Banido sozinho (Hacker confirmado)","hidra.wipe":"Limpou o histórico de todos",
   "hidra.wipe.player":"Limpou o histórico de um jogador","hidra.rules.save":"Salvou regras","hidra.rules.restore":"Restaurou regras",
-  "hidra.probe_keys":"Trocou as teclas do teste de menu","hidra.game_exes":"Trocou os executáveis de um jogo","hidra.game_add":"Adicionou um jogo","hidra.game_remove":"Removeu um jogo","hidra.signature.add":"Adicionou assinatura","hidra.signature.remove":"Removeu assinatura",
+  "hidra.probe_keys":"Trocou as teclas do teste de menu","hidra.game_exes":"Trocou os executáveis de um jogo","hidra.game_add":"Adicionou um jogo","hidra.exception.add":"Falso alarme: não avisar mais","hidra.exception.remove":"Voltou a avisar um falso alarme","hidra.game_remove":"Removeu um jogo","hidra.signature.add":"Adicionou assinatura","hidra.signature.remove":"Removeu assinatura",
   "hidra.finding.confirmed":"Confirmou alerta","hidra.finding.dismissed":"Descartou alerta",
 };
 const auditLabel=e=>AUDIT_LABEL[e]||(String(e).startsWith("hidra.command.")?"Mandou comando: "+String(e).slice(14):String(e).replace(/^hidra\./,""));

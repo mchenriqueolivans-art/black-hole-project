@@ -1070,6 +1070,7 @@ function addFindings(device,body,{now=Date.now()}={}){
       if(!FINDING_CODES.has(code))continue;
       let severity=SEVERITIES.includes(f?.severity)?f.severity:"medium";
       let label=clip(f?.label,80),detail=clip(f?.detail,300);
+      const rawLabel=label,rawDetail=detail;
       if(!code.startsWith("APP_")&&!NEVER_TRUSTED.has(code)&&trustedPath(detail))continue; // o próprio Hidra e o Otimizador BLACK HOLE
       if(code==="EVENTLOG_CLEARED"&&severity==="high"&&clearedBeforeActivation(device,detail)){
         severity="low";label="Registros limpos antes de ativar o Hidra";
@@ -1078,6 +1079,12 @@ function addFindings(device,body,{now=Date.now()}={}){
       // v1.11: limpeza de rastros durante a análise da staff vira grave (e média com o jogo aberto).
       ({severity,label,detail}=weighCleanup(fresh,code,severity,label,detail,now));
       ({severity,detail}=pcContext(fresh,code,severity,label,detail));
+      // Falso alarme que ensina (Fase 1): a staff marcou "não avisar mais" → só anota, como informativo.
+      // Nunca durante a análise da staff; nunca em achado forte ou do próprio app (canLearn).
+      if(severity!=="info"&&!/^Durante a análise/.test(label)){
+        let ex=null;try{ex=require("./hidra-excecoes").match(device.id,code,rawLabel,rawDetail);}catch(error){console.error("[HIDRA] exceções:",error.message);}
+        if(ex){severity="info";detail=clip(detail+" — falso alarme conhecido",300);}
+      }
       const key=sha256(code+"|"+label.toLowerCase()+"|"+detail.toLowerCase());
       const existing=store.row("SELECT id FROM hidra_findings WHERE device_id=? AND dedupe_key=? AND last_seen>? ORDER BY id DESC LIMIT 1",device.id,key,now-DEDUPE_MS);
       if(existing)store.run("UPDATE hidra_findings SET last_seen=?,hits=hits+1 WHERE id=?",now,existing.id);
@@ -1389,5 +1396,5 @@ function purgeOld(now=Date.now()){
 
 module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,menuTestAll,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,allGames,customGames,forgetCustomGames,gameNameOf,GAME_ID,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,NEVER_TRUSTED,MATCH_CODES,allGames,customGames,forgetCustomGames,gameNameOf,GAME_ID,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
   startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};
