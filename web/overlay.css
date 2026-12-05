@@ -409,3 +409,156 @@ html:has(body.bh-cena),body.bh-cena{margin:0;height:100%;overflow:hidden;backgro
   .bh-ovs-link{padding-top:8px;gap:6px}
   .bh-ovs-side select,.bh-ovs-side input[type=text],.bh-ovs-side input[type=number],.bh-ovs-side input[type=time]{padding:.3rem .5rem}
 }
+
+/* ---------- Fontes dos estilos de letra (só baixam no estilo que usa cada uma) ---------- */
+@font-face{font-family:"BH Orbitron";src:url("/fonts/overlay/orbitron.woff2") format("woff2");font-weight:900;font-display:block}
+@font-face{font-family:"BH Bebas";src:url("/fonts/overlay/bebas-neue.woff2") format("woff2");font-display:block}
+@font-face{font-family:"BH Arcade";src:url("/fonts/overlay/press-start-2p.woff2") format("woff2");font-display:block}
+@font-face{font-family:"BH Audiowide";src:url("/fonts/overlay/audiowide.woff2") format("woff2");font-display:block}
+@font-face{font-family:"BH Playfair";src:url("/fonts/overlay/playfair-display.woff2") format("woff2");font-weight:800;font-style:italic;font-display:block}
+@font-face{font-family:"BH Marker";src:url("/fonts/overlay/permanent-marker.woff2") format("woff2");font-display:block}
+@font-face{font-family:"BH Russo";src:url("/fonts/overlay/russo-one.woff2") format("woff2");font-display:block}
+@font-face{font-family:"BH Exo";src:url("/fonts/overlay/exo-2.woff2") format("woff2");font-weight:900;font-style:italic;font-display:block}
+@font-face{font-family:"BH Grotesk";src:url("/fonts/overlay/space-grotesk.woff2") format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"BH Glitch";src:url("/fonts/overlay/rubik-glitch.woff2") format("woff2");font-display:block}
+
+/* ---------- Redes sociais na tela ---------- */
+.bh-sc-redes{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:14px 16px;max-width:880px}
+.bh-sc[data-fmt="v"] .bh-sc-redes{justify-content:center;max-width:none}
+.bh-sc-rede{display:flex;align-items:center;gap:12px;padding:9px 22px 9px 9px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);transition:transform .5s var(--bh-ease-out),box-shadow .5s,border-color .5s}
+.bh-sc-rede[hidden]{display:none}
+.bh-sc-rede-ico{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--rede);color:var(--rede-tx,#fff)}
+.bh-sc-rede-ico svg{width:27px;height:27px}
+.bh-sc-rede-txt{display:flex;flex-direction:column;gap:2px;line-height:1.05;min-width:0}
+.bh-sc-rede-txt small{font-size:15px;color:var(--bh-silver);text-transform:uppercase;letter-spacing:.16em;font-weight:700}
+.bh-sc-rede-txt b{font-size:28px;font-weight:800;white-space:nowrap}
+.bh-sc-rede.is-destaque{transform:translateY(-4px) scale(1.04);border-color:var(--rede);box-shadow:0 0 28px -4px var(--rede)}
+.bh-sc-rede[data-rede="ig"]{--rede:#e1306c}
+.bh-sc-rede[data-rede="tt"]{--rede:#25f4ee;--rede-tx:#05030a}
+.bh-sc-rede[data-rede="yt"]{--rede:#ff0033}
+.bh-sc-rede[data-rede="tw"]{--rede:#9146ff}
+.bh-sc-rede[data-rede="kk"]{--rede:#53fc18;--rede-tx:#05030a}
+.bh-sc-rede[data-rede="dc"]{--rede:#5865f2}
+.bh-sc-rede[data-rede="xx"]{--rede:#e7e9ea;--rede-tx:#05030a}
+/* com redes, a frase de apoio sai para dar espaço */
+.bh-sc[data-redes] .bh-sc-sub{display:none}
+
+/* ---------- 10 estilos de letra ---------- */
+/* o relógio padrão usa texto em degradê; nos estilos que mudam a cor ele volta a ser texto normal */
+.bh-sc[data-estilo] .bh-sc-timer{line-height:1}
+
+/* 1 · Neon (Orbitron) */
+.bh-sc[data-estilo="1"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora,.bh-sc-kicker){font-family:"BH Orbitron",var(--bh-font);font-weight:900;font-stretch:normal}
+.bh-sc[data-estilo="1"] .bh-sc-title{font-size:84px;line-height:1.05;text-transform:uppercase;letter-spacing:.02em;color:#fbf7ff;
+  text-shadow:0 0 6px #fff,0 0 18px #c4b5fd,0 0 40px #8b5cf6,0 0 80px #6d28d9}
+.bh-sc[data-estilo="1"] .bh-sc-timer{font-size:140px;background:none;color:#e0fbff;-webkit-text-fill-color:currentColor;filter:none;
+  text-shadow:0 0 8px #fff,0 0 24px #22d3ee,0 0 60px #0891b2}
+.bh-sc[data-estilo="1"] .bh-sc-kicker{font-size:22px;letter-spacing:.4em;color:#22d3ee;text-shadow:0 0 12px #22d3ee}
+.bh-sc[data-estilo="1"] .bh-sc-rede{background:rgba(5,3,10,.55);border:2px solid var(--rede);box-shadow:0 0 16px -2px var(--rede),inset 0 0 14px -6px var(--rede)}
+.bh-sc[data-estilo="1"] .bh-sc-rede-ico{background:transparent;color:var(--rede);filter:drop-shadow(0 0 6px var(--rede))}
+.bh-sc[data-estilo="1"] .bh-sc-rede-txt b{font-family:"BH Orbitron",var(--bh-font);font-size:24px;letter-spacing:.02em}
+
+/* 2 · Impacto (Bebas Neue) */
+.bh-sc[data-estilo="2"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora,.bh-sc-rede-txt b){font-family:"BH Bebas",var(--bh-font);font-weight:400;font-stretch:normal}
+.bh-sc[data-estilo="2"] .bh-sc-title{font-size:176px;line-height:.86;text-transform:uppercase;letter-spacing:.01em}
+.bh-sc[data-estilo="2"] .bh-sc-kicker{display:inline-block;align-self:flex-start;background:var(--bh-violet);color:#fff;padding:6px 16px;letter-spacing:.3em}
+.bh-sc[data-estilo="2"] .bh-sc-timer{font-size:220px;letter-spacing:.02em}
+.bh-sc[data-estilo="2"] .bh-sc-agora{font-size:130px}
+.bh-sc[data-estilo="2"] .bh-sc-rede{border-radius:4px;padding:6px 22px 6px 6px;border:0;border-left:8px solid var(--rede);background:rgba(255,255,255,.08)}
+.bh-sc[data-estilo="2"] .bh-sc-rede-ico{border-radius:2px}
+.bh-sc[data-estilo="2"] .bh-sc-rede-txt b{font-size:40px;letter-spacing:.03em}
+
+/* 3 · Arcade (Press Start 2P) */
+.bh-sc[data-estilo="3"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora,.bh-sc-kicker,.bh-sc-rotulo,.bh-sc-rede-txt b,.bh-sc-rede-txt small){font-family:"BH Arcade",monospace;font-weight:400;font-stretch:normal}
+.bh-sc[data-estilo="3"] .bh-sc-title{font-size:58px;line-height:1.35;text-transform:uppercase;text-shadow:5px 5px 0 #6d28d9,10px 10px 0 rgba(0,0,0,.6)}
+.bh-sc[data-estilo="3"] .bh-sc-kicker{font-size:18px;letter-spacing:.1em;color:#facc15;animation:bh-sc-pisca 1.2s steps(2) infinite}
+.bh-sc[data-estilo="3"] .bh-sc-rotulo{font-size:18px;margin-bottom:12px}
+.bh-sc[data-estilo="3"] .bh-sc-timer{font-size:110px;background:none;color:#fff;-webkit-text-fill-color:currentColor;filter:none;text-shadow:6px 6px 0 #6d28d9}
+.bh-sc[data-estilo="3"] .bh-sc-agora{font-size:48px;line-height:1.4}
+.bh-sc[data-estilo="3"] .bh-sc-rede{border-radius:0;border:4px solid #fff;background:#0b0614;box-shadow:6px 6px 0 var(--rede);padding:8px 18px 8px 8px}
+.bh-sc[data-estilo="3"] .bh-sc-rede-ico{border-radius:0;width:44px;height:44px}
+.bh-sc[data-estilo="3"] .bh-sc-rede-txt small{font-size:11px;letter-spacing:.05em}
+.bh-sc[data-estilo="3"] .bh-sc-rede-txt b{font-size:18px;margin-top:4px}
+@keyframes bh-sc-pisca{50%{opacity:0}}
+
+/* 4 · Futuro (Audiowide) */
+.bh-sc[data-estilo="4"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora,.bh-sc-kicker,.bh-sc-rede-txt b){font-family:"BH Audiowide",var(--bh-font);font-weight:400;font-stretch:normal}
+.bh-sc[data-estilo="4"] .bh-sc-title{font-size:98px;line-height:1.02;background:linear-gradient(90deg,#67e8f9,#c4b5fd 55%,#f0abfc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bh-sc[data-estilo="4"] .bh-sc-kicker{letter-spacing:.35em;color:#67e8f9}
+.bh-sc[data-estilo="4"] .bh-sc-timer{font-size:160px}
+.bh-sc[data-estilo="4"] .bh-sc-redes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 30px;max-width:840px}
+.bh-sc[data-estilo="4"] .bh-sc-rede{border-radius:0;background:none;border:0;border-bottom:1px solid rgba(103,232,249,.35);padding:10px 0}
+.bh-sc[data-estilo="4"] .bh-sc-rede-ico{border-radius:10px;background:transparent;border:2px solid var(--rede);color:var(--rede)}
+.bh-sc[data-estilo="4"] .bh-sc-rede-txt b{font-size:24px}
+
+/* 5 · Elegante (Playfair Display itálico) */
+.bh-sc[data-estilo="5"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora,.bh-sc-rede-txt b){font-family:"BH Playfair",Georgia,serif;font-weight:800;font-style:italic;font-stretch:normal}
+.bh-sc[data-estilo="5"] .bh-sc-title{font-size:124px;line-height:.98;letter-spacing:-.01em}
+.bh-sc[data-estilo="5"] .bh-sc-kicker{color:var(--bh-gold);letter-spacing:.42em}
+.bh-sc[data-estilo="5"] .bh-sc-timer{font-size:168px;background-image:linear-gradient(180deg,#fff7e0 20%,var(--bh-gold));filter:drop-shadow(0 0 24px rgba(214,178,106,.4))}
+.bh-sc[data-estilo="5"] .bh-sc-rede{border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(214,178,106,.55);backdrop-filter:blur(6px)}
+.bh-sc[data-estilo="5"] .bh-sc-rede-ico{background:transparent;border:1.5px solid rgba(214,178,106,.8);color:var(--bh-gold)}
+.bh-sc[data-estilo="5"] .bh-sc-rede-txt small{color:var(--bh-gold)}
+.bh-sc[data-estilo="5"] .bh-sc-rede-txt b{font-size:30px}
+
+/* 6 · Grafite (Permanent Marker) */
+.bh-sc[data-estilo="6"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora,.bh-sc-rede-txt b,.bh-sc-kicker){font-family:"BH Marker",var(--bh-font);font-weight:400;font-stretch:normal}
+.bh-sc[data-estilo="6"] .bh-sc-title{font-size:122px;line-height:1;transform:rotate(-3deg);transform-origin:0 50%;text-shadow:0 0 30px rgba(167,139,250,.9),4px 6px 0 #4c1d95}
+.bh-sc[data-estilo="6"] .bh-sc-kicker{align-self:flex-start;background:#facc15;color:#111;padding:4px 18px;letter-spacing:.12em;transform:rotate(-2deg)}
+.bh-sc[data-estilo="6"] .bh-sc-timer{font-size:170px;background:none;color:#fff;-webkit-text-fill-color:currentColor;filter:none;text-shadow:5px 6px 0 #7c3aed}
+.bh-sc[data-estilo="6"] .bh-sc-rede{background:#fff;color:#111;border:0;border-radius:10px;box-shadow:0 10px 24px -8px rgba(0,0,0,.8)}
+.bh-sc[data-estilo="6"] .bh-sc-rede:nth-child(odd){transform:rotate(-2.5deg)}
+.bh-sc[data-estilo="6"] .bh-sc-rede:nth-child(even){transform:rotate(2deg)}
+.bh-sc[data-estilo="6"] .bh-sc-rede-txt small{color:#555}
+.bh-sc[data-estilo="6"] .bh-sc-rede-txt b{font-size:28px;color:#111}
+
+/* 7 · Esports (Russo One, inclinado) */
+.bh-sc[data-estilo="7"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora,.bh-sc-kicker,.bh-sc-rede-txt b){font-family:"BH Russo",var(--bh-font);font-weight:400;font-stretch:normal}
+.bh-sc[data-estilo="7"] .bh-sc-title{font-size:106px;line-height:1;text-transform:uppercase;font-style:italic;transform:skewX(-8deg);transform-origin:0 100%}
+.bh-sc[data-estilo="7"] .bh-sc-kicker{align-self:flex-start;background:linear-gradient(90deg,var(--bh-violet),#c026d3);color:#fff;padding:8px 30px 8px 20px;letter-spacing:.24em;clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+.bh-sc[data-estilo="7"] .bh-sc-tempo{display:inline-block;align-self:flex-start;padding:10px 40px 16px 26px;background:rgba(124,58,237,.18);border-left:6px solid #c026d3;clip-path:polygon(0 0,100% 0,calc(100% - 30px) 100%,0 100%)}
+.bh-sc[data-estilo="7"] .bh-sc-timer{font-size:150px}
+.bh-sc[data-estilo="7"] .bh-sc-rede{border-radius:0;transform:skewX(-10deg);background:linear-gradient(90deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:0;border-left:6px solid var(--rede)}
+.bh-sc[data-estilo="7"] .bh-sc-rede>*{transform:skewX(10deg)}
+.bh-sc[data-estilo="7"] .bh-sc-rede-ico{border-radius:6px}
+.bh-sc[data-estilo="7"] .bh-sc-rede.is-destaque{transform:skewX(-10deg) translateY(-4px)}
+
+/* 8 · Cromado (Exo 2 itálico) */
+.bh-sc[data-estilo="8"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora,.bh-sc-rede-txt b){font-family:"BH Exo",var(--bh-font);font-weight:900;font-style:italic;font-stretch:normal}
+.bh-sc[data-estilo="8"] .bh-sc-title{font-size:112px;line-height:.98;text-transform:uppercase;
+  background:linear-gradient(180deg,#ffffff 0%,#d9dde3 38%,#6b7280 50%,#f3f4f6 62%,#9ca3af 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 0 #1f1a2e) drop-shadow(0 0 30px rgba(167,139,250,.35))}
+.bh-sc[data-estilo="8"] .bh-sc-timer{font-size:176px;background-image:linear-gradient(180deg,#ffffff 0%,#d9dde3 40%,#6b7280 52%,#f3f4f6 64%,#9ca3af 100%);filter:drop-shadow(0 5px 0 #1f1a2e)}
+.bh-sc[data-estilo="8"] .bh-sc-rede{background:linear-gradient(180deg,#f5f6f8,#9aa0aa 55%,#e5e7eb);border:1px solid #fff;color:#111}
+.bh-sc[data-estilo="8"] .bh-sc-rede-txt small{color:#374151}
+.bh-sc[data-estilo="8"] .bh-sc-rede-txt b{color:#0b0614;font-size:28px}
+
+/* 9 · Minimal (Space Grotesk) */
+.bh-sc[data-estilo="9"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora,.bh-sc-kicker,.bh-sc-rede-txt b){font-family:"BH Grotesk",var(--bh-font);font-weight:700;font-stretch:normal}
+.bh-sc[data-estilo="9"] .bh-sc-title{font-size:112px;line-height:.96;letter-spacing:-.045em}
+.bh-sc[data-estilo="9"] .bh-sc-kicker{letter-spacing:.2em;color:var(--bh-silver)}
+.bh-sc[data-estilo="9"] .bh-sc-timer{font-size:164px;letter-spacing:-.05em;background:none;color:#fff;-webkit-text-fill-color:currentColor;filter:none}
+.bh-sc[data-estilo="9"] .bh-sc-redes{flex-direction:column;gap:0;max-width:560px}
+.bh-sc[data-estilo="9"] .bh-sc-rede{border-radius:0;background:none;border:0;border-top:1px solid rgba(255,255,255,.2);padding:12px 0}
+.bh-sc[data-estilo="9"] .bh-sc-rede-ico{width:40px;height:40px;background:none;color:#fff;border:1.5px solid rgba(255,255,255,.5)}
+.bh-sc[data-estilo="9"] .bh-sc-rede-txt{flex-direction:row;align-items:baseline;gap:18px}
+.bh-sc[data-estilo="9"] .bh-sc-rede-txt small{width:150px;font-size:14px}
+.bh-sc[data-estilo="9"] .bh-sc-rede-txt b{font-size:26px}
+.bh-sc[data-estilo="9"] .bh-sc-rede.is-destaque{transform:translateX(8px);box-shadow:none}
+
+/* 10 · Glitch (Rubik Glitch) */
+.bh-sc[data-estilo="10"] :is(.bh-sc-title,.bh-sc-timer,.bh-sc-agora){font-family:"BH Glitch",var(--bh-font);font-weight:400;font-stretch:normal}
+.bh-sc[data-estilo="10"] .bh-sc-title{font-size:116px;line-height:1;text-transform:uppercase;animation:bh-sc-glitch 4s steps(1) infinite}
+.bh-sc[data-estilo="10"] .bh-sc-kicker{font-family:"BH Grotesk",var(--bh-font);letter-spacing:.3em;color:#22d3ee}
+.bh-sc[data-estilo="10"] .bh-sc-timer{font-size:156px;background:none;color:#fff;-webkit-text-fill-color:currentColor;filter:none;text-shadow:-4px 0 #22d3ee,4px 0 #f0abfc}
+.bh-sc[data-estilo="10"] .bh-sc-rede{border-radius:6px;background:rgba(5,3,10,.8);border:1px solid #22d3ee;box-shadow:-3px 0 0 #f0abfc,3px 0 0 #22d3ee}
+.bh-sc[data-estilo="10"] .bh-sc-rede-txt b{font-family:"BH Grotesk",var(--bh-font);font-size:26px}
+@keyframes bh-sc-glitch{
+  0%,86%,100%{text-shadow:-3px 0 #22d3ee,3px 0 #f0abfc;transform:none}
+  88%{text-shadow:-10px 0 #22d3ee,8px 0 #f0abfc;transform:translateX(-6px) skewX(6deg)}
+  91%{text-shadow:8px 0 #22d3ee,-10px 0 #f0abfc;transform:translateX(5px)}
+  94%{text-shadow:-3px 0 #22d3ee,3px 0 #f0abfc;transform:translateX(-2px) skewX(-4deg)}
+}
+/* gerador: campos das redes */
+.bh-ovs-redes{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+.bh-ovs-rede{display:flex;flex-direction:column;gap:2px;font-size:var(--bh-text-xs);color:var(--bh-silver)}

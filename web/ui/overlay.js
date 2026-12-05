@@ -115,11 +115,24 @@
     cena._pararCartas=()=>{timers.forEach(t=>{clearTimeout(t);clearInterval(t);});cartas.forEach(c=>c.classList.remove("is-active","is-flipped"));};
   };
 
+  /* ---------- Redes sociais: uma de cada vez ganha destaque ---------- */
+  const destacarRedes=cena=>{
+    if(cena._redes)return;
+    cena._redes=setInterval(()=>{
+      const visiveis=[...cena.querySelectorAll(".bh-sc-rede:not([hidden])")];
+      if(!visiveis.length)return;
+      const atual=visiveis.findIndex(r=>r.classList.contains("is-destaque"));
+      visiveis.forEach(r=>r.classList.remove("is-destaque"));
+      visiveis[(atual+1)%visiveis.length].classList.add("is-destaque");
+    },2800);
+  };
+
   const gerador=document.querySelector("[data-ovs]");
   document.querySelectorAll(".bh-sc").forEach(cena=>{
     if(cena.classList.contains("bh-sc--jogo"))return;
     iniciarContagem(cena);
     if(cena.dataset.modelo)iniciarCartas(cena,{rapido:Boolean(gerador)});
+    if(cena.querySelector(".bh-sc-redes"))destacarRedes(cena);
   });
   if(relogio.size||gerador)setInterval(()=>relogio.forEach(atualizar),250);
 
@@ -144,6 +157,7 @@
   const codigo=gerador.dataset.codigo||"";
   const abas=[...gerador.querySelectorAll("[data-ovs-tab]")];
   const quadro=id=>gerador.querySelector(`[data-ovs-frame="${id}"]`);
+  const REDES=["ig","tt","yt","tw","kk","dc","xx"];
   const nomes={cartao:"Cartão QR",inicio:"Começando em breve",volto:"Já volto",fim:"Encerramento"};
   let ativa="cartao";
   let pararPrevia=()=>{};
@@ -165,7 +179,14 @@
       t:String(d.get("t")||"").trim().slice(0,48),
       fmt:d.get("fmt")==="v"?"v":"h",min,ate,
       n:String(d.get("n")||"").trim().replace(/^@+/,"").slice(0,30),
-      modelo:String(d.get("modelo")||"5"),anuncio:String(d.get("anuncio")??"20")
+      modelo:String(d.get("modelo")||"5"),anuncio:String(d.get("anuncio")??"20"),
+      estilo:String(d.get("estilo")||"1"),
+      // Mesma limpeza do servidor: letras, números e . _ - / @ (até 32).
+      redes:Object.fromEntries(REDES.map(id=>{
+        let v=String(d.get(id)||"").replace(/[^A-Za-z0-9._\-\/@]/g,"").slice(0,32);
+        if(id!=="dc")v=v.replace(/^@+/,"");
+        return [id,v];
+      }).filter(([,v])=>v))
     };
   };
 
@@ -182,6 +203,8 @@
     if(o.ate)p.set("ate",o.ate);
     if(o.n)p.set("n",o.n);
     if(id==="inicio"){p.set("modelo",o.modelo);p.set("anuncio",o.anuncio);}
+    p.set("estilo",o.estilo);
+    Object.entries(o.redes).forEach(([k,v])=>p.set(k,v));
     if(o.aff)p.set("c",codigo);
     return `${base}/overlay/cena?${p}`;
   };
@@ -193,6 +216,9 @@
     const nomeModelo=form.querySelector(`input[name=modelo][value="${o.modelo}"]`)?.dataset.nome||"";
     const rotulo=gerador.querySelector("[data-ovs-modelo-nome]");
     if(rotulo)rotulo.textContent=`${o.modelo} · ${nomeModelo}`;
+    const nomeEstilo=form.querySelector(`input[name=estilo][value="${o.estilo}"]`)?.dataset.nome||"";
+    const rotuloEstilo=gerador.querySelector("[data-ovs-estilo-nome]");
+    if(rotuloEstilo)rotuloEstilo.textContent=`${o.estilo} · ${nomeEstilo}`;
 
     // Prévia do cartão por cima do jogo (troca rápido para dar para ver).
     const card=quadro("cartao")?.querySelector(".bh-ov-card");
@@ -212,6 +238,14 @@
       cena.toggleAttribute("data-sem-tempo",!o.min&&!o.ate);
       const etiqueta=cena.querySelector("[data-sc-canal]");
       if(etiqueta){etiqueta.textContent="@"+o.n;etiqueta.hidden=!o.n;}
+      cena.dataset.estilo=o.estilo;
+      cena.toggleAttribute("data-redes",Object.keys(o.redes).length>0);
+      cena.querySelectorAll(".bh-sc-rede").forEach(li=>{
+        const v=o.redes[li.dataset.rede]||"";
+        const txt=li.querySelector("[data-rede-txt]");
+        if(txt)txt.textContent=v?(li.dataset.rede==="dc"?v:"@"+v):"";
+        li.hidden=!v;
+      });
       if(id==="inicio"){
         const mudou=cena.dataset.modelo!==o.modelo||cena.dataset.anuncio!==o.anuncio;
         cena.dataset.modelo=o.modelo;cena.dataset.anuncio=o.anuncio;
@@ -249,7 +283,9 @@
       prox.focus();trocarAba(prox.dataset.ovsTab);
     });
   });
-  form.addEventListener("input",e=>aplicar({reiniciar:!(e.target.name==="n"||e.target.name==="t")}));
+  // Texto, redes e estilo só mudam a aparência: não reiniciam a contagem nem as cartas.
+  const soVisual=new Set(["n","t","estilo",...REDES]);
+  form.addEventListener("input",e=>aplicar({reiniciar:!soVisual.has(e.target.name)}));
   form.addEventListener("submit",e=>e.preventDefault());
   // Clicar no campo de um modo de contagem já escolhe esse modo.
   form.querySelectorAll(".bh-ovs-radio select,.bh-ovs-radio input:not([type=radio])").forEach(c=>{
