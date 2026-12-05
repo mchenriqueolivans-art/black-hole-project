@@ -115,6 +115,22 @@
     cena._pararCartas=()=>{timers.forEach(t=>{clearTimeout(t);clearInterval(t);});cartas.forEach(c=>c.classList.remove("is-active","is-flipped"));};
   };
 
+  /* ---------- Ajustes por parte: tamanho (zoom) e brilho (drop-shadow) ----------
+   * Vêm em data-z?/data-g?/data-gc na tela (t = título, r = relógio, s = redes). Aplicados
+   * aqui pelo CSSOM, que a CSP permite (estilo inline no HTML ela bloqueia). */
+  const PARTES_AJ={t:".bh-sc-titulo",r:".bh-sc-tempo",s:".bh-sc-redes"};
+  const aplicarAjustes=cena=>{
+    const cor=/^[0-9a-f]{6}$/i.test(cena.dataset.gc||"")?"#"+cena.dataset.gc:"#a78bfa";
+    Object.entries(PARTES_AJ).forEach(([p,sel])=>{
+      const el=cena.querySelector(sel);
+      if(!el)return;
+      const z=Math.min(160,Math.max(60,Number(cena.dataset["z"+p])||100));
+      const g=Math.min(100,Math.max(0,Number(cena.dataset["g"+p])||0));
+      el.style.zoom=z===100?"":String(z/100);
+      el.style.filter=g?`drop-shadow(0 0 ${(g*.1).toFixed(1)}px ${cor}) drop-shadow(0 0 ${(g*.32).toFixed(1)}px ${cor})`:"";
+    });
+  };
+
   /* ---------- Redes sociais: uma de cada vez ganha destaque ---------- */
   const destacarRedes=cena=>{
     if(cena._redes)return;
@@ -131,6 +147,7 @@
   document.querySelectorAll(".bh-sc").forEach(cena=>{
     if(cena.classList.contains("bh-sc--jogo"))return;
     iniciarContagem(cena);
+    aplicarAjustes(cena);
     if(cena.dataset.modelo)iniciarCartas(cena,{rapido:Boolean(gerador)});
     if(cena.querySelector(".bh-sc-redes"))destacarRedes(cena);
   });
@@ -160,6 +177,8 @@
   const REDES=["ig","tt","yt","tw","kk","dc","xx"];
   const nomes={cartao:"Cartão QR",inicio:"Começando em breve",volto:"Já volto",fim:"Encerramento"};
   let ativa="cartao";
+  // Redes e Letras mostram a tela do "Começando".
+  const semQuadro=new Set(["redes","letras"]);
   let pararPrevia=()=>{};
 
   // A seção ocupa a altura que sobra abaixo do cabeçalho do site: sem rolar a página.
@@ -181,6 +200,12 @@
       n:String(d.get("n")||"").trim().replace(/^@+/,"").slice(0,30),
       modelo:String(d.get("modelo")||"5"),anuncio:String(d.get("anuncio")??"20"),
       estilo:String(d.get("estilo")||"1"),
+      aj:Object.fromEntries([
+        ...["t","r","s"].flatMap(p=>[["f"+p,String(d.get("f"+p)||"0")],["z"+p,String(d.get("z"+p)||"100")],["g"+p,String(d.get("g"+p)||"0")]]),
+        ["gc",String(d.get("gc")||"#a78bfa").replace("#","")],
+        ["ordem",String(d.get("ordem")||REDES.join(","))],
+        ["rl",String(d.get("rl")||"")],["rp",String(d.get("rp")||"texto")]
+      ]),
       // Mesma limpeza do servidor: letras, números e . _ - / @ (até 32).
       redes:Object.fromEntries(REDES.map(id=>{
         let v=String(d.get(id)||"").replace(/[^A-Za-z0-9._\-\/@]/g,"").slice(0,32);
@@ -190,7 +215,8 @@
     };
   };
 
-  const linkDe=(id,o)=>{
+  const linkDe=(aba,o)=>{
+    const id=semQuadro.has(aba)?"inicio":aba;
     const p=new URLSearchParams();
     if(id==="cartao"){
       if(o.aff)p.set("c",codigo);
@@ -205,6 +231,9 @@
     if(id==="inicio"){p.set("modelo",o.modelo);p.set("anuncio",o.anuncio);}
     p.set("estilo",o.estilo);
     Object.entries(o.redes).forEach(([k,v])=>p.set(k,v));
+    // Só os ajustes que mudam algo vão no link.
+    const padraoAj={ft:"0",fr:"0",fs:"0",zt:"100",zr:"100",zs:"100",gt:"0",gr:"0",gs:"0",gc:"a78bfa",ordem:REDES.join(","),rl:"",rp:"texto"};
+    Object.entries(o.aj).forEach(([k,v])=>{if(v!==padraoAj[k])p.set(k,v);});
     if(o.aff)p.set("c",codigo);
     return `${base}/overlay/cena?${p}`;
   };
@@ -239,6 +268,19 @@
       const etiqueta=cena.querySelector("[data-sc-canal]");
       if(etiqueta){etiqueta.textContent="@"+o.n;etiqueta.hidden=!o.n;}
       cena.dataset.estilo=o.estilo;
+      ["t","r","s"].forEach(p=>{
+        if(o.aj["f"+p]!=="0")cena.dataset["f"+p]=o.aj["f"+p];else delete cena.dataset["f"+p];
+        cena.dataset["z"+p]=o.aj["z"+p];cena.dataset["g"+p]=o.aj["g"+p];
+      });
+      cena.dataset.gc=o.aj.gc;cena.dataset.rp=o.aj.rp;
+      const ul=cena.querySelector(".bh-sc-redes");
+      if(ul){
+        if(o.aj.rl)ul.dataset.rl=o.aj.rl;else delete ul.dataset.rl;
+        o.aj.ordem.split(",").forEach(id=>{const li=ul.querySelector(`[data-rede="${id}"]`);if(li)ul.appendChild(li);});
+        const main=cena.querySelector(".bh-sc-main");
+        if(o.aj.rp==="texto"){if(ul.parentElement!==main)main.appendChild(ul);}
+        else if(ul.parentElement!==cena)main.after(ul);
+      }
       cena.toggleAttribute("data-redes",Object.keys(o.redes).length>0);
       cena.querySelectorAll(".bh-sc-rede").forEach(li=>{
         const v=o.redes[li.dataset.rede]||"";
@@ -252,28 +294,34 @@
         if(mudou||reiniciar)iniciarCartas(cena,{rapido:true});
       }
       if(reiniciar)iniciarContagem(cena);
+      aplicarAjustes(cena);
       encaixar(f);
     });
 
+    form.querySelectorAll("output[data-saida]").forEach(out=>{
+      const campo=form.querySelector(`[name="${out.dataset.saida}"]`);
+      if(campo)out.textContent=out.dataset.saida.startsWith("z")?campo.value+"%":campo.value;
+    });
     // Link da aba ativa.
     const url=linkDe(ativa,o);
     gerador.querySelector("[data-ovs-link]").value=url;
     gerador.querySelector("[data-ovs-open]").href=ativa==="cartao"?url+"&teste=1":url;
     gerador.querySelector("[data-ovs-tamanho]").textContent=ativa!=="cartao"&&o.fmt==="v"?"· 1080 × 1920":"· 1920 × 1080";
-    gerador.querySelector("[data-ovs-cena]").textContent=nomes[ativa];
+    gerador.querySelector("[data-ovs-cena]").textContent=semQuadro.has(ativa)?`${nomes.inicio} · ${ativa==="redes"?"redes":"letras"}`:nomes[ativa];
   };
 
   const trocarAba=id=>{
     ativa=id;
     abas.forEach(b=>b.setAttribute("aria-selected",String(b.dataset.ovsTab===id)));
-    gerador.querySelectorAll("[data-ovs-frame]").forEach(f=>{f.hidden=f.dataset.ovsFrame!==id;});
+    const visivel=semQuadro.has(id)?"inicio":id;
+    gerador.querySelectorAll("[data-ovs-frame]").forEach(f=>{f.hidden=f.dataset.ovsFrame!==visivel;});
     pararPrevia();pararPrevia=()=>{};
     if(id==="cartao"){
       const card=quadro("cartao")?.querySelector(".bh-ov-card");
       if(card)pararPrevia=rodarCartao(card,{duracao:5000,intervalo:7500,primeiro:500});
     }
     aplicar();
-    encaixar(quadro(id));
+    encaixar(quadro(semQuadro.has(id)?"inicio":id));
   };
   abas.forEach((b,i)=>{
     b.addEventListener("click",()=>trocarAba(b.dataset.ovsTab));
@@ -284,9 +332,27 @@
     });
   });
   // Texto, redes e estilo só mudam a aparência: não reiniciam a contagem nem as cartas.
-  const soVisual=new Set(["n","t","estilo",...REDES]);
+  const soVisual=new Set(["n","t","estilo","gc","rl","rp","ordem",...REDES,...["t","r","s"].flatMap(p=>["f"+p,"z"+p,"g"+p])]);
   form.addEventListener("input",e=>aplicar({reiniciar:!soVisual.has(e.target.name)}));
   form.addEventListener("submit",e=>e.preventDefault());
+  // Ordem das redes: setas sobem e descem a linha; o campo escondido guarda a ordem.
+  const listaRedes=form.querySelector("[data-redes-lista]");
+  listaRedes?.addEventListener("click",e=>{
+    const botao=e.target.closest("[data-rede-sobe],[data-rede-desce]");
+    if(!botao)return;
+    const linha=botao.closest("[data-rede-linha]");
+    if(botao.hasAttribute("data-rede-sobe")&&linha.previousElementSibling)linha.previousElementSibling.before(linha);
+    if(botao.hasAttribute("data-rede-desce")&&linha.nextElementSibling)linha.nextElementSibling.after(linha);
+    form.querySelector("[name=ordem]").value=[...listaRedes.querySelectorAll("[data-rede-linha]")].map(l=>l.dataset.redeLinha).join(",");
+    botao.focus();
+    aplicar({reiniciar:false});
+  });
+  // Voltar ao estilo: zera fonte, tamanho e brilho de cada parte.
+  gerador.querySelector("[data-ajustes-zerar]")?.addEventListener("click",()=>{
+    ["t","r","s"].forEach(p=>{form["f"+p].value="0";form["z"+p].value="100";form["g"+p].value="0";});
+    form.gc.value="#a78bfa";
+    aplicar({reiniciar:false});
+  });
   // Clicar no campo de um modo de contagem já escolhe esse modo.
   form.querySelectorAll(".bh-ovs-radio select,.bh-ovs-radio input:not([type=radio])").forEach(c=>{
     c.addEventListener("focus",()=>{const r=c.closest(".bh-ovs-radio")?.querySelector("input[type=radio]");if(r&&!r.checked){r.checked=true;aplicar();}});

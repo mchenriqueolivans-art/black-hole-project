@@ -561,4 +561,73 @@ html:has(body.bh-cena),body.bh-cena{margin:0;height:100%;overflow:hidden;backgro
 }
 /* gerador: campos das redes */
 .bh-ovs-redes{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
-.bh-ovs-rede{display:flex;flex-direction:column;gap:2px;font-size:var(--bh-text-xs);color:var(--bh-silver)}
+
+/* ---------- Ajustes por parte (aba Letras): fonte por cima do estilo ----------
+ * data-ft/fr/fs na tela; seletor dobrado (.bh-sc.bh-sc) para vencer o estilo. Tamanho e brilho
+ * são aplicados pelo ui/overlay.js (zoom e drop-shadow), sem estilo inline no HTML (CSP). */
+.bh-sc.bh-sc[data-ft="1"] .bh-sc-title{font-family:var(--bh-font);font-weight:800;font-style:normal;font-stretch:var(--bh-label-stretch)}
+.bh-sc.bh-sc[data-ft="2"] .bh-sc-title{font-family:"BH Orbitron",var(--bh-font);font-weight:900;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-ft="3"] .bh-sc-title{font-family:"BH Bebas",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-ft="4"] .bh-sc-title{font-family:"BH Arcade",monospace;font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-ft="5"] .bh-sc-title{font-family:"BH Audiowide",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-ft="6"] .bh-sc-title{font-family:"BH Playfair",Georgia,serif;font-weight:800;font-style:italic;font-stretch:normal}
+.bh-sc.bh-sc[data-ft="7"] .bh-sc-title{font-family:"BH Marker",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-ft="8"] .bh-sc-title{font-family:"BH Russo",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-ft="9"] .bh-sc-title{font-family:"BH Exo",var(--bh-font);font-weight:900;font-style:italic;font-stretch:normal}
+.bh-sc.bh-sc[data-ft="10"] .bh-sc-title{font-family:"BH Grotesk",var(--bh-font);font-weight:700;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-ft="11"] .bh-sc-title{font-family:"BH Glitch",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="1"] :is(.bh-sc-timer,.bh-sc-agora){font-family:var(--bh-font);font-weight:800;font-style:normal;font-stretch:var(--bh-label-stretch)}
+.bh-sc.bh-sc[data-fr="2"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Orbitron",var(--bh-font);font-weight:900;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="3"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Bebas",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="4"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Arcade",monospace;font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="5"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Audiowide",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="6"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Playfair",Georgia,serif;font-weight:800;font-style:italic;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="7"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Marker",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="8"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Russo",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="9"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Exo",var(--bh-font);font-weight:900;font-style:italic;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="10"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Grotesk",var(--bh-font);font-weight:700;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fr="11"] :is(.bh-sc-timer,.bh-sc-agora){font-family:"BH Glitch",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="1"] .bh-sc-rede-txt b{font-family:var(--bh-font);font-weight:800;font-style:normal;font-stretch:var(--bh-label-stretch)}
+.bh-sc.bh-sc[data-fs="2"] .bh-sc-rede-txt b{font-family:"BH Orbitron",var(--bh-font);font-weight:900;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="3"] .bh-sc-rede-txt b{font-family:"BH Bebas",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="4"] .bh-sc-rede-txt b{font-family:"BH Arcade",monospace;font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="5"] .bh-sc-rede-txt b{font-family:"BH Audiowide",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="6"] .bh-sc-rede-txt b{font-family:"BH Playfair",Georgia,serif;font-weight:800;font-style:italic;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="7"] .bh-sc-rede-txt b{font-family:"BH Marker",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="8"] .bh-sc-rede-txt b{font-family:"BH Russo",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="9"] .bh-sc-rede-txt b{font-family:"BH Exo",var(--bh-font);font-weight:900;font-style:italic;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="10"] .bh-sc-rede-txt b{font-family:"BH Grotesk",var(--bh-font);font-weight:700;font-style:normal;font-stretch:normal}
+.bh-sc.bh-sc[data-fs="11"] .bh-sc-rede-txt b{font-family:"BH Glitch",var(--bh-font);font-weight:400;font-style:normal;font-stretch:normal}
+.bh-sc-titulo{min-width:0}
+/* formato das redes (por cima do estilo) */
+.bh-sc .bh-sc-redes.bh-sc-redes[data-rl="linha"]{display:flex;flex-direction:row;flex-wrap:wrap}
+.bh-sc .bh-sc-redes.bh-sc-redes[data-rl="coluna"]{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:flex-start}
+.bh-sc .bh-sc-redes.bh-sc-redes[data-rl="grade"]{display:grid;grid-template-columns:repeat(2,max-content);gap:14px 16px}
+/* posição das redes: rodapé ou topo da tela */
+.bh-sc:is([data-rp="rodape"],[data-rp="topo"])>.bh-sc-redes{position:absolute;left:96px;right:96px;margin:0;max-width:none;justify-content:center;z-index:2}
+.bh-sc[data-rp="rodape"]>.bh-sc-redes{bottom:44px}
+.bh-sc[data-rp="topo"]>.bh-sc-redes{top:150px}
+.bh-sc:is([data-rp="rodape"],[data-rp="topo"])>.bh-sc-redes[data-rl="grade"],.bh-sc:is([data-rp="rodape"],[data-rp="topo"])>.bh-sc-redes:not([data-rl]){justify-content:center}
+.bh-sc:is([data-rp="rodape"],[data-rp="topo"])>.bh-sc-redes[data-rl="coluna"]{align-items:center}
+.bh-sc[data-fmt="v"][data-rp="rodape"]>.bh-sc-redes{bottom:380px;left:40px;right:40px}
+.bh-sc[data-fmt="v"][data-rp="topo"]>.bh-sc-redes{top:230px;left:40px;right:40px}
+/* gerador: abas Redes e Letras */
+.bh-ovs-rede{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:4px}
+.bh-ovs-rede label{display:grid;grid-template-columns:4.8rem 1fr;align-items:center;gap:6px;font-size:var(--bh-text-xs);color:var(--bh-silver);min-width:0}
+.bh-ovs-redes[data-redes-lista]{grid-template-columns:1fr;gap:6px}
+.bh-ovs-seta{font:inherit;font-weight:800;width:1.9rem;height:1.9rem;border-radius:var(--bh-radius-sm);border:1px solid var(--bh-line-strong);background:var(--bh-surface-3);color:var(--bh-silver);cursor:pointer}
+.bh-ovs-seta:hover{color:#fff;border-color:var(--bh-violet-bright)}
+.bh-ovs-seg--4{grid-template-columns:repeat(4,1fr)}
+.bh-ovs-seg--3{grid-template-columns:repeat(3,1fr)}
+.bh-ovs-seg--4 span,.bh-ovs-seg--3 span{font-size:var(--bh-text-xs);padding:.45rem .2rem}
+.bh-ovs-parte{border:1px solid var(--bh-line);border-radius:var(--bh-radius-sm);margin:0;padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px}
+.bh-ovs-parte legend{padding:0 4px;font-size:var(--bh-text-xs);font-weight:800;color:var(--bh-white)}
+.bh-ovs-range{display:grid;grid-template-columns:4.6rem 1fr 2.8rem;align-items:center;gap:8px;font-size:var(--bh-text-xs);color:var(--bh-silver)}
+.bh-ovs-range input{accent-color:var(--bh-violet);width:100%}
+.bh-ovs-range output{text-align:right;color:var(--bh-white);font-variant-numeric:tabular-nums}
+.bh-ovs-row>.bh-ovs-sorte{align-self:end}
+.bh-ovs-side input[type=color]{width:100%;height:2.05rem;padding:2px;border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-sm);background:var(--bh-surface-3);cursor:pointer}
+.bh-ovs-sorte{font:inherit;font-weight:700;font-size:var(--bh-text-sm);color:var(--bh-white);background:var(--bh-surface-3);border:1px dashed var(--bh-line-strong);border-radius:var(--bh-radius-sm);padding:.5rem;cursor:pointer}
+.bh-ovs-sorte:hover{border-color:var(--bh-violet-bright)}
+.bh-ovs-parte .bh-ovs-field{display:grid;grid-template-columns:4.6rem 1fr;align-items:center;gap:8px}
+.bh-ovs-parte{gap:4px;padding:6px 10px 8px}
