@@ -208,6 +208,13 @@ function saveLook(discordId,values={}){
   if(!community.account(discordId))throw fail("Conta não encontrada.");
   const next=plain(hub(discordId));
   next.look=lookOf({fundo:values.fundo,moldura:values.moldura,efeito:values.efeito});
+  // Itens do passe da temporada só depois do nível (src/missions.js). Carregado aqui para não dar ciclo.
+  const missoes=require("./missions");
+  const nivel=missoes.nivelAtual(discordId);
+  for(const campo of ["fundo","moldura","efeito"]){
+    const pede=missoes.nivelPedido(campo,next.look[campo]);
+    if(pede>nivel)throw fail(`Esse item libera no nível ${pede} do passe da temporada.`);
+  }
   if(values.medalhas!==undefined){
     const pedidas=[...new Set([].concat(values.medalhas).map(String))];
     if(pedidas.length>3)throw fail("Escolha no máximo 3 medalhas.");

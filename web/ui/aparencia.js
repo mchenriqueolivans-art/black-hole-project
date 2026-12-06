@@ -3,6 +3,10 @@
  * Meu perfil › Aparência: abas, prévia ao vivo e limite de 3 medalhas.
  * Sem este arquivo o formulário funciona igual (todas as categorias abertas e o servidor confere o limite).
  */
+// Barras de progresso (Missões): a largura vem de data-p, pelo CSSOM (a CSP não deixa style no HTML).
+document.querySelectorAll(".bh-ms-bar i[data-p],.bh-ms-xpbar i[data-p]").forEach(i=>{
+  const p=Math.max(0,Math.min(100,Number(i.dataset.p)||0));i.style.width=p+"%";
+});
 (()=>{
   const form=document.querySelector("[data-ap]");
   if(!form)return;
