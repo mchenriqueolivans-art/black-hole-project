@@ -16,6 +16,7 @@ const games=require("./games");
 const community=require("./community");
 const realtime=require("./realtime");
 const linkFilter=require("./link-filter");
+const {semDirecao}=require("./security");
 
 const ID=/^\d{16,22}$/;
 const ONLINE_MS=60*1000;
@@ -266,12 +267,15 @@ function messages(me,gameId,target,afterId=0){
   });
 }
 function send(me,gameId,target,body,now=Date.now()){
-  const text=String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,MAX_BODY);
+  const typed=String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,MAX_BODY);
+  // Controles de direção saem do que é gravado (revisão, 2026-12-06); o filtro de links confere o texto
+  // como veio, inclusive como aparece com U+202E (texto invertido).
+  const text=semDirecao(typed).trim();
   if(!text)fail("Escreva uma mensagem.");
   const resolved=resolveChannel(me,gameId,target);
   const {channel}=resolved;
   guardSender(me,now);
-  checkLinks(text);
+  checkLinks(typed);
   // Mesma mensagem repetida em seguida (spam de copiar e colar).
   const last=store.all("SELECT body FROM chat_messages WHERE channel=? AND sender_id=? AND created_at>? ORDER BY id DESC LIMIT 2",channel,String(me),now-60000);
   const clean=maskWords(text);

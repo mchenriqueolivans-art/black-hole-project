@@ -5,6 +5,7 @@ const crypto=require("node:crypto");
 const store=require("./store");
 const games=require("./games");
 const {safeReturnPath}=require("./validate");
+const {semDirecao}=require("./security");
 const db=store.db;
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const random=bytes=>crypto.randomBytes(bytes).toString("hex");
@@ -458,8 +459,9 @@ function createGuildRecord(owner,name,tag,description="",gameId,logoUrl="") {
   if(GUILDS_SOON.has(chosenGame))throw new Error("As guildas deste jogo chegam em breve.");
   const logo=normalizeGuildLogo(typeof logoUrl==="object"?logoUrl?.logoUrl:logoUrl);
   if(!account(owner)) throw new Error("Entre com Discord antes de criar sua guilda.");
-  name=String(name||"").trim().replace(/\s+/g," ");
-  tag=String(tag||"").trim().toUpperCase();
+  // Controles de direção saem do nome e da TAG (aparecem no chat nos convites; revisão, 2026-12-06).
+  name=semDirecao(name||"").trim().replace(/\s+/g," ");
+  tag=semDirecao(tag||"").trim().toUpperCase();
   description=String(description||"").trim();
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name)) throw new Error("Nome de guilda invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag)) throw new Error("A TAG deve ter de 2 a 6 letras ou numeros.");
@@ -716,8 +718,8 @@ function removeMember(guildId,ownerId,targetId) {
 function editGuild(guildId,ownerId,values) {
   const g=guild(guildId);
   if(!g||g.owner_discord_id!==ownerId)throw new Error("Somente o lider pode editar a guilda.");
-  const name=String(values.name||"").trim().replace(/\s+/g," ");
-  const tag=String(values.tag||"").trim().toUpperCase();
+  const name=semDirecao(values.name||"").trim().replace(/\s+/g," ");
+  const tag=semDirecao(values.tag||"").trim().toUpperCase();
   const description=String(values.description||"").trim();
   const gameId=games.requireGame(values.gameId||g.game_id,{allowLegacy:true});
   const logoUrl=values.logoUrl===undefined?g.logo_url:normalizeGuildLogo(values.logoUrl);
