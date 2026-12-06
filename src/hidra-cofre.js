@@ -315,7 +315,10 @@ function list(limit=300){
       (SELECT id FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) signature_id,
       (SELECT auto_ban FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) auto_ban,
       (SELECT label FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) signature_label,
-      (SELECT x.signer FROM hidra_file_sightings x WHERE x.sha256=s.sha256 ORDER BY (x.device_id=s.device_id) DESC,x.last_seen DESC LIMIT 1) signer,
+      -- Assinante do avistamento do PC da amostra; sem ele, o mais recente. Em duas subconsultas (e não ORDER BY com
+      -- s.device_id): o SQLite do Node 22 não aceita a coluna de fora no ORDER BY da subconsulta.
+      COALESCE((SELECT x.signer FROM hidra_file_sightings x WHERE x.sha256=s.sha256 AND x.device_id=s.device_id LIMIT 1),
+        (SELECT x.signer FROM hidra_file_sightings x WHERE x.sha256=s.sha256 ORDER BY x.last_seen DESC LIMIT 1)) signer,
       COALESCE(NULLIF(s.discord_id,''),(SELECT x.discord_id FROM hidra_file_sightings x WHERE x.sha256=s.sha256 ORDER BY x.last_seen DESC LIMIT 1)) holder
     FROM hidra_samples s ORDER BY (s.status='stored') DESC,COALESCE(s.stored_at,s.requested_at) DESC LIMIT ?`,limit);
 }
