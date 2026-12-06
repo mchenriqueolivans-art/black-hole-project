@@ -60,6 +60,17 @@ const PUBLIC_FILES=Object.freeze({
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
+  // Fontes dos estilos de letra das telas da live (uma por estilo; ver web/fonts/overlay/LEIA-ME.md).
+  "fonts/overlay/orbitron.woff2":"font/woff2",
+  "fonts/overlay/bebas-neue.woff2":"font/woff2",
+  "fonts/overlay/press-start-2p.woff2":"font/woff2",
+  "fonts/overlay/audiowide.woff2":"font/woff2",
+  "fonts/overlay/playfair-display.woff2":"font/woff2",
+  "fonts/overlay/permanent-marker.woff2":"font/woff2",
+  "fonts/overlay/russo-one.woff2":"font/woff2",
+  "fonts/overlay/exo-2.woff2":"font/woff2",
+  "fonts/overlay/space-grotesk.woff2":"font/woff2",
+  "fonts/overlay/rubik-glitch.woff2":"font/woff2",
   "motion/core.js":JS,
   "motion/blackhole.js":JS,
   "motion/void-hole.js":JS,
