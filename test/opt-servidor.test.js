@@ -317,3 +317,70 @@ test("cache de comandos tem teto (SQL montado com IN (?,?,...) não cresce sem f
   // Ainda funciona depois de jogar fora os antigos (o mais antigo é preparado de novo).
   assert.equal(store.row("SELECT 1 AS n WHERE 1 IN (?,?)",1,1).n,1);
 });
+
+// ---- 6. painel do Hermes em lote ---------------------------------------------------------------------------
+test("painel do Hermes lido em lote dá a mesma lista e a mesma contagem de licenças ativas",()=>{
+  const lic=require("../src/hermes-licenca");
+  const {config}=require("../src/config");
+  const now=Date.now(),DAY=86400000;
+  const sqlTime=ms=>new Date(ms).toISOString().slice(0,19).replace("T"," ");
+  const pid=slug=>{store.run("INSERT OR IGNORE INTO products(slug,name,price_cents) VALUES(?,?,?)",slug,slug,100);return store.row("SELECT id FROM products WHERE slug=?",slug).id;};
+  const p30=pid("hermes-30-dias"),p15=pid("hermes-15-dias"),other=pid("opt-outro-produto");
+  const order=(who,product,status,paidMs)=>store.run("INSERT INTO orders(product_id,discord_id,status,price_cents,created_at,paid_at) VALUES(?,?,?,?,?,?)",
+    product,who,status,100,sqlTime(paidMs-1000),status==="paid"?sqlTime(paidMs):null);
+  const people=[];
+  for(let i=0;i<12;i++){const id="430000000000000"+String(1000+i);people.push(id);community.syncDiscordProfile({id,username:"herm"+i,global_name:i%3?"Hermes "+i:null,avatar:null});}
+  const [a,b,c,d,e,f,g,h,k]=people;
+  order(a,p30,"paid",now-5*DAY);order(a,p15,"paid",now-2*DAY);            // ativa, somando 2 planos
+  order(b,p30,"paid",now-40*DAY);                                          // vencida
+  order(c,p30,"refunded",now-3*DAY);order(c,p30,"cancelled",now-2*DAY);    // reembolsada: sem plano
+  order(d,p30,"paid",now-1*DAY);                                           // ativa, mas revogada abaixo
+  order(e,other,"paid",now-1*DAY);                                         // produto que não é Hermes
+  order(f,p15,"pending",now-1*DAY);                                        // pendente não conta
+  store.run("INSERT INTO hermes_accounts(discord_id,granted_until,revoked_at,revoked_reason,updated_at) VALUES(?,?,?,?,?)",d,0,now,"teste",now);
+  store.run("INSERT INTO hermes_accounts(discord_id,granted_until,updated_at) VALUES(?,?,?)",g,now+10*DAY,now); // dias dados
+  store.run("INSERT INTO hermes_accounts(discord_id,granted_until,updated_at) VALUES(?,?,?)",h,now-10*DAY,now);  // dias vencidos
+  const dev=(who,seen,revoked)=>store.run(`INSERT INTO hermes_devices(discord_id,hw_machine,label,created_at,last_seen_at,revoked_at) VALUES(?,?,?,?,?,?)`,who,"m-"+who+seen,"PC "+who.slice(-2),seen,seen,revoked?seen:null);
+  dev(a,now-1000,false);dev(a,now-500,true);dev(b,now-9000,false);dev(k,now-3000,false);dev(k,now-2000,false);
+  config.adminIds.add(k); // conta da equipe com PC
+  store.audit("hermes.ativar",null,a,JSON.stringify({ip:"1.1.1.1",pc:"x"}));store.audit("hermes.ativar",null,a,JSON.stringify({ip:"2.2.2.2",pc:"x"}));
+  try{
+    // Como era antes: uma leitura por conta.
+    const activeDevice=id=>store.row("SELECT * FROM hermes_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1",id);
+    const oldList=({q=""}={})=>{
+      const ids=new Set([
+        ...store.all("SELECT DISTINCT o.discord_id AS id FROM orders o JOIN products p ON p.id=o.product_id WHERE p.slug LIKE 'hermes-%' AND o.status IN ('paid','refunded','cancelled')").map(r=>r.id),
+        ...store.all("SELECT DISTINCT discord_id AS id FROM hermes_devices").map(r=>r.id),
+        ...store.all("SELECT discord_id AS id FROM hermes_accounts").map(r=>r.id)].filter(id=>/^\d{16,22}$/.test(String(id||""))));
+      const term=String(q||"").trim().toLowerCase();
+      const recent=new Map();
+      for(const x of store.all("SELECT actor,metadata FROM audit_logs WHERE event='hermes.ativar' AND created_at>=datetime('now','-7 days')")){
+        const en=recent.get(x.actor)||{count:0,ips:new Set()};en.count++;try{const ip=JSON.parse(x.metadata).ip;if(ip)en.ips.add(String(ip));}catch{}recent.set(x.actor,en);}
+      const rows=[];
+      for(const id of ids){
+        const who=lic.profile(id);
+        if(term&&!id.includes(term)&&!who.nome.toLowerCase().includes(term)&&!who.usuario.toLowerCase().includes(term))continue;
+        const act=recent.get(id);
+        rows.push({id,who,license:lic.licenseOf(id,now),device:activeDevice(id),account:store.row("SELECT * FROM hermes_accounts WHERE discord_id=?",id),
+          ativacoes_7d:act?act.count:0,ips_7d:act?act.ips.size:0,
+          refunds:store.row("SELECT COUNT(*) AS n FROM orders o JOIN products p ON p.id=o.product_id WHERE o.discord_id=? AND p.slug LIKE 'hermes-%' AND o.status IN ('refunded','cancelled')",id).n});
+      }
+      rows.sort((x,y)=>Number(y.device?.last_seen_at||0)-Number(x.device?.last_seen_at||0)||x.who.nome.localeCompare(y.who.nome));
+      return rows;
+    };
+    const plain=rows=>JSON.parse(JSON.stringify(rows));
+    for(const q of ["","herm1","Hermes 2",a,"nada"])assert.deepEqual(plain(lic.adminList({q,now})),plain(oldList({q})),"busca '"+q+"'");
+    const list=lic.adminList({now});
+    const by=Object.fromEntries(list.map(r=>[r.id,r]));
+    assert.equal(by[a].license.active,true);assert.equal(by[b].license.reason,"vencida");assert.equal(by[c].license.reason,"sem_plano");
+    assert.equal(by[c].refunds,2);assert.equal(by[d].license.reason,"revogada");assert.equal(by[g].license.active,true);
+    assert.equal(by[k].license.staff,true);assert.equal(by[k].device.last_seen_at,now-2000,"PC ativo mais novo");
+    assert.equal(by[a].device.last_seen_at,now-1000,"PC revogado não conta");
+    assert.equal(by[a].ativacoes_7d,2);assert.equal(by[a].ips_7d,2);
+    assert.equal(by[e],undefined,"produto que não é Hermes não entra");assert.equal(by[f],undefined,"pedido pendente não entra");
+    // Card do /admin: mesma conta de antes (ativas, sem a equipe).
+    assert.equal(lic.activeCount(now),oldList().filter(r=>r.license.active&&!r.license.staff).length);
+    assert.equal(lic.activeCount(now),list.filter(r=>r.license.active&&!r.license.staff).length);
+    assert.ok(lic.activeCount(now)>=2);
+  }finally{config.adminIds.delete(k);}
+});
