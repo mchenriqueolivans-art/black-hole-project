@@ -64,7 +64,8 @@ body.bh-ov{font-family:var(--bh-font);color:var(--bh-white);-webkit-font-smoothi
 .bh-ov-card[data-fmt="h"] .bh-ov-link{font-size:1.09vw}
 .bh-ov-card[data-fmt="h"] .bh-ov-bar{height:.21vw}
 .bh-ov-card[data-fmt="v"]{--qr:25vw;--gap:5vw;box-sizing:border-box;gap:2.6vw;padding:2.2vw 3.2vw 2.2vw 2.2vw;border-radius:2.6vw;width:max-content;max-width:calc(100vw - 2 * var(--gap));
-  left:50%;right:auto;top:13vh;bottom:auto;transform:translate(-50%,-160%)}
+  left:50%;right:auto;top:13vh;bottom:auto;transform:none;translate:-50% -160%;
+  transition:opacity .5s var(--bh-ease-out),translate .7s var(--bh-ease-out),visibility 0s linear .7s}
 .bh-ov-card[data-fmt="v"] .bh-ov-qr{padding:1.1vw;border-radius:1.6vw}
 .bh-ov-card[data-fmt="v"] .bh-ov-info{gap:1vw}
 .bh-ov-card[data-fmt="v"] .bh-ov-brand img{width:5.2vw;height:5.2vw;border-radius:1.3vw}
@@ -74,7 +75,8 @@ body.bh-ov{font-family:var(--bh-font);color:var(--bh-white);-webkit-font-smoothi
 .bh-ov-card[data-fmt="v"] .bh-ov-link{font-size:2.8vw}
 .bh-ov-card[data-fmt="v"] .bh-ov-bar{height:.6vw}
 .bh-ov-card[data-fmt].is-on{transform:none}
-.bh-ov-card[data-fmt="v"].is-on{transform:translate(-50%,0)}
+/* Em pé a centralização usa "translate" (não "transform"): assim o giro de saída fica no centro do buraco. */
+.bh-ov-card[data-fmt="v"].is-on{transform:none;translate:-50% 0;transition:opacity .5s var(--bh-ease-out),translate .7s var(--bh-ease-out),visibility 0s}
 
 @keyframes bh-ov-tempo{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @keyframes bh-ov-pulso{0%,100%{box-shadow:0 0 0 0 rgba(167,139,250,0)}50%{box-shadow:0 0 0 6px rgba(167,139,250,.45)}}
@@ -437,3 +439,43 @@ html:has(body.bh-cena),body.bh-cena{margin:0;height:100%;overflow:hidden;backgro
   .bh-ovs-link{padding-top:8px;gap:6px}
   .bh-ovs-side select,.bh-ovs-side input[type=text],.bh-ovs-side input[type=number],.bh-ovs-side input[type=time]{padding:.3rem .5rem}
 }
+
+/*
+ * Saída do cartão (dono, 2026-12-06): um buraco negro abre no centro do cartão e o engole girando.
+ * O ui/overlay.js passa as medidas do cartão (--cw, --ch, --gap) para o buraco nascer no meio dele.
+ */
+.bh-ov-card{z-index:2}
+.bh-ov-card.is-gone{transition:none}
+.bh-ov-card.is-out{transform-origin:50% 50%;animation:bh-ov-engolir .95s cubic-bezier(.7,0,.84,0) .25s forwards;pointer-events:none}
+.bh-ov-card.is-out .bh-ov-qr{animation:none}
+/* Cirúrgico (dono, 2026-12-06): encolhe reto para o centro do buraco, um giro só, e apaga no fim. */
+@keyframes bh-ov-engolir{
+  0%{scale:1;rotate:0deg;opacity:1;filter:none}
+  80%{opacity:1}
+  100%{scale:0;rotate:360deg;opacity:0;filter:brightness(.3)}
+}
+.bh-ov-hole{
+  --hs:max(calc(var(--ch,220px) * 1.7),calc(var(--cw,600px) * .6));
+  position:fixed;z-index:1;width:var(--hs);height:var(--hs);border-radius:50%;pointer-events:none;opacity:0;scale:0;
+  right:calc(var(--gap,40px) + var(--cw,600px) / 2 - var(--hs) / 2);bottom:calc(var(--gap,40px) + var(--ch,220px) / 2 - var(--hs) / 2);
+  background:radial-gradient(circle,#000 0 33%,#07030f 39%,rgba(124,58,237,.95) 46%,rgba(196,181,253,.6) 51%,rgba(124,58,237,.28) 60%,transparent 70%);
+  box-shadow:0 0 70px 14px rgba(124,58,237,.4);
+}
+.bh-ov-hole::before{
+  content:"";position:absolute;inset:8%;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent,rgba(233,213,255,.85),transparent 28%,rgba(124,58,237,.95),transparent 58%,rgba(196,181,253,.7),transparent 85%);
+  -webkit-mask:radial-gradient(circle,transparent 0 43%,#000 47% 58%,transparent 64%);mask:radial-gradient(circle,transparent 0 43%,#000 47% 58%,transparent 64%);
+  animation:bh-ov-giro .55s linear infinite;
+}
+.bh-ov-hole[data-pos="ie"],.bh-ov-hole[data-pos="se"]{right:auto;left:calc(var(--gap,40px) + var(--cw,600px) / 2 - var(--hs) / 2)}
+.bh-ov-hole[data-pos="sd"],.bh-ov-hole[data-pos="se"]{bottom:auto;top:calc(var(--gap,40px) + var(--ch,220px) / 2 - var(--hs) / 2)}
+.bh-ov-hole[data-fmt="h"]{right:calc(var(--gap) + var(--cw) / 2 - var(--hs) / 2);left:auto;bottom:calc(var(--gap) + var(--ch) / 2 - var(--hs) / 2);top:auto}
+.bh-ov-hole[data-fmt="v"]{right:auto;bottom:auto;left:calc(50% - var(--hs) / 2);top:calc(13vh + var(--ch) / 2 - var(--hs) / 2)}
+.bh-ov-hole.is-on{animation:bh-ov-buraco 1.5s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes bh-ov-buraco{
+  0%{opacity:0;scale:0}
+  18%{opacity:1;scale:1}
+  80%{opacity:1;scale:1}
+  100%{opacity:0;scale:0}
+}
+@keyframes bh-ov-giro{to{rotate:360deg}}

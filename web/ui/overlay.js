@@ -11,9 +11,34 @@
   // Mostra o cartão por `duracao` ms a cada `intervalo` ms. Devolve uma função que para.
   const rodarCartao=(card,{duracao,intervalo,primeiro})=>{
     const msg=card.querySelector(".bh-ov-msg");
-    let vez=0,esconder=0,ciclo=0;
+    // Saída (dono, 2026-12-06): um buraco negro abre no meio do cartão e o engole girando.
+    const hole=card.nextElementSibling&&card.nextElementSibling.classList.contains("bh-ov-hole")?card.nextElementSibling:null;
+    const ENGOLIR_MS=1500;
+    let vez=0,esconder=0,ciclo=0,fim=0;
     card.style.setProperty("--bh-ov-dur",duracao+"ms");
+    const limpar=()=>{
+      clearTimeout(fim);
+      card.classList.add("is-gone");
+      card.classList.remove("is-on","is-out");
+      void card.offsetWidth;
+      card.classList.remove("is-gone");
+      hole?.classList.remove("is-on");
+    };
+    const engolir=()=>{
+      if(!hole){card.classList.remove("is-on");return;}
+      // O buraco usa as medidas do cartão para nascer bem no centro dele (CSS em overlay.css).
+      hole.dataset.pos=card.dataset.pos||"id"; // no gerador a posição muda enquanto a pessoa escolhe
+      if(card.dataset.fmt)hole.dataset.fmt=card.dataset.fmt;
+      hole.style.setProperty("--cw",card.offsetWidth+"px");
+      hole.style.setProperty("--ch",card.offsetHeight+"px");
+      hole.style.setProperty("--gap",getComputedStyle(card).getPropertyValue("--gap"));
+      hole.classList.remove("is-on");void hole.offsetWidth;hole.classList.add("is-on");
+      card.classList.add("is-out");
+      clearTimeout(fim);
+      fim=setTimeout(limpar,ENGOLIR_MS);
+    };
     const mostrar=()=>{
+      if(card.classList.contains("is-out"))limpar();
       // Lê as frases a cada vez: na prévia do gerador elas mudam enquanto a pessoa digita.
       let mensagens=[];
       try{mensagens=JSON.parse(msg?.dataset.msgs||"[]");}catch{mensagens=[];}
@@ -23,10 +48,10 @@
       void card.offsetWidth; // reinicia a barra de tempo
       card.classList.add("is-on");
       clearTimeout(esconder);
-      esconder=setTimeout(()=>card.classList.remove("is-on"),duracao);
+      esconder=setTimeout(engolir,duracao);
     };
     const inicio=setTimeout(()=>{mostrar();ciclo=setInterval(mostrar,intervalo);},primeiro);
-    return ()=>{clearTimeout(inicio);clearTimeout(esconder);clearInterval(ciclo);card.classList.remove("is-on");};
+    return ()=>{clearTimeout(inicio);clearTimeout(esconder);clearInterval(ciclo);limpar();};
   };
 
   if(body.hasAttribute("data-bh-overlay")){

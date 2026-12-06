@@ -122,7 +122,7 @@ function cartaoHtml(o,dest,{ambos=false}={}){
     <p class="bh-ov-link">${linkPar(dest.site,{aff,ambos})}</p>
     <span class="bh-ov-bar" aria-hidden="true"><i></i></span>
   </div>
-</div>`;
+</div><i class="bh-ov-hole" data-pos="${h(o.p)}"${o.fmt?` data-fmt="${h(o.fmt)}"`:""} aria-hidden="true"></i>`;
 }
 
 function overlayPage(req,o){
