@@ -402,6 +402,10 @@
       if(!t||t.iterations!==Infinity)continue;
       // Fixo na tela (fundo, cursor, barra de aviso) está sempre visível: fica de fora.
       if(getComputedStyle(el).position==="fixed")continue;
+      // Peças que entram e saem de uma caixa (meteoros, cristais do fundo do perfil): o que conta
+      // é a caixa [data-bh-vista] estar na tela. Olhando a peça, ela parava presa fora da borda.
+      var host=el.closest?el.closest("[data-bh-vista]"):null;
+      if(host){if(!watched.has(host)){watched.add(host);io.observe(host);}watched.add(el);continue;}
       watched.add(el);io.observe(el);
     }
   }

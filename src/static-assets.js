@@ -38,6 +38,9 @@ const PUBLIC_FILES=Object.freeze({
   "loja-vitrine.css":CSS,
   "player.css":CSS,
   "player-hub.css":CSS,
+  // Meu perfil › Aparência (2026-12-06).
+  "ui/aparencia.js":JS,
+  "ui/missoes.js":JS,
   "guildas.css":CSS,
   "referrals.css":CSS,
   "home.css":CSS,
@@ -101,6 +104,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/home-luas.js":JS,
   "ui/games-ring.js":JS,
   "ui/ranking-ring.js":JS,
+  "ui/guild-ring.js":JS,
   "ui/afiliados.js":JS,
   "ui/convites.js":JS,
   "ui/carteira.js":JS,

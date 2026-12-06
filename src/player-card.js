@@ -52,7 +52,7 @@ function cardFor(discordId){
   const ph=require("../web/components/player-hub");
   const guilds=community.guildsFor(discordId);
   const hub=hubData.hub(discordId);
-  const showcase=hubData.showcaseFor(hubData.achievementsFor(discordId));
+  const showcase=hubData.showcaseFor(hubData.achievementsFor(discordId),hub.showcase);
   const career=hubData.careerOf(discordId);
   return {data:ph.cardInfo({account,guild:guilds[0]||null,hub,career,showcase}),avatar:community.avatarUrl(account)};
 }

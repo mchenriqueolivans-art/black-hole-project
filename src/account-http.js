@@ -32,6 +32,10 @@ const UPLOAD_BUSY="Já há um envio de imagem em andamento. Aguarde terminar.";
 // Map (e não objeto) para "constructor", "__proto__" etc. não acharem nada.
 const SETTINGS="/minha-conta/configuracoes";
 const SETTINGS_ACCENT="/minha-conta/configura%C3%A7%C3%B5es";
+// Meu perfil › Aparência (dono, 2026-12-06): fundo, moldura, efeito do nome e 3 medalhas.
+const APARENCIA="/minha-conta/aparencia";
+// Meu perfil › Missões (dono, 2026-12-06): XP, missões com Resgatar e o passe da temporada.
+const MISSOES="/minha-conta/missoes";
 const CAREER_ERRORS=new Map([
   ["tamanho",`A imagem deve ter no máximo ${Math.round(playerProfileUploads.PLAYER_MAX_IMAGE_BYTES/1048576)} MB.`],
   ["formato","Envie uma imagem PNG, JPEG ou WebP válida."],
@@ -449,7 +453,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -478,6 +482,16 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Configurações do perfil (dono, 2026-12-06). O endereço com acento abre a mesma página.
       if(path===SETTINGS_ACCENT){redirect(res,SETTINGS+(u.search||""));return true;}
       if(path===SETTINGS){send(res,200,newAccount.settingsPage(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:flashText("links",u.searchParams.get("erro"))}));return true;}
+      if(path===MISSOES){
+        const ok=Number(u.searchParams.get("xp")||0);
+        const erros={feita:"Você já resgatou essa missão.",cedo:"Essa missão ainda não terminou."};
+        send(res,200,require("../web/components/missions-page").missionsPage(session,{flash:ok>0?`+${Math.min(ok,9999)} XP resgatados.`:"",error:erros[String(u.searchParams.get("erro")||"")]||""}));return true;
+      }
+      if(path===APARENCIA){
+        const erros={medalhas:"Escolha no máximo 3 medalhas.",nivel:"Esse item ainda está trancado: ele libera no passe da temporada, em Missões."};
+        const erro=erros[String(u.searchParams.get("erro")||"")]||"";
+        send(res,200,require("../web/components/appearance").appearancePage(session,{saved:u.searchParams.get("salvo")==="1",error:erro}));return true;
+      }
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
       if(path==="/afiliados") {
         const flash=u.searchParams.get("saque")==="pedido"?"ok":"";
@@ -592,6 +606,34 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           if(wantsJson){send(res,400,JSON.stringify({ok:false,error:String(error&&error.message||"Não foi possível salvar.")}),"application/json; charset=utf-8");return true;}
           throw error;
         }
+      }
+      if(path===MISSOES){
+        // ui/missoes.js pede JSON (resgate sem recarregar a página); sem JavaScript, volta com aviso.
+        const json=/application\/json/i.test(String(req.headers.accept||""));
+        const missoes=require("./missions");
+        try{
+          const qual=String(form.get("missao")||"");
+          const xp=qual==="todas"?missoes.resgatarTodas(session.userId):missoes.resgatar(session.userId,qual);
+          if(json){const p=missoes.painel(session.userId);send(res,200,JSON.stringify({ok:true,xp,total:p.xp,nivel:p.nivel,prontas:p.prontas}),"application/json; charset=utf-8");}
+          else redirect(res,MISSOES+"?xp="+xp);
+        }catch(error){
+          if(error&&error.expose){
+            if(json){send(res,400,JSON.stringify({ok:false,error:String(error.message)}),"application/json; charset=utf-8");return true;}
+            redirect(res,MISSOES+"?erro="+(/já resgatou/.test(String(error.message))?"feita":"cedo"));return true;
+          }
+          throw error;
+        }
+        return true;
+      }
+      if(path===APARENCIA){
+        try{
+          require("./player-hub").saveLook(session.userId,{fundo:form.get("fundo"),moldura:form.get("moldura"),efeito:form.get("efeito"),medalhas:form.getAll("medalha")});
+          redirect(res,APARENCIA+"?salvo=1");
+        }catch(error){
+          if(error&&error.expose){redirect(res,APARENCIA+"?erro="+(/nível/.test(String(error.message))?"nivel":"medalhas"));return true;}
+          throw error;
+        }
+        return true;
       }
       // Perfil v2: @nick, links, funções e horários (src/player-hub.js).
       // Volta para a aba certa com um aviso curto; erro de validação também volta (sem tela de erro).

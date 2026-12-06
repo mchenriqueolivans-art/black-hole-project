@@ -27,6 +27,7 @@ const I={
   list:"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   link:"M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1",
   chart:"M4 20V10M10 20V4M16 20v-7M22 20H2",
+  brush:"M14.5 4.5l5 5L11 18H6v-5l8.5-8.5ZM12 7l5 5M4 21h16",
 };
 const label=(list,id)=>(list.find(([k])=>k===id)||[])[1]||id;
 const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"");}catch(_){return "";}};
@@ -48,12 +49,15 @@ function profileCard({account,avatar,guild,hub,editable,ownPublic}){
   // Dono, 2026-12-06: no lugar dos 4 ícones, um botão branco de Configurações (página própria)
   // ao lado do Compartilhar cartão. No perfil público, o próprio dono vê "Editar perfil".
   const side=editable
-    ?`<a class="bh-hx-setbtn" href="/minha-conta/configuracoes">${SVG(I.gear,18)}<span>Configurações</span></a>`
+    ?`<a class="bh-hx-setbtn" href="/minha-conta/configuracoes">${SVG(I.gear,18)}<span>Configurações</span></a><a class="bh-hx-setbtn bh-hx-setbtn--look" href="/minha-conta/aparencia">${SVG(I.brush,18)}<span>Aparência</span></a>`
     :ownPublic?`<a class="bh-hx-setbtn" href="/minha-conta" title="Editar perfil">${SVG(I.edit,18)}<span>Editar perfil</span></a>`:"";
+  // Aparência (Meu perfil › Aparência): fundo do cartão, moldura da foto e efeito do nome.
+  const look=hub.look||{fundo:"padrao",moldura:"nenhuma",efeito:"padrao"};
   return `<div class="bh-hx-card bh-ph-glass">
-    <div class="bh-hx-ava">${identity.singularityEmblem(account.discord_id)}<img src="${h(avatar)}" alt="Foto de ${h(account.display_name)}" width="96" height="96" referrerpolicy="no-referrer"></div>
+    <div class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="bh-hx-ava bh-look-ava" data-moldura="${h(look.moldura)}">${identity.singularityEmblem(account.discord_id)}<img src="${h(avatar)}" alt="Foto de ${h(account.display_name)}" width="96" height="96" referrerpolicy="no-referrer"></div>
     <div class="bh-hx-who">
-      <h1 class="bh-hx-name">${h(account.display_name)}${identity.verifiedBadge(account)}</h1>
+      <h1 class="bh-hx-name"><span class="bh-look-nome" data-efeito="${h(look.efeito)}">${h(account.display_name)}</span>${identity.verifiedBadge(account)}</h1>
       <p class="bh-hx-meta">${hub.handle?`<a href="/@${h(hub.handle)}">@${h(hub.handle)}</a>`:""}${hub.handle&&since?" · ":""}${since?`desde ${h(since)}`:""}</p>
       <div class="bh-hx-tags">${guildRow}<div class="bh-hx-roles bh-fp-roles" data-fp-roles>${roleBadges(account)}</div></div>
     </div>
