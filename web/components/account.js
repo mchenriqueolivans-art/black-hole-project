@@ -17,7 +17,6 @@ const {localPlayerPhoto}=require("../../src/player-profile-uploads");
 const ph=require("./player-hub");
 const hp=require("./hole-profile");
 const hubData=require("../../src/player-hub");
-const {profileTabs,prontasDe}=require("./profile-tabs");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const opt=(value,label,sel)=>`<option value="${h(value)}"${sel===value?" selected":""}>${h(label)}</option>`;
@@ -227,7 +226,6 @@ function myAccount(session,{preview=false,careerError="",hubSaved="",hubError=""
     <div class="bh-dash-scene" aria-hidden="true"></div>
     ${firstVisit?'<p class="bh-visually-hidden" role="status">Dica: use o botão Configurações para finalizar o seu perfil.</p>':""}
     <div class="bh-wrap bh-dash-body bh-ph" id="visao-geral">
-      ${preview?"":profileTabs("geral",{prontas:prontasDe(session.userId)})}
       ${hp.layout({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,extras,hub,achievements,showcase,career,
         gameProfiles,records:competitiveRecords,editable:true,session,
         flash:hubError?`<p class="bh-ph-flash is-error" role="alert">${h(hubError)}</p>`:hubSaved?'<p class="bh-ph-flash" role="status">Salvo.</p>':"",
@@ -259,7 +257,7 @@ function settingsPage(session,{careerError="",hubSaved="",hubError=""}={}){
   const nav=[["sobre","Sobre você"],["atuacao","Atuação"],["setup","Setup"],["redes","Redes"],["highlights","Highlights"],["time","Funções"],["links","Página de links"],["carreira","Carreira"],["compartilhar","Compartilhar"],["conta","Conta"]];
   const body=`<div class="bh-set">
     <div class="bh-wrap bh-set-wrap">
-      ${profileTabs("config",{prontas:prontasDe(session.userId)})}
+      <a class="bh-set-back" href="/minha-conta">← Voltar ao meu perfil</a>
       <h1 class="bh-set-title">Configurações</h1>
       <p class="bh-set-lead">Preencha com calma: tudo o que você salvar aqui aparece no seu perfil.</p>
       <nav class="bh-set-nav" aria-label="Categorias">${nav.map(([a,t])=>`<a href="#${a}">${h(t)}</a>`).join("")}</nav>

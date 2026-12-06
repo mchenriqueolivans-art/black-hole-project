@@ -13,7 +13,6 @@ const community=require("../../src/community");
 const hubData=require("../../src/player-hub");
 const ph=require("./player-hub");
 const missions=require("../../src/missions");
-const {profileTabs,prontasDe}=require("./profile-tabs");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const nomeDe=(lista,id)=>(lista.find(([k])=>k===id)||[])[1]||"";
@@ -60,7 +59,7 @@ function appearancePage(session,{saved=false,error=""}={}){
 
   const body=`<div class="bh-set bh-ap">
   <div class="bh-wrap bh-ap-wrap">
-    ${profileTabs("aparencia",{prontas:prontasDe(session.userId)})}
+    <a class="bh-set-back" href="/minha-conta">← Voltar ao meu perfil</a>
     <p class="bh-ap-k">MEU PERFIL › APARÊNCIA · NÍVEL ${nivel}</p>
     <h1 class="bh-set-title">Aparência</h1>
     <p class="bh-set-lead">Escolha o fundo, a moldura da foto, o efeito do nome e até 3 medalhas para a vitrine. Os itens com cadeado liberam no passe da temporada, em <a href="/minha-conta/missoes">Missões</a>.</p>

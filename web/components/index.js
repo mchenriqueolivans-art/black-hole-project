@@ -66,7 +66,13 @@ function navLinks({compact=false}={}){
   // Administração (dono, 2026-12-04): sem "Painel" solto no topo; tudo de ADM fica num bloco próprio
   // dentro de "Meu perfil", só para a organização.
   const adminBlock=isOrg?`<div class="bh-account-admin"><p class="bh-account-head">Administração</p>${hidraLink}${admin}${champLink}</div>`:"";
-  const accountOn=profileOn||guildsOn||affOn||(isOrg&&(adminOn||champOn||hidraArea));
+  // Missões (dono, 2026-12-06, opção B): "Nv" ao lado do nome, o XP que falta embaixo e o item
+  // "Missões" logo depois de Meu perfil, com o número de prêmios para resgatar.
+  let lv=null;
+  try{lv=require("../../src/missions").resumo(session.userId);}catch(error){lv=null;}
+  const missoesOn=path==="/minha-conta/missoes";
+  const missoesLink=`<a href="/minha-conta/missoes" class="bh-mi i-missao"${missoesOn?' aria-current="page"':""}><span class="bh-mi-t">Missões</span>${lv&&lv.prontas>0?`<span class="bh-mi-n" aria-label="${lv.prontas} para resgatar">${lv.prontas}</span>`:""}</a>`;
+  const accountOn=profileOn||missoesOn||guildsOn||affOn||(isOrg&&(adminOn||champOn||hidraArea));
   // Carteira (dono, 2026-12-03): saldo escondido dentro do menu "Meu perfil" (no celular, no menu); clicar abre a janela (ui/carteira.js).
   const wallet=`<button type="button" class="bh-wallet-pill" data-wallet-open aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir carteira"><span aria-hidden="true">💰</span><span data-wallet-pill>R$ •••••</span><span class="bh-wallet-pill-eye" aria-hidden="true"></span></button>`;
   // Versão de cartão para dentro dos menus (dono, 2026-12-03: "melhoria visual"): ícone, rótulo, valor e seta.
@@ -77,14 +83,14 @@ function navLinks({compact=false}={}){
     const e=require("../../src/referrals").playerElo(session.userId);
     eloCard=`<div class="bh-elo bh-elo--${e.key}">
       <div class="bh-elo-top">${session.avatar?`<img src="${h(session.avatar)}" alt="" width="40" height="40" referrerpolicy="no-referrer">`:""}
-        <span class="bh-elo-who"><b>${h(session.username||"Jogador")}</b><span class="bh-elo-name"><svg viewBox="0 0 100 116" width="12" height="14" aria-hidden="true" focusable="false"><path d="M50 4 L92 22 V60 C92 86 72 104 50 112 C28 104 8 86 8 60 V22 Z"/></svg>${h(e.name)}</span></span></div>
+        <span class="bh-elo-who"><span class="bh-elo-line"><b>${h(session.username||"Jogador")}</b>${lv?`<span class="bh-elo-nv">Nv ${lv.nivel}</span>`:""}</span><span class="bh-elo-name"><svg viewBox="0 0 100 116" width="12" height="14" aria-hidden="true" focusable="false"><path d="M50 4 L92 22 V60 C92 86 72 104 50 112 C28 104 8 86 8 60 V22 Z"/></svg>${h(e.name)}</span>${lv?`<span class="bh-elo-xp">${lv.proximo?`Faltam ${Number(lv.falta).toLocaleString("pt-BR")} XP para o Nv ${lv.proximo}`:`${Number(lv.xp).toLocaleString("pt-BR")} XP · passe completo`}</span>`:""}</span></div>
       <progress class="bh-elo-bar" max="100" value="${e.pct}" aria-label="Progresso do elo ${h(e.name)}">${e.pct}%</progress>
       <span class="bh-elo-foot"><span>${e.next?`${e.pct}%`:"Elo máximo"}</span>${e.next?`<b>${h(e.next)}</b>`:""}</span></div>`;
   }catch(error){eloCard="";}
-  if(compact)return items+walletCard+eloCard+link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")+guildLink+affLink+adminBlock+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  if(compact)return items+walletCard+eloCard+link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")+missoesLink+guildLink+affLink+adminBlock+'<div class="bh-account-sep" role="separator"></div>'+logout;
   // Dono (2026-12-03): carteira visível no menu do topo, à direita de "Meu perfil".
   return items+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${eloCard}${link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")}${guildLink}${affLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
+    <div class="bh-account-menu">${eloCard}${link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")}${missoesLink}${guildLink}${affLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
 }
 function header(){
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">

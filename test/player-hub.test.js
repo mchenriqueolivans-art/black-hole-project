@@ -282,7 +282,10 @@ test("Missões: XP fixo por campeonato, resgate uma vez só e passe de 5 em 5 qu
   assert.match(page,/Passe da temporada/);
   assert.match(page,/Nv 30/);
   assert.match(page,/faltam [\d.]+ XP/);
-  assert.match(page,/aria-current="page"[^>]*>Missões|Missões<span class="bh-pt-n"/);
+  // Menu do perfil (opção B): Nv ao lado do nome, XP que falta e o item Missões com o número
+  assert.match(page,/class="bh-elo-nv">Nv \d+</);
+  assert.match(page,/class="bh-elo-xp">Faltam [\d.]+ XP para o Nv \d+/);
+  assert.match(page,/href="\/minha-conta\/missoes" class="bh-mi i-missao"[^>]*>.*?<span class="bh-mi-n"/);
   const r=await post("/minha-conta/missoes",me,[["missao","entrar"]]);
   assert.match(r.headers.get("location"),/missoes\?xp=20/);
   assert.equal(missions.painel(meId).xp,antes.xp+20);

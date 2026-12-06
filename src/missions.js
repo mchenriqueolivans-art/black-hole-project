@@ -118,6 +118,23 @@ function painel(discordId){
     missoes,prontas:missoes.filter(m=>m.pronta).length,passe,xpCampeonato:XP_CAMPEONATO};
 }
 
+/*
+ * Resumo para o menu do topo (nível, XP que falta, missões prontas). O menu aparece em toda página,
+ * então guarda por 20 s por conta; resgatar limpa na hora.
+ */
+const RESUMO_MS=20*1000;
+const resumos=new Map();
+function resumo(discordId){
+  const id=String(discordId||"");
+  const salvo=resumos.get(id);
+  if(salvo&&Date.now()-salvo.em<RESUMO_MS)return salvo.r;
+  const p=painel(id);
+  const r=p?{nivel:p.nivel,xp:p.xp,falta:p.falta,proximo:p.proximo?p.proximo.n:null,prontas:p.prontas}:null;
+  resumos.set(id,{em:Date.now(),r});
+  if(resumos.size>5000)resumos.clear();
+  return r;
+}
+
 function fail(message){const e=new Error(message);e.expose=true;return e;}
 /** Resgata uma missão pronta. Devolve o XP ganho. */
 function resgatar(discordId,missionId){
@@ -129,6 +146,7 @@ function resgatar(discordId,missionId){
   if(!m.pronta)throw fail("Essa missão ainda não terminou.");
   const def=MISSOES.find(x=>x.id===m.id);
   store.run("INSERT OR IGNORE INTO mission_claims(discord_id,mission_id,periodo,xp) VALUES(?,?,?,?)",String(discordId),m.id,periodoDe(def),m.xp);
+  resumos.delete(String(discordId));
   return m.xp;
 }
 
@@ -143,4 +161,4 @@ const nivelPedido=(campo,id)=>(TRANCADOS[campo]||{})[id]||0;
 /** Nível da pessoa (rápido o bastante para a página de Aparência). */
 function nivelAtual(discordId){const p=painel(discordId);return p?p.nivel:1;}
 
-module.exports={XP_CAMPEONATO,NIVEIS,MISSOES,painel,resgatar,nivelPedido,nivelAtual,semana,TRANCADOS};
+module.exports={XP_CAMPEONATO,NIVEIS,MISSOES,painel,resumo,resgatar,nivelPedido,nivelAtual,semana,TRANCADOS};

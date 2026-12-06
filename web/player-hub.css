@@ -772,3 +772,4 @@
 @media (max-width:900px){.bh-ms-cols{grid-template-columns:minmax(0,1fr)}.bh-ms-side{position:static}.bh-ms-hero{flex-wrap:wrap}}
 @media (max-width:560px){.bh-ps-lista{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-ms-hero{padding:1.25rem}}
 .bh-ms .bh-set-flash{margin:0 0 1rem}
+.bh-ms-back{display:inline-block;margin-bottom:1rem}

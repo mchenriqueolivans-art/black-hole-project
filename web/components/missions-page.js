@@ -1,6 +1,6 @@
 "use strict";
 /*
- * Meu perfil › Missões (dono, 2026-12-06). Topo com nível e barra de XP; missões diárias,
+ * Meu perfil › Missões (dono, 2026-12-06). Abre pelo menu do perfil, no canto de cima (opção B). Topo com nível e barra de XP; missões diárias,
  * semanais e únicas com botão Resgatar; quadro "Como ganhar XP"; passe da temporada de 5 em 5
  * níveis com o prêmio e quanto falta (em XP e em campeonatos). Dados em src/missions.js.
  */
@@ -9,7 +9,6 @@ const {html:h}=require("../../src/security");
 const community=require("../../src/community");
 const hubData=require("../../src/player-hub");
 const missions=require("../../src/missions");
-const {profileTabs}=require("./profile-tabs");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const n=v=>Number(v||0).toLocaleString("pt-BR");
@@ -48,7 +47,7 @@ function missionsPage(session,{flash="",error=""}={}){
 
   const body=`<div class="bh-set bh-ms">
   <div class="bh-wrap bh-ms-wrap">
-    ${profileTabs("missoes",{prontas:p.prontas})}
+    <a class="bh-set-back bh-ms-back" href="/minha-conta">← Voltar ao meu perfil</a>
     ${aviso}
     <section class="bh-ms-hero">
       <span class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}" aria-hidden="true"><i></i><i></i><i></i></span>
