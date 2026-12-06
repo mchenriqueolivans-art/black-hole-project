@@ -21,6 +21,7 @@ const {config}=require("./config");
 const social=require("./social");
 const community=require("./community");
 const {cleanName}=require("./security");
+const linkFilter=require("./link-filter");
 
 const INVITE_MS=15*1000;
 const COOLDOWN_MS=30*1000;
@@ -127,8 +128,11 @@ function createRoom(me,tournamentId,name){
     const taken=store.row("SELECT COUNT(*) n FROM registrations WHERE tournament_id=? AND status IN ('pending','confirmed')",t.id).n;
     if(taken>=t.capacity)fail("Todas as vagas deste campeonato já foram preenchidas.");
     let team=String(name||"").trim();
+    const typed=Boolean(team);
     if(!team)team="Time de "+social.displayName(me,t.game_id);
     team=cleanName(team.slice(0,32),32);
+    // O nome do time aparece no chat ("Convite para o time ..."): mesma conferência de links do chat (revisão, 2026-12-06).
+    if(typed&&linkFilter.blockedLink(team))fail(linkFilter.LINK_MESSAGE);
     if(teamNameTaken(t,team))fail("Já existe um time com esse nome neste campeonato.");
     const id=Number(store.run("INSERT INTO squad_rooms(tournament_id,captain_id,name,code) VALUES(?,?,?,?)",t.id,String(me),team,newCode()).lastInsertRowid);
     store.run("INSERT INTO squad_members(room_id,discord_id,slot,reserve) VALUES(?,?,1,0)",id,String(me));
@@ -148,7 +152,8 @@ function createFromSaved(me,tournamentId){
   const t=openTournament(tournamentId);
   const saved=savedTeam(me,t.game_id);
   if(!saved)fail("Você ainda não tem um time salvo neste jogo.");
-  const r=createRoom(me,t.id,teamNameTaken(t,saved.name)?"":saved.name);
+  // Nome salvo de antes do filtro de links (ou já usado neste campeonato): a sala nasce com o nome padrão.
+  const r=createRoom(me,t.id,teamNameTaken(t,saved.name)||linkFilter.blockedLink(saved.name)?"":saved.name);
   const sent=invite(me,r.id,saved.members.map(m=>m.id));
   return {room:r,invites:sent};
 }
@@ -324,6 +329,7 @@ function rename(me,roomId,name){
   if(r.captain_id!==String(me))fail("Só o capitão muda o nome.",403);
   const t=store.tournament(r.tournament_id);
   const team=cleanName(String(name||"").slice(0,32),32);
+  if(linkFilter.blockedLink(team))fail(linkFilter.LINK_MESSAGE);
   if(teamNameTaken(t,team,r.id))fail("Já existe um time com esse nome neste campeonato.");
   store.run("UPDATE squad_rooms SET name=? WHERE id=?",team,r.id);
   return {name:team};

@@ -167,7 +167,11 @@ test("(e) nomes vindos de usuários não viram link mascarado no Discord",()=>{
   const evil="[Verificar conta](https://dlscord.gift/x)";
   const leader="4444444444444444444";
   community.syncDiscordProfile({id:leader,username:"lider",global_name:"Lider",avatar:null});
-  const g=community.createGuild(leader,evil,"PHX","","valorant").guild;
+  // Desde a revisão de 2026-12-06 o nome com link é recusado ao criar (filtro do chat); a guilda antiga,
+  // de antes do filtro, ainda pode ter esse nome, e o Discord continua mostrando o texto escapado.
+  assert.throws(()=>community.createGuild(leader,evil,"PHX","","valorant"),/só aceita links/);
+  const g=community.createGuild(leader,"Guilda Fenix","PHX","","valorant").guild;
+  store.run("UPDATE esports_guilds SET name=? WHERE id=?",evil,g.id);
   for(const out of [messages.guildInfo(g.id,{}),messages.guildList("valorant",{})]){
     const body=[out.title,...out.lines].join("\n");
     assert.match(body,/\\\[Verificar conta\\\]\\\(https\\:\/\/dlscord\.gift\/x\\\)/);

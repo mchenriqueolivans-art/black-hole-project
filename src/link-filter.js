@@ -1,7 +1,8 @@
 "use strict";
 /*
- * Filtro de links do chat (auditoria e revisão, 2026-12-06). Links só de sites conhecidos: golpe e
- * convite de outro servidor ficam de fora.
+ * Filtro de links do chat (auditoria e revisão, 2026-12-06). Vale para a mensagem e para os nomes que
+ * aparecem no chat: nome e TAG de guilda (community.js) e nome de time (squads.js). Links só de sites
+ * conhecidos: golpe e convite de outro servidor ficam de fora.
  *
  * Antes de conferir, o texto é normalizado (só para conferir; a mensagem é gravada como veio):
  * letras de largura cheia viram normais (NFKC), os pontos U+3002, U+FF0E e U+FF61 viram ".", "\" vira "/"

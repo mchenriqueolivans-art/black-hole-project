@@ -287,7 +287,7 @@ const PER_5S=5,PER_MIN=30;
 const DAY=24*60*60*1000;
 const KEEP_MS=48*60*60*1000;     // dono (2026-12-02): mensagens somem sozinhas depois de 48 horas
 const INVITE_TTL=KEEP_MS;        // convite de guilda pelo chat vale o mesmo tempo da mensagem
-// Links só de sites conhecidos (filtro em link-filter.js).
+// Links só de sites conhecidos (filtro em link-filter.js, o mesmo dos nomes de guilda e de time).
 function checkLinks(text){
   if(linkFilter.blockedLink(text))fail(linkFilter.LINK_MESSAGE);
 }
