@@ -273,9 +273,7 @@ test("player identity card uses the game photo and never falls back to Discord a
 test("career dialog owns profile controls while competitive cards stay read-only",()=>{
   const p=player();
   const account=myAccount(p.session),area=competitive(account),publicHtml=playerProfile(p.id);
-  assert.match(account,/data-bh-open="carreira-perfil"/);
-  assert.match(account,/id="carreira-perfil"/);
-  assert.match(account,/Painel de carreira/);
+  assert.match(account,/id="carreira"/);
   assert.match(account,/name="photo"/);
   assert.doesNotMatch(account,/name="photo_url"/);
   assert.match(account,/Enviar imagem/);

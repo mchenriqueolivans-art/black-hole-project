@@ -173,8 +173,12 @@ test("Perfil remasterizado: HOLE LIST, Redes e Carreira (Minha conta e público)
   assert.match(html,/class="bh-hx-setbtn" href="\/minha-conta\/configuracoes"/);
   assert.doesNotMatch(html,/Editar ficha|bh-hx-tool|data-bh-open="config-perfil"/);
   const cfg=await (await realFetch(base+"/minha-conta/configuracoes",{headers:{Cookie:me.cookie}})).text();
-  assert.match(cfg,/<h1>Configurações<\/h1>/);
-  for(const id of ["config-perfil","carreira-perfil","compartilhar-perfil","hl-links","hl-funcoes","cartao-jogador"])assert.match(cfg,new RegExp(`id="${id}"`),id);
+  assert.match(cfg,/<h1 class="bh-set-title">Configurações<\/h1>/);
+  // Dono, 2026-12-06: formulário corrido em seções, sem botões que abrem janelas.
+  for(const id of ["sobre","atuacao","setup","redes","highlights","time","links","carreira","compartilhar","conta"])assert.match(cfg,new RegExp(`id="${id}"`),id);
+  for(const id of ["config-perfil","carreira-perfil","compartilhar-perfil","hl-links","hl-funcoes"])assert.doesNotMatch(cfg,new RegExp(`id="${id}"`),id);
+  assert.match(cfg,/action="\/perfil\/ficha"/);assert.match(cfg,/action="\/perfil\/hub"/);assert.match(cfg,/action="\/perfil\/links"/);
+  assert.doesNotMatch(cfg,/bh-ph-glass|bh-cfg-item/,"sem vidro e sem botões de janela");
   assert.match(cfg,/action="\/perfil\/handle"/);
   assert.match(cfg,new RegExp(`href="/perfil/${meId}" title="Ver como público"`));
   assert.doesNotMatch(cfg,/<script>(?!<\/)/,"nada de script inline");

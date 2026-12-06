@@ -52,7 +52,7 @@ function hubForm(session,hub){
   return `<form class="bh-ph-hubform" method="post" action="/perfil/hub">${csrf(session)}
     <fieldset><legend>Funções no time <small>até 3</small></legend><div class="bh-ph-togs">${box("funcao",hubData.FUNCOES,hub.funcoes,3)}</div></fieldset>
     <fieldset><legend>Horários que você joga</legend><div class="bh-ph-togs">${box("horario",hubData.HORARIOS,hub.horarios,0)}</div></fieldset>
-    <p class="bh-hint">“Procurando time” liga e desliga na engrenagem (Busco guilda).</p>
+    <p class="bh-hint">“Procurando time” liga e desliga em Atuação (Busco guilda).</p>
     <div>${c.button({label:"Salvar funções e horários",type:"submit"})}</div></form>`;
 }
 
@@ -84,7 +84,7 @@ function linksPanel(session,account,hub){
   const nets=links.filter(l=>!/^l\d$/.test(l.key));
   const editor=`<form class="bh-ph-box bh-ph-linkform" method="post" action="/perfil/links">${csrf(session)}
       <div class="bh-ph-box-head"><p class="bh-ph-k">Botões da página</p></div>
-      <p class="bh-muted">${nets.length?`Já entram sozinhas: ${nets.map(l=>h(l.label)).join(", ")}.`:"Suas redes (YouTube, Twitch, LivePix…) entram sozinhas quando você preenche na engrenagem."} O LivePix fica em destaque no topo.</p>
+      <p class="bh-muted">${nets.length?`Já entram sozinhas: ${nets.map(l=>h(l.label)).join(", ")}.`:"Suas redes (YouTube, Twitch, LivePix…) entram sozinhas quando você preenche em Redes sociais."} O LivePix fica em destaque no topo.</p>
       <fieldset><legend>Links extras <small>até ${hubData.MAX_LINKS}</small></legend>${rows}</fieldset>
       <fieldset><legend>Cor da página</legend><div class="bh-ph-swatches">${swatches}</div></fieldset>
       <div>${c.button({label:"Salvar links",type:"submit"})}</div></form>`;

@@ -33,7 +33,7 @@ const datalistOf=(id,items)=>`<datalist id="${id}">${items.map(v=>`<option value
  * e redes sociais. Títulos NÃO entram — são só do ADM (community.adminSetTitles).
  * Pré-preenche com account; o backend (community.updateFicha) valida e saneia.
  */
-function configForm(session,account){
+function configForm(session,account,{page=false}={}){
   const profile=account&&account.profile&&typeof account.profile==="object"?account.profile:{};
   const birthdate=typeof profile.birthdate==="string"?profile.birthdate:"";
   const soc=profile.socials&&typeof profile.socials==="object"?profile.socials:{};
@@ -49,7 +49,10 @@ function configForm(session,account){
   const check=(name,label,on,locked=false)=>`<label class="bh-check"${locked?' data-locked="1"':""}><input type="checkbox" name="${name}" value="on"${on&&!locked?" checked":""}${locked?" disabled":""}><span>${h(label)}</span></label>`;
   const inGuild=community.guildsFor(account.discord_id).length>0;
   const setup=identity.setupOf(account);
-  return `<form class="bh-stack" method="post" action="/perfil/ficha" data-config-form>${csrf(session)}
+  // Página de Configurações (dono, 2026-12-06): cada grupo vira uma seção com título e linha.
+  const sec=(id,title,text)=>page?`<header class="bh-set-h" id="${id}"><h2>${h(title)}</h2><p>${h(text)}</p></header>`:"";
+  return `<form class="bh-stack${page?" bh-set-form":""}" method="post" action="/perfil/ficha" data-config-form>${csrf(session)}
+    ${sec("sobre","Sobre você","Bio, idade, aparelho e de onde você é. Só a idade aparece, nunca a data.")}
     <div class="bh-field"><label for="cfg-bio">Biografia</label>
       <textarea class="bh-input" id="cfg-bio" name="bio" rows="3" maxlength="240" placeholder="Escreva o que quiser sobre você." data-char-input>${h(bio)}</textarea>
       <span class="bh-muted bh-char-count" data-char-count>${bio.length}/240</span></div>
@@ -66,12 +69,15 @@ function configForm(session,account){
       <div class="bh-field"><label for="cfg-state">Estado</label>
         <input class="bh-input" id="cfg-state" name="state" maxlength="56" value="${h(state)}" list="cfg-estados" placeholder="Ex.: São Paulo"></div>
     </div>
+    ${sec("atuacao","Atuação","Os selos que aparecem no seu perfil.")}
     <fieldset class="bh-field"><legend>Atuação</legend>
       <div class="bh-check-row">${check("creator","Criador de conteúdo",roles.includes("creator"))}${check("pro","Jogador profissional",roles.includes("pro"))}${check("lfg","Busco guilda",roles.includes("lfg"),inGuild)}</div>${inGuild?'<p class="bh-hint">“Busco guilda” fica travado enquanto você estiver em uma guilda.</p>':""}</fieldset>
+    ${sec("setup","Setup","Os periféricos que você usa. Até 5.")}
     <fieldset class="bh-field bh-setup"><legend>Setup <small class="bh-muted">até 5 periféricos</small></legend>
       <p class="bh-hint">Toque no ícone do que você usa e escreva o modelo.</p>
       <div class="bh-setup-pick">${setup.map(item=>`<label class="bh-setup-chip"><input type="checkbox" name="setup_on_${item.key}" value="on" data-setup-toggle="${item.key}" data-ph-max="5" data-ph-group="setup"${item.name?" checked":""}>${item.icon}<span>${h(item.label)}</span></label>`).join("")}</div>
       <div class="bh-setup-fields">${setup.map(item=>`<div class="bh-field bh-setup-field" data-setup-field="${item.key}"><label for="ficha-setup-${item.key}">${h(item.label)}</label><input class="bh-input" id="ficha-setup-${item.key}" name="setup_${item.key}" maxlength="48" autocomplete="off" placeholder="Modelo do seu ${h(item.label.toLowerCase())}" value="${h(item.name)}"></div>`).join("")}</div></fieldset>
+    ${sec("redes","Redes sociais","Aparecem no seu perfil e na sua página de links.")}
     <fieldset class="bh-field"><legend>Redes sociais</legend>
       ${SOCIALS.map(([key,label])=>`<div class="bh-field"><label for="ficha-social-${key}">${label}</label>
         <input class="bh-input" id="ficha-social-${key}" name="social_${key}" type="url" inputmode="url" maxlength="300" placeholder="https://..." value="${h(typeof soc[key]==="string"?soc[key]:"")}"></div>`).join("")}
@@ -82,6 +88,7 @@ function configForm(session,account){
           <input class="bh-input" name="social_extra_url" type="url" inputmode="url" maxlength="300" placeholder="https://..." aria-label="Link extra" value="${h(extra.url)}">
         </div></div>
       <span class="bh-muted">Só links https. Deixe em branco para esconder a rede.</span></fieldset>
+    ${sec("highlights","Highlights","Vídeos das suas melhores jogadas.")}
     <fieldset class="bh-field"><legend>Highlights (vídeos)</legend>
       <span class="bh-muted">Até 4 vídeos das suas melhores jogadas (YouTube, TikTok, Twitch, Instagram…). Eles aparecem no seu perfil.</span>
       ${[0,1,2,3].map(i=>{const hl=highlights[i]||{};const n=i+1;return `<div class="bh-row bh-hl-fields">
@@ -90,17 +97,9 @@ function configForm(session,account){
         <div class="bh-field"><label for="ficha-hl-title-${n}">Título do vídeo ${n}</label>
           <input class="bh-input" id="ficha-hl-title-${n}" name="highlight_title_${n}" maxlength="60" placeholder="Ex.: Clutch 1v4" value="${h(typeof hl.title==="string"?hl.title:"")}"></div></div>`;}).join("")}</fieldset>
     <p class="bh-config-msg" data-config-msg role="status" aria-live="polite" hidden></p>
-    <div class="bh-dash-form-actions">${c.button({label:"Salvar",type:"submit"})}
-      <button class="bh-btn" data-variant="ghost" type="button" data-bh-close>Cancelar</button></div>
+    <div class="bh-dash-form-actions${page?" bh-set-save":""}">${c.button({label:page?"Salvar alterações":"Salvar",type:"submit"})}
+      ${page?"":'<button class="bh-btn" data-variant="ghost" type="button" data-bh-close>Cancelar</button>'}</div>
     ${datalistOf("cfg-aparelhos",DEVICE_SUGGESTIONS)}${datalistOf("cfg-paises",COUNTRIES)}${datalistOf("cfg-estados",UF_STATES)}</form>`;
-}
-
-/** Modal do painel de configuração (nativo <dialog>; abre pela engrenagem). */
-function configModal(session,account){
-  return `<dialog class="bh-modal bh-config-modal" id="config-perfil" aria-labelledby="config-perfil-titulo">${c.glassCard(
-    `<button type="button" class="bh-id-x" data-bh-close aria-label="Fechar">×</button>
-     <div class="bh-stack"><h3 id="config-perfil-titulo">Configurar perfil</h3>
-     ${configForm(session,account)}</div>`)}</dialog>`;
 }
 
 /** Professional facts keep their existing config.js update hooks. */
@@ -146,14 +145,13 @@ function profileForm(session,existing){
       <button class="bh-btn" data-variant="ghost" type="reset" data-account-cancel>Cancelar</button></div></form>`;
 }
 
-function careerModal(session,gameProfiles,careerError=""){
+function careerBody(session,gameProfiles,careerError=""){
   const profilesHtml=gameProfiles.length?gameProfiles.map(p=>{
     const game=findGame(p.game_id,{includeLegacy:true}),name=game?.name||"Jogo";
     return `<article class="bh-career-item"><div class="bh-career-item-head">${localPlayerPhoto(p.photo_url)?`<img src="${h(localPlayerPhoto(p.photo_url))}" alt="" referrerpolicy="no-referrer">`:""}<div><strong>${h(name)}</strong><span>${h(p.nickname)}</span></div></div>${profileEditor(session,p,game)}</article>`;
   }).join(""):'<p class="bh-muted">Você ainda não adicionou um jogo à sua carreira.</p>';
   const add=profileForm(session,null);
-  return `<dialog class="bh-modal bh-career-modal" id="carreira-perfil" aria-labelledby="carreira-perfil-titulo">${c.glassCard(
-    `<button type="button" class="bh-id-x" data-bh-close aria-label="Fechar">×</button><div class="bh-stack"><h3 id="carreira-perfil-titulo">Painel de carreira</h3><p class="bh-muted">Organize seus perfis por jogo.</p>${careerError?`<p class="bh-career-photo-msg" data-career-server-error role="alert">${h(careerError)}</p>`:""}<div class="bh-career-list">${profilesHtml}</div>${add?`<details class="bh-career-add"><summary>Adicionar perfil</summary><div class="bh-dash-editor">${add}</div></details>`:'<p class="bh-muted">Você já tem perfil em todos os jogos disponíveis.</p>'}</div>`)}</dialog>`;
+  return `${careerError?`<p class="bh-career-photo-msg" data-career-server-error role="alert">${h(careerError)}</p>`:""}<div class="bh-career-list">${profilesHtml}</div>${add?`<details class="bh-career-add"><summary>Adicionar perfil de jogo</summary><div class="bh-dash-editor">${add}</div></details>`:'<p class="bh-muted">Você já tem perfil em todos os jogos disponíveis.</p>'}`;
 }
 
 /** Data curta pt-BR (ex.: "14 de nov. de 2026"). */
@@ -243,69 +241,69 @@ function myAccount(session,{preview=false,careerError="",hubSaved="",hubError=""
 }
 
 /**
- * CONFIGURAÇÕES (/minha-conta/configuracoes, dono 2026-12-06). Tudo o que antes ficava nos 4
- * ícones do topo do perfil (configurar perfil, carreira, compartilhar, ver como público) e o resto
- * da conta, em seções de vidro. Editar a ficha só acontece aqui, nunca direto no perfil.
- * Cada linha abre a mesma janela de antes (dialogs com os formulários reais e CSRF).
+ * CONFIGURAÇÕES (/minha-conta/configuracoes). Dono, 2026-12-06: "um cadastro normal, pegada
+ * formulário do Facebook": fundo preto, roxo nos detalhes, sem vidro e sem janelas. Cada categoria
+ * é uma seção com título e linha; a pessoa rola e vai preenchendo. Editar a ficha só acontece aqui.
  */
 function settingsPage(session,{careerError="",hubSaved="",hubError=""}={}){
   const account=community.account(session.userId);
   const gameProfiles=profiles.profilesFor(session.userId);
   const guilds=community.guildsFor(session.userId);
-  const extras=identity.extrasOf(account);
   const hub=hubData.hub(session.userId);
   const showcase=hubData.showcaseFor(hubData.achievementsFor(session.userId));
   const career=hubData.careerOf(session.userId);
-  const {SVG,I}=hp;
-  const p=account.profile&&typeof account.profile==="object"?account.profile:{};
-  const filled=[account.bio,p.birthdate,p.device,p.country,p.state].filter(v=>typeof v==="string"&&v.trim()).length;
-  const go=`<span class="bh-cfg-go" aria-hidden="true">${SVG(I.arrow,16)}</span>`;
-  const row=(icon,title,sub,attrs,tag="button")=>tag==="a"
-    ?`<li><a class="bh-cfg-item" ${attrs}><span class="bh-cfg-ico">${SVG(icon,20)}</span><span class="bh-cfg-t"><b>${h(title)}</b><small>${h(sub)}</small></span>${go}</a></li>`
-    :`<li><button type="button" class="bh-cfg-item" aria-haspopup="dialog" ${attrs}><span class="bh-cfg-ico">${SVG(icon,20)}</span><span class="bh-cfg-t"><b>${h(title)}</b><small>${h(sub)}</small></span>${go}</button></li>`;
-  const sec=(id,kicker,title,text,items)=>`<section class="bh-cfg-sec bh-ph-glass" aria-labelledby="cfg-${id}">
-      <header class="bh-cfg-sec-h"><p class="bh-ph-k">${h(kicker)}</p><h2 id="cfg-${id}">${h(title)}</h2><p class="bh-muted">${h(text)}</p></header>
-      <ul class="bh-cfg-list">${items.join("")}</ul></section>`;
-  const nGames=gameProfiles.length;
-  const linkUrl=hub.handle?"blackholecup.com.br/@"+hub.handle:"Seu endereço com todas as redes";
-  const flash=hubError?`<p class="bh-ph-flash is-error" role="alert">${h(hubError)}</p>`:careerError?`<p class="bh-ph-flash is-error" role="alert">${h(careerError)}</p>`:hubSaved?'<p class="bh-ph-flash" role="status">Salvo.</p>':"";
-  const body=`<div class="bh-dash bh-dash--hl">
-    <div class="bh-dash-scene" aria-hidden="true"></div>
-    <div class="bh-wrap bh-dash-body bh-ph bh-cfg">
-      <div class="bh-ph-aura" aria-hidden="true"><i></i><i></i><i></i></div>
-      <a class="bh-cfg-back" href="/minha-conta">← Voltar ao meu perfil</a>
-      <header class="bh-cfg-head">
-        <span class="bh-cfg-head-ico">${SVG(I.gear,28)}</span>
-        <div><p class="bh-ph-k">Minha conta</p><h1>Configurações</h1><p class="bh-muted">Tudo do seu perfil num lugar só. O que você salvar aqui aparece no seu perfil.</p></div>
-      </header>
+  const id=h(account.discord_id);
+  const head=(anchor,title,text)=>`<header class="bh-set-h" id="${anchor}"><h2>${h(title)}</h2><p>${h(text)}</p></header>`;
+  const flash=hubError?`<p class="bh-set-flash is-error" role="alert">${h(hubError)}</p>`:hubSaved?'<p class="bh-set-flash" role="status">Salvo.</p>':"";
+  const nav=[["sobre","Sobre você"],["atuacao","Atuação"],["setup","Setup"],["redes","Redes"],["highlights","Highlights"],["time","Funções"],["links","Página de links"],["carreira","Carreira"],["compartilhar","Compartilhar"],["conta","Conta"]];
+  const body=`<div class="bh-set">
+    <div class="bh-wrap bh-set-wrap">
+      <a class="bh-set-back" href="/minha-conta">← Voltar ao meu perfil</a>
+      <h1 class="bh-set-title">Configurações</h1>
+      <p class="bh-set-lead">Preencha com calma: tudo o que você salvar aqui aparece no seu perfil.</p>
+      <nav class="bh-set-nav" aria-label="Categorias">${nav.map(([a,t])=>`<a href="#${a}">${h(t)}</a>`).join("")}</nav>
       ${flash}
-      ${sec("perfil","Ficha do jogador","Perfil","Os dados que aparecem no HOLE LIST SYSTEM.",[
-        row(I.edit,"Editar ficha",`Bio, idade, aparelho, país, estado, setup e highlights · ${filled} de 5 preenchidos`,'data-bh-open="config-perfil"'),
-        row(I.list,"Funções e horários",hub.funcoes.length||hub.horarios.length?"Como você joga no time":"Ainda não escolhidos",'data-bh-open="hl-funcoes"')])}
-      ${sec("carreira","Jogos","Carreira","Seus perfis por jogo: apelido, ID, plataforma e foto.",[
-        row(I.career,"Painel de carreira",nGames?`${nGames} ${nGames===1?"jogo cadastrado":"jogos cadastrados"}`:"Nenhum jogo cadastrado ainda",'data-bh-open="carreira-perfil"')])}
-      ${sec("redes","Conecte-se","Redes e página de links","Suas redes sociais e o endereço que junta todas.",[
-        row(I.link,"Página de links e sites",linkUrl,'data-bh-open="hl-links"'),
-        row(I.share,"Redes sociais","YouTube, TikTok, Twitch, Instagram, LivePix e Discord",'data-bh-open="config-perfil"')])}
-      ${sec("compartilhar","Divulgar","Compartilhar","Leve o seu perfil para fora do site.",[
-        row(I.card,"Cartão de jogador","Imagem pronta para story, com os seus números reais",'data-bh-open="cartao-jogador" data-ph-card-open'),
-        row(I.share,"Compartilhar perfil","Link do perfil e QR Code",'data-bh-open="compartilhar-perfil"')])}
-      ${sec("ver","Como os outros veem","Visualizar","Confira o que os visitantes enxergam.",[
-        row(I.eye,"Ver como público",`blackholecup.com.br/perfil/${account.discord_id}`,`href="/perfil/${h(account.discord_id)}" title="Ver como público"`,"a"),
-        ...(hub.handle?[row(I.link,"Abrir página de links",linkUrl,`href="/@${h(hub.handle)}"`,"a")]:[])])}
-      ${sec("conta","Conta","Conta e guildas","Atalhos da sua conta.",[
-        row(I.list,"Minhas guildas",guilds.length?`${guilds.length} ${guilds.length===1?"guilda":"guildas"}`:"Criar ou entrar com convite",'href="/minhas-guildas"',"a"),
-        row(I.chart,"Afiliados","Seu link de convite e saques",'href="/afiliados"',"a")])}
-      <form class="bh-cfg-out" method="post" action="/sair">${csrf(session)}<button type="submit" class="bh-cfg-logout">Sair da conta</button></form>
+      ${configForm(session,account,{page:true})}
+      <section class="bh-set-sec" aria-labelledby="time-t">
+        <header class="bh-set-h" id="time"><h2 id="time-t">Funções e horários</h2><p>Como você joga no time.</p></header>
+        ${ph.hubForm(session,hub)}
+      </section>
+      <section class="bh-set-sec" aria-labelledby="links-t">
+        <header class="bh-set-h" id="links"><h2 id="links-t">Página de links</h2><p>Um endereço só com todas as suas redes. Ele já foi criado com o seu nome do Discord.</p></header>
+        ${ph.linksPanel(session,account,hub)}
+      </section>
+      <section class="bh-set-sec" aria-labelledby="carreira-t">
+        <header class="bh-set-h" id="carreira"><h2 id="carreira-t">Carreira</h2><p>Seus perfis por jogo: apelido, ID, plataforma e foto.</p></header>
+        ${careerBody(session,gameProfiles,careerError)}
+      </section>
+      <section class="bh-set-sec" aria-labelledby="compartilhar-t">
+        <header class="bh-set-h" id="compartilhar"><h2 id="compartilhar-t">Compartilhar</h2><p>O link e o QR Code do seu perfil.</p></header>
+        <div class="bh-set-share">
+          <img class="bh-set-qr" src="/perfil/${id}/qr.svg" width="112" height="112" alt="QR Code do seu perfil" loading="lazy">
+          <div class="bh-set-share-t">
+            <label class="bh-label" for="set-link">Link do perfil</label>
+            <input class="bh-input" id="set-link" readonly value="blackholecup.com.br/perfil/${id}">
+            <div class="bh-set-btns">
+              <button class="bh-btn" type="button" data-bh-copy="/perfil/${id}" data-bh-copy-ok="Link do perfil copiado!">Copiar link</button>
+              <button class="bh-btn" data-variant="ghost" type="button" data-bh-open="cartao-jogador" data-ph-card-open>Cartão de jogador</button>
+              <a class="bh-btn" data-variant="ghost" href="/perfil/${id}" title="Ver como público">Ver como público</a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="bh-set-sec" aria-labelledby="conta-t">
+        <header class="bh-set-h" id="conta"><h2 id="conta-t">Conta</h2><p>Guildas, afiliados e saída.</p></header>
+        <ul class="bh-set-rows">
+          <li><a href="/minhas-guildas"><span>Minhas guildas</span><small>${guilds.length?`${guilds.length} ${guilds.length===1?"guilda":"guildas"}`:"Criar ou entrar com convite"}</small></a></li>
+          <li><a href="/afiliados"><span>Afiliados</span><small>Seu link de convite e saques</small></a></li>
+        </ul>
+        <form method="post" action="/sair">${csrf(session)}<button type="submit" class="bh-set-logout">Sair da conta</button></form>
+      </section>
     </div>
   </div>
-  ${hp.ownerDialogs(session,account,hub)}
   ${ph.cardData({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,hub,career,showcase})}
-  ${ph.cardModal({profileId:account.discord_id})}
-  ${identity.shareModal(account)}
-  ${careerModal(session,gameProfiles,careerError)}
-  ${configModal(session,account)}`;
-  return c.page({title:"Configurações",body,styles:["account.css","identity.css","player.css","player-hub.css"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js","ui/player-hub.js"]});
+  ${ph.cardModal({profileId:account.discord_id})}`;
+  return c.page({title:"Configurações",body,styles:["account.css","identity.css","player.css","player-hub.css"],scripts:["ui/config.js","ui/career.js","ui/player-hub.js"]});
 }
 
 function logoutConfirmation(session){

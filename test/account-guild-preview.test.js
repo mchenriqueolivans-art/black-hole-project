@@ -70,7 +70,7 @@ test("os protótipos /admin/preview/* de conta, guildas e torneio foram apagados
 
 test("minha conta tem o formulário de perfil por jogo e posta no endpoint certo",async()=>{
   const html=await (await get("/minha-conta/configuracoes",sOrg)).text();
-  assert.match(html,/Painel de carreira/);
+  assert.match(html,/id="carreira"/);
   assert.match(html,/action="\/perfil\/jogo"/);
   assert.match(html,/name="nickname"/);
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);

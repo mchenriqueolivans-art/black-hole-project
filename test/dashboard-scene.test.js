@@ -178,8 +178,7 @@ test("os formulários preservam criação, edição e remoção com o CSRF da co
   assert.ok(edit,"o perfil existente continua editável");
   assert.ok(remove,"o perfil existente continua removível");
   assert.ok(create,"a criação de perfil continua disponível");
-  const createPanel=element(html,'dialog','id="carreira-perfil"',"a criação fica no painel de carreira");
-  assert.ok(createPanel.includes(create),"o formulário de criação fica no painel de carreira");
+  assert.ok(html.indexOf(create)>html.indexOf('id="carreira"'),"o formulário de criação fica na seção Carreira");
   assert.equal((html.match(/<summary>Adicionar perfil/g)||[]).length,1,"não duplica a ação de adicionar perfil");
   for(const form of forms){
     assert.match(form,/method="post"/);
