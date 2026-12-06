@@ -31,7 +31,10 @@ function publish(users,event){
   const {url,secret}=cfg();
   const body=JSON.stringify({users:list,event});
   const stamp=String(Date.now());
-  fetch(url+"/publish",{method:"POST",headers:{"Content-Type":"application/json","X-BH-Time":stamp,"X-BH-Sign":sign(secret,stamp+"."+body)},
+  // X-BH-Pre: pré-autorização barata que o chat confere só pelos cabeçalhos, antes de ocupar vaga e ler o corpo.
+  // X-BH-Sign: a assinatura de sempre sobre "hora.corpo". O chat antigo ignora o X-BH-Pre (o site sobe primeiro).
+  fetch(url+"/publish",{method:"POST",headers:{"Content-Type":"application/json","X-BH-Time":stamp,
+    "X-BH-Pre":sign(secret,"pre."+stamp),"X-BH-Sign":sign(secret,stamp+"."+body)},
     body,signal:AbortSignal.timeout(3000)}).catch(()=>{/* chat fora do ar: o navegador volta a consultar */});
 }
 /** Origem do servidor do chat, para a CSP (connect-src). */
