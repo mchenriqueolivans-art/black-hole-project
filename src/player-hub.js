@@ -106,7 +106,8 @@ function setHandle(discordId,raw){
   const current=hub(discordId);
   if(!value)throw fail("Escolha um endereço: a página de links fica sempre no ar.");
   if(!HANDLE.test(value)||/[_.]{2}/.test(value))throw fail("Use de 3 a 20 letras, números, ponto ou _ (sem começar nem terminar com eles).");
-  if(reservedHandle(value))throw fail("Esse @ é reservado. Escolha outro.");
+  // Só barra o reservado quando o @ MUDA: quem já tinha um @ antigo (ex.: pedro_suporte) pode salvar de novo.
+  if(value!==current.handle&&reservedHandle(value))throw fail("Esse @ é reservado. Escolha outro.");
   const owner=store.row("SELECT discord_id FROM player_hub WHERE handle=?",value);
   if(owner&&owner.discord_id!==String(discordId))throw fail("Esse @ já está em uso.");
   write(discordId,plain(current),value);
