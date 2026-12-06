@@ -48,7 +48,8 @@ const inteiro=(value,min,max,fallback)=>{
   const n=Math.round(Number(value));
   return Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback;
 };
-const textoLimpo=value=>String(value||"").replace(/[\u0000-\u001f\u007f]/g,"").replace(/\s+/g," ").trim().slice(0,48);
+// Sem caracteres de largura zero e de direção do texto (auditoria, 2026-12-06), como no filtro do chat.
+const textoLimpo=value=>String(value||"").replace(/[\u0000-\u001f\u007f\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g,"").replace(/\s+/g," ").trim().slice(0,48);
 const canalLimpo=value=>textoLimpo(value).replace(/^@+/,"").slice(0,30);
 const codigoValido=value=>{
   const bruto=String(value||"").toUpperCase();
