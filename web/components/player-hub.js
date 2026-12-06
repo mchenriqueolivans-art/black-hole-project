@@ -69,13 +69,23 @@ function overlayLive(handle){
   const base=String(require("../../src/config").config.publicBaseUrl||"https://blackholecup.com.br").replace(/\/+$/,"");
   // Botão fica na linha de Copiar link / Baixar QR; o painel abre logo abaixo (web/ui/player-hub.js).
   const btn=`<button class="bh-btn bh-ph-ovbtn" type="button" aria-expanded="false" aria-controls="ph-ov-panel" data-ph-ov-toggle>Overlay Live</button>`;
+  // Duas telas, dois tamanhos (dono, 2026-12-06): deitada (Twitch/YouTube) e em pé (TikTok).
+  const opcao=(fmt,titulo,onde,w,hgt,extra)=>{
+    const p=`${path}&fmt=${fmt}`;
+    return `<div class="bh-ph-ov-opt">
+      <p class="bh-ph-ov-t"><b>${titulo}</b> <span>${w} × ${hgt}</span></p>
+      <p class="bh-hint">${onde}</p>
+      <input class="bh-input" id="ph-ov-link-${fmt}" readonly value="${h(base+p)}" aria-label="Link do OBS para ${h(titulo)}">
+      <div class="bh-ph-live-btns"><button class="bh-btn" type="button" data-ph-copy="${h(p)}">Copiar link</button>
+        <a class="bh-btn" data-variant="ghost" href="${h(p)}&amp;teste=1" target="_blank" rel="noopener">Ver prévia</a></div>
+      <ol class="bh-ph-ov-steps"><li>No ${extra}, em <b>Fontes</b>, clique em <b>+</b> e escolha <b>Navegador</b>.</li><li>Cole o link no campo <b>URL</b>, com largura <b>${w}</b> e altura <b>${hgt}</b>.</li><li>Confirme. O cartão aparece sozinho durante a live.</li></ol>
+    </div>`;
+  };
   const panel=`<div class="bh-ph-ov-body" id="ph-ov-panel" hidden>
       <p class="bh-muted">Um cartão com o seu QR aparece por cima do jogo de 5 em 5 minutos e some sozinho. Ele alterna: Me ajude como criador · Acesse meu Perfil Profissional · Campeonatos valendo prêmios · Acesse meu perfil e todas minhas redes.</p>
-      <label class="bh-label" for="ph-ov-link">Link para o OBS</label>
-      <input class="bh-input" id="ph-ov-link" readonly value="${h(base+path)}">
-      <div class="bh-ph-live-btns"><button class="bh-btn" type="button" data-ph-copy="${h(path)}">Copiar link do OBS</button>
-        <a class="bh-btn" data-variant="ghost" href="${h(path)}&amp;teste=1" target="_blank" rel="noopener">Ver prévia</a></div>
-      <ol class="bh-ph-ov-steps"><li>No OBS, em <b>Fontes</b>, clique em <b>+</b> e escolha <b>Navegador</b>.</li><li>Cole o link no campo <b>URL</b>, com largura <b>1920</b> e altura <b>1080</b>.</li><li>Confirme. Pronto: o cartão aparece sozinho durante a live.</li></ol>
+      ${opcao("h","Twitch e YouTube","Tela deitada. O cartão fica no canto de baixo, à direita.",1920,1080,"OBS")}
+      ${opcao("v","TikTok","Tela em pé. O cartão fica em cima, no centro, longe dos comentários, com o QR grande para escanearem pelo celular.",1080,1920,"OBS ou TikTok LIVE Studio")}
+      <p class="bh-hint">Live pelo app do TikTok no celular não aceita overlay: para usar, faça a live pelo PC.</p>
     </div>`;
   return {btn,panel};
 }

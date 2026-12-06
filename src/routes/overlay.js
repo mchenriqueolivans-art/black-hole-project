@@ -105,13 +105,15 @@ function lerOpcoes(sp){
   const tam=Object.hasOwn(TAMANHOS,sp.get("tam")||"")?sp.get("tam"):PADRAO.tam;
   const u=handleValido(sp.get("u"));
   // Com o @ do jogador o QR leva à página dele, não ao convite de afiliado.
-  return {a,d,p,tam,t:textoLimpo(sp.get("t")),c:u?"":codigoValido(sp.get("c")),u,teste};
+  // Tela do jogador: h = Twitch/YouTube (deitado), v = TikTok (em pé). Cada uma com tamanho próprio (overlay.css).
+  const fmt=u?(sp.get("fmt")==="v"?"v":"h"):"";
+  return {a,d,p,tam,t:textoLimpo(sp.get("t")),c:u?"":codigoValido(sp.get("c")),u,fmt,teste};
 }
 
 function cartaoHtml(o,dest,{ambos=false}={}){
   const mensagens=o.t?[o.t]:o.u?MENSAGENS_JOGADOR:MENSAGENS_PADRAO;
   const aff=Boolean(o.c);
-  return `<div class="bh-ov-card" data-pos="${h(o.p)}" data-tam="${h(o.tam)}" data-aff="${aff?"1":"0"}">
+  return `<div class="bh-ov-card" data-pos="${h(o.p)}" data-tam="${h(o.tam)}" data-aff="${aff?"1":"0"}"${o.fmt?` data-fmt="${h(o.fmt)}"`:""}>
   <div class="bh-ov-qr">${qrPar(dest.site,{aff,ambos})}</div>
   <div class="bh-ov-info">
     <div class="bh-ov-brand"><img src="${assetUrl("images/icone-blackhole-192.png")}" alt="" width="40" height="40"><span>BLACK HOLE</span></div>

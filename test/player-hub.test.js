@@ -134,6 +134,9 @@ test("links: só https, até 6, e a página pública conta visita e clique (o do
   assert.match(ov,/\/@jogador\.um<\/p>/);
   assert.match(ov,/Me ajude como criador/);
   assert.ok(ov.includes("Acesse meu perfil e todas minhas redes"));
+  assert.match(ov,/data-fmt="h"/,"sem fmt: tela deitada (Twitch)");
+  const ovV=await (await realFetch(base+"/overlay/divulgacao?u=jogador.um&fmt=v")).text();
+  assert.match(ovV,/data-fmt="v"/,"TikTok: tela em pé, tamanho próprio");
   const ovNone=await (await realFetch(base+"/overlay/divulgacao?u=ninguem.aqui")).text();
   assert.doesNotMatch(ovNone,/Me ajude como criador/,"@ que não existe cai no overlay normal");
 });

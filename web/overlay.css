@@ -47,6 +47,34 @@ body.bh-ov{font-family:var(--bh-font);color:var(--bh-white);-webkit-font-smoothi
 .bh-ov-card[data-tam="p"] .bh-ov-link{font-size:1.05rem}
 .bh-ov-card[data-tam="g"] .bh-ov-msg{font-size:1.95rem}
 .bh-ov-card[data-tam="g"] .bh-ov-link{font-size:1.55rem}
+/*
+ * Overlay Live do jogador (dono, 2026-12-06): as duas telas têm tamanho próprio e tudo é medido
+ * pela largura da fonte do OBS (vw), então o cartão fica igual em 1920x1080, 1280x720, 1080x1920...
+ * data-fmt="h": Twitch/YouTube (deitado), canto de baixo à direita, mesmo tamanho do médio em 1920.
+ * data-fmt="v": TikTok (em pé), em cima e no centro, longe dos comentários e dos botões da direita,
+ *               com QR grande para dar para escanear no celular de quem assiste.
+ */
+.bh-ov-card[data-fmt="h"]{--qr:11.5vw;box-sizing:border-box;max-width:calc(100vw - 2 * var(--gap));--gap:2.1vw;gap:1.15vw;padding:.95vw 1.35vw .95vw .95vw;border-radius:.95vw;right:var(--gap);bottom:var(--gap);left:auto;top:auto;transform:translateX(120%)}
+.bh-ov-card[data-fmt="h"] .bh-ov-qr{padding:.42vw;border-radius:.62vw}
+.bh-ov-card[data-fmt="h"] .bh-ov-info{gap:.42vw}
+.bh-ov-card[data-fmt="h"] .bh-ov-brand img{width:2.1vw;height:2.1vw;border-radius:.52vw}
+.bh-ov-card[data-fmt="h"] .bh-ov-brand span{font-size:1.13vw}
+.bh-ov-card[data-fmt="h"] .bh-ov-msg{font-size:1.34vw}
+.bh-ov-card[data-fmt="h"] .bh-ov-cta{font-size:.84vw}
+.bh-ov-card[data-fmt="h"] .bh-ov-link{font-size:1.09vw}
+.bh-ov-card[data-fmt="h"] .bh-ov-bar{height:.21vw}
+.bh-ov-card[data-fmt="v"]{--qr:25vw;--gap:5vw;box-sizing:border-box;gap:2.6vw;padding:2.2vw 3.2vw 2.2vw 2.2vw;border-radius:2.6vw;width:max-content;max-width:calc(100vw - 2 * var(--gap));
+  left:50%;right:auto;top:13vh;bottom:auto;transform:translate(-50%,-160%)}
+.bh-ov-card[data-fmt="v"] .bh-ov-qr{padding:1.1vw;border-radius:1.6vw}
+.bh-ov-card[data-fmt="v"] .bh-ov-info{gap:1vw}
+.bh-ov-card[data-fmt="v"] .bh-ov-brand img{width:5.2vw;height:5.2vw;border-radius:1.3vw}
+.bh-ov-card[data-fmt="v"] .bh-ov-brand span{font-size:3.3vw}
+.bh-ov-card[data-fmt="v"] .bh-ov-msg{font-size:4.3vw;max-width:11em}
+.bh-ov-card[data-fmt="v"] .bh-ov-cta{font-size:2.5vw}
+.bh-ov-card[data-fmt="v"] .bh-ov-link{font-size:2.8vw}
+.bh-ov-card[data-fmt="v"] .bh-ov-bar{height:.6vw}
+.bh-ov-card[data-fmt].is-on{transform:none}
+.bh-ov-card[data-fmt="v"].is-on{transform:translate(-50%,0)}
 
 @keyframes bh-ov-tempo{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @keyframes bh-ov-pulso{0%,100%{box-shadow:0 0 0 0 rgba(167,139,250,0)}50%{box-shadow:0 0 0 6px rgba(167,139,250,.45)}}
