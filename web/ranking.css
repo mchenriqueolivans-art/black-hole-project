@@ -193,3 +193,24 @@ a.bh-rk-tag:hover{border-color:rgba(214,201,255,.8);color:var(--bh-white)}
 .bh-rk-corte{display:flex;align-items:center;gap:.75rem;padding:.6rem 1rem;color:#a78bfa;font-size:.7rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
 .bh-rk-corte::before,.bh-rk-corte::after{content:"";flex:1;height:1px;background:#7c3aed}
 @media (max-width:760px){.bh-rk-premios-l{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- fundo da lista: a cor do jogo (fundo 9, dono 2026-12-06) ----------
+   Brilho na cor do jogo, listras diagonais correndo e o nome do jogo gigante e apagado. */
+.bh-rk-board{position:relative;isolation:isolate}
+.bh-rk-board>:not(.bh-rk-fx){position:relative}
+.bh-rk-fx{position:absolute;z-index:-1;inset:-3rem -6vw -4rem;pointer-events:none;overflow:hidden;
+  -webkit-mask:linear-gradient(180deg,transparent,#000 8%,#000 80%,transparent);mask:linear-gradient(180deg,transparent,#000 8%,#000 80%,transparent)}
+.bh-rk-fx-glow{position:absolute;inset:0;transition:background .6s ease;
+  background:radial-gradient(55% 40% at 86% 12%,rgba(var(--rk-c,167,139,250),.5),transparent 70%),radial-gradient(45% 40% at 0 100%,rgba(124,58,237,.3),transparent 72%)}
+.bh-rk-fx-lines{position:absolute;inset:0;opacity:.2;
+  background:repeating-linear-gradient(115deg,rgb(var(--rk-c,167,139,250)) 0 2px,transparent 2px 40px);background-size:240px 100%;
+  -webkit-mask:linear-gradient(200deg,#000,transparent 55%);mask:linear-gradient(200deg,#000,transparent 55%);
+  animation:bh-rk-listras 6s linear infinite}
+.bh-rk-fx-word{position:absolute;top:3.4rem;right:calc(6vw + 1rem);max-width:100%;white-space:nowrap;overflow:hidden;
+  font-stretch:var(--bh-display-stretch);font-weight:900;font-size:clamp(4rem,2rem + 9vw,11rem);line-height:1;letter-spacing:-.02em;text-transform:uppercase;
+  color:rgba(var(--rk-c,167,139,250),.16)}
+/* vidro mais fino aqui, para o fundo aparecer atrás das linhas */
+.bh-rk-board .bh-rk-panel{background:linear-gradient(160deg,rgba(40,26,78,.42),rgba(10,7,20,.62));-webkit-backdrop-filter:blur(6px) saturate(1.3);backdrop-filter:blur(6px) saturate(1.3)}
+@keyframes bh-rk-listras{to{background-position:240px 0}}
+@media (prefers-reduced-motion:reduce){.bh-rk-fx-lines{animation:none}}
+@media (max-width:760px){.bh-rk-fx{inset:-2rem -1rem -3rem}.bh-rk-fx-word{right:1rem;top:.6rem}}

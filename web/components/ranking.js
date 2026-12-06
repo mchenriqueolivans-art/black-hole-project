@@ -128,7 +128,10 @@ function rankingPage(selectedGame="",selectedKind=""){
       ${gameStage(kind,game)}
     </section>
     ${isGuilds?premiosTopo():""}
-    <p class="bh-rk-showing"><span class="bh-rk-showing-dot" aria-hidden="true"></span>Mostrando <b>${h(gameName||"Geral")}</b> · ${isGuilds?"guildas":"jogadores"}</p>
-    <section class="bh-rk-panel" aria-label="Classificação">${list}</section>`,isGuilds?"Top 100 guildas":"Top 100 jogadores",game);
+    <div class="bh-rk-board">
+      <div class="bh-rk-fx" aria-hidden="true"><span class="bh-rk-fx-glow"></span><span class="bh-rk-fx-lines"></span><span class="bh-rk-fx-word">${h(gameName||"BLACK HOLE")}</span></div>
+      <p class="bh-rk-showing"><span class="bh-rk-showing-dot" aria-hidden="true"></span>Mostrando <b>${h(gameName||"Geral")}</b> · ${isGuilds?"guildas":"jogadores"}</p>
+      <section class="bh-rk-panel" aria-label="Classificação">${list}</section>
+    </div>`,isGuilds?"Top 100 guildas":"Top 100 jogadores",game);
 }
 module.exports={rankingPage};
