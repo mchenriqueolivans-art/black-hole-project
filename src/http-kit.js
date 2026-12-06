@@ -119,5 +119,20 @@ function ipKey(ip){
   if(net.isIP(v)!==6||/^::ffff:/i.test(v))return v;
   return ipv6Groups(v).slice(0,4).join(":")+"::/64";
 }
+/*
+ * Envia arquivos grandes (instaladores em pedaços) em ordem, um depois do outro. Quem chama já mandou o writeHead.
+ * Auditoria 2026-12-06: o laço antigo (write + esperar "drain") travava para sempre quando o cliente cancelava e o
+ * arquivo ficava aberto até reiniciar o site. O pipeline fecha o arquivo quando a conexão cai. Devolve a promessa
+ * (os testes esperam por ela); nunca rejeita.
+ */
+function streamFiles(res,files,tag){
+  const fs=require("node:fs");
+  const {pipeline}=require("node:stream/promises");
+  async function* parts(){for(const file of files)yield* fs.createReadStream(file);}
+  return pipeline(parts(),res).catch(error=>{
+    if(error?.code!=="ERR_STREAM_PREMATURE_CLOSE")console.error(tag,error?.message||error);
+    res.destroy();
+  });
+}
 
-module.exports={JSON_TYPE,headers,send,json,redirect,errorPage,cookie,cookies,readBody,clientIp,ipKey,normIp};
+module.exports={JSON_TYPE,headers,send,json,redirect,errorPage,cookie,cookies,readBody,clientIp,ipKey,normIp,streamFiles};

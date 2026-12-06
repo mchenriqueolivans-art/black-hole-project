@@ -13,12 +13,49 @@
  */
 const fs=require("node:fs");
 const path=require("node:path");
+const crypto=require("node:crypto");
 const store=require("./store");
 
 const MIN_UPDATER="1.16.0";              // primeira versão do app que sabe se atualizar
 const DOWNLOAD_GAP_MS=10*60*1000;         // cada PC baixa no máximo 1 vez a cada 10 min
 const MATCH_KEEP_MS=6*3600000;            // igual à anotação da partida (src/hidra-portao.js)
 const lastDownload=new Map();
+
+/*
+ * Assinatura do instalador (auditoria 2026-12-06). O dono assina OFFLINE, com a chave privada que só ele tem, o texto
+ * "hidra-update|v1|{version}|{sha256}|{size}" (ECDSA P-256 / SHA-256, formato IEEE P1363, base64) e grava em "sig"
+ * no HidraAC.json. O site NUNCA assina: só confere com a chave pública abaixo. Sem "sig" válido o site não oferece
+ * a atualização nem serve o instalador (quem mexer nos arquivos do site não consegue empurrar um .exe falso).
+ */
+const UPDATE_PUBLIC_KEY="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2y4Gm15lPqzmC6YuYglF6VZ/8uTxCrkYWxU/+lNimlReoCCuhR+U5PbAuQ6uyN2CVLpCG/fzdreO8Zh4ARvhbg==";
+let testPublicKey=null;   // só os testes trocam (setTestPublicKey); produção usa sempre a chave embutida
+let verified={key:"",ok:false};
+const signedText=({version,sha256,size})=>`hidra-update|v1|${version}|${sha256}|${size}`;
+/** Confere a assinatura do índice. true só com "sig" válido para exatamente esta versão, impressão digital e tamanho. */
+function signatureOk(m,{publicKey=null}={}){
+  const sig=String(m?.sig||"");
+  if(!/^[A-Za-z0-9+/]{86}(==)?$/.test(sig)||Buffer.from(sig,"base64").length!==64)return false;
+  const text=signedText(m);
+  const der=publicKey||testPublicKey||UPDATE_PUBLIC_KEY;
+  const cacheKey=der+"|"+text+"|"+sig;
+  if(verified.key===cacheKey)return verified.ok;
+  let ok=false;
+  try{
+    const key=crypto.createPublicKey({key:Buffer.from(der,"base64"),format:"der",type:"spki"});
+    ok=crypto.verify("sha256",Buffer.from(text,"utf8"),{key,dsaEncoding:"ieee-p1363"},Buffer.from(sig,"base64"));
+  }catch{ok=false;}
+  verified={key:cacheKey,ok};
+  return ok;
+}
+/** Testes: chave pública (SPKI DER em base64) de um par gerado no próprio teste. null volta para a chave oficial. */
+function setTestPublicKey(der){testPublicKey=der||null;verified={key:"",ok:false};}
+let warnedAt=0,warnedFor="";
+function warnUnsigned(why){
+  const now=Date.now();
+  if(warnedFor===why&&now-warnedAt<3600000)return;
+  warnedAt=now;warnedFor=why;
+  console.warn("[HIDRA] ALERTA instalador: "+why+" — atualização e download do Hidra AC suspensos até o dono assinar o HidraAC.json.");
+}
 
 const dir=()=>path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra");
 const enabled=()=>String(process.env.HIDRA_AUTO_UPDATE||"").trim().toLowerCase()!=="off";
@@ -29,8 +66,9 @@ const enabled=()=>String(process.env.HIDRA_AUTO_UPDATE||"").trim().toLowerCase()
  *  - HidraAC.json + pedaços (a Square Cloud aceita até 10 MB por arquivo):
  *    {"version":"1.0.0","size":71883980,"sha256":"<hex>","parts":["HidraAC.exe.001",...]}
  * O índice só vale se todos os pedaços existem e a soma dos tamanhos bate com "size".
+ * Auditoria 2026-12-06: e só com "sig" válido (ver signatureOk). O .exe inteiro sem índice não é mais servido.
  */
-function installer(base=dir()){
+function installer(base=dir(),{publicKey=null}={}){
   try{
     const index=path.join(base,"HidraAC.json");
     if(fs.existsSync(index)){
@@ -41,10 +79,15 @@ function installer(base=dir()){
       if(!files.every(f=>fs.existsSync(f)))return null;
       const size=files.reduce((t,f)=>t+fs.statSync(f).size,0);
       if(size!==Number(m.size))return null;
-      return {files,size,version:String(m.version||"").slice(0,20),sha256:/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):""};
+      const version=String(m.version||"").slice(0,20),sha256=/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):"";
+      const sig=String(m.sig||"");
+      if(!version||!sha256||!signatureOk({version,sha256,size,sig},{publicKey})){
+        warnUnsigned(sig?"assinatura do HidraAC.json não confere":"HidraAC.json sem assinatura (campo sig)");
+        return null;
+      }
+      return {files,size,version,sha256,sig};
     }
-    const whole=path.join(base,"HidraAC.exe");
-    if(fs.existsSync(whole))return {files:[whole],size:fs.statSync(whole).size,version:"",sha256:""};
+    if(fs.existsSync(path.join(base,"HidraAC.exe")))warnUnsigned("HidraAC.exe sem índice assinado");
   }catch(error){console.error("[HIDRA] instalador:",error.message);}
   return null;
 }
@@ -77,8 +120,10 @@ function offer(device,{appVersion="",game=null,busy=false,now=Date.now(),inst=nu
   if(game||busy)return null;
   const i=inst||installer();
   if(!i||!i.version||!i.sha256||!newer(i.version,v))return null;
+  // A assinatura é conferida de novo aqui (vale também para `inst` vindo de fora): sem ela, nada é oferecido.
+  if(!signatureOk(i))return null;
   if(inMatchWindow(device.discord_id,now))return null;
-  return {version:i.version,sha256:i.sha256,size:i.size};
+  return {version:i.version,sha256:i.sha256,size:i.size,sig:i.sig};
 }
 
 /** GET /api/ac/atualizacao: o .exe oficial inteiro para este PC. 1 vez a cada 10 min por PC. */
@@ -86,7 +131,7 @@ function startDownload(device,{now=Date.now(),inst=null}={}){
   const hidra=require("./hidra-ac");
   if(!enabled())throw new hidra.HidraError(404,"no_update","Atualização automática desligada.");
   const i=inst||installer();
-  if(!i||!i.version||!i.sha256)throw new hidra.HidraError(404,"no_update","Nenhuma versão publicada.");
+  if(!i||!i.version||!i.sha256||!signatureOk(i))throw new hidra.HidraError(404,"no_update","Nenhuma versão publicada.");
   const last=lastDownload.get(device.id)||0;
   if(now-last<DOWNLOAD_GAP_MS)throw new hidra.HidraError(429,"rate_limited","Espere alguns minutos para baixar de novo.");
   lastDownload.set(device.id,now);
@@ -98,4 +143,4 @@ function resetLimits(){lastDownload.clear();}
 /** Baixou a versão nova há pouco: o "sair" que vem logo depois é o app fechando para se atualizar. */
 function downloadedRecently(deviceId,now=Date.now()){const last=lastDownload.get(deviceId)||0;return last>0&&now-last<DOWNLOAD_GAP_MS;}
 
-module.exports={installer,offer,startDownload,newer,inMatchWindow,resetLimits,downloadedRecently,MIN_UPDATER,DOWNLOAD_GAP_MS};
+module.exports={installer,offer,startDownload,newer,inMatchWindow,resetLimits,downloadedRecently,signatureOk,signedText,setTestPublicKey,UPDATE_PUBLIC_KEY,MIN_UPDATER,DOWNLOAD_GAP_MS};

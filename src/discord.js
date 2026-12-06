@@ -173,20 +173,26 @@ async function sendAffiliateApplication(message,channelId) {
   catch(error) { console.warn("[Afiliado] envio",error.message); throw new Error("O bot não conseguiu publicar no canal de afiliados."); }
 }
 // Hidra AC: alerta grave no canal da staff. Nunca lança (o app do jogador não pode falhar por isso).
+// Auditoria 2026-12-06: título e campos levam texto do PC do jogador (nome do PC, detalhe do achado) e passam por
+// discordText (sem link mascarado nem markdown). A menção ao cargo sai no máximo 1 vez a cada 10 min (todos os PCs
+// somados); dentro desse tempo o alerta chega igual, só que sem marcar ninguém.
 async function sendHidraAlert(alert) {
   if(!config.hidraChannel || !client.isReady()) return false;
+  const mentionAt=sendHidraAlert.lastMention||0;
   try {
     const channel=await client.channels.fetch(config.hidraChannel);
     if(!channel?.isTextBased()) return false;
-    const embed=new EmbedBuilder().setColor(0xf43f5e).setTitle(String(alert.title).slice(0,250))
-      .addFields(alert.fields.map(([name,value])=>({name:String(name).slice(0,250),value:String(value||"—").slice(0,1000)})))
+    const embed=new EmbedBuilder().setColor(0xf43f5e).setTitle(discordText(String(alert.title)).slice(0,250))
+      .addFields(alert.fields.map(([name,value])=>({name:discordText(String(name)).slice(0,250),value:discordText(String(value||"—")).slice(0,1000)})))
       .setFooter({text:String(alert.footer||"Hidra AC · quem decide é a staff (só arquivo \"Hacker confirmado\" bane sozinho)").slice(0,200)}).setTimestamp(new Date());
     if(alert.url) embed.setURL(alert.url);
     // Discord em camadas (Fase 3): só o urgente (alert.mention) marca o cargo da staff; o resto chega calado.
-    const role=alert.mention&&/^\d{16,22}$/.test(config.hidraStaffRole||"")?config.hidraStaffRole:"";
+    const now=Date.now();
+    const role=alert.mention&&/^\d{16,22}$/.test(config.hidraStaffRole||"")&&now-mentionAt>=10*60000?config.hidraStaffRole:"";
+    if(role) sendHidraAlert.lastMention=now;
     await channel.send(role?{content:`<@&${role}>`,embeds:[embed],allowedMentions:{roles:[role]}}:{embeds:[embed],allowedMentions:{parse:[]}});
     return true;
-  } catch(error) { console.warn("[Hidra] alerta no Discord",error.message); return false; }
+  } catch(error) { sendHidraAlert.lastMention=mentionAt; console.warn("[Hidra] alerta no Discord",error.message); return false; }
 }
 // Hidra AC: painel público de download. Só leva para a página /hidra do site (o arquivo exige login).
 function hidraDownloadPanel(baseUrl,inst) {

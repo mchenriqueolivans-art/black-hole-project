@@ -36,12 +36,8 @@ function installer(base=dir()){
 function stream(res,inst,headers){
   res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":`attachment; filename="${FILE_NAME}"`,
     "Content-Length":String(inst.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex"}));
-  (async()=>{
-    try{for(const file of inst.files){
-      for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
-    }res.end();}
-    catch(error){console.error("[HERMES-TESTE] download:",error.message);res.destroy();}
-  })();
+  // Fecha o arquivo se o download for cancelado (auditoria 2026-12-06).
+  return require("./http-kit").streamFiles(res,inst.files,"[HERMES-TESTE] download:");
 }
 
 const SEM_ACESSO="🔒 Você não tem acesso para baixar a versão de teste do Hermes Optimizer.";

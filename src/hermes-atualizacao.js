@@ -68,12 +68,8 @@ function stream(res,p,headers,fileName=FILE_NAME){
   const name=/^[A-Za-z0-9._-]{1,80}$/.test(String(fileName))?fileName:FILE_NAME;
   res.writeHead(200,headers({"Content-Type":"application/zip","Content-Disposition":`attachment; filename="${name}"`,
     "Content-Length":String(p.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex","X-Hermes-Versao":p.version}));
-  (async()=>{
-    try{for(const file of p.files){
-      for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
-    }res.end();}
-    catch(error){console.error("[HERMES-ATT] download:",error.message);res.destroy();}
-  })();
+  // Fecha o arquivo se o download for cancelado (auditoria 2026-12-06).
+  return require("./http-kit").streamFiles(res,p.files,"[HERMES-ATT] download:");
 }
 
 module.exports={pkg,newer,offer,stream,signedText,dir,FILE_NAME};

@@ -71,7 +71,7 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   const found=await api("/api/ac/achados",{boot_id:"boot-http-0001",findings:[{code:"DRIVER_MATCH",severity:"high",label:"Driver do Cheat Engine",detail:"dbk64.sys"}]},token);
   assert.deepEqual(await found.json(),{ok:true,accepted:1});
 
-  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(400,9)]);
+  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(400,9),Buffer.from([0xFF,0xD9])]);
   const shot=await fetch(base+"/api/ac/print",{method:"POST",headers:{"Content-Type":"image/jpeg",Authorization:"Bearer "+token,"X-AC-Reason":"achado"},body:jpeg});
   assert.equal(shot.status,200);
   const {id:printId}=await shot.json();
@@ -181,7 +181,7 @@ test("aba Telas mostra o último print de cada PC e marca tela preta",async()=>{
   const {code}=hidra.createPairCode(org);
   const {token}=hidra.pair({code,hwid:{machine:hex("tela")},device_name:"PC-TELA",app_version:"1.0.0"});
   await api("/api/ac/sinal",{seq:1,boot_id:"boot-tela-0001",state:"protegido",game:{id:"valorant",running:true}},token);
-  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(300,3)]);
+  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(300,3),Buffer.from([0xFF,0xD9])]);
   const up=await fetch(base+"/api/ac/print",{method:"POST",headers:{"Content-Type":"image/jpeg",Authorization:"Bearer "+token,"X-AC-Reason":"periodico","X-AC-Note":"tela-preta"},body:jpeg});
   assert.equal(up.status,200);
   const html=await (await get("/admin/hidra?aba=telas",sOrg)).text();
@@ -200,7 +200,20 @@ test("página única /hidra: botão Baixar com login, links antigos levam a ela 
   const {installerDir}=require("../src/routes/hidra");
   const dir=installerDir();fs.mkdirSync(dir,{recursive:true});
   const whole=Buffer.alloc(1000,1);
-  fs.writeFileSync(path.join(dir,"HidraAC.exe"),whole);
+  // Auditoria 2026-12-06: só o índice assinado pelo dono vale (aqui, com uma chave do próprio teste).
+  const up=require("../src/hidra-atualizacao");
+  const {publicKey,privateKey}=crypto.generateKeyPairSync("ec",{namedCurve:"P-256"});
+  up.setTestPublicKey(publicKey.export({type:"spki",format:"der"}).toString("base64"));
+  const index={version:"1.20.0",size:whole.length,sha256:crypto.createHash("sha256").update(whole).digest("hex"),parts:["HidraAC.exe.001"]};
+  index.sig=crypto.sign("sha256",Buffer.from(up.signedText(index)),{key:privateKey,dsaEncoding:"ieee-p1363"}).toString("base64");
+  fs.writeFileSync(path.join(dir,"HidraAC.exe.001"),whole);
+  fs.writeFileSync(path.join(dir,"HidraAC.json"),JSON.stringify({...index,sig:"A".repeat(86)+"=="}));
+  const warn=console.warn;console.warn=()=>{};
+  try{
+    assert.doesNotMatch(await (await get("/hidra",sAna)).text(),/href="\/hidra\/arquivo"/,"assinatura errada: sem botão");
+    assert.equal((await get("/hidra/arquivo",sAna)).status,503,"assinatura errada: não serve o arquivo");
+  }finally{console.warn=warn;}
+  fs.writeFileSync(path.join(dir,"HidraAC.json"),JSON.stringify(index));
   try{
     const html=await (await get("/hidra",sAna)).text();
     assert.match(html,/href="\/hidra\/arquivo"/,"botão de baixar");
@@ -219,7 +232,7 @@ test("página única /hidra: botão Baixar com login, links antigos levam a ela 
     assert.equal(ok.headers.get("content-disposition"),'attachment; filename="HidraAC.exe"');
     assert.ok(Buffer.from(await ok.arrayBuffer()).equals(whole));
     assert.ok(require("../src/store").row("SELECT 1 x FROM audit_logs WHERE event='hidra.download'"),"download registrado");
-  }finally{fs.rmSync(path.join(dir,"HidraAC.exe"));}
+  }finally{for(const f of ["HidraAC.exe.001","HidraAC.json"])fs.rmSync(path.join(dir,f));up.setTestPublicKey(null);}
 });
 
 test("sem o cargo do Discord, /hidra e o arquivo dizem que não tem acesso",async()=>{
