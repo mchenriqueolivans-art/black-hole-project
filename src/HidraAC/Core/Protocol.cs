@@ -129,12 +129,18 @@ public sealed class HeartbeatResponse
     public UpdateOffer? Atualizacao { get; set; }
 }
 
-/// <summary>v1.18: {version, sha256, size} do instalador oficial publicado.</summary>
+/// <summary>v1.18: {version, sha256, size} do instalador oficial publicado (+ "sig" desde a correcao de 2026-12-06).</summary>
 public sealed class UpdateOffer
 {
     public string Version { get; set; } = "";
     public string Sha256 { get; set; } = "";
     public long Size { get; set; }
+    /// <summary>
+    /// Assinatura do dono (ECDSA P-256/SHA-256, IEEE P1363, base64) sobre "hidra-update|v1|{version}|{sha256}|{size}".
+    /// O site so repassa o campo "sig" do HidraAC.json; sem ela o app recusa a oferta (ver UpdateRules).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Sig { get; set; }
 }
 
 /// <summary>v1.17: POST /api/ac/amostra em JSON quando nao deu para mandar o arquivo pedido.</summary>

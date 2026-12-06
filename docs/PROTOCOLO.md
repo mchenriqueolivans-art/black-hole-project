@@ -1594,3 +1594,14 @@ No `POST /api/ac/sinal`, a resposta traz `atualizacao: {"version":"1.17.0","sha2
 
 ### Publicar uma versão nova
 Igual a antes: partes `data/hidra/HidraAC.exe.NNN` e por último o índice `data/hidra/HidraAC.json`. Os PCs com 1.16.0+ passam para ela no próximo sinal parado.
+
+### Assinatura da oferta (correção de segurança, 2026-12-06)
+Antes o app só conferia o arquivo contra o `sha256` que o **mesmo** site mandava: quem invadisse o site (conta da Square, deploy, falha de escrita) trocava o exe e o índice e rodava código como administrador em todos os PCs. Agora:
+- O índice `data/hidra/HidraAC.json` leva também `"sig"`: assinatura **ECDSA P-256 / SHA-256**, formato **IEEE P1363** (r‖s, 64 bytes), em **base64**, sobre o texto exato (UTF-8):
+  `hidra-update|v1|{version}|{sha256}|{size}` — `version` com 3 partes (`1.17.0`; `1.17.0.0` vira `1.17.0`), `sha256` em hex minúsculo, `size` em decimal.
+- A chave **pública** fica embutida no app (`UpdateRules.UpdatePublicKey`, SubjectPublicKeyInfo DER em base64). A chave **privada** fica só com o dono, fora da Square Cloud, do GitHub e do chat (padrão: `Backups\HIDRA_UPDATE_KEY-GUARDAR-FORA-DO-SERVIDOR.pem`).
+- O site **nunca assina**: só repassa o `sig` do índice na oferta do sinal: `atualizacao: {"version","sha256","size","sig"}`.
+- O app recusa a oferta **antes de baixar** se `sig` faltar, não for base64, for de outra chave ou não bater com versão/sha/tamanho. O resto da conferência (tamanho, impressão digital e versão do exe baixado, e de novo antes de abrir) continua igual.
+- Assinar (no PC do dono, depois de gerar as partes e o índice, antes de subir o índice):
+  `node tools/assinar-atualizacao.js <caminho>\HidraAC.json [chave.pem]` — confere a chave contra a pública do app, confere as partes `HidraAC.exe.NNN` ao lado do índice (sha256 e tamanho) quando estão lá, e grava `"sig"` no índice. Nunca imprime a chave. `node tools/assinar-atualizacao.js --conferir-chave [chave.pem]` só diz se a chave é a certa.
+- Transição: os PCs com 1.16.x ainda não conferem a assinatura; a primeira versão com a conferência chega a eles pelo caminho antigo (índice com ou sem `sig`, o 1.16.x ignora o campo). Dali em diante, oferta sem `sig` válido não instala.

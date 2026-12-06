@@ -37,18 +37,62 @@ internal static class R25AtualizacaoTests
     {
         t.Group("Atualizacao 1.16.0: so oferta valida e mais nova");
         var cur = new Version(1, 16, 0, 0);
-        UpdateOffer O(string v, string sha, long size) => new() { Version = v, Sha256 = sha, Size = size };
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var pub = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
+        // assina os valores ja normalizados (o que o tools/assinar-atualizacao.js faz)
+        UpdateOffer O(string v, string sha, long size)
+        {
+            var o = new UpdateOffer { Version = v, Sha256 = sha, Size = size };
+            if (UpdateRules.TryVersion(v, out var nv)) o.Sig = Sign(key, nv.ToString(3), FingerprintRules.NormalizeSha(sha), size);
+            return o;
+        }
         var sha = new string('B', 64);
-        var ok = UpdateRules.Clean(O("1.17.0", sha, 70 * Mb), cur);
+        var ok = UpdateRules.Clean(O("1.17.0", sha, 70 * Mb), cur, pub);
         t.True(ok is { Version: "1.17.0" } && ok.Sha256 == sha.ToLowerInvariant(), "1.17.0 > 1.16.0.0, sha em minusculas");
-        t.True(UpdateRules.Clean(O("1.16.0", sha, 70 * Mb), cur) is null, "mesma versao: nada");
-        t.True(UpdateRules.Clean(O("1.15.9", sha, 70 * Mb), cur) is null, "nunca rebaixa");
-        t.True(UpdateRules.Clean(O("1.17.0", "C:\\x.exe", 70 * Mb), cur) is null, "impressao digital invalida");
-        t.True(UpdateRules.Clean(O("1.17.0", sha, 500), cur) is null, "pequeno demais para ser o Hidra");
-        t.True(UpdateRules.Clean(O("1.17.0", sha, 300 * Mb), cur) is null, "grande demais");
-        t.True(UpdateRules.Clean(O("abc", sha, 70 * Mb), cur) is null, "versao que nao e numero");
-        t.True(UpdateRules.Clean(null, cur) is null, "sem oferta");
+        t.True(UpdateRules.Clean(O("1.16.0", sha, 70 * Mb), cur, pub) is null, "mesma versao: nada");
+        t.True(UpdateRules.Clean(O("1.15.9", sha, 70 * Mb), cur, pub) is null, "nunca rebaixa");
+        t.True(UpdateRules.Clean(O("1.17.0", "C:\\x.exe", 70 * Mb), cur, pub) is null, "impressao digital invalida");
+        t.True(UpdateRules.Clean(O("1.17.0", sha, 500), cur, pub) is null, "pequeno demais para ser o Hidra");
+        t.True(UpdateRules.Clean(O("1.17.0", sha, 300 * Mb), cur, pub) is null, "grande demais");
+        t.True(UpdateRules.Clean(O("abc", sha, 70 * Mb), cur, pub) is null, "versao que nao e numero");
+        t.True(UpdateRules.Clean(null, cur, pub) is null, "sem oferta");
+
+        t.Group("Seguranca: oferta de atualizacao so com assinatura do dono (chave presa no app)");
+        var good = O("1.17.0", sha, 70 * Mb);
+        t.True(UpdateRules.Clean(good, cur, pub) is { Sig: not null }, "assinada pela chave certa: aceita (e guarda a assinatura)");
+        t.True(UpdateRules.Clean(new UpdateOffer { Version = "1.17.0", Sha256 = sha, Size = 70 * Mb }, cur, pub) is null, "sem sig: recusada antes de baixar");
+        t.True(UpdateRules.Clean(new UpdateOffer { Version = "1.17.0", Sha256 = sha, Size = 70 * Mb, Sig = "" }, cur, pub) is null, "sig vazia: recusada");
+        t.True(UpdateRules.Clean(new UpdateOffer { Version = "1.17.0", Sha256 = sha, Size = 70 * Mb, Sig = "nao e base64!" }, cur, pub) is null, "sig que nao e base64: recusada");
+        t.True(UpdateRules.Clean(new UpdateOffer { Version = "1.17.0", Sha256 = sha, Size = 70 * Mb, Sig = new string('A', 300) }, cur, pub) is null, "sig gigante: recusada");
+        using (var other = ECDsa.Create(ECCurve.NamedCurves.nistP256))
+        {
+            var forged = new UpdateOffer { Version = "1.17.0", Sha256 = sha, Size = 70 * Mb, Sig = Sign(other, "1.17.0", sha.ToLowerInvariant(), 70 * Mb) };
+            t.True(UpdateRules.Clean(forged, cur, pub) is null, "assinada por outra chave (site invadido): recusada");
+        }
+        t.True(UpdateRules.Clean(new UpdateOffer { Version = "1.18.0", Sha256 = sha, Size = 70 * Mb, Sig = good.Sig }, cur, pub) is null, "assinatura de outra versao: recusada");
+        t.True(UpdateRules.Clean(new UpdateOffer { Version = "1.17.0", Sha256 = new string('c', 64), Size = 70 * Mb, Sig = good.Sig }, cur, pub) is null, "assinatura de outro arquivo (sha): recusada");
+        t.True(UpdateRules.Clean(new UpdateOffer { Version = "1.17.0", Sha256 = sha, Size = 70 * Mb + 1, Sig = good.Sig }, cur, pub) is null, "assinatura de outro tamanho: recusada");
+        t.True(UpdateRules.Clean(new UpdateOffer { Version = "1.17.0.0", Sha256 = sha, Size = 70 * Mb, Sig = good.Sig }, cur, pub) is { Version: "1.17.0" }, "versao com 4 partes assina como 3 partes");
+        t.True(UpdateRules.Clean(good, cur) is null, "assinatura de chave de teste nao passa na chave embutida");
+        t.Eq(UpdateRules.SignedText("1.17.0", "ab", 73400320), "hidra-update|v1|1.17.0|ab|73400320", "texto assinado");
+        using (var embedded = ECDsa.Create())
+        {
+            embedded.ImportSubjectPublicKeyInfo(Convert.FromBase64String(UpdateRules.UpdatePublicKey), out _);
+            t.Eq(embedded.KeySize, 256, "chave embutida e P-256 e abre");
+        }
+        // vetor gerado pelo Node (crypto.sign, dsaEncoding ieee-p1363), o mesmo formato do tools/assinar-atualizacao.js
+        const string NodePub = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnGeeHSxUTFUzW74qiQsNR1npCPCMG3k0sCXqU+mjaF8s1utgHzznnxap/36R16Ur57EskSlsaAZDa0KFuGYc9A==";
+        const string NodeSha = "b3643979d43a58037597433b101c91922d1b484a6ed714c7775535e3d8707d05";
+        const string NodeSig = "FZvdjZrxGcDjt57V31LIVE15uw39npuLZesqv35q0Zr3S42QJgkLnDPSa0lwF3ApmVjg65w84YgiG/ul9QIDZw==";
+        t.True(UpdateRules.SignatureOk("1.17.0", NodeSha, 2200000, NodeSig, NodePub), "assinatura feita pelo script do Node confere no app");
+        t.False(UpdateRules.SignatureOk("1.17.0", NodeSha, 2200001, NodeSig, NodePub), "vetor do Node com outro tamanho: nao confere");
+        t.True(Json.Deserialize<HeartbeatResponse>("{\"atualizacao\":{\"version\":\"1.17.0\",\"sha256\":\"" + NodeSha + "\",\"size\":2200000,\"sig\":\"" + NodeSig + "\"}}")?.Atualizacao?.Sig == NodeSig,
+            "campo sig lido do sinal");
     }
+
+    private static string Sign(ECDsa key, string version, string sha, long size)
+        => Convert.ToBase64String(key.SignData(System.Text.Encoding.UTF8.GetBytes(UpdateRules.SignedText(version, sha, size)),
+            HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
 
     private static void Quando(T t)
     {

@@ -7,6 +7,9 @@ namespace HidraAC.Core;
 ///  - nunca com jogo aberto, analise da staff, teste de menu ou banimento na tela; o servidor ja filtra, o app confere de novo;
 ///  - no maximo uma tentativa a cada 30 min (download que falhou nao vira laco);
 ///  - o arquivo baixado so vale se tamanho, impressao digital e versao do exe baterem com a oferta.
+///  - (seguranca, 2026-12-06) a oferta so vale com "sig" = assinatura ECDSA P-256 do dono (chave privada fora do
+///    servidor; aqui so a publica). Sem assinatura valida nada e baixado: quem invadir o site nao consegue mandar um
+///    exe dele para os PCs. Assinar: tools/assinar-atualizacao.js.
 /// Depois de conferido: o app fecha pelo caminho normal ("sair") e abre o exe novo com --esperar=&lt;pid&gt;; ele espera
 /// este processo terminar e o Installer copia para Arquivos de Programas (nunca rebaixa).
 /// </summary>
@@ -18,15 +21,52 @@ public static class UpdateRules
     public const string StagingDir = "atualizacao";
     public const string WaitFlag = "--esperar=";
 
-    /// <summary>Oferta usavel (normalizada) ou null.</summary>
-    public static UpdateOffer? Clean(UpdateOffer? offer, Version? current)
+    /// <summary>
+    /// Chave publica de atualizacao (ECDSA P-256, SubjectPublicKeyInfo DER em base64). A privada fica so com o dono,
+    /// fora da Square Cloud e do GitHub.
+    /// </summary>
+    public const string UpdatePublicKey =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2y4Gm15lPqzmC6YuYglF6VZ/8uTxCrkYWxU/+lNimlReoCCuhR+U5PbAuQ6uyN2CVLpCG/fzdreO8Zh4ARvhbg==";
+
+    /// <summary>Texto assinado: "hidra-update|v1|{versao 3 partes}|{sha256 hex minusculo}|{tamanho decimal}".</summary>
+    public static string SignedText(string version, string sha256, long size)
+        => "hidra-update|v1|" + version + "|" + sha256 + "|" + size.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Assinatura (ECDSA P-256/SHA-256, IEEE P1363, base64) confere com a chave publica (padrao: a embutida)?</summary>
+    public static bool SignatureOk(string version, string sha256, long size, string? sig, string? publicKey = null)
+    {
+        if (string.IsNullOrWhiteSpace(sig) || sig.Length > 200) return false;
+        try
+        {
+            var raw = Convert.FromBase64String(sig.Trim());
+            if (raw.Length != 64) return false; // P-256 em IEEE P1363: r||s com 32 bytes cada
+            using var ec = System.Security.Cryptography.ECDsa.Create();
+            ec.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey ?? UpdatePublicKey), out _);
+            if (ec.KeySize != 256) return false;
+            var data = System.Text.Encoding.UTF8.GetBytes(SignedText(version, sha256, size));
+            return ec.VerifyData(data, raw, System.Security.Cryptography.HashAlgorithmName.SHA256,
+                System.Security.Cryptography.DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        }
+        catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Oferta usavel (normalizada) ou null. So passa com assinatura valida sobre os valores normalizados
+    /// ('publicKey' so muda nos testes).
+    /// </summary>
+    public static UpdateOffer? Clean(UpdateOffer? offer, Version? current, string? publicKey = null)
     {
         if (offer is null || current is null) return null;
         var sha = FingerprintRules.NormalizeSha(offer.Sha256);
         if (sha.Length == 0) return null;
         if (offer.Size < MinBytes || offer.Size > MaxBytes) return null;
         if (!TryVersion(offer.Version, out var v) || v <= Normalize(current)) return null;
-        return new UpdateOffer { Version = v.ToString(3), Sha256 = sha, Size = offer.Size };
+        var version = v.ToString(3);
+        if (!SignatureOk(version, sha, offer.Size, offer.Sig, publicKey)) return null;
+        return new UpdateOffer { Version = version, Sha256 = sha, Size = offer.Size, Sig = offer.Sig!.Trim() };
     }
 
     public readonly record struct Context(bool RunningInstalled, bool TestBuild, bool GameOpen, bool Review, bool Probing, bool Banned);

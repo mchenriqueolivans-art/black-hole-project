@@ -331,6 +331,18 @@ dotnet publish src/HidraAC/HidraAC.csproj -c Release -r win-x64 \
 Sai `dist/HidraAC.exe` (~70 MB, não precisa instalar .NET). Ele pede administrador ao abrir.
 Para um .exe de teste que não pede administrador, some `-p:HidraTestManifest=true` e use outra pasta em `-o`.
 
+**Atualização automática: assinar o índice.** Depois de gerar as partes `HidraAC.exe.NNN` e o `HidraAC.json`, e
+antes de subir o índice, assine no PC do dono (a chave privada nunca vai para o servidor nem para o GitHub):
+
+```bash
+node tools/assinar-atualizacao.js caminho/para/HidraAC.json            # usa a chave padrão em Backups
+node tools/assinar-atualizacao.js caminho/para/HidraAC.json outra.pem  # ou outra chave
+node tools/assinar-atualizacao.js --conferir-chave                     # só confere se a chave é a do app
+```
+
+Ele grava o campo `"sig"` no índice. O app recusa oferta sem assinatura válida antes de baixar. Detalhes em
+`docs/PROTOCOLO.md`, v1.18 · "Assinatura da oferta".
+
 ## Como rodar contra um servidor local
 
 ```bash
