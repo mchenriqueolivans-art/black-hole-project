@@ -47,7 +47,8 @@ function cardModal({own=true,profileId=""}={}){
      <p class="bh-muted">Imagem pronta para o story do Instagram e do WhatsApp. Só números reais do site.</p>
      <div class="bh-ph-card-stage"><img src="${src}" width="1080" height="1350" alt="Cartão de jogador" loading="lazy" decoding="async"></div>
      <div class="bh-modal-actions"><a class="bh-btn" href="${src}?baixar=1" download>Baixar imagem</a>
-       ${profileId?`<button class="bh-btn" data-variant="ghost" type="button" data-bh-copy="/perfil/${id}" data-bh-copy-ok="Link do perfil copiado!">Copiar link do perfil</button>`:""}</div></div>`)}</dialog>`;
+       ${own?`<a class="bh-btn" data-variant="ghost" href="/minha-conta/configuracoes#links">Abrir Links</a>`
+         :profileId?`<button class="bh-btn" data-variant="ghost" type="button" data-bh-copy="/perfil/${id}" data-bh-copy-ok="Link do perfil copiado!">Copiar link do perfil</button>`:""}</div></div>`)}</dialog>`;
 }
 
 /** Formulário das funções e horários (aba Ficha pro, só o dono). */
