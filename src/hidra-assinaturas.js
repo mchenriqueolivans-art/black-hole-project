@@ -299,9 +299,11 @@ function addFiles(device,body,{now=Date.now()}={}){
       const name=clip(f.name,160),path=clip(f.path,400),signer=clip(f.signer,120);
       const size=Number.isSafeInteger(Number(f.size))&&Number(f.size)>=0?Number(f.size):0;
       const source=SOURCES.has(f.source)?f.source:"process";
-      store.run(`INSERT INTO hidra_files(sha256,first_name,size,signer,first_seen,last_seen) VALUES(?,?,?,?,?,?)
-        ON CONFLICT(sha256) DO UPDATE SET last_seen=excluded.last_seen,signer=CASE WHEN hidra_files.signer='' THEN excluded.signer ELSE hidra_files.signer END`,
-        sha,name,size,signer,now,now);
+      // Auditoria 2026-12-06: o assinante mandado por UM PC não vira dado global do arquivo (um PC qualquer marcava o
+      // hash de um cheat como "assinado" e desligava o banimento automático para todos). Ele vale só para este envio.
+      store.run(`INSERT INTO hidra_files(sha256,first_name,size,signer,first_seen,last_seen) VALUES(?,?,?,'',?,?)
+        ON CONFLICT(sha256) DO UPDATE SET last_seen=excluded.last_seen`,
+        sha,name,size,now,now);
       store.run(`INSERT INTO hidra_file_sightings(sha256,device_id,discord_id,name,path,source,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?)
         ON CONFLICT(sha256,device_id) DO UPDATE SET last_seen=excluded.last_seen,name=excluded.name,path=excluded.path,source=excluded.source`,
         sha,device.id,device.discord_id,name,path,source,now,now);
@@ -341,7 +343,8 @@ function autoBan(device,list,now){
   if(hidra.activeBan({discordId:device.discord_id}))return false;
   const hit=list.find(h=>{
     if(!h.sig.auto_ban)return false;
-    if(h.signer||store.row("SELECT signer FROM hidra_files WHERE sha256=?",h.sha)?.signer)return false;
+    // Só a assinatura que ESTE PC mandou agora (o valor global do arquivo pode ter vindo de outro PC).
+    if(h.signer)return false;
     if(hidra.trustedPath(h.detail))return false;
     const n=store.row("SELECT COUNT(DISTINCT discord_id) n FROM hidra_file_sightings WHERE sha256=?",h.sha).n;
     return n<=AUTO_BAN_MAX_ACCOUNTS;
@@ -383,14 +386,17 @@ function filesFor(discordId,limit=150){
     FROM hidra_file_sightings s JOIN hidra_files f ON f.sha256=s.sha256
     WHERE s.discord_id=? ORDER BY (f.signer='') DESC,s.last_seen DESC LIMIT ?`,String(discordId),limit);
 }
-/** Sugestões: sem assinatura digital, vistos em PCs de contas banidas e em no máximo 3 contas, ainda não marcados. */
+/**
+ * Sugestões: vistos em PCs de contas banidas e em no máximo 3 contas, ainda não marcados. Auditoria 2026-12-06: o
+ * assinante global podia ter vindo de um PC só (e esconder o cheat daqui); não filtra mais por ele.
+ */
 function suggestions(limit=50){
   return store.all(`SELECT f.sha256,f.first_name name,f.size,f.signer,f.last_seen,
       COUNT(DISTINCT s.discord_id) accounts,
       SUM(CASE WHEN EXISTS(SELECT 1 FROM hidra_bans b WHERE b.discord_id=s.discord_id AND b.kind='account' AND b.lifted_at IS NULL) THEN 1 ELSE 0 END) banned,
       MAX(s.path) path
     FROM hidra_files f JOIN hidra_file_sightings s ON s.sha256=f.sha256
-    WHERE f.signer='' AND NOT EXISTS(SELECT 1 FROM hidra_signatures g WHERE g.kind='hash' AND g.value=f.sha256 AND g.removed_at IS NULL)
+    WHERE NOT EXISTS(SELECT 1 FROM hidra_signatures g WHERE g.kind='hash' AND g.value=f.sha256 AND g.removed_at IS NULL)
     GROUP BY f.sha256 HAVING banned>0 AND accounts<=3 ORDER BY banned DESC,f.last_seen DESC LIMIT ?`,limit);
 }
 /** Impressão digital vista neste aparelho com este caminho (para o botão "Marcar como cheat" nos alertas). */
