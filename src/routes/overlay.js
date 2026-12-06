@@ -194,17 +194,8 @@ const FUNDOS=[[1,"Split","Arte do produto na metade direita, que troca junto com
   [4,"Synthwave","Chão de grade neon e o buraco negro como sol no horizonte.","h"],
   [5,"Hiperespaço","Estrelas passando em velocidade de dobra.","h"],
   [6,"Meteoros","Riscos de luz cruzando o céu na diagonal.","v"],
-  // 7 a 16: candidatos novos para a live em pé
-  [7,"Galáxia","Braços de uma galáxia girando devagar atrás do card.","v"],
-  [8,"Céu estrelado","Estrelas grandes piscando em camadas.","v"],
-  [9,"Fumaça","Fumaça roxa subindo do pé da tela.","v"],
-  [10,"Cidade neon","Prédios com janelas acesas e o buraco negro no céu.","v"],
-  [11,"Glitch","Linhas de TV e faixas coloridas falhando.","v"],
-  [12,"Ondas","Linhas de neon ondulando no pé da tela.","v"],
-  [13,"Cristais","Cristais brilhantes subindo e girando.","v"],
-  [14,"Plasma","Manchas de cor se misturando como lâmpada de lava.","v"],
-  [15,"Chuva digital","Colunas de luz caindo, estilo código.","v"],
-  [16,"Bokeh","Bolhas de luz desfocadas flutuando.","v"]];
+  [7,"Cristais","Cristais brilhantes subindo e girando.","v"],
+  [8,"Chuva digital","Colunas de luz caindo, estilo código.","v"]];
 const fundoServe=(n,fmt)=>FUNDOS.some(([v,,,f])=>v===n&&f.includes(fmt));
 const FUNDO_PADRAO=1;
 // Layouts prontos (as posições ficam no ui/overlay.js). Em pé usa A ou B.
