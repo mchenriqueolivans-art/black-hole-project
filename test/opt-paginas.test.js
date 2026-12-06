@@ -97,3 +97,36 @@ test("overlay: no gerador as artes das telas escondidas só baixam quando aparec
     assert.doesNotMatch(cena,/loading="lazy"/,url);
   }
 });
+
+test("perfil: selos em WebP com srcset 192/256 (256 = tamanho do PNG original, para tela 3x)",async()=>{
+  const id="4444444444444444444";
+  signIn(id,"Selos");
+  require("../src/profiles").saveProfile(id,"valorant",{nickname:"Selos",ingameId:"Selos#BR1",platform:"pc",region:"BR"});
+  const res=await get("/perfil/"+id);
+  assert.equal(res.status,200);
+  const html=await res.text();
+  const tags=[...html.matchAll(/<img class="award-image" [^>]+>/g)].map(m=>m[0]);
+  assert.equal(tags.length,6,"os 6 selos");
+  const nomes=["award-trophy","award-medal","player-award-america-2027","player-award-sup","player-award-mvp","player-award-legend"];
+  tags.forEach((tag,i)=>{
+    const n=nomes[i];
+    assert.match(attr(tag,"src"),new RegExp(`^/images/${n}\\.webp\\?v=[0-9a-f]{16}$`),n);
+    assert.match(attr(tag,"srcset"),new RegExp(`^/images/${n}-192\\.webp\\?v=[0-9a-f]{16} 192w, /images/${n}\\.webp\\?v=[0-9a-f]{16} 256w$`),n);
+    assert.equal(attr(tag,"sizes"),"86px");
+    assert.equal(attr(tag,"loading"),"lazy");
+    assert.doesNotMatch(tag,/\.png/,"o perfil não pede mais o PNG");
+  });
+  for(const n of nomes){
+    const png=fs.readFileSync(path.join(WEB,"images",n+".png"));
+    const big=fs.readFileSync(path.join(WEB,"images",n+".webp"));
+    const pw=png.readUInt32BE(16),ph=png.readUInt32BE(20);
+    assert.deepEqual(webpSize(big),{w:pw,h:ph},n+".webp no mesmo tamanho do PNG");
+    assert.ok(big.length<png.length,n+".webp mais leve que o PNG");
+    assertReduced(`images/${n}.webp`,`images/${n}-192.webp`,192);
+    for(const file of [n+".webp",n+"-192.webp"]){
+      const r=await get("/images/"+file);
+      assert.equal(r.status,200,file);
+      assert.equal(r.headers.get("content-type"),"image/webp");
+    }
+  }
+});
