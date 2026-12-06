@@ -211,6 +211,18 @@ const PUBLIC_FILES=Object.freeze({
   "images/loja/kit-fem-branco-1.webp":"image/webp",
   "images/loja/garrafa-1.webp":"image/webp",
   "images/loja/mochila-1.webp":"image/webp",
+  // As mesmas fotos com 512 px de largura (só reduzidas, sem recorte): o card da grade no celular tem ~170 px,
+  // então 512 px ainda cobre tela 3x. O navegador escolhe pelo srcset; tela maior continua com a de 768.
+  "images/loja/kit-masc-preto-1-512.webp":"image/webp",
+  "images/loja/kit-masc-branco-1-512.webp":"image/webp",
+  "images/loja/kit-casaco-masc-1-512.webp":"image/webp",
+  "images/loja/kit-casaco-masc-2-512.webp":"image/webp",
+  "images/loja/kit-casaco-fem-1-512.webp":"image/webp",
+  "images/loja/kit-casaco-fem-2-512.webp":"image/webp",
+  "images/loja/kit-casaco-fem-3-512.webp":"image/webp",
+  "images/loja/kit-fem-branco-1-512.webp":"image/webp",
+  "images/loja/garrafa-1-512.webp":"image/webp",
+  "images/loja/mochila-1-512.webp":"image/webp",
   "images/cursor-p3ninha.png":"image/png",
   // Hermes Optimizer (otimizador da BLACK HOLE) no destaque da loja e cursor de raio roxo (dono, 2026-12-03).
   "images/hermes-icone.webp":"image/webp",
