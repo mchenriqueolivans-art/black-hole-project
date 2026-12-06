@@ -1038,6 +1038,17 @@ const MIGRATIONS=Object.freeze([
     // (event+created_at). Custo: cada INSERT na auditoria grava 2 índices a mais (medido 0,82 → 0,86 ms, no ruído).
     up:db=>db.exec(`CREATE INDEX IF NOT EXISTS audit_logs_event_time ON audit_logs(event,created_at);
       CREATE INDEX IF NOT EXISTS audit_logs_entity_time ON audit_logs(entity_id,created_at);`)
+  },
+  {
+    version:48,
+    name:"hidra_indices_por_pc",
+    // 2026-12-06 (otimização do servidor): o painel do Hidra (Ao vivo e Telas recarregam a cada 10 s) e cada print
+    // enviado pelo app liam hidra_prints e hidra_findings por PC sem índice por device_id (varria a tabela).
+    // Os dois juntos: só o de prints não basta para o Ao vivo, que conta alertas abertos por PC. A versão
+    // (device_id,created_at) dos prints foi medida e ficou pior no Ao vivo (ordena numa árvore temporária).
+    // Custo: cada print e cada alerta gravado mantém 1 índice a mais.
+    up:db=>db.exec(`CREATE INDEX IF NOT EXISTS hidra_prints_device ON hidra_prints(device_id);
+      CREATE INDEX IF NOT EXISTS hidra_findings_device ON hidra_findings(device_id,status,severity);`)
   }
 ]);
 

@@ -90,3 +90,39 @@ test("todo evento do Hidra na auditoria é gravado em minúsculas (a faixa da me
   }
   assert.ok(seen>=30,"achou os eventos do Hidra ("+seen+")");
 });
+
+// ---- 2. Hidra por PC (migração 48) ---------------------------------------------------------------------
+/** Roda fn guardando o SQL que ela manda para o banco (store.row/all/run), para conferir o plano de verdade. */
+function captureSql(fn){
+  const seen=[],orig={row:store.row,all:store.all,run:store.run};
+  for(const k of Object.keys(orig))store[k]=(sql,...args)=>{seen.push([sql,args]);return orig[k](sql,...args);};
+  try{fn();}finally{Object.assign(store,orig);}
+  return seen;
+}
+test("migração 48: Ao vivo, Telas e envio de print leem por PC com índice",()=>{
+  const hidra=require("../src/hidra-ac");
+  const names=store.all("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name IN ('hidra_prints','hidra_findings')").map(r=>r.name);
+  assert.ok(names.includes("hidra_prints_device"));
+  assert.ok(names.includes("hidra_findings_device"));
+  const sqls=captureSql(()=>{
+    hidra.liveBoard({});
+    hidra.latestScreens({});
+    hidra.checkStorage({id:1,discord_id:"1"},1000,{now:Date.now()});
+  });
+  const live=sqls.find(([s])=>/open_alerts/.test(s));
+  const p1=plan(live[0],...live[1]);
+  assert.match(p1,/hidra_findings_device/,p1);
+  assert.match(p1,/hidra_prints_device/,p1);
+  assert.doesNotMatch(p1,/SCAN (f|p|hidra_prints|hidra_findings)\b(?! USING)/,p1);
+  const wall=sqls.find(([s])=>/MAX\(id\) FROM hidra_prints GROUP BY device_id/.test(s));
+  const p2=plan(wall[0],...wall[1]);
+  assert.match(p2,/hidra_prints_device/,p2);
+  assert.doesNotMatch(p2,/SCAN hidra_prints(?! USING)/,p2);
+  const day=sqls.find(([s])=>/FROM hidra_prints WHERE created_at>\? AND device_id=\?/.test(s));
+  const p3=plan(day[0],...day[1]);
+  assert.match(p3,/hidra_prints_device/,p3);
+  // Último print do PC (intervalo mínimo entre prints) também pelo índice novo.
+  const p4=plan(inSource("src/hidra-ac.js","SELECT created_at FROM hidra_prints WHERE device_id=? ORDER BY id DESC LIMIT 1"),1);
+  assert.match(p4,/hidra_prints_device/,p4);
+  assert.doesNotMatch(p4,/TEMP B-TREE/,p4);
+});
