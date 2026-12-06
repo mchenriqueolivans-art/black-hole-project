@@ -71,11 +71,26 @@ function joinWithCode(ctx){
   catch(error){if(error&&error.badCode)codeFailed(keys,now);throw error;}
 }
 
+/*
+ * Busca de jogadores (auditoria, 2026-12-06): no máximo 30 por minuto por conta, nas duas rotas
+ * (global e por jogo), para ninguém varrer a lista de contas.
+ */
+const searchLimiter=require("../rate-limit").createLimiter({limit:30,maxKeys:20000});
+function searchPlayers(ctx,gameId){
+  const limit=searchLimiter.hit(String(me(ctx)));
+  if(!limit.ok){
+    const error=new HttpError(429,"rate_limited","Muitas buscas em pouco tempo. Aguarde um minuto e tente de novo.");
+    error.headers={"Retry-After":String(limit.retryAfter)};
+    throw error;
+  }
+  return {players:social.searchPlayers(me(ctx),gameId,ctx.query.get("q"))};
+}
+
 const SOCIAL_ROUTES=[
   // Chat global (dono, 2026-12-02): amigos valem para todos os jogos; a lista traz também cada guilda da pessoa.
   {method:"GET",pattern:/^\/api\/social\/resumo$/,access:"member",run:safe(ctx=>({summary:social.summary(me(ctx))}))},
   {method:"GET",pattern:/^\/api\/social\/conversas$/,access:"member",run:safe(ctx=>({...social.friends(me(ctx)),guilds:social.myGuilds(me(ctx))}))},
-  {method:"GET",pattern:/^\/api\/social\/buscar$/,access:"member",run:safe(ctx=>({players:social.searchPlayers(me(ctx),null,ctx.query.get("q"))}))},
+  {method:"GET",pattern:/^\/api\/social\/buscar$/,access:"member",run:safe(ctx=>searchPlayers(ctx,null))},
   {method:"POST",pattern:/^\/api\/social\/amigos$/,access:"member",write:true,run:safe(ctx=>social.requestFriend(me(ctx),null,String(body(ctx).alvo||"")))},
   {method:"POST",pattern:new RegExp(`^/api/social/amigos/${USER}/responder$`),access:"member",write:true,run:safe(ctx=>social.answerFriend(me(ctx),null,ctx.params[0],body(ctx).aceitar===true))},
   {method:"DELETE",pattern:new RegExp(`^/api/social/amigos/${USER}$`),access:"member",write:true,run:safe(ctx=>({removed:social.removeFriend(me(ctx),null,ctx.params[0])}))},
@@ -87,7 +102,7 @@ const SOCIAL_ROUTES=[
   // Tempo real (servidor do chat): senha de 2 minutos para abrir a conexão; sem configuração, enabled:false.
   {method:"GET",pattern:/^\/api\/social\/tempo-real$/,access:"member",run:safe(ctx=>{const t=require("../realtime").token(me(ctx));return t?{enabled:true,...t}:{enabled:false};})},
   {method:"GET",pattern:new RegExp(`^/api/social/${GAME}/amigos$`),access:"member",run:safe(ctx=>({...social.friends(me(ctx),ctx.params[0]),...social.guildRoster(me(ctx),ctx.params[0])}))},
-  {method:"GET",pattern:new RegExp(`^/api/social/${GAME}/buscar$`),access:"member",run:safe(ctx=>({players:social.searchPlayers(me(ctx),ctx.params[0],ctx.query.get("q"))}))},
+  {method:"GET",pattern:new RegExp(`^/api/social/${GAME}/buscar$`),access:"member",run:safe(ctx=>searchPlayers(ctx,ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/social/${GAME}/amigos$`),access:"member",write:true,run:safe(ctx=>social.requestFriend(me(ctx),ctx.params[0],String(body(ctx).alvo||"")))},
   {method:"POST",pattern:new RegExp(`^/api/social/${GAME}/amigos/${USER}/responder$`),access:"member",write:true,run:safe(ctx=>social.answerFriend(me(ctx),ctx.params[0],ctx.params[1],body(ctx).aceitar===true))},
   {method:"DELETE",pattern:new RegExp(`^/api/social/${GAME}/amigos/${USER}$`),access:"member",write:true,run:safe(ctx=>({removed:social.removeFriend(me(ctx),ctx.params[0],ctx.params[1])}))},

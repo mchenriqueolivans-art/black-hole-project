@@ -58,7 +58,26 @@ function block(me,other){
   return true;
 }
 function unblock(me,other){store.run("DELETE FROM user_blocks WHERE blocker_id=? AND blocked_id=?",String(me),String(other));return true;}
-function blockedList(me){return store.all("SELECT blocked_id FROM user_blocks WHERE blocker_id=? ORDER BY created_at DESC",String(me)).map(r=>person(r.blocked_id,null));}
+function blockedList(me){return store.all("SELECT blocked_id FROM user_blocks WHERE blocker_id=? ORDER BY created_at DESC",String(me)).map(r=>personFor(me,r.blocked_id,null));}
+
+/*
+ * Presença só para quem tem motivo de ver (auditoria, 2026-12-06): amigo aceito ou colega da mesma
+ * guilda. Para os outros (busca, pedidos pendentes, bloqueados) vai online:null e o chat esconde a bolinha.
+ */
+function sharesGuild(a,b){
+  return Boolean(store.row(`SELECT 1 FROM esports_guild_members x JOIN esports_guild_members y ON y.guild_id=x.guild_id
+    WHERE x.discord_id=? AND y.discord_id=? LIMIT 1`,String(a),String(b)));
+}
+function canSeePresence(viewer,other){
+  if(String(viewer)===String(other))return true;
+  if(isBlocked(viewer,other))return false;
+  return areFriends(ALL,viewer,other)||sharesGuild(viewer,other);
+}
+function personFor(viewer,discordId,gameId){
+  const p=person(discordId,gameId);
+  if(!canSeePresence(viewer,discordId))p.online=null;
+  return p;
+}
 
 // ---- amizades (por jogo) -------------------------------------------------
 const ALL="all";
@@ -116,7 +135,7 @@ function searchPlayers(me,gameId,query){
   if(ID.test(q)&&q!==String(me)&&community.account(q)&&!rows.some(r=>r.discord_id===q))rows.unshift({discord_id:q});
   return rows.filter(r=>!isBlocked(me,r.discord_id)).map(r=>{
     const f=friendship(gameId,me,r.discord_id);
-    return {...person(r.discord_id,gameId),relation:!f?"none":f.status==="accepted"?"friend":f.requested_by===String(me)?"sent":"received"};
+    return {...personFor(me,r.discord_id,gameId),relation:!f?"none":f.status==="accepted"?"friend":f.requested_by===String(me)?"sent":"received"};
   });
 }
 function requestFriend(me,gameId,target){
@@ -126,19 +145,19 @@ function requestFriend(me,gameId,target){
   if(other===String(me))fail("Você não pode adicionar a si mesmo.");
   if(isBlocked(me,other))fail("Não foi possível enviar o pedido para este jogador.");
   const f=friendship(gameId,me,other);
-  if(f&&f.status==="accepted")return {status:"friend",friend:person(other,gameId)};
+  if(f&&f.status==="accepted")return {status:"friend",friend:personFor(me,other,gameId)};
   const [low,high]=pair(me,other);
   if(f&&f.requested_by!==String(me)){
     // O outro já tinha pedido: aceitar na hora.
     store.run("UPDATE friendships SET status='accepted',accepted_at=CURRENT_TIMESTAMP WHERE game_id=? AND low_id=? AND high_id=?",gameId,low,high);
     realtime.publish([other,String(me)],{type:"amizade",game:gameId});
-    return {status:"friend",friend:person(other,gameId)};
+    return {status:"friend",friend:personFor(me,other,gameId)};
   }
   const pending=store.row("SELECT COUNT(*) n FROM friendships WHERE requested_by=? AND status='pending'",String(me)).n;
   if(!f&&pending>=50)fail("Você tem muitos pedidos de amizade esperando resposta.");
   store.run("INSERT OR IGNORE INTO friendships(game_id,low_id,high_id,requested_by) VALUES(?,?,?,?)",gameId,low,high,String(me));
   realtime.publish([other],{type:"amizade",game:gameId});
-  return {status:"sent",friend:person(other,gameId)};
+  return {status:"sent",friend:personFor(me,other,gameId)};
 }
 function answerFriend(me,gameId,other,accept){
   ensureGlobal();gameId=ALL;
@@ -162,7 +181,8 @@ function friends(me,gameId){
     FROM friendships WHERE game_id=? AND (low_id=? OR high_id=?)`,String(me),gameId,String(me),String(me));
   const list=[],received=[],sent=[];
   for(const r of rows){
-    const p=person(r.other,gameId);
+    // Amigo aceito mostra a presença; pedido pendente só se for colega de guilda.
+    const p=r.status==="accepted"?person(r.other,gameId):personFor(me,r.other,gameId);
     if(r.status==="accepted")list.push({...p,unread:unread(me,dmChannel(gameId,me,r.other))});
     else if(r.requested_by===String(me))sent.push(p);
     else received.push(p);
