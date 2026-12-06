@@ -218,3 +218,61 @@ test("painel do Hidra: selo de Alertas sem buscar a lista e Ao vivo lê o quadro
     }finally{Object.assign(hidra,orig);}
   }finally{server.close();}
 });
+
+// ---- 4. limpezas do Hidra numa transação só ---------------------------------------------------------------
+/** Conta transações abertas por store.tx e confere que os DELETEs da limpeza rodam dentro de uma. */
+function watchTx(fn,deleteSql){
+  const orig={tx:store.tx,run:store.run};let open=0,txs=0,outside=0,inside=0;
+  store.tx=cb=>{txs++;open++;try{return orig.tx(cb);}finally{open--;}};
+  store.run=(sql,...a)=>{if(sql===deleteSql){if(open)inside++;else outside++;}return orig.run(sql,...a);};
+  try{return {result:fn(),txs,inside,outside};}finally{Object.assign(store,orig);}
+}
+test("limpeza de prints: apaga linhas e arquivos vencidos numa transação; prova de banido fica",()=>{
+  const hidra=require("../src/hidra-ac");
+  const now=Date.now(),old=now-8*86400000;
+  const who="4200000000000000001",banned="4200000000000000002";
+  const dev=hidraDevice(who),devB=hidraDevice(banned);
+  store.run("INSERT INTO hidra_bans(kind,discord_id,reason,created_by,created_at) VALUES('account',?,?,?,?)",banned,"teste","t",now);
+  const dir=hidra.printsDir();fs.mkdirSync(dir,{recursive:true});
+  const add=(device,discordId,at,tag)=>{const file=`opt-${tag}.jpg`;fs.writeFileSync(path.join(dir,file),"x");
+    return Number(store.run("INSERT INTO hidra_prints(device_id,discord_id,file,bytes,reason,created_at) VALUES(?,?,?,?,?,?)",device,discordId,file,1,"periodico",at).lastInsertRowid);};
+  const gone=[add(dev,who,old,"v1"),add(dev,who,old,"v2"),add(dev,who,old,"v3")];
+  const keepBanned=add(devB,banned,old,"ban"),keepFresh=add(dev,who,now,"novo");
+  // Arquivo que já sumiu do disco: a linha sai igual (o unlink falha calado).
+  fs.rmSync(path.join(dir,"opt-v3.jpg"));
+  const w=watchTx(()=>hidra.purgeOld(now),"DELETE FROM hidra_prints WHERE id=?");
+  assert.equal(w.result,3);
+  assert.equal(w.inside,3,"os 3 DELETEs dentro da transação");
+  assert.equal(w.outside,0);
+  assert.ok(w.txs>=1);
+  for(const id of gone)assert.equal(store.row("SELECT id FROM hidra_prints WHERE id=?",id),undefined);
+  for(const t of ["v1","v2","v3"])assert.equal(fs.existsSync(path.join(dir,`opt-${t}.jpg`)),false);
+  assert.ok(store.row("SELECT id FROM hidra_prints WHERE id=?",keepBanned),"prova de conta banida não vence");
+  assert.ok(store.row("SELECT id FROM hidra_prints WHERE id=?",keepFresh));
+  assert.ok(fs.existsSync(path.join(dir,"opt-ban.jpg"))&&fs.existsSync(path.join(dir,"opt-novo.jpg")));
+  // Linha cujo arquivo sumiu (queda no meio de uma limpeza): a tela da staff só não mostra.
+  fs.rmSync(path.join(dir,"opt-novo.jpg"));
+  assert.equal(hidra.printFile(keepFresh),null);
+  assert.equal(hidra.readPrint(keepFresh),null);
+});
+test("limpeza de telagens: apaga linhas e arquivos vencidos numa transação; prova de banido fica",()=>{
+  const tel=require("../src/hidra-telagem");
+  const now=Date.now(),old=now-30*86400000;
+  const who="4200000000000000003",banned="4200000000000000002";
+  const dev=hidraDevice(who),devB=hidraDevice(banned);
+  const dir=tel.dir();fs.mkdirSync(dir,{recursive:true});
+  const add=(device,discordId,at,tag)=>{const file=`opt-${tag}.json.gz`;fs.writeFileSync(path.join(dir,file),"x");
+    return Number(store.run("INSERT INTO hidra_reports(device_id,discord_id,file,bytes,created_at) VALUES(?,?,?,?,?)",device,discordId,file,1,at).lastInsertRowid);};
+  const gone=[add(dev,who,old,"r1"),add(dev,who,old,"r2")];
+  const keepBanned=add(devB,banned,old,"rban"),keepFresh=add(dev,who,now,"rnovo");
+  const w=watchTx(()=>tel.purgeOld(now),"DELETE FROM hidra_reports WHERE id=?");
+  assert.equal(w.result,2);
+  assert.equal(w.inside,2);assert.equal(w.outside,0);assert.equal(w.txs,1);
+  for(const id of gone)assert.equal(store.row("SELECT id FROM hidra_reports WHERE id=?",id),undefined);
+  assert.equal(fs.existsSync(path.join(dir,"opt-r1.json.gz")),false);
+  assert.ok(store.row("SELECT id FROM hidra_reports WHERE id=?",keepBanned));
+  assert.ok(store.row("SELECT id FROM hidra_reports WHERE id=?",keepFresh));
+  // Telagem sem o arquivo: loadReport devolve null (a próxima limpeza tira a linha).
+  fs.rmSync(path.join(dir,"opt-rnovo.json.gz"));
+  assert.equal(tel.loadReport(keepFresh),null);
+});

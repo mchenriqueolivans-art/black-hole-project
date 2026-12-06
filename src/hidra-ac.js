@@ -1571,10 +1571,14 @@ const BANNED_IDS="SELECT discord_id FROM hidra_bans WHERE kind='account' AND lif
 function purgeOld(now=Date.now()){
   // Fase 1: prints, telagens e alertas de conta banida não vencem enquanto o ban estiver ativo (são a prova).
   const old=store.all(`SELECT id,file FROM hidra_prints WHERE created_at<? AND discord_id NOT IN (${BANNED_IDS})`,now-PRINT_KEEP_MS);
-  for(const p of old){
-    if(/^[\w.-]+\.jpg$/.test(p.file))try{fs.unlinkSync(path.join(printsDir(),p.file));}catch{/* já apagado */}
-    store.run("DELETE FROM hidra_prints WHERE id=?",p.id);
-  }
+  // Uma transação para o lote (uma gravação em disco, não uma por print). Se cair no meio, as linhas voltam com
+  // alguns arquivos já apagados: printFile/readPrint devolvem null e a próxima limpeza apaga as linhas.
+  store.tx(()=>{
+    for(const p of old){
+      if(/^[\w.-]+\.jpg$/.test(p.file))try{fs.unlinkSync(path.join(printsDir(),p.file));}catch{/* já apagado */}
+      store.run("DELETE FROM hidra_prints WHERE id=?",p.id);
+    }
+  });
   store.run("DELETE FROM hidra_pair_codes WHERE expires_at<?",now-86400000);
   store.run("DELETE FROM hidra_settings WHERE key LIKE 'menu-probe:%' AND updated_at<?",now-86400000);
   try{require("./hidra-pc-teste").purgeExpired(now);}catch(error){console.error("[HIDRA] PC de teste:",error.message);}
