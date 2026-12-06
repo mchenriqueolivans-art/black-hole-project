@@ -201,3 +201,36 @@ test("aviso normal do site (src/realtime.js) leva a pré-autorização e chega n
     assert.ok(s.events.includes("aviso"));
   }finally{globalThis.fetch=realFetch;s.close();}
 });
+
+// R3 (revisão): a vaga só voltava no "close" da resposta. Com HTTP pipelining a resposta fica na fila atrás
+// de um stream SSE que nunca termina, e uma conexão só segurava as vagas para sempre.
+test("pipelining atrás de um stream: a vaga volta quando o corpo termina de chegar, e uma vez só",async()=>{
+  // Limites de produção (teto 32). Uma conexão: GET /stream + 40 POST /publish completos com pré-autorização.
+  const sock=net.connect(port,"127.0.0.1");
+  sock.on("error",()=>{});sock.on("data",()=>{});
+  try{
+    let req=`GET /stream?t=${encodeURIComponent(realtime.token("64000000000000017").token)} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n`;
+    for(let i=0;i<40;i++)req+=`POST /publish HTTP/1.1\r\nHost: 127.0.0.1\r\n${headerLines(preHeaders())}Content-Length: 2\r\n\r\n{}`;
+    sock.write(req);
+    await wait(300);
+    assert.equal(chat.busy(),0,"nenhuma vaga presa pelas respostas na fila");
+    assert.equal((await signedPost({users:["64000000000000018"],event:{type:"chat"}})).status,200,"o aviso do site passa");
+    sock.destroy();
+    await wait(200);
+    assert.equal(chat.busy(),0,"fechar a conexão não devolve a vaga de novo (contador não fica negativo)");
+  }finally{sock.destroy();restore();}
+});
+
+test("vaga volta uma vez só também quando o cliente cai no meio do corpo",async()=>{
+  chat.limits.bodyMs=60000;
+  const p=rawPost({contentLength:100,partial:"{"});
+  try{
+    assert.ok(await until(()=>chat.busy()===1,1500),"o POST com pré-autorização ocupa a vaga enquanto o corpo chega");
+    p.sock.destroy();
+    assert.ok(await until(()=>chat.busy()===0,1500),"a vaga voltou quando o pedido fechou");
+    await wait(150);
+    assert.equal(chat.busy(),0);
+    for(let i=0;i<3;i++)assert.equal((await signedPost({users:["64000000000000019"],event:{type:"chat"}})).status,200);
+    assert.equal(chat.busy(),0,"avisos normais devolvem a vaga uma vez só");
+  }finally{p.sock.destroy();restore();}
+});

@@ -102,12 +102,18 @@ function publish(req,res){
   if(declared!==undefined&&!(Number(declared)<=MAX_BODY))return refuse(res,413,"Aviso grande demais.");
   if(publishing>=limits.maxPublish)return refuse(res,503,"Muitos avisos ao mesmo tempo.",{"Retry-After":"1"});
   publishing++;
-  const timer=setTimeout(()=>refuse(res,408,"Tempo esgotado."),limits.bodyMs);
-  res.once("close",()=>{publishing--;clearTimeout(timer);});
+  // A vaga volta quando o corpo termina de chegar, o pedido fecha ou o prazo/tamanho o derruba (o que vier
+  // primeiro), uma vez só. Não espera o "close" da resposta: com HTTP pipelining ela fica na fila atrás de
+  // um stream SSE que nunca termina, e uma conexão só seguraria as vagas para sempre.
+  let held=true;
+  const release=()=>{if(!held)return;held=false;publishing--;clearTimeout(timer);};
+  const timer=setTimeout(()=>{release();refuse(res,408,"Tempo esgotado.");},limits.bodyMs);
+  req.once("close",release);
+  res.once("close",release);
   const chunks=[];let size=0;
-  req.on("data",c=>{if(res.headersSent)return;size+=c.length;if(size>MAX_BODY)return refuse(res,413,"Aviso grande demais.");chunks.push(c);});
+  req.on("data",c=>{if(res.headersSent)return;size+=c.length;if(size>MAX_BODY){release();return refuse(res,413,"Aviso grande demais.");}chunks.push(c);});
   req.on("end",()=>{
-    clearTimeout(timer);
+    release();
     if(res.headersSent)return;
     const raw=Buffer.concat(chunks).toString("utf8");
     const stamp=String(req.headers["x-bh-time"]||"");
