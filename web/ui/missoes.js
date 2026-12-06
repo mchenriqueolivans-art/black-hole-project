@@ -22,7 +22,6 @@
   const prontasEl=raiz.querySelector("[data-mv-prontas]");
   const trilha=raiz.querySelector("[data-mv-trilha]");
   const todasBtn=raiz.querySelector("[data-mv-todas] button");
-  const reduz=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const estado=total=>{
     let atual=niveis[0]||{n:1,xp:0},idx=-1;
@@ -54,7 +53,7 @@
       li.classList.toggle("is-ganho",ganho);li.classList.toggle("is-proximo",Boolean(proximo));li.classList.toggle("is-bloq",!ganho&&!proximo);
       const info=li.querySelector(".bh-mv-info");if(info)info.textContent=ganho?"Ganho":`faltam ${fmt(d.xp-total)} XP`;
     });
-    if(subiu&&hero&&!reduz){hero.classList.remove("is-subiu");void hero.offsetWidth;hero.classList.add("is-subiu");}
+    if(subiu&&hero){hero.classList.remove("is-subiu");void hero.offsetWidth;hero.classList.add("is-subiu");}
   };
   pintar(xp);
 
@@ -107,7 +106,6 @@
       path.setAttribute("d","M5 12l5 5L20 7");path.setAttribute("fill","none");path.setAttribute("stroke","currentColor");path.setAttribute("stroke-width","3");path.setAttribute("stroke-linecap","round");path.setAttribute("stroke-linejoin","round");
       svg.append(path);ok.append(svg,"Feita");acao.replaceChildren(ok);
     }
-    if(reduz)return;
     const voa=document.createElement("span");voa.className="bh-mv-voa";voa.textContent=`+${fmt(ganho)} XP`;voa.setAttribute("aria-hidden","true");
     item.append(voa);
     CORES.forEach((cor,i)=>{

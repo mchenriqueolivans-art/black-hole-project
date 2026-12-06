@@ -128,35 +128,46 @@ function guildDialogs(session,gameId=""){
  return `<div class="bh-guilds bh-guilds--dialogs" data-guild-root data-guild-page="embedded">${joinDialog(session)}${createDialog(session,game)}${photoDialog("create",session)}</div>`;
 }
 /**
- * "Minhas guildas" (/minhas-guildas, dono 2026-11-24): uma linha por guilda, com a carta do
- * jogo (a mesma da aba Jogos) ao lado de um painel com a guilda: logo, TAG, nome, cargo,
- * membros, desde quando e o botão para abrir. Com uma guilda só, a página não fica vazia.
+ * "Minhas guildas" (/minhas-guildas). Layout "Roda de guildas" (dono, 2026-12-06): as guildas
+ * numa roda em 3D, igual à roda de jogos do /ranking. A da frente brilha na cor do jogo e
+ * mostra o botão Abrir; setas, teclado, arrastar e clicar numa carta do lado giram a roda
+ * (ui/guild-ring.js). Sem o script, as cartas ficam numa faixa que rola para o lado.
+ * Cada carta: a arte do jogo (a mesma carta da aba Jogos) e, embaixo, logo, TAG, nome,
+ * jogo, membros e o seu cargo.
  */
 function myGuildsPage(session){
  const mine=community.guildsFor(session.userId);
- const item=g=>{
+ const item=(g,i)=>{
   const game=findGame(g.game_id,{includeLegacy:true})||{id:String(g.game_id||""),name:"Jogo",tag:"BH",type:"",intro:""};
   const n=Number(g.member_count)||0,leader=g.role==="owner"||g.owner_discord_id===session.userId;
   const href="/guilda/"+Number(g.id),src=community.guildLogo(g);
-  return `<li class="bh-myg-item" data-game="${h(game.id)}">
-   ${c.coverCard(game,{href,small:true,intro:"",cta:"Abrir guilda"})}
-   <div class="bh-myg-info">
-    <div class="bh-myg-id"><span class="bh-myg-logo">${src?`<img src="${h(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}<span aria-hidden="true">${h(String(g.tag||"").slice(0,4))}</span></span>
-     <div><span class="bh-myg-tag">${h(g.tag)}</span><h2>${h(g.name)}</h2><span class="bh-myg-game">${h(game.name)}</span></div></div>
-    <p class="bh-myg-desc">${h(g.description||"Uma nova história começa com a sua equipe.")}</p>
-    <dl class="bh-myg-stats"><div><dt>Seu cargo</dt><dd><span class="bh-myg-role bh-myg-role--${leader?"lead":"member"}">${leader?"♛ Líder":"Participo"}</span></dd></div>
-     <div><dt>Membros</dt><dd>${n}</dd></div><div><dt>Desde</dt><dd>${h(date(g.joined_at))}</dd></div></dl>
-    <a class="bh-myg-open" href="${href}">Abrir guilda <span aria-hidden="true">→</span></a>
-   </div></li>`;
+  return `<li class="bh-myg-slot${i===0?" is-front":""}" data-game="${h(game.id)}" data-name="${h(g.name)}">
+   <article class="bh-myg-card">
+    ${c.coverCard(game,{href,small:true,intro:"",cta:""})}
+    <div class="bh-myg-info">
+     <div class="bh-myg-id"><span class="bh-myg-logo">${src?`<img src="${h(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}<span aria-hidden="true">${h(String(g.tag||"").slice(0,4))}</span></span>
+      <div><span class="bh-myg-tag">${h(g.tag)}</span><h2>${h(g.name)}</h2><span class="bh-myg-game">${h(game.name)} · ${n} ${n===1?"membro":"membros"}</span></div></div>
+     <div class="bh-myg-meta"><span class="bh-myg-role bh-myg-role--${leader?"lead":"member"}">${leader?"♛ Líder":"Participo"}</span><span>desde ${h(date(g.joined_at))}</span></div>
+     <a class="bh-myg-open" href="${href}">Abrir guilda <span aria-hidden="true">→</span></a>
+    </div>
+   </article></li>`;
  };
- // Layout 1 (dono, 2026-12-01): Criar guilda e Entrar com convite no topo, a regra logo abaixo.
+ const arrow=(dir,label,d)=>`<button type="button" class="bh-myg-arrow" data-myg-${dir} aria-label="${label}" aria-controls="myg-roda"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg></button>`;
+ const roda=mine.length?`<div class="bh-myg-stage" data-myg-ring>
+   <span class="bh-myg-stage-glow" aria-hidden="true"></span>
+   <ul class="bh-myg-ring" id="myg-roda" role="list" aria-label="Suas guildas">${mine.map(item).join("")}</ul>
+   ${mine.length>1?`<div class="bh-myg-foot">${arrow("prev","Guilda anterior","M15 5l-7 7 7 7")}
+    <span class="bh-myg-count" data-myg-count aria-hidden="true">01 / ${String(mine.length).padStart(2,"0")}</span>
+    <span class="bh-myg-title" data-myg-title aria-live="polite">${h(mine[0].name)}</span>
+    ${arrow("next","Próxima guilda","M9 5l7 7-7 7")}</div>`:""}
+  </div>`:`<p class="bh-myg-more"><a href="/guildas">Ver as guildas de cada jogo →</a></p>`;
+ // Layout 1 (dono, 2026-12-01): Criar guilda e Entrar com convite no topo.
  const body=`<div class="bh-myg" data-guild-root data-guild-page="mine"><div class="bh-myg-glow" aria-hidden="true"></div><div class="bh-wrap bh-myg-wrap">
   <header class="bh-myg-head bh-myg-head--actions"><div><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1>
-   <p>${mine.length?"Toque numa guilda para abrir.":"Você ainda não está em nenhuma guilda."}</p></div>
+   <p>${mine.length?(mine.length>1?"Gire a roda e abra a guilda da frente.":"Toque na guilda para abrir."):"Você ainda não está em nenhuma guilda."}</p></div>
    <div class="bh-myg-actions">${button("Entrar com convite",{variant:"gold",open:"guild-join"})}${button("+ Criar guilda",{variant:"primary",open:"guild-create"})}</div></header>
-  ${mine.length?`<ul class="bh-myg-list" role="list">${mine.map(item).join("")}</ul>`
-   :`<p class="bh-myg-more"><a href="/guildas">Ver as guildas de cada jogo →</a></p>`}
+  ${roda}
  </div>${createDialog(session,"")+joinDialog(session)+photoDialog("create",session)}</div>`;
- return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS: 1 sua e 1 em que você participa, por jogo.",body,styles:["guildas.css"],scripts:["ui/guildas.js"]});
+ return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS: 1 sua e 1 em que você participa, por jogo.",body,styles:["guildas.css"],scripts:["ui/guildas.js","ui/guild-ring.js"]});
 }
 module.exports={guildDirectory,guildPage,guildDialogs,myGuildsPage};

@@ -293,42 +293,63 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
 .bh-myg-eyebrow{font-size:var(--bh-text-xs);font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--bh-violet-bright)}
 .bh-myg-head h1{margin:.35rem 0 .4rem;font-stretch:var(--bh-display-stretch);font-size:clamp(2rem,1.4rem + 2vw,3rem);line-height:1.05}
 .bh-myg-head p{margin:0 auto;max-width:none;color:var(--bh-violet-mute)}
-.bh-myg-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--bh-space-5)}
-.bh-myg-item{--gc:167,139,250;display:grid;grid-template-columns:15rem minmax(0,1fr);gap:var(--bh-space-5);align-items:stretch;padding:1rem;border-radius:1.6rem;
-  border:1px solid rgba(var(--gc),.28);background:linear-gradient(135deg,rgba(var(--gc),.14),rgba(10,7,20,.8) 55%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 80px -50px rgba(var(--gc),.9)}
-.bh-myg-item[data-game="fate-trigger"]{--gc:236,236,246}.bh-myg-item[data-game="valorant"]{--gc:255,84,98}.bh-myg-item[data-game="superhero"]{--gc:34,211,238}
-.bh-myg-item[data-game="gta-vi"]{--gc:255,112,176}.bh-myg-item[data-game="free-fire"]{--gc:255,150,40}.bh-myg-item[data-game="fortnite"]{--gc:72,170,255}.bh-myg-item[data-game="capa-hero"]{--gc:139,92,246}
-.bh-myg-item .bh-gc--sm{height:19rem}
-.bh-myg-info{display:flex;flex-direction:column;gap:1rem;padding:.6rem .4rem .4rem;min-width:0}
-.bh-myg-id{display:flex;align-items:center;gap:1rem}
-.bh-myg-logo{position:relative;flex:none;display:grid;place-items:center;width:4.4rem;height:4.4rem;overflow:hidden;border-radius:1.1rem;font-weight:900;letter-spacing:.04em;
-  color:rgb(var(--gc));background:#0d0a18;border:1px solid rgba(var(--gc),.55);box-shadow:0 0 30px -10px rgba(var(--gc),.9)}
+/* roda de guildas (dono, 2026-12-06): sem script, faixa que rola para o lado */
+.bh-myg-stage{--gc:167,139,250;position:relative;display:grid;justify-items:center;gap:1.2rem;padding-top:.5rem}
+.bh-myg-ring{list-style:none;margin:0;padding:.4rem .2rem 1rem;width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:min(20rem,82%);gap:1rem;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.bh-myg-ring::-webkit-scrollbar{display:none}
+.bh-myg-slot{--gc:167,139,250;scroll-snap-align:center;min-width:0;display:flex}
+.bh-myg-slot[data-game="fate-trigger"]{--gc:236,236,246}.bh-myg-slot[data-game="valorant"]{--gc:255,84,98}.bh-myg-slot[data-game="superhero"]{--gc:34,211,238}
+.bh-myg-slot[data-game="gta-vi"]{--gc:255,112,176}.bh-myg-slot[data-game="free-fire"]{--gc:255,150,40}.bh-myg-slot[data-game="fortnite"]{--gc:72,170,255}.bh-myg-slot[data-game="capa-hero"]{--gc:139,92,246}
+.bh-myg-card{width:100%;height:max-content;align-self:flex-start;display:flex;flex-direction:column;border-radius:1.5rem;overflow:hidden;background:#0d0a18;border:1px solid rgba(var(--gc),.35);
+  box-shadow:0 40px 80px -40px rgba(0,0,0,.95);transition:border-color .5s ease,box-shadow .5s ease,filter .5s ease}
+.bh-myg-card .bh-gc--sm{height:15rem;border:0;border-radius:0;box-shadow:none}
+.bh-myg-card .bh-gc--sm:hover{transform:none}
+.bh-myg-card .bh-gc-body strong{display:none}
+.bh-myg-info{display:flex;flex-direction:column;gap:.8rem;padding:1rem 1.1rem 1.2rem;min-width:0}
+.bh-myg-id{display:flex;align-items:center;gap:.85rem;margin-top:-2.6rem;position:relative}
+.bh-myg-logo{position:relative;flex:none;display:grid;place-items:center;width:3.6rem;height:3.6rem;overflow:hidden;border-radius:1rem;font-weight:900;font-size:.8rem;letter-spacing:.04em;
+  color:rgb(var(--gc));background:#0d0a18;border:1px solid rgba(var(--gc),.6);box-shadow:0 0 24px -4px rgba(var(--gc),.7)}
 .bh-myg-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.bh-myg-tag{display:inline-block;padding:.15rem .5rem;border-radius:.4rem;font-size:.68rem;font-weight:800;letter-spacing:.12em;color:rgb(var(--gc));border:1px solid rgba(var(--gc),.55)}
-.bh-myg-id h2{margin:.3rem 0 .15rem;font-stretch:var(--bh-display-stretch);font-size:clamp(1.4rem,1.1rem + 1vw,2rem);line-height:1.05;overflow-wrap:anywhere}
-.bh-myg-game{color:var(--bh-violet-mute);font-size:.85rem;letter-spacing:.04em}
-.bh-myg-desc{margin:0;color:var(--bh-violet-soft);line-height:1.55}
-.bh-myg-stats{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
-.bh-myg-stats div{padding:.7rem .8rem;border-radius:.9rem;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04)}
-.bh-myg-stats dt{color:var(--bh-violet-mute);font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
-.bh-myg-stats dd{margin:.25rem 0 0;font-weight:800;color:var(--bh-white)}
-.bh-myg a.bh-myg-open{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:.5rem;padding:.75rem 1.3rem;border-radius:999px;font-weight:800;text-decoration:none;
-  color:#0b0614;background:rgb(var(--gc));box-shadow:0 0 30px -8px rgba(var(--gc),.95);transition:transform var(--bh-fast) ease,box-shadow var(--bh-fast) ease}
+.bh-myg-id>div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding-top:2.4rem}
+.bh-myg-tag{display:inline-block;padding:.1rem .45rem;border-radius:.4rem;font-size:.62rem;font-weight:800;letter-spacing:.12em;color:rgb(var(--gc));border:1px solid rgba(var(--gc),.55)}
+.bh-myg-id h2{margin:.3rem 0 .15rem;font-stretch:var(--bh-display-stretch);font-size:1.35rem;line-height:1.05;overflow-wrap:anywhere}
+.bh-myg-game{color:var(--bh-violet-mute);font-size:.8rem}
+.bh-myg-meta{display:flex;align-items:center;justify-content:space-between;gap:.6rem;color:var(--bh-violet-mute);font-size:.78rem}
+.bh-myg a.bh-myg-open{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.75rem 1.2rem;border-radius:999px;font-weight:800;text-decoration:none;
+  color:#fff;background:rgb(var(--gc));box-shadow:0 10px 30px -12px rgba(var(--gc),1);transition:transform var(--bh-fast) ease,box-shadow var(--bh-fast) ease,opacity .3s ease}
 .bh-myg a.bh-myg-open:hover{transform:translateY(-2px);box-shadow:0 0 40px -6px rgba(var(--gc),1)}
+.bh-myg-slot[data-game="fate-trigger"] a.bh-myg-open{color:#111}
 .bh-myg-open span{transition:transform var(--bh-fast) ease}
 .bh-myg-open:hover span{transform:translateX(4px)}
+.bh-myg-foot{display:none}
+/* com script: arco 3D, a carta da frente e uma de cada lado */
+.bh-myg-stage.is-ring{perspective:1300px;perspective-origin:50% 40%}
+.bh-myg-stage.is-ring .bh-myg-stage-glow{position:absolute;left:50%;top:42%;width:min(46rem,100%);aspect-ratio:1.9;transform:translate(-50%,-50%);pointer-events:none;filter:blur(14px);
+  background:radial-gradient(closest-side,rgba(var(--gc),.45),rgba(var(--gc),.1) 60%,transparent 78%);transition:background .6s ease}
+.bh-myg-stage.is-ring .bh-myg-ring{display:block;position:relative;overflow:visible;padding:0;width:min(20rem,78vw);height:28.6rem;transform-style:preserve-3d;touch-action:pan-y;user-select:none}
+.bh-myg-stage.is-ring .bh-myg-slot{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform,opacity;transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .45s ease}
+.bh-myg-stage.is-still .bh-myg-slot{transition:none}
+.bh-myg-stage.is-ring .bh-myg-slot:not(.is-front) .bh-myg-card{filter:brightness(.5) saturate(.75)}
+.bh-myg-stage.is-ring .bh-myg-slot.is-side{cursor:pointer}
+.bh-myg-stage.is-ring .bh-myg-slot.is-side:hover .bh-myg-card{filter:brightness(.75)}
+.bh-myg-stage.is-ring .bh-myg-slot:not(.is-front) .bh-myg-open{opacity:0;pointer-events:none}
+.bh-myg-stage.is-ring .bh-myg-slot.is-front .bh-myg-card{border-color:rgba(var(--gc),.95);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 70px -14px rgba(var(--gc),.95),0 40px 80px -40px rgba(0,0,0,.95)}
+.bh-myg-stage.is-ring .bh-myg-foot{display:flex;align-items:center;justify-content:center;gap:1rem}
+.bh-myg-count{font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:.12em;font-size:.85rem}
+.bh-myg-title{min-width:9rem;text-align:center;font-stretch:var(--bh-display-stretch);font-weight:800;font-size:.9rem;text-transform:uppercase;letter-spacing:.12em;color:rgb(var(--gc));transition:color .6s ease}
+.bh-myg-arrow{display:grid;place-items:center;width:2.8rem;height:2.8rem;border-radius:50%;border:1px solid rgba(167,139,250,.35);background:rgba(10,8,18,.7);color:var(--bh-white);cursor:pointer;
+  transition:background var(--bh-fast) ease,border-color var(--bh-fast) ease,transform var(--bh-fast) ease}
+.bh-myg-arrow:hover{background:rgba(var(--gc),.22);border-color:rgb(var(--gc));transform:scale(1.06)}
+.bh-myg-arrow:focus-visible{outline:2px solid var(--bh-violet-bright);outline-offset:3px}
 .bh-myg-more{margin:1.75rem 0 0;text-align:center}
 .bh-myg .bh-myg-more a{color:var(--bh-violet-bright);font-weight:700;text-decoration:none}
 .bh-myg-more a:hover{text-decoration:underline}
 @media (max-width:700px){
-  .bh-myg-item{grid-template-columns:1fr}
-  .bh-myg-item .bh-gc--sm{height:13rem}
-  .bh-myg-stats{gap:.4rem}
-  .bh-myg-stats div{padding:.55rem .6rem}
-  .bh-myg-stats dt{font-size:.58rem;letter-spacing:.08em}
-  .bh-myg-stats dd{font-size:.88rem;overflow-wrap:anywhere}
-  .bh-myg a.bh-myg-open{align-self:stretch;justify-content:center}
+  .bh-myg-card .bh-gc--sm{height:12rem}
+  .bh-myg-stage.is-ring .bh-myg-ring{height:25.6rem}
+  .bh-myg-count{display:none}
+  .bh-myg-title{min-width:0;white-space:nowrap}
+}
 }
 
 /* Minhas guildas, layout 1 (dono, 2026-12-01): ações no topo e a regra de 1 sua + 1 que participa. */
@@ -343,3 +364,6 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
 .bh-myg-role--member{background:rgba(34,211,238,.12);color:#a5f3fc;border:1px solid rgba(34,211,238,.35)}
 .bh-myg-actions .bh-gu-btn--primary{background:#7c3aed;border-color:#7c3aed;color:#fff;box-shadow:0 10px 30px -10px rgba(124,58,237,.7)}
 .bh .bh-myg-actions a.bh-gu-btn--primary,.bh .bh-myg-actions button.bh-gu-btn--primary{color:#fff}
+/* roda: título e botões centralizados acima dela (dono, 2026-12-06) */
+.bh-myg .bh-myg-head--actions{flex-direction:column;align-items:center;text-align:center;gap:1rem}
+.bh-myg .bh-myg-head--actions .bh-myg-actions{justify-content:center}

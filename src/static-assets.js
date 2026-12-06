@@ -104,6 +104,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/home-luas.js":JS,
   "ui/games-ring.js":JS,
   "ui/ranking-ring.js":JS,
+  "ui/guild-ring.js":JS,
   "ui/afiliados.js":JS,
   "ui/convites.js":JS,
   "ui/carteira.js":JS,
