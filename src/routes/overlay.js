@@ -155,7 +155,9 @@ function cartaoHtml(o,dest,{ambos=false}={}){
     <span class="bh-ov-bar" aria-hidden="true"><i></i></span>
   </div>
 </div>
-<div class="bh-ov-buraco" aria-hidden="true"><i class="bh-ov-buraco-disco"></i><i class="bh-ov-buraco-nucleo"></i></div>`;
+<div class="bh-ov-buraco" aria-hidden="true"><i class="bh-sc-halo"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span></div>
+<div class="bh-ov-nucleo" aria-hidden="true"></div>
+<div class="bh-ov-buraco bh-ov-frente" aria-hidden="true"><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span></div>`;
 }
 /** Palco transparente (1920x1080 ou 1080x1920) com a caixa do cartão. */
 const palcoCartao=(o,dest,{ambos=false,extra=""}={})=>`<div class="bh-sc bh-sc--cartao" data-fmt="${h(o.fmt)}" data-p="${h(o.p)}" data-saida="${h(o.saida)}" data-lay="${h(o.lay)}" data-cfg="${h(o.cfg)}">${extra}
