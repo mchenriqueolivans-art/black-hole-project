@@ -27,7 +27,8 @@ const FIELDS={
   "defender / eventos":"tipo (exclusao_caminho, deteccao…), valor, quando, log, evento (número: 7045 serviço instalado, 5001 Defender desligado, 104/1102 log limpo), mensagem",
   "hosts / programas / certificados":"ip, host, nome, versao, editora, loja, assunto, emissor",
   "conexoes / rede / usb / pci":"processo, remoto, porta, estado, adaptador, descricao, vpn, id, nome",
-  "injecao":"caminho, sha256, motivo (IMP/MSQ), apis, assinatura",
+  "injecao":"caminho, sha256, motivo (IMP/MSQ), apis, assinatura, compilado, nome_aleatorio",
+  "uso_dados":"caminho, nome, enviados, recebidos (bytes), janela (2h, 24h, 7d ou 30d), existe (false = apagado), nome_aleatorio, compilado. Exemplo: fonte = uso_dados; existe = false; nome_aleatorio = true",
   "achados":"codigo (PROCESS_MATCH, WINDOW_HIDDEN_FROM_CAPTURE…), nivel, nome_achado, detalhe + campos do app (processo, caminho, assinatura, acesso, captura…)",
   "arquivos / hashes":"nome, caminho, sha256, assinante, assinatura, origem (process/driver/module/downloads/desktop/temp)"
 };

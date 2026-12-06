@@ -26,6 +26,7 @@ const TESTS=Object.freeze([
   {key:"senha",title:"Pegar a senha da sala e fechar o Hidra",how:"No seu PC sem marca de teste, num campeonato de teste: pegue a senha da sala e feche o Hidra.",codes:["APP_OFFLINE_IN_MATCH"],core:true},
   {key:"outro-pc",title:"Hidra num PC, jogo em outro",how:"No seu PC sem marca de teste: pegue a senha da sala e não abra o jogo nesse PC por 5 min.",codes:["GAME_NOT_SEEN"],core:true},
   {key:"cheat-engine",title:"Cheat Engine renomeado",how:"Com o jogo aberto, abra o Cheat Engine com outro nome de arquivo.",codes:["PROCESS_MATCH","WINDOW_MATCH","STRING_MATCH","HASH_MATCH","INJECTOR_IMPORTS","MASQUERADE","GAME_HANDLE_ACCESS","PE_PROFILE_MATCH","FINGERPRINT_NEAR"],core:false},
+  {key:"usn",title:"Apagar o di\u00e1rio do disco",how:"Como administrador: fsutil usn deletejournal /d D:",codes:["NTFS_USN_DELETED","USN_JOURNAL_RESET"],core:false},
   {key:"usb",title:"Aparelho USB na partida",how:"Com o jogo aberto, conecte um segundo mouse (ou um Arduino).",codes:["DEVICE_CONNECTED","DEVICE_MULTIPLE_MICE","DEVICE_MATCH","INPUT_SECOND_DEVICE"],core:false}
 ]);
 

@@ -14,6 +14,18 @@ const SEV={high:"Grave",medium:"Médio",low:"Leve"};
 const size=n=>Number(n)>=1048576?(Number(n)/1048576).toFixed(1)+" MB":Math.max(1,Math.round(Number(n||0)/1024))+" KB";
 const short=sha=>String(sha).slice(0,12)+"…";
 const kit=()=>require("./admin");
+const pe=require("../../src/hidra-pe");
+/**
+ * v1.19: data de compilacao (TimeDateStamp do PE), na hora do site. Vazia quando ninguem leu. Quando nao serve, diz
+ * o motivo de verdade (revisao 2026-12-06): nao e executavel, data padrao do compilador, data no futuro, build
+ * reproduzivel ou .NET/empacotado (src/hidra-pe.js whyUnusable).
+ */
+function compiledText(row){
+  if(row?.pe_ts==null)return "";
+  const info={ts:Number(row.pe_ts),repro:Boolean(row.pe_repro),managed:Boolean(row.pe_managed)};
+  if(pe.usable(info))return "Compilado em "+fmtDayTime(pe.iso(info.ts));
+  return "Data de compila\u00e7\u00e3o: "+pe.whyUnusable(info);
+}
 
 /**
  * Botão "Marcar como cheat" (só alerta) ou, com confirmed, "Hacker confirmado" (quem aparecer com o arquivo depois é
@@ -153,9 +165,9 @@ function probeKeysPanel(session,back){
 function filesPanel(session,discordId,back){
   const {panel,table}=kit();
   const rows=ass.filesFor(discordId).map(f=>`<tr${f.signature_id?' data-sev="high"':""}>
-      <td><b>${h(f.name||"(sem nome)")}</b><small class="bh-hd-sub">${h(f.path||"")}</small></td>
+      <td><b>${h(f.name||"(sem nome)")}</b><small class="bh-hd-sub">${h(f.path||"")}</small>${compiledText(f)?`<small class="bh-hd-sub">${h(compiledText(f))}</small>`:""}</td>
       <td>${f.signer?h(f.signer):'<span class="bh-hd-warn">Sem assinatura digital</span>'}</td>
-      <td>${h({process:"aberto",driver:"driver",module:"dentro do jogo",downloads:"Downloads",desktop:"Área de Trabalho",temp:"Temp"}[f.source]||f.source)}</td>
+      <td>${h({process:"aberto",driver:"driver",module:"dentro do jogo",downloads:"Downloads",desktop:"\u00c1rea de Trabalho",temp:"Temp",rastro:"rastro (BAM/Amcache)",uso_dados:"Uso de dados"}[f.source]||f.source)}</td>
       <td>${Number(f.accounts)} conta(s)</td><td>${h(when(f.last_seen))}</td>
       <td>${fileActions(session,f.sha256,f.name,back,{signatureId:f.signature_id,autoBan:f.auto_ban})}</td>
       <td>${require("./hidra-cofre").sampleCell(session,f.sha256,back)}</td></tr>`).join("");
@@ -164,4 +176,4 @@ function filesPanel(session,discordId,back){
     {hint:"Executáveis que o Hidra AC encontrou neste PC (sem assinatura digital primeiro). \"Marcar como cheat\" faz o mesmo arquivo ser acusado em qualquer PC, mesmo com outro nome (só alerta). \"Hacker confirmado\" além disso bane sozinho quem aparecer com ele depois.",flush:true});
 }
 
-module.exports={signaturesTab,filesPanel,markForm,fileActions};
+module.exports={signaturesTab,filesPanel,markForm,fileActions,compiledText};

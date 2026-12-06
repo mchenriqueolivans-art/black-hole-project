@@ -1053,6 +1053,26 @@ const MIGRATIONS=Object.freeze([
     up:db=>db.exec(`CREATE INDEX IF NOT EXISTS hidra_prints_device ON hidra_prints(device_id);
       CREATE INDEX IF NOT EXISTS hidra_findings_device ON hidra_findings(device_id,status,severity);
       CREATE INDEX IF NOT EXISTS squad_invites_due ON squad_invites(status,expires_at);`)
+  },
+  {
+    version:49,
+    name:"hidra_datas_de_compilacao",
+    // 2026-12-06 (Hidra, fontes novas): data de compilacao (TimeDateStamp do cabecalho PE) de cada executavel.
+    // source 'cofre' = lida do proprio arquivo guardado no cofre (bytes conferidos pelo SHA-256): so essa vira
+    // "familia" na politica, e so com o hash marcado como cheat. source 'app' = informada pelo app (pe_ts em
+    // /api/ac/arquivos): nunca vira familia, serve para a tela e para achar data comum (programa assinado).
+    // Indice (ts,source): a politica procura "a mesma data em outros arquivos" pela data.
+    up:db=>db.exec(`CREATE TABLE IF NOT EXISTS hidra_pe_stamps(
+        sha256 TEXT NOT NULL,
+        source TEXT NOT NULL CHECK(source IN ('app','cofre')),
+        ts INTEGER NOT NULL,
+        machine INTEGER NOT NULL DEFAULT 0,
+        repro INTEGER NOT NULL DEFAULT 0,
+        managed INTEGER NOT NULL DEFAULT 0,
+        device_id INTEGER,
+        first_seen INTEGER NOT NULL,
+        PRIMARY KEY(sha256,source));
+      CREATE INDEX IF NOT EXISTS hidra_pe_stamps_ts ON hidra_pe_stamps(ts,source);`)
   }
 ]);
 

@@ -15,6 +15,7 @@
 const crypto=require("node:crypto");
 const store=require("./store");
 const hidra=require("./hidra-ac");
+const pe=require("./hidra-pe");
 
 const KINDS={process:"processes",window:"windows",driver:"drivers",module:"modules",device:"devices",string:"strings",hash:"hashes",file:"file_names"};
 const KIND_LABEL={process:"Programa (processo)",window:"Título de janela",driver:"Driver",module:"DLL no jogo",device:"Aparelho (USB/PCI)",string:"Texto dentro do executável (string)",hash:"Impressão digital do arquivo (SHA-256)",file:"Nome de cheat (arquivo/pasta)"};
@@ -28,7 +29,8 @@ function normFileWord(value){
 }
 const SEVERITIES=["low","medium","high"];
 const HEX64=/^[a-f0-9]{64}$/;
-const SOURCES=new Set(["process","driver","module","downloads","desktop","temp"]);
+// v1.19: "rastro" = exe que ainda existe achado pelo BAM/Amcache; "uso_dados" = achado pelo Uso de dados (SRUM).
+const SOURCES=new Set(["process","driver","module","downloads","desktop","temp","rastro","uso_dados"]);
 const MAX_FILES_PER_DEVICE=20000;
 const clip=(v,n)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,n);
 
@@ -49,11 +51,97 @@ function policy(){
   }
   const keys=probeKeys().keys;
   const {games,custom}=gameExes();
-  const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys,custom.size||games.some(g=>g.added)?games:0])).digest("hex").slice(0,8);
+  // v1.19: familias por data de compilacao (do cofre). Entram no rev: a versao muda quando uma familia nasce ou some.
+  signatures.pe_timestamps=[...(base.signatures.pe_timestamps||[]),...peFamilies()];
+  const fam=signatures.pe_timestamps.length?signatures.pe_timestamps:0;
+  const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys,custom.size||games.some(g=>g.added)?games:0,...(fam?[fam]:[])])).digest("hex").slice(0,8);
   const value={...base,version:base.version+"+"+rev,signatures,menu_probe_keys:keys,games};
   cache={at:Date.now(),value};
   return value;
 }
+
+// ---- familias por data de compilacao (protocolo v1.19) ---------------------------------------------
+/*
+ * Data de compilacao (TimeDateStamp do PE) igual a de um cheat ja marcado = pista de "mesma familia" (cheat renomeado).
+ * Regras contra falso positivo (src/hidra-pe.js):
+ *  - so data lida pelo SITE do proprio arquivo do cofre (source 'cofre', bytes conferidos pelo SHA-256) vira familia;
+ *    a data que o app informa ('app') nunca vira familia;
+ *  - so com o hash marcado como cheat e ativo (tirar a marcacao tira a familia);
+ *  - sem REPRO, sem .NET, fora da lista DENY e entre 2005 e agora+2 d (usable);
+ *  - data "comum": vista em 2 ou mais arquivos (SHA) com assinatura digital, vindos de 3 ou mais contas -> fora;
+ *  - gravidade no maximo "medium" (pista, nunca bane). Teto de 500.
+ * Revisao 2026-12-06: o "comum" usa dado que o PC informa (pe_ts e signer do /api/ac/arquivos), entao um autor de
+ * cheat com contas pareadas podia mandar SHAs inventados com a data do proprio build para a familia sumir. Agora:
+ *  - nao contam contas banidas, PCs de teste, nem arquivo que e ele mesmo um hash marcado como cheat;
+ *  - precisa de 3 contas distintas (antes 2);
+ *  - a staff pode FORCAR a familia (aba Cofre): a data volta para a politica mesmo sendo "comum";
+ *  - as linhas 'app' saem na retencao e nos "Limpar" (src/hidra-ac.js), junto com os arquivos vistos.
+ * O arquivo enviado pelo app nao traz se a assinatura e VALIDA (so o assinante); por isso a trava e o minimo de
+ * contas, as exclusoes e o "forcar" da staff, e a tela do cofre mostra quando uma data foi tirada por ser comum.
+ */
+const MAX_PE_FAMILIES=500;
+const SEV_RANK={low:0,medium:1,high:2};
+const COMMON_MIN_SHAS=2,COMMON_MIN_ACCOUNTS=3;
+const FORCED_KEY="pe_familias_forcadas";
+function commonStamps({now=Date.now()}={}){
+  let test=[];try{test=require("./hidra-pc-teste").testDeviceIds(now);}catch{/* sem marca */}
+  const notTest=test.length?` AND f.device_id NOT IN (${test.map(()=>"?").join(",")})`:"";
+  return new Set(store.all(`SELECT p.ts FROM hidra_pe_stamps p JOIN hidra_file_sightings f ON f.sha256=p.sha256 AND f.signer<>''
+      WHERE p.ts IN (SELECT ts FROM hidra_pe_stamps WHERE source='cofre')
+        AND p.sha256 NOT IN (SELECT value FROM hidra_signatures WHERE kind='hash' AND removed_at IS NULL)
+        AND f.discord_id NOT IN (SELECT discord_id FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND discord_id IS NOT NULL)${notTest}
+      GROUP BY p.ts HAVING COUNT(DISTINCT p.sha256)>=? AND COUNT(DISTINCT f.discord_id)>=?`,...test,COMMON_MIN_SHAS,COMMON_MIN_ACCOUNTS).map(r=>Number(r.ts)));
+}
+/** Datas que a staff forcou como familia (mesmo sendo "comuns"). hidra_settings('pe_familias_forcadas') = {ts:{by,at}}. */
+function forcedStamps(){
+  try{
+    const raw=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",FORCED_KEY)?.value||"{}");
+    return raw&&typeof raw==="object"&&!Array.isArray(raw)?raw:{};
+  }catch{return {};}
+}
+/** Staff forca (on=true) ou solta (on=false) a familia de uma data. So data aproveitavel e lida do cofre. */
+function forceFamily(adminId,ts,on=true,{now=Date.now()}={}){
+  const t=Number(ts);
+  if(!pe.usable({ts:t,repro:false,managed:false},now)||!store.row("SELECT 1 x FROM hidra_pe_stamps WHERE ts=? AND source='cofre' AND repro=0 AND managed=0",t))
+    throw new hidra.HidraError(400,"invalid_stamp","Essa data n\u00e3o veio de um arquivo do cofre ou n\u00e3o serve para comparar.");
+  const map=forcedStamps();
+  if(on)map[String(t)]={by:String(adminId||""),at:now};else delete map[String(t)];
+  if(Object.keys(map).length)store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,FORCED_KEY,JSON.stringify(map),String(adminId||""),now);
+  else store.run("DELETE FROM hidra_settings WHERE key=?",FORCED_KEY);
+  store.audit(on?"hidra.pe.forcar":"hidra.pe.soltar",null,String(adminId||""),String(t));
+  invalidate();
+  return true;
+}
+function peFamilies({now=Date.now()}={}){
+  const rows=store.all(`SELECT p.ts,p.machine,s.label,s.severity FROM hidra_pe_stamps p
+      JOIN hidra_signatures s ON s.kind='hash' AND s.value=p.sha256 AND s.removed_at IS NULL
+      WHERE p.source='cofre' AND p.repro=0 AND p.managed=0 ORDER BY s.id`);
+  if(!rows.length)return [];
+  const common=commonStamps({now}),forced=forcedStamps(),seen=new Set(),out=[];
+  for(const r of rows){
+    const ts=Number(r.ts),maq=Number(r.machine)||0;
+    if(!pe.usable({ts,machine:maq,repro:false,managed:false},now)||(common.has(ts)&&!forced[String(ts)]))continue;
+    const key=ts+"|"+maq;
+    if(seen.has(key))continue;
+    seen.add(key);
+    const severity=(SEV_RANK[r.severity]??1)>=SEV_RANK.medium?"medium":"low";
+    out.push({ts,maq,label:clip("Fam\u00edlia "+(r.label||"de cheat"),80),severity});
+    if(out.length>=MAX_PE_FAMILIES)break;
+  }
+  return out;
+}
+/** Grava a data de compilacao de um arquivo. Primeiro relato vale (INSERT OR IGNORE). */
+function recordStamp(sha,source,info,{deviceId=null,now=Date.now()}={}){
+  if(!HEX64.test(String(sha||""))||(source!=="app"&&source!=="cofre"))return false;
+  const ts=info?Number(info.ts):0;
+  const r=store.run("INSERT OR IGNORE INTO hidra_pe_stamps(sha256,source,ts,machine,repro,managed,device_id,first_seen) VALUES(?,?,?,?,?,?,?,?)",
+    sha,source,Number.isInteger(ts)&&ts>=0?ts:0,Number(info?.machine)||0,info?.repro?1:0,info?.managed?1:0,deviceId,now);
+  if(r.changes&&source==="cofre")invalidate();
+  return Boolean(r.changes);
+}
+const U32=v=>typeof v==="number"&&Number.isInteger(v)&&v>=0&&v<=4294967295;
+const U16=v=>typeof v==="number"&&Number.isInteger(v)&&v>=0&&v<=65535;
 
 // ---- teclas do teste de menu ------------------------------------------------------------------
 // Só nomes que o app conhece (hidra-ac: MenuProbeRules.VirtualKey). Tecla desconhecida o app ignora,
@@ -310,6 +398,11 @@ function addFiles(device,body,{now=Date.now()}={}){
         ON CONFLICT(sha256,device_id) DO UPDATE SET last_seen=excluded.last_seen,name=excluded.name,path=excluded.path,source=excluded.source,signer=excluded.signer`,
         sha,device.id,device.discord_id,name,path,source,now,now,signer);
       accepted++;
+      // v1.19: data de compilacao informada pelo app. So guarda a aproveitavel (nunca vira familia; ver peFamilies).
+      if(U32(f.pe_ts)&&f.pe_repro!==true){
+        const info={ts:f.pe_ts,machine:U16(f.pe_maq)?f.pe_maq:0,repro:false,managed:false};
+        if(pe.usable(info,now))recordStamp(sha,"app",info,{deviceId:device.id,now});
+      }
       const sig=known.get(sha);
       if(sig){hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:path||name});
         known_hits.push({sha,sig,signer,detail:path||name});}
@@ -392,10 +485,14 @@ function setAutoBanNotifier(fn){autoBanNotifier=fn;}
 /** Arquivos executáveis vistos nos PCs de uma conta (página do jogador). Sem assinatura digital primeiro. */
 function filesFor(discordId,limit=150){
   return store.all(`SELECT s.sha256,s.name,s.path,s.source,s.first_seen,s.last_seen,s.signer,f.size,
+      COALESCE(pc.ts,pa.ts) pe_ts,COALESCE(pc.machine,pa.machine) pe_maq,COALESCE(pc.repro,pa.repro,0) pe_repro,COALESCE(pc.managed,pa.managed,0) pe_managed,
+      pc.ts pe_cofre_ts,
       (SELECT COUNT(DISTINCT discord_id) FROM hidra_file_sightings x WHERE x.sha256=s.sha256) accounts,
       (SELECT id FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) signature_id,
       (SELECT auto_ban FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) auto_ban
     FROM hidra_file_sightings s JOIN hidra_files f ON f.sha256=s.sha256
+      LEFT JOIN hidra_pe_stamps pc ON pc.sha256=s.sha256 AND pc.source='cofre'
+      LEFT JOIN hidra_pe_stamps pa ON pa.sha256=s.sha256 AND pa.source='app'
     WHERE s.discord_id=? ORDER BY (s.signer='') DESC,s.last_seen DESC LIMIT ?`,String(discordId),limit);
 }
 /**
@@ -416,4 +513,4 @@ function shaForPath(deviceId,path){
   return store.row("SELECT sha256 FROM hidra_file_sightings WHERE device_id=? AND path=? ORDER BY last_seen DESC LIMIT 1",Number(deviceId),String(path||""))?.sha256||null;
 }
 
-module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addGame,removeGame,addSignature,removeSignature,signatures,addFiles,autoBan,setAutoBanNotifier,AUTO_BAN_MAX_ACCOUNTS,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL,GENERIC_KINDS,fileNameWords,normFileWord,_heldSize:()=>heldAt.size};
+module.exports={policy,invalidate,peFamilies,commonStamps,forcedStamps,forceFamily,recordStamp,probeKeys,setProbeKeys,gameExes,setGameExes,addGame,removeGame,addSignature,removeSignature,signatures,addFiles,autoBan,setAutoBanNotifier,AUTO_BAN_MAX_ACCOUNTS,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL,GENERIC_KINDS,fileNameWords,normFileWord,_heldSize:()=>heldAt.size};

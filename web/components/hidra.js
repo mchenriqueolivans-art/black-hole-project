@@ -63,6 +63,10 @@ const CODE_LABEL={
   APP_DISCONNECTED:"Desconectou o PC do Hidra AC",
   APP_CLOSED:"Fechou o Hidra AC (sem jogo aberto)",
   PE_PROFILE_MATCH:"Programa igual a cheat cadastrado",
+  // v1.19 (app 1.17.0): pistas novas - Uso de dados, data de compilacao, eventos 500/501 do NTFS e nome sem sentido.
+  DATA_USAGE_MATCH:"Programa com nome de cheat usou a internet",DATA_USAGE_GONE:"Programa apagado que usou a internet",
+  PE_STAMP_MATCH:"Mesma data de compila\u00e7\u00e3o de um cheat conhecido",NTFS_USN_DELETED:"Di\u00e1rio do disco apagado (evento 501)",
+  NTFS_USN_CREATED:"Di\u00e1rio do disco criado por programa (evento 500)",RANDOM_NAME_EXE:"Programa com nome sem sentido",
   WATCH_TOKEN_BANNED:"PC tem conta antiga banida",
   // Painel de controle (dono, 2026-12-04): motivo da fila quando a staff marca o jogador como suspeito.
   MANUAL_SUSPECT:"Marcado suspeito pela staff"
@@ -72,7 +76,8 @@ const TAG={HW_LINK_BANNED:"PC",DISCORD_CHEAT_GUILD:"DC",CHEAT_FILE_NAME:"NOME",I
   GAME_HANDLE_ACCESS:"ACC",HASH_MATCH:"HASH",STRING_MATCH:"STR",RULE_MATCH:"REGRA",REPORT_FLAG:"TEL",DEVICE_MATCH:"HW",USN_JOURNAL_RESET:"USN",
   APP_KILLED:"KILL",PC_POWER_CUT:"PWR",USB_PANIC:"USB",DEADMAN_TRIGGER:"PANIC",CLEANUP_BURST:"LIMP",USB_REMOVED_IN_REVIEW:"USB",APP_TRACE_MISSING:"RAST",
   CHEAT_PANEL:"MENU",INPUT_SECOND_DEVICE:"2MOUSE",INPUT_REGULARITY:"MIRA",INPUT_DEVICE_CLONE:"CLONE",PCA_MATCH:"PCA",PCA_DRIVER_BLOCKED:"PCA",AMCACHE_MATCH:"AMC",
-  EMULATOR_REG_CHANGED:"EMU",FINGERPRINT_NEAR:"RECOMP",EVIDENCE_GAP:"GAP",APP_DISCONNECTED:"DESC",PE_PROFILE_MATCH:"PERFIL",WATCH_TOKEN_BANNED:"PC BAN"};
+  EMULATOR_REG_CHANGED:"EMU",FINGERPRINT_NEAR:"RECOMP",EVIDENCE_GAP:"GAP",APP_DISCONNECTED:"DESC",PE_PROFILE_MATCH:"PERFIL",WATCH_TOKEN_BANNED:"PC BAN",
+  DATA_USAGE_MATCH:"DADOS",DATA_USAGE_GONE:"DADOS",PE_STAMP_MATCH:"DATA",NTFS_USN_DELETED:"USN",NTFS_USN_CREATED:"USN",RANDOM_NAME_EXE:"ALEAT"};
 const SEV_LABEL={high:"Grave",medium:"Médio",low:"Leve",info:"Info"};
 const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta:"Alerta","sem-sinal":"Sem sinal",fechou:"Fechou o app"};
 const sev=s=>`<span class="bh-hd-sev" data-sev="${h(s)}">${h(SEV_LABEL[s]||s)}</span>`;
@@ -350,7 +355,7 @@ function alertRow(session,f,back,now){
     f.hits>1?`visto ${Number(f.hits)}×`:""].filter(Boolean).join(" · ");
   return `<li class="bh-hd-al" data-sev="${h(f.severity)}">
       <div class="bh-hd-al-main">
-        <div class="bh-hd-al-title">${sev(f.severity)}${TAG[f.code]?`<span class="bh-hd-tag">${TAG[f.code]}</span>`:""}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${X.forcaBadge(f.code)}${extraLabel(f)?`<span class="bh-hd-al-extra">${h(extraLabel(f))}</span>`:""}</div>
+        <div class="bh-hd-al-title">${sev(f.severity)}${TAG[f.code]?`<span class="bh-hd-tag">${TAG[f.code]}</span>`:""}<b>${h(CODE_LABEL[f.code]||f.code)}</b>${X.forcaBadge(f.code,f.detail,f.severity)}${extraLabel(f)?`<span class="bh-hd-al-extra">${h(extraLabel(f))}</span>`:""}</div>
         <p class="bh-hd-al-meta">${meta}</p>
         ${more?`<details class="bh-hd-al-more"><summary>Entender este aviso</summary>${more}</details>`:""}
       </div>
@@ -682,7 +687,7 @@ function adminPlayer(session,discordId,{tab=""}={}){
     const rows=alerts.map(f=>{const p=probePrint(d.prints,f)||printNear(d.prints,f.first_seen);
       return `<li class="bh-hd-aviso" data-sev="${h(f.severity)}"><div class="bh-hd-aviso-text">
         <div class="bh-hd-aviso-top">${sev(f.severity)}<time>${h(when(f.first_seen))}</time>${f.status!=="open"?`<span class="bh-hd-sub">${f.status==="dismissed"?"descartado":"marcado É cheat"}${f.note?": “"+h(f.note)+"”":""}</span>`:""}</div>
-        <b>${h(CODE_LABEL[f.code]||f.code)}</b>${require("./hidra-explica").forcaBadge(f.code)}${extraLabel(f)?`<span class="bh-hd-sub">${h(extraLabel(f))}</span>`:""}
+        <b>${h(CODE_LABEL[f.code]||f.code)}</b>${require("./hidra-explica").forcaBadge(f.code,f.detail,f.severity)}${extraLabel(f)?`<span class="bh-hd-sub">${h(extraLabel(f))}</span>`:""}
         ${require("./hidra-explica").explainBlock(f.code)?`<details class="bh-hd-al-more"><summary>Entender este aviso</summary>${require("./hidra-explica").explainBlock(f.code)}</details>`:""}
         ${f.detail?`<code class="bh-hd-detail">${h(localDetail(f.detail))}</code>`:""}${probeSummary(f)}${probeStrip(d.prints,f)}
         <p class="bh-hd-sub">${h(f.device_name||"PC")}${f.game_id?" · "+h(gameName(f.game_id)):""}${f.hits>1?` · visto ${Number(f.hits)}× até ${h(stamp(f.last_seen))}`:""}</p>
