@@ -237,6 +237,11 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   leves (LOG a cada 10 min, parcial somado, code page do sistema). Ver `docs/PROTOCOLO.md`, v1.16 · parte 4.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
+- **Ambiente do .NET limpo (segurança, 2026-12-06)**: o exe sai com `StartupHookSupport=false` (o runtime ignora
+  `DOTNET_STARTUP_HOOKS`). Elevado (inclusive o `--guard` da tarefa), se achar no ambiente variável que carrega
+  código no .NET (profiler `CORECLR_*`/`COR_PROFILER*`, `DOTNET_STARTUP_HOOKS`, JIT/GC alternativo, porta de
+  diagnóstico), não segue: reabre sem as variáveis do runtime (marcado com `--ambiente-limpo`, uma vez só) e a
+  varredura manda `SELF_TAMPER` "Ambiente do .NET adulterado". `DOTNET_ROOT` e afins de quem programa não contam.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
   tarefa agendada "Hidra AC" (no logon do usuário, privilégios mais altos, sem UAC, sem limite de tempo,
   não para na bateria). Se o exe mudar de lugar, a tarefa é atualizada na próxima abertura. "Desconectar
@@ -269,7 +274,7 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 | `DeviceCheck` | aparelhos PnP (cabo: DMA, Cronus, KMBox, Arduino...); mouses externos sem touchpad nem teclado | `DEVICE_MATCH`, `DEVICE_CONNECTED`, `DEVICE_REMOVED`, `DEVICE_MULTIPLE_MICE` |
 | `PostureCheck` | VBS/HVCI/DMA (Win32_DeviceGuard) e Secure Boot, 1x por execução | `SECURITY_POSTURE` |
 | `InputCheck` | hook de mouse/teclado **no próprio Hidra** (eventos injetados com o jogo em foco) **+** Raw Input (qual aparelho físico mexeu o ponteiro) **+** cadência do ponteiro (relógio monótono, ≤1024 instantes) | `INPUT_INJECTED`, `INPUT_SECOND_DEVICE`, `INPUT_REGULARITY`, `INPUT_DEVICE_CLONE` |
-| `SelfCheck` | depurador no Hidra AC e .exe alterado | `DEBUGGER`, `SELF_TAMPER` |
+| `SelfCheck` | depurador no Hidra AC, .exe alterado, DLL estranha e variável do .NET que carrega código no Hidra (profiler `CORECLR_*`/`COR_PROFILER*`, `DOTNET_STARTUP_HOOKS`, JIT/GC alternativo, porta de diagnóstico) no processo, no usuário ou na máquina | `DEBUGGER`, `SELF_TAMPER` |
 | `AdminCheck` | aberto sem administrador | `NOT_ADMIN` |
 | `WindowCaptureCheck` | janelas escondidas da captura, classes de menu (ImGui/GLFW/CEF), overlays por cima do jogo e nota 0..10 do painel de cheat (`PanelRules`) com acompanhamento entre varreduras (`PanelTracker`) | `WINDOW_HIDDEN_FROM_CAPTURE`, `OVERLAY_WINDOW`, `CHEAT_PANEL` |
 | vigia de congelamento (`Agent`) | relógio de 1 s numa thread própria; falhas de envio seguidas | `APP_SUSPENDED`, `HEARTBEAT_GAP` |

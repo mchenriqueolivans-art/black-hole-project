@@ -314,6 +314,7 @@ R22VigiaTests.Run(t);
 R23FechamentoTests.Run(t);
 R24CofreTests.Run(t);
 R25AtualizacaoTests.Run(t);
+R26SegurancaTests.Run(t);
 
 return t.Finish();
 

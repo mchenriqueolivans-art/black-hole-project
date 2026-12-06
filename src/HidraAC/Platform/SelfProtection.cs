@@ -220,6 +220,7 @@ public static class Guard
             }).ToList();
             if (!GuardRules.ShouldLaunch(false, PolicyStore.Load(), names)) return 0;
             var psi = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+            RuntimeEnvGuard.StripRuntimeVars(psi); // o Hidra reaberto nunca herda profiler/startup hook
             foreach (var a in GuardRules.LaunchArgs(args)) psi.ArgumentList.Add(a);
             Process.Start(psi);
             Log.Warn("guarda: o Hidra nao estava rodando com o jogo aberto; reaberto");
@@ -230,5 +231,67 @@ public static class Guard
             Log.Warn("guarda falhou", ex);
             return 0;
         }
+    }
+}
+
+/// <summary>
+/// Seguranca (2026-12-06): Hidra elevado (inclusive o --guard da tarefa) com variavel do .NET que carrega codigo
+/// (profiler, startup hook...) nao segue: reabre sem elas e sai. Regras em <see cref="RuntimeEnvRules"/>.
+/// </summary>
+public static class RuntimeEnvGuard
+{
+    /// <summary>Chamado no comeco do Main. null = segue; senao o codigo de saida.</summary>
+    public static int? Enforce(string[] args)
+    {
+        List<string> bad;
+        try { bad = RuntimeEnvRules.Tampering(Environment.GetEnvironmentVariables()); }
+        catch { return null; }
+        switch (RuntimeEnvRules.Decide(SystemProbe.IsAdmin(), bad.Count > 0, RuntimeEnvRules.HasCleanFlag(args)))
+        {
+            case RuntimeEnvAction.Continue:
+                return null;
+            case RuntimeEnvAction.Exit:
+                Log.Warn("ambiente do .NET adulterado mesmo depois de reabrir limpo (" + string.Join(", ", bad) + "); fecha sem rodar como administrador");
+                return 4;
+        }
+        Log.Warn("ambiente do .NET adulterado (" + string.Join(", ", bad) + "); reabrindo o Hidra sem essas variaveis");
+        try
+        {
+            var psi = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+            StripRuntimeVars(psi);
+            foreach (var a in RuntimeEnvRules.CleanArgs(args)) psi.ArgumentList.Add(a);
+            Process.Start(psi);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("nao deu para reabrir o Hidra sem as variaveis; fecha", ex);
+            return 4;
+        }
+    }
+
+    /// <summary>Tira do processo filho toda variavel do runtime .NET (CORECLR_, COR_PROFILER, DOTNET_, COMPlus_).</summary>
+    public static void StripRuntimeVars(ProcessStartInfo psi)
+    {
+        foreach (var key in psi.Environment.Keys.Where(RuntimeEnvRules.ShouldStrip).ToList()) psi.Environment.Remove(key);
+    }
+
+    /// <summary>Variaveis adulteradas no processo, no ambiente do usuario (HKCU) e no da maquina (HKLM).</summary>
+    public static List<string> SuspiciousEverywhere()
+    {
+        var all = new List<string>();
+        foreach (var target in new[] { EnvironmentVariableTarget.Process, EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine })
+        {
+            try { all.AddRange(RuntimeEnvRules.Tampering(Environment.GetEnvironmentVariables(target))); }
+            catch { /* sem acesso: ignora */ }
+        }
+        return all.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Este processo foi reaberto limpo por causa de variavel adulterada?</summary>
+    public static bool StartedClean()
+    {
+        try { return RuntimeEnvRules.HasCleanFlag(Environment.GetCommandLineArgs().Skip(1)); }
+        catch { return false; }
     }
 }

@@ -21,6 +21,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Seguranca (2026-12-06): o runtime ignora DOTNET_STARTUP_HOOKS (DLL de outro programa antes do Main no Hidra elevado). -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
   <!-- Manifesto: padrao exige administrador; -p:HidraTestManifest=true usa asInvoker (testes sem UAC). -->

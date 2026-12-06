@@ -28,6 +28,16 @@ public sealed class SelfCheck : ICheck
             list.Add(Finding.Create(FindingCodes.Debugger, Severity.High, "Depurador no Hidra AC",
                 "depurador ligado ao processo do Hidra AC", ctx.NowUtc));
 
+        // Variavel do .NET que carrega codigo no Hidra (profiler, startup hook...): no processo, no usuario ou na maquina,
+        // ou o Hidra ja teve de se reabrir limpo por causa dela (--ambiente-limpo).
+        var envBad = RuntimeEnvGuard.SuspiciousEverywhere();
+        var startedClean = RuntimeEnvGuard.StartedClean();
+        if (envBad.Count > 0 || startedClean)
+            list.Add(Finding.Create(FindingCodes.SelfTamper, Severity.High, "Ambiente do .NET adulterado",
+                envBad.Count > 0 ? "variáveis que carregam código no Hidra AC: " + string.Join(", ", envBad)
+                    : "Hidra AC reaberto sem variáveis do .NET adulteradas", ctx.NowUtc)
+                .With(("variaveis", string.Join(",", envBad)), ("reaberto_limpo", startedClean), ("motivo", "ambiente do runtime adulterado")));
+
         if (!string.IsNullOrEmpty(ctx.StartupBuildHash) && !string.IsNullOrEmpty(ctx.OwnExePath))
         {
             var now = SystemProbe.Sha256File(ctx.OwnExePath);

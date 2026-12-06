@@ -19,6 +19,8 @@ internal static class Program
         var opts = CliOptions.Parse(args);
         // %ProgramData%\HidraAC so e criada elevada (dono Administradores); antes de elevar o log vai para %LOCALAPPDATA%.
         Log.Init(DataDirGuard.LogDir());
+        // Elevado (inclusive o --guard da tarefa) com profiler/startup hook do .NET no ambiente: reabre sem eles e sai.
+        if (RuntimeEnvGuard.Enforce(args) is { } envExit) return envExit;
 
         // Antes de qualquer janela: erro na tela so loga e segue (a caixa "excecao sem tratamento" do .NET nunca aparece).
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
