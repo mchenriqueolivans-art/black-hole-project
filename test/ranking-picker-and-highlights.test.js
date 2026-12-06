@@ -70,7 +70,7 @@ test("highlights: YouTube ganha miniatura, outras plataformas abrem em nova aba"
 
 test("highlights aparecem no perfil público e em Meu perfil, com os campos no formulário",()=>{
   const {playerProfile}=require("../web/components/profile");
-  const {myAccount}=require("../web/components/account");
+  const {myAccount:onlyAccount,settingsPage}=require("../web/components/account");const myAccount=(s,o)=>onlyAccount(s,o)+settingsPage(s,o);
   const pub=playerProfile(cris);
   assert.match(pub,/id="highlights"/);
   assert.match(pub,/Clutch 1v4/);

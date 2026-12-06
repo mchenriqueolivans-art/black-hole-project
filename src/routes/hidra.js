@@ -18,8 +18,8 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("..
 
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
-const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/jogos/adicionar","/admin/hidra/jogos/remover","/admin/hidra/excecao","/admin/hidra/pc-teste","/admin/hidra/piloto","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos"]);
+const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos","/api/ac/amostra","/api/ac/atualizacao"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/jogos/adicionar","/admin/hidra/jogos/remover","/admin/hidra/excecao","/admin/hidra/pc-teste","/admin/hidra/piloto","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos","/admin/hidra/cofre/pedir","/admin/hidra/cofre/apagar"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -61,6 +61,21 @@ async function handleDevice(req,res,u){
       hidra.authDevice(req.headers.authorization);
       json(res,200,{ok:true,policy:hidra.policy()});return true;
     }
+    if(u.pathname==="/api/ac/atualizacao"){
+      // Atualização automática (v1.18, app 1.16.0): o .exe oficial inteiro, para o app conferir e se instalar.
+      if(req.method!=="GET")throw new hidra.HidraError(405,"method","Use GET.");
+      const device=hidra.authDevice(req.headers.authorization);
+      const inst=require("../hidra-atualizacao").startDownload(device);
+      res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Length":String(inst.size),"Cache-Control":"no-store",
+        "X-AC-Version":inst.version,"X-AC-Sha256":inst.sha256,"X-Robots-Tag":"noindex"}));
+      (async()=>{
+        try{for(const file of inst.files){
+          for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
+        }res.end();}
+        catch(error){console.error("[HIDRA] atualização:",error.message);res.destroy();}
+      })();
+      return true;
+    }
     if(req.method!=="POST")throw new hidra.HidraError(405,"method","Use POST.");
     if(u.pathname==="/api/ac/parear"){
       const limit=pairLimiter.hit("pair:"+ipKey(ip));
@@ -74,7 +89,22 @@ async function handleDevice(req,res,u){
     if(u.pathname==="/api/ac/sinal"){json(res,200,{ok:true,...hidra.heartbeat(device,await readJson(req),{ip})});return true;}
     // "Parar análise" (organização): nada coletado é guardado até retomar. O app também para de enviar.
     if(hidra.isPaused()&&u.pathname!=="/api/ac/sair"){json(res,200,{ok:true,paused:true,accepted:0,id:null});return true;}
-    if(u.pathname==="/api/ac/achados"){json(res,200,{ok:true,...hidra.addFindings(device,await readJson(req))});return true;}
+    if(u.pathname==="/api/ac/achados"){
+      const body=await readJson(req);
+      const out=hidra.addFindings(device,body);
+      // Cofre de cheats: alerta que aponta para um executável já visto neste PC pede o próprio arquivo.
+      try{require("../hidra-cofre").fromFindings(device,body?.findings);}catch(error){console.error("[HIDRA] cofre:",error.message);}
+      json(res,200,{ok:true,...out});return true;
+    }
+    if(u.pathname==="/api/ac/amostra"){
+      // Cofre de cheats (v1.17): o arquivo que o site pediu (gzip, impressão digital em X-AC-Sha256) ou, em JSON,
+      // o aviso de que não deu para mandar ({sha256,falta}).
+      const cofre=require("../hidra-cofre");
+      if(String(req.headers["content-type"]||"").toLowerCase().startsWith("application/json")){json(res,200,{ok:true,...cofre.miss(device,await readJson(req))});return true;}
+      if(String(req.headers["content-encoding"]||"").toLowerCase()!=="gzip")throw new hidra.HidraError(415,"invalid_sample","Envie o arquivo com Content-Encoding: gzip.");
+      const buffer=await readRaw(req,cofre.MAX_GZ);
+      json(res,200,{ok:true,...cofre.receive(device,{sha:String(req.headers["x-ac-sha256"]||""),name:String(req.headers["x-ac-name"]||""),gz:buffer})});return true;
+    }
     if(u.pathname==="/api/ac/relatorio"){
       // Relatório de telagem: JSON comprimido com gzip (Content-Encoding: gzip), até 4 MB.
       const telagem=require("../hidra-telagem");
@@ -139,25 +169,8 @@ async function handleMember(req,res,u,session){
  * O índice só vale se todos os pedaços existem e a soma dos tamanhos bate com "size".
  */
 function installerDir(){return path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra");}
-function installer(){
-  const dir=installerDir();
-  try{
-    const index=path.join(dir,"HidraAC.json");
-    if(fs.existsSync(index)){
-      const m=JSON.parse(fs.readFileSync(index,"utf8"));
-      const parts=Array.isArray(m.parts)?m.parts:[];
-      if(!parts.length||parts.length>64||!parts.every(n=>/^HidraAC\.exe\.\d{3}$/.test(String(n))))return null;
-      const files=parts.map(n=>path.join(dir,n));
-      if(!files.every(f=>fs.existsSync(f)))return null;
-      const size=files.reduce((t,f)=>t+fs.statSync(f).size,0);
-      if(size!==Number(m.size))return null;
-      return {files,size,version:String(m.version||"").slice(0,20),sha256:/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):""};
-    }
-    const whole=path.join(dir,"HidraAC.exe");
-    if(fs.existsSync(whole))return {files:[whole],size:fs.statSync(whole).size,version:"",sha256:""};
-  }catch(error){console.error("[HIDRA] instalador:",error.message);}
-  return null;
-}
+// Leitura do índice mudou para src/hidra-atualizacao.js (a atualização automática usa o mesmo instalador).
+function installer(){return require("../hidra-atualizacao").installer(installerDir());}
 
 /*
  * Auditoria de acesso (dono, 2026-12-02, segurança): quem da staff abriu o perfil, os prints e as telagens
@@ -194,6 +207,21 @@ async function handleAdmin(req,res,u,session){
       const url=await require("../hidra-discord").publicInvite(inv[1]);
       if(url){redirect(res,url);return true;}
       errorPage(res,404,"Esse servidor não deixa convite público aberto. Volte e use “Buscar no Disboard” ou “Buscar no Google” para achar o link de entrada.");return true;
+    }
+    // Cofre de cheats: baixar o arquivo num .zip com a senha "infected" (só o dono; vai para a auditoria).
+    const sample=/^\/admin\/hidra\/cofre\/([a-f0-9]{64})\.zip$/.exec(p);
+    if(sample){
+      if(!require("../hidra-pc-teste").canMark(session.userId)){errorPage(res,403,"Só o dono do Hidra baixa arquivos do cofre.");return true;}
+      const cofre=require("../hidra-cofre");
+      let file;
+      try{file=await cofre.readSample(sample[1]);}
+      catch(error){if(error instanceof hidra.HidraError){errorPage(res,error.status,error.message);return true;}throw error;}
+      const zip=cofre.zip(cofre.sampleName(file.row),file.data);
+      require("../store").audit("hidra.cofre.baixado",null,String(session.userId),sample[1].slice(0,16)+" "+String(file.row.name||"").slice(0,80));
+      const safe=String(file.row.name||"amostra").replace(/[^\w.-]/g,"_").slice(0,60);
+      res.writeHead(200,headers({"Content-Type":"application/zip","Content-Disposition":'attachment; filename="cofre-'+safe+"-"+sample[1].slice(0,8)+'.zip"',
+        "Cache-Control":"private, no-store","Content-Length":String(zip.length)}));
+      res.end(zip);return true;
     }
     const shot=/^\/admin\/hidra\/print\/(\d{1,12})$/.exec(p);
     if(shot){
@@ -274,6 +302,11 @@ async function handleAdmin(req,res,u,session){
       const V=require("../hidra-veredito"),who=String(form.get("discord_id")||"");
       if(String(form.get("acao")||"")==="tirar"){V.clearSuspect(session.userId,who);done="sem-suspeita";}
       else{V.markSuspect(session.userId,who,String(form.get("motivo")||""));done="suspeito";}
+    }
+    else if(p==="/admin/hidra/cofre/pedir")require("../hidra-cofre").want(String(form.get("sha")||""),{reason:"pedido",by:session.userId});
+    else if(p==="/admin/hidra/cofre/apagar"){
+      if(!require("../hidra-pc-teste").canMark(session.userId))throw new hidra.HidraError(403,"owner_only","Só o dono do Hidra apaga arquivos do cofre.");
+      await require("../hidra-cofre").remove(session.userId,String(form.get("sha")||""));
     }
     else if(p==="/admin/hidra/teste-menu-todos"){const r=hidra.menuTestAll(session.userId);done="menu-"+r.sent;}
     else if(p==="/admin/hidra/fila/liberar")require("../hidra-veredito").release(session.userId,String(form.get("discord_id")||""),{note:String(form.get("nota")||"")});

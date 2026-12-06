@@ -12,13 +12,6 @@ const {parseLocalDate}=require("../security");
 const pages=require("../../web/views");
 const blackHoleFinal=require("../../web/final");
 const {uiGallery}=require("../../web/components/gallery");
-const {previewHome}=require("../../web/components/home");
-const {gameArea}=require("../../web/components/game");
-const {playerProfile}=require("../../web/components/profile");
-const {myAccount}=require("../../web/components/account");
-const {loginScreen}=require("../../web/components/login");
-const {guildDirectory,guildPage}=require("../../web/components/guilds");
-const {tournamentPage}=require("../../web/components/tournament");
 const {adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminErrorScreen}=require("../../web/components/admin");
 const communityData=require("../community");
 const licensing=require("../licensing");
@@ -435,23 +428,6 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(u.pathname==="/admin/denuncias"){send(res,200,require("../../web/components/admin").adminReports(sess));return true;}
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
-    // Protótipos da nova interface (Fases 6-7): visíveis só para a organização até aprovação.
-    if(u.pathname==="/admin/preview/home"){send(res,200,previewHome());return true;}
-    const previewGame=/^\/admin\/preview\/jogo\/([a-z0-9-]{1,40})$/.exec(u.pathname);
-    if(previewGame){send(res,200,gameArea(previewGame[1],{preview:true}));return true;}
-    const previewProfile=/^\/admin\/preview\/perfil\/(\d{16,22})$/.exec(u.pathname);
-    if(previewProfile){send(res,200,playerProfile(previewProfile[1],{preview:true}));return true;}
-    if(u.pathname==="/admin/preview/conta"){send(res,200,myAccount(sess,{preview:true}));return true;}
-    if(u.pathname==="/admin/preview/login"){send(res,200,loginScreen({next:u.searchParams.get("next"),preview:true}));return true;}
-    if(u.pathname==="/admin/preview/guildas"){send(res,200,guildDirectory(sess,u.searchParams.get("game")||"",{preview:true}));return true;}
-    const previewGuild=/^\/admin\/preview\/guilda\/(\d+)$/.exec(u.pathname);
-    if(previewGuild){
-      const g=communityData.guild(Number(previewGuild[1]));
-      if(!g)errorPage(res,404,"Guilda inexistente."); else send(res,200,guildPage(g,sess,{preview:true}));
-      return true;
-    }
-    const previewTour=/^\/admin\/preview\/torneio\/(\d+)$/.exec(u.pathname);
-    if(previewTour){send(res,200,tournamentPage(previewTour[1],{preview:true}));return true;}
     for(const [pattern,render] of GET_BY_TOURNAMENT){
       const match=pattern.exec(u.pathname);
       if(!match)continue;

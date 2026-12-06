@@ -163,16 +163,14 @@ test("a entrada informa o vínculo com Discord sem pedir senha",()=>{
   assert.doesNotMatch(html,/<input\b[^>]*\btype="(?:email|password)"/i,"não pede credenciais que o site não autentica");
 });
 
-test("/admin/preview/login é só da organização e mostra a tarja de preview",async()=>{
-  assert.equal((await get("/admin/preview/login")).status,302,"visitante vai ao login");
-  assert.equal((await get("/admin/preview/login",sMember)).status,403,"membro comum não entra");
-  const page=await get("/admin/preview/login?next=/loja",sOrg);
+test("/admin/preview/login foi apagado; /entrar preserva só o next interno",async()=>{
+  assert.equal((await get("/admin/preview/login",sOrg)).status,404,"protótipo não existe mais");
+  const page=await get("/entrar?next=/loja");
   assert.equal(page.status,200);
   const html=await page.text();
-  assert.match(html,/ainda não publicada/,"tarja de pré-visualização");
   assert.match(html,/\bbh-login-page\b/);
   assert.equal(oauthLink(html).href,"/entrar/discord?next=%2Floja","next interno preservado");
-  const evil=await (await get("/admin/preview/login?next=https://evil.example",sOrg)).text();
+  const evil=await (await get("/entrar?next=https://evil.example")).text();
   assert.equal(oauthLink(evil).href,"/entrar/discord","next externo é descartado");
 });
 

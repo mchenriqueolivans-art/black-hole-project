@@ -17,7 +17,7 @@ const community=require(path.join(appRoot,"src/community"));
 const profiles=require(path.join(appRoot,"src/profiles"));
 const store=require(path.join(appRoot,"src/store"));
 const context=require(path.join(appRoot,"src/request-context"));
-const {myAccount}=require(path.join(appRoot,"web/components/account"));
+const {myAccount:onlyAccount,settingsPage}=require(path.join(appRoot,"web/components/account"));const myAccount=(s,o)=>onlyAccount(s,o)+settingsPage(s,o);
 const {playerProfile}=require(path.join(appRoot,"web/components/profile"));
 const {competitiveBlock}=require(path.join(appRoot,"web/components/player-competitive"));
 let sequence=0;
@@ -188,7 +188,7 @@ test("result graph summarizes a tied official record as fifty percent",()=>{
 test("identity and professional facts precede competition, with one full-width history last",()=>{
   const p=player();
   for(const html of pages(p)){
-    const hero=Math.max(html.indexOf('class="bh-dash-hero"'),html.indexOf('class="bh-pg-hero bh-pg-hero--scene"'));
+    const hero=html.indexOf('class="bh-hx-card');// perfil remasterizado (2026-12-05): faixa do perfil no topo
     const ficha=html.indexOf('id="ficha"');
     const area=html.indexOf('id="competitivo"');
     const history=html.indexOf('id="historico"');
@@ -200,8 +200,11 @@ test("identity and professional facts precede competition, with one full-width h
     assert.match(facts,/>PC</);
     assert.match(facts,/>Brasil</);
     assert.match(facts,/>Bahia</);
-    assert.match(facts,/data-role="creator"/);
-    assert.match(facts,/data-role="pro"/);
+    // Selos Criador/Pro saíram da ficha e ficam no perfil do topo (dono, 2026-12-05).
+    const top=html.slice(hero,ficha);
+    assert.match(top,/data-role="creator"/);
+    assert.match(top,/data-role="pro"/);
+    assert.doesNotMatch(facts,/data-role=/);
     assert.doesNotMatch(html,/class="bh-pg-stats"|class="performance-strip"|class="bh-gp-stats"/);
     assert.doesNotMatch(competitive(html),/<dt>Guilda|<dt>Idade|<dt>Aparelho|<dt>País/);
     assert.match(html,/data-blackhole data-bh-mode="dashboard"|data-void-hole|bh-dash-scene/);
@@ -270,9 +273,7 @@ test("player identity card uses the game photo and never falls back to Discord a
 test("career dialog owns profile controls while competitive cards stay read-only",()=>{
   const p=player();
   const account=myAccount(p.session),area=competitive(account),publicHtml=playerProfile(p.id);
-  assert.match(account,/data-bh-open="carreira-perfil"/);
-  assert.match(account,/id="carreira-perfil"/);
-  assert.match(account,/Painel de carreira/);
+  assert.match(account,/id="carreira"/);
   assert.match(account,/name="photo"/);
   assert.doesNotMatch(account,/name="photo_url"/);
   assert.match(account,/Enviar imagem/);

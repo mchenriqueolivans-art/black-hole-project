@@ -30,7 +30,7 @@ test("career profile accepts a CSRF-protected upload, refuses external links and
   const linked=await post(form({photoUrl:"https://cdn.example.test/player.png"}));assert.equal(linked.status,400);assert.equal(profiles.profile(id,"valorant").photo_url,first);
   const rejected=await post(form({photoUrl:"http://example.test/nope.png"}));assert.equal(rejected.status,400);assert.equal(profiles.profile(id,"valorant").photo_url,first);
   const tooLarge=await post(form({photo:Buffer.alloc(PLAYER_MAX_IMAGE_BYTES+1)}));
-  assert.equal(tooLarge.status,302);assert.equal(tooLarge.headers.get("location"),"/minha-conta?career_error=tamanho");
+  assert.equal(tooLarge.status,302);assert.equal(tooLarge.headers.get("location"),"/minha-conta/configuracoes?career_error=tamanho");
   const returned=await fetch(base+tooLarge.headers.get("location"),{headers:{cookie:"winnerscup_session="+session.token}});
   const page=await returned.text();assert.match(page,/data-career-server-error/);assert.match(page,/A imagem deve ter no máximo 10 MB\./);
   const removed=await post(form({remove:true}));assert.equal(removed.status,302);assert.equal(profiles.profile(id,"valorant").photo_url,"");

@@ -74,7 +74,7 @@ test("Busco guilda: aparece no lugar da guilda, trava e some para quem tem guild
  assert.match(card(),/data-id-noguild data-lfg="0"/);
  community.updateFicha(C,{lfg:"on"});
  assert.match(card(),/data-id-noguild data-lfg="1"><span class="bh-id-lfg">Busco guilda<\/span>/);
- const {myAccount}=require("../web/components/account");
+ const {myAccount:onlyAccount,settingsPage}=require("../web/components/account");const myAccount=(s,o)=>onlyAccount(s,o)+settingsPage(s,o);
  assert.match(myAccount({userId:C,csrf:"b".repeat(64)}),/name="lfg" value="on" checked>/);
  const created=community.createGuild(C,"Guilda do Caio","CAIO","","valorant");
  assert.ok(!(community.account(C).profile.roles||[]).includes("lfg"),"entrar em guilda apaga o aviso");
@@ -103,16 +103,16 @@ test("QR Code: estrutura válida, SVG e PNG bem formados, texto longo recusado",
 test("Setup: salva só tipos conhecidos, aparece na ficha e some ao desmarcar",()=>{
  const D="10000000000000004";
  community.syncDiscordProfile({id:D,username:"duda",global_name:"Duda",avatar:null});
- const {myAccount}=require("../web/components/account");
+ const {myAccount:onlyAccount,settingsPage}=require("../web/components/account");const myAccount=(s,o)=>onlyAccount(s,o)+settingsPage(s,o);
  const {playerProfile}=require("../web/components/profile");
  const page=()=>myAccount({userId:D,csrf:"d".repeat(64)});
- assert.match(page(),/name="setup_on_mouse" value="on" data-setup-toggle="mouse">/);
+ assert.match(page(),/name="setup_on_mouse" value="on" data-setup-toggle="mouse" data-ph-max="5" data-ph-group="setup">/);
  assert.match(page(),/<div class="bh-fp-setup" data-fp-setup hidden><\/div>/);
  assert.doesNotMatch(playerProfile(D),/bh-fp-setup/);
  community.updateFicha(D,{setup:{mouse:"  LA-1 4K ",keyboard:"GK61 <Yellow>",geladeira:"Frost",monitor:""}});
  assert.deepEqual(community.account(D).profile.setup,{keyboard:"GK61 <Yellow>",mouse:"LA-1 4K"});
  const html=page();
- assert.match(html,/name="setup_on_mouse" value="on" data-setup-toggle="mouse" checked>/);
+ assert.match(html,/name="setup_on_mouse" value="on" data-setup-toggle="mouse" data-ph-max="5" data-ph-group="setup" checked>/);
  assert.match(html,/name="setup_mouse" maxlength="48" autocomplete="off" placeholder="Modelo do seu mouse" value="LA-1 4K"/);
  assert.match(html,/<small>Teclado<\/small><b>GK61 &lt;Yellow&gt;<\/b>/);
  assert.doesNotMatch(html,/<Yellow>|Frost/);

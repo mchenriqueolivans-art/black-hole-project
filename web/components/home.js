@@ -197,4 +197,4 @@ function home({preview=false}={}){
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["home.css","home-luas.css"],scripts:["ui/home-scroll.js","ui/home-luas.js"],modules:["motion/void-hole.js"]});
 }
-module.exports={home,previewHome:()=>home({preview:true})};
+module.exports={home};

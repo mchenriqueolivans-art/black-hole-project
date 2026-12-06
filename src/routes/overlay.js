@@ -117,6 +117,12 @@ const cfgLimpo=valor=>listaLimpa(valor,ITEM_CFG,m=>Number(m[2])<=11&&Number(m[3]
 const INTERVALOS=[[120,"A cada 2 min"],[300,"A cada 5 min"],[600,"A cada 10 min"],[900,"A cada 15 min"],[1800,"A cada 30 min"]];
 const DURACOES=[[10,"10 segundos"],[15,"15 segundos"],[20,"20 segundos"],[30,"30 segundos"]];
 const MENSAGENS_PADRAO=["Campeonatos valendo prêmio","Monte seu time e se inscreva","Otimizador Hermes e anti-cheat Hidra"];
+// Overlay Live do jogador (dono, 2026-12-06): ?u=nick põe o QR da página /@nick e estas frases.
+const MENSAGENS_JOGADOR=["Me ajude como criador","Acesse meu Perfil Profissional","Campeonatos valendo prêmios","Acesse meu perfil e todas minhas redes"];
+const handleValido=value=>{
+  const bruto=String(value||"").replace(/^@+/,"").toLowerCase();
+  return /^[a-z0-9_.]{3,20}$/.test(bruto)&&require("../player-hub").byHandle(bruto)?bruto:"";
+};
 // p (canto) e tam ficaram dos links antigos: sem posição arrastada, o canto escolhe o lugar.
 const CANTOS=["id","ie","sd","se"];
 const PADRAO={a:300,d:15,p:"id",tam:"m",mod:1,saida:"horizonte"};
@@ -140,11 +146,13 @@ function lerOpcoes(sp){
   const modPedido=inteiro(sp.get("mod"),1,10,PADRAO.mod);
   const mod=MODELOS_CARTAO.some(([v])=>v===modPedido)?modPedido:PADRAO.mod;
   const saida=SAIDAS.some(([v])=>v===sp.get("saida"))?sp.get("saida"):PADRAO.saida;
-  return {a,d,p,tam,fmt,mod,saida,lay:layLimpo(sp.get("lay")),cfg:cfgLimpo(sp.get("cfg")),t:textoLimpo(sp.get("t")),c:codigoValido(sp.get("c")),teste};
+  // Com o @ do jogador o QR leva à página dele, não ao convite de afiliado.
+  const u=handleValido(sp.get("u"));
+  return {a,d,p,tam,fmt,mod,saida,lay:layLimpo(sp.get("lay")),cfg:cfgLimpo(sp.get("cfg")),t:textoLimpo(sp.get("t")),c:u?"":codigoValido(sp.get("c")),u,teste};
 }
 
 function cartaoHtml(o,dest,{ambos=false}={}){
-  const mensagens=o.t?[o.t]:MENSAGENS_PADRAO;
+  const mensagens=o.t?[o.t]:o.u?MENSAGENS_JOGADOR:MENSAGENS_PADRAO;
   const aff=Boolean(o.c);
   return `<div class="bh-ov-card" data-tam="${h(o.tam)}" data-mod="${o.mod}" data-aff="${aff?"1":"0"}">
   <div class="bh-ov-qr">${qrPar(dest.site,{aff,ambos})}</div>
@@ -168,8 +176,10 @@ const palcoCartao=(o,dest,{ambos=false,extra=""}={})=>`<div class="bh-sc bh-sc--
 function overlayPage(req,o){
   const origin=siteOrigin(req);
   if(!origin)return null;
+  const dest=destinos(origin,o.c);
+  if(o.u){const pagina={url:`${origin}/@${o.u}`,texto:semProtocolo(`${origin}/@${o.u}`)};dest.site={aff:pagina,site:pagina};}
   return `${docHead("overlay")}<body class="bh-ov" data-bh-overlay data-intervalo="${o.a}" data-duracao="${o.d}"${o.teste?" data-teste":""}>
-<div class="bh-sc-frame bh-sc-frame--full bh-sc-frame--transparente" data-fmt="${h(o.fmt)}">${palcoCartao(o,destinos(origin,o.c))}</div>
+<div class="bh-sc-frame bh-sc-frame--full bh-sc-frame--transparente" data-fmt="${h(o.fmt)}">${palcoCartao(o,dest)}</div>
 <script defer src="${assetUrl("ui/overlay.js")}"></script>
 </body></html>`;
 }
@@ -496,4 +506,4 @@ function createOverlayRoutes({send,errorPage}){
   return {handle};
 }
 
-module.exports={createOverlayRoutes,lerOpcoes,lerCena,layLimpo,cfgLimpo,destinos,PRODUTO_DESTINO};
+module.exports={createOverlayRoutes,lerOpcoes,lerCena,layLimpo,cfgLimpo,destinos,PRODUTO_DESTINO,MENSAGENS_JOGADOR};

@@ -39,21 +39,16 @@ test.before(async()=>{
 });
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
-test("a rota de protótipo é só da organização; a home pública já usa o visual novo (Fase 7)",async()=>{
-  assert.equal((await get("/admin/preview/home")).status,302,"visitante vai ao login");
-  assert.equal((await get("/admin/preview/home",sMember)).status,403,"membro comum não entra");
-  const page=await get("/admin/preview/home",sOrg);
-  assert.equal(page.status,200);
-  assert.match(await page.text(),/ainda não publicada/,"o preview mantém a tarja");
+test("o protótipo /admin/preview/home foi apagado (dono, 2026-12-05); a home pública usa o visual novo",async()=>{
+  assert.equal((await get("/admin/preview/home",sOrg)).status,404,"rota de protótipo não existe mais");
   // Após a troca da Fase 7, a home pública ("/") tem o buraco negro, mas SEM a tarja de preview.
   const real=await (await get("/",sMember)).text();
   assert.match(real,/data-void-hole/,"a home publicada agora é a nova");
   assert.doesNotMatch(real,/ainda não publicada/,"sem a tarja de preview na home pública");
 });
 
-test("o protótipo mostra a pré-visualização, os 3 jogos e a cena 3D",async()=>{
-  const html=await (await get("/admin/preview/home",sOrg)).text();
-  assert.match(html,/ainda não publicada/,"tarja de pré-visualização");
+test("a home mostra os jogos e a cena 3D",async()=>{
+  const html=await (await get("/",sOrg)).text();
   assert.match(html,/Boas-Vindas/);
   assert.match(html,/data-void-hole[^>]*data-home-hole/,"buraco negro VOID conduzido pela rolagem");
   assert.match(html,/type="module"[^>]*void-hole/);
@@ -81,8 +76,8 @@ test("usa dados reais: publica o que está aberto, esconde rascunho, isola por j
   assert.doesNotMatch(ft,/Copa Publicada VLR|Rascunho Secreta/,"Fate Trigger não mistura jogos");
 });
 
-test("o protótipo respeita a CSP: sem estilo nem script inline",async()=>{
-  const res=await get("/admin/preview/home",sOrg);
+test("a home respeita a CSP: sem estilo nem script inline",async()=>{
+  const res=await get("/",sOrg);
   const html=await res.text();
   assert.doesNotMatch(html,/ style="/,"sem estilo inline");
   assert.doesNotMatch(html,/ on[a-z]+="/,"sem manipulador inline");

@@ -30,6 +30,8 @@ const htmlType="text/html; charset=utf-8";
 const UPLOAD_BUSY="Já há um envio de imagem em andamento. Aguarde terminar.";
 // Mensagens de erro do painel de carreira: a URL só carrega a chave, nunca o texto.
 // Map (e não objeto) para "constructor", "__proto__" etc. não acharem nada.
+const SETTINGS="/minha-conta/configuracoes";
+const SETTINGS_ACCENT="/minha-conta/configura%C3%A7%C3%B5es";
 const CAREER_ERRORS=new Map([
   ["tamanho",`A imagem deve ter no máximo ${Math.round(playerProfileUploads.PLAYER_MAX_IMAGE_BYTES/1048576)} MB.`],
   ["formato","Envie uma imagem PNG, JPEG ou WebP válida."],
@@ -38,6 +40,7 @@ const CAREER_ERRORS=new Map([
   ["lotado","Muitos envios de imagem agora. Tente de novo em instantes."]
 ]);
 const referrals=require("./referrals");
+const playerCard=require("./player-card");
 const REF_COOKIE="bh_ref";
 function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement}) {
   const uploadLimiter=createLimiter({limit:10});
@@ -47,7 +50,23 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const activeUploads=new Map();
   const MULTIPART_PATHS=new Set(["/guildas/criar","/guildas/logo","/perfil/jogo"]);
   const qrCache=new Map();
+  // Cartão de jogador em PNG (src/player-card.js guarda a imagem por 5 minutos).
+  async function sendCard(res,discordId,u){
+    if(!community.account(discordId)){errorPage(res,404,"Perfil inexistente.");return;}
+    if(!playerCard.available()){errorPage(res,503,"O cartão está indisponível agora. Tente de novo em alguns minutos.");return;}
+    let png;
+    try{png=await playerCard.pngFor(discordId);}catch(e){
+      console.warn("[cartão] falha ao desenhar:",e.message);
+      errorPage(res,503,"O cartão está indisponível agora. Tente de novo em alguns minutos.");return;
+    }
+    if(!png){errorPage(res,404,"Perfil inexistente.");return;}
+    const headers={"Cache-Control":"public, max-age=300"};
+    if(u.searchParams.has("baixar"))headers["Content-Disposition"]=`attachment; filename="cartao-blackhole-${discordId}.png"`;
+    send(res,200,png,"image/png",headers);
+  }
   const previewLimiter=createLimiter({limit:60});
+  // Página de links: cada pessoa conta 1 visita / 1 clique por link a cada 30 min.
+  const hubCountLimiter=createLimiter({limit:1,windowMs:1800000,maxKeys:50000});
   const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
     "/guildas/transferir","/guildas/excluir","/guildas/convite","/guildas/convite/criar",
     "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/sair","/guildas/remover",
@@ -236,6 +255,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       redirect(res,"/",{"Set-Cookie":[cookie(SESSION_COOKIE,"",0),cookie(STATE_COOKIE,"",0)]});
       return true;
     }
+    // Cartão de jogador em PNG (dono, 2026-12-06): o mesmo desenho do site e do /perfil do bot.
+    const profileCard=/^\/perfil\/(\d{16,22})\/cartao\.png$/.exec(path);
+    if(method==="GET"&&profileCard){await sendCard(res,profileCard[1],u);return true;}
     // QR Code do perfil público (SVG para a tela, PNG para baixar e usar em lives).
     const profileQr=/^\/perfil\/(\d{16,22})\/qr\.(svg|png)$/.exec(path);
     if(method==="GET"&&profileQr){
@@ -275,6 +297,46 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       else send(res,200,image,"image/png",{...cache,"Content-Disposition":'attachment; filename="convite-blackhole.png"'});
       return true;
     }
+    // Página de links /@nick (estilo Linktree, dono 2026-12-05): visitas e cliques contados
+    // uma vez por pessoa a cada 30 min (o próprio dono não conta), QR para lives.
+    const atPage=/^\/@([a-z0-9_.]{3,20})(?:\/(?:ir\/([a-z0-9]{1,12})|qr\.(svg|png)|(cartao)\.png))?$/i.exec(path);
+    if(method==="GET"&&atPage){
+      const hubMod=require("./player-hub");
+      const id=hubMod.byHandle(atPage[1]);
+      const account=id&&community.account(id);
+      if(!account){errorPage(res,404,"Essa página de links não existe.");return true;}
+      if(atPage[4]){await sendCard(res,id,u);return true;}
+      const handle=atPage[1].toLowerCase();
+      const viewer=getSession(req);
+      const own=Boolean(viewer&&viewer.userId===id);
+      const kit=require("./http-kit");
+      const who=kit.ipKey(kit.clientIp(req,config.trustProxy))||"x";
+      if(atPage[2]){
+        const link=hubMod.linksOf(account).find(l=>l.key===atPage[2].toLowerCase());
+        if(!link){redirect(res,"/@"+handle);return true;}
+        if(!own&&hubCountLimiter.hit("c|"+who+"|"+id+"|"+link.key).ok)hubMod.trackClick(id,link.key);
+        redirect(res,link.url,{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});return true;
+      }
+      if(atPage[3]){
+        const host=String(req.headers.host||"");
+        const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
+        if(!origin){errorPage(res,400,"Endereço do site indisponível.");return true;}
+        const target=origin.replace(/\/+$/,"")+"/@"+handle;
+        const key=atPage[3]+":"+target;
+        let image=qrCache.get(key);
+        if(!image){
+          image=atPage[3]==="svg"?qr.svg(target):qr.png(target,16);
+          if(qrCache.size>=200)qrCache.delete(qrCache.keys().next().value);
+          qrCache.set(key,image);
+        }
+        const cache={"Cache-Control":"public, max-age=3600"};
+        if(atPage[3]==="svg")send(res,200,image,"image/svg+xml; charset=utf-8",cache);
+        else send(res,200,image,"image/png",{...cache,"Content-Disposition":`attachment; filename="qrcode-${handle.replace(/[^a-z0-9_]/g,"_")}.png"`});
+        return true;
+      }
+      if(!own&&hubCountLimiter.hit("v|"+who+"|"+id).ok)hubMod.trackView(id);
+      send(res,200,require("../web/components/links-page").linksPage(account,{own}));return true;
+    }
     const publicProfile=/^\/perfil\/(\d{16,22})$/.exec(path);
     if(method==="GET"&&publicProfile){send(res,200,newProfile.playerProfile(publicProfile[1]));return true;}
     // Planos da guilda (dono, 2026-12-05): aberto para ver; assinar é só do líder (POST /guildas/plano).
@@ -293,12 +355,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||path==="/resgatar"||
-      ["/perfil/editar","/perfil/ficha","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||
+      ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
-        "/inscricao/confirmar","/inscricao/cancelar","/resgatar","/loja/comprar","/loja/carteira","/loja/afiliado","/afiliados/saque"].includes(path);
+        "/inscricao/confirmar","/inscricao/cancelar","/loja/comprar","/loja/carteira","/loja/afiliado","/afiliados/saque"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
     // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
@@ -318,7 +380,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         }catch(error) {errorPage(res,404,String(error.message||"Campeonato indisponível."));}
         return true;
       }
-      if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||""}));return true;}
+      if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:String(u.searchParams.get("erro")||"").slice(0,160)}));return true;}
+      // Configurações do perfil (dono, 2026-12-06). O endereço com acento abre a mesma página.
+      if(path===SETTINGS_ACCENT){redirect(res,SETTINGS+(u.search||""));return true;}
+      if(path===SETTINGS){send(res,200,newAccount.settingsPage(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:String(u.searchParams.get("erro")||"").slice(0,160)}));return true;}
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
       if(path==="/afiliados") {
         const flash=u.searchParams.get("saque")==="pedido"?"ok":"";
@@ -327,8 +392,6 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:String(u.searchParams.get("erro")||"").slice(0,200),bought:u.searchParams.get("compra")==="carteira"}));return true;}
-      // O resgate de código pelo site foi aposentado (2026-11-20): o endereço antigo leva à loja.
-      if(path==="/resgatar") {redirect(res,"/loja");return true;}
     }
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
     let form,file=null;
@@ -344,7 +407,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(multipart&&(activeUploads.get(uploadKey)||0)>=2){
         res.setHeader("Connection","close");req.resume();
         if(isGuildPost)guildError(req,res,429,UPLOAD_BUSY);
-        else redirect(res,"/minha-conta?career_error=ocupado");
+        else redirect(res,"/minha-conta/configuracoes?career_error=ocupado");
         return true;
       }
       if(multipart)activeUploads.set(uploadKey,(activeUploads.get(uploadKey)||0)+1);
@@ -357,7 +420,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }catch(error){
         const status=error.statusCode||error.status||400;
         if(isGuildPost)guildError(req,res,status,String(error.message||"Formulário inválido."));
-        else redirect(res,"/minha-conta?career_error="+(status===413?"tamanho":status===415?"formato":status===503?"lotado":"formulario"));
+        else redirect(res,"/minha-conta/configuracoes?career_error="+(status===413?"tamanho":status===415?"formato":status===503?"lotado":"formulario"));
         return true;
       }finally{
         if(multipart){
@@ -372,6 +435,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const raw=await readBody(req,path==="/perfil/ficha"?16000:8000);form=new URLSearchParams(raw);
     }
     if(!checkCsrf(req,res,session,form))return true;
+    // Salvou algo do perfil ou da guilda: o cartão em imagem é redesenhado no próximo pedido.
+    playerCard.forget(session.userId);
     try {
       const guildId=Number(form.get("guild_id")||form.get("id"));
       if(path==="/inscricao/confirmar") {
@@ -428,9 +493,28 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
             highlights
           });
           if(wantsJson){send(res,200,JSON.stringify({ok:true}),"application/json; charset=utf-8");return true;}
-          redirect(res,"/minha-conta#ficha");return true;
+          redirect(res,"/minha-conta/configuracoes");return true;
         } catch(error) {
           if(wantsJson){send(res,400,JSON.stringify({ok:false,error:String(error&&error.message||"Não foi possível salvar.")}),"application/json; charset=utf-8");return true;}
+          throw error;
+        }
+      }
+      // Perfil v2: @nick, links, funções e horários (src/player-hub.js).
+      // Volta para a aba certa com um aviso curto; erro de validação também volta (sem tela de erro).
+      if(path==="/perfil/handle"||path==="/perfil/links"||path==="/perfil/hub") {
+        const hubMod=require("./player-hub");
+        const tab=path==="/perfil/hub"?"time":"links";
+        const back=(key,value)=>redirect(res,`/minha-conta/configuracoes?${key}=${encodeURIComponent(value)}#${tab}`);
+        try {
+          if(path==="/perfil/handle")hubMod.setHandle(session.userId,form.get("handle"));
+          else if(path==="/perfil/links"){
+            const links=Array.from({length:hubMod.MAX_LINKS},(_,i)=>({t:form.get("link_t_"+(i+1))||"",u:form.get("link_u_"+(i+1))||""}));
+            hubMod.saveHub(session.userId,{links,accent:form.get("accent")||"roxo"});
+          }
+          else hubMod.saveHub(session.userId,{funcoes:form.getAll("funcao"),horarios:form.getAll("horario")});
+          back("salvo",tab);return true;
+        } catch(error) {
+          if(error&&error.expose){back("erro",String(error.message).slice(0,160));return true;}
           throw error;
         }
       }
@@ -454,12 +538,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           if(savedPhoto)playerProfileUploads.removePlayerProfilePhoto(savedPhoto);
           throw error;
         }
-        redirect(res,"/minha-conta");return true;
+        redirect(res,"/minha-conta/configuracoes");return true;
       }
       if(path==="/perfil/jogo/remover") {
         // profiles.removeProfile também apaga a foto local desta conta.
         profiles.removeProfile(session.userId,form.get("game"));
-        redirect(res,"/minha-conta");return true;
+        redirect(res,"/minha-conta/configuracoes");return true;
       }
       // Programa de afiliados: pedido de saque via Pix (a organização paga e marca no painel).
       if(path==="/afiliados/saque") {

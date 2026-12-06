@@ -10,6 +10,7 @@ const { config,requirePaymentsReady }=require("./config");
 const { parseLocalDate,fmtDate,money,publicName,discordText }=require("./security");
 const messages=require("./bot/messages");
 const licensing=require("./licensing");
+const playerCard=require("./player-card");
 const client=new Client({intents:[GatewayIntentBits.Guilds]});
 // Nenhuma resposta do bot menciona alguém: o texto pode trazer nomes vindos de usuários.
 const noMentions={allowedMentions:{parse:[]}};
@@ -97,11 +98,25 @@ const commands=[
       .addStringOption(o=>o.setName("jogo").setDescription("Jogo").setRequired(true)
         .addChoices({name:"Fate Trigger",value:"fate-trigger"},{name:"VALORANT",value:"valorant"},{name:"Super Hero",value:"superhero"},{name:"GTA 6",value:"gta-vi"},{name:"Free Fire",value:"free-fire"},{name:"Fortnite",value:"fortnite"},{name:"Capa Hero",value:"capa-hero"})))
 ].map(c=>c.toJSON());
+// /perfil no privado (dono, 2026-12-06): comando GLOBAL que vale no servidor, no privado com o bot e em conversas/grupos
+// de quem instalou o app na própria conta (integration_types 0=servidor 1=conta; contexts 0=servidor 1=DM do bot 2=privado).
+// Precisa de "User Install" ligado no Developer Portal; sem isso o registro falha e o /perfil volta a ser só do servidor.
+const guildCommands=commands.filter(c=>c.name!=="perfil");
+const perfilGlobal={...commands.find(c=>c.name==="perfil"),integration_types:[0,1],contexts:[0,1,2]};
+const installUrl=()=>config.clientId?`https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(config.clientId)}&integration_type=1&scope=applications.commands`:"";
+/** Botões do cartão do /perfil: abrir no site e instalar o app na conta (para usar no privado). */
+function perfilButtons(card){
+  const row=new ActionRowBuilder();
+  if(card.url)row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(card.url).setLabel("Abrir perfil"));
+  if(installUrl())row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(installUrl()).setLabel("Usar o /perfil no privado"));
+  return row.components.length?row:null;
+}
 
 // Embrulha o resultado puro de messages.js num EmbedBuilder (o dono reestiliza em messages.js).
 function embedFrom(data){
   const embed=new EmbedBuilder().setColor(data.color??0xd6b26a).setTitle(data.title).setDescription(data.lines.join("\n").slice(0,4000));
   if(data.url) embed.setURL(data.url).setFooter({text:data.url});
+  if(data.thumb) embed.setThumbnail(data.thumb);
   return embed;
 }
 
@@ -167,7 +182,9 @@ async function sendHidraAlert(alert) {
       .addFields(alert.fields.map(([name,value])=>({name:String(name).slice(0,250),value:String(value||"—").slice(0,1000)})))
       .setFooter({text:String(alert.footer||"Hidra AC · quem decide é a staff (só arquivo \"Hacker confirmado\" bane sozinho)").slice(0,200)}).setTimestamp(new Date());
     if(alert.url) embed.setURL(alert.url);
-    await channel.send({embeds:[embed],allowedMentions:{parse:[]}});
+    // Discord em camadas (Fase 3): só o urgente (alert.mention) marca o cargo da staff; o resto chega calado.
+    const role=alert.mention&&/^\d{16,22}$/.test(config.hidraStaffRole||"")?config.hidraStaffRole:"";
+    await channel.send(role?{content:`<@&${role}>`,embeds:[embed],allowedMentions:{roles:[role]}}:{embeds:[embed],allowedMentions:{parse:[]}});
     return true;
   } catch(error) { console.warn("[Hidra] alerta no Discord",error.message); return false; }
 }
@@ -187,8 +204,10 @@ function hidraDownloadPanel(baseUrl,inst) {
     ].join("\n"))
     .addFields(
       {name:"💻 Sistema",value:"Windows 10 e 11 (64 bits)",inline:true},
-      {name:"🛡️ Seguro",value:"Não mexe no jogo",inline:true})
-    .setImage(`${baseUrl}/images/hidra-logo-roxa.webp`)
+      {name:"🛡️ Seguro",value:"Não mexe no jogo",inline:true},
+      {name:"🔒 Download",value:"Só a organização (ADM e cargo liberado)",inline:true})
+    // Logo nova (dono, 2026-12-05): a mesma da página /hidra do site.
+    .setImage(`${baseUrl}/images/hidra-anticheater.webp`)
     .setFooter({text:`Hidra AC${version}`});
   const row=new ActionRowBuilder().addComponents(
     // Botão comum (não link): o bot confere o cargo antes de entregar o link (dono, 2026-12-02).
@@ -316,7 +335,23 @@ async function handleCommand(i) {
     return i.reply({embeds:[embedFrom(messages.voidWelcome(config.publicBaseUrl))]});
   if(i.commandName==="perfil") {
     const target=i.options.getUser("usuario")||i.user;
-    return i.reply({...ephemeral,embeds:[embedFrom(messages.playerCard(target.id,{gameId:arg(i,"jogo"),publicBaseUrl:config.publicBaseUrl}))]});
+    const card=messages.playerCard(target.id,{gameId:arg(i,"jogo"),publicBaseUrl:config.publicBaseUrl});
+    // No servidor da BLACK HOLE continua só para quem pediu; no privado/grupo/outro servidor a conversa toda vê (é para mostrar).
+    const home=i.inGuild()&&i.guildId===config.guildId;
+    const row=perfilButtons(card);
+    const components=row?{components:[row]}:{};
+    if(!card.found||!playerCard.available())
+      return i.reply({...(home?ephemeral:noMentions),embeds:[embedFrom(card)],...components});
+    // Cartão de jogador em imagem (dono, 2026-12-06): o mesmo PNG do "Compartilhar cartão" do site.
+    // Desenhar pode passar dos 3 s do Discord na 1ª vez, então responde "pensando" e edita depois.
+    await i.deferReply(home?{flags:MessageFlags.Ephemeral}:{});
+    let png=null;
+    try{
+      png=await Promise.race([playerCard.pngFor(target.id),new Promise(r=>setTimeout(()=>r(null),10000).unref())]);
+    }catch(e){console.warn("[cartão] /perfil sem imagem:",e.message);}
+    // Dono, 2026-12-06: só a imagem, grande, e os botões embaixo. Sem nome, texto nem link.
+    if(png)return i.editReply({...noMentions,content:"",files:[new AttachmentBuilder(png,{name:"cartao.png"})],...components});
+    return i.editReply({...noMentions,embeds:[embedFrom(card)],...components});
   }
   if(i.commandName==="guilda") {
     const sub=i.options.getSubcommand();
@@ -464,7 +499,9 @@ async function handleModal(i) {
 }
 client.on(Events.InteractionCreate,async i=>{
   try {
-    if(!i.inGuild()||i.guildId!==config.guildId) return;
+    // Só o /perfil funciona fora do servidor (privado, grupos, app instalado na conta); o resto continua preso ao servidor.
+    const anywhere=i.isChatInputCommand()&&i.commandName==="perfil";
+    if(!anywhere&&(!i.inGuild()||i.guildId!==config.guildId)) return;
     if(i.isChatInputCommand()) await handleCommand(i);
     else if(i.isButton()) await handleButton(i);
     else if(i.isModalSubmit()) await handleModal(i);
@@ -475,12 +512,23 @@ client.on(Events.InteractionCreate,async i=>{
     catch(e) {console.warn("[interaction reply]",e.message);}
   }
 });
+/** Comandos do servidor + /perfil global. Se o Discord recusar o global (User Install desligado), o /perfil volta a ser do servidor. */
+async function registerCommands(rest){
+  try{
+    await rest.put(Routes.applicationCommands(config.clientId),{body:[perfilGlobal]});
+    await rest.put(Routes.applicationGuildCommands(config.clientId,config.guildId),{body:guildCommands});
+    console.info("[Discord] /perfil liberado no privado");
+  }catch(error){
+    console.warn("[Discord] /perfil no privado não registrou (ligar User Install no Developer Portal):",error.message);
+    await rest.put(Routes.applicationGuildCommands(config.clientId,config.guildId),{body:commands});
+  }
+}
 async function startDiscord() {
   const rest=new REST({version:"10"}).setToken(config.botToken);
-  await rest.put(Routes.applicationGuildCommands(config.clientId,config.guildId),{body:commands});
+  await registerCommands(rest);
   client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();require("./bot/canais-ativos").iniciar(bot,config.guildId);});
   await client.login(config.botToken);
   return client;
 }
 module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,sendHidraAlert,syncHidraDownloadPanel,
-  isOrganizer:admin,syncHermesTestePanel,_test:{hidraDownloadPanel,hermesTestePanel,buttons,handleButton,handleModal,handleCommand}};
+  isOrganizer:admin,syncHermesTestePanel,_test:{hidraDownloadPanel,hermesTestePanel,buttons,handleButton,handleModal,handleCommand,registerCommands,perfilGlobal,guildCommands,commands}};

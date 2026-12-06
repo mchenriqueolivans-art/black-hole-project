@@ -47,7 +47,9 @@ test("aba Alertas: título no meio, contadores, agrupado por jogador e filtro de
   assert.ok(all.includes(`<details class="bh-hd-alg" data-sev="high" id="al-${player}">`),"um cartão por jogador, fechado");
   assert.match(all,/<b>Lia Alerta<\/b><span class="bh-hd-alg-count">2 alertas<\/span>/,"nº de alertas ao lado do nome, sem o leve");
   assert.match(all,/<span class="is-closed">Avaliar<\/span>/);
-  assert.match(all,/<details class="bh-hd-al-more"><summary>Detalhes<\/summary><code class="bh-hd-detail">cheat.exe/,"detalhe técnico fechado");
+  // Fase 3: o "Entender este aviso" fechado traz a explicação simples e, depois, o detalhe técnico.
+  assert.match(all,/<details class="bh-hd-al-more"><summary>Entender este aviso<\/summary><dl class="bh-hd-explica"><dt>O que é<\/dt>[\s\S]*?<\/dl><code class="bh-hd-detail">cheat.exe/,"explicação e detalhe técnico fechados");
+  assert.match(all,/<b>Programa suspeito aberto<\/b><span class="bh-hd-forca" data-forca="media">Prova média<\/span>/,"força da prova ao lado do nome");
   const graves=await (await get("/admin/hidra?aba=alertas&grav=grave")).text();
   assert.match(graves,/Programa suspeito aberto/);
   assert.doesNotMatch(graves,/Janela suspeita aberta/);

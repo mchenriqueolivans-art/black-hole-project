@@ -85,8 +85,8 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   "PCA_MATCH","PCA_DRIVER_BLOCKED","PCA_DISABLED","AMCACHE_MATCH","EMULATOR_REG_CHANGED",
   // 1.12: cheat recompilado (impressão digital parecida). 1.13: o que o Hidra conseguiu (ou não) conferir.
   "FINGERPRINT_NEAR","EVIDENCE_COVERAGE","EVIDENCE_GAP",
-  // 1.14: o jogador apertou "Desconectar este PC" no app.
-  "APP_DISCONNECTED",
+  // 1.14: o jogador apertou "Desconectar este PC" no app. Servidor (5 Dez): fechou pelo menu sem jogo aberto (leve).
+  "APP_DISCONNECTED","APP_CLOSED",
   // 1.14: cheat cadastrado pela staff (perfil de importações) e PC com conta antiga banida (outra conta pareada agora).
   "PE_PROFILE_MATCH","WATCH_TOKEN_BANNED"]);
 const COMMANDS=["print","rescan","report","teste-menu"];
@@ -484,6 +484,11 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   // v1.11: PC em análise da staff — o app aperta a vigia (varredura a cada 10 s, prints a cada 1 min mesmo sem jogo,
   // cabo USB e limpeza de rastros vigiados na hora). O jogador não é avisado.
   if(!paused&&inReview(device,now))out.review=true;
+  // v1.17 (app 1.15.0): cofre de cheats — arquivos que o site quer guardar e que este PC tem (só a impressão digital).
+  if(!paused)try{const a=require("./hidra-cofre").asksFor(device,{now});if(a.length)out.amostras=a;}catch(error){console.error("[HIDRA] cofre:",error.message);}
+  // v1.18 (app 1.16.0): atualização automática — só com o jogo fechado, sem análise, sem comando e fora da partida.
+  try{const up=require("./hidra-atualizacao").offer(device,{appVersion:clip(body?.app_version,20),game,busy:Boolean(command||out.review),now});
+    if(up)out.atualizacao=up;}catch(error){console.error("[HIDRA] atualização:",error.message);}
   return out;
 }
 
@@ -749,7 +754,8 @@ function watchdog(now=Date.now()){
       // Silêncio sozinho é médio: queda de internet ou de energia dá o mesmo sintoma. O que distingue é a volta —
       // o app (v1.7) conta se ficou congelado (APP_SUSPENDED, grave) ou só sem rede (HEARTBEAT_GAP, informativo);
       // a partir do v1.11 conta também se foi encerrado à força (APP_KILLED) ou se o PC perdeu energia (PC_POWER_CUT).
-      f=d.stopped_at?{code:"APP_CLOSED_IN_GAME",severity:"medium",label:"Fechou o Hidra AC com o jogo aberto",detail:game}
+      // Fechou pelo menu (stopped_at): stop() já acusou na hora (APP_CLOSED_IN_GAME ou APP_DISCONNECTED).
+      f=d.stopped_at?null
         :{code:"APP_SILENT_IN_GAME",severity:"medium",label:"Hidra AC parou de responder com o jogo aberto",detail:game+" · último sinal "+new Date(d.last_seen).toISOString()+" · pode ser queda de internet/energia; veja se voltou com aviso de app congelado"};
     }
     // Fechou pelo menu durante a análise: stop() já acusou na hora.
@@ -760,6 +766,8 @@ function watchdog(now=Date.now()){
   }
   // Fase 1: vigia da partida ligado à senha da sala (src/hidra-portao.js).
   try{n+=require("./hidra-portao").matchWatch({now});}catch(error){console.error("[HIDRA] vigia da partida:",error.message);}
+  // Fase 3: resumo de hora em hora dos médios fora da partida no Discord.
+  try{discordDigest(now);}catch(error){console.error("[HIDRA] resumo do Discord:",error.message);}
   return n;
 }
 
@@ -957,7 +965,9 @@ function pcContext(row,code,severity,label,detail){
 /** Todas as contas que já conectaram um PC (aba Jogadores), com busca por nome ou ID do Discord. */
 function players({q="",now=Date.now(),limit=500}={}){
   const term="%"+String(q||"").trim().slice(0,60)+"%";
-  return store.all(`SELECT d.discord_id,a.display_name,a.username,COUNT(*) pcs,MAX(d.last_seen) last_seen,
+  // pcs = máquinas diferentes, não conexões (dono, 2026-12-05: reinstalar/reconectar o mesmo PC mostrava "6 PCs").
+  return store.all(`SELECT d.discord_id,a.display_name,a.username,
+      COUNT(DISTINCT COALESCE(NULLIF(d.hw_machine,''),NULLIF(d.hw_board,''),'dev:'||d.id)) pcs,MAX(d.last_seen) last_seen,
       MAX(CASE WHEN d.revoked_at IS NULL AND d.stopped_at IS NULL AND d.last_seen>? THEN 1 ELSE 0 END) online,
       (SELECT COUNT(*) FROM hidra_findings f WHERE f.discord_id=d.discord_id AND f.status='open' AND f.severity IN ('medium','high')) alerts,
       (SELECT COUNT(*) FROM hidra_reports r WHERE r.discord_id=d.discord_id) reports,
@@ -985,6 +995,23 @@ function stop(device,{now=Date.now(),motivo=""}={}){
     try{addFindings(device,{findings:[{code:"APP_CLOSED_IN_REVIEW",severity:"high",label:"Fechou o Hidra AC durante a análise",
       detail:(game?game+" aberto · ":"")+"fechou pelo menu às "+shortUtc(now)}]},{now});}
     catch(error){console.error("[HIDRA] sair na análise:",error.message);}
+  }else if(device.game_id&&motivo!=="desconectado"&&!isPaused()){
+    // Fechou pelo menu COM O JOGO ABERTO: acusa na hora. Antes só o vigia acusava, depois de 45 s de silêncio — e a
+    // "Hidra AC Guarda" do app reabre o Hidra em até 1 min com o jogo aberto, então fechar e voltar rápido não deixava
+    // rastro (roteiro de burla, 5 Dez). "Desconectar" já acusa APP_DISCONNECTED acima. Jogo fechado há menos de 10 s
+    // ainda conta como aberto (o sinal é a cada 10 s): por isso é médio, a staff confere.
+    const game=gameNameOf(device.game_id)||device.game_id;
+    try{addFindings(device,{findings:[{code:"APP_CLOSED_IN_GAME",severity:"medium",label:"Fechou o Hidra AC com o jogo aberto",
+      detail:game+" · fechou pelo menu às "+shortUtc(now)}]},{now});}
+    catch(error){console.error("[HIDRA] sair com o jogo:",error.message);}
+  }else if(motivo!=="desconectado"&&!isPaused()&&!require("./hidra-atualizacao").downloadedRecently(device.id,now)){
+    // Sem jogo aberto também fica anotado, leve (dono, 5 Dez: "deve funcionar com ou sem o jogo"): fechar o jogo,
+    // fechar o Hidra e apagar o cheat deixa a hora marcada na linha do tempo, e o rastro do arquivo apagado (diário do
+    // disco, Amcache, Prefetch) chega na abertura seguinte. Emulador que o Hidra não conhece cai aqui também. Leve
+    // porque fechar o app depois de jogar é normal. Fechar sozinho para atualizar não conta.
+    try{addFindings(device,{findings:[{code:"APP_CLOSED",severity:"low",label:"Fechou o Hidra AC (sem jogo aberto)",
+      detail:"fechou pelo menu às "+shortUtc(now)}]},{now});}
+    catch(error){console.error("[HIDRA] sair sem jogo:",error.message);}
   }
   store.run("UPDATE hidra_devices SET state='parado',stopped_at=?,last_seen=? WHERE id=?",now,now,device.id);
   return {};
@@ -1023,7 +1050,7 @@ function notifyStaff(device,list,now){
   const base=String(require("./config").config.publicBaseUrl||"").replace(/\/+$/,"");
   const game=store.row("SELECT game_id FROM hidra_devices WHERE id=?",device.id)?.game_id;
   const alert={title:"Hidra AC · "+(grave?"alerta grave":"alerta na partida")+": "+accountName(device.discord_id),
-    url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",
+    url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",mention:grave,
     fields:[["PC",device.device_name||"PC"],["Jogo aberto",gameNameOf(game)||"nenhum"],
       ...list.slice(0,5).map(f=>[f.label||f.code,f.detail||f.code])]};
   const send=notifier||require("./discord").sendHidraAlert;
@@ -1032,6 +1059,57 @@ function notifyStaff(device,list,now){
     else console.warn("[HIDRA] aviso no Discord não saiu (PC "+device.id+")");
     saveDiscordState(ok!==false,now);
   }).catch(error=>{console.warn("[HIDRA] aviso no Discord:",error?.message||error);saveDiscordState(false,now);});
+}
+/*
+ * Discord em camadas (Fase 3, dono 2026-12-05): GRAVE sai na hora e marca o cargo da staff (HIDRA_STAFF_ROLE_ID);
+ * MÉDIO da partida sai na hora sem marcar ninguém; os outros MÉDIOS (fora da partida) vão num resumo a cada hora
+ * (HIDRA_RESUMO_MIN, mínimo 15). Leves e informativos nunca vão ao Discord. Roda no vigia de cada minuto.
+ * Na 1ª vez só marca o ponto de partida (não despeja alertas antigos); falha tenta de novo em 10 min.
+ */
+const DIGEST_KEY="discord_resumo",DIGEST_RETRY_MS=10*60*1000;
+let digestBusy=false;
+function digestGapMs(){
+  const m=Number(process.env.HIDRA_RESUMO_MIN||60);
+  return Math.max(15,Number.isFinite(m)&&m>0?m:60)*60000;
+}
+function digestState(){
+  try{const v=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",DIGEST_KEY)?.value||"null");return v&&v.at?v:null;}catch{return null;}
+}
+function saveDigest(v,now){
+  store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,NULL,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`,DIGEST_KEY,JSON.stringify(v),now);
+}
+function discordDigest(now=Date.now()){
+  if(digestBusy)return 0;
+  const st=digestState();
+  if(!st){saveDigest({at:now},now);return 0;}
+  if(now-Number(st.at)<digestGapMs())return 0;
+  if(st.tried&&now-Number(st.tried)<DIGEST_RETRY_MS)return 0;
+  const codes=[...MATCH_CODES];
+  const rows=store.all(`SELECT discord_id,code,label FROM hidra_findings WHERE status='open' AND severity='medium' AND game_id IS NULL
+      AND code NOT IN (${codes.map(()=>"?").join(",")}) AND first_seen>? AND first_seen<=? ORDER BY first_seen`,...codes,Number(st.at),now);
+  if(!rows.length){saveDigest({at:now},now);return 0;}
+  const by=new Map();
+  for(const r of rows){
+    const k=String(r.discord_id);
+    if(!by.has(k))by.set(k,{n:0,labels:new Set()});
+    const g=by.get(k);g.n++;g.labels.add(String(r.label||r.code).slice(0,60));
+  }
+  const top=[...by.entries()].sort((a,b)=>b[1].n-a[1].n);
+  const base=String(require("./config").config.publicBaseUrl||"").replace(/\/+$/,"");
+  const fields=top.slice(0,8).map(([id,g])=>[accountName(id),`${g.n} ${g.n===1?"aviso":"avisos"}: ${[...g.labels].slice(0,3).join(" · ")}`]);
+  if(top.length>8)fields.push(["E mais",`${top.length-8} ${top.length-8===1?"jogador":"jogadores"} no painel`]);
+  const alert={title:`Hidra AC · resumo: ${rows.length} ${rows.length===1?"aviso médio":"avisos médios"} fora da partida`,
+    url:base?base+"/admin/hidra?aba=alertas":"",mention:false,fields,
+    footer:"Resumo a cada hora · fora da partida · quem decide é a staff"};
+  digestBusy=true;
+  const send=notifier||require("./discord").sendHidraAlert;
+  Promise.resolve().then(()=>send(alert)).then(ok=>{
+    saveDigest(ok!==false?{at:now}:{at:st.at,tried:now},now);
+    saveDiscordState(ok!==false,now);
+  }).catch(error=>{console.warn("[HIDRA] resumo no Discord:",error?.message||error);saveDigest({at:st.at,tried:now},now);saveDiscordState(false,now);})
+    .finally(()=>{digestBusy=false;});
+  return rows.length;
 }
 
 // ---- achados ----------------------------------------------------------------------------------
@@ -1418,11 +1496,13 @@ function purgeOld(now=Date.now()){
   // Arquivos vistos há mais de 60 dias saem (os marcados como cheat continuam em hidra_signatures).
   store.run("DELETE FROM hidra_file_sightings WHERE last_seen<?",now-FINDINGS_KEEP_MS);
   store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
+  // Cofre de cheats: arquivo não marcado como cheat sai em 30 dias (o marcado fica: é o banco de cheats).
+  try{require("./hidra-cofre").purge(now);}catch(error){console.error("[HIDRA] cofre:",error.message);}
   auditMidnight(now);
   return old.length;
 }
 
 module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,menuTestAll,
-  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,NEVER_TRUSTED,MATCH_CODES,allGames,customGames,forgetCustomGames,gameNameOf,GAME_ID,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
+  ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,discordDigest,NEVER_TRUSTED,MATCH_CODES,allGames,customGames,forgetCustomGames,gameNameOf,GAME_ID,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
   startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};

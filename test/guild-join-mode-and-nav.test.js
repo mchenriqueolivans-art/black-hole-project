@@ -91,7 +91,6 @@ test("cabeçalho: aba atual destacada e 'Sair' só dentro do menu do perfil",()=
   assert.match(jogos,/<a href="\/campeonatos" aria-current="page">Campeonatos<\/a>/,"página de um jogo acende Jogos");
   assert.doesNotMatch(jogos,/<a href="\/ranking" aria-current/);
   assert.match(at("/guilda/3",s),/<a href="\/campeonatos" aria-current="page">Campeonatos<\/a>/,"guilda fica dentro de Jogos");
-  assert.match(at("/resgatar",s),/<a href="\/loja" aria-current="page">Loja<\/a>/);
   assert.match(at("/ranking",s),/<a href="\/ranking" aria-current="page">Ranking<\/a>/);
   assert.match(at("/minha-conta",s),/<summary aria-current="page">/);
   // Sair não fica solto na barra: está no fim do menu do perfil, depois do separador.

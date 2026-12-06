@@ -1,40 +1,16 @@
 "use strict";
 /*
  * Loja do Otimizador + resgate de código (Plano Mestre, Fase 10).
- * /loja (produtos) e /resgatar (código, com a animação do vídeo R1).
+ * /loja (produtos).
  * O destaque é o Hermes Optimizer, o otimizador da própria BLACK HOLE (2026-12-03; antes
  * eram o P3ninha e a NoPing, que saíram da loja). A compra interna por Mercado Pago (/loja/comprar) continua
  * existindo no servidor, mas não aparece mais na vitrine.
  */
 const c=require("./index");
 const licensing=require("../../src/licensing");
-const {html:h,money,fmtDate}=require("../../src/security");
+const {html:h,money}=require("../../src/security");
 const {config}=require("../../src/config");
 const {assetUrl}=require("../../src/static-assets");
-
-function redeemPage(session){
-  const orders=licensing.myOrders(session.userId).filter(o=>o.code_status);
-  const minhas=orders.length?`<div class="bh-stack">${orders.map(o=>`<div class="bh-card">
-    <div class="bh-row"><h4>${h(o.product_name)}</h4>${c.status(o.code_status==="active"?"open":"closed")}</div>
-    <p class="bh-card-meta"><span>Pedido #${o.id}</span><span>${h({active:"Código ativo (resgate pendente)",used:"Resgatado",revoked:"Revogado"}[o.code_status]||o.code_status)}</span></p></div>`).join("")}</div>`:"";
-
-  const body=`<section class="bh-bh-hero bh-redeem-hero"><div class="bh-bh" data-blackhole data-bh-mode="redeem" aria-hidden="true"></div>
-    <div class="bh-wrap bh-bh-hero-inner" data-reveal="fade">
-      <div class="bh-glass bh-otp" data-tone="glass">
-        <div class="bh-otp-head"><span class="bh-otp-icon" aria-hidden="true"></span><span class="bh-eyebrow">Otimizador · Singularity</span></div>
-        <h1 class="bh-otp-title">Verificar código</h1>
-        <p class="bh-otp-sub">Digite o código que você recebeu após a compra.</p>
-        <form class="bh-stack" id="bh-redeem" data-csrf="${h(session.csrf)}" method="post" action="/resgatar">
-          <input type="hidden" name="csrf" value="${h(session.csrf)}">
-          ${c.codeInput({name:"code",label:"Código do Otimizador",hint:"Formato VOID-XXXX-XXXX-XXXX",groups:[4,4,4]})}
-          ${c.button({label:"Resgatar",variant:"gold",type:"submit",data:{"redeem-submit":"true"}})}</form>
-      </div>
-    </div></section>
-  ${orders.length?`<section class="bh-section"><div class="bh-wrap">
-    <div class="bh-stack" data-reveal><span class="bh-label">Seus códigos</span><h2>Meus resgates</h2></div>
-    <div>${minhas}</div></div></section>`:""}`;
-  return c.page({title:"Verificar código",body,modules:["motion/blackhole.js"],scripts:["ui/code-input.js","ui/redeem.js"]});
-}
 
 // Cartão de vitrine "Em breve" (itens de jogos e moedas gamer: ainda sem
 // entrega definida, então mostram sem botão de compra).
@@ -305,17 +281,4 @@ function shopPage(session,{affiliateSent=false,error="",bought=false}={}){
   </div>`;
   return c.page({title:"Loja",body,styles:["shop.css","loja-vitrine.css"],scripts:["ui/cursor-fogo.js","ui/loja.js","ui/loja-vitrine.js"]});
 }
-function redeemDone(session,productName){
-  const body=`<section class="bh-section bh-profile-hero"><div class="bh-wrap">
-    <div class="bh-redeem-success is-in" data-reveal>
-      <svg class="bh-check" viewBox="0 0 52 52" aria-hidden="true"><circle class="bh-check-ring" cx="26" cy="26" r="24"></circle><path class="bh-check-mark" d="M14.5 27l7.5 7.5 16-16"></path></svg>
-      <h1 class="bh-redeem-title">Código resgatado!</h1>
-      <p class="bh-redeem-sub">${h(productName)} liberado para a sua conta.</p>
-      <div class="bh-row bh-redeem-actions">
-        ${c.button({label:"Abrir Otimizador",variant:"gold",disabled:true})}
-        ${c.button({label:"Minha conta",variant:"ghost",href:"/minha-conta"})}</div>
-      <p class="bh-muted">O app do Otimizador chega em breve — seu código já está vinculado à sua conta.</p>
-    </div></div></section>`;
-  return c.page({title:"Código resgatado",body});
-}
-module.exports={redeemPage,shopPage,redeemDone,merchCard,HERMES_SLUGS,HERMES_VISIBLE,hermesSection,isHermes};
+module.exports={shopPage,merchCard,HERMES_SLUGS,HERMES_VISIBLE,hermesSection,isHermes};

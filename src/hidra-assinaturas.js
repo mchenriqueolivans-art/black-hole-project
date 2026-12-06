@@ -220,6 +220,7 @@ function addSignature(adminId,{kind,value,label,severity,autoBan=false},{now=Dat
       store.run("UPDATE hidra_signatures SET auto_ban=1,severity='high' WHERE id=?",existing.id);
       store.audit("hidra.signature.confirm",existing.id,String(adminId),v.slice(0,80));
       invalidate();
+      wantSample(v,"hacker",adminId,now);
     }
     return existing.id;
   }
@@ -229,7 +230,12 @@ function addSignature(adminId,{kind,value,label,severity,autoBan=false},{now=Dat
   invalidate();
   // Arquivo já visto em outros PCs vira alerta neles agora mesmo (não espera o arquivo aparecer de novo).
   if(kind==="hash")flagExistingSightings(v,name,sev,now);
+  // Cofre de cheats (2026-12-05): marcou o arquivo, o site pede o próprio arquivo ao PC que tem.
+  if(kind==="hash")wantSample(v,confirmed?"hacker":"cheat",adminId,now);
   return id;
+}
+function wantSample(sha,reason,by,now){
+  try{require("./hidra-cofre").want(sha,{reason,by,now});}catch(error){console.error("[HIDRA] cofre:",error.message);}
 }
 function removeSignature(adminId,id,{now=Date.now()}={}){
   const r=store.run("UPDATE hidra_signatures SET removed_at=?,removed_by=? WHERE id=? AND removed_at IS NULL",now,String(adminId),Number(id));
@@ -275,7 +281,7 @@ function addFiles(device,body,{now=Date.now()}={}){
   const list=Array.isArray(body?.files)?body.files:null;
   if(!list||list.length>500)throw new hidra.HidraError(400,"invalid_request","Envie de 1 a 500 arquivos.");
   const known=new Map(store.all("SELECT value,label,severity,auto_ban FROM hidra_signatures WHERE kind='hash' AND removed_at IS NULL").map(r=>[r.value,r]));
-  const hits=[],known_hits=[];let accepted=0;
+  const hits=[],known_hits=[],wanted=[];let accepted=0;
   // Teto de arquivos diferentes por PC (um PC de verdade tem alguns milhares de executáveis): passou disso,
   // só atualiza os já conhecidos e confere as assinaturas — não guarda mais nada novo.
   let room=MAX_FILES_PER_DEVICE-store.row("SELECT COUNT(*) n FROM hidra_file_sightings WHERE device_id=?",device.id).n;
@@ -304,11 +310,13 @@ function addFiles(device,body,{now=Date.now()}={}){
       if(sig){hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:path||name});
         known_hits.push({sha,sig,signer,detail:path||name});}
       const disg=disguiseHit({name,path});
-      if(disg)hits.push(disg);
+      if(disg){hits.push(disg);wanted.push(sha);}
     }
   });
   if(hits.length)hidra.addFindings(device,{findings:hits.slice(0,50)},{now});
   else if(accepted)try{require("./hidra-regras").evaluateDevice(device,{now});}catch(error){console.error("[HIDRA] regras:",error.message);}
+  // Cofre de cheats: arquivo conhecido ou disfarçado — o site pede o próprio arquivo (no próximo sinal deste PC).
+  for(const sha of new Set([...known_hits.map(k=>k.sha),...wanted]))wantSample(sha,"alerta","",now);
   const banned=autoBan(device,known_hits,now);
   return banned?{accepted,known:hits.length,banned:true}:{accepted,known:hits.length};
 }

@@ -111,11 +111,11 @@ test("redirecionamentos do placar e do endereço antigo levam os cabeçalhos de 
     assert.equal(r.headers.get("x-frame-options"),"DENY",url);
   }
   const legacy=await new Promise((resolve,reject)=>{
-    const req=nodeHttp.get({host:"127.0.0.1",port:server.address().port,path:"/jogos",headers:{Host:"antigo.squareweb.app"}},res=>{res.resume();resolve(res);});
+    const req=nodeHttp.get({host:"127.0.0.1",port:server.address().port,path:"/campeonatos",headers:{Host:"antigo.squareweb.app"}},res=>{res.resume();resolve(res);});
     req.on("error",reject);
   });
   assert.equal(legacy.statusCode,301);
-  assert.equal(legacy.headers.location,"https://blackholecup.com.br/jogos");
+  assert.equal(legacy.headers.location,"https://blackholecup.com.br/campeonatos");
   assert.match(String(legacy.headers["content-security-policy"]),/default-src 'none'/);
   assert.equal(legacy.headers["cache-control"],"no-store");
 });

@@ -1,0 +1,4 @@
+Noto Sans, Noto Sans CJK SC, Noto Sans Math, Noto Sans Symbols 2 e Noto Emoji
+Copyright Google LLC / The Noto Project Authors (https://github.com/notofonts)
+Licenciadas pela SIL Open Font License 1.1 (https://openfontlicense.org).
+Usadas so para desenhar o cartao de jogador no servidor (src/player-card.js).

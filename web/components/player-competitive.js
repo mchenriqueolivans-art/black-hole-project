@@ -63,7 +63,7 @@ function awardsBlock(extras,gameProfiles,records){
 }
 
 /** Read-only profile display; management belongs exclusively to the Carreira dialog. */
-function competitiveBlock({gameProfiles=[],extras={},records={}}){
+function competitiveBlock({gameProfiles=[],extras={},records={},bare=false}){
   const games=gameProfiles.length?`<fieldset class="game-record">
     <legend class="bh-visually-hidden">Jogo do perfil competitivo</legend>
     ${gameProfiles.map((p,i)=>`<input type="radio" name="bh-cp" id="cp-${i}" class="game-in" aria-controls="perfil-${h(p.game_id)}"${i===0?" checked":""}>`).join("")}
@@ -95,7 +95,7 @@ function competitiveBlock({gameProfiles=[],extras={},records={}}){
   </fieldset>`:`<div class="competitive-empty"><strong>Nenhum perfil de jogo ainda</strong>
     <p>Este jogador ainda não criou um perfil competitivo por jogo.</p></div>`;
   return `<section class="bh-cp" id="competitivo" aria-labelledby="competitivo-title">
-    <div class="profile-columns"><div class="competitive-profiles"><div class="competitive-heading"><h2 id="competitivo-title">Perfil competitivo</h2></div>${games}</div>${awardsBlock(extras,gameProfiles,records)}</div>
+    <div class="profile-columns"><div class="competitive-profiles">${bare?'<h3 class="bh-visually-hidden" id="competitivo-title">Perfil competitivo</h3>':'<div class="competitive-heading"><h2 id="competitivo-title">Perfil competitivo</h2></div>'}${games}</div>${awardsBlock(extras,gameProfiles,records)}</div>
   </section>`;
 }
 

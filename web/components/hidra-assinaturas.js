@@ -157,9 +157,10 @@ function filesPanel(session,discordId,back){
       <td>${f.signer?h(f.signer):'<span class="bh-hd-warn">Sem assinatura digital</span>'}</td>
       <td>${h({process:"aberto",driver:"driver",module:"dentro do jogo",downloads:"Downloads",desktop:"Área de Trabalho",temp:"Temp"}[f.source]||f.source)}</td>
       <td>${Number(f.accounts)} conta(s)</td><td>${h(when(f.last_seen))}</td>
-      <td>${fileActions(session,f.sha256,f.name,back,{signatureId:f.signature_id,autoBan:f.auto_ban})}</td></tr>`).join("");
-  return panel("Arquivos vistos neste PC",table("Arquivos executáveis vistos",'<th>Arquivo</th><th>Assinatura digital</th><th>Onde</th><th>Visto em</th><th>Última vez</th><th></th>',rows,
-    "Nenhum arquivo enviado ainda (o app manda as impressões digitais dos executáveis que encontra).",6),
+      <td>${fileActions(session,f.sha256,f.name,back,{signatureId:f.signature_id,autoBan:f.auto_ban})}</td>
+      <td>${require("./hidra-cofre").sampleCell(session,f.sha256,back)}</td></tr>`).join("");
+  return panel("Arquivos vistos neste PC",table("Arquivos executáveis vistos",'<th>Arquivo</th><th>Assinatura digital</th><th>Onde</th><th>Visto em</th><th>Última vez</th><th></th><th>Cofre</th>',rows,
+    "Nenhum arquivo enviado ainda (o app manda as impressões digitais dos executáveis que encontra).",7),
     {hint:"Executáveis que o Hidra AC encontrou neste PC (sem assinatura digital primeiro). \"Marcar como cheat\" faz o mesmo arquivo ser acusado em qualquer PC, mesmo com outro nome (só alerta). \"Hacker confirmado\" além disso bane sozinho quem aparecer com ele depois.",flush:true});
 }
 

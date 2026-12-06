@@ -980,6 +980,32 @@ const MIGRATIONS=Object.freeze([
         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
       ALTER TABLE tournaments ADD COLUMN exclusive_tier TEXT NOT NULL DEFAULT '' CHECK(exclusive_tier IN ('','pro','elite'));`)
+  },
+  {
+    version:44,
+    name:"perfil_links_e_conquistas",
+    // 2026-12-05 (dono): perfil de jogador em abas. Página de links /@nick (estilo Linktree), com
+    // contador de cliques por link e por dia, e os dados novos do perfil (funções no time, horários,
+    // links extras e a vitrine de 3 conquistas). Fica fora do profile_json para a ficha não apagar.
+    up:db=>db.exec(`CREATE TABLE player_hub (
+        discord_id TEXT PRIMARY KEY,
+        handle TEXT UNIQUE COLLATE NOCASE,
+        data_json TEXT NOT NULL DEFAULT '{}',
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE player_link_clicks (
+        discord_id TEXT NOT NULL,
+        link_key TEXT NOT NULL,
+        day TEXT NOT NULL,
+        clicks INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(discord_id,link_key,day)
+      );
+      CREATE TABLE player_page_views (
+        discord_id TEXT NOT NULL,
+        day TEXT NOT NULL,
+        views INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(discord_id,day)
+      );`)
   }
 ]);
 

@@ -11,7 +11,7 @@ const community=require("../src/community");
 const requestContext=require("../src/request-context");
 const c=require("../web/components/index");
 const {myGuildsPage}=require("../web/components/guilds");
-const {myAccount}=require("../web/components/account");
+const {myAccount:onlyAccount,settingsPage}=require("../web/components/account");const myAccount=(s,o)=>onlyAccount(s,o)+settingsPage(s,o);
 
 let n=0;
 function user(name="Jogador"){
@@ -53,16 +53,16 @@ test("Minhas guildas: uma carta de jogo por guilda, que abre a guilda daquele jo
 test("Meu perfil tem o olhinho Ver como público apontando para o perfil público",()=>{
   const id=user("Téo");
   const html=at("/minha-conta",session(id),()=>myAccount(session(id)));
-  assert.match(html,new RegExp(`<a class="bh-id-public" href="/perfil/${id}"`));
+  assert.match(html,new RegExp(`href="/perfil/${id}" title="Ver como público"`));
   assert.match(html,/Ver como público/);
 });
 
 test("perfil público: o dono vê Editar perfil; visitante não",()=>{
   const {playerProfile}=require("../web/components/profile");
   const id=user("Iva"),other=user("Bea");
-  assert.match(at("/perfil/"+id,session(id),()=>playerProfile(id)),/<a class="bh-id-public bh-id-edit" href="\/minha-conta">/);
-  assert.doesNotMatch(at("/perfil/"+id,session(other),()=>playerProfile(id)),/bh-id-edit/);
-  assert.doesNotMatch(at("/perfil/"+id,null,()=>playerProfile(id)),/bh-id-edit/);
+  assert.match(at("/perfil/"+id,session(id),()=>playerProfile(id)),/href="\/minha-conta" title="Editar perfil"/);
+  assert.doesNotMatch(at("/perfil/"+id,session(other),()=>playerProfile(id)),/title="Editar perfil"/);
+  assert.doesNotMatch(at("/perfil/"+id,null,()=>playerProfile(id)),/title="Editar perfil"/);
 });
 
 test("Minhas guildas sem o link Ver todas as guildas",()=>{
