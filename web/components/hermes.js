@@ -136,10 +136,18 @@ function adminPage(session,{q="",ok="",publicKey=""}={}){
   const form=(id,action,label,variant="ghost",extra="")=>`<form method="post" action="/admin/hermes/acao" class="bh-hm-inline">${adm.csrf(session)}<input type="hidden" name="conta" value="${h(id)}"><input type="hidden" name="acao" value="${h(action)}"><input type="hidden" name="q" value="${h(q)}">${extra}${c.button({label,variant,type:"submit",size:"sm"})}</form>`;
   const status=r=>r.license.active?`<span class="bh-hm-pill" data-st="on">${r.license.staff?"Equipe":"Ativa"}</span>`
     :`<span class="bh-hm-pill" data-st="${r.license.reason==="revogada"?"rev":"off"}">${r.license.reason==="revogada"?"Revogada":r.license.reason==="vencida"?"Vencida":"Sem plano"}</span>`;
+  // Mais de 3 ativações na semana, ou de mais de 2 IPs, fica em destaque (pode ser 1 licença em vários PCs).
+  const ACT_ALERT=3,IP_ALERT=2;
+  const activations=r=>{
+    const n=Number(r.ativacoes_7d||0),ips=Number(r.ips_7d||0);
+    if(!n)return "";
+    const warn=n>ACT_ALERT||ips>IP_ALERT;
+    return `<small class="bh-hm-sub${warn?" is-warn":""}" data-hm-ativacoes="${n}">${n} ${n===1?"ativação":"ativações"} em 7 dias, de ${ips} ${ips===1?"IP":"IPs"}${warn?" (conferir: pode ser a mesma licença em mais de um PC)":""}</small>`;
+  };
   const body=rows.map(r=>`<tr>
     <td><div class="bh-hm-row-who">${r.who.avatar?`<img src="${h(r.who.avatar)}" alt="" width="28" height="28">`:""}<div><b>${h(r.who.nome)}</b><small>${h(r.id)}</small></div></div></td>
     <td>${status(r)}${r.license.endsAt?`<small class="bh-hm-sub">até ${h(when(r.license.endsAt))}</small>`:""}${r.license.plan?`<small class="bh-hm-sub">${h(r.license.plan)}</small>`:""}${r.refunds?`<small class="bh-hm-sub is-warn">${r.refunds} compra(s) reembolsada(s)/cancelada(s)</small>`:""}</td>
-    <td>${r.device?`<b>${h(r.device.label||"PC")}</b><small class="bh-hm-sub">visto ${h(when(r.device.last_seen_at))}${r.device.app_version?" · v"+h(r.device.app_version):""}</small>`:'<small class="bh-hm-sub">Nenhum PC</small>'}</td>
+    <td>${r.device?`<b>${h(r.device.label||"PC")}</b><small class="bh-hm-sub">visto ${h(when(r.device.last_seen_at))}${r.device.app_version?" · v"+h(r.device.app_version):""}</small>`:'<small class="bh-hm-sub">Nenhum PC</small>'}${activations(r)}</td>
     <td><div class="bh-hm-actions">
       ${r.license.reason==="revogada"?form(r.id,"reativar","Reativar","primary"):form(r.id,"revogar","Revogar","ghost",'<input type="hidden" name="motivo" value="Licença revogada pela organização.">')}
       ${form(r.id,"dias","+30 dias","ghost",'<input type="hidden" name="dias" value="30">')}

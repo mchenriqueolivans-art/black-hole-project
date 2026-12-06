@@ -255,6 +255,9 @@ function activate(body,{ip="",now=Date.now()}={}){
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,discordId,hash,hw.machine,hw.board,hw.disk,hw.cpu,hw.gpu,label,version,now,now,String(ip).slice(0,64));
     }
     store.run("UPDATE hermes_login_codes SET used_at=? WHERE code_hash=?",now,code.code_hash);
+    // Cada ativação fica na auditoria com o IP: muitas por semana, ou IPs alternando, é sinal de PC clonado
+    // (o MachineGuid vem do app e dá para copiar). O /admin/hermes mostra a contagem dos últimos 7 dias.
+    store.audit("hermes.ativar",null,discordId,JSON.stringify({ip:String(ip).slice(0,64),pc:label}));
     return {token,recibo:issueReceipt(discordId,hw.machine,license,now),conta:profile(discordId),licenca:licenseView(license)};
   });
 }
@@ -276,9 +279,11 @@ function renew(header,body,{ip="",now=Date.now()}={}){
   const license=licenseOf(device.discord_id,now);
   if(!license.active)noLicense(device.discord_id,license);
   const version=cleanVersion(body?.versao);
-  // Renovar não move o "PC da conta": MachineGuid, placa-mãe e disco ficam os gravados no login.
-  store.run("UPDATE hermes_devices SET hw_cpu=?,hw_gpu=?,app_version=?,last_seen_at=?,last_ip=? WHERE id=?",
-    hw.cpu,hw.gpu,version||device.app_version,now,String(ip).slice(0,64),device.id);
+  // O MachineGuid fica o do login (é o que vai assinado no recibo). Placa-mãe e disco acompanham o PC
+  // (troca de SSD ou de placa aos poucos, com o mesmo Windows), mas peça vazia (leitura do Windows que
+  // falhou) nunca apaga o valor gravado.
+  store.run("UPDATE hermes_devices SET hw_board=?,hw_disk=?,hw_cpu=?,hw_gpu=?,app_version=?,last_seen_at=?,last_ip=? WHERE id=?",
+    hw.board||device.hw_board,hw.disk||device.hw_disk,hw.cpu,hw.gpu,version||device.app_version,now,String(ip).slice(0,64),device.id);
   return {recibo:issueReceipt(device.discord_id,device.hw_machine,license,now),conta:profile(device.discord_id),licenca:licenseView(license)};
 }
 
@@ -299,13 +304,22 @@ function adminList({q="",now=Date.now()}={}){
     ...store.all("SELECT discord_id AS id FROM hermes_accounts").map(r=>r.id),
   ].filter(id=>ID.test(String(id||""))));
   const term=String(q||"").trim().toLowerCase();
+  // Ativações dos últimos 7 dias por conta (uma leitura só da auditoria): quantas e de quantos IPs.
+  const recent=new Map();
+  for(const a of store.all("SELECT actor,metadata FROM audit_logs WHERE event='hermes.ativar' AND created_at>=datetime('now','-7 days')")){
+    const entry=recent.get(a.actor)||{count:0,ips:new Set()};
+    entry.count++;
+    try{const ip=JSON.parse(a.metadata).ip;if(ip)entry.ips.add(String(ip));}catch{}
+    recent.set(a.actor,entry);
+  }
   const rows=[];
   for(const id of ids){
     const who=profile(id);
     if(term&&!id.includes(term)&&!who.nome.toLowerCase().includes(term)&&!who.usuario.toLowerCase().includes(term))continue;
     const device=activeDevice(id);
     const acc=accountRow(id);
-    rows.push({id,who,license:licenseOf(id,now),device,account:acc,refunds:store.row("SELECT COUNT(*) AS n FROM orders o JOIN products p ON p.id=o.product_id WHERE o.discord_id=? AND p.slug LIKE 'hermes-%' AND o.status IN ('refunded','cancelled')",id).n});
+    const act=recent.get(id);
+    rows.push({id,who,license:licenseOf(id,now),device,account:acc,ativacoes_7d:act?act.count:0,ips_7d:act?act.ips.size:0,refunds:store.row("SELECT COUNT(*) AS n FROM orders o JOIN products p ON p.id=o.product_id WHERE o.discord_id=? AND p.slug LIKE 'hermes-%' AND o.status IN ('refunded','cancelled')",id).n});
   }
   rows.sort((a,b)=>Number(b.device?.last_seen_at||0)-Number(a.device?.last_seen_at||0)||a.who.nome.localeCompare(b.who.nome));
   return rows;

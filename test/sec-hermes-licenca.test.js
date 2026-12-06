@@ -70,7 +70,7 @@ test("34: MachineGuid de outro PC com placa e disco deste gasta a troca de 30 di
   assert.equal(device(id).hw_machine,forged.machine,"o aparelho gravado não mudou com as recusas");
 });
 
-test("34: renovar e baixar exigem o MESMO MachineGuid; renovar não move placa-mãe e disco gravados",async()=>{
+test("34: renovar e baixar exigem o MESMO MachineGuid; o MachineGuid gravado não muda ao renovar",async()=>{
   const id=user("4444444444444444444","Bia");buy(id,"hermes-3-meses");
   const s=await (await post("/api/hermes/ativar",{codigo:lic.createLoginCode(id),pc:PC1})).json();
 
@@ -85,8 +85,43 @@ test("34: renovar e baixar exigem o MESMO MachineGuid; renovar não move placa-m
   assert.equal((await moved.json()).recibo.machineId,PC1.machine);
   const row=device(id);
   assert.equal(row.hw_machine,PC1.machine);assert.equal(row.hw_board,PC1.board);
-  assert.equal(row.hw_disk,PC1.disk,"o disco gravado continua o do login");
+  assert.equal(row.hw_disk,hx("disco de outro PC"),"rodada 2: o disco novo passa a ser o gravado");
   assert.equal((await post("/api/hermes/renovar",{pc:PC1},s.token)).status,200,"o PC original segue renovando");
+});
+
+test("rodada 2, item 17: SSD clonado e depois placa-mãe trocada, com o mesmo Windows, continuam renovando; peça vazia não apaga a gravada",async()=>{
+  const id=user("4545454545454545454","Edu");buy(id,"hermes-3-meses");
+  const s=await (await post("/api/hermes/ativar",{codigo:lic.createLoginCode(id),pc:PC1})).json();
+  const ssd={...PC1,disk:hx("ssd novo")};
+  assert.equal((await post("/api/hermes/renovar",{pc:ssd},s.token)).status,200,"SSD clonado: mesmo MachineGuid e placa");
+  assert.equal(device(id).hw_disk,ssd.disk);
+  const board={...ssd,board:hx("placa nova")};
+  assert.equal((await post("/api/hermes/renovar",{pc:board},s.token)).status,200,"placa trocada depois: mesmo MachineGuid e disco já gravado");
+  assert.equal(device(id).hw_board,board.board);
+  // Leitura do Windows que falhou (peça vazia): o valor gravado continua.
+  assert.equal((await post("/api/hermes/renovar",{pc:{...board,disk:""}},s.token)).status,200);
+  const row=device(id);
+  assert.equal(row.hw_disk,ssd.disk,"disco vazio não sobrescreve");
+  assert.equal(row.hw_board,board.board);
+  assert.equal(row.hw_machine,PC1.machine,"o MachineGuid continua o do login");
+});
+
+test("rodada 2, item 16: cada ativação fica na auditoria com o IP, e o /admin/hermes mostra a contagem de 7 dias",async()=>{
+  const id=user("4646464646464646464","Fabi");buy(id,"hermes-3-meses");
+  for(const ip of ["10.0.0.1","10.0.0.2","10.0.0.1","10.0.0.3"])
+    lic.activate({codigo:lic.createLoginCode(id),pc:PC1,nome_pc:"PC da Fabi"},{ip});
+  const logs=store.all("SELECT metadata FROM audit_logs WHERE event='hermes.ativar' AND actor=?",id);
+  assert.equal(logs.length,4);
+  assert.deepEqual(JSON.parse(logs[0].metadata),{ip:"10.0.0.1",pc:"PC da Fabi"});
+  const row=lic.adminList({q:id}).find(r=>r.id===id);
+  assert.equal(row.ativacoes_7d,4);
+  assert.equal(row.ips_7d,3);
+  // Ativação antiga não conta.
+  store.run("UPDATE audit_logs SET created_at=datetime('now','-8 days') WHERE id=(SELECT MIN(id) FROM audit_logs WHERE event='hermes.ativar' AND actor=?)",id);
+  assert.equal(lic.adminList({q:id}).find(r=>r.id===id).ativacoes_7d,3);
+  const html=require("../web/components/hermes").adminPage({userId:"7777777777777777777",csrf:"a".repeat(64),isAdmin:true,name:"Staff"},{q:id});
+  assert.match(html,/3 ativações em 7 dias, de 3 IPs \(conferir: pode ser a mesma licença em mais de um PC\)/);
+  assert.match(html,/bh-hm-sub is-warn" data-hm-ativacoes="3"/);
 });
 
 test("34: Windows reinstalado entra pelo login (1 vez); depois de 30 dias pode de novo",()=>{
