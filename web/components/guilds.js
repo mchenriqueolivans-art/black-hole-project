@@ -148,7 +148,7 @@ function myGuildsPage(session){
      <div class="bh-myg-id"><span class="bh-myg-logo">${src?`<img src="${h(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}<span aria-hidden="true">${h(String(g.tag||"").slice(0,4))}</span></span>
       <div><span class="bh-myg-tag">${h(g.tag)}</span><h2>${h(g.name)}</h2><span class="bh-myg-game">${h(game.name)} · ${n} ${n===1?"membro":"membros"}</span></div></div>
      <div class="bh-myg-meta"><span class="bh-myg-role bh-myg-role--${leader?"lead":"member"}">${leader?"♛ Líder":"Participo"}</span><span>desde ${h(date(g.joined_at))}</span></div>
-     <a class="bh-myg-open" href="${href}">Abrir guilda <span aria-hidden="true">→</span></a>
+     <a class="bh-myg-open" href="${href}">Abrir guilda</a>
     </div>
    </article></li>`;
  };

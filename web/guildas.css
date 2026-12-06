@@ -367,3 +367,12 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
 /* roda: título e botões centralizados acima dela (dono, 2026-12-06) */
 .bh-myg .bh-myg-head--actions{flex-direction:column;align-items:center;text-align:center;gap:1rem}
 .bh-myg .bh-myg-head--actions .bh-myg-actions{justify-content:center}
+/* Tudo na primeira tela, sem rolar (dono, 2026-12-06): a arte encolhe conforme a altura da janela. */
+.bh-myg:has(.bh-myg-stage){--myg-art:clamp(8.5rem,calc(100svh - 40rem),15rem);min-height:0;padding:1.1rem 0 1.25rem}
+.bh-myg:has(.bh-myg-stage) .bh-myg-head{margin-bottom:1rem}
+.bh-myg:has(.bh-myg-stage) .bh-myg-head h1{margin:.2rem 0 .25rem;font-size:clamp(1.9rem,1.3rem + 1.6vw,2.6rem)}
+.bh-myg:has(.bh-myg-stage) .bh-myg-head--actions{gap:.7rem}
+.bh-myg-card .bh-gc--sm{height:var(--myg-art,15rem)}
+.bh-myg-stage{gap:.9rem;padding-top:0}
+.bh-myg-stage.is-ring .bh-myg-ring{height:calc(var(--myg-art,15rem) + 13rem)}
+@media (max-width:700px){.bh-myg-card .bh-gc--sm{height:min(var(--myg-art,12rem),12rem)}.bh-myg-stage.is-ring .bh-myg-ring{height:calc(min(var(--myg-art,12rem),12rem) + 13rem)}}

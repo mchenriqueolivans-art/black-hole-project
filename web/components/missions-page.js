@@ -53,11 +53,25 @@ function missionsPage(session,{flash="",error=""}={}){
     return `<section class="bh-mv-grupo" id="mv-${tipo}" role="tabpanel" aria-labelledby="mv-aba-${tipo}" data-mv-grupo="${tipo}"><p class="bh-mv-colh"><b>${titulo}</b><span>${quando}</span></p><ul class="bh-mv-lista">${lista.map(m=>missaoHtml(session,m)).join("")}</ul></section>`;
   }).join("");
   const niveis=missions.NIVEIS.map(d=>({n:d.n,xp:d.xp,premio:d.premio,tipo:d.tipo}));
+  // Cada prêmio mostra o item de verdade (a moldura no seu avatar, o seu nome com o efeito,
+  // o fundo animado, o cupom), em vez de um ícone genérico (dono, 2026-12-06).
+  const avatar=community.avatarUrl(account);
+  const nick=h(String(account.display_name||"Nick").split(/\s+/)[0].slice(0,10));
+  const previa=d=>{
+    const look=(missions.NIVEIS.find(x=>x.n===d.n)||{}).look||{};
+    if(look.moldura)return `<span class="bh-mv-pv-ava bh-look-ava" data-moldura="${h(look.moldura)}"><img src="${h(avatar)}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer"></span>${look.efeito?`<span class="bh-look-nome bh-mv-pv-nick" data-efeito="${h(look.efeito)}">${nick}</span>`:""}`;
+    if(look.efeito)return `<span class="bh-look-nome bh-mv-pv-nome" data-efeito="${h(look.efeito)}">${nick}</span>`;
+    if(look.fundo)return `<span class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}"><i></i><i></i><i></i></span><span class="bh-mv-pv-cargo">Veterano</span>`;
+    if(d.tipo==="Cupom")return `<span class="bh-mv-pv-cupom"><b>15%</b><small>OFF na loja</small></span>`;
+    if(d.tipo==="Hermes")return `<span class="bh-mv-pv-hermes"><small>Hermes</small><b>7 dias</b></span>`;
+    return `<span class="bh-mv-pv-cupom"><b>Vale</b><small>inscrição</small></span>`;
+  };
+  const CADEADO='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const passe=p.passe.map(d=>{
     const estado=d.ganho?"ganho":prox&&d.n===prox.n?"proximo":"bloq";
-    return `<li class="bh-mv-nv is-${estado}" data-mv-nv="${d.n}"><span class="bh-mv-nvn">Nv ${d.n}</span>
-      <span class="bh-mv-cx" aria-hidden="true"><i class="is-ok">${CHECK}</i><i class="is-gift">🎁</i><i class="is-lock">🔒</i></span>
-      <b>${h(d.tipo)}</b><small>${h(d.premio)}</small><span class="bh-mv-info">${d.ganho?"Ganho":`faltam ${n(d.falta)} XP`}</span></li>`;
+    return `<li class="bh-mv-nv is-${estado}" data-mv-nv="${d.n}">
+      <span class="bh-mv-pv" aria-hidden="true">${previa(d)}<i class="bh-mv-selo is-ok">${CHECK}</i><i class="bh-mv-selo is-lock">${CADEADO}</i></span>
+      <span class="bh-mv-nvn">Nível ${d.n} · <b>${h(d.tipo)}</b></span><small>${h(d.premio)}</small><span class="bh-mv-info">${d.ganho?"Ganho":`faltam ${n(d.falta)} XP`}</span></li>`;
   }).join("");
   const aviso=error?`<p class="bh-set-flash is-error" role="alert">${h(error)}</p>`:flash?`<p class="bh-set-flash" role="status">${h(flash)}</p>`:"";
   const frase=prox?`<b>Nível ${p.nivel}</b> · faltam <b>${n(p.falta)} XP</b> para ${h(premioNome(prox.tipo))}`:`<b>Nível ${p.nivel}</b> · você chegou ao topo do passe`;
