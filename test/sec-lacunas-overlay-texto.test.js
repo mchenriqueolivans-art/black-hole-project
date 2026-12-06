@@ -25,7 +25,7 @@ test("frase do cartão e @ do canal saem sem caracteres invisíveis ou de direç
   // Inversão do texto (U+202E) não sobra nem no começo nem no fim.
   assert.equal(lerOpcoes(new URLSearchParams({t:"\u202eoiv\u202c"})).t,"oiv");
   // Texto normal continua igual (acentos e emoji ficam).
-  assert.equal(lerOpcoes(new URLSearchParams({t:"Bora jogar 🎮 às 20h!"})).t,"Bora jogar 🎮 às 20h!");
+  assert.equal(lerOpcoes(new URLSearchParams({t:"Bora jogar \u{1f3ae} às 20h!"})).t,"Bora jogar \u{1f3ae} às 20h!");
   assert.equal(lerCena(new URLSearchParams({n:"@Canal_Do.Zé"})).n,"Canal_Do.Zé");
 });
 

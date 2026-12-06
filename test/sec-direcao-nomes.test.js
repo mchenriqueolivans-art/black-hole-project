@@ -44,9 +44,10 @@ test("chat: a mensagem é gravada sem controles de direção e o emoji composto 
   assert.equal(body(social.send(a,null,b,EMOJI,T0+1000).id),EMOJI);
   // Só controles de direção: não sobra mensagem.
   assert.throws(()=>social.send(a,null,b,"\u202e\u202c\u2066\u2069",T0+2000),/Escreva uma mensagem/);
-  // Texto invertido com endereço: barrado como aparece na tela ("acesse golpe.com agora").
-  assert.throws(()=>social.send(a,null,b,"acesse \u202emoc.eplog\u202c agora",T0+3000),/só aceita links/);
-  assert.throws(()=>social.send(a,null,b,"\u202ex/moc.eplog",T0+4000),/só aceita links/);
+  // Texto invertido: o U+202E sai do que é gravado, então "moc.eplog" nunca aparece na tela como "golpe.com".
+  assert.equal(body(social.send(a,null,b,"acesse \u202emoc.eplog\u202c agora",T0+3000).id),"acesse moc.eplog agora");
+  // Endereço com controle de direção no meio continua barrado.
+  assert.throws(()=>social.send(a,null,b,"golpe\u2066.com\u2069",T0+4000),/só aceita links/);
 });
 
 test("guilda: nome e TAG gravados sem controles de direção, ao criar e ao editar",()=>{

@@ -110,7 +110,7 @@ function pngAntigo(text,scale=16){
 
 test("png() mais barato sai com os MESMOS bytes de antes",()=>{
   const textos=["oi","https://blackholecup.com.br/c/ABCDEF","https://blackholecup.com.br/perfil/123456789012345678",
-    "https://blackholecup.com.br/@jogador.um","https://blackholecup-bot.squareweb.app/@a.b_c","ação çé ü 🎮",
+    "https://blackholecup.com.br/@jogador.um","https://blackholecup-bot.squareweb.app/@a.b_c","ação çé ü \u{1f3ae}",
     "x".repeat(120),"https://exemplo.com/"+"a".repeat(180)];
   for(const t of textos)for(const scale of [1,4,16])
     assert.ok(qr.png(t,scale).equals(pngAntigo(t,scale)),`bytes iguais: ${t.slice(0,30)} (escala ${scale})`);

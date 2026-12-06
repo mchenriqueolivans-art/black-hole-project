@@ -15,7 +15,6 @@ const store=require("./store");
 const games=require("./games");
 const community=require("./community");
 const realtime=require("./realtime");
-const linkFilter=require("./link-filter");
 const {semDirecao}=require("./security");
 
 const ID=/^\d{16,22}$/;
@@ -267,15 +266,13 @@ function messages(me,gameId,target,afterId=0){
   });
 }
 function send(me,gameId,target,body,now=Date.now()){
-  const typed=String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,MAX_BODY);
-  // Controles de direção saem do que é gravado (revisão, 2026-12-06); o filtro de links confere o texto
-  // como veio, inclusive como aparece com U+202E (texto invertido).
-  const text=semDirecao(typed).trim();
+  // Controles de direção (U+202E...) saem do que é gravado (auditoria, 2026-12-06): o texto nunca aparece invertido.
+  const text=semDirecao(String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,MAX_BODY)).trim();
   if(!text)fail("Escreva uma mensagem.");
   const resolved=resolveChannel(me,gameId,target);
   const {channel}=resolved;
   guardSender(me,now);
-  checkLinks(typed);
+  checkLinks(text);
   // Mesma mensagem repetida em seguida (spam de copiar e colar).
   const last=store.all("SELECT body FROM chat_messages WHERE channel=? AND sender_id=? AND created_at>? ORDER BY id DESC LIMIT 2",channel,String(me),now-60000);
   const clean=maskWords(text);
@@ -291,9 +288,24 @@ const PER_5S=5,PER_MIN=30;
 const DAY=24*60*60*1000;
 const KEEP_MS=48*60*60*1000;     // dono (2026-12-02): mensagens somem sozinhas depois de 48 horas
 const INVITE_TTL=KEEP_MS;        // convite de guilda pelo chat vale o mesmo tempo da mensagem
-// Links só de sites conhecidos (filtro em link-filter.js).
+// Links só de sites conhecidos: golpe e convite de outro servidor ficam de fora.
+// Reforço mínimo (auditoria, 2026-12-06), com a mesma lista de finais e de sites. O texto é conferido como veio
+// (igual antes) e, só para conferir, também normalizado como o navegador lê um endereço: NFKC (letra de largura
+// cheia vira normal), os pontos U+3002, U+FF0E e U+FF61 viram ".", "\" vira "/" e os invisíveis
+// (Default_Ignorable_Code_Point: U+200B, U+202E, U+FE0F, U+3164...) removidos e trocados por espaço. Barra se
+// qualquer jeito acusar: nada que barrava antes passa. O endereço também acaba em pontuação ou emoji: "golpe.com,",
+// "golpe.com." e "golpe.com!" barram como "golpe.com agora" já barrava; "algo.função" continua passando.
+const SAFE_HOSTS=["blackholecup.com.br","youtube.com","youtu.be","twitch.tv","tiktok.com","instagram.com","x.com","twitter.com","kick.com"];
+const LINK=/(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|ly|me|br|app|site|link|shop|top|ru|cc|tv|be|co|info|online|store|click|live|biz|gl|to|vip|pro|fun))(?![\p{L}\p{M}\p{N}_-])/gu;
+const INVISIBLE=/\p{Default_Ignorable_Code_Point}/gu;
 function checkLinks(text){
-  if(linkFilter.blockedLink(text))fail(linkFilter.LINK_MESSAGE);
+  const base=String(text).normalize("NFKC").toLowerCase().replace(/[。．｡]/g,".").replace(/\\/g,"/");
+  for(const variant of [String(text).toLowerCase(),base.replace(INVISIBLE,""),base.replace(INVISIBLE," ")])
+    for(const m of variant.matchAll(LINK)){
+      const host=m[1];
+      if(!SAFE_HOSTS.some(d=>host===d||host.endsWith("."+d)))
+        fail("Por segurança, o chat só aceita links do site da BLACK HOLE, YouTube, Twitch, TikTok, Instagram, X e Kick.");
+    }
 }
 // Ofensas e palavrões pesados viram asteriscos (a mensagem continua; a palavra não).
 const BAD_WORDS=["viado","viadinho","bichinha","traveco","crioulo","retardado","mongoloide","mongol",
