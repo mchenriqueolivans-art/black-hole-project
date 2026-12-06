@@ -95,6 +95,14 @@ public static class FindingCodes
     // App 1.14.0 (protocolo v1.16): token antigo deste PC (guardado no "Desconectar este PC") esta banido, mas ha outra
     // conta pareada agora. So informacao para a staff: o jogador atual nao e parado nem travado.
     public const string WatchTokenBanned = "WATCH_TOKEN_BANNED";
+    // App 1.17.0 (protocolo v1.19): as 4 fontes da telagem. Todas sao PISTAS para a staff; nenhuma bane (nem no app,
+    // nem no site). So o NTFS_USN_DELETED pode ser high (fsutil apagando o diario nas ultimas 24 h).
+    public const string DataUsageMatch = "DATA_USAGE_MATCH";
+    public const string DataUsageGone = "DATA_USAGE_GONE";
+    public const string PeStampMatch = "PE_STAMP_MATCH";
+    public const string NtfsUsnDeleted = "NTFS_USN_DELETED";
+    public const string NtfsUsnCreated = "NTFS_USN_CREATED";
+    public const string RandomNameExe = "RANDOM_NAME_EXE";
 }
 
 public sealed class Finding

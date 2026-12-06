@@ -28,6 +28,11 @@ public sealed class Signatures
     /// no maximo medium. Ausente = vazio (nada muda).
     /// </summary>
     public List<PeProfileSignature> PeProfiles { get; set; } = new();
+    /// <summary>
+    /// App 1.17.0 (v1.19): datas de compilacao (TimeDateStamp) de familias salvas pela staff -> PE_STAMP_MATCH (pista,
+    /// no maximo medium). Ausente = vazio (o PE_STAMP_MATCH nunca dispara).
+    /// </summary>
+    public List<PeTimestampSignature> PeTimestamps { get; set; } = new();
 }
 
 public sealed class RequiredService
@@ -85,6 +90,10 @@ public sealed class Policy
     public List<GameDef> Games { get; set; } = new();
     public List<string> SuspiciousDirs { get; set; } = new();
     public Signatures Signatures { get; set; } = new();
+    /// <summary>App 1.17.0 (v1.19): maior janela (dias) consultada no Uso de dados. Padrao 30, de 1 a 60.</summary>
+    public int DataUsageDays { get; set; } = 30;
+    /// <summary>App 1.17.0 (v1.19): trechos de nome que nunca contam como nome aleatorio (alem da lista embutida).</summary>
+    public List<string> RandomNameAllow { get; set; } = new();
 
     /// <summary>Troca nulos por listas vazias, limita intervalos e normaliza severidades.</summary>
     public Policy Normalize()
@@ -156,6 +165,10 @@ public sealed class Policy
             })
             .GroupBy(p => p.ImpId).Select(g => g.First())
             .ToList();
+        // App 1.17.0: datas invalidas/comuns fora, severidade no maximo medium, sem repetidos, ate 500.
+        Signatures.PeTimestamps = PeTimestampSignature.Clean(Signatures.PeTimestamps, DateTime.UtcNow);
+        DataUsageDays = Math.Clamp(DataUsageDays <= 0 ? 30 : DataUsageDays, 1, 60);
+        RandomNameAllow = CleanList(RandomNameAllow).Where(s => s.Length >= 3).Take(200).ToList();
         return this;
     }
 

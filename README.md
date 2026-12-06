@@ -235,6 +235,35 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   à nota do main (cloaked e z-order viram dado) com desconto de shell só numa lista fechada; `EVIDENCE_GAP` de
   exceção pede 3 varreduras e fica `low`, escalada vira `info`, fontes que oscilam avisam 1 vez; Amcache/PCA mais
   leves (LOG a cada 10 min, parcial somado, code page do sistema). Ver `docs/PROTOCOLO.md`, v1.16 · parte 4.
+- **1.17.0 (v1.19, as 4 fontes da telagem)**: quatro pistas novas para a staff. **Nenhuma bane** (o auto-ban
+  continua só para arquivo marcado "Hacker confirmado"), todas rodam com prioridade mínima, têm teto de itens e de
+  tempo e funcionam sem administrador.
+  - **Uso de dados** (`DataUsageCheck`, `Platform/NetUsageReader.cs`): o mesmo histórico da tela "Uso de dados" do
+    Windows (SRUM, entregue pelo serviço DusmSvc), lido pela API do Windows `GetAttributedNetworkUsageAsync` por COM
+    feito à mão na combase.dll (sem pacote novo, sem copiar o SRUDB.dat). Janelas de 2 h, 24 h, 7 d e
+    `data_usage_days` (30). Mostra programa que usou a internet **mesmo depois de apagado**. Tetos: 12 perfis, 2000
+    programas, 8 s; leitura guardada por 10 min. Códigos `DATA_USAGE_MATCH` (nome de cheat que usou 1 MB+) e
+    `DATA_USAGE_GONE` (exe apagado de pasta de usuário que usou 1 MB+ em 7 d, fora de pastas de programas conhecidos
+    e sem outra cópia do mesmo nome ainda no disco — atualização automática não conta). Telagem: seção `uso_dados`.
+  - **Data de compilação** (`Core/PeStamp.cs`, no `FingerprintCheck`): o TimeDateStamp do cabeçalho do exe, lido do
+    bloco que o hash já leu (zero leitura extra). Só vale data de 2005 até agora+2 d, fora da lista de bloqueio
+    (0, 0xFFFFFFFF, Delphi e o apphost/singlefilehost do .NET 8.0.33 — a MESMA lista do site;
+    `tools/datas-apphost.ps1` regera), sem REPRO e que não seja .NET. Vai ao site em `pe_ts`/`pe_maq`/`pe_repro`
+    (`/api/ac/arquivos`) e compara com `signatures.pe_timestamps` (famílias salvas pela staff): `PE_STAMP_MATCH`.
+    Data repetida em 3+ arquivos deste PC ou em arquivo assinado = comum, não conta.
+  - **Diário USN no log Ntfs** (`UsnCheck`): eventos 500 (criado) e 501 (apagado) de
+    `Microsoft-Windows-Ntfs/Operational`, 7 dias. O 501 só conta se o diário daquele volume hoje é outro (o
+    SearchIndexer gera 501 com o mesmo id todo dia). `NTFS_USN_DELETED` (fsutil nas últimas 24 h = high, o único
+    que pode passar de medium; a staff decide) e `NTFS_USN_CREATED` (low). Na rajada de limpeza conta como o
+    mesmo ato do `USN_JOURNAL_RESET`.
+  - **Nome aleatório** (`RandomNameCheck`, `Core/RandomNameRules.cs`): nota de 0 a ~11 (poucas vogais, pares de
+    letras raros, consoantes seguidas, letra↔dígito, caixa sorteada, entropia); 5+ = aleatório. Dicionário de
+    ~300 palavras e exceções (GUID, hex, instaladores) tiram nomes de verdade. Sozinho nunca vira achado: precisa de
+    assinatura que não seja válida e de outra pista (pasta de usuário, rodou nas últimas 48 h, usou rede, apagado,
+    data de família, injetor). `RANDOM_NAME_EXE` low/medium.
+  - BAM (7 d) e Amcache alimentam `ctx.RecentExecs`; exe que ainda existe entra nas impressões digitais com a fonte
+    `rastro` (e `uso_dados`), até 150 por varredura. Cobertura: fontes novas `uso_de_dados` e `eventos_ntfs`.
+    Ver `docs/PROTOCOLO.md`, v1.19.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
 - **Ambiente do .NET limpo (segurança, 2026-12-06)**: qualquer programa da conta grava variáveis em
@@ -275,15 +304,17 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
 | `ProcessCheck` | nomes dos processos e títulos das janelas visíveis | `PROCESS_MATCH`, `WINDOW_MATCH` |
 | `DriverCheck` | drivers carregados (psapi; sem admin usa WMI) | `DRIVER_MATCH` |
 | `GameCheck` | DLLs no processo do jogo (32 ou 64 bits), menos as de `module_allowlist` | `MODULE_MATCH`, `MODULE_SUSPICIOUS_DIR`, `GAME_MODULES_UNREADABLE` |
-| `PrefetchCheck` | `C:\Windows\Prefetch` (24 h) e `EnablePrefetcher` | `PREFETCH_MATCH`, `PREFETCH_EMPTY`, `PREFETCH_DISABLED` |
-| `BamCheck` | registro BAM (execuções nas últimas 24 h) | `BAM_MATCH` |
+| `PrefetchCheck` | `C:\Windows\Prefetch` (24 h) e `EnablePrefetcher`; nomes das últimas 48 h para o nome aleatório | `PREFETCH_MATCH`, `PREFETCH_EMPTY`, `PREFETCH_DISABLED` |
+| `BamCheck` | registro BAM (execuções nas últimas 24 h; 7 d viram `rastro` para impressões digitais e nome aleatório) | `BAM_MATCH` |
 | `EventLogCheck` | logs limpos nos últimos 7 dias (Security 1102 / System 104) | `EVENTLOG_CLEARED` |
 | `EventIntegrityCheck` | 24 h: System 7036 (serviço vigiado parando), Security 4616 (hora alterada fora do svchost), System 7045 (driver instalado) | `EVENTLOG_SERVICE_RESTART`, `TIME_CHANGED`, `DRIVER_SERVICE_INSTALLED` |
-| `UsnCheck` | `UsnJournalID` de cada volume NTFS (muda = journal recriado) e Application 3079 | `USN_JOURNAL_RESET` |
+| `UsnCheck` | `UsnJournalID` de cada volume NTFS (muda = journal recriado), Application 3079 e `Microsoft-Windows-Ntfs/Operational` 500/501 (7 d) | `USN_JOURNAL_RESET`, `NTFS_USN_DELETED`, `NTFS_USN_CREATED` |
 | `PcaCheck` | `%WINDIR%\appcompat\pca\Pca*.txt` (48 h, `pca_window_hours`): o exe que existiu ontem e sumiu | `PCA_MATCH`, `PCA_DRIVER_BLOCKED`, `PCA_DISABLED` |
 | `AmcacheCheck` | hive `Amcache.hve` sem VSS (`AmcacheReader`): executáveis lançados nesta máquina | `AMCACHE_MATCH` |
 | `MouseRegCheck` | duas fotos do registro entre varreduras (`HKCU\Control Panel\Mouse` + subchaves de emulador + filtros das classes mouse/teclado em HKLM) | `EMULATOR_REG_CHANGED` |
-| `FingerprintCheck` | impressões digitais dos arquivos já lidos: hash conhecido, strings suspeitas e **perfil de PE** para achar o mesmo cheat recompilado/renomeado (`PeProfileRules`) | `HASH_MATCH`, `STRING_MATCH`, `INJECTOR_IMPORTS`, `FINGERPRINT_NEAR` |
+| `DataUsageCheck` | "Uso de dados" do Windows (SRUM pela API, sem admin): programa que usou a internet, mesmo apagado | `DATA_USAGE_MATCH`, `DATA_USAGE_GONE` |
+| `FingerprintCheck` | impressões digitais dos arquivos já lidos: hash conhecido, strings suspeitas, **perfil de PE** para achar o mesmo cheat recompilado/renomeado (`PeProfileRules`) e **data de compilação** igual à de uma família salva (`PeStampRules`) | `HASH_MATCH`, `STRING_MATCH`, `INJECTOR_IMPORTS`, `FINGERPRINT_NEAR`, `PE_STAMP_MATCH` |
+| `RandomNameCheck` | nome de exe com letras sorteadas, somado a outras pistas (sem assinatura, pasta de usuário, rodou, rede, apagado...) | `RANDOM_NAME_EXE` |
 | `DeviceCheck` | aparelhos PnP (cabo: DMA, Cronus, KMBox, Arduino...); mouses externos sem touchpad nem teclado | `DEVICE_MATCH`, `DEVICE_CONNECTED`, `DEVICE_REMOVED`, `DEVICE_MULTIPLE_MICE` |
 | `PostureCheck` | VBS/HVCI/DMA (Win32_DeviceGuard) e Secure Boot, 1x por execução | `SECURITY_POSTURE` |
 | `InputCheck` | hook de mouse/teclado **no próprio Hidra** (eventos injetados com o jogo em foco) **+** Raw Input (qual aparelho físico mexeu o ponteiro) **+** cadência do ponteiro (relógio monótono, ≤1024 instantes) | `INPUT_INJECTED`, `INPUT_SECOND_DEVICE`, `INPUT_REGULARITY`, `INPUT_DEVICE_CLONE` |
@@ -330,6 +361,7 @@ dotnet run --project tests/HidraAC.Tests -- --tray-smoke                   # jan
 dotnet run --project tests/HidraAC.Tests -- --ban-smoke                    # trava de banimento (previa, fora da tela)
 dotnet run --project tests/HidraAC.Tests -- --ui-stress                    # 200x abre/fecha/estados/escalas, zero excecao
 dotnet run --project tests/HidraAC.Tests -- --cover-smoke [pasta]          # cobertura do teste de menu ~1 s no monitor principal (sem bloquear): foco, fora do print; [pasta] = previa PNG
+dotnet run --project tests/HidraAC.Tests -- --net-usage-smoke             # Uso de dados de verdade: 10 maiores, apagados e o que seria acusado neste PC
 dotnet run --project tests/HidraAC.Tests -- --make-icon src/HidraAC/Assets/hidra.ico   # regera o icone da logo
 ```
 

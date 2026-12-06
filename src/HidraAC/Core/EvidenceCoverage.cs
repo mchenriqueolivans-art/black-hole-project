@@ -141,6 +141,11 @@ public static class EvidenceRules
         Numero("impressoes_digitais", "fingerprints_candidates", "nenhum executavel lido para impressao digital",
             verificacao: "fingerprints"),
         Numero("processos_elevados", "elevated_processes", "nenhum processo elevado fora do Hidra AC", verificacao: "elevated"),
+        // App 1.17.0 (v1.19): Uso de dados (SRUM pela API do Windows) e o log Ntfs/Operational (eventos 500/501).
+        Numero("uso_de_dados", "data_usage_apps", "servico Uso de dados (DusmSvc) parado ou sem historico",
+            verificacao: "data_usage", detalhe: s => Texto(s, "data_usage_erro")),
+        Numero("eventos_ntfs", "ntfs_log_ok", "log Microsoft-Windows-Ntfs/Operational desligado ou ilegivel",
+            verificacao: "usn", detalhe: s => Texto(s, "ntfs_log")),
         // Depende do jogo existir: fechar o jogo zera isto todo dia, e isso nao e fonte morta.
         Numero("modulos_do_jogo", "game_modules", "jogo fechado ou modulos ilegiveis", dependeDoJogo: true, verificacao: "game"),
     };

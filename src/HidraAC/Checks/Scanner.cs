@@ -40,6 +40,16 @@ public sealed class ScanContext : IDisposable
     /// <summary>Erros por arquivo/item que nao derrubam a verificacao (vao no sinal em scan_errors).</summary>
     public int SoftErrors { get; set; }
 
+    // App 1.17.0 (v1.19): o que uma verificacao leu e a seguinte reaproveita (null = a verificacao nao rodou).
+    /// <summary>BAM (7 d) e Amcache: executaveis que rodaram aqui, caminho DOS.</summary>
+    public List<RecentExec>? RecentExecs { get; set; }
+    /// <summary>Prefetch: nomes de exe (maiusculas) executados nas ultimas 48 h.</summary>
+    public HashSet<string>? PrefetchRecent { get; set; }
+    /// <summary>Uso de dados do Windows (leitura guardada por 10 min).</summary>
+    public IReadOnlyList<NetUsageApp>? DataUsage { get; set; }
+    /// <summary>Caminhos com data de compilacao igual a de uma familia salva (PE_STAMP_MATCH).</summary>
+    public HashSet<string>? StampHits { get; set; }
+
     private static Process[] SafeProcesses()
     {
         try { return Process.GetProcesses(); }
@@ -87,7 +97,13 @@ public sealed class Scanner
         _evidence = evidence ?? new EvidenceTracker();
     }
 
-    public static IEnumerable<ICheck> DefaultChecks(InputMonitor? input = null, FingerprintCache? fingerprints = null) => new ICheck[]
+    public static IEnumerable<ICheck> DefaultChecks(InputMonitor? input = null, FingerprintCache? fingerprints = null)
+    {
+        var fp = fingerprints ?? new FingerprintCache();
+        return DefaultChecksWith(input, fp);
+    }
+
+    private static IEnumerable<ICheck> DefaultChecksWith(InputMonitor? input, FingerprintCache fingerprints) => new ICheck[]
     {
         new AdminCheck(),
         new SelfCheck(),
@@ -108,7 +124,11 @@ public sealed class Scanner
         new DeadmanCheck(),
         new PostureCheck(),
         new InputCheck(input),
-        new FingerprintCheck(fingerprints ?? new FingerprintCache()),
+        // App 1.17.0: Uso de dados antes das impressoes digitais (programa que usou rede vira candidato "uso_dados")
+        // e nome aleatorio depois (usa o que as duas leram).
+        new DataUsageCheck(),
+        new FingerprintCheck(fingerprints),
+        new RandomNameCheck(fingerprints),
         new MasqueradeCheck(),
         new FileNameCheck(),
         new ElevatedProcessCheck(),

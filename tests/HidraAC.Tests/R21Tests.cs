@@ -417,7 +417,7 @@ internal static class R21Tests
         var covVazio = new EvidenceTracker().Avaliar(GameSnapshot.None, MuitoVazio(), Now).Single(f => f.Code == FindingCodes.EvidenceCoverage);
         var motivos = covVazio.Data!["motivos"] as System.Collections.IDictionary;
         t.True(motivos is not null, "data.motivos e objeto");
-        t.Eq(motivos?.Count ?? 0, EvidenceRules.Fontes.Count - 1, "uma entrada por fonte morta (14; sem modulos_do_jogo)");
+        t.Eq(motivos?.Count ?? 0, EvidenceRules.Fontes.Count - 1, "uma entrada por fonte morta (todas menos modulos_do_jogo)");
         t.Eq(motivos?["pca"] as string, "DisablePCA=1: o Windows parou de anotar aplicativo e driver", "motivos[pca]");
         t.Eq(motivos?["prefetch"] as string, "EnablePrefetcher=0 e nenhum .pf na pasta", "motivos[prefetch]");
         t.True(((string)covVazio.Data!["mortas"]).Contains("amcache (Amcache.hve"), "data.mortas continua igual");
@@ -604,6 +604,9 @@ internal static class R21Tests
             ["mouse_reg_values"] = 0,
             ["fingerprints_candidates"] = 0,
             ["elevated_processes"] = 0,
+            // app 1.17.0 (v1.19)
+            ["data_usage_apps"] = 0,
+            ["ntfs_log_ok"] = 0,
         };
 
     private static Dictionary<string, object> PcaLigado()

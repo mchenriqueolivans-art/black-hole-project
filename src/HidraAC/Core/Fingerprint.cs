@@ -37,7 +37,10 @@ public sealed class FileReport
     public string Path { get; set; } = "";
     public long Size { get; set; }
     public string Signer { get; set; } = "";
-    /// <summary>process | driver | module | downloads | desktop | temp</summary>
+    /// <summary>
+    /// process | driver | module | downloads | desktop | temp; app 1.17.0: rastro (exe que ainda existe, visto pelo
+    /// BAM/Amcache) e uso_dados (visto no Uso de dados do Windows).
+    /// </summary>
     public string Source { get; set; } = "";
     /// <summary>v1.14: assinatura estrutural do PE (bits|DLLs|funcoes|tamanho) - 16 hex; vazio se nao leu o PE.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -48,6 +51,27 @@ public sealed class FileReport
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? PeImpId { get; set; }
+    /// <summary>
+    /// App 1.17.0 (v1.19): data de compilacao (TimeDateStamp, segundos Unix UTC). So quando aproveitavel
+    /// (<see cref="PeStampRules.Usable"/>): de 2005 a agora+2 d, fora da lista de bloqueio, sem REPRO e nao .NET.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public uint? PeTs { get; set; }
+    /// <summary>App 1.17.0: Machine do COFF (332 x86, 34404 x64, 43620 arm64) quando o cabecalho foi lido.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? PeMaq { get; set; }
+    /// <summary>App 1.17.0: true so quando o PE tem entrada REPRO (data e hash; pe_ts nao vai).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? PeRepro { get; set; }
+
+    /// <summary>Preenche pe_ts/pe_maq/pe_repro a partir da leitura do cabecalho.</summary>
+    public void SetStamp(PeStampInfo? s, DateTime nowUtc)
+    {
+        if (s is null) return;
+        PeMaq = s.Machine;
+        PeRepro = s.Repro == true ? true : null;
+        PeTs = PeStampRules.Usable(s, nowUtc) ? s.Ts : null;
+    }
 }
 
 public sealed class FilesRequest
@@ -71,6 +95,8 @@ public static class FingerprintRules
     public const long MaxFileBytes = 64L * 1024 * 1024;
     public const int MaxNewHashesPerScan = 300;
     public const int MaxPerUpload = 500;
+    /// <summary>App 1.17.0: candidatos "rastro"/"uso_dados" (BAM, Amcache, Uso de dados) por varredura.</summary>
+    public const int MaxTracePerScan = 150;
     public static readonly TimeSpan ScanBudget = TimeSpan.FromSeconds(15);
     public static readonly TimeSpan UserDirWindow = TimeSpan.FromDays(7);
 
@@ -133,6 +159,8 @@ public sealed class FingerprintEntry
     public IReadOnlyList<string>? InjectionApis { get; set; }
     /// <summary>Assinatura estrutural do PE (v1.14), para o FINGERPRINT_NEAR.</summary>
     public PeProfile? Pe { get; set; }
+    /// <summary>App 1.17.0: data de compilacao e Machine do PE (lidos do bloco que o hash ja leu); null = nao e PE.</summary>
+    public PeStampInfo? Stamp { get; set; }
 }
 
 /// <summary>Cache por execucao: nunca o mesmo arquivo duas vezes; controla quais hashes ja foram enviados.</summary>
@@ -170,6 +198,7 @@ public sealed class FingerprintCache
                 Source = e.File.Source,
                 PeId = e.Pe?.Id ?? "",
             });
+            _pending[^1].SetStamp(e.Stamp, DateTime.UtcNow);
         }
     }
 
@@ -189,6 +218,21 @@ public sealed class FingerprintCache
                 p.PeId = pe.Id;
                 p.PeImpId = pe.ImportId;
             }
+        }
+    }
+
+    /// <summary>
+    /// App 1.17.0: troca a data de compilacao da entrada (ex.: releitura com o arquivo inteiro, que confere o REPRO) e
+    /// completa pe_ts/pe_maq/pe_repro do arquivo que ainda esta na fila de envio.
+    /// </summary>
+    public void AttachStamp(FingerprintEntry e, PeStampInfo? stamp, DateTime nowUtc)
+    {
+        lock (_lock)
+        {
+            if (stamp is null) return;
+            e.Stamp = stamp;
+            foreach (var p in _pending)
+                if (string.Equals(p.Sha256, e.Sha256, StringComparison.OrdinalIgnoreCase)) p.SetStamp(stamp, nowUtc);
         }
     }
 

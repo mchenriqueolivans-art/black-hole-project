@@ -43,6 +43,8 @@ public static class ReportSources
         Run(r, "usb", () => Pnp("USB\\"));
         Run(r, "pci", () => Pnp("PCI\\"));
         Run(r, "injecao", () => Injection(fp));
+        // App 1.17.0 (v1.19): Uso de dados do Windows (programas que usaram rede, mesmo apagados). Sem admin funciona.
+        RunUsage(r, policy, fp);
         // amcache: fica para depois (hive em uso; ler copia offline e caro).
     }
 
@@ -55,6 +57,43 @@ public static class ReportSources
             r.Truncated[name] = true;
         }
     }
+
+    private static void RunUsage(ScreenshareReport r, Policy policy, FingerprintCache? fp)
+    {
+        try
+        {
+            var snap = NetUsageReader.Get(policy.DataUsageDays);
+            ReportRows.Put(r, "uso_dados", UsageRows(snap.Apps, policy, fp));
+            if (snap.Error is not null || snap.Apps.Count == 0) r.Truncated["uso_dados"] = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("relatorio: secao uso_dados falhou", ex);
+            r.Truncated["uso_dados"] = true;
+        }
+    }
+
+    /// <summary>Linhas do uso_dados (ordem por bytes; caminho DOS ou o id cru do app da loja).</summary>
+    internal static List<Row> UsageRows(IReadOnlyList<NetUsageApp> apps, Policy policy, FingerprintCache? fp)
+    {
+        var rows = new List<Row>();
+        foreach (var a in apps.OrderByDescending(a => a.Total).Take(ReportRows.Max["uso_dados"]))
+        {
+            var path = a.CaminhoDos;
+            // null = nao deu para saber (sem acesso, outra conta, unidade que mudou de letra); so false e "apagado"
+            bool? exists = path is null ? null : FileProbe.Exists(path);
+            var stamp = path is not null && exists == true ? Cached(fp, path)?.Stamp : null;
+            rows.Add(R(("caminho", path ?? a.CaminhoDispositivo), ("nome", a.Nome), ("enviados", a.Enviados), ("recebidos", a.Recebidos),
+                ("janela", a.Janela), ("existe", exists),
+                ("nome_aleatorio", RandomNameRules.Evaluate(a.Nome, policy.RandomNameAllow).Random),
+                ("compilado", Compiled(stamp))));
+        }
+        return rows;
+    }
+
+    /// <summary>Data de compilacao ISO (so quando aproveitavel), tirada do que as impressoes digitais ja leram.</summary>
+    private static string? Compiled(PeStampInfo? s) => PeStampRules.Usable(s, DateTime.UtcNow) ? Iso(s!.Utc) : null;
+
 
     private static Row R(params (string, object?)[] v) => ReportRows.Row(v);
     private static string Iso(DateTime utc) => Finding.FormatUtc(utc);
@@ -93,9 +132,10 @@ public static class ReportSources
                     try { start = ManagementDateTimeConverter.ToDateTime(cd).ToUniversalTime(); }
                     catch { /* data ruim */ }
                 }
-                rows.Add(R(("processo", o["Name"] as string), ("pid", pid), ("caminho", path), ("sha256", path.Length > 0 ? Cached(fp, path)?.Sha256 : null),
+                var cached = path.Length > 0 ? Cached(fp, path) : null;
+                rows.Add(R(("processo", o["Name"] as string), ("pid", pid), ("caminho", path), ("sha256", cached?.Sha256),
                     ("assinatura", si?.Status), ("assinante", si?.Name), ("elevado", TokenInfo.IsElevated(pid)),
-                    ("pai", Convert.ToInt32(o["ParentProcessId"])), ("inicio", start is null ? null : Iso(start.Value))));
+                    ("pai", Convert.ToInt32(o["ParentProcessId"])), ("inicio", start is null ? null : Iso(start.Value)), ("compilado", Compiled(cached?.Stamp))));
             }
         }
         return rows;
@@ -157,7 +197,9 @@ public static class ReportSources
         => FileCandidates.DriverPaths().Distinct(StringComparer.OrdinalIgnoreCase).Select(p =>
         {
             var si = Signer.Inspect(p);
-            return R(("nome", SignatureMatcher.FileName(p)), ("caminho", p), ("assinatura", si.Status), ("assinante", si.Name), ("sha256", Cached(fp, p)?.Sha256));
+            var cached = Cached(fp, p);
+            return R(("nome", SignatureMatcher.FileName(p)), ("caminho", p), ("assinatura", si.Status), ("assinante", si.Name), ("sha256", cached?.Sha256),
+                ("compilado", Compiled(cached?.Stamp)));
         }).ToList();
 
     private static List<Row> Services()
@@ -389,13 +431,17 @@ public static class ReportSources
                      ("Security", new[] { 1102, 4616 }),
                      ("Application", new[] { 3079 }),
                      ("Microsoft-Windows-Windows Defender/Operational", new[] { 1116, 5001, 5007 }),
+                     // App 1.17.0 (v1.19): diario USN criado (500) / apagado (501), com o processo que fez
+                     (EventRules.NtfsLog, new[] { EventRules.NtfsJournalCreated, EventRules.NtfsJournalDeleted }),
                  })
         {
             try
             {
                 foreach (var e in EventReader.Read(log, EventReader.XPath(ids, hours), 300))
                 {
-                    var msg = string.Join("; ", e.Data.Select(kv => $"{kv.Key}={kv.Value}").Concat(e.Unnamed).Where(s => s.Length > 0));
+                    var msg = log == EventRules.NtfsLog
+                        ? NtfsMessage(e)
+                        : string.Join("; ", e.Data.Select(kv => $"{kv.Key}={kv.Value}").Concat(e.Unnamed).Where(s => s.Length > 0));
                     if (msg.Length == 0 && e.BinaryHex is { } hex && EventRules.ParseServiceStateBinary(hex) is { } st)
                         msg = $"{st.Service}/{(st.State == 1 ? "parado" : st.State == 4 ? "rodando" : st.State.ToString())}";
                     rows.Add(R(("log", log), ("id", e.Id), ("quando", Iso(e.Utc)), ("mensagem", ReportRows.SafeCommand(msg))));
@@ -407,6 +453,20 @@ public static class ReportSources
             }
         }
         return rows.OrderByDescending(r => (string)r["quando"], StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>"Processo=fsutil.exe; Volume=D:; Diario=0x…; Usn=0x…" (500 acrescenta Maximo=…).</summary>
+    internal static string NtfsMessage(EventInfo e)
+    {
+        var parts = new List<string>
+        {
+            "Processo=" + e.Get("ProcessName").Trim(),
+            "Volume=" + e.Get("VolumeName").Trim(),
+            "Diario=" + e.Get("JournalId").Trim(),
+            "Usn=" + e.Get("CurrentUsn").Trim(),
+        };
+        if (e.Get("MaximumSize").Trim() is { Length: > 0 } max) parts.Add("Maximo=" + max);
+        return string.Join("; ", parts);
     }
 
     private static List<Row> Hosts()
@@ -597,6 +657,6 @@ public static class ReportSources
             ? new()
             : fp.Entries().Where(e => e.InjectionApis is { Count: > 0 })
                 .Select(e => R(("caminho", e.File.Path), ("sha256", e.Sha256), ("motivo", "importacoes"), ("apis", string.Join(",", e.InjectionApis!)),
-                    ("assinatura", Signer.Inspect(e.File.Path).Status)))
+                    ("assinatura", Signer.Inspect(e.File.Path).Status), ("compilado", Compiled(e.Stamp))))
                 .ToList();
 }

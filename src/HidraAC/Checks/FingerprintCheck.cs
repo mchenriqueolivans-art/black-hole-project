@@ -84,7 +84,7 @@ public sealed class FingerprintCheck : ICheck
                     }
                     var signer = Signer.Get(c.Path);
                     var scanStrings = strings.Count > 0 && FingerprintRules.ScanStrings(signer, c.Source);
-                    var (sha, hits) = FileHasher.HashAndScan(c.Path, scanStrings ? new StringScanner(strings.Select(s => s.Match)) : null);
+                    var (sha, hits) = FileHasher.HashAndScan(c.Path, scanStrings ? new StringScanner(strings.Select(s => s.Match)) : null, out var header);
                     entry = new FingerprintEntry
                     {
                         File = c,
@@ -92,6 +92,8 @@ public sealed class FingerprintCheck : ICheck
                         Signer = signer,
                         StringsKey = scanStrings ? stringsKey : null,
                         StringHits = hits.ToList(),
+                        // App 1.17.0: data de compilacao do bloco que o hash ja leu (zero leitura extra).
+                        Stamp = PeStamp.TryRead(header, out var st) ? st : null,
                     };
                     _cache.Add(entry);
                     hashedNow++;
@@ -104,7 +106,13 @@ public sealed class FingerprintCheck : ICheck
                     PeImports.Result? pe = null;
                     if (status != "valida")
                     {
-                        try { pe = PeImports.Parse(File.ReadAllBytes(c.Path)); }
+                        try
+                        {
+                            var bytes = File.ReadAllBytes(c.Path);
+                            // App 1.17.0: com o arquivo inteiro o REPRO e sempre conferido (o bloco de 64 KB pode nao ter o debug).
+                            if (PeStamp.TryRead(bytes, out var full)) _cache.AttachStamp(entry, full, ctx.NowUtc);
+                            pe = PeImports.Parse(bytes);
+                        }
                         catch (IOException) { pe = null; }
                     }
                     entry.InjectionApis = pe is null ? Array.Empty<string>() : PeImports.InjectionApis(pe.Functions);
@@ -156,6 +164,9 @@ public sealed class FingerprintCheck : ICheck
         }
 
         ctx.SoftErrors += fileErrors;
+
+        // App 1.17.0 (v1.19): PE_STAMP_MATCH - data de compilacao igual a de uma familia salva pela staff (pista).
+        findings.AddRange(StampMatches(ctx, _cache.Entries(), hashes, path => Signer.Inspect(path).Status));
 
         // v1.14: o cheat recompilado/renomeado nao bate mais no SHA-256. Compara as importacoes entre os
         // arquivos sem assinatura ja lidos (cache inclui os de varreduras anteriores desta execucao).
@@ -221,6 +232,70 @@ public sealed class FingerprintCheck : ICheck
             NearMemo = nearMemo,
         };
         return findings;
+    }
+
+    /// <summary>
+    /// App 1.17.0: PE_STAMP_MATCH. Para cada arquivo lido nesta execucao: data aproveitavel (sem REPRO, nao .NET, fora da
+    /// lista de bloqueio), sem assinatura valida, SHA fora de signatures.hashes (senao ja e HASH_MATCH) e data que nao e
+    /// comum neste PC (3+ arquivos diferentes ou algum assinado). Teto de 6. Grava ctx.StampHits e os stats.
+    /// </summary>
+    internal static List<Finding> StampMatches(ScanContext ctx, IReadOnlyList<FingerprintEntry> entries,
+        IReadOnlyDictionary<string, HashSignature> hashes, Func<string, string> signatureStatus)
+    {
+        var list = new List<Finding>();
+        var hits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        ctx.StampHits = hits;
+        var withStamp = entries.Where(e => e.Stamp is not null).ToList();
+        ctx.Stats["pe_stamps_lidos"] = withStamp.Count;
+        var sigs = ctx.Policy.Signatures.PeTimestamps ?? new();
+        if (sigs.Count == 0 || withStamp.Count == 0)
+        {
+            ctx.Stats["pe_stamp_matches"] = 0;
+            return list;
+        }
+        var byTs = sigs.GroupBy(s => (uint)s.Ts).ToDictionary(g => g.Key, g => g.ToList());
+        var status = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string Status(string path) => status.TryGetValue(path, out var s) ? s : status[path] = signatureStatus(path);
+
+        // Assinatura so e consultada para quem tem data de alguma familia (ou para descobrir se a data e comum).
+        var usable = withStamp.Where(e => PeStampRules.Usable(e.Stamp, ctx.NowUtc)).ToList();
+        var interesting = usable.Where(e => byTs.ContainsKey(e.Stamp!.Ts)).ToList();
+        if (interesting.Count == 0)
+        {
+            ctx.Stats["pe_stamp_matches"] = 0;
+            return list;
+        }
+        var tsWanted = interesting.Select(e => e.Stamp!.Ts).ToHashSet();
+        var common = PeStampRules.LocalCommon(usable.Where(e => tsWanted.Contains(e.Stamp!.Ts))
+            .Select(e => (e.Stamp!.Ts, e.Sha256, !string.IsNullOrEmpty(e.Signer)))); // Signer so tem nome com assinatura valida
+
+        var net = (ctx.DataUsage ?? Array.Empty<NetUsageApp>())
+            .Where(a => a.CaminhoDos is not null && a.Total >= DataUsageRules.MinBytes)
+            .Select(a => a.CaminhoDos!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var running = entries.Where(e => e.File.Source == "process").Select(e => e.File.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var e in interesting.OrderBy(e => PeProfileRules.SourceRank(e.File.Source)).ThenBy(e => e.File.Path, StringComparer.Ordinal))
+        {
+            if (list.Count >= PeStampRules.MaxFindings) break;
+            var st = e.Stamp!;
+            if (common.Contains(st.Ts) || hashes.ContainsKey(e.Sha256)) continue;
+            var sigStatus = Status(e.File.Path);
+            if (sigStatus == "valida") continue;
+            var fam = byTs[st.Ts].FirstOrDefault(s => PeStampRules.MachineMatches(s.Maq, st.Machine));
+            if (fam is null) continue;
+            if (!hits.Add(e.File.Path)) continue;
+            var isRunning = running.Contains(e.File.Path);
+            var usedNet = net.Contains(e.File.Path);
+            var random = RandomNameRules.Evaluate(SignatureMatcher.FileName(e.File.Path), ctx.Policy.RandomNameAllow).Random;
+            var sev = PeStampRules.SeverityOf(false, e.File.Source, isRunning, usedNet, random, fam.Severity);
+            list.Add(Finding.Create(FindingCodes.PeStampMatch, sev, "Pista: data de compilação igual a " + fam.Label, e.File.Path, ctx.NowUtc)
+                .With(("caminho", e.File.Path), ("sha256", e.Sha256), ("compilado_utc", Finding.FormatUtc(st.Utc)), ("ts", (long)st.Ts),
+                    ("maq", (int)st.Machine), ("familia", fam.Label), ("assinatura", sigStatus), ("origem", e.File.Source),
+                    ("motivos", PeStampRules.Motivos(e.File.Source is "downloads" or "desktop" or "temp" || DataUsageRules.IsUserDir(e.File.Path),
+                        isRunning, usedNet, random))));
+        }
+        ctx.Stats["pe_stamp_matches"] = list.Count;
+        return list;
     }
 
     /// <summary>Ordem em que as origens entram na comparacao (o que esta vivo no jogo primeiro).</summary>

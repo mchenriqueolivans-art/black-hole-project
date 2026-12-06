@@ -83,7 +83,8 @@ public sealed class CleanupBurst
     public static string? KindOf(Finding f) => f.Code switch
     {
         FindingCodes.EventLogCleared => "registros do Windows apagados",
-        FindingCodes.UsnJournalReset => "diário USN recriado",
+        // App 1.17.0: o evento 501 e o MESMO ato do USN_JOURNAL_RESET: mesmo texto, para nao contar duas limpezas.
+        FindingCodes.UsnJournalReset or FindingCodes.NtfsUsnDeleted => "diário USN recriado",
         FindingCodes.PrefetchEmpty => "Prefetch esvaziado",
         FindingCodes.PrefetchDisabled => "Prefetch desligado",
         FindingCodes.EventLogServiceRestart => "serviço de registros reiniciado",

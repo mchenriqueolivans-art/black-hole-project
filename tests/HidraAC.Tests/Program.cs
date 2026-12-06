@@ -14,6 +14,7 @@ if (args.Length == 1 && args[0] == "--ban-smoke") return BanSmoke.Run();
 if (args.Length == 1 && args[0] == "--notice-smoke") return NoticeSmoke.Run();
 if (args.Length == 1 && args[0] == "--ui-stress") return UiStress.Run();
 if (args.Length >= 1 && args[0] == "--cover-smoke") return CoverSmoke.Run(args.Length > 1 ? args[1] : null);
+if (args.Length == 1 && args[0] == "--net-usage-smoke") return R28QuatroFontesTests.NetUsageSmoke();
 if (args.Length == 2 && args[0] == "--make-icon")
 {
     using var ico = File.Create(args[1]);
@@ -316,6 +317,7 @@ R24CofreTests.Run(t);
 R25AtualizacaoTests.Run(t);
 R26SegurancaTests.Run(t);
 R27LancadorTests.Run(t);
+R28QuatroFontesTests.Run(t);
 
 return t.Finish();
 

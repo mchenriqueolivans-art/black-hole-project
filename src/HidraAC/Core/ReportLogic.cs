@@ -304,6 +304,8 @@ public static class ReportRows
         ["autoruns"] = 300, ["ifeo"] = 100, ["wmi"] = 50, ["defender"] = 300, ["eventos"] = 500, ["hosts"] = 300,
         ["programas"] = 800, ["certificados"] = 200, ["amcache"] = 2000, ["userassist"] = 500, ["crashes"] = 200,
         ["conexoes"] = 500, ["rede"] = 50, ["usb"] = 300, ["pci"] = 300, ["injecao"] = 300,
+        // App 1.17.0 (v1.19)
+        ["uso_dados"] = 1000,
     };
 
     /// <summary>Linha plana: tira nulos/vazios, corta texto em 300.</summary>

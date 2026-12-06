@@ -1,6 +1,6 @@
-# Hidra AC — protocolo app ↔ servidor (v1.16 · app 1.14.0)
+# Hidra AC — protocolo app ↔ servidor (v1.19 · app 1.17.0)
 
-> Versão atual do protocolo: **v1.16** (app **1.14.0**, 2026-12-04). As seções abaixo vêm em ordem: a base
+> Versão atual do protocolo: **v1.19** (app **1.17.0**, 2026-12-06). As seções abaixo vêm em ordem: a base
 > (v1/v1.1) e depois o que cada versão acrescentou. Nomes de rotas e códigos nunca mudam entre versões.
 
 Hidra AC (Hidra Ant Cheater) é o anti-cheat de campeonato do BLACK HOLE. Ele roda no PC do
@@ -1605,3 +1605,66 @@ Antes o app só conferia o arquivo contra o `sha256` que o **mesmo** site mandav
 - Assinar (no PC do dono, depois de gerar as partes e o índice, antes de subir o índice):
   `node tools/assinar-atualizacao.js <caminho>\HidraAC.json [chave.pem]` — confere a chave contra a pública do app, confere as partes `HidraAC.exe.NNN` ao lado do índice (sha256 e tamanho) quando estão lá, e grava `"sig"` no índice junto com `version` (3 partes), `sha256` (minúsculo) e `size` (número) já normalizados — o site confere a assinatura com o que está no índice, então `1.17.0.0` no índice nunca fica com assinatura de `1.17.0`. Nunca imprime a chave. `node tools/assinar-atualizacao.js --conferir-chave [chave.pem]` só diz se a chave é a certa.
 - Transição: os PCs com 1.16.x ainda não conferem a assinatura; a primeira versão com a conferência chega a eles pelo caminho antigo (índice com ou sem `sig`, o 1.16.x ignora o campo). Dali em diante, oferta sem `sig` válido não instala.
+
+## v1.19 (app 1.17.0): as 4 fontes da telagem — Uso de dados, data de compilação, diário USN no log Ntfs e nome aleatório
+
+Pedido do dono (2026-12-06): as quatro fontes que a telagem concorrente usa. **Tudo é aditivo e tudo é pista**: nenhum código novo entra no banimento automático, nem no app nem no site (o auto-ban continua só para arquivo marcado "Hacker confirmado"). Gravidade no máximo `medium`; a única exceção é o `NTFS_USN_DELETED` por `fsutil` nas últimas 24 h, que pode ser `high` (prova do comando de apagar o diário; a staff decide). As quatro funcionam **sem administrador**, rodam com prioridade mínima e têm teto de itens e de tempo.
+
+**Ordem de publicação: o site primeiro.** O site joga fora código que não está no `FINDING_CODES`; se o app 1.17.0 sair antes, os achados novos se perdem sem aviso.
+
+### 1) `POST /api/ac/arquivos` — campos novos e opcionais em `files[]`
+- `pe_ts`: inteiro, segundos Unix UTC do TimeDateStamp do cabeçalho COFF. Só quando a data é aproveitável: `1104537600 ≤ ts ≤ agora+2 d`, fora da lista de bloqueio, sem entrada REPRO no diretório de debug e não é assembly .NET (diretório CLR).
+- `pe_maq`: inteiro, o Machine do COFF (`332` x86, `34404` x64, `43620` arm64). Vai sempre que o cabeçalho foi lido.
+- `pe_repro`: `true` só quando o PE tem entrada REPRO (o "TimeDateStamp" é um hash). Nesse caso `pe_ts` **não** vai.
+- `source` ganha `"rastro"` (exe que ainda existe, visto rodar pelo BAM nos últimos 7 dias ou pelo Amcache) e `"uso_dados"` (visto no Uso de dados). Até 150 por varredura, pastas de usuário primeiro, fora de `C:\Windows` e das pastas de programas conhecidos, dentro do teto de sempre (300 hashes / ~15 s). O cofre pode pedir esses arquivos pelos mesmos pedidos de sempre.
+- Lista de bloqueio (igual no app, `PeStampRules.Denylist`, e no site, `src/hidra-pe.js` `DENY`): `0`, `0xFFFFFFFF`, `0x2A425E19` (Delphi) e o `apphost.exe`/`singlefilehost.exe` do .NET 8.0.33 x64/x86/arm64 (`0x6ADA71A9`, `0x6ADA6F8E`, `0x6ADA712A`, `0x6ADA6EFF`, `0x6ADA6FF1`, `0x6ADA6D34`). `tools/datas-apphost.ps1` regera a lista a partir dos packs do SDK instalados (só lê arquivos).
+
+Exemplo: `{"sha256":"…","name":"aD2T54IRZJ0nDjkP.exe","path":"C:\\Users\\x\\Downloads\\aD2T54IRZJ0nDjkP.exe","size":812032,"signer":"","source":"downloads","pe_id":"…","pe_imp_id":"…","pe_ts":1733412345,"pe_maq":34404}`
+
+Site antigo ignora os campos (fonte desconhecida vira `process`).
+
+### 2) Política (`GET /api/ac/politica`), campos novos
+- `data_usage_days`: inteiro de 1 a 60, padrão 30 (maior janela consultada no Uso de dados).
+- `signatures.pe_timestamps`: `[{"ts":1733412345,"maq":34404,"label":"Família Vbr","severity":"medium"}]`. `maq` 0 ou ausente = qualquer Machine. O app descarta data inválida ou da lista de bloqueio, repete `(ts,maq)` uma vez só, limita a severidade a `medium` (`high` vira `medium`, `info` vira `low`) e corta em 500.
+- `random_name_allow`: `["trecho", …]`, opcional; trechos (3+ letras) que nunca contam como nome aleatório.
+- App antigo ignora propriedades desconhecidas. App novo com site antigo: sem famílias, `PE_STAMP_MATCH` nunca dispara; as outras 3 fontes funcionam sozinhas.
+
+### 3) Achados (`POST /api/ac/achados`)
+O `detail` de `DATA_USAGE_*`, `PE_STAMP_MATCH` e `RANDOM_NAME_EXE` é **exatamente o caminho DOS** do arquivo (dedupe por arquivo; o cofre pede o arquivo sozinho). `data` com no máximo 20 chaves; o carimbo de fase continua.
+
+| Código | Gravidade | Quando |
+|---|---|---|
+| `DATA_USAGE_MATCH` | low/medium (a da assinatura, teto medium) | nome do exe bate com `signatures.processes`/`file_names` e o programa usou 1 MB+ de rede |
+| `DATA_USAGE_GONE` | low; medium com nome aleatório ou 50 MB+ em 24 h | exe que usou 1 MB+ em 7 d, **não existe mais**, está em pasta de usuário (`X:\Users\…`, outra unidade, `ProgramData` fora de Microsoft), fora das pastas de ruído e sem outro exe do MESMO nome ainda no disco (atualização automática) |
+| `PE_STAMP_MATCH` | low; medium sem assinatura válida + (Downloads/Desktop/Temp/rastro, rodando, usou rede ou nome aleatório) | data de compilação aproveitável igual à de uma família de `signatures.pe_timestamps` (Machine casando), arquivo sem assinatura válida, SHA fora de `signatures.hashes` (senão já é `HASH_MATCH`) e data que não é comum neste PC (3+ arquivos diferentes ou algum assinado). Teto 6 |
+| `NTFS_USN_DELETED` | low/medium/high | evento 501 do `Microsoft-Windows-Ntfs/Operational` (7 d) **efetivo**: o diário daquele volume hoje é outro, ou não existe. `fsutil` até 24 h = high; de 24 h a 7 d = medium; processo fora do sistema = medium; do sistema = low. Volume não conferido (sem admin, sem letra): no máximo medium, e processo do sistema não vira achado. 501 com o MESMO id do diário atual (SearchIndexer faz isso todo dia) não vira achado. Teto 10 |
+| `NTFS_USN_CREATED` | low | evento 500 sozinho, por `fsutil` ou processo fora do sistema (500 até 10 min depois de um 501 no mesmo volume entra no achado do 501) |
+| `RANDOM_NAME_EXE` | low/medium (nunca high) | nome aleatório (nota 5+) **e** assinatura que não é válida **e** outra pista; 2+ pistas, rede de 10 MB+, data de família ou injetor = medium. Teto 8 |
+
+Rótulos e dados:
+- `DATA_USAGE_MATCH`: label = label da assinatura. `data`: `caminho`, `caminho_dispositivo`, `mb`, `mb_enviados`, `mb_recebidos`, `janela` (`"2h"|"24h"|"7d"|"30d"`, ou `"<N>d"` quando `data_usage_days` muda), `existe`, `assinatura` (só se existe), `perfis`.
+- `DATA_USAGE_GONE`: label `"Pista: programa apagado que usou a internet"`; as mesmas chaves + `nome_aleatorio`.
+- `PE_STAMP_MATCH`: label `"Pista: data de compilação igual a <família>"`. `data`: `caminho`, `sha256`, `compilado_utc` (ISO), `ts`, `maq`, `familia`, `assinatura`, `origem`, `motivos` (`"pasta_usuario,rodando,usou_rede,nome_aleatorio"`, só as verdadeiras).
+- `NTFS_USN_DELETED`: label `"Diário USN apagado (evento 501)"`; detail `"<vol> por <processo> em AAAA-MM-DD HH:MMZ (diário 0x… → 0x…|sem diário|não conferido)"`. `data`: `volume`, `processo`, `quando_utc`, `diario_evento`, `diario_atual`, `efetivo` (`"sim"|"nao_conferido"`), `usn_atual`, `recriado_por`, `recriado_utc`, `horas`.
+- `NTFS_USN_CREATED`: label `"Diário USN criado por programa (evento 500)"`; detail `"<vol> por <processo> em AAAA-MM-DD HH:MMZ"`. `data`: `volume`, `processo`, `quando_utc`, `diario_evento`, `tamanho_max`.
+- `RANDOM_NAME_EXE`: label `"Pista: executável com nome sem sentido"`; detail = caminho (ou só o nome, quando veio só do Prefetch). `data`: `nome`, `caminho`, `nota`, `motivos_nome`, `pistas` (`"sem_assinatura,pasta_usuario,rodou_48h,usou_rede,apagado,data_de_familia,injetor,texto"`, só as verdadeiras), `assinatura` (`valida|invalida|nenhuma|desconhecida`), `existe`, `mb_rede`.
+- Rajada de limpeza (`CleanupBurst`): `NTFS_USN_DELETED` conta como o mesmo ato do `USN_JOURNAL_RESET` ("diário USN recriado"), para o mesmo apagamento não virar duas limpezas.
+
+### 4) Relatório de telagem (`POST /api/ac/relatorio`)
+- `sections.uso_dados`: `[{"caminho":"C:\\…\\glyqsikhawxoyzqr.exe","nome":"glyqsikhawxoyzqr.exe","enviados":1234,"recebidos":282066944,"janela":"7d","existe":false,"nome_aleatorio":true,"compilado":"2026-11-30T21:14:05Z"}]`. Até 1000 linhas, por bytes. Id de app da loja vai cru em `caminho` (sem `existe`). `compilado` só quando a data é aproveitável e o arquivo já foi lido pelas impressões digitais (zero leitura nova). `truncated.uso_dados = true` quando a API falhou, o DusmSvc está parado ou não há histórico. A seção entra no corte de tamanho como as outras.
+- `sections.eventos`: linhas novas com `log` `"Microsoft-Windows-Ntfs/Operational"`, `id` 500/501 e `mensagem` `"Processo=fsutil.exe; Volume=D:; Diario=0x…; Usn=0x…"` (500 acrescenta `; Maximo=0x…`).
+- `processos[]`, `drivers[]` e `injecao[]`: campo opcional `compilado` (ISO UTC), tirado do cache das impressões digitais.
+
+### 5) Cobertura (`EVIDENCE_COVERAGE.data.fontes`)
+- `uso_de_dados` (chave `data_usage_apps`, verificação `data_usage`; morto = "servico Uso de dados (DusmSvc) parado ou sem historico", detalhe = erro da leitura).
+- `eventos_ntfs` (chave `ntfs_log_ok`, verificação `usn`; morto = "log Microsoft-Windows-Ntfs/Operational desligado ou ilegivel", detalhe = `log desligado`/`log inexistente`/`ilegivel: …`). Desligar esse log pela linha de comando aparece como `EVIDENCE_GAP`, sem código novo.
+- Stats novos no sinal: `data_usage_apps`, `data_usage_ms`, `data_usage_erro`, `pe_stamps_lidos`, `pe_stamp_matches`, `ntfs_log_ok`, `ntfs_log`, `ntfs_usn_eventos`, `ntfs_ignorados`, `random_names_lidos`, `random_names_aleatorios`.
+
+### 6) Como o app evita falso positivo
+- **Uso de dados**: ignora `\Windows\`, Program Files, WindowsApps, `AppData\Local\Microsoft\`, Package Cache, `.nuget`/npm/node_modules, Steam/Riot/Epic, pastas `app-N.` (Squirrel) e `Temp\{GUID}\`/`Temp\is-XXXXX.tmp\` (instaladores). `Rar$EX` e Temp genérico **não** são ruído. Na dúvida sobre existência, considera que existe. Cada caminho uma vez por execução; teto 10.
+- **Data de compilação**: lista de bloqueio, sem REPRO, sem .NET, data comum no próprio PC descartada, assinatura válida nunca acusa; sem família na política nunca dispara.
+- **Ntfs**: só 501 efetivo; processos do sistema (`System`, `svchost`, `SearchIndexer`, `TiWorker`, `TrustedInstaller`, `defrag`, `chkdsk`, `autochk`, `MsMpEng`, `VSSVC`, `smss`, `wininit`, `SetupHost`, `SetupPlatform`; nome cortado em 14 caracteres comparado pelo começo) viram low ou nada.
+- **Nome aleatório**: só exe/dll/scr/sys de 10 a 40 caracteres alfanuméricos; exceções (GUID, hex 12+, só dígitos, `is-`, `setup`, `unins`, `nsis`, `tmp`, `~`, `_`, `dotnet`, `vc_redist`) e dicionário de ~300 palavras; caixa não decide sozinha (SRUM vem em minúsculas, Prefetch em maiúsculas). Testado: 0 de ~320 nomes reais (em 3 formas de caixa) e 95%+ de 500 nomes sorteados.
+
+### 7) Nada muda em
+`/api/ac/sinal`, `/api/ac/amostra`, `/api/ac/print` e no hwid.

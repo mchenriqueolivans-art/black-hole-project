@@ -231,7 +231,38 @@ public static class FileCandidates
                 Add(f, source, fi => FingerprintRules.IncludeUserFile(fi.FullName, fi.Length, fi.LastWriteTimeUtc, nowUtc));
             }
         }
+
+        // App 1.17.0 (v1.19): exe que ainda existe e que o BAM/Amcache viu rodar ("rastro") ou que usou rede
+        // ("uso_dados"). Ate 150 por varredura, pastas de usuario primeiro; entram no mesmo teto de hashes (300 / ~15 s).
+        var traces = TraceCandidates(ctx.RecentExecs, ctx.DataUsage, win);
+        var added = 0;
+        var tried = 0;
+        foreach (var (path, source) in traces)
+        {
+            if (added >= FingerprintRules.MaxTracePerScan || ++tried > FingerprintRules.MaxTracePerScan * 4) break;
+            var before = list.Count;
+            Add(path, source, fi => FingerprintRules.IncludeProcessOrModule(fi.FullName, fi.Length, win));
+            if (list.Count > before) added++;
+        }
         return list;
+    }
+
+    /// <summary>
+    /// Ordem dos candidatos de rastro: pasta de usuario primeiro, depois o resto; fora de C:\Windows e das pastas de
+    /// programas conhecidos (o teto de hashes e curto e o cheat nao mora em Program Files do Steam).
+    /// </summary>
+    internal static List<(string Path, string Source)> TraceCandidates(IEnumerable<RecentExec>? execs, IEnumerable<NetUsageApp>? usage, string windowsDir)
+    {
+        var all = new List<(string Path, string Source)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in execs ?? Array.Empty<RecentExec>())
+            if (seen.Add(r.Path)) all.Add((r.Path, "rastro"));
+        foreach (var a in usage ?? Array.Empty<NetUsageApp>())
+            if (a.CaminhoDos is { } p && seen.Add(p)) all.Add((p, "uso_dados"));
+        return all
+            .Where(x => FingerprintRules.IsExecutable(x.Path) && !FingerprintRules.UnderWindows(x.Path, windowsDir) && !DataUsageRules.IsNoisy(x.Path))
+            .OrderBy(x => DataUsageRules.IsUserDir(x.Path) ? 0 : 1)
+            .ToList();
     }
 
     /// <summary>Drivers de C:\Windows\System32\drivers so precisam da assinatura para decidir se entram.</summary>
@@ -317,13 +348,27 @@ public static class FileCandidates
 public static class FileHasher
 {
     public static (string Sha256, IReadOnlyCollection<string> Hits) HashAndScan(string path, StringScanner? scanner)
+        => HashAndScan(path, scanner, out _);
+
+    /// <summary>
+    /// App 1.17.0: o mesmo passe, devolvendo tambem o comeco do arquivo (ate 64 KB, copiado do bloco que ja foi lido)
+    /// para a data de compilacao do PE. Nenhuma leitura extra.
+    /// </summary>
+    public static (string Sha256, IReadOnlyCollection<string> Hits) HashAndScan(string path, StringScanner? scanner, out byte[] header)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buf = new byte[1 << 20];
+        header = Array.Empty<byte>();
+        var first = true;
         int n;
         while ((n = fs.Read(buf, 0, buf.Length)) > 0)
         {
+            if (first)
+            {
+                header = buf.AsSpan(0, Math.Min(n, PeStamp.HeaderBytes)).ToArray();
+                first = false;
+            }
             sha.AppendData(buf, 0, n);
             scanner?.Feed(buf.AsSpan(0, n));
         }

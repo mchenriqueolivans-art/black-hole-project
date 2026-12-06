@@ -81,8 +81,59 @@ public sealed class UsnCheck : ICheck
         {
             if (ctx.IsAdmin) Log.Warn("Application 3079 sem acesso", ex);
         }
+
+        // App 1.17.0 (v1.19): Ntfs/Operational 500 (diario criado) e 501 (diario apagado), 7 dias. Le sem admin.
+        // O 501 so vale se o diario daquele volume hoje e outro: os ids vem da leitura acima (volumes sem erro).
+        var ids = new Dictionary<string, ulong?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var v in vols.Where(v => v.Error is null)) ids[v.Volume] = v.JournalId;
+        list.AddRange(NtfsEvents(ctx, ids));
         return list;
     }
+
+    /// <summary>Le o log Ntfs/Operational (500/501) e aplica <see cref="EventRules.NtfsJournal"/>. Grava os stats ntfs_*.</summary>
+    internal static List<Finding> NtfsEvents(ScanContext ctx, IReadOnlyDictionary<string, ulong?> ids)
+    {
+        try
+        {
+            using var cfg = new EventLogConfiguration(EventRules.NtfsLog);
+            if (!cfg.IsEnabled)
+            {
+                ctx.Stats["ntfs_log_ok"] = 0;
+                ctx.Stats["ntfs_log"] = "log desligado";
+                return new List<Finding>();
+            }
+        }
+        catch (EventLogNotFoundException)
+        {
+            ctx.Stats["ntfs_log_ok"] = 0;
+            ctx.Stats["ntfs_log"] = "log inexistente";
+            return new List<Finding>();
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or EventLogException)
+        {
+            // sem acesso a configuracao: tenta ler mesmo assim
+        }
+
+        try
+        {
+            var events = EventReader.Read(EventRules.NtfsLog,
+                EventReader.XPath(new[] { EventRules.NtfsJournalCreated, EventRules.NtfsJournalDeleted }, NtfsHours), NtfsMaxEvents);
+            var found = EventRules.NtfsJournal(events, ids, ctx.NowUtc, out var ignored);
+            ctx.Stats["ntfs_log_ok"] = 1;
+            ctx.Stats["ntfs_usn_eventos"] = events.Count;
+            ctx.Stats["ntfs_ignorados"] = ignored;
+            return found;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or EventLogException)
+        {
+            ctx.Stats["ntfs_log_ok"] = 0;
+            ctx.Stats["ntfs_log"] = ex is EventLogNotFoundException ? "log inexistente" : "ilegivel: " + ex.GetType().Name;
+            return new List<Finding>();
+        }
+    }
+
+    internal const int NtfsHours = 168;
+    internal const int NtfsMaxEvents = 200;
 }
 
 /// <summary>

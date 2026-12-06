@@ -316,6 +316,153 @@ public static class EventRules
             })
             .ToList();
 
+    // ------------------------------------------------------------------ app 1.17.0 (v1.19): Ntfs/Operational 500/501
+
+    public const string NtfsLog = "Microsoft-Windows-Ntfs/Operational";
+    public const int NtfsJournalCreated = 500;
+    public const int NtfsJournalDeleted = 501;
+    public const int NtfsMaxFindings = 10;
+
+    /// <summary>
+    /// Processos do Windows que criam/apagam o diario USN sozinhos. O evento corta o nome em 14 caracteres
+    /// ("SearchIndexer."), entao a comparacao aceita o comeco do nome quando o nome veio cortado.
+    /// </summary>
+    public static readonly string[] NtfsSystemProcs =
+    {
+        "System", "svchost.exe", "SearchIndexer.exe", "TiWorker.exe", "TrustedInstaller.exe", "defrag.exe", "chkdsk.exe",
+        "autochk.exe", "MsMpEng.exe", "VSSVC.exe", "smss.exe", "wininit.exe", "SetupHost.exe", "SetupPlatform.exe",
+    };
+
+    /// <summary>Tamanho a partir do qual o nome do processo pode ter vindo cortado no evento.</summary>
+    public const int NtfsNameCut = 14;
+
+    public static bool IsNtfsSystemProc(string? process)
+    {
+        var p = (process ?? "").Trim();
+        if (p.Length == 0) return true; // sem nome = kernel
+        foreach (var full in NtfsSystemProcs)
+        {
+            if (p.Equals(full, StringComparison.OrdinalIgnoreCase)) return true;
+            var noExe = full.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? full[..^4] : full;
+            if (p.Equals(noExe, StringComparison.OrdinalIgnoreCase)) return true;
+            if (p.Length >= NtfsNameCut && full.StartsWith(p, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    public static bool IsFsutil(string? process)
+    {
+        var p = (process ?? "").Trim();
+        return p.Equals("fsutil.exe", StringComparison.OrdinalIgnoreCase) || p.Equals("fsutil", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>"0x1dd1e38235471b8" / "1dd1e38235471b8" / decimal -> ulong.</summary>
+    public static ulong? ParseHex(string? s)
+    {
+        var v = (s ?? "").Trim();
+        if (v.Length == 0) return null;
+        if (v.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            return ulong.TryParse(v[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var h) ? h : null;
+        return ulong.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var d) ? d : null;
+    }
+
+    private static string Hex(ulong? v) => v is null ? "?" : "0x" + v.Value.ToString("x", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Ntfs/Operational 500 (diario USN criado) e 501 (diario USN apagado). Pistas para a staff; nunca bane.
+    /// <para><paramref name="currentIds"/>: volume ("C:") -&gt; UsnJournalID lido agora pelo UsnCheck (null = volume sem
+    /// diario). Volume ausente do dicionario = nao deu para conferir (sem admin, sem letra).</para>
+    /// <list type="bullet">
+    /// <item>501 so vale se o diario daquele volume HOJE e outro (ou nao existe): o SearchIndexer gera 501 com o MESMO id
+    /// e o diario continua la. 501 que nao valeu nao vira achado (so conta em <paramref name="ignored"/>).</item>
+    /// <item>So o ULTIMO evento (500/501) de cada (volume, JournalId) conta: o 501 tambem sai em consulta que nao apaga
+    /// nada, e um evento mais novo com o mesmo id prova que o diario sobreviveu. Os 501 anteriores vao para
+    /// <paramref name="ignored"/>; o diario mudar de id uma vez nao transforma os 501 antigos em apagamento.</item>
+    /// <item>501 efetivo por fsutil.exe ate 24 h: high (prova do comando de apagar o diario; a staff decide). De 24 h a
+    /// 7 d: medium. Processo fora do sistema: medium. Processo do sistema: low.</item>
+    /// <item>501 nao conferido: no maximo medium; de processo do sistema, nada (o Windows faz isso sozinho e nao da para
+    /// conferir).</item>
+    /// <item>500 ate 10 min depois de um 501 no mesmo volume entra no mesmo achado (recriado_por/recriado_utc).</item>
+    /// <item>500 sozinho por fsutil ou processo fora do sistema: NTFS_USN_CREATED low. 500 do sistema: nada.</item>
+    /// </list>
+    /// </summary>
+    public static List<Finding> NtfsJournal(IEnumerable<EventInfo> events, IReadOnlyDictionary<string, ulong?> currentIds,
+        DateTime nowUtc, out int ignored)
+    {
+        ignored = 0;
+        var all = events.Where(e => e.Id is NtfsJournalCreated or NtfsJournalDeleted).OrderBy(e => e.Utc).ToList();
+        // So o ULTIMO evento (500 ou 501) de cada (volume, JournalId) pode ter apagado aquele diario: um evento mais novo
+        // com o mesmo id prova que o diario sobreviveu ao 501 anterior. Um ato = no maximo um achado por (volume, id).
+        static (string Vol, string Id) KeyOf(EventInfo e)
+        {
+            var id = ParseHex(e.Get("JournalId"));
+            return (e.Get("VolumeName").Trim().ToUpperInvariant(), id is null ? e.Get("JournalId").Trim().ToLowerInvariant() : Hex(id));
+        }
+        var lastOfJournal = new Dictionary<(string, string), EventInfo>();
+        foreach (var e in all) lastOfJournal[KeyOf(e)] = e;
+        var deletes = new List<EventInfo>();
+        foreach (var e in all.Where(e => e.Id == NtfsJournalDeleted))
+        {
+            if (ReferenceEquals(lastOfJournal[KeyOf(e)], e)) deletes.Add(e);
+            else ignored++; // o diario sobreviveu a este 501
+        }
+        var usedCreates = new HashSet<EventInfo>();
+        var list = new List<(DateTime At, Finding F)>();
+
+        foreach (var e in deletes)
+        {
+            var vol = e.Get("VolumeName").Trim();
+            var proc = e.Get("ProcessName").Trim();
+            var journal = ParseHex(e.Get("JournalId"));
+            var known = currentIds.TryGetValue(vol.ToUpperInvariant(), out var current)
+                        || currentIds.TryGetValue(vol, out current);
+            var effective = known && (current is null || current != journal);
+            if (known && !effective) { ignored++; continue; }
+            var system = IsNtfsSystemProc(proc);
+            if (!known && system) { ignored++; continue; }
+
+            var age = nowUtc - e.Utc;
+            string sev;
+            if (IsFsutil(proc)) sev = age <= TimeSpan.FromHours(24) ? Severity.High : Severity.Medium;
+            else sev = system ? Severity.Low : Severity.Medium;
+            if (!known) sev = ServiceRules.Min(sev, Severity.Medium);
+
+            var recreate = all.FirstOrDefault(c => c.Id == NtfsJournalCreated && !usedCreates.Contains(c)
+                && string.Equals(c.Get("VolumeName").Trim(), vol, StringComparison.OrdinalIgnoreCase)
+                && c.Utc >= e.Utc && c.Utc - e.Utc <= TimeSpan.FromMinutes(10));
+            if (recreate is not null) usedCreates.Add(recreate);
+
+            var now = !known ? "não conferido" : current is null ? "sem diário" : Hex(current);
+            var f = Finding.Create(FindingCodes.NtfsUsnDeleted, sev, "Diário USN apagado (evento 501)",
+                    $"{vol} por {proc} em {Text.ShortUtc(e.Utc)} (diário {Hex(journal)} → {now})", nowUtc)
+                .With(("volume", vol), ("processo", proc), ("quando_utc", Finding.FormatUtc(e.Utc)), ("diario_evento", Hex(journal)),
+                    ("diario_atual", known ? (current is null ? "sem_diario" : Hex(current)) : null),
+                    ("efetivo", known ? "sim" : "nao_conferido"), ("usn_atual", e.Get("CurrentUsn")),
+                    ("recriado_por", recreate?.Get("ProcessName").Trim()),
+                    ("recriado_utc", recreate is null ? null : Finding.FormatUtc(recreate.Utc)),
+                    ("horas", Math.Max(0, (int)Math.Floor(age.TotalHours))));
+            list.Add((e.Utc, f));
+        }
+
+        var creates = all.Where(c => c.Id == NtfsJournalCreated && !usedCreates.Contains(c))
+            .GroupBy(c => (Vol: c.Get("VolumeName").Trim().ToUpperInvariant(), Id: c.Get("JournalId").Trim().ToLowerInvariant(), Min: Text.ShortUtc(c.Utc)))
+            .Select(g => g.Last());
+        foreach (var c in creates)
+        {
+            var proc = c.Get("ProcessName").Trim();
+            if (IsNtfsSystemProc(proc) && !IsFsutil(proc)) continue;
+            var vol = c.Get("VolumeName").Trim();
+            var max = c.Get("MaximumSize");
+            list.Add((c.Utc, Finding.Create(FindingCodes.NtfsUsnCreated, Severity.Low, "Diário USN criado por programa (evento 500)",
+                    $"{vol} por {proc} em {Text.ShortUtc(c.Utc)}", nowUtc)
+                .With(("volume", vol), ("processo", proc), ("quando_utc", Finding.FormatUtc(c.Utc)),
+                    ("diario_evento", Hex(ParseHex(c.Get("JournalId")))), ("tamanho_max", max))));
+        }
+
+        return list.OrderByDescending(x => Severity.Rank(x.F.Severity)).ThenByDescending(x => x.At)
+            .Take(NtfsMaxFindings).Select(x => x.F).ToList();
+    }
+
     private static string ShortIso(string s)
         => DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t)
             ? Text.ShortUtc(t) : (s.Length > 0 ? s : "?");

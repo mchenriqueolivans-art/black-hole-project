@@ -240,6 +240,7 @@ public sealed class AmcacheCheck : ICheck
         ctx.Stats["amcache_files"] = files.Count;
         ctx.Stats["amcache_erro"] = AmcacheReader.LastStatus;
         ctx.Stats["amcache_ms"] = AmcacheReader.LastMs;
+        AddRecent(ctx, files, AmcacheReader.Times);
         list.AddRange(Evaluate(files, ctx.Policy, ctx.NowUtc, PathExists, AmcacheReader.Times));
         return list;
     }
@@ -300,6 +301,24 @@ public sealed class AmcacheCheck : ICheck
         return list;
     }
 
+    /// <summary>
+    /// App 1.17.0: executaveis do Amcache com caminho que vira DOS (DevicePaths) entram em ctx.RecentExecs, com a data
+    /// de gravacao da chave quando o hive tem (senao sem data: conta como rastro, nao como "rodou nas ultimas 48 h").
+    /// </summary>
+    internal static void AddRecent(ScanContext ctx, IReadOnlyList<AmcacheFile> files, IReadOnlyDictionary<string, DateTime>? times)
+    {
+        var recent = ctx.RecentExecs ??= new List<RecentExec>();
+        var seen = recent.Select(r => r.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in files)
+        {
+            if (recent.Count >= BamCheck.MaxRecent * 2) break;
+            var dos = DevicePaths.ToDos(PcaRules.Expand(f.Raw));
+            if (dos is null || !FingerprintRules.IsExecutable(dos) || !seen.Add(dos)) continue;
+            DateTime? when = times is not null && times.TryGetValue(SignatureMatcher.FileName(dos).ToLowerInvariant(), out var t) ? t : null;
+            recent.Add(new RecentExec(dos, when, "amcache"));
+        }
+    }
+
     /// <summary>True = ta la; false = sumiu (e a pasta onde deveria estar continua existindo); null = nao se sabe.</summary>
     private static bool? PathExists(string? raw)
     {
@@ -307,7 +326,9 @@ public sealed class AmcacheCheck : ICheck
         if (path.Length < 5 || path[1] != ':' || path[2] != '\\') return null; // \\Device\… nao tem letra
         try
         {
-            if (File.Exists(path)) return true;
+            // FileProbe: acesso negado / perfil de outra conta sem admin = null (File.Exists dava false e virava "sumiu")
+            var e = FileProbe.Exists(path);
+            if (e != false) return e;
             var dir = Path.GetDirectoryName(path);
             return !string.IsNullOrEmpty(dir) && Directory.Exists(dir) ? false : null;
         }

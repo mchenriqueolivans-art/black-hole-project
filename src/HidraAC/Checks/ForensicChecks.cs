@@ -98,11 +98,15 @@ public sealed class PrefetchCheck : ICheck
                 $"{files.Length} arquivo(s) .pf (mínimo {ctx.Policy.PrefetchMinFiles}); SysMain {sysMain}; EnablePrefetcher={enable?.ToString() ?? "?"}", ctx.NowUtc));
 
         var since = ctx.NowUtc.AddHours(-24);
+        // App 1.17.0: nomes executados nas ultimas 48 h (para a pista "rodou_48h" do nome aleatorio).
+        var recent = ctx.PrefetchRecent ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var since48 = ctx.NowUtc.AddHours(-48);
         foreach (var f in files)
         {
             DateTime when;
             try { when = f.LastWriteTimeUtc; }
             catch { continue; }
+            if (when >= since48 && PrefetchExeName(f.Name) is { } exe) recent.Add(exe);
             if (when < since) continue;
             foreach (var sig in SignatureMatcher.Matches(f.Name, ctx.Policy.Signatures.Processes))
                 list.Add(Finding.Create(FindingCodes.PrefetchMatch, sig.Severity, sig.Label,
@@ -110,6 +114,14 @@ public sealed class PrefetchCheck : ICheck
                     .With(("caminho", f.FullName)));
         }
         return list;
+    }
+
+    /// <summary>"GLYQSIKHAWXOYZQR.EXE-1A2B3C4D.pf" -> "GLYQSIKHAWXOYZQR.EXE"; null se nao tiver o formato.</summary>
+    internal static string? PrefetchExeName(string pfName)
+    {
+        if (!pfName.EndsWith(".pf", StringComparison.OrdinalIgnoreCase)) return null;
+        var dash = pfName.LastIndexOf('-');
+        return dash > 0 ? pfName[..dash] : null;
     }
 
     /// <summary>EnablePrefetcher do registro. internal: o PcaCheck usa para decidir o que reportar ele mesmo.</summary>
@@ -168,6 +180,10 @@ public sealed class BamCheck : ICheck
 {
     public string Name => "bam";
 
+    /// <summary>App 1.17.0: janela e teto do que vai para ctx.RecentExecs.</summary>
+    internal static readonly TimeSpan RecentWindow = TimeSpan.FromDays(7);
+    internal const int MaxRecent = 2000;
+
     private static readonly string[] Roots =
     {
         @"SYSTEM\CurrentControlSet\Services\bam\State\UserSettings",
@@ -177,7 +193,11 @@ public sealed class BamCheck : ICheck
     public IEnumerable<Finding> Run(ScanContext ctx)
     {
         var list = new List<Finding>();
-        if (ctx.Policy.Signatures.Processes.Count == 0) return list;
+        // App 1.17.0: o BAM tambem alimenta ctx.RecentExecs (7 d, caminho DOS) para o nome aleatorio e os candidatos
+        // "rastro" das impressoes digitais. Por isso le mesmo sem assinatura de processo (antes saia aqui).
+        var match = ctx.Policy.Signatures.Processes.Count > 0;
+        var recent = ctx.RecentExecs ??= new List<RecentExec>();
+        var recentSince = ctx.NowUtc - RecentWindow;
         var since = ctx.NowUtc.AddHours(-24);
         var entries = 0;
         using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
@@ -209,7 +229,9 @@ public sealed class BamCheck : ICheck
                                 var when = BamParser.ParseLastRun(userKey.GetValue(valueName) as byte[]);
                                 if (when is null) continue;
                                 entries++;
-                                if (when < since) continue;
+                                if (when >= recentSince && recent.Count < MaxRecent && DevicePaths.ToDos(valueName) is { } dos)
+                                    recent.Add(new RecentExec(dos, when, "bam"));
+                                if (!match || when < since) continue;
                                 var file = SignatureMatcher.FileName(valueName);
                                 foreach (var sig in SignatureMatcher.Matches(file, ctx.Policy.Signatures.Processes))
                                     list.Add(Finding.Create(FindingCodes.BamMatch, sig.Severity, sig.Label,
