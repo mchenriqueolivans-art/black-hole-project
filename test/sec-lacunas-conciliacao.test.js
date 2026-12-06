@@ -1,0 +1,143 @@
+"use strict";
+// Auditoria 2026-12-06 (B2): a conciliação (rede de segurança para pagamento cujo aviso do Mercado Pago se
+// perdeu) não pode travar nas mesmas 50 inscrições paradas e deixar as novas sem conferência.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const os=require("node:os");
+const path=require("node:path");
+
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),"wc-sec-conciliacao-"));
+process.env.DB_PATH=path.join(temp,"conciliacao.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";
+process.env.MP_COLLECTOR_ID="123456789";
+process.env.MP_CREDENTIAL_MODE="production";
+process.env.PUBLIC_BASE_URL="https://cup.example.com";
+
+const store=require("../src/store");
+const {createReconciler}=require("../src/reconciliation");
+const DAY=86400000;
+
+function paidTournament(title) {
+  const t=store.createTournament({guildId:"guild-test",ownerId:"admin",title,startsAt:"2027-12-01T18:00:00.000Z",mode:"squad",teamSize:4,
+    capacity:512,feeCents:1250,rounds:3,vehicle:"Livre",first:"Troféu",second:"Medalha",mvp:"MVP"});
+  store.run("UPDATE tournaments SET status='open' WHERE id=?",t.id);
+  return t;
+}
+let seq=0;
+function insert(t,status,expiresAt) {
+  seq++;
+  return Number(store.run(`INSERT INTO registrations(tournament_id,captain_discord_id,captain_name,team_name,status,expires_at)
+    VALUES(?,?,?,?,?,?)`,t.id,`cap-${seq}`,`Capitão ${seq}`,`TIME ${seq}`,status,expiresAt).lastInsertRowid);
+}
+function reset() {
+  for(const table of ["payment_events","players","registrations"]) store.run(`DELETE FROM ${table}`);
+  if(store.row("SELECT 1 x FROM sqlite_master WHERE type='table' AND name='reconciliation_checks'")) store.run("DELETE FROM reconciliation_checks");
+}
+/** Mercado Pago de mentira: anota quais inscrições foram consultadas. */
+function fakeMp(payments={}) {
+  const seen=[];
+  return {seen,
+    searchByReference:async ref=>{const id=Number(String(ref).replace("wc-reg-",""));seen.push(id);return payments[id]?[{id:payments[id].id}]:[];},
+    payment:async pid=>Object.values(payments).find(p=>p.id===pid)};
+}
+function approved(registrationId,overrides={}) {
+  return {id:`9000${registrationId}`,external_reference:`wc-reg-${registrationId}`,status:"approved",status_detail:"accredited",currency_id:"BRL",
+    transaction_amount:12.5,live_mode:true,collector_id:123456789,fee_details:[{type:"mercadopago_fee",amount:1.25}],
+    transaction_details:{net_received_amount:11.25},...overrides};
+}
+
+test("60 'expired' paradas + 1 'pending' nova: a nova é conferida já na 1ª rodada",async()=>{
+  reset();
+  const t=paidTournament("Fila presa");
+  const now=Date.now();
+  // Checkout abandonado há muito tempo: fica 'expired' para sempre no banco.
+  const old=Array.from({length:60},()=>insert(t,"expired",now-30*DAY));
+  const fresh=insert(t,"pending",now+20*60000);
+  const mp=fakeMp();
+  const summary=await createReconciler({store,mp}).run();
+  assert.ok(mp.seen.includes(fresh),"a inscrição nova foi conferida na 1ª rodada");
+  assert.ok(!old.some(id=>mp.seen.includes(id)),"vencida há mais de 10 dias não ocupa mais a fila");
+  assert.equal(summary.registrations,1);
+
+  // Mesmo com 60 'expired' recentes (ainda podem receber Pix/boleto atrasado), a pendente vem primeiro.
+  reset();
+  const recent=Array.from({length:60},()=>insert(t,"expired",now-60*60000));
+  const fresh2=insert(t,"pending",now+20*60000);
+  const mp2=fakeMp();
+  await createReconciler({store,mp:mp2}).run();
+  assert.equal(mp2.seen[0],fresh2,"a pendente é a primeira da rodada");
+  assert.equal(mp2.seen.length,50);
+  assert.ok(recent.slice(0,49).every(id=>mp2.seen.includes(id)));
+});
+
+test("lista maior que o limite é percorrida inteira em rodadas seguidas, sem repetir antes de passar por todas",async()=>{
+  reset();
+  const t=paidTournament("Rodízio");
+  const now=Date.now();
+  const ids=Array.from({length:120},(_,i)=>insert(t,i%3===0?"review":"expired",now-(1+i)*60000));
+  const mp=fakeMp();
+  const reconcile=createReconciler({store,mp});
+  const count=new Map(ids.map(id=>[id,0]));
+  for(let round=1;round<=6;round++) {
+    mp.seen.length=0;
+    const summary=await reconcile.run({limit:50});
+    assert.equal(summary.registrations,50);
+    for(const id of mp.seen) count.set(id,count.get(id)+1);
+    const values=[...count.values()];
+    assert.ok(Math.max(...values)-Math.min(...values)<=1,`rodada ${round}: ninguém é conferido 2 vezes antes de todos 1 vez`);
+    if(round===3) assert.ok(values.every(n=>n>=1),"em 3 rodadas de 50 as 120 foram conferidas");
+  }
+});
+
+test("só o que ainda pode mudar entra: 'pending', e 'expired'/'review' com a reserva vencida há até 10 dias",async()=>{
+  reset();
+  const t=paidTournament("Janela");
+  const now=Date.now();
+  const inside={pending:insert(t,"pending",now+10*60000),stale:insert(t,"pending",now-2*DAY),
+    expired:insert(t,"expired",now-9*DAY),review:insert(t,"review",now-3*DAY)};
+  const outside={expired:insert(t,"expired",now-11*DAY),review:insert(t,"review",now-40*DAY),
+    confirmed:insert(t,"confirmed",null),refunded:insert(t,"refunded",now-DAY),cancelled:insert(t,"cancelled",now-DAY)};
+  const mp=fakeMp();
+  await createReconciler({store,mp}).run();
+  for(const [k,id] of Object.entries(inside)) assert.ok(mp.seen.includes(id),"confere "+k);
+  for(const [k,id] of Object.entries(outside)) assert.ok(!mp.seen.includes(id),"não confere "+k);
+});
+
+test("o parâmetro tournamentId continua funcionando (só aquele campeonato, todas as pendências dele)",async()=>{
+  reset();
+  const a=paidTournament("Campeonato A"),b=paidTournament("Campeonato B");
+  const now=Date.now();
+  const mine=[insert(a,"pending",now+10*60000),insert(a,"expired",now-DAY),insert(a,"review",now-30*DAY)];
+  const other=[insert(b,"pending",now+10*60000),insert(b,"expired",now-DAY)];
+  insert(a,"confirmed",null);
+  const mp=fakeMp();
+  const summary=await createReconciler({store,mp}).run({tournamentId:a.id});
+  assert.deepEqual([...mp.seen].sort((x,y)=>x-y),mine);
+  assert.ok(!other.some(id=>mp.seen.includes(id)));
+  assert.equal(summary.registrations,3);
+});
+
+test("nada muda no resultado de applyVerifiedPayment: confirma, avisa e manda pagamento atrasado para revisão",async()=>{
+  reset();
+  const t=paidTournament("Resultado");
+  const now=Date.now();
+  const pending=store.register({tournamentId:t.id,discordId:"cap-ok",teamName:"TIME OK",captain:"Capitão OK",players:"Capitão OK"}).registration;
+  const late=insert(t,"expired",now-2*DAY);
+  const broken=insert(t,"expired",now-DAY);
+  const payments={[pending.id]:approved(pending.id),[late]:approved(late)};
+  const mp=fakeMp(payments);
+  const realSearch=mp.searchByReference;
+  mp.searchByReference=async ref=>{if(ref===`wc-reg-${broken}`){mp.seen.push(broken);throw new Error("rede caiu");}return realSearch(ref);};
+  const notified=[];
+  const summary=await createReconciler({store,mp,notify:async r=>{notified.push(r);}}).run();
+  assert.deepEqual(summary,{registrations:3,payments:2,confirmed:1,review:1,errors:1});
+  assert.equal(store.registration(pending.id).status,"confirmed");
+  assert.equal(store.registration(pending.id).payment_id,`9000${pending.id}`);
+  assert.equal(store.registration(late).status,"review","pago depois de vencer: revisão do dono, como antes");
+  assert.deepEqual(notified.map(r=>[r.kind,r.registration.id]),[["confirmed",pending.id]]);
+  // A que deu erro também vai para o fim da fila (não trava a rodada seguinte).
+  mp.seen.length=0;
+  await createReconciler({store,mp}).run({limit:1});
+  assert.notEqual(mp.seen[0],broken);
+});

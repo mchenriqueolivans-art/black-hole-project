@@ -1,19 +1,76 @@
 "use strict";
 
+/*
+ * Conciliação (auditoria 2026-12-06): antes pegava as 50 primeiras por id no banco inteiro. Checkout
+ * abandonado vira 'expired' para sempre, então com 50 dessas paradas a rede de segurança (pagamento cujo
+ * aviso do Mercado Pago se perdeu) nunca mais chegava nas inscrições novas. Agora entra só o que ainda
+ * pode mudar, e a fila gira:
+ *  - 'pending': sempre (ainda pode ser paga e confirmada);
+ *  - 'expired': só com a reserva vencida há até RECHECK_DAYS dias. O checkout de inscrição aceita boleto
+ *    e Pix, que podem ser aprovados dias depois (boleto vence em ~3 dias e compensa em até 3 dias úteis);
+ *    pago depois de vencer, applyVerifiedPayment manda para 'review' e o dono fica sabendo;
+ *  - 'review': o applyVerifiedPayment nunca tira uma inscrição de 'review' (quem resolve é o dono), mas
+ *    reconsultar atualiza payment_events (ex.: o dono estornou o pagamento atrasado e o aviso se perdeu,
+ *    e o relatório financeiro mostraria "aprovado"). Por isso entra com a mesma janela de dias;
+ *  - ordem: reserva ainda aberta primeiro; depois a conferida há mais tempo (nunca conferida = primeiro).
+ *    A hora da última conferência fica numa tabela própria criada aqui (não é migração numerada).
+ * Com tournamentId (conferência pedida para um campeonato só) vale tudo que está pendente nele, sem janela.
+ */
+const RECHECK_DAYS=10;
+const DAY_MS=86400000;
+
+let tableReady=false;
+function ensure(store) {
+  if(tableReady) return;
+  // Sem chave estrangeira: apagar inscrição (limpeza de campeonato encerrado) nunca esbarra nesta tabela.
+  store.run(`CREATE TABLE IF NOT EXISTS reconciliation_checks(
+    registration_id INTEGER PRIMARY KEY,
+    checked_at INTEGER NOT NULL,
+    checks INTEGER NOT NULL DEFAULT 0)`);
+  tableReady=true;
+}
+let lastStamp=0;
+/** Hora da conferência sempre crescente (duas no mesmo milissegundo continuam em ordem). */
+const stamp=()=>(lastStamp=Math.max(Date.now(),lastStamp+1));
+
+function pickRegistrations(store,{tournamentId,limit,now}) {
+  const filter=tournamentId!==null?
+    {sql:"r.tournament_id=?",arg:Number(tournamentId)}:
+    {sql:"(r.expires_at>=? OR (r.status='pending' AND r.expires_at IS NULL))",arg:now-RECHECK_DAYS*DAY_MS};
+  return store.all(`SELECT r.* FROM registrations r LEFT JOIN reconciliation_checks c ON c.registration_id=r.id
+    WHERE r.status IN ('pending','expired','review') AND ${filter.sql}
+    ORDER BY CASE WHEN r.status='pending' AND (r.expires_at IS NULL OR r.expires_at>=?) THEN 0 ELSE 1 END,
+      COALESCE(c.checked_at,0),r.id
+    LIMIT ?`,filter.arg,now,limit);
+}
+
 function createReconciler({store,mp,notify=async()=>{}}) {
   let running=false;
+  // Loja de teste sem run(): só consulta, sem anotar a hora da conferência.
+  const tracked=typeof store.run==="function";
+  function markChecked(id) {
+    store.run(`INSERT INTO reconciliation_checks(registration_id,checked_at,checks) VALUES(?,?,1)
+      ON CONFLICT(registration_id) DO UPDATE SET checked_at=excluded.checked_at,checks=reconciliation_checks.checks+1`,id,stamp());
+  }
   async function run({tournamentId=null,limit=50}={}) {
     if(running) return {skipped:true,reason:"already-running"};
     running=true;
     const summary={registrations:0,payments:0,confirmed:0,review:0,errors:0};
     try {
-      const args=[];
-      let sql="SELECT * FROM registrations WHERE status IN ('pending','expired','review')";
-      if(tournamentId!==null) { sql+=" AND tournament_id=?";args.push(Number(tournamentId)); }
-      sql+=" ORDER BY id LIMIT ?";args.push(Math.max(1,Math.min(200,Number(limit)||50)));
-      const registrations=store.all(sql,...args);
+      const now=Date.now();
+      limit=Math.max(1,Math.min(200,Number(limit)||50));
+      if(tracked) {
+        ensure(store);
+        // Tira da tabela o que saiu da fila (confirmada, apagada, fora da janela): ela não cresce sem fim.
+        if(tournamentId===null) store.run(`DELETE FROM reconciliation_checks WHERE registration_id NOT IN
+          (SELECT id FROM registrations WHERE status IN ('pending','expired','review') AND (expires_at IS NULL OR expires_at>=?))`,
+          now-RECHECK_DAYS*DAY_MS);
+      }
+      const registrations=pickRegistrations(store,{tournamentId,limit,now});
       summary.registrations=registrations.length;
       for(const registration of registrations) {
+        // Anota antes de consultar: a que der erro também vai para o fim da fila.
+        if(tracked) markChecked(registration.id);
         try {
           const matches=await mp.searchByReference(`wc-reg-${registration.id}`);
           for(const candidate of matches) {
