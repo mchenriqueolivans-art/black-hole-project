@@ -30,15 +30,17 @@ function inWindow(now) {
     args:[now-RECHECK_DAYS*DAY_MS,now-REVIEW_DAYS*DAY_MS]};
 }
 
-let tableReady=false;
+/**
+ * Garante a tabela no banco desta loja. Roda a cada rodada (uma a cada 5 min, custo desprezível) em vez de
+ * uma marca do módulo: a marca valia para o processo inteiro, e outro banco (ou a tabela apagada numa
+ * restauração de backup) ficava sem ela e a conferência quebrava.
+ */
 function ensure(store) {
-  if(tableReady) return;
   // Sem chave estrangeira: apagar inscrição (limpeza de campeonato encerrado) nunca esbarra nesta tabela.
   store.run(`CREATE TABLE IF NOT EXISTS reconciliation_checks(
     registration_id INTEGER PRIMARY KEY,
     checked_at INTEGER NOT NULL,
     checks INTEGER NOT NULL DEFAULT 0)`);
-  tableReady=true;
 }
 let lastStamp=0;
 /** Hora da conferência sempre crescente (duas no mesmo milissegundo continuam em ordem). */

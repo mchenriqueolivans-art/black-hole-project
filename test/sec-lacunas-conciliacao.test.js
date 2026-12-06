@@ -140,10 +140,7 @@ test("nada muda no resultado de applyVerifiedPayment: confirma, avisa e manda pa
   assert.equal(store.registration(late).status,"review","pago depois de vencer: revisão do dono, como antes");
   // R3: a inscrição que a conferência levou para 'review' agora também avisa a staff (como o webhook).
   assert.deepEqual(notified.map(r=>[r.kind,r.registration.id]),[["confirmed",pending.id],["review",late]]);
-  // A que deu erro também vai para o fim da fila (não trava a rodada seguinte).
-  mp.seen.length=0;
-  await createReconciler({store,mp}).run({limit:1});
-  assert.notEqual(mp.seen[0],broken);
+  // "A que deu erro vai para o fim da fila" tem teste próprio abaixo (este passava até com a ordem por id).
 });
 
 // R3 (revisão): a conferência que levava a inscrição para 'review' não avisava ninguém (só 'confirmed'
@@ -202,4 +199,58 @@ test("'review' entre 10 e 30 dias gira na fila (a limpeza da tabela usa a mesma 
   // Se a limpeza usasse 10 dias, a hora da conferência sumiria a cada rodada e a mesma voltaria sempre.
   assert.deepEqual(order,[a,b,a,b]);
   assert.equal(store.row("SELECT COUNT(*) n FROM reconciliation_checks").n,2,"as duas seguem anotadas");
+});
+
+// R3 (revisão): o teste antigo de "erro vai para o fim da fila" passava até com a ordem por id. Aqui a que dá
+// erro tem o MENOR id: pela ordem antiga, ou se o erro não fosse anotado, ela voltaria sempre em primeiro.
+test("inscrição cuja consulta dá erro vai para o fim da fila e as outras são conferidas nas rodadas seguintes",async()=>{
+  reset();
+  const t=paidTournament("Erro na fila");
+  const now=Date.now();
+  const broken=insert(t,"expired",now-DAY);
+  const ok1=insert(t,"expired",now-DAY),ok2=insert(t,"expired",now-DAY);
+  const mp=fakeMp();
+  const realSearch=mp.searchByReference;
+  mp.searchByReference=async ref=>{if(ref===`wc-reg-${broken}`){mp.seen.push(broken);throw new Error("rede caiu");}return realSearch(ref);};
+  const reconcile=createReconciler({store,mp});
+  const order=[],errors=[];
+  for(let round=0;round<4;round++) {
+    mp.seen.length=0;
+    const summary=await reconcile.run({limit:1});
+    order.push(mp.seen[0]);errors.push(summary.errors);
+  }
+  assert.deepEqual(order,[broken,ok1,ok2,broken],"erro vai para o fim; depois de passar por todas ela volta");
+  assert.deepEqual(errors,[1,0,0,1]);
+});
+
+// R3 (revisão): a marca "tabela pronta" valia para o módulo inteiro; um 2º banco (ou a tabela apagada numa
+// restauração) ficava sem a tabela e a conferência quebrava. Agora o CREATE TABLE IF NOT EXISTS roda a cada rodada.
+test("tabela de conferências garantida em cada banco, a cada rodada",async()=>{
+  reset();
+  await createReconciler({store,mp:fakeMp()}).run(); // 1º banco: o de sempre
+  const {DatabaseSync}=require("node:sqlite");
+  const db=new DatabaseSync(":memory:");
+  try{
+    db.exec("CREATE TABLE registrations(id INTEGER PRIMARY KEY,tournament_id INTEGER,status TEXT,expires_at INTEGER)");
+    const now=Date.now();
+    db.prepare("INSERT INTO registrations(id,tournament_id,status,expires_at) VALUES(1,1,'expired',?),(2,1,'expired',?)").run(now-DAY,now-DAY);
+    const other={run:(sql,...a)=>db.prepare(sql).run(...a),all:(sql,...a)=>db.prepare(sql).all(...a),applyVerifiedPayment:()=>({kind:"unchanged"})};
+    const mp=fakeMp();
+    const reconcile=createReconciler({store:other,mp});
+    const order=[];
+    for(let round=0;round<3;round++) {
+      mp.seen.length=0;
+      const summary=await reconcile.run({limit:1});
+      assert.equal(summary.registrations,1);
+      order.push(mp.seen[0]);
+    }
+    assert.deepEqual(order,[1,2,1],"a fila gira também no 2º banco");
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM reconciliation_checks").get().n,2);
+    // Tabela apagada (ex.: banco restaurado de um backup antigo): a rodada seguinte cria de novo.
+    db.exec("DROP TABLE reconciliation_checks");
+    assert.equal((await reconcile.run({limit:1})).registrations,1);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM reconciliation_checks").get().n,1);
+  }finally{db.close();}
+  // E o 1º banco segue funcionando depois.
+  assert.equal((await createReconciler({store,mp:fakeMp()}).run()).errors,0);
 });
