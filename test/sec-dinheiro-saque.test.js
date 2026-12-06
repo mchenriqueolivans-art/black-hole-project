@@ -234,6 +234,25 @@ test("rodada 2, item 2: estorno de depósito já gasto na loja revoga os pedidos
   assert.deepEqual(out2.revokedOrders,[]);
 });
 
+test("rodada 2, item 3: a trava 'estorno' do Cofre vale só para estorno dos últimos 90 dias",async()=>{
+  const me=user(),k=cpf();
+  await deposit(me,50);
+  const dep=await deposit(me,20);
+  wallet.applyVerifiedDeposit(pay(dep,{status:"refunded",transaction_amount:20}));
+  const {id}=wallet.withdraw(me,{amount:"30",pixKey:k});
+  assert.equal(code(()=>cofre.decideWithdrawal(DONO,SENHA,id,"iniciar")),"estorno","estorno recente trava");
+  // 91 dias depois o estorno antigo não trava mais (o saldo já desconta o depósito estornado).
+  store.run("UPDATE audit_logs SET created_at=datetime('now','-91 days') WHERE event='wallet.deposit.reversed' AND actor=?",me);
+  assert.equal(cofre.payoutRisk(me),null);
+  cofre.decideWithdrawal(DONO,SENHA,id,"iniciar");
+  assert.ok(status(id).paying_at,"travado para pagamento");
+  cofre.decideWithdrawal(DONO,SENHA,id,"pagar");
+  assert.equal(status(id).status,"paid");
+  // Saldo negativo continua travando, mesmo sem estorno recente.
+  store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key) VALUES(?,?,?)",me,5000,"111.444.777-35");
+  assert.equal(cofre.payoutRisk(me).code,"saldo-negativo");
+});
+
 test("rodada 2, item 2: o webhook avisa a staff quando um depósito é estornado",async()=>{
   const {createWebhookProcessor}=require("../src/webhook-processor");
   const sent=[];
