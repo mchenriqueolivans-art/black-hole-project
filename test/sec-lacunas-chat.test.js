@@ -20,16 +20,22 @@ let port;
 test.before(async()=>{if(!chat.server.listening)await once(chat.server,"listening");port=chat.server.address().port;});
 test.after(()=>{chat.server.closeAllConnections?.();chat.server.close();});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const sign=(data,secret=SECRET)=>crypto.createHmac("sha256",secret).update(data).digest("base64url");
+/** Pré-autorização do site (R3): X-BH-Pre = HMAC de "pre."+hora, conferida antes de ocupar vaga. */
+const preHeaders=(stamp=String(Date.now()))=>({"X-BH-Time":stamp,"X-BH-Pre":sign("pre."+stamp)});
+const headerLines=h=>Object.entries(h).map(([k,v])=>`${k}: ${v}\r\n`).join("");
 
-/** POST cru: manda só o cabeçalho e `partial` bytes do corpo, e anota a resposta e o fechamento. */
-function rawPost({contentLength,partial=""}){
+/** POST cru: manda só o cabeçalho e `partial` bytes do corpo, e anota a resposta e o fechamento.
+ *  pre=true manda a pré-autorização certa (como o site); headers acrescenta/troca cabeçalhos. */
+function rawPost({contentLength,partial="",pre=true,headers={}}){
   const sock=net.connect(port,"127.0.0.1");
   const state={data:"",closed:false,closedAt:0,sock};
   sock.setEncoding("utf8");
   sock.on("data",c=>{state.data+=c;});
   sock.on("error",()=>{});
   sock.on("close",()=>{state.closed=true;state.closedAt=Date.now();});
-  sock.write(`POST /publish HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: ${contentLength}\r\n\r\n${partial}`);
+  const extra=headerLines({...(pre?preHeaders():{}),...headers});
+  sock.write(`POST /publish HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n${extra}Content-Length: ${contentLength}\r\n\r\n${partial}`);
   return state;
 }
 async function until(fn,ms){const end=Date.now()+ms;while(Date.now()<end){if(fn())return true;await wait(20);}return fn();}
@@ -48,8 +54,8 @@ function openStream(token){
 }
 async function signedPost(body){
   const raw=JSON.stringify(body),stamp=String(Date.now());
-  const sig=crypto.createHmac("sha256",SECRET).update(stamp+"."+raw).digest("base64url");
-  const r=await fetch(`http://127.0.0.1:${port}/publish`,{method:"POST",headers:{"Content-Type":"application/json","X-BH-Time":stamp,"X-BH-Sign":sig},body:raw});
+  const r=await fetch(`http://127.0.0.1:${port}/publish`,{method:"POST",
+    headers:{"Content-Type":"application/json",...preHeaders(stamp),"X-BH-Sign":sign(stamp+"."+raw)},body:raw});
   return {status:r.status,body:await r.json().catch(()=>null)};
 }
 function restore(){
@@ -62,6 +68,7 @@ test("requestTimeout de 15 s e headersTimeout coerente (não fica mais em 0 = nu
   assert.ok(DEFAULTS.headersTimeout>0&&DEFAULTS.headersTimeout<=DEFAULTS.requestTimeout,"headersTimeout entre 1 e o requestTimeout");
   assert.ok(chat.limits&&chat.limits.bodyMs>0&&chat.limits.bodyMs<=DEFAULTS.requestTimeout,"prazo curto para o corpo do /publish");
   assert.ok(chat.limits.maxPublish>0,"teto de /publish simultâneos");
+  assert.equal(DEFAULTS.limits.bodyMs,2000,"R3: prazo do corpo de 2 s (o site manda tudo de uma vez)");
 });
 
 test("/publish com Content-Length acima de 64 KB é recusado na hora, sem esperar o corpo",async()=>{
@@ -76,6 +83,7 @@ test("corpo do /publish que não termina cai pelo prazo do corpo (408) e a conex
     const p=rawPost({contentLength:100,partial:'{"users":['});
     assert.ok(await until(()=>p.closed,2500),"POST lento fechado pelo servidor");
     assert.match(p.data,/^HTTP\/1\.1 408/);
+    assert.equal(chat.busy(),0,"a vaga do aviso que caiu por prazo voltou");
   }finally{restore();}
 });
 
@@ -122,11 +130,74 @@ test("protocolo igual: aviso sem assinatura certa segue 401 e corpo grande sem C
   const stamp=String(Date.now()),raw=JSON.stringify({users:["64000000000000013"],event:{type:"chat"}});
   const r=await fetch(`http://127.0.0.1:${port}/publish`,{method:"POST",headers:{"X-BH-Time":stamp,"X-BH-Sign":"errada"},body:raw});
   assert.equal(r.status,401);
+  // Com a pré-autorização certa, a assinatura de "hora.corpo" continua sendo conferida depois.
+  const r2=await fetch(`http://127.0.0.1:${port}/publish`,{method:"POST",headers:{...preHeaders(stamp),"X-BH-Sign":"errada"},body:raw});
+  assert.equal(r2.status,401);
+  const r3=await fetch(`http://127.0.0.1:${port}/publish`,{method:"POST",headers:{...preHeaders(stamp),"X-BH-Sign":sign(stamp+"."+raw+" ")},body:raw});
+  assert.equal(r3.status,401,"assinatura de outro corpo");
   // Corpo em pedaços (chunked) acima de 64 KB: recusado sem guardar tudo.
   const big=await new Promise(resolve=>{
-    const req=http.request({host:"127.0.0.1",port,method:"POST",path:"/publish",headers:{"Transfer-Encoding":"chunked"}},res=>{res.resume();resolve(res.statusCode);});
+    const req=http.request({host:"127.0.0.1",port,method:"POST",path:"/publish",headers:{"Transfer-Encoding":"chunked",...preHeaders()}},res=>{res.resume();resolve(res.statusCode);});
     req.on("error",()=>resolve("cortado"));
     req.write("x".repeat(40*1024));req.end("x".repeat(40*1024));
   });
   assert.ok(big===413||big==="cortado","corpo grande recusado: "+big);
+});
+
+// R3 (revisão): a vaga do teto de 32 era ocupada ANTES de conferir qualquer credencial; 32 conexões lentas
+// sem senha negavam todos os avisos do site. Agora o site manda X-BH-Pre e o chat confere antes da vaga.
+test("40 POST lentos sem a pré-autorização levam 401 na hora e não impedem o aviso assinado do site",async()=>{
+  chat.limits.bodyMs=60000; // teto de produção (32); prazo longo para o POST lento ficar preso se pegasse vaga
+  const slow=[];
+  try{
+    for(let i=0;i<40;i++)slow.push(rawPost({contentLength:100,partial:"{",pre:false}));
+    await wait(200);
+    const r=await signedPost({users:["64000000000000014"],event:{type:"chat"}});
+    assert.equal(r.status,200,"o aviso assinado passa mesmo com 40 conexões lentas sem senha");
+    assert.ok(await until(()=>slow.every(p=>p.closed),3000),"as 40 foram fechadas sem esperar o corpo");
+    for(const p of slow)assert.match(p.data,/^HTTP\/1\.1 401/);
+    assert.equal(chat.busy(),0,"nenhuma vaga ocupada por quem não tem a pré-autorização");
+  }finally{for(const p of slow)p.sock.destroy();restore();}
+});
+
+test("pré-autorização inválida (errada, sem 'pre.', outra chave, hora velha ou sem hora) é recusada sem ocupar vaga",async()=>{
+  chat.limits.bodyMs=60000;chat.limits.maxPublish=1;
+  const stamp=String(Date.now()),other="o".repeat(40);
+  const cases={
+    errada:{"X-BH-Time":stamp,"X-BH-Pre":"errada"},
+    semPrefixo:{"X-BH-Time":stamp,"X-BH-Pre":sign(stamp)},
+    outraChave:{"X-BH-Time":stamp,"X-BH-Pre":sign("pre."+stamp,other)},
+    horaVelha:preHeaders(String(Date.now()-61000)),
+    horaFutura:preHeaders(String(Date.now()+61000)),
+    semHora:{"X-BH-Pre":sign("pre."+stamp)},
+    semPre:{"X-BH-Time":stamp},
+  };
+  const open={};
+  try{
+    for(const [k,h] of Object.entries(cases))open[k]=rawPost({contentLength:100,partial:"{",pre:false,headers:h});
+    for(const [k,p] of Object.entries(open)){
+      assert.ok(await until(()=>p.closed,1500),k+": fechado sem esperar o corpo");
+      assert.match(p.data,/^HTTP\/1\.1 401/,k);
+    }
+    assert.equal(chat.busy(),0,"nenhuma vaga ocupada");
+    assert.equal((await signedPost({users:["64000000000000015"],event:{type:"chat"}})).status,200,"a única vaga seguiu livre");
+  }finally{for(const p of Object.values(open))p.sock.destroy();restore();}
+});
+
+test("aviso normal do site (src/realtime.js) leva a pré-autorização e chega no stream",async()=>{
+  const user="64000000000000016";
+  const s=await openStream(realtime.token(user).token);
+  const realFetch=globalThis.fetch;
+  let sent=null;
+  // O site só fala com https; aqui o endereço de teste é trocado pela porta local do chat.
+  globalThis.fetch=(url,opts)=>(sent=realFetch(String(url).replace("https://chat.exemplo.test",`http://127.0.0.1:${port}`),opts));
+  try{
+    realtime.publish([user],{type:"chat",game:"valorant"});
+    assert.ok(sent,"o site mandou o aviso");
+    const r=await sent;
+    assert.equal(r.status,200);
+    assert.equal((await r.json()).delivered,1);
+    await wait(80);
+    assert.ok(s.events.includes("aviso"));
+  }finally{globalThis.fetch=realFetch;s.close();}
 });

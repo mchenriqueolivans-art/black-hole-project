@@ -31,8 +31,10 @@ function open(token){
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function post(body,{stamp=String(Date.now()),secret=SECRET}={}){
   const raw=JSON.stringify(body);
-  const sig=require("node:crypto").createHmac("sha256",secret).update(stamp+"."+raw).digest("base64url");
-  const r=await fetch(base+"/publish",{method:"POST",headers:{"Content-Type":"application/json","X-BH-Time":stamp,"X-BH-Sign":sig},body:raw});
+  const hmac=data=>require("node:crypto").createHmac("sha256",secret).update(data).digest("base64url");
+  // X-BH-Pre (2026-12-06): pré-autorização do site, conferida antes de o chat ocupar vaga e ler o corpo.
+  const r=await fetch(base+"/publish",{method:"POST",headers:{"Content-Type":"application/json","X-BH-Time":stamp,
+    "X-BH-Pre":hmac("pre."+stamp),"X-BH-Sign":hmac(stamp+"."+raw)},body:raw});
   return {status:r.status,body:await r.json().catch(()=>null)};
 }
 

@@ -30,15 +30,29 @@ const MAX_BODY=64*1024;
 // Os testes trocam estes valores em tempo de execução; em produção ficam os padrões.
 const limits={
   pingMs:PING_MS,
-  bodyMs:5000,                   // prazo para o corpo do /publish chegar inteiro (o site manda tudo de uma vez e desiste em 3 s)
-  maxPublish:32,                 // /publish ao mesmo tempo; o excedente recebe 503
+  bodyMs:2000,                   // prazo para o corpo do /publish chegar inteiro (o site manda tudo de uma vez e desiste em 3 s)
+  maxPublish:32,                 // /publish ao mesmo tempo (só quem passou na pré-autorização); o excedente recebe 503
 };
 let publishing=0;
+const STAMP_MS=60000;            // hora do site com mais de 60 s de diferença é recusada (contra repetição)
 
 if(SECRET.length<32){console.error("[CHAT] CHAT_SECRET ausente ou curta demais (mínimo 32 caracteres). Encerrando.");process.exit(1);}
 
 const sign=data=>crypto.createHmac("sha256",SECRET).update(data).digest("base64url");
 function safeEqual(a,b){const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&crypto.timingSafeEqual(x,y);}
+const freshStamp=(stamp,now=Date.now())=>/^\d{10,14}$/.test(stamp)&&Math.abs(now-Number(stamp))<=STAMP_MS;
+
+/**
+ * Pré-autorização do /publish (revisão de 2026-12-06): o site manda X-BH-Pre = HMAC("pre."+X-BH-Time).
+ * Conferida só com os cabeçalhos, ANTES de ocupar vaga do teto e antes de ler o corpo: quem não tem a
+ * CHAT_SECRET leva 401 na hora e não consegue mais lotar as 32 vagas com POST lento.
+ * ORDEM DE PUBLICAÇÃO: o site sobe primeiro (o chat antigo ignora o cabeçalho a mais) e o chat depois;
+ * na ordem contrária todo aviso do site leva 401 até o site novo subir.
+ */
+function preAuthorized(req){
+  const stamp=String(req.headers["x-bh-time"]||"");
+  return freshStamp(stamp)&&safeEqual(sign("pre."+stamp),String(req.headers["x-bh-pre"]||""));
+}
 
 /** Senha temporária do site: base64url(JSON {u,exp}) + "." + assinatura. */
 function readToken(token,now=Date.now()){
@@ -83,6 +97,7 @@ function refuse(res,code,text,extra={}){
   res.end(text);
 }
 function publish(req,res){
+  if(!preAuthorized(req))return refuse(res,401,"Assinatura inválida.");
   const declared=req.headers["content-length"];
   if(declared!==undefined&&!(Number(declared)<=MAX_BODY))return refuse(res,413,"Aviso grande demais.");
   if(publishing>=limits.maxPublish)return refuse(res,503,"Muitos avisos ao mesmo tempo.",{"Retry-After":"1"});
@@ -96,8 +111,8 @@ function publish(req,res){
     if(res.headersSent)return;
     const raw=Buffer.concat(chunks).toString("utf8");
     const stamp=String(req.headers["x-bh-time"]||"");
-    // Assinatura do site sobre "hora.corpo"; aviso com mais de 60 s é recusado (contra repetição).
-    if(!/^\d{10,14}$/.test(stamp)||Math.abs(Date.now()-Number(stamp))>60000||!safeEqual(sign(stamp+"."+raw),String(req.headers["x-bh-sign"]||""))){head(res,401);return res.end("Assinatura inválida.");}
+    // Assinatura do site sobre "hora.corpo" (a mesma de antes); aviso com mais de 60 s é recusado (contra repetição).
+    if(!freshStamp(stamp)||!safeEqual(sign(stamp+"."+raw),String(req.headers["x-bh-sign"]||""))){head(res,401);return res.end("Assinatura inválida.");}
     let msg;try{msg=JSON.parse(raw);}catch{head(res,400);return res.end("Corpo inválido.");}
     const users=Array.isArray(msg.users)?msg.users.map(String).filter(u=>/^\d{16,22}$/.test(u)).slice(0,500):[];
     const event=msg.event&&typeof msg.event==="object"?msg.event:null;
@@ -124,4 +139,4 @@ server.headersTimeout=10000;
 server.requestTimeout=15000;
 server.keepAliveTimeout=65000;
 server.listen(PORT,"0.0.0.0",()=>console.info("[CHAT] tempo real na porta",PORT));
-module.exports={server,readToken,sign,clients,limits};
+module.exports={server,readToken,sign,clients,limits,busy:()=>publishing};
