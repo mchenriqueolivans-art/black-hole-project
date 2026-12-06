@@ -199,6 +199,12 @@ const FUNDOS=[[1,"Split","Arte do produto na metade direita, que troca junto com
   [8,"Chuva digital","Colunas de luz caindo, estilo código.","v","4"]];
 const fundoServe=(n,fmt)=>FUNDOS.some(([v,,,f])=>v===n&&f.includes(fmt));
 const FUNDO_PADRAO=1;
+// Visual do buraco negro das telas (parâmetro bn).
+const BURACOS=[[1,"Clássico","Anel de luz e disco roxo inclinado."],[2,"Lente","Disco quase de lado e a luz curvando por cima e por baixo."],
+  [3,"Fogo","Disco laranja e vermelho."],[4,"Gelo","Disco azul e ciano."],[5,"Linha","Só contornos finos, sem brilho."],
+  [6,"Quasar","Jatos de luz saindo para cima e para baixo."],[7,"Duplo","Dois discos se cruzando."],[8,"Eclipse","Coroa dourada em volta do núcleo."],
+  [9,"Espiral","Braços de espiral girando em volta."],[10,"Pulsar","Ondas de luz saindo do núcleo."]];
+const BURACO_PADRAO=1;
 // Layouts prontos (as posições ficam no ui/overlay.js). Em pé usa A ou B.
 // Em pé só A e B (C, D e E ficariam iguais na tela estreita).
 const LAYOUTS=[["A","Clássico"],["B","Central"],["C","Invertido","","h"],["D","Rodapé","","h"],["E","Cartas no centro","","h"]];
@@ -265,7 +271,8 @@ function lerCena(sp){
   // Rede ligada = parâmetro presente (pode vir sem texto: aparece só o ícone e o nome).
   const redes=Object.fromEntries(IDS_REDES.filter(id=>sp.has(id)).map(id=>[id,redeLimpa(id,sp.get(id))]));
   const estilo=inteiro(sp.get("estilo"),1,ESTILOS.length,ESTILO_PADRAO);
-  return {tipo,fmt,ate,min,fundo,layout,lay:layLimpo(sp.get("lay")),cfg:cfgLimpo(sp.get("cfg")),anuncio,redes,estilo,
+  const bn=inteiro(sp.get("bn"),1,BURACOS.length,BURACO_PADRAO);
+  return {tipo,fmt,ate,min,fundo,layout,lay:layLimpo(sp.get("lay")),cfg:cfgLimpo(sp.get("cfg")),anuncio,redes,estilo,bn,
     n:canalLimpo(sp.get("n")),c:codigoValido(sp.get("c"))};
 }
 
@@ -291,7 +298,7 @@ function fundoHtml(fundo,{ambos}){
     ${quer(5)?`<div class="bh-sc-warp"><i></i><i></i></div>`:""}
     ${ambos||fundo>=6?`<div class="bh-sc-fx">${"<i></i>".repeat(8)}</div>`:""}
     <div class="bh-sc-stars"></div>
-    <div class="bh-sc-bh"><i class="bh-sc-halo"></i><i class="bh-sc-core"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span></div>
+    <div class="bh-sc-bh"><i class="bh-sc-halo"></i><i class="bh-sc-core"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span><i class="bh-sc-x1"></i><i class="bh-sc-x2"></i></div>
     ${quer(1)?`<div class="bh-sc-arte">${ARTES.map(([id,img])=>`<img data-arte="${id}" src="${assetUrl(img)}" alt="" decoding="async">`).join("")}</div>`:""}
   </div>`;
 }
@@ -301,7 +308,7 @@ function fundoHtml(fundo,{ambos}){
  * ambos: põe os QR com e sem afiliado, todas as camadas de fundo e todas as redes (ocultas),
  * para a prévia trocar ao vivo.
  */
-function cenaHtml(tipo,{fmt="h",canal="",min=0,ate="",fundo=FUNDO_PADRAO,layout="A",lay="",cfg="",anuncio=20,redes={},estilo=ESTILO_PADRAO,dest,aff=true,ambos=false}){
+function cenaHtml(tipo,{fmt="h",canal="",min=0,ate="",fundo=FUNDO_PADRAO,layout="A",lay="",cfg="",anuncio=20,redes={},estilo=ESTILO_PADRAO,bn=BURACO_PADRAO,dest,aff=true,ambos=false}){
   const temRedes=Object.keys(redes).length>0;
   const t=TIPOS[tipo];
   const el=(id,conteudo,oculto=false)=>`<div class="bh-sc-el" data-el="${id}"${oculto?" hidden":""}>${conteudo}</div>`;
@@ -309,7 +316,7 @@ function cenaHtml(tipo,{fmt="h",canal="",min=0,ate="",fundo=FUNDO_PADRAO,layout=
     const ligada=Object.hasOwn(redes,id),v=redes[id]||"";
     return el("rede-"+id,`<div class="bh-sc-rede" data-rede="${id}"><span class="bh-sc-rede-ico">${iconeHtml(ico)}</span><span class="bh-sc-rede-txt"><small>${h(nome)}</small><b data-rede-txt>${v?h(redeTexto(id,v)):""}</b></span></div>`,!ligada);
   }).join("");
-  return `<div class="bh-sc" data-tipo="${h(tipo)}" data-fmt="${h(fmt)}" data-fundo="${fundo}" data-layout="${h(layout)}" data-lay="${h(lay)}" data-cfg="${h(cfg)}" data-aff="${aff?"1":"0"}" data-estilo="${estilo}"${temRedes?" data-redes":""} data-anuncio="${anuncio}"${min?` data-min="${min}"`:""}${ate?` data-ate="${h(ate)}"`:""}${!min&&!ate?" data-sem-tempo":""}>
+  return `<div class="bh-sc" data-tipo="${h(tipo)}" data-fmt="${h(fmt)}" data-fundo="${fundo}" data-layout="${h(layout)}" data-lay="${h(lay)}" data-cfg="${h(cfg)}" data-aff="${aff?"1":"0"}" data-estilo="${estilo}" data-bn="${bn}"${temRedes?" data-redes":""} data-anuncio="${anuncio}"${min?` data-min="${min}"`:""}${ate?` data-ate="${h(ate)}"`:""}${!min&&!ate?" data-sem-tempo":""}>
   ${fundoHtml(fundo,{ambos})}
   ${el("marca",`<span class="bh-sc-brand"><img src="${assetUrl("images/icone-blackhole-192.png")}" alt="" width="56" height="56">BLACK HOLE ESPORTS</span>`)}
   ${el("canal",`<span class="bh-sc-canal" data-sc-canal>@${h(canal)}</span>`,!canal)}
@@ -324,7 +331,7 @@ function cenaPage(req,o){
   const origin=siteOrigin(req);
   if(!origin)return null;
   return `${docHead(TIPOS[o.tipo].titulo)}<body class="bh-cena" data-bh-cena>
-<div class="bh-sc-frame bh-sc-frame--full" data-fmt="${h(o.fmt)}">${cenaHtml(o.tipo,{fmt:o.fmt,canal:o.n,min:o.min,ate:o.ate,fundo:o.fundo,layout:o.layout,lay:o.lay,cfg:o.cfg,anuncio:o.anuncio,redes:o.redes,estilo:o.estilo,dest:destinos(origin,o.c),aff:Boolean(o.c)})}</div>
+<div class="bh-sc-frame bh-sc-frame--full" data-fmt="${h(o.fmt)}">${cenaHtml(o.tipo,{fmt:o.fmt,canal:o.n,min:o.min,ate:o.ate,fundo:o.fundo,layout:o.layout,lay:o.lay,cfg:o.cfg,anuncio:o.anuncio,redes:o.redes,estilo:o.estilo,bn:o.bn,dest:destinos(origin,o.c),aff:Boolean(o.c)})}</div>
 <script defer src="${assetUrl("ui/overlay.js")}"></script>
 </body></html>`;
 }
@@ -401,6 +408,7 @@ function generatorPage(req,session){
         <fieldset class="bh-ovs-set"><legend>Layout <span data-ovs-layout-nome>A · Clássico</span></legend>
           ${botoesRadio("layout",LAYOUTS,"A","bh-ovs-modelos bh-ovs-modelos--5")}
         </fieldset>
+        ${campo("Buraco negro",`<select name="bn">${BURACOS.map(([v,t])=>`<option value="${v}"${v===BURACO_PADRAO?" selected":""}>${v} · ${h(t)}</option>`).join("")}</select>`)}
         <fieldset class="bh-ovs-set"><legend>Estilo das letras <span data-ovs-estilo-nome>${ESTILO_PADRAO} · ${h(ESTILOS[ESTILO_PADRAO-1][1])}</span></legend>
           ${botoesRadio("estilo",ESTILOS,ESTILO_PADRAO)}
         </fieldset>
@@ -427,8 +435,23 @@ function generatorPage(req,session){
         <a class="bh-ovg-ghost" href="#" data-ovs-open target="_blank" rel="noopener">Abrir em tela cheia</a>
       </div>
     </form>
+    <dialog class="bh-ovs-tuto" data-tuto aria-labelledby="bh-tuto-titulo">
+      <div class="bh-ovs-tuto-topo"><h2 id="bh-tuto-titulo">Como colocar no OBS</h2><button type="button" class="bh-ovs-pop-x" data-tuto-fechar aria-label="Fechar">✕</button></div>
+      <ol class="bh-ovs-tuto-passos">
+        <li><b>Monte aqui.</b> Escolha a tela, o fundo e arraste as caixas na prévia do jeito que quiser.</li>
+        <li><b>Copie o link.</b> Clique em <em>Copiar</em> embaixo de “Link para o OBS”.</li>
+        <li><b>Crie a fonte.</b> No OBS, na caixa <em>Fontes</em>, clique em <em>+</em> e escolha <em>Navegador</em>. Dê um nome (ex.: <em>Começando</em>) e clique em OK.</li>
+        <li><b>Cole e ajuste o tamanho.</b> Em <em>URL</em> cole o link. Em <em>Largura</em> e <em>Altura</em> use <strong data-tuto-tam>1920 × 1080</strong>.</li>
+        <li><b>Marque</b> “Atualizar navegador quando a cena se tornar ativa”, para a contagem começar do zero toda vez que você trocar para a cena. Deixe o CSS personalizado como já vem.</li>
+        <li><b>Encaixe na tela.</b> Clique com o botão direito na fonte → <em>Transformar</em> → <em>Ajustar à tela</em> (Ctrl+F).</li>
+        <li data-tuto-so="cartao"><b>Cartão QR por cima do jogo.</b> O fundo é transparente: deixe a fonte do cartão acima da captura do jogo. Ele aparece sozinho no tempo que você escolheu.</li>
+        <li data-tuto-so="v"><b>Live em pé.</b> Use uma cena 1080 × 1920 (Configurações → Vídeo → Resolução base) ou um plugin de canal vertical, e coloque a fonte nela.</li>
+        <li><b>Mudou algo?</b> Copie o link de novo, dê dois cliques na fonte no OBS e troque a URL.</li>
+      </ol>
+      <button type="button" class="bh-ovg-btn" data-tuto-fechar>Entendi</button>
+    </dialog>
     <div class="bh-ovs-stage">
-      <div class="bh-ovs-obsbar" aria-hidden="true"><i></i><i></i><i></i><span>OBS · Prévia · <b data-ovs-cena>Cartão QR</b></span><em>● AO VIVO</em></div>
+      <div class="bh-ovs-obsbar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span>OBS · Prévia · <b data-ovs-cena>Cartão QR</b></span><button type="button" class="bh-ovs-tuto-btn" data-tuto-abrir>Como colocar no OBS</button><em aria-hidden="true">● AO VIVO</em></div>
       <div class="bh-ovs-screen" data-ovs-screen>${quadros}
         ${celularUi()}
         <div class="bh-ovs-pop" data-pop hidden role="dialog" aria-label="Configurar caixa">

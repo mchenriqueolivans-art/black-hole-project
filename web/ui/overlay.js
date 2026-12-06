@@ -318,7 +318,7 @@
       lay:String(d.get("lay_"+fmt)||""),
       clay:String(d.get("clay_"+fmt)||""),
       cfg:String(d.get("cfg")||""),
-      estilo:String(d.get("estilo")||"1"),
+      estilo:String(d.get("estilo")||"1"),bn:String(d.get("bn")||"1"),
       // Rede ligada pela caixa de marcar; o texto passa pela mesma limpeza do servidor.
       redes:Object.fromEntries(REDES.filter(id=>d.get("on_"+id)==="1").map(id=>{
         let v=String(d.get(id)||"").replace(/[^A-Za-z0-9._\-\/@]/g,"").slice(0,32);
@@ -344,7 +344,7 @@
     if(o.min)p.set("min",o.min);
     if(o.ate)p.set("ate",o.ate);
     if(o.n)p.set("n",o.n);
-    p.set("fundo",o.fundo[id]);p.set("layout",o.layout);p.set("estilo",o.estilo);
+    p.set("fundo",o.fundo[id]);p.set("layout",o.layout);p.set("estilo",o.estilo);p.set("bn",o.bn);
     p.set("anuncio",o.anuncio);
     Object.entries(o.redes).forEach(([k,v])=>p.set(k,v));
     if(o.lay)p.set("lay",o.lay);
@@ -391,7 +391,7 @@
       f.dataset.fmt=o.fmt;cena.dataset.fmt=o.fmt;cena.dataset.aff=o.aff?"1":"0";
       cena.dataset.fundo=o.fundo[id];
       cena.dataset.layout=o.layout;cena.dataset.lay=o.lay;cena.dataset.cfg=o.cfg;
-      cena.dataset.estilo=o.estilo;
+      cena.dataset.estilo=o.estilo;cena.dataset.bn=o.bn;
       if(o.min)cena.dataset.min=o.min;else delete cena.dataset.min;
       if(o.ate)cena.dataset.ate=o.ate;else delete cena.dataset.ate;
       cena.toggleAttribute("data-sem-tempo",!o.min&&!o.ate);
@@ -594,7 +594,7 @@
     });
   });
   // Texto, redes, estilo, fundo e layout só mudam a aparência: não reiniciam contagem nem cartas.
-  const soVisual=new Set(["n","t","estilo","layout","mod","saida","celular",...CENAS.map(c=>"fundo_"+c),...REDES,...REDES.map(r=>"on_"+r)]);
+  const soVisual=new Set(["n","t","estilo","bn","layout","mod","saida","celular",...CENAS.map(c=>"fundo_"+c),...REDES,...REDES.map(r=>"on_"+r)]);
   form.addEventListener("input",e=>{
     const nome=e.target.name||"";
     // Escreveu o perfil: a rede liga sozinha.
@@ -608,6 +608,17 @@
   form.querySelectorAll(".bh-ovs-radio select,.bh-ovs-radio input:not([type=radio])").forEach(c=>{
     c.addEventListener("focus",()=>{const r=c.closest(".bh-ovs-radio")?.querySelector("input[type=radio]");if(r&&!r.checked){r.checked=true;aplicar();}});
   });
+  // Tutorial do OBS: mostra o tamanho certo e só os passos do formato/aba atuais.
+  const tuto=gerador.querySelector("[data-tuto]");
+  gerador.querySelector("[data-tuto-abrir]")?.addEventListener("click",()=>{
+    if(!tuto)return;
+    const fmt=fmtAtual();
+    tuto.querySelector("[data-tuto-tam]").textContent=fmt==="v"?"1080 × 1920":"1920 × 1080";
+    tuto.querySelectorAll("[data-tuto-so]").forEach(li=>{li.hidden=li.dataset.tutoSo!==(li.dataset.tutoSo==="v"?fmt:ativa);});
+    if(typeof tuto.showModal==="function")tuto.showModal();else tuto.setAttribute("open","");
+  });
+  tuto?.querySelectorAll("[data-tuto-fechar]").forEach(b=>b.addEventListener("click",()=>tuto.close?tuto.close():tuto.removeAttribute("open")));
+  tuto?.addEventListener("click",e=>{if(e.target===tuto)tuto.close();});
   // Abre direto numa aba: /overlay#inicio
   const inicial=location.hash.slice(1);
   trocarAba(abas.some(b=>b.dataset.ovsTab===inicial)?inicial:"cartao");
