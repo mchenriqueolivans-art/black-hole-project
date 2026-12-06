@@ -32,13 +32,34 @@ public static class RuntimeEnvRules
         "DbgEnableMiniDump", "DbgMiniDumpName", "JitStdOutFile",
     };
 
-    /// <summary>Esta variavel (com este valor) poe codigo ou diagnostico no Hidra? Vazio ou "0" nao liga nada.</summary>
+    /// <summary>
+    /// Interruptores que LIGAM o profiler nativo. Sem um deles ligado, CORECLR_PROFILER / CORECLR_PROFILER_PATH* /
+    /// COR_PROFILER* nao carregam nada (sobra de agente APM desinstalado, CORECLR_NEWRELIC_HOME...): nao contam.
+    /// </summary>
+    private static readonly HashSet<string> ProfilerSwitches = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CORECLR_ENABLE_PROFILING", "CORECLR_ENABLE_NOTIFICATION_PROFILERS", "COR_ENABLE_PROFILING",
+    };
+
+    /// <summary>
+    /// Valor que o runtime le como zero (desligado): vazio, "0", "00", "0x0"... O CLR le como numero hexadecimal e
+    /// qualquer valor diferente de zero liga ("1", "2", "01", "0x1"), por isso nunca se compara com "1".
+    /// </summary>
+    private static bool IsOff(string? value)
+    {
+        var v = (value ?? "").Trim();
+        if (v.Length == 0) return true;
+        if (v.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) v = v[2..];
+        return v.Length > 0 && v.All(c => c == '0');
+    }
+
+    /// <summary>Esta variavel (com este valor) poe codigo ou diagnostico no Hidra? Valor que vale zero nao liga nada.</summary>
     public static bool IsTampering(string? name, string? value)
     {
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(value) || value.Trim() == "0") return false;
+        if (string.IsNullOrWhiteSpace(name) || IsOff(value)) return false;
         var n = name.Trim();
-        if (n.StartsWith("CORECLR_", StringComparison.OrdinalIgnoreCase)) return true; // profiler do .NET (DLL nativa)
-        if (n.Equals("COR_ENABLE_PROFILING", StringComparison.OrdinalIgnoreCase) || n.StartsWith("COR_PROFILER", StringComparison.OrdinalIgnoreCase)) return true;
+        if (ProfilerSwitches.Contains(n)) return true; // liga o profiler do .NET (DLL nativa)
+        if (n.StartsWith("CORECLR_", StringComparison.OrdinalIgnoreCase) || n.StartsWith("COR_PROFILER", StringComparison.OrdinalIgnoreCase)) return false;
         foreach (var p in KnobPrefixes)
             if (n.StartsWith(p, StringComparison.OrdinalIgnoreCase)) return RiskyKnobs.Contains(n[p.Length..]);
         return false;

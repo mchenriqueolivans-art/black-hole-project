@@ -12,7 +12,9 @@
 // O que faz: le version/sha256/size do indice, confere (se as partes HidraAC.exe.NNN estiverem na mesma pasta) que
 // o sha256 e o tamanho batem com elas, assina o texto
 //   hidra-update|v1|{versao com 3 partes}|{sha256 hex minusculo}|{tamanho decimal}
-// com ECDSA P-256/SHA-256 (formato IEEE P1363, base64) e grava no campo "sig" do proprio indice.
+// com ECDSA P-256/SHA-256 (formato IEEE P1363, base64) e grava no campo "sig" do proprio indice. Grava de volta
+// tambem a versao com 3 partes, o sha256 em minusculas e o size como numero: o site confere a assinatura com o que
+// esta no indice, entao "1.17.0.0" no indice com assinatura de "1.17.0" seria recusado.
 // O app (Core/UpdateRules.cs) recusa oferta sem "sig" valida antes de baixar qualquer coisa.
 'use strict';
 
@@ -38,6 +40,23 @@ function normalizeVersion(v) {
   const n = parts.map((p) => parseInt(p, 10));
   if (n.some((x) => !Number.isSafeInteger(x) || x > 2147483647)) return null;
   return `${n[0]}.${n[1]}.${parts.length >= 3 ? n[2] : 0}`;
+}
+
+/**
+ * Normaliza version/sha256/size E grava de volta no proprio indice: o site monta o texto assinado com o que esta no
+ * indice (m.version cru), entao "1.17.0.0" no indice com assinatura de "1.17.0" seria recusado pelo site sem aviso.
+ */
+function normalizeIndex(m) {
+  const version = normalizeVersion(m.version);
+  if (!version) fail('versao invalida no indice');
+  const sha256 = String(m.sha256 || '').trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(sha256)) fail('sha256 invalido no indice');
+  const size = Number(m.size);
+  if (!Number.isSafeInteger(size) || size <= 0) fail('size invalido no indice');
+  m.version = version;
+  m.sha256 = sha256;
+  m.size = size;
+  return { version, sha256, size };
 }
 
 function signedText(version, sha256, size) {
@@ -106,14 +125,10 @@ function main() {
   } catch (e) {
     fail('nao deu para ler o indice ' + indexPath + ': ' + e.message);
   }
-  const version = normalizeVersion(m.version);
-  if (!version) fail('versao invalida no indice');
-  const sha256 = String(m.sha256 || '').trim().toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(sha256)) fail('sha256 invalido no indice');
-  const size = Number(m.size);
-  if (!Number.isSafeInteger(size) || size <= 0) fail('size invalido no indice');
-  m.sha256 = sha256;
-  checkParts(indexPath, { ...m, size });
+  const before = m.version;
+  const { version, sha256, size } = normalizeIndex(m);
+  if (String(before) !== version) console.log(`versao do indice gravada como ${version} (era ${before})`);
+  checkParts(indexPath, m);
 
   const key = loadKey(keyPath);
   const text = signedText(version, sha256, size);
@@ -130,7 +145,9 @@ function main() {
   fs.writeFileSync(tmp, out, 'utf8');
   fs.renameSync(tmp, indexPath);
   console.log(`assinado: ${text}`);
-  console.log('campo "sig" gravado em ' + indexPath);
+  console.log('campos "version", "sha256", "size" e "sig" gravados em ' + indexPath);
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { normalizeVersion, normalizeIndex, signedText };

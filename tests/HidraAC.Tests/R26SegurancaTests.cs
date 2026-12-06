@@ -11,8 +11,56 @@ internal static class R26SegurancaTests
     {
         AmbienteDotnet(t);
         PastaDeDados(t);
+        PastaRecriadaNaCorrida(t);
+        AvisoDaQuarentenaNoLog(t);
         LogSemLink(t);
         ModoSingleFile(t);
+        AssinadorGravaVersaoNormalizada(t);
+    }
+
+    private static void AssinadorGravaVersaoNormalizada(T t)
+    {
+        t.Group("Seguranca: tools/assinar-atualizacao.js grava no indice a versao que assinou");
+        var script = FindUp(Path.Combine("tools", "assinar-atualizacao.js"));
+        t.True(script is not null, "script encontrado");
+        if (script is null) return;
+        var src = File.ReadAllText(script);
+        t.True(src.Contains("m.version = version;") && src.Contains("m.size = size;"), "grava de volta version e size normalizados");
+        var norm = src.IndexOf("normalizeIndex(m);", StringComparison.Ordinal);
+        var sign = src.IndexOf("crypto.sign(", StringComparison.Ordinal);
+        var write = src.IndexOf("JSON.stringify(m", StringComparison.Ordinal);
+        t.True(norm > 0 && sign > norm && write > sign, "normaliza o indice antes de assinar e de gravar");
+
+        // roda a normalizacao de verdade no Node (sem chave: so a funcao pura), quando o Node existe nesta maquina
+        const string code = "const s=require(process.argv[1]);const m={version:'1.17.0.0',sha256:' '+'AB'.repeat(32)+' ',size:'2200000'};"
+                            + "const r=s.normalizeIndex(m);console.log(JSON.stringify({m,t:s.signedText(r.version,r.sha256,r.size)}))";
+        string? output = null;
+        try
+        {
+            var psi = new ProcessStartInfo("node") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            psi.ArgumentList.Add("-e");
+            psi.ArgumentList.Add(code);
+            psi.ArgumentList.Add(script);
+            using var p = Process.Start(psi);
+            if (p is not null && p.WaitForExit(15000) && p.ExitCode == 0) output = p.StandardOutput.ReadToEnd().Trim();
+        }
+        catch
+        {
+            // sem Node: so a conferencia do texto acima
+        }
+        if (output is null)
+        {
+            t.True(true, "Node indisponivel: pulado");
+            return;
+        }
+        using var doc = JsonDocument.Parse(output);
+        var m = doc.RootElement.GetProperty("m");
+        t.Eq(m.GetProperty("version").GetString(), "1.17.0", "indice com 1.17.0.0 fica com 1.17.0 (o mesmo texto que o site monta)");
+        t.Eq(m.GetProperty("size").ValueKind, JsonValueKind.Number, "size gravado como numero");
+        t.Eq(m.GetProperty("sha256").GetString(), string.Concat(Enumerable.Repeat("ab", 32)), "sha256 em minusculas, sem espaco");
+        var signed = doc.RootElement.GetProperty("t").GetString();
+        t.Eq(signed, UpdateRules.SignedText(m.GetProperty("version").GetString()!, m.GetProperty("sha256").GetString()!, m.GetProperty("size").GetInt64()),
+            "texto assinado = texto montado com os campos gravados no indice");
     }
 
     private static void ModoSingleFile(T t)
@@ -85,6 +133,87 @@ internal static class R26SegurancaTests
         }
     }
 
+    private static void PastaRecriadaNaCorrida(T t)
+    {
+        t.Group("Seguranca: pasta de dados recriada por usuario comum logo depois da quarentena");
+        t.True(DataDirRules.CreatedOk(elevated: true, isReparsePoint: false, ownerSid: "S-1-5-32-544"), "criada pelo Hidra (dono Administradores): usa");
+        t.True(DataDirRules.CreatedOk(elevated: true, isReparsePoint: false, ownerSid: "S-1-5-18"), "dono SYSTEM: usa");
+        t.False(DataDirRules.CreatedOk(elevated: true, isReparsePoint: false, ownerSid: "S-1-5-21-1-2-3-1001"), "recriada por usuario comum (ganhou a corrida): nao usa");
+        t.False(DataDirRules.CreatedOk(elevated: true, isReparsePoint: false, ownerSid: null), "dono ilegivel: nao usa");
+        t.False(DataDirRules.CreatedOk(elevated: true, isReparsePoint: true, ownerSid: "S-1-5-32-544"), "virou link: nao usa");
+        t.True(DataDirRules.CreatedOk(elevated: false, isReparsePoint: false, ownerSid: null), "build de teste sem admin: usa como antes");
+        t.False(DataDirRules.CreatedOk(elevated: false, isReparsePoint: true, ownerSid: null), "link nunca serve");
+
+        var tmp = Path.Combine(Path.GetTempPath(), "hidra-r26corrida-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            // o que o atacante faz: a pasta ja existe quando o Hidra chama Create(SecureAcl()) -> nao faz nada
+            var root = Path.Combine(tmp, "HidraAC");
+            Directory.CreateDirectory(root);
+            var before = DataDirGuard.OwnerSid(root);
+            var noThrow = true;
+            try { new DirectoryInfo(root).Create(DataDirGuard.SecureAcl()); }
+            catch { noThrow = false; }
+            t.True(noThrow && DataDirGuard.OwnerSid(root) == before, "Create com ACL em pasta que ja existe nao muda o dono (por isso confere de novo)");
+            if (!HidraAC.Platform.SystemProbe.IsAdmin())
+                t.False(DataDirRules.CreatedOk(true, DataDirGuard.IsReparsePoint(root), before), "pasta do usuario comum depois do Create: recusada");
+            else t.True(true, "testes rodando como administrador: pasta nasce com dono Administradores (pulado)");
+
+            var target = Path.Combine(tmp, "alvo");
+            var link = Path.Combine(tmp, "link");
+            Directory.CreateDirectory(target);
+            Mklink($"/J \"{link}\" \"{target}\"");
+            if (Directory.Exists(link) && DataDirGuard.IsReparsePoint(link))
+                t.False(DataDirRules.CreatedOk(true, DataDirGuard.IsReparsePoint(link), DataDirGuard.OwnerSid(link)), "junction no lugar da pasta: recusada");
+            else t.True(true, "mklink /J indisponivel: pulado");
+        }
+        finally
+        {
+            try { Directory.Delete(tmp, true); } catch { /* ignora */ }
+        }
+
+        var guard = File.ReadAllText(FindUp(Path.Combine("src", "HidraAC", "Platform", "DataDirGuard.cs")) ?? "");
+        var create = guard.IndexOf("Create(SecureAcl())", StringComparison.Ordinal);
+        var check = guard.IndexOf("DataDirRules.CreatedOk(", StringComparison.Ordinal);
+        var ready = guard.IndexOf("_ready = true;", StringComparison.Ordinal);
+        t.True(create > 0 && check > create && ready > check, "Ensure confere dono/link depois do Create e antes de marcar a pasta como pronta");
+    }
+
+    private static void AvisoDaQuarentenaNoLog(T t)
+    {
+        t.Group("Seguranca: aviso da quarentena aparece no log (aconteceu antes do Log.Init)");
+        var tmp = Path.Combine(Path.GetTempPath(), "hidra-r26aviso-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Log.Reset();
+            t.False(Log.Ready, "log desligado");
+            DataDirGuard.QueueWarn("aviso-de-teste-quarentena");
+            Log.Init(tmp);
+            t.True(Log.Ready, "log aberto");
+            DataDirGuard.FlushPendingLog();
+            DataDirGuard.QueueWarn("aviso-depois-do-init");
+            var file = Path.Combine(tmp, $"hidra-{DateTime.Now:yyyyMMdd}.log");
+            var text = File.Exists(file) ? File.ReadAllText(file) : "";
+            t.True(text.Contains("aviso-de-teste-quarentena"), "aviso guardado antes do Init e gravado no Flush");
+            t.True(text.Contains("aviso-depois-do-init"), "com o log aberto grava na hora");
+            DataDirGuard.FlushPendingLog();
+            var again = File.ReadAllText(file);
+            t.Eq(again.Split("aviso-de-teste-quarentena").Length - 1, 1, "Flush de novo nao repete");
+        }
+        finally
+        {
+            Log.Reset();
+            try { Directory.Delete(tmp, true); } catch { /* ignora */ }
+        }
+        var program = File.ReadAllText(FindUp(Path.Combine("src", "HidraAC", "Program.cs")) ?? "");
+        var init = program.IndexOf("Log.Init(DataDirGuard.LogDir());", StringComparison.Ordinal);
+        var flush = program.IndexOf("DataDirGuard.FlushPendingLog();", StringComparison.Ordinal);
+        var enforce = program.IndexOf("RuntimeEnvGuard.Enforce(", StringComparison.Ordinal);
+        t.True(init > 0 && flush > init && flush < enforce, "Program: FlushPendingLog logo depois do Log.Init");
+        var guard = File.ReadAllText(FindUp(Path.Combine("src", "HidraAC", "Platform", "DataDirGuard.cs")) ?? "");
+        t.False(guard.Contains("Log.Warn($\"pasta de dados {root} tinha dono"), "quarentena nao usa Log.Warn direto (perdia a linha)");
+    }
+
     private static void LogSemLink(T t)
     {
         t.Group("Seguranca: log do Hidra nunca segue junction/symlink");
@@ -149,9 +278,18 @@ internal static class R26SegurancaTests
     {
         t.Group("Seguranca: profiler/startup hook do .NET no Hidra elevado");
         t.True(RuntimeEnvRules.IsTampering("CORECLR_ENABLE_PROFILING", "1"), "profiler do CoreCLR ligado");
-        t.True(RuntimeEnvRules.IsTampering("CORECLR_PROFILER_PATH_64", @"C:\Users\x\AppData\Local\p.dll"), "caminho da DLL do profiler");
-        t.True(RuntimeEnvRules.IsTampering("coreclr_profiler", "{GUID}"), "nome em minusculas tambem conta");
-        t.True(RuntimeEnvRules.IsTampering("COR_ENABLE_PROFILING", "1") && RuntimeEnvRules.IsTampering("COR_PROFILER_PATH", "x.dll"), "profiler antigo (COR_)");
+        t.True(RuntimeEnvRules.IsTampering("coreclr_enable_profiling", "1"), "nome em minusculas tambem conta");
+        t.True(RuntimeEnvRules.IsTampering("CORECLR_ENABLE_PROFILING", "2") && RuntimeEnvRules.IsTampering("CORECLR_ENABLE_PROFILING", "01")
+            && RuntimeEnvRules.IsTampering("CORECLR_ENABLE_PROFILING", "0x1"), "qualquer valor diferente de zero liga (o CLR le em hexadecimal): conta");
+        t.True(RuntimeEnvRules.IsTampering("CORECLR_ENABLE_NOTIFICATION_PROFILERS", "1"), "profiler de notificacao ligado");
+        t.True(RuntimeEnvRules.IsTampering("COR_ENABLE_PROFILING", "1"), "profiler antigo (COR_) ligado");
+        t.False(RuntimeEnvRules.IsTampering("CORECLR_ENABLE_PROFILING", "00") || RuntimeEnvRules.IsTampering("CORECLR_ENABLE_PROFILING", "0x0")
+            || RuntimeEnvRules.IsTampering("COR_ENABLE_PROFILING", " 0 "), "valor que vale zero nao liga: nao conta");
+        t.False(RuntimeEnvRules.IsTampering("CORECLR_PROFILER", "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"), "CORECLR_PROFILER sozinho (sobra de APM): nao e adulteracao");
+        t.False(RuntimeEnvRules.IsTampering("CORECLR_PROFILER_PATH_64", @"C:\Program Files\Datadog\.NET Tracer\win-x64\Datadog.Trace.ClrProfiler.Native.dll"),
+            "caminho da DLL sem o interruptor: nao carrega nada, nao conta");
+        t.False(RuntimeEnvRules.IsTampering("CORECLR_NEWRELIC_HOME", @"C:\ProgramData\New Relic\.NET Agent\") || RuntimeEnvRules.IsTampering("COR_PROFILER_PATH", "x.dll")
+            || RuntimeEnvRules.IsTampering("COR_PROFILER", "{GUID}"), "outras variaveis de agente APM: nao contam");
         t.True(RuntimeEnvRules.IsTampering("DOTNET_STARTUP_HOOKS", @"C:\Users\x\h.dll"), "startup hook");
         t.True(RuntimeEnvRules.IsTampering("COMPlus_JitName", "evil.dll") && RuntimeEnvRules.IsTampering("DOTNET_GCName", "gc.dll"), "JIT/GC de outra DLL");
         t.True(RuntimeEnvRules.IsTampering("DOTNET_DiagnosticPorts", "x") && RuntimeEnvRules.IsTampering("DOTNET_DbgMiniDumpName", @"C:\Windows\x"), "porta de diagnostico e dump em qualquer lugar");
@@ -170,7 +308,17 @@ internal static class R26SegurancaTests
             ["DOTNET_STARTUP_HOOKS"] = @"C:\h.dll",
             ["CORECLR_ENABLE_PROFILING"] = "0",
         };
-        t.Eq(string.Join(",", RuntimeEnvRules.Tampering(env)), "CORECLR_PROFILER,DOTNET_STARTUP_HOOKS", "lista so as adulteradas, em ordem");
+        t.Eq(string.Join(",", RuntimeEnvRules.Tampering(env)), "DOTNET_STARTUP_HOOKS", "lista so as adulteradas (CORECLR_PROFILER com o interruptor em 0 nao conta)");
+        var apm = new Hashtable
+        {
+            ["DOTNET_ROOT"] = @"C:\Program Files\dotnet",
+            ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1",
+            ["CORECLR_PROFILER"] = "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}",
+            ["CORECLR_PROFILER_PATH_64"] = @"C:\Program Files\Datadog\x.dll",
+        };
+        t.Eq(RuntimeEnvRules.Tampering(apm).Count, 0, "PC com DOTNET_ROOT, telemetria do SDK e sobra de APM: nada de adulteracao");
+        apm["CORECLR_ENABLE_PROFILING"] = "1";
+        t.Eq(string.Join(",", RuntimeEnvRules.Tampering(apm)), "CORECLR_ENABLE_PROFILING", "o mesmo PC com o profiler ligado: conta");
         t.Eq(RuntimeEnvRules.Tampering(null).Count, 0, "sem ambiente");
 
         t.Eq(RuntimeEnvRules.Decide(elevated: true, tampered: true, alreadyCleaned: false), RuntimeEnvAction.RelaunchClean, "elevado + adulterado: reabre limpo");
@@ -193,13 +341,18 @@ internal static class R26SegurancaTests
         t.True(!psi.Environment.ContainsKey("CORECLR_PROFILER_PATH") && !psi.Environment.ContainsKey("DOTNET_STARTUP_HOOKS") && psi.Environment.ContainsKey("HIDRA_TESTE_FICA"),
             "processo filho sem as variaveis do runtime");
 
-        Environment.SetEnvironmentVariable("CORECLR_PROFILER", "{teste-hidra}"); // so neste processo de teste
+        // so neste processo de teste (o runtime ja subiu: nao carrega nada). DOTNET_STARTUP_HOOKS conta; CORECLR_PROFILER sozinho nao.
+        Environment.SetEnvironmentVariable("DOTNET_STARTUP_HOOKS", @"C:\teste-hidra\h.dll");
+        Environment.SetEnvironmentVariable("CORECLR_PROFILER", "{teste-hidra}");
         try
         {
-            t.True(RuntimeEnvGuard.SuspiciousEverywhere().Contains("CORECLR_PROFILER"), "varredura acha a variavel no processo");
+            var found = RuntimeEnvGuard.SuspiciousEverywhere();
+            t.True(found.Contains("DOTNET_STARTUP_HOOKS"), "varredura acha a variavel no processo");
+            t.False(found.Contains("CORECLR_PROFILER"), "varredura ignora CORECLR_PROFILER sem o interruptor");
         }
         finally
         {
+            Environment.SetEnvironmentVariable("DOTNET_STARTUP_HOOKS", null);
             Environment.SetEnvironmentVariable("CORECLR_PROFILER", null);
         }
         t.False(RuntimeEnvGuard.StartedClean(), "testes nao foram reabertos limpos");

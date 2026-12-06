@@ -83,6 +83,14 @@ public static class DataDirRules
     public static bool IsTrustedOwner(string? sid)
         => sid is "S-1-5-32-544" or "S-1-5-18";
 
+    /// <summary>
+    /// Conferencia depois de criar (seguranca, 2026-12-06): criar uma pasta que ja existe nao faz nada (nem aplica a
+    /// ACL), entao um usuario comum que recriou a pasta logo depois da quarentena (ou antes do Create) ganharia a
+    /// corrida. Elevado, a pasta so serve se nao for link e o dono for Administradores/SYSTEM; link nunca serve.
+    /// </summary>
+    public static bool CreatedOk(bool elevated, bool isReparsePoint, string? ownerSid)
+        => !isReparsePoint && (!elevated || IsTrustedOwner(ownerSid));
+
     /// <summary>Para onde vai a pasta plantada: "C:\ProgramData\HidraAC" -> "C:\ProgramData\HidraAC.suspeita-&lt;ticks&gt;".</summary>
     public static string QuarantinePath(string root, long ticks)
         => Path.GetFullPath(root).TrimEnd('\\') + ".suspeita-" + ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);

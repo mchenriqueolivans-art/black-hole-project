@@ -25,6 +25,9 @@ public static class Log
         }
     }
 
+    /// <summary>O log ja tem pasta (Init chamado e deu certo)?</summary>
+    public static bool Ready => _dir is not null;
+
     /// <summary>Desliga o log (so os testes).</summary>
     internal static void Reset()
     {

@@ -19,6 +19,7 @@ internal static class Program
         var opts = CliOptions.Parse(args);
         // %ProgramData%\HidraAC so e criada elevada (dono Administradores); antes de elevar o log vai para %LOCALAPPDATA%.
         Log.Init(DataDirGuard.LogDir());
+        DataDirGuard.FlushPendingLog(); // aviso da quarentena da pasta de dados (aconteceu antes do log abrir)
         // Elevado (inclusive o --guard da tarefa) com profiler/startup hook do .NET no ambiente: reabre sem eles e sai.
         if (RuntimeEnvGuard.Enforce(args) is { } envExit) return envExit;
 

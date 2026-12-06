@@ -12,6 +12,33 @@ public static class DataDirGuard
 {
     private static readonly object Lock = new();
     private static bool _ready;
+    private static readonly List<string> PendingWarns = new();
+
+    /// <summary>Aviso da pasta de dados: grava agora se o log ja abriu; senao guarda ate o <see cref="FlushPendingLog"/>.</summary>
+    internal static void QueueWarn(string msg)
+    {
+        if (Log.Ready)
+        {
+            Log.Warn(msg);
+            return;
+        }
+        lock (PendingWarns)
+        {
+            if (PendingWarns.Count < 20) PendingWarns.Add(msg);
+        }
+    }
+
+    /// <summary>Grava os avisos guardados antes do Log.Init (chamado logo depois dele, no Program).</summary>
+    public static void FlushPendingLog()
+    {
+        string[] msgs;
+        lock (PendingWarns)
+        {
+            msgs = PendingWarns.ToArray();
+            PendingWarns.Clear();
+        }
+        foreach (var m in msgs) Log.Warn(m);
+    }
 
     public static string Root => Log.DataDir;
 
@@ -52,7 +79,7 @@ public static class DataDirGuard
         }
         catch (Exception ex)
         {
-            Log.Warn($"pasta de dados {root} com dono suspeito e nao deu para tirar do caminho: nao usada", ex);
+            QueueWarn($"pasta de dados {root} com dono suspeito e nao deu para tirar do caminho: nao usada | {ex.GetType().Name}: {ex.Message}");
             return null;
         }
     }
@@ -86,7 +113,8 @@ public static class DataDirGuard
                 case DataDirAction.Quarantine:
                     var aside = MoveAside(root, DateTime.UtcNow.Ticks);
                     if (aside is null) return false;
-                    Log.Warn($"pasta de dados {root} tinha dono que nao e Administradores/SYSTEM: movida para {aside} e criada de novo");
+                    // o Ensure roda dentro do LogDir(), antes do Log.Init: guarda e o Program grava depois (FlushPendingLog)
+                    QueueWarn($"pasta de dados {root} tinha dono que nao e Administradores/SYSTEM: movida para {aside} e criada de novo");
                     goto case DataDirAction.Create;
                 case DataDirAction.Create:
                     try
@@ -97,6 +125,12 @@ public static class DataDirGuard
                     catch (Exception ex)
                     {
                         Log.Warn("nao deu para criar a pasta de dados", ex);
+                        return false;
+                    }
+                    // Create em pasta que ja existe nao faz nada: confere de novo (alguem sem admin pode ter recriado antes)
+                    if (!DataDirRules.CreatedOk(elevated, IsReparsePoint(root), elevated ? OwnerSid(root) : null))
+                    {
+                        QueueWarn($"pasta de dados {root} reapareceu com dono que nao e Administradores/SYSTEM (ou como link) logo depois de criar: nao usada");
                         return false;
                     }
                     break;
