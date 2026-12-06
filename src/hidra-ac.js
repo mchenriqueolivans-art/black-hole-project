@@ -120,7 +120,7 @@ const POLICY=Object.freeze({
   print_minutes:3,
   // Prints automáticos (dono, 2026-12-01): só enquanto um jogo da política está aberto (a área de
   // trabalho fora da partida não interessa e é invasivo), a cada 1 min na partida (dono, 2026-12-02: "de 1 em 1 minuto"). Print por alerta
-  // grave e por pedido da staff acontecem sempre. 1 min ≈ 5,4 MB/h por jogador (JPEG ~90 KB).
+  // grave e por pedido da staff acontecem sempre. 1 min ≈ 8 a 16 MB/h por jogador (JPEG medido: 130 a 280 KB, 1 a 2 monitores).
   print_only_in_game:true,
   print_minutes_in_game:1,
   prefetch_min_files:10,
@@ -1268,35 +1268,55 @@ const cleanProbeKey=k=>({key:clip(k.key,20),...(k.sem_foco===true?{sem_foco:true
 // ---- disco: prints + telagens (auditoria 2026-12-06) -----------------------------------------------
 /*
  * Um app adulterado com token válido mandava ~360 MB/h de "prints" (motivo achado/pedido sem intervalo) e enchia o
- * disco do site, onde também fica o banco. Agora:
- *  - teto GLOBAL de bytes somando prints e telagens (HIDRA_PRINTS_MAX_MB, padrão 2000): passou, 507 (o app trata
- *    como falha passageira e tenta depois) e um aviso no log por hora;
- *  - teto por PC a cada 24 h (150 MB), muito acima do uso normal (~5 MB/h em jogo);
+ * disco do site, onde também fica o banco. Agora (ajustado na 2ª rodada):
+ *  - freio principal: o espaço LIVRE de verdade no disco (fs.statfsSync). Sobrando menos que a reserva
+ *    (HIDRA_DISCO_RESERVA_MB, padrão 1024), 507 (o app trata como falha passageira e tenta depois) e um aviso no
+ *    log por hora;
+ *  - limite extra: teto fixo somando prints e telagens (HIDRA_PRINTS_MAX_MB, padrão 10000), porque o disco que o
+ *    contêiner da Square mostra pode não ser a cota do plano. Provas de contas banidas não contam: elas não vencem
+ *    (purgeOld guarda enquanto o ban durar) e travariam o anti-cheat de todo mundo para sempre;
+ *  - teto por PC a cada 24 h (500 MB). Medido: print JPEG de 130–280 KB (1 a 2 monitores), 1 por minuto em jogo,
+ *    dá 8–16 MB/h; 500 MB cobre um dia inteiro de jogo com 2 monitores mais as telagens. Passou: só 429, sem alerta
+ *    (um jogador honesto que joga o dia todo não pode virar "possível app adulterado");
  *  - "pedido" só vale quando o site de fato pediu (comando print/teste-menu entregue no sinal a este PC);
  *  - "achado" também tem intervalo mínimo (menor que o periódico).
  */
-const STORAGE_PC_DAY_BYTES=150*1024*1024;
+const STORAGE_PC_DAY_BYTES=500*1024*1024;
 const PRINT_ACHADO_GAP_MS=5*1000;
 const ASK_KEEP_MS=10*60*1000;
-const storageCapBytes=()=>Math.max(100,Number(process.env.HIDRA_PRINTS_MAX_MB)||2000)*1024*1024;
-let storageWarnedAt=0;
-/** Lança HidraError se guardar mais `bytes` deste PC passaria do teto global (507) ou do teto do PC em 24 h (429). */
-function checkStorage(device,bytes,{now=Date.now()}={}){
-  const used=Number(store.row("SELECT COALESCE(SUM(bytes),0) n FROM hidra_prints").n)+Number(store.row("SELECT COALESCE(SUM(bytes),0) n FROM hidra_reports").n);
-  if(used+bytes>storageCapBytes()){
-    if(now-storageWarnedAt>=3600000){
-      storageWarnedAt=now;
-      console.warn("[HIDRA] ALERTA disco: prints e telagens chegaram ao teto (HIDRA_PRINTS_MAX_MB); novos envios recusados até liberar espaço.");
-    }
-    throw new HidraError(507,"storage_full","O servidor está sem espaço para guardar agora. Tente mais tarde.");
+const storageCapBytes=()=>Math.max(100,Number(process.env.HIDRA_PRINTS_MAX_MB)||10000)*1024*1024;
+const diskReserveBytes=()=>{
+  const raw=String(process.env.HIDRA_DISCO_RESERVA_MB??"").trim(),v=Number(raw);
+  return (raw!==""&&Number.isFinite(v)&&v>=0?v:1024)*1024*1024;
+};
+/** Bytes livres no disco onde ficam prints, telagens e o banco. null = não deu para medir (fica só o teto fixo). */
+function freeDiskBytes(){
+  for(const d of [printsDir(),path.dirname(path.dirname(printsDir()))]){
+    try{const st=fs.statfsSync(d);return Number(st.bavail)*Number(st.bsize);}catch{/* pasta ainda não existe: tenta a de cima */}
   }
+  return null;
+}
+let storageWarnedAt=0;
+function storageFull(now,why){
+  if(now-storageWarnedAt>=3600000){
+    storageWarnedAt=now;
+    console.warn("[HIDRA] ALERTA disco: "+why+"; novos prints e telagens recusados até liberar espaço.");
+  }
+  throw new HidraError(507,"storage_full","O servidor está sem espaço para guardar agora. Tente mais tarde.");
+}
+/** Lança HidraError se guardar mais `bytes` deste PC deixaria o disco sem reserva ou passaria do teto fixo (507), ou do teto do PC em 24 h (429). */
+function checkStorage(device,bytes,{now=Date.now()}={}){
+  const free=freeDiskBytes();
+  if(free!==null&&free-bytes<diskReserveBytes())storageFull(now,"o disco do site chegou à reserva (HIDRA_DISCO_RESERVA_MB)");
+  // BANNED_IDS (lá embaixo, junto do purgeOld): provas de conta banida ficam guardadas, mas fora desta soma.
+  const used=Number(store.row(`SELECT COALESCE(SUM(bytes),0) n FROM hidra_prints WHERE COALESCE(discord_id,'') NOT IN (${BANNED_IDS})`).n)
+    +Number(store.row(`SELECT COALESCE(SUM(bytes),0) n FROM hidra_reports WHERE COALESCE(discord_id,'') NOT IN (${BANNED_IDS})`).n);
+  if(used+bytes>storageCapBytes())storageFull(now,"prints e telagens chegaram ao teto (HIDRA_PRINTS_MAX_MB)");
   const since=now-24*3600000;
   const mine=Number(store.row("SELECT COALESCE(SUM(bytes),0) n FROM hidra_prints WHERE created_at>? AND device_id=?",since,device.id).n)
     +Number(store.row("SELECT COALESCE(SUM(bytes),0) n FROM hidra_reports WHERE created_at>? AND device_id=?",since,device.id).n);
-  if(mine+bytes>STORAGE_PC_DAY_BYTES){
-    flood(device,"envios (bytes em 24 h)",now);
-    throw new HidraError(429,"rate_limited","Envios demais hoje.");
-  }
+  // Só recusa (o app tenta de novo mais tarde). Sem APP_FLOOD: aqui chega também quem joga o dia todo.
+  if(mine+bytes>STORAGE_PC_DAY_BYTES)throw new HidraError(429,"rate_limited","Envios demais hoje.");
 }
 // Pedidos entregues no sinal (comando print/teste-menu/report): o envio "pedido" só passa sem intervalo se houver um.
 const asks=new Map();

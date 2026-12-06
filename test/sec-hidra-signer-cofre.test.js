@@ -105,3 +105,63 @@ test("cofre: teto por conta para arquivos não marcados (o cheat marcado continu
     assert.deepEqual(cofre.receive(p.device(),{sha:b.sha,name:"b.exe",gz:zlib.gzipSync(b.exe)}),{stored:true});
   }finally{delete process.env.HIDRA_COFRE_CONTA_MB;}
 });
+
+// ---- 2ª rodada ------------------------------------------------------------------------------------------------------
+test("2ª rodada (item 9): achado com assinatura INVÁLIDA (mesmo com assinante) continua pedindo o arquivo",()=>{
+  const CHEAT=hex("assinado-invalido"),p=pc();
+  ass.addFiles(p.device(),file(CHEAT));
+  const path="C:\\Users\\x\\Downloads\\menu.exe";
+  cofre.fromFindings(p.device(),[{code:"SELF_TAMPER",severity:"high",label:"Adulterado",detail:path,data:{assinatura:"invalida",assinante:"Fulano Corp"}}]);
+  assert.equal(store.row("SELECT reason FROM hidra_samples WHERE sha256=?",CHEAT)?.reason,"alerta");
+});
+
+test("2ª rodada (item 8): arquivo que estouraria o teto da conta nem é pedido (sem reenvio a cada 10 min)",()=>{
+  process.env.HIDRA_COFRE_CONTA_MB="20";
+  try{
+    const p=pc();
+    const mk=(tag,declared)=>{
+      const exe=Buffer.concat([Buffer.from("MZ"+tag),Buffer.alloc(12e6)]);
+      ass.addFiles(p.device(),{files:[{sha256:sha256(exe),name:tag+".exe",path:"C:\\Users\\x\\Downloads\\"+tag+".exe",size:declared??exe.length,signer:"",source:"downloads"}]});
+      cofre.want(sha256(exe),{reason:"pedido",by:org});
+      return {exe,sha:sha256(exe)};
+    };
+    const T=Date.now();
+    const a=mk("c");
+    assert.deepEqual(cofre.asksFor(p.device(),{now:T}),[a.sha]);
+    assert.deepEqual(cofre.receive(p.device(),{sha:a.sha,name:"c.exe",gz:zlib.gzipSync(a.exe)},{now:T}),{stored:true});
+    // Tamanho conhecido e a conta já tem 12 MB: 12 + 12 > 20, nem pede.
+    const b=mk("d");
+    assert.deepEqual(cofre.asksFor(p.device(),{now:T+1000}),[],"não pede o que seria recusado");
+    // Tamanho desconhecido (0): pede uma vez, a recusa grava o tamanho real e o próximo sinal não pede mais.
+    const e=mk("e",0);
+    assert.deepEqual(cofre.asksFor(p.device(),{now:T+2000}),[e.sha]);
+    assert.deepEqual(cofre.receive(p.device(),{sha:e.sha,name:"e.exe",gz:zlib.gzipSync(e.exe)},{now:T+3000}),{stored:false,full:true});
+    assert.equal(store.row("SELECT size FROM hidra_samples WHERE sha256=?",e.sha).size,e.exe.length,"tamanho real gravado na recusa");
+    assert.deepEqual(cofre.asksFor(p.device(),{now:T+11*60000}),[],"10 min depois: não pede de novo");
+    // Marcado como cheat: volta a ser pedido sozinho.
+    ass.addSignature(org,{kind:"hash",value:e.sha,label:"Cheat E",severity:"high"});
+    assert.ok(cofre.asksFor(p.device(),{now:T+22*60000}).includes(e.sha),"marcado: pede de novo");
+    assert.ok(!cofre.asksFor(p.device(),{now:T+33*60000}).includes(b.sha),"o não marcado continua fora");
+  }finally{delete process.env.HIDRA_COFRE_CONTA_MB;}
+});
+
+test("2ª rodada (item 12): o assinante fica no avistamento de cada PC (tela, regras e cofre)",()=>{
+  const DISCORD=hex("discord-exe"),assinado=pc(),semAssinatura=pc();
+  const f=(signer)=>({files:[{sha256:DISCORD,name:"Discord.exe",path:"C:\\Users\\x\\AppData\\Local\\Discord\\Discord.exe",size:100,signer,source:"process"}]});
+  ass.addFiles(assinado.device(),f("Discord Inc."));
+  ass.addFiles(semAssinatura.device(),f(""));
+  assert.equal(store.row("SELECT signer FROM hidra_files WHERE sha256=?",DISCORD).signer,"","o arquivo global continua sem assinante");
+  const mine=ass.filesFor(assinado.id).find(x=>x.sha256===DISCORD);
+  assert.equal(mine.signer,"Discord Inc.","a tela do jogador mostra a assinatura que o PC dele mandou");
+  assert.equal(ass.filesFor(semAssinatura.id).find(x=>x.sha256===DISCORD).signer,"","a de outro PC não vale para ele");
+  // Regra personalizada "fonte = arquivos / assinatura != valida" não dispara no programa assinado.
+  const regras=require("../src/hidra-regras");
+  const parsed=regras.parse(`regra "Arquivo sem assinatura" {\n    nivel = info\n    fonte = arquivos\n    assinatura != valida\n}\n`);
+  assert.equal(parsed.errors.length,0);
+  assert.equal(regras.run(assinado.device(),parsed,{dryRun:true}).length,0,"assinado neste PC: não dispara");
+  assert.equal(regras.run(semAssinatura.device(),parsed,{dryRun:true}).length,1,"sem assinatura neste PC: dispara");
+  // Cofre: a lista mostra o assinante do avistamento.
+  cofre.want(DISCORD,{reason:"pedido",by:org});
+  ass.addFiles(assinado.device(),f("Discord Inc."));
+  assert.equal(cofre.list().find(x=>x.sha256===DISCORD).signer,"Discord Inc.");
+});

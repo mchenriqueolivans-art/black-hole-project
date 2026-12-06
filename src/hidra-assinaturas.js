@@ -304,9 +304,11 @@ function addFiles(device,body,{now=Date.now()}={}){
       store.run(`INSERT INTO hidra_files(sha256,first_name,size,signer,first_seen,last_seen) VALUES(?,?,?,'',?,?)
         ON CONFLICT(sha256) DO UPDATE SET last_seen=excluded.last_seen`,
         sha,name,size,now,now);
-      store.run(`INSERT INTO hidra_file_sightings(sha256,device_id,discord_id,name,path,source,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?)
-        ON CONFLICT(sha256,device_id) DO UPDATE SET last_seen=excluded.last_seen,name=excluded.name,path=excluded.path,source=excluded.source`,
-        sha,device.id,device.discord_id,name,path,source,now,now);
+      // 2ª rodada: o assinante fica no avistamento DESTE PC (migração 46) — a tela do jogador, as regras e o cofre
+      // leem daqui; nunca vira decisão global sobre o arquivo.
+      store.run(`INSERT INTO hidra_file_sightings(sha256,device_id,discord_id,name,path,source,first_seen,last_seen,signer) VALUES(?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(sha256,device_id) DO UPDATE SET last_seen=excluded.last_seen,name=excluded.name,path=excluded.path,source=excluded.source,signer=excluded.signer`,
+        sha,device.id,device.discord_id,name,path,source,now,now,signer);
       accepted++;
       const sig=known.get(sha);
       if(sig){hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:path||name});
@@ -379,12 +381,12 @@ let autoBanNotifier=null;
 function setAutoBanNotifier(fn){autoBanNotifier=fn;}
 /** Arquivos executáveis vistos nos PCs de uma conta (página do jogador). Sem assinatura digital primeiro. */
 function filesFor(discordId,limit=150){
-  return store.all(`SELECT s.sha256,s.name,s.path,s.source,s.first_seen,s.last_seen,f.signer,f.size,
+  return store.all(`SELECT s.sha256,s.name,s.path,s.source,s.first_seen,s.last_seen,s.signer,f.size,
       (SELECT COUNT(DISTINCT discord_id) FROM hidra_file_sightings x WHERE x.sha256=s.sha256) accounts,
       (SELECT id FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) signature_id,
       (SELECT auto_ban FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) auto_ban
     FROM hidra_file_sightings s JOIN hidra_files f ON f.sha256=s.sha256
-    WHERE s.discord_id=? ORDER BY (f.signer='') DESC,s.last_seen DESC LIMIT ?`,String(discordId),limit);
+    WHERE s.discord_id=? ORDER BY (s.signer='') DESC,s.last_seen DESC LIMIT ?`,String(discordId),limit);
 }
 /**
  * Sugestões: vistos em PCs de contas banidas e em no máximo 3 contas, ainda não marcados. Auditoria 2026-12-06: o

@@ -201,7 +201,7 @@ function sourcesFor(device,{now=Date.now(),report=null}={}){
           out.push(normalize({...d},{codigo:f.code,nivel:f.severity,nome_achado:f.label,detalhe:f.detail,quando:new Date(f.last_seen).toISOString()}));
         }
       }else if(s==="db:arquivos"){
-        for(const a of store.all(`SELECT s.sha256,s.name,s.path,s.source,s.last_seen,f.signer FROM hidra_file_sightings s JOIN hidra_files f ON f.sha256=s.sha256 WHERE s.device_id=?`,device.id))
+        for(const a of store.all(`SELECT s.sha256,s.name,s.path,s.source,s.last_seen,s.signer FROM hidra_file_sightings s JOIN hidra_files f ON f.sha256=s.sha256 WHERE s.device_id=?`,device.id))
           out.push(normalize({sha256:a.sha256,nome:a.name,caminho:a.path,origem:a.source,assinante:a.signer,assinatura:a.signer?"valida":"nenhuma",quando:new Date(a.last_seen).toISOString()}));
       }
     }

@@ -124,3 +124,27 @@ test("auditoria 2026-12-06: sem assinatura do dono válida, nada de oferta nem d
   assert.ok(ok&&ok.sig===SIG,"assinado de novo: volta a valer");
   assert.equal(up.signatureOk({...ok,size:ok.size+1}),false,"tamanho diferente não vale");
 });
+
+test("2ª rodada: a versão do índice é normalizada em 3 partes, como na ferramenta de assinatura e no app",()=>{
+  const hd=path.join(DIR,"hidra"),idx=path.join(hd,"HidraAC.json");
+  assert.equal(up.normalizeVersion("1.17.0.0"),"1.17.0");
+  assert.equal(up.normalizeVersion("1.17"),"1.17.0");
+  assert.equal(up.normalizeVersion(" 1.17.0 "),"1.17.0");
+  assert.equal(up.normalizeVersion("1.17.0-beta"),"");
+  assert.equal(up.normalizeVersion("1"),"");
+  // A ferramenta assina "1.17.0" mesmo com o índice dizendo "1.17.0.0", "1.17" ou " 1.17.0 ".
+  const warn=console.warn;console.warn=()=>{};
+  try{
+    for(const raw of ["1.17.0.0","1.17"," 1.17.0 "]){
+      fs.writeFileSync(idx,JSON.stringify({...INDEX,version:raw,sig:SIG}));
+      const i=up.installer(hd);
+      assert.ok(i,raw+": a assinatura confere");
+      assert.equal(i.version,"1.17.0",raw+": oferta e download usam a versão normalizada");
+    }
+    fs.writeFileSync(idx,JSON.stringify({...INDEX,version:"1.17.x",sig:SIG}));
+    assert.equal(up.installer(hd),null,"versão que não é número não vale");
+  }finally{
+    console.warn=warn;
+    fs.writeFileSync(idx,JSON.stringify({...INDEX,sig:SIG}));up.resetLimits();
+  }
+});
