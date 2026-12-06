@@ -654,14 +654,14 @@ function adminPlayer(session,discordId,{tab=""}={}){
   const d=hidra.playerDetail(discordId);
   const base="/admin/hidra/jogador/"+d.discord_id;
   const now=Date.now();
-  const TABS=[["tempo","Linha do tempo"],["prints","Prints"],["avisos","Avisos"],["pc","PC"],["discord","Discord"],["acoes","Ações"]];
+  const TABS=[["tempo","Linha do tempo"],["prints","Prints"],["avisos","Avisos"],["pc","PC"],["discord","Discord"],["arquivos","Arquivos"],["acoes","Ações"]];
   const dc=require("../../src/hidra-discord").forPlayer(d.discord_id);
   const current=TABS.some(([k])=>k===tab)?tab:"tempo";
   const back=base+(current==="tempo"?"":"?aba="+current);
   const reports=require("../../src/hidra-telagem").reportsFor(d.discord_id);
   const events=timeline(d,reports);
   const alerts=d.findings.filter(f=>f.severity==="high"||f.severity==="medium").sort((a,b)=>Number(b.first_seen)-Number(a.first_seen)); // mais recente primeiro
-  const counts={tempo:events.length,prints:d.prints.length,avisos:alerts.filter(f=>f.status==="open").length||alerts.length,pc:d.devices.filter(x=>!x.revoked_at).length,discord:dc.counts.bad+dc.counts.keyword||dc.counts.total};
+  const counts={tempo:events.length,prints:d.prints.length,avisos:alerts.filter(f=>f.status==="open").length||alerts.length,pc:d.devices.filter(x=>!x.revoked_at).length,discord:dc.counts.bad+dc.counts.keyword||dc.counts.total,arquivos:require("./hidra-arquivos").count(d.discord_id)};
   const tabsHtml=`<nav class="bh-hd-ptabs" aria-label="Seções do jogador">${TABS.map(([k,t])=>`<a href="${base}${k==="tempo"?"":"?aba="+k}"${k===current?' aria-current="page"':""}>${h(t)}${k in counts?`<span>${Number(counts[k])}</span>`:""}</a>`).join("")}</nav>`;
   const live=d.devices.find(x=>!x.revoked_at&&x.online)||null;
   const pc=d.devices.find(x=>!x.revoked_at)||null;
@@ -695,6 +695,8 @@ function adminPlayer(session,discordId,{tab=""}={}){
       {hint:"Avisos médios e graves, com o print tirado no momento. “É cheat” não bane, mas o alerta continua contando no Suspeito. Para banir, use \"Marcar como cheater\" no topo."});
   }else if(current==="discord"){
     content=discordTab(session,d,dc,back);
+  }else if(current==="arquivos"){
+    content=require("./hidra-arquivos").tab(session,d.discord_id,back);
   }else if(current==="acoes"){
     const pcs=d.devices.filter(x=>!x.revoked_at).map(x=>`<tr><td><b>${h(x.device_name||"PC")}</b><small class="bh-hd-sub">v${h(x.app_version||"?")}</small></td>
       <td>${h(gameName(x.online?x.game_id:null))}</td><td>${menuButton(session,x,back)}</td></tr>`).join("");
@@ -717,7 +719,6 @@ function adminPlayer(session,discordId,{tab=""}={}){
     </tr>`).join("");
     const J=require("./hidra-jogadores");
     content=J.pcInfoPanel(d.devices)+`${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th>',devices,"Nunca conectou o Hidra AC.",4),{hint:"Teste de menu, banimento e apagar dados ficam na aba Ações.",flush:true})}
-      ${require("./hidra-assinaturas").filesPanel(session,d.discord_id,back)}
       ${panel("Telagem (últimos 7 dias)",telagemList(d.discord_id),{hint:"Relatórios de rastros do PC (diário do disco, Prefetch, BAM, lixeira, downloads, logs de jogo). Saem sozinhos ao abrir o app e quando o jogo abre.",flush:true})}`;
   }
   // Suspeito marcado à mão (Controles do Ao vivo): o motivo fica no topo da página do jogador.

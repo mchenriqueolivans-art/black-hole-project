@@ -55,6 +55,8 @@ function signaturesTab(session,back){
       {hint:"Arquivos raros (no máximo 3 contas), sem assinatura digital, que apareceram em PCs de contas banidas. Confira o nome e o caminho antes de marcar. “Marcar como cheat” só alerta; “Hacker confirmado” bane sozinho quem aparecer com o arquivo depois.",flush:true})
     +discordPanel(session,back)
     +lolDriversPanel()
+    +screensharePanel()
+    +virusTotalPanel()
     +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th>Bane sozinho?</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",8),{hint:"Só bane sozinho o arquivo marcado como \"Hacker confirmado\": quem aparecer com ele depois é banido na hora e a staff recebe o aviso no Discord. Gravidade não bane: \"Marcar como cheat\", texto, nome e alertas graves só alertam. Quem já tinha o arquivo antes da confirmação só vira alerta. Nunca bane arquivo com assinatura digital, nem arquivo visto em mais de 5 contas, nem com a análise pausada. Errou? Remova a assinatura e desbana na página do jogador.",flush:true})
     +probeKeysPanel(session,back)
     +gameExesPanel(session,back)
@@ -70,6 +72,23 @@ function lolDriversPanel(){
   return panel("Drivers de cheat conhecidos (LOLDrivers)",
     `<p><b>${n(i.drivers)}</b> drivers · <b>${n(i.maliciosos)}</b> impressões digitais maliciosas · <b>${n(i.vulneraveis)}</b> vulneráveis · lista de ${h(day)}</p>`,
     {hint:"Lista pública (loldrivers.io) de drivers usados por cheats para entrar no Windows. Driver malicioso vira alerta grave e o cofre pede o arquivo; driver vulnerável (de fabricante, com falha) vira só aviso médio, porque programas normais de overclock também usam alguns. Nenhum bane sozinho. Para atualizar a lista: node scripts/atualizar-loldrivers.js e publicar."});
+}
+/** Nomes do ScreenShare-Signatures (src/hidra-screenshare.js), somados à lista fixa sem repetir. */
+function screensharePanel(){
+  const {panel}=kit();const X=require("../../src/hidra-screenshare").signatures;
+  const nome={processes:"programas",windows:"janelas",drivers:"drivers",modules:"DLLs",devices:"aparelhos",strings:"textos dentro de programas",file_names:"nomes de arquivo"};
+  const partes=Object.entries(X).map(([k,l])=>`<b>${l.length}</b> ${h(nome[k]||k)}`).join(" · ");
+  return panel("Nomes de cheat do ScreenShare-Signatures",`<p>${partes}</p>`,
+    {hint:"Lista do projeto ScreenShare-Signatures (usada com consentimento do autor), escolhida à mão: placas DMA, KMBox/MAKCU, carregadores de driver, spoofers, clientes de cheat. Ficaram de fora palavras soltas e programas normais. Só alerta; nenhum bane sozinho. Para mudar: src/hidra-screenshare.js e publicar."});
+}
+/** VirusTotal no plano grátis (src/hidra-virustotal.js): só impressão digital, até 4 por minuto. */
+function virusTotalPanel(){
+  const {panel}=kit();const i=require("../../src/hidra-virustotal").info();
+  if(!i.ligado)return panel("VirusTotal","<p>Desligado. Para ligar, coloque a variável <code>VIRUSTOTAL_API_KEY</code> no app do site na Square e reinicie.</p>",
+    {hint:"Consulta só a impressão digital do arquivo (nunca manda o arquivo do jogador), no ritmo do plano grátis."});
+  const rows=(i.acusados||[]).map(r=>`<li><b>${h(r.malicious)}/${h(r.total)}</b> ${h(r.label||r.name||"arquivo")} <code class="bh-hd-detail">${h(r.sha256.slice(0,16))}…</code></li>`).join("");
+  return panel("VirusTotal",`<p>Ligado · <b>${h(i.hoje)}</b> de ${h(i.porDia)} consultas hoje · <b>${h(i.fila)}</b> na fila</p>${rows?`<ul>${rows}</ul>`:"<p>Nenhum arquivo acusado ainda.</p>"}`,
+    {hint:"Consulta só a impressão digital (nunca manda o arquivo do jogador), até 4 por minuto. Primeiro o que o cofre pediu, depois programa novo sem assinatura de Downloads/Área de Trabalho/Temp. 5 ou mais antivírus acusando vira alerta (15 ou mais, grave) e o cofre pede o arquivo. Nunca bane sozinho."});
 }
 function exceptionsPanel(session,back){
   const {panel,table}=kit();

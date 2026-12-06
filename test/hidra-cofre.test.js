@@ -140,11 +140,11 @@ test("baixar: só o dono, num .zip com a senha infected; a staff pede o arquivo 
   const cheat=fakeExe(20000),p=pc();
   see(p,cheat,"aimbot.exe");
   // Página do jogador: botão "Pedir o arquivo".
-  const page=await (await get(sStaff,"/admin/hidra/jogador/"+p.id+"?aba=pc")).text();
+  const page=await (await get(sStaff,"/admin/hidra/jogador/"+p.id+"?aba=arquivos")).text();
   assert.match(page,/Pedir o arquivo/);
   assert.equal((await post(sStaff,"/admin/hidra/cofre/pedir",{sha:sha256(cheat)})).status,302);
   assert.equal(store.row("SELECT reason,requested_by FROM hidra_samples WHERE sha256=?",sha256(cheat)).requested_by,staff);
-  assert.match(await (await get(sStaff,"/admin/hidra/jogador/"+p.id+"?aba=pc")).text(),/Pedido ao PC/);
+  assert.match(await (await get(sStaff,"/admin/hidra/jogador/"+p.id+"?aba=arquivos")).text(),/Pedido ao PC/);
   beat(p);
   assert.equal((await upload(p,cheat,{name:"aimbot.exe"})).status,200);
   // Staff comum não baixa nem apaga.

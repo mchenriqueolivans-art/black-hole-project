@@ -16,6 +16,8 @@ const crypto=require("node:crypto");
 const store=require("./store");
 const hidra=require("./hidra-ac");
 const loldrivers=require("./hidra-loldrivers");
+const screenshare=require("./hidra-screenshare");
+const vt=require("./hidra-virustotal");
 
 const KINDS={process:"processes",window:"windows",driver:"drivers",module:"modules",device:"devices",string:"strings",hash:"hashes",file:"file_names"};
 const KIND_LABEL={process:"Programa (processo)",window:"Título de janela",driver:"Driver",module:"DLL no jogo",device:"Aparelho (USB/PCI)",string:"Texto dentro do executável (string)",hash:"Impressão digital do arquivo (SHA-256)",file:"Nome de cheat (arquivo/pasta)"};
@@ -33,6 +35,20 @@ const SOURCES=new Set(["process","driver","module","downloads","desktop","temp"]
 const MAX_FILES_PER_DEVICE=20000;
 const clip=(v,n)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,n);
 
+// ScreenShare-Signatures (2026-12-06): soma à lista fixa sem repetir. Para os tipos comparados por trecho,
+// nome novo que já contém um nome da lista não acrescenta nada (o antigo já pega) e fica de fora. Aparelho é
+// exceção: o app escolhe o trecho mais longo, então VEN_10EE&DEV_7011 entra mesmo havendo VEN_10EE.
+const EXTRA_REV=crypto.createHash("sha256").update(JSON.stringify(screenshare.signatures)).digest("hex").slice(0,6);
+function addExtra(signatures,extra){
+  for(const [k,list] of Object.entries(extra)){
+    const cur=signatures[k]||(signatures[k]=[]);
+    for(const e of list){
+      const m=e.match.toLowerCase();
+      const dup=k==="file_names"||k==="devices"?cur.some(c=>c.match.toLowerCase()===m):cur.some(c=>m.includes(String(c.match).toLowerCase()));
+      if(!dup)cur.push(e);
+    }
+  }
+}
 // ---- política dinâmica ------------------------------------------------------------------------
 let cache=null;
 function invalidate(){cache=null;}
@@ -43,6 +59,7 @@ function policy(){
   const base=hidra.POLICY;
   const signatures={...base.signatures,hashes:[],strings:[]};
   for(const k of ["processes","windows","drivers","modules","devices","file_names"])signatures[k]=[...base.signatures[k]];
+  addExtra(signatures,screenshare.signatures);
   for(const r of rows){
     const list=KINDS[r.kind];
     if(r.kind==="hash")signatures.hashes.push({sha256:r.value,label:r.label,severity:r.severity});
@@ -50,7 +67,7 @@ function policy(){
   }
   const keys=probeKeys().keys;
   const {games,custom}=gameExes();
-  const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys,custom.size||games.some(g=>g.added)?games:0])).digest("hex").slice(0,8);
+  const rev=crypto.createHash("sha256").update(JSON.stringify([rows,keys,EXTRA_REV,custom.size||games.some(g=>g.added)?games:0])).digest("hex").slice(0,8);
   const value={...base,version:base.version+"+"+rev,signatures,menu_probe_keys:keys,games};
   cache={at:Date.now(),value};
   return value;
@@ -237,6 +254,7 @@ function addSignature(adminId,{kind,value,label,severity,autoBan=false},{now=Dat
 }
 function wantSample(sha,reason,by,now){
   try{require("./hidra-cofre").want(sha,{reason,by,now});}catch(error){console.error("[HIDRA] cofre:",error.message);}
+  try{vt.enqueue(sha,{priority:0,reason,now});}catch(error){console.error("[HIDRA] virustotal:",error.message);}
 }
 function removeSignature(adminId,id,{now=Date.now()}={}){
   const r=store.run("UPDATE hidra_signatures SET removed_at=?,removed_by=? WHERE id=? AND removed_at IS NULL",now,String(adminId),Number(id));
@@ -300,6 +318,9 @@ function addFiles(device,body,{now=Date.now()}={}){
       const name=clip(f.name,160),path=clip(f.path,400),signer=clip(f.signer,120);
       const size=Number.isSafeInteger(Number(f.size))&&Number(f.size)>=0?Number(f.size):0;
       const source=SOURCES.has(f.source)?f.source:"process";
+      // VirusTotal (2026-12-06): programa sem assinatura que chega por Downloads/Área de Trabalho/Temp e que o site
+      // nunca viu entra na fila (prioridade 1, depois do que o cofre pediu).
+      const vtNovo=!signer&&source!=="process"&&source!=="driver"&&source!=="module"&&!store.row("SELECT 1 x FROM hidra_files WHERE sha256=?",sha);
       // Auditoria 2026-12-06: o assinante mandado por UM PC não vira dado global do arquivo (um PC qualquer marcava o
       // hash de um cheat como "assinado" e desligava o banimento automático para todos). Ele vale só para este envio.
       store.run(`INSERT INTO hidra_files(sha256,first_name,size,signer,first_seen,last_seen) VALUES(?,?,?,'',?,?)
@@ -311,6 +332,7 @@ function addFiles(device,body,{now=Date.now()}={}){
         ON CONFLICT(sha256,device_id) DO UPDATE SET last_seen=excluded.last_seen,name=excluded.name,path=excluded.path,source=excluded.source,signer=excluded.signer`,
         sha,device.id,device.discord_id,name,path,source,now,now,signer);
       accepted++;
+      if(vtNovo)vt.enqueue(sha,{priority:1,reason:"novo",name,now});
       // Assinatura do painel; se não houver, a lista pública do LOLDrivers (drivers de cheat). Driver só
       // vulnerável alerta mas não vai ao cofre (é arquivo de fabricante, já conhecido).
       const sig=known.get(sha)||loldrivers.lookup(sha);
