@@ -96,11 +96,12 @@
 .bh-ph-qr{flex:none;width:120px;height:120px;padding:8px;border-radius:12px;background:#fff}
 .bh-ph-url{display:block;word-break:break-all;font-weight:700;color:#fff;font-size:var(--bh-text-lg)}
 .bh-ph-live-btns{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
-/* Overlay Live (2026-12-06): o botão abre o link do OBS logo abaixo. */
-.bh-ph-ov{margin-top:.75rem}
-.bh-ph-ov>summary{list-style:none;cursor:pointer;display:inline-flex}
-.bh-ph-ov>summary::-webkit-details-marker{display:none}
-.bh-ph-ov-body{display:grid;gap:.5rem;margin-top:.75rem;padding:1rem;border:1px solid var(--bh-line);border-radius:12px;max-width:560px}
+/* Overlay Live (2026-12-06): botão branco na linha dos outros, com brilho roxo em volta da borda. */
+.bh-ph-ovbtn{box-shadow:0 0 0 2px #a78bfa,0 0 18px 2px rgba(167,139,250,.75);animation:bh-ph-ovglow 2.4s ease-in-out infinite}
+.bh-ph-ovbtn[aria-expanded="true"]{box-shadow:0 0 0 2px #c4b5fd,0 0 26px 4px rgba(167,139,250,.9)}
+@keyframes bh-ph-ovglow{50%{box-shadow:0 0 0 2px #c4b5fd,0 0 28px 5px rgba(167,139,250,.95)}}
+.bh-ph-ov-body{display:grid;gap:.5rem;margin-top:.25rem;padding:1rem;border:1px solid var(--bh-line);border-radius:12px;max-width:560px}
+.bh-ph-ov-body[hidden]{display:none}
 .bh-ph-ov-body p{margin:0}
 .bh-ph-ov-steps{margin:.25rem 0 0;padding-left:1.2rem;color:var(--bh-muted,#a1a1aa);font-size:var(--bh-text-sm);display:grid;gap:.2rem}
 .bh-ph-clicks{display:grid;gap:.55rem;margin:0;padding:0;list-style:none}

@@ -67,15 +67,17 @@ function hubForm(session,hub){
 function overlayLive(handle){
   const path=`/overlay/divulgacao?u=${encodeURIComponent(handle)}`;
   const base=String(require("../../src/config").config.publicBaseUrl||"https://blackholecup.com.br").replace(/\/+$/,"");
-  return `<details class="bh-ph-ov"><summary class="bh-btn">Overlay Live</summary>
-    <div class="bh-ph-ov-body">
+  // Botão fica na linha de Copiar link / Baixar QR; o painel abre logo abaixo (web/ui/player-hub.js).
+  const btn=`<button class="bh-btn bh-ph-ovbtn" type="button" aria-expanded="false" aria-controls="ph-ov-panel" data-ph-ov-toggle>Overlay Live</button>`;
+  const panel=`<div class="bh-ph-ov-body" id="ph-ov-panel" hidden>
       <p class="bh-muted">Um cartão com o seu QR aparece por cima do jogo de 5 em 5 minutos e some sozinho. Ele alterna: Me ajude como criador · Acesse meu Perfil Profissional · Campeonatos valendo prêmios · Acesse meu perfil e todas minhas redes.</p>
       <label class="bh-label" for="ph-ov-link">Link para o OBS</label>
       <input class="bh-input" id="ph-ov-link" readonly value="${h(base+path)}">
       <div class="bh-ph-live-btns"><button class="bh-btn" type="button" data-ph-copy="${h(path)}">Copiar link do OBS</button>
         <a class="bh-btn" data-variant="ghost" href="${h(path)}&amp;teste=1" target="_blank" rel="noopener">Ver prévia</a></div>
       <ol class="bh-ph-ov-steps"><li>No OBS, em <b>Fontes</b>, clique em <b>+</b> e escolha <b>Navegador</b>.</li><li>Cole o link no campo <b>URL</b>, com largura <b>1920</b> e altura <b>1080</b>.</li><li>Confirme. Pronto: o cartão aparece sozinho durante a live.</li></ol>
-    </div></details>`;
+    </div>`;
+  return {btn,panel};
 }
 
 const ACCENT_NAME={roxo:"Roxo",azul:"Azul",rosa:"Rosa",verde:"Verde",laranja:"Laranja",branco:"Branco"};
@@ -88,13 +90,14 @@ function linksPanel(session,account,hub){
       <div class="bh-ph-handle-row"><span>blackholecup.com.br/@</span><input class="bh-input" id="ph-handle" name="handle" value="${h(hub.handle)}" minlength="3" maxlength="20" pattern="[A-Za-z0-9_.]{3,20}" autocomplete="off" spellcheck="false" placeholder="seunick"></div>
       <span class="bh-hint">Criado sozinho com o seu nome do Discord. Se quiser, troque: 3 a 20 letras, números, ponto ou _.</span>
       <div>${c.button({label:"Trocar endereço",type:"submit"})}</div></form>`;
+  const ov=hub.handle?overlayLive(hub.handle):{btn:"",panel:""};
   const page=hub.handle?`<div class="bh-ph-live">
       <img class="bh-ph-qr" src="/@${h(hub.handle)}/qr.svg" width="120" height="120" alt="QR Code da sua página de links" loading="lazy">
       <div><p class="bh-ph-k">No ar</p><a class="bh-ph-url" href="/@${h(hub.handle)}">blackholecup.com.br/@${h(hub.handle)}</a>
-        <div class="bh-ph-live-btns"><button class="bh-btn" data-variant="ghost" type="button" data-ph-copy="/@${h(hub.handle)}">Copiar link</button>
-        <a class="bh-btn" data-variant="ghost" href="/@${h(hub.handle)}/qr.png" download>Baixar QR</a></div>
+        <div class="bh-ph-live-btns"><button class="bh-btn" type="button" data-ph-copy="/@${h(hub.handle)}">Copiar link</button>
+        <a class="bh-btn" href="/@${h(hub.handle)}/qr.png" download>Baixar QR</a>${ov.btn}</div>
         <p class="bh-hint">Coloque na bio do Instagram, TikTok e Twitch. O QR serve para mostrar na live.</p>
-        ${overlayLive(hub.handle)}</div></div>`:"";
+        ${ov.panel}</div></div>`:"";
   const max=Math.max(1,...links.map(l=>st.clicks[l.key]||0));
   const stats=hub.handle?`<div class="bh-ph-box">
       <div class="bh-ph-box-head"><p class="bh-ph-k">Últimos 30 dias <small>só você vê</small></p></div>

@@ -130,6 +130,16 @@
     else window.prompt("Copie o link:",url);
   });
 
+  // ---------- Overlay Live: o botão abre/fecha o painel com o link do OBS ----------
+  document.addEventListener("click",function(ev){
+    var btn=ev.target.closest&&ev.target.closest("[data-ph-ov-toggle]");
+    if(!btn)return;
+    var panel=document.getElementById(btn.getAttribute("aria-controls"));
+    if(!panel)return;
+    panel.hidden=!panel.hidden;
+    btn.setAttribute("aria-expanded",String(!panel.hidden));
+  });
+
   // (2026-12-06) O cartão do jogador agora vem pronto do servidor (/perfil/ID/cartao.png):
   // o mesmo desenho do site e do /perfil do bot. Nada de canvas aqui.
 })();
