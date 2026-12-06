@@ -54,6 +54,7 @@ function signaturesTab(session,back){
     +panel("Arquivos sugeridos",table("Arquivos sugeridos",'<th>Arquivo</th><th>Impressão digital</th><th>Tamanho</th><th>Onde apareceu</th><th></th>',sug,"Nenhuma sugestão agora. Aparecem aqui arquivos sem assinatura digital vistos em PCs de contas banidas.",5),
       {hint:"Arquivos raros (no máximo 3 contas), sem assinatura digital, que apareceram em PCs de contas banidas. Confira o nome e o caminho antes de marcar. “Marcar como cheat” só alerta; “Hacker confirmado” bane sozinho quem aparecer com o arquivo depois.",flush:true})
     +discordPanel(session,back)
+    +lolDriversPanel()
     +panel("Assinaturas ativas",table("Assinaturas",'<th>Tipo</th><th>Valor</th><th>Nome</th><th>Gravidade</th><th>Visto em</th><th>Desde</th><th>Bane sozinho?</th><th></th>',list,"Nenhuma assinatura cadastrada ainda. As fixas do Hidra (Cheat Engine, drivers vulneráveis, aparelhos...) continuam valendo.",8),{hint:"Só bane sozinho o arquivo marcado como \"Hacker confirmado\": quem aparecer com ele depois é banido na hora e a staff recebe o aviso no Discord. Gravidade não bane: \"Marcar como cheat\", texto, nome e alertas graves só alertam. Quem já tinha o arquivo antes da confirmação só vira alerta. Nunca bane arquivo com assinatura digital, nem arquivo visto em mais de 5 contas, nem com a análise pausada. Errou? Remova a assinatura e desbana na página do jogador.",flush:true})
     +probeKeysPanel(session,back)
     +gameExesPanel(session,back)
@@ -61,6 +62,15 @@ function signaturesTab(session,back){
 }
 
 /** Falsos alarmes aprendidos (Fase 1): o que a staff mandou "não avisar mais", com o botão para voltar a avisar. */
+/** Lista pública do LOLDrivers (src/hidra-loldrivers.js): só leitura, atualizada por script. */
+function lolDriversPanel(){
+  const {panel}=kit();const i=require("../../src/hidra-loldrivers").info();
+  const n=v=>Number(v||0).toLocaleString("pt-BR");
+  const day=i.atualizado?String(fmtDayTime(i.atualizado+"T15:00:00Z")).replace(/\s*(,|às|·).*$/,""):"—";
+  return panel("Drivers de cheat conhecidos (LOLDrivers)",
+    `<p><b>${n(i.drivers)}</b> drivers · <b>${n(i.maliciosos)}</b> impressões digitais maliciosas · <b>${n(i.vulneraveis)}</b> vulneráveis · lista de ${h(day)}</p>`,
+    {hint:"Lista pública (loldrivers.io) de drivers usados por cheats para entrar no Windows. Driver malicioso vira alerta grave e o cofre pede o arquivo; driver vulnerável (de fabricante, com falha) vira só aviso médio, porque programas normais de overclock também usam alguns. Nenhum bane sozinho. Para atualizar a lista: node scripts/atualizar-loldrivers.js e publicar."});
+}
 function exceptionsPanel(session,back){
   const {panel,table}=kit();
   const X=require("../../src/hidra-excecoes");
