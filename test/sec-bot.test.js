@@ -195,7 +195,7 @@ test("Hidra AC: painel de download do Discord confere o cargo antes de dar o lin
   const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
   assert.equal(b.custom_id,"hidra:baixar","o botão passa pelo bot (confere o cargo), não é link direto");assert.equal(b.url,undefined);
   assert.equal(b.label,"Baixar Hidra AC");
-  assert.match(e.image.url,/hidra-logo-roxa\.webp$/);
+  assert.match(e.image.url,/hidra-anticheater\.webp$/);
   assert.match(e.footer.text,/1\.9\.0/);
   assert.deepEqual(p.allowedMentions,{parse:[]});
   const semInst=bot._test.hidraDownloadPanel("https://exemplo.test",null).embeds[0].toJSON();

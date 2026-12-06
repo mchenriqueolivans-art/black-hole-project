@@ -189,8 +189,10 @@ function hidraDownloadPanel(baseUrl,inst) {
     ].join("\n"))
     .addFields(
       {name:"💻 Sistema",value:"Windows 10 e 11 (64 bits)",inline:true},
-      {name:"🛡️ Seguro",value:"Não mexe no jogo",inline:true})
-    .setImage(`${baseUrl}/images/hidra-logo-roxa.webp`)
+      {name:"🛡️ Seguro",value:"Não mexe no jogo",inline:true},
+      {name:"🔒 Download",value:"Só a organização (ADM e cargo liberado)",inline:true})
+    // Logo nova (dono, 2026-12-05): a mesma da página /hidra do site.
+    .setImage(`${baseUrl}/images/hidra-anticheater.webp`)
     .setFooter({text:`Hidra AC${version}`});
   const row=new ActionRowBuilder().addComponents(
     // Botão comum (não link): o bot confere o cargo antes de entregar o link (dono, 2026-12-02).
