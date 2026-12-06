@@ -409,6 +409,38 @@
 .bh-set.is-tabs .bh-set-flash{margin:0 0 1.25rem}
 .bh-set.is-tabs .bh-set-save{background:#050507}
 .bh-set-off{display:none!important}
+.bh-set.is-tabs .bh-set-h.bh-set-subh{margin-top:1.75rem;padding-top:1.5rem;border-top:1px solid #27272a}
+.bh-set.is-tabs .bh-set-subh h2{font-size:1.15rem}
+.bh-set-links-extra{margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid #27272a}
+/* Carreira em cartões (dono, 2026-12-06: "tá feio que dói", "dá pra entender nada"): capa do jogo, apelido grande,
+   ID · plataforma · região, botão Editar à direita e "Adicionar perfil de jogo" como cartão tracejado. */
+.bh-set.is-tabs .bh-career-list{display:grid;gap:.85rem}
+.bh-set.is-tabs .bh-career-item,.bh-set.is-tabs .bh-career-item+.bh-career-item{position:relative;margin:0;padding:0;border:1px solid #27272a;border-radius:16px;background:linear-gradient(135deg,#0c0a14,#09090b 60%);overflow:hidden}
+.bh-set.is-tabs .bh-career-item:hover{border-color:#3f3f46}
+.bh-set.is-tabs .bh-career-item-head{position:relative;display:flex;align-items:center;gap:1rem;padding:1rem 9.5rem 1rem 1rem}
+.bh-set.is-tabs .bh-career-cover{flex:none;width:64px;height:64px;border-radius:14px;object-fit:cover;border:1px solid rgba(167,139,250,.35);box-shadow:0 8px 22px -12px rgba(124,58,237,.9)}
+.bh-set.is-tabs .bh-career-item-head>img:not(.bh-career-cover){position:absolute;left:calc(1rem + 44px);top:calc(1rem + 40px);width:28px;height:28px;border:2px solid #09090b;border-radius:50%;object-fit:cover}
+.bh-set.is-tabs .bh-career-item-head div{display:grid;gap:.15rem;min-width:0}
+.bh-set.is-tabs .bh-career-item-head strong{color:#a78bfa;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.bh-set.is-tabs .bh-career-item-head span{color:#fff;font-size:1.25rem;font-weight:800;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-set.is-tabs .bh-career-meta{color:#a1a1aa;font-size:.85rem}
+.bh-set.is-tabs .bh-career-item .bh-dash-edit{padding:0}
+.bh-set.is-tabs .bh-career-item .bh-dash-edit>summary{position:absolute;top:calc(1rem + 32px - 1.15rem);right:1rem;margin:0;min-height:2.3rem;padding:0 .95rem;display:inline-flex;align-items:center;gap:.4rem;border:1px solid #3f3f46;border-radius:10px;background:#18181b;color:#fff;font-weight:600;font-size:.9rem}
+.bh-set.is-tabs .bh-career-item .bh-dash-edit>summary::before{content:"\270E";transform:none;color:#c4b5fd}
+.bh-set.is-tabs .bh-career-item .bh-dash-edit>summary:hover{border-color:#7c3aed;background:#1c1530}
+.bh-set.is-tabs .bh-career-item .bh-dash-edit[open]>summary{background:#7c3aed;border-color:#a78bfa}
+.bh-set.is-tabs .bh-career-item .bh-dash-edit[open]>summary::before{content:"\2715";transform:none;color:#fff}
+.bh-set.is-tabs .bh-career-item .bh-dash-editor{max-width:none;padding:1.1rem 1rem 1.25rem;border-top:1px solid #27272a;background:#050507}
+.bh-set.is-tabs .bh-career-add{margin-top:.85rem;padding:0;border:1.5px dashed #3f3f46;border-radius:16px;background:transparent}
+.bh-set.is-tabs .bh-career-add:hover{border-color:#7c3aed}
+.bh-set.is-tabs .bh-career-add>summary{justify-content:center;min-height:3.6rem;padding:.6rem 1rem;color:#e4e4e7}
+.bh-set.is-tabs .bh-career-add>summary::before{content:"+";display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;margin-right:.6rem;border-radius:50%;background:#7c3aed;color:#fff;font-weight:700}
+.bh-set.is-tabs .bh-career-add[open]>summary{border-bottom:1px solid #27272a}
+.bh-set.is-tabs .bh-career-add .bh-dash-editor{max-width:none;padding:1.1rem 1rem 1.25rem}
+@media (max-width:560px){
+  .bh-set.is-tabs .bh-career-item-head{padding-right:1rem}
+  .bh-set.is-tabs .bh-career-item .bh-dash-edit>summary{position:static;margin:0 1rem 1rem;justify-content:center;display:flex}
+}
 @media (max-width:860px){
   .bh-set-layout{grid-template-columns:minmax(0,1fr);gap:1rem;scroll-margin-top:7rem}
   .bh-set-side{position:static}

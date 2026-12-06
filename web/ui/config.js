@@ -183,6 +183,32 @@
   });
   if(tabs.length<2)return;
 
+  // Redes + Página de links numa aba só (dono, 2026-12-06: "Redes e página de links serão 1 só").
+  // Ordem: endereço e QR → redes sociais (formulário do perfil, botão Salvar alterações) → visitas, botões extras e cor.
+  // Cada bloco continua salvando no seu próprio formulário; só muda o lugar na tela.
+  var byId=function(id){return tabs.filter(function(x){return x.id===id;})[0];};
+  var tRedes=byId("redes"),tLinks=byId("links");
+  if(form&&tRedes&&tLinks&&tRedes.inForm&&!tLinks.inForm){
+    var linksSec=tLinks.els[0],grid=linksSec.querySelector(".bh-ph-links-grid"),extra=null;
+    if(grid&&grid.children.length>1){
+      extra=doc.createElement("section");extra.className="bh-set-sec bh-set-links-extra";
+      var grid2=doc.createElement("div");grid2.className=grid.className;
+      while(grid.children.length>1)grid2.appendChild(grid.children[1]);
+      extra.appendChild(grid2);
+    }
+    form.parentNode.insertBefore(linksSec,form);
+    if(extra)form.parentNode.insertBefore(extra,form.nextSibling);
+    tRedes.els[0].classList.add("bh-set-subh");
+    tLinks.els=[linksSec].concat(tRedes.els,extra?[extra]:[]);
+    tLinks.inForm=true;
+    var lh=linksSec.querySelector(".bh-set-h h2"),lp=linksSec.querySelector(".bh-set-h p"),ls=tLinks.link.querySelector("span");
+    if(lh)lh.textContent="Redes e links";
+    if(lp)lp.textContent="Seu endereço com QR Code, suas redes e os botões extras. Tudo aparece no seu perfil e na sua página de links.";
+    if(ls)ls.textContent="Redes e links";
+    tRedes.link.parentNode.removeChild(tRedes.link);
+    tabs.splice(tabs.indexOf(tRedes),1);
+  }
+
   // Layout: menu (aside) na esquerda, conteúdo na direita.
   var layout=doc.createElement("div"),side=doc.createElement("aside"),main=doc.createElement("div");
   layout.className="bh-set-layout";side.className="bh-set-side";main.className="bh-set-main";
@@ -192,6 +218,33 @@
   while(layout.nextSibling)main.appendChild(layout.nextSibling);
   layout.appendChild(side);layout.appendChild(main);
   root.classList.add("is-tabs");
+
+  // Carreira mais clara (dono, 2026-12-06: "dá pra entender nada"): cada jogo vira um cartão com a capa
+  // oficial do jogo, o apelido em destaque e ID · plataforma · região tirados do próprio formulário.
+  var careerHead=doc.getElementById("carreira"),careerText=careerHead&&careerHead.querySelector("p");
+  if(careerText)careerText.textContent="Cada jogo que você joga vira um cartão com o seu apelido, ID e plataforma. Isso aparece no seu perfil.";
+  [].slice.call(root.querySelectorAll(".bh-career-item")).forEach(function(item){
+    var f=item.querySelector(".bh-career-form"),head=item.querySelector(".bh-career-item-head");
+    if(!f||!head)return;
+    var val=function(n){
+      var el=f.querySelector('[name="'+n+'"]');if(!el)return "";
+      if(el.tagName==="SELECT")return el.value&&el.selectedIndex>=0?el.options[el.selectedIndex].text:"";
+      return String(el.value||"").trim();
+    };
+    var game=val("game");
+    if(/^[a-z0-9-]{2,40}$/.test(game)){
+      var cover=doc.createElement("img");
+      cover.className="bh-career-cover";cover.src="/images/jogo-"+game+"-chip.webp";cover.alt="";cover.width=64;cover.height=64;cover.loading="lazy";
+      cover.onerror=function(){if(cover.parentNode)cover.parentNode.removeChild(cover);};
+      head.insertBefore(cover,head.firstChild);
+    }
+    var box=head.querySelector("div"),meta=[val("ingame_id")?"ID "+val("ingame_id"):"",val("platform"),val("region")].filter(Boolean);
+    if(box){
+      var m=doc.createElement("small");m.className="bh-career-meta";
+      m.textContent=meta.length?meta.join(" · "):"Sem ID nem plataforma ainda";
+      box.appendChild(m);
+    }
+  });
 
   var current=null;
   function tabOf(el){
