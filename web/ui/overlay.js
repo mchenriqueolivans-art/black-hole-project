@@ -47,9 +47,11 @@
   };
   // Cartão: sem posição arrastada, o canto (p) dos links antigos decide. Altura por tamanho.
   const ALTURA_CARTAO={p:198,m:258,g:318};
-  const cartaoPadrao=(fmt,p,tam)=>{
-    const W=fmt==="v"?1080:1920,H=fmt==="v"?1920:1080,m=40,alt=ALTURA_CARTAO[tam]||258;
+  const cartaoPadrao=(fmt,p,tam,medida)=>{
+    const W=fmt==="v"?1080:1920,H=fmt==="v"?1920:1080,m=40,alt=medida||ALTURA_CARTAO[tam]||258;
     const baixo=H-m-alt;
+    // Em pé (live no celular): começa no meio, longe dos comentários e da barra de baixo.
+    if(fmt==="v")return [W/2,Math.round(H*.3),100,"c"];
     return {id:[W-m,baixo,100,"d"],ie:[m,baixo,100,"e"],sd:[W-m,m,100,"d"],se:[m,m,100,"e"]}[p]||[W-m,baixo,100,"d"];
   };
   const IDS="marca|canal|titulo|relogio|cartas|cartao|rede-ig|rede-tt|rede-yt|rede-tw|rede-kk|rede-dc|rede-xx";
@@ -99,7 +101,8 @@
     const custom=lerLay(cena.dataset.lay);
     if(cena.classList.contains("bh-sc--cartao")){
       const card=cena.querySelector(".bh-ov-card");
-      return {cartao:custom.cartao||cartaoPadrao(fmt,cena.dataset.p,card?.dataset.tam)};
+      // A altura real do cartão muda com o modelo (o vertical é bem mais alto).
+      return {cartao:custom.cartao||cartaoPadrao(fmt,cena.dataset.p,card?.dataset.tam,card?.offsetHeight)};
     }
     const base=LAYOUTS[fmt][cena.dataset.layout]||LAYOUTS[fmt].A;
     const pos=Object.fromEntries(Object.entries(base).filter(([k])=>k!=="redes").map(([k,v])=>[k,[...v]]));
@@ -127,8 +130,17 @@
   };
 
   /* ---------- Cartão de divulgação ---------- */
+  // Saída: com "buraco", um buraco negro abre atrás do cartão e o puxa girando (1,5 s).
+  const SAIDA_MS=1500;
+  const sairCartao=(card,saida,depois=()=>{})=>{
+    const caixa=card.closest(".bh-sc-el");
+    const sumir=()=>{card.style.transition="none";card.classList.remove("is-on");void card.offsetWidth;card.style.transition="";};
+    if(saida!=="buraco"||!caixa){card.classList.remove("is-on");setTimeout(depois,700);return;}
+    caixa.classList.add("is-saindo");
+    setTimeout(()=>{sumir();caixa.classList.remove("is-saindo");depois();},SAIDA_MS);
+  };
   // Mostra o cartão por `duracao` ms a cada `intervalo` ms.
-  const rodarCartao=(card,{duracao,intervalo,primeiro})=>{
+  const rodarCartao=(card,{duracao,intervalo,primeiro,saida})=>{
     const msg=card.querySelector(".bh-ov-msg");
     let vez=0,esconder=0;
     card.style.setProperty("--bh-ov-dur",duracao+"ms");
@@ -141,7 +153,9 @@
       void card.offsetWidth; // reinicia a barra de tempo
       card.classList.add("is-on");
       clearTimeout(esconder);
-      esconder=setTimeout(()=>card.classList.remove("is-on"),duracao);
+      // A saída do buraco negro começa antes, para o cartão sumir no tempo escolhido.
+      const antes=saida==="buraco"?SAIDA_MS:0;
+      esconder=setTimeout(()=>sairCartao(card,saida),Math.max(1000,duracao-antes));
     };
     setTimeout(()=>{mostrar();setInterval(mostrar,intervalo);},primeiro);
   };
@@ -151,7 +165,7 @@
     posicionar(palco);
     const duracao=Math.max(5,Number(body.dataset.duracao)||15)*1000;
     const intervalo=Math.max(duracao+5000,(Number(body.dataset.intervalo)||300)*1000);
-    rodarCartao(card,{duracao,intervalo,primeiro:body.hasAttribute("data-teste")?800:3000});
+    rodarCartao(card,{duracao,intervalo,primeiro:body.hasAttribute("data-teste")?800:3000,saida:palco.dataset.saida});
     return;
   }
 
@@ -283,6 +297,7 @@
     return {
       aff:Boolean(codigo)&&d.get("afiliado")==="1",
       a:String(d.get("a")||"300"),dur:String(d.get("d")||"15"),
+      mod:String(d.get("mod")||"1"),saida:String(d.get("saida")||"buraco"),celular:d.get("celular")==="1",
       t:String(d.get("t")||"").trim().slice(0,48),
       fmt,min,ate,
       n:String(d.get("n")||"").trim().replace(/^@+/,"").slice(0,30),
@@ -307,7 +322,7 @@
     const p=new URLSearchParams();
     if(id==="cartao"){
       if(o.aff)p.set("c",codigo);
-      p.set("a",o.a);p.set("d",o.dur);p.set("fmt",o.fmt);
+      p.set("a",o.a);p.set("d",o.dur);p.set("fmt",o.fmt);p.set("mod",o.mod);p.set("saida",o.saida);
       if(o.t)p.set("t",o.t);
       if(o.clay)p.set("lay",o.clay);
       const cfgCartao=escreverCfg(Object.fromEntries(Object.entries(lerCfg(o.cfg)).filter(([k])=>k==="cartao")));
@@ -339,6 +354,13 @@
     form.querySelectorAll("[data-show]").forEach(g=>{g.hidden=!g.dataset.show.split(" ").includes(ativa);});
     rotular("[data-ovs-layout-nome]","layout");
     rotular("[data-ovs-estilo-nome]","estilo");
+    rotular("[data-ovs-mod-nome]","mod");
+    // Prévia no celular: só no formato em pé.
+    const noCelular=o.fmt==="v"&&o.celular;
+    form.querySelector("[data-so-vertical]").hidden=o.fmt!=="v";
+    tela.classList.toggle("is-celular",noCelular);
+    const ui=gerador.querySelector("[data-celular]");
+    if(ui){ui.hidden=!noCelular;ui.querySelector("[data-celular-canal]").textContent=o.n||"seucanal";}
     CENAS.forEach(c=>rotular(`[data-ovs-fundo-nome="${c}"]`,"fundo_"+c));
 
     // Cartão.
@@ -346,7 +368,7 @@
     if(palco){
       fc.dataset.fmt=o.fmt;palco.dataset.fmt=o.fmt;palco.dataset.lay=o.clay;palco.dataset.cfg=o.cfg;
       const card=palco.querySelector(".bh-ov-card");
-      card.dataset.aff=o.aff?"1":"0";
+      card.dataset.aff=o.aff?"1":"0";card.dataset.mod=o.mod;palco.dataset.saida=o.saida;
       const msg=card.querySelector(".bh-ov-msg");
       if(msg)msg.textContent=o.t||"Campeonatos valendo prêmio";
       posicionar(palco);encaixar(fc);
@@ -534,6 +556,16 @@
     gravarPosicao(selecionado,p);
   });
 
+  // "Ver a saída": mostra o cartão entrando e saindo uma vez, do jeito que vai ficar no OBS.
+  gerador.querySelector("[data-ver-saida]")?.addEventListener("click",()=>{
+    const fc=quadro("cartao"),card=fc?.querySelector(".bh-ov-card");
+    if(!card||fc.classList.contains("is-demo"))return;
+    selecionado=null;marcarSelecao();
+    fc.classList.add("is-demo");card.classList.remove("is-on");
+    setTimeout(()=>card.classList.add("is-on"),60);
+    setTimeout(()=>sairCartao(card,ler().saida,()=>{fc.classList.remove("is-demo");card.classList.remove("is-on");}),1700);
+  });
+
   const trocarAba=id=>{
     ativa=id;selecionado=null;fecharPop();
     abas.forEach(b=>b.setAttribute("aria-selected",String(b.dataset.ovsTab===id)));
@@ -551,7 +583,7 @@
     });
   });
   // Texto, redes, estilo, fundo e layout só mudam a aparência: não reiniciam contagem nem cartas.
-  const soVisual=new Set(["n","t","estilo","layout",...CENAS.map(c=>"fundo_"+c),...REDES,...REDES.map(r=>"on_"+r)]);
+  const soVisual=new Set(["n","t","estilo","layout","mod","saida","celular",...CENAS.map(c=>"fundo_"+c),...REDES,...REDES.map(r=>"on_"+r)]);
   form.addEventListener("input",e=>{
     const nome=e.target.name||"";
     // Escreveu o perfil: a rede liga sozinha.

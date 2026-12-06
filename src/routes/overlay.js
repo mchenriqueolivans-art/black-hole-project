@@ -119,7 +119,12 @@ const DURACOES=[[10,"10 segundos"],[15,"15 segundos"],[20,"20 segundos"],[30,"30
 const MENSAGENS_PADRAO=["Campeonatos valendo prêmio","Monte seu time e se inscreva","Otimizador Hermes e anti-cheat Hidra"];
 // p (canto) e tam ficaram dos links antigos: sem posição arrastada, o canto escolhe o lugar.
 const CANTOS=["id","ie","sd","se"];
-const PADRAO={a:300,d:15,p:"id",tam:"m"};
+const PADRAO={a:300,d:15,p:"id",tam:"m",mod:1,saida:"buraco"};
+// Modelos do cartão (overlay.css). O 2 é o vertical, pensado para live no celular.
+const MODELOS_CARTAO=[[1,"Clássico"],[2,"Vertical"],[3,"Pílula"],[4,"Ingresso"],[5,"Neon"],
+  [6,"Vidro"],[7,"Holográfico"],[8,"Órbita"],[9,"Faixa"],[10,"Mínimo"]];
+// Como o cartão sai: puxado por um buraco negro ou sumindo de leve.
+const SAIDAS=[["buraco","Buraco negro puxando"],["simples","Some de leve"]];
 
 function lerOpcoes(sp){
   const d=inteiro(sp.get("d"),5,60,PADRAO.d);
@@ -129,13 +134,16 @@ function lerOpcoes(sp){
   const p=CANTOS.includes(sp.get("p"))?sp.get("p"):PADRAO.p;
   const tam=["p","m","g"].includes(sp.get("tam"))?sp.get("tam"):PADRAO.tam;
   const fmt=sp.get("fmt")==="v"?"v":"h";
-  return {a,d,p,tam,fmt,lay:layLimpo(sp.get("lay")),cfg:cfgLimpo(sp.get("cfg")),t:textoLimpo(sp.get("t")),c:codigoValido(sp.get("c")),teste};
+  const mod=inteiro(sp.get("mod"),1,MODELOS_CARTAO.length,PADRAO.mod);
+  const saida=SAIDAS.some(([v])=>v===sp.get("saida"))?sp.get("saida"):PADRAO.saida;
+  return {a,d,p,tam,fmt,mod,saida,lay:layLimpo(sp.get("lay")),cfg:cfgLimpo(sp.get("cfg")),t:textoLimpo(sp.get("t")),c:codigoValido(sp.get("c")),teste};
 }
 
 function cartaoHtml(o,dest,{ambos=false}={}){
   const mensagens=o.t?[o.t]:MENSAGENS_PADRAO;
   const aff=Boolean(o.c);
-  return `<div class="bh-ov-card" data-tam="${h(o.tam)}" data-aff="${aff?"1":"0"}">
+  return `<div class="bh-ov-card" data-tam="${h(o.tam)}" data-mod="${o.mod}" data-aff="${aff?"1":"0"}">
+  <i class="bh-ov-anel" aria-hidden="true"></i>
   <div class="bh-ov-qr">${qrPar(dest.site,{aff,ambos})}</div>
   <div class="bh-ov-info">
     <div class="bh-ov-brand"><img src="${assetUrl("images/icone-blackhole-192.png")}" alt="" width="40" height="40"><span>BLACK HOLE</span></div>
@@ -144,10 +152,11 @@ function cartaoHtml(o,dest,{ambos=false}={}){
     <p class="bh-ov-link">${linkPar(dest.site,{aff,ambos})}</p>
     <span class="bh-ov-bar" aria-hidden="true"><i></i></span>
   </div>
-</div>`;
+</div>
+<div class="bh-ov-buraco" aria-hidden="true"><i class="bh-ov-buraco-disco"></i><i class="bh-ov-buraco-nucleo"></i></div>`;
 }
 /** Palco transparente (1920x1080 ou 1080x1920) com a caixa do cartão. */
-const palcoCartao=(o,dest,{ambos=false,extra=""}={})=>`<div class="bh-sc bh-sc--cartao" data-fmt="${h(o.fmt)}" data-p="${h(o.p)}" data-lay="${h(o.lay)}" data-cfg="${h(o.cfg)}">${extra}
+const palcoCartao=(o,dest,{ambos=false,extra=""}={})=>`<div class="bh-sc bh-sc--cartao" data-fmt="${h(o.fmt)}" data-p="${h(o.p)}" data-saida="${h(o.saida)}" data-lay="${h(o.lay)}" data-cfg="${h(o.cfg)}">${extra}
   <div class="bh-sc-el" data-el="cartao">${cartaoHtml(o,dest,{ambos})}</div>
 </div>`;
 
@@ -307,6 +316,20 @@ function cenaPage(req,o){
 }
 
 /* ---------- Gerador em abas (/overlay) ---------- */
+/* Interface de uma live vertical, genérica (sem marca de app nenhum), por cima da prévia
+ * em pé: mostra o que os comentários, o botão Seguir e a barra de baixo escondem. */
+const COMENTARIOS=[["luna.gg","bora começar!! 🔥"],["kaio_fps","qual o link do campeonato?"],["mari","entrei pelo QR 👀"],["zeca77","manda o @ do discord"],["drk.void","GG demais"]];
+const celularUi=()=>`<div class="bh-celular" data-celular hidden aria-hidden="true">
+  <div class="bh-celular-topo">
+    <span class="bh-celular-perfil"><i class="bh-celular-avatar"></i><span><b data-celular-canal>seucanal</b><small>9.999 curtidas</small></span><em>Seguir</em></span>
+    <span class="bh-celular-direita"><i></i><i></i><i></i><small>1,2 mil</small><b>✕</b></span>
+  </div>
+  <div class="bh-celular-chips"><span>🏆 Ranking diário</span><span>Explorar</span></div>
+  <div class="bh-celular-meta"><span>Meta de seguidores</span><b>7/9</b><i></i></div>
+  <ul class="bh-celular-chat">${COMENTARIOS.map(([nome,texto])=>`<li><i class="bh-celular-mini"></i><span><b>${h(nome)}</b>${h(texto)}</span></li>`).join("")}
+    <li class="bh-celular-entrou"><i class="bh-celular-mini"></i><span><b>novo_player</b>entrou</span></li></ul>
+  <div class="bh-celular-base"><span>Adicionar comentário…</span><i>🎁</i><i>🌹</i><i>↗</i></div>
+</div>`;
 const opcoesHtml=(lista,atual)=>lista.map(([valor,texto])=>`<option value="${h(valor)}"${String(valor)===String(atual)?" selected":""}>${h(texto)}</option>`).join("");
 const campo=(label,conteudo,extra="")=>`<label class="bh-ovs-field"${extra}><span>${h(label)}</span>${conteudo}</label>`;
 const botoesRadio=(nome,lista,atual,classe="bh-ovs-modelos")=>`<div class="${classe}">${lista.map(([v,t,desc])=>
@@ -343,12 +366,20 @@ function generatorPage(req,session){
         <label><input type="radio" name="fmt" value="h" checked><span>Deitado 16:9</span></label>
         <label><input type="radio" name="fmt" value="v"><span>Em pé 9:16</span></label>
       </div>
+      <label class="bh-ovs-check bh-ovs-celular-op" data-so-vertical hidden><input type="checkbox" name="celular" value="1" checked><span>Ver como fica no celular (live vertical)</span></label>
       <div class="bh-ovs-group" data-show="cartao">
         <div class="bh-ovs-row">
           ${campo("Frequência",`<select name="a">${opcoesHtml(INTERVALOS,PADRAO.a)}</select>`)}
           ${campo("Tempo na tela",`<select name="d">${opcoesHtml(DURACOES,PADRAO.d)}</select>`)}
         </div>
         ${campo("Frase (opcional)",`<input type="text" name="t" maxlength="48" placeholder="Sem frase, alterna 3 frases">`)}
+        <fieldset class="bh-ovs-set"><legend>Modelo do cartão <span data-ovs-mod-nome>1 · Clássico</span></legend>
+          ${botoesRadio("mod",MODELOS_CARTAO,PADRAO.mod,"bh-ovs-modelos bh-ovs-modelos--5")}
+        </fieldset>
+        <div class="bh-ovs-row">
+          ${campo("Saída",`<select name="saida">${opcoesHtml(SAIDAS,PADRAO.saida)}</select>`)}
+          <button type="button" class="bh-ovs-sorte" data-ver-saida>▶ Ver a saída</button>
+        </div>
       </div>
       ${["inicio","volto","fim"].map(tipo=>`<fieldset class="bh-ovs-set" data-show="${tipo}" hidden><legend>Fundo <span data-ovs-fundo-nome="${tipo}">${FUNDO_PADRAO} · ${h(FUNDOS[FUNDO_PADRAO-1][1])}</span></legend>
         ${botoesRadio("fundo_"+tipo,FUNDOS,FUNDO_PADRAO,"bh-ovs-modelos bh-ovs-modelos--5")}</fieldset>`).join("")}
@@ -385,6 +416,7 @@ function generatorPage(req,session){
     <div class="bh-ovs-stage">
       <div class="bh-ovs-obsbar" aria-hidden="true"><i></i><i></i><i></i><span>OBS · Prévia · <b data-ovs-cena>Cartão QR</b></span><em>● AO VIVO</em></div>
       <div class="bh-ovs-screen" data-ovs-screen>${quadros}
+        ${celularUi()}
         <div class="bh-ovs-pop" data-pop hidden role="dialog" aria-label="Configurar caixa">
           <div class="bh-ovs-pop-topo"><b data-pop-nome>Título</b><button type="button" class="bh-ovs-pop-x" data-pop-fechar aria-label="Fechar">✕</button></div>
           <label class="bh-ovs-pop-linha" data-pop-fonte><span>Fonte</span><select data-pop-campo="f">${popFontes}</select></label>
