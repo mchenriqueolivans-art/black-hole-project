@@ -18,7 +18,7 @@ const nomeDe=(lista,id)=>(lista.find(([k])=>k===id)||[])[1]||"";
 const ABAS=[["fundo","Fundo"],["moldura","Moldura"],["nome","Nome"],["medalhas","Medalhas"]];
 
 function fundoHtml(id){
-  return `<span class="bh-look-fundo" data-fundo="${h(id)}" aria-hidden="true"><i></i><i></i><i></i></span>`;
+  return `<span class="bh-look-fundo" data-bh-vista data-fundo="${h(id)}" aria-hidden="true"><i></i><i></i><i></i></span>`;
 }
 
 function appearancePage(session,{saved=false,error=""}={}){
@@ -71,7 +71,7 @@ function appearancePage(session,{saved=false,error=""}={}){
 
       <div class="bh-ap-main">
         <div class="bh-ap-prev" aria-label="Prévia do seu perfil">
-          <span class="bh-look-fundo" data-fundo="${h(look.fundo)}" data-ap-prev="fundo" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}" data-ap-prev="fundo" aria-hidden="true"><i></i><i></i><i></i></span>
           <span class="bh-ap-prev-ava bh-hx-ava bh-look-ava" data-moldura="${h(look.moldura)}" data-ap-prev="moldura"><img src="${h(avatar)}" alt="" width="102" height="102" referrerpolicy="no-referrer"></span>
           <span class="bh-ap-prev-who">
             <span class="bh-look-nome bh-ap-prev-nome" data-efeito="${h(look.efeito)}" data-ap-prev="efeito">${nome}</span>

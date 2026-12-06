@@ -568,29 +568,38 @@
 /* no perfil o cartão é vidro: o fundo escolhido aparece por baixo do conteúdo */
 .bh-hx-card>.bh-look-fundo{opacity:.95}
 
-/* Moldura da foto */
-.bh-look-ava[data-moldura="neon"] img{border-color:#d8ccff;animation:bh-look-neon 2.2s ease-in-out infinite}
-@keyframes bh-look-neon{0%,100%{box-shadow:0 0 0 3px #a78bfa,0 0 16px 3px rgba(139,92,246,.55)}50%{box-shadow:0 0 0 3px #d8ccff,0 0 32px 9px rgba(139,92,246,.95)}}
-.bh-look-ava[data-moldura="fogo"] img{border-color:#facc15;box-shadow:0 0 0 3px #f97316,0 0 0 6px rgba(250,204,21,.85),0 0 26px 8px rgba(249,115,22,.6)}
-.bh-look-ava[data-moldura="gelo"] img{border-color:#e0f2fe;box-shadow:0 0 0 3px #38bdf8,0 0 0 6px rgba(224,242,254,.8),0 0 26px 8px rgba(56,189,248,.55)}
-.bh-look-ava[data-moldura="buraco"]>svg{display:none}
-.bh-look-ava[data-moldura="buraco"] img{border-color:#d8ccff;box-shadow:0 0 0 3px #000,0 0 22px 6px rgba(167,139,250,.8)}
-.bh-look-ava[data-moldura="buraco"]::before{content:"";position:absolute;inset:-8%;border-radius:50%;
-  background:conic-gradient(from 0deg,transparent,#d8ccff 10%,#7c3aed 22%,transparent 40%,transparent 55%,#a78bfa 65%,#fff 72%,#4c1d95 85%,transparent);
-  -webkit-mask:radial-gradient(circle,transparent 58%,#000 62%,#000 72%,transparent 78%);mask:radial-gradient(circle,transparent 58%,#000 62%,#000 72%,transparent 78%);
-  animation:bh-ph-spin 4s linear infinite}
+/* Moldura da foto: todas animadas (o anel ::before gira; a foto pulsa) */
+.bh-look-ava[data-moldura]:not([data-moldura="nenhuma"])>svg{display:none}
+.bh-look-ava[data-moldura]:not([data-moldura="nenhuma"])::before{content:"";position:absolute;inset:-7%;border-radius:50%;pointer-events:none;
+  -webkit-mask:radial-gradient(circle,transparent 60%,#000 63%,#000 72%,transparent 76%);mask:radial-gradient(circle,transparent 60%,#000 63%,#000 72%,transparent 76%);
+  animation:bh-ph-spin 3.5s linear infinite}
+.bh-look-ava[data-moldura="neon"]::before{background:repeating-conic-gradient(from 0deg,#d8ccff 0 8deg,transparent 8deg 22deg);filter:drop-shadow(0 0 6px #a78bfa);animation-duration:9s}
+.bh-look-ava[data-moldura="neon"] img{border-color:#d8ccff;animation:bh-look-neon 2s ease-in-out infinite}
+@keyframes bh-look-neon{0%,100%{box-shadow:0 0 0 3px #a78bfa,0 0 14px 3px rgba(139,92,246,.55)}50%{box-shadow:0 0 0 3px #f0abfc,0 0 34px 10px rgba(139,92,246,.95)}}
+.bh-look-ava[data-moldura="fogo"]::before{inset:-10%;background:conic-gradient(from 0deg,#f97316,#facc15,#ef4444,#fb923c,#fde047,#dc2626,#f97316);filter:blur(1.5px) drop-shadow(0 0 10px rgba(249,115,22,.9));
+  -webkit-mask:radial-gradient(circle,transparent 58%,#000 62%,#000 70%,transparent 79%);mask:radial-gradient(circle,transparent 58%,#000 62%,#000 70%,transparent 79%);animation-duration:2.2s}
+.bh-look-ava[data-moldura="fogo"] img{border-color:#facc15;animation:bh-look-chama 1.1s ease-in-out infinite alternate}
+@keyframes bh-look-chama{from{box-shadow:0 0 0 3px #f97316,0 0 18px 5px rgba(249,115,22,.55)}to{box-shadow:0 0 0 3px #facc15,0 0 34px 12px rgba(239,68,68,.8)}}
+.bh-look-ava[data-moldura="gelo"]::before{background:conic-gradient(from 0deg,#e0f2fe,#38bdf8 20%,#fff 30%,#67e8f9 45%,#0ea5e9 60%,#fff 72%,#bae6fd 85%,#e0f2fe);filter:drop-shadow(0 0 8px rgba(56,189,248,.9));animation-duration:6s}
+.bh-look-ava[data-moldura="gelo"] img{border-color:#e0f2fe;animation:bh-look-gelo 2.6s ease-in-out infinite}
+@keyframes bh-look-gelo{0%,100%{box-shadow:0 0 0 3px #38bdf8,0 0 16px 4px rgba(56,189,248,.5)}50%{box-shadow:0 0 0 3px #e0f2fe,0 0 30px 9px rgba(125,211,252,.9)}}
+.bh-look-ava[data-moldura="buraco"]::before{inset:-10%;background:conic-gradient(from 0deg,transparent,#d8ccff 10%,#7c3aed 22%,transparent 40%,transparent 55%,#a78bfa 65%,#fff 72%,#4c1d95 85%,transparent);
+  -webkit-mask:radial-gradient(circle,transparent 56%,#000 60%,#000 72%,transparent 80%);mask:radial-gradient(circle,transparent 56%,#000 60%,#000 72%,transparent 80%)}
+.bh-look-ava[data-moldura="buraco"] img{border-color:#d8ccff;animation:bh-look-buraco 3s ease-in-out infinite}
+@keyframes bh-look-buraco{0%,100%{box-shadow:0 0 0 3px #000,0 0 18px 5px rgba(167,139,250,.7)}50%{box-shadow:0 0 0 3px #000,0 0 36px 12px rgba(124,58,237,1)}}
 
-/* Efeito do nome */
+/* Efeito do nome: todos animados (os gradientes correm pelo nome) */
 .bh-look-nome{display:inline}
-.bh-look-nome[data-efeito="roxo"],.bh-look-nome[data-efeito="fogo"],.bh-look-nome[data-efeito="gelo"],.bh-look-nome[data-efeito="animado"]{-webkit-background-clip:text;background-clip:text;color:transparent}
-.bh-look-nome[data-efeito="roxo"]{background-image:linear-gradient(90deg,#a78bfa,#f0abfc)}
-.bh-look-nome[data-efeito="fogo"]{background-image:linear-gradient(90deg,#fb923c,#ef4444)}
-.bh-look-nome[data-efeito="gelo"]{background-image:linear-gradient(90deg,#67e8f9,#3b82f6)}
+.bh-look-nome[data-efeito="roxo"],.bh-look-nome[data-efeito="fogo"],.bh-look-nome[data-efeito="gelo"],.bh-look-nome[data-efeito="animado"]{-webkit-background-clip:text;background-clip:text;color:transparent;
+  background-size:200% 100%;animation:bh-look-anim 3s linear infinite}
+.bh-look-nome[data-efeito="roxo"]{background-image:linear-gradient(90deg,#a78bfa,#f0abfc,#c4b5fd,#7c3aed,#a78bfa)}
+.bh-look-nome[data-efeito="fogo"]{background-image:linear-gradient(90deg,#fb923c,#facc15,#ef4444,#f97316,#fb923c);animation-duration:1.8s}
+.bh-look-nome[data-efeito="gelo"]{background-image:linear-gradient(90deg,#67e8f9,#fff,#3b82f6,#bae6fd,#67e8f9);animation-duration:3.6s}
+.bh-look-nome[data-efeito="animado"]{background-image:linear-gradient(90deg,#a78bfa,#fff,#38bdf8,#f0abfc,#a78bfa);animation-duration:2.4s}
+@keyframes bh-look-anim{to{background-position:200% 0}}
 .bh-look-nome[data-efeito="brilho"]{color:#ede9fe;animation:bh-look-brilho 2s ease-in-out infinite}
 @keyframes bh-look-brilho{0%,100%{text-shadow:0 0 6px rgba(216,204,255,.5)}50%{text-shadow:0 0 16px rgba(167,139,250,1),0 0 30px rgba(124,58,237,.8)}}
-.bh-look-nome[data-efeito="animado"]{background-image:linear-gradient(90deg,#a78bfa,#fff,#38bdf8,#f0abfc,#a78bfa);background-size:200% 100%;animation:bh-look-anim 2.6s linear infinite}
-@keyframes bh-look-anim{to{background-position:200% 0}}
-@media (prefers-reduced-motion:reduce){.bh-look-fundo i,.bh-look-fundo i::after,.bh-look-ava img,.bh-look-ava::before,.bh-look-nome{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.bh-look-fundo i,.bh-look-fundo i::after,.bh-look-ava img,.bh-look-ava::before,.bh-look-nome{animation-duration:12s!important}}
 
 /* Página Aparência (layout 8: abas + prévia + vitrine com 3 vagas) */
 .bh-ap-wrap{padding-block:clamp(1.5rem,4vw,2.5rem) 4rem}

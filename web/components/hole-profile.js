@@ -54,7 +54,7 @@ function profileCard({account,avatar,guild,hub,editable,ownPublic}){
   // Aparência (Meu perfil › Aparência): fundo do cartão, moldura da foto e efeito do nome.
   const look=hub.look||{fundo:"padrao",moldura:"nenhuma",efeito:"padrao"};
   return `<div class="bh-hx-card bh-ph-glass">
-    <div class="bh-look-fundo" data-fundo="${h(look.fundo)}" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="bh-hx-ava bh-look-ava" data-moldura="${h(look.moldura)}">${identity.singularityEmblem(account.discord_id)}<img src="${h(avatar)}" alt="Foto de ${h(account.display_name)}" width="96" height="96" referrerpolicy="no-referrer"></div>
     <div class="bh-hx-who">
       <h1 class="bh-hx-name"><span class="bh-look-nome" data-efeito="${h(look.efeito)}">${h(account.display_name)}</span>${identity.verifiedBadge(account)}</h1>

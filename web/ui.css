@@ -845,6 +845,7 @@ body:has(.bh-console) .bh-brand{font-size:19px}
 /* Economia de processamento (2026-12-03, ui/interactions.js) ---------------------------------
    Animação infinita fora da tela fica parada (volta do mesmo ponto ao aparecer). */
 [data-bh-off],[data-bh-off]::before,[data-bh-off]::after{animation-play-state:paused!important}
+[data-bh-vista][data-bh-off] *,[data-bh-vista][data-bh-off] *::before,[data-bh-vista][data-bh-off] *::after{animation-play-state:paused!important}
 /* PC fraco: o vidro fica sem o desfoque do fundo (o efeito mais caro para a placa de vídeo).
    O resto do visual e todas as animações continuam iguais. */
 html.bh-lite *,html.bh-lite *::before,html.bh-lite *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
