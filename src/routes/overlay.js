@@ -191,7 +191,18 @@ const FUNDOS=[[1,"Split","Arte do produto na metade direita, que troca junto com
   [2,"Órbita","Buraco negro grande girando à direita."],
   [3,"Nebulosa","Nuvens de nebulosa roxa e ciano se mexendo devagar."],
   [4,"Synthwave","Chão de grade neon e o buraco negro como sol no horizonte."],
-  [5,"Hiperespaço","Estrelas passando em velocidade de dobra."]];
+  [5,"Hiperespaço","Estrelas passando em velocidade de dobra."],
+  // 6 a 15: candidatos novos, pensados para a live em pé (celular)
+  [6,"Vórtice","Espiral girando em volta do buraco negro no alto."],
+  [7,"Aurora","Cortinas de luz roxa e verde balançando."],
+  [8,"Queda","Poeira de estrelas caindo no buraco negro embaixo."],
+  [9,"Planeta","Curva de um planeta com o buraco negro nascendo atrás."],
+  [10,"Túnel","Anéis vindo na sua direção, como entrar no buraco."],
+  [11,"Pulso","Ondas saindo do buraco negro como um radar."],
+  [12,"Eclipse","Disco preto com coroa dourada brilhando."],
+  [13,"Meteoros","Riscos de luz cruzando o céu na diagonal."],
+  [14,"Tático","Grade de HUD com uma linha de varredura."],
+  [15,"Anel de luz","Anel de Einstein brilhando em volta do buraco."]];
 const FUNDO_PADRAO=1;
 // Layouts prontos (as posições ficam no ui/overlay.js). Em pé usa A ou B.
 const LAYOUTS=[["A","Clássico"],["B","Central"],["C","Invertido"],["D","Rodapé"],["E","Cartas no centro"]];
@@ -281,6 +292,7 @@ function fundoHtml(fundo,{ambos}){
     ${quer(3)?`<div class="bh-sc-neb"><i></i><i></i><i></i></div>`:""}
     ${quer(4)?`<div class="bh-sc-synth"><i class="bh-sc-chao"></i><i class="bh-sc-horizonte"></i></div>`:""}
     ${quer(5)?`<div class="bh-sc-warp"><i></i><i></i></div>`:""}
+    ${ambos||fundo>=6?`<div class="bh-sc-fx">${"<i></i>".repeat(6)}</div>`:""}
     <div class="bh-sc-stars"></div>
     <div class="bh-sc-bh"><i class="bh-sc-halo"></i><i class="bh-sc-core"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span></div>
     ${quer(1)?`<div class="bh-sc-arte">${ARTES.map(([id,img])=>`<img data-arte="${id}" src="${assetUrl(img)}" alt="" decoding="async">`).join("")}</div>`:""}
