@@ -1047,8 +1047,9 @@ const NOTIFY_GAP_MS=5*60*1000;
  */
 const NOTIFY_RETRY_MS=60*1000;
 const lastNotified=new Map(),lastTried=new Map();
-let notifier=null;
-function setNotifier(fn){notifier=fn;lastNotified.clear();lastTried.clear();}
+let notifier=null,notifierImage=true;
+// Testes trocam o envio; a imagem só é desenhada se o teste pedir ({image:true}), para o aviso sair na hora.
+function setNotifier(fn,{image=false}={}){notifier=fn;notifierImage=!fn||image;lastNotified.clear();lastTried.clear();}
 function discordFail(){
   try{const v=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key='discord_fail'")?.value||"null");return v&&v.at?v:null;}catch{return null;}
 }
@@ -1073,7 +1074,10 @@ function notifyStaff(device,list,now){
     fields:[["PC",device.device_name||"PC"],["Jogo aberto",gameNameOf(game)||"nenhum"],
       ...list.slice(0,5).map(f=>[f.label||f.code,f.detail||f.code])]};
   const send=notifier||require("./discord").sendHidraAlert;
-  Promise.resolve().then(()=>send(alert)).then(ok=>{
+  // Dashboard em imagem (encontrado + desabilitado); sem desenho (ou demorou), o aviso sai só em texto.
+  const image=()=>Promise.race([require("./hidra-card").forAlert({player:accountName(device.discord_id),device,game:gameNameOf(game),list}),
+    new Promise(r=>setTimeout(()=>r(null),8000).unref())]).catch(()=>null);
+  (notifierImage?image():Promise.resolve(null)).then(png=>send(png?{...alert,image:png}:alert)).then(ok=>{
     if(ok!==false)lastNotified.set(device.id,now);
     else console.warn("[HIDRA] aviso no Discord não saiu (PC "+device.id+")");
     saveDiscordState(ok!==false,now);

@@ -110,7 +110,7 @@ async function tick({now=Date.now(),fetchImpl=globalThis.fetch}={}){
       .slice(0,6).map(([k,r])=>[clip(r.engine_name||k,30),clip(r.result||"malicioso",40)]);
     store.run("UPDATE hidra_vt SET status='ok',checked_at=?,malicious=?,total=?,label=?,engines=?,error='' WHERE sha256=?",
       now,malicious,total,label,JSON.stringify(engines),next.sha256);
-    if(malicious>=MIN_ALERT)mark(next.sha256,malicious,total,label,now);
+    if(malicious>=MIN_ALERT){mark(next.sha256,malicious,total,label,now);announce(next,malicious,total,label,engines);}
     return "ok";
   }catch(error){
     store.run("UPDATE hidra_vt SET error=? WHERE sha256=?",clip(error.message,120),next.sha256);
@@ -138,6 +138,23 @@ function resultOf(sha){
   return {...r,engines,pos};
 }
 const ligado=()=>Boolean(key());
+
+/** Arquivo acusado: dashboard do VirusTotal no canal da staff (dono, 2026-12-06). Nunca trava a fila. */
+function announce(row,malicious,total,label,engines){
+  try{
+    const s=store.row("SELECT s.discord_id,s.name,d.device_name FROM hidra_file_sightings s LEFT JOIN hidra_devices d ON d.id=s.device_id WHERE s.sha256=? ORDER BY s.last_seen DESC LIMIT 1",row.sha256);
+    const hidra=require("./hidra-ac");
+    const player=s?hidra.accountName(s.discord_id):"";
+    const base=String(require("./config").config.publicBaseUrl||"").replace(/\/+$/,"");
+    const name=s?.name||row.name||"arquivo";
+    Promise.race([require("./hidra-card").forFile({name,player,device:s?.device_name||"",malicious,total,label,engines,bank:"Marcado como cheat (só alerta)"}),
+      new Promise(r=>setTimeout(()=>r(null),8000).unref())]).catch(()=>null)
+      .then(png=>require("./discord").sendHidraAlert({title:`Hidra AC · VirusTotal: ${malicious} de ${total} antivírus acusam ${name}`,
+        url:base&&s?base+"/admin/hidra/jogador/"+s.discord_id+"?aba=arquivos":"",mention:malicious>=MIN_HIGH,
+        fields:[["Jogador",player||"—"],["Arquivo",name]],image:png||undefined}))
+      .catch(error=>console.warn("[HIDRA] virustotal no Discord:",error?.message||error));
+  }catch(error){console.warn("[HIDRA] virustotal no Discord:",error.message);}
+}
 
 /** Resumo para o painel. */
 function info({now=Date.now()}={}){

@@ -190,7 +190,10 @@ async function sendHidraAlert(alert) {
     const now=Date.now();
     const role=alert.mention&&/^\d{16,22}$/.test(config.hidraStaffRole||"")&&now-mentionAt>=10*60000?config.hidraStaffRole:"";
     if(role) sendHidraAlert.lastMention=now;
-    await channel.send(role?{content:`<@&${role}>`,embeds:[embed],allowedMentions:{roles:[role]}}:{embeds:[embed],allowedMentions:{parse:[]}});
+    // Dashboard em imagem (src/hidra-card.js, dono 2026-12-06) dentro do mesmo aviso, quando der para desenhar.
+    const files=Buffer.isBuffer(alert.image)?[new AttachmentBuilder(alert.image,{name:"hidra.png"})]:[];
+    if(files.length)embed.setImage("attachment://hidra.png");
+    await channel.send(role?{content:`<@&${role}>`,embeds:[embed],files,allowedMentions:{roles:[role]}}:{embeds:[embed],files,allowedMentions:{parse:[]}});
     return true;
   } catch(error) { sendHidraAlert.lastMention=mentionAt; console.warn("[Hidra] alerta no Discord",error.message); return false; }
 }

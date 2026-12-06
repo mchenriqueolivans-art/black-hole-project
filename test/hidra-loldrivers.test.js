@@ -78,3 +78,16 @@ test("gravidade calma: relógio e limpeza leves fora do jogo, médio com jogo, g
   store.run("UPDATE hidra_devices SET review_from=?,review_until=? WHERE id=?",now-60000,now+600000,id);
   send("CLEANUP_BURST","Muitos arquivos apagados","b3");assert.equal(sev("CLEANUP_BURST"),"high");
 });
+
+test("aviso grave no Discord leva o dashboard em imagem (encontrado + desabilitado)",async()=>{
+  const p=pc();const got=[];
+  hidra.setNotifier(a=>{got.push(a);return true;},{image:true});
+  try{
+    store.run("UPDATE hidra_devices SET services_json=? WHERE id=?",JSON.stringify([{name:"PcaSvc",label:"Assistente de compatibilidade",running:false,start:"disabled"}]),p.device().id);
+    hidra.addFindings(p.device(),{findings:[{code:"HASH_MATCH",severity:"high",label:"Arquivo de cheat já conhecido",detail:"C:/x/menu.exe"}]});
+    for(let i=0;i<80&&!got.length;i++)await new Promise(r=>setTimeout(r,50));
+    assert.equal(got.length,1);
+    if(require("../src/player-card").available()){assert.ok(Buffer.isBuffer(got[0].image));assert.ok(got[0].image.length>5000);}
+    assert.deepEqual(require("../src/hidra-card").disabledOn(p.device().id),["Assistente de compatibilidade (desativado)"]);
+  }finally{hidra.setNotifier(null);}
+});
