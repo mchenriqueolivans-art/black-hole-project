@@ -156,9 +156,15 @@ async function draw(data,avatarBuf){
   }
   // Rodapé.
   ctx.fillStyle="#fff";ctx.font=font(700,30);ctx.fillText(data.url||"blackholecup.com.br",cx,H-92);
-  return canvas.toBuffer("image/png");
+  // encode() comprime o PNG fora da thread principal (toBuffer travava o site ~100 ms por cartão).
+  return canvas.encode("png");
 }
 
+// No máximo 2 desenhos ao mesmo tempo no processo (site e bot juntos). O excesso recebe um erro
+// "ocupado" (busy): o site responde 503 com Retry-After e o /perfil do bot cai no cartão em texto.
+const MAX_DRAWS=2;
+let drawing=0;
+function busyError(){const e=new Error("Muitos cartões sendo desenhados agora.");e.busy=true;return e;}
 const cache=new Map(),pending=new Map();
 /** PNG do cartão de um jogador (guardado por 5 minutos). null se o jogador não existir. */
 async function pngFor(discordId,{now=Date.now()}={}){
@@ -168,16 +174,18 @@ async function pngFor(discordId,{now=Date.now()}={}){
   if(pending.has(id))return pending.get(id);
   const card=cardFor(id);
   if(!card)return null;
+  if(drawing>=MAX_DRAWS)throw busyError();
+  drawing++;
   const job=(async()=>{
     const png=await draw(card.data,await fetchAvatar(card.avatar));
     cache.delete(id);
     if(cache.size>=MAX_CACHE)cache.delete(cache.keys().next().value);
     cache.set(id,{png,at:Date.now()});
     return png;
-  })().finally(()=>pending.delete(id));
+  })().finally(()=>{pending.delete(id);drawing--;});
   pending.set(id,job);
   return job;
 }
 const forget=id=>cache.delete(String(id));
 
-module.exports={pngFor,draw,cardFor,forget,available,W,H};
+module.exports={pngFor,draw,cardFor,forget,available,W,H,MAX_DRAWS};

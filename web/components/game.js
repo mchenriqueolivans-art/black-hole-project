@@ -296,7 +296,7 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
       :`<div class="bh-gt-empty"><strong>Nenhum campeonato de ${h(sel.name)} agora</strong><p>Escolha outro tipo na lateral. Quando abrir um campeonato deste tipo, ele aparece aqui.</p></div>`;
     const codeBox=`<form class="bh-gt-code" data-gt-code>
       <span class="bh-gt-code-text"><strong>Tem o código da sala do seu time?</strong><span>Cole o código que o seu capitão mandou</span></span>
-      <div><label class="bh-visually-hidden" for="gt-code">Código da sala</label><input id="gt-code" name="codigo" maxlength="7" placeholder="BH-7K2Q" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
+      <div><label class="bh-visually-hidden" for="gt-code">Código da sala</label><input id="gt-code" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
       ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}</div>
       <p class="bh-gt-code-error" role="alert" hidden></p></form>`;
     main=`<div class="bh-gx-head"><p class="bh-gt-kicker${sel===LIVE?" is-live":""}">${h(sel.name)}</p><h2>${h(sel.text)}</h2><p class="bh-gt-lead">${h(sel.lead)}</p></div>

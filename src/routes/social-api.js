@@ -31,6 +31,45 @@ function safe(fn){
 const body=ctx=>ctx.body||{};
 const me=ctx=>ctx.session.userId;
 
+/*
+ * Entrar na sala por código (auditoria, 2026-12-06): tentativas ERRADAS têm limite próprio, por conta
+ * (10 a cada 15 min) e por IP (30 a cada 15 min; o IP é mais folgado porque muita gente divide o mesmo
+ * IP na internet do celular). Assim ninguém sai testando códigos até achar a sala de outro time.
+ */
+const CODE_WINDOW_MS=15*60*1000;
+const CODE_FAILS={user:10,ip:30};
+const codeFails=new Map();
+function codeKeys(ctx){
+  const keys=[["u:"+me(ctx),CODE_FAILS.user]];
+  const ip=require("../request-context").current()?.ip;
+  if(ip)keys.push(["ip:"+ip,CODE_FAILS.ip]);
+  return keys;
+}
+function codeWait(keys,now){
+  let wait=0;
+  for(const [key,limit] of keys){
+    const b=codeFails.get(key);
+    if(b&&now<b.resetAt&&b.count>=limit)wait=Math.max(wait,b.resetAt-now);
+  }
+  return wait;
+}
+function codeFailed(keys,now){
+  if(codeFails.size>=20000)for(const [key,b] of codeFails)if(now>=b.resetAt)codeFails.delete(key);
+  while(codeFails.size>=20000)codeFails.delete(codeFails.keys().next().value);
+  for(const [key] of keys){
+    let b=codeFails.get(key);
+    if(!b||now>=b.resetAt){b={count:0,resetAt:now+CODE_WINDOW_MS};codeFails.set(key,b);}
+    b.count++;
+  }
+}
+function joinWithCode(ctx){
+  const keys=codeKeys(ctx),now=Date.now();
+  const wait=codeWait(keys,now);
+  if(wait)throw new HttpError(429,"rate_limited",`Muitas tentativas de código erradas. Aguarde ${Math.max(1,Math.ceil(wait/60000))} min e tente de novo.`);
+  try{return {room_id:squads.joinByCode(me(ctx),body(ctx).codigo).id};}
+  catch(error){codeFailed(keys,now);throw error;}
+}
+
 const SOCIAL_ROUTES=[
   // Chat global (dono, 2026-12-02): amigos valem para todos os jogos; a lista traz também cada guilda da pessoa.
   {method:"GET",pattern:/^\/api\/social\/resumo$/,access:"member",run:safe(ctx=>({summary:social.summary(me(ctx))}))},
@@ -70,7 +109,7 @@ const SOCIAL_ROUTES=[
     if(b.salvo===true){const r=squads.createFromSaved(me(ctx),b.torneio);return {room_id:r.room.id,invites:r.invites};}
     return {room_id:squads.createRoom(me(ctx),b.torneio,b.nome).id};
   })},
-  {method:"POST",pattern:/^\/api\/salas\/entrar$/,access:"member",write:true,run:safe(ctx=>({room_id:squads.joinByCode(me(ctx),body(ctx).codigo).id}))},
+  {method:"POST",pattern:/^\/api\/salas\/entrar$/,access:"member",write:true,run:safe(joinWithCode)},
   {method:"GET",pattern:new RegExp(`^/api/salas/${ID}$`),access:"member",run:safe(ctx=>squads.view(me(ctx),ctx.params[0],ctx.session))},
   {method:"GET",pattern:new RegExp(`^/api/salas/${ID}/lista$`),access:"member",run:safe(ctx=>{
     squads.view(me(ctx),ctx.params[0],ctx.session);

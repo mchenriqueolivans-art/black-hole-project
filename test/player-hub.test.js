@@ -89,7 +89,10 @@ test("@nick nasce sozinho do nome do Discord, sem repetir, e não dá para ficar
   assert.equal(hub.hub(b).handle,"ze.gamer2","nome já em uso ganha número");
   assert.equal(hub.byHandle("ze.gamer2"),b);
   community.syncDiscordProfile({id:"7777777777777777773",username:"admin",global_name:"Adm"});
-  assert.equal(hub.hub("7777777777777777773").handle,"admin2","nome reservado ganha número");
+  // Nome reservado não vira @ (nem com número no fim, como "admin2"): ganha um @ neutro.
+  const reservedAuto=hub.hub("7777777777777777773").handle;
+  assert.ok(reservedAuto&&!/admin/.test(reservedAuto),"nome reservado ganha outro @: "+reservedAuto);
+  assert.throws(()=>hub.setHandle("7777777777777777773","admin2"),/reservado/);
   assert.throws(()=>hub.setHandle(a,""),/sempre no ar/);
 });
 

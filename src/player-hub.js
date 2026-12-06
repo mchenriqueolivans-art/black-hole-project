@@ -16,7 +16,17 @@ const HANDLE=/^[a-z0-9](?:[a-z0-9_.]{1,18}[a-z0-9])$/;
 // Endereços do site e palavras que não podem virar @nick.
 const RESERVED=new Set(["admin","adm","blackhole","black.hole","black_hole","bhe","suporte","ajuda","loja","jogos","campeonatos",
   "ranking","perfil","guilda","guildas","hermes","hidra","cofre","painel","staff","moderacao","oficial","api","login","entrar","sair",
-  "minha.conta","minha_conta","carteira","afiliados","void","sistema","root","null","undefined","teste"]);
+  "minha.conta","minha_conta","carteira","afiliados","void","sistema","root","null","undefined","teste",
+  // Pagamento e "oficial" (auditoria, 2026-12-06): ninguém se passa pela organização num link de Pix.
+  "pix","pagamento","pagamentos","pagar","premio","premios","premiacao","saque","saques","deposito","financeiro","cobranca",
+  "checkout","reembolso","mercadopago","mercado.pago","blackholecup","blackhole.cup","blackhole_cup","bhcup","oficial.blackhole",
+  "blackhole.oficial","blackhole_oficial","administrador","administracao","organizacao","moderador","mod","seguranca","discord","dono"]);
+// Partes de um @ (separadas por . ou _) que também não podem aparecer: "pix_blackhole", "suporte.oficial".
+const RESERVED_PARTS=new Set(["admin","adm","blackhole","blackholecup","bhcup","oficial","suporte","staff","pix","pagamento","pagamentos",
+  "premio","premios","saque","cofre","painel","moderacao","financeiro"]);
+// Número no fim não disfarça: "pix2", "admin_01" e "staff.bh7" também são reservados.
+const reservedPart=part=>RESERVED_PARTS.has(String(part).replace(/\d+$/,""));
+const reservedHandle=v=>RESERVED.has(v)||v.split(/[._]+/).some(reservedPart);
 
 const FUNCOES=Object.freeze([["igl","IGL (capitão)"],["entry","Entry"],["suporte","Suporte"],["sniper","Sniper / AWP"],["lurker","Lurker"],["flex","Flex"],["coach","Coach"],["analista","Analista"]]);
 const HORARIOS=Object.freeze([["manha","Manhã"],["tarde","Tarde"],["noite","Noite"],["madrugada","Madrugada"],["fds","Fim de semana"]]);
@@ -47,8 +57,10 @@ function autoHandle(discordId){
   let base=String(account.username||account.display_name||"").toLowerCase()
     .normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9_.]+/g,"")
     .replace(/[_.]{2,}/g,".").replace(/^[_.]+|[_.]+$/g,"").slice(0,20).replace(/[_.]+$/,"");
+  // Nome do Discord com parte reservada ("pix_blackhole"): tira a parte, senão o número no fim nunca resolve.
+  if(base.split(/[._]+/).some(reservedPart))base=base.split(/[._]+/).filter(part=>part&&!reservedPart(part)).join("_").slice(0,20).replace(/[_.]+$/,"");
   if(base.length<3)base=("jogador"+base).slice(0,20);
-  const free=v=>HANDLE.test(v)&&!/[_.]{2}/.test(v)&&!RESERVED.has(v)&&!store.row("SELECT 1 FROM player_hub WHERE handle=?",v);
+  const free=v=>HANDLE.test(v)&&!/[_.]{2}/.test(v)&&!reservedHandle(v)&&!store.row("SELECT 1 FROM player_hub WHERE handle=?",v);
   let value=free(base)?base:"";
   for(let n=2;!value&&n<10000;n++){
     const tail=String(n),cut=base.slice(0,20-tail.length).replace(/[_.]+$/,"");
@@ -94,7 +106,7 @@ function setHandle(discordId,raw){
   const current=hub(discordId);
   if(!value)throw fail("Escolha um endereço: a página de links fica sempre no ar.");
   if(!HANDLE.test(value)||/[_.]{2}/.test(value))throw fail("Use de 3 a 20 letras, números, ponto ou _ (sem começar nem terminar com eles).");
-  if(RESERVED.has(value))throw fail("Esse @ é reservado. Escolha outro.");
+  if(reservedHandle(value))throw fail("Esse @ é reservado. Escolha outro.");
   const owner=store.row("SELECT discord_id FROM player_hub WHERE handle=?",value);
   if(owner&&owner.discord_id!==String(discordId))throw fail("Esse @ já está em uso.");
   write(discordId,plain(current),value);
