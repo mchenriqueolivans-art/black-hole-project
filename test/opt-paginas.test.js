@@ -98,6 +98,18 @@ test("overlay: no gerador as artes das telas escondidas só baixam quando aparec
   }
 });
 
+test("overlay: cena e divulgação têm ícone próprio (o navegador não pede /favicon.ico, que caía no /entrar)",async()=>{
+  for(const url of ["/overlay/cena","/overlay/divulgacao"]){
+    const html=await (await get(url)).text();
+    const icon=(html.match(/<link rel="icon" type="image\/png" sizes="64x64" href="([^"]+)">/)||[])[1];
+    assert.match(icon||"",/^\/images\/icone-blackhole-64\.png\?v=[0-9a-f]{16}$/,url);
+    assert.ok(html.indexOf(icon)<html.indexOf("</head>"),"no <head>");
+    const r=await get(icon);
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get("content-type"),"image/png");
+  }
+});
+
 test("perfil: selos em WebP com srcset 192/256 (256 = tamanho do PNG original, para tela 3x)",async()=>{
   const id="4444444444444444444";
   signIn(id,"Selos");
