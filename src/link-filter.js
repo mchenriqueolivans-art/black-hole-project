@@ -20,7 +20,9 @@ const SAFE_HOSTS=["blackholecup.com.br","youtube.com","youtu.be","twitch.tv","ti
 const LINK_MESSAGE="Por segurança, o chat só aceita links do site da BLACK HOLE, YouTube, Twitch, TikTok, Instagram, X e Kick.";
 const safeHost=host=>SAFE_HOSTS.some(d=>host===d||host.endsWith("."+d));
 
-const LINK_INVISIBLE=/[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+// Invisíveis (largura zero, direção, preenchedores Hangul, braille vazio, seletores de variante e tags):
+// somem só na conferência, então podem sair todos, até os que fazem parte de emoji composto.
+const LINK_INVISIBLE=/[\u00ad\u034f\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\u{e0000}-\u{e007f}]/gu;
 const linkText=text=>String(text).normalize("NFKC").replace(/[\u3002\uff0e\uff61]/g,".")
   .replace(LINK_INVISIBLE,"").replace(/\\/g,"/").toLowerCase();
 

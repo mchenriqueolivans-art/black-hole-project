@@ -36,7 +36,11 @@ const GOLPES=[
   // Link liberado não esconde outro: o que vem depois de vírgula ou dentro da consulta é conferido.
   "https://youtube.com/x,golpe.com","https://www.youtube.com/redirect?q=https://golpe.com","tiktok.com/@x,golpe.com",
   "https://twitch.tv/canal golpe.com","@golpe.com/premio","@golpe.lol/x","@free-nitro.gift","contato@golpe.com",
-  "golpe.com/certeza","golpe.xyz.com certeza","golpe.com  agora certeza"
+  "golpe.com/certeza","golpe.xyz.com certeza","golpe.com  agora certeza",
+  // Revisão (2026-12-06): mais invisíveis no meio do endereço (o filtro só normaliza para conferir).
+  "golpe\u034f.com","golpe\u061c.com","golpe\u115f.com","golpe\u1160.com","golpe\u2800.com","golpe\u3164.com","golpe\uffa0.com",
+  "golpe\ufe0f.com","golpe\ufe00.com","golpe\udb40\udc41.com","evil.c\ufe0fom","evil.c\u034fom","https://evil.c\u034fom",
+  "discord\u2800.gg/abc","https://golpe\udb40\udc7f.xyz/premio"
 ];
 const LINKS_OK=[
   "live: https://twitch.tv/blackhole","https://www.youtube.com/watch?v=abc123","youtu.be/abc123","https://blackholecup.com.br/@nick",
@@ -153,4 +157,8 @@ test("pelo envio do chat: o contorno é barrado e a mensagem normal passa",()=>{
   assert.throws(()=>social.send(ids[0],null,ids[1],"pega o premio em https://evil。com",T0),BARRA);
   assert.throws(()=>social.send(ids[0],null,ids[1],"https://golpe.com,",T0+1000),BARRA);
   assert.equal(typeof social.send(ids[0],null,ids[1],"3x1.gg? ok.vamos",T0+2000).id,"number");
+  // Emoji composto passa e é gravado inteiro (o filtro tira os invisíveis só para conferir).
+  const emoji="boa \u2764\ufe0f\u200d\ud83d\udd25 \ud83c\udff3\ufe0f\u200d\ud83c\udf08 \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f";
+  const sent=social.send(ids[0],null,ids[1],emoji,T0+3000);
+  assert.equal(store.row("SELECT body FROM chat_messages WHERE id=?",sent.id).body,emoji);
 });
