@@ -57,7 +57,7 @@ function newRoomPage(session,t){
           <button class="bh-btn" type="submit">Abrir sala</button>`,true)}
         ${card("salvo","↺","Time salvo",saved?"Os jogadores do seu último time recebem o convite na hora.":"Você ainda não tem time salvo neste jogo.",savedInner)}
         ${card("codigo","#","Tenho código","Seu capitão já abriu a sala? Cole o código.",`<label class="bh-visually-hidden" for="sn-codigo">Código da sala</label>
-          <span class="bh-sn-code"><input class="bh-sn-input" id="sn-codigo" name="codigo" maxlength="7" placeholder="BH-7K2Q" autocomplete="off" spellcheck="false"><button class="bh-btn" type="submit" data-variant="gold">Entrar</button></span>`)}
+          <span class="bh-sn-code"><input class="bh-sn-input" id="sn-codigo" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"><button class="bh-btn" type="submit" data-variant="gold">Entrar</button></span>`)}
       </div>
       ${Number(t.fee_cents)>0&&!payOn()?`<div class="bh-sn-warn" role="note">As inscrições pagas pelo site ainda não foram liberadas. Você já pode montar a sala e chamar o squad; o pagamento abre quando for liberado. Nenhuma cobrança é feita agora.</div>`:""}
       <div class="bh-sn-error" role="alert" hidden></div>

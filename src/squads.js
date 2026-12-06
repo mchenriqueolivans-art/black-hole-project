@@ -29,9 +29,12 @@ const ID=/^\d{16,22}$/;
 const fail=(message,status=400)=>{const error=new Error(message);error.expose=true;error.status=status;throw error;};
 const sqlTime=s=>s?Date.parse(String(s).replace(" ","T")+"Z"):0;
 
+// Código da sala com 8 caracteres (32^8, cerca de 1 trilhão de combinações): com 4 dava para
+// adivinhar em força bruta (auditoria, 2026-12-06). As salas antigas de 4 continuam valendo.
+const CODE_LENGTH=8;
 function newCode(){
   for(let i=0;i<20;i++){
-    const bytes=crypto.randomBytes(4);
+    const bytes=crypto.randomBytes(CODE_LENGTH);
     const code="BH-"+[...bytes].map(b=>CODE_ALPHABET[b%CODE_ALPHABET.length]).join("");
     if(!store.row("SELECT 1 FROM squad_rooms WHERE code=?",code))return code;
   }
@@ -43,7 +46,8 @@ const hasReserve=t=>titularCount(t)>1;
 const room=id=>store.row("SELECT * FROM squad_rooms WHERE id=?",Number(id))||null;
 function normalizeCode(code){
   const raw=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-  return "BH-"+(raw.startsWith("BH")&&raw.length===6?raw.slice(2):raw);
+  // Aceita "BH-XXXX" (antigo) e "BH-XXXXXXXX" (novo), com ou sem o "BH-".
+  return "BH-"+(raw.startsWith("BH")&&(raw.length===6||raw.length===2+CODE_LENGTH)?raw.slice(2):raw);
 }
 /*
  * Time confirmado incompleto no MODO TESTE (1 jogador basta) e depois o modo teste foi desligado com as

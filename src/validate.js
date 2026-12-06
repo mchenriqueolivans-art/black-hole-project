@@ -59,6 +59,9 @@ function safeReturnPath(value){
   const path=url.pathname;
   // A normalização pode transformar "/..//host" em "//host": confere o resultado, não só a entrada.
   if(path.startsWith("//")||path.startsWith("/api/")||NO_RETURN.includes(path))return null;
+  // /@nick/ir/LINK leva direto (302) para um site de fora escolhido pelo dono do @: depois do login
+  // isso viraria "entrou no site oficial e caiu numa página falsa". Nunca é destino de retorno.
+  if(/^\/@[^/]*\/ir(?:\/|$)/i.test(path))return null;
   return path+url.search;
 }
 

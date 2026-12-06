@@ -29,7 +29,7 @@ global.fetch=(url,options)=>{
     return Promise.resolve(new Response(JSON.stringify({access_token:"fake-shortlived-oauth-token"}),{status:200}));
   if(u==="https://discord.com/api/v10/users/@me")
     return Promise.resolve(new Response(JSON.stringify({id:identity,username:"player_"+identity.slice(-3),
-      global_name:"Competidor "+identity.slice(-3),avatar:"a".repeat(32),bot:false}),{status:200}));
+      global_name:"Competidor "+identity.slice(-3),avatar:"a".repeat(32),bot:false,mfa_enabled:grantAdmin}),{status:200}));
   if(u==="https://discord.com/api/v10/users/@me/guilds")
     return Promise.resolve(new Response(JSON.stringify([{id:process.env.DISCORD_GUILD_ID,owner:grantAdmin,
       permissions:"32"}]),{status:200}));
