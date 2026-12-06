@@ -61,6 +61,7 @@ const CODE_LABEL={
   PCA_DISABLED:"Registro de programas do Windows desligado (PCA)",AMCACHE_MATCH:"Cheat rodou neste PC (Amcache)",EMULATOR_REG_CHANGED:"Mouse/teclado falso (emulador) instalado",
   FINGERPRINT_NEAR:"Cheat recompilado (parecido com um conhecido)",EVIDENCE_COVERAGE:"O que o Hidra conseguiu conferir",EVIDENCE_GAP:"Fonte de prova sem leitura",
   APP_DISCONNECTED:"Desconectou o PC do Hidra AC",
+  APP_CLOSED:"Fechou o Hidra AC (sem jogo aberto)",
   PE_PROFILE_MATCH:"Programa igual a cheat cadastrado",
   WATCH_TOKEN_BANNED:"PC tem conta antiga banida",
   // Painel de controle (dono, 2026-12-04): motivo da fila quando a staff marca o jogador como suspeito.

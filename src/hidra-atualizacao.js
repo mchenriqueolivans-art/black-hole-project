@@ -95,5 +95,7 @@ function startDownload(device,{now=Date.now(),inst=null}={}){
   return i;
 }
 function resetLimits(){lastDownload.clear();}
+/** Baixou a versão nova há pouco: o "sair" que vem logo depois é o app fechando para se atualizar. */
+function downloadedRecently(deviceId,now=Date.now()){const last=lastDownload.get(deviceId)||0;return last>0&&now-last<DOWNLOAD_GAP_MS;}
 
-module.exports={installer,offer,startDownload,newer,inMatchWindow,resetLimits,MIN_UPDATER,DOWNLOAD_GAP_MS};
+module.exports={installer,offer,startDownload,newer,inMatchWindow,resetLimits,downloadedRecently,MIN_UPDATER,DOWNLOAD_GAP_MS};

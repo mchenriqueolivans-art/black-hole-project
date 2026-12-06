@@ -85,8 +85,8 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   "PCA_MATCH","PCA_DRIVER_BLOCKED","PCA_DISABLED","AMCACHE_MATCH","EMULATOR_REG_CHANGED",
   // 1.12: cheat recompilado (impressão digital parecida). 1.13: o que o Hidra conseguiu (ou não) conferir.
   "FINGERPRINT_NEAR","EVIDENCE_COVERAGE","EVIDENCE_GAP",
-  // 1.14: o jogador apertou "Desconectar este PC" no app.
-  "APP_DISCONNECTED",
+  // 1.14: o jogador apertou "Desconectar este PC" no app. Servidor (5 Dez): fechou pelo menu sem jogo aberto (leve).
+  "APP_DISCONNECTED","APP_CLOSED",
   // 1.14: cheat cadastrado pela staff (perfil de importações) e PC com conta antiga banida (outra conta pareada agora).
   "PE_PROFILE_MATCH","WATCH_TOKEN_BANNED"]);
 const COMMANDS=["print","rescan","report","teste-menu"];
@@ -754,7 +754,8 @@ function watchdog(now=Date.now()){
       // Silêncio sozinho é médio: queda de internet ou de energia dá o mesmo sintoma. O que distingue é a volta —
       // o app (v1.7) conta se ficou congelado (APP_SUSPENDED, grave) ou só sem rede (HEARTBEAT_GAP, informativo);
       // a partir do v1.11 conta também se foi encerrado à força (APP_KILLED) ou se o PC perdeu energia (PC_POWER_CUT).
-      f=d.stopped_at?{code:"APP_CLOSED_IN_GAME",severity:"medium",label:"Fechou o Hidra AC com o jogo aberto",detail:game}
+      // Fechou pelo menu (stopped_at): stop() já acusou na hora (APP_CLOSED_IN_GAME ou APP_DISCONNECTED).
+      f=d.stopped_at?null
         :{code:"APP_SILENT_IN_GAME",severity:"medium",label:"Hidra AC parou de responder com o jogo aberto",detail:game+" · último sinal "+new Date(d.last_seen).toISOString()+" · pode ser queda de internet/energia; veja se voltou com aviso de app congelado"};
     }
     // Fechou pelo menu durante a análise: stop() já acusou na hora.
@@ -992,6 +993,23 @@ function stop(device,{now=Date.now(),motivo=""}={}){
     try{addFindings(device,{findings:[{code:"APP_CLOSED_IN_REVIEW",severity:"high",label:"Fechou o Hidra AC durante a análise",
       detail:(game?game+" aberto · ":"")+"fechou pelo menu às "+shortUtc(now)}]},{now});}
     catch(error){console.error("[HIDRA] sair na análise:",error.message);}
+  }else if(device.game_id&&motivo!=="desconectado"&&!isPaused()){
+    // Fechou pelo menu COM O JOGO ABERTO: acusa na hora. Antes só o vigia acusava, depois de 45 s de silêncio — e a
+    // "Hidra AC Guarda" do app reabre o Hidra em até 1 min com o jogo aberto, então fechar e voltar rápido não deixava
+    // rastro (roteiro de burla, 5 Dez). "Desconectar" já acusa APP_DISCONNECTED acima. Jogo fechado há menos de 10 s
+    // ainda conta como aberto (o sinal é a cada 10 s): por isso é médio, a staff confere.
+    const game=gameNameOf(device.game_id)||device.game_id;
+    try{addFindings(device,{findings:[{code:"APP_CLOSED_IN_GAME",severity:"medium",label:"Fechou o Hidra AC com o jogo aberto",
+      detail:game+" · fechou pelo menu às "+shortUtc(now)}]},{now});}
+    catch(error){console.error("[HIDRA] sair com o jogo:",error.message);}
+  }else if(motivo!=="desconectado"&&!isPaused()&&!require("./hidra-atualizacao").downloadedRecently(device.id,now)){
+    // Sem jogo aberto também fica anotado, leve (dono, 5 Dez: "deve funcionar com ou sem o jogo"): fechar o jogo,
+    // fechar o Hidra e apagar o cheat deixa a hora marcada na linha do tempo, e o rastro do arquivo apagado (diário do
+    // disco, Amcache, Prefetch) chega na abertura seguinte. Emulador que o Hidra não conhece cai aqui também. Leve
+    // porque fechar o app depois de jogar é normal. Fechar sozinho para atualizar não conta.
+    try{addFindings(device,{findings:[{code:"APP_CLOSED",severity:"low",label:"Fechou o Hidra AC (sem jogo aberto)",
+      detail:"fechou pelo menu às "+shortUtc(now)}]},{now});}
+    catch(error){console.error("[HIDRA] sair sem jogo:",error.message);}
   }
   store.run("UPDATE hidra_devices SET state='parado',stopped_at=?,last_seen=? WHERE id=?",now,now,device.id);
   return {};

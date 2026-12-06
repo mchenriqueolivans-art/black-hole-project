@@ -62,6 +62,7 @@ const EXPLAIN={
   APP_DISCONNECTED:["media","O jogador desconectou o PC do Hidra.","Trocou de PC.","Na partida pesa."],
   APP_UPLOAD_LOSS:["media","Os prints não estão chegando ao site.","Internet ruim.","Na partida, peça para conferir a internet. Repetiu: pode estar bloqueando."],
   GAME_NOT_SEEN:["media","A senha da sala saiu e o jogo não abriu no PC do Hidra.","Nome do .exe do jogo errado no cadastro.","Confira o .exe em Assinaturas. Jogo aberto em outro PC: está sem vigia."],
+  APP_CLOSED:["fraca","O Hidra foi fechado pelo menu, sem jogo aberto.","Acabou de jogar e fechou.","Veja o que veio na abertura seguinte (arquivo apagado, rastro limpo). Antes da partida: peça para abrir."],
   HEARTBEAT_GAP:["fraca","O Hidra ficou um tempo sem falar com o site.","Internet caiu.","Na partida pesa um pouco."],
   NOT_ADMIN:["fraca","O Hidra abriu sem administrador e enxerga menos.","O jogador clicou Não no aviso do Windows.","Peça para abrir de novo e clicar Sim."],
   APP_CRASHED:["fraca","O Hidra travou por erro do próprio app.","Erro do app.","Avise o dono se repetir."],
