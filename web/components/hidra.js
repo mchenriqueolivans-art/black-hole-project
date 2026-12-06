@@ -183,7 +183,7 @@ function liveTab(session,tournamentId,back,{target="",done=""}={}){
   // Sem a tabela "PCs conectados" (dono, 2026-12-04: os jogadores já ficam na aba Jogadores).
   return `${heroes}
     ${missing}
-    ${C.controls(session,back,{target,tournamentId,done})}`;
+    ${C.controls(session,back,{target,tournamentId,done,online:tournamentId?null:online})}`;
 }
 
 const REASON_LABEL={periodico:"automático",achado:"por alerta",pedido:"pedido pela staff"};
@@ -506,9 +506,10 @@ function bannedTab(session,banned,back){
 function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done="",grav="",jogo="",ver="",st=""}={}){
   const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
-  const alerts=hidra.findings({status:"open"});
+  // Só a contagem (o selo da aba e o título): a lista dos alertas abertos fica para a própria aba Alertas.
+  const alertCount=hidra.countOpenAlerts();
   const banned=hidra.bans();
-  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"],["piloto","Piloto"],["cofre","Cofre"],["manual","Manual"]];
+  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alertCount],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"],["piloto","Piloto"],["cofre","Cofre"],["manual","Manual"]];
   if(tab==="fila")tab="alertas"; // a Fila de revisão saiu (dono, 2026-12-04); links antigos abrem os Alertas
   const current=tabs.some(([k])=>k===tab)?tab:"ao-vivo";
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
@@ -525,7 +526,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   else if(current==="manual")content=require("./hidra-manual").manualTab();
   else content=bannedTab(session,banned,back);
   const TITLES={"ao-vivo":["Ao vivo",""],telas:["Telas",""],
-    alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
+    alertas:["Alertas"+(alertCount?" ("+alertCount+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
     jogadores:["Jogadores","Todo mundo que já usou o Hidra AC. Clique num jogador para ver o PC e o histórico."],
     piloto:["Piloto","Antes de valer: PCs de jogadores reais usam o Hidra só observando."],
@@ -653,14 +654,14 @@ function adminPlayer(session,discordId,{tab=""}={}){
   const d=hidra.playerDetail(discordId);
   const base="/admin/hidra/jogador/"+d.discord_id;
   const now=Date.now();
-  const TABS=[["tempo","Linha do tempo"],["prints","Prints"],["avisos","Avisos"],["pc","PC"],["discord","Discord"],["acoes","Ações"]];
+  const TABS=[["tempo","Linha do tempo"],["prints","Prints"],["avisos","Avisos"],["pc","PC"],["discord","Discord"],["arquivos","Arquivos"],["acoes","Ações"]];
   const dc=require("../../src/hidra-discord").forPlayer(d.discord_id);
   const current=TABS.some(([k])=>k===tab)?tab:"tempo";
   const back=base+(current==="tempo"?"":"?aba="+current);
   const reports=require("../../src/hidra-telagem").reportsFor(d.discord_id);
   const events=timeline(d,reports);
   const alerts=d.findings.filter(f=>f.severity==="high"||f.severity==="medium").sort((a,b)=>Number(b.first_seen)-Number(a.first_seen)); // mais recente primeiro
-  const counts={tempo:events.length,prints:d.prints.length,avisos:alerts.filter(f=>f.status==="open").length||alerts.length,pc:d.devices.filter(x=>!x.revoked_at).length,discord:dc.counts.bad+dc.counts.keyword||dc.counts.total};
+  const counts={tempo:events.length,prints:d.prints.length,avisos:alerts.filter(f=>f.status==="open").length||alerts.length,pc:d.devices.filter(x=>!x.revoked_at).length,discord:dc.counts.bad+dc.counts.keyword||dc.counts.total,arquivos:require("./hidra-arquivos").count(d.discord_id)};
   const tabsHtml=`<nav class="bh-hd-ptabs" aria-label="Seções do jogador">${TABS.map(([k,t])=>`<a href="${base}${k==="tempo"?"":"?aba="+k}"${k===current?' aria-current="page"':""}>${h(t)}${k in counts?`<span>${Number(counts[k])}</span>`:""}</a>`).join("")}</nav>`;
   const live=d.devices.find(x=>!x.revoked_at&&x.online)||null;
   const pc=d.devices.find(x=>!x.revoked_at)||null;
@@ -694,6 +695,8 @@ function adminPlayer(session,discordId,{tab=""}={}){
       {hint:"Avisos médios e graves, com o print tirado no momento. “É cheat” não bane, mas o alerta continua contando no Suspeito. Para banir, use \"Marcar como cheater\" no topo."});
   }else if(current==="discord"){
     content=discordTab(session,d,dc,back);
+  }else if(current==="arquivos"){
+    content=require("./hidra-arquivos").tab(session,d.discord_id,back);
   }else if(current==="acoes"){
     const pcs=d.devices.filter(x=>!x.revoked_at).map(x=>`<tr><td><b>${h(x.device_name||"PC")}</b><small class="bh-hd-sub">v${h(x.app_version||"?")}</small></td>
       <td>${h(gameName(x.online?x.game_id:null))}</td><td>${menuButton(session,x,back)}</td></tr>`).join("");
@@ -716,7 +719,6 @@ function adminPlayer(session,discordId,{tab=""}={}){
     </tr>`).join("");
     const J=require("./hidra-jogadores");
     content=J.pcInfoPanel(d.devices)+`${panel("PCs",table("PCs do jogador",'<th>PC</th><th>Situação</th><th>Jogo</th><th>Serviços</th>',devices,"Nunca conectou o Hidra AC.",4),{hint:"Teste de menu, banimento e apagar dados ficam na aba Ações.",flush:true})}
-      ${require("./hidra-assinaturas").filesPanel(session,d.discord_id,back)}
       ${panel("Telagem (últimos 7 dias)",telagemList(d.discord_id),{hint:"Relatórios de rastros do PC (diário do disco, Prefetch, BAM, lixeira, downloads, logs de jogo). Saem sozinhos ao abrir o app e quando o jogo abre.",flush:true})}`;
   }
   // Suspeito marcado à mão (Controles do Ao vivo): o motivo fica no topo da página do jogador.

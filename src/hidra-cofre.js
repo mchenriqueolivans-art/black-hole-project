@@ -70,6 +70,15 @@ const get=sha=>{ensure();return store.row("SELECT * FROM hidra_samples WHERE sha
 function misses(row){try{const m=JSON.parse(row?.misses||"{}");return m&&typeof m==="object"&&!Array.isArray(m)?m:{};}catch{return {};}}
 const marked=sha=>store.row("SELECT auto_ban FROM hidra_signatures WHERE kind='hash' AND value=? AND removed_at IS NULL",sha);
 function usedBytes(){ensure();return Number(store.row("SELECT COALESCE(SUM(size),0) n FROM hidra_samples WHERE status='stored'").n);}
+// Auditoria 2026-12-06: teto por conta para arquivos não marcados (HIDRA_COFRE_CONTA_MB, padrão 64) e o envio só
+// vale até 1 h depois de o sinal pedir o arquivo a este PC.
+const ASKED_VALID_MS=60*60000;
+const accountCapBytes=()=>Math.max(20,Number(process.env.HIDRA_COFRE_CONTA_MB)||64)*1e6;
+function accountUnmarkedBytes(discordId){
+  ensure();
+  return Number(store.row(`SELECT COALESCE(SUM(size),0) n FROM hidra_samples WHERE status='stored' AND discord_id=?
+      AND sha256 NOT IN (SELECT value FROM hidra_signatures WHERE kind='hash' AND removed_at IS NULL)`,String(discordId||"")).n);
+}
 
 /**
  * Pede o arquivo. Motivo: hacker | cheat | pedido | alerta. Já guardado: nada muda. Já pedido: fica o motivo mais
@@ -100,9 +109,15 @@ function fromFindings(device,findings,{now=Date.now()}={}){
     if(f?.severity!=="high"&&f?.severity!=="medium")continue;
     const p=clip(f?.detail,400);
     if(!p||hidra.trustedPath(p))continue;
-    const s=store.row("SELECT x.sha256,h.signer FROM hidra_file_sightings x LEFT JOIN hidra_files h ON h.sha256=x.sha256 WHERE x.device_id=? AND x.path=? ORDER BY x.last_seen DESC LIMIT 1",device.id,p);
+    const s=store.row("SELECT x.sha256 FROM hidra_file_sightings x WHERE x.device_id=? AND x.path=? ORDER BY x.last_seen DESC LIMIT 1",device.id,p);
     // Programa com assinatura digital (de empresa) não entra sozinho; a staff ainda pode pedir no botão.
-    if(!s||s.signer)continue;
+    // Auditoria 2026-12-06: vale a assinatura que este PC mandou no próprio achado, não o valor global do arquivo
+    // (que um PC qualquer podia preencher para o cofre parar de pedir um cheat).
+    const d=f?.data&&typeof f.data==="object"?f.data:{};
+    // Só assinatura VÁLIDA conta (2ª rodada): o app manda o assinante também quando a assinatura é inválida
+    // (certificado próprio, vencido ou arquivo adulterado), e esse arquivo continua sendo pedido.
+    const signedHere=String(d.assinatura||d.signature||"").toLowerCase()==="valida";
+    if(!s||signedHere)continue;
     want(s.sha256,{reason:"alerta",now});n++;
   }
   return n;
@@ -120,6 +135,10 @@ function asksFor(device,{now=Date.now()}={}){
       WHERE s.status='wanted' ORDER BY CASE s.reason WHEN 'hacker' THEN 0 WHEN 'cheat' THEN 1 WHEN 'pedido' THEN 2 ELSE 3 END,s.requested_at LIMIT 30`,device.id);
   if(!rows.length)return [];
   const full=usedBytes()>=capBytes();
+  // Teto por conta (2ª rodada): arquivo não marcado que estouraria o limite desta conta nem é pedido. Antes o site
+  // pedia de novo a cada 10 min e o app relia e mandava até 16 MB só para ouvir "não". Volta sozinho se a staff
+  // marcar o arquivo ou se a limpeza liberar espaço na conta.
+  const acct=accountUnmarkedBytes(device.discord_id),acap=accountCapBytes();
   const out=[];
   for(const r of rows){
     if(out.length>=ASK_PER_BEAT)break;
@@ -127,6 +146,7 @@ function asksFor(device,{now=Date.now()}={}){
     if(Number(r.size)>MAX_BYTES)continue;                    // grande demais: nem pede
     if(hidra.trustedPath(r.path))continue;                   // Hidra/Otimizador nunca
     if(full&&!marked(r.sha256))continue;                     // cofre cheio: só o que está marcado como cheat
+    if(!marked(r.sha256)&&acct+Number(r.size||0)>acap)continue; // estouraria o limite desta conta
     const k=device.id+"|"+r.sha256;
     if(now-(asked.get(k)||0)<ASK_GAP_MS)continue;
     asked.set(k,now);
@@ -159,6 +179,9 @@ function receive(device,{sha,name,gz},{now=Date.now()}={}){
   if(!row)throw new hidra.HidraError(409,"not_wanted","O site não pediu esse arquivo.");
   const seen=store.row("SELECT path,name FROM hidra_file_sightings WHERE sha256=? AND device_id=?",sha,device.id);
   if(!seen)throw new hidra.HidraError(409,"not_wanted","O site não pediu esse arquivo para este PC.");
+  // Auditoria 2026-12-06: só entra o que o sinal pediu a ESTE PC há pouco (antes, qualquer PC mandava direto).
+  const askedAt=asked.get(device.id+"|"+sha)||0;
+  if(!askedAt||now-askedAt>ASKED_VALID_MS)throw new hidra.HidraError(409,"not_wanted","O site não pediu esse arquivo para este PC.");
   let plain;
   try{plain=zlib.gunzipSync(gz,{maxOutputLength:MAX_BYTES});}
   catch(error){
@@ -169,6 +192,13 @@ function receive(device,{sha,name,gz},{now=Date.now()}={}){
   if(got!==sha)throw new hidra.HidraError(400,"sample_mismatch","O arquivo que chegou não bate com a impressão digital.");
   if(usedBytes()+plain.length>capBytes()&&!marked(sha)){
     store.run("UPDATE hidra_samples SET last_error=? WHERE sha256=?","Cofre cheio: só entram arquivos marcados como cheat.",sha);
+    return {stored:false,full:true};
+  }
+  // Teto por conta para arquivo NÃO marcado (um PC só não lota o cofre com lixo e trava a coleta dos outros).
+  if(!marked(sha)&&accountUnmarkedBytes(device.discord_id)+plain.length>accountCapBytes()){
+    // Grava o tamanho real (o pedido pode ter nascido com 0): o próximo sinal já não pede este arquivo a esta conta.
+    // Seguro: o total do cofre só soma o que está guardado (status 'stored').
+    store.run("UPDATE hidra_samples SET last_error=?,size=? WHERE sha256=?","Limite do cofre por conta: só entram arquivos marcados como cheat.",plain.length,sha);
     return {stored:false,full:true};
   }
   const sealed=C.seal(plain);
@@ -285,7 +315,10 @@ function list(limit=300){
       (SELECT id FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) signature_id,
       (SELECT auto_ban FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) auto_ban,
       (SELECT label FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL) signature_label,
-      (SELECT signer FROM hidra_files f WHERE f.sha256=s.sha256) signer,
+      -- Assinante do avistamento do PC da amostra; sem ele, o mais recente. Em duas subconsultas (e não ORDER BY com
+      -- s.device_id): o SQLite do Node 22 não aceita a coluna de fora no ORDER BY da subconsulta.
+      COALESCE((SELECT x.signer FROM hidra_file_sightings x WHERE x.sha256=s.sha256 AND x.device_id=s.device_id LIMIT 1),
+        (SELECT x.signer FROM hidra_file_sightings x WHERE x.sha256=s.sha256 ORDER BY x.last_seen DESC LIMIT 1)) signer,
       COALESCE(NULLIF(s.discord_id,''),(SELECT x.discord_id FROM hidra_file_sightings x WHERE x.sha256=s.sha256 ORDER BY x.last_seen DESC LIMIT 1)) holder
     FROM hidra_samples s ORDER BY (s.status='stored') DESC,COALESCE(s.stored_at,s.requested_at) DESC LIMIT ?`,limit);
 }

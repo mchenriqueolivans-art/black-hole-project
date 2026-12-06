@@ -62,7 +62,9 @@ function buildOrderPreference(product,orderRow){
     metadata:{order_id:String(orderRow.id),product:product.slug},
     notification_url:config.mpWebhookUrl || config.publicBaseUrl+"/webhooks/mercadopago",
     back_urls:{success:config.publicBaseUrl+"/pagamento/sucesso",pending:config.publicBaseUrl+"/pagamento/pendente",failure:config.publicBaseUrl+"/pagamento/falha"},
-    auto_return:"approved",statement_descriptor:"BLACK HOLE"
+    auto_return:"approved",statement_descriptor:"BLACK HOLE",
+    // O link da loja vence em 30 min, igual ao do depósito: não dá para pagar o mesmo pedido de novo depois.
+    expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:new Date(Date.now()+30*60000).toISOString()
   }};
 }
 async function checkoutOrder(product,orderRow){

@@ -35,7 +35,11 @@ function referralsPage(session,{flash="",error=""}={}){
   const d=referrals.dashboard(session.userId);
   const base=String(config.publicBaseUrl||"").replace(/\/+$/,"");
   const link=`${base}/c/${d.code}`;
-  const minOk=d.balance.available>=referrals.MIN_WITHDRAWAL_CENTS;
+  // Depósito na carência conta para gastar, não para sacar: o saque usa só o valor sacável.
+  const withdrawable=d.balance.withdrawable;
+  const minOk=withdrawable>=referrals.MIN_WITHDRAWAL_CENTS;
+  const holdNote=withdrawable<d.balance.available
+    ?`<p class="bh-aff-small" data-aff-hold>Dá para sacar agora até ${h(money(withdrawable))}. Depósito só pode ser sacado ${h(referrals.holdDays())} dias depois; até lá, use no site.</p>`:"";
   const open=d.withdrawals.find(w=>w.status==="requested");
 
   const avatar=(id,hash)=>community.avatarUrl({discord_id:id,avatar_hash:hash});
@@ -92,7 +96,9 @@ function referralsPage(session,{flash="",error=""}={}){
     wa:'<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3Z"/></svg>',
     msg:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>',
     ig:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
-    qr:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5z"/></svg>'};
+    qr:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5z"/></svg>',
+    // Overlays da live (OBS): telas e cartão com o QR do convite.
+    live:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m10 8 4 2-4 2z" fill="currentColor"/></svg>'};
 
   const body=`<div class="bh-aff" data-aff>
   <div class="bh-aff-glow" aria-hidden="true"></div>
@@ -114,6 +120,7 @@ function referralsPage(session,{flash="",error=""}={}){
               :`<button type="button" class="bh-aff-cta" data-bh-open="aff-saque"${minOk?"":" disabled"}>Sacar via Pix</button>`}
             <a class="bh-aff-ghost" href="#movimentacoes">Histórico</a></div>
           ${!open&&!minOk?`<span class="bh-aff-wallet-note">Saque a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</span>`:""}
+          ${holdNote}
         </section>
         <section class="bh-aff-card bh-aff-invite" aria-labelledby="aff-link-title">
           <span class="bh-aff-eyebrow" id="aff-link-title">Seu link de convite</span>
@@ -124,6 +131,7 @@ function referralsPage(session,{flash="",error=""}={}){
             <button type="button" class="bh-aff-sh" data-aff-msg="Discord">${shareIcon.msg}<span>Discord</span></button>
             <button type="button" class="bh-aff-sh" data-aff-msg="Instagram">${shareIcon.ig}<span>Instagram</span></button>
             <button type="button" class="bh-aff-sh" data-bh-open="aff-qr">${shareIcon.qr}QR code</button>
+            <a class="bh-aff-sh" href="/overlay">${shareIcon.live}Overlays</a>
           </div>
           <input type="hidden" value="${h(shareText)}" data-aff-text>
           <p class="bh-aff-small" data-aff-share-note>Discord e Instagram copiam uma mensagem pronta com o link para você colar. Vale para quem ainda não tem conta.</p>
@@ -158,9 +166,10 @@ function referralsPage(session,{flash="",error=""}={}){
     <form method="post" action="/afiliados/saque" class="bh-aff-form">
       <input type="hidden" name="csrf" value="${h(session.csrf)}">
       <h2 id="aff-saque-title">Sacar via Pix</h2>
-      <p>Disponível: <b>${h(money(d.balance.available))}</b>. A organização paga em até ${h(referrals.PAYOUT_DAYS)}.</p>
+      <p>Disponível: <b>${h(money(withdrawable))}</b>. A organização paga em até ${h(referrals.PAYOUT_DAYS)}.</p>
+      ${holdNote}
       <label for="aff-amount">Valor (R$)</label>
-      <input class="bh-input" id="aff-amount" name="amount" inputmode="decimal" required pattern="\\d{1,6}([.,]\\d{1,2})?" value="${h(String(Math.floor(d.balance.available/100)))}">
+      <input class="bh-input" id="aff-amount" name="amount" inputmode="decimal" required pattern="\\d{1,6}([.,]\\d{1,2})?" value="${h(String(Math.floor(withdrawable/100)))}">
       <label for="aff-pix">CPF (chave Pix)</label>
       <input class="bh-input" id="aff-pix" name="pix_key" required minlength="11" maxlength="14" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
       <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Cancelar</button><button type="submit" class="bh-aff-cta">Pedir saque</button></div>

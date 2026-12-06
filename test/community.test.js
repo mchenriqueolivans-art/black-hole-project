@@ -29,7 +29,7 @@ global.fetch=(url,options)=>{
     return Promise.resolve(new Response(JSON.stringify({access_token:"fake-shortlived-oauth-token"}),{status:200}));
   if(u==="https://discord.com/api/v10/users/@me")
     return Promise.resolve(new Response(JSON.stringify({id:identity,username:"player_"+identity.slice(-3),
-      global_name:"Competidor "+identity.slice(-3),avatar:"a".repeat(32),bot:false}),{status:200}));
+      global_name:"Competidor "+identity.slice(-3),avatar:"a".repeat(32),bot:false,mfa_enabled:grantAdmin}),{status:200}));
   if(u==="https://discord.com/api/v10/users/@me/guilds")
     return Promise.resolve(new Response(JSON.stringify([{id:process.env.DISCORD_GUILD_ID,owner:grantAdmin,
       permissions:"32"}]),{status:200}));
@@ -227,7 +227,7 @@ test("lider cria guilda, convite privado funciona e autorizacao e verificada",as
 test("lider edita, transfere lideranca e encerra guilda com confirmacao",async()=>{
   const originalLeader=await login(ownerId,false),newLeader=await login(thirdId,false);
   store.run("DELETE FROM esports_guild_members WHERE discord_id=?",ownerId); // um jogador, uma guilda: sai da anterior antes de criar outra
-  const created=community.createGuild(ownerId,"Guilda de Transicao","TRF","Em homologacao");
+  const created=community.createGuild(ownerId,"Guilda de Transicao","TRF","Em homologacao","legacy");
   const gid=created.guild.id;
   assert.equal((await post("/guildas/editar",newLeader,{id:gid,name:"Invasao",tag:"EVIL",description:""})).status,403);
   assert.equal((await post("/guildas/editar",originalLeader,{id:gid,name:"Guilda de Suporte",tag:"GDS",description:"Equipe oficial de testes",game:"superhero"})).status,302);
@@ -357,7 +357,7 @@ test("painel web cria e publica campeonato gratuito apenas para organizador",asy
 test("inscrição grátis pelo site: Discord vinculado, guilda válida, confirmação e cancelamento seguro",async()=>{
   const captain=await login(memberId,false);
   const outsider=await login(thirdId,false);
-  const clan=community.createGuild(memberId,"Equipe Site Inscricao","WEB1","Teste da inscrição online");
+  const clan=community.createGuild(memberId,"Equipe Site Inscricao","WEB1","Teste da inscrição online","legacy");
   const event=store.createTournament({guildId:process.env.DISCORD_GUILD_ID,ownerId,
     title:"CUP - Inscrições Gratuitas pelo Site",startsAt:"2028-07-01T20:00:00.000Z",
     mode:"squad",teamSize:4,capacity:2,feeCents:0,rounds:2,vehicle:"Livre",
@@ -411,7 +411,7 @@ test("inscrição web rejeita pagamento, guilda alheia, CSRF inválido, campeona
   const owner=await login(ownerId,false);
   const outsider=await login(thirdId,false);
   store.run("DELETE FROM esports_guild_members WHERE discord_id=?",ownerId);
-  const clan=community.createGuild(ownerId,"Guilda Restrita de Teste","PRIV1");
+  const clan=community.createGuild(ownerId,"Guilda Restrita de Teste","PRIV1","","legacy");
   const make=(title,fee,starts="2028-07-01T20:00:00.000Z")=>{
     const t=store.createTournament({guildId:process.env.DISCORD_GUILD_ID,ownerId,
       title,startsAt:starts,mode:"duo",teamSize:2,capacity:2,feeCents:fee,

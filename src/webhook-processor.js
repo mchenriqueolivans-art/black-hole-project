@@ -28,8 +28,8 @@ function createWebhookProcessor({store,mp,notifyPayment=async()=>{},licensing=nu
         queueMicrotask(()=>processMercadoPagoEvent(completed.id).catch(error=>
           log("[webhook requeue]",error.message)));
       }
-      // Inscrições: confirmed/reversed/review. Otimizador: code-issued/revoked.
-      if(["confirmed","reversed","review","code-issued","revoked"].includes(result.kind)) {
+      // Inscrições: confirmed/reversed/review. Otimizador: code-issued/revoked. Carteira: deposit-reversed.
+      if(["confirmed","reversed","review","code-issued","revoked","deposit-reversed"].includes(result.kind)) {
         try { await notifyPayment(result); }
         catch(error) { log("[notification]",String(error.message||error).slice(0,180)); }
       }

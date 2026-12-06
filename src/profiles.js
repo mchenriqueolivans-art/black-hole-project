@@ -6,6 +6,7 @@ const community=require("./community"); // garante contas + migrações aplicada
 const store=require("./store");
 const games=require("./games");
 const {safePlayerPhotoReference,removePlayerProfilePhoto}=require("./player-profile-uploads");
+const {semDirecao}=require("./security");
 // Arquivo local enviado pela própria conta (o nome começa pelo ID do Discord).
 const ownPhoto=(id,url)=>typeof url==="string"&&url.startsWith(`/uploads/jogadores/${String(id)}-`);
 
@@ -13,7 +14,8 @@ const PLATFORMS=Object.freeze(["pc","playstation","xbox","mobile","switch"]);
 const REGIONS=Object.freeze(["BR","LATAM","NA","EU","ASIA","OCE"]);
 
 function text(value,max,label){
-  const clean=String(value||"").normalize("NFKC").trim().replace(/\s+/g," ");
+  // Sem controles de direção (auditoria, 2026-12-06): o apelido não aparece invertido no chat nem no convite.
+  const clean=semDirecao(value||"").normalize("NFKC").trim().replace(/\s+/g," ");
   if(clean.length>max||/[\u0000-\u001f\u007f<>]/.test(clean))
     throw new Error(`${label} inválido (até ${max} caracteres, sem < ou >).`);
   return clean;

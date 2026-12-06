@@ -31,10 +31,17 @@ async function podeBaixar(discordId){
       ok=Boolean(membro?.roles.cache.has(role));
     }
   }catch(e){console.warn("[Hidra] conferir cargo:",e.message);return false;}
-  cache.set(id,{ok,ate:Date.now()+CACHE_MS});
+  lembrar(id,ok);
   return ok;
+}
+// Otimização do servidor (2026-12-06): a resposta vencida (ate<=agora) já era ignorada e reconsultada; agora ela
+// também sai do mapa, numa varredura no máximo a cada CACHE_MS. Antes ficava uma entrada por pessoa para sempre.
+let varridoEm=0;
+function lembrar(id,ok,agora=Date.now()){
+  cache.set(id,{ok,ate:agora+CACHE_MS});
+  if(agora-varridoEm>=CACHE_MS){varridoEm=agora;for(const [k,v] of cache)if(v.ate<=agora)cache.delete(k);}
 }
 
 const SEM_ACESSO="🔒 Você não tem acesso para baixar o Hidra AC.";
 
-module.exports={podeBaixar,SEM_ACESSO,cargo,_teste:{definir(fn){testeOverride=fn;cache.clear();}}};
+module.exports={podeBaixar,SEM_ACESSO,cargo,_teste:{definir(fn){testeOverride=fn;cache.clear();},lembrar,tamanho:()=>cache.size,CACHE_MS}};

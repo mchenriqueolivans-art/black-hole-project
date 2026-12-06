@@ -70,8 +70,9 @@ async function begin(start,cookie){
 }
 const finish=state=>get("/admin/callback?code=ok&state="+state,"winnerscup_oauth="+state);
 /** Login completo. Devolve para onde o site mandou a pessoa e o cookie de sessão. */
-async function signIn(start,{who=playerId,staff=false}={}){
-  identity=who;manageServer=staff;
+// staff = dono do servidor; twoFactor = 2FA ligada no Discord (o painel exige, então segue staff por padrão).
+async function signIn(start,{who=playerId,staff=false,twoFactor=staff}={}){
+  identity=who;manageServer=staff;mfa=twoFactor;
   const {state}=await begin(start);
   const done=await finish(state);
   assert.equal(done.status,302);
@@ -304,12 +305,48 @@ test("admin por ID só abre o painel com 2FA ligada no Discord (ninguém se pass
   assert.match(await denied.text(),/verificação em duas etapas/);
   assert.ok(!denied.headers.getSetCookie().some(c=>/winnerscup_session=[a-f0-9]{64}/.test(c)));
   // Com 2FA: entra no painel.
-  mfa=true;
-  const ok=await signIn("/admin/login",{who:ownerId});
+  const ok=await signIn("/admin/login",{who:ownerId,twoFactor:true});
   assert.equal(ok.landed,"/admin");
   // Outra conta com o mesmo nome, mas outro ID, nunca vira admin.
-  mfa=true;
-  const fake=await signIn("/admin/login",{who:"5555555555555555555"});
+  const fake=await signIn("/admin/login",{who:"5555555555555555555",twoFactor:true});
   assert.notEqual(fake.landed,"/admin");
   mfa=false;
+});
+
+test("2FA vale para todo caminho do painel: dono do servidor e admin por ID sem 2FA entram como conta comum",async()=>{
+  const ownerId="1005627760485597236",guildOwner="6666666666666666666";
+  const {config}=require("../src/config");
+  assert.ok(!config.adminIds.has(guildOwner),"dono do servidor fora da lista de admins");
+  // Login comum (/entrar e /entrar/discord, sem destino de painel): sessão nasce SEM painel.
+  for(const [who,staff] of [[ownerId,true],[ownerId,false],[guildOwner,true]]){
+    for(const start of ["/entrar","/entrar/discord","/cadastrar"]){
+      const s=await signIn(start,{who,staff,twoFactor:false});
+      assert.equal(s.landed,"/minha-conta",who+" "+start);
+      assert.equal(community.getSession(s.token).isAdmin,false,"sem 2FA não vira organização: "+who+" "+start);
+      assert.notEqual((await get("/admin",s.cookie)).status,200,"sem 2FA o painel não abre: "+who+" "+start);
+    }
+  }
+  // Dono do servidor (fora da lista) pedindo o painel sem 2FA: recebe a instrução, sem sessão.
+  identity=guildOwner;manageServer=true;mfa=false;
+  for(const start of ["/admin/login","/entrar/discord?destination=admin","/entrar?next=%2Fadmin"]){
+    const {state}=await begin(start);
+    const denied=await finish(state);
+    assert.equal(denied.status,403,start);
+    assert.match(await denied.text(),/verificação em duas etapas/,start);
+    assert.ok(!denied.headers.getSetCookie().some(c=>/winnerscup_session=[a-f0-9]{64}/.test(c)),start);
+  }
+  // Com 2FA ligada, o dono do servidor abre o painel normalmente.
+  const ok=await signIn("/admin/login",{who:guildOwner,staff:true,twoFactor:true});
+  assert.equal(ok.landed,"/admin");
+  assert.equal(community.getSession(ok.token).isAdmin,true);
+  mfa=false;
+});
+
+test("next=/admin?x não devolve conta comum para dentro do painel",async()=>{
+  for(const next of ["/admin?x","/admin#x","/admin/?x=1","/admin/torneio/7?y"]){
+    const s=await signIn("/entrar/discord?next="+encodeURIComponent(next));
+    assert.equal(s.landed,"/minha-conta",next);
+  }
+  const staff=await signIn("/entrar/discord?next="+encodeURIComponent("/admin?aba=x"),{who:staffId,staff:true});
+  assert.equal(staff.landed,"/admin?aba=x","organização volta para a tela pedida, com a consulta");
 });

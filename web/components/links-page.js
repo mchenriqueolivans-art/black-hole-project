@@ -56,6 +56,7 @@ function linksPage(account,{own=false}={}){
     </div>
   </div>`;
   return c.page({title:`${account.display_name} (@${hub.handle})`,description:`Links de ${account.display_name} na BLACK HOLE.`,body,
-    styles:["identity.css","player-hub.css"],scripts:["ui/player-hub.js"]});
+    // Sem identity.css: desta folha a página só usa o selo de verificado, que também está em player-hub.css.
+    styles:["player-hub.css"],scripts:["ui/player-hub.js"]});
 }
 module.exports={linksPage};

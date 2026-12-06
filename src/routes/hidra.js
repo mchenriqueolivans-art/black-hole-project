@@ -14,12 +14,12 @@ const {URLSearchParams}=require("node:url");
 const {config}=require("../config");
 const hidra=require("../hidra-ac");
 const {createLimiter}=require("../rate-limit");
-const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("../http-kit");
+const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers,streamFiles}=require("../http-kit");
 
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
 const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos","/api/ac/amostra","/api/ac/atualizacao"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/jogos/adicionar","/admin/hidra/jogos/remover","/admin/hidra/excecao","/admin/hidra/pc-teste","/admin/hidra/piloto","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos","/admin/hidra/cofre/pedir","/admin/hidra/cofre/apagar"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/jogos/adicionar","/admin/hidra/jogos/remover","/admin/hidra/excecao","/admin/hidra/pc-teste","/admin/hidra/piloto","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos","/admin/hidra/cofre/pedir","/admin/hidra/cofre/apagar","/admin/hidra/virustotal"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -68,12 +68,7 @@ async function handleDevice(req,res,u){
       const inst=require("../hidra-atualizacao").startDownload(device);
       res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Length":String(inst.size),"Cache-Control":"no-store",
         "X-AC-Version":inst.version,"X-AC-Sha256":inst.sha256,"X-Robots-Tag":"noindex"}));
-      (async()=>{
-        try{for(const file of inst.files){
-          for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
-        }res.end();}
-        catch(error){console.error("[HIDRA] atualização:",error.message);res.destroy();}
-      })();
+      streamFiles(res,inst.files,"[HIDRA] atualização:");
       return true;
     }
     if(req.method!=="POST")throw new hidra.HidraError(405,"method","Use POST.");
@@ -150,12 +145,7 @@ async function handleMember(req,res,u,session){
     res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',
       "Content-Length":String(inst.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex"}));
     // Um arquivo só ou os pedaços em ordem, um depois do outro (a hospedagem aceita até 10 MB por arquivo).
-    (async()=>{
-      try{for(const file of inst.files){
-        for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
-      }res.end();}
-      catch(error){console.error("[HIDRA] download:",error.message);res.destroy();}
-    })();
+    streamFiles(res,inst.files,"[HIDRA] download:");
     return true;
   }
   // /hidra/codigo e /hidra/desconectar saíram com a página antiga: o código vem da sala e o app tem "Desconectar este PC".
@@ -302,6 +292,12 @@ async function handleAdmin(req,res,u,session){
       const V=require("../hidra-veredito"),who=String(form.get("discord_id")||"");
       if(String(form.get("acao")||"")==="tirar"){V.clearSuspect(session.userId,who);done="sem-suspeita";}
       else{V.markSuspect(session.userId,who,String(form.get("motivo")||""));done="suspeito";}
+    }
+    else if(p==="/admin/hidra/virustotal"){
+      // Aba Arquivos do jogador: "Enviar para análise" (só a impressão digital vai ao VirusTotal).
+      const vt=require("../hidra-virustotal");
+      if(!vt.ligado())throw new hidra.HidraError(409,"vt_off","VirusTotal desligado: falta a variável VIRUSTOTAL_API_KEY no app do site na Square.");
+      vt.enqueue(String(form.get("sha")||""),{priority:0,reason:"staff",force:true});
     }
     else if(p==="/admin/hidra/cofre/pedir")require("../hidra-cofre").want(String(form.get("sha")||""),{reason:"pedido",by:session.userId});
     else if(p==="/admin/hidra/cofre/apagar"){

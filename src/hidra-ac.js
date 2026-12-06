@@ -120,7 +120,7 @@ const POLICY=Object.freeze({
   print_minutes:3,
   // Prints automáticos (dono, 2026-12-01): só enquanto um jogo da política está aberto (a área de
   // trabalho fora da partida não interessa e é invasivo), a cada 1 min na partida (dono, 2026-12-02: "de 1 em 1 minuto"). Print por alerta
-  // grave e por pedido da staff acontecem sempre. 1 min ≈ 5,4 MB/h por jogador (JPEG ~90 KB).
+  // grave e por pedido da staff acontecem sempre. 1 min ≈ 8 a 16 MB/h por jogador (JPEG medido: 130 a 280 KB, 1 a 2 monitores).
   print_only_in_game:true,
   print_minutes_in_game:1,
   prefetch_min_files:10,
@@ -477,6 +477,8 @@ function heartbeat(device,body,{ip="",now=Date.now()}={}){
   let command=!paused&&COMMANDS.includes(device.command)?device.command:null;
   // Dono (2026-12-02): teste de menu automático uma vez por partida, um pouco depois de o jogo abrir.
   if(!paused&&!command&&autoMenuProbeDue(device.id,game,now))command="teste-menu";
+  // Auditoria 2026-12-06: guarda que o site pediu print/telagem a este PC (o envio "pedido" só vale com isso).
+  if(command)noteAsk(device.id,command,now);
   // paused=true: a organização parou todas as análises — o app só manda sinal até voltar a false.
   const out={next_seconds:POLICY.heartbeat_seconds,policy_version:policy().version,command,paused};
   const notice=banNotice(device,now);
@@ -966,14 +968,17 @@ function pcContext(row,code,severity,label,detail){
 function players({q="",now=Date.now(),limit=500}={}){
   const term="%"+String(q||"").trim().slice(0,60)+"%";
   // pcs = máquinas diferentes, não conexões (dono, 2026-12-05: reinstalar/reconectar o mesmo PC mostrava "6 PCs").
+  // alerts: contados uma vez só, pelos alertas abertos (índice hidra_findings_status), e juntados por conta. Antes era
+  // uma subconsulta por conta que lia TODOS os alertas dela (abertos ou não); o painel Ao vivo chama isto a cada 10 s.
   return store.all(`SELECT d.discord_id,a.display_name,a.username,
       COUNT(DISTINCT COALESCE(NULLIF(d.hw_machine,''),NULLIF(d.hw_board,''),'dev:'||d.id)) pcs,MAX(d.last_seen) last_seen,
       MAX(CASE WHEN d.revoked_at IS NULL AND d.stopped_at IS NULL AND d.last_seen>? THEN 1 ELSE 0 END) online,
-      (SELECT COUNT(*) FROM hidra_findings f WHERE f.discord_id=d.discord_id AND f.status='open' AND f.severity IN ('medium','high')) alerts,
+      COALESCE(al.n,0) alerts,
       (SELECT COUNT(*) FROM hidra_reports r WHERE r.discord_id=d.discord_id) reports,
       (SELECT COUNT(*) FROM hidra_prints p WHERE p.discord_id=d.discord_id) prints,
       EXISTS(SELECT 1 FROM hidra_bans b WHERE b.discord_id=d.discord_id AND b.kind='account' AND b.lifted_at IS NULL) banned
     FROM hidra_devices d LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
+      LEFT JOIN (SELECT discord_id,COUNT(*) n FROM hidra_findings WHERE status='open' AND severity IN ('medium','high') GROUP BY discord_id) al ON al.discord_id=d.discord_id
     WHERE (?='%%' OR a.display_name LIKE ? OR a.username LIKE ? OR d.discord_id LIKE ? OR d.device_name LIKE ?)
     GROUP BY d.discord_id ORDER BY online DESC,alerts DESC,last_seen DESC LIMIT ?`,now-ONLINE_MS,term,term,term,term,term,limit>0?Math.floor(limit):-1)
     .map(p=>({...p,name:p.display_name||p.username||"Jogador",online:Boolean(p.online),banned:Boolean(p.banned)}));
@@ -1263,6 +1268,80 @@ const cleanProbeKey=k=>({key:clip(k.key,20),...(k.sem_foco===true?{sem_foco:true
   new_windows:(Array.isArray(k.new_windows)?k.new_windows:[]).slice(0,8).map(cleanWindow),
   changed_windows:(Array.isArray(k.changed_windows)?k.changed_windows:[]).slice(0,8).map(cleanWindow)});
 
+// ---- disco: prints + telagens (auditoria 2026-12-06) -----------------------------------------------
+/*
+ * Um app adulterado com token válido mandava ~360 MB/h de "prints" (motivo achado/pedido sem intervalo) e enchia o
+ * disco do site, onde também fica o banco. Agora (ajustado na 2ª rodada):
+ *  - freio principal: o espaço LIVRE de verdade no disco (fs.statfsSync). Sobrando menos que a reserva
+ *    (HIDRA_DISCO_RESERVA_MB, padrão 1024), 507 (o app trata como falha passageira e tenta depois) e um aviso no
+ *    log por hora;
+ *  - limite extra: teto fixo somando prints e telagens (HIDRA_PRINTS_MAX_MB, padrão 10000), porque o disco que o
+ *    contêiner da Square mostra pode não ser a cota do plano. Provas de contas banidas não contam: elas não vencem
+ *    (purgeOld guarda enquanto o ban durar) e travariam o anti-cheat de todo mundo para sempre;
+ *  - teto por PC a cada 24 h (500 MB). Medido: print JPEG de 130–280 KB (1 a 2 monitores), 1 por minuto em jogo,
+ *    dá 8–16 MB/h; 500 MB cobre um dia inteiro de jogo com 2 monitores mais as telagens. Passou: só 429, sem alerta
+ *    (um jogador honesto que joga o dia todo não pode virar "possível app adulterado");
+ *  - "pedido" só vale quando o site de fato pediu (comando print/teste-menu entregue no sinal a este PC);
+ *  - "achado" também tem intervalo mínimo (menor que o periódico).
+ */
+const STORAGE_PC_DAY_BYTES=500*1024*1024;
+const PRINT_ACHADO_GAP_MS=5*1000;
+const ASK_KEEP_MS=10*60*1000;
+const storageCapBytes=()=>Math.max(100,Number(process.env.HIDRA_PRINTS_MAX_MB)||10000)*1024*1024;
+const diskReserveBytes=()=>{
+  const raw=String(process.env.HIDRA_DISCO_RESERVA_MB??"").trim(),v=Number(raw);
+  return (raw!==""&&Number.isFinite(v)&&v>=0?v:1024)*1024*1024;
+};
+/** Bytes livres no disco onde ficam prints, telagens e o banco. null = não deu para medir (fica só o teto fixo). */
+function freeDiskBytes(){
+  for(const d of [printsDir(),path.dirname(path.dirname(printsDir()))]){
+    try{const st=fs.statfsSync(d);return Number(st.bavail)*Number(st.bsize);}catch{/* pasta ainda não existe: tenta a de cima */}
+  }
+  return null;
+}
+let storageWarnedAt=0;
+function storageFull(now,why){
+  if(now-storageWarnedAt>=3600000){
+    storageWarnedAt=now;
+    console.warn("[HIDRA] ALERTA disco: "+why+"; novos prints e telagens recusados até liberar espaço.");
+  }
+  throw new HidraError(507,"storage_full","O servidor está sem espaço para guardar agora. Tente mais tarde.");
+}
+/** Lança HidraError se guardar mais `bytes` deste PC deixaria o disco sem reserva ou passaria do teto fixo (507), ou do teto do PC em 24 h (429). */
+function checkStorage(device,bytes,{now=Date.now()}={}){
+  const free=freeDiskBytes();
+  if(free!==null&&free-bytes<diskReserveBytes())storageFull(now,"o disco do site chegou à reserva (HIDRA_DISCO_RESERVA_MB)");
+  // BANNED_IDS (lá embaixo, junto do purgeOld): provas de conta banida ficam guardadas, mas fora desta soma.
+  const used=Number(store.row(`SELECT COALESCE(SUM(bytes),0) n FROM hidra_prints WHERE COALESCE(discord_id,'') NOT IN (${BANNED_IDS})`).n)
+    +Number(store.row(`SELECT COALESCE(SUM(bytes),0) n FROM hidra_reports WHERE COALESCE(discord_id,'') NOT IN (${BANNED_IDS})`).n);
+  if(used+bytes>storageCapBytes())storageFull(now,"prints e telagens chegaram ao teto (HIDRA_PRINTS_MAX_MB)");
+  const since=now-24*3600000;
+  const mine=Number(store.row("SELECT COALESCE(SUM(bytes),0) n FROM hidra_prints WHERE created_at>? AND device_id=?",since,device.id).n)
+    +Number(store.row("SELECT COALESCE(SUM(bytes),0) n FROM hidra_reports WHERE created_at>? AND device_id=?",since,device.id).n);
+  // Só recusa (o app tenta de novo mais tarde). Sem APP_FLOOD: aqui chega também quem joga o dia todo.
+  if(mine+bytes>STORAGE_PC_DAY_BYTES)throw new HidraError(429,"rate_limited","Envios demais hoje.");
+}
+// Pedidos entregues no sinal (comando print/teste-menu/report): o envio "pedido" só passa sem intervalo se houver um.
+const asks=new Map();
+const ASK_ALLOW={print:2,"teste-menu":12,report:1};
+const ASK_KIND={print:"print","teste-menu":"print",report:"report"};
+/** O sinal entregou o comando `command` a este PC agora. */
+function noteAsk(deviceId,command,now=Date.now()){
+  const kind=ASK_KIND[command];
+  if(!kind||!deviceId)return;
+  const k=deviceId+"|"+kind,prev=asks.get(k);
+  const left=(prev&&prev.until>now?prev.left:0)+ASK_ALLOW[command];
+  asks.set(k,{until:now+ASK_KEEP_MS,left:Math.min(left,24)});
+  if(asks.size>5000)for(const [key,v] of asks)if(v.until<=now)asks.delete(key);
+}
+/** Gasta um pedido de `kind` (print | report) deste PC. false = o site não pediu (ou já foi usado/venceu). */
+function takeAsk(deviceId,kind,now=Date.now()){
+  const k=deviceId+"|"+kind,v=asks.get(k);
+  if(!v||v.until<=now||v.left<=0){asks.delete(k);return false;}
+  if(--v.left<=0)asks.delete(k);
+  return true;
+}
+
 // ---- prints -----------------------------------------------------------------------------------
 function printsDir(){
   return path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra","prints");
@@ -1271,14 +1350,23 @@ function printsDir(){
 function savePrint(device,buffer,{reason="periodico",note="",monitors=0,hidden=0,now=Date.now()}={}){
   if(!Buffer.isBuffer(buffer)||buffer.length<100||buffer.length>PRINT_MAX_BYTES)throw new HidraError(413,"invalid_image","Imagem vazia ou maior que 3 MB.");
   if(buffer[0]!==0xFF||buffer[1]!==0xD8||buffer[2]!==0xFF)throw new HidraError(400,"invalid_image","O print precisa ser JPEG.");
-  const why=PRINT_REASONS.has(reason)?reason:"periodico";
+  // JPEG inteiro termina em FF D9 (fim da imagem): lixo que só começa como JPEG é recusado.
+  if(buffer[buffer.length-2]!==0xFF||buffer[buffer.length-1]!==0xD9)throw new HidraError(400,"invalid_image","O print precisa ser JPEG.");
+  let why=PRINT_REASONS.has(reason)?reason:"periodico";
+  // "pedido" sem pedido do site entregue a este PC conta como periódico (com o intervalo mínimo).
+  if(why==="pedido"&&!takeAsk(device.id,"print",now))why="periodico";
   const last=store.row("SELECT created_at FROM hidra_prints WHERE device_id=? ORDER BY id DESC LIMIT 1",device.id);
   if(why==="periodico"&&last&&now-last.created_at<PRINT_MIN_GAP_MS)throw new HidraError(429,"rate_limited","Prints muito seguidos.");
-  // Teto por hora para qualquer motivo ("achado" e "pedido" não têm o intervalo mínimo acima).
+  if(why==="achado"){
+    const lastAchado=store.row("SELECT created_at FROM hidra_prints WHERE device_id=? AND reason='achado' ORDER BY id DESC LIMIT 1",device.id);
+    if(lastAchado&&now-lastAchado.created_at<PRINT_ACHADO_GAP_MS)throw new HidraError(429,"rate_limited","Prints muito seguidos.");
+  }
+  // Teto por hora para qualquer motivo.
   if(store.row("SELECT COUNT(*) n FROM hidra_prints WHERE device_id=? AND created_at>?",device.id,now-3600000).n>=PRINTS_PER_HOUR){
     flood(device,"prints",now);
     throw new HidraError(429,"rate_limited","Prints demais nesta hora.");
   }
+  checkStorage(device,buffer.length,{now});
   const dir=printsDir();
   fs.mkdirSync(dir,{recursive:true});
   const file=`${device.id}-${now}-${crypto.randomBytes(4).toString("hex")}.jpg`;
@@ -1473,18 +1561,24 @@ function playerDetail(discordId,now=Date.now()){
 // Só eventos hidra.*: pagamentos e pontuação ficam. Brasília = UTC-3 (sem horário de verão desde 2019).
 const DAY_MS=24*60*60*1000,BRT_MS=3*60*60*1000;
 const lastMidnightBrt=now=>Math.floor((now-BRT_MS)/DAY_MS)*DAY_MS+BRT_MS;
+// Faixa event>='hidra.' AND event<'hidra/' ('/' vem logo depois de '.') = "começa com hidra.", e usa o índice
+// audit_logs_event_time (LIKE não usa). Todo evento do Hidra é gravado em minúsculas (teste em opt-servidor.test.js).
 function auditMidnight(now=Date.now()){
-  return Number(store.run("DELETE FROM audit_logs WHERE event LIKE 'hidra.%' AND created_at<?",
+  return Number(store.run("DELETE FROM audit_logs WHERE event>='hidra.' AND event<'hidra/' AND created_at<?",
     new Date(lastMidnightBrt(now)).toISOString().slice(0,19).replace("T"," ")).changes||0);
 }
 const BANNED_IDS="SELECT discord_id FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND discord_id IS NOT NULL";
 function purgeOld(now=Date.now()){
   // Fase 1: prints, telagens e alertas de conta banida não vencem enquanto o ban estiver ativo (são a prova).
   const old=store.all(`SELECT id,file FROM hidra_prints WHERE created_at<? AND discord_id NOT IN (${BANNED_IDS})`,now-PRINT_KEEP_MS);
-  for(const p of old){
-    if(/^[\w.-]+\.jpg$/.test(p.file))try{fs.unlinkSync(path.join(printsDir(),p.file));}catch{/* já apagado */}
-    store.run("DELETE FROM hidra_prints WHERE id=?",p.id);
-  }
+  // Uma transação para o lote (uma gravação em disco, não uma por print). Se cair no meio, as linhas voltam com
+  // alguns arquivos já apagados: printFile/readPrint devolvem null e a próxima limpeza apaga as linhas.
+  store.tx(()=>{
+    for(const p of old){
+      if(/^[\w.-]+\.jpg$/.test(p.file))try{fs.unlinkSync(path.join(printsDir(),p.file));}catch{/* já apagado */}
+      store.run("DELETE FROM hidra_prints WHERE id=?",p.id);
+    }
+  });
   store.run("DELETE FROM hidra_pair_codes WHERE expires_at<?",now-86400000);
   store.run("DELETE FROM hidra_settings WHERE key LIKE 'menu-probe:%' AND updated_at<?",now-86400000);
   try{require("./hidra-pc-teste").purgeExpired(now);}catch(error){console.error("[HIDRA] PC de teste:",error.message);}
@@ -1505,4 +1599,5 @@ function purgeOld(now=Date.now()){
 module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,menuTestAll,
   ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,discordDigest,NEVER_TRUSTED,MATCH_CODES,allGames,customGames,forgetCustomGames,gameNameOf,GAME_ID,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
-  startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION};
+  startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION,
+  checkStorage,noteAsk,takeAsk,STORAGE_PC_DAY_BYTES};

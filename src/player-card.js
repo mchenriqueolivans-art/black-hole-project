@@ -156,9 +156,35 @@ async function draw(data,avatarBuf){
   }
   // Rodapé.
   ctx.fillStyle="#fff";ctx.font=font(700,30);ctx.fillText(data.url||"blackholecup.com.br",cx,H-92);
-  return canvas.toBuffer("image/png");
+  // encode() comprime o PNG fora da thread principal (toBuffer travava o site ~100 ms por cartão).
+  return canvas.encode("png");
 }
 
+// No máximo 2 desenhos ao mesmo tempo no processo (site e bot juntos). A vaga vale só para o
+// desenho: a foto do Discord é buscada antes, fora da vaga (rede não gasta CPU). Sem vaga, o pedido
+// espera até 1,5 s numa fila curta (até 8); depois disso, ou com a fila cheia, recebe "ocupado"
+// (busy): o site responde 503 com Retry-After e o /perfil do bot cai no cartão em texto.
+const MAX_DRAWS=2,MAX_WAITING=8;
+const limits={waitMs:1500};
+const hooks={draw};   // os testes trocam por um desenho lento
+let drawing=0;
+const waiting=[];
+function busyError(){const e=new Error("Muitos cartões sendo desenhados agora.");e.busy=true;return e;}
+function takeSlot(){
+  if(drawing<MAX_DRAWS){drawing++;return Promise.resolve();}
+  if(limits.waitMs<=0||waiting.length>=MAX_WAITING)return Promise.reject(busyError());
+  return new Promise((resolve,reject)=>{
+    const w={resolve,timer:null};
+    w.timer=setTimeout(()=>{const i=waiting.indexOf(w);if(i>=0)waiting.splice(i,1);reject(busyError());},limits.waitMs);
+    waiting.push(w);
+  });
+}
+// Ao terminar, a vaga passa direto para o primeiro da fila (drawing não muda).
+function releaseSlot(){
+  const next=waiting.shift();
+  if(next){clearTimeout(next.timer);next.resolve();}
+  else drawing--;
+}
 const cache=new Map(),pending=new Map();
 /** PNG do cartão de um jogador (guardado por 5 minutos). null se o jogador não existir. */
 async function pngFor(discordId,{now=Date.now()}={}){
@@ -168,8 +194,12 @@ async function pngFor(discordId,{now=Date.now()}={}){
   if(pending.has(id))return pending.get(id);
   const card=cardFor(id);
   if(!card)return null;
+  // pending.set fica síncrono: dois pedidos do mesmo jogador nunca desenham duas vezes.
   const job=(async()=>{
-    const png=await draw(card.data,await fetchAvatar(card.avatar));
+    const avatar=await fetchAvatar(card.avatar);
+    await takeSlot();
+    let png;
+    try{png=await hooks.draw(card.data,avatar);}finally{releaseSlot();}
     cache.delete(id);
     if(cache.size>=MAX_CACHE)cache.delete(cache.keys().next().value);
     cache.set(id,{png,at:Date.now()});
@@ -179,5 +209,6 @@ async function pngFor(discordId,{now=Date.now()}={}){
   return job;
 }
 const forget=id=>cache.delete(String(id));
+const stats=()=>({drawing,waiting:waiting.length});
 
-module.exports={pngFor,draw,cardFor,forget,available,W,H};
+module.exports={pngFor,draw,cardFor,forget,available,W,H,MAX_DRAWS,MAX_WAITING,limits,hooks,stats};

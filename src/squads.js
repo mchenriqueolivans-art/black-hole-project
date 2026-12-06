@@ -20,7 +20,7 @@ const store=require("./store");
 const {config}=require("./config");
 const social=require("./social");
 const community=require("./community");
-const {cleanName}=require("./security");
+const {cleanName,semDirecao}=require("./security");
 
 const INVITE_MS=15*1000;
 const COOLDOWN_MS=30*1000;
@@ -29,9 +29,12 @@ const ID=/^\d{16,22}$/;
 const fail=(message,status=400)=>{const error=new Error(message);error.expose=true;error.status=status;throw error;};
 const sqlTime=s=>s?Date.parse(String(s).replace(" ","T")+"Z"):0;
 
+// Código da sala com 8 caracteres (32^8, cerca de 1 trilhão de combinações): com 4 dava para
+// adivinhar em força bruta (auditoria, 2026-12-06). As salas antigas de 4 continuam valendo.
+const CODE_LENGTH=8;
 function newCode(){
   for(let i=0;i<20;i++){
-    const bytes=crypto.randomBytes(4);
+    const bytes=crypto.randomBytes(CODE_LENGTH);
     const code="BH-"+[...bytes].map(b=>CODE_ALPHABET[b%CODE_ALPHABET.length]).join("");
     if(!store.row("SELECT 1 FROM squad_rooms WHERE code=?",code))return code;
   }
@@ -43,7 +46,8 @@ const hasReserve=t=>titularCount(t)>1;
 const room=id=>store.row("SELECT * FROM squad_rooms WHERE id=?",Number(id))||null;
 function normalizeCode(code){
   const raw=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-  return "BH-"+(raw.startsWith("BH")&&raw.length===6?raw.slice(2):raw);
+  // Aceita "BH-XXXX" (antigo) e "BH-XXXXXXXX" (novo), com ou sem o "BH-".
+  return "BH-"+(raw.startsWith("BH")&&(raw.length===6||raw.length===2+CODE_LENGTH)?raw.slice(2):raw);
 }
 /*
  * Time confirmado incompleto no MODO TESTE (1 jogador basta) e depois o modo teste foi desligado com as
@@ -124,7 +128,8 @@ function createRoom(me,tournamentId,name){
     if(taken>=t.capacity)fail("Todas as vagas deste campeonato já foram preenchidas.");
     let team=String(name||"").trim();
     if(!team)team="Time de "+social.displayName(me,t.game_id);
-    team=cleanName(team.slice(0,32),32);
+    // Controles de direção saem do nome (aparece no chat no convite; revisão, 2026-12-06).
+    team=cleanName(semDirecao(team).slice(0,32),32);
     if(teamNameTaken(t,team))fail("Já existe um time com esse nome neste campeonato.");
     const id=Number(store.run("INSERT INTO squad_rooms(tournament_id,captain_id,name,code) VALUES(?,?,?,?)",t.id,String(me),team,newCode()).lastInsertRowid);
     store.run("INSERT INTO squad_members(room_id,discord_id,slot,reserve) VALUES(?,?,1,0)",id,String(me));
@@ -151,7 +156,8 @@ function createFromSaved(me,tournamentId){
 function joinByCode(me,code){
   return store.tx(()=>{
     const r=roomByCode(code);
-    if(!r)fail("Código de sala não encontrado ou sala fechada.");
+    // badCode: só este erro (código que não existe) conta no limite de tentativas da rota.
+    if(!r){const error=new Error("Código de sala não encontrado ou sala fechada.");error.expose=true;error.status=400;error.badCode=true;throw error;}
     if(memberOf(r.id,me))return r;
     const t=openTournament(r.tournament_id);
     if(social.isBlocked(me,r.captain_id))fail("Não foi possível entrar nesta sala.");
@@ -176,7 +182,7 @@ function afterJoin(r,t){
 // um cartão com Aceitar/Recusar (squad_invites.in_chat=1). Sem amizade (só guilda) ou com a sala fechada, apenas vence.
 function expireInvites(now=Date.now()){
   const due=store.all(`SELECT i.id,i.from_id,i.to_id,r.name,r.status room_status FROM squad_invites i JOIN squad_rooms r ON r.id=i.room_id
-    WHERE i.status='pending' AND i.expires_at<=?`,now);
+    WHERE i.status='pending' AND i.expires_at<=? ORDER BY i.id`,now); // ORDER BY: mesma ordem de antes do índice (migração 48)
   for(const i of due){
     let sent=false;
     if(i.room_status==="open"){try{sent=social.chatSquadInvite(i.from_id,i.to_id,i.id,"Convite para o time "+i.name,now);}catch{sent=false;}}
@@ -318,7 +324,7 @@ function rename(me,roomId,name){
   if(!r||r.status!=="open")fail("Sala não encontrada.");
   if(r.captain_id!==String(me))fail("Só o capitão muda o nome.",403);
   const t=store.tournament(r.tournament_id);
-  const team=cleanName(String(name||"").slice(0,32),32);
+  const team=cleanName(semDirecao(name||"").slice(0,32),32);
   if(teamNameTaken(t,team,r.id))fail("Já existe um time com esse nome neste campeonato.");
   store.run("UPDATE squad_rooms SET name=? WHERE id=?",team,r.id);
   return {name:team};

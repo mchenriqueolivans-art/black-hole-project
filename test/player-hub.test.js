@@ -89,8 +89,24 @@ test("@nick nasce sozinho do nome do Discord, sem repetir, e não dá para ficar
   assert.equal(hub.hub(b).handle,"ze.gamer2","nome já em uso ganha número");
   assert.equal(hub.byHandle("ze.gamer2"),b);
   community.syncDiscordProfile({id:"7777777777777777773",username:"admin",global_name:"Adm"});
-  assert.equal(hub.hub("7777777777777777773").handle,"admin2","nome reservado ganha número");
+  // Nome reservado não vira @ (nem com número no fim, como "admin2"): ganha um @ neutro.
+  const reservedAuto=hub.hub("7777777777777777773").handle;
+  assert.ok(reservedAuto&&!/admin/.test(reservedAuto),"nome reservado ganha outro @: "+reservedAuto);
+  assert.throws(()=>hub.setHandle("7777777777777777773","admin2"),/reservado/);
   assert.throws(()=>hub.setHandle(a,""),/sempre no ar/);
+});
+
+test("rodada 2: @ antigo com parte reservada pode ser salvo de novo; trocar para outro reservado continua barrado",()=>{
+  const id="7777777777777777774";
+  community.syncDiscordProfile({id,username:"pedro_x",global_name:"Pedro"});
+  hub.hub(id);
+  // @ criado antes da lista nova de reservados.
+  store.run("UPDATE player_hub SET handle='pedro_suporte' WHERE discord_id=?",id);
+  assert.equal(hub.setHandle(id,"@Pedro_Suporte"),"pedro_suporte","salvar sem mudar nada não dá erro");
+  assert.equal(hub.byHandle("pedro_suporte"),id);
+  assert.throws(()=>hub.setHandle(id,"pedro_staff"),/reservado/,"trocar para outro reservado é recusado");
+  assert.equal(hub.setHandle(id,"pedro.novo"),"pedro.novo");
+  assert.throws(()=>hub.setHandle(id,"pedro_suporte"),/reservado/,"depois de trocar, não volta para o reservado");
 });
 
 test("links: só https, até 6, e a página pública conta visita e clique (o dono não conta)",async()=>{

@@ -62,7 +62,7 @@ const ZERO_TEST_HASH=hashCode("000000000000");
 
 // ---- produtos --------------------------------------------------------------
 const PRODUCT_CATEGORIES=Object.freeze(["otimizador","item","moeda"]);
-function createProduct({slug,name,description="",priceCents,category="otimizador"}){
+function createProduct({slug,name,description="",priceCents,category="otimizador",actor=null}){
   const s=String(slug||"").toLowerCase().trim();
   if(!/^[a-z0-9-]{2,40}$/.test(s)) throw new Error("Slug do produto inválido (2–40, a–z, 0–9, hífen).");
   const nm=String(name||"").trim();
@@ -72,7 +72,10 @@ function createProduct({slug,name,description="",priceCents,category="otimizador
   const cat=String(category||"otimizador").toLowerCase().trim();
   if(!PRODUCT_CATEGORIES.includes(cat)) throw new Error("Categoria inválida (otimizador, item ou moeda).");
   const r=store.run("INSERT INTO products(slug,name,description,price_cents,category) VALUES(?,?,?,?,?)",s,nm,String(description||"").slice(0,500),price,cat);
-  return product(Number(r.lastInsertRowid));
+  const id=Number(r.lastInsertRowid);
+  // Quem criou, com que preço (segurança, 2026-12-06): produto pago não muda sem trilha.
+  store.audit("product.created",id,String(actor||"staff"),JSON.stringify({slug:s,price_cents:price,category:cat}));
+  return product(id);
 }
 function product(idOrSlug){
   return typeof idOrSlug==="number"
@@ -82,8 +85,10 @@ function product(idOrSlug){
 function products({activeOnly=false}={}){
   return store.all(`SELECT * FROM products ${activeOnly?"WHERE active=1":""} ORDER BY id DESC`);
 }
-function setProductActive(id,active){
+function setProductActive(id,active,actor=null){
+  const before=product(Number(id));
   store.run("UPDATE products SET active=? WHERE id=?",active?1:0,Number(id));
+  if(before)store.audit("product.active",Number(id),String(actor||"staff"),JSON.stringify({slug:before.slug,de:before.active?1:0,para:active?1:0}));
   return product(Number(id));
 }
 
@@ -210,6 +215,8 @@ function applyVerifiedOrderPayment(payment){
   }
   if(payment.status==="approved"){
     if(o.status==="refunded"||o.status==="cancelled"){store.audit("order.payment.review",o.id,paymentId,"stale-after-reversal");return {kind:"review",reason:"stale-after-reversal",order:o};}
+    // Segundo pagamento aprovado do MESMO pedido (link pago duas vezes): não passa calado.
+    if(o.payment_id&&o.payment_id!==paymentId){store.audit("order.payment.review",o.id,paymentId,"second-payment");return {kind:"review",reason:"second-payment",order:o};}
     // confirmOrderPayment é idempotente: webhook repetido não gera 2º código.
     const res=confirmOrderPayment(o.id,paymentId);
     return res.generated
@@ -217,6 +224,9 @@ function applyVerifiedOrderPayment(payment){
       :{kind:"unchanged",order:res.order};
   }
   if(["refunded","charged_back"].includes(payment.status)){
+    // Só revoga se foi estornado o pagamento que pagou o pedido (ou se o pedido nem tem pagamento
+    // gravado). Devolver um pagamento em dobro não tira a licença de quem pagou.
+    if(o.payment_id&&o.payment_id!==paymentId){store.audit("order.payment.review",o.id,paymentId,"refund-of-other-payment:"+payment.status);return {kind:"review",reason:"refund-of-other-payment",order:o};}
     const revoked=revokeForOrder(o.id,payment.status);
     return {kind:revoked?"revoked":"unchanged",order:order(o.id)};
   }

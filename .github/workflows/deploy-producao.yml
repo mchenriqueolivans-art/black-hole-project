@@ -18,8 +18,8 @@ name: Deploy produção (Square Cloud)
 #   com os escopos apps:deploy + apps:control + snapshots:write, restrita só a este app.
 # Sem o segredo, o fluxo roda os testes e apenas avisa que o deploy está desligado.
 #
-# TODO (dono): fixar actions/checkout, actions/setup-node e squarecloudofc/github-action
-# por SHA completo do commit (ex.: actions/checkout@<sha> # v4) em vez da tag.
+# Ações fixadas por SHA completo do commit (tag só no comentário) e CLI da Square com versão fixa:
+# tag pode ser movida pelo dono da ação; SHA não. Para atualizar: Dependabot (github-actions) abre PR.
 
 on:
   push:
@@ -45,11 +45,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22.13.0"
 
@@ -70,12 +70,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
       # Só para a CLI da Square Cloud; este job não instala dependências do projeto.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22.13.0"
 
@@ -93,10 +93,11 @@ jobs:
 
       - name: Instalar a CLI da Square Cloud
         if: steps.chk.outputs.ready == 'true'
-        uses: squarecloudofc/github-action@v2
+        uses: squarecloudofc/github-action@ebbabbef08476af5b876e8151b9037ad9b01e14f # v2.2.1
         with:
           token: ${{ secrets.SQUARECLOUD_API_KEY }}
           install-only: true
+          version: "3.2.0"
 
       - name: Snapshot antes de publicar (sem snapshot, não publica)
         if: steps.chk.outputs.ready == 'true'

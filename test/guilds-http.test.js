@@ -112,7 +112,7 @@ test("invite revocation prevents both preview and joining through the legacy end
 test("historical guild identity can be edited without assigning a different game",async()=>{
   store.run("DELETE FROM esports_guild_members WHERE discord_id=?",users[1]);
 
-  const created=community.createGuild(users[1],"Legacy Team","LGC");
+  const created=community.createGuild(users[1],"Legacy Team","LGC","","legacy");
   const response=await request("/guildas/editar",{user:1,fields:{id:String(created.guild.id),name:"Legacy Team revista",tag:"LGC",game:"legacy",description:"Histórico preservado"}});
   assert.equal(response.status,200);assert.equal(community.guild(created.guild.id).game_id,"legacy");assert.equal(community.guild(created.guild.id).name,"Legacy Team revista");
 });

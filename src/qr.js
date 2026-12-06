@@ -168,16 +168,19 @@ function svg(text){
 
 /** PNG em tons de cinza, com margem de 4 módulos. scale = pixels por módulo. */
 function png(text,scale=16){
-  const modules=matrix(text),size=modules.length,margin=4,side=(size+margin*2)*scale;
-  const raw=Buffer.alloc((side+1)*side,255);
-  for(let y=0;y<side;y++){
-    raw[y*(side+1)]=0; // filtro "none" da linha
-    const my=Math.floor(y/scale)-margin;
-    if(my<0||my>=size)continue;
-    for(let x=0;x<side;x++){
-      const mx=Math.floor(x/scale)-margin;
-      if(mx>=0&&mx<size&&modules[my][mx])raw[y*(side+1)+1+x]=0;
-    }
+  const modules=matrix(text),size=modules.length,margin=4,side=(size+margin*2)*scale,stride=side+1;
+  // Tudo branco, com o filtro "none" (0) no começo de cada linha. A margem fica assim.
+  const raw=Buffer.alloc(stride*side,255);
+  for(let y=0;y<side;y++)raw[y*stride]=0;
+  // Cada linha de módulos vira uma linha de pixels montada UMA vez e copiada nas "scale" linhas
+  // (auditoria, 2026-12-06: mais barato e com os mesmos bytes de antes).
+  const line=Buffer.alloc(stride);
+  for(let my=0;my<size;my++){
+    line.fill(255);line[0]=0;
+    const row=modules[my];
+    for(let mx=0;mx<size;mx++)if(row[mx])line.fill(0,1+(mx+margin)*scale,1+(mx+margin+1)*scale);
+    const top=(my+margin)*scale;
+    for(let k=0;k<scale;k++)line.copy(raw,(top+k)*stride);
   }
   const chunk=(type,body)=>{
     const head=Buffer.alloc(4);head.writeUInt32BE(body.length);

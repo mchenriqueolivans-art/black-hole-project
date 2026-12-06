@@ -17,7 +17,12 @@ const store=require("./store");
 const hidra=require("./hidra-ac");
 
 const MAX_GZ=4*1024*1024;
-const MAX_JSON=40*1024*1024;
+// Auditoria 2026-12-06: 40 KB de gzip viravam 40 MB de "[{},{},...]" e o JSON.parse travava o site por segundos
+// com ~1 GB de memória. Teto realista (os tetos das seções somam ~22 mil linhas) e, ANTES do parse, um teto de
+// objetos/listas abertos ('{' e '['). Toda tentativa conta no limite por hora (inclusive as recusadas).
+const MAX_JSON=16*1024*1024;
+const MAX_OPEN=60000;
+const attempts=new Map();   // device_id → {since,n}: tentativas na hora (em memória; recusadas também contam)
 const KEEP_MS=7*24*60*60*1000;
 const MIN_GAP_MS=2*60*1000;
 const REPORTS_PER_HOUR=12;
@@ -166,14 +171,35 @@ function saveReport(device,buffer,{now=Date.now()}={}){
   if(!Buffer.isBuffer(buffer)||buffer.length<20||buffer.length>MAX_GZ)throw new hidra.HidraError(413,"too_large","Relatório vazio ou maior que 4 MB.");
   // Teto por PC ANTES de descomprimir (abrir e analisar um relatório custa processador e disco): o uso normal
   // é um ao abrir o app, um quando o jogo abre e os pedidos da staff.
+  let a=attempts.get(device.id);
+  if(!a||now-a.since>=3600000){a={since:now,n:0};attempts.set(device.id,a);}
+  if(attempts.size>5000)for(const [k,v] of attempts)if(now-v.since>=3600000)attempts.delete(k);
+  if(++a.n>REPORTS_PER_HOUR)throw new hidra.HidraError(429,"rate_limited","Relatórios demais nesta hora.");
   if(store.row("SELECT COUNT(*) n FROM hidra_reports WHERE device_id=? AND created_at>?",device.id,now-3600000).n>=REPORTS_PER_HOUR)
     throw new hidra.HidraError(429,"rate_limited","Relatórios demais nesta hora.");
+  // Disco: teto global (prints + telagens) e do PC em 24 h, antes de abrir o relatório.
+  hidra.checkStorage(device,buffer.length,{now});
+  let plain;
+  try{plain=zlib.gunzipSync(buffer,{maxOutputLength:MAX_JSON});}
+  catch(error){
+    if(error?.code==="ERR_BUFFER_TOO_LARGE"||/maxOutputLength|too large/i.test(String(error?.message)))throw new hidra.HidraError(413,"too_large","Relatório maior que 16 MB descomprimido.");
+    throw new hidra.HidraError(400,"invalid_report","Relatório ilegível (envie JSON comprimido com gzip).");
+  }
+  // Conta '{' e '[' antes do parse: cada um vira um objeto/lista na memória.
+  let open=0;
+  for(let i=plain.indexOf(0x7B);i!==-1;i=plain.indexOf(0x7B,i+1))if(++open>MAX_OPEN)break;
+  for(let i=plain.indexOf(0x5B);open<=MAX_OPEN&&i!==-1;i=plain.indexOf(0x5B,i+1))++open;
+  if(open>MAX_OPEN)throw new hidra.HidraError(413,"too_large","Relatório com itens demais.");
   let json;
-  try{json=JSON.parse(zlib.gunzipSync(buffer,{maxOutputLength:MAX_JSON}).toString("utf8"));}
+  try{json=JSON.parse(plain.toString("utf8"));}
   catch{throw new hidra.HidraError(400,"invalid_report","Relatório ilegível (envie JSON comprimido com gzip).");}
+  plain=null;
   const report=sanitize(json);
+  json=null;
   const last=store.row("SELECT created_at FROM hidra_reports WHERE device_id=? ORDER BY id DESC LIMIT 1",device.id);
-  if(report.reason!=="pedido"&&last&&now-last.created_at<MIN_GAP_MS)throw new hidra.HidraError(429,"rate_limited","Relatórios muito seguidos.");
+  // "pedido" só pula o intervalo quando o site de fato pediu a telagem a este PC (comando entregue no sinal).
+  const asked=report.reason==="pedido"&&hidra.takeAsk(device.id,"report",now);
+  if(!asked&&last&&now-last.created_at<MIN_GAP_MS)throw new hidra.HidraError(429,"rate_limited","Relatórios muito seguidos.");
   const {counts,flags}=analyze(report);
   fs.mkdirSync(dir(),{recursive:true});
   const file=`${device.id}-${now}-${crypto.randomBytes(4).toString("hex")}.json.gz`;
@@ -210,10 +236,15 @@ function loadReport(id){
 function purgeOld(now=Date.now()){
   // Fase 1 (2026-12-05): telagem de conta banida não vence enquanto o ban estiver ativo (é a prova).
   const old=store.all("SELECT id,file FROM hidra_reports WHERE created_at<? AND discord_id NOT IN (SELECT discord_id FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND discord_id IS NOT NULL)",now-KEEP_MS);
-  for(const r of old){
-    if(/^[\w.-]+\.json\.gz$/.test(r.file))try{fs.unlinkSync(path.join(dir(),r.file));}catch{/* já apagado */}
-    store.run("DELETE FROM hidra_reports WHERE id=?",r.id);
-  }
+  // Uma transação para o lote todo: apagar 1 a 1 fazia uma gravação em disco por linha (2 mil vencidos travavam
+  // site e bot por 2 a 4 s). Se cair no meio, o banco volta atrás com alguns arquivos já apagados: loadReport
+  // devolve null para esses e a próxima limpeza apaga as linhas (igual a hoje com 1 linha).
+  store.tx(()=>{
+    for(const r of old){
+      if(/^[\w.-]+\.json\.gz$/.test(r.file))try{fs.unlinkSync(path.join(dir(),r.file));}catch{/* já apagado */}
+      store.run("DELETE FROM hidra_reports WHERE id=?",r.id);
+    }
+  });
   return old.length;
 }
 

@@ -49,7 +49,7 @@ test("pagamento aprovado gera o código uma vez; repetido não gera outro",()=>{
 test("estorno revoga o código do pedido",()=>{
   const o=lic.createOrder(ana,"otimizador-pro");
   lic.applyVerifiedOrderPayment(paid(o.id));
-  const rev=lic.applyVerifiedOrderPayment(paid(o.id,{status:"refunded",tag:"ref"}));
+  const rev=lic.applyVerifiedOrderPayment(paid(o.id,{status:"refunded"}));
   assert.equal(rev.kind,"revoked");
   assert.equal(lic.codeStatusByOrder(o.id).status,"revoked");
 });

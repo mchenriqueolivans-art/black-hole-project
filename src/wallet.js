@@ -61,6 +61,29 @@ async function startDeposit(discordId,amount,{mp=require("./mercadopago")}={}){
   return {url:checkout.url,id};
 }
 
+/*
+ * Estorno de depósito já gasto na loja (segurança, 2026-12-06): se o saldo fica negativo, os pedidos
+ * pagos com a carteira DEPOIS da confirmação desse depósito são revogados, do mais novo para o mais
+ * antigo, até o saldo voltar a 0 ou mais (a licença sai junto e o gasto volta ao saldo). Roda dentro
+ * da transação do estorno. Se ainda faltar saldo, fica registrado na auditoria para o dono ver.
+ */
+function revokeSpentDeposit(dep){
+  const licensing=require("./licensing");
+  const revoked=[];
+  if(referrals.balance(dep.discord_id).available>=0)return revoked;
+  const spends=store.all(`SELECT order_id FROM wallet_spends WHERE discord_id=? AND reverted_at IS NULL
+    AND created_at>=COALESCE(?,created_at) ORDER BY id DESC`,String(dep.discord_id),dep.approved_at||null);
+  for(const s of spends){
+    if(referrals.balance(dep.discord_id).available>=0)break;
+    licensing.revokeForOrder(s.order_id,`estorno do depósito #${dep.id}`);
+    revoked.push(Number(s.order_id));
+  }
+  const left=referrals.balance(dep.discord_id).available;
+  if(revoked.length||left<0)
+    store.audit("wallet.deposit.reversed.spent",dep.id,dep.discord_id,JSON.stringify({orders:revoked,available_cents:left}));
+  return revoked;
+}
+
 /** Webhook do Mercado Pago para referências wc-dep-N (já buscado na API oficial). */
 function applyVerifiedDeposit(payment){
   const match=DEP_REF.exec(String(payment&&payment.external_reference||""));
@@ -71,12 +94,37 @@ function applyVerifiedDeposit(payment){
   if(!/^\d{1,32}$/.test(paymentId)){store.audit("wallet.deposit.review",dep.id,paymentId,"bad-payment-id");return {kind:"review",reason:"bad-payment-id"};}
   const paid=typeof payment.transaction_amount==="number"&&Number.isFinite(payment.transaction_amount)?Math.round(payment.transaction_amount*100):null;
   const receiverId=String(payment.collector_id??(payment.collector&&payment.collector.id)??payment.user_id??"");
+  // Estorno/contestação do pagamento que creditou este depósito: tira o valor sempre, mesmo que o
+  // depósito tenha sido aceito à mão no Cofre com valor diferente. Na mesma transação, os saques
+  // abertos da pessoa (ainda não travados para pagamento) são recusados.
+  if(["refunded","charged_back"].includes(payment.status)&&dep.status==="approved"&&dep.payment_id===paymentId){
+    const out=store.tx(()=>{
+      const done=store.run("UPDATE wallet_deposits SET status='reversed',mp_status=? WHERE id=? AND status='approved'",payment.status,dep.id);
+      if(!done.changes)return null;
+      store.audit("wallet.deposit.reversed",dep.id,dep.discord_id,payment.status);
+      const rejected=referrals.rejectOpenWithdrawals(dep.discord_id,"sistema:estorno",`estorno do depósito #${dep.id}`);
+      return {rejected,revoked:revokeSpentDeposit(dep)};
+    });
+    if(out===null)return {kind:"unchanged"};
+    return {kind:"deposit-reversed",deposit:dep.id,discordId:dep.discord_id,amountCents:dep.amount_cents,
+      rejectedWithdrawals:out.rejected,revokedOrders:out.revoked};
+  }
   const receiverMismatch=Boolean(config.mpCollectorId)&&receiverId!==config.mpCollectorId;
   const financialMismatch=paid!==dep.amount_cents||payment.currency_id!=="BRL"||payment.live_mode!==(config.mpCredentialMode==="production");
   if(receiverMismatch||financialMismatch){
-    store.audit("wallet.deposit.review",dep.id,paymentId,JSON.stringify({receiverMismatch,financialMismatch,paid}));
-    if(dep.status==="pending")store.run("UPDATE wallet_deposits SET status='review' WHERE id=? AND status='pending'",dep.id);
-    return {kind:"review",reason:receiverMismatch?"receiver-mismatch":"amount-currency-or-mode"};
+    const reason=receiverMismatch?"receiver-mismatch":"amount-currency-or-mode";
+    store.audit("wallet.deposit.review",dep.id,paymentId,JSON.stringify({receiverMismatch,financialMismatch,paid,status:String(payment.status||"").slice(0,20)}));
+    // Só pagamento APROVADO vai para análise no Cofre, guardando o que o Mercado Pago informou
+    // (id, valor pago, situação e motivo). Pix ainda não pago ou recusado fica só na auditoria.
+    const mpStatus=String(payment.status||"").slice(0,20);
+    if(payment.status==="approved"&&dep.status==="pending"){
+      const free=!dep.payment_id&&!store.row("SELECT 1 x FROM wallet_deposits WHERE payment_id=? AND id<>?",paymentId,dep.id);
+      store.run("UPDATE wallet_deposits SET status='review',payment_id=COALESCE(payment_id,?),paid_cents=?,mp_status=?,review_reason=? WHERE id=? AND status='pending'",
+        free?paymentId:null,paid,mpStatus,reason,dep.id);
+    }else if(dep.status==="review"&&dep.payment_id===paymentId){
+      store.run("UPDATE wallet_deposits SET mp_status=?,paid_cents=? WHERE id=? AND status='review'",mpStatus,paid,dep.id);
+    }
+    return {kind:"review",reason};
   }
   if(payment.status==="approved"){
     if(dep.payment_id&&dep.payment_id!==paymentId){store.audit("wallet.deposit.review",dep.id,paymentId,"second-payment");return {kind:"review",reason:"second-payment"};}
@@ -85,11 +133,6 @@ function applyVerifiedDeposit(payment){
       try{referrals.syncPlayer(dep.discord_id);}catch(error){console.error("[afiliados] depósito",error?.message);}
       return {kind:"deposit-credited",deposit:dep.id};}
     return {kind:"unchanged"};
-  }
-  if(["refunded","charged_back"].includes(payment.status)&&dep.status==="approved"&&dep.payment_id===paymentId){
-    store.run("UPDATE wallet_deposits SET status='reversed' WHERE id=? AND status='approved'",dep.id);
-    store.audit("wallet.deposit.reversed",dep.id,dep.discord_id,payment.status);
-    return {kind:"deposit-reversed",deposit:dep.id};
   }
   return {kind:"unchanged"};
 }
@@ -146,12 +189,13 @@ function matches(discordId,limit=40){
 /** Tudo o que a janela da carteira mostra. */
 function summary(discordId){
   const b=referrals.balance(discordId);
-  const pending=store.row("SELECT amount_cents,created_at FROM referral_withdrawals WHERE discord_id=? AND status='requested' ORDER BY id DESC LIMIT 1",discordId)||null;
-  return {canMove:canMove(discordId),available:b.available,pendingWithdrawal:pending,cpf:referrals.maskCpf(referrals.boundCpf(discordId)),
+  const open=store.row("SELECT amount_cents,created_at,paying_at FROM referral_withdrawals WHERE discord_id=? AND status='requested' ORDER BY id DESC LIMIT 1",discordId)||null;
+  const pending=open&&{amount_cents:open.amount_cents,created_at:open.created_at,paying:Boolean(open.paying_at)};
+  return {canMove:canMove(discordId),available:b.available,withdrawable:b.withdrawable,holdDays:referrals.holdDays(),pendingWithdrawal:pending,cpf:referrals.maskCpf(referrals.boundCpf(discordId)),
     minDeposit:MIN_DEPOSIT_CENTS,maxDeposit:MAX_DEPOSIT_CENTS,minWithdrawal:referrals.MIN_WITHDRAWAL_CENTS,payoutDays:referrals.PAYOUT_DAYS,
     matches:matches(discordId),
-    withdrawals:store.all("SELECT id,amount_cents,pix_key,status,created_at,decided_at FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId)
-      .map(w=>({...w,pix_key:maskPix(w.pix_key)}))};
+    withdrawals:store.all("SELECT id,amount_cents,pix_key,status,created_at,decided_at,paying_at FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId)
+      .map(({paying_at,...w})=>({...w,paying:Boolean(paying_at),pix_key:maskPix(w.pix_key)}))};
 }
 
 /** Chave Pix mostrada no histórico: só o começo e o fim. */
@@ -170,7 +214,9 @@ function withdraw(discordId,{amount,pixKey}){
 function buyWithWallet(discordId,slug,{allowed=()=>true}={}){
   const licensing=require("./licensing");
   const product=licensing.product(String(slug||""));
-  if(!product||!product.active||!allowed(product.slug))fail("Produto indisponível para compra com a carteira.");
+  // Produto de graça ou com preço inválido nunca libera licença pela carteira (segurança, 2026-12-06).
+  if(!product||!product.active||!allowed(product.slug)||!Number.isSafeInteger(Number(product.price_cents))||Number(product.price_cents)<=0)
+    fail("Produto indisponível para compra com a carteira.");
   return store.tx(()=>{
     if(referrals.balance(discordId).available<product.price_cents)
       fail(`Saldo insuficiente: este plano custa ${referrals.money(product.price_cents)}. Deposite pela carteira e tente de novo.`);

@@ -25,14 +25,20 @@ const exe=Buffer.concat([Buffer.from("MZ"),crypto.randomBytes(3000)]);
 const sha=crypto.createHash("sha256").update(exe).digest("hex");
 const beat=(extra={})=>fetch(base+"/api/ac/sinal",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
   body:JSON.stringify({seq:++seq,boot_id:"boot-up-000001",app_version:"1.16.0",...extra})}).then(r=>r.json());
+// Auditoria 2026-12-06: o índice precisa do campo sig (ECDSA P-256 do dono). Aqui, um par de chaves só do teste.
+const keys=crypto.generateKeyPairSync("ec",{namedCurve:"P-256"});
+const signIdx=(m,key=keys.privateKey)=>crypto.sign("sha256",Buffer.from(up.signedText(m)),{key,dsaEncoding:"ieee-p1363"}).toString("base64");
+const INDEX={version:"1.17.0",size:exe.length,sha256:sha,parts:["HidraAC.exe.071","HidraAC.exe.072"]};
+const SIG=signIdx(INDEX);
 const download=()=>fetch(base+"/api/ac/atualizacao",{headers:{Authorization:"Bearer "+token}});
 
 test.before(async()=>{
+  up.setTestPublicKey(keys.publicKey.export({type:"spki",format:"der"}).toString("base64"));
   // Instalador publicado em 2 pedaços, como na Square.
   const hd=path.join(DIR,"hidra");fs.mkdirSync(hd,{recursive:true});
   fs.writeFileSync(path.join(hd,"HidraAC.exe.071"),exe.subarray(0,2000));
   fs.writeFileSync(path.join(hd,"HidraAC.exe.072"),exe.subarray(2000));
-  fs.writeFileSync(path.join(hd,"HidraAC.json"),JSON.stringify({version:"1.17.0",size:exe.length,sha256:sha,parts:["HidraAC.exe.071","HidraAC.exe.072"]}));
+  fs.writeFileSync(path.join(hd,"HidraAC.json"),JSON.stringify({...INDEX,sig:SIG}));
   server=createHttp();if(!server.listening)await once(server,"listening");base="http://127.0.0.1:"+server.address().port;
   community.syncDiscordProfile({id:player,username:"Ana Up",global_name:"Ana Up",avatar:null});
   const {code}=hidra.createPairCode(player);
@@ -42,7 +48,7 @@ test.after(()=>server.close());
 
 test("sinal oferece a versão nova só com o jogo fechado e fora da partida",async()=>{
   const b=await beat();
-  assert.deepEqual(b.atualizacao,{version:"1.17.0",sha256:sha,size:exe.length});
+  assert.deepEqual(b.atualizacao,{version:"1.17.0",sha256:sha,size:exe.length,sig:SIG},"a oferta repassa a assinatura do dono");
   assert.equal((await beat({game:{running:true,id:"valorant"}})).atualizacao,undefined,"jogo aberto: nada");
   assert.equal((await beat({app_version:"1.17.0"})).atualizacao,undefined,"já está na versão publicada");
   assert.equal((await beat({app_version:"1.15.0"})).atualizacao,undefined,"app antigo não sabe se atualizar");
@@ -79,4 +85,66 @@ test("regras da versão",()=>{
   assert.equal(up.newer("1.16.0","1.16.0"),false);
   assert.equal(up.newer("1.9.0","1.10.0"),false);
   assert.equal(up.offer({app_version:"1.16.0",discord_id:player},{appVersion:"1.16.0",inst:{version:"1.17.0",sha256:"",size:1}}),null,"índice sem impressão digital não vale");
+});
+
+test("auditoria 2026-12-06: sem assinatura do dono válida, nada de oferta nem de download",async()=>{
+  const hd=path.join(DIR,"hidra"),idx=path.join(hd,"HidraAC.json");
+  const write=m=>fs.writeFileSync(idx,JSON.stringify(m));
+  const warn=console.warn;const warnings=[];console.warn=(...a)=>warnings.push(a.join(" "));
+  try{
+    const other=crypto.generateKeyPairSync("ec",{namedCurve:"P-256"});
+    const cases=[
+      ["sem sig",{...INDEX}],
+      ["sig de outra chave",{...INDEX,sig:signIdx(INDEX,other.privateKey)}],
+      ["sig de outra versão",{...INDEX,version:"1.18.0",sig:SIG}],
+      ["sig de outro sha256",{...INDEX,sha256:"f".repeat(64),sig:SIG}],
+      ["sig lixo",{...INDEX,sig:"A".repeat(86)+"=="}]];
+    for(const [why,m] of cases){
+      write(m);up.resetLimits();
+      assert.equal(up.installer(hd),null,why);
+      assert.equal((await beat()).atualizacao,undefined,why+": sem oferta");
+      assert.equal((await download()).status,404,why+": sem download");
+    }
+    assert.ok(warnings.some(w=>/ALERTA instalador/.test(w)),"fica no log");
+    // A chave oficial embutida não aceita a assinatura feita com a chave do teste.
+    up.setTestPublicKey(null);
+    write({...INDEX,sig:SIG});
+    assert.equal(up.installer(hd),null,"chave de produção: assinatura do teste não vale");
+    assert.equal(up.signatureOk({version:"1.17.0",sha256:sha,size:exe.length,sig:SIG}),false);
+    // .exe inteiro sem índice assinado não é servido.
+    fs.renameSync(idx,idx+".bak");fs.writeFileSync(path.join(hd,"HidraAC.exe"),exe);
+    assert.equal(up.installer(hd),null,".exe solto não vale");
+    fs.rmSync(path.join(hd,"HidraAC.exe"));fs.renameSync(idx+".bak",idx);
+  }finally{
+    console.warn=warn;
+    up.setTestPublicKey(keys.publicKey.export({type:"spki",format:"der"}).toString("base64"));
+    write({...INDEX,sig:SIG});up.resetLimits();
+  }
+  const ok=up.installer(hd);
+  assert.ok(ok&&ok.sig===SIG,"assinado de novo: volta a valer");
+  assert.equal(up.signatureOk({...ok,size:ok.size+1}),false,"tamanho diferente não vale");
+});
+
+test("2ª rodada: a versão do índice é normalizada em 3 partes, como na ferramenta de assinatura e no app",()=>{
+  const hd=path.join(DIR,"hidra"),idx=path.join(hd,"HidraAC.json");
+  assert.equal(up.normalizeVersion("1.17.0.0"),"1.17.0");
+  assert.equal(up.normalizeVersion("1.17"),"1.17.0");
+  assert.equal(up.normalizeVersion(" 1.17.0 "),"1.17.0");
+  assert.equal(up.normalizeVersion("1.17.0-beta"),"");
+  assert.equal(up.normalizeVersion("1"),"");
+  // A ferramenta assina "1.17.0" mesmo com o índice dizendo "1.17.0.0", "1.17" ou " 1.17.0 ".
+  const warn=console.warn;console.warn=()=>{};
+  try{
+    for(const raw of ["1.17.0.0","1.17"," 1.17.0 "]){
+      fs.writeFileSync(idx,JSON.stringify({...INDEX,version:raw,sig:SIG}));
+      const i=up.installer(hd);
+      assert.ok(i,raw+": a assinatura confere");
+      assert.equal(i.version,"1.17.0",raw+": oferta e download usam a versão normalizada");
+    }
+    fs.writeFileSync(idx,JSON.stringify({...INDEX,version:"1.17.x",sig:SIG}));
+    assert.equal(up.installer(hd),null,"versão que não é número não vale");
+  }finally{
+    console.warn=warn;
+    fs.writeFileSync(idx,JSON.stringify({...INDEX,sig:SIG}));up.resetLimits();
+  }
 });

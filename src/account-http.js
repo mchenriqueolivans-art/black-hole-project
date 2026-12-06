@@ -40,6 +40,57 @@ const CAREER_ERRORS=new Map([
   ["lotado","Muitos envios de imagem agora. Tente de novo em instantes."]
 ]);
 const referrals=require("./referrals");
+// ?erro= da Loja, dos Afiliados e da página de links (auditoria, 2026-12-06): mesma regra do
+// painel de carreira. A URL leva só a CHAVE; o texto sai deste mapa fixo. Chave desconhecida
+// não mostra nada, então ninguém monta um link oficial com aviso falso ("faça o Pix para...").
+const FLASH_ERRORS={
+  loja:new Map([
+    ["produto","Produto indisponível para compra com a carteira."],
+    ["saldo","Saldo insuficiente para este plano. Deposite pela carteira e tente de novo."],
+    ["falha","Não foi possível pagar com a carteira. Tente de novo."]
+  ]),
+  saque:new Map([
+    ["valor","Valor inválido. Use reais, por exemplo 25 ou 25,50."],
+    ["minimo",`O saque mínimo é ${referrals.money(referrals.MIN_WITHDRAWAL_CENTS)}.`],
+    ["cpf","Informe um CPF válido. Por enquanto o saque é só para chave Pix CPF."],
+    ["cpf-ligado","Sua conta já está ligada a outro CPF. O saque só vai para o CPF cadastrado."],
+    ["cpf-outra-conta","Esse CPF já está ligado a outra conta."],
+    ["em-andamento","Você já tem um saque em andamento. Espere ele ser pago para pedir outro."],
+    ["saldo","O valor é maior que o seu saldo disponível."],
+    // Texto fixo (os dias e o valor sacável aparecem na própria página, calculados no servidor).
+    ["carencia","Dinheiro depositado só pode ser sacado alguns dias depois do depósito. Até lá você pode usar esse valor no site."],
+    ["falha","Não foi possível pedir o saque. Tente de novo."]
+  ]),
+  links:new Map([
+    ["conta","Conta não encontrada."],
+    ["handle-vazio","Escolha um endereço: a página de links fica sempre no ar."],
+    ["handle-formato","Use de 3 a 20 letras, números, ponto ou _ (sem começar nem terminar com eles)."],
+    ["handle-reservado","Esse @ é reservado. Escolha outro."],
+    ["handle-em-uso","Esse @ já está em uso."],
+    ["handle-recente","Esse @ foi usado por outra conta há pouco tempo. Escolha outro."],
+    ["link-https","Cada link precisa começar com https://"],
+    ["link-nome","Dê um nome para cada link."],
+    ["falha","Não foi possível salvar. Tente de novo."]
+  ])
+};
+// Mensagem conhecida dos módulos -> chave. Erro fora da lista vira "falha" e fica no log do servidor.
+const FLASH_MATCH={
+  loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"]],
+  saque:[[/^Valor inválido/,"valor"],[/^O saque mínimo/,"minimo"],[/^Informe um CPF válido/,"cpf"],
+    [/^Sua conta já está ligada ao CPF/,"cpf-ligado"],[/^Esse CPF já está ligado a outra conta/,"cpf-outra-conta"],
+    [/^Você já tem um saque em andamento/,"em-andamento"],[/^O valor é maior que o seu saldo/,"saldo"],
+    [/^Dinheiro depositado só pode ser sacado/,"carencia"]],
+  links:[[/^Conta não encontrada/,"conta"],[/^Escolha um endereço/,"handle-vazio"],[/^Use de 3 a 20/,"handle-formato"],
+    [/reservado/,"handle-reservado"],[/já está em uso/,"handle-em-uso"],[/^Esse @ foi usado por outra conta/,"handle-recente"],[/precisa começar com https/,"link-https"],[/^Dê um nome/,"link-nome"]]
+};
+function flashKey(kind,error){
+  const text=String(error&&error.message||"");
+  const found=FLASH_MATCH[kind].find(([re])=>re.test(text));
+  if(found)return found[1];
+  console.warn(`[${kind}] erro sem mensagem conhecida:`,text.slice(0,200));
+  return "falha";
+}
+const flashText=(kind,key)=>FLASH_ERRORS[kind].get(String(key||""))||"";
 const playerCard=require("./player-card");
 const REF_COOKIE="bh_ref";
 function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement}) {
@@ -51,11 +102,20 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const MULTIPART_PATHS=new Set(["/guildas/criar","/guildas/logo","/perfil/jogo"]);
   const qrCache=new Map();
   // Cartão de jogador em PNG (src/player-card.js guarda a imagem por 5 minutos).
-  async function sendCard(res,discordId,u){
+  // Aberto ao visitante, então tem limite por IP (o desenho custa CPU) e, em player-card.js,
+  // no máximo 2 desenhos ao mesmo tempo no processo: o excesso recebe 503 com Retry-After.
+  const cardLimiter=createLimiter({limit:30,maxKeys:20000});
+  const cardBusy=(res,status,retry)=>send(res,status,require("../web/views").message("Não foi possível concluir",
+    "Muitos pedidos de cartão agora. Aguarde alguns segundos e tente de novo."),undefined,{"Retry-After":String(retry)});
+  async function sendCard(req,res,discordId,u){
+    const kit=require("./http-kit");
+    const limit=cardLimiter.hit(kit.ipKey(kit.clientIp(req,config.trustProxy))||"x");
+    if(!limit.ok){cardBusy(res,429,limit.retryAfter);return;}
     if(!community.account(discordId)){errorPage(res,404,"Perfil inexistente.");return;}
     if(!playerCard.available()){errorPage(res,503,"O cartão está indisponível agora. Tente de novo em alguns minutos.");return;}
     let png;
     try{png=await playerCard.pngFor(discordId);}catch(e){
+      if(e&&e.busy){cardBusy(res,503,5);return;}
       console.warn("[cartão] falha ao desenhar:",e.message);
       errorPage(res,503,"O cartão está indisponível agora. Tente de novo em alguns minutos.");return;
     }
@@ -63,6 +123,17 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const headers={"Cache-Control":"public, max-age=300"};
     if(u.searchParams.has("baixar"))headers["Content-Disposition"]=`attachment; filename="cartao-blackhole-${discordId}.png"`;
     send(res,200,png,"image/png",headers);
+  }
+  // QR em PNG (auditoria, 2026-12-06): o desenho é feito em JS e as rotas são abertas ao visitante.
+  // Limite por IP em TODAS as rotas que desenham QR em PNG (convite, perfil e @nick), como o cartão.
+  const qrPngLimiter=createLimiter({limit:30,maxKeys:20000});
+  function qrPngBlocked(req,res){
+    const kit=require("./http-kit");
+    const limit=qrPngLimiter.hit(kit.ipKey(kit.clientIp(req,config.trustProxy))||"x");
+    if(limit.ok)return false;
+    send(res,429,require("../web/views").message("Não foi possível concluir",
+      "Muitos pedidos de QR Code agora. Aguarde um minuto e tente de novo."),undefined,{"Retry-After":String(limit.retryAfter)});
+    return true;
   }
   const previewLimiter=createLimiter({limit:60});
   // Página de links: cada pessoa conta 1 visita / 1 clique por link a cada 30 min.
@@ -103,8 +174,14 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const invalid=(res,message)=>errorPage(res,403,message);
   // Para onde ir depois do login. returnTo já chega validado como caminho interno.
   // Quem não é da organização nunca é devolvido para dentro de /admin.
+  // Compara só o CAMINHO: "/admin?x" e "/admin#x" também são painel (senão a conta comum era
+  // devolvida para lá e o Location saía com o endereço secreto do painel).
+  const panelTarget=returnTo=>{
+    const p=String(returnTo||"").split(/[?#]/)[0];
+    return Boolean(p)&&(p==="/admin"||p.startsWith("/admin/")||require("./cofre").isCofrePath(p));
+  };
   function afterLogin(destination,isAdmin,returnTo) {
-    const wantsAdmin=Boolean(returnTo)&&(returnTo==="/admin"||returnTo.startsWith("/admin/")||require("./cofre").isCofrePath(returnTo));
+    const wantsAdmin=panelTarget(returnTo);
     if(isAdmin&&(destination==="admin"||wantsAdmin)) return wantsAdmin?returnTo:"/admin";
     // Regra do dono (2026-11-20): quem cria a conta ou entra cai direto no próprio perfil.
     // Só segue para outro lugar quando o login foi pedido no meio de uma ação (inscrição, guilda...).
@@ -153,12 +230,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // Admin por ID (lista fixa/ADMIN_DISCORD_IDS) só com verificação em duas etapas ligada na
     // conta do Discord (dono, 2026-12-01: "ninguém se passar por mim"). O ID vem do próprio
     // Discord pelo OAuth, nunca do navegador; a 2FA protege se a senha do Discord vazar.
+    // A regra vale para TODO caminho que dá painel: lista de admins e dono do servidor (auditoria,
+    // 2026-12-06). Sem 2FA a pessoa entra como conta comum; quem pediu o painel recebe a instrução.
     const adminById=config.adminIds.has(user.id);
     const mfaOk=user.mfa_enabled===true;
-    let isAdmin=adminById&&mfaOk;
-    const wantsPanel=destination==="admin"||(Boolean(returnTo)&&(returnTo==="/admin"||returnTo.startsWith("/admin/")||require("./cofre").isCofrePath(returnTo)));
-    if(adminById&&!mfaOk&&wantsPanel)
-      return invalid(res,"Para abrir o painel, ative a verificação em duas etapas (2FA) na sua conta do Discord: Configurações > Minha conta > Ativar autenticação em duas etapas. Depois entre de novo.");
+    let ownerOfGuild=false;
+    const wantsPanel=destination==="admin"||panelTarget(returnTo);
     // O acesso ao painel de organização depende de permissões do servidor,
     // independentemente do direito de ter uma conta no site.
     let loginGuilds=null;
@@ -172,9 +249,13 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const g=Array.isArray(guilds)?guilds.find(x=>x.id===config.guildId):null;
         // Painel só para o DONO do servidor (ou quem está em ADMIN_DISCORD_IDS). Cargo com
         // "Gerenciar servidor"/"Administrador" NÃO abre o painel: isso liberava para gente demais.
-        isAdmin=isAdmin||Boolean(g&&g.owner===true);
+        ownerOfGuild=Boolean(g&&g.owner===true);
       }
     }catch {/* Contas normais continuam podendo entrar sem a lista de servidores. */}
+    const orgCandidate=adminById||ownerOfGuild;
+    if(orgCandidate&&!mfaOk&&wantsPanel)
+      return invalid(res,"Para abrir o painel, ative a verificação em duas etapas (2FA) na sua conta do Discord: Configurações > Minha conta > Ativar autenticação em duas etapas. Depois entre de novo.");
+    const isAdmin=orgCandidate&&mfaOk;
     // Programa de afiliados: conta NOVA criada depois de abrir um link /c/CODIGO fica ligada
     // a quem convidou. Quem já tinha conta não muda de "padrinho".
     const isNewAccount=!community.account(user.id);
@@ -189,6 +270,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     try{const kit=require("./http-kit");links.record(user.id,{browserId:navMark,ip:kit.ipKey(kit.clientIp(req,config.trustProxy))});}
     catch(error){console.error("[CONTAS] marca do login:",error.message);}
     const authSession=community.newSession(user.id,isAdmin);
+    // Endereço secreto do painel no Location só para quem acabou de entrar como organização.
+    req.__painel=isAdmin;
     return redirect(res,afterLogin(destination,isAdmin,returnTo),{
       "Set-Cookie":[cookie(SESSION_COOKIE,authSession.token,14*86400),cookie(STATE_COOKIE,"",0),cookie(links.BROWSER_COOKIE,navMark,links.BROWSER_MAX_AGE),...(refCode?[cookie(REF_COOKIE,"",0)]:[])]
     });
@@ -257,10 +340,11 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     }
     // Cartão de jogador em PNG (dono, 2026-12-06): o mesmo desenho do site e do /perfil do bot.
     const profileCard=/^\/perfil\/(\d{16,22})\/cartao\.png$/.exec(path);
-    if(method==="GET"&&profileCard){await sendCard(res,profileCard[1],u);return true;}
+    if(method==="GET"&&profileCard){await sendCard(req,res,profileCard[1],u);return true;}
     // QR Code do perfil público (SVG para a tela, PNG para baixar e usar em lives).
     const profileQr=/^\/perfil\/(\d{16,22})\/qr\.(svg|png)$/.exec(path);
     if(method==="GET"&&profileQr){
+      if(profileQr[2]!=="svg"&&qrPngBlocked(req,res))return true;
       if(!community.account(profileQr[1])){errorPage(res,404,"Perfil inexistente.");return true;}
       const host=String(req.headers.host||"");
       const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
@@ -281,6 +365,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // QR do link de convite de afiliado (dono, 2026-12-04): /c/CODIGO/qr.svg|png.
     const inviteQr=/^\/c\/([A-HJ-NP-Z2-9]{6})\/qr\.(svg|png)$/.exec(path);
     if(method==="GET"&&inviteQr){
+      if(inviteQr[2]!=="svg"&&qrPngBlocked(req,res))return true;
+      // Só desenha o QR de convite que existe (como o overlay faz): código inventado = 404, sem desenho.
+      if(!referrals.ownerOfCode(inviteQr[1])){errorPage(res,404,"Convite inexistente.");return true;}
       const host=String(req.headers.host||"");
       const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
       if(!origin){errorPage(res,400,"Endereço do site indisponível.");return true;}
@@ -305,7 +392,13 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       const id=hubMod.byHandle(atPage[1]);
       const account=id&&community.account(id);
       if(!account){errorPage(res,404,"Essa página de links não existe.");return true;}
-      if(atPage[4]){await sendCard(res,id,u);return true;}
+      // @ antigo (trocado há menos de 90 dias, auditoria 2026-12-06): 301 para o @ novo, mesmo complemento.
+      // Sem cache no navegador: depois dos 90 dias o @ pode ser de outra conta.
+      const currentHandle=hubMod.hub(id).handle;
+      if(currentHandle&&currentHandle!==atPage[1].toLowerCase()){
+        send(res,301,"",undefined,{Location:"/@"+currentHandle+path.slice(2+atPage[1].length)+u.search});return true;
+      }
+      if(atPage[4]){await sendCard(req,res,id,u);return true;}
       const handle=atPage[1].toLowerCase();
       const viewer=getSession(req);
       const own=Boolean(viewer&&viewer.userId===id);
@@ -318,6 +411,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         redirect(res,link.url,{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});return true;
       }
       if(atPage[3]){
+        if(atPage[3]!=="svg"&&qrPngBlocked(req,res))return true; // "PNG" maiúsculo também desenha PNG
         const host=String(req.headers.host||"");
         const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
         if(!origin){errorPage(res,400,"Endereço do site indisponível.");return true;}
@@ -380,18 +474,18 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         }catch(error) {errorPage(res,404,String(error.message||"Campeonato indisponível."));}
         return true;
       }
-      if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:String(u.searchParams.get("erro")||"").slice(0,160)}));return true;}
+      if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:flashText("links",u.searchParams.get("erro"))}));return true;}
       // Configurações do perfil (dono, 2026-12-06). O endereço com acento abre a mesma página.
       if(path===SETTINGS_ACCENT){redirect(res,SETTINGS+(u.search||""));return true;}
-      if(path===SETTINGS){send(res,200,newAccount.settingsPage(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:String(u.searchParams.get("erro")||"").slice(0,160)}));return true;}
+      if(path===SETTINGS){send(res,200,newAccount.settingsPage(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:flashText("links",u.searchParams.get("erro"))}));return true;}
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
       if(path==="/afiliados") {
         const flash=u.searchParams.get("saque")==="pedido"?"ok":"";
-        const error=String(u.searchParams.get("erro")||"").slice(0,200);
+        const error=flashText("saque",u.searchParams.get("erro"));
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
-      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:String(u.searchParams.get("erro")||"").slice(0,200),bought:u.searchParams.get("compra")==="carteira"}));return true;}
+      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:flashText("loja",u.searchParams.get("erro")),bought:u.searchParams.get("compra")==="carteira"}));return true;}
     }
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
     let form,file=null;
@@ -514,7 +608,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           else hubMod.saveHub(session.userId,{funcoes:form.getAll("funcao"),horarios:form.getAll("horario")});
           back("salvo",tab);return true;
         } catch(error) {
-          if(error&&error.expose){back("erro",String(error.message).slice(0,160));return true;}
+          if(error&&error.expose){back("erro",flashKey("links",error));return true;}
           throw error;
         }
       }
@@ -548,7 +642,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Programa de afiliados: pedido de saque via Pix (a organização paga e marca no painel).
       if(path==="/afiliados/saque") {
         try{referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}
-        catch(error){redirect(res,"/afiliados?erro="+encodeURIComponent(String(error?.message||"Não foi possível pedir o saque.").slice(0,200)));}
+        catch(error){redirect(res,"/afiliados?erro="+flashKey("saque",error));}
         return true;
       }
       // Pedido de afiliado do P3ninha: valida e o bot publica no canal da organização.
@@ -581,7 +675,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         try{
           require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>newShop.isHermes(slug)&&newShop.HERMES_VISIBLE});
           redirect(res,"/loja?compra=carteira#destaque");
-        }catch(error){redirect(res,"/loja?erro="+encodeURIComponent(String(error?.message||"Não foi possível pagar com a carteira.").slice(0,200))+"#destaque");}
+        }catch(error){redirect(res,"/loja?erro="+flashKey("loja",error)+"#destaque");}
         return true;
       }
       // Compra do Otimizador (Fase 11): cria pedido + checkout do Mercado Pago.

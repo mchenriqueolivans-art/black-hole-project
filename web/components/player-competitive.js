@@ -6,13 +6,15 @@ const {html:h}=require("../../src/security");
 const {assetUrl}=require("../../src/static-assets");
 const {localPlayerPhoto}=require("../../src/player-profile-uploads");
 
+// Arte de cada selo em WebP, em duas larguras: 256 px (o tamanho do PNG original, para tela 3x) e 192 px
+// (sobra para tela 1x e 2x). O selo aparece com 86 px (player.css); o navegador escolhe pelo srcset.
 const AWARDS=Object.freeze([
-  {title:"Campeão VOID CUP",image:"award-trophy.png"},
-  {title:"Destaque da temporada",image:"award-medal.png"},
-  {title:"Championship America 2027",image:"player-award-america-2027.png"},
-  {title:"SUP",image:"player-award-sup.png"},
-  {title:"MVP",image:"player-award-mvp.png"},
-  {title:"Lenda do Void",image:"player-award-legend.png",automatic:true},
+  {title:"Campeão VOID CUP",image:"award-trophy"},
+  {title:"Destaque da temporada",image:"award-medal"},
+  {title:"Championship America 2027",image:"player-award-america-2027"},
+  {title:"SUP",image:"player-award-sup"},
+  {title:"MVP",image:"player-award-mvp"},
+  {title:"Lenda do Void",image:"player-award-legend",automatic:true},
 ]);
 const normalized=value=>String(value||"").normalize("NFKC").trim().toLocaleLowerCase("pt-BR");
 
@@ -44,13 +46,14 @@ function awardsBlock(extras,gameProfiles,records){
   const legendStates=gameProfiles.map(profile=>recordFor(records,profile.game_id).legendUnlocked?"1":"0");
   const cards=AWARDS.map(award=>{
     const unlocked=award.automatic?legendStates[0]==="1":[award.title,...(award.aliases||[])].some(title=>granted.has(normalized(title)));
-    const src=assetUrl("images/"+award.image);
+    const src=assetUrl("images/"+award.image+".webp");
+    const srcset=`${assetUrl("images/"+award.image+"-192.webp")} 192w, ${src} 256w`;
     const automatic=award.automatic?` data-auto-award="lenda-do-void" data-game-states="${legendStates.join(",")}"`:"";
     const lock=award.automatic
       ?`<span class="award-lock" data-auto-award-lock aria-hidden="true"${unlocked?" hidden":""}><span class="pf-ic i-lock"></span></span>`
       :unlocked?"":'<span class="award-lock" aria-hidden="true"><span class="pf-ic i-lock"></span></span>';
     return `<div class="award ${unlocked?"is-unlocked":"is-locked"}"${automatic}>
-      <span class="award-image-wrap"><img class="award-image" src="${h(src)}" width="96" height="96" alt="" loading="lazy" decoding="async">
+      <span class="award-image-wrap"><img class="award-image" src="${h(src)}" srcset="${h(srcset)}" sizes="86px" width="96" height="96" alt="" loading="lazy" decoding="async">
         ${lock}</span>
       <span class="award-title">${h(award.title)}</span><span class="award-status"${award.automatic?' data-auto-award-status':''}>${unlocked?"Conquistado":"Não obtido"}</span>
     </div>`;

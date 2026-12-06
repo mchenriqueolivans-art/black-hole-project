@@ -31,6 +31,10 @@ const GRID=[
 ];
 const CAT_LABEL={roupas:"Roupas",acessorios:"Acessórios",programas:"Programa"};
 const img=slug=>assetUrl("images/loja/"+slug+".webp");
+// Foto da grade: 512 px (mesma foto, só reduzida) ou a de 768, conforme o tamanho do card e a tela. Card: ~170 px no
+// celular (2 colunas), até ~360 px com 3 colunas e até ~327 px com 4 colunas no PC (ver loja-vitrine.css).
+const GRID_SIZES="(max-width: 760px) calc(50vw - 25px), (max-width: 1180px) calc(33vw - 25px), 330px";
+const gridSrcset=slug=>`${assetUrl("images/loja/"+slug+"-512.webp")} 512w, ${img(slug)} 768w`;
 const walletIcon='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="14" rx="3"/><path d="M16 13h2.5M2.5 10h19M6 6V4.5A1.5 1.5 0 0 1 7.5 3h9"/></svg>';
 
 // Dono, 4 Dez 2026 ("tá feio"): destaque do Hermes no formato do anexo — faixa com o soldado da home e 4
@@ -191,7 +195,7 @@ function switcher(show){
 
 function gridCard(p){
   const dots=`<span class="bh-st-dots" aria-hidden="true">${p.colors.map(c=>`<i class="is-${c}"></i>`).join("")}</span>`;
-  return `<li class="bh-st-card" data-shop-cat="${p.cat}"><div class="bh-st-card-img"><img src="${img(p.shot)}" alt="${h(p.name)}" width="768" height="1024" loading="lazy" decoding="async">${soonTag}</div>
+  return `<li class="bh-st-card" data-shop-cat="${p.cat}"><div class="bh-st-card-img"><img src="${img(p.shot)}" srcset="${gridSrcset(p.shot)}" sizes="${GRID_SIZES}" alt="${h(p.name)}" width="768" height="1024" loading="lazy" decoding="async">${soonTag}</div>
     <div class="bh-st-card-info"><span class="bh-st-label">${CAT_LABEL[p.cat]}</span><h3>${h(p.name)}</h3><p>${h(p.line)}</p>
       <div class="bh-st-card-foot">${dots}<span class="bh-st-notify">🔔 Em breve</span></div></div></li>`;
 }

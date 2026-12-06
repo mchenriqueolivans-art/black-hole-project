@@ -64,7 +64,12 @@ test("Sair sem jogo aberto fica anotado como leve",()=>{
 test("fechar para se atualizar sozinho não conta; Desconectar já tem aviso próprio",()=>{
   const a=paired("update");
   sinal(a,1,T0+2000);
-  upd.startDownload(a.dev(),{now:T0+3000,inst:{version:"9.9.9",sha256:hex("novo")}});
+  // Instalador assinado com uma chave de teste (auditoria 2026-12-06: sem assinatura não há download).
+  const {publicKey,privateKey}=crypto.generateKeyPairSync("ec",{namedCurve:"P-256"});
+  upd.setTestPublicKey(publicKey.export({type:"spki",format:"der"}).toString("base64"));
+  const inst={version:"9.9.9",sha256:hex("novo"),size:1};
+  inst.sig=crypto.sign("sha256",Buffer.from(upd.signedText(inst)),{key:privateKey,dsaEncoding:"ieee-p1363"}).toString("base64");
+  try{upd.startDownload(a.dev(),{now:T0+3000,inst});}finally{upd.setTestPublicKey(null);}
   hidra.stop(a.dev(),{now:T0+40000});
   assert.equal(codes(a,"APP_CLOSED").length,0,"saída da atualização automática");
   const b=paired("desc");

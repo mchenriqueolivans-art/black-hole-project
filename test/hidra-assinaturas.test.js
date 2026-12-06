@@ -38,7 +38,7 @@ test("marcar como cheat: vale para o PC que já tinha e para outro PC com o arqu
   assert.deepEqual(await sent.json(),{ok:true,accepted:1,known:0});
   const v1=hidra.policy().version;
   // Staff marca pelo painel (página do jogador mostra o arquivo e o botão).
-  const page=await (await fetch(base+"/admin/hidra/jogador/"+a.id+"?aba=pc",{headers:{Cookie:sOrg.cookie}})).text();
+  const page=await (await fetch(base+"/admin/hidra/jogador/"+a.id+"?aba=arquivos",{headers:{Cookie:sOrg.cookie}})).text();
   assert.match(page,/Arquivos vistos neste PC/);
   assert.match(page,/Sem assinatura digital/);
   assert.equal((await form("/admin/hidra/assinatura",{tipo:"hash",valor:CHEAT,nome:"Mod menu X",gravidade:"high",confirmado:"1",voltar:"/admin/hidra/jogador/"+a.id})).status,302);
@@ -84,10 +84,15 @@ test("sugestões: arquivo sem assinatura digital, raro, visto em PC de conta ban
   const RARE=crypto.createHash("sha256").update("raro").digest("hex"),COMMON=crypto.createHash("sha256").update("assinado").digest("hex");
   ass.addFiles(banned.device(),{files:[{sha256:RARE,name:"x9.exe",path:"C:\\Users\\b\\Desktop\\x9.exe",signer:""},{sha256:COMMON,name:"Discord.exe",signer:"Discord Inc."}]});
   ass.addFiles(clean.device(),{files:[{sha256:COMMON,name:"Discord.exe",signer:"Discord Inc."}]});
+  // Auditoria 2026-12-06: o assinante mandado por um PC não esconde mais o arquivo das sugestões; o que tira um
+  // programa comum da lista é ele aparecer em muitas contas.
+  for(let i=0;i<2;i++){const o=pc();ass.addFiles(o.device(),{files:[{sha256:COMMON,name:"Discord.exe",signer:"Discord Inc."}]});}
+  const FAKE=crypto.createHash("sha256").update("falso-assinado").digest("hex");
+  ass.addFiles(banned.device(),{files:[{sha256:FAKE,name:"y7.exe",path:"C:\\Users\\b\\Desktop\\y7.exe",signer:"Microsoft Corporation"}]});
   assert.equal(ass.suggestions().length,0,"sem banido, sem sugestão");
   hidra.ban(org,banned.id,"Teste de sugestão");
   const sug=ass.suggestions();
-  assert.deepEqual(sug.map(s=>s.name),["x9.exe"]);
+  assert.deepEqual(sug.map(s=>s.name).sort(),["x9.exe","y7.exe"]);
   const tab=await (await fetch(base+"/admin/hidra?aba=assinaturas",{headers:{Cookie:sOrg.cookie}})).text();
   assert.match(tab,/x9\.exe/);
 });

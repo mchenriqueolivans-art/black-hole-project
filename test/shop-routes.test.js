@@ -89,7 +89,7 @@ test("planos do Hermes: sem Mercado Pago ligado nenhuma cobrança começa",async
   assert.notEqual(compra.status,302,"sem Mercado Pago ligado, nenhuma cobrança começa");
   const carteira=await form("/loja/carteira",sAna,{slug:"hermes-1-ano"});
   assert.equal(carteira.status,302);
-  assert.match(carteira.headers.get("location"),/erro=Saldo%20insuficiente/,"sem saldo, a carteira recusa");
+  assert.equal(carteira.headers.get("location"),"/loja?erro=saldo#destaque","sem saldo, a carteira recusa (a URL leva só a chave)");
   assert.equal(lic.myOrders(ana).filter(o=>/hermes/i.test(o.product_name||"")).length,0);
 });
 

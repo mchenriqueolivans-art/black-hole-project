@@ -192,7 +192,9 @@ function createHttp() {
       u=new URL(req.url,"http://localhost");
       // Painel em endereço secreto (PAINEL_PATH): /admin direto some; links saem trocados para a organização.
       req.__viaPainel=painelPath.inbound(u);
-      if(req.__viaPainel||u.pathname==="/admin/callback")req.__painel=true;
+      // /admin/callback NÃO liga a troca aqui: o próprio callback liga só para quem entrou como organização
+      // (senão qualquer conta lia o endereço secreto no Location ou na página de erro).
+      if(req.__viaPainel)req.__painel=true;
       painelPath.attach(req,res);
       if(req.method==="GET"&&u.pathname==="/health") return json(res,200,{status:"ok"});
       // Endereço antigo da hospedagem: leva as páginas para o domínio oficial.
@@ -221,7 +223,8 @@ function createHttp() {
     else if(current&&req.__viaPainel&&!u.pathname.startsWith("/admin/login"))u.pathname=painelPath.HIDDEN;
     // O layout lê este contexto para montar o menu de visitante, membro ou organização.
     // hdSide: menu do Hidra recolhido pela pessoa (cookie bh_hd_side), para a página já vir recolhida, sem pulo ao carregar.
-    await requestContext.run({session:current,path:u.pathname,hdSide:/(?:^|;\s*)bh_hd_side=fechado(?:;|$)/.test(String(req.headers.cookie||""))?"fechado":""},async()=>{
+    // ip: chave por IP (segue CF-Connecting-IP) para limites dentro das rotas da API, que não recebem o req.
+    await requestContext.run({session:current,path:u.pathname,ip:ipKey(clientIp(req,config.trustProxy)),hdSide:/(?:^|;\s*)bh_hd_side=fechado(?:;|$)/.test(String(req.headers.cookie||""))?"fechado":""},async()=>{
       try {
         await route(req,res,u,current);
       } catch(error) {
@@ -255,8 +258,10 @@ function createHttp() {
     db:store.db,dir:require("node:path").join(require("node:path").dirname(config.dbPath),"backups"),
     intervalHours:config.backupIntervalHours,keep:config.backupKeep
   });
+  // VirusTotal do Hidra: só liga com VIRUSTOTAL_API_KEY na Square (consulta só impressão digital, até 4/min).
+  const vt=require("./hidra-virustotal");vt.start();
   const close=server.close.bind(server);
-  server.close=cb=>{backups.stop();return close(cb);};
+  server.close=cb=>{backups.stop();vt.stop();return close(cb);};
   return server;
 }
 module.exports={createHttp,processMercadoPagoEvent,legacyHostRedirect};

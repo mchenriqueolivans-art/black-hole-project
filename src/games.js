@@ -20,10 +20,13 @@ const GAMES=Object.freeze([
     intro:"Vista a capa, use seus poderes e seja o último herói de pé na ilha."})
 ]);
 const LEGACY=Object.freeze({id:"legacy",name:"Jogo não definido",tag:"—",type:"ARQUIVO",intro:"Aguardando classificação"});
-const byId=Object.freeze(Object.fromEntries(GAMES.map(game=>[game.id,game])));
+// Sem protótipo e com Object.hasOwn (auditoria, 2026-12-06): "constructor", "__proto__" e
+// "toString" não são jogo (antes achavam a função Object e a guilda caía em "legacy").
+const byId=Object.freeze(Object.assign(Object.create(null),Object.fromEntries(GAMES.map(game=>[game.id,game]))));
 function findGame(input,{includeLegacy=false}={}){
   const id=String(input||"").trim().toLowerCase();
-  return byId[id]||(includeLegacy&&id==="legacy"?LEGACY:null);
+  if(Object.hasOwn(byId,id))return byId[id];
+  return includeLegacy&&id==="legacy"?LEGACY:null;
 }
 function requireGame(input,{allowLegacy=false}={}){
   const game=findGame(input,{includeLegacy:allowLegacy});

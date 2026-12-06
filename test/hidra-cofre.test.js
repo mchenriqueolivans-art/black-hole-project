@@ -78,6 +78,9 @@ test("o arquivo chega: confere a impressão digital, cifra e guarda; não pedido
   // Não pedido ainda.
   assert.equal((await upload(p,cheat)).status,409);
   V.want(sha256(cheat),{reason:"pedido",by:staff});
+  // Auditoria 2026-12-06: pedido no cofre, mas ainda não entregue no sinal deste PC: recusado.
+  assert.equal((await upload(p,cheat)).status,409);
+  assert.deepEqual(beat(p).amostras,[sha256(cheat)]);
   // Conteúdo diferente da impressão digital.
   const wrong=await upload(p,fakeExe(9000),{sha:sha256(cheat)});
   assert.equal(wrong.status,400);assert.equal((await wrong.json()).error,"sample_mismatch");
@@ -100,7 +103,9 @@ test("o arquivo chega: confere a impressão digital, cifra e guarda; não pedido
   assert.equal(beat(p,Date.now()+V.ASK_GAP_MS*3).amostras,undefined,"guardado não é pedido de novo");
   // Arquivo maior que 16 MB é recusado (o gzip de zeros é pequeno, o original não).
   const big=Buffer.alloc(V.MAX_BYTES+10);
-  const q=pc();see(q,big,"grande.exe");V.want(sha256(big),{by:staff});
+  // (o app informou um tamanho menor: o site pede, e o que chega é conferido de verdade)
+  const q=pc();ass.addFiles(q.device(),{files:[{sha256:sha256(big),name:"grande.exe",path:"C:\\Users\\x\\Downloads\\grande.exe",size:1000,signer:"",source:"downloads"}]});
+  V.want(sha256(big),{by:staff});beat(q);
   assert.equal((await upload(q,big)).status,413);
 });
 
@@ -135,11 +140,11 @@ test("baixar: só o dono, num .zip com a senha infected; a staff pede o arquivo 
   const cheat=fakeExe(20000),p=pc();
   see(p,cheat,"aimbot.exe");
   // Página do jogador: botão "Pedir o arquivo".
-  const page=await (await get(sStaff,"/admin/hidra/jogador/"+p.id+"?aba=pc")).text();
+  const page=await (await get(sStaff,"/admin/hidra/jogador/"+p.id+"?aba=arquivos")).text();
   assert.match(page,/Pedir o arquivo/);
   assert.equal((await post(sStaff,"/admin/hidra/cofre/pedir",{sha:sha256(cheat)})).status,302);
   assert.equal(store.row("SELECT reason,requested_by FROM hidra_samples WHERE sha256=?",sha256(cheat)).requested_by,staff);
-  assert.match(await (await get(sStaff,"/admin/hidra/jogador/"+p.id+"?aba=pc")).text(),/Pedido ao PC/);
+  assert.match(await (await get(sStaff,"/admin/hidra/jogador/"+p.id+"?aba=arquivos")).text(),/Pedido ao PC/);
   beat(p);
   assert.equal((await upload(p,cheat,{name:"aimbot.exe"})).status,200);
   // Staff comum não baixa nem apaga.

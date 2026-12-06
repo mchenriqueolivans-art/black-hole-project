@@ -16,7 +16,17 @@ const HANDLE=/^[a-z0-9](?:[a-z0-9_.]{1,18}[a-z0-9])$/;
 // Endereços do site e palavras que não podem virar @nick.
 const RESERVED=new Set(["admin","adm","blackhole","black.hole","black_hole","bhe","suporte","ajuda","loja","jogos","campeonatos",
   "ranking","perfil","guilda","guildas","hermes","hidra","cofre","painel","staff","moderacao","oficial","api","login","entrar","sair",
-  "minha.conta","minha_conta","carteira","afiliados","void","sistema","root","null","undefined","teste"]);
+  "minha.conta","minha_conta","carteira","afiliados","void","sistema","root","null","undefined","teste",
+  // Pagamento e "oficial" (auditoria, 2026-12-06): ninguém se passa pela organização num link de Pix.
+  "pix","pagamento","pagamentos","pagar","premio","premios","premiacao","saque","saques","deposito","financeiro","cobranca",
+  "checkout","reembolso","mercadopago","mercado.pago","blackholecup","blackhole.cup","blackhole_cup","bhcup","oficial.blackhole",
+  "blackhole.oficial","blackhole_oficial","administrador","administracao","organizacao","moderador","mod","seguranca","discord","dono"]);
+// Partes de um @ (separadas por . ou _) que também não podem aparecer: "pix_blackhole", "suporte.oficial".
+const RESERVED_PARTS=new Set(["admin","adm","blackhole","blackholecup","bhcup","oficial","suporte","staff","pix","pagamento","pagamentos",
+  "premio","premios","saque","cofre","painel","moderacao","financeiro"]);
+// Número no fim não disfarça: "pix2", "admin_01" e "staff.bh7" também são reservados.
+const reservedPart=part=>RESERVED_PARTS.has(String(part).replace(/\d+$/,""));
+const reservedHandle=v=>RESERVED.has(v)||v.split(/[._]+/).some(reservedPart);
 
 const FUNCOES=Object.freeze([["igl","IGL (capitão)"],["entry","Entry"],["suporte","Suporte"],["sniper","Sniper / AWP"],["lurker","Lurker"],["flex","Flex"],["coach","Coach"],["analista","Analista"]]);
 const HORARIOS=Object.freeze([["manha","Manhã"],["tarde","Tarde"],["noite","Noite"],["madrugada","Madrugada"],["fds","Fim de semana"]]);
@@ -31,6 +41,50 @@ function httpsUrl(value){
   try{const u=new URL(s);return u.protocol==="https:"&&u.hostname.includes(".")?u.href:"";}catch{return "";}
 }
 const today=()=>new Date().toISOString().slice(0,10);
+
+/*
+ * Histórico de @ (auditoria, 2026-12-06): a overlay da live acha o streamer pelo @ (?u=) e o QR já
+ * impresso leva a /@nick. O @ que uma conta larga fica guardado para ELA por 90 dias: outra conta
+ * não pega, o @ antigo continua levando à mesma conta e a página /@antigo manda para o @ novo.
+ * Cada conta guarda NO MÁXIMO o último @ que largou (revisão, 2026-12-06): ao trocar de novo, o
+ * guardado antes volta a ficar livre. Sem isso, 10 trocas seguidas prendiam 10 nomes de streamer
+ * e /@nome levava para a conta. Linhas vencidas saem a cada troca. Tabela própria criada aqui
+ * (não é migração).
+ */
+const HANDLE_HOLD_MS=90*24*60*60*1000;
+let historyReady=false;
+function ensureHistory(){
+  if(historyReady)return;
+  store.run(`CREATE TABLE IF NOT EXISTS player_handle_history(
+    handle TEXT PRIMARY KEY COLLATE NOCASE,
+    discord_id TEXT NOT NULL,
+    liberado_em INTEGER NOT NULL)`);
+  store.run("CREATE INDEX IF NOT EXISTS player_handle_history_conta ON player_handle_history(discord_id)");
+  store.run("CREATE INDEX IF NOT EXISTS player_handle_history_liberado ON player_handle_history(liberado_em)");
+  historyReady=true;
+}
+/** Conta que largou este @ há menos de 90 dias (ou null). */
+function heldBy(handle,now=Date.now()){
+  ensureHistory();
+  const r=store.row("SELECT discord_id FROM player_handle_history WHERE handle=? AND liberado_em>?",String(handle),now-HANDLE_HOLD_MS);
+  return r?r.discord_id:null;
+}
+/** Grava o @ novo; o antigo (se houver) fica guardado para a mesma conta, no lugar do que ela guardava. */
+function writeHandle(discordId,data,handle,previous,now=Date.now()){
+  ensureHistory();
+  store.tx(()=>{
+    write(discordId,data,handle);
+    store.run("DELETE FROM player_handle_history WHERE handle=?",handle);
+    if(previous&&previous!==handle){
+      // Só o último @ largado: o que esta conta guardava antes fica livre para os outros.
+      store.run("DELETE FROM player_handle_history WHERE discord_id=?",String(discordId));
+      store.run(`INSERT INTO player_handle_history(handle,discord_id,liberado_em) VALUES(?,?,?)
+        ON CONFLICT(handle) DO UPDATE SET discord_id=excluded.discord_id,liberado_em=excluded.liberado_em`,previous,String(discordId),now);
+    }
+    // Limpeza barata (índice em liberado_em): o que passou dos 90 dias sai da tabela.
+    store.run("DELETE FROM player_handle_history WHERE liberado_em<=?",now-HANDLE_HOLD_MS);
+  });
+}
 
 function row(discordId){
   if(!ID.test(String(discordId||"")))return null;
@@ -47,8 +101,12 @@ function autoHandle(discordId){
   let base=String(account.username||account.display_name||"").toLowerCase()
     .normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9_.]+/g,"")
     .replace(/[_.]{2,}/g,".").replace(/^[_.]+|[_.]+$/g,"").slice(0,20).replace(/[_.]+$/,"");
+  // Nome do Discord com parte reservada ("pix_blackhole"): tira a parte, senão o número no fim nunca resolve.
+  if(base.split(/[._]+/).some(reservedPart))base=base.split(/[._]+/).filter(part=>part&&!reservedPart(part)).join("_").slice(0,20).replace(/[_.]+$/,"");
   if(base.length<3)base=("jogador"+base).slice(0,20);
-  const free=v=>HANDLE.test(v)&&!/[_.]{2}/.test(v)&&!RESERVED.has(v)&&!store.row("SELECT 1 FROM player_hub WHERE handle=?",v);
+  // @ guardado para outra conta (trocado há menos de 90 dias) também não serve.
+  const free=v=>HANDLE.test(v)&&!/[_.]{2}/.test(v)&&!reservedHandle(v)&&!store.row("SELECT 1 FROM player_hub WHERE handle=?",v)&&
+    [null,String(discordId)].includes(heldBy(v));
   let value=free(base)?base:"";
   for(let n=2;!value&&n<10000;n++){
     const tail=String(n),cut=base.slice(0,20-tail.length).replace(/[_.]+$/,"");
@@ -56,7 +114,7 @@ function autoHandle(discordId){
   }
   if(!value)return "";
   const current=row(discordId);
-  write(discordId,current?plain(hubFrom(current)):plain(hubFrom(null)),value);
+  writeHandle(discordId,current?plain(hubFrom(current)):plain(hubFrom(null)),value,null);
   return value;
 }
 /** Dados do hub já saneados (lista vazia quando a pessoa nunca mexeu). O @nick nasce sozinho. */
@@ -94,10 +152,14 @@ function setHandle(discordId,raw){
   const current=hub(discordId);
   if(!value)throw fail("Escolha um endereço: a página de links fica sempre no ar.");
   if(!HANDLE.test(value)||/[_.]{2}/.test(value))throw fail("Use de 3 a 20 letras, números, ponto ou _ (sem começar nem terminar com eles).");
-  if(RESERVED.has(value))throw fail("Esse @ é reservado. Escolha outro.");
+  // Só barra o reservado quando o @ MUDA: quem já tinha um @ antigo (ex.: pedro_suporte) pode salvar de novo.
+  if(value!==current.handle&&reservedHandle(value))throw fail("Esse @ é reservado. Escolha outro.");
   const owner=store.row("SELECT discord_id FROM player_hub WHERE handle=?",value);
   if(owner&&owner.discord_id!==String(discordId))throw fail("Esse @ já está em uso.");
-  write(discordId,plain(current),value);
+  // A própria conta pode voltar ao @ antigo; outra conta espera os 90 dias.
+  const held=heldBy(value);
+  if(held&&held!==String(discordId))throw fail("Esse @ foi usado por outra conta há pouco tempo. Escolha outro.");
+  writeHandle(discordId,plain(current),value,current.handle);
   return value;
 }
 /** Funções, horários, links extras e cor (formulários do perfil). */
@@ -129,7 +191,8 @@ function byHandle(raw){
   const value=String(raw||"").trim().replace(/^@/,"").toLowerCase();
   if(!HANDLE.test(value))return null;
   const r=store.row("SELECT discord_id FROM player_hub WHERE handle=?",value);
-  return r?r.discord_id:null;
+  // @ antigo (trocado há menos de 90 dias) continua levando à MESMA conta.
+  return r?r.discord_id:heldBy(value);
 }
 
 const SOCIAL=[["livepix","LivePix","Me apoie"],["twitch","Twitch",""],["youtube","YouTube",""],["tiktok","TikTok",""],["instagram","Instagram",""],["discord","Discord",""]];

@@ -101,12 +101,22 @@ test("saque: cada decisão pede a senha; pagar e recusar uma vez só",async()=>{
   store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,?,?,CURRENT_TIMESTAMP)",ana,5000,"approved");
   const w1=Number(store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key) VALUES(?,?,?)",ana,2000,"529.982.247-25").lastInsertRowid);
   const tela=await (await get(B,sDono,unlockCookie)).text();
-  assert.match(tela,/529\.982\.247-25/,"CPF inteiro só no cofre");
+  assert.doesNotMatch(tela,/529\.982\.247-25/,"CPF inteiro só depois de \"Vou pagar agora\"");
+  assert.match(tela,/529\.\*\*\*\.\*\*\*-25/);
+  assert.match(tela,/Vou pagar agora/);
   assert.match(tela,/Depositou R\$\s?50,00 nos últimos 7 dias/,"alerta de depósito recente");
   // Sem o cofre aberto, nada.
-  assert.match(where(await post(B+"/saque",sDono,{id:String(w1),acao:"pagar",senha:SENHA})),/erro=negado/);
-  assert.match(where(await post(B+"/saque",sDono,{id:String(w1),acao:"pagar",senha:""},unlockCookie)),/erro=senha/);
+  assert.match(where(await post(B+"/saque",sDono,{id:String(w1),acao:"iniciar",senha:SENHA})),/erro=negado/);
+  assert.match(where(await post(B+"/saque",sDono,{id:String(w1),acao:"iniciar",senha:""},unlockCookie)),/erro=senha/);
+  // "Já paguei o Pix" só depois de travar o saque.
+  assert.match(where(await post(B+"/saque",sDono,{id:String(w1),acao:"pagar",senha:SENHA},unlockCookie)),/erro=sem-trava/);
   assert.equal(store.row("SELECT status FROM referral_withdrawals WHERE id=?",w1).status,"requested");
+  assert.match(where(await post(B+"/saque",sDono,{id:String(w1),acao:"iniciar",senha:SENHA},unlockCookie)),/ok=saque-travado/);
+  assert.equal(store.row("SELECT paying_by FROM referral_withdrawals WHERE id=?",w1).paying_by,DONO);
+  const travado=await (await get(B,sDono,unlockCookie)).text();
+  assert.match(travado,/529\.982\.247-25/,"CPF inteiro só no cofre, depois de travar");
+  assert.match(travado,/Já paguei o Pix/);
+  assert.throws(()=>require("../src/referrals").cancelWithdrawal(ana,w1),/já está pagando/,"jogador não cancela saque travado");
   assert.match(where(await post(B+"/saque",sDono,{id:String(w1),acao:"pagar",senha:SENHA,motivo:"Pix feito"},unlockCookie)),/ok=saque-pago/);
   const w=store.row("SELECT status,decided_by FROM referral_withdrawals WHERE id=?",w1);
   assert.equal(w.status,"paid");assert.equal(w.decided_by,DONO);
@@ -118,8 +128,10 @@ test("depósito em análise: só o dono aceita ou recusa",async()=>{
   const d1=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status) VALUES(?,?,?)",ana,3000,"review").lastInsertRowid);
   const d2=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status) VALUES(?,?,?)",ana,1000,"review").lastInsertRowid);
   const d3=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,?,?,CURRENT_TIMESTAMP)",ana,700,"approved").lastInsertRowid);
-  assert.match(where(await post(B+"/deposito",sDono,{id:String(d1),acao:"aceitar",senha:SENHA},unlockCookie)),/ok=deposito-aceito/);
-  assert.equal(store.row("SELECT status FROM wallet_deposits WHERE id=?",d1).status,"approved");
+  // Aceitar confere o Pix no Mercado Pago na hora; com ele desligado, nada entra no saldo.
+  assert.match(where(await post(B+"/deposito",sDono,{id:String(d1),acao:"aceitar",senha:SENHA},unlockCookie)),/erro=mp-desligado/);
+  assert.equal(store.row("SELECT status FROM wallet_deposits WHERE id=?",d1).status,"review");
+  assert.match(await (await get(B+"?erro=mp-desligado",sDono,unlockCookie)).text(),/Mercado Pago ligado/);
   assert.match(where(await post(B+"/deposito",sDono,{id:String(d2),acao:"recusar",senha:SENHA},unlockCookie)),/ok=deposito-recusado/);
   assert.equal(store.row("SELECT status FROM wallet_deposits WHERE id=?",d2).status,"refused");
   assert.match(where(await post(B+"/deposito",sDono,{id:String(d3),acao:"recusar",senha:SENHA},unlockCookie)),/erro=resolvido/,"confirmado pelo Mercado Pago não se mexe");

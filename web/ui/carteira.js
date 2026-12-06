@@ -101,14 +101,15 @@
   function renderWithdrawals(list,d){
     if(!d.withdrawals||!d.withdrawals.length){list.appendChild(el("p","bh-wallet-empty","Você ainda não pediu nenhum saque."));return;}
     d.withdrawals.slice(0,1).forEach(function(w){
-      var st=WSTATUS[w.status]||[w.status,"off"];
+      var st=w.status==="requested"&&w.paying?["Em pagamento","live"]:WSTATUS[w.status]||[w.status,"off"];
       var row=el("div","bh-wallet-row is-w-"+st[1]);
       var ic=el("span","bh-wallet-ic","⬆");ic.setAttribute("aria-hidden","true");
       var mid=el("span","bh-wallet-mid");mid.appendChild(el("b",null,"Saque Pix"));
       var sub=el("span","bh-wallet-sub");sub.appendChild(el("span","bh-wallet-res",st[0]));sub.appendChild(el("span",null," · "+day(w.created_at)+(w.pix_key?" · "+w.pix_key:"")));mid.appendChild(sub);
       var right=el("span","bh-wallet-right");
       right.appendChild(el("b","bh-wallet-val "+(w.status==="paid"||w.status==="requested"?"is-minus":"is-zero"),"− "+brl(w.amount_cents)));
-      if(w.status==="requested")right.appendChild(cancelBtn(w,"bh-wallet-cancel"+(state.confirm===w.id?" is-confirm":"")));
+      // Depois que a organização começa a pagar (saque travado), não dá mais para cancelar.
+      if(w.status==="requested"&&!w.paying)right.appendChild(cancelBtn(w,"bh-wallet-cancel"+(state.confirm===w.id?" is-confirm":"")));
       row.appendChild(ic);row.appendChild(mid);row.appendChild(right);list.appendChild(row);
     });
   }
@@ -144,7 +145,8 @@
     if(d&&d.pendingWithdrawal){
       var p=el("div","bh-wallet-pending");
       p.appendChild(el("b",null,"Saque de "+brl(d.pendingWithdrawal.amount_cents)+" em andamento"));
-      p.appendChild(el("span",null,"A organização paga em até "+(d.payoutDays||"3 dias úteis")+". Mudou de ideia? Cancele logo abaixo e o valor volta para o saldo."));
+      p.appendChild(el("span",null,d.pendingWithdrawal.paying?"A organização já está pagando o seu Pix. Agora não dá mais para cancelar."
+        :"A organização paga em até "+(d.payoutDays||"3 dias úteis")+". Mudou de ideia? Cancele logo abaixo e o valor volta para o saldo."));
       box.appendChild(p);return;
     }
     // Saque só por CPF, um CPF por conta (dono, 2026-12-03): depois do primeiro saque o CPF fica travado.
@@ -161,7 +163,7 @@
     var val=el("label","bh-wallet-field");val.appendChild(el("span",null,"Valor"));
     var row=el("span","bh-wallet-inrow");var v=el("input");v.type="text";v.inputMode="decimal";v.placeholder="R$ 0,00";v.autocomplete="off";
     var all=el("button","bh-wallet-all","Tudo");all.type="button";
-    all.addEventListener("click",function(){if(d)v.value=(d.available/100).toFixed(2).replace(".",",");});
+    all.addEventListener("click",function(){if(d)v.value=((d.withdrawable!=null?d.withdrawable:d.available)/100).toFixed(2).replace(".",",");});
     row.appendChild(v);row.appendChild(all);val.appendChild(row);box.appendChild(val);
     var btn=el("button","bh-wallet-go is-saq","Pedir saque");btn.type="button";btn.disabled=state.busy;
     btn.addEventListener("click",function(){
@@ -172,6 +174,9 @@
     });
     box.appendChild(btn);
     box.appendChild(el("p","bh-wallet-hint",d&&d.cpf?"Mínimo "+brl(d.minWithdrawal)+" · um pedido por vez":"Só CPF, e um por conta: o primeiro saque liga o CPF à sua conta · mínimo "+brl(d?d.minWithdrawal:1000)));
+    // Carência do depósito: o valor depositado pode ser usado no site, mas só sai por saque depois de alguns dias.
+    if(d&&d.withdrawable!=null&&d.withdrawable<d.available)
+      box.appendChild(el("p","bh-wallet-hint","Dá para sacar agora até "+brl(d.withdrawable)+". Depósito só pode ser sacado "+(d.holdDays||7)+" dias depois; até lá, use no site."));
   }
 
   function place(){

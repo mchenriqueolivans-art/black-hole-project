@@ -803,3 +803,21 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-manual-sec{scroll-margin-top:1rem}
 .bh-adm .bh-hd-manual-list{margin:0;padding:0 1.25rem 1.1rem 2.4rem;display:grid;gap:.5rem;line-height:1.55;color:#e7e3f3;max-width:75ch}
 .bh-adm .bh-hd-manual-list b{color:#fff}
+/* Aba Arquivos do jogador (2026-12-06): cartão do arquivo suspeito com o resultado do VirusTotal. */
+.bh-hd-vt-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:1rem}
+.bh-hd-vt-card{padding:1.1rem 1.2rem;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(255,255,255,.02);display:flex;flex-direction:column;gap:.9rem;color:inherit}
+.bh-hd-vt-card[data-sev="high"]{border-color:rgba(255,90,90,.45);color:#ff6b6b}
+.bh-hd-vt-card[data-sev="medium"]{border-color:rgba(255,170,60,.4);color:#ffae4d}
+.bh-hd-vt-head b,.bh-hd-vt-rows dd{color:var(--bh-text,#fff)}
+.bh-hd-vt-head small{display:block;word-break:break-all}
+.bh-hd-vt-score{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.4rem 0;border-block:1px solid rgba(255,255,255,.06)}
+.bh-hd-vt-score b{display:block;font-size:2.4rem;line-height:1.1}
+.bh-hd-vt-score small{color:var(--bh-muted,#aaa)}
+.bh-hd-vt-ring{flex:none}
+.bh-hd-vt-rows{margin:0;display:flex;flex-direction:column;gap:.35rem}
+.bh-hd-vt-rows div{display:flex;justify-content:space-between;gap:1rem}
+.bh-hd-vt-rows dt{color:var(--bh-muted,#aaa)}
+.bh-hd-vt-rows dd{margin:0;text-align:right;font-weight:600}
+.bh-hd-vt-engines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.25rem;font-size:.9em}
+.bh-hd-vt-engines li{display:flex;justify-content:space-between;gap:1rem}
+.bh-hd-vt-engines li span:first-child{color:var(--bh-text,#fff)}

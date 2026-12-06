@@ -13,6 +13,7 @@ const {config}=require("../../src/config");
 const {html:h,fmtDay,fmtDayTime,fmtRoundTime,money}=require("../../src/security");
 const requestContext=require("../../src/request-context");
 const {assetUrl}=require("../../src/static-assets");
+const {trofeuAttrs}=require("./trofeu");
 const REG_STATES={confirmed:"Confirmada",pending:"Pagamento pendente",review:"Em análise"};
 
 /**
@@ -209,7 +210,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
         <div class="bh-tn-clock-row">${official?champBox:started?liveBox:countdown}${mine?cta:""}</div>
         ${mine?"":cta}
       </div>
-      <div class="bh-tn-trophy${t.game_id==="fate-trigger"?" bh-tn-trophy--mono":""}" aria-hidden="true"><span class="bh-tn-trophy-rays"></span><span class="bh-tn-trophy-glow"></span><img src="${h(assetUrl("media/trofeu-blackhole.webp"))}" alt="" width="512" height="640"></div>
+      <div class="bh-tn-trophy${t.game_id==="fate-trigger"?" bh-tn-trophy--mono":""}" aria-hidden="true"><span class="bh-tn-trophy-rays"></span><span class="bh-tn-trophy-glow"></span><img ${trofeuAttrs("(max-width: 760px) 136px, 256px")} alt=""></div>
     </div>
     <div class="bh-tn-info">
       <section class="bh-tn-box" aria-label="Números do campeonato"><h2>Resumo</h2>
