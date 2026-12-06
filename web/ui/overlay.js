@@ -1,48 +1,18 @@
 "use strict";
 // Overlays para lives (2026-12-05).
-// - Cartão de divulgação (OBS): aparece de tempo em tempo e alterna as frases.
-// - Telas da live (/overlay/cena e prévias): encaixa a tela no quadro, posiciona cada
-//   elemento (marca, canal, título, relógio, redes, cartas), roda a contagem e vira as cartas
-//   do site, do Hermes Optimizer e do Hidra AC.
-// - Gerador (/overlay): abas, prévia como no OBS com caixas para arrastar e redimensionar,
-//   e o link pronto para copiar.
+// - Cartão de divulgação (OBS): palco transparente; o cartão aparece de tempo em tempo.
+// - Telas da live (/overlay/cena): fundo + caixas (marca, canal, título, relógio, cartas e
+//   uma por rede social), contagem regressiva e cartas que viram.
+// - Gerador (/overlay): prévia como no OBS; clicar seleciona, arrastar move, o canto muda o
+//   tamanho e o botão ⚙ abre fonte, brilho, cor e alinhamento de cada caixa.
+// Posições e configurações vão no link (lay e cfg) e são aplicadas aqui pelo CSSOM, que a
+// CSP do site permite (estilo inline no HTML ela bloqueia).
 (()=>{
   const body=document.body;
 
-  /* ---------- Cartão de divulgação ---------- */
-  // Mostra o cartão por `duracao` ms a cada `intervalo` ms. Devolve uma função que para.
-  const rodarCartao=(card,{duracao,intervalo,primeiro})=>{
-    const msg=card.querySelector(".bh-ov-msg");
-    let vez=0,esconder=0,ciclo=0;
-    card.style.setProperty("--bh-ov-dur",duracao+"ms");
-    const mostrar=()=>{
-      // Lê as frases a cada vez: na prévia do gerador elas mudam enquanto a pessoa digita.
-      let mensagens=[];
-      try{mensagens=JSON.parse(msg?.dataset.msgs||"[]");}catch{mensagens=[];}
-      if(msg&&mensagens.length)msg.textContent=mensagens[vez%mensagens.length];
-      vez++;
-      card.classList.remove("is-on");
-      void card.offsetWidth; // reinicia a barra de tempo
-      card.classList.add("is-on");
-      clearTimeout(esconder);
-      esconder=setTimeout(()=>card.classList.remove("is-on"),duracao);
-    };
-    const inicio=setTimeout(()=>{mostrar();ciclo=setInterval(mostrar,intervalo);},primeiro);
-    return ()=>{clearTimeout(inicio);clearTimeout(esconder);clearInterval(ciclo);card.classList.remove("is-on");};
-  };
-
-  if(body.hasAttribute("data-bh-overlay")){
-    const card=document.querySelector(".bh-ov-card");
-    if(!card)return;
-    const duracao=Math.max(5,Number(body.dataset.duracao)||15)*1000;
-    const intervalo=Math.max(duracao+5000,(Number(body.dataset.intervalo)||300)*1000);
-    rodarCartao(card,{duracao,intervalo,primeiro:body.hasAttribute("data-teste")?800:3000});
-    return;
-  }
-
-  /* ---------- Encaixe das telas (1920x1080 ou 1080x1920) no quadro ---------- */
+  /* ---------- Encaixe do palco (1920x1080 ou 1080x1920) no quadro ---------- */
   const encaixar=frame=>{
-    const cena=frame.querySelector(".bh-sc");
+    const cena=frame?.querySelector(".bh-sc");
     if(!cena)return;
     const vertical=cena.dataset.fmt==="v";
     const W=vertical?1080:1920,H=vertical?1920:1080;
@@ -53,16 +23,14 @@
     cena.style.transform=`translate(${(fw-W*s)/2}px,${(fh-H*s)/2}px) scale(${s})`;
   };
   const frames=[...document.querySelectorAll(".bh-sc-frame")];
-  if(frames.length){
-    const ro=typeof ResizeObserver==="function"?new ResizeObserver(entries=>entries.forEach(e=>encaixar(e.target))):null;
-    frames.forEach(f=>{encaixar(f);ro?.observe(f);});
-    if(!ro)addEventListener("resize",()=>frames.forEach(encaixar));
-  }
+  const ro=typeof ResizeObserver==="function"?new ResizeObserver(entries=>entries.forEach(e=>encaixar(e.target))):null;
+  frames.forEach(f=>{encaixar(f);ro?.observe(f);});
+  if(!ro)addEventListener("resize",()=>frames.forEach(encaixar));
 
-  /* ---------- Posição dos elementos ----------
-   * Cada elemento tem [x, y, escala %, alinhamento]. Alinhamento "e": x é a borda esquerda;
-   * "c": x é o centro; "d": x é a borda direita (assim um texto centralizado continua no
-   * meio mesmo mudando de tamanho). Layouts prontos A–E; em pé há A e B.
+  /* ---------- Posições ----------
+   * [x, y, escala %, alinhamento]. "e": x é a borda esquerda; "c": o centro; "d": a borda
+   * direita. Layouts prontos A–E (em pé A e B). "redes" é a âncora de onde as redes ligadas
+   * saem lado a lado; cada rede arrastada passa a ter posição própria.
    */
   const LAYOUTS={
     h:{
@@ -77,44 +45,115 @@
       B:{marca:[540,80,100,"c"],canal:[540,160,100,"c"],titulo:[540,270,100,"c"],relogio:[540,600,120,"c"],cartas:[540,880,100,"c"],redes:[540,1560,100,"c"]}
     }
   };
-  const ITEM_LAY=/^(marca|canal|titulo|relogio|redes|cartas)\.(-?\d{1,4})\.(-?\d{1,4})\.(\d{2,3})\.([ecd])$/;
+  // Cartão: sem posição arrastada, o canto (p) dos links antigos decide. Altura por tamanho.
+  const ALTURA_CARTAO={p:198,m:258,g:318};
+  const cartaoPadrao=(fmt,p,tam)=>{
+    const W=fmt==="v"?1080:1920,H=fmt==="v"?1920:1080,m=40,alt=ALTURA_CARTAO[tam]||258;
+    const baixo=H-m-alt;
+    return {id:[W-m,baixo,100,"d"],ie:[m,baixo,100,"e"],sd:[W-m,m,100,"d"],se:[m,m,100,"e"]}[p]||[W-m,baixo,100,"d"];
+  };
+  const IDS="marca|canal|titulo|relogio|cartas|cartao|rede-ig|rede-tt|rede-yt|rede-tw|rede-kk|rede-dc|rede-xx";
+  const ITEM_LAY=new RegExp(`^(${IDS})\\.(-?\\d{1,4})\\.(-?\\d{1,4})\\.(\\d{2,3})\\.([ecd])$`);
+  const ITEM_CFG=new RegExp(`^(${IDS})\\.(\\d{1,2})\\.(\\d{1,3})\\.([0-9a-f]{6})$`);
   const lerLay=texto=>{
     const pos={};
-    String(texto||"").split("~").forEach(item=>{
+    String(texto||"").toLowerCase().split("~").forEach(item=>{
       const m=ITEM_LAY.exec(item);
       if(m)pos[m[1]]=[Number(m[2]),Number(m[3]),Math.min(250,Math.max(30,Number(m[4]))),m[5]];
     });
     return pos;
   };
   const escreverLay=pos=>Object.entries(pos).map(([id,[x,y,s,a]])=>`${id}.${Math.round(x)}.${Math.round(y)}.${Math.round(s)}.${a}`).join("~");
+  const lerCfg=texto=>{
+    const cfg={};
+    String(texto||"").toLowerCase().split("~").forEach(item=>{
+      const m=ITEM_CFG.exec(item);
+      if(m)cfg[m[1]]=[Math.min(11,Number(m[2])),Math.min(100,Number(m[3])),m[4]];
+    });
+    return cfg;
+  };
+  const escreverCfg=cfg=>Object.entries(cfg).filter(([,[f,g]])=>f||g).map(([id,[f,g,c]])=>`${id}.${f}.${g}.${c}`).join("~");
+
+  // Redes ligadas saem da âncora "redes" lado a lado, quebrando a linha quando enchem.
+  const posicaoRedes=(cena,ancora)=>{
+    const [ax,ay,as,aa]=ancora,esc=as/100;
+    const larguraMax=(cena.dataset.fmt==="v"?960:900)*esc,folga=16*esc,alturaLinha=86*esc;
+    const redes=[...cena.querySelectorAll('.bh-sc-el[data-el^="rede-"]:not([hidden])')];
+    const linhas=[[]];let largura=0;
+    redes.forEach(el=>{
+      const w=el.offsetWidth*esc;
+      if(linhas.at(-1).length&&largura+folga+w>larguraMax){linhas.push([]);largura=0;}
+      largura+=(linhas.at(-1).length?folga:0)+w;
+      linhas.at(-1).push([el,w]);
+    });
+    const pos={};
+    linhas.forEach((linha,i)=>{
+      const total=linha.reduce((t,[,w])=>t+w,0)+folga*Math.max(0,linha.length-1);
+      let x=aa==="c"?ax-total/2:aa==="d"?ax-total:ax;
+      linha.forEach(([el,w])=>{pos[el.dataset.el]=[x,ay+i*alturaLinha,as,"e"];x+=w+folga;});
+    });
+    return pos;
+  };
   const posicoesDe=cena=>{
     const fmt=cena.dataset.fmt==="v"?"v":"h";
+    const custom=lerLay(cena.dataset.lay);
+    if(cena.classList.contains("bh-sc--cartao")){
+      const card=cena.querySelector(".bh-ov-card");
+      return {cartao:custom.cartao||cartaoPadrao(fmt,cena.dataset.p,card?.dataset.tam)};
+    }
     const base=LAYOUTS[fmt][cena.dataset.layout]||LAYOUTS[fmt].A;
-    return {...Object.fromEntries(Object.entries(base).map(([k,v])=>[k,[...v]])),...lerLay(cena.dataset.lay)};
+    const pos=Object.fromEntries(Object.entries(base).filter(([k])=>k!=="redes").map(([k,v])=>[k,[...v]]));
+    Object.assign(pos,posicaoRedes(cena,base.redes),custom);
+    return pos;
   };
   const aplicarPosicao=(el,[x,y,s,a])=>{
     const desloc=a==="c"?-50:a==="d"?-100:0;
     el.style.transform=`translate(${x}px,${y}px) scale(${s/100}) translateX(${desloc}%)`;
     el.dataset.al=a;
   };
-  const posicionar=cena=>{
-    const pos=posicoesDe(cena);
-    cena._pos=pos;
-    cena.querySelectorAll(".bh-sc-el").forEach(el=>{const p=pos[el.dataset.el];if(p)aplicarPosicao(el,p);});
-  };
-
-  /* ---------- Brilho por parte (t título, r relógio, s redes) ----------
-   * Vem em data-g?/data-gc na tela e é aplicado pelo CSSOM (a CSP bloqueia estilo inline). */
-  const PARTES_AJ={t:".bh-sc-titulo",r:".bh-sc-tempo",s:".bh-sc-redes"};
-  const aplicarAjustes=cena=>{
-    const cor=/^[0-9a-f]{6}$/i.test(cena.dataset.gc||"")?"#"+cena.dataset.gc:"#a78bfa";
-    Object.entries(PARTES_AJ).forEach(([p,sel])=>{
-      const el=cena.querySelector(sel);
-      if(!el)return;
-      const g=Math.min(100,Math.max(0,Number(cena.dataset["g"+p])||0));
-      el.style.filter=g?`drop-shadow(0 0 ${(g*.1).toFixed(1)}px ${cor}) drop-shadow(0 0 ${(g*.32).toFixed(1)}px ${cor})`:"";
+  // Fonte e brilho de cada caixa (cfg).
+  const aplicarCfg=cena=>{
+    const cfg=lerCfg(cena.dataset.cfg);
+    cena.querySelectorAll(".bh-sc-el").forEach(el=>{
+      const [f,g,c]=cfg[el.dataset.el]||[0,0,"a78bfa"];
+      if(f)el.dataset.f=String(f);else delete el.dataset.f;
+      el.style.filter=g?`drop-shadow(0 0 ${(g*.1).toFixed(1)}px #${c}) drop-shadow(0 0 ${(g*.32).toFixed(1)}px #${c})`:"";
     });
   };
+  const posicionar=cena=>{
+    const pos=posicoesDe(cena);
+    cena.querySelectorAll(".bh-sc-el").forEach(el=>{const p=pos[el.dataset.el];if(p)aplicarPosicao(el,p);});
+    aplicarCfg(cena);
+  };
+
+  /* ---------- Cartão de divulgação ---------- */
+  // Mostra o cartão por `duracao` ms a cada `intervalo` ms.
+  const rodarCartao=(card,{duracao,intervalo,primeiro})=>{
+    const msg=card.querySelector(".bh-ov-msg");
+    let vez=0,esconder=0;
+    card.style.setProperty("--bh-ov-dur",duracao+"ms");
+    const mostrar=()=>{
+      let mensagens=[];
+      try{mensagens=JSON.parse(msg?.dataset.msgs||"[]");}catch{mensagens=[];}
+      if(msg&&mensagens.length)msg.textContent=mensagens[vez%mensagens.length];
+      vez++;
+      card.classList.remove("is-on");
+      void card.offsetWidth; // reinicia a barra de tempo
+      card.classList.add("is-on");
+      clearTimeout(esconder);
+      esconder=setTimeout(()=>card.classList.remove("is-on"),duracao);
+    };
+    setTimeout(()=>{mostrar();setInterval(mostrar,intervalo);},primeiro);
+  };
+  if(body.hasAttribute("data-bh-overlay")){
+    const palco=document.querySelector(".bh-sc--cartao"),card=document.querySelector(".bh-ov-card");
+    if(!palco||!card)return;
+    posicionar(palco);
+    const duracao=Math.max(5,Number(body.dataset.duracao)||15)*1000;
+    const intervalo=Math.max(duracao+5000,(Number(body.dataset.intervalo)||300)*1000);
+    rodarCartao(card,{duracao,intervalo,primeiro:body.hasAttribute("data-teste")?800:3000});
+    return;
+  }
 
   /* ---------- Contagem regressiva ---------- */
   const alvoDe=cena=>{
@@ -149,7 +188,6 @@
   /* ---------- Cartas (site, Hermes, Hidra) ----------
    * Uma carta por vez fica ativa; depois de alguns segundos ela vira e mostra o QR.
    * data-anuncio = segundos entre as cartas (0 = só a do site, já virada no QR).
-   * rapido (prévia): troca a cada 8 s para dar para ver todas.
    */
   const iniciarCartas=(cena,{rapido=false}={})=>{
     (cena._pararCartas||(()=>{}))();
@@ -179,7 +217,7 @@
   const destacarRedes=cena=>{
     if(cena._redes)return;
     cena._redes=setInterval(()=>{
-      const visiveis=[...cena.querySelectorAll(".bh-sc-rede:not([hidden])")];
+      const visiveis=[...cena.querySelectorAll('.bh-sc-el[data-el^="rede-"]:not([hidden]) .bh-sc-rede')];
       if(!visiveis.length)return;
       const atual=visiveis.findIndex(r=>r.classList.contains("is-destaque"));
       visiveis.forEach(r=>r.classList.remove("is-destaque"));
@@ -188,14 +226,15 @@
   };
 
   const gerador=document.querySelector("[data-ovs]");
-  document.querySelectorAll(".bh-sc").forEach(cena=>{
-    if(cena.classList.contains("bh-sc--jogo"))return;
+  const cenas=[...document.querySelectorAll(".bh-sc")].filter(c=>!c.classList.contains("bh-sc--cartao"));
+  cenas.forEach(cena=>{
     posicionar(cena);
     iniciarContagem(cena);
-    aplicarAjustes(cena);
     iniciarCartas(cena,{rapido:Boolean(gerador)});
-    if(cena.querySelector(".bh-sc-redes"))destacarRedes(cena);
+    destacarRedes(cena);
   });
+  // As redes saem lado a lado medindo a largura de cada uma: mede de novo com as fontes prontas.
+  document.fonts?.ready.then(()=>{cenas.forEach(posicionar);document.querySelectorAll(".bh-sc--cartao").forEach(posicionar);});
   if(relogio.size||gerador)setInterval(()=>relogio.forEach(atualizar),250);
 
   /* ---------- Copiar ---------- */
@@ -221,13 +260,13 @@
   const quadro=id=>gerador.querySelector(`[data-ovs-frame="${id}"]`);
   const CENAS=["inicio","volto","fim"];
   const REDES=["ig","tt","yt","tw","kk","dc","xx"];
-  const nomes={cartao:"Cartão QR",inicio:"Começando em breve",volto:"Já volto",fim:"Encerramento"};
-  const NOMES_EL={marca:"Marca",canal:"@ do canal",titulo:"Título",relogio:"Relógio",redes:"Redes",cartas:"Cartas"};
+  const nomes={cartao:"Cartão QR",inicio:"Começando em breve",volto:"Já volto",fim:"Encerramento",redes:"Começando em breve · redes"};
+  const NOMES_EL={marca:"Marca",canal:"@ do canal",titulo:"Título",relogio:"Relógio",cartas:"Cartas",cartao:"Cartão QR",
+    "rede-ig":"Instagram","rede-tt":"TikTok","rede-yt":"YouTube","rede-tw":"Twitch","rede-kk":"Kick","rede-dc":"Discord","rede-xx":"X"};
+  const COM_FONTE=id=>id!=="cartas";
   let ativa="cartao";
-  // Redes e Letras mostram a tela do "Começando".
-  const semQuadro=new Set(["redes","letras"]);
-  const cenaDaAba=()=>semQuadro.has(ativa)?"inicio":ativa;
-  let pararPrevia=()=>{};
+  const quadroDaAba=()=>quadro(ativa==="redes"?"inicio":ativa);
+  const palcoAtivo=()=>quadroDaAba()?.querySelector(".bh-sc");
 
   // A seção ocupa a altura que sobra abaixo do cabeçalho do site: sem rolar a página.
   const ajustarAltura=()=>gerador.style.setProperty("--ovs-top",Math.max(0,gerador.getBoundingClientRect().top+scrollY)+"px");
@@ -243,7 +282,7 @@
     const fmt=d.get("fmt")==="v"?"v":"h";
     return {
       aff:Boolean(codigo)&&d.get("afiliado")==="1",
-      a:String(d.get("a")||"300"),dur:String(d.get("d")||"15"),p:String(d.get("p")||"id"),tam:String(d.get("tam")||"m"),
+      a:String(d.get("a")||"300"),dur:String(d.get("d")||"15"),
       t:String(d.get("t")||"").trim().slice(0,48),
       fmt,min,ate,
       n:String(d.get("n")||"").trim().replace(/^@+/,"").slice(0,30),
@@ -251,43 +290,40 @@
       fundo:Object.fromEntries(CENAS.map(c=>[c,String(d.get("fundo_"+c)||"1")])),
       layout:String(d.get("layout")||"A"),
       lay:String(d.get("lay_"+fmt)||""),
+      clay:String(d.get("clay_"+fmt)||""),
+      cfg:String(d.get("cfg")||""),
       estilo:String(d.get("estilo")||"1"),
-      aj:Object.fromEntries([
-        ...["t","r","s"].flatMap(p=>[["f"+p,String(d.get("f"+p)||"0")],["g"+p,String(d.get("g"+p)||"0")]]),
-        ["gc",String(d.get("gc")||"#a78bfa").replace("#","")],
-        ["ordem",String(d.get("ordem")||REDES.join(","))],
-        ["rl",String(d.get("rl")||"")]
-      ]),
-      // Mesma limpeza do servidor: letras, números e . _ - / @ (até 32).
-      redes:Object.fromEntries(REDES.map(id=>{
+      // Rede ligada pela caixa de marcar; o texto passa pela mesma limpeza do servidor.
+      redes:Object.fromEntries(REDES.filter(id=>d.get("on_"+id)==="1").map(id=>{
         let v=String(d.get(id)||"").replace(/[^A-Za-z0-9._\-\/@]/g,"").slice(0,32);
         if(id!=="dc")v=v.replace(/^@+/,"");
         return [id,v];
-      }).filter(([,v])=>v))
+      }))
     };
   };
 
   const linkDe=(aba,o)=>{
-    const id=semQuadro.has(aba)?"inicio":aba;
+    const id=aba==="redes"?"inicio":aba;
     const p=new URLSearchParams();
     if(id==="cartao"){
       if(o.aff)p.set("c",codigo);
-      p.set("a",o.a);p.set("d",o.dur);p.set("p",o.p);p.set("tam",o.tam);
+      p.set("a",o.a);p.set("d",o.dur);p.set("fmt",o.fmt);
       if(o.t)p.set("t",o.t);
+      if(o.clay)p.set("lay",o.clay);
+      const cfgCartao=escreverCfg(Object.fromEntries(Object.entries(lerCfg(o.cfg)).filter(([k])=>k==="cartao")));
+      if(cfgCartao)p.set("cfg",cfgCartao);
       return `${base}/overlay/divulgacao?${p}`;
     }
     p.set("tipo",id);p.set("fmt",o.fmt);
     if(o.min)p.set("min",o.min);
     if(o.ate)p.set("ate",o.ate);
     if(o.n)p.set("n",o.n);
-    p.set("fundo",o.fundo[id]);p.set("layout",o.layout);
-    if(o.lay)p.set("lay",o.lay);
+    p.set("fundo",o.fundo[id]);p.set("layout",o.layout);p.set("estilo",o.estilo);
     p.set("anuncio",o.anuncio);
-    p.set("estilo",o.estilo);
     Object.entries(o.redes).forEach(([k,v])=>p.set(k,v));
-    // Só os ajustes que mudam algo vão no link.
-    const padraoAj={ft:"0",fr:"0",fs:"0",gt:"0",gr:"0",gs:"0",gc:"a78bfa",ordem:REDES.join(","),rl:""};
-    Object.entries(o.aj).forEach(([k,v])=>{if(v!==padraoAj[k])p.set(k,v);});
+    if(o.lay)p.set("lay",o.lay);
+    const cfgCena=escreverCfg(Object.fromEntries(Object.entries(lerCfg(o.cfg)).filter(([k])=>k!=="cartao")));
+    if(cfgCena)p.set("cfg",cfgCena);
     if(o.aff)p.set("c",codigo);
     return `${base}/overlay/cena?${p}`;
   };
@@ -300,19 +336,20 @@
 
   const aplicar=({reiniciar=true}={})=>{
     const o=ler();
-    // Grupos de campos da aba ativa.
     form.querySelectorAll("[data-show]").forEach(g=>{g.hidden=!g.dataset.show.split(" ").includes(ativa);});
     rotular("[data-ovs-layout-nome]","layout");
     rotular("[data-ovs-estilo-nome]","estilo");
     CENAS.forEach(c=>rotular(`[data-ovs-fundo-nome="${c}"]`,"fundo_"+c));
 
-    // Prévia do cartão por cima do jogo.
-    const card=quadro("cartao")?.querySelector(".bh-ov-card");
-    if(card){
-      card.dataset.pos=o.p;card.dataset.tam=o.tam;card.dataset.aff=o.aff?"1":"0";
+    // Cartão.
+    const fc=quadro("cartao"),palco=fc?.querySelector(".bh-sc");
+    if(palco){
+      fc.dataset.fmt=o.fmt;palco.dataset.fmt=o.fmt;palco.dataset.lay=o.clay;palco.dataset.cfg=o.cfg;
+      const card=palco.querySelector(".bh-ov-card");
+      card.dataset.aff=o.aff?"1":"0";
       const msg=card.querySelector(".bh-ov-msg");
-      const padrao=["Campeonatos valendo prêmio","Monte seu time e se inscreva","Otimizador Hermes e anti-cheat Hidra"];
-      if(msg)msg.dataset.msgs=JSON.stringify(o.t?[o.t]:padrao);
+      if(msg)msg.textContent=o.t||"Campeonatos valendo prêmio";
+      posicionar(palco);encaixar(fc);
     }
     // Telas.
     CENAS.forEach(id=>{
@@ -320,162 +357,188 @@
       if(!cena)return;
       f.dataset.fmt=o.fmt;cena.dataset.fmt=o.fmt;cena.dataset.aff=o.aff?"1":"0";
       cena.dataset.fundo=o.fundo[id];
-      cena.dataset.layout=o.layout;cena.dataset.lay=o.lay;
+      cena.dataset.layout=o.layout;cena.dataset.lay=o.lay;cena.dataset.cfg=o.cfg;
+      cena.dataset.estilo=o.estilo;
       if(o.min)cena.dataset.min=o.min;else delete cena.dataset.min;
       if(o.ate)cena.dataset.ate=o.ate;else delete cena.dataset.ate;
       cena.toggleAttribute("data-sem-tempo",!o.min&&!o.ate);
       const canal=cena.querySelector("[data-sc-canal]");
       if(canal){canal.textContent="@"+o.n;canal.closest(".bh-sc-el").hidden=!o.n;}
-      cena.dataset.estilo=o.estilo;
-      ["t","r","s"].forEach(p=>{
-        if(o.aj["f"+p]!=="0")cena.dataset["f"+p]=o.aj["f"+p];else delete cena.dataset["f"+p];
-        cena.dataset["g"+p]=o.aj["g"+p];
+      cena.toggleAttribute("data-redes",Object.keys(o.redes).length>0);
+      REDES.forEach(rid=>{
+        const el=cena.querySelector(`.bh-sc-el[data-el="rede-${rid}"]`);
+        if(!el)return;
+        const ligada=Object.hasOwn(o.redes,rid),v=o.redes[rid]||"";
+        const txt=el.querySelector("[data-rede-txt]");
+        if(txt)txt.textContent=v?(rid==="dc"?v:"@"+v):"";
+        el.hidden=!ligada;
       });
-      cena.dataset.gc=o.aj.gc;
-      const temRedes=Object.keys(o.redes).length>0;
-      cena.toggleAttribute("data-redes",temRedes);
-      const ul=cena.querySelector(".bh-sc-redes");
-      if(ul){
-        if(o.aj.rl)ul.dataset.rl=o.aj.rl;else delete ul.dataset.rl;
-        o.aj.ordem.split(",").forEach(rid=>{const li=ul.querySelector(`[data-rede="${rid}"]`);if(li)ul.appendChild(li);});
-        cena.querySelectorAll(".bh-sc-rede").forEach(li=>{
-          const v=o.redes[li.dataset.rede]||"";
-          const txt=li.querySelector("[data-rede-txt]");
-          if(txt)txt.textContent=v?(li.dataset.rede==="dc"?v:"@"+v):"";
-          li.hidden=!v;
-        });
-        ul.closest(".bh-sc-el").hidden=!temRedes;
-      }
       const mudouAnuncio=cena.dataset.anuncio!==o.anuncio;
       cena.dataset.anuncio=o.anuncio;
       if(mudouAnuncio||reiniciar)iniciarCartas(cena,{rapido:true});
       if(reiniciar)iniciarContagem(cena);
       posicionar(cena);
-      aplicarAjustes(cena);
       encaixar(f);
     });
     marcarSelecao();
 
-    form.querySelectorAll("output[data-saida]").forEach(out=>{
-      const c=form.querySelector(`[name="${out.dataset.saida}"]`);
-      if(c)out.textContent=c.value;
-    });
-    // Link da aba ativa.
     const url=linkDe(ativa,o);
     gerador.querySelector("[data-ovs-link]").value=url;
     gerador.querySelector("[data-ovs-open]").href=ativa==="cartao"?url+"&teste=1":url;
-    gerador.querySelector("[data-ovs-tamanho]").textContent=ativa!=="cartao"&&o.fmt==="v"?"· 1080 × 1920":"· 1920 × 1080";
-    gerador.querySelector("[data-ovs-cena]").textContent=semQuadro.has(ativa)?`${nomes.inicio} · ${ativa==="redes"?"redes":"letras"}`:nomes[ativa];
+    gerador.querySelector("[data-ovs-tamanho]").textContent=o.fmt==="v"?"· 1080 × 1920":"· 1920 × 1080";
+    gerador.querySelector("[data-ovs-cena]").textContent=nomes[ativa];
   };
 
   /* ---------- Editor de caixas ----------
-   * Na prévia das telas: clicar seleciona, arrastar move, puxar o canto muda o tamanho.
-   * As posições ficam no campo escondido lay_h / lay_v (um por formato) e valem para as
-   * três telas; o link do OBS leva junto.
+   * Clicar seleciona; arrastar move; a alça do canto muda o tamanho; ⚙ abre a configuração.
+   * Posições: lay_h/lay_v (telas, valem para as três) e clay_h/clay_v (cartão).
+   * Configuração: cfg (uma por caixa). Só as caixas mexidas entram no link.
    */
-  let selecionado=null; // id do elemento ("titulo", "cartas"...)
-  const editorSel=gerador.querySelector("[data-editor-sel]");
+  let selecionado=null;
+  const pop=gerador.querySelector("[data-pop]");
+  const tela=gerador.querySelector("[data-ovs-screen]");
+  const iconeCfg=gerador.querySelector("template[data-icone-cfg]")?.innerHTML||"⚙";
   const fmtAtual=()=>form.querySelector("input[name=fmt]:checked")?.value==="v"?"v":"h";
-  const campoLay=()=>form.querySelector(`[name="lay_${fmtAtual()}"]`);
-  const cenaAtual=()=>quadro(cenaDaAba())?.querySelector(".bh-sc");
-  function marcarSelecao(){
-    gerador.querySelectorAll(".bh-sc-el.is-sel").forEach(el=>el.classList.remove("is-sel"));
-    const el=selecionado&&cenaAtual()?.querySelector(`.bh-sc-el[data-el="${selecionado}"]`);
-    if(el&&!el.hidden){
-      el.classList.add("is-sel");
-      if(editorSel){editorSel.hidden=false;editorSel.querySelector("[data-editor-nome]").textContent=NOMES_EL[selecionado]||"";}
-    }else if(editorSel)editorSel.hidden=true;
-  }
-  // Etiqueta com o nome e a alça de tamanho em cada caixa (só na prévia).
+  const campoLay=()=>form.querySelector(`[name="${ativa==="cartao"?"clay":"lay"}_${fmtAtual()}"]`);
+  const campoCfg=()=>form.querySelector("[name=cfg]");
+  const caixaSel=()=>selecionado&&palcoAtivo()?.querySelector(`.bh-sc-el[data-el="${selecionado}"]`);
+
+  // Etiqueta, botão ⚙ e alça em cada caixa da prévia.
   gerador.querySelectorAll(".is-editavel .bh-sc-el").forEach(el=>{
     const etiqueta=document.createElement("span");etiqueta.className="bh-sc-etiqueta";etiqueta.textContent=NOMES_EL[el.dataset.el]||"";
+    const cfg=document.createElement("button");cfg.type="button";cfg.className="bh-sc-cfg";cfg.innerHTML=iconeCfg;cfg.setAttribute("aria-label","Configurar "+(NOMES_EL[el.dataset.el]||""));
     const alca=document.createElement("i");alca.className="bh-sc-alca";alca.setAttribute("aria-hidden","true");
-    el.append(etiqueta,alca);
+    el.append(etiqueta,cfg,alca);
   });
-  // Grava as posições atuais (todas) no campo do formato.
-  const gravarPosicoes=pos=>{campoLay().value=escreverLay(pos);aplicar({reiniciar:false});};
 
+  function marcarSelecao(){
+    gerador.querySelectorAll(".bh-sc-el.is-sel").forEach(el=>el.classList.remove("is-sel"));
+    const el=caixaSel();
+    if(el&&!el.hidden)el.classList.add("is-sel");
+    else{selecionado=null;fecharPop();}
+  }
+  // Grava só a caixa mexida (as outras continuam seguindo o layout).
+  const gravarPosicao=(id,p)=>{
+    const lay=lerLay(campoLay().value);
+    if(p)lay[id]=p;else delete lay[id];
+    campoLay().value=escreverLay(lay);
+    aplicar({reiniciar:false});
+  };
+  const posAtual=id=>posicoesDe(palcoAtivo())[id];
+
+  /* popover ⚙ */
+  function fecharPop(){if(pop)pop.hidden=true;}
+  function abrirPop(id){
+    const el=caixaSel();if(!el||!pop)return;
+    const [f,g,c]=lerCfg(campoCfg().value)[id]||[0,0,"a78bfa"];
+    pop.querySelector("[data-pop-nome]").textContent=NOMES_EL[id]||"";
+    pop.querySelector("[data-pop-fonte]").hidden=!COM_FONTE(id);
+    pop.querySelector('[data-pop-campo="f"]').value=String(f);
+    pop.querySelector('[data-pop-campo="g"]').value=String(g);
+    pop.querySelector("[data-pop-saida]").textContent=String(g);
+    pop.querySelector('[data-pop-campo="c"]').value="#"+c;
+    pop.hidden=false;
+    // Ao lado da caixa, sem sair da tela da prévia.
+    const r=el.getBoundingClientRect(),t=tela.getBoundingClientRect();
+    const larg=pop.offsetWidth,alt=pop.offsetHeight;
+    let x=r.right-t.left+14;
+    if(x+larg>t.width)x=r.left-t.left-larg-14;
+    x=Math.max(8,Math.min(t.width-larg-8,x));
+    const y=Math.max(8,Math.min(t.height-alt-8,r.top-t.top));
+    pop.style.left=x+"px";pop.style.top=y+"px";
+  }
+  const salvarPop=()=>{
+    if(!selecionado)return;
+    const cfg=lerCfg(campoCfg().value);
+    const f=Number(pop.querySelector('[data-pop-campo="f"]').value)||0;
+    const g=Number(pop.querySelector('[data-pop-campo="g"]').value)||0;
+    const c=pop.querySelector('[data-pop-campo="c"]').value.replace("#","").toLowerCase();
+    pop.querySelector("[data-pop-saida]").textContent=String(g);
+    cfg[selecionado]=[f,g,/^[0-9a-f]{6}$/.test(c)?c:"a78bfa"];
+    campoCfg().value=escreverCfg(cfg);
+    aplicar({reiniciar:false});
+  };
+  pop?.addEventListener("input",e=>{if(e.target.matches("[data-pop-campo]"))salvarPop();});
+  pop?.querySelector("[data-pop-fechar]")?.addEventListener("click",fecharPop);
+  pop?.querySelectorAll("[data-pop-alinha]").forEach(b=>b.addEventListener("click",()=>{
+    // Troca a âncora sem mover a caixa na tela.
+    const el=caixaSel(),p=selecionado&&posAtual(selecionado);if(!el||!p)return;
+    const largura=el.offsetWidth*p[2]/100;
+    const esquerda=p[3]==="c"?p[0]-largura/2:p[3]==="d"?p[0]-largura:p[0];
+    const a=b.dataset.popAlinha;
+    gravarPosicao(selecionado,[a==="c"?esquerda+largura/2:a==="d"?esquerda+largura:esquerda,p[1],p[2],a]);
+  }));
+  pop?.querySelector("[data-pop-restaurar]")?.addEventListener("click",()=>{
+    if(!selecionado)return;
+    const cfg=lerCfg(campoCfg().value);delete cfg[selecionado];campoCfg().value=escreverCfg(cfg);
+    gravarPosicao(selecionado,null);
+    abrirPop(selecionado);
+  });
+
+  /* arrastar e redimensionar */
   let gesto=null;
-  gerador.querySelector(".bh-ovs-screen").addEventListener("pointerdown",e=>{
+  tela.addEventListener("pointerdown",e=>{
+    if(e.target.closest("[data-pop]"))return;
     const el=e.target.closest(".is-editavel .bh-sc-el");
-    if(!el){selecionado=null;marcarSelecao();return;}
-    const cena=el.closest(".bh-sc");
+    if(!el){selecionado=null;marcarSelecao();fecharPop();return;}
     e.preventDefault();
+    const trocou=selecionado!==el.dataset.el;
     selecionado=el.dataset.el;marcarSelecao();
-    const pos=posicoesDe(cena);
-    const p=pos[selecionado];
+    if(e.target.closest(".bh-sc-cfg")){abrirPop(selecionado);return;}
+    if(trocou)fecharPop();
+    const cena=el.closest(".bh-sc"),p=posicoesDe(cena)[selecionado];
     if(!p)return;
-    gesto={el,cena,pos,inicio:[...p],x0:e.clientX,y0:e.clientY,
-      redimensionar:Boolean(e.target.closest(".bh-sc-alca")),largura:el.offsetWidth};
+    gesto={el,cena,p:[...p],inicio:[...p],x0:e.clientX,y0:e.clientY,
+      redimensionar:Boolean(e.target.closest(".bh-sc-alca")),largura:el.offsetWidth,mexeu:false};
     el.setPointerCapture(e.pointerId);
     el.classList.add("is-arrastando");
   });
-  gerador.addEventListener("pointermove",e=>{
+  tela.addEventListener("pointermove",e=>{
     if(!gesto)return;
     const escala=gesto.cena._escala||1;
     const dx=(e.clientX-gesto.x0)/escala,dy=(e.clientY-gesto.y0)/escala;
+    if(Math.abs(dx)+Math.abs(dy)>2)gesto.mexeu=true;
     const [x,y,s,a]=gesto.inicio;
-    let novo;
     if(gesto.redimensionar){
-      // Puxar para a direita/baixo aumenta; o canto oposto fica parado (no alinhamento escolhido).
-      const largura=gesto.largura*s/100;
-      const fator=a==="d"?-1:a==="c"?2:1;
-      const ns=Math.min(250,Math.max(30,s*(largura+dx*fator)/largura));
-      novo=[x,y,ns,a];
-    }else novo=[x+dx,y+dy,s,a];
-    gesto.pos[selecionado]=novo;
-    aplicarPosicao(gesto.el,novo);
+      // O canto oposto à alça fica parado (conforme o alinhamento).
+      const largura=gesto.largura*s/100,fator=a==="d"?-1:a==="c"?2:1;
+      gesto.p=[x,y,Math.min(250,Math.max(30,s*(largura+dx*fator)/largura)),a];
+    }else{
+      // Arrastando: a caixa não sai da tela.
+      const W=gesto.cena.dataset.fmt==="v"?1080:1920,H=gesto.cena.dataset.fmt==="v"?1920:1080;
+      const w=gesto.el.offsetWidth*s/100,hh=gesto.el.offsetHeight*s/100;
+      const recuo=a==="c"?w/2:a==="d"?w:0;
+      const esquerda=Math.min(Math.max(0,x+dx-recuo),Math.max(0,W-w));
+      gesto.p=[esquerda+recuo,Math.min(Math.max(0,y+dy),Math.max(0,H-hh)),s,a];
+    }
+    aplicarPosicao(gesto.el,gesto.p);
+    if(!pop.hidden)fecharPop();
   });
   const soltar=()=>{
     if(!gesto)return;
-    gesto.el.classList.remove("is-arrastando");
-    const pos=gesto.pos;gesto=null;
-    gravarPosicoes(pos);
+    const {el,p,mexeu}=gesto;gesto=null;
+    el.classList.remove("is-arrastando");
+    if(mexeu)gravarPosicao(el.dataset.el,p);
   };
-  gerador.addEventListener("pointerup",soltar);
-  gerador.addEventListener("pointercancel",soltar);
-  // Setas do teclado movem o selecionado (Shift = passo maior).
+  tela.addEventListener("pointerup",soltar);
+  tela.addEventListener("pointercancel",soltar);
+  // Setas do teclado movem a caixa selecionada (Shift = passo maior); Esc fecha o ⚙.
   document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){fecharPop();return;}
     if(!selecionado||!/^Arrow/.test(e.key)||e.target.closest("input,select,textarea"))return;
-    const cena=cenaAtual();if(!cena)return;
+    const p=posAtual(selecionado);if(!p)return;
     e.preventDefault();
     const passo=e.shiftKey?40:6;
-    const pos=posicoesDe(cena),p=pos[selecionado];if(!p)return;
     if(e.key==="ArrowLeft")p[0]-=passo;if(e.key==="ArrowRight")p[0]+=passo;
     if(e.key==="ArrowUp")p[1]-=passo;if(e.key==="ArrowDown")p[1]+=passo;
-    gravarPosicoes(pos);
+    gravarPosicao(selecionado,p);
   });
-  // Alinhamento: troca a âncora sem mover a caixa na tela.
-  gerador.querySelectorAll("[data-alinha]").forEach(b=>b.addEventListener("click",()=>{
-    const cena=cenaAtual();if(!cena||!selecionado)return;
-    const el=cena.querySelector(`.bh-sc-el[data-el="${selecionado}"]`);
-    const pos=posicoesDe(cena),p=pos[selecionado];if(!p||!el)return;
-    const largura=el.offsetWidth*p[2]/100;
-    const esquerda=p[3]==="c"?p[0]-largura/2:p[3]==="d"?p[0]-largura:p[0];
-    const a=b.dataset.alinha;
-    p[0]=a==="c"?esquerda+largura/2:a==="d"?esquerda+largura:esquerda;p[3]=a;
-    gravarPosicoes(pos);
-  }));
-  // Levar para o meio da tela (horizontal).
-  gerador.querySelector("[data-centraliza]")?.addEventListener("click",()=>{
-    const cena=cenaAtual();if(!cena||!selecionado)return;
-    const pos=posicoesDe(cena),p=pos[selecionado];if(!p)return;
-    p[0]=(cena.dataset.fmt==="v"?1080:1920)/2;p[3]="c";
-    gravarPosicoes(pos);
-  });
-  // Desfazer os arrastes: volta ao layout escolhido.
-  gerador.querySelector("[data-layout-zerar]")?.addEventListener("click",()=>{campoLay().value="";aplicar({reiniciar:false});});
 
   const trocarAba=id=>{
-    ativa=id;
+    ativa=id;selecionado=null;fecharPop();
     abas.forEach(b=>b.setAttribute("aria-selected",String(b.dataset.ovsTab===id)));
-    const visivel=semQuadro.has(id)?"inicio":id;
+    const visivel=id==="redes"?"inicio":id;
     gerador.querySelectorAll("[data-ovs-frame]").forEach(f=>{f.hidden=f.dataset.ovsFrame!==visivel;});
-    pararPrevia();pararPrevia=()=>{};
-    if(id==="cartao"){
-      const card=quadro("cartao")?.querySelector(".bh-ov-card");
-      if(card)pararPrevia=rodarCartao(card,{duracao:5000,intervalo:7500,primeiro:500});
-    }
     aplicar();
     encaixar(quadro(visivel));
   };
@@ -488,31 +551,16 @@
     });
   });
   // Texto, redes, estilo, fundo e layout só mudam a aparência: não reiniciam contagem nem cartas.
-  const soVisual=new Set(["n","t","estilo","gc","rl","ordem","layout",...CENAS.map(c=>"fundo_"+c),...REDES,...["t","r","s"].flatMap(p=>["f"+p,"g"+p])]);
+  const soVisual=new Set(["n","t","estilo","layout",...CENAS.map(c=>"fundo_"+c),...REDES,...REDES.map(r=>"on_"+r)]);
   form.addEventListener("input",e=>{
-    // Trocar de layout pronto desfaz os arrastes daquele formato.
-    if(e.target.name==="layout")campoLay().value="";
-    aplicar({reiniciar:!soVisual.has(e.target.name)});
+    const nome=e.target.name||"";
+    // Escreveu o perfil: a rede liga sozinha.
+    if(REDES.includes(nome)&&e.target.value.trim()){const on=form.querySelector(`[name="on_${nome}"]`);if(on)on.checked=true;}
+    // Trocar de layout pronto desfaz os arrastes das telas daquele formato.
+    if(nome==="layout")form.querySelector(`[name="lay_${fmtAtual()}"]`).value="";
+    aplicar({reiniciar:!soVisual.has(nome)});
   });
   form.addEventListener("submit",e=>e.preventDefault());
-  // Ordem das redes: setas sobem e descem a linha; o campo escondido guarda a ordem.
-  const listaRedes=form.querySelector("[data-redes-lista]");
-  listaRedes?.addEventListener("click",e=>{
-    const botao=e.target.closest("[data-rede-sobe],[data-rede-desce]");
-    if(!botao)return;
-    const linha=botao.closest("[data-rede-linha]");
-    if(botao.hasAttribute("data-rede-sobe")&&linha.previousElementSibling)linha.previousElementSibling.before(linha);
-    if(botao.hasAttribute("data-rede-desce")&&linha.nextElementSibling)linha.nextElementSibling.after(linha);
-    form.querySelector("[name=ordem]").value=[...listaRedes.querySelectorAll("[data-rede-linha]")].map(l=>l.dataset.redeLinha).join(",");
-    botao.focus();
-    aplicar({reiniciar:false});
-  });
-  // Voltar ao estilo: zera fonte e brilho de cada parte.
-  gerador.querySelector("[data-ajustes-zerar]")?.addEventListener("click",()=>{
-    ["t","r","s"].forEach(p=>{form["f"+p].value="0";form["g"+p].value="0";});
-    form.gc.value="#a78bfa";
-    aplicar({reiniciar:false});
-  });
   // Clicar no campo de um modo de contagem já escolhe esse modo.
   form.querySelectorAll(".bh-ovs-radio select,.bh-ovs-radio input:not([type=radio])").forEach(c=>{
     c.addEventListener("focus",()=>{const r=c.closest(".bh-ovs-radio")?.querySelector("input[type=radio]");if(r&&!r.checked){r.checked=true;aplicar();}});
