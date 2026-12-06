@@ -123,6 +123,17 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(u.searchParams.has("baixar"))headers["Content-Disposition"]=`attachment; filename="cartao-blackhole-${discordId}.png"`;
     send(res,200,png,"image/png",headers);
   }
+  // QR em PNG (auditoria, 2026-12-06): o desenho é feito em JS e as rotas são abertas ao visitante.
+  // Limite por IP em TODAS as rotas que desenham QR em PNG (convite, perfil e @nick), como o cartão.
+  const qrPngLimiter=createLimiter({limit:30,maxKeys:20000});
+  function qrPngBlocked(req,res){
+    const kit=require("./http-kit");
+    const limit=qrPngLimiter.hit(kit.ipKey(kit.clientIp(req,config.trustProxy))||"x");
+    if(limit.ok)return false;
+    send(res,429,require("../web/views").message("Não foi possível concluir",
+      "Muitos pedidos de QR Code agora. Aguarde um minuto e tente de novo."),undefined,{"Retry-After":String(limit.retryAfter)});
+    return true;
+  }
   const previewLimiter=createLimiter({limit:60});
   // Página de links: cada pessoa conta 1 visita / 1 clique por link a cada 30 min.
   const hubCountLimiter=createLimiter({limit:1,windowMs:1800000,maxKeys:50000});
@@ -332,6 +343,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // QR Code do perfil público (SVG para a tela, PNG para baixar e usar em lives).
     const profileQr=/^\/perfil\/(\d{16,22})\/qr\.(svg|png)$/.exec(path);
     if(method==="GET"&&profileQr){
+      if(profileQr[2]!=="svg"&&qrPngBlocked(req,res))return true;
       if(!community.account(profileQr[1])){errorPage(res,404,"Perfil inexistente.");return true;}
       const host=String(req.headers.host||"");
       const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
@@ -352,6 +364,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // QR do link de convite de afiliado (dono, 2026-12-04): /c/CODIGO/qr.svg|png.
     const inviteQr=/^\/c\/([A-HJ-NP-Z2-9]{6})\/qr\.(svg|png)$/.exec(path);
     if(method==="GET"&&inviteQr){
+      if(inviteQr[2]!=="svg"&&qrPngBlocked(req,res))return true;
+      // Só desenha o QR de convite que existe (como o overlay faz): código inventado = 404, sem desenho.
+      if(!referrals.ownerOfCode(inviteQr[1])){errorPage(res,404,"Convite inexistente.");return true;}
       const host=String(req.headers.host||"");
       const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
       if(!origin){errorPage(res,400,"Endereço do site indisponível.");return true;}
@@ -389,6 +404,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         redirect(res,link.url,{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});return true;
       }
       if(atPage[3]){
+        if(atPage[3]!=="svg"&&qrPngBlocked(req,res))return true; // "PNG" maiúsculo também desenha PNG
         const host=String(req.headers.host||"");
         const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
         if(!origin){errorPage(res,400,"Endereço do site indisponível.");return true;}
