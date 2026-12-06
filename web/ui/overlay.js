@@ -130,12 +130,12 @@
   };
 
   /* ---------- Cartão de divulgação ---------- */
-  // Saída: com "buraco", um buraco negro abre atrás do cartão e o puxa girando (1,5 s).
+  // Saída: em todas as versões do buraco negro (menos "simples"), ele abre e puxa o cartão (1,5 s).
   const SAIDA_MS=1500;
   const sairCartao=(card,saida,depois=()=>{})=>{
     const caixa=card.closest(".bh-sc-el");
     const sumir=()=>{card.style.transition="none";card.classList.remove("is-on");void card.offsetWidth;card.style.transition="";};
-    if(saida!=="buraco"||!caixa){card.classList.remove("is-on");setTimeout(depois,700);return;}
+    if(saida==="simples"||!caixa){card.classList.remove("is-on");setTimeout(depois,700);return;}
     caixa.classList.add("is-saindo");
     setTimeout(()=>{sumir();caixa.classList.remove("is-saindo");depois();},SAIDA_MS);
   };
@@ -154,7 +154,7 @@
       card.classList.add("is-on");
       clearTimeout(esconder);
       // A saída do buraco negro começa antes, para o cartão sumir no tempo escolhido.
-      const antes=saida==="buraco"?SAIDA_MS:0;
+      const antes=saida==="simples"?0:SAIDA_MS;
       esconder=setTimeout(()=>sairCartao(card,saida),Math.max(1000,duracao-antes));
     };
     setTimeout(()=>{mostrar();setInterval(mostrar,intervalo);},primeiro);

@@ -123,8 +123,10 @@ const PADRAO={a:300,d:15,p:"id",tam:"m",mod:1,saida:"buraco"};
 // Modelos do cartão (overlay.css). O 2 é o vertical, pensado para live no celular.
 const MODELOS_CARTAO=[[1,"Clássico"],[2,"Vertical"],[3,"Pílula"],[4,"Ingresso"],[5,"Neon"],
   [6,"Vidro"],[7,"Holográfico"],[8,"Órbita"],[9,"Faixa"],[10,"Mínimo"]];
-// Como o cartão sai: puxado por um buraco negro ou sumindo de leve.
-const SAIDAS=[["buraco","Buraco negro puxando"],["simples","Some de leve"]];
+// Como o cartão sai: 10 versões do buraco negro (overlay.css) ou sumindo de leve.
+const SAIDAS=[["buraco","1 · Redemoinho"],["espaguete","2 · Espaguetificação"],["horizonte","3 · Horizonte de eventos"],
+  ["implosao","4 · Implosão"],["lente","5 · Lente gravitacional"],["orbita","6 · Órbita"],["portal","7 · Portal"],
+  ["supernova","8 · Supernova"],["fatias","9 · Fatias"],["dobra","10 · Dobra espacial"],["simples","Some de leve"]];
 
 function lerOpcoes(sp){
   const d=inteiro(sp.get("d"),5,60,PADRAO.d);
