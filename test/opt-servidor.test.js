@@ -126,3 +126,95 @@ test("migração 48: Ao vivo, Telas e envio de print leem por PC com índice",()
   assert.match(p4,/hidra_prints_device/,p4);
   assert.doesNotMatch(p4,/TEMP B-TREE/,p4);
 });
+
+// ---- 3. painel do Hidra: menos leituras por página -------------------------------------------------------
+const OLD_PLAYERS_SQL=`SELECT d.discord_id,a.display_name,a.username,
+      COUNT(DISTINCT COALESCE(NULLIF(d.hw_machine,''),NULLIF(d.hw_board,''),'dev:'||d.id)) pcs,MAX(d.last_seen) last_seen,
+      MAX(CASE WHEN d.revoked_at IS NULL AND d.stopped_at IS NULL AND d.last_seen>? THEN 1 ELSE 0 END) online,
+      (SELECT COUNT(*) FROM hidra_findings f WHERE f.discord_id=d.discord_id AND f.status='open' AND f.severity IN ('medium','high')) alerts,
+      (SELECT COUNT(*) FROM hidra_reports r WHERE r.discord_id=d.discord_id) reports,
+      (SELECT COUNT(*) FROM hidra_prints p WHERE p.discord_id=d.discord_id) prints,
+      EXISTS(SELECT 1 FROM hidra_bans b WHERE b.discord_id=d.discord_id AND b.kind='account' AND b.lifted_at IS NULL) banned
+    FROM hidra_devices d LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
+    WHERE (?='%%' OR a.display_name LIKE ? OR a.username LIKE ? OR d.discord_id LIKE ? OR d.device_name LIKE ?)
+    GROUP BY d.discord_id ORDER BY online DESC,alerts DESC,last_seen DESC LIMIT ?`;
+let hidraSeq=0;
+function hidraDevice(discordId,{name="PC",lastSeen=Date.now(),machine=""}={}){
+  hidraSeq++;
+  return Number(store.run(`INSERT INTO hidra_devices(discord_id,token_hash,device_name,app_version,created_at,last_seen,hw_machine)
+    VALUES(?,?,?,?,?,?,?)`,discordId,"opt-tok-"+hidraSeq,name,"1.16.1",lastSeen,lastSeen,machine||"m"+hidraSeq).lastInsertRowid);
+}
+function hidraFinding(deviceId,discordId,status,severity,lastSeen){
+  hidraSeq++;
+  store.run(`INSERT INTO hidra_findings(device_id,discord_id,code,severity,label,detail,dedupe_key,first_seen,last_seen,status)
+    VALUES(?,?,?,?,?,?,?,?,?,?)`,deviceId,discordId,"X",severity,"teste","",""+hidraSeq,lastSeen,lastSeen,status);
+}
+test("lista de jogadores do Hidra: mesma resposta da consulta antiga, alertas contados de uma vez",()=>{
+  const hidra=require("../src/hidra-ac");
+  const now=Date.now();
+  const ids=["4100000000000000001","4100000000000000002","4100000000000000003","4100000000000000004"];
+  for(const [i,id] of ids.entries())community.syncDiscordProfile({id,username:"jog"+i,global_name:"Jogador "+i,avatar:null});
+  const d1=hidraDevice(ids[0],{lastSeen:now-1000}),d1b=hidraDevice(ids[0],{lastSeen:now-999999});
+  const d2=hidraDevice(ids[1],{lastSeen:now-5000}),d3=hidraDevice(ids[2],{lastSeen:now-999999});
+  hidraDevice(ids[3],{lastSeen:now-1000});
+  // conta 1: 2 abertos médios/graves (em 2 PCs) + 1 leve aberto + 1 grave dispensado = 2
+  hidraFinding(d1,ids[0],"open","high",now);hidraFinding(d1b,ids[0],"open","medium",now);
+  hidraFinding(d1,ids[0],"open","low",now);hidraFinding(d1,ids[0],"dismissed","high",now);
+  // conta 2: 3 abertos; conta 3: só confirmados e info
+  for(let i=0;i<3;i++)hidraFinding(d2,ids[1],"open","medium",now);
+  hidraFinding(d3,ids[2],"confirmed","high",now);hidraFinding(d3,ids[2],"open","info",now);
+  const ONLINE=hidra.ONLINE_MS;
+  for(const q of ["","Jogador 1","jog0","4100000000000000003","nada"]){
+    const term="%"+q+"%";
+    const old=store.all(OLD_PLAYERS_SQL,now-ONLINE,term,term,term,term,term,500)
+      .map(p=>({...p,name:p.display_name||p.username||"Jogador",online:Boolean(p.online),banned:Boolean(p.banned)}));
+    assert.deepEqual(hidra.players({q,now}),old,"busca '"+q+"'");
+  }
+  const byId=Object.fromEntries(hidra.players({now}).map(p=>[p.discord_id,p]));
+  assert.equal(byId[ids[0]].alerts,2);assert.equal(byId[ids[1]].alerts,3);
+  assert.equal(byId[ids[2]].alerts,0);assert.equal(byId[ids[3]].alerts,0);
+  assert.equal(byId[ids[0]].pcs,2);
+});
+
+test("painel do Hidra: selo de Alertas sem buscar a lista e Ao vivo lê o quadro uma vez",async()=>{
+  const {once}=require("node:events");
+  const hidra=require("../src/hidra-ac");
+  const access=require("../src/hidra-acesso");
+  if(access._teste?.definir)access._teste.definir(()=>true);
+  process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
+  const {createHttp}=require("../src/http");
+  const server=createHttp();if(!server.listening)await once(server,"listening");
+  try{
+    const org="1005627760485597236";
+    community.syncDiscordProfile({id:org,username:"dono",global_name:"Dono",avatar:null});
+    const s=community.newSession(org,true);
+    const get=url=>fetch("http://127.0.0.1:"+server.address().port+url,{redirect:"manual",headers:{Cookie:"winnerscup_session="+s.token}});
+    const calls={findings:0,liveBoard:0};
+    const orig={findings:hidra.findings,liveBoard:hidra.liveBoard};
+    hidra.findings=(...a)=>{calls.findings++;return orig.findings(...a);};
+    hidra.liveBoard=(...a)=>{calls.liveBoard++;return orig.liveBoard(...a);};
+    try{
+      const open=hidra.countOpenAlerts();
+      assert.ok(open>=5,"alertas abertos do teste anterior");
+      const res=await get("/admin/hidra");
+      assert.equal(res.status,200);
+      const html=await res.text();
+      assert.equal(calls.findings,0,"o Ao vivo não busca a lista de alertas");
+      assert.equal(calls.liveBoard,1,"um quadro por página");
+      // A conta do card "Teste de menu" continua a mesma de antes (todos os PCs conectados, sem filtro).
+      const online=orig.liveBoard({}).devices.filter(d=>d.online).length;
+      assert.ok(online>=1);
+      assert.ok(html.includes(`<span class="bh-hd-ctl-count">${online===1?"1 PC conectado":online+" PCs conectados"}</span>`),"conta do teste de menu");
+      calls.findings=0;calls.liveBoard=0;
+      const telas=await get("/admin/hidra?aba=telas");
+      assert.equal(telas.status,200);await telas.text();
+      assert.equal(calls.findings,0,"as Telas não buscam a lista de alertas");
+      const alertas=await (await get("/admin/hidra?aba=alertas")).text();
+      // Selo do menu com a contagem real (antes vinha do tamanho da lista, que parava em 200).
+      for(const page of [html,alertas]){
+        assert.ok(page.includes(`aria-label="Alertas (${open})"`),"selo da aba Alertas com a contagem");
+        assert.ok(page.includes(`<em class="bh-adm-nav-badge">${open}</em>`),"número do selo");
+      }
+    }finally{Object.assign(hidra,orig);}
+  }finally{server.close();}
+});
