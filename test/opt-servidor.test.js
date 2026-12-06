@@ -410,3 +410,66 @@ test("convites de sala: expireInvites acha os vencidos pelo índice e vence na m
   assert.equal(st(notYet).status,"pending");
   assert.equal(st(answered).status,"declined");
 });
+
+// ---- 11. mapas em memória que só cresciam ---------------------------------------------------------------
+test("online do chat: quem passou de 60 s sem sinal sai do mapa; quem está online continua online",()=>{
+  const social=require("../src/social");
+  const id=i=>String(10n**17n+BigInt(i));
+  const T0=Date.now()+10*86400000; // relógio à frente: as entradas reais de outros testes já venceram
+  social.touch(id(0),T0); // primeira varredura da janela
+  for(let i=1;i<1000;i++)social.touch(id(i),T0+i);
+  assert.equal(social._seenSize(),1000);
+  social.touch(id(5000),T0+30000);
+  assert.equal(social.isOnline(id(1),T0+59000),true);
+  social.touch(id(5001),T0+61000); // passou ONLINE_MS desde a última varredura: limpa
+  assert.equal(social._seenSize(),2,"os 1000 vencidos saem; ficam os 2 que estão online");
+  assert.equal(social.isOnline(id(1),T0+61000),false,"igual a antes: 61 s sem sinal já era offline");
+  assert.equal(social.isOnline(id(5000),T0+61000),true);
+  assert.equal(social.isOnline(id(5001),T0+61000),true);
+  social.touch("não-é-id",T0+999999);
+  assert.equal(social._seenSize(),2,"id inválido continua sem efeito");
+});
+
+test("cargo do Hidra: resposta vencida sai do mapa; resposta valendo continua",()=>{
+  const acesso=require("../src/hidra-acesso");
+  const {lembrar,tamanho,CACHE_MS}=acesso._teste;
+  const A0=Date.now()+10*86400000;
+  lembrar("9000000000000000000",true,A0);
+  for(let i=1;i<500;i++)lembrar(String(9000000000000000000n+BigInt(i)),i%2===0,A0+i);
+  assert.equal(tamanho(),500);
+  lembrar("9100000000000000000",false,A0+CACHE_MS-1); // ainda dentro da janela: não varre
+  assert.equal(tamanho(),501);
+  lembrar("9200000000000000000",true,A0+CACHE_MS+250); // venceram as gravadas de A0 até A0+250 (251)
+  assert.equal(tamanho(),501-251+1,"só saem as que já tinham vencido (ate<=agora)");
+  // A leitura continua sendo "vale enquanto ate>agora": a varredura só tira o que a leitura já ignorava.
+  assert.ok(src("src/hidra-acesso.js").includes("if(salvo&&salvo.ate>Date.now()) return salvo.ok;"));
+});
+
+test("piloto do Hidra: marca de 30 min sai do mapa e a auditoria repete igual a antes",()=>{
+  const ass=require("../src/hidra-assinaturas");
+  const P=require("../src/hidra-piloto");
+  const org="1005627760485597236";
+  const crypto=require("node:crypto");
+  const sha=s=>crypto.createHash("sha256").update("opt-held:"+s).digest("hex");
+  const pid="4300000000000000001";
+  const device={id:hidraDevice(pid),discord_id:pid};
+  const hit=s=>({sha:sha(s),signer:"",detail:"C:\\Users\\x\\Downloads\\m"+s+".exe",sig:{auto_ban:1,label:"Mod "+s}});
+  const audits=()=>store.row("SELECT COUNT(*) n FROM audit_logs WHERE event='hidra.autoban.held'").n;
+  const H0=Date.now()+20*86400000,MIN=60000;
+  P.start(org);
+  try{
+    const a0=audits();
+    for(let i=0;i<300;i++)assert.equal(ass.autoBan(device,[hit(i)],H0+i),false,"piloto não bane");
+    assert.equal(audits(),a0+300);
+    assert.equal(ass._heldSize(),300);
+    ass.autoBan(device,[hit(1)],H0+10*MIN);
+    assert.equal(audits(),a0+300,"mesmo PC+arquivo em menos de 30 min: não repete a auditoria");
+    ass.autoBan(device,[hit("novo")],H0+30*MIN+150); // varre: saem as marcas com 30 min ou mais
+    assert.equal(audits(),a0+301);
+    assert.equal(ass._heldSize(),1+(300-151),"marcas de H0..H0+150 venceram; as mais novas ficam");
+    ass.autoBan(device,[hit(200)],H0+30*MIN+150);
+    assert.equal(audits(),a0+301,"marca ainda valendo continua segurando");
+    ass.autoBan(device,[hit(1)],H0+30*MIN+200);
+    assert.equal(audits(),a0+302,"passou de 30 min: audita de novo, como antes");
+  }finally{P.stop(org);}
+});

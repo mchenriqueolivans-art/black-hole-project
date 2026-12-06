@@ -28,7 +28,14 @@ function requireGameId(gameId){
   if(!game)fail("Jogo inválido.");
   return game.id;
 }
-function touch(discordId,now=Date.now()){if(ID.test(String(discordId)))seen.set(String(discordId),now);}
+// Otimização do servidor (2026-12-06): o mapa guardava para sempre todo mundo que já abriu o site. Agora, no máximo
+// uma vez a cada ONLINE_MS, sai quem passou de ONLINE_MS sem sinal (isOnline já dava false para essa pessoa).
+let seenSweptAt=0;
+function touch(discordId,now=Date.now()){
+  if(!ID.test(String(discordId)))return;
+  seen.set(String(discordId),now);
+  if(now-seenSweptAt>=ONLINE_MS){seenSweptAt=now;for(const [id,t] of seen)if(now-t>=ONLINE_MS)seen.delete(id);}
+}
 function isOnline(discordId,now=Date.now()){const t=seen.get(String(discordId));return Boolean(t&&now-t<ONLINE_MS);}
 
 function displayName(discordId,gameId){
@@ -484,4 +491,4 @@ module.exports={chatSquadInvite,touch,isOnline,person,displayName,isBlocked,bloc
   searchPlayers,requestFriend,answerFriend,removeFriend,friends,guildOf,guildRoster,myGuilds,messages,send,summary,ensureGlobal,
   dmChannel,guildChannel,ONLINE_MS,
   report,openReports,countOpenReports,decideReport,unmute,mutedUntil,inviteInfo,inviteToGuild,answerGuildInvite,purgeOld,
-  checkLinks,maskWords};
+  checkLinks,maskWords,_seenSize:()=>seen.size};
