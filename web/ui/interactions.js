@@ -424,3 +424,51 @@
   if(saved==="fechado"&&!shell.classList.contains("is-side-closed")&&!/bh_hd_side=aberto/.test(document.cookie)){shell.classList.add("no-anim");set(true,true);requestAnimationFrame(function(){requestAnimationFrame(function(){shell.classList.remove("no-anim");});});}
   btn.addEventListener("click",function(){set(!shell.classList.contains("is-side-closed"),true);});
 })();
+
+/* Esc em qualquer página leva ao perfil (dono, 2026-12-06: "no site global ao apertar esc em qualquer
+   lugar leva pro perfil"). Só para quem está logado. O Esc continua fechando primeiro o que estiver
+   aberto (janela, menu, chat, carteira, painel): nesses casos não sai. Num campo, o 1º Esc só tira o
+   cursor dele. Com mudança não salva num formulário, avisa; um 2º Esc em até 4 s sai mesmo assim.
+   Não vale no jogo ao vivo (/sala), no overlay, na inscrição nem no /admin. */
+(function(){
+  "use strict";
+  var doc=document,PERFIL="/minha-conta",path=location.pathname;
+  if(!doc.querySelector('a[href="'+PERFIL+'"]'))return; // visitante: não tem perfil para abrir
+  if(path===PERFIL||/^\/(sala|overlay|inscricao|admin)(\/|$)/.test(path))return;
+  var BUSY='dialog[open],details.bh-menu[open],details.bh-account[open],details[data-hd-hire][open],[aria-expanded="true"],[aria-modal="true"]:not([hidden])';
+  var NOT_TEXT=/^(checkbox|radio|button|submit|reset|range|file|color|image)$/;
+  var base=new WeakMap(),busy=false,field=null,armed=0,timer=0,toast=null;
+  function snap(f){try{return new URLSearchParams(new FormData(f)).toString();}catch(e){return null;}}
+  function post(f){return String(f.method||"").toLowerCase()==="post";}
+  function mark(){[].forEach.call(doc.forms,function(f){if(post(f))base.set(f,snap(f));});}
+  function dirty(){
+    for(var i=0;i<doc.forms.length;i++){var f=doc.forms[i];if(post(f)&&base.has(f)&&snap(f)!==base.get(f))return true;}
+    return false;
+  }
+  if(!window.FormData||!window.URLSearchParams)dirty=function(){return false;};
+  else if(doc.readyState==="complete")mark();else window.addEventListener("load",mark);
+  doc.addEventListener("submit",function(){setTimeout(mark,0);},true); // salvou: o que está na tela vira a base
+  function warn(){
+    if(!toast){toast=doc.createElement("p");toast.className="bh-esc-toast";toast.setAttribute("role","status");doc.body.appendChild(toast);}
+    toast.textContent="Você tem mudanças sem salvar. Salve antes de sair, ou aperte Esc de novo para ir ao perfil.";
+    toast.hidden=false;clearTimeout(timer);timer=setTimeout(function(){toast.hidden=true;},4000);
+  }
+  // Dica "Esc" no "Voltar ao meu perfil" das Configurações (só com mouse).
+  var back=doc.querySelector(".bh-set-back");
+  if(back&&window.matchMedia&&matchMedia("(hover:hover) and (pointer:fine)").matches){
+    var k=doc.createElement("kbd");k.className="bh-set-kbd";k.textContent="Esc";back.appendChild(k);
+  }
+  // Antes dos outros: anota se havia algo aberto ou um campo em uso (eles fecham no mesmo Esc).
+  window.addEventListener("keydown",function(e){
+    if(e.key!=="Escape")return;
+    var a=doc.activeElement;
+    busy=!!doc.querySelector(BUSY);
+    field=a&&((a.tagName==="INPUT"&&!NOT_TEXT.test(a.type))||a.tagName==="TEXTAREA"||a.tagName==="SELECT"||a.isContentEditable)?a:null;
+  },true);
+  window.addEventListener("keydown",function(e){
+    if(e.key!=="Escape"||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||busy)return;
+    if(field){if(doc.activeElement===field)field.blur();return;}
+    if(dirty()&&Date.now()-armed>4000){armed=Date.now();warn();return;}
+    location.href=PERFIL;
+  });
+})();

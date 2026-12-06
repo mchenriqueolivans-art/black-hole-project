@@ -891,3 +891,8 @@ html.bh-lite *,html.bh-lite *::before,html.bh-lite *::after{-webkit-backdrop-fil
 .bh-elo-bar::-moz-progress-bar{background:rgb(var(--elo));border-radius:9px}
 .bh-elo-foot{display:flex;justify-content:space-between;font-size:.72rem;color:var(--bh-violet-mute)}
 .bh-elo-foot b{color:#e9e4f8;font-weight:800}
+
+/* Aviso do Esc global (ui/interactions.js): mudança não salva antes de ir ao perfil. */
+.bh-esc-toast{position:fixed;left:50%;bottom:1.25rem;z-index:80;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);margin:0;
+  padding:.7rem 1rem;border-radius:12px;font-size:.875rem;color:#fff;background:#14101f;border:1px solid rgba(196,181,253,.3);box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.bh-esc-toast[hidden]{display:none}
