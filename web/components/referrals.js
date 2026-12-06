@@ -35,7 +35,11 @@ function referralsPage(session,{flash="",error=""}={}){
   const d=referrals.dashboard(session.userId);
   const base=String(config.publicBaseUrl||"").replace(/\/+$/,"");
   const link=`${base}/c/${d.code}`;
-  const minOk=d.balance.available>=referrals.MIN_WITHDRAWAL_CENTS;
+  // Depósito na carência conta para gastar, não para sacar: o saque usa só o valor sacável.
+  const withdrawable=d.balance.withdrawable;
+  const minOk=withdrawable>=referrals.MIN_WITHDRAWAL_CENTS;
+  const holdNote=withdrawable<d.balance.available
+    ?`<p class="bh-aff-small" data-aff-hold>Dá para sacar agora até ${h(money(withdrawable))}. Depósito só pode ser sacado ${h(referrals.holdDays())} dias depois; até lá, use no site.</p>`:"";
   const open=d.withdrawals.find(w=>w.status==="requested");
 
   const avatar=(id,hash)=>community.avatarUrl({discord_id:id,avatar_hash:hash});
@@ -114,6 +118,7 @@ function referralsPage(session,{flash="",error=""}={}){
               :`<button type="button" class="bh-aff-cta" data-bh-open="aff-saque"${minOk?"":" disabled"}>Sacar via Pix</button>`}
             <a class="bh-aff-ghost" href="#movimentacoes">Histórico</a></div>
           ${!open&&!minOk?`<span class="bh-aff-wallet-note">Saque a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</span>`:""}
+          ${holdNote}
         </section>
         <section class="bh-aff-card bh-aff-invite" aria-labelledby="aff-link-title">
           <span class="bh-aff-eyebrow" id="aff-link-title">Seu link de convite</span>
@@ -158,9 +163,10 @@ function referralsPage(session,{flash="",error=""}={}){
     <form method="post" action="/afiliados/saque" class="bh-aff-form">
       <input type="hidden" name="csrf" value="${h(session.csrf)}">
       <h2 id="aff-saque-title">Sacar via Pix</h2>
-      <p>Disponível: <b>${h(money(d.balance.available))}</b>. A organização paga em até ${h(referrals.PAYOUT_DAYS)}.</p>
+      <p>Disponível: <b>${h(money(withdrawable))}</b>. A organização paga em até ${h(referrals.PAYOUT_DAYS)}.</p>
+      ${holdNote}
       <label for="aff-amount">Valor (R$)</label>
-      <input class="bh-input" id="aff-amount" name="amount" inputmode="decimal" required pattern="\\d{1,6}([.,]\\d{1,2})?" value="${h(String(Math.floor(d.balance.available/100)))}">
+      <input class="bh-input" id="aff-amount" name="amount" inputmode="decimal" required pattern="\\d{1,6}([.,]\\d{1,2})?" value="${h(String(Math.floor(withdrawable/100)))}">
       <label for="aff-pix">CPF (chave Pix)</label>
       <input class="bh-input" id="aff-pix" name="pix_key" required minlength="11" maxlength="14" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
       <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Cancelar</button><button type="submit" class="bh-aff-cta">Pedir saque</button></div>
