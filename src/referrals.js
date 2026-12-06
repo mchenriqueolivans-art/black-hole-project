@@ -144,6 +144,16 @@ function syncInvitees(discordId){
   store.all("SELECT discord_id d FROM user_accounts WHERE referred_by=?",discordId).forEach(r=>syncPlayer(r.d));
 }
 
+/*
+ * Carência do depósito (segurança, 2026-12-06): o dinheiro depositado pode ser GASTO no site na hora,
+ * mas só pode ser SACADO depois de WALLET_HOLD_DAYS dias (padrão 7) da confirmação. Assim um Pix
+ * devolvido depois (MED/estorno) não vira saque já pago. Ganhos de afiliado e prêmios não têm carência.
+ */
+function holdDays(){
+  const raw=String(process.env.WALLET_HOLD_DAYS??"").trim();
+  const n=Number(raw);
+  return raw!==""&&Number.isInteger(n)&&n>=0&&n<=90?n:7;
+}
 /** Saldo da conta (um só): ganhos de afiliado + depósitos confirmados da carteira − saques. */
 function balance(discordId){
   const earned=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_rewards WHERE discord_id=?",discordId).v);
@@ -151,7 +161,11 @@ function balance(discordId){
   const requested=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE discord_id=? AND status='requested'",discordId).v);
   const paid=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE discord_id=? AND status='paid'",discordId).v);
   const spent=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_spends WHERE discord_id=? AND reverted_at IS NULL",discordId).v);
-  return {earned,deposits,requested,paid,spent,available:earned+deposits-requested-paid-spent};
+  // Depósitos ainda na carência: contam para gastar, não para sacar.
+  const held=Number(store.row(`SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE discord_id=? AND status='approved'
+    AND COALESCE(approved_at,created_at)>datetime('now',?)`,discordId,`-${holdDays()} days`).v);
+  const available=earned+deposits-requested-paid-spent;
+  return {earned,deposits,requested,paid,spent,held,available,withdrawable:Math.max(0,available-held)};
 }
 
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */
@@ -198,7 +212,9 @@ function requestWithdrawal(discordId,{amount,pixKey}){
     }
     if(store.row("SELECT 1 FROM referral_withdrawals WHERE discord_id=? AND status='requested'",discordId))
       throw new Error("Você já tem um saque em andamento. Espere ele ser pago para pedir outro.");
-    if(cents>balance(discordId).available)throw new Error("O valor é maior que o seu saldo disponível.");
+    const b=balance(discordId);
+    if(cents>b.available)throw new Error("O valor é maior que o seu saldo disponível.");
+    if(cents>b.withdrawable)throw new Error(`Dinheiro depositado só pode ser sacado ${holdDays()} dias depois do depósito. Até lá você pode usar esse valor no site. Agora dá para sacar até ${money(b.withdrawable)}.`);
     if(!bound){
       store.run("INSERT INTO account_pix_cpf(discord_id,cpf) VALUES(?,?)",String(discordId),cpf);
       store.audit("account.cpf.bound",null,discordId,maskCpf(cpf));
@@ -208,11 +224,36 @@ function requestWithdrawal(discordId,{amount,pixKey}){
     return id;
   });
 }
-/** O próprio jogador cancela o saque enquanto a organização não pagou (o valor volta ao saldo). */
+/**
+ * O próprio jogador cancela o saque enquanto a organização não começou a pagar (o valor volta ao
+ * saldo). Depois que o Cofre trava o saque ("Vou pagar agora"), o Pix pode já ter saído: não cancela mais.
+ */
 function cancelWithdrawal(discordId,id){
-  const done=store.run("UPDATE referral_withdrawals SET status='cancelled',decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=? AND discord_id=? AND status='requested'",String(discordId),Number(id),String(discordId));
-  if(!done.changes)throw new Error("Esse saque não pode mais ser cancelado: ele já foi pago, recusado ou cancelado.");
+  const done=store.run("UPDATE referral_withdrawals SET status='cancelled',decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=? AND discord_id=? AND status='requested' AND paying_at IS NULL",String(discordId),Number(id),String(discordId));
+  if(!done.changes){
+    const w=store.row("SELECT status,paying_at FROM referral_withdrawals WHERE id=? AND discord_id=?",Number(id),String(discordId));
+    if(w&&w.status==="requested"&&w.paying_at)throw new Error("A organização já está pagando esse saque. Ele não pode mais ser cancelado.");
+    throw new Error("Esse saque não pode mais ser cancelado: ele já foi pago, recusado ou cancelado.");
+  }
   store.audit("referral.withdrawal.cancelled",null,discordId,JSON.stringify({id:Number(id)}));
+}
+/** Cofre: "Vou pagar agora" trava o saque (o jogador não cancela mais). Só um saque aberto e ainda livre. */
+function startPayout(id,actor){
+  const done=store.run("UPDATE referral_withdrawals SET paying_at=CURRENT_TIMESTAMP,paying_by=? WHERE id=? AND status='requested' AND paying_at IS NULL",String(actor),Number(id));
+  if(!done.changes)throw new Error("Esse saque não pode ser travado: ele já está em pagamento ou já foi resolvido.");
+  store.audit("referral.withdrawal.paying",null,actor,JSON.stringify({id:Number(id)}));
+}
+/**
+ * Estorno de depósito: recusa os saques abertos da pessoa que ainda não estão travados para pagamento
+ * (o valor volta ao saldo, que já ficou menor sem o depósito). Devolve os ids recusados.
+ */
+function rejectOpenWithdrawals(discordId,actor,reason){
+  const open=store.all("SELECT id FROM referral_withdrawals WHERE discord_id=? AND status='requested' AND paying_at IS NULL",String(discordId)).map(r=>Number(r.id));
+  for(const wid of open){
+    store.run("UPDATE referral_withdrawals SET status='rejected',decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=? AND status='requested' AND paying_at IS NULL",String(actor),wid);
+    store.audit("referral.withdrawal.rejected",null,actor,JSON.stringify({id:wid,quem:String(discordId),motivo:String(reason||"").slice(0,120)}));
+  }
+  return open;
 }
 /** Painel: saques pedidos (abertos primeiro). */
 function withdrawalQueue(){
@@ -229,4 +270,4 @@ function decideWithdrawal(id,status,actor){
 
 module.exports={LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,playerElo,approvedDeposits,
   money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
-  syncPlayer,syncTournament,syncInvitees,balance,dashboard,requestWithdrawal,cancelWithdrawal,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};
+  syncPlayer,syncTournament,syncInvitees,balance,holdDays,dashboard,requestWithdrawal,cancelWithdrawal,startPayout,rejectOpenWithdrawals,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};

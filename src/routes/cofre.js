@@ -8,8 +8,9 @@ const views=require("../../web/components/cofre");
 
 const COOKIE="bh_cofre";
 const EXTRA={"X-Robots-Tag":"noindex, nofollow, noarchive"};
-const OK=new Set(["senha-criada","aberto","saque-pago","saque-recusado","deposito-aceito","deposito-recusado","fechado","limpo"]);
-const ERR=new Set(["senha","travado","resolvido","invalido","fraca","diferente","sem-senha","negado","csrf"]);
+const OK=new Set(["senha-criada","aberto","saque-travado","saque-pago","saque-recusado","deposito-aceito","deposito-recusado","fechado","limpo"]);
+const ERR=new Set(["senha","travado","resolvido","invalido","fraca","diferente","sem-senha","negado","csrf",
+  "cancelado-jogador","sem-trava","ja-travado","estorno","saldo-negativo","mp-desligado","sem-pagamento","mp-erro","mp-recusado"]);
 
 function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
   const notFound=res=>errorPage(res,404,"Página não encontrada.");
@@ -75,11 +76,11 @@ function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
       if(action==="/saque"){
         const what=String(form.get("acao")||"");
         cofre.decideWithdrawal(current.userId,password,form.get("id"),what,reason);
-        back(res,"ok",what==="pagar"?"saque-pago":"saque-recusado");return true;
+        back(res,"ok",what==="iniciar"?"saque-travado":what==="pagar"?"saque-pago":"saque-recusado");return true;
       }
       if(action==="/deposito"){
         const what=String(form.get("acao")||"");
-        cofre.decideDeposit(current.userId,password,form.get("id"),what,reason);
+        await cofre.decideDeposit(current.userId,password,form.get("id"),what,reason);
         back(res,"ok",what==="aceitar"?"deposito-aceito":"deposito-recusado");return true;
       }
     }catch(error){

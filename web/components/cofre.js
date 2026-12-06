@@ -6,13 +6,23 @@ const {html:h}=require("../../src/security");
 const cofre=require("../../src/cofre");
 
 const OK_TEXT={"senha-criada":"Senha do cofre criada. Agora abra o cofre com ela.","aberto":"Cofre aberto por 10 minutos.",
+  "saque-travado":"Saque travado: o jogador não consegue mais cancelar. Agora faça o Pix para o CPF mostrado e depois clique em \"Já paguei o Pix\".",
   "saque-pago":"Saque marcado como pago.","saque-recusado":"Saque recusado. O valor voltou para o saldo da pessoa.",
   "deposito-aceito":"Depósito aceito. O valor entrou no saldo da pessoa.","deposito-recusado":"Depósito recusado.","limpo":"Registros limpos. Ficou só o que ainda espera decisão.","fechado":"Cofre fechado."};
 const ERR_TEXT={senha:"Senha errada. Depois de 5 erros seguidos o cofre trava por 30 minutos.",travado:"Cofre travado por excesso de senhas erradas. Espere 30 minutos.",
   resolvido:"Esse pedido já tinha sido resolvido. Nada mudou.",invalido:"Pedido inválido. Nada mudou.",
   fraca:"Senha fraca: use pelo menos 10 caracteres, misturando letras, números e símbolos.",diferente:"As duas senhas não são iguais.",
   "sem-senha":"Crie a senha do cofre primeiro.",negado:"O cofre fechou (10 minutos). Digite a senha para abrir de novo.",
-  csrf:"O formulário venceu. Recarregue a página e tente de novo."};
+  csrf:"O formulário venceu. Recarregue a página e tente de novo.",
+  "cancelado-jogador":"NÃO faça o Pix: o jogador cancelou esse saque. Nada foi marcado como pago.",
+  "sem-trava":"Clique em \"Vou pagar agora\" antes de fazer o Pix. Nada mudou.",
+  "ja-travado":"Esse saque já estava travado para pagamento. Faça o Pix e clique em \"Já paguei o Pix\".",
+  estorno:"NÃO pague: essa conta tem depósito estornado. O saque continua aberto; recuse se for o caso.",
+  "saldo-negativo":"NÃO pague: o saldo dessa conta fica negativo com este saque. Recuse se for o caso.",
+  "mp-desligado":"Aceitar depósito precisa do Mercado Pago ligado no site para conferir o Pix. Nada mudou.",
+  "sem-pagamento":"Esse depósito não tem pagamento do Mercado Pago ligado. Não dá para aceitar; recuse se for o caso.",
+  "mp-erro":"Não deu para consultar o Mercado Pago agora. Tente de novo em instantes. Nada mudou.",
+  "mp-recusado":"O Mercado Pago não mostra esse Pix como aprovado (ou o valor não confere). Nada entrou no saldo."};
 const flash=({ok,err})=>err?`<p class="bh-adm-flash bh-cofre-flash" data-tone="danger" role="alert">${h(ERR_TEXT[err]||"")}</p>`
   :ok?`<p class="bh-adm-flash bh-cofre-flash" role="status">${h(OK_TEXT[ok]||"")}</p>`:"";
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
@@ -90,14 +100,34 @@ function decision(session,path,id,yes,no,yesLabel,noLabel){
     <div class="bh-adm-inline">${yes?btn(yesLabel,` name="acao" value="${yes}"`):""}${btn(noLabel,` name="acao" value="${no}"`,"danger")}</div></form>`;
 }
 
+// CPF inteiro só quando o saque está travado para pagamento (ou já pago); antes disso, mascarado.
+const pixShown=w=>{
+  const d=String(w.pix_key||"").replace(/\D/g,"");
+  const full=w.status==="paid"||(w.status==="requested"&&w.paying_at);
+  return full||d.length!==11?String(w.pix_key||""):`${d.slice(0,3)}.***.***-${d.slice(9)}`;
+};
+const REVIEW_REASON={"receiver-mismatch":"recebedor diferente","amount-currency-or-mode":"valor, moeda ou modo diferente"};
+function depositInfo(d){
+  if(d.paid_cents==null&&!d.mp_status&&!d.review_reason)return "";
+  const parts=[];
+  if(d.paid_cents!=null)parts.push(`Pago no Mercado Pago: ${money(d.paid_cents)}`);
+  if(d.mp_status)parts.push(`situação lá: ${d.mp_status}`);
+  if(d.review_reason)parts.push(`motivo: ${REVIEW_REASON[d.review_reason]||d.review_reason}`);
+  return `<div class="bh-hint">${h(parts.join(" · "))}</div>`;
+}
+function withdrawalActions(session,w){
+  if(w.status!=="requested")return "";
+  return w.paying_at?decision(session,"/saque",w.id,"pagar","recusar","Já paguei o Pix","Recusar")
+    :decision(session,"/saque",w.id,"iniciar","recusar","Vou pagar agora","Recusar");
+}
 function dashboard(session,data,state={}){
   const wRows=data.withdrawals.map(w=>`<tr${w.status==="requested"?' data-open="1"':""}><td>${who(w)}</td>
     <td class="is-num"><b>${h(money(w.amount_cents))}</b></td>
-    <td><code>${h(w.pix_key)}</code>${Number(w.recent_deposits)>0&&w.status==="requested"?`<div class="bh-cofre-warn">Depositou ${h(money(w.recent_deposits))} nos últimos 7 dias. Confira antes de pagar.</div>`:""}</td>
-    <td>${when(w.created_at)}</td><td>${h(W_LABEL[w.status]||w.status)}${w.decided_at?`<div class="bh-hint">${when(w.decided_at)}</div>`:""}</td>
-    <td>${w.status==="requested"?decision(session,"/saque",w.id,"pagar","recusar","Já paguei o Pix","Recusar"):""}</td></tr>`).join("");
+    <td><code>${h(pixShown(w))}</code>${w.status==="requested"&&!w.paying_at?`<div class="bh-hint">O CPF inteiro aparece depois de "Vou pagar agora".</div>`:""}${Number(w.recent_deposits)>0&&w.status==="requested"?`<div class="bh-cofre-warn">Depositou ${h(money(w.recent_deposits))} nos últimos 7 dias. Confira antes de pagar.</div>`:""}${w.risk?`<div class="bh-cofre-warn" role="alert">${h(w.risk)}</div>`:""}</td>
+    <td>${when(w.created_at)}</td><td>${h(w.status==="requested"&&w.paying_at?"Em pagamento (travado)":W_LABEL[w.status]||w.status)}${w.status==="requested"&&w.paying_at?`<div class="bh-hint">${when(w.paying_at)}</div>`:w.decided_at?`<div class="bh-hint">${when(w.decided_at)}</div>`:""}</td>
+    <td>${withdrawalActions(session,w)}</td></tr>`).join("");
   const dRows=data.deposits.map(d=>`<tr${d.status==="review"?' data-open="1"':""}><td>${who(d)}</td>
-    <td class="is-num"><b>${h(money(d.amount_cents))}</b></td><td>${h(D_LABEL[d.status]||d.status)}</td>
+    <td class="is-num"><b>${h(money(d.amount_cents))}</b></td><td>${h(D_LABEL[d.status]||d.status)}${depositInfo(d)}</td>
     <td><code>${h(d.payment_id||"—")}</code></td><td>${when(d.created_at)}</td>
     <td>${d.status==="review"?decision(session,"/deposito",d.id,"aceitar","recusar","Aceitar","Recusar")
       :d.status==="pending"?decision(session,"/deposito",d.id,"","recusar","","Cancelar"):""}</td></tr>`).join("");
@@ -105,9 +135,9 @@ function dashboard(session,data,state={}){
   const content=`<div class="bh-adm-stats">${stat(data.openCount,"saques esperando você",data.openCount?"warn":"")}${stat(money(data.openTotal),"a pagar")}
       ${stat(data.reviewCount,"depósitos em análise",data.reviewCount?"warn":"")}${stat(money(data.depositedToday),"depositado nas últimas 24 h")}</div>
     ${panel("Saques",table("Saques",'<th>Jogador</th><th>Valor</th><th>Pix (CPF)</th><th>Pedido em</th><th>Situação</th><th>Decisão</th>',wRows,"Nenhum saque pedido ainda.",6),
-      {hint:"Faça o Pix pelo app do banco para o CPF mostrado e só depois clique em \"Já paguei o Pix\". Recusar devolve o valor ao saldo da pessoa. Cada decisão pede a senha do cofre.",flush:true})}
+      {hint:"1) Clique em \"Vou pagar agora\": o saque trava, o jogador não cancela mais e o CPF aparece. 2) Faça o Pix pelo app do banco. 3) Clique em \"Já paguei o Pix\". Recusar devolve o valor ao saldo da pessoa. Cada decisão pede a senha do cofre.",flush:true})}
     ${panel("Depósitos",table("Depósitos",'<th>Jogador</th><th>Valor</th><th>Situação</th><th>Pagamento (Mercado Pago)</th><th>Criado em</th><th>Decisão</th>',dRows,"Nenhum depósito ainda.",6),
-      {hint:"O Mercado Pago confirma os depósitos sozinho. Só o que não bateu (valor, moeda ou recebedor) fica Em análise esperando você aceitar ou recusar.",flush:true})}
+      {hint:"O Mercado Pago confirma os depósitos sozinho. Só o que não bateu (valor, moeda ou recebedor) fica Em análise. Aceitar confere o Pix no Mercado Pago na hora e põe no saldo o menor valor entre o pago e o pedido.",flush:true})}
     ${panel("Histórico do cofre",table("Histórico",'<th>Quando</th><th>O quê</th><th>Quem</th><th>Detalhe</th>',logRows,"Nada registrado ainda.",4),{flush:true})}`;
   const actions=backLink+`<form method="post" action="${cofre.base()}/limpar" class="bh-cofre-clear">${csrf(session)}<input class="bh-input" name="senha" type="password" autocomplete="current-password" required maxlength="128" placeholder="Senha do cofre" aria-label="Senha do cofre para limpar">${btn("Limpar registros","","danger")}</form>`+`<form method="post" action="${cofre.base()}/sair">${csrf(session)}${btn("Fechar cofre","","ghost")}</form>`;
   return shell(session,"",{side:false,title:"Cofre",pageTitle:"BLACK HOLE",eyebrow:"Cofre · pagamentos",lead:"Só você vê esta página. Ela fecha sozinha em 10 minutos.",

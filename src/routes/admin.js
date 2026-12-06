@@ -128,14 +128,14 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       try{
         const price=String(form.get("price")||"").replace(",",".");
         if(!/^\d+(?:\.\d{1,2})?$/.test(price)) throw new Error("Preço inválido.");
-        licensing.createProduct({slug:form.get("slug"),name:form.get("name"),description:form.get("description")||"",priceCents:Math.round(Number(price)*100),category:form.get("category")||"otimizador"});
+        licensing.createProduct({slug:form.get("slug"),name:form.get("name"),description:form.get("description")||"",priceCents:Math.round(Number(price)*100),category:form.get("category")||"otimizador",actor:sess.userId});
         return redirect(res,"/admin/loja");
       }catch(error){return adminError(res,error,sess,backFor(u.pathname,0,form));}
     }
     if(u.pathname==="/admin/produto/ativar"){
       const pid=Number(form.get("id"));
       if(!Number.isSafeInteger(pid)||pid<1) return fail(res,400,"Produto inválido.",sess,backFor(u.pathname,0,form));
-      licensing.setProductActive(pid,form.get("active")==="1");
+      licensing.setProductActive(pid,form.get("active")==="1",sess.userId);
       return redirect(res,"/admin/loja");
     }
     // Saque (pagar/recusar) saiu do painel (dono, 2026-12-03): só no Cofre, com senha própria.

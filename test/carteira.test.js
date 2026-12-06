@@ -16,6 +16,8 @@ let n=0;
 const user=()=>{const id="64000000000000"+(1000+(++n));community.syncDiscordProfile({id,username:"w"+n,global_name:"Carteira "+n});return id;};
 const fakeMp={checkoutDeposit:async dep=>({preferenceId:"pref-"+dep.id,url:"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=pref-"+dep.id})};
 const pay=(dep,extra={})=>({id:9000+dep,external_reference:"wc-dep-"+dep,status:"approved",transaction_amount:50,currency_id:"BRL",live_mode:false,...extra});
+// Depósito só pode ser sacado depois da carência (WALLET_HOLD_DAYS, padrão 7): aqui o depósito "envelhece".
+const aged=dep=>store.run("UPDATE wallet_deposits SET approved_at=datetime('now','-8 days') WHERE id=?",dep);
 
 test("depósito: só entra no saldo depois do Pix confirmado, uma vez só, e sai se for estornado",async()=>{
   const me=user();
@@ -48,6 +50,7 @@ test("saque: até o saldo, um pedido por vez, e a carteira mostra o pedido em an
   const me=user();
   const r=await wallet.startDeposit(me,"30",{mp:fakeMp});
   wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:30}));
+  aged(r.id);
   assert.throws(()=>wallet.withdraw(me,{amount:"40",pixKey:"529.982.247-25"}),/maior que o seu saldo/);
   assert.throws(()=>wallet.withdraw(me,{amount:"5",pixKey:"529.982.247-25"}),/mínimo/);
   wallet.withdraw(me,{amount:"20",pixKey:"529.982.247-25"});
@@ -86,10 +89,11 @@ test("histórico: campeão ganha a parte do prêmio menos a inscrição; quem pe
   assert.equal(wallet.summary(a.ids[0]).matches.length,1);
 });
 
-test("saque: o jogador cancela o próprio pedido em andamento e o valor volta ao saldo",async()=>{
+test("saque: o jogador cancela o próprio pedido em andamento (antes do Cofre travar) e o valor volta ao saldo",async()=>{
   const me=user(),other=user();
   const r=await wallet.startDeposit(me,"30",{mp:fakeMp});
   wallet.applyVerifiedDeposit(pay(r.id,{transaction_amount:30}));
+  aged(r.id);
   const {id}=wallet.withdraw(me,{amount:"25",pixKey:"111.444.777-35"});
   assert.equal(wallet.summary(me).available,500);
   assert.throws(()=>wallet.cancelWithdrawal(other,id),/não pode mais ser cancelado/,"só o dono cancela");
@@ -105,7 +109,7 @@ test("saque: o jogador cancela o próprio pedido em andamento e o valor volta ao
 
 test("saque só por CPF válido, um CPF por conta e o mesmo CPF não serve para outra conta",async()=>{
   const a=user(),b=user();
-  for(const who of [a,b]){const r=await wallet.startDeposit(who,"50",{mp:fakeMp});wallet.applyVerifiedDeposit(pay(r.id));}
+  for(const who of [a,b]){const r=await wallet.startDeposit(who,"50",{mp:fakeMp});wallet.applyVerifiedDeposit(pay(r.id));aged(r.id);}
   assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"meu@email.com"}),/CPF válido/,"e-mail não");
   assert.throws(()=>wallet.withdraw(a,{amount:"10",pixKey:"111.111.111-11"}),/CPF válido/,"CPF inválido");
   const {id}=wallet.withdraw(a,{amount:"10",pixKey:"390.533.447-05"});
