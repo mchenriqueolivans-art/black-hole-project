@@ -11,6 +11,9 @@
   const body=document.body;
 
   /* ---------- Encaixe do palco (1920x1080 ou 1080x1920) no quadro ---------- */
+  // Buraco negro VOID (bn 11): o motion/void-hole.js lê container.voidStage a cada quadro.
+  // Aqui ele fica no centro da caixa, com a sombra do tamanho do núcleo dos outros modelos.
+  document.querySelectorAll("[data-void-hole]").forEach(el=>{el.voidStage={x:.5,y:.5,r:.115,energy:0,tilt:0};});
   const encaixar=frame=>{
     const cena=frame?.querySelector(".bh-sc");
     if(!cena)return;
@@ -318,7 +321,7 @@
       lay:String(d.get("lay_"+fmt)||""),
       clay:String(d.get("clay_"+fmt)||""),
       cfg:String(d.get("cfg")||""),
-      estilo:String(d.get("estilo")||"1"),bn:String(d.get("bn")||"1"),
+      estilo:String(d.get("estilo")||"1"),bn:String(d.get("bn")||"11"),
       // Rede ligada pela caixa de marcar; o texto passa pela mesma limpeza do servidor.
       redes:Object.fromEntries(REDES.filter(id=>d.get("on_"+id)==="1").map(id=>{
         let v=String(d.get(id)||"").replace(/[^A-Za-z0-9._\-\/@]/g,"").slice(0,32);
@@ -360,7 +363,12 @@
     if(alvo&&marcado)alvo.textContent=`${marcado.dataset.rotulo||marcado.value} · ${marcado.dataset.nome||""}`;
   };
 
+  // O VOID (motion/void-hole.js) só refaz o tamanho do canvas no "resize" da janela; a prévia
+  // muda de tamanho ao trocar de aba, formato ou buraco negro, então avisamos.
+  let avisoVoid=0;
+  const avisarVoid=()=>{clearTimeout(avisoVoid);avisoVoid=setTimeout(()=>dispatchEvent(new Event("resize")),40);};
   const aplicar=({reiniciar=true}={})=>{
+    avisarVoid();
     const o=ler();
     form.querySelectorAll("[data-show]").forEach(g=>{g.hidden=!g.dataset.show.split(" ").includes(ativa);});
     rotular("[data-ovs-layout-nome]","layout");
@@ -578,7 +586,7 @@
   });
 
   const trocarAba=id=>{
-    ativa=id;selecionado=null;fecharPop();
+    ativa=id;selecionado=null;fecharPop();avisarVoid();
     abas.forEach(b=>b.setAttribute("aria-selected",String(b.dataset.ovsTab===id)));
     const visivel=id==="redes"?"inicio":id;
     gerador.querySelectorAll("[data-ovs-frame]").forEach(f=>{f.hidden=f.dataset.ovsFrame!==visivel;});

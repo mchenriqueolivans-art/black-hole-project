@@ -203,8 +203,11 @@ const FUNDO_PADRAO=1;
 const BURACOS=[[1,"Clássico","Anel de luz e disco roxo inclinado."],[2,"Lente","Disco quase de lado e a luz curvando por cima e por baixo."],
   [3,"Fogo","Disco laranja e vermelho."],[4,"Gelo","Disco azul e ciano."],[5,"Linha","Só contornos finos, sem brilho."],
   [6,"Quasar","Jatos de luz saindo para cima e para baixo."],[7,"Duplo","Dois discos se cruzando."],[8,"Eclipse","Coroa dourada em volta do núcleo."],
-  [9,"Espiral","Braços de espiral girando em volta."],[10,"Pulsar","Ondas de luz saindo do núcleo."]];
-const BURACO_PADRAO=1;
+  [9,"Espiral","Braços de espiral girando em volta."],[10,"Pulsar","Ondas de luz saindo do núcleo."],
+  [11,"VOID (igual ao site)","O buraco negro 3D da página inicial, com a luz curvando de verdade."]];
+const BURACO_PADRAO=11;
+// O 11 usa o motor WebGL da home (motion/void-hole.js): só carrega quando é preciso.
+const BURACO_VOID=11;
 // Layouts prontos (as posições ficam no ui/overlay.js). Em pé usa A ou B.
 // Em pé só A e B (C, D e E ficariam iguais na tela estreita).
 const LAYOUTS=[["A","Clássico"],["B","Central"],["C","Invertido","","h"],["D","Rodapé","","h"],["E","Cartas no centro","","h"]];
@@ -290,15 +293,16 @@ function cartaHtml(carta,par,{aff,ambos}){
 }
 
 /** Camadas do fundo. Na prévia (ambos) vão todas, para trocar de fundo sem recarregar. */
-function fundoHtml(fundo,{ambos}){
+function fundoHtml(fundo,{ambos,bn}){
   const quer=n=>ambos||fundo===n;
+  const comVoid=ambos||bn===BURACO_VOID;
   return `<div class="bh-sc-fundo" aria-hidden="true">
     ${quer(3)?`<div class="bh-sc-neb"><i></i><i></i><i></i></div>`:""}
     ${quer(4)?`<div class="bh-sc-synth"><i class="bh-sc-chao"></i><i class="bh-sc-horizonte"></i></div>`:""}
     ${quer(5)?`<div class="bh-sc-warp"><i></i><i></i></div>`:""}
     ${ambos||fundo>=6?`<div class="bh-sc-fx">${"<i></i>".repeat(8)}</div>`:""}
     <div class="bh-sc-stars"></div>
-    <div class="bh-sc-bh"><i class="bh-sc-halo"></i><i class="bh-sc-core"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span><i class="bh-sc-x1"></i><i class="bh-sc-x2"></i></div>
+    <div class="bh-sc-bh"><i class="bh-sc-halo"></i><i class="bh-sc-core"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span><i class="bh-sc-x1"></i><i class="bh-sc-x2"></i>${comVoid?`<div class="bh-sc-void" data-void-hole></div>`:""}</div>
     ${quer(1)?`<div class="bh-sc-arte">${ARTES.map(([id,img])=>`<img data-arte="${id}" src="${assetUrl(img)}" alt="" decoding="async">`).join("")}</div>`:""}
   </div>`;
 }
@@ -317,7 +321,7 @@ function cenaHtml(tipo,{fmt="h",canal="",min=0,ate="",fundo=FUNDO_PADRAO,layout=
     return el("rede-"+id,`<div class="bh-sc-rede" data-rede="${id}"><span class="bh-sc-rede-ico">${iconeHtml(ico)}</span><span class="bh-sc-rede-txt"><small>${h(nome)}</small><b data-rede-txt>${v?h(redeTexto(id,v)):""}</b></span></div>`,!ligada);
   }).join("");
   return `<div class="bh-sc" data-tipo="${h(tipo)}" data-fmt="${h(fmt)}" data-fundo="${fundo}" data-layout="${h(layout)}" data-lay="${h(lay)}" data-cfg="${h(cfg)}" data-aff="${aff?"1":"0"}" data-estilo="${estilo}" data-bn="${bn}"${temRedes?" data-redes":""} data-anuncio="${anuncio}"${min?` data-min="${min}"`:""}${ate?` data-ate="${h(ate)}"`:""}${!min&&!ate?" data-sem-tempo":""}>
-  ${fundoHtml(fundo,{ambos})}
+  ${fundoHtml(fundo,{ambos,bn})}
   ${el("marca",`<span class="bh-sc-brand"><img src="${assetUrl("images/icone-blackhole-192.png")}" alt="" width="56" height="56">BLACK HOLE ESPORTS</span>`)}
   ${el("canal",`<span class="bh-sc-canal" data-sc-canal>@${h(canal)}</span>`,!canal)}
   ${el("titulo",`<p class="bh-sc-kicker">${h(t.kicker)}</p><div class="bh-sc-titulo"><h1 class="bh-sc-title">${h(t.titulo)}</h1></div><p class="bh-sc-sub">${h(t.sub)}</p>`)}
@@ -333,7 +337,7 @@ function cenaPage(req,o){
   return `${docHead(TIPOS[o.tipo].titulo)}<body class="bh-cena" data-bh-cena>
 <div class="bh-sc-frame bh-sc-frame--full" data-fmt="${h(o.fmt)}">${cenaHtml(o.tipo,{fmt:o.fmt,canal:o.n,min:o.min,ate:o.ate,fundo:o.fundo,layout:o.layout,lay:o.lay,cfg:o.cfg,anuncio:o.anuncio,redes:o.redes,estilo:o.estilo,bn:o.bn,dest:destinos(origin,o.c),aff:Boolean(o.c)})}</div>
 <script defer src="${assetUrl("ui/overlay.js")}"></script>
-</body></html>`;
+${o.bn===BURACO_VOID?`<script type="module" src="${assetUrl("motion/void-hole.js")}"></script>\n`:""}</body></html>`;
 }
 
 /* ---------- Gerador em abas (/overlay) ---------- */
@@ -467,7 +471,7 @@ function generatorPage(req,session){
   </div>
   <template data-icone-cfg>${ICONE_CFG?iconeHtml(ICONE_CFG):"⚙"}</template>
 </section>`;
-  return page({title:"Overlays da live",body,styles:["overlay.css"],scripts:["ui/overlay.js"]});
+  return page({title:"Overlays da live",body,styles:["overlay.css"],scripts:["ui/overlay.js"],modules:["motion/void-hole.js"]});
 }
 
 function createOverlayRoutes({send,errorPage}){
