@@ -203,3 +203,43 @@ test("item 26: Cofre mostra o valor pago e o motivo do depósito em análise",as
   assert.match(html,/Pago no Mercado Pago: R\$\s?12,50/);
   assert.match(html,/motivo: valor, moeda ou modo diferente/);
 });
+
+test("rodada 2, item 2: estorno de depósito já gasto na loja revoga os pedidos pagos com ele até o saldo voltar a 0 ou mais",async()=>{
+  const me=user();
+  const mk=(slug,price)=>{if(!licensing.product(slug))licensing.createProduct({slug,name:"Plano "+slug,priceCents:price});};
+  mk("r2-antigo",2000);mk("r2-medio",6000);mk("r2-novo",4000);
+  await deposit(me,30);                                  // depósito antigo (fora da carência)
+  const antigo=wallet.buyWithWallet(me,"r2-antigo").order;
+  store.run("UPDATE wallet_spends SET created_at=datetime('now','-5 days') WHERE order_id=?",antigo);
+  const dep=await deposit(me,100,{old:false});            // depósito de hoje, gasto na hora
+  const medio=wallet.buyWithWallet(me,"r2-medio").order;
+  const novo=wallet.buyWithWallet(me,"r2-novo").order;
+  assert.equal(referrals.balance(me).available,1000);
+  const out=wallet.applyVerifiedDeposit(pay(dep,{status:"charged_back",transaction_amount:100}));
+  assert.equal(out.kind,"deposit-reversed");
+  assert.deepEqual(out.revokedOrders,[novo,medio],"do mais novo para o mais antigo, até cobrir");
+  assert.equal(referrals.balance(me).available,1000,"saldo voltou a ficar positivo");
+  const orderStatus=id=>store.row("SELECT status FROM orders WHERE id=?",id).status;
+  const codeStatus=id=>store.row("SELECT status FROM license_codes WHERE order_id=?",id).status;
+  assert.equal(orderStatus(novo),"refunded");assert.equal(codeStatus(novo),"revoked");
+  assert.equal(orderStatus(medio),"refunded");assert.equal(codeStatus(medio),"revoked");
+  assert.equal(orderStatus(antigo),"paid","compra feita antes do depósito fica");
+  assert.notEqual(codeStatus(antigo),"revoked");
+  const log=store.row("SELECT metadata FROM audit_logs WHERE event='wallet.deposit.reversed.spent' AND metadata LIKE ?",`%"orders":[${novo},${medio}]%`);
+  assert.ok(log,"auditoria lista os pedidos revogados");
+  // Estorno de depósito que não foi gasto: nada é revogado.
+  const other=user();
+  const dep2=await deposit(other,40,{old:false});
+  const out2=wallet.applyVerifiedDeposit(pay(dep2,{status:"refunded",transaction_amount:40}));
+  assert.deepEqual(out2.revokedOrders,[]);
+});
+
+test("rodada 2, item 2: o webhook avisa a staff quando um depósito é estornado",async()=>{
+  const {createWebhookProcessor}=require("../src/webhook-processor");
+  const sent=[];
+  const fakeStore={claimWebhook:()=>({id:1,topic:"payment",resource_id:"77"}),completeWebhook:()=>({status:"done"}),failWebhook:()=>{}};
+  const fakeWallet={applyVerifiedDeposit:()=>({kind:"deposit-reversed",deposit:5,revokedOrders:[9],rejectedWithdrawals:[]})};
+  const run=createWebhookProcessor({store:fakeStore,mp:{payment:async()=>({external_reference:"wc-dep-5"})},wallet:fakeWallet,notifyPayment:async r=>{sent.push(r.kind);}});
+  await run("ev-1");
+  assert.deepEqual(sent,["deposit-reversed"]);
+});

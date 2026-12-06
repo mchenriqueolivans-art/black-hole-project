@@ -291,6 +291,15 @@ async function logToStaff(message) {
   catch(error) { console.warn("[Staff log]",error.message); }
 }
 async function notifyPayment(result) {
+  // Carteira: depósito estornado (MED/devolução). Avisa a staff com o que o sistema já desfez.
+  if(result.kind==="deposit-reversed") {
+    const orders=(result.revokedOrders||[]).map(n=>"#"+Number(n)).join(", ");
+    const saques=(result.rejectedWithdrawals||[]).length;
+    await logToStaff(`⚠️ Carteira: depósito #${Number(result.deposit)} estornado no Mercado Pago.`+
+      (saques?` ${saques} saque(s) aberto(s) recusado(s).`:"")+
+      (orders?` Pedidos pagos com esse saldo revogados: ${orders}.`:"")+" Ver o histórico no Cofre.");
+    return;
+  }
   // Otimizador (Fase 11): avisa o comprador e manda o código na DM UMA vez.
   if(result.order) {
     const o=result.order;
