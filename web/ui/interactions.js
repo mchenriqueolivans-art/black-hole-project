@@ -437,7 +437,7 @@
   if(path===PERFIL||/^\/(sala|overlay|inscricao|admin)(\/|$)/.test(path))return;
   var BUSY='dialog[open],details.bh-menu[open],details.bh-account[open],details[data-hd-hire][open],[aria-expanded="true"],[aria-modal="true"]:not([hidden])';
   var NOT_TEXT=/^(checkbox|radio|button|submit|reset|range|file|color|image)$/;
-  var base=new WeakMap(),busy=false,field=null,armed=0,timer=0,toast=null;
+  var base=new WeakMap(),busy=false,field=null,armed=0,timer=0,toast=null,going=false;
   function snap(f){try{return new URLSearchParams(new FormData(f)).toString();}catch(e){return null;}}
   function post(f){return String(f.method||"").toLowerCase()==="post";}
   function mark(){[].forEach.call(doc.forms,function(f){if(post(f))base.set(f,snap(f));});}
@@ -448,10 +448,9 @@
   if(!window.FormData||!window.URLSearchParams)dirty=function(){return false;};
   else if(doc.readyState==="complete")mark();else window.addEventListener("load",mark);
   doc.addEventListener("submit",function(){setTimeout(mark,0);},true); // salvou: o que está na tela vira a base
-  function warn(){
+  function say(text,ms){
     if(!toast){toast=doc.createElement("p");toast.className="bh-esc-toast";toast.setAttribute("role","status");doc.body.appendChild(toast);}
-    toast.textContent="Você tem mudanças sem salvar. Salve antes de sair, ou aperte Esc de novo para ir ao perfil.";
-    toast.hidden=false;clearTimeout(timer);timer=setTimeout(function(){toast.hidden=true;},4000);
+    toast.textContent=text;toast.hidden=false;clearTimeout(timer);if(ms)timer=setTimeout(function(){toast.hidden=true;},ms);
   }
   // Dica "Esc" no "Voltar ao meu perfil" das Configurações (só com mouse).
   var back=doc.querySelector(".bh-set-back");
@@ -459,16 +458,22 @@
     var k=doc.createElement("kbd");k.className="bh-set-kbd";k.textContent="Esc";back.appendChild(k);
   }
   // Antes dos outros: anota se havia algo aberto ou um campo em uso (eles fecham no mesmo Esc).
+  // Já indo para o perfil: segura os outros Esc. No Chrome, Esc durante o carregamento PARA a página,
+  // e o perfil abria cortado pela metade (dono, 2026-12-06: "levou a um perfil bugado").
   window.addEventListener("keydown",function(e){
     if(e.key!=="Escape")return;
+    if(going){e.preventDefault();e.stopImmediatePropagation();return;}
     var a=doc.activeElement;
     busy=!!doc.querySelector(BUSY);
     field=a&&((a.tagName==="INPUT"&&!NOT_TEXT.test(a.type))||a.tagName==="TEXTAREA"||a.tagName==="SELECT"||a.isContentEditable)?a:null;
   },true);
   window.addEventListener("keydown",function(e){
-    if(e.key!=="Escape"||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||busy)return;
+    if(e.key!=="Escape"||e.repeat||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||busy)return;
     if(field){if(doc.activeElement===field)field.blur();return;}
-    if(dirty()&&Date.now()-armed>4000){armed=Date.now();warn();return;}
+    if(dirty()&&Date.now()-armed>4000){armed=Date.now();say("Você tem mudanças sem salvar. Salve antes de sair, ou aperte Esc de novo para ir ao perfil.",4000);return;}
+    going=true;e.preventDefault();say("Abrindo seu perfil…",0);
     location.href=PERFIL;
   });
+  // Voltou pelo botão do navegador (página guardada na memória): o Esc volta a funcionar.
+  window.addEventListener("pageshow",function(e){if(e.persisted){going=false;if(toast)toast.hidden=true;}});
 })();
