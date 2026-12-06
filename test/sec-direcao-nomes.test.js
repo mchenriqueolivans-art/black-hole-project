@@ -107,3 +107,27 @@ test("chat: nome gravado antes da limpeza aparece sem controles de direção",()
   store.run("INSERT INTO player_profiles(discord_id,game_id,nickname) VALUES(?,?,?)",id,"valorant","\u202eapelido\u202c");
   assert.equal(social.displayName(id,"valorant"),"apelido");
 });
+
+test("busca acha pelo nome colado com marca de direção (o nome é gravado sem ela)",()=>{
+  const profiles=require("../src/profiles");
+  const dono=user(),quem=user();
+  profiles.saveProfile(dono,"free-fire",{nickname:"\u200fAli\u200f FF",ingameId:"777"});
+  assert.equal(profiles.profile(dono,"free-fire").nickname,"Ali FF");
+  assert.equal(social.searchPlayers(quem,null,"\u200fAli\u200f FF").length,1);
+  assert.equal(social.requestFriend(quem,null,"\u200fAli\u200f FF").status,"sent");
+  const d=String(8710000000000000901n);
+  community.syncDiscordProfile({id:d,username:"yusufdir",global_name:"\u200fYusuf\u200f"});
+  assert.ok(community.searchAccounts("\u200fYusuf\u200f").some(a=>a.discord_id===d));
+  const lider=user();
+  const g=community.createGuild(lider,"\u200fLobos\u200f Dir","LDIR","","free-fire").guild;
+  assert.ok(community.guildsByGame("free-fire",{search:"\u200fLobos\u200f Dir"}).some(x=>x.id===g.id));
+});
+
+test("chat: mensagem gravada antes da limpeza é lida sem controles de direção",()=>{
+  const [a,b]=[user(),user()];
+  social.requestFriend(a,null,b);social.answerFriend(b,null,a,true);
+  const sent=social.send(a,null,b,"premio aqui",Date.UTC(2027,0,12,12,0,0));
+  store.run("UPDATE chat_messages SET body=?,created_at=? WHERE id=?","premio: \u202emoc.eplog",Date.now(),sent.id);
+  const lida=social.messages(b,null,a).find(m=>m.id===sent.id);
+  assert.equal(lida.body,"premio: moc.eplog");
+});

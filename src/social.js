@@ -116,7 +116,7 @@ function areFriends(_gameId,a,b){const f=friendship(ALL,a,b);return Boolean(f&&f
 
 /** Acha um jogador pelo que a pessoa digitou: nick ou ID no jogo, ou o ID do Discord. */
 function findPlayer(_gameId,query){
-  const q=String(query||"").trim().slice(0,40);
+  const q=semDirecao(query).trim().slice(0,40);
   if(q.length<2)fail("Digite o nick ou o ID do jogador.");
   if(ID.test(q)&&community.account(q))return q;
   const exact=store.row("SELECT discord_id FROM player_profiles WHERE nickname=? COLLATE NOCASE OR ingame_id=? LIMIT 1",q,q)
@@ -126,7 +126,7 @@ function findPlayer(_gameId,query){
 }
 function searchPlayers(me,gameId,query){
   ensureGlobal();gameId=ALL;
-  const q=String(query||"").trim().slice(0,40);
+  const q=semDirecao(query).trim().slice(0,40);
   if(q.length<2)return [];
   const like="%"+q.replace(/[\\%_]/g,ch=>"\\"+ch)+"%";
   // Todos os jogos (nick/ID do jogo) e o nome da conta.
@@ -259,7 +259,7 @@ function messages(me,gameId,target,afterId=0){
   const nameOf=id=>{if(!names.has(id))names.set(id,person(id,g));return names.get(id);};
   return rows.filter(r=>r.sender_id===String(me)||!isBlocked(me,r.sender_id)).map(r=>{
     const p=nameOf(r.sender_id);
-    const out={id:r.id,mine:r.sender_id===String(me),from:{id:p.id,name:p.name,avatar:p.avatar},body:r.body,at:r.created_at,kind:r.kind||"text"};
+    const out={id:r.id,mine:r.sender_id===String(me),from:{id:p.id,name:p.name,avatar:p.avatar},body:semDirecao(r.body),at:r.created_at,kind:r.kind||"text"};
     if(out.kind==="removed")out.body="Mensagem removida pela moderação.";
     if(out.kind==="guild_invite")out.invite=inviteView(me,r.ref_id);
     if(out.kind==="squad_invite")out.squad=require("./squads").chatInviteView(me,r.ref_id);
@@ -292,21 +292,25 @@ const INVITE_TTL=KEEP_MS;        // convite de guilda pelo chat vale o mesmo tem
 // Links só de sites conhecidos: golpe e convite de outro servidor ficam de fora.
 // Reforço mínimo (auditoria, 2026-12-06), com a mesma lista de finais e de sites. O texto é conferido como veio
 // (igual antes) e também como o navegador lê um endereço, só para conferir:
-// - letra disfarçada vira a normal: largura cheia, letra matemática estilizada e letra em círculo (NFKC só nesses
-//   blocos; o ordinal U+00BA/U+00AA e o expoente U+00B2 fazem parte da conversa, como em "1o.Pro" com o ordinal);
+// - letra disfarçada vira a normal: largura cheia, letra matemática estilizada (com os símbolos U+2100-214F que
+//   completam esses alfabetos), letra em círculo, algarismo romano, ligadura, U+017F e unidade em quadrado (NFKC só
+//   nesses blocos). O ordinal U+00BA/U+00AA e o expoente U+00B2 fazem parte da conversa ("1o.Pro" com o ordinal): o
+//   ordinal só vira letra entre duas letras ("golpe.c"+ordinal+"m"). Letra miúda (U+1D2C...) fica como está: "kkk"
+//   miúdo é comum no chat;
 // - os códigos %XX viram o caractere ("golpe%2ecom"), como o navegador faz no endereço;
 // - os pontos U+3002, U+FF0E e U+FF61 viram "." e "\" vira "/";
 // - os invisíveis (Default_Ignorable_Code_Point: U+200B, U+202E, U+FE0F, U+3164...) são removidos e trocados por espaço.
 // Barra se qualquer jeito acusar: nada que barrava antes passa. O endereço também acaba em pontuação ou emoji:
 // "golpe.com," e "golpe.com." barram como "golpe.com agora" já barrava; "algo.função" continua passando.
 const SAFE_HOSTS=["blackholecup.com.br","youtube.com","youtu.be","twitch.tv","tiktok.com","instagram.com","x.com","twitter.com","kick.com"];
-const LINK=/(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|ly|me|br|app|site|link|shop|top|ru|cc|tv|be|co|info|online|store|click|live|biz|gl|to|vip|pro|fun))(?![\p{L}\p{M}\p{N}_-])/gu;
+const LINK=/(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|ly|me|br|app|site|link|shop|top|ru|cc|tv|be|co|info|online|store|click|live|biz|gl|to|vip|pro|fun))(?![\p{L}\p{M}\p{N}_\u2010\u2011-])/gu;
 const INVISIBLE=/\p{Default_Ignorable_Code_Point}/gu;
-const DISFARCE=/[\u2024\u2460-\u24ff\ufe52\uff01-\uff5e\u{1d400}-\u{1d7ff}\u{1f100}-\u{1f1ff}]/gu;
+const DISFARCE=/[\u017f\u2024\u2100-\u214f\u2160-\u2188\u2460-\u24ff\u3380-\u33ff\ufb00-\ufb06\ufe52\uff01-\uff5e\u{1d400}-\u{1d7ff}\u{1f100}-\u{1f1ff}]/gu;
 const PERCENT=/(?:%[0-9a-f]{2})+/gi;
 const decodePercent=run=>{try{return decodeURIComponent(run);}catch{return run;}};
 function checkLinks(text){
-  const base=String(text).replace(PERCENT,decodePercent).replace(DISFARCE,c=>c.normalize("NFKC")).toLowerCase()
+  const base=String(text).replace(PERCENT,decodePercent).replace(DISFARCE,c=>c.normalize("NFKC"))
+    .replace(/(?<=[a-z])[\u00aa\u00ba](?=[a-z])/gi,c=>c.normalize("NFKC")).toLowerCase()
     .replace(/[\u3002\uff0e\uff61]/g,".").replace(/\\/g,"/");
   for(const variant of [String(text).toLowerCase(),base.replace(INVISIBLE,""),base.replace(INVISIBLE," ")])
     for(const m of variant.matchAll(LINK)){

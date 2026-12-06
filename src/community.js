@@ -263,7 +263,7 @@ function verifiedAccounts(){
 }
 /** Busca contas por nome, @usuário ou ID do Discord (até 20), para o painel. */
 function searchAccounts(query){
-  const q=String(query||"").trim().replace(/^@/,"").slice(0,80);
+  const q=semDirecao(query).trim().replace(/^@/,"").slice(0,80);
   if(q.length<2) return [];
   const like="%"+q.replace(/[\\%_]/g,m=>"\\"+m)+"%";
   return store.all("SELECT discord_id,display_name,username,profile_json FROM user_accounts WHERE discord_id=? OR display_name LIKE ? ESCAPE '\\' OR username LIKE ? ESCAPE '\\' ORDER BY display_name COLLATE NOCASE LIMIT 20",q,like,like)
@@ -386,7 +386,7 @@ function guildsFor(discordId) {
  */
 function guildsByGame(gameId,{search="",limit=48}={}){
   const selected=games.requireGame(gameId,{allowLegacy:true});
-  const term=String(search==null?"":search).replace(/[\u0000-\u001f]+/g," ").trim().slice(0,40);
+  const term=semDirecao(search).replace(/[\u0000-\u001f]+/g," ").trim().slice(0,40);
   const like="%"+term.replace(/[\\%_]/g,ch=>"\\"+ch)+"%";
   const idTerm=/^#?\d{1,9}$/.test(term)?Number(term.replace("#","")):-1;
   return store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,g.logo_url,g.owner_discord_id,

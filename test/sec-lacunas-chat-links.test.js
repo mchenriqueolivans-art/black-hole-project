@@ -303,7 +303,13 @@ const CONTORNOS=[
   "https://golpe%E3%80%82com/premio","golpe%2Egg/x","acesse golpe%2ecom agora",
   // Letra matemática estilizada e letra em círculo (o navegador lê como letra normal).
   "\u{1d420}\u{1d428}\u{1d425}\u{1d429}\u{1d41e}.\u{1d41c}\u{1d428}\u{1d426}","\u24d6\u24de\u24db\u24df\u24d4.\u24d2\u24de\u24dc",
-  "https://\u{1d420}\u{1d428}\u{1d425}\u{1d429}\u{1d41e}.\u{1d42d}\u{1d428}\u{1d429}/x"
+  "https://\u{1d420}\u{1d428}\u{1d425}\u{1d429}\u{1d41e}.\u{1d42d}\u{1d428}\u{1d429}/x",
+  // Símbolos que completam os alfabetos estilizados (U+2100-214F), romanos, U+017F, ligadura e unidade em quadrado.
+  "entra no golpe.\u{1d4b8}\u2134\u{1d4c2} pra ganhar skin","\u210a\u2134\u{1d4c1}\u{1d4c5}\u212f.\u{1d4b8}\u2134\u{1d4c2}",
+  "golpe.\u2102\u{1d546}\u{1d544}","golpe.\u{1d460}\u210e\u{1d45c}\u{1d45d}","golpe.\u212d\u{1d512}\u{1d510}","golpe.\u217do\u217f",
+  "golpe.\u017fite","golpe.\ufb06ore","golpe.\u33c4",
+  // Ordinal entre letras faz papel de letra.
+  "golpe.c\u00bam","golpe.t\u00bap/x"
 ];
 // Links dos sites liberados continuam passando, também com pontuação no fim ou escritos de outro jeito.
 const LIBERADOS=[
@@ -312,7 +318,7 @@ const LIBERADOS=[
   "https://www\uff0eyoutube\uff0ecom/watch?v=1","https:\\\\twitch.tv\\canal"
 ];
 // Frase normal com acento logo depois do final continua passando ("fun" de "função", "pro" de "proíbe").
-const ACENTO=["Erro.Função não existe","Isso.Proíbe trapaça","algo.função","Ok.Começa às 20h","Fim.Toró de kill",
+const ACENTO=["ok.co\u2010op hoje","Bora.Co\u2011op?","Erro.Função não existe","Isso.Proíbe trapaça","algo.função","Ok.Começa às 20h","Fim.Toró de kill",
   "1\u00ba.lugar","ganhamos a 3\u00aa queda!","boa \u2764\ufe0f\u200d\ud83d\udd25 time"];
 const PONTUACAO=[",",".","!","?",")",";",":","'","\"","\u2026","\u{1f525}","%","*"];
 
