@@ -1027,6 +1027,17 @@ const MIGRATIONS=Object.freeze([
     // (hidra_file_sightings), não no arquivo global (hidra_files.signer fica ''). Assim a tela do jogador, as regras
     // e o cofre mostram a assinatura certa sem um PC poder "assinar" o arquivo para todos.
     up:db=>db.exec(`ALTER TABLE hidra_file_sightings ADD COLUMN signer TEXT NOT NULL DEFAULT '';`)
+  },
+  {
+    version:47,
+    name:"auditoria_indices_de_leitura",
+    // 2026-12-06 (otimização do servidor): audit_logs não tinha índice e cada leitura varria a tabela inteira
+    // (~25 ms com 153 mil linhas no banco de medição). As leituras quentes: a sala do campeonato pergunta a cada 2 s
+    // se o campeonato começou (squads.cupStarted/healRoom, por entity_id+created_at), o Cofre confere estorno
+    // (event+actor+created_at), o Hermes conta ativações da semana e o relógio de 60 s zera a auditoria do Hidra
+    // (event+created_at). Custo: cada INSERT na auditoria grava 2 índices a mais (medido 0,82 → 0,86 ms, no ruído).
+    up:db=>db.exec(`CREATE INDEX IF NOT EXISTS audit_logs_event_time ON audit_logs(event,created_at);
+      CREATE INDEX IF NOT EXISTS audit_logs_entity_time ON audit_logs(entity_id,created_at);`)
   }
 ]);
 

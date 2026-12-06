@@ -1558,8 +1558,10 @@ function playerDetail(discordId,now=Date.now()){
 // Só eventos hidra.*: pagamentos e pontuação ficam. Brasília = UTC-3 (sem horário de verão desde 2019).
 const DAY_MS=24*60*60*1000,BRT_MS=3*60*60*1000;
 const lastMidnightBrt=now=>Math.floor((now-BRT_MS)/DAY_MS)*DAY_MS+BRT_MS;
+// Faixa event>='hidra.' AND event<'hidra/' ('/' vem logo depois de '.') = "começa com hidra.", e usa o índice
+// audit_logs_event_time (LIKE não usa). Todo evento do Hidra é gravado em minúsculas (teste em opt-servidor.test.js).
 function auditMidnight(now=Date.now()){
-  return Number(store.run("DELETE FROM audit_logs WHERE event LIKE 'hidra.%' AND created_at<?",
+  return Number(store.run("DELETE FROM audit_logs WHERE event>='hidra.' AND event<'hidra/' AND created_at<?",
     new Date(lastMidnightBrt(now)).toISOString().slice(0,19).replace("T"," ")).changes||0);
 }
 const BANNED_IDS="SELECT discord_id FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND discord_id IS NOT NULL";
