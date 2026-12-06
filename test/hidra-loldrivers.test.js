@@ -65,3 +65,16 @@ test("cheat recompilado: dois programas comuns parecidos só anotam; parecido co
   rows=hidra.findings({status:"all",discordId:p.id}).filter(f=>f.code==="FINGERPRINT_NEAR"&&f.severity==="medium");
   assert.equal(rows.length,1);assert.equal(rows[0].label,"Parecido com um cheat conhecido");
 });
+
+test("gravidade calma: relógio e limpeza leves fora do jogo, médio com jogo, grave na análise; cheat segue grave",()=>{
+  const p=pc();const id=p.device().id;const now=Date.now();
+  const send=(code,label,detail)=>hidra.addFindings(p.device(),{findings:[{code,severity:"high",label,detail}]},{now});
+  const sev=code=>store.row("SELECT severity FROM hidra_findings WHERE device_id=? AND code=? ORDER BY id DESC LIMIT 1",id,code).severity;
+  send("TIME_CHANGED","Relógio mudado","a");assert.equal(sev("TIME_CHANGED"),"low");
+  send("CLEANUP_BURST","Muitos arquivos apagados","b");assert.equal(sev("CLEANUP_BURST"),"low");
+  send("HASH_MATCH","Cheat conhecido","c");assert.equal(sev("HASH_MATCH"),"high");
+  store.run("UPDATE hidra_devices SET game_id='valorant' WHERE id=?",id);
+  send("CLEANUP_BURST","Muitos arquivos apagados","b2");assert.equal(sev("CLEANUP_BURST"),"medium");
+  store.run("UPDATE hidra_devices SET review_from=?,review_until=? WHERE id=?",now-60000,now+600000,id);
+  send("CLEANUP_BURST","Muitos arquivos apagados","b3");assert.equal(sev("CLEANUP_BURST"),"high");
+});

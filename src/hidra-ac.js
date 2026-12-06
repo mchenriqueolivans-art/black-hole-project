@@ -931,6 +931,20 @@ function cleanupAt(deviceId,code,detail,reviewFrom,now){
   return null;
 }
 /** {severity,label,detail} depois de olhar a análise e o jogo aberto. row = linha atual do aparelho. */
+/*
+ * Dono, 2026-12-06: "muito aviso de cheater grave em coisa fútil... troca de horário ou arquivos deletados podiam ser
+ * leves; assim fica confuso pra quem tá de fora". Antes de qualquer outra regra:
+ *  - limpeza de rastros (relógio, registro do Windows, diário do disco, Prefetch, arquivos apagados) entra LEVE;
+ *    weighCleanup logo abaixo sobe para médio com o jogo aberto e para grave durante a análise da staff (como antes);
+ *  - aviso de prova fraca (aba Manual: "fraca") nunca passa de leve.
+ * Cheat reconhecido (arquivo, programa, driver, injeção) não muda.
+ */
+function calm(code,severity){
+  if(severity==="info")return severity;
+  if(CLEANUP_CODES.has(code))return "low";
+  let forca="";try{forca=require("../web/components/hidra-explica").EXPLAIN[code]?.[0]||"";}catch{/* sem tabela */}
+  return forca==="fraca"&&severity!=="low"?"low":severity;
+}
 function weighCleanup(row,code,severity,label,detail,now){
   if(!row||!isCleanup(code,label))return {severity,label,detail};
   const from=Number(row.review_from||0),until=Number(row.review_until||0);
@@ -1173,11 +1187,11 @@ function addFindings(device,body,{now=Date.now()}={}){
     for(const f of list){
       const code=String(f?.code||"");
       if(!FINDING_CODES.has(code))continue;
-      let severity=SEVERITIES.includes(f?.severity)?f.severity:"medium";
+      let severity=calm(code,SEVERITIES.includes(f?.severity)?f.severity:"medium");
       let label=clip(f?.label,80),detail=clip(f?.detail,300);
       const rawLabel=label,rawDetail=detail;
       if(!code.startsWith("APP_")&&!NEVER_TRUSTED.has(code)&&trustedPath(detail))continue; // o próprio Hidra e o Otimizador BLACK HOLE
-      if(code==="EVENTLOG_CLEARED"&&severity==="high"&&clearedBeforeActivation(device,detail)){
+      if(code==="EVENTLOG_CLEARED"&&severity!=="info"&&clearedBeforeActivation(device,detail)){
         severity="low";label="Registros limpos antes de ativar o Hidra";
         detail=clip(detail+" — antes de ativar o Hidra neste PC (pode ser o otimizador)",300);
       }
