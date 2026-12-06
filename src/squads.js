@@ -155,7 +155,8 @@ function createFromSaved(me,tournamentId){
 function joinByCode(me,code){
   return store.tx(()=>{
     const r=roomByCode(code);
-    if(!r)fail("Código de sala não encontrado ou sala fechada.");
+    // badCode: só este erro (código que não existe) conta no limite de tentativas da rota.
+    if(!r){const error=new Error("Código de sala não encontrado ou sala fechada.");error.expose=true;error.status=400;error.badCode=true;throw error;}
     if(memberOf(r.id,me))return r;
     const t=openTournament(r.tournament_id);
     if(social.isBlocked(me,r.captain_id))fail("Não foi possível entrar nesta sala.");
