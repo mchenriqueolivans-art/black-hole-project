@@ -281,8 +281,9 @@ test("codigos novos aceitos, com teto de gravidade; nenhum bane sozinho",()=>{
   const r=hidra.addFindings(p.device(),{findings});
   assert.equal(r.accepted,NEW_CODES.length,"o site antigo jogava fora estes codigos");
   const got=Object.fromEntries(hidra.findings({status:"all",discordId:p.id}).map(f=>[f.code,f.severity]));
-  assert.equal(got.DATA_USAGE_MATCH,"medium");assert.equal(got.DATA_USAGE_GONE,"medium");
-  assert.equal(got.PE_STAMP_MATCH,"medium");assert.equal(got.RANDOM_NAME_EXE,"medium");
+  // Dono, 2026-12-06: prova "fraca" (aba Manual) nunca passa de leve: programa apagado e nome aleatorio.
+  assert.equal(got.DATA_USAGE_MATCH,"medium");assert.equal(got.DATA_USAGE_GONE,"low");
+  assert.equal(got.PE_STAMP_MATCH,"medium");assert.equal(got.RANDOM_NAME_EXE,"low");
   assert.equal(got.NTFS_USN_CREATED,"low");
   // Dono, 2026-12-06: limpeza de rastros entra leve; so sobe com o jogo aberto ou durante a analise da staff.
   assert.equal(got.NTFS_USN_DELETED,"low","limpeza entra leve fora da analise");
