@@ -22,11 +22,15 @@ public static class Autostart
             return "o Hidra não está instalado em Arquivos de Programas";
         }
         var args = AutostartTask.ActionArguments(server);
+        // Lancador nativo ao lado do exe instalado: o Hidra elevado ja nasce sem CORECLR_*/DOTNET_* (profiler do .NET
+        // carrega antes do Main). Sem lancador, abre o exe como antes. Tarefa antiga com o outro comando e recriada.
+        var launcher = BuildInfo.TestManifest ? null : Launcher.Prepare(exe);
+        var command = InstallRules.TaskCommand(exe, launcher is not null, BuildInfo.TestManifest);
         string user;
         using (var id = WindowsIdentity.GetCurrent()) user = id.Name;
-        return EnsureTask(AutostartTask.TaskName, exe, args, () => AutostartTask.BuildXml(exe, args, user))
-               ?? EnsureTask(AutostartTask.GuardTaskName, exe, (args + " --guard").Trim(),
-                   () => AutostartTask.BuildGuardXml(exe, args, user, DateTime.Now.AddMinutes(1)));
+        return EnsureTask(AutostartTask.TaskName, command, args, () => AutostartTask.BuildXml(command, args, user))
+               ?? EnsureTask(AutostartTask.GuardTaskName, command, (args + " --guard").Trim(),
+                   () => AutostartTask.BuildGuardXml(command, args, user, DateTime.Now.AddMinutes(1)));
     }
 
     private static string? EnsureTask(string name, string exe, string expectedArgs, Func<string> xml)

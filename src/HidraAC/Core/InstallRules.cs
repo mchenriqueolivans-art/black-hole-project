@@ -22,6 +22,20 @@ public static class InstallRules
 
     public static string InstalledExe(string programFiles) => Path.Combine(programFiles, DirName, ExeName);
 
+    /// <summary>Lancador nativo (launcher/launcher.c): limpa o ambiente do .NET e abre o HidraAC.exe da mesma pasta.</summary>
+    public const string LauncherName = "HidraAC-Iniciar.exe";
+
+    /// <summary>Lancador ao lado do exe: "C:\Program Files\HidraAC\HidraAC-Iniciar.exe".</summary>
+    public static string LauncherPath(string exe) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exe))!, LauncherName);
+
+    /// <summary>
+    /// O que as tarefas agendadas abrem (seguranca, 2026-12-06): o lancador quando ele esta ao lado do exe instalado
+    /// (o processo elevado ja nasce sem CORECLR_*/DOTNET_*: o profiler do .NET nunca carrega); senao o exe, como antes
+    /// (pacote sem lancador). Build de teste: sempre o exe.
+    /// </summary>
+    public static string TaskCommand(string exe, bool launcherReady, bool testBuild)
+        => launcherReady && !testBuild ? LauncherPath(exe) : exe;
+
     public static InstallAction Decide(string currentExe, string installedExe, bool isAdmin, bool testBuild, bool singleFile,
         bool installedExists, Version? current, Version? installed, Func<bool> sameContent)
     {

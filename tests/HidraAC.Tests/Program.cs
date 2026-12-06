@@ -315,6 +315,7 @@ R23FechamentoTests.Run(t);
 R24CofreTests.Run(t);
 R25AtualizacaoTests.Run(t);
 R26SegurancaTests.Run(t);
+R27LancadorTests.Run(t);
 
 return t.Finish();
 

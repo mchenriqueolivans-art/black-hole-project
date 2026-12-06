@@ -119,7 +119,11 @@ public static class AutostartTask
     public static IReadOnlyList<string> QueryArgs(string? name = null) => new[] { "/Query", "/TN", name ?? TaskName, "/XML" };
     public const string GuardTaskName = "Hidra AC Guarda";
 
-    /// <summary>A tarefa existente aponta para outro exe/argumentos (ou e ilegivel)? Entao recria.</summary>
+    /// <summary>
+    /// A tarefa existente aponta para outro comando/argumentos (ou e ilegivel)? Entao recria. 'exePath' e o comando
+    /// esperado (<see cref="InstallRules.TaskCommand"/>): tarefa antiga que abre o HidraAC.exe direto migra para o
+    /// lancador quando ele chega, e volta para o exe se um pacote sem lancador o deixar faltando.
+    /// </summary>
     public static bool NeedsUpdate(string? existingXml, string exePath, string arguments)
     {
         if (string.IsNullOrWhiteSpace(existingXml)) return true;

@@ -14,9 +14,12 @@ public enum RuntimeEnvAction
 /// Seguranca (2026-12-06): variaveis de ambiente do .NET que poem codigo de outra pessoa dentro do Hidra elevado
 /// antes do Main (profiler do CLR, startup hook, JIT/GC alternativo) ou abrem porta de diagnostico / gravam arquivo
 /// onde o atacante quiser. A tarefa agendada roda o Hidra elevado com o ambiente do usuario (HKCU\Environment), que
-/// qualquer programa sem admin altera. StartupHookSupport=false no csproj ja desliga o DOTNET_STARTUP_HOOKS; o
-/// profiler nao tem chave, entao o Hidra elevado que acha essas variaveis se reabre sem elas e o SelfCheck manda
-/// SELF_TAMPER. Variaveis comuns de quem programa (DOTNET_ROOT, DOTNET_CLI_TELEMETRY_OPTOUT...) nao contam.
+/// qualquer programa sem admin altera. StartupHookSupport=false no csproj ja desliga o DOTNET_STARTUP_HOOKS. O
+/// profiler carrega ANTES do Main, entao quem fecha essa porta e o lancador nativo (launcher/, Platform/Launcher.cs):
+/// as tarefas abrem o Hidra por ele e o processo elevado ja nasce sem essas variaveis. Estas regras sao so a segunda
+/// camada: o Hidra elevado que ainda acha as variaveis se reabre sem elas e o SelfCheck manda SELF_TAMPER (sem o
+/// lancador, a DLL do profiler ja rodou quando isso acontece). Variaveis comuns de quem programa (DOTNET_ROOT,
+/// DOTNET_CLI_TELEMETRY_OPTOUT...) e sobra de agente APM (CORECLR_PROFILER sem o interruptor ligado) nao contam.
 /// </summary>
 public static class RuntimeEnvRules
 {

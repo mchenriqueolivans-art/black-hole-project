@@ -228,7 +228,8 @@ public static class Guard
 
 /// <summary>
 /// Seguranca (2026-12-06): Hidra elevado (inclusive o --guard da tarefa) com variavel do .NET que carrega codigo
-/// (profiler, startup hook...) nao segue: reabre sem elas e sai. Regras em <see cref="RuntimeEnvRules"/>.
+/// (profiler, startup hook...) nao segue: reabre sem elas e sai. Segunda camada: o profiler carrega antes do Main,
+/// quem impede de verdade e o lancador nativo (<see cref="Launcher"/>). Regras em <see cref="RuntimeEnvRules"/>.
 /// </summary>
 public static class RuntimeEnvGuard
 {

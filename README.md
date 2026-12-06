@@ -237,11 +237,24 @@ O contrato com o servidor está em [`docs/PROTOCOLO.md`](docs/PROTOCOLO.md).
   leves (LOG a cada 10 min, parcial somado, code page do sistema). Ver `docs/PROTOCOLO.md`, v1.16 · parte 4.
 - **Sempre como administrador**: o exe pede administrador; se abrir sem, ele se relança com UAC
   (uma vez só, marcado com `--elevado`). Recusou o UAC = mensagem e fecha.
-- **Ambiente do .NET limpo (segurança, 2026-12-06)**: o exe sai com `StartupHookSupport=false` (o runtime ignora
-  `DOTNET_STARTUP_HOOKS`). Elevado (inclusive o `--guard` da tarefa), se achar no ambiente variável que carrega
-  código no .NET (profiler `CORECLR_*`/`COR_PROFILER*`, `DOTNET_STARTUP_HOOKS`, JIT/GC alternativo, porta de
-  diagnóstico), não segue: reabre sem as variáveis do runtime (marcado com `--ambiente-limpo`, uma vez só) e a
-  varredura manda `SELF_TAMPER` "Ambiente do .NET adulterado". `DOTNET_ROOT` e afins de quem programa não contam.
+- **Ambiente do .NET limpo (segurança, 2026-12-06)**: qualquer programa da conta grava variáveis em
+  `HKCU\Environment` sem admin, e as tarefas rodam o Hidra elevado com esse ambiente. O runtime .NET carrega a DLL
+  do profiler (`CORECLR_ENABLE_PROFILING` + `CORECLR_PROFILER_PATH`) **antes do Main**, então o Hidra não consegue
+  se limpar sozinho depois. Por isso:
+  - **Lançador nativo** `HidraAC-Iniciar.exe` (`launcher/`): vem embutido no exe único, o Hidra instalado grava ele
+    em `%ProgramFiles%\HidraAC` e as duas tarefas passam a abri-lo (tarefa antiga que abria o `HidraAC.exe` é
+    recriada na próxima abertura). Ele não lê nada do .NET, carrega DLLs só do System32, apaga `CORECLR_*`,
+    `COREHOST_*`, `DOTNET_*`, `COMPlus_*`, `COR_ENABLE_PROFILING` e `COR_PROFILER*` e abre o `HidraAC.exe` da mesma
+    pasta com os mesmos argumentos (sem console; com `--guard` nunca mostra janela de erro). Pacote sem o lançador:
+    as tarefas abrem o `HidraAC.exe` direto, como antes, e **a variante do profiler continua aberta**.
+  - O exe sai com `StartupHookSupport=false` (o runtime ignora `DOTNET_STARTUP_HOOKS`).
+  - Segunda camada (só detecta, não impede): elevado, se o Hidra achar no ambiente o profiler ligado
+    (`CORECLR_ENABLE_PROFILING`, `CORECLR_ENABLE_NOTIFICATION_PROFILERS` ou `COR_ENABLE_PROFILING` diferente de
+    zero), `DOTNET_STARTUP_HOOKS`, JIT/GC alternativo ou porta de diagnóstico, reabre sem as variáveis do runtime
+    (marcado com `--ambiente-limpo`, uma vez só) e a varredura manda `SELF_TAMPER` "Ambiente do .NET adulterado".
+    Quando isso acontece sem o lançador, a DLL do profiler já rodou no primeiro processo. `DOTNET_ROOT`, telemetria
+    do SDK e sobra de agente APM (`CORECLR_PROFILER`/`*_PATH` sem o interruptor ligado) não contam.
+  - Ainda sem lançador: abrir o `HidraAC.exe` baixado na mão (primeira instalação) pelo UAC.
 - **Abrir junto com o Windows** (ligado por padrão, interruptor na janela): depois de parear, cria a
   tarefa agendada "Hidra AC" (no logon do usuário, privilégios mais altos, sem UAC, sem limite de tempo,
   não para na bateria). Se o exe mudar de lugar, a tarefa é atualizada na próxima abertura. "Desconectar
@@ -330,6 +343,16 @@ src/HidraAC/bin/Debug/net8.0-windows/HidraAC.exe --selftest
 O `--selftest` também tira um print de teste e grava em `%TEMP%\hidra-selftest-print.jpg` (só no PC, não envia).
 
 ## Como publicar (um único HidraAC.exe)
+
+**Antes do publish, gere o lançador** (precisa do Visual Studio 2022 com "Desenvolvimento para desktop com C++"):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File launcher\build-launcher.ps1
+```
+
+Sai `launcher/bin/HidraAC-Iniciar.exe`, que o publish embute dentro do `HidraAC.exe` (continua um arquivo só para
+baixar; as partes e o índice não mudam). Sem esse passo o publish avisa ("pacote sai SEM o lançador") e o Hidra
+funciona como antes, só que sem a proteção do profiler (ver "Ambiente do .NET limpo").
 
 ```bash
 dotnet publish src/HidraAC/HidraAC.csproj -c Release -r win-x64 \

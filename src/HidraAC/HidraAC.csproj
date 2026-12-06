@@ -74,6 +74,18 @@
     <EmbeddedResource Include="../../assets/hidra-icon-256.png" LogicalName="HidraAC.icon256.png" Condition="Exists('../../assets/hidra-icon-256.png')" />
     <EmbeddedResource Include="Assets/hidra.ico" LogicalName="HidraAC.hidra.ico" Condition="Exists('Assets/hidra.ico')" />
   </ItemGroup>
+  <!--
+    Seguranca (2026-12-06): lancador nativo (launcher/launcher.c) embutido no exe unico. Gerar com
+    launcher/build-launcher.ps1 ANTES do publish; o Hidra instalado grava ele em Arquivos de Programas\HidraAC e as
+    tarefas passam a abri-lo (o profiler do .NET nunca carrega no Hidra elevado). Sem ele, tudo funciona como antes.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../launcher/bin/HidraAC-Iniciar.exe" LogicalName="HidraAC.launcher.exe" Condition="Exists('../../launcher/bin/HidraAC-Iniciar.exe')" />
+  </ItemGroup>
+  <Target Name="HidraAvisaSemLancador" BeforeTargets="Build" Condition="'$(PublishSingleFile)' == 'true' And !Exists('../../launcher/bin/HidraAC-Iniciar.exe')">
+    <Warning Text="Hidra: launcher/bin/HidraAC-Iniciar.exe nao existe; este pacote sai SEM o lancador (rode launcher/build-launcher.ps1 antes do publish)." />
+  </Target>
+
   <PropertyGroup Condition="Exists('Assets/hidra.ico')">
     <ApplicationIcon>Assets/hidra.ico</ApplicationIcon>
   </PropertyGroup>
