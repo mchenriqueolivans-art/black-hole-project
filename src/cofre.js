@@ -129,12 +129,16 @@ function lock(token){if(token)unlocked.delete(sha(token));}
 /* ---------- decisões (cada uma pede a senha) ---------- */
 const id=v=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<1)fail("Pedido inválido.","invalido");return n;};
 /**
- * Por que NÃO pagar o saque desta pessoa agora (null = pode pagar). Depósito estornado na conta ou
- * saldo negativo (o próprio saque já está descontado) travam o pagamento.
+ * Por que NÃO pagar o saque desta pessoa agora (null = pode pagar). Depósito estornado nos últimos
+ * ESTORNO_DIAS dias ou saldo negativo (o próprio saque já está descontado) travam o pagamento.
+ * O estorno antigo solta sozinho (rodada 2, 2026-12-06): o saldo já desconta o depósito estornado, e a
+ * perda real (saldo negativo) continua travada pela segunda regra. A data vem da auditoria do estorno.
  */
+const ESTORNO_DIAS=90;
 function payoutRisk(discordId){
-  if(store.row("SELECT 1 x FROM wallet_deposits WHERE discord_id=? AND status='reversed'",String(discordId)))
-    return {code:"estorno",message:"Essa conta tem depósito estornado. Não pague este saque."};
+  if(store.row(`SELECT 1 x FROM audit_logs WHERE event='wallet.deposit.reversed' AND actor=?
+    AND created_at>=datetime('now',?) LIMIT 1`,String(discordId),`-${ESTORNO_DIAS} days`))
+    return {code:"estorno",message:`Essa conta teve depósito estornado nos últimos ${ESTORNO_DIAS} dias. Não pague este saque.`};
   if(referrals.balance(String(discordId)).available<0)
     return {code:"saldo-negativo",message:"O saldo dessa conta fica negativo com este saque. Não pague."};
   return null;

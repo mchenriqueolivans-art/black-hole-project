@@ -67,7 +67,8 @@ function joinWithCode(ctx){
   const wait=codeWait(keys,now);
   if(wait)throw new HttpError(429,"rate_limited",`Muitas tentativas de código erradas. Aguarde ${Math.max(1,Math.ceil(wait/60000))} min e tente de novo.`);
   try{return {room_id:squads.joinByCode(me(ctx),body(ctx).codigo).id};}
-  catch(error){codeFailed(keys,now);throw error;}
+  // Só código inexistente conta: "sala cheia", "já está em outra sala" etc. vêm com o código CERTO.
+  catch(error){if(error&&error.badCode)codeFailed(keys,now);throw error;}
 }
 
 const SOCIAL_ROUTES=[

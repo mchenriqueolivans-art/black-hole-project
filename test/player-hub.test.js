@@ -96,6 +96,19 @@ test("@nick nasce sozinho do nome do Discord, sem repetir, e não dá para ficar
   assert.throws(()=>hub.setHandle(a,""),/sempre no ar/);
 });
 
+test("rodada 2: @ antigo com parte reservada pode ser salvo de novo; trocar para outro reservado continua barrado",()=>{
+  const id="7777777777777777774";
+  community.syncDiscordProfile({id,username:"pedro_x",global_name:"Pedro"});
+  hub.hub(id);
+  // @ criado antes da lista nova de reservados.
+  store.run("UPDATE player_hub SET handle='pedro_suporte' WHERE discord_id=?",id);
+  assert.equal(hub.setHandle(id,"@Pedro_Suporte"),"pedro_suporte","salvar sem mudar nada não dá erro");
+  assert.equal(hub.byHandle("pedro_suporte"),id);
+  assert.throws(()=>hub.setHandle(id,"pedro_staff"),/reservado/,"trocar para outro reservado é recusado");
+  assert.equal(hub.setHandle(id,"pedro.novo"),"pedro.novo");
+  assert.throws(()=>hub.setHandle(id,"pedro_suporte"),/reservado/,"depois de trocar, não volta para o reservado");
+});
+
 test("links: só https, até 6, e a página pública conta visita e clique (o dono não conta)",async()=>{
   const me=await login(meId);
   const bad=await post("/perfil/links",me,[["link_t_1","Loja"],["link_u_1","http://inseguro.com"]]);

@@ -76,3 +76,21 @@ test("os formulários mandam só a chave no redirecionamento",async()=>{
   const link=await post("/perfil/links",{link_t_1:"Loja",link_u_1:"http://inseguro.com"});
   assert.equal(link.headers.get("location"),"/minha-conta/configuracoes?erro=link-https#links");
 });
+
+test("saque acima do valor sacável (depósito na carência) cai na chave carencia, e a página mostra só o sacável",async()=>{
+  delete process.env.WALLET_HOLD_DAYS;
+  const other="8100000000000000002";
+  community.syncDiscordProfile({id:other,username:"flash_amigo",global_name:"Amigo"});
+  store.run("INSERT INTO referral_rewards(discord_id,kind,source_discord_id,level,affiliate_level,amount_cents) VALUES(?,?,?,?,?,?)",me,"affiliate",other,1,null,1500);
+  // Depósito de R$ 50 aprovado agora: entra no saldo, mas ainda está na carência.
+  store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,?,?,datetime('now'))",me,5000,"approved");
+  const html=await page("/afiliados");
+  assert.match(html,/Disponível: <b>R\$\s?15,00<\/b>/,"o modal mostra o sacável, não os R$ 65");
+  assert.match(html,/id="aff-amount"[^>]*value="15"/,"o campo vem com o sacável");
+  assert.match(html,/Dá para sacar agora até R\$\s?15,00\. Depósito só pode ser sacado 7 dias depois/);
+  const r=await post("/afiliados/saque",{amount:"65",pix_key:"52998224725"});
+  assert.equal(r.headers.get("location"),"/afiliados?erro=carencia");
+  const erro=await page("/afiliados?erro=carencia");
+  assert.match(erro,/Dinheiro depositado só pode ser sacado alguns dias depois do depósito/);
+  assert.doesNotMatch(erro,/Não foi possível pedir o saque/);
+});

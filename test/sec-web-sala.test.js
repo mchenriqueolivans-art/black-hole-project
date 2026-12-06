@@ -60,6 +60,18 @@ test("sala nova tem código de 8 caracteres; código antigo de 4 continua entran
   assert.equal(squads.joinByCode(oldMate,"bh-ab2c").id,legacy.id,"código antigo de 4 ainda vale");
 });
 
+test("recusa com o código CERTO (já está em outra sala) não conta no limite de tentativas",async()=>{
+  const t=cup(),cap=user(),me=user();
+  const alvo=squads.createRoom(cap,t.id,"Alvo certo");
+  squads.createRoom(me,t.id,"Minha sala");
+  const who=session(me);
+  for(let i=0;i<12;i++){
+    const r=await join(who,squads.room(alvo.id).code);
+    assert.equal(r.status,400,"tentativa "+i);
+    assert.match((await r.json()).message,/já está em uma sala ou equipe deste campeonato/);
+  }
+});
+
 test("tentativas erradas de código têm limite por conta",async()=>{
   const who=session(user());
   for(let i=0;i<10;i++){

@@ -61,6 +61,29 @@ async function startDeposit(discordId,amount,{mp=require("./mercadopago")}={}){
   return {url:checkout.url,id};
 }
 
+/*
+ * Estorno de depósito já gasto na loja (segurança, 2026-12-06): se o saldo fica negativo, os pedidos
+ * pagos com a carteira DEPOIS da confirmação desse depósito são revogados, do mais novo para o mais
+ * antigo, até o saldo voltar a 0 ou mais (a licença sai junto e o gasto volta ao saldo). Roda dentro
+ * da transação do estorno. Se ainda faltar saldo, fica registrado na auditoria para o dono ver.
+ */
+function revokeSpentDeposit(dep){
+  const licensing=require("./licensing");
+  const revoked=[];
+  if(referrals.balance(dep.discord_id).available>=0)return revoked;
+  const spends=store.all(`SELECT order_id FROM wallet_spends WHERE discord_id=? AND reverted_at IS NULL
+    AND created_at>=COALESCE(?,created_at) ORDER BY id DESC`,String(dep.discord_id),dep.approved_at||null);
+  for(const s of spends){
+    if(referrals.balance(dep.discord_id).available>=0)break;
+    licensing.revokeForOrder(s.order_id,`estorno do depósito #${dep.id}`);
+    revoked.push(Number(s.order_id));
+  }
+  const left=referrals.balance(dep.discord_id).available;
+  if(revoked.length||left<0)
+    store.audit("wallet.deposit.reversed.spent",dep.id,dep.discord_id,JSON.stringify({orders:revoked,available_cents:left}));
+  return revoked;
+}
+
 /** Webhook do Mercado Pago para referências wc-dep-N (já buscado na API oficial). */
 function applyVerifiedDeposit(payment){
   const match=DEP_REF.exec(String(payment&&payment.external_reference||""));
@@ -75,14 +98,16 @@ function applyVerifiedDeposit(payment){
   // depósito tenha sido aceito à mão no Cofre com valor diferente. Na mesma transação, os saques
   // abertos da pessoa (ainda não travados para pagamento) são recusados.
   if(["refunded","charged_back"].includes(payment.status)&&dep.status==="approved"&&dep.payment_id===paymentId){
-    const rejected=store.tx(()=>{
+    const out=store.tx(()=>{
       const done=store.run("UPDATE wallet_deposits SET status='reversed',mp_status=? WHERE id=? AND status='approved'",payment.status,dep.id);
       if(!done.changes)return null;
       store.audit("wallet.deposit.reversed",dep.id,dep.discord_id,payment.status);
-      return referrals.rejectOpenWithdrawals(dep.discord_id,"sistema:estorno",`estorno do depósito #${dep.id}`);
+      const rejected=referrals.rejectOpenWithdrawals(dep.discord_id,"sistema:estorno",`estorno do depósito #${dep.id}`);
+      return {rejected,revoked:revokeSpentDeposit(dep)};
     });
-    if(rejected===null)return {kind:"unchanged"};
-    return {kind:"deposit-reversed",deposit:dep.id,rejectedWithdrawals:rejected};
+    if(out===null)return {kind:"unchanged"};
+    return {kind:"deposit-reversed",deposit:dep.id,discordId:dep.discord_id,amountCents:dep.amount_cents,
+      rejectedWithdrawals:out.rejected,revokedOrders:out.revoked};
   }
   const receiverMismatch=Boolean(config.mpCollectorId)&&receiverId!==config.mpCollectorId;
   const financialMismatch=paid!==dep.amount_cents||payment.currency_id!=="BRL"||payment.live_mode!==(config.mpCredentialMode==="production");

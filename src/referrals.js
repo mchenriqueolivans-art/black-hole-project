@@ -148,6 +148,9 @@ function syncInvitees(discordId){
  * Carência do depósito (segurança, 2026-12-06): o dinheiro depositado pode ser GASTO no site na hora,
  * mas só pode ser SACADO depois de WALLET_HOLD_DAYS dias (padrão 7) da confirmação. Assim um Pix
  * devolvido depois (MED/estorno) não vira saque já pago. Ganhos de afiliado e prêmios não têm carência.
+ * Atenção: o MED do Pix pode chegar em até 80 dias, então 7 dias só encurtam a janela. Antes de abrir
+ * depósito para jogadores comuns (WALLET_PIX_IDS), subir WALLET_HOLD_DAYS (máximo 90).
+ * O estorno de um depósito já gasto na loja revoga os pedidos pagos com ele (wallet.revokeSpentDeposit).
  */
 function holdDays(){
   const raw=String(process.env.WALLET_HOLD_DAYS??"").trim();

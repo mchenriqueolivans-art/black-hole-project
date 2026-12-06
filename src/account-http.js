@@ -57,6 +57,8 @@ const FLASH_ERRORS={
     ["cpf-outra-conta","Esse CPF já está ligado a outra conta."],
     ["em-andamento","Você já tem um saque em andamento. Espere ele ser pago para pedir outro."],
     ["saldo","O valor é maior que o seu saldo disponível."],
+    // Texto fixo (os dias e o valor sacável aparecem na própria página, calculados no servidor).
+    ["carencia","Dinheiro depositado só pode ser sacado alguns dias depois do depósito. Até lá você pode usar esse valor no site."],
     ["falha","Não foi possível pedir o saque. Tente de novo."]
   ]),
   links:new Map([
@@ -75,7 +77,8 @@ const FLASH_MATCH={
   loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"]],
   saque:[[/^Valor inválido/,"valor"],[/^O saque mínimo/,"minimo"],[/^Informe um CPF válido/,"cpf"],
     [/^Sua conta já está ligada ao CPF/,"cpf-ligado"],[/^Esse CPF já está ligado a outra conta/,"cpf-outra-conta"],
-    [/^Você já tem um saque em andamento/,"em-andamento"],[/^O valor é maior que o seu saldo/,"saldo"]],
+    [/^Você já tem um saque em andamento/,"em-andamento"],[/^O valor é maior que o seu saldo/,"saldo"],
+    [/^Dinheiro depositado só pode ser sacado/,"carencia"]],
   links:[[/^Conta não encontrada/,"conta"],[/^Escolha um endereço/,"handle-vazio"],[/^Use de 3 a 20/,"handle-formato"],
     [/reservado/,"handle-reservado"],[/já está em uso/,"handle-em-uso"],[/precisa começar com https/,"link-https"],[/^Dê um nome/,"link-nome"]]
 };
