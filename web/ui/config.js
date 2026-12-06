@@ -246,6 +246,16 @@
     }
   });
 
+  // Atuação em cartões (dono, 2026-12-06: "ajuste o resto das configurações"): cada selo ganha uma linha explicando.
+  var ATUA={creator:"Mostra o selo de criador de conteúdo no seu perfil.",pro:"Mostra o selo de jogador profissional no seu perfil.",lfg:"Avisa às guildas que você procura um time."};
+  [].slice.call(root.querySelectorAll(".bh-set-form .bh-check")).forEach(function(label){
+    var input=label.querySelector("input"),span=label.querySelector("span");
+    if(!input||!span||!ATUA[input.name])return;
+    var box=doc.createElement("span"),small=doc.createElement("small");
+    box.className="bh-check-txt";small.textContent=ATUA[input.name];
+    label.insertBefore(box,span);box.appendChild(span);box.appendChild(small);
+  });
+
   var current=null;
   function tabOf(el){
     for(var i=0;i<tabs.length;i++)for(var j=0;j<tabs[i].els.length;j++)
