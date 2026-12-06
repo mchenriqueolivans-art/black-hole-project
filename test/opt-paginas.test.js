@@ -163,3 +163,27 @@ test("troféu: página do campeonato e ranking da guilda com srcset 416/512 (416
   assert.equal(small.status,200);
   assert.equal(small.headers.get("content-type"),"image/webp");
 });
+
+test("/@nick: sem identity.css; o selo de verificado vem do player-hub.css com as mesmas regras",async()=>{
+  const id="7777777777777777777";
+  signIn(id,"Criador Verificado");
+  community.adminSetVerified(id,true,"teste");
+  const handle=require("../src/player-hub").hub(id).handle;
+  assert.ok(handle,"@ automático da conta");
+  const res=await get("/@"+handle);
+  assert.equal(res.status,200);
+  const html=await res.text();
+  assert.match(html,/<h1 class="bh-lp-name">[^<]*<span class="bh-id-verified" role="img" aria-label="Perfil verificado"/,"selo no nome");
+  const sheets=[...html.matchAll(/<link rel="stylesheet" href="\/([a-z-]+\.css)\?v=[0-9a-f]{16}">/g)].map(m=>m[1]);
+  assert.deepEqual(sheets,["tokens.css","ui.css","player-hub.css"],"a página de links não baixa mais o identity.css");
+  // As 4 regras do selo são as mesmas do identity.css (o perfil e a conta continuam com as duas folhas).
+  const rules=css=>css.split(/\r?\n/).filter(l=>/^\.bh-id-verified(-seal|-check)?( svg)?\{/.test(l));
+  const fromIdentity=rules(fs.readFileSync(path.join(WEB,"identity.css"),"utf8"));
+  assert.equal(fromIdentity.length,4);
+  assert.deepEqual(rules(fs.readFileSync(path.join(WEB,"player-hub.css"),"utf8")),fromIdentity);
+  // Nada mais da página usa classe que só existe no identity.css.
+  const used=new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap(m=>m[1].split(/\s+/)));
+  const identityOnly=new Set([...fs.readFileSync(path.join(WEB,"identity.css"),"utf8").matchAll(/\.(bh-[a-z0-9-]+)/g)].map(m=>m[1]));
+  for(const other of ["ui.css","player-hub.css"])for(const m of fs.readFileSync(path.join(WEB,other),"utf8").matchAll(/\.(bh-[a-z0-9-]+)/g))identityOnly.delete(m[1]);
+  assert.deepEqual([...used].filter(c=>identityOnly.has(c)),[]);
+});
