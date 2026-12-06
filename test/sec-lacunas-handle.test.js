@@ -121,3 +121,43 @@ test("a própria conta volta ao @ antigo; depois de 90 dias o @ fica livre para 
   assert.equal(hub.byHandle("streamer.dois"),outro);
   assert.equal((await get("/@streamer.dois")).status,200);
 });
+
+// Revisão (2026-12-06): uma conta trocava 10 vezes (gaules, nobru, fallen...) e ficava com os 10
+// nomes por 90 dias, e /@gaules levava para ela. Agora cada conta guarda SÓ o último @ que largou.
+test("cada conta guarda só o último @ largado; os outros ficam livres e linha vencida some",async()=>{
+  const conta="8400000000000000011",rival="8400000000000000012",velha="8400000000000000013";
+  community.syncDiscordProfile({id:conta,username:"conta.onze",global_name:"Onze"});
+  community.syncDiscordProfile({id:rival,username:"conta.doze",global_name:"Doze"});
+  const nomes=["gaules","nobru","fallen","coldzera","loud.babi","cerol","piuzinho","tixinha","jukes","bak.cs"];
+  for(const nome of nomes)assert.equal(hub.setHandle(conta,nome),nome);
+  assert.equal(hub.setHandle(conta,"atacante.final"),"atacante.final");
+
+  // Só o último @ largado (bak.cs) continua com a conta.
+  const guardados=store.all("SELECT handle FROM player_handle_history WHERE discord_id=?",conta).map(r=>r.handle);
+  assert.deepEqual(guardados,["bak.cs"]);
+  assert.equal(hub.byHandle("bak.cs"),conta);
+  assert.throws(()=>hub.setHandle(rival,"bak.cs"),/usado por outra conta/);
+  const ultimo=await get("/@bak.cs");
+  assert.equal(ultimo.status,301);
+  assert.equal(ultimo.headers.get("location"),"/@atacante.final");
+
+  // Os outros 9 não levam mais à conta: /@nome dá 404, sem redirecionar.
+  for(const nome of nomes.slice(0,9)){
+    assert.equal(hub.byHandle(nome),null,nome);
+    const page=await get("/@"+nome);
+    assert.equal(page.status,404,nome);
+    assert.equal(page.headers.get("location"),null,nome);
+  }
+  // E ficam livres para outra conta.
+  for(const nome of nomes.slice(0,9))assert.equal(hub.setHandle(rival,nome),nome);
+  assert.equal(hub.byHandle("gaules"),null,"o rival largou gaules e guarda só o último que largou");
+  assert.equal(hub.byHandle("tixinha"),rival);
+  assert.equal(hub.byHandle("bak.cs"),conta,"a troca de outra conta não apaga o @ guardado da primeira");
+
+  // Linha vencida (mais de 90 dias) sai da tabela na próxima troca de @ de qualquer conta.
+  store.run("INSERT INTO player_handle_history(handle,discord_id,liberado_em) VALUES(?,?,?)","nick.velho",velha,Date.now()-91*864e5);
+  assert.ok(store.row("SELECT 1 FROM player_handle_history WHERE handle=?","nick.velho"));
+  assert.equal(hub.setHandle(rival,"rival.final"),"rival.final");
+  assert.equal(store.row("SELECT 1 FROM player_handle_history WHERE handle=?","nick.velho"),undefined);
+  assert.equal(hub.byHandle("bak.cs"),conta,"linha dentro dos 90 dias continua");
+});

@@ -46,7 +46,10 @@ const today=()=>new Date().toISOString().slice(0,10);
  * Histórico de @ (auditoria, 2026-12-06): a overlay da live acha o streamer pelo @ (?u=) e o QR já
  * impresso leva a /@nick. O @ que uma conta larga fica guardado para ELA por 90 dias: outra conta
  * não pega, o @ antigo continua levando à mesma conta e a página /@antigo manda para o @ novo.
- * Tabela própria criada aqui (não é migração).
+ * Cada conta guarda NO MÁXIMO o último @ que largou (revisão, 2026-12-06): ao trocar de novo, o
+ * guardado antes volta a ficar livre. Sem isso, 10 trocas seguidas prendiam 10 nomes de streamer
+ * e /@nome levava para a conta. Linhas vencidas saem a cada troca. Tabela própria criada aqui
+ * (não é migração).
  */
 const HANDLE_HOLD_MS=90*24*60*60*1000;
 let historyReady=false;
@@ -56,6 +59,8 @@ function ensureHistory(){
     handle TEXT PRIMARY KEY COLLATE NOCASE,
     discord_id TEXT NOT NULL,
     liberado_em INTEGER NOT NULL)`);
+  store.run("CREATE INDEX IF NOT EXISTS player_handle_history_conta ON player_handle_history(discord_id)");
+  store.run("CREATE INDEX IF NOT EXISTS player_handle_history_liberado ON player_handle_history(liberado_em)");
   historyReady=true;
 }
 /** Conta que largou este @ há menos de 90 dias (ou null). */
@@ -64,14 +69,20 @@ function heldBy(handle,now=Date.now()){
   const r=store.row("SELECT discord_id FROM player_handle_history WHERE handle=? AND liberado_em>?",String(handle),now-HANDLE_HOLD_MS);
   return r?r.discord_id:null;
 }
-/** Grava o @ novo; o antigo (se houver) fica guardado para a mesma conta. */
-function writeHandle(discordId,data,handle,previous){
+/** Grava o @ novo; o antigo (se houver) fica guardado para a mesma conta, no lugar do que ela guardava. */
+function writeHandle(discordId,data,handle,previous,now=Date.now()){
   ensureHistory();
   store.tx(()=>{
     write(discordId,data,handle);
     store.run("DELETE FROM player_handle_history WHERE handle=?",handle);
-    if(previous&&previous!==handle)store.run(`INSERT INTO player_handle_history(handle,discord_id,liberado_em) VALUES(?,?,?)
-      ON CONFLICT(handle) DO UPDATE SET discord_id=excluded.discord_id,liberado_em=excluded.liberado_em`,previous,String(discordId),Date.now());
+    if(previous&&previous!==handle){
+      // Só o último @ largado: o que esta conta guardava antes fica livre para os outros.
+      store.run("DELETE FROM player_handle_history WHERE discord_id=?",String(discordId));
+      store.run(`INSERT INTO player_handle_history(handle,discord_id,liberado_em) VALUES(?,?,?)
+        ON CONFLICT(handle) DO UPDATE SET discord_id=excluded.discord_id,liberado_em=excluded.liberado_em`,previous,String(discordId),now);
+    }
+    // Limpeza barata (índice em liberado_em): o que passou dos 90 dias sai da tabela.
+    store.run("DELETE FROM player_handle_history WHERE liberado_em<=?",now-HANDLE_HOLD_MS);
   });
 }
 
