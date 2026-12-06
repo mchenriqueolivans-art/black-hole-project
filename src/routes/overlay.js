@@ -60,15 +60,15 @@ const semProtocolo=url=>url.replace(/^https?:\/\//,"").replace(/\/$/,"");
 
 /**
  * Para onde cada QR leva. Com código: tudo passa pelo convite. Sem código: direto.
- * Hermes: planos na loja. Hidra AC: não é vendido, a página dele é /hidra.
+ * Hermes: a página de apresentação /hermes (2026-12-06; antes ia direto aos planos da loja). Hidra AC: não é vendido, a página dele é /hidra.
  */
-const PRODUTO_DESTINO={hermes:"/loja#hermes",hidra:"/hidra"};
+const PRODUTO_DESTINO={hermes:"/hermes",hidra:"/hidra"};
 function destinos(origin,codigo){
   const via=(ir,direto)=>codigo?`${origin}/c/${codigo}${ir?`?ir=${ir}`:""}`:`${origin}${direto}`;
   const montar=(ir,direto,texto)=>({url:via(ir,direto),texto:semProtocolo(`${origin}${texto}`)});
   return {
     site:{aff:montar("","/",codigo?`/c/${codigo}`:"/"),site:montar("","/","/")},
-    hermes:{aff:montar("hermes",PRODUTO_DESTINO.hermes,codigo?`/c/${codigo}`:"/loja"),site:{url:`${origin}${PRODUTO_DESTINO.hermes}`,texto:semProtocolo(`${origin}/loja`)}},
+    hermes:{aff:montar("hermes",PRODUTO_DESTINO.hermes,codigo?`/c/${codigo}`:"/hermes"),site:{url:`${origin}${PRODUTO_DESTINO.hermes}`,texto:semProtocolo(`${origin}/hermes`)}},
     hidra:{aff:montar("hidra",PRODUTO_DESTINO.hidra,codigo?`/c/${codigo}`:"/hidra"),site:{url:`${origin}${PRODUTO_DESTINO.hidra}`,texto:semProtocolo(`${origin}/hidra`)}}
   };
 }
@@ -228,7 +228,7 @@ const ANUNCIOS=[[12,"A cada 12 s"],[20,"A cada 20 s"],[30,"A cada 30 s"],[60,"A 
 // As cartas: frente com o produto, verso com o QR.
 const CARTAS=[
   {id:"site",img:"images/icone-blackhole-192.png",kicker:"Campeonatos",nome:"BLACK HOLE",tag:"Campeonatos valendo prêmio",verso:"Escaneie e jogue com a gente"},
-  {id:"hermes",img:"images/hermes-logo.webp",kicker:"Otimizador de PC",nome:"Hermes Optimizer",tag:"Mais FPS e menos travadas no seu jogo",verso:"Escaneie e veja os planos"},
+  {id:"hermes",img:"images/hermes-logo.webp",kicker:"Otimizador de PC",nome:"Hermes Optimizer",tag:"Mais FPS e menos travadas no seu jogo",verso:"Escaneie e conheça o Hermes"},
   {id:"hidra",img:"images/hidra-anticheater.webp",kicker:"Anti-cheat oficial",nome:"Hidra AC",tag:"Jogo limpo nos nossos campeonatos",verso:"Escaneie e baixe o Hidra"}
 ];
 // Arte da metade da tela (fundo Split): troca junto com a carta ativa.

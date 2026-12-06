@@ -244,6 +244,8 @@ const PUBLIC_FILES=Object.freeze({
   // Hermes Optimizer (otimizador da BLACK HOLE) no destaque da loja e cursor de raio roxo (dono, 2026-12-03).
   "images/hermes-icone.webp":"image/webp",
   "images/home-hermes.webp":"image/webp",
+  // Prévia de link (WhatsApp, Discord, Google) da página /hermes: 1200x630 em JPG, que todo app aceita (2026-12-06).
+  "images/og-hermes.jpg":"image/jpeg",
   "images/cursor-raio.png":"image/png",
   "images/icone-blackhole-64.png":"image/png",
   "images/icone-blackhole-192.png":"image/png",

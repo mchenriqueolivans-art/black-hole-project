@@ -13,10 +13,13 @@ const when=ms=>ms?fmtDayTime(new Date(Number(ms)).toISOString())||"—":"—";
 const LOGO=()=>`<img class="bh-hm-logo" src="${assetUrl("images/hermes-logo.webp")}" alt="Hermes Optimizer" width="220" height="220">`;
 const DISCORD='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18.2 18.2 0 0 0-5.5 0L8.7 3a19.6 19.6 0 0 0-4.9 1.5C.7 9 0 13.6.3 18.1a19.8 19.8 0 0 0 6 3l1.3-2.1c-.7-.3-1.4-.6-2-1l.5-.4a14 14 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.7 19.7 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7ZM8.5 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>';
 
-function shell(inner,title="Entrar no Hermes Optimizer",head="",{wide=false,description="Login do Hermes Optimizer com a conta do Discord."}={}){
+function shell(inner,title="Entrar no Hermes Optimizer",head="",{wide=false,description="Login do Hermes Optimizer com a conta do Discord.",seo={}}={}){
   const body=`<div class="bh-hm"><div class="bh-hm-glow" aria-hidden="true"></div><main class="bh-hm-wrap${wide?" is-wide":""}">${inner}</main></div>`;
-  return c.page({title,description,body,motion:false,styles:["hermes.css"]}).replace("</head>",head+"</head>");
+  return c.page({title,description,body,motion:false,styles:["hermes.css"],seo}).replace("</head>",head+"</head>");
 }
+
+// Prévia de link das páginas públicas do Hermes (WhatsApp, Discord, Google). Arte do soldado + nome, 1200x630.
+const OG_IMAGE={file:"images/og-hermes.jpg",w:1200,h:630,alt:"Hermes Optimizer, otimizador de PC para jogos da BLACK HOLE"};
 
 const mb=bytes=>`${Math.round(Number(bytes)/1048576)} MB`;
 
@@ -43,7 +46,8 @@ function downloadPage({session=null,pkg=null}={}){
     </ol>
     ${pkg?`<p class="bh-hm-note bh-hm-hash">Conferência do arquivo (SHA-256):<br><code>${h(pkg.sha256)}</code></p>`:""}
     <p class="bh-hm-note">Antes de comprar, leia os <a href="/hermes/termos">termos de uso e a política de reembolso</a>. Planos na <a href="/loja#destaque">loja</a>.</p>
-  </section>`,"Baixar o Hermes Optimizer","",{description:"Instalador oficial do Hermes Optimizer para Windows."});
+  </section>`,"Baixar o Hermes Optimizer","",{description:"Baixe o instalador oficial do Hermes Optimizer, o otimizador de PC para jogos da BLACK HOLE, para Windows 10 e 11 (64 bits).",
+    seo:{path:"/hermes/baixar",title:"Baixar o Hermes Optimizer",image:OG_IMAGE}});
 }
 
 /**
@@ -97,7 +101,8 @@ function termsPage(){
     <p>O Hermes é oferecido como está. Faça backup dos seus arquivos importantes antes de otimizar, como em qualquer programa que muda o Windows. Se algo der errado, use <b>Restauração</b> no app ou fale com a equipe no Discord.</p>
 
     <p class="bh-hm-note"><a href="/hermes/baixar">Baixar o instalador</a> · <a href="/loja#destaque">Ver os planos</a></p>
-  </article>`,"Termos do Hermes Optimizer","",{wide:true,description:"Termos de uso, licença e reembolso do Hermes Optimizer."});
+  </article>`,"Termos do Hermes Optimizer","",{wide:true,description:"Termos de uso, licença e reembolso do Hermes Optimizer.",
+    seo:{path:"/hermes/termos",title:"Termos do Hermes Optimizer",image:OG_IMAGE}});
 }
 
 /** Página aberta pelo app: mostra a conta logada e o botão Conectar. Sem licença ativa, avisa antes. */
@@ -167,4 +172,69 @@ function adminPage(session,{q="",ok="",publicKey=""}={}){
     flash:OK_TEXT[ok]?`<p class="bh-adm-flash" role="status">${h(OK_TEXT[ok])}</p>`:"",styles:["hermes.css"]});
 }
 
-module.exports={connectPage,handoffPage,adminPage,downloadPage,termsPage};
+/*
+ * /hermes — página de apresentação aberta a todos (divulgação, 2026-12-06). É a página que o Google e os links de
+ * redes sociais mostram. Texto honesto: só o que o app faz hoje (ver termsPage), sem número de FPS ([[nota-pc-honesta]]).
+ * Mudou o app? Atualize aqui, nos termos e no banner da home (HERMES_POINTS em home.js).
+ */
+const LANDING_DESCRIPTION="Otimizador de PC para jogos no Windows 10 e 11: diagnóstico do PC, Modo de Jogo e ajustes reversíveis para menos travadas e FPS mais estável.";
+const FEATURES=[
+  ["Diagnóstico do PC","Lê o seu PC e aponta o que atrapalha o jogo: memória RAM em canal único ou sem XMP, driver de vídeo antigo, tela abaixo da taxa máxima, programas pesados que abrem com o Windows, aceleração do mouse e até a trava de FPS do VALORANT. Cada ponto vem com o passo a passo ou com o botão CORRIGIR."],
+  ["Otimização em 2 etapas","Ajusta energia, serviços, prioridade dos jogos, inicialização e o timer do Windows. Antes de cada etapa o app diz quanto tempo leva e pede a sua confirmação. Cada etapa termina com um reinício, e no fim ele mostra o que fez."],
+  ["Modo de Jogo","Libera depois das 2 etapas e fecha o que pesa enquanto você joga. Nunca fecha o jogo escolhido, o navegador principal nem a chamada de voz."],
+  ["Desfazer","Cada ajuste fica anotado. Um clique e as configurações do Windows voltam como estavam."],
+  ["Relatório em PDF","Salve em PDF o relatório do PC (modelo, peças, telas, discos e o que foi conferido) para guardar ou mandar para quem vai te ajudar."],
+  ["Em 6 idiomas","Português, inglês, espanhol, hindi, japonês e coreano, trocando na hora."]
+];
+const STEPS=[
+  ["Baixe e instale","Windows 10 ou 11 (64 bits). O instalador é gratuito."],
+  ["Entre com o Discord","Ative o plano na sua conta. A licença fica ligada a 1 PC."],
+  ["Diagnostique e otimize","Veja o que pesa no seu PC e rode as 2 etapas (2 reinícios). Depois é só usar o Modo de Jogo. A otimização vale 6 dias e então é refeita."]
+];
+const FAQ=[
+  ["O Hermes aumenta o meu FPS?","Depende do PC. Ele tira do caminho o que atrapalha o jogo (programas em segundo plano, energia no modo econômico, prioridade baixa), e isso costuma deixar o FPS mais estável e com menos quedas. Ele não faz milagre: se a placa de vídeo for fraca para o jogo, o Diagnóstico mostra isso com sinceridade."],
+  ["Funciona em notebook?","Sim. Funciona em desktop e em notebook com Windows 10 ou 11 de 64 bits."],
+  ["Dá para voltar como estava?","As configurações do Windows voltam pelo Desfazer, inclusive o Windows Update. Não voltam: os componentes que ele instala (Visual C++ e DirectX), os arquivos temporários e o cache do Windows Update apagados, os registros de eventos limpos e os reparos da verificação dos arquivos do Windows."],
+  ["Ele mexe nos arquivos do jogo?","Não. O Hermes ajusta o Windows. Ele não altera arquivos de jogo nem de anti-cheat."],
+  ["Por que o Windows pede permissão de administrador?","Porque energia, serviços e prioridade são configurações do sistema. Sem essa permissão, o Windows não deixa nenhum programa mudar essas configurações."],
+  ["Por que aparece \"O Windows protegeu o computador\"?","O instalador ainda não tem assinatura digital. Clique em Mais informações e depois em Executar assim mesmo. O código do arquivo (SHA-256) fica na página de download para você conferir."],
+  ["Em quantos PCs posso usar?","Em 1 PC por licença, ligada à sua conta do Discord."],
+  ["E se eu não gostar?","Você tem 7 dias para pedir o reembolso. Veja os termos de uso e a política de reembolso."]
+];
+function landingPage(){
+  const {hermesBanner}=require("./home");
+  const actions=`${c.button({label:"Baixar o Hermes",size:"lg",href:"/hermes/baixar"})}${c.button({label:"Ver planos",variant:"ghost",size:"lg",href:"/loja#hermes"})}`;
+  const body=`<div class="bh-home bh-hl">
+  ${hermesBanner({heading:"h1",lazy:false,actions})}
+  <section class="bh-hl-sec" aria-labelledby="hl-faz"><div class="bh-wrap">
+    <span class="bh-hm-eyebrow">O que ele faz</span>
+    <h2 id="hl-faz">Otimizador de PC para jogos, sem promessa vazia</h2>
+    <p class="bh-hl-lead">O Hermes deixa o Windows pronto para jogar. Ele pede a sua confirmação antes de cada etapa, e o Desfazer volta as configurações do Windows.</p>
+    <ul class="bh-hl-grid">${FEATURES.map(([t,d])=>`<li class="bh-hl-card"><h3>${h(t)}</h3><p>${h(d)}</p></li>`).join("")}</ul>
+  </div></section>
+  <section class="bh-hl-sec" aria-labelledby="hl-como"><div class="bh-wrap">
+    <span class="bh-hm-eyebrow">Como começar</span>
+    <h2 id="hl-como">Em 3 passos</h2>
+    <ol class="bh-hl-steps">${STEPS.map(([t,d])=>`<li><b>${h(t)}</b><span>${h(d)}</span></li>`).join("")}</ol>
+  </div></section>
+  <section class="bh-hl-sec" aria-labelledby="hl-faq"><div class="bh-wrap">
+    <span class="bh-hm-eyebrow">Perguntas</span>
+    <h2 id="hl-faq">Perguntas frequentes</h2>
+    <div class="bh-hl-faq">${FAQ.map(([q,a])=>`<details><summary>${h(q)}</summary><p>${h(a)}</p></details>`).join("")}</div>
+    <p class="bh-hm-note">Leia os <a href="/hermes/termos">termos de uso e a política de reembolso</a>.</p>
+  </div></section>
+  <section class="bh-hl-sec bh-hl-end"><div class="bh-wrap">
+    <h2>Pronto para jogar mais leve?</h2>
+    <div class="bh-row">${actions}</div>
+  </div></section>
+</div>`;
+  const jsonLd={"@context":"https://schema.org","@type":"SoftwareApplication",name:"Hermes Optimizer",
+    applicationCategory:"UtilitiesApplication",operatingSystem:"Windows 10, Windows 11",inLanguage:"pt-BR",
+    description:LANDING_DESCRIPTION,publisher:{"@type":"Organization",name:"BLACK HOLE"}};
+  const base=String(require("../../src/config").config.publicBaseUrl||"").replace(/\/+$/,"");
+  if(base){jsonLd.url=base+"/hermes";jsonLd.image=base+assetUrl(OG_IMAGE.file);jsonLd.downloadUrl=base+"/hermes/baixar";}
+  return c.page({title:"Hermes Optimizer",description:LANDING_DESCRIPTION,body,styles:["home.css","hermes.css"],
+    seo:{path:"/hermes",title:"Hermes Optimizer: otimizador de PC para jogos",image:OG_IMAGE,jsonLd}});
+}
+
+module.exports={connectPage,handoffPage,adminPage,downloadPage,termsPage,landingPage};

@@ -120,8 +120,25 @@ const modulePreloadLinks=modules=>[...new Set(modules.flatMap(file=>[assetUrl(fi
  * entram só quando o corpo tem [data-reveal]/[data-reveal-group] (ou reveal:true;
  * reveal:false força sem GSAP). scripts: arquivos .js clássicos.
  * modules: arquivos ES Module (ex.: motion/blackhole.js, que importa Three.js).
+ * seo (2026-12-06, divulgação do Hermes): {path, title, image:{file,w,h,alt}, jsonLd}. path vira o endereço
+ * canônico; title só vale para a prévia do link e para o Google (a aba continua "BLACK HOLE", regra do dono).
  */
-function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null}){
+// Prévia de link (WhatsApp, Discord, X) e endereço canônico. Endereço absoluto só com PUBLIC_BASE_URL.
+function seoHead(description,seo){
+  const base=String(config.publicBaseUrl||"").replace(/\/+$/,"");
+  const abs=p=>base?base+p:"";
+  const url=seo.path?abs(seo.path):"";
+  const img=seo.image?abs(assetUrl(seo.image.file)):"";
+  const meta=(k,v,attr="property")=>v?`<meta ${attr}="${k}" content="${h(v)}">`:"";
+  // JSON dentro de <script>: "<" vira \u003c para nenhum texto fechar a tag.
+  const ld=seo.jsonLd?`<script type="application/ld+json">${JSON.stringify(seo.jsonLd).replace(/</g,"\\u003c")}</script>`:"";
+  return (url?`<link rel="canonical" href="${h(url)}">`:"")
+    +meta("og:site_name","BLACK HOLE")+meta("og:locale","pt_BR")+meta("og:type","website")
+    +meta("og:title",seo.title||"BLACK HOLE")+meta("og:description",description)+meta("og:url",url)
+    +(img?meta("og:image",img)+meta("og:image:width",String(seo.image.w||""))+meta("og:image:height",String(seo.image.h||""))+meta("og:image:alt",seo.image.alt||""):"")
+    +meta("twitter:card",img?"summary_large_image":"summary","name")+ld;
+}
+function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null,seo={}}){
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;
   // O balão do chat não aparece na página inicial (dono, 2026-12-03); o popup de convite continua.
@@ -133,7 +150,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
   const libs=motion?[...(needsReveal?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js"]:[]),"vendor/lenis.min.js","motion/core.js"]:[];
   return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#000000">${csrfMeta}${description?`<meta name="description" content="${h(description)}">`:""}
+<meta name="theme-color" content="#000000">${csrfMeta}${description?`<meta name="description" content="${h(description)}">`:""}${seoHead(description,seo)}
 <title>BLACK HOLE</title><link rel="icon" type="image/png" sizes="64x64" href="${assetUrl("images/icone-blackhole-64.png")}"><link rel="icon" type="image/png" sizes="192x192" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="apple-touch-icon" href="${assetUrl("images/icone-blackhole-192.png")}">
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${modulePreloadLinks(modules)}

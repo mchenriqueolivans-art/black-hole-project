@@ -29,6 +29,7 @@ const {createApiRoutes}=require("./routes/api");
 const {createWebhookRoute}=require("./routes/webhook");
 const hidraRoutes=require("./routes/hidra");
 const hermesRoutes=require("./routes/hermes");
+const seoRoutes=require("./routes/seo");
 const {createSquadPages}=require("./routes/squad-pages");
 const {createCofreRoutes}=require("./routes/cofre");
 const {createOverlayRoutes}=require("./routes/overlay");
@@ -88,6 +89,8 @@ async function route(req,res,u,current) {
   if(await cofreRoutes.handle(req,res,u,current)) return;
   // Hermes Optimizer: /hermes/entrar leva quem não está logado direto ao Discord (sem a tela de login) e volta.
   if(await hermesRoutes.handleMember(req,res,u,current)) return;
+  // robots.txt e sitemap.xml: abertos a todos, para o Google achar as páginas de vitrine (2026-12-06).
+  if(seoRoutes.handle(req,res,u)) return;
   if(!current&&!(((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))||(method==="GET"&&visitorCanRead(u.pathname)))){
     if(isGuildAjax)return json(res,401,{ok:false,error:"Sua sessão expirou. Entre com Discord novamente."});
     if(isApi)return json(res,401,{error:"authentication_required",message:"Entre com Discord para continuar."});

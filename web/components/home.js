@@ -68,8 +68,8 @@ function stat(value,label){
 const HERMES_POINTS=[
   ["+FPS estável","Menos quedas de FPS: o Windows ajustado para jogo.","M3 17l5-5 4 4 8-8M15 8h5v5"],
   ["Menos travadas","Fecha o que pesa enquanto você joga.","M13 2L4 14h7l-1 8 9-12h-7z"],
-  ["Foco total no jogo","Nunca mexe no jogo, no navegador nem na call.","M6 11h4M8 9v4M15 12h.01M18 10h.01M7 6h10a5 5 0 0 1 5 5v2a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-2a5 5 0 0 1 5-5z"],
-  ["Tudo reversível","O Desfazer volta cada ajuste como estava.","M3 12a9 9 0 1 0 3-6.7M3 4v5h5"]
+  ["Foco total no jogo","Nunca mexe no jogo, no navegador principal nem na call.","M6 11h4M8 9v4M15 12h.01M18 10h.01M7 6h10a5 5 0 0 1 5 5v2a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-2a5 5 0 0 1 5-5z"],
+  ["Ajustes reversíveis","O Desfazer volta as configurações do Windows como estavam.","M3 12a9 9 0 1 0 3-6.7M3 4v5h5"]
 ];
 const HERMES_STEPS=["Prioridade alta para o jogo","Timer do Windows em 0,5 ms","Programas pesados fechados","Desfazer pronto"];
 function hermesHud(){
@@ -80,18 +80,19 @@ function hermesHud(){
         <p class="bh-hx-ready">Pronto para jogar</p>
       </div>`;
 }
-function hermesBanner(){
+// Também abre a página /hermes (2026-12-06): lá o título é o h1 da página, a arte carrega primeiro e os botões mudam.
+function hermesBanner({heading="h2",lazy=true,actions=null}={}){
   const ic=d=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   return `<section class="bh-home-hermes" id="hermes-optimizer" data-scene="calm"><div class="bh-wrap">
     <div class="bh-hx">
-      <img class="bh-hx-art" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" loading="lazy" decoding="async">
+      <img class="bh-hx-art" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" ${lazy?'loading="lazy" decoding="async"':'fetchpriority="high"'}>
       <span class="bh-hx-visor" aria-hidden="true"></span><span class="bh-hx-shade" aria-hidden="true"></span>
       <div class="bh-hx-copy">
         <span class="bh-hx-badge"><i aria-hidden="true"></i>Lançamento</span>
-        <h2 class="bh-hx-title"><span>Hermes</span><span>Optimizer</span></h2>
-        <p class="bh-hx-tag"><strong class="bh-hx-fps">+FPS</strong> estável, menos travadas e <em>tudo reversível</em>.</p>
-        <p class="bh-hx-lead">Movimentos mais leves e fluidos, com foco em reduzir o atraso entre o seu comando e a imagem. O Hermes ajusta o Windows para jogo e busca deixar a mira e os disparos mais responsivos, e desfaz tudo com um clique.</p>
-        <div class="bh-row">${c.button({label:"Conhecer o Hermes",size:"lg",href:"/loja#hermes"})}${c.button({label:"Ver a loja",variant:"ghost",size:"lg",href:"/loja"})}</div>
+        <${heading} class="bh-hx-title"><span>Hermes</span> <span>Optimizer</span></${heading}>
+        <p class="bh-hx-tag"><strong class="bh-hx-fps">+FPS</strong> estável, menos travadas e <em>ajustes reversíveis</em>.</p>
+        <p class="bh-hx-lead">Movimentos mais leves e fluidos, com foco em reduzir o atraso entre o seu comando e a imagem. O Hermes ajusta o Windows para jogo e busca deixar a mira e os disparos mais responsivos, e desfaz os ajustes com um clique.</p>
+        <div class="bh-row">${actions??`${c.button({label:"Conhecer o Hermes",size:"lg",href:"/hermes"})}${c.button({label:"Ver a loja",variant:"ghost",size:"lg",href:"/loja"})}`}</div>
       </div>
       ${hermesHud()}
       <ul class="bh-hx-points">${HERMES_POINTS.map(([t,d,p],i)=>`<li class="bh-hx-point p${i+1}"><em class="bh-hx-n">0${i+1}</em><span class="bh-hx-ic">${ic(p)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span><i class="bh-hx-ok" aria-hidden="true">${ic("M5 12.5l4.5 4.5L19 7.5")}</i></li>`).join("")}</ul>
@@ -104,7 +105,7 @@ function hermesBanner(){
 // O movimento é do ui/home-luas.js; sem JavaScript as duas fichas aparecem empilhadas e legíveis.
 const LUAS=[
   {id:"hermes",n:"Capítulo 01",name:"Hermes Optimizer",title:'Hermes <span>Optimizer</span>',img:"images/hermes-logo.webp",
-    tag:"Lançamento",text:"<strong>+FPS estável</strong>, menos travadas e tudo reversível.",cta:"Conhecer na loja",href:"/loja#hermes"},
+    tag:"Lançamento",text:"<strong>+FPS estável</strong>, menos travadas e ajustes reversíveis.",cta:"Conhecer o Hermes",href:"/hermes"},
   {id:"hidra",n:"Capítulo 02",name:"Hidra AC",title:'Hidra <span>AC</span>',img:"images/hidra-emblema.webp",free:true,
     tag:"Grátis nos campeonatos",text:"Jogue contra quem joga limpo.",cta:"Como funciona",href:"/loja#hidra"}
 ];
@@ -197,4 +198,4 @@ function home({preview=false}={}){
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["home.css","home-luas.css"],scripts:["ui/home-scroll.js","ui/home-luas.js"],modules:["motion/void-hole.js"]});
 }
-module.exports={home};
+module.exports={home,hermesBanner};

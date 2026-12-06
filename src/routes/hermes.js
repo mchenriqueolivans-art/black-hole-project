@@ -84,6 +84,14 @@ function loopbackTarget(form){
 async function handleMember(req,res,u,session){
   if(u.pathname==="/hermes/teste/baixar")return downloadTest(req,res,u,session);
   if(u.pathname==="/hermes/baixar/arquivo")return downloadInstaller(req,res,session);
+  // /hermes: página de apresentação aberta a todos (divulgação, 2026-12-06).
+  // Com barra no fim (link colado ou digitado): leva ao endereço certo, sem repassar a query.
+  if(u.pathname==="/hermes/"&&(req.method==="GET"||req.method==="HEAD")){res.writeHead(301,headers({Location:"/hermes"}));res.end();return true;}
+  if(u.pathname==="/hermes"){
+    if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
+    send(res,200,require("../../web/components/hermes").landingPage());
+    return true;
+  }
   if(u.pathname==="/hermes/baixar"||u.pathname==="/hermes/termos"){
     if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
     const view=require("../../web/components/hermes");
