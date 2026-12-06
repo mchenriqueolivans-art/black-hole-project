@@ -45,10 +45,11 @@ function profileCard({account,avatar,guild,hub,editable,ownPublic}){
   const guildRow=guild
     ?`<a class="bh-hx-guild" href="/guilda/${Number(guild.id)}"><span class="bh-pg-tag">${h(guild.tag)}</span><span>${h(guild.name)}</span></a>`
     :`<p class="bh-id-guild bh-id-guild--empty bh-hx-noguild" data-id-noguild data-lfg="${roles.includes("lfg")?"1":"0"}"><span class="bh-id-lfg">Busco guilda</span><span class="bh-muted bh-id-noguild">Sem guilda no momento</span></p>`;
-  const icon=(label,d,attrs)=>`<button type="button" class="bh-hx-tool" aria-label="${h(label)}" title="${h(label)}" ${attrs}>${SVG(d)}</button>`;
-  const tools=editable
-    ?`${icon("Configurar perfil",I.gear,'aria-haspopup="dialog" data-bh-open="config-perfil"')}${icon("Painel de carreira",I.career,'aria-haspopup="dialog" data-bh-open="carreira-perfil"')}${icon("Compartilhar perfil",I.share,'aria-haspopup="dialog" data-bh-open="compartilhar-perfil"')}<a class="bh-hx-tool" href="/perfil/${h(account.discord_id)}" title="Ver como público" aria-label="Ver como público">${SVG(I.eye)}</a>`
-    :ownPublic?`<a class="bh-hx-tool" href="/minha-conta" title="Editar perfil" aria-label="Editar perfil">${SVG(I.edit)}</a>`:"";
+  // Dono, 2026-12-06: no lugar dos 4 ícones, um botão branco de Configurações (página própria)
+  // ao lado do Compartilhar cartão. No perfil público, o próprio dono vê "Editar perfil".
+  const side=editable
+    ?`<a class="bh-hx-setbtn" href="/minha-conta/configuracoes">${SVG(I.gear,18)}<span>Configurações</span></a>`
+    :ownPublic?`<a class="bh-hx-setbtn" href="/minha-conta" title="Editar perfil">${SVG(I.edit,18)}<span>Editar perfil</span></a>`:"";
   return `<div class="bh-hx-card bh-ph-glass">
     <div class="bh-hx-ava">${identity.singularityEmblem(account.discord_id)}<img src="${h(avatar)}" alt="Foto de ${h(account.display_name)}" width="96" height="96" referrerpolicy="no-referrer"></div>
     <div class="bh-hx-who">
@@ -57,13 +58,12 @@ function profileCard({account,avatar,guild,hub,editable,ownPublic}){
       <div class="bh-hx-tags">${guildRow}<div class="bh-hx-roles bh-fp-roles" data-fp-roles>${roleBadges(account)}</div></div>
     </div>
     <div class="bh-hx-cta">
-      <button class="bh-hx-cardbtn" type="button" data-bh-open="cartao-jogador" data-ph-card-open>${SVG(I.card,18)}<span>Compartilhar cartão</span></button>
-      ${tools?`<div class="bh-hx-tools">${tools}</div>`:""}
+      ${side}<button class="bh-hx-cardbtn" type="button" data-bh-open="cartao-jogador" data-ph-card-open>${SVG(I.card,18)}<span>Compartilhar cartão</span></button>
     </div>
   </div>`;
 }
 
-/** Ficha: idade, aparelho, país e estado (data-fp: a engrenagem atualiza sem recarregar). */
+/** Ficha: idade, aparelho, país e estado (data-fp: Configurações atualiza sem recarregar). */
 function fichaGrid(account,extras){
   const p=account&&account.profile&&typeof account.profile==="object"?account.profile:{};
   const vazio=t=>`<span class="bh-id-empty">${h(t)}</span>`;
@@ -77,22 +77,21 @@ function fichaGrid(account,extras){
 }
 
 const head=(kicker,title,right="")=>`<header class="bh-hx-head"><div><p class="bh-hx-k">${kicker}</p><h2>${title}</h2></div>${right}</header>`;
-const editBtn=(text,attrs)=>`<button type="button" class="bh-hx-edit" ${attrs}>${SVG(I.edit,16)}<span>${h(text)}</span></button>`;
 
 /** HOLE LIST SYSTEM: ficha + time + setup + perfil competitivo + conquistas oficiais + medalhas. */
 function holeList({account,extras,hub,achievements,showcase,gameProfiles,records,editable,session}){
   const bio=editable
-    ?`<div class="bh-hx-line" aria-hidden="true"></div><p class="bh-hx-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Sua bio aparece aqui — use a engrenagem para editar.">${account.bio?h(account.bio):"Sua bio aparece aqui — use a engrenagem para editar."}</p>`
+    ?`<div class="bh-hx-line" aria-hidden="true"></div><p class="bh-hx-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Sua bio aparece aqui — edite em Configurações.">${account.bio?h(account.bio):"Sua bio aparece aqui — edite em Configurações."}</p>`
     :account.bio?`<div class="bh-hx-line" aria-hidden="true"></div><p class="bh-hx-bio">${h(account.bio)}</p>`:"";
   const chips=(list,ids,soft)=>`<ul class="bh-ph-chips${soft?" is-soft":""}">${ids.map(id=>`<li>${h(label(list,id))}</li>`).join("")}</ul>`;
   const team=hub.funcoes.length||hub.horarios.length
     ?`${hub.funcoes.length?`<div class="bh-ph-chipset"><span>Funções</span>${chips(hubData.FUNCOES,hub.funcoes)}</div>`:""}${hub.horarios.length?`<div class="bh-ph-chipset"><span>Joga de</span>${chips(hubData.HORARIOS,hub.horarios,true)}</div>`:""}`
     :`<p class="bh-muted">${editable?"Diga suas funções e horários: os times procuram por isso.":"Funções e horários não informados."}</p>`;
   return `<section class="bh-hx-sec bh-ph-glass" id="hole-list" aria-labelledby="hole-list-t">
-    ${head("Ficha do jogador",`<span id="hole-list-t">HOLE LIST</span> <em>SYSTEM</em>`,editable?editBtn("Editar ficha",'aria-haspopup="dialog" data-bh-open="config-perfil"'):"")}
+    ${head("Ficha do jogador",`<span id="hole-list-t">HOLE LIST</span> <em>SYSTEM</em>`,"")}
     <div class="bh-hx-row" id="ficha">
       <div class="bh-hx-block">${fichaGrid(account,extras)}</div>
-      <div class="bh-hx-block bh-hx-team"><div class="bh-hx-subhead"><p class="bh-ph-k">Time</p>${editable?editBtn("Editar",'aria-haspopup="dialog" data-bh-open="hl-funcoes"'):""}</div>${team}</div>
+      <div class="bh-hx-block bh-hx-team"><div class="bh-hx-subhead"><p class="bh-ph-k">Time</p></div>${team}</div>
     </div>
     ${identity.setupBlock(account,{keepEmpty:editable})}
     ${bio}
@@ -114,12 +113,12 @@ function socials({account,hub,editable,ownPublic}){
       <span class="bh-hx-net-ico"><img src="${h(assetUrl("vendor/phosphor/"+(ICON[l.net]||ICON.link)))}" width="22" height="22" alt="" aria-hidden="true"></span>
       <span class="bh-hx-net-t"><b>${h(l.label)}</b><small>${h(hostOf(l.url))}</small></span>
       <span class="bh-hx-net-go" aria-hidden="true">${SVG(I.arrow,16)}</span><span class="bh-visually-hidden">(abre em nova aba)</span></a></li>`).join("");
-  const add=editable?`<li><button type="button" class="bh-hx-net is-add" aria-haspopup="dialog" data-bh-open="hl-links"><span class="bh-hx-net-ico">${SVG(I.plus,22)}</span><span class="bh-hx-net-t"><b>Adicionar site ou link</b><small>Kick, loja, grupo, o que quiser</small></span></button></li>`:"";
+  const add=editable?`<li><a class="bh-hx-net is-add" href="/minha-conta/configuracoes#links"><span class="bh-hx-net-ico">${SVG(I.plus,22)}</span><span class="bh-hx-net-t"><b>Adicionar site ou link</b><small>Kick, loja, grupo, o que quiser</small></span></a></li>`:"";
   const page=hub.handle
     ?`<a class="bh-hx-page" href="/@${h(hub.handle)}"><span class="bh-hx-page-ico">${SVG(I.link,22)}</span><span><b>Abrir página de links</b><small>blackholecup.com.br/@${h(hub.handle)}</small></span><span class="bh-hx-page-go" aria-hidden="true">${SVG(I.arrow,18)}</span></a>`
-    :editable?`<button type="button" class="bh-hx-page is-new" aria-haspopup="dialog" data-bh-open="hl-links"><span class="bh-hx-page-ico">${SVG(I.link,22)}</span><span><b>Criar minha página de links</b><small>Um endereço só com todas as suas redes, estilo Linktree</small></span></button>`:"";
+    :editable?`<a class="bh-hx-page is-new" href="/minha-conta/configuracoes#links"><span class="bh-hx-page-ico">${SVG(I.link,22)}</span><span><b>Criar minha página de links</b><small>Um endereço só com todas as suas redes, estilo Linktree</small></span></a>`:"";
   return `<section class="bh-hx-sec bh-ph-glass" id="redes" aria-labelledby="redes-t">
-    ${head("Conecte-se",`<span id="redes-t">Redes sociais</span>`,editable?editBtn("Editar redes",'aria-haspopup="dialog" data-bh-open="config-perfil"'):"")}
+    ${head("Conecte-se",`<span id="redes-t">Redes sociais</span>`,"")}
     ${tiles||add?`<ul class="bh-hx-nets">${tiles}${add}</ul>`:`<p class="bh-muted">${ownPublic?"Você ainda não informou redes.":"Nenhuma rede informada ainda."}</p>`}
     ${page}
   </section>`;
@@ -129,7 +128,7 @@ function socials({account,hub,editable,ownPublic}){
 function career({career,highlights,historyHtml,historyCount,editable}){
   const hl=editable||highlights.length?`<div class="bh-hx-subsec" id="highlights" data-hl-section>
       <div class="bh-hx-subhead"><h3>Highlights</h3><span class="bh-dash-count">${String(highlights.length).padStart(2,"0")}</span></div>
-      ${identity.highlightsGrid(highlights,editable?{emptyText:"Adicione vídeos das suas melhores jogadas pela engrenagem. Eles aparecem aqui e no seu perfil público."}:{})}
+      ${identity.highlightsGrid(highlights,editable?{emptyText:"Adicione vídeos das suas melhores jogadas em Configurações. Eles aparecem aqui e no seu perfil público."}:{})}
     </div>`:"";
   return `<section class="bh-hx-sec bh-ph-glass" id="carreira" aria-labelledby="carreira-t">
     ${head("Trajetória",`<span id="carreira-t">Carreira</span>`)}
@@ -166,4 +165,4 @@ function layout(o){
   </div>`;
 }
 
-module.exports={layout,ownerDialogs,roleBadges};
+module.exports={layout,ownerDialogs,roleBadges,SVG,I};

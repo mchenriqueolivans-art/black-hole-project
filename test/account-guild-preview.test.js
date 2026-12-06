@@ -46,7 +46,7 @@ test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,f
 test("formulário cria, atualiza e remove o perfil de jogo (endpoint real, com CSRF)",async()=>{
   const created=await form("/perfil/jogo",sAna,{game:"valorant",nickname:"AnaVLR",ingame_id:"Ana#BR1",platform:"pc",region:"BR"});
   assert.equal(created.status,302);
-  assert.equal(created.headers.get("location"),"/minha-conta");
+  assert.equal(created.headers.get("location"),"/minha-conta/configuracoes");
   assert.deepEqual([profiles.profile(ana,"valorant").nickname,profiles.profile(ana,"valorant").region],["AnaVLR","BR"]);
   await form("/perfil/jogo",sAna,{game:"valorant",nickname:"AnaNova",platform:"pc"});
   assert.equal(profiles.profile(ana,"valorant").nickname,"AnaNova");
@@ -63,16 +63,13 @@ test("formulário cria, atualiza e remove o perfil de jogo (endpoint real, com C
   assert.equal(profiles.profile(ana,"valorant"),null);
 });
 
-test("as telas novas de conta/guildas/torneio são só da organização",async()=>{
-  for(const url of ["/admin/preview/conta","/admin/preview/guildas","/admin/preview/guilda/"+guildId,"/admin/preview/torneio/"+tourId]){
-    assert.equal((await get(url)).status,302,url);
-    assert.equal((await get(url,sAna)).status,403,url+" barra membro");
-    assert.equal((await get(url,sOrg)).status,200,url+" abre para org");
-  }
+test("os protótipos /admin/preview/* de conta, guildas e torneio foram apagados (dono, 2026-12-05)",async()=>{
+  for(const url of ["/admin/preview/conta","/admin/preview/guildas","/admin/preview/guilda/"+guildId,"/admin/preview/torneio/"+tourId])
+    assert.equal((await get(url,sOrg)).status,404,url);
 });
 
 test("minha conta tem o formulário de perfil por jogo e posta no endpoint certo",async()=>{
-  const html=await (await get("/admin/preview/conta",sOrg)).text();
+  const html=await (await get("/minha-conta/configuracoes",sOrg)).text();
   assert.match(html,/Painel de carreira/);
   assert.match(html,/action="\/perfil\/jogo"/);
   assert.match(html,/name="nickname"/);
@@ -80,21 +77,22 @@ test("minha conta tem o formulário de perfil por jogo e posta no endpoint certo
 });
 
 test("guildas e guilda mostram os dados e os formulários do líder",async()=>{
-  const dir=await (await get("/admin/preview/guildas",sOrg)).text();
+  const dir=await (await get("/guildas",sOrg)).text();
   // Reforma das guildas: diretório com criar e entrar por convite de verdade.
   assert.match(dir,/Sua equipe\./);
   assert.match(dir,/action="\/guildas\/criar"/);
   assert.match(dir,/action="\/guildas\/entrar"/);
   assert.doesNotMatch(dir,/Guildas do VOID/);
-  const page=await (await get("/admin/preview/guilda/"+guildId,sOrg)).text();
+  const page=await (await get("/guilda/"+guildId,sOrg)).text();
   assert.match(page,/Nebulosa/);
   assert.match(page,/Configurar guilda/,"org é dona: vê os controles");
   assert.match(page,/action="\/guildas\/excluir"/);
-  assert.equal((await get("/admin/preview/guilda/99999",sOrg)).status,404);
+  assert.equal((await get("/guilda/99999",sOrg)).status,404);
 });
 
 test("página de torneio mostra vagas, premiação e classificação; rascunho não abre",async()=>{
-  const html=await (await get("/admin/preview/torneio/"+tourId,sOrg)).text();
+  // Aberto, /torneio/N leva à página do jogo; com ?aba= a página do campeonato abre.
+  const html=await (await get("/torneio/"+tourId+"?aba=guildas",sOrg)).text();
   assert.match(html,/VOID CUP/);
   assert.match(html,/Guildas inscritas/);assert.match(html,/Premiação/);
   assert.doesNotMatch(html,/Classificação/,"sem tabela de pontos: a pontuação fica no Discord");
@@ -102,11 +100,11 @@ test("página de torneio mostra vagas, premiação e classificação; rascunho n
   assert.match(html,/Inscrever minha equipe/,"gratuito e aberto: mostra inscrição (sala do time)");
   const draft=store.createTournament({guildId:"3333333333333333333",ownerId:org,title:"Rascunho X",gameId:"valorant",
     startsAt:"2027-03-01T00:00:00.000Z",mode:"squad",teamSize:4,capacity:16,feeCents:0,rounds:3});
-  assert.match(await (await get("/admin/preview/torneio/"+draft.id,sOrg)).text(),/Campeonato indisponível/);
+  assert.equal((await get("/torneio/"+draft.id,sOrg)).status,404,"rascunho não abre");
 });
 
 test("todas as telas novas respeitam a CSP (sem inline)",async()=>{
-  for(const url of ["/admin/preview/conta","/admin/preview/guildas","/admin/preview/guilda/"+guildId,"/admin/preview/torneio/"+tourId]){
+  for(const url of ["/minha-conta","/guildas","/guilda/"+guildId,"/torneio/"+tourId+"?aba=guildas"]){
     const res=await get(url,sOrg);const html=await res.text();
     assert.doesNotMatch(html,/ style="/,url);
     assert.doesNotMatch(html,/ on[a-z]+="/,url);

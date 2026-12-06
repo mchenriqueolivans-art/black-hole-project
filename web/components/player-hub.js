@@ -75,8 +75,8 @@ function linksPanel(session,account,hub){
   const handleForm=`<form class="bh-ph-handle" method="post" action="/perfil/handle">${csrf(session)}
       <label for="ph-handle">Seu endereço</label>
       <div class="bh-ph-handle-row"><span>blackholecup.com.br/@</span><input class="bh-input" id="ph-handle" name="handle" value="${h(hub.handle)}" minlength="3" maxlength="20" pattern="[A-Za-z0-9_.]{3,20}" autocomplete="off" spellcheck="false" placeholder="seunick"></div>
-      <span class="bh-hint">3 a 20 letras, números, ponto ou _. Deixe vazio e salve para tirar a página do ar.</span>
-      <div>${c.button({label:hub.handle?"Trocar endereço":"Criar minha página",type:"submit"})}</div></form>`;
+      <span class="bh-hint">Criado sozinho com o seu nome do Discord. Se quiser, troque: 3 a 20 letras, números, ponto ou _.</span>
+      <div>${c.button({label:"Trocar endereço",type:"submit"})}</div></form>`;
   const page=hub.handle?`<div class="bh-ph-live">
       <img class="bh-ph-qr" src="/@${h(hub.handle)}/qr.svg" width="120" height="120" alt="QR Code da sua página de links" loading="lazy">
       <div><p class="bh-ph-k">No ar</p><a class="bh-ph-url" href="/@${h(hub.handle)}">blackholecup.com.br/@${h(hub.handle)}</a>

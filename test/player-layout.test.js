@@ -17,7 +17,7 @@ const community=require(path.join(appRoot,"src/community"));
 const profiles=require(path.join(appRoot,"src/profiles"));
 const store=require(path.join(appRoot,"src/store"));
 const context=require(path.join(appRoot,"src/request-context"));
-const {myAccount}=require(path.join(appRoot,"web/components/account"));
+const {myAccount:onlyAccount,settingsPage}=require(path.join(appRoot,"web/components/account"));const myAccount=(s,o)=>onlyAccount(s,o)+settingsPage(s,o);
 const {playerProfile}=require(path.join(appRoot,"web/components/profile"));
 const {competitiveBlock}=require(path.join(appRoot,"web/components/player-competitive"));
 let sequence=0;

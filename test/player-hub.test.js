@@ -78,7 +78,19 @@ test("@nick: formato, reservados e único",async()=>{
   // Pelo formulário, o erro volta para a aba com aviso (sem tela de erro).
   const bad=await post("/perfil/handle",me,[["handle","x"]]);
   assert.equal(bad.status,302);
-  assert.match(bad.headers.get("location"),/^\/minha-conta\?erro=.+#links$/);
+  assert.match(bad.headers.get("location"),/^\/minha-conta\/configuracoes\?erro=.+#links$/);
+});
+
+test("@nick nasce sozinho do nome do Discord, sem repetir, e não dá para ficar sem página",async()=>{
+  const a="7777777777777777771",b="7777777777777777772";
+  community.syncDiscordProfile({id:a,username:"Zé.Gamer__",global_name:"Zé"});
+  community.syncDiscordProfile({id:b,username:"ze.gamer",global_name:"Outro"});
+  assert.equal(hub.hub(a).handle,"ze.gamer","acentos e símbolos repetidos saem");
+  assert.equal(hub.hub(b).handle,"ze.gamer2","nome já em uso ganha número");
+  assert.equal(hub.byHandle("ze.gamer2"),b);
+  community.syncDiscordProfile({id:"7777777777777777773",username:"admin",global_name:"Adm"});
+  assert.equal(hub.hub("7777777777777777773").handle,"admin2","nome reservado ganha número");
+  assert.throws(()=>hub.setHandle(a,""),/sempre no ar/);
 });
 
 test("links: só https, até 6, e a página pública conta visita e clique (o dono não conta)",async()=>{
@@ -86,7 +98,7 @@ test("links: só https, até 6, e a página pública conta visita e clique (o do
   const bad=await post("/perfil/links",me,[["link_t_1","Loja"],["link_u_1","http://inseguro.com"]]);
   assert.match(bad.headers.get("location"),/erro=/);
   const ok=await post("/perfil/links",me,[["link_t_1","Meu Kick"],["link_u_1","https://kick.com/jogador"],["accent","azul"]]);
-  assert.equal(ok.headers.get("location"),"/minha-conta?salvo=links#links");
+  assert.equal(ok.headers.get("location"),"/minha-conta/configuracoes?salvo=links#links");
   const data=hub.hub(meId);
   assert.deepEqual(data.links,[{t:"Meu Kick",u:"https://kick.com/jogador"}]);
   assert.equal(data.accent,"azul");
@@ -156,9 +168,18 @@ test("Perfil remasterizado: HOLE LIST, Redes e Carreira (Minha conta e público)
   for(const id of ["hole-list","ficha","redes","carreira","conquistas","historico","highlights"])assert.match(html,new RegExp(`id="${id}"`));
   assert.match(html,/HOLE LIST/);
   assert.match(html,/Adicionar site ou link/);
-  assert.match(html,/id="hl-links"/);
-  assert.match(html,/action="\/perfil\/handle"/);
   assert.match(html,/Compartilhar cartão/);
+  // Dono, 2026-12-06: no perfil só o botão Configurações; nada de editar a ficha ali.
+  assert.match(html,/class="bh-hx-setbtn" href="\/minha-conta\/configuracoes"/);
+  assert.doesNotMatch(html,/Editar ficha|bh-hx-tool|data-bh-open="config-perfil"/);
+  const cfg=await (await realFetch(base+"/minha-conta/configuracoes",{headers:{Cookie:me.cookie}})).text();
+  assert.match(cfg,/<h1>Configurações<\/h1>/);
+  for(const id of ["config-perfil","carreira-perfil","compartilhar-perfil","hl-links","hl-funcoes","cartao-jogador"])assert.match(cfg,new RegExp(`id="${id}"`),id);
+  assert.match(cfg,/action="\/perfil\/handle"/);
+  assert.match(cfg,new RegExp(`href="/perfil/${meId}" title="Ver como público"`));
+  assert.doesNotMatch(cfg,/<script>(?!<\/)/,"nada de script inline");
+  const accent=await realFetch(base+"/minha-conta/configura%C3%A7%C3%B5es",{redirect:"manual",headers:{Cookie:me.cookie}});
+  assert.equal(accent.headers.get("location"),"/minha-conta/configuracoes","endereço com acento abre a mesma página");
   assert.match(html,/data-ph-card-data="/);
   assert.doesNotMatch(html,/<script>(?!<\/)/,"nada de script inline");
   const pub=await (await realFetch(base+"/perfil/"+meId)).text();

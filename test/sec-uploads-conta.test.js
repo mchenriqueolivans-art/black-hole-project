@@ -68,11 +68,11 @@ test("(3) no máximo 2 envios por conta: o terceiro é recusado sem ler o corpo 
     const third=holdUpload(ana,MB10,{send:0});held.push(third);
     const head=await within(firstBytes(third),3000,"terceiro envio");
     assert.match(head,/^HTTP\/1\.1 302/);
-    assert.match(head,/\r\nLocation: \/minha-conta\?career_error=ocupado\r\n/i);
+    assert.match(head,/\r\nLocation: \/minha-conta\/configuracoes\?career_error=ocupado\r\n/i);
   }finally{for(const socket of held)socket.destroy();}
   await waitFor(()=>guildUploads._uploadInFlight()===0,3000,"reservas devolvidas");
   const normal=await fetch(base+"/perfil/jogo",{method:"POST",headers:{cookie:cookie(ana)},body:careerForm(ana,{photo:png}),redirect:"manual"});
-  assert.equal(normal.status,302);assert.equal(normal.headers.get("location"),"/minha-conta");
+  assert.equal(normal.status,302);assert.equal(normal.headers.get("location"),"/minha-conta/configuracoes");
 });
 
 test("(4) multipart em rota sem imagem é recusado com 415",async()=>{
@@ -82,7 +82,7 @@ test("(4) multipart em rota sem imagem é recusado com 415",async()=>{
 });
 
 test("(5) career_error só mostra mensagens conhecidas, nunca texto vindo da URL",async()=>{
-  const page=async query=>(await fetch(base+"/minha-conta?career_error="+query,{headers:{cookie:cookie(bia)}})).text();
+  const page=async query=>(await fetch(base+"/minha-conta/configuracoes?career_error="+query,{headers:{cookie:cookie(bia)}})).text();
   for(const query of ["Sua%20conta%20ser%C3%A1%20banida","constructor","__proto__","toString"]){
     const html=await page(query);
     assert.doesNotMatch(html,/data-career-server-error/,query);

@@ -40,43 +40,39 @@ test.before(async()=>{
 });
 test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
-test("as telas de protótipo são só da organização",async()=>{
-  for(const url of ["/admin/preview/jogo/valorant","/admin/preview/perfil/"+ana]){
-    assert.equal((await get(url)).status,302,url+" exige login");
-    assert.equal((await get(url,sMember)).status,403,url+" barra membro");
-    assert.equal((await get(url,sOrg)).status,200,url+" abre para org");
-  }
+test("os protótipos /admin/preview/* foram apagados (dono, 2026-12-05)",async()=>{
+  for(const url of ["/admin/preview/jogo/valorant","/admin/preview/perfil/"+ana])
+    assert.equal((await get(url,sOrg)).status,404,url+" não existe mais");
 });
 
 test("área de jogo mostra o jogo certo, com campeonato real e sem lista de jogadores",async()=>{
-  const html=await (await get("/admin/preview/jogo/valorant",sOrg)).text();
+  const html=await (await get("/jogo/valorant",sOrg)).text();
   assert.match(html,/VALORANT/);
   assert.match(html,/Copa VLR/,"campeonato publicado do jogo aparece");
   assert.doesNotMatch(html,/AnaVLR|id="jogadores"/,"a página de jogo não lista jogadores: só campeonato e guildas");
-  assert.match(html,/Pré-visualização da área de jogo/);
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   // Isolamento: a área de Fate Trigger não traz o campeonato nem o jogador de Valorant.
-  const ft=await (await get("/admin/preview/jogo/fate-trigger",sOrg)).text();
+  const ft=await (await get("/jogo/fate-trigger",sOrg)).text();
   assert.doesNotMatch(ft,/Copa VLR/);
   assert.doesNotMatch(ft,/AnaVLR/);
   assert.match(ft,/Nenhum campeonato publicado/);
   // Jogo inexistente degrada com elegância.
-  assert.match(await (await get("/admin/preview/jogo/xadrez",sOrg)).text(),/Jogo não encontrado/);
+  assert.equal((await get("/jogo/xadrez",sOrg)).status,404);
 });
 
 test("perfil mostra identidade, perfis por jogo e só histórico homologado",async()=>{
-  const html=await (await get("/admin/preview/perfil/"+ana,sOrg)).text();
+  const html=await (await get("/perfil/"+ana,sOrg)).text();
   assert.match(html,/Ana/);
   assert.match(html,/AnaVLR/,"perfil por jogo listado");
   assert.match(html,/Ana#BR1/);
   assert.match(html,/Histórico/);
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   // Conta sem perfil nenhum não quebra.
-  assert.match(await (await get("/admin/preview/perfil/7777777777777777777",sOrg)).text(),/Jogador não encontrado/);
+  assert.match(await (await get("/perfil/7777777777777777777",sOrg)).text(),/Jogador não encontrado/);
 });
 
-test("os protótipos da Fase 7 respeitam a CSP (sem inline)",async()=>{
-  for(const url of ["/admin/preview/jogo/valorant","/admin/preview/perfil/"+ana]){
+test("jogo e perfil respeitam a CSP (sem inline)",async()=>{
+  for(const url of ["/jogo/valorant","/perfil/"+ana]){
     const res=await get(url,sOrg);const html=await res.text();
     assert.doesNotMatch(html,/ style="/,url);
     assert.doesNotMatch(html,/ on[a-z]+="/,url);

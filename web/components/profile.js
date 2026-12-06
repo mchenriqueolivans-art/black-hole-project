@@ -1,6 +1,6 @@
 "use strict";
 /*
- * PERFIL de jogador (/perfil/:discordId, preview em /admin/preview/perfil/:id).
+ * PERFIL de jogador (/perfil/:discordId).
  * Perfil remasterizado (hole-profile.js): cartão à esquerda e, à direita, HOLE LIST SYSTEM,
  * Redes e Carreira. Visitante vê só o histórico homologado (community.history publicOnly).
  */

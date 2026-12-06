@@ -52,7 +52,6 @@ function createPublicRoutes({send,json,errorPage,redirect}){
       send(res,200,gameArea(gameRoute[1],{type:u.searchParams.get("tipo")||""}));return true;}
     const guildsRoute=/^\/jogo\/([a-z0-9-]{1,40})\/guildas$/.exec(path);
     if(guildsRoute&&guildsRoute[1]!=="legacy"&&games.findGame(guildsRoute[1])){send(res,200,gameArea(guildsRoute[1],{view:"guildas",guildSearch:u.searchParams.get("guilda")||""}));return true;}
-    if(path==="/jogo/legacy"){send(res,200,pages.gameHub("legacy"));return true;}
     const apiOfficial=/^\/api\/public\/tournaments\/(\d+)\/results$/.exec(path);
     if(apiOfficial){
       const t=published(apiOfficial[1]);

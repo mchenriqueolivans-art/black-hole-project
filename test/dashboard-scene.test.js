@@ -134,7 +134,7 @@ test("a conta entrega a cena e o estilo locais versionados, com CSP sem código 
 });
 
 test("criação e edição permitem cancelar sem enviar o formulário",async()=>{
-  const html=await (await get("/minha-conta",member)).text();
+  const html=await (await get("/minha-conta/configuracoes",member)).text();
   const forms=profileForms(html).filter(form=>/action="\/perfil\/jogo"/.test(form));
   assert.equal(forms.length,2,"a conta oferece criação e edição do perfil existente");
   for(const form of forms){
@@ -148,7 +148,7 @@ test("criação e edição permitem cancelar sem enviar o formulário",async()=>
 });
 
 test("remover um perfil exige abrir sua confirmação antes de enviar o POST",async()=>{
-  const html=await (await get("/minha-conta",member)).text();
+  const html=await (await get("/minha-conta/configuracoes",member)).text();
   const editPanel=classElement(html,'bh-dash-edit',"o perfil mantém seu painel de edição");
   const confirmation=element(editPanel,'details','class="(?:[^"]*\\s)?bh-dash-remove(?:\\s[^"]*)?"',
     "a remoção tem confirmação recolhível dentro da edição");
@@ -169,7 +169,7 @@ test("remover um perfil exige abrir sua confirmação antes de enviar o POST",as
 });
 
 test("os formulários preservam criação, edição e remoção com o CSRF da conta",async()=>{
-  const html=await (await get("/minha-conta",member)).text();
+  const html=await (await get("/minha-conta/configuracoes",member)).text();
   const forms=profileForms(html);
   assert.equal(forms.length,3,"um perfil existente mantém editar/remover e permite adicionar outro jogo");
   const edit=forms.find(form=>/action="\/perfil\/jogo"/.test(form)&&/name="game" value="valorant"/.test(form));
@@ -196,7 +196,7 @@ test("os formulários preservam criação, edição e remoção com o CSRF da co
     "o nome acessível da edição identifica o jogo do perfil");
   const created=await submitRendered(create,member,{game:"fate-trigger",nickname:"Henrique FT",platform:"pc",region:"BR"});
   assert.equal(created.status,302);
-  assert.equal(created.headers.get("location"),"/minha-conta");
+  assert.equal(created.headers.get("location"),"/minha-conta/configuracoes");
   assert.equal(profiles.profile(memberId,"fate-trigger").nickname,"Henrique FT");
   assert.equal(profiles.profile(orgId,"fate-trigger"),null,"a criação permanece na conta autenticada");
   const blocked=await submitRendered(remove,member,{game:"valorant"},false);
@@ -204,39 +204,35 @@ test("os formulários preservam criação, edição e remoção com o CSRF da co
   assert.equal(profiles.profile(memberId,"valorant").nickname,'Hénrique & "VOID"');
   const updated=await submitRendered(edit,member,{game:"valorant",nickname:"Henrique Atualizado",ingame_id:"Novo#BR1",platform:"pc",region:"BR"});
   assert.equal(updated.status,302);
-  assert.equal(updated.headers.get("location"),"/minha-conta");
+  assert.equal(updated.headers.get("location"),"/minha-conta/configuracoes");
   assert.equal(profiles.profile(memberId,"valorant").nickname,"Henrique Atualizado");
   assert.equal(profiles.profile(orgId,"valorant").nickname,"Órbita Admin");
   const removed=await submitRendered(remove,member,{game:"valorant"});
   assert.equal(removed.status,302);
-  assert.equal(removed.headers.get("location"),"/minha-conta");
+  assert.equal(removed.headers.get("location"),"/minha-conta/configuracoes");
   assert.equal(profiles.profile(memberId,"valorant"),null);
   assert.ok(profiles.profile(orgId,"valorant"),"remover o próprio perfil preserva o da organização");
 });
 
-test("visitante recebe login contextual e membro comum não abre o preview da conta",async()=>{
-  for(const [url,login] of [["/minha-conta","/entrar?next=%2Fminha-conta"],
-    ["/admin/preview/conta","/admin/login?next=%2Fadmin%2Fpreview%2Fconta"]]){
-    const response=await get(url);
-    assert.equal(response.status,302,url);
-    assert.equal(response.headers.get("location"),login,url);
-  }
-  const denied=await get("/admin/preview/conta",member);
-  assert.equal(denied.status,403);
-  assert.doesNotMatch(await denied.text(),/bh-dash-hero|Órbita Admin/,"a negativa não renderiza a conta da organização");
+test("visitante recebe login contextual; o preview da conta foi apagado",async()=>{
+  const response=await get("/minha-conta");
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get("location"),"/entrar?next=%2Fminha-conta");
+  assert.equal((await get("/admin/preview/conta",org)).status,404,"protótipo não existe mais");
 });
 
-test("a organização abre preview restrito com o painel e dados da própria sessão",async()=>{
-  const response=await get("/admin/preview/conta",org);
+test("a conta da organização mostra o painel e os dados da própria sessão",async()=>{
+  const response=await get("/minha-conta",org);
   assert.equal(response.status,200);
   const html=await response.text();
   const content=dashboard(html);
   assert.match(content,/Organização Órbita/);
   assert.match(content,/Órbita Admin/);
-  assert.match(html,/Pré-visualização de Minha conta/);
   assert.doesNotMatch(content,/Nebulosa &amp; Órbita|COPA &lt;VOID&gt;/,"o preview não usa fixture de outra conta");
-  const forms=profileForms(html);
-  assert.equal(forms.length,3,"o preview mantém os formulários reais da organização");
+  // Os formulários de carreira moram em Configurações (dono, 2026-12-06).
+  const settings=await (await get("/minha-conta/configuracoes",org)).text();
+  const forms=profileForms(settings);
+  assert.equal(forms.length,3,"Configurações mantém os formulários reais da organização");
   assert.ok(forms.every(form=>form.includes('name="csrf" value="'+org.csrf+'"')));
   assert.doesNotMatch(html,/motion\/(?:void-hole|blackhole)\.js/);
   assert.doesNotMatch(html,/\s(?:style|on[a-z]+)\s*=/i);

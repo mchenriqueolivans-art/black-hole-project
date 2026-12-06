@@ -36,9 +36,36 @@ function row(discordId){
   if(!ID.test(String(discordId||"")))return null;
   return store.row("SELECT discord_id,handle,data_json FROM player_hub WHERE discord_id=?",String(discordId))||null;
 }
-/** Dados do hub já saneados (lista vazia quando a pessoa nunca mexeu). */
+/**
+ * @nick automático (dono, 2026-12-05: "a página de links já deveria ser automática"): quem
+ * ainda não tem ganha um tirado do nome do Discord; se estiver em uso, ganha um número no fim.
+ * A pessoa pode trocar depois, mas nunca fica sem página.
+ */
+function autoHandle(discordId){
+  const account=community.account(discordId);
+  if(!account)return "";
+  let base=String(account.username||account.display_name||"").toLowerCase()
+    .normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9_.]+/g,"")
+    .replace(/[_.]{2,}/g,".").replace(/^[_.]+|[_.]+$/g,"").slice(0,20).replace(/[_.]+$/,"");
+  if(base.length<3)base=("jogador"+base).slice(0,20);
+  const free=v=>HANDLE.test(v)&&!/[_.]{2}/.test(v)&&!RESERVED.has(v)&&!store.row("SELECT 1 FROM player_hub WHERE handle=?",v);
+  let value=free(base)?base:"";
+  for(let n=2;!value&&n<10000;n++){
+    const tail=String(n),cut=base.slice(0,20-tail.length).replace(/[_.]+$/,"");
+    if(free(cut+tail))value=cut+tail;
+  }
+  if(!value)return "";
+  const current=row(discordId);
+  write(discordId,current?plain(hubFrom(current)):plain(hubFrom(null)),value);
+  return value;
+}
+/** Dados do hub já saneados (lista vazia quando a pessoa nunca mexeu). O @nick nasce sozinho. */
 function hub(discordId){
-  const r=row(discordId);
+  let r=row(discordId);
+  if(ID.test(String(discordId||""))&&!(r&&r.handle)&&autoHandle(discordId))r=row(discordId);
+  return hubFrom(r);
+}
+function hubFrom(r){
   const d=parse(r&&r.data_json);
   const pick=(list,allowed)=>Array.isArray(list)?[...new Set(list.map(String))].filter(k=>allowed.some(([id])=>id===k)):[];
   return {
@@ -65,7 +92,7 @@ function setHandle(discordId,raw){
   if(!community.account(discordId))throw fail("Conta não encontrada.");
   const value=String(raw||"").trim().replace(/^@/,"").toLowerCase();
   const current=hub(discordId);
-  if(!value){write(discordId,plain(current),null);return "";}
+  if(!value)throw fail("Escolha um endereço: a página de links fica sempre no ar.");
   if(!HANDLE.test(value)||/[_.]{2}/.test(value))throw fail("Use de 3 a 20 letras, números, ponto ou _ (sem começar nem terminar com eles).");
   if(RESERVED.has(value))throw fail("Esse @ é reservado. Escolha outro.");
   const owner=store.row("SELECT discord_id FROM player_hub WHERE handle=?",value);

@@ -43,11 +43,8 @@ test("loja é vitrine aberta; resgate antigo e admin da loja seguem protegidos",
   const vitrine=await get("/loja");
   assert.equal(vitrine.status,200);
   assert.doesNotMatch(await vitrine.text(),/name="csrf"/,"visitante não recebe formulário");
-  assert.equal((await get("/resgatar")).status,302);
   assert.equal((await get("/loja",sAna)).status,200);
-  const antigo=await get("/resgatar",sAna);
-  assert.equal(antigo.status,302,"a tela de resgate foi aposentada");
-  assert.equal(antigo.headers.get("location"),"/loja");
+  assert.equal((await get("/resgatar",sAna)).status,404,"o endereço do resgate foi apagado (dono, 2026-12-05)");
   assert.equal((await get("/admin/loja",sAna)).status,403);
   assert.equal((await get("/admin/loja",sOrg)).status,200);
 });

@@ -67,7 +67,6 @@ const PUBLIC_FILES=Object.freeze({
   "motion/login-scene.js":JS,
   "ui/code-input.js":JS,
   "ui/interactions.js":JS,
-  "ui/redeem.js":JS,
   "ui/account.js":JS,
   "ui/login.js":JS,
   "ui/identity.js":JS,

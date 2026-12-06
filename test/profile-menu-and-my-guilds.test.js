@@ -11,7 +11,7 @@ const community=require("../src/community");
 const requestContext=require("../src/request-context");
 const c=require("../web/components/index");
 const {myGuildsPage}=require("../web/components/guilds");
-const {myAccount}=require("../web/components/account");
+const {myAccount:onlyAccount,settingsPage}=require("../web/components/account");const myAccount=(s,o)=>onlyAccount(s,o)+settingsPage(s,o);
 
 let n=0;
 function user(name="Jogador"){
