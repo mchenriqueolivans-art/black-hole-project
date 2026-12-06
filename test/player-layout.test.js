@@ -188,7 +188,7 @@ test("result graph summarizes a tied official record as fifty percent",()=>{
 test("identity and professional facts precede competition, with one full-width history last",()=>{
   const p=player();
   for(const html of pages(p)){
-    const hero=Math.max(html.indexOf('class="bh-dash-hero"'),html.indexOf('class="bh-pg-hero bh-pg-hero--scene"'));
+    const hero=html.indexOf('class="bh-hx-card');// perfil remasterizado (2026-12-05): faixa do perfil no topo
     const ficha=html.indexOf('id="ficha"');
     const area=html.indexOf('id="competitivo"');
     const history=html.indexOf('id="historico"');
@@ -200,8 +200,11 @@ test("identity and professional facts precede competition, with one full-width h
     assert.match(facts,/>PC</);
     assert.match(facts,/>Brasil</);
     assert.match(facts,/>Bahia</);
-    assert.match(facts,/data-role="creator"/);
-    assert.match(facts,/data-role="pro"/);
+    // Selos Criador/Pro saíram da ficha e ficam no perfil do topo (dono, 2026-12-05).
+    const top=html.slice(hero,ficha);
+    assert.match(top,/data-role="creator"/);
+    assert.match(top,/data-role="pro"/);
+    assert.doesNotMatch(facts,/data-role=/);
     assert.doesNotMatch(html,/class="bh-pg-stats"|class="performance-strip"|class="bh-gp-stats"/);
     assert.doesNotMatch(competitive(html),/<dt>Guilda|<dt>Idade|<dt>Aparelho|<dt>País/);
     assert.match(html,/data-blackhole data-bh-mode="dashboard"|data-void-hole|bh-dash-scene/);

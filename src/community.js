@@ -139,6 +139,7 @@ function sanitizeTitles(arr){
  * tocados aqui — são concedidos só pelo ADM (adminSetTitles) e ficam preservados.
  */
 const SETUP_KEYS=Object.freeze(["keyboard","mouse","mousepad","monitor","headset","phone","controller"]);
+const MAX_SETUP=5;
 const inAnyGuild=discordId=>store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE discord_id=?",String(discordId)).n>0;
 /** Ao entrar ou criar guilda, o aviso "Busco guilda" sai do perfil. */
 function clearLookingForGuild(discordId){
@@ -199,6 +200,8 @@ function updateFicha(discordId,values={}){
   const setup={};
   const inSetup=values.setup&&typeof values.setup==="object"?values.setup:{};
   for(const key of SETUP_KEYS){const name=short(inSetup[key],48);if(name)setup[key]=name;}
+  // Regra do dono (2026-12-05): no máximo 5 periféricos no setup.
+  if(Object.keys(setup).length>MAX_SETUP){const e=new Error("Escolha no máximo "+MAX_SETUP+" periféricos no setup.");e.expose=true;throw e;}
   if(Object.keys(setup).length) profile.setup=setup;
   // Highlights (vídeos de jogadas): até 4 links https com título curto. Quando o
   // formulário não envia o campo, os highlights já salvos são preservados.

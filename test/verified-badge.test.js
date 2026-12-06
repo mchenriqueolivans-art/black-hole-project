@@ -106,13 +106,13 @@ test("Setup: salva só tipos conhecidos, aparece na ficha e some ao desmarcar",(
  const {myAccount}=require("../web/components/account");
  const {playerProfile}=require("../web/components/profile");
  const page=()=>myAccount({userId:D,csrf:"d".repeat(64)});
- assert.match(page(),/name="setup_on_mouse" value="on" data-setup-toggle="mouse">/);
+ assert.match(page(),/name="setup_on_mouse" value="on" data-setup-toggle="mouse" data-ph-max="5" data-ph-group="setup">/);
  assert.match(page(),/<div class="bh-fp-setup" data-fp-setup hidden><\/div>/);
  assert.doesNotMatch(playerProfile(D),/bh-fp-setup/);
  community.updateFicha(D,{setup:{mouse:"  LA-1 4K ",keyboard:"GK61 <Yellow>",geladeira:"Frost",monitor:""}});
  assert.deepEqual(community.account(D).profile.setup,{keyboard:"GK61 <Yellow>",mouse:"LA-1 4K"});
  const html=page();
- assert.match(html,/name="setup_on_mouse" value="on" data-setup-toggle="mouse" checked>/);
+ assert.match(html,/name="setup_on_mouse" value="on" data-setup-toggle="mouse" data-ph-max="5" data-ph-group="setup" checked>/);
  assert.match(html,/name="setup_mouse" maxlength="48" autocomplete="off" placeholder="Modelo do seu mouse" value="LA-1 4K"/);
  assert.match(html,/<small>Teclado<\/small><b>GK61 &lt;Yellow&gt;<\/b>/);
  assert.doesNotMatch(html,/<Yellow>|Frost/);

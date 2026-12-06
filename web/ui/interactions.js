@@ -19,15 +19,19 @@
  */
 (function(){
   "use strict";
+  function openLayer(){return document.querySelector("dialog.bh-modal[open]")||document.body;}
   function toastHost(){
     var host=document.querySelector(".bh-toasts");
+    // Com um modal aberto, o resto da página fica por trás dele: o aviso vai para dentro do modal.
+    var layer=openLayer();
+    if(host&&host.parentNode!==layer)layer.appendChild(host);
     if(!host){
       host=document.createElement("div");
       host.className="bh-toasts";
       // Região viva: leitores de tela anunciam o aviso sem tirar o foco.
       host.setAttribute("role","status");
       host.setAttribute("aria-live","polite");
-      document.body.appendChild(host);
+      layer.appendChild(host);
     }
     return host;
   }
@@ -51,7 +55,7 @@
     var area=document.createElement("textarea");
     area.value=text;area.setAttribute("readonly","");
     area.className="bh-visually-hidden";
-    document.body.appendChild(area);
+    openLayer().appendChild(area);
     area.select();
     var ok=false;
     try{ok=document.execCommand("copy");}catch(e){ok=false;}

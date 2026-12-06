@@ -14,8 +14,10 @@ const profiles=require("../../src/profiles");
 const {PLATFORMS,REGIONS}=profiles;
 const {html:h,fmtDay}=require("../../src/security");
 const identity=require("./identity");
-const {competitiveBlock}=require("./player-competitive");
 const {localPlayerPhoto}=require("../../src/player-profile-uploads");
+const ph=require("./player-hub");
+const hp=require("./hole-profile");
+const hubData=require("../../src/player-hub");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
 const opt=(value,label,sel)=>`<option value="${h(value)}"${sel===value?" selected":""}>${h(label)}</option>`;
@@ -67,9 +69,9 @@ function configForm(session,account){
     </div>
     <fieldset class="bh-field"><legend>Atuação</legend>
       <div class="bh-check-row">${check("creator","Criador de conteúdo",roles.includes("creator"))}${check("pro","Jogador profissional",roles.includes("pro"))}${check("lfg","Busco guilda",roles.includes("lfg"),inGuild)}</div>${inGuild?'<p class="bh-hint">“Busco guilda” fica travado enquanto você estiver em uma guilda.</p>':""}</fieldset>
-    <fieldset class="bh-field bh-setup"><legend>Setup</legend>
+    <fieldset class="bh-field bh-setup"><legend>Setup <small class="bh-muted">até 5 periféricos</small></legend>
       <p class="bh-hint">Toque no ícone do que você usa e escreva o modelo.</p>
-      <div class="bh-setup-pick">${setup.map(item=>`<label class="bh-setup-chip"><input type="checkbox" name="setup_on_${item.key}" value="on" data-setup-toggle="${item.key}"${item.name?" checked":""}>${item.icon}<span>${h(item.label)}</span></label>`).join("")}</div>
+      <div class="bh-setup-pick">${setup.map(item=>`<label class="bh-setup-chip"><input type="checkbox" name="setup_on_${item.key}" value="on" data-setup-toggle="${item.key}" data-ph-max="5" data-ph-group="setup"${item.name?" checked":""}>${item.icon}<span>${h(item.label)}</span></label>`).join("")}</div>
       <div class="bh-setup-fields">${setup.map(item=>`<div class="bh-field bh-setup-field" data-setup-field="${item.key}"><label for="ficha-setup-${item.key}">${h(item.label)}</label><input class="bh-input" id="ficha-setup-${item.key}" name="setup_${item.key}" maxlength="48" autocomplete="off" placeholder="Modelo do seu ${h(item.label.toLowerCase())}" value="${h(item.name)}"></div>`).join("")}</div></fieldset>
     <fieldset class="bh-field"><legend>Redes sociais</legend>
       ${SOCIALS.map(([key,label])=>`<div class="bh-field"><label for="ficha-social-${key}">${label}</label>
@@ -103,24 +105,6 @@ function configModal(session,account){
 }
 
 /** Professional facts keep their existing config.js update hooks. */
-function fichaProBlock(account,extras){
-  const profile=account&&account.profile&&typeof account.profile==="object"?account.profile:{};
-  const roles=Array.isArray(profile.roles)?profile.roles:[];
-  const vazio=t=>`<span class="bh-id-empty">${h(t)}</span>`;
-  const txt=v=>(typeof v==="string"&&v.trim())?`<b class="bh-num">${h(v.trim())}</b>`:vazio("Não informado");
-  const idade=extras.age===null?vazio("Não informada"):`<b class="bh-num">${extras.age}</b> anos`;
-  const badges=[
-    roles.includes("creator")?`<span class="bh-fp-badge" data-role="creator">Criador de conteúdo</span>`:"",
-    roles.includes("pro")?`<span class="bh-fp-badge" data-role="pro">Jogador profissional</span>`:"",
-  ].filter(Boolean).join("");
-  return `<div class="bh-fp"><dl class="bh-fp-grid">
-    <div><dt>Idade</dt><dd data-fp="idade">${idade}</dd></div>
-    <div><dt>Aparelho</dt><dd data-fp="device">${txt(profile.device)}</dd></div>
-    <div><dt>País</dt><dd data-fp="country">${txt(profile.country)}</dd></div>
-    <div><dt>Estado</dt><dd data-fp="state">${txt(profile.state)}</dd></div>
-  </dl><div class="bh-fp-roles" data-fp-roles>${badges}</div>${identity.setupBlock(account,{keepEmpty:true})}</div>`;
-}
-
 function profileEditor(session,p,game){
   const name=h(game?.name||"Jogo");
   return `<details class="bh-dash-edit"><summary aria-label="Editar perfil de ${name}">Editar perfil</summary>
@@ -226,12 +210,7 @@ function emptyState(title,text,link){
   return `<div class="bh-dash-empty"><strong>${h(title)}</strong><p>${h(text)}${link?` <a href="${h(link[1])}">${h(link[0])}</a>`:""}</p></div>`;
 }
 
-/** Olhinho "Ver como público" (dono, 2026-11-24): troca a antiga entrada "Meu perfil público" do menu. */
-function publicView(userId){
-  return `<a class="bh-id-public" href="/perfil/${h(userId)}" title="Veja o seu perfil como os outros jogadores veem"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Ver como público</span></a>`;
-}
-
-function myAccount(session,{preview=false,careerError=""}={}){
+function myAccount(session,{preview=false,careerError="",hubSaved="",hubError=""}={}){
   const account=community.account(session.userId);
   const gameProfiles=profiles.profilesFor(session.userId);
   const guilds=community.guildsFor(session.userId);
@@ -239,43 +218,33 @@ function myAccount(session,{preview=false,careerError=""}={}){
   const competitiveRecords=community.competitiveRecordsFor(session.userId);
 
   const extras=identity.extrasOf(account);
+  const hub=hubData.hub(session.userId);
+  const achievements=hubData.achievementsFor(session.userId);
+  const showcase=hubData.showcaseFor(achievements);
+  const career=hubData.careerOf(session.userId);
   // Só na primeira visita depois de criar a conta: a engrenagem pulsa e mostra um balão por ~4 s.
   const firstVisit=!preview&&community.claimWelcomeHint(session.userId);
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização de Minha conta — ainda não publicada</div>':""}
-  <div class="bh-dash">
+  <div class="bh-dash bh-dash--hl">
     <div class="bh-dash-scene" aria-hidden="true"></div>
-    <section class="bh-dash-hero" id="visao-geral">
-      <div class="bh-wrap bh-dash-hero-inner">
-        <div class="bh-dash-card${firstVisit?" bh-dash-card--first":""}">
-          ${identity.identityCard({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,showCareer:true,showShare:true,showConfig:true})}
-          ${publicView(session.userId)}
-          ${firstVisit?'<p class="bh-visually-hidden" role="status">Dica: use o botão Configurar perfil, a engrenagem, para finalizar o seu perfil.</p>':""}
-          <p class="bh-dash-bio${account.bio?"":" bh-muted"}" data-fp-bio data-bio-prompt="Sua bio aparece aqui — use a engrenagem para editar.">${account.bio?h(account.bio):"Sua bio aparece aqui — use a engrenagem para editar."}</p>
-        </div>
-      </div>
-    </section>
-    <div class="bh-wrap bh-dash-body">
-      <section class="bh-dash-sec" id="ficha" aria-labelledby="ficha-title">
-        <div class="bh-dash-sec-head"><h2 id="ficha-title">Ficha Profissional</h2></div>
-        ${fichaProBlock(account,extras)}
-      </section>
-      <section class="bh-dash-sec" id="highlights" aria-labelledby="highlights-title" data-hl-section>
-        <div class="bh-dash-sec-head"><h2 id="highlights-title">Highlights</h2><span class="bh-dash-count">${String(extras.highlights.length).padStart(2,"0")}</span></div>
-        ${identity.highlightsGrid(extras.highlights,{emptyText:"Adicione vídeos das suas melhores jogadas pela engrenagem. Eles aparecem aqui e no seu perfil público."})}
-      </section>
-      ${competitiveBlock({gameProfiles,extras,records:competitiveRecords})}
-      <section class="bh-dash-sec bh-player-history" id="historico" aria-labelledby="historico-title">
-        <div class="bh-dash-sec-head"><h2 id="historico-title">Histórico</h2><span class="bh-dash-count">${String(championships.length).padStart(2,"0")}</span></div>
-        <div class="bh-dash-hist">${championships.map(historyRow).join("")||emptyState("Seu próximo desafio está lá fora.","Você ainda não jogou um campeonato.",["Explorar campeonatos","/campeonatos"])}</div>
-      </section>
+    ${firstVisit?'<p class="bh-visually-hidden" role="status">Dica: use o botão Configurar perfil, a engrenagem, para finalizar o seu perfil.</p>':""}
+    <div class="bh-wrap bh-dash-body bh-ph" id="visao-geral">
+      ${hp.layout({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,extras,hub,achievements,showcase,career,
+        gameProfiles,records:competitiveRecords,editable:true,session,
+        flash:hubError?`<p class="bh-ph-flash is-error" role="alert">${h(hubError)}</p>`:hubSaved?'<p class="bh-ph-flash" role="status">Salvo.</p>':"",
+        highlights:extras.highlights,historyCount:championships.length,
+        historyHtml:`<div class="bh-dash-hist">${championships.map(historyRow).join("")||emptyState("Seu próximo desafio está lá fora.","Você ainda não jogou um campeonato.",["Explorar campeonatos","/campeonatos"])}</div>`})}
     </div>
   </div>
+  ${hp.ownerDialogs(session,account,hub)}
+  ${ph.cardData({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,hub,career,showcase})}
+  ${ph.cardModal({profileId:account.discord_id})}
   ${identity.socialsModal(extras)}
   ${identity.shareModal(account)}
   ${championships.map(ch=>historyModal(ch,account)).join("")}
   ${careerModal(session,gameProfiles,careerError)}
   ${configModal(session,account)}`;
-  return c.page({title:"Minha conta",body,styles:["account.css","identity.css","player.css"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js"]});
+  return c.page({title:"Minha conta",body,styles:["account.css","identity.css","player.css","player-hub.css"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js","ui/player-hub.js"]});
 }
 
 function logoutConfirmation(session){

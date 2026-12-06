@@ -48,6 +48,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const MULTIPART_PATHS=new Set(["/guildas/criar","/guildas/logo","/perfil/jogo"]);
   const qrCache=new Map();
   const previewLimiter=createLimiter({limit:60});
+  // Página de links: cada pessoa conta 1 visita / 1 clique por link a cada 30 min.
+  const hubCountLimiter=createLimiter({limit:1,windowMs:1800000,maxKeys:50000});
   const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
     "/guildas/transferir","/guildas/excluir","/guildas/convite","/guildas/convite/criar",
     "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/sair","/guildas/remover",
@@ -275,6 +277,45 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       else send(res,200,image,"image/png",{...cache,"Content-Disposition":'attachment; filename="convite-blackhole.png"'});
       return true;
     }
+    // Página de links /@nick (estilo Linktree, dono 2026-12-05): visitas e cliques contados
+    // uma vez por pessoa a cada 30 min (o próprio dono não conta), QR para lives.
+    const atPage=/^\/@([a-z0-9_.]{3,20})(?:\/(?:ir\/([a-z0-9]{1,12})|qr\.(svg|png)))?$/i.exec(path);
+    if(method==="GET"&&atPage){
+      const hubMod=require("./player-hub");
+      const id=hubMod.byHandle(atPage[1]);
+      const account=id&&community.account(id);
+      if(!account){errorPage(res,404,"Essa página de links não existe.");return true;}
+      const handle=atPage[1].toLowerCase();
+      const viewer=getSession(req);
+      const own=Boolean(viewer&&viewer.userId===id);
+      const kit=require("./http-kit");
+      const who=kit.ipKey(kit.clientIp(req,config.trustProxy))||"x";
+      if(atPage[2]){
+        const link=hubMod.linksOf(account).find(l=>l.key===atPage[2].toLowerCase());
+        if(!link){redirect(res,"/@"+handle);return true;}
+        if(!own&&hubCountLimiter.hit("c|"+who+"|"+id+"|"+link.key).ok)hubMod.trackClick(id,link.key);
+        redirect(res,link.url,{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});return true;
+      }
+      if(atPage[3]){
+        const host=String(req.headers.host||"");
+        const origin=config.publicBaseUrl||(/^[a-z0-9.-]+(?::\d+)?$/i.test(host)?"http://"+host:"");
+        if(!origin){errorPage(res,400,"Endereço do site indisponível.");return true;}
+        const target=origin.replace(/\/+$/,"")+"/@"+handle;
+        const key=atPage[3]+":"+target;
+        let image=qrCache.get(key);
+        if(!image){
+          image=atPage[3]==="svg"?qr.svg(target):qr.png(target,16);
+          if(qrCache.size>=200)qrCache.delete(qrCache.keys().next().value);
+          qrCache.set(key,image);
+        }
+        const cache={"Cache-Control":"public, max-age=3600"};
+        if(atPage[3]==="svg")send(res,200,image,"image/svg+xml; charset=utf-8",cache);
+        else send(res,200,image,"image/png",{...cache,"Content-Disposition":`attachment; filename="qrcode-${handle.replace(/[^a-z0-9_]/g,"_")}.png"`});
+        return true;
+      }
+      if(!own&&hubCountLimiter.hit("v|"+who+"|"+id).ok)hubMod.trackView(id);
+      send(res,200,require("../web/components/links-page").linksPage(account,{own}));return true;
+    }
     const publicProfile=/^\/perfil\/(\d{16,22})$/.exec(path);
     if(method==="GET"&&publicProfile){send(res,200,newProfile.playerProfile(publicProfile[1]));return true;}
     // Planos da guilda (dono, 2026-12-05): aberto para ver; assinar é só do líder (POST /guildas/plano).
@@ -294,7 +335,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
     const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||path==="/resgatar"||
-      ["/perfil/editar","/perfil/ficha","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
+      ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
@@ -318,7 +359,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         }catch(error) {errorPage(res,404,String(error.message||"Campeonato indisponível."));}
         return true;
       }
-      if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||""}));return true;}
+      if(path==="/minha-conta") {send(res,200,newAccount.myAccount(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:String(u.searchParams.get("erro")||"").slice(0,160)}));return true;}
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
       if(path==="/afiliados") {
         const flash=u.searchParams.get("saque")==="pedido"?"ok":"";
@@ -431,6 +472,25 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           redirect(res,"/minha-conta#ficha");return true;
         } catch(error) {
           if(wantsJson){send(res,400,JSON.stringify({ok:false,error:String(error&&error.message||"Não foi possível salvar.")}),"application/json; charset=utf-8");return true;}
+          throw error;
+        }
+      }
+      // Perfil v2: @nick, links, funções e horários (src/player-hub.js).
+      // Volta para a aba certa com um aviso curto; erro de validação também volta (sem tela de erro).
+      if(path==="/perfil/handle"||path==="/perfil/links"||path==="/perfil/hub") {
+        const hubMod=require("./player-hub");
+        const tab=path==="/perfil/hub"?"time":"links";
+        const back=(key,value)=>redirect(res,`/minha-conta?${key}=${encodeURIComponent(value)}#${tab}`);
+        try {
+          if(path==="/perfil/handle")hubMod.setHandle(session.userId,form.get("handle"));
+          else if(path==="/perfil/links"){
+            const links=Array.from({length:hubMod.MAX_LINKS},(_,i)=>({t:form.get("link_t_"+(i+1))||"",u:form.get("link_u_"+(i+1))||""}));
+            hubMod.saveHub(session.userId,{links,accent:form.get("accent")||"roxo"});
+          }
+          else hubMod.saveHub(session.userId,{funcoes:form.getAll("funcao"),horarios:form.getAll("horario")});
+          back("salvo",tab);return true;
+        } catch(error) {
+          if(error&&error.expose){back("erro",String(error.message).slice(0,160));return true;}
           throw error;
         }
       }
