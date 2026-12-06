@@ -1,0 +1,56 @@
+"use strict";
+process.env.HIDRA_MIN_APP_VERSION="1.0.0";
+// Hidra AC (2026-12-06): drivers do LOLDrivers conferidos no servidor; malicioso alerta grave e vai ao cofre,
+// vulnerável só avisa; nenhum bane sozinho.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bhc-lol-")),"l.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";
+process.env.DISCORD_CLIENT_ID="1111111111111111111";
+process.env.DISCORD_CLIENT_SECRET="discord-fake-secret-for-testing";
+process.env.DISCORD_GUILD_ID="3333333333333333333";
+process.env.PUBLIC_BASE_URL="https://blackholecup-bot.squareweb.app";
+const community=require("../src/community");
+const hidra=require("../src/hidra-ac");
+const ass=require("../src/hidra-assinaturas");
+const lol=require("../src/hidra-loldrivers");
+const store=require("../src/store");
+
+const data=require("../src/hidra-loldrivers.json");
+const entries=Object.entries(data.hashes);
+const MAL=entries.find(([,v])=>v[0]==="m")[0];
+const VUL=entries.find(([,v])=>v[0]==="v")[0];
+const hex=s=>crypto.createHash("sha256").update("lol:"+s).digest("hex");
+let n=0;
+function pc(){
+  const id="2222222222222277"+String(100+(++n));
+  community.syncDiscordProfile({id,username:"Lol "+n,global_name:"Lol "+n,avatar:null});
+  const {code}=hidra.createPairCode(id);
+  const {token}=hidra.pair({code,hwid:{machine:hex("m"+n)},device_name:"PC-"+n,app_version:"1.16.1"});
+  return {id,device:()=>hidra.authDevice("Bearer "+token)};
+}
+
+test("a lista do LOLDrivers vem no site e separa malicioso de vulnerável",()=>{
+  const i=lol.info();
+  assert.ok(i.drivers>=500&&i.maliciosos>0&&i.vulneraveis>0);
+  assert.equal(lol.lookup(MAL).severity,"high");
+  assert.equal(lol.lookup(VUL).severity,"medium");
+  assert.equal(lol.lookup(MAL.toUpperCase()).severity,"high");
+  assert.equal(lol.lookup(hex("nada")),null);
+});
+
+test("driver malicioso: alerta grave e o cofre pede o arquivo; não bane",()=>{
+  const p=pc();
+  const r=ass.addFiles(p.device(),{files:[{sha256:MAL,name:"mau.sys",path:"C:\\Windows\\Temp\\mau.sys",source:"driver",signer:""}]});
+  assert.equal(r.known,1);assert.ok(!r.banned);
+  assert.ok(store.row("SELECT 1 x FROM hidra_samples WHERE sha256=? AND status='wanted'",MAL));
+  assert.equal(hidra.activeBan({discordId:p.id}),null);
+});
+
+test("driver só vulnerável: aviso médio, sem pedir arquivo ao cofre",()=>{
+  const p=pc();
+  const r=ass.addFiles(p.device(),{files:[{sha256:VUL,name:"oc.sys",path:"C:\\Program Files\\OC\\oc.sys",source:"driver",signer:"Fabricante"}]});
+  assert.equal(r.known,1);assert.ok(!r.banned);
+  assert.equal(store.row("SELECT 1 x FROM hidra_samples WHERE sha256=?",VUL),undefined);
+});

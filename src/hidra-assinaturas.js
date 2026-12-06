@@ -15,6 +15,7 @@
 const crypto=require("node:crypto");
 const store=require("./store");
 const hidra=require("./hidra-ac");
+const loldrivers=require("./hidra-loldrivers");
 
 const KINDS={process:"processes",window:"windows",driver:"drivers",module:"modules",device:"devices",string:"strings",hash:"hashes",file:"file_names"};
 const KIND_LABEL={process:"Programa (processo)",window:"Título de janela",driver:"Driver",module:"DLL no jogo",device:"Aparelho (USB/PCI)",string:"Texto dentro do executável (string)",hash:"Impressão digital do arquivo (SHA-256)",file:"Nome de cheat (arquivo/pasta)"};
@@ -290,9 +291,9 @@ function addFiles(device,body,{now=Date.now()}={}){
       const sha=String(f?.sha256||"").toLowerCase();
       if(!HEX64.test(sha))continue;
       if(room<=0&&!store.row("SELECT 1 x FROM hidra_file_sightings WHERE sha256=? AND device_id=?",sha,device.id)){
-        const sig=known.get(sha);
+        const sig=known.get(sha)||loldrivers.lookup(sha);
         if(sig){hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:clip(f.path,400)||clip(f.name,160)});
-          known_hits.push({sha,sig,signer:clip(f.signer,120),detail:clip(f.path,400)||clip(f.name,160)});}
+          if(sig.malicious!==false)known_hits.push({sha,sig,signer:clip(f.signer,120),detail:clip(f.path,400)||clip(f.name,160)});}
         continue;
       }
       room--;
@@ -306,9 +307,11 @@ function addFiles(device,body,{now=Date.now()}={}){
         ON CONFLICT(sha256,device_id) DO UPDATE SET last_seen=excluded.last_seen,name=excluded.name,path=excluded.path,source=excluded.source`,
         sha,device.id,device.discord_id,name,path,source,now,now);
       accepted++;
-      const sig=known.get(sha);
+      // Assinatura do painel; se não houver, a lista pública do LOLDrivers (drivers de cheat). Driver só
+      // vulnerável alerta mas não vai ao cofre (é arquivo de fabricante, já conhecido).
+      const sig=known.get(sha)||loldrivers.lookup(sha);
       if(sig){hits.push({code:"HASH_MATCH",severity:sig.severity,label:sig.label,detail:path||name});
-        known_hits.push({sha,sig,signer,detail:path||name});}
+        if(sig.malicious!==false)known_hits.push({sha,sig,signer,detail:path||name});}
       const disg=disguiseHit({name,path});
       if(disg){hits.push(disg);wanted.push(sha);}
     }
