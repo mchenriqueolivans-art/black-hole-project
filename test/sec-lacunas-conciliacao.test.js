@@ -90,13 +90,16 @@ test("lista maior que o limite é percorrida inteira em rodadas seguidas, sem re
   }
 });
 
-test("só o que ainda pode mudar entra: 'pending', e 'expired'/'review' com a reserva vencida há até 10 dias",async()=>{
+test("só o que ainda pode mudar entra: 'pending'/'expired' até 10 dias depois da reserva vencer, 'review' até 30",async()=>{
   reset();
   const t=paidTournament("Janela");
   const now=Date.now();
-  const inside={pending:insert(t,"pending",now+10*60000),stale:insert(t,"pending",now-2*DAY),
-    expired:insert(t,"expired",now-9*DAY),review:insert(t,"review",now-3*DAY)};
-  const outside={expired:insert(t,"expired",now-11*DAY),review:insert(t,"review",now-40*DAY),
+  // R3: 'review' ganhou 30 dias (estorno tardio de Pix aprovado em revisão); 'expired' segue com 10.
+  const inside={pending:insert(t,"pending",now+10*60000),stale:insert(t,"pending",now-2*DAY),semReserva:insert(t,"pending",null),
+    expired:insert(t,"expired",now-9*DAY),review:insert(t,"review",now-3*DAY),reviewTardia:insert(t,"review",now-20*DAY),
+    reviewNoLimite:insert(t,"review",now-29*DAY)};
+  const outside={expired:insert(t,"expired",now-11*DAY),expiredTardia:insert(t,"expired",now-20*DAY),
+    pendingVelha:insert(t,"pending",now-11*DAY),review:insert(t,"review",now-40*DAY),reviewPassou:insert(t,"review",now-31*DAY),
     confirmed:insert(t,"confirmed",null),refunded:insert(t,"refunded",now-DAY),cancelled:insert(t,"cancelled",now-DAY)};
   const mp=fakeMp();
   await createReconciler({store,mp}).run();
@@ -181,4 +184,22 @@ test("inscrição que já estava em 'review' não gera aviso; a pendente que vir
   assert.equal(store.registration(already).status,"review");
   assert.equal(store.registration(stale).status,"review");
   assert.deepEqual(notified.map(r=>[r.kind,r.registration.id]),[["review",stale]]);
+});
+
+test("'review' entre 10 e 30 dias gira na fila (a limpeza da tabela usa a mesma janela da escolha)",async()=>{
+  reset();
+  const t=paidTournament("Revisão tardia");
+  const now=Date.now();
+  const a=insert(t,"review",now-15*DAY),b=insert(t,"review",now-25*DAY);
+  const mp=fakeMp();
+  const reconcile=createReconciler({store,mp});
+  const order=[];
+  for(let round=0;round<4;round++) {
+    mp.seen.length=0;
+    await reconcile.run({limit:1});
+    order.push(mp.seen[0]);
+  }
+  // Se a limpeza usasse 10 dias, a hora da conferência sumiria a cada rodada e a mesma voltaria sempre.
+  assert.deepEqual(order,[a,b,a,b]);
+  assert.equal(store.row("SELECT COUNT(*) n FROM reconciliation_checks").n,2,"as duas seguem anotadas");
 });

@@ -5,19 +5,30 @@
  * abandonado vira 'expired' para sempre, então com 50 dessas paradas a rede de segurança (pagamento cujo
  * aviso do Mercado Pago se perdeu) nunca mais chegava nas inscrições novas. Agora entra só o que ainda
  * pode mudar, e a fila gira:
- *  - 'pending': sempre (ainda pode ser paga e confirmada);
+ *  - 'pending': sem reserva (expires_at vazio) entra sempre; com reserva, só até RECHECK_DAYS dias depois
+ *    de ela vencer (normalmente o expirePending já a passou para 'expired' antes disso);
  *  - 'expired': só com a reserva vencida há até RECHECK_DAYS dias. O checkout de inscrição aceita boleto
  *    e Pix, que podem ser aprovados dias depois (boleto vence em ~3 dias e compensa em até 3 dias úteis);
- *    pago depois de vencer, applyVerifiedPayment manda para 'review' e o dono fica sabendo;
+ *    pago depois de vencer, applyVerifiedPayment manda para 'review' e a staff é avisada;
  *  - 'review': o applyVerifiedPayment nunca tira uma inscrição de 'review' (quem resolve é o dono), mas
  *    reconsultar atualiza payment_events (ex.: o dono estornou o pagamento atrasado e o aviso se perdeu,
- *    e o relatório financeiro mostraria "aprovado"). Por isso entra com a mesma janela de dias;
+ *    e o relatório financeiro mostraria "aprovado"). Entra com a reserva vencida há até REVIEW_DAYS dias:
+ *    o estorno de um Pix aprovado em revisão pode chegar semanas depois;
  *  - ordem: reserva ainda aberta primeiro; depois a conferida há mais tempo (nunca conferida = primeiro).
  *    A hora da última conferência fica numa tabela própria criada aqui (não é migração numerada).
  * Com tournamentId (conferência pedida para um campeonato só) vale tudo que está pendente nele, sem janela.
  */
-const RECHECK_DAYS=10;
+const RECHECK_DAYS=10;   // 'pending' com reserva e 'expired'
+const REVIEW_DAYS=30;    // 'review'
 const DAY_MS=86400000;
+
+/** Quem ainda está na janela da fila. A mesma regra escolhe as inscrições e limpa a tabela de conferências. */
+function inWindow(now) {
+  return {sql:`((r.status IN ('pending','expired') AND r.expires_at>=?)
+      OR (r.status='pending' AND r.expires_at IS NULL)
+      OR (r.status='review' AND r.expires_at>=?))`,
+    args:[now-RECHECK_DAYS*DAY_MS,now-REVIEW_DAYS*DAY_MS]};
+}
 
 let tableReady=false;
 function ensure(store) {
@@ -34,14 +45,12 @@ let lastStamp=0;
 const stamp=()=>(lastStamp=Math.max(Date.now(),lastStamp+1));
 
 function pickRegistrations(store,{tournamentId,limit,now}) {
-  const filter=tournamentId!==null?
-    {sql:"r.tournament_id=?",arg:Number(tournamentId)}:
-    {sql:"(r.expires_at>=? OR (r.status='pending' AND r.expires_at IS NULL))",arg:now-RECHECK_DAYS*DAY_MS};
+  const filter=tournamentId!==null?{sql:"r.tournament_id=?",args:[Number(tournamentId)]}:inWindow(now);
   return store.all(`SELECT r.* FROM registrations r LEFT JOIN reconciliation_checks c ON c.registration_id=r.id
     WHERE r.status IN ('pending','expired','review') AND ${filter.sql}
     ORDER BY CASE WHEN r.status='pending' AND (r.expires_at IS NULL OR r.expires_at>=?) THEN 0 ELSE 1 END,
       COALESCE(c.checked_at,0),r.id
-    LIMIT ?`,filter.arg,now,limit);
+    LIMIT ?`,...filter.args,now,limit);
 }
 
 function createReconciler({store,mp,notify=async()=>{}}) {
@@ -63,9 +72,11 @@ function createReconciler({store,mp,notify=async()=>{}}) {
       if(tracked) {
         ensure(store);
         // Tira da tabela o que saiu da fila (confirmada, apagada, fora da janela): ela não cresce sem fim.
-        if(tournamentId===null) store.run(`DELETE FROM reconciliation_checks WHERE registration_id NOT IN
-          (SELECT id FROM registrations WHERE status IN ('pending','expired','review') AND (expires_at IS NULL OR expires_at>=?))`,
-          now-RECHECK_DAYS*DAY_MS);
+        if(tournamentId===null) {
+          const keep=inWindow(now);
+          store.run(`DELETE FROM reconciliation_checks WHERE registration_id NOT IN
+            (SELECT r.id FROM registrations r WHERE ${keep.sql})`,...keep.args);
+        }
       }
       const registrations=pickRegistrations(store,{tournamentId,limit,now});
       summary.registrations=registrations.length;
