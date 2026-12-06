@@ -120,7 +120,7 @@ test("achados: códigos desconhecidos ignorados, repetidos somam, aparelho (cabo
 
 test("print: só JPEG até 2 MB, guarda arquivo e respeita intervalo",()=>{
   const p=paired();
-  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(500,7)]);
+  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(500,7),Buffer.from([0xFF,0xD9])]);
   const {id}=hidra.savePrint(p.device,jpeg,{reason:"periodico",now:T0});
   const file=hidra.printFile(id);
   assert.ok(file&&fs.readFileSync(file.full).equals(jpeg));
@@ -209,7 +209,7 @@ test("vários monitores: o sinal guarda quantos são, o print aceita até 3 MB e
   const p=paired();
   hidra.heartbeat(p.device,{seq:1,boot_id:"boot-mon-0001",app_version:"1.0.0",monitors:3},{now:T0});
   assert.equal(hidra.liveBoard({now:T0+1000}).devices.find(x=>x.id===p.device.id).monitors,3);
-  const big=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(2.5*1024*1024,1)]);
+  const big=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(2.5*1024*1024,1),Buffer.from([0xFF,0xD9])]);
   const {id}=hidra.savePrint(p.device,big,{reason:"pedido",monitors:3,now:T0+2000});
   assert.equal(store.row("SELECT monitors FROM hidra_prints WHERE id=?",id).monitors,3);
   // Sinal sem o campo (app antigo) não apaga a contagem.

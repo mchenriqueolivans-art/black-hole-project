@@ -27,7 +27,7 @@ function signIn(id,name,admin){community.syncDiscordProfile({id,username:name,gl
 const hex=s=>crypto.createHash("sha256").update("hidra:"+s).digest("hex");
 const get=(url,s=sOrg)=>fetch(base+url,{redirect:"manual",headers:{Cookie:s.cookie}});
 const form=(url,fields)=>fetch(base+url,{method:"POST",redirect:"manual",headers:{Cookie:sOrg.cookie,"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({...fields,csrf:sOrg.csrf})});
-const jpeg=fill=>Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(500,fill)]);
+const jpeg=fill=>Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(500,fill),Buffer.from([0xFF,0xD9])]);
 const report=name=>zlib.gzipSync(JSON.stringify({reason:"pedido",sections:{usn:[{t:"2026-12-02T01:00:00Z",name,reason:"FILE_DELETE"}]}}));
 const KEY=crypto.randomBytes(32).toString("hex");
 
@@ -42,6 +42,7 @@ test.after(()=>server.close());
 
 test("criptografia: sem chave grava como antes; com chave o arquivo no disco não abre sem ela, e o painel abre",async()=>{
   // Sem chave: arquivo antigo, em claro.
+  hidra.noteAsk(device.id,"print");
   const oldPrint=hidra.savePrint(device,jpeg(1),{reason:"pedido"});
   const oldReport=telagem.saveReport(device,report("antigo.exe"));
   assert.equal(fs.readFileSync(hidra.printFile(oldPrint.id).full)[0],0xFF,"sem chave continua JPEG puro");
@@ -51,10 +52,12 @@ test("criptografia: sem chave grava como antes; com chave o arquivo no disco nã
   // Com chave: disco cifrado.
   process.env.HIDRA_DATA_KEY=KEY;
   assert.equal(seal.enabled(),true);
+  hidra.noteAsk(device.id,"print");
   const newPrint=hidra.savePrint(device,jpeg(7),{reason:"pedido"});
   const raw=fs.readFileSync(hidra.printFile(newPrint.id).full);
   assert.equal(raw.subarray(0,4).toString(),"HAC1");
   assert.equal(raw.includes(Buffer.alloc(64,7)),false,"o conteúdo do print não aparece no disco");
+  hidra.noteAsk(device.id,"report");
   const newReport=telagem.saveReport(device,report("segredo-do-jogador.exe"));
   const repRow=store.row("SELECT file FROM hidra_reports WHERE id=?",newReport.id);
   const repRaw=fs.readFileSync(path.join(telagem.dir(),repRow.file));
@@ -152,16 +155,20 @@ function newDevice(tag){
 test("tetos por PC: prints, achados, telagens e arquivos param de ser guardados e viram o alerta APP_FLOOD",()=>{
   const T=Date.now();
   const a=newDevice("10");
-  // 120 prints "pedido" em uma hora passam; o 121º é recusado (o motivo "pedido" não tinha limite nenhum).
-  for(let i=0;i<120;i++)hidra.savePrint(a.device,jpeg(2),{reason:"pedido",now:T+i});
-  assert.throws(()=>hidra.savePrint(a.device,jpeg(2),{reason:"pedido",now:T+500}),e=>e.status===429);
-  assert.throws(()=>hidra.savePrint(a.device,jpeg(2),{reason:"achado",now:T+600}),e=>e.status===429);
+  // 120 prints "achado" em uma hora passam (5 s entre eles); o 121º é recusado. Auditoria 2026-12-06: "pedido" só
+  // pula o intervalo quando o site pediu (sinal com comando), "achado" também tem intervalo mínimo.
+  for(let i=0;i<120;i++)hidra.savePrint(a.device,jpeg(2),{reason:"achado",now:T+i*5000});
+  hidra.noteAsk(a.device.id,"print",T+600000);
+  assert.throws(()=>hidra.savePrint(a.device,jpeg(2),{reason:"pedido",now:T+600000}),e=>e.status===429);
+  assert.throws(()=>hidra.savePrint(a.device,jpeg(2),{reason:"achado",now:T+605000}),e=>e.status===429);
   assert.ok(store.row("SELECT 1 x FROM hidra_findings WHERE device_id=? AND code='APP_FLOOD'",a.device.id));
-  assert.ok(hidra.savePrint(a.device,jpeg(2),{reason:"pedido",now:T+3600000+1000}).id,"na hora seguinte volta a aceitar");
+  const T2=T+600000+3600000;
+  hidra.noteAsk(a.device.id,"teste-menu",T2);
+  assert.ok(hidra.savePrint(a.device,jpeg(2),{reason:"pedido",now:T2+1000}).id,"na hora seguinte volta a aceitar");
   // A nota do print do teste de menu é aceita; lixo é descartado.
-  const ok=hidra.savePrint(a.device,jpeg(3),{reason:"pedido",note:"teste-menu: Insert",now:T+3600000+2000});
+  const ok=hidra.savePrint(a.device,jpeg(3),{reason:"pedido",note:"teste-menu: Insert",now:T2+2000});
   assert.equal(store.row("SELECT note FROM hidra_prints WHERE id=?",ok.id).note,"teste-menu: Insert");
-  const bad=hidra.savePrint(a.device,jpeg(3),{reason:"pedido",note:"<script>alert(1)</script>",now:T+3600000+3000});
+  const bad=hidra.savePrint(a.device,jpeg(3),{reason:"pedido",note:"<script>alert(1)</script>",now:T2+3000});
   assert.equal(store.row("SELECT note FROM hidra_prints WHERE id=?",bad.id).note,"");
 
   // Achados: 400 linhas novas por hora; o resto é descartado, mas os repetidos continuam somando.
@@ -176,7 +183,7 @@ test("tetos por PC: prints, achados, telagens e arquivos param de ser guardados 
 
   // Telagens: 12 por hora, recusado antes de descomprimir.
   const c=newDevice("12");
-  for(let i=0;i<12;i++)telagem.saveReport(c.device,report("r"+i+".exe"),{now:T+i});
+  for(let i=0;i<12;i++){hidra.noteAsk(c.device.id,"report",T+i);telagem.saveReport(c.device,report("r"+i+".exe"),{now:T+i});}
   assert.throws(()=>telagem.saveReport(c.device,Buffer.alloc(64,1),{now:T+50}),e=>e.status===429,"nem tenta abrir o arquivo");
 });
 
@@ -380,6 +387,7 @@ test("v1.8: janelas do teste de menu em português, tecla sem foco, saúde do ap
   assert.equal(saved.keys[0].sem_foco,undefined);
   assert.equal(saved.keys[1].sem_foco,true);
   // O print ao lado do alerta é o da tecla que abriu o menu, não o mais perto do horário do alerta.
+  hidra.noteAsk(d.device.id,"teste-menu",T-4000);
   const shotF8=hidra.savePrint(d.device,jpeg(8),{reason:"pedido",note:"teste-menu: F8",now:T-3000}).id;
   const shotLater=hidra.savePrint(d.device,jpeg(9),{reason:"pedido",note:"teste-menu: RightShift",now:T-500}).id;
   const page=await (await get("/admin/hidra/jogador/"+d.id+"?aba=avisos")).text();

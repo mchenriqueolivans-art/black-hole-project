@@ -76,7 +76,7 @@ test("Parar análise: o app recebe paused, o site ignora o que chega; Retomar vo
 
 test("Limpar histórico: exige LIMPAR; guarda a prova de banido e o 'É cheat'; mantém PC e banimento",async()=>{
   await api("/api/ac/achados",{findings:[{code:"PROCESS_MATCH",severity:"high",label:"X",detail:"x.exe"}]},token);
-  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(400,1)]);
+  const jpeg=Buffer.concat([Buffer.from([0xFF,0xD8,0xFF,0xE0]),Buffer.alloc(400,1),Buffer.from([0xFF,0xD9])]);
   const {id:printId}=await (await api("/api/ac/print",jpeg,token,{"Content-Type":"image/jpeg","X-AC-Reason":"pedido"})).json();
   await api("/api/ac/relatorio",zlib.gzipSync(JSON.stringify({reason:"pedido",sections:{usn:[{t:"2026-12-02T01:00:00Z",name:"a.exe",reason:"FILE_DELETE"}]}})),token,{"Content-Type":"application/json","Content-Encoding":"gzip"});
   await api("/api/ac/arquivos",{files:[{sha256:hex("arquivo"),name:"a.exe"}]},token);
