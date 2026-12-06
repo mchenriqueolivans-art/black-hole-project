@@ -451,7 +451,9 @@ const joinedGuildOfGame=(discordId,gameId)=>roleCount(discordId,gameId,"member")
 const LEAD_MESSAGE="Você já lidera uma guilda deste jogo. Em cada jogo dá para ter 1 guilda sua e participar de outra.";
 const JOIN_MESSAGE="Você já participa de uma guilda deste jogo. Em cada jogo dá para ter 1 guilda sua e participar de outra: saia dela antes de entrar em uma nova.";
 function createGuild(owner,...rest){const created=createGuildRecord(owner,...rest);clearLookingForGuild(owner);return created;}
-function createGuildRecord(owner,name,tag,description="",gameId="legacy",logoUrl="") {
+// O jogo é obrigatório (auditoria, 2026-12-06): sem valor padrão, um jogo inválido que virasse
+// undefined não cai mais em "legacy". Guilda no arquivo histórico só pedindo "legacy" com todas as letras.
+function createGuildRecord(owner,name,tag,description="",gameId,logoUrl="") {
   const chosenGame=games.requireGame(gameId,{allowLegacy:true});
   if(GUILDS_SOON.has(chosenGame))throw new Error("As guildas deste jogo chegam em breve.");
   const logo=normalizeGuildLogo(typeof logoUrl==="object"?logoUrl?.logoUrl:logoUrl);
