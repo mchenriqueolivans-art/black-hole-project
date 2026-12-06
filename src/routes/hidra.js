@@ -245,7 +245,11 @@ async function handleAdmin(req,res,u,session){
   if(!ADMIN_ACTIONS.has(p)){errorPage(res,404,"Ação não encontrada.");return true;}
   const form=new URLSearchParams(await readBody(req,8000));
   if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}
-  const back=String(form.get("voltar")||"");
+  // Pelo endereço secreto do painel o HTML sai com "/admin" trocado, inclusive no campo "voltar"; aqui volta a ser
+  // "/admin" antes de conferir (senão todo botão caía no início do Hidra — dono, 2026-12-06).
+  const pb=require("../painel-path").base();
+  let back=String(form.get("voltar")||"");
+  if(pb&&(back===pb||back.startsWith(pb+"/")||back.startsWith(pb+"?")))back="/admin"+back.slice(pb.length);
   const safeBack=/^\/admin\/hidra(?:\/jogador\/\d{16,22})?(?:\?[\w=&%-]{0,120})?$/.test(back)?back:"/admin/hidra";
   // Painel de controle do Ao vivo (dono, 2026-12-04): depois da ação, um aviso curto do que aconteceu (?feito=...).
   let done="";
