@@ -345,13 +345,13 @@ async function handleCommand(i) {
     // Cartão de jogador em imagem (dono, 2026-12-06): o mesmo PNG do "Compartilhar cartão" do site.
     // Desenhar pode passar dos 3 s do Discord na 1ª vez, então responde "pensando" e edita depois.
     await i.deferReply(home?{flags:MessageFlags.Ephemeral}:{});
-    const embed=embedFrom(card);
-    let files=[];
+    let png=null;
     try{
-      const png=await Promise.race([playerCard.pngFor(target.id),new Promise(r=>setTimeout(()=>r(null),10000).unref())]);
-      if(png){files=[new AttachmentBuilder(png,{name:"cartao.png"})];embed.setImage("attachment://cartao.png").setThumbnail(null);}
+      png=await Promise.race([playerCard.pngFor(target.id),new Promise(r=>setTimeout(()=>r(null),10000).unref())]);
     }catch(e){console.warn("[cartão] /perfil sem imagem:",e.message);}
-    return i.editReply({...noMentions,embeds:[embed],files,...components});
+    // Dono, 2026-12-06: só a imagem, grande, e os botões embaixo. Sem nome, texto nem link.
+    if(png)return i.editReply({...noMentions,content:"",files:[new AttachmentBuilder(png,{name:"cartao.png"})],...components});
+    return i.editReply({...noMentions,embeds:[embedFrom(card)],...components});
   }
   if(i.commandName==="guilda") {
     const sub=i.options.getSubcommand();

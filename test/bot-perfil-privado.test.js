@@ -40,11 +40,9 @@ test("no privado o cartão de jogador vai como imagem para a conversa, com os bo
   await handleCommand(i);
   assert.ok(i.calls[0].deferred&&!i.calls[0].flags,"no privado não é efêmero: a outra pessoa vê");
   const o=i.calls[1];
-  const e=o.embeds[0].data;
-  assert.equal(e.title,"Ana Void");
-  // Dono, 2026-12-06: o mesmo PNG do "Compartilhar cartão" do site, anexado ao cartão do Discord.
-  assert.equal(e.image.url,"attachment://cartao.png");
-  assert.ok(!e.thumbnail,"a foto já está no cartão");
+  // Dono, 2026-12-06: só a imagem do cartão (o mesmo PNG do site), grande, e os botões. Sem nome, texto nem link.
+  assert.ok(!o.embeds,"sem caixa de texto");
+  assert.equal(o.content,"");
   assert.equal(o.files.length,1);
   assert.equal(o.files[0].name,"cartao.png");
   assert.deepEqual([...o.files[0].attachment.subarray(0,4)],[0x89,0x50,0x4e,0x47]);
