@@ -390,3 +390,31 @@
 }
 /* Desempenho: seções fora da tela não são desenhadas até a rolagem chegar nelas. */
 .bh-hx>.bh-hx-sec{content-visibility:auto;contain-intrinsic-size:auto 640px}
+
+/* Configurações em abas com menu na esquerda (dono, 2026-12-06: "botões reais", "cada parte só ao clicar", "sidebar").
+   O layout é montado por ui/config.js (classe is-tabs); sem JS fica a página corrida de cima. */
+.bh-set.is-tabs .bh-set-wrap{max-width:1120px}
+.bh-set-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:1.75rem;align-items:start;margin-top:1.25rem;scroll-margin-top:5rem}
+.bh-set-side{position:sticky;top:5.5rem}
+.bh-set.is-tabs .bh-set-nav{display:flex;flex-direction:column;gap:.3rem;padding:.6rem;border:1px solid #27272a;border-radius:16px;background:#09090b;font-size:.95rem}
+.bh-set.is-tabs .bh-set-nav a{display:flex;align-items:center;gap:.7rem;padding:.72rem .85rem;border-radius:11px;border:1px solid transparent;color:#d4d4d8;font-weight:600;text-decoration:none;transition:background .15s,color .15s,border-color .15s}
+.bh-set.is-tabs .bh-set-nav a svg{flex:none;color:#a78bfa}
+.bh-set.is-tabs .bh-set-nav a:hover{background:#18181b;color:#fff;text-decoration:none}
+.bh-set.is-tabs .bh-set-nav a[aria-current]{background:linear-gradient(135deg,#6d28d9,#9333ea);border-color:#a78bfa;color:#fff;box-shadow:0 12px 26px -14px rgba(124,58,237,.95)}
+.bh-set.is-tabs .bh-set-nav a[aria-current] svg{color:#fff}
+.bh-set.is-tabs .bh-set-nav a:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+.bh-set-main{min-width:0;padding:1.6rem 1.75rem;border:1px solid #27272a;border-radius:18px;background:#050507}
+.bh-set.is-tabs .bh-set-h{margin-top:0;padding-top:0;border-top:0}
+.bh-set.is-tabs .bh-set-h h2{font-size:1.45rem}
+.bh-set.is-tabs .bh-set-h p{margin-bottom:1.25rem}
+.bh-set.is-tabs .bh-set-flash{margin:0 0 1.25rem}
+.bh-set.is-tabs .bh-set-save{background:#050507}
+.bh-set-off{display:none!important}
+@media (max-width:860px){
+  .bh-set-layout{grid-template-columns:minmax(0,1fr);gap:1rem;scroll-margin-top:7rem}
+  .bh-set-side{position:static}
+  .bh-set.is-tabs .bh-set-nav{flex-direction:row;overflow-x:auto;scrollbar-width:none;padding:.15rem 0;border:0;border-radius:0;background:transparent;gap:.45rem}
+  .bh-set.is-tabs .bh-set-nav::-webkit-scrollbar{display:none}
+  .bh-set.is-tabs .bh-set-nav a{flex:none;padding:.55rem .85rem;border-color:#27272a;background:#09090b;white-space:nowrap;font-size:.9rem}
+  .bh-set-main{padding:1.1rem;border-radius:14px}
+}
