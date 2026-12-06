@@ -129,10 +129,10 @@ test("six distinct awards keep manual control except for the automatic Lenda",()
     assert.equal((area.match(/class="award is-locked"/g)||[]).length,6);
     assert.equal((area.match(/Não obtido/g)||[]).length,6);
     assert.equal((area.match(/class="award is-unlocked"/g)||[]).length,0);
-    assert.match(area,/player-award-mvp\.png/);
-    assert.match(area,/player-award-sup\.png/);
-    assert.match(area,/player-award-america-2027\.png/);
-    assert.match(area,/player-award-legend\.png/);
+    assert.match(area,/player-award-mvp\.webp/);
+    assert.match(area,/player-award-sup\.webp/);
+    assert.match(area,/player-award-america-2027\.webp/);
+    assert.match(area,/player-award-legend\.webp/);
   }
   // Neither self-selected pro/creator roles nor an arbitrary title unlocks awards.
   community.adminSetTitles(p.id,[{title:"Jogador profissional"},{title:"MVP juvenil"}]);

@@ -127,6 +127,19 @@ const PUBLIC_FILES=Object.freeze({
   "images/player-award-sup.png":"image/png",
   "images/player-award-america-2027.png":"image/png",
   "images/player-award-legend.png":"image/png",
+  // Os mesmos selos em WebP (256 px = tamanho do PNG; 192 px para tela 1x/2x). O perfil usa estes pelo srcset.
+  "images/award-trophy.webp":"image/webp",
+  "images/award-trophy-192.webp":"image/webp",
+  "images/award-medal.webp":"image/webp",
+  "images/award-medal-192.webp":"image/webp",
+  "images/player-award-america-2027.webp":"image/webp",
+  "images/player-award-america-2027-192.webp":"image/webp",
+  "images/player-award-sup.webp":"image/webp",
+  "images/player-award-sup-192.webp":"image/webp",
+  "images/player-award-mvp.webp":"image/webp",
+  "images/player-award-mvp-192.webp":"image/webp",
+  "images/player-award-legend.webp":"image/webp",
+  "images/player-award-legend-192.webp":"image/webp",
   // Fotos dos cards "Como você vai entrar?" (geradas no ChatGPT do dono, 2026-12-01).
   "images/entrada-free-fire-criar.webp":"image/webp",
   "images/entrada-free-fire-salvo.webp":"image/webp",
@@ -211,6 +224,18 @@ const PUBLIC_FILES=Object.freeze({
   "images/loja/kit-fem-branco-1.webp":"image/webp",
   "images/loja/garrafa-1.webp":"image/webp",
   "images/loja/mochila-1.webp":"image/webp",
+  // As mesmas fotos com 512 px de largura (só reduzidas, sem recorte): o card da grade no celular tem ~170 px,
+  // então 512 px ainda cobre tela 3x. O navegador escolhe pelo srcset; tela maior continua com a de 768.
+  "images/loja/kit-masc-preto-1-512.webp":"image/webp",
+  "images/loja/kit-masc-branco-1-512.webp":"image/webp",
+  "images/loja/kit-casaco-masc-1-512.webp":"image/webp",
+  "images/loja/kit-casaco-masc-2-512.webp":"image/webp",
+  "images/loja/kit-casaco-fem-1-512.webp":"image/webp",
+  "images/loja/kit-casaco-fem-2-512.webp":"image/webp",
+  "images/loja/kit-casaco-fem-3-512.webp":"image/webp",
+  "images/loja/kit-fem-branco-1-512.webp":"image/webp",
+  "images/loja/garrafa-1-512.webp":"image/webp",
+  "images/loja/mochila-1-512.webp":"image/webp",
   "images/cursor-p3ninha.png":"image/png",
   // Hermes Optimizer (otimizador da BLACK HOLE) no destaque da loja e cursor de raio roxo (dono, 2026-12-03).
   "images/hermes-icone.webp":"image/webp",
@@ -238,6 +263,8 @@ const PUBLIC_FILES=Object.freeze({
   "media/blackhole-campeonato.gif":"image/gif",
   // Troféu oficial (arte do dono), usado no painel de campeonato da página do jogo.
   "media/trofeu-blackhole.webp":"image/webp",
+  // O mesmo troféu com 416 px (só reduzido): tela 3x do celular e PC comum. Ver web/components/trofeu.js.
+  "media/trofeu-blackhole-416.webp":"image/webp",
   "vendor/phosphor/discord-logo.svg":"image/svg+xml",
   "vendor/phosphor/youtube-logo.svg":"image/svg+xml",
   "vendor/phosphor/tiktok-logo.svg":"image/svg+xml",
