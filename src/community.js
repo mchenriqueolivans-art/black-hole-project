@@ -5,7 +5,6 @@ const crypto=require("node:crypto");
 const store=require("./store");
 const games=require("./games");
 const {safeReturnPath}=require("./validate");
-const linkFilter=require("./link-filter");
 const db=store.db;
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const random=bytes=>crypto.randomBytes(bytes).toString("hex");
@@ -464,8 +463,6 @@ function createGuildRecord(owner,name,tag,description="",gameId,logoUrl="") {
   description=String(description||"").trim();
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name)) throw new Error("Nome de guilda invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag)) throw new Error("A TAG deve ter de 2 a 6 letras ou numeros.");
-  // Nome e TAG aparecem no chat ("Convite para a guilda [TAG] nome"): mesma conferência de links do chat (revisão, 2026-12-06).
-  if(linkFilter.blockedLink(name)||linkFilter.blockedLink(tag)) throw new Error(linkFilter.LINK_MESSAGE);
   if(description.length>300) throw new Error("Descricao de guilda excede 300 caracteres.");
   if(leadsGuildOfGame(owner,chosenGame)) throw new Error(LEAD_MESSAGE);
   // Sem limite de guildas lideradas (dono, 2026-12-01). Por jogo: 1 sua + 1 em que participa.
@@ -726,8 +723,6 @@ function editGuild(guildId,ownerId,values) {
   const logoUrl=values.logoUrl===undefined?g.logo_url:normalizeGuildLogo(values.logoUrl);
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name))throw new Error("Nome invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag))throw new Error("TAG invalida: 2 a 6 letras/numeros.");
-  // Filtro de links do chat só quando o nome ou a TAG mudam: guilda antiga ainda troca logo e descrição.
-  if((name!==g.name&&linkFilter.blockedLink(name))||(tag!==g.tag&&linkFilter.blockedLink(tag)))throw new Error(linkFilter.LINK_MESSAGE);
   if(description.length>300)throw new Error("Descricao muito longa.");
   // Tudo numa transação: as checagens da troca de jogo e o UPDATE enxergam o mesmo estado.
   return store.tx(()=>{
