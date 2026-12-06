@@ -98,9 +98,11 @@ test("ativar: sem plano não ativa; com plano devolve token e recibo v2 assinado
   const raw=store.row("SELECT token_hash FROM hermes_devices WHERE discord_id=?",ana).token_hash;
   assert.notEqual(raw,ok.token,"o banco só guarda o hash do token");
 
-  const renewed=await post("/api/hermes/renovar",{pc:{...PC1,machine:hx("reinstalou")}},ok.token);
-  assert.equal(renewed.status,200,"Windows reinstalado continua o mesmo PC");
+  const renewed=await post("/api/hermes/renovar",{pc:PC1},ok.token);
+  assert.equal(renewed.status,200,"mesmo PC renova");
   assert.ok(verifyReceipt((await renewed.json()).recibo));
+  const reinstalled=await post("/api/hermes/renovar",{pc:{...PC1,machine:hx("reinstalou")}},ok.token);
+  assert.equal(reinstalled.status,409,"MachineGuid novo não renova pelo token: volta ao login (e conta como troca)");
   const copied=await post("/api/hermes/renovar",{pc:PC2},ok.token);
   assert.equal(copied.status,409,"token copiado para outro PC não renova");
 });
@@ -195,6 +197,13 @@ test("painel: só organização; ações exigem CSRF",async()=>{
 });
 
 // ---- atualização automática (dono, 2026-12-03) -----------------------------------------------------------
+// O índice precisa vir assinado offline pelo dono (assinaturaPublicacao). Nos testes, um par de chaves gerado aqui.
+const updKeys=crypto.generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+require("../src/hermes-atualizacao").setUpdatePublicKeyForTests(updKeys.publicKey.export({type:"spki",format:"der"}).toString("base64"));
+function signIndex(index){
+  const text=["BLACKHOLE-ATUALIZACAO-v1",index.version,String(index.size),index.sha256].join("\n");
+  return {...index,assinaturaPublicacao:crypto.sign("sha256",Buffer.from(text),{key:updKeys.privateKey,dsaEncoding:"ieee-p1363"}).toString("base64")};
+}
 test("atualização: versão nova vai assinada na renovação; download só com login, mesmo PC e licença; pacote quebrado não vale",async()=>{
   const upd=require("../src/hermes-atualizacao");
   assert.ok(upd.newer("1.0.10","1.0.9")&&upd.newer("1.1.0","1.0.99")&&upd.newer("1.0.1","")&&!upd.newer("1.0.1","1.0.1")&&!upd.newer("1.0.0","1.2.0"),
@@ -214,9 +223,9 @@ test("atualização: versão nova vai assinada na renovação; download só com 
   fs.writeFileSync(path.join(dir,"Hermes-Optimizer-atualizacao.zip.001"),a);
   fs.writeFileSync(path.join(dir,"Hermes-Optimizer-atualizacao.zip.002"),b);
   const index={version:"1.0.5",size:whole.length,sha256:hx2(whole),notes:"Prioridade dos jogos",parts:["Hermes-Optimizer-atualizacao.zip.001","Hermes-Optimizer-atualizacao.zip.002"]};
-  fs.writeFileSync(path.join(dir,"HermesApp.json"),JSON.stringify({...index,size:whole.length+1}));
+  fs.writeFileSync(path.join(dir,"HermesApp.json"),JSON.stringify(signIndex({...index,size:whole.length+1})));
   assert.equal(upd.pkg(),null,"tamanho que não bate: o índice não vale");
-  fs.writeFileSync(path.join(dir,"HermesApp.json"),JSON.stringify(index));
+  fs.writeFileSync(path.join(dir,"HermesApp.json"),JSON.stringify(signIndex(index)));
 
   const offered=await (await post("/api/hermes/renovar",{pc:PC3,versao:"1.0.0"},act.token)).json();
   assert.equal(offered.atualizacao.versao,"1.0.5");
@@ -251,7 +260,7 @@ test("instalador do site: página e termos abertos a todos; o arquivo pede login
   const a=crypto.randomBytes(2048),b=crypto.randomBytes(777),whole=Buffer.concat([a,b]);
   fs.writeFileSync(path.join(dir,"Hermes-Optimizer-atualizacao.zip.001"),a);
   fs.writeFileSync(path.join(dir,"Hermes-Optimizer-atualizacao.zip.002"),b);
-  fs.writeFileSync(path.join(dir,"HermesApp.json"),JSON.stringify({version:"1.0.7",size:whole.length,sha256:hx2(whole),parts:["Hermes-Optimizer-atualizacao.zip.001","Hermes-Optimizer-atualizacao.zip.002"]}));
+  fs.writeFileSync(path.join(dir,"HermesApp.json"),JSON.stringify(signIndex({version:"1.0.7",size:whole.length,sha256:hx2(whole),parts:["Hermes-Optimizer-atualizacao.zip.001","Hermes-Optimizer-atualizacao.zip.002"]})));
 
   const anonPage=await (await fetch(base+"/hermes/baixar")).text();
   assert.match(anonPage,/Entrar com Discord para baixar/);assert.match(anonPage,/Versão 1\.0\.7/);assert.match(anonPage,new RegExp(hx2(whole)));

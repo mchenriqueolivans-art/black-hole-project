@@ -59,7 +59,8 @@ async function handleDevice(req,res,u){
     if(u.pathname==="/api/hermes/ativar"){json(res,200,{ok:true,...lic.activate(body,{ip})});return true;}
     if(u.pathname==="/api/hermes/renovar"){
       const renewed=lic.renew(req.headers.authorization,body,{ip});
-      // Versão nova publicada: vai junto, assinada (o app confere a assinatura, o tamanho e o SHA-256).
+      // Versão nova publicada: vai junto, assinada (o app confere a assinatura, o tamanho e o SHA-256). Só sai oferta de
+      // índice assinado offline pelo dono (hermes-atualizacao.pkg confere "assinaturaPublicacao" e os pedaços).
       const atualizacao=upd.offer(body?.versao,lic.signText);
       json(res,200,{ok:true,...renewed,...(atualizacao?{atualizacao}:{})});return true;
     }

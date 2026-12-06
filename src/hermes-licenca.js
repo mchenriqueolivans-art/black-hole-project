@@ -9,9 +9,10 @@
  *  - O PC: o app manda 5 peças embaralhadas (sha256, nunca o valor): MachineGuid, UUID da placa-mãe e serial do
  *    disco (fortes) + processador e placa de vídeo (fracas, iguais em PCs do mesmo modelo). É o mesmo PC com 2 fortes
  *    iguais, ou placa-mãe ou disco + as 2 fracas (Windows reinstalado e disco trocado). Uma conta = 1 PC ativo; trocar de PC
- *    sozinho é 1 vez a cada 30 dias; a staff solta o PC quando precisar.
+ *    sozinho é 1 vez a cada 30 dias; a staff solta o PC quando precisar. O recibo vale só para o MachineGuid gravado:
+ *    renovar exige o mesmo MachineGuid, e MachineGuid novo no mesmo hardware (Windows reinstalado) gasta essa troca.
  *  - O app recebe um RECIBO assinado (ECDSA P-256, formato v2 do app: conta + PC + emissão + vencimento) que vale
- *    7 dias (ou até o fim do plano) e é conferido offline com a chave pública embutida. A cada abertura o app renova;
+ *    7 dias (24 h nos 7 dias de arrependimento depois de uma compra; nunca além do fim do plano) e é conferido offline com a chave pública embutida. A cada abertura o app renova;
  *    licença revogada/vencida volta "sem_licenca" e o app trava na hora. Chave privada: HERMES_LICENSE_KEY.
  *  - Login: o site entrega ao app (pelo navegador, em 127.0.0.1) um código de uso único de 3 minutos; o app troca o
  *    código por um token de aparelho (guardado só como hash aqui) e pelo recibo.
@@ -24,6 +25,10 @@ const DAY=86400000;
 const PLAN_DAYS=Object.freeze({"hermes-15-dias":15,"hermes-30-dias":30,"hermes-3-meses":90,"hermes-6-meses":180,"hermes-1-ano":365});
 const PLAN_NAME=Object.freeze({"hermes-15-dias":"15 dias","hermes-30-dias":"30 dias","hermes-3-meses":"3 meses","hermes-6-meses":"6 meses","hermes-1-ano":"1 ano"});
 const RECEIPT_DAYS=7;
+// Janela de arrependimento (7 dias, CDC art. 49): com compra paga há menos de 7 dias o recibo vale só 24 h, para um
+// reembolso não deixar o app aberto offline por mais uma semana.
+const REFUND_WINDOW=7*DAY;
+const SHORT_RECEIPT=DAY;
 const CODE_TTL=3*60000;
 const SWAP_COOLDOWN=30*DAY;
 const STRONG=["machine","board","disk"];
@@ -66,6 +71,16 @@ function paidOrders(discordId){
     WHERE o.discord_id=? AND o.status='paid' AND p.slug LIKE 'hermes-%' ORDER BY COALESCE(o.paid_at,o.created_at),o.id`,discordId);
 }
 const accountRow=discordId=>store.row("SELECT * FROM hermes_accounts WHERE discord_id=?",discordId);
+/** A compra paga mais recente do Hermes ainda está nos 7 dias de arrependimento? */
+function inRefundWindow(orders,now){
+  let last=NaN;
+  for(const o of orders){
+    if(!PLAN_DAYS[o.slug])continue;
+    const paid=parseTime(o.paid_at||o.created_at);
+    if(Number.isFinite(paid))last=Number.isFinite(last)?Math.max(last,paid):paid;
+  }
+  return Number.isFinite(last)&&now-last<REFUND_WINDOW;
+}
 
 /** Estado da licença de uma conta. Puro a partir das linhas (testável): ver licenseOf. */
 function decideLicense({orders,account,staff,now=Date.now()}){
@@ -75,7 +90,7 @@ function decideLicense({orders,account,staff,now=Date.now()}){
   const granted=Number(account?.granted_until||0);
   const endsAt=Math.max(bought.end,granted);
   const plan=bought.end>=granted?(PLAN_NAME[bought.plan]||""):"Liberado pela organização";
-  if(endsAt>now)return {active:true,staff:false,endsAt,plan};
+  if(endsAt>now)return {active:true,staff:false,endsAt,plan,refundWindow:inRefundWindow(orders||[],now)};
   return {active:false,reason:endsAt?"vencida":"sem_plano",message:endsAt?"O seu plano do Hermes venceu.":"Esta conta não tem plano do Hermes.",endsAt,plan};
 }
 function licenseOf(discordId,now=Date.now()){
@@ -101,6 +116,11 @@ function samePc(stored,now){
   const hardware=same(stored,now,"board")||same(stored,now,"disk");
   return strong>=2||(hardware&&weak===WEAK.length);
 }
+/**
+ * O token já ligado a este aparelho só vale com o MESMO MachineGuid gravado (é o que vai assinado no recibo).
+ * MachineGuid novo (Windows reinstalado) passa pelo login de novo e conta como troca (activate).
+ */
+const sameDevice=(stored,now)=>same(stored,now,"machine")&&samePc(stored,now);
 const cleanLabel=v=>String(v||"").replace(/[\u0000-\u001f\u007f<>]/g,"").trim().slice(0,90);
 const cleanVersion=v=>/^\d{1,3}(\.\d{1,4}){1,3}$/.test(String(v||""))?String(v):"";
 
@@ -126,7 +146,7 @@ function issueReceipt(discordId,machine,license,now=Date.now()){
   const key=signingKey();
   if(!key)throw new HermesError(503,"licencas_desligadas","As licenças do Hermes estão em manutenção. Tente de novo em alguns minutos.");
   const issued=isoSeconds(now);
-  let expiresMs=now+RECEIPT_DAYS*DAY;
+  let expiresMs=now+(license.refundWindow?SHORT_RECEIPT:RECEIPT_DAYS*DAY);
   if(license.endsAt)expiresMs=Math.min(expiresMs,license.endsAt);
   const expires=isoSeconds(expiresMs);
   const account=accountId(discordId);
@@ -145,7 +165,7 @@ function signText(text){
  */
 function authorizeDevice(header,body,{now=Date.now()}={}){
   const device=deviceByToken(header);
-  if(!samePc(fromRow(device),cleanHardware(body?.pc)))throw new HermesError(409,"outro_pc","Este login pertence a outro PC. Entre de novo com o Discord.");
+  if(!sameDevice(fromRow(device),cleanHardware(body?.pc)))throw new HermesError(409,"outro_pc","Este login pertence a outro PC. Entre de novo com o Discord.");
   const license=licenseOf(device.discord_id,now);
   if(!license.active)noLicense(device.discord_id,license);
   return device;
@@ -218,6 +238,16 @@ function activate(body,{ip="",now=Date.now()}={}){
       store.audit("hermes.troca_pc",discordId,discordId,JSON.stringify({de:current.label||"",para:label}));
     }
     if(current&&samePc(fromRow(current),hw)){
+      if(current.hw_machine!==hw.machine){
+        // MachineGuid novo com o mesmo hardware (Windows reinstalado, ou outro PC repetindo a placa e o disco deste):
+        // o recibo passa a valer para outra máquina, então conta como a troca de PC (1 a cada 30 dias).
+        const nextSwap=Number(accountRow(discordId)?.last_swap_at||0)+SWAP_COOLDOWN;
+        if(nextSwap>now)
+          throw new HermesError(409,"outro_pc","O Windows deste PC mudou e a troca de PC desta conta já foi usada nos últimos 30 dias. Espere a data ou peça para a organização soltar o PC.",
+            {conta:profile(discordId),pc_atual:current.label||"Este PC",pode_trocar:false,troca_em:new Date(nextSwap).toISOString()});
+        touchAccount(discordId,{last_swap_at:now},now);
+        store.audit("hermes.pc_mudou",discordId,discordId,JSON.stringify({pc:label||current.label||""}));
+      }
       store.run(`UPDATE hermes_devices SET token_hash=?,hw_machine=?,hw_board=?,hw_disk=?,hw_cpu=?,hw_gpu=?,label=?,app_version=?,last_seen_at=?,last_ip=? WHERE id=?`,
         hash,hw.machine,hw.board,hw.disk,hw.cpu,hw.gpu,label||current.label,version||current.app_version,now,String(ip).slice(0,64),current.id);
     }else{
@@ -242,13 +272,14 @@ function deviceByToken(header){
 function renew(header,body,{ip="",now=Date.now()}={}){
   const device=deviceByToken(header);
   const hw=cleanHardware(body?.pc);
-  if(!samePc(fromRow(device),hw))throw new HermesError(409,"outro_pc","Este login pertence a outro PC. Entre de novo com o Discord.",{conta:profile(device.discord_id),pc_atual:device.label||"Outro PC",pode_trocar:false});
+  if(!sameDevice(fromRow(device),hw))throw new HermesError(409,"outro_pc","Este login pertence a outro PC. Entre de novo com o Discord.",{conta:profile(device.discord_id),pc_atual:device.label||"Outro PC",pode_trocar:false});
   const license=licenseOf(device.discord_id,now);
   if(!license.active)noLicense(device.discord_id,license);
   const version=cleanVersion(body?.versao);
-  store.run("UPDATE hermes_devices SET hw_machine=?,hw_board=?,hw_disk=?,hw_cpu=?,hw_gpu=?,app_version=?,last_seen_at=?,last_ip=? WHERE id=?",
-    hw.machine,hw.board,hw.disk,hw.cpu,hw.gpu,version||device.app_version,now,String(ip).slice(0,64),device.id);
-  return {recibo:issueReceipt(device.discord_id,hw.machine,license,now),conta:profile(device.discord_id),licenca:licenseView(license)};
+  // Renovar não move o "PC da conta": MachineGuid, placa-mãe e disco ficam os gravados no login.
+  store.run("UPDATE hermes_devices SET hw_cpu=?,hw_gpu=?,app_version=?,last_seen_at=?,last_ip=? WHERE id=?",
+    hw.cpu,hw.gpu,version||device.app_version,now,String(ip).slice(0,64),device.id);
+  return {recibo:issueReceipt(device.discord_id,device.hw_machine,license,now),conta:profile(device.discord_id),licenca:licenseView(license)};
 }
 
 /** POST /api/hermes/sair (Bearer): apaga o token deste PC. O PC continua sendo o da conta (sair não libera troca). */
@@ -302,5 +333,5 @@ function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}
   return true;
 }
 
-module.exports={HermesError,PLAN_DAYS,RECEIPT_DAYS,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
+module.exports={HermesError,PLAN_DAYS,RECEIPT_DAYS,REFUND_WINDOW,SHORT_RECEIPT,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
   issueReceipt,publicKeyBase64,resetKeyCache,signText,authorizeDevice,createLoginCode,activate,renew,logout,adminList,adminAction,profile,licenseView,accountId};
