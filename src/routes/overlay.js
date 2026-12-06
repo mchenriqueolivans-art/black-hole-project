@@ -187,19 +187,21 @@ const FORMATOS={h:"Deitado 16:9",v:"Em pé 9:16"};
 const MINUTOS=[1,2,3,5,10,15,20,30,45,60];
 const HORA=/^([01]\d|2[0-3]):[0-5]\d$/;
 // Fundos (o 1 é o Split que o dono escolheu; os outros 4 são novos). Ver overlay.css.
-// [número, nome, descrição, formatos]: "h" só deitado, "v" só em pé (celular), "hv" nos dois.
+// [número, nome, descrição, formatos, número na tela]: "h" só deitado, "v" só em pé (celular), "hv" nos dois.
+// Em pé os botões aparecem como 1 2 3 4; o valor no link continua 1 6 7 8.
 const FUNDOS=[[1,"Split","Arte do produto na metade direita, que troca junto com a carta.","hv"],
   [2,"Órbita","Buraco negro grande girando à direita.","h"],
   [3,"Nebulosa","Nuvens de nebulosa roxa e ciano se mexendo devagar.","h"],
   [4,"Synthwave","Chão de grade neon e o buraco negro como sol no horizonte.","h"],
   [5,"Hiperespaço","Estrelas passando em velocidade de dobra.","h"],
-  [6,"Meteoros","Riscos de luz cruzando o céu na diagonal.","v"],
-  [7,"Cristais","Cristais brilhantes subindo e girando.","v"],
-  [8,"Chuva digital","Colunas de luz caindo, estilo código.","v"]];
+  [6,"Meteoros","Riscos de luz cruzando o céu na diagonal.","v","2"],
+  [7,"Cristais","Cristais brilhantes subindo e girando.","v","3"],
+  [8,"Chuva digital","Colunas de luz caindo, estilo código.","v","4"]];
 const fundoServe=(n,fmt)=>FUNDOS.some(([v,,,f])=>v===n&&f.includes(fmt));
 const FUNDO_PADRAO=1;
 // Layouts prontos (as posições ficam no ui/overlay.js). Em pé usa A ou B.
-const LAYOUTS=[["A","Clássico"],["B","Central"],["C","Invertido"],["D","Rodapé"],["E","Cartas no centro"]];
+// Em pé só A e B (C, D e E ficariam iguais na tela estreita).
+const LAYOUTS=[["A","Clássico"],["B","Central"],["C","Invertido","","h"],["D","Rodapé","","h"],["E","Cartas no centro","","h"]];
 const ANUNCIOS=[[12,"A cada 12 s"],[20,"A cada 20 s"],[30,"A cada 30 s"],[60,"A cada 1 min"],[0,"Só o QR do site"]];
 // As cartas: frente com o produto, verso com o QR.
 const CARTAS=[
@@ -258,7 +260,7 @@ function lerCena(sp){
   const min=ate?0:inteiro(sp.get("min"),0,180,0);
   const fundoPedido=inteiro(sp.get("fundo"),1,FUNDOS.length,FUNDO_PADRAO);
   const fundo=fundoServe(fundoPedido,fmt)?fundoPedido:FUNDO_PADRAO;
-  const layout=LAYOUTS.some(([id])=>id===sp.get("layout"))?sp.get("layout"):"A";
+  const layout=LAYOUTS.some(([id,,,so])=>id===sp.get("layout")&&(!so||so.includes(fmt)))?sp.get("layout"):"A";
   const anuncio=sp.get("anuncio")==="0"?0:inteiro(sp.get("anuncio"),8,600,20);
   // Rede ligada = parâmetro presente (pode vir sem texto: aparece só o ícone e o nome).
   const redes=Object.fromEntries(IDS_REDES.filter(id=>sp.has(id)).map(id=>[id,redeLimpa(id,sp.get(id))]));
@@ -344,8 +346,8 @@ const celularUi=()=>`<div class="bh-celular" data-celular hidden aria-hidden="tr
 </div>`;
 const opcoesHtml=(lista,atual)=>lista.map(([valor,texto])=>`<option value="${h(valor)}"${String(valor)===String(atual)?" selected":""}>${h(texto)}</option>`).join("");
 const campo=(label,conteudo,extra="")=>`<label class="bh-ovs-field"${extra}><span>${h(label)}</span>${conteudo}</label>`;
-const botoesRadio=(nome,lista,atual,classe="bh-ovs-modelos")=>`<div class="${classe}">${lista.map(([v,t,desc,so])=>
-  `<label title="${h(desc?`${t}: ${desc}`:t)}"${so&&so!=="hv"?` data-so="${h(so)}"`:""}><input type="radio" name="${h(nome)}" value="${h(v)}"${String(v)===String(atual)?" checked":""} data-nome="${h(t)}"><span>${h(v)}</span></label>`).join("")}</div>`;
+const botoesRadio=(nome,lista,atual,classe="bh-ovs-modelos")=>`<div class="${classe}">${lista.map(([v,t,desc,so,rotulo])=>
+  `<label title="${h(desc?`${t}: ${desc}`:t)}"${so&&so!=="hv"?` data-so="${h(so)}"`:""}><input type="radio" name="${h(nome)}" value="${h(v)}"${String(v)===String(atual)?" checked":""} data-nome="${h(t)}"${rotulo?` data-rotulo="${h(rotulo)}"`:""}><span>${h(rotulo||v)}</span></label>`).join("")}</div>`;
 
 function generatorPage(req,session){
   const {page}=require("../../web/components/index");
