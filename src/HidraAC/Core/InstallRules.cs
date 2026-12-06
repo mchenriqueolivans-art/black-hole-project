@@ -43,6 +43,11 @@ public enum DataDirAction
     Create,
     /// <summary>Nao usa: e reparse point (junction/symlink) ou nao existe e nao esta elevado.</summary>
     Refuse,
+    /// <summary>
+    /// Existe com dono que nao e Administradores/SYSTEM e esta elevado: alguem sem admin criou antes (o Hidra so cria
+    /// elevado). Move para HidraAC.suspeita-&lt;ticks&gt; e cria de novo com dono Administradores e ACL protegida.
+    /// </summary>
+    Quarantine,
 }
 
 /// <summary>
@@ -51,11 +56,24 @@ public enum DataDirAction
 /// </summary>
 public static class DataDirRules
 {
-    public static DataDirAction Decide(bool exists, bool isReparsePoint, bool elevated, bool testBuild)
+    /// <param name="trustedOwner">dono da pasta que ja existe e Administradores/SYSTEM (ver <see cref="IsTrustedOwner"/>).</param>
+    public static DataDirAction Decide(bool exists, bool isReparsePoint, bool elevated, bool testBuild, bool trustedOwner = true)
     {
-        if (exists) return isReparsePoint ? DataDirAction.Refuse : DataDirAction.Use;
+        if (exists)
+        {
+            if (isReparsePoint) return DataDirAction.Refuse;
+            return elevated && !trustedOwner ? DataDirAction.Quarantine : DataDirAction.Use;
+        }
         return elevated || testBuild ? DataDirAction.Create : DataDirAction.Refuse;
     }
+
+    /// <summary>Dono aceito para a pasta de dados: Administradores (S-1-5-32-544) ou SYSTEM (S-1-5-18). Desconhecido = nao.</summary>
+    public static bool IsTrustedOwner(string? sid)
+        => sid is "S-1-5-32-544" or "S-1-5-18";
+
+    /// <summary>Para onde vai a pasta plantada: "C:\ProgramData\HidraAC" -> "C:\ProgramData\HidraAC.suspeita-&lt;ticks&gt;".</summary>
+    public static string QuarantinePath(string root, long ticks)
+        => Path.GetFullPath(root).TrimEnd('\\') + ".suspeita-" + ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>'path' fica dentro de 'root' (ou e ela)?</summary>
     public static bool IsUnder(string path, string root)

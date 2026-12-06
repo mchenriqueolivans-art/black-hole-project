@@ -34,6 +34,38 @@ public static class DataDirGuard
         return sec;
     }
 
+    /// <summary>SID do dono da pasta (null = nao deu para ler).</summary>
+    public static string? OwnerSid(string path)
+    {
+        try { return new DirectoryInfo(path).GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier))?.Value; }
+        catch { return null; }
+    }
+
+    /// <summary>Tira do caminho a pasta plantada (HidraAC.suspeita-&lt;ticks&gt;). Devolve o novo caminho ou null.</summary>
+    public static string? MoveAside(string root, long ticks)
+    {
+        var dest = DataDirRules.QuarantinePath(root, ticks);
+        try
+        {
+            Directory.Move(root, dest);
+            return dest;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"pasta de dados {root} com dono suspeito e nao deu para tirar do caminho: nao usada", ex);
+            return null;
+        }
+    }
+
+    /// <summary>ACL para o que ja existia dentro da pasta: dono Administradores e volta a herdar so a da pasta.</summary>
+    public static FileSystemSecurity ChildAcl(bool isDirectory)
+    {
+        FileSystemSecurity sec = isDirectory ? new DirectorySecurity() : new FileSecurity();
+        sec.SetOwner(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
+        sec.SetAccessRuleProtection(false, false);
+        return sec;
+    }
+
     /// <summary>Garante a pasta de dados. true = pode gravar nela.</summary>
     public static bool Ensure()
     {
@@ -43,11 +75,19 @@ public static class DataDirGuard
             var exists = Directory.Exists(root);
             if (_ready && exists && !IsReparsePoint(root)) return true;
             var elevated = SystemProbe.IsAdmin();
-            switch (DataDirRules.Decide(exists, exists && IsReparsePoint(root), elevated, BuildInfo.TestManifest))
+            var reparse = exists && IsReparsePoint(root);
+            // so elevado da para corrigir: pasta que ja existia com outro dono foi plantada por usuario comum
+            var trusted = !exists || reparse || !elevated || DataDirRules.IsTrustedOwner(OwnerSid(root));
+            switch (DataDirRules.Decide(exists, reparse, elevated, BuildInfo.TestManifest, trusted))
             {
                 case DataDirAction.Refuse:
                     Log.Warn(exists ? $"pasta de dados recusada: {root} e um link (reparse point)" : "pasta de dados nao existe e o app nao esta elevado: nao cria");
                     return false;
+                case DataDirAction.Quarantine:
+                    var aside = MoveAside(root, DateTime.UtcNow.Ticks);
+                    if (aside is null) return false;
+                    Log.Warn($"pasta de dados {root} tinha dono que nao e Administradores/SYSTEM: movida para {aside} e criada de novo");
+                    goto case DataDirAction.Create;
                 case DataDirAction.Create:
                     try
                     {

@@ -17,8 +17,29 @@ public static class Log
 
     public static void Init(string? dir = null)
     {
-        _dir = dir ?? Path.Combine(DataDir, "logs");
-        try { Directory.CreateDirectory(_dir); } catch { _dir = null; }
+        lock (Lock)
+        {
+            _dir = dir ?? Path.Combine(DataDir, "logs");
+            _currentDay = null; // primeira linha poda os antigos
+            try { Directory.CreateDirectory(_dir); } catch { _dir = null; }
+        }
+    }
+
+    /// <summary>Desliga o log (so os testes).</summary>
+    internal static void Reset()
+    {
+        lock (Lock)
+        {
+            _dir = null;
+            _currentDay = null;
+        }
+    }
+
+    /// <summary>Junction/symlink? O Hidra elevado nunca grava nem apaga seguindo link (seguranca, 2026-12-06).</summary>
+    private static bool IsReparsePoint(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return false; }
     }
 
     public static void Info(string msg) => Write("INFO", msg, null);
@@ -36,12 +57,16 @@ public static class Log
             if (ex is not null) line += $" | {ex.GetType().Name}: {ex.Message}";
             lock (Lock)
             {
+                var dir = _dir;
+                if (dir is null || IsReparsePoint(dir)) return; // pasta do log trocada por link: nao grava
                 if (_currentDay != day)
                 {
                     _currentDay = day;
                     Prune();
                 }
-                File.AppendAllText(Path.Combine(_dir, $"hidra-{day}.log"), line + Environment.NewLine);
+                var file = Path.Combine(dir, $"hidra-{day}.log");
+                if (IsReparsePoint(file)) return; // arquivo do dia e link para outro lugar: nao grava
+                File.AppendAllText(file, line + Environment.NewLine);
             }
         }
         catch
@@ -54,11 +79,14 @@ public static class Log
     {
         try
         {
-            var files = new DirectoryInfo(_dir!).GetFiles("hidra-*.log")
+            if (_dir is null || IsReparsePoint(_dir)) return;
+            var files = new DirectoryInfo(_dir).GetFiles("hidra-*.log")
                 .OrderByDescending(f => f.Name, StringComparer.Ordinal)
                 .Skip(7);
             foreach (var f in files)
             {
+                if ((f.Attributes & FileAttributes.ReparsePoint) != 0) continue; // link: nunca apaga o alvo
+                if (IsReparsePoint(_dir)) return; // pasta trocada no meio
                 try { f.Delete(); } catch { /* ignora */ }
             }
         }

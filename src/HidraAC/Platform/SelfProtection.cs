@@ -89,25 +89,15 @@ public static class SelfProtection
             }
             var di = new DirectoryInfo(dir);
             di.SetAccessControl(DataDirGuard.SecureAcl()); // dono Administradores + DACL protegida
-            // arquivos e pastas que ja existiam: tira regras proprias e passa a herdar so a da pasta
-            // nunca segue link (junction dentro da pasta apontando para fora)
+            // arquivos e pastas que ja existiam: dono Administradores (dono antigo nao muda mais a ACL), tira regras
+            // proprias e passa a herdar so a da pasta; nunca segue link (junction dentro da pasta apontando para fora)
             var walk = new System.IO.EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
             foreach (var f in di.EnumerateFileSystemInfos("*", walk))
             {
                 try
                 {
-                    if (f is FileInfo fi)
-                    {
-                        var fs = new FileSecurity();
-                        fs.SetAccessRuleProtection(false, false);
-                        fi.SetAccessControl(fs);
-                    }
-                    else if (f is DirectoryInfo sub)
-                    {
-                        var ds = new DirectorySecurity();
-                        ds.SetAccessRuleProtection(false, false);
-                        sub.SetAccessControl(ds);
-                    }
+                    if (f is FileInfo fi) fi.SetAccessControl((FileSecurity)DataDirGuard.ChildAcl(isDirectory: false));
+                    else if (f is DirectoryInfo sub) sub.SetAccessControl((DirectorySecurity)DataDirGuard.ChildAcl(isDirectory: true));
                 }
                 catch (Exception ex)
                 {

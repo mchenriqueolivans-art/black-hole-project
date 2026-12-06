@@ -10,6 +10,105 @@ internal static class R26SegurancaTests
     public static void Run(T t)
     {
         AmbienteDotnet(t);
+        PastaDeDados(t);
+        LogSemLink(t);
+    }
+
+    private static void PastaDeDados(T t)
+    {
+        t.Group("Seguranca: pasta de dados plantada por usuario comum");
+        t.True(DataDirRules.IsTrustedOwner("S-1-5-32-544") && DataDirRules.IsTrustedOwner("S-1-5-18"), "Administradores e SYSTEM: dono aceito");
+        t.False(DataDirRules.IsTrustedOwner("S-1-5-21-1-2-3-1001") || DataDirRules.IsTrustedOwner(null) || DataDirRules.IsTrustedOwner(""), "usuario comum ou dono ilegivel: nao");
+        t.Eq(DataDirRules.Decide(true, false, true, false, trustedOwner: false), DataDirAction.Quarantine, "existe com dono de usuario + elevado: tira do caminho e recria");
+        t.Eq(DataDirRules.Decide(true, false, true, false, trustedOwner: true), DataDirAction.Use, "dono Administradores: usa");
+        t.Eq(DataDirRules.Decide(true, false, false, false, trustedOwner: false), DataDirAction.Use, "sem admin nao da para corrigir: usa como antes");
+        t.Eq(DataDirRules.Decide(true, true, true, false, trustedOwner: false), DataDirAction.Refuse, "link continua recusado");
+        t.Eq(DataDirRules.Decide(false, false, true, false, trustedOwner: false), DataDirAction.Create, "nao existe: cria");
+        t.Eq(DataDirRules.QuarantinePath(@"C:\ProgramData\HidraAC\", 638000000000000000), @"C:\ProgramData\HidraAC.suspeita-638000000000000000", "nome da pasta tirada do caminho");
+        var child = DataDirGuard.ChildAcl(isDirectory: true);
+        t.True(child.GetOwner(typeof(System.Security.Principal.SecurityIdentifier))?.Value == "S-1-5-32-544" && !child.AreAccessRulesProtected,
+            "subpasta: dono Administradores e herda da pasta");
+        var childFile = DataDirGuard.ChildAcl(isDirectory: false);
+        t.True(childFile is System.Security.AccessControl.FileSecurity && childFile.GetOwner(typeof(System.Security.Principal.SecurityIdentifier))?.Value == "S-1-5-32-544",
+            "arquivo: dono Administradores");
+
+        var tmp = Path.Combine(Path.GetTempPath(), "hidra-r26-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var root = Path.Combine(tmp, "HidraAC");
+            Directory.CreateDirectory(Path.Combine(root, "logs"));
+            File.WriteAllText(Path.Combine(root, "logs", "x.log"), "x");
+            t.True(DataDirGuard.OwnerSid(root) is { Length: > 0 }, "le o dono da pasta");
+            t.True(DataDirGuard.OwnerSid(Path.Combine(tmp, "nao-existe")) is null, "pasta que nao existe: dono desconhecido");
+            var aside = DataDirGuard.MoveAside(root, 42);
+            t.Eq(aside, root + ".suspeita-42", "movida para HidraAC.suspeita-<ticks>");
+            t.True(!Directory.Exists(root) && File.Exists(Path.Combine(root + ".suspeita-42", "logs", "x.log")), "conteudo antigo fica so na pasta suspeita");
+            t.True(DataDirGuard.MoveAside(root, 43) is null, "nada para mover: null (nao usa a pasta)");
+        }
+        finally
+        {
+            try { Directory.Delete(tmp, true); } catch { /* ignora */ }
+        }
+    }
+
+    private static void LogSemLink(T t)
+    {
+        t.Group("Seguranca: log do Hidra nunca segue junction/symlink");
+        var tmp = Path.Combine(Path.GetTempPath(), "hidra-r26log-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var target = Path.Combine(tmp, "alvo");
+            var link = Path.Combine(tmp, "logs-link");
+            Directory.CreateDirectory(target);
+            Mklink($"/J \"{link}\" \"{target}\"");
+            if (Directory.Exists(link) && DataDirGuard.IsReparsePoint(link))
+            {
+                Log.Init(link);
+                Log.Info("nao pode chegar no alvo");
+                t.Eq(Directory.GetFiles(target).Length, 0, "pasta do log e junction: nada gravado no alvo");
+            }
+            else
+            {
+                t.True(true, "mklink /J indisponivel: pulado");
+            }
+
+            var logs = Path.Combine(tmp, "logs");
+            Directory.CreateDirectory(logs);
+            for (var d = 1; d <= 9; d++) File.WriteAllText(Path.Combine(logs, $"hidra-2020010{d}.log"), "velho");
+            var victim = Path.Combine(target, "vitima.txt");
+            File.WriteAllText(victim, "nao apagar");
+            Mklink($"\"{Path.Combine(logs, "hidra-20200100.log")}\" \"{victim}\""); // symlink de arquivo (precisa de modo desenvolvedor/admin)
+            var fileLink = File.Exists(Path.Combine(logs, "hidra-20200100.log")) && DataDirGuard.IsReparsePoint(Path.Combine(logs, "hidra-20200100.log"));
+            Log.Init(logs);
+            Log.Info("linha de hoje");
+            var today = Path.Combine(logs, $"hidra-{DateTime.Now:yyyyMMdd}.log");
+            t.True(File.Exists(today) && File.ReadAllText(today).Contains("linha de hoje"), "pasta comum: grava o log do dia");
+            t.False(File.Exists(Path.Combine(logs, "hidra-20200101.log")), "poda: os mais velhos que os 7 recentes saem");
+            t.True(File.Exists(Path.Combine(logs, "hidra-20200109.log")), "poda: os recentes ficam");
+            if (fileLink)
+                t.True(File.Exists(Path.Combine(logs, "hidra-20200100.log")) && File.ReadAllText(victim) == "nao apagar",
+                    "symlink com nome de log: a poda pula (nem o link nem o alvo sao mexidos)");
+            else t.True(File.Exists(victim), "symlink de arquivo indisponivel: pulado");
+        }
+        finally
+        {
+            Log.Reset();
+            try { Directory.Delete(tmp, true); } catch { /* ignora */ }
+        }
+    }
+
+    private static void Mklink(string args)
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo("cmd.exe", "/c mklink " + args)
+            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true });
+            p?.WaitForExit(5000);
+        }
+        catch
+        {
+            // sem mklink: o teste pula
+        }
     }
 
     private static void AmbienteDotnet(T t)

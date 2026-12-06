@@ -286,11 +286,14 @@ Cada verificação roda isolada: se uma falhar, as outras continuam.
 
 - Programa (1.6.0+): `%ProgramFiles%\HidraAC\HidraAC.exe` (a primeira execução elevada copia para lá e relança).
 - Token do aparelho: `%ProgramData%\HidraAC\device.dat` (protegido com DPAPI da máquina; pasta só de
-  Administradores/SYSTEM, criada elevada; junction/symlink é recusado).
+  Administradores/SYSTEM, criada elevada; junction/symlink é recusado). Segurança (2026-12-06): se a pasta já
+  existia com dono que não é Administradores/SYSTEM (alguém sem admin criou antes), o Hidra elevado move para
+  `%ProgramData%\HidraAC.suspeita-<ticks>` e cria de novo; o que já estava dentro passa a ter dono Administradores.
 - Tokens de vigia (depois de "Desconectar este PC"): `%ProgramData%\HidraAC\vigia.dat` (mesma proteção do
   `device.dat`; no máximo 3; some quando a lista fica vazia).
 - Fila de achados: `%ProgramData%\HidraAC\pendentes.json` e `rejeitados.json`.
-- Logs: `%ProgramData%\HidraAC\logs\hidra-AAAAMMDD.log` (guarda 7 dias; o token nunca vai para o log).
+- Logs: `%ProgramData%\HidraAC\logs\hidra-AAAAMMDD.log` (guarda 7 dias; o token nunca vai para o log). Pasta ou
+  arquivo do log que vira junction/symlink: não grava, e a poda pula o que for link.
 
 ## Como compilar
 
