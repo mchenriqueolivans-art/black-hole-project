@@ -1019,6 +1019,14 @@ const MIGRATIONS=Object.freeze([
       ALTER TABLE wallet_deposits ADD COLUMN paid_cents INTEGER;
       ALTER TABLE wallet_deposits ADD COLUMN mp_status TEXT;
       ALTER TABLE wallet_deposits ADD COLUMN review_reason TEXT;`)
+  },
+  {
+    version:46,
+    name:"hidra_assinante_por_avistamento",
+    // 2026-12-06 (segurança, 2ª rodada): o assinante digital que cada PC informa fica no avistamento daquele PC
+    // (hidra_file_sightings), não no arquivo global (hidra_files.signer fica ''). Assim a tela do jogador, as regras
+    // e o cofre mostram a assinatura certa sem um PC poder "assinar" o arquivo para todos.
+    up:db=>db.exec(`ALTER TABLE hidra_file_sightings ADD COLUMN signer TEXT NOT NULL DEFAULT '';`)
   }
 ]);
 

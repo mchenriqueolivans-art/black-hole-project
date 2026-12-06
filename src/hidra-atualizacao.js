@@ -31,6 +31,18 @@ const UPDATE_PUBLIC_KEY="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2y4Gm15lPqzmC6YuYgl
 let testPublicKey=null;   // só os testes trocam (setTestPublicKey); produção usa sempre a chave embutida
 let verified={key:"",ok:false};
 const signedText=({version,sha256,size})=>`hidra-update|v1|${version}|${sha256}|${size}`;
+/*
+ * Versão em 3 partes, igual à ferramenta de assinatura (tools/assinar-atualizacao.js, normalizeVersion) e ao app
+ * (UpdateRules.Clean, v.ToString(3)): aceita 2 a 4 partes numéricas, tira espaços, a 4ª some e a 3ª falta vira 0
+ * ("1.17.0.0" e "1.17" assinam "1.17.0"). Fora disso: "" (o índice não vale).
+ */
+function normalizeVersion(v){
+  const parts=String(v??"").trim().split(".");
+  if(parts.length<2||parts.length>4||!parts.every(p=>/^\d+$/.test(p)))return "";
+  const n=parts.map(p=>parseInt(p,10));
+  if(n.some(x=>!Number.isSafeInteger(x)||x>2147483647))return "";
+  return `${n[0]}.${n[1]}.${parts.length>=3?n[2]:0}`;
+}
 /** Confere a assinatura do índice. true só com "sig" válido para exatamente esta versão, impressão digital e tamanho. */
 function signatureOk(m,{publicKey=null}={}){
   const sig=String(m?.sig||"");
@@ -79,7 +91,8 @@ function installer(base=dir(),{publicKey=null}={}){
       if(!files.every(f=>fs.existsSync(f)))return null;
       const size=files.reduce((t,f)=>t+fs.statSync(f).size,0);
       if(size!==Number(m.size))return null;
-      const version=String(m.version||"").slice(0,20),sha256=/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):"";
+      // A versão conferida (e oferecida) é a normalizada, a mesma que a ferramenta assina.
+      const version=normalizeVersion(m.version),sha256=/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):"";
       const sig=String(m.sig||"");
       if(!version||!sha256||!signatureOk({version,sha256,size,sig},{publicKey})){
         warnUnsigned(sig?"assinatura do HidraAC.json não confere":"HidraAC.json sem assinatura (campo sig)");
@@ -143,4 +156,4 @@ function resetLimits(){lastDownload.clear();}
 /** Baixou a versão nova há pouco: o "sair" que vem logo depois é o app fechando para se atualizar. */
 function downloadedRecently(deviceId,now=Date.now()){const last=lastDownload.get(deviceId)||0;return last>0&&now-last<DOWNLOAD_GAP_MS;}
 
-module.exports={installer,offer,startDownload,newer,inMatchWindow,resetLimits,downloadedRecently,signatureOk,signedText,setTestPublicKey,UPDATE_PUBLIC_KEY,MIN_UPDATER,DOWNLOAD_GAP_MS};
+module.exports={installer,offer,startDownload,newer,inMatchWindow,resetLimits,downloadedRecently,signatureOk,signedText,normalizeVersion,setTestPublicKey,UPDATE_PUBLIC_KEY,MIN_UPDATER,DOWNLOAD_GAP_MS};
