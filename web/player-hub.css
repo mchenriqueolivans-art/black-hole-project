@@ -500,3 +500,11 @@
   .bh-set.is-tabs .bh-set-share{flex-direction:column;align-items:stretch}
   .bh-set.is-tabs .bh-set-qr{align-self:center}
 }
+
+/* ESC nas Configurações (ui/config.js): dica "Esc" no Voltar e aviso de mudança não salva. */
+.bh-set-kbd{display:inline-grid;place-items:center;margin-left:.55rem;padding:.08rem .4rem;border-radius:6px;font:600 .68rem/1.2 inherit;
+  letter-spacing:.04em;color:var(--bh-violet-mute,#a7a3b8);border:1px solid rgba(196,181,253,.22);background:rgba(255,255,255,.04);vertical-align:middle}
+.bh-set-esc{position:fixed;left:50%;bottom:1.25rem;z-index:60;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);margin:0;
+  padding:.7rem 1rem;border-radius:12px;font-size:var(--bh-text-sm);color:#fff;background:#14101f;border:1px solid rgba(196,181,253,.3);
+  box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.bh-set-esc[hidden]{display:none}
