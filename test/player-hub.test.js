@@ -252,7 +252,7 @@ test("Aparência: fundo, moldura, efeito do nome e até 3 medalhas aparecem no p
   // medalha que a pessoa não tem não entra na vitrine
   assert.ok(!h.showcase.includes("setup")||hub.achievementsFor(meId).find(a=>a.id==="setup").unlocked);
   const perfil=await (await realFetch(base+"/minha-conta",{headers:{Cookie:me.cookie}})).text();
-  assert.match(perfil,/class="bh-look-fundo" data-fundo="orbita"/);
+  assert.match(perfil,/class="bh-look-fundo"[^>]*data-fundo="orbita"/);
   assert.match(perfil,/data-moldura="buraco"/);
   assert.match(perfil,/data-efeito="animado"/);
   assert.match(perfil,/href="\/minha-conta\/aparencia"/);
