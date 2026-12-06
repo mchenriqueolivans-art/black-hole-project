@@ -495,6 +495,7 @@ html:has(body.bh-cena),body.bh-cena{margin:0;height:100%;overflow:hidden;backgro
 .bh-sc-el[data-al="d"] .bh-sc-etiqueta{left:auto;right:-10px}
 /* gerador: fundos, layouts e editor de caixas */
 .bh-ovs-modelos--5{grid-template-columns:repeat(5,1fr)}
+.bh-ovs-modelos--7{grid-template-columns:repeat(7,1fr)}
 .bh-ovs-alinha{display:inline-flex;border:1px solid var(--bh-line-strong);border-radius:var(--bh-radius-sm);overflow:hidden}
 .bh-ovs-alinha button{font:inherit;font-size:var(--bh-text-sm);width:2rem;height:1.9rem;border:0;background:var(--bh-surface-3);color:var(--bh-silver);cursor:pointer}
 .bh-ovs-alinha button+button{border-left:1px solid var(--bh-line-strong)}
@@ -572,21 +573,13 @@ html:has(body.bh-cena),body.bh-cena{margin:0;height:100%;overflow:hidden;backgro
 .bh-ovs-side::-webkit-scrollbar{display:none}
 .bh-sc--cartao .bh-sc-el{text-align:left}
 
-/* ---------- 10 modelos do cartão QR (data-mod) ---------- */
-.bh-ov-anel{display:none}
+/* ---------- 7 modelos do cartão QR (data-mod: 1 2 4 5 6 7 10) ---------- */
 /* 2 · Vertical: QR em cima, texto embaixo (bom para live no celular) */
-.bh-ov-card:is([data-mod="2"],[data-mod="8"],[data-mod="10"]){flex-direction:column;text-align:center;padding:26px 30px}
+.bh-ov-card:is([data-mod="2"],[data-mod="10"]){flex-direction:column;text-align:center;padding:26px 30px}
 .bh-ov-card[data-mod="2"]{--qr:300px}
-.bh-ov-card:is([data-mod="2"],[data-mod="8"],[data-mod="10"]) .bh-ov-info{align-items:center}
-.bh-ov-card:is([data-mod="2"],[data-mod="8"]) .bh-ov-msg{max-width:12em}
-.bh-ov-card:is([data-mod="2"],[data-mod="8"]) .bh-ov-bar{width:100%}
-/* 3 · Pílula: compacto, em forma de cápsula */
-.bh-ov-card[data-mod="3"]{--qr:120px;border-radius:999px;padding:10px 34px 10px 10px;gap:18px}
-.bh-ov-card[data-mod="3"] .bh-ov-qr{border-radius:999px;padding:14px}
-.bh-ov-card[data-mod="3"] :is(.bh-ov-cta,.bh-ov-bar){display:none}
-.bh-ov-card[data-mod="3"] .bh-ov-msg{font-size:1.25rem;margin:0}
-.bh-ov-card[data-mod="3"] .bh-ov-brand span{font-size:1rem}
-.bh-ov-card[data-mod="3"] .bh-ov-brand img{width:28px;height:28px}
+.bh-ov-card:is([data-mod="2"],[data-mod="10"]) .bh-ov-info{align-items:center}
+.bh-ov-card[data-mod="2"] .bh-ov-msg{max-width:12em}
+.bh-ov-card[data-mod="2"] .bh-ov-bar{width:100%}
 /* 4 · Ingresso: picote entre o QR e o texto, com os furos laterais */
 .bh-ov-card[data-mod="4"]{--furo:calc(18px + var(--qr) + 11px);background:linear-gradient(135deg,#4c1d95,#1e0b3a 60%,#0b0614);border-color:rgba(216,204,255,.6);
   -webkit-mask:radial-gradient(circle 16px at var(--furo) 0,transparent 97%,#000) top/100% 51% no-repeat,radial-gradient(circle 16px at var(--furo) 100%,transparent 97%,#000) bottom/100% 51% no-repeat;
@@ -610,17 +603,6 @@ html:has(body.bh-cena),body.bh-cena{margin:0;height:100%;overflow:hidden;backgro
 @property --bh-ov-giro{syntax:"<angle>";inherits:false;initial-value:0deg}
 @keyframes bh-ov-holo{to{--bh-ov-giro:360deg}}
 .bh-ov-card[data-mod="7"] .bh-ov-link{background:linear-gradient(90deg,#5eead4,#f0abfc);-webkit-background-clip:text;background-clip:text;color:transparent}
-/* 8 · Órbita: anel girando em volta do QR */
-.bh-ov-card[data-mod="8"]{--qr:240px;padding-top:46px}
-.bh-ov-card[data-mod="8"] .bh-ov-anel{display:block;position:absolute;left:50%;top:26px;width:calc(var(--qr) + 40px);height:calc(var(--qr) + 40px);margin-left:calc((var(--qr) + 40px) / -2);border-radius:50%;
-  background:conic-gradient(from 0deg,transparent,#a78bfa,#fff,#d6b26a,transparent 55%);
-  -webkit-mask:radial-gradient(closest-side,transparent 90%,#000 92%);mask:radial-gradient(closest-side,transparent 90%,#000 92%);animation:bh-sc-spin 3s linear infinite}
-.bh-ov-card[data-mod="8"] .bh-ov-qr{position:relative;border-radius:18px}
-/* 9 · Faixa: banner largo */
-.bh-ov-card[data-mod="9"]{--qr:190px;width:1000px;max-width:1000px;padding:20px 40px 20px 20px;gap:34px;border-radius:24px;
-  background:linear-gradient(90deg,rgba(76,29,149,.96),rgba(10,5,22,.96) 55%)}
-.bh-ov-card[data-mod="9"] .bh-ov-msg{font-size:2.3rem;max-width:none}
-.bh-ov-card[data-mod="9"] .bh-ov-link{font-size:1.6rem}
 /* 10 · Mínimo: só o QR com uma legenda */
 .bh-ov-card[data-mod="10"]{--qr:260px;background:none;border:0;box-shadow:none;padding:0;gap:14px}
 .bh-ov-card[data-mod="10"] .bh-ov-qr{box-shadow:0 0 0 4px rgba(167,139,250,.8),0 0 40px rgba(139,92,246,.7)}

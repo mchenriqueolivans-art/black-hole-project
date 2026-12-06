@@ -119,10 +119,11 @@ const DURACOES=[[10,"10 segundos"],[15,"15 segundos"],[20,"20 segundos"],[30,"30
 const MENSAGENS_PADRAO=["Campeonatos valendo prêmio","Monte seu time e se inscreva","Otimizador Hermes e anti-cheat Hidra"];
 // p (canto) e tam ficaram dos links antigos: sem posição arrastada, o canto escolhe o lugar.
 const CANTOS=["id","ie","sd","se"];
-const PADRAO={a:300,d:15,p:"id",tam:"m",mod:1,saida:"buraco"};
+const PADRAO={a:300,d:15,p:"id",tam:"m",mod:1,saida:"horizonte"};
 // Modelos do cartão (overlay.css). O 2 é o vertical, pensado para live no celular.
-const MODELOS_CARTAO=[[1,"Clássico"],[2,"Vertical"],[3,"Pílula"],[4,"Ingresso"],[5,"Neon"],
-  [6,"Vidro"],[7,"Holográfico"],[8,"Órbita"],[9,"Faixa"],[10,"Mínimo"]];
+// Os números ficam os mesmos de antes (3, 8 e 9 saíram), para links já salvos continuarem certos.
+const MODELOS_CARTAO=[[1,"Clássico"],[2,"Vertical"],[4,"Ingresso"],[5,"Neon"],
+  [6,"Vidro"],[7,"Holográfico"],[10,"Mínimo"]];
 // Como o cartão sai: 10 versões do buraco negro (overlay.css) ou sumindo de leve.
 const SAIDAS=[["buraco","1 · Redemoinho"],["espaguete","2 · Espaguetificação"],["horizonte","3 · Horizonte de eventos"],
   ["implosao","4 · Implosão"],["lente","5 · Lente gravitacional"],["orbita","6 · Órbita"],["portal","7 · Portal"],
@@ -136,7 +137,8 @@ function lerOpcoes(sp){
   const p=CANTOS.includes(sp.get("p"))?sp.get("p"):PADRAO.p;
   const tam=["p","m","g"].includes(sp.get("tam"))?sp.get("tam"):PADRAO.tam;
   const fmt=sp.get("fmt")==="v"?"v":"h";
-  const mod=inteiro(sp.get("mod"),1,MODELOS_CARTAO.length,PADRAO.mod);
+  const modPedido=inteiro(sp.get("mod"),1,10,PADRAO.mod);
+  const mod=MODELOS_CARTAO.some(([v])=>v===modPedido)?modPedido:PADRAO.mod;
   const saida=SAIDAS.some(([v])=>v===sp.get("saida"))?sp.get("saida"):PADRAO.saida;
   return {a,d,p,tam,fmt,mod,saida,lay:layLimpo(sp.get("lay")),cfg:cfgLimpo(sp.get("cfg")),t:textoLimpo(sp.get("t")),c:codigoValido(sp.get("c")),teste};
 }
@@ -145,7 +147,6 @@ function cartaoHtml(o,dest,{ambos=false}={}){
   const mensagens=o.t?[o.t]:MENSAGENS_PADRAO;
   const aff=Boolean(o.c);
   return `<div class="bh-ov-card" data-tam="${h(o.tam)}" data-mod="${o.mod}" data-aff="${aff?"1":"0"}">
-  <i class="bh-ov-anel" aria-hidden="true"></i>
   <div class="bh-ov-qr">${qrPar(dest.site,{aff,ambos})}</div>
   <div class="bh-ov-info">
     <div class="bh-ov-brand"><img src="${assetUrl("images/icone-blackhole-192.png")}" alt="" width="40" height="40"><span>BLACK HOLE</span></div>
@@ -378,7 +379,7 @@ function generatorPage(req,session){
         </div>
         ${campo("Frase (opcional)",`<input type="text" name="t" maxlength="48" placeholder="Sem frase, alterna 3 frases">`)}
         <fieldset class="bh-ovs-set"><legend>Modelo do cartão <span data-ovs-mod-nome>1 · Clássico</span></legend>
-          ${botoesRadio("mod",MODELOS_CARTAO,PADRAO.mod,"bh-ovs-modelos bh-ovs-modelos--5")}
+          ${botoesRadio("mod",MODELOS_CARTAO,PADRAO.mod,"bh-ovs-modelos bh-ovs-modelos--7")}
         </fieldset>
         <div class="bh-ovs-row">
           ${campo("Saída",`<select name="saida">${opcoesHtml(SAIDAS,PADRAO.saida)}</select>`)}

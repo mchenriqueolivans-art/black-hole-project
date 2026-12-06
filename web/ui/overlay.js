@@ -297,7 +297,7 @@
     return {
       aff:Boolean(codigo)&&d.get("afiliado")==="1",
       a:String(d.get("a")||"300"),dur:String(d.get("d")||"15"),
-      mod:String(d.get("mod")||"1"),saida:String(d.get("saida")||"buraco"),celular:d.get("celular")==="1",
+      mod:String(d.get("mod")||"1"),saida:String(d.get("saida")||"horizonte"),celular:d.get("celular")==="1",
       t:String(d.get("t")||"").trim().slice(0,48),
       fmt,min,ate,
       n:String(d.get("n")||"").trim().replace(/^@+/,"").slice(0,30),
