@@ -168,7 +168,8 @@ function createApiRoutes({json,readBody,getSession,limiter}){
       }
       json(res,200,await route.run(ctx));
     }catch(error){
-      if(error instanceof HttpError)json(res,error.status,{error:error.code,message:error.message});
+      // error.headers: só cabeçalhos postos pelo próprio servidor (ex.: Retry-After do limite da busca).
+      if(error instanceof HttpError)json(res,error.status,{error:error.code,message:error.message},error.headers);
       else if(error.status===413)json(res,413,{error:"payload_too_large",message:"Requisição muito grande."});
       else{
         // Log sem dados pessoais nem corpo da requisição; o cliente não vê detalhes internos.

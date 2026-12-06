@@ -15,6 +15,7 @@ const store=require("./store");
 const games=require("./games");
 const community=require("./community");
 const realtime=require("./realtime");
+const {semDirecao}=require("./security");
 
 const ID=/^\d{16,22}$/;
 const ONLINE_MS=60*1000;
@@ -38,11 +39,12 @@ function touch(discordId,now=Date.now()){
 }
 function isOnline(discordId,now=Date.now()){const t=seen.get(String(discordId));return Boolean(t&&now-t<ONLINE_MS);}
 
+// Sem controles de direção (auditoria, 2026-12-06): um nome gravado antes da limpeza não aparece invertido no chat.
 function displayName(discordId,gameId){
   const p=gameId?store.row("SELECT nickname FROM player_profiles WHERE discord_id=? AND game_id=?",String(discordId),gameId):null;
-  if(p&&p.nickname)return p.nickname;
+  if(p&&semDirecao(p.nickname).trim())return semDirecao(p.nickname).trim();
   const a=community.account(discordId);
-  return a?(a.display_name||a.username||"Jogador"):"Jogador";
+  return a?(semDirecao(a.display_name).trim()||semDirecao(a.username).trim()||"Jogador"):"Jogador";
 }
 function person(discordId,gameId){
   const a=community.account(discordId)||{discord_id:String(discordId)};
@@ -65,7 +67,26 @@ function block(me,other){
   return true;
 }
 function unblock(me,other){store.run("DELETE FROM user_blocks WHERE blocker_id=? AND blocked_id=?",String(me),String(other));return true;}
-function blockedList(me){return store.all("SELECT blocked_id FROM user_blocks WHERE blocker_id=? ORDER BY created_at DESC",String(me)).map(r=>person(r.blocked_id,null));}
+function blockedList(me){return store.all("SELECT blocked_id FROM user_blocks WHERE blocker_id=? ORDER BY created_at DESC",String(me)).map(r=>personFor(me,r.blocked_id,null));}
+
+/*
+ * Presença só para quem tem motivo de ver (auditoria, 2026-12-06): amigo aceito ou colega da mesma
+ * guilda. Para os outros (busca, pedidos pendentes, bloqueados) vai online:null e o chat esconde a bolinha.
+ */
+function sharesGuild(a,b){
+  return Boolean(store.row(`SELECT 1 FROM esports_guild_members x JOIN esports_guild_members y ON y.guild_id=x.guild_id
+    WHERE x.discord_id=? AND y.discord_id=? LIMIT 1`,String(a),String(b)));
+}
+function canSeePresence(viewer,other){
+  if(String(viewer)===String(other))return true;
+  if(isBlocked(viewer,other))return false;
+  return areFriends(ALL,viewer,other)||sharesGuild(viewer,other);
+}
+function personFor(viewer,discordId,gameId){
+  const p=person(discordId,gameId);
+  if(!canSeePresence(viewer,discordId))p.online=null;
+  return p;
+}
 
 // ---- amizades (por jogo) -------------------------------------------------
 const ALL="all";
@@ -102,7 +123,7 @@ function areFriends(_gameId,a,b){const f=friendship(ALL,a,b);return Boolean(f&&f
 
 /** Acha um jogador pelo que a pessoa digitou: nick ou ID no jogo, ou o ID do Discord. */
 function findPlayer(_gameId,query){
-  const q=String(query||"").trim().slice(0,40);
+  const q=semDirecao(query).trim().slice(0,40);
   if(q.length<2)fail("Digite o nick ou o ID do jogador.");
   if(ID.test(q)&&community.account(q))return q;
   const exact=store.row("SELECT discord_id FROM player_profiles WHERE nickname=? COLLATE NOCASE OR ingame_id=? LIMIT 1",q,q)
@@ -112,7 +133,7 @@ function findPlayer(_gameId,query){
 }
 function searchPlayers(me,gameId,query){
   ensureGlobal();gameId=ALL;
-  const q=String(query||"").trim().slice(0,40);
+  const q=semDirecao(query).trim().slice(0,40);
   if(q.length<2)return [];
   const like="%"+q.replace(/[\\%_]/g,ch=>"\\"+ch)+"%";
   // Todos os jogos (nick/ID do jogo) e o nome da conta.
@@ -123,7 +144,7 @@ function searchPlayers(me,gameId,query){
   if(ID.test(q)&&q!==String(me)&&community.account(q)&&!rows.some(r=>r.discord_id===q))rows.unshift({discord_id:q});
   return rows.filter(r=>!isBlocked(me,r.discord_id)).map(r=>{
     const f=friendship(gameId,me,r.discord_id);
-    return {...person(r.discord_id,gameId),relation:!f?"none":f.status==="accepted"?"friend":f.requested_by===String(me)?"sent":"received"};
+    return {...personFor(me,r.discord_id,gameId),relation:!f?"none":f.status==="accepted"?"friend":f.requested_by===String(me)?"sent":"received"};
   });
 }
 function requestFriend(me,gameId,target){
@@ -133,19 +154,19 @@ function requestFriend(me,gameId,target){
   if(other===String(me))fail("Você não pode adicionar a si mesmo.");
   if(isBlocked(me,other))fail("Não foi possível enviar o pedido para este jogador.");
   const f=friendship(gameId,me,other);
-  if(f&&f.status==="accepted")return {status:"friend",friend:person(other,gameId)};
+  if(f&&f.status==="accepted")return {status:"friend",friend:personFor(me,other,gameId)};
   const [low,high]=pair(me,other);
   if(f&&f.requested_by!==String(me)){
     // O outro já tinha pedido: aceitar na hora.
     store.run("UPDATE friendships SET status='accepted',accepted_at=CURRENT_TIMESTAMP WHERE game_id=? AND low_id=? AND high_id=?",gameId,low,high);
     realtime.publish([other,String(me)],{type:"amizade",game:gameId});
-    return {status:"friend",friend:person(other,gameId)};
+    return {status:"friend",friend:personFor(me,other,gameId)};
   }
   const pending=store.row("SELECT COUNT(*) n FROM friendships WHERE requested_by=? AND status='pending'",String(me)).n;
   if(!f&&pending>=50)fail("Você tem muitos pedidos de amizade esperando resposta.");
   store.run("INSERT OR IGNORE INTO friendships(game_id,low_id,high_id,requested_by) VALUES(?,?,?,?)",gameId,low,high,String(me));
   realtime.publish([other],{type:"amizade",game:gameId});
-  return {status:"sent",friend:person(other,gameId)};
+  return {status:"sent",friend:personFor(me,other,gameId)};
 }
 function answerFriend(me,gameId,other,accept){
   ensureGlobal();gameId=ALL;
@@ -169,7 +190,8 @@ function friends(me,gameId){
     FROM friendships WHERE game_id=? AND (low_id=? OR high_id=?)`,String(me),gameId,String(me),String(me));
   const list=[],received=[],sent=[];
   for(const r of rows){
-    const p=person(r.other,gameId);
+    // Amigo aceito mostra a presença; pedido pendente só se for colega de guilda.
+    const p=r.status==="accepted"?person(r.other,gameId):personFor(me,r.other,gameId);
     if(r.status==="accepted")list.push({...p,unread:unread(me,dmChannel(gameId,me,r.other))});
     else if(r.requested_by===String(me))sent.push(p);
     else received.push(p);
@@ -244,7 +266,7 @@ function messages(me,gameId,target,afterId=0){
   const nameOf=id=>{if(!names.has(id))names.set(id,person(id,g));return names.get(id);};
   return rows.filter(r=>r.sender_id===String(me)||!isBlocked(me,r.sender_id)).map(r=>{
     const p=nameOf(r.sender_id);
-    const out={id:r.id,mine:r.sender_id===String(me),from:{id:p.id,name:p.name,avatar:p.avatar},body:r.body,at:r.created_at,kind:r.kind||"text"};
+    const out={id:r.id,mine:r.sender_id===String(me),from:{id:p.id,name:p.name,avatar:p.avatar},body:semDirecao(r.body),at:r.created_at,kind:r.kind||"text"};
     if(out.kind==="removed")out.body="Mensagem removida pela moderação.";
     if(out.kind==="guild_invite")out.invite=inviteView(me,r.ref_id);
     if(out.kind==="squad_invite")out.squad=require("./squads").chatInviteView(me,r.ref_id);
@@ -252,7 +274,8 @@ function messages(me,gameId,target,afterId=0){
   });
 }
 function send(me,gameId,target,body,now=Date.now()){
-  const text=String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,MAX_BODY);
+  // Controles de direção (U+202E...) saem do que é gravado (auditoria, 2026-12-06): o texto nunca aparece invertido.
+  const text=semDirecao(String(body||"").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,"").trim().slice(0,MAX_BODY)).trim();
   if(!text)fail("Escreva uma mensagem.");
   const resolved=resolveChannel(me,gameId,target);
   const {channel}=resolved;
@@ -274,14 +297,34 @@ const DAY=24*60*60*1000;
 const KEEP_MS=48*60*60*1000;     // dono (2026-12-02): mensagens somem sozinhas depois de 48 horas
 const INVITE_TTL=KEEP_MS;        // convite de guilda pelo chat vale o mesmo tempo da mensagem
 // Links só de sites conhecidos: golpe e convite de outro servidor ficam de fora.
+// Reforço mínimo (auditoria, 2026-12-06), com a mesma lista de finais e de sites. O texto é conferido como veio
+// (igual antes) e também como o navegador lê um endereço, só para conferir:
+// - letra disfarçada vira a normal: largura cheia, letra matemática estilizada (com os símbolos U+2100-214F que
+//   completam esses alfabetos), letra em círculo, algarismo romano, ligadura, U+017F e unidade em quadrado (NFKC só
+//   nesses blocos). O ordinal U+00BA/U+00AA e o expoente U+00B2 fazem parte da conversa ("1o.Pro" com o ordinal): o
+//   ordinal só vira letra entre duas letras ("golpe.c"+ordinal+"m"). Letra miúda (U+1D2C...) fica como está: "kkk"
+//   miúdo é comum no chat;
+// - os códigos %XX viram o caractere ("golpe%2ecom"), como o navegador faz no endereço;
+// - os pontos U+3002, U+FF0E e U+FF61 viram "." e "\" vira "/";
+// - os invisíveis (Default_Ignorable_Code_Point: U+200B, U+202E, U+FE0F, U+3164...) são removidos e trocados por espaço.
+// Barra se qualquer jeito acusar: nada que barrava antes passa. O endereço também acaba em pontuação ou emoji:
+// "golpe.com," e "golpe.com." barram como "golpe.com agora" já barrava; "algo.função" continua passando.
 const SAFE_HOSTS=["blackholecup.com.br","youtube.com","youtu.be","twitch.tv","tiktok.com","instagram.com","x.com","twitter.com","kick.com"];
-const LINK=/(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|ly|me|br|app|site|link|shop|top|ru|cc|tv|be|co|info|online|store|click|live|biz|gl|to|vip|pro|fun))(?=[\/?#:\s]|$)/gi;
+const LINK=/(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|ly|me|br|app|site|link|shop|top|ru|cc|tv|be|co|info|online|store|click|live|biz|gl|to|vip|pro|fun))(?![\p{L}\p{M}\p{N}_\u2010\u2011-])/gu;
+const INVISIBLE=/\p{Default_Ignorable_Code_Point}/gu;
+const DISFARCE=/[\u017f\u2024\u2100-\u214f\u2160-\u2188\u2460-\u24ff\u3380-\u33ff\ufb00-\ufb06\ufe52\uff01-\uff5e\u{1d400}-\u{1d7ff}\u{1f100}-\u{1f1ff}]/gu;
+const PERCENT=/(?:%[0-9a-f]{2})+/gi;
+const decodePercent=run=>{try{return decodeURIComponent(run);}catch{return run;}};
 function checkLinks(text){
-  for(const m of String(text).toLowerCase().matchAll(LINK)){
-    const host=m[1];
-    if(!SAFE_HOSTS.some(d=>host===d||host.endsWith("."+d)))
-      fail("Por segurança, o chat só aceita links do site da BLACK HOLE, YouTube, Twitch, TikTok, Instagram, X e Kick.");
-  }
+  const base=String(text).replace(PERCENT,decodePercent).replace(DISFARCE,c=>c.normalize("NFKC"))
+    .replace(/(?<=[a-z])[\u00aa\u00ba](?=[a-z])/gi,c=>c.normalize("NFKC")).toLowerCase()
+    .replace(/[\u3002\uff0e\uff61]/g,".").replace(/\\/g,"/");
+  for(const variant of [String(text).toLowerCase(),base.replace(INVISIBLE,""),base.replace(INVISIBLE," ")])
+    for(const m of variant.matchAll(LINK)){
+      const host=m[1];
+      if(!SAFE_HOSTS.some(d=>host===d||host.endsWith("."+d)))
+        fail("Por segurança, o chat só aceita links do site da BLACK HOLE, YouTube, Twitch, TikTok, Instagram, X e Kick.");
+    }
 }
 // Ofensas e palavrões pesados viram asteriscos (a mensagem continua; a palavra não).
 const BAD_WORDS=["viado","viadinho","bichinha","traveco","crioulo","retardado","mongoloide","mongol",

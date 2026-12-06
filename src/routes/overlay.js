@@ -48,7 +48,9 @@ const inteiro=(value,min,max,fallback)=>{
   const n=Math.round(Number(value));
   return Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback;
 };
-const textoLimpo=value=>String(value||"").replace(/[\u0000-\u001f\u007f]/g,"").replace(/\s+/g," ").trim().slice(0,48);
+// Sem controles de direção do texto nem invisíveis soltos (auditoria e revisão, 2026-12-06). U+200C/U+200D,
+// os seletores U+FE00-FE0F e as tags U+E0000-E007F ficam: fazem parte de emoji composto (\u2764\ufe0f\u200d\ud83d\udd25).
+const textoLimpo=value=>String(value||"").replace(/[\u0000-\u001f\u007f\u00ad\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\uffa0]/g,"").replace(/\s+/g," ").trim().slice(0,48);
 const canalLimpo=value=>textoLimpo(value).replace(/^@+/,"").slice(0,30);
 const codigoValido=value=>{
   const bruto=String(value||"").toUpperCase();

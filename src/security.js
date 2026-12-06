@@ -31,6 +31,11 @@ function publicName(s) { return String(s || "").trim().replace(/@/g, "@\u200b").
 // Escapa a marca\u00e7\u00e3o do Discord (negrito, links mascarados, cita\u00e7\u00f5es, cabe\u00e7alhos, emojis)
 // em texto vindo de usu\u00e1rios: o texto aparece literal e nunca vira link falso.
 const discordText = s => String(s == null ? "" : s).replace(/[\\*_~`|>#[\]()<:-]/g, "\\$&");
+// Controles de direção (U+202A-202E, U+2066-2069, U+200E, U+200F, U+061C) saem do texto gravado: com U+202E,
+// "moc.eplog" aparece como "golpe.com". Vale para a mensagem do chat, nome e TAG de guilda e nome de time.
+// U+200C/U+200D e os seletores de variante ficam: fazem parte de emoji composto (revisão, 2026-12-06).
+const BIDI_CONTROLS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const semDirecao = s => String(s == null ? "" : s).replace(BIDI_CONTROLS, "");
 function cleanName(s, max = 48) {
   const value = String(s || "").normalize("NFKC").trim().replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ");
   if (value.length < 2 || value.length > max) throw new Error(`Nome deve ter entre 2 e ${max} caracteres.`);
@@ -90,4 +95,4 @@ function fmtDayTime(iso) { const p = dayParts(iso); return p ? p.day+" "+p.month
 function fmtRoundTime(s) { return s ? fmtDayTime(String(s)+":00-03:00") : ""; }
 /** CURRENT_TIMESTAMP do SQLite ("2026-12-20 21:00:00"), que vem em UTC. */
 function fmtSqlTime(s) { return s ? fmtDayTime(String(s).replace(" ","T")+(/[zZ]|[+-]\d\d:?\d\d$/.test(String(s)) ? "" : "Z")) || "—" : "—"; }
-module.exports = {inputDateTime, signatureValid, verifiedWebhook, html, publicName, discordText, cleanName, parseRoster, parseLocalDate, money, fmtDate, fmtDay, fmtDayTime, fmtRoundTime, fmtSqlTime };
+module.exports = {inputDateTime, signatureValid, verifiedWebhook, html, publicName, discordText, semDirecao, cleanName, parseRoster, parseLocalDate, money, fmtDate, fmtDay, fmtDayTime, fmtRoundTime, fmtSqlTime };

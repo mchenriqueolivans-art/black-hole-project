@@ -20,7 +20,7 @@ const store=require("./store");
 const {config}=require("./config");
 const social=require("./social");
 const community=require("./community");
-const {cleanName}=require("./security");
+const {cleanName,semDirecao}=require("./security");
 
 const INVITE_MS=15*1000;
 const COOLDOWN_MS=30*1000;
@@ -128,7 +128,8 @@ function createRoom(me,tournamentId,name){
     if(taken>=t.capacity)fail("Todas as vagas deste campeonato já foram preenchidas.");
     let team=String(name||"").trim();
     if(!team)team="Time de "+social.displayName(me,t.game_id);
-    team=cleanName(team.slice(0,32),32);
+    // Controles de direção saem do nome (aparece no chat no convite; revisão, 2026-12-06).
+    team=cleanName(semDirecao(team).slice(0,32),32);
     if(teamNameTaken(t,team))fail("Já existe um time com esse nome neste campeonato.");
     const id=Number(store.run("INSERT INTO squad_rooms(tournament_id,captain_id,name,code) VALUES(?,?,?,?)",t.id,String(me),team,newCode()).lastInsertRowid);
     store.run("INSERT INTO squad_members(room_id,discord_id,slot,reserve) VALUES(?,?,1,0)",id,String(me));
@@ -323,7 +324,7 @@ function rename(me,roomId,name){
   if(!r||r.status!=="open")fail("Sala não encontrada.");
   if(r.captain_id!==String(me))fail("Só o capitão muda o nome.",403);
   const t=store.tournament(r.tournament_id);
-  const team=cleanName(String(name||"").slice(0,32),32);
+  const team=cleanName(semDirecao(name||"").slice(0,32),32);
   if(teamNameTaken(t,team,r.id))fail("Já existe um time com esse nome neste campeonato.");
   store.run("UPDATE squad_rooms SET name=? WHERE id=?",team,r.id);
   return {name:team};
