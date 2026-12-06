@@ -67,6 +67,7 @@ const FLASH_ERRORS={
     ["handle-formato","Use de 3 a 20 letras, números, ponto ou _ (sem começar nem terminar com eles)."],
     ["handle-reservado","Esse @ é reservado. Escolha outro."],
     ["handle-em-uso","Esse @ já está em uso."],
+    ["handle-recente","Esse @ foi usado por outra conta há pouco tempo. Escolha outro."],
     ["link-https","Cada link precisa começar com https://"],
     ["link-nome","Dê um nome para cada link."],
     ["falha","Não foi possível salvar. Tente de novo."]
@@ -80,7 +81,7 @@ const FLASH_MATCH={
     [/^Você já tem um saque em andamento/,"em-andamento"],[/^O valor é maior que o seu saldo/,"saldo"],
     [/^Dinheiro depositado só pode ser sacado/,"carencia"]],
   links:[[/^Conta não encontrada/,"conta"],[/^Escolha um endereço/,"handle-vazio"],[/^Use de 3 a 20/,"handle-formato"],
-    [/reservado/,"handle-reservado"],[/já está em uso/,"handle-em-uso"],[/precisa começar com https/,"link-https"],[/^Dê um nome/,"link-nome"]]
+    [/reservado/,"handle-reservado"],[/já está em uso/,"handle-em-uso"],[/^Esse @ foi usado por outra conta/,"handle-recente"],[/precisa começar com https/,"link-https"],[/^Dê um nome/,"link-nome"]]
 };
 function flashKey(kind,error){
   const text=String(error&&error.message||"");
@@ -391,6 +392,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       const id=hubMod.byHandle(atPage[1]);
       const account=id&&community.account(id);
       if(!account){errorPage(res,404,"Essa página de links não existe.");return true;}
+      // @ antigo (trocado há menos de 90 dias, auditoria 2026-12-06): 301 para o @ novo, mesmo complemento.
+      // Sem cache no navegador: depois dos 90 dias o @ pode ser de outra conta.
+      const currentHandle=hubMod.hub(id).handle;
+      if(currentHandle&&currentHandle!==atPage[1].toLowerCase()){
+        send(res,301,"",undefined,{Location:"/@"+currentHandle+path.slice(2+atPage[1].length)+u.search});return true;
+      }
       if(atPage[4]){await sendCard(req,res,id,u);return true;}
       const handle=atPage[1].toLowerCase();
       const viewer=getSession(req);
