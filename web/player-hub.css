@@ -366,26 +366,32 @@
 .bh-set-logout:hover{background:#1f0a0a;color:#fff}
 @media (max-width:640px){.bh-hx-cta>*{flex:1 1 auto}}
 
-/* Carreira (dono, 2026-12-06: "ajusta essa carreira"): placar num painel só, com divisórias. */
-.bh-hx-score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:22px;border:1px solid rgba(255,255,255,.08);
-  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(124,58,237,.06));overflow:hidden}
-.bh-hx-score-c{display:grid;justify-items:center;gap:.35rem;padding:1.4rem .75rem 1.25rem;text-align:center}
-.bh-hx-score-c+.bh-hx-score-c{border-left:1px solid rgba(255,255,255,.07)}
-.bh-hx-score-i{display:grid;place-items:center;width:2.4rem;height:2.4rem;border-radius:12px;color:#c4b5fd;background:rgba(124,58,237,.18);border:1px solid rgba(196,181,253,.22)}
-.bh-hx-score-c b{font-size:clamp(1.7rem,3.2vw,2.5rem);font-weight:800;font-stretch:115%;line-height:1;color:#fff}
-.bh-hx-score-c>span:last-child{font-size:var(--bh-text-sm);color:var(--bh-violet-mute,#a7a3b8);text-transform:lowercase}
+/* Carreira (dono, 2026-12-06: "ta grande e feio"): placar compacto, 4 blocos lado a lado,
+   ícone pequeno à esquerda e número + nome empilhados. */
+.bh-hx-score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
+.bh-hx-score-c{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:.7rem;row-gap:.2rem;align-items:center;
+  padding:.75rem .9rem;border-radius:14px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);
+  transition:border-color .2s ease,background-color .2s ease}
+.bh-hx-score-c:hover{border-color:rgba(196,181,253,.24);background:rgba(124,58,237,.07)}
+.bh-hx-score-i{grid-row:1/3;display:grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:10px;color:#c4b5fd;background:rgba(124,58,237,.16)}
+.bh-hx-score-i svg{width:16px;height:16px}
+.bh-hx-score-c b{align-self:end;font-size:1.3rem;font-weight:800;font-stretch:110%;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+.bh-hx-score-c>span:last-child{align-self:start;font-size:.78rem;line-height:1.2;color:var(--bh-violet-mute,#a7a3b8);text-transform:lowercase;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-hx-score-c.is-gold{border-color:rgba(245,197,66,.22)}
 .bh-hx-score-c.is-gold b{color:var(--bh-gold,#f5c542)}
-.bh-hx-score-c.is-gold .bh-hx-score-i{color:var(--bh-gold,#f5c542);background:rgba(245,197,66,.12);border-color:rgba(245,197,66,.3)}
-.bh-hx-pills{display:flex;flex-wrap:wrap;gap:.5rem;margin:.9rem 0 0}
-.bh-hx-pill{display:inline-flex;align-items:center;gap:.35rem;padding:.4rem .8rem;border-radius:999px;font-size:var(--bh-text-sm);color:var(--bh-violet-mute,#a7a3b8);
-  border:1px solid rgba(196,181,253,.18);background:rgba(255,255,255,.03)}
+.bh-hx-score-c.is-gold .bh-hx-score-i{color:var(--bh-gold,#f5c542);background:rgba(245,197,66,.12)}
+.bh-hx-pills{display:flex;flex-wrap:wrap;gap:.4rem;margin:.65rem 0 0}
+.bh-hx-pill{display:inline-flex;align-items:center;gap:.3rem;padding:.28rem .65rem;border-radius:999px;font-size:.78rem;color:var(--bh-violet-mute,#a7a3b8);
+  border:1px solid rgba(196,181,253,.14);background:rgba(255,255,255,.02)}
 .bh-hx-pill b{color:#fff}
-.bh-hx-pill.is-gold{border-color:rgba(245,197,66,.3)}
+.bh-hx-pill.is-gold{border-color:rgba(245,197,66,.28)}
 .bh-hx-pill.is-gold b{color:var(--bh-gold,#f5c542)}
-@media (max-width:640px){
-  .bh-hx-score{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .bh-hx-score-c:nth-child(3){border-left:0}
-  .bh-hx-score-c:nth-child(n+3){border-top:1px solid rgba(255,255,255,.07)}
+@media (max-width:760px){
+  .bh-hx-score{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .bh-hx-score-c{padding:.65rem .7rem;column-gap:.55rem}
+  .bh-hx-score-i{width:1.9rem;height:1.9rem;border-radius:9px}
+  .bh-hx-score-c>span:last-child{white-space:normal;overflow:visible}
 }
 /* Desempenho: seções fora da tela não são desenhadas até a rolagem chegar nelas. */
 .bh-hx>.bh-hx-sec{content-visibility:auto;contain-intrinsic-size:auto 640px}
