@@ -67,3 +67,12 @@ test("membro e visitante no endereço secreto: nada de painel",async()=>{
   assert.match(v.headers.get("location"),new RegExp("^"+P+"/login\\?next="),"visitante vai ao login do painel pelo endereço secreto");
   assert.doesNotMatch(await (await get("/minha-conta",sAna)).text(),new RegExp(P),"o endereço nunca vai para conta comum");
 });
+
+test("botão do Hidra pelo endereço secreto volta para a mesma página do jogador (não para o início)",async()=>{
+  const voltar=P+"/hidra/jogador/"+ana+"?aba=arquivos";
+  const r=await fetch(base+P+"/hidra/teclas",{method:"POST",redirect:"manual",
+    headers:{Cookie:sDono.cookie,"Content-Type":"application/x-www-form-urlencoded"},
+    body:new URLSearchParams({csrf:sDono.csrf,voltar,teclas:""}).toString()});
+  assert.equal(r.status,302);
+  assert.equal(r.headers.get("location"),voltar);
+});

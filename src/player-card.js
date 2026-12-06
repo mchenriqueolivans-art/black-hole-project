@@ -211,4 +211,6 @@ async function pngFor(discordId,{now=Date.now()}={}){
 const forget=id=>cache.delete(String(id));
 const stats=()=>({drawing,waiting:waiting.length});
 
-module.exports={pngFor,draw,cardFor,forget,available,W,H,MAX_DRAWS,MAX_WAITING,limits,hooks,stats};
+module.exports={pngFor,draw,cardFor,forget,available,W,H,MAX_DRAWS,MAX_WAITING,limits,hooks,stats,
+  // Dashboard do Hidra no Discord (src/hidra-card.js) usa as mesmas fontes e ajudantes.
+  canvasLib,font,fit,round};

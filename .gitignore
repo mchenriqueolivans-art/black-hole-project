@@ -61,3 +61,4 @@ INSTALAR-*
 # Copias locais e rascunhos soltos
 *.bak
 /h.txt
+!scripts/atualizar-loldrivers.js

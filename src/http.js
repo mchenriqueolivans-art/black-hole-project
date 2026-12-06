@@ -258,8 +258,10 @@ function createHttp() {
     db:store.db,dir:require("node:path").join(require("node:path").dirname(config.dbPath),"backups"),
     intervalHours:config.backupIntervalHours,keep:config.backupKeep
   });
+  // VirusTotal do Hidra: só liga com VIRUSTOTAL_API_KEY na Square (consulta só impressão digital, até 4/min).
+  const vt=require("./hidra-virustotal");vt.start();
   const close=server.close.bind(server);
-  server.close=cb=>{backups.stop();return close(cb);};
+  server.close=cb=>{backups.stop();vt.stop();return close(cb);};
   return server;
 }
 module.exports={createHttp,processMercadoPagoEvent,legacyHostRedirect};

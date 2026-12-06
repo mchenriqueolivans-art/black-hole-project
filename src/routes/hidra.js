@@ -19,7 +19,7 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers,streamFiles}
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
 const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos","/api/ac/amostra","/api/ac/atualizacao"]);
-const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/jogos/adicionar","/admin/hidra/jogos/remover","/admin/hidra/excecao","/admin/hidra/pc-teste","/admin/hidra/piloto","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos","/admin/hidra/cofre/pedir","/admin/hidra/cofre/apagar","/admin/hidra/cofre/familia"]);
+const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/jogos/adicionar","/admin/hidra/jogos/remover","/admin/hidra/excecao","/admin/hidra/pc-teste","/admin/hidra/piloto","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos","/admin/hidra/cofre/pedir","/admin/hidra/cofre/apagar","/admin/hidra/virustotal","/admin/hidra/cofre/familia"]);
 const ID=/^\d{16,22}$/;
 
 /** Corpo cru com teto (Buffer). Passou do teto: 413 e para de ler. */
@@ -245,7 +245,11 @@ async function handleAdmin(req,res,u,session){
   if(!ADMIN_ACTIONS.has(p)){errorPage(res,404,"Ação não encontrada.");return true;}
   const form=new URLSearchParams(await readBody(req,8000));
   if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}
-  const back=String(form.get("voltar")||"");
+  // Pelo endereço secreto do painel o HTML sai com "/admin" trocado, inclusive no campo "voltar"; aqui volta a ser
+  // "/admin" antes de conferir (senão todo botão caía no início do Hidra — dono, 2026-12-06).
+  const pb=require("../painel-path").base();
+  let back=String(form.get("voltar")||"");
+  if(pb&&(back===pb||back.startsWith(pb+"/")||back.startsWith(pb+"?")))back="/admin"+back.slice(pb.length);
   const safeBack=/^\/admin\/hidra(?:\/jogador\/\d{16,22})?(?:\?[\w=&%-]{0,120})?$/.test(back)?back:"/admin/hidra";
   // Painel de controle do Ao vivo (dono, 2026-12-04): depois da ação, um aviso curto do que aconteceu (?feito=...).
   let done="";
@@ -292,6 +296,12 @@ async function handleAdmin(req,res,u,session){
       const V=require("../hidra-veredito"),who=String(form.get("discord_id")||"");
       if(String(form.get("acao")||"")==="tirar"){V.clearSuspect(session.userId,who);done="sem-suspeita";}
       else{V.markSuspect(session.userId,who,String(form.get("motivo")||""));done="suspeito";}
+    }
+    else if(p==="/admin/hidra/virustotal"){
+      // Aba Arquivos do jogador: "Enviar para análise" (só a impressão digital vai ao VirusTotal).
+      const vt=require("../hidra-virustotal");
+      if(!vt.ligado())throw new hidra.HidraError(409,"vt_off","VirusTotal desligado: falta a variável VIRUSTOTAL_API_KEY no app do site na Square.");
+      vt.enqueue(String(form.get("sha")||""),{priority:0,reason:"staff",force:true});
     }
     else if(p==="/admin/hidra/cofre/pedir")require("../hidra-cofre").want(String(form.get("sha")||""),{reason:"pedido",by:session.userId});
     else if(p==="/admin/hidra/cofre/familia")require("../hidra-assinaturas").forceFamily(session.userId,Number(form.get("ts")),String(form.get("acao")||"")!=="soltar");

@@ -351,7 +351,7 @@ test("painel: staff corrige os executáveis de um jogo sem publicar",async()=>{
   assert.equal(store.row("SELECT 1 AS x FROM hidra_settings WHERE key='game_exes'"),undefined);
 });
 
-test("otimizador: registros limpos antes de ativar o Hidra viram aviso leve; depois de ativar seguem graves",()=>{
+test("otimizador: registros limpos antes de ativar o Hidra viram aviso leve; depois de ativar, fora do jogo, também leves (dono, 6 Dez)",()=>{
   const d=newDevice("19");
   const created=store.row("SELECT created_at FROM hidra_devices WHERE id=?",d.device.id).created_at;
   const minute=t=>new Date(t).toISOString().slice(0,16).replace("T"," ")+"Z";
@@ -365,14 +365,14 @@ test("otimizador: registros limpos antes de ativar o Hidra viram aviso leve; dep
   assert.equal(rows[0].severity,"low");
   assert.equal(rows[0].label,"Registros limpos antes de ativar o Hidra");
   assert.match(rows[0].detail,/antes de ativar o Hidra neste PC/);
-  assert.equal(rows[1].severity,"high");
-  assert.equal(rows[2].severity,"high");
+  assert.equal(rows[1].severity,"low");assert.equal(rows[1].label,"Log do Windows limpo");
+  assert.equal(rows[2].severity,"low");assert.equal(rows[2].label,"Log do Windows limpo");
   // Parear de novo não "lava" a limpeza: vale o primeiro pareamento da conta/hardware.
   store.run("UPDATE hidra_devices SET created_at=? WHERE id=?",created+86400000,d.device.id);
   const old=newDevice("19");
   const lateClear=created+3600000;
   hidra.addFindings(old.device,{findings:[{code:"EVENTLOG_CLEARED",severity:"high",label:"Log do Windows limpo",detail:"evento 104 em System, "+minute(lateClear)+": log System limpo"}]},{now:created+2*86400000});
-  assert.equal(store.row("SELECT severity FROM hidra_findings WHERE device_id=? AND code='EVENTLOG_CLEARED' ORDER BY id DESC LIMIT 1",old.device.id).severity,"high");
+  assert.equal(store.row("SELECT severity FROM hidra_findings WHERE device_id=? AND code='EVENTLOG_CLEARED' ORDER BY id DESC LIMIT 1",old.device.id).severity,"low");
 });
 
 test("v1.8: janelas do teste de menu em português, tecla sem foco, saúde do app e prints que não chegam",async()=>{

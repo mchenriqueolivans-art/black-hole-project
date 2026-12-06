@@ -946,6 +946,20 @@ function cleanupAt(deviceId,code,detail,reviewFrom,now){
   return null;
 }
 /** {severity,label,detail} depois de olhar a análise e o jogo aberto. row = linha atual do aparelho. */
+/*
+ * Dono, 2026-12-06: "muito aviso de cheater grave em coisa fútil... troca de horário ou arquivos deletados podiam ser
+ * leves; assim fica confuso pra quem tá de fora". Antes de qualquer outra regra:
+ *  - limpeza de rastros (relógio, registro do Windows, diário do disco, Prefetch, arquivos apagados) entra LEVE;
+ *    weighCleanup logo abaixo sobe para médio com o jogo aberto e para grave durante a análise da staff (como antes);
+ *  - aviso de prova fraca (aba Manual: "fraca") nunca passa de leve.
+ * Cheat reconhecido (arquivo, programa, driver, injeção) não muda.
+ */
+function calm(code,severity){
+  if(severity==="info")return severity;
+  if(CLEANUP_CODES.has(code))return "low";
+  let forca="";try{forca=require("../web/components/hidra-explica").EXPLAIN[code]?.[0]||"";}catch{/* sem tabela */}
+  return forca==="fraca"&&severity!=="low"?"low":severity;
+}
 function weighCleanup(row,code,severity,label,detail,now){
   if(!row||!isCleanup(code,label))return {severity,label,detail};
   const from=Number(row.review_from||0),until=Number(row.review_until||0);
@@ -1048,8 +1062,9 @@ const NOTIFY_GAP_MS=5*60*1000;
  */
 const NOTIFY_RETRY_MS=60*1000;
 const lastNotified=new Map(),lastTried=new Map();
-let notifier=null;
-function setNotifier(fn){notifier=fn;lastNotified.clear();lastTried.clear();}
+let notifier=null,notifierImage=true;
+// Testes trocam o envio; a imagem só é desenhada se o teste pedir ({image:true}), para o aviso sair na hora.
+function setNotifier(fn,{image=false}={}){notifier=fn;notifierImage=!fn||image;lastNotified.clear();lastTried.clear();}
 function discordFail(){
   try{const v=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key='discord_fail'")?.value||"null");return v&&v.at?v:null;}catch{return null;}
 }
@@ -1074,7 +1089,10 @@ function notifyStaff(device,list,now){
     fields:[["PC",device.device_name||"PC"],["Jogo aberto",gameNameOf(game)||"nenhum"],
       ...list.slice(0,5).map(f=>[f.label||f.code,f.detail||f.code])]};
   const send=notifier||require("./discord").sendHidraAlert;
-  Promise.resolve().then(()=>send(alert)).then(ok=>{
+  // Dashboard em imagem (encontrado + desabilitado); sem desenho (ou demorou), o aviso sai só em texto.
+  const image=()=>Promise.race([require("./hidra-card").forAlert({player:accountName(device.discord_id),device,game:gameNameOf(game),list}),
+    new Promise(r=>setTimeout(()=>r(null),8000).unref())]).catch(()=>null);
+  (notifierImage?image():Promise.resolve(null)).then(png=>send(png?{...alert,image:png}:alert)).then(ok=>{
     if(ok!==false)lastNotified.set(device.id,now);
     else console.warn("[HIDRA] aviso no Discord não saiu (PC "+device.id+")");
     saveDiscordState(ok!==false,now);
@@ -1188,13 +1206,13 @@ function addFindings(device,body,{now=Date.now()}={}){
     for(const f of list){
       const code=String(f?.code||"");
       if(!FINDING_CODES.has(code))continue;
-      let severity=SEVERITIES.includes(f?.severity)?f.severity:"medium";
+      let severity=calm(code,SEVERITIES.includes(f?.severity)?f.severity:"medium");
       const cap=SEVERITY_CAP[code];
       if(cap&&SEVERITIES.indexOf(severity)>SEVERITIES.indexOf(cap))severity=cap;
       let label=clip(f?.label,80),detail=clip(f?.detail,300);
       const rawLabel=label,rawDetail=detail;
       if(!code.startsWith("APP_")&&!NEVER_TRUSTED.has(code)&&trustedPath(detail))continue; // o próprio Hidra e o Otimizador BLACK HOLE
-      if(code==="EVENTLOG_CLEARED"&&severity==="high"&&clearedBeforeActivation(device,detail)){
+      if(code==="EVENTLOG_CLEARED"&&severity!=="info"&&clearedBeforeActivation(device,detail)){
         severity="low";label="Registros limpos antes de ativar o Hidra";
         detail=clip(detail+" — antes de ativar o Hidra neste PC (pode ser o otimizador)",300);
       }
@@ -1206,6 +1224,7 @@ function addFindings(device,body,{now=Date.now()}={}){
       // v1.11: limpeza de rastros durante a análise da staff vira grave (e média com o jogo aberto).
       ({severity,label,detail}=weighCleanup(fresh,code,severity,label,detail,now));
       ({severity,detail}=pcContext(fresh,code,severity,label,detail));
+      ({severity,label,detail}=nearContext(code,f?.data,severity,label,detail));
       // Falso alarme que ensina (Fase 1): a staff marcou "não avisar mais" → só anota, como informativo.
       // Nunca durante a análise da staff; nunca em achado forte ou do próprio app (canLearn).
       if(severity!=="info"&&!/^Durante a análise/.test(label)){
@@ -1261,6 +1280,27 @@ function flood(device,what,now=Date.now()){
   catch(error){console.error("[HIDRA] excesso:",error.message);}
 }
 /** Campos estruturados de um achado (protocolo v1.4): objeto plano, até 20 chaves, texto até 300. */
+/*
+ * Dono, 2026-12-06 (python.exe x blender-mcp.exe acusados como "cheat recompilado"): o app compara QUAISQUER dois
+ * programas sem assinatura; lançadores do Python, instaladores etc. são quase iguais por natureza. Só vale alerta
+ * quando um dos dois já é cheat conhecido (marcado pela staff, LOLDrivers malicioso ou 5+ antivírus no VirusTotal);
+ * senão fica só anotado (informativo), fora dos Alertas e do Suspeito.
+ */
+function knownCheatSha(sha){
+  const v=String(sha||"").toLowerCase();
+  if(!/^[a-f0-9]{64}$/.test(v))return false;
+  if(store.row("SELECT 1 x FROM hidra_signatures WHERE kind='hash' AND value=? AND removed_at IS NULL",v))return true;
+  try{if(require("./hidra-loldrivers").lookup(v)?.malicious)return true;}catch{/* lista fora */}
+  try{const r=require("./hidra-virustotal").resultOf(v);if(r?.status==="ok"&&r.malicious>=require("./hidra-virustotal").MIN_ALERT)return true;}catch{/* sem VirusTotal */}
+  return false;
+}
+function nearContext(code,data,severity,label,detail){
+  if(code!=="FINGERPRINT_NEAR"||severity==="info")return {severity,label,detail};
+  const a=data&&typeof data==="object"?data:{};
+  if(knownCheatSha(a.sha_a)||knownCheatSha(a.sha_b))
+    return {severity:severity==="high"?"high":"medium",label:"Parecido com um cheat conhecido",detail};
+  return {severity:"info",label,detail:clip(detail+" — nenhum dos dois é cheat conhecido",300)};
+}
 function cleanData(raw){
   const out={};
   if(!raw||typeof raw!=="object"||Array.isArray(raw))return out;

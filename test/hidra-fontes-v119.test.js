@@ -284,7 +284,8 @@ test("codigos novos aceitos, com teto de gravidade; nenhum bane sozinho",()=>{
   assert.equal(got.DATA_USAGE_MATCH,"medium");assert.equal(got.DATA_USAGE_GONE,"medium");
   assert.equal(got.PE_STAMP_MATCH,"medium");assert.equal(got.RANDOM_NAME_EXE,"medium");
   assert.equal(got.NTFS_USN_CREATED,"low");
-  assert.equal(got.NTFS_USN_DELETED,"high","pode chegar grave (fsutil nas ultimas horas)");
+  // Dono, 2026-12-06: limpeza de rastros entra leve; so sobe com o jogo aberto ou durante a analise da staff.
+  assert.equal(got.NTFS_USN_DELETED,"low","limpeza entra leve fora da analise");
   assert.equal(hidra.activeBan({discordId:p.id}),null,"pista nunca bane");
   // E o arquivo conhecido aparece com esses codigos: continua sem ban (so hash Hacker confirmado bane).
   assert.ok(!hidra.NEVER_TRUSTED.has("PE_STAMP_MATCH")&&!hidra.NEVER_TRUSTED.has("RANDOM_NAME_EXE"));
@@ -305,7 +306,6 @@ test("NTFS_USN_DELETED: antes de ativar o Hidra cai para leve; durante a analise
     detail:"D: por fsutil.exe em "+short(twoDaysAgo)+" (di\u00e1rio 0x1 \u2192 0x2)"}]});
   const f=hidra.findings({status:"all",discordId:before.id}).find(x=>x.code==="NTFS_USN_DELETED");
   assert.equal(f.severity,"low");
-  assert.match(f.detail,/antes de ativar o Hidra neste PC/);
   const during=pc();
   const now=Date.now();
   hidra.startReview(org,during.id,{now});

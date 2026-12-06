@@ -38,7 +38,7 @@ test("marcar como cheat: vale para o PC que já tinha e para outro PC com o arqu
   assert.deepEqual(await sent.json(),{ok:true,accepted:1,known:0});
   const v1=hidra.policy().version;
   // Staff marca pelo painel (página do jogador mostra o arquivo e o botão).
-  const page=await (await fetch(base+"/admin/hidra/jogador/"+a.id+"?aba=pc",{headers:{Cookie:sOrg.cookie}})).text();
+  const page=await (await fetch(base+"/admin/hidra/jogador/"+a.id+"?aba=arquivos",{headers:{Cookie:sOrg.cookie}})).text();
   assert.match(page,/Arquivos vistos neste PC/);
   assert.match(page,/Sem assinatura digital/);
   assert.equal((await form("/admin/hidra/assinatura",{tipo:"hash",valor:CHEAT,nome:"Mod menu X",gravidade:"high",confirmado:"1",voltar:"/admin/hidra/jogador/"+a.id})).status,302);
