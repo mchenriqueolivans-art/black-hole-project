@@ -965,7 +965,9 @@ function pcContext(row,code,severity,label,detail){
 /** Todas as contas que já conectaram um PC (aba Jogadores), com busca por nome ou ID do Discord. */
 function players({q="",now=Date.now(),limit=500}={}){
   const term="%"+String(q||"").trim().slice(0,60)+"%";
-  return store.all(`SELECT d.discord_id,a.display_name,a.username,COUNT(*) pcs,MAX(d.last_seen) last_seen,
+  // pcs = máquinas diferentes, não conexões (dono, 2026-12-05: reinstalar/reconectar o mesmo PC mostrava "6 PCs").
+  return store.all(`SELECT d.discord_id,a.display_name,a.username,
+      COUNT(DISTINCT COALESCE(NULLIF(d.hw_machine,''),NULLIF(d.hw_board,''),'dev:'||d.id)) pcs,MAX(d.last_seen) last_seen,
       MAX(CASE WHEN d.revoked_at IS NULL AND d.stopped_at IS NULL AND d.last_seen>? THEN 1 ELSE 0 END) online,
       (SELECT COUNT(*) FROM hidra_findings f WHERE f.discord_id=d.discord_id AND f.status='open' AND f.severity IN ('medium','high')) alerts,
       (SELECT COUNT(*) FROM hidra_reports r WHERE r.discord_id=d.discord_id) reports,
