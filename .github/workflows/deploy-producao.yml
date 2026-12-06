@@ -127,7 +127,7 @@ jobs:
         if: steps.chk.outputs.ready == 'true'
         run: |
           sleep 60
-          for p in / /jogos /loja; do
+          for p in / /campeonatos /loja; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://blackholecup.com.br$p")
             echo "$p -> $code"
             if [ "$code" != "200" ]; then
