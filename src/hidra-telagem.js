@@ -236,10 +236,15 @@ function loadReport(id){
 function purgeOld(now=Date.now()){
   // Fase 1 (2026-12-05): telagem de conta banida não vence enquanto o ban estiver ativo (é a prova).
   const old=store.all("SELECT id,file FROM hidra_reports WHERE created_at<? AND discord_id NOT IN (SELECT discord_id FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND discord_id IS NOT NULL)",now-KEEP_MS);
-  for(const r of old){
-    if(/^[\w.-]+\.json\.gz$/.test(r.file))try{fs.unlinkSync(path.join(dir(),r.file));}catch{/* já apagado */}
-    store.run("DELETE FROM hidra_reports WHERE id=?",r.id);
-  }
+  // Uma transação para o lote todo: apagar 1 a 1 fazia uma gravação em disco por linha (2 mil vencidos travavam
+  // site e bot por 2 a 4 s). Se cair no meio, o banco volta atrás com alguns arquivos já apagados: loadReport
+  // devolve null para esses e a próxima limpeza apaga as linhas (igual a hoje com 1 linha).
+  store.tx(()=>{
+    for(const r of old){
+      if(/^[\w.-]+\.json\.gz$/.test(r.file))try{fs.unlinkSync(path.join(dir(),r.file));}catch{/* já apagado */}
+      store.run("DELETE FROM hidra_reports WHERE id=?",r.id);
+    }
+  });
   return old.length;
 }
 

@@ -406,7 +406,7 @@ function dashData(session){
   return {
     today:sum(`SELECT COUNT(*) n,COALESCE(SUM(price_cents),0) v FROM orders WHERE status='paid' AND paid_at>=${TODAY}`),
     week:sum("SELECT COUNT(*) n,COALESCE(SUM(price_cents),0) v FROM orders WHERE status='paid' AND paid_at>=datetime('now','-7 days')"),
-    hermes:safe(()=>require("../../src/hermes-licenca").adminList().filter(r=>r.license.active&&!r.license.staff).length,null),
+    hermes:safe(()=>require("../../src/hermes-licenca").activeCount(),null),
     alerts:safe(()=>Number(require("../../src/hidra-ac").countOpenAlerts())||0,0),
     suspects:safe(()=>Number(require("../../src/hidra-veredito").summary().suspeito)||0,0),
     reports:safe(()=>Number(require("../../src/social").countOpenReports())||0,0),

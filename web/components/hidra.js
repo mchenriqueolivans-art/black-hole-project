@@ -183,7 +183,7 @@ function liveTab(session,tournamentId,back,{target="",done=""}={}){
   // Sem a tabela "PCs conectados" (dono, 2026-12-04: os jogadores já ficam na aba Jogadores).
   return `${heroes}
     ${missing}
-    ${C.controls(session,back,{target,tournamentId,done})}`;
+    ${C.controls(session,back,{target,tournamentId,done,online:tournamentId?null:online})}`;
 }
 
 const REASON_LABEL={periodico:"automático",achado:"por alerta",pedido:"pedido pela staff"};
@@ -506,9 +506,10 @@ function bannedTab(session,banned,back){
 function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",demo=0,target="",done="",grav="",jogo="",ver="",st=""}={}){
   const J=require("./hidra-jogadores");
   const {shell,panel,table,tabsNav}=adminKit();
-  const alerts=hidra.findings({status:"open"});
+  // Só a contagem (o selo da aba e o título): a lista dos alertas abertos fica para a própria aba Alertas.
+  const alertCount=hidra.countOpenAlerts();
   const banned=hidra.bans();
-  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alerts.length],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"],["piloto","Piloto"],["cofre","Cofre"],["manual","Manual"]];
+  const tabs=[["ao-vivo","Ao vivo"],["jogadores","Jogadores"],["telas","Telas"],["alertas","Alertas",alertCount],["banidos","Banidos",banned.length],["regras","Regras"],["assinaturas","Assinaturas"],["auditoria","Auditoria"],["piloto","Piloto"],["cofre","Cofre"],["manual","Manual"]];
   if(tab==="fila")tab="alertas"; // a Fila de revisão saiu (dono, 2026-12-04); links antigos abrem os Alertas
   const current=tabs.some(([k])=>k===tab)?tab:"ao-vivo";
   const back="/admin/hidra"+(current==="ao-vivo"?(tournamentId?"?torneio="+tournamentId:""):"?aba="+current+(current==="telas"&&tournamentId?"&torneio="+tournamentId:""));
@@ -525,7 +526,7 @@ function adminPage(session,{tab="",tournamentId=null,q="",rules={},auditType="",
   else if(current==="manual")content=require("./hidra-manual").manualTab();
   else content=bannedTab(session,banned,back);
   const TITLES={"ao-vivo":["Ao vivo",""],telas:["Telas",""],
-    alertas:["Alertas"+(alerts.length?" ("+alerts.length+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
+    alertas:["Alertas"+(alertCount?" ("+alertCount+")":""),"O que o Hidra AC achou e ainda precisa de revisão."],banidos:["Banidos","Contas e PCs banidos do Hidra AC."],
     regras:["Regras","Escreva regras que juntam sinais fracos em alertas fortes. Valem para todos os PCs na hora."],
     jogadores:["Jogadores","Todo mundo que já usou o Hidra AC. Clique num jogador para ver o PC e o histórico."],
     piloto:["Piloto","Antes de valer: PCs de jogadores reais usam o Hidra só observando."],

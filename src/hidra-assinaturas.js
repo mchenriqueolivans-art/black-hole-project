@@ -338,6 +338,15 @@ function addFiles(device,body,{now=Date.now()}={}){
 const AUTO_BAN_MAX_ACCOUNTS=5;
 const AUTO_BAN_BY="hidra-auto";
 const heldAt=new Map(); // piloto: não repete a auditoria do mesmo arquivo no mesmo PC por 30 min
+const HELD_MS=30*60000;
+// Otimização do servidor (2026-12-06): a marca com mais de 30 min já não segurava nada; agora ela sai do mapa, numa
+// varredura no máximo a cada 30 min (antes ficava uma entrada por PC+arquivo para sempre).
+let heldSweptAt=0;
+function sweepHeld(now){
+  if(now-heldSweptAt<HELD_MS)return;
+  heldSweptAt=now;
+  for(const [k,t] of heldAt)if(now-t>=HELD_MS)heldAt.delete(k);
+}
 function autoBan(device,list,now){
   if(!list.length||!device?.discord_id)return false;
   if(hidra.isPaused())return false; // análise pausada pela staff: ninguém é banido, só fica o alerta
@@ -358,8 +367,9 @@ function autoBan(device,list,now){
     const detail="Hacker confirmado: "+hit.sig.label+" · "+String(hit.detail||"—");
     hidra.addFindings(device,{findings:[{code:"AUTO_BAN_HELD",severity:"high",label:"Teria banido sozinho (modo piloto)",detail}]},{now});
     const key=device.id+"|"+hit.sha;
-    if(now-(heldAt.get(key)||0)>=30*60000){
+    if(now-(heldAt.get(key)||0)>=HELD_MS){
       heldAt.set(key,now);
+      sweepHeld(now);
       store.audit("hidra.autoban.held",null,AUTO_BAN_BY,String(device.discord_id)+": "+hit.sha.slice(0,16)+" "+String(hit.detail||"").slice(0,120));
     }
     return false;
@@ -406,4 +416,4 @@ function shaForPath(deviceId,path){
   return store.row("SELECT sha256 FROM hidra_file_sightings WHERE device_id=? AND path=? ORDER BY last_seen DESC LIMIT 1",Number(deviceId),String(path||""))?.sha256||null;
 }
 
-module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addGame,removeGame,addSignature,removeSignature,signatures,addFiles,autoBan,setAutoBanNotifier,AUTO_BAN_MAX_ACCOUNTS,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL,GENERIC_KINDS,fileNameWords,normFileWord};
+module.exports={policy,invalidate,probeKeys,setProbeKeys,gameExes,setGameExes,addGame,removeGame,addSignature,removeSignature,signatures,addFiles,autoBan,setAutoBanNotifier,AUTO_BAN_MAX_ACCOUNTS,filesFor,suggestions,shaForPath,KINDS,KIND_LABEL,GENERIC_KINDS,fileNameWords,normFileWord,_heldSize:()=>heldAt.size};

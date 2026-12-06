@@ -194,9 +194,11 @@ function codeOwner(code,now){
 
 // ---- conta e PC -------------------------------------------------------------------------------------
 function profile(discordId){
-  const community=require("./community");
-  const acc=community.account(discordId);
-  return {id:String(discordId),nome:acc?.display_name||acc?.username||"Conta do Discord",usuario:acc?.username||"",avatar:acc?community.avatarUrl(acc):""};
+  return profileFrom(discordId,require("./community").account(discordId));
+}
+/** Mesma ficha de profile(), a partir da linha de user_accounts já lida (painel lê todas de uma vez). */
+function profileFrom(discordId,acc){
+  return {id:String(discordId),nome:acc?.display_name||acc?.username||"Conta do Discord",usuario:acc?.username||"",avatar:acc?require("./community").avatarUrl(acc):""};
 }
 const licenseView=license=>({ativa:Boolean(license.active),ate:license.endsAt?new Date(license.endsAt).toISOString():null,plano:license.plan||"",equipe:Boolean(license.staff)});
 const activeDevice=discordId=>store.row("SELECT * FROM hermes_devices WHERE discord_id=? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1",discordId);
@@ -296,13 +298,42 @@ function logout(header){
 }
 
 // ---- painel da staff -----------------------------------------------------------------------------------
-/** Contas com compra do Hermes, PC ligado ou decisão da staff (mais recentes primeiro). */
-function adminList({q="",now=Date.now()}={}){
-  const ids=new Set([
+// Contas do painel: compra do Hermes, PC ligado ou decisão da staff.
+const PANEL_IDS=`SELECT o.discord_id AS id FROM orders o JOIN products p ON p.id=o.product_id WHERE p.slug LIKE 'hermes-%' AND o.status IN ('paid','refunded','cancelled')
+  UNION SELECT discord_id FROM hermes_devices UNION SELECT discord_id FROM hermes_accounts`;
+function panelIds(){
+  return new Set([
     ...store.all("SELECT DISTINCT o.discord_id AS id FROM orders o JOIN products p ON p.id=o.product_id WHERE p.slug LIKE 'hermes-%' AND o.status IN ('paid','refunded','cancelled')").map(r=>r.id),
     ...store.all("SELECT DISTINCT discord_id AS id FROM hermes_devices").map(r=>r.id),
     ...store.all("SELECT discord_id AS id FROM hermes_accounts").map(r=>r.id),
   ].filter(id=>ID.test(String(id||""))));
+}
+/**
+ * Licença de cada conta do painel lida em lote (otimização do servidor, 2026-12-06): antes eram 2 consultas por
+ * conta só para a licença. A decisão é a MESMA função decideLicense de licenseOf, com as mesmas linhas: compras
+ * pagas na mesma ordem (COALESCE(paid_at,created_at), id) e a linha de hermes_accounts. Sem cache: lido na hora.
+ */
+function licensesFor(ids,now=Date.now()){
+  const orders=new Map(),accounts=new Map();
+  for(const o of store.all(`SELECT o.discord_id,p.slug,o.paid_at,o.created_at FROM orders o JOIN products p ON p.id=o.product_id
+    WHERE o.status='paid' AND p.slug LIKE 'hermes-%' ORDER BY COALESCE(o.paid_at,o.created_at),o.id`)){
+    if(!orders.has(o.discord_id))orders.set(o.discord_id,[]);
+    orders.get(o.discord_id).push({slug:o.slug,paid_at:o.paid_at,created_at:o.created_at});
+  }
+  for(const a of store.all("SELECT * FROM hermes_accounts"))accounts.set(a.discord_id,a);
+  const out=new Map();
+  for(const id of ids)out.set(id,{license:decideLicense({orders:orders.get(id)||[],account:accounts.get(id),staff:config.adminIds.has(String(id)),now}),account:accounts.get(id)});
+  return out;
+}
+/** Quantas contas têm licença ativa comprada ou dada (sem contar a equipe). Card do /admin. */
+function activeCount(now=Date.now()){
+  let n=0;
+  for(const {license} of licensesFor(panelIds(),now).values())if(license.active&&!license.staff)n++;
+  return n;
+}
+/** Contas com compra do Hermes, PC ligado ou decisão da staff (mais recentes primeiro). */
+function adminList({q="",now=Date.now()}={}){
+  const ids=panelIds();
   const term=String(q||"").trim().toLowerCase();
   // Ativações dos últimos 7 dias por conta (uma leitura só da auditoria): quantas e de quantos IPs.
   const recent=new Map();
@@ -312,14 +343,20 @@ function adminList({q="",now=Date.now()}={}){
     try{const ip=JSON.parse(a.metadata).ip;if(ip)entry.ips.add(String(ip));}catch{}
     recent.set(a.actor,entry);
   }
+  // Uma leitura por tabela para o painel inteiro (antes: 6 consultas por conta).
+  const users=new Map(store.all(`SELECT * FROM user_accounts WHERE discord_id IN (${PANEL_IDS})`).map(u=>[u.discord_id,u]));
+  const devices=new Map();
+  for(const d of store.all("SELECT * FROM hermes_devices WHERE revoked_at IS NULL ORDER BY id DESC"))if(!devices.has(d.discord_id))devices.set(d.discord_id,d);
+  const refunds=new Map(store.all(`SELECT o.discord_id,COUNT(*) AS n FROM orders o JOIN products p ON p.id=o.product_id
+    WHERE p.slug LIKE 'hermes-%' AND o.status IN ('refunded','cancelled') GROUP BY o.discord_id`).map(r=>[r.discord_id,r.n]));
+  const licenses=licensesFor(ids,now);
   const rows=[];
   for(const id of ids){
-    const who=profile(id);
+    const who=profileFrom(id,users.get(id));
     if(term&&!id.includes(term)&&!who.nome.toLowerCase().includes(term)&&!who.usuario.toLowerCase().includes(term))continue;
-    const device=activeDevice(id);
-    const acc=accountRow(id);
     const act=recent.get(id);
-    rows.push({id,who,license:licenseOf(id,now),device,account:acc,ativacoes_7d:act?act.count:0,ips_7d:act?act.ips.size:0,refunds:store.row("SELECT COUNT(*) AS n FROM orders o JOIN products p ON p.id=o.product_id WHERE o.discord_id=? AND p.slug LIKE 'hermes-%' AND o.status IN ('refunded','cancelled')",id).n});
+    const {license,account}=licenses.get(id);
+    rows.push({id,who,license,device:devices.get(id),account,ativacoes_7d:act?act.count:0,ips_7d:act?act.ips.size:0,refunds:refunds.get(id)||0});
   }
   rows.sort((a,b)=>Number(b.device?.last_seen_at||0)-Number(a.device?.last_seen_at||0)||a.who.nome.localeCompare(b.who.nome));
   return rows;
@@ -348,4 +385,4 @@ function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}
 }
 
 module.exports={HermesError,PLAN_DAYS,RECEIPT_DAYS,REFUND_WINDOW,SHORT_RECEIPT,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
-  issueReceipt,publicKeyBase64,resetKeyCache,signText,authorizeDevice,createLoginCode,activate,renew,logout,adminList,adminAction,profile,licenseView,accountId};
+  issueReceipt,publicKeyBase64,resetKeyCache,signText,authorizeDevice,createLoginCode,activate,renew,logout,adminList,activeCount,adminAction,profile,licenseView,accountId};

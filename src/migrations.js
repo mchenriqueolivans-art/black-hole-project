@@ -1027,6 +1027,32 @@ const MIGRATIONS=Object.freeze([
     // (hidra_file_sightings), não no arquivo global (hidra_files.signer fica ''). Assim a tela do jogador, as regras
     // e o cofre mostram a assinatura certa sem um PC poder "assinar" o arquivo para todos.
     up:db=>db.exec(`ALTER TABLE hidra_file_sightings ADD COLUMN signer TEXT NOT NULL DEFAULT '';`)
+  },
+  {
+    version:47,
+    name:"auditoria_indices_de_leitura",
+    // 2026-12-06 (otimização do servidor): audit_logs não tinha índice e cada leitura varria a tabela inteira
+    // (~25 ms com 153 mil linhas no banco de medição). As leituras quentes: a sala do campeonato pergunta a cada 2 s
+    // se o campeonato começou (squads.cupStarted/healRoom, por entity_id+created_at), o Cofre confere estorno
+    // (event+actor+created_at), o Hermes conta ativações da semana e o relógio de 60 s zera a auditoria do Hidra
+    // (event+created_at). Custo: cada INSERT na auditoria grava 2 índices a mais (medido 0,82 → 0,86 ms, no ruído).
+    up:db=>db.exec(`CREATE INDEX IF NOT EXISTS audit_logs_event_time ON audit_logs(event,created_at);
+      CREATE INDEX IF NOT EXISTS audit_logs_entity_time ON audit_logs(entity_id,created_at);`)
+  },
+  {
+    version:48,
+    name:"indices_hidra_por_pc_e_convites_de_sala",
+    // 2026-12-06 (otimização do servidor): o painel do Hidra (Ao vivo e Telas recarregam a cada 10 s) e cada print
+    // enviado pelo app liam hidra_prints e hidra_findings por PC sem índice por device_id (varria a tabela).
+    // Os dois juntos: só o de prints não basta para o Ao vivo, que conta alertas abertos por PC. A versão
+    // (device_id,created_at) dos prints foi medida e ficou pior no Ao vivo (ordena numa árvore temporária).
+    // Custo: cada print e cada alerta gravado mantém 1 índice a mais.
+    // Convites de sala: expireInvites roda em cada /api/convites (a cada 3 s por pessoa logada) e em cada abertura
+    // de sala, e procurava os pendentes vencidos varrendo squad_invites inteira (a tabela nunca é limpa e só cresce).
+    // Custo: cada convite criado ou respondido mantém 1 índice a mais (no ruído na medição).
+    up:db=>db.exec(`CREATE INDEX IF NOT EXISTS hidra_prints_device ON hidra_prints(device_id);
+      CREATE INDEX IF NOT EXISTS hidra_findings_device ON hidra_findings(device_id,status,severity);
+      CREATE INDEX IF NOT EXISTS squad_invites_due ON squad_invites(status,expires_at);`)
   }
 ]);
 

@@ -968,14 +968,17 @@ function pcContext(row,code,severity,label,detail){
 function players({q="",now=Date.now(),limit=500}={}){
   const term="%"+String(q||"").trim().slice(0,60)+"%";
   // pcs = máquinas diferentes, não conexões (dono, 2026-12-05: reinstalar/reconectar o mesmo PC mostrava "6 PCs").
+  // alerts: contados uma vez só, pelos alertas abertos (índice hidra_findings_status), e juntados por conta. Antes era
+  // uma subconsulta por conta que lia TODOS os alertas dela (abertos ou não); o painel Ao vivo chama isto a cada 10 s.
   return store.all(`SELECT d.discord_id,a.display_name,a.username,
       COUNT(DISTINCT COALESCE(NULLIF(d.hw_machine,''),NULLIF(d.hw_board,''),'dev:'||d.id)) pcs,MAX(d.last_seen) last_seen,
       MAX(CASE WHEN d.revoked_at IS NULL AND d.stopped_at IS NULL AND d.last_seen>? THEN 1 ELSE 0 END) online,
-      (SELECT COUNT(*) FROM hidra_findings f WHERE f.discord_id=d.discord_id AND f.status='open' AND f.severity IN ('medium','high')) alerts,
+      COALESCE(al.n,0) alerts,
       (SELECT COUNT(*) FROM hidra_reports r WHERE r.discord_id=d.discord_id) reports,
       (SELECT COUNT(*) FROM hidra_prints p WHERE p.discord_id=d.discord_id) prints,
       EXISTS(SELECT 1 FROM hidra_bans b WHERE b.discord_id=d.discord_id AND b.kind='account' AND b.lifted_at IS NULL) banned
     FROM hidra_devices d LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
+      LEFT JOIN (SELECT discord_id,COUNT(*) n FROM hidra_findings WHERE status='open' AND severity IN ('medium','high') GROUP BY discord_id) al ON al.discord_id=d.discord_id
     WHERE (?='%%' OR a.display_name LIKE ? OR a.username LIKE ? OR d.discord_id LIKE ? OR d.device_name LIKE ?)
     GROUP BY d.discord_id ORDER BY online DESC,alerts DESC,last_seen DESC LIMIT ?`,now-ONLINE_MS,term,term,term,term,term,limit>0?Math.floor(limit):-1)
     .map(p=>({...p,name:p.display_name||p.username||"Jogador",online:Boolean(p.online),banned:Boolean(p.banned)}));
@@ -1558,18 +1561,24 @@ function playerDetail(discordId,now=Date.now()){
 // Só eventos hidra.*: pagamentos e pontuação ficam. Brasília = UTC-3 (sem horário de verão desde 2019).
 const DAY_MS=24*60*60*1000,BRT_MS=3*60*60*1000;
 const lastMidnightBrt=now=>Math.floor((now-BRT_MS)/DAY_MS)*DAY_MS+BRT_MS;
+// Faixa event>='hidra.' AND event<'hidra/' ('/' vem logo depois de '.') = "começa com hidra.", e usa o índice
+// audit_logs_event_time (LIKE não usa). Todo evento do Hidra é gravado em minúsculas (teste em opt-servidor.test.js).
 function auditMidnight(now=Date.now()){
-  return Number(store.run("DELETE FROM audit_logs WHERE event LIKE 'hidra.%' AND created_at<?",
+  return Number(store.run("DELETE FROM audit_logs WHERE event>='hidra.' AND event<'hidra/' AND created_at<?",
     new Date(lastMidnightBrt(now)).toISOString().slice(0,19).replace("T"," ")).changes||0);
 }
 const BANNED_IDS="SELECT discord_id FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND discord_id IS NOT NULL";
 function purgeOld(now=Date.now()){
   // Fase 1: prints, telagens e alertas de conta banida não vencem enquanto o ban estiver ativo (são a prova).
   const old=store.all(`SELECT id,file FROM hidra_prints WHERE created_at<? AND discord_id NOT IN (${BANNED_IDS})`,now-PRINT_KEEP_MS);
-  for(const p of old){
-    if(/^[\w.-]+\.jpg$/.test(p.file))try{fs.unlinkSync(path.join(printsDir(),p.file));}catch{/* já apagado */}
-    store.run("DELETE FROM hidra_prints WHERE id=?",p.id);
-  }
+  // Uma transação para o lote (uma gravação em disco, não uma por print). Se cair no meio, as linhas voltam com
+  // alguns arquivos já apagados: printFile/readPrint devolvem null e a próxima limpeza apaga as linhas.
+  store.tx(()=>{
+    for(const p of old){
+      if(/^[\w.-]+\.jpg$/.test(p.file))try{fs.unlinkSync(path.join(printsDir(),p.file));}catch{/* já apagado */}
+      store.run("DELETE FROM hidra_prints WHERE id=?",p.id);
+    }
+  });
   store.run("DELETE FROM hidra_pair_codes WHERE expires_at<?",now-86400000);
   store.run("DELETE FROM hidra_settings WHERE key LIKE 'menu-probe:%' AND updated_at<?",now-86400000);
   try{require("./hidra-pc-teste").purgeExpired(now);}catch(error){console.error("[HIDRA] PC de teste:",error.message);}

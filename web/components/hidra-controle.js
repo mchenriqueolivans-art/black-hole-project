@@ -67,8 +67,9 @@ function systemCard(session,back){
   </section>`;
 }
 
-function menuCard(session,back){
-  const online=hidra.liveBoard({}).devices.filter(d=>d.online).length;
+function menuCard(session,back,known){
+  // known: o Ao vivo sem filtro de campeonato já leu o quadro e manda a conta pronta (uma leitura do quadro por página).
+  const online=Number.isInteger(known)?known:hidra.liveBoard({}).devices.filter(d=>d.online).length;
   // Botão sempre à mostra (dono, 2026-12-04), mesmo sem PC conectado ou com o Hidra System desligado: o site avisa o motivo.
   return `<section class="bh-hd-ctl-card" aria-labelledby="hd-menu-t"><div class="bh-hd-ctl-top"><h3 id="hd-menu-t">Teste de menu</h3>
     <span class="bh-hd-ctl-count">${online===1?"1 PC conectado":online+" PCs conectados"}</span></div>
@@ -121,7 +122,7 @@ function wipeCard(session,back){
 }
 
 /** Bloco "Controles" inteiro (fica embaixo do dashboard). */
-function controls(session,back,{target="",tournamentId=null,done=""}={}){
+function controls(session,back,{target="",tournamentId=null,done="",online=null}={}){
   const t=ID.test(String(target||""))?String(target):"";
   return `<section class="bh-hd-ctl" id="controles" aria-labelledby="hd-ctl-t">
     <header class="bh-hd-ctl-head"><h2 id="hd-ctl-t">Controles</h2>
@@ -133,7 +134,7 @@ function controls(session,back,{target="",tournamentId=null,done=""}={}){
     <div class="bh-hd-ctl-grid">
       <section class="bh-hd-ctl-card bh-hd-ctl-player" aria-labelledby="hd-who-t"><h3 id="hd-who-t">Jogador</h3>
         ${playerPicker(t,tournamentId)}${playerCard(session,t||String(target||""),tournamentId)}</section>
-      ${menuCard(session,back)}
+      ${menuCard(session,back,online)}
       ${wipeCard(session,back)}
     </div></section>`;
 }
