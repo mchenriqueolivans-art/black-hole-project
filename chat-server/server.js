@@ -26,6 +26,14 @@ const MAX_PER_USER=6;            // abas abertas por pessoa
 const MAX_TOTAL=5000;            // conexões no total
 const PING_MS=25000;             // comentário vazio para a conexão não ser cortada por inatividade
 const MAX_BODY=64*1024;
+// Auditoria 2026-12-06: POST lento não pode ficar preso para sempre (milhares deles levavam o app aos 512 MB).
+// Os testes trocam estes valores em tempo de execução; em produção ficam os padrões.
+const limits={
+  pingMs:PING_MS,
+  bodyMs:5000,                   // prazo para o corpo do /publish chegar inteiro (o site manda tudo de uma vez e desiste em 3 s)
+  maxPublish:32,                 // /publish ao mesmo tempo; o excedente recebe 503
+};
+let publishing=0;
 
 if(SECRET.length<32){console.error("[CHAT] CHAT_SECRET ausente ou curta demais (mínimo 32 caracteres). Encerrando.");process.exit(1);}
 
@@ -63,15 +71,29 @@ function stream(req,res,url){
   res.write("retry: 5000\n\n");
   set.add(res);clients.set(who.user,set);total++;
   send(res,"pronto",{ok:true});
-  const ping=setInterval(()=>{try{res.write(": ping\n\n");}catch{}},PING_MS);
+  const ping=setInterval(()=>{try{res.write(": ping\n\n");}catch{}},limits.pingMs);
   const close=()=>{clearInterval(ping);drop(who.user,res);};
   req.on("close",close);res.on("error",close);
 }
 
+/** Recusa o /publish e fecha a conexão depois da resposta (não espera o resto do corpo). */
+function refuse(res,code,text,extra={}){
+  if(res.headersSent)return;
+  head(res,code,undefined,{"Connection":"close",...extra});
+  res.end(text);
+}
 function publish(req,res){
+  const declared=req.headers["content-length"];
+  if(declared!==undefined&&!(Number(declared)<=MAX_BODY))return refuse(res,413,"Aviso grande demais.");
+  if(publishing>=limits.maxPublish)return refuse(res,503,"Muitos avisos ao mesmo tempo.",{"Retry-After":"1"});
+  publishing++;
+  const timer=setTimeout(()=>refuse(res,408,"Tempo esgotado."),limits.bodyMs);
+  res.once("close",()=>{publishing--;clearTimeout(timer);});
   const chunks=[];let size=0;
-  req.on("data",c=>{size+=c.length;if(size>MAX_BODY){req.destroy();return;}chunks.push(c);});
+  req.on("data",c=>{if(res.headersSent)return;size+=c.length;if(size>MAX_BODY)return refuse(res,413,"Aviso grande demais.");chunks.push(c);});
   req.on("end",()=>{
+    clearTimeout(timer);
+    if(res.headersSent)return;
     const raw=Buffer.concat(chunks).toString("utf8");
     const stamp=String(req.headers["x-bh-time"]||"");
     // Assinatura do site sobre "hora.corpo"; aviso com mais de 60 s é recusado (contra repetição).
@@ -86,7 +108,8 @@ function publish(req,res){
   });
 }
 
-const server=http.createServer((req,res)=>{
+// connectionsCheckingInterval: de quanto em quanto tempo o Node confere os prazos abaixo (padrão 30 s).
+const server=http.createServer({connectionsCheckingInterval:1000},(req,res)=>{
   let url;try{url=new URL(req.url,"http://local");}catch{head(res,400);return res.end();}
   cors(req,res);
   if(req.method==="GET"&&url.pathname==="/stream")return stream(req,res,url);
@@ -95,8 +118,10 @@ const server=http.createServer((req,res)=>{
   if(req.method==="OPTIONS"){head(res,204,"text/plain",{"Access-Control-Allow-Methods":"GET","Access-Control-Max-Age":"600"});return res.end();}
   head(res,404);res.end("Não encontrado.");
 });
-server.headersTimeout=15000;
-server.requestTimeout=0;          // SSE fica aberto (a Square corta em ~1 h; o navegador reconecta)
+// O requestTimeout só conta até o pedido chegar inteiro: o GET /stream não tem corpo, então o SSE segue
+// aberto (a Square corta em ~1 h; o navegador reconecta). Já um POST que nunca termina cai em 15 s.
+server.headersTimeout=10000;
+server.requestTimeout=15000;
 server.keepAliveTimeout=65000;
 server.listen(PORT,"0.0.0.0",()=>console.info("[CHAT] tempo real na porta",PORT));
-module.exports={server,readToken,sign,clients};
+module.exports={server,readToken,sign,clients,limits};
