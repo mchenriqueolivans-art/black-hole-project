@@ -33,6 +33,18 @@ public static class InstallRules
         if (current < installed) return InstallAction.RelaunchInstalled; // nunca rebaixa a versao instalada
         return sameContent() ? InstallAction.RelaunchInstalled : InstallAction.CopyAndRelaunch;
     }
+
+    /// <summary>
+    /// As tarefas agendadas (elevadas, a "Guarda" a cada 1 min) so podem apontar para o exe instalado em Arquivos de
+    /// Programas; exe solto em Downloads e trocavel por qualquer usuario (seguranca, 2026-12-06). Build de teste: qualquer um.
+    /// </summary>
+    public static bool TaskTargetOk(string? exe, string installedExe, bool testBuild)
+    {
+        if (testBuild) return true;
+        if (string.IsNullOrWhiteSpace(exe) || string.IsNullOrWhiteSpace(installedExe)) return false;
+        try { return string.Equals(Path.GetFullPath(exe), Path.GetFullPath(installedExe), StringComparison.OrdinalIgnoreCase); }
+        catch { return false; }
+    }
 }
 
 public enum DataDirAction

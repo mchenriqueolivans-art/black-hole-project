@@ -49,6 +49,26 @@ public static class SelfModuleRules
         return true;
     }
 
+    /// <summary>
+    /// A pasta do exe entra nas pastas do app (DLL de la nao e estranha)? Single-file: nunca (nada e extraido). Build
+    /// de pasta: so se for a pasta instalada em Arquivos de Programas (ou o build de teste); nunca Downloads, onde
+    /// qualquer um poe um version.dll ao lado do exe (seguranca, 2026-12-06).
+    /// </summary>
+    public static bool ExemptExeDir(bool singleFile, bool testBuild, string exeDir, string installedDir)
+    {
+        if (singleFile || string.IsNullOrWhiteSpace(exeDir)) return false;
+        if (testBuild) return true;
+        try
+        {
+            return !string.IsNullOrWhiteSpace(installedDir)
+                   && string.Equals(Path.GetFullPath(exeDir).TrimEnd('\\'), Path.GetFullPath(installedDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static bool Under(string path, string dir) => path.StartsWith(dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
 }
 

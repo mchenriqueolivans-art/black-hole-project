@@ -153,4 +153,11 @@ internal static class BuildInfo
 #else
     public const bool TestManifest = false;
 #endif
+
+#if HIDRA_SINGLE_FILE
+    /// <summary>Exe unico publicado (-p:PublishSingleFile=true liga HIDRA_SINGLE_FILE). Nunca decidido por arquivo no disco.</summary>
+    public const bool SingleFile = true;
+#else
+    public const bool SingleFile = false;
+#endif
 }

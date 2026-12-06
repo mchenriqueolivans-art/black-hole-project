@@ -35,7 +35,7 @@ public static class Installer
         {
             var current = Environment.ProcessPath ?? "";
             var target = InstalledExe;
-            var singleFile = !File.Exists(Path.Combine(AppContext.BaseDirectory, "HidraAC.dll"));
+            var singleFile = BuildInfo.SingleFile; // constante do build; um HidraAC.dll ao lado do exe nao muda o modo
             var exists = File.Exists(target);
             var action = InstallRules.Decide(current, target, SystemProbe.IsAdmin(), BuildInfo.TestManifest, singleFile,
                 exists, VersionOf(current), exists ? VersionOf(target) : null,

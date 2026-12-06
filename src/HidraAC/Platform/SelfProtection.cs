@@ -143,16 +143,18 @@ public static class SelfProtection
     /// <summary>
     /// Pastas do proprio app que nao contam no SELF_TAMPER. Single-file (1.6.0): NADA e extraido (sem
     /// IncludeNativeLibrariesForSelfExtract), entao %TEMP%\.net\HidraAC nao e isenta: DLL de la no Hidra e estranha.
-    /// Build comum (testes): a pasta do exe e a do runtime.
+    /// Build comum (testes): a do runtime e a pasta do exe so quando e a instalada (ou o build de teste).
+    /// Single-file vem da constante do build (HIDRA_SINGLE_FILE), nunca de um HidraAC.dll ao lado do exe (seguranca,
+    /// 2026-12-06: um HidraAC.dll vazio em Downloads isentava a pasta e o version.dll plantado ali).
     /// </summary>
     public static List<string> AppDirs()
     {
         var dirs = new List<string>();
-        // single-file: o HidraAC.dll nao existe ao lado do exe (vem dentro do pacote)
-        var singleFile = !File.Exists(Path.Combine(AppContext.BaseDirectory, "HidraAC.dll"));
+        var singleFile = BuildInfo.SingleFile;
         if (!singleFile)
         {
-            dirs.Add(AppContext.BaseDirectory);
+            if (SelfModuleRules.ExemptExeDir(singleFile, BuildInfo.TestManifest, AppContext.BaseDirectory, Path.GetDirectoryName(Installer.InstalledExe) ?? ""))
+                dirs.Add(AppContext.BaseDirectory);
             // build que depende do .NET instalado: a raiz do dotnet (runtimes e hostfxr)
             var runtime = RuntimeEnvironment.GetRuntimeDirectory();
             dirs.Add(runtime);

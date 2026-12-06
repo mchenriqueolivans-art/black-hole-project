@@ -339,6 +339,11 @@ dotnet publish src/HidraAC/HidraAC.csproj -c Release -r win-x64 \
 Sai `dist/HidraAC.exe` (~70 MB, não precisa instalar .NET). Ele pede administrador ao abrir.
 Para um .exe de teste que não pede administrador, some `-p:HidraTestManifest=true` e use outra pasta em `-o`.
 
+O `-p:PublishSingleFile=true` também liga a constante `HIDRA_SINGLE_FILE`: o app sabe que é o exe único pelo
+build, não por arquivo ao lado dele (antes um `HidraAC.dll` qualquer em Downloads fazia o Hidra rodar dali e isentar
+a pasta no `SELF_TAMPER`). Sem a constante o exe não se instala em Arquivos de Programas. As tarefas agendadas só
+são criadas apontando para `%ProgramFiles%\HidraAC\HidraAC.exe` (fora do build de teste).
+
 **Atualização automática: assinar o índice.** Depois de gerar as partes `HidraAC.exe.NNN` e o `HidraAC.json`, e
 antes de subir o índice, assine no PC do dono (a chave privada nunca vai para o servidor nem para o GitHub):
 

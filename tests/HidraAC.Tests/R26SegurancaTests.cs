@@ -12,6 +12,40 @@ internal static class R26SegurancaTests
         AmbienteDotnet(t);
         PastaDeDados(t);
         LogSemLink(t);
+        ModoSingleFile(t);
+    }
+
+    private static void ModoSingleFile(T t)
+    {
+        t.Group("Seguranca: HidraAC.dll ao lado do exe nao muda o modo");
+        t.False(HidraAC.BuildInfo.SingleFile, "build de pasta (dotnet build/testes): SingleFile = false pela constante");
+        var hidraDll = Path.Combine(AppContext.BaseDirectory, "HidraAC.dll");
+        t.True(File.Exists(hidraDll), "(aqui existe HidraAC.dll ao lado: antes isso decidia o modo)");
+        var csproj = File.ReadAllText(FindUp(Path.Combine("src", "HidraAC", "HidraAC.csproj")) ?? "");
+        var singleGroup = csproj.IndexOf("Condition=\"'$(PublishSingleFile)' == 'true'\"", StringComparison.Ordinal);
+        t.True(singleGroup >= 0 && csproj.IndexOf("HIDRA_SINGLE_FILE", singleGroup, StringComparison.Ordinal) > singleGroup,
+            "csproj: PublishSingleFile liga HIDRA_SINGLE_FILE");
+        var installedDir = @"C:\Program Files\HidraAC";
+        t.False(SelfModuleRules.ExemptExeDir(true, false, installedDir, installedDir), "single-file: nenhuma pasta isenta");
+        t.True(SelfModuleRules.ExemptExeDir(false, false, @"c:\program files\hidraac\", installedDir), "build de pasta instalado: isenta a pasta instalada");
+        t.False(SelfModuleRules.ExemptExeDir(false, false, @"C:\Users\a\Downloads", installedDir), "Downloads nunca e isenta (version.dll plantado vira SELF_TAMPER)");
+        t.False(SelfModuleRules.ExemptExeDir(false, false, @"C:\Program Files\HidraAC2", installedDir), "pasta vizinha nao");
+        t.True(SelfModuleRules.ExemptExeDir(false, true, @"C:\dev\bin", installedDir), "build de teste: a pasta do exe");
+        var inst = InstallRules.InstalledExe(@"C:\Program Files");
+        t.True(InstallRules.TaskTargetOk(inst, inst, false) && InstallRules.TaskTargetOk(@"c:\program files\hidraac\HIDRAAC.EXE", inst, false), "tarefa so para o exe instalado");
+        t.False(InstallRules.TaskTargetOk(@"C:\Users\a\Downloads\HidraAC.exe", inst, false), "exe em Downloads: nao cria tarefa elevada");
+        t.False(InstallRules.TaskTargetOk(null, inst, false) || InstallRules.TaskTargetOk("", inst, false), "caminho desconhecido: nao cria");
+        t.True(InstallRules.TaskTargetOk(@"C:\dev\bin\HidraAC.exe", inst, true), "build de teste: pode");
+    }
+
+    private static string? FindUp(string relative)
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            var p = Path.Combine(d.FullName, relative);
+            if (File.Exists(p)) return p;
+        }
+        return null;
     }
 
     private static void PastaDeDados(T t)
@@ -158,6 +192,17 @@ internal static class R26SegurancaTests
         RuntimeEnvGuard.StripRuntimeVars(psi);
         t.True(!psi.Environment.ContainsKey("CORECLR_PROFILER_PATH") && !psi.Environment.ContainsKey("DOTNET_STARTUP_HOOKS") && psi.Environment.ContainsKey("HIDRA_TESTE_FICA"),
             "processo filho sem as variaveis do runtime");
+
+        Environment.SetEnvironmentVariable("CORECLR_PROFILER", "{teste-hidra}"); // so neste processo de teste
+        try
+        {
+            t.True(RuntimeEnvGuard.SuspiciousEverywhere().Contains("CORECLR_PROFILER"), "varredura acha a variavel no processo");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("CORECLR_PROFILER", null);
+        }
+        t.False(RuntimeEnvGuard.StartedClean(), "testes nao foram reabertos limpos");
 
         var rc = Path.Combine(AppContext.BaseDirectory, "HidraAC.runtimeconfig.json");
         var hookOff = false;

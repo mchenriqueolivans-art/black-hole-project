@@ -16,6 +16,11 @@ public static class Autostart
     {
         var exe = Environment.ProcessPath;
         if (string.IsNullOrEmpty(exe)) return "caminho do app desconhecido";
+        if (!InstallRules.TaskTargetOk(exe, Installer.InstalledExe, BuildInfo.TestManifest))
+        {
+            Log.Warn($"tarefas nao criadas: {exe} nao e o exe instalado em Arquivos de Programas");
+            return "o Hidra não está instalado em Arquivos de Programas";
+        }
         var args = AutostartTask.ActionArguments(server);
         string user;
         using (var id = WindowsIdentity.GetCurrent()) user = id.Name;

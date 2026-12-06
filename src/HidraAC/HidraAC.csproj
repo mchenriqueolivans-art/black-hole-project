@@ -42,6 +42,8 @@
     <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
+    <!-- Seguranca (2026-12-06): o app sabe que e o exe unico pelo build (BuildInfo.SingleFile), nao por arquivo ao lado. -->
+    <DefineConstants>$(DefineConstants);HIDRA_SINGLE_FILE</DefineConstants>
   </PropertyGroup>
 
   <!-- Tira do publish as DLLs nativas do WPF (vem no runtime pack do WindowsDesktop; o app e so WinForms). -->
