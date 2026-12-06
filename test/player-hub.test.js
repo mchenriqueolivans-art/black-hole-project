@@ -184,7 +184,16 @@ test("Perfil remasterizado: HOLE LIST, Redes e Carreira (Minha conta e público)
   assert.doesNotMatch(cfg,/<script>(?!<\/)/,"nada de script inline");
   const accent=await realFetch(base+"/minha-conta/configura%C3%A7%C3%B5es",{redirect:"manual",headers:{Cookie:me.cookie}});
   assert.equal(accent.headers.get("location"),"/minha-conta/configuracoes","endereço com acento abre a mesma página");
-  assert.match(html,/data-ph-card-data="/);
+  // Cartão em imagem vem do servidor (dono, 2026-12-06): o mesmo PNG do site e do /perfil do bot.
+  assert.match(html,new RegExp(`<img src="/perfil/${meId}/cartao.png"`));
+  assert.match(html,new RegExp(`href="/perfil/${meId}/cartao.png\\?baixar=1" download`));
+  assert.doesNotMatch(html,/data-ph-card-data=|data-ph-canvas/,"nada de desenho no navegador");
+  const png=await realFetch(base+"/perfil/"+meId+"/cartao.png");
+  assert.equal(png.status,200);assert.equal(png.headers.get("content-type"),"image/png");
+  assert.deepEqual([...Buffer.from(await png.arrayBuffer()).subarray(0,4)],[0x89,0x50,0x4e,0x47],"é um PNG de verdade");
+  const atPng=await realFetch(base+"/@jogador.um/cartao.png?baixar=1");
+  assert.equal(atPng.status,200);assert.match(atPng.headers.get("content-disposition")||"",/attachment/);
+  assert.equal((await realFetch(base+"/perfil/99999999999999999/cartao.png")).status,404);
   assert.doesNotMatch(html,/<script>(?!<\/)/,"nada de script inline");
   const pub=await (await realFetch(base+"/perfil/"+meId)).text();
   assert.match(pub,/id="hole-list"/);

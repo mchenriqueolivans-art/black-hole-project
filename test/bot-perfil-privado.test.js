@@ -17,9 +17,13 @@ community.syncDiscordProfile({id:ANA,username:"ana",global_name:"Ana Void",avata
 function fake({guildId=null}={}){
   const calls=[];
   return {calls,guildId,user:{id:ANA},commandName:"perfil",inGuild:()=>guildId!==null,isChatInputCommand:()=>true,
-    options:{getUser:()=>null,getString:()=>null},reply:async o=>{calls.push(o);}};
+    options:{getUser:()=>null,getString:()=>null},reply:async o=>{calls.push(o);},
+    deferReply:async o=>{calls.push({deferred:true,...o});},editReply:async o=>{calls.push(o);}};
 }
 const buttonsOf=o=>(o.components||[]).flatMap(r=>(r.toJSON?r.toJSON():r).components);
+
+// Sem internet nos testes: a foto do Discord não é baixada (o cartão sai com a inicial).
+global.fetch=async()=>({ok:false});
 
 test.after(async()=>{await bot.client.destroy();store.db.close();fs.rmSync(temp,{recursive:true,force:true});});
 
@@ -31,14 +35,19 @@ test("o /perfil é global, instalável na conta e vale no privado; sai da lista 
   assert.ok(commands.some(c=>c.name==="perfil"),"a lista completa continua para o plano B");
 });
 
-test("no privado o cartão aparece para a conversa, com foto e botões",async()=>{
+test("no privado o cartão de jogador vai como imagem para a conversa, com os botões",async()=>{
   const i=fake();
   await handleCommand(i);
-  const o=i.calls[0];
-  assert.ok(!o.flags,"no privado não é efêmero: a outra pessoa vê");
+  assert.ok(i.calls[0].deferred&&!i.calls[0].flags,"no privado não é efêmero: a outra pessoa vê");
+  const o=i.calls[1];
   const e=o.embeds[0].data;
   assert.equal(e.title,"Ana Void");
-  assert.match(e.thumbnail.url,/cdn\.discordapp\.com/);
+  // Dono, 2026-12-06: o mesmo PNG do "Compartilhar cartão" do site, anexado ao cartão do Discord.
+  assert.equal(e.image.url,"attachment://cartao.png");
+  assert.ok(!e.thumbnail,"a foto já está no cartão");
+  assert.equal(o.files.length,1);
+  assert.equal(o.files[0].name,"cartao.png");
+  assert.deepEqual([...o.files[0].attachment.subarray(0,4)],[0x89,0x50,0x4e,0x47]);
   const b=buttonsOf(o);
   assert.equal(b[0].label,"Abrir perfil");
   assert.equal(b[0].url,"https://exemplo.test/perfil/"+ANA);
@@ -49,7 +58,7 @@ test("no privado o cartão aparece para a conversa, com foto e botões",async()=
 test("no servidor da BLACK HOLE continua só para quem pediu",async()=>{
   const i=fake({guildId:"g1"});
   await handleCommand(i);
-  assert.ok(i.calls[0].flags,"efêmero no servidor");
+  assert.ok(i.calls[0].deferred&&i.calls[0].flags,"efêmero no servidor");
 });
 
 test("registro: global + servidor; se o Discord recusar, o /perfil volta para o servidor",async()=>{

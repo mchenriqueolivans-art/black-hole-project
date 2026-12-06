@@ -40,6 +40,7 @@ const CAREER_ERRORS=new Map([
   ["lotado","Muitos envios de imagem agora. Tente de novo em instantes."]
 ]);
 const referrals=require("./referrals");
+const playerCard=require("./player-card");
 const REF_COOKIE="bh_ref";
 function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,refreshAnnouncement}) {
   const uploadLimiter=createLimiter({limit:10});
@@ -49,6 +50,20 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const activeUploads=new Map();
   const MULTIPART_PATHS=new Set(["/guildas/criar","/guildas/logo","/perfil/jogo"]);
   const qrCache=new Map();
+  // Cartão de jogador em PNG (src/player-card.js guarda a imagem por 5 minutos).
+  async function sendCard(res,discordId,u){
+    if(!community.account(discordId)){errorPage(res,404,"Perfil inexistente.");return;}
+    if(!playerCard.available()){errorPage(res,503,"O cartão está indisponível agora. Tente de novo em alguns minutos.");return;}
+    let png;
+    try{png=await playerCard.pngFor(discordId);}catch(e){
+      console.warn("[cartão] falha ao desenhar:",e.message);
+      errorPage(res,503,"O cartão está indisponível agora. Tente de novo em alguns minutos.");return;
+    }
+    if(!png){errorPage(res,404,"Perfil inexistente.");return;}
+    const headers={"Cache-Control":"public, max-age=300"};
+    if(u.searchParams.has("baixar"))headers["Content-Disposition"]=`attachment; filename="cartao-blackhole-${discordId}.png"`;
+    send(res,200,png,"image/png",headers);
+  }
   const previewLimiter=createLimiter({limit:60});
   // Página de links: cada pessoa conta 1 visita / 1 clique por link a cada 30 min.
   const hubCountLimiter=createLimiter({limit:1,windowMs:1800000,maxKeys:50000});
@@ -240,6 +255,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       redirect(res,"/",{"Set-Cookie":[cookie(SESSION_COOKIE,"",0),cookie(STATE_COOKIE,"",0)]});
       return true;
     }
+    // Cartão de jogador em PNG (dono, 2026-12-06): o mesmo desenho do site e do /perfil do bot.
+    const profileCard=/^\/perfil\/(\d{16,22})\/cartao\.png$/.exec(path);
+    if(method==="GET"&&profileCard){await sendCard(res,profileCard[1],u);return true;}
     // QR Code do perfil público (SVG para a tela, PNG para baixar e usar em lives).
     const profileQr=/^\/perfil\/(\d{16,22})\/qr\.(svg|png)$/.exec(path);
     if(method==="GET"&&profileQr){
@@ -281,12 +299,13 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     }
     // Página de links /@nick (estilo Linktree, dono 2026-12-05): visitas e cliques contados
     // uma vez por pessoa a cada 30 min (o próprio dono não conta), QR para lives.
-    const atPage=/^\/@([a-z0-9_.]{3,20})(?:\/(?:ir\/([a-z0-9]{1,12})|qr\.(svg|png)))?$/i.exec(path);
+    const atPage=/^\/@([a-z0-9_.]{3,20})(?:\/(?:ir\/([a-z0-9]{1,12})|qr\.(svg|png)|(cartao)\.png))?$/i.exec(path);
     if(method==="GET"&&atPage){
       const hubMod=require("./player-hub");
       const id=hubMod.byHandle(atPage[1]);
       const account=id&&community.account(id);
       if(!account){errorPage(res,404,"Essa página de links não existe.");return true;}
+      if(atPage[4]){await sendCard(res,id,u);return true;}
       const handle=atPage[1].toLowerCase();
       const viewer=getSession(req);
       const own=Boolean(viewer&&viewer.userId===id);
@@ -416,6 +435,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const raw=await readBody(req,path==="/perfil/ficha"?16000:8000);form=new URLSearchParams(raw);
     }
     if(!checkCsrf(req,res,session,form))return true;
+    // Salvou algo do perfil ou da guilda: o cartão em imagem é redesenhado no próximo pedido.
+    playerCard.forget(session.userId);
     try {
       const guildId=Number(form.get("guild_id")||form.get("id"));
       if(path==="/inscricao/confirmar") {

@@ -7,7 +7,6 @@
  */
 const c=require("./index");
 const {html:h}=require("../../src/security");
-const {assetUrl}=require("../../src/static-assets");
 const hubData=require("../../src/player-hub");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
@@ -20,11 +19,16 @@ function medal(a,size=56){
 }
 const pctText=a=>!a.pct?"ninguém tem ainda":a.pct<1?"menos de 1% dos jogadores":`${String(a.pct).replace(".",",")}% dos jogadores`;
 
-/** Dados do cartão para o canvas (web/ui/player-hub.js desenha a imagem no aparelho). */
-function cardData({account,avatar,guild,hub,career,showcase}){
+/**
+ * Nome para o cartão: junta espaços repetidos e caracteres "invisíveis" (o "!  ...  DEFEAT" do Discord
+ * virava um buraco enorme na imagem; o HTML já juntava sozinho).
+ */
+const cardName=v=>String(v||"").normalize("NFC").replace(/[\sᅟᅠ⠀ㅤﾠ​-‍⁠﻿]+/g," ").trim()||"Jogador";
+/** Dados do cartão de jogador. Um desenho só: src/player-card.js faz o PNG (site e bot usam o mesmo). */
+function cardInfo({account,guild,hub,career,showcase}){
   const roles=Array.isArray(account.profile&&account.profile.roles)?account.profile.roles:[];
-  const data={
-    name:account.display_name||"Jogador",
+  return {
+    name:cardName(account.display_name),
     handle:hub.handle?"@"+hub.handle:"",
     guild:guild?`[${guild.tag}] ${guild.name}`:"",
     lfg:roles.includes("lfg")&&!guild,
@@ -33,17 +37,17 @@ function cardData({account,avatar,guild,hub,career,showcase}){
     medals:showcase.filter(a=>a.unlocked).map(a=>({name:a.name,tier:a.tier,tierName:a.tierName,icon:a.icon})),
     url:hub.handle?"blackholecup.com.br/@"+hub.handle:"blackholecup.com.br",
   };
-  return `<span hidden data-ph-card-data="${h(JSON.stringify(data))}" data-ph-avatar="${h(avatar||"")}" data-ph-logo="${h(assetUrl("images/icone-blackhole-192.png"))}"></span>`;
 }
+/** Janela do cartão: a imagem vem pronta do servidor (/perfil/ID/cartao.png). */
 function cardModal({own=true,profileId=""}={}){
+  const id=h(profileId),src=`/perfil/${id}/cartao.png`;
   return `<dialog class="bh-modal bh-ph-card-modal" id="cartao-jogador" aria-labelledby="cartao-jogador-t">${c.glassCard(
     `<button type="button" class="bh-id-x" data-bh-close aria-label="Fechar">×</button>
      <div class="bh-stack"><h3 id="cartao-jogador-t">${own?"Seu cartão de jogador":"Cartão de jogador"}</h3>
      <p class="bh-muted">Imagem pronta para o story do Instagram e do WhatsApp. Só números reais do site.</p>
-     <div class="bh-ph-card-stage"><canvas width="1080" height="1350" data-ph-canvas aria-label="Prévia do cartão de jogador" role="img"></canvas></div>
-     <p class="bh-ph-card-msg" data-ph-card-msg role="status" aria-live="polite" hidden></p>
-     <div class="bh-modal-actions">${c.button({label:"Baixar imagem",type:"button",data:{"ph-download":""}})}
-       ${profileId?`<button class="bh-btn" data-variant="ghost" type="button" data-bh-copy="/perfil/${h(profileId)}" data-bh-copy-ok="Link do perfil copiado!">Copiar link do perfil</button>`:""}</div></div>`)}</dialog>`;
+     <div class="bh-ph-card-stage"><img src="${src}" width="1080" height="1350" alt="Cartão de jogador" loading="lazy" decoding="async"></div>
+     <div class="bh-modal-actions"><a class="bh-btn" href="${src}?baixar=1" download>Baixar imagem</a>
+       ${profileId?`<button class="bh-btn" data-variant="ghost" type="button" data-bh-copy="/perfil/${id}" data-bh-copy-ok="Link do perfil copiado!">Copiar link do perfil</button>`:""}</div></div>`)}</dialog>`;
 }
 
 /** Formulário das funções e horários (aba Ficha pro, só o dono). */
@@ -95,4 +99,4 @@ function linksPanel(session,account,hub){
 }
 
 const TIER_ORDER=["lendaria","epica","rara","comum"];
-module.exports={medal,cardData,cardModal,hubForm,linksPanel,pctText,TIER_ORDER};
+module.exports={medal,cardInfo,cardName,cardModal,hubForm,linksPanel,pctText,TIER_ORDER};

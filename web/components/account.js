@@ -233,7 +233,6 @@ function myAccount(session,{preview=false,careerError="",hubSaved="",hubError=""
         historyHtml:`<div class="bh-dash-hist">${championships.map(historyRow).join("")||emptyState("Seu próximo desafio está lá fora.","Você ainda não jogou um campeonato.",["Explorar campeonatos","/campeonatos"])}</div>`})}
     </div>
   </div>
-  ${ph.cardData({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,hub,career,showcase})}
   ${ph.cardModal({profileId:account.discord_id})}
   ${identity.socialsModal(extras)}
   ${championships.map(ch=>historyModal(ch,account)).join("")}`;
@@ -301,7 +300,6 @@ function settingsPage(session,{careerError="",hubSaved="",hubError=""}={}){
       </section>
     </div>
   </div>
-  ${ph.cardData({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,hub,career,showcase})}
   ${ph.cardModal({profileId:account.discord_id})}`;
   return c.page({title:"Configurações",body,styles:["account.css","identity.css","player.css","player-hub.css"],scripts:["ui/config.js","ui/career.js","ui/player-hub.js"]});
 }

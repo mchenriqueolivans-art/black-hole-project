@@ -10,6 +10,7 @@ const { config,requirePaymentsReady }=require("./config");
 const { parseLocalDate,fmtDate,money,publicName,discordText }=require("./security");
 const messages=require("./bot/messages");
 const licensing=require("./licensing");
+const playerCard=require("./player-card");
 const client=new Client({intents:[GatewayIntentBits.Guilds]});
 // Nenhuma resposta do bot menciona alguém: o texto pode trazer nomes vindos de usuários.
 const noMentions={allowedMentions:{parse:[]}};
@@ -338,7 +339,19 @@ async function handleCommand(i) {
     // No servidor da BLACK HOLE continua só para quem pediu; no privado/grupo/outro servidor a conversa toda vê (é para mostrar).
     const home=i.inGuild()&&i.guildId===config.guildId;
     const row=perfilButtons(card);
-    return i.reply({...(home?ephemeral:noMentions),embeds:[embedFrom(card)],...(row?{components:[row]}:{})});
+    const components=row?{components:[row]}:{};
+    if(!card.found||!playerCard.available())
+      return i.reply({...(home?ephemeral:noMentions),embeds:[embedFrom(card)],...components});
+    // Cartão de jogador em imagem (dono, 2026-12-06): o mesmo PNG do "Compartilhar cartão" do site.
+    // Desenhar pode passar dos 3 s do Discord na 1ª vez, então responde "pensando" e edita depois.
+    await i.deferReply(home?{flags:MessageFlags.Ephemeral}:{});
+    const embed=embedFrom(card);
+    let files=[];
+    try{
+      const png=await Promise.race([playerCard.pngFor(target.id),new Promise(r=>setTimeout(()=>r(null),10000).unref())]);
+      if(png){files=[new AttachmentBuilder(png,{name:"cartao.png"})];embed.setImage("attachment://cartao.png").setThumbnail(null);}
+    }catch(e){console.warn("[cartão] /perfil sem imagem:",e.message);}
+    return i.editReply({...noMentions,embeds:[embed],files,...components});
   }
   if(i.commandName==="guilda") {
     const sub=i.options.getSubcommand();

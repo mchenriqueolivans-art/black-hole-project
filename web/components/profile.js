@@ -57,7 +57,6 @@ function playerProfile(discordId,{preview=false}={}){
         editable:false,ownPublic:own,highlights:extras.highlights,historyHtml:historico,historyCount:null})}
     </div>
   </div>
-  ${ph.cardData({account,avatar,guild,hub,career,showcase})}
   ${ph.cardModal({own,profileId:account.discord_id})}
   ${identity.socialsModal(extras)}`;
   return c.page({title:account.display_name,description:`Perfil de ${account.display_name} na BLACK HOLE.`,body,

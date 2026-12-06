@@ -78,7 +78,7 @@ function tooMany(res,limit,isApi,isGuildAjax=false){
 // Páginas que o visitante pode ler sem conta. Só leitura (GET/HEAD); nada aqui muda estado.
 const VISITOR_PAGES=new Set(["/","/campeonatos","/loja","/guildas","/ranking"]);
 // /c/CODIGO: link de convite do programa de afiliados (só guarda o código num cookie e leva ao início).
-const VISITOR_PATTERNS=[/^\/c\/[A-Za-z0-9]{6}(?:\/qr\.(?:svg|png))?$/,/^\/jogo\/[a-z0-9-]{1,40}(?:\/guildas)?$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png))?$/,/^\/torneio\/\d{1,15}$/,/^\/@[A-Za-z0-9_.]{3,20}(?:\/(?:ir\/[A-Za-z0-9]{1,12}|qr\.(?:svg|png)))?$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/,/^\/overlay\/(?:divulgacao|cena)$/];
+const VISITOR_PATTERNS=[/^\/c\/[A-Za-z0-9]{6}(?:\/qr\.(?:svg|png))?$/,/^\/jogo\/[a-z0-9-]{1,40}(?:\/guildas)?$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png)|\/cartao\.png)?$/,/^\/torneio\/\d{1,15}$/,/^\/@[A-Za-z0-9_.]{3,20}(?:\/(?:ir\/[A-Za-z0-9]{1,12}|qr\.(?:svg|png)|cartao\.png))?$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/,/^\/overlay\/(?:divulgacao|cena)$/];
 const visitorCanRead=path=>VISITOR_PAGES.has(path)||VISITOR_PATTERNS.some(pattern=>pattern.test(path));
 async function route(req,res,u,current) {
   const method=req.method;
