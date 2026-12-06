@@ -135,9 +135,50 @@ test("nada muda no resultado de applyVerifiedPayment: confirma, avisa e manda pa
   assert.equal(store.registration(pending.id).status,"confirmed");
   assert.equal(store.registration(pending.id).payment_id,`9000${pending.id}`);
   assert.equal(store.registration(late).status,"review","pago depois de vencer: revisão do dono, como antes");
-  assert.deepEqual(notified.map(r=>[r.kind,r.registration.id]),[["confirmed",pending.id]]);
+  // R3: a inscrição que a conferência levou para 'review' agora também avisa a staff (como o webhook).
+  assert.deepEqual(notified.map(r=>[r.kind,r.registration.id]),[["confirmed",pending.id],["review",late]]);
   // A que deu erro também vai para o fim da fila (não trava a rodada seguinte).
   mp.seen.length=0;
   await createReconciler({store,mp}).run({limit:1});
   assert.notEqual(mp.seen[0],broken);
+});
+
+// R3 (revisão): a conferência que levava a inscrição para 'review' não avisava ninguém (só 'confirmed'
+// chamava notify). Agora avisa como o webhook, mas só quando a inscrição MUDA para 'review' nesta conferência.
+test("conferência que leva a inscrição para 'review' avisa a staff uma vez; as voltas seguintes da fila não repetem",async()=>{
+  reset();
+  const t=paidTournament("Aviso de revisão");
+  const now=Date.now();
+  const late=insert(t,"expired",now-2*DAY);
+  const mp=fakeMp({[late]:approved(late)});
+  const notified=[];
+  const reconcile=createReconciler({store,mp,notify:async r=>{notified.push(r);}});
+  const first=await reconcile.run();
+  assert.equal(first.review,1);
+  assert.equal(store.registration(late).status,"review");
+  assert.deepEqual(notified.map(r=>[r.kind,r.registration.id,r.registration.status,r.tournament.id]),[["review",late,"review",t.id]]);
+  assert.equal(notified[0].reason,"late-or-duplicate","o aviso leva o motivo, como no webhook");
+  for(let round=0;round<3;round++) {
+    mp.seen.length=0;
+    const again=await reconcile.run();
+    assert.ok(mp.seen.includes(late),"segue na fila (ainda pode receber estorno)");
+    assert.equal(again.review,1);
+  }
+  assert.equal(notified.length,1,"já estava em 'review': nenhum aviso novo a cada volta");
+});
+
+test("inscrição que já estava em 'review' não gera aviso; a pendente que vira 'review' gera",async()=>{
+  reset();
+  const t=paidTournament("Já em revisão");
+  const now=Date.now();
+  const already=insert(t,"review",now-DAY);
+  // Pendente com a reserva vencida (o expirePending ainda não passou): o pagamento cai em revisão.
+  const stale=insert(t,"pending",now-60*60000);
+  const mp=fakeMp({[already]:approved(already),[stale]:approved(stale)});
+  const notified=[];
+  const summary=await createReconciler({store,mp,notify:async r=>{notified.push(r);}}).run();
+  assert.equal(summary.review,2);
+  assert.equal(store.registration(already).status,"review");
+  assert.equal(store.registration(stale).status,"review");
+  assert.deepEqual(notified.map(r=>[r.kind,r.registration.id]),[["review",stale]]);
 });

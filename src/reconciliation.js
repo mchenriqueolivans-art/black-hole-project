@@ -48,6 +48,7 @@ function createReconciler({store,mp,notify=async()=>{}}) {
   let running=false;
   // Loja de teste sem run(): só consulta, sem anotar a hora da conferência.
   const tracked=typeof store.run==="function";
+  const statusOf=id=>typeof store.registration==="function"?store.registration(id)?.status:undefined;
   function markChecked(id) {
     store.run(`INSERT INTO reconciliation_checks(registration_id,checked_at,checks) VALUES(?,?,1)
       ON CONFLICT(registration_id) DO UPDATE SET checked_at=excluded.checked_at,checks=reconciliation_checks.checks+1`,id,stamp());
@@ -73,12 +74,22 @@ function createReconciler({store,mp,notify=async()=>{}}) {
         if(tracked) markChecked(registration.id);
         try {
           const matches=await mp.searchByReference(`wc-reg-${registration.id}`);
+          let known=registration.status;
           for(const candidate of matches) {
             const payment=await mp.payment(candidate.id);
+            // Status logo antes de aplicar (o webhook pode ter mexido nela enquanto o Mercado Pago respondia).
+            const before=statusOf(registration.id)??known;
             const result=store.applyVerifiedPayment(payment);
             summary.payments++;
             if(result.kind==="confirmed") {summary.confirmed++;await notify(result);}
-            else if(result.kind==="review") summary.review++;
+            else if(result.kind==="review") {
+              summary.review++;
+              // Avisa a staff (como o webhook) só quando ESTA conferência levou a inscrição para 'review':
+              // a que já estava em revisão volta na fila a cada rodada e não pode gerar aviso toda vez.
+              const after=result.registration;
+              if(before!=="review"&&after?.id===registration.id&&after.status==="review") await notify(result);
+            }
+            if(result.registration?.id===registration.id) known=result.registration.status;
           }
         } catch(error) {
           summary.errors++;
