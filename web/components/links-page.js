@@ -21,7 +21,7 @@ function linksPage(account,{own=false}={}){
   const roles=Array.isArray(account.profile&&account.profile.roles)?account.profile.roles:[];
   const guild=community.guildsFor(account.discord_id)[0]||null;
   const achievements=hubData.achievementsFor(account.discord_id);
-  const showcase=hubData.showcaseFor(achievements).filter(a=>a.unlocked);
+  const showcase=hubData.showcaseFor(achievements,hub.showcase).filter(a=>a.unlocked);
   const avatar=community.avatarUrl(account);
     const st=own?hubData.stats(account.discord_id,30):null;
   const badges=[

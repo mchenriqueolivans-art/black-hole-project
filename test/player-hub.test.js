@@ -236,3 +236,36 @@ test("setup: no máximo 5 periféricos (regra do dono)",async()=>{
   assert.equal(Object.keys(community.account(meId).profile.setup).length,5);
   assert.throws(()=>community.updateFicha(meId,{setup:{...five,phone:"Cel"}}),/no máximo 5/);
 });
+
+test("Aparência: fundo, moldura, efeito do nome e até 3 medalhas aparecem no perfil",async()=>{
+  const me=await login(meId);
+  const page=await realFetch(base+"/minha-conta/aparencia",{headers:{Cookie:me.cookie}});
+  assert.equal(page.status,200);
+  const html=await page.text();
+  assert.match(html,/data-ap\b/);
+  assert.match(html,/name="fundo" value="orbita"/);
+  const res=await post("/minha-conta/aparencia",me,[["fundo","orbita"],["moldura","buraco"],["efeito","animado"],["medalha","setup"]]);
+  assert.ok([302,303].includes(res.status));
+  assert.match(res.headers.get("location"),/aparencia\?salvo=1/);
+  const h=hub.hub(meId);
+  assert.deepEqual(h.look,{fundo:"orbita",moldura:"buraco",efeito:"animado"});
+  // medalha que a pessoa não tem não entra na vitrine
+  assert.ok(!h.showcase.includes("setup")||hub.achievementsFor(meId).find(a=>a.id==="setup").unlocked);
+  const perfil=await (await realFetch(base+"/minha-conta",{headers:{Cookie:me.cookie}})).text();
+  assert.match(perfil,/class="bh-look-fundo" data-fundo="orbita"/);
+  assert.match(perfil,/data-moldura="buraco"/);
+  assert.match(perfil,/data-efeito="animado"/);
+  assert.match(perfil,/href="\/minha-conta\/aparencia"/);
+  // valor inventado volta ao padrão; mais de 3 medalhas é recusado
+  hub.saveLook(meId,{fundo:"<script>",moldura:"x",efeito:"y"});
+  assert.deepEqual(hub.hub(meId).look,{fundo:"padrao",moldura:"nenhuma",efeito:"padrao"});
+  assert.throws(()=>hub.saveLook(meId,{medalhas:["a","b","c","d"]}),/no máximo 3/);
+  const demais=await post("/minha-conta/aparencia",me,[["fundo","meteoros"],["medalha","a"],["medalha","b"],["medalha","c"],["medalha","d"]]);
+  assert.match(demais.headers.get("location"),/erro=medalhas/);
+});
+
+test("Aparência: a vitrine usa as medalhas escolhidas, na ordem da pessoa",()=>{
+  const list=[{id:"fundador",unlocked:true,onlyWhenOwned:true},{id:"criador",unlocked:true},{id:"perfil",unlocked:false},{id:"setup",unlocked:true}];
+  assert.deepEqual(hub.showcaseFor(list,["setup","criador"]).map(a=>a.id),["setup","criador"]);
+  assert.deepEqual(hub.showcaseFor(list,["perfil"]).map(a=>a.id),["fundador","criador","setup"],"bloqueada não conta: volta ao automático");
+});

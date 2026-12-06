@@ -32,6 +32,21 @@ const FUNCOES=Object.freeze([["igl","IGL (capitão)"],["entry","Entry"],["suport
 const HORARIOS=Object.freeze([["manha","Manhã"],["tarde","Tarde"],["noite","Noite"],["madrugada","Madrugada"],["fds","Fim de semana"]]);
 const ACCENTS=Object.freeze(["roxo","azul","rosa","verde","laranja","branco"]);
 const MAX_LINKS=6;
+/*
+ * Aparência do perfil (dono, 2026-12-06): fundo do cartão, moldura da foto, efeito do nome e as
+ * 3 medalhas da vitrine (Meu perfil › Aparência). Por enquanto tudo liberado; as missões vão
+ * desbloquear depois.
+ */
+const LOOK=Object.freeze({
+  fundo:Object.freeze([["padrao","Padrão"],["meteoros","Meteoros"],["cristais","Cristais"],["chuva","Chuva digital"],["orbita","Órbita"],["synthwave","Synthwave"]]),
+  moldura:Object.freeze([["nenhuma","Padrão"],["neon","Neon roxo"],["fogo","Fogo"],["gelo","Gelo"],["buraco","Buraco negro"]]),
+  efeito:Object.freeze([["padrao","Padrão"],["roxo","Gradiente roxo"],["fogo","Gradiente fogo"],["gelo","Gradiente gelo"],["brilho","Brilho"],["animado","Animado"]]),
+});
+const lookOf=v=>{
+  const o=v&&typeof v==="object"?v:{};
+  const pega=(k,def)=>LOOK[k].some(([id])=>id===o[k])?o[k]:def;
+  return {fundo:pega("fundo","padrao"),moldura:pega("moldura","nenhuma"),efeito:pega("efeito","padrao")};
+};
 
 const parse=json=>{try{const v=JSON.parse(json||"{}");return v&&typeof v==="object"&&!Array.isArray(v)?v:{};}catch{return {};}};
 const short=(v,max)=>String(v==null?"":v).replace(/[\u0000-\u001f\u007f<>]+/g," ").replace(/\s+/g," ").trim().slice(0,max);
@@ -133,6 +148,7 @@ function hubFrom(r){
     links:Array.isArray(d.links)?d.links.filter(l=>l&&typeof l.t==="string"&&httpsUrl(l.u)).slice(0,MAX_LINKS).map(l=>({t:short(l.t,32),u:httpsUrl(l.u)})):[],
     showcase:Array.isArray(d.showcase)?[...new Set(d.showcase.map(String))].filter(id=>ACHIEVEMENTS.some(a=>a.id===id)).slice(0,3):[],
     accent:ACCENTS.includes(d.accent)?d.accent:"roxo",
+    look:lookOf(d.look),
   };
 }
 function write(discordId,data,handle){
@@ -141,7 +157,7 @@ function write(discordId,data,handle){
   if(current)store.run("UPDATE player_hub SET data_json=?,handle=?,updated_at=CURRENT_TIMESTAMP WHERE discord_id=?",json,handle===undefined?current.handle:handle,String(discordId));
   else store.run("INSERT INTO player_hub(discord_id,handle,data_json) VALUES(?,?,?)",String(discordId),handle===undefined?null:handle,json);
 }
-const plain=h=>({funcoes:h.funcoes,horarios:h.horarios,links:h.links,showcase:h.showcase,accent:h.accent});
+const plain=h=>({funcoes:h.funcoes,horarios:h.horarios,links:h.links,showcase:h.showcase,accent:h.accent,look:h.look});
 
 function fail(message){const e=new Error(message);e.expose=true;return e;}
 
@@ -182,6 +198,21 @@ function saveHub(discordId,values={}){
       if(out.length>=MAX_LINKS)break;
     }
     next.links=out;
+  }
+  write(discordId,next,undefined);
+  return hub(discordId);
+}
+
+/** Aparência: fundo, moldura, efeito do nome e até 3 medalhas (só as que a pessoa já tem). */
+function saveLook(discordId,values={}){
+  if(!community.account(discordId))throw fail("Conta não encontrada.");
+  const next=plain(hub(discordId));
+  next.look=lookOf({fundo:values.fundo,moldura:values.moldura,efeito:values.efeito});
+  if(values.medalhas!==undefined){
+    const pedidas=[...new Set([].concat(values.medalhas).map(String))];
+    if(pedidas.length>3)throw fail("Escolha no máximo 3 medalhas.");
+    const tem=new Set(achievementsFor(discordId).filter(a=>a.unlocked).map(a=>a.id));
+    next.showcase=pedidas.filter(id=>tem.has(id));
   }
   write(discordId,next,undefined);
   return hub(discordId);
@@ -282,8 +313,13 @@ function achievementsFor(discordId){
     return {id:a.id,name:a.name,desc:a.desc,icon:a.icon,unlocked,pct,tier,tierName:TIER_NAME[tier],onlyWhenOwned:Boolean(a.onlyWhenOwned)};
   });
 }
-/** As 3 medalhas da faixa: Fundador na frente (só se tiver); depois as conquistadas, depois as que faltam. */
-function showcaseFor(list){
+/**
+ * As 3 medalhas da faixa. Se a pessoa escolheu em Aparência (escolhidas), são essas, na ordem dela.
+ * Sem escolha: Fundador na frente (só se tiver); depois as conquistadas, depois as que faltam.
+ */
+function showcaseFor(list,escolhidas=[]){
+  const minhas=(escolhidas||[]).map(id=>list.find(a=>a.id===id&&a.unlocked)).filter(Boolean).slice(0,3);
+  if(minhas.length)return minhas;
   const shown=list.filter(a=>!a.onlyWhenOwned||a.unlocked);
   return [...shown.filter(a=>a.onlyWhenOwned),...shown.filter(a=>!a.onlyWhenOwned&&a.unlocked),...shown.filter(a=>!a.onlyWhenOwned&&!a.unlocked)].slice(0,3);
 }
@@ -299,5 +335,5 @@ function careerOf(discordId){
 }
 function _resetRarity(){rarityCache={at:0,pct:{},total:0};}
 
-module.exports={FUNCOES,HORARIOS,ACCENTS,MAX_LINKS,RESERVED,ACHIEVEMENTS,hub,setHandle,saveHub,byHandle,linksOf,trackClick,trackView,stats,
+module.exports={FUNCOES,HORARIOS,ACCENTS,MAX_LINKS,LOOK,saveLook,RESERVED,ACHIEVEMENTS,hub,setHandle,saveHub,byHandle,linksOf,trackClick,trackView,stats,
   achievementsFor,showcaseFor,careerOf,rarity,_resetRarity};

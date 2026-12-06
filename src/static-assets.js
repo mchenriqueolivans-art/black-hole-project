@@ -38,6 +38,8 @@ const PUBLIC_FILES=Object.freeze({
   "loja-vitrine.css":CSS,
   "player.css":CSS,
   "player-hub.css":CSS,
+  // Meu perfil › Aparência (2026-12-06).
+  "ui/aparencia.js":JS,
   "guildas.css":CSS,
   "referrals.css":CSS,
   "home.css":CSS,

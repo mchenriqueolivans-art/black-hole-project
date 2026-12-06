@@ -32,6 +32,8 @@ const UPLOAD_BUSY="Já há um envio de imagem em andamento. Aguarde terminar.";
 // Map (e não objeto) para "constructor", "__proto__" etc. não acharem nada.
 const SETTINGS="/minha-conta/configuracoes";
 const SETTINGS_ACCENT="/minha-conta/configura%C3%A7%C3%B5es";
+// Meu perfil › Aparência (dono, 2026-12-06): fundo, moldura, efeito do nome e 3 medalhas.
+const APARENCIA="/minha-conta/aparencia";
 const CAREER_ERRORS=new Map([
   ["tamanho",`A imagem deve ter no máximo ${Math.round(playerProfileUploads.PLAYER_MAX_IMAGE_BYTES/1048576)} MB.`],
   ["formato","Envie uma imagem PNG, JPEG ou WebP válida."],
@@ -449,7 +451,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -478,6 +480,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Configurações do perfil (dono, 2026-12-06). O endereço com acento abre a mesma página.
       if(path===SETTINGS_ACCENT){redirect(res,SETTINGS+(u.search||""));return true;}
       if(path===SETTINGS){send(res,200,newAccount.settingsPage(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:flashText("links",u.searchParams.get("erro"))}));return true;}
+      if(path===APARENCIA){
+        const erro=u.searchParams.get("erro")==="medalhas"?"Escolha no máximo 3 medalhas.":"";
+        send(res,200,require("../web/components/appearance").appearancePage(session,{saved:u.searchParams.get("salvo")==="1",error:erro}));return true;
+      }
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
       if(path==="/afiliados") {
         const flash=u.searchParams.get("saque")==="pedido"?"ok":"";
@@ -592,6 +598,16 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           if(wantsJson){send(res,400,JSON.stringify({ok:false,error:String(error&&error.message||"Não foi possível salvar.")}),"application/json; charset=utf-8");return true;}
           throw error;
         }
+      }
+      if(path===APARENCIA){
+        try{
+          require("./player-hub").saveLook(session.userId,{fundo:form.get("fundo"),moldura:form.get("moldura"),efeito:form.get("efeito"),medalhas:form.getAll("medalha")});
+          redirect(res,APARENCIA+"?salvo=1");
+        }catch(error){
+          if(error&&error.expose){redirect(res,APARENCIA+"?erro=medalhas");return true;}
+          throw error;
+        }
+        return true;
       }
       // Perfil v2: @nick, links, funções e horários (src/player-hub.js).
       // Volta para a aba certa com um aviso curto; erro de validação também volta (sem tela de erro).

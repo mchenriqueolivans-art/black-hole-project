@@ -33,7 +33,7 @@ function playerProfile(discordId,{preview=false}={}){
   const extras=identity.extrasOf(account);
   const hub=hubData.hub(account.discord_id);
   const achievements=hubData.achievementsFor(account.discord_id);
-  const showcase=hubData.showcaseFor(achievements);
+  const showcase=hubData.showcaseFor(achievements,hub.showcase);
   const career=hubData.careerOf(account.discord_id);
   const historico=history.length?`<div class="bh-table-scroll" tabindex="0" role="region" aria-label="Histórico de partidas">
     <table class="bh-table"><caption>Histórico oficial</caption>

@@ -103,7 +103,8 @@ test("a conta autenticada organiza identidade, perfis, guildas e inscrições",a
   assert.equal(response.status,200);
   const html=await response.text();
   const content=dashboard(html);
-  assert.match(content,/<h1\b[^>]*>Henrique &lt;VOID&gt; &amp; &quot;Capitão&quot;<\/h1>/,"o nome da pessoa é o título");
+  // O nome vem dentro do <span> do efeito escolhido em Aparência (2026-12-06).
+  assert.match(content,/<h1\b[^>]*>(?:<span class="bh-look-nome"[^>]*>)?Henrique &lt;VOID&gt; &amp; &quot;Capitão&quot;(?:<\/span>)?<\/h1>/,"o nome da pessoa é o título");
   assert.match(content,/Hénrique &amp; &quot;VOID&quot;/);
   assert.match(content,/Nebulosa &amp; Órbita/);
   assert.match(content,new RegExp('href="/guilda/'+guildId+'"'));
