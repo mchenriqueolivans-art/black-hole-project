@@ -130,3 +130,36 @@ test("perfil: selos em WebP com srcset 192/256 (256 = tamanho do PNG original, p
     }
   }
 });
+
+test("troféu: página do campeonato e ranking da guilda com srcset 416/512 (416 = mesma arte reduzida)",async()=>{
+  const {config}=require("../src/config");
+  const owner="6666666666666666666";
+  signIn(owner,"Organizador");
+  const t=store.createTournament({guildId:config.guildId,gameId:"valorant",ownerId:owner,title:"Copa do Troféu",startsAt:"2026-12-20T22:00:00.000Z",
+    mode:"squad",teamSize:4,capacity:16,feeCents:0,rounds:3});
+  store.updateStatus(t.id,"open",owner);
+  // Aberto e sem aba, o endereço manda para a página do jogo; com aba abre a página do campeonato.
+  const res=await get("/torneio/"+t.id+"?aba=guildas");
+  assert.equal(res.status,200);
+  const html=await res.text();
+  const tag=(html.match(/<div class="bh-tn-trophy[^"]*" aria-hidden="true">[\s\S]*?(<img [^>]+>)/)||[])[1];
+  assert.ok(tag,"troféu na página do campeonato");
+  assert.match(attr(tag,"src"),/^\/media\/trofeu-blackhole\.webp\?v=[0-9a-f]{16}$/);
+  assert.match(attr(tag,"srcset"),/^\/media\/trofeu-blackhole-416\.webp\?v=[0-9a-f]{16} 416w, \/media\/trofeu-blackhole\.webp\?v=[0-9a-f]{16} 512w$/);
+  // 136 px no celular (score.css, até 760 px) e até 256 px no PC.
+  assert.equal(attr(tag,"sizes"),"(max-width: 760px) 136px, 256px");
+  assert.equal(attr(tag,"width"),"512");assert.equal(attr(tag,"height"),"640");
+  // Ranking do campeonato na página da guilda (6,2rem = 99 px, guildas.css).
+  const guilds=fs.readFileSync(path.join(WEB,"components","guilds.js"),"utf8");
+  assert.match(guilds,/<img class="bh-gu-poster-trophy[^>]*\$\{trofeuAttrs\("99px"\)\} alt="" loading="lazy">/);
+  // Nenhum componente aponta mais direto para o troféu grande sem o srcset.
+  for(const f of fs.readdirSync(path.join(WEB,"components")).filter(f=>f.endsWith(".js")&&f!=="trofeu.js")){
+    const src=fs.readFileSync(path.join(WEB,"components",f),"utf8");
+    if(f==="game.js")continue; // tournamentPanel/trophyArt de game.js não são chamados por nenhuma página
+    assert.doesNotMatch(src,/assetUrl\("media\/trofeu-blackhole\.webp"\)/,f);
+  }
+  assertReduced("media/trofeu-blackhole.webp","media/trofeu-blackhole-416.webp",416);
+  const small=await get(attr(tag,"srcset").split(" ")[0]);
+  assert.equal(small.status,200);
+  assert.equal(small.headers.get("content-type"),"image/webp");
+});

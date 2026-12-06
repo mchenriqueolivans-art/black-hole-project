@@ -263,6 +263,8 @@ const PUBLIC_FILES=Object.freeze({
   "media/blackhole-campeonato.gif":"image/gif",
   // Troféu oficial (arte do dono), usado no painel de campeonato da página do jogo.
   "media/trofeu-blackhole.webp":"image/webp",
+  // O mesmo troféu com 416 px (só reduzido): tela 3x do celular e PC comum. Ver web/components/trofeu.js.
+  "media/trofeu-blackhole-416.webp":"image/webp",
   "vendor/phosphor/discord-logo.svg":"image/svg+xml",
   "vendor/phosphor/youtube-logo.svg":"image/svg+xml",
   "vendor/phosphor/tiktok-logo.svg":"image/svg+xml",
