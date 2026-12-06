@@ -4,7 +4,7 @@
 .bh-ph{position:relative;isolation:isolate}
 .bh-ph-glass{--mx:30%;--my:0%;position:relative;isolation:isolate;border-radius:28px;
   background:linear-gradient(150deg,rgba(255,255,255,.095),rgba(255,255,255,.025) 38%,rgba(124,58,237,.07) 100%);
-  backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   border:1px solid rgba(255,255,255,.08);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(167,139,250,.12),inset 0 0 60px -20px rgba(167,139,250,.25),
     0 40px 90px -40px rgba(0,0,0,.95),0 0 70px -40px rgba(124,58,237,.55)}
@@ -12,18 +12,17 @@
 .bh-ph-glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:-1;
   background:linear-gradient(145deg,rgba(255,255,255,.6),rgba(196,181,253,.18) 22%,transparent 45%,transparent 62%,rgba(167,139,250,.55));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-/* reflexo que acompanha o mouse */
+/* reflexo fixo no canto de cima */
 .bh-ph-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:.9;
   background:radial-gradient(520px circle at var(--mx) var(--my),rgba(196,181,253,.14),transparent 45%),
     linear-gradient(180deg,rgba(255,255,255,.07),transparent 18%)}
 
 /* luzes roxas atrás do vidro (é o que o vidro "dobra") */
 .bh-ph-aura{position:absolute;inset:-4rem 0 0;z-index:-1;overflow:hidden;pointer-events:none}
-.bh-ph-aura i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:bh-ph-drift 22s ease-in-out infinite alternate}
+.bh-ph-aura i{position:absolute;border-radius:50%;opacity:.5}
 .bh-ph-aura i:nth-child(1){left:-8%;top:4%;width:34rem;height:34rem;background:radial-gradient(circle,#7c3aed,transparent 65%)}
-.bh-ph-aura i:nth-child(2){right:-10%;top:30%;width:30rem;height:30rem;background:radial-gradient(circle,#c026d3,transparent 65%);opacity:.35;animation-duration:28s;animation-delay:-8s}
-.bh-ph-aura i:nth-child(3){left:30%;bottom:-6%;width:38rem;height:26rem;background:radial-gradient(circle,#4f46e5,transparent 65%);opacity:.38;animation-duration:34s;animation-delay:-15s}
-@keyframes bh-ph-drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(6rem,-3rem) scale(1.15)}100%{transform:translate(-4rem,4rem) scale(.95)}}
+.bh-ph-aura i:nth-child(2){right:-10%;top:30%;width:30rem;height:30rem;background:radial-gradient(circle,#c026d3,transparent 65%);opacity:.35}
+.bh-ph-aura i:nth-child(3){left:30%;bottom:-6%;width:38rem;height:26rem;background:radial-gradient(circle,#4f46e5,transparent 65%);opacity:.38}
 
 .bh-ph-flash{margin:0 0 var(--bh-space-4);padding:.8rem 1rem;border-radius:16px;border:1px solid rgba(74,222,128,.35);background:rgba(74,222,128,.08);color:#bbf7d0;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .bh-ph-flash.is-error{border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.08);color:#fecaca}
@@ -352,3 +351,27 @@
 .bh-cfg-logout{padding:.75rem 1.4rem;border-radius:14px;border:1px solid rgba(248,113,113,.35);background:rgba(248,113,113,.08);color:#fecaca;font:inherit;font-weight:700;cursor:pointer;transition:background .2s,border-color .2s}
 .bh-cfg-logout:hover{background:rgba(248,113,113,.18);border-color:rgba(248,113,113,.6);color:#fff}
 @media (max-width:640px){.bh-cfg-head-ico{width:3rem;height:3rem}.bh-hx-cta>*{flex:1 1 auto}}
+
+/* Carreira (dono, 2026-12-06: "ajusta essa carreira"): placar num painel só, com divisórias. */
+.bh-hx-score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:22px;border:1px solid rgba(255,255,255,.08);
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(124,58,237,.06));overflow:hidden}
+.bh-hx-score-c{display:grid;justify-items:center;gap:.35rem;padding:1.4rem .75rem 1.25rem;text-align:center}
+.bh-hx-score-c+.bh-hx-score-c{border-left:1px solid rgba(255,255,255,.07)}
+.bh-hx-score-i{display:grid;place-items:center;width:2.4rem;height:2.4rem;border-radius:12px;color:#c4b5fd;background:rgba(124,58,237,.18);border:1px solid rgba(196,181,253,.22)}
+.bh-hx-score-c b{font-size:clamp(1.7rem,3.2vw,2.5rem);font-weight:800;font-stretch:115%;line-height:1;color:#fff}
+.bh-hx-score-c>span:last-child{font-size:var(--bh-text-sm);color:var(--bh-violet-mute,#a7a3b8);text-transform:lowercase}
+.bh-hx-score-c.is-gold b{color:var(--bh-gold,#f5c542)}
+.bh-hx-score-c.is-gold .bh-hx-score-i{color:var(--bh-gold,#f5c542);background:rgba(245,197,66,.12);border-color:rgba(245,197,66,.3)}
+.bh-hx-pills{display:flex;flex-wrap:wrap;gap:.5rem;margin:.9rem 0 0}
+.bh-hx-pill{display:inline-flex;align-items:center;gap:.35rem;padding:.4rem .8rem;border-radius:999px;font-size:var(--bh-text-sm);color:var(--bh-violet-mute,#a7a3b8);
+  border:1px solid rgba(196,181,253,.18);background:rgba(255,255,255,.03)}
+.bh-hx-pill b{color:#fff}
+.bh-hx-pill.is-gold{border-color:rgba(245,197,66,.3)}
+.bh-hx-pill.is-gold b{color:var(--bh-gold,#f5c542)}
+@media (max-width:640px){
+  .bh-hx-score{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bh-hx-score-c:nth-child(3){border-left:0}
+  .bh-hx-score-c:nth-child(n+3){border-top:1px solid rgba(255,255,255,.07)}
+}
+/* Desempenho: seções fora da tela não são desenhadas até a rolagem chegar nelas. */
+.bh-hx>.bh-hx-sec{content-visibility:auto;contain-intrinsic-size:auto 640px}

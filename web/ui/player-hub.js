@@ -89,21 +89,7 @@
     if(o)setTimeout(function(){grow(document.getElementById(o.getAttribute("data-bh-open")));},30);
   });
 
-  // Reflexo do vidro que acompanha o mouse.
-  var glassRaf=0,glassEv=null;
-  document.addEventListener("pointermove",function(ev){
-    if(ev.pointerType&&ev.pointerType!=="mouse")return;
-    glassEv=ev;
-    if(glassRaf)return;
-    glassRaf=requestAnimationFrame(function(){
-      glassRaf=0;
-      var g=glassEv.target&&glassEv.target.closest?glassEv.target.closest(".bh-ph-glass"):null;
-      if(!g)return;
-      var r=g.getBoundingClientRect();
-      g.style.setProperty("--mx",(glassEv.clientX-r.left)+"px");
-      g.style.setProperty("--my",(glassEv.clientY-r.top)+"px");
-    });
-  },{passive:true});
+  // (2026-12-06) Sem reflexo seguindo o mouse: redesenhava a seção inteira a cada movimento.
 
   // Barras (progresso das conquistas e cliques por link): largura só via CSSOM.
   function grow(root){

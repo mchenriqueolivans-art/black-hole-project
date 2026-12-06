@@ -124,17 +124,41 @@ function socials({account,hub,editable,ownPublic}){
   </section>`;
 }
 
-/** Carreira: números, Highlights e o histórico de campeonatos (nessa ordem, pedido do dono). */
-function career({career,highlights,historyHtml,historyCount,editable}){
-  const hl=editable||highlights.length?`<div class="bh-hx-subsec" id="highlights" data-hl-section>
-      <div class="bh-hx-subhead"><h3>Highlights</h3><span class="bh-dash-count">${String(highlights.length).padStart(2,"0")}</span></div>
-      ${identity.highlightsGrid(highlights,editable?{emptyText:"Adicione vídeos das suas melhores jogadas em Configurações. Eles aparecem aqui e no seu perfil público."}:{})}
-    </div>`:"";
+/** Highlights em seção própria, abaixo das Redes (dono, 2026-12-06). */
+function highlightsSec({highlights,editable}){
+  if(!editable&&!highlights.length)return "";
+  return `<section class="bh-hx-sec bh-ph-glass" id="highlights" data-hl-section aria-labelledby="highlights-t">
+    ${head("Melhores jogadas",`<span id="highlights-t">Highlights</span>`,`<span class="bh-dash-count">${String(highlights.length).padStart(2,"0")}</span>`)}
+    ${identity.highlightsGrid(highlights,editable?{emptyText:"Adicione vídeos das suas melhores jogadas em Configurações. Eles aparecem aqui e no seu perfil público."}:{})}
+  </section>`;
+}
+
+const CI={
+  flag:"M5 21V4M5 4h11l-2 4 2 4H5",
+  trophy:"M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4",
+  podium:"M3 20h18M4 20v-6h5v6M9 20V9h6v11M15 20v-8h5v8",
+  aim:"M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8",
+};
+/** Placar da carreira: um painel só, 4 números com ícone e divisórias, e os destaques em selos. */
+function careerScore(cr){
+  const fmt=v=>Number(v||0).toLocaleString("pt-BR");
+  const cell=(icon,v,t,cls="")=>`<div class="bh-hx-score-c${cls}"><span class="bh-hx-score-i">${SVG(icon,18)}</span><b>${fmt(v)}</b><span>${h(t)}</span></div>`;
+  const pills=[cr.best?`<span class="bh-hx-pill is-gold">Melhor colocação <b>${cr.best}º lugar</b></span>`:`<span class="bh-hx-pill">Ainda sem campeonato oficial encerrado</span>`,
+    cr.finished?`<span class="bh-hx-pill">Aproveitamento <b>${cr.winRate}%</b> em ${cr.finished} ${cr.finished===1?"oficial":"oficiais"}</span>`:""].join("");
+  return `<div class="bh-hx-score">
+      ${cell(CI.flag,cr.played,cr.played===1?"campeonato":"campeonatos")}
+      ${cell(CI.trophy,cr.titles,cr.titles===1?"título":"títulos",cr.titles?" is-gold":"")}
+      ${cell(CI.podium,cr.podiums,cr.podiums===1?"pódio":"pódios")}
+      ${cell(CI.aim,cr.kills,"abates")}
+    </div>
+    <div class="bh-hx-pills">${pills}</div>`;
+}
+
+/** Carreira: placar e o histórico de campeonatos. */
+function career({career,historyHtml,historyCount}){
   return `<section class="bh-hx-sec bh-ph-glass" id="carreira" aria-labelledby="carreira-t">
     ${head("Trajetória",`<span id="carreira-t">Carreira</span>`)}
-    ${ph.careerStats(career)}
-    <p class="bh-hint">Melhor colocação: ${career.best?career.best+"º lugar":"ainda sem campeonato oficial encerrado"}${career.finished?` · ${career.winRate}% de títulos em ${career.finished} ${career.finished===1?"campeonato oficial":"campeonatos oficiais"}`:""}.</p>
-    ${hl}
+    ${careerScore(career)}
     <div class="bh-hx-subsec bh-player-history" id="historico">
       <div class="bh-hx-subhead"><h3>Histórico de campeonatos</h3>${historyCount!=null?`<span class="bh-dash-count">${String(historyCount).padStart(2,"0")}</span>`:""}</div>
       ${historyHtml}
@@ -149,7 +173,7 @@ function ownerDialogs(session,account,hub){
   return dlg("hl-funcoes","Funções e horários",ph.hubForm(session,hub))+dlg("hl-links","Página de links e sites",ph.linksPanel(session,account,hub));
 }
 
-/** Página inteira, uma coisa embaixo da outra: perfil, HOLE LIST, Redes e Carreira, com linhas entre elas. */
+/** Página inteira, uma coisa embaixo da outra: perfil, HOLE LIST, Redes, Highlights e Carreira, com linhas entre elas. */
 function layout(o){
   const line='<div class="bh-hx-div" aria-hidden="true"></div>';
   return `<div class="bh-ph-aura" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -160,6 +184,7 @@ function layout(o){
     ${holeList(o)}
     ${line}
     ${socials(o)}
+    ${highlightsSec(o)?line+highlightsSec(o):""}
     ${line}
     ${career(o)}
   </div>`;

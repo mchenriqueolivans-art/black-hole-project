@@ -20,17 +20,6 @@ function medal(a,size=56){
 }
 const pctText=a=>!a.pct?"ninguém tem ainda":a.pct<1?"menos de 1% dos jogadores":`${String(a.pct).replace(".",",")}% dos jogadores`;
 
-/** Números da carreira em 4 blocos. */
-function careerStats(cr){
-  const box=(v,t,cls="")=>`<div class="bh-ph-stat${cls}"><b>${v}</b><span>${h(t)}</span></div>`;
-  return `<div class="bh-ph-stats">
-    ${box(n(cr.played),cr.played===1?"campeonato":"campeonatos")}
-    ${box(n(cr.titles),cr.titles===1?"título":"títulos",cr.titles?" is-gold":"")}
-    ${box(n(cr.podiums),cr.podiums===1?"pódio":"pódios")}
-    ${box(n(cr.kills),"abates")}
-  </div>`;
-}
-
 /** Dados do cartão para o canvas (web/ui/player-hub.js desenha a imagem no aparelho). */
 function cardData({account,avatar,guild,hub,career,showcase}){
   const roles=Array.isArray(account.profile&&account.profile.roles)?account.profile.roles:[];
@@ -106,4 +95,4 @@ function linksPanel(session,account,hub){
 }
 
 const TIER_ORDER=["lendaria","epica","rara","comum"];
-module.exports={medal,careerStats,cardData,cardModal,hubForm,linksPanel,pctText,TIER_ORDER};
+module.exports={medal,cardData,cardModal,hubForm,linksPanel,pctText,TIER_ORDER};
