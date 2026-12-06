@@ -1041,14 +1041,18 @@ const MIGRATIONS=Object.freeze([
   },
   {
     version:48,
-    name:"hidra_indices_por_pc",
+    name:"indices_hidra_por_pc_e_convites_de_sala",
     // 2026-12-06 (otimização do servidor): o painel do Hidra (Ao vivo e Telas recarregam a cada 10 s) e cada print
     // enviado pelo app liam hidra_prints e hidra_findings por PC sem índice por device_id (varria a tabela).
     // Os dois juntos: só o de prints não basta para o Ao vivo, que conta alertas abertos por PC. A versão
     // (device_id,created_at) dos prints foi medida e ficou pior no Ao vivo (ordena numa árvore temporária).
     // Custo: cada print e cada alerta gravado mantém 1 índice a mais.
+    // Convites de sala: expireInvites roda em cada /api/convites (a cada 3 s por pessoa logada) e em cada abertura
+    // de sala, e procurava os pendentes vencidos varrendo squad_invites inteira (a tabela nunca é limpa e só cresce).
+    // Custo: cada convite criado ou respondido mantém 1 índice a mais (no ruído na medição).
     up:db=>db.exec(`CREATE INDEX IF NOT EXISTS hidra_prints_device ON hidra_prints(device_id);
-      CREATE INDEX IF NOT EXISTS hidra_findings_device ON hidra_findings(device_id,status,severity);`)
+      CREATE INDEX IF NOT EXISTS hidra_findings_device ON hidra_findings(device_id,status,severity);
+      CREATE INDEX IF NOT EXISTS squad_invites_due ON squad_invites(status,expires_at);`)
   }
 ]);
 

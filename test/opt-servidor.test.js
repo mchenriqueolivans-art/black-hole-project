@@ -384,3 +384,29 @@ test("painel do Hermes lido em lote dá a mesma lista e a mesma contagem de lice
     assert.ok(lic.activeCount(now)>=2);
   }finally{config.adminIds.delete(k);}
 });
+
+// ---- 9. convites de sala (migração 48) ----------------------------------------------------------------
+test("convites de sala: expireInvites acha os vencidos pelo índice e vence na mesma ordem de antes",()=>{
+  const squads=require("../src/squads");
+  assert.ok(store.row("SELECT 1 x FROM sqlite_master WHERE type='index' AND name='squad_invites_due'"));
+  const sql=inSource("src/squads.js",`SELECT i.id,i.from_id,i.to_id,r.name,r.status room_status FROM squad_invites i JOIN squad_rooms r ON r.id=i.room_id
+    WHERE i.status='pending' AND i.expires_at<=? ORDER BY i.id`);
+  const p=plan(sql,Date.now());
+  assert.match(p,/SEARCH i USING INDEX squad_invites_due/,p);
+  assert.doesNotMatch(p,/SCAN i\b/,p);
+  // Sala já confirmada: o convite só vence (não vai para o chat), sem depender do social.
+  const t=store.createTournament({guildId:"3333333333333333333",ownerId:"1005627760485597236",title:"Copa Convites",gameId:"valorant",
+    startsAt:"2027-02-01T00:00:00.000Z",mode:"squad",teamSize:4,capacity:16,feeCents:0,rounds:3});
+  const room=Number(store.run("INSERT INTO squad_rooms(tournament_id,captain_id,name,code,status) VALUES(?,?,?,?,'confirmed')",t.id,"cap9","Time 9","OPT9INV").lastInsertRowid);
+  const now=Date.parse("2026-12-06T15:00:00Z");
+  const add=(to,status,exp)=>Number(store.run("INSERT INTO squad_invites(room_id,from_id,to_id,status,created_at,expires_at) VALUES(?,?,?,?,?,?)",room,"cap9",to,status,now-60000,exp).lastInsertRowid);
+  // Vencimentos fora da ordem dos ids: o índice devolve por expires_at, o ORDER BY mantém a ordem por id de antes.
+  const a=add("p1","pending",now-1000),b=add("p2","pending",now-50000),c=add("p3","pending",now-20000);
+  const notYet=add("p4","pending",now+60000),answered=add("p5","declined",now-90000);
+  const updates=captureSql(()=>squads.expireInvites(now)).filter(([s])=>/^UPDATE squad_invites SET status='expired'/.test(s)).map(([,args])=>args[1]);
+  assert.deepEqual(updates,[a,b,c]);
+  const st=id=>store.row("SELECT status,in_chat FROM squad_invites WHERE id=?",id);
+  for(const id of [a,b,c])assert.deepEqual({...st(id)},{status:"expired",in_chat:0});
+  assert.equal(st(notYet).status,"pending");
+  assert.equal(st(answered).status,"declined");
+});

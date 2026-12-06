@@ -181,7 +181,7 @@ function afterJoin(r,t){
 // um cartão com Aceitar/Recusar (squad_invites.in_chat=1). Sem amizade (só guilda) ou com a sala fechada, apenas vence.
 function expireInvites(now=Date.now()){
   const due=store.all(`SELECT i.id,i.from_id,i.to_id,r.name,r.status room_status FROM squad_invites i JOIN squad_rooms r ON r.id=i.room_id
-    WHERE i.status='pending' AND i.expires_at<=?`,now);
+    WHERE i.status='pending' AND i.expires_at<=? ORDER BY i.id`,now); // ORDER BY: mesma ordem de antes do índice (migração 48)
   for(const i of due){
     let sent=false;
     if(i.room_status==="open"){try{sent=social.chatSquadInvite(i.from_id,i.to_id,i.id,"Convite para o time "+i.name,now);}catch{sent=false;}}
