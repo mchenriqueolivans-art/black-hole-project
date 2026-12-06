@@ -29,15 +29,19 @@ const NIVEIS=Object.freeze([
   {n:30,xp:5500,tipo:"Vale",premio:"Vale-inscrição + moldura Buraco negro",look:{moldura:"buraco"}},
 ]);
 
-const hoje=()=>new Date().toISOString().slice(0,10);
-/** Semana ISO (segunda a domingo): "2026-W49". */
-function semana(d=new Date()){
-  const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));
-  const dia=t.getUTCDay()||7;
-  t.setUTCDate(t.getUTCDate()+4-dia);
-  const ano=new Date(Date.UTC(t.getUTCFullYear(),0,1));
-  return `${t.getUTCFullYear()}-W${String(Math.ceil(((t-ano)/864e5+1)/7)).padStart(2,"0")}`;
+// Dia e semana no horário de Brasília (a meia-noite do jogador, não a de Londres).
+const FUSO="America/Sao_Paulo";
+const diaSP=(d=new Date())=>d.toLocaleDateString("sv-SE",{timeZone:FUSO});
+const hoje=()=>diaSP();
+/** Segunda-feira da semana atual (AAAA-MM-DD, Brasília). */
+function inicioDaSemana(d=new Date()){
+  const [y,m,dd]=diaSP(d).split("-").map(Number);
+  const t=new Date(Date.UTC(y,m-1,dd));
+  t.setUTCDate(t.getUTCDate()-((t.getUTCDay()||7)-1));
+  return t.toISOString().slice(0,10);
 }
+/** Semana pelo dia da segunda-feira: "S2026-11-30". */
+const semana=(d=new Date())=>"S"+inicioDaSemana(d);
 
 let pronto=false;
 function tabela(){
@@ -59,15 +63,30 @@ function jogados(discordId){
 const diaDe=c=>String(c.starts_at||"").slice(0,10);
 
 /*
- * Missões. tipo: diaria (renova todo dia), semanal (toda segunda) ou unica (uma vez só).
- * progresso(ctx) devolve [feito,total].
+ * Missões (dono, 2026-12-06): 5 diárias, 5 semanais (mais difíceis) e as únicas.
+ * tipo: diaria (renova todo dia), semanal (toda segunda) ou unica (uma vez só).
+ * progresso(ctx) devolve [feito,total]. Abates e colocação vêm do histórico do campeonato.
  */
+const kills=c=>Number(c.archive&&c.archive.kills)||0;
+const pos=c=>c.placement||(c.archive&&c.archive.teamPosition)||null;
 const MISSOES=Object.freeze([
   {id:"entrar",tipo:"diaria",nome:"Entrar no site",desc:"Abra o site hoje.",xp:20,progresso:()=>[1,1]},
-  {id:"jogar_hoje",tipo:"diaria",nome:"Jogar 1 campeonato hoje",desc:"Qualquer campeonato do site que termine hoje.",xp:80,
-    progresso:c=>[Math.min(1,c.camps.filter(x=>diaDe(x)===c.hoje).length),1]},
-  {id:"jogar_semana",tipo:"semanal",nome:"Jogar 3 campeonatos na semana",desc:"De segunda a domingo.",xp:250,
-    progresso:c=>[Math.min(3,c.camps.filter(x=>diaDe(x)>=c.inicioSemana).length),3]},
+  {id:"jogar_hoje",tipo:"diaria",nome:"Jogar 1 campeonato",desc:"Qualquer campeonato do site, hoje.",xp:80,
+    progresso:c=>[Math.min(1,c.campsHoje.length),1]},
+  {id:"abates_hoje",tipo:"diaria",nome:"Fazer 10 abates num campeonato",desc:"Num campeonato só, hoje.",xp:120,
+    progresso:c=>[Math.min(10,Math.max(0,...c.campsHoje.map(kills))),10]},
+  {id:"top3_hoje",tipo:"diaria",nome:"Terminar no top 3 de um campeonato",desc:"Seu time entre os 3 primeiros, hoje.",xp:150,
+    progresso:c=>[c.campsHoje.some(x=>pos(x)&&pos(x)<=3)?1:0,1]},
+  {id:"hidra_hoje",tipo:"diaria",nome:"Jogar com o Hidra ligado",desc:"O anti-cheat aberto no PC hoje.",xp:80,progresso:c=>[c.hidraHoje?1:0,1]},
+  {id:"cinco_semana",tipo:"semanal",nome:"Jogar 5 campeonatos",desc:"De segunda a domingo.",xp:300,progresso:c=>[Math.min(5,c.campsSemana.length),5]},
+  {id:"vencer_semana",tipo:"semanal",nome:"Vencer 1 campeonato",desc:"Seu time campeão nesta semana.",xp:500,
+    progresso:c=>[c.campsSemana.some(x=>x.result==="campeao"||pos(x)===1)?1:0,1]},
+  {id:"abates_semana",tipo:"semanal",nome:"Fazer 50 abates na semana",desc:"Somando todos os campeonatos da semana.",xp:350,
+    progresso:c=>[Math.min(50,c.campsSemana.reduce((s,x)=>s+kills(x),0)),50]},
+  {id:"guilda_semana",tipo:"semanal",nome:"Jogar 3 campeonatos pela guilda",desc:"Com o time da sua guilda.",xp:300,
+    progresso:c=>[Math.min(3,c.campsSemana.filter(x=>x.archive&&x.archive.guildId).length),3]},
+  {id:"diarias_semana",tipo:"semanal",nome:"Completar as diárias em 5 dias",desc:"Resgatar as 5 diárias no mesmo dia, 5 dias da semana.",xp:400,
+    progresso:c=>[Math.min(5,c.diasCompletos),5]},
   {id:"handle",tipo:"unica",nome:"Escolher o seu @",desc:"Sua página de links /@nick.",xp:50,progresso:c=>[c.hub.handle?1:0,1]},
   {id:"guilda",tipo:"unica",nome:"Entrar numa guilda",desc:"Crie uma ou aceite um convite.",xp:100,progresso:c=>[c.guildas>0?1:0,1]},
   {id:"perfil",tipo:"unica",nome:"Completar o perfil",desc:"Bio, nascimento, aparelho, país e estado.",xp:150,progresso:c=>[c.medalha("perfil")?1:0,1]},
@@ -77,14 +96,8 @@ const MISSOES=Object.freeze([
   {id:"primeiro_camp",tipo:"unica",nome:"Jogar o primeiro campeonato",desc:"Todo campeonato vale XP fixo, ganhando ou perdendo.",xp:100,
     progresso:c=>[Math.min(1,c.camps.length),1]},
 ]);
-const periodoDe=(m,agora=new Date())=>m.tipo==="diaria"?agora.toISOString().slice(0,10):m.tipo==="semanal"?semana(agora):"sempre";
-
-/** Segunda-feira da semana atual (AAAA-MM-DD), para contar campeonatos da semana. */
-function inicioDaSemana(d=new Date()){
-  const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));
-  t.setUTCDate(t.getUTCDate()-((t.getUTCDay()||7)-1));
-  return t.toISOString().slice(0,10);
-}
+const DIARIAS=MISSOES.filter(m=>m.tipo==="diaria").map(m=>m.id);
+const periodoDe=(m,agora=new Date())=>m.tipo==="diaria"?diaSP(agora):m.tipo==="semanal"?semana(agora):"sempre";
 
 function nivelDe(xp){
   let atual=NIVEIS[0];
@@ -99,9 +112,19 @@ function painel(discordId){
   tabela();
   const camps=jogados(discordId);
   const medalhas=hubData.achievementsFor(discordId);
-  const ctx={camps,hoje:hoje(),inicioSemana:inicioDaSemana(),hub:hubData.hub(discordId),
-    guildas:community.guildsFor(discordId).length,medalha:id=>Boolean(medalhas.find(a=>a.id===id&&a.unlocked))};
+  const dia=hoje(),seg=inicioDaSemana();
   const resgates=store.all("SELECT mission_id,periodo,xp FROM mission_claims WHERE discord_id=?",String(discordId));
+  // Dias desta semana em que as 5 diárias foram resgatadas (conta pelos próprios resgates).
+  const porDia={};
+  for(const r of resgates)if(DIARIAS.includes(r.mission_id)&&r.periodo>=seg)(porDia[r.periodo]=porDia[r.periodo]||new Set()).add(r.mission_id);
+  let hidraHoje=false;
+  try{
+    const ultimo=store.row("SELECT MAX(last_seen) t FROM hidra_devices WHERE discord_id=? AND revoked_at IS NULL",String(discordId));
+    hidraHoje=Boolean(ultimo&&ultimo.t&&diaSP(new Date(Number(ultimo.t)))===dia);
+  }catch{hidraHoje=false;}
+  const ctx={camps,campsHoje:camps.filter(c=>diaDe(c)===dia),campsSemana:camps.filter(c=>diaDe(c)>=seg),hidraHoje,
+    diasCompletos:Object.values(porDia).filter(set=>set.size>=DIARIAS.length).length,
+    hub:hubData.hub(discordId),guildas:community.guildsFor(discordId).length,medalha:id=>Boolean(medalhas.find(a=>a.id===id&&a.unlocked))};
   const xpMissoes=resgates.reduce((s,r)=>s+Number(r.xp||0),0);
   const xpCamps=camps.length*XP_CAMPEONATO;
   const xp=xpMissoes+xpCamps;
@@ -150,6 +173,21 @@ function resgatar(discordId,missionId){
   return m.xp;
 }
 
+/** Resgata todas as missões prontas de uma vez. Devolve o XP somado. */
+function resgatarTodas(discordId){
+  const p=painel(discordId);
+  if(!p)throw fail("Conta não encontrada.");
+  let total=0;
+  for(const m of p.missoes.filter(x=>x.pronta)){
+    const def=MISSOES.find(x=>x.id===m.id);
+    store.run("INSERT OR IGNORE INTO mission_claims(discord_id,mission_id,periodo,xp) VALUES(?,?,?,?)",String(discordId),m.id,periodoDe(def),m.xp);
+    total+=m.xp;
+  }
+  resumos.delete(String(discordId));
+  if(!total)throw fail("Nenhuma missão pronta para resgatar.");
+  return total;
+}
+
 /** Itens de Aparência que o passe tranca: {fundo:{meteoros:15},...}. O resto é livre. */
 const TRANCADOS=(()=>{
   const out={fundo:{},moldura:{},efeito:{}};
@@ -161,4 +199,4 @@ const nivelPedido=(campo,id)=>(TRANCADOS[campo]||{})[id]||0;
 /** Nível da pessoa (rápido o bastante para a página de Aparência). */
 function nivelAtual(discordId){const p=painel(discordId);return p?p.nivel:1;}
 
-module.exports={XP_CAMPEONATO,NIVEIS,MISSOES,painel,resumo,resgatar,nivelPedido,nivelAtual,semana,TRANCADOS};
+module.exports={XP_CAMPEONATO,NIVEIS,MISSOES,painel,resumo,resgatar,resgatarTodas,nivelPedido,nivelAtual,semana,TRANCADOS};

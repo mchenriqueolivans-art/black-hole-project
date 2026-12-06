@@ -608,11 +608,19 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         }
       }
       if(path===MISSOES){
+        // ui/missoes.js pede JSON (resgate sem recarregar a página); sem JavaScript, volta com aviso.
+        const json=/application\/json/i.test(String(req.headers.accept||""));
+        const missoes=require("./missions");
         try{
-          const xp=require("./missions").resgatar(session.userId,form.get("missao"));
-          redirect(res,MISSOES+"?xp="+xp);
+          const qual=String(form.get("missao")||"");
+          const xp=qual==="todas"?missoes.resgatarTodas(session.userId):missoes.resgatar(session.userId,qual);
+          if(json){const p=missoes.painel(session.userId);send(res,200,JSON.stringify({ok:true,xp,total:p.xp,nivel:p.nivel,prontas:p.prontas}),"application/json; charset=utf-8");}
+          else redirect(res,MISSOES+"?xp="+xp);
         }catch(error){
-          if(error&&error.expose){redirect(res,MISSOES+"?erro="+(/já resgatou/.test(String(error.message))?"feita":"cedo"));return true;}
+          if(error&&error.expose){
+            if(json){send(res,400,JSON.stringify({ok:false,error:String(error.message)}),"application/json; charset=utf-8");return true;}
+            redirect(res,MISSOES+"?erro="+(/já resgatou/.test(String(error.message))?"feita":"cedo"));return true;
+          }
           throw error;
         }
         return true;

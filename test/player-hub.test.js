@@ -280,7 +280,9 @@ test("Missões: XP fixo por campeonato, resgate uma vez só e passe de 5 em 5 qu
   assert.ok(entrar.pronta);
   const page=await (await realFetch(base+"/minha-conta/missoes",{headers:{Cookie:me.cookie}})).text();
   assert.match(page,/Passe da temporada/);
-  assert.match(page,/Nv 30/);
+  assert.match(page,/data-mv-nv="30"/);
+  assert.equal(missions.MISSOES.filter(m=>m.tipo==="diaria").length,5);
+  assert.equal(missions.MISSOES.filter(m=>m.tipo==="semanal").length,5);
   assert.match(page,/faltam [\d.]+ XP/);
   // Menu do perfil (opção B): Nv ao lado do nome, XP que falta e o item Missões com o número
   assert.match(page,/class="bh-elo-nv">Nv \d+</);
@@ -291,7 +293,17 @@ test("Missões: XP fixo por campeonato, resgate uma vez só e passe de 5 em 5 qu
   assert.equal(missions.painel(meId).xp,antes.xp+20);
   const de_novo=await post("/minha-conta/missoes",me,[["missao","entrar"]]);
   assert.match(de_novo.headers.get("location"),/erro=feita/);
-  assert.throws(()=>missions.resgatar(meId,"jogar_semana"),/ainda não terminou/);
+  assert.throws(()=>missions.resgatar(meId,"vencer_semana"),/ainda não terminou/);
+  // Resgate pelo ui/missoes.js: JSON, sem recarregar a página
+  const body=new URLSearchParams({csrf:me.session.csrf,missao:"todas"});
+  const j=await realFetch(base+"/minha-conta/missoes",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json",Cookie:me.cookie},body});
+  const dados=await j.json();
+  assert.equal(j.status,200);
+  assert.equal(dados.ok,true);
+  assert.ok(dados.xp>0&&dados.total===missions.painel(meId).xp);
+  assert.equal(dados.prontas,0);
+  const nada=await realFetch(base+"/minha-conta/missoes",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json",Cookie:me.cookie},body:new URLSearchParams({csrf:me.session.csrf,missao:"todas"})});
+  assert.equal(nada.status,400);
   // Moldura Buraco negro é do nível 30: trancada para quem está no começo
   assert.throws(()=>hub.saveLook(meId,{moldura:"buraco"}),/nível 30/);
   const ap=await (await realFetch(base+"/minha-conta/aparencia",{headers:{Cookie:me.cookie}})).text();
