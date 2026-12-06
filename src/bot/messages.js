@@ -16,7 +16,7 @@ const profiles=require("../profiles");
 const games=require("../games");
 const {money,fmtDate,discordText}=require("../security");
 
-const COLOR={void:0x000000,gold:0xd6b26a,ok:0x6fd6a0};
+const COLOR={void:0x000000,gold:0xd6b26a,ok:0x6fd6a0,purple:0x8b5cf6};
 // Texto vindo de usuários: tira o @ (sem menções), corta e só então escapa a marcação
 // do Discord (sem negrito falso nem link mascarado do tipo [texto](url)).
 const safe=s=>discordText(String(s==null?"":s).replace(/@/g,"").slice(0,200));
@@ -51,7 +51,9 @@ function playerCard(discordId,{gameId=null,publicBaseUrl=""}={}){
   }
   lines.push("");
   lines.push(`🏆 ${tournaments.size} campeonatos · 🥇 ${wins} quedas em 1º · 🔫 ${kills} abates (oficiais)`);
-  return {found:true,color:COLOR.gold,title:safe(account.display_name),lines,url:url(publicBaseUrl,"/perfil/"+account.discord_id)};
+  // Roxo do site + foto: o cartão também aparece no privado (/perfil instalado na conta, dono 2026-12-06).
+  return {found:true,color:COLOR.purple,title:safe(account.display_name),lines,url:url(publicBaseUrl,"/perfil/"+account.discord_id),
+    thumb:community.avatarUrl(account)};
 }
 
 /** Informações de uma guilda. */
