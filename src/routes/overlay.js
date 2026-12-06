@@ -289,10 +289,13 @@ function lerCena(sp){
     n:canalLimpo(sp.get("n")),c:codigoValido(sp.get("c"))};
 }
 
+/* Na prévia do gerador (ambos) as telas Começando, Já volto e Encerramento começam escondidas: as artes delas só
+ * baixam quando a tela aparece. A cena do OBS (/overlay/cena) não usa isso e baixa tudo na hora, como antes. */
+const LAZY=' loading="lazy"';
 function cartaHtml(carta,par,{aff,ambos}){
   return `<div class="bh-ad" data-ad="${carta.id}"><div class="bh-ad-inner">
     <div class="bh-ad-face bh-ad-front">
-      <div class="bh-ad-media"><img src="${assetUrl(carta.img)}" alt="" decoding="async"></div>
+      <div class="bh-ad-media"><img src="${assetUrl(carta.img)}" alt=""${ambos?LAZY:""} decoding="async"></div>
       <div class="bh-ad-txt"><p class="bh-ad-kicker">${h(carta.kicker)}</p><p class="bh-ad-nome">${h(carta.nome)}</p><p class="bh-ad-tag">${h(carta.tag)}</p></div>
     </div>
     <div class="bh-ad-face bh-ad-back">
@@ -313,7 +316,7 @@ function fundoHtml(fundo,{ambos,bn}){
     ${ambos||fundo>=6?`<div class="bh-sc-fx">${"<i></i>".repeat(8)}</div>`:""}
     <div class="bh-sc-stars"></div>
     <div class="bh-sc-bh"><i class="bh-sc-halo"></i><i class="bh-sc-core"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span><i class="bh-sc-x1"></i><i class="bh-sc-x2"></i>${comVoid?`<div class="bh-sc-void" data-void-hole></div>`:""}</div>
-    ${quer(1)?`<div class="bh-sc-arte">${ARTES.map(([id,img])=>`<img data-arte="${id}" src="${assetUrl(img)}" alt="" decoding="async">`).join("")}</div>`:""}
+    ${quer(1)?`<div class="bh-sc-arte">${ARTES.map(([id,img])=>`<img data-arte="${id}" src="${assetUrl(img)}" alt=""${ambos?LAZY:""} decoding="async">`).join("")}</div>`:""}
   </div>`;
 }
 

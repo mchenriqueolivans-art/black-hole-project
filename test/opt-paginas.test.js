@@ -73,3 +73,27 @@ test("loja: fotos da grade com srcset 512/768 (a de 512 é a mesma foto, só red
     assert.match(res.headers.get("cache-control"),/immutable/,"versionada com cache longo");
   }
 });
+
+test("overlay: no gerador as artes das telas escondidas só baixam quando aparecem; a cena do OBS baixa tudo",async()=>{
+  const cookie=signIn("2222222222222222222","Streamer");
+  const res=await get("/overlay",cookie);
+  assert.equal(res.status,200);
+  const html=await res.text();
+  // Cada tela escondida (Começando, Já volto, Encerramento): artes do fundo Split e das cartas com loading="lazy".
+  const frames=[...html.matchAll(/<div class="bh-sc-frame bh-ovs-frame is-editavel" data-fmt="h" data-ovs-frame="([a-z]+)"( hidden)?>/g)];
+  assert.deepEqual(frames.map(m=>[m[1],Boolean(m[2])]),[["cartao",false],["inicio",true],["volto",true],["fim",true]]);
+  const artes=[...html.matchAll(/<img data-arte="[a-z]+" [^>]+>/g)].map(m=>m[0]);
+  const cartas=[...html.matchAll(/<div class="bh-ad-media"><img [^>]+>/g)].map(m=>m[0]);
+  assert.equal(artes.length,9,"3 artes em cada uma das 3 telas");
+  assert.equal(cartas.length,9,"3 cartas em cada uma das 3 telas");
+  for(const tag of [...artes,...cartas])assert.match(tag,/ alt="" loading="lazy" decoding="async">$/,tag);
+  // O quadro que abre visível (Cartão QR) continua igual, sem lazy.
+  const cartao=html.slice(html.indexOf('data-ovs-frame="cartao"'),html.indexOf('data-ovs-frame="inicio"'));
+  assert.doesNotMatch(cartao,/loading="lazy"/);
+  // OBS: a Fonte de navegador carrega tudo de uma vez (nada de lazy na cena nem na divulgação).
+  for(const url of ["/overlay/cena","/overlay/cena?fundo=1","/overlay/cena?fmt=v&fundo=6&bn=1","/overlay/divulgacao"]){
+    const cena=await (await get(url)).text();
+    assert.match(cena,/<img /,url);
+    assert.doesNotMatch(cena,/loading="lazy"/,url);
+  }
+});
