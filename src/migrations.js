@@ -1006,6 +1006,19 @@ const MIGRATIONS=Object.freeze([
         views INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY(discord_id,day)
       );`)
+  },
+  {
+    version:45,
+    name:"saque_em_pagamento_e_deposito_em_analise",
+    // 2026-12-06 (segurança): o Cofre trava o saque ("Vou pagar agora") antes do Pix manual, e o
+    // jogador não cancela mais um saque travado (paying_at/paying_by; o status continua 'requested',
+    // então o saldo segue reservado). Depósito em análise guarda o que o Mercado Pago informou
+    // (valor pago, situação e motivo) para o Cofre decidir com os dados à vista.
+    up:db=>db.exec(`ALTER TABLE referral_withdrawals ADD COLUMN paying_at TEXT;
+      ALTER TABLE referral_withdrawals ADD COLUMN paying_by TEXT;
+      ALTER TABLE wallet_deposits ADD COLUMN paid_cents INTEGER;
+      ALTER TABLE wallet_deposits ADD COLUMN mp_status TEXT;
+      ALTER TABLE wallet_deposits ADD COLUMN review_reason TEXT;`)
   }
 ]);
 

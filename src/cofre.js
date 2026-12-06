@@ -14,12 +14,14 @@
  * Tudo vai para a auditoria (audit_logs, eventos "cofre.*").
  *
  * Depósito: o Mercado Pago confirma sozinho (webhook confere valor, moeda e recebedor). O que não
- * bate cai em 'review' e só sai daqui. Saque: a pessoa pede, o dono faz o Pix e marca "pago" aqui;
+ * bate cai em 'review' e só sai daqui. Saque: a pessoa pede, o dono trava ("Vou pagar agora"), faz o
+ * Pix e marca "pago" aqui;
  * quando a API de pagamentos for ligada, o "pagar" é o ponto para disparar a transferência.
  */
 const crypto=require("node:crypto");
 const store=require("./store");
 const referrals=require("./referrals");
+const {config,paymentReadiness}=require("./config");
 
 const OWNER_ID="1005627760485597236";
 const UNLOCK_MS=10*60*1000;
@@ -126,33 +128,88 @@ function lock(token){if(token)unlocked.delete(sha(token));}
 
 /* ---------- decisões (cada uma pede a senha) ---------- */
 const id=v=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<1)fail("Pedido inválido.","invalido");return n;};
+/**
+ * Por que NÃO pagar o saque desta pessoa agora (null = pode pagar). Depósito estornado na conta ou
+ * saldo negativo (o próprio saque já está descontado) travam o pagamento.
+ */
+function payoutRisk(discordId){
+  if(store.row("SELECT 1 x FROM wallet_deposits WHERE discord_id=? AND status='reversed'",String(discordId)))
+    return {code:"estorno",message:"Essa conta tem depósito estornado. Não pague este saque."};
+  if(referrals.balance(String(discordId)).available<0)
+    return {code:"saldo-negativo",message:"O saldo dessa conta fica negativo com este saque. Não pague."};
+  return null;
+}
+/*
+ * Saque, em dois passos (segurança, 2026-12-06):
+ * 1. "iniciar" (Vou pagar agora): trava o saque. Daí em diante o jogador não cancela mais e o CPF aparece.
+ * 2. "pagar" (Já paguei o Pix): só depois da trava. "recusar" vale antes ou depois da trava.
+ */
 function decideWithdrawal(actor,password,withdrawalId,action,reason=""){
   verify(actor,password);
   const wid=id(withdrawalId);
-  const w=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
-  if(!w)fail("Saque não encontrado.","invalido");
-  if(w.status!=="requested")fail("Esse saque já foi resolvido.","resolvido");
-  if(action!=="pagar"&&action!=="recusar")fail("Ação inválida.","invalido");
-  referrals.decideWithdrawal(wid,action==="pagar"?"paid":"rejected",actor);
-  store.audit(action==="pagar"?"cofre.saque.pago":"cofre.saque.recusado",null,actor,
-    JSON.stringify({id:wid,quem:w.discord_id,valor:w.amount_cents,motivo:String(reason||"").slice(0,200)}));
-  return w;
+  if(!["iniciar","pagar","recusar"].includes(action))fail("Ação inválida.","invalido");
+  let blocked=null;
+  const result=store.tx(()=>{
+    const w=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
+    if(!w)fail("Saque não encontrado.","invalido");
+    if(w.status==="cancelled"&&action!=="recusar")fail("NÃO faça o Pix: o jogador cancelou esse saque.","cancelado-jogador");
+    if(w.status!=="requested")fail("Esse saque já foi resolvido.","resolvido");
+    const meta=extra=>JSON.stringify({id:wid,quem:w.discord_id,valor:w.amount_cents,motivo:String(reason||"").slice(0,200),...extra});
+    if(action==="iniciar"){
+      if(w.paying_at)fail("Esse saque já está travado para pagamento.","ja-travado");
+      const risk=payoutRisk(w.discord_id);
+      if(risk){blocked={risk,meta:meta({por:risk.code})};return w;}
+      referrals.startPayout(wid,actor);
+      store.audit("cofre.saque.em_pagamento",null,actor,meta());
+      return w;
+    }
+    if(action==="pagar"&&!w.paying_at)fail("Clique em \"Vou pagar agora\" antes de fazer o Pix.","sem-trava");
+    referrals.decideWithdrawal(wid,action==="pagar"?"paid":"rejected",actor);
+    store.audit(action==="pagar"?"cofre.saque.pago":"cofre.saque.recusado",null,actor,meta());
+    return w;
+  });
+  // Bloqueio fica registrado (fora da transação, que só leu) e o Cofre mostra o motivo.
+  if(blocked){store.audit("cofre.saque.bloqueado",null,actor,blocked.meta);fail(blocked.risk.message,blocked.risk.code);}
+  return result;
 }
-function decideDeposit(actor,password,depositId,action,reason=""){
+/*
+ * Depósito em análise (segurança, 2026-12-06): aceitar só se o pagamento estiver APROVADO no Mercado
+ * Pago na hora da decisão. Entra no saldo o menor valor entre o pago e o pedido, e o payment_id fica
+ * gravado para um estorno futuro descontar de novo. Com o Mercado Pago desligado, aceitar não existe.
+ */
+async function decideDeposit(actor,password,depositId,action,reason="",{mp=null,ready=null}={}){
   verify(actor,password);
   const did=id(depositId);
   const d=store.row("SELECT * FROM wallet_deposits WHERE id=?",did);
   if(!d)fail("Depósito não encontrado.","invalido");
+  let credited=null,paidCents=null;
   if(action==="aceitar"){
     // Só o que caiu em análise (o Mercado Pago avisou, mas algo não bateu) pode ser aceito à mão.
     if(d.status!=="review")fail("Só depósito em análise pode ser aceito aqui. Os outros o Mercado Pago confirma sozinho.","resolvido");
-    store.run("UPDATE wallet_deposits SET status='approved',approved_at=CURRENT_TIMESTAMP,decided_by=?,decided_at=CURRENT_TIMESTAMP WHERE id=? AND status='review'",String(actor),did);
+    if(!(ready?ready():paymentReadiness().ready))fail("O Mercado Pago está desligado no site. Não dá para conferir o Pix agora.","mp-desligado");
+    if(!d.payment_id||!/^\d{1,32}$/.test(String(d.payment_id)))fail("Esse depósito não tem pagamento do Mercado Pago ligado.","sem-pagamento");
+    let p;
+    try{p=await (mp||require("./mercadopago")).payment(d.payment_id);}
+    catch{fail("Não deu para consultar o Mercado Pago agora. Tente de novo.","mp-erro");}
+    paidCents=p&&typeof p.transaction_amount==="number"&&Number.isFinite(p.transaction_amount)?Math.round(p.transaction_amount*100):null;
+    const ok=p&&p.status==="approved"&&String(p.id)===String(d.payment_id)&&String(p.external_reference||"")===`wc-dep-${did}`
+      &&p.currency_id==="BRL"&&p.live_mode===(config.mpCredentialMode==="production")&&Number.isSafeInteger(paidCents)&&paidCents>0;
+    if(!ok){
+      store.run("UPDATE wallet_deposits SET mp_status=? WHERE id=? AND status='review'",String(p&&p.status||"").slice(0,20),did);
+      store.audit("cofre.deposito.bloqueado",null,actor,JSON.stringify({id:did,quem:d.discord_id,mp:String(p&&p.status||"").slice(0,20),pago:paidCents}));
+      fail("O Mercado Pago não mostra esse Pix como aprovado (ou valor e moeda não conferem). Nada entrou no saldo.","mp-recusado");
+    }
+    credited=Math.min(paidCents,Number(d.amount_cents));
+    const done=store.run(`UPDATE wallet_deposits SET status='approved',amount_cents=?,paid_cents=?,mp_status='approved',approved_at=CURRENT_TIMESTAMP,
+      decided_by=?,decided_at=CURRENT_TIMESTAMP WHERE id=? AND status='review'`,credited,paidCents,String(actor),did);
+    if(!done.changes)fail("Esse depósito já foi resolvido.","resolvido");
+    try{referrals.syncPlayer(d.discord_id);}catch(error){console.error("[afiliados] depósito aceito",error?.message);}
   }else if(action==="recusar"){
     if(!["review","pending"].includes(d.status))fail("Esse depósito já foi resolvido.","resolvido");
     store.run("UPDATE wallet_deposits SET status='refused',decided_by=?,decided_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('review','pending')",String(actor),did);
   }else fail("Ação inválida.","invalido");
   store.audit(action==="aceitar"?"cofre.deposito.aceito":"cofre.deposito.recusado",null,actor,
-    JSON.stringify({id:did,quem:d.discord_id,valor:d.amount_cents,motivo:String(reason||"").slice(0,200)}));
+    JSON.stringify({id:did,quem:d.discord_id,valor:credited??d.amount_cents,pedido:d.amount_cents,pago:paidCents,motivo:String(reason||"").slice(0,200)}));
   return d;
 }
 
@@ -175,8 +232,10 @@ function overview(){
   const deposits=store.all(`SELECT x.*,${name} FROM wallet_deposits x LEFT JOIN user_accounts u ON u.discord_id=x.discord_id
     WHERE x.status='review' OR COALESCE(x.decided_at,x.approved_at,x.created_at)>?
     ORDER BY (x.status='review') DESC,x.id DESC LIMIT 100`,cleared);
-  const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE (event LIKE 'cofre.%' OR event LIKE 'wallet.deposit.%') AND created_at>? ORDER BY id DESC LIMIT 30",cleared);
+  const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE (event LIKE 'cofre.%' OR event LIKE 'wallet.deposit.%' OR event LIKE 'referral.withdrawal.%') AND created_at>? ORDER BY id DESC LIMIT 30",cleared);
   const open=withdrawals.filter(w=>w.status==="requested");
+  // Saque aberto: avisa na linha se a conta tem estorno ou o saldo ficou negativo (o Cofre recusa pagar).
+  for(const w of open){const risk=payoutRisk(w.discord_id);w.risk=risk?risk.message:"";}
   return {withdrawals,deposits,log,
     openCount:open.length,openTotal:open.reduce((s,w)=>s+Number(w.amount_cents),0),
     reviewCount:deposits.filter(d=>d.status==="review").length,
@@ -184,4 +243,4 @@ function overview(){
 }
 
 module.exports={base,isCofrePath,allowed,hasPassword,canSetPassword,setPassword,verify,unlock,isUnlocked,lock,
-  decideWithdrawal,decideDeposit,clearRecords,overview,hashPassword,matchesHash,UNLOCK_MS,money:referrals.money};
+  decideWithdrawal,decideDeposit,payoutRisk,clearRecords,overview,hashPassword,matchesHash,UNLOCK_MS,money:referrals.money};
