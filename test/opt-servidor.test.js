@@ -276,3 +276,44 @@ test("limpeza de telagens: apaga linhas e arquivos vencidos numa transação; pr
   fs.rmSync(path.join(dir,"opt-rnovo.json.gz"));
   assert.equal(tel.loadReport(keepFresh),null);
 });
+
+// ---- 5. comandos preparados guardados (store.row/all/run) -------------------------------------------------
+test("store reaproveita o comando preparado e não vaza parâmetro de uma chamada para a outra",()=>{
+  const orig=store.db.prepare;let prepares=0;
+  store.db.prepare=function(sql){prepares++;return orig.call(store.db,sql);};
+  try{
+    const sql="SELECT ? AS a, ? AS b, 'opt-cache-1' AS tag";
+    assert.deepEqual({...store.row(sql,1,2)},{a:1,b:2,tag:"opt-cache-1"});
+    // Menos argumentos na 2ª chamada: o parâmetro que faltou vem NULL, nunca o valor da chamada anterior.
+    assert.deepEqual({...store.row(sql,3)},{a:3,b:null,tag:"opt-cache-1"});
+    assert.deepEqual(store.all(sql,5,6).map(r=>({...r})),[{a:5,b:6,tag:"opt-cache-1"}]);
+    assert.equal(prepares,1,"mesmo texto de SQL = um prepare só");
+    // Erro no meio (restrição) não estraga o comando guardado.
+    store.run("CREATE TABLE IF NOT EXISTS opt_cache_t(id INTEGER PRIMARY KEY, v TEXT NOT NULL)");
+    const ins="INSERT INTO opt_cache_t(id,v) VALUES(?,?)";
+    store.run(ins,1,"um");
+    assert.throws(()=>store.run(ins,1,"repetido"),/UNIQUE|constraint/i);
+    assert.throws(()=>store.run(ins,2,null),/NOT NULL|constraint/i);
+    store.run(ins,2,"dois");
+    assert.deepEqual(store.all("SELECT id,v FROM opt_cache_t ORDER BY id").map(r=>({...r})),[{id:1,v:"um"},{id:2,v:"dois"}]);
+    // Coluna nova depois do comando guardado: o SQLite prepara de novo sozinho e a coluna aparece.
+    const sel="SELECT * FROM opt_cache_t WHERE id=?";
+    assert.deepEqual(Object.keys(store.row(sel,1)),["id","v"]);
+    store.run("ALTER TABLE opt_cache_t ADD COLUMN extra TEXT NOT NULL DEFAULT 'x'");
+    assert.deepEqual({...store.row(sel,1)},{id:1,v:"um",extra:"x"});
+    // Dentro de transação desfeita, o comando guardado continua valendo.
+    assert.throws(()=>store.tx(()=>{store.run(ins,3,"tres");throw new Error("desfaz");}),/desfaz/);
+    assert.equal(store.row(sel,3),undefined);
+    store.run(ins,3,"tres");
+    assert.equal(store.row(sel,3).v,"tres");
+  }finally{store.db.prepare=orig;store.run("DROP TABLE IF EXISTS opt_cache_t");}
+});
+test("cache de comandos tem teto (SQL montado com IN (?,?,...) não cresce sem fim)",()=>{
+  for(let n=1;n<=store.STMT_CACHE_MAX+150;n++){
+    const marks=Array(n%40+1).fill("?").join(",");
+    store.row(`SELECT ${n} AS n WHERE 1 IN (${marks})`,...Array(n%40+1).fill(1));
+  }
+  assert.ok(store.statementCacheSize()<=store.STMT_CACHE_MAX,"tamanho "+store.statementCacheSize());
+  // Ainda funciona depois de jogar fora os antigos (o mais antigo é preparado de novo).
+  assert.equal(store.row("SELECT 1 AS n WHERE 1 IN (?,?)",1,1).n,1);
+});

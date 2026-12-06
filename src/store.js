@@ -71,9 +71,24 @@ CREATE TABLE IF NOT EXISTS official_tournaments (
   published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );`);
 
-function row(sql,...args) { return db.prepare(sql).get(...args); }
-function all(sql,...args) { return db.prepare(sql).all(...args); }
-function run(sql,...args) { return db.prepare(sql).run(...args); }
+// Comandos preparados guardados por texto de SQL (otimização do servidor, 2026-12-06). Preparar de novo a cada
+// chamada custava CPU (até 600 prepare() numa requisição) e memória fora do heap: o comando nativo só era
+// liberado quando o coletor de lixo do JS passava. Com teto (LRU), porque parte do SQL é montada com IN (?,?,...)
+// e o texto muda com o tamanho da lista. Seguro aqui porque get/all/run rodam até o fim e o node:sqlite reinicia
+// o comando e limpa os parâmetros a cada chamada (não usamos iterate() nem funções SQL feitas em JS).
+const STMT_CACHE_MAX=500;
+const stmtCache=new Map();
+function prepared(sql){
+  let st=stmtCache.get(sql);
+  if(st){stmtCache.delete(sql);stmtCache.set(sql,st);return st;}
+  st=db.prepare(sql);
+  stmtCache.set(sql,st);
+  if(stmtCache.size>STMT_CACHE_MAX)stmtCache.delete(stmtCache.keys().next().value);
+  return st;
+}
+function row(sql,...args) { return prepared(sql).get(...args); }
+function all(sql,...args) { return prepared(sql).all(...args); }
+function run(sql,...args) { return prepared(sql).run(...args); }
 // Transação. Chamada dentro de outra transação, só roda junto da de fora (sem abrir outra):
 // se algo falhar, a de fora desfaz tudo.
 let txDepth=0;
@@ -1073,7 +1088,7 @@ function deleteTournament(tid,actor) {
   return {deleted:true,title:t.title};
 }
 
-module.exports={deleteTournament,setTestMode,setRoomAccess,reopenTournament,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+module.exports={deleteTournament,setTestMode,setRoomAccess,reopenTournament,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,statementCacheSize:()=>stmtCache.size,STMT_CACHE_MAX,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,
