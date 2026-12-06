@@ -288,13 +288,51 @@ const KEEP_MS=48*60*60*1000;     // dono (2026-12-02): mensagens somem sozinhas 
 const INVITE_TTL=KEEP_MS;        // convite de guilda pelo chat vale o mesmo tempo da mensagem
 // Links só de sites conhecidos: golpe e convite de outro servidor ficam de fora.
 const SAFE_HOSTS=["blackholecup.com.br","youtube.com","youtu.be","twitch.tv","tiktok.com","instagram.com","x.com","twitter.com","kick.com"];
-const LINK=/(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|ly|me|br|app|site|link|shop|top|ru|cc|tv|be|co|info|online|store|click|live|biz|gl|to|vip|pro|fun))(?=[\/?#:\s]|$)/gi;
-function checkLinks(text){
-  for(const m of String(text).toLowerCase().matchAll(LINK)){
-    const host=m[1];
-    if(!SAFE_HOSTS.some(d=>host===d||host.endsWith("."+d)))
-      fail("Por segurança, o chat só aceita links do site da BLACK HOLE, YouTube, Twitch, TikTok, Instagram, X e Kick.");
+/*
+ * Filtro de links (auditoria, 2026-12-06). Antes de conferir, o texto é normalizado: letras de
+ * largura cheia viram normais (NFKC), os pontos 。．｡ viram ".", "\" vira "/" e somem os caracteres
+ * invisíveis (largura zero e de direção do texto), que o navegador ignora num endereço.
+ * - Com http://, https:// ou www.: qualquer endereço conta (usuário@ e porta não enganam).
+ * - Sem esquema: domínio com final conhecido. Finais que também são palavras do chat (de, do, me,
+ *   to, top, online, gg...) só contam quando o resto parece mesmo um endereço (caminho "/", 3 partes,
+ *   hífen ou nome com 8+ letras), para "ok.me chama" e "3x1.gg?" não serem barrados.
+ */
+const SAFE_HOST=host=>SAFE_HOSTS.some(d=>host===d||host.endsWith("."+d));
+const LINK_INVISIBLE=/[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+const linkText=text=>String(text).normalize("NFKC").replace(/[\u3002\uff0e\uff61]/g,".")
+  .replace(LINK_INVISIBLE,"").replace(/\\/g,"/").toLowerCase();
+const STRONG_TLDS=["com","net","org","io","xyz","ly","br","ru","cc","tv","info","store","click","biz","shop","gift","dev",
+  "tk","ml","ga","cf","gq","co","cn","su","ws","pw","icu","cyou","sbs","cfd","buzz","website","space","tech","host","cloud"];
+const WORD_TLDS=["de","do","me","to","ar","gg","gl","top","site","online","app","link","live","pro","vip","fun","be","lol","win","bet"];
+const STRONG_SET=new Set(STRONG_TLDS);
+const WITH_SCHEME=/(?:https?:\/*|(?<![a-z0-9-])www\.)([^\s\/?#]*)/g;
+const BARE_DOMAIN=new RegExp(`((?:[a-z0-9-]+\\.)+(${[...STRONG_TLDS,...WORD_TLDS].join("|")}))(?![a-z0-9-])`,"g");
+// Encurtadores de nome curto que a regra das palavras deixaria passar.
+const SHORT_HOSTS=/(?<![a-z0-9-])(?:bit\.do|t\.me|wa\.me|rb\.gy|is\.gd|v\.gd|t\.ly|shorturl\.at)(?![a-z0-9-])/;
+function blockedLink(text){
+  const t=linkText(text);
+  if(SHORT_HOSTS.test(t))return true;
+  for(const m of t.matchAll(WITH_SCHEME)){
+    let host=m[1].slice(m[1].lastIndexOf("@")+1).replace(/[\p{P}\p{S}]+$/u,"").replace(/:\d+$/,"");
+    if(!host)continue;
+    // Endereço com letra de outra escrita, % ou outro truque: não é dos sites liberados.
+    if(!/^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/.test(host)||!SAFE_HOST(host))return true;
   }
+  for(const m of t.matchAll(BARE_DOMAIN)){
+    const host=m[1],tld=m[2],labels=host.split("."),name=labels[labels.length-2];
+    let link=STRONG_SET.has(tld);
+    if(!link){
+      const path=/^(?:\/|:\d)/.test(t.slice(m.index+m[0].length));
+      const deep=labels.length>=3&&labels.every(l=>/[a-z]/.test(l));
+      link=path||deep||(tld!=="gg"&&tld!=="gl"&&(name.includes("-")||name.length>=8));
+    }
+    if(link&&!SAFE_HOST(host))return true;
+  }
+  return false;
+}
+function checkLinks(text){
+  if(blockedLink(text))
+    fail("Por segurança, o chat só aceita links do site da BLACK HOLE, YouTube, Twitch, TikTok, Instagram, X e Kick.");
 }
 // Ofensas e palavrões pesados viram asteriscos (a mensagem continua; a palavra não).
 const BAD_WORDS=["viado","viadinho","bichinha","traveco","crioulo","retardado","mongoloide","mongol",
