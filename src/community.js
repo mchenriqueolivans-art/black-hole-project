@@ -279,7 +279,7 @@ function syncDiscordProfile(raw) {
   const id=String(raw?.id||"");
   if(!ID.test(id)||typeof raw.username!=="string") throw new Error("Perfil Discord invalido.");
   const username=raw.username.slice(0,80);
-  const name=String(raw.global_name||raw.username).slice(0,80);
+  const name=semDirecao(raw.global_name||raw.username).slice(0,80); // sem controles de direção (auditoria, 2026-12-06)
   const avatar=/^(a_)?[a-f0-9]{32}$/.test(raw.avatar||"")?raw.avatar:null;
   store.run(`INSERT INTO user_accounts(discord_id,username,display_name,avatar_hash)
     VALUES(?,?,?,?) ON CONFLICT(discord_id) DO UPDATE SET
@@ -462,7 +462,7 @@ function createGuildRecord(owner,name,tag,description="",gameId,logoUrl="") {
   // Controles de direção saem do nome e da TAG (aparecem no chat nos convites; revisão, 2026-12-06).
   name=semDirecao(name||"").trim().replace(/\s+/g," ");
   tag=semDirecao(tag||"").trim().toUpperCase();
-  description=String(description||"").trim();
+  description=semDirecao(description||"").trim();
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name)) throw new Error("Nome de guilda invalido: 3 a 48 caracteres.");
   if(!/^[A-Z0-9]{2,6}$/.test(tag)) throw new Error("A TAG deve ter de 2 a 6 letras ou numeros.");
   if(description.length>300) throw new Error("Descricao de guilda excede 300 caracteres.");
@@ -605,8 +605,8 @@ const requestText=(value,max)=>String(value==null?"":value).replace(/[\u0000-\u0
 function requestJoin(userId,guildId,values={}){
   userId=String(userId||"");
   if(!account(userId))throw new Error("Entre com Discord antes.");
-  const nickname=requestText(values.nickname,32),playRole=requestText(values.playRole,32),schedule=requestText(values.schedule,60);
-  const message=String(values.message==null?"":values.message).replace(/\r\n/g,"\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g," ").trim().slice(0,300);
+  const nickname=requestText(semDirecao(values.nickname),32),playRole=requestText(semDirecao(values.playRole),32),schedule=requestText(semDirecao(values.schedule),60);
+  const message=semDirecao(values.message).replace(/\r\n/g,"\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g," ").trim().slice(0,300);
   if(nickname.length<2)throw new Error("Informe seu apelido no jogo (2 a 32 caracteres).");
   return store.tx(()=>{
     const g=guild(Number(guildId));
@@ -720,7 +720,7 @@ function editGuild(guildId,ownerId,values) {
   if(!g||g.owner_discord_id!==ownerId)throw new Error("Somente o lider pode editar a guilda.");
   const name=semDirecao(values.name||"").trim().replace(/\s+/g," ");
   const tag=semDirecao(values.tag||"").trim().toUpperCase();
-  const description=String(values.description||"").trim();
+  const description=semDirecao(values.description||"").trim();
   const gameId=games.requireGame(values.gameId||g.game_id,{allowLegacy:true});
   const logoUrl=values.logoUrl===undefined?g.logo_url:normalizeGuildLogo(values.logoUrl);
   if(name.length<3||name.length>48||/[<>\r\n]/.test(name))throw new Error("Nome invalido: 3 a 48 caracteres.");

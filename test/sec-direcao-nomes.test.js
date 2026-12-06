@@ -73,3 +73,37 @@ test("time: nome gravado sem controles de direção, ao criar a sala e ao renome
   // Nome comum com ponto continua aceito.
   assert.equal(squads.rename(cap,r.id,"Time de joao.dev").name,"Time de joao.dev");
 });
+
+test("apelido, nome do Discord, descrição de guilda e pedido de entrada: gravados sem controles de direção",()=>{
+  const profiles=require("../src/profiles");
+  const id=user();
+  profiles.saveProfile(id,"free-fire",{nickname:"\u202emoc.xip-ahnag\u202c",ingameId:"123456"});
+  assert.equal(profiles.profile(id,"free-fire").nickname,"moc.xip-ahnag");
+  const d=String(8710000000000000900n);
+  community.syncDiscordProfile({id:d,username:"dirnome",global_name:"\u202eRei\u2069 do \u200fFF"});
+  assert.equal(community.account(d).display_name,"Rei do FF");
+  const owner=user();
+  const g=community.createGuild(owner,"Guilda Descr","GDSC","\u202eDescricao\u202c","free-fire").guild;
+  const desc=()=>store.row("SELECT description FROM esports_guilds WHERE id=?",g.id).description;
+  assert.equal(desc(),"Descricao");
+  community.editGuild(g.id,owner,{name:"Guilda Descr",tag:"GDSC",description:"Nova \u2066desc\u2069",gameId:"free-fire"});
+  assert.equal(desc(),"Nova desc");
+  const quem=user();
+  community.requestJoin(quem,g.id,{nickname:"\u202eAna\u202c",playRole:"\u200eSuporte",schedule:"\u2067noite\u2069",message:"oi \u202etime\u202c"});
+  const r=store.row("SELECT nickname,play_role,schedule,message FROM esports_guild_join_requests WHERE guild_id=? AND discord_id=?",g.id,quem);
+  assert.deepEqual({...r},{nickname:"Ana",play_role:"Suporte",schedule:"noite",message:"oi time"});
+  // Emoji composto no apelido continua inteiro.
+  profiles.saveProfile(id,"free-fire",{nickname:"Rei \u2764\ufe0f\u200d\ud83d\udd25",ingameId:"123456"});
+  assert.equal(profiles.profile(id,"free-fire").nickname,"Rei \u2764\ufe0f\u200d\ud83d\udd25");
+});
+
+test("chat: nome gravado antes da limpeza aparece sem controles de direção",()=>{
+  const id=user();
+  const username=community.account(id).username;
+  store.run("UPDATE user_accounts SET display_name=? WHERE discord_id=?","\u202emoc.eplog",id);
+  assert.equal(social.displayName(id,null),"moc.eplog");
+  store.run("UPDATE user_accounts SET display_name=? WHERE discord_id=?","\u202e\u202c",id);
+  assert.equal(social.displayName(id,null),username);
+  store.run("INSERT INTO player_profiles(discord_id,game_id,nickname) VALUES(?,?,?)",id,"valorant","\u202eapelido\u202c");
+  assert.equal(social.displayName(id,"valorant"),"apelido");
+});

@@ -34,7 +34,8 @@ const PLANS=Object.freeze([
   {id:"livre",name:"Livre",rank:0},
   {id:"pro",name:"Pro",rank:1}
 ]);
-const planById=Object.fromEntries(PLANS.map(p=>[p.id,p]));
+// Sem protótipo (auditoria, 2026-12-06): "constructor", "__proto__" e "toString" não são plano.
+const planById=Object.freeze(Object.assign(Object.create(null),Object.fromEntries(PLANS.map(p=>[p.id,p]))));
 // Planos antigos (Elite) e campeonatos marcados 'elite' contam como Pro.
 const normalTier=t=>t==="elite"?"pro":String(t||"");
 

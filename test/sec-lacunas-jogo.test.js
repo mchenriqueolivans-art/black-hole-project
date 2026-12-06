@@ -107,3 +107,15 @@ test("/jogo/constructor e /jogo/__proto__ dão 404 (não 500)",async()=>{
   assert.equal(visitor.status,404);
   assert.equal((await realFetch(base+"/jogo/valorant",{redirect:"manual"})).status,200);
 });
+
+test("plano de guilda: 'constructor', '__proto__' e 'toString' não são plano",()=>{
+  const gt=require("../src/guild-teams");
+  const dono="8500000000000000099";
+  community.syncDiscordProfile({id:dono,username:"plano99",global_name:"Plano 99"});
+  const g=community.createGuild(dono,"Guilda Plano","GPLN","","free-fire").guild;
+  for(const p of ["constructor","__proto__","toString","hasOwnProperty","valueOf"])
+    assert.throws(()=>gt.subscribe(g.id,dono,p),/Plano inválido/,p);
+  assert.equal(gt.tierName("constructor"),"");
+  assert.equal(gt.tierName("pro"),"Pro");
+  assert.equal(gt.plan(g.id).id,"livre");
+});

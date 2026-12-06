@@ -32,11 +32,12 @@ function requireGameId(gameId){
 function touch(discordId,now=Date.now()){if(ID.test(String(discordId)))seen.set(String(discordId),now);}
 function isOnline(discordId,now=Date.now()){const t=seen.get(String(discordId));return Boolean(t&&now-t<ONLINE_MS);}
 
+// Sem controles de direção (auditoria, 2026-12-06): um nome gravado antes da limpeza não aparece invertido no chat.
 function displayName(discordId,gameId){
   const p=gameId?store.row("SELECT nickname FROM player_profiles WHERE discord_id=? AND game_id=?",String(discordId),gameId):null;
-  if(p&&p.nickname)return p.nickname;
+  if(p&&semDirecao(p.nickname).trim())return semDirecao(p.nickname).trim();
   const a=community.account(discordId);
-  return a?(a.display_name||a.username||"Jogador"):"Jogador";
+  return a?(semDirecao(a.display_name).trim()||semDirecao(a.username).trim()||"Jogador"):"Jogador";
 }
 function person(discordId,gameId){
   const a=community.account(discordId)||{discord_id:String(discordId)};
@@ -290,16 +291,23 @@ const KEEP_MS=48*60*60*1000;     // dono (2026-12-02): mensagens somem sozinhas 
 const INVITE_TTL=KEEP_MS;        // convite de guilda pelo chat vale o mesmo tempo da mensagem
 // Links só de sites conhecidos: golpe e convite de outro servidor ficam de fora.
 // Reforço mínimo (auditoria, 2026-12-06), com a mesma lista de finais e de sites. O texto é conferido como veio
-// (igual antes) e, só para conferir, também normalizado como o navegador lê um endereço: NFKC (letra de largura
-// cheia vira normal), os pontos U+3002, U+FF0E e U+FF61 viram ".", "\" vira "/" e os invisíveis
-// (Default_Ignorable_Code_Point: U+200B, U+202E, U+FE0F, U+3164...) removidos e trocados por espaço. Barra se
-// qualquer jeito acusar: nada que barrava antes passa. O endereço também acaba em pontuação ou emoji: "golpe.com,",
-// "golpe.com." e "golpe.com!" barram como "golpe.com agora" já barrava; "algo.função" continua passando.
+// (igual antes) e também como o navegador lê um endereço, só para conferir:
+// - letra disfarçada vira a normal: largura cheia, letra matemática estilizada e letra em círculo (NFKC só nesses
+//   blocos; o ordinal U+00BA/U+00AA e o expoente U+00B2 fazem parte da conversa, como em "1o.Pro" com o ordinal);
+// - os códigos %XX viram o caractere ("golpe%2ecom"), como o navegador faz no endereço;
+// - os pontos U+3002, U+FF0E e U+FF61 viram "." e "\" vira "/";
+// - os invisíveis (Default_Ignorable_Code_Point: U+200B, U+202E, U+FE0F, U+3164...) são removidos e trocados por espaço.
+// Barra se qualquer jeito acusar: nada que barrava antes passa. O endereço também acaba em pontuação ou emoji:
+// "golpe.com," e "golpe.com." barram como "golpe.com agora" já barrava; "algo.função" continua passando.
 const SAFE_HOSTS=["blackholecup.com.br","youtube.com","youtu.be","twitch.tv","tiktok.com","instagram.com","x.com","twitter.com","kick.com"];
 const LINK=/(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|xyz|ly|me|br|app|site|link|shop|top|ru|cc|tv|be|co|info|online|store|click|live|biz|gl|to|vip|pro|fun))(?![\p{L}\p{M}\p{N}_-])/gu;
 const INVISIBLE=/\p{Default_Ignorable_Code_Point}/gu;
+const DISFARCE=/[\u2024\u2460-\u24ff\ufe52\uff01-\uff5e\u{1d400}-\u{1d7ff}\u{1f100}-\u{1f1ff}]/gu;
+const PERCENT=/(?:%[0-9a-f]{2})+/gi;
+const decodePercent=run=>{try{return decodeURIComponent(run);}catch{return run;}};
 function checkLinks(text){
-  const base=String(text).normalize("NFKC").toLowerCase().replace(/[。．｡]/g,".").replace(/\\/g,"/");
+  const base=String(text).replace(PERCENT,decodePercent).replace(DISFARCE,c=>c.normalize("NFKC")).toLowerCase()
+    .replace(/[\u3002\uff0e\uff61]/g,".").replace(/\\/g,"/");
   for(const variant of [String(text).toLowerCase(),base.replace(INVISIBLE,""),base.replace(INVISIBLE," ")])
     for(const m of variant.matchAll(LINK)){
       const host=m[1];

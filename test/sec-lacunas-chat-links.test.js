@@ -1,6 +1,7 @@
 "use strict";
 // Auditoria (2026-12-06, lacunas A5): o filtro de links do chat se contornava com vírgula ou ponto no fim, barra
-// invertida, pontos de outras escritas (U+3002, U+FF0E e U+FF61), letras de largura cheia e caracteres invisíveis.
+// invertida, pontos de outras escritas (U+3002, U+FF0E e U+FF61), letras de largura cheia, letras estilizadas, códigos
+// %XX e caracteres invisíveis.
 // Decisão final (revisão 3): fica o filtro de produção, com a mesma lista de finais e de sites liberados, e só um
 // reforço mínimo. Estes testes provam que: nenhuma frase das revisões muda de resultado; nada que a produção
 // barrava passa; pontuação ou emoji no fim só barra o que já barrava com espaço; e os contornos agora barram.
@@ -174,7 +175,108 @@ const ATAQUES_REVISAO_3=[
   "golpe.com.","golpe.com,","bit.ly","bit.do","t.me","wa.me","rb.gy","mailto:x@golpe.com","freenitro.app","dsc.gg/abc",
   "t.co/abc","cutt.ly/abc","is.gd/x"
 ];
-
+// Revisão final (2026-12-06): frases novas dos revisores (r3-a/lista.js e lista2.js), com ordinal e expoente
+// colados no ponto ("1\u00ba.Pro", "1\u00aa.Gg", "50m\u00b2.Top"), sem espaço depois do ponto, horário, placar e emoji.
+const FRASES_REVISAO_4=[
+  "Fiquei em 1\u00ba.Pro próximo vou com tudo","Ficamos em 2\u00ba.Me chama pra revanche","Terminei em 3\u00ba.To feliz demais","Pegamos 1\u00ba.Top demais",
+  "Ganhamos a 1\u00aa.Gg","Foi minha 1\u00aa.Live","4\u00ba.Pro ano que vem a gente ganha","Tô em 1\u00ba.Online agora",
+  "fiquei em 2\u00ba.Br inteiro jogando","1\u00ba.Top 1 do servidor","quem ficou em 1\u00ba?Pro mim foi vcs","Fui o 1\u00ba.Me add",
+  "3\u00aa.To indo","na 2\u00aa.Live eu chamo vc","5\u00ba.Pro lobby","Pegamos o 2\u00ba.Vip ainda?",
+  "1\u00ba.Fun demais o campeonato","Ficamos em 1\u00ba.Co-op é outro nível","fui 1\u00ba.Tv mostrou ate","9\u00ba.Pro top 10 serve",
+  "Ficamos em 2\u00ba. Pro próximo vamos melhor","Fiquei em 1\u00ba lugar.Top demais","1\u00ba lugar!","2\u00aa queda foi nossa",
+  "Sala n\u00ba 5","N\u00ba.Me fala o numero da sala","ganhei em 1\u00ba.Gg ez","Cheguei em 4\u00aa.To jogando bem",
+  "2\u00aa.Feira tem treino","o 1\u00ba.Do ranking","Pera.Já volto","Vlw.Até amanhã",
+  "Blz.Fechou","Kkk.Mano do céu","Tmj.Abraço","Oi.Tudo certo?",
+  "Bora.Vamo vamo","Ok.Entendi","Perdi.Mas foi bom","Ganhamos.Que jogo",
+  "Calma.Respira","Sério.Não acredito","Nossa.Que bala","Valeu.Até",
+  "Show.Partiu","Aff.Caiu de novo","Partiu.Lobby","Jogamos.Ganhamos",
+  "Morri.Revive aí","Foi.Mal galera","treino às 20h30.Não falta","jogo 19:45 hoje",
+  "começa 21.00 em ponto","placar 2x1.Foi apertado","13-11.Virada histórica","16x14 no overtime",
+  "3.0 de kd","kd 1.8.Melhorando","fiz 2.500 de dano","0.5 de sensi",
+  "sensi 45.Dpi 800","jogo amanhã 10.30","partida de 1.5h","as 22.15 a gente entra",
+  "placar 4:2 pra nós","fim de jogo 7.3 pra eles","Partiu ranked \u{1f525}","GG \u{1f3c6} merecido",
+  "foi mal \u{1f605} caí","bora \u{1f4aa}","hahaha \u{1f602}\u{1f602}","top \u{1f51d}",
+  "bom dia \u2600\ufe0f","boa noite \u{1f319}","te amo time \u2764\ufe0f","\u{1f1e7}\u{1f1f7} Brasil no topo",
+  "\u{1f440} quem tá on?","\u270c\ufe0f fui","\u{1f60e} easy","\u{1f64f} valeu",
+  "\u{1f3ae} bora jogar","\u{1f480} morri","Ótimo jogo!","Ação total.É isso",
+  "Atenção.Começa já","Óbvio.Né","Jogão.Épico","Até.Mais",
+  "Você.É bom","Pô.Tá difícil","Fé.Vamo","Já.Já",
+  "Será.Que vai?","Também.Quero","Café.Volto já","Lá.Na base",
+  "Ninguém.Responde","Só.Mais uma","vc vem?","pq n?",
+  "tbm quero","dps eu vejo","mlk é brabo","slk que clutch",
+  "papo reto","é nóis","tmj sempre","sdds",
+  "cmg ninguém pode","oxe","vish","eita",
+  "pfv me ajuda","obg galera","vdd","msm coisa",
+  "ngm on?","qnd começa?","tlgd?","fml",
+  "nmrl kkk","pdc","dmr","vsf",
+  "vtnc kkk","kkkkkkkkkkkkkk","ksksksksk","hauhauhauha",
+  "meu nick é \ua9c1Lucas\ua9c2","nick: BH\u2022Lucas","add: Lucas\u3164","meu nick: \u3164LUCAS\u3164BR",
+  "nick TOP\u31641\u3164BR","\u1d38\u1d58\u1d9c\u1d43\u02e2 é meu nick","sou o \u{1d40b}\u{1d42e}\u{1d41c}\u{1d41a}\u{1d42c}","\u{1d401}\u{1d428}\u{1d41a} \u{1d427}\u{1d428}\u{1d422}\u{1d42d}\u{1d41e}",
+  "\u1d4f\u1d4f\u1d4f\u1d4f\u1d4f","\u1d52\u1d4f","(\uff61\u25d5\u203f\u25d5\uff61)","(\u256f\u00b0\u25a1\u00b0\uff09\u256f\ufe35 \u253b\u2501\u253b",
+  "\u00af\\_(\u30c4)_/\u00af","\u0295\u2022\u1d25\u2022\u0294","(\u0ca5\ufe4f\u0ca5)","\u30fd(\u2022\u203f\u2022)\u30ce",
+  "Vamos?Sim!","Ok,ok.Bora","Pronto!Entrei","Fechou;vamo",
+  "Sim...com certeza","Não!!!","O quê?!","Hã??",
+  "E aí,blz?","Quem?Eu?","Bora!Bora!","Partiu-ranked",
+  "Pra-ontem","Bem-vindo!","Pode-se dizer que sim","Pré-temporada",
+  "Pós-jogo","anti-cheat ligado","Quem ganhou(nós)","(rs)",
+  "[AFK]","{teste}","*suspira*","~ok~",
+  "\"top\"","'gg'","-_-","^^",
+  "<3 vcs","=D","xD","XD",
+  "D:","v1.0.8","update 2.3.1","patch 14.23",
+  "build 1.16.0","hermes 1.0.7","hidra 1.16.1","ram 16.0gb",
+  "fps 144.0","ping 12.5ms","r$ 1.500,00","R$1.000",
+  "1.000.000 de visualizações","00.00","99.9%","12.12.2026",
+  "06/12/2026","10 Dez","5 Jan","alguém sabe como muda a sensi?",
+  "quanto custa a inscrição?","o campeonato é grátis?","qual o horário da final?","meu time precisa de mais 1",
+  "eu jogo de sniper e entry","quero entrar numa guilda","como faço pra criar guilda?","o pix caiu?",
+  "já paguei","vou pagar amanhã","minha conta bugou","não consigo logar",
+  "esqueci a senha do jogo","me passa o id da sala","senha da sala é 1234","entra na call",
+  "sai da call","to sem fone","mic ruim hoje","minha net caiu",
+  "voltei","demorou","bora logo","acabou o tempo",
+  "foi por pouco","quase","na próxima","boa sorte a todos",
+  "fair play sempre","respeita o adversário","nada de hack aqui","anti-cheat é obrigatório?",
+  "Valeu.Me!","Bora.To!","Fim.Top!","Ok.Pro!",
+  "Partiu.Live!","Gg.Gg!","Sim.Me,","Fala.Me.",
+  "Ganhamos.Top!!","Isso.Pro.","meu email é joao@gmail","me chama no zap",
+  "segue no insta @joao","yt: canal do joão","twitch: joaogamer","meu discord: joao#1234",
+  "discord joao.gg_","insta: joao_top","tiktok @joao.br_","nick joao.pro_",
+  "Parabéns pelo 1\u00ba lugar!","Fomos 2\u00ba.Mas valeu","2\u00ba.Lugar é o primeiro perdedor","1\u00ba.Lugar garantido",
+  "Fiquei em 3\u00ba.Bora treinar","Somos 1\u00ba.Br","1\u00ba.Br do ranking","3\u00ba.Online ainda?",
+  "1\u00aa.Partida foi tensa","2\u00aa.Queda foi nossa","3\u00aa.Info: começa 20h","Fiquei em 10\u00ba.Pro mim tá ótimo",
+  "1\u00ba.Me segue","2\u00ba.Co-op","em 6\u00ba.To chateado","1\u00ba.Click e já era",
+  "Somos o 1\u00ba.App novo hein","Casa de 50m\u00b2.Top demais","x\u00b2.Me ajuda na lição","fiz 2\u00b3.Pro professor",
+  "\u00bd.Pro time","\u1d4f\u1d4f\u1d4f.\u1d50\u1d49 \u1d9c\u02b0\u1d43\u1d50\u1d43","\u1d57\u1d52\u1d56","\u02e2\u1d49\u02b3\u2071\u1d52?",
+  "\u1d52\u1d4f.\u1d47\u1d52\u02b3\u1d43","às 20h.Top","20h.Me chama","21h30.Bora",
+  "às 19h.Pro treino","começa 22h!","3x1!","13x11!!",
+  "placar: 2x0.","kkkk.Top!","Rsrs.Me!","Haha.Pro.",
+  "Gg.Wp!","Ez.Gg!","Gg.Ez.","Vlw.Tmj!",
+  "Fui.Tchau!","Blz.Pro!","Ok.To!","rs",
+  "kk","Ah.Tá","Hm.Ok","Uai.Sô",
+  "Bah.Tchê","Égua.Mano","Oxente.Mainha","Arretado.Demais",
+  "Massa.Véi","top!","top.","top,",
+  "Top?","Me?","Pro?","Live?",
+  "Gg?","Vip?","Online?","foi.top",
+  "foi top","jogo top","partida top","gg ez",
+  "ggs","ggwp","wp","gl",
+  "hf","rlx","suave","de boa",
+  "tranquilo","sussa","partiu","bora",
+  "simbora","vambora","já é","10 Dez",
+  "5 Jan","12 Dez às 20h","dia 15.Top","sábado.Live",
+  "domingo.Pro treino","seg.Ter.Qua","9h.Me acorda","https://youtu.be/abc?t=10",
+  "https://www.twitch.tv/videos/123","https://blackholecup.com.br/jogo/freefire","youtube.com/@canal","https://www.youtube.com/shorts/abc",
+  "https://www.tiktok.com/@time.br/video/1","https://www.instagram.com/reel/abc/","https://kick.com/canal","https://x.com/user/status/1",
+  "https://twitter.com/user","o nome do time é Black.Hole","guilda BH.Pro","time Los.Pro",
+  "tag [TOP]","clã TOP1","squad #1","sala 3.Pro",
+  "mapa Bermuda.Top","modo CS.Top","rank Mestre.Top"
+];
+// Ordinal e expoente colados no ponto antes de palavra que é final da lista: conversa normal, passa.
+const ORDINAIS=["Fiquei em 1\u00ba.Pro próximo vou com tudo","Ganhamos a 1\u00aa.Gg","Foi minha 1\u00aa.Live",
+  "Casa de 50m\u00b2.Top demais","x\u00b2.Me ajuda na lição","3\u00aa.Info: começa 20h","Tô em 1\u00ba.Online agora",
+  "1\u00ba.Br do ranking","Fui o 1\u00ba.Me add","Cheguei em 4\u00aa.To jogando bem","1\u00ba.Pro, próximo","2\u00ba.Gg!",
+  "Nível 2\u00b3.Top"];
+// "%" na conversa normal continua passando (só %XX que forma endereço barra).
+const PERCENTUAL=["50% de desconto","100%","Rendeu 100%.Top demais","ganhei 30%off hoje","subiu 5%.Me avisa","%de",
+  "taxa de 10%a.m.","50%de desconto","bateria 15%ok"];
 const FRASES=[...LINKS_OK,...CONVERSA,...FRASES_REVISAO,...LINKS_DE_FORA,...FRASES_REVISAO_3,...FRASES_COM_CAMINHO];
 
 // Contornos que o reforço fecha (antes passavam).
@@ -195,7 +297,13 @@ const CONTORNOS=[
   "https://golpe\udb40\udc7f.xyz/premio","discord\u200b.gg/abc","discord.gg\u200b/abc",
   // Brancos que parecem espaço (U+3164, U+FFA0, U+115F, U+1160) dos dois lados do endereço.
   "golpe\u3164.com","golpe\uffa0.com","golpe\u115f.com","golpe\u1160.com","golpe.com\u3164agora","golpe.com\uffa0agora",
-  "golpe.com\u115fagora","golpe.com\u1160agora"
+  "golpe.com\u115fagora","golpe.com\u1160agora",
+  // Códigos %XX no endereço (o navegador lê "golpe%2ecom" como golpe.com).
+  "https://golpe%2ecom/premio","https://pix-gratis.c%6fm/resgate","https://golpe.%63om/premio",
+  "https://golpe%E3%80%82com/premio","golpe%2Egg/x","acesse golpe%2ecom agora",
+  // Letra matemática estilizada e letra em círculo (o navegador lê como letra normal).
+  "\u{1d420}\u{1d428}\u{1d425}\u{1d429}\u{1d41e}.\u{1d41c}\u{1d428}\u{1d426}","\u24d6\u24de\u24db\u24df\u24d4.\u24d2\u24de\u24dc",
+  "https://\u{1d420}\u{1d428}\u{1d425}\u{1d429}\u{1d41e}.\u{1d42d}\u{1d428}\u{1d429}/x"
 ];
 // Links dos sites liberados continuam passando, também com pontuação no fim ou escritos de outro jeito.
 const LIBERADOS=[
@@ -208,10 +316,22 @@ const ACENTO=["Erro.Função não existe","Isso.Proíbe trapaça","algo.função
   "1\u00ba.lugar","ganhamos a 3\u00aa queda!","boa \u2764\ufe0f\u200d\ud83d\udd25 time"];
 const PONTUACAO=[",",".","!","?",")",";",":","'","\"","\u2026","\u{1f525}","%","*"];
 
+// Diferença aceita: um caractere de pontuação ou emoji que a produção não via como fim de endereço (trocado por
+// espaço), ou um invisível (removido ou trocado por espaço), e a produção barra o texto assim.
+const PONTO_OU_EMOJI=/[^\p{L}\p{M}\p{N}_\-\/?#:\s]/u,INVISIVEL=/\p{Default_Ignorable_Code_Point}/u;
+const explicada=text=>{
+  const cs=Array.from(text);
+  const com=(i,troca)=>prodBarra(cs.slice(0,i).join("")+troca+cs.slice(i+1).join(""));
+  return cs.some((c,i)=>(PONTO_OU_EMOJI.test(c)&&com(i," "))||(INVISIVEL.test(c)&&(com(i,"")||com(i," "))));
+};
+
 test("as frases das revisões têm o mesmo resultado do filtro de produção",()=>{
   assert.ok(FRASES.length>=420);
   const diferentes=FRASES.filter(text=>barra(text)!==prodBarra(text));
   assert.deepEqual(diferentes,[]);
+  // Frases novas da revisão final: a única diferença aceita é a explicada (ver explicada()).
+  assert.ok(FRASES_REVISAO_4.length>=350);
+  assert.deepEqual(FRASES_REVISAO_4.filter(text=>barra(text)!==prodBarra(text)&&!(barra(text)&&explicada(text))),[]);
 });
 test("nada que o filtro de produção barrava passa",()=>{
   const ataques=[...ATAQUES,...ATAQUES_REVISAO_3,...CONTORNOS];
@@ -241,6 +361,13 @@ test("pontuação ou emoji no fim só barra o que a produção já barrava com e
 });
 test("links dos sites liberados passam, também com pontuação no fim ou escritos de outro jeito",()=>{
   assert.deepEqual(LIBERADOS.filter(barra),[]);
+});
+test("ordinal e expoente colados no ponto não viram link (\"1\u00ba.Pro\", \"50m\u00b2.Top\")",()=>{
+  assert.deepEqual(ORDINAIS.filter(barra),[]);
+  assert.deepEqual(ORDINAIS.filter(prodBarra),[]);
+});
+test("\"%\" na conversa normal não vira link",()=>{
+  assert.deepEqual(PERCENTUAL.filter(barra),[]);
 });
 test("acento ou emoji depois do ponto não vira link",()=>{
   assert.deepEqual(ACENTO.filter(barra),[]);
