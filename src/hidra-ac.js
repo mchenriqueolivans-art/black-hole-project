@@ -1184,6 +1184,7 @@ function addFindings(device,body,{now=Date.now()}={}){
       // v1.11: limpeza de rastros durante a análise da staff vira grave (e média com o jogo aberto).
       ({severity,label,detail}=weighCleanup(fresh,code,severity,label,detail,now));
       ({severity,detail}=pcContext(fresh,code,severity,label,detail));
+      ({severity,label,detail}=nearContext(code,f?.data,severity,label,detail));
       // Falso alarme que ensina (Fase 1): a staff marcou "não avisar mais" → só anota, como informativo.
       // Nunca durante a análise da staff; nunca em achado forte ou do próprio app (canLearn).
       if(severity!=="info"&&!/^Durante a análise/.test(label)){
@@ -1239,6 +1240,27 @@ function flood(device,what,now=Date.now()){
   catch(error){console.error("[HIDRA] excesso:",error.message);}
 }
 /** Campos estruturados de um achado (protocolo v1.4): objeto plano, até 20 chaves, texto até 300. */
+/*
+ * Dono, 2026-12-06 (python.exe x blender-mcp.exe acusados como "cheat recompilado"): o app compara QUAISQUER dois
+ * programas sem assinatura; lançadores do Python, instaladores etc. são quase iguais por natureza. Só vale alerta
+ * quando um dos dois já é cheat conhecido (marcado pela staff, LOLDrivers malicioso ou 5+ antivírus no VirusTotal);
+ * senão fica só anotado (informativo), fora dos Alertas e do Suspeito.
+ */
+function knownCheatSha(sha){
+  const v=String(sha||"").toLowerCase();
+  if(!/^[a-f0-9]{64}$/.test(v))return false;
+  if(store.row("SELECT 1 x FROM hidra_signatures WHERE kind='hash' AND value=? AND removed_at IS NULL",v))return true;
+  try{if(require("./hidra-loldrivers").lookup(v)?.malicious)return true;}catch{/* lista fora */}
+  try{const r=require("./hidra-virustotal").resultOf(v);if(r?.status==="ok"&&r.malicious>=require("./hidra-virustotal").MIN_ALERT)return true;}catch{/* sem VirusTotal */}
+  return false;
+}
+function nearContext(code,data,severity,label,detail){
+  if(code!=="FINGERPRINT_NEAR"||severity==="info")return {severity,label,detail};
+  const a=data&&typeof data==="object"?data:{};
+  if(knownCheatSha(a.sha_a)||knownCheatSha(a.sha_b))
+    return {severity:severity==="high"?"high":"medium",label:"Parecido com um cheat conhecido",detail};
+  return {severity:"info",label,detail:clip(detail+" — nenhum dos dois é cheat conhecido",300)};
+}
 function cleanData(raw){
   const out={};
   if(!raw||typeof raw!=="object"||Array.isArray(raw))return out;

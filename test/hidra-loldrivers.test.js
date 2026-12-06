@@ -54,3 +54,14 @@ test("driver só vulnerável: aviso médio, sem pedir arquivo ao cofre",()=>{
   assert.equal(r.known,1);assert.ok(!r.banned);
   assert.equal(store.row("SELECT 1 x FROM hidra_samples WHERE sha256=?",VUL),undefined);
 });
+
+test("cheat recompilado: dois programas comuns parecidos só anotam; parecido com cheat conhecido alerta",()=>{
+  const p=pc();
+  const near=(a,b,detail)=>({code:"FINGERPRINT_NEAR",severity:"medium",label:"Cheat recompilado ou renomeado",detail,data:{sha_a:a,sha_b:b}});
+  hidra.addFindings(p.device(),{findings:[near(hex("py1"),hex("py2"),"venv\Scripts\blender-mcp.exe quase igual a venv\Scripts\python.exe")]});
+  let rows=hidra.findings({status:"all",discordId:p.id}).filter(f=>f.code==="FINGERPRINT_NEAR");
+  assert.equal(rows.length,1);assert.equal(rows[0].severity,"info");
+  hidra.addFindings(p.device(),{findings:[near(hex("novo"),MAL,"menu2.exe quase igual a mau.sys")]});
+  rows=hidra.findings({status:"all",discordId:p.id}).filter(f=>f.code==="FINGERPRINT_NEAR"&&f.severity==="medium");
+  assert.equal(rows.length,1);assert.equal(rows[0].label,"Parecido com um cheat conhecido");
+});
