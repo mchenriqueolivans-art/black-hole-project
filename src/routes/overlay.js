@@ -187,22 +187,25 @@ const FORMATOS={h:"Deitado 16:9",v:"Em pé 9:16"};
 const MINUTOS=[1,2,3,5,10,15,20,30,45,60];
 const HORA=/^([01]\d|2[0-3]):[0-5]\d$/;
 // Fundos (o 1 é o Split que o dono escolheu; os outros 4 são novos). Ver overlay.css.
-const FUNDOS=[[1,"Split","Arte do produto na metade direita, que troca junto com a carta."],
-  [2,"Órbita","Buraco negro grande girando à direita."],
-  [3,"Nebulosa","Nuvens de nebulosa roxa e ciano se mexendo devagar."],
-  [4,"Synthwave","Chão de grade neon e o buraco negro como sol no horizonte."],
-  [5,"Hiperespaço","Estrelas passando em velocidade de dobra."],
-  // 6 a 15: candidatos novos, pensados para a live em pé (celular)
-  [6,"Vórtice","Espiral girando em volta do buraco negro no alto."],
-  [7,"Aurora","Cortinas de luz roxa e verde balançando."],
-  [8,"Queda","Poeira de estrelas caindo no buraco negro embaixo."],
-  [9,"Planeta","Curva de um planeta com o buraco negro nascendo atrás."],
-  [10,"Túnel","Anéis vindo na sua direção, como entrar no buraco."],
-  [11,"Pulso","Ondas saindo do buraco negro como um radar."],
-  [12,"Eclipse","Disco preto com coroa dourada brilhando."],
-  [13,"Meteoros","Riscos de luz cruzando o céu na diagonal."],
-  [14,"Tático","Grade de HUD com uma linha de varredura."],
-  [15,"Anel de luz","Anel de Einstein brilhando em volta do buraco."]];
+// [número, nome, descrição, formatos]: "h" só deitado, "v" só em pé (celular), "hv" nos dois.
+const FUNDOS=[[1,"Split","Arte do produto na metade direita, que troca junto com a carta.","hv"],
+  [2,"Órbita","Buraco negro grande girando à direita.","h"],
+  [3,"Nebulosa","Nuvens de nebulosa roxa e ciano se mexendo devagar.","h"],
+  [4,"Synthwave","Chão de grade neon e o buraco negro como sol no horizonte.","h"],
+  [5,"Hiperespaço","Estrelas passando em velocidade de dobra.","h"],
+  [6,"Meteoros","Riscos de luz cruzando o céu na diagonal.","v"],
+  // 7 a 16: candidatos novos para a live em pé
+  [7,"Galáxia","Braços de uma galáxia girando devagar atrás do card.","v"],
+  [8,"Céu estrelado","Estrelas grandes piscando em camadas.","v"],
+  [9,"Fumaça","Fumaça roxa subindo do pé da tela.","v"],
+  [10,"Cidade neon","Prédios com janelas acesas e o buraco negro no céu.","v"],
+  [11,"Glitch","Linhas de TV e faixas coloridas falhando.","v"],
+  [12,"Ondas","Linhas de neon ondulando no pé da tela.","v"],
+  [13,"Cristais","Cristais brilhantes subindo e girando.","v"],
+  [14,"Plasma","Manchas de cor se misturando como lâmpada de lava.","v"],
+  [15,"Chuva digital","Colunas de luz caindo, estilo código.","v"],
+  [16,"Bokeh","Bolhas de luz desfocadas flutuando.","v"]];
+const fundoServe=(n,fmt)=>FUNDOS.some(([v,,,f])=>v===n&&f.includes(fmt));
 const FUNDO_PADRAO=1;
 // Layouts prontos (as posições ficam no ui/overlay.js). Em pé usa A ou B.
 const LAYOUTS=[["A","Clássico"],["B","Central"],["C","Invertido"],["D","Rodapé"],["E","Cartas no centro"]];
@@ -262,7 +265,8 @@ function lerCena(sp){
   const fmt=Object.hasOwn(FORMATOS,sp.get("fmt")||"")?sp.get("fmt"):"h";
   const ate=HORA.test(sp.get("ate")||"")?sp.get("ate"):"";
   const min=ate?0:inteiro(sp.get("min"),0,180,0);
-  const fundo=inteiro(sp.get("fundo"),1,FUNDOS.length,FUNDO_PADRAO);
+  const fundoPedido=inteiro(sp.get("fundo"),1,FUNDOS.length,FUNDO_PADRAO);
+  const fundo=fundoServe(fundoPedido,fmt)?fundoPedido:FUNDO_PADRAO;
   const layout=LAYOUTS.some(([id])=>id===sp.get("layout"))?sp.get("layout"):"A";
   const anuncio=sp.get("anuncio")==="0"?0:inteiro(sp.get("anuncio"),8,600,20);
   // Rede ligada = parâmetro presente (pode vir sem texto: aparece só o ícone e o nome).
@@ -292,7 +296,7 @@ function fundoHtml(fundo,{ambos}){
     ${quer(3)?`<div class="bh-sc-neb"><i></i><i></i><i></i></div>`:""}
     ${quer(4)?`<div class="bh-sc-synth"><i class="bh-sc-chao"></i><i class="bh-sc-horizonte"></i></div>`:""}
     ${quer(5)?`<div class="bh-sc-warp"><i></i><i></i></div>`:""}
-    ${ambos||fundo>=6?`<div class="bh-sc-fx">${"<i></i>".repeat(6)}</div>`:""}
+    ${ambos||fundo>=6?`<div class="bh-sc-fx">${"<i></i>".repeat(8)}</div>`:""}
     <div class="bh-sc-stars"></div>
     <div class="bh-sc-bh"><i class="bh-sc-halo"></i><i class="bh-sc-core"></i><span class="bh-sc-diskwrap"><i class="bh-sc-disk"></i></span></div>
     ${quer(1)?`<div class="bh-sc-arte">${ARTES.map(([id,img])=>`<img data-arte="${id}" src="${assetUrl(img)}" alt="" decoding="async">`).join("")}</div>`:""}
@@ -349,8 +353,8 @@ const celularUi=()=>`<div class="bh-celular" data-celular hidden aria-hidden="tr
 </div>`;
 const opcoesHtml=(lista,atual)=>lista.map(([valor,texto])=>`<option value="${h(valor)}"${String(valor)===String(atual)?" selected":""}>${h(texto)}</option>`).join("");
 const campo=(label,conteudo,extra="")=>`<label class="bh-ovs-field"${extra}><span>${h(label)}</span>${conteudo}</label>`;
-const botoesRadio=(nome,lista,atual,classe="bh-ovs-modelos")=>`<div class="${classe}">${lista.map(([v,t,desc])=>
-  `<label title="${h(desc?`${t}: ${desc}`:t)}"><input type="radio" name="${h(nome)}" value="${h(v)}"${String(v)===String(atual)?" checked":""} data-nome="${h(t)}"><span>${h(v)}</span></label>`).join("")}</div>`;
+const botoesRadio=(nome,lista,atual,classe="bh-ovs-modelos")=>`<div class="${classe}">${lista.map(([v,t,desc,so])=>
+  `<label title="${h(desc?`${t}: ${desc}`:t)}"${so&&so!=="hv"?` data-so="${h(so)}"`:""}><input type="radio" name="${h(nome)}" value="${h(v)}"${String(v)===String(atual)?" checked":""} data-nome="${h(t)}"><span>${h(v)}</span></label>`).join("")}</div>`;
 
 function generatorPage(req,session){
   const {page}=require("../../web/components/index");

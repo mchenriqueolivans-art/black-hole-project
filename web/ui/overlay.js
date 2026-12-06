@@ -286,7 +286,18 @@
   const ajustarAltura=()=>gerador.style.setProperty("--ovs-top",Math.max(0,gerador.getBoundingClientRect().top+scrollY)+"px");
   ajustarAltura();addEventListener("resize",ajustarAltura);
 
+  // Fundos que só existem deitado ou só em pé: esconde os do outro formato e, se o marcado
+  // sumiu, volta para o 1.
+  const filtrarFundos=()=>{
+    const fmt=form.querySelector("input[name=fmt]:checked")?.value==="v"?"v":"h";
+    form.querySelectorAll("label[data-so]").forEach(l=>{
+      l.hidden=l.dataset.so!==fmt;
+      const i=l.querySelector("input");
+      if(l.hidden&&i.checked){const um=form.querySelector(`input[name="${i.name}"][value="1"]`);if(um)um.checked=true;}
+    });
+  };
   const ler=()=>{
+    filtrarFundos();
     const d=new FormData(form);
     const tempo=String(d.get("tempo")||"pre");
     let min="",ate="";
