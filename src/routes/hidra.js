@@ -14,7 +14,7 @@ const {URLSearchParams}=require("node:url");
 const {config}=require("../config");
 const hidra=require("../hidra-ac");
 const {createLimiter}=require("../rate-limit");
-const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers}=require("../http-kit");
+const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers,streamFiles}=require("../http-kit");
 
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
@@ -68,12 +68,7 @@ async function handleDevice(req,res,u){
       const inst=require("../hidra-atualizacao").startDownload(device);
       res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Length":String(inst.size),"Cache-Control":"no-store",
         "X-AC-Version":inst.version,"X-AC-Sha256":inst.sha256,"X-Robots-Tag":"noindex"}));
-      (async()=>{
-        try{for(const file of inst.files){
-          for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
-        }res.end();}
-        catch(error){console.error("[HIDRA] atualização:",error.message);res.destroy();}
-      })();
+      streamFiles(res,inst.files,"[HIDRA] atualização:");
       return true;
     }
     if(req.method!=="POST")throw new hidra.HidraError(405,"method","Use POST.");
@@ -150,12 +145,7 @@ async function handleMember(req,res,u,session){
     res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',
       "Content-Length":String(inst.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex"}));
     // Um arquivo só ou os pedaços em ordem, um depois do outro (a hospedagem aceita até 10 MB por arquivo).
-    (async()=>{
-      try{for(const file of inst.files){
-        for await(const chunk of fs.createReadStream(file)){if(!res.write(chunk))await new Promise(r=>res.once("drain",r));}
-      }res.end();}
-      catch(error){console.error("[HIDRA] download:",error.message);res.destroy();}
-    })();
+    streamFiles(res,inst.files,"[HIDRA] download:");
     return true;
   }
   // /hidra/codigo e /hidra/desconectar saíram com a página antiga: o código vem da sala e o app tem "Desconectar este PC".
