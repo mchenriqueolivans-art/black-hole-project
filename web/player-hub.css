@@ -92,10 +92,17 @@
 .bh-ph-handle-row{display:flex;align-items:center;border:1px solid var(--bh-line-strong,rgba(167,139,250,.3));border-radius:12px;overflow:hidden;background:rgba(0,0,0,.35)}
 .bh-ph-handle-row span{padding:0 .1rem 0 .85rem;color:var(--bh-violet-mute);white-space:nowrap;font-size:var(--bh-text-sm)}
 .bh-ph-handle-row .bh-input{border:0;background:transparent;min-width:0;padding-left:0}
-.bh-ph-live{display:flex;gap:1rem;align-items:center;margin-top:var(--bh-space-5);padding-top:var(--bh-space-5);border-top:1px solid var(--bh-line)}
+.bh-ph-live{display:flex;gap:1rem;align-items:flex-start;margin-top:var(--bh-space-5);padding-top:var(--bh-space-5);border-top:1px solid var(--bh-line)}
 .bh-ph-qr{flex:none;width:120px;height:120px;padding:8px;border-radius:12px;background:#fff}
 .bh-ph-url{display:block;word-break:break-all;font-weight:700;color:#fff;font-size:var(--bh-text-lg)}
 .bh-ph-live-btns{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
+/* Overlay Live (2026-12-06): o botão abre o link do OBS logo abaixo. */
+.bh-ph-ov{margin-top:.75rem}
+.bh-ph-ov>summary{list-style:none;cursor:pointer;display:inline-flex}
+.bh-ph-ov>summary::-webkit-details-marker{display:none}
+.bh-ph-ov-body{display:grid;gap:.5rem;margin-top:.75rem;padding:1rem;border:1px solid var(--bh-line);border-radius:12px;max-width:560px}
+.bh-ph-ov-body p{margin:0}
+.bh-ph-ov-steps{margin:.25rem 0 0;padding-left:1.2rem;color:var(--bh-muted,#a1a1aa);font-size:var(--bh-text-sm);display:grid;gap:.2rem}
 .bh-ph-clicks{display:grid;gap:.55rem;margin:0;padding:0;list-style:none}
 .bh-ph-clicks li{display:grid;grid-template-columns:minmax(0,9rem) 1fr auto;align-items:center;gap:.75rem;font-size:var(--bh-text-sm)}
 .bh-ph-clicks span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--bh-violet-soft)}

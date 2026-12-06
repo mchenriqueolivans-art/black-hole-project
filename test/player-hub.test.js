@@ -129,6 +129,13 @@ test("links: só https, até 6, e a página pública conta visita e clique (o do
   assert.equal(qr.status,200);
   assert.match(qr.headers.get("content-type"),/svg/);
   assert.equal((await realFetch(base+"/@ninguem.aqui")).status,404);
+  // Overlay Live do jogador (dono, 2026-12-06): QR da página /@nick e as 4 frases dele.
+  const ov=await (await realFetch(base+"/overlay/divulgacao?u=jogador.um")).text();
+  assert.match(ov,/\/@jogador\.um<\/p>/);
+  assert.match(ov,/Me ajude como criador/);
+  assert.ok(ov.includes("Acesse meu perfil e todas minhas redes"));
+  const ovNone=await (await realFetch(base+"/overlay/divulgacao?u=ninguem.aqui")).text();
+  assert.doesNotMatch(ovNone,/Me ajude como criador/,"@ que não existe cai no overlay normal");
 });
 
 test("medalhas: Fundador na frente (só se tiver), Criador, Perfil completo e Setup; máximo 3 na faixa",async()=>{
