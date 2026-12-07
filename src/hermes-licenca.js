@@ -23,7 +23,10 @@ const {config}=require("./config");
 
 const DAY=86400000;
 const PLAN_DAYS=Object.freeze({"hermes-15-dias":15,"hermes-30-dias":30,"hermes-3-meses":90,"hermes-6-meses":180,"hermes-1-ano":365});
-const PLAN_NAME=Object.freeze({"hermes-15-dias":"15 dias","hermes-30-dias":"30 dias","hermes-3-meses":"3 meses","hermes-6-meses":"6 meses","hermes-1-ano":"1 ano"});
+// HERMES MAX (dono, 2026-12-06): vitalício. Fim fixo bem longe (o app recebe um número, nunca "infinito").
+const LIFETIME_SLUGS=new Set(["hermes-max"]);
+const LIFETIME_END=Date.UTC(9999,11,31);
+const PLAN_NAME=Object.freeze({"hermes-max":"HERMES MAX","hermes-15-dias":"15 dias","hermes-30-dias":"30 dias","hermes-3-meses":"3 meses","hermes-6-meses":"6 meses","hermes-1-ano":"1 ano"});
 const RECEIPT_DAYS=7;
 // Janela de arrependimento (7 dias, CDC art. 49): com compra paga há menos de 7 dias o recibo vale só 24 h, para um
 // reembolso não deixar o app aberto offline por mais uma semana.
@@ -58,9 +61,11 @@ function purchasedUntil(orders){
   let end=0,plan="";
   for(const o of orders){
     const days=PLAN_DAYS[o.slug];
-    if(!days)continue;
+    const lifetime=LIFETIME_SLUGS.has(o.slug);
+    if(!days&&!lifetime)continue;
     const paid=parseTime(o.paid_at||o.created_at);
     if(!Number.isFinite(paid))continue;
+    if(lifetime||end===LIFETIME_END){end=LIFETIME_END;plan="hermes-max";continue;}
     end=Math.max(end,paid)+days*DAY;
     plan=o.slug;
   }
@@ -75,7 +80,7 @@ const accountRow=discordId=>store.row("SELECT * FROM hermes_accounts WHERE disco
 function inRefundWindow(orders,now){
   let last=NaN;
   for(const o of orders){
-    if(!PLAN_DAYS[o.slug])continue;
+    if(!PLAN_DAYS[o.slug]&&!LIFETIME_SLUGS.has(o.slug))continue;
     const paid=parseTime(o.paid_at||o.created_at);
     if(Number.isFinite(paid))last=Number.isFinite(last)?Math.max(last,paid):paid;
   }
@@ -384,5 +389,17 @@ function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}
   return true;
 }
 
-module.exports={HermesError,PLAN_DAYS,RECEIPT_DAYS,REFUND_WINDOW,SHORT_RECEIPT,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
+/** Dias de bônus (afiliado HH): somam ao que a conta já tem. Com licença vitalícia não muda nada. */
+function addBonusDays(discordId,days,{actor="afiliados",now=Date.now()}={}){
+  const id=String(discordId);
+  const n=Math.trunc(Number(days));
+  const current=licenseOf(id,now);
+  if(current.endsAt>=LIFETIME_END||!(n>=1&&n<=3650))return {endsAt:current.endsAt};
+  const base=Math.max(Number(accountRow(id)?.granted_until||0),current.endsAt||0,now);
+  touchAccount(id,{granted_until:base+n*DAY},now);
+  store.audit("hermes.bonus",id,actor,JSON.stringify({dias:n}));
+  return {endsAt:base+n*DAY};
+}
+
+module.exports={HermesError,PLAN_DAYS,LIFETIME_SLUGS,LIFETIME_END,addBonusDays,RECEIPT_DAYS,REFUND_WINDOW,SHORT_RECEIPT,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
   issueReceipt,publicKeyBase64,resetKeyCache,signText,authorizeDevice,createLoginCode,activate,renew,logout,adminList,activeCount,adminAction,profile,licenseView,accountId};
