@@ -129,4 +129,10 @@
   var qr=root.querySelector("[data-aff-qr]");
   var open=root.querySelector('[data-bh-open="aff-qr"]');
   if(qr&&open)open.addEventListener("click",function(){if(!qr.getAttribute("src"))qr.setAttribute("src",qr.getAttribute("data-src"));});
+  // Boas-vindas do afiliado do Hermes (dono, 2026-12-07): abre sozinha depois de aceitar os termos.
+  var welcome=document.querySelector("[data-aff-welcome]");
+  if(welcome&&typeof welcome.showModal==="function"){
+    try{welcome.showModal();}catch(e){}
+    try{history.replaceState(null,"",location.pathname+"#hh");}catch(e){}
+  }
 })();

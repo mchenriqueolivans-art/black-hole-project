@@ -242,7 +242,6 @@ function referralsPage(session,{flash="",error=""}={}){
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
     <header class="bh-aff-head"><span class="bh-aff-eyebrow">Meu perfil</span><h1>Afiliados</h1></header>
-    ${flash==="hermes"?`<p class="bh-aff-flash" role="status">Pronto: você é afiliado do Hermes. O seu código e o seu link já estão liberados.</p>`:""}
     ${flash==="ok"?`<p class="bh-aff-flash" role="status">Saque pedido. A organização paga via Pix em até ${h(referrals.PAYOUT_DAYS)}.</p>`:""}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
 
@@ -311,6 +310,17 @@ ${hhAccepted?hhFull:hhGate}
   </div>
   ${dock}
   ${infoDialogs.join("")}
+  ${flash==="hermes"&&hhAccepted?`<dialog class="bh-modal bh-aff-welcome" id="aff-bemvindo" aria-labelledby="aff-bv-t" data-aff-welcome data-lenis-prevent>
+    <div class="bh-aff-bv">
+      <div class="bh-aff-bv-confete" aria-hidden="true">${"<i></i>".repeat(18)}</div>
+      <div class="bh-aff-bv-selo" aria-hidden="true"><span class="bh-aff-bv-anel"></span><span class="bh-aff-bv-anel is-2"></span><b>%</b></div>
+      <span class="bh-aff-eyebrow">Hermes Optimizer AI</span>
+      <h2 id="aff-bv-t">Bem-vindo, afiliado!</h2>
+      <p>O seu código já está liberado. Cada venda com ele rende <b>${rate}%</b> para você.</p>
+      <span class="bh-aff-bv-code">@${h(hh.code)}</span>
+      <button type="button" class="bh-aff-cta" data-bh-close>Ver meu link</button>
+    </div>
+  </dialog>`:""}
   <dialog class="bh-modal bh-aff-dialog bh-aff-qr" id="aff-qr" aria-labelledby="aff-qr-title" data-lenis-prevent>
     <div class="bh-aff-form">
       <h2 id="aff-qr-title">QR code do seu convite</h2>

@@ -463,3 +463,48 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-aff-faq .bh-aff-plans th,.bh-aff-faq .bh-aff-plans td{padding:.45rem .3rem;white-space:normal}
 .bh-modal.bh-aff-info{max-width:none;width:min(38rem,calc(100vw - 2rem))}
 .bh-aff-faq .bh-aff-plans th:first-child{white-space:nowrap}
+
+/* Boas-vindas do afiliado do Hermes (dono, 2026-12-07): selo pulsando, anéis abrindo e confete. */
+.bh-modal.bh-aff-welcome{max-width:none;width:min(26rem,calc(100vw - 2rem));padding:0;overflow:hidden;border-radius:1.5rem;border:1px solid rgba(196,181,253,.45);color:#fff;
+  background:radial-gradient(90% 60% at 50% 0,rgba(124,58,237,.55),transparent 70%),linear-gradient(170deg,#1d1238,#0b0716);box-shadow:0 40px 120px -30px rgba(124,58,237,.9)}
+.bh-modal.bh-aff-welcome::backdrop{background:rgba(5,3,12,.75);backdrop-filter:blur(8px)}
+.bh-aff-welcome[open]{animation:bh-bv-entra .55s cubic-bezier(.2,1.4,.4,1)}
+.bh-aff-bv{position:relative;display:flex;flex-direction:column;align-items:center;gap:.6rem;padding:2.2rem 1.6rem 1.8rem;text-align:center}
+.bh-aff-bv h2,.bh .bh-aff-bv h2{margin:.1rem 0 0;font-size:1.7rem;line-height:1.1;font-stretch:115%;
+  background:linear-gradient(90deg,#fff,#d8ccff 40%,#fff 60%,#c4b5fd);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bh-bv-brilho 3s linear infinite}
+.bh-aff-bv p{margin:0;color:#d6d0e8;font-size:.92rem;line-height:1.5}
+.bh-aff-bv .bh-aff-eyebrow{color:#c4b5fd}
+.bh-aff-bv-code{margin:.3rem 0 .6rem;padding:.45rem .9rem;border-radius:.7rem;font-weight:900;letter-spacing:.02em;background:rgba(124,58,237,.25);border:1px dashed rgba(196,181,253,.6)}
+.bh-aff-bv .bh-aff-cta{min-width:12rem}
+.bh-aff-bv-selo{position:relative;display:grid;place-items:center;width:5.2rem;height:5.2rem;margin-bottom:.4rem}
+.bh-aff-bv-selo b{position:relative;display:grid;place-items:center;width:4.4rem;height:4.4rem;border-radius:50%;font-size:1.9rem;font-weight:900;color:#fff;
+  background:linear-gradient(160deg,#a78bfa,#6d28d9);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 0 40px rgba(167,139,250,.8);animation:bh-bv-pulo .9s .25s cubic-bezier(.2,1.6,.4,1) both,bh-bv-pulsa 2.4s 1.2s ease-in-out infinite}
+.bh-aff-bv-anel{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(196,181,253,.8);animation:bh-bv-anel 2.2s ease-out infinite}
+.bh-aff-bv-anel.is-2{animation-delay:1.1s}
+.bh-aff-bv-confete{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bh-aff-bv-confete i{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;opacity:0;animation:bh-bv-cai 2.6s linear infinite}
+.bh-aff-bv-confete i:nth-child(3n){background:#a78bfa}.bh-aff-bv-confete i:nth-child(3n+1){background:#facc15}.bh-aff-bv-confete i:nth-child(3n+2){background:#4ade80}
+.bh-aff-bv-confete i:nth-child(1){left:54%;animation-delay:0.37s;animation-duration:2.55s}
+.bh-aff-bv-confete i:nth-child(2){left:10%;animation-delay:0.74s;animation-duration:2.90s}
+.bh-aff-bv-confete i:nth-child(3){left:63%;animation-delay:1.11s;animation-duration:3.25s}
+.bh-aff-bv-confete i:nth-child(4){left:19%;animation-delay:1.48s;animation-duration:3.60s}
+.bh-aff-bv-confete i:nth-child(5){left:72%;animation-delay:1.85s;animation-duration:2.20s}
+.bh-aff-bv-confete i:nth-child(6){left:28%;animation-delay:2.22s;animation-duration:2.55s}
+.bh-aff-bv-confete i:nth-child(7){left:81%;animation-delay:2.59s;animation-duration:2.90s}
+.bh-aff-bv-confete i:nth-child(8){left:37%;animation-delay:0.36s;animation-duration:3.25s}
+.bh-aff-bv-confete i:nth-child(9){left:90%;animation-delay:0.73s;animation-duration:3.60s}
+.bh-aff-bv-confete i:nth-child(10){left:46%;animation-delay:1.10s;animation-duration:2.20s}
+.bh-aff-bv-confete i:nth-child(11){left:2%;animation-delay:1.47s;animation-duration:2.55s}
+.bh-aff-bv-confete i:nth-child(12){left:55%;animation-delay:1.84s;animation-duration:2.90s}
+.bh-aff-bv-confete i:nth-child(13){left:11%;animation-delay:2.21s;animation-duration:3.25s}
+.bh-aff-bv-confete i:nth-child(14){left:64%;animation-delay:2.58s;animation-duration:3.60s}
+.bh-aff-bv-confete i:nth-child(15){left:20%;animation-delay:0.35s;animation-duration:2.20s}
+.bh-aff-bv-confete i:nth-child(16){left:73%;animation-delay:0.72s;animation-duration:2.55s}
+.bh-aff-bv-confete i:nth-child(17){left:29%;animation-delay:1.09s;animation-duration:2.90s}
+.bh-aff-bv-confete i:nth-child(18){left:82%;animation-delay:1.46s;animation-duration:3.25s}
+@keyframes bh-bv-cai{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:1}100%{transform:translateY(30rem) rotate(540deg);opacity:0}}
+@keyframes bh-bv-entra{from{transform:scale(.85) translateY(20px);opacity:0}to{transform:none;opacity:1}}
+@keyframes bh-bv-pulo{from{transform:scale(0) rotate(-30deg)}to{transform:none}}
+@keyframes bh-bv-pulsa{0%,100%{box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 0 30px rgba(167,139,250,.6)}50%{box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 0 60px rgba(167,139,250,1)}}
+@keyframes bh-bv-anel{from{transform:scale(.8);opacity:1}to{transform:scale(1.9);opacity:0}}
+@keyframes bh-bv-brilho{to{background-position:-200% 0}}
