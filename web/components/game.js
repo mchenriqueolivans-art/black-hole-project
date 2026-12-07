@@ -275,38 +275,17 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   const upcoming=market?null:tournaments.filter(t=>t.status==="open"&&Date.parse(t.starts_at)>Date.now()).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
   // Nome comprido não quebra no meio da palavra ("SUPERH/ERO"): a letra diminui pela maior palavra.
   const nameFit=n=>{const w=Math.max(...String(n).split(/\s+/).map(x=>x.length));return w>10?"is-fit3":w>8?"is-fit2":w>6?"is-fit1":"";};
-  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k">Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b></a>`:"";
-  // TESTE da lateral (dono, 2026-12-07): ?lateral=1..10 troca o topo da barra; sem o parâmetro fica o de hoje.
-  const LV=/^(1\d|20|[1-9])$/.test(String(lateral))?String(lateral):"";
-  const heroSrc=h(assetUrl((HERO_ART[game.id]||{}).src||`images/jogo-${game.id}.webp`));
+  // Próxima copa (dono, 2026-12-07): cartão com a cor do jogo, ponto pulsando e o tempo em destaque.
+  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k"><i aria-hidden="true"></i>Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><span class="bh-gx-next-l">começa em</span><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b><span class="bh-gx-next-go" aria-hidden="true">→</span></a>`:"";
+  // Lateral do jogo (dono, 2026-12-07, modelo 5.10): a capa do jogo num cartão inclinado com a etiqueta
+  // (nome + tipo) colada embaixo, flutuando e com um brilho passando. Nada de texto por cima da arte.
+  // TESTE: ?lateral=1..10 troca a animação de quando o mouse passa no cartão. Sai quando o dono escolher.
+  const HV=/^(10|[1-9])$/.test(String(lateral))?String(lateral):"1";
   const crumb=`<nav class="bh-gt-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>`;
-  const nameBlock=`<div class="bh-lv-name">${crumb}<p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div>`;
-  const LVT={
-    "1":`<div class="bh-lv bh-lv1"><img class="bh-lv-cover" src="${art}" alt="" fetchpriority="high"><div class="bh-lv-row">${crumb}<span class="bh-gx-kicker">${h(String(game.type).split(" ")[0])}</span></div><h1 class="bh-visually-hidden">${h(game.name)}</h1></div>`,
-    "2":`<div class="bh-lv bh-lv2"><img class="bh-lv-blur" src="${art}" alt="">${nameBlock}</div>`,
-    "3":`<div class="bh-lv bh-lv3"><div class="bh-lv-band"><img src="${heroSrc}" alt="" fetchpriority="high"></div>${nameBlock}</div>`,
-    "4":`<div class="bh-lv bh-lv4"><span class="bh-lv-ring"><img src="${art}" alt="" fetchpriority="high"></span>${nameBlock}</div>`,
-    "5":`<div class="bh-lv bh-lv5"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div>${nameBlock}</div>`,
-    "6":`<div class="bh-lv bh-lv6"><div class="bh-lv-sq"><img src="${art}" alt="" fetchpriority="high"><span>${h(game.type)}</span></div>${nameBlock}</div>`,
-    "7":`<div class="bh-lv bh-lv7"><img class="bh-lv-ghost" src="${heroSrc}" alt=""><div class="bh-lv-mini"><img src="${art}" alt="" fetchpriority="high">${nameBlock}</div></div>`,
-    "8":`<div class="bh-lv bh-lv8"><div class="bh-lv-glass"><img src="${heroSrc}" alt="" fetchpriority="high"></div><h1 class="bh-lv-pill">${h(game.name)}</h1><div class="bh-lv-row">${crumb}</div></div>`,
-    "9":`<div class="bh-lv bh-lv9"><img class="bh-lv-corner" src="${art}" alt="" fetchpriority="high">${nameBlock}</div>`,
-    "10":`<div class="bh-lv bh-lv10"><div class="bh-lv-tagcard"><img src="${heroSrc}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "11":`<div class="bh-lv bh-lv5x v11"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "12":`<div class="bh-lv bh-lv5x v12"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "13":`<div class="bh-lv bh-lv5x v13"><div class="bh-lv-stack"><img class="is-back" src="${heroSrc}" alt=""><img src="${art}" alt="" fetchpriority="high"></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "14":`<div class="bh-lv bh-lv5x v14"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "15":`<div class="bh-lv bh-lv5x v15"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "16":`<div class="bh-lv bh-lv5x v16"><div class="bh-lv-side"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "17":`<div class="bh-lv bh-lv5x v17"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "18":`<div class="bh-lv bh-lv5x v18"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "19":`<div class="bh-lv bh-lv5x v19"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
-    "20":`<div class="bh-lv bh-lv5x v20"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div><div class="bh-lv-row">${crumb}</div></div>`};
-  const lateralTop=LV?LVT[LV]:`<div class="bh-gx-art"><img src="${art}" alt="" fetchpriority="high"><div class="bh-gx-name">
-      ${crumb}
-      <p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div></div>`;
-  const lvBar=lateral!==""?`<nav class="bh-lv-bar" aria-label="Teste da lateral"><span>Lateral</span>${["0","5","10","11","12","13","14","15","16","17","18","19","20"].map(n=>`<a href="/jogo/${h(game.id)}?lateral=${n}"${(LV||"0")===n?' aria-current="true"':""}>${n==="0"?"atual":+n>10?"5."+(n-10):n}</a>`).join("")}</nav>`:"";
-  const side=`${lvBar}<aside class="bh-gx-side${LV?" is-lv"+LV:""}">
+  const lateralTop=`<div class="bh-lv bh-lv5x v20 hv${HV}"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i><i class="bh-lv-halo" aria-hidden="true"></i></div><div class="bh-lv-row">${crumb}</div></div>`;
+  const HVN=["Endireita","3D","Pulo e brilho","Vira","Zoom na arte","Brilho rápido","Borda viva","Onda de luz","Etiqueta sobe","Tremidinha"];
+  const lvBar=lateral!==""?`<nav class="bh-lv-bar" aria-label="Teste da animação"><span>Mouse</span>${HVN.map((t,i)=>`<a href="/jogo/${h(game.id)}?lateral=${i+1}"${HV===String(i+1)?' aria-current="true"':""} title="${h(t)}">${i+1}</a>`).join("")}</nav>`:"";
+  const side=`${lvBar}<aside class="bh-gx-side">
 ${lateralTop}
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
       :`<p class="bh-gx-label">Campeonatos</p><ul class="bh-gt-types">${types}</ul>`}
