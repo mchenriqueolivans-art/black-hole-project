@@ -104,3 +104,40 @@ test("próprio código não vale; código desconhecido compra sem desconto; sem 
   assert.deepEqual([c.paid_cents,c.amount_cents,c.bonus_days],[3458,1037,10]);
   assert.equal(commissions(guest).length,0);
 });
+
+const licensing=require("../src/licensing");
+test("liberação: depois de 7 dias cai no saldo e dá os 10 dias, uma vez só; reembolso antes cancela",()=>{
+  const aff=user(),buyer=user(),other=user();fund(buyer,10000);fund(other,10000);
+  const code=hh.codeOf(aff);
+  wallet.buyWithWallet(buyer,"hermes-30-dias",{allowed,code});
+  const refunded=wallet.buyWithWallet(other,"hermes-30-dias",{allowed,code});
+  licensing.revokeForOrder(refunded.order,"reembolso");
+  const now=Date.now();
+  hh.settle(now);
+  assert.equal(commissions(aff)[1].status,"cancelada","reembolso dentro dos 7 dias cancela");
+  assert.equal(commissions(aff)[0].status,"a_liberar");
+  let b=referrals.balance(aff);
+  assert.equal(b.pending,985);assert.equal(b.available,0);
+  hh.settle(now+8*DAY);hh.settle(now+9*DAY);
+  b=referrals.balance(aff);
+  assert.equal(commissions(aff)[0].status,"liberada");
+  assert.equal(b.commissions,985);assert.equal(b.available,985);assert.equal(b.pending,0);
+  const end=lic.licenseOf(aff,now).endsAt;
+  assert.equal(end,now+18*DAY,"10 dias a partir da liberação (dia 8), sem dobrar");
+  const s=hh.summary(aff);
+  assert.deepEqual([s.code,s.sales,s.released,s.pending,s.bonusDays],[code,1,985,0,10]);
+});
+
+test("venda do Hidra registrada pela staff: 30% a liberar; cancelar só antes de liberar",()=>{
+  const aff=user();
+  const id=hh.recordHidraSale({code:hh.codeOf(aff),amountCents:100000,buyerLabel:"Liga X",actor:"staff"});
+  const c=store.row("SELECT * FROM affiliate_commissions WHERE id=?",id);
+  assert.deepEqual([c.product,c.amount_cents,c.status,c.bonus_days,c.buyer_label],["hidra",30000,"a_liberar",0,"Liga X"]);
+  assert.throws(()=>hh.recordHidraSale({code:"nao.existe",amountCents:1000,buyerLabel:"x",actor:"s"}),/Código não encontrado/);
+  assert.throws(()=>hh.recordHidraSale({code:hh.codeOf(aff),amountCents:0,buyerLabel:"x",actor:"s"}),/Valor/);
+  hh.cancel(id,"staff");
+  assert.equal(store.row("SELECT status FROM affiliate_commissions WHERE id=?",id).status,"cancelada");
+  const id2=hh.recordHidraSale({code:hh.codeOf(aff),amountCents:1000,buyerLabel:"Liga Y",actor:"staff"});
+  hh.settle(Date.now()+8*DAY);
+  assert.throws(()=>hh.cancel(id2,"staff"),/já foi liberada/);
+});

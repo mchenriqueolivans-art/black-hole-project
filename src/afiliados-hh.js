@@ -84,4 +84,78 @@ function recordSale(order,{buyerId,affiliateId=null,slug,now=Date.now()}){
   return Number(r.lastInsertRowid);
 }
 
-module.exports={normalize,codeOf,ownerOf,quote,recordSale,beneficiary,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};
+/**
+ * Fecha as comissões "a liberar" (idempotente; roda ao abrir saldo/painel):
+ * pedido reembolsado/cancelado ou gasto da carteira estornado → cancelada;
+ * passou dos 7 dias → liberada (entra no saldo) e o afiliado ganha os dias de bônus.
+ */
+function settle(now=Date.now()){
+  const hermes=require("./hermes-licenca");
+  store.run(`UPDATE affiliate_commissions SET status='cancelada',settled_at=CURRENT_TIMESTAMP
+    WHERE status='a_liberar' AND order_id IS NOT NULL AND (
+      EXISTS(SELECT 1 FROM orders o WHERE o.id=order_id AND o.status IN ('refunded','cancelled'))
+      OR EXISTS(SELECT 1 FROM wallet_spends w WHERE w.order_id=affiliate_commissions.order_id AND w.reverted_at IS NOT NULL))`);
+  const due=store.all("SELECT id,discord_id,bonus_days FROM affiliate_commissions WHERE status='a_liberar' AND release_at<=?",now);
+  for(const c of due){
+    store.tx(()=>{
+      if(!store.run("UPDATE affiliate_commissions SET status='liberada',settled_at=CURRENT_TIMESTAMP WHERE id=? AND status='a_liberar'",c.id).changes)return;
+      if(c.bonus_days>0)hermes.addBonusDays(c.discord_id,c.bonus_days,{actor:"afiliados",now});
+      store.audit("afiliado.liberada",null,c.discord_id,JSON.stringify({id:c.id}));
+    });
+  }
+  return due.length;
+}
+
+/** Venda do Hidra a organizador de fora, registrada pela staff (no Cofre): 30% para quem trouxe. */
+function recordHidraSale({code,amountCents,buyerLabel,actor,now=Date.now()}){
+  const aff=ownerOf(code);
+  if(!aff)throw new Error("Código não encontrado.");
+  const paid=Number(amountCents);
+  if(!Number.isSafeInteger(paid)||paid<100||paid>10000000)throw new Error("Valor da venda inválido (R$ 1 a R$ 100.000).");
+  const label=String(buyerLabel??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,80);
+  if(label.length<2)throw new Error("Informe quem comprou (organizador).");
+  const rate=RATE_PCT.hidra;
+  const r=store.run(`INSERT INTO affiliate_commissions(discord_id,buyer_label,product,paid_cents,rate_pct,amount_cents,release_at,actor)
+    VALUES(?,?,'hidra',?,?,?,?,?)`,aff,label,paid,rate,pct(paid,rate),now+HOLD_MS,String(actor||"staff"));
+  const id=Number(r.lastInsertRowid);
+  store.audit("afiliado.hidra",id,String(actor||"staff"),JSON.stringify({afiliado:aff,valor:paid,quem:label}));
+  return id;
+}
+
+/** Cancela uma comissão que ainda não foi liberada (venda desfeita). */
+function cancel(id,actor){
+  const c=store.row("SELECT status FROM affiliate_commissions WHERE id=?",Number(id));
+  if(!c)throw new Error("Comissão não encontrada.");
+  if(c.status==="liberada")throw new Error("Essa comissão já foi liberada.");
+  if(c.status==="cancelada")return false;
+  store.run("UPDATE affiliate_commissions SET status='cancelada',settled_at=CURRENT_TIMESTAMP,actor=? WHERE id=? AND status='a_liberar'",String(actor||"staff"),Number(id));
+  store.audit("afiliado.cancelada",Number(id),String(actor||"staff"),"");
+  return true;
+}
+
+/** Totais em centavos para o saldo: liberadas (entram no saldo) e a liberar (aparecem à parte). */
+function totals(discordId){
+  const r=store.row(`SELECT COALESCE(SUM(CASE WHEN status='liberada' THEN amount_cents END),0) released,
+    COALESCE(SUM(CASE WHEN status='a_liberar' THEN amount_cents END),0) pending FROM affiliate_commissions WHERE discord_id=?`,String(discordId));
+  return {released:Number(r.released),pending:Number(r.pending)};
+}
+
+/** O que a aba Hermes & Hidra mostra. */
+function summary(discordId){
+  settle();
+  const t=totals(discordId);
+  const k=store.row(`SELECT COUNT(*) sales,COALESCE(SUM(CASE WHEN status='liberada' THEN bonus_days END),0) days
+    FROM affiliate_commissions WHERE discord_id=? AND status!='cancelada'`,String(discordId));
+  const rows=store.all(`SELECT c.*,u.display_name buyer_name FROM affiliate_commissions c
+    LEFT JOIN user_accounts u ON u.discord_id=c.buyer_discord_id WHERE c.discord_id=? ORDER BY c.id DESC LIMIT 60`,String(discordId));
+  return {code:codeOf(discordId),released:t.released,pending:t.pending,sales:Number(k.sales),bonusDays:Number(k.days),rows};
+}
+
+/** Lista para o Cofre: vendas do Hidra e comissões ainda a liberar. */
+function staffList(){
+  return store.all(`SELECT c.*,u.display_name name,u.affiliate_code code FROM affiliate_commissions c
+    LEFT JOIN user_accounts u ON u.discord_id=c.discord_id
+    WHERE c.product='hidra' OR c.status='a_liberar' ORDER BY c.id DESC LIMIT 60`);
+}
+
+module.exports={normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};

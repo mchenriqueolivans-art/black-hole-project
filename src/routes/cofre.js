@@ -10,7 +10,7 @@ const COOKIE="bh_cofre";
 const EXTRA={"X-Robots-Tag":"noindex, nofollow, noarchive"};
 const OK=new Set(["senha-criada","aberto","saque-travado","saque-pago","saque-recusado","deposito-aceito","deposito-recusado","fechado","limpo"]);
 const ERR=new Set(["senha","travado","resolvido","invalido","fraca","diferente","sem-senha","negado","csrf",
-  "cancelado-jogador","sem-trava","ja-travado","estorno","saldo-negativo","mp-desligado","sem-pagamento","mp-erro","mp-recusado"]);
+  "hh-codigo","hh-venda","cancelado-jogador","sem-trava","ja-travado","estorno","saldo-negativo","mp-desligado","sem-pagamento","mp-erro","mp-recusado"]);
 
 function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
   const notFound=res=>errorPage(res,404,"Página não encontrada.");
@@ -77,6 +77,14 @@ function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
         const what=String(form.get("acao")||"");
         cofre.decideWithdrawal(current.userId,password,form.get("id"),what,reason);
         back(res,"ok",what==="iniciar"?"saque-travado":what==="pagar"?"saque-pago":"saque-recusado");return true;
+      }
+      if(action==="/hidra-venda"){
+        cofre.registerHidraSale(current.userId,password,{code:form.get("codigo"),amount:form.get("valor"),buyer:form.get("comprador")});
+        back(res,"ok","hidra-venda");return true;
+      }
+      if(action==="/comissao-cancelar"){
+        cofre.cancelCommission(current.userId,password,form.get("id"));
+        back(res,"ok","comissao-cancelada");return true;
       }
       if(action==="/deposito"){
         const what=String(form.get("acao")||"");

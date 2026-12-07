@@ -167,8 +167,12 @@ function balance(discordId){
   // Depósitos ainda na carência: contam para gastar, não para sacar.
   const held=Number(store.row(`SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE discord_id=? AND status='approved'
     AND COALESCE(approved_at,created_at)>datetime('now',?)`,discordId,`-${holdDays()} days`).v);
-  const available=earned+deposits-requested-paid-spent;
-  return {earned,deposits,requested,paid,spent,held,available,withdrawable:Math.max(0,available-held)};
+  // Comissões HH (Hermes + Hidra): liberadas entram no saldo; a liberar só aparecem à parte.
+  // settle() antes: comissão vencida entra e reembolsada sai, em qualquer lugar que leia o saldo (saque, cofre, carteira).
+  const hhMod=require("./afiliados-hh");hhMod.settle();
+  const hh=hhMod.totals(discordId);
+  const available=earned+hh.released+deposits-requested-paid-spent;
+  return {earned,commissions:hh.released,pending:hh.pending,deposits,requested,paid,spent,held,available,withdrawable:Math.max(0,available-held)};
 }
 
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */
