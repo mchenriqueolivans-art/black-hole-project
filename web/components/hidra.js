@@ -92,7 +92,7 @@ const STEPS=`<ol class="bh-dl-steps">
   <li><span>3</span><div><b>Cole o código no app</b><small>Pronto: o Hidra AC fica perto do relógio do Windows e trabalha sozinho.</small></div></li>
 </ol>`;
 /** A única página do Hidra AC para o jogador (dono, 2026-12-02): baixar + passos. Exige login com Discord. */
-function downloadPage({inst=null,ban=null}={}){
+function downloadPage({inst=null,ban=null,colab=false}={}){
   const ready=Boolean(inst);
   const mb=ready?Math.round(inst.size/1048576):0;
   return downloadShell(`<section class="bh-dl-card">${LOGO()}
@@ -104,6 +104,7 @@ function downloadPage({inst=null,ban=null}={}){
     <ul class="bh-dl-meta"><li>Windows 10 e 11 (64 bits)</li><li>Não mexe no jogo</li></ul>
     ${STEPS}
     <p class="bh-dl-note">Durante o campeonato o Hidra AC confere programas, serviços e aparelhos do PC e envia <b>prints da tela</b> para a organização (guardados por 7 dias). Não lê memória do jogo, arquivos pessoais, conversas nem senhas.</p>
+    ${colab?`<a class="bh-dl-note" href="/hidra/cofre"><b>Colaborador:</b> mandar arquivos para o cofre de cheats →</a>`:""}
     ${ready&&inst.sha256?`<details class="bh-dl-sha"><summary>Conferir o arquivo (SHA-256)</summary><code>${h(inst.sha256)}</code></details>`:""}
     </section>`);
 }

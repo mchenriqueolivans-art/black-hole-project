@@ -66,7 +66,7 @@ function cofreTab(session,back){
   const rows=V.list().map(r=>`<tr${r.auto_ban?' data-sev="high"':""}>
       <td><b>${h(r.name||"(sem nome)")}</b><small class="bh-hd-sub"><code class="bh-hd-hash" title="${h(r.sha256)}">${h(r.sha256.slice(0,16))}…</code>${r.size?" · "+h(size(r.size)):""}${r.signer?" · assinado: "+h(r.signer):""}</small></td>
       <td>${situation(r)}</td>
-      <td>${mark(r)}${r.reason==="pedido"||r.reason==="alerta"?`<small class="bh-hd-sub">${h(V.REASONS[r.reason])}</small>`:""}</td>
+      <td>${mark(r)}${r.reason==="pedido"||r.reason==="alerta"||r.reason==="colab"?`<small class="bh-hd-sub">${h(V.REASONS[r.reason])}</small>`:""}</td>
       <td>${r.holder?`<a href="/admin/hidra/jogador/${h(r.holder)}?aba=pc">${h(accountName(r.holder))}</a>`:"—"}<small class="bh-hd-sub">visto em ${Number(r.accounts||0)} conta(s)</small></td>
       <td>${actions(session,r,back)}</td></tr>`).join("");
   return panel("Resumo",head)

@@ -122,10 +122,80 @@ async function handleDevice(req,res,u){
   return true;
 }
 
+// ---- cofre colaborativo (dono, 2026-12-07) ----------------------------------------------------------
+const colabSendLimiter=createLimiter({limit:10});   // envios por pessoa, por minuto
+const colabAskLimiter=createLimiter({limit:120});   // consultas por pessoa, por minuto
+function colabFail(res,error){
+  const C=require("../hidra-colab");
+  if(error instanceof C.ColabError||error instanceof hidra.HidraError)
+    return json(res,error.status,{ok:false,erro:error.code,mensagem:error.message},error.status===429?{"Retry-After":"60"}:{});
+  console.error("[HIDRA] cofre colaborativo:",error&&error.message);
+  return json(res,500,{ok:false,erro:"interno",mensagem:"Falha no servidor. Tente de novo em instantes."});
+}
+/** API do cofre colaborativo (/api/cofre/*): chave pessoal no Authorization, sem cookie. */
+async function handleColabApi(req,res,u){
+  if(u.pathname!=="/api/cofre/enviar"&&u.pathname!=="/api/cofre/consulta")return false;
+  const C=require("../hidra-colab");
+  try{
+    const who=C.donoDaChave(req.headers.authorization);
+    if(!who)throw new C.ColabError(401,"chave","Chave inválida. Gere a sua em blackholecup.com.br/hidra/cofre e mande em Authorization: Bearer <chave>.");
+    if(!(await C.pode(who)))throw new C.ColabError(403,"sem_cargo","Esta chave é de quem não tem mais o cargo do cofre.");
+    if(u.pathname==="/api/cofre/consulta"){
+      if(!colabAskLimiter.hit("ask:"+who).ok)throw new C.ColabError(429,"calma","Muitas consultas. Espere um minuto.");
+      if(req.method==="GET")return json(res,200,{ok:true,...C.consultar(u.searchParams.get("sha256"))}),true;
+      if(req.method!=="POST")throw new C.ColabError(405,"metodo","Use GET ?sha256= ou POST com JSON.");
+      const body=await readJson(req);
+      return json(res,200,{ok:true,resultados:C.consultarVarios(Array.isArray(body?.sha256)?body.sha256:[body?.sha256])}),true;
+    }
+    if(req.method!=="POST")throw new C.ColabError(405,"metodo","Use POST com o arquivo no corpo.");
+    if(!colabSendLimiter.hit("send:"+who).ok)throw new C.ColabError(429,"calma","Muitos envios. Espere um minuto.");
+    const data=await readRaw(req,require("../hidra-cofre").MAX_BYTES);
+    const r=C.enviar(who,data,{name:u.searchParams.get("nome")||"",note:u.searchParams.get("nota")||"",via:"api"});
+    json(res,200,{ok:true,...r});return true;
+  }catch(error){colabFail(res,error);return true;}
+}
+/** Página /hidra/cofre (só quem tem o cargo): enviar arquivos, ver os próprios envios e a chave da API. */
+async function handleColabPage(req,res,u,session){
+  const p=u.pathname;
+  const C=require("../hidra-colab");
+  const view=require("../../web/components/hidra-colab");
+  if(!session){
+    if(req.method==="GET"){redirect(res,"/entrar?next="+encodeURIComponent("/hidra/cofre"));return true;}
+    json(res,401,{ok:false,mensagem:"Entre com o Discord de novo."});return true;
+  }
+  if(!(await C.pode(session.userId))){
+    if(req.method==="GET"){errorPage(res,403,"O cofre colaborativo é só para quem tem o cargo de colaborador do Hidra no Discord.");return true;}
+    json(res,403,{ok:false,mensagem:"Você não tem o cargo do cofre."});return true;
+  }
+  if(req.method==="GET"&&p==="/hidra/cofre"){send(res,200,view.page(session,{msg:u.searchParams.get("ok")||""}));return true;}
+  if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
+  if(p==="/hidra/cofre/enviar"){
+    try{
+      if(!sameCsrf(req.headers["x-csrf-token"],session.csrf)||req.headers["sec-fetch-site"]==="cross-site")throw new C.ColabError(403,"csrf","Sessão expirada. Recarregue a página.");
+      if(!colabSendLimiter.hit("send:"+session.userId).ok)throw new C.ColabError(429,"calma","Muitos envios. Espere um minuto.");
+      const data=await readRaw(req,require("../hidra-cofre").MAX_BYTES);
+      let name="",note="";
+      try{name=decodeURIComponent(String(req.headers["x-nome"]||""));note=decodeURIComponent(String(req.headers["x-nota"]||""));}catch{/* fica vazio */}
+      json(res,200,{ok:true,...C.enviar(session.userId,data,{name,note,via:"site"})});
+    }catch(error){colabFail(res,error);}
+    return true;
+  }
+  if(p==="/hidra/cofre/chave"){
+    const form=new URLSearchParams(await readBody(req,4000));
+    if(!sameCsrf(form.get("csrf"),session.csrf)){errorPage(res,403,"Token de formulário inválido ou sessão expirada.");return true;}
+    if(form.get("acao")==="apagar"){C.apagarChave(session.userId);redirect(res,"/hidra/cofre?ok=chave-apagada");return true;}
+    // A chave aparece uma vez só, nesta resposta (não vai para endereço nem para a auditoria).
+    const key=C.novaChave(session.userId);
+    send(res,200,view.page(session,{newKey:key}));return true;
+  }
+  errorPage(res,404,"Página não encontrada.");return true;
+}
+
 // ---- página do jogador --------------------------------------------------------------------------
 /** /hidra e ações do jogador. O portão do site já exigiu sessão. */
 async function handleMember(req,res,u,session){
   const p=u.pathname;
+  if(p==="/hidra/cofre"||p==="/hidra/cofre/enviar"||p==="/hidra/cofre/chave")return handleColabPage(req,res,u,session);
   const oldLink=p==="/hidra/baixar"||p.startsWith("/hidra/baixar/");
   if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/arquivo"&&!oldLink)return false;
   if(p==="/hidra/codigo"||p==="/hidra/desconectar"){redirect(res,"/hidra");return true;}
@@ -135,7 +205,7 @@ async function handleMember(req,res,u,session){
   if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/hidra"));return true;}
   // Só quem tem o cargo do Discord baixa (dono, 2026-12-02).
   if(!(await require("../hidra-acesso").podeBaixar(session.userId))){errorPage(res,403,"Você não tem acesso para baixar o Hidra AC.");return true;}
-  if(req.method==="GET"&&p==="/hidra"){send(res,200,view.downloadPage({inst:installer(),ban:hidra.activeBan({discordId:session.userId})}));return true;}
+  if(req.method==="GET"&&p==="/hidra"){send(res,200,view.downloadPage({inst:installer(),ban:hidra.activeBan({discordId:session.userId}),colab:await require("../hidra-colab").pode(session.userId)}));return true;}
   // Download: só com login do Discord; cada download vai para a auditoria.
   if(p==="/hidra/arquivo"){
     if(req.method!=="GET"){errorPage(res,405,"Método não permitido.");return true;}
@@ -332,4 +402,4 @@ async function handleAdmin(req,res,u,session){
   redirect(res,target);return true;
 }
 
-module.exports={handleDevice,handleMember,handleAdmin,installer,installerDir};
+module.exports={handleDevice,handleColabApi,handleMember,handleAdmin,installer,installerDir};

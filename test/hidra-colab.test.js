@@ -1,0 +1,115 @@
+"use strict";
+process.env.HIDRA_MIN_APP_VERSION="1.0.0";
+// Hidra AC (2026-12-07): cofre colaborativo — quem tem o cargo manda arquivos pelo site ou pela API e consulta o banco.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto");
+const {once}=require("node:events");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bhc-colab-")),"c.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";
+process.env.DISCORD_CLIENT_ID="1111111111111111111";
+process.env.DISCORD_CLIENT_SECRET="discord-fake-secret-for-testing";
+process.env.DISCORD_GUILD_ID="3333333333333333333";
+process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
+process.env.PUBLIC_BASE_URL="https://blackholecup-bot.squareweb.app";
+process.env.HIDRA_DATA_KEY=crypto.randomBytes(32).toString("hex");
+process.env.HIDRA_COLAB_POR_DIA="3";
+delete process.env.HIDRA_BLOB_KEY;
+delete process.env.VIRUSTOTAL_API_KEY;
+const owner="5555555555555555971";
+const colab="5555555555555555972";
+const other="5555555555555555973";
+process.env.HIDRA_OWNER_IDS=owner;
+const community=require("../src/community");
+const hidra=require("../src/hidra-ac");
+const ass=require("../src/hidra-assinaturas");
+const V=require("../src/hidra-cofre");
+const C=require("../src/hidra-colab");
+const store=require("../src/store");
+const {createHttp}=require("../src/http");
+
+let server,base,sColab,sOther;
+function signIn(id,name,admin){community.syncDiscordProfile({id,username:name,global_name:name,avatar:null});const s=community.newSession(id,admin);return {cookie:"winnerscup_session="+s.token,csrf:s.csrf};}
+function fakeExe(size=3000){const b=crypto.randomBytes(size);b[0]=0x4d;b[1]=0x5a;return b;}
+const sha256=b=>crypto.createHash("sha256").update(b).digest("hex");
+const api=(key,url,opt={})=>fetch(base+url,{...opt,headers:{...(key?{Authorization:"Bearer "+key}:{}),...(opt.headers||{})}});
+
+test.before(async()=>{
+  server=createHttp();if(!server.listening)await once(server,"listening");base="http://127.0.0.1:"+server.address().port;
+  sColab=signIn(colab,"Colab",false);sOther=signIn(other,"Outro",false);
+  C._teste.definir(id=>id===colab||id===owner);
+});
+test.after(()=>{C._teste.definir(null);server.close();});
+
+test("página: só quem tem o cargo entra; o envio pelo site guarda no cofre e mostra o veredito",async()=>{
+  assert.equal((await fetch(base+"/hidra/cofre",{headers:{Cookie:sOther.cookie}})).status,403);
+  const page=await fetch(base+"/hidra/cofre",{headers:{Cookie:sColab.cookie}});
+  assert.equal(page.status,200);
+  const html=await page.text();
+  assert.match(html,/Cofre de cheats/);assert.match(html,/cofre-colab\.js/);
+  const exe=fakeExe();
+  const bad=await fetch(base+"/hidra/cofre/enviar",{method:"POST",headers:{Cookie:sColab.cookie,"X-CSRF-Token":"0".repeat(64),"Content-Type":"application/octet-stream"},body:exe});
+  assert.equal(bad.status,403,"sem o token da sessão não entra");
+  const ok=await fetch(base+"/hidra/cofre/enviar",{method:"POST",headers:{Cookie:sColab.cookie,"X-CSRF-Token":sColab.csrf,"Content-Type":"application/octet-stream",
+    "X-Nome":encodeURIComponent("injetor fake.exe"),"X-Nota":encodeURIComponent("achei na telagem")},body:exe});
+  assert.equal(ok.status,200);
+  const d=await ok.json();
+  assert.equal(d.sha256,sha256(exe));assert.equal(d.veredito,"em_analise");
+  const row=store.row("SELECT status,reason,discord_id,name FROM hidra_samples WHERE sha256=?",sha256(exe));
+  assert.deepEqual({...row},{status:"stored",reason:"colab",discord_id:colab,name:"injetor fake.exe"});
+  const again=await fetch(base+"/hidra/cofre",{headers:{Cookie:sColab.cookie}});
+  const list=await again.text();
+  assert.match(list,/injetor fake\.exe/);assert.match(list,/achei na telagem/);assert.match(list,/Em análise/);
+  // Outra conta não vê os envios de ninguém nem consegue mandar.
+  const no=await fetch(base+"/hidra/cofre/enviar",{method:"POST",headers:{Cookie:sOther.cookie,"X-CSRF-Token":sOther.csrf},body:exe});
+  assert.equal(no.status,403);
+});
+
+test("API: chave pessoal, consulta pelo SHA-256 (uma ou várias) e envio; o arquivo nunca sai pela API",async()=>{
+  assert.equal((await api("","/api/cofre/consulta?sha256="+"a".repeat(64))).status,401);
+  assert.equal((await api("bhc_"+"x".repeat(43),"/api/cofre/consulta?sha256="+"a".repeat(64))).status,401);
+  const key=C.novaChave(colab);
+  const unknown=await(await api(key,"/api/cofre/consulta?sha256="+"b".repeat(64))).json();
+  assert.equal(unknown.veredito,"desconhecido");
+  const exe=fakeExe();
+  const sent=await api(key,"/api/cofre/enviar?nome=spoofer.exe&nota=teste",{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:exe});
+  assert.equal(sent.status,200);
+  const s=await sent.json();
+  assert.equal(s.sha256,sha256(exe));
+  assert.equal(store.row("SELECT via FROM hidra_colab_envios WHERE sha256=?",sha256(exe)).via,"api");
+  // A staff marca: a consulta vira cheat; Hacker confirmado vira cheat_confirmado.
+  ass.addSignature(owner,{kind:"hash",value:sha256(exe),label:"Spoofer X",severity:"high"});
+  const r1=await(await api(key,"/api/cofre/consulta?sha256="+sha256(exe))).json();
+  assert.equal(r1.veredito,"cheat");assert.equal(r1.fontes.hidra.rotulo,"Spoofer X");
+  assert.equal(JSON.stringify(r1).includes(colab),false,"nunca devolve quem mandou");
+  ass.addSignature(owner,{kind:"hash",value:sha256(exe),label:"Spoofer X",severity:"high",autoBan:true});
+  const batch=await(await api(key,"/api/cofre/consulta",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sha256:[sha256(exe),"c".repeat(64),"nao-e-hash"]})})).json();
+  assert.deepEqual(batch.resultados.map(x=>x.veredito),["cheat_confirmado","desconhecido","invalido"]);
+  // Gerar outra chave derruba a antiga.
+  const key2=C.novaChave(colab);
+  assert.equal((await api(key,"/api/cofre/consulta?sha256="+"b".repeat(64))).status,401);
+  assert.equal((await api(key2,"/api/cofre/consulta?sha256="+"b".repeat(64))).status,200);
+  // Perdeu o cargo: a chave para na hora.
+  C._teste.definir(id=>id===owner);
+  assert.equal((await api(key2,"/api/cofre/consulta?sha256="+"b".repeat(64))).status,403);
+  C._teste.definir(id=>id===colab||id===owner);
+  // Conta banida no Hidra não usa.
+  store.run("INSERT INTO hidra_bans(kind,discord_id,reason,created_by,created_at) VALUES('account',?,?,?,?)",colab,"teste",owner,Date.now());
+  assert.equal((await api(key2,"/api/cofre/consulta?sha256="+"b".repeat(64))).status,403);
+  store.run("UPDATE hidra_bans SET lifted_at=? WHERE discord_id=?",Date.now(),colab);
+});
+
+test("limite por dia e limpeza: envio de colaborador fica 90 dias; marcado fica para sempre",()=>{
+  const day=Date.now()+5*86400000;
+  for(let i=0;i<3;i++)C.enviar(owner,fakeExe(500),{name:"x"+i+".exe",now:day});
+  assert.throws(()=>C.enviar(owner,fakeExe(500),{name:"x.exe",now:day}),e=>e.status===429);
+  const keep=fakeExe(800);
+  const r=C.enviar(owner,keep,{name:"guardar.exe",now:day+2*86400000});
+  assert.equal(V.statusOf(r.sha256).status,"stored");
+  V.purge(day+2*86400000+40*86400000);
+  assert.equal(V.statusOf(r.sha256)?.status,"stored","40 dias: ainda está");
+  V.purge(day+2*86400000+91*86400000);
+  assert.equal(V.statusOf(r.sha256),null,"91 dias sem marca: sai");
+  assert.equal(V.statusOf(sha256(Buffer.alloc(0))),null);
+  assert.throws(()=>C.enviar(owner,Buffer.alloc(0),{name:"vazio"}),e=>e.status===400);
+});

@@ -1,0 +1,64 @@
+/*
+ * Hidra AC — cofre colaborativo (/hidra/cofre). Manda os arquivos um por vez (corpo cru, sem formulário multipart)
+ * e mostra o veredito de cada um. Também o botão "Copiar" da chave da API.
+ */
+(function(){
+  "use strict";
+  var LABEL={cheat_confirmado:"Hacker confirmado",cheat:"Cheat",driver_malicioso:"Driver malicioso",driver_vulneravel:"Driver vulnerável",
+    suspeito:"Suspeito",em_analise:"Em análise",sem_deteccao:"Sem detecção",desconhecido:"Desconhecido"};
+  var MAX=16*1024*1024;
+  var form=document.getElementById("bh-colab-send");
+  var input=document.getElementById("bh-colab-file");
+  var note=document.getElementById("bh-colab-nota");
+  var out=document.getElementById("bh-colab-progress");
+  var meta=document.querySelector('meta[name="bh-csrf"]');
+  var drop=form&&form.querySelector(".bh-colab-drop");
+  var busy=false,sent=0;
+
+  function line(name,text,cls){
+    var li=document.createElement("li");
+    var b=document.createElement("b");b.textContent=name;
+    var s=document.createElement("small");s.textContent=text;
+    li.appendChild(b);li.appendChild(s);if(cls)li.className=cls;
+    out.appendChild(li);return s;
+  }
+  function send(file){
+    var status=line(file.name,"Enviando…","is-wait");
+    if(file.size>MAX){status.textContent="Maior que 16 MB: não dá para mandar.";status.parentNode.className="is-bad";return Promise.resolve();}
+    if(!file.size){status.textContent="Arquivo vazio.";status.parentNode.className="is-bad";return Promise.resolve();}
+    return fetch("/hidra/cofre/enviar",{method:"POST",credentials:"same-origin",body:file,headers:{
+      "Content-Type":"application/octet-stream","X-CSRF-Token":meta?meta.content:"",
+      "X-Nome":encodeURIComponent(file.name).slice(0,600),"X-Nota":encodeURIComponent(note?note.value:"").slice(0,1200)}})
+      .then(function(r){return r.json().catch(function(){return {ok:false,mensagem:"Resposta estranha do site ("+r.status+")."};});})
+      .then(function(d){
+        if(!d||!d.ok){status.textContent=(d&&d.mensagem)||"Não deu para mandar.";status.parentNode.className="is-bad";return;}
+        sent++;
+        status.textContent=(d.ja_tinha?"Já estava no cofre · ":"Guardado · ")+(LABEL[d.veredito]||d.veredito)+" · "+(d.texto||"");
+        status.parentNode.className=/cheat|malicioso/.test(d.veredito)?"is-bad":"is-ok";
+      })
+      .catch(function(){status.textContent="Sem conexão. Tente de novo.";status.parentNode.className="is-bad";});
+  }
+  function run(files){
+    if(busy||!files||!files.length)return;
+    busy=true;out.textContent="";sent=0;
+    var list=Array.prototype.slice.call(files,0,20),i=0;
+    (function next(){
+      if(i>=list.length){busy=false;if(sent)line("Pronto","Recarregue a página para ver na lista de envios.","is-ok");return;}
+      send(list[i++]).then(next);
+    })();
+  }
+  if(form&&input&&out&&window.fetch){
+    form.addEventListener("submit",function(e){e.preventDefault();run(input.files);});
+    if(drop){
+      ["dragenter","dragover"].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.add("is-over");});});
+      ["dragleave","drop"].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.remove("is-over");});});
+      drop.addEventListener("drop",function(e){if(e.dataTransfer&&e.dataTransfer.files)run(e.dataTransfer.files);});
+    }
+  }
+  var copy=document.querySelector("[data-copy]");
+  if(copy)copy.addEventListener("click",function(){
+    var el=document.getElementById(copy.getAttribute("data-copy"));
+    if(!el||!navigator.clipboard)return;
+    navigator.clipboard.writeText(el.textContent).then(function(){copy.textContent="Copiada";});
+  });
+})();
