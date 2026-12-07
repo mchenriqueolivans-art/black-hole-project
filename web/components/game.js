@@ -305,7 +305,7 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
       <div class="bh-gx-foot">${codeBox}</div>`;
   }
   return `<section class="bh-gx" id="campeonatos">${side}
-    <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}><img class="bh-gx-bg" src="${art}" alt="" aria-hidden="true"><div class="bh-gx-in">${main}</div></div></section>`;
+    <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}><div class="bh-gx-fx" aria-hidden="true"><span></span><span></span><span></span></div><div class="bh-gx-in">${main}</div></div></section>`;
 }
 
 function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
