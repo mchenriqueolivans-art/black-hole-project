@@ -1,76 +1,114 @@
 "use strict";
 /*
- * Loja · Pacotes e caixas (dono, 2026-12-07, layout 3 "Cartas altas"). Cinco caixas: Comum R$ 1, Incomum R$ 5,
- * Rara R$ 10, Épica R$ 15 e Lendária R$ 20. POR ENQUANTO É SÓ VISUAL: o botão abre uma demonstração da abertura e
- * não cobra nada (o dono escolheu assim até decidir como confirmar 18+ — caixa paga com prêmio aleatório é vedada a
- * menores pela Lei 15.211/2025). Sem Pix dentro: prêmio em dinheiro numa caixa paga vira aposta.
- * Prêmio de Hermes iria para "Meus itens" e só começaria a contar quando a pessoa ativasse.
+ * Loja · Pacotes e caixas (dono, 2026-12-07).
+ * Vitrine: layout 3 "Cartas altas" (Comum R$ 1 · Incomum R$ 5 · Rara R$ 10 · Épica R$ 15 · Lendária R$ 20).
+ * Abrir: tela cheia no estilo "caixa no palco" (layout 1) → roleta (layout 2) → resultado (layout 3).
+ * POR ENQUANTO É SÓ VISUAL: o sorteio roda no navegador, nada é cobrado nem guardado (o dono escolheu assim até
+ * decidir como confirmar 18+ — caixa paga com prêmio aleatório é vedada a menores pela Lei 15.211/2025).
+ * Sem Pix dentro: prêmio em dinheiro numa caixa paga vira aposta.
  */
 const {html:h,money}=require("../../src/security");
+const {assetUrl}=require("../../src/static-assets");
 
+const RAR={c:{name:"Comum",color:"#60a5fa"},r:{name:"Rara",color:"#a855f7"},e:{name:"Épica",color:"#ec4899"},
+  l:{name:"Lendária",color:"#ef4444"},x:{name:"Especial",color:"#facc15"}};
+/** Itens que podem sair. kind: bn banner, fr moldura, nm efeito no nome, hm Hermes. */
+const POOL=[
+  {t:"Banner",n:"Nebulosa",r:"c",k:"bn"},{t:"Banner",n:"Órbita",r:"c",k:"bn"},{t:"Moldura",n:"Neon",r:"c",k:"fr"},{t:"Moldura",n:"Gelo",r:"c",k:"fr"},
+  {t:"Moldura",n:"Fogo",r:"r",k:"fr"},{t:"Moldura",n:"Buraco negro",r:"r",k:"fr"},{t:"Nome",n:"Gradiente fogo",r:"r",k:"nm"},{t:"Hermes",n:"7 dias",r:"r",k:"hm",tag:"7 DIAS"},
+  {t:"Nome",n:"Glitch",r:"e",k:"nm"},{t:"Hermes",n:"15 dias",r:"e",k:"hm",tag:"15 DIAS"},{t:"Moldura",n:"Supernova",r:"e",k:"fr"},
+  {t:"Hermes",n:"30 dias",r:"l",k:"hm",tag:"30 DIAS"},{t:"Hermes",n:"3 meses",r:"l",k:"hm",tag:"3 MESES"},{t:"HERMES",n:"MAX",r:"x",k:"hm",tag:"MAX"}
+];
+/** Chance de cada raridade por caixa (%). Dentro da raridade, os itens dividem igual. */
 const BOXES=[
-  {id:"comum",name:"Comum",price:100,c:"#9ca3af",hi:"#e5e7eb",dk:"#4b5563",tr:"#cbd5e1",
-    prizes:[["Banner comum",60],["Moldura simples",25],["30 fragmentos",12],["Hermes 7 dias",3]]},
-  {id:"incomum",name:"Incomum",price:500,c:"#22c55e",hi:"#86efac",dk:"#14532d",tr:"#d1d5db",
-    prizes:[["Moldura colorida",50],["Banner raro",28],["80 fragmentos",15],["Hermes 7 dias",7]]},
-  {id:"rara",name:"Rara",price:1000,c:"#3b82f6",hi:"#93c5fd",dk:"#1e3a8a",tr:"#e2e8f0",
-    prizes:[["Moldura animada",45],["Efeito no nome",30],["Hermes 7 dias",18],["Hermes 15 dias",7]]},
-  {id:"epica",name:"Épica",price:1500,c:"#a855f7",hi:"#e9d5ff",dk:"#4c1d95",tr:"#fcd34d",
-    prizes:[["Efeito no nome épico",40],["Moldura épica",30],["Hermes 15 dias",22],["Hermes 30 dias",8]]},
-  {id:"lendaria",name:"Lendária",price:2000,c:"#f59e0b",hi:"#fde68a",dk:"#78350f",tr:"#fde047",
-    prizes:[["Moldura lendária",38],["Hermes 30 dias",40],["Hermes 3 meses",20],["HERMES MAX",2]]}
+  {id:"comum",name:"Comum",price:100,c:"#6b7280",hi:"#e5e7eb",dk:"#374151",odds:{c:75,r:22,e:3}},
+  {id:"incomum",name:"Incomum",price:500,c:"#16a34a",hi:"#86efac",dk:"#14532d",odds:{c:50,r:38,e:10,l:2}},
+  {id:"rara",name:"Rara",price:1000,c:"#2563eb",hi:"#93c5fd",dk:"#1e3a8a",odds:{c:25,r:45,e:24,l:6}},
+  {id:"epica",name:"Épica",price:1500,c:"#9333ea",hi:"#e9d5ff",dk:"#4c1d95",odds:{r:40,e:42,l:16,x:2}},
+  {id:"lendaria",name:"Lendária",price:2000,c:"#d97706",hi:"#fde68a",dk:"#78350f",odds:{e:52,l:46,x:2}}
 ];
 const price=c=>money(c).replace(",00","");
+const topItem=b=>{const rs=Object.keys(b.odds);const best=["x","l","e","r","c"].find(r=>rs.includes(r));const its=POOL.filter(i=>i.r===best);return its[its.length-1];};
 
-function star(x,y,r){return `<path d="M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}z" fill="#fff"/>`;}
-/** Baú em SVG (sem style inline, por causa da CSP). rays = raios girando atrás (Épica e Lendária). */
-function chest(b,uid,{rays=false,cls="bh-bx-chest"}={}){
-  const u=`${b.id}-${uid}`;
-  const ray=rays?`<g class="bh-bx-rays">${[0,30,60,90,120,150,180,210,240,270,300,330].map(a=>{const r1=(a-5)*Math.PI/180,r2=(a+5)*Math.PI/180;return `<path d="M100 100L${(100+120*Math.cos(r1)).toFixed(1)} ${(100+120*Math.sin(r1)).toFixed(1)}L${(100+120*Math.cos(r2)).toFixed(1)} ${(100+120*Math.sin(r2)).toFixed(1)}Z" fill="url(#ry-${u})"/>`;}).join("")}</g>`:"";
-  return `<svg class="${cls}" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><defs>
-<linearGradient id="bd-${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.c}"/><stop offset="1" stop-color="${b.dk}"/></linearGradient>
-<linearGradient id="ld-${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.hi}"/><stop offset=".5" stop-color="${b.c}"/><stop offset="1" stop-color="${b.dk}"/></linearGradient>
-<linearGradient id="tr-${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${b.tr}"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="${b.tr}" stop-opacity=".7"/></linearGradient>
-<radialGradient id="ry-${u}"><stop offset="0" stop-color="${b.hi}"/><stop offset="1" stop-color="${b.hi}" stop-opacity="0"/></radialGradient>
-<radialGradient id="gm-${u}" cx=".35" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${b.hi}"/><stop offset="1" stop-color="${b.c}"/></radialGradient>
-<filter id="bl-${u}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter></defs>
-${ray}<ellipse cx="100" cy="170" rx="74" ry="12" fill="${b.c}" opacity=".55" filter="url(#bl-${u})"/>
-<rect x="30" y="92" width="140" height="70" rx="10" fill="url(#bd-${u})"/>
-<rect x="36" y="150" width="128" height="2" fill="#000" opacity=".2"/>
-<rect x="54" y="92" width="14" height="70" fill="url(#tr-${u})"/><rect x="132" y="92" width="14" height="70" fill="url(#tr-${u})"/>
-<g class="bh-bx-lid"><path d="M30 92V72Q30 40 100 40Q170 40 170 72V92Z" fill="url(#ld-${u})"/><path d="M40 70Q42 50 100 48Q150 49 160 64" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/><rect x="54" y="40" width="14" height="52" fill="url(#tr-${u})"/><rect x="132" y="40" width="14" height="52" fill="url(#tr-${u})"/></g>
-<rect x="24" y="86" width="152" height="11" rx="4" fill="url(#tr-${u})"/>
-<rect x="84" y="82" width="32" height="36" rx="8" fill="url(#tr-${u})"/><path d="M100 90 110 100 100 112 90 100Z" fill="url(#gm-${u})" stroke="#fff" stroke-opacity=".6"/>
-${b.id!=="comum"?star(34,40,5)+star(172,58,4)+star(160,150,3.5)+star(22,118,3):""}</svg>`;
+/** Arte do item (sem style inline: a cor vem da classe bh-it--N). */
+function itemArt(it){
+  if(it.k==="bn")return `<span class="bh-it-bn"></span>`;
+  if(it.k==="fr")return `<span class="bh-it-fr"><span></span></span>`;
+  if(it.k==="nm")return `<span class="bh-it-nm">VOID</span>`;
+  return `<span class="bh-it-hm"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64" loading="lazy"><em>${h(it.tag)}</em></span>`;
+}
+function tile(it,i,extra=""){
+  return `<div class="bh-it bh-it--${i} bh-it-r-${it.r}${extra}" data-it="${i}"><div class="bh-it-art">${itemArt(it)}</div><b>${h(it.t)}</b><small>${h(it.n)}</small></div>`;
 }
 
-function boxCard(b,i){
-  const last=b.prizes.length-1;
+/** Maleta da BLACK HOLE em SVG (lid = tampa, que abre na roleta). */
+function crate(b,uid){
+  const u=`${b.id}-${uid}`;
+  return `<svg class="bh-cr" viewBox="0 0 400 248" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="cf-${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.hi}"/><stop offset=".18" stop-color="${b.c}"/><stop offset="1" stop-color="${b.dk}"/></linearGradient>
+<linearGradient id="ct-${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${b.hi}"/><stop offset="1" stop-color="${b.c}"/></linearGradient>
+<linearGradient id="cs-${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${b.dk}"/><stop offset="1" stop-color="#140d22"/></linearGradient>
+<radialGradient id="ce-${u}"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="${b.hi}"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#05030a"/></radialGradient>
+<filter id="cb-${u}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter></defs>
+<ellipse cx="190" cy="236" rx="190" ry="16" fill="${b.c}" opacity=".45" filter="url(#cb-${u})"/>
+<ellipse class="bh-cr-light" cx="177" cy="96" rx="150" ry="70" fill="${b.hi}" filter="url(#cb-${u})"/>
+<path d="M330 92 368 72 368 190 330 216Z" fill="url(#cs-${u})"/>
+<rect x="24" y="96" width="306" height="120" rx="10" fill="url(#cf-${u})"/>
+<rect x="66" y="96" width="10" height="120" fill="#000" opacity=".18"/><rect x="278" y="96" width="10" height="120" fill="#000" opacity=".18"/>
+<rect x="24" y="176" width="306" height="6" fill="#000" opacity=".2"/>
+<path d="M24 190h26v26H34a10 10 0 0 1-10-10z" fill="#1e1730"/><path d="M304 190h26v16a10 10 0 0 1-10 10h-16z" fill="#1e1730"/>
+<circle cx="36" cy="140" r="2.5" fill="#fff" opacity=".45"/><circle cx="36" cy="165" r="2.5" fill="#fff" opacity=".45"/><circle cx="318" cy="140" r="2.5" fill="#fff" opacity=".45"/><circle cx="318" cy="165" r="2.5" fill="#fff" opacity=".45"/>
+<g class="bh-cr-lid"><path d="M24 96 62 72H368L330 96Z" fill="url(#ct-${u})"/><rect x="18" y="84" width="318" height="18" rx="6" fill="url(#ct-${u})"/><path d="M336 84 372 64V80L336 102Z" fill="${b.c}"/>
+<rect x="70" y="78" width="26" height="12" rx="3" fill="#2b2140"/><rect x="150" y="78" width="26" height="12" rx="3" fill="#2b2140"/><rect x="230" y="78" width="26" height="12" rx="3" fill="#2b2140"/><rect x="300" y="78" width="26" height="12" rx="3" fill="#2b2140"/>
+<rect x="40" y="88" width="270" height="3" rx="1.5" fill="#fff" opacity=".45"/></g>
+<rect x="44" y="100" width="22" height="30" rx="4" fill="#2b2140"/><rect x="50" y="108" width="10" height="14" rx="2" fill="${b.hi}" opacity=".6"/>
+<rect x="288" y="100" width="22" height="30" rx="4" fill="#2b2140"/><rect x="294" y="108" width="10" height="14" rx="2" fill="${b.hi}" opacity=".6"/>
+<g transform="translate(177 150)"><path d="M0 -42 42 0 0 42 -42 0Z" fill="#0b0716" stroke="${b.hi}" stroke-width="4"/><circle r="20" fill="url(#ce-${u})"/><ellipse rx="31" ry="8" fill="none" stroke="${b.hi}" stroke-width="3" transform="rotate(-20)"/><circle r="7" fill="#05030a"/></g>
+<text x="177" y="208" text-anchor="middle" font-family="Archivo, Arial, sans-serif" font-weight="900" font-size="11" letter-spacing="3" fill="#0b0716" opacity=".75">BLACK HOLE</text>
+<rect x="336" y="120" width="10" height="44" rx="5" fill="none" stroke="#0b0716" stroke-opacity=".6" stroke-width="5"/></svg>`;
+}
+
+function boxCard(b){
+  const rs=["c","r","e","l","x"].filter(r=>b.odds[r]);
+  const top=topItem(b);
   return `<li class="bh-bx bh-bx--${b.id}">
     <div class="bh-bx-top"><span class="bh-bx-tag">${h(b.name)}</span><b>${h(price(b.price))}</b></div>
-    <div class="bh-bx-art">${chest(b,"c"+i,{rays:i>=3})}</div>
+    <div class="bh-bx-art">${crate(b,"c")}</div>
     <h4>Caixa ${h(b.name)}</h4>
-    <ul class="bh-bx-odds" aria-label="Chances da Caixa ${h(b.name)}">${b.prizes.map(([n,p],j)=>`<li${j===last?' class="is-top"':""}><span>${h(n)}</span><b>${p}%</b></li>`).join("")}</ul>
+    <ul class="bh-bx-odds" aria-label="Chances da Caixa ${h(b.name)}">${rs.map(r=>`<li class="bh-bx-o-${r}"><span>${h(RAR[r].name)}</span><b>${b.odds[r]}%</b></li>`).join("")}</ul>
+    <p class="bh-bx-best">Até <b>${h(top.t==="HERMES"?"HERMES MAX":top.t+" "+top.n)}</b></p>
     <button type="button" class="bh-bx-btn" data-bx-open="${b.id}">Abrir · ${h(price(b.price))}</button>
   </li>`;
 }
 
 function boxesSection(){
-  const data=JSON.stringify(BOXES.map(b=>({id:b.id,name:b.name,prizes:b.prizes})));
+  const data=JSON.stringify({rar:RAR,pool:POOL.map(i=>({t:i.t,n:i.n,r:i.r})),boxes:BOXES.map(b=>({id:b.id,name:b.name,price:price(b.price),odds:b.odds}))});
   return `<h3 class="bh-shop-sub" id="caixas">Pacotes e caixas</h3>
   <div class="bh-bxs" data-bx-root>
     <p class="bh-bxs-note"><span>Prévia</span> Abrir agora mostra só uma demonstração, sem cobrança. Chances sempre visíveis · sem dinheiro dentro · item repetido vira fragmento ✦.</p>
     <ul class="bh-bxs-grid" role="list">${BOXES.map(boxCard).join("")}</ul>
     <script type="application/json" data-bx-data>${data.replace(/</g,"\\u003c")}</script>
   </div>
-  <dialog class="bh-bx-modal" data-bx-modal aria-labelledby="bh-bx-modal-t">
-    <div class="bh-bx-stage" data-bx-stage>
-      <button type="button" class="bh-bx-x" data-bx-close aria-label="Fechar">✕</button>
-      <span class="bh-bx-demo">Demonstração · nenhuma cobrança</span>
-      ${BOXES.map((b,i)=>`<div class="bh-bx-big bh-bx--${b.id}" data-bx-big="${b.id}" hidden>${chest(b,"m"+i,{rays:true,cls:"bh-bx-chest bh-bx-chest--big"})}</div>`).join("")}
-      <div class="bh-bx-win" data-bx-win hidden><span data-bx-rar></span><b id="bh-bx-modal-t" data-bx-prize></b><small>iria para Meus itens</small></div>
-      <div class="bh-bx-actions"><button type="button" class="bh-bx-btn" data-bx-again>Abrir outra</button><button type="button" class="bh-bx-ghost" data-bx-close>Fechar</button></div>
+  <dialog class="bh-cs" data-bx-modal aria-labelledby="bh-cs-t">
+    <div class="bh-cs-scene" data-bx-scene>
+      <i class="bh-cs-floor" aria-hidden="true"></i><i class="bh-cs-stars" aria-hidden="true"></i><i class="bh-cs-rays" aria-hidden="true"></i>
+      <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir caixa</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span></header>
+      <div class="bh-cs-stage">${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${crate(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
+      <div class="bh-cs-body">
+        <div class="bh-cs-list" data-bx-list>
+          <div class="bh-cs-bar"><span>✦ Item repetido vira fragmento · a barra colorida é a raridade</span><span class="bh-cs-legend" data-bx-legend></span></div>
+          <div class="bh-cs-grid" data-bx-grid></div>
+        </div>
+        <div class="bh-cs-reel" data-bx-reel hidden><div class="bh-cs-track" data-bx-track></div><i class="bh-cs-mark" aria-hidden="true"></i></div>
+        <div class="bh-cs-win" data-bx-win hidden><div class="bh-cs-win-tile" data-bx-wintile></div><span class="bh-cs-win-r" data-bx-winr></span><small>iria para Meus itens</small></div>
+      </div>
+      <footer class="bh-cs-foot">
+        <button type="button" class="bh-cs-open" data-bx-go><span aria-hidden="true">🔓</span><span><b data-bx-golabel>Abrir caixa</b><small>Prévia · sem cobrança</small></span></button>
+        <i class="bh-cs-sep" aria-hidden="true"></i>
+        <button type="button" class="bh-cs-close" data-bx-close>Fechar</button>
+      </footer>
+      <template data-bx-tiles>${POOL.map((it,i)=>tile(it,i)).join("")}</template>
     </div>
   </dialog>`;
 }
-module.exports={boxesSection,BOXES};
+module.exports={boxesSection,BOXES,POOL};
