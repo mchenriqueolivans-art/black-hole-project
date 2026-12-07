@@ -167,9 +167,11 @@ test("link /hh e loja: guarda o código, preenche o campo, mostra o MAX e a comp
     const sem=await fetch(base+"/loja/carteira",{method:"POST",redirect:"manual",headers:{Cookie:ck,"Content-Type":"application/x-www-form-urlencoded"},
       body:new URLSearchParams({csrf:s.csrf,slug:"hermes-max",origem:"checkout"})});
     assert.match(sem.headers.get("location"),/^\/loja\/checkout\?plano=hermes-max&erro=saldo$/,"sem saldo volta ao checkout com o aviso");
-    assert.match(html,/value="hermes-max"/);
+    assert.match(html,/href="\/loja\/checkout\?plano=hermes-max"/,"loja chama o MAX, sem preço");
+    assert.match(co,/Mais escolhido/);
+    assert.match(co,/Economize \d+%/);
     assert.match(html,/Tudo liberado\. Pra sempre\./);
-    assert.match(html,/com código: R\$\s?32,86/);
+    assert.doesNotMatch(html,/com código: R\$/);
     assert.doesNotMatch(html.replace(/<[^>]+>/g," "),/\bpena\b/i);
     r=await fetch(base+"/loja/carteira",{method:"POST",redirect:"manual",headers:{Cookie:ck,"Content-Type":"application/x-www-form-urlencoded"},
       body:new URLSearchParams({csrf:s.csrf,slug:"hermes-30-dias",codigo:code})});

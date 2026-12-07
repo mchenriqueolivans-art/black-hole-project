@@ -465,3 +465,51 @@
 .bh-st-paywith{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.4rem;margin:0 0 .7rem;font-size:.82rem;color:#c4b5fd}
 .bh-st-paywith span{opacity:.5}
 .bh-st-hascode{margin:0 0 .7rem;text-align:center;font-size:.82rem;color:#86efac}
+/* Marketing do Hermes no lugar dos preços (dono, 6 Dez): texto + o vidro animado do Modo de Jogo (igual à home). */
+.bh-lj-mk{display:grid;grid-template-columns:minmax(0,1fr) 18rem;gap:clamp(16px,2.4vw,34px);align-items:center}
+.bh-lj-fps{display:inline-block;padding:.02em .4em;margin-right:.15em;border-radius:.4em;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-style:italic;letter-spacing:.02em;animation:bh-lj-fps 2.4s ease-in-out infinite}
+@keyframes bh-lj-fps{0%,100%{box-shadow:0 0 14px rgba(168,85,247,.45)}50%{box-shadow:0 0 30px rgba(192,132,252,.95)}}
+.bh-lj-list{display:grid;gap:.75rem;margin:.4rem 0 0;padding:0;list-style:none}
+.bh-lj-list li{display:flex;gap:.7rem;align-items:flex-start}
+.bh-lj-list b{display:block;color:#fff;font-size:.98rem}
+.bh-lj-list small{color:#a99bd0;font-size:.84rem;line-height:1.4}
+.bh-lj-ok{display:grid;place-items:center;flex:none;width:1.5rem;height:1.5rem;margin-top:.1rem;border-radius:.5rem;color:#fff;background:linear-gradient(135deg,#7c3aed,#a855f7);box-shadow:0 0 14px rgba(124,58,237,.45)}
+.bh-lj-max{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;margin-top:1.1rem;padding:.8rem 1rem;border-radius:14px;text-decoration:none;color:#e9e4f7;font-size:.88rem;
+  border:1px solid rgba(250,204,21,.32);background:linear-gradient(90deg,rgba(124,58,237,.3),rgba(250,204,21,.07));backdrop-filter:blur(10px);transition:border-color .15s,transform .15s}
+.bh-lj-max:hover{border-color:rgba(250,204,21,.6);transform:translateY(-1px)}
+.bh-lj-max b{letter-spacing:.18em;color:#fff}
+.bh-lj-max em{margin-left:.5rem;padding:.15rem .5rem;border-radius:999px;font-style:normal;font-size:.62rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;background:#c4b5fd;color:#2e1065}
+.bh-lj-max i{margin-left:auto;font-style:normal;color:#fde68a}
+.bh-lj-hud{position:relative;padding:1.1rem 1.15rem 1rem;border-radius:18px;
+  background:linear-gradient(160deg,rgba(76,29,149,.42),rgba(8,4,20,.78));border:1px solid rgba(192,132,252,.42);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 40px rgba(124,58,237,.25),inset 0 1px 0 rgba(255,255,255,.08)}
+.bh-lj-hud::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(120deg,transparent 20%,#c084fc 45%,transparent 70%) no-repeat;background-size:300% 100%;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:bh-lj-sheen 4s linear infinite}
+.bh-lj-hud-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:.85rem}
+.bh-lj-hud-top b{font-size:.78rem;letter-spacing:.28em;color:#fff;font-style:italic}
+.bh-lj-live{display:inline-flex;align-items:center;gap:.4rem;padding:.25rem .6rem;border-radius:999px;font-size:.66rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#bbf7d0;background:rgba(34,197,94,.14);border:1px solid rgba(74,222,128,.45)}
+.bh-lj-live i{width:.45rem;height:.45rem;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80;animation:bh-lj-blink 1.2s ease-in-out infinite}
+.bh-lj-steps{list-style:none;margin:0 0 .9rem;padding:0;display:grid;gap:.55rem}
+.bh-lj-steps li{display:flex;align-items:center;gap:.6rem;font-size:.84rem;font-weight:600;color:#e9e3fb;animation:bh-lj-step 9s ease-in-out infinite}
+.bh-lj-st{position:relative;flex:none;width:1.15rem;height:1.15rem;border-radius:50%;border:2px solid rgba(192,132,252,.35);border-top-color:#c084fc;animation:bh-lj-spin 9s linear infinite}
+.bh-lj-st::after{content:"";position:absolute;left:.3rem;top:.12rem;width:.28rem;height:.52rem;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);animation:bh-lj-tick 9s ease-in-out infinite}
+.bh-lj-steps .s2,.bh-lj-steps .s2 .bh-lj-st,.bh-lj-steps .s2 .bh-lj-st::after{animation-delay:.7s}
+.bh-lj-steps .s3,.bh-lj-steps .s3 .bh-lj-st,.bh-lj-steps .s3 .bh-lj-st::after{animation-delay:1.4s}
+.bh-lj-steps .s4,.bh-lj-steps .s4 .bh-lj-st,.bh-lj-steps .s4 .bh-lj-st::after{animation-delay:2.1s}
+.bh-lj-bar{height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.bh-lj-bar span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#7c3aed,#c084fc,#4ade80);transform-origin:left;animation:bh-lj-fill 9s ease-in-out infinite}
+.bh-st .bh-lj-ready{margin:.6rem 0 0;font-size:.72rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#4ade80;animation:bh-lj-readyin 9s ease-in-out infinite}
+@keyframes bh-lj-sheen{0%,60%{background-position:150% 0}100%{background-position:-60% 0}}
+@keyframes bh-lj-blink{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes bh-lj-step{0%,4%{opacity:.4}14%,88%{opacity:1}100%{opacity:.4}}
+@keyframes bh-lj-spin{0%{transform:rotate(0);border-color:rgba(192,132,252,.35);border-top-color:#c084fc;background:transparent}
+  12%{transform:rotate(720deg);border-color:rgba(192,132,252,.35);border-top-color:#c084fc;background:transparent}
+  15%,90%{transform:rotate(720deg);border-color:#7c3aed;background:#7c3aed}100%{transform:rotate(720deg);border-color:rgba(192,132,252,.35);border-top-color:#c084fc;background:transparent}}
+@keyframes bh-lj-tick{0%,13%{transform:rotate(45deg) scale(0)}17%,90%{transform:rotate(45deg) scale(1)}100%{transform:rotate(45deg) scale(0)}}
+@keyframes bh-lj-fill{0%{transform:scaleX(0)}38%,90%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+@keyframes bh-lj-readyin{0%,36%{opacity:0}42%,90%{opacity:1}100%{opacity:0}}
+.bh-hx-pay a.bh-st-next{text-decoration:none}
+@media (max-width:760px){.bh-lj-mk{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.bh-lj-fps,.bh-lj-hud::before,.bh-lj-live i,.bh-lj-steps li,.bh-lj-st,.bh-lj-st::after,.bh-lj-bar span,.bh-st .bh-lj-ready{animation:none}.bh-lj-st{background:#7c3aed;border-color:#7c3aed}.bh-lj-st::after{transform:rotate(45deg) scale(1)}.bh-lj-bar span{transform:none}}
+.bh-hx-pay .bh-st-actions>.bh-st-next{flex:none}

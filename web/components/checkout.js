@@ -10,6 +10,7 @@ const {html:h,money}=require("../../src/security");
 const {config}=require("../../src/config");
 const {assetUrl}=require("../../src/static-assets");
 
+const MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-1-ano":12};
 const ORDER=["hermes-15-dias","hermes-30-dias","hermes-3-meses","hermes-1-ano","hermes-max"];
 const label=p=>p.slug==="hermes-max"?"HERMES MAX":String(p.name).replace(/^Hermes Optimizer\s*·\s*/,"");
 const ICON={
@@ -60,7 +61,9 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
     </div></main>`;
     return c.page({title:"Compra confirmada",body,styles:["checkout.css"]});
   }
-  const switcher=plans.length>1?`<nav class="bh-co-plans" aria-label="Trocar de plano">${plans.map(p=>`<a href="${h(planUrl(p.slug,q.code))}"${p.slug===product.slug?' aria-current="true"':""} class="${p.slug==="hermes-max"?"is-max":""}"><span>${h(label(p))}</span><b>${h(money(p.price_cents))}</b></a>`).join("")}</nav>`:"";
+  const base30=plans.find(p=>p.slug==="hermes-30-dias");
+  const sub=p=>{if(p.slug==="hermes-max")return "Pra sempre";const m=MONTHS[p.slug]||1;if(m<1)return "Teste rápido";if(m===1)return "Mais escolhido";const save=base30?Math.round((1-p.price_cents/m/base30.price_cents)*100):0;return save>0?`Economize ${save}%`:"";};
+  const switcher=plans.length>1?`<nav class="bh-co-plans" aria-label="Trocar de plano">${plans.map(p=>`<a href="${h(planUrl(p.slug,q.code))}"${p.slug===product.slug?' aria-current="true"':""} class="${p.slug==="hermes-max"?"is-max":""}"><span>${h(label(p))}</span><b>${h(money(p.price_cents))}</b>${sub(p)?`<small>${h(sub(p))}</small>`:""}</a>`).join("")}</nav>`:"";
   const wallet=`<label class="bh-co-method is-on"><input type="radio" name="metodo" value="carteira" checked form="bh-co-pay">
       <span class="bh-co-method-ico">${svg("wallet",22)}</span><span><b>Carteira BLACK HOLE</b><small>Saldo: <strong>${h(money(balance))}</strong></small></span><i class="bh-co-radio" aria-hidden="true"></i></label>`;
   const pix=`<label class="bh-co-method${payOn?"":" is-off"}"><input type="radio" name="metodo" value="pix"${payOn?"":" disabled"} form="bh-co-pay">

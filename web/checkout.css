@@ -54,6 +54,8 @@
   border:1px solid rgba(255,255,255,.1);background:rgba(10,7,20,.55);transition:border-color .15s,background .15s}
 .bh-co-plans a span{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .bh-co-plans a b{color:#fff;font-size:.95rem}
+.bh-co-plans a small{font-size:.72rem;font-weight:700;color:#a78bfa}
+.bh-co-plans a.is-max small{color:#fde68a}
 .bh-co-plans a:hover{border-color:rgba(196,181,253,.45)}
 .bh-co-plans a[aria-current]{border-color:#a78bfa;background:rgba(124,58,237,.35);box-shadow:0 0 0 1px #a78bfa inset}
 .bh-co-plans a.is-max{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;border-color:rgba(250,204,21,.3);background:linear-gradient(90deg,rgba(124,58,237,.25),rgba(250,204,21,.06))}

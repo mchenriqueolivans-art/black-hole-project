@@ -62,13 +62,6 @@
     });
   }
 
-  // Plano do Hermes: o botão Continuar mostra o preço do plano escolhido.
-  var nextLabel=root.querySelector("[data-st-next-label]");
-  if(nextLabel)root.addEventListener("change",function(e){
-    var r=e.target;
-    if(!r||r.name!=="plano")return;
-    nextLabel.textContent="Continuar · "+r.getAttribute("data-price");
-  });
 
   // Copiar e-mail do contato (anúncio e Contrate-nos): avisa "Copiado!" por 1,6 s.
   document.addEventListener("click",function(e){
