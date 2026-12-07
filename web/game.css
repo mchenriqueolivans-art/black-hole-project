@@ -838,3 +838,43 @@
   background-size:56px 56px;animation:bh-gx-chao 1.6s linear infinite;-webkit-mask:linear-gradient(transparent,#000 35%,transparent);mask:linear-gradient(transparent,#000 35%,transparent)}
 .bh-gx-fx>span:nth-child(3){inset:auto 0;top:42%;height:18%;background:radial-gradient(60% 100% at 50% 100%,color-mix(in srgb,var(--ga-accent) 40%,transparent),transparent);filter:blur(10px)}
 @keyframes bh-gx-chao{to{background-position:0 56px}}
+
+/* ===== Lateral do jogo (dono, 2026-12-07, modelo 5.10): capa num cartão inclinado + etiqueta, flutuando.
+   Cabe inteira na tela e fica parada enquanto a lista de campeonatos rola. ===== */
+.bh-gx-side{overflow-y:auto;overscroll-behavior:contain}
+.bh-gx-side>*{flex:none}
+.bh-lv{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:14px 0 4px}
+.bh-lv img{display:block}
+.bh-lv-unit{--r:-5deg;position:relative;align-self:center;--h:clamp(90px,calc(100vh - 46.5rem),240px);width:max(150px,calc(var(--h) * .75));border-radius:12px;overflow:hidden;border:2px solid var(--ga-accent);
+  box-shadow:0 18px 40px -12px var(--ga-accent);animation:bh-lv-fl5 4s ease-in-out infinite;transition:transform .45s cubic-bezier(.2,1.4,.4,1),box-shadow .45s,border-color .45s}
+.bh-lv-unit>img{width:100%;height:var(--h);object-fit:cover;object-position:50% 30%;transition:transform .6s ease}
+.bh-lv-tag{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 8px;background:linear-gradient(90deg,color-mix(in srgb,var(--ga-accent) 32%,#120e1d),#120e1d)}
+.bh-lv-tag h1{margin:0;font-size:.8rem;font-weight:900;font-stretch:100%;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-lv-tag span{flex:none;font-size:.5rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--ga-accent)}
+@keyframes bh-lv-fl5{0%,100%{transform:rotate(var(--r)) translateY(0)}50%{transform:rotate(var(--r)) translateY(-5px)}}
+.bh-lv-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);background-size:250% 100%;animation:bh-lv-shine 3.5s ease-in-out infinite}
+@keyframes bh-lv-shine{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+/* Mouse em cima (animação 3): pula, endireita e acende. Clique: fica em pé / volta a inclinar. */
+@property --r{syntax:"<angle>";inherits:true;initial-value:-5deg}
+.bh-lv-unit{cursor:pointer;outline:none;transition:--r .45s cubic-bezier(.2,1.4,.4,1),transform .45s cubic-bezier(.2,1.4,.4,1),box-shadow .45s,border-color .45s}
+.bh-lv-unit:focus-visible{box-shadow:0 0 0 3px #fff,0 18px 40px -12px var(--ga-accent)}
+.bh-lv.is-up .bh-lv-unit{--r:0deg}
+@keyframes bh-hv-pulo{0%{transform:rotate(var(--r)) translateY(0)}35%{transform:rotate(0) translateY(-14px) scale(1.05)}100%{transform:rotate(0) translateY(-6px) scale(1.04)}}
+.bh-lv-unit:hover{animation:bh-hv-pulo .5s ease-out forwards;box-shadow:0 0 0 3px color-mix(in srgb,var(--ga-accent) 40%,transparent),0 0 60px var(--ga-accent)}
+.bh:has(.bh-gx) .bh-footer{display:none}
+/* Próxima copa (dono, 2026-12-07): cartão na cor do jogo, ponto pulsando e o tempo em destaque */
+.bh-gx-side .bh-gx-next{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:3px;
+  margin:auto 14px 0;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ga-accent) 55%,transparent);
+  background:radial-gradient(120% 90% at 100% 0,color-mix(in srgb,var(--ga-accent) 35%,transparent),transparent 60%),linear-gradient(160deg,#1a1230,#0c0917)}
+.bh-gx-side .bh-gx-next::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.12) 50%,transparent 60%);background-size:250% 100%;animation:bh-lv-shine 5s ease-in-out infinite}
+.bh-gx-side .bh-gx-next-k{grid-area:1/1/2/3;white-space:nowrap;letter-spacing:.1em;font-size:.6rem;display:flex;align-items:center;gap:6px;margin:0;color:var(--ga-accent)}
+.bh-gx-next-k i{width:7px;height:7px;border-radius:50%;background:var(--ga-accent);box-shadow:0 0 0 0 var(--ga-accent);animation:bh-next-pulso 1.6s ease-out infinite}
+@keyframes bh-next-pulso{to{box-shadow:0 0 0 8px transparent}}
+.bh-gx-next-go{grid-area:1/2;justify-self:end;line-height:1;font-size:1rem;white-space:nowrap;font-weight:800;color:#ddd6fe;opacity:.7;transition:opacity .2s,transform .2s}
+.bh-gx-next:hover .bh-gx-next-go{opacity:1;transform:translateX(3px)}
+.bh-gx-side .bh-gx-next-t{grid-area:2/1/3/3;display:block;margin:0;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-gx-next-l{grid-area:3/1;font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#a99fca}
+.bh-gx-side .bh-gx-next-c{grid-area:3/2;margin:0;font-size:1.3rem;line-height:1;letter-spacing:.02em;text-shadow:0 0 18px color-mix(in srgb,var(--ga-accent) 60%,transparent)}
+.bh-gx-side .bh-gx-next:hover{border-color:var(--ga-accent);box-shadow:0 0 30px -6px var(--ga-accent)}
+@media (min-width:900px) and (max-height:760px){.bh-lv{padding:10px 0 2px}}
+@media (min-width:900px) and (max-height:700px){.bh-gx-side .bh-gt-type{padding:1px 12px}.bh-gx .bh-gx-label{display:none}.bh-gx-actions{padding:6px 14px 8px}}

@@ -120,6 +120,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/sala-nova.js":JS,
   "ui/chave.js":JS,
   "ui/jogo-tipos.js":JS,
+  "ui/caixas.js":JS, // Loja · Pacotes e caixas (demonstração, 2026-12-07)
   "login-gateway.css":CSS,
   "images/loja-singularidade.webp":"image/webp",
   "images/buraco-negro-roxo-poster.webp":"image/webp",

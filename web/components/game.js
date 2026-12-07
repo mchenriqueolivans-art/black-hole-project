@@ -275,11 +275,15 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   const upcoming=market?null:tournaments.filter(t=>t.status==="open"&&Date.parse(t.starts_at)>Date.now()).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
   // Nome comprido não quebra no meio da palavra ("SUPERH/ERO"): a letra diminui pela maior palavra.
   const nameFit=n=>{const w=Math.max(...String(n).split(/\s+/).map(x=>x.length));return w>10?"is-fit3":w>8?"is-fit2":w>6?"is-fit1":"";};
-  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k">Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b></a>`:"";
+  // Próxima copa (dono, 2026-12-07): cartão com a cor do jogo, ponto pulsando e o tempo em destaque.
+  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k"><i aria-hidden="true"></i>Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><span class="bh-gx-next-l">começa em</span><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b><span class="bh-gx-next-go" aria-hidden="true">→</span></a>`:"";
+  // Lateral do jogo (dono, 2026-12-07, modelo 5.10): a capa do jogo num cartão inclinado com a etiqueta
+  // (nome + tipo) colada embaixo, flutuando e com um brilho passando. Nada de texto por cima da arte.
+  // Capa da lateral (dono, 2026-12-07, modelo 5.10 com a animação 3): cartão inclinado flutuando;
+  // clicar deixa em pé e clicar de novo volta a inclinar (ui/jogo-tipos.js guarda a escolha).
+  const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
   const side=`<aside class="bh-gx-side">
-    <div class="bh-gx-art"><img src="${art}" alt="" fetchpriority="high"><div class="bh-gx-name">
-      <nav class="bh-gt-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
-      <p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div></div>
+${lateralTop}
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
       :`<p class="bh-gx-label">Campeonatos</p><ul class="bh-gt-types">${types}</ul>`}
     ${nextBox}

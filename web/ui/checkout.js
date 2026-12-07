@@ -14,7 +14,7 @@
     r.addEventListener("change",function(){
       [].forEach.call(root.querySelectorAll(".bh-co-method"),function(m){m.classList.toggle("is-on",m.contains(r));});
       var lack=root.querySelector(".bh-co-lack");
-      if(r.value==="pix"){
+      if(r.value==="pix"||r.value==="cartao"){
         form.action="/loja/comprar";btn.disabled=false;
         if(label)label.textContent="Continuar no Mercado Pago";
         if(lack)lack.hidden=true;
