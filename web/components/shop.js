@@ -254,8 +254,7 @@ function shopPage(session,{affiliateSent=false,error="",bought=false,hhCode=""}=
   const itensCards=itens.length
     ? itens.map(p=>productSoonCard("ico-box",p)).join("")
     : soonCard("ico-skin","Skins e cosméticos","Visuais para os jogos dos nossos campeonatos.")
-      +soonCard("ico-pass","Passes de batalha","Passe da temporada direto na sua conta.")
-      +soonCard("ico-box","Pacotes e caixas","Combos de itens com preço fechado.");
+      +soonCard("ico-pass","Passes de batalha","Passe da temporada direto na sua conta.");
   const moedasCards=moedas.length
     ? moedas.map(p=>productSoonCard("ico-coin",p)).join("")
     : soonCard("ico-coin","Moedas de jogo","Recarga de moedas dos jogos que você joga.")
@@ -271,14 +270,15 @@ function shopPage(session,{affiliateSent=false,error="",bought=false,hhCode=""}=
     <section class="bh-shop-section">
       <div class="bh-shop-wrap">
         <header class="bh-shop-head bh-shop-head--sub"><h2>Digital</h2>
-          <nav class="bh-shop-tabs" aria-label="Categorias digitais"><a href="#itens">Itens de jogos</a><a href="#moedas">Moedas gamer</a></nav></header>
+          <nav class="bh-shop-tabs" aria-label="Categorias digitais"><a href="#itens">Itens de jogos</a><a href="#moedas">Moedas gamer</a><a href="#caixas">Pacotes e caixas</a></nav></header>
         <h3 class="bh-shop-sub" id="itens">Itens de jogos</h3>
         <div class="bh-shop-grid">${itensCards}</div>
         <h3 class="bh-shop-sub" id="moedas">Moedas gamer</h3>
         <div class="bh-shop-grid">${moedasCards}</div>
+        ${require("./shop-boxes").boxesSection()}
       </div>
     </section>
   </div>`;
-  return c.page({title:"Loja",body,styles:["shop.css","loja-vitrine.css"],scripts:["ui/cursor-fogo.js","ui/loja.js","ui/loja-vitrine.js"]});
+  return c.page({title:"Loja",body,styles:["shop.css","loja-vitrine.css"],scripts:["ui/cursor-fogo.js","ui/loja.js","ui/loja-vitrine.js","ui/caixas.js"]});
 }
 module.exports={shopPage,merchCard,HERMES_SLUGS,HERMES_VISIBLE,hermesSection,isHermes};
