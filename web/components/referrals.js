@@ -315,7 +315,8 @@ ${hhAccepted?hhFull:hhGate}
       <div class="bh-aff-bv-confete" aria-hidden="true">${"<i></i>".repeat(18)}</div>
       <div class="bh-aff-bv-selo" aria-hidden="true"><span class="bh-aff-bv-anel"></span><span class="bh-aff-bv-anel is-2"></span><b>%</b></div>
       <span class="bh-aff-eyebrow">Hermes Optimizer AI</span>
-      <h2 id="aff-bv-t">Bem-vindo, afiliado!</h2>
+      <h2 id="aff-bv-t">Bem-vindo, ${h(String(account.display_name||account.username||"afiliado").split(/\s+/).slice(0,2).join(" "))}!</h2>
+      <span class="bh-aff-bv-sub">Agora você é afiliado</span>
       <p>O seu código já está liberado. Cada venda com ele rende <b>${rate}%</b> para você.</p>
       <span class="bh-aff-bv-code">@${h(hh.code)}</span>
       <button type="button" class="bh-aff-cta" data-bh-close>Ver meu link</button>
