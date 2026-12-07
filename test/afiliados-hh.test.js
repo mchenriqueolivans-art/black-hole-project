@@ -9,6 +9,7 @@ process.env.MP_PAYMENTS_ENABLED="false";process.env.BIND_HOST="127.0.0.1";proces
 const store=require("../src/store");
 const community=require("../src/community");
 const affiliates=require("../src/afiliados-hh");
+const hh=affiliates;
 
 let n=0;
 const user=(username)=>{const id="65000000000000"+(1000+(++n));community.syncDiscordProfile({id,username:username||"aff"+n,global_name:"Afiliado "+n});return id;};
@@ -58,4 +59,48 @@ test("bônus de dias soma ao que a pessoa já tem; com MAX não muda nada",()=>{
   store.run("INSERT INTO orders(product_id,discord_id,status,price_cents,paid_at) VALUES((SELECT id FROM products WHERE slug='hermes-max'),?,'paid',60000,datetime('now'))",b);
   assert.equal(lic.addBonusDays(b,10,{now}).endsAt,lic.LIFETIME_END);
   assert.equal(Number(store.row("SELECT granted_until g FROM hermes_accounts WHERE discord_id=?",b)?.g||0),0,"MAX não ganha dias à toa");
+});
+
+const wallet=require("../src/wallet");
+const referrals=require("../src/referrals");
+const allowed=()=>true;
+const fund=(id,cents)=>store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,?,'approved',datetime('now','-8 days'))",id,cents);
+const commissions=id=>store.all("SELECT * FROM affiliate_commissions WHERE discord_id=? ORDER BY id",id);
+
+test("compra com código: desconto por plano, comissão a liberar e +10 dias só na 1ª compra",()=>{
+  const aff=user(),buyer=user();fund(buyer,100000);
+  const code=hh.codeOf(aff);
+  const q=hh.quote(buyer,"hermes-30-dias","@"+code.toUpperCase());
+  assert.deepEqual([q.base,q.discountPct,q.price,q.affiliate,q.error],[3458,5,3286,aff,""]);
+  const got=wallet.buyWithWallet(buyer,"hermes-30-dias",{allowed,code});
+  assert.equal(got.amount,3286);assert.equal(got.discount,172);
+  const [c1]=commissions(aff);
+  assert.deepEqual([c1.product,c1.paid_cents,c1.rate_pct,c1.amount_cents,c1.bonus_days,c1.status],["hermes",3286,30,985,10,"a_liberar"]);
+  assert.equal(store.row("SELECT affiliate_discord_id a,discount_cents d,price_cents p FROM orders WHERE id=?",c1.order_id).p,3286);
+  wallet.buyWithWallet(buyer,"hermes-15-dias",{allowed,code});
+  const c2=commissions(aff)[1];
+  assert.deepEqual([c2.paid_cents,c2.amount_cents,c2.bonus_days],[1678,503,0],"15 dias: 3%; sem bônus na 2ª compra");
+  assert.equal(hh.quote(buyer,"hermes-1-ano",code).price,27990-2239,"1 ano: 8%");
+  assert.equal(referrals.balance(aff).available,0,"a liberar não entra no saldo");
+});
+
+test("HERMES MAX com código: 5% de desconto e 15% de comissão",()=>{
+  const aff=user(),buyer=user();fund(buyer,60000);
+  wallet.buyWithWallet(buyer,"hermes-max",{allowed,code:hh.codeOf(aff)});
+  const [c]=commissions(aff);
+  assert.deepEqual([c.paid_cents,c.rate_pct,c.amount_cents],[57000,15,8550]);
+});
+
+test("próprio código não vale; código desconhecido compra sem desconto; sem código paga quem convidou",()=>{
+  const me=user();fund(me,10000);
+  assert.throws(()=>wallet.buyWithWallet(me,"hermes-30-dias",{allowed,code:hh.codeOf(me)}),/Este código é seu/);
+  assert.equal(store.row("SELECT COUNT(*) n FROM orders WHERE discord_id=?",me).n,0,"nada gravado");
+  assert.throws(()=>wallet.buyWithWallet(me,"hermes-30-dias",{allowed,code:"nao.existe"}),/Código não encontrado/);
+  const inviter=user(),guest=user();fund(guest,10000);
+  referrals.attachReferral(guest,referrals.inviteCode(inviter));
+  const got=wallet.buyWithWallet(guest,"hermes-30-dias",{allowed});
+  assert.equal(got.amount,3458,"sem código, sem desconto");
+  const [c]=commissions(inviter);
+  assert.deepEqual([c.paid_cents,c.amount_cents,c.bonus_days],[3458,1037,10]);
+  assert.equal(commissions(guest).length,0);
 });
