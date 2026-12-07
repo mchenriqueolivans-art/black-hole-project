@@ -3,7 +3,7 @@
  * Vitrine nova da loja (dono, 2026-12-03, layout "pg01"): fundo cosmos com nebulosa roxa, um destaque que troca
  * entre os cartõezinhos embaixo (Hermes, Hidra AC e o espaço "Seu anúncio aqui") e, abaixo, todos os
  * produtos em cards grandes — roupas e acessórios primeiro, programas por último.
- *  - Hermes: 4 planos, "Comprar" (Mercado Pago, quando ativo) e "Pagar com a carteira" (saldo da conta).
+ *  - Hermes: planos + MAX e um botão Continuar que leva ao checkout (/loja/checkout: código, pagamento e total).
  *  - Hidra AC: grátis nos campeonatos; o download continua pelo cargo no Discord.
  *  - Roupas e acessórios: só na grade, "Em breve" (sem preço), com setas para trocar de foto.
  * Sem JavaScript aparece só o destaque do Hermes e a grade inteira (ui/loja-vitrine.js troca os destaques).
@@ -13,7 +13,6 @@ const {config}=require("../../src/config");
 const {assetUrl}=require("../../src/static-assets");
 
 const HERMES_PLANS=["hermes-15-dias","hermes-30-dias","hermes-3-meses","hermes-1-ano"];
-const MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-6-meses":6,"hermes-1-ano":12};
 // Grade: roupas e acessórios primeiro, programas por último (dono, 2026-12-03). Dono, 4 Dez: uma foto por card (nada
 // de várias peças dentro do mesmo card com setas) para a vitrine ficar maior; as fotos fora dos anexos dele saíram
 // (kit-casaco-fem-4 e kit-masc-preto-2). `colors` = as cores que aparecem na foto.
@@ -46,57 +45,63 @@ const ICON={
   pad:'<path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/><rect x="2" y="6" width="20" height="12" rx="6"/>',
   undo:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  check:'<path d="m5 12 5 5L20 7"/>',
   pix:'<path d="m12 3 4 4-4 4-4-4z"/><path d="m12 13 4 4-4 4-4-4z"/><path d="m3 12 4-4 4 4-4 4z"/><path d="m13 12 4-4 4 4-4 4z"/>'
 };
 const svg=(name,size=22)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
 const HERMES_PERKS=[
   ["gauge","+FPS estável","Menos quedas: o Windows ajustado para jogo"],
-  ["pad","Foco total no jogo","Nunca fecha o jogo, o navegador nem a call"],
+  ["pad","Foco total no jogo","Nunca fecha o jogo, o navegador principal nem a call"],
   ["bolt","Menos travadas","Fecha o que pesa enquanto você joga"],
-  ["undo","Tudo reversível","O Desfazer volta cada ajuste como estava"]
+  ["undo","Ajustes reversíveis","O Desfazer volta os ajustes do Windows"]
 ];
-function hermesPane(session,plans,{csrf,payOn,error}){
-  const base=plans.find(p=>p.slug==="hermes-30-dias");
-  const chosen=plans.some(p=>p.slug==="hermes-30-dias")?"hermes-30-dias":plans[0].slug;
-  const label=p=>String(p.name).replace(/^Hermes Optimizer\s*·\s*/,"");
-  const tile=p=>{
-    const months=MONTHS[p.slug]||1,perMonth=Math.round(p.price_cents/months);
-    const save=base&&months>1?Math.round((1-perMonth/base.price_cents)*100):0;
-    const sub=months<1?"Teste rápido":months===1?`${money(Math.round(p.price_cents/30))}/dia`:save>0?`Economize ${save}%`:`${money(perMonth)}/mês`;
-    return `<label class="bh-st-plan${save>0?" is-save":""}"><input type="radio" name="slug" value="${h(p.slug)}" data-price="${h(money(p.price_cents))}" data-plan="${h(label(p))}"${p.slug===chosen?" checked":""}>
-      ${p.slug==="hermes-30-dias"?'<em>Mais escolhido</em>':""}<i class="bh-hx-tick" aria-hidden="true">✓</i><span>${h(label(p))}</span><b>${h(money(p.price_cents))}</b><small>${h(sub)}</small></label>`;
-  };
-  const first=plans.find(p=>p.slug===chosen);
-  const next="/entrar?next="+encodeURIComponent("/loja#destaque");
-  const wallet=`<button class="bh-st-wallet${payOn?" is-second":""}" type="submit" formaction="/loja/carteira">${walletIcon} Pagar com a carteira</button>`;
-  const pix=`<button class="bh-st-buy${payOn?"":" is-second"}" type="submit"${payOn?"":" disabled"} data-st-buy>${payOn?`Comprar ${h(label(first))} · ${h(money(first.price_cents))}`:"Pix em breve"}</button>`;
+// Dono, 6 Dez: a loja não mostra mais preço; só o marketing do Hermes. Planos, código e total ficam no checkout.
+// O vidro animado é o mesmo HUD do Modo de Jogo da home (passos reais do app, sem número de FPS inventado).
+const HUD_STEPS=["Prioridade alta para o jogo","Timer do Windows em 0,5 ms","Programas pesados fechados","Desfazer pronto"];
+const MK=[
+  ["Diagnóstico do PC","Mostra o que trava o jogo, com o passo a passo para resolver."],
+  ["Modo de Jogo","Um clique: o jogo ganha prioridade e o que pesa sai da frente."],
+  ["Relatório real","No fim, a lista do que foi feito de verdade no seu PC."]
+];
+function hud(){
+  return `<div class="bh-lj-hud" aria-hidden="true">
+      <div class="bh-lj-hud-top"><b>HERMES</b><span class="bh-lj-live"><i></i>Modo jogo</span></div>
+      <ol class="bh-lj-steps">${HUD_STEPS.map((t,i)=>`<li class="s${i+1}"><span class="bh-lj-st"></span>${h(t)}</li>`).join("")}</ol>
+      <div class="bh-lj-bar"><span></span></div>
+      <p class="bh-lj-ready">Pronto para jogar</p>
+    </div>`;
+}
+function hermesPane(session,{payOn,error,max=null,hhCode=""}){
+  const go="/loja/checkout";
   const actions=!session
-    ?`<a class="bh-st-buy" href="${h(next)}">Entrar com Discord para comprar</a>`
-    :(payOn?pix+wallet:wallet+pix);
+    ?`<a class="bh-st-buy bh-st-next" href="${h("/entrar?next="+encodeURIComponent(go))}">Entrar com Discord para comprar</a>`
+    :`<a class="bh-st-buy bh-st-next" href="${go}" data-st-next>Ver planos e comprar <i aria-hidden="true">→</i></a>`;
   return `<div class="bh-st-pane is-hermes" data-st-pane="hermes">
     <div class="bh-hx-banner">
       <img class="bh-hx-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" decoding="async">
       <div class="bh-hx-head">
         <span class="bh-st-kick">● Lançamento</span>
         <h1 class="bh-st-title">Hermes <span>Optimizer</span></h1>
-        <p class="bh-st-sub">+FPS estável, menos travadas e tudo reversível.</p>
+        <p class="bh-st-sub">+FPS estável, menos travadas e ajustes reversíveis.</p>
       </div>
       <ul class="bh-hx-perks">${HERMES_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${svg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
     </div>
     ${error?`<p class="bh-st-error" role="alert">${h(error)}</p>`:""}
-    <form class="bh-st-form bh-hx-buy" method="post" action="/loja/comprar">
-      ${csrf?`<input type="hidden" name="csrf" value="${h(csrf)}">`:""}<input type="hidden" name="pagamento" value="pix">
-      <div class="bh-hx-choose">
-        <h2 class="bh-hx-pick">Escolha seu plano</h2>
-        <div class="bh-st-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}</div>
-        <p class="bh-hx-also">Em todos os planos: <b>Diagnóstico</b> do PC, <b>Modo de Jogo</b> e <b>Relatório real</b> do que foi feito.</p>
+    <div class="bh-hx-buy is-mk">
+      <div class="bh-lj-copy">
+        <h2 class="bh-hx-pick"><strong class="bh-lj-fps">+FPS</strong> estável no seu PC</h2>
+        <ul class="bh-lj-list">${MK.map(([t,d])=>`<li><span class="bh-lj-ok" aria-hidden="true">${svg("check",14)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
       </div>
-      <div class="bh-hx-pay">
+      ${hud()}
+      <div class="bh-hx-pay bh-lj-pay">
+        ${max?`<a class="bh-lj-max" href="/loja/checkout?plano=hermes-max"><span class="bh-lj-max-top"><b>HERMES MAX</b><em>Vitalício</em><i aria-hidden="true">→</i></span><span>Tudo liberado. Pra sempre.</span></a>`:""}
+        <p class="bh-st-paywith">${walletIcon} Carteira BLACK HOLE<span>·</span>${svg("pix",16)} Pix ${payOn?"":"em breve"}</p>
+        ${hhCode&&session?`<p class="bh-st-hascode">Código <b>@${h(hhCode)}</b> aplicado no checkout</p>`:""}
         <div class="bh-st-actions">${actions}</div>
         <p class="bh-hx-safe">${svg("lock",15)} Ativação automática · 1 PC por licença</p>
         <a class="bh-st-terms" href="/hermes/termos">Termos de uso e reembolso</a>
       </div>
-    </form>
+    </div>
   </div>`;
 }
 // Dono, 4 Dez 2026 ("deixa ele mais bonito e põe a logo nova"): destaque do Hidra no mesmo formato do Hermes —
@@ -205,12 +210,12 @@ function programCard(slug,name,line,price,href,logo,w,hh){
 }
 
 /** Vitrine inteira. `products` vem de licensing.products({activeOnly:true}). */
-function showcase(session,products,{hermesVisible=false,error=""}={}){
+function showcase(session,products,{hermesVisible=false,error="",hhCode=""}={}){
+  const max=products.find(p=>p.slug==="hermes-max")||null;
   const plans=HERMES_PLANS.map(slug=>products.find(p=>p.slug===slug)).filter(Boolean);
   const show={hermes:hermesVisible&&plans.length>0};
-  const csrf=session?session.csrf:"";
   const payOn=Boolean(config.paymentsEnabled);
-  const panes=(show.hermes?hermesPane(session,plans,{csrf,payOn,error}):"")+hidraPane().replace(show.hermes?"":" hidden","")+adPane();
+  const panes=(show.hermes?hermesPane(session,{payOn,error,max,hhCode}):"")+hidraPane().replace(show.hermes?"":" hidden","")+adPane();
   const progs=[...(show.hermes?[programCard("hermes","Hermes Optimizer","Otimizador de PC",`a partir de ${money(plans[0].price_cents)}`,"#destaque","images/hermes-logo.webp",440,440)]:[]),
     programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-anticheater.webp",620,620)];
   const total=GRID.length+progs.length,count=cat=>cat==="programas"?progs.length:GRID.filter(p=>p.cat===cat).length;

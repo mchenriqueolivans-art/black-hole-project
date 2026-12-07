@@ -188,7 +188,7 @@ function merchCard([shots,name,cat,line,shape]){
 // Meses de cada plano para o "por mês" e a economia contra o plano de 30 dias (mesma conta do app).
 const HERMES_MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-6-meses":6,"hermes-1-ano":12};
 const HERMES_SLUGS=Object.keys(HERMES_MONTHS);
-const isHermes=slug=>Object.prototype.hasOwnProperty.call(HERMES_MONTHS,slug);
+const isHermes=slug=>Object.prototype.hasOwnProperty.call(HERMES_MONTHS,slug)||slug==="hermes-max";
 // 2026-12-03 (dono): Hermes oculto no site por enquanto. Os produtos continuam cadastrados;
 // para mostrar de novo, troque para true (a compra também só abre com isto ligado).
 const HERMES_VISIBLE=true; // dono, 2026-12-03 (à noite): volta na vitrine nova, como destaque principal.
@@ -243,7 +243,7 @@ function hermesSection(session,products,{produto="",pagamento="",visible=HERMES_
   </section>`;
 }
 
-function shopPage(session,{affiliateSent=false,error="",bought=false}={}){
+function shopPage(session,{affiliateSent=false,error="",bought=false,hhCode=""}={}){
   const products=licensing.products({activeOnly:true});
   const cat=p=>p.category||"otimizador";
   const itens=products.filter(p=>cat(p)==="item");
@@ -267,7 +267,7 @@ function shopPage(session,{affiliateSent=false,error="",bought=false}={}){
   const body=`<div class="bh-shop">
     ${affiliateSent?'<p class="bh-shop-flash" role="status">Pedido de afiliado enviado. A equipe vai entrar em contato.</p>':""}
     ${bought?'<p class="bh-shop-flash" role="status">Compra feita com o saldo da carteira. Abra o Hermes Optimizer e entre com o seu Discord para ativar.</p>':""}
-    ${require("./shop-showcase").showcase(session,products,{hermesVisible:HERMES_VISIBLE,error})}
+    ${require("./shop-showcase").showcase(session,products,{hermesVisible:HERMES_VISIBLE,error,hhCode})}
     <section class="bh-shop-section">
       <div class="bh-shop-wrap">
         <header class="bh-shop-head bh-shop-head--sub"><h2>Digital</h2>

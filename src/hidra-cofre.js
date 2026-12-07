@@ -24,6 +24,7 @@ const fs=require("node:fs"),path=require("node:path"),zlib=require("node:zlib"),
 const store=require("./store");
 const hidra=require("./hidra-ac");
 const C=require("./hidra-crypto");
+const pe=require("./hidra-pe");
 
 const MAX_BYTES=16*1024*1024;
 const MAX_GZ=MAX_BYTES+2*1024*1024;
@@ -131,6 +132,7 @@ const asked=new Map();
 function asksFor(device,{now=Date.now()}={}){
   ensure();
   maybeSync(now);
+  maybeBackfill(now);
   if(!device?.id)return [];
   const rows=store.all(`SELECT s.sha256,s.reason,s.size,s.misses,x.path FROM hidra_samples s
       JOIN hidra_file_sightings x ON x.sha256=s.sha256 AND x.device_id=?
@@ -192,6 +194,8 @@ function receive(device,{sha,name,gz},{now=Date.now()}={}){
   }
   const got=crypto.createHash("sha256").update(plain).digest("hex");
   if(got!==sha)throw new hidra.HidraError(400,"sample_mismatch","O arquivo que chegou não bate com a impressão digital.");
+  // v1.19: data de compilacao lida do proprio arquivo (bytes conferidos acima). So esta fonte vira familia.
+  stamp(sha,plain,device.id,now);
   if(usedBytes()+plain.length>capBytes()&&!marked(sha)){
     store.run("UPDATE hidra_samples SET last_error=? WHERE sha256=?","Cofre cheio: só entram arquivos marcados como cheat.",sha);
     return {stored:false,full:true};
@@ -290,6 +294,40 @@ function maybeSync(now=Date.now()){
   const r=store.row("SELECT sha256 FROM hidra_samples WHERE status='stored' AND place='disco' ORDER BY stored_at LIMIT 1");
   if(r)Promise.resolve().then(()=>pushToBlob(r.sha256)).catch(()=>{});
 }
+// ---- data de compilacao (protocolo v1.19) ---------------------------------------------------------------------------
+function stamp(sha,plain,deviceId,now){
+  try{require("./hidra-assinaturas").recordStamp(sha,"cofre",pe.peStamp(plain),{deviceId,now});}
+  catch(error){console.error("[HIDRA] cofre data:",error.message);}
+}
+const BACKFILL_GAP_MS=10*60000;
+const BACKFILL_PER_RUN=5;
+let lastBackfill=0,backfilling=false;
+const backfillFailed=new Set(); // amostra que nao deu para ler (Blob fora, chave trocada): nao trava as outras
+/**
+ * Amostras ja guardadas (de antes da v1.19) com hash marcado como cheat e ainda sem data 'cofre': le o arquivo
+ * (readSample decifra e busca no Blob) e grava a data. Ate 5 por vez.
+ */
+async function backfill({now=Date.now(),limit=BACKFILL_PER_RUN}={}){
+  ensure();
+  const rows=store.all(`SELECT s.sha256,s.device_id FROM hidra_samples s WHERE s.status='stored'
+      AND EXISTS(SELECT 1 FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL)
+      AND NOT EXISTS(SELECT 1 FROM hidra_pe_stamps p WHERE p.sha256=s.sha256 AND p.source='cofre')
+    ORDER BY s.stored_at LIMIT 200`).filter(r=>!backfillFailed.has(r.sha256)).slice(0,limit);
+  let done=0;
+  for(const r of rows){
+    try{const {data}=await readSample(r.sha256);stamp(r.sha256,data,r.device_id,now);done++;}
+    catch(error){backfillFailed.add(r.sha256);console.error("[HIDRA] cofre data (antigo):",error.code||error.message);}
+  }
+  if(backfillFailed.size>5000)backfillFailed.clear();
+  return done;
+}
+/** No mesmo laco do maybeSync (puxado pelos sinais dos apps): no maximo a cada 10 min. */
+function maybeBackfill(now=Date.now()){
+  if(backfilling||now-lastBackfill<BACKFILL_GAP_MS)return;
+  lastBackfill=now;backfilling=true;
+  Promise.resolve().then(()=>backfill({now})).catch(error=>console.error("[HIDRA] cofre data:",error.message)).finally(()=>{backfilling=false;});
+}
+
 /** O arquivo original (decifrado). */
 async function readSample(sha){
   const row=get(sha);
@@ -348,8 +386,12 @@ function list(limit=300){
       -- s.device_id): o SQLite do Node 22 não aceita a coluna de fora no ORDER BY da subconsulta.
       COALESCE((SELECT x.signer FROM hidra_file_sightings x WHERE x.sha256=s.sha256 AND x.device_id=s.device_id LIMIT 1),
         (SELECT x.signer FROM hidra_file_sightings x WHERE x.sha256=s.sha256 ORDER BY x.last_seen DESC LIMIT 1)) signer,
-      COALESCE(NULLIF(s.discord_id,''),(SELECT x.discord_id FROM hidra_file_sightings x WHERE x.sha256=s.sha256 ORDER BY x.last_seen DESC LIMIT 1)) holder
-    FROM hidra_samples s ORDER BY (s.status='stored') DESC,COALESCE(s.stored_at,s.requested_at) DESC LIMIT ?`,limit);
+      COALESCE(NULLIF(s.discord_id,''),(SELECT x.discord_id FROM hidra_file_sightings x WHERE x.sha256=s.sha256 ORDER BY x.last_seen DESC LIMIT 1)) holder,
+      -- v1.19: data de compilacao lida do arquivo e quantos PCs tem arquivo com a mesma data (familia).
+      pc.ts pe_ts,pc.machine pe_maq,pc.repro pe_repro,pc.managed pe_managed,
+      (SELECT COUNT(DISTINCT x.device_id) FROM hidra_pe_stamps q JOIN hidra_file_sightings x ON x.sha256=q.sha256
+        WHERE q.ts=pc.ts AND pc.ts>0 AND q.repro=0 AND q.managed=0) family_pcs
+    FROM hidra_samples s LEFT JOIN hidra_pe_stamps pc ON pc.sha256=s.sha256 AND pc.source='cofre' ORDER BY (s.status='stored') DESC,COALESCE(s.stored_at,s.requested_at) DESC LIMIT ?`,limit);
 }
 function stats(){
   ensure();
@@ -412,4 +454,4 @@ function sampleName(row){
 }
 
 module.exports={want,fromFindings,asksFor,miss,receive,storeDirect,readSample,remove,purge,list,stats,statusOf,missText,zip,zipCipher,crc32,sampleName,
-  pushToBlob,maybeSync,setFetch,ensure,MAX_BYTES,MAX_GZ,REASONS,MISS,ASK_GAP_MS};
+  pushToBlob,maybeSync,backfill,maybeBackfill,setFetch,ensure,MAX_BYTES,MAX_GZ,REASONS,MISS,ASK_GAP_MS};

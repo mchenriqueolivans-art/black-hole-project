@@ -94,11 +94,14 @@ function setProductActive(id,active,actor=null){
 
 // ---- pedidos ---------------------------------------------------------------
 /** Cria um pedido PENDENTE. O pagamento (e o código) vêm depois, na confirmação. */
-function createOrder(discordId,slug){
+/** opts (só a compra pela carteira usa): desconto do código de afiliado HH, já calculado no servidor. */
+function createOrder(discordId,slug,{discountCents=0,affiliateId=null}={}){
   if(!community.account(discordId)) throw new Error("Entre com Discord antes de comprar.");
   const p=product(slug);
   if(!p||!p.active) throw new Error("Produto indisponível.");
-  const r=store.run("INSERT INTO orders(product_id,discord_id,status,price_cents) VALUES(?,?, 'pending', ?)",p.id,String(discordId),p.price_cents);
+  const discount=Number.isSafeInteger(discountCents)&&discountCents>0&&discountCents<p.price_cents?discountCents:0;
+  const r=store.run("INSERT INTO orders(product_id,discord_id,status,price_cents,discount_cents,affiliate_discord_id) VALUES(?,?, 'pending', ?,?,?)",
+    p.id,String(discordId),p.price_cents-discount,discount,affiliateId?String(affiliateId):null);
   const id=Number(r.lastInsertRowid);
   store.audit("order.created",id,String(discordId),p.slug);
   return order(id);

@@ -88,7 +88,13 @@ const FINDING_CODES=new Set(["PROCESS_MATCH","WINDOW_MATCH","DRIVER_MATCH","MODU
   // 1.14: o jogador apertou "Desconectar este PC" no app. Servidor (5 Dez): fechou pelo menu sem jogo aberto (leve).
   "APP_DISCONNECTED","APP_CLOSED",
   // 1.14: cheat cadastrado pela staff (perfil de importações) e PC com conta antiga banida (outra conta pareada agora).
-  "PE_PROFILE_MATCH","WATCH_TOKEN_BANNED"]);
+  "PE_PROFILE_MATCH","WATCH_TOKEN_BANNED",
+  // Protocolo v1.19 (app 1.17.0, 2026-12-06): Uso de dados (SRUM), data de compilacao igual a familia de cheat, eventos
+  // 500/501 do NTFS (diario USN criado/apagado por programa) e nome sem sentido. Sao PISTAS: nenhum bane sozinho.
+  "DATA_USAGE_MATCH","DATA_USAGE_GONE","PE_STAMP_MATCH","NTFS_USN_DELETED","NTFS_USN_CREATED","RANDOM_NAME_EXE"]);
+// Teto de gravidade dos codigos que sao so pista (o app ja limita; o site confere de novo). NTFS_USN_DELETED pode
+// chegar grave (fsutil apagando o diario nas ultimas horas) e ainda sobe na analise da staff (CLEANUP_CODES).
+const SEVERITY_CAP={DATA_USAGE_MATCH:"medium",DATA_USAGE_GONE:"medium",PE_STAMP_MATCH:"medium",RANDOM_NAME_EXE:"medium",NTFS_USN_CREATED:"low"};
 const COMMANDS=["print","rescan","report","teste-menu"];
 const PRINT_REASONS=new Set(["periodico","achado","pedido"]);
 
@@ -107,7 +113,7 @@ const SERVICES=[["PcaSvc","Assistente de compatibilidade (PcaSvc)","high"],["DPS
   ["CDPSvc","Plataforma de dispositivos (CDPSvc)","high"],["DiagTrack","Telemetria (DiagTrack)","medium"]];
 const sig=(match,label,severity)=>({match,label,severity});
 const POLICY=Object.freeze({
-  version:"2026.12.02-9",
+  version:"2026.12.06-1",
   // Teclas que o "teste de menu" aperta (as mais usadas para abrir menu de cheat).
   menu_probe_keys:["Insert","Home","End","Delete","F8","RightShift"],
   // Dono (2026-12-02): versão velha é recusada e o app avisa para baixar a nova.
@@ -129,6 +135,8 @@ const POLICY=Object.freeze({
   auto_fix_services:true,
   // Relatório de telagem (protocolo v1.2): janela do diário do disco e pastas de log de jogos.
   report_window_hours:48,
+  // v1.19: janela (dias) da leitura do Uso de dados (SRUM) pelo app, de 1 a 60.
+  data_usage_days:30,
   game_log_dirs:[{game:"fivem",dir:"%LOCALAPPDATA%\\FiveM\\FiveM Application Data\\logs"}],
   // Os 8 serviços das ligas (regra tipo GrimGuard). severity = gravidade se estiver DESATIVADO;
   // parado vale um nível abaixo. SSDPSRV não alimenta rastro forense conhecido e DiagTrack mexe com
@@ -284,7 +292,10 @@ const POLICY=Object.freeze({
         "mod menu","norecoil","no recoil","aimlock","aim lock","antiban","anti ban","holograma","hitbox","regedit ff","painel ff",
         "silent aim","silentaim","unlocker","loader cheat","external cheat"]
         .map(w=>sig(w,"Arquivo com nome de cheat","medium"))
-    ]
+    ],
+    // v1.19: datas de compilacao das familias de cheat. A lista fixa e vazia; as familias vem do cofre
+    // (src/hidra-assinaturas.js, peFamilies). [{ts,maq,label,severity}], severity no maximo "medium".
+    pe_timestamps:[]
   }
 });
 // Política entregue aos apps = a fixa acima + as assinaturas cadastradas no painel (src/hidra-assinaturas.js).
@@ -656,6 +667,8 @@ function wipeCollected(adminId){
     store.run(`DELETE FROM hidra_prints WHERE ${keep}`);store.run(`DELETE FROM hidra_reports WHERE ${keep}`);
     counts.files=store.run(`DELETE FROM hidra_file_sightings WHERE ${keep}`).changes;
     store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
+    // v1.19: data de compilacao informada pelo app sai junto com os arquivos vistos (a do cofre fica com o cofre).
+    store.run(PE_APP_ORPHANS);
     counts.kept_banned=store.row(`SELECT COUNT(*) n FROM (${BANNED_IDS})`).n;
     try{store.run("DELETE FROM hidra_rule_hits");}catch{/* tabela das regras ainda não existe */}
   });
@@ -679,6 +692,8 @@ function wipePlayer(adminId,discordId){
     store.run("DELETE FROM hidra_reports WHERE discord_id=?",id);
     counts.files=store.run("DELETE FROM hidra_file_sightings WHERE discord_id=?",id).changes;
     store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
+    store.run("DELETE FROM hidra_pe_stamps WHERE source='app' AND device_id IN (SELECT id FROM hidra_devices WHERE discord_id=?)",id);
+    store.run(PE_APP_ORPHANS);
     try{store.run("DELETE FROM hidra_rule_hits WHERE device_id IN (SELECT id FROM hidra_devices WHERE discord_id=?)",id);}catch{/* sem regras */}
   });
   store.audit("hidra.wipe.player",null,String(adminId),id+" "+JSON.stringify(counts));
@@ -914,7 +929,7 @@ function previousRun(device,pr,now){
  * achados de transição (diário recriado, serviço desligado no meio, limpeza agora) valem a hora em que chegaram;
  * Prefetch vazio/desligado só conta se apareceu pela primeira vez dentro da análise.
  */
-const CLEANUP_CODES=new Set(["EVENTLOG_CLEARED","USN_JOURNAL_RESET","PREFETCH_EMPTY","PREFETCH_DISABLED","EVENTLOG_SERVICE_RESTART",
+const CLEANUP_CODES=new Set(["EVENTLOG_CLEARED","USN_JOURNAL_RESET","NTFS_USN_DELETED","PREFETCH_EMPTY","PREFETCH_DISABLED","EVENTLOG_SERVICE_RESTART",
   "TIME_CHANGED","SERVICE_TURNED_OFF_DURING_RUN","SERVICE_THREADS_SUSPENDED","CLEANUP_BURST"]);
 const NAME_CODES=new Set(["PROCESS_MATCH","PREFETCH_MATCH","BAM_MATCH","WINDOW_MATCH"]);
 const CLEANER=/limpa|apag|fsutil|wevtutil|ccleaner|bleachbit|sdelete|privazer|cabo de p[aâ]nico|buskill|usbkill/i;
@@ -1192,12 +1207,19 @@ function addFindings(device,body,{now=Date.now()}={}){
       const code=String(f?.code||"");
       if(!FINDING_CODES.has(code))continue;
       let severity=calm(code,SEVERITIES.includes(f?.severity)?f.severity:"medium");
+      const cap=SEVERITY_CAP[code];
+      if(cap&&SEVERITIES.indexOf(severity)>SEVERITIES.indexOf(cap))severity=cap;
       let label=clip(f?.label,80),detail=clip(f?.detail,300);
       const rawLabel=label,rawDetail=detail;
       if(!code.startsWith("APP_")&&!NEVER_TRUSTED.has(code)&&trustedPath(detail))continue; // o próprio Hidra e o Otimizador BLACK HOLE
       if(code==="EVENTLOG_CLEARED"&&severity!=="info"&&clearedBeforeActivation(device,detail)){
         severity="low";label="Registros limpos antes de ativar o Hidra";
         detail=clip(detail+" — antes de ativar o Hidra neste PC (pode ser o otimizador)",300);
+      }
+      // v1.19: diario USN apagado (evento 501) antes do primeiro pareamento: o otimizador faz isso. Cai para leve.
+      if(code==="NTFS_USN_DELETED"&&(severity==="high"||severity==="medium")&&clearedBeforeActivation(device,detail)){
+        severity="low";label="Di\u00e1rio do disco apagado antes de ativar o Hidra";
+        detail=clip(detail+" \u2014 antes de ativar o Hidra neste PC (pode ser o otimizador)",300);
       }
       // v1.11: limpeza de rastros durante a análise da staff vira grave (e média com o jogo aberto).
       ({severity,label,detail}=weighCleanup(fresh,code,severity,label,detail,now));
@@ -1607,6 +1629,9 @@ function auditMidnight(now=Date.now()){
   return Number(store.run("DELETE FROM audit_logs WHERE event>='hidra.' AND event<'hidra/' AND created_at<?",
     new Date(lastMidnightBrt(now)).toISOString().slice(0,19).replace("T"," ")).changes||0);
 }
+// v1.19 (revisao 2026-12-06): a data de compilacao que o app informou ('app') nao fica para sempre: sai quando o
+// arquivo nao e mais visto em nenhum PC (retencao de 60 dias e os "Limpar").
+const PE_APP_ORPHANS="DELETE FROM hidra_pe_stamps WHERE source='app' AND sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)";
 const BANNED_IDS="SELECT discord_id FROM hidra_bans WHERE kind='account' AND lifted_at IS NULL AND discord_id IS NOT NULL";
 function purgeOld(now=Date.now()){
   // Fase 1: prints, telagens e alertas de conta banida não vencem enquanto o ban estiver ativo (são a prova).
@@ -1630,6 +1655,7 @@ function purgeOld(now=Date.now()){
   // Arquivos vistos há mais de 60 dias saem (os marcados como cheat continuam em hidra_signatures).
   store.run("DELETE FROM hidra_file_sightings WHERE last_seen<?",now-FINDINGS_KEEP_MS);
   store.run("DELETE FROM hidra_files WHERE sha256 NOT IN (SELECT sha256 FROM hidra_file_sightings)");
+  store.run(PE_APP_ORPHANS);
   // Cofre de cheats: arquivo não marcado como cheat sai em 30 dias (o marcado fica: é o banco de cheats).
   try{require("./hidra-cofre").purge(now);}catch(error){console.error("[HIDRA] cofre:",error.message);}
   auditMidnight(now);

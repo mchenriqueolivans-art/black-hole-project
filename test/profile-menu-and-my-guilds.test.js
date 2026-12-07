@@ -46,6 +46,8 @@ test("Minhas guildas: uma carta de jogo por guilda, que abre a guilda daquele jo
   assert.match(html,/data-bh-open="guild-create"/,"botão Criar guilda");
   assert.match(html,/data-bh-open="guild-join"/,"botão Entrar com convite");
   assert.match(html,/Abrir guilda/);
+  assert.match(html,/data-myg-ring/,"roda de guildas (dono, 2026-12-06)");
+  assert.match(html,/ui\/guild-ring\.js/);
   const none=user("Ana");
   assert.match(at("/minhas-guildas",session(none),()=>myGuildsPage(session(none))),/Você ainda não está em nenhuma guilda/);
 });

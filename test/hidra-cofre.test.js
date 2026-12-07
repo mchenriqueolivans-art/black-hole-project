@@ -235,3 +235,18 @@ test("limpeza: arquivo não marcado sai em 30 dias; marcado como cheat fica",asy
   assert.match(page,/Cofre de cheats/);assert.match(page,/Marcado como cheat/);
   assert.ok(page.includes('href="/admin/hidra?aba=cofre"'),"Cofre no menu do Hidra");
 });
+
+test("v1.19: staff forca e solta a familia de uma data do cofre pela aba Cofre",async()=>{
+  // Revisao 2026-12-06: o "comum" usa dado que o PC informa; a staff pode forcar a data de volta para a politica.
+  const sha=crypto.createHash("sha256").update("forcar-familia").digest("hex");
+  store.run("INSERT INTO hidra_pe_stamps(sha256,source,ts,machine,repro,managed,device_id,first_seen) VALUES(?,'cofre',1736000000,34404,0,0,NULL,?)",sha,Date.now());
+  const A=require("../src/hidra-assinaturas");
+  assert.equal((await post(sStaff,"/admin/hidra/cofre/familia",{ts:"1736000000",acao:"forcar"})).status,302);
+  assert.equal(A.forcedStamps()["1736000000"].by,staff);
+  assert.ok(store.row("SELECT 1 x FROM audit_logs WHERE event='hidra.pe.forcar'"));
+  assert.equal((await post(sStaff,"/admin/hidra/cofre/familia",{ts:"1736000000",acao:"soltar"})).status,302);
+  assert.equal(A.forcedStamps()["1736000000"],undefined);
+  // Data que nao veio do cofre nao e forcada.
+  await post(sStaff,"/admin/hidra/cofre/familia",{ts:"1736000001",acao:"forcar"});
+  assert.equal(A.forcedStamps()["1736000001"],undefined);
+});

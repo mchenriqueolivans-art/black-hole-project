@@ -33,6 +33,11 @@ const EXPLAIN={
   MENU_PROBE:["media","O Hidra apertou as teclas de abrir menu de cheat e algo apareceu.","Menu do próprio jogo ou do Discord.","Veja o print de cada tecla. Menu de cheat é É cheat."],
   RULE_MATCH:["media","Uma regra da staff juntou sinais fracos e disparou.","Depende da regra.","Veja em Detalhes quais sinais entraram."],
   REPORT_FLAG:["media","A telagem (varredura do PC) achou algo.","Muita coisa da telagem é normal: instaladores e pasta Temp.","Abra Detalhes e veja o item. Normal: descarte."],
+  // v1.19: pistas novas (nenhuma bane sozinha).
+  PE_STAMP_MATCH:["media","Programa com a mesma data e hora de compila\u00e7\u00e3o de uma fam\u00edlia de cheat salva no Cofre.","Coincid\u00eancia ou outro programa do mesmo autor.","Pe\u00e7a o arquivo ao Cofre e compare. Sozinho n\u00e3o bane."],
+  DATA_USAGE_MATCH:["media","Um programa com nome de cheat conhecido usou a internet neste PC (Uso de dados do Windows).","Programa com nome parecido.","Veja a pasta e se o arquivo ainda existe. Junto com outros avisos pesa mais."],
+  DATA_USAGE_GONE:["fraca","Um programa que j\u00e1 foi apagado usou a internet neste PC (Uso de dados do Windows).","Instalador ou atualizador que se apaga sozinho.","S\u00f3 pesa junto com as outras pistas (nome sem sentido, pasta Downloads, data de fam\u00edlia)."],
+  RANDOM_NAME_EXE:["fraca","Programa com nome de letras sem sentido, t\u00edpico de loader de cheat.","Instaladores e atualizadores tempor\u00e1rios.","S\u00f3 pesa junto com as outras pistas listadas."],
   ELEVATED_PROCESS:["fraca","Um programa estranho rodava como administrador.","Muitos programas pedem administrador.","Só pesa junto com outros avisos."],
   // ---- hardware e entrada ------------------------------------------------------------------------
   DEVICE_MATCH:["forte","Um aparelho de cheat de hardware estava plugado (Cronus, KMBox, placa DMA).","Controle comum com chip parecido.","Veja o nome do aparelho. Confirmado é É cheat."],
@@ -81,6 +86,8 @@ const EXPLAIN={
   PCA_DRIVER_BLOCKED:["media","O Windows barrou um driver, comum em cheat que roda no fundo do sistema.","Driver antigo de hardware.","Veja o nome do driver."],
   EVENTLOG_CLEARED:["media","Os registros do Windows foram apagados.","Limpadores de PC fazem isso.","Pergunte. Perto da partida é apagar rastro."],
   EVENTLOG_SERVICE_RESTART:["media","O log de eventos do Windows foi parado e religado.","Atualização do Windows.","Perto da partida pesa."],
+  NTFS_USN_DELETED:["media","Um programa apagou o di\u00e1rio do disco, que mostra arquivos criados e apagados (evento 501 do Windows).","O Windows ou o indexador recriando o di\u00e1rio, formata\u00e7\u00e3o.","Veja o processo e a hora. fsutil perto da partida pesa muito."],
+  NTFS_USN_CREATED:["fraca","Um programa criou o di\u00e1rio do disco (evento 500 do Windows).","O Windows cria e recria o di\u00e1rio sozinho.","S\u00f3 pesa logo depois de um evento 501 (di\u00e1rio apagado)."],
   USN_JOURNAL_RESET:["media","O diário do disco (lista de arquivos criados e apagados) foi apagado.","Formatação ou ferramenta de disco.","Perto da partida é apagar rastro."],
   DRIVER_SERVICE_INSTALLED:["media","Um driver foi instalado há pouco.","Driver de vídeo, mouse ou áudio.","Veja o nome. Desconhecido perto da partida é suspeito."],
   USB_REMOVED_IN_REVIEW:["media","Um aparelho USB foi tirado durante a análise.","Fone ou controle.","Veja qual aparelho."],
@@ -105,8 +112,12 @@ function explain(code){
   return e?{forca:e[0],oque:e[1],inocente:e[2],fazer:e[3]}:null;
 }
 /** Selo "Prova forte/média/fraca" ao lado do nome do aviso. */
-function forcaBadge(code){
+function forcaBadge(code,detail,severity){
   const e=EXPLAIN[code];
+  // v1.19: diario do disco apagado pelo fsutil (comando de quem limpa rastro de proposito) e prova forte - menos
+  // quando o site rebaixou para leve (limpeza antes de ativar o Hidra: regra do otimizador). Revisao 2026-12-06.
+  const before=/antes de ativar o Hidra/i.test(String(detail||""))||severity==="low"||severity==="info";
+  if(code==="NTFS_USN_DELETED"&&/fsutil/i.test(String(detail||""))&&!before)return `<span class="bh-hd-forca" data-forca="forte">${FORCA.forte}</span>`;
   return e?`<span class="bh-hd-forca" data-forca="${e[0]}">${FORCA[e[0]]}</span>`:"";
 }
 /** As três linhas do "Entender este aviso". */

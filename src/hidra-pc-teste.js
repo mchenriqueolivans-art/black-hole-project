@@ -72,6 +72,8 @@ function unmark(adminId,deviceId,{now=Date.now()}={}){
   write(map,adminId,now);
   store.audit("hidra.test_pc.off",Number(deviceId),String(adminId),"");
 }
+/** Ids dos PCs de teste marcados agora (v1.19: ficam fora da estatistica de "data comum"). */
+const testDeviceIds=(now=Date.now())=>Object.keys(read()).filter(id=>testOf(id,now)).map(Number);
 /** Tira as marcas vencidas (chamado pela limpeza de hora em hora). */
 function purgeExpired(now=Date.now()){
   const map=read(),next={};
@@ -85,4 +87,4 @@ function recentFindings({now=Date.now(),hours=24,limit=50}={}){
       WHERE f.decided_by=? AND f.last_seen>? ORDER BY f.last_seen DESC LIMIT ?`,TEST_BY,now-hours*3600000,Number(limit));
 }
 
-module.exports={TEST_BY,TEST_MS,owners,canMark,testOf,isTestDevice,isTestAccount,mark,unmark,purgeExpired,recentFindings};
+module.exports={TEST_BY,TEST_MS,owners,canMark,testOf,isTestDevice,isTestAccount,testDeviceIds,mark,unmark,purgeExpired,recentFindings};

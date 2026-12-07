@@ -236,3 +236,84 @@ test("setup: no máximo 5 periféricos (regra do dono)",async()=>{
   assert.equal(Object.keys(community.account(meId).profile.setup).length,5);
   assert.throws(()=>community.updateFicha(meId,{setup:{...five,phone:"Cel"}}),/no máximo 5/);
 });
+
+test("Aparência: fundo, moldura, efeito do nome e até 3 medalhas aparecem no perfil",async()=>{
+  const me=await login(meId);
+  const page=await realFetch(base+"/minha-conta/aparencia",{headers:{Cookie:me.cookie}});
+  assert.equal(page.status,200);
+  const html=await page.text();
+  assert.match(html,/data-ap\b/);
+  assert.match(html,/name="fundo" value="orbita"/);
+  const res=await post("/minha-conta/aparencia",me,[["fundo","orbita"],["moldura","gelo"],["efeito","animado"],["medalha","setup"]]);
+  assert.ok([302,303].includes(res.status));
+  assert.match(res.headers.get("location"),/aparencia\?salvo=1/);
+  const h=hub.hub(meId);
+  assert.deepEqual(h.look,{fundo:"orbita",moldura:"gelo",efeito:"animado"});
+  // medalha que a pessoa não tem não entra na vitrine
+  assert.ok(!h.showcase.includes("setup")||hub.achievementsFor(meId).find(a=>a.id==="setup").unlocked);
+  const perfil=await (await realFetch(base+"/minha-conta",{headers:{Cookie:me.cookie}})).text();
+  assert.match(perfil,/class="bh-look-fundo"[^>]*data-fundo="orbita"/);
+  assert.match(perfil,/data-moldura="gelo"/);
+  assert.match(perfil,/data-efeito="animado"/);
+  assert.match(perfil,/href="\/minha-conta\/aparencia"/);
+  // valor inventado volta ao padrão; mais de 3 medalhas é recusado
+  hub.saveLook(meId,{fundo:"<script>",moldura:"x",efeito:"y"});
+  assert.deepEqual(hub.hub(meId).look,{fundo:"padrao",moldura:"nenhuma",efeito:"padrao"});
+  assert.throws(()=>hub.saveLook(meId,{medalhas:["a","b","c","d"]}),/no máximo 3/);
+  const demais=await post("/minha-conta/aparencia",me,[["fundo","cristais"],["medalha","a"],["medalha","b"],["medalha","c"],["medalha","d"]]);
+  assert.match(demais.headers.get("location"),/erro=medalhas/);
+});
+
+test("Aparência: a vitrine usa as medalhas escolhidas, na ordem da pessoa",()=>{
+  const list=[{id:"fundador",unlocked:true,onlyWhenOwned:true},{id:"criador",unlocked:true},{id:"perfil",unlocked:false},{id:"setup",unlocked:true}];
+  assert.deepEqual(hub.showcaseFor(list,["setup","criador"]).map(a=>a.id),["setup","criador"]);
+  assert.deepEqual(hub.showcaseFor(list,["perfil"]).map(a=>a.id),["fundador","criador","setup"],"bloqueada não conta: volta ao automático");
+});
+
+test("Missões: XP fixo por campeonato, resgate uma vez só e passe de 5 em 5 que tranca a Aparência",async()=>{
+  const missions=require("../src/missions");
+  const me=await login(meId);
+  assert.deepEqual(missions.NIVEIS.map(d=>d.n),[1,5,10,15,20,25,30]);
+  const antes=missions.painel(meId);
+  assert.equal(antes.xpCampeonato,100);
+  const entrar=antes.missoes.find(m=>m.id==="entrar");
+  assert.ok(entrar.pronta);
+  const page=await (await realFetch(base+"/minha-conta/missoes",{headers:{Cookie:me.cookie}})).text();
+  assert.match(page,/Passe da temporada/);
+  assert.match(page,/data-mv-nv="30"/);
+  assert.equal(missions.MISSOES.filter(m=>m.tipo==="diaria").length,5);
+  assert.equal(missions.MISSOES.filter(m=>m.tipo==="semanal").length,5);
+  assert.match(page,/faltam [\d.]+ XP/);
+  // Menu do perfil (opção B): Nv ao lado do nome, XP que falta e o item Missões com o número
+  assert.match(page,/class="bh-elo-nv">Nv \d+</);
+  assert.match(page,/class="bh-elo-xp">Faltam [\d.]+ XP para o Nv \d+/);
+  assert.match(page,/href="\/minha-conta\/missoes" class="bh-mi i-missao"[^>]*>.*?<span class="bh-mi-n"/);
+  const r=await post("/minha-conta/missoes",me,[["missao","entrar"]]);
+  assert.match(r.headers.get("location"),/missoes\?xp=20/);
+  assert.equal(missions.painel(meId).xp,antes.xp+20);
+  const de_novo=await post("/minha-conta/missoes",me,[["missao","entrar"]]);
+  assert.match(de_novo.headers.get("location"),/erro=feita/);
+  assert.throws(()=>missions.resgatar(meId,"vencer_semana"),/ainda não terminou/);
+  // Resgate pelo ui/missoes.js: JSON, sem recarregar a página
+  const body=new URLSearchParams({csrf:me.session.csrf,missao:"todas"});
+  const j=await realFetch(base+"/minha-conta/missoes",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json",Cookie:me.cookie},body});
+  const dados=await j.json();
+  assert.equal(j.status,200);
+  assert.equal(dados.ok,true);
+  assert.ok(dados.xp>0&&dados.total===missions.painel(meId).xp);
+  assert.equal(dados.prontas,0);
+  const nada=await realFetch(base+"/minha-conta/missoes",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json",Cookie:me.cookie},body:new URLSearchParams({csrf:me.session.csrf,missao:"todas"})});
+  assert.equal(nada.status,400);
+  // Moldura Buraco negro é do nível 30: trancada para quem está no começo
+  assert.throws(()=>hub.saveLook(meId,{moldura:"buraco"}),/nível 30/);
+  const ap=await (await realFetch(base+"/minha-conta/aparencia",{headers:{Cookie:me.cookie}})).text();
+  assert.match(ap,/name="moldura" value="buraco"[^>]*disabled/);
+  assert.match(ap,/bh-ap-lock">Nv 30/);
+});
+
+test("Ranking de guildas mostra os prêmios da temporada",async()=>{
+  const html=await (await realFetch(base+"/ranking?tipo=guildas")).text();
+  assert.match(html,/Prêmios da temporada/);
+  assert.match(html,/3 caixas por membro do time/);
+  assert.match(html,/Só a vaga no exclusivo/);
+});

@@ -236,15 +236,38 @@ function overview(){
   const deposits=store.all(`SELECT x.*,${name} FROM wallet_deposits x LEFT JOIN user_accounts u ON u.discord_id=x.discord_id
     WHERE x.status='review' OR COALESCE(x.decided_at,x.approved_at,x.created_at)>?
     ORDER BY (x.status='review') DESC,x.id DESC LIMIT 100`,cleared);
-  const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE (event LIKE 'cofre.%' OR event LIKE 'wallet.deposit.%' OR event LIKE 'referral.withdrawal.%') AND created_at>? ORDER BY id DESC LIMIT 30",cleared);
+  const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE (event LIKE 'cofre.%' OR event IN ('afiliado.hidra','afiliado.cancelada','afiliado.estornada') OR event LIKE 'wallet.deposit.%' OR event LIKE 'referral.withdrawal.%') AND created_at>? ORDER BY id DESC LIMIT 30",cleared);
   const open=withdrawals.filter(w=>w.status==="requested");
   // Saque aberto: avisa na linha se a conta tem estorno ou o saldo ficou negativo (o Cofre recusa pagar).
   for(const w of open){const risk=payoutRisk(w.discord_id);w.risk=risk?risk.message:"";}
-  return {withdrawals,deposits,log,
+  return {withdrawals,deposits,log,commissions:require("./afiliados-hh").staffList(),
     openCount:open.length,openTotal:open.reduce((s,w)=>s+Number(w.amount_cents),0),
     reviewCount:deposits.filter(d=>d.status==="review").length,
     depositedToday:Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE status='approved' AND approved_at>=datetime('now','-1 day')").v)};
 }
 
-module.exports={base,isCofrePath,allowed,hasPassword,canSetPassword,setPassword,verify,unlock,isUnlocked,lock,
+/*
+ * Afiliados HH (dono, 2026-12-06): venda do Hidra a organizador de fora, registrada à mão (30% a liberar
+ * para o dono do código), e cancelar comissão ainda a liberar. Mexe em saldo: pede a senha do cofre.
+ */
+// "1.500,50" ou "1500,50" ou "1500.50" → 150050 centavos.
+function reaisToCents(value){
+  let v=String(value??"").trim().replace(/^R\$\s*/i,"");
+  if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");
+  if(!/^\d+(\.\d{1,2})?$/.test(v))return NaN;
+  return Math.round(Number(v)*100);
+}
+function registerHidraSale(actor,password,{code,amount,buyer}){
+  verify(actor,password);
+  try{return require("./afiliados-hh").recordHidraSale({code,amountCents:reaisToCents(amount),buyerLabel:buyer,actor});}
+  catch(error){fail(String(error.message||"Pedido inválido."),/Código/.test(error.message)?"hh-codigo":"hh-venda");}
+}
+function cancelCommission(actor,password,commissionId){
+  verify(actor,password);
+  const cid=id(commissionId);
+  try{return require("./afiliados-hh").cancel(cid,actor);}
+  catch{fail("Essa comissão já foi liberada.","resolvido");}
+}
+
+module.exports={base,isCofrePath,allowed,hasPassword,canSetPassword,setPassword,verify,unlock,isUnlocked,lock,registerHidraSale,cancelCommission,reaisToCents,
   decideWithdrawal,decideDeposit,payoutRisk,clearRecords,overview,hashPassword,matchesHash,UNLOCK_MS,money:referrals.money};

@@ -38,10 +38,10 @@ const SECTIONS={
   recent:{max:500,fields:["name","target","t"]},
   game_logs:{max:200,fields:["game","name","path","t","size"]},
   // Protocolo v1.4: fontes novas (usadas pelo motor de regras, src/hidra-regras.js).
-  processos:{max:600,fields:["processo","pid","caminho","sha256","assinatura","assinante","elevado","pai","inicio"]},
+  processos:{max:600,fields:["processo","pid","caminho","sha256","assinatura","assinante","elevado","pai","inicio","compilado","nome_aleatorio"]},
   janelas:{max:800,fields:["processo","pid","titulo","classe","visivel","topmost","transparente","captura"]},
   acessos:{max:300,fields:["processo","pid","caminho","alvo","acesso","assinatura"]},
-  drivers:{max:600,fields:["nome","caminho","assinatura","assinante","sha256"]},
+  drivers:{max:600,fields:["nome","caminho","assinatura","assinante","sha256","compilado","nome_aleatorio"]},
   servicos:{max:800,fields:["nome","exibicao","estado","inicio","caminho","assinatura"]},
   tarefas:{max:500,fields:["nome","acao","gatilho","autor","escondida"]},
   autoruns:{max:300,fields:["local","nome","comando"]},
@@ -59,14 +59,16 @@ const SECTIONS={
   rede:{max:50,fields:["adaptador","descricao","vpn"]},
   usb:{max:300,fields:["id","nome"]},
   pci:{max:300,fields:["id","nome"]},
-  injecao:{max:300,fields:["caminho","sha256","motivo","apis","assinatura"]}
+  injecao:{max:300,fields:["caminho","sha256","motivo","apis","assinatura","compilado","nome_aleatorio"]},
+  // Protocolo v1.19: Uso de dados (SRUM) - programas que usaram a internet, mesmo ja apagados. enviados/recebidos em bytes.
+  uso_dados:{max:1000,fields:["caminho","nome","enviados","recebidos","janela","existe","compilado","nome_aleatorio"]}
 };
-const NUM_FIELDS=new Set(["size","runs","pid","vezes","porta","id"]);
+const NUM_FIELDS=new Set(["size","runs","pid","vezes","porta","id","enviados","recebidos"]);
 const LABEL={usn:"Diário do disco (USN)",prefetch:"Prefetch",bam:"BAM",pca:"PCA",recycle:"Lixeira",downloads:"Downloads",recent:"Recentes",game_logs:"Logs de jogo",
   processos:"Processos",janelas:"Janelas",acessos:"Acessos ao jogo",drivers:"Drivers",servicos:"Serviços",tarefas:"Tarefas agendadas",
   autoruns:"Inicialização (autoruns)",ifeo:"IFEO",wmi:"WMI",defender:"Defender",eventos:"Eventos do Windows",hosts:"Arquivo hosts",
   programas:"Programas instalados",certificados:"Certificados",amcache:"Amcache",userassist:"UserAssist",crashes:"Travamentos",
-  conexoes:"Conexões",rede:"Rede e VPN",usb:"USB",pci:"PCI",injecao:"Injeção (IMP)"};
+  conexoes:"Conex\u00f5es",rede:"Rede e VPN",usb:"USB",pci:"PCI",injecao:"Inje\u00e7\u00e3o (IMP)",uso_dados:"Uso de dados (internet por programa)"};
 const EXEC_EXT=/\.(exe|dll|sys|scr|bat|cmd|ps1|vbs|ahk|lua|py|jar|msi)$/i;
 const CLEANERS=/^(fsutil|wevtutil|ccleaner|bleachbit|privazer|wise ?care|eraser)/i;
 // Ruído que não é cheat: saídas de compilação, caches, atualizações, Temp do sistema e scripts do PowerShell.
@@ -116,9 +118,15 @@ function analyze(report,policy=hidra.policy()){
   for(const [key,rows] of Object.entries(report.sections)){
     counts[key]=rows.length;
     rows.forEach((r,index)=>{
+      if(key==="uso_dados"){dataUsageFlag(r,index,match,flags);return;}
       const name=r.name||r.exe||base(r.path||r.original||r.target);
       const sig=match(name);
       if(sig){flags.push({section:key,index,severity:sig.severity,why:"Nome de programa suspeito: "+sig.label,label:sig.label});return;}
+      // Revisao 2026-12-06: so destaque LEVE (nao vira alerta). O alerta e o NTFS_USN_DELETED que o mesmo app manda,
+      // que ja passa pela regra "antes de ativar o Hidra" e pela "durante a analise". Medio aqui somava duas vezes e
+      // furava a regra do otimizador (limpeza antes da ativacao e leve).
+      if(key==="eventos"&&Number(r.id)===501&&/ntfs/i.test(String(r.log||""))&&/Processo=fsutil/i.test(String(r.mensagem||""))){
+        flags.push({section:key,index,severity:"low",why:"Di\u00e1rio do disco (USN) apagado pelo fsutil (evento 501); o alerta vem no aviso do di\u00e1rio do disco",label:String(r.mensagem||"").slice(0,160)});return;}
       if(key==="usn"&&EXEC_EXT.test(r.name||"")&&/DELETE|RENAME_OLD/.test(r.reason||"")){
         // Teste de falso alarme na vida real (dono, 2026-12-02): 635 destaques num PC limpo, quase todos
         // de pastas de compilação, Temp e scripts de teste do PowerShell. Agora: um destaque por arquivo,
@@ -138,6 +146,20 @@ function analyze(report,policy=hidra.policy()){
   }
   lastMinuteCleanup(report,flags);
   return {counts,flags};
+}
+
+/*
+ * Uso de dados (v1.19). Nome com assinatura de cheat que usou a internet: medio (nunca grave: e o nome, nao o arquivo).
+ * Programa apagado (existe=false) em pasta de usuario: leve (pista; so aparece na telagem, nao vira alerta).
+ * Id de app da loja (sem barra) e ruido conhecido ficam de fora.
+ */
+function dataUsageFlag(r,index,match,flags){
+  const p=String(r.caminho||"");
+  const name=String(r.nome||base(p));
+  const sig=match(name);
+  if(sig){flags.push({section:"uso_dados",index,severity:sig.severity==="low"?"low":"medium",why:"Programa com nome de cheat usou a internet: "+sig.label,label:name});return;}
+  if(r.existe===false&&USER_DIRS.test(p)&&!TEMP_PATH.test(p)&&!NOISE_PATH.test(p)&&!NOISE_NAME.test(name))
+    flags.push({section:"uso_dados",index,severity:"low",why:"Programa apagado que usou a internet"+(r.nome_aleatorio===true?" (nome sem sentido)":""),label:name});
 }
 
 /*
@@ -213,7 +235,7 @@ function saveReport(device,buffer,{now=Date.now()}={}){
   // Os destaques médios/graves viram alertas (repetidos se juntam pelo dedupe de 30 min).
   const strong=flags.filter(f=>f.severity==="high"||f.severity==="medium").slice(0,40).map(f=>{
     const row=report.sections[f.section][f.index]||{};
-    return {code:"REPORT_FLAG",severity:f.severity,label:LABEL[f.section]+" · "+f.why,detail:clip(row.path||row.original||row.target||row.name||f.label,300)};
+    return {code:"REPORT_FLAG",severity:f.severity,label:LABEL[f.section]+" \u00b7 "+f.why,detail:clip(row.path||row.original||row.target||row.caminho||row.name||f.label,300)};
   });
   if(strong.length)hidra.addFindings(device,{findings:strong},{now});
   // Regras da staff rodam com este relatório (fontes usn, processos, janelas, acessos...).

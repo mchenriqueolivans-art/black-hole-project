@@ -64,11 +64,11 @@ test("vitrine nova: destaque troca de produto, Hermes com planos, programas por 
   assert.doesNotMatch(html,/data-shop-step|data-shop-gallery|kit-casaco-fem-4|kit-masc-preto-2/,"uma foto por card, sem setas, sem as fotos tiradas");
   assert.equal((html.match(/class="bh-st-card" data-shop-cat=/g)||[]).length,10,"10 cards de roupas e acessórios");
   assert.match(html,/data-st-pane="hermes"/);
-  assert.match(html,/value="hermes-30-dias"[^>]*checked/,"30 dias vem marcado");
-  assert.match(html,/Mais escolhido/);
-  assert.match(html,/formaction="\/loja\/carteira"/,"botão Pagar com a carteira");
+  assert.doesNotMatch(html,/name="plano"|R\$ 34,58/,"a loja não mostra planos nem preço (dono, 6 Dez): isso é no checkout");
+  assert.match(html,/class="bh-lj-hud"/,"vidro animado do Modo de Jogo");
+  assert.match(html,/href="\/loja\/checkout" data-st-next/,"botão leva ao checkout");
   assert.match(html,/Pix em breve/,"com o Mercado Pago desligado, o botão diz a verdade");
-  assert.match(html,/Diagnóstico<\/b>/);
+  assert.match(html,/Diagnóstico do PC<\/b>/);
   assert.doesNotMatch(html,/Diagnóstico em PDF/);
   assert.match(html,/data-shop-filter="programas"/);
   assert.ok(html.indexOf("<h3>Mochila</h3>")<html.indexOf("<h3>Hermes Optimizer</h3>"),"programas por último na grade");

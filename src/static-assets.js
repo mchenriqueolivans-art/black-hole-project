@@ -36,8 +36,12 @@ const PUBLIC_FILES=Object.freeze({
   "identity.css":CSS,
   "shop.css":CSS,
   "loja-vitrine.css":CSS,
+  "checkout.css":CSS,
   "player.css":CSS,
   "player-hub.css":CSS,
+  // Meu perfil › Aparência (2026-12-06).
+  "ui/aparencia.js":JS,
+  "ui/missoes.js":JS,
   "guildas.css":CSS,
   "referrals.css":CSS,
   "home.css":CSS,
@@ -94,6 +98,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/afiliado.js":JS,
   "ui/loja.js":JS,
   "ui/loja-vitrine.js":JS,
+  "ui/checkout.js":JS,
   "ui/loja-promo.js":JS,
   "ui/cursor-fogo.js":JS,
   "ui/parallax.js":JS,
@@ -101,6 +106,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/home-luas.js":JS,
   "ui/games-ring.js":JS,
   "ui/ranking-ring.js":JS,
+  "ui/guild-ring.js":JS,
   "ui/afiliados.js":JS,
   "ui/convites.js":JS,
   "ui/carteira.js":JS,
@@ -242,6 +248,8 @@ const PUBLIC_FILES=Object.freeze({
   // Hermes Optimizer (otimizador da BLACK HOLE) no destaque da loja e cursor de raio roxo (dono, 2026-12-03).
   "images/hermes-icone.webp":"image/webp",
   "images/home-hermes.webp":"image/webp",
+  // Prévia de link (WhatsApp, Discord, Google) da página /hermes: 1200x630 em JPG, que todo app aceita (2026-12-06).
+  "images/og-hermes.jpg":"image/jpeg",
   "images/cursor-raio.png":"image/png",
   "images/icone-blackhole-64.png":"image/png",
   "images/icone-blackhole-192.png":"image/png",

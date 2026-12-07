@@ -8,12 +8,14 @@ const cofre=require("../../src/cofre");
 const OK_TEXT={"senha-criada":"Senha do cofre criada. Agora abra o cofre com ela.","aberto":"Cofre aberto por 10 minutos.",
   "saque-travado":"Saque travado: o jogador não consegue mais cancelar. Agora faça o Pix para o CPF mostrado e depois clique em \"Já paguei o Pix\".",
   "saque-pago":"Saque marcado como pago.","saque-recusado":"Saque recusado. O valor voltou para o saldo da pessoa.",
-  "deposito-aceito":"Depósito aceito. O valor entrou no saldo da pessoa.","deposito-recusado":"Depósito recusado.","limpo":"Registros limpos. Ficou só o que ainda espera decisão.","fechado":"Cofre fechado."};
+  "deposito-aceito":"Depósito aceito. O valor entrou no saldo da pessoa.","deposito-recusado":"Depósito recusado.","hidra-venda":"Venda do Hidra registrada. A comissão fica a liberar por 7 dias.","comissao-cancelada":"Comissão cancelada. Nada entra no saldo da pessoa.","limpo":"Registros limpos. Ficou só o que ainda espera decisão.","fechado":"Cofre fechado."};
 const ERR_TEXT={senha:"Senha errada. Depois de 5 erros seguidos o cofre trava por 30 minutos.",travado:"Cofre travado por excesso de senhas erradas. Espere 30 minutos.",
   resolvido:"Esse pedido já tinha sido resolvido. Nada mudou.",invalido:"Pedido inválido. Nada mudou.",
   fraca:"Senha fraca: use pelo menos 10 caracteres, misturando letras, números e símbolos.",diferente:"As duas senhas não são iguais.",
   "sem-senha":"Crie a senha do cofre primeiro.",negado:"O cofre fechou (10 minutos). Digite a senha para abrir de novo.",
   csrf:"O formulário venceu. Recarregue a página e tente de novo.",
+  "hh-codigo":"Código de afiliado não encontrado. Nada foi registrado.",
+  "hh-venda":"Confira o valor (R$ 1 a R$ 100.000) e o nome do organizador. Nada foi registrado.",
   "cancelado-jogador":"NÃO faça o Pix: o jogador cancelou esse saque. Nada foi marcado como pago.",
   "sem-trava":"Clique em \"Vou pagar agora\" antes de fazer o Pix. Nada mudou.",
   "ja-travado":"Esse saque já estava travado para pagamento. Faça o Pix e clique em \"Já paguei o Pix\".",
@@ -120,6 +122,21 @@ function withdrawalActions(session,w){
   return w.paying_at?decision(session,"/saque",w.id,"pagar","recusar","Já paguei o Pix","Recusar")
     :decision(session,"/saque",w.id,"iniciar","recusar","Vou pagar agora","Recusar");
 }
+const C_LABEL={a_liberar:"A liberar",liberada:"Liberada",cancelada:"Cancelada",estornada:"Estornada"};
+function hhPanel(session,list){
+  const rows=(list||[]).map(x=>`<tr><td>${who(x)}${x.code?`<div class="bh-hint">código ${h(x.code)}</div>`:""}</td>
+    <td>${h(x.product==="hidra"?"Hidra · "+(x.buyer_label||""):"Hermes")}</td>
+    <td class="is-num">${h(money(x.paid_cents))}</td><td class="is-num"><b>${h(money(x.amount_cents))}</b><div class="bh-hint">${Number(x.rate_pct)}%</div></td>
+    <td>${h(C_LABEL[x.status]||x.status)}</td>
+    <td>${x.status==="a_liberar"?decision(session,"/comissao-cancelar",x.id,"","cancelar","","Cancelar"):""}</td></tr>`).join("");
+  const form=`<form method="post" action="${cofre.base()}/hidra-venda" class="bh-cofre-form">${csrf(session)}
+    <div class="bh-field"><label for="hh-codigo">Código de afiliado</label><input class="bh-input" id="hh-codigo" name="codigo" required maxlength="21" placeholder="@nick" autocomplete="off"></div>
+    <div class="bh-field"><label for="hh-valor">Valor da venda (R$)</label><input class="bh-input" id="hh-valor" name="valor" required inputmode="decimal" maxlength="12" placeholder="1.500,00"></div>
+    <div class="bh-field"><label for="hh-comprador">Organizador</label><input class="bh-input" id="hh-comprador" name="comprador" required maxlength="80" placeholder="Nome da liga"></div>
+    ${pass("Senha do cofre","senha")}${btn("Registrar venda do Hidra")}</form>`;
+  return panel("Afiliados HH · Hidra e comissões",form+table("Comissões",'<th>Afiliado</th><th>Venda</th><th>Pago</th><th>Comissão</th><th>Situação</th><th>Ação</th>',rows,"Nenhuma comissão ainda.",6),
+    {hint:"Venda do Hidra a organizador de fora: 30% para o dono do código, a liberar por 7 dias. Cancelar só vale antes de liberar.",flush:true});
+}
 function dashboard(session,data,state={}){
   const wRows=data.withdrawals.map(w=>`<tr${w.status==="requested"?' data-open="1"':""}><td>${who(w)}</td>
     <td class="is-num"><b>${h(money(w.amount_cents))}</b></td>
@@ -138,6 +155,7 @@ function dashboard(session,data,state={}){
       {hint:"1) Clique em \"Vou pagar agora\": o saque trava, o jogador não cancela mais e o CPF aparece. 2) Faça o Pix pelo app do banco. 3) Clique em \"Já paguei o Pix\". Recusar devolve o valor ao saldo da pessoa. Cada decisão pede a senha do cofre.",flush:true})}
     ${panel("Depósitos",table("Depósitos",'<th>Jogador</th><th>Valor</th><th>Situação</th><th>Pagamento (Mercado Pago)</th><th>Criado em</th><th>Decisão</th>',dRows,"Nenhum depósito ainda.",6),
       {hint:"O Mercado Pago confirma os depósitos sozinho. Só o que não bateu (valor, moeda ou recebedor) fica Em análise. Aceitar confere o Pix no Mercado Pago na hora e põe no saldo o menor valor entre o pago e o pedido.",flush:true})}
+    ${hhPanel(session,data.commissions)}
     ${panel("Histórico do cofre",table("Histórico",'<th>Quando</th><th>O quê</th><th>Quem</th><th>Detalhe</th>',logRows,"Nada registrado ainda.",4),{flush:true})}`;
   const actions=backLink+`<form method="post" action="${cofre.base()}/limpar" class="bh-cofre-clear">${csrf(session)}<input class="bh-input" name="senha" type="password" autocomplete="current-password" required maxlength="128" placeholder="Senha do cofre" aria-label="Senha do cofre para limpar">${btn("Limpar registros","","danger")}</form>`+`<form method="post" action="${cofre.base()}/sair">${csrf(session)}${btn("Fechar cofre","","ghost")}</form>`;
   return shell(session,"",{side:false,title:"Cofre",pageTitle:"BLACK HOLE",eyebrow:"Cofre · pagamentos",lead:"Só você vê esta página. Ela fecha sozinha em 10 minutos.",

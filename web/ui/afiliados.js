@@ -1,13 +1,41 @@
 /*
- * BLACK HOLE — aba Afiliados (/afiliados): olhinho que esconde o saldo (lembrado neste
- * navegador), copiar o link de convite e a largura das barras de nível (o CSP do site não
- * deixa style="" no HTML, então a largura vem daqui).
+ * BLACK HOLE — aba Afiliados (/afiliados). Dock embaixo (Painel · Hermes & Hidra · Convite · Movimentações, 2026-12-06):
+ * troca de seção pelo endereço (#hh…) sem recarregar; sem JS todas as seções aparecem uma embaixo da outra.
+ * Também: olhinho do saldo (lembrado neste navegador), copiar links, mensagem pronta e a mensagem padrão salva.
+ * O CSP do site não deixa style="" no HTML: a largura das barras vem daqui.
  */
 (function(){
   "use strict";
   var root=document.querySelector("[data-aff]");
   if(!root)return;
-  var KEY="bh-aff-hide-money";
+  var KEY="bh-aff-hide-money",MSG="bh-aff-msg-hh";
+  function load(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function save(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}}
+
+  /* seções + dock */
+  var panels=root.querySelectorAll("[data-aff-panel]"),tabs=root.querySelectorAll("[data-aff-tab]");
+  var ids=[].map.call(panels,function(p){return p.id;});
+  root.classList.add("is-tabbed");
+  function show(id,scroll){
+    if(ids.indexOf(id)<0)id="painel";
+    [].forEach.call(panels,function(p){p.hidden=p.id!==id;});
+    [].forEach.call(tabs,function(t){var on=t.getAttribute("data-aff-tab")===id;t.classList.toggle("is-on",on);if(on)t.setAttribute("aria-current","true");else t.removeAttribute("aria-current");});
+    if(scroll)window.scrollTo(0,0);
+  }
+  // #carteira fica dentro do Painel.
+  function fromHash(){var h=location.hash.slice(1);return h==="carteira"?"painel":h;}
+  show(fromHash(),false);
+  [].forEach.call(root.querySelectorAll("[data-aff-tab],[data-aff-tab-link]"),function(t){
+    t.addEventListener("click",function(ev){
+      ev.preventDefault();
+      var id=t.getAttribute("data-aff-tab")||t.getAttribute("data-aff-tab-link");
+      try{history.replaceState(null,"","#"+id);}catch(e){}
+      show(id,true);
+    });
+  });
+  window.addEventListener("hashchange",function(){show(fromHash(),false);});
+
+  /* olhinho do saldo */
   var eye=root.querySelector("[data-aff-eye]");
   function apply(hidden){
     root.classList.toggle("is-money-hidden",hidden);
@@ -17,61 +45,85 @@
       eye.setAttribute("aria-label",label);eye.title=label;
     }
   }
-  var hidden=false;
-  try{hidden=localStorage.getItem(KEY)==="1";}catch(e){}
+  var hidden=load(KEY)==="1";
   apply(hidden);
-  if(eye)eye.addEventListener("click",function(){
-    hidden=!hidden;apply(hidden);
-    try{localStorage.setItem(KEY,hidden?"1":"0");}catch(e){}
-  });
+  if(eye)eye.addEventListener("click",function(){hidden=!hidden;apply(hidden);save(KEY,hidden?"1":"0");});
+  var hideDefault=root.querySelector("[data-aff-hide-default]");
+  if(hideDefault){
+    hideDefault.checked=hidden;
+    hideDefault.addEventListener("change",function(){hidden=hideDefault.checked;apply(hidden);save(KEY,hidden?"1":"0");});
+  }
 
   [].forEach.call(root.querySelectorAll("[data-pct]"),function(bar){
     var pct=Math.max(0,Math.min(100,Number(bar.getAttribute("data-pct"))||0));
     bar.style.width=pct+"%";
   });
 
-  var copy=root.querySelector("[data-aff-copy]"),input=root.querySelector("[data-aff-link]");
-  // Sem PUBLIC_BASE_URL (teste local), o servidor manda só "/c/CODIGO": completa com o endereço aberto.
-  if(input&&input.value.charAt(0)==="/")input.value=location.origin+input.value;
-  if(copy&&input)copy.addEventListener("click",function(){
-    var label=copy.querySelector("span");
-    function done(text){if(label){label.textContent=text;setTimeout(function(){label.textContent="Copiar";},1800);}}
-    function manual(){input.focus();input.select();done("Use Ctrl+C");}
+  /* copiar */
+  function copyText(text,done){
     try{
-      if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(input.value).then(function(){done("Copiado!");},manual);
-      else{input.focus();input.select();if(document.execCommand("copy"))done("Copiado!");else manual();}
-    }catch(e){manual();}
+      if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(function(){done(true);},function(){done(false);});return;}
+      var ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");ta.className="bh-visually-hidden";
+      document.body.appendChild(ta);ta.select();var ok=document.execCommand("copy");ta.remove();done(ok);
+    }catch(e){done(false);}
+  }
+  [].forEach.call(root.querySelectorAll("[data-aff-link]"),function(input){
+    // Sem PUBLIC_BASE_URL (teste local), o servidor manda só "/c/…": completa com o endereço aberto.
+    if(input.value.charAt(0)==="/")input.value=location.origin+input.value;
   });
-})();
+  [].forEach.call(root.querySelectorAll("[data-aff-copy]"),function(btn){
+    var input=document.getElementById(btn.getAttribute("data-aff-copy"));
+    if(!input)return;
+    btn.addEventListener("click",function(){
+      var label=btn.querySelector("span");
+      copyText(input.value,function(ok){
+        if(!ok){input.focus();input.select();}
+        if(label){label.textContent=ok?"Copiado!":"Use Ctrl+C";setTimeout(function(){label.textContent="Copiar";},1800);}
+      });
+    });
+  });
 
-/* Histórico de convidados (filtro), mensagem pronta para Discord/Instagram e QR do convite. */
-(function(){
-  "use strict";
-  var root=document.querySelector("[data-aff]");
-  if(!root)return;
+  /* mensagem pronta (a do Hermes & Hidra pode ser trocada na própria aba) */
+  var hhLink=document.getElementById("aff-hh-link"),custom=root.querySelector("[data-aff-default-msg]");
+  function message(kind){
+    var base=root.querySelector('[data-aff-text="'+kind+'"]');
+    var t=base?base.value:"";
+    if(kind==="hh"){
+      var mine=load(MSG);
+      if(mine)t=mine;
+      if(hhLink&&t.indexOf(hhLink.value)<0)t=t.replace(/\s*$/,"")+" "+hhLink.value;
+    }
+    return t;
+  }
+  function refreshWa(){
+    var wa=root.querySelector('[data-aff-wa="hh"]');
+    if(wa)wa.href="https://wa.me/?text="+encodeURIComponent(message("hh"));
+  }
+  if(custom){
+    var mine=load(MSG);
+    if(mine)custom.value=mine;
+    custom.addEventListener("input",function(){
+      var v=custom.value.trim();
+      save(MSG,v?v.slice(0,300):null);refreshWa();
+    });
+  }
+  refreshWa();
+  [].forEach.call(root.querySelectorAll("[data-aff-msg]"),function(btn){
+    btn.addEventListener("click",function(){
+      var label=btn.querySelector("span"),old=label?label.textContent:"";
+      copyText(message(btn.getAttribute("data-aff-msg")),function(ok){
+        if(label){label.textContent=ok?"Mensagem copiada!":"Não deu para copiar";setTimeout(function(){label.textContent=old;},2000);}
+      });
+    });
+  });
+
+  /* filtro das movimentações e QR do convite */
   var chips=root.querySelectorAll("[data-aff-filter]");
   [].forEach.call(chips,function(chip){
     chip.addEventListener("click",function(){
       var f=chip.getAttribute("data-aff-filter");
       [].forEach.call(chips,function(c){var on=c===chip;c.classList.toggle("is-on",on);c.setAttribute("aria-pressed",on?"true":"false");});
       [].forEach.call(root.querySelectorAll("[data-aff-ev]"),function(row){row.hidden=!(f==="todos"||row.getAttribute("data-aff-ev")===f);});
-    });
-  });
-  var text=root.querySelector("[data-aff-text]"),input=root.querySelector("[data-aff-link]");
-  function message(){
-    var t=text?text.value:"";
-    if(input&&t.indexOf(input.value)<0){t=t.replace(/\S*\/c\/[A-Z0-9]+/,input.value);}
-    return t;
-  }
-  [].forEach.call(root.querySelectorAll("[data-aff-msg]"),function(btn){
-    btn.addEventListener("click",function(){
-      var label=btn.querySelector("span"),old=label?label.textContent:"";
-      function done(t){if(label){label.textContent=t;setTimeout(function(){label.textContent=old;},2000);}}
-      var msg=message();
-      try{
-        if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(msg).then(function(){done("Mensagem copiada!");},function(){done("Não deu para copiar");});
-        else{var ta=document.createElement("textarea");ta.value=msg;ta.setAttribute("readonly","");ta.className="bh-visually-hidden";document.body.appendChild(ta);ta.select();var ok=document.execCommand("copy");ta.remove();done(ok?"Mensagem copiada!":"Não deu para copiar");}
-      }catch(e){done("Não deu para copiar");}
     });
   });
   var qr=root.querySelector("[data-aff-qr]");

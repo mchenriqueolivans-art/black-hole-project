@@ -170,3 +170,22 @@ test("limpar registros: some da tela o resolvido e o histórico; nada é apagado
   assert.equal(require("../src/referrals").balance("2222222222222222222").available,saldoAntes,"saldo igual");
   assert.ok(aberto>0);
 });
+
+test("afiliados HH: venda do Hidra e cancelar comissão pedem a senha do cofre",async()=>{
+  store.run("UPDATE cofre_state SET locked_until=0,fails=0 WHERE id=1");
+  const ok=await post(B+"/entrar",sDono,{senha:SENHA});
+  const ck="; bh_cofre="+/bh_cofre=([a-f0-9]{64})/.exec(ok.headers.get("set-cookie"))[1];
+  const hh=require("../src/afiliados-hh");
+  const code=hh.codeOf(ana);
+  assert.match(where(await post(B+"/hidra-venda",sAna,{codigo:code,valor:"1000",comprador:"Liga X",senha:SENHA})),/^$|entrar/,"membro não registra");
+  assert.match(where(await post(B+"/hidra-venda",sDono,{codigo:code,valor:"1000",comprador:"Liga X",senha:"errada-xxxxxx"},ck)),/erro=senha/);
+  assert.match(where(await post(B+"/hidra-venda",sDono,{codigo:"nao.existe",valor:"1000",comprador:"Liga X",senha:SENHA},ck)),/erro=hh-codigo/);
+  assert.match(where(await post(B+"/hidra-venda",sDono,{codigo:"@"+code,valor:"1.500,50",comprador:"Liga X",senha:SENHA},ck)),/ok=hidra-venda/);
+  const c=store.row("SELECT * FROM affiliate_commissions WHERE discord_id=? AND product='hidra'",ana);
+  assert.deepEqual([c.paid_cents,c.amount_cents,c.status],[150050,45015,"a_liberar"]);
+  assert.match(await (await get(B,sDono,ck)).text(),/Liga X/);
+  assert.match(where(await post(B+"/comissao-cancelar",sDono,{id:String(c.id),senha:SENHA,acao:"cancelar"},ck)),/ok=comissao-cancelada/);
+  assert.equal(store.row("SELECT status FROM affiliate_commissions WHERE id=?",c.id).status,"cancelada");
+  assert.equal(require("../src/cofre").reaisToCents("1500.5"),150050);
+  assert.ok(Number.isNaN(require("../src/cofre").reaisToCents("abc")));
+});

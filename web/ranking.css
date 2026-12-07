@@ -171,3 +171,25 @@ a.bh-rk-tag:hover{border-color:rgba(214,201,255,.8);color:var(--bh-white)}
 .bh-rk-row--top[data-rank="1"] .bh-rk-pos{background:linear-gradient(180deg,#fff7d6,#ffd666)}
 .bh-rk-row--top[data-rank="2"] .bh-rk-pos{background:linear-gradient(180deg,#fff,#d6deec)}
 .bh-rk-row--top[data-rank="3"] .bh-rk-pos{background:linear-gradient(180deg,#ffe8d6,#e6a06e)}
+
+/* Prêmios da temporada no ranking de guildas (dono, 2026-12-06) */
+.bh-rk-premios{margin:1.25rem 0 .5rem;padding:1.25rem;border:1px solid rgba(167,139,250,.25);border-radius:18px;background:linear-gradient(150deg,rgba(124,58,237,.12),rgba(10,8,18,.6))}
+.bh-rk-premios-h h2{margin:0;font-size:1.25rem}
+.bh-rk-premios-h p{margin:.3rem 0 1rem;color:#bfc3c9;font-size:.9rem}
+.bh-rk-premios-h b{color:#fff}
+.bh-rk-premios-l{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.bh-rk-premios-l li{display:flex;flex-direction:column;gap:.3rem;padding:.9rem 1rem;border-radius:14px;border:1px solid #2b2b2b;background:#0d0b14}
+.bh-rk-premios-l li span{font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.bh-rk-premios-l li b{font-size:1rem}
+.bh-rk-premios-l li small{font-size:.78rem;color:#a1a1aa}
+.bh-rk-premios-l li[data-tipo="ouro"]{border-color:#facc15}.bh-rk-premios-l li[data-tipo="ouro"] span{color:#fde68a}
+.bh-rk-premios-l li[data-tipo="prata"]{border-color:#9ca3af}.bh-rk-premios-l li[data-tipo="prata"] span{color:#e5e7eb}
+.bh-rk-premios-l li[data-tipo="bronze"]{border-color:#c2410c}.bh-rk-premios-l li[data-tipo="bronze"] span{color:#fdba74}
+.bh-rk-premios-l li[data-tipo="vaga"]{border-color:#7c3aed}.bh-rk-premios-l li[data-tipo="vaga"] span{color:#d8ccff}
+.bh-rk-premio{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.35rem}
+.bh-rk-caixa,.bh-rk-vaga{padding:.15rem .55rem;border-radius:999px;font-size:.7rem;font-weight:800;white-space:nowrap}
+.bh-rk-caixa{background:rgba(250,204,21,.14);border:1px solid rgba(250,204,21,.5);color:#fde68a}
+.bh-rk-vaga{background:rgba(124,58,237,.18);border:1px solid #7c3aed;color:#d8ccff}
+.bh-rk-corte{display:flex;align-items:center;gap:.75rem;padding:.6rem 1rem;color:#a78bfa;font-size:.7rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.bh-rk-corte::before,.bh-rk-corte::after{content:"";flex:1;height:1px;background:#7c3aed}
+@media (max-width:760px){.bh-rk-premios-l{grid-template-columns:repeat(2,minmax(0,1fr))}}

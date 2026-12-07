@@ -208,3 +208,177 @@
 @media (max-width:640px){.bh-aff-feed .bh-aff-row{grid-template-columns:2.4rem minmax(0,1fr) auto}}
 .bh-aff .bh-aff-ladder-title{font-size:.72rem;line-height:1.4;font-stretch:normal;letter-spacing:.16em;margin:0 0 1.3rem}
 .bh-aff .bh-aff-ladder-note{display:block;max-width:none;margin:1.1rem 0 0;text-align:center}
+
+/* Dock embaixo + seções (dono, 2026-12-06): vidro roxo flutuante, centralizado, também no PC. */
+.bh-aff.has-dock{padding-bottom:7.5rem}
+.bh-aff-panel{display:grid;gap:var(--bh-space-5);scroll-margin-top:5rem}
+.bh-aff-panel+.bh-aff-panel{margin-top:var(--bh-space-6)}
+.bh-aff.is-tabbed .bh-aff-panel+.bh-aff-panel{margin-top:0}
+.bh-aff-panel[hidden]{display:none}
+.bh-aff-dock{position:fixed;z-index:40;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px;
+  border-radius:22px;border:1px solid rgba(196,181,253,.28);background:rgba(18,10,36,.62);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:0 18px 50px -12px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08)}
+.bh-aff-tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:5.6rem;padding:8px 12px;border-radius:16px;color:#b9aedb;text-decoration:none;font-size:.72rem;font-weight:800;letter-spacing:.02em;transition:background var(--bh-fast),color var(--bh-fast)}
+.bh-aff-tab:hover{color:#fff;background:rgba(255,255,255,.06)}
+.bh-aff-tab.is-on{color:#fff;background:linear-gradient(135deg,rgba(124,58,237,.75),rgba(167,139,250,.35));box-shadow:0 6px 20px -6px rgba(124,58,237,.8)}
+.bh-aff-tab:focus-visible{outline:2px solid #e3dbff;outline-offset:2px}
+.bh-aff-how{margin-top:1rem;border-top:1px solid rgba(167,139,250,.18);padding-top:.8rem}
+.bh-aff-how summary{cursor:pointer;display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .8rem;border-radius:99px;border:1px solid rgba(167,139,250,.35);color:#ddd6fe;font-size:.8rem;font-weight:800;list-style:none}
+.bh-aff-how summary::-webkit-details-marker{display:none}
+.bh-aff-how summary::before{content:"?";display:grid;place-items:center;width:1.1rem;height:1.1rem;border-radius:50%;background:rgba(167,139,250,.3);font-size:.7rem}
+.bh-aff-how[open] summary{background:rgba(124,58,237,.25)}
+.bh-aff-how p{margin:.6rem 0 0;color:var(--bh-violet-mute);font-size:.88rem;line-height:1.5}
+.bh-aff-stats--4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bh-aff-pending{color:#c4b5fd}
+.bh-aff-codebig{display:block;margin:.7rem 0 .2rem;font-size:clamp(1.7rem,1.2rem + 1.8vw,2.4rem);font-weight:900;font-stretch:112%;line-height:1.1;word-break:break-all}
+.bh-aff-code .bh-aff-link{margin-top:1rem}
+.bh-aff-code .bh-aff-shares{margin-top:.8rem}
+.bh-aff-direct{display:grid;gap:.5rem;margin-top:1rem}
+.bh-aff-config{display:grid;gap:1rem;max-width:40rem}
+.bh-aff-config h2{margin:0}
+.bh-aff-set{display:grid;gap:.35rem}
+.bh-aff-set>span{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--bh-violet-bright)}
+.bh-aff-set small{color:var(--bh-violet-mute);font-size:.8rem}
+.bh-aff-switch{grid-template-columns:1fr auto;align-items:center}
+.bh-aff-switch input{width:1.3rem;height:1.3rem;accent-color:#8b5cf6}
+.bh-aff-config textarea{resize:vertical;min-height:5rem}
+@media (max-width:760px){
+  .bh-aff-dock{left:0;right:0;bottom:0;transform:none;border-radius:20px 20px 0 0;justify-content:space-around;padding:6px 6px max(6px,env(safe-area-inset-bottom))}
+  .bh-aff-tab{min-width:0;flex:1;padding:8px 4px;font-size:.66rem}
+}
+@media (prefers-reduced-motion:reduce){.bh-aff-tab{transition:none}}
+.bh-aff-config h2{font-size:1.25rem;font-stretch:normal;line-height:1.2}
+.bh-aff-codebig{font-size:clamp(1.4rem,1.1rem + 1.2vw,2rem);word-break:normal;overflow-wrap:anywhere}
+.bh-aff-panel>*,.bh-aff-grid>*{min-width:0}
+/* O balão do chat sobe para não cobrir a dock. */
+body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(5.6rem + env(safe-area-inset-bottom))}
+@media (max-width:900px){.bh-aff .bh-aff-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Vidro (dono, 2026-12-06: "tá muito simples, coloca vidro") ===== */
+/* Fundo com brilho para o vidro ter o que desfocar. */
+.bh-aff-glow{inset:-10% -10% auto;height:44rem;background:
+  radial-gradient(38% 50% at 18% 8%,rgba(124,58,237,.42),transparent 70%),
+  radial-gradient(30% 40% at 85% 22%,rgba(192,132,252,.22),transparent 70%),
+  radial-gradient(40% 40% at 50% 90%,rgba(76,29,149,.28),transparent 70%)}
+.bh-aff-card,.bh-aff-feed{position:relative;border:1px solid rgba(255,255,255,.1);
+  background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.025) 45%,rgba(124,58,237,.06));
+  backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(167,139,250,.06),0 24px 60px -30px rgba(0,0,0,.8)}
+.bh-aff-wallet{position:relative;overflow:hidden;border:1px solid rgba(216,180,254,.35);
+  background:linear-gradient(140deg,rgba(124,58,237,.62),rgba(46,16,101,.55) 55%,rgba(11,6,20,.6));
+  backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 30px 80px -36px #7c3aed}
+/* Reflexo diagonal do vidro. */
+.bh-aff-wallet::before{content:"";position:absolute;inset:-40% auto auto -30%;width:70%;height:120%;pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.16),transparent 45%);transform:rotate(8deg)}
+.bh-aff-wallet>*{position:relative}
+
+/* Dock: maior, vidro grosso, aba ativa acesa. */
+.bh-aff-dock{gap:8px;padding:9px;border-radius:28px;border:1px solid rgba(255,255,255,.16);
+  background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(20,10,40,.55);
+  backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 -1px 0 rgba(0,0,0,.3),0 24px 60px -14px rgba(0,0,0,.75),0 0 0 1px rgba(124,58,237,.18),0 10px 40px -10px rgba(124,58,237,.45)}
+.bh-aff-tab{min-width:8.4rem;gap:6px;padding:12px 18px;border-radius:20px;font-size:.82rem;color:#c9bfe8}
+.bh-aff-tab svg{width:24px;height:24px;transition:transform var(--bh-fast)}
+.bh-aff-tab:hover svg{transform:translateY(-2px)}
+.bh-aff-tab.is-on{color:#fff;background:linear-gradient(160deg,rgba(167,139,250,.55),rgba(124,58,237,.75));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 26px -6px rgba(139,92,246,.9)}
+.bh-aff.has-dock{padding-bottom:9rem}
+body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(6.6rem + env(safe-area-inset-bottom))}
+
+/* Gráfico: de onde vêm os ganhos. */
+.bh-aff-chart{margin-bottom:1rem}
+.bh-aff-chart-bar{display:flex;gap:3px;height:.85rem;padding:3px;border-radius:99px;background:rgba(0,0,0,.35);box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+.bh-aff-chart-bar i{display:block;height:100%;border-radius:99px;min-width:6px}
+.bh-aff-chart .is-hh{--c:#a78bfa}.bh-aff-chart .is-conv{--c:#5eead4}.bh-aff-chart .is-wait{--c:#fbbf24}.bh-aff-chart .is-empty{--c:rgba(255,255,255,.12)}
+.bh-aff-chart-bar i{background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 60%,#fff));box-shadow:0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
+.bh-aff-chart-bar i.is-wait{background:repeating-linear-gradient(135deg,#fbbf24 0 6px,#f59e0b 6px 12px)}
+.bh-aff-chart-legend{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;margin:.7rem 0 0;padding:0;list-style:none;font-size:.78rem;color:var(--bh-violet-mute)}
+.bh-aff-chart-legend li{display:flex;align-items:center;gap:.4rem}
+.bh-aff-chart-legend li::before{content:"";width:.6rem;height:.6rem;border-radius:3px;background:var(--c);box-shadow:0 0 8px var(--c)}
+.bh-aff-chart-legend b{color:#fff;font-weight:800}
+.bh-aff-msgbox textarea{width:100%;margin-top:.7rem;resize:vertical}
+@media (max-width:760px){
+  .bh-aff-dock{gap:4px;padding:7px 7px max(7px,env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
+  .bh-aff-tab{min-width:0;padding:10px 4px;font-size:.68rem;border-radius:16px}
+  .bh-aff-tab svg{width:22px;height:22px}
+  .bh-aff.has-dock{padding-bottom:7.5rem}
+  body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(5.9rem + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){.bh-aff-tab svg{transition:none}}
+.bh-aff-tab span{white-space:nowrap}
+@media (max-width:760px){.bh-aff-tab span{white-space:normal;text-align:center;line-height:1.15}}
+
+/* ===== Layout escolhido pelo dono (2026-12-06): cartão de banco (8) + números com ícone (2),
+   tamanhos menores, dock mais baixo e a aba Convite com a lista dos convidados. ===== */
+.bh-aff-grid{grid-template-columns:minmax(0,23.5rem) minmax(0,1fr)}
+.bh-aff-bank{display:flex;flex-direction:column;gap:.55rem;padding:1.35rem 1.4rem;border-radius:1.25rem;border:1px solid rgba(255,255,255,.2);
+  background:linear-gradient(135deg,#6d28d9,#3b0764 55%,#14082c)}
+.bh-aff-bank::after{content:"";position:absolute;right:-3rem;top:-3rem;width:12rem;height:12rem;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent)}
+.bh-aff-chip-card{width:2.4rem;height:1.75rem;border-radius:.4rem;background:linear-gradient(135deg,#fde68a,#b45309);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.bh-aff-bank-brand{display:flex;align-items:center;gap:.6rem}
+.bh-aff-bank-brand>b{font-size:.68rem;font-weight:900;letter-spacing:.22em}
+.bh-aff-bank .bh-aff-eye{width:2rem;height:2rem}
+.bh-aff-bank .bh-aff-eye svg{width:16px;height:16px}
+.bh-aff-bank .bh-aff-eyebrow{margin-top:.5rem;font-size:.62rem;color:#d8ccff}
+.bh-aff-bank .bh-aff-balance{margin:0;font-size:clamp(1.7rem,1.3rem + 1vw,2.05rem)}
+.bh-aff-bank-name{font-size:.8rem;letter-spacing:.16em;color:#e9e4ff}
+.bh-aff-bank .bh-aff-wallet-actions{margin-top:.5rem;gap:.5rem}
+.bh-aff-bank .bh-aff-cta,.bh-aff .bh-aff-bank a.bh-aff-ghost{min-height:2.35rem;padding:0 1rem;font-size:.85rem;border-radius:.7rem}
+.bh-aff-bank .bh-aff-wallet-note{margin-top:.1rem;font-size:.74rem}
+.bh-aff-stats--ic{gap:1rem 1.5rem}
+.bh-aff-stats--ic>div{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:.75rem;align-items:center}
+.bh-aff-sic{grid-row:1/3;display:grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:50%;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.bh-aff-stats--ic>div>span{font-size:.6rem}
+.bh-aff-stats--ic b{margin-top:.1rem;font-size:1rem}
+.bh-aff-stats--ic .is-hh{--c:#a78bfa}.bh-aff-stats--ic .is-conv{--c:#4ade80}.bh-aff-stats--ic .is-wait{--c:#facc15}.bh-aff-stats--ic .is-paid{--c:#67e8f9}
+/* dock mais baixo */
+.bh-aff-dock{gap:4px;padding:6px;border-radius:20px}
+.bh-aff-tab{min-width:6.4rem;gap:4px;padding:8px 14px;border-radius:14px;font-size:.74rem}
+.bh-aff-tab svg{width:19px;height:19px}
+.bh-aff.has-dock{padding-bottom:7rem}
+body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(5.4rem + env(safe-area-inset-bottom))}
+/* aba Convite: legenda e lista dos convidados */
+.bh-aff-ladder-title{font-size:1rem}
+.bh-aff-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.8rem 0 1.2rem;padding:0;list-style:none}
+.bh-aff-leg{display:flex;align-items:center;gap:.7rem;padding:.6rem .75rem;border-radius:.8rem;background:rgba(255,255,255,.035)}
+.bh-aff-leg>span{display:flex;flex-direction:column;gap:.1rem;min-width:0}
+.bh-aff-leg b{font-size:.85rem}
+.bh-aff-leg small{font-size:.72rem;color:var(--bh-violet-mute)}
+.bh-aff-leg em{font-style:normal;font-size:.75rem;font-weight:800;color:#4ade80}
+.bh-aff-leg em i{font-style:normal;font-weight:600;color:var(--bh-violet-mute)}
+.bh-aff-depico{flex:none;display:grid;place-items:center;width:26px;height:30px;font-size:.6rem;font-weight:900;color:#052e14;background:linear-gradient(180deg,#4ade80,#16a34a);clip-path:polygon(50% 0,100% 22%,100% 70%,50% 100%,0 70%,0 22%)}
+.bh-aff-invhead{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.6rem}
+.bh-aff-invhead h3{margin:0;font-size:1rem}
+.bh-aff-invhead h3 span{font-weight:500;color:var(--bh-violet-mute)}
+.bh-aff-invhead>span{font-size:.8rem;color:var(--bh-violet-mute)}
+.bh-aff-invhead>span b{color:#4ade80}
+.bh-aff-invlist{display:flex;flex-direction:column;gap:.5rem;margin:0;padding:0;list-style:none}
+.bh-aff-inv{display:grid;grid-template-columns:minmax(0,13rem) auto minmax(0,1fr) auto;align-items:center;gap:1rem;padding:.7rem .9rem;border-radius:.9rem;background:rgba(13,10,24,.6);border:1px solid rgba(167,139,250,.12)}
+.bh-aff-inv-who{display:flex;align-items:center;gap:.6rem;min-width:0}
+.bh-aff-inv-who img{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#1d1830;flex:none}
+.bh-aff-inv-who>span{display:flex;flex-direction:column;min-width:0}
+.bh-aff-inv-who b{font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-aff-inv-who small{font-size:.7rem;color:var(--bh-violet-mute)}
+.bh-aff-dots{display:flex;align-items:center}
+.bh-aff-dot{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:.62rem;font-weight:900;color:#6b6480;border:1.5px solid #3a3350}
+.bh-aff-dot.is-on{border:0;color:#111;background:var(--c)}
+.bh-aff-dot--dep{--c:#4ade80}.bh-aff-dot--ferro{--c:#cbd5e1}.bh-aff-dot--ouro{--c:#facc15}.bh-aff-dot--diamante{--c:#67e8f9}
+.bh-aff-dotline{width:12px;height:2px;background:#2a2440}
+.bh-aff-dot.is-on+.bh-aff-dotline:has(+.is-on){background:#4b4560}
+.bh-aff-inv-next{font-size:.8rem;color:#d6d0e8}
+.bh-aff-inv-next .is-gain{color:#4ade80}
+.bh-aff-c--dep{color:#4ade80}.bh-aff-c--ferro{color:#e2e8f0}.bh-aff-c--ouro{color:#facc15}.bh-aff-c--diamante{color:#67e8f9}
+.bh-aff-inv-total{font-size:.95rem;color:#4ade80;text-align:right}
+.bh-aff-inv-total.is-zero{color:#6b6480}
+@media (max-width:860px){
+  .bh-aff-inv{grid-template-columns:minmax(0,1fr) auto;gap:.5rem .8rem}
+  .bh-aff-dots{grid-column:1;grid-row:2}
+  .bh-aff-inv-next{grid-column:1/-1;grid-row:3}
+}
+@media (max-width:620px){.bh-aff-legend{grid-template-columns:1fr}}
+@media (max-width:760px){
+  .bh-aff-dock{gap:2px;padding:6px 6px max(6px,env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
+  .bh-aff-tab{min-width:0;flex:1;padding:8px 4px;font-size:.66rem}
+  .bh-aff.has-dock{padding-bottom:6.5rem}
+}

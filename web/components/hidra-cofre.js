@@ -22,6 +22,29 @@ function sampleCell(session,sha,back){
   return `<form method="post" action="/admin/hidra/cofre/pedir" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="sha" value="${h(sha)}">${c.button({label:"Pedir o arquivo",variant:"ghost",type:"submit",size:"sm"})}</form>`;
 }
 
+/**
+ * v1.19: data de compilacao lida do arquivo e, quando a data ESTA na politica (familia), quantos PCs tem arquivo com a
+ * mesma data. Revisao 2026-12-06: data tirada da politica por ser "comum" (programas assinados de 3+ contas) aparece
+ * assim, com o botao "For\u00e7ar fam\u00edlia" para a staff (o "comum" usa dado que o PC informa e pode ser forjado).
+ */
+function compiled(session,r,ctx,back){
+  const text=require("./hidra-assinaturas").compiledText(r);
+  if(!text)return "";
+  const ts=Number(r.pe_ts);
+  const usable=require("../../src/hidra-pe").usable({ts,repro:Boolean(r.pe_repro),managed:Boolean(r.pe_managed)});
+  let extra="",btn="";
+  if(usable&&ctx.families.has(ts)){
+    extra=Number(r.family_pcs)>0?` \u00b7 Fam\u00edlia: ${Number(r.family_pcs)} ${Number(r.family_pcs)===1?"PC":"PCs"} com a mesma data`:" \u00b7 Fam\u00edlia (na pol\u00edtica)";
+    if(ctx.forced[String(ts)])extra+=" \u00b7 for\u00e7ada pela staff";
+  }else if(usable&&ctx.common.has(ts)){
+    extra=" \u00b7 data comum (programas assinados em 3 ou mais contas): fora da pol\u00edtica";
+  }
+  if(usable&&r.signature_id&&(ctx.common.has(ts)||ctx.forced[String(ts)])){
+    const on=!ctx.forced[String(ts)];
+    btn=`<form method="post" action="/admin/hidra/cofre/familia" class="bh-hd-inline">${kit().csrf(session)}<input type="hidden" name="voltar" value="${h(back)}"><input type="hidden" name="ts" value="${ts}"><input type="hidden" name="acao" value="${on?"forcar":"soltar"}">${c.button({label:on?"For\u00e7ar fam\u00edlia":"Desfazer for\u00e7ar",variant:"ghost",type:"submit",size:"sm"})}</form>`;
+  }
+  return `<small class="bh-hd-sub">${h(text)}${h(extra)}</small>${btn}`;
+}
 function mark(r){
   if(r.auto_ban)return '<span class="bh-hd-sev" data-sev="high">Hacker confirmado</span>';
   if(r.signature_id)return '<span class="bh-hd-sev" data-sev="medium">Marcado como cheat</span>';
@@ -63,8 +86,10 @@ function cofreTab(session,back){
       <li>Baixar: vem num .zip com a senha <b>infected</b>. Dentro, o arquivo termina em .amostra para não abrir com dois cliques. Abra só num PC de testes ou máquina virtual.</li>
       <li>VirusTotal mostra se antivírus já conhecem o arquivo (procura só pela impressão digital, nada é enviado).</li>
       <li>Arquivo não marcado como cheat sai sozinho em 30 dias. Marcado fica guardado.</li></ul></details>`;
+  const A=require("../../src/hidra-assinaturas");
+  const ctx={families:new Set((A.policy().signatures.pe_timestamps||[]).map(f=>Number(f.ts))),common:A.commonStamps(),forced:A.forcedStamps()};
   const rows=V.list().map(r=>`<tr${r.auto_ban?' data-sev="high"':""}>
-      <td><b>${h(r.name||"(sem nome)")}</b><small class="bh-hd-sub"><code class="bh-hd-hash" title="${h(r.sha256)}">${h(r.sha256.slice(0,16))}…</code>${r.size?" · "+h(size(r.size)):""}${r.signer?" · assinado: "+h(r.signer):""}</small></td>
+      <td><b>${h(r.name||"(sem nome)")}</b><small class="bh-hd-sub"><code class="bh-hd-hash" title="${h(r.sha256)}">${h(r.sha256.slice(0,16))}\u2026</code>${r.size?" \u00b7 "+h(size(r.size)):""}${r.signer?" \u00b7 assinado: "+h(r.signer):""}</small>${compiled(session,r,ctx,back)}</td>
       <td>${situation(r)}</td>
       <td>${mark(r)}${r.reason==="pedido"||r.reason==="alerta"||r.reason==="colab"?`<small class="bh-hd-sub">${h(V.REASONS[r.reason])}</small>`:""}</td>
       <td>${r.holder?`<a href="/admin/hidra/jogador/${h(r.holder)}?aba=pc">${h(accountName(r.holder))}</a>`:"—"}<small class="bh-hd-sub">visto em ${Number(r.accounts||0)} conta(s)</small></td>

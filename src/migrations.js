@@ -1053,6 +1053,60 @@ const MIGRATIONS=Object.freeze([
     up:db=>db.exec(`CREATE INDEX IF NOT EXISTS hidra_prints_device ON hidra_prints(device_id);
       CREATE INDEX IF NOT EXISTS hidra_findings_device ON hidra_findings(device_id,status,severity);
       CREATE INDEX IF NOT EXISTS squad_invites_due ON squad_invites(status,expires_at);`)
+  },
+  {
+    version:49,
+    name:"hidra_datas_de_compilacao",
+    // 2026-12-06 (Hidra, fontes novas): data de compilacao (TimeDateStamp do cabecalho PE) de cada executavel.
+    // source 'cofre' = lida do proprio arquivo guardado no cofre (bytes conferidos pelo SHA-256): so essa vira
+    // "familia" na politica, e so com o hash marcado como cheat. source 'app' = informada pelo app (pe_ts em
+    // /api/ac/arquivos): nunca vira familia, serve para a tela e para achar data comum (programa assinado).
+    // Indice (ts,source): a politica procura "a mesma data em outros arquivos" pela data.
+    up:db=>db.exec(`CREATE TABLE IF NOT EXISTS hidra_pe_stamps(
+        sha256 TEXT NOT NULL,
+        source TEXT NOT NULL CHECK(source IN ('app','cofre')),
+        ts INTEGER NOT NULL,
+        machine INTEGER NOT NULL DEFAULT 0,
+        repro INTEGER NOT NULL DEFAULT 0,
+        managed INTEGER NOT NULL DEFAULT 0,
+        device_id INTEGER,
+        first_seen INTEGER NOT NULL,
+        PRIMARY KEY(sha256,source));
+      CREATE INDEX IF NOT EXISTS hidra_pe_stamps_ts ON hidra_pe_stamps(ts,source);`)
+  },
+  {
+    version:50,
+    name:"afiliados_hh_e_hermes_max",
+    // 2026-12-06 (dono): código de afiliado HH (= @ do Discord, criado uma vez), desconto e comissão por compra
+    // do Hermes (e venda do Hidra registrada pela staff). Comissão fica 'a_liberar' nos 7 dias de arrependimento.
+    // 'estornada' = já liberada, mas a compra foi estornada depois (estorno do Pix do depósito): sai do saldo.
+    // HERMES MAX: plano vitalício, R$ 600.
+    up:db=>{
+      db.exec(`ALTER TABLE user_accounts ADD COLUMN affiliate_code TEXT;
+        CREATE UNIQUE INDEX user_accounts_affiliate_code ON user_accounts(affiliate_code) WHERE affiliate_code IS NOT NULL;
+        ALTER TABLE orders ADD COLUMN affiliate_discord_id TEXT;
+        ALTER TABLE orders ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE affiliate_commissions(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          discord_id TEXT NOT NULL,
+          buyer_discord_id TEXT,
+          buyer_label TEXT,
+          product TEXT NOT NULL CHECK(product IN ('hermes','hidra')),
+          order_id INTEGER UNIQUE REFERENCES orders(id),
+          paid_cents INTEGER NOT NULL CHECK(paid_cents>=0),
+          rate_pct INTEGER NOT NULL,
+          amount_cents INTEGER NOT NULL CHECK(amount_cents>=0),
+          bonus_days INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'a_liberar' CHECK(status IN ('a_liberar','liberada','cancelada','estornada')),
+          release_at INTEGER NOT NULL,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          settled_at TEXT,
+          actor TEXT);
+        CREATE INDEX affiliate_commissions_user ON affiliate_commissions(discord_id,id);
+        CREATE INDEX affiliate_commissions_due ON affiliate_commissions(status,release_at);`);
+      db.prepare("INSERT OR IGNORE INTO products(slug,name,description,price_cents,active,category) VALUES(?,?,?,?,1,'otimizador')")
+        .run("hermes-max","HERMES MAX","Hermes Optimizer vitalício: tudo liberado, pra sempre.",60000);
+    }
   }
 ]);
 

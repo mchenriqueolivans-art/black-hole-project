@@ -211,20 +211,25 @@ function withdraw(discordId,{amount,pixKey}){
  * Compra paga com o saldo da carteira (dono, 2026-12-03: "Pagar com a carteira" na loja). Tudo numa transação:
  * confere o saldo, cria o pedido, desconta e marca pago (a licença do Hermes sai dos pedidos pagos).
  */
-function buyWithWallet(discordId,slug,{allowed=()=>true}={}){
+function buyWithWallet(discordId,slug,{allowed=()=>true,code=""}={}){
   const licensing=require("./licensing");
+  const hh=require("./afiliados-hh");
   const product=licensing.product(String(slug||""));
   // Produto de graça ou com preço inválido nunca libera licença pela carteira (segurança, 2026-12-06).
   if(!product||!product.active||!allowed(product.slug)||!Number.isSafeInteger(Number(product.price_cents))||Number(product.price_cents)<=0)
     fail("Produto indisponível para compra com a carteira.");
   return store.tx(()=>{
-    if(referrals.balance(discordId).available<product.price_cents)
-      fail(`Saldo insuficiente: este plano custa ${referrals.money(product.price_cents)}. Deposite pela carteira e tente de novo.`);
-    const order=licensing.createOrder(discordId,product.slug);
-    const spend=Number(store.run("INSERT INTO wallet_spends(discord_id,amount_cents,order_id) VALUES(?,?,?)",String(discordId),product.price_cents,order.id).lastInsertRowid);
+    // Código de afiliado HH (dono, 2026-12-06): desconto calculado aqui, nunca vindo do navegador.
+    const q=hh.quote(discordId,product.slug,code);
+    if(q.error)fail(q.error);
+    if(referrals.balance(discordId).available<q.price)
+      fail(`Saldo insuficiente: este plano custa ${referrals.money(q.price)}. Deposite pela carteira e tente de novo.`);
+    const order=licensing.createOrder(discordId,product.slug,{discountCents:q.discount,affiliateId:q.affiliate});
+    const spend=Number(store.run("INSERT INTO wallet_spends(discord_id,amount_cents,order_id) VALUES(?,?,?)",String(discordId),order.price_cents,order.id).lastInsertRowid);
     licensing.confirmOrderPayment(order.id,"carteira-"+spend);
-    store.audit("wallet.spend",order.id,discordId,JSON.stringify({spend,slug:product.slug,amount_cents:product.price_cents}));
-    return {order:order.id,product:product.name,amount:product.price_cents};
+    hh.recordSale(order,{buyerId:discordId,affiliateId:q.affiliate,slug:product.slug});
+    store.audit("wallet.spend",order.id,discordId,JSON.stringify({spend,slug:product.slug,amount_cents:order.price_cents,desconto:q.discount,codigo:q.code||null}));
+    return {order:order.id,product:product.name,amount:order.price_cents,discount:q.discount,code:q.code};
   });
 }
 

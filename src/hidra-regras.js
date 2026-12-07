@@ -36,7 +36,9 @@ const LEVELS={info:"info",baixo:"low",leve:"low",low:"low",medio:"medium","médi
 const FONTES={
   usn:["telagem:usn"],disco:["telagem:usn"],prefetch:["telagem:prefetch"],bam:["telagem:bam"],pca:["telagem:pca"],
   lixeira:["telagem:recycle"],downloads:["telagem:downloads"],recentes:["telagem:recent"],logs:["telagem:game_logs"],
-  executados:["telagem:prefetch","telagem:bam","telagem:pca","telagem:amcache","telagem:userassist"],
+  executados:["telagem:prefetch","telagem:bam","telagem:pca","telagem:amcache","telagem:userassist","telagem:uso_dados"],
+  // v1.19: Uso de dados (SRUM) - programas que usaram a internet, mesmo apagados.
+  uso_dados:["telagem:uso_dados"],
   processos:["telagem:processos"],elevados:["telagem:processos"],janelas:["telagem:janelas"],acessos:["telagem:acessos"],
   drivers:["telagem:drivers"],servicos:["telagem:servicos"],tarefas:["telagem:tarefas"],autoruns:["telagem:autoruns"],
   ifeo:["telagem:ifeo"],wmi:["telagem:wmi"],defender:["telagem:defender"],eventos:["telagem:eventos"],hosts:["telagem:hosts"],

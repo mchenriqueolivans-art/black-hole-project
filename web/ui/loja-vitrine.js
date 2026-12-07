@@ -62,13 +62,6 @@
     });
   }
 
-  // Plano do Hermes: o botão Comprar mostra o plano e o preço escolhidos.
-  var buy=root.querySelector("[data-st-buy]");
-  if(buy&&!buy.disabled)root.addEventListener("change",function(e){
-    var r=e.target;
-    if(!r||r.name!=="slug")return;
-    buy.textContent="Comprar "+r.getAttribute("data-plan")+" · "+r.getAttribute("data-price");
-  });
 
   // Copiar e-mail do contato (anúncio e Contrate-nos): avisa "Copiado!" por 1,6 s.
   document.addEventListener("click",function(e){

@@ -66,9 +66,17 @@ function navLinks({compact=false}={}){
   // Administração (dono, 2026-12-04): sem "Painel" solto no topo; tudo de ADM fica num bloco próprio
   // dentro de "Meu perfil", só para a organização.
   const adminBlock=isOrg?`<div class="bh-account-admin"><p class="bh-account-head">Administração</p>${hidraLink}${admin}${champLink}</div>`:"";
-  const accountOn=profileOn||guildsOn||affOn||(isOrg&&(adminOn||champOn||hidraArea));
+  // Missões (dono, 2026-12-06, opção B): "Nv" ao lado do nome, o XP que falta embaixo e o item
+  // "Missões" logo depois de Meu perfil, com o número de prêmios para resgatar.
+  let lv=null;
+  try{lv=require("../../src/missions").resumo(session.userId);}catch(error){lv=null;}
+  const missoesOn=path==="/minha-conta/missoes";
+  const missoesLink=`<a href="/minha-conta/missoes" class="bh-mi i-missao"${missoesOn?' aria-current="page"':""}><span class="bh-mi-t">Missões</span>${lv&&lv.prontas>0?`<span class="bh-mi-n" aria-label="${lv.prontas} para resgatar">${lv.prontas}</span>`:""}</a>`;
+  const accountOn=profileOn||missoesOn||guildsOn||affOn||(isOrg&&(adminOn||champOn||hidraArea));
   // Carteira (dono, 2026-12-03): saldo escondido dentro do menu "Meu perfil" (no celular, no menu); clicar abre a janela (ui/carteira.js).
-  const wallet=`<button type="button" class="bh-wallet-pill" data-wallet-open aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir carteira"><span aria-hidden="true">💰</span><span data-wallet-pill>R$ •••••</span><span class="bh-wallet-pill-eye" aria-hidden="true"></span></button>`;
+  // Layout 3 "Carteira com rótulo" (dono, 2026-12-06): ícone de carteira, "Carteira" pequeno em cima do saldo e o olho.
+  const WALLET_ICO='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3"/><path d="M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/></svg>';
+  const wallet=`<button type="button" class="bh-wallet-pill bh-wallet-top" data-wallet-open aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir carteira"><span class="bh-wt-ic">${WALLET_ICO}</span><span class="bh-wt-txt"><small>Carteira</small><span data-wallet-pill>R$ •••••</span></span><span class="bh-wallet-pill-eye" aria-hidden="true"></span></button>`;
   // Versão de cartão para dentro dos menus (dono, 2026-12-03: "melhoria visual"): ícone, rótulo, valor e seta.
   const walletCard=`<button type="button" class="bh-wallet-pill bh-wallet-card" data-wallet-open aria-haspopup="dialog" aria-expanded="false" aria-label="Abrir carteira"><span class="bh-wc-ic" aria-hidden="true">💰</span><span class="bh-wc-txt"><small>Carteira</small><span data-wallet-pill>R$ •••••</span></span><span class="bh-wallet-pill-eye" aria-hidden="true"></span><span class="bh-wc-go" aria-hidden="true">›</span></button>`;
   // Elo do jogador no topo do menu (dono, 2026-12-04, layout 1): foto, nome, elo e a barrinha em %.
@@ -77,14 +85,14 @@ function navLinks({compact=false}={}){
     const e=require("../../src/referrals").playerElo(session.userId);
     eloCard=`<div class="bh-elo bh-elo--${e.key}">
       <div class="bh-elo-top">${session.avatar?`<img src="${h(session.avatar)}" alt="" width="40" height="40" referrerpolicy="no-referrer">`:""}
-        <span class="bh-elo-who"><b>${h(session.username||"Jogador")}</b><span class="bh-elo-name"><svg viewBox="0 0 100 116" width="12" height="14" aria-hidden="true" focusable="false"><path d="M50 4 L92 22 V60 C92 86 72 104 50 112 C28 104 8 86 8 60 V22 Z"/></svg>${h(e.name)}</span></span></div>
+        <span class="bh-elo-who"><span class="bh-elo-line"><b>${h(session.username||"Jogador")}</b>${lv?`<span class="bh-elo-nv">Nv ${lv.nivel}</span>`:""}</span><span class="bh-elo-name"><svg viewBox="0 0 100 116" width="12" height="14" aria-hidden="true" focusable="false"><path d="M50 4 L92 22 V60 C92 86 72 104 50 112 C28 104 8 86 8 60 V22 Z"/></svg>${h(e.name)}</span>${lv?`<span class="bh-elo-xp">${lv.proximo?`Faltam ${Number(lv.falta).toLocaleString("pt-BR")} XP para o Nv ${lv.proximo}`:`${Number(lv.xp).toLocaleString("pt-BR")} XP · passe completo`}</span>`:""}</span></div>
       <progress class="bh-elo-bar" max="100" value="${e.pct}" aria-label="Progresso do elo ${h(e.name)}">${e.pct}%</progress>
       <span class="bh-elo-foot"><span>${e.next?`${e.pct}%`:"Elo máximo"}</span>${e.next?`<b>${h(e.next)}</b>`:""}</span></div>`;
   }catch(error){eloCard="";}
-  if(compact)return items+walletCard+eloCard+link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")+guildLink+affLink+adminBlock+'<div class="bh-account-sep" role="separator"></div>'+logout;
+  if(compact)return items+walletCard+eloCard+link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")+missoesLink+guildLink+affLink+adminBlock+'<div class="bh-account-sep" role="separator"></div>'+logout;
   // Dono (2026-12-03): carteira visível no menu do topo, à direita de "Meu perfil".
   return items+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
-    <div class="bh-account-menu">${eloCard}${link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")}${guildLink}${affLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
+    <div class="bh-account-menu">${eloCard}${link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")}${missoesLink}${guildLink}${affLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
 }
 function header(){
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">
@@ -112,8 +120,25 @@ const modulePreloadLinks=modules=>[...new Set(modules.flatMap(file=>[assetUrl(fi
  * entram só quando o corpo tem [data-reveal]/[data-reveal-group] (ou reveal:true;
  * reveal:false força sem GSAP). scripts: arquivos .js clássicos.
  * modules: arquivos ES Module (ex.: motion/blackhole.js, que importa Three.js).
+ * seo (2026-12-06, divulgação do Hermes): {path, title, image:{file,w,h,alt}, jsonLd}. path vira o endereço
+ * canônico; title só vale para a prévia do link e para o Google (a aba continua "BLACK HOLE", regra do dono).
  */
-function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null}){
+// Prévia de link (WhatsApp, Discord, X) e endereço canônico. Endereço absoluto só com PUBLIC_BASE_URL.
+function seoHead(description,seo){
+  const base=String(config.publicBaseUrl||"").replace(/\/+$/,"");
+  const abs=p=>base?base+p:"";
+  const url=seo.path?abs(seo.path):"";
+  const img=seo.image?abs(assetUrl(seo.image.file)):"";
+  const meta=(k,v,attr="property")=>v?`<meta ${attr}="${k}" content="${h(v)}">`:"";
+  // JSON dentro de <script>: "<" vira \u003c para nenhum texto fechar a tag.
+  const ld=seo.jsonLd?`<script type="application/ld+json">${JSON.stringify(seo.jsonLd).replace(/</g,"\\u003c")}</script>`:"";
+  return (url?`<link rel="canonical" href="${h(url)}">`:"")
+    +meta("og:site_name","BLACK HOLE")+meta("og:locale","pt_BR")+meta("og:type","website")
+    +meta("og:title",seo.title||"BLACK HOLE")+meta("og:description",description)+meta("og:url",url)
+    +(img?meta("og:image",img)+meta("og:image:width",String(seo.image.w||""))+meta("og:image:height",String(seo.image.h||""))+meta("og:image:alt",seo.image.alt||""):"")
+    +meta("twitter:card",img?"summary_large_image":"summary","name")+ld;
+}
+function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null,seo={}}){
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;
   // O balão do chat não aparece na página inicial (dono, 2026-12-03); o popup de convite continua.
@@ -125,7 +150,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
   const libs=motion?[...(needsReveal?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js"]:[]),"vendor/lenis.min.js","motion/core.js"]:[];
   return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#000000">${csrfMeta}${description?`<meta name="description" content="${h(description)}">`:""}
+<meta name="theme-color" content="#000000">${csrfMeta}${description?`<meta name="description" content="${h(description)}">`:""}${seoHead(description,seo)}
 <title>BLACK HOLE</title><link rel="icon" type="image/png" sizes="64x64" href="${assetUrl("images/icone-blackhole-64.png")}"><link rel="icon" type="image/png" sizes="192x192" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="apple-touch-icon" href="${assetUrl("images/icone-blackhole-192.png")}">
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${modulePreloadLinks(modules)}

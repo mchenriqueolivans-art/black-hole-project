@@ -61,6 +61,25 @@ function playerRow(p){
 }
 
 
+/*
+ * Prêmios da temporada no ranking de guildas (dono, 2026-12-06): top 1 = 3 caixas por membro,
+ * top 2 = 2, top 3 = 1, todos com vaga no campeonato exclusivo; do 4º ao 12º só a vaga.
+ */
+const CORTE_EXCLUSIVO=12;
+const caixasDe=rank=>rank<=3?4-rank:0;
+const PREMIOS_TOPO=[["1","Top 1","3 caixas por membro do time","ouro"],["2","Top 2","2 caixas por membro do time","prata"],["3","Top 3","1 caixa por membro do time","bronze"],["4-12","Top 4 ao 12","Só a vaga no exclusivo","vaga"]];
+function premiosTopo(){
+  return `<section class="bh-rk-premios" aria-labelledby="rk-premios-t">
+    <div class="bh-rk-premios-h"><h2 id="rk-premios-t">Prêmios da temporada</h2><p>As 12 guildas do topo quando a temporada fechar jogam o <b>campeonato exclusivo</b>. O pódio ainda leva caixas para cada membro do time.</p></div>
+    <ul class="bh-rk-premios-l">${PREMIOS_TOPO.map(([,t,txt,tipo])=>`<li data-tipo="${tipo}"><span>${h(t)}</span><b>${h(txt)}</b>${tipo==="vaga"?"":"<small>+ vaga no campeonato exclusivo</small>"}</li>`).join("")}</ul>
+  </section>`;
+}
+function premioChip(g){
+  if(!(g.tournaments>0)||g.rank>CORTE_EXCLUSIVO)return "";
+  const cx=caixasDe(g.rank);
+  return `<span class="bh-rk-premio">${cx?`<span class="bh-rk-caixa">${cx} ${cx===1?"caixa":"caixas"} por membro</span>`:""}<span class="bh-rk-vaga">Vaga no exclusivo</span></span>`;
+}
+
 function guildRow(g){
   const logo=community.guildLogo(g);
   const tag=String(g.tag||"").slice(0,6);
@@ -68,7 +87,7 @@ function guildRow(g){
     <span class="bh-rk-pos" aria-label="Posição ${g.rank}">${g.rank}</span>
     <a class="bh-rk-who" href="/guilda/${Number(g.id)}">
       <span class="bh-rk-logo"><span aria-hidden="true">${h(tag.slice(0,3))}</span>${logo?`<img src="${h(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}</span>
-      <span class="bh-rk-name"><b>${h(g.name)}</b><small>#${Number(g.id)} · ${h(findGame(g.game_id)?.name||"")} · líder ${h(g.owner_name||"a definir")}</small></span></a>
+      <span class="bh-rk-name"><b>${h(g.name)}</b><small>#${Number(g.id)} · ${h(findGame(g.game_id)?.name||"")} · líder ${h(g.owner_name||"a definir")}</small>${premioChip(g)}</span></a>
     <span class="bh-rk-tag">${h(tag)}</span>
     <span class="bh-rk-num"><b>${num(g.titles)}</b><small>títulos</small></span>
     <span class="bh-rk-num"><b>${num(g.kills)}</b><small>abates</small></span>
@@ -89,8 +108,10 @@ function rankingPage(selectedGame="",selectedKind=""){
   const ranked=rows.filter(r=>r.tournaments>0);
   const switcher=`<nav class="bh-rk-switch" aria-label="Tipo de ranking"><a href="/ranking?tipo=jogadores${game?"&amp;jogo="+h(game):""}"${!isGuilds?' aria-current="page"':""}>Jogadores</a><a href="/ranking?tipo=guildas${game?"&amp;jogo="+h(game):""}"${isGuilds?' aria-current="page"':""}>Guildas</a></nav>`;
   // Sem pódio (dono, 2026-11-24): jogadores e guildas na mesma lista; o top 3 ganha ouro, prata e bronze.
+  // Guildas: depois da 12ª com campeonato, uma linha marca o corte do campeonato exclusivo.
+  const corte=isGuilds&&rows.filter(r=>r.tournaments>0).length>CORTE_EXCLUSIVO;
   const list=rows.length
-    ?`<ol class="bh-rk-list">${rows.map(isGuilds?guildRow:playerRow).join("")}</ol>`
+    ?`<ol class="bh-rk-list">${rows.map((r,i)=>(isGuilds?guildRow(r):playerRow(r))+(corte&&i===CORTE_EXCLUSIVO-1?'<li class="bh-rk-corte" aria-hidden="true"><span>Corte do campeonato exclusivo</span></li>':"")).join("")}</ol>`
     :`<p class="bh-rk-empty">${isGuilds?"Nenhuma guilda por aqui ainda. Crie a sua e abra o ranking.":"Ninguém por aqui ainda. Crie a sua conta e seja o primeiro nome do ranking."}</p>`;
   const note=ranked.length
     ?(isGuilds?"A posição vem dos campeonatos homologados: vitórias, depois títulos e abates da guilda."
@@ -106,6 +127,7 @@ function rankingPage(selectedGame="",selectedKind=""){
       </div>
       ${gameStage(kind,game)}
     </section>
+    ${isGuilds?premiosTopo():""}
     <p class="bh-rk-showing"><span class="bh-rk-showing-dot" aria-hidden="true"></span>Mostrando <b>${h(gameName||"Geral")}</b> · ${isGuilds?"guildas":"jogadores"}</p>
     <section class="bh-rk-panel" aria-label="Classificação">${list}</section>`,isGuilds?"Top 100 guildas":"Top 100 jogadores",game);
 }

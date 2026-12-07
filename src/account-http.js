@@ -32,6 +32,10 @@ const UPLOAD_BUSY="Já há um envio de imagem em andamento. Aguarde terminar.";
 // Map (e não objeto) para "constructor", "__proto__" etc. não acharem nada.
 const SETTINGS="/minha-conta/configuracoes";
 const SETTINGS_ACCENT="/minha-conta/configura%C3%A7%C3%B5es";
+// Meu perfil › Aparência (dono, 2026-12-06): fundo, moldura, efeito do nome e 3 medalhas.
+const APARENCIA="/minha-conta/aparencia";
+// Meu perfil › Missões (dono, 2026-12-06): XP, missões com Resgatar e o passe da temporada.
+const MISSOES="/minha-conta/missoes";
 const CAREER_ERRORS=new Map([
   ["tamanho",`A imagem deve ter no máximo ${Math.round(playerProfileUploads.PLAYER_MAX_IMAGE_BYTES/1048576)} MB.`],
   ["formato","Envie uma imagem PNG, JPEG ou WebP válida."],
@@ -47,6 +51,8 @@ const FLASH_ERRORS={
   loja:new Map([
     ["produto","Produto indisponível para compra com a carteira."],
     ["saldo","Saldo insuficiente para este plano. Deposite pela carteira e tente de novo."],
+    ["codigo-seu","Este código é seu: use o código de outra pessoa ou deixe o campo vazio."],
+    ["codigo","Código de afiliado não encontrado. Confira ou deixe o campo vazio."],
     ["falha","Não foi possível pagar com a carteira. Tente de novo."]
   ]),
   saque:new Map([
@@ -75,7 +81,7 @@ const FLASH_ERRORS={
 };
 // Mensagem conhecida dos módulos -> chave. Erro fora da lista vira "falha" e fica no log do servidor.
 const FLASH_MATCH={
-  loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"]],
+  loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"],[/^Este código é seu/,"codigo-seu"],[/^Código não encontrado/,"codigo"]],
   saque:[[/^Valor inválido/,"valor"],[/^O saque mínimo/,"minimo"],[/^Informe um CPF válido/,"cpf"],
     [/^Sua conta já está ligada ao CPF/,"cpf-ligado"],[/^Esse CPF já está ligado a outra conta/,"cpf-outra-conta"],
     [/^Você já tem um saque em andamento/,"em-andamento"],[/^O valor é maior que o seu saldo/,"saldo"],
@@ -449,7 +455,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -460,6 +466,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
     if(!session&&method==="GET"&&path==="/guildas") {send(res,200,newGuilds.guildDirectory(null,u.searchParams.get("game")||""));return true;}
     if(!session&&method==="GET"&&path==="/loja") {send(res,200,newShop.shopPage(null,{}));return true;}
+    // Código HH guardado pelo link /hh/… ou /c/… (afiliados, 2026-12-06): a loja preenche o campo.
+    const hhRaw=require("./afiliados-hh").normalize(cookies(req).bh_hh||"");
+    const hhCode=hhRaw&&require("./afiliados-hh").ownerOf(hhRaw)!==String(session?.userId||"")?hhRaw:"";
     // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
     // Discord e volta para a mesma página. Um POST sem sessão não é repetido depois.
     if(!session){if(isGuildPost&&wantsJson(req))guildJson(res,401,{ok:false,error:"Entre com Discord para continuar."});
@@ -478,6 +487,16 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Configurações do perfil (dono, 2026-12-06). O endereço com acento abre a mesma página.
       if(path===SETTINGS_ACCENT){redirect(res,SETTINGS+(u.search||""));return true;}
       if(path===SETTINGS){send(res,200,newAccount.settingsPage(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:flashText("links",u.searchParams.get("erro"))}));return true;}
+      if(path===MISSOES){
+        const ok=Number(u.searchParams.get("xp")||0);
+        const erros={feita:"Você já resgatou essa missão.",cedo:"Essa missão ainda não terminou."};
+        send(res,200,require("../web/components/missions-page").missionsPage(session,{flash:ok>0?`+${Math.min(ok,9999)} XP resgatados.`:"",error:erros[String(u.searchParams.get("erro")||"")]||""}));return true;
+      }
+      if(path===APARENCIA){
+        const erros={medalhas:"Escolha no máximo 3 medalhas.",nivel:"Esse item ainda está trancado: ele libera no passe da temporada, em Missões."};
+        const erro=erros[String(u.searchParams.get("erro")||"")]||"";
+        send(res,200,require("../web/components/appearance").appearancePage(session,{saved:u.searchParams.get("salvo")==="1",error:erro}));return true;
+      }
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
       if(path==="/afiliados") {
         const flash=u.searchParams.get("saque")==="pedido"?"ok":"";
@@ -485,7 +504,19 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
-      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:flashText("loja",u.searchParams.get("erro")),bought:u.searchParams.get("compra")==="carteira"}));return true;}
+      // Checkout (dono, 2026-12-06): a loja escolhe o plano e manda pra cá; pagar continua em /loja/carteira e /loja/comprar.
+      if(path==="/loja/checkout") {
+        const hh=require("./afiliados-hh");
+        const licensing=require("./licensing");
+        const plans=require("../web/components/checkout").ORDER.map(s=>licensing.product(s)).filter(p=>p&&p.active);
+        const product=plans.find(p=>p.slug===String(u.searchParams.get("plano")||""))||plans.find(p=>p.slug==="hermes-30-dias")||plans[0];
+        if(!product||!newShop.HERMES_VISIBLE){redirect(res,"/loja");return true;}
+        const typed=u.searchParams.has("codigo")?String(u.searchParams.get("codigo")||"").slice(0,40):hhCode;
+        const quote={...hh.quote(session.userId,product.slug,typed),typed};
+        const balance=require("./referrals").balance(session.userId).available;
+        send(res,200,require("../web/components/checkout").checkoutPage(session,{product,plans,quote,balance,error:flashText("loja",u.searchParams.get("erro")),done:u.searchParams.get("compra")==="ok"}));return true;
+      }
+      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:flashText("loja",u.searchParams.get("erro")),bought:u.searchParams.get("compra")==="carteira",hhCode}));return true;}
     }
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
     let form,file=null;
@@ -593,6 +624,34 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           throw error;
         }
       }
+      if(path===MISSOES){
+        // ui/missoes.js pede JSON (resgate sem recarregar a página); sem JavaScript, volta com aviso.
+        const json=/application\/json/i.test(String(req.headers.accept||""));
+        const missoes=require("./missions");
+        try{
+          const qual=String(form.get("missao")||"");
+          const xp=qual==="todas"?missoes.resgatarTodas(session.userId):missoes.resgatar(session.userId,qual);
+          if(json){const p=missoes.painel(session.userId);send(res,200,JSON.stringify({ok:true,xp,total:p.xp,nivel:p.nivel,prontas:p.prontas}),"application/json; charset=utf-8");}
+          else redirect(res,MISSOES+"?xp="+xp);
+        }catch(error){
+          if(error&&error.expose){
+            if(json){send(res,400,JSON.stringify({ok:false,error:String(error.message)}),"application/json; charset=utf-8");return true;}
+            redirect(res,MISSOES+"?erro="+(/já resgatou/.test(String(error.message))?"feita":"cedo"));return true;
+          }
+          throw error;
+        }
+        return true;
+      }
+      if(path===APARENCIA){
+        try{
+          require("./player-hub").saveLook(session.userId,{fundo:form.get("fundo"),moldura:form.get("moldura"),efeito:form.get("efeito"),medalhas:form.getAll("medalha")});
+          redirect(res,APARENCIA+"?salvo=1");
+        }catch(error){
+          if(error&&error.expose){redirect(res,APARENCIA+"?erro="+(/nível/.test(String(error.message))?"nivel":"medalhas"));return true;}
+          throw error;
+        }
+        return true;
+      }
       // Perfil v2: @nick, links, funções e horários (src/player-hub.js).
       // Volta para a aba certa com um aviso curto; erro de validação também volta (sem tela de erro).
       if(path==="/perfil/handle"||path==="/perfil/links"||path==="/perfil/hub") {
@@ -673,9 +732,13 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Pagar com a carteira (dono, 2026-12-03): o plano do Hermes sai do saldo, sem Mercado Pago.
       if(path==="/loja/carteira") {
         try{
-          require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>newShop.isHermes(slug)&&newShop.HERMES_VISIBLE});
-          redirect(res,"/loja?compra=carteira#destaque");
-        }catch(error){redirect(res,"/loja?erro="+flashKey("loja",error)+"#destaque");}
+          require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>newShop.isHermes(slug)&&newShop.HERMES_VISIBLE,code:String(form.get("codigo")||"").slice(0,40)});
+          const back=form.get("origem")==="checkout"?"/loja/checkout?plano="+encodeURIComponent(String(form.get("slug")||""))+(form.get("codigo")?"&codigo="+encodeURIComponent(String(form.get("codigo")).slice(0,40)):""):"";
+          redirect(res,back?back+"&compra=ok":"/loja?compra=carteira#destaque");
+        }catch(error){
+          const back=form.get("origem")==="checkout"?"/loja/checkout?plano="+encodeURIComponent(String(form.get("slug")||""))+(form.get("codigo")?"&codigo="+encodeURIComponent(String(form.get("codigo")).slice(0,40)):""):"";
+          redirect(res,back?back+"&erro="+flashKey("loja",error):"/loja?erro="+flashKey("loja",error)+"#destaque");
+        }
         return true;
       }
       // Compra do Otimizador (Fase 11): cria pedido + checkout do Mercado Pago.

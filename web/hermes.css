@@ -52,3 +52,34 @@
 .bh-hm-doc h2{margin:.8rem 0 0;font-size:1.05rem;font-weight:800;color:#ddd6fe}
 .bh-hm-doc p,.bh-hm-doc li{margin:0;font-size:var(--bh-text-sm,.9rem);line-height:1.55;color:rgba(237,233,254,.84)}
 .bh-hm-doc ul{margin:0;padding-left:1.2rem;display:grid;gap:.45rem}
+/* /hermes — página de apresentação (divulgação, 2026-12-06). O topo reaproveita o banner da home (.bh-hx, home.css). */
+.bh-hl{padding-top:clamp(4.5rem,3rem + 4vw,6.5rem);padding-bottom:clamp(2rem,4vw,4rem)}
+.bh-hl .bh-home-hermes{padding-block:clamp(1rem,3vw,2.5rem)}
+.bh-hl-sec{padding-block:clamp(2.5rem,5vw,4.5rem)}
+.bh-hl-sec h2{margin:.4rem 0 .8rem;font-size:clamp(1.6rem,1.1rem + 2vw,2.6rem);line-height:1.1;font-stretch:var(--bh-display-stretch,125%);text-transform:uppercase}
+.bh-hl-lead{max-width:44rem;color:var(--bh-silver,#c9c2e8);font-size:var(--bh-text-md,1.05rem);line-height:1.6;margin:0 0 1.6rem}
+.bh-hl-grid{list-style:none;margin:0;padding:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))}
+.bh-hl-card{padding:1.3rem 1.25rem;border-radius:20px;border:1px solid rgba(196,166,255,.2);
+  background:linear-gradient(160deg,rgba(124,58,237,.14),rgba(14,9,26,.85) 45%,rgba(6,4,12,.94));transition:border-color .2s,transform .2s}
+.bh-hl-card:hover{border-color:rgba(196,166,255,.45);transform:translateY(-2px)}
+.bh-hl-card h3{margin:0 0 .45rem;font-size:1.05rem;color:#fff}
+.bh-hl-card p{margin:0;color:var(--bh-silver,#c9c2e8);line-height:1.55;font-size:.95rem}
+.bh-hl-steps{list-style:none;margin:0;padding:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));counter-reset:hl}
+.bh-hl-steps li{counter-increment:hl;display:grid;gap:.35rem;padding:1.2rem 1.2rem 1.2rem 4.2rem;position:relative;border-radius:18px;
+  border:1px solid rgba(196,166,255,.16);background:rgba(10,6,20,.7)}
+.bh-hl-steps li::before{content:counter(hl);position:absolute;left:1.1rem;top:1.1rem;width:2.3rem;height:2.3rem;border-radius:50%;
+  display:grid;place-items:center;font-weight:800;color:#fff;background:#7c3aed;box-shadow:0 0 24px rgba(124,58,237,.55)}
+.bh-hl-steps b{color:#fff}
+.bh-hl-steps span{color:var(--bh-silver,#c9c2e8);line-height:1.5;font-size:.95rem}
+.bh-hl-faq{display:grid;gap:.6rem;max-width:52rem;margin-bottom:1.2rem}
+.bh-hl-faq details{border-radius:16px;border:1px solid rgba(196,166,255,.16);background:rgba(10,6,20,.7);padding:0 1.1rem}
+.bh-hl-faq details[open]{border-color:rgba(196,166,255,.4)}
+.bh-hl-faq summary{cursor:pointer;padding:1rem 0;font-weight:700;color:#fff;list-style:none;display:flex;justify-content:space-between;gap:1rem}
+.bh-hl-faq summary::-webkit-details-marker{display:none}
+.bh-hl-faq summary::after{content:"+";color:#a78bfa;font-size:1.3rem;line-height:1}
+.bh-hl-faq details[open] summary::after{content:"−"}
+.bh-hl-faq p{margin:0 0 1rem;color:var(--bh-silver,#c9c2e8);line-height:1.6}
+.bh-hl .bh-hm-note{color:var(--bh-steel,#9a93b8);font-size:.9rem}
+.bh-hl .bh-hm-note a{color:#c4b5fd}
+.bh-hl-end{text-align:center}
+.bh-hl-end .bh-row{justify-content:center}

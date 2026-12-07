@@ -1,0 +1,169 @@
+"use strict";
+/*
+ * Afiliados HH — Hermes + Hidra (dono, 2026-12-06).
+ * Um código só por conta (o @ do Discord, criado uma vez e nunca muda) vale para os dois produtos.
+ * Quem compra com o código ganha desconto; o dono do código ganha comissão sobre o valor pago,
+ * que fica "a liberar" nos 7 dias de arrependimento e depois cai no saldo da carteira.
+ * (src/affiliates.js é outra coisa: o formulário de pedido de afiliado do P3ninha.)
+ */
+const store=require("./store");
+
+const CODE_RE=/^[a-z0-9_.]{3,20}$/;
+/** "@Nick.Pro " → "nick.pro". Devolve "" se não der um código válido. */
+function normalize(code){
+  const v=String(code??"").trim().replace(/^@+/,"").toLowerCase().replace(/[^a-z0-9_.]/g,"").slice(0,20);
+  return CODE_RE.test(v)?v:"";
+}
+
+/** Código HH da conta: criado na 1ª vez a partir do @ do Discord; colisão ganha número. */
+function codeOf(discordId){
+  const id=String(discordId);
+  const acc=store.row("SELECT affiliate_code,username,display_name FROM user_accounts WHERE discord_id=?",id);
+  if(!acc)throw new Error("Conta não encontrada.");
+  if(acc.affiliate_code)return acc.affiliate_code;
+  const base=(normalize(acc.username)||normalize(acc.display_name)||("bh"+id.slice(-4))).slice(0,17);
+  for(let i=1;i<1000;i++){
+    const code=i===1?base:base+i;
+    try{
+      const done=store.run("UPDATE user_accounts SET affiliate_code=? WHERE discord_id=? AND affiliate_code IS NULL",code,id);
+      return done.changes?code:store.row("SELECT affiliate_code c FROM user_accounts WHERE discord_id=?",id).c;
+    }catch(error){if(!/UNIQUE/i.test(String(error?.message)))throw error;}
+  }
+  throw new Error("Não foi possível criar o código de afiliado.");
+}
+
+function ownerOf(code){
+  const v=normalize(code);
+  if(!v)return null;
+  return store.row("SELECT discord_id FROM user_accounts WHERE affiliate_code=?",v)?.discord_id||null;
+}
+
+// Regras de dinheiro (dono, 2026-12-06). Desconto para quem compra com código; comissão sobre o valor PAGO.
+const DISCOUNT_PCT=Object.freeze({"hermes-15-dias":3,"hermes-30-dias":5,"hermes-3-meses":8,"hermes-6-meses":8,"hermes-1-ano":8,"hermes-max":5});
+const RATE_PCT=Object.freeze({"hermes-15-dias":30,"hermes-30-dias":30,"hermes-3-meses":30,"hermes-6-meses":30,"hermes-1-ano":30,"hermes-max":15,hidra:30});
+const BONUS_DAYS=10;
+const DAY=86400000;
+const HOLD_MS=7*DAY; // os 7 dias de arrependimento (REFUND_WINDOW do Hermes)
+const pct=(cents,p)=>Math.floor(Number(cents)*p/100);
+
+/**
+ * Preço com o código. Sem código: preço cheio e sem afiliado.
+ * error: "Este código é seu." / "Código não encontrado." (a compra não segue com erro).
+ */
+function quote(buyerId,slug,code){
+  const p=store.row("SELECT slug,price_cents FROM products WHERE slug=?",String(slug||""));
+  const base=Number(p?.price_cents||0);
+  const raw=String(code??"").trim();
+  const none={base,price:base,discountPct:0,discount:0,affiliate:null,code:"",error:""};
+  if(!raw)return none;
+  const owner=ownerOf(raw);
+  if(!owner)return {...none,error:"Código não encontrado."};
+  if(owner===String(buyerId))return {...none,error:"Este código é seu."};
+  const discountPct=DISCOUNT_PCT[p?.slug]||0;
+  const discount=pct(base,discountPct);
+  return {base,price:base-discount,discountPct,discount,affiliate:owner,code:normalize(raw),error:""};
+}
+
+/** Quem ganha a comissão: o dono do código usado; sem código, quem convidou a conta. Nunca a própria conta. */
+function beneficiary(buyerId,affiliateId){
+  const buyer=String(buyerId);
+  const id=affiliateId?String(affiliateId):store.row("SELECT referred_by r FROM user_accounts WHERE discord_id=?",buyer)?.r;
+  return id&&id!==buyer?String(id):null;
+}
+
+/** Grava a comissão de uma compra do Hermes já paga (chamar dentro da transação da compra). */
+function recordSale(order,{buyerId,affiliateId=null,slug,now=Date.now()}){
+  const rate=RATE_PCT[slug];
+  const aff=beneficiary(buyerId,affiliateId);
+  if(!rate||!aff)return null;
+  const paid=Number(order.price_cents);
+  // Afiliado com licença vitalícia não ganha dias (e a tela não promete o que não entra).
+  const lifetime=require("./hermes-licenca").licenseOf(aff,now).endsAt>=require("./hermes-licenca").LIFETIME_END;
+  const first=!lifetime&&!store.row("SELECT 1 FROM affiliate_commissions WHERE discord_id=? AND buyer_discord_id=? AND status NOT IN ('cancelada','estornada')",aff,String(buyerId));
+  const r=store.run(`INSERT INTO affiliate_commissions(discord_id,buyer_discord_id,product,order_id,paid_cents,rate_pct,amount_cents,bonus_days,release_at)
+    VALUES(?,?,'hermes',?,?,?,?,?,?)`,aff,String(buyerId),order.id,paid,rate,pct(paid,rate),first?BONUS_DAYS:0,now+HOLD_MS);
+  store.audit("afiliado.comissao",order.id,aff,JSON.stringify({comprador:String(buyerId),pago:paid,taxa:rate}));
+  return Number(r.lastInsertRowid);
+}
+
+/**
+ * Fecha as comissões "a liberar" (idempotente; roda ao abrir saldo/painel):
+ * pedido reembolsado/cancelado ou gasto da carteira estornado → cancelada;
+ * passou dos 7 dias → liberada (entra no saldo) e o afiliado ganha os dias de bônus.
+ */
+function settle(now=Date.now()){
+  // Compra desfeita: a liberar → cancelada; já liberada → estornada (estorno do Pix do depósito, até 80 dias depois).
+  // Os dias de bônus são lidos das comissões liberadas (hermes-licenca.bonusOrders): saem junto. Só escreve se houver o que mudar.
+  const undone=store.all(`SELECT c.id,c.status,c.discord_id FROM affiliate_commissions c
+    WHERE c.status IN ('a_liberar','liberada') AND c.order_id IS NOT NULL AND (
+      EXISTS(SELECT 1 FROM orders o WHERE o.id=c.order_id AND o.status IN ('refunded','cancelled'))
+      OR EXISTS(SELECT 1 FROM wallet_spends w WHERE w.order_id=c.order_id AND w.reverted_at IS NOT NULL))`);
+  const due=store.all("SELECT id,discord_id FROM affiliate_commissions WHERE status='a_liberar' AND release_at<=?",now);
+  if(!undone.length&&!due.length)return 0;
+  store.tx(()=>{
+    for(const c of undone){
+      const to=c.status==='liberada'?'estornada':'cancelada';
+      if(store.run("UPDATE affiliate_commissions SET status=?,settled_at=CURRENT_TIMESTAMP WHERE id=? AND status=?",to,c.id,c.status).changes)
+        store.audit("afiliado."+to,c.id,c.discord_id,"");
+    }
+    for(const c of due){
+      if(store.run("UPDATE affiliate_commissions SET status='liberada',settled_at=CURRENT_TIMESTAMP WHERE id=? AND status='a_liberar'",c.id).changes)
+        store.audit("afiliado.liberada",c.id,c.discord_id,"");
+    }
+  });
+  return undone.length+due.length;
+}
+
+/** Venda do Hidra a organizador de fora, registrada pela staff (no Cofre): 30% para quem trouxe. */
+function recordHidraSale({code,amountCents,buyerLabel,actor,now=Date.now()}){
+  const aff=ownerOf(code);
+  if(!aff)throw new Error("Código não encontrado.");
+  const paid=Number(amountCents);
+  if(!Number.isSafeInteger(paid)||paid<100||paid>10000000)throw new Error("Valor da venda inválido (R$ 1 a R$ 100.000).");
+  const label=String(buyerLabel??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,80);
+  if(label.length<2)throw new Error("Informe quem comprou (organizador).");
+  const rate=RATE_PCT.hidra;
+  const r=store.run(`INSERT INTO affiliate_commissions(discord_id,buyer_label,product,paid_cents,rate_pct,amount_cents,release_at,actor)
+    VALUES(?,?,'hidra',?,?,?,?,?)`,aff,label,paid,rate,pct(paid,rate),now+HOLD_MS,String(actor||"staff"));
+  const id=Number(r.lastInsertRowid);
+  store.audit("afiliado.hidra",id,String(actor||"staff"),JSON.stringify({afiliado:aff,valor:paid,quem:label}));
+  return id;
+}
+
+/** Cancela uma comissão que ainda não foi liberada (venda desfeita). */
+function cancel(id,actor){
+  const c=store.row("SELECT status FROM affiliate_commissions WHERE id=?",Number(id));
+  if(!c)throw new Error("Comissão não encontrada.");
+  if(c.status==="liberada")throw new Error("Essa comissão já foi liberada.");
+  if(c.status==="cancelada")return false;
+  store.run("UPDATE affiliate_commissions SET status='cancelada',settled_at=CURRENT_TIMESTAMP,actor=? WHERE id=? AND status='a_liberar'",String(actor||"staff"),Number(id));
+  store.audit("afiliado.cancelada",Number(id),String(actor||"staff"),"");
+  return true;
+}
+
+/** Totais em centavos para o saldo: liberadas (entram no saldo) e a liberar (aparecem à parte). */
+function totals(discordId){
+  const r=store.row(`SELECT COALESCE(SUM(CASE WHEN status='liberada' THEN amount_cents END),0) released,
+    COALESCE(SUM(CASE WHEN status='a_liberar' THEN amount_cents END),0) pending FROM affiliate_commissions WHERE discord_id=?`,String(discordId));
+  return {released:Number(r.released),pending:Number(r.pending)};
+}
+
+/** O que a aba Hermes & Hidra mostra. */
+function summary(discordId){
+  settle();
+  const t=totals(discordId);
+  const k=store.row(`SELECT COUNT(*) sales,COALESCE(SUM(CASE WHEN status='liberada' THEN bonus_days END),0) days
+    FROM affiliate_commissions WHERE discord_id=? AND status NOT IN ('cancelada','estornada')`,String(discordId));
+  const rows=store.all(`SELECT c.*,u.display_name buyer_name FROM affiliate_commissions c
+    LEFT JOIN user_accounts u ON u.discord_id=c.buyer_discord_id WHERE c.discord_id=? ORDER BY c.id DESC LIMIT 60`,String(discordId));
+  return {code:codeOf(discordId),released:t.released,pending:t.pending,sales:Number(k.sales),bonusDays:Number(k.days),rows};
+}
+
+/** Lista para o Cofre: vendas do Hidra e comissões ainda a liberar. */
+function staffList(){
+  return store.all(`SELECT c.*,u.display_name name,u.affiliate_code code FROM affiliate_commissions c
+    LEFT JOIN user_accounts u ON u.discord_id=c.discord_id
+    WHERE c.product='hidra' OR c.status='a_liberar' ORDER BY c.id DESC LIMIT 60`);
+}
+
+module.exports={normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};

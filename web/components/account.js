@@ -217,7 +217,7 @@ function myAccount(session,{preview=false,careerError="",hubSaved="",hubError=""
   const extras=identity.extrasOf(account);
   const hub=hubData.hub(session.userId);
   const achievements=hubData.achievementsFor(session.userId);
-  const showcase=hubData.showcaseFor(achievements);
+  const showcase=hubData.showcaseFor(achievements,hub.showcase);
   const career=hubData.careerOf(session.userId);
   // Só na primeira visita depois de criar a conta: a engrenagem pulsa e mostra um balão por ~4 s.
   const firstVisit=!preview&&community.claimWelcomeHint(session.userId);
@@ -249,7 +249,7 @@ function settingsPage(session,{careerError="",hubSaved="",hubError=""}={}){
   const gameProfiles=profiles.profilesFor(session.userId);
   const guilds=community.guildsFor(session.userId);
   const hub=hubData.hub(session.userId);
-  const showcase=hubData.showcaseFor(hubData.achievementsFor(session.userId));
+  const showcase=hubData.showcaseFor(hubData.achievementsFor(session.userId),hub.showcase);
   const career=hubData.careerOf(session.userId);
   const id=h(account.discord_id);
   const head=(anchor,title,text)=>`<header class="bh-set-h" id="${anchor}"><h2>${h(title)}</h2><p>${h(text)}</p></header>`;
