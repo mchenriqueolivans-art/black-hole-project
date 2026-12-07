@@ -456,3 +456,12 @@
 .bh-st-code-in{min-height:2.6rem;padding:0 14px;border-radius:12px;border:1.5px solid rgba(255,255,255,.16);background:rgba(10,7,20,.7);color:#fff;font:inherit;font-weight:700}
 .bh-st-code-in:focus{outline:none;border-color:#a78bfa}
 @media (max-width:760px){.bh-st-plan.is-max{grid-template-columns:1fr}.bh-st-plan.is-max b,.bh-st-plan.is-max .bh-st-off{grid-column:1;grid-row:auto}}
+/* Checkout (dono, 6 Dez): a loja só escolhe o plano; um botão leva ao checkout. */
+.bh-hx-pay .bh-st-next{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;width:100%;min-height:3.6rem;font-size:1.08rem;
+  background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 14px 40px rgba(124,58,237,.5),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s,box-shadow .15s}
+.bh-hx-pay .bh-st-next:hover{transform:translateY(-1px);box-shadow:0 18px 48px rgba(124,58,237,.7),inset 0 1px 0 rgba(255,255,255,.25)}
+.bh-st-next i{font-style:normal;transition:transform .15s}
+.bh-st-next:hover i{transform:translateX(3px)}
+.bh-st-paywith{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.4rem;margin:0 0 .7rem;font-size:.82rem;color:#c4b5fd}
+.bh-st-paywith span{opacity:.5}
+.bh-st-hascode{margin:0 0 .7rem;text-align:center;font-size:.82rem;color:#86efac}

@@ -152,7 +152,21 @@ test("link /hh e loja: guarda o código, preenche o campo, mostra o MAX e a comp
     const s=community.newSession(buyer,false);
     const ck="winnerscup_session="+s.token+"; bh_hh="+code;
     const html=await (await fetch(base+"/loja",{headers:{Cookie:ck}})).text();
-    assert.match(html,new RegExp(`name="codigo" value="${code.replace(".","\.")}"`));
+    assert.match(html,/Código <b>@/,"a loja avisa que o código vai pro checkout");
+    const co=await (await fetch(base+"/loja/checkout?plano=hermes-30-dias",{headers:{Cookie:ck}})).text();
+    assert.match(co,new RegExp(`name="codigo" value="${code.replace(".","\.")}"`),"checkout preenche o código do link");
+    assert.match(co,/Desconto do código/);
+    assert.match(co,/R\$\s?32,86/);
+    assert.match(co,/action="\/loja\/carteira"/);
+    assert.doesNotMatch(co,/ style="/);
+    // Pagar pelo checkout volta para a tela de compra confirmada.
+    const ok=await fetch(base+"/loja/carteira",{method:"POST",redirect:"manual",headers:{Cookie:ck,"Content-Type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams({csrf:s.csrf,slug:"hermes-15-dias",codigo:code,origem:"checkout"})});
+    assert.match(ok.headers.get("location"),/^\/loja\/checkout\?plano=hermes-15-dias&codigo=.+&compra=ok$/);
+    assert.match(await (await fetch(base+ok.headers.get("location"),{headers:{Cookie:ck}})).text(),/Compra confirmada/);
+    const sem=await fetch(base+"/loja/carteira",{method:"POST",redirect:"manual",headers:{Cookie:ck,"Content-Type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams({csrf:s.csrf,slug:"hermes-max",origem:"checkout"})});
+    assert.match(sem.headers.get("location"),/^\/loja\/checkout\?plano=hermes-max&erro=saldo$/,"sem saldo volta ao checkout com o aviso");
     assert.match(html,/value="hermes-max"/);
     assert.match(html,/Tudo liberado\. Pra sempre\./);
     assert.match(html,/com código: R\$\s?32,86/);
@@ -175,8 +189,8 @@ test("revisão: cookie com o próprio código não vai para a loja",async()=>{
     const me=user("dono.link"),s=community.newSession(me,false);
     const r=await fetch(base+"/hh/"+hh.codeOf(me),{redirect:"manual",headers:{Cookie:"winnerscup_session="+s.token}});
     assert.doesNotMatch(r.headers.get("set-cookie")||"",/bh_hh=/,"abrir o próprio link não grava o código");
-    const html=await (await fetch(base+"/loja",{headers:{Cookie:"winnerscup_session="+s.token+"; bh_hh="+hh.codeOf(me)}})).text();
-    assert.match(html,/name="codigo" value=""/,"a loja não preenche o próprio código");
+    const html=await (await fetch(base+"/loja/checkout",{headers:{Cookie:"winnerscup_session="+s.token+"; bh_hh="+hh.codeOf(me)}})).text();
+    assert.match(html,/name="codigo" value=""/,"o checkout não preenche o próprio código");
   }finally{server.close();}
 });
 

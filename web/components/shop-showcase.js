@@ -3,7 +3,7 @@
  * Vitrine nova da loja (dono, 2026-12-03, layout "pg01"): fundo cosmos com nebulosa roxa, um destaque que troca
  * entre os cartõezinhos embaixo (Hermes, Hidra AC e o espaço "Seu anúncio aqui") e, abaixo, todos os
  * produtos em cards grandes — roupas e acessórios primeiro, programas por último.
- *  - Hermes: 4 planos, "Comprar" (Mercado Pago, quando ativo) e "Pagar com a carteira" (saldo da conta).
+ *  - Hermes: planos + MAX e um botão Continuar que leva ao checkout (/loja/checkout: código, pagamento e total).
  *  - Hidra AC: grátis nos campeonatos; o download continua pelo cargo no Discord.
  *  - Roupas e acessórios: só na grade, "Em breve" (sem preço), com setas para trocar de foto.
  * Sem JavaScript aparece só o destaque do Hermes e a grade inteira (ui/loja-vitrine.js troca os destaques).
@@ -60,7 +60,7 @@ const {DISCOUNT_PCT}=require("../../src/afiliados-hh");
 const withCode=(p,code)=>code&&DISCOUNT_PCT[p.slug]?p.price_cents-Math.floor(p.price_cents*DISCOUNT_PCT[p.slug]/100):0;
 function maxTile(p,code){
   const off=withCode(p,code);
-  return `<label class="bh-st-plan is-max"><input type="radio" name="slug" value="${h(p.slug)}" data-price="${h(money(p.price_cents))}" data-plan="HERMES MAX">
+  return `<label class="bh-st-plan is-max"><input type="radio" name="plano" value="${h(p.slug)}" data-price="${h(money(p.price_cents))}" data-plan="HERMES MAX">
     <i class="bh-hx-tick" aria-hidden="true">✓</i><span class="bh-st-max-name">HERMES MAX <em>Vitalício</em></span>
     <span class="bh-st-max-line">Tudo liberado. Pra sempre.</span><small>Paga uma vez e recebe todas as atualizações.</small>
     <b>${h(money(p.price_cents))}</b>${off?`<small class="bh-st-off">com código: ${h(money(off))}</small>`:""}</label>`;
@@ -73,16 +73,15 @@ function hermesPane(session,plans,{csrf,payOn,error,max=null,hhCode=""}){
     const months=MONTHS[p.slug]||1,perMonth=Math.round(p.price_cents/months);
     const save=base&&months>1?Math.round((1-perMonth/base.price_cents)*100):0;
     const sub=months<1?"Teste rápido":months===1?`${money(Math.round(p.price_cents/30))}/dia`:save>0?`Economize ${save}%`:`${money(perMonth)}/mês`;
-    return `<label class="bh-st-plan${save>0?" is-save":""}"><input type="radio" name="slug" value="${h(p.slug)}" data-price="${h(money(p.price_cents))}" data-plan="${h(label(p))}"${p.slug===chosen?" checked":""}>
+    return `<label class="bh-st-plan${save>0?" is-save":""}"><input type="radio" name="plano" value="${h(p.slug)}" data-price="${h(money(p.price_cents))}" data-plan="${h(label(p))}"${p.slug===chosen?" checked":""}>
       ${p.slug==="hermes-30-dias"?'<em>Mais escolhido</em>':""}<i class="bh-hx-tick" aria-hidden="true">✓</i><span>${h(label(p))}</span><b>${h(money(p.price_cents))}</b><small>${h(sub)}</small>${withCode(p,hhCode)?`<small class="bh-st-off">com código: ${h(money(withCode(p,hhCode)))}</small>`:""}</label>`;
   };
   const first=plans.find(p=>p.slug===chosen);
   const next="/entrar?next="+encodeURIComponent("/loja#destaque");
-  const wallet=`<button class="bh-st-wallet${payOn?" is-second":""}" type="submit" formaction="/loja/carteira">${walletIcon} Pagar com a carteira</button>`;
-  const pix=`<button class="bh-st-buy${payOn?"":" is-second"}" type="submit"${payOn?"":" disabled"} data-st-buy>${payOn?`Comprar ${h(label(first))} · ${h(money(first.price_cents))}`:"Pix em breve"}</button>`;
+  // Dono, 6 Dez: a loja só escolhe o plano; código, forma de pagamento e total ficam no checkout (/loja/checkout).
   const actions=!session
     ?`<a class="bh-st-buy" href="${h(next)}">Entrar com Discord para comprar</a>`
-    :(payOn?pix+wallet:wallet+pix);
+    :`<button class="bh-st-buy bh-st-next" type="submit" data-st-next><span data-st-next-label>Continuar · ${h(money(first.price_cents))}</span> <i aria-hidden="true">→</i></button>`;
   return `<div class="bh-st-pane is-hermes" data-st-pane="hermes">
     <div class="bh-hx-banner">
       <img class="bh-hx-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" decoding="async">
@@ -94,15 +93,15 @@ function hermesPane(session,plans,{csrf,payOn,error,max=null,hhCode=""}){
       <ul class="bh-hx-perks">${HERMES_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${svg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
     </div>
     ${error?`<p class="bh-st-error" role="alert">${h(error)}</p>`:""}
-    <form class="bh-st-form bh-hx-buy" method="post" action="/loja/comprar">
-      ${csrf?`<input type="hidden" name="csrf" value="${h(csrf)}">`:""}<input type="hidden" name="pagamento" value="pix">
+    <form class="bh-st-form bh-hx-buy" method="get" action="/loja/checkout">
       <div class="bh-hx-choose">
         <h2 class="bh-hx-pick">Escolha seu plano</h2>
         <div class="bh-st-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}${max?maxTile(max,hhCode):""}</div>
         <p class="bh-hx-also">Em todos os planos: <b>Diagnóstico</b> do PC, <b>Modo de Jogo</b> e <b>Relatório real</b> do que foi feito.</p>
       </div>
       <div class="bh-hx-pay">
-        ${session?`<div class="bh-st-code"><label for="bh-hh-code">Código de afiliado <small>(desconto na carteira)</small></label><input class="bh-st-code-in" id="bh-hh-code" name="codigo" value="${h(hhCode)}" maxlength="21" autocomplete="off" placeholder="@código"></div>`:""}
+        <p class="bh-st-paywith">${walletIcon} Carteira BLACK HOLE<span>·</span>${svg("pix",16)} Pix ${payOn?"":"em breve"}</p>
+        ${hhCode&&session?`<p class="bh-st-hascode">Código <b>@${h(hhCode)}</b> aplicado no checkout</p>`:""}
         <div class="bh-st-actions">${actions}</div>
         <p class="bh-hx-safe">${svg("lock",15)} Ativação automática · 1 PC por licença</p>
         <a class="bh-st-terms" href="/hermes/termos">Termos de uso e reembolso</a>

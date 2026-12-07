@@ -455,7 +455,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -504,6 +504,18 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
+      // Checkout (dono, 2026-12-06): a loja escolhe o plano e manda pra cá; pagar continua em /loja/carteira e /loja/comprar.
+      if(path==="/loja/checkout") {
+        const hh=require("./afiliados-hh");
+        const licensing=require("./licensing");
+        const plans=require("../web/components/checkout").ORDER.map(s=>licensing.product(s)).filter(p=>p&&p.active);
+        const product=plans.find(p=>p.slug===String(u.searchParams.get("plano")||""))||plans.find(p=>p.slug==="hermes-30-dias")||plans[0];
+        if(!product||!newShop.HERMES_VISIBLE){redirect(res,"/loja");return true;}
+        const typed=u.searchParams.has("codigo")?String(u.searchParams.get("codigo")||"").slice(0,40):hhCode;
+        const quote={...hh.quote(session.userId,product.slug,typed),typed};
+        const balance=require("./referrals").balance(session.userId).available;
+        send(res,200,require("../web/components/checkout").checkoutPage(session,{product,plans,quote,balance,error:flashText("loja",u.searchParams.get("erro")),done:u.searchParams.get("compra")==="ok"}));return true;
+      }
       if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:flashText("loja",u.searchParams.get("erro")),bought:u.searchParams.get("compra")==="carteira",hhCode}));return true;}
     }
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
@@ -721,8 +733,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path==="/loja/carteira") {
         try{
           require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>newShop.isHermes(slug)&&newShop.HERMES_VISIBLE,code:String(form.get("codigo")||"").slice(0,40)});
-          redirect(res,"/loja?compra=carteira#destaque");
-        }catch(error){redirect(res,"/loja?erro="+flashKey("loja",error)+"#destaque");}
+          const back=form.get("origem")==="checkout"?"/loja/checkout?plano="+encodeURIComponent(String(form.get("slug")||""))+(form.get("codigo")?"&codigo="+encodeURIComponent(String(form.get("codigo")).slice(0,40)):""):"";
+          redirect(res,back?back+"&compra=ok":"/loja?compra=carteira#destaque");
+        }catch(error){
+          const back=form.get("origem")==="checkout"?"/loja/checkout?plano="+encodeURIComponent(String(form.get("slug")||""))+(form.get("codigo")?"&codigo="+encodeURIComponent(String(form.get("codigo")).slice(0,40)):""):"";
+          redirect(res,back?back+"&erro="+flashKey("loja",error):"/loja?erro="+flashKey("loja",error)+"#destaque");
+        }
         return true;
       }
       // Compra do Otimizador (Fase 11): cria pedido + checkout do Mercado Pago.

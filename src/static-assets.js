@@ -36,6 +36,7 @@ const PUBLIC_FILES=Object.freeze({
   "identity.css":CSS,
   "shop.css":CSS,
   "loja-vitrine.css":CSS,
+  "checkout.css":CSS,
   "player.css":CSS,
   "player-hub.css":CSS,
   // Meu perfil › Aparência (2026-12-06).
@@ -97,6 +98,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/afiliado.js":JS,
   "ui/loja.js":JS,
   "ui/loja-vitrine.js":JS,
+  "ui/checkout.js":JS,
   "ui/loja-promo.js":JS,
   "ui/cursor-fogo.js":JS,
   "ui/parallax.js":JS,

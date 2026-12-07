@@ -66,7 +66,8 @@ test("vitrine nova: destaque troca de produto, Hermes com planos, programas por 
   assert.match(html,/data-st-pane="hermes"/);
   assert.match(html,/value="hermes-30-dias"[^>]*checked/,"30 dias vem marcado");
   assert.match(html,/Mais escolhido/);
-  assert.match(html,/formaction="\/loja\/carteira"/,"botão Pagar com a carteira");
+  assert.match(html,/action="\/loja\/checkout"/,"a loja leva ao checkout");
+  assert.match(html,/data-st-next/,"botão Continuar");
   assert.match(html,/Pix em breve/,"com o Mercado Pago desligado, o botão diz a verdade");
   assert.match(html,/Diagnóstico<\/b>/);
   assert.doesNotMatch(html,/Diagnóstico em PDF/);
