@@ -253,3 +253,58 @@
 /* O balão do chat sobe para não cobrir a dock. */
 body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(5.6rem + env(safe-area-inset-bottom))}
 @media (max-width:900px){.bh-aff .bh-aff-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Vidro (dono, 2026-12-06: "tá muito simples, coloca vidro") ===== */
+/* Fundo com brilho para o vidro ter o que desfocar. */
+.bh-aff-glow{inset:-10% -10% auto;height:44rem;background:
+  radial-gradient(38% 50% at 18% 8%,rgba(124,58,237,.42),transparent 70%),
+  radial-gradient(30% 40% at 85% 22%,rgba(192,132,252,.22),transparent 70%),
+  radial-gradient(40% 40% at 50% 90%,rgba(76,29,149,.28),transparent 70%)}
+.bh-aff-card,.bh-aff-feed{position:relative;border:1px solid rgba(255,255,255,.1);
+  background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.025) 45%,rgba(124,58,237,.06));
+  backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(167,139,250,.06),0 24px 60px -30px rgba(0,0,0,.8)}
+.bh-aff-wallet{position:relative;overflow:hidden;border:1px solid rgba(216,180,254,.35);
+  background:linear-gradient(140deg,rgba(124,58,237,.62),rgba(46,16,101,.55) 55%,rgba(11,6,20,.6));
+  backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 30px 80px -36px #7c3aed}
+/* Reflexo diagonal do vidro. */
+.bh-aff-wallet::before{content:"";position:absolute;inset:-40% auto auto -30%;width:70%;height:120%;pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.16),transparent 45%);transform:rotate(8deg)}
+.bh-aff-wallet>*{position:relative}
+
+/* Dock: maior, vidro grosso, aba ativa acesa. */
+.bh-aff-dock{gap:8px;padding:9px;border-radius:28px;border:1px solid rgba(255,255,255,.16);
+  background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04)),rgba(20,10,40,.55);
+  backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 -1px 0 rgba(0,0,0,.3),0 24px 60px -14px rgba(0,0,0,.75),0 0 0 1px rgba(124,58,237,.18),0 10px 40px -10px rgba(124,58,237,.45)}
+.bh-aff-tab{min-width:8.4rem;gap:6px;padding:12px 18px;border-radius:20px;font-size:.82rem;color:#c9bfe8}
+.bh-aff-tab svg{width:24px;height:24px;transition:transform var(--bh-fast)}
+.bh-aff-tab:hover svg{transform:translateY(-2px)}
+.bh-aff-tab.is-on{color:#fff;background:linear-gradient(160deg,rgba(167,139,250,.55),rgba(124,58,237,.75));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 26px -6px rgba(139,92,246,.9)}
+.bh-aff.has-dock{padding-bottom:9rem}
+body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(6.6rem + env(safe-area-inset-bottom))}
+
+/* Gráfico: de onde vêm os ganhos. */
+.bh-aff-chart{margin-bottom:1rem}
+.bh-aff-chart-bar{display:flex;gap:3px;height:.85rem;padding:3px;border-radius:99px;background:rgba(0,0,0,.35);box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+.bh-aff-chart-bar i{display:block;height:100%;border-radius:99px;min-width:6px}
+.bh-aff-chart .is-hh{--c:#a78bfa}.bh-aff-chart .is-conv{--c:#5eead4}.bh-aff-chart .is-wait{--c:#fbbf24}.bh-aff-chart .is-empty{--c:rgba(255,255,255,.12)}
+.bh-aff-chart-bar i{background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 60%,#fff));box-shadow:0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
+.bh-aff-chart-bar i.is-wait{background:repeating-linear-gradient(135deg,#fbbf24 0 6px,#f59e0b 6px 12px)}
+.bh-aff-chart-legend{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;margin:.7rem 0 0;padding:0;list-style:none;font-size:.78rem;color:var(--bh-violet-mute)}
+.bh-aff-chart-legend li{display:flex;align-items:center;gap:.4rem}
+.bh-aff-chart-legend li::before{content:"";width:.6rem;height:.6rem;border-radius:3px;background:var(--c);box-shadow:0 0 8px var(--c)}
+.bh-aff-chart-legend b{color:#fff;font-weight:800}
+.bh-aff-msgbox textarea{width:100%;margin-top:.7rem;resize:vertical}
+@media (max-width:760px){
+  .bh-aff-dock{gap:4px;padding:7px 7px max(7px,env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
+  .bh-aff-tab{min-width:0;padding:10px 4px;font-size:.68rem;border-radius:16px}
+  .bh-aff-tab svg{width:22px;height:22px}
+  .bh-aff.has-dock{padding-bottom:7.5rem}
+  body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(5.9rem + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){.bh-aff-tab svg{transition:none}}
+.bh-aff-tab span{white-space:nowrap}
+@media (max-width:760px){.bh-aff-tab span{white-space:normal;text-align:center;line-height:1.15}}

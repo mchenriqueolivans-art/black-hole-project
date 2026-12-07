@@ -117,10 +117,15 @@ function referralsPage(session,{flash="",error=""}={}){
     painel:'<path d="M3 13h8V3H3zM13 21h8v-8h-8zM13 3v6h8V3zM3 21h8v-4H3z"/>',
     hh:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     convite:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
-    configurar:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
-  const TABS=[["painel","Painel"],["hh","Hermes & Hidra"],["convite","Convite"],["configurar","Configurar"]];
+    movimentacoes:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'};
+  const TABS=[["painel","Painel"],["hh","Hermes & Hidra"],["convite","Convite"],["movimentacoes","Movimentações"]];
   const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label],i)=>`<a href="#${id}" class="bh-aff-tab${i===0?" is-on":""}" data-aff-tab="${id}"${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span></a>`).join("")}</nav>`;
 
+  const parts=[["hh","Hermes & Hidra",hh.released],["conv","Convite",d.balance.earned],["wait","A liberar",hh.pending]];
+  const total=parts.reduce((n,p)=>n+p[2],0);
+  const chart=`<div class="bh-aff-chart" aria-label="De onde vêm os seus ganhos">
+    <div class="bh-aff-chart-bar" aria-hidden="true">${total?parts.filter(p=>p[2]>0).map(p=>`<i class="is-${p[0]}" data-pct="${Math.max(2,Math.round(p[2]*100/total))}"></i>`).join(""):'<i class="is-empty" data-pct="100"></i>'}</div>
+    <ul class="bh-aff-chart-legend" role="list">${parts.map(p=>`<li class="is-${p[0]}"><span>${h(p[1])}</span><b>${total?Math.round(p[2]*100/total):0}%</b></li>`).join("")}</ul></div>`;
   const body=`<div class="bh-aff has-dock" data-aff>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
@@ -139,11 +144,12 @@ function referralsPage(session,{flash="",error=""}={}){
           <div class="bh-aff-wallet-actions">
             ${open?`<span class="bh-aff-wait">Saque de ${cash(open.amount_cents)} em andamento</span>`
               :`<button type="button" class="bh-aff-cta" data-bh-open="aff-saque"${minOk?"":" disabled"}>Sacar via Pix</button>`}
-            <a class="bh-aff-ghost" href="#movimentacoes">Histórico</a></div>
+            <a class="bh-aff-ghost" href="#movimentacoes" data-aff-tab-link="movimentacoes">Histórico</a></div>
           ${!open&&!minOk?`<span class="bh-aff-wallet-note">Saque a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</span>`:""}
           ${holdNote}
         </section>
         <section class="bh-aff-card" aria-label="Ganhos por fonte">
+          ${chart}
           <div class="bh-aff-stats bh-aff-stats--4">
             <div><span>Hermes &amp; Hidra</span><b>${cash(hh.released)}</b></div>
             <div><span>Convite</span><b>${cash(d.balance.earned)}</b></div>
@@ -153,9 +159,13 @@ function referralsPage(session,{flash="",error=""}={}){
           ${how("O saldo junta o que você ganha com o seu código (Hermes &amp; Hidra) e com o convite.","Comissão de venda fica <b>a liberar</b> por 7 dias. Se a compra for reembolsada, ela não entra.",`Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.`)}
         </section>
       </div>
-      <section class="bh-aff-card bh-aff-feed" id="movimentacoes" aria-labelledby="aff-mov-title">
+    </section>
+
+    <section class="bh-aff-panel" id="movimentacoes" data-aff-panel aria-labelledby="aff-mov-title">
+      <section class="bh-aff-card bh-aff-feed" aria-labelledby="aff-mov-title">
         <div class="bh-aff-feed-head"><h2 id="aff-mov-title">Movimentações</h2>${filters}</div>
         ${feed}
+        ${how("Tudo o que entra e sai: vendas com o seu código, convidados, ganhos e saques.","Venda nova aparece <b>a liberar</b>; depois de 7 dias vira saldo. Se a compra for desfeita, aparece cancelada ou estornada.")}
       </section>
     </section>
 
@@ -185,6 +195,9 @@ function referralsPage(session,{flash="",error=""}={}){
             ${copyBox("aff-hh-hermes",hhLink,"Link do Hermes")}
             ${copyBox("aff-hh-hidra",hhLink+"?ir=hidra","Link do Hidra")}
           </div>
+          <details class="bh-aff-how bh-aff-msgbox"><summary>Minha mensagem</summary>
+            <textarea class="bh-input" id="aff-msg" rows="3" maxlength="300" aria-label="Mensagem padrão do Hermes e Hidra" data-aff-default-msg="hh">${h(hhText)}</textarea>
+            <p>Fica salva neste aparelho. O link entra sozinho.</p></details>
           ${how("Compartilhe o link ou o código. Quem compra o Hermes com ele ganha desconto e você ganha comissão em toda compra.","Na 1ª compra de cada pessoa você ganha também <b>+10 dias de Hermes</b>.","Organizador que comprar o Hidra por você: avise a staff com o seu código.","A comissão libera 7 dias depois da compra.")}
         </section>
       </div>
@@ -207,18 +220,6 @@ function referralsPage(session,{flash="",error=""}={}){
         ${ladder}
       </div>
     </section>
-
-    <section class="bh-aff-panel" id="configurar" data-aff-panel aria-labelledby="aff-p4">
-      <section class="bh-aff-card bh-aff-config" aria-labelledby="aff-p4">
-        <h2 id="aff-p4">Configurar</h2>
-        <div class="bh-aff-set"><span>CPF do saque</span><b>${cpfMasked?h(cpfMasked):"Ainda não ligado"}</b>
-          <small>${cpfMasked?"Os saques vão só para este CPF.":"O primeiro saque liga o CPF à sua conta."}</small></div>
-        <label class="bh-aff-set bh-aff-switch"><span>Esconder o saldo ao abrir</span><input type="checkbox" data-aff-hide-default></label>
-        <label class="bh-aff-set" for="aff-msg"><span>Mensagem padrão do Hermes &amp; Hidra</span>
-          <textarea class="bh-input" id="aff-msg" rows="3" maxlength="300" data-aff-default-msg="hh">${h(hhText)}</textarea>
-          <small>Fica salva neste navegador. O link entra sozinho.</small></label>
-        ${how("O CPF não muda depois do primeiro saque: é a sua proteção.","O saldo escondido e a mensagem ficam salvos só neste aparelho.")}
-      </section>
     </section>
   </div>
   ${dock}

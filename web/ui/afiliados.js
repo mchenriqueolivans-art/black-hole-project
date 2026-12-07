@@ -1,5 +1,5 @@
 /*
- * BLACK HOLE — aba Afiliados (/afiliados). Dock embaixo (Painel · Hermes & Hidra · Convite · Configurar, 2026-12-06):
+ * BLACK HOLE — aba Afiliados (/afiliados). Dock embaixo (Painel · Hermes & Hidra · Convite · Movimentações, 2026-12-06):
  * troca de seção pelo endereço (#hh…) sem recarregar; sem JS todas as seções aparecem uma embaixo da outra.
  * Também: olhinho do saldo (lembrado neste navegador), copiar links, mensagem pronta e a mensagem padrão salva.
  * O CSP do site não deixa style="" no HTML: a largura das barras vem daqui.
@@ -22,13 +22,13 @@
     [].forEach.call(tabs,function(t){var on=t.getAttribute("data-aff-tab")===id;t.classList.toggle("is-on",on);if(on)t.setAttribute("aria-current","true");else t.removeAttribute("aria-current");});
     if(scroll)window.scrollTo(0,0);
   }
-  // #movimentacoes e #carteira ficam dentro do Painel.
-  function fromHash(){var h=location.hash.slice(1);return h==="movimentacoes"||h==="carteira"?"painel":h;}
+  // #carteira fica dentro do Painel.
+  function fromHash(){var h=location.hash.slice(1);return h==="carteira"?"painel":h;}
   show(fromHash(),false);
-  [].forEach.call(tabs,function(t){
+  [].forEach.call(root.querySelectorAll("[data-aff-tab],[data-aff-tab-link]"),function(t){
     t.addEventListener("click",function(ev){
       ev.preventDefault();
-      var id=t.getAttribute("data-aff-tab");
+      var id=t.getAttribute("data-aff-tab")||t.getAttribute("data-aff-tab-link");
       try{history.replaceState(null,"","#"+id);}catch(e){}
       show(id,true);
     });
@@ -83,7 +83,7 @@
     });
   });
 
-  /* mensagem pronta (a do Hermes & Hidra pode ser trocada em Configurar) */
+  /* mensagem pronta (a do Hermes & Hidra pode ser trocada na própria aba) */
   var hhLink=document.getElementById("aff-hh-link"),custom=root.querySelector("[data-aff-default-msg]");
   function message(kind){
     var base=root.querySelector('[data-aff-text="'+kind+'"]');

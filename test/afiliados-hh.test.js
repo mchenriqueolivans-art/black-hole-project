@@ -193,7 +193,7 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
     const html=await r.text();
     assert.match(html,/<title>BLACK HOLE<\/title>/);
     assert.match(html,/<nav class="bh-aff-dock"/);
-    for(const id of ["painel","hh","convite","configurar"]){
+    for(const id of ["painel","hh","convite","movimentacoes"]){
       assert.match(html,new RegExp(`href="#${id}"[^>]*data-aff-tab="${id}"`));
       assert.match(html,new RegExp(`<section class="bh-aff-panel" id="${id}"`));
     }
@@ -202,6 +202,8 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
     assert.equal((html.match(/<summary>Como funciona<\/summary>/g)||[]).length,4);
     assert.match(html,/R\$\s?9,85<\/span><span class="bh-aff-mask"[^>]*>R\$ ••••<\/span><\/span> a liberar/);
     assert.match(html,/comprou o Hermes/);
+    assert.doesNotMatch(html,/data-aff-tab="configurar"/,"Configurar saiu da dock");
+    assert.match(html,/class="bh-aff-chart"/,"gráfico de ganhos no Painel");
     const visit=await fetch(base+"/afiliados",{redirect:"manual"});
     assert.equal(visit.status,302);assert.match(visit.headers.get("location"),/^\/entrar/);
   }finally{server.close();}
