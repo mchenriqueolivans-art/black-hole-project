@@ -146,7 +146,7 @@ function referralsPage(session,{flash="",error=""}={}){
     convite:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
     overlays:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m10 8 4 2-4 2z"/>',
     movimentacoes:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'};
-  const TABS=[["painel","Painel"],["hh","Hermes"],["convite","Convite"],["overlays","Overlays"],["movimentacoes","Movimentações"]];
+  const TABS=[["painel","Painel"],["hh","Hermes"],["convite","Convite"],["movimentacoes","Movimentações"],["overlays","Overlays"]];
   const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label],i)=>`<a href="#${id}" class="bh-aff-tab${i===0?" is-on":""}" data-aff-tab="${id}"${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span></a>`).join("")}</nav>`;
 
   const parts=[["hh","Hermes",hh.released],["conv","Convite",d.balance.earned],["wait","A liberar",hh.pending]];
@@ -166,8 +166,10 @@ function referralsPage(session,{flash="",error=""}={}){
   const p15=plans.find(x=>x.slug==="hermes-15-dias");
   const rate=p15?p15.rate:20;
   const planRows=`<table class="bh-aff-plans"><thead><tr><th>Plano</th><th>Preço</th><th>Com o seu código</th><th>Você ganha</th></tr></thead><tbody>${plans.map(x=>`<tr><th>${h(x.name)}</th><td>${h(money(x.price))}</td><td>${h(money(x.paid))}</td><td><b>${h(money(x.commission))}</b></td></tr>`).join("")}</tbody></table>`;
-  const qGanho=ask("Quanto eu ganho?","Quanto você ganha por venda",`<p>Você ganha <b>${rate}% do valor pago</b> em cada compra feita com o seu código. Quem compra com o código ganha um desconto, e os ${rate}% são sobre o valor já com desconto.</p>${planRows}<p>Na 1ª compra de cada pessoa você ganha também <b>+${HH.BONUS_DAYS} dias de Hermes</b>.</p>`);
-  const qQuando=ask("Quando recebo?","Quando a comissão cai no saldo",`<p>A comissão entra como <b>a liberar</b> e fica 7 dias esperando, que é o prazo de arrependimento da compra.</p><p>Depois dos 7 dias ela cai no seu saldo e você pode sacar via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.</p><p>Se a compra for reembolsada nesse prazo, a comissão não entra.</p>`);
+  const ganhoHtml=`<p>Você ganha <b>${rate}% do valor pago</b> em cada compra feita com o seu código. Quem compra com o código ganha um desconto, e os ${rate}% são sobre o valor já com desconto.</p>${planRows}<p>Na 1ª compra de cada pessoa você ganha também <b>+${HH.BONUS_DAYS} dias de Hermes</b>.</p>`;
+  const qGanho=ask("Quanto eu ganho?","Quanto você ganha por venda",ganhoHtml);
+  const quandoHtml=`<p>A comissão entra como <b>a liberar</b> e fica 7 dias esperando, que é o prazo de arrependimento da compra.</p><p>Depois dos 7 dias ela cai no seu saldo e você pode sacar via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.</p><p>Se a compra for reembolsada nesse prazo, a comissão não entra.</p>`;
+  const qQuando=ask("Quando recebo?","Quando a comissão cai no saldo",quandoHtml);
   const qComo=ask("Como divulgo?","Como divulgar o Hermes",`<p>Depois de aceitar os termos você ganha um código (o seu @) e um link. Mande o link no WhatsApp, no Discord, na bio ou mostre o QR na live.</p><p>Quem entra pelo link já fica com o seu código guardado e ganha o desconto na compra.</p>`);
   const qTermos=`<ul class="bh-aff-terms"><li>Você ganha ${rate}% do valor pago em cada compra do Hermes feita com o seu código.</li><li>A comissão fica a liberar por 7 dias; compra reembolsada não gera comissão.</li><li>Não vale comprar com o próprio código nem criar contas falsas para gerar vendas: a comissão é cancelada.</li><li>Não prometa nada que o Hermes não faz e não use spam ou anúncios enganosos.</li><li>A BLACK HOLE pode mudar os valores avisando antes; o que já foi vendido segue a regra da época.</li><li>O saque é via Pix (CPF da conta), a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</li></ul>`;
   const hhGate=`<div class="bh-aff-grid">
@@ -227,11 +229,12 @@ function referralsPage(session,{flash="",error=""}={}){
             <span class="bh-aff-eyebrow">Links diretos</span>
             ${copyBox("aff-hh-hermes",hhLink,"Link do Hermes")}
           </div>
-          <details class="bh-aff-how bh-aff-msgbox"><summary>Minha mensagem</summary>
-            <textarea class="bh-input" id="aff-msg" rows="3" maxlength="300" aria-label="Mensagem padrão do Hermes" data-aff-default-msg="hh">${h(hhText)}</textarea>
-            <p>Fica salva neste aparelho. O link entra sozinho.</p></details>
-          ${how("Compartilhe o link ou o código. Quem compra o Hermes com ele ganha desconto e você ganha comissão em toda compra.","Na 1ª compra de cada pessoa você ganha também <b>+10 dias de Hermes</b>.","A comissão libera 7 dias depois da compra.")}
-          <div class="bh-aff-asks">${qGanho}${qQuando}</div>
+          <button type="button" class="bh-aff-howbtn" data-bh-open="${infoBox("aff-hh-how","Como funciona",`<p>Compartilhe o link ou o código. Quem compra o Hermes com ele ganha desconto e você ganha comissão em toda compra.</p>
+            <div class="bh-aff-faq">
+              <details open><summary>Quanto eu ganho?</summary>${ganhoHtml}</details>
+              <details><summary>Quando recebo?</summary>${quandoHtml}</details>
+              <details><summary>Minha mensagem</summary><textarea class="bh-input" id="aff-msg" rows="3" maxlength="300" aria-label="Mensagem padrão do Hermes" data-aff-default-msg="hh">${h(hhText)}</textarea><p>Fica salva neste aparelho. O link entra sozinho.</p></details>
+            </div>`)}"><span aria-hidden="true">?</span>Como funciona</button>
         </section>
       </div>
 `;

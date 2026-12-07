@@ -216,7 +216,7 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
     }
     assert.match(html,/\/hh\/painel\.top/);
     assert.match(html,/@painel\.top/);
-    assert.equal((html.match(/class="bh-aff-howbtn" data-bh-open="aff-how-\d+"/g)||[]).length,4,"Como funciona abre janela");
+    assert.equal((html.match(/class="bh-aff-howbtn" data-bh-open="aff-(?:hh-how|how-\d+)"/g)||[]).length,4,"Como funciona abre janela");
     assert.match(html,/R\$\s?6,57<\/span><span class="bh-aff-mask"[^>]*>R\$ ••••<\/span><\/span> a liberar/);
     assert.match(html,/comprou o Hermes/);
     assert.doesNotMatch(html,/data-aff-tab="configurar"/,"Configurar saiu da dock");
