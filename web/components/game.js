@@ -248,7 +248,7 @@ function cupCard(t,{session,hot,loginHref}){
 /** Página do jogo no modelo A2 do quadro (dono, 2026-12-02: "vamos usar esse modelo para todos os
  *  jogos"): lateral com a arte e o nome do jogo, os tipos de campeonato e os botões da guilda;
  *  à direita, os cards inteiros já na primeira tela. GTA 6 (mercado) usa a mesma casca. */
-function gameShell(game,tournaments,{session,requestedType,loginHref,guildActions,market=false}){
+function gameShell(game,tournaments,{session,requestedType,loginHref,guildActions,market=false,lateral=""}){
   const art=h(assetUrl(`images/jogo-${game.id}.webp`));
   const ext=EXTERNAL_GAME[game.id];
   const extBtn=ext?`<a class="bh-btn" data-variant="ghost" href="${h(ext.href)}" target="_blank" rel="noopener">${h(ext.label)} <i aria-hidden="true">↗</i></a>`:"";
@@ -276,10 +276,28 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   // Nome comprido não quebra no meio da palavra ("SUPERH/ERO"): a letra diminui pela maior palavra.
   const nameFit=n=>{const w=Math.max(...String(n).split(/\s+/).map(x=>x.length));return w>10?"is-fit3":w>8?"is-fit2":w>6?"is-fit1":"";};
   const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k">Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b></a>`:"";
-  const side=`<aside class="bh-gx-side">
-    <div class="bh-gx-art"><img src="${art}" alt="" fetchpriority="high"><div class="bh-gx-name">
-      <nav class="bh-gt-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
-      <p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div></div>
+  // TESTE da lateral (dono, 2026-12-07): ?lateral=1..10 troca o topo da barra; sem o parâmetro fica o de hoje.
+  const LV=/^(10|[1-9])$/.test(String(lateral))?String(lateral):"";
+  const heroSrc=h(assetUrl((HERO_ART[game.id]||{}).src||`images/jogo-${game.id}.webp`));
+  const crumb=`<nav class="bh-gt-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>`;
+  const nameBlock=`<div class="bh-lv-name">${crumb}<p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div>`;
+  const LVT={
+    "1":`<div class="bh-lv bh-lv1"><img class="bh-lv-cover" src="${art}" alt="" fetchpriority="high"><div class="bh-lv-row">${crumb}<span class="bh-gx-kicker">${h(String(game.type).split(" ")[0])}</span></div><h1 class="bh-visually-hidden">${h(game.name)}</h1></div>`,
+    "2":`<div class="bh-lv bh-lv2"><img class="bh-lv-blur" src="${art}" alt="">${nameBlock}</div>`,
+    "3":`<div class="bh-lv bh-lv3"><div class="bh-lv-band"><img src="${heroSrc}" alt="" fetchpriority="high"></div>${nameBlock}</div>`,
+    "4":`<div class="bh-lv bh-lv4"><span class="bh-lv-ring"><img src="${art}" alt="" fetchpriority="high"></span>${nameBlock}</div>`,
+    "5":`<div class="bh-lv bh-lv5"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div>${nameBlock}</div>`,
+    "6":`<div class="bh-lv bh-lv6"><div class="bh-lv-sq"><img src="${art}" alt="" fetchpriority="high"><span>${h(game.type)}</span></div>${nameBlock}</div>`,
+    "7":`<div class="bh-lv bh-lv7"><img class="bh-lv-ghost" src="${heroSrc}" alt=""><div class="bh-lv-mini"><img src="${art}" alt="" fetchpriority="high">${nameBlock}</div></div>`,
+    "8":`<div class="bh-lv bh-lv8"><div class="bh-lv-glass"><img src="${heroSrc}" alt="" fetchpriority="high"></div><h1 class="bh-lv-pill">${h(game.name)}</h1><div class="bh-lv-row">${crumb}</div></div>`,
+    "9":`<div class="bh-lv bh-lv9"><img class="bh-lv-corner" src="${art}" alt="" fetchpriority="high">${nameBlock}</div>`,
+    "10":`<div class="bh-lv bh-lv10"><div class="bh-lv-tagcard"><img src="${heroSrc}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`};
+  const lateralTop=LV?LVT[LV]:`<div class="bh-gx-art"><img src="${art}" alt="" fetchpriority="high"><div class="bh-gx-name">
+      ${crumb}
+      <p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div></div>`;
+  const lvBar=lateral!==""?`<nav class="bh-lv-bar" aria-label="Teste da lateral"><span>Lateral</span>${["0","1","2","3","4","5","6","7","8","9","10"].map(n=>`<a href="/jogo/${h(game.id)}?lateral=${n}"${(LV||"0")===n?' aria-current="true"':""}>${n==="0"?"atual":n}</a>`).join("")}</nav>`:"";
+  const side=`${lvBar}<aside class="bh-gx-side${LV?" is-lv"+LV:""}">
+${lateralTop}
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
       :`<p class="bh-gx-label">Campeonatos</p><ul class="bh-gt-types">${types}</ul>`}
     ${nextBox}
@@ -308,7 +326,7 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
     <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}><div class="bh-gx-fx" aria-hidden="true"><span></span><span></span><span></span></div><div class="bh-gx-in">${main}</div></div></section>`;
 }
 
-function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
+function gameArea(gameId,{preview=false,guildSearch="",type="",view="",lateral=""}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/campeonatos"})})}</div></section>`});
@@ -351,7 +369,7 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   // Todos os jogos no mesmo layout (dono, 2026-12-02): GTA 6 mostra o mercado embaixo; Capa Hero
   // ganha o botão "Abrir jogo" no topo e os campeonatos como os outros.
   const cups=!market;
-  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions,market});
+  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions,market,lateral});
   // Guildas em página própria (dono, 2026-12-01): /jogo/:id/guildas, aberta pelo botão "Ver guildas do jogo".
   if(guildsPage){
     // Cabeçalho compacto (dono, 2026-12-01: "letras grandes, mal feito"): capa pequena do
