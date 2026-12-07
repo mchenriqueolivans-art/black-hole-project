@@ -44,12 +44,18 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const short=Math.max(0,q.price-balance);
   const payOn=Boolean(config.paymentsEnabled);
   const csrf=`<input type="hidden" name="csrf" value="${h(session.csrf)}">`;
-  const hero=`<div class="bh-co-prod${isMax?" is-max":""}">
-      <img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64">
-      <div><span class="bh-co-kick">Hermes Optimizer</span><h2>${h(label(product))}${isMax?' <em>Vitalício</em>':""}</h2>
-        <p>${isMax?"Tudo liberado. Pra sempre.":"Acesso completo durante o período do plano."}</p>
-        <ul class="bh-co-feats">${INCLUDED.map(t=>`<li>${svg("check",13)}${h(t)}</li>`).join("")}</ul></div>
-    </div>`;
+  // Layout 7 (dono, 2026-12-07): a arte do Hermes no topo do card, com o logo e o plano por cima.
+  const hero=`<div class="bh-co-prod bh-co-art${isMax?" is-max":""}">
+      <img class="bh-co-art-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731">
+      <div class="bh-co-art-in"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="60" height="60">
+        <div><span class="bh-co-kick">Hermes Optimizer AI</span><h2>${h(label(product))}${isMax?' <em>Vitalício</em>':""}</h2>
+        <p>${isMax?"Tudo liberado. Pra sempre.":"Acesso completo durante o período do plano."}</p></div></div>
+    </div>
+    <ul class="bh-co-feats">${INCLUDED.map(t=>`<li>${svg("check",14)}${h(t)}</li>`).join("")}</ul>`;
+  const howTo=`<div class="bh-co-howto"><span class="bh-co-howto-t">Como ativar</span><ol>
+      <li><em>1</em><b>Pague</b><small>Carteira, Pix ou cartão</small></li>
+      <li><em>2</em><b>Baixe o Hermes</b><small>link no fim da compra</small></li>
+      <li><em>3</em><b>Entre com o Discord</b><small>a licença ativa sozinha</small></li></ol></div>`;
   if(done){
     const body=`<main class="bh-co" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap is-done">
       ${steps(2)}
@@ -88,6 +94,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
       <div class="bh-co-col">
       ${hero}
       ${switcher}
+      ${howTo}
       <div class="bh-co-who"><img src="${h(avatar)}" alt="" width="32" height="32" referrerpolicy="no-referrer"><span><small>A licença vai para</small><b>${h(who)} · Discord</b></span></div>
       </div>
       <div class="bh-co-col">

@@ -182,3 +182,22 @@ body:has(.bh-co--card) .bh-footer{display:none}
 .bh-co-one .bh-co-plans a.is-max{grid-column:1/-1}
 .bh-co-methods--3 .bh-co-method{padding:.5rem .8rem}
 @media (max-height:800px){.bh-co-one{padding:1rem;gap:1rem}.bh-co-col{gap:.6rem}.bh-co-one .bh-co-lines .is-total dd{font-size:1.6rem}}
+/* Layout 7 (dono, 2026-12-07): arte no topo do card do produto e "Como ativar" em 3 passos. */
+.bh-co-one .bh-co-art{position:relative;display:block;min-height:9.2rem;padding:0;overflow:hidden;border-radius:1rem;border:1px solid rgba(196,181,253,.3);background:#0b0716}
+.bh-co-prod.bh-co-art img.bh-co-art-bg{position:absolute;inset:0;width:100%;height:100%;flex:none;object-fit:cover;object-position:70% 30%;filter:none!important;border-radius:0!important}
+.bh-co-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,3,12,.94) 22%,rgba(5,3,12,.25) 75%)}
+.bh-co-art-in{position:absolute;z-index:1;left:1rem;right:1rem;bottom:.9rem;display:flex;align-items:center;gap:.8rem}
+.bh-co-prod .bh-co-art-in img{width:56px;height:56px;flex:none;filter:drop-shadow(0 6px 18px rgba(124,58,237,.6))}
+.bh-co-art-in h2{margin:.1rem 0;font-size:1.7rem;line-height:1}
+.bh-co-art-in p{margin:0;font-size:.82rem;color:#ddd6fe}
+.bh-co-one .bh-co-feats{margin:0}
+.bh-co-one .bh-co-feats li{font-size:.78rem}
+.bh-co-feats svg{color:#4ade80}
+.bh-co-howto{display:flex;flex-direction:column;gap:.45rem}
+.bh-co-howto-t{font-size:.66rem;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:#a78bfa}
+.bh-co-howto ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:0;padding:0;list-style:none}
+.bh-co-howto li{display:flex;flex-direction:column;gap:.2rem;padding:.6rem .7rem;border-radius:.8rem;background:rgba(255,255,255,.035);border:1px solid rgba(167,139,250,.12)}
+.bh-co-howto em{display:grid;place-items:center;width:1.4rem;height:1.4rem;border-radius:50%;font-style:normal;font-size:.7rem;font-weight:900;color:#12062b;background:#a78bfa}
+.bh-co-howto b{font-size:.82rem}
+.bh-co-howto small{font-size:.7rem;color:#a99fca}
+@media (max-width:560px){.bh-co-howto ol{grid-template-columns:1fr}}
