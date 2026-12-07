@@ -440,3 +440,19 @@
 .bh-hd-hire .bh-hd-pop .bh-ad-copy{width:2.5rem;border-radius:12px}
 .bh-hd-hire[open] summary{box-shadow:0 0 0 2px rgba(196,181,253,.5)}
 @media (prefers-reduced-motion:reduce){.bh-hd-pop{animation:none}}
+/* HERMES MAX (dono, 2026-12-06): vitalício em destaque — linha inteira, borda neon, selo Vitalício. */
+.bh-st-plan.is-max{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 18px;padding:16px 20px;border-color:rgba(192,132,252,.7);background:linear-gradient(120deg,rgba(124,58,237,.35),rgba(10,7,20,.75) 60%);box-shadow:0 0 0 1px rgba(192,132,252,.25),0 0 28px rgba(168,85,247,.35)}
+.bh-st-plan.is-max:has(input:checked){border-color:#e9d5ff;box-shadow:0 0 0 1px #c084fc,0 0 38px rgba(168,85,247,.6)}
+.bh-st-plan.is-max .bh-st-max-name{font-size:1rem;color:#fff;letter-spacing:.14em}
+.bh-st-plan.is-max .bh-st-max-name em{position:static;margin-left:8px;vertical-align:2px;background:linear-gradient(135deg,#c084fc,#f0abfc)}
+.bh-st-plan.is-max .bh-st-max-line{grid-column:1;font-size:.95rem;letter-spacing:0;text-transform:none;color:#f5f3ff;font-weight:800}
+.bh-st-plan.is-max small{grid-column:1}
+.bh-st-plan.is-max b{grid-column:2;grid-row:1/span 2;font-size:1.7rem}
+.bh-st-plan.is-max .bh-st-off{grid-column:2}
+.bh-st-plan .bh-st-off{color:#86efac;font-weight:800}
+.bh-st-code{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.bh-st-code label{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#c4b5fd}
+.bh-st-code label small{text-transform:none;letter-spacing:0;color:#a59cc0;font-weight:600}
+.bh-st-code-in{min-height:2.6rem;padding:0 14px;border-radius:12px;border:1.5px solid rgba(255,255,255,.16);background:rgba(10,7,20,.7);color:#fff;font:inherit;font-weight:700}
+.bh-st-code-in:focus{outline:none;border-color:#a78bfa}
+@media (max-width:760px){.bh-st-plan.is-max{grid-template-columns:1fr}.bh-st-plan.is-max b,.bh-st-plan.is-max .bh-st-off{grid-column:1;grid-row:auto}}

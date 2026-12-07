@@ -51,11 +51,21 @@ const ICON={
 const svg=(name,size=22)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
 const HERMES_PERKS=[
   ["gauge","+FPS estável","Menos quedas: o Windows ajustado para jogo"],
-  ["pad","Foco total no jogo","Nunca fecha o jogo, o navegador nem a call"],
+  ["pad","Foco total no jogo","Nunca fecha o jogo, o navegador principal nem a call"],
   ["bolt","Menos travadas","Fecha o que pesa enquanto você joga"],
-  ["undo","Tudo reversível","O Desfazer volta cada ajuste como estava"]
+  ["undo","Ajustes reversíveis","O Desfazer volta os ajustes do Windows"]
 ];
-function hermesPane(session,plans,{csrf,payOn,error}){
+// HERMES MAX (dono, 2026-12-06): vitalício, card em destaque. Texto forte e verdadeiro, sem comparar recursos.
+const {DISCOUNT_PCT}=require("../../src/afiliados-hh");
+const withCode=(p,code)=>code&&DISCOUNT_PCT[p.slug]?p.price_cents-Math.floor(p.price_cents*DISCOUNT_PCT[p.slug]/100):0;
+function maxTile(p,code){
+  const off=withCode(p,code);
+  return `<label class="bh-st-plan is-max"><input type="radio" name="slug" value="${h(p.slug)}" data-price="${h(money(p.price_cents))}" data-plan="HERMES MAX">
+    <i class="bh-hx-tick" aria-hidden="true">✓</i><span class="bh-st-max-name">HERMES MAX <em>Vitalício</em></span>
+    <span class="bh-st-max-line">Tudo liberado. Pra sempre.</span><small>Paga uma vez e recebe todas as atualizações.</small>
+    <b>${h(money(p.price_cents))}</b>${off?`<small class="bh-st-off">com código: ${h(money(off))}</small>`:""}</label>`;
+}
+function hermesPane(session,plans,{csrf,payOn,error,max=null,hhCode=""}){
   const base=plans.find(p=>p.slug==="hermes-30-dias");
   const chosen=plans.some(p=>p.slug==="hermes-30-dias")?"hermes-30-dias":plans[0].slug;
   const label=p=>String(p.name).replace(/^Hermes Optimizer\s*·\s*/,"");
@@ -64,7 +74,7 @@ function hermesPane(session,plans,{csrf,payOn,error}){
     const save=base&&months>1?Math.round((1-perMonth/base.price_cents)*100):0;
     const sub=months<1?"Teste rápido":months===1?`${money(Math.round(p.price_cents/30))}/dia`:save>0?`Economize ${save}%`:`${money(perMonth)}/mês`;
     return `<label class="bh-st-plan${save>0?" is-save":""}"><input type="radio" name="slug" value="${h(p.slug)}" data-price="${h(money(p.price_cents))}" data-plan="${h(label(p))}"${p.slug===chosen?" checked":""}>
-      ${p.slug==="hermes-30-dias"?'<em>Mais escolhido</em>':""}<i class="bh-hx-tick" aria-hidden="true">✓</i><span>${h(label(p))}</span><b>${h(money(p.price_cents))}</b><small>${h(sub)}</small></label>`;
+      ${p.slug==="hermes-30-dias"?'<em>Mais escolhido</em>':""}<i class="bh-hx-tick" aria-hidden="true">✓</i><span>${h(label(p))}</span><b>${h(money(p.price_cents))}</b><small>${h(sub)}</small>${withCode(p,hhCode)?`<small class="bh-st-off">com código: ${h(money(withCode(p,hhCode)))}</small>`:""}</label>`;
   };
   const first=plans.find(p=>p.slug===chosen);
   const next="/entrar?next="+encodeURIComponent("/loja#destaque");
@@ -79,7 +89,7 @@ function hermesPane(session,plans,{csrf,payOn,error}){
       <div class="bh-hx-head">
         <span class="bh-st-kick">● Lançamento</span>
         <h1 class="bh-st-title">Hermes <span>Optimizer</span></h1>
-        <p class="bh-st-sub">+FPS estável, menos travadas e tudo reversível.</p>
+        <p class="bh-st-sub">+FPS estável, menos travadas e ajustes reversíveis.</p>
       </div>
       <ul class="bh-hx-perks">${HERMES_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${svg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
     </div>
@@ -88,10 +98,11 @@ function hermesPane(session,plans,{csrf,payOn,error}){
       ${csrf?`<input type="hidden" name="csrf" value="${h(csrf)}">`:""}<input type="hidden" name="pagamento" value="pix">
       <div class="bh-hx-choose">
         <h2 class="bh-hx-pick">Escolha seu plano</h2>
-        <div class="bh-st-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}</div>
+        <div class="bh-st-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}${max?maxTile(max,hhCode):""}</div>
         <p class="bh-hx-also">Em todos os planos: <b>Diagnóstico</b> do PC, <b>Modo de Jogo</b> e <b>Relatório real</b> do que foi feito.</p>
       </div>
       <div class="bh-hx-pay">
+        ${session?`<div class="bh-st-code"><label for="bh-hh-code">Código de afiliado <small>(desconto na carteira)</small></label><input class="bh-st-code-in" id="bh-hh-code" name="codigo" value="${h(hhCode)}" maxlength="21" autocomplete="off" placeholder="@código"></div>`:""}
         <div class="bh-st-actions">${actions}</div>
         <p class="bh-hx-safe">${svg("lock",15)} Ativação automática · 1 PC por licença</p>
         <a class="bh-st-terms" href="/hermes/termos">Termos de uso e reembolso</a>
@@ -205,12 +216,13 @@ function programCard(slug,name,line,price,href,logo,w,hh){
 }
 
 /** Vitrine inteira. `products` vem de licensing.products({activeOnly:true}). */
-function showcase(session,products,{hermesVisible=false,error=""}={}){
+function showcase(session,products,{hermesVisible=false,error="",hhCode=""}={}){
+  const max=products.find(p=>p.slug==="hermes-max")||null;
   const plans=HERMES_PLANS.map(slug=>products.find(p=>p.slug===slug)).filter(Boolean);
   const show={hermes:hermesVisible&&plans.length>0};
   const csrf=session?session.csrf:"";
   const payOn=Boolean(config.paymentsEnabled);
-  const panes=(show.hermes?hermesPane(session,plans,{csrf,payOn,error}):"")+hidraPane().replace(show.hermes?"":" hidden","")+adPane();
+  const panes=(show.hermes?hermesPane(session,plans,{csrf,payOn,error,max,hhCode}):"")+hidraPane().replace(show.hermes?"":" hidden","")+adPane();
   const progs=[...(show.hermes?[programCard("hermes","Hermes Optimizer","Otimizador de PC",`a partir de ${money(plans[0].price_cents)}`,"#destaque","images/hermes-logo.webp",440,440)]:[]),
     programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-anticheater.webp",620,620)];
   const total=GRID.length+progs.length,count=cat=>cat==="programas"?progs.length:GRID.filter(p=>p.cat===cat).length;

@@ -208,3 +208,48 @@
 @media (max-width:640px){.bh-aff-feed .bh-aff-row{grid-template-columns:2.4rem minmax(0,1fr) auto}}
 .bh-aff .bh-aff-ladder-title{font-size:.72rem;line-height:1.4;font-stretch:normal;letter-spacing:.16em;margin:0 0 1.3rem}
 .bh-aff .bh-aff-ladder-note{display:block;max-width:none;margin:1.1rem 0 0;text-align:center}
+
+/* Dock embaixo + seções (dono, 2026-12-06): vidro roxo flutuante, centralizado, também no PC. */
+.bh-aff.has-dock{padding-bottom:7.5rem}
+.bh-aff-panel{display:grid;gap:var(--bh-space-5);scroll-margin-top:5rem}
+.bh-aff-panel+.bh-aff-panel{margin-top:var(--bh-space-6)}
+.bh-aff.is-tabbed .bh-aff-panel+.bh-aff-panel{margin-top:0}
+.bh-aff-panel[hidden]{display:none}
+.bh-aff-dock{position:fixed;z-index:40;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px;
+  border-radius:22px;border:1px solid rgba(196,181,253,.28);background:rgba(18,10,36,.62);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:0 18px 50px -12px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08)}
+.bh-aff-tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:5.6rem;padding:8px 12px;border-radius:16px;color:#b9aedb;text-decoration:none;font-size:.72rem;font-weight:800;letter-spacing:.02em;transition:background var(--bh-fast),color var(--bh-fast)}
+.bh-aff-tab:hover{color:#fff;background:rgba(255,255,255,.06)}
+.bh-aff-tab.is-on{color:#fff;background:linear-gradient(135deg,rgba(124,58,237,.75),rgba(167,139,250,.35));box-shadow:0 6px 20px -6px rgba(124,58,237,.8)}
+.bh-aff-tab:focus-visible{outline:2px solid #e3dbff;outline-offset:2px}
+.bh-aff-how{margin-top:1rem;border-top:1px solid rgba(167,139,250,.18);padding-top:.8rem}
+.bh-aff-how summary{cursor:pointer;display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .8rem;border-radius:99px;border:1px solid rgba(167,139,250,.35);color:#ddd6fe;font-size:.8rem;font-weight:800;list-style:none}
+.bh-aff-how summary::-webkit-details-marker{display:none}
+.bh-aff-how summary::before{content:"?";display:grid;place-items:center;width:1.1rem;height:1.1rem;border-radius:50%;background:rgba(167,139,250,.3);font-size:.7rem}
+.bh-aff-how[open] summary{background:rgba(124,58,237,.25)}
+.bh-aff-how p{margin:.6rem 0 0;color:var(--bh-violet-mute);font-size:.88rem;line-height:1.5}
+.bh-aff-stats--4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bh-aff-pending{color:#c4b5fd}
+.bh-aff-codebig{display:block;margin:.7rem 0 .2rem;font-size:clamp(1.7rem,1.2rem + 1.8vw,2.4rem);font-weight:900;font-stretch:112%;line-height:1.1;word-break:break-all}
+.bh-aff-code .bh-aff-link{margin-top:1rem}
+.bh-aff-code .bh-aff-shares{margin-top:.8rem}
+.bh-aff-direct{display:grid;gap:.5rem;margin-top:1rem}
+.bh-aff-config{display:grid;gap:1rem;max-width:40rem}
+.bh-aff-config h2{margin:0}
+.bh-aff-set{display:grid;gap:.35rem}
+.bh-aff-set>span{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--bh-violet-bright)}
+.bh-aff-set small{color:var(--bh-violet-mute);font-size:.8rem}
+.bh-aff-switch{grid-template-columns:1fr auto;align-items:center}
+.bh-aff-switch input{width:1.3rem;height:1.3rem;accent-color:#8b5cf6}
+.bh-aff-config textarea{resize:vertical;min-height:5rem}
+@media (max-width:760px){
+  .bh-aff-dock{left:0;right:0;bottom:0;transform:none;border-radius:20px 20px 0 0;justify-content:space-around;padding:6px 6px max(6px,env(safe-area-inset-bottom))}
+  .bh-aff-tab{min-width:0;flex:1;padding:8px 4px;font-size:.66rem}
+}
+@media (prefers-reduced-motion:reduce){.bh-aff-tab{transition:none}}
+.bh-aff-config h2{font-size:1.25rem;font-stretch:normal;line-height:1.2}
+.bh-aff-codebig{font-size:clamp(1.4rem,1.1rem + 1.2vw,2rem);word-break:normal;overflow-wrap:anywhere}
+.bh-aff-panel>*,.bh-aff-grid>*{min-width:0}
+/* O balão do chat sobe para não cobrir a dock. */
+body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(5.6rem + env(safe-area-inset-bottom))}
+@media (max-width:900px){.bh-aff .bh-aff-grid{grid-template-columns:minmax(0,1fr)}}

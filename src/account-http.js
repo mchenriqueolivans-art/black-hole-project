@@ -51,6 +51,8 @@ const FLASH_ERRORS={
   loja:new Map([
     ["produto","Produto indisponível para compra com a carteira."],
     ["saldo","Saldo insuficiente para este plano. Deposite pela carteira e tente de novo."],
+    ["codigo-seu","Este código é seu: use o código de outra pessoa ou deixe o campo vazio."],
+    ["codigo","Código de afiliado não encontrado. Confira ou deixe o campo vazio."],
     ["falha","Não foi possível pagar com a carteira. Tente de novo."]
   ]),
   saque:new Map([
@@ -79,7 +81,7 @@ const FLASH_ERRORS={
 };
 // Mensagem conhecida dos módulos -> chave. Erro fora da lista vira "falha" e fica no log do servidor.
 const FLASH_MATCH={
-  loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"]],
+  loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"],[/^Este código é seu/,"codigo-seu"],[/^Código não encontrado/,"codigo"]],
   saque:[[/^Valor inválido/,"valor"],[/^O saque mínimo/,"minimo"],[/^Informe um CPF válido/,"cpf"],
     [/^Sua conta já está ligada ao CPF/,"cpf-ligado"],[/^Esse CPF já está ligado a outra conta/,"cpf-outra-conta"],
     [/^Você já tem um saque em andamento/,"em-andamento"],[/^O valor é maior que o seu saldo/,"saldo"],
@@ -464,6 +466,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
     if(!session&&method==="GET"&&path==="/guildas") {send(res,200,newGuilds.guildDirectory(null,u.searchParams.get("game")||""));return true;}
     if(!session&&method==="GET"&&path==="/loja") {send(res,200,newShop.shopPage(null,{}));return true;}
+    // Código HH guardado pelo link /hh/… ou /c/… (afiliados, 2026-12-06): a loja preenche o campo.
+    const hhCode=require("./afiliados-hh").normalize(cookies(req).bh_hh||"");
     // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
     // Discord e volta para a mesma página. Um POST sem sessão não é repetido depois.
     if(!session){if(isGuildPost&&wantsJson(req))guildJson(res,401,{ok:false,error:"Entre com Discord para continuar."});
@@ -499,7 +503,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
-      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:flashText("loja",u.searchParams.get("erro")),bought:u.searchParams.get("compra")==="carteira"}));return true;}
+      if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:flashText("loja",u.searchParams.get("erro")),bought:u.searchParams.get("compra")==="carteira",hhCode}));return true;}
     }
     if(method!=="POST") {errorPage(res,405,"Método não permitido.");return true;}
     let form,file=null;
@@ -715,7 +719,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Pagar com a carteira (dono, 2026-12-03): o plano do Hermes sai do saldo, sem Mercado Pago.
       if(path==="/loja/carteira") {
         try{
-          require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>newShop.isHermes(slug)&&newShop.HERMES_VISIBLE});
+          require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>newShop.isHermes(slug)&&newShop.HERMES_VISIBLE,code:String(form.get("codigo")||"").slice(0,40)});
           redirect(res,"/loja?compra=carteira#destaque");
         }catch(error){redirect(res,"/loja?erro="+flashKey("loja",error)+"#destaque");}
         return true;

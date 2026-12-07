@@ -141,3 +141,65 @@ test("venda do Hidra registrada pela staff: 30% a liberar; cancelar só antes de
   hh.settle(Date.now()+8*DAY);
   assert.throws(()=>hh.cancel(id2,"staff"),/já foi liberada/);
 });
+
+const {once}=require("node:events");
+test("link /hh e loja: guarda o código, preenche o campo, mostra o MAX e a compra cobra com desconto",async()=>{
+  const {createHttp}=require("../src/http");
+  const server=createHttp();if(!server.listening)await once(server,"listening");
+  const base="http://127.0.0.1:"+server.address().port;
+  try{
+    const aff=user("streamer.top"),code=hh.codeOf(aff);
+    let r=await fetch(base+"/hh/@"+code,{redirect:"manual"});
+    assert.equal(r.status,302);assert.equal(r.headers.get("location"),"/hermes");
+    const set=r.headers.get("set-cookie")||"";
+    assert.match(set,new RegExp("bh_hh="+code.replace(".","\.")));
+    assert.match(set,/bh_ref=[A-Z0-9]{6}/,"visitor ganha também o convite do mesmo dono");
+    r=await fetch(base+"/hh/"+code+"?ir=hidra",{redirect:"manual"});
+    assert.equal(r.headers.get("location"),"/hidra");
+    r=await fetch(base+"/hh/ninguem.aqui",{redirect:"manual"});
+    assert.equal(r.status,302);assert.equal(r.headers.get("set-cookie"),null);
+    const buyer=user();fund(buyer,10000);
+    const s=community.newSession(buyer,false);
+    const ck="winnerscup_session="+s.token+"; bh_hh="+code;
+    const html=await (await fetch(base+"/loja",{headers:{Cookie:ck}})).text();
+    assert.match(html,new RegExp(`name="codigo" value="${code.replace(".","\.")}"`));
+    assert.match(html,/value="hermes-max"/);
+    assert.match(html,/Tudo liberado\. Pra sempre\./);
+    assert.match(html,/com código: R\$\s?32,86/);
+    assert.doesNotMatch(html.replace(/<[^>]+>/g," "),/\bpena\b/i);
+    r=await fetch(base+"/loja/carteira",{method:"POST",redirect:"manual",headers:{Cookie:ck,"Content-Type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams({csrf:s.csrf,slug:"hermes-30-dias",codigo:code})});
+    assert.match(r.headers.get("location"),/compra=carteira/);
+    assert.equal(store.row("SELECT price_cents p FROM orders WHERE discord_id=? ORDER BY id DESC",buyer).p,3286);
+    r=await fetch(base+"/loja/carteira",{method:"POST",redirect:"manual",headers:{Cookie:ck,"Content-Type":"application/x-www-form-urlencoded"},
+      body:new URLSearchParams({csrf:s.csrf,slug:"hermes-30-dias",codigo:hh.codeOf(buyer)})});
+    assert.match(r.headers.get("location"),/erro=codigo-seu/);
+  }finally{server.close();}
+});
+
+test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",async()=>{
+  const {createHttp}=require("../src/http");
+  const server=createHttp();if(!server.listening)await once(server,"listening");
+  const base="http://127.0.0.1:"+server.address().port;
+  try{
+    const aff=user("painel.top"),buyer=user();fund(buyer,10000);
+    wallet.buyWithWallet(buyer,"hermes-30-dias",{allowed,code:hh.codeOf(aff)});
+    const s=community.newSession(aff,false);
+    const r=await fetch(base+"/afiliados",{headers:{Cookie:"winnerscup_session="+s.token}});
+    assert.equal(r.status,200);
+    const html=await r.text();
+    assert.match(html,/<title>BLACK HOLE<\/title>/);
+    assert.match(html,/<nav class="bh-aff-dock"/);
+    for(const id of ["painel","hh","convite","configurar"]){
+      assert.match(html,new RegExp(`href="#${id}"[^>]*data-aff-tab="${id}"`));
+      assert.match(html,new RegExp(`<section class="bh-aff-panel" id="${id}"`));
+    }
+    assert.match(html,/\/hh\/painel\.top/);
+    assert.match(html,/@painel\.top/);
+    assert.equal((html.match(/<summary>Como funciona<\/summary>/g)||[]).length,4);
+    assert.match(html,/R\$\s?9,85<\/span><span class="bh-aff-mask"[^>]*>R\$ ••••<\/span><\/span> a liberar/);
+    assert.match(html,/comprou o Hermes/);
+    const visit=await fetch(base+"/afiliados",{redirect:"manual"});
+    assert.equal(visit.status,302);assert.match(visit.headers.get("location"),/^\/entrar/);
+  }finally{server.close();}
+});
