@@ -14,6 +14,15 @@
     };
     tick();setInterval(tick,1000);
   }
+  // Capa da lateral: clique deixa em pé, outro clique volta a inclinar; lembra a escolha (dono, 2026-12-07).
+  var lv=document.querySelector("[data-lv]"),unit=lv&&lv.querySelector(".bh-lv-unit");
+  if(unit){
+    var setUp=function(up){lv.classList.toggle("is-up",up);unit.setAttribute("aria-pressed",up?"true":"false");};
+    try{setUp(localStorage.getItem("bh-lv-up")==="1");}catch(e){}
+    var flip=function(){var up=!lv.classList.contains("is-up");setUp(up);try{localStorage.setItem("bh-lv-up",up?"1":"0");}catch(e){}};
+    unit.addEventListener("click",flip);
+    unit.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();flip();}});
+  }
   // Só a primeira fileira de cards aparece; a setinha embaixo abre o resto (dono, 2026-12-02).
   var cards=document.querySelector("[data-gx-cards]"),more=document.querySelector("[data-gx-more]");
   if(cards&&more){

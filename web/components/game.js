@@ -248,7 +248,7 @@ function cupCard(t,{session,hot,loginHref}){
 /** Página do jogo no modelo A2 do quadro (dono, 2026-12-02: "vamos usar esse modelo para todos os
  *  jogos"): lateral com a arte e o nome do jogo, os tipos de campeonato e os botões da guilda;
  *  à direita, os cards inteiros já na primeira tela. GTA 6 (mercado) usa a mesma casca. */
-function gameShell(game,tournaments,{session,requestedType,loginHref,guildActions,market=false,lateral=""}){
+function gameShell(game,tournaments,{session,requestedType,loginHref,guildActions,market=false}){
   const art=h(assetUrl(`images/jogo-${game.id}.webp`));
   const ext=EXTERNAL_GAME[game.id];
   const extBtn=ext?`<a class="bh-btn" data-variant="ghost" href="${h(ext.href)}" target="_blank" rel="noopener">${h(ext.label)} <i aria-hidden="true">↗</i></a>`:"";
@@ -279,13 +279,10 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k"><i aria-hidden="true"></i>Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><span class="bh-gx-next-l">começa em</span><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b><span class="bh-gx-next-go" aria-hidden="true">→</span></a>`:"";
   // Lateral do jogo (dono, 2026-12-07, modelo 5.10): a capa do jogo num cartão inclinado com a etiqueta
   // (nome + tipo) colada embaixo, flutuando e com um brilho passando. Nada de texto por cima da arte.
-  // TESTE: ?lateral=1..10 troca a animação de quando o mouse passa no cartão. Sai quando o dono escolher.
-  const HV=/^(10|[1-9])$/.test(String(lateral))?String(lateral):"1";
-  const crumb=`<nav class="bh-gt-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>`;
-  const lateralTop=`<div class="bh-lv bh-lv5x v20 hv${HV}"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i><i class="bh-lv-halo" aria-hidden="true"></i></div><div class="bh-lv-row">${crumb}</div></div>`;
-  const HVN=["Endireita","3D","Pulo e brilho","Vira","Zoom na arte","Brilho rápido","Borda viva","Onda de luz","Etiqueta sobe","Tremidinha"];
-  const lvBar=lateral!==""?`<nav class="bh-lv-bar" aria-label="Teste da animação"><span>Mouse</span>${HVN.map((t,i)=>`<a href="/jogo/${h(game.id)}?lateral=${i+1}"${HV===String(i+1)?' aria-current="true"':""} title="${h(t)}">${i+1}</a>`).join("")}</nav>`:"";
-  const side=`${lvBar}<aside class="bh-gx-side">
+  // Capa da lateral (dono, 2026-12-07, modelo 5.10 com a animação 3): cartão inclinado flutuando;
+  // clicar deixa em pé e clicar de novo volta a inclinar (ui/jogo-tipos.js guarda a escolha).
+  const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
+  const side=`<aside class="bh-gx-side">
 ${lateralTop}
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
       :`<p class="bh-gx-label">Campeonatos</p><ul class="bh-gt-types">${types}</ul>`}
@@ -315,7 +312,7 @@ ${lateralTop}
     <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}><div class="bh-gx-fx" aria-hidden="true"><span></span><span></span><span></span></div><div class="bh-gx-in">${main}</div></div></section>`;
 }
 
-function gameArea(gameId,{preview=false,guildSearch="",type="",view="",lateral=""}={}){
+function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/campeonatos"})})}</div></section>`});
@@ -358,7 +355,7 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view="",lateral="
   // Todos os jogos no mesmo layout (dono, 2026-12-02): GTA 6 mostra o mercado embaixo; Capa Hero
   // ganha o botão "Abrir jogo" no topo e os campeonatos como os outros.
   const cups=!market;
-  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions,market,lateral});
+  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions,market});
   // Guildas em página própria (dono, 2026-12-01): /jogo/:id/guildas, aberta pelo botão "Ver guildas do jogo".
   if(guildsPage){
     // Cabeçalho compacto (dono, 2026-12-01: "letras grandes, mal feito"): capa pequena do
