@@ -460,7 +460,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
-        "/inscricao/confirmar","/inscricao/cancelar","/loja/comprar","/loja/carteira","/loja/afiliado","/afiliados/saque"].includes(path);
+        "/inscricao/confirmar","/inscricao/cancelar","/loja/comprar","/loja/carteira","/loja/afiliado","/afiliados/saque","/afiliados/hermes/aceitar"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
     // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
@@ -499,7 +499,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
       if(path==="/afiliados") {
-        const flash=u.searchParams.get("saque")==="pedido"?"ok":"";
+        const flash=u.searchParams.get("saque")==="pedido"?"ok":u.searchParams.get("hermes")==="ok"?"hermes":"";
         const error=flashText("saque",u.searchParams.get("erro"));
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
       }
@@ -699,6 +699,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         redirect(res,"/minha-conta/configuracoes");return true;
       }
       // Programa de afiliados: pedido de saque via Pix (a organização paga e marca no painel).
+      // Afiliado do Hermes: aceite dos termos libera o código e o link (dono, 2026-12-07).
+      if(path==="/afiliados/hermes/aceitar") {
+        if(form.get("aceito")!=="sim"){redirect(res,"/afiliados#hh");return true;}
+        require("./afiliados-hh").acceptTerms(session.userId);
+        redirect(res,"/afiliados?hermes=ok#hh");return true;
+      }
       if(path==="/afiliados/saque") {
         try{referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}
         catch(error){redirect(res,"/afiliados?erro="+flashKey("saque",error));}

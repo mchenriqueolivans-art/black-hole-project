@@ -40,7 +40,8 @@ function ownerOf(code){
 
 // Regras de dinheiro (dono, 2026-12-06). Desconto para quem compra com código; comissão sobre o valor PAGO.
 const DISCOUNT_PCT=Object.freeze({"hermes-15-dias":3,"hermes-30-dias":5,"hermes-3-meses":8,"hermes-6-meses":8,"hermes-1-ano":8,"hermes-max":5});
-const RATE_PCT=Object.freeze({"hermes-15-dias":30,"hermes-30-dias":30,"hermes-3-meses":30,"hermes-6-meses":30,"hermes-1-ano":30,"hermes-max":15,hidra:30});
+// 2026-12-07 (dono): 20% de cada venda dos planos do Hermes vão para o afiliado. HERMES MAX e Hidra seguem como estavam.
+const RATE_PCT=Object.freeze({"hermes-15-dias":20,"hermes-30-dias":20,"hermes-3-meses":20,"hermes-6-meses":20,"hermes-1-ano":20,"hermes-max":15,hidra:30});
 const BONUS_DAYS=10;
 const DAY=86400000;
 const HOLD_MS=7*DAY; // os 7 dias de arrependimento (REFUND_WINDOW do Hermes)
@@ -91,6 +92,20 @@ function recordSale(order,{buyerId,affiliateId=null,slug,now=Date.now()}){
  * pedido reembolsado/cancelado ou gasto da carteira estornado → cancelada;
  * passou dos 7 dias → liberada (entra no saldo) e o afiliado ganha os dias de bônus.
  */
+/** Aceite dos termos de afiliado do Hermes (dono, 2026-12-07): só depois disso a aba mostra o código e o link. */
+function termsAccepted(discordId){return Boolean(store.row("SELECT hh_terms_at t FROM user_accounts WHERE discord_id=?",String(discordId))?.t);}
+function acceptTerms(discordId){
+  const done=store.run("UPDATE user_accounts SET hh_terms_at=CURRENT_TIMESTAMP WHERE discord_id=? AND hh_terms_at IS NULL",String(discordId));
+  if(done.changes)store.audit("afiliado.hermes.termos",null,String(discordId),"aceitou");
+  return termsAccepted(discordId);
+}
+/** Planos do Hermes com preço, preço com código e o que o afiliado ganha (para a aba explicar). */
+function planTable(){
+  return store.all("SELECT slug,name,price_cents FROM products WHERE slug LIKE 'hermes-%' AND slug!='hermes-max' AND active=1 ORDER BY price_cents").map(p=>{
+    const price=Number(p.price_cents),off=pct(price,DISCOUNT_PCT[p.slug]||0),paid=price-off;
+    return {slug:p.slug,name:String(p.name).replace(/^Hermes Optimizer · /,""),price,paid,rate:RATE_PCT[p.slug]||0,commission:pct(paid,RATE_PCT[p.slug]||0)};
+  });
+}
 function settle(now=Date.now()){
   // Compra desfeita: a liberar → cancelada; já liberada → estornada (estorno do Pix do depósito, até 80 dias depois).
   // Os dias de bônus são lidos das comissões liberadas (hermes-licenca.bonusOrders): saem junto. Só escreve se houver o que mudar.
@@ -166,4 +181,4 @@ function staffList(){
     WHERE c.product='hidra' OR c.status='a_liberar' ORDER BY c.id DESC LIMIT 60`);
 }
 
-module.exports={normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};
+module.exports={termsAccepted,acceptTerms,planTable,normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};
