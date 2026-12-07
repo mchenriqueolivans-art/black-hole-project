@@ -308,3 +308,77 @@ body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(6.6rem + env(safe-area-inset-
 @media (prefers-reduced-motion:reduce){.bh-aff-tab svg{transition:none}}
 .bh-aff-tab span{white-space:nowrap}
 @media (max-width:760px){.bh-aff-tab span{white-space:normal;text-align:center;line-height:1.15}}
+
+/* ===== Layout escolhido pelo dono (2026-12-06): cartão de banco (8) + números com ícone (2),
+   tamanhos menores, dock mais baixo e a aba Convite com a lista dos convidados. ===== */
+.bh-aff-grid{grid-template-columns:minmax(0,23.5rem) minmax(0,1fr)}
+.bh-aff-bank{display:flex;flex-direction:column;gap:.55rem;padding:1.35rem 1.4rem;border-radius:1.25rem;border:1px solid rgba(255,255,255,.2);
+  background:linear-gradient(135deg,#6d28d9,#3b0764 55%,#14082c)}
+.bh-aff-bank::after{content:"";position:absolute;right:-3rem;top:-3rem;width:12rem;height:12rem;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent)}
+.bh-aff-chip-card{width:2.4rem;height:1.75rem;border-radius:.4rem;background:linear-gradient(135deg,#fde68a,#b45309);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.bh-aff-bank-brand{display:flex;align-items:center;gap:.6rem}
+.bh-aff-bank-brand>b{font-size:.68rem;font-weight:900;letter-spacing:.22em}
+.bh-aff-bank .bh-aff-eye{width:2rem;height:2rem}
+.bh-aff-bank .bh-aff-eye svg{width:16px;height:16px}
+.bh-aff-bank .bh-aff-eyebrow{margin-top:.5rem;font-size:.62rem;color:#d8ccff}
+.bh-aff-bank .bh-aff-balance{margin:0;font-size:clamp(1.7rem,1.3rem + 1vw,2.05rem)}
+.bh-aff-bank-name{font-size:.8rem;letter-spacing:.16em;color:#e9e4ff}
+.bh-aff-bank .bh-aff-wallet-actions{margin-top:.5rem;gap:.5rem}
+.bh-aff-bank .bh-aff-cta,.bh-aff .bh-aff-bank a.bh-aff-ghost{min-height:2.35rem;padding:0 1rem;font-size:.85rem;border-radius:.7rem}
+.bh-aff-bank .bh-aff-wallet-note{margin-top:.1rem;font-size:.74rem}
+.bh-aff-stats--ic{gap:1rem 1.5rem}
+.bh-aff-stats--ic>div{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:.75rem;align-items:center}
+.bh-aff-sic{grid-row:1/3;display:grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:50%;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.bh-aff-stats--ic>div>span{font-size:.6rem}
+.bh-aff-stats--ic b{margin-top:.1rem;font-size:1rem}
+.bh-aff-stats--ic .is-hh{--c:#a78bfa}.bh-aff-stats--ic .is-conv{--c:#4ade80}.bh-aff-stats--ic .is-wait{--c:#facc15}.bh-aff-stats--ic .is-paid{--c:#67e8f9}
+/* dock mais baixo */
+.bh-aff-dock{gap:4px;padding:6px;border-radius:20px}
+.bh-aff-tab{min-width:6.4rem;gap:4px;padding:8px 14px;border-radius:14px;font-size:.74rem}
+.bh-aff-tab svg{width:19px;height:19px}
+.bh-aff.has-dock{padding-bottom:7rem}
+body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(5.4rem + env(safe-area-inset-bottom))}
+/* aba Convite: legenda e lista dos convidados */
+.bh-aff-ladder-title{font-size:1rem}
+.bh-aff-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.8rem 0 1.2rem;padding:0;list-style:none}
+.bh-aff-leg{display:flex;align-items:center;gap:.7rem;padding:.6rem .75rem;border-radius:.8rem;background:rgba(255,255,255,.035)}
+.bh-aff-leg>span{display:flex;flex-direction:column;gap:.1rem;min-width:0}
+.bh-aff-leg b{font-size:.85rem}
+.bh-aff-leg small{font-size:.72rem;color:var(--bh-violet-mute)}
+.bh-aff-leg em{font-style:normal;font-size:.75rem;font-weight:800;color:#4ade80}
+.bh-aff-leg em i{font-style:normal;font-weight:600;color:var(--bh-violet-mute)}
+.bh-aff-depico{flex:none;display:grid;place-items:center;width:26px;height:30px;font-size:.6rem;font-weight:900;color:#052e14;background:linear-gradient(180deg,#4ade80,#16a34a);clip-path:polygon(50% 0,100% 22%,100% 70%,50% 100%,0 70%,0 22%)}
+.bh-aff-invhead{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.6rem}
+.bh-aff-invhead h3{margin:0;font-size:1rem}
+.bh-aff-invhead h3 span{font-weight:500;color:var(--bh-violet-mute)}
+.bh-aff-invhead>span{font-size:.8rem;color:var(--bh-violet-mute)}
+.bh-aff-invhead>span b{color:#4ade80}
+.bh-aff-invlist{display:flex;flex-direction:column;gap:.5rem;margin:0;padding:0;list-style:none}
+.bh-aff-inv{display:grid;grid-template-columns:minmax(0,13rem) auto minmax(0,1fr) auto;align-items:center;gap:1rem;padding:.7rem .9rem;border-radius:.9rem;background:rgba(13,10,24,.6);border:1px solid rgba(167,139,250,.12)}
+.bh-aff-inv-who{display:flex;align-items:center;gap:.6rem;min-width:0}
+.bh-aff-inv-who img{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#1d1830;flex:none}
+.bh-aff-inv-who>span{display:flex;flex-direction:column;min-width:0}
+.bh-aff-inv-who b{font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-aff-inv-who small{font-size:.7rem;color:var(--bh-violet-mute)}
+.bh-aff-dots{display:flex;align-items:center}
+.bh-aff-dot{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:.62rem;font-weight:900;color:#6b6480;border:1.5px solid #3a3350}
+.bh-aff-dot.is-on{border:0;color:#111;background:var(--c)}
+.bh-aff-dot--dep{--c:#4ade80}.bh-aff-dot--ferro{--c:#cbd5e1}.bh-aff-dot--ouro{--c:#facc15}.bh-aff-dot--diamante{--c:#67e8f9}
+.bh-aff-dotline{width:12px;height:2px;background:#2a2440}
+.bh-aff-dot.is-on+.bh-aff-dotline:has(+.is-on){background:#4b4560}
+.bh-aff-inv-next{font-size:.8rem;color:#d6d0e8}
+.bh-aff-inv-next .is-gain{color:#4ade80}
+.bh-aff-c--dep{color:#4ade80}.bh-aff-c--ferro{color:#e2e8f0}.bh-aff-c--ouro{color:#facc15}.bh-aff-c--diamante{color:#67e8f9}
+.bh-aff-inv-total{font-size:.95rem;color:#4ade80;text-align:right}
+.bh-aff-inv-total.is-zero{color:#6b6480}
+@media (max-width:860px){
+  .bh-aff-inv{grid-template-columns:minmax(0,1fr) auto;gap:.5rem .8rem}
+  .bh-aff-dots{grid-column:1;grid-row:2}
+  .bh-aff-inv-next{grid-column:1/-1;grid-row:3}
+}
+@media (max-width:620px){.bh-aff-legend{grid-template-columns:1fr}}
+@media (max-width:760px){
+  .bh-aff-dock{gap:2px;padding:6px 6px max(6px,env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
+  .bh-aff-tab{min-width:0;flex:1;padding:8px 4px;font-size:.66rem}
+  .bh-aff.has-dock{padding-bottom:6.5rem}
+}
