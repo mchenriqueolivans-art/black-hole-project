@@ -87,16 +87,14 @@ function hermesPane(session,{payOn,error,max=null,hhCode=""}){
       <ul class="bh-hx-perks">${HERMES_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${svg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
     </div>
     ${error?`<p class="bh-st-error" role="alert">${h(error)}</p>`:""}
-    <div class="bh-hx-buy">
-      <div class="bh-hx-choose bh-lj-mk">
-        <div class="bh-lj-copy">
-          <h2 class="bh-hx-pick"><strong class="bh-lj-fps">+FPS</strong> estável no seu PC</h2>
-          <ul class="bh-lj-list">${MK.map(([t,d])=>`<li><span class="bh-lj-ok" aria-hidden="true">${svg("check",14)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
-          ${max?`<a class="bh-lj-max" href="/loja/checkout?plano=hermes-max"><span><b>HERMES MAX</b><em>Vitalício</em></span><span>Tudo liberado. Pra sempre.</span><i aria-hidden="true">→</i></a>`:""}
-        </div>
-        ${hud()}
+    <div class="bh-hx-buy is-mk">
+      <div class="bh-lj-copy">
+        <h2 class="bh-hx-pick"><strong class="bh-lj-fps">+FPS</strong> estável no seu PC</h2>
+        <ul class="bh-lj-list">${MK.map(([t,d])=>`<li><span class="bh-lj-ok" aria-hidden="true">${svg("check",14)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
       </div>
-      <div class="bh-hx-pay">
+      ${hud()}
+      <div class="bh-hx-pay bh-lj-pay">
+        ${max?`<a class="bh-lj-max" href="/loja/checkout?plano=hermes-max"><span class="bh-lj-max-top"><b>HERMES MAX</b><em>Vitalício</em><i aria-hidden="true">→</i></span><span>Tudo liberado. Pra sempre.</span></a>`:""}
         <p class="bh-st-paywith">${walletIcon} Carteira BLACK HOLE<span>·</span>${svg("pix",16)} Pix ${payOn?"":"em breve"}</p>
         ${hhCode&&session?`<p class="bh-st-hascode">Código <b>@${h(hhCode)}</b> aplicado no checkout</p>`:""}
         <div class="bh-st-actions">${actions}</div>
