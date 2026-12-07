@@ -248,7 +248,7 @@ function cupCard(t,{session,hot,loginHref}){
 /** Página do jogo no modelo A2 do quadro (dono, 2026-12-02: "vamos usar esse modelo para todos os
  *  jogos"): lateral com a arte e o nome do jogo, os tipos de campeonato e os botões da guilda;
  *  à direita, os cards inteiros já na primeira tela. GTA 6 (mercado) usa a mesma casca. */
-function gameShell(game,tournaments,{session,requestedType,loginHref,guildActions,market=false}){
+function gameShell(game,tournaments,{session,requestedType,loginHref,guildActions,market=false,fundo=""}){
   const art=h(assetUrl(`images/jogo-${game.id}.webp`));
   const ext=EXTERNAL_GAME[game.id];
   const extBtn=ext?`<a class="bh-btn" data-variant="ghost" href="${h(ext.href)}" target="_blank" rel="noopener">${h(ext.label)} <i aria-hidden="true">↗</i></a>`:"";
@@ -304,11 +304,14 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
       <button class="bh-gx-more" type="button" data-gx-more hidden aria-label="Ver mais campeonatos"><span>Ver mais campeonatos</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button>`:empty}
       <div class="bh-gx-foot">${codeBox}</div>`;
   }
+  // TESTE de fundos (dono, 2026-12-06): 9 = hexágonos (padrão), 3 = chão neon, 0 = a arte desfocada de antes.
+  // Troca pela URL: ?fundo=3, ?fundo=9 ou ?fundo=0. Sai quando o dono escolher.
+  const fx=["0","3","9"].includes(String(fundo))?String(fundo):"9";
   return `<section class="bh-gx" id="campeonatos">${side}
-    <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}><img class="bh-gx-bg" src="${art}" alt="" aria-hidden="true"><div class="bh-gx-in">${main}</div></div></section>`;
+    <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}>${fx==="0"?`<img class="bh-gx-bg" src="${art}" alt="" aria-hidden="true">`:`<div class="bh-gx-fx" data-fx="${fx}" aria-hidden="true"><span></span><span></span><span></span></div>`}<div class="bh-gx-in">${main}</div></div></section>`;
 }
 
-function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
+function gameArea(gameId,{preview=false,guildSearch="",type="",view="",fundo=""}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/campeonatos"})})}</div></section>`});
@@ -351,7 +354,7 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   // Todos os jogos no mesmo layout (dono, 2026-12-02): GTA 6 mostra o mercado embaixo; Capa Hero
   // ganha o botão "Abrir jogo" no topo e os campeonatos como os outros.
   const cups=!market;
-  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions,market});
+  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions,market,fundo});
   // Guildas em página própria (dono, 2026-12-01): /jogo/:id/guildas, aberta pelo botão "Ver guildas do jogo".
   if(guildsPage){
     // Cabeçalho compacto (dono, 2026-12-01: "letras grandes, mal feito"): capa pequena do
