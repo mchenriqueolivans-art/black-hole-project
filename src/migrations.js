@@ -1107,6 +1107,16 @@ const MIGRATIONS=Object.freeze([
       db.prepare("INSERT OR IGNORE INTO products(slug,name,description,price_cents,active,category) VALUES(?,?,?,?,1,'otimizador')")
         .run("hermes-max","HERMES MAX","Hermes Optimizer vitalício: tudo liberado, pra sempre.",60000);
     }
+  },
+  {
+    version:51,
+    name:"afiliado_hermes_termos_e_preco_15_dias",
+    // 2026-12-07 (dono): o link de afiliado do Hermes só aparece depois de aceitar os termos (hh_terms_at)
+    // e o plano de 15 dias passa a custar R$ 21,90.
+    up:db=>{
+      db.exec("ALTER TABLE user_accounts ADD COLUMN hh_terms_at TEXT");
+      db.prepare("UPDATE products SET price_cents=2190 WHERE slug='hermes-15-dias'").run();
+    }
   }
 ]);
 
