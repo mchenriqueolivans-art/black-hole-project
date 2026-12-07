@@ -134,3 +134,25 @@
   .bh .bh-co-prod h2{font-size:1.25rem}
 }
 @media (prefers-reduced-motion:reduce){.bh-co-pay{transition:none}}
+
+/* Layout 3 "Cartão central" (dono, 2026-12-07): uma coluna estreita no meio, com tudo dentro de um cartão só. */
+.bh-co--card .bh-co-wrap{width:min(640px,calc(100% - 2rem))}
+.bh-co-top{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.bh-co-top .bh-co-steps{margin:0}
+.bh-co-one{display:flex;flex-direction:column;gap:1rem;padding:1.5rem}
+.bh-co-one .bh-co-plans{margin-top:0;grid-template-columns:repeat(4,minmax(0,1fr))}
+.bh-co-one .bh-co-incl{margin:0}
+.bh-co-one .bh-co-incl li{font-size:.85rem}
+.bh-co-who{display:flex;align-items:center;gap:.7rem;padding:.65rem .8rem;border-radius:.9rem;background:rgba(255,255,255,.035)}
+.bh-co-who img{width:32px;height:32px;border-radius:50%;object-fit:cover;background:#5865f2}
+.bh-co-who span{display:flex;flex-direction:column;line-height:1.2}
+.bh-co-who small{font-size:.72rem;color:#a99fca}
+.bh-co-who b{font-size:.9rem}
+.bh-co-one .bh-co-code{margin:0}
+.bh-co-one .bh-co-lines{margin:0}
+.bh-co-one .bh-co-pay{margin-top:0}
+.bh-co-legal{margin:0;text-align:center;font-size:.76rem;color:#a99fca}
+.bh-co-legal a{color:#ddd6fe}
+.bh-co-trust{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem 1.2rem;margin:1rem 0 0;padding:0;list-style:none;font-size:.76rem;color:#a99fca}
+.bh-co-trust li{display:flex;align-items:center;gap:.35rem}
+@media (max-width:560px){.bh-co-one .bh-co-plans{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-co-one .bh-co-incl{grid-template-columns:1fr}}

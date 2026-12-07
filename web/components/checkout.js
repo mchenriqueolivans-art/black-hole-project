@@ -69,50 +69,43 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const pix=`<label class="bh-co-method${payOn?"":" is-off"}"><input type="radio" name="metodo" value="pix"${payOn?"":" disabled"} form="bh-co-pay">
       <span class="bh-co-method-ico">${svg("pix",22)}</span><span><b>Pix</b><small>${payOn?"Mercado Pago":"Em breve"}</small></span><i class="bh-co-radio" aria-hidden="true"></i></label>`;
   const lack=short>0?`<div class="bh-co-lack" role="note"><span>Faltam <b>${h(money(short))}</b> na carteira.</span><button type="button" class="bh-co-dep" data-wallet-open>${svg("wallet",16)} Depositar</button></div>`:"";
-  const body=`<main class="bh-co" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
-    <header class="bh-co-head">
+  // Layout 3 "Cartão central" (dono, 2026-12-07): tudo num cartão só no meio da tela, como checkout de app.
+  const community=require("../../src/community");
+  const me=community.account(session.userId)||{};
+  const who=String(me.display_name||me.username||"Sua conta");
+  const avatar=community.avatarUrl(me);
+  const body=`<main class="bh-co bh-co--card" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
+    <header class="bh-co-top">
       <a class="bh-co-back" href="/loja#destaque">${svg("back",18)} Voltar à loja</a>
-      <h1>Finalizar compra</h1>
       ${steps(1)}
     </header>
     ${error?`<p class="bh-co-error" role="alert">${h(error)}</p>`:""}
-    <div class="bh-co-grid">
-      <div class="bh-co-main">
-        <section class="bh-co-card">
-          <h2 class="bh-co-title"><em>1</em> Seu plano</h2>
-          ${hero}
-          ${switcher}
-          <ul class="bh-co-incl">${INCLUDED.map(t=>`<li>${svg("check",16)}${h(t)}</li>`).join("")}</ul>
-        </section>
-        <section class="bh-co-card">
-          <h2 class="bh-co-title"><em>2</em> Forma de pagamento</h2>
-          <div class="bh-co-methods" role="radiogroup" aria-label="Forma de pagamento">${wallet}${pix}</div>
-        </section>
-      </div>
-      <aside class="bh-co-side">
-        <section class="bh-co-card bh-co-sum">
-          <h2 class="bh-co-title">Resumo</h2>
-          <form class="bh-co-code" method="get" action="/loja/checkout">
-            <input type="hidden" name="plano" value="${h(product.slug)}">
-            <label for="bh-co-code">${svg("tag",16)} Código de afiliado</label>
-            <div class="bh-co-code-row"><input id="bh-co-code" name="codigo" value="${h(q.code||q.typed||"")}" maxlength="21" autocomplete="off" placeholder="@código"><button type="submit">Aplicar</button></div>
-            ${q.error?`<small class="bh-co-code-err" role="alert">${h(q.error)}</small>`:q.code?`<small class="bh-co-code-ok">${svg("check",14)} Código @${h(q.code)} aplicado · ${q.discountPct}% de desconto</small>`:""}
-          </form>
-          <dl class="bh-co-lines">
-            <div><dt>${h(label(product))}</dt><dd>${h(money(q.base))}</dd></div>
-            ${q.discount?`<div class="is-off"><dt>Desconto do código</dt><dd>− ${h(money(q.discount))}</dd></div>`:""}
-            <div class="is-total"><dt>Total</dt><dd>${h(money(q.price))}</dd></div>
-          </dl>
-          ${lack}
-          <form id="bh-co-pay" method="post" action="/loja/carteira">
-            ${csrf}<input type="hidden" name="slug" value="${h(product.slug)}"><input type="hidden" name="codigo" value="${h(q.code||"")}"><input type="hidden" name="origem" value="checkout"><input type="hidden" name="pagamento" value="pix">
-            <button class="bh-co-pay" type="submit" data-co-submit${short>0?" disabled":""}>${svg("lock",18)} <span data-co-label>Pagar ${h(money(q.price))}</span></button>
-          </form>
-          <p class="bh-co-safe">${svg("bolt",14)} A licença entra na hora · 1 PC por licença</p>
-          <a class="bh-co-terms" href="/hermes/termos">Termos de uso e reembolso</a>
-        </section>
-      </aside>
-    </div>
+    <section class="bh-co-card bh-co-one" aria-labelledby="bh-co-h">
+      <h1 class="bh-visually-hidden" id="bh-co-h">Finalizar compra</h1>
+      ${hero}
+      ${switcher}
+      <ul class="bh-co-incl">${INCLUDED.map(t=>`<li>${svg("check",15)}${h(t)}</li>`).join("")}</ul>
+      <div class="bh-co-who"><img src="${h(avatar)}" alt="" width="32" height="32" referrerpolicy="no-referrer"><span><small>A licença vai para</small><b>${h(who)} · Discord</b></span></div>
+      <form class="bh-co-code" method="get" action="/loja/checkout">
+        <input type="hidden" name="plano" value="${h(product.slug)}">
+        <label for="bh-co-code">${svg("tag",16)} Código de afiliado</label>
+        <div class="bh-co-code-row"><input id="bh-co-code" name="codigo" value="${h(q.code||q.typed||"")}" maxlength="21" autocomplete="off" placeholder="@código"><button type="submit">Aplicar</button></div>
+        ${q.error?`<small class="bh-co-code-err" role="alert">${h(q.error)}</small>`:q.code?`<small class="bh-co-code-ok">${svg("check",14)} Código @${h(q.code)} aplicado · ${q.discountPct}% de desconto</small>`:""}
+      </form>
+      <dl class="bh-co-lines">
+        <div><dt>Hermes · ${h(label(product))}</dt><dd>${h(money(q.base))}</dd></div>
+        ${q.discount?`<div class="is-off"><dt>Desconto do código (${q.discountPct}%)</dt><dd>− ${h(money(q.discount))}</dd></div>`:""}
+        <div class="is-total"><dt>Total</dt><dd>${h(money(q.price))}</dd></div>
+      </dl>
+      <div class="bh-co-methods" role="radiogroup" aria-label="Forma de pagamento">${wallet}${pix}</div>
+      ${lack}
+      <form id="bh-co-pay" method="post" action="/loja/carteira">
+        ${csrf}<input type="hidden" name="slug" value="${h(product.slug)}"><input type="hidden" name="codigo" value="${h(q.code||"")}"><input type="hidden" name="origem" value="checkout"><input type="hidden" name="pagamento" value="pix">
+        <button class="bh-co-pay" type="submit" data-co-submit${short>0?" disabled":""}>${svg("lock",18)} <span data-co-label>Pagar ${h(money(q.price))}</span></button>
+      </form>
+      <p class="bh-co-legal">Ao pagar você aceita os <a href="/hermes/termos">Termos de uso e reembolso</a>. 1 PC por licença.</p>
+    </section>
+    <ul class="bh-co-trust" role="list"><li>${svg("lock",14)} Pagamento seguro</li><li>${svg("bolt",14)} Licença na hora</li><li>↩ 7 dias para desistir</li><li>💬 Suporte no Discord</li></ul>
   </div></main>`;
   return c.page({title:"Finalizar compra",body,styles:["checkout.css"],scripts:["ui/checkout.js"]});
 }
