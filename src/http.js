@@ -275,8 +275,10 @@ function createHttp() {
   });
   // VirusTotal do Hidra: só liga com VIRUSTOTAL_API_KEY na Square (consulta só impressão digital, até 4/min).
   const vt=require("./hidra-virustotal");vt.start();
+  // Análise semanal do cofre (dono, 2026-12-07): separa os arquivos novos para a análise de segunda baixar sozinha.
+  const analise=require("./hidra-analise");analise.start();
   const close=server.close.bind(server);
-  server.close=cb=>{backups.stop();vt.stop();return close(cb);};
+  server.close=cb=>{backups.stop();vt.stop();analise.stop();return close(cb);};
   return server;
 }
 module.exports={createHttp,processMercadoPagoEvent,legacyHostRedirect};

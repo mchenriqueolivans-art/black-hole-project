@@ -148,3 +148,26 @@ test("banco inteiro: assinaturas do Hidra, ScreenShare, LOLDrivers e o que o Vir
   assert.equal(dl.status,200);assert.match(dl.headers.get("content-disposition")||"",/hidra-banco\.json/);
   assert.equal((await fetch(base+"/hidra/cofre/banco.json",{headers:{Cookie:sOther.cookie}})).status,403);
 });
+
+test("análise semanal: o site separa os arquivos novos do cofre em .zip com senha + lista.json, uma vez só",async()=>{
+  const A=require("../src/hidra-analise");
+  const exe=fakeExe(900);
+  C.enviar(colab,exe,{name:"loader.exe",note:"veio no discord do cheat",now:Date.now()+30*86400000});
+  const n=await A.stage();
+  assert.ok(n>=1);
+  const lista=JSON.parse(fs.readFileSync(path.join(A.dir(),"lista.json"),"utf8"));
+  const item=lista.arquivos.find(x=>x.sha256===sha256(exe));
+  assert.ok(item,"o arquivo novo está na lista");
+  assert.equal(item.nome,"loader.exe");assert.equal(item.motivo,"colab");assert.equal(item.nota_de_quem_enviou,"veio no discord do cheat");
+  assert.match(item.arquivo,new RegExp("^cofre-loader\.exe-"+sha256(exe).slice(0,8)+"\.zip$"));
+  const zip=fs.readFileSync(path.join(A.dir(),item.arquivo));
+  assert.equal(zip.readUInt32LE(0),0x04034b50,"é um .zip");
+  assert.ok(zip.includes(Buffer.from("loader.exe.amostra")),"dentro vai .amostra (não roda com dois cliques)");
+  assert.equal(zip.includes(exe.subarray(100,200)),false,"conteúdo cifrado com a senha");
+  // Baixado e apagado pela análise: não volta na próxima rodada.
+  fs.unlinkSync(path.join(A.dir(),item.arquivo));
+  await A.stage();
+  const again=JSON.parse(fs.readFileSync(path.join(A.dir(),"lista.json"),"utf8"));
+  assert.equal(again.arquivos.some(x=>x.sha256===sha256(exe)),false);
+  assert.equal(fs.existsSync(path.join(A.dir(),item.arquivo)),false);
+});
