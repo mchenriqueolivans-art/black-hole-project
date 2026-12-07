@@ -277,7 +277,7 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   const nameFit=n=>{const w=Math.max(...String(n).split(/\s+/).map(x=>x.length));return w>10?"is-fit3":w>8?"is-fit2":w>6?"is-fit1":"";};
   const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k">Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b></a>`:"";
   // TESTE da lateral (dono, 2026-12-07): ?lateral=1..10 troca o topo da barra; sem o parâmetro fica o de hoje.
-  const LV=/^(10|[1-9])$/.test(String(lateral))?String(lateral):"";
+  const LV=/^(1\d|20|[1-9])$/.test(String(lateral))?String(lateral):"";
   const heroSrc=h(assetUrl((HERO_ART[game.id]||{}).src||`images/jogo-${game.id}.webp`));
   const crumb=`<nav class="bh-gt-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>`;
   const nameBlock=`<div class="bh-lv-name">${crumb}<p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div>`;
@@ -291,11 +291,21 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
     "7":`<div class="bh-lv bh-lv7"><img class="bh-lv-ghost" src="${heroSrc}" alt=""><div class="bh-lv-mini"><img src="${art}" alt="" fetchpriority="high">${nameBlock}</div></div>`,
     "8":`<div class="bh-lv bh-lv8"><div class="bh-lv-glass"><img src="${heroSrc}" alt="" fetchpriority="high"></div><h1 class="bh-lv-pill">${h(game.name)}</h1><div class="bh-lv-row">${crumb}</div></div>`,
     "9":`<div class="bh-lv bh-lv9"><img class="bh-lv-corner" src="${art}" alt="" fetchpriority="high">${nameBlock}</div>`,
-    "10":`<div class="bh-lv bh-lv10"><div class="bh-lv-tagcard"><img src="${heroSrc}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`};
+    "10":`<div class="bh-lv bh-lv10"><div class="bh-lv-tagcard"><img src="${heroSrc}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "11":`<div class="bh-lv bh-lv5x v11"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "12":`<div class="bh-lv bh-lv5x v12"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "13":`<div class="bh-lv bh-lv5x v13"><div class="bh-lv-stack"><img class="is-back" src="${heroSrc}" alt=""><img src="${art}" alt="" fetchpriority="high"></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "14":`<div class="bh-lv bh-lv5x v14"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "15":`<div class="bh-lv bh-lv5x v15"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "16":`<div class="bh-lv bh-lv5x v16"><div class="bh-lv-side"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "17":`<div class="bh-lv bh-lv5x v17"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "18":`<div class="bh-lv bh-lv5x v18"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "19":`<div class="bh-lv bh-lv5x v19"><div class="bh-lv-tilt"><img src="${art}" alt="" fetchpriority="high"></div><div class="bh-lv-tagwrap"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div></div><div class="bh-lv-row">${crumb}</div></div>`,
+    "20":`<div class="bh-lv bh-lv5x v20"><div class="bh-lv-unit"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div><div class="bh-lv-row">${crumb}</div></div>`};
   const lateralTop=LV?LVT[LV]:`<div class="bh-gx-art"><img src="${art}" alt="" fetchpriority="high"><div class="bh-gx-name">
       ${crumb}
       <p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div></div>`;
-  const lvBar=lateral!==""?`<nav class="bh-lv-bar" aria-label="Teste da lateral"><span>Lateral</span>${["0","1","2","3","4","5","6","7","8","9","10"].map(n=>`<a href="/jogo/${h(game.id)}?lateral=${n}"${(LV||"0")===n?' aria-current="true"':""}>${n==="0"?"atual":n}</a>`).join("")}</nav>`:"";
+  const lvBar=lateral!==""?`<nav class="bh-lv-bar" aria-label="Teste da lateral"><span>Lateral</span>${["0","5","10","11","12","13","14","15","16","17","18","19","20"].map(n=>`<a href="/jogo/${h(game.id)}?lateral=${n}"${(LV||"0")===n?' aria-current="true"':""}>${n==="0"?"atual":+n>10?"5."+(n-10):n}</a>`).join("")}</nav>`:"";
   const side=`${lvBar}<aside class="bh-gx-side${LV?" is-lv"+LV:""}">
 ${lateralTop}
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
