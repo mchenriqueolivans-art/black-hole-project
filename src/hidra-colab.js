@@ -181,6 +181,73 @@ function resumo(){
   return {envios:Number(r.n||0),pessoas:Number(r.pessoas||0),arquivos:Number(r.arquivos||0)};
 }
 
-module.exports={pode,enviar,consultar,consultarVarios,novaChave,apagarChave,chaveDe,donoDaChave,meusEnvios,resumo,sentToday,
-  ColabError,role,PER_DAY,MAX_BATCH,ensure,
+// ---- o banco inteiro (dono, 2026-12-07: "ter nesse banco de dados tudo que temos, e tudo que foi encontrado com o
+// VirusTotal") ------------------------------------------------------------------------------------------------------
+/*
+ * Tudo o que o Hidra usa para acusar, junto num lugar só, para quem tem o cargo: as assinaturas do painel (impressões
+ * digitais e nomes), a lista do ScreenShare-Signatures, o LOLDrivers e os arquivos que o VirusTotal acusou.
+ * Nunca entra: jogador, PC, caminho, print, o arquivo em si, nem as teclas do menu/jogos (configuração do app).
+ */
+const NAME_KINDS=[["processes","Programa"],["windows","Janela"],["drivers","Driver"],["modules","DLL"],["devices","Aparelho"],["strings","Texto dentro do programa"],["file_names","Nome de arquivo"]];
+const pick=list=>(list||[]).map(x=>({valor:x.match,rotulo:x.label,gravidade:x.severity}));
+function vtAcusados(limit=5000){
+  try{
+    require("./hidra-virustotal").info();
+    return store.all("SELECT sha256,name,malicious,total,label,checked_at FROM hidra_vt WHERE status='ok' AND malicious>0 ORDER BY malicious DESC,checked_at DESC LIMIT ?",limit);
+  }catch{return [];}
+}
+let bancoCache=null;
+/** Exportação completa (JSON). Guardada 60 s: a lista do LOLDrivers sozinha tem mais de 2 mil linhas. */
+function banco(now=Date.now()){
+  if(bancoCache&&now-bancoCache.at<60000)return bancoCache.value;
+  const sig=require("./hidra-assinaturas").policy().signatures;
+  const marcados=store.all("SELECT value sha256,label,severity,auto_ban,source,created_at FROM hidra_signatures WHERE kind='hash' AND removed_at IS NULL ORDER BY id");
+  const lol=(()=>{try{return require("./hidra-loldrivers.json");}catch{return {hashes:{}};}})();
+  const nomes={};for(const [k] of NAME_KINDS)nomes[k]=pick(sig[k]);
+  const value={gerado_em:new Date(now).toISOString(),
+    aviso:"Banco do Hidra AC (BLACK HOLE). Uso só para detectar cheat. Não repasse. Fontes públicas: LOLDrivers (loldrivers.io) e ScreenShare-Signatures (com consentimento do autor).",
+    hidra:{impressoes_digitais:marcados.map(r=>({sha256:r.sha256,rotulo:r.label,gravidade:r.severity,hacker_confirmado:Boolean(r.auto_ban),origem:r.source||"manual"})),nomes},
+    loldrivers:{atualizado:lol.atualizado||"",impressoes_digitais:Object.entries(lol.hashes||{}).map(([sha,v])=>({sha256:sha,tipo:v[0]==="m"?"malicioso":"vulneravel",nome:v.slice(2)}))},
+    virustotal:vtAcusados().map(r=>({sha256:r.sha256,nome:r.name||"",acusam:Number(r.malicious),total:Number(r.total),classificacao:r.label||""}))};
+  bancoCache={at:now,value};
+  return value;
+}
+/** Números para a página. */
+function resumoBanco(){
+  const b=banco();
+  const nomes=Object.values(b.hidra.nomes).reduce((n,l)=>n+l.length,0);
+  const lol=b.loldrivers.impressoes_digitais;
+  let cofre={stored:0};try{cofre=require("./hidra-cofre").stats();}catch{/* sem tabela ainda */}
+  let ss={};try{ss=require("./hidra-screenshare").signatures;}catch{ss={};}
+  return {hashes:b.hidra.impressoes_digitais.length,confirmados:b.hidra.impressoes_digitais.filter(x=>x.hacker_confirmado).length,nomes,
+    porTipo:NAME_KINDS.map(([k,t])=>[t,b.hidra.nomes[k].length]),
+    lolMal:lol.filter(x=>x.tipo==="malicioso").length,lolVul:lol.filter(x=>x.tipo==="vulneravel").length,lolData:b.loldrivers.atualizado,
+    screenshare:Object.values(ss).reduce((n,l)=>n+(Array.isArray(l)?l.length:0),0),
+    vt:b.virustotal.length,vtFortes:b.virustotal.filter(x=>x.acusam>=5).length,cofre:Number(cofre.stored||0),
+    ultimosVt:b.virustotal.slice(0,30)};
+}
+const normWords=v=>" "+String(v||"").toLowerCase().replace(/[^\p{L}\p{N} ]+/gu," ").replace(/\s+/g," ").trim()+" ";
+/** Consulta por NOME (programa, janela, driver, DLL ou arquivo): o que bate nas listas de nomes, como o app faz. */
+function consultarNome(nome){
+  const n=clip(nome,200).toLowerCase();
+  if(n.length<3)return {nome:n,veredito:"invalido",texto:"Mande pelo menos 3 letras.",achados:[]};
+  const sig=require("./hidra-assinaturas").policy().signatures;
+  const achados=[];
+  for(const [k,tipo] of NAME_KINDS){
+    if(k==="devices"||k==="strings")continue;
+    for(const s of sig[k]||[]){
+      const m=String(s.match||"").toLowerCase();
+      if(!m)continue;
+      // Nomes de arquivo batem por palavra inteira (como o app); o resto, por pedaço do nome.
+      const hit=k==="file_names"?normWords(n).includes(normWords(m)):n.includes(m);
+      if(hit)achados.push({tipo,valor:s.match,rotulo:s.label,gravidade:s.severity});
+    }
+  }
+  if(!achados.length)return {nome:n,veredito:"desconhecido",texto:"Esse nome não bate em nenhuma lista nossa. Nome sozinho não prova nada: consulte também a impressão digital.",achados};
+  const grave=achados.some(a=>a.gravidade==="high");
+  return {nome:n,veredito:grave?"cheat":"suspeito",texto:(grave?"Nome de cheat conhecido: ":"Nome parecido com cheat: ")+achados[0].rotulo,achados:achados.slice(0,20)};
+}
+
+module.exports={pode,enviar,consultar,consultarVarios,consultarNome,banco,resumoBanco,novaChave,apagarChave,chaveDe,donoDaChave,meusEnvios,resumo,sentToday,
+  ColabError,role,PER_DAY,MAX_BATCH,ensure,_limparBanco:()=>{bancoCache=null;},
   _teste:{definir(fn){testeOverride=fn;cache.clear();}}};

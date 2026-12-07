@@ -6,7 +6,7 @@
   "use strict";
   var LABEL={cheat_confirmado:"Hacker confirmado",cheat:"Cheat",driver_malicioso:"Driver malicioso",driver_vulneravel:"Driver vulnerável",
     suspeito:"Suspeito",em_analise:"Em análise",sem_deteccao:"Sem detecção",desconhecido:"Desconhecido"};
-  var MAX=16*1024*1024;
+  var MAX=25*1024*1024;
   var form=document.getElementById("bh-colab-send");
   var input=document.getElementById("bh-colab-file");
   var note=document.getElementById("bh-colab-nota");
@@ -24,7 +24,7 @@
   }
   function send(file){
     var status=line(file.name,"Enviando…","is-wait");
-    if(file.size>MAX){status.textContent="Maior que 16 MB: não dá para mandar.";status.parentNode.className="is-bad";return Promise.resolve();}
+    if(file.size>MAX){status.textContent="Maior que 25 MB: não dá para mandar.";status.parentNode.className="is-bad";return Promise.resolve();}
     if(!file.size){status.textContent="Arquivo vazio.";status.parentNode.className="is-bad";return Promise.resolve();}
     return fetch("/hidra/cofre/enviar",{method:"POST",credentials:"same-origin",body:file,headers:{
       "Content-Type":"application/octet-stream","X-CSRF-Token":meta?meta.content:"",

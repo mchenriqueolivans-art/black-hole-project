@@ -860,3 +860,9 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-colab-key p{margin:0}
 .bh-colab-key code{font-size:.85rem;overflow-wrap:anywhere;color:#fff}
 .bh-colab-note{color:#c9c2dc!important;font-style:italic}
+.bh-colab-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.bh-colab-tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:rgba(139,92,246,.07);border:1px solid rgba(167,139,250,.2);min-width:0}
+.bh-colab-tile b{font-size:1.5rem;line-height:1.1}
+.bh-colab-tile span{font-weight:700;font-size:.9rem}
+.bh-colab-tile small{color:#a99fc4;font-size:.75rem}
+a.bh-colab-btn{text-decoration:none;display:inline-block}

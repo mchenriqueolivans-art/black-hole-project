@@ -55,7 +55,7 @@ function situation(r){
     +(r.last_error?`<small class="bh-hd-warn">${h(r.last_error)}</small>`:"");
   let m={};try{m=JSON.parse(r.misses||"{}");}catch{m={};}
   const why=Object.values(m).map(x=>V.missText(x?.why));
-  if(Number(r.size)>V.MAX_BYTES)return '<b>Grande demais</b><small class="bh-hd-sub">Maior que 16 MB: o Hidra não pede.</small>';
+  if(Number(r.size)>V.MAX_BYTES)return '<b>Grande demais</b><small class="bh-hd-sub">Maior que 25 MB: o Hidra não pede.</small>';
   return `<b>Esperando o PC mandar</b><small class="bh-hd-sub">Pedido em ${h(when(r.requested_at))}${why.length?" · "+h([...new Set(why)].join(", ")):" · chega quando um PC com o arquivo estiver com o Hidra ligado"}</small>`
     +(r.last_error?`<small class="bh-hd-warn">${h(r.last_error)}</small>`:"");
 }
@@ -82,7 +82,7 @@ function cofreTab(session,back){
     +`<details class="bh-hd-pilot-how"><summary>Como funciona</summary><ul>
       <li>O site pede o arquivo quando alguém marca “Marcar como cheat” ou “Hacker confirmado”, quando um alerta aponta para um programa, ou no botão “Pedir o arquivo” (página do jogador → Arquivos).</li>
       <li>O PC que tem o arquivo manda sozinho no próximo sinal, com o Hidra ligado. Só sai executável que o Hidra já tinha listado: documento e foto nunca.</li>
-      <li>O site confere a impressão digital, cifra e guarda. Até 16 MB por arquivo.</li>
+      <li>O site confere a impressão digital, cifra e guarda. Até 25 MB por arquivo.</li>
       <li>Baixar: vem num .zip com a senha <b>infected</b>. Dentro, o arquivo termina em .amostra para não abrir com dois cliques. Abra só num PC de testes ou máquina virtual.</li>
       <li>VirusTotal mostra se antivírus já conhecem o arquivo (procura só pela impressão digital, nada é enviado).</li>
       <li>Arquivo não marcado como cheat sai sozinho em 30 dias. Marcado fica guardado.</li></ul></details>`;

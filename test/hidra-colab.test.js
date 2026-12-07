@@ -113,3 +113,38 @@ test("limite por dia e limpeza: envio de colaborador fica 90 dias; marcado fica 
   assert.equal(V.statusOf(sha256(Buffer.alloc(0))),null);
   assert.throws(()=>C.enviar(owner,Buffer.alloc(0),{name:"vazio"}),e=>e.status===400);
 });
+
+test("banco inteiro: assinaturas do Hidra, ScreenShare, LOLDrivers e o que o VirusTotal acusou; consulta por nome",async()=>{
+  assert.equal(V.MAX_BYTES,25*1024*1024,"limite do cofre é 25 MB (dono, 2026-12-07)");
+  const exe=fakeExe(600);
+  ass.addSignature(owner,{kind:"hash",value:sha256(exe),label:"Menu Y",severity:"high"});
+  // Um arquivo que o VirusTotal acusou (a tabela nasce com a chave ligada).
+  process.env.VIRUSTOTAL_API_KEY="chave-de-teste";
+  const vt=require("../src/hidra-virustotal");
+  const vtSha="d".repeat(64);
+  vt.enqueue(vtSha,{priority:0,name:"aimbot.exe"});
+  store.run("UPDATE hidra_vt SET status='ok',malicious=12,total=70,label='trojan.cheat',checked_at=? WHERE sha256=?",Date.now(),vtSha);
+  delete process.env.VIRUSTOTAL_API_KEY;
+  C._limparBanco();
+  const key=C.novaChave(owner);
+  const res=await api(key,"/api/cofre/banco");
+  assert.equal(res.status,200);
+  const b=await res.json();
+  assert.ok(b.hidra.impressoes_digitais.some(x=>x.sha256===sha256(exe)&&x.rotulo==="Menu Y"));
+  assert.ok(b.hidra.nomes.processes.some(x=>/ScreenShare-Signatures/.test(x.rotulo)),"nomes do ScreenShare entram");
+  assert.ok(b.hidra.nomes.processes.some(x=>x.valor==="cheatengine"),"nomes do próprio Hidra entram");
+  assert.ok(b.loldrivers.impressoes_digitais.length>1000,"LOLDrivers inteiro");
+  assert.deepEqual(b.virustotal.find(x=>x.sha256===vtSha),{sha256:vtSha,nome:"aimbot.exe",acusam:12,total:70,classificacao:"trojan.cheat"});
+  assert.equal(JSON.stringify(b).includes(colab),false,"nada de jogador");
+  // Por nome.
+  const n1=await(await api(key,"/api/cofre/consulta?nome=CheatEngine-x86_64.exe")).json();
+  assert.equal(n1.veredito,"cheat");assert.ok(n1.achados.length>=1);
+  const n2=await(await api(key,"/api/cofre/consulta?nome=notepad.exe")).json();
+  assert.equal(n2.veredito,"desconhecido");
+  // Página mostra o banco e baixa o JSON.
+  const html=await(await fetch(base+"/hidra/cofre",{headers:{Cookie:sColab.cookie}})).text();
+  assert.match(html,/Nosso banco/);assert.match(html,/aimbot\.exe/);assert.match(html,/Drivers do LOLDrivers/);
+  const dl=await fetch(base+"/hidra/cofre/banco.json",{headers:{Cookie:sColab.cookie}});
+  assert.equal(dl.status,200);assert.match(dl.headers.get("content-disposition")||"",/hidra-banco\.json/);
+  assert.equal((await fetch(base+"/hidra/cofre/banco.json",{headers:{Cookie:sOther.cookie}})).status,403);
+});

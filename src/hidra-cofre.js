@@ -17,7 +17,7 @@
  *    site (data/hidra/cofre). Com a chave nova, o que estava no disco sobe para o Blob sozinho, um por vez.
  *  - Baixar: só o dono (HIDRA_OWNER_IDS), num .zip com a senha "infected" (o padrão de quem estuda vírus: o Windows
  *    não apaga o arquivo no download e ninguém roda sem querer). Vai para a auditoria.
- *  - Limite: 16 MB por arquivo; o cofre todo até HIDRA_COFRE_MAX_MB (padrão 700). Cheio, só entra o que estiver
+ *  - Limite: 25 MB por arquivo (dono, 2026-12-07; o app do PC ainda manda só até 16 MB); o cofre todo até HIDRA_COFRE_MAX_MB (padrão 700). Cheio, só entra o que estiver
  *    marcado como cheat. Arquivo não marcado sai em 30 dias; marcado fica (é o banco de cheats).
  */
 const fs=require("node:fs"),path=require("node:path"),zlib=require("node:zlib"),crypto=require("node:crypto");
@@ -26,7 +26,7 @@ const hidra=require("./hidra-ac");
 const C=require("./hidra-crypto");
 const pe=require("./hidra-pe");
 
-const MAX_BYTES=16*1024*1024;
+const MAX_BYTES=25*1024*1024;
 const MAX_GZ=MAX_BYTES+2*1024*1024;
 const ASK_GAP_MS=10*60000;
 const ASK_PER_BEAT=2;
@@ -189,7 +189,7 @@ function receive(device,{sha,name,gz},{now=Date.now()}={}){
   let plain;
   try{plain=zlib.gunzipSync(gz,{maxOutputLength:MAX_BYTES});}
   catch(error){
-    if(error?.code==="ERR_BUFFER_TOO_LARGE"||/maxOutputLength|too large/i.test(String(error?.message)))throw new hidra.HidraError(413,"too_large","Arquivo maior que 16 MB.");
+    if(error?.code==="ERR_BUFFER_TOO_LARGE"||/maxOutputLength|too large/i.test(String(error?.message)))throw new hidra.HidraError(413,"too_large","Arquivo maior que 25 MB.");
     throw new hidra.HidraError(400,"invalid_sample","Arquivo comprimido inválido.");
   }
   const got=crypto.createHash("sha256").update(plain).digest("hex");
@@ -230,7 +230,7 @@ function receive(device,{sha,name,gz},{now=Date.now()}={}){
 function storeDirect(plain,{name="",by="",now=Date.now()}={}){
   ensure();
   if(!Buffer.isBuffer(plain)||!plain.length)throw new hidra.HidraError(400,"empty","Arquivo vazio.");
-  if(plain.length>MAX_BYTES)throw new hidra.HidraError(413,"too_large","Arquivo maior que 16 MB.");
+  if(plain.length>MAX_BYTES)throw new hidra.HidraError(413,"too_large","Arquivo maior que 25 MB.");
   const sha=crypto.createHash("sha256").update(plain).digest("hex");
   const row=get(sha);
   if(row?.status==="stored")return {sha256:sha,stored:true,already:true};

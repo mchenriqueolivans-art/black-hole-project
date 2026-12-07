@@ -51,10 +51,35 @@ function apiBox(session,newKey){
     <pre>curl -H "Authorization: Bearer SUA_CHAVE" "https://blackholecup.com.br/api/cofre/consulta?sha256=HASH"</pre>
     <p class="bh-colab-muted">Vários de uma vez (até ${C.MAX_BATCH}):</p>
     <pre>curl -X POST -H "Authorization: Bearer SUA_CHAVE" -H "Content-Type: application/json" -d '{"sha256":["HASH1","HASH2"]}' https://blackholecup.com.br/api/cofre/consulta</pre>
-    <p class="bh-colab-muted">Mandar um arquivo para o cofre (até 16 MB):</p>
+    <p class="bh-colab-muted">Consultar por nome (programa, janela, driver, DLL ou arquivo):</p>
+    <pre>curl -H "Authorization: Bearer SUA_CHAVE" "https://blackholecup.com.br/api/cofre/consulta?nome=kdmapper.exe"</pre>
+    <p class="bh-colab-muted">Baixar o banco inteiro em JSON (até 10 por minuto):</p>
+    <pre>curl -H "Authorization: Bearer SUA_CHAVE" https://blackholecup.com.br/api/cofre/banco</pre>
+    <p class="bh-colab-muted">Mandar um arquivo para o cofre (até 25 MB):</p>
     <pre>curl -X POST -H "Authorization: Bearer SUA_CHAVE" --data-binary @arquivo.exe "https://blackholecup.com.br/api/cofre/enviar?nome=arquivo.exe&amp;nota=achei%20na%20telagem"</pre>
     <p class="bh-colab-muted">Resposta: <code>veredito</code> = cheat_confirmado, cheat, driver_malicioso, driver_vulneravel, suspeito, em_analise, sem_deteccao ou desconhecido, mais o <code>texto</code> explicando. O arquivo nunca sai do cofre pela API.</p>
   </details>`;
+}
+
+/** O banco inteiro (dono, 2026-12-07): tudo o que temos + tudo o que o VirusTotal acusou. */
+function bankBox(){
+  let b;try{b=C.resumoBanco();}catch(error){console.error("[HIDRA] banco do cofre:",error.message);return "";}
+  const n=v=>Number(v||0).toLocaleString("pt-BR");
+  const tile=(num,label,sub)=>`<div class="bh-colab-tile"><b>${n(num)}</b><span>${h(label)}</span>${sub?`<small>${h(sub)}</small>`:""}</div>`;
+  const vt=b.ultimosVt.length?`<ul class="bh-colab-list">${b.ultimosVt.map(r=>`<li><div class="bh-colab-row"><b title="${h(r.nome)}">${h(r.nome||"arquivo")}</b>${pill(r.acusam>=5?"cheat":"suspeito")}</div>
+      <small>VirusTotal: ${Number(r.acusam)} de ${Number(r.total)} antivírus acusam${r.classificacao?" · "+h(r.classificacao):""}</small><code class="bh-colab-sha">${h(r.sha256)}</code></li>`).join("")}</ul>`
+    :'<p class="bh-colab-empty">O VirusTotal ainda não acusou nenhum arquivo.</p>';
+  return `<h2 class="bh-colab-h2">Nosso banco</h2>
+    <div class="bh-colab-tiles">
+      ${tile(b.hashes,"Impressões digitais do Hidra",n(b.confirmados)+" Hacker confirmado")}
+      ${tile(b.nomes,"Nomes de cheat",b.porTipo.filter(x=>x[1]).map(x=>n(x[1])+" "+x[0].toLowerCase()).join(" · "))}
+      ${tile(b.screenshare,"Do ScreenShare-Signatures","já dentro dos nomes")}
+      ${tile(b.lolMal+b.lolVul,"Drivers do LOLDrivers",n(b.lolMal)+" maliciosos · "+n(b.lolVul)+" vulneráveis")}
+      ${tile(b.vt,"Acusados no VirusTotal",n(b.vtFortes)+" com 5 ou mais antivírus")}
+      ${tile(b.cofre,"Arquivos guardados no cofre","")}
+    </div>
+    <a class="bh-colab-btn is-ghost" href="/hidra/cofre/banco.json" download>Baixar o banco inteiro (JSON)</a>
+    <details class="bh-colab-api"><summary>Últimos acusados pelo VirusTotal</summary>${vt}</details>`;
 }
 
 function page(session,{newKey="",msg=""}={}){
@@ -66,7 +91,7 @@ function page(session,{newKey="",msg=""}={}){
     ${flash}
     <form class="bh-colab-send" id="bh-colab-send">
       <label class="bh-colab-drop" for="bh-colab-file"><input type="file" id="bh-colab-file" multiple>
-        <b>Escolher arquivos</b><small>ou arraste para cá · até 16 MB cada · até ${C.PER_DAY()} por dia</small></label>
+        <b>Escolher arquivos</b><small>ou arraste para cá · até 25 MB cada · até ${C.PER_DAY()} por dia</small></label>
       <input class="bh-colab-input" type="text" id="bh-colab-nota" maxlength="300" placeholder="Nota (opcional): onde achou, de qual jogo, nome do cheat…">
       <button class="bh-colab-btn" type="submit">Enviar para o cofre</button>
       <ul class="bh-colab-progress" id="bh-colab-progress" aria-live="polite"></ul>
@@ -74,6 +99,7 @@ function page(session,{newKey="",msg=""}={}){
     <p class="bh-dl-note">Mande só programas (cheat, injetor, spoofer, driver). Nada de foto, documento ou arquivo pessoal. O arquivo fica cifrado no cofre; para o VirusTotal vai só a impressão digital. Quem decide se vira ban é a staff.</p>
     <h2 class="bh-colab-h2">Seus envios</h2>
     ${envios(session)}
+    ${bankBox()}
     ${apiBox(session,newKey)}
   </section></div></div>`;
   return c.page({title:"Cofre de cheats · Hidra AC",description:"Cofre colaborativo do Hidra AC.",body,styles:["hidra.css"],scripts:["ui/cofre-colab.js"]});
