@@ -49,7 +49,7 @@ function createPublicRoutes({send,json,errorPage,redirect}){
       // Guildas têm página própria (dono, 2026-12-01): link antigo com ?guilda= vai para ela.
       const q=u.searchParams.get("guilda");
       if(q!=null){redirect(res,"/jogo/"+gameRoute[1]+"/guildas"+(q?"?guilda="+encodeURIComponent(q.slice(0,40)):""));return true;}
-      send(res,200,gameArea(gameRoute[1],{type:u.searchParams.get("tipo")||"",fundo:u.searchParams.get("fundo")||""}));return true;}
+      send(res,200,gameArea(gameRoute[1],{type:u.searchParams.get("tipo")||""}));return true;}
     const guildsRoute=/^\/jogo\/([a-z0-9-]{1,40})\/guildas$/.exec(path);
     if(guildsRoute&&guildsRoute[1]!=="legacy"&&games.findGame(guildsRoute[1])){send(res,200,gameArea(guildsRoute[1],{view:"guildas",guildSearch:u.searchParams.get("guilda")||""}));return true;}
     const apiOfficial=/^\/api\/public\/tournaments\/(\d+)\/results$/.exec(path);
