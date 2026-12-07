@@ -114,7 +114,7 @@ test("limite por dia e limpeza: envio de colaborador fica 90 dias; marcado fica 
   assert.throws(()=>C.enviar(owner,Buffer.alloc(0),{name:"vazio"}),e=>e.status===400);
 });
 
-test("banco inteiro: assinaturas do Hidra, ScreenShare, LOLDrivers e o que o VirusTotal acusou; consulta por nome",async()=>{
+test("banco: a página mostra só os números; NÃO dá para baixar o banco (dono); consulta por nome",async()=>{
   assert.equal(V.MAX_BYTES,25*1024*1024,"limite do cofre é 25 MB (dono, 2026-12-07)");
   const exe=fakeExe(600);
   ass.addSignature(owner,{kind:"hash",value:sha256(exe),label:"Menu Y",severity:"high"});
@@ -127,9 +127,10 @@ test("banco inteiro: assinaturas do Hidra, ScreenShare, LOLDrivers e o que o Vir
   delete process.env.VIRUSTOTAL_API_KEY;
   C._limparBanco();
   const key=C.novaChave(owner);
-  const res=await api(key,"/api/cofre/banco");
-  assert.equal(res.status,200);
-  const b=await res.json();
+  // Baixar o banco inteiro não existe (dono, 2026-12-07: "só tem acesso à consulta").
+  assert.notEqual((await api(key,"/api/cofre/banco")).status,200);
+  assert.notEqual((await fetch(base+"/hidra/cofre/banco.json",{headers:{Cookie:sColab.cookie}})).status,200);
+  const b=C.banco();
   assert.ok(b.hidra.impressoes_digitais.some(x=>x.sha256===sha256(exe)&&x.rotulo==="Menu Y"));
   assert.ok(b.hidra.nomes.processes.some(x=>/ScreenShare-Signatures/.test(x.rotulo)),"nomes do ScreenShare entram");
   assert.ok(b.hidra.nomes.processes.some(x=>x.valor==="cheatengine"),"nomes do próprio Hidra entram");
@@ -141,12 +142,10 @@ test("banco inteiro: assinaturas do Hidra, ScreenShare, LOLDrivers e o que o Vir
   assert.equal(n1.veredito,"cheat");assert.ok(n1.achados.length>=1);
   const n2=await(await api(key,"/api/cofre/consulta?nome=notepad.exe")).json();
   assert.equal(n2.veredito,"desconhecido");
-  // Página mostra o banco e baixa o JSON.
+  // Página mostra só os números: nem lista nem link de download.
   const html=await(await fetch(base+"/hidra/cofre",{headers:{Cookie:sColab.cookie}})).text();
-  assert.match(html,/Nosso banco/);assert.match(html,/aimbot\.exe/);assert.match(html,/Drivers do LOLDrivers/);
-  const dl=await fetch(base+"/hidra/cofre/banco.json",{headers:{Cookie:sColab.cookie}});
-  assert.equal(dl.status,200);assert.match(dl.headers.get("content-disposition")||"",/hidra-banco\.json/);
-  assert.equal((await fetch(base+"/hidra/cofre/banco.json",{headers:{Cookie:sOther.cookie}})).status,403);
+  assert.match(html,/Nosso banco/);assert.match(html,/Drivers do LOLDrivers/);
+  for(const t of ["aimbot.exe","banco.json","/api/cofre/banco",vtSha])assert.equal(html.includes(t),false,"não aparece: "+t);
 });
 
 test("análise semanal: o site separa os arquivos novos do cofre em .zip com senha + lista.json, uma vez só",async()=>{
