@@ -821,3 +821,48 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-hd-vt-engines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.25rem;font-size:.9em}
 .bh-hd-vt-engines li{display:flex;justify-content:space-between;gap:1rem}
 .bh-hd-vt-engines li span:first-child{color:var(--bh-text,#fff)}
+
+/* Cofre colaborativo (/hidra/cofre), dono 2026-12-07 */
+.bh-colab{width:min(720px,100%);text-align:left;align-items:stretch}
+.bh-colab>h1,.bh-colab>.bh-dl-eyebrow,.bh-colab>.bh-dl-lead{text-align:center;align-self:center}
+.bh-colab-send{display:flex;flex-direction:column;gap:10px}
+.bh-colab-drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 16px;border:1.5px dashed rgba(167,139,250,.45);border-radius:18px;background:rgba(139,92,246,.06);cursor:pointer;text-align:center;transition:background .15s,border-color .15s}
+.bh-colab-drop:hover,.bh-colab-drop.is-over{background:rgba(139,92,246,.14);border-color:#a78bfa}
+.bh-colab-drop input{position:absolute;width:1px;height:1px;opacity:0}
+.bh-colab-drop b{font-size:1.05rem}
+.bh-colab-drop small,.bh-colab-muted{color:#a99fc4;font-size:.85rem}
+.bh-colab-input{width:100%;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.35);color:#fff;font:inherit}
+.bh-colab-btn{align-self:flex-start;padding:10px 18px;border-radius:12px;border:0;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;font-weight:800;cursor:pointer;font:inherit;font-weight:800}
+.bh-colab-btn.is-ghost{background:transparent;border:1px solid rgba(167,139,250,.45)}
+.bh-colab-btn:focus-visible,.bh-colab-drop:focus-within{outline:2px solid #c4b5fd;outline-offset:3px}
+.bh-colab-progress,.bh-colab-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.bh-colab-progress li,.bh-colab-list li{display:flex;flex-direction:column;gap:3px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);min-width:0}
+.bh-colab-progress li.is-ok{border-color:rgba(74,222,128,.35)}
+.bh-colab-progress li.is-bad{border-color:rgba(255,91,91,.45)}
+.bh-colab-progress small{color:#c9c2dc}
+.bh-colab-h2{margin:14px 0 0;font-size:1.15rem}
+.bh-colab-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.bh-colab-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-colab-list small{color:#a99fc4}
+.bh-colab-text{color:#ddd6fe!important}
+.bh-colab-sha{font-size:.72rem;color:#8f86a8;overflow-wrap:anywhere}
+.bh-colab-pill{flex:0 0 auto;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:800;border:1px solid currentColor}
+.bh-colab-pill.is-red{color:#ff6b6b;background:rgba(255,91,91,.12)}
+.bh-colab-pill.is-amber{color:#ffae4d;background:rgba(255,174,77,.12)}
+.bh-colab-pill.is-violet{color:#c4b5fd;background:rgba(167,139,250,.12)}
+.bh-colab-pill.is-gray{color:#9aa4b2;background:rgba(154,164,178,.1)}
+.bh-colab-empty{color:#a99fc4;margin:0}
+.bh-colab-api{margin-top:8px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
+.bh-colab-api summary{cursor:pointer;font-weight:800}
+.bh-colab-api pre{margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.45);color:#ddd6fe;font-size:.75rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.bh-colab-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.bh-colab-key{margin:10px 0;padding:12px 14px;border-radius:14px;background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.35);display:flex;flex-direction:column;gap:8px}
+.bh-colab-key p{margin:0}
+.bh-colab-key code{font-size:.85rem;overflow-wrap:anywhere;color:#fff}
+.bh-colab-note{color:#c9c2dc!important;font-style:italic}
+.bh-colab-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.bh-colab-tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:rgba(139,92,246,.07);border:1px solid rgba(167,139,250,.2);min-width:0}
+.bh-colab-tile b{font-size:1.5rem;line-height:1.1}
+.bh-colab-tile span{font-weight:700;font-size:.9rem}
+.bh-colab-tile small{color:#a99fc4;font-size:.75rem}
+a.bh-colab-btn{text-decoration:none;display:inline-block}

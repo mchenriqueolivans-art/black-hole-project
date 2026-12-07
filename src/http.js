@@ -220,6 +220,8 @@ function createHttp() {
       if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);
       // Hidra AC (anti-cheat): o app do jogador fala com /api/ac/* por token de aparelho, sem cookie.
       if(await hidraRoutes.handleDevice(req,res,u)) return;
+      // Cofre colaborativo do Hidra (dono, 2026-12-07): enviar e consultar arquivos com a chave pessoal, sem cookie.
+      if(await hidraRoutes.handleColabApi(req,res,u)) return;
       // Hermes Optimizer: o app troca o código do navegador por token e recibo (/api/hermes/*), sem cookie.
       if(await hermesRoutes.handleDevice(req,res,u)) return;
     } catch(error) {

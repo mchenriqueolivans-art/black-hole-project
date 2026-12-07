@@ -17,7 +17,7 @@
  *    site (data/hidra/cofre). Com a chave nova, o que estava no disco sobe para o Blob sozinho, um por vez.
  *  - Baixar: só o dono (HIDRA_OWNER_IDS), num .zip com a senha "infected" (o padrão de quem estuda vírus: o Windows
  *    não apaga o arquivo no download e ninguém roda sem querer). Vai para a auditoria.
- *  - Limite: 16 MB por arquivo; o cofre todo até HIDRA_COFRE_MAX_MB (padrão 700). Cheio, só entra o que estiver
+ *  - Limite: 25 MB por arquivo (dono, 2026-12-07; o app do PC ainda manda só até 16 MB); o cofre todo até HIDRA_COFRE_MAX_MB (padrão 700). Cheio, só entra o que estiver
  *    marcado como cheat. Arquivo não marcado sai em 30 dias; marcado fica (é o banco de cheats).
  */
 const fs=require("node:fs"),path=require("node:path"),zlib=require("node:zlib"),crypto=require("node:crypto");
@@ -26,14 +26,16 @@ const hidra=require("./hidra-ac");
 const C=require("./hidra-crypto");
 const pe=require("./hidra-pe");
 
-const MAX_BYTES=16*1024*1024;
+const MAX_BYTES=25*1024*1024;
 const MAX_GZ=MAX_BYTES+2*1024*1024;
 const ASK_GAP_MS=10*60000;
 const ASK_PER_BEAT=2;
 const KEEP_UNMARKED_MS=30*86400000;
 const HEX64=/^[a-f0-9]{64}$/;
-const REASONS={hacker:"Hacker confirmado",cheat:"Marcado como cheat",pedido:"Pedido pela staff",alerta:"Alerta do Hidra"};
-const RANK={hacker:0,cheat:1,pedido:2,alerta:3};
+const REASONS={hacker:"Hacker confirmado",cheat:"Marcado como cheat",pedido:"Pedido pela staff",alerta:"Alerta do Hidra",colab:"Enviado por colaborador"};
+const RANK={hacker:0,cheat:1,pedido:2,colab:2,alerta:3};
+// Cofre colaborativo (dono, 2026-12-07): arquivo enviado por quem tem o cargo fica 90 dias sem marca (o resto, 30).
+const KEEP_COLAB_MS=90*86400000;
 const MISS={sumiu:"O arquivo sumiu do PC",grande:"Maior que 16 MB",mudou:"O arquivo mudou no PC",erro:"O app não conseguiu ler o arquivo"};
 const BLOB_API="https://blob.squarecloud.app/v1";
 const BLOB_PREFIX="hidra-cofre";
@@ -187,7 +189,7 @@ function receive(device,{sha,name,gz},{now=Date.now()}={}){
   let plain;
   try{plain=zlib.gunzipSync(gz,{maxOutputLength:MAX_BYTES});}
   catch(error){
-    if(error?.code==="ERR_BUFFER_TOO_LARGE"||/maxOutputLength|too large/i.test(String(error?.message)))throw new hidra.HidraError(413,"too_large","Arquivo maior que 16 MB.");
+    if(error?.code==="ERR_BUFFER_TOO_LARGE"||/maxOutputLength|too large/i.test(String(error?.message)))throw new hidra.HidraError(413,"too_large","Arquivo maior que 25 MB.");
     throw new hidra.HidraError(400,"invalid_sample","Arquivo comprimido inválido.");
   }
   const got=crypto.createHash("sha256").update(plain).digest("hex");
@@ -218,6 +220,33 @@ function receive(device,{sha,name,gz},{now=Date.now()}={}){
   // Sobe para o Blob em segundo plano (o app não espera a Square).
   if(blobKey())Promise.resolve().then(()=>pushToBlob(sha)).catch(()=>{});
   return {stored:true};
+}
+
+/**
+ * Cofre colaborativo (dono, 2026-12-07): arquivo enviado direto por quem tem o cargo (site ou API), sem PC pareado.
+ * Mesma guarda do resto (cifrado, Blob quando houver chave). Já guardado: só devolve. Cofre cheio: só o que está
+ * marcado. Quem enviou fica em discord_id; o caminho fica vazio (não veio de PC nenhum).
+ */
+function storeDirect(plain,{name="",by="",now=Date.now()}={}){
+  ensure();
+  if(!Buffer.isBuffer(plain)||!plain.length)throw new hidra.HidraError(400,"empty","Arquivo vazio.");
+  if(plain.length>MAX_BYTES)throw new hidra.HidraError(413,"too_large","Arquivo maior que 25 MB.");
+  const sha=crypto.createHash("sha256").update(plain).digest("hex");
+  const row=get(sha);
+  if(row?.status==="stored")return {sha256:sha,stored:true,already:true};
+  if(usedBytes()+plain.length>capBytes()&&!marked(sha))return {sha256:sha,stored:false,full:true};
+  const sealed=C.seal(plain);
+  fs.mkdirSync(dir(),{recursive:true});
+  const tmp=diskFile(sha)+".tmp";
+  fs.writeFileSync(tmp,sealed);fs.renameSync(tmp,diskFile(sha));
+  const fileName=clip(name,160)||"arquivo";
+  if(!row)store.run("INSERT INTO hidra_samples(sha256,status,reason,requested_by,requested_at,name,size) VALUES(?,?,?,?,?,?,?)",
+    sha,"wanted","colab",String(by||""),now,fileName,plain.length);
+  store.run(`UPDATE hidra_samples SET status='stored',stored_at=?,size=?,stored_size=?,sealed=?,device_id=NULL,discord_id=?,path='',
+      name=?,place='disco',blob_id='',last_error='' WHERE sha256=?`,now,plain.length,sealed.length,C.enabled()?1:0,String(by||""),fileName,sha);
+  store.audit("hidra.cofre.colab",null,String(by||""),sha.slice(0,16)+" "+fileName.slice(0,80));
+  if(blobKey())Promise.resolve().then(()=>pushToBlob(sha)).catch(()=>{});
+  return {sha256:sha,stored:true};
 }
 
 // ---- Blob storage da Square ----------------------------------------------------------------------------------------
@@ -335,9 +364,9 @@ async function remove(adminId,sha){
 /** Limpeza diária: arquivo não marcado como cheat (e de conta sem ban ativo) sai em 30 dias; pedido sem resposta também. */
 function purge(now=Date.now()){
   ensure();
-  const old=store.all(`SELECT * FROM hidra_samples s WHERE COALESCE(s.stored_at,s.requested_at)<?
+  const old=store.all(`SELECT * FROM hidra_samples s WHERE COALESCE(s.stored_at,s.requested_at)<CASE WHEN s.reason='colab' THEN ? ELSE ? END
       AND NOT EXISTS(SELECT 1 FROM hidra_signatures g WHERE g.kind='hash' AND g.value=s.sha256 AND g.removed_at IS NULL)
-      AND NOT EXISTS(SELECT 1 FROM hidra_bans b WHERE b.discord_id=s.discord_id AND b.kind='account' AND b.lifted_at IS NULL)`,now-KEEP_UNMARKED_MS);
+      AND NOT EXISTS(SELECT 1 FROM hidra_bans b WHERE b.discord_id=s.discord_id AND b.kind='account' AND b.lifted_at IS NULL)`,now-KEEP_COLAB_MS,now-KEEP_UNMARKED_MS);
   for(const r of old){
     Promise.resolve().then(()=>dropStored(r)).catch(error=>console.error("[HIDRA] cofre limpeza:",error.code||error.message));
     store.run("DELETE FROM hidra_samples WHERE sha256=?",r.sha256);
@@ -424,5 +453,5 @@ function sampleName(row){
   return base+".amostra";
 }
 
-module.exports={want,fromFindings,asksFor,miss,receive,readSample,remove,purge,list,stats,statusOf,missText,zip,zipCipher,crc32,sampleName,
+module.exports={want,fromFindings,asksFor,miss,receive,storeDirect,readSample,remove,purge,list,stats,statusOf,missText,zip,zipCipher,crc32,sampleName,
   pushToBlob,maybeSync,backfill,maybeBackfill,setFetch,ensure,MAX_BYTES,MAX_GZ,REASONS,MISS,ASK_GAP_MS};

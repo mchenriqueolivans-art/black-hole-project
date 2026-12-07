@@ -55,7 +55,7 @@ function situation(r){
     +(r.last_error?`<small class="bh-hd-warn">${h(r.last_error)}</small>`:"");
   let m={};try{m=JSON.parse(r.misses||"{}");}catch{m={};}
   const why=Object.values(m).map(x=>V.missText(x?.why));
-  if(Number(r.size)>V.MAX_BYTES)return '<b>Grande demais</b><small class="bh-hd-sub">Maior que 16 MB: o Hidra não pede.</small>';
+  if(Number(r.size)>V.MAX_BYTES)return '<b>Grande demais</b><small class="bh-hd-sub">Maior que 25 MB: o Hidra não pede.</small>';
   return `<b>Esperando o PC mandar</b><small class="bh-hd-sub">Pedido em ${h(when(r.requested_at))}${why.length?" · "+h([...new Set(why)].join(", ")):" · chega quando um PC com o arquivo estiver com o Hidra ligado"}</small>`
     +(r.last_error?`<small class="bh-hd-warn">${h(r.last_error)}</small>`:"");
 }
@@ -82,7 +82,7 @@ function cofreTab(session,back){
     +`<details class="bh-hd-pilot-how"><summary>Como funciona</summary><ul>
       <li>O site pede o arquivo quando alguém marca “Marcar como cheat” ou “Hacker confirmado”, quando um alerta aponta para um programa, ou no botão “Pedir o arquivo” (página do jogador → Arquivos).</li>
       <li>O PC que tem o arquivo manda sozinho no próximo sinal, com o Hidra ligado. Só sai executável que o Hidra já tinha listado: documento e foto nunca.</li>
-      <li>O site confere a impressão digital, cifra e guarda. Até 16 MB por arquivo.</li>
+      <li>O site confere a impressão digital, cifra e guarda. Até 25 MB por arquivo.</li>
       <li>Baixar: vem num .zip com a senha <b>infected</b>. Dentro, o arquivo termina em .amostra para não abrir com dois cliques. Abra só num PC de testes ou máquina virtual.</li>
       <li>VirusTotal mostra se antivírus já conhecem o arquivo (procura só pela impressão digital, nada é enviado).</li>
       <li>Arquivo não marcado como cheat sai sozinho em 30 dias. Marcado fica guardado.</li></ul></details>`;
@@ -91,7 +91,7 @@ function cofreTab(session,back){
   const rows=V.list().map(r=>`<tr${r.auto_ban?' data-sev="high"':""}>
       <td><b>${h(r.name||"(sem nome)")}</b><small class="bh-hd-sub"><code class="bh-hd-hash" title="${h(r.sha256)}">${h(r.sha256.slice(0,16))}\u2026</code>${r.size?" \u00b7 "+h(size(r.size)):""}${r.signer?" \u00b7 assinado: "+h(r.signer):""}</small>${compiled(session,r,ctx,back)}</td>
       <td>${situation(r)}</td>
-      <td>${mark(r)}${r.reason==="pedido"||r.reason==="alerta"?`<small class="bh-hd-sub">${h(V.REASONS[r.reason])}</small>`:""}</td>
+      <td>${mark(r)}${r.reason==="pedido"||r.reason==="alerta"||r.reason==="colab"?`<small class="bh-hd-sub">${h(V.REASONS[r.reason])}</small>`:""}</td>
       <td>${r.holder?`<a href="/admin/hidra/jogador/${h(r.holder)}?aba=pc">${h(accountName(r.holder))}</a>`:"—"}<small class="bh-hd-sub">visto em ${Number(r.accounts||0)} conta(s)</small></td>
       <td>${actions(session,r,back)}</td></tr>`).join("");
   return panel("Resumo",head)
