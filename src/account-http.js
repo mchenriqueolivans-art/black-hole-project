@@ -467,7 +467,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(!session&&method==="GET"&&path==="/guildas") {send(res,200,newGuilds.guildDirectory(null,u.searchParams.get("game")||""));return true;}
     if(!session&&method==="GET"&&path==="/loja") {send(res,200,newShop.shopPage(null,{}));return true;}
     // Código HH guardado pelo link /hh/… ou /c/… (afiliados, 2026-12-06): a loja preenche o campo.
-    const hhCode=require("./afiliados-hh").normalize(cookies(req).bh_hh||"");
+    const hhRaw=require("./afiliados-hh").normalize(cookies(req).bh_hh||"");
+    const hhCode=hhRaw&&require("./afiliados-hh").ownerOf(hhRaw)!==String(session?.userId||"")?hhRaw:"";
     // Login contextual: ao abrir uma área que exige conta, a pessoa entra pelo
     // Discord e volta para a mesma página. Um POST sem sessão não é repetido depois.
     if(!session){if(isGuildPost&&wantsJson(req))guildJson(res,401,{ok:false,error:"Entre com Discord para continuar."});

@@ -122,7 +122,7 @@ function withdrawalActions(session,w){
   return w.paying_at?decision(session,"/saque",w.id,"pagar","recusar","Já paguei o Pix","Recusar")
     :decision(session,"/saque",w.id,"iniciar","recusar","Vou pagar agora","Recusar");
 }
-const C_LABEL={a_liberar:"A liberar",liberada:"Liberada",cancelada:"Cancelada"};
+const C_LABEL={a_liberar:"A liberar",liberada:"Liberada",cancelada:"Cancelada",estornada:"Estornada"};
 function hhPanel(session,list){
   const rows=(list||[]).map(x=>`<tr><td>${who(x)}${x.code?`<div class="bh-hint">código ${h(x.code)}</div>`:""}</td>
     <td>${h(x.product==="hidra"?"Hidra · "+(x.buyer_label||""):"Hermes")}</td>

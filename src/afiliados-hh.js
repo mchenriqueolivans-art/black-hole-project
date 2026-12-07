@@ -77,7 +77,9 @@ function recordSale(order,{buyerId,affiliateId=null,slug,now=Date.now()}){
   const aff=beneficiary(buyerId,affiliateId);
   if(!rate||!aff)return null;
   const paid=Number(order.price_cents);
-  const first=!store.row("SELECT 1 FROM affiliate_commissions WHERE discord_id=? AND buyer_discord_id=? AND status!='cancelada'",aff,String(buyerId));
+  // Afiliado com licença vitalícia não ganha dias (e a tela não promete o que não entra).
+  const lifetime=require("./hermes-licenca").licenseOf(aff,now).endsAt>=require("./hermes-licenca").LIFETIME_END;
+  const first=!lifetime&&!store.row("SELECT 1 FROM affiliate_commissions WHERE discord_id=? AND buyer_discord_id=? AND status NOT IN ('cancelada','estornada')",aff,String(buyerId));
   const r=store.run(`INSERT INTO affiliate_commissions(discord_id,buyer_discord_id,product,order_id,paid_cents,rate_pct,amount_cents,bonus_days,release_at)
     VALUES(?,?,'hermes',?,?,?,?,?,?)`,aff,String(buyerId),order.id,paid,rate,pct(paid,rate),first?BONUS_DAYS:0,now+HOLD_MS);
   store.audit("afiliado.comissao",order.id,aff,JSON.stringify({comprador:String(buyerId),pago:paid,taxa:rate}));
@@ -90,20 +92,26 @@ function recordSale(order,{buyerId,affiliateId=null,slug,now=Date.now()}){
  * passou dos 7 dias → liberada (entra no saldo) e o afiliado ganha os dias de bônus.
  */
 function settle(now=Date.now()){
-  const hermes=require("./hermes-licenca");
-  store.run(`UPDATE affiliate_commissions SET status='cancelada',settled_at=CURRENT_TIMESTAMP
-    WHERE status='a_liberar' AND order_id IS NOT NULL AND (
-      EXISTS(SELECT 1 FROM orders o WHERE o.id=order_id AND o.status IN ('refunded','cancelled'))
-      OR EXISTS(SELECT 1 FROM wallet_spends w WHERE w.order_id=affiliate_commissions.order_id AND w.reverted_at IS NOT NULL))`);
-  const due=store.all("SELECT id,discord_id,bonus_days FROM affiliate_commissions WHERE status='a_liberar' AND release_at<=?",now);
-  for(const c of due){
-    store.tx(()=>{
-      if(!store.run("UPDATE affiliate_commissions SET status='liberada',settled_at=CURRENT_TIMESTAMP WHERE id=? AND status='a_liberar'",c.id).changes)return;
-      if(c.bonus_days>0)hermes.addBonusDays(c.discord_id,c.bonus_days,{actor:"afiliados",now});
-      store.audit("afiliado.liberada",null,c.discord_id,JSON.stringify({id:c.id}));
-    });
-  }
-  return due.length;
+  // Compra desfeita: a liberar → cancelada; já liberada → estornada (estorno do Pix do depósito, até 80 dias depois).
+  // Os dias de bônus são lidos das comissões liberadas (hermes-licenca.bonusOrders): saem junto. Só escreve se houver o que mudar.
+  const undone=store.all(`SELECT c.id,c.status,c.discord_id FROM affiliate_commissions c
+    WHERE c.status IN ('a_liberar','liberada') AND c.order_id IS NOT NULL AND (
+      EXISTS(SELECT 1 FROM orders o WHERE o.id=c.order_id AND o.status IN ('refunded','cancelled'))
+      OR EXISTS(SELECT 1 FROM wallet_spends w WHERE w.order_id=c.order_id AND w.reverted_at IS NOT NULL))`);
+  const due=store.all("SELECT id,discord_id FROM affiliate_commissions WHERE status='a_liberar' AND release_at<=?",now);
+  if(!undone.length&&!due.length)return 0;
+  store.tx(()=>{
+    for(const c of undone){
+      const to=c.status==='liberada'?'estornada':'cancelada';
+      if(store.run("UPDATE affiliate_commissions SET status=?,settled_at=CURRENT_TIMESTAMP WHERE id=? AND status=?",to,c.id,c.status).changes)
+        store.audit("afiliado."+to,c.id,c.discord_id,"");
+    }
+    for(const c of due){
+      if(store.run("UPDATE affiliate_commissions SET status='liberada',settled_at=CURRENT_TIMESTAMP WHERE id=? AND status='a_liberar'",c.id).changes)
+        store.audit("afiliado.liberada",c.id,c.discord_id,"");
+    }
+  });
+  return undone.length+due.length;
 }
 
 /** Venda do Hidra a organizador de fora, registrada pela staff (no Cofre): 30% para quem trouxe. */
@@ -145,7 +153,7 @@ function summary(discordId){
   settle();
   const t=totals(discordId);
   const k=store.row(`SELECT COUNT(*) sales,COALESCE(SUM(CASE WHEN status='liberada' THEN bonus_days END),0) days
-    FROM affiliate_commissions WHERE discord_id=? AND status!='cancelada'`,String(discordId));
+    FROM affiliate_commissions WHERE discord_id=? AND status NOT IN ('cancelada','estornada')`,String(discordId));
   const rows=store.all(`SELECT c.*,u.display_name buyer_name FROM affiliate_commissions c
     LEFT JOIN user_accounts u ON u.discord_id=c.buyer_discord_id WHERE c.discord_id=? ORDER BY c.id DESC LIMIT 60`,String(discordId));
   return {code:codeOf(discordId),released:t.released,pending:t.pending,sales:Number(k.sales),bonusDays:Number(k.days),rows};

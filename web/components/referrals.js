@@ -76,8 +76,8 @@ function referralsPage(session,{flash="",error=""}={}){
   const icon=(k,txt)=>`<span class="bh-aff-ic bh-aff-ic--${k}" aria-hidden="true">${txt}</span>`;
   const events=[
     ...hh.rows.map(x=>({at:x.created_at,kind:"hh",html:`${icon("hh","HH")}
-      <span class="bh-aff-who"><b>${x.product==="hidra"?`Venda do Hidra · ${who(x.buyer_label)}`:`${who(x.buyer_name)} comprou o Hermes`}</b><span>${h(day(x.created_at))} · ${x.status==="a_liberar"?`libera em ${h(day(new Date(x.release_at).toISOString()))}`:x.status==="liberada"?`liberada${x.bonus_days?` · +${Number(x.bonus_days)} dias de Hermes`:""}`:"cancelada (reembolso)"}</span></span>
-      <span class="bh-aff-amount ${x.status==="cancelada"?"is-zero":"is-plus"}">${x.status==="cancelada"?"—":cash(x.amount_cents,"+ ")}</span>`})),
+      <span class="bh-aff-who"><b>${x.product==="hidra"?`Venda do Hidra · ${who(x.buyer_label)}`:`${who(x.buyer_name)} comprou o Hermes`}</b><span>${h(day(x.created_at))} · ${x.status==="a_liberar"?`libera em ${h(day(new Date(x.release_at).toISOString()))}`:x.status==="liberada"?`liberada${x.bonus_days?` · +${Number(x.bonus_days)} dias de Hermes`:""}`:x.status==="estornada"?"estornada (compra desfeita)":"cancelada (reembolso)"}</span></span>
+      <span class="bh-aff-amount ${x.status==="cancelada"||x.status==="estornada"?"is-zero":"is-plus"}">${x.status==="cancelada"||x.status==="estornada"?"—":cash(x.amount_cents,"+ ")}</span>`})),
     ...d.invited.map(u=>({at:u.referred_at,kind:"convidado",html:`${icon("conv","+")}
       <span class="bh-aff-who"><b>${who(u.display_name||u.username)} entrou com o seu link</b><span>${h(day(u.referred_at))}</span></span>
       <span class="bh-aff-amount is-zero">—</span>`})),

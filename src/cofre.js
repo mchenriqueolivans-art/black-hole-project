@@ -236,7 +236,7 @@ function overview(){
   const deposits=store.all(`SELECT x.*,${name} FROM wallet_deposits x LEFT JOIN user_accounts u ON u.discord_id=x.discord_id
     WHERE x.status='review' OR COALESCE(x.decided_at,x.approved_at,x.created_at)>?
     ORDER BY (x.status='review') DESC,x.id DESC LIMIT 100`,cleared);
-  const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE (event LIKE 'cofre.%' OR event IN ('afiliado.hidra','afiliado.cancelada') OR event LIKE 'wallet.deposit.%' OR event LIKE 'referral.withdrawal.%') AND created_at>? ORDER BY id DESC LIMIT 30",cleared);
+  const log=store.all("SELECT event,actor,metadata,created_at FROM audit_logs WHERE (event LIKE 'cofre.%' OR event IN ('afiliado.hidra','afiliado.cancelada','afiliado.estornada') OR event LIKE 'wallet.deposit.%' OR event LIKE 'referral.withdrawal.%') AND created_at>? ORDER BY id DESC LIMIT 30",cleared);
   const open=withdrawals.filter(w=>w.status==="requested");
   // Saque aberto: avisa na linha se a conta tem estorno ou o saldo ficou negativo (o Cofre recusa pagar).
   for(const w of open){const risk=payoutRisk(w.discord_id);w.risk=risk?risk.message:"";}

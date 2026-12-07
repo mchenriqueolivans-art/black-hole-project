@@ -50,16 +50,6 @@ test("HERMES MAX: licença vitalícia, nunca vence",()=>{
   assert.equal(r2.endsAt,lic.LIFETIME_END);
 });
 
-test("bônus de dias soma ao que a pessoa já tem; com MAX não muda nada",()=>{
-  const now=Date.now();
-  const a=user();
-  lic.adminAction("dias",a,{days:5,now});
-  assert.equal(lic.addBonusDays(a,10,{now}).endsAt,now+15*DAY);
-  const b=user();
-  store.run("INSERT INTO orders(product_id,discord_id,status,price_cents,paid_at) VALUES((SELECT id FROM products WHERE slug='hermes-max'),?,'paid',60000,datetime('now'))",b);
-  assert.equal(lic.addBonusDays(b,10,{now}).endsAt,lic.LIFETIME_END);
-  assert.equal(Number(store.row("SELECT granted_until g FROM hermes_accounts WHERE discord_id=?",b)?.g||0),0,"MAX não ganha dias à toa");
-});
 
 const wallet=require("../src/wallet");
 const referrals=require("../src/referrals");
@@ -123,7 +113,7 @@ test("liberação: depois de 7 dias cai no saldo e dá os 10 dias, uma vez só; 
   assert.equal(commissions(aff)[0].status,"liberada");
   assert.equal(b.commissions,985);assert.equal(b.available,985);assert.equal(b.pending,0);
   const end=lic.licenseOf(aff,now).endsAt;
-  assert.equal(end,now+18*DAY,"10 dias a partir da liberação (dia 8), sem dobrar");
+  assert.ok(Math.abs(end-(Date.now()+10*DAY))<120000,"10 dias de bônus contados da liberação, sem dobrar");
   const s=hh.summary(aff);
   assert.deepEqual([s.code,s.sales,s.released,s.pending,s.bonusDays],[code,1,985,0,10]);
 });
@@ -177,6 +167,19 @@ test("link /hh e loja: guarda o código, preenche o campo, mostra o MAX e a comp
   }finally{server.close();}
 });
 
+test("revisão: cookie com o próprio código não vai para a loja",async()=>{
+  const {createHttp}=require("../src/http");
+  const server=createHttp();if(!server.listening)await once(server,"listening");
+  const base="http://127.0.0.1:"+server.address().port;
+  try{
+    const me=user("dono.link"),s=community.newSession(me,false);
+    const r=await fetch(base+"/hh/"+hh.codeOf(me),{redirect:"manual",headers:{Cookie:"winnerscup_session="+s.token}});
+    assert.doesNotMatch(r.headers.get("set-cookie")||"",/bh_hh=/,"abrir o próprio link não grava o código");
+    const html=await (await fetch(base+"/loja",{headers:{Cookie:"winnerscup_session="+s.token+"; bh_hh="+hh.codeOf(me)}})).text();
+    assert.match(html,/name="codigo" value=""/,"a loja não preenche o próprio código");
+  }finally{server.close();}
+});
+
 test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",async()=>{
   const {createHttp}=require("../src/http");
   const server=createHttp();if(!server.listening)await once(server,"listening");
@@ -202,4 +205,43 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
     const visit=await fetch(base+"/afiliados",{redirect:"manual"});
     assert.equal(visit.status,302);assert.match(visit.headers.get("location"),/^\/entrar/);
   }finally{server.close();}
+});
+
+const buyAt=(id,slug,whenMs)=>{const o=licensing.createOrder(id,slug);licensing.confirmOrderPayment(o.id,"t-"+o.id);
+  store.run("UPDATE orders SET paid_at=? WHERE id=?",new Date(whenMs).toISOString().slice(0,19).replace("T"," "),o.id);return o.id;};
+const releaseNow=aff=>store.run("UPDATE affiliate_commissions SET release_at=0 WHERE discord_id=? AND status='a_liberar'",aff);
+test("revisão: bônus some se o afiliado reembolsa a própria compra e não some quando ele renova",()=>{
+  const aff=user(),friend=user();fund(friend,10000);
+  wallet.buyWithWallet(friend,"hermes-15-dias",{allowed,code:hh.codeOf(aff)});
+  const year=buyAt(aff,"hermes-1-ano",Date.now());
+  releaseNow(aff);hh.settle();
+  const withBonus=lic.licenseOf(aff).endsAt;
+  assert.ok(Math.abs(withBonus-(Date.now()+375*DAY))<180000,"1 ano + 10 dias");
+  licensing.revokeForOrder(year,"reembolso");
+  const after=lic.licenseOf(aff).endsAt;
+  assert.ok(after<Date.now()+11*DAY,"reembolso derruba o ano; sobram só os 10 dias");
+  buyAt(aff,"hermes-30-dias",Date.now());
+  assert.ok(lic.licenseOf(aff).endsAt>=Date.now()+40*DAY-180000,"renovar soma aos 10 dias, não engole");
+});
+
+test("revisão: comissão liberada volta se o depósito/compra for estornado depois",()=>{
+  const aff=user(),friend=user();fund(friend,10000);
+  const got=wallet.buyWithWallet(friend,"hermes-30-dias",{allowed,code:hh.codeOf(aff)});
+  releaseNow(aff);hh.settle();
+  assert.equal(referrals.balance(aff).available,985);
+  licensing.revokeForOrder(got.order,"estorno do depósito");
+  const b=referrals.balance(aff);
+  assert.equal(b.available,0,"a comissão sai do saldo");
+  assert.equal(commissions(aff)[0].status,"estornada");
+  assert.ok(lic.licenseOf(aff).endsAt<Date.now(),"e os 10 dias também");
+});
+
+test("revisão: MAX não ganha dias nem promessa de dias; 'dar dias' no MAX não passa do fim vitalício",()=>{
+  const aff=user(),friend=user();fund(friend,10000);
+  buyAt(aff,"hermes-max",Date.now());
+  wallet.buyWithWallet(friend,"hermes-30-dias",{allowed,code:hh.codeOf(aff)});
+  assert.equal(commissions(aff)[0].bonus_days,0);
+  lic.adminAction("dias",aff,{days:7});
+  assert.equal(lic.licenseOf(aff).endsAt,lic.LIFETIME_END);
+  assert.ok(Number(store.row("SELECT granted_until g FROM hermes_accounts WHERE discord_id=?",aff).g)<=lic.LIFETIME_END);
 });

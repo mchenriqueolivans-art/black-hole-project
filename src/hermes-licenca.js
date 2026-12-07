@@ -60,14 +60,14 @@ function parseTime(value){
 function purchasedUntil(orders){
   let end=0,plan="";
   for(const o of orders){
-    const days=PLAN_DAYS[o.slug];
+    const days=o.days||PLAN_DAYS[o.slug];
     const lifetime=LIFETIME_SLUGS.has(o.slug);
     if(!days&&!lifetime)continue;
     const paid=parseTime(o.paid_at||o.created_at);
     if(!Number.isFinite(paid))continue;
     if(lifetime||end===LIFETIME_END){end=LIFETIME_END;plan="hermes-max";continue;}
     end=Math.max(end,paid)+days*DAY;
-    plan=o.slug;
+    if(!o.bonus)plan=o.slug;
   }
   return {end,plan};
 }
@@ -75,6 +75,16 @@ function paidOrders(discordId){
   return store.all(`SELECT p.slug,o.paid_at,o.created_at FROM orders o JOIN products p ON p.id=o.product_id
     WHERE o.discord_id=? AND o.status='paid' AND p.slug LIKE 'hermes-%' ORDER BY COALESCE(o.paid_at,o.created_at),o.id`,discordId);
 }
+/*
+ * Dias de bônus do afiliado HH (revisão, 2026-12-06): NÃO viram data gravada. Cada comissão liberada com bônus entra
+ * na fila como um "pedido" de N dias, na data em que liberou. Assim a renovação soma (não engole) e o reembolso de
+ * uma compra encolhe o prazo do jeito certo; comissão estornada leva os dias junto.
+ */
+function bonusOrders(discordId){
+  return store.all(`SELECT 'bonus' slug,settled_at paid_at,settled_at created_at,bonus_days days,1 bonus FROM affiliate_commissions
+    WHERE discord_id=? AND status='liberada' AND bonus_days>0`,String(discordId));
+}
+const withBonus=(orders,bonus)=>bonus.length?[...orders,...bonus].sort((a,b)=>parseTime(a.paid_at||a.created_at)-parseTime(b.paid_at||b.created_at)):orders;
 const accountRow=discordId=>store.row("SELECT * FROM hermes_accounts WHERE discord_id=?",discordId);
 /** A compra paga mais recente do Hermes ainda está nos 7 dias de arrependimento? */
 function inRefundWindow(orders,now){
@@ -99,7 +109,7 @@ function decideLicense({orders,account,staff,now=Date.now()}){
   return {active:false,reason:endsAt?"vencida":"sem_plano",message:endsAt?"O seu plano do Hermes venceu.":"Esta conta não tem plano do Hermes.",endsAt,plan};
 }
 function licenseOf(discordId,now=Date.now()){
-  return decideLicense({orders:paidOrders(discordId),account:accountRow(discordId),staff:config.adminIds.has(String(discordId)),now});
+  return decideLicense({orders:withBonus(paidOrders(discordId),bonusOrders(discordId)),account:accountRow(discordId),staff:config.adminIds.has(String(discordId)),now});
 }
 
 // ---- peças do PC ----------------------------------------------------------------------------------
@@ -378,7 +388,8 @@ function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}
     const n=Math.trunc(Number(days));
     if(!(n>=1&&n<=3650))throw new HermesError(400,"dias_invalidos","Escolha de 1 a 3650 dias.");
     const base=Math.max(Number(accountRow(id)?.granted_until||0),licenseOf(id,now).endsAt||0,now);
-    touchAccount(id,{granted_until:base+n*DAY},now);
+    // Vitalício (HERMES MAX) já não vence: não passa do fim fixo (o app não lê data depois do ano 9999).
+    touchAccount(id,{granted_until:Math.min(base+n*DAY,LIFETIME_END)},now);
   }else if(action==="tirar-dias"){
     touchAccount(id,{granted_until:0},now);
   }else if(action==="soltar-pc"){
@@ -389,17 +400,5 @@ function adminAction(action,discordId,{days=0,reason="",actor="",now=Date.now()}
   return true;
 }
 
-/** Dias de bônus (afiliado HH): somam ao que a conta já tem. Com licença vitalícia não muda nada. */
-function addBonusDays(discordId,days,{actor="afiliados",now=Date.now()}={}){
-  const id=String(discordId);
-  const n=Math.trunc(Number(days));
-  const current=licenseOf(id,now);
-  if(current.endsAt>=LIFETIME_END||!(n>=1&&n<=3650))return {endsAt:current.endsAt};
-  const base=Math.max(Number(accountRow(id)?.granted_until||0),current.endsAt||0,now);
-  touchAccount(id,{granted_until:base+n*DAY},now);
-  store.audit("hermes.bonus",id,actor,JSON.stringify({dias:n}));
-  return {endsAt:base+n*DAY};
-}
-
-module.exports={HermesError,PLAN_DAYS,LIFETIME_SLUGS,LIFETIME_END,addBonusDays,RECEIPT_DAYS,REFUND_WINDOW,SHORT_RECEIPT,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
+module.exports={HermesError,PLAN_DAYS,LIFETIME_SLUGS,LIFETIME_END,bonusOrders,RECEIPT_DAYS,REFUND_WINDOW,SHORT_RECEIPT,CODE_TTL,SWAP_COOLDOWN,parseTime,purchasedUntil,decideLicense,licenseOf,cleanHardware,samePc,
   issueReceipt,publicKeyBase64,resetKeyCache,signText,authorizeDevice,createLoginCode,activate,renew,logout,adminList,activeCount,adminAction,profile,licenseView,accountId};

@@ -1079,6 +1079,7 @@ const MIGRATIONS=Object.freeze([
     name:"afiliados_hh_e_hermes_max",
     // 2026-12-06 (dono): código de afiliado HH (= @ do Discord, criado uma vez), desconto e comissão por compra
     // do Hermes (e venda do Hidra registrada pela staff). Comissão fica 'a_liberar' nos 7 dias de arrependimento.
+    // 'estornada' = já liberada, mas a compra foi estornada depois (estorno do Pix do depósito): sai do saldo.
     // HERMES MAX: plano vitalício, R$ 600.
     up:db=>{
       db.exec(`ALTER TABLE user_accounts ADD COLUMN affiliate_code TEXT;
@@ -1096,7 +1097,7 @@ const MIGRATIONS=Object.freeze([
           rate_pct INTEGER NOT NULL,
           amount_cents INTEGER NOT NULL CHECK(amount_cents>=0),
           bonus_days INTEGER NOT NULL DEFAULT 0,
-          status TEXT NOT NULL DEFAULT 'a_liberar' CHECK(status IN ('a_liberar','liberada','cancelada')),
+          status TEXT NOT NULL DEFAULT 'a_liberar' CHECK(status IN ('a_liberar','liberada','cancelada','estornada')),
           release_at INTEGER NOT NULL,
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           settled_at TEXT,

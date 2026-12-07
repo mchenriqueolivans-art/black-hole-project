@@ -118,7 +118,8 @@ async function route(req,res,u,current) {
   {const hhLink=method==="GET"&&u.pathname.match(/^\/hh\/@?([A-Za-z0-9_.]{3,20})$/);
   if(hhLink){const hh=require("./afiliados-hh");const code=hh.normalize(hhLink[1]);const owner=hh.ownerOf(code);
     const destino=u.searchParams.get("ir")==="hidra"?"/hidra":"/hermes";
-    const set=owner?[cookie("bh_hh",code,30*86400),...(current?[]:[cookie("bh_ref",require("./referrals").inviteCode(owner),30*86400)])]:[];
+    // Abrir o próprio link não grava o próprio código (a compra falharia com "Este código é seu").
+    const set=owner&&owner!==String(current?.userId||"")?[cookie("bh_hh",code,30*86400),...(current?[]:[cookie("bh_ref",require("./referrals").inviteCode(owner),30*86400)])]:[];
     return redirect(res,destino,set.length?{"Set-Cookie":set}:{});}}
   if(method==="GET"&&u.pathname==="/ranking") {
     // O site lembra o último jogo escolhido no ranking (dono, 2026-11-24): voltar para
