@@ -187,6 +187,10 @@ function dashboard(discordId){
   const withdrawals=store.all("SELECT * FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId);
   // Quantos convidados já passaram por cada degrau da escada (sem mostrar o elo de cada um).
   const reached=[invited.filter(u=>u.deposited).length,...[1,2,3].map(l=>invited.filter(u=>u.level>=l).length)];
+  // Quanto cada convidado já rendeu para quem convidou (aba Convite mostra a lista, dono 2026-12-06).
+  const earnedRows=store.all("SELECT source_discord_id s,COALESCE(SUM(amount_cents),0) v FROM referral_rewards WHERE discord_id=? AND kind!='player' GROUP BY source_discord_id",discordId);
+  const earnedBy=Object.fromEntries(earnedRows.map(r=>[String(r.s),Number(r.v)]));
+  invited.forEach(u=>{u.earned=earnedBy[String(u.discord_id)]||0;});
   return {code,invited,rewards,withdrawals,balance:balance(discordId),reached};
 }
 

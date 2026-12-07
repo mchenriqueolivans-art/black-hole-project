@@ -33,6 +33,7 @@ const pill=level=>`<span class="bh-aff-pill bh-aff-pill--${LEVELS[level].key}">$
 
 function referralsPage(session,{flash="",error=""}={}){
   const d=referrals.dashboard(session.userId);
+  const account=community.account(session.userId)||{};
   // Afiliados HH (Hermes + Hidra, 2026-12-06): código @discord, comissão a liberar e liberada.
   const hh=require("../../src/afiliados-hh").summary(session.userId);
   const base=String(config.publicBaseUrl||"").replace(/\/+$/,"");
@@ -44,32 +45,43 @@ function referralsPage(session,{flash="",error=""}={}){
     ?`<p class="bh-aff-small" data-aff-hold>Dá para sacar agora até ${h(money(withdrawable))}. Depósito só pode ser sacado ${h(referrals.holdDays())} dias depois; até lá, use no site.</p>`:"";
   const open=d.withdrawals.find(w=>w.status==="requested");
 
+  const who=u=>h(u||"Convidado");
   const avatar=(id,hash)=>community.avatarUrl({discord_id:id,avatar_hash:hash});
   const shareText="Bora jogar campeonatos na BLACK HOLE ESPORTS? Cria a conta pelo meu link: "+link;
   const R=referrals.AFFILIATE_REWARD;
 
-  // Escada (layout escolhido pelo dono, 2026-12-04): quanto você ganha por convidado em cada degrau.
-  // Bronze = convidado depositou R$ 20; Ferro / Ouro / Diamante = gasto dele em inscrições.
+  // Aba Convite (dono, 2026-12-06, layout 1 "Lista com bolinhas"): legenda dos 4 degraus e a lista dos
+  // convidados, cada um com as 4 bolinhas, o próximo prêmio e quanto já rendeu. Sem valores de inscrição.
+  const P=referrals.PLAYER_REWARD;
   const steps=[
-    {name:"Bronze",need:`depositou ${money(referrals.DEPOSIT_TRIGGER_CENTS)}`},
-    {name:"Ferro",need:"chegou em Ferro"},
-    {name:"Ouro",need:"chegou em Ouro"},
-    {name:"Diamante",need:"chegou em Diamante"}];
+    {key:"dep",name:"Depósito",need:`Depositou ${money(referrals.DEPOSIT_TRIGGER_CENTS)} na carteira`,you:R[0],him:0},
+    {key:"ferro",name:"Ferro",need:"Chegou no elo Ferro",you:R[1],him:P[0]},
+    {key:"ouro",name:"Ouro",need:"Chegou no elo Ouro",you:R[2],him:P[1]},
+    {key:"diamante",name:"Diamante",need:"Chegou no elo Diamante",you:R[3],him:P[2]}];
+  const stepIcon=(i,size)=>i===0?`<span class="bh-aff-depico" aria-hidden="true">R$</span>`:badge(i,size);
+  const legend=`<ul class="bh-aff-legend" role="list">${steps.map((st,i)=>`<li class="bh-aff-leg bh-aff-leg--${st.key}">${stepIcon(i,26)}
+      <span><b>${h(st.name)}</b><small>${h(st.need)}</small><em>você + ${h(money(st.you))}${st.him?` <i>· ele + ${h(money(st.him))}</i>`:""}</em></span></li>`).join("")}</ul>`;
+  const doneOf=u=>[!!u.deposited,u.level>=1,u.level>=2,u.level>=3];
+  const totalEarned=d.invited.reduce((n,u)=>n+(u.earned||0),0);
+  const inviteRow=u=>{
+    const done=doneOf(u);const next=done.indexOf(false);
+    const dots=steps.map((st,i)=>`<span class="bh-aff-dot bh-aff-dot--${st.key}${done[i]?" is-on":""}" title="${h(st.name)}">${done[i]?"✓":i+1}</span>`).join('<i class="bh-aff-dotline" aria-hidden="true"></i>');
+    return `<li class="bh-aff-inv">
+      <span class="bh-aff-inv-who"><img src="${h(avatar(u.discord_id,u.avatar_hash))}" alt="" width="34" height="34" loading="lazy" referrerpolicy="no-referrer"><span><b>${who(u.display_name||u.username)}</b><small>entrou ${h(day(u.referred_at))}</small></span></span>
+      <span class="bh-aff-dots" role="img" aria-label="${done.filter(Boolean).length} de 4 degraus">${dots}</span>
+      <span class="bh-aff-inv-next">${next<0?`<b class="is-gain">Completou todos os degraus</b>`:`Próximo: <b class="bh-aff-c--${steps[next].key}">${h(steps[next].name)}</b> <b class="is-gain">→ + ${h(money(steps[next].you))}</b>`}</span>
+      <b class="bh-aff-inv-total${u.earned?"":" is-zero"}">${cash(u.earned||0)}</b></li>`;
+  };
   const ladder=`<section class="bh-aff-card bh-aff-ladder" aria-labelledby="aff-nivel-title">
     <h2 class="bh-aff-ladder-title" id="aff-nivel-title">Quanto você ganha por convidado</h2>
-    <ol class="bh-aff-steps" role="list">
-      <li class="bh-aff-steps-line" aria-hidden="true"><i data-pct="100"></i></li>
-      ${steps.map((st,i)=>`<li class="bh-aff-step bh-aff-step--${LEVELS[i].key}">
-        ${badge(i,46)}<b>${h(st.name)}</b>
-        <span class="bh-aff-step-need">${h(st.need)}</span>
-        <span class="bh-aff-step-pay">+ ${h(money(R[i]))}</span>
-        <span class="bh-aff-step-count">${d.reached[i]} ${d.reached[i]===1?"convidado chegou":"convidados chegaram"}</span></li>`).join("")}
-    </ol>
+    ${legend}
+    <div class="bh-aff-invhead"><h3>Seus convidados <span>· ${d.invited.length}</span></h3><span>Já renderam <b>${cash(totalEarned)}</b></span></div>
+    ${d.invited.length?`<ul class="bh-aff-invlist" role="list">${d.invited.map(inviteRow).join("")}</ul>`
+      :`<p class="bh-aff-empty">Ninguém entrou pelo seu link ainda. Mande o link ou o QR code para os seus amigos.</p>`}
     <p class="bh-aff-small bh-aff-ladder-note">Cada convidado rende uma vez em cada degrau. Vale para quem criou a conta pelo seu link.</p>
   </section>`;
 
   // Movimentações (uma lista só): quem entrou pelo link, o que você ganhou e os saques. Sem o elo de cada um.
-  const who=u=>h(u||"Convidado");
   const rewardText=r=>r.kind==="deposit"?`${who(r.source_name)} depositou ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))} na carteira`
     :r.kind==="player"?`Prêmio de jogador: você chegou em ${h(LEVELS[r.level].name)}`
     :`${who(r.source_name)} chegou em ${h(LEVELS[r.level].name)}`;
@@ -93,7 +105,7 @@ function referralsPage(session,{flash="",error=""}={}){
     :`<p class="bh-aff-empty">Nada por aqui ainda. Divulgue o seu código ou o seu convite.</p>`;
   const filters=events.length?`<div class="bh-aff-filters" role="group" aria-label="Filtrar movimentações">
     <button type="button" class="bh-aff-chip is-on" data-aff-filter="todos" aria-pressed="true">Tudo <i>${events.length}</i></button>
-    <button type="button" class="bh-aff-chip" data-aff-filter="hh" aria-pressed="false">Hermes &amp; Hidra <i>${count("hh")}</i></button>
+    <button type="button" class="bh-aff-chip" data-aff-filter="hh" aria-pressed="false">Hermes <i>${count("hh")}</i></button>
     <button type="button" class="bh-aff-chip" data-aff-filter="convidado" aria-pressed="false">Convidados <i>${count("convidado")}</i></button>
     <button type="button" class="bh-aff-chip" data-aff-filter="ganho" aria-pressed="false">Ganhos <i>${count("ganho")}</i></button>
     <button type="button" class="bh-aff-chip" data-aff-filter="saque" aria-pressed="false">Saques <i>${count("saque")}</i></button></div>`:"";
@@ -118,14 +130,18 @@ function referralsPage(session,{flash="",error=""}={}){
     hh:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     convite:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
     movimentacoes:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'};
-  const TABS=[["painel","Painel"],["hh","Hermes & Hidra"],["convite","Convite"],["movimentacoes","Movimentações"]];
+  const TABS=[["painel","Painel"],["hh","Hermes"],["convite","Convite"],["movimentacoes","Movimentações"]];
   const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label],i)=>`<a href="#${id}" class="bh-aff-tab${i===0?" is-on":""}" data-aff-tab="${id}"${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span></a>`).join("")}</nav>`;
 
-  const parts=[["hh","Hermes & Hidra",hh.released],["conv","Convite",d.balance.earned],["wait","A liberar",hh.pending]];
+  const parts=[["hh","Hermes",hh.released],["conv","Convite",d.balance.earned],["wait","A liberar",hh.pending]];
   const total=parts.reduce((n,p)=>n+p[2],0);
   const chart=`<div class="bh-aff-chart" aria-label="De onde vêm os seus ganhos">
     <div class="bh-aff-chart-bar" aria-hidden="true">${total?parts.filter(p=>p[2]>0).map(p=>`<i class="is-${p[0]}" data-pct="${Math.max(2,Math.round(p[2]*100/total))}"></i>`).join(""):'<i class="is-empty" data-pct="100"></i>'}</div>
     <ul class="bh-aff-chart-legend" role="list">${parts.map(p=>`<li class="is-${p[0]}"><span>${h(p[1])}</span><b>${total?Math.round(p[2]*100/total):0}%</b></li>`).join("")}</ul></div>`;
+  // Ícones redondos dos números do Painel (layout 2, dono 2026-12-06).
+  const sic=p=>`<i class="bh-aff-sic" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${p}</svg></i>`;
+  const statIcon={hh:sic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),conv:sic('<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/>'),
+    pix:sic('<path d="M12 3l9 9-9 9-9-9z"/>'),paid:sic('<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3"/><path d="M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/>')};
   const body=`<div class="bh-aff has-dock" data-aff>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
@@ -136,11 +152,13 @@ function referralsPage(session,{flash="",error=""}={}){
     <section class="bh-aff-panel" id="painel" data-aff-panel aria-labelledby="aff-p1">
       <h2 class="bh-visually-hidden" id="aff-p1">Painel</h2>
       <div class="bh-aff-grid">
-        <section class="bh-aff-wallet" id="carteira" aria-labelledby="aff-saldo-title">
-          <div class="bh-aff-wallet-top"><span class="bh-aff-eyebrow" id="aff-saldo-title">Saldo</span>
-            <button type="button" class="bh-aff-eye" data-aff-eye aria-pressed="false" aria-label="Esconder saldo" title="Esconder saldo">${eye}</button></div>
+        <section class="bh-aff-wallet bh-aff-bank" id="carteira" aria-labelledby="aff-saldo-title">
+          <div class="bh-aff-wallet-top"><span class="bh-aff-chip-card" aria-hidden="true"></span>
+            <span class="bh-aff-bank-brand"><b aria-hidden="true">BLACK HOLE</b><button type="button" class="bh-aff-eye" data-aff-eye aria-pressed="false" aria-label="Esconder saldo" title="Esconder saldo">${eye}</button></span></div>
+          <span class="bh-aff-eyebrow" id="aff-saldo-title">Saldo disponível</span>
           <b class="bh-aff-balance">${cash(d.balance.available)}</b>
-          <span class="bh-aff-wallet-sub">disponível${d.balance.pending?` · <span class="bh-aff-pending">${cash(d.balance.pending,"+ ")} a liberar</span>`:""}</span>
+          <span class="bh-aff-bank-name">${h(String(account.display_name||account.username||"").toUpperCase())}</span>
+          ${d.balance.pending?`<span class="bh-aff-wallet-sub"><span class="bh-aff-pending">${cash(d.balance.pending,"+ ")} a liberar</span></span>`:""}
           <div class="bh-aff-wallet-actions">
             ${open?`<span class="bh-aff-wait">Saque de ${cash(open.amount_cents)} em andamento</span>`
               :`<button type="button" class="bh-aff-cta" data-bh-open="aff-saque"${minOk?"":" disabled"}>Sacar via Pix</button>`}
@@ -150,13 +168,13 @@ function referralsPage(session,{flash="",error=""}={}){
         </section>
         <section class="bh-aff-card" aria-label="Ganhos por fonte">
           ${chart}
-          <div class="bh-aff-stats bh-aff-stats--4">
-            <div><span>Hermes &amp; Hidra</span><b>${cash(hh.released)}</b></div>
-            <div><span>Convite</span><b>${cash(d.balance.earned)}</b></div>
-            <div><span>Em saque</span><b>${cash(d.balance.requested)}</b></div>
-            <div><span>Já recebido</span><b>${cash(d.balance.paid)}</b></div>
+          <div class="bh-aff-stats bh-aff-stats--4 bh-aff-stats--ic">
+            <div class="is-hh">${statIcon.hh}<span>Hermes</span><b>${cash(hh.released)}</b></div>
+            <div class="is-conv">${statIcon.conv}<span>Convite</span><b>${cash(d.balance.earned)}</b></div>
+            <div class="is-wait">${statIcon.pix}<span>Em saque</span><b>${cash(d.balance.requested)}</b></div>
+            <div class="is-paid">${statIcon.paid}<span>Já recebido</span><b>${cash(d.balance.paid)}</b></div>
           </div>
-          ${how("O saldo junta o que você ganha com o seu código (Hermes &amp; Hidra) e com o convite.","Comissão de venda fica <b>a liberar</b> por 7 dias. Se a compra for reembolsada, ela não entra.",`Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.`)}
+          ${how("O saldo junta o que você ganha com o seu código do Hermes e com o convite.","Comissão de venda fica <b>a liberar</b> por 7 dias. Se a compra for reembolsada, ela não entra.",`Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.`)}
         </section>
       </div>
     </section>
@@ -172,10 +190,10 @@ function referralsPage(session,{flash="",error=""}={}){
     <section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="aff-p2">
       <div class="bh-aff-grid">
         <section class="bh-aff-wallet bh-aff-code" aria-labelledby="aff-p2">
-          <span class="bh-aff-eyebrow" id="aff-p2">Seu código · Hermes &amp; Hidra</span>
+          <span class="bh-aff-eyebrow" id="aff-p2">Seu código · Hermes</span>
           <b class="bh-aff-codebig">@${h(hh.code)}</b>
           <span class="bh-aff-wallet-sub">quem compra com ele ganha desconto</span>
-          ${copyBox("aff-hh-link",hhLink,"Seu link do Hermes e do Hidra")}
+          ${copyBox("aff-hh-link",hhLink,"Seu link do Hermes")}
           <div class="bh-aff-shares">
             <a class="bh-aff-sh bh-aff-sh--wa" href="https://wa.me/?text=${encodeURIComponent(hhText)}" target="_blank" rel="noopener noreferrer" data-aff-wa="hh">${shareIcon.wa}WhatsApp</a>
             <button type="button" class="bh-aff-sh" data-aff-msg="hh">${shareIcon.msg}<span>Copiar mensagem</span></button>
@@ -193,12 +211,11 @@ function referralsPage(session,{flash="",error=""}={}){
           <div class="bh-aff-direct">
             <span class="bh-aff-eyebrow">Links diretos</span>
             ${copyBox("aff-hh-hermes",hhLink,"Link do Hermes")}
-            ${copyBox("aff-hh-hidra",hhLink+"?ir=hidra","Link do Hidra")}
           </div>
           <details class="bh-aff-how bh-aff-msgbox"><summary>Minha mensagem</summary>
-            <textarea class="bh-input" id="aff-msg" rows="3" maxlength="300" aria-label="Mensagem padrão do Hermes e Hidra" data-aff-default-msg="hh">${h(hhText)}</textarea>
+            <textarea class="bh-input" id="aff-msg" rows="3" maxlength="300" aria-label="Mensagem padrão do Hermes" data-aff-default-msg="hh">${h(hhText)}</textarea>
             <p>Fica salva neste aparelho. O link entra sozinho.</p></details>
-          ${how("Compartilhe o link ou o código. Quem compra o Hermes com ele ganha desconto e você ganha comissão em toda compra.","Na 1ª compra de cada pessoa você ganha também <b>+10 dias de Hermes</b>.","Organizador que comprar o Hidra por você: avise a staff com o seu código.","A comissão libera 7 dias depois da compra.")}
+          ${how("Compartilhe o link ou o código. Quem compra o Hermes com ele ganha desconto e você ganha comissão em toda compra.","Na 1ª compra de cada pessoa você ganha também <b>+10 dias de Hermes</b>.","A comissão libera 7 dias depois da compra.")}
         </section>
       </div>
     </section>
@@ -215,7 +232,7 @@ function referralsPage(session,{flash="",error=""}={}){
             <a class="bh-aff-sh" href="/overlay">${shareIcon.live}Overlays</a>
           </div>
           <input type="hidden" value="${h(shareText)}" data-aff-text="convite">
-          ${how("Quem cria a conta pelo seu link vira seu convidado.",`Você ganha <b>${h(money(R[0]))}</b> quando ele deposita ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))}, e <b>${h(money(R[1]))}</b>, <b>${h(money(R[2]))}</b> e <b>${h(money(R[3]))}</b> quando chega em Ferro, Ouro e Diamante.`,"O QR e os overlays também levam o seu código do Hermes &amp; Hidra.")}
+          ${how("Quem cria a conta pelo seu link vira seu convidado.",`Você ganha <b>${h(money(R[0]))}</b> quando ele deposita ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))}, e <b>${h(money(R[1]))}</b>, <b>${h(money(R[2]))}</b> e <b>${h(money(R[3]))}</b> quando chega em Ferro, Ouro e Diamante.`,"O QR e os overlays também levam o seu código do Hermes.")}
         </section>
         ${ladder}
       </div>
