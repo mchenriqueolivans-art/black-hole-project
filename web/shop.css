@@ -799,9 +799,13 @@
 .bh-cs-scene.is-open .bh-cs-sv{--v:1}
 .bh-cs-scene.is-open .bh-cs-sv-wheel picture{animation:bh-sv-unlock2 1s .1s cubic-bezier(.5,0,.3,1) both}
 @keyframes bh-sv-unlock2{from{transform:rotate(140deg)}to{transform:rotate(420deg)}}
-.bh-cs-sv .bh-ad--img img{filter:drop-shadow(0 0 8px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+/* cor da raridade também no cofre da roleta (antes ficava sempre dourado) */
+.bh-cs-sv{--tf:saturate(1)}
+.bh-cs-sv.bh-bx--comum{--tf:grayscale(1) brightness(1.15) contrast(1.05)}.bh-cs-sv.bh-bx--incomum{--tf:hue-rotate(95deg) saturate(1.1)}
+.bh-cs-sv.bh-bx--rara{--tf:hue-rotate(185deg) saturate(1.2)}.bh-cs-sv.bh-bx--epica{--tf:hue-rotate(235deg) saturate(1.1)}
+.bh-cs-sv .bh-ad--img img{filter:var(--tf) drop-shadow(0 0 8px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
 .bh-cs-scene.is-unlock .bh-cs-sv .bh-ad--img img{animation:bh-sv-pulse .7s ease-in-out infinite alternate}
-@keyframes bh-sv-pulse{from{filter:drop-shadow(0 0 6px var(--c)) brightness(1)}to{filter:drop-shadow(0 0 22px var(--hi)) brightness(1.25)}}
+@keyframes bh-sv-pulse{from{filter:var(--tf) drop-shadow(0 0 6px var(--c)) brightness(1)}to{filter:var(--tf) drop-shadow(0 0 22px var(--hi)) brightness(1.25)}}
 .bh-cs-sv-ring,.bh-cs-sv-glow{position:absolute;left:50.1%;top:75%;border-radius:50%;pointer-events:none}
 .bh-cs-sv-glow{display:none}
 .bh-cs-sv-ring{width:22rem;height:22rem;margin:-11rem 0 0 -11rem;z-index:-1;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--hi) 75%,transparent) 0 3deg,transparent 3deg 18deg);-webkit-mask:radial-gradient(closest-side,transparent 38%,#000 46%,transparent 92%);mask:radial-gradient(closest-side,transparent 38%,#000 46%,transparent 92%);filter:blur(1.5px);animation:bh-sv-rot 9s linear infinite;opacity:var(--v)}
