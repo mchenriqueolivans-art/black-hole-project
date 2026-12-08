@@ -764,34 +764,32 @@
 @keyframes bh-fall{0%,100%{transform:translateY(-10px)}50%{transform:translateY(10px)}}
 .bh-cs-scene[data-state="idle"] .bh-ad--split .bh-ad-top{animation:bh-flut .18s ease-in-out infinite alternate}
 @keyframes bh-flut{to{transform:scale(1.015,.988)}}
-/* abrir (0,65 s): o paraquedas se solta e sobe, o cofre some e reaparece no centro girando com a roleta */
-.bh-cs-scene[data-state="suck"] .bh-cs-crate{animation:none}
-.bh-cs-scene[data-state="suck"] .bh-ad--split .bh-ad-sway{animation:none}
-.bh-cs-scene[data-state="suck"] .bh-ad-top{animation:bh-o-top .6s cubic-bezier(.5,0,.9,.5) forwards}
-@keyframes bh-o-top{30%{transform:translateY(-3%)}100%{transform:translateY(-120%) rotate(-8deg) scale(.85);opacity:0}}
-.bh-cs-scene[data-state="suck"] .bh-ad-bot{animation:bh-o-bot .6s ease-in forwards}
-@keyframes bh-o-bot{100%{transform:translateY(-10%) scale(.9);opacity:0}}
-.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:17rem}
+/* abrir (0,3 s): o airdrop inteiro (com paraquedas) vai para o centro e o volante começa a girar com a roleta */
+.bh-cs-scene[data-state="suck"] .bh-cs-crate{animation:bh-o-fade .3s ease-in forwards}
+@keyframes bh-o-fade{to{opacity:0;transform:scale(.96)}}
+.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:19rem}
+
 .bh-cs-scene.is-fx .bh-cs-flash{animation-delay:0s}
 
 .bh-cs-scene[data-state="suck"] .bh-cs-stage{align-items:center}
 
 /* durante a roleta: o cofre fica no centro e o volante gira junto com a roleta (JS), brilhando mais quanto mais rápido */
-.bh-cs-sv{display:none;position:absolute;left:50%;top:50%;width:26rem;margin:-19.24rem 0 0 -13rem;pointer-events:none;--v:1}
+.bh-cs-sv{display:none;position:absolute;left:50%;top:50%;width:19rem;margin:-9.5rem 0 0 -9.5rem;pointer-events:none;--v:1}
+.bh-cs-sv-base{display:block}.bh-cs-sv-wheel{position:absolute;inset:0}
 .bh-cs-scene[data-state="spin"] .bh-cs-sv:not([hidden]){display:block;transform-origin:50% 74%;animation:bh-sv-in .45s cubic-bezier(.2,.8,.3,1) both}
-@keyframes bh-sv-in{from{transform:translateY(-12%) scale(.8);opacity:0}}
+@keyframes bh-sv-in{from{transform:scale(.94);opacity:0}}
 /* prêmio caiu: zoom no cofre, treme e estoura */
 .bh-cs-reel{transition:opacity .35s}
 .bh-cs-scene.is-open .bh-cs-reel{opacity:0}
 .bh-cs-scene.is-open .bh-cs-sv:not([hidden]){animation:bh-sv-zoom 1.25s cubic-bezier(.4,0,.6,1) forwards}
-@keyframes bh-sv-zoom{0%{transform:none}55%{transform:translateY(18%) scale(2.1)}62%{transform:translateY(18%) scale(2.1) translateX(-1.5%)}66%{transform:translateY(18%) scale(2.12) translateX(1.5%)}
-  70%{transform:translateY(18%) scale(2.14) translateX(-2%);filter:brightness(1.6)}74%{transform:translateY(18%) scale(2.16) translateX(2%)}80%{transform:translateY(18%) scale(2.2);filter:brightness(2.4)}
-  100%{transform:translateY(18%) scale(3.2);filter:brightness(7) blur(6px);opacity:0}}
+@keyframes bh-sv-zoom{0%{transform:none}55%{transform:translateY(-20%) scale(2.1)}62%{transform:translateY(-20%) scale(2.1) translateX(-1.5%)}66%{transform:translateY(-20%) scale(2.12) translateX(1.5%)}
+  70%{transform:translateY(-20%) scale(2.14) translateX(-2%);filter:brightness(1.6)}74%{transform:translateY(-20%) scale(2.16) translateX(2%)}80%{transform:translateY(-20%) scale(2.2);filter:brightness(2.4)}
+  100%{transform:translateY(-20%) scale(3.2);filter:brightness(7) blur(6px);opacity:0}}
 .bh-cs-scene.is-open .bh-cs-sv-ring{animation-duration:.35s}
 .bh-cs-sv .bh-ad--img::before{display:none}
-.bh-cs-sv picture{display:block;transform-origin:50% 74%;clip-path:circle(25.5% at 50% 74%)}
+.bh-cs-sv picture{display:block}.bh-cs-sv-wheel picture{transform-origin:50% 74%;clip-path:circle(25.5% at 50% 74%)}
 .bh-cs-sv .bh-ad--img img{filter:drop-shadow(0 0 calc(6px + var(--v) * 24px) var(--c)) brightness(calc(1 + var(--v) * .5))}
 .bh-cs-sv-ring,.bh-cs-sv-glow{position:absolute;left:50%;top:74%;border-radius:50%;pointer-events:none}
-.bh-cs-sv-glow{width:22rem;height:22rem;margin:-11rem 0 0 -11rem;background:radial-gradient(closest-side,color-mix(in srgb,var(--hi) 60%,transparent),color-mix(in srgb,var(--c) 30%,transparent) 50%,transparent);opacity:calc(.35 + var(--v) * .65)}
-.bh-cs-sv-ring{width:17rem;height:17rem;margin:-8.5rem 0 0 -8.5rem;background:conic-gradient(from 0deg,transparent,var(--hi),transparent 25%,#fff,transparent 50%,var(--hi),transparent 75%,#fff,transparent);-webkit-mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);animation:bh-sv-rot 1.2s linear infinite;opacity:calc(.3 + var(--v) * .7);filter:drop-shadow(0 0 8px var(--hi))}
+.bh-cs-sv-glow{width:17rem;height:17rem;margin:-8.5rem 0 0 -8.5rem;background:radial-gradient(closest-side,color-mix(in srgb,var(--hi) 60%,transparent),color-mix(in srgb,var(--c) 30%,transparent) 50%,transparent);opacity:calc(.35 + var(--v) * .65)}
+.bh-cs-sv-ring{width:12.5rem;height:12.5rem;margin:-6.25rem 0 0 -6.25rem;background:conic-gradient(from 0deg,transparent,var(--hi),transparent 25%,#fff,transparent 50%,var(--hi),transparent 75%,#fff,transparent);-webkit-mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);animation:bh-sv-rot 1.2s linear infinite;opacity:calc(.3 + var(--v) * .7);filter:drop-shadow(0 0 8px var(--hi))}
 @keyframes bh-sv-rot{to{transform:rotate(-360deg)}}

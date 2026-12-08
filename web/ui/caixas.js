@@ -103,7 +103,7 @@
     var won=pick(box),N=50,STOP=42;
     scene.removeAttribute("data-rar");
     view("suck");S.suck();
-    later(650,function(){
+    later(320,function(){
       track.innerHTML="";track.classList.remove("is-run");track.style.transform="translateX(0)";
       for(var k=0;k<N;k++){var t=tile(k===STOP?won:pick(box));if(k===STOP)t.classList.add("is-win");track.appendChild(t);}
       view("spin");
@@ -114,7 +114,7 @@
         var T=8200;
         spinAnim=track.animate([{transform:"translateX(0)"},{transform:"translateX("+target+"px)"}],{duration:T,easing:"cubic-bezier(.33,1,.68,1)",fill:"forwards"});
         later(T+200,abrirCofre);
-        var last=-1,svEl=modal.querySelector('[data-bx-sv="'+box.id+'"]'),svPic=svEl&&svEl.querySelector("picture"),lastX=0;
+        var last=-1,svEl=modal.querySelector('[data-bx-sv="'+box.id+'"]'),svPic=svEl&&svEl.querySelector(".bh-cs-sv-wheel picture"),lastX=0;
         (function loop(){
           var x=new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
           var idx=Math.floor((center-x)/w);if(idx!==last){if(last!==-1)S.tick();last=idx;}
@@ -126,7 +126,7 @@
       function abrirCofre(){
         cancelAnimationFrame(raf);
         scene.classList.add("is-open");
-        var sv=modal.querySelector('[data-bx-sv="'+box.id+'"] picture');
+        var sv=modal.querySelector('[data-bx-sv="'+box.id+'"] .bh-cs-sv-wheel picture');
         if(sv){var a0=parseFloat((sv.style.transform.match(/-?[\d.]+/)||[0])[0]);sv.animate([{transform:"rotate("+a0+"deg)"},{transform:"rotate("+(a0+200)+"deg)"}],{duration:900,delay:250,easing:"cubic-bezier(.5,0,.3,1)",fill:"forwards"});}
         [350,520,690,860].forEach(function(ms){later(ms,S.tick);});
         later(1250,reveal);
