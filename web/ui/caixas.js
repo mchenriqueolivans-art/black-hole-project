@@ -75,14 +75,14 @@
     state=v;scene.setAttribute("data-state",v);
     list.hidden=v!=="idle";reel.hidden=v!=="spin";win.hidden=v!=="won";
     go.disabled=v==="spin"||v==="suck";
-    title.textContent=v==="suck"?"Abrindo…":v==="spin"?"Girando…":v==="won"?"Você ganhou!":"Abrir caixa";
-    goLabel.textContent=(v==="won"?"Abrir outra · ":"Abrir caixa · ")+box.price;
+    title.textContent=v==="suck"?"Abrindo…":v==="spin"?"Girando…":v==="won"?"Você ganhou!":"Abrir airdrop";
+    goLabel.textContent=(v==="won"?"Abrir outro · ":"Abrir airdrop · ")+box.price;
   }
   function show(id){
     box=D.boxes.filter(function(b){return b.id===id;})[0];if(!box)return;clear();
     scene.className="bh-cs-scene bh-bx--"+id;scene.removeAttribute("data-rar");
     [].forEach.call(modal.querySelectorAll("[data-bx-crate]"),function(el){el.hidden=el.getAttribute("data-bx-crate")!==id;});
-    sub.innerHTML="";sub.appendChild(document.createTextNode("Abrir "));var b=document.createElement("b");b.textContent="Caixa "+box.name;sub.appendChild(b);
+    sub.innerHTML="";sub.appendChild(document.createTextNode("Abrir "));var b=document.createElement("b");b.textContent="Airdrop "+box.name;sub.appendChild(b);
     grid.innerHTML="";items(box).forEach(function(i){grid.appendChild(tile(i));});
     legend.innerHTML="";Object.keys(box.odds).forEach(function(r){var s=document.createElement("span");s.className="bh-cs-lg bh-it-r-"+r;s.textContent=D.rar[r].name+" "+box.odds[r]+"%";legend.appendChild(s);});
     view("idle");
@@ -128,6 +128,12 @@
       });
     });
   }
+  // vitrine: clicar num airdrop de baixo mostra em cima o que pode vir e as chances
+  root.addEventListener("click",function(e){
+    var pk=e.target.closest("[data-ad-pick]");if(!pk)return;var id=pk.getAttribute("data-ad-pick");
+    [].forEach.call(root.querySelectorAll("[data-ad-pick]"),function(x){x.setAttribute("aria-pressed",x===pk?"true":"false");});
+    [].forEach.call(root.querySelectorAll("[data-ad-hero]"),function(x){x.hidden=x.getAttribute("data-ad-hero")!==id;});
+  });
   root.addEventListener("click",function(e){var b=e.target.closest("[data-bx-open]");if(!b)return;show(b.getAttribute("data-bx-open"));if(!modal.open)modal.showModal();});
   go.addEventListener("click",spin);
   modal.addEventListener("click",function(e){if(e.target.closest("[data-bx-close]")){clear();modal.close();}});

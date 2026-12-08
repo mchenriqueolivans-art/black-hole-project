@@ -35,7 +35,7 @@ function itemArt(it){
   if(it.k==="bn")return `<span class="bh-it-bn"></span>`;
   if(it.k==="fr")return `<span class="bh-it-fr"><span></span></span>`;
   if(it.k==="nm")return `<span class="bh-it-nm">VOID</span>`;
-  return `<span class="bh-it-hm"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64" loading="lazy"><em>${h(it.tag)}</em></span>`;
+  return `<span class="bh-it-hm"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64"><em>${h(it.tag)}</em></span>`;
 }
 function tile(it,i,extra=""){
   return `<div class="bh-it bh-it--${i} bh-it-r-${it.r}${extra}" data-it="${i}"><div class="bh-it-art">${itemArt(it)}</div><b>${h(it.t)}</b><small>${h(it.n)}</small></div>`;
@@ -68,6 +68,58 @@ function crate(b,uid){
 <rect x="336" y="120" width="10" height="44" rx="5" fill="none" stroke="#0b0716" stroke-opacity=".6" stroke-width="5"/></svg>`;
 }
 
+/** Airdrop (dono, 2026-12-07, "Airdrop · Gravado no metal"): paraquedas em gomos + caixa blindada com o logo
+ *  da BLACK HOLE gravado e a borda acesa na cor da raridade. Sem style inline (CSP). */
+function airdrop(b,uid){
+  const u=`${b.id}-${uid}`,lg=assetUrl("images/icone-blackhole-192.png");
+  let seed=b.price+uid.length*7;const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
+  const stars=Array.from({length:18},()=>`<circle cx="${(4+rnd()*192).toFixed(1)}" cy="${(4+rnd()*192).toFixed(1)}" r="${(.4+rnd()).toFixed(2)}" fill="#fff" opacity="${(.3+rnd()*.7).toFixed(2)}"/>`).join("");
+  const sp=(x,y,r,o=1)=>`<path d="M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}z" fill="#fff" opacity="${o}"/>`;
+  const panels=[0,1,2,3,4,5].map(i=>`<path d="M${100+(i-3)*22} 64Q${(100+(i-2.5)*22).toFixed(0)} ${i===2||i===3?20:30} ${100+(i-2)*22} 64Z" fill="${i%2?b.hi:b.c}" opacity="${i%2?.95:.85}"/>`).join("");
+  return `<svg class="bh-ad" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="av-${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.hi}"/><stop offset=".35" stop-color="${b.c}"/><stop offset="1" stop-color="${b.dk}"/></linearGradient>
+<linearGradient id="am-${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="${b.hi}"/><stop offset="1" stop-color="${b.c}"/></linearGradient>
+<linearGradient id="ac-${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.hi}"/><stop offset="1" stop-color="${b.dk}"/></linearGradient>
+<linearGradient id="ab-${u}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${b.hi}" stop-opacity=".9"/><stop offset="1" stop-color="${b.hi}" stop-opacity="0"/></linearGradient>
+<radialGradient id="an-${u}"><stop offset="0" stop-color="${b.c}" stop-opacity=".55"/><stop offset=".6" stop-color="${b.dk}" stop-opacity=".25"/><stop offset="1" stop-color="${b.dk}" stop-opacity="0"/></radialGradient>
+<filter id="as-${u}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<filter id="ak-${u}"><feFlood flood-color="#000"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+<filter id="ae-${u}"><feFlood flood-color="${b.hi}"/><feComposite in2="SourceAlpha" operator="in" result="c"/><feMorphology in="SourceAlpha" operator="erode" radius="1.2" result="e"/><feComposite in="c" in2="e" operator="out" result="o"/><feGaussianBlur in="o" stdDeviation="1" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="o"/></feMerge></filter></defs>
+<circle cx="100" cy="110" r="90" fill="url(#an-${u})"/>${stars}
+<path d="M86 152 70 200H130L114 152Z" fill="url(#ab-${u})" opacity=".22" filter="url(#as-${u})"/>
+<g class="bh-ad-sway">
+<path d="M34 64Q100 -4 166 64Z" fill="url(#ac-${u})"/>${panels}<path d="M34 64Q100 -4 166 64" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/>
+<path d="M34 64Q60 58 78 64Q100 56 122 64Q140 58 166 64" fill="none" stroke="${b.dk}" stroke-width="2"/>
+<path d="M34 64 76 120M78 64 86 120M122 64 114 120M166 64 124 120" stroke="#fff" stroke-opacity=".65"/>
+<rect x="68" y="116" width="64" height="58" rx="6" fill="#150e22"/><rect x="68" y="116" width="64" height="58" rx="6" fill="url(#av-${u})" opacity=".55"/>
+<rect x="68" y="116" width="64" height="58" rx="6" fill="none" stroke="url(#am-${u})" stroke-width="3.5"/>
+<rect x="64" y="112" width="72" height="7" rx="2" fill="url(#am-${u})"/><rect x="64" y="171" width="72" height="7" rx="2" fill="url(#am-${u})"/>
+<rect x="68" y="116" width="6" height="58" fill="url(#am-${u})" opacity=".8"/><rect x="126" y="116" width="6" height="58" fill="url(#am-${u})" opacity=".8"/>
+<image href="${lg}" x="76" y="122" width="48" height="48" filter="url(#ak-${u})"/><image href="${lg}" x="77" y="122" width="46" height="46" filter="url(#ae-${u})"/>
+<circle cx="126" cy="110" r="3.5" fill="#fff"/><circle class="bh-ad-beacon" cx="126" cy="110" r="8" fill="${b.hi}" opacity=".6" filter="url(#as-${u})"/></g>
+${sp(30,100,4)}${sp(176,130,3.5)}${sp(170,20,3,.7)}</svg>`;
+}
+
+/** Painel de cima: a caixa escolhida, o que pode vir e as chances de cada item. */
+function heroPanel(b,first){
+  const rs=["c","r","e","l","x"].filter(r=>b.odds[r]);
+  const its=POOL.map((it,i)=>({it,i})).filter(o=>b.odds[o.it.r]);
+  const per=r=>{const n=POOL.filter(i=>i.r===r).length;const v=b.odds[r]/n;return (v>=1?v.toFixed(v%1?1:0):v.toFixed(2)).replace(".",",");};
+  return `<section class="bh-adh bh-bx--${b.id}" data-ad-hero="${b.id}"${first?"":" hidden"} aria-label="Airdrop ${h(b.name)}">
+    <div class="bh-adh-art">${airdrop(b,"h")}</div>
+    <div class="bh-adh-info">
+      <span class="bh-bx-tag">${h(b.name)}</span>
+      <h4>Airdrop ${h(b.name)}</h4>
+      <div class="bh-adh-odds">${rs.map(r=>`<span class="bh-cs-lg bh-it-r-${r}">${h(RAR[r].name)} <b>${b.odds[r]}%</b></span>`).join("")}</div>
+      <div class="bh-adh-items">${its.map(o=>`<div class="bh-adh-it">${tile(o.it,o.i)}<em>${per(o.it.r)}%</em></div>`).join("")}</div>
+      <button type="button" class="bh-bx-btn bh-adh-go" data-bx-open="${b.id}">Abrir · ${h(price(b.price))}</button>
+    </div>
+  </section>`;
+}
+function tierCard(b,first){
+  return `<li><button type="button" class="bh-adt bh-bx--${b.id}" data-ad-pick="${b.id}" aria-pressed="${first?"true":"false"}">${airdrop(b,"t")}<b>${h(b.name)}</b></button></li>`;
+}
+
 function boxCard(b){
   const rs=["c","r","e","l","x"].filter(r=>b.odds[r]);
   const top=topItem(b);
@@ -85,15 +137,16 @@ function boxesSection(){
   const data=JSON.stringify({rar:RAR,pool:POOL.map(i=>({t:i.t,n:i.n,r:i.r})),boxes:BOXES.map(b=>({id:b.id,name:b.name,price:price(b.price),odds:b.odds}))});
   return `<h3 class="bh-shop-sub" id="caixas">Pacotes e caixas</h3>
   <div class="bh-bxs" data-bx-root>
-    <p class="bh-bxs-note"><span>Prévia</span> Abrir agora mostra só uma demonstração, sem cobrança. Chances sempre visíveis · sem dinheiro dentro · item repetido vira fragmento ✦.</p>
-    <ul class="bh-bxs-grid" role="list">${BOXES.map(boxCard).join("")}</ul>
+    <p class="bh-bxs-note"><span>Prévia</span> Escolha um airdrop embaixo para ver o que pode vir e as chances. Abrir é só demonstração, sem cobrança · sem dinheiro dentro · item repetido vira fragmento ✦.</p>
+    <div class="bh-adh-wrap">${BOXES.map((b,i)=>heroPanel(b,i===BOXES.length-1)).join("")}</div>
+    <ul class="bh-adts" role="list" aria-label="Escolha o airdrop">${BOXES.map((b,i)=>tierCard(b,i===BOXES.length-1)).join("")}</ul>
     <script type="application/json" data-bx-data>${data.replace(/</g,"\\u003c")}</script>
   </div>
   <dialog class="bh-cs" data-bx-modal aria-labelledby="bh-cs-t">
     <div class="bh-cs-scene" data-bx-scene>
       <i class="bh-cs-floor" aria-hidden="true"></i><i class="bh-cs-stars" aria-hidden="true"></i><i class="bh-cs-rays" aria-hidden="true"></i>
-      <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir caixa</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button></header>
-      <div class="bh-cs-stage"><div class="bh-cs-hole" aria-hidden="true"><i class="bh-cs-hole-glow"></i><i class="bh-cs-hole-disk"></i><i class="bh-cs-hole-core"></i><i class="bh-cs-hole-ring"></i></div>${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${crate(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
+      <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir airdrop</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button></header>
+      <div class="bh-cs-stage"><div class="bh-cs-hole" aria-hidden="true"><i class="bh-cs-hole-glow"></i><i class="bh-cs-hole-disk"></i><i class="bh-cs-hole-core"></i><i class="bh-cs-hole-ring"></i></div>${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdrop(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
       <div class="bh-cs-body">
         <div class="bh-cs-list" data-bx-list>
           <div class="bh-cs-bar"><span>✦ Item repetido vira fragmento · a barra colorida é a raridade</span><span class="bh-cs-legend" data-bx-legend></span></div>
@@ -103,7 +156,7 @@ function boxesSection(){
         <div class="bh-cs-win" data-bx-win hidden><div class="bh-cs-win-tile" data-bx-wintile></div><span class="bh-cs-win-r" data-bx-winr></span><small>iria para Meus itens</small></div>
       </div>
       <footer class="bh-cs-foot">
-        <button type="button" class="bh-cs-open" data-bx-go><span aria-hidden="true">🔓</span><span><b data-bx-golabel>Abrir caixa</b><small>Prévia · sem cobrança</small></span></button>
+        <button type="button" class="bh-cs-open" data-bx-go><span aria-hidden="true">🔓</span><span><b data-bx-golabel>Abrir airdrop</b><small>Prévia · sem cobrança</small></span></button>
         <i class="bh-cs-sep" aria-hidden="true"></i>
         <button type="button" class="bh-cs-close" data-bx-close>Fechar</button>
       </footer>

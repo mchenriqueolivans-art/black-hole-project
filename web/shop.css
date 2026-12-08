@@ -670,3 +670,31 @@
 .bh-cs-scene[data-state="won"][data-rar="l"] .bh-cs-win-tile,.bh-cs-scene[data-state="won"][data-rar="x"] .bh-cs-win-tile{animation:bh-cs-born .9s cubic-bezier(.2,1.6,.4,1),bh-cs-float 3s 1s ease-in-out infinite}
 @keyframes bh-cs-float{50%{transform:translateY(-8px)}}
 .bh-cs-track .bh-it.is-win .bh-it-art{transition:box-shadow .3s}
+/* ---- Airdrop (dono, 2026-12-07): vitrine com a caixa escolhida em cima (o que pode vir + chances) e as 5 embaixo, sem preço ---- */
+.bh-ad{display:block;width:100%;height:auto;overflow:visible}
+.bh-ad-sway{transform-box:view-box;transform-origin:100px 20px;animation:bh-ad-sway 3s ease-in-out infinite}
+@keyframes bh-ad-sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.bh-ad-beacon{animation:bh-ad-blink 1.2s steps(2,jump-none) infinite}
+@keyframes bh-ad-blink{50%{opacity:.1}}
+.bh-adh{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:1.6rem;align-items:center;padding:1.4rem 1.6rem;border-radius:1.5rem;
+  border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:radial-gradient(45% 70% at 22% 50%,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%),linear-gradient(180deg,#0b0818,#030207)}
+.bh-adh[hidden]{display:none}
+.bh-adh-art{max-width:22rem;justify-self:center;width:100%}
+.bh-adh-info{display:flex;flex-direction:column;gap:.7rem;min-width:0}
+.bh .bh-adh h4{margin:0;font-size:clamp(1.6rem,2.6vw,2.4rem);font-weight:900;font-stretch:118%;line-height:1}
+.bh-adh-odds{display:flex;flex-wrap:wrap;gap:.9rem}
+.bh-adh-odds b{color:#fff}
+.bh-adh-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.8rem,1fr));gap:.6rem}
+.bh-adh-it{position:relative}
+.bh-adh-it>em{position:absolute;top:.35rem;right:.35rem;padding:.05rem .4rem;border-radius:999px;background:rgba(5,3,10,.8);color:#fff;font-style:normal;font-size:.66rem;font-weight:900}
+.bh-adh-go{width:auto;align-self:flex-start;min-width:14rem;margin-top:.3rem}
+.bh-adts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8rem;margin:0;padding:0;list-style:none}
+.bh-adt{width:100%;display:flex;flex-direction:column;align-items:center;gap:.4rem;padding:.9rem .6rem 1rem;border-radius:1.2rem;cursor:pointer;font:inherit;color:#fff;
+  border:1.5px solid var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 40%,transparent),var(--dk) 55%,#0b0716);opacity:.7;transition:opacity .2s,transform .2s,box-shadow .2s}
+.bh-adt .bh-ad{width:min(9rem,90%)}
+.bh-adt b{font-size:.95rem;color:var(--hi)}
+.bh-adt:hover{opacity:1;transform:translateY(-3px)}
+.bh-adt[aria-pressed="true"]{opacity:1;box-shadow:0 0 0 2px var(--hi),0 18px 40px -16px var(--c)}
+.bh-adt:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.bh-cs-crate{width:min(20rem,50vw,calc(100vh - 31rem));margin-top:4.5rem}
+@media (max-width:900px){.bh-adh{grid-template-columns:1fr}.bh-adts{grid-template-columns:repeat(3,minmax(0,1fr))}}
