@@ -137,28 +137,41 @@
   function rn(a,b){return a+Math.random()*(b-a);}
   function stars(n){for(var i=0;i<n;i++)mk("bh-fx-st",{left:rn(0,100).toFixed(1)+"%",top:rn(0,75).toFixed(1)+"%","--z":rn(1,2.6).toFixed(1)+"px","animation-delay":"-"+rn(0,4).toFixed(1)+"s","animation-duration":rn(2,5).toFixed(1)+"s"});}
   var BUILD={
-    1:function(){stars(90);var c=mk("bh-fx-ctr");mk("bh-fx-halo",null,c);var d=mk("bh-fx-disk",null,c);mk("",null,d);mk("bh-fx-ring",null,c);mk("bh-fx-core",null,c);},
     2:function(){mk("bh-fx-glow");var c=mk("bh-fx-ctr"),cols=["#fff","#c4b5fd","var(--hi)","#a5f3fc"];
       for(var i=0;i<180;i++)mk("bh-fx-ln",{"--a":rn(0,360).toFixed(0)+"deg","--lc":cols[i%4],"animation-delay":"-"+rn(0,1.6).toFixed(2)+"s","animation-duration":rn(.9,1.8).toFixed(2)+"s"},c);},
-    3:function(){stars(80);mk("bh-fx-au bh-fx-a3");mk("bh-fx-au bh-fx-a1");mk("bh-fx-au bh-fx-a2");},
-    4:function(){mk("bh-fx-sky");stars(50);mk("bh-fx-sun");var f=mk("bh-fx-fl");mk("bh-fx-gr",null,f);mk("bh-fx-hz");},
     5:function(){mk("bh-fx-sk5");stars(120);for(var i=0;i<34;i++)mk("bh-fx-mt",{left:rn(10,130).toFixed(0)+"%",top:rn(-30,30).toFixed(0)+"%",width:rn(120,260).toFixed(0)+"px","animation-delay":"-"+rn(0,4).toFixed(1)+"s","animation-duration":rn(1.6,3.4).toFixed(1)+"s"});},
-    6:function(){stars(40);mk("bh-fx-nb");for(var i=0;i<150;i++){var z=rn(2,7).toFixed(1)+"px";mk("bh-fx-du",{left:rn(0,100).toFixed(1)+"%","--x":rn(-80,80).toFixed(0)+"px",width:z,height:z,"animation-delay":"-"+rn(0,8).toFixed(1)+"s","animation-duration":rn(5,10).toFixed(1)+"s"});}},
-    7:function(){for(var i=1;i<=4;i++)mk("bh-fx-bm bh-fx-b"+i);mk("bh-fx-flr");mk("bh-fx-fog");mk("bh-fx-fog bh-fx-fog2");},
-    8:function(){mk("bh-fx-hx");stars(40);var c=mk("bh-fx-ctr");mk("bh-fx-ob",null,c);mk("bh-fx-ob bh-fx-ob2",null,c);for(var i=0;i<5;i++)mk("bh-fx-rg",{"animation-delay":"-"+(i*.6).toFixed(1)+"s"},c);},
     9:function(){mk("bh-fx-sk9");for(var i=0;i<12;i++)mk("bh-fx-cd",{left:rn(-10,90).toFixed(0)+"%",width:rn(220,480).toFixed(0)+"px",height:rn(90,160).toFixed(0)+"px",opacity:rn(.25,.6).toFixed(2),"animation-delay":"-"+rn(0,5).toFixed(1)+"s","animation-duration":rn(3,6).toFixed(1)+"s"});
       for(var j=0;j<40;j++)mk("bh-fx-sl",{left:rn(0,100).toFixed(1)+"%",height:rn(80,200).toFixed(0)+"px","animation-delay":"-"+rn(0,1).toFixed(2)+"s"});},
-    10:function(){stars(110);var g=mk("bh-fx-gx");mk("bh-fx-gx1",null,g);mk("bh-fx-gx2",null,g);mk("bh-fx-cg");}
+    11:function(){mk("bh-fx-pl bh-fx-pl1");mk("bh-fx-pl bh-fx-pl2");mk("bh-fx-pl bh-fx-pl3");for(var i=0;i<3;i++)mk("bh-fx-nbu",{left:rn(-10,60).toFixed(0)+"%","animation-delay":"-"+(i*6).toFixed(0)+"s"});wind(14);},
+    12:function(){mk("bh-fx-glow");var c=mk("bh-fx-ctr");for(var r=0;r<6;r++)mk("bh-fx-tr",{"animation-delay":"-"+(r*.5).toFixed(1)+"s"},c);
+      var cols=["#fff","var(--hi)","var(--c)","#c4b5fd","#a5f3fc"];for(var i=0;i<200;i++)mk("bh-fx-ln bh-fx-ln2",{"--a":rn(0,360).toFixed(0)+"deg","--lc":cols[i%5],"animation-delay":"-"+rn(0,1.2).toFixed(2)+"s","animation-duration":rn(.6,1.3).toFixed(2)+"s"},c);mk("bh-fx-vig");},
+    13:function(){mk("bh-fx-pl bh-fx-pl1");mk("bh-fx-side");var cols=["#fff","var(--hi)","#c4b5fd","var(--c)"];
+      for(var i=0;i<80;i++)mk("bh-fx-vs",{left:rn(0,100).toFixed(1)+"%",height:rn(80,320).toFixed(0)+"px","--lc":cols[i%4],"animation-delay":"-"+rn(0,1.2).toFixed(2)+"s","animation-duration":rn(.45,1.2).toFixed(2)+"s"});wind(16);},
+    14:function(){mk("bh-fx-sk5");mk("bh-fx-pl bh-fx-pl1");mk("bh-fx-pl bh-fx-pl2");
+      for(var i=0;i<42;i++){var big=i<6;mk("bh-fx-mu"+(big?" bh-fx-mu--big":""),{left:rn(-40,90).toFixed(0)+"%",width:(big?rn(380,560):rn(160,320)).toFixed(0)+"px","animation-delay":"-"+rn(0,4).toFixed(1)+"s","animation-duration":(big?rn(2.2,3.2):rn(1.1,2.2)).toFixed(1)+"s"});}},
+    15:function(){mk("bh-fx-sk15");mk("bh-fx-pl bh-fx-pl3");var c=mk("bh-fx-ctr");mk("bh-fx-bow",null,c);mk("bh-fx-bow bh-fx-bow2",null,c);
+      for(var i=0;i<60;i++)mk("bh-fx-fire",{"--x":rn(-170,170).toFixed(0)+"px",height:rn(60,200).toFixed(0)+"px","animation-delay":"-"+rn(0,.9).toFixed(2)+"s","animation-duration":rn(.35,.9).toFixed(2)+"s"},c);},
+    16:function(){mk("bh-fx-sk16");mk("bh-fx-sun16");clouds(8,"bh-fx-cl bh-fx-cl--far",[90,200],[6,9]);clouds(7,"bh-fx-cl bh-fx-cl--mid",[200,380],[3,5]);clouds(5,"bh-fx-cl bh-fx-cl--near",[420,700],[1.6,2.6]);wind(18);},
+    17:function(){mk("bh-fx-sk17");stars(90);mk("bh-fx-moon");clouds(7,"bh-fx-cl bh-fx-cl--night",[220,420],[4,7]);clouds(5,"bh-fx-cl bh-fx-cl--night bh-fx-cl--near",[420,700],[1.8,3]);wind(14);},
+    18:function(){mk("bh-fx-sk18");clouds(14,"bh-fx-cl bh-fx-cl--thick",[400,900],[2.2,4]);mk("bh-fx-mist");wind(20);},
+    19:function(){mk("bh-fx-sk19");clouds(10,"bh-fx-cl bh-fx-cl--storm",[300,700],[2,4]);mk("bh-fx-bolt");mk("bh-fx-flash");for(var i=0;i<70;i++)mk("bh-fx-rain",{left:rn(0,100).toFixed(1)+"%","animation-delay":"-"+rn(0,.6).toFixed(2)+"s","animation-duration":rn(.3,.6).toFixed(2)+"s"});},
+    20:function(){mk("bh-fx-sk20");mk("bh-fx-pl bh-fx-pl1");var c=mk("bh-fx-ctr");for(var r=0;r<5;r++)mk("bh-fx-ar",{"animation-delay":"-"+(r*.7).toFixed(1)+"s"},c);
+      for(var i=0;i<40;i++)mk("bh-fx-vs",{left:rn(0,100).toFixed(1)+"%",height:rn(60,200).toFixed(0)+"px","--lc":i%2?"var(--hi)":"#c4b5fd","animation-delay":"-"+rn(0,1.2).toFixed(2)+"s","animation-duration":rn(.6,1.4).toFixed(2)+"s"});}
   };
+  function clouds(n,cls,w,d){for(var i=0;i<n;i++){var ww=rn(w[0],w[1]);mk(cls,{left:(rn(-25,100)).toFixed(0)+"%",width:ww.toFixed(0)+"px",height:(ww*rn(.3,.45)).toFixed(0)+"px","animation-delay":"-"+rn(0,d[1]).toFixed(2)+"s","animation-duration":rn(d[0],d[1]).toFixed(2)+"s"});}}
+  function wind(n){for(var i=0;i<n;i++){var side=i%2?1:-1;mk("bh-fx-wd",{left:"calc(var(--fx) + "+(side*rn(90,260)).toFixed(0)+"px)",height:rn(50,140).toFixed(0)+"px","animation-delay":"-"+rn(0,.8).toFixed(2)+"s","animation-duration":rn(.35,.8).toFixed(2)+"s"});}}
   // centro do efeito = onde está o airdrop
   function center(){var cr=modal.querySelector("[data-bx-crate]:not([hidden])"),sr=scene.getBoundingClientRect();if(!cr||!sr.width)return;
     var r=cr.getBoundingClientRect();if(!r.width)return;scene.style.setProperty("--fx",(r.left+r.width/2-sr.left).toFixed(0)+"px");scene.style.setProperty("--fy",(r.top+r.height*.62-sr.top).toFixed(0)+"px");}
   function fundo(n){n=String(n);if(!BUILD[n])n="0";fxBox.innerHTML="";scene.setAttribute("data-fundo",n);if(fSel.value!==n)fSel.value=n;if(BUILD[n])BUILD[n]();
     try{localStorage.setItem("bh-cs-fundo",n);}catch(e){}requestAnimationFrame(center);}
-  var fIni="1";try{fIni=localStorage.getItem("bh-cs-fundo")||"1";}catch(e){}
+  var aSel=$("[data-bx-abre]"),aIni="1";try{aIni=localStorage.getItem("bh-cs-abre")||"1";}catch(e){}aSel.value=aIni;
+  function abre(n){scene.setAttribute("data-abre",n);try{localStorage.setItem("bh-cs-abre",n);}catch(e){}}
+  aSel.addEventListener("change",function(){abre(aSel.value);});
+  var fIni="11";try{fIni=localStorage.getItem("bh-cs-fundo")||"11";}catch(e){}
   fSel.addEventListener("change",function(){fundo(fSel.value);});
   window.addEventListener("resize",function(){if(modal.open)center();});
-  var _show=show;show=function(id){_show(id);scene.setAttribute("data-fundo",fSel.value||fIni);if(!fxBox.firstChild&&fIni!=="0")fundo(fIni);requestAnimationFrame(center);};
+  var _show=show;show=function(id){_show(id);scene.setAttribute("data-abre",aSel.value);scene.setAttribute("data-fundo",fSel.value||fIni);if(!fxBox.firstChild&&fIni!=="0")fundo(fIni);requestAnimationFrame(center);};
   // vitrine: clicar num airdrop de baixo mostra em cima o que pode vir e as chances
   root.addEventListener("click",function(e){
     var all=e.target.closest("[data-ad-all]");
