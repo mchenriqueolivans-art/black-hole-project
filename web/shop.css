@@ -727,3 +727,14 @@
 .bh-adh .bh-it b{font-size:.72rem}
 .bh-adh-odds b{font-weight:400}
 .bh-adt b{font-size:1rem}
+
+/* Airdrop em imagem (teste do cofre do ChatGPT). A cor da raridade vem de filtro sobre a arte dourada. */
+.bh-ad--img{position:relative;aspect-ratio:1}
+.bh-ad--img::before{content:"";position:absolute;inset:12% 8% 0;border-radius:50%;background:radial-gradient(closest-side,var(--c),transparent);opacity:.45;filter:blur(18px)}
+.bh-ad--img .bh-ad-sway{position:relative;display:block;transform-origin:50% 8%}
+.bh-ad--img img{display:block;width:100%;height:auto;filter:drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-bx--comum .bh-ad--img img{filter:grayscale(1) brightness(1.15) contrast(1.05) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-bx--incomum .bh-ad--img img{filter:hue-rotate(95deg) saturate(1.1) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-bx--rara .bh-ad--img img{filter:hue-rotate(185deg) saturate(1.2) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-bx--epica .bh-ad--img img{filter:hue-rotate(235deg) saturate(1.1) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-cs-crate .bh-ad--img{width:78%;margin:2.5rem auto 0}

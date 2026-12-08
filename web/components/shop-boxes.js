@@ -73,6 +73,13 @@ function crate(b,uid){
 
 /** Airdrop (dono, 2026-12-07, "Airdrop · Gravado no metal"): paraquedas em gomos + caixa blindada com o logo
  *  da BLACK HOLE gravado e a borda acesa na cor da raridade. Sem style inline (CSP). */
+/** Arte do airdrop em teste (dono, 2026-12-08, "vamos usar o 1 só para fazer um teste"): cofre de volante com
+ *  paraquedas gerado no ChatGPT. Para voltar à versão anterior (SVG gravado no metal), troque ARTE para "svg". */
+const ARTE="imagem";
+function airdropArt(b,uid){
+  if(ARTE!=="imagem")return airdrop(b,uid);
+  return `<span class="bh-ad bh-ad--img" aria-hidden="true"><span class="bh-ad-sway"><img src="${assetUrl("images/airdrop-cofre.webp")}" alt="" width="640" height="640" decoding="async"></span></span>`;
+}
 function airdrop(b,uid){
   const u=`${b.id}-${uid}`,lg=assetUrl("images/icone-blackhole-192.png");
   let seed=b.price+uid.length*7;const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
@@ -112,7 +119,7 @@ function heroPanel(b,first){
   const SHOW=6;
   const per=r=>{const n=POOL.filter(i=>i.r===r).length;const v=b.odds[r]/n;return (v>=1?v.toFixed(v%1?1:0):v.toFixed(2)).replace(".",",");};
   return `<section class="bh-adh bh-bx--${b.id}" data-ad-hero="${b.id}"${first?"":" hidden"} aria-label="Airdrop ${h(b.name)}">
-    <div class="bh-adh-art">${airdrop(b,"h")}</div>
+    <div class="bh-adh-art">${airdropArt(b,"h")}</div>
     <div class="bh-adh-info">
       <span class="bh-bx-tag">${h(b.name)}</span>
       <h4>Airdrop ${h(b.name)}</h4>
@@ -124,7 +131,7 @@ function heroPanel(b,first){
   </section>`;
 }
 function tierCard(b,first){
-  return `<li><button type="button" class="bh-adt bh-bx--${b.id}" data-ad-pick="${b.id}" aria-pressed="${first?"true":"false"}">${airdrop(b,"t")}<b>${h(b.name)}</b></button></li>`;
+  return `<li><button type="button" class="bh-adt bh-bx--${b.id}" data-ad-pick="${b.id}" aria-pressed="${first?"true":"false"}">${airdropArt(b,"t")}<b>${h(b.name)}</b></button></li>`;
 }
 
 function boxCard(b){
@@ -153,7 +160,7 @@ function boxesSection(){
     <div class="bh-cs-scene" data-bx-scene>
       <i class="bh-cs-floor" aria-hidden="true"></i><i class="bh-cs-stars" aria-hidden="true"></i><i class="bh-cs-rays" aria-hidden="true"></i>
       <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir airdrop</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button></header>
-      <div class="bh-cs-stage"><div class="bh-cs-hole" aria-hidden="true"><i class="bh-cs-hole-glow"></i><i class="bh-cs-hole-disk"></i><i class="bh-cs-hole-core"></i><i class="bh-cs-hole-ring"></i></div>${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdrop(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
+      <div class="bh-cs-stage"><div class="bh-cs-hole" aria-hidden="true"><i class="bh-cs-hole-glow"></i><i class="bh-cs-hole-disk"></i><i class="bh-cs-hole-core"></i><i class="bh-cs-hole-ring"></i></div>${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdropArt(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
       <div class="bh-cs-body">
         <div class="bh-cs-list" data-bx-list>
           <div class="bh-cs-bar"><span>✦ Item repetido vira fragmento · a barra colorida é a raridade</span><span class="bh-cs-legend" data-bx-legend></span></div>
