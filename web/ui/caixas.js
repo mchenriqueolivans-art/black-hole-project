@@ -111,16 +111,12 @@
         var w=track.children[0].getBoundingClientRect().width+12,center=reel.getBoundingClientRect().width/2;
         // onde a seta para dentro do item ganho: quase sempre perto de uma borda, para ninguém adivinhar antes da hora
         var base=center-(STOP*w+w/2),mode=Math.random(),off,kf,T=7600+Math.random()*1600,e1=(.18+Math.random()*.1).toFixed(2);
-        if(mode<.4)off=-(0.36+Math.random()*.07)*w;          // para colado na borda do próximo item (quase passa)
-        else if(mode<.7)off=(0.36+Math.random()*.07)*w;      // passa raspando para dentro do item
-        else off=-(Math.random()-.5)*w*.5;                   // volta: entra no próximo e escorrega de volta
+        if(mode<.45)off=-(0.36+Math.random()*.07)*w;         // para colado na borda do próximo item (quase passa)
+        else if(mode<.85)off=(0.36+Math.random()*.07)*w;     // passa raspando para dentro do item
+        else off=(Math.random()-.5)*w*.4;                    // às vezes para perto do meio
         var target=base+off;
         // suspense: desacelera até quase parar; o tempo e a curva mudam a cada abertura
-        if(mode>=.7){ // passa da borda e volta devagar para o item certo
-          var over=base-(0.62+Math.random()*.2)*w;
-          kf=[{transform:"translateX(0)",easing:"cubic-bezier("+e1+",1,.6,1)"},{transform:"translateX("+over+"px)",offset:.86,easing:"cubic-bezier(.45,0,.4,1)"},{transform:"translateX("+target+"px)",offset:1}];
-          T+=900;
-        }else kf=[{transform:"translateX(0)",easing:"cubic-bezier("+e1+",1,.6,1)"},{transform:"translateX("+target+"px)"}];
+        kf=[{transform:"translateX(0)",easing:"cubic-bezier("+e1+",1,.6,1)"},{transform:"translateX("+target+"px)"}];
         spinAnim=track.animate(kf,{duration:T,fill:"forwards"});
         // nos últimos 3 s, enquanto o prêmio vem chegando, o cofre começa a destrancar devagar
         later(T-3000,function(){scene.classList.add("is-unlock");[0,900,1600,2150,2600].forEach(function(ms){later(ms,S.tick);});});
