@@ -69,6 +69,7 @@ const PUBLIC_FILES=Object.freeze({
   "fonts/overlay/bebas-neue.woff2":"font/woff2",
   "fonts/overlay/press-start-2p.woff2":"font/woff2",
   "fonts/overlay/audiowide.woff2":"font/woff2",
+  "fonts/sora-latin.woff2":"font/woff2", // Loja · Airdrops (dono, 2026-12-08: Audiowide + Sora)
   "fonts/overlay/playfair-display.woff2":"font/woff2",
   "fonts/overlay/permanent-marker.woff2":"font/woff2",
   "fonts/overlay/russo-one.woff2":"font/woff2",

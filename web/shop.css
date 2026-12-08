@@ -716,3 +716,14 @@
 .bh-it-vale b{font-size:1.1rem;line-height:1}
 .bh-it-ex{position:absolute;left:.3rem;bottom:.35rem;z-index:2;padding:.05rem .35rem;border-radius:4px;background:rgba(250,204,21,.92);color:#1a1203;font-size:.5rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
 .bh-cs-win-tile .bh-it-nome{font-size:2.4rem}
+
+/* Fontes dos Airdrops (dono, 2026-12-08, modelo 8): Audiowide nos títulos, Sora nos textos */
+@font-face{font-family:"BH Audiowide";src:url("/fonts/overlay/audiowide.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"BH Sora";src:url("/fonts/sora-latin.woff2") format("woff2");font-weight:100 800;font-display:swap}
+.bh-bxs,.bh-cs{font-family:"BH Sora",system-ui,sans-serif}
+.bh .bh-adh h4,.bh-adh .bh-bx-tag,.bh-adt b,.bh-adh-go,.bh-adh-odds b,.bh-adh-it em,.bh-adh .bh-it b,.bh .bh-cs-head h2,.bh-cs-open b,.bh-cs-win-r,.bh-cs-win-tile .bh-it b,.bh-adh-all{font-family:"BH Audiowide","BH Sora",system-ui,sans-serif;font-weight:400}
+.bh .bh-adh h4{font-size:clamp(1.8rem,2.8vw,2.6rem);font-stretch:normal;letter-spacing:.01em;line-height:1.05;background:linear-gradient(90deg,var(--hi),#fff,var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bh-adh .bh-bx-tag{letter-spacing:.3em}
+.bh-adh .bh-it b{font-size:.72rem}
+.bh-adh-odds b{font-weight:400}
+.bh-adt b{font-size:1rem}

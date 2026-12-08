@@ -25,9 +25,9 @@ const POOL=[
 const BOXES=[
   {id:"comum",name:"Comum",price:100,c:"#6b7280",hi:"#e5e7eb",dk:"#374151",odds:{c:75,r:22,e:3}},
   {id:"incomum",name:"Incomum",price:500,c:"#16a34a",hi:"#86efac",dk:"#14532d",odds:{c:50,r:38,e:10,l:2}},
-  {id:"rara",name:"Rara",price:1000,c:"#2563eb",hi:"#93c5fd",dk:"#1e3a8a",odds:{c:25,r:45,e:24,l:6}},
-  {id:"epica",name:"Épica",price:1500,c:"#9333ea",hi:"#e9d5ff",dk:"#4c1d95",odds:{r:40,e:42,l:16,x:2}},
-  {id:"lendaria",name:"Lendária",price:2000,c:"#d97706",hi:"#fde68a",dk:"#78350f",odds:{e:52,l:46,x:2}}
+  {id:"rara",name:"Raro",price:1000,c:"#2563eb",hi:"#93c5fd",dk:"#1e3a8a",odds:{c:25,r:45,e:24,l:6}},
+  {id:"epica",name:"Épico",price:1500,c:"#9333ea",hi:"#e9d5ff",dk:"#4c1d95",odds:{r:40,e:42,l:16,x:2}},
+  {id:"lendaria",name:"Lendário",price:2000,c:"#d97706",hi:"#fde68a",dk:"#78350f",odds:{e:52,l:46,x:2}}
 ];
 const price=c=>money(c).replace(",00","");
 const topItem=b=>{const rs=Object.keys(b.odds);const best=["x","l","e","r","c"].find(r=>rs.includes(r));const its=POOL.filter(i=>i.r===best);return its[its.length-1];};
