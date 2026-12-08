@@ -173,7 +173,7 @@ function boxesSection(){
           <div class="bh-cs-grid" data-bx-grid></div>
         </div>
         <div class="bh-cs-reel" data-bx-reel hidden><div class="bh-cs-track" data-bx-track></div><i class="bh-cs-mark" aria-hidden="true"></i></div>
-        <div class="bh-cs-win" data-bx-win hidden>${BOXES.map(b=>`<span class="bh-cs-vault bh-bx--${b.id}" data-bx-vault="${b.id}" aria-hidden="true">${vaultArt()}</span>`).join("")}<div class="bh-cs-win-tile" data-bx-wintile></div><span class="bh-cs-win-r" data-bx-winr></span><small>iria para Meus itens</small></div>
+        <div class="bh-cs-win" data-bx-win hidden><div class="bh-cs-win-tile" data-bx-wintile></div><span class="bh-cs-win-r" data-bx-winr></span><small>iria para Meus itens</small></div>
       </div>
       <footer class="bh-cs-foot">
         <button type="button" class="bh-cs-open" data-bx-go><span aria-hidden="true">🔓</span><span><b data-bx-golabel>Abrir airdrop</b><small>Prévia · sem cobrança</small></span></button>

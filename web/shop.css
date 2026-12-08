@@ -764,42 +764,30 @@
 @keyframes bh-fall{0%,100%{transform:translateY(-10px)}50%{transform:translateY(10px)}}
 .bh-cs-scene[data-state="idle"] .bh-ad--split .bh-ad-top{animation:bh-flut .18s ease-in-out infinite alternate}
 @keyframes bh-flut{to{transform:scale(1.015,.988)}}
-/* abrir: zoom no cofre (dura o estado "suck", 1,3 s) */
+/* abrir (0,65 s): o paraquedas se solta e sobe, o cofre some e reaparece no centro girando com a roleta */
 .bh-cs-scene[data-state="suck"] .bh-cs-crate{animation:none}
 .bh-cs-scene[data-state="suck"] .bh-ad--split .bh-ad-sway{animation:none}
-.bh-cs-scene[data-state="suck"] .bh-cs-crate :is(.bh-ad,.bh-ad-top,.bh-ad--split>i){animation-duration:1.25s;animation-fill-mode:forwards;animation-timing-function:linear}
-.bh-cs-scene[data-state="suck"] .bh-ad--split{animation-name:bh-o-zoom;transform-origin:50% 73%;animation-timing-function:cubic-bezier(.6,0,.9,.6)}
-@keyframes bh-o-zoom{0%{transform:none}15%{transform:scale(.92)}100%{transform:scale(5.5);filter:brightness(3)}}
-.bh-ad--split>.bh-ad-fxa{left:27%;right:27%;top:54%;aspect-ratio:1;border-radius:50%;background:conic-gradient(from 0deg,transparent,var(--hi),transparent 30%,#fff,transparent 60%,var(--hi),transparent);-webkit-mask:radial-gradient(closest-side,transparent 55%,#000 62%,transparent 75%);mask:radial-gradient(closest-side,transparent 55%,#000 62%,transparent 75%)}
-.bh-cs-scene[data-state="suck"] .bh-ad-fxa{animation-name:bh-o-ring}
-@keyframes bh-o-ring{0%{opacity:0;transform:rotate(0)}30%{opacity:1}100%{opacity:1;transform:rotate(900deg)}}
-.bh-ad--split>.bh-ad-fxb{left:-40%;right:-40%;top:20%;bottom:-40%;border-radius:50%;background:radial-gradient(closest-side,#fff,color-mix(in srgb,var(--hi) 70%,transparent) 35%,transparent)}
-.bh-cs-scene[data-state="suck"] .bh-ad-fxb{animation-name:bh-o-flash}
-@keyframes bh-o-flash{0%,75%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:scale(1.4)}}
+.bh-cs-scene[data-state="suck"] .bh-ad-top{animation:bh-o-top .6s cubic-bezier(.5,0,.9,.5) forwards}
+@keyframes bh-o-top{30%{transform:translateY(-3%)}100%{transform:translateY(-120%) rotate(-8deg) scale(.85);opacity:0}}
+.bh-cs-scene[data-state="suck"] .bh-ad-bot{animation:bh-o-bot .6s ease-in forwards}
+@keyframes bh-o-bot{100%{transform:translateY(-10%) scale(.9);opacity:0}}
 .bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:17rem}
-/* prêmio: o cofre aparece grande, o volante gira destrancando, estoura em luz e o item sai lá de dentro */
-.bh-cs-win{position:relative;isolation:isolate}
-.bh-cs-vault{position:absolute;left:50%;top:7.2rem;width:30rem;margin:-22.2rem 0 0 -15rem;z-index:-1;pointer-events:none}
-.bh-cs-vault[hidden]{display:none}
-.bh-cs-vault .bh-ad--img::before{display:none}
-.bh-cs-vault picture{display:block;transform-origin:50% 74%;clip-path:circle(25.5% at 50% 74%)}
-.bh-cs-scene[data-state="won"] .bh-cs-vault{animation:bh-v-pop .95s cubic-bezier(.5,0,.8,.4) forwards}
-.bh-cs-scene[data-state="won"] .bh-cs-vault picture{animation:bh-v-turn .6s cubic-bezier(.5,0,.3,1) forwards}
-@keyframes bh-v-turn{0%{transform:rotate(0)}100%{transform:rotate(180deg)}}
-@keyframes bh-v-pop{0%{transform:scale(1.15);opacity:0}10%{transform:none;opacity:1}62%{transform:none;filter:none}66%{transform:translateX(-4px)}70%{transform:translateX(4px);filter:brightness(1.8)}
-  100%{transform:scale(1.9);opacity:0;filter:brightness(6) blur(6px)}}
-.bh-cs-scene[data-state="won"] .bh-cs-win-tile,.bh-cs-scene[data-state="won"][data-rar="l"] .bh-cs-win-tile,.bh-cs-scene[data-state="won"][data-rar="x"] .bh-cs-win-tile{animation:bh-cs-born .7s .68s cubic-bezier(.2,1.6,.4,1) both}
-.bh-cs-scene[data-state="won"][data-rar="l"] .bh-cs-win-tile,.bh-cs-scene[data-state="won"][data-rar="x"] .bh-cs-win-tile{animation:bh-cs-born .9s .68s cubic-bezier(.2,1.6,.4,1) both,bh-cs-float 3s 1.7s ease-in-out infinite}
-.bh-cs-scene[data-state="won"] .bh-cs-win>:is(span:not(.bh-cs-vault),small){animation:bh-v-in .4s 1s both}
-@keyframes bh-v-in{from{opacity:0;transform:translateY(6px)}}
 .bh-cs-scene.is-fx .bh-cs-flash{animation-delay:0s}
-.bh-cs-scene[data-state="won"] .bh-cs-rays{transition-delay:.68s}
+
 .bh-cs-scene[data-state="suck"] .bh-cs-stage{align-items:center}
 
-/* durante a roleta: o cofre volta do zoom e o volante gira junto com a roleta (JS), brilhando mais quanto mais rápido */
+/* durante a roleta: o cofre fica no centro e o volante gira junto com a roleta (JS), brilhando mais quanto mais rápido */
 .bh-cs-sv{display:none;position:absolute;left:50%;top:50%;width:26rem;margin:-19.24rem 0 0 -13rem;pointer-events:none;--v:1}
-.bh-cs-scene[data-state="spin"] .bh-cs-sv:not([hidden]){display:block;animation:bh-sv-in .55s cubic-bezier(.2,.8,.3,1) both}
-@keyframes bh-sv-in{from{transform:scale(3.2);opacity:0;filter:brightness(3)}}
+.bh-cs-scene[data-state="spin"] .bh-cs-sv:not([hidden]){display:block;transform-origin:50% 74%;animation:bh-sv-in .45s cubic-bezier(.2,.8,.3,1) both}
+@keyframes bh-sv-in{from{transform:translateY(-12%) scale(.8);opacity:0}}
+/* prêmio caiu: zoom no cofre, treme e estoura */
+.bh-cs-reel{transition:opacity .35s}
+.bh-cs-scene.is-open .bh-cs-reel{opacity:0}
+.bh-cs-scene.is-open .bh-cs-sv:not([hidden]){animation:bh-sv-zoom 1.25s cubic-bezier(.4,0,.6,1) forwards}
+@keyframes bh-sv-zoom{0%{transform:none}55%{transform:translateY(18%) scale(2.1)}62%{transform:translateY(18%) scale(2.1) translateX(-1.5%)}66%{transform:translateY(18%) scale(2.12) translateX(1.5%)}
+  70%{transform:translateY(18%) scale(2.14) translateX(-2%);filter:brightness(1.6)}74%{transform:translateY(18%) scale(2.16) translateX(2%)}80%{transform:translateY(18%) scale(2.2);filter:brightness(2.4)}
+  100%{transform:translateY(18%) scale(3.2);filter:brightness(7) blur(6px);opacity:0}}
+.bh-cs-scene.is-open .bh-cs-sv-ring{animation-duration:.35s}
 .bh-cs-sv .bh-ad--img::before{display:none}
 .bh-cs-sv picture{display:block;transform-origin:50% 74%;clip-path:circle(25.5% at 50% 74%)}
 .bh-cs-sv .bh-ad--img img{filter:drop-shadow(0 0 calc(6px + var(--v) * 24px) var(--c)) brightness(calc(1 + var(--v) * .5))}

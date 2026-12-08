@@ -83,7 +83,6 @@
     scene.className="bh-cs-scene bh-bx--"+id;scene.removeAttribute("data-rar");
     [].forEach.call(modal.querySelectorAll("[data-bx-crate]"),function(el){el.hidden=el.getAttribute("data-bx-crate")!==id;});
     [].forEach.call(modal.querySelectorAll("[data-bx-sv]"),function(el){el.hidden=el.getAttribute("data-bx-sv")!==id;});
-    [].forEach.call(modal.querySelectorAll("[data-bx-vault]"),function(el){el.hidden=el.getAttribute("data-bx-vault")!==id;});
     sub.innerHTML="";sub.appendChild(document.createTextNode("Abrir "));var b=document.createElement("b");b.textContent="Airdrop "+box.name;sub.appendChild(b);
     grid.innerHTML="";items(box).forEach(function(i){grid.appendChild(tile(i));});
     legend.innerHTML="";Object.keys(box.odds).forEach(function(r){var s=document.createElement("span");s.className="bh-cs-lg bh-it-r-"+r;s.textContent=D.rar[r].name+" "+box.odds[r]+"%";legend.appendChild(s);});
@@ -104,7 +103,7 @@
     var won=pick(box),N=50,STOP=42;
     scene.removeAttribute("data-rar");
     view("suck");S.suck();
-    later(1300,function(){
+    later(650,function(){
       track.innerHTML="";track.classList.remove("is-run");track.style.transform="translateX(0)";
       for(var k=0;k<N;k++){var t=tile(k===STOP?won:pick(box));if(k===STOP)t.classList.add("is-win");track.appendChild(t);}
       view("spin");
@@ -114,7 +113,7 @@
         // suspense: um só movimento que vai desacelerando até quase parar (os últimos 2 ou 3 itens passam bem devagar)
         var T=8200;
         spinAnim=track.animate([{transform:"translateX(0)"},{transform:"translateX("+target+"px)"}],{duration:T,easing:"cubic-bezier(.33,1,.68,1)",fill:"forwards"});
-        later(T+250,reveal);
+        later(T+200,abrirCofre);
         var last=-1,svEl=modal.querySelector('[data-bx-sv="'+box.id+'"]'),svPic=svEl&&svEl.querySelector("picture"),lastX=0;
         (function loop(){
           var x=new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
@@ -123,16 +122,22 @@
           raf=requestAnimationFrame(loop);
         })();
       });});
-      // o prêmio abre dentro do cofre: o volante gira (clac clac), o cofre estoura e o item sai lá de dentro
-      function reveal(){
+      // o prêmio caiu: zoom no cofre, o volante gira destrancando (clac clac) e o cofre estoura com o item saindo de dentro
+      function abrirCofre(){
         cancelAnimationFrame(raf);
+        scene.classList.add("is-open");
+        var sv=modal.querySelector('[data-bx-sv="'+box.id+'"] picture');
+        if(sv){var a0=parseFloat((sv.style.transform.match(/-?[\d.]+/)||[0])[0]);sv.animate([{transform:"rotate("+a0+"deg)"},{transform:"rotate("+(a0+200)+"deg)"}],{duration:900,delay:250,easing:"cubic-bezier(.5,0,.3,1)",fill:"forwards"});}
+        [350,520,690,860].forEach(function(ms){later(ms,S.tick);});
+        later(1250,reveal);
+      }
+      function reveal(){
         var r=D.pool[won].r;
         scene.setAttribute("data-rar",r);
         winTile.innerHTML="";var t=tile(won);t.classList.add("is-big");winTile.appendChild(t);
         winR.textContent=D.rar[r].name;winR.className="bh-cs-win-r bh-it-r-"+r;
-        view("won");
-        [80,230,380,520].forEach(function(ms){later(ms,S.tick);});
-        later(680,function(){burst(r);S.boom(r);S.chord(r);scene.classList.remove("is-fx");void scene.offsetWidth;scene.classList.add("is-fx");});
+        scene.classList.remove("is-open");view("won");
+        burst(r);S.boom(r);S.chord(r);scene.classList.remove("is-fx");void scene.offsetWidth;scene.classList.add("is-fx");
       }
     });
   }
