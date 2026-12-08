@@ -69,6 +69,7 @@ const PUBLIC_FILES=Object.freeze({
   "fonts/overlay/bebas-neue.woff2":"font/woff2",
   "fonts/overlay/press-start-2p.woff2":"font/woff2",
   "fonts/overlay/audiowide.woff2":"font/woff2",
+  "fonts/sora-latin.woff2":"font/woff2", // Loja · Airdrops (dono, 2026-12-08: Audiowide + Sora)
   "fonts/overlay/playfair-display.woff2":"font/woff2",
   "fonts/overlay/permanent-marker.woff2":"font/woff2",
   "fonts/overlay/russo-one.woff2":"font/woff2",
@@ -131,6 +132,8 @@ const PUBLIC_FILES=Object.freeze({
   "images/hidra-anticheater.webp":"image/webp",
   "images/hidra-emblema.webp":"image/webp",
   "images/hermes-logo.webp":"image/webp",
+  "images/airdrop-cofre.webp":"image/webp",
+  "images/airdrop-cofre.avif":"image/avif",
   "images/award-medal.png":"image/png",
   "images/player-award-mvp.png":"image/png",
   "images/player-award-sup.png":"image/png",
