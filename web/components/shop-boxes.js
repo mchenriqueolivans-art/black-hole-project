@@ -83,6 +83,9 @@ function airdropArt(b,uid){
   if(uid==="m")return `<span class="bh-ad bh-ad--img bh-ad--split" aria-hidden="true"><span class="bh-ad-sway"><span class="bh-ad-top">${pic}</span><span class="bh-ad-bot">${pic}</span></span><i class="bh-ad-fxa"></i><i class="bh-ad-fxb"></i></span>`;
   return `<span class="bh-ad bh-ad--img" aria-hidden="true"><span class="bh-ad-sway">${pic}</span></span>`;
 }
+function vaultArt(){
+  return `<span class="bh-ad bh-ad--img"><picture><source type="image/avif" srcset="${assetUrl("images/airdrop-cofre.avif")}"><img src="${assetUrl("images/airdrop-cofre.webp")}" alt="" width="400" height="400" decoding="async"></picture></span>`;
+}
 function airdrop(b,uid){
   const u=`${b.id}-${uid}`,lg=assetUrl("images/icone-blackhole-192.png");
   let seed=b.price+uid.length*7;const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
@@ -161,16 +164,16 @@ function boxesSection(){
   </div>
   <dialog class="bh-cs" data-bx-modal aria-labelledby="bh-cs-t">
     <div class="bh-cs-scene" data-bx-scene>
-      <div class="bh-fx" data-bx-fx aria-hidden="true"></div><i class="bh-cs-floor" aria-hidden="true"></i><i class="bh-cs-stars" aria-hidden="true"></i><i class="bh-cs-rays" aria-hidden="true"></i>
-      <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir airdrop</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button><label class="bh-cs-fsel">Fundo (teste) <select data-bx-fundo><option value="0">Atual</option><option value="2">Hiperespaço (v1)</option><option value="5">Chuva de meteoros (v1)</option><option value="9">Céu do drop (v1)</option><option value="11">A · Queda estelar</option><option value="12">B · Túnel de hiperespaço</option><option value="13">C · Hiperespaço vertical</option><option value="14">D · Meteoros passando</option><option value="15">E · Reentrada em chamas</option><option value="16">F · Pôr do sol em queda</option><option value="17">G · Noite de lua</option><option value="18">H · Atravessando nuvens</option><option value="19">I · Tempestade</option><option value="20">J · Anéis de queda</option></select></label><label class="bh-cs-fsel bh-cs-fsel--2">Abertura (teste) <select data-bx-abre><option value="1">1 · Paraquedas solta + impacto</option><option value="2">2 · Zoom no cofre</option><option value="3">3 · Tremor e luz</option><option value="4">4 · Disparo para cima</option><option value="5">5 · Portal de luz</option><option value="0">Buraco negro (antigo)</option></select></label></header>
-      <div class="bh-cs-stage"><div class="bh-cs-hole" aria-hidden="true"><i class="bh-cs-hole-glow"></i><i class="bh-cs-hole-disk"></i><i class="bh-cs-hole-core"></i><i class="bh-cs-hole-ring"></i></div>${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdropArt(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
+      <div class="bh-fx" data-bx-fx aria-hidden="true"></div><i class="bh-cs-rays" aria-hidden="true"></i>
+      <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir airdrop</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button></header>
+      <div class="bh-cs-stage">${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdropArt(b,"m")}</div>`).join("")}</div>
       <div class="bh-cs-body">
         <div class="bh-cs-list" data-bx-list>
           <div class="bh-cs-bar"><span>✦ Item repetido vira fragmento · a barra colorida é a raridade</span><span class="bh-cs-legend" data-bx-legend></span></div>
           <div class="bh-cs-grid" data-bx-grid></div>
         </div>
         <div class="bh-cs-reel" data-bx-reel hidden><div class="bh-cs-track" data-bx-track></div><i class="bh-cs-mark" aria-hidden="true"></i></div>
-        <div class="bh-cs-win" data-bx-win hidden><div class="bh-cs-win-tile" data-bx-wintile></div><span class="bh-cs-win-r" data-bx-winr></span><small>iria para Meus itens</small></div>
+        <div class="bh-cs-win" data-bx-win hidden>${BOXES.map(b=>`<span class="bh-cs-vault bh-bx--${b.id}" data-bx-vault="${b.id}" aria-hidden="true">${vaultArt()}</span>`).join("")}<div class="bh-cs-win-tile" data-bx-wintile></div><span class="bh-cs-win-r" data-bx-winr></span><small>iria para Meus itens</small></div>
       </div>
       <footer class="bh-cs-foot">
         <button type="button" class="bh-cs-open" data-bx-go><span aria-hidden="true">🔓</span><span><b data-bx-golabel>Abrir airdrop</b><small>Prévia · sem cobrança</small></span></button>
