@@ -12,12 +12,14 @@ const {assetUrl}=require("../../src/static-assets");
 
 const RAR={c:{name:"Comum",color:"#60a5fa"},r:{name:"Rara",color:"#a855f7"},e:{name:"Épica",color:"#ec4899"},
   l:{name:"Lendária",color:"#ef4444"},x:{name:"Especial",color:"#facc15"}};
-/** Itens que podem sair. kind: bn banner, fr moldura, nm efeito no nome, hm Hermes. */
+/** Itens que podem sair (dono, 2026-12-08: fundos, molduras e nomes que SÓ saem aqui + vale-inscrição + Hermes).
+ *  k: lf fundo, lm moldura, ln nome (id = o mesmo de Aparência, src/player-hub.js), vl vale-inscrição, hm Hermes. */
 const POOL=[
-  {t:"Banner",n:"Nebulosa",r:"c",k:"bn"},{t:"Banner",n:"Órbita",r:"c",k:"bn"},{t:"Moldura",n:"Neon",r:"c",k:"fr"},{t:"Moldura",n:"Gelo",r:"c",k:"fr"},
-  {t:"Moldura",n:"Fogo",r:"r",k:"fr"},{t:"Moldura",n:"Buraco negro",r:"r",k:"fr"},{t:"Nome",n:"Gradiente fogo",r:"r",k:"nm"},{t:"Hermes",n:"7 dias",r:"r",k:"hm",tag:"7 DIAS"},
-  {t:"Nome",n:"Glitch",r:"e",k:"nm"},{t:"Hermes",n:"15 dias",r:"e",k:"hm",tag:"15 DIAS"},{t:"Moldura",n:"Supernova",r:"e",k:"fr"},
-  {t:"Hermes",n:"30 dias",r:"l",k:"hm",tag:"30 DIAS"},{t:"Hermes",n:"3 meses",r:"l",k:"hm",tag:"3 MESES"},{t:"HERMES",n:"MAX",r:"x",k:"hm",tag:"MAX"}
+  {t:"Nome",n:"Neon pulsante",r:"c",k:"ln",id:"neon"},{t:"Moldura",n:"Glitch",r:"c",k:"lm",id:"glitch"},{t:"Fundo",n:"Aurora cósmica",r:"c",k:"lf",id:"aurora"},{t:"Vale-inscrição",n:"R$ 2",r:"c",k:"vl",tag:"R$ 2"},
+  {t:"Nome",n:"Arco-íris",r:"r",k:"ln",id:"arcoiris"},{t:"Moldura",n:"Anel orbital",r:"r",k:"lm",id:"anel"},{t:"Fundo",n:"Hiperespaço",r:"r",k:"lf",id:"hiperespaco"},{t:"Vale-inscrição",n:"R$ 5",r:"r",k:"vl",tag:"R$ 5"},{t:"Hermes",n:"7 dias",r:"r",k:"hm",tag:"7 DIAS"},
+  {t:"Nome",n:"Galáxia",r:"e",k:"ln",id:"galaxia"},{t:"Moldura",n:"Diamante",r:"e",k:"lm",id:"diamante"},{t:"Fundo",n:"Supernova",r:"e",k:"lf",id:"supernova"},{t:"Vale-inscrição",n:"R$ 10",r:"e",k:"vl",tag:"R$ 10"},{t:"Hermes",n:"15 dias",r:"e",k:"hm",tag:"15 DIAS"},
+  {t:"Moldura",n:"Supernova",r:"l",k:"lm",id:"supernova"},{t:"Fundo",n:"Singularidade",r:"l",k:"lf",id:"singularidade"},{t:"Nome",n:"Ouro",r:"l",k:"ln",id:"ouro"},{t:"Hermes",n:"30 dias",r:"l",k:"hm",tag:"30 DIAS"},{t:"Hermes",n:"3 meses",r:"l",k:"hm",tag:"3 MESES"},
+  {t:"Moldura",n:"Coroa lendária",r:"x",k:"lm",id:"coroa"},{t:"Fundo",n:"Chuva de ouro",r:"x",k:"lf",id:"ouro"},{t:"HERMES",n:"MAX",r:"x",k:"hm",tag:"MAX"}
 ];
 /** Chance de cada raridade por caixa (%). Dentro da raridade, os itens dividem igual. */
 const BOXES=[
@@ -32,13 +34,14 @@ const topItem=b=>{const rs=Object.keys(b.odds);const best=["x","l","e","r","c"].
 
 /** Arte do item (sem style inline: a cor vem da classe bh-it--N). */
 function itemArt(it){
-  if(it.k==="bn")return `<span class="bh-it-bn"></span>`;
-  if(it.k==="fr")return `<span class="bh-it-fr"><span></span></span>`;
-  if(it.k==="nm")return `<span class="bh-it-nm">VOID</span>`;
+  if(it.k==="lf")return `<span class="bh-look-fundo" data-fundo="${h(it.id)}"><i></i><i></i><i></i></span>`;
+  if(it.k==="lm")return `<span class="bh-it-av bh-look-ava" data-moldura="${h(it.id)}"><img src="${assetUrl("images/icone-blackhole-64.png")}" alt="" width="48" height="48"></span>`;
+  if(it.k==="ln")return `<span class="bh-it-nome bh-look-nome" data-efeito="${h(it.id)}">VOID</span>`;
+  if(it.k==="vl")return `<span class="bh-it-vale"><small>VALE-INSCRIÇÃO</small><b>${h(it.tag)}</b></span>`;
   return `<span class="bh-it-hm"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64"><em>${h(it.tag)}</em></span>`;
 }
 function tile(it,i,extra=""){
-  return `<div class="bh-it bh-it--${i} bh-it-r-${it.r}${extra}" data-it="${i}"><div class="bh-it-art">${itemArt(it)}</div><b>${h(it.t)}</b><small>${h(it.n)}</small></div>`;
+  return `<div class="bh-it bh-it--${i} bh-it-r-${it.r}${extra}" data-it="${i}"><div class="bh-it-art">${itemArt(it)}${["lf","lm","ln"].includes(it.k)?'<span class="bh-it-ex">Exclusivo</span>':""}</div><b>${h(it.t)}</b><small>${h(it.n)}</small></div>`;
 }
 
 /** Maleta da BLACK HOLE em SVG (lid = tampa, que abre na roleta). */
@@ -141,7 +144,7 @@ function boxesSection(){
   const data=JSON.stringify({rar:RAR,pool:POOL.map(i=>({t:i.t,n:i.n,r:i.r})),boxes:BOXES.map(b=>({id:b.id,name:b.name,price:price(b.price),odds:b.odds}))});
   return `<h3 class="bh-shop-sub" id="caixas">Pacotes e caixas</h3>
   <div class="bh-bxs" data-bx-root>
-    <p class="bh-bxs-note"><span>Prévia</span> Escolha um airdrop embaixo para ver o que pode vir e as chances. Abrir é só demonstração, sem cobrança · sem dinheiro dentro · item repetido vira fragmento ✦.</p>
+    <p class="bh-bxs-note"><span>Prévia</span> Fundos, molduras e nomes marcados <b>Exclusivo</b> só saem aqui. Escolha um airdrop embaixo para ver o que pode vir e as chances. Abrir é só demonstração, sem cobrança.</p>
     <div class="bh-adh-wrap">${BOXES.map((b,i)=>heroPanel(b,i===BOXES.length-1)).join("")}</div>
     <ul class="bh-adts" role="list" aria-label="Escolha o airdrop">${BOXES.map((b,i)=>tierCard(b,i===BOXES.length-1)).join("")}</ul>
     <script type="application/json" data-bx-data>${data.replace(/</g,"\\u003c")}</script>
