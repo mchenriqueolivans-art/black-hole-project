@@ -738,3 +738,4 @@
 .bh-bx--rara .bh-ad--img img{filter:hue-rotate(185deg) saturate(1.2) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
 .bh-bx--epica .bh-ad--img img{filter:hue-rotate(235deg) saturate(1.1) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
 .bh-cs-crate .bh-ad--img{width:78%;margin:2.5rem auto 0}
+.bh-ad--img picture{display:block}

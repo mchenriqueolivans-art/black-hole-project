@@ -78,7 +78,7 @@ function crate(b,uid){
 const ARTE="imagem";
 function airdropArt(b,uid){
   if(ARTE!=="imagem")return airdrop(b,uid);
-  return `<span class="bh-ad bh-ad--img" aria-hidden="true"><span class="bh-ad-sway"><img src="${assetUrl("images/airdrop-cofre.webp")}" alt="" width="640" height="640" decoding="async"></span></span>`;
+  return `<span class="bh-ad bh-ad--img" aria-hidden="true"><span class="bh-ad-sway"><picture><source type="image/avif" srcset="${assetUrl("images/airdrop-cofre.avif")}"><img src="${assetUrl("images/airdrop-cofre.webp")}" alt="" width="400" height="400" decoding="async"></picture></span></span>`;
 }
 function airdrop(b,uid){
   const u=`${b.id}-${uid}`,lg=assetUrl("images/icone-blackhole-192.png");

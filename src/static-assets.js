@@ -133,6 +133,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/hidra-emblema.webp":"image/webp",
   "images/hermes-logo.webp":"image/webp",
   "images/airdrop-cofre.webp":"image/webp",
+  "images/airdrop-cofre.avif":"image/avif",
   "images/award-medal.png":"image/png",
   "images/player-award-mvp.png":"image/png",
   "images/player-award-sup.png":"image/png",
