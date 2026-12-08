@@ -649,7 +649,7 @@
 .bh-cs-scene[data-state="spin"] .bh-cs-pad,.bh-cs-scene[data-state="won"] .bh-cs-pad{opacity:0}
 .bh-cs-scene[data-state="spin"] .bh-cs-hole{opacity:1;transform:translate(-50%,-50%) scale(.62)}
 .bh-cs-scene[data-state="spin"] .bh-cs-hole-disk{animation-duration:.7s}
-.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:12rem}
+.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:17rem}
 /* prêmio: implosão + flash + onda + faíscas */
 .bh-cs-scene[data-state="won"] .bh-cs-hole{display:none}
 .bh-cs-scene[data-state="won"] .bh-cs-stage{min-height:0;flex:0 0 0;padding:0}
@@ -770,15 +770,13 @@
 .bh-cs-scene[data-state="suck"] .bh-cs-crate :is(.bh-ad,.bh-ad-top,.bh-ad--split>i){animation-duration:1.25s;animation-fill-mode:forwards;animation-timing-function:linear}
 .bh-cs-scene[data-state="suck"] .bh-ad--split{animation-name:bh-o-zoom;transform-origin:50% 73%;animation-timing-function:cubic-bezier(.6,0,.9,.6)}
 @keyframes bh-o-zoom{0%{transform:none}15%{transform:scale(.92)}100%{transform:scale(5.5);filter:brightness(3)}}
-.bh-cs-scene[data-state="suck"] .bh-ad-top{animation-name:bh-o-top}
-@keyframes bh-o-top{0%,20%{opacity:1}55%,100%{opacity:0;transform:translateY(-20%)}}
 .bh-ad--split>.bh-ad-fxa{left:27%;right:27%;top:54%;aspect-ratio:1;border-radius:50%;background:conic-gradient(from 0deg,transparent,var(--hi),transparent 30%,#fff,transparent 60%,var(--hi),transparent);-webkit-mask:radial-gradient(closest-side,transparent 55%,#000 62%,transparent 75%);mask:radial-gradient(closest-side,transparent 55%,#000 62%,transparent 75%)}
 .bh-cs-scene[data-state="suck"] .bh-ad-fxa{animation-name:bh-o-ring}
 @keyframes bh-o-ring{0%{opacity:0;transform:rotate(0)}30%{opacity:1}100%{opacity:1;transform:rotate(900deg)}}
 .bh-ad--split>.bh-ad-fxb{left:-40%;right:-40%;top:20%;bottom:-40%;border-radius:50%;background:radial-gradient(closest-side,#fff,color-mix(in srgb,var(--hi) 70%,transparent) 35%,transparent)}
 .bh-cs-scene[data-state="suck"] .bh-ad-fxb{animation-name:bh-o-flash}
 @keyframes bh-o-flash{0%,75%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:scale(1.4)}}
-.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:12rem}
+.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:17rem}
 /* prêmio: o cofre aparece grande, o volante gira destrancando, estoura em luz e o item sai lá de dentro */
 .bh-cs-win{position:relative;isolation:isolate}
 .bh-cs-vault{position:absolute;left:50%;top:7.2rem;width:30rem;margin:-22.2rem 0 0 -15rem;z-index:-1;pointer-events:none}
@@ -797,3 +795,15 @@
 .bh-cs-scene.is-fx .bh-cs-flash{animation-delay:0s}
 .bh-cs-scene[data-state="won"] .bh-cs-rays{transition-delay:.68s}
 .bh-cs-scene[data-state="suck"] .bh-cs-stage{align-items:center}
+
+/* durante a roleta: o cofre volta do zoom e o volante gira junto com a roleta (JS), brilhando mais quanto mais rápido */
+.bh-cs-sv{display:none;position:absolute;left:50%;top:50%;width:26rem;margin:-19.24rem 0 0 -13rem;pointer-events:none;--v:1}
+.bh-cs-scene[data-state="spin"] .bh-cs-sv:not([hidden]){display:block;animation:bh-sv-in .55s cubic-bezier(.2,.8,.3,1) both}
+@keyframes bh-sv-in{from{transform:scale(3.2);opacity:0;filter:brightness(3)}}
+.bh-cs-sv .bh-ad--img::before{display:none}
+.bh-cs-sv picture{display:block;transform-origin:50% 74%;clip-path:circle(25.5% at 50% 74%)}
+.bh-cs-sv .bh-ad--img img{filter:drop-shadow(0 0 calc(6px + var(--v) * 24px) var(--c)) brightness(calc(1 + var(--v) * .5))}
+.bh-cs-sv-ring,.bh-cs-sv-glow{position:absolute;left:50%;top:74%;border-radius:50%;pointer-events:none}
+.bh-cs-sv-glow{width:22rem;height:22rem;margin:-11rem 0 0 -11rem;background:radial-gradient(closest-side,color-mix(in srgb,var(--hi) 60%,transparent),color-mix(in srgb,var(--c) 30%,transparent) 50%,transparent);opacity:calc(.35 + var(--v) * .65)}
+.bh-cs-sv-ring{width:17rem;height:17rem;margin:-8.5rem 0 0 -8.5rem;background:conic-gradient(from 0deg,transparent,var(--hi),transparent 25%,#fff,transparent 50%,var(--hi),transparent 75%,#fff,transparent);-webkit-mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);animation:bh-sv-rot 1.2s linear infinite;opacity:calc(.3 + var(--v) * .7);filter:drop-shadow(0 0 8px var(--hi))}
+@keyframes bh-sv-rot{to{transform:rotate(-360deg)}}
