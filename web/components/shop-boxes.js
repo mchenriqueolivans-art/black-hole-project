@@ -92,8 +92,8 @@ function boxesSection(){
   <dialog class="bh-cs" data-bx-modal aria-labelledby="bh-cs-t">
     <div class="bh-cs-scene" data-bx-scene>
       <i class="bh-cs-floor" aria-hidden="true"></i><i class="bh-cs-stars" aria-hidden="true"></i><i class="bh-cs-rays" aria-hidden="true"></i>
-      <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir caixa</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span></header>
-      <div class="bh-cs-stage">${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${crate(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
+      <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir caixa</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button></header>
+      <div class="bh-cs-stage"><div class="bh-cs-hole" aria-hidden="true"><i class="bh-cs-hole-glow"></i><i class="bh-cs-hole-disk"></i><i class="bh-cs-hole-core"></i><i class="bh-cs-hole-ring"></i></div>${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${crate(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
       <div class="bh-cs-body">
         <div class="bh-cs-list" data-bx-list>
           <div class="bh-cs-bar"><span>✦ Item repetido vira fragmento · a barra colorida é a raridade</span><span class="bh-cs-legend" data-bx-legend></span></div>
@@ -107,6 +107,7 @@ function boxesSection(){
         <i class="bh-cs-sep" aria-hidden="true"></i>
         <button type="button" class="bh-cs-close" data-bx-close>Fechar</button>
       </footer>
+      <div class="bh-cs-fx" data-bx-fx aria-hidden="true"><i class="bh-cs-flash"></i><i class="bh-cs-wave"></i><i class="bh-cs-wave bh-cs-wave--2"></i><div class="bh-cs-parts" data-bx-parts></div></div>
       <template data-bx-tiles>${POOL.map((it,i)=>tile(it,i)).join("")}</template>
     </div>
   </dialog>`;

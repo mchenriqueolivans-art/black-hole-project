@@ -604,12 +604,10 @@
 .bh-cs-win small{font-size:.78rem;color:#a99fca}
 @keyframes bh-cs-pop{from{transform:scale(.6) translateY(30px);opacity:0}}
 /* estados */
-.bh-cs-scene[data-state="spin"] .bh-cs-crate,.bh-cs-scene[data-state="won"] .bh-cs-crate{width:min(18rem,40vw,calc((100vh - 30rem) * 1.6))}
 .bh-cs-scene[data-state="spin"] .bh-cr-lid,.bh-cs-scene[data-state="won"] .bh-cr-lid{transform:translate(0,-26px) rotate(-12deg)}
 .bh-cs-scene[data-state="spin"] .bh-cr-light,.bh-cs-scene[data-state="won"] .bh-cr-light{opacity:.6}
 .bh-cs-scene[data-state="won"] .bh-cs-rays{opacity:.9}
 .bh-cs-scene[data-rar="c"]{--rc:#60a5fa}.bh-cs-scene[data-rar="r"]{--rc:#a855f7}.bh-cs-scene[data-rar="e"]{--rc:#ec4899}.bh-cs-scene[data-rar="l"]{--rc:#ef4444}.bh-cs-scene[data-rar="x"]{--rc:#facc15}
-.bh-cs-scene[data-state="won"] .bh-cs-stage{flex:0 0 auto}
 .bh-cs-scene[data-state="won"] .bh-cs-body{flex:1 1 auto;display:grid;place-items:center}
 /* rodapé */
 .bh-cs-foot{position:relative;display:flex;justify-content:center;align-items:center;gap:1.4rem;margin-top:auto;padding:1rem;border-top:1px solid rgba(255,255,255,.1)}
@@ -624,3 +622,51 @@
 .bh-cs-close{padding:.6rem .4rem;border:0;background:none;color:#fff;font:inherit;font-weight:900;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .bh-cs-close:hover{color:#c4b5fd}
 @media (max-width:700px){.bh-cs-body{padding:0 1rem}.bh-cs-reel{margin:0 -1rem}.bh-cs-track .bh-it{width:7rem}}
+/* ---- buraco negro, efeitos e som (dono, 2026-12-07: "animação foda, som satisfatório") ---- */
+.bh-cs-snd{position:absolute;top:1rem;right:1.2rem;padding:.35rem .75rem;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(13,10,24,.7);color:#ddd6fe;font:inherit;font-size:.74rem;font-weight:800;cursor:pointer}
+.bh-cs-snd::before{content:"🔊 "}
+.bh-cs-snd[aria-pressed="false"]{color:#8b7fb0}.bh-cs-snd[aria-pressed="false"]::before{content:"🔇 "}
+.bh-cs-hole{position:absolute;left:50%;top:50%;z-index:0;width:min(26rem,60vw);aspect-ratio:1;transform:translate(-50%,-50%) scale(.2);opacity:0;pointer-events:none;transition:transform .9s cubic-bezier(.2,.9,.2,1),opacity .5s}
+.bh-cs-hole i{position:absolute;inset:0;border-radius:50%}
+.bh-cs-hole-glow{background:radial-gradient(closest-side,transparent 30%,color-mix(in srgb,var(--rc,var(--hi)) 55%,transparent) 45%,transparent 75%);filter:blur(10px)}
+.bh-cs-hole-disk{inset:8%!important;background:conic-gradient(from 0deg,transparent,var(--hi),#fff,var(--c),transparent 40%,var(--hi),#fff,transparent 70%,var(--c),transparent);
+  -webkit-mask:radial-gradient(closest-side,transparent 42%,#000 47%,#000 70%,transparent 100%);mask:radial-gradient(closest-side,transparent 42%,#000 47%,#000 70%,transparent 100%);
+  transform:rotateX(68deg);animation:bh-cs-whirl 1.6s linear infinite;filter:drop-shadow(0 0 14px var(--hi))}
+.bh-cs-hole-core{inset:33%!important;background:#000;box-shadow:0 0 0 2px color-mix(in srgb,var(--hi) 70%,transparent),0 0 40px 8px color-mix(in srgb,var(--c) 80%,transparent),inset 0 0 30px #000}
+.bh-cs-hole-ring{inset:26%!important;border:2px solid color-mix(in srgb,#fff 60%,transparent);-webkit-mask:linear-gradient(#000 0 45%,transparent 55%);mask:linear-gradient(#000 0 45%,transparent 55%);transform:rotate(-12deg) scaleY(.55)}
+@keyframes bh-cs-whirl{to{transform:rotateX(68deg) rotate(360deg)}}
+/* sucção */
+.bh-cs-scene[data-state="suck"] .bh-cs-hole{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.bh-cs-scene[data-state="suck"] .bh-cs-crate{animation:bh-cs-suck 1.25s cubic-bezier(.55,0,.8,.4) forwards}
+@keyframes bh-cs-suck{0%{transform:none}12%{transform:translateX(-6px) rotate(-3deg)}24%{transform:translateX(6px) rotate(3deg)}36%{transform:translateX(-4px) rotate(-2deg) scale(1.03)}
+  100%{transform:translateY(-40%) rotate(720deg) scale(0);filter:brightness(3) blur(2px);opacity:0}}
+.bh-cs-scene[data-state="suck"] .bh-cs-stars{animation:bh-cs-pull 1.25s ease-in forwards}
+@keyframes bh-cs-pull{to{transform:scale(.55);opacity:.2;filter:blur(1px)}}
+.bh-cs-scene[data-state="suck"] .bh-cs-pad{animation:bh-cs-padout 1s ease-in forwards}
+@keyframes bh-cs-padout{to{transform:translateX(-50%) scale(.3);opacity:0}}
+/* durante a roleta: buraco negro pequeno girando no lugar da maleta */
+.bh-cs-scene[data-state="spin"] .bh-cs-crate,.bh-cs-scene[data-state="won"] .bh-cs-crate{display:none}
+.bh-cs-scene[data-state="spin"] .bh-cs-pad,.bh-cs-scene[data-state="won"] .bh-cs-pad{opacity:0}
+.bh-cs-scene[data-state="spin"] .bh-cs-hole{opacity:1;transform:translate(-50%,-50%) scale(.62)}
+.bh-cs-scene[data-state="spin"] .bh-cs-hole-disk{animation-duration:.7s}
+.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:12rem}
+/* prêmio: implosão + flash + onda + faíscas */
+.bh-cs-scene[data-state="won"] .bh-cs-hole{display:none}
+.bh-cs-scene[data-state="won"] .bh-cs-stage{min-height:0;flex:0 0 0;padding:0}
+.bh-cs-fx{position:absolute;inset:0;z-index:3;pointer-events:none}
+.bh-cs-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#fff,color-mix(in srgb,var(--rc,#fff) 70%,transparent) 30%,transparent 65%);opacity:0}
+.bh-cs-wave{position:absolute;left:50%;top:50%;width:12rem;height:12rem;margin:-6rem 0 0 -6rem;border-radius:50%;border:6px solid var(--rc,#fff);opacity:0;box-shadow:0 0 30px var(--rc,#fff),inset 0 0 30px var(--rc,#fff)}
+.bh-cs-parts{position:absolute;left:50%;top:50%}
+.bh-cs-parts i{position:absolute;width:8px;height:8px;margin:-4px;border-radius:2px;background:var(--rc,#fff);box-shadow:0 0 10px var(--rc,#fff);opacity:0;transform:rotate(45deg) scale(var(--s,1))}
+.bh-cs-scene.is-fx .bh-cs-flash{animation:bh-cs-flash .7s ease-out}
+.bh-cs-scene.is-fx .bh-cs-wave{animation:bh-cs-wave 1s cubic-bezier(.1,.7,.3,1)}
+.bh-cs-scene.is-fx .bh-cs-wave--2{animation-delay:.15s}
+.bh-cs-scene.is-fx .bh-cs-parts i{animation:bh-cs-spark var(--t,1s) cubic-bezier(.1,.7,.3,1) forwards}
+@keyframes bh-cs-flash{0%{opacity:1}100%{opacity:0}}
+@keyframes bh-cs-wave{0%{opacity:1;transform:scale(.1)}100%{opacity:0;transform:scale(7)}}
+@keyframes bh-cs-spark{0%{opacity:1;transform:translate(0,0) rotate(45deg) scale(var(--s))}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(225deg) scale(0)}}
+.bh-cs-scene[data-state="won"] .bh-cs-win-tile{animation:bh-cs-born .7s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bh-cs-born{0%{transform:scale(0) rotate(-200deg);filter:brightness(4)}60%{filter:brightness(1.6)}100%{transform:none}}
+.bh-cs-scene[data-state="won"][data-rar="l"] .bh-cs-win-tile,.bh-cs-scene[data-state="won"][data-rar="x"] .bh-cs-win-tile{animation:bh-cs-born .9s cubic-bezier(.2,1.6,.4,1),bh-cs-float 3s 1s ease-in-out infinite}
+@keyframes bh-cs-float{50%{transform:translateY(-8px)}}
+.bh-cs-track .bh-it.is-win .bh-it-art{transition:box-shadow .3s}
