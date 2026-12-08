@@ -166,7 +166,7 @@ function boxesSection(){
     <div class="bh-cs-scene" data-bx-scene>
       <div class="bh-fx" data-bx-fx aria-hidden="true"></div><i class="bh-cs-rays" aria-hidden="true"></i>
       <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir airdrop</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button></header>
-      <div class="bh-cs-stage">${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdropArt(b,"m")}</div>`).join("")}${BOXES.map(b=>`<span class="bh-cs-sv bh-bx--${b.id}" data-bx-sv="${b.id}" hidden aria-hidden="true"><i class="bh-cs-sv-glow"></i><span class="bh-cs-sv-base">${vaultArt()}</span><i class="bh-cs-sv-ring"></i><span class="bh-cs-sv-wheel">${vaultArt()}</span></span>`).join("")}</div>
+      <div class="bh-cs-stage">${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdropArt(b,"m")}</div>`).join("")}${BOXES.map(b=>`<span class="bh-cs-sv bh-bx--${b.id}" data-bx-sv="${b.id}" hidden aria-hidden="true"><span class="bh-cs-sv-sw"><i class="bh-cs-sv-glow"></i><span class="bh-cs-sv-base">${vaultArt()}</span><i class="bh-cs-sv-ring"></i><span class="bh-cs-sv-wheel">${vaultArt()}</span></span></span>`).join("")}</div>
       <div class="bh-cs-body">
         <div class="bh-cs-list" data-bx-list>
           <div class="bh-cs-bar"><span>✦ Item repetido vira fragmento · a barra colorida é a raridade</span><span class="bh-cs-legend" data-bx-legend></span></div>

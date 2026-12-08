@@ -113,12 +113,13 @@
         // suspense: um só movimento que vai desacelerando até quase parar (os últimos 2 ou 3 itens passam bem devagar)
         var T=8200;
         spinAnim=track.animate([{transform:"translateX(0)"},{transform:"translateX("+target+"px)"}],{duration:T,easing:"cubic-bezier(.33,1,.68,1)",fill:"forwards"});
+        // nos últimos 3 s, enquanto o prêmio vem chegando, o cofre começa a destrancar devagar
+        later(T-3000,function(){scene.classList.add("is-unlock");[0,900,1600,2150,2600].forEach(function(ms){later(ms,S.tick);});});
         later(T+200,abrirCofre);
-        var last=-1,svEl=modal.querySelector('[data-bx-sv="'+box.id+'"]'),svPic=svEl&&svEl.querySelector(".bh-cs-sv-wheel picture"),lastX=0;
+        var last=-1;
         (function loop(){
           var x=new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
           var idx=Math.floor((center-x)/w);if(idx!==last){if(last!==-1)S.tick();last=idx;}
-          if(svPic){svPic.style.transform="rotate("+(-x*.35).toFixed(1)+"deg)";var v=Math.min(1,Math.abs(x-lastX)/40);svEl.style.setProperty("--v",v.toFixed(2));lastX=x;}
           raf=requestAnimationFrame(loop);
         })();
       });});
@@ -126,8 +127,6 @@
       function abrirCofre(){
         cancelAnimationFrame(raf);
         scene.classList.add("is-open");
-        var sv=modal.querySelector('[data-bx-sv="'+box.id+'"] .bh-cs-sv-wheel picture');
-        if(sv){var a0=parseFloat((sv.style.transform.match(/-?[\d.]+/)||[0])[0]);sv.animate([{transform:"rotate("+a0+"deg)"},{transform:"rotate("+(a0+200)+"deg)"}],{duration:900,delay:250,easing:"cubic-bezier(.5,0,.3,1)",fill:"forwards"});}
         [350,520,690,860].forEach(function(ms){later(ms,S.tick);});
         later(1250,reveal);
       }
@@ -136,7 +135,7 @@
         scene.setAttribute("data-rar",r);
         winTile.innerHTML="";var t=tile(won);t.classList.add("is-big");winTile.appendChild(t);
         winR.textContent=D.rar[r].name;winR.className="bh-cs-win-r bh-it-r-"+r;
-        scene.classList.remove("is-open");view("won");
+        scene.classList.remove("is-open","is-unlock");view("won");
         burst(r);S.boom(r);S.chord(r);scene.classList.remove("is-fx");void scene.offsetWidth;scene.classList.add("is-fx");
       }
     });

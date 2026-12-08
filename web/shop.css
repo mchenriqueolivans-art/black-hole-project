@@ -775,6 +775,8 @@
 
 /* durante a roleta: o cofre fica no centro e o volante gira junto com a roleta (JS), brilhando mais quanto mais rápido */
 .bh-cs-sv{display:none;position:absolute;left:50%;top:50%;width:19rem;margin:-9.5rem 0 0 -9.5rem;pointer-events:none;--v:1}
+.bh-cs-sv-sw{position:relative;display:block;transform-origin:50% 8%;animation:bh-sv-sway 3s ease-in-out infinite}
+@keyframes bh-sv-sway{0%,100%{transform:rotate(-4deg) translateY(-6px)}50%{transform:rotate(4deg) translateY(6px)}}
 .bh-cs-sv-base{display:block}.bh-cs-sv-wheel{position:absolute;inset:0}
 .bh-cs-scene[data-state="spin"] .bh-cs-sv:not([hidden]){display:block;transform-origin:50% 74%;animation:bh-sv-in .45s cubic-bezier(.2,.8,.3,1) both}
 @keyframes bh-sv-in{from{transform:scale(.94);opacity:0}}
@@ -787,9 +789,18 @@
   100%{transform:translateY(-20%) scale(3.2);filter:brightness(7) blur(6px);opacity:0}}
 .bh-cs-scene.is-open .bh-cs-sv-ring{animation-duration:.35s}
 .bh-cs-sv .bh-ad--img::before{display:none}
-.bh-cs-sv picture{display:block}.bh-cs-sv-wheel picture{transform-origin:50% 74%;clip-path:circle(25.5% at 50% 74%)}
+.bh-cs-sv picture{display:block}.bh-cs-sv-wheel picture{transform-origin:50% 74%;clip-path:circle(17.5% at 50% 74%)}
+/* prêmio chegando: o volante gira devagar destrancando e o brilho cresce */
+.bh-cs-sv{--v:0}
+.bh-cs-sv-ring,.bh-cs-sv-glow,.bh-cs-sv img{transition:opacity 2.5s,filter 2.5s}
+.bh-cs-scene.is-unlock .bh-cs-sv{--v:.7}
+.bh-cs-scene.is-unlock .bh-cs-sv-wheel picture{animation:bh-sv-unlock 3s cubic-bezier(.5,0,.6,1) forwards}
+@keyframes bh-sv-unlock{to{transform:rotate(140deg)}}
+.bh-cs-scene.is-open .bh-cs-sv{--v:1}
+.bh-cs-scene.is-open .bh-cs-sv-wheel picture{animation:bh-sv-unlock2 1s .1s cubic-bezier(.5,0,.3,1) both}
+@keyframes bh-sv-unlock2{from{transform:rotate(140deg)}to{transform:rotate(420deg)}}
 .bh-cs-sv .bh-ad--img img{filter:drop-shadow(0 0 calc(6px + var(--v) * 24px) var(--c)) brightness(calc(1 + var(--v) * .5))}
 .bh-cs-sv-ring,.bh-cs-sv-glow{position:absolute;left:50%;top:74%;border-radius:50%;pointer-events:none}
 .bh-cs-sv-glow{width:17rem;height:17rem;margin:-8.5rem 0 0 -8.5rem;background:radial-gradient(closest-side,color-mix(in srgb,var(--hi) 60%,transparent),color-mix(in srgb,var(--c) 30%,transparent) 50%,transparent);opacity:calc(.35 + var(--v) * .65)}
-.bh-cs-sv-ring{width:12.5rem;height:12.5rem;margin:-6.25rem 0 0 -6.25rem;background:conic-gradient(from 0deg,transparent,var(--hi),transparent 25%,#fff,transparent 50%,var(--hi),transparent 75%,#fff,transparent);-webkit-mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);animation:bh-sv-rot 1.2s linear infinite;opacity:calc(.3 + var(--v) * .7);filter:drop-shadow(0 0 8px var(--hi))}
+.bh-cs-sv-ring{width:12.5rem;height:12.5rem;margin:-6.25rem 0 0 -6.25rem;background:conic-gradient(from 0deg,transparent,var(--hi),transparent 25%,#fff,transparent 50%,var(--hi),transparent 75%,#fff,transparent);-webkit-mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);mask:radial-gradient(closest-side,transparent 82%,#000 86%,transparent 96%);animation:bh-sv-rot 1.2s linear infinite;opacity:var(--v);filter:drop-shadow(0 0 8px var(--hi))}
 @keyframes bh-sv-rot{to{transform:rotate(-360deg)}}
