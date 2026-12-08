@@ -130,6 +130,9 @@
   }
   // vitrine: clicar num airdrop de baixo mostra em cima o que pode vir e as chances
   root.addEventListener("click",function(e){
+    var all=e.target.closest("[data-ad-all]");
+    if(all){var hero=all.closest("[data-ad-hero]"),open=!hero.classList.contains("is-all");hero.classList.toggle("is-all",open);
+      all.setAttribute("aria-expanded",open?"true":"false");all.textContent=open?"Mostrar só os principais":"Ver todos os itens ("+hero.querySelectorAll(".bh-adh-it").length+")";return;}
     var pk=e.target.closest("[data-ad-pick]");if(!pk)return;var id=pk.getAttribute("data-ad-pick");
     [].forEach.call(root.querySelectorAll("[data-ad-pick]"),function(x){x.setAttribute("aria-pressed",x===pk?"true":"false");});
     [].forEach.call(root.querySelectorAll("[data-ad-hero]"),function(x){x.hidden=x.getAttribute("data-ad-hero")!==id;});

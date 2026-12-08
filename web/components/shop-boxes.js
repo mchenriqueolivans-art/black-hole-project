@@ -103,7 +103,10 @@ ${sp(30,100,4)}${sp(176,130,3.5)}${sp(170,20,3,.7)}</svg>`;
 /** Painel de cima: a caixa escolhida, o que pode vir e as chances de cada item. */
 function heroPanel(b,first){
   const rs=["c","r","e","l","x"].filter(r=>b.odds[r]);
-  const its=POOL.map((it,i)=>({it,i})).filter(o=>b.odds[o.it.r]);
+  // os principais primeiro (mais raros); só os 6 primeiros aparecem, o resto abre em "Ver todos os itens"
+  const RK={x:0,l:1,e:2,r:3,c:4};
+  const its=POOL.map((it,i)=>({it,i})).filter(o=>b.odds[o.it.r]).sort((a,z)=>RK[a.it.r]-RK[z.it.r]||z.i-a.i);
+  const SHOW=6;
   const per=r=>{const n=POOL.filter(i=>i.r===r).length;const v=b.odds[r]/n;return (v>=1?v.toFixed(v%1?1:0):v.toFixed(2)).replace(".",",");};
   return `<section class="bh-adh bh-bx--${b.id}" data-ad-hero="${b.id}"${first?"":" hidden"} aria-label="Airdrop ${h(b.name)}">
     <div class="bh-adh-art">${airdrop(b,"h")}</div>
@@ -111,7 +114,8 @@ function heroPanel(b,first){
       <span class="bh-bx-tag">${h(b.name)}</span>
       <h4>Airdrop ${h(b.name)}</h4>
       <div class="bh-adh-odds">${rs.map(r=>`<span class="bh-cs-lg bh-it-r-${r}">${h(RAR[r].name)} <b>${b.odds[r]}%</b></span>`).join("")}</div>
-      <div class="bh-adh-items">${its.map(o=>`<div class="bh-adh-it">${tile(o.it,o.i)}<em>${per(o.it.r)}%</em></div>`).join("")}</div>
+      <div class="bh-adh-items" id="bh-adh-items-${b.id}">${its.map((o,k)=>`<div class="bh-adh-it${k>=SHOW?" is-extra":""}">${tile(o.it,o.i)}<em>${per(o.it.r)}%</em></div>`).join("")}</div>
+      ${its.length>SHOW?`<button type="button" class="bh-adh-all" data-ad-all aria-expanded="false" aria-controls="bh-adh-items-${b.id}">Ver todos os itens (${its.length})</button>`:`<span class="bh-adh-all is-none">Todos os ${its.length} itens estão aqui</span>`}
       <button type="button" class="bh-bx-btn bh-adh-go" data-bx-open="${b.id}">Abrir · ${h(price(b.price))}</button>
     </div>
   </section>`;
