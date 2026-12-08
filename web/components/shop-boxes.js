@@ -158,8 +158,8 @@ function boxesSection(){
   </div>
   <dialog class="bh-cs" data-bx-modal aria-labelledby="bh-cs-t">
     <div class="bh-cs-scene" data-bx-scene>
-      <i class="bh-cs-floor" aria-hidden="true"></i><i class="bh-cs-stars" aria-hidden="true"></i><i class="bh-cs-rays" aria-hidden="true"></i>
-      <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir airdrop</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button></header>
+      <div class="bh-fx" data-bx-fx aria-hidden="true"></div><i class="bh-cs-floor" aria-hidden="true"></i><i class="bh-cs-stars" aria-hidden="true"></i><i class="bh-cs-rays" aria-hidden="true"></i>
+      <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir airdrop</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button><label class="bh-cs-fsel">Fundo (teste) <select data-bx-fundo><option value="0">Atual</option><option value="1">1 · Disco de acreção</option><option value="2">2 · Hiperespaço</option><option value="3">3 · Aurora</option><option value="4">4 · Sol retrô</option><option value="5">5 · Chuva de meteoros</option><option value="6">6 · Poeira de ouro</option><option value="7">7 · Holofotes de palco</option><option value="8">8 · Portal</option><option value="9">9 · Céu do drop</option><option value="10">10 · Galáxia espiral</option></select></label></header>
       <div class="bh-cs-stage"><div class="bh-cs-hole" aria-hidden="true"><i class="bh-cs-hole-glow"></i><i class="bh-cs-hole-disk"></i><i class="bh-cs-hole-core"></i><i class="bh-cs-hole-ring"></i></div>${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdropArt(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
       <div class="bh-cs-body">
         <div class="bh-cs-list" data-bx-list>

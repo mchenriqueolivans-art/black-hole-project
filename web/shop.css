@@ -739,3 +739,81 @@
 .bh-bx--epica .bh-ad--img img{filter:hue-rotate(235deg) saturate(1.1) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
 .bh-cs-crate .bh-ad--img{width:78%;margin:2.5rem auto 0}
 .bh-ad--img picture{display:block}
+
+/* ===== Fundos animados da abertura (TESTE: seletor "Fundo (teste)" no topo) ===== */
+.bh-cs-scene{isolation:isolate;--fx:50%;--fy:34%}
+.bh-cs-scene.bh-bx--comum{--c:#6b7280;--hi:#e5e7eb}.bh-cs-scene.bh-bx--incomum{--c:#16a34a;--hi:#86efac}.bh-cs-scene.bh-bx--rara{--c:#2563eb;--hi:#93c5fd}
+.bh-cs-scene.bh-bx--epica{--c:#9333ea;--hi:#e9d5ff}.bh-cs-scene.bh-bx--lendaria{--c:#d97706;--hi:#fde68a}
+.bh-fx{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bh-fx::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(180deg,transparent,rgba(5,3,10,.85) 30%,#05030a)}
+.bh-cs-scene[data-fundo]:not([data-fundo="0"]){background:#05030c}
+.bh-cs-scene[data-fundo]:not([data-fundo="0"]) :is(.bh-cs-floor,.bh-cs-stars){display:none}
+.bh-cs-scene[data-fundo="0"] .bh-fx::after{display:none}
+.bh-cs-fsel{position:absolute;top:3.2rem;right:1.2rem;display:flex;align-items:center;gap:.4rem;font-size:.7rem;font-weight:800;color:#c4b5fd}
+.bh-cs-fsel select{font:inherit;font-size:.74rem;color:#fff;background:rgba(13,10,24,.85);border:1px solid rgba(196,181,253,.4);border-radius:8px;padding:.3rem .45rem}
+.bh-fx i{position:absolute;display:block}
+.bh-fx-st{width:var(--z);height:var(--z);border-radius:50%;background:#fff;animation:bh-fx-tw 3s ease-in-out infinite}
+@keyframes bh-fx-tw{0%,100%{opacity:.2}50%{opacity:1}}
+.bh-fx .bh-fx-ctr{left:var(--fx);top:var(--fy);width:0;height:0}
+@keyframes bh-fx-rot{to{transform:rotate(360deg)}}
+@keyframes bh-fx-pul{50%{opacity:.6;transform:scale(1.04)}}
+/* 1 disco de acreção */
+.bh-fx .bh-fx-disk{left:-520px;top:-520px;width:1040px;height:1040px;transform:scaleY(.2)}
+.bh-fx .bh-fx-disk>i{inset:0;border-radius:50%;background:conic-gradient(from 0deg,var(--hi),var(--c),#1e0b30,#a855f7,var(--hi),var(--c),#4c1d95,var(--hi));-webkit-mask:radial-gradient(closest-side,transparent 30%,#000 34%,#000 62%,transparent 100%);mask:radial-gradient(closest-side,transparent 30%,#000 34%,#000 62%,transparent 100%);filter:blur(3px);animation:bh-fx-rot 6s linear infinite}
+.bh-fx .bh-fx-ring{left:-170px;top:-170px;width:340px;height:340px;border-radius:50%;box-shadow:0 0 0 3px var(--hi),0 0 40px 10px var(--c),inset 0 0 60px var(--c);animation:bh-fx-pul 3s ease-in-out infinite}
+.bh-fx .bh-fx-core{left:-155px;top:-155px;width:310px;height:310px;border-radius:50%;background:radial-gradient(#000 62%,#0d0618)}
+.bh-fx .bh-fx-halo{left:-600px;top:-420px;width:1200px;height:840px;background:radial-gradient(closest-side,#7c3aed55,transparent);animation:bh-fx-pul 5s ease-in-out infinite}
+/* 2 hiperespaço */
+.bh-fx .bh-fx-ln{left:0;top:0;width:260px;height:2px;border-radius:2px;transform-origin:0 50%;background:linear-gradient(90deg,transparent,var(--lc));animation:bh-fx-wp 1.4s linear infinite}
+@keyframes bh-fx-wp{0%{transform:rotate(var(--a)) translateX(30px) scaleX(.05);opacity:0}20%{opacity:1}100%{transform:rotate(var(--a)) translateX(900px) scaleX(1.4);opacity:0}}
+.bh-fx .bh-fx-glow{left:calc(var(--fx) - 300px);top:calc(var(--fy) - 260px);width:600px;height:520px;background:radial-gradient(closest-side,#7c3aed88,#1e1b4b55 60%,transparent)}
+/* 3 aurora */
+.bh-fx .bh-fx-au{width:140%;height:260px;left:-20%;border-radius:50%;filter:blur(46px);mix-blend-mode:screen;opacity:.75}
+.bh-fx .bh-fx-a1{top:8%;background:linear-gradient(90deg,transparent,#a855f7,#22d3ee,transparent);animation:bh-fx-av 9s ease-in-out infinite}
+.bh-fx .bh-fx-a2{top:22%;background:linear-gradient(90deg,transparent,var(--c),#ec4899,transparent);animation:bh-fx-av 12s ease-in-out -4s infinite reverse}
+.bh-fx .bh-fx-a3{top:0;height:180px;background:linear-gradient(90deg,transparent,#34d399,#7c3aed,transparent);animation:bh-fx-av 15s ease-in-out -7s infinite}
+@keyframes bh-fx-av{0%,100%{transform:translateX(-120px) skewY(-6deg) scaleY(.8)}50%{transform:translateX(140px) skewY(6deg) scaleY(1.2)}}
+/* 4 sol retrô */
+.bh-fx .bh-fx-sky{left:0;right:0;top:0;height:calc(var(--fy) + 170px);background:linear-gradient(180deg,#05030c,#2e1065 70%,#831843)}
+.bh-fx .bh-fx-sun{left:calc(var(--fx) - 200px);top:calc(var(--fy) - 230px);width:400px;height:400px;border-radius:50%;background:linear-gradient(180deg,var(--hi),var(--c) 40%,#ec4899 75%,#7c3aed);box-shadow:0 0 80px var(--c);-webkit-mask-image:repeating-linear-gradient(180deg,#000 0 22px,transparent 22px 30px),linear-gradient(#000 0 0);-webkit-mask-size:100% 100%,100% 52%;-webkit-mask-repeat:no-repeat;mask-image:repeating-linear-gradient(180deg,#000 0 22px,transparent 22px 30px),linear-gradient(#000 0 0);mask-size:100% 100%,100% 52%;mask-repeat:no-repeat;animation:bh-fx-sp 4s ease-in-out infinite}
+@keyframes bh-fx-sp{50%{filter:brightness(1.25)}}
+.bh-fx .bh-fx-hz{left:0;right:0;top:calc(var(--fy) + 168px);height:3px;background:#f0abfc;box-shadow:0 0 30px 8px #ec4899}
+.bh-fx .bh-fx-fl{left:-50%;right:-50%;top:calc(var(--fy) + 170px);bottom:0;overflow:hidden;perspective:260px;perspective-origin:50% 0}
+.bh-fx .bh-fx-gr{left:0;right:0;top:0;height:1400px;transform:rotateX(72deg);transform-origin:50% 0;background:linear-gradient(#c026d3 2px,transparent 2px) 0 0/80px 80px,linear-gradient(90deg,#c026d3 2px,transparent 2px) 0 0/80px 80px,#0b0118;animation:bh-fx-gm .8s linear infinite}
+@keyframes bh-fx-gm{to{background-position:0 80px,0 80px,0 0}}
+/* 5 meteoros */
+.bh-fx .bh-fx-sk5{inset:0;background:radial-gradient(70% 60% at 50% 30%,#312e81,#05030c 70%)}
+.bh-fx .bh-fx-mt{height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--hi));box-shadow:0 0 8px var(--hi);animation:bh-fx-mf 2.4s linear infinite}
+@keyframes bh-fx-mf{0%{transform:rotate(145deg) translateX(0);opacity:0}10%{opacity:1}100%{transform:rotate(145deg) translateX(1400px);opacity:0}}
+/* 6 poeira */
+.bh-fx .bh-fx-nb{left:calc(var(--fx) - 450px);top:calc(var(--fy) - 350px);width:900px;height:700px;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 40%,transparent),#7c3aed44 50%,transparent);animation:bh-fx-nbp 4s ease-in-out infinite}
+@keyframes bh-fx-nbp{50%{transform:scale(1.12);opacity:.7}}
+.bh-fx .bh-fx-du{bottom:-10px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px var(--c);animation:bh-fx-up 7s linear infinite}
+@keyframes bh-fx-up{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(var(--x),-110vh);opacity:0}}
+/* 7 holofotes */
+.bh-fx .bh-fx-bm{top:calc(var(--fy) + 150px - 900px);width:300px;height:900px;transform-origin:50% 100%;background:linear-gradient(0deg,color-mix(in srgb,var(--hi) 60%,transparent),transparent 85%);clip-path:polygon(44% 100%,56% 100%,100% 0,0 0);filter:blur(6px);mix-blend-mode:screen;animation:bh-fx-bs 4s ease-in-out infinite}
+.bh-fx .bh-fx-b1{left:calc(var(--fx) - 520px)}.bh-fx .bh-fx-b2{left:calc(var(--fx) - 270px);background:linear-gradient(0deg,#c084fc99,transparent 85%);animation-delay:-1s}
+.bh-fx .bh-fx-b3{left:calc(var(--fx) - 30px);background:linear-gradient(0deg,#c084fc99,transparent 85%);animation-delay:-2s}.bh-fx .bh-fx-b4{left:calc(var(--fx) + 220px);animation-delay:-3s}
+@keyframes bh-fx-bs{0%,100%{transform:rotate(-22deg)}50%{transform:rotate(22deg)}}
+.bh-fx .bh-fx-fog{left:-15%;top:calc(var(--fy) + 80px);width:60%;height:200px;border-radius:50%;background:#a78bfa;filter:blur(60px);opacity:.35;animation:bh-fx-fg 10s ease-in-out infinite}
+.bh-fx .bh-fx-fog2{left:45%;animation-delay:-5s}
+@keyframes bh-fx-fg{50%{transform:translateX(30vw)}}
+.bh-fx .bh-fx-flr{left:calc(var(--fx) - 350px);top:calc(var(--fy) + 100px);width:700px;height:120px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--hi) 55%,transparent),transparent)}
+/* 8 portal */
+.bh-fx .bh-fx-hx{inset:0;background:radial-gradient(circle at var(--fx) var(--fy),transparent 15%,#05030c 65%),repeating-linear-gradient(60deg,#7c3aed22 0 1px,transparent 1px 40px),repeating-linear-gradient(-60deg,#7c3aed22 0 1px,transparent 1px 40px)}
+.bh-fx .bh-fx-rg{left:-150px;top:-150px;width:300px;height:300px;border-radius:50%;border:2px solid var(--hi);box-shadow:0 0 20px var(--c),inset 0 0 20px var(--c);animation:bh-fx-rx 3s ease-out infinite}
+@keyframes bh-fx-rx{0%{transform:scale(.4);opacity:1}100%{transform:scale(3.2);opacity:0}}
+.bh-fx .bh-fx-ob{left:-230px;top:-230px;width:460px;height:460px;border-radius:50%;border:3px dashed #c084fc;animation:bh-fx-rot 14s linear infinite}
+.bh-fx .bh-fx-ob2{left:-290px;top:-290px;width:580px;height:580px;border:1px solid #c084fc66;border-top-color:var(--hi);animation-duration:6s;animation-direction:reverse}
+/* 9 céu do drop */
+.bh-fx .bh-fx-sk9{inset:0;background:linear-gradient(180deg,#1e1b4b,#6d28d9 45%,var(--c) 85%,var(--hi))}
+.bh-fx .bh-fx-cd{bottom:-200px;border-radius:50%;background:#f5f3ff;filter:blur(22px);animation:bh-fx-cu 4s linear infinite}
+@keyframes bh-fx-cu{to{transform:translateY(-130vh)}}
+.bh-fx .bh-fx-sl{bottom:-200px;width:2px;background:linear-gradient(transparent,#ffffffaa);animation:bh-fx-cu .9s linear infinite}
+.bh-cs-scene[data-fundo="9"] .bh-ad-sway{animation-duration:1.6s}
+/* 10 galáxia */
+.bh-fx .bh-fx-gx{left:calc(var(--fx) - 600px);top:calc(var(--fy) - 600px);width:1200px;height:1200px;transform:scaleY(.55)}
+.bh-fx .bh-fx-gx1{inset:0;border-radius:50%;background:repeating-conic-gradient(from 0deg,#a855f7cc 0deg,transparent 30deg,color-mix(in srgb,var(--hi) 60%,transparent) 60deg,transparent 90deg);-webkit-mask:radial-gradient(closest-side,#000 4%,#0008 40%,transparent 75%);mask:radial-gradient(closest-side,#000 4%,#0008 40%,transparent 75%);filter:blur(14px);animation:bh-fx-rot 22s linear infinite}
+.bh-fx .bh-fx-gx2{inset:0;border-radius:50%;background:repeating-conic-gradient(from 20deg,#ec489966 0deg,transparent 18deg 45deg);-webkit-mask:radial-gradient(closest-side,transparent 10%,#000 30%,transparent 70%);mask:radial-gradient(closest-side,transparent 10%,#000 30%,transparent 70%);filter:blur(8px);animation:bh-fx-rot 14s linear infinite reverse}
+.bh-fx .bh-fx-cg{left:calc(var(--fx) - 150px);top:calc(var(--fy) - 150px);width:300px;height:300px;border-radius:50%;background:radial-gradient(closest-side,#fff,var(--hi) 30%,transparent);animation:bh-fx-cgp 3s ease-in-out infinite}
+@keyframes bh-fx-cgp{50%{opacity:.6}}

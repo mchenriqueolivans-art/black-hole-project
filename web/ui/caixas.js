@@ -128,6 +128,37 @@
       });
     });
   }
+
+  /* ---------- fundos animados da abertura (TESTE, dono 2026-12-08: "faça os 10 para eu testar") ----------
+   * Escolhe no seletor "Fundo (teste)"; o site lembra (bh-cs-fundo). Camadas montadas aqui pelo CSSOM (CSP sem style inline).
+   * As cores seguem a raridade aberta (--c/--hi). Depois de escolher, fica só o fundo vencedor e o seletor sai. */
+  var fxBox=$("[data-bx-fx]"),fSel=$("[data-bx-fundo]");
+  function mk(cls,vars,parent){var el=document.createElement("i");el.className=cls;if(vars)Object.keys(vars).forEach(function(k){el.style.setProperty(k,vars[k]);});(parent||fxBox).appendChild(el);return el;}
+  function rn(a,b){return a+Math.random()*(b-a);}
+  function stars(n){for(var i=0;i<n;i++)mk("bh-fx-st",{left:rn(0,100).toFixed(1)+"%",top:rn(0,75).toFixed(1)+"%","--z":rn(1,2.6).toFixed(1)+"px","animation-delay":"-"+rn(0,4).toFixed(1)+"s","animation-duration":rn(2,5).toFixed(1)+"s"});}
+  var BUILD={
+    1:function(){stars(90);var c=mk("bh-fx-ctr");mk("bh-fx-halo",null,c);var d=mk("bh-fx-disk",null,c);mk("",null,d);mk("bh-fx-ring",null,c);mk("bh-fx-core",null,c);},
+    2:function(){mk("bh-fx-glow");var c=mk("bh-fx-ctr"),cols=["#fff","#c4b5fd","var(--hi)","#a5f3fc"];
+      for(var i=0;i<180;i++)mk("bh-fx-ln",{"--a":rn(0,360).toFixed(0)+"deg","--lc":cols[i%4],"animation-delay":"-"+rn(0,1.6).toFixed(2)+"s","animation-duration":rn(.9,1.8).toFixed(2)+"s"},c);},
+    3:function(){stars(80);mk("bh-fx-au bh-fx-a3");mk("bh-fx-au bh-fx-a1");mk("bh-fx-au bh-fx-a2");},
+    4:function(){mk("bh-fx-sky");stars(50);mk("bh-fx-sun");var f=mk("bh-fx-fl");mk("bh-fx-gr",null,f);mk("bh-fx-hz");},
+    5:function(){mk("bh-fx-sk5");stars(120);for(var i=0;i<34;i++)mk("bh-fx-mt",{left:rn(10,130).toFixed(0)+"%",top:rn(-30,30).toFixed(0)+"%",width:rn(120,260).toFixed(0)+"px","animation-delay":"-"+rn(0,4).toFixed(1)+"s","animation-duration":rn(1.6,3.4).toFixed(1)+"s"});},
+    6:function(){stars(40);mk("bh-fx-nb");for(var i=0;i<150;i++){var z=rn(2,7).toFixed(1)+"px";mk("bh-fx-du",{left:rn(0,100).toFixed(1)+"%","--x":rn(-80,80).toFixed(0)+"px",width:z,height:z,"animation-delay":"-"+rn(0,8).toFixed(1)+"s","animation-duration":rn(5,10).toFixed(1)+"s"});}},
+    7:function(){for(var i=1;i<=4;i++)mk("bh-fx-bm bh-fx-b"+i);mk("bh-fx-flr");mk("bh-fx-fog");mk("bh-fx-fog bh-fx-fog2");},
+    8:function(){mk("bh-fx-hx");stars(40);var c=mk("bh-fx-ctr");mk("bh-fx-ob",null,c);mk("bh-fx-ob bh-fx-ob2",null,c);for(var i=0;i<5;i++)mk("bh-fx-rg",{"animation-delay":"-"+(i*.6).toFixed(1)+"s"},c);},
+    9:function(){mk("bh-fx-sk9");for(var i=0;i<12;i++)mk("bh-fx-cd",{left:rn(-10,90).toFixed(0)+"%",width:rn(220,480).toFixed(0)+"px",height:rn(90,160).toFixed(0)+"px",opacity:rn(.25,.6).toFixed(2),"animation-delay":"-"+rn(0,5).toFixed(1)+"s","animation-duration":rn(3,6).toFixed(1)+"s"});
+      for(var j=0;j<40;j++)mk("bh-fx-sl",{left:rn(0,100).toFixed(1)+"%",height:rn(80,200).toFixed(0)+"px","animation-delay":"-"+rn(0,1).toFixed(2)+"s"});},
+    10:function(){stars(110);var g=mk("bh-fx-gx");mk("bh-fx-gx1",null,g);mk("bh-fx-gx2",null,g);mk("bh-fx-cg");}
+  };
+  // centro do efeito = onde está o airdrop
+  function center(){var cr=modal.querySelector("[data-bx-crate]:not([hidden])"),sr=scene.getBoundingClientRect();if(!cr||!sr.width)return;
+    var r=cr.getBoundingClientRect();if(!r.width)return;scene.style.setProperty("--fx",(r.left+r.width/2-sr.left).toFixed(0)+"px");scene.style.setProperty("--fy",(r.top+r.height*.62-sr.top).toFixed(0)+"px");}
+  function fundo(n){n=String(n);if(!BUILD[n])n="0";fxBox.innerHTML="";scene.setAttribute("data-fundo",n);if(fSel.value!==n)fSel.value=n;if(BUILD[n])BUILD[n]();
+    try{localStorage.setItem("bh-cs-fundo",n);}catch(e){}requestAnimationFrame(center);}
+  var fIni="1";try{fIni=localStorage.getItem("bh-cs-fundo")||"1";}catch(e){}
+  fSel.addEventListener("change",function(){fundo(fSel.value);});
+  window.addEventListener("resize",function(){if(modal.open)center();});
+  var _show=show;show=function(id){_show(id);scene.setAttribute("data-fundo",fSel.value||fIni);if(!fxBox.firstChild&&fIni!=="0")fundo(fIni);requestAnimationFrame(center);};
   // vitrine: clicar num airdrop de baixo mostra em cima o que pode vir e as chances
   root.addEventListener("click",function(e){
     var all=e.target.closest("[data-ad-all]");
