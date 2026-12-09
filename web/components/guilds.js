@@ -127,35 +127,23 @@ function guildDialogs(session,gameId=""){
  const game=findGame(gameId)?.id||"";
  return `<div class="bh-guilds bh-guilds--dialogs" data-guild-root data-guild-page="embedded">${joinDialog(session)}${createDialog(session,game)}${photoDialog("create",session)}</div>`;
 }
-/**
- * "Minhas guildas" (/minhas-guildas). Layout "Roda de guildas" (dono, 2026-12-06): as guildas
- * numa roda em 3D, igual à roda de jogos do /ranking. A da frente brilha na cor do jogo e
- * mostra o botão Abrir; setas, teclado, arrastar e clicar numa carta do lado giram a roda
- * (ui/guild-ring.js). Sem o script, as cartas ficam numa faixa que rola para o lado.
- * Cada carta: a arte do jogo (a mesma carta da aba Jogos) e, embaixo, logo, TAG, nome,
- * jogo, membros e o seu cargo.
- */
-// Layouts em teste (dono, 2026-12-08): escolheu o Pôster ("layout 5") e pediu mais 10 só mudando onde ficam o título,
-// "Todas as suas guildas num lugar só." e os botões Entrar com convite / + Criar guilda, e um jeito bacana com 1 guilda só.
-// /minhas-guildas?layout=1..10 (e &qtd=1 para ver como fica com uma guilda). Sem ?layout fica a roda de sempre.
-const MYG_LAYOUTS=["Barra no topo","Carta de nova guilda","Coluna ao lado","Faixa de ações","Chamada embaixo","Botão Adicionar","Banner","Por jogo","Guilda principal","Vagas"];
-function myGuildsPage(session,{layout=null,qtd=null}={}){
- let mine=community.guildsFor(session.userId);
- const L=/^(10|[1-9])$/.test(String(layout))?Number(layout):0;
- if(L&&String(qtd)==="1")mine=mine.slice(0,1);
- const solo=mine.length===1,none=!mine.length;
+// Minhas guildas (dono, 2026-12-08): pôsteres das guildas lado a lado e, no fim, a carta tracejada "Nova guilda" com
+// Criar guilda e Entrar com convite (layout 2 dos testes). Com 1 guilda só: o pôster grande e, ao lado, um painel com os
+// dados dela e a faixa de nova guilda embaixo.
+function myGuildsPage(session){
+ const mine=community.guildsFor(session.userId);
+ const solo=mine.length===1;
  const info=g=>{
   const game=findGame(g.game_id,{includeLegacy:true})||{id:String(g.game_id||""),name:"Jogo",tag:"BH",type:"",intro:""};
   const n=Number(g.member_count)||0,leader=g.role==="owner"||g.owner_discord_id===session.userId;
   return {game,n,leader,href:"/guilda/"+Number(g.id),src:community.guildLogo(g)};
  };
  const logoOf=(g,src)=>`<span class="bh-myg-logo">${src?`<img src="${h(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bh-img-fallback>`:""}<span aria-hidden="true">${h(String(g.tag||"").slice(0,4))}</span></span>`;
- const stats=(g,x)=>`<dl class="bh-myg-stats"><div><dt>Jogo</dt><dd>${h(x.game.name)}</dd></div><div><dt>Membros</dt><dd>${x.n}</dd></div><div><dt>Cargo</dt><dd>${x.leader?"Líder":"Integrante"}</dd></div><div><dt>Desde</dt><dd>${h(date(g.joined_at))}</dd></div></dl>`;
- const item=(g,i)=>{
-  const x=info(g),{game,n,leader,href,src}=x;
-  return `<li class="bh-myg-slot${i===0?" is-front":""}" data-game="${h(game.id)}" data-name="${h(g.name)}">
+ const item=g=>{
+  const {game,n,leader,href,src}=info(g);
+  return `<li class="bh-myg-slot" data-game="${h(game.id)}">
    <article class="bh-myg-card">
-    ${c.coverCard(game,{href,small:!(L&&solo),intro:"",cta:""})}
+    ${c.coverCard(game,{href,small:true,intro:"",cta:""})}
     <div class="bh-myg-info">
      <div class="bh-myg-id">${logoOf(g,src)}
       <div><span class="bh-myg-tag">${h(g.tag)}</span><h2>${h(g.name)}</h2><span class="bh-myg-game">${h(game.name)} · ${n} ${n===1?"membro":"membros"}</span></div></div>
@@ -165,59 +153,35 @@ function myGuildsPage(session,{layout=null,qtd=null}={}){
    </article></li>`;
  };
  const ICO={plus:'<path d="M12 5v14M5 12h14"/>',key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>'};
- const ico=(k,sz=18)=>`<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
+ const ico=(k,sz=18)=>`<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICO[k]}</svg>`;
  const btnJoin=`<button type="button" class="bh-gu-btn bh-gu-btn--gold bh-myg-act" data-bh-open="guild-join">${ico("key")}<span>Entrar com convite</span></button>`;
  const btnNew=`<button type="button" class="bh-gu-btn bh-gu-btn--primary bh-myg-act" data-bh-open="guild-create">${ico("plus")}<span>Criar guilda</span></button>`;
- const acts=`<div class="bh-myg-actions">${btnJoin}${btnNew}</div>`;
  const leads=mine.filter(g=>info(g).leader).length;
- const countTxt=none?"Nenhuma guilda ainda":`${mine.length} ${solo?"guilda":"guildas"}${leads?` · ${leads} como líder`:""}`;
- const sub="Todas as suas guildas num lugar só.";
- const titleBlock=(extra="")=>`<div class="bh-myg-titles"><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1><p>${h(sub)}</p>${extra}</div>`;
- const count=`<span class="bh-myg-count2">${h(countTxt)}</span>`;
- // Peças que cada layout usa
+ const countTxt=!mine.length?"Nenhuma guilda ainda":`${mine.length} ${solo?"guilda":"guildas"}${leads?` · ${leads} como líder`:""}`;
  const addCard=`<li class="bh-myg-slot bh-myg-add"><div class="bh-myg-addcard"><span class="bh-myg-addico">${ico("plus",30)}</span><b>Nova guilda</b><small>Crie a sua ou entre numa com o convite do líder.</small>${btnNew}${btnJoin}</div></li>`;
- const ghosts=`<li class="bh-myg-slot bh-myg-add"><button type="button" class="bh-myg-ghost" data-bh-open="guild-create"><span class="bh-myg-addico">${ico("plus",30)}</span><b>Criar guilda</b><small>Você vira o líder</small></button></li><li class="bh-myg-slot bh-myg-add"><button type="button" class="bh-myg-ghost is-gold" data-bh-open="guild-join"><span class="bh-myg-addico">${ico("key",28)}</span><b>Entrar com convite</b><small>Cole o código do líder</small></button></li>`;
- const menu=`<details class="bh-myg-menu"><summary>${ico("plus")}<span>Adicionar guilda</span></summary><div class="bh-myg-menu-pop">${btnNew}${btnJoin}</div></details>`;
- const chips=mine.length?`<div class="bh-myg-chips">${mine.map(g=>{const x=info(g);return `<span class="bh-myg-chip" data-game="${h(x.game.id)}"><i></i>${h(x.game.name)}</span>`;}).join("")}</div>`:"";
- const art=mine.length&&c.GAME_ART[info(mine[0]).game.id];
- const soloPanel=L&&solo?(()=>{const g=mine[0],x=info(g);return `<aside class="bh-myg-solo"><span class="bh-myg-eyebrow">${x.leader?"Sua guilda":"Sua equipe"}</span><h2>${h(g.name)}</h2>${stats(g,x)}<p>Você pode ter 1 guilda sua e participar de mais 1 em cada jogo.</p><a class="bh-myg-open" href="${x.href}">Abrir guilda</a></aside>`;})():"";
- const withAdd=L===2?addCard:L===10?ghosts:"";
- const grid=mine.length?`<ul class="bh-myg-ring${L===9&&!solo?" has-feature":""}" id="myg-roda" role="list" aria-label="Suas guildas">${mine.map(item).join("")}${withAdd}</ul>`:"";
- let page;
- if(!L){
-  const arrow=(dir,label,d)=>`<button type="button" class="bh-myg-arrow" data-myg-${dir} aria-label="${label}" aria-controls="myg-roda"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg></button>`;
-  const roda=mine.length?`<div class="bh-myg-stage" data-myg-ring>
-   <span class="bh-myg-stage-glow" aria-hidden="true"></span>
-   <ul class="bh-myg-ring" id="myg-roda" role="list" aria-label="Suas guildas">${mine.map(item).join("")}</ul>
-   ${mine.length>1?`<div class="bh-myg-foot">${arrow("prev","Guilda anterior","M15 5l-7 7 7 7")}
-    <span class="bh-myg-count" data-myg-count aria-hidden="true">01 / ${String(mine.length).padStart(2,"0")}</span>
-    <span class="bh-myg-title" data-myg-title aria-live="polite">${h(mine[0].name)}</span>
-    ${arrow("next","Próxima guilda","M9 5l7 7-7 7")}</div>`:""}
-  </div>`:`<p class="bh-myg-more"><a href="/guildas">Ver as guildas de cada jogo →</a></p>`;
-  page=`<header class="bh-myg-head bh-myg-head--actions"><div><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1>
-   <p>${mine.length?(mine.length>1?"Gire a roda e abra a guilda da frente.":"Toque na guilda para abrir."):"Você ainda não está em nenhuma guilda."}</p></div>
-   <div class="bh-myg-actions">${button("Entrar com convite",{variant:"gold",open:"guild-join"})}${button("+ Criar guilda",{variant:"primary",open:"guild-create"})}</div></header>
-  ${roda}`;
+ let stage;
+ if(solo){
+  const g=mine[0],x=info(g);
+  stage=`<div class="bh-myg-stage is-solo">
+   <ul class="bh-myg-ring" role="list" aria-label="Sua guilda">${item(g)}</ul>
+   <div class="bh-myg-soloside">
+    <section class="bh-myg-solo">
+     <span class="bh-myg-eyebrow">${x.leader?"Você é o líder":"Você faz parte"}</span>
+     <h2>${h(g.name)}</h2>
+     <dl class="bh-myg-stats"><div><dt>Jogo</dt><dd>${h(x.game.name)}</dd></div><div><dt>Membros</dt><dd>${x.n}</dd></div><div><dt>Cargo</dt><dd>${x.leader?"Líder":"Integrante"}</dd></div><div><dt>Desde</dt><dd>${h(date(g.joined_at))}</dd></div></dl>
+     <a class="bh-myg-open" href="${x.href}">Abrir guilda <span aria-hidden="true">→</span></a>
+    </section>
+    <section class="bh-myg-addrow"><span class="bh-myg-addico">${ico("plus",26)}</span><div><b>Nova guilda</b><small>1 guilda sua e mais 1 em que você participa, por jogo.</small></div><div class="bh-myg-actions">${btnNew}${btnJoin}</div></section>
+   </div>
+  </div>`;
  }else{
-  const stage=`<div class="bh-myg-stage${solo?" is-solo":""}">${grid}${soloPanel}${none?`<p class="bh-myg-more">Você ainda não está em nenhuma guilda. <a href="/guildas">Ver as guildas de cada jogo →</a></p>`:""}</div>`;
-  const heads={
-   1:`<header class="bh-myg-bar">${titleBlock(count)}${acts}</header>${stage}`,
-   2:`<header class="bh-myg-head">${titleBlock(count)}</header>${none?`<ul class="bh-myg-ring">${addCard}</ul>`:stage}`,
-   3:`<div class="bh-myg-split"><aside class="bh-myg-side">${titleBlock(count)}${acts}</aside>${stage}</div>`,
-   4:`<header class="bh-myg-head">${titleBlock()}</header><div class="bh-myg-tool">${count}${acts}</div>${stage}`,
-   5:`<header class="bh-myg-head">${titleBlock(count)}</header>${stage}<section class="bh-myg-cta"><div><b>${solo||none?"Monte mais uma equipe":"Quer mais um time?"}</b><small>1 guilda sua e mais 1 em que você participa, por jogo.</small></div>${acts}</section>`,
-   6:`<header class="bh-myg-bar">${titleBlock(count)}${menu}</header>${stage}`,
-   7:`<header class="bh-myg-hero">${art?`<img class="bh-myg-hero-art" src="${assetUrl(art.src)}" alt="" width="${art.w}" height="${art.h}" decoding="async">`:""}${titleBlock(count)}${acts}</header>${stage}`,
-   8:`<header class="bh-myg-head">${titleBlock()}${chips}<p class="bh-myg-links"><button type="button" data-bh-open="guild-create">${ico("plus",16)} Criar guilda</button><span>·</span><button type="button" data-bh-open="guild-join">${ico("key",16)} Entrar com convite</button></p></header>${stage}`,
-   9:`<header class="bh-myg-bar">${titleBlock(count)}${acts}</header>${stage}`,
-   10:`<header class="bh-myg-head">${titleBlock(count)}</header>${none?`<ul class="bh-myg-ring">${ghosts}</ul>`:stage}`
-  };
-  page=heads[L];
+  stage=`<div class="bh-myg-stage"><ul class="bh-myg-ring" role="list" aria-label="Suas guildas">${mine.map(item).join("")}${addCard}</ul>
+   ${mine.length?"":`<p class="bh-myg-more"><a href="/guildas">Ver as guildas de cada jogo →</a></p>`}</div>`;
  }
- const tester=layout!=null?`<nav class="bh-myg-tester" aria-label="Layouts em teste"><span>Layout</span>${MYG_LAYOUTS.map((name,i)=>`<a href="/minhas-guildas?layout=${i+1}${String(qtd)==="1"?"&amp;qtd=1":""}" title="${h(name)}"${L===i+1?' aria-current="page"':""}>${i+1}</a>`).join("")}<a class="is-qtd" href="/minhas-guildas?layout=${L||1}${String(qtd)==="1"?"":"&amp;qtd=1"}">${String(qtd)==="1"?"Ver várias":"Ver com 1"}</a><b>${L?h(MYG_LAYOUTS[L-1]):"Atual"}</b></nav>`:"";
- const body=`<div class="bh-myg${L?` bh-myg--p bh-myg--l${L}${solo?" bh-myg--one":""}`:""}" data-guild-root data-guild-page="mine"><div class="bh-myg-glow" aria-hidden="true"></div><div class="bh-wrap bh-myg-wrap">
-  ${page}
- </div>${tester}${createDialog(session,"")+joinDialog(session)+photoDialog("create",session)}</div>`;
- return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS: 1 sua e 1 em que você participa, por jogo.",body,styles:["guildas.css"],scripts:["ui/guildas.js","ui/guild-ring.js"]});
+ const body=`<div class="bh-myg bh-myg--p${solo?" bh-myg--one":""}" data-guild-root data-guild-page="mine"><div class="bh-wrap bh-myg-wrap">
+  <header class="bh-myg-head"><div class="bh-myg-titles"><span class="bh-myg-eyebrow">Meu perfil</span><h1>Minhas guildas</h1><p>${mine.length?"Todas as suas guildas num lugar só.":"Você ainda não está em nenhuma guilda."}</p><span class="bh-myg-count2">${h(countTxt)}</span></div></header>
+  ${stage}
+ </div>${createDialog(session,"")+joinDialog(session)+photoDialog("create",session)}</div>`;
+ return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS: 1 sua e 1 em que você participa, por jogo.",body,styles:["guildas.css"],scripts:["ui/guildas.js"]});
 }
 module.exports={guildDirectory,guildPage,guildDialogs,myGuildsPage};
