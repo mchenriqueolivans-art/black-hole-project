@@ -440,3 +440,10 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
 .bh-myg--p .bh-myg-act.bh-gu-btn--gold{background:#facc15;border-color:#facc15;color:#1a1300}
 .bh-myg--p .bh-myg-act.bh-gu-btn--gold:hover{background:#eab308}
 .bh-myg--p .bh-myg-more{margin-top:1.25rem}
+/* Dono, 2026-12-09 ("tem uma diferença aqui embaixo, deixa do mesmo tamanho"): com 1 guilda o pôster acompanha a
+   altura da coluna da direita (painel + Nova guilda), e as duas terminam na mesma linha. */
+@media (min-width:861px){
+  .bh-myg--one .bh-myg-stage.is-solo>.bh-myg-ring,.bh-myg--one .bh-myg-stage.is-solo .bh-myg-slot{height:100%}
+  .bh-myg--one .bh-myg-stage.is-solo .bh-myg-card{aspect-ratio:auto;height:100%;min-height:32rem}
+}
+.bh-myg--p .bh-myg-stage.is-solo{justify-items:stretch}
