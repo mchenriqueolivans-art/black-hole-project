@@ -287,3 +287,43 @@ body:has(.bh-co--tri) .bh-footer{display:none}
 .bh-ct-inc ul{display:flex;flex-direction:column;gap:.35rem;margin:0;padding:0;list-style:none}
 .bh-ct-inc li{display:flex;align-items:center;gap:.45rem;font-size:.8rem;color:#ddd6fe}
 .bh-ct-inc svg{flex:none;color:#4ade80}
+
+/* ===== Layout 1 "legível" (dono, 2026-12-08): centralizado, fundo liso, letras maiores, colunas iguais, preço riscado ===== */
+.bh-co--tri{display:flex;align-items:center;min-height:calc(100vh - 4rem);background:#0c0a14;padding:1.5rem 0}
+.bh-co--tri .bh-co-sky{display:none}
+.bh-co--tri .bh-co-wrap{width:min(1240px,calc(100% - 2rem))}
+.bh-co--tri .bh-ct{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem;align-items:stretch}
+.bh-co--tri .bh-ct-box{gap:1rem;padding:1.5rem;border-radius:1.25rem;border-color:#2c2640;background:#16121f;backdrop-filter:none}
+.bh .bh-co--tri .bh-ct-h,.bh .bh-co--tri .bh-ct-h--plain{font-size:1.2rem}
+.bh-co--tri .bh-ct-h em{width:1.75rem;height:1.75rem;font-size:.85rem}
+.bh-co--tri .bh-ct-h small,.bh-co--tri .bh-ct-safe{font-size:.88rem;color:#b4accb}
+.bh-co--tri .bh-co-back{font-size:.95rem}
+.bh-co--tri .bh-ct-plans a{gap:.75rem;padding:.8rem .95rem;background:#1d1829;border-color:#2c2640}
+.bh-co--tri .bh-ct-plans a b{font-size:1.02rem;min-width:4.9rem}
+.bh-co--tri .bh-ct-plans a small{font-size:.74rem;color:#d6d0e8}
+.bh-ct-price{display:flex;flex-direction:column;align-items:flex-end;margin-left:auto;line-height:1.15}
+.bh-ct-price s{font-size:.8rem;font-weight:600;color:#9a91b4;text-decoration-thickness:1.5px}
+.bh-co--tri .bh-ct-plans a .bh-ct-price strong{margin:0;font-size:1.05rem}
+.bh-co--tri .bh-ct-plans a:has(s) .bh-ct-price strong{color:#4ade80}
+.bh-co--tri .bh-ct-plans a.is-max .bh-ct-price strong{color:#fff}
+.bh-co--tri .bh-ct-methods{border-color:#2c2640}
+.bh-co--tri .bh-co-method{padding:.9rem 1rem;background:#1d1829}
+.bh-co--tri .bh-co-method+.bh-co-method{border-top-color:#2c2640}
+.bh-co--tri .bh-co-method b{font-size:1rem}
+.bh-co--tri .bh-co-method small{font-size:.85rem;color:#b4accb}
+.bh-co--tri .bh-co-lack{font-size:.92rem;padding:.85rem .95rem}
+.bh-co--tri .bh-co-dep{font-size:.9rem;padding:.6rem .85rem}
+.bh-co--tri .bh-ct-code-row input,.bh-co--tri .bh-ct-code-row button{font-size:.98rem;padding:.8rem .95rem;background:#1d1829;border-color:#2c2640}
+.bh-co--tri .bh-ct-item b{font-size:1.05rem}
+.bh-co--tri .bh-ct-item small,.bh-co--tri .bh-ct-lines dt{font-size:.9rem;color:#b4accb}
+.bh-co--tri .bh-ct-item strong,.bh-co--tri .bh-ct-lines div{font-size:1rem}
+.bh-co--tri .bh-ct-lines{border-color:#2c2640}
+.bh-co--tri .bh-ct-lines .is-total{border-color:#2c2640}
+.bh-co--tri .bh-ct-lines .is-total dt{font-size:1.15rem}
+.bh-co--tri .bh-ct-lines .is-total dd{font-size:2rem}
+.bh-co--tri .bh-co-pay{min-height:3.4rem;font-size:1.05rem}
+.bh-co--tri .bh-co-legal,.bh-co--tri .bh-ct-who{font-size:.85rem;color:#b4accb}
+.bh-co--tri .bh-ct-inc{border-color:#2c2640}
+.bh-co--tri .bh-ct-inc>span{font-size:.78rem;color:#b4accb}
+.bh-co--tri .bh-ct-inc li{font-size:.92rem;color:#f5f3ff}
+.bh-co--tri .bh-co-trust{font-size:.9rem;color:#b4accb}
