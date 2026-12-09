@@ -497,7 +497,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const erro=erros[String(u.searchParams.get("erro")||"")]||"";
         send(res,200,require("../web/components/appearance").appearancePage(session,{saved:u.searchParams.get("salvo")==="1",error:erro}));return true;
       }
-      if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session,{layout:u.searchParams.has("layout")?String(u.searchParams.get("layout")):null}));return true;}
+      if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session,{layout:u.searchParams.has("layout")?String(u.searchParams.get("layout")):null,qtd:u.searchParams.get("qtd")}));return true;}
       if(path==="/afiliados") {
         const flash=u.searchParams.get("saque")==="pedido"?"ok":u.searchParams.get("hermes")==="ok"?"hermes":"";
         const error=flashText("saque",u.searchParams.get("erro"));
