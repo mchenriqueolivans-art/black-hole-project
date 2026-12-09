@@ -15,6 +15,18 @@
   var title=stage.querySelector("[data-myg-title]");
   var prev=stage.querySelector("[data-myg-prev]"),next=stage.querySelector("[data-myg-next]");
   var front=0,n=slots.length;
+  // Layouts "uma por vez" (teste do dono, 2026-12-08): sem roda 3D, só troca a guilda da frente pelo seletor.
+  if(stage.getAttribute("data-myg-mode")==="pick"){
+    var picks=[].slice.call(stage.querySelectorAll("[data-myg-pick]"));
+    var show=function(i){front=(i+n)%n;slots.forEach(function(li,k){li.classList.toggle("is-front",k===front);li.hidden=k!==front;});
+      picks.forEach(function(b,k){b.setAttribute("aria-selected",k===front?"true":"false");});};
+    picks.forEach(function(b){b.addEventListener("click",function(){show(Number(b.getAttribute("data-myg-pick")));});});
+    stage.addEventListener("keydown",function(event){
+      if(event.key==="ArrowLeft"||event.key==="ArrowUp"){show(front-1);event.preventDefault();}
+      else if(event.key==="ArrowRight"||event.key==="ArrowDown"){show(front+1);event.preventDefault();}
+    });
+    stage.classList.add("is-pick");show(0);return;
+  }
   stage.classList.add("is-ring");
 
   function paint(){

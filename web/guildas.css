@@ -376,3 +376,191 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
 .bh-myg-stage{gap:.9rem;padding-top:0}
 .bh-myg-stage.is-ring .bh-myg-ring{height:calc(var(--myg-art,15rem) + 13rem)}
 @media (max-width:700px){.bh-myg-card .bh-gc--sm{height:min(var(--myg-art,12rem),12rem)}.bh-myg-stage.is-ring .bh-myg-ring{height:calc(min(var(--myg-art,12rem),12rem) + 13rem)}}
+
+/* ===== Minhas guildas: 10 layouts em teste (dono, 2026-12-08) — /minhas-guildas?layout=1..10 =====
+   Pedido: mais bonito, centralizado, maior e menos "cara de IA" (menos brilho, mais cor sólida e tipografia). */
+.bh-myg-tester{position:fixed;left:50%;bottom:14px;z-index:60;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px 8px;border-radius:14px;background:#0d0a18;border:1px solid #2c2640;box-shadow:0 18px 40px -16px #000;font-size:.8rem}
+.bh-myg-tester span{padding:0 6px;color:#8f88a8;font-weight:800;letter-spacing:.1em;text-transform:uppercase;font-size:.66rem}
+.bh-myg .bh-myg-tester a{display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:9px;color:#d6cfe9;text-decoration:none;font-weight:800;background:#16121f}
+.bh-myg .bh-myg-tester a:hover{background:#2c2640;color:#fff}
+.bh-myg .bh-myg-tester a[aria-current]{background:#7c3aed;color:#fff}
+.bh-myg-tester b{padding:0 8px 0 6px;color:#fff;white-space:nowrap}
+.bh-myg-stats,.bh-myg-picks{display:none}
+.bh-myg-slot[hidden]{display:none!important}
+
+/* comum aos 10: página maior e centralizada, sem o brilho roxo de fundo */
+.bh-myg--x{min-height:calc(100vh - 4rem);padding:clamp(1.5rem,3vw,2.5rem) 0 6rem;background:#0a0812}
+.bh-myg--x .bh-myg-glow,.bh-myg--x .bh-myg-stage-glow{display:none}
+.bh-myg--x .bh-myg-wrap{max-width:78rem}
+.bh-myg.bh-myg--x .bh-myg-head{margin-bottom:clamp(1.5rem,3vw,2.5rem)}
+.bh-myg.bh-myg--x .bh-myg-head h1{font-size:clamp(2.4rem,1.6rem + 2.6vw,3.8rem);letter-spacing:-.01em}
+.bh-myg--x .bh-myg-head p{font-size:1.05rem;color:#a59fbd}
+.bh-myg--x .bh-myg-card{box-shadow:none}
+.bh-myg--x .bh-myg-logo{box-shadow:none}
+.bh-myg--x a.bh-myg-open{box-shadow:none}
+.bh-myg--x .bh-myg-stage{justify-items:center}
+.bh-myg--x .bh-myg-ring{overflow:visible}
+/* layouts sem a carta em pé: identidade sem "subir" na arte */
+.bh-myg--l2 .bh-myg-id,.bh-myg--l4 .bh-myg-id,.bh-myg--l5 .bh-myg-id,.bh-myg--l6 .bh-myg-id,.bh-myg--l7 .bh-myg-id,.bh-myg--l8 .bh-myg-id,.bh-myg--l9 .bh-myg-id{margin-top:0}
+.bh-myg--l2 .bh-myg-id>div,.bh-myg--l4 .bh-myg-id>div,.bh-myg--l5 .bh-myg-id>div,.bh-myg--l6 .bh-myg-id>div,.bh-myg--l7 .bh-myg-id>div,.bh-myg--l8 .bh-myg-id>div,.bh-myg--l9 .bh-myg-id>div{padding-top:0}
+/* seletor (2, 6 e 9) */
+.bh-myg--x .bh-myg-picks{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.bh-myg-pick{--gc:167,139,250;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:14px;border:1px solid #2c2640;background:#120e1f;color:#fff;font:inherit;text-align:left;cursor:pointer;transition:border-color .2s,background .2s}
+.bh-myg-pick[data-game="fate-trigger"]{--gc:236,236,246}.bh-myg-pick[data-game="valorant"]{--gc:255,84,98}.bh-myg-pick[data-game="superhero"]{--gc:34,211,238}
+.bh-myg-pick[data-game="gta-vi"]{--gc:255,112,176}.bh-myg-pick[data-game="free-fire"]{--gc:255,150,40}.bh-myg-pick[data-game="fortnite"]{--gc:72,170,255}.bh-myg-pick[data-game="capa-hero"]{--gc:139,92,246}
+.bh-myg-pick .bh-myg-logo{width:2.5rem;height:2.5rem;border-radius:.7rem;font-size:.62rem}
+.bh-myg-pick b{display:block;font-size:.92rem}.bh-myg-pick small{display:block;color:#8f88a8;font-size:.74rem}
+.bh-myg-pick:hover{border-color:rgba(var(--gc),.6)}
+.bh-myg-pick[aria-selected="true"]{border-color:rgb(var(--gc));background:rgba(var(--gc),.12)}
+
+/* 1 · Roda grande: a roda de hoje, com a carta bem maior e sem neon */
+.bh-myg--l1{--myg-art:clamp(15rem,calc(100svh - 33rem),20rem)}
+.bh-myg--l1 .bh-myg-stage.is-ring .bh-myg-ring{width:min(25rem,84vw);height:calc(var(--myg-art) + 14rem)}
+.bh-myg--l1 .bh-myg-card .bh-gc--sm{height:var(--myg-art)}
+.bh-myg--l1 .bh-myg-id h2{font-size:1.7rem}
+.bh-myg--l1 .bh-myg-stage.is-ring .bh-myg-slot.is-front .bh-myg-card{border-width:2px;box-shadow:0 30px 60px -30px #000}
+.bh-myg--l1 .bh-myg-title{font-size:1.05rem}
+
+/* 2 · Destaque: uma guilda por vez, carta deitada grande (arte | dados); seletor embaixo */
+.bh-myg--l2 .bh-myg-stage{gap:1.25rem}
+.bh-myg--l2 .bh-myg-ring{display:block;width:min(62rem,100%);padding:0}
+.bh-myg--l2 .bh-myg-card{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);border-width:2px;border-color:rgba(var(--gc),.7);min-height:24rem}
+.bh-myg--l2 .bh-myg-card .bh-gc--sm{height:100%;min-height:24rem}
+.bh-myg--l2 .bh-myg-info{justify-content:center;gap:1.4rem;padding:clamp(1.5rem,3.5vw,3rem)}
+.bh-myg--l2 .bh-myg-logo{width:5rem;height:5rem;border-radius:1.2rem;font-size:1rem}
+.bh-myg--l2 .bh-myg-id h2{font-size:clamp(2rem,1.4rem + 1.6vw,2.8rem)}
+.bh-myg--l2 .bh-myg-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+.bh-myg--l2 .bh-myg-stats div{padding:10px 12px;border-radius:12px;background:#16121f}
+.bh-myg--l2 .bh-myg-stats dt{font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8f88a8}
+.bh-myg--l2 .bh-myg-stats dd{margin:2px 0 0;font-weight:800}
+.bh-myg--l2 .bh-myg-meta{display:none}
+.bh-myg--l2 a.bh-myg-open{align-self:flex-start;padding:.9rem 2.2rem;font-size:1.05rem}
+
+/* 3 · Grade: todas as guildas à vista, cartas grandes lado a lado */
+.bh-myg--l3 .bh-myg-ring{display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(18rem,22rem));justify-content:center;gap:1.5rem;padding:0}
+.bh-myg--l3 .bh-myg-card .bh-gc--sm{height:15rem}
+.bh-myg--l3 .bh-myg-card{transition:transform .25s ease,border-color .25s ease}
+.bh-myg--l3 .bh-myg-card:hover{transform:translateY(-6px);border-color:rgb(var(--gc))}
+.bh-myg--l3 .bh-myg-id h2{font-size:1.5rem}
+
+/* 4 · Faixas: uma faixa larga por guilda, arte no fundo */
+.bh-myg--l4 .bh-myg-ring{display:grid;grid-auto-flow:row;grid-template-columns:1fr;width:min(64rem,100%);gap:14px;padding:0}
+.bh-myg--l4 .bh-myg-card{position:relative;isolation:isolate;min-height:10.5rem;flex-direction:row;border-width:1px}
+.bh-myg--l4 .bh-myg-card .bh-gc{position:absolute;inset:0;z-index:-1;min-height:0;height:auto;border:0;border-radius:0}
+.bh-myg--l4 .bh-myg-card .bh-gc-art{object-position:50% 22%}
+.bh-myg--l4 .bh-myg-card .bh-gc-top,.bh-myg--l4 .bh-myg-card .bh-gc-body{display:none}
+.bh-myg--l4 .bh-myg-card::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0a0812 30%,rgba(10,8,18,.75) 60%,rgba(10,8,18,.2))}
+.bh-myg--l4 .bh-myg-info{flex:1;flex-direction:row;align-items:center;justify-content:space-between;gap:1.5rem;padding:1.4rem clamp(1.2rem,3vw,2.2rem)}
+.bh-myg--l4 .bh-myg-logo{width:4.6rem;height:4.6rem}
+.bh-myg--l4 .bh-myg-id h2{font-size:clamp(1.6rem,1.2rem + 1vw,2.2rem)}
+.bh-myg--l4 .bh-myg-meta{flex-direction:column;align-items:flex-end;margin-left:auto}
+.bh-myg--l4 a.bh-myg-open{padding:.85rem 1.8rem}
+
+/* 5 · Pôster: carta alta, arte inteira e os dados por cima, embaixo */
+.bh-myg--l5 .bh-myg-ring{display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(17rem,20rem));justify-content:center;gap:1.5rem;padding:0}
+.bh-myg--l5 .bh-myg-card{position:relative;isolation:isolate;aspect-ratio:3/4.2;justify-content:flex-end;border-width:2px}
+.bh-myg--l5 .bh-myg-card .bh-gc{position:absolute;inset:0;z-index:-1;height:auto;min-height:0;border:0;border-radius:0}
+.bh-myg--l5 .bh-myg-card .bh-gc-body{display:none}
+.bh-myg--l5 .bh-myg-card::after{content:"";position:absolute;inset:40% 0 0;z-index:-1;background:linear-gradient(0deg,#0a0812 45%,transparent)}
+.bh-myg--l5 .bh-myg-id{flex-direction:column;align-items:flex-start}
+.bh-myg--l5 .bh-myg-id h2{font-size:1.8rem}
+.bh-myg--l5 .bh-myg-card:hover{border-color:rgb(var(--gc))}
+
+/* 6 · Capa: a guilda escolhida vira um banner largo, nome enorme; seletor embaixo */
+.bh-myg--l6 .bh-myg-stage{gap:1.25rem}
+.bh-myg--l6 .bh-myg-ring{display:block;width:100%;padding:0}
+.bh-myg--l6 .bh-myg-card{position:relative;isolation:isolate;min-height:clamp(22rem,52vh,30rem);justify-content:flex-end;border-width:2px;border-color:rgba(var(--gc),.7)}
+.bh-myg--l6 .bh-myg-card .bh-gc{position:absolute;inset:0 0 0 35%;z-index:-1;height:auto;min-height:0;border:0;border-radius:0}
+.bh-myg--l6 .bh-myg-card .bh-gc-art{object-position:50% 20%}
+.bh-myg--l6 .bh-myg-card .bh-gc-body{display:none}
+.bh-myg--l6 .bh-myg-card::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0a0812 38%,rgba(10,8,18,.6) 55%,transparent 80%)}
+.bh-myg--l6 .bh-myg-info{max-width:36rem;gap:1.2rem;padding:clamp(1.5rem,4vw,3.5rem)}
+.bh-myg--l6 .bh-myg-id{flex-direction:column;align-items:flex-start;gap:1rem}
+.bh-myg--l6 .bh-myg-logo{width:5.5rem;height:5.5rem;border-radius:1.3rem;font-size:1.1rem}
+.bh-myg--l6 .bh-myg-id h2{font-size:clamp(2.6rem,1.6rem + 3vw,4.4rem);line-height:.95}
+.bh-myg--l6 .bh-myg-game{font-size:1rem}
+.bh-myg--l6 .bh-myg-meta{justify-content:flex-start;gap:1rem}
+.bh-myg--l6 a.bh-myg-open{align-self:flex-start;padding:1rem 2.4rem;font-size:1.05rem}
+
+/* 7 · Carteirinha: cartões deitados, cor sólida, sem arte; faixa da cor do jogo na esquerda */
+.bh-myg--l7 .bh-myg-ring{display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),34rem));justify-content:center;gap:1.25rem;padding:0}
+.bh-myg--l7 .bh-myg-card{background:#120e1f;border:1px solid #2c2640;border-left:6px solid rgb(var(--gc));border-radius:18px}
+.bh-myg--l7 .bh-myg-card .bh-gc{display:none}
+.bh-myg--l7 .bh-myg-info{gap:1.1rem;padding:1.6rem 1.8rem}
+.bh-myg--l7 .bh-myg-logo{width:4.8rem;height:4.8rem;border-radius:1rem;font-size:.95rem;background:#0a0812}
+.bh-myg--l7 .bh-myg-id h2{font-size:1.75rem}
+.bh-myg--l7 .bh-myg-game{display:none}
+.bh-myg--l7 .bh-myg-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;border-top:1px solid #2c2640;border-bottom:1px solid #2c2640}
+.bh-myg--l7 .bh-myg-stats div{padding:.8rem .2rem}
+.bh-myg--l7 .bh-myg-stats div+div{padding-left:.9rem;border-left:1px solid #2c2640}
+.bh-myg--l7 .bh-myg-stats dt{font-size:.64rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8f88a8}
+.bh-myg--l7 .bh-myg-stats dd{margin:3px 0 0;font-weight:800;font-size:.95rem}
+.bh-myg--l7 .bh-myg-meta{display:none}
+.bh-myg--l7 a.bh-myg-open{border-radius:12px}
+
+/* 8 · Tabela: lista limpa, uma linha por guilda, tudo alinhado */
+.bh-myg--l8 .bh-myg-ring{display:block;width:min(70rem,100%);padding:0;border-radius:20px;border:1px solid #2c2640;background:#110d1c;overflow:hidden}
+.bh-myg--l8 .bh-myg-slot+.bh-myg-slot{border-top:1px solid #2c2640}
+.bh-myg--l8 .bh-myg-card{border:0;border-radius:0;background:transparent;transition:background .2s}
+.bh-myg--l8 .bh-myg-card:hover{background:rgba(var(--gc),.07)}
+.bh-myg--l8 .bh-myg-card .bh-gc{display:none}
+.bh-myg--l8 .bh-myg-info{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,2fr) auto;align-items:center;gap:1.5rem;padding:1.15rem 1.5rem}
+.bh-myg--l8 .bh-myg-logo{width:3.4rem;height:3.4rem}
+.bh-myg--l8 .bh-myg-id h2{font-size:1.3rem;margin:.2rem 0 0}
+.bh-myg--l8 .bh-myg-game{display:none}
+.bh-myg--l8 .bh-myg-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:0}
+.bh-myg--l8 .bh-myg-stats dt{font-size:.62rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7d7696}
+.bh-myg--l8 .bh-myg-stats dd{margin:2px 0 0;font-weight:700}
+.bh-myg--l8 .bh-myg-meta{display:none}
+.bh-myg--l8 a.bh-myg-open{padding:.7rem 1.4rem;border-radius:10px}
+
+/* 9 · Lista + painel: guildas numa coluna à esquerda, a escolhida grande à direita */
+.bh-myg--l9 .bh-myg-stage{grid-template-columns:17rem minmax(0,1fr);align-items:stretch;justify-items:stretch;gap:1.25rem;width:min(72rem,100%);margin:0 auto}
+.bh-myg--l9 .bh-myg-picks{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;padding:10px;border-radius:20px;background:#110d1c;border:1px solid #2c2640}
+.bh-myg--l9 .bh-myg-pick{width:100%;border-color:transparent;background:transparent;padding:10px}
+.bh-myg--l9 .bh-myg-pick[aria-selected="true"]{background:rgba(var(--gc),.12);border-color:rgba(var(--gc),.6)}
+.bh-myg--l9 .bh-myg-ring{display:block;padding:0}
+.bh-myg--l9 .bh-myg-card{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);height:100%;min-height:26rem;border-width:2px;border-color:rgba(var(--gc),.6)}
+.bh-myg--l9 .bh-myg-card .bh-gc--sm{height:100%;min-height:26rem}
+.bh-myg--l9 .bh-myg-info{justify-content:center;gap:1.4rem;padding:clamp(1.5rem,3vw,2.8rem)}
+.bh-myg--l9 .bh-myg-logo{width:5rem;height:5rem;border-radius:1.2rem;font-size:1rem}
+.bh-myg--l9 .bh-myg-id h2{font-size:clamp(2rem,1.4rem + 1.4vw,2.6rem)}
+.bh-myg--l9 .bh-myg-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+.bh-myg--l9 .bh-myg-stats div{padding:10px 12px;border-radius:12px;background:#16121f}
+.bh-myg--l9 .bh-myg-stats dt{font-size:.64rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8f88a8}
+.bh-myg--l9 .bh-myg-stats dd{margin:2px 0 0;font-weight:800}
+.bh-myg--l9 .bh-myg-meta{display:none}
+.bh-myg--l9 a.bh-myg-open{align-self:flex-start;padding:.9rem 2.2rem}
+
+/* 10 · Leque: as cartas abertas em leque, a do mouse sobe */
+.bh-myg--l10 .bh-myg-ring{display:flex;justify-content:center;align-items:flex-start;padding:2rem 0 1rem}
+.bh-myg--l10 .bh-myg-slot{width:min(19rem,70vw);flex:none;margin:0 -1.6rem;transition:transform .3s ease}
+.bh-myg--l10 .bh-myg-slot:nth-child(odd){transform:rotate(-5deg)}
+.bh-myg--l10 .bh-myg-slot:nth-child(even){transform:rotate(5deg) translateY(1.2rem)}
+.bh-myg--l10 .bh-myg-slot:first-child:last-child{transform:none}
+.bh-myg--l10 .bh-myg-slot:hover{transform:rotate(0) translateY(-1rem);z-index:5}
+.bh-myg--l10 .bh-myg-card{border-width:2px;box-shadow:0 24px 50px -24px #000}
+.bh-myg--l10 .bh-myg-card .bh-gc--sm{height:16rem}
+
+@media (max-width:860px){
+  .bh-myg--l2 .bh-myg-card,.bh-myg--l9 .bh-myg-card{grid-template-columns:1fr}
+  .bh-myg--l2 .bh-myg-card .bh-gc--sm,.bh-myg--l9 .bh-myg-card .bh-gc--sm{min-height:14rem;height:14rem}
+  .bh-myg--l2 .bh-myg-stats,.bh-myg--l7 .bh-myg-stats,.bh-myg--l8 .bh-myg-stats{grid-template-columns:1fr 1fr}
+  .bh-myg--l4 .bh-myg-info{flex-direction:column;align-items:flex-start}
+  .bh-myg--l4 .bh-myg-meta{align-items:flex-start;margin:0}
+  .bh-myg--l6 .bh-myg-card .bh-gc{inset:0}
+  .bh-myg--l6 .bh-myg-card::after{background:linear-gradient(0deg,#0a0812 50%,rgba(10,8,18,.3))}
+  .bh-myg--l8 .bh-myg-info{grid-template-columns:1fr}
+  .bh-myg--l9 .bh-myg-stage{grid-template-columns:1fr}
+  .bh-myg--l9 .bh-myg-picks{flex-direction:row;flex-wrap:wrap}
+  .bh-myg--l9 .bh-myg-pick{width:auto}
+  .bh-myg--l10 .bh-myg-ring{flex-direction:column;align-items:center}
+  .bh-myg--l10 .bh-myg-slot{margin:-1rem 0}
+  .bh-myg-tester b{display:none}
+}
+.bh-myg--l6 .bh-myg-card .bh-gc-top{display:none}
+.bh-myg--l9 .bh-myg-ring,.bh-myg--l9 .bh-myg-slot:not([hidden]){height:100%}
+@media (max-width:860px){.bh-myg--l9 .bh-myg-ring,.bh-myg--l9 .bh-myg-slot:not([hidden]){height:auto}}
+.bh-myg--x .bh-myg-pick .bh-myg-logo{width:2.5rem;height:2.5rem;border-radius:.7rem;font-size:.62rem}
+.bh-myg-tester{max-width:calc(100vw - 96px);overflow-x:auto;left:12px;transform:none}
+@media (min-width:861px){.bh-myg-tester{left:50%;transform:translateX(-50%)}}
