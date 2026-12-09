@@ -867,3 +867,6 @@
   .bh-mv-item .bh-mv-bar{grid-column:2;grid-row:2}
   .bh-mv-abas{display:flex}
 }
+/* Dono, 2026-12-08 ("espaço vazio gigantesco nessa box"): a barra dos botões abraça só os botões, à direita. */
+.bh-hx-cta{width:fit-content;max-width:100%;margin-left:auto}
+@media (max-width:640px){.bh-hx-cta{width:auto;margin-left:0}}
