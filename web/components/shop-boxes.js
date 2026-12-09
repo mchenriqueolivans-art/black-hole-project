@@ -78,7 +78,13 @@ function crate(b,uid){
 const ARTE="imagem";
 function airdropArt(b,uid){
   if(ARTE!=="imagem")return airdrop(b,uid);
-  return `<span class="bh-ad bh-ad--img" aria-hidden="true"><span class="bh-ad-sway"><picture><source type="image/avif" srcset="${assetUrl("images/airdrop-cofre.avif")}"><img src="${assetUrl("images/airdrop-cofre.webp")}" alt="" width="400" height="400" decoding="async"></picture></span></span>`;
+  const pic=`<picture><source type="image/avif" srcset="${assetUrl("images/airdrop-cofre.avif")}"><img src="${assetUrl("images/airdrop-cofre.webp")}" alt="" width="400" height="400" decoding="async"></picture>`;
+  // no modal o paraquedas e o cofre viram duas camadas (mesma imagem recortada) para a animação de abrir separar os dois
+  if(uid==="m")return `<span class="bh-ad bh-ad--img bh-ad--split" aria-hidden="true"><span class="bh-ad-sway"><span class="bh-ad-top">${pic}</span><span class="bh-ad-bot">${pic}</span></span><i class="bh-ad-fxa"></i><i class="bh-ad-fxb"></i></span>`;
+  return `<span class="bh-ad bh-ad--img" aria-hidden="true"><span class="bh-ad-sway">${pic}</span></span>`;
+}
+function vaultArt(){
+  return `<span class="bh-ad bh-ad--img"><picture><source type="image/avif" srcset="${assetUrl("images/airdrop-cofre.avif")}"><img src="${assetUrl("images/airdrop-cofre.webp")}" alt="" width="400" height="400" decoding="async"></picture></span>`;
 }
 function airdrop(b,uid){
   const u=`${b.id}-${uid}`,lg=assetUrl("images/icone-blackhole-192.png");
@@ -158,9 +164,9 @@ function boxesSection(){
   </div>
   <dialog class="bh-cs" data-bx-modal aria-labelledby="bh-cs-t">
     <div class="bh-cs-scene" data-bx-scene>
-      <i class="bh-cs-floor" aria-hidden="true"></i><i class="bh-cs-stars" aria-hidden="true"></i><i class="bh-cs-rays" aria-hidden="true"></i>
+      <div class="bh-fx" data-bx-fx aria-hidden="true"></div><i class="bh-cs-rays" aria-hidden="true"></i>
       <header class="bh-cs-head"><h2 id="bh-cs-t" data-bx-title>Abrir airdrop</h2><p data-bx-sub></p><span class="bh-cs-demo">Prévia · nenhuma cobrança</span><button type="button" class="bh-cs-snd" data-bx-sound aria-pressed="true">Som ligado</button></header>
-      <div class="bh-cs-stage"><div class="bh-cs-hole" aria-hidden="true"><i class="bh-cs-hole-glow"></i><i class="bh-cs-hole-disk"></i><i class="bh-cs-hole-core"></i><i class="bh-cs-hole-ring"></i></div>${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdropArt(b,"m")}</div>`).join("")}<i class="bh-cs-pad" aria-hidden="true"></i></div>
+      <div class="bh-cs-stage">${BOXES.map(b=>`<div class="bh-cs-crate bh-bx--${b.id}" data-bx-crate="${b.id}" hidden>${airdropArt(b,"m")}</div>`).join("")}${BOXES.map(b=>`<span class="bh-cs-sv bh-bx--${b.id}" data-bx-sv="${b.id}" hidden aria-hidden="true"><span class="bh-cs-sv-sw"><i class="bh-cs-sv-glow"></i><span class="bh-cs-sv-base">${vaultArt()}</span><i class="bh-cs-sv-ring"></i><span class="bh-cs-sv-wheel">${vaultArt()}</span></span></span>`).join("")}</div>
       <div class="bh-cs-body">
         <div class="bh-cs-list" data-bx-list>
           <div class="bh-cs-bar"><span>✦ Item repetido vira fragmento · a barra colorida é a raridade</span><span class="bh-cs-legend" data-bx-legend></span></div>

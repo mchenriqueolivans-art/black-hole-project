@@ -16,7 +16,7 @@
   var list=$("[data-bx-list]"),reel=$("[data-bx-reel]"),track=$("[data-bx-track]"),win=$("[data-bx-win]"),winTile=$("[data-bx-wintile]"),winR=$("[data-bx-winr]");
   var go=$("[data-bx-go]"),goLabel=$("[data-bx-golabel]"),parts=$("[data-bx-parts]"),sndBtn=$("[data-bx-sound]");
   var tpl=$("[data-bx-tiles]").content;
-  var box=null,state="idle",timers=[],raf=0;
+  var box=null,state="idle",timers=[],raf=0,spinAnim=null;
   var RANK={c:0,r:1,e:2,l:3,x:4};
 
   /* ---------- som ---------- */
@@ -82,6 +82,7 @@
     box=D.boxes.filter(function(b){return b.id===id;})[0];if(!box)return;clear();
     scene.className="bh-cs-scene bh-bx--"+id;scene.removeAttribute("data-rar");
     [].forEach.call(modal.querySelectorAll("[data-bx-crate]"),function(el){el.hidden=el.getAttribute("data-bx-crate")!==id;});
+    [].forEach.call(modal.querySelectorAll("[data-bx-sv]"),function(el){el.hidden=el.getAttribute("data-bx-sv")!==id;});
     sub.innerHTML="";sub.appendChild(document.createTextNode("Abrir "));var b=document.createElement("b");b.textContent="Airdrop "+box.name;sub.appendChild(b);
     grid.innerHTML="";items(box).forEach(function(i){grid.appendChild(tile(i));});
     legend.innerHTML="";Object.keys(box.odds).forEach(function(r){var s=document.createElement("span");s.className="bh-cs-lg bh-it-r-"+r;s.textContent=D.rar[r].name+" "+box.odds[r]+"%";legend.appendChild(s);});
@@ -102,14 +103,24 @@
     var won=pick(box),N=50,STOP=42;
     scene.removeAttribute("data-rar");
     view("suck");S.suck();
-    later(1300,function(){
+    later(320,function(){
       track.innerHTML="";track.classList.remove("is-run");track.style.transform="translateX(0)";
       for(var k=0;k<N;k++){var t=tile(k===STOP?won:pick(box));if(k===STOP)t.classList.add("is-win");track.appendChild(t);}
       view("spin");
       requestAnimationFrame(function(){requestAnimationFrame(function(){
         var w=track.children[0].getBoundingClientRect().width+12,center=reel.getBoundingClientRect().width/2;
-        var target=center-(STOP*w+w/2)+(Math.random()-.5)*w*.6;
-        track.classList.add("is-run");track.style.transform="translateX("+target+"px)";
+        // onde a seta para dentro do item ganho: quase sempre perto de uma borda, para ninguém adivinhar antes da hora
+        var base=center-(STOP*w+w/2),mode=Math.random(),off,kf,T=7600+Math.random()*1600,e1=(.18+Math.random()*.1).toFixed(2);
+        if(mode<.45)off=-(0.36+Math.random()*.07)*w;         // para colado na borda do próximo item (quase passa)
+        else if(mode<.85)off=(0.36+Math.random()*.07)*w;     // passa raspando para dentro do item
+        else off=(Math.random()-.5)*w*.4;                    // às vezes para perto do meio
+        var target=base+off;
+        // suspense: desacelera até quase parar; o tempo e a curva mudam a cada abertura
+        kf=[{transform:"translateX(0)",easing:"cubic-bezier("+e1+",1,.6,1)"},{transform:"translateX("+target+"px)"}];
+        spinAnim=track.animate(kf,{duration:T,fill:"forwards"});
+        // nos últimos 3 s, enquanto o prêmio vem chegando, o cofre começa a destrancar devagar
+        later(T-3000,function(){scene.classList.add("is-unlock");[0,900,1600,2150,2600].forEach(function(ms){later(ms,S.tick);});});
+        later(T+200,abrirCofre);
         var last=-1;
         (function loop(){
           var x=new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
@@ -117,17 +128,38 @@
           raf=requestAnimationFrame(loop);
         })();
       });});
-      later(6300,function(){
+      // o prêmio caiu: zoom no cofre, o volante gira destrancando (clac clac) e o cofre estoura com o item saindo de dentro
+      function abrirCofre(){
         cancelAnimationFrame(raf);
+        scene.classList.add("is-open");
+        [350,520,690,860].forEach(function(ms){later(ms,S.tick);});
+        later(1250,reveal);
+      }
+      function reveal(){
         var r=D.pool[won].r;
         scene.setAttribute("data-rar",r);
         winTile.innerHTML="";var t=tile(won);t.classList.add("is-big");winTile.appendChild(t);
         winR.textContent=D.rar[r].name;winR.className="bh-cs-win-r bh-it-r-"+r;
-        burst(r);view("won");S.boom(r);S.chord(r);
-        scene.classList.remove("is-fx");void scene.offsetWidth;scene.classList.add("is-fx");
-      });
+        scene.classList.remove("is-open","is-unlock");view("won");
+        burst(r);S.boom(r);S.chord(r);scene.classList.remove("is-fx");void scene.offsetWidth;scene.classList.add("is-fx");
+      }
     });
   }
+
+  /* ---------- fundo da abertura: tempestade em queda infinita (dono escolheu o "I", 2026-12-08) ----------
+   * Nuvens e chuva sobem sem parar (a gente está caindo) e relâmpagos piscam. Camadas montadas pelo CSSOM (CSP sem style inline);
+   * as cores seguem a raridade aberta (--c/--hi). */
+  var fxBox=$("[data-bx-fx]");
+  function mk(cls,vars){var el=document.createElement("i");el.className=cls;if(vars)Object.keys(vars).forEach(function(k){el.style.setProperty(k,vars[k]);});fxBox.appendChild(el);return el;}
+  function rn(a,b){return a+Math.random()*(b-a);}
+  function fundo(){
+    if(fxBox.firstChild)return;
+    mk("bh-fx-sky");
+    for(var i=0;i<10;i++){var ww=rn(300,700);mk("bh-fx-cl",{left:rn(-25,100).toFixed(0)+"%",width:ww.toFixed(0)+"px",height:(ww*rn(.3,.45)).toFixed(0)+"px","animation-delay":"-"+rn(0,4).toFixed(2)+"s","animation-duration":rn(2,4).toFixed(2)+"s"});}
+    mk("bh-fx-bolt");mk("bh-fx-flash");
+    for(var j=0;j<70;j++)mk("bh-fx-rain",{left:rn(0,100).toFixed(1)+"%","animation-delay":"-"+rn(0,.6).toFixed(2)+"s","animation-duration":rn(.3,.6).toFixed(2)+"s"});
+  }
+  var _show=show;show=function(id){_show(id);fundo();};
   // vitrine: clicar num airdrop de baixo mostra em cima o que pode vir e as chances
   root.addEventListener("click",function(e){
     var all=e.target.closest("[data-ad-all]");

@@ -376,3 +376,74 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
 .bh-myg-stage{gap:.9rem;padding-top:0}
 .bh-myg-stage.is-ring .bh-myg-ring{height:calc(var(--myg-art,15rem) + 13rem)}
 @media (max-width:700px){.bh-myg-card .bh-gc--sm{height:min(var(--myg-art,12rem),12rem)}.bh-myg-stage.is-ring .bh-myg-ring{height:calc(min(var(--myg-art,12rem),12rem) + 13rem)}}
+
+/* ===== Minhas guildas em pôsteres (dono, 2026-12-08: layout 2 dos testes) =====
+   Pôsteres lado a lado e a carta tracejada "Nova guilda" no fim. Com 1 guilda: pôster grande + painel ao lado. */
+.bh-myg--p{min-height:calc(100vh - 4rem);padding:clamp(1.5rem,3vw,2.5rem) 0 4rem;background:#0a0812}
+.bh-myg--p .bh-myg-wrap{max-width:78rem}
+.bh-myg--p .bh-myg-head{margin-bottom:clamp(1.5rem,3vw,2.25rem);text-align:center}
+.bh-myg--p .bh-myg-eyebrow{display:block}
+.bh-myg--p .bh-myg-titles h1{margin:.3rem 0 .35rem;font-stretch:var(--bh-display-stretch);font-size:clamp(2.3rem,1.6rem + 2.4vw,3.6rem);line-height:1}
+.bh-myg--p .bh-myg-titles p{margin:0;max-width:none;font-size:1.05rem;color:#a59fbd}
+.bh-myg-count2{display:inline-flex;margin-top:.7rem;padding:.3rem .75rem;border-radius:999px;background:#16121f;border:1px solid #2c2640;font-size:.8rem;font-weight:800;color:#d6cfe9}
+.bh-myg--p .bh-myg-actions{display:flex;gap:10px;flex-wrap:wrap}
+.bh-myg--p .bh-myg-act{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem 1.3rem;border-radius:12px;font-weight:800;box-shadow:none}
+.bh-myg--p .bh-myg-stage{display:block;padding:0}
+.bh-myg--p .bh-myg-ring{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(16rem,19rem));justify-content:center;gap:1.4rem;overflow:visible}
+.bh-myg--p .bh-myg-slot{display:flex}
+.bh-myg--p .bh-myg-card{position:relative;isolation:isolate;aspect-ratio:3/4.2;justify-content:flex-end;border-width:2px;box-shadow:none;transition:transform .25s ease,border-color .25s ease}
+.bh-myg--p .bh-myg-card:hover{transform:translateY(-4px);border-color:rgb(var(--gc))}
+.bh-myg--p .bh-myg-card .bh-gc{position:absolute;inset:0;z-index:-1;height:auto;min-height:0;border:0;border-radius:0}
+.bh-myg--p .bh-myg-card .bh-gc-body{display:none}
+.bh-myg--p .bh-myg-card::after{content:"";position:absolute;inset:40% 0 0;z-index:-1;pointer-events:none;background:linear-gradient(0deg,#0a0812 45%,transparent)}
+.bh-myg--p .bh-myg-id{flex-direction:column;align-items:flex-start;margin-top:0}
+.bh-myg--p .bh-myg-id>div{padding-top:0}
+.bh-myg--p .bh-myg-id h2{font-size:1.7rem}
+.bh-myg--p .bh-myg-logo{box-shadow:none}
+.bh-myg--p a.bh-myg-open{box-shadow:none}
+.bh-myg--p .bh-myg-more{text-align:center}
+/* carta "Nova guilda" */
+.bh-myg-addcard{width:100%;aspect-ratio:3/4.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;padding:1.5rem;border-radius:1.5rem;border:2px dashed #3a3152;background:#0e0b17;color:#fff;text-align:center}
+.bh-myg-addcard b,.bh-myg-addrow b{font-size:1.35rem;font-stretch:var(--bh-display-stretch)}
+.bh-myg-addcard small{color:#8f88a8;max-width:14rem;line-height:1.4}
+.bh-myg-addico{display:grid;place-items:center;flex:none;width:4rem;height:4rem;border-radius:1.2rem;background:#1a1527;color:#c4b5fd}
+.bh-myg-addcard .bh-myg-act{width:100%}
+.bh-myg-addcard .bh-myg-act:first-of-type{margin-top:.5rem}
+
+/* 1 guilda só: pôster grande | (painel da guilda + faixa Nova guilda) */
+.bh-myg--p .bh-myg-stage.is-solo{display:grid;grid-template-columns:minmax(0,24rem) minmax(0,36rem);justify-content:center;align-items:stretch;gap:1.5rem}
+.bh-myg--one .bh-myg-ring{grid-template-columns:1fr}
+.bh-myg--one .bh-myg-card .bh-myg-meta,.bh-myg--one .bh-myg-card a.bh-myg-open{display:none}
+.bh-myg--one .bh-myg-card .bh-myg-id h2{font-size:2rem}
+.bh-myg-soloside{display:flex;flex-direction:column;gap:1rem;min-width:0}
+.bh-myg-solo{flex:1;display:flex;flex-direction:column;justify-content:center;gap:1.1rem;padding:clamp(1.4rem,3vw,2.2rem);border-radius:1.5rem;background:#120e1f;border:1px solid #2c2640}
+.bh-myg-solo .bh-myg-eyebrow{color:#c4b5fd}
+.bh-myg-solo h2{margin:0;font-stretch:var(--bh-display-stretch);font-size:clamp(2rem,1.4rem + 1.6vw,2.9rem);line-height:1;overflow-wrap:anywhere}
+.bh-myg-solo .bh-myg-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+.bh-myg-solo .bh-myg-stats div{padding:12px 14px;border-radius:12px;background:#1a1527}
+.bh-myg-solo dt{font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8f88a8}
+.bh-myg-solo dd{margin:3px 0 0;font-weight:800;font-size:1.05rem}
+.bh-myg--p .bh-myg-solo a.bh-myg-open{align-self:flex-start;padding:.9rem 2rem;font-size:1rem;color:#fff;background:#7c3aed}
+.bh-myg--p .bh-myg-solo a.bh-myg-open:hover{background:#6d28d9;transform:translateY(-2px)}
+.bh-myg-addrow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.6rem 1rem;padding:1.1rem 1.3rem;border-radius:1.5rem;border:2px dashed #3a3152;background:#0e0b17}
+.bh-myg-addrow .bh-myg-addico{width:3.2rem;height:3.2rem;border-radius:1rem}
+.bh-myg-addrow small{display:block;margin-top:.15rem;color:#8f88a8;font-size:.84rem}
+.bh-myg-addrow .bh-myg-actions{grid-column:1/-1}
+.bh-myg-addrow .bh-myg-act{flex:1 1 12rem}
+
+@media (max-width:860px){
+  .bh-myg--p .bh-myg-stage.is-solo{grid-template-columns:minmax(0,26rem)}
+}
+@media (max-width:560px){.bh-myg--p .bh-myg-ring{grid-template-columns:minmax(0,22rem)}}
+.bh-myg--p .bh-myg-act.bh-gu-btn--primary{background:#7c3aed;border-color:#7c3aed;color:#fff}
+.bh-myg--p .bh-myg-act.bh-gu-btn--primary:hover{background:#6d28d9}
+.bh-myg--p .bh-myg-act.bh-gu-btn--gold{background:#facc15;border-color:#facc15;color:#1a1300}
+.bh-myg--p .bh-myg-act.bh-gu-btn--gold:hover{background:#eab308}
+.bh-myg--p .bh-myg-more{margin-top:1.25rem}
+/* Dono, 2026-12-09 ("tem uma diferença aqui embaixo, deixa do mesmo tamanho"): com 1 guilda o pôster acompanha a
+   altura da coluna da direita (painel + Nova guilda), e as duas terminam na mesma linha. */
+@media (min-width:861px){
+  .bh-myg--one .bh-myg-stage.is-solo>.bh-myg-ring,.bh-myg--one .bh-myg-stage.is-solo .bh-myg-slot{height:100%}
+  .bh-myg--one .bh-myg-stage.is-solo .bh-myg-card{aspect-ratio:auto;height:100%;min-height:32rem}
+}
+.bh-myg--p .bh-myg-stage.is-solo{justify-items:stretch}

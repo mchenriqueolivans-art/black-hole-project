@@ -46,8 +46,9 @@ test("Minhas guildas: uma carta de jogo por guilda, que abre a guilda daquele jo
   assert.match(html,/data-bh-open="guild-create"/,"botão Criar guilda");
   assert.match(html,/data-bh-open="guild-join"/,"botão Entrar com convite");
   assert.match(html,/Abrir guilda/);
-  assert.match(html,/data-myg-ring/,"roda de guildas (dono, 2026-12-06)");
-  assert.match(html,/ui\/guild-ring\.js/);
+  assert.match(html,/bh-myg--p/,"pôsteres (dono, 2026-12-08)");
+  assert.match(html,/bh-myg-solo/,"com 1 guilda só aparece o painel ao lado do pôster");
+  assert.match(html,/Nova guilda/,"e a faixa de nova guilda");
   const none=user("Ana");
   assert.match(at("/minhas-guildas",session(none),()=>myGuildsPage(session(none))),/Você ainda não está em nenhuma guilda/);
 });

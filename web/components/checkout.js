@@ -71,8 +71,18 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const base30=plans.find(p=>p.slug==="hermes-30-dias");
   const sub=p=>{if(p.slug==="hermes-max")return "Vitalício";const m=MONTHS[p.slug]||1;if(m<1)return "Teste rápido";if(m===1)return "Mais escolhido";const save=base30?Math.round((1-p.price_cents/m/base30.price_cents)*100):0;return save>0?`Economize ${save}%`:"";};
   const tagCls=p=>p.slug==="hermes-max"?"is-max":p.slug==="hermes-30-dias"?"is-top":/Econ/.test(sub(p))?"is-save":"";
+  // Preço de cada plano com o desconto à mostra (dono, 2026-12-08: "199 riscado 170"). Só descontos reais:
+  // planos longos contra o mesmo tempo no plano de 30 dias, e o código de afiliado aplicado (mesma conta do servidor).
+  const CODE_PCT=require("../../src/afiliados-hh").DISCOUNT_PCT;
+  const priceTag=p=>{
+    const price=Number(p.price_cents),m=MONTHS[p.slug]||0;
+    const ref=base30&&m>=3?Math.round(m*base30.price_cents):0;
+    const final=q.code?price-Math.floor(price*(CODE_PCT[p.slug]||0)/100):price;
+    const was=Math.max(ref,q.code?price:0);
+    return `<span class="bh-ct-price">${was>final?`<s>${h(money(was))}</s>`:""}<strong>${h(money(final))}</strong></span>`;
+  };
   // Layout 9 "Três colunas" (dono, 2026-12-07): Plano | Pagamento + código | Resumo com o botão de pagar.
-  const planList=`<nav class="bh-ct-plans" aria-label="Escolha o plano">${plans.map(p=>`<a href="${h(planUrl(p.slug,q.code))}"${p.slug===product.slug?' aria-current="true"':""} class="${p.slug==="hermes-max"?"is-max":""}"><i class="bh-ct-dot" aria-hidden="true"></i><b>${h(p.slug==="hermes-max"?"Hermes MAX":label(p))}</b>${sub(p)?`<small class="${tagCls(p)}">${h(sub(p))}</small>`:""}<strong>${h(money(p.price_cents))}</strong></a>`).join("")}</nav>`;
+  const planList=`<nav class="bh-ct-plans" aria-label="Escolha o plano">${plans.map(p=>`<a href="${h(planUrl(p.slug,q.code))}"${p.slug===product.slug?' aria-current="true"':""} class="${p.slug==="hermes-max"?"is-max":""}"><i class="bh-ct-dot" aria-hidden="true"></i><b>${h(p.slug==="hermes-max"?"Hermes MAX":label(p))}</b>${sub(p)?`<small class="${tagCls(p)}">${h(sub(p))}</small>`:""}${priceTag(p)}</a>`).join("")}</nav>`;
   const wallet=`<label class="bh-co-method is-on"><input type="radio" name="metodo" value="carteira" checked form="bh-co-pay">
       <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${svg("wallet",20)}</span><span><b>Saldo da carteira</b><small>Disponível: <strong>${h(money(balance))}</strong></small></span></label>`;
   const pix=`<label class="bh-co-method${payOn?"":" is-off"}"><input type="radio" name="metodo" value="pix"${payOn?"":" disabled"} form="bh-co-pay">

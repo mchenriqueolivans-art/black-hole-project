@@ -649,7 +649,7 @@
 .bh-cs-scene[data-state="spin"] .bh-cs-pad,.bh-cs-scene[data-state="won"] .bh-cs-pad{opacity:0}
 .bh-cs-scene[data-state="spin"] .bh-cs-hole{opacity:1;transform:translate(-50%,-50%) scale(.62)}
 .bh-cs-scene[data-state="spin"] .bh-cs-hole-disk{animation-duration:.7s}
-.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:12rem}
+.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:17rem}
 /* prêmio: implosão + flash + onda + faíscas */
 .bh-cs-scene[data-state="won"] .bh-cs-hole{display:none}
 .bh-cs-scene[data-state="won"] .bh-cs-stage{min-height:0;flex:0 0 0;padding:0}
@@ -739,3 +739,74 @@
 .bh-bx--epica .bh-ad--img img{filter:hue-rotate(235deg) saturate(1.1) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
 .bh-cs-crate .bh-ad--img{width:78%;margin:2.5rem auto 0}
 .bh-ad--img picture{display:block}
+
+/* ===== Abertura do airdrop (dono, 2026-12-08): fundo "tempestade" em queda infinita + zoom no cofre + prêmio abrindo dentro do cofre ===== */
+.bh-cs-scene{isolation:isolate;background:#0b0716}
+.bh-cs-scene.bh-bx--comum{--c:#6b7280;--hi:#e5e7eb}.bh-cs-scene.bh-bx--incomum{--c:#16a34a;--hi:#86efac}.bh-cs-scene.bh-bx--rara{--c:#2563eb;--hi:#93c5fd}
+.bh-cs-scene.bh-bx--epica{--c:#9333ea;--hi:#e9d5ff}.bh-cs-scene.bh-bx--lendaria{--c:#d97706;--hi:#fde68a}
+.bh-fx{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bh-fx::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(180deg,transparent,rgba(5,3,10,.85) 30%,#05030a)}
+.bh-fx i{position:absolute;display:block}
+.bh-fx .bh-fx-sky{inset:0;background:radial-gradient(60% 45% at 50% 35%,color-mix(in srgb,var(--c) 22%,transparent),transparent 70%),linear-gradient(180deg,#0b0716,#1e1b4b 55%,#312e81)}
+.bh-fx .bh-fx-cl{top:100%;border-radius:50%;background:radial-gradient(closest-side,#4c1d95,#1e1b4b00);opacity:.9;filter:blur(16px);animation:bh-fx-up 3s linear infinite}
+.bh-fx .bh-fx-rain{top:100%;width:1px;height:70px;background:linear-gradient(#c4b5fdcc,transparent);animation:bh-fx-up .45s linear infinite}
+@keyframes bh-fx-up{to{transform:translateY(calc(-100vh - 100%))}}
+.bh-fx .bh-fx-flash{inset:0;background:#e9d5ff;opacity:0;animation:bh-fx-lt 4.2s linear infinite}
+.bh-fx .bh-fx-bolt{left:16%;top:0;width:140px;height:55%;background:linear-gradient(#fff,#c4b5fd);clip-path:polygon(55% 0,35% 42%,55% 42%,25% 100%,70% 34%,48% 34%,70% 0);filter:drop-shadow(0 0 12px #c4b5fd);opacity:0;animation:bh-fx-lt 4.2s linear infinite}
+@keyframes bh-fx-lt{0%,39%,47%,100%{opacity:0}40%{opacity:.85}41%{opacity:.1}43%{opacity:.7}46%{opacity:.05}}
+/* paraquedas e cofre em camadas (mesma imagem recortada) */
+.bh-ad--split .bh-ad-sway{position:relative}
+.bh-ad--split .bh-ad-top{display:block;-webkit-mask-image:linear-gradient(#000 45%,transparent 53%);mask-image:linear-gradient(#000 45%,transparent 53%);transform-origin:50% 45%}
+.bh-ad--split .bh-ad-bot{position:absolute;inset:0;display:block;-webkit-mask-image:linear-gradient(transparent 45%,#000 53%);mask-image:linear-gradient(transparent 45%,#000 53%);transform-origin:50% 74%}
+.bh-ad--split>i{position:absolute;display:block;pointer-events:none;opacity:0}
+/* caindo: sobe e desce de leve e o paraquedas tremula com o vento */
+.bh-cs-scene[data-state="idle"] .bh-ad--split{animation:bh-fall 2.6s ease-in-out infinite}
+@keyframes bh-fall{0%,100%{transform:translateY(-10px)}50%{transform:translateY(10px)}}
+.bh-cs-scene[data-state="idle"] .bh-ad--split .bh-ad-top{animation:bh-flut .18s ease-in-out infinite alternate}
+@keyframes bh-flut{to{transform:scale(1.015,.988)}}
+/* abrir (0,3 s): o airdrop inteiro (com paraquedas) vai para o centro e o volante começa a girar com a roleta */
+.bh-cs-scene[data-state="suck"] .bh-cs-crate{animation:bh-o-fade .3s ease-in forwards}
+@keyframes bh-o-fade{to{opacity:0;transform:scale(.96)}}
+.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:19rem}
+
+.bh-cs-scene.is-fx .bh-cs-flash{animation-delay:0s}
+
+.bh-cs-scene[data-state="suck"] .bh-cs-stage{align-items:center}
+
+/* durante a roleta: o cofre fica no centro e o volante gira junto com a roleta (JS), brilhando mais quanto mais rápido */
+.bh-cs-sv{display:none;position:absolute;left:50%;top:50%;width:19rem;margin:-9.5rem 0 0 -9.5rem;pointer-events:none;--v:1}
+.bh-cs-sv-sw{position:relative;display:block;isolation:isolate;transform-origin:50% 8%;animation:bh-sv-sway 3s ease-in-out infinite}
+@keyframes bh-sv-sway{0%,100%{transform:rotate(-4deg) translateY(-6px)}50%{transform:rotate(4deg) translateY(6px)}}
+.bh-cs-sv-base{display:block}.bh-cs-sv-wheel{position:absolute;inset:0}
+.bh-cs-scene[data-state="spin"] .bh-cs-sv:not([hidden]){display:block;transform-origin:50.1% 75%;animation:bh-sv-in .45s cubic-bezier(.2,.8,.3,1) both}
+@keyframes bh-sv-in{from{transform:scale(.94);opacity:0}}
+/* prêmio caiu: zoom no cofre, treme e estoura */
+.bh-cs-reel{transition:opacity .35s}
+.bh-cs-scene.is-open .bh-cs-reel{opacity:0}
+.bh-cs-scene.is-open .bh-cs-sv:not([hidden]){animation:bh-sv-zoom 1.25s cubic-bezier(.4,0,.6,1) forwards}
+@keyframes bh-sv-zoom{0%{transform:none}55%{transform:translateY(-20%) scale(2.1)}62%{transform:translateY(-20%) scale(2.1) translateX(-1.5%)}66%{transform:translateY(-20%) scale(2.12) translateX(1.5%)}
+  70%{transform:translateY(-20%) scale(2.14) translateX(-2%);filter:brightness(1.6)}74%{transform:translateY(-20%) scale(2.16) translateX(2%)}80%{transform:translateY(-20%) scale(2.2);filter:brightness(2.4)}
+  100%{transform:translateY(-20%) scale(3.2);filter:brightness(7) blur(6px);opacity:0}}
+.bh-cs-scene.is-open .bh-cs-sv-ring{animation-duration:2s}
+.bh-cs-sv .bh-ad--img::before{display:none}
+.bh-cs-sv picture{display:block}.bh-cs-sv-wheel picture{transform-origin:50.1% 75%;clip-path:circle(17.8% at 50.1% 75%)}
+/* prêmio chegando: o volante gira devagar destrancando e o brilho cresce */
+.bh-cs-sv{--v:0}
+.bh-cs-sv-ring,.bh-cs-sv-glow,.bh-cs-sv img{transition:opacity 2.5s,filter 2.5s}
+.bh-cs-scene.is-unlock .bh-cs-sv{--v:.7}
+.bh-cs-scene.is-unlock .bh-cs-sv-wheel picture{animation:bh-sv-unlock 3s cubic-bezier(.5,0,.6,1) forwards}
+@keyframes bh-sv-unlock{to{transform:rotate(140deg)}}
+.bh-cs-scene.is-open .bh-cs-sv{--v:1}
+.bh-cs-scene.is-open .bh-cs-sv-wheel picture{animation:bh-sv-unlock2 1s .1s cubic-bezier(.5,0,.3,1) both}
+@keyframes bh-sv-unlock2{from{transform:rotate(140deg)}to{transform:rotate(420deg)}}
+/* cor da raridade também no cofre da roleta (antes ficava sempre dourado) */
+.bh-cs-sv{--tf:saturate(1)}
+.bh-cs-sv.bh-bx--comum{--tf:grayscale(1) brightness(1.15) contrast(1.05)}.bh-cs-sv.bh-bx--incomum{--tf:hue-rotate(95deg) saturate(1.1)}
+.bh-cs-sv.bh-bx--rara{--tf:hue-rotate(185deg) saturate(1.2)}.bh-cs-sv.bh-bx--epica{--tf:hue-rotate(235deg) saturate(1.1)}
+.bh-cs-sv .bh-ad--img img{filter:var(--tf) drop-shadow(0 0 8px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-cs-scene.is-unlock .bh-cs-sv .bh-ad--img img{animation:bh-sv-pulse .7s ease-in-out infinite alternate}
+@keyframes bh-sv-pulse{from{filter:var(--tf) drop-shadow(0 0 6px var(--c)) brightness(1)}to{filter:var(--tf) drop-shadow(0 0 22px var(--hi)) brightness(1.25)}}
+.bh-cs-sv-ring,.bh-cs-sv-glow{position:absolute;left:50.1%;top:75%;border-radius:50%;pointer-events:none}
+.bh-cs-sv-glow{display:none}
+.bh-cs-sv-ring{width:22rem;height:22rem;margin:-11rem 0 0 -11rem;z-index:-1;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--hi) 75%,transparent) 0 3deg,transparent 3deg 18deg);-webkit-mask:radial-gradient(closest-side,transparent 38%,#000 46%,transparent 92%);mask:radial-gradient(closest-side,transparent 38%,#000 46%,transparent 92%);filter:blur(1.5px);animation:bh-sv-rot 9s linear infinite;opacity:var(--v)}
+@keyframes bh-sv-rot{to{transform:rotate(-360deg)}}
