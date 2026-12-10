@@ -35,6 +35,7 @@ test("a mesma guilda tem elenco por jogo, perfil competitivo e pontuação separ
  assert.match(main,/>@jogador2</);assert.match(main,/>JOGOS</);
  const games=guildPage(community.guild(guild.id),session(owner),{tab:"jogos",selectedGame:"superhero"});
  assert.match(games,/Nick SH/);assert.match(games,/aria-current="page">Super Hero/);
+ assert.doesNotMatch(games,/<h2>Jogos da guilda<\/h2>|class="bh-guild-game-title"/);
  assert.match(games,/name="game_superhero" value="1" checked/);
 
  const archive=(id,game,wins)=>{const a=store.run("INSERT INTO tournament_archive(tournament_id,game_id,title,starts_at,finished_at,total_teams) VALUES(?,?,?,?,?,?)",id,game,"Copa "+game,"2027-01-01","2027-01-02",1);store.run("INSERT INTO tournament_archive_teams(archive_id,position,team_name,guild_id,kills,deaths,wins,rounds_played,points) VALUES(?,?,?,?,?,?,?,?,?)",Number(a.lastInsertRowid),1,"GMJ",guild.id,10,0,wins,3,30);};
