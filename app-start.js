@@ -31,5 +31,3 @@ if(process.env.DISCORD_GATEWAY_ENABLED==="true") {
   require("./src/community").revokeAdminSessions();
   require("./src/http").createHttp();
 }
-// Campeonatos de 09/01/2027 (dono, 2026-12-09): 5 grátis em cada jogo, criados uma vez só.
-setTimeout(()=>{try{require("./src/seed-campeonatos").seedJaneiro2027();}catch(e){console.error("[campeonatos 09/01/2027]",e?.message);}},2000).unref();
