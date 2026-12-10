@@ -26,6 +26,7 @@ test("a mesma guilda tem elenco por jogo, perfil competitivo e pontuação separ
  community.setGuildMemberGames(guild.id,owner,player,["valorant","superhero"]);
  assert.deepEqual(community.guildGames(guild.id),["superhero","valorant"]);
  assert.equal(community.guildMembersByGame(guild.id,"superhero").find(p=>p.discord_id===player).profile_nickname,"Nick SH");
+ assert.equal(community.guildMembersByGame(guild.id,"valorant").find(p=>p.discord_id===fateOnly).profile_nickname,"Nick Fate");
  assert.equal(community.guildMembers(guild.id).find(p=>p.discord_id===player).profile_nickname,"Nick VLR");
  assert.ok(community.guildsByGame("superhero").some(g=>g.id===guild.id));
  assert.equal(community.guildsForGame(owner,"superhero")[0].id,guild.id);

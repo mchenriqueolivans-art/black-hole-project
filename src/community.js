@@ -504,7 +504,9 @@ function guildMembersByGame(guildId,gameId){
     p.nickname profile_nickname,p.photo_url profile_photo_url,p.game_id profile_game_id
     FROM guild_member_games mg JOIN esports_guild_members m ON m.guild_id=mg.guild_id AND m.discord_id=mg.discord_id
     JOIN user_accounts a ON a.discord_id=m.discord_id
-    LEFT JOIN player_profiles p ON p.discord_id=m.discord_id AND p.game_id=mg.game_id
+    LEFT JOIN player_profiles p ON p.discord_id=m.discord_id AND p.game_id=(
+      SELECT x.game_id FROM player_profiles x WHERE x.discord_id=m.discord_id
+      ORDER BY CASE WHEN x.game_id=mg.game_id THEN 0 ELSE 1 END,x.game_id LIMIT 1)
     WHERE mg.guild_id=? AND mg.game_id=? ORDER BY CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 ELSE 2 END,a.display_name`,Number(guildId),id);
 }
 function member(guildId,userId) {
