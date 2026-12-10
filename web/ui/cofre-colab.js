@@ -55,10 +55,29 @@
       drop.addEventListener("drop",function(e){if(e.dataTransfer&&e.dataTransfer.files)run(e.dataTransfer.files);});
     }
   }
+  var dialog=document.getElementById("bh-colab-api");
+  var open=document.querySelector("[data-api-open]");
+  var close=dialog&&dialog.querySelector("[data-api-close]");
+  function openApi(){if(dialog&&!dialog.open){dialog.showModal();}}
+  if(open)open.addEventListener("click",openApi);
+  if(close)close.addEventListener("click",function(){dialog.close();});
+  if(dialog){
+    dialog.addEventListener("click",function(e){if(e.target===dialog)dialog.close();});
+    dialog.addEventListener("close",function(){if(open)open.focus();});
+    if(dialog.hasAttribute("data-auto-open"))openApi();
+  }
   var copy=document.querySelector("[data-copy]");
   if(copy)copy.addEventListener("click",function(){
     var el=document.getElementById(copy.getAttribute("data-copy"));
-    if(!el||!navigator.clipboard)return;
-    navigator.clipboard.writeText(el.textContent).then(function(){copy.textContent="Copiada";});
+    if(!el)return;
+    function copied(){copy.textContent="Chave copiada";}
+    function fallback(){
+      var field=document.createElement("textarea");field.value=el.textContent;
+      field.style.position="fixed";field.style.opacity="0";dialog.appendChild(field);field.select();
+      var ok=document.execCommand("copy");field.remove();
+      if(ok)copied();else copy.textContent="Selecione a chave para copiar";
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.textContent).then(copied,fallback);
+    else fallback();
   });
 })();

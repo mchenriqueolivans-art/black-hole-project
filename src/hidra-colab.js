@@ -4,8 +4,7 @@
  * terão acesso. Lá elas podem enviar arquivos encontrados... automático pra esse banco de dados... uma API que envia
  * esse arquivo pro nosso banco e uma API que usa nosso banco e sistema para ajudar eles a detectarem arquivos").
  *
- *  - Quem entra: o cargo do Discord HIDRA_COLAB_ROLE_ID, mais a organização (ADMIN_IDS e dono do servidor). Sem a
- *    variável, só a organização. Conta banida no Hidra não entra.
+ *  - Quem entra: somente membros com o cargo Discord 1580442651528798369. Conta banida no Hidra não entra.
  *  - Enviar: pela página /hidra/cofre ou por POST /api/cofre/enviar (chave pessoal). O arquivo entra no MESMO cofre
  *    do Hidra (cifrado, Blob da Square quando houver chave), vai para a fila do VirusTotal na frente (só o SHA-256)
  *    e entra na análise semanal. Fica 90 dias; marcado como cheat pela staff, fica para sempre.
@@ -25,7 +24,8 @@ const KEY_RE=/^bhc_[A-Za-z0-9_-]{43}$/;
 const PER_DAY=()=>Math.max(1,Math.min(500,Number(process.env.HIDRA_COLAB_POR_DIA)||40));
 const MAX_BATCH=100;
 const clip=(v,n)=>String(v??"").replace(/[\u0000-\u001f]/g," ").trim().slice(0,n);
-const role=()=>String(process.env.HIDRA_COLAB_ROLE_ID||"").trim();
+const COLAB_ROLE_ID="1580442651528798369";
+const role=()=>COLAB_ROLE_ID;
 const hashKey=k=>crypto.createHash("sha256").update(String(k)).digest("hex");
 
 let ready=false;
@@ -57,32 +57,20 @@ function ensure(){
 class ColabError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}
 
 // ---- quem pode ---------------------------------------------------------------------------------------------------
-const cache=new Map();
-const CACHE_MS=60000;
 let testeOverride=null;
-/** Tem o cargo (ou é da organização) e não está banido do Hidra. */
+/** Confere o cargo no Discord a cada acesso; admin e dono também precisam dele. */
 async function pode(discordId){
   const id=String(discordId||"");
   if(!ID.test(id))return false;
   try{if(require("./hidra-ac").activeBan({discordId:id}))return false;}catch{/* sem tabela de ban ainda */}
   if(testeOverride)return Boolean(await testeOverride(id));
-  if(config.adminIds.has(id))return true;
-  const salvo=cache.get(id);
-  if(salvo&&salvo.ate>Date.now())return salvo.ok;
-  let ok=false;
   try{
     const {client}=require("./discord");
     if(!client.isReady())return false;
     const guild=await client.guilds.fetch(config.guildId);
-    if(guild.ownerId===id)ok=true;
-    else if(role()){
-      const membro=await guild.members.fetch({user:id,force:true}).catch(()=>null);
-      ok=Boolean(membro?.roles.cache.has(role()));
-    }
+    const membro=await guild.members.fetch({user:id,force:true}).catch(()=>null);
+    return Boolean(membro?.roles.cache.has(COLAB_ROLE_ID));
   }catch(error){console.warn("[HIDRA] cofre colaborativo, conferir cargo:",error.message);return false;}
-  if(cache.size>2000)cache.clear();
-  cache.set(id,{ok,ate:Date.now()+CACHE_MS});
-  return ok;
 }
 
 // ---- enviar -----------------------------------------------------------------------------------------------------
@@ -250,4 +238,4 @@ function consultarNome(nome){
 
 module.exports={pode,enviar,consultar,consultarVarios,consultarNome,banco,resumoBanco,novaChave,apagarChave,chaveDe,donoDaChave,meusEnvios,resumo,sentToday,
   ColabError,role,PER_DAY,MAX_BATCH,ensure,_limparBanco:()=>{bancoCache=null;},
-  _teste:{definir(fn){testeOverride=fn;cache.clear();}}};
+  _teste:{definir(fn){testeOverride=fn;}}};

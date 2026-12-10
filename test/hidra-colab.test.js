@@ -41,12 +41,47 @@ test.before(async()=>{
 });
 test.after(()=>{C._teste.definir(null);server.close();});
 
+test("acesso exige o cargo 1580442651528798369, inclusive para admin e dono",async()=>{
+  const {client}=require("../src/discord");
+  const {config}=require("../src/config");
+  const ready=client.isReady,fetchGuild=client.guilds.fetch;
+  const wasAdmin=config.adminIds.has(owner);
+  const seen=[];
+  let hasRole=false;
+  C._teste.definir(null);
+  config.adminIds.add(owner);
+  client.isReady=()=>true;
+  client.guilds.fetch=async()=>({ownerId:owner,members:{fetch:async options=>{seen.push(options);return {roles:{cache:{has:role=>role===C.role()&&hasRole}}};}}});
+  try{
+    assert.equal(C.role(),"1580442651528798369");
+    assert.equal(await C.pode(owner),false,"admin e dono sem o cargo não entram");
+    hasRole=true;
+    assert.equal(await C.pode(owner),true,"o cargo libera o acesso");
+    assert.equal(seen.length,2,"a permissão é conferida de novo a cada acesso");
+    assert.ok(seen.every(x=>x.force===true));
+    hasRole=false;
+    assert.equal(await C.pode(owner),false,"remover o cargo revoga o acesso");
+  }finally{
+    client.isReady=ready;client.guilds.fetch=fetchGuild;
+    if(!wasAdmin)config.adminIds.delete(owner);
+    C._teste.definir(id=>id===colab||id===owner);
+  }
+});
+
 test("página: só quem tem o cargo entra; o envio pelo site guarda no cofre e mostra o veredito",async()=>{
   assert.equal((await fetch(base+"/hidra/cofre",{headers:{Cookie:sOther.cookie}})).status,403);
   const page=await fetch(base+"/hidra/cofre",{headers:{Cookie:sColab.cookie}});
   assert.equal(page.status,200);
   const html=await page.text();
   assert.match(html,/Cofre de cheats/);assert.match(html,/cofre-colab\.js/);
+  assert.match(html,/<dialog[^>]+id="bh-colab-api"/);
+  assert.match(html,/data-api-open/);
+  assert.doesNotMatch(html,/Últimos acusados pelo VirusTotal/);
+  const keyPage=await fetch(base+"/hidra/cofre/chave",{method:"POST",headers:{Cookie:sColab.cookie,"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({csrf:sColab.csrf,acao:"nova"})});
+  assert.equal(keyPage.status,200);
+  const keyHtml=await keyPage.text();
+  assert.match(keyHtml,/id="bh-colab-api"[^>]*data-auto-open="true"/);
+  assert.match(keyHtml,/id="bh-colab-key">bhc_/);
   const exe=fakeExe();
   const bad=await fetch(base+"/hidra/cofre/enviar",{method:"POST",headers:{Cookie:sColab.cookie,"X-CSRF-Token":"0".repeat(64),"Content-Type":"application/octet-stream"},body:exe});
   assert.equal(bad.status,403,"sem o token da sessão não entra");
@@ -141,7 +176,8 @@ test("banco interno alimenta o resumo e a consulta; exportação integral fica i
   assert.equal(n2.veredito,"desconhecido");
   // A página conserva o resumo, mas não oferece o banco integral.
   const html=await(await fetch(base+"/hidra/cofre",{headers:{Cookie:sColab.cookie}})).text();
-  assert.match(html,/Nosso banco/);assert.match(html,/aimbot\.exe/);assert.match(html,/Drivers do LOLDrivers/);
+  assert.match(html,/Nosso banco/);assert.match(html,/Drivers do LOLDrivers/);
+  assert.doesNotMatch(html,/Últimos acusados pelo VirusTotal|aimbot\.exe/);
   assert.doesNotMatch(html,/Baixar o banco inteiro|\/api\/cofre\/banco|\/hidra\/cofre\/banco\.json/);
   for(const method of ["GET","POST"]){
     const res=await api(key,"/api/cofre/banco",{method});
