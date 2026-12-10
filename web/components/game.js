@@ -322,7 +322,7 @@ function gameChooser(game){
   const trophy='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 3v4m-4 2h8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const people='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2H3Zm12-15a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5h-4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const body=`<div class="bh-game-choose"><div class="bh-wrap"><a class="bh-game-choose-back" href="/campeonatos">← Todos os jogos</a>
-    <header class="bh-game-choose-head"><h1>Jogos</h1><p>Escolha o que você quer abrir.</p></header>
+    <header class="bh-game-choose-head"><span>${h(game.tag)}</span><h1>${h(game.name)}</h1><p>Escolha o que você quer abrir.</p></header>
     <nav class="bh-game-modules" aria-label="Módulos de ${h(game.name)}">
     ${item("CAMPEONATOS","Acompanhe e participe das competições",base+"/campeonatos",trophy)}
     ${item("GUILDAS","Encontre sua equipe e conheça a comunidade",base+"/guildas",people)}

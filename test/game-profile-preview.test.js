@@ -63,7 +63,7 @@ test("área de jogo mostra o jogo certo, com campeonato real e sem lista de joga
 test("cada jogo oferece módulos de campeonatos e guildas, com diretório isolado",async()=>{
   const guild=community.createGuild(ana,"Órbita VLR","ORB","Equipe de Valorant","valorant").guild;
   const chooser=await (await get("/jogo/valorant",sMember)).text();
-  assert.match(chooser,/<header class="bh-game-choose-head"><h1>Jogos<\/h1>/,"o título não repete o nome nem a sigla do jogo");
+  assert.match(chooser,/<header class="bh-game-choose-head"><span>[^<]+<\/span><h1>VALORANT<\/h1>/,"a escolha mantém o nome e a sigla do jogo");
   assert.equal((chooser.match(/class="bh-game-module"/g)||[]).length,2,"a entrada apresenta somente dois módulos");
   assert.match(chooser,/class="bh-game-module" href="\/jogo\/valorant\/campeonatos"/);
   assert.match(chooser,/class="bh-game-module" href="\/jogo\/valorant\/guildas"/);
