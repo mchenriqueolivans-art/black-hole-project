@@ -60,6 +60,16 @@ test("área de jogo mostra o jogo certo, com campeonato real e sem lista de joga
   assert.equal((await get("/jogo/xadrez",sOrg)).status,404);
 });
 
+test("card do campeonato usa o banner cadastrado e mantém a arte padrão como reserva",async()=>{
+  const before=await (await get("/jogo/valorant/campeonatos")).text();
+  assert.match(before,/images\/tipo-valorant-/);
+  store.run("UPDATE tournaments SET banner_url=? WHERE id=?","https://images.example.com/vct-banner.webp",tourId);
+  try{
+    const html=await (await get("/jogo/valorant/campeonatos")).text();
+    assert.match(html,/class="bh-gt-card-art"><img src="https:\/\/images\.example\.com\/vct-banner\.webp"/);
+  }finally{store.run("UPDATE tournaments SET banner_url=NULL WHERE id=?",tourId);}
+});
+
 test("cada jogo oferece módulos de campeonatos e guildas, com diretório isolado",async()=>{
   const guild=community.createGuild(ana,"Órbita VLR","ORB","Equipe de Valorant","valorant").guild;
   const chooser=await (await get("/jogo/valorant",sMember)).text();

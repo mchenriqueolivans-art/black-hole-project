@@ -229,12 +229,14 @@ function typeArt(gameId,typeId,format){
 }
 function cupCard(t,{session,hot,loginHref}){
   const type=typeOf(t);
+  const banner=typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim())?t.banner_url.trim():null;
+  const art=banner||assetUrl(typeArt(t.game_id,type.id,t.format));
   const {taken,capacity,full,pct}=cupSlots(t);
   const n=Math.max(1,Number(t.players_per_team)||1);
   const fee=cupFee(t);
   const action=cupAction(t,{session,loginHref,full});
   return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
-    <div class="bh-gt-card-art"><img src="${h(assetUrl(typeArt(t.game_id,type.id,t.format)))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
+    <div class="bh-gt-card-art"><img src="${h(art)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
     <div class="bh-gt-card-body">
       <p class="bh-gt-card-kind">${h(type.name)}</p>
       <h3><a href="${cupHref(t)}">${h(t.title)}</a></h3>

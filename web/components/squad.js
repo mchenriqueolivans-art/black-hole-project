@@ -146,7 +146,7 @@ function matchBox(m,myReg,admin){
 }
 /** Chave espelhada: metade dos jogos à esquerda, metade à direita, final no meio. */
 function mirrored(t,b,myReg,admin){
-  if(b.teams<2)return `<p class="bh-ch-note">A chave aparece quando houver pelo menos 2 times confirmados.</p>`;
+  if(b.teams===0)return `<p class="bh-ch-note">A chave aparece quando houver um time confirmado.</p>`;
   const rounds=b.rounds.slice(0,-1);
   const final=b.rounds[b.rounds.length-1];
   const side=(half)=>rounds.map(r=>{
@@ -157,7 +157,7 @@ function mirrored(t,b,myReg,admin){
   const left=side("L").join(""),right=side("R").reverse().join("");
   const f=final.matches[0];
   const champ=b.champion;
-  const center=`<div class="bh-ch-final"><span class="bh-ch-trophy" aria-hidden="true">🏆</span><span class="bh-ch-round is-gold">${champ?"Campeão":"Grande final"}</span>
+  const center=`<div class="bh-ch-final"><span class="bh-ch-trophy" aria-hidden="true">🏆</span><span class="bh-ch-round is-gold">${champ?"Campeão":b.teams===1?"Aguardando adversário":"Grande final"}</span>
     ${champ?`<strong class="bh-ch-champ">${h(champ.name)}</strong>`:matchBox(f,myReg,admin)}
     ${t.prize_first&&t.prize_first!=="A definir"?`<b class="bh-ch-prize">${h(t.prize_first)}</b>`:""}</div>`;
   return `${admin?'<p class="bh-ch-note is-admin">Organização: clique no time que venceu cada jogo para avançar a chave.</p>':""}

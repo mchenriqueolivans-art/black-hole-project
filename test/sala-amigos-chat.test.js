@@ -184,3 +184,13 @@ test("chave espelhada: BYE passa direto e vencedor avança",()=>{
   assert.equal(after.rounds[0].matches[real.slot].winner,real.a.reg);
   assert.ok(after.rounds[1].matches.some(m=>(m.a&&m.a.reg===real.a.reg)||(m.b&&m.b.reg===real.a.reg)));
 });
+
+test("chave mostra um time confirmado aguardando adversário",()=>{
+  const t=cup({fee:0,size:1,cap:8,format:"mata-mata"}),captain=user();
+  const r=room(captain,t.id,"Primeiro time");
+  squads.setPrize(captain,r.id,"equal");squads.confirmFree(captain,r.id);
+  const html=require("../web/components/squad").bracketPage({userId:captain,isAdmin:false},store.tournament(t.id),{canWatch:true});
+  assert.match(html,/Aguardando adversário/);
+  assert.match(html,/Primeiro time/);
+  assert.doesNotMatch(html,/<span class="bh-ch-round is-gold">Campeão<\/span>/);
+});
