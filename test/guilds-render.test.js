@@ -32,9 +32,9 @@ test("diretório oferece entrar antes de criar e painéis de foto, criação e c
  assert.match(html,/guildas\.css/);assert.match(html,/ui\/guildas\.js/);
  assert.match(html,/Void &lt;Arena&gt;/);assert.doesNotMatch(html,/<Arena>/);
 });
-test("página separa liderança e membros, mostra cargos, logo e histórico",()=>{
+test("página apresenta os jogadores diretamente, com cargos, logo e histórico",()=>{
  const html=guildPage(guild,session);
- assert.match(html,/<h2>STAFF<\/h2>/);assert.doesNotMatch(html,/<h2>VIBE CODING<\/h2>/,"grupos vazios não ocupam a página");assert.match(html,/data-guild-members="staff"/);assert.match(html,/data-guild-members="members"/);
+ assert.match(html,/data-guild-members="all"/);assert.doesNotMatch(html,/<h2>STAFF<\/h2>|<h2>MEMBROS<\/h2>/);
  assert.match(html,/<a href="\/perfil\/10000000000000002" aria-label="Ver perfil de VOID - Ana &lt;Staff&gt;">VOID - Ana &lt;Staff&gt;<\/a>/);
  assert.doesNotMatch(html,/<div class="bh-gl-title"><h1>Void &lt;Arena&gt;<\/h1><span class="bh-gu-tag">/);
  assert.doesNotMatch(html,/<div class="bh-gl-hero-foot">|<h2>Membros da guilda<\/h2>/);

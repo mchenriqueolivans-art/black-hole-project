@@ -120,13 +120,10 @@ function requestsFor(g,session){
 }
 function guildPage(g,session,{preview=false,invite=null,teamId=null,tab=null,selectedGame=null}={}){
  const members=community.guildMembers(g.id),role=session?community.member(g.id,session.userId):null,owner=Boolean(session&&session.userId===g.owner_discord_id),game=findGame(g.game_id,{includeLegacy:true});
- const inSection=name=>members.filter(u=>sectionOf(u)===name);
  const requests=owner?(preview?{section:"",dialogs:"",count:0}:requestsFor(g,session)):null;
  const mode=community.joinMode(g);
  const canRequest=Boolean(mode==="request"&&session&&!role&&!community.guildsFor(session.userId).some(x=>x.game_id===g.game_id)&&!community.myJoinRequest(g.id,session.userId));
- const staff=inSection("staff"),codeVibe=inSection("code_vibe"),streamers=inSection("streamer"),players=inSection("membros");
  const gtUi=require("./guild-teams"),teamsBlock=gtUi.guildTeamsSection(g,session,members,{preview});
- const group=(title,list,kind)=>list.length?`<section class="bh-gu-section">${heading(title,list.length)}<div class="bh-gu-members" data-guild-members="${kind}">${list.map(u=>memberCard(u,g.tag)).join("")}</div></section>`:"";
  const intro=`<p class="bh-gl-hero-bio">${h(g.description||"Construindo nossa história, uma partida de cada vez.")}</p>`;
  const manager=Boolean(session&&!preview&&require("../../src/guild-teams").canManage(g,session.userId));
  const actions=owner?`<div class="bh-gu-owner-actions">${button("⚙ Configurar",{open:"guild-config"})}${button("+ Convidar",{variant:"primary",open:"guild-invite"})}</div>`:manager?`<div class="bh-gu-owner-actions">${button("⚙ Organizar jogos",{open:"guild-games-manage"})}</div>`:"";
@@ -135,7 +132,7 @@ function guildPage(g,session,{preview=false,invite=null,teamId=null,tab=null,sel
  const active=validTabs.includes(tab)?tab:"membros";
  const navIcons={membros:"◈",jogos:"▦",times:"⚔",conquistas:"♛",historico:"◷",notificacoes:"✦",recrutamento:"✦"};
  const nav=validTabs.map(key=>`<a href="/guilda/${Number(g.id)}?aba=${key}"${active===key?' aria-current="page"':""}><span class="bh-guild-nav-icon" aria-hidden="true">${navIcons[key]}</span><span>${{membros:"MEMBROS",jogos:"JOGOS",times:"TIMES",conquistas:"CONQUISTAS",historico:"HISTÓRICO",notificacoes:"Notificação",recrutamento:"RECRUTAMENTO"}[key]}</span>${key==="notificacoes"&&requests?.count?`<b>${requests.count}</b>`:""}</a>`).join("");
- const roster=`<section class="bh-gl-roster" id="elenco">${group("STAFF",staff,"staff")}${group("VIBE CODING",codeVibe,"code-vibe")}${group("Streamers",streamers,"streamers")}${group("Membros",players,"members")}</section>`;
+ const roster=`<section class="bh-gl-roster" id="elenco"><div class="bh-gu-members" data-guild-members="all">${members.map(u=>memberCard(u,g.tag)).join("")}</div></section>`;
  const enabledGames=community.guildGames(g.id).filter(id=>findGame(id));
  const currentGame=enabledGames.includes(selectedGame)?selectedGame:enabledGames[0]||"";
  const gameRoster=currentGame?community.guildMembersByGame(g.id,currentGame):[];
