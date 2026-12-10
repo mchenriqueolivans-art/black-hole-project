@@ -19,7 +19,7 @@ test.after(()=>{store.db.close();process.chdir(previousCwd);fs.rmSync(temporary,
 test("visitante pede entrada, líder vê o formulário e aceita",()=>{
  const {guild,owner}=fixture(),ana=user("Ana <Sniper>");
  assert.match(guildPage(guild,session(ana),{tab:"recrutamento"}),/name="whatsapp"/);
- assert.match(guildPage(guild,null,{tab:"recrutamento"}),/href="\/entrar\?next=%2Fguilda%2F\d+">Desejo entrar</);
+ assert.match(guildPage(guild,null,{tab:"recrutamento"}),/href="\/entrar\?next=%2Fguilda%2F\d+%3Faba%3Drecrutamento">Desejo entrar</);
  community.requestJoin(ana,guild.id,{nickname:"  Ana#BR1 ",playRole:"Sniper",schedule:"Noites",whatsapp:"+55 (11) 99999-9999",message:"Quero <jogar> com vocês"});
  const mine=guildPage(guild,session(ana),{tab:"recrutamento"});
  assert.match(mine,/Pedido enviado/);assert.match(mine,/action="\/guildas\/pedido\/cancelar"/);

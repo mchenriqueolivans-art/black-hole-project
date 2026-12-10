@@ -854,13 +854,13 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/guildas/pedido/cancelar") {
         community.cancelJoinRequest(guildId,session.userId);
-        guildDone(req,res,"/guilda/"+guildId);return true;
+        guildDone(req,res,"/guilda/"+guildId+"?aba=recrutamento");return true;
       }
       if(path==="/guildas/pedido/decidir") {
         const decision=String(form.get("decision")||"");
         if(decision!=="accept"&&decision!=="reject")throw new Error("Decisão inválida.");
         community.decideJoinRequest(guildId,session.userId,form.get("request_id"),decision==="accept");
-        guildDone(req,res,"/guilda/"+guildId);return true;
+        guildDone(req,res,"/guilda/"+guildId+"?aba=notificacoes");return true;
       }
       if(path.startsWith("/guildas/time/")||path==="/guildas/sublider"||path==="/guildas/taxa"||path==="/guildas/plano"){
         const gt=require("./guild-teams"),gtUi=require("../web/components/guild-teams");

@@ -87,7 +87,7 @@ function visitorAction(g,session,members){
  const mode=community.joinMode(g);
  if(mode==="invite")return `<div class="bh-gu-owner-actions"><span class="bh-gu-request-sent">Entrada somente com convite</span><a class="bh-gu-btn" href="/guildas">Tenho um convite</a></div>`;
  const cta=mode==="open"?"Entrar na guilda":"Desejo entrar";
- if(!session)return `<div class="bh-gu-owner-actions"><a class="bh-gu-btn bh-gu-btn--primary" href="/entrar?next=${encodeURIComponent("/guilda/"+Number(g.id))}">${cta}</a></div>`;
+ if(!session)return `<div class="bh-gu-owner-actions"><a class="bh-gu-btn bh-gu-btn--primary" href="/entrar?next=${encodeURIComponent("/guilda/"+Number(g.id)+"?aba=recrutamento")}">${cta}</a></div>`;
  if(mode==="open"){
   if(community.guildsFor(session.userId).some(x=>x.game_id===g.game_id))return "";
   if(members.length>=community.guildMemberLimit(g.game_id))return '<div class="bh-gu-owner-actions"><span class="bh-gu-request-sent">Guilda com todas as vagas preenchidas</span></div>';
