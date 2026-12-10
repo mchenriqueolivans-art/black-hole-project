@@ -1160,6 +1160,33 @@ const MIGRATIONS=Object.freeze([
     CREATE TRIGGER guild_member_primary_new AFTER INSERT ON esports_guild_members
       BEGIN INSERT OR IGNORE INTO guild_member_games(guild_id,discord_id,game_id)
         SELECT NEW.guild_id,NEW.discord_id,game_id FROM esports_guilds WHERE id=NEW.guild_id; END;`)
+  },
+  {
+    version:54,
+    name:"sala_confirmar_presenca_e_chat_do_time",
+    // 2026-12-10 (dono): cada titular confirma presença de 30 a 5 min antes do horário; quem não confirmar sai da
+    // chave e a inscrição volta. tournaments.checkin=0 nos campeonatos que já passaram dessa janela (não pega ninguém
+    // de surpresa no dia do deploy). E o chat do time, que só aparece na sala.
+    up:db=>{
+      db.exec(`ALTER TABLE squad_members ADD COLUMN checkin_at TEXT;
+        ALTER TABLE squad_rooms ADD COLUMN no_show_at TEXT;
+        ALTER TABLE tournaments ADD COLUMN checkin INTEGER NOT NULL DEFAULT 1;
+        CREATE TABLE squad_messages (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          room_id INTEGER NOT NULL REFERENCES squad_rooms(id),
+          discord_id TEXT NOT NULL,
+          body TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX squad_messages_room ON squad_messages(room_id,id);`);
+      const soon=Date.now()+31*60*1000;
+      const off=db.prepare("UPDATE tournaments SET checkin=0 WHERE id=?");
+      for(const t of db.prepare("SELECT id,status,starts_at FROM tournaments").all()){
+        const raw=String(t.starts_at||"");
+        const at=Date.parse(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(raw)?raw+":00-03:00":raw);
+        if(t.status!=="open"&&t.status!=="draft"||!Number.isFinite(at)||at<=soon)off.run(t.id);
+      }
+    }
   }
 ]);
 
