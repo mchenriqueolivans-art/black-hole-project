@@ -1044,7 +1044,7 @@ test("revisão: mata-mata com 1 time não vira campeão por BYE e mantém Reabri
   const html=await (await get("/admin/torneio/"+t.id,sOrg)).text();
   assert.ok(!html.includes("Chave concluída")&&!html.includes("Campeão: Sozinho"),"sem campeão por BYE");
   assert.match(html,/data-state="live">Em andamento</);
-  assert.ok(html.includes("Jogar a chave")&&html.includes("Só 1 time confirmado"),"passo 2 explica que não há jogo");
+  assert.ok(html.includes("Jogar a chave")&&html.includes("Só 1 time confirmado: a chave já mostra o time aguardando adversário."),"passo 2 mostra o estado da chave com um time");
   assert.ok(html.includes('<input type="hidden" name="status" value="open">')&&html.includes("Reabrir inscrições"),"Reabrir inscrições continua disponível");
   const fin=await (await get("/admin/campeonatos?filtro=finalizados",sOrg)).text();
   assert.ok(!fin.includes("Copa Chave Solitária"),"não vai para Finalizados");
