@@ -20,6 +20,20 @@
   // Modelo "Equilibrado" (dono, 2026-12-03): o painel de chamar fica sempre aberto à direita.
   var fixedSide=root.classList.contains("is-sd");
   if(!fixedSide)try{sideClosed=localStorage.getItem("bh-sala-side")==="fechado";}catch(_){}
+  // Estilos para testar (só existe a barra no teste local): guarda a escolha neste navegador.
+  var estBar=document.querySelector("[data-sala-estilos]");
+  if(estBar){
+    var setEst=function(v){
+      if(v)root.setAttribute("data-estilo",v);else root.removeAttribute("data-estilo");
+      Array.prototype.forEach.call(estBar.querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-estilo")===v));});
+      try{localStorage.setItem("bh-sala-estilo",v);}catch(_){}
+    };
+    var est="";try{est=localStorage.getItem("bh-sala-estilo")||"";}catch(_){}
+    var q=/[?&]estilo=(\d)/.exec(location.search);if(q)est=q[1];
+    if(!estBar.querySelector('[data-estilo="'+est+'"]'))est="";
+    setEst(est);
+    estBar.addEventListener("click",function(e){var b=e.target.closest("button[data-estilo]");if(b)setEst(b.getAttribute("data-estilo"));});
+  }
 
   function api(method,url,body){
     var opt={method:method,credentials:"same-origin",headers:{"Accept":"application/json","X-CSRF-Token":csrf}};
