@@ -41,7 +41,7 @@ test("página apresenta os jogadores diretamente, com cargos, logo e histórico"
  assert.match(html,/Treinadora/);assert.match(html,/Duelista/);assert.match(html,/class="bh-guild-layout"/);assert.match(html,/class="bh-player-card"/);
  assert.doesNotMatch(html,/<h2>Histórico de campeonatos<\/h2>/);
  const history=guildPage(guild,session,{tab:"historico"});
- assert.match(history,/Histórico de campeonatos/);assert.match(history,/Copa &lt;Void&gt;/);assert.match(history,/Campeão/);
+ assert.doesNotMatch(history,/<h2>Histórico de campeonatos<\/h2>/);assert.match(history,/Copa &lt;Void&gt;/);assert.match(history,/Campeão/);
  assert.match(html,/src="https:\/\/images.example.com\/void.png"/);
  assert.match(html,/data-bh-open="guild-config"/);assert.match(html,/data-bh-open="guild-invite"/);
  assert.match(html,/name="expires_in"/);assert.match(html,/Link indeterminado/);assert.match(html,/Uso único/);

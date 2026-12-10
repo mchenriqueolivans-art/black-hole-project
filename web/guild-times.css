@@ -300,16 +300,17 @@
 .bh-player-card__top{align-self:stretch;display:flex;align-items:center;gap:.5rem;z-index:1;color:#ebd7ff}
 .bh-player-card__rating{display:grid;place-items:center;width:2.15rem;height:2.15rem;border:1px solid rgba(232,207,255,.6);border-radius:9px;font-size:1.25rem;font-weight:900}
 .bh-player-card__position{font-size:.73rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bh-player-card__avatar{z-index:1;width:112px;height:112px;margin:.2rem auto .55rem;border:3px solid #c89bfa;border-radius:50%;object-fit:cover;background:#0b0915;box-shadow:0 0 0 6px rgba(178,112,245,.15),0 12px 25px rgba(0,0,0,.5)}
+.bh-player-card__avatar{z-index:1;width:min(100%,150px);height:125px;margin:.2rem auto .55rem;border:0;border-radius:0;object-fit:contain;background:transparent;filter:drop-shadow(0 12px 14px rgba(0,0,0,.4))}
 .bh-player-card__bottom{z-index:1;display:grid;justify-items:center;gap:.15rem;width:100%;padding-top:.7rem;border-top:1px solid rgba(224,199,255,.42);text-align:center}
 .bh-player-card__bottom a{max-width:100%;color:#fff;font-size:1rem;font-weight:900;overflow-wrap:anywhere}
 .bh-player-card__bottom a::after{content:"";position:absolute;inset:0}
 .bh-player-card__bottom>span{color:#c4afd8;font-size:.73rem}
 .bh-player-card__bottom small{margin-top:.45rem;color:#debaff;font-size:.59rem;font-weight:800;letter-spacing:.18em}
 @media(max-width:800px){.bh-guild-layout{grid-template-columns:1fr}.bh-guild-nav{position:static}.bh-guild-nav nav{display:flex;overflow-x:auto}.bh-guild-nav a{flex:none}.bh-guild-nav>span{display:none}}
-@media(max-width:540px){.bh-guilds[data-guild-page="guild"] .bh-gl-hero{padding:1.15rem}.bh-guild-layout{gap:1rem;margin-top:1rem}.bh-guild-nav{padding:.55rem}.bh-gl-roster .bh-gu-members{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.bh-player-card{min-height:235px;padding:.75rem .5rem}.bh-player-card__avatar{width:75px;height:75px}.bh-player-card__bottom a{font-size:.8rem}.bh-player-card__position{font-size:.62rem}}
-.bh-player-card__avatar--empty{display:grid;place-items:center;color:#e8d4ff;font-size:2.4rem;font-weight:900;background:radial-gradient(circle at 35% 25%,#7549ae,#201331 72%)}
+@media(max-width:540px){.bh-guilds[data-guild-page="guild"] .bh-gl-hero{padding:1.15rem}.bh-guild-layout{gap:1rem;margin-top:1rem}.bh-guild-nav{padding:.55rem}.bh-gl-roster .bh-gu-members{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.bh-player-card{min-height:235px;padding:.75rem .5rem}.bh-player-card__avatar{height:95px}.bh-player-card__bottom a{font-size:.8rem}.bh-player-card__position{font-size:.62rem}}
+.bh-player-card__avatar--empty{display:grid;place-items:center;width:104px;height:104px;border-radius:16px;color:#e8d4ff;font-size:2.4rem;font-weight:900;background:radial-gradient(circle at 35% 25%,#7549ae,#201331 72%);filter:none}
 .bh-guild-game-tabs{display:flex;flex-wrap:wrap;gap:.55rem;margin:1.3rem 0}
+.bh-guild-games .bh-guild-game-tabs{margin-top:0}
 .bh-guild-game-tabs a{padding:.65rem .95rem;border:1px solid rgba(186,151,238,.3);border-radius:11px;background:rgba(57,34,89,.32);color:#d7c8eb;font-size:.82rem;font-weight:800}
 .bh-guild-game-tabs a:hover,.bh-guild-game-tabs a[aria-current="page"]{border-color:#bd8bf7;background:rgba(127,66,213,.36);color:#fff}
 .bh-guild-game-title{margin:1.3rem 0 1rem}
@@ -334,6 +335,7 @@
 .bh-guild-nav a{flex:none;min-height:43px;padding:.65rem .9rem;border:0;border-radius:10px 10px 7px 7px;background:transparent;font-size:.78rem}
 .bh-guild-nav a:hover,.bh-guild-nav a[aria-current="page"]{border:0;background:rgba(125,64,212,.22);box-shadow:inset 0 -2px #bd8bf7}
 .bh-guild-content{padding-top:1.75rem}
+.bh-guild-recruit .bh-guild-application{margin-top:0}
 @media(max-width:800px){.bh-guild-nav{padding:0 0 .55rem}.bh-guild-nav nav{flex-wrap:nowrap}.bh-guild-content{padding-top:1.3rem}}
 @media(max-width:540px){.bh-guild-layout{margin-top:1rem}.bh-guild-nav{padding:0 0 .4rem}.bh-guild-nav a{padding:.6rem .75rem;font-size:.72rem}}
 @media(max-width:540px){.bh-gl-hero .bh-gl-title h1{font-size:clamp(1.5rem,6.2vw,2rem)}}
