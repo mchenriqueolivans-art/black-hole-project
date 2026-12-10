@@ -77,6 +77,22 @@ test("fallback POST without JavaScript redirects after joining",async()=>{
   const response=await request("/guildas/entrar",{user:1,ajax:false,fields:{invite:created.invite}});
   assert.equal(response.status,302);assert.equal(response.headers.get("location"),"/guilda/"+created.guild.id);
 });
+test("líder salva os jogos de um integrante pelo endpoint protegido",async()=>{
+  const owner="100000000000000011",player="100000000000000012";
+  for(const id of [owner,player]){community.syncDiscordProfile({id,username:"player"+id.slice(-2)});users.push(id);sessions.push(community.newSession(id));}
+  const created=community.createGuild(owner,"Multijogo HTTP","MGH","Equipe","valorant");
+  community.joinGuild(player,created.invite);
+  const guildSaved=await request("/guildas/jogos",{user:3,fields:{guild_id:String(created.guild.id),game_superhero:"1"}});
+  assert.notEqual(guildSaved.status,200,"jogo principal é obrigatório");
+  const enabled=await request("/guildas/jogos",{user:3,fields:{guild_id:String(created.guild.id),game_valorant:"1",game_superhero:"1"}});assert.equal(enabled.status,200,await enabled.text());
+  const data={guild_id:String(created.guild.id),target_id:player,game_superhero:"1"};
+  const denied=await request("/guildas/membro/jogos",{user:4,fields:data});
+  assert.notEqual(denied.status,200);
+  const saved=await request("/guildas/membro/jogos",{user:3,fields:data});
+  assert.equal(saved.status,200);
+  assert.equal((await saved.json()).redirect,"/guilda/"+created.guild.id+"?aba=jogos");
+  assert.deepEqual(community.memberGames(created.guild.id,player),["superhero"]);
+});
 test("logo upload requires CSRF and owner, replaces the old file, and serves exact image bytes",async()=>{
   store.run("DELETE FROM esports_guild_members WHERE discord_id=?",users[2]);
 

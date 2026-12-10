@@ -146,7 +146,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const hubCountLimiter=createLimiter({limit:1,windowMs:1800000,maxKeys:50000});
   const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
     "/guildas/transferir","/guildas/excluir","/guildas/convite","/guildas/convite/criar",
-    "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/sair","/guildas/remover",
+    "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/membro/jogos","/guildas/jogos","/guildas/sair","/guildas/remover",
     "/guildas/pedido","/guildas/pedido/decidir","/guildas/pedido/cancelar","/guildas/entrada","/guildas/entrar-aberta",
     // Times, sublíderes, taxa e plano da guilda (dono, 2026-12-05).
     "/guildas/time/salvar","/guildas/time/excluir","/guildas/sublider","/guildas/taxa","/guildas/plano"]);
@@ -450,7 +450,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(method==="GET"&&publicGuild) {
       const g=community.guild(Number(publicGuild[1]));
       if(!g){errorPage(res,404,"Guilda inexistente.");return true;}
-      send(res,200,newGuilds.guildPage(g,getSession(req),{teamId:u.searchParams.get("time"),tab:u.searchParams.get("aba")}));return true;
+      send(res,200,newGuilds.guildPage(g,getSession(req),{teamId:u.searchParams.get("time"),tab:u.searchParams.get("aba"),selectedGame:u.searchParams.get("jogo")}));return true;
     }
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
@@ -808,6 +808,16 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         }else
         community.setMemberRole(guildId,session.userId,form.get("target_id"),{customRole:form.get("custom_role"),isStaff:["1","true","on"].includes(flag)});
         guildDone(req,res,"/guilda/"+guildId);return true;
+      }
+      if(path==="/guildas/membro/jogos"){
+        community.setGuildMemberGames(guildId,session.userId,form.get("target_id"),games.GAMES.filter(game=>form.get("game_"+game.id.replace(/-/g,"_"))==="1").map(game=>game.id));
+        guildDone(req,res,"/guilda/"+guildId+"?aba=jogos");return true;
+      }
+      if(path==="/guildas/jogos"){
+        const current=community.guild(guildId),chosen=games.GAMES.filter(game=>form.get("game_"+game.id.replace(/-/g,"_"))==="1").map(game=>game.id);
+        if(current?.game_id==="legacy"&&form.get("game_legacy")==="1")chosen.push("legacy");
+        community.setGuildGames(guildId,session.userId,chosen);
+        guildDone(req,res,"/guilda/"+guildId+"?aba=jogos");return true;
       }
       if(path==="/guildas/editar") {
         const old=ownedGuild(guildId,session.userId);

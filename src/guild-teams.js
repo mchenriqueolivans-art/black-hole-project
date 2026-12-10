@@ -249,7 +249,7 @@ function qualifyingGuilds(userId,t){
   const tier=normalTier(t&&t.exclusive_tier);
   if(!tier)return [];
   const need=planById[tier]?planById[tier].rank:99;
-  return community.guildsFor(String(userId)).filter(g=>g.game_id===t.game_id&&planRank(g.id)>=need);
+  return community.guildsForGame(String(userId),t.game_id).filter(g=>planRank(g.id)>=need);
 }
 /** Barra a sala de quem não tem guilda com o plano do campeonato exclusivo. */
 function exclusiveGate(userId,t){

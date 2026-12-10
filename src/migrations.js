@@ -1122,6 +1122,44 @@ const MIGRATIONS=Object.freeze([
     version:52,
     name:"guild_join_request_whatsapp",
     up:db=>db.exec("ALTER TABLE esports_guild_join_requests ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''")
+  },
+  {
+    version:53,
+    name:"guild_games_and_rosters",
+    up:db=>db.exec(`CREATE TABLE guild_games (
+      guild_id INTEGER NOT NULL REFERENCES esports_guilds(id) ON DELETE CASCADE,
+      game_id TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(guild_id,game_id)
+    );
+    CREATE INDEX guild_games_by_game ON guild_games(game_id,guild_id);
+    CREATE TABLE guild_member_games (
+      guild_id INTEGER NOT NULL,
+      discord_id TEXT NOT NULL,
+      game_id TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(guild_id,discord_id,game_id),
+      FOREIGN KEY(guild_id,discord_id) REFERENCES esports_guild_members(guild_id,discord_id) ON DELETE CASCADE,
+      FOREIGN KEY(guild_id,game_id) REFERENCES guild_games(guild_id,game_id) ON DELETE CASCADE
+    );
+    CREATE INDEX guild_member_games_by_game ON guild_member_games(guild_id,game_id,discord_id);
+    INSERT INTO guild_games(guild_id,game_id) SELECT id,game_id FROM esports_guilds;
+    INSERT INTO guild_member_games(guild_id,discord_id,game_id)
+      SELECT m.guild_id,m.discord_id,g.game_id FROM esports_guild_members m
+      JOIN esports_guilds g ON g.id=m.guild_id;
+    CREATE TRIGGER guild_game_primary_new AFTER INSERT ON esports_guilds
+      BEGIN INSERT OR IGNORE INTO guild_games(guild_id,game_id) VALUES(NEW.id,NEW.game_id); END;
+    CREATE TRIGGER guild_game_primary_changed AFTER UPDATE OF game_id ON esports_guilds
+      BEGIN
+        INSERT OR IGNORE INTO guild_games(guild_id,game_id) VALUES(NEW.id,NEW.game_id);
+        UPDATE guild_games SET active=1 WHERE guild_id=NEW.id AND game_id=NEW.game_id;
+        INSERT OR IGNORE INTO guild_member_games(guild_id,discord_id,game_id)
+          SELECT NEW.id,discord_id,NEW.game_id FROM esports_guild_members WHERE guild_id=NEW.id;
+      END;
+    CREATE TRIGGER guild_member_primary_new AFTER INSERT ON esports_guild_members
+      BEGIN INSERT OR IGNORE INTO guild_member_games(guild_id,discord_id,game_id)
+        SELECT NEW.guild_id,NEW.discord_id,game_id FROM esports_guilds WHERE id=NEW.guild_id; END;`)
   }
 ]);
 
