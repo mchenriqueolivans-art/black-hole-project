@@ -53,8 +53,6 @@ function apiBox(session,newKey){
     <pre>curl -X POST -H "Authorization: Bearer SUA_CHAVE" -H "Content-Type: application/json" -d '{"sha256":["HASH1","HASH2"]}' https://blackholecup.com.br/api/cofre/consulta</pre>
     <p class="bh-colab-muted">Consultar por nome (programa, janela, driver, DLL ou arquivo):</p>
     <pre>curl -H "Authorization: Bearer SUA_CHAVE" "https://blackholecup.com.br/api/cofre/consulta?nome=kdmapper.exe"</pre>
-    <p class="bh-colab-muted">Baixar o banco inteiro em JSON (até 10 por minuto):</p>
-    <pre>curl -H "Authorization: Bearer SUA_CHAVE" https://blackholecup.com.br/api/cofre/banco</pre>
     <p class="bh-colab-muted">Mandar um arquivo para o cofre (até 25 MB):</p>
     <pre>curl -X POST -H "Authorization: Bearer SUA_CHAVE" --data-binary @arquivo.exe "https://blackholecup.com.br/api/cofre/enviar?nome=arquivo.exe&amp;nota=achei%20na%20telagem"</pre>
     <p class="bh-colab-muted">Resposta: <code>veredito</code> = cheat_confirmado, cheat, driver_malicioso, driver_vulneravel, suspeito, em_analise, sem_deteccao ou desconhecido, mais o <code>texto</code> explicando. O arquivo nunca sai do cofre pela API.</p>
@@ -78,7 +76,6 @@ function bankBox(){
       ${tile(b.vt,"Acusados no VirusTotal",n(b.vtFortes)+" com 5 ou mais antivírus")}
       ${tile(b.cofre,"Arquivos guardados no cofre","")}
     </div>
-    <a class="bh-colab-btn is-ghost" href="/hidra/cofre/banco.json" download>Baixar o banco inteiro (JSON)</a>
     <details class="bh-colab-api"><summary>Últimos acusados pelo VirusTotal</summary>${vt}</details>`;
 }
 

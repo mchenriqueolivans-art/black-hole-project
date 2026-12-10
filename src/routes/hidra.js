@@ -125,7 +125,6 @@ async function handleDevice(req,res,u){
 // ---- cofre colaborativo (dono, 2026-12-07) ----------------------------------------------------------
 const colabSendLimiter=createLimiter({limit:10});   // envios por pessoa, por minuto
 const colabAskLimiter=createLimiter({limit:120});   // consultas por pessoa, por minuto
-const colabBankLimiter=createLimiter({limit:10});   // downloads do banco inteiro por pessoa, por minuto
 function colabFail(res,error){
   const C=require("../hidra-colab");
   if(error instanceof C.ColabError||error instanceof hidra.HidraError)
@@ -136,6 +135,7 @@ function colabFail(res,error){
 /** API do cofre colaborativo (/api/cofre/*): chave pessoal no Authorization, sem cookie. */
 async function handleColabApi(req,res,u){
   if(u.pathname!=="/api/cofre/enviar"&&u.pathname!=="/api/cofre/consulta"&&u.pathname!=="/api/cofre/banco")return false;
+  if(u.pathname==="/api/cofre/banco"){json(res,404,{ok:false,erro:"nao_encontrado"});return true;}
   const C=require("../hidra-colab");
   try{
     const who=C.donoDaChave(req.headers.authorization);
@@ -149,12 +149,6 @@ async function handleColabApi(req,res,u){
       const body=await readJson(req);
       return json(res,200,{ok:true,resultados:C.consultarVarios(Array.isArray(body?.sha256)?body.sha256:[body?.sha256])}),true;
     }
-    // O banco inteiro (assinaturas do Hidra, ScreenShare, LOLDrivers e o que o VirusTotal acusou), em JSON.
-    if(u.pathname==="/api/cofre/banco"){
-      if(req.method!=="GET")throw new C.ColabError(405,"metodo","Use GET.");
-      if(!colabBankLimiter.hit("bank:"+who).ok)throw new C.ColabError(429,"calma","No máximo 10 downloads do banco por minuto.");
-      return json(res,200,{ok:true,...C.banco()}),true;
-    }
     if(req.method!=="POST")throw new C.ColabError(405,"metodo","Use POST com o arquivo no corpo.");
     if(!colabSendLimiter.hit("send:"+who).ok)throw new C.ColabError(429,"calma","Muitos envios. Espere um minuto.");
     const data=await readRaw(req,require("../hidra-cofre").MAX_BYTES);
@@ -165,6 +159,7 @@ async function handleColabApi(req,res,u){
 /** Página /hidra/cofre (só quem tem o cargo): enviar arquivos, ver os próprios envios e a chave da API. */
 async function handleColabPage(req,res,u,session){
   const p=u.pathname;
+  if(p==="/hidra/cofre/banco.json"){errorPage(res,404,"Página não encontrada.");return true;}
   const C=require("../hidra-colab");
   const view=require("../../web/components/hidra-colab");
   if(!session){
@@ -176,11 +171,6 @@ async function handleColabPage(req,res,u,session){
     json(res,403,{ok:false,mensagem:"Você não tem o cargo do cofre."});return true;
   }
   if(req.method==="GET"&&p==="/hidra/cofre"){send(res,200,view.page(session,{msg:u.searchParams.get("ok")||""}));return true;}
-  if(req.method==="GET"&&p==="/hidra/cofre/banco.json"){
-    if(!colabBankLimiter.hit("bank:"+session.userId).ok){errorPage(res,429,"Espere um minuto para baixar de novo.");return true;}
-    require("../store").audit("hidra.colab.banco",null,String(session.userId),"download do banco");
-    send(res,200,JSON.stringify(C.banco(),null,1),"application/json; charset=utf-8",{"Content-Disposition":'attachment; filename="hidra-banco.json"'});return true;
-  }
   if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
   if(p==="/hidra/cofre/enviar"){
     try{
