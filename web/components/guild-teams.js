@@ -150,7 +150,7 @@ function guildTop(g,session,members,{preview=false,teamId=null,actions="",intro=
   const logo=require("../../src/community").guildLogo(g);
   const cover=game&&game.id!=="legacy"?`<img class="bh-gl-cover" src="${h(assetUrl(`images/jogo-${game.id}.webp`))}" alt="" aria-hidden="true" loading="eager">`:"";
   const header=`<section class="bh-gl-hero">${cover}<div class="bh-gl-hero-inner"><header class="bh-gl-head"><div class="bh-gl-id"><span class="bh-gl-logo">${logo?`<img src="${h(logo)}" alt="Logo da guilda ${h(g.name)}" referrerpolicy="no-referrer">`:`<span aria-hidden="true">${h(g.tag||"BH")}</span>`}</span>
-   <div><div class="bh-gl-title"><h1>${h(g.name)}</h1><span class="bh-gu-tag">${h(g.tag)}</span>${planChip(p)}</div>
+   <div><div class="bh-gl-title"><h1>${h(g.name)}</h1>${planChip(p)}</div>
    <p>${h(game?.name||"Jogo não definido")} · Líder ${h(g.owner_name||"")}</p></div></div>${actions}</header>${intro}</div></section>`;
   // coluna da esquerda
   const stack=members.slice(0,7).map(u=>face(u,{size:"xs"})).join("");

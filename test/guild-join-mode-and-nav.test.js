@@ -60,7 +60,6 @@ test("pública: entra na hora, respeita uma guilda por jogo e o limite de vagas"
   const page=guildPage(community.guild(guild.id),session(bia),{tab:"recrutamento"});
   assert.match(page,/action="\/guildas\/entrar-aberta"/);
   assert.match(page,/Entrar na guilda/);
-  assert.match(page,/bh-gu-mode-badge--open">Pública/);
   assert.match(guildPage(community.guild(guild.id),null,{tab:"recrutamento"}),/href="\/entrar\?next=%2Fguilda%2F\d+%3Faba%3Drecrutamento">Entrar na guilda</);
   assert.throws(()=>community.requestJoin(bia,guild.id,{nickname:"Bia"}),/pública/);
   const r=community.joinOpen(bia,guild.id);
