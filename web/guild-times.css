@@ -261,3 +261,49 @@
 @media(max-width:900px){.bh-gl-grid{grid-template-columns:minmax(0,1fr) 260px}.bh-gl-grid>.bh-gl-col:first-child{grid-column:auto;display:flex}.bh-gl-hero .bh-gl-logo{width:80px;height:80px}}
 @media(max-width:740px){.bh-gl-grid{grid-template-columns:1fr}.bh-gl-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.bh-gl-sidebar .bh-gl-col{display:contents}.bh-gl-hero .bh-gl-head{gap:1.1rem}.bh-gl-hero .bh-gu-owner-actions{width:100%}.bh-gl-hero .bh-gu-owner-actions>*{flex:1}.bh-gl-grid .bh-gl-stage{min-height:0}}
 @media(max-width:540px){.bh-guilds[data-guild-page="guild"] .bh-gu-wrap{width:calc(100% - 1.5rem)}.bh-gl-hero{padding:1.25rem;border-radius:22px}.bh-gl-hero .bh-gl-id{align-items:flex-start;gap:.85rem}.bh-gl-hero .bh-gl-logo{width:62px;height:62px;border-radius:16px}.bh-gl-hero .bh-gl-title h1{font-size:clamp(1.55rem,7vw,2.3rem)}.bh-gl-hero .bh-gl-id p{font-size:.74rem}.bh-gl-hero-bio{margin-top:1.2rem!important}.bh-gl-hero-foot{gap:.5rem}.bh-gl-hero-foot>span+span::before{display:none}.bh-gl-jump{gap:.4rem}.bh-gl-jump a{flex:1;text-align:center}.bh-gl-sidebar{grid-template-columns:1fr}.bh-gl-roster{margin-top:2rem}.bh-gl-grid .bh-gl-stage{padding:1.15rem}.bh-gl-line{gap:.75rem}}
+
+/* Página da guilda: capa curta, navegação lateral e módulos independentes. */
+.bh-guilds[data-guild-page="guild"] .bh-gl-hero{padding:1.45rem 2rem 1.5rem}
+.bh-guilds[data-guild-page="guild"] .bh-gl-hero-bio{margin-top:1.05rem!important}
+.bh-guilds[data-guild-page="guild"] .bh-gl-hero-foot{margin-top:.8rem}
+.bh-guild-layout{display:grid;grid-template-columns:224px minmax(0,1fr);gap:1.5rem;align-items:start;margin-top:1.5rem}
+.bh-guild-nav{position:sticky;top:5.5rem;padding:1rem;border:1px solid rgba(178,133,239,.23);border-radius:20px;background:linear-gradient(155deg,rgba(41,25,64,.68),rgba(11,8,19,.94));box-shadow:inset 0 1px rgba(255,255,255,.06)}
+.bh-guild-nav>span{display:block;padding:.25rem .8rem .85rem;color:#b98cf0;font-size:.68rem;font-weight:850;letter-spacing:.2em}
+.bh-guild-nav nav{display:grid;gap:.35rem}
+.bh-guild-nav a{display:flex;align-items:center;gap:.7rem;min-height:44px;padding:.65rem .8rem;border:1px solid transparent;border-radius:12px;color:#cfc4df;font-size:.78rem;font-weight:800;letter-spacing:.06em;transition:background .2s,border-color .2s,color .2s}
+.bh-guild-nav a:hover,.bh-guild-nav a[aria-current="page"]{background:linear-gradient(95deg,rgba(126,62,219,.38),rgba(126,62,219,.1));border-color:rgba(187,139,255,.45);color:#fff}
+.bh-guild-nav-icon{width:1.2rem;color:#ad81f0;font-size:1.15rem;text-align:center}
+.bh-guild-nav b{margin-left:auto;min-width:1.3rem;padding:.15rem .35rem;border-radius:99px;background:#8a45ea;color:#fff;text-align:center;font-size:.7rem}
+.bh-guild-content{min-width:0;min-height:420px}
+.bh-guild-content .bh-gl-roster{margin-top:0}
+.bh-guild-content .bh-gl-grid{margin-top:0}
+.bh-guild-content #guild-history{margin-top:0!important}
+.bh-guild-content .bh-gu-leave{margin-top:3rem}
+.bh-guild-achievements .bh-gl-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.bh-guild-achievements .bh-gl-card{background:linear-gradient(155deg,rgba(38,23,62,.74),rgba(11,9,19,.94));border:1px solid rgba(189,157,245,.23);border-radius:18px}
+.bh-guild-recruit{max-width:650px;padding:clamp(1.3rem,3vw,2.3rem);border:1px solid rgba(186,145,244,.25);border-radius:24px;background:linear-gradient(145deg,rgba(47,26,74,.64),rgba(11,8,19,.95))}
+.bh-guild-application{margin-top:1.6rem}
+.bh-guild-application .bh-gu-btn{width:100%;justify-content:center}
+.bh-guild-notices{display:grid;gap:.85rem;margin-top:1.1rem}
+.bh-guild-notice{display:flex;align-items:center;gap:1rem;padding:1rem;border-radius:16px}
+.bh-guild-notice img{width:48px;height:48px;border-radius:14px;object-fit:cover}
+.bh-guild-notice p{margin:.3rem 0;color:#d3c9e1}
+.bh-guild-notice small{color:#aa9aba}
+
+/* Cards de jogador inspirados nas cartas de futebol, com identidade da guilda. */
+.bh-gl-roster .bh-gu-members{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:1rem}
+.bh-player-card{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:center;min-height:282px;padding:1.05rem 1rem 1.15rem;border:1px solid rgba(209,174,255,.65);border-radius:26px 26px 17px 17px;background:radial-gradient(circle at 50% 36%,rgba(154,93,238,.5),transparent 47%),linear-gradient(155deg,#422767 0%,#1a102c 50%,#0b0915 100%);box-shadow:inset 0 1px rgba(255,255,255,.3),0 18px 35px -25px #ad65ff;clip-path:polygon(8% 0,92% 0,100% 9%,100% 90%,88% 100%,12% 100%,0 90%,0 9%);transition:transform .2s,filter .2s}
+.bh-player-card:hover{transform:translateY(-5px);filter:brightness(1.12)}
+.bh-player-card::before{content:"";position:absolute;inset:8px;border:1px solid rgba(220,187,255,.35);clip-path:inherit;pointer-events:none}
+.bh-player-card__shine{position:absolute;inset:-50% 30% auto -35%;height:130%;transform:rotate(28deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.09),transparent);pointer-events:none}
+.bh-player-card__top{align-self:stretch;display:flex;align-items:center;gap:.5rem;z-index:1;color:#ebd7ff}
+.bh-player-card__rating{display:grid;place-items:center;width:2.15rem;height:2.15rem;border:1px solid rgba(232,207,255,.6);border-radius:9px;font-size:1.25rem;font-weight:900}
+.bh-player-card__position{font-size:.73rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-player-card__avatar{z-index:1;width:112px;height:112px;margin:.2rem auto .55rem;border:3px solid #c89bfa;border-radius:50%;object-fit:cover;background:#0b0915;box-shadow:0 0 0 6px rgba(178,112,245,.15),0 12px 25px rgba(0,0,0,.5)}
+.bh-player-card__bottom{z-index:1;display:grid;justify-items:center;gap:.15rem;width:100%;padding-top:.7rem;border-top:1px solid rgba(224,199,255,.42);text-align:center}
+.bh-player-card__bottom a{max-width:100%;color:#fff;font-size:1rem;font-weight:900;overflow-wrap:anywhere}
+.bh-player-card__bottom a::after{content:"";position:absolute;inset:0}
+.bh-player-card__bottom>span{color:#c4afd8;font-size:.73rem}
+.bh-player-card__bottom small{margin-top:.45rem;color:#debaff;font-size:.59rem;font-weight:800;letter-spacing:.18em}
+@media(max-width:800px){.bh-guild-layout{grid-template-columns:1fr}.bh-guild-nav{position:static}.bh-guild-nav nav{display:flex;overflow-x:auto}.bh-guild-nav a{flex:none}.bh-guild-nav>span{display:none}}
+@media(max-width:540px){.bh-guilds[data-guild-page="guild"] .bh-gl-hero{padding:1.15rem}.bh-guild-layout{gap:1rem;margin-top:1rem}.bh-guild-nav{padding:.55rem}.bh-gl-roster .bh-gu-members{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.bh-player-card{min-height:235px;padding:.75rem .5rem}.bh-player-card__avatar{width:75px;height:75px}.bh-player-card__bottom a{font-size:.8rem}.bh-player-card__position{font-size:.62rem}}

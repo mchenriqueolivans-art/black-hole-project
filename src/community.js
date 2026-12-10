@@ -606,6 +606,8 @@ function requestJoin(userId,guildId,values={}){
   userId=String(userId||"");
   if(!account(userId))throw new Error("Entre com Discord antes.");
   const nickname=requestText(semDirecao(values.nickname),32),playRole=requestText(semDirecao(values.playRole),32),schedule=requestText(semDirecao(values.schedule),60);
+  const whatsapp=String(values.whatsapp||"").replace(/\D/g,"");
+  if(whatsapp&&(!/^\d{10,15}$/.test(whatsapp)))throw new Error("Informe um WhatsApp válido com DDD.");
   const message=semDirecao(values.message).replace(/\r\n/g,"\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g," ").trim().slice(0,300);
   if(nickname.length<2)throw new Error("Informe seu apelido no jogo (2 a 32 caracteres).");
   return store.tx(()=>{
@@ -624,7 +626,7 @@ function requestJoin(userId,guildId,values={}){
       throw new Error("Seu pedido anterior não foi aceito. Você pode tentar de novo depois de "+JOIN_REQUEST_COOLDOWN_HOURS+" horas.");
     const pending=store.row("SELECT COUNT(*) n FROM esports_guild_join_requests r JOIN esports_guilds g ON g.id=r.guild_id WHERE r.discord_id=? AND r.status='pending'",userId).n;
     if(pending>=JOIN_REQUEST_LIMIT)throw new Error("Você já tem "+JOIN_REQUEST_LIMIT+" pedidos aguardando resposta. Cancele um deles para pedir em outra guilda.");
-    const inserted=store.run("INSERT INTO esports_guild_join_requests(guild_id,discord_id,nickname,play_role,schedule,message) VALUES(?,?,?,?,?,?)",g.id,userId,nickname,playRole,schedule,message);
+    const inserted=store.run("INSERT INTO esports_guild_join_requests(guild_id,discord_id,nickname,play_role,schedule,message,whatsapp) VALUES(?,?,?,?,?,?,?)",g.id,userId,nickname,playRole,schedule,message,whatsapp);
     store.audit("esports.guild.request.created",g.id,userId,"");
     return {id:Number(inserted.lastInsertRowid),guild:g};
   });
@@ -636,9 +638,16 @@ function myJoinRequest(guildId,userId){
 /** Pedidos pendentes, só para o líder, com os dados públicos de quem pediu. */
 function pendingJoinRequests(guildId,ownerId){
   const g=requireGuildOwner(guildId,ownerId);
-  return store.all(`SELECT r.id,r.discord_id,r.nickname,r.play_role,r.schedule,r.message,r.created_at,a.display_name,a.username,a.avatar_hash
+  return store.all(`SELECT r.id,r.discord_id,r.nickname,r.play_role,r.schedule,r.message,r.whatsapp,r.created_at,a.display_name,a.username,a.avatar_hash
     FROM esports_guild_join_requests r JOIN user_accounts a ON a.discord_id=r.discord_id
     WHERE r.guild_id=? AND r.status='pending' ORDER BY r.id LIMIT 100`,g.id);
+}
+/** Membros veem o resumo das candidaturas; o contato fica restrito ao líder. */
+function guildJoinNotifications(guildId,userId){
+  if(!member(Number(guildId),String(userId||"")))throw new Error("Apenas integrantes da guilda podem ver notificações.");
+  return store.all(`SELECT r.id,r.nickname,r.message,r.created_at,a.display_name,a.avatar_hash,r.discord_id
+    FROM esports_guild_join_requests r JOIN user_accounts a ON a.discord_id=r.discord_id
+    WHERE r.guild_id=? AND r.status='pending' ORDER BY r.id DESC LIMIT 100`,Number(guildId));
 }
 function cancelJoinRequest(guildId,userId){
   const done=store.run("UPDATE esports_guild_join_requests SET status='cancelled',decided_at=CURRENT_TIMESTAMP WHERE guild_id=? AND discord_id=? AND status='pending'",Number(guildId),String(userId||""));
@@ -1032,6 +1041,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,inGuildOfGame,leadsGuildOfGame,joinedGuildOfGame,clearLookingForGuild,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  revokeAdminSessions,dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  revokeAdminSessions,dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,guildJoinNotifications,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

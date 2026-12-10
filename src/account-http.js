@@ -450,7 +450,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(method==="GET"&&publicGuild) {
       const g=community.guild(Number(publicGuild[1]));
       if(!g){errorPage(res,404,"Guilda inexistente.");return true;}
-      send(res,200,newGuilds.guildPage(g,getSession(req),{teamId:u.searchParams.get("time")}));return true;
+      send(res,200,newGuilds.guildPage(g,getSession(req),{teamId:u.searchParams.get("time"),tab:u.searchParams.get("aba")}));return true;
     }
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
@@ -849,8 +849,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Pedidos de entrada: o visitante pede, o líder decide, quem pediu pode cancelar.
       if(path==="/guildas/pedido") {
         community.requestJoin(session.userId,guildId,{nickname:form.get("nickname"),playRole:form.get("play_role"),
-          schedule:form.get("schedule"),message:form.get("message")});
-        guildDone(req,res,"/guilda/"+guildId);return true;
+          schedule:form.get("schedule"),message:form.get("message"),whatsapp:form.get("whatsapp")});
+        guildDone(req,res,"/guilda/"+guildId+"?aba=recrutamento");return true;
       }
       if(path==="/guildas/pedido/cancelar") {
         community.cancelJoinRequest(guildId,session.userId);

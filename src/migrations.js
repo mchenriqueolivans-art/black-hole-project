@@ -1117,6 +1117,11 @@ const MIGRATIONS=Object.freeze([
       db.exec("ALTER TABLE user_accounts ADD COLUMN hh_terms_at TEXT");
       db.prepare("UPDATE products SET price_cents=2190 WHERE slug='hermes-15-dias'").run();
     }
+  },
+  {
+    version:52,
+    name:"guild_join_request_whatsapp",
+    up:db=>db.exec("ALTER TABLE esports_guild_join_requests ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''")
   }
 ]);
 

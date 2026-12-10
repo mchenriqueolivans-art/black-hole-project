@@ -139,7 +139,7 @@ function histRow(t){
   const inner=`${medal(t.placement)}<span class="bh-gl-hname"><b>${h(t.title)}</b><small>${t.rounds?`${t.rounds} ${t.rounds===1?"queda":"quedas"}`:"Campeonato"}${t.mvp?" · MVP "+h(t.mvp):""}</small></span><span class="bh-gl-team">${t.team?h(t.team):"—"}</span><span class="bh-gl-res">${h(res)}</span><span class="bh-gl-date">${h(fmtDay(t.starts_at))}</span>`;
   return t.archived?`<button type="button" class="bh-gl-hrow" data-bh-open="guild-hist-${Number(t.id)}">${inner}</button>`:`<a class="bh-gl-hrow" href="/torneio/${Number(t.id)}">${inner}</a>`;
 }
-function guildTop(g,session,members,{preview=false,teamId=null,actions="",intro=""}={}){
+function guildTop(g,session,members,{preview=false,teamId=null,actions="",intro="",parts=false}={}){
   const owner=Boolean(session&&session.userId===g.owner_discord_id);
   const isMember=Boolean(session&&community.member(g.id,session.userId));
   const manage=Boolean(session&&!preview&&gt.canManage(g,session.userId));
@@ -165,7 +165,7 @@ function guildTop(g,session,members,{preview=false,teamId=null,actions="",intro=
   </div>`;
   // centro: escalação
   let stage;
-  const tabs=list.length?`<nav class="bh-gl-tabs" aria-label="Times da guilda">${list.map(t=>`<a href="/guilda/${Number(g.id)}?time=${Number(t.id)}"${team&&t.id===team.id?' aria-current="true"':""}><i class="${t.complete?"is-ok":"is-wait"}"></i>${h(t.name)}</a>`).join("")}${manage?'<button type="button" data-bh-open="guild-team-new">+ Novo time</button>':""}</nav>`:"";
+  const tabs=list.length?`<nav class="bh-gl-tabs" aria-label="Times da guilda">${list.map(t=>`<a href="/guilda/${Number(g.id)}?aba=times&amp;time=${Number(t.id)}"${team&&t.id===team.id?' aria-current="true"':""}><i class="${t.complete?"is-ok":"is-wait"}"></i>${h(t.name)}</a>`).join("")}${manage?'<button type="button" data-bh-open="guild-team-new">+ Novo time</button>':""}</nav>`:"";
   if(team){
     const f=team.format,rec=gt.record(hist,team.name);
     const starters=team.starters.map(u=>lineupPlayer(u,u.discord_id===team.captain_id?"Capitão":"Titular",u.discord_id===team.captain_id,"lg")).join("")+Array.from({length:Math.max(0,f.starters-team.starters.length)},()=>emptyPlayer("Titular","lg")).join("");
@@ -187,6 +187,7 @@ function guildTop(g,session,members,{preview=false,teamId=null,actions="",intro=
   const exHtml=ex.length?ex.map(t=>`<a class="bh-gl-ex" href="/torneio/${Number(t.id)}"><span class="bh-gl-ex-top"><span class="bh-gq-plan">Pro</span><small>${Number(t.taken)}/${Number(t.capacity)}</small></span><b>${h(t.title)}</b><span class="bh-gl-ex-top"><small>${h(fmtDay(t.starts_at))}</small><span class="bh-gq-link">${p.id==="pro"?"Ver":"Precisa do Pro"} →</span></span></a>`).join(""):'<p class="bh-gu-note">Nenhum exclusivo aberto agora.</p>';
   const right=`<div class="bh-gl-col"><section class="bh-gl-card"><div class="bh-gl-card-head"><span class="bh-gq-label">Conquistas</span>${ach.trophies.length>1?`<span class="bh-gu-note">${ach.trophies.length} troféus</span>`:""}</div>${trophy}${badges?`<ul class="bh-gl-badges">${badges}</ul>`:""}</section>
    ${ex.length?`<section class="bh-gl-card"><span class="bh-gq-label">Exclusivos Pro</span>${exHtml}</section>`:""}</div>`;
+  if(parts)return {header,times:`<div class="bh-gl-grid">${center}<div class="bh-gl-sidebar">${left}</div></div>`,achievements:right};
   return `${header}<div class="bh-gl-grid">${center}<div class="bh-gl-sidebar">${left}${right}</div></div>`;
 }
 

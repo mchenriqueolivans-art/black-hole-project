@@ -36,8 +36,10 @@ test("página separa liderança e membros, mostra cargos, logo e histórico",()=
  const html=guildPage(guild,session);
  assert.match(html,/<h2>STAFF<\/h2>/);assert.doesNotMatch(html,/<h2>VIBE CODING<\/h2>/,"grupos vazios não ocupam a página");assert.match(html,/data-guild-members="staff"/);assert.match(html,/data-guild-members="members"/);
  assert.match(html,/<a href="\/perfil\/10000000000000002" aria-label="Ver perfil de Ana &lt;Staff&gt;">/);
- assert.match(html,/Treinadora/);assert.match(html,/Duelista/);assert.match(html,/class="bh-gl-grid"/);assert.match(html,/Integrantes/);assert.equal((html.match(/<h2>Histórico de campeonatos<\/h2>/g)||[]).length,1,"histórico aparece uma vez");
- assert.match(html,/Histórico de campeonatos/);assert.match(html,/Copa &lt;Void&gt;/);assert.match(html,/Campeão/);
+ assert.match(html,/Treinadora/);assert.match(html,/Duelista/);assert.match(html,/class="bh-guild-layout"/);assert.match(html,/class="bh-player-card"/);
+ assert.doesNotMatch(html,/<h2>Histórico de campeonatos<\/h2>/);
+ const history=guildPage(guild,session,{tab:"historico"});
+ assert.match(history,/Histórico de campeonatos/);assert.match(history,/Copa &lt;Void&gt;/);assert.match(history,/Campeão/);
  assert.match(html,/src="https:\/\/images.example.com\/void.png"/);
  assert.match(html,/data-bh-open="guild-config"/);assert.match(html,/data-bh-open="guild-invite"/);
  assert.match(html,/name="expires_in"/);assert.match(html,/Link indeterminado/);assert.match(html,/Uso único/);
