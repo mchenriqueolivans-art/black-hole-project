@@ -193,4 +193,5 @@ test("chave mostra um time confirmado aguardando adversário",()=>{
   assert.match(html,/Aguardando adversário/);
   assert.match(html,/Primeiro time/);
   assert.doesNotMatch(html,/<span class="bh-ch-round is-gold">Campeão<\/span>/);
+  assert.doesNotMatch(html,/aria-label="venceu"/);
 });

@@ -136,7 +136,7 @@ function bracketPage(session,t,{canWatch}){
 }
 function teamRow(team,match,myReg,admin){
   if(!team)return `<div class="bh-ch-team is-empty"><span class="bh-ch-logo"></span><b>${match&&match.bye?"—":"A definir"}</b></div>`;
-  const won=match&&match.winner===team.reg, lost=match&&match.winner&&match.winner!==team.reg;
+  const won=match&&match.winner===team.reg&&!match.bye, lost=match&&match.winner&&match.winner!==team.reg;
   const pick=admin&&match&&match.a&&match.b?` data-pick="${Number(team.reg)}" data-round="${Number(match.round)}" data-slot="${Number(match.slot)}" role="button" tabindex="0" title="Marcar vencedor"`:"";
   return `<div class="bh-ch-team${team.reg===myReg?" is-me":""}${won?" is-won":""}${lost?" is-lost":""}"${pick}><span class="bh-ch-logo">${h(team.name.slice(0,2).toUpperCase())}</span><b>${h(team.name)}</b>${won?'<i aria-label="venceu">✓</i>':""}</div>`;
 }
