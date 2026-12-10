@@ -49,7 +49,11 @@ function createPublicRoutes({send,json,errorPage,redirect}){
       // Guildas têm página própria (dono, 2026-12-01): link antigo com ?guilda= vai para ela.
       const q=u.searchParams.get("guilda");
       if(q!=null){redirect(res,"/jogo/"+gameRoute[1]+"/guildas"+(q?"?guilda="+encodeURIComponent(q.slice(0,40)):""));return true;}
-      send(res,200,gameArea(gameRoute[1],{type:u.searchParams.get("tipo")||""}));return true;}
+      const oldType=u.searchParams.get("tipo");
+      if(oldType!=null){redirect(res,"/jogo/"+gameRoute[1]+"/campeonatos?tipo="+encodeURIComponent(oldType.slice(0,40)));return true;}
+      send(res,200,gameArea(gameRoute[1],{view:"chooser"}));return true;}
+    const cupsRoute=/^\/jogo\/([a-z0-9-]{1,40})\/campeonatos$/.exec(path);
+    if(cupsRoute&&games.findGame(cupsRoute[1])){send(res,200,gameArea(cupsRoute[1],{type:u.searchParams.get("tipo")||""}));return true;}
     const guildsRoute=/^\/jogo\/([a-z0-9-]{1,40})\/guildas$/.exec(path);
     if(guildsRoute&&guildsRoute[1]!=="legacy"&&games.findGame(guildsRoute[1])){send(res,200,gameArea(guildsRoute[1],{view:"guildas",guildSearch:u.searchParams.get("guilda")||""}));return true;}
     const apiOfficial=/^\/api\/public\/tournaments\/(\d+)\/results$/.exec(path);
@@ -100,7 +104,7 @@ function createPublicRoutes({send,json,errorPage,redirect}){
         let room=null;
         if(session){try{room=require("../squads").activeRoomFor(session.userId,t.id);}catch{room=null;}}
         const type=require("../tournament-types").typeOf(t).id;
-        redirect(res,room?`/sala/${Number(room.id)}`:`/jogo/${encodeURIComponent(t.game_id)}?tipo=${encodeURIComponent(type)}#campeonatos`);
+        redirect(res,room?`/sala/${Number(room.id)}`:`/jogo/${encodeURIComponent(t.game_id)}/campeonatos?tipo=${encodeURIComponent(type)}#campeonatos`);
         return true;
       }
       send(res,200,tournamentPage(t.id,{tab:u.searchParams.get("aba")||""})); // abas: guildas, classificação, quedas

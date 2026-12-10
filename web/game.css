@@ -862,6 +862,60 @@
 @keyframes bh-hv-pulo{0%{transform:rotate(var(--r)) translateY(0)}35%{transform:rotate(0) translateY(-14px) scale(1.05)}100%{transform:rotate(0) translateY(-6px) scale(1.04)}}
 .bh-lv-unit:hover{animation:bh-hv-pulo .5s ease-out forwards;box-shadow:0 0 0 3px color-mix(in srgb,var(--ga-accent) 40%,transparent),0 0 60px var(--ga-accent)}
 .bh:has(.bh-gx) .bh-footer{display:none}
+
+/* Escolha do módulo após selecionar um jogo na vitrine. */
+.bh-game-choose{min-height:calc(100vh - 64px);padding:30px 0 76px;background:radial-gradient(70% 65% at 50% 12%,rgba(74,29,123,.23),transparent 72%),#050409;color:#fff}
+.bh-game-choose .bh-wrap{max-width:1080px}
+.bh-game-choose-back,.bh-gx-back{display:inline-flex;align-items:center;color:#b9a9d6;text-decoration:none;font-size:.82rem;font-weight:700}
+.bh-game-choose-back:hover,.bh-gx-back:hover{color:#fff}
+.bh-game-choose-head{text-align:center;margin:34px 0 30px}
+.bh-game-choose-head span{color:#bca5ed;font-size:.75rem;font-weight:800;letter-spacing:.17em;text-transform:uppercase}
+.bh-game-choose-head h1{margin:8px 0 6px;font-size:clamp(2.4rem,5vw,4rem);line-height:1;letter-spacing:-.03em}
+.bh-game-choose-head p{margin:0;color:#bdb3d2;font-size:1rem}
+.bh-game-modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:920px;margin:auto}
+.bh-game-module{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-width:0;min-height:430px;padding:24px;border:1px solid rgba(196,181,253,.3);border-radius:24px;overflow:hidden;background:#100a1b;color:#fff;text-decoration:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 32px 60px -42px #8b5cf6;transition:transform .25s,border-color .25s,box-shadow .25s}
+.bh-game-module:hover{transform:translateY(-5px);border-color:#c4b5fd;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 38px 70px -35px #8b5cf6}
+.bh-game-module:focus-visible{outline:2px solid #d8c7ff;outline-offset:4px}
+.bh-game-module-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;z-index:-2;opacity:.78;transition:transform .5s}
+.bh-game-module:nth-child(2) .bh-game-module-art{object-position:65% 28%;filter:saturate(.8)}
+.bh-game-module:hover .bh-game-module-art{transform:scale(1.04)}
+.bh-game-module-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(9,5,17,.2),rgba(9,5,17,.05) 32%,rgba(9,5,17,.9) 73%,#090511),linear-gradient(90deg,rgba(68,31,122,.23),transparent)}
+.bh-game-module-icon{display:grid;place-items:center;width:48px;height:48px;border:1px solid rgba(221,209,255,.42);border-radius:14px;background:rgba(18,11,34,.66);backdrop-filter:blur(12px);color:#e2d4ff}
+.bh-game-module-icon svg{width:26px;height:26px}
+.bh-game-module-copy{display:grid;gap:8px;max-width:31ch}
+.bh-game-module-copy strong{font-size:clamp(1.6rem,3vw,2.15rem);letter-spacing:.03em;line-height:1}
+.bh-game-module-copy small{color:#d1c7e6;font-size:.94rem;line-height:1.4}
+.bh-game-module-go{display:flex;align-items:center;justify-content:space-between;margin-top:15px;padding-top:15px;border-top:1px solid rgba(221,209,255,.24);font-size:.9rem;font-weight:700;color:#e2d4ff}
+.bh-game-module-go i{font-style:normal;font-size:1.25rem}
+.bh-gx-back{flex:none;margin:9px 20px 0}
+
+/* Diretório de guildas: vidro preto e roxo em todos os jogos. */
+.bh-ga.bh-ga-guild-view{--ga-accent:#8b5cf6;--ga-accent-hover:#a78bfa;--ga-bright:#c4b5fd;--ga-on:#0b0618;--ga-soft:#ded4f5;--ga-mute:#a99ec2;--ga-rgb:139,92,246;--ga-bright-rgb:167,139,250;--ga-light-rgb:196,181,253;--ga-deep-rgb:76,29,149;--ga-line:rgba(196,181,253,.18);background:#050409}
+.bh-ga-guild-view .bh-gg-top{padding:30px 0 14px;background:radial-gradient(55% 100% at 50% 0,rgba(91,33,182,.2),transparent 80%)}
+.bh-ga-guild-view .bh-ga-crumb{color:#a99ec2}
+.bh-ga-guild-view .bh-gg-head{padding:26px 30px;border-color:rgba(196,181,253,.22);background:linear-gradient(120deg,rgba(43,24,70,.8),rgba(12,8,22,.84) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.11),0 24px 50px -36px #8b5cf6;backdrop-filter:blur(18px)}
+.bh-ga-guild-view .bh-gg-cover{width:74px;height:96px;border-color:rgba(196,181,253,.25);box-shadow:0 12px 30px -18px #a78bfa}
+.bh-ga-guild-view .bh-gg-kicker{color:#c4b5fd}
+.bh-ga-guild-view .bh-gg-title h1{font-size:clamp(1.7rem,2.3vw,2.5rem)}
+.bh-ga-guild-view .bh-gg-sub{max-width:55ch;font-size:.93rem;color:#bcb1d2}
+.bh-ga-guild-view .bh-gg-actions .bh-btn{white-space:nowrap}
+.bh-ga-guild-view .bh-ga-section{padding-top:24px;padding-bottom:64px}
+.bh-ga-guild-view .bh-ga-orgs-head{background:rgba(25,17,40,.72);border-color:rgba(196,181,253,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(18px)}
+.bh-ga-guild-view .bh-ga-orgs-head h2{font-size:1rem;letter-spacing:.04em;text-transform:none;color:#eee8ff}
+.bh-ga-guild-view .bh-ga-search{border-color:rgba(196,181,253,.25);background:#0b0815}
+.bh-ga-guild-view .bh-ga-search-btn{background:#8b5cf6;color:#fff}
+.bh-ga-guild-view .bh-ga-org{background:linear-gradient(160deg,rgba(32,19,55,.86),rgba(10,7,19,.92));border-color:rgba(196,181,253,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 35px -30px #a78bfa}
+.bh-ga-guild-view .bh-ga-org:hover,.bh-ga-guild-view .bh-ga-org:focus-visible{border-color:#a78bfa;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 24px 48px -32px #8b5cf6}
+.bh-ga-guild-view .bh-ga-org-rank{background:#a78bfa;color:#0b0618}
+.bh-gg-mine{display:flex;align-items:center;gap:14px;min-width:0;margin-top:14px;padding:15px 20px;border:1px solid rgba(167,139,250,.35);border-radius:14px;background:rgba(74,38,121,.27);color:#fff;text-decoration:none}
+.bh-gg-mine span:first-child{color:#bda9df;font-size:.84rem}
+.bh-gg-mine strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-gg-mine span:last-child{margin-left:auto;color:#d6c5ff;font-weight:700;font-size:.84rem;white-space:nowrap}
+.bh-gg-mine:hover{border-color:#c4b5fd;background:rgba(74,38,121,.38)}
+.bh-gg-limit{margin:14px 0 0;color:#a99ec2;font-size:.82rem}
+@media(max-width:719px){.bh-game-choose{padding:22px 0 50px}.bh-game-choose-head{margin:24px 0}.bh-game-modules{gap:12px}.bh-game-module{min-height:330px;padding:16px}.bh-game-module-icon{width:38px;height:38px}.bh-game-module-icon svg{width:21px;height:21px}.bh-game-module-copy strong{font-size:1.2rem}.bh-game-module-copy small{font-size:.78rem}.bh-game-module-go{font-size:.75rem}.bh-ga-guild-view .bh-gg-top{padding-top:20px}.bh-ga-guild-view .bh-gg-head{padding:18px;gap:14px}.bh-ga-guild-view .bh-gg-cover{width:56px;height:74px}.bh-ga-guild-view .bh-gg-title h1{font-size:1.55rem}.bh-gg-mine{flex-wrap:wrap}.bh-gg-mine span:last-child{margin-left:0}}
+@media(max-width:420px){.bh-game-modules{grid-template-columns:1fr}.bh-game-module{min-height:280px}.bh-game-module-art{object-position:center 40%}}
+@media(prefers-reduced-motion:reduce){.bh-game-module,.bh-game-module-art{transition:none}}
 /* Próxima copa (dono, 2026-12-07): cartão na cor do jogo, ponto pulsando e o tempo em destaque */
 .bh-gx-side .bh-gx-next{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:3px;
   margin:auto 14px 0;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--ga-accent) 55%,transparent);

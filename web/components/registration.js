@@ -83,7 +83,7 @@ function registrationPage(event,session){
         <div class="bh-rg-actions">${c.button({label:"Ver minha guilda",href:"/guilda/"+Number(memberOf.id)})}${c.button({label:"Voltar ao campeonato",variant:"ghost",href:"/torneio/"+event.id})}</div></div>`
       :`<div class="bh-rg-panel"><span class="bh-sc-eyebrow">Inscrição por guilda</span><h2>Você precisa de uma guilda de ${h(game?.name||"este jogo")}</h2>
         <p class="bh-rg-muted">As equipes entram no campeonato pela guilda, e quem inscreve é o líder. Crie a sua guilda para inscrever a equipe, ou entre em uma e peça ao líder para inscrever.</p>
-        <div class="bh-rg-actions">${c.button({label:"Criar ou entrar em uma guilda",href:"/jogo/"+h(game?.id||"")})}${c.button({label:"Voltar ao campeonato",variant:"ghost",href:"/torneio/"+event.id})}</div></div>`;
+        <div class="bh-rg-actions">${c.button({label:"Criar ou entrar em uma guilda",href:"/jogo/"+h(game?.id||"")+"/guildas"})}${c.button({label:"Voltar ao campeonato",variant:"ghost",href:"/torneio/"+event.id})}</div></div>`;
   } else {
     panel=`<div class="bh-rg-panel"><span class="bh-sc-eyebrow">Inscrição indisponível</span><h2>Não dá para se inscrever agora</h2>
       <p class="bh-rg-muted">${h(readiness.reason)}</p>

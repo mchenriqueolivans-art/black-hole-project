@@ -68,11 +68,11 @@ test("usa dados reais: publica o que está aberto, esconde rascunho, isola por j
   assert.match(cards,/data-game="free-fire"/);
   assert.match(cards,/data-game="fortnite"/);
   assert.doesNotMatch(cards,/bh-game-counts|bh-gc-stats/,"cartões com capa ficam só com nome e frase");
-  const valorant=await (await get("/jogo/valorant",sOrg)).text();
+  const valorant=await (await get("/jogo/valorant/campeonatos",sOrg)).text();
   assert.match(valorant,/Copa Publicada VLR/,"o campeonato publicado aparece no jogo dele");
   assert.doesNotMatch(valorant,/Rascunho Secreta/,"rascunho nunca aparece");
   // A página de Fate Trigger não deve trazer o campeonato de Valorant.
-  const ft=await (await get("/jogo/fate-trigger",sOrg)).text();
+  const ft=await (await get("/jogo/fate-trigger/campeonatos",sOrg)).text();
   assert.doesNotMatch(ft,/Copa Publicada VLR|Rascunho Secreta/,"Fate Trigger não mistura jogos");
 });
 

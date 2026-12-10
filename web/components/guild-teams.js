@@ -169,7 +169,7 @@ function guildTop(g,session,members,{preview=false,teamId=null,actions=""}={}){
     const starters=team.starters.map(u=>lineupPlayer(u,u.discord_id===team.captain_id?"Capitão":"Titular",u.discord_id===team.captain_id,"lg")).join("")+Array.from({length:Math.max(0,f.starters-team.starters.length)},()=>emptyPlayer("Titular","lg")).join("");
     const reserves=team.reserves.map(u=>lineupPlayer(u,"Reserva",false,"md")).join("")+Array.from({length:Math.max(0,f.reserves-team.reserves.length)},()=>emptyPlayer("Reserva","md")).join("");
     const recText=rec.played?`${rec.titles} ${rec.titles===1?"título":"títulos"} · ${rec.podiums} ${rec.podiums===1?"pódio":"pódios"}`:"Ainda sem campeonato";
-    const cta=team.complete?`<a class="bh-gu-btn bh-gu-btn--primary" href="/jogo/${h(g.game_id)}">Inscrever num campeonato</a>`:`<span class="bh-gu-btn" aria-disabled="true">Complete o time para se inscrever</span>`;
+    const cta=team.complete?`<a class="bh-gu-btn bh-gu-btn--primary" href="/jogo/${h(g.game_id)}/campeonatos">Inscrever num campeonato</a>`:`<span class="bh-gu-btn" aria-disabled="true">Complete o time para se inscrever</span>`;
     stage=`${tabs}<div class="bh-gl-team-title"><h2>${h(team.name)}</h2><p><b class="${team.complete?"is-ok":"is-wait"}">● ${team.complete?"Pronto para se inscrever":"Falta "+h(team.missing.join(" e "))}</b><span>${h(recText)}</span></p></div>
      <ul class="bh-gl-line">${starters}</ul><p class="bh-gl-divider"><span>Reservas</span></p><ul class="bh-gl-line">${reserves}</ul>
      ${isMember?`<div class="bh-gl-actions">${manage?`<button type="button" class="bh-gu-btn" data-bh-open="guild-team-${Number(team.id)}">Editar time</button>`:""}${cta}</div>`:""}`;

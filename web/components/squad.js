@@ -113,7 +113,7 @@ function bracketPage(session,t,{canWatch}){
       <span class="bh-sala-hero-line">${formatTag(t)}<span>${h(game?game.name:"")} · ${h(fmtDay(t.starts_at))} · ${Number(store.counts(t.id).confirmed)} times confirmados</span></span>
       <h1>${h(t.title)}</h1></div>
       <div class="bh-ch-head-actions">${mine?c.button({label:"Voltar para a minha sala",variant:"ghost",href:"/sala/"+Number(mine.id)}):""}${t.status==="closed"&&game
-        ?c.button({label:"Voltar para "+game.name,variant:"ghost",href:`/jogo/${game.id}?tipo=ao-vivo#campeonatos`})
+        ?c.button({label:"Voltar para "+game.name,variant:"ghost",href:`/jogo/${game.id}/campeonatos?tipo=ao-vivo#campeonatos`})
         :c.button({label:"Página do campeonato",variant:"ghost",href:"/torneio/"+Number(t.id)})}</div></header>`;
   // Por quedas: a Central do campeonato (dono, 2026-12-02) substitui a tabela simples.
   if(canWatch&&t.format!=="mata-mata"){

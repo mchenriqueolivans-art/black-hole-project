@@ -82,7 +82,7 @@ test("visitante lê a vitrine, mas é levado ao login nas áreas de conta e não
   assert.equal((await get("/guilda/99999",sAna)).status,404);
   // Campeonato antes de começar vive no card da página do jogo (dono, 2026-12-01).
   const pre=await get("/torneio/"+openId);
-  assert.equal(pre.status,302);assert.match(pre.headers.get("location"),/^\/jogo\/[a-z-]+\?tipo=[a-z-]+#campeonatos$/);
+  assert.equal(pre.status,302);assert.match(pre.headers.get("location"),/^\/jogo\/[a-z-]+\/campeonatos\?tipo=[a-z-]+#campeonatos$/);
   for(const url of ["/","/jogo/valorant","/guilda/"+guildId,"/perfil/"+ana,"/guildas?game=valorant","/loja"]){
     const r=await get(url);
     assert.equal(r.status,200,url+" é vitrine aberta");

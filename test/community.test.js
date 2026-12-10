@@ -537,7 +537,7 @@ test("universos filtram campeonatos e guildas sem misturar jogos",async()=>{
     id:fg.id,name:fg.name,tag:fg.tag,description:"Mudança proibida",game:"valorant"
   });
   assert.equal(changed.status,400,"guilda vinculada a campeonato nao muda de jogo");
-  const valorant=await realFetch(base+"/jogo/valorant",{headers:{Cookie:a.cookie}});
+  const valorant=await realFetch(base+"/jogo/valorant/campeonatos",{headers:{Cookie:a.cookie}});
   const valorantHtml=await valorant.text();
   assert.equal(valorant.status,200);
   assert.match(valorantHtml,/Valorant Exclusivo/);
@@ -548,7 +548,7 @@ test("universos filtram campeonatos e guildas sem misturar jogos",async()=>{
   assert.match(vGuilds,/Equipe Valorant de Teste/);assert.doesNotMatch(vGuilds,/Equipe Fate Trigger de Teste/);
   assert.doesNotMatch(valorantHtml,/Fate Trigger Exclusivo/);
   assert.doesNotMatch(valorantHtml,/Equipe Fate Trigger de Teste/);
-  const fate=await realFetch(base+"/jogo/fate-trigger",{headers:{Cookie:a.cookie}});
+  const fate=await realFetch(base+"/jogo/fate-trigger/campeonatos",{headers:{Cookie:a.cookie}});
   const fateHtml=await fate.text();
   assert.equal(fate.status,200);
   assert.match(fateHtml,/Fate Trigger Exclusivo/);
