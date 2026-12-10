@@ -15,8 +15,9 @@ const fs=require("node:fs");
 const path=require("node:path");
 const crypto=require("node:crypto");
 const zlib=require("node:zlib");
-const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8";
+const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8",HTML="text/html; charset=utf-8";
 const PUBLIC_FILES=Object.freeze({
+  "openai-business-profile-2a3c253d2554884e3c93017b638e6056568df00e0c728447b5e85abd2d5c49ca.html":HTML,
   "style.css":CSS,
   "landing.css":CSS,
   "login.css":CSS,
