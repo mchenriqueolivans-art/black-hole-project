@@ -53,6 +53,7 @@ const PUBLIC_FILES=Object.freeze({
   "game.css":CSS,
   // Sala do time, popup de convite, bolha do chat e chave (2026-12-01).
   "sala.css":CSS,
+  "chave-live.css":CSS,
   // Central do campeonato por quedas (dono, 2026-12-02).
   "cup-center.css":CSS,
   "ui/cup-center.js":JS,
@@ -205,6 +206,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/tipo-valorant-treino.webp":"image/webp",
   "images/jogo-fate-trigger.webp":"image/webp",
   "images/jogo-valorant.webp":"image/webp",
+  "images/vct-champions-istanbul.jpg":"image/jpeg",
   "images/jogo-superhero.webp":"image/webp",
   "images/jogo-gta-vi.webp":"image/webp",
   "images/jogo-free-fire.webp":"image/webp",

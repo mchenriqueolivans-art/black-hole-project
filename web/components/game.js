@@ -229,7 +229,9 @@ function typeArt(gameId,typeId,format){
 }
 function cupCard(t,{session,hot,loginHref}){
   const type=typeOf(t);
-  const banner=typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim())?t.banner_url.trim():null;
+  // A arte enviada para esta edição fica hospedada no próprio site: o link antigo do Discord expira.
+  const banner=Number(t.id)===45&&t.game_id==="valorant"?assetUrl("images/vct-champions-istanbul.jpg"):
+    typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim())?t.banner_url.trim():null;
   const art=banner||assetUrl(typeArt(t.game_id,type.id,t.format));
   const {taken,capacity,full,pct}=cupSlots(t);
   const n=Math.max(1,Number(t.players_per_team)||1);
