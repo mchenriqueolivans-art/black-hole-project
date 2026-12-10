@@ -54,14 +54,10 @@ const PUBLIC_FILES=Object.freeze({
   // Sala do time, popup de convite, bolha do chat e chave (2026-12-01).
   "sala.css":CSS,
   "chave-live.css":CSS,
-  "sala-estilos.css":CSS, // Sala do time: estilos 1/4/5/7/9 para testar (dono, 2026-12-09)
+  "sala-estilos.css":CSS, // Sala do time: topo do estilo 1 + faixa do estilo 4 (dono, 2026-12-10)
   "fonts/sala/barlow-condensed-600.woff2":"font/woff2",
   "fonts/sala/barlow-condensed-800i.woff2":"font/woff2",
   "fonts/sala/big-shoulders-800.woff2":"font/woff2",
-  "fonts/sala/oxanium-600.woff2":"font/woff2",
-  "fonts/sala/oxanium-800.woff2":"font/woff2",
-  "fonts/sala/chakra-petch-500.woff2":"font/woff2",
-  "fonts/sala/chakra-petch-700.woff2":"font/woff2",
   "fonts/sala/jetbrains-mono-500.woff2":"font/woff2",
   // Central do campeonato por quedas (dono, 2026-12-02).
   "cup-center.css":CSS,

@@ -1,8 +1,6 @@
 Fontes dos estilos da Sala do time (web/sala-estilos.css), todas do Google Fonts sob a SIL Open Font License 1.1:
 Barlow Condensed — Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 Big Shoulders Display — Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)
-Oxanium — Copyright 2019 The Oxanium Project Authors (https://github.com/sevmeyer/oxanium)
-Chakra Petch — Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch)
 JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

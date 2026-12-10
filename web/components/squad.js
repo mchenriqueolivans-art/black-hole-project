@@ -75,11 +75,7 @@ function roomPage(session,roomId){
   // chamar jogadores fixo à direita. O código vem oculto (olhinho mostra; copiar funciona oculto).
   const code=String(v.room.code||"");
   const masked=code?code.replace(/^(\w+-).*/,"$1")+"•".repeat(Math.max(4,code.length-3)):"";
-  // Teste local (dono, 2026-12-09): barra para trocar o estilo da sala entre os quadros 1, 4, 5, 7 e 9.
-  // Só aparece com o pagamento simulado (testar-local.js); no site publicado a sala fica como está.
-  const {config}=require("../../src/config");
-  const estilos=config.simulatedPayments?`<div class="bh-sala-estilos" data-sala-estilos role="group" aria-label="Estilo da sala (teste)"><span>Estilo (teste)</span>${[["","Atual"],["1","1 · Transmissão"],["4","4 · Pôster"],["5","5 · Lobby"],["7","7 · Cartas"],["9","9 · Quadrados"]].map(([v,l])=>`<button type="button" data-estilo="${v}" aria-pressed="false">${l}</button>`).join("")}</div>`:"";
-  const body=estilos+`<div class="bh-sala is-sd" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-chat-game="${h(t.game_id)}" data-chat-name="${h(game?game.name:"este jogo")}" data-captain="${v.me.captain?"1":"0"}">
+  const body=`<div class="bh-sala is-sd" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-chat-game="${h(t.game_id)}" data-chat-name="${h(game?game.name:"este jogo")}" data-captain="${v.me.captain?"1":"0"}">
     <section class="bh-sala-top">
       <div class="bh-sala-top-copy"><span class="bh-sala-hero-line">${formatTag(t)}<span>${h(t.title)} · ${h(cupLine(t))}</span></span>
         <h1>Sala do <span data-sala-name>${h(v.room.name)}</span>${v.me.captain&&v.room.status==="open"?` <button class="bh-sala-rename" type="button" data-sala-rename aria-label="Mudar o nome do time" title="Mudar o nome do time">✎</button>`:""}</h1></div>

@@ -1,242 +1,48 @@
-/* Sala do time · estilos para testar (dono, 2026-12-09: "muito cara de IA, botões grandes, fontes padrão").
-   Os quadros 1, 4, 5, 7 e 9 do canvas viram data-estilo na .bh-sala; sem o atributo fica a sala atual.
-   Só muda a aparência: os mesmos elementos de web/ui/sala.js, sem brilho, botões de 30–40 px. */
+/* Sala do time (dono, 2026-12-10): a sala atual com o topo do estilo 1 (Transmissão: Barlow Condensed,
+   cantos retos) e a faixa de baixo do estilo 4 (Pôster: linha branca, valores em Big Shoulders).
+   "Ver a chave" menor, à direita, e se ajusta ao tamanho da tela. Fontes: SIL OFL (web/fonts/sala). */
 @font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-600.woff2") format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:"BH Barlow C";src:url("/fonts/sala/barlow-condensed-800i.woff2") format("woff2");font-weight:800 900;font-style:italic;font-display:swap}
 @font-face{font-family:"BH Big Shoulders";src:url("/fonts/sala/big-shoulders-800.woff2") format("woff2");font-weight:700 900;font-display:swap}
-@font-face{font-family:"BH Oxanium";src:url("/fonts/sala/oxanium-600.woff2") format("woff2");font-weight:400 700;font-display:swap}
-@font-face{font-family:"BH Oxanium";src:url("/fonts/sala/oxanium-800.woff2") format("woff2");font-weight:800 900;font-display:swap}
-@font-face{font-family:"BH Chakra";src:url("/fonts/sala/chakra-petch-500.woff2") format("woff2");font-weight:400 600;font-display:swap}
-@font-face{font-family:"BH Chakra";src:url("/fonts/sala/chakra-petch-700.woff2") format("woff2");font-weight:700 900;font-display:swap}
 @font-face{font-family:"BH JetBrains";src:url("/fonts/sala/jetbrains-mono-500.woff2") format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:"BH Grotesk";src:url("/fonts/overlay/space-grotesk.woff2") format("woff2");font-weight:300 700;font-display:swap}
 
-/* ---- Seletor de estilo (só no teste local) ---- */
-.bh-sala-estilos{display:flex;align-items:center;gap:4px;padding:6px 32px;background:#050408;border-bottom:1px solid #1c1a24;font-size:.75rem;color:var(--bh-violet-mute)}
-.bh-sala-estilos span{margin-right:6px;letter-spacing:.08em;text-transform:uppercase}
-.bh-sala-estilos button{min-height:26px;padding:0 10px;border:1px solid rgba(255,255,255,.14);border-radius:4px;background:none;color:#ddd6fe;font:inherit;font-weight:700;cursor:pointer}
-.bh-sala-estilos button[aria-pressed="true"]{background:#ede9fe;color:#12062b;border-color:#ede9fe}
+/* ---- Topo (estilo 1) ---- */
+.bh-sala.is-sd .bh-sala-top{font-family:"BH Barlow C",sans-serif;padding:clamp(16px,2.2vw,26px) clamp(16px,2.4vw,32px) clamp(12px,1.4vw,16px);border-bottom:1px solid rgba(255,255,255,.08)}
+.bh-sala.is-sd .bh-sala-hero-line{font-size:clamp(.82rem,.95vw,.95rem);letter-spacing:.12em;text-transform:uppercase;color:#a78bfa}
+.bh-sala.is-sd .bh-sala-top .bh-sala-tag{border-radius:0;font-size:.78rem}
+.bh-sala.is-sd .bh-sala-top h1{font-family:"BH Barlow C",sans-serif;font-style:italic;font-weight:900;font-stretch:normal;font-size:clamp(2rem,4vw,4rem);letter-spacing:-.01em;line-height:.95}
+.bh-sala.is-sd .bh-sala-top-actions .bh-btn{min-height:32px;padding-inline:14px;border-radius:0;font-family:"BH Barlow C",sans-serif;font-size:.86rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;box-shadow:none}
+.bh-sala.is-sd .bh-sala-codebox{border-radius:0;border-color:#facc15;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:2px 2px 2px 12px}
+.bh-sala.is-sd .bh-sala-codebox b{font-family:"BH JetBrains",ui-monospace,monospace;font-size:.9rem}
+.bh-sala.is-sd .bh-sala-codebox button{width:30px;height:30px;border-radius:0}
 
-/* ---- Base comum dos estilos novos: menos vidro, menos brilho, botões menores ---- */
-.bh-sala[data-estilo]::before{display:none}
-.bh-sala[data-estilo] .bh-sala-bg{filter:brightness(.16) saturate(.6)}
-.bh-sala[data-estilo] .bh-sala-top-actions .bh-btn{min-height:32px;padding-inline:12px;font-size:.78rem}
-.bh-sala[data-estilo] .bh-sala-codebox{-webkit-backdrop-filter:none;backdrop-filter:none;background:none}
-.bh-sala[data-estilo] .bh-sala-codebox b{font-family:"BH JetBrains",ui-monospace,monospace;font-size:.9rem}
-.bh-sala[data-estilo] .bh-sala-codebox button{width:28px;height:28px}
-.bh-sala[data-estilo] .bh-sala-face{box-shadow:none}
-.bh-sala[data-estilo] .bh-btn{box-shadow:none}
-.bh-sala[data-estilo] .bh-sala-slot::after{display:none}
-.bh-sala[data-estilo] .bh-sala-slot,.bh-sala[data-estilo] .bh-sala-slot:hover,.bh-sala[data-estilo] .bh-sala-slot.is-invite:hover,.bh-sala[data-estilo] .bh-sala-slot.is-invite:focus-visible{transform:none}
-.bh-sala[data-estilo] .bh-sala-ring,.bh-sala[data-estilo] .bh-sala-slot.is-invite:hover .bh-sala-ring{background:none;transform:none}
-.bh-sala[data-estilo] .bh-sala-slot.is-empty{-webkit-backdrop-filter:none;backdrop-filter:none}
-.bh-sala[data-estilo] .bh-sala-slot,.bh-sala[data-estilo] .bh-sala-slot.is-me{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
-.bh-sala[data-estilo] .bh-sala-hidra-btn{padding:6px 10px;border-radius:6px;box-shadow:none;transform:none}
-.bh-sala[data-estilo] .bh-sala-hidra-btn::before{display:none}
-.bh-sala[data-estilo] .bh-sala-hidra-ico{width:22px;height:22px;filter:none}
-.bh-sala[data-estilo] .bh-sala-hidra-txt b{font-size:.82rem}
-.bh-sala[data-estilo] .bh-sala-boxes{-webkit-backdrop-filter:none;backdrop-filter:none}
-.bh-sala[data-estilo] .bh-sala-box::before{display:none}
-.bh-sala[data-estilo] .bh-sala-box{padding:14px 18px}
-.bh-sala[data-estilo] .bh-sala-go{min-height:40px;font-size:.85rem}
-.bh-sala[data-estilo] .bh-sala-side{-webkit-backdrop-filter:none;backdrop-filter:none}
-.bh-sala[data-estilo] .bh-sala-call{min-height:38px;font-size:.82rem}
-.bh-sala[data-estilo] .bh-sala-search{min-height:34px}
+/* ---- Faixa de baixo (estilo 4) ---- */
+.bh-sala.is-sd .bh-sala-boxes{font-family:"BH Grotesk",sans-serif;border-radius:0;border:0;border-top:3px solid #fff;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.bh-sala.is-sd .bh-sala-box{padding:14px 18px;border-right-color:rgba(255,255,255,.1)}
+.bh-sala.is-sd .bh-sala-box::before{display:none}
+.bh-sala.is-sd .bh-sala-kicker{font-size:.7rem;letter-spacing:.14em;color:#a59cc0}
+.bh-sala.is-sd .bh-sala-big{font-family:"BH Big Shoulders",sans-serif;font-weight:800;font-size:clamp(1.4rem,1.9vw,1.9rem);line-height:1;text-transform:uppercase}
+.bh-sala.is-sd .bh-sala-split{border-radius:0;height:4px}
+.bh-sala.is-sd .bh-sala-box .bh-sala-progress{border-radius:0;height:4px}
+.bh-sala.is-sd .bh-sala-box .bh-sala-progress i{border-radius:0}
+.bh-sala.is-sd .bh-sala-feed{max-height:5.4em;padding-right:4px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.bh-sala.is-sd .bh-sala-feed::-webkit-scrollbar{width:4px}
+.bh-sala.is-sd .bh-sala-feed::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18)}
+.bh-sala.is-sd .bh-sala-feed::-webkit-scrollbar-button{display:none}
 
-/* ===== 1 · Transmissão: Barlow Condensed, placas inclinadas, cantos retos ===== */
-.bh-sala[data-estilo="1"]{font-family:"BH Barlow C",sans-serif;background:#07050c}
-.bh-sala[data-estilo="1"] .bh-sala-top{padding:24px 32px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
-.bh-sala[data-estilo="1"] .bh-sala-hero-line{font-size:.95rem;letter-spacing:.12em;text-transform:uppercase;color:#a78bfa}
-.bh-sala[data-estilo="1"] .bh-sala-tag{border-radius:0;font-size:.8rem}
-.bh-sala[data-estilo="1"] .bh-sala-top h1{font-style:italic;font-weight:900;font-stretch:normal;font-size:clamp(2.4rem,4.4vw,4.2rem);letter-spacing:-.01em}
-.bh-sala[data-estilo="1"] .bh-btn{border-radius:0;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
-.bh-sala[data-estilo="1"] .bh-sala-codebox{border-radius:0;border-color:#facc15}
-.bh-sala[data-estilo="1"] .bh-sala-codebox button{border-radius:0}
-.bh-sala[data-estilo="1"] .bh-sala-main{padding:20px 40px 0}
-.bh-sala[data-estilo="1"] .bh-sala-slots{gap:16px;padding:0 14px}
-.bh-sala[data-estilo="1"] .bh-sala-slot,.bh-sala[data-estilo="1"] .bh-sala-slot:hover,.bh-sala[data-estilo="1"] .bh-sala-slot.is-invite:hover,.bh-sala[data-estilo="1"] .bh-sala-slot.is-invite:focus-visible{transform:skewX(-8deg)}
-.bh-sala[data-estilo="1"] .bh-sala-slot{border-radius:0;border:0;border-left:4px solid var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 24%,transparent),#0d0a16 60%)}
-.bh-sala[data-estilo="1"] .bh-sala-slot>*{transform:skewX(8deg)}
-.bh-sala[data-estilo="1"] .bh-sala-slot.is-me{border-left-width:6px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 34%,transparent),#0d0a16 60%)}
-.bh-sala[data-estilo="1"] .bh-sala-slot.is-empty,.bh-sala[data-estilo="1"] .bh-sala-slot.is-waiting{border:1px dashed rgba(255,255,255,.18);background:none}
-.bh-sala[data-estilo="1"] .bh-sala-ring{border-radius:0;border:0;width:auto;height:auto;font-size:3.6rem;font-weight:900;font-style:italic;color:rgba(255,255,255,.1)}
-.bh-sala[data-estilo="1"] .bh-sala-slot.is-invite .bh-sala-muted{padding:3px 10px;border:1px solid rgba(255,255,255,.25);font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;color:#ddd6fe}
-.bh-sala[data-estilo="1"] .bh-sala-role{font-size:.85rem;letter-spacing:.12em;color:#c4b5fd;opacity:1}
-.bh-sala[data-estilo="1"] .bh-sala-you{border-radius:0;font-weight:900}
-.bh-sala[data-estilo="1"] .bh-sala-face{width:92px;height:92px;border-radius:4px;font-size:2.4rem}
-.bh-sala[data-estilo="1"] .bh-sala-slot-name{font-style:italic;font-weight:900;font-size:1.9rem;text-transform:uppercase}
-.bh-sala[data-estilo="1"] .bh-sala-pill,.bh-sala[data-estilo="1"] .bh-sala-hidra-on{border-radius:0;font-size:.8rem;letter-spacing:.1em}
-.bh-sala[data-estilo="1"] .bh-sala-hidra-btn{border-radius:0}
-.bh-sala[data-estilo="1"] .bh-sala-boxes{border-radius:0;border:0;border-top:1px solid rgba(255,255,255,.08);background:none;margin:0 -40px}
-.bh-sala[data-estilo="1"] .bh-sala-box{padding:14px 24px 14px 40px}
-.bh-sala[data-estilo="1"] .bh-sala-kicker{font-size:.85rem;letter-spacing:.12em;color:#8b80a8}
-.bh-sala[data-estilo="1"] .bh-sala-big{font-size:1.4rem;font-weight:700;text-transform:uppercase}
-.bh-sala[data-estilo="1"] .bh-sala-split{border-radius:0;height:6px}
-.bh-sala[data-estilo="1"] .bh-sala-feed{font-size:.95rem}
-.bh-sala[data-estilo="1"] .bh-sala-feed li::before{border-radius:0;width:6px;height:6px}
-.bh-sala[data-estilo="1"] .bh-sala-cta{margin:0 -40px}
-.bh-sala[data-estilo="1"] .bh-sala-go{min-height:52px;font-style:italic;font-weight:900;font-size:1.25rem;letter-spacing:.1em}
-.bh-sala[data-estilo="1"] .bh-sala-side{margin:0;border-radius:0;border:0;border-left:1px solid rgba(255,255,255,.08);background:#07050c;max-height:none;top:3.75rem}
-.bh-sala[data-estilo="1"] .bh-sala-side-head b,.bh-sala[data-estilo="1"] .bh-sala-side h2{font-size:1.4rem;text-transform:uppercase;letter-spacing:.04em}
-.bh-sala[data-estilo="1"] .bh-sala-tabs{padding:0;border-radius:0;background:none;border-bottom:1px solid rgba(255,255,255,.12);gap:18px}
-.bh-sala[data-estilo="1"] .bh-sala-tabs button{flex:none;padding:6px 0;border-radius:0;background:none;color:#8b80a8;text-transform:uppercase;letter-spacing:.08em;font-size:.9rem}
-.bh-sala[data-estilo="1"] .bh-sala-tabs button[aria-pressed="true"]{background:none;color:#fff;box-shadow:inset 0 -2px #a78bfa}
-.bh-sala[data-estilo="1"] .bh-sala-search{border-radius:0}
-
-/* ===== 4 · Pôster do time: Big Shoulders bem alto, números vazados, colunas finas ===== */
-.bh-sala[data-estilo="4"]{font-family:"BH Grotesk",sans-serif;background:#060508}
-.bh-sala[data-estilo="4"] .bh-sala-top{padding:26px 40px 6px}
-.bh-sala[data-estilo="4"] .bh-sala-hero-line{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa}
-.bh-sala[data-estilo="4"] .bh-sala-tag{border-radius:2px}
-.bh-sala[data-estilo="4"] .bh-sala-top h1{font-family:"BH Big Shoulders",sans-serif;font-weight:800;font-stretch:normal;font-size:clamp(3rem,5.6vw,6rem);white-space:nowrap;line-height:.85;letter-spacing:-.005em}
-.bh-sala[data-estilo="4"] .bh-btn{border-radius:2px;font-weight:700}
-.bh-sala[data-estilo="4"] .bh-sala-top-actions .bh-btn:not([data-variant]){--btn-bg:#fff;--btn-fg:#000}
-.bh-sala[data-estilo="4"] .bh-sala-codebox{border-radius:2px;border-color:rgba(255,255,255,.4)}
-.bh-sala[data-estilo="4"] .bh-sala-codebox b{color:#fff}
-.bh-sala[data-estilo="4"] .bh-sala-main{padding:14px 40px 24px}
-.bh-sala[data-estilo="4"] .bh-sala-slots{counter-reset:vaga;gap:14px}
-.bh-sala[data-estilo="4"] .bh-sala-slot{counter-increment:vaga;border-radius:0;border:0;border-top:3px solid var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 20%,transparent),transparent 72%);align-items:flex-start;justify-content:flex-end;text-align:left;padding:16px 14px}
-.bh-sala[data-estilo="4"] .bh-sala-slot::after{display:block;content:counter(vaga);position:absolute;inset:2px 10px auto auto;background:none;border-radius:0;font:800 7.5rem/1 "BH Big Shoulders",sans-serif;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.2);pointer-events:none}
-.bh-sala[data-estilo="4"] .bh-sala-slot.is-empty,.bh-sala[data-estilo="4"] .bh-sala-slot.is-waiting{border:0;border-top:3px solid rgba(255,255,255,.15);background:none;justify-content:flex-end}
-.bh-sala[data-estilo="4"] .bh-sala-ring{display:none}
-.bh-sala[data-estilo="4"] .bh-sala-slot.is-empty .bh-sala-slot-name{color:rgba(255,255,255,.22)}
-.bh-sala[data-estilo="4"] .bh-sala-role{font-size:.7rem;letter-spacing:.14em;color:#a59cc0;opacity:1}
-.bh-sala[data-estilo="4"] .bh-sala-you{right:auto;left:14px;top:34px;border-radius:2px}
-.bh-sala[data-estilo="4"] .bh-sala-face{width:68px;height:68px;border-radius:6px;font-size:1.8rem}
-.bh-sala[data-estilo="4"] .bh-sala-slot-name{font-family:"BH Big Shoulders",sans-serif;font-weight:800;font-size:2.6rem;line-height:.95;text-transform:uppercase}
-.bh-sala[data-estilo="4"] .bh-sala-tags{justify-content:flex-start}
-.bh-sala[data-estilo="4"] .bh-sala-pill,.bh-sala[data-estilo="4"] .bh-sala-hidra-on{border-radius:2px;background:none;padding:0;font-weight:600;letter-spacing:.02em;text-transform:none;font-size:.78rem}
-.bh-sala[data-estilo="4"] .bh-sala-hidra{align-items:flex-start}
-.bh-sala[data-estilo="4"] .bh-sala-hidra-btn{border-radius:2px}
-.bh-sala[data-estilo="4"] .bh-sala-boxes{border-radius:0;border:0;border-top:3px solid #fff;background:none}
-.bh-sala[data-estilo="4"] .bh-sala-box{border-right-color:rgba(255,255,255,.1)}
-.bh-sala[data-estilo="4"] .bh-sala-kicker{letter-spacing:.14em;color:#a59cc0}
-.bh-sala[data-estilo="4"] .bh-sala-big{font-family:"BH Big Shoulders",sans-serif;font-weight:800;font-size:1.8rem;text-transform:uppercase}
-.bh-sala[data-estilo="4"] .bh-sala-split{border-radius:0;height:4px}
-.bh-sala[data-estilo="4"] .bh-sala-go{border-radius:2px;font-weight:700}
-.bh-sala[data-estilo="4"] .bh-sala-side{margin:26px 26px 24px 0;border-radius:0;border:0;border-top:3px solid #fff;background:none}
-.bh-sala[data-estilo="4"] .bh-sala-tabs{background:none;padding:0;gap:14px}
-.bh-sala[data-estilo="4"] .bh-sala-tabs button{flex:none;padding:4px 0;border-radius:0;background:none;color:#8b80a8}
-.bh-sala[data-estilo="4"] .bh-sala-tabs button[aria-pressed="true"]{background:none;color:#fff;text-decoration:underline;text-underline-offset:5px}
-.bh-sala[data-estilo="4"] .bh-sala-search{border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.3);background:none;padding:0}
-.bh-sala[data-estilo="4"] .bh-sala-call{border-radius:2px}
-
-/* ===== 5 · Lobby de jogo: Oxanium, os 5 lugares em círculos numa fileira ===== */
-.bh-sala[data-estilo="5"]{font-family:"BH Oxanium",sans-serif;background:radial-gradient(50% 45% at 40% 45%,rgba(124,58,237,.18),transparent),#08060f}
-.bh-sala[data-estilo="5"] .bh-sala-top{flex-direction:column;align-items:center;text-align:center;padding:30px 32px 0}
-.bh-sala[data-estilo="5"] .bh-sala-hero-line{justify-content:center;font-size:.78rem;letter-spacing:.18em;text-transform:uppercase;color:#a78bfa}
-.bh-sala[data-estilo="5"] .bh-sala-top h1{font-weight:800;font-stretch:normal;font-size:clamp(2.2rem,4vw,3.8rem);letter-spacing:.04em}
-.bh-sala[data-estilo="5"] .bh-sala-top-actions{justify-content:center}
-.bh-sala[data-estilo="5"] .bh-btn{border-radius:6px}
-.bh-sala[data-estilo="5"] .bh-sala-codebox{border-radius:6px;border-color:rgba(250,204,21,.5)}
-.bh-sala[data-estilo="5"] .bh-sala-codebox button{border-radius:5px}
-.bh-sala[data-estilo="5"] .bh-sala-main{align-items:center;padding:34px 32px 26px}
-.bh-sala[data-estilo="5"] .bh-sala-slots{flex:none;display:flex;flex-wrap:wrap;justify-content:center;gap:28px;min-height:0;width:100%}
-.bh-sala[data-estilo="5"] .bh-sala-slot,.bh-sala[data-estilo="5"] .bh-sala-slot.is-me,.bh-sala[data-estilo="5"] .bh-sala-slot.is-empty,.bh-sala[data-estilo="5"] .bh-sala-slot.is-waiting{width:170px;min-height:0;height:auto;padding:0;gap:6px;background:none;border:0;border-radius:0;justify-content:flex-start;overflow:visible}
-.bh-sala[data-estilo="5"] .bh-sala-face{order:-1;width:120px;height:120px;border:3px solid var(--c);box-shadow:0 0 0 6px rgba(255,255,255,.03);margin-bottom:8px;font-size:2.6rem}
-.bh-sala[data-estilo="5"] .bh-sala-slot.is-me .bh-sala-face{border-color:#fff}
-.bh-sala[data-estilo="5"] .bh-sala-ring{width:120px;height:120px;margin-bottom:8px}
-.bh-sala[data-estilo="5"] .bh-sala-slot.is-invite:hover .bh-sala-ring{border-color:#a78bfa;color:#fff}
-.bh-sala[data-estilo="5"] .bh-sala-role{position:static;order:1;font-size:.66rem;letter-spacing:.16em;color:#a59cc0;opacity:1}
-.bh-sala[data-estilo="5"] .bh-sala-you{top:0;right:12px;border-radius:4px;font-size:.6rem}
-.bh-sala[data-estilo="5"] .bh-sala-kick{top:0;right:12px}
-.bh-sala[data-estilo="5"] .bh-sala-slot-name{font-weight:700;font-size:1.1rem}
-.bh-sala[data-estilo="5"] .bh-sala-tags{order:2}
-.bh-sala[data-estilo="5"] .bh-sala-hidra{order:3}
-.bh-sala[data-estilo="5"] .bh-sala-pill,.bh-sala[data-estilo="5"] .bh-sala-hidra-on{border-radius:4px;font-size:.62rem}
-.bh-sala[data-estilo="5"] .bh-sala-boxes{width:min(900px,100%);border-radius:10px;border-color:rgba(255,255,255,.08);background:rgba(255,255,255,.02);margin-top:auto}
-.bh-sala[data-estilo="5"] .bh-sala-kicker{letter-spacing:.16em;color:#a59cc0}
-.bh-sala[data-estilo="5"] .bh-sala-big{font-weight:700}
-.bh-sala[data-estilo="5"] .bh-sala-cta{justify-content:center;width:100%}
-.bh-sala[data-estilo="5"] .bh-sala-go{width:auto;min-width:260px;border-radius:6px;--btn-bg:#facc15;--btn-fg:#1a1200;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
-.bh-sala[data-estilo="5"] .bh-sala-go:hover{--btn-bg:#fde047}
-.bh-sala[data-estilo="5"] .bh-sala-side{border-radius:10px;border-color:rgba(255,255,255,.08);background:rgba(255,255,255,.03)}
-.bh-sala[data-estilo="5"] .bh-sala-tabs{border-radius:6px}
-.bh-sala[data-estilo="5"] .bh-sala-tabs button{border-radius:5px}
-.bh-sala[data-estilo="5"] .bh-sala-tabs button[aria-pressed="true"]{background:rgba(167,139,250,.22);color:#fff}
-.bh-sala[data-estilo="5"] .bh-sala-search{border-radius:6px;background:#000}
-.bh-sala[data-estilo="5"] .bh-sala-call{border-radius:6px}
-
-/* ===== 7 · Cartas de jogador: Chakra Petch, cantos cortados, mini atributos ===== */
-.bh-sala[data-estilo="7"]{font-family:"BH Chakra",sans-serif;background:#09070f}
-.bh-sala[data-estilo="7"] .bh-sala-top{padding:26px 32px 4px}
-.bh-sala[data-estilo="7"] .bh-sala-hero-line{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:#a78bfa}
-.bh-sala[data-estilo="7"] .bh-sala-tag{border-radius:0}
-.bh-sala[data-estilo="7"] .bh-sala-top h1{font-weight:700;font-stretch:normal;font-size:clamp(2.2rem,3.8vw,3.6rem);letter-spacing:.02em}
-.bh-sala[data-estilo="7"] .bh-btn{border-radius:0;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
-.bh-sala[data-estilo="7"] .bh-sala-top-actions .bh-btn:not([data-variant]){clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);padding-inline:18px}
-.bh-sala[data-estilo="7"] .bh-sala-codebox{border-radius:0;border-color:#facc15}
-.bh-sala[data-estilo="7"] .bh-sala-codebox button{border-radius:0}
-.bh-sala[data-estilo="7"] .bh-sala-slot{--cut:22px;border-radius:0;border:0;clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));background:linear-gradient(160deg,color-mix(in srgb,var(--c) 40%,transparent),#0d0a16 56%);justify-content:flex-start;align-items:flex-start;text-align:left;padding:44px 16px 16px}
-.bh-sala[data-estilo="7"] .bh-sala-slot.is-me{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 55%,transparent),#0d0a16 60%)}
-.bh-sala[data-estilo="7"] .bh-sala-slot.is-empty,.bh-sala[data-estilo="7"] .bh-sala-slot.is-waiting{background:rgba(255,255,255,.035);justify-content:center;align-items:center;text-align:center;padding:16px}
-.bh-sala[data-estilo="7"] .bh-sala-slot.is-invite:hover{background:rgba(167,139,250,.1)}
-.bh-sala[data-estilo="7"] .bh-sala-ring{border:0;width:auto;height:auto;font-size:1.6rem}
-.bh-sala[data-estilo="7"] .bh-sala-role{top:16px;left:16px;font-size:.7rem;letter-spacing:.12em;opacity:1}
-.bh-sala[data-estilo="7"] .bh-sala-you{top:14px;right:30px;border-radius:0}
-.bh-sala[data-estilo="7"] .bh-sala-kick{right:30px;border-radius:0}
-.bh-sala[data-estilo="7"] .bh-sala-face{width:100%;height:auto;aspect-ratio:1;max-height:150px;border-radius:2px;font-size:3rem;margin:0}
-.bh-sala[data-estilo="7"] .bh-sala-slot-name{font-weight:700;font-size:1.5rem}
-.bh-sala[data-estilo="7"] .bh-sala-tags{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%}
-.bh-sala[data-estilo="7"] .bh-sala-pill,.bh-sala[data-estilo="7"] .bh-sala-hidra-on{border-radius:0;background:rgba(0,0,0,.4);padding:5px 7px;font-size:.66rem;justify-content:flex-start}
-.bh-sala[data-estilo="7"] .bh-sala-hidra-btn{border-radius:0}
-.bh-sala[data-estilo="7"] .bh-sala-boxes{border-radius:0;border:0;gap:12px;background:none}
-.bh-sala[data-estilo="7"] .bh-sala-box,.bh-sala[data-estilo="7"] .bh-sala-box:last-child{background:rgba(255,255,255,.035);border:0;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
-.bh-sala[data-estilo="7"] .bh-sala-kicker{letter-spacing:.12em;color:#a59cc0}
-.bh-sala[data-estilo="7"] .bh-sala-big{font-weight:700;font-size:1.2rem}
-.bh-sala[data-estilo="7"] .bh-sala-split{border-radius:0;height:6px}
-.bh-sala[data-estilo="7"] .bh-sala-go{border-radius:0;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);min-height:44px}
-.bh-sala[data-estilo="7"] .bh-sala-side{border-radius:0;border:0;background:rgba(255,255,255,.035);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
-.bh-sala[data-estilo="7"] .bh-sala-tabs{border-radius:0;background:none;padding:0;gap:12px}
-.bh-sala[data-estilo="7"] .bh-sala-tabs button{flex:none;padding:4px 0;border-radius:0;background:none;text-transform:uppercase;color:#8b80a8}
-.bh-sala[data-estilo="7"] .bh-sala-tabs button[aria-pressed="true"]{background:none;color:#fff}
-.bh-sala[data-estilo="7"] .bh-sala-search{border-radius:0;background:#000}
-
-/* ===== 9 · Quadrados finos: Oxanium, borda fina na cor do jogador, sem fundos ===== */
-.bh-sala[data-estilo="9"]{font-family:"BH Oxanium",sans-serif;background:#07060b}
-.bh-sala[data-estilo="9"] .bh-sala-top{padding:34px 48px 4px;align-items:center}
-.bh-sala[data-estilo="9"] .bh-sala-hero-line{font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:#a78bfa}
-.bh-sala[data-estilo="9"] .bh-sala-tag{border-radius:4px;font-size:.62rem}
-.bh-sala[data-estilo="9"] .bh-sala-top h1{font-weight:800;font-stretch:normal;font-size:clamp(1.8rem,2.6vw,2.6rem);letter-spacing:.04em}
-.bh-sala[data-estilo="9"] .bh-btn{border-radius:4px}
-.bh-sala[data-estilo="9"] .bh-sala-top-actions .bh-btn:not([data-variant]){--btn-bg:transparent;--btn-fg:#c4b5fd;border:1px solid #a78bfa}
-.bh-sala[data-estilo="9"] .bh-sala-codebox{border-radius:4px;border-color:rgba(250,204,21,.6)}
-.bh-sala[data-estilo="9"] .bh-sala-codebox button{border-radius:3px;background:none}
-.bh-sala[data-estilo="9"] .bh-sala-main{padding:20px 48px 28px;gap:22px}
-.bh-sala[data-estilo="9"] .bh-sala-slots{flex:none;min-height:0;gap:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-.bh-sala[data-estilo="9"] .bh-sala-slot,.bh-sala[data-estilo="9"] .bh-sala-slot.is-me{height:auto;min-height:0;aspect-ratio:1;border-radius:6px;border:1px solid var(--c);background:none;justify-content:center;gap:6px;padding:30px 14px 20px}
-.bh-sala[data-estilo="9"] .bh-sala-slot.is-me{border-width:2px}
-.bh-sala[data-estilo="9"] .bh-sala-slot:not(.is-empty):not(.is-waiting)::after{display:block;content:"";top:auto;border-radius:0;position:absolute;left:12px;right:12px;bottom:10px;height:2px;background:var(--c)}
-.bh-sala[data-estilo="9"] .bh-sala-slot.is-empty,.bh-sala[data-estilo="9"] .bh-sala-slot.is-waiting{border:1px solid rgba(255,255,255,.12);background:none}
-.bh-sala[data-estilo="9"] .bh-sala-slot.is-invite:hover{border-color:#a78bfa}
-.bh-sala[data-estilo="9"] .bh-sala-slot:has(.bh-sala-hidra){aspect-ratio:auto}
-.bh-sala[data-estilo="9"] .bh-sala-ring{width:auto;height:auto;border:0;font-size:1.8rem;color:#6f6880}
-.bh-sala[data-estilo="9"] .bh-sala-role{top:10px;left:12px;font-size:.6rem;letter-spacing:.16em;color:#8b80a8;opacity:1}
-.bh-sala[data-estilo="9"] .bh-sala-you{top:8px;right:10px;border-radius:3px;font-size:.58rem}
-.bh-sala[data-estilo="9"] .bh-sala-face{width:72px;height:72px;font-size:1.8rem;margin:0}
-.bh-sala[data-estilo="9"] .bh-sala-slot-name{font-weight:700;font-size:1.05rem}
-.bh-sala[data-estilo="9"] .bh-sala-pill,.bh-sala[data-estilo="9"] .bh-sala-hidra-on{border-radius:3px;font-size:.6rem}
-.bh-sala[data-estilo="9"] .bh-sala-hidra-btn{border-radius:4px}
-.bh-sala[data-estilo="9"] .bh-sala-boxes{border-radius:0;border:0;background:none;gap:14px}
-.bh-sala[data-estilo="9"] .bh-sala-box,.bh-sala[data-estilo="9"] .bh-sala-box:last-child{padding:10px 0 0;border:0;border-top:1px solid rgba(255,255,255,.12)}
-.bh-sala[data-estilo="9"] .bh-sala-kicker{font-size:.64rem;letter-spacing:.16em;color:#8b80a8}
-.bh-sala[data-estilo="9"] .bh-sala-big{font-size:1rem;font-weight:600}
-.bh-sala[data-estilo="9"] .bh-sala-split{border-radius:2px;height:3px}
-.bh-sala[data-estilo="9"] .bh-sala-cta{justify-content:center}
-.bh-sala[data-estilo="9"] .bh-sala-go{width:auto;min-width:220px;min-height:38px;border-radius:4px;letter-spacing:.12em;text-transform:uppercase;font-size:.8rem}
-.bh-sala[data-estilo="9"] .bh-sala-side{border-radius:6px;border-color:rgba(255,255,255,.1);background:none}
-.bh-sala[data-estilo="9"] .bh-sala-tabs{border-radius:4px;background:none;border:1px solid rgba(255,255,255,.1)}
-.bh-sala[data-estilo="9"] .bh-sala-tabs button{border-radius:3px;font-size:.76rem}
-.bh-sala[data-estilo="9"] .bh-sala-search{border-radius:4px}
-.bh-sala[data-estilo="9"] .bh-sala-call{border-radius:4px}
+/* ---- Ver a chave: menor, à direita, acompanha a tela ---- */
+.bh-sala.is-sd .bh-sala-cta{display:flex;justify-content:flex-end}
+.bh-sala.is-sd .bh-sala-go{position:relative;width:auto;min-width:clamp(190px,16vw,260px);min-height:clamp(38px,4.4vh,46px);padding-inline:clamp(16px,1.4vw,22px);border-radius:0;
+  font-family:"BH Barlow C",sans-serif;font-size:clamp(.9rem,.95vw,1.02rem);font-weight:700;letter-spacing:.1em;text-transform:uppercase;box-shadow:none;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);transition:background .15s,padding .15s}
+.bh-sala.is-sd .bh-sala-go:not(:disabled):hover{padding-right:calc(clamp(16px,1.4vw,22px) + 6px)}
+.bh-sala.is-sd .bh-sala-go:disabled{--btn-bg:rgba(255,255,255,.06);--btn-fg:#a59cc0;opacity:1;clip-path:none;border:1px solid rgba(255,255,255,.12)}
+@media (prefers-reduced-motion:reduce){.bh-sala.is-sd .bh-sala-go{transition:none}.bh-sala.is-sd .bh-sala-go:not(:disabled):hover{padding-right:clamp(16px,1.4vw,22px)}}
 
 @media (max-width:899px){
-  .bh-sala-estilos{padding:6px 16px;flex-wrap:wrap}
-  .bh-sala[data-estilo="1"] .bh-sala-slots{padding:0 6px}
-  .bh-sala[data-estilo="1"] .bh-sala-main{padding:14px 16px 120px}
-  .bh-sala[data-estilo="1"] .bh-sala-boxes,.bh-sala[data-estilo="1"] .bh-sala-cta{margin:0}
-  .bh-sala[data-estilo="5"] .bh-sala-slots{gap:16px}
-  .bh-sala[data-estilo="5"] .bh-sala-slot{width:130px}
-  .bh-sala[data-estilo="5"] .bh-sala-face,.bh-sala[data-estilo="5"] .bh-sala-ring{width:96px;height:96px}
-  .bh-sala[data-estilo="9"] .bh-sala-top,.bh-sala[data-estilo="9"] .bh-sala-main{padding-left:16px;padding-right:16px}
+  .bh-sala.is-sd .bh-sala-boxes{grid-template-columns:1fr}
+  .bh-sala.is-sd .bh-sala-box{border-right:0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .bh-sala.is-sd .bh-sala-cta{justify-content:stretch}
+  .bh-sala.is-sd .bh-sala-go{width:100%;min-height:44px}
 }
