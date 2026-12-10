@@ -40,6 +40,48 @@
 .bh-sala.is-sd .bh-sala-go:disabled{--btn-bg:rgba(255,255,255,.06);--btn-fg:#a59cc0;opacity:1;clip-path:none;border:1px solid rgba(255,255,255,.12)}
 @media (prefers-reduced-motion:reduce){.bh-sala.is-sd .bh-sala-go{transition:none}.bh-sala.is-sd .bh-sala-go:not(:disabled):hover{padding-right:clamp(16px,1.4vw,22px)}}
 
+
+/* ---- Nomes e selos dos jogadores (estilo 1) ---- */
+.bh-sala.is-sd .bh-sala-slot-name{font-family:"BH Barlow C",sans-serif;font-style:italic;font-weight:900;font-size:clamp(1.35rem,1.7vw,1.9rem);line-height:1.05;text-transform:uppercase;letter-spacing:.01em}
+.bh-sala.is-sd .bh-sala-slot.is-empty .bh-sala-slot-name,.bh-sala.is-sd .bh-sala-slot.is-waiting .bh-sala-slot-name{font-size:clamp(1.1rem,1.3vw,1.4rem)}
+.bh-sala.is-sd .bh-sala-tags{gap:8px}
+.bh-sala.is-sd .bh-sala-pill,.bh-sala.is-sd .bh-sala-hidra-on{font-family:"BH Barlow C",sans-serif;border-radius:0;padding:5px 10px;font-size:.82rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.bh-sala.is-sd .bh-sala-pill[data-kind="ok"]{color:#4ade80;background:rgba(34,197,94,.08);border:1px solid rgba(74,222,128,.35)}
+.bh-sala.is-sd .bh-sala-pill[data-kind="wait"]{border:1px solid rgba(251,191,36,.4)}
+.bh-sala.is-sd .bh-sala-hidra-on{color:#a59cc0;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.14)}
+.bh-sala.is-sd .bh-sala-hidra-on::before{width:6px;height:6px}
+.bh-sala.is-sd .bh-sala-hidra-on.is-on{color:#86efac;background:rgba(34,197,94,.08);border-color:rgba(74,222,128,.35)}
+
+/* ---- Inscrição confirmada: aviso no meio da tela, por cima da sala ---- */
+.bh-sala.is-sd.is-pop .bh-sala-over{position:fixed;inset:3.75rem 0 0 0;z-index:55;display:grid;place-items:center;padding:16px;background:rgba(3,2,8,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.bh-sala.is-sd.is-pop.is-over-closed .bh-sala-over{display:none}
+.bh-sala.is-sd.is-pop .bh-sala-over-card{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(520px,100%);padding:clamp(22px,2.4vw,32px);text-align:center;
+  background:#0c0917;border:1px solid rgba(74,222,128,.35);border-top:3px solid #4ade80;box-shadow:0 40px 120px rgba(0,0,0,.75);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
+.bh-sala.is-sd.is-pop .bh-sala-banner,.bh-sala.is-sd.is-pop .bh-sala-banner.is-ok{display:flex;flex-direction:column;align-items:center;gap:12px;margin:0;padding:0;background:none;border:0;border-radius:0}
+.bh-sala.is-sd.is-pop .bh-sala-banner-ico{display:grid;place-items:center;width:52px;height:52px;border:1px solid rgba(74,222,128,.45);background:rgba(34,197,94,.1);font-size:1.6rem;color:#4ade80}
+.bh-sala.is-sd.is-pop .bh-sala-banner-txt{align-items:center;gap:6px}
+.bh-sala.is-sd.is-pop .bh-sala-banner-txt b{font-family:"BH Barlow C",sans-serif;font-style:italic;font-weight:900;font-size:clamp(1.5rem,2vw,2rem);line-height:1.05;text-transform:uppercase}
+.bh-sala.is-sd.is-pop .bh-sala-banner-txt small{font-size:.88rem}
+.bh-sala.is-sd.is-pop .bh-sala-count{flex-direction:column;align-items:center;gap:2px;margin-top:4px;padding:10px 22px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03)}
+.bh-sala.is-sd.is-pop .bh-sala-count small{font-family:"BH Barlow C",sans-serif;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase}
+.bh-sala.is-sd.is-pop .bh-sala-count b{font-family:"BH JetBrains",ui-monospace,monospace;font-size:clamp(1.5rem,2vw,1.9rem);letter-spacing:.04em}
+.bh-sala.is-sd.is-pop .bh-sala-over-hide{display:inline-flex;align-items:center;min-height:34px;padding:0 16px;border:1px solid rgba(255,255,255,.25);border-radius:0;background:none;color:#fff;
+  font-family:"BH Barlow C",sans-serif;font-size:.86rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.bh-sala.is-sd.is-pop .bh-sala-over-hide:hover{border-color:#fff}
+.bh-sala.is-sd.is-pop .bh-sala-over-hide[hidden]{display:none}
+
+
+/* Sala do jogo (partida começou): mesmo visual do aviso, cantos retos e borda amarela */
+.bh-sala.is-sd.is-live .bh-sala-over-card{border-radius:0;border-top:3px solid #facc15;background:#0c0917;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
+.bh-sala.is-sd.is-live .bh-sala-over-head b{font-family:"BH Barlow C",sans-serif;font-style:italic;font-weight:900;font-size:clamp(1.5rem,2vw,2rem);text-transform:uppercase}
+.bh-sala.is-sd.is-live .bh-sala-over-pill{border-radius:0;font-family:"BH Barlow C",sans-serif;font-size:.8rem}
+.bh-sala.is-sd.is-live .bh-sala-over-card .bh-sala-banner,.bh-sala.is-sd.is-live .bh-sala-over-card .bh-sala-game{border-radius:0}
+.bh-sala.is-sd.is-live .bh-sala-game-ico{border-radius:0}
+.bh-sala.is-sd.is-live .bh-sala-game-pill{border-radius:0}
+.bh-sala.is-sd.is-live .bh-sala-game .bh-btn{border-radius:0}
+.bh-sala.is-sd.is-live .bh-sala-over-hide{min-height:34px;border-radius:0;font-family:"BH Barlow C",sans-serif;font-size:.86rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+
 @media (max-width:899px){
   .bh-sala.is-sd .bh-sala-boxes{grid-template-columns:1fr}
   .bh-sala.is-sd .bh-sala-box{border-right:0;border-bottom:1px solid rgba(255,255,255,.08)}

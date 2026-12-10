@@ -102,22 +102,41 @@
   // Partida começou: janela no meio da tela com a senha (dono, 2026-12-03, layout 6). "Fechar" mostra o time;
   // o botão "Sala do jogo" no topo abre de novo. Quando a senha chega, a janela abre sozinha.
   var overHide=root.querySelector("[data-sala-over-hide]"),overOpen=root.querySelector("[data-sala-over-open]"),overClosed=false,hadPass=null;
-  function setOver(closed){overClosed=closed;root.classList.toggle("is-over-closed",closed);}
+  // Inscrição confirmada antes do início (dono, 2026-12-10): o aviso abre no meio da tela, por cima da sala.
+  // Fechou, fica fechado nesta aba; o botão do topo ("Começa em …") abre de novo.
+  var popKey="bh-sala-pop-"+roomId,popClosed=false;
+  try{popClosed=sessionStorage.getItem(popKey)==="1";}catch(_){}
+  function setOver(closed){
+    if(root.classList.contains("is-pop")){popClosed=closed;try{sessionStorage.setItem(popKey,closed?"1":"0");}catch(_){}}
+    else overClosed=closed;
+    root.classList.toggle("is-over-closed",closed);
+  }
   if(overHide)overHide.addEventListener("click",function(){setOver(true);});
   if(overOpen)overOpen.addEventListener("click",function(){setOver(false);});
-  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&root.classList.contains("is-live")&&!overClosed&&ui.modal.hidden)setOver(true);});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&(root.classList.contains("is-live")||root.classList.contains("is-pop"))&&!root.classList.contains("is-over-closed")&&ui.modal.hidden)setOver(true);});
+  function countdown(t){
+    var left=new Date(t.starts_at).getTime()-Date.now();if(!(left>0))return "";
+    var d=Math.floor(left/864e5),h=Math.floor(left%864e5/36e5),m=Math.floor(left%36e5/6e4);
+    return (d?d+"d ":"")+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
+  }
   function renderLobby(){
     var box=ui.lobby;if(!box)return;
     var L=data.lobby;
     // A sala do jogo só aparece depois que a partida começa, por cima das vagas (dono, 2026-12-03).
     var live=Boolean(L&&L.started)||Boolean(data.tournament.status&&data.tournament.status!=="open"&&data.room.status==="confirmed");
+    var pop=!live&&data.room.status==="confirmed";
     root.classList.toggle("is-live",live);
-    if(overHide)overHide.hidden=!live;
-    if(overOpen)overOpen.hidden=!live;
+    root.classList.toggle("is-pop",pop);
+    if(overHide)overHide.hidden=!(live||pop);
+    if(overOpen){
+      overOpen.hidden=!(live||pop);
+      var cd=pop?countdown(data.tournament):"";
+      overOpen.textContent=live?"🎮 Sala do jogo":cd?"⏱ Começa em "+cd:"✓ Inscrição confirmada";
+    }
     var hasPass=Boolean(L&&L.password);
     if(hadPass===false&&hasPass)overClosed=false;
     hadPass=hasPass;
-    root.classList.toggle("is-over-closed",live&&overClosed);
+    root.classList.toggle("is-over-closed",live?overClosed:pop&&popClosed);
     box.textContent="";box.hidden=!L||!L.started;
     if(!L||!L.started)return;
     var state="wait",icon=ICON_CLOCK,pill="Aguardando",title,sub="",pass=null,actions=[];
