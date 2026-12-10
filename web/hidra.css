@@ -916,8 +916,10 @@ a.bh-colab-btn{text-decoration:none;display:inline-block}
 .bh-colab-dialog .bh-colab-actions .bh-colab-btn{min-height:42px}
 .bh-colab-api-guide{margin-top:22px;border-top:1px solid rgba(196,181,253,.16);padding:18px 26px 24px}
 .bh-colab-api-guide summary{cursor:pointer;font-weight:700;color:#ddd0ff}
-.bh-colab-api-guide pre{max-width:100%;margin:7px 0 16px;padding:12px;border-radius:10px;background:#07050e;color:#e4d7ff;font-size:.76rem;white-space:pre-wrap;overflow-wrap:anywhere}
-.bh-colab-api-guide .bh-colab-muted{margin:14px 0 5px;line-height:1.5}
+.bh-colab-api-guide p{margin:14px 0;color:#bdb1d5;font-size:.84rem;line-height:1.5}
+.bh-colab-api-route{display:grid;gap:4px;padding:12px 0;border-top:1px solid rgba(196,181,253,.1)}
+.bh-colab-api-route code{color:#e4d7ff;font-size:.8rem;overflow-wrap:anywhere}
+.bh-colab-api-route span{color:#a99fc4;font-size:.8rem}
 .bh-colab-dialog :focus-visible{outline:2px solid #c4b5fd;outline-offset:3px}
 @media(max-width:780px){.bh-colab-grid{grid-template-columns:1fr}.bh-colab-panel>.bh-colab-list{max-height:none}.bh-colab-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.bh-colab-page{padding:20px 0 50px}.bh-colab{padding:22px 18px}.bh-colab-head{display:block}.bh-colab-head h1{font-size:2.3rem}.bh-colab-api-trigger{margin-top:20px}.bh-colab-panel{padding:18px}.bh-colab-tiles{grid-template-columns:1fr 1fr}.bh-colab-tile{padding:13px;min-height:100px}.bh-colab-tile b{font-size:1.45rem}.bh-colab-key-row{display:block}.bh-colab-key-row code{display:block}.bh-colab-key-row .bh-colab-btn{margin-top:10px;width:100%}.bh-colab-dialog-head{padding:20px 18px 0}.bh-colab-dialog-lead{margin:10px 18px 16px}.bh-colab-dialog>.bh-colab-key,.bh-colab-key-status,.bh-colab-dialog>.bh-colab-actions,.bh-colab-dialog>.bh-colab-muted{margin-left:18px;margin-right:18px}.bh-colab-api-guide{padding:18px}}

@@ -51,15 +51,12 @@ function apiBox(session,newKey){
     </div>
     ${k?'<p class="bh-colab-muted">Gerar outra chave invalida a anterior imediatamente.</p>':""}
     <details class="bh-colab-api-guide"><summary>Como usar a API</summary>
-    <p class="bh-colab-muted">Consultar se um arquivo é cheat (pela impressão digital SHA-256, até 120 por minuto):</p>
-    <pre>curl -H "Authorization: Bearer SUA_CHAVE" "https://blackholecup.com.br/api/cofre/consulta?sha256=HASH"</pre>
-    <p class="bh-colab-muted">Vários de uma vez (até ${C.MAX_BATCH}):</p>
-    <pre>curl -X POST -H "Authorization: Bearer SUA_CHAVE" -H "Content-Type: application/json" -d '{"sha256":["HASH1","HASH2"]}' https://blackholecup.com.br/api/cofre/consulta</pre>
-    <p class="bh-colab-muted">Consultar por nome (programa, janela, driver, DLL ou arquivo):</p>
-    <pre>curl -H "Authorization: Bearer SUA_CHAVE" "https://blackholecup.com.br/api/cofre/consulta?nome=kdmapper.exe"</pre>
-    <p class="bh-colab-muted">Mandar um arquivo para o cofre (até 25 MB):</p>
-    <pre>curl -X POST -H "Authorization: Bearer SUA_CHAVE" --data-binary @arquivo.exe "https://blackholecup.com.br/api/cofre/enviar?nome=arquivo.exe&amp;nota=achei%20na%20telagem"</pre>
-    <p class="bh-colab-muted">Resposta: <code>veredito</code> = cheat_confirmado, cheat, driver_malicioso, driver_vulneravel, suspeito, em_analise, sem_deteccao ou desconhecido, mais o <code>texto</code> explicando. O arquivo nunca sai do cofre pela API.</p>
+      <p>Envie a chave no cabeçalho Authorization. As rotas abaixo aceitam apenas chaves de membros com o cargo do Cofre.</p>
+      <div class="bh-colab-api-route"><code>GET /api/cofre/consulta?sha256=HASH</code><span>Veredito pela impressão digital do arquivo.</span></div>
+      <div class="bh-colab-api-route"><code>POST /api/cofre/consulta</code><span>Consulta de até ${C.MAX_BATCH} impressões digitais por pedido.</span></div>
+      <div class="bh-colab-api-route"><code>GET /api/cofre/consulta?nome=NOME</code><span>Consulta por nome de programa, janela, driver ou arquivo.</span></div>
+      <div class="bh-colab-api-route"><code>POST /api/cofre/enviar</code><span>Envia um arquivo de até 25 MB para análise.</span></div>
+      <p>As consultas têm limite de 120 por minuto. A API devolve o veredito, nunca o arquivo.</p>
     </details>
   </dialog>`;
 }
