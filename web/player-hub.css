@@ -777,7 +777,8 @@
 /* prévia do prêmio: o item de verdade */
 .bh-mv-pv{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:.5rem;height:74px;border-radius:11px;overflow:hidden;
   background:radial-gradient(90% 120% at 50% 0,rgba(124,58,237,.22),#0c0917 70%);border:1px solid rgba(255,255,255,.05);margin-bottom:.25rem;transition:filter .5s}
-.bh-mv-nv.is-bloq .bh-mv-pv>:not(.bh-mv-selo){filter:grayscale(.8) brightness(.5)}
+.bh-mv-nv.is-bloq .bh-mv-pv>:not(.bh-mv-selo){filter:saturate(.75) brightness(.8)}
+.bh-mv-nv--elite.is-bloq .bh-mv-pv>:not(.bh-mv-selo){filter:none}
 .bh-mv-pv .bh-look-fundo{z-index:-1}
 .bh-mv-pv-ava{position:relative;display:grid;place-items:center;width:52px;height:52px;flex:none}
 .bh-mv-pv-ava img{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#0b0716;border:2px solid rgba(255,255,255,.2)}

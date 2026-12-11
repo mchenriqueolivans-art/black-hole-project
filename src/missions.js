@@ -44,21 +44,30 @@ const NIVEIS=Object.freeze([
 ]);
 /*
  * Passe Elite (dono, 2026-12-11): trilha dourada paralela, comprada com o saldo da carteira, uma vez por
- * temporada. Os prêmios saem no mesmo nível da trilha grátis, só para quem tem o Elite. Os visuais são
+ * temporada. Os prêmios saem no mesmo nível da trilha grátis (um em cada um dos 20 níveis), só para quem tem o Elite. Os visuais são
  * itens que fora daqui só saem nos Airdrops da loja.
  */
 const TEMPORADA="t1";
 const ELITE_PRECO=2490;
 const ELITE=Object.freeze([
   {n:1,tipo:"Fundo",premio:"Fundo Aurora cósmica",look:{fundo:"aurora"}},
+  {n:3,tipo:"Vale",premio:"Vale-inscrição de R$ 2",vale:"R$ 2"},
   {n:5,tipo:"Nome",premio:"Nome Neon pulsante",look:{efeito:"neon"}},
+  {n:7,tipo:"Hermes",premio:"3 dias de Hermes Optimizer",hermes:"3 dias"},
   {n:10,tipo:"Cupom",premio:"25% de desconto na loja",cupom:"25%"},
+  {n:12,tipo:"Nome",premio:"Nome Ouro",look:{efeito:"ouro"}},
   {n:15,tipo:"Moldura",premio:"Moldura Glitch",look:{moldura:"glitch"}},
+  {n:17,tipo:"Cupom",premio:"10% de desconto na loja",cupom:"10%"},
   {n:20,tipo:"Hermes",premio:"30 dias de Hermes Optimizer",hermes:"30 dias"},
+  {n:22,tipo:"Vale",premio:"Vale-inscrição de R$ 5",vale:"R$ 5"},
   {n:25,tipo:"Nome",premio:"Nome Arco-íris",look:{efeito:"arcoiris"}},
+  {n:27,tipo:"Hermes",premio:"7 dias de Hermes Optimizer",hermes:"7 dias"},
   {n:30,tipo:"Moldura",premio:"Moldura Anel orbital + vale-inscrição",look:{moldura:"anel"}},
+  {n:33,tipo:"Fundo",premio:"Fundo Chuva de ouro",look:{fundo:"ouro"}},
   {n:35,tipo:"Fundo",premio:"Fundo Hiperespaço",look:{fundo:"hiperespaco"}},
+  {n:38,tipo:"Cupom",premio:"30% de desconto na loja",cupom:"30%"},
   {n:40,tipo:"Nome",premio:"Nome Galáxia + cargo Elite no Discord",look:{efeito:"galaxia"},cargo:"Elite"},
+  {n:43,tipo:"Fundo",premio:"Fundo Supernova",look:{fundo:"supernova"}},
   {n:45,tipo:"Moldura",premio:"Moldura Diamante",look:{moldura:"diamante"}},
   {n:50,tipo:"Lenda",premio:"Fundo Singularidade + moldura Supernova",look:{fundo:"singularidade",moldura:"supernova"}},
 ].map(d=>Object.freeze({...d,xp:NIVEIS.find(x=>x.n===d.n).xp})));

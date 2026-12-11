@@ -51,8 +51,9 @@ test("itens Elite: trancados sem o passe; com o passe, liberam pelo nível",()=>
   xp(id,7000);
   hub.saveLook(id,{fundo:"hiperespaco"});
   assert.equal(hub.hub(id).look.fundo,"hiperespaco");
-  // item só de Airdrop que não está em nenhuma trilha continua trancado
-  assert.equal(missions.trava(id,"fundo","ouro"),"caixa");
+  // os 20 níveis do Elite têm prêmio; Chuva de ouro (nível 33) já liberou com 7000 XP
+  assert.equal(missions.ELITE.length,20);
+  assert.equal(missions.trava(id,"fundo","ouro"),0);
 });
 
 test("trilha grátis tranca pelo nível; quem já usava o item continua com ele",()=>{
