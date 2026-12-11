@@ -509,3 +509,21 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 @keyframes bh-bv-anel{from{transform:scale(.8);opacity:1}to{transform:scale(1.9);opacity:0}}
 @keyframes bh-bv-brilho{to{background-position:-200% 0}}
 .bh-aff-bv-sub{margin-top:-.2rem;font-size:.8rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#4ade80}
+
+/* Afiliados (dono, 2026-12-11): o conteúdo fica no meio da tela (entre o menu e a barra de abas) e o
+   Painel ganha um tamanho mais confortável em monitor grande. */
+@media (min-width:901px){
+  .bh-aff.has-dock{display:flex;flex-direction:column}
+  .bh-aff.has-dock>.bh-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;width:min(1120px,var(--bh-page))}
+  .bh-aff.has-dock .bh-aff-head{text-align:center;margin-bottom:clamp(18px,3vh,34px)}
+  #painel .bh-aff-grid{grid-template-columns:minmax(0,27rem) minmax(0,1fr);gap:clamp(18px,1.8vw,28px);align-items:stretch}
+  #painel .bh-aff-bank{min-height:clamp(250px,32vh,320px);padding:clamp(1.5rem,2vw,2rem);gap:.8rem;justify-content:space-between}
+  #painel .bh-aff-bank .bh-aff-balance{font-size:clamp(2.2rem,1.6rem + 1.4vw,3rem)}
+  #painel .bh-aff-card{padding:clamp(1.4rem,1.8vw,2rem);display:flex;flex-direction:column;justify-content:center;gap:1.2rem}
+  #painel .bh-aff-stats--ic{gap:1.4rem 2rem}
+  #painel .bh-aff-stats--ic>div>span{font-size:.68rem}
+  #painel .bh-aff-stats--ic b{font-size:1.3rem}
+  #painel .bh-aff-sic{width:2.7rem;height:2.7rem}
+  #painel .bh-aff-sic svg{width:19px;height:19px}
+  #painel .bh-aff-card>.bh-aff-howbtn{margin-top:0}
+}
