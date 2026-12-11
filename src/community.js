@@ -487,27 +487,35 @@ function featuredBhlMembers(){
   if(!guild)return [];
   return guildMembers(guild.id).slice(0,8);
 }
+// Foto e apelido do perfil competitivo em cada cartão. A escolha do perfil é feita aqui no JS: o SQLite do
+// Node 22.13 (o do servidor) não aceita a subconsulta correlacionada dentro do LEFT JOIN (2026-12-11).
+const ORDER_MEMBERS="CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 WHEN m.member_group='code_vibe' THEN 2 WHEN m.member_group='streamer' THEN 3 ELSE 4 END,a.display_name";
+function withProfile(rows,rank){
+  if(!rows.length)return rows;
+  const ids=[...new Set(rows.map(r=>r.discord_id))];
+  const all=store.all(`SELECT discord_id,game_id,nickname,photo_url FROM player_profiles WHERE discord_id IN (${ids.map(()=>"?").join(",")})`,...ids);
+  const by=new Map();for(const p of all){if(!by.has(p.discord_id))by.set(p.discord_id,[]);by.get(p.discord_id).push(p);}
+  return rows.map(r=>{
+    const list=(by.get(r.discord_id)||[]).slice().sort((x,y)=>rank(r,x)-rank(r,y)||String(x.game_id).localeCompare(String(y.game_id)));
+    const p=list[0];
+    return {...r,profile_nickname:p?p.nickname:null,profile_photo_url:p?p.photo_url:null,profile_game_id:p?p.game_id:null};
+  });
+}
 function guildMembers(guildId) {
-  return store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,m.member_group,a.discord_id,a.display_name,a.username,a.avatar_hash,a.game_name,
-    p.nickname profile_nickname,p.photo_url profile_photo_url,p.game_id profile_game_id
+  const rows=store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,m.member_group,a.discord_id,a.display_name,a.username,a.avatar_hash,a.game_name,g.game_id guild_game_id
     FROM esports_guild_members m JOIN user_accounts a ON a.discord_id=m.discord_id
     JOIN esports_guilds g ON g.id=m.guild_id
-    LEFT JOIN player_profiles p ON p.discord_id=m.discord_id AND p.game_id=(
-      SELECT x.game_id FROM player_profiles x WHERE x.discord_id=m.discord_id
-      ORDER BY CASE WHEN x.game_id=g.game_id THEN 0 WHEN EXISTS
-        (SELECT 1 FROM guild_member_games mg WHERE mg.guild_id=m.guild_id AND mg.discord_id=m.discord_id AND mg.game_id=x.game_id) THEN 1 ELSE 2 END,x.game_id LIMIT 1)
-    WHERE m.guild_id=? ORDER BY CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 WHEN m.member_group='code_vibe' THEN 2 WHEN m.member_group='streamer' THEN 3 ELSE 4 END,a.display_name`,guildId);
+    WHERE m.guild_id=? ORDER BY ${ORDER_MEMBERS}`,guildId);
+  const mine=new Set(store.all("SELECT discord_id||'|'||game_id k FROM guild_member_games WHERE guild_id=?",guildId).map(x=>x.k));
+  return withProfile(rows,(r,p)=>p.game_id===r.guild_game_id?0:mine.has(r.discord_id+"|"+p.game_id)?1:2).map(({guild_game_id,...r})=>r);
 }
 function guildMembersByGame(guildId,gameId){
   const id=games.requireGame(gameId,{allowLegacy:true});
-  return store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,m.member_group,a.discord_id,a.display_name,a.username,a.avatar_hash,
-    p.nickname profile_nickname,p.photo_url profile_photo_url,p.game_id profile_game_id
+  const rows=store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,m.member_group,a.discord_id,a.display_name,a.username,a.avatar_hash
     FROM guild_member_games mg JOIN esports_guild_members m ON m.guild_id=mg.guild_id AND m.discord_id=mg.discord_id
     JOIN user_accounts a ON a.discord_id=m.discord_id
-    LEFT JOIN player_profiles p ON p.discord_id=m.discord_id AND p.game_id=(
-      SELECT x.game_id FROM player_profiles x WHERE x.discord_id=m.discord_id
-      ORDER BY CASE WHEN x.game_id=mg.game_id THEN 0 ELSE 1 END,x.game_id LIMIT 1)
     WHERE mg.guild_id=? AND mg.game_id=? ORDER BY CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 ELSE 2 END,a.display_name`,Number(guildId),id);
+  return withProfile(rows,(r,p)=>p.game_id===id?0:1);
 }
 function member(guildId,userId) {
   return store.row("SELECT role,custom_role,is_staff,member_group FROM esports_guild_members WHERE guild_id=? AND discord_id=?",Number(guildId),userId);
