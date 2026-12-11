@@ -244,7 +244,11 @@ test("Aparência: fundo, moldura, efeito do nome e até 3 medalhas aparecem no p
   const html=await page.text();
   assert.match(html,/data-ap\b/);
   assert.match(html,/name="fundo" value="orbita"/);
+  // Órbita, Gelo e Animado são prêmios do passe (dono, 2026-12-11): XP alto só neste teste.
+  require("../src/missions").painel(meId);
+  store.run("INSERT INTO mission_claims(discord_id,mission_id,periodo,xp) VALUES(?,?,?,?)",meId,"teste_xp","sempre",20000);
   const res=await post("/minha-conta/aparencia",me,[["fundo","orbita"],["moldura","gelo"],["efeito","animado"],["medalha","setup"]]);
+  store.run("DELETE FROM mission_claims WHERE discord_id=? AND mission_id='teste_xp'",meId);
   assert.ok([302,303].includes(res.status));
   assert.match(res.headers.get("location"),/aparencia\?salvo=1/);
   const h=hub.hub(meId);
@@ -260,7 +264,7 @@ test("Aparência: fundo, moldura, efeito do nome e até 3 medalhas aparecem no p
   hub.saveLook(meId,{fundo:"<script>",moldura:"x",efeito:"y"});
   assert.deepEqual(hub.hub(meId).look,{fundo:"padrao",moldura:"nenhuma",efeito:"padrao"});
   assert.throws(()=>hub.saveLook(meId,{medalhas:["a","b","c","d"]}),/no máximo 3/);
-  const demais=await post("/minha-conta/aparencia",me,[["fundo","cristais"],["medalha","a"],["medalha","b"],["medalha","c"],["medalha","d"]]);
+  const demais=await post("/minha-conta/aparencia",me,[["fundo","padrao"],["medalha","a"],["medalha","b"],["medalha","c"],["medalha","d"]]);
   assert.match(demais.headers.get("location"),/erro=medalhas/);
 });
 
@@ -273,7 +277,7 @@ test("Aparência: a vitrine usa as medalhas escolhidas, na ordem da pessoa",()=>
 test("Missões: XP fixo por campeonato, resgate uma vez só e passe de 5 em 5 que tranca a Aparência",async()=>{
   const missions=require("../src/missions");
   const me=await login(meId);
-  assert.deepEqual(missions.NIVEIS.map(d=>d.n),[1,5,10,15,20,25,30]);
+  assert.deepEqual(missions.NIVEIS.map(d=>d.n),[1,3,5,7,10,12,15,17,20,22,25,27,30,33,35,38,40,43,45,50]);
   const antes=missions.painel(meId);
   assert.equal(antes.xpCampeonato,100);
   const entrar=antes.missoes.find(m=>m.id==="entrar");

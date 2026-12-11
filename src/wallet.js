@@ -78,6 +78,11 @@ function revokeSpentDeposit(dep){
     licensing.revokeForOrder(s.order_id,`estorno do depósito #${dep.id}`);
     revoked.push(Number(s.order_id));
   }
+  // Ainda negativo: o Passe Elite comprado depois desse depósito também volta (o Elite some).
+  if(referrals.balance(dep.discord_id).available<0){
+    const e=store.row(`SELECT id FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at>=COALESCE(?,created_at) ORDER BY id DESC LIMIT 1`,String(dep.discord_id),dep.approved_at||null);
+    if(e){store.run("UPDATE passe_elite SET reverted_at=CURRENT_TIMESTAMP WHERE id=?",e.id);revoked.push("elite-"+e.id);}
+  }
   const left=referrals.balance(dep.discord_id).available;
   if(revoked.length||left<0)
     store.audit("wallet.deposit.reversed.spent",dep.id,dep.discord_id,JSON.stringify({orders:revoked,available_cents:left}));

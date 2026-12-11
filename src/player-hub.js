@@ -226,11 +226,15 @@ function saveLook(discordId,values={}){
   next.look=lookOf({fundo:values.fundo,moldura:values.moldura,efeito:values.efeito});
   // Itens do passe da temporada só depois do nível (src/missions.js). Carregado aqui para não dar ciclo.
   const missoes=require("./missions");
-  const nivel=missoes.nivelAtual(discordId);
+  const nivel=missoes.nivelAtual(discordId),temElite=missoes.elite(discordId);
+  const antes=lookOf(hub(discordId).look);
   for(const campo of ["fundo","moldura","efeito"]){
-    const pede=missoes.nivelPedido(campo,next.look[campo]);
-    if(pede>nivel)throw fail(`Esse item libera no nível ${pede} do passe da temporada.`);
-    if(soCaixa(campo,next.look[campo])&&!temItemDeCaixa(discordId,campo,next.look[campo]))throw fail("Esse item só sai nos Airdrops da loja.");
+    // Quem já usava o item antes de ele virar prêmio do passe continua com ele (dono, 2026-12-11).
+    if(next.look[campo]===antes[campo])continue;
+    const pede=missoes.trava(discordId,campo,next.look[campo],{nivel,temElite});
+    if(pede==="elite")throw fail("Esse item é do Passe Elite da temporada.");
+    if(pede==="caixa")throw fail("Esse item só sai nos Airdrops da loja.");
+    if(pede)throw fail(`Esse item libera no nível ${pede} do passe da temporada.`);
   }
   if(values.medalhas!==undefined){
     const pedidas=[...new Set([].concat(values.medalhas).map(String))];

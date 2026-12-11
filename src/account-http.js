@@ -489,11 +489,14 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path===SETTINGS){send(res,200,newAccount.settingsPage(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:flashText("links",u.searchParams.get("erro"))}));return true;}
       if(path===MISSOES){
         const ok=Number(u.searchParams.get("xp")||0);
-        const erros={feita:"Você já resgatou essa missão.",cedo:"Essa missão ainda não terminou."};
-        send(res,200,require("../web/components/missions-page").missionsPage(session,{flash:ok>0?`+${Math.min(ok,9999)} XP resgatados.`:"",error:erros[String(u.searchParams.get("erro")||"")]||""}));return true;
+        const erros={feita:"Você já resgatou essa missão.",cedo:"Essa missão ainda não terminou.",
+          saldo:"Saldo insuficiente para o Passe Elite. Deposite pela carteira e tente de novo.",elite:"Você já tem o Passe Elite desta temporada."};
+        const flash=u.searchParams.get("elite")==="1"?"Passe Elite liberado! Os prêmios dourados já são seus conforme o nível.":ok>0?`+${Math.min(ok,9999)} XP resgatados.`:"";
+        send(res,200,require("../web/components/missions-page").missionsPage(session,{flash,error:erros[String(u.searchParams.get("erro")||"")]||""}));return true;
       }
       if(path===APARENCIA){
-        const erros={medalhas:"Escolha no máximo 3 medalhas.",nivel:"Esse item ainda está trancado: ele libera no passe da temporada, em Missões."};
+        const erros={medalhas:"Escolha no máximo 3 medalhas.",nivel:"Esse item ainda está trancado: ele libera no passe da temporada, em Missões.",
+          elite:"Esse item é do Passe Elite da temporada: libere em Missões.",caixa:"Esse item só sai nos Airdrops da loja."};
         const erro=erros[String(u.searchParams.get("erro")||"")]||"";
         send(res,200,require("../web/components/appearance").appearancePage(session,{saved:u.searchParams.get("salvo")==="1",error:erro}));return true;
       }
@@ -630,6 +633,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const missoes=require("./missions");
         try{
           const qual=String(form.get("missao")||"");
+          // Passe Elite (dono, 2026-12-11): compra com o saldo da carteira, pelo mesmo endereço.
+          if(qual==="elite"){
+            try{missoes.comprarElite(session.userId);redirect(res,MISSOES+"?elite=1");}
+            catch(error){if(error&&error.expose){redirect(res,MISSOES+"?erro="+(/Saldo/.test(String(error.message))?"saldo":"elite"));return true;}throw error;}
+            return true;
+          }
           const xp=qual==="todas"?missoes.resgatarTodas(session.userId):missoes.resgatar(session.userId,qual);
           if(json){const p=missoes.painel(session.userId);send(res,200,JSON.stringify({ok:true,xp,total:p.xp,nivel:p.nivel,prontas:p.prontas}),"application/json; charset=utf-8");}
           else redirect(res,MISSOES+"?xp="+xp);
@@ -647,7 +656,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           require("./player-hub").saveLook(session.userId,{fundo:form.get("fundo"),moldura:form.get("moldura"),efeito:form.get("efeito"),medalhas:form.getAll("medalha")});
           redirect(res,APARENCIA+"?salvo=1");
         }catch(error){
-          if(error&&error.expose){redirect(res,APARENCIA+"?erro="+(/nível/.test(String(error.message))?"nivel":"medalhas"));return true;}
+          if(error&&error.expose){const m=String(error.message);redirect(res,APARENCIA+"?erro="+(/Elite/.test(m)?"elite":/Airdrop/.test(m)?"caixa":/nível/.test(m)?"nivel":"medalhas"));return true;}
           throw error;
         }
         return true;

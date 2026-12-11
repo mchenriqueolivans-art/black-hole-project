@@ -35,8 +35,10 @@ function appearancePage(session,{saved=false,error=""}={}){
   // Itens do passe da temporada ficam trancados até o nível (src/missions.js).
   const nivel=missions.nivelAtual(session.userId);
   // pede: número = nível do passe; "caixa" = só sai nos Airdrops da loja (dono, 2026-12-08)
-  const trava=(campo,id)=>{if(hubData.soCaixa(campo,id)&&!hubData.temItemDeCaixa(session.userId,campo,id))return "caixa";const pede=missions.nivelPedido(campo,id);return pede>nivel?pede:0;};
-  const cadeado=pede=>pede==="caixa"?`<span class="bh-ap-lock bh-ap-lock--caixa">Airdrop</span>`:pede?`<span class="bh-ap-lock">Nv ${pede}</span>`:"";
+  // "elite" = só com o Passe Elite (dono, 2026-12-11). O item que a pessoa já usa nunca aparece trancado.
+  const temElite=missions.elite(session.userId);
+  const trava=(campo,id)=>look[campo]===id?0:missions.trava(session.userId,campo,id,{nivel,temElite});
+  const cadeado=pede=>pede==="caixa"?`<span class="bh-ap-lock bh-ap-lock--caixa">Airdrop</span>`:pede==="elite"?`<span class="bh-ap-lock bh-ap-lock--elite">Elite</span>`:pede?`<span class="bh-ap-lock">Nv ${pede}</span>`:"";
   const off=pede=>pede?" disabled":"";
 
   const abas=ABAS.map(([id,t],i)=>`<button type="button" class="bh-ap-tab" role="tab" id="ap-tab-${id}" aria-controls="ap-painel-${id}" aria-selected="${i===0?"true":"false"}" data-ap-tab="${id}">${t}</button>`).join("");
@@ -49,7 +51,7 @@ function appearancePage(session,{saved=false,error=""}={}){
       <span class="bh-ap-ring bh-look-ava" data-moldura="${h(id)}"><img src="${h(avatar)}" alt="" width="64" height="64" referrerpolicy="no-referrer">${cadeado(pede)}</span><span class="bh-ap-op-t">${h(t)}</span></label>`;}).join("");
   const painelNome=L.efeito.map(([id,t])=>{const pede=trava("efeito",id);return `<label class="bh-ap-op bh-ap-op--nome${pede?" is-locked":""}">
       <input type="radio" name="efeito" value="${h(id)}" data-nome="${h(t)}"${look.efeito===id?" checked":""}${off(pede)}>
-      <span class="bh-look-nome bh-ap-nick" data-efeito="${h(id)}">${nome}</span><span class="bh-ap-op-t">${h(t)}${pede==="caixa"?" · só no Airdrop":pede?` · libera no Nv ${pede}`:""}</span></label>`;}).join("");
+      <span class="bh-look-nome bh-ap-nick" data-efeito="${h(id)}">${nome}</span><span class="bh-ap-op-t">${h(t)}${pede==="caixa"?" · só no Airdrop":pede==="elite"?" · Passe Elite":pede?` · libera no Nv ${pede}`:""}</span></label>`;}).join("");
   const painelMedalhas=medalhas.filter(a=>!a.onlyWhenOwned||a.unlocked).map(a=>`<label class="bh-ap-op bh-ap-op--medalha${a.unlocked?"":" is-locked"}" title="${h(a.desc)}">
       <input type="checkbox" name="medalha" value="${h(a.id)}"${ids.has(a.id)?" checked":""}${a.unlocked?"":" disabled"}>
       <span class="bh-ap-mi" data-ap-medal="${h(a.id)}">${ph.medal(a,48)}</span>

@@ -20,14 +20,48 @@ const ID=/^\d{16,22}$/;
 
 /** Degraus do passe: nível, XP total pedido e o prêmio. look = item de Aparência que libera. */
 const NIVEIS=Object.freeze([
+  // Trilha grátis da temporada 1 (dono, 2026-12-11: 20 prêmios, do nível 1 ao 50).
   {n:1,xp:0,tipo:"Moldura",premio:"Moldura Neon roxo",look:{moldura:"neon"}},
+  {n:3,xp:200,tipo:"Fundo",premio:"Fundo Cristais",look:{fundo:"cristais"}},
   {n:5,xp:400,tipo:"Nome",premio:"Nome em gradiente roxo",look:{efeito:"roxo"}},
-  {n:10,xp:1000,tipo:"Cupom",premio:"15% de desconto na loja"},
-  {n:15,xp:1800,tipo:"Fundo",premio:"Fundo Meteoros + cargo Veterano no Discord",look:{fundo:"meteoros"}},
-  {n:20,xp:2800,tipo:"Hermes",premio:"7 dias de Hermes Optimizer"},
+  {n:7,xp:700,tipo:"Cupom",premio:"5% de desconto na loja",cupom:"5%"},
+  {n:10,xp:1000,tipo:"Cupom",premio:"15% de desconto na loja",cupom:"15%"},
+  {n:12,xp:1350,tipo:"Moldura",premio:"Moldura Gelo",look:{moldura:"gelo"}},
+  {n:15,xp:1800,tipo:"Fundo",premio:"Fundo Meteoros + cargo Veterano no Discord",look:{fundo:"meteoros"},cargo:"Veterano"},
+  {n:17,xp:2200,tipo:"Nome",premio:"Nome em gradiente gelo",look:{efeito:"gelo"}},
+  {n:20,xp:2800,tipo:"Hermes",premio:"7 dias de Hermes Optimizer",hermes:"7 dias"},
+  {n:22,xp:3200,tipo:"Fundo",premio:"Fundo Chuva digital",look:{fundo:"chuva"}},
   {n:25,xp:4000,tipo:"Fogo",premio:"Moldura Fogo + nome em gradiente fogo",look:{moldura:"fogo",efeito:"fogo"}},
+  {n:27,xp:4500,tipo:"Cupom",premio:"20% de desconto na loja",cupom:"20%"},
   {n:30,xp:5500,tipo:"Vale",premio:"Vale-inscrição + moldura Buraco negro",look:{moldura:"buraco"}},
+  {n:33,xp:6300,tipo:"Fundo",premio:"Fundo Órbita",look:{fundo:"orbita"}},
+  {n:35,xp:7000,tipo:"Nome",premio:"Nome com Brilho",look:{efeito:"brilho"}},
+  {n:38,xp:8000,tipo:"Hermes",premio:"15 dias de Hermes Optimizer",hermes:"15 dias"},
+  {n:40,xp:8800,tipo:"Fundo",premio:"Fundo Synthwave + cargo Mestre no Discord",look:{fundo:"synthwave"},cargo:"Mestre"},
+  {n:43,xp:9800,tipo:"Vale",premio:"2 vales-inscrição",vale:"x2"},
+  {n:45,xp:10800,tipo:"Nome",premio:"Nome Animado",look:{efeito:"animado"}},
+  {n:50,xp:13000,tipo:"Lenda",premio:"Moldura Coroa lendária + cargo Lenda no Discord",look:{moldura:"coroa"},cargo:"Lenda"},
 ]);
+/*
+ * Passe Elite (dono, 2026-12-11): trilha dourada paralela, comprada com o saldo da carteira, uma vez por
+ * temporada. Os prêmios saem no mesmo nível da trilha grátis, só para quem tem o Elite. Os visuais são
+ * itens que fora daqui só saem nos Airdrops da loja.
+ */
+const TEMPORADA="t1";
+const ELITE_PRECO=2490;
+const ELITE=Object.freeze([
+  {n:1,tipo:"Fundo",premio:"Fundo Aurora cósmica",look:{fundo:"aurora"}},
+  {n:5,tipo:"Nome",premio:"Nome Neon pulsante",look:{efeito:"neon"}},
+  {n:10,tipo:"Cupom",premio:"25% de desconto na loja",cupom:"25%"},
+  {n:15,tipo:"Moldura",premio:"Moldura Glitch",look:{moldura:"glitch"}},
+  {n:20,tipo:"Hermes",premio:"30 dias de Hermes Optimizer",hermes:"30 dias"},
+  {n:25,tipo:"Nome",premio:"Nome Arco-íris",look:{efeito:"arcoiris"}},
+  {n:30,tipo:"Moldura",premio:"Moldura Anel orbital + vale-inscrição",look:{moldura:"anel"}},
+  {n:35,tipo:"Fundo",premio:"Fundo Hiperespaço",look:{fundo:"hiperespaco"}},
+  {n:40,tipo:"Nome",premio:"Nome Galáxia + cargo Elite no Discord",look:{efeito:"galaxia"},cargo:"Elite"},
+  {n:45,tipo:"Moldura",premio:"Moldura Diamante",look:{moldura:"diamante"}},
+  {n:50,tipo:"Lenda",premio:"Fundo Singularidade + moldura Supernova",look:{fundo:"singularidade",moldura:"supernova"}},
+].map(d=>Object.freeze({...d,xp:NIVEIS.find(x=>x.n===d.n).xp})));
 
 // Dia e semana no horário de Brasília (a meia-noite do jogador, não a de Londres).
 const FUSO="America/Sao_Paulo";
@@ -136,9 +170,12 @@ function painel(discordId){
     return {id:m.id,tipo:m.tipo,nome:m.nome,desc:m.desc,xp:m.xp,feito,total,resgatada,pronta:!resgatada&&feito>=total};
   });
   const passe=NIVEIS.map(d=>({...d,ganho:xp>=d.xp,falta:Math.max(0,d.xp-xp),campeonatos:Math.ceil(Math.max(0,d.xp-xp)/XP_CAMPEONATO)}));
+  const temElite=elite(discordId);
+  const trilhaElite=ELITE.map(d=>({...d,ganho:temElite&&xp>=d.xp,falta:Math.max(0,d.xp-xp)}));
   return {xp,xpCamps,xpMissoes,campeonatos:camps.length,nivel:atual.n,atual,proximo,
     falta:proximo?proximo.xp-xp:0,pct:proximo?Math.round((xp-atual.xp)/(proximo.xp-atual.xp)*100):100,
-    missoes,prontas:missoes.filter(m=>m.pronta).length,passe,xpCampeonato:XP_CAMPEONATO};
+    missoes,prontas:missoes.filter(m=>m.pronta).length,passe,xpCampeonato:XP_CAMPEONATO,
+    elite:{tem:temElite,preco:ELITE_PRECO,temporada:TEMPORADA,trilha:trilhaElite}};
 }
 
 /*
@@ -189,14 +226,55 @@ function resgatarTodas(discordId){
 }
 
 /** Itens de Aparência que o passe tranca: {fundo:{meteoros:15},...}. O resto é livre. */
-const TRANCADOS=(()=>{
+const trancados=lista=>{
   const out={fundo:{},moldura:{},efeito:{}};
-  for(const d of NIVEIS)for(const [k,v] of Object.entries(d.look||{}))if(d.n>1)out[k][v]=d.n;
+  for(const d of lista)for(const [k,v] of Object.entries(d.look||{}))if(d.n>1||lista===ELITE)out[k][v]=d.n;
   return out;
-})();
-/** Nível que libera um item de Aparência (0 = livre). */
+};
+const TRANCADOS=trancados(NIVEIS);
+const TRANCADOS_ELITE=trancados(ELITE);
+/** Nível que libera um item de Aparência na trilha grátis (0 = livre). */
 const nivelPedido=(campo,id)=>(TRANCADOS[campo]||{})[id]||0;
 /** Nível da pessoa (rápido o bastante para a página de Aparência). */
 function nivelAtual(discordId){const p=painel(discordId);return p?p.nivel:1;}
 
-module.exports={XP_CAMPEONATO,NIVEIS,MISSOES,painel,resumo,resgatar,resgatarTodas,nivelPedido,nivelAtual,semana,TRANCADOS};
+/** A pessoa tem o Passe Elite desta temporada (pago e não estornado)? */
+function elite(discordId){
+  try{return Boolean(store.row("SELECT 1 FROM passe_elite WHERE discord_id=? AND temporada=? AND reverted_at IS NULL",String(discordId),TEMPORADA));}
+  catch{return false;}
+}
+/**
+ * O que falta para usar um item de Aparência: 0 = pode usar; número = nível do passe;
+ * "elite" = só com o Passe Elite; "caixa" = só nos Airdrops da loja.
+ */
+function trava(discordId,campo,id,{nivel=null,temElite=null}={}){
+  const hub=require("./player-hub");
+  const nv=nivel==null?nivelAtual(discordId):nivel;
+  const gratis=nivelPedido(campo,id);
+  if(gratis)return gratis>nv?gratis:0;
+  const e=(TRANCADOS_ELITE[campo]||{})[id];
+  if(e){
+    if(hub.temItemDeCaixa(discordId,campo,id))return 0;
+    if(!(temElite==null?elite(discordId):temElite))return "elite";
+    return e>nv?e:0;
+  }
+  if(hub.soCaixa(campo,id)&&!hub.temItemDeCaixa(discordId,campo,id))return "caixa";
+  return 0;
+}
+
+/** Compra o Passe Elite com o saldo da carteira. Uma vez por temporada; tudo numa transação. */
+function comprarElite(discordId){
+  const referrals=require("./referrals");
+  if(!ID.test(String(discordId||""))||!community.account(discordId))throw fail("Conta não encontrada.");
+  return store.tx(()=>{
+    if(elite(discordId))throw fail("Você já tem o Passe Elite desta temporada.");
+    if(referrals.balance(String(discordId)).available<ELITE_PRECO)
+      throw fail(`Saldo insuficiente: o Passe Elite custa ${referrals.money(ELITE_PRECO)}. Deposite pela carteira e tente de novo.`);
+    const id=Number(store.run("INSERT INTO passe_elite(discord_id,temporada,amount_cents) VALUES(?,?,?)",String(discordId),TEMPORADA,ELITE_PRECO).lastInsertRowid);
+    store.audit("passe.elite.compra",id,String(discordId),JSON.stringify({temporada:TEMPORADA,amount_cents:ELITE_PRECO}));
+    resumos.delete(String(discordId));
+    return {id,amount:ELITE_PRECO};
+  });
+}
+
+module.exports={ELITE,ELITE_PRECO,TEMPORADA,TRANCADOS_ELITE,elite,trava,comprarElite,XP_CAMPEONATO,NIVEIS,MISSOES,painel,resumo,resgatar,resgatarTodas,nivelPedido,nivelAtual,semana,TRANCADOS};

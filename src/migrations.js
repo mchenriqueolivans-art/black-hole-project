@@ -1187,6 +1187,21 @@ const MIGRATIONS=Object.freeze([
         if(t.status!=="open"&&t.status!=="draft"||!Number.isFinite(at)||at<=soon)off.run(t.id);
       }
     }
+  },
+  {
+    version:55,
+    name:"passe_elite",
+    // Passe Elite da temporada (dono, 2026-12-11): R$ 24,90 do saldo da carteira, uma vez por temporada.
+    // Conta como gasto no saldo (referrals.balance); estorno marca reverted_at e o Elite some.
+    up:db=>db.exec(`CREATE TABLE passe_elite (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL REFERENCES user_accounts(discord_id),
+        temporada TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reverted_at TEXT
+      );
+      CREATE UNIQUE INDEX passe_elite_unico ON passe_elite(discord_id,temporada) WHERE reverted_at IS NULL;`)
   }
 ]);
 
