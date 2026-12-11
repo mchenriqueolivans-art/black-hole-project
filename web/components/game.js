@@ -321,17 +321,17 @@ ${lateralTop}
 
 function gameChooser(game){
   const base="/jogo/"+h(game.id);
-  const art=h(assetUrl(`images/jogo-${game.id}.webp`));
-  const item=(label,description,href,icon)=>`<a class="bh-game-module" href="${href}">
-    <img class="bh-game-module-art" src="${art}" alt="" loading="eager"><span class="bh-game-module-shade" aria-hidden="true"></span>
+  // Arte própria de cada módulo, igual em todos os jogos (dono, 2026-12-11; geradas no ChatGPT, personagens originais).
+  const item=(label,description,href,icon,img)=>`<a class="bh-game-module" href="${href}">
+    <img class="bh-game-module-art" src="${h(assetUrl(img+".webp"))}" srcset="${h(assetUrl(img+"-p.webp"))} 480w, ${h(assetUrl(img+".webp"))} 800w" sizes="(max-width:719px) 50vw, 400px" alt="" width="800" height="1000" loading="eager" decoding="async"><span class="bh-game-module-shade" aria-hidden="true"></span>
     <span class="bh-game-module-icon" aria-hidden="true">${icon}</span><span class="bh-game-module-copy"><strong>${label}</strong><small>${description}</small><span class="bh-game-module-go">Abrir módulo <i aria-hidden="true">→</i></span></span></a>`;
   const trophy='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 3v4m-4 2h8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const people='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2H3Zm12-15a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5h-4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const body=`<div class="bh-game-choose"><div class="bh-wrap"><a class="bh-game-choose-back" href="/campeonatos">← Todos os jogos</a>
     <header class="bh-game-choose-head"><h1 class="bh-visually-hidden">Escolha um módulo</h1><p>Escolha o que você quer abrir.</p></header>
     <nav class="bh-game-modules" aria-label="Módulos de ${h(game.name)}">
-    ${item("CAMPEONATOS","Acompanhe e participe das competições",base+"/campeonatos",trophy)}
-    ${item("GUILDAS","Encontre sua equipe e conheça a comunidade",base+"/guildas",people)}
+    ${item("CAMPEONATOS","Acompanhe e participe das competições",base+"/campeonatos",trophy,"images/modulo-campeonatos")}
+    ${item("GUILDAS","Encontre sua equipe e conheça a comunidade",base+"/guildas",people,"images/modulo-guildas")}
     </nav></div></div>`;
   return c.page({title:game.name+" · módulos",description:`Escolha campeonatos ou guildas de ${game.name}.`,body,styles:["game.css"]});
 }

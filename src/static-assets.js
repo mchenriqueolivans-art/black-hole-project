@@ -131,6 +131,11 @@ const PUBLIC_FILES=Object.freeze({
   "ui/caixas.js":JS, // Loja · Pacotes e caixas (demonstração, 2026-12-07)
   "login-gateway.css":CSS,
   "images/loja-singularidade.webp":"image/webp",
+  // Arte dos módulos Campeonatos e Guildas (mesma em todos os jogos; dono, 2026-12-11).
+  "images/modulo-campeonatos.webp":"image/webp",
+  "images/modulo-guildas.webp":"image/webp",
+  "images/modulo-campeonatos-p.webp":"image/webp",
+  "images/modulo-guildas-p.webp":"image/webp",
   "images/buraco-negro-roxo-poster.webp":"image/webp",
   "images/award-trophy.png":"image/png",
   // Logo do Hidra AC (anti-cheat), arte do dono (2026-12-02).

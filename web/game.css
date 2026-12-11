@@ -945,3 +945,26 @@
 .bh-gx-side .bh-gx-next{isolation:isolate;background:#0c0917}
 .bh-gx-side .bh-gx-next::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(6,4,11,.96) 30%,rgba(6,4,11,.55) 75%,rgba(6,4,11,.25))}
 @media (max-width:899px){.bh-gx-foot{padding-bottom:76px}}
+
+/* Escolha do módulo (dono, 2026-12-11): os dois cards no meio da tela, em retrato 4:5, do tamanho que cabe
+   na tela sem rolar (monitor grande, notebook e celular). Arte própria de cada módulo (images/modulo-*.webp). */
+.bh-game-choose{display:flex;flex-direction:column;min-height:calc(100svh - 64px);padding:22px 0 28px}
+.bh-game-choose>.bh-wrap{flex:1;display:flex;flex-direction:column;align-self:stretch}
+.bh-game-choose-back{align-self:flex-start}
+.bh-game-choose-head{align-self:center;width:100%}
+.bh-game-choose-head p{margin-inline:auto}
+.bh-game-choose-head{margin:clamp(8px,2.2vh,26px) 0 clamp(14px,2.6vh,28px)}
+.bh-game-modules{--card-w:min(400px,calc((100svh - 64px - 190px)*.8));grid-template-columns:repeat(2,var(--card-w));justify-content:center;gap:clamp(14px,1.6vw,24px);max-width:none;margin:auto;padding-bottom:clamp(0px,4vh,48px)}
+.bh-game-module{aspect-ratio:4/5;min-height:0;width:100%;padding:clamp(18px,1.8vw,26px)}
+.bh-game-module-art,.bh-game-module:nth-child(2) .bh-game-module-art{object-position:center 30%;filter:none;opacity:.92}
+.bh-game-module-shade{background:linear-gradient(180deg,rgba(9,5,17,.25),rgba(9,5,17,0) 26%,rgba(9,5,17,.55) 56%,rgba(9,5,17,.94) 78%,#090511)}
+@media (max-height:640px) and (min-width:720px){.bh-game-modules{--card-w:min(400px,calc((100svh - 64px - 150px)*.8))}}
+@media (max-width:719px){
+  .bh-game-modules{--card-w:auto;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .bh-game-module{aspect-ratio:3/4;padding:14px}
+}
+@media (max-width:420px){
+  .bh-game-modules{grid-template-columns:1fr;max-width:340px}
+  .bh-game-module{aspect-ratio:16/11}
+  .bh-game-module-art{object-position:center 35%}
+}
