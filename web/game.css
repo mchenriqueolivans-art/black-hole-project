@@ -968,3 +968,22 @@
   .bh-game-module{aspect-ratio:16/11}
   .bh-game-module-art{object-position:center 35%}
 }
+
+/* Lateral dos campeonatos em qualquer monitor (dono, 2026-12-11): a capa ocupa só o espaço que sobra
+   (de 96 px a 300 px de altura), então a lista, a Próxima copa e "Entrar com convite" sempre cabem
+   inteiros. Em tela baixa demais a lateral rola, com a barrinha fina visível. */
+@media (min-width:900px){
+  .bh-gx-side{scrollbar-width:thin;scrollbar-color:rgba(167,139,250,.35) transparent}
+  .bh-gx-side::-webkit-scrollbar{display:block;width:4px}
+  .bh-gx-side::-webkit-scrollbar-thumb{background:rgba(167,139,250,.35)}
+  .bh-gx-side>.bh-lv{flex:1 1 0;min-height:118px;padding:12px 0 6px;justify-content:center}
+  .bh-lv-unit{display:flex;flex-direction:column;height:100%;max-height:300px;width:auto;aspect-ratio:3/4.1}
+  .bh-lv-unit>img{flex:1 1 0;min-height:0;height:auto;width:100%}
+  .bh-gx-side .bh-gx-next{margin-top:8px}
+  .bh-gx-actions{margin-top:0;padding:8px 14px 12px}
+  .bh-gx-actions .bh-btn{min-height:38px;white-space:nowrap}
+}
+@media (min-width:900px) and (max-height:820px){
+  .bh-gx-side>.bh-lv{min-height:96px}
+  .bh-gx-actions .bh-btn{min-height:34px}
+}

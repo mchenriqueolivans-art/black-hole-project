@@ -360,7 +360,8 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   // "Ver guilda" no lugar de "Criar guilda" (dono, 2026-12-02): vai para a guilda do jogador neste
   // jogo; sem guilda (ou sem login), para a lista de guildas do jogo, onde dá para criar uma.
   const myGuild=session&&!soon?require("../../src/social").guildOf(session.userId,game.id):null;
-  const guildActions=soon?"":c.button({label:"Ver guilda",variant:"ghost",size:"lg",href:myGuild?"/guilda/"+Number(myGuild.id):guildsUrl})+(session?c.button({label:"Entrar com convite",variant:"ghost",size:"lg",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"lg",href:loginHref}));
+  const inviteBtn=soon?"":session?c.button({label:"Entrar com convite",variant:"ghost",size:"lg",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"lg",href:loginHref});
+  const guildActions=soon?"":c.button({label:"Ver guilda",variant:"ghost",size:"lg",href:myGuild?"/guilda/"+Number(myGuild.id):guildsUrl})+inviteBtn;
   // Só o cabeçalho fica no vidro; os cartões das guildas ficam fora, logo abaixo.
   const guildas=`<section class="bh-ga-section" id="guildas"><div class="bh-wrap">
     <div class="bh-ga-orgs-head"><h2>Guildas de ${h(game.name)}</h2>
@@ -380,7 +381,8 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   // Todos os jogos no mesmo layout (dono, 2026-12-02): GTA 6 mostra o mercado embaixo; Capa Hero
   // ganha o botão "Abrir jogo" no topo e os campeonatos como os outros.
   const cups=!market;
-  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions,market});
+  // Lateral dos campeonatos (dono, 2026-12-11): sem "Ver guilda"; só "Entrar com convite".
+  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions:inviteBtn,market});
   // Guildas em página própria, selecionada como segundo módulo do jogo.
   if(guildsPage){
     // Cabeçalho compacto (dono, 2026-12-01: "letras grandes, mal feito"): capa pequena do
