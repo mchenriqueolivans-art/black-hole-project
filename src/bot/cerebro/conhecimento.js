@@ -68,7 +68,7 @@ const TOPICOS=[
   {id:"bh.lideres",ent:"site",titulo:"Quem lidera a BLACK HOLE",
     chave:["lider","lideres","dono","donos","fundador","criador","chefe","manda","responsavel","administra"],apoio:["quem","black","hole"],
     exemplos:["quem s\u00e3o os l\u00edderes","quem \u00e9 o dono da black hole","quem criou a black hole","quem manda aqui"],
-    resp:["A BLACK HOLE \u00e9 liderada por **DABURA (DEFEAT)** e **L4**."],
+    resp:["O dono e fundador da BLACK HOLE \u00e9 **DABURA (DEFEAT)**; **L4** \u00e9 o vice-l\u00edder."],
     curta:"L\u00edderes: DABURA (DEFEAT) e L4."},
   {id:"site.link",ent:"site",titulo:"Link do site",
     chave:["link","endereco","url","site"],apoio:["qual","oficial"],

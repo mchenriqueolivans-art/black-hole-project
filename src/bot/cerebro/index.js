@@ -187,8 +187,8 @@ const FALAS={
   risada:["\ud83d\ude04 Precisando de algo, \u00e9 s\u00f3 mandar.","Haha! Se tiver alguma d\u00favida, t\u00f4 por aqui.","\ud83d\ude02 Manda a\u00ed se precisar de algo."],
   desculpa:["Relaxa, sem problema nenhum! Pode mandar.","Tranquilo, t\u00e1 tudo certo! No que posso ajudar?","Sem stress! Manda a d\u00favida quando quiser."],
   espera:["Fica \u00e0 vontade, eu espero aqui.","Beleza, sem pressa! Quando voltar \u00e9 s\u00f3 mandar.","Tranquilo! Testa a\u00ed e me conta o resultado."],
-  criador:["Sou o **HIDRA SECURITY**, um sistema autom\u00e1tico feito pelo **Studio BLACK HOLE**. Respondo com o que sei sobre a BLACK HOLE e os apps HIDRA, e chamo a equipe quando preciso.",
-    "Quem me fez foi o **Studio BLACK HOLE**. Sou um assistente autom\u00e1tico deste Discord: respondo o b\u00e1sico na hora e passo para a equipe o que precisa de gente."],
+  criador:["Sou o **HIDRA SECURITY**, um sistema autom\u00e1tico feito pelo **Studio BLACK HOLE**, do **DABURA (DEFEAT)**. Respondo com o que sei sobre a BLACK HOLE e os apps HIDRA, e chamo a equipe quando preciso.",
+    "Quem me fez foi o **Studio BLACK HOLE**, do **DABURA (DEFEAT)**, dono do projeto. Sou um assistente autom\u00e1tico deste Discord: respondo o b\u00e1sico na hora e passo para a equipe o que precisa de gente."],
   frustracao:["Calma, vamos resolver isso juntos. Me conta exatamente o que aconteceu?","Entendo, \u00e9 chato mesmo. Me diz o que est\u00e1 dando errado que eu ajudo ou chamo a equipe.",
     "Respira que a gente resolve! O que aconteceu?"],
   entendi:["Boa! Qualquer outra d\u00favida, \u00e9 s\u00f3 mandar.","Fechou! T\u00f4 por aqui se precisar.","Show! Se j\u00e1 resolveu, pode clicar em **Fechar ticket**.",""],
@@ -251,17 +251,25 @@ function consultarDados(texto,e,dados){
   const fortes=[...camps,...(explicito?gs:[]),...js.filter(j=>!j.fraco).map(textoJogador)];
   const fracas=[...(explicito?[]:gs),...js.filter(j=>j.fraco).map(textoJogador)];
   // Lideres da BLACK HOLE: diz quem sao antes da ficha.
-  const lider=/\b(dabura|defeat)\b/.test(e.norm)?"**DABURA (DEFEAT)** é um dos líderes da BLACK HOLE, junto com **L4**.":
-    /\bl4\b/.test(e.norm)?"**L4** é um dos líderes da BLACK HOLE, junto com **DABURA (DEFEAT)**.":"";
+  const lider=/\b(dabura|defeat|derrota)\b/.test(e.norm)?"O dono e criador do projeto é **DABURA (DEFEAT)**, fundador da **BLACK HOLE** e do **Studio BLACK HOLE**, que fez o site, os apps HIDRA e eu. **L4** é o vice-líder.":
+    /\bl4\b/.test(e.norm)?"**L4** é o vice-líder da BLACK HOLE, junto do dono **DABURA (DEFEAT)**.":"";
   // Lider citado: so a frase fixa, sem ficha de quem tem nome parecido (evita alguem se passar pelo lider).
   if(lider)return {fichas:camps.join("\n\n"),fracas:"",lider};
   if(fortes.length||fracas.length)return {fichas:fortes.join("\n\n"),fracas:fracas.join("\n\n"),lider};
   return null;
 }
 
+const FALA_DONO="O dono e criador do projeto é **DABURA (DEFEAT)**, fundador da **BLACK HOLE** e do **Studio BLACK HOLE**, que fez o site, os apps HIDRA e eu. **L4** é o vice-líder.";
+const DONO_RE=/^(o |a )?(dabura|defeat|derrota)\??$|\bquem (e|eh|seria|foi)? ?(o |a )?(dabura|defeat|derrota)\b|\b(dabura|defeat|derrota) (e|eh) quem\b|\bquem (e|eh|sao|seria) (o |a |os )?(dono|donos|criador|criadores|fundador|fundadores|chefe|ceo|presidente)\b|\b(dono|criador|fundador) (do|da|de) (projeto|black ?hole|bh|org|organizacao|site|hidra|discord|servidor)\b|\bquem (criou|fundou|fez|comanda|manda (na|no)) (a |o )?(black ?hole|bh|projeto|org|organizacao|site|hidra|discord|servidor)\b/;
 function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
   const e=entender(texto);
   if(!e.norm)return null;
+  // Dono do projeto (dono, 2026-12-12): "quem e o dabura/defeat/derrota", "quem e o dono", "quem criou a black hole".
+  if(DONO_RE.test(e.norm)&&!/\b(guilda|time|clan|cla)\b/.test(e.norm)){
+    const pede=/\b(como|quero|preciso|ajuda|falar)\b/.test(e.norm)&&!/\bquem\b/.test(e.norm);
+    if(!pede){ctx.ultimo="bh.dono";return {texto:FALA_DONO,topico:"bh.dono",confianca:"alta",chamarEquipe:false};}
+  }
+  if(/^(o )?l4x?\??$|\bquem (e|eh|seria) (o )?l4x?\b/.test(e.norm)){ctx.ultimo="bh.dono";return {texto:"**L4** é o vice-líder da BLACK HOLE, junto do dono **DABURA (DEFEAT)**.",topico:"bh.dono",confianca:"alta",chamarEquipe:false};}
   const vivo=consultarDados(texto,e,dados);
   if(vivo&&vivo.topico){
     ctx.respondidos??=[];ctx.ultimo=vivo.topico;

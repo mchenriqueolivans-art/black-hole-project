@@ -208,3 +208,12 @@ test("conversa: papo comum tem resposta propria e nao vira outro assunto",()=>{
   const ctx={};const vistas=new Set();for(let i=0;i<3;i++)vistas.add(responder("tudo bem?",ctx,{nome:"Ana"}).texto);
   assert.ok(vistas.size>=2,"varia a resposta");
 });
+
+test("dono do projeto: dabura, defeat, derrota, dono, criador",()=>{
+  for(const m of ["quem é o dabura","quem é defeat","quem e o derrota","dabura","quem é o dono do projeto","quem é o dono da black hole","quem criou a black hole"]){
+    const r=responder(m,{},{nome:"Ana"});assert.equal(r.topico,"bh.dono",m);assert.match(r.texto,/dono e criador do projeto.*DABURA \(DEFEAT\)/,m);
+  }
+  assert.match(responder("quem é o l4",{}).texto,/vice-l\u00edder/);
+  assert.match(responder("quem te criou?",{}).texto,/Studio BLACK HOLE.*DABURA/);
+  assert.notEqual(responder("perdi de derrota no campeonato",{}).topico,"bh.dono");
+});

@@ -81,7 +81,7 @@ test("so o nome: campeonato, jogador e lider",()=>{
   assert.match(c.texto,/VCT Championship[\s\S]*Em andamento[\s\S]*\/torneio\//);
   for(const m of ["quem é o dabura","dabura"]){
     const x=q(m);
-    assert.match(x.texto,/DABURA \(DEFEAT\)\*\* é um dos líderes/,m);
+    assert.match(x.texto,/dono e criador do projeto é \*\*DABURA \(DEFEAT\)/,m);
     assert.doesNotMatch(x.texto,/\u26a1|dabura\.bh|\/perfil\//,m); // quem se chama "DABURA \u26a1" nao vira ficha de lider
   }
   assert.match(q("quem é o Zero?").texto,/\*\*Zero\*\*[\s\S]*Dark Knights/);
