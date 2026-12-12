@@ -106,13 +106,23 @@
     });
   });
   // Imagem que não carrega (ex.: logo de guilda apagada) some e deixa ver o que está por baixo.
+  // 12 Dez 2026: foto do Discord que a pessoa trocou vira o avatar padr\u00e3o; anexo do Discord expirado some
+  // (o lugar mostra o fundo do cart\u00e3o em vez do \u00edcone de imagem quebrada).
+  var DISCORD_AVATAR=/^https:\/\/cdn\.discordapp\.com\/(?:avatars|guilds\/\d+\/users\/\d+\/avatars)\//;
+  var DISCORD_ATTACHMENT=/^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/attachments\//;
+  var DEFAULT_AVATAR="https://cdn.discordapp.com/embed/avatars/0.png";
   function dropBroken(img){img.hidden=true;}
+  function onBroken(img){
+    var src=img.currentSrc||img.src||"";
+    if(DISCORD_AVATAR.test(src)&&!img.dataset.bhAvatarSwap){img.dataset.bhAvatarSwap="1";img.src=DEFAULT_AVATAR;return;}
+    if(img.hasAttribute("data-bh-img-fallback")||DISCORD_ATTACHMENT.test(src)||img.dataset.bhAvatarSwap)dropBroken(img);
+  }
   document.addEventListener("error",function(event){
     var el=event.target;
-    if(el instanceof HTMLImageElement&&el.hasAttribute("data-bh-img-fallback"))dropBroken(el);
+    if(el instanceof HTMLImageElement)onBroken(el);
   },true);
-  document.querySelectorAll("img[data-bh-img-fallback]").forEach(function(img){
-    if(img.complete&&!img.naturalWidth)dropBroken(img);
+  document.querySelectorAll("img").forEach(function(img){
+    if(img.complete&&!img.naturalWidth&&img.getAttribute("src"))onBroken(img);
   });
   // Busca de jogos: com muitos jogos, digitar o nome é mais rápido que procurar na lista.
   function fold(text){

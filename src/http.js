@@ -237,6 +237,8 @@ function createHttp() {
       const legacy=legacyHostRedirect(req);
       if(legacy){res.writeHead(301,headers({Location:legacy}));return res.end();}
       if(servePlayerProfilePhoto(req,res,u.pathname))return;
+      // Capas de campeonato guardadas no site (antes eram links do Discord que expiravam), 2026-12-12.
+      if(require("./banner-cache").serveBanner(req,res,u.pathname))return;
       // One allowlisted handler for all versioned public CSS/JS files.
       if(serveAsset(req,res,u.pathname,u.searchParams,send))return;
       if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);
