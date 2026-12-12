@@ -203,39 +203,123 @@ const FAQ=[
   ["Em quantos PCs posso usar?","Em 1 PC por licença, ligada à sua conta do Discord."],
   ["E se eu não gostar?","Você tem 7 dias para pedir o reembolso. Veja os termos de uso e a política de reembolso."]
 ];
+// Página de venda em verde esmeralda (dono, 2026-12-12: "muda toda essa tela pro tema verde, logo nova, marketing e
+// botão de comprar agora"). Preços lidos dos planos cadastrados; texto continua honesto (sem número de FPS).
+const PAINS=[
+  ["Queda de FPS do nada","Programas abrindo com o Windows, atualizações e serviços rodando no meio da partida."],
+  ["PC no modo economia","Energia em modo equilibrado, prioridade baixa no jogo e timer do Windows sem ajuste."],
+  ["Sem saber o que pesa","RAM sem XMP, tela abaixo da taxa máxima, driver velho. O Diagnóstico aponta tudo."]
+];
+const HX_ICON={
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  win:'<path d="M3 5.5 10.5 4.5v7H3zM12 4.3 21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z"/>',
+  pix:'<path d="m12 3 4 4-4 4-4-4z"/><path d="m12 13 4 4-4 4-4-4z"/><path d="m3 12 4-4 4 4-4 4z"/><path d="m13 12 4-4 4 4-4 4z"/>',
+  check:'<path d="m5 12 5 5L20 7"/>',
+  cart:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.6 12.2a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2L21.5 7H6"/>',
+  down:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'
+};
+const hxSvg=(n,size=20)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HX_ICON[n]}</svg>`;
+function hxPlans(){
+  try{
+    const lic=require("../../src/licensing");
+    const order=require("./checkout").ORDER;
+    return order.map(slug=>lic.product(slug)).filter(p=>p&&p.active&&Number(p.price_cents)>0);
+  }catch{return [];}
+}
+const HX_MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-1-ano":12};
+const hxName=p=>p.slug==="hermes-max"?"HIDRA MAX":String(p.name).replace(/^(?:Hermes|HIDRA) Optimizer\s*·\s*/,"");
+const buyUrl=slug=>"/loja/checkout?plano="+encodeURIComponent(slug);
 function landingPage(){
-  const {hermesBanner}=require("./home");
-  const actions=`${c.button({label:"Baixar o HIDRA",size:"lg",href:"/hermes/baixar"})}${c.button({label:"Ver planos",variant:"ghost",size:"lg",href:"/loja#hermes"})}`;
-  const body=`<div class="bh-home bh-hl">
-  ${hermesBanner({heading:"h1",lazy:false,actions})}
-  <section class="bh-hl-sec" aria-labelledby="hl-faz"><div class="bh-wrap">
-    <span class="bh-hm-eyebrow">O que ele faz</span>
-    <h2 id="hl-faz">Otimizador de PC para jogos, sem promessa vazia</h2>
-    <p class="bh-hl-lead">O HIDRA deixa o Windows pronto para jogar. Ele pede a sua confirmação antes de cada etapa, e o Desfazer volta as configurações do Windows.</p>
-    <ul class="bh-hl-grid">${FEATURES.map(([t,d])=>`<li class="bh-hl-card"><h3>${h(t)}</h3><p>${h(d)}</p></li>`).join("")}</ul>
+  const {money}=require("../../src/security");
+  const plans=hxPlans();
+  const base=plans.find(p=>p.slug==="hermes-30-dias")||plans[0]||null;
+  const cheapest=plans.reduce((m,p)=>!m||p.price_cents<m.price_cents?p:m,null);
+  const buyMain=base?buyUrl(base.slug):"/loja#hermes";
+  const buyBtn=(cls="")=>`<a class="bh-hx-buy${cls}" href="${buyMain}">${hxSvg("cart",20)}<span>Comprar agora</span>${base?`<em>${h(money(base.price_cents))}</em>`:""}</a>`;
+  const planCards=plans.map(p=>{
+    const m=HX_MONTHS[p.slug]||0,top=p.slug==="hermes-30-dias",max=p.slug==="hermes-max";
+    const ref=base&&m>=3?Math.round(m*base.price_cents):0,save=ref>p.price_cents?Math.round((1-p.price_cents/ref)*100):0;
+    const tag=max?"Vitalício":top?"Mais escolhido":save>0?`Economize ${save}%`:m<1?"Para testar":"";
+    const per=m>=1?`<small>${h(money(Math.round(p.price_cents/m)))}/mês</small>`:"";
+    return `<li class="bh-hx-plan${top?" is-top":""}${max?" is-max":""}">
+      ${tag?`<span class="bh-hx-tag">${h(tag)}</span>`:""}
+      <h3>${h(hxName(p))}</h3>
+      <p class="bh-hx-price">${ref>p.price_cents?`<s>${h(money(ref))}</s>`:""}<b>${h(money(p.price_cents))}</b>${per}</p>
+      <a class="bh-hx-plan-btn" href="${buyUrl(p.slug)}">Comprar</a>
+    </li>`;}).join("");
+  const body=`<div class="bh-hx">
+  <section class="bh-hx-hero" aria-label="HIDRA Optimizer">
+    <div class="bh-hx-glow" aria-hidden="true"></div>
+    <div class="bh-wrap bh-hx-hero-in">
+      <div class="bh-hx-copy">
+        <span class="bh-hx-eyebrow"><i></i> Otimizador de PC para jogos</span>
+        <h1 class="bh-hx-title"><span>HIDRA</span> <span>Optimizer</span></h1>
+        <p class="bh-hx-slogan">Seu PC no <b>modo competitivo</b>.</p>
+        <p class="bh-hx-lead">O HIDRA descobre o que está travando o seu jogo e deixa o Windows pronto pra partida: menos coisa rodando por trás, energia no máximo e prioridade pro jogo. Tudo com a sua confirmação e com <b>Desfazer</b> em 1 clique.</p>
+        <div class="bh-hx-cta">${buyBtn()}<a class="bh-hx-ghost" href="#planos">Ver planos</a></div>
+        <ul class="bh-hx-trust">
+          <li>${hxSvg("undo",16)}Reversível</li><li>${hxSvg("win",16)}Windows 10 e 11</li>
+          <li>${hxSvg("shield",16)}7 dias de reembolso</li><li>${hxSvg("pix",16)}Pix ou cartão</li>
+        </ul>
+      </div>
+      <div class="bh-hx-art">
+        <div class="bh-hx-ring" aria-hidden="true"></div>
+        <img src="${assetUrl("images/hermes-logo.webp")}" alt="Logo do HIDRA Optimizer: dragão verde" width="440" height="440" fetchpriority="high" decoding="async">
+      </div>
+    </div>
+  </section>
+
+  <section class="bh-hx-sec" aria-labelledby="hx-dor"><div class="bh-wrap">
+    <span class="bh-hx-kicker">O problema</span>
+    <h2 id="hx-dor">Seu jogo trava e você nem sabe por quê</h2>
+    <ul class="bh-hx-pains">${PAINS.map(([t,d],i)=>`<li><em>0${i+1}</em><h3>${h(t)}</h3><p>${h(d)}</p></li>`).join("")}</ul>
   </div></section>
-  <section class="bh-hl-sec" aria-labelledby="hl-como"><div class="bh-wrap">
-    <span class="bh-hm-eyebrow">Como começar</span>
-    <h2 id="hl-como">Em 3 passos</h2>
-    <ol class="bh-hl-steps">${STEPS.map(([t,d])=>`<li><b>${h(t)}</b><span>${h(d)}</span></li>`).join("")}</ol>
+
+  <section class="bh-hx-sec" aria-labelledby="hx-faz"><div class="bh-wrap">
+    <span class="bh-hx-kicker">A solução</span>
+    <h2 id="hx-faz">Tudo que o HIDRA faz pelo seu PC</h2>
+    <p class="bh-hx-sub">Sem promessa vazia: ele mostra o que encontrou, pede a sua confirmação e anota cada ajuste pra você poder voltar atrás.</p>
+    <ul class="bh-hx-grid">${FEATURES.map(([t,d])=>`<li class="bh-hx-card"><span class="bh-hx-ico">${hxSvg("check",18)}</span><h3>${h(t)}</h3><p>${h(d)}</p></li>`).join("")}</ul>
   </div></section>
-  <section class="bh-hl-sec" aria-labelledby="hl-faq"><div class="bh-wrap">
-    <span class="bh-hm-eyebrow">Perguntas</span>
-    <h2 id="hl-faq">Perguntas frequentes</h2>
-    <div class="bh-hl-faq">${FAQ.map(([q,a])=>`<details><summary>${h(q)}</summary><p>${h(a)}</p></details>`).join("")}</div>
-    <p class="bh-hm-note">Leia os <a href="/hermes/termos">termos de uso e a política de reembolso</a>.</p>
+
+  <section class="bh-hx-sec bh-hx-plans-sec" id="planos" aria-labelledby="hx-planos"><div class="bh-wrap">
+    <span class="bh-hx-kicker">Planos</span>
+    <h2 id="hx-planos">Escolha o seu plano</h2>
+    <p class="bh-hx-sub">${cheapest?`A partir de <b>${h(money(cheapest.price_cents))}</b>. `:""}Pague no Pix, no cartão ou com o saldo da carteira. A licença ativa sozinha na sua conta do Discord (1 PC).</p>
+    ${planCards?`<ul class="bh-hx-plans">${planCards}</ul>`:`<p class="bh-hx-sub"><a href="/loja#hermes">Ver planos na loja</a></p>`}
+    <p class="bh-hx-mini"><a href="/loja#hermes">Comparar na loja</a> · <a href="/hermes/termos">Termos e reembolso</a></p>
   </div></section>
-  <section class="bh-hl-sec bh-hl-end"><div class="bh-wrap">
-    <h2>Pronto para jogar mais leve?</h2>
-    <div class="bh-row">${actions}</div>
+
+  <section class="bh-hx-sec" aria-labelledby="hx-como"><div class="bh-wrap">
+    <span class="bh-hx-kicker">Como começar</span>
+    <h2 id="hx-como">Pronto em 3 passos</h2>
+    <ol class="bh-hx-steps">${STEPS.map(([t,d])=>`<li><b>${h(t)}</b><span>${h(d)}</span></li>`).join("")}</ol>
+    <p class="bh-hx-mini">Já comprou? <a href="/hermes/baixar">${hxSvg("down",15)} Baixar o HIDRA</a></p>
   </div></section>
+
+  <section class="bh-hx-sec" aria-labelledby="hx-faq"><div class="bh-wrap">
+    <span class="bh-hx-kicker">Dúvidas</span>
+    <h2 id="hx-faq">Perguntas frequentes</h2>
+    <div class="bh-hx-faq">${FAQ.map(([q,a])=>`<details><summary>${h(q)}</summary><p>${h(a)}</p></details>`).join("")}</div>
+  </div></section>
+
+  <section class="bh-hx-end"><div class="bh-wrap">
+    <img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="96" height="96" loading="lazy" decoding="async">
+    <h2>Bora jogar sem travada?</h2>
+    <p>Ative hoje e rode o Diagnóstico no seu PC em minutos.</p>
+    ${buyBtn(" is-lg")}
+  </div></section>
+  <div class="bh-hx-dock" aria-hidden="false">${buyBtn(" is-dock")}</div>
 </div>`;
   const jsonLd={"@context":"https://schema.org","@type":"SoftwareApplication",name:"HIDRA Optimizer",
     applicationCategory:"UtilitiesApplication",operatingSystem:"Windows 10, Windows 11",inLanguage:"pt-BR",
     description:LANDING_DESCRIPTION,publisher:{"@type":"Organization",name:"BLACK HOLE"}};
-  const base=String(require("../../src/config").config.publicBaseUrl||"").replace(/\/+$/,"");
-  if(base){jsonLd.url=base+"/hermes";jsonLd.image=base+assetUrl(OG_IMAGE.file);jsonLd.downloadUrl=base+"/hermes/baixar";}
-  return c.page({title:"HIDRA Optimizer",description:LANDING_DESCRIPTION,body,styles:["home.css","hermes.css"],
+  if(cheapest)jsonLd.offers={"@type":"Offer",price:(cheapest.price_cents/100).toFixed(2),priceCurrency:"BRL"};
+  const siteBase=String(require("../../src/config").config.publicBaseUrl||"").replace(/\/+$/,"");
+  if(siteBase){jsonLd.url=siteBase+"/hermes";jsonLd.image=siteBase+assetUrl(OG_IMAGE.file);jsonLd.downloadUrl=siteBase+"/hermes/baixar";}
+  return c.page({title:"HIDRA Optimizer",description:LANDING_DESCRIPTION,body,styles:["hermes.css"],
     seo:{path:"/hermes",title:"HIDRA Optimizer: otimizador de PC para jogos",image:OG_IMAGE,jsonLd}});
 }
 
