@@ -131,6 +131,13 @@ test("depositar e sacar: só a lista liberada (dono + ADM), os outros só veem",
   process.env.WALLET_PIX_IDS="  "+outro+" ,lixo";
   assert.equal(wallet.canMove(outro),true,"WALLET_PIX_IDS troca a lista");
   assert.equal(wallet.canMove("1005627760485597236"),false);
+  process.env.WALLET_PIX_IDS="*";
+  assert.equal(wallet.canMove(outro),true,"* abre para todas as contas");
+  assert.equal(wallet.canMove("1005627760485597236"),true);
+  assert.equal(wallet.canMove(""),false,"sem conta n\u00e3o movimenta");
+  assert.equal(wallet.canMove("abc"),false);
+  process.env.WALLET_PIX_IDS="'*'";
+  assert.equal(wallet.canMove(outro),true,"aspas da Square n\u00e3o atrapalham");
   if(old===undefined)delete process.env.WALLET_PIX_IDS;else process.env.WALLET_PIX_IDS=old;
 });
 

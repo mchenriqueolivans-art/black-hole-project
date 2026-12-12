@@ -161,6 +161,6 @@ test("d\u00favidas do site: guilda, campeonato, saque, dep\u00f3sito, perfil",()
     "como convido meu amigo pra guilda":"guilda.convite","como passo a lideran\u00e7a":"guilda.lider","como apago minha guilda":"guilda.excluir",
     "como ganho xp":"conta.missoes","como coloco moldura":"conta.aparencia","como mudo meu nick":"conta.editar"};
   for(const [m,esperado] of Object.entries(casos))assert.equal(topico(m),esperado,m);
-  assert.match(responder("como depositar",{}).texto,/ainda n\u00e3o est\u00e1 liberado/,"honesto: dep\u00f3sito ainda fechado");
+  assert.match(responder("como depositar",{}).texto,/Carteira[\s\S]*Depositar[\s\S]*R\$ 5 a R\$ 1\.000/,"dep\u00f3sito aberto: caminho e limites");
   assert.doesNotMatch(responder("o que \u00e9 o hermes",{}).texto,/hermes/i);
 });

@@ -23,15 +23,23 @@ const MAX_OPEN_DEPOSITS=5;        // pedidos 'pending' na última hora
 const DEP_REF=/^wc-dep-(\d+)$/;
 
 /*
- * Quem pode depositar e sacar (dono, 2026-12-03): por enquanto só o dono e o ADM L4.
+ * Quem pode depositar e sacar: WALLET_PIX_IDS="*" abre para todas as contas (dono, 2026-12-12).
  * WALLET_PIX_IDS (IDs do Discord, vírgula) troca a lista sem deploy; vazio = a lista de admins
  * (ADMIN_DISCORD_IDS + dono). Os outros veem o saldo e o histórico, mas não movimentam.
  */
 function pixIds(){
-  const own=String(process.env.WALLET_PIX_IDS||"").split(",").map(x=>x.trim()).filter(x=>/^\d{16,22}$/.test(x));
+  const raw=String(process.env.WALLET_PIX_IDS||"").trim().replace(/^(['"])(.*)\1$/,"$2").trim();
+  // "*" = todas as contas (dono, 2026-12-12: carteira aberta para todos).
+  if(raw==="*")return null;
+  const own=raw.split(",").map(x=>x.trim()).filter(x=>/^\d{16,22}$/.test(x));
   return own.length?new Set(own):config.adminIds;
 }
-function canMove(discordId){return pixIds().has(String(discordId||""));}
+function canMove(discordId){
+  const id=String(discordId||"");
+  if(!/^\d{16,22}$/.test(id))return false;
+  const ids=pixIds();
+  return ids===null||ids.has(id);
+}
 function requireMove(discordId){if(!canMove(discordId))fail("Depósito e saque ainda não estão liberados para a sua conta.",403);}
 
 function fail(message,status=400){const e=new Error(message);e.expose=true;e.status=status;throw e;}

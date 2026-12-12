@@ -1,8 +1,8 @@
 "use strict";
 
 // BLACK HOLE CUP — Single process (site + optional Discord Gateway).
-// Pagamentos continuam BLOQUEADOS nesta fase da homologação.
-process.env.MP_PAYMENTS_ENABLED="false";
+// Pagamentos (dono, 2026-12-12): ligados só pela variável MP_PAYMENTS_ENABLED=true na Square.
+// Sem ela (ou com qualquer outro valor) ficam desligados; src/config.js confere o resto (paymentReadiness).
 process.env.BIND_HOST="0.0.0.0";
 process.env.PORT=process.env.PORT||"80";
 process.env.DB_PATH=process.env.DB_PATH||"./data/winnerscup.sqlite";
