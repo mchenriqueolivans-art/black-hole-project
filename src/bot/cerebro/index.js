@@ -75,7 +75,7 @@ function montarIndice(){
 }
 const IDX=montarIndice();
 // So o nome do app ("otimizador", "hidra core") = "me explica esse app".
-const SO_NOME={optimizer:"opt.oque",anticheat:"ac.oque",core:"core.oque",site:"bh.oque",afiliados:"afil.oque",campeonato:"camp.onde"};
+const SO_NOME={optimizer:"opt.oque",anticheat:"ac.oque",core:"core.oque",site:"bh.oque",afiliados:"afil.oque"};
 const PALAVRAS_ENT={};
 for(const [ent,f] of IDX.ents)for(const w of f.split(" "))(PALAVRAS_ENT[ent]??=new Set()).add(raiz(w));
 for(const ent in PALAVRAS_ENT)for(const w of ["hidr","app","aplicativ","sobre","explic","fal","inform","info"])PALAVRAS_ENT[ent].add(w);
@@ -135,6 +135,7 @@ function pontuar(e,ctx){
     if(t.ent){
       if(e.ents.includes(t.ent))s+=3;
       else if(entCtx===t.ent)s+=1.6;
+      else if(["optimizer","anticheat","core"].includes(t.ent))s-=2; // assunto de um app sem o app na conversa
       else if(e.ents.length&&["optimizer","anticheat","core"].includes(t.ent)&&e.ents.some(x=>["optimizer","anticheat","core"].includes(x)))s-=4;
     }
     if(t.rel&&(t.rel.some(x=>e.ents.includes(x))||t.rel.includes(entCtx)))s+=1.6;

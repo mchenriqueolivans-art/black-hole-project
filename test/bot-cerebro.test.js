@@ -63,7 +63,9 @@ test("nunca inventa: respostas só citam o site oficial",()=>{
   const {TOPICOS}=require("../src/bot/cerebro/conhecimento");
   for(const t of TOPICOS)for(const r of [...t.resp,t.curta]){
     for(const url of r.match(/https?:\/\/\S+/g)||[])assert.match(url,/^https:\/\/blackholecup\.com\.br/,t.id);
-    assert.doesNotMatch(r,/R\$\s?\d/,"sem preço fixo: "+t.id);
+    // limites de saque/deposito (cart.*) sao regra, nao preco
+    if(!t.id.startsWith("cart."))assert.doesNotMatch(r,/R\$\s?\d/,"sem preço fixo: "+t.id);
+    assert.doesNotMatch(r,/hermes/i,"nas respostas o nome é só HIDRA: "+t.id);
   }
 });
 
@@ -150,4 +152,15 @@ test("cupom e l\u00edderes",()=>{
   }
   const l=responder("quem sao os lideres",{});
   assert.equal(l.topico,"bh.lideres");assert.match(l.texto,/DABURA/);assert.match(l.texto,/L4/);
+});
+
+test("d\u00favidas do site: guilda, campeonato, saque, dep\u00f3sito, perfil",()=>{
+  const casos={"como criar guilda":"guilda.criar","como me inscrever no campeonato":"camp.inscrever","campeonato":"camp.onde",
+    "como sacar meu dinheiro":"cart.sacar","como depositar":"cart.depositar","onde vejo meu saldo":"cart.saldo",
+    "meu saque nao caiu":"cart.atraso","como cancelo a inscri\u00e7\u00e3o":"camp.cancelar","como funciona a pontua\u00e7\u00e3o":"camp.pontos",
+    "como convido meu amigo pra guilda":"guilda.convite","como passo a lideran\u00e7a":"guilda.lider","como apago minha guilda":"guilda.excluir",
+    "como ganho xp":"conta.missoes","como coloco moldura":"conta.aparencia","como mudo meu nick":"conta.editar"};
+  for(const [m,esperado] of Object.entries(casos))assert.equal(topico(m),esperado,m);
+  assert.match(responder("como depositar",{}).texto,/ainda n\u00e3o est\u00e1 liberado/,"honesto: dep\u00f3sito ainda fechado");
+  assert.doesNotMatch(responder("o que \u00e9 o hermes",{}).texto,/hermes/i);
 });
