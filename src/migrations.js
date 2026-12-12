@@ -1243,6 +1243,37 @@ const MIGRATIONS=Object.freeze([
         UNIQUE(key_id,envio)
       );
       CREATE INDEX IF NOT EXISTS api_submissions_round ON api_submissions(tournament_id,round_no,status);`)
+  },
+  {
+    version:58,
+    name:"premios_na_carteira",
+    // Pr\u00eamio pago pela carteira (dono, 2026-12-12, Fase 3): uma libera\u00e7\u00e3o ativa por campeonato
+    // (\u00edndice \u00fanico parcial = nunca paga duas vezes); cada jogador tem a pr\u00f3pria linha rastre\u00e1vel.
+    up:db=>db.exec(`CREATE TABLE IF NOT EXISTS prize_releases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
+        total_cents INTEGER NOT NULL CHECK(total_cents>0),
+        released_by TEXT NOT NULL,
+        released_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reverted_at TEXT,
+        reverted_by TEXT,
+        revert_reason TEXT
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS prize_releases_active ON prize_releases(tournament_id) WHERE reverted_at IS NULL;
+      CREATE TABLE IF NOT EXISTS prize_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        release_id INTEGER NOT NULL REFERENCES prize_releases(id),
+        tournament_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        place TEXT NOT NULL CHECK(place IN ('1','2','3','mvp')),
+        registration_id INTEGER,
+        share_bp INTEGER NOT NULL CHECK(share_bp BETWEEN 1 AND 10000),
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reverted_at TEXT,
+        UNIQUE(release_id,discord_id,place)
+      );
+      CREATE INDEX IF NOT EXISTS prize_payouts_user ON prize_payouts(discord_id,reverted_at);`)
   }
 ]);
 

@@ -10,7 +10,7 @@
  * - Saque: a mesma fila dos afiliados (referrals.requestWithdrawal → /admin/afiliados), paga à
  *   mão pela organização. Saldo único: referrals.balance soma ganhos + depósitos − saques.
  * - No teste local (BH_PAGAMENTO_SIMULADO=1, fora de produção) o depósito entra na hora.
- * O histórico de partidas é só informação: prêmio de campeonato continua pago pela organização.
+ * Pr\u00eamio de campeonato: a organiza\u00e7\u00e3o libera pelo painel (senha do Cofre) e ele cai no saldo (src/premios.js).
  */
 const store=require("./store");
 const referrals=require("./referrals");
@@ -180,7 +180,7 @@ function matches(discordId,limit=40){
     ORDER BY t.starts_at DESC,t.id DESC LIMIT ?`,String(discordId),Number(limit));
   return rows.map(x=>{
     const fee=x.paid_at?Number(x.pay_cents)||0:0;
-    let result="Inscrito",tone="wait",prize=0,place=null;
+    let result="Inscrito",tone="wait",prize=0,place=null,paidPrize=false;
     if(x.status==="cancelled"||x.reg_status==="cancelled"||x.reg_status==="refused"){result="Cancelado";tone="off";}
     else{
       const table=store.standings(x.tid);
@@ -196,11 +196,14 @@ function matches(discordId,limit=40){
           const tits=Number(store.row("SELECT COUNT(*) n FROM squad_members WHERE room_id=? AND reserve=0",x.room_id).n);
           prize=Math.round(p*sharePct(x,String(discordId),tits)/100);
         }
+        // Pr\u00eamio j\u00e1 pago pela carteira: mostra o valor que caiu de verdade.
+        const credited=require("./premios").paidFor(discordId,x.tid);
+        if(credited){prize=credited;paidPrize=true;}
       }else if(played){result=`Em andamento · ${place}º agora`;tone="live";}
       else if(final){result="Sem resultado";tone="lost";}
     }
     return {tournamentId:x.tid,title:x.title,game:gameName(x.game_id),startsAt:x.starts_at,result,tone,place,
-      fee,prize,net:prize-fee};
+      fee,prize,paidPrize,net:prize-fee};
   });
 }
 

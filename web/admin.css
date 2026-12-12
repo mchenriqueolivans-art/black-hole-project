@@ -722,3 +722,15 @@ form.is-steps [data-camp-step="3"]>*,form.is-steps [data-camp-step="5"]>*{grid-c
 .bh-api-rules{margin:.4rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.4rem;color:#c9c3d8;font-size:.9rem}
 .bh-api-ok{color:#86efac;font-weight:800}.bh-api-no{color:#fca5a5;font-weight:800}
 .bh-table tr.is-off{opacity:.55}
+
+/* Pagamento do prêmio pela carteira (12 Dez 2026). */
+.bh-prz{margin-top:1rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:.7rem}
+.bh-prz-state{margin:0;color:#d9d3e8}
+.bh-prz.is-paid .bh-prz-state{color:#86efac}
+.bh-prz-table td small{display:block;color:#9a93ad;font-size:.78rem}
+.bh-prz-skip{margin:0;padding-left:1.1rem;color:#fcd34d;font-size:.88rem}
+.bh-prz-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.7rem}
+.bh-prz-form .bh-field{margin:0;min-width:200px}
+.bh-prz-form .bh-field span{display:block;font-size:.8rem;color:#b9b2cc;margin-bottom:.3rem}
+.bh-prz-undo summary{cursor:pointer;color:#fca5a5;font-weight:700}
+.bh-prz-undo[open] .bh-prz-form{margin-top:.7rem}

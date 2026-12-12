@@ -78,7 +78,7 @@
       var mid=el("span","bh-wallet-mid");mid.appendChild(el("b",null,m.title));
       var sub=el("span","bh-wallet-sub");sub.appendChild(el("span","bh-wallet-res",m.result));sub.appendChild(el("span",null," · "+m.game));mid.appendChild(sub);
       var val=el("b","bh-wallet-val "+(m.net>0?"is-plus":m.net<0?"is-minus":"is-zero"),signed(m.net));
-      var tip=[];if(m.fee)tip.push("inscrição − "+brl(m.fee));if(m.prize)tip.push("prêmio + "+brl(m.prize));if(tip.length)val.title=tip.join(" · ");
+      var tip=[];if(m.fee)tip.push("inscrição − "+brl(m.fee));if(m.prize)tip.push((m.paidPrize?"prêmio pago na carteira + ":"prêmio + ")+brl(m.prize));if(tip.length)val.title=tip.join(" · ");
       row.appendChild(ic);row.appendChild(mid);row.appendChild(val);list.appendChild(row);
     });
     box.appendChild(list);

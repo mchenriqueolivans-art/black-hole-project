@@ -148,6 +148,8 @@ const pickTab=(list,wanted)=>list.some(([key])=>key===wanted)?wanted:list[0][0];
 // O servidor redireciona com ?ok=<código> (e &n=<queda>); aqui só códigos conhecidos viram texto.
 // Código desconhecido não mostra nada: o texto nunca vem da URL.
 const ADM_FLASH={
+  "premio-pago":"Pr\u00eamio pago: o valor j\u00e1 est\u00e1 na carteira de cada jogador.",
+  "premio-revertido":"Pagamento do pr\u00eamio revertido.",
   "criado":"Campeonato criado. Confira os dados e publique quando estiver pronto.",
   "todos-jogos":"Campeonatos de teste criados em todos os jogos, com inscrições abertas e modo teste ligado.",
   "todos-jogos-parcial":"Campeonatos de teste criados, mas alguns jogos ficaram como rascunho. Confira na lista.",
@@ -1187,7 +1189,7 @@ function adminTournament(t,session,wantedTab="",msg=null){
     ${ct.review||ct.pending?`<p class="bh-adm-note">${ct.pending?Number(ct.pending)+" reserva(s) aguardando pagamento. ":""}${ct.review?Number(ct.review)+" pagamento(s) em revisão: veja em Financeiro.":""}</p>`:""}
     ${statusControls(t,hidden,paidNotOpen,{forming,official,ct,regs})}
     ${isBracket(t)?"":require("./admin-sala").roundsTimeline(t,official)}
-    ${require("./admin-sala").prizeCard(t)}
+    ${require("./admin-sala").prizeCard(t,session)}
     ${showRoom?roomForm(t,hidden):""}
     ${reviewTeams(t,hidden,regs)}
     ${tournamentExtras(t,hidden,official)}`;

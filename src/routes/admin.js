@@ -18,7 +18,7 @@ const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/comecar","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/pontuacao/cronograma","/admin/oficial",
-  "/admin/produto","/admin/produto/ativar","/admin/api/chave","/admin/api/revogar","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
+  "/admin/produto","/admin/produto/ativar","/admin/api/chave","/admin/api/revogar","/admin/premio/liberar","/admin/premio/reverter","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -195,6 +195,12 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         await refreshAnnouncement(id);
         // Mata-mata não tem tela de quedas: volta para a gestão.
         return redirect(res,withOk("/admin/torneio/"+id+(mode==="andamento"&&t.format!=="mata-mata"?"/pontuacao":""),"reaberto"));
+      }
+      // Pr\u00eamio pela carteira (Fase 3): senha do Cofre, uma vez s\u00f3 (regras em src/premios.js).
+      if(u.pathname==="/admin/premio/liberar"||u.pathname==="/admin/premio/reverter"){
+        const P=require("../premios"),pw=String(form.get("senha")||"");
+        if(u.pathname==="/admin/premio/liberar"){P.release(id,sess.userId,pw,{guildId:config.guildId});return redirect(res,withOk("/admin/torneio/"+id,"premio-pago"));}
+        P.revert(id,sess.userId,pw,form.get("motivo"),{guildId:config.guildId});return redirect(res,withOk("/admin/torneio/"+id,"premio-revertido"));
       }
       if(u.pathname==="/admin/finalizar") {
         const t=store.tournamentInGuild(id,config.guildId);

@@ -180,9 +180,11 @@ function balance(discordId){
   // settle() antes: comissão vencida entra e reembolsada sai, em qualquer lugar que leia o saldo (saque, cofre, carteira).
   const hhMod=require("./afiliados-hh");hhMod.settle();
   const hh=hhMod.totals(discordId);
-  const available=earned+hh.released+deposits-requested-paid-spent;
+  // Pr\u00eamios de campeonato pagos pela carteira (dono, 2026-12-12): dinheiro da organiza\u00e7\u00e3o, sem car\u00eancia.
+  const prizes=require("./premios").totalFor(discordId);
+  const available=earned+hh.released+prizes+deposits-requested-paid-spent;
   const heldAll=held+heldHH+heldInvite;
-  return {earned,commissions:hh.released,pending:hh.pending,deposits,requested,paid,spent,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
+  return {earned,commissions:hh.released,prizes,pending:hh.pending,deposits,requested,paid,spent,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
 }
 
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */
