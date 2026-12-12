@@ -1059,12 +1059,19 @@ function eventFields(v,{isNew=false,regLocked=false,maxRound=0}={}){
   const typeInput=lock?typeSelect(v.category,game):typeSelect(v.category,undefined,genre);
   const rounds=Math.max(0,Number(maxRound)||0);
   const prizesOpen=!isNew&&(["first","second","third","mvp"].some(k=>!isDefaultPrize(v[k]))||!!String(v.banner||"").trim());
-  return `<fieldset class="bh-adm-fset"><legend>1. O básico</legend>
+  const step=n=>isNew?' data-camp-step="'+n+'"':"";
+  const prizeFields=`<div class="bh-adm-prizes">
+        ${field("Prêmio 1º",'<input class="bh-input" name="first"'+val(v.first)+'>')}
+        ${field("Prêmio 2º",'<input class="bh-input" name="second"'+val(v.second)+'>')}
+        ${field("Prêmio 3º",'<input class="bh-input" name="third"'+val(v.third)+'>')}
+        ${field("Prêmio MVP",'<input class="bh-input" name="mvp"'+val(v.mvp)+'>')}
+      </div>`;
+  return `<fieldset class="bh-adm-fset"${step(1)}><legend>1. O básico</legend>
       ${field("Nome do campeonato",'<input class="bh-input" name="title" required minlength="2" maxlength="80" placeholder="Ex.: VOID CUP · Abertura"'+(v.title?val(v.title):"")+'>')}
       ${field("Jogo",gameInput,lock?LOCK_HINT:"")}
       ${field("Início (horário da Bahia)",'<input class="bh-input" name="starts_at" type="datetime-local" required'+(v.starts?val(v.starts):"")+(isNew?' min="'+h(require("../../src/security").inputDateTime(new Date()))+'"':"")+'>')}
     </fieldset>
-    <fieldset class="bh-adm-fset"><legend>2. Times e formato</legend>
+    <fieldset class="bh-adm-fset"${step(2)}><legend>2. Times e formato</legend>
       ${field("Tipo (aparece na página do jogo)",typeInput,"Cada jogo tem os seus tipos. Eliminatória, Contra Squad e Duelo usam Mata-mata; Por quedas usa Por quedas.")}
       ${field("Exclusivo para guildas assinantes",`<select class="bh-input" name="exclusive_tier">${[["","Não: aberto para todos"],["pro","Sim: só guildas do plano Pro"]].map(([m,l])=>opt(m,l,v.exclusive==="elite"?"pro":v.exclusive||"")).join("")}</select>`,"Só entra quem está numa guilda do jogo com o plano Pro.")}
       ${fieldWrap("data-camp-format","Formato da chave",`<select class="bh-input" name="format">${FORMATS.map(([m,l])=>opt(m,l,v.format||"quedas")).join("")}</select>`,"Por quedas: os squads jogam juntos e somam pontos. Mata-mata: um contra um, quem perde sai.")}
@@ -1075,13 +1082,13 @@ function eventFields(v,{isNew=false,regLocked=false,maxRound=0}={}){
       ${field("Inscrição (R$)",'<input class="bh-input" name="fee" type="number" min="0" max="100000" step="0.01" required'+val(v.fee)+ro+'>',
         lock?LOCK_HINT:isNew?"R$ 0,00: gratuito. Acima de zero: fica como rascunho pago, sem cobrança, até o Mercado Pago ser homologado.":"Eventos pagos não abrem enquanto o Mercado Pago estiver desligado.")}
     </fieldset>
-    <details class="bh-flow-more bh-adm-fset-more"${prizesOpen?" open":""}><summary>Prêmios e extras (opcional)</summary><div class="bh-flow-more-body">
-      <div class="bh-adm-prizes">
-        ${field("Prêmio 1º",'<input class="bh-input" name="first"'+val(v.first)+'>')}
-        ${field("Prêmio 2º",'<input class="bh-input" name="second"'+val(v.second)+'>')}
-        ${field("Prêmio 3º",'<input class="bh-input" name="third"'+val(v.third)+'>')}
-        ${field("Prêmio MVP",'<input class="bh-input" name="mvp"'+val(v.mvp)+'>')}
-      </div>
+    ${isNew?`<fieldset class="bh-adm-fset" data-camp-step="3" data-camp-sched-step><legend>3. Cronograma das quedas</legend>
+      <p class="bh-hint">Horário (da Bahia) e mapa de cada queda. Dá para ajustar depois em Quedas e placar.</p>
+      <div class="bh-adm-sched" data-camp-sched></div>
+    </fieldset>
+    <fieldset class="bh-adm-fset" data-camp-step="4"><legend>4. Premiação</legend>${prizeFields}</fieldset>`:""}
+    <details class="bh-flow-more bh-adm-fset-more"${prizesOpen||isNew?" open":""}${isNew?' data-camp-step="4"':""}><summary>${isNew?"Extras (opcional)":"Prêmios e extras (opcional)"}</summary><div class="bh-flow-more-body">
+      ${isNew?"":prizeFields}
       ${field("Regras de veículos (opcional)",'<input class="bh-input" name="vehicle"'+val(v.vehicle)+'>')}
       ${field("Banner HTTPS (opcional)",'<input class="bh-input" name="banner" placeholder="https://..."'+(v.banner?val(v.banner):"")+'>')}
     </div></details>`;
@@ -1101,10 +1108,11 @@ function adminTournamentNew(session,base=null){
   const note=b?'<p class="bh-adm-note bh-adm-note--info">Copiamos tudo de <b>'+h(b.title)+'</b>. Confira a data e crie: ele nasce como rascunho, ninguém vê até você publicar.</p>':"";
   const content=note+panel("Dados do campeonato",`<form class="bh-admin-form" method="post" action="/admin/criar" data-camp-form data-camp-new="1">${csrf(session)}
       ${eventFields(v,{isNew:true})}
+      <fieldset class="bh-adm-fset" data-camp-step="5"><legend>5. Revisar e criar</legend><div class="bh-adm-review" data-camp-review></div>
       ${b?"":'<label class="bh-adm-check bh-adm-check--test"><input type="checkbox" name="todos_jogos" value="1"><span><b>Publicar em todos os jogos ao mesmo tempo (teste)</b><small>Cria um campeonato igual em cada um dos '+require("../../src/games").GAMES.length+' jogos, já com inscrições abertas e modo teste ligado. O tipo e a chave ficam no padrão de cada jogo.</small></span></label>'}
       ${copyRules?'<input type="hidden" name="regras_de" value="'+Number(b.id)+'"><label class="bh-adm-check"><input type="checkbox" name="copiar_regras" value="1" checked><span>Copiar as regras de pontuação</span></label>':""}
       <div class="bh-adm-form-actions">${c.button({label:"Criar campeonato",type:"submit"})}${c.button({label:"Cancelar",variant:"ghost",href:"/admin/campeonatos"})}</div>
-      ${campSummary}</form>`,
+      ${campSummary}</fieldset></form>`,
     {hint:"Ele nasce como rascunho: ninguém vê até você publicar. No Resumo, clique em Publicar e abrir inscrições."});
   const scripts=["ui/admin-campeonato.js"];
   if(b)return shell(session,"new",{title:"Nova edição",pageTitle:"Nova edição · "+b.title,lead:"Mesmos dados da edição anterior. Ajuste o que mudou e crie.",

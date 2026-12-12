@@ -842,6 +842,25 @@ test("P5: Nova edição copia as regras de pontuação personalizadas e nasce co
   assert.equal(Number(t2.kills_multiplier),1);assert.notEqual(t2.scoring_rules,base0.scoring_rules);
 });
 
+test("criar em passos grava o cronograma de cada queda e aparece na sala de controle (12 Dez)",async()=>{
+  const sOrg=admin(org,"Org");
+  const page=await (await get("/admin/campeonatos/novo",sOrg)).text();
+  for(const n of ["1","2","3","4","5"])assert.ok(page.includes('data-camp-step="'+n+'"'),"passo "+n);
+  const bad=await postForm("/admin/criar",sOrg,{csrf:sOrg.csrf,title:"Copa Hor\u00e1rio Ruim",game:"free-fire",starts_at:"2027-10-02T20:00",mode:"squad",team_size:"4",
+    capacity:"8",fee:"0",format:"quedas",rounds:"2",when_1:"amanh\u00e3"});
+  assert.ok(!store.tournaments().some(t=>t.title==="Copa Hor\u00e1rio Ruim"),"hor\u00e1rio inv\u00e1lido n\u00e3o cria nada ("+bad.status+")");
+  const r=await postForm("/admin/criar",sOrg,{csrf:sOrg.csrf,title:"Copa Cronograma",game:"free-fire",starts_at:"2027-10-02T20:00",mode:"squad",team_size:"4",
+    capacity:"8",fee:"0",format:"quedas",rounds:"2",when_1:"2027-10-02T20:00",map_1:"Bermuda",when_2:"2027-10-02T20:30",map_2:""});
+  assert.equal(r.status,302);
+  const id=Number(/\/admin\/torneio\/(\d+)/.exec(r.headers.get("location"))[1]);
+  const rounds=store.roundsForTournament(id);
+  assert.equal(rounds[0].scheduled_at,"2027-10-02T20:00");assert.equal(rounds[0].map_name,"Bermuda");
+  assert.equal(rounds[1].scheduled_at,"2027-10-02T20:30");assert.equal(rounds[1].map_name,"Livre");
+  const resumo=await (await get("/admin/torneio/"+id,sOrg)).text();
+  assert.match(resumo,/bh-sala-q[^]*Bermuda/,"linha do tempo mostra o mapa");
+  assert.match(resumo,/bh-sala--prize/,"cart\u00e3o da premia\u00e7\u00e3o");
+});
+
 /** Campos que o navegador enviaria do formulário (inputs com name e a opção marcada de cada select com name). */
 function formFields(html,action){
   const start=html.indexOf('action="'+action+'"');
@@ -865,7 +884,7 @@ test("P6: Criar em blocos, com o script, data já preenchida e sem estilo inline
   const html=await (await get("/admin/campeonatos/novo",sOrg)).text();
   assert.ok(html.includes("ui/admin-campeonato.js"),"script do formulário");
   assert.ok(html.includes("<legend>1. O básico</legend>")&&html.includes("<legend>2. Times e formato</legend>"),"blocos");
-  assert.ok(html.includes("Prêmios e extras (opcional)")&&!/bh-adm-fset-more" open/.test(html),"prêmios recolhidos na criação");
+  assert.ok(html.includes("<legend>4. Premia\u00e7\u00e3o</legend>")&&html.includes("Extras (opcional)"),"premia\u00e7\u00e3o virou um passo na cria\u00e7\u00e3o (12 Dez)");
   assert.ok(html.includes("data-camp-form")&&html.includes("data-camp-summary")&&html.includes("data-camp-format")&&html.includes("data-camp-rounds"));
   assert.ok(!html.includes("/campeonato publicar"));
   assert.doesNotMatch(html,/ style="/,"sem inline (CSP)");

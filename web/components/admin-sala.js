@@ -28,7 +28,7 @@ function roundsTimeline(t,official){
   const started=t.status==="closed",finished=Boolean(official.published);
   const cards=metas.map(r=>{
     const no=Number(r.round_no),pub=done.get(no),m=counts.get(no);
-    const [state,label]=roundState(r,{official:Boolean(pub),launched:Boolean(m&&m.n),isNext:no===nextNo});
+    const [state,label]=roundState(r,{official:Boolean(pub),launched:Boolean(m&&m.n),isNext:started&&no===nextNo});
     const when=r.scheduled_at?fmtRoundTime(r.scheduled_at):"Sem horário";
     const map=r.map_name&&r.map_name!=="Livre"?r.map_name:"Mapa livre";
     const src=m&&m.n?SRC[m.src]||"Manual":"";

@@ -694,3 +694,23 @@
 .bh-sala-prizes li[data-p="1"]{border-color:rgba(250,204,21,.45)}.bh-sala-prizes li[data-p="1"] b{color:#facc15}
 .bh-sala-prizes li[data-p="2"]{border-color:rgba(203,213,225,.35)}.bh-sala-prizes li[data-p="3"]{border-color:rgba(217,119,6,.4)}.bh-sala-prizes li[data-p="mvp"]{border-color:rgba(249,168,212,.35)}
 @media (max-width:760px){.bh-sala-q{grid-template-columns:34px minmax(0,1fr) auto}.bh-sala-q-src{display:none}.bh-sala-q-act{grid-column:1/-1;justify-self:stretch}.bh-sala-q-act .bh-btn{width:100%}.bh-sala-prizes{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-sala-head{flex-direction:column;align-items:flex-start}}
+
+/* Criar campeonato em passos (12 Dez 2026). */
+.bh-camp-steps{list-style:none;margin:0 0 1rem;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4rem}
+.bh-camp-steps li{display:flex;align-items:center;gap:.5rem;padding:.6rem .7rem;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);cursor:pointer;color:#9d95b5;font-size:.82rem}
+.bh-camp-steps li span{display:grid;place-items:center;width:24px;height:24px;flex:none;border-radius:50%;background:rgba(255,255,255,.07);font-weight:900;font-size:.75rem}
+.bh-camp-steps li b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-camp-steps li[data-state="now"]{color:#fff;border-color:rgba(167,139,250,.6);background:rgba(167,139,250,.12)}
+.bh-camp-steps li[data-state="now"] span{background:#a78bfa;color:#0b0712}
+.bh-camp-steps li[data-state="done"]{color:#d9ccff}.bh-camp-steps li[data-state="done"] span{background:rgba(34,197,94,.25);color:#86efac}
+.bh-camp-stepbar{display:flex;justify-content:space-between;gap:.6rem;margin-top:1rem}
+.bh-camp-stepbar [data-camp-next]{margin-left:auto}
+.bh-adm-sched{display:flex;flex-direction:column;gap:.5rem}
+.bh-adm-sched-row{display:grid;grid-template-columns:90px minmax(0,1fr) minmax(0,1fr);gap:.7rem;align-items:end;padding:.6rem .8rem;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.06)}
+.bh-adm-sched-row b{align-self:center}.bh-adm-sched-row label{display:flex;flex-direction:column;gap:.25rem}.bh-adm-sched-row label span{font-size:.72rem;color:#9d95b5}
+.bh-adm-review dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:.45rem 1rem;margin:0 0 1rem;padding:1rem 1.1rem;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07)}
+.bh-adm-review dt{color:#9d95b5;font-size:.82rem}.bh-adm-review dd{margin:0;color:#fff;font-weight:600;overflow-wrap:anywhere}
+@media (max-width:760px){.bh-camp-steps{grid-template-columns:repeat(5,minmax(0,1fr))}.bh-camp-steps li b{display:none}.bh-camp-steps li{justify-content:center}.bh-adm-sched-row{grid-template-columns:1fr}.bh-adm-review dl{grid-template-columns:1fr}}
+form.is-steps [data-camp-step][hidden],.bh-camp-stepbar [hidden]{display:none!important}
+.bh-camp-steps,.bh-camp-stepbar{grid-column:1/-1;width:100%}
+form.is-steps [data-camp-step="3"]>*,form.is-steps [data-camp-step="5"]>*{grid-column:1/-1}

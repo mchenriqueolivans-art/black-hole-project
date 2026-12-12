@@ -229,7 +229,22 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
             }
           }catch(error){console.error("[nova edição] regras",error?.message);copy=null;}
         }
+        // Cronograma no passo a passo (dono, 12 Dez 2026): hor\u00e1rio e mapa de cada queda j\u00e1 na cria\u00e7\u00e3o.
+        // Conferido ANTES de criar (formato e n\u00famero de quedas); gravado depois, cada queda no seu try/catch.
+        const sched=[];
+        const nRounds=Math.max(1,Math.min(50,Number(form.get("rounds"))||0));
+        for(let i=1;i<=nRounds;i++){
+          const when=String(form.get("when_"+i)||"").trim(),map=String(form.get("map_"+i)||"").trim();
+          if(!when&&!map)continue;
+          if(when&&!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when)) throw new Error("Hor\u00e1rio da Queda "+i+" inv\u00e1lido: informe data e hora.");
+          if(map.length>50) throw new Error("Mapa da Queda "+i+" muito longo.");
+          sched.push({round:i,when,map});
+        }
         const event=store.createTournament(data);
+        if(event.format!=="mata-mata")for(const q of sched){
+          try{store.editRound(event.id,q.round,{label:"Queda "+q.round,mapName:q.map||"Livre",status:"scheduled",scheduledAt:q.when},sess.userId);}
+          catch(error){console.error("[criar] cronograma",q.round,error?.message);}
+        }
         if(copy){
           try{store.editScoring(event.id,copy,sess.userId);}catch(error){console.error("[nova edição] regras",error?.message);}
         }
