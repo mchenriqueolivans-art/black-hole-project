@@ -803,3 +803,6 @@ form.is-steps .bh-cn-basic,form.is-steps .bh-cf,form.is-steps .bh-pz,form.is-ste
 .bh-pz-card input{text-align:center;font-weight:800}
 .bh-pz-hint{margin-top:.4rem}
 @media (max-width:900px){.bh-pz-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-pz-card.is-gold{transform:none}}
+
+/* Campeonatos limpo (12 Dez 2026): links para Finalizados e Todos embaixo dos cart\u00f5es. */
+.bh-cl-more{margin-top:18px}

@@ -160,7 +160,8 @@
   function applyBanner(){
     if(!banner)return;
     var own=mode()==="proprio";up.hidden=!own;
-    if(!own){bannerIn.value="";showBanner(game&&arts[game.value]||"");}
+    var c=chosen(),a=game&&arts[game.value]||{};
+    if(!own){bannerIn.value="";showBanner(a[c?c.value:"quedas"]||a.quedas||"");}
     else showBanner(bannerIn.value||"");
   }
   if(file)file.addEventListener("change",function(){
@@ -224,7 +225,7 @@
     var gameName=game&&game.selectedIndex>=0?game.options[game.selectedIndex].textContent:"";
     var c=chosen(),fname=c?c.closest(".bh-cf-card").querySelector("b").textContent:"";
     var lines=[["Nome",get("title")],["Jogo",gameName],["Início",short(get("starts_at"))],
-      ["Banner",bannerIn&&bannerIn.value?"Enviado":"Padrão do jogo"],
+      ["Banner",bannerIn&&bannerIn.value?"Enviado":"Padrão do site"],
       ["Formato",fname+(isBracket()||isFlash()?"":" · "+nRounds()+(nRounds()===1?" queda":" quedas"))],
       ["Fases",isElim()?(get("advance")?"Passam "+get("advance").split(/[\s,;]+/).filter(Boolean).join(", ")+" até a Final":"Passa a metade a cada queda até a Final"):isPro()?"Quedas por pontos · top 4 na chave (1º x 4º, 2º x 3º) · final":""],
       ["Times",get("capacity")+" vagas · "+get("team_size")+" por equipe"],
@@ -263,7 +264,7 @@
   form.addEventListener("change",function(e){
     var t=e.target;
     if(t===game){applyFormat();applyBanner();}
-    else if(t.name==="modalidade"){applyFormat();}
+    else if(t.name==="modalidade"){applyFormat();applyBanner();}
     else if(t.name==="banner_mode")applyBanner();
     else if(t===rounds&&sched)buildSched();
   });

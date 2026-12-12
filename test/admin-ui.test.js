@@ -70,7 +70,7 @@ test("dashboard novo: design system, criar campeonato e lista de eventos",async(
   assert.doesNotMatch(html,/Olá, /,"texto do topo sem o nome (nomes com símbolo ficavam estranhos)");
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   assert.doesNotMatch(html,/ style="/,"sem inline (CSP)");
-  const list=await (await get("/admin/campeonatos",sOrg)).text();
+  const list=await (await get("/admin/campeonatos?filtro=todos",sOrg)).text();
   assert.match(list,/Copa de Gestão/,"lista o campeonato");assert.ok(!list.includes('action="/admin/criar"'));
   // P5: aqui ainda não há campeonato pago nem dinheiro: sem colunas de dinheiro e o stat vira "em andamento".
   assert.ok(!list.includes(">Bruto</th>")&&!list.includes(">Pendentes</th>"),"sem colunas de dinheiro zeradas");
@@ -213,7 +213,7 @@ test("P1: o selo mostra a fase real (em andamento, queda da vez, finalizado) e n
     assert.ok(!html.includes("Inscrições encerradas"),url+": sem o selo que mente");
     assert.doesNotMatch(html,/ style="/);
   }
-  const list=await (await get("/admin/campeonatos",sOrg)).text();
+  const list=await (await get("/admin/campeonatos?filtro=todos",sOrg)).text();
   assert.ok(list.includes("Em andamento · Queda 1 de 3"),"lista de campeonatos também mostra a fase real");
   const ok=await postForm("/admin/pontuacao/queda",sOrg,{csrf:sOrg.csrf,id:String(t.id),round:"1",["placement_"+regs[0].id]:"1",["kills_"+regs[0].id]:"3",["placement_"+regs[1].id]:"2",["kills_"+regs[1].id]:"1"});
   assert.equal(ok.status,302);
@@ -746,11 +746,17 @@ test("P5: lista com filtros, próximo passo de cada campeonato e alertas",async(
     startsAt:new Date(Date.now()+3*3600000).toISOString(),mode:"squad",teamSize:1,capacity:8,feeCents:0,rounds:2});
   store.updateStatus(soon.id,"open",org);
 
-  const list=await (await get("/admin/campeonatos",sOrg)).text();
-  assert.match(list,/<a href="\/admin\/campeonatos" aria-current="page">Ativos \(\d+\)<\/a>/,"pílula Ativos marcada");
-  assert.match(list,/Finalizados \(\d+\)/);assert.match(list,/Todos \(\d+\)/);
-  assert.ok(list.includes("Campeonatos ativos"),"título do painel acompanha o filtro");
-  assert.ok(list.includes("Copa Lista Viva")&&!list.includes("Copa Encerrada P5"),"finalizado fora do padrão");
+  // Ativos (dono, 12 Dez: "clean"): s\u00f3 cart\u00f5es, sem n\u00fameros nem tabela; links para Finalizados e Todos.
+  const clean=await (await get("/admin/campeonatos",sOrg)).text();
+  assert.ok(clean.includes("Campeonatos ativos")&&clean.includes("bh-cl-card"),"cart\u00f5es dos ativos");
+  assert.ok(!clean.includes('<table class="bh-table"')&&!clean.includes("bh-adm-stats"),"sem tabela e sem n\u00fameros");
+  assert.ok(clean.includes("Copa Lista Viva")&&clean.includes("Copa Logo Mais")&&!clean.includes("Copa Encerrada P5"),"finalizado fora do padr\u00e3o");
+  assert.match(clean,/href="\/admin\/campeonatos\?filtro=finalizados">Finalizados \(\d+\)/);
+  assert.ok(clean.includes("começa em menos de 24 h sem senha da sala"),"alerta continua nos ativos");
+  assert.doesNotMatch(clean,/ style="/);
+  const list=await (await get("/admin/campeonatos?filtro=todos",sOrg)).text();
+  assert.match(list,/aria-current="page">Todos \(\d+\)<\/a>/,"pílula Todos marcada");
+  assert.match(list,/Finalizados \(\d+\)/);assert.match(list,/Ativos \(\d+\)/);
   assert.ok(list.includes('href="/admin/torneio/'+live.id+'/pontuacao?queda=1"')&&list.includes("Lançar Queda 1"),"próximo passo do em andamento");
   assert.ok(list.includes('href="/admin/torneio/'+soon.id+'#conferir-times"'),"inscrições abertas: conferir times");
   const rowsHtml=list.slice(list.indexOf('<table class="bh-table"'));

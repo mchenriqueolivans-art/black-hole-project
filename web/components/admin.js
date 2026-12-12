@@ -515,12 +515,12 @@ function campLiveBoard(list){
       if(phase==="live"&&pub){try{const L=require("../../src/cup-center").build(t.id).summary.leader;if(L)leader=`<li><span>L\u00edder</span><b>${h(L.name)} \u00b7 ${Number(L.points)} pts</b></li>`;}catch{}}
     }else progress='<p class="bh-cl-k">Chave (mata-mata)</p>';
     return `<article class="bh-cl-card" data-phase="${phase}">
-      <div class="bh-cl-art">${art(t)?`<img src="${h(art(t))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}<span class="bh-cl-tag">${phase==="live"?"\u25cf Em andamento":"Inscri\u00e7\u00f5es abertas"}</span></div>
+      <div class="bh-cl-art">${art(t)?`<img src="${h(art(t))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}<span class="bh-cl-tag">${phase==="live"?"\u25cf Em andamento":phase==="draft"?"Rascunho":"Inscri\u00e7\u00f5es abertas"}</span></div>
       <div class="bh-cl-body"><p class="bh-cl-game">${h(gameName(t))} \u00b7 #${id}</p><h3>${h(t.title)}</h3>${progress}
         <ul class="bh-cl-facts"><li><span>Times</span><b>${Number(ct.confirmed)}/${Number(t.capacity)}</b></li><li><span>In\u00edcio</span><b>${h(fmtDayTime(t.starts_at))}</b></li>${next}${leader}</ul>
         <div class="bh-cl-actions">${c.button({label:"Abrir painel",href:"/admin/torneio/"+id})}${bracket?"":c.button({label:"Quedas e placar",variant:"ghost",href:"/admin/torneio/"+id+"/pontuacao"})}</div></div></article>`;
   };
-  return `<section class="bh-cl" aria-label="Em andamento"><div class="bh-cl-head"><h2>Em andamento</h2><span>${list.length}</span></div><div class="bh-cl-grid">${list.map(card).join("")}</div></section>`;
+  return `<section class="bh-cl" aria-label="Campeonatos ativos"><div class="bh-cl-head"><h2>Campeonatos ativos</h2><span>${list.length}</span></div><div class="bh-cl-grid">${list.map(card).join("")}</div></section>`;
 }
 /** /admin/campeonatos — área de campeonatos: números, o que pede atenção e a lista (?filtro=ativos|finalizados|todos). */
 function adminTournaments(session,wantedFilter="",msg=null){
@@ -572,8 +572,16 @@ function adminTournaments(session,wantedFilter="",msg=null){
     :filter==="ativos"?"Nenhum campeonato ativo. Crie um em Novo campeonato.":filter==="finalizados"?"Nenhum campeonato finalizado ainda.":"Nenhum campeonato ainda.";
   const {config}=require("../../src/config");
   const panelTitle=LIST_FILTERS.find(([key])=>key===filter)[2];
-  const liveBoard=filter!=="ativos"?"":campLiveBoard(rows.filter(r=>r.phase==="live"||r.phase==="open").sort((a,b)=>PHASE_ORDER[a.phase]-PHASE_ORDER[b.phase]||byStart(a,b)));
-  const content=`${liveBoard}<div class="bh-adm-stats">
+  // Vis\u00e3o limpa (dono, 12 Dez 2026: "remove essa parte pra ficar clean"): em Ativos s\u00f3 os cart\u00f5es,
+  // sem n\u00fameros nem tabela; Finalizados e Todos continuam com a lista completa.
+  if(filter==="ativos"){
+    const links=`<nav class="bh-adm-pills bh-cl-more" aria-label="Outras listas"><a href="/admin/campeonatos?filtro=finalizados">Finalizados (${counts.finalizados})</a><a href="/admin/campeonatos?filtro=todos">Todos (${counts.todos})</a></nav>`;
+    const board=campLiveBoard(active)||`<p class="bh-adm-empty">${h(empty)}</p>`;
+    const content=`${attention?panel("Pede aten\u00e7\u00e3o",`<ul class="bh-adm-alerts">${attention}</ul>`):""}${board}${links}`;
+    return shell(session,"events",{title:"Campeonatos",lead:"Criar, gerir inscri\u00e7\u00f5es, lan\u00e7ar resultados e publicar: tudo de campeonato fica aqui.",
+      actions:c.button({label:"Novo campeonato",href:"/admin/campeonatos/novo"}),flash:flashHtml(msg),content});
+  }
+  const content=`<div class="bh-adm-stats">
       ${stat(events.length,"campeonatos")}${stat(open,"com inscrições abertas")}${stat(data.confirmed,"inscrições confirmadas")}${showMoney?stat(money(data.revenue),"receita bruta registrada"):stat(live,"em andamento")}
     </div>
     ${attention?panel("Pede atenção",`<ul class="bh-adm-alerts">${attention}</ul>`):""}
@@ -1157,7 +1165,9 @@ function newCampFields(v){
   const val=x=>' value="'+h(x==null?"":String(x))+'"';
   const types=require("../../src/tournament-types");
   const genres={},arts={};
-  for(const g of GAMES){genres[g.id]=types.genreOf(g.id);try{arts[g.id]=assetUrl(require("./game").typeArt(g.id,"",""));}catch{arts[g.id]="";}}
+  // Banner padr\u00e3o = a mesma arte que o site mostra no cart\u00e3o do campeonato (jogo + formato), dono 12 Dez 2026.
+  for(const g of GAMES){genres[g.id]=types.genreOf(g.id);arts[g.id]={};
+    for(const x of CAMP_FORMATS){try{arts[g.id][x.id]=assetUrl(require("./game").typeArt(g.id,x.category||"",x.format||"quedas"));}catch{arts[g.id][x.id]="";}}}
   // Cart\u00e3o marcado: o do tipo salvo no estilo do jogo; sen\u00e3o, pela chave (mata-mata no BR = Contra Squad).
   const genre=v.game?types.genreOf(v.game):"br";
   const mine=CAMP_FORMATS.filter(x=>x.genre===genre&&!x.soon);
@@ -1171,9 +1181,9 @@ function newCampFields(v){
   return `<fieldset class="bh-adm-fset bh-cn-basic" data-camp-step="1"><legend>1. O b\u00e1sico</legend>
       ${field("Jogo",gameSelect(v.game||""))}
       <div class="bh-field bh-cn-banner" data-camp-banner data-arts="${h(JSON.stringify(arts))}" data-genres="${h(JSON.stringify(genres))}"><label>Banner</label>
-        <div class="bh-cn-banner-box"><img alt="" data-camp-banner-img hidden><span class="bh-cn-banner-empty" data-camp-banner-empty>Escolha o jogo para ver o banner padr\u00e3o</span></div>
+        <div class="bh-cn-banner-box"><img alt="" data-camp-banner-img hidden><span class="bh-cn-banner-empty" data-camp-banner-empty>Escolha o jogo para ver o banner padr\u00e3o do site</span></div>
         <div class="bh-cn-banner-opts" role="radiogroup" aria-label="Banner">
-          <label><input type="radio" name="banner_mode" value="padrao" checked> Usar o padr\u00e3o do jogo</label>
+          <label><input type="radio" name="banner_mode" value="padrao" checked> Usar o padr\u00e3o do site</label>
           <label><input type="radio" name="banner_mode" value="proprio"> Enviar meu banner</label>
         </div>
         <div class="bh-cn-banner-up" data-camp-banner-up hidden><input class="bh-input" type="file" accept="image/png,image/jpeg,image/webp" data-camp-banner-file><p class="bh-hint" data-camp-banner-msg>PNG, JPEG ou WebP, at\u00e9 8 MB. Formato largo (ex.: 1600\u00d7600).</p></div>
