@@ -99,7 +99,7 @@ function hermesPane(session,{payOn,error,max=null,hhCode=""}){
         ${hhCode&&session?`<p class="bh-st-hascode">Código <b>@${h(hhCode)}</b> aplicado no checkout</p>`:""}
         <div class="bh-st-actions">${actions}</div>
         <p class="bh-hx-safe">${svg("lock",15)} Ativação automática · 1 PC por licença</p>
-        <a class="bh-st-terms" href="/hermes/termos">Termos de uso e reembolso</a>
+        <a class="bh-st-terms" href="/otimizador/termos">Termos de uso e reembolso</a>
       </div>
     </div>
   </div>`;

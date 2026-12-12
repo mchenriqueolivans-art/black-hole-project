@@ -140,7 +140,7 @@ test("link /hh e loja: guarda o código, preenche o campo, mostra o MAX e a comp
   try{
     const aff=user("streamer.top"),code=hh.codeOf(aff);
     let r=await fetch(base+"/hh/@"+code,{redirect:"manual"});
-    assert.equal(r.status,302);assert.equal(r.headers.get("location"),"/hermes");
+    assert.equal(r.status,302);assert.equal(r.headers.get("location"),"/otimizador");
     const set=r.headers.get("set-cookie")||"";
     assert.match(set,new RegExp("bh_hh="+code.replace(".","\.")));
     assert.match(set,/bh_ref=[A-Z0-9]{6}/,"visitor ganha também o convite do mesmo dono");

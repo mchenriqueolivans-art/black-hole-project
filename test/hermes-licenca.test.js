@@ -266,10 +266,10 @@ test("instalador do site: página e termos abertos a todos; o arquivo pede login
   assert.match(anonPage,/Entrar com Discord para baixar/);assert.match(anonPage,/Versão 1\.0\.7/);assert.match(anonPage,new RegExp(hx2(whole)));
   const anon=await fetch(base+"/hermes/baixar/arquivo",{redirect:"manual"});
   assert.equal(anon.status,302,"sem login não baixa");
-  assert.equal(anon.headers.get("location"),"/entrar/discord?next="+encodeURIComponent("/hermes/baixar"));
+  assert.equal(anon.headers.get("location"),"/entrar/discord?next="+encodeURIComponent("/otimizador/baixar"));
 
   const who=signIn("6666666666666666666","Duda");
-  assert.match(await (await fetch(base+"/hermes/baixar",{headers:{Cookie:who.cookie}})).text(),/href="\/hermes\/baixar\/arquivo"/);
+  assert.match(await (await fetch(base+"/hermes/baixar",{headers:{Cookie:who.cookie}})).text(),/href="\/otimizador\/baixar\/arquivo"/);
   const got=await fetch(base+"/hermes/baixar/arquivo",{headers:{Cookie:who.cookie}});
   assert.equal(got.status,200);
   assert.match(got.headers.get("content-disposition"),/filename="HIDRA-Optimizer-1\.0\.7\.zip"/);

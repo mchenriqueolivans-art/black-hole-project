@@ -62,13 +62,13 @@ const semProtocolo=url=>url.replace(/^https?:\/\//,"").replace(/\/$/,"");
  * Para onde cada QR leva. Com código: tudo passa pelo convite. Sem código: direto.
  * Hermes: a página de apresentação /hermes (2026-12-06; antes ia direto aos planos da loja). Hidra AC: não é vendido, a página dele é /hidra.
  */
-const PRODUTO_DESTINO={hermes:"/hermes",hidra:"/hidra"};
+const PRODUTO_DESTINO={hermes:"/otimizador",hidra:"/hidra"};
 function destinos(origin,codigo){
   const via=(ir,direto)=>codigo?`${origin}/c/${codigo}${ir?`?ir=${ir}`:""}`:`${origin}${direto}`;
   const montar=(ir,direto,texto)=>({url:via(ir,direto),texto:semProtocolo(`${origin}${texto}`)});
   return {
     site:{aff:montar("","/",codigo?`/c/${codigo}`:"/"),site:montar("","/","/")},
-    hermes:{aff:montar("hermes",PRODUTO_DESTINO.hermes,codigo?`/c/${codigo}`:"/hermes"),site:{url:`${origin}${PRODUTO_DESTINO.hermes}`,texto:semProtocolo(`${origin}/hermes`)}},
+    hermes:{aff:montar("hermes",PRODUTO_DESTINO.hermes,codigo?`/c/${codigo}`:"/otimizador"),site:{url:`${origin}${PRODUTO_DESTINO.hermes}`,texto:semProtocolo(`${origin}/otimizador`)}},
     hidra:{aff:montar("hidra",PRODUTO_DESTINO.hidra,codigo?`/c/${codigo}`:"/hidra"),site:{url:`${origin}${PRODUTO_DESTINO.hidra}`,texto:semProtocolo(`${origin}/hidra`)}}
   };
 }

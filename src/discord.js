@@ -496,7 +496,7 @@ async function handleButton(i) {
   if(kind==="hermes"&&raw==="teste") {
     if(!(await require("./hidra-acesso").podeBaixar(i.user.id))) return i.reply({...ephemeral,content:require("./hermes-teste").SEM_ACESSO});
     return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar a versão de teste do HIDRA Optimizer.",components:[new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/hermes/teste/baixar`).setLabel("Baixar versão de teste").setEmoji("⬇️"))]});
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/otimizador/teste/baixar`).setLabel("Baixar versão de teste").setEmoji("⬇️"))]});
   }
   if(!["join","teams","ranking"].includes(kind)) return;
   const t=store.tournamentInGuild(Number(raw),i.guildId);

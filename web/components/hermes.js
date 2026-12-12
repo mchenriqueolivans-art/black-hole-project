@@ -26,7 +26,7 @@ const OG_IMAGE={file:"images/og-hermes.jpg",w:1200,h:630,alt:"HIDRA Optimizer, o
 const mb=bytes=>`${Math.round(Number(bytes)/1048576)} MB`;
 
 /**
- * /hermes/baixar — instalador oficial (3 Dez 2026). A página é aberta a todos; o arquivo (/hermes/baixar/arquivo)
+ * /hermes/baixar — instalador oficial (3 Dez 2026). A página é aberta a todos; o arquivo (/otimizador/baixar/arquivo)
  * pede login com Discord. O arquivo é o mesmo pacote da atualização automática (BlackHole.exe na raiz).
  */
 function downloadPage({session=null,pkg=null}={}){
@@ -34,8 +34,8 @@ function downloadPage({session=null,pkg=null}={}){
   const button=!pkg
     ?`<p class="bh-hm-flash" role="status">O instalador ainda não foi publicado. Volte em breve.</p>`
     :session
-      ?`<a class="bh-hm-btn" href="/hermes/baixar/arquivo" download><span>⬇ Baixar o HIDRA Optimizer</span></a>`
-      :`<a class="bh-hm-btn" href="/entrar/discord?next=${encodeURIComponent("/hermes/baixar")}">${DISCORD}<span>Entrar com Discord para baixar</span></a>`;
+      ?`<a class="bh-hm-btn" href="/otimizador/baixar/arquivo" download><span>⬇ Baixar o HIDRA Optimizer</span></a>`
+      :`<a class="bh-hm-btn" href="/entrar/discord?next=${encodeURIComponent("/otimizador/baixar")}">${DISCORD}<span>Entrar com Discord para baixar</span></a>`;
   return shell(`<section class="bh-hm-card">${LOGO()}
     <span class="bh-hm-eyebrow">HIDRA Optimizer</span>
     <h1>Baixar o instalador</h1>
@@ -47,9 +47,9 @@ function downloadPage({session=null,pkg=null}={}){
       <li><b>Entre com o Discord</b> no app. Para otimizar é preciso ter um plano ativo, e a licença fica ligada a 1 PC.</li>
     </ol>
     ${pkg?`<p class="bh-hm-note bh-hm-hash">Conferência do arquivo (SHA-256):<br><code>${h(pkg.sha256)}</code></p>`:""}
-    <p class="bh-hm-note">Antes de comprar, leia os <a href="/hermes/termos">termos de uso e a política de reembolso</a>. Planos na <a href="/loja#destaque">loja</a>.</p>
+    <p class="bh-hm-note">Antes de comprar, leia os <a href="/otimizador/termos">termos de uso e a política de reembolso</a>. Planos na <a href="/loja#destaque">loja</a>.</p>
   </section>`,"Baixar o HIDRA Optimizer","",{description:"Baixe o instalador oficial do HIDRA Optimizer, o otimizador de PC para jogos da BLACK HOLE, para Windows 10 e 11 (64 bits).",
-    seo:{path:"/hermes/baixar",title:"Baixar o HIDRA Optimizer",image:OG_IMAGE}});
+    seo:{path:"/otimizador/baixar",title:"Baixar o HIDRA Optimizer",image:OG_IMAGE}});
 }
 
 /**
@@ -102,9 +102,9 @@ function termsPage(){
     <h2>Garantia</h2>
     <p>O HIDRA é oferecido como está. Faça backup dos seus arquivos importantes antes de otimizar, como em qualquer programa que muda o Windows. Se algo der errado, use <b>Restauração</b> no app ou fale com a equipe no Discord.</p>
 
-    <p class="bh-hm-note"><a href="/hermes/baixar">Baixar o instalador</a> · <a href="/loja#destaque">Ver os planos</a></p>
+    <p class="bh-hm-note"><a href="/otimizador/baixar">Baixar o instalador</a> · <a href="/loja#destaque">Ver os planos</a></p>
   </article>`,"Termos do HIDRA Optimizer","",{wide:true,description:"Termos de uso, licença e reembolso do HIDRA Optimizer.",
-    seo:{path:"/hermes/termos",title:"Termos do HIDRA Optimizer",image:OG_IMAGE}});
+    seo:{path:"/otimizador/termos",title:"Termos do HIDRA Optimizer",image:OG_IMAGE}});
 }
 
 /** Página aberta pelo app: mostra a conta logada e o botão Conectar. Sem licença ativa, avisa antes. */
@@ -118,7 +118,7 @@ function connectPage({session=null,target=null,who=null,license=null,error=""}={
     <h1>Conectar este PC à sua conta</h1>
     <div class="bh-hm-who">${who?.avatar?`<img src="${h(who.avatar)}" alt="" width="48" height="48">`:""}<div><b>${h(who?.nome||session.username||"Conta do Discord")}</b><small>${who?.usuario?"@"+h(who.usuario):""}</small></div></div>
     ${active?`<p class="bh-hm-ok">${until}</p>`:`<p class="bh-hm-flash" role="status">${h(license?.message||"Esta conta não tem plano do HIDRA.")} Você pode conectar assim mesmo: o app mostra os planos.</p>`}
-    <form method="post" action="/hermes/entrar" class="bh-hm-form">
+    <form method="post" action="/otimizador/entrar" class="bh-hm-form">
       <input type="hidden" name="csrf" value="${h(session.csrf)}"><input type="hidden" name="porta" value="${h(target.porta)}"><input type="hidden" name="estado" value="${h(target.estado)}">
       <button type="submit" class="bh-hm-btn">${DISCORD}<span>Conectar ao HIDRA</span></button>
     </form>
@@ -289,14 +289,14 @@ function landingPage(){
     <h2 id="hx-planos">Escolha o seu plano</h2>
     <p class="bh-hx-sub">${cheapest?`A partir de <b>${h(money(cheapest.price_cents))}</b>. `:""}Pague no Pix, no cartão ou com o saldo da carteira. A licença ativa sozinha na sua conta do Discord (1 PC).</p>
     ${planCards?`<ul class="bh-hx-plans">${planCards}</ul>`:`<p class="bh-hx-sub"><a href="/loja#hermes">Ver planos na loja</a></p>`}
-    <p class="bh-hx-mini"><a href="/loja#hermes">Comparar na loja</a> · <a href="/hermes/termos">Termos e reembolso</a></p>
+    <p class="bh-hx-mini"><a href="/loja#hermes">Comparar na loja</a> · <a href="/otimizador/termos">Termos e reembolso</a></p>
   </div></section>
 
   <section class="bh-hx-sec" aria-labelledby="hx-como"><div class="bh-wrap">
     <span class="bh-hx-kicker">Como começar</span>
     <h2 id="hx-como">Pronto em 3 passos</h2>
     <ol class="bh-hx-steps">${STEPS.map(([t,d])=>`<li><b>${h(t)}</b><span>${h(d)}</span></li>`).join("")}</ol>
-    <p class="bh-hx-mini">Já comprou? <a href="/hermes/baixar">${hxSvg("down",15)} Baixar o HIDRA</a></p>
+    <p class="bh-hx-mini">Já comprou? <a href="/otimizador/baixar">${hxSvg("down",15)} Baixar o HIDRA</a></p>
   </div></section>
 
   <section class="bh-hx-sec" aria-labelledby="hx-faq"><div class="bh-wrap">
@@ -318,9 +318,9 @@ function landingPage(){
     description:LANDING_DESCRIPTION,publisher:{"@type":"Organization",name:"BLACK HOLE"}};
   if(cheapest)jsonLd.offers={"@type":"Offer",price:(cheapest.price_cents/100).toFixed(2),priceCurrency:"BRL"};
   const siteBase=String(require("../../src/config").config.publicBaseUrl||"").replace(/\/+$/,"");
-  if(siteBase){jsonLd.url=siteBase+"/hermes";jsonLd.image=siteBase+assetUrl(OG_IMAGE.file);jsonLd.downloadUrl=siteBase+"/hermes/baixar";}
+  if(siteBase){jsonLd.url=siteBase+"/otimizador";jsonLd.image=siteBase+assetUrl(OG_IMAGE.file);jsonLd.downloadUrl=siteBase+"/otimizador/baixar";}
   return c.page({title:"HIDRA Optimizer",description:LANDING_DESCRIPTION,body,styles:["hermes.css"],
-    seo:{path:"/hermes",title:"HIDRA Optimizer: otimizador de PC para jogos",image:OG_IMAGE,jsonLd}});
+    seo:{path:"/otimizador",title:"HIDRA Optimizer: otimizador de PC para jogos",image:OG_IMAGE,jsonLd}});
 }
 
 module.exports={connectPage,handoffPage,adminPage,downloadPage,termsPage,landingPage};

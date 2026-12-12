@@ -81,12 +81,25 @@ function loopbackTarget(form){
   if(!PORT.test(porta)||Number(porta)<1024||Number(porta)>65535||!STATE.test(estado))return null;
   return {porta,estado};
 }
+// Endere\u00e7o p\u00fablico novo (dono, 12 Dez 2026): /otimizador. As p\u00e1ginas de vitrine antigas (/hermes, /baixar,
+// /termos) redirecionam com 301 para o Google e os links velhos acharem o novo. /hermes/entrar,
+// /hermes/baixar/arquivo e /hermes/teste/baixar seguem valendo: o app instalado e bot\u00f5es antigos abrem esses.
+const OTIM="/otimizador";
+const VITRINE_ANTIGA={"/hermes":OTIM,"/hermes/":OTIM,"/hermes/baixar":OTIM+"/baixar","/hermes/termos":OTIM+"/termos"};
+function internalPath(p){
+  if(p===OTIM)return "/hermes";
+  if(p.startsWith(OTIM+"/"))return "/hermes"+p.slice(OTIM.length);
+  return p;
+}
 async function handleMember(req,res,u,session){
+  if((req.method==="GET"||req.method==="HEAD")&&Object.hasOwn(VITRINE_ANTIGA,u.pathname)){res.writeHead(301,headers({Location:VITRINE_ANTIGA[u.pathname]}));res.end();return true;}
+  if(u.pathname!==OTIM&&!u.pathname.startsWith(OTIM+"/")&&!u.pathname.startsWith("/hermes/"))return false;
+  u={pathname:internalPath(u.pathname),search:u.search,searchParams:u.searchParams,real:u.pathname};
   if(u.pathname==="/hermes/teste/baixar")return downloadTest(req,res,u,session);
   if(u.pathname==="/hermes/baixar/arquivo")return downloadInstaller(req,res,session);
   // /hermes: página de apresentação aberta a todos (divulgação, 2026-12-06).
   // Com barra no fim (link colado ou digitado): leva ao endereço certo, sem repassar a query.
-  if(u.pathname==="/hermes/"&&(req.method==="GET"||req.method==="HEAD")){res.writeHead(301,headers({Location:"/hermes"}));res.end();return true;}
+  if(u.pathname==="/hermes/"&&(req.method==="GET"||req.method==="HEAD")){res.writeHead(301,headers({Location:OTIM}));res.end();return true;}
   if(u.pathname==="/hermes"){
     if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
     send(res,200,require("../../web/components/hermes").landingPage());
@@ -104,7 +117,7 @@ async function handleMember(req,res,u,session){
     const target=loopbackTarget(u.searchParams);
     if(!target){send(res,400,view.connectPage({error:"Abra esta página pelo botão Entrar com Discord do HIDRA Optimizer."}));return true;}
     // Sem sessão: direto para o Discord (sem a tela intermediária) e volta para cá.
-    if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent(safeReturnPath(u.pathname+u.search)||"/hermes/entrar"));return true;}
+    if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent(safeReturnPath(u.real+u.search)||"/hermes/entrar"));return true;}
     const license=lic.licenseOf(String(session.userId));
     send(res,200,view.connectPage({session,target,who:lic.profile(String(session.userId)),license}));return true;
   }
@@ -126,7 +139,7 @@ async function handleMember(req,res,u,session){
 // ---- versão de teste (amigos): só login + cargo de download; o link vem do painel do bot ---------------------
 async function downloadTest(req,res,u,session){
   if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
-  if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent("/hermes/teste/baixar"));return true;}
+  if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent(OTIM+"/teste/baixar"));return true;}
   const teste=require("../hermes-teste");
   if(!(await require("../hidra-acesso").podeBaixar(String(session.userId)))){errorPage(res,403,"Você não tem acesso para baixar a versão de teste do HIDRA Optimizer.");return true;}
   const inst=teste.installer();
@@ -141,7 +154,7 @@ async function downloadTest(req,res,u,session){
 const installerLimiter=createLimiter({limit:3});  // por conta, por minuto: o arquivo tem ~70 MB
 async function downloadInstaller(req,res,session){
   if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
-  if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent("/hermes/baixar"));return true;}
+  if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent(OTIM+"/baixar"));return true;}
   const p=upd.pkg();
   if(!p){errorPage(res,503,"O instalador ainda não foi publicado. Volte em breve.");return true;}
   if(req.method==="HEAD"){res.writeHead(200,headers({"Content-Type":"application/zip","Content-Length":String(p.size)}));res.end();return true;}

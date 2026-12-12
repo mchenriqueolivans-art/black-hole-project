@@ -229,7 +229,7 @@ test("Hermes teste: painel do canal do otimizador confere o cargo antes de dar o
     assert.match(c.get().content,/não tem acesso/);assert.equal(c.get().components,undefined);
     acesso._teste.definir(()=>true);
     c=clique("2");await bot._test.handleButton(c.i);
-    assert.match(c.get().components[0].toJSON().components[0].url,/\/hermes\/teste\/baixar$/);
+    assert.match(c.get().components[0].toJSON().components[0].url,/\/otimizador\/teste\/baixar$/);
   }finally{acesso._teste.definir(null);}
 });
 test("Hermes teste: índice dos pedaços só vale com todos os pedaços e o tamanho certo",()=>{

@@ -35,23 +35,23 @@ test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,f
 const get=(p,opts={})=>fetch(base+p,{redirect:"manual",...opts});
 const meta=(html,prop)=>(html.match(new RegExp(`<meta (?:property|name)="${prop}" content="([^"]*)"`))||[])[1];
 
-test("/hermes abre para visitante, com h1, título da aba BLACK HOLE e sem token de formulário",async()=>{
-  const res=await get("/hermes");
+test("/otimizador abre para visitante, com h1, título da aba BLACK HOLE e sem token de formulário",async()=>{
+  const res=await get("/otimizador");
   assert.equal(res.status,200);
   const html=await res.text();
   assert.match(html,/<title>BLACK HOLE<\/title>/,"a aba continua BLACK HOLE (regra do dono)");
   assert.match(html,/<h1 class="bh-hx-title"><span>HIDRA<\/span> <span>Optimizer<\/span><\/h1>/);
   assert.equal((html.match(/<h1\b/g)||[]).length,1,"um h1 só");
   assert.doesNotMatch(html,/bh-csrf|name="csrf"/,"página de visitante não leva token");
-  assert.match(html,/href="\/hermes\/baixar"/);
+  assert.match(html,/href="\/otimizador\/baixar"/);
   assert.match(html,/href="\/loja#hermes"/);
   assert.match(html,/fetchpriority="high"/,"a arte do topo carrega primeiro");
 });
 
 test("/hermes: prévia de link, canônico e JSON-LD válidos",async()=>{
-  const html=await (await get("/hermes")).text();
-  assert.match(html,/<link rel="canonical" href="https:\/\/blackholecup\.com\.br\/hermes">/);
-  assert.equal(meta(html,"og:url"),"https://blackholecup.com.br/hermes");
+  const html=await (await get("/otimizador")).text();
+  assert.match(html,/<link rel="canonical" href="https:\/\/blackholecup\.com\.br\/otimizador">/);
+  assert.equal(meta(html,"og:url"),"https://blackholecup.com.br/otimizador");
   assert.match(meta(html,"og:title"),/HIDRA Optimizer/);
   assert.ok((meta(html,"og:description")||"").length>60);
   assert.equal(meta(html,"og:description"),meta(html,"description"));
@@ -65,7 +65,7 @@ test("/hermes: prévia de link, canônico e JSON-LD válidos",async()=>{
   const data=JSON.parse(ld[1]);
   assert.equal(data["@type"],"SoftwareApplication");
   assert.equal(data.name,"HIDRA Optimizer");
-  assert.equal(data.url,"https://blackholecup.com.br/hermes");
+  assert.equal(data.url,"https://blackholecup.com.br/otimizador");
   assert.equal(data.operatingSystem,"Windows 10, Windows 11");
   // A imagem da prévia é servida de verdade.
   const pic=await get(new URL(img).pathname+new URL(img).search);
@@ -74,18 +74,18 @@ test("/hermes: prévia de link, canônico e JSON-LD válidos",async()=>{
 });
 
 test("/hermes não promete número de FPS",async()=>{
-  const html=await (await get("/hermes")).text();
+  const html=await (await get("/otimizador")).text();
   const text=html.replace(/<[^>]+>/g," ");
   assert.doesNotMatch(text,/\+\s?\d+\s?%|\d+\s?FPS a mais|dobr[ae] o FPS|zero risco/i);
 });
 
 test("/hermes só aceita GET e HEAD",async()=>{
-  assert.equal((await get("/hermes",{method:"HEAD"})).status,200);
-  assert.equal((await get("/hermes",{method:"POST"})).status,405);
+  assert.equal((await get("/otimizador",{method:"HEAD"})).status,200);
+  assert.equal((await get("/otimizador",{method:"POST"})).status,405);
 });
 
 test("baixar e termos ganham canônico e prévia; a aba segue BLACK HOLE",async()=>{
-  for(const p of ["/hermes/baixar","/hermes/termos"]){
+  for(const p of ["/otimizador/baixar","/otimizador/termos"]){
     const html=await (await get(p)).text();
     assert.match(html,new RegExp(`<link rel="canonical" href="https://blackholecup\\.com\\.br${p.replace(/\//g,"\\/")}">`));
     assert.match(meta(html,"og:image")||"",/og-hermes\.jpg/);
@@ -122,7 +122,7 @@ test("sitemap.xml lista só páginas de vitrine, todas abertas a visitante",asyn
   const body=await res.text();
   assert.match(body,/^<\?xml version="1\.0" encoding="UTF-8"\?>/);
   const locs=[...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
-  assert.ok(locs.includes("https://blackholecup.com.br/hermes"));
+  assert.ok(locs.includes("https://blackholecup.com.br/otimizador"));
   assert.ok(locs.includes("https://blackholecup.com.br/jogo/valorant"));
   assert.equal(locs.length,seo.sitemapPaths().length);
   for(const loc of locs){
@@ -134,19 +134,31 @@ test("sitemap.xml lista só páginas de vitrine, todas abertas a visitante",asyn
 });
 
 test("QR e links das lives levam o Hermes à página /hermes",()=>{
-  assert.equal(PRODUTO_DESTINO.hermes,"/hermes");
+  assert.equal(PRODUTO_DESTINO.hermes,"/otimizador");
 });
 
 test("a home leva ao /hermes e /hermes/ com barra redireciona sem repassar a query",async()=>{
   const home=await (await get("/")).text();
-  assert.match(home,/href="\/hermes"/,"link interno para a página do Hermes");
+  assert.match(home,/href="\/otimizador"/,"link interno para a página do Hermes");
   const r=await get("/hermes/?x=1");
   assert.equal(r.status,301);
-  assert.equal(r.headers.get("location"),"/hermes");
+  assert.equal(r.headers.get("location"),"/otimizador");
+});
+
+test("endere\u00e7o novo /otimizador: o /hermes antigo redireciona (301) e o app segue entrando por /hermes/entrar",async()=>{
+  for(const [de,para] of [["/hermes","/otimizador"],["/hermes/baixar","/otimizador/baixar"],["/hermes/termos","/otimizador/termos"]]){
+    const r=await get(de);
+    assert.equal(r.status,301,de);
+    assert.equal(r.headers.get("location"),para);
+  }
+  assert.equal((await get("/otimizador/")).headers.get("location"),"/otimizador");
+  const entrar=await get("/hermes/entrar?porta=50123&estado="+"a".repeat(32));
+  assert.notEqual(entrar.status,404,"o app instalado abre /hermes/entrar");
+  assert.equal((await get("/otimizador/nada")).status===200,false);
 });
 
 test("texto do /hermes bate com o app: 2 etapas, navegador principal, sem 'volta tudo'",async()=>{
-  const text=(await (await get("/hermes")).text()).replace(/<[^>]+>/g," ");
+  const text=(await (await get("/otimizador")).text()).replace(/<[^>]+>/g," ");
   assert.match(text,/2 etapas/);
   assert.doesNotMatch(text,/3 etapas|volta tudo|desfaz tudo|tudo reversível/i);
   assert.doesNotMatch(text,/navegador nem/,"só o navegador principal fica aberto");

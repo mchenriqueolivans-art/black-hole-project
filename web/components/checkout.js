@@ -63,7 +63,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
         <span class="bh-co-ok-ico">${svg("check",34)}</span>
         <h1>Compra confirmada</h1>
         <p>O ${h(isMax?"HIDRA MAX":"plano "+label(product))} já está na sua conta. Abra o HIDRA Optimizer e entre com o seu Discord: a ativação é automática.</p>
-        <div class="bh-co-ok-actions"><a class="bh-co-pay" href="/hermes/baixar">${svg("down")} Baixar o HIDRA</a><a class="bh-co-ghost" href="/loja">Voltar à loja</a></div>
+        <div class="bh-co-ok-actions"><a class="bh-co-pay" href="/otimizador/baixar">${svg("down")} Baixar o HIDRA</a><a class="bh-co-ghost" href="/loja">Voltar à loja</a></div>
       </section>
     </div></main>`;
     return c.page({title:"Compra confirmada",body,styles:["checkout.css"]});
@@ -136,7 +136,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
           ${csrf}<input type="hidden" name="slug" value="${h(product.slug)}"><input type="hidden" name="codigo" value="${h(q.code||"")}"><input type="hidden" name="origem" value="checkout"><input type="hidden" name="pagamento" value="pix">
           <button class="bh-co-pay" type="submit" data-co-submit data-wallet-label="Pagar ${h(money(q.price))}"${short>0?" data-wallet-off":""}${short>0&&!pixFirst?" disabled":""}>${svg("lock",18)} <span data-co-label>${pixFirst?"Continuar no Mercado Pago":"Pagar "+h(money(q.price))}</span></button>
         </form>
-        <p class="bh-co-legal">Ao pagar você aceita os <a href="/hermes/termos">Termos de uso e reembolso</a>. 1 PC por licença. Ativação automática após o pagamento.</p>
+        <p class="bh-co-legal">Ao pagar você aceita os <a href="/otimizador/termos">Termos de uso e reembolso</a>. 1 PC por licença. Ativação automática após o pagamento.</p>
         <div class="bh-ct-who"><img src="${h(avatar)}" alt="" width="28" height="28" referrerpolicy="no-referrer"><span>Licença para <b>${h(who)}</b></span><small>via Discord</small></div>
       </section>
     </div>
