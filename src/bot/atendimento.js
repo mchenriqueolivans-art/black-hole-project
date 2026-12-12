@@ -12,7 +12,7 @@
  *  - Quando o assunto precisa de gente, marca o cargo de suporte UMA vez por ticket.
  *  - Nunca menciona ninguem alem disso (texto pode ecoar nomes de usuarios).
  */
-const {PermissionFlagsBits}=require("discord.js");
+const {PermissionFlagsBits,MessageFlags}=require("discord.js");
 const cerebro=require("./cerebro");
 
 const SILENCIO_HUMANO=20*60_000;
@@ -72,7 +72,7 @@ async function aoMensagem(m,cfg,store,{agora=Date.now,espera=JUNTAR_MS}={}){
     s.chamou=true;roles.push(cfg.ticketStaffRole);conteudo+=`\n<@&${cfg.ticketStaffRole}>`;
   }
   await m.channel.sendTyping?.().catch(()=>{});
-  await m.reply({content:conteudo.slice(0,1900),allowedMentions:{parse:[],roles,repliedUser:false}});
+  await m.reply({content:conteudo.slice(0,1900),flags:MessageFlags.SuppressEmbeds,allowedMentions:{parse:[],roles,repliedUser:false}}); // sem pr\u00e9via de link
   return true;
 }
 

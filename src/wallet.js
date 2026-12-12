@@ -230,6 +230,7 @@ function buyWithWallet(discordId,slug,{allowed=()=>true,code=""}={}){
     if(referrals.balance(discordId).available<q.price)
       fail(`Saldo insuficiente: este plano custa ${referrals.money(q.price)}. Deposite pela carteira e tente de novo.`);
     const order=licensing.createOrder(discordId,product.slug,{discountCents:q.discount,affiliateId:q.affiliate});
+    if(q.cupom)hh.usarCupom(q.code,discordId,order.id); // cupom do suporte: 1 uso por conta
     const spend=Number(store.run("INSERT INTO wallet_spends(discord_id,amount_cents,order_id) VALUES(?,?,?)",String(discordId),order.price_cents,order.id).lastInsertRowid);
     licensing.confirmOrderPayment(order.id,"carteira-"+spend);
     hh.recordSale(order,{buyerId:discordId,affiliateId:q.affiliate,slug:product.slug});

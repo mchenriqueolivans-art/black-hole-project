@@ -264,3 +264,16 @@ test("revisão: MAX não ganha dias nem promessa de dias; 'dar dias' no MAX não
   assert.equal(lic.licenseOf(aff).endsAt,lic.LIFETIME_END);
   assert.ok(Number(store.row("SELECT granted_until g FROM hermes_accounts WHERE discord_id=?",aff).g)<=lic.LIFETIME_END);
 });
+
+test("cupom do suporte MENDINGODOSUPORTE2027: 5%, sem comiss\u00e3o de c\u00f3digo e 1 uso por conta",()=>{
+  const buyer=user();fund(buyer,100000);
+  const q=hh.quote(buyer,"hermes-30-dias"," mendingodosuporte2027 ");
+  assert.deepEqual([q.base,q.discountPct,q.discount,q.price,q.affiliate,q.cupom,q.error],[3458,5,172,3286,null,true,""]);
+  const got=wallet.buyWithWallet(buyer,"hermes-30-dias",{allowed,code:"MENDINGODOSUPORTE2027"});
+  assert.equal(got.amount,3286);
+  assert.equal(hh.quote(buyer,"hermes-15-dias","MENDINGODOSUPORTE2027").error,"Voc\u00ea j\u00e1 usou este cupom.");
+  assert.throws(()=>wallet.buyWithWallet(buyer,"hermes-15-dias",{allowed,code:"MENDINGODOSUPORTE2027"}),/j\u00e1 usou este cupom/);
+  const outro=user();fund(outro,100000);
+  assert.equal(hh.quote(outro,"hermes-30-dias","MENDINGODOSUPORTE2027").price,3286,"outra conta ainda pode usar");
+  assert.equal(hh.quote(outro,"hermes-30-dias","MENDINGODOSUPORTE202").error,"C\u00f3digo n\u00e3o encontrado.","cupom pela metade n\u00e3o vale");
+});

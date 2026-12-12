@@ -112,8 +112,8 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
         <form class="bh-ct-code" method="get" action="/loja/checkout">
           <input type="hidden" name="plano" value="${h(product.slug)}">
           <label class="bh-visually-hidden" for="bh-co-code">Código de afiliado</label>
-          <div class="bh-ct-code-row"><input id="bh-co-code" name="codigo" value="${h(q.code||q.typed||"")}" maxlength="21" autocomplete="off" placeholder="Código de afiliado"><button type="submit">Aplicar</button></div>
-          ${q.error?`<small class="bh-ct-err" role="alert">${h(q.error)}</small>`:q.code?`<small class="bh-ct-ok">${svg("check",14)} Código @${h(q.code)} aplicado · ${q.discountPct}% de desconto</small>`:""}
+          <div class="bh-ct-code-row"><input id="bh-co-code" name="codigo" value="${h(q.code||q.typed||"")}" maxlength="21" autocomplete="off" placeholder="Código de afiliado ou cupom"><button type="submit">Aplicar</button></div>
+          ${q.error?`<small class="bh-ct-err" role="alert">${h(q.error)}</small>`:q.code?`<small class="bh-ct-ok">${svg("check",14)} ${q.cupom?"Cupom "+h(q.code):"Código @"+h(q.code)} aplicado · ${q.discountPct}% de desconto</small>`:""}
         </form>
       </section>
       <section class="bh-ct-box bh-ct-sum" aria-label="Resumo do pedido">

@@ -47,6 +47,19 @@ const DAY=86400000;
 const HOLD_MS=7*DAY; // os 7 dias de arrependimento (REFUND_WINDOW do Hermes)
 const pct=(cents,p)=>Math.floor(Number(cents)*p/100);
 
+// Cupom do suporte (dono, 2026-12-12): o bot entrega no ticket a quem pedir cupom. 5% em qualquer plano,
+// 1 uso por conta, sem comissão de código (quem convidou a conta segue ganhando como numa compra sem código).
+const CUPONS=Object.freeze({MENDINGODOSUPORTE2027:5});
+const cupomDe=raw=>{const c=String(raw??"").trim().toUpperCase().replace(/\s+/g,"");return CUPONS[c]?c:"";};
+const chaveCupom=(c,buyer)=>`cupom:${c}:${String(buyer)}`;
+const cupomUsado=(c,buyer)=>Boolean(store.row("SELECT 1 FROM hidra_settings WHERE key=?",chaveCupom(c,buyer)));
+/** Marca o cupom como usado pela conta (dentro da transação da compra). INSERT puro: 2º uso quebra a transação. */
+function usarCupom(code,buyerId,orderId){
+  const c=cupomDe(code);if(!c)return false;
+  store.run("INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)",chaveCupom(c,buyerId),String(orderId),String(buyerId),Date.now());
+  return true;
+}
+
 /**
  * Preço com o código. Sem código: preço cheio e sem afiliado.
  * error: "Este código é seu." / "Código não encontrado." (a compra não segue com erro).
@@ -57,6 +70,12 @@ function quote(buyerId,slug,code){
   const raw=String(code??"").trim();
   const none={base,price:base,discountPct:0,discount:0,affiliate:null,code:"",error:""};
   if(!raw)return none;
+  const cupom=cupomDe(raw);
+  if(cupom){
+    if(cupomUsado(cupom,buyerId))return {...none,error:"Voc\u00ea j\u00e1 usou este cupom."};
+    const discount=pct(base,CUPONS[cupom]);
+    return {base,price:base-discount,discountPct:CUPONS[cupom],discount,affiliate:null,code:cupom,cupom:true,error:""};
+  }
   const owner=ownerOf(raw);
   if(!owner)return {...none,error:"Código não encontrado."};
   if(owner===String(buyerId))return {...none,error:"Este código é seu."};
@@ -181,4 +200,4 @@ function staffList(){
     WHERE c.product='hidra' OR c.status='a_liberar' ORDER BY c.id DESC LIMIT 60`);
 }
 
-module.exports={termsAccepted,acceptTerms,planTable,normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};
+module.exports={usarCupom,CUPONS,termsAccepted,acceptTerms,planTable,normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};

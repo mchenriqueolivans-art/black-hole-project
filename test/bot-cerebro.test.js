@@ -143,3 +143,11 @@ test("v\u00e1rias perguntas seguidas: responde cada uma, sem repetir o fecho",()
   assert.ok((r.texto.match(/Mais alguma d\u00favida\?|Posso ajudar em mais alguma coisa\?/g)||[]).length<=1);
   assert.match(responderLote("ola\nboa noite",{},{nome:"Ana"}).texto,/Ana/);
 });
+
+test("cupom e l\u00edderes",()=>{
+  for(const m of ["tem cupom de desconto?","me da um desconto ai","tem cupom?"]){
+    const r=responder(m,{});assert.equal(r.topico,"loja.cupom",m);assert.match(r.texto,/MENDINGODOSUPORTE2027/);
+  }
+  const l=responder("quem sao os lideres",{});
+  assert.equal(l.topico,"bh.lideres");assert.match(l.texto,/DABURA/);assert.match(l.texto,/L4/);
+});
