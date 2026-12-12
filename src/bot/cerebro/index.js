@@ -29,7 +29,7 @@ function semAcento(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u0
 function normalizar(txt){
   let s=semAcento(String(txt||"").toLowerCase())
     .replace(/<a?:\w+:\d+>/g," ").replace(/<[@#][!&]?\d+>/g," ").replace(/https?:\/\/\S+/g," ")
-    .replace(/anti[\s-]?cheat(er)?/g,"anticheat").replace(/(.)\1{2,}/g,"$1$1"); // "oiii" -> "oii"
+    .replace(/\bant(i|e)?[\s-]?(cheat|chit|xit)(er|ers)?\b/g,"anticheat").replace(/(.)\1{2,}/g,"$1$1"); // "oiii" -> "oii"
   s=s.replace(/[^a-z0-9?! ]+/g," ");
   return s.split(/\s+/).filter(Boolean).map(w=>GIRIAS[w.replace(/(.)\1+$/,"$1")]??GIRIAS[w]??w).join(" ").trim();
 }
@@ -74,6 +74,11 @@ function montarIndice(){
   return {topicos,df,N:TOPICOS.length,ents,palavras};
 }
 const IDX=montarIndice();
+// So o nome do app ("otimizador", "hidra core") = "me explica esse app".
+const SO_NOME={optimizer:"opt.oque",anticheat:"ac.oque",core:"core.oque",site:"bh.oque",afiliados:"afil.oque",campeonato:"camp.onde"};
+const PALAVRAS_ENT={};
+for(const [ent,f] of IDX.ents)for(const w of f.split(" "))(PALAVRAS_ENT[ent]??=new Set()).add(raiz(w));
+for(const ent in PALAVRAS_ENT)for(const w of ["hidr","app","aplicativ","sobre","explic","fal","inform","info"])PALAVRAS_ENT[ent].add(w);
 
 /** Corrige palavra desconhecida para a mais parecida do vocabulario ("otimisador" -> "otimizador"). */
 const corrCache=new Map();
@@ -188,7 +193,13 @@ function responder(texto,ctx={},{nome="",agora=new Date()}={}){
   const algumSocial=Object.values(e.social).some(Boolean);
   if(!e.rz.length&&!algumSocial)return null; // "?", emoji, "kkk"
   const n=nome||"tudo bem";const p=periodo(agora);
-  const r=pontuar(e,ctx);const top=r[0],seg=r[1];
+  const r=pontuar(e,ctx);
+  if(e.ents.length===1&&SO_NOME[e.ents[0]]&&e.rz.length&&e.rz.every(w=>PALAVRAS_ENT[e.ents[0]].has(w))){
+    const i=r.findIndex(x=>x.t.id===SO_NOME[e.ents[0]]);
+    if(i>0)r.unshift(...r.splice(i,1));
+    r[0]={...r[0],s:Math.max(r[0].s,6),chaves:Math.max(r[0].chaves,1)};
+  }
+  const top=r[0],seg=r[1];
   const conf=top.s>=5.5&&top.chaves>=1?"alta":top.s>=3.6&&(top.chaves>=1||e.ents.length||ctx.ent)?"media":"baixa";
   const partes=[];let topico=null,chamar=false;
   const socialSo=conf==="baixa"&&!e.pergunta;
@@ -237,4 +248,24 @@ function responder(texto,ctx={},{nome="",agora=new Date()}={}){
   }
 }
 
-module.exports={responder,entender,_test:{normalizar,raiz,corrigir,distancia,pontuar,IDX,SITE}};
+/**
+ * Varias mensagens seguidas (cada linha uma pergunta): responde cada assunto, no maximo 4, com um "oi" so no comeco
+ * e o "mais alguma duvida?" so no fim. Linha sem assunto (oi, ola) nao gera resposta propria se outra linha tiver.
+ */
+function responderLote(texto,ctx={},opt={}){
+  const linhas=String(texto||"").split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  if(linhas.length<2)return responder(texto,ctx,opt);
+  const comAssunto=linhas.filter(l=>{const e=entender(l);return !(e.rz.length===0||(Object.values(e.social).some(Boolean)&&!e.ents.length&&pontuar(e,ctx)[0].chaves===0));});
+  if(!comAssunto.length)return responder(linhas.join(" "),ctx,opt);
+  const saudou=linhas.some(l=>SOCIAL.saudacao.test(normalizar(l)))&&!ctx.cumprimentou;
+  const rs=[];
+  for(const l of comAssunto){const r=responder(l,ctx,opt);if(r&&!rs.some(x=>x.topico&&x.topico===r.topico))rs.push(r);if(rs.length>=4)break;}
+  if(!rs.length)return null;
+  const FIM=/\n?(Mais alguma d\u00favida\?|Posso ajudar em mais alguma coisa\?)\s*$/;
+  const partes=rs.map((r,i)=>i<rs.length-1?r.texto.replace(FIM,"").trim():r.texto);
+  if(saudou){const n=opt.nome||"";partes[0]=(n?`Ol\u00e1, ${n}! `:"Ol\u00e1! ")+partes[0];ctx.cumprimentou=true;}
+  return {texto:partes.join("\n\n"),topico:rs.map(r=>r.topico).filter(Boolean).join(",")||null,
+    confianca:rs[0].confianca,chamarEquipe:rs.some(r=>r.chamarEquipe)};
+}
+
+module.exports={responder,responderLote,entender,_test:{normalizar,raiz,corrigir,distancia,pontuar,IDX,SITE}};

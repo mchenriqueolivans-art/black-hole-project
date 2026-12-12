@@ -5,6 +5,7 @@
  * da categoria. Fora dela, nem le.
  *
  * Regras:
+ *  - Quem abriu o ticket e sempre tratado como cliente, mesmo sendo ADM.
  *  - Mensagem da equipe (cargo de suporte, gerenciar topicos ou ADM) = humano assumiu: o bot fica quieto 20 min
  *    naquele ticket (volta a responder se alguem marcar o bot).
  *  - Mensagens seguidas da mesma pessoa (ate 2,5 s) viram uma pergunta so: "oi" + "o app nao abre" = 1 resposta.
@@ -42,19 +43,20 @@ function eEquipe(member,cfg){
   const p=member.permissions;
   return Boolean(p?.has?.(PermissionFlagsBits.Administrator)||p?.has?.(PermissionFlagsBits.ManageThreads));
 }
-function tipoDoTicket(store,id){
-  try{return JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?","ticket:"+id)?.value||"null")?.tipo||"";}
-  catch{return "";}
+function registroDoTicket(store,id){
+  try{return JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?","ticket:"+id)?.value||"null")||{};}
+  catch{return {};}
 }
 
 async function aoMensagem(m,cfg,store,{agora=Date.now,espera=JUNTAR_MS}={}){
   if(!m.guild||m.guildId!==cfg.supportGuildId||m.author?.bot||m.system||m.webhookId)return false;
   if(!naCategoria(m.channel,cfg))return false;
   const s=estado(m.channel.id);
-  if(eEquipe(m.member,cfg)){s.humanoAt=agora();return false;}
+  if(!s.tipoLido){const t=registroDoTicket(store,m.channel.id);s.ctx.tipo=t.tipo||"";s.dono=t.uid||"";s.tipoLido=true;}
+  // Quem abriu o ticket e sempre o cliente, mesmo sendo ADM (o dono do servidor testando, por exemplo).
+  if(m.author.id!==s.dono&&eEquipe(m.member,cfg)){s.humanoAt=agora();return false;}
   const marcou=Boolean(m.client?.user&&m.mentions?.users?.has?.(m.client.user.id));
   if(!marcou&&agora()-s.humanoAt<SILENCIO_HUMANO)return false;
-  if(!s.tipoLido){s.ctx.tipo=tipoDoTicket(store,m.channel.id);s.tipoLido=true;}
   s.fila.push(m);
   clearTimeout(s.timer);s.libera?.(); // a espera anterior termina; quem responde e a mensagem mais nova
   await new Promise(ok=>{s.libera=ok;s.timer=setTimeout(ok,espera);});
@@ -63,7 +65,7 @@ async function aoMensagem(m,cfg,store,{agora=Date.now,espera=JUNTAR_MS}={}){
   const texto=lote.map(x=>x.content||"").join("\n").trim();
   if(!texto)return false;
   const nome=String(m.member?.displayName||m.author?.globalName||m.author?.username||"").replace(/[*_~`|>\\@#<]/g,"").slice(0,32);
-  const r=cerebro.responder(texto,s.ctx,{nome});
+  const r=cerebro.responderLote(texto,s.ctx,{nome});
   if(!r)return false;
   let conteudo=r.texto;const roles=[];
   if(r.chamarEquipe&&!s.chamou&&/^\d{16,22}$/.test(cfg.ticketStaffRole||"")){

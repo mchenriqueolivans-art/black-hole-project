@@ -74,7 +74,7 @@ function fakeMsg({texto,staff=false,thread=true,guild=CFG.supportGuildId,categor
   const sent=[];
   const channel=thread?{id:canal||"t"+(++seq),isThread:()=>true,parent:{parentId:categoria},sendTyping:async()=>{}}
     :{id:canal||"c"+(++seq),isThread:()=>false,parentId:categoria,sendTyping:async()=>{}};
-  return {sent,guild:{},guildId:guild,author:{bot:false,username:"ana"},channel,content:texto,
+  return {sent,guild:{},guildId:guild,author:{id:"u"+seq,bot:false,username:"ana"},channel,content:texto,
     member:{displayName:"Ana",roles:{cache:{has:r=>staff&&r===CFG.ticketStaffRole}},permissions:{has:()=>false}},
     mentions:{users:{has:()=>false}},client:{user:{id:"bot"}},reply:async o=>{sent.push(o);}};
 }
@@ -106,6 +106,24 @@ test("quando a equipe fala, o bot fica quieto naquele ticket",async()=>{
   assert.equal(m.sent.length,0);
 });
 
+test("quem abriu o ticket \u00e9 cliente mesmo sendo ADM; outro ADM no ticket cala o bot",async()=>{
+  const canal="dono-"+(++seq);
+  const st={row:()=>({value:JSON.stringify({uid:"dono1",tipo:"suporte",open:true})})};
+  const m=fakeMsg({texto:"otimizador",staff:true,canal});m.author.id="dono1";
+  assert.equal(await aoMensagem(m,CFG,st,{espera:1}),true);
+  assert.match(m.sent[0].content,/HIDRA Optimizer|otimizador/);
+  const adm=fakeMsg({texto:"deixa comigo",staff:true,canal});adm.author.id="outro";
+  await aoMensagem(adm,CFG,st,{espera:1});
+  const m2=fakeMsg({texto:"hidra core",staff:true,canal});m2.author.id="dono1";
+  assert.equal(await aoMensagem(m2,CFG,st,{espera:1}),false);
+});
+
+test("s\u00f3 o nome do app = explica o app",()=>{
+  assert.equal(topico("otimizador"),"opt.oque");
+  assert.equal(topico("ant cheater"),"ac.oque");
+  assert.equal(topico("hidra core"),"core.oque");
+});
+
 test("mensagens seguidas viram 1 resposta; equipe é marcada só 1 vez",async()=>{
   const canal="junta-"+(++seq);
   const a=fakeMsg({texto:"oi",canal}),b=fakeMsg({texto:"quero falar com um atendente",canal});
@@ -116,4 +134,12 @@ test("mensagens seguidas viram 1 resposta; equipe é marcada só 1 vez",async()=
   const c=fakeMsg({texto:"cadê o atendente? quero falar com humano",canal});
   await aoMensagem(c,CFG,store,{espera:1});
   assert.deepEqual(c.sent[0].allowedMentions.roles,[],"não marca a equipe de novo");
+});
+
+test("v\u00e1rias perguntas seguidas: responde cada uma, sem repetir o fecho",()=>{
+  const {responderLote}=require("../src/bot/cerebro");
+  const r=responderLote("oque e a black hole\notimizador\nant cheater\nhidra core",{},{nome:"Ana"});
+  assert.equal(r.topico,"bh.oque,opt.oque,ac.oque,core.oque");
+  assert.ok((r.texto.match(/Mais alguma d\u00favida\?|Posso ajudar em mais alguma coisa\?/g)||[]).length<=1);
+  assert.match(responderLote("ola\nboa noite",{},{nome:"Ana"}).texto,/Ana/);
 });
