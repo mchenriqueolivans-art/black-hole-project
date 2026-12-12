@@ -586,35 +586,61 @@
     var t=data.tournament;
     var card=modal("Como dividir o prêmio?",(t.prize_cents?"Se vocês ganharem "+money(t.prize_cents):"Se vocês ganharem")+" · todos do time veem essa divisão");
     var mode=data.room.prize_mode||"equal",pct=data.room.owner_pct||20;
-    var opts=el("div","bh-sala-opts");card.appendChild(opts);
+    // Divisão do prêmio (dono, 2026-12-11): abas curtas; Igual/Capitão em pilhas de moedas, Patrocínio em pizza.
+    var COR=["#a78bfa","#38bdf8","#4ade80","#f472b6","#facc15","#fb923c","#22d3ee","#e879f9"];
+    var seg=el("div","bh-sala-seg");seg.setAttribute("role","tablist");card.appendChild(seg);
+    var viz=el("div","bh-sala-viz");card.appendChild(viz);
     var adv=el("div","bh-sala-adv");card.appendChild(adv);
-    var prev=el("div","bh-sala-prev");card.appendChild(prev);
     var tits=data.slots.filter(function(s){return !s.reserve;});
+    var NS="http://www.w3.org/2000/svg";
+    function shares(){
+      var n=t.titulares||tits.length||1;
+      return tits.map(function(s,i){return mode==="captain"?(i===0?100:0):mode==="advanced"?(100-pct)/n+(i===0?pct:0):100/n;});
+    }
+    function valor(share){return t.prize_cents?money(Math.round(t.prize_cents*share/100)):(Math.round(share*10)/10)+"%";}
+    function nome(s){return s.member?s.member.name:s.label.replace("Titular","Vaga");}
     function draw(){
-      opts.textContent="";
-      [["equal","Igual para todos","Cada titular recebe a mesma parte"],["captain","Tudo para o capitão","Cai na carteira do capitão. Ele decide se divide."],["advanced","Divisão avançada","Para quem patrocina: o dono fica com uma % e o resto é dividido"]].forEach(function(o){
-        var b=el("button","bh-sala-opt");b.type="button";b.setAttribute("aria-pressed",mode===o[0]?"true":"false");
-        b.appendChild(el("i"));var tx=el("span");tx.appendChild(el("b",null,o[1]));tx.appendChild(el("small",null,o[2]));b.appendChild(tx);
-        b.addEventListener("click",function(){mode=o[0];draw();});opts.appendChild(b);
+      seg.textContent="";
+      [["equal","Igual"],["captain","Capitão"],["advanced","Patrocínio"]].forEach(function(o){
+        var b=el("button","bh-sala-segb",o[1]);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",mode===o[0]?"true":"false");
+        b.addEventListener("click",function(){mode=o[0];draw();});seg.appendChild(b);
       });
       adv.textContent="";adv.hidden=mode!=="advanced";
       if(mode==="advanced"){
-        var lab=el("label","bh-sala-advlabel");lab.appendChild(el("span",null,"Parte do dono (capitão)"));var out=el("b",null,pct+"%");lab.appendChild(out);adv.appendChild(lab);
-        var range=el("input","bh-sala-range");range.type="range";range.min="0";range.max="90";range.step="5";range.value=String(pct);range.setAttribute("aria-label","Parte do dono em porcentagem");
-        range.addEventListener("input",function(){pct=Number(range.value);out.textContent=pct+"%";preview();});adv.appendChild(range);
+        var lab=el("label","bh-sala-advlabel");lab.appendChild(el("span",null,"Sua parte extra (patrocinador)"));var out=el("b",null,pct+"%");lab.appendChild(out);adv.appendChild(lab);
+        var range=el("input","bh-sala-range");range.type="range";range.min="0";range.max="90";range.step="5";range.value=String(pct);range.setAttribute("aria-label","Parte extra do capitão em porcentagem");
+        range.addEventListener("input",function(){pct=Number(range.value);out.textContent=pct+"%";drawViz();});adv.appendChild(range);
       }
-      preview();
+      drawViz();
     }
-    function preview(){
-      prev.textContent="";
-      var n=t.titulares;
-      tits.forEach(function(s,i){
-        var m=s.member;var share=mode==="captain"?(i===0?100:0):mode==="advanced"?(100-pct)/n+(i===0?pct:0):100/n;
-        var row=el("div","bh-sala-prevrow");row.appendChild(face(m||{name:"?"},"bh-sala-rowface"));
-        row.appendChild(el("span",null,m?m.name:s.label+" (vaga livre)"));
-        row.appendChild(el("b",null,(Math.round(share*10)/10)+"%"+(t.prize_cents?" · "+money(Math.round(t.prize_cents*share/100)):"")));
-        prev.appendChild(row);
-      });
+    function drawViz(){
+      viz.textContent="";var sh=shares();
+      viz.className="bh-sala-viz is-"+(mode==="advanced"?"pizza":"pilhas");
+      if(mode==="advanced"){
+        var svg=document.createElementNS(NS,"svg");svg.setAttribute("viewBox","0 0 190 190");svg.setAttribute("class","bh-sala-pizza");svg.setAttribute("aria-hidden","true");
+        var r=70,c=2*Math.PI*r,o=0;
+        sh.forEach(function(p,i){if(p<=0)return;var ci=document.createElementNS(NS,"circle");
+          ci.setAttribute("r",r);ci.setAttribute("cx",95);ci.setAttribute("cy",95);ci.setAttribute("fill","none");ci.setAttribute("stroke",COR[i%COR.length]);ci.setAttribute("stroke-width",26);
+          ci.setAttribute("stroke-dasharray",Math.max(0,c*p/100-3)+" "+c);ci.setAttribute("stroke-dashoffset",-c*o/100);ci.setAttribute("transform","rotate(-90 95 95)");svg.appendChild(ci);o+=p;});
+        var t1=document.createElementNS(NS,"text");t1.setAttribute("x",95);t1.setAttribute("y",t.prize_cents?92:100);t1.setAttribute("text-anchor","middle");t1.setAttribute("class","bh-sala-pizza-v");
+        t1.textContent=t.prize_cents?money(t.prize_cents).replace(",00",""):"100%";svg.appendChild(t1);
+        var t2=document.createElementNS(NS,"text");t2.setAttribute("x",95);t2.setAttribute("y",114);t2.setAttribute("text-anchor","middle");t2.setAttribute("class","bh-sala-pizza-l");t2.textContent="prêmio";svg.appendChild(t2);
+        viz.appendChild(svg);
+        var leg=el("div","bh-sala-leg");
+        tits.forEach(function(s,i){var row=el("div","bh-sala-legrow");var f=face(s.member||{name:"?"},"bh-sala-rowface");f.style.boxShadow="0 0 0 2px "+COR[i%COR.length];row.appendChild(f);
+          row.appendChild(el("span",null,nome(s)));row.appendChild(el("b",null,valor(sh[i])));leg.appendChild(row);});
+        viz.appendChild(leg);
+      }else{
+        var max=Math.max.apply(null,sh)||1;
+        tits.forEach(function(s,i){
+          var col=el("div","bh-sala-pilha");var st=el("span","bh-sala-moedas");st.setAttribute("aria-hidden","true");
+          var n=sh[i]<=0?0:Math.max(1,Math.round(sh[i]/max*(mode==="captain"?12:4)));
+          for(var k=0;k<n;k++)st.appendChild(el("i"));
+          col.appendChild(st);col.appendChild(el("b",sh[i]>0?"":"is-zero",sh[i]>0?valor(sh[i]):"—"));
+          var f=face(s.member||{name:"?"},"bh-sala-rowface");f.style.boxShadow="0 0 0 2px "+COR[i%COR.length];col.appendChild(f);
+          col.appendChild(el("small",null,nome(s)));viz.appendChild(col);
+        });
+      }
     }
     draw();
     var save=btn("Salvar divisão","bh-sala-save");save.addEventListener("click",function(){
