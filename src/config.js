@@ -44,6 +44,7 @@ const config = Object.freeze({
   supportGuildId: String(process.env.SUPPORT_GUILD_ID ?? "1577436376826253576").trim(),
   ticketPanelChannel: String(process.env.TICKET_PANEL_CHANNEL_ID ?? "1577447738487083138").trim(),
   ticketStaffRole: String(process.env.TICKET_STAFF_ROLE_ID ?? "1581181497107419226").trim(),
+  ticketCategory: String(process.env.TICKET_CATEGORY_ID ?? "1577447545414881501").trim(),
   // Canal do Discord que recebe os pedidos de afiliado do P3ninha (loja). O ID do
   // canal não é segredo; dá para trocar pela variável AFFILIATE_CHANNEL_ID.
   affiliateChannel: String(process.env.AFFILIATE_CHANNEL_ID || "1573092492323196928").trim(),

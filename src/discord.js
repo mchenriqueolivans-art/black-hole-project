@@ -2,7 +2,7 @@
 const {
   Client, GatewayIntentBits, Events, REST, Routes, SlashCommandBuilder,
   EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder,
-  MessageFlags, AttachmentBuilder
+  MessageFlags, AttachmentBuilder, Options
 }=require("discord.js");
 const store=require("./store");
 const mp=require("./mercadopago");
@@ -11,7 +11,10 @@ const { parseLocalDate,fmtDate,money,publicName,discordText }=require("./securit
 const messages=require("./bot/messages");
 const licensing=require("./licensing");
 const playerCard=require("./player-card");
-const client=new Client({intents:[GatewayIntentBits.Guilds]});
+// GuildMessages + MessageContent: so para o atendimento automatico dos tickets do servidor de suporte (dono, 2026-12-12).
+// Cache de mensagens pequeno: o bot nao precisa guardar historico em memoria.
+const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],
+  makeCache:Options.cacheWithLimits({...Options.DefaultMakeCacheSettings,MessageManager:20})});
 // Nenhuma resposta do bot menciona alguém: o texto pode trazer nomes vindos de usuários.
 const noMentions={allowedMentions:{parse:[]}};
 const ephemeral={flags:MessageFlags.Ephemeral,...noMentions};
@@ -550,6 +553,7 @@ async function startDiscord() {
   const rest=new REST({version:"10"}).setToken(config.botToken);
   await registerCommands(rest);
   client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();void require("./bot/tickets").syncPanel(bot,store,config);require("./bot/canais-ativos").iniciar(bot,config.guildId);});
+  require("./bot/atendimento").iniciar(client,config,store);
   await client.login(config.botToken);
   return client;
 }

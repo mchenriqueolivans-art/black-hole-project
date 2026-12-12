@@ -1,0 +1,240 @@
+"use strict";
+/*
+ * Cerebro do suporte HIDRA (dono, 2026-12-12): responde dentro dos tickets sobre a BLACK HOLE e os apps.
+ * Roda 100% local (sem IA externa, sem custo, sem chave): entende -> raciocina -> responde.
+ *
+ *  Entender:   normaliza (acento, girias, letras repetidas), corrige erro de digitacao contra o vocabulario,
+ *              acha o produto citado (entidade) e as intencoes sociais (oi, obrigado, tchau, quero humano...).
+ *  Raciocinar: pontua cada topico (palavras-chave, exemplos com peso por raridade, produto, motivo do ticket,
+ *              assunto anterior da conversa). Pergunta curta tipo "e no notebook?" herda o produto anterior.
+ *  Responder:  resposta direta, sem repetir a mesma frase no ticket; pergunta repetida vira versao curta;
+ *              sem certeza -> diz isso, sugere ate 2 assuntos e deixa para a equipe. Fora do projeto -> recusa curta.
+ */
+const {ENTIDADES,TOPICOS,VIES_TIPO,SITE}=require("./conhecimento");
+
+// -- Entender ----------------------------------------------------------------------------------------
+const GIRIAS={vc:"voce",vcs:"voces",tb:"tambem",tbm:"tambem",pq:"porque",q:"que",oq:"o que",n:"nao",nao:"nao",\u00f1:"nao",
+  pra:"para",pro:"para o",ta:"esta",to:"estou",t\u00f4:"estou",msm:"mesmo",mto:"muito",mt:"muito",blz:"beleza",vlw:"valeu",
+  obg:"obrigado",obgd:"obrigado",brigado:"obrigado",brigadao:"obrigado",tmj:"tamo junto",dps:"depois",hj:"hoje",
+  qnd:"quando",qdo:"quando",cmg:"comigo",td:"tudo",tds:"todos",dnv:"de novo",ngm:"ninguem",nd:"nada",
+  pc:"pc",ac:"ac",camp:"campeonato",otimizer:"otimizador",optmizer:"optimizer",anticheater:"anticheat",
+  antcheat:"anticheat",antcheater:"anticheat",xit:"cheat",hack:"cheat",cpf:"cpf",ss:"sim",sss:"sim",s:"sim",
+  dnd:"de nada",eae:"eai",iae:"eai",salve:"salve",slv:"salve",fmz:"firmeza",flw:"falou",bjs:"tchau",
+  "anti-cheat":"anticheat","2":"duas","1":"um"};
+const PARADAS=new Set(("a o e de da do das dos um uma uns umas que em no na nos nas para por com como eu me meu minha "+
+  "voce voces se isso esse essa este esta ele ela tem ter ja so mais muito pode posso consigo quero queria gostaria "+
+  "saber sobre ai la aqui entao mas ou tambem qual quais onde quando porque oi ola favor ajuda ajudar alguem bom boa").split(" "));
+
+function semAcento(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+function normalizar(txt){
+  let s=semAcento(String(txt||"").toLowerCase())
+    .replace(/<a?:\w+:\d+>/g," ").replace(/<[@#][!&]?\d+>/g," ").replace(/https?:\/\/\S+/g," ")
+    .replace(/anti[\s-]?cheat(er)?/g,"anticheat").replace(/(.)\1{2,}/g,"$1$1"); // "oiii" -> "oii"
+  s=s.replace(/[^a-z0-9?! ]+/g," ");
+  return s.split(/\s+/).filter(Boolean).map(w=>GIRIAS[w.replace(/(.)\1+$/,"$1")]??GIRIAS[w]??w).join(" ").trim();
+}
+/** Raiz simples do portugues: junta inscrever/inscrevo/inscricao, baixar/baixo, campeonato/campeonatos. */
+function raiz(w){
+  if(w.length<=3)return w;
+  for(const suf of ["amentos","imentos","amento","imento","acoes","icoes","mente","acao","icao","ando","endo","indo",
+    "aram","eram","iram","ados","idos","ada","ido","ado","ida","ar","er","ir","ou","ei","oes","ais","eis","as","es","os","s","a","o","e"]){
+    if(w.endsWith(suf)&&w.length-suf.length>=3)return w.slice(0,-suf.length);
+  }
+  return w;
+}
+function tokens(norm){return norm.replace(/[?!]/g," ").split(" ").filter(w=>w&&!PARADAS.has(w));}
+
+function distancia(a,b,max){ // Damerau-Levenshtein com corte
+  if(Math.abs(a.length-b.length)>max)return max+1;
+  const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]);
+  for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++){let lin=Infinity;for(let j=1;j<=b.length;j++){
+    const c=a[i-1]===b[j-1]?0:1;
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+    lin=Math.min(lin,d[i][j]);}
+    if(lin>max)return max+1;}
+  return d[a.length][b.length];
+}
+
+// -- Indice montado uma vez a partir do conhecimento -------------------------------------------------
+function montarIndice(){
+  const vocab=new Set(),df=new Map(),topicos=[];
+  for(const t of TOPICOS){
+    const chave=new Set(t.chave.map(w=>raiz(normalizar(w)))),apoio=new Set(t.apoio.map(w=>raiz(normalizar(w))));
+    const ex=new Set();for(const e of t.exemplos)for(const w of tokens(normalizar(e)))ex.add(raiz(w));
+    for(const w of [...chave,...apoio,...ex])vocab.add(w);
+    for(const w of new Set([...chave,...ex]))df.set(w,(df.get(w)||0)+1);
+    topicos.push({...t,_chave:chave,_apoio:apoio,_ex:ex});
+  }
+  const ents=[];for(const [ent,lista] of Object.entries(ENTIDADES))for(const f of lista)ents.push([ent,normalizar(f)]);
+  ents.sort((a,b)=>b[1].length-a[1].length); // frase mais longa primeiro ("hidra core" antes de "core")
+  for(const [,f] of ents)for(const w of f.split(" "))vocab.add(raiz(w));
+  const palavras=[...vocab];
+  return {topicos,df,N:TOPICOS.length,ents,palavras};
+}
+const IDX=montarIndice();
+
+/** Corrige palavra desconhecida para a mais parecida do vocabulario ("otimisador" -> "otimizador"). */
+const corrCache=new Map();
+function corrigir(r){
+  if(r.length<4||IDX.palavras.includes(r))return r;
+  if(corrCache.has(r))return corrCache.get(r);
+  const max=r.length>=7?2:1;let melhor=r,md=max+1;
+  for(const w of IDX.palavras){if(w.length<3)continue;const d=distancia(r,w,max);if(d<md){md=d;melhor=w;}}
+  if(corrCache.size>5000)corrCache.clear();
+  corrCache.set(r,melhor);return melhor;
+}
+
+const SOCIAL={
+  saudacao:/^(oi+|ola|opa|eai|e ai|salve|fala|hey|hello|bom dia|boa tarde|boa noite|boa madrugada|iai)\b/,
+  agradecimento:/\b(obrigad[oa]|valeu|agradec\w*|tamo junto|grato|grata|ajudou muito|vlw)\b/,
+  despedida:/\b(tchau|ate mais|ate logo|falou|flw|fui|abraco)\b/,
+  resolvido:/\b(resolv\w*|funcionou|deu certo|consegui|era isso|ajudou)\b/,
+  naoResolvido:/\b(nao (resolv\w*|funcion\w*|deu certo|consegui|ajudou)|continua|ainda (nao|da|esta)|mesmo erro|nada mudou)\b/,
+  humano:/\b(atendente|humano|pessoa de verdade|staff|moderador|adm|alguem da equipe|falar com (alguem|a equipe|um))\b/,
+  ofensa:/\b(lixo|merda|porra|caralho|bosta|idiota|burro|inutil|fdp|vsf|krl)\b/,
+  elogio:/\b(top|brabo|perfeito|otimo|excelente|show|massa|incrivel|muito bom)\b/,
+  sim:/^(sim|isso|ok|okay|beleza|claro|pode ser|quero|exato|certo)\b/,
+  nao:/^(nao|nada|nenhum|so isso|era so isso)\b/,
+};
+// Fora do projeto: assunto comum que nao e nosso (para recusar com educacao em vez de chutar).
+const FORA=/\b(receita|futebol|politica|clima|tempo amanha|piada|namorad\w*|tarefa|escola|bitcoin|cripto|filme|serie|musica|chatgpt)\b/;
+
+function entender(texto){
+  const norm=normalizar(texto);
+  const social={};for(const [k,re] of Object.entries(SOCIAL))social[k]=re.test(norm);
+  if(social.naoResolvido)social.resolvido=false;
+  let resto=" "+norm+" ";const ents=[];
+  for(const [ent,f] of IDX.ents)if(resto.includes(" "+f+" ")){if(!ents.includes(ent))ents.push(ent);resto=resto.replace(" "+f+" "," ");}
+  const rz=tokens(norm).map(w=>corrigir(raiz(w)));
+  if(/\b(o que|que) (e|eh|sao|seria|significa)\b/.test(norm))rz.push(raiz("oque")); // "o que e X" = pedido de explicacao
+  // corrigida tambem conta para entidade ("otimisador")
+  for(const [ent,f] of IDX.ents)if(!f.includes(" ")&&rz.includes(raiz(f))&&!ents.includes(ent))ents.push(ent);
+  const pergunta=/\?/.test(texto)||/^(como|onde|quando|qual|quais|quanto|porque|por que|pq|o que|oq|da pra|posso|pode|tem|e se|existe|preciso)\b/.test(norm);
+  return {norm,rz,ents,social,pergunta,fora:FORA.test(norm),curta:rz.length<=3};
+}
+
+// -- Raciocinar --------------------------------------------------------------------------------------
+function idf(w){const n=IDX.df.get(w)||0;return n?Math.log(1+IDX.N/n):0;}
+function pontuar(e,ctx){
+  const out=[];const entCtx=e.ents.length?null:ctx.ent; // pergunta sem produto herda o anterior
+  const vies=new Set(VIES_TIPO[ctx.tipo]||[]);
+  for(const t of IDX.topicos){
+    let s=0,chaves=0;
+    for(const w of new Set(e.rz)){
+      if(t._chave.has(w)){s+=3*Math.max(.6,idf(w));chaves++;}
+      else if(t._apoio.has(w))s+=1;
+      else if(t._ex.has(w))s+=.8*idf(w);
+    }
+    if(t.ent){
+      if(e.ents.includes(t.ent))s+=3;
+      else if(entCtx===t.ent)s+=1.6;
+      else if(e.ents.length&&["optimizer","anticheat","core"].includes(t.ent)&&e.ents.some(x=>["optimizer","anticheat","core"].includes(x)))s-=4;
+    }
+    if(t.rel&&(t.rel.some(x=>e.ents.includes(x))||t.rel.includes(entCtx)))s+=1.6;
+    if(vies.has(t.id))s+=1.2;
+    if(ctx.ultimo===t.id&&!chaves)s-=1; // nao insistir no mesmo assunto sem palavra nova
+    out.push({t,s,chaves});
+  }
+  out.sort((a,b)=>b.s-a.s);
+  return out;
+}
+
+// -- Responder ---------------------------------------------------------------------------------------
+function escolher(lista,ctx,chave){
+  ctx.usadas??={};const usadas=ctx.usadas[chave]??=[];
+  let livres=lista.map((_,i)=>i).filter(i=>!usadas.includes(i));
+  if(!livres.length){usadas.length=0;livres=lista.map((_,i)=>i).filter(i=>i!==ctx.ultimaVar?.[chave]);if(!livres.length)livres=[0];}
+  const i=livres[(ctx.giro=(ctx.giro||0)+1)%livres.length];
+  usadas.push(i);(ctx.ultimaVar??={})[chave]=i;return lista[i];
+}
+function periodo(agora){
+  const h=Number(new Intl.DateTimeFormat("pt-BR",{hour:"numeric",hour12:false,timeZone:"America/Bahia"}).format(agora))%24;
+  return h<5?"Boa madrugada":h<12?"Bom dia":h<18?"Boa tarde":"Boa noite";
+}
+const FALAS={
+  ola:[n=>`Ol\u00e1, ${n}!`,n=>`Oi, ${n}!`,n=>`Fala, ${n}!`,(n,p)=>`${p}, ${n}!`],
+  olaSo:[n=>`Oi, ${n}! Me conta o que est\u00e1 acontecendo que eu j\u00e1 te ajudo.`,
+    (n,p)=>`${p}, ${n}! Pode mandar a sua d\u00favida.`,n=>`Fala, ${n}! No que posso ajudar?`],
+  obrigado:["Por nada! Precisando, \u00e9 s\u00f3 chamar.","Tamo junto! Se surgir mais alguma coisa, manda aqui.","Disponha! Se j\u00e1 resolveu, pode clicar em **Fechar ticket**."],
+  tchau:["At\u00e9 mais! Se precisar, abra um ticket de novo.","Falou! Quando quiser fechar, \u00e9 o bot\u00e3o **Fechar ticket**."],
+  resolvido:["Boa! Se n\u00e3o tiver mais nada, pode clicar em **Fechar ticket**.","Que bom que deu certo! Pode fechar o ticket quando quiser."],
+  naoResolvido:["Entendi, n\u00e3o resolveu. J\u00e1 deixei para a equipe: ela continua com voc\u00ea aqui. Se puder, mande um print do que aparece agora.",
+    "Certo, ent\u00e3o precisa de algu\u00e9m da equipe. Eles respondem neste t\u00f3pico; um print ajuda a ir direto ao ponto."],
+  humano:["A equipe j\u00e1 foi avisada e responde aqui neste t\u00f3pico. Enquanto isso, pode adiantar o m\u00e1ximo de detalhes.",
+    "Pode deixar: algu\u00e9m da equipe vai assumir aqui. J\u00e1 adianta o que aconteceu (print, conta, hor\u00e1rio) para agilizar."],
+  ofensa:["Entendo a frustra\u00e7\u00e3o. Me diz exatamente o que aconteceu que eu ajudo ou chamo a equipe.","Vamos resolver isso. O que deu errado?"],
+  elogio:["Valeu! Passo o recado para a equipe.","Opa, obrigado! Qualquer coisa, estou por aqui."],
+  fora:["S\u00f3 consigo ajudar com a BLACK HOLE e os apps HIDRA (Optimizer, Anti-Cheat e CORE). Tem alguma d\u00favida sobre eles?",
+    "Esse assunto foge do meu alcance: aqui eu cuido de campeonatos, guildas, site e apps HIDRA."],
+  naoEntendi:["N\u00e3o entendi bem. Pode explicar com outras palavras? Ex.: qual app e o que aconteceu.","N\u00e3o peguei. Me conta de novo, com um pouco mais de detalhe?"],
+  semCerteza:["N\u00e3o tenho certeza da resposta para isso, ent\u00e3o vou deixar para a equipe responder aqui.",
+    "Prefiro n\u00e3o chutar: a equipe vai responder isso direitinho neste t\u00f3pico."],
+  repetida:["Como falei acima: ","Refor\u00e7ando: ","Resumindo: "],
+  mais:["Mais alguma d\u00favida?","Posso ajudar em mais alguma coisa?",""],
+  nada:["Tranquilo! Se lembrar de algo, manda aqui. Para encerrar, use **Fechar ticket**."],
+};
+
+/**
+ * Responde uma mensagem. ctx = estado do ticket (guardado pelo chamador por t\u00f3pico): {ent,ultimo,tipo,respondidos,...}.
+ * Retorna {texto, topico, confianca, chamarEquipe} ou null quando o melhor \u00e9 ficar quieto.
+ */
+function responder(texto,ctx={},{nome="",agora=new Date()}={}){
+  const e=entender(texto);
+  if(!e.norm)return null;
+  const conhecidas=e.rz.filter(w=>IDX.palavras.includes(w)).length;
+  const nossos=e.ents.some(x=>["optimizer","anticheat","core"].includes(x));
+  const algumSocial=Object.values(e.social).some(Boolean);
+  if(!e.rz.length&&!algumSocial)return null; // "?", emoji, "kkk"
+  const n=nome||"tudo bem";const p=periodo(agora);
+  const r=pontuar(e,ctx);const top=r[0],seg=r[1];
+  const conf=top.s>=5.5&&top.chaves>=1?"alta":top.s>=3.6&&(top.chaves>=1||e.ents.length||ctx.ent)?"media":"baixa";
+  const partes=[];let topico=null,chamar=false;
+  const socialSo=conf==="baixa"&&!e.pergunta;
+
+  if(e.social.ofensa&&conf==="baixa")return fim({texto:escolher(FALAS.ofensa,ctx,"ofensa")});
+  if(e.social.naoResolvido){chamar=true;return fim({texto:escolher(FALAS.naoResolvido,ctx,"nres"),chamar:true});}
+  if(e.social.humano&&conf!=="alta"){chamar=true;return fim({texto:escolher(FALAS.humano,ctx,"hum"),chamar:true});}
+  if(socialSo){
+    if(e.social.agradecimento||e.social.resolvido&&ctx.ultimo)return fim({texto:escolher(e.social.resolvido?FALAS.resolvido:FALAS.obrigado,ctx,"obg")});
+    if(e.social.despedida)return fim({texto:escolher(FALAS.tchau,ctx,"tchau")});
+    if(e.social.elogio)return fim({texto:escolher(FALAS.elogio,ctx,"elogio")});
+    if(e.social.saudacao)return fim({texto:escolher(FALAS.olaSo,ctx,"ola")(n,p)});
+    if(e.social.nao&&ctx.perguntouMais)return fim({texto:escolher(FALAS.nada,ctx,"nada")});
+    if(e.social.sim&&ctx.perguntouMais)return fim({texto:"Manda a d\u00favida que eu respondo."});
+    if(e.fora)return fim({texto:escolher(FALAS.fora,ctx,"fora")});
+    if(e.rz.length<=1)return null; // "?", "hm", emoji: fica quieto
+  }
+  if(e.fora&&!(nossos&&conf==="alta"))return fim({texto:escolher(FALAS.fora,ctx,"fora")});
+  if(!conhecidas&&!e.ents.length&&!algumSocial)return fim({texto:escolher(FALAS.naoEntendi,ctx,"ne")});
+
+  if(e.social.saudacao&&!ctx.cumprimentou)partes.push(escolher(FALAS.ola,ctx,"ola2")(n,p));
+  if(conf==="baixa"){
+    partes.push(escolher(FALAS.semCerteza,ctx,"sc"));chamar=true;
+    const sug=r.filter(x=>x.s>=2&&x.chaves>=1).slice(0,2).map(x=>`\u2022 ${x.t.titulo}`);
+    if(sug.length)partes.push(`Se for sobre um destes, me diga:\n${sug.join("\n")}`);
+    return fim({texto:partes.join(" "),chamar});
+  }
+  topico=top.t;
+  ctx.respondidos??=[];
+  if(ctx.respondidos.includes(topico.id))partes.push(escolher(FALAS.repetida,ctx,"rep")+topico.curta);
+  else partes.push(escolher(topico.resp,ctx,"t:"+topico.id));
+  // empate tecnico entre dois assuntos: responde o melhor e oferece o outro
+  if(conf==="media"&&seg&&seg.s>=top.s*.85&&seg.t.id!==topico.id&&seg.chaves>=1)partes.push(`\n_Se a d\u00favida era sobre **${seg.t.titulo}**, me avise._`);
+  if(topico.humano)chamar=true;
+  const mais=escolher(FALAS.mais,ctx,"mais");if(mais&&!topico.humano)partes.push(`\n${mais}`);
+  ctx.perguntouMais=Boolean(mais&&!topico.humano);
+  if(!ctx.respondidos.includes(topico.id))ctx.respondidos.push(topico.id);
+  ctx.ultimo=topico.id;if(topico.ent)ctx.ent=topico.ent;
+  return fim({texto:partes.join(" ").replace(/ \n/g,"\n"),topico:topico.id,confianca:conf,chamar});
+
+  function fim(o){
+    if(e.ents.length)ctx.ent=e.ents[0];
+    if(e.social.saudacao)ctx.cumprimentou=true;
+    if(!("topico" in o))ctx.perguntouMais=false;
+    return {texto:o.texto,topico:o.topico||null,confianca:o.confianca||"social",chamarEquipe:Boolean(o.chamar)};
+  }
+}
+
+module.exports={responder,entender,_test:{normalizar,raiz,corrigir,distancia,pontuar,IDX,SITE}};

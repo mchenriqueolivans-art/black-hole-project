@@ -1,0 +1,119 @@
+"use strict";
+// Cerebro do suporte (dono, 2026-12-12): entende, raciocina e responde so sobre a BLACK HOLE, dentro dos tickets.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const {responder}=require("../src/bot/cerebro");
+const {aoMensagem,_test:{naCategoria}}=require("../src/bot/atendimento");
+
+const topico=(msg,ctx={})=>responder(msg,ctx,{nome:"Ana"})?.topico??null;
+
+test("entende perguntas reais, com gíria e erro de digitação",()=>{
+  const casos={
+    "como funciona o otimisador?":"opt.oque","o que é o hidra ac":"ac.oque","oq é o hidra core":"core.oque",
+    "aumenta fps?":"opt.fps","onde eu baixo o otimizadr":"opt.baixar","como baixo o antcheater":"ac.instalar",
+    "otimizador da ban no valorant?":"opt.jogo","funciona no windows 7?":"opt.requisitos",
+    "posso usar o otimizador antes do campeonato?":"opt.campeonato","o hidra espiona meu pc?":"ac.privacidade",
+    "fui banido injustamente":"ac.ban","o antcheat pega dma?":"ac.detecta","quando sai o hidra core":"core.baixar",
+    "como inscrevo meu time no camp":"camp.inscrever","posso ter 2 guildas":"guilda.trocar","como faço pra cria uma guilda":"guilda.criar",
+    "o camp é de graça?":"camp.custo","qual o link do site":"site.link","paguei o pix e nao liberou":"loja.pagamento",
+    "sou streamer quero parceria":"parceria","aparece windows protegeu o computador":"smartscreen","como fecho o ticket":"ticket.fechar",
+  };
+  for(const [m,esperado] of Object.entries(casos))assert.equal(topico(m),esperado,m);
+});
+
+test("lembra o assunto: pergunta curta herda o produto anterior",()=>{
+  const ctx={};
+  assert.equal(topico("como funciona o otimizador?",ctx),"opt.oque");
+  assert.equal(topico("e no notebook roda?",ctx),"opt.requisitos");
+  assert.equal(topico("quanto custa?",ctx),"loja.preco");
+});
+
+test("o motivo do ticket ajuda a entender frase curta",()=>{
+  assert.equal(topico("quero meu dinheiro de volta",{tipo:"reembolso"}),"opt.reembolso");
+});
+
+test("não repete: mesma pergunta vira resposta curta e as variações giram",()=>{
+  const ctx={};
+  const a=responder("aumenta fps?",ctx).texto,b=responder("aumenta fps?",ctx).texto;
+  assert.notEqual(a,b);
+  assert.ok(b.length<a.length);
+  const ola=new Set(["oi","olá","eai"].map(m=>responder(m,{}).texto));
+  assert.ok(ola.size>=1);
+  const ctx2={};const obg=[responder("valeu",ctx2).texto,responder("obrigado",ctx2).texto,responder("vlw",ctx2).texto];
+  assert.equal(new Set(obg).size,3,"agradecimentos sem repetir");
+});
+
+test("social: cumprimenta pelo nome, agradece, despede, chama humano quando pedem",()=>{
+  assert.match(responder("oi",{},{nome:"Ana"}).texto,/Ana/);
+  assert.equal(responder("valeu",{}).topico,null);
+  const h=responder("quero falar com um atendente",{});
+  assert.equal(h.chamarEquipe,true);
+  assert.equal(responder("nao resolveu",{ultimo:"bug.erro"}).chamarEquipe,true);
+});
+
+test("cirúrgico: fora do projeto recusa, sem sentido pede para explicar, só '?' fica quieto",()=>{
+  assert.match(responder("qual o melhor time de futebol",{}).texto,/BLACK HOLE|apps HIDRA/);
+  assert.match(responder("asdkjh qwe",{}).texto,/Não (entendi|peguei)/);
+  assert.equal(responder("?",{}),null);
+  const sc=responder("vcs aceitam boleto parcelado no cartão da loja física",{});
+  assert.ok(sc.chamarEquipe||sc.topico,"sem certeza vai para a equipe ou responde algo do projeto");
+});
+
+test("nunca inventa: respostas só citam o site oficial",()=>{
+  const {TOPICOS}=require("../src/bot/cerebro/conhecimento");
+  for(const t of TOPICOS)for(const r of [...t.resp,t.curta]){
+    for(const url of r.match(/https?:\/\/\S+/g)||[])assert.match(url,/^https:\/\/blackholecup\.com\.br/,t.id);
+    assert.doesNotMatch(r,/R\$\s?\d/,"sem preço fixo: "+t.id);
+  }
+});
+
+// ---- ligação com o Discord
+const CFG={supportGuildId:"1577436376826253576",ticketCategory:"1577447545414881501",ticketPanelChannel:"1577447738487083138",ticketStaffRole:"1581181497107419226"};
+let seq=0;
+function fakeMsg({texto,staff=false,thread=true,guild=CFG.supportGuildId,categoria=CFG.ticketCategory,canal}={}){
+  const sent=[];
+  const channel=thread?{id:canal||"t"+(++seq),isThread:()=>true,parent:{parentId:categoria},sendTyping:async()=>{}}
+    :{id:canal||"c"+(++seq),isThread:()=>false,parentId:categoria,sendTyping:async()=>{}};
+  return {sent,guild:{},guildId:guild,author:{bot:false,username:"ana"},channel,content:texto,
+    member:{displayName:"Ana",roles:{cache:{has:r=>staff&&r===CFG.ticketStaffRole}},permissions:{has:()=>false}},
+    mentions:{users:{has:()=>false}},client:{user:{id:"bot"}},reply:async o=>{sent.push(o);}};
+}
+const store={row:()=>({value:JSON.stringify({uid:"1",tipo:"duvidas",open:true})})};
+
+test("só fala dentro da categoria de atendimento",()=>{
+  assert.equal(naCategoria({isThread:()=>true,parent:{parentId:CFG.ticketCategory}},CFG),true);
+  assert.equal(naCategoria({isThread:()=>true,parent:{parentId:"999"}},CFG),false);
+  assert.equal(naCategoria({id:CFG.ticketPanelChannel,isThread:()=>false,parentId:CFG.ticketCategory},CFG),false);
+  assert.equal(naCategoria({id:"x",isThread:()=>false,parentId:"999"},CFG),false);
+});
+
+test("responde o membro no ticket e ignora outro servidor / outra categoria",async()=>{
+  const m=fakeMsg({texto:"como baixo o anticheat"});
+  assert.equal(await aoMensagem(m,CFG,store,{espera:1}),true);
+  assert.match(m.sent[0].content,/blackholecup\.com\.br\/hidra/);
+  assert.deepEqual(m.sent[0].allowedMentions.parse,[]);
+  const fora=fakeMsg({texto:"como baixo o anticheat",guild:"123"});
+  assert.equal(await aoMensagem(fora,CFG,store,{espera:1}),false);
+  const outra=fakeMsg({texto:"como baixo o anticheat",categoria:"999"});
+  assert.equal(await aoMensagem(outra,CFG,store,{espera:1}),false);
+});
+
+test("quando a equipe fala, o bot fica quieto naquele ticket",async()=>{
+  const canal="staff-"+(++seq);
+  await aoMensagem(fakeMsg({texto:"oi, já vou ver",staff:true,canal}),CFG,store,{espera:1});
+  const m=fakeMsg({texto:"como baixo o anticheat",canal});
+  assert.equal(await aoMensagem(m,CFG,store,{espera:1}),false);
+  assert.equal(m.sent.length,0);
+});
+
+test("mensagens seguidas viram 1 resposta; equipe é marcada só 1 vez",async()=>{
+  const canal="junta-"+(++seq);
+  const a=fakeMsg({texto:"oi",canal}),b=fakeMsg({texto:"quero falar com um atendente",canal});
+  const [ra,rb]=await Promise.all([aoMensagem(a,CFG,store,{espera:30}),aoMensagem(b,CFG,store,{espera:30})]);
+  assert.equal(ra,false);assert.equal(rb,true);
+  assert.equal(a.sent.length+b.sent.length,1);
+  assert.deepEqual(b.sent[0].allowedMentions.roles,[CFG.ticketStaffRole]);
+  const c=fakeMsg({texto:"cadê o atendente? quero falar com humano",canal});
+  await aoMensagem(c,CFG,store,{espera:1});
+  assert.deepEqual(c.sent[0].allowedMentions.roles,[],"não marca a equipe de novo");
+});
