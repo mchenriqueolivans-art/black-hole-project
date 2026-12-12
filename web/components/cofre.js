@@ -28,6 +28,7 @@ const ERR_TEXT={senha:"Senha errada. Depois de 5 erros seguidos o cofre trava po
   "mp-recusado":"O Mercado Pago não mostra esse Pix como aprovado (ou o valor não confere). Nada entrou no saldo.",
   "asaas-desligado":"O Asaas ainda não está ligado no site. Pague pelo app do banco.",
   "asaas-ja-enviado":"Esse saque já foi enviado ao Asaas. Não pague de novo: confira no painel do Asaas.",
+  "asaas-em-andamento":"Esse saque já está no Asaas. Não recuse nem pague na mão: o site fecha sozinho quando a transferência cair ou falhar.",
   "asaas-incerto":"O Asaas não confirmou o envio. Confira no painel do Asaas ANTES de tentar de novo ou pagar na mão.",
   "asaas-erro":"O Asaas recusou o envio. Nada saiu. Tente de novo ou pague pelo app do banco."};
 const flash=({ok,err})=>err?`<p class="bh-adm-flash bh-cofre-flash" data-tone="danger" role="alert">${h(ERR_TEXT[err]||"")}</p>`
@@ -105,7 +106,7 @@ function asaasButton(session,w){
   const asaas=require("../../src/asaas");
   if(!asaas.ready())return "";
   const st=asaas.payoutState(w.id);
-  if(st)return `<div class="bh-hint">${h(ASAAS_STATE[st.state]||st.state)}${st.owner?" · recebedor: "+h(st.owner):""}</div>`;
+  if(st)return `<div class="bh-hint" data-asaas-state="${h(st.state)}">${h(ASAAS_STATE[st.state]||st.state)}${st.owner?" · recebedor: "+h(st.owner):""}</div>`;
   return `<form method="post" action="${cofre.base()}/saque" class="bh-cofre-decide">${csrf(session)}<input type="hidden" name="id" value="${Number(w.id)}">
     <input class="bh-input" name="senha" type="password" autocomplete="current-password" required maxlength="128" placeholder="Senha do cofre" aria-label="Senha do cofre">
     <div class="bh-adm-inline">${btn("Pagar pelo Asaas",' name="acao" value="asaas"')}</div></form>`;
@@ -134,13 +135,15 @@ function depositInfo(d){
 }
 function withdrawalActions(session,w){
   if(w.status!=="requested")return "";
+  const inAsaas=w.paying_at&&(()=>{try{const st=require("../../src/asaas").payoutState(w.id);return Boolean(st&&["enviando","enviado","incerto","pago"].includes(st.state));}catch{return false;}})();
+  if(inAsaas)return asaasButton(session,w);
   return w.paying_at?asaasButton(session,w)+decision(session,"/saque",w.id,"pagar","recusar","Já paguei o Pix","Recusar")
     :decision(session,"/saque",w.id,"iniciar","recusar","Vou pagar agora","Recusar");
 }
 const C_LABEL={a_liberar:"A liberar",liberada:"Liberada",cancelada:"Cancelada",estornada:"Estornada"};
 function hhPanel(session,list){
   const rows=(list||[]).map(x=>`<tr><td>${who(x)}${x.code?`<div class="bh-hint">código ${h(x.code)}</div>`:""}</td>
-    <td>${h(x.product==="hidra"?"Hidra · "+(x.buyer_label||""):"Hermes")}</td>
+    <td>${h(x.product==="hidra"?"Hidra AC · "+(x.buyer_label||""):"HIDRA Optimizer")}</td>
     <td class="is-num">${h(money(x.paid_cents))}</td><td class="is-num"><b>${h(money(x.amount_cents))}</b><div class="bh-hint">${Number(x.rate_pct)}%</div></td>
     <td>${h(C_LABEL[x.status]||x.status)}</td>
     <td>${x.status==="a_liberar"?decision(session,"/comissao-cancelar",x.id,"","cancelar","","Cancelar"):""}</td></tr>`).join("");

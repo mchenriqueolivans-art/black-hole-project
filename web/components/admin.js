@@ -58,7 +58,7 @@ ICONS.cofre='<rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy
 const NAV_PAINEL=[
   ["home","Administração","/admin",ICONS.home],
   ["shop","Loja","/admin/loja",ICONS.shop],
-  ["hermes","Hermes","/admin/hermes",'<path d="M13 3 5 13.5h6L10.5 21 19 10h-6z"/>'],
+  ["hermes","Optimizer","/admin/hermes",'<path d="M13 3 5 13.5h6L10.5 21 19 10h-6z"/>'],
   ["verified","Verificados","/admin/verificados",ICONS.verified],
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
   ["reports","Denúncias","/admin/denuncias",'<path d="M5 21V4.5"/><path d="M5 5h11.5l-2 3.8 2 3.7H5"/>'],
@@ -424,7 +424,7 @@ function adminDashboard(session){
       <span class="bh-adm-kpi-top">${icon(ico)}<em>${h(label)}</em></span><b class="bh-num">${h(String(value))}</b><span>${h(sub)}</span></a>`;
   const stats=`<div class="bh-adm-stats">
       ${kpi("/admin/loja",DASH_ICON.sale,"Vendas hoje",money(d.today.v),plural(d.today.n,"venda","vendas")+" · "+money(d.week.v)+" em 7 dias")}
-      ${kpi("/admin/hermes",DASH_ICON.hermes,"Hermes",d.hermes==null?"—":d.hermes,d.hermes===1?"licença ativa":"licenças ativas")}
+      ${kpi("/admin/hermes",DASH_ICON.hermes,"Optimizer",d.hermes==null?"—":d.hermes,d.hermes===1?"licença ativa":"licenças ativas")}
       ${kpi("/admin/hidra?aba=alertas",DASH_ICON.hidra,"Hidra",d.alerts,(d.alerts===1?"alerta aberto":"alertas abertos")+" · "+plural(d.suspects,"suspeito","suspeitos"),d.alerts?"warn":"")}
       ${kpi(moneyUrl,DASH_ICON.money,"Para decidir",pendingMoney,pendingMoney?money(d.payouts.v+d.deposits.v)+" em saques e depósitos":"nenhum saque ou depósito",pendingMoney?"warn":"")}
     </div>`;

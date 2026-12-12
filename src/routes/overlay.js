@@ -119,7 +119,7 @@ const cfgLimpo=valor=>listaLimpa(valor,ITEM_CFG,m=>Number(m[2])<=11&&Number(m[3]
 /* ---------- Cartão de divulgação ---------- */
 const INTERVALOS=[[120,"A cada 2 min"],[300,"A cada 5 min"],[600,"A cada 10 min"],[900,"A cada 15 min"],[1800,"A cada 30 min"]];
 const DURACOES=[[10,"10 segundos"],[15,"15 segundos"],[20,"20 segundos"],[30,"30 segundos"]];
-const MENSAGENS_PADRAO=["Campeonatos valendo prêmio","Monte seu time e se inscreva","Otimizador Hermes e anti-cheat Hidra"];
+const MENSAGENS_PADRAO=["Campeonatos valendo prêmio","Monte seu time e se inscreva","HIDRA Optimizer e Hidra AC anti-cheat"];
 // Overlay Live do jogador (dono, 2026-12-06): ?u=nick põe o QR da página /@nick e estas frases.
 const MENSAGENS_JOGADOR=["Me ajude como criador","Acesse meu Perfil Profissional","Campeonatos valendo prêmios","Acesse meu perfil e todas minhas redes"];
 const handleValido=value=>{
@@ -228,7 +228,7 @@ const ANUNCIOS=[[12,"A cada 12 s"],[20,"A cada 20 s"],[30,"A cada 30 s"],[60,"A 
 // As cartas: frente com o produto, verso com o QR.
 const CARTAS=[
   {id:"site",img:"images/icone-blackhole-192.png",kicker:"Campeonatos",nome:"BLACK HOLE",tag:"Campeonatos valendo prêmio",verso:"Escaneie e jogue com a gente"},
-  {id:"hermes",img:"images/hermes-logo.webp",kicker:"Otimizador de PC",nome:"Hermes Optimizer",tag:"Mais FPS e menos travadas no seu jogo",verso:"Escaneie e conheça o Hermes"},
+  {id:"hermes",img:"images/hermes-logo.webp",kicker:"Otimizador de PC",nome:"HIDRA Optimizer",tag:"Mais FPS e menos travadas no seu jogo",verso:"Escaneie e conheça o HIDRA"},
   {id:"hidra",img:"images/hidra-anticheater.webp",kicker:"Anti-cheat oficial",nome:"Hidra AC",tag:"Jogo limpo nos nossos campeonatos",verso:"Escaneie e baixe o Hidra"}
 ];
 // Arte da metade da tela (fundo Split): troca junto com a carta ativa.
@@ -440,7 +440,7 @@ function generatorPage(req,session){
         </fieldset>
         <div class="bh-ovs-row">
           ${campo("Nome do canal",`<input type="text" name="n" maxlength="30" placeholder="ex.: seucanal">`)}
-          ${campo("Cartas Hermes/Hidra",`<select name="anuncio">${opcoesHtml(ANUNCIOS,20)}</select>`)}
+          ${campo("Cartas HIDRA Optimizer/Hidra AC",`<select name="anuncio">${opcoesHtml(ANUNCIOS,20)}</select>`)}
         </div>
       </div>
       <div class="bh-ovs-group" data-show="redes" hidden>

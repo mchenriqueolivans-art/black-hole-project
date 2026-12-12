@@ -26,7 +26,7 @@ const PLAN_DAYS=Object.freeze({"hermes-15-dias":15,"hermes-30-dias":30,"hermes-3
 // HERMES MAX (dono, 2026-12-06): vitalício. Fim fixo bem longe (o app recebe um número, nunca "infinito").
 const LIFETIME_SLUGS=new Set(["hermes-max"]);
 const LIFETIME_END=Date.UTC(9999,11,31);
-const PLAN_NAME=Object.freeze({"hermes-max":"HERMES MAX","hermes-15-dias":"15 dias","hermes-30-dias":"30 dias","hermes-3-meses":"3 meses","hermes-6-meses":"6 meses","hermes-1-ano":"1 ano"});
+const PLAN_NAME=Object.freeze({"hermes-max":"HIDRA MAX","hermes-15-dias":"15 dias","hermes-30-dias":"30 dias","hermes-3-meses":"3 meses","hermes-6-meses":"6 meses","hermes-1-ano":"1 ano"});
 const RECEIPT_DAYS=7;
 // Janela de arrependimento (7 dias, CDC art. 49): com compra paga há menos de 7 dias o recibo vale só 24 h, para um
 // reembolso não deixar o app aberto offline por mais uma semana.
@@ -106,7 +106,7 @@ function decideLicense({orders,account,staff,now=Date.now()}){
   const endsAt=Math.max(bought.end,granted);
   const plan=bought.end>=granted?(PLAN_NAME[bought.plan]||""):"Liberado pela organização";
   if(endsAt>now)return {active:true,staff:false,endsAt,plan,refundWindow:inRefundWindow(orders||[],now)};
-  return {active:false,reason:endsAt?"vencida":"sem_plano",message:endsAt?"O seu plano do Hermes venceu.":"Esta conta não tem plano do Hermes.",endsAt,plan};
+  return {active:false,reason:endsAt?"vencida":"sem_plano",message:endsAt?"O seu plano do HIDRA venceu.":"Esta conta não tem plano do HIDRA.",endsAt,plan};
 }
 function licenseOf(discordId,now=Date.now()){
   return decideLicense({orders:withBonus(paidOrders(discordId),bonusOrders(discordId)),account:accountRow(discordId),staff:config.adminIds.has(String(discordId)),now});
@@ -118,7 +118,7 @@ function cleanHardware(hw){
   const src=hw&&typeof hw==="object"&&!Array.isArray(hw)?hw:{};
   const out={};
   for(const part of PARTS){const v=String(src[part]||"").toLowerCase();out[part]=HEX64.test(v)?v:"";}
-  if(!out.machine)throw new HermesError(400,"pc_invalido","O app não conseguiu identificar este PC. Atualize o Hermes e tente de novo.");
+  if(!out.machine)throw new HermesError(400,"pc_invalido","O app não conseguiu identificar este PC. Atualize o HIDRA e tente de novo.");
   return out;
 }
 const fromRow=row=>({machine:row.hw_machine,board:row.hw_board,disk:row.hw_disk,cpu:row.hw_cpu,gpu:row.hw_gpu});
@@ -159,7 +159,7 @@ const isoSeconds=ms=>new Date(Math.floor(ms/1000)*1000).toISOString().replace(/\
 /** Recibo v2 do app (SubscriptionReceipt.cs): mesmo texto canônico, assinatura IEEE P1363 em Base64. */
 function issueReceipt(discordId,machine,license,now=Date.now()){
   const key=signingKey();
-  if(!key)throw new HermesError(503,"licencas_desligadas","As licenças do Hermes estão em manutenção. Tente de novo em alguns minutos.");
+  if(!key)throw new HermesError(503,"licencas_desligadas","As licenças do HIDRA estão em manutenção. Tente de novo em alguns minutos.");
   const issued=isoSeconds(now);
   let expiresMs=now+(license.refundWindow?SHORT_RECEIPT:RECEIPT_DAYS*DAY);
   if(license.endsAt)expiresMs=Math.min(expiresMs,license.endsAt);
@@ -336,8 +336,12 @@ function licensesFor(ids,now=Date.now()){
     orders.get(o.discord_id).push({slug:o.slug,paid_at:o.paid_at,created_at:o.created_at});
   }
   for(const a of store.all("SELECT * FROM hermes_accounts"))accounts.set(a.discord_id,a);
+  // Auditoria 2026-12-12: os dias de bônus de afiliado entram aqui também (como em licenseOf).
+  const bonus=new Map();
+  for(const b of store.all(`SELECT discord_id,'bonus' slug,settled_at paid_at,settled_at created_at,bonus_days days,1 bonus FROM affiliate_commissions
+    WHERE status='liberada' AND bonus_days>0`)){if(!bonus.has(b.discord_id))bonus.set(b.discord_id,[]);const {discord_id,...row}=b;bonus.get(discord_id).push(row);}
   const out=new Map();
-  for(const id of ids)out.set(id,{license:decideLicense({orders:orders.get(id)||[],account:accounts.get(id),staff:config.adminIds.has(String(id)),now}),account:accounts.get(id)});
+  for(const id of ids)out.set(id,{license:decideLicense({orders:withBonus(orders.get(id)||[],bonus.get(id)||[]),account:accounts.get(id),staff:config.adminIds.has(String(id)),now}),account:accounts.get(id)});
   return out;
 }
 /** Quantas contas têm licença ativa comprada ou dada (sem contar a equipe). Card do /admin. */

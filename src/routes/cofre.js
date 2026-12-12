@@ -8,9 +8,9 @@ const views=require("../../web/components/cofre");
 
 const COOKIE="bh_cofre";
 const EXTRA={"X-Robots-Tag":"noindex, nofollow, noarchive"};
-const OK=new Set(["senha-criada","aberto","saque-travado","saque-pago","saque-recusado","deposito-aceito","deposito-recusado","fechado","limpo","saque-asaas"]);
+const OK=new Set(["senha-criada","aberto","saque-travado","saque-pago","saque-recusado","deposito-aceito","deposito-recusado","fechado","limpo","saque-asaas","hidra-venda","comissao-cancelada"]);
 const ERR=new Set(["senha","travado","resolvido","invalido","fraca","diferente","sem-senha","negado","csrf",
-  "hh-codigo","hh-venda","cancelado-jogador","sem-trava","ja-travado","estorno","saldo-negativo","mp-desligado","sem-pagamento","mp-erro","mp-recusado","asaas-desligado","asaas-ja-enviado","asaas-incerto","asaas-erro"]);
+  "hh-codigo","hh-venda","cancelado-jogador","sem-trava","ja-travado","estorno","saldo-negativo","mp-desligado","sem-pagamento","mp-erro","mp-recusado","asaas-desligado","asaas-ja-enviado","asaas-incerto","asaas-erro","asaas-em-andamento"]);
 
 function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
   const notFound=res=>errorPage(res,404,"Página não encontrada.");

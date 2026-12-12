@@ -88,7 +88,7 @@ function referralsPage(session,{flash="",error=""}={}){
   const icon=(k,txt)=>`<span class="bh-aff-ic bh-aff-ic--${k}" aria-hidden="true">${txt}</span>`;
   const events=[
     ...hh.rows.map(x=>({at:x.created_at,kind:"hh",html:`${icon("hh","HH")}
-      <span class="bh-aff-who"><b>${x.product==="hidra"?`Venda do Hidra · ${who(x.buyer_label)}`:`${who(x.buyer_name)} comprou o Hermes`}</b><span>${h(day(x.created_at))} · ${x.status==="a_liberar"?`libera em ${h(day(new Date(x.release_at).toISOString()))}`:x.status==="liberada"?`liberada${x.bonus_days?` · +${Number(x.bonus_days)} dias de Hermes`:""}`:x.status==="estornada"?"estornada (compra desfeita)":"cancelada (reembolso)"}</span></span>
+      <span class="bh-aff-who"><b>${x.product==="hidra"?`Venda do Hidra AC · ${who(x.buyer_label)}`:`${who(x.buyer_name)} comprou o HIDRA`}</b><span>${h(day(x.created_at))} · ${x.status==="a_liberar"?`libera em ${h(day(new Date(x.release_at).toISOString()))}`:x.status==="liberada"?`liberada${x.bonus_days?` · +${Number(x.bonus_days)} dias de HIDRA`:""}`:x.status==="estornada"?"estornada (compra desfeita)":"cancelada (reembolso)"}</span></span>
       <span class="bh-aff-amount ${x.status==="cancelada"||x.status==="estornada"?"is-zero":"is-plus"}">${x.status==="cancelada"||x.status==="estornada"?"—":cash(x.amount_cents,"+ ")}</span>`})),
     ...d.invited.map(u=>({at:u.referred_at,kind:"convidado",html:`${icon("conv","+")}
       <span class="bh-aff-who"><b>${who(u.display_name||u.username)} entrou com o seu link</b><span>${h(day(u.referred_at))}</span></span>
@@ -108,11 +108,11 @@ function referralsPage(session,{flash="",error=""}={}){
     :`<p class="bh-aff-empty">Nada por aqui ainda. Assim vão aparecer as suas movimentações:</p><ul class="bh-aff-list bh-aff-list--example" role="list" aria-label="Exemplos">
       ${example("convidado","+","Mika entrou com o seu link","hoje","—","is-zero")}
       ${example("ganho","↑","Mika depositou R$ 20,00 na carteira","hoje","+ R$ 4,00","is-plus")}
-      ${example("hh","HH","Nyx comprou o Hermes · 15 dias","ontem · libera em 7 dias","+ R$ 4,25","is-plus")}
+      ${example("hh","HH","Nyx comprou o HIDRA · 15 dias","ontem · libera em 7 dias","+ R$ 4,25","is-plus")}
       ${example("saque","PIX","Saque via Pix","3 dias atrás · pago","− R$ 10,00","is-minus")}</ul>`;
   const filters=events.length?`<div class="bh-aff-filters" role="group" aria-label="Filtrar movimentações">
     <button type="button" class="bh-aff-chip is-on" data-aff-filter="todos" aria-pressed="true">Tudo <i>${events.length}</i></button>
-    <button type="button" class="bh-aff-chip" data-aff-filter="hh" aria-pressed="false">Hermes <i>${count("hh")}</i></button>
+    <button type="button" class="bh-aff-chip" data-aff-filter="hh" aria-pressed="false">HIDRA <i>${count("hh")}</i></button>
     <button type="button" class="bh-aff-chip" data-aff-filter="convidado" aria-pressed="false">Convidados <i>${count("convidado")}</i></button>
     <button type="button" class="bh-aff-chip" data-aff-filter="ganho" aria-pressed="false">Ganhos <i>${count("ganho")}</i></button>
     <button type="button" class="bh-aff-chip" data-aff-filter="saque" aria-pressed="false">Saques <i>${count("saque")}</i></button></div>`:"";
@@ -126,7 +126,7 @@ function referralsPage(session,{flash="",error=""}={}){
     live:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m10 8 4 2-4 2z" fill="currentColor"/></svg>'};
 
   const hhLink=`${base}/hh/${hh.code}`;
-  const hhText=`Uso o Hermes Optimizer no meu PC. Com o meu código ${hh.code} você ganha desconto: ${hhLink}`;
+  const hhText=`Uso o HIDRA Optimizer no meu PC. Com o meu código ${hh.code} você ganha desconto: ${hhLink}`;
   const cpf=referrals.boundCpf(session.userId);
   const cpfMasked=cpf?`${cpf.slice(0,3)}.***.***-${cpf.slice(9)}`:"";
   // "Como funciona" e as dúvidas abrem uma janela na frente da tela; fecha no X ou clicando fora (dono, 2026-12-07).
@@ -146,10 +146,10 @@ function referralsPage(session,{flash="",error=""}={}){
     convite:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
     overlays:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m10 8 4 2-4 2z"/>',
     movimentacoes:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'};
-  const TABS=[["painel","Painel"],["hh","Hermes"],["convite","Convite"],["movimentacoes","Movimentações"],["overlays","Overlays"]];
+  const TABS=[["painel","Painel"],["hh","HIDRA"],["convite","Convite"],["movimentacoes","Movimentações"],["overlays","Overlays"]];
   const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label],i)=>`<a href="#${id}" class="bh-aff-tab${i===0?" is-on":""}" data-aff-tab="${id}"${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span></a>`).join("")}</nav>`;
 
-  const parts=[["hh","Hermes",hh.released],["conv","Convite",d.balance.earned],["wait","A liberar",hh.pending]];
+  const parts=[["hh","HIDRA",hh.released],["conv","Convite",d.balance.earned],["wait","A liberar",hh.pending]];
   const total=parts.reduce((n,p)=>n+p[2],0);
   const chart=`<div class="bh-aff-chart" aria-label="De onde vêm os seus ganhos">
     <div class="bh-aff-chart-bar" aria-hidden="true">${total?parts.filter(p=>p[2]>0).map(p=>`<i class="is-${p[0]}" data-pct="${Math.max(2,Math.round(p[2]*100/total))}"></i>`).join(""):'<i class="is-empty" data-pct="100"></i>'}</div>
@@ -166,51 +166,51 @@ function referralsPage(session,{flash="",error=""}={}){
   const p15=plans.find(x=>x.slug==="hermes-15-dias");
   const rate=p15?p15.rate:20;
   const planRows=`<table class="bh-aff-plans"><thead><tr><th>Plano</th><th>Preço</th><th>Com o seu código</th><th>Você ganha</th></tr></thead><tbody>${plans.map(x=>`<tr><th>${h(x.name)}</th><td>${h(money(x.price))}</td><td>${h(money(x.paid))}</td><td><b>${h(money(x.commission))}</b></td></tr>`).join("")}</tbody></table>`;
-  const ganhoHtml=`<p>Você ganha <b>${rate}% do valor pago</b> em cada compra feita com o seu código. Quem compra com o código ganha um desconto, e os ${rate}% são sobre o valor já com desconto.</p>${planRows}<p>Na 1ª compra de cada pessoa você ganha também <b>+${HH.BONUS_DAYS} dias de Hermes</b>.</p>`;
+  const ganhoHtml=`<p>Você ganha <b>${rate}% do valor pago</b> em cada compra feita com o seu código. Quem compra com o código ganha um desconto, e os ${rate}% são sobre o valor já com desconto.</p>${planRows}<p>Na 1ª compra de cada pessoa você ganha também <b>+${HH.BONUS_DAYS} dias de HIDRA</b>.</p>`;
   const qGanho=ask("Quanto eu ganho?","Quanto você ganha por venda",ganhoHtml);
   const quandoHtml=`<p>A comissão entra como <b>a liberar</b> e fica 7 dias esperando, que é o prazo de arrependimento da compra.</p><p>Depois dos 7 dias ela cai no seu saldo e você pode sacar via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.</p><p>Se a compra for reembolsada nesse prazo, a comissão não entra.</p>`;
   const qQuando=ask("Quando recebo?","Quando a comissão cai no saldo",quandoHtml);
-  const qComo=ask("Como divulgo?","Como divulgar o Hermes",`<p>Depois de aceitar os termos você ganha um código (o seu @) e um link. Mande o link no WhatsApp, no Discord, na bio ou mostre o QR na live.</p><p>Quem entra pelo link já fica com o seu código guardado e ganha o desconto na compra.</p>`);
-  const qTermos=`<ul class="bh-aff-terms"><li>Você ganha ${rate}% do valor pago em cada compra do Hermes feita com o seu código.</li><li>A comissão fica a liberar por 7 dias; compra reembolsada não gera comissão.</li><li>Não vale comprar com o próprio código nem criar contas falsas para gerar vendas: a comissão é cancelada.</li><li>Não prometa nada que o Hermes não faz e não use spam ou anúncios enganosos.</li><li>A BLACK HOLE pode mudar os valores avisando antes; o que já foi vendido segue a regra da época.</li><li>O saque é via Pix (CPF da conta), a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</li></ul>`;
+  const qComo=ask("Como divulgo?","Como divulgar o HIDRA",`<p>Depois de aceitar os termos você ganha um código (o seu @) e um link. Mande o link no WhatsApp, no Discord, na bio ou mostre o QR na live.</p><p>Quem entra pelo link já fica com o seu código guardado e ganha o desconto na compra.</p>`);
+  const qTermos=`<ul class="bh-aff-terms"><li>Você ganha ${rate}% do valor pago em cada compra do HIDRA feita com o seu código.</li><li>A comissão fica a liberar por 7 dias; compra reembolsada não gera comissão.</li><li>Não vale comprar com o próprio código nem criar contas falsas para gerar vendas: a comissão é cancelada.</li><li>Não prometa nada que o HIDRA não faz e não use spam ou anúncios enganosos.</li><li>A BLACK HOLE pode mudar os valores avisando antes; o que já foi vendido segue a regra da época.</li><li>O saque é via Pix (CPF da conta), a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</li></ul>`;
   const hhGate=`<div class="bh-aff-grid">
       <section class="bh-aff-wallet bh-aff-join" aria-labelledby="aff-join-t">
         <span class="bh-aff-eyebrow">Programa de afiliados</span>
-        <h2 class="bh-aff-join-title" id="aff-join-t">Quero me tornar afiliado do Hermes Optimizer AI</h2>
+        <h2 class="bh-aff-join-title" id="aff-join-t">Quero me tornar afiliado do HIDRA Optimizer</h2>
         <p class="bh-aff-join-lead">Ganhe <b>${rate}%</b> de cada venda feita com o seu código. ${p15?`O plano de 15 dias custa <b>${h(money(p15.price))}</b>: cada venda dele rende <b>${h(money(p15.commission))}</b> para você.`:""}</p>
         <button type="button" class="bh-aff-cta" data-bh-open="aff-termos">Quero ser afiliado</button>
         <div class="bh-aff-asks">${qGanho}${qQuando}${qComo}</div>
       </section>
       <section class="bh-aff-card bh-aff-perks" aria-label="O que você ganha">
         <ul class="bh-aff-perklist" role="list">
-          <li><i class="bh-aff-sic is-a" aria-hidden="true">%</i><span><b>${rate}% de cada venda</b><small>sobre o valor pago, em todos os planos do Hermes</small></span></li>
+          <li><i class="bh-aff-sic is-a" aria-hidden="true">%</i><span><b>${rate}% de cada venda</b><small>sobre o valor pago, em todos os planos do HIDRA</small></span></li>
           <li><i class="bh-aff-sic is-b" aria-hidden="true">↓</i><span><b>Desconto para quem compra</b><small>quem usa o seu código paga menos</small></span></li>
-          <li><i class="bh-aff-sic is-c" aria-hidden="true">+</i><span><b>+${HH.BONUS_DAYS} dias de Hermes para você</b><small>na 1ª compra de cada pessoa</small></span></li>
+          <li><i class="bh-aff-sic is-c" aria-hidden="true">+</i><span><b>+${HH.BONUS_DAYS} dias de HIDRA para você</b><small>na 1ª compra de cada pessoa</small></span></li>
           <li><i class="bh-aff-sic is-d" aria-hidden="true">₱</i><span><b>Saque via Pix</b><small>a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}</small></span></li>
         </ul>
         ${planRows}
       </section>
     </div>`;
-  infoBox("aff-termos","Termos do afiliado do Hermes",`${qTermos}<form method="post" action="/afiliados/hermes/aceitar" class="bh-aff-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}">
+  infoBox("aff-termos","Termos do afiliado do HIDRA",`${qTermos}<form method="post" action="/afiliados/hermes/aceitar" class="bh-aff-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}">
       <label class="bh-aff-check"><input type="checkbox" name="aceito" value="sim" required> Li e concordo com os termos</label>
       <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Agora não</button><button type="submit" class="bh-aff-cta">Aceitar e liberar meu link</button></div></form>`);
   // Overlays ganham uma aba própria, em destaque (dono, 2026-12-07).
   const overlaysPanel=`<section class="bh-aff-card bh-aff-ovl" aria-labelledby="aff-ovl-t">
       <div class="bh-aff-ovl-head"><span class="bh-aff-eyebrow">Para a sua live</span><h2 id="aff-ovl-t">Overlays do OBS com o seu convite</h2>
-        <p>Coloque na tela da live o QR do seu convite e o seu código do Hermes. Quem escanear cai direto no seu link.</p>
+        <p>Coloque na tela da live o QR do seu convite e o seu código do HIDRA. Quem escanear cai direto no seu link.</p>
         <a class="bh-aff-cta" href="/overlay">Abrir overlays</a></div>
       <ul class="bh-aff-ovl-list" role="list">
         <li><span class="bh-aff-ovl-pv is-qr" aria-hidden="true"><i></i></span><b>QR do convite</b><small>um cartão com o QR para o canto da tela</small></li>
-        <li><span class="bh-aff-ovl-pv is-code" aria-hidden="true"><i>@${h(hhAccepted?hh.code:"seu.codigo")}</i></span><b>Código do Hermes</b><small>o seu @ com o desconto para quem comprar</small></li>
+        <li><span class="bh-aff-ovl-pv is-code" aria-hidden="true"><i>@${h(hhAccepted?hh.code:"seu.codigo")}</i></span><b>Código do HIDRA</b><small>o seu @ com o desconto para quem comprar</small></li>
         <li><span class="bh-aff-ovl-pv is-card" aria-hidden="true"><i></i></span><b>Cartão de jogador</b><small>o seu perfil e os seus números na live</small></li>
       </ul>
       ${ask("Como coloco no OBS?","Como colocar no OBS",`<p>Abra <b>Overlays</b>, escolha o modelo e copie o link. No OBS, adicione uma fonte <b>Navegador</b> e cole o link.</p><p>O overlay já vem com o seu convite e o seu código; não precisa digitar nada.</p>`)}
     </section>`;
   const hhFull=`      <div class="bh-aff-grid">
         <section class="bh-aff-wallet bh-aff-code" aria-labelledby="aff-p2">
-          <span class="bh-aff-eyebrow" id="aff-p2">Seu código · Hermes</span>
+          <span class="bh-aff-eyebrow" id="aff-p2">Seu código · HIDRA</span>
           <b class="bh-aff-codebig">@${h(hh.code)}</b>
           <span class="bh-aff-wallet-sub">quem compra com ele ganha desconto</span>
-          ${copyBox("aff-hh-link",hhLink,"Seu link do Hermes")}
+          ${copyBox("aff-hh-link",hhLink,"Seu link do HIDRA")}
           <div class="bh-aff-shares">
             <a class="bh-aff-sh bh-aff-sh--wa" href="https://wa.me/?text=${encodeURIComponent(hhText)}" target="_blank" rel="noopener noreferrer" data-aff-wa="hh">${shareIcon.wa}WhatsApp</a>
             <button type="button" class="bh-aff-sh" data-aff-msg="hh">${shareIcon.msg}<span>Copiar mensagem</span></button>
@@ -223,17 +223,17 @@ function referralsPage(session,{flash="",error=""}={}){
             <div><span>Vendas</span><b>${hh.sales}</b></div>
             <div><span>Comissão</span><b>${cash(hh.released)}</b></div>
             <div><span>A liberar</span><b>${cash(hh.pending)}</b></div>
-            <div><span>Dias de Hermes</span><b>+${hh.bonusDays}</b></div>
+            <div><span>Dias de HIDRA</span><b>+${hh.bonusDays}</b></div>
           </div>
           <div class="bh-aff-direct">
             <span class="bh-aff-eyebrow">Links diretos</span>
-            ${copyBox("aff-hh-hermes",hhLink,"Link do Hermes")}
+            ${copyBox("aff-hh-hermes",hhLink,"Link do HIDRA")}
           </div>
-          <button type="button" class="bh-aff-howbtn" data-bh-open="${infoBox("aff-hh-how","Como funciona",`<p>Compartilhe o link ou o código. Quem compra o Hermes com ele ganha desconto e você ganha comissão em toda compra.</p>
+          <button type="button" class="bh-aff-howbtn" data-bh-open="${infoBox("aff-hh-how","Como funciona",`<p>Compartilhe o link ou o código. Quem compra o HIDRA com ele ganha desconto e você ganha comissão em toda compra.</p>
             <div class="bh-aff-faq">
               <details open><summary>Quanto eu ganho?</summary>${ganhoHtml}</details>
               <details><summary>Quando recebo?</summary>${quandoHtml}</details>
-              <details><summary>Minha mensagem</summary><textarea class="bh-input" id="aff-msg" rows="3" maxlength="300" aria-label="Mensagem padrão do Hermes" data-aff-default-msg="hh">${h(hhText)}</textarea><p>Fica salva neste aparelho. O link entra sozinho.</p></details>
+              <details><summary>Minha mensagem</summary><textarea class="bh-input" id="aff-msg" rows="3" maxlength="300" aria-label="Mensagem padrão do HIDRA" data-aff-default-msg="hh">${h(hhText)}</textarea><p>Fica salva neste aparelho. O link entra sozinho.</p></details>
             </div>`)}"><span aria-hidden="true">?</span>Como funciona</button>
         </section>
       </div>
@@ -265,12 +265,12 @@ function referralsPage(session,{flash="",error=""}={}){
         <section class="bh-aff-card" aria-label="Ganhos por fonte">
           ${chart}
           <div class="bh-aff-stats bh-aff-stats--4 bh-aff-stats--ic">
-            <div class="is-hh">${statIcon.hh}<span>Hermes</span><b>${cash(hh.released)}</b></div>
+            <div class="is-hh">${statIcon.hh}<span>HIDRA</span><b>${cash(hh.released)}</b></div>
             <div class="is-conv">${statIcon.conv}<span>Convite</span><b>${cash(d.balance.earned)}</b></div>
             <div class="is-wait">${statIcon.pix}<span>Em saque</span><b>${cash(d.balance.requested)}</b></div>
             <div class="is-paid">${statIcon.paid}<span>Já recebido</span><b>${cash(d.balance.paid)}</b></div>
           </div>
-          ${how("O saldo junta o que você ganha com o seu código do Hermes e com o convite.","Comissão de venda fica <b>a liberar</b> por 7 dias. Se a compra for reembolsada, ela não entra.",`Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.`)}
+          ${how("O saldo junta o que você ganha com o seu código do HIDRA e com o convite.","Comissão de venda fica <b>a liberar</b> por 7 dias. Se a compra for reembolsada, ela não entra.",`Saque via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.`)}
         </section>
       </div>
     </section>
@@ -300,7 +300,7 @@ ${hhAccepted?hhFull:hhGate}
             <button type="button" class="bh-aff-sh" data-bh-open="aff-qr">${shareIcon.qr}QR code</button>
           </div>
           <input type="hidden" value="${h(shareText)}" data-aff-text="convite">
-          ${how("Quem cria a conta pelo seu link vira seu convidado.",`Você ganha <b>${h(money(R[0]))}</b> quando ele deposita ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))}, e <b>${h(money(R[1]))}</b>, <b>${h(money(R[2]))}</b> e <b>${h(money(R[3]))}</b> quando chega em Ferro, Ouro e Diamante.`,"O QR e os overlays também levam o seu código do Hermes.")}
+          ${how("Quem cria a conta pelo seu link vira seu convidado.",`Você ganha <b>${h(money(R[0]))}</b> quando ele deposita ${h(money(referrals.DEPOSIT_TRIGGER_CENTS))}, e <b>${h(money(R[1]))}</b>, <b>${h(money(R[2]))}</b> e <b>${h(money(R[3]))}</b> quando chega em Ferro, Ouro e Diamante.`,"O QR e os overlays também levam o seu código do HIDRA.")}
         </section>
         ${ladder}
       </div>
@@ -313,7 +313,7 @@ ${hhAccepted?hhFull:hhGate}
     <div class="bh-aff-bv">
       <div class="bh-aff-bv-confete" aria-hidden="true">${"<i></i>".repeat(18)}</div>
       <div class="bh-aff-bv-selo" aria-hidden="true"><span class="bh-aff-bv-anel"></span><span class="bh-aff-bv-anel is-2"></span><b>%</b></div>
-      <span class="bh-aff-eyebrow">Hermes Optimizer AI</span>
+      <span class="bh-aff-eyebrow">HIDRA Optimizer</span>
       <h2 id="aff-bv-t">Bem-vindo, ${h(String(account.display_name||account.username||"afiliado").split(/\s+/).slice(0,2).join(" "))}!</h2>
       <span class="bh-aff-bv-sub">Agora você é afiliado</span>
       <p>O seu código já está liberado. Cada venda com ele rende <b>${rate}%</b> para você.</p>

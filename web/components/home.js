@@ -74,7 +74,7 @@ const HERMES_POINTS=[
 const HERMES_STEPS=["Prioridade alta para o jogo","Timer do Windows em 0,5 ms","Programas pesados fechados","Desfazer pronto"];
 function hermesHud(){
   return `<div class="bh-hx-hud" aria-hidden="true">
-        <div class="bh-hx-hud-top"><b>HERMES</b><span class="bh-hx-live"><i></i>Modo jogo</span></div>
+        <div class="bh-hx-hud-top"><b>HIDRA</b><span class="bh-hx-live"><i></i>Modo jogo</span></div>
         <ol class="bh-hx-steps">${HERMES_STEPS.map((t,i)=>`<li class="s${i+1}"><span class="bh-hx-st"></span>${h(t)}</li>`).join("")}</ol>
         <div class="bh-hx-bar"><span></span></div>
         <p class="bh-hx-ready">Pronto para jogar</p>

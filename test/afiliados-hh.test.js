@@ -33,7 +33,7 @@ test("código HH: vem do @ do Discord, normalizado, fixo e sem repetir",()=>{
 test("banco novo já tem o HERMES MAX a R$ 600",()=>{
   const p=store.row("SELECT * FROM products WHERE slug='hermes-max'");
   assert.equal(p.price_cents,60000);
-  assert.equal(p.name,"HERMES MAX");
+  assert.equal(p.name,"HIDRA MAX");
   assert.equal(p.active,1);
 });
 
@@ -43,7 +43,7 @@ test("HERMES MAX: licença vitalícia, nunca vence",()=>{
   const now=Date.parse("2028-01-01T00:00:00Z");
   const r=lic.decideLicense({orders:[{slug:"hermes-max",paid_at:"2026-12-01 00:00:00"}],now});
   assert.equal(r.active,true);
-  assert.equal(r.plan,"HERMES MAX");
+  assert.equal(r.plan,"HIDRA MAX");
   assert.equal(r.endsAt,lic.LIFETIME_END);
   // Comprar 30 dias depois do MAX não encurta nada.
   const r2=lic.decideLicense({orders:[{slug:"hermes-max",paid_at:"2026-12-01 00:00:00"},{slug:"hermes-30-dias",paid_at:"2026-12-02 00:00:00"}],now});
@@ -218,7 +218,7 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
     assert.match(html,/@painel\.top/);
     assert.equal((html.match(/class="bh-aff-howbtn" data-bh-open="aff-(?:hh-how|how-\d+)"/g)||[]).length,4,"Como funciona abre janela");
     assert.match(html,/R\$\s?6,57<\/span><span class="bh-aff-mask"[^>]*>R\$ ••••<\/span><\/span> a liberar/);
-    assert.match(html,/comprou o Hermes/);
+    assert.match(html,/comprou o HIDRA/);
     assert.doesNotMatch(html,/data-aff-tab="configurar"/,"Configurar saiu da dock");
     assert.match(html,/class="bh-aff-chart"/,"gráfico de ganhos no Painel");
     const visit=await fetch(base+"/afiliados",{redirect:"manual"});

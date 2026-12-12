@@ -62,16 +62,20 @@ async function onAsaas(req,res,u){
   let body;
   try{body=JSON.parse(await readBody(req,64000));}catch{return send(res,400,"Bad request","text/plain");}
   if(u.pathname==="/webhooks/asaas/saque")return json(res,200,asaas.validateWithdrawal(body));
+  // Auditoria 2026-12-12: processa ANTES de responder. Se a consulta ao Asaas falhar, responde 503 e esquece
+  // o evento, e o Asaas reenvia (antes respondia 200 e o pagamento/estorno se perdia).
+  if(!asaas.firstTime(body&&body.id))return send(res,200,"OK","text/plain");
+  let result;
+  try{result=await asaas.processEvent(body);}
+  catch(error){
+    asaas.forget(body&&body.id);
+    console.error("[Asaas webhook]",String(error&&error.message||error).slice(0,160));
+    return send(res,503,"Retry","text/plain");
+  }
   send(res,200,"OK","text/plain");
-  if(!asaas.firstTime(body&&body.id))return;
-  queueMicrotask(async()=>{
-    try{
-      const result=await asaas.processEvent(body);
-      if(result&&result.order&&["code-issued","revoked","review"].includes(result.kind))
-        await require("./discord").notifyPayment(result).catch(()=>{});
-      if(result&&String(result.kind).startsWith("payout-"))console.info("[Asaas] saque",result.wid,result.kind);
-    }catch(error){console.error("[Asaas webhook]",String(error&&error.message||error).slice(0,160));}
-  });
+  if(result&&result.order&&["code-issued","revoked","review"].includes(result.kind))
+    require("./discord").notifyPayment(result).catch(()=>{});
+  if(result&&String(result.kind).startsWith("payout-"))console.info("[Asaas] saque",result.wid,result.kind);
 }
 const session=req=>accountRoutes.getSession(req);
 const cofreRoutes=createCofreRoutes({send,redirect,errorPage,readBody,cookies});

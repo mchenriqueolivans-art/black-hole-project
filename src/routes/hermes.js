@@ -102,7 +102,7 @@ async function handleMember(req,res,u,session){
   const view=require("../../web/components/hermes");
   if(req.method==="GET"){
     const target=loopbackTarget(u.searchParams);
-    if(!target){send(res,400,view.connectPage({error:"Abra esta página pelo botão Entrar com Discord do Hermes Optimizer."}));return true;}
+    if(!target){send(res,400,view.connectPage({error:"Abra esta página pelo botão Entrar com Discord do HIDRA Optimizer."}));return true;}
     // Sem sessão: direto para o Discord (sem a tela intermediária) e volta para cá.
     if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent(safeReturnPath(u.pathname+u.search)||"/hermes/entrar"));return true;}
     const license=lic.licenseOf(String(session.userId));
@@ -111,9 +111,9 @@ async function handleMember(req,res,u,session){
   if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
   if(!session){redirect(res,"/entrar/discord");return true;}
   const form=new URLSearchParams(await readBody(req,4096));
-  if(!sameCsrf(form.get("csrf"),session.csrf)||req.headers["sec-fetch-site"]==="cross-site"){errorPage(res,403,"Sessão ou token de segurança expirado. Clique em Entrar com Discord no Hermes de novo.");return true;}
+  if(!sameCsrf(form.get("csrf"),session.csrf)||req.headers["sec-fetch-site"]==="cross-site"){errorPage(res,403,"Sessão ou token de segurança expirado. Clique em Entrar com Discord no HIDRA de novo.");return true;}
   const target=loopbackTarget(form);
-  if(!target){send(res,400,view.connectPage({error:"Pedido inválido. Clique em Entrar com Discord no Hermes de novo."}));return true;}
+  if(!target){send(res,400,view.connectPage({error:"Pedido inválido. Clique em Entrar com Discord no HIDRA de novo."}));return true;}
   const limit=codeLimiter.hit("hermes-code:"+session.userId);
   if(!limit.ok){send(res,429,view.connectPage({error:"Muitas tentativas. Espere um minuto e tente de novo."}));return true;}
   const code=lic.createLoginCode(String(session.userId));
@@ -128,7 +128,7 @@ async function downloadTest(req,res,u,session){
   if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
   if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent("/hermes/teste/baixar"));return true;}
   const teste=require("../hermes-teste");
-  if(!(await require("../hidra-acesso").podeBaixar(String(session.userId)))){errorPage(res,403,"Você não tem acesso para baixar a versão de teste do Hermes Optimizer.");return true;}
+  if(!(await require("../hidra-acesso").podeBaixar(String(session.userId)))){errorPage(res,403,"Você não tem acesso para baixar a versão de teste do HIDRA Optimizer.");return true;}
   const inst=teste.installer();
   if(!inst){errorPage(res,503,"A versão de teste ainda não foi publicada. Avise a organização.");return true;}
   if(req.method==="HEAD"){res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Length":String(inst.size)}));res.end();return true;}

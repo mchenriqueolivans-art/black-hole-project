@@ -167,7 +167,7 @@ test("navegador: /hermes/entrar leva ao Discord sem sessão; com sessão pede Co
   const page=await fetch(base+"/hermes/entrar"+q,{headers:{Cookie:who.cookie}});
   assert.equal(page.status,200);
   const html=await page.text();
-  assert.match(html,/Conectar ao Hermes/);assert.match(html,/name="csrf"/);
+  assert.match(html,/Conectar ao HIDRA/);assert.match(html,/name="csrf"/);
   const bad=await fetch(base+"/hermes/entrar"+"?porta=80&estado=x",{headers:{Cookie:who.cookie}});
   assert.equal(bad.status,400,"porta e estado validados");
   const noCsrf=await fetch(base+"/hermes/entrar",{method:"POST",redirect:"manual",headers:{Cookie:who.cookie,"Content-Type":"application/x-www-form-urlencoded"},body:"porta=51234&estado=abcdefghijklmnop1234"});

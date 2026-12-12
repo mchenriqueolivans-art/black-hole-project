@@ -9,6 +9,7 @@ const path=require("node:path");
 const {once}=require("node:events");
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"bh-sec-flash-"));
 process.env.DB_PATH=path.join(temp,"flash.sqlite");
+process.env.WALLET_PIX_IDS="*"; // produção: carteira aberta a todos (saque passa por wallet.requireMove)
 process.env.MP_PAYMENTS_ENABLED="false";
 process.env.BIND_HOST="127.0.0.1";
 process.env.PORT="0";

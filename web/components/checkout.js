@@ -12,7 +12,7 @@ const {assetUrl}=require("../../src/static-assets");
 
 const MONTHS={"hermes-15-dias":.5,"hermes-30-dias":1,"hermes-3-meses":3,"hermes-1-ano":12};
 const ORDER=["hermes-15-dias","hermes-30-dias","hermes-3-meses","hermes-1-ano","hermes-max"];
-const label=p=>p.slug==="hermes-max"?"HERMES MAX":String(p.name).replace(/^Hermes Optimizer\s*·\s*/,"");
+const label=p=>p.slug==="hermes-max"?"HIDRA MAX":String(p.name).replace(/^(?:Hermes|HIDRA) Optimizer\s*·\s*/,"");
 const ICON={
   check:'<path d="m5 12 5 5L20 7"/>',
   lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
@@ -104,7 +104,8 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const head=(n,t,extra="")=>`<h2 class="bh-ct-h"><em>${n}</em>${t}${extra?`<small>${extra}</small>`:""}</h2>`;
   const body=`<main class="bh-co bh-co--tri" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
     <header class="bh-ct-top">
-      <a class="bh-co-back" href="/loja#destaque">${svg("back",18)} Voltar à loja</a>
+      <a class="bh-co-back" href="/loja#destaque">${svg("back",16)} Voltar à loja</a>
+      <span class="bh-ct-brand"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="34" height="34"><span><small>HIDRA Optimizer</small><b>Finalizar compra</b></span></span>
       <span class="bh-ct-safe">${svg("lock",14)} Checkout seguro</span>
     </header>
     <h1 class="bh-visually-hidden">Finalizar compra</h1>
@@ -125,7 +126,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
       </section>
       <section class="bh-ct-box bh-ct-sum" aria-label="Resumo do pedido">
         <h2 class="bh-ct-h bh-ct-h--plain">Resumo do pedido</h2>
-        <div class="bh-ct-item"><img src="${assetUrl("images/home-hermes.webp")}" alt="" width="64" height="64"><span><b>HIDRA Optimizer</b><small>${isMax?"HIDRA MAX · vitalício":"Plano "+h(label(product))} · 1 PC</small></span><strong>${h(money(q.base))}</strong></div>
+        <div class="bh-ct-item"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64"><span><b>HIDRA Optimizer</b><small>${isMax?"HIDRA MAX · vitalício":"Plano "+h(label(product))} · 1 PC</small></span><strong>${h(money(q.base))}</strong></div>
         <dl class="bh-ct-lines">
           <div><dt>Subtotal</dt><dd>${h(money(q.base))}</dd></div>
           <div class="${q.discount?"is-off":""}"><dt>Desconto${q.discount?` do código (${q.discountPct}%)`:""}</dt><dd>${q.discount?"− "+h(money(q.discount)):"—"}</dd></div>

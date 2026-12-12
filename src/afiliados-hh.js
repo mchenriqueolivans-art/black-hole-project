@@ -52,11 +52,25 @@ const pct=(cents,p)=>Math.floor(Number(cents)*p/100);
 const CUPONS=Object.freeze({MENDINGODOSUPORTE2027:5});
 const cupomDe=raw=>{const c=String(raw??"").trim().toUpperCase().replace(/\s+/g,"");return CUPONS[c]?c:"";};
 const chaveCupom=(c,buyer)=>`cupom:${c}:${String(buyer)}`;
-const cupomUsado=(c,buyer)=>Boolean(store.row("SELECT 1 FROM hidra_settings WHERE key=?",chaveCupom(c,buyer)));
-/** Marca o cupom como usado pela conta (dentro da transação da compra). INSERT puro: 2º uso quebra a transação. */
+/*
+ * Auditoria 2026-12-12: o cupom só fica gasto se o pedido dele foi pago, ou se ainda está aberto (até 1 h,
+ * o tempo de pagar). Checkout que falhou, link abandonado ou pedido cancelado devolvem o cupom.
+ */
+function cupomUsado(c,buyer){
+  const r=store.row("SELECT value FROM hidra_settings WHERE key=?",chaveCupom(c,buyer));
+  if(!r)return false;
+  const o=store.row("SELECT status,created_at FROM orders WHERE id=?",Number(r.value));
+  if(!o)return true;
+  if(o.status==="cancelled")return false;
+  if(o.status!=="pending")return true;
+  return Boolean(store.row("SELECT 1 x FROM orders WHERE id=? AND created_at>datetime('now','-60 minutes')",Number(r.value)));
+}
+/** Marca o cupom como usado pela conta (dentro da transação da compra). Uso ainda valendo quebra a transação. */
 function usarCupom(code,buyerId,orderId){
   const c=cupomDe(code);if(!c)return false;
-  store.run("INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)",chaveCupom(c,buyerId),String(orderId),String(buyerId),Date.now());
+  if(cupomUsado(c,buyerId))throw new Error("Voc\u00ea j\u00e1 usou este cupom.");
+  store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,chaveCupom(c,buyerId),String(orderId),String(buyerId),Date.now());
   return true;
 }
 
@@ -122,7 +136,7 @@ function acceptTerms(discordId){
 function planTable(){
   return store.all("SELECT slug,name,price_cents FROM products WHERE slug LIKE 'hermes-%' AND slug!='hermes-max' AND active=1 ORDER BY price_cents").map(p=>{
     const price=Number(p.price_cents),off=pct(price,DISCOUNT_PCT[p.slug]||0),paid=price-off;
-    return {slug:p.slug,name:String(p.name).replace(/^Hermes Optimizer · /,""),price,paid,rate:RATE_PCT[p.slug]||0,commission:pct(paid,RATE_PCT[p.slug]||0)};
+    return {slug:p.slug,name:String(p.name).replace(/^(?:Hermes|HIDRA) Optimizer · /,""),price,paid,rate:RATE_PCT[p.slug]||0,commission:pct(paid,RATE_PCT[p.slug]||0)};
   });
 }
 function settle(now=Date.now()){

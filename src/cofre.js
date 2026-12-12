@@ -167,6 +167,11 @@ function decideWithdrawal(actor,password,withdrawalId,action,reason=""){
       store.audit("cofre.saque.em_pagamento",null,actor,meta());
       return w;
     }
+    // Auditoria 2026-12-12: saque já mandado ao Asaas (ou com envio incerto) não pode ser recusado nem marcado
+    // como pago à mão: o Pix pode cair e o dinheiro sairia duas vezes. Quem fecha é o aviso do Asaas.
+    const asaasSt=require("./asaas").payoutState(wid);
+    if(asaasSt&&["enviando","enviado","incerto","pago"].includes(asaasSt.state))
+      fail("Esse saque está no Asaas ("+asaasSt.state+"). Confira no painel do Asaas; o site fecha sozinho quando a transferência cair ou falhar.","asaas-em-andamento");
     if(action==="pagar"&&!w.paying_at)fail("Clique em \"Vou pagar agora\" antes de fazer o Pix.","sem-trava");
     referrals.decideWithdrawal(wid,action==="pagar"?"paid":"rejected",actor);
     store.audit(action==="pagar"?"cofre.saque.pago":"cofre.saque.recusado",null,actor,meta());

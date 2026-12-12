@@ -116,6 +116,11 @@ function applyVerifiedDeposit(payment){
       if(!done.changes)return null;
       store.audit("wallet.deposit.reversed",dep.id,dep.discord_id,payment.status);
       const rejected=referrals.rejectOpenWithdrawals(dep.discord_id,"sistema:estorno",`estorno do depósito #${dep.id}`);
+      // Auditoria 2026-12-12: o bônus de convite que esse depósito gerou sai junto, se o total caiu abaixo do gatilho.
+      if(referrals.approvedDeposits(dep.discord_id)<referrals.DEPOSIT_TRIGGER_CENTS){
+        const gone=store.run("DELETE FROM referral_rewards WHERE kind='deposit' AND source_discord_id=?",String(dep.discord_id));
+        if(gone.changes)store.audit("referral.deposit-reward.reverted",dep.id,dep.discord_id,"estorno do depósito");
+      }
       return {rejected,revoked:revokeSpentDeposit(dep)};
     });
     if(out===null)return {kind:"unchanged"};

@@ -728,7 +728,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         redirect(res,"/afiliados?hermes=ok#hh");return true;
       }
       if(path==="/afiliados/saque") {
-        try{referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}
+        try{require("./wallet").requireMove(session.userId);referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}
         catch(error){redirect(res,"/afiliados?erro="+flashKey("saque",error));}
         return true;
       }
@@ -777,6 +777,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         if(viaAsaas&&!asaas.ready()) throw new Error("O cartão pelo Asaas ainda não está ligado. Nenhuma cobrança foi iniciada.");
         if(viaAsaas&&!require("./referrals").validCpf(String(form.get("cpf")||"").replace(/\D/g,""))) throw new Error("Informe um CPF válido para pagar no cartão. Nenhuma cobrança foi iniciada.");
         if(!viaAsaas&&!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
+        // Auditoria 2026-12-12: esta rota só vende o otimizador (planos hermes-*); outros itens não passam por aqui.
+        if(!newShop.isHermes(String(form.get("slug")||""))) throw new Error("Produto indisponível. Nenhuma cobrança foi iniciada.");
         if(newShop.isHermes(String(form.get("slug")||""))&&!newShop.HERMES_VISIBLE) throw new Error("O Hermes Optimizer ainda não está à venda. Nenhuma cobrança foi iniciada.");
         // Código de afiliado/cupom (2026-12-12): mesmo cálculo da carteira; o desconto nunca vem do navegador.
         const hh=require("./afiliados-hh");
@@ -787,15 +789,21 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           if(q.cupom)hh.usarCupom(q.code,session.userId,o.id); // cupom do suporte: 1 uso por conta
           return o;
         });
+        // Auditoria 2026-12-12: se abrir o pagamento falhar, o pedido é cancelado (e o cupom volta para a conta).
+        const dropOrder=()=>{try{store.run("UPDATE orders SET status='cancelled' WHERE id=? AND status='pending'",created.id);}catch{}};
         if(viaAsaas){
           const who=community.account(session.userId)||{};
-          const card=await asaas.checkoutOrderCard(licensing.product(created.product_id),created,{discordId:session.userId,name:who.display_name||who.username,cpf:form.get("cpf")});
+          let card;
+          try{card=await asaas.checkoutOrderCard(licensing.product(created.product_id),created,{discordId:session.userId,name:who.display_name||who.username,cpf:form.get("cpf")});}
+          catch(error){dropOrder();throw error;}
           licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:card.url});
           payHandoff(send,res,card.url,"Asaas");
           return true;
         }
         const mp=require("./mercadopago");
-        const checkout=await mp.checkoutOrder(licensing.product(created.product_id),created);
+        let checkout;
+        try{checkout=await mp.checkoutOrder(licensing.product(created.product_id),created);}
+        catch(error){dropOrder();throw error;}
         licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:checkout.url});
         payHandoff(send,res,checkout.url,"Mercado Pago");
         return true;

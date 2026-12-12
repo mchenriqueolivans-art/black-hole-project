@@ -37,7 +37,7 @@ function missaoHtml(session,m){
 }
 
 // "o cupom", "a moldura", "o Hermes": nome do próximo prêmio dentro da frase do topo.
-const premioNome=t=>(t==="Moldura"?"a ":"o ")+(t==="Hermes"?t:String(t).toLowerCase());
+const premioNome=t=>(t==="Moldura"?"a ":"o ")+(t==="HIDRA"?t:String(t).toLowerCase());
 
 // Layout 8 (dono, 2026-12-06): o passe no topo como vitrine de prêmios; embaixo, uma aba por vez.
 function missionsPage(session,{flash="",error=""}={}){
@@ -65,7 +65,7 @@ function missionsPage(session,{flash="",error=""}={}){
     if(look.efeito)return `<span class="bh-look-nome bh-mv-pv-nome" data-efeito="${h(look.efeito)}">${nick}</span>${cargo}`;
     if(look.fundo)return `<span class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}"><i></i><i></i><i></i></span>${cargo}`;
     if(d.cupom)return `<span class="bh-mv-pv-cupom"><b>${h(d.cupom)}</b><small>OFF na loja</small></span>`;
-    if(d.hermes)return `<span class="bh-mv-pv-hermes"><small>Hermes</small><b>${h(d.hermes)}</b></span>`;
+    if(d.hermes)return `<span class="bh-mv-pv-hermes"><small>HIDRA</small><b>${h(d.hermes)}</b></span>`;
     return `<span class="bh-mv-pv-cupom bh-mv-pv-vale"><b>Vale</b><small>inscrição${d.vale?" "+h(d.vale):""}</small></span>`;
   };
   const CADEADO='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';

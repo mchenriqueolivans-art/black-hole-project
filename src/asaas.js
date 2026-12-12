@@ -109,7 +109,9 @@ function tokenOk(header){
 }
 
 const PAID=new Set(["CONFIRMED","RECEIVED"]);
-const UNDO=new Set(["REFUNDED","REFUND_IN_PROGRESS","CHARGEBACK_REQUESTED","CHARGEBACK_DISPUTE","AWAITING_CHARGEBACK_REVERSAL"]);
+// Auditoria 2026-12-12: CHARGEBACK_DISPUTE e AWAITING_CHARGEBACK_REVERSAL (disputa em andamento ou ganha) NÃO revogam:
+// a licença já caiu no CHARGEBACK_REQUESTED, e se a disputa for ganha o pagamento volta a RECEIVED (vai para o dono religar).
+const UNDO=new Set(["REFUNDED","REFUND_IN_PROGRESS","CHARGEBACK_REQUESTED"]);
 
 /** Aplica uma cobrança do Asaas JÁ conferida na API (nunca o corpo do webhook). */
 function applyVerifiedPayment(pay){
@@ -124,7 +126,11 @@ function applyVerifiedPayment(pay){
       store.audit("order.payment.review",o.id,pid,JSON.stringify({asaas:true,valor:pay.value}));
       return {kind:"review",reason:"amount",order:o};
     }
-    if(o.status==="refunded"||o.status==="cancelled"){store.audit("order.payment.review",o.id,pid,"stale-after-reversal");return {kind:"review",reason:"stale-after-reversal",order:o};}
+    if(o.status==="refunded"||o.status==="cancelled"){
+      // Mesmo pagamento que tinha sido contestado voltou a valer (disputa ganha): avisa o dono para religar a licença.
+      const won=o.payment_id===pid;
+      store.audit("order.payment.review",o.id,pid,won?"chargeback-revertido":"stale-after-reversal");
+      return {kind:"review",reason:won?"chargeback-revertido":"stale-after-reversal",order:o};}
     if(o.payment_id&&o.payment_id!==pid){store.audit("order.payment.review",o.id,pid,"second-payment");return {kind:"review",reason:"second-payment",order:o};}
     const res=licensing.confirmOrderPayment(o.id,pid);
     if(res.generated){
@@ -283,6 +289,8 @@ function firstTime(eventId){
   if(seen.size>2000)for(const k of [...seen.keys()].slice(0,1000))seen.delete(k);
   return true;
 }
+/** Falhou ao processar: esquece o evento para o reenvio do Asaas rodar de novo. */
+function forget(eventId){seen.delete(String(eventId||""));}
 
 module.exports={issues,ready,request,checkoutOrderCard,tokenOk,applyVerifiedPayment,reservePayout,sendPayout,payoutState,
-  validateWithdrawal,applyVerifiedTransfer,processEvent,firstTime,AsaasError,_test:{today,cpfDigits,cents}};
+  validateWithdrawal,applyVerifiedTransfer,processEvent,firstTime,forget,AsaasError,_test:{today,cpfDigits,cents}};

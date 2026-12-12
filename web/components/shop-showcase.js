@@ -65,7 +65,7 @@ const MK=[
 ];
 function hud(){
   return `<div class="bh-lj-hud" aria-hidden="true">
-      <div class="bh-lj-hud-top"><b>HERMES</b><span class="bh-lj-live"><i></i>Modo jogo</span></div>
+      <div class="bh-lj-hud-top"><b>HIDRA</b><span class="bh-lj-live"><i></i>Modo jogo</span></div>
       <ol class="bh-lj-steps">${HUD_STEPS.map((t,i)=>`<li class="s${i+1}"><span class="bh-lj-st"></span>${h(t)}</li>`).join("")}</ol>
       <div class="bh-lj-bar"><span></span></div>
       <p class="bh-lj-ready">Pronto para jogar</p>

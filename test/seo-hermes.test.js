@@ -52,7 +52,7 @@ test("/hermes: prévia de link, canônico e JSON-LD válidos",async()=>{
   const html=await (await get("/hermes")).text();
   assert.match(html,/<link rel="canonical" href="https:\/\/blackholecup\.com\.br\/hermes">/);
   assert.equal(meta(html,"og:url"),"https://blackholecup.com.br/hermes");
-  assert.match(meta(html,"og:title"),/Hermes Optimizer/);
+  assert.match(meta(html,"og:title"),/HIDRA Optimizer/);
   assert.ok((meta(html,"og:description")||"").length>60);
   assert.equal(meta(html,"og:description"),meta(html,"description"));
   const img=meta(html,"og:image");
@@ -64,7 +64,7 @@ test("/hermes: prévia de link, canônico e JSON-LD válidos",async()=>{
   assert.ok(ld,"tem JSON-LD");
   const data=JSON.parse(ld[1]);
   assert.equal(data["@type"],"SoftwareApplication");
-  assert.equal(data.name,"Hermes Optimizer");
+  assert.equal(data.name,"HIDRA Optimizer");
   assert.equal(data.url,"https://blackholecup.com.br/hermes");
   assert.equal(data.operatingSystem,"Windows 10, Windows 11");
   // A imagem da prévia é servida de verdade.

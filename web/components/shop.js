@@ -200,7 +200,7 @@ function hermesSection(session,products,{produto="",pagamento="",visible=HERMES_
   const chosen=isHermes(produto)&&plans.some(p=>p.slug===produto)?produto:(plans.find(p=>p.slug==="hermes-1-ano")||plans[0]).slug;
   const method=pagamento==="cartao"?"cartao":"pix";
   const base=plans.find(p=>p.slug==="hermes-30-dias");
-  const label=p=>String(p.name).replace(/^Hermes Optimizer\s*·\s*/,"");
+  const label=p=>String(p.name).replace(/^(?:Hermes|HIDRA) Optimizer\s*·\s*/,"");
   const tile=p=>{
     const months=HERMES_MONTHS[p.slug];
     const perMonth=Math.round(p.price_cents/months);

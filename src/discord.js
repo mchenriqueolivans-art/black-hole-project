@@ -253,8 +253,8 @@ async function syncHidraDownloadPanel() {
 function hermesTestePanel(baseUrl,inst) {
   const version=inst?.version?` · versão ${String(inst.version).slice(0,20)}`:"";
   const embed=new EmbedBuilder().setColor(0x8b5cf6)
-    .setAuthor({name:"BLACK HOLE · Hermes Optimizer"})
-    .setTitle("⚡ Hermes Optimizer — versão de teste")
+    .setAuthor({name:"BLACK HOLE · HIDRA Optimizer"})
+    .setTitle("⚡ HIDRA Optimizer — versão de teste")
     .setDescription([
       "Versão para **conhecer o app**: mostra tudo do seu PC, mas **não altera nada** no Windows (modo teste).",
       "",
@@ -266,7 +266,7 @@ function hermesTestePanel(baseUrl,inst) {
       {name:"💻 Sistema",value:"Windows 10 e 11 (64 bits)",inline:true},
       {name:"🧪 Modo teste",value:"Não instala e não mexe no PC",inline:true})
     .setImage(`${baseUrl}/images/hermes-logo.webp`)
-    .setFooter({text:`Hermes Optimizer · teste${version}`});
+    .setFooter({text:`HIDRA Optimizer · teste${version}`});
   const row=new ActionRowBuilder().addComponents(
     new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hermes:teste").setLabel("Baixar versão de teste").setEmoji("⬇️"));
   return {embeds:[embed],components:[row],allowedMentions:{parse:[]}};
@@ -495,7 +495,7 @@ async function handleButton(i) {
   }
   if(kind==="hermes"&&raw==="teste") {
     if(!(await require("./hidra-acesso").podeBaixar(i.user.id))) return i.reply({...ephemeral,content:require("./hermes-teste").SEM_ACESSO});
-    return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar a versão de teste do Hermes Optimizer.",components:[new ActionRowBuilder().addComponents(
+    return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar a versão de teste do HIDRA Optimizer.",components:[new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/hermes/teste/baixar`).setLabel("Baixar versão de teste").setEmoji("⬇️"))]});
   }
   if(!["join","teams","ranking"].includes(kind)) return;

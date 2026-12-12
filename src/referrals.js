@@ -169,12 +169,20 @@ function balance(discordId){
   // Depósitos ainda na carência: contam para gastar, não para sacar.
   const held=Number(store.row(`SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE discord_id=? AND status='approved'
     AND COALESCE(approved_at,created_at)>datetime('now',?)`,discordId,`-${holdDays()} days`).v);
+  // Auditoria 2026-12-12: comissão de venda e bônus de convite por depósito também ficam na carência.
+  // O dinheiro que os gerou (cartão, Pix) pode ser contestado depois; sem isso viravam saque na hora.
+  const holdArg=`-${holdDays()} days`;
+  const heldHH=Number(store.row(`SELECT COALESCE(SUM(amount_cents),0) v FROM affiliate_commissions WHERE discord_id=? AND status='liberada'
+    AND created_at>datetime('now',?)`,discordId,holdArg).v);
+  const heldInvite=Number(store.row(`SELECT COALESCE(SUM(amount_cents),0) v FROM referral_rewards WHERE discord_id=? AND kind='deposit'
+    AND created_at>datetime('now',?)`,discordId,holdArg).v);
   // Comissões HH (Hermes + Hidra): liberadas entram no saldo; a liberar só aparecem à parte.
   // settle() antes: comissão vencida entra e reembolsada sai, em qualquer lugar que leia o saldo (saque, cofre, carteira).
   const hhMod=require("./afiliados-hh");hhMod.settle();
   const hh=hhMod.totals(discordId);
   const available=earned+hh.released+deposits-requested-paid-spent;
-  return {earned,commissions:hh.released,pending:hh.pending,deposits,requested,paid,spent,held,available,withdrawable:Math.max(0,available-held)};
+  const heldAll=held+heldHH+heldInvite;
+  return {earned,commissions:hh.released,pending:hh.pending,deposits,requested,paid,spent,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
 }
 
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */

@@ -40,6 +40,6 @@ function stream(res,inst,headers){
   return require("./http-kit").streamFiles(res,inst.files,"[HERMES-TESTE] download:");
 }
 
-const SEM_ACESSO="🔒 Você não tem acesso para baixar a versão de teste do Hermes Optimizer.";
+const SEM_ACESSO="🔒 Você não tem acesso para baixar a versão de teste do HIDRA Optimizer.";
 
 module.exports={installer,stream,dir,FILE_NAME,SEM_ACESSO};

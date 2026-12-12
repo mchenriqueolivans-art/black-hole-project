@@ -43,7 +43,7 @@
       if(e.prox){
         const b2=document.createElement("b");b2.textContent=`${fmt(e.prox.xp-total)} XP`;
         const t=String(e.prox.tipo||"");
-        texto.append(" · faltam ",b2,` para ${t==="Moldura"?"a ":"o "}${t==="Hermes"?t:t.toLowerCase()}`);
+        texto.append(" · faltam ",b2,` para ${t==="Moldura"?"a ":"o "}${t==="HIDRA"?t:t.toLowerCase()}`);
       }else texto.append(" · você chegou ao topo do passe");
     }
     if(totalEl)totalEl.textContent=`${fmt(total)} XP`;

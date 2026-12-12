@@ -1202,6 +1202,14 @@ const MIGRATIONS=Object.freeze([
         reverted_at TEXT
       );
       CREATE UNIQUE INDEX passe_elite_unico ON passe_elite(discord_id,temporada) WHERE reverted_at IS NULL;`)
+  },
+  {
+    version:56,
+    name:"hidra_optimizer_nome",
+    // Hermes virou HIDRA Optimizer (dono, 2026-12-12). Só o nome que aparece; os slugs hermes-* ficam (o app usa).
+    up:db=>db.exec(`UPDATE products SET name='HIDRA Optimizer'||substr(name,17) WHERE name LIKE 'Hermes Optimizer%';
+      UPDATE products SET name='HIDRA MAX' WHERE slug='hermes-max';
+      UPDATE products SET description=replace(description,'Hermes Optimizer','HIDRA Optimizer') WHERE slug LIKE 'hermes-%';`)
   }
 ]);
 
