@@ -188,9 +188,45 @@ const FALAS={
  * Responde uma mensagem. ctx = estado do ticket (guardado pelo chamador por t\u00f3pico): {ent,ultimo,tipo,respondidos,...}.
  * Retorna {texto, topico, confianca, chamarEquipe} ou null quando o melhor \u00e9 ficar quieto.
  */
-function responder(texto,ctx={},{nome="",agora=new Date()}={}){
+// -- Dados ao vivo do site (dono, 2026-12-12): denuncia, campeonatos em andamento, ficha de guilda/jogador ------
+const DENUNCIA=/\b(denunci\w*|reportar|report|delatar|dedurar)\b/;
+const DENUNCIA_CHEAT=/\b(cheat\w*|trapac\w*|roubando|roubou|bugando|abusando)\b/;
+const ALGUEM=/\b(jogador\w*|guilda|time|equipe|cara|player|ele|eles|ela|esse|essa|cla|clan)\b/;
+const CAMPS=/\b(campeonato|torneio)s?\b/;
+const CAMPS_AGORA=/\b(andamento|abert\w*|rolando|agora|hoje|ativo\w*|atua\w*|acontecendo|quais|lista\w*|proximo\w*|vai ter|tem algum|disponive\w*|ao vivo|semana)\b/;
+const CAMPS_COMO=/\b(inscrev\w*|inscricao|criar|cria|custa\w*|gratis|graca|valor|premi\w*|regra\w*|pontu\w*|ponto\w*|cancel\w*|reembols\w*|como|resultado\w*|ganhou|ganhei)\b/;
+const FICHA=/\b(guilda\w*|time|equipe|tag|cla|clan|jogador\w*|player|perfil|nick\w*|lider|membros?)\b/;
+function consultarDados(texto,e,dados){
+  if(!dados)return null;
+  const tentar=f=>{try{return f()||[];}catch(err){console.warn("[cerebro] dados:",err.message);return [];}};
+  const {textoGuilda,textoJogador,textoCampeonatos}=require("./dados");
+  const fichas=opt=>[...tentar(()=>dados.guildas(texto,opt)).map(textoGuilda),...tentar(()=>dados.jogadores(texto)).map(textoJogador)];
+  if(DENUNCIA.test(e.norm)||(DENUNCIA_CHEAT.test(e.norm)&&ALGUEM.test(e.norm))){
+    const f=fichas({maiusculas:true});
+    const pedido="Para a equipe analisar, mande aqui: **prints ou vídeo**, o **campeonato/partida** e o **horário**. A denúncia fica só entre você e a equipe.";
+    const achou=f.length?`\n\nEncontrei no site:\n${f.join("\n\n")}`:"\n\nSe souber, mande o **nick** ou o **nome da guilda** como aparece no site que eu localizo.";
+    return {texto:`Recebi a denúncia. ${pedido}${achou}`,topico:"denuncia",chamar:true};
+  }
+  if(CAMPS.test(e.norm)&&CAMPS_AGORA.test(e.norm)&&!CAMPS_COMO.test(e.norm)){
+    const lista=tentar(()=>dados.campeonatos());
+    return {texto:textoCampeonatos(lista),topico:"dados.campeonatos"};
+  }
+  if(FICHA.test(e.norm)||/<@!?\d{16,22}>|(?:^|\s)@[A-Za-z0-9_.]{3,20}|\[[^\]\s]{2,8}\]/.test(texto)){
+    const f=fichas();
+    if(f.length)return {fichas:f.join("\n\n")};
+  }
+  return null;
+}
+
+function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
   const e=entender(texto);
   if(!e.norm)return null;
+  const vivo=consultarDados(texto,e,dados);
+  if(vivo&&vivo.topico){
+    ctx.respondidos??=[];ctx.ultimo=vivo.topico;
+    return {texto:vivo.texto,topico:vivo.topico,confianca:"alta",chamarEquipe:Boolean(vivo.chamar)};
+  }
+  const fichas=vivo?.fichas||"";
   const conhecidas=e.rz.filter(w=>IDX.palavras.includes(w)).length;
   const nossos=e.ents.some(x=>["optimizer","anticheat","core"].includes(x));
   const algumSocial=Object.values(e.social).some(Boolean);
@@ -206,6 +242,12 @@ function responder(texto,ctx={},{nome="",agora=new Date()}={}){
   const conf=top.s>=5.5&&top.chaves>=1?"alta":top.s>=3.6&&(top.chaves>=1||e.ents.length||ctx.ent)?"media":"baixa";
   const partes=[];let topico=null,chamar=false;
   const socialSo=conf==="baixa"&&!e.pergunta;
+  // Citou guilda/jogador que existe no site e a pergunta nao e um "como faco": responde com a ficha.
+  if(fichas&&(conf!=="alta"||!/\b(como|onde|posso|consigo|da para|preciso)\b/.test(e.norm))){
+    const oi=e.social.saudacao&&!ctx.cumprimentou?escolher(FALAS.ola,ctx,"ola2")(n,p)+" ":"";
+    ctx.ultimo="dados.ficha";
+    return fim({texto:`${oi}Encontrei no site:\n${fichas}`,topico:"dados.ficha",confianca:"alta"});
+  }
 
   if(e.social.ofensa&&conf==="baixa")return fim({texto:escolher(FALAS.ofensa,ctx,"ofensa")});
   if(e.social.naoResolvido){chamar=true;return fim({texto:escolher(FALAS.naoResolvido,ctx,"nres"),chamar:true});}
@@ -237,6 +279,7 @@ function responder(texto,ctx={},{nome="",agora=new Date()}={}){
   // empate tecnico entre dois assuntos: responde o melhor e oferece o outro
   if(conf==="media"&&seg&&seg.s>=top.s*.85&&seg.t.id!==topico.id&&seg.chaves>=1)partes.push(`\n_Se a d\u00favida era sobre **${seg.t.titulo}**, me avise._`);
   if(topico.humano)chamar=true;
+  if(fichas)partes.push(`\n\n${fichas}`);
   const mais=escolher(FALAS.mais,ctx,"mais");if(mais&&!topico.humano)partes.push(`\n${mais}`);
   ctx.perguntouMais=Boolean(mais&&!topico.humano);
   if(!ctx.respondidos.includes(topico.id))ctx.respondidos.push(topico.id);

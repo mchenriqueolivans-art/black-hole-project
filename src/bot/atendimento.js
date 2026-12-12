@@ -43,6 +43,14 @@ function eEquipe(member,cfg){
   const p=member.permissions;
   return Boolean(p?.has?.(PermissionFlagsBits.Administrator)||p?.has?.(PermissionFlagsBits.ManageThreads));
 }
+// Dados ao vivo do site (jogadores, guildas, campeonatos): uma consulta por store, com cache curto das guildas.
+const consultas=new WeakMap();
+function consulta(store,cfg){
+  if(!store||typeof store.all!=="function")return null;
+  let c=consultas.get(store);
+  if(!c){c=require("./cerebro/dados").criarConsulta(store,{guildId:cfg.guildId||""});consultas.set(store,c);}
+  return c;
+}
 function registroDoTicket(store,id){
   try{return JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?","ticket:"+id)?.value||"null")||{};}
   catch{return {};}
@@ -65,7 +73,7 @@ async function aoMensagem(m,cfg,store,{agora=Date.now,espera=JUNTAR_MS}={}){
   const texto=lote.map(x=>x.content||"").join("\n").trim();
   if(!texto)return false;
   const nome=String(m.member?.displayName||m.author?.globalName||m.author?.username||"").replace(/[*_~`|>\\@#<]/g,"").slice(0,32);
-  const r=cerebro.responderLote(texto,s.ctx,{nome});
+  const r=cerebro.responderLote(texto,s.ctx,{nome,dados:consulta(store,cfg)});
   if(!r)return false;
   let conteudo=r.texto;const roles=[];
   if(r.chamarEquipe&&!s.chamou&&/^\d{16,22}$/.test(cfg.ticketStaffRole||"")){
