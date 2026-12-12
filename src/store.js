@@ -308,6 +308,11 @@ function updateStatus(id,status,actor) {
       if(loose) throw new Error((loose.label||"Queda "+loose.round_no)+" está ao vivo e já tem resultados lançados. Apague esses resultados em Lançar quedas antes de reabrir as inscrições.");
     }
     run("UPDATE tournaments SET status=? WHERE id=?",status,id);
+    // Cancelado: as partes pagas pela carteira/Pix voltam para a carteira de cada jogador (12 Dez 2026).
+    if(status==="cancelled")for(const p of all("SELECT * FROM squad_payments WHERE tournament_id=? AND status='approved'",id)){
+      run("UPDATE squad_payments SET status='refunded',refunded_at=CURRENT_TIMESTAMP,refund_reason=? WHERE id=?","campeonato cancelado",p.id);
+      audit("squad.payment_refunded",p.room_id,p.discord_id,JSON.stringify({amount_cents:p.amount_cents,reason:"campeonato cancelado"}));
+    }
     // Reabrir as inscrições depois de "Começar" uma queda: a queda não fica presa "Ao vivo"
     // (o mesmo que o reinício do zero faz em reopenTournament).
     if(status==="open")run("UPDATE round_settings SET status='scheduled',updated_at=CURRENT_TIMESTAMP WHERE tournament_id=? AND status='live'",id);
@@ -1088,6 +1093,9 @@ function deleteTournament(tid,actor) {
   const paid=row(`SELECT 1 x FROM registrations r WHERE r.tournament_id=? AND (r.payment_id IS NOT NULL
     OR EXISTS(SELECT 1 FROM payment_events e WHERE e.registration_id=r.id)) LIMIT 1`,t.id);
   if(paid) throw new Error("Este campeonato tem pagamento registrado e não pode ser excluído. Cancele o campeonato.");
+  // Inscri\u00e7\u00e3o paga pela carteira/Pix (12 Dez 2026): exclus\u00e3o apagaria o rastro do dinheiro. Cancelar devolve.
+  if(row("SELECT 1 x FROM squad_payments WHERE tournament_id=? AND status='approved' LIMIT 1",t.id))
+    throw new Error("Este campeonato tem inscri\u00e7\u00e3o paga pela carteira. Cancele o campeonato: o valor volta para a carteira de cada jogador.");
   const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").map(x=>x.name);
   const cols=new Map(tables.map(name=>[name,all(`PRAGMA table_info("${name}")`).map(c=>c.name)]));
   const ids=(sql)=>all(sql,t.id).map(x=>x.id);
@@ -1100,9 +1108,11 @@ function deleteTournament(tid,actor) {
   tx(()=>{
     wipe("match_id",matches);
     wipe("player_id",players,["players"]);
-    wipe("room_id",rooms,["squad_rooms"]);
+    // Dinheiro nunca some com o campeonato: dep\u00f3sitos e pagamentos da sala ficam (s\u00f3 perdem o v\u00ednculo).
+    if(cols.has("wallet_deposits")&&rooms.length)run(`UPDATE wallet_deposits SET room_id=NULL WHERE room_id IN (${rooms.map(()=>"?").join(",")})`,...rooms);
+    wipe("room_id",rooms,["squad_rooms","wallet_deposits","squad_payments"]);
     wipe("registration_id",regs,["registrations"]);
-    for(const [name,c] of cols)if(c.includes("tournament_id")&&name!=="tournaments"&&name!=="tournament_archive"&&name!=="audit_log")
+    for(const [name,c] of cols)if(c.includes("tournament_id")&&name!=="tournaments"&&name!=="tournament_archive"&&name!=="audit_log"&&name!=="squad_payments")
       run(`DELETE FROM "${name}" WHERE tournament_id=?`,t.id);
     run("DELETE FROM tournaments WHERE id=?",t.id);
     audit("tournament.deleted",t.id,String(actor),t.title);

@@ -14,7 +14,7 @@ function safe(fn){
       if(error instanceof HttpError)throw error;
       if(/Mercado Pago|Checkout|Pagamentos desativados/i.test(String(error&&error.message||""))){
         console.error("[carteira]",String(error.message).slice(0,160));
-        throw new HttpError(503,"payment_unavailable","O depósito por Pix ainda não está ligado no site. Fale com a organização.");
+        throw new HttpError(503,"payment_unavailable","O Pix ainda não está ligado no site. Fale com a organização.");
       }
       if(error&&(error.expose||/^[A-ZÀ-Ú]/.test(String(error.message||""))&&!/SQLITE|constraint|undefined|null|TypeError/i.test(String(error.message))))
         throw new HttpError(error.status||400,"rule",String(error.message).slice(0,200));
@@ -27,6 +27,8 @@ const body=ctx=>ctx.body||{};
 
 const WALLET_ROUTES=[
   {method:"GET",pattern:/^\/api\/carteira$/,access:"member",run:safe(ctx=>wallet.summary(me(ctx)))},
+  // Pix da parte da inscri\u00e7\u00e3o (dono, 12 Dez 2026): checkout do valor exato; ao cair, paga a parte sozinho.
+  {method:"POST",pattern:/^\/api\/salas\/([1-9]\d{0,9})\/pagar-pix$/,access:"member",write:true,run:safe(ctx=>require("../squads").payWithPix(me(ctx),Number(ctx.params[0])))},
   {method:"POST",pattern:/^\/api\/carteira\/deposito$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),wallet.startDeposit(me(ctx),body(ctx).valor)))},
   {method:"POST",pattern:/^\/api\/carteira\/saque\/(\d{1,12})\/cancelar$/,access:"member",write:true,run:safe(ctx=>wallet.cancelWithdrawal(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:/^\/api\/carteira\/saque$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),wallet.withdraw(me(ctx),{amount:body(ctx).valor,pixKey:body(ctx).chave})))}

@@ -1280,6 +1280,28 @@ const MIGRATIONS=Object.freeze([
     name:"regras_de_fase",
     // Formatos novos (dono, 12 Dez 2026): Eliminat\u00f3ria BR guarda quantos passam por queda; Profissional, o corte.
     up:db=>db.exec("ALTER TABLE tournaments ADD COLUMN stage_rules TEXT")
+  },
+  {
+    version:60,
+    name:"inscricao_pela_carteira",
+    // Inscri\u00e7\u00e3o do time paga de verdade (dono, 12 Dez 2026): cada titular paga a parte dele com o saldo da
+    // carteira (na hora) ou por Pix (dep\u00f3sito do valor exato que, ao cair, paga a parte sozinho).
+    // Uma linha 'approved' desconta do saldo; devolu\u00e7\u00e3o (time cancelado/recusado) vira 'refunded' e o valor volta.
+    up:db=>db.exec(`CREATE TABLE IF NOT EXISTS squad_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        room_id INTEGER NOT NULL,
+        tournament_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        status TEXT NOT NULL DEFAULT 'approved' CHECK(status IN ('approved','refunded')),
+        deposit_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        refunded_at TEXT,
+        refund_reason TEXT
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS squad_payments_active ON squad_payments(room_id,discord_id) WHERE status='approved';
+      CREATE INDEX IF NOT EXISTS squad_payments_user ON squad_payments(discord_id,status);
+      ALTER TABLE wallet_deposits ADD COLUMN room_id INTEGER;`)
   }
 ]);
 

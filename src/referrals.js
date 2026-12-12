@@ -165,7 +165,9 @@ function balance(discordId){
   const paid=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM referral_withdrawals WHERE discord_id=? AND status='paid'",discordId).v);
   // Gastos: pedidos da loja pagos com a carteira + Passe Elite da temporada (dono, 2026-12-11).
   const spent=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_spends WHERE discord_id=? AND reverted_at IS NULL",discordId).v)
-    +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL",discordId).v);
+    +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL",discordId).v)
+    // Inscri\u00e7\u00f5es de campeonato pagas pela carteira (dono, 12 Dez 2026); devolvidas n\u00e3o contam.
+    +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM squad_payments WHERE discord_id=? AND status='approved'",discordId).v);
   // Depósitos ainda na carência: contam para gastar, não para sacar.
   const held=Number(store.row(`SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE discord_id=? AND status='approved'
     AND COALESCE(approved_at,created_at)>datetime('now',?)`,discordId,`-${holdDays()} days`).v);

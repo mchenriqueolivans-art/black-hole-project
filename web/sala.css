@@ -653,3 +653,16 @@
 .bh-sala-insc-save:hover{background:#fbbf24}.bh-sala-insc-save:disabled{opacity:.6;cursor:wait}
 .bh-sala-insc-lock{margin:-6px 0 0;text-align:center;font-size:.75rem;color:#a49cba}
 @media(max-width:480px){.bh-sala-insc-opts{gap:6px}.bh-sala-insc-opt{padding:12px 4px}.bh-sala-insc-opt strong{font-size:1rem}}
+
+/* Pagar a parte: carteira ou Pix (dono, 12 Dez 2026). */
+.bh-sala-paytop{text-align:center;margin:6px 0 16px}
+.bh-sala-paytop small{color:var(--bh-violet-mute)}
+.bh-sala-paywho{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bh-sala-payopt{display:flex;gap:12px;align-items:center;text-align:left;padding:16px;border-radius:14px;border:1px solid rgba(167,139,250,.28);background:rgba(124,58,237,.10);color:inherit;font:inherit;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.bh-sala-payopt:hover:not(:disabled){border-color:#a78bfa;background:rgba(124,58,237,.2);transform:translateY(-1px)}
+.bh-sala-payopt:disabled{opacity:.5;cursor:not-allowed}
+.bh-sala-payopt b{display:block;font-size:1.02rem}
+.bh-sala-payopt small{display:block;color:var(--bh-violet-mute);font-size:.82rem;margin-top:2px}
+.bh-sala-payic{font-size:1.6rem;line-height:1}
+.bh-sala-paynote{margin:14px 0 0;font-size:.82rem;text-align:center}
+@media (max-width:560px){.bh-sala-paywho{grid-template-columns:1fr}}

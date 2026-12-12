@@ -652,27 +652,36 @@
     });
     card.appendChild(save);
   }
-  function qrArt(seed){
-    var q=el("span","bh-sala-qr");var s=0;for(var k=0;k<seed.length;k++)s=(s*31+seed.charCodeAt(k))>>>0;
-    for(var i=0;i<121;i++){var r=Math.floor(i/11),c=i%11;var corner=(r<3&&c<3)||(r<3&&c>7)||(r>7&&c<3);
-      s=(s*1103515245+12345)>>>0;var on=corner?!(r%10===1&&c%10===1)&&!((r===1||r===9)&&(c===1||c===9)):(s>>16)%2===0;
-      var cell=el("i");if(on)cell.className="on";q.appendChild(cell);}
-    return q;
-  }
   function openPay(){
-    var t=data.tournament;
+    // Pagar a parte (dono, 12 Dez 2026): o jogador escolhe saldo da carteira (na hora) ou Pix (Mercado Pago).
+    var t=data.tournament,owes=data.me.owes,saldo=data.wallet?data.wallet.available:0;
     var card=modal("Pagar sua parte","Inscrição de "+money(t.fee_cents)+" dividida no time");
-    var wrap=el("div","bh-sala-pay");
-    wrap.appendChild(qrArt(roomId+":"+data.me.id));
-    var right=el("div");right.appendChild(el("small",null,"Sua parte"));right.appendChild(el("b","bh-sala-paybig",money(data.me.owes)));
-    right.appendChild(el("span","bh-sala-muted","A sala atualiza sozinha quando o pagamento cai."));wrap.appendChild(right);
-    card.appendChild(wrap);
+    var top=el("div","bh-sala-paytop");top.appendChild(el("small",null,"Sua parte"));top.appendChild(el("b","bh-sala-paybig",money(owes)));
+    top.appendChild(el("span","bh-sala-muted","A sala atualiza sozinha quando o pagamento cai."));card.appendChild(top);
+    var done=function(r){closeModal();toast(r&&r.confirmed?"Pago! Todo mundo pagou: o time está na chave.":"Pago! Esperando o resto do time.");load();};
     if(data.simulated){
       card.appendChild(el("p","bh-sala-testnote","Versão de teste: este pagamento é simulado e nenhum dinheiro é cobrado."));
-      var pay=btn("Pagar (teste) · "+money(data.me.owes),"bh-sala-save");
-      pay.addEventListener("click",function(){pay.disabled=true;api("POST","/api/salas/"+roomId+"/pagar").then(function(r){closeModal();toast(r.confirmed?"Pago! Todo mundo pagou: o time está na chave.":"Pago! Esperando o resto do time.");load();}).catch(function(e){pay.disabled=false;fail(e);});});
-      card.appendChild(pay);
-    }else card.appendChild(el("p","bh-sala-testnote","O pagamento dividido pelo site ainda não foi liberado. Nenhuma cobrança foi criada."));
+      var pay=btn("Pagar (teste) · "+money(owes),"bh-sala-save");
+      pay.addEventListener("click",function(){pay.disabled=true;api("POST","/api/salas/"+roomId+"/pagar").then(done).catch(function(e){pay.disabled=false;fail(e);});});
+      card.appendChild(pay);return;
+    }
+    var opts=el("div","bh-sala-paywho");
+    var enough=saldo>=owes;
+    var w=el("button","bh-sala-payopt");w.type="button";
+    w.appendChild(el("span","bh-sala-payic","👛"));var wx=el("span");wx.appendChild(el("b",null,"Saldo da carteira"));
+    wx.appendChild(el("small",null,enough?"Você tem "+money(saldo)+" · paga na hora":"Saldo "+money(saldo)+" · falta "+money(owes-saldo)));w.appendChild(wx);
+    if(!enough)w.disabled=true;
+    w.addEventListener("click",function(){w.disabled=true;p.disabled=true;api("POST","/api/salas/"+roomId+"/pagar").then(done).catch(function(e){w.disabled=!enough;p.disabled=false;fail(e);});});
+    var p=el("button","bh-sala-payopt");p.type="button";
+    p.appendChild(el("span","bh-sala-payic","⚡"));var px=el("span");px.appendChild(el("b",null,"Pix"));
+    px.appendChild(el("small",null,"Abre o Mercado Pago com "+money(owes)+" · cai em segundos"));p.appendChild(px);
+    p.addEventListener("click",function(){p.disabled=true;w.disabled=true;
+      api("POST","/api/salas/"+roomId+"/pagar-pix").then(function(r){
+        if(r&&r.url){location.href=r.url;return;}
+        done(r);
+      }).catch(function(e){p.disabled=false;w.disabled=!enough;fail(e);});});
+    opts.appendChild(w);opts.appendChild(p);card.appendChild(opts);
+    card.appendChild(el("p","bh-sala-muted bh-sala-paynote","Se o time for cancelado ou recusado antes do campeonato, o valor volta para a sua carteira."));
   }
   function openValues(fromPrize){
     // "Quem paga a inscrição?" (dono, 2026-12-11, layout 8): âmbar para não parecer o prêmio,

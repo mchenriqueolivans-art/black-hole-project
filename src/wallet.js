@@ -50,20 +50,21 @@ function cents(amount){
 }
 
 /** Cria o pedido de depósito. Devolve {url} do checkout, ou {simulated:true} no teste local. */
-async function startDeposit(discordId,amount,{mp=require("./mercadopago")}={}){
-  const value=cents(amount);
-  if(value<MIN_DEPOSIT_CENTS)fail(`O depósito mínimo é ${referrals.money(MIN_DEPOSIT_CENTS)}.`);
+async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,minCents=MIN_DEPOSIT_CENTS}={}){
+  const value=typeof amount==="number"?amount:cents(amount);
+  if(!Number.isSafeInteger(value)||value<minCents)fail(`O depósito mínimo é ${referrals.money(minCents)}.`);
   if(value>MAX_DEPOSIT_CENTS)fail(`O depósito máximo é ${referrals.money(MAX_DEPOSIT_CENTS)} por vez.`);
   const open=Number(store.row("SELECT COUNT(*) n FROM wallet_deposits WHERE discord_id=? AND status='pending' AND created_at>=datetime('now','-1 hour')",discordId).n);
   if(open>=MAX_OPEN_DEPOSITS)fail("Você abriu muitos depósitos agora. Pague um deles ou espere um pouco.");
   const simulated=config.simulatedPayments&&!paymentReadiness().ready;
-  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents) VALUES(?,?)",discordId,value).lastInsertRowid);
+  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id) VALUES(?,?,?)",discordId,value,roomId?Number(roomId):null).lastInsertRowid);
   store.audit("wallet.deposit.created",null,discordId,JSON.stringify({id,amount_cents:value,simulated}));
   if(simulated){
     store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=?","sim-"+id,id);
+    if(roomId)payRoomAfterDeposit({id,discord_id:discordId,room_id:Number(roomId)});
     return {simulated:true,id};
   }
-  const dep={id,amount_cents:value};
+  const dep={id,amount_cents:value,room_id:roomId?Number(roomId):null};
   const checkout=await mp.checkoutDeposit(dep);
   store.run("UPDATE wallet_deposits SET preference_id=? WHERE id=?",checkout.preferenceId,id);
   return {url:checkout.url,id};
@@ -149,10 +150,21 @@ function applyVerifiedDeposit(payment){
     const done=store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",paymentId,dep.id);
     if(done.changes){store.audit("wallet.deposit.approved",dep.id,dep.discord_id,JSON.stringify({payment_id:paymentId,amount_cents:dep.amount_cents}));
       try{referrals.syncPlayer(dep.discord_id);}catch(error){console.error("[afiliados] depósito",error?.message);}
+      if(dep.room_id)payRoomAfterDeposit(dep);
       return {kind:"deposit-credited",deposit:dep.id};}
     return {kind:"unchanged"};
   }
   return {kind:"unchanged"};
+}
+
+/**
+ * Pix da inscri\u00e7\u00e3o (dono, 12 Dez 2026): o dep\u00f3sito caiu no saldo; agora paga a parte da sala com ele.
+ * Se n\u00e3o der (sala fechou, j\u00e1 pagou, valor mudou), o dinheiro fica na carteira e nada se perde.
+ */
+function payRoomAfterDeposit(dep){
+  try{const out=require("./squads").payWithWallet(dep.discord_id,dep.room_id,{depositId:dep.id});
+    store.audit("wallet.deposit.room-paid",dep.id,dep.discord_id,JSON.stringify({room:dep.room_id,status:out.status}));}
+  catch(error){store.audit("wallet.deposit.room-kept",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
 }
 
 /** Valor do prêmio (texto livre "R$ 1.500,00") em centavos; sem número → null. */

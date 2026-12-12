@@ -408,7 +408,8 @@ function pay(me,roomId){
     if(!m||m.reserve)fail("Só os titulares pagam a inscrição.");
     const why=readyToPay(r,t);
     if(why)fail(why);
-    if(Number(t.fee_cents)>0&&!config.simulatedPayments)fail("O pagamento dividido pelo site ainda não foi liberado. Nenhuma cobrança foi criada.");
+    // Campeonato pago de verdade: a parte sai da carteira (payWithWallet) ou do Pix (payWithPix).
+    if(Number(t.fee_cents)>0&&!config.simulatedPayments)return payWithWallet(me,roomId);
     if(m.paid_at)return {status:"already"};
     store.run("UPDATE squad_members SET paid_at=CURRENT_TIMESTAMP,pay_cents=? WHERE room_id=? AND discord_id=?",dues(r,t).get(String(me))||0,r.id,String(me));
     store.audit("squad.paid_simulated",r.id,String(me),String(dues(r,t).get(String(me))||0));
@@ -418,6 +419,59 @@ function pay(me,roomId){
     catch(error){console.error("[afiliados] inscrição",error?.message);}
     return {status:"paid",...confirmed};
   });
+}
+/**
+ * Pagar a parte com o saldo da carteira (dono, 12 Dez 2026). Tudo numa transa\u00e7\u00e3o: confere a sala e o
+ * saldo, grava o pagamento (desconta do saldo) e marca pago. O valor sempre vem do servidor (dues).
+ */
+function payWithWallet(me,roomId,{depositId=null}={}){
+  return store.tx(()=>{
+    const r=room(roomId);
+    if(!r||r.status!=="open")fail("Sala não encontrada ou já confirmada.");
+    const t=store.tournament(r.tournament_id);
+    if(!t||t.status!=="open")fail("As inscrições deste campeonato fecharam.");
+    const m=memberOf(r.id,me);
+    if(!m||m.reserve)fail("Só os titulares pagam a inscrição.");
+    const why=readyToPay(r,t);
+    if(why)fail(why);
+    if(m.paid_at)return {status:"already"};
+    const due=Number(dues(r,t).get(String(me))||0);
+    if(due<=0)fail("Você não tem parte a pagar nesta inscrição.");
+    const referrals=require("./referrals");
+    const have=referrals.balance(String(me)).available;
+    if(have<due)fail(`Saldo insuficiente: sua parte é ${referrals.money(due)} e você tem ${referrals.money(Math.max(0,have))}. Pague por Pix ou deposite na carteira.`);
+    store.run("INSERT INTO squad_payments(room_id,tournament_id,discord_id,amount_cents,deposit_id) VALUES(?,?,?,?,?)",r.id,t.id,String(me),due,depositId);
+    store.run("UPDATE squad_members SET paid_at=CURRENT_TIMESTAMP,pay_cents=? WHERE room_id=? AND discord_id=?",due,r.id,String(me));
+    store.audit("squad.paid_wallet",r.id,String(me),JSON.stringify({amount_cents:due,deposit:depositId}));
+    const confirmed=tryConfirm(r.id);
+    try{store.all("SELECT discord_id d FROM squad_members WHERE room_id=? AND paid_at IS NOT NULL",r.id).forEach(x=>referrals.syncPlayer(x.d));}
+    catch(error){console.error("[afiliados] inscrição",error?.message);}
+    return {status:"paid",...confirmed};
+  });
+}
+/** Pix da parte: abre o checkout do valor exato; quando o Pix cai, a carteira paga a parte sozinha. */
+async function payWithPix(me,roomId){
+  const r=room(roomId);
+  if(!r||r.status!=="open")fail("Sala não encontrada ou já confirmada.");
+  const t=store.tournament(r.tournament_id);
+  if(!t||t.status!=="open")fail("As inscrições deste campeonato fecharam.");
+  const m=memberOf(r.id,me);
+  if(!m||m.reserve)fail("Só os titulares pagam a inscrição.");
+  const why=readyToPay(r,t);
+  if(why)fail(why);
+  if(m.paid_at)fail("Você já pagou a sua parte.");
+  const due=Number(dues(r,t).get(String(me))||0);
+  if(due<100)fail("Parte abaixo de R$ 1,00: pague com o saldo da carteira.");
+  return require("./wallet").startDeposit(String(me),due,{roomId:r.id,minCents:100});
+}
+/** Devolve para a carteira o que a sala pagou de verdade (time cancelado, recusado ou sem presença). */
+function refundRoom(roomId,reason){
+  const paid=store.all("SELECT * FROM squad_payments WHERE room_id=? AND status='approved'",Number(roomId));
+  for(const p of paid){
+    store.run("UPDATE squad_payments SET status='refunded',refunded_at=CURRENT_TIMESTAMP,refund_reason=? WHERE id=?",String(reason||"").slice(0,120),p.id);
+    store.audit("squad.payment_refunded",Number(roomId),p.discord_id,JSON.stringify({amount_cents:p.amount_cents,reason}));
+  }
+  return paid.length;
 }
 /** Gratuito: o capitão confirma. Pago: confirma sozinho quando o último titular paga. */
 function confirmFree(me,roomId){
@@ -498,10 +552,10 @@ function cancelRegistration(me,roomId,{remove=false}={},now=Date.now()){
     const t=store.tournament(r.tournament_id);
     if(!t||t.status!=="open")fail("O campeonato já começou: a inscrição não pode mais ser cancelada.");
     if(!cancelWindow(r,t,now))fail("Já passou de 30 minutos da inscrição: não dá mais para cancelar.");
-    if(Number(t.fee_cents)>0&&!config.simulatedPayments&&anyPaid(r.id))fail("Inscrição paga: para cancelar, fale com a organização.");
     store.run("UPDATE registrations SET status='cancelled' WHERE id=? AND status IN ('pending','confirmed')",Number(r.registration_id));
     store.audit("registration.cancelled",Number(r.registration_id),String(me),remove?"Líder excluiu o time":"Líder cancelou a inscrição");
-    store.run("UPDATE squad_members SET paid_at=NULL,pay_cents=0 WHERE room_id=?",r.id); // só existe pagamento simulado aqui
+    refundRoom(r.id,"inscri\u00e7\u00e3o cancelada pelo l\u00edder"); // o que foi pago volta para a carteira de cada um
+    store.run("UPDATE squad_members SET paid_at=NULL,pay_cents=0 WHERE room_id=?",r.id);
     store.run("UPDATE squad_rooms SET status=?,registration_id=NULL WHERE id=?",remove?"cancelled":"open",r.id);
     return {status:remove?"deleted":"open",game_id:t.game_id};
   });
@@ -586,6 +640,7 @@ function sweepNoShows(now=Date.now()){
       }
       for(const m of members(cur.id).filter(x=>x.paid_at&&Number(x.pay_cents)>0))
         store.audit("squad.noshow_refund",cur.id,m.discord_id,String(m.pay_cents));
+      refundRoom(cur.id,"n\u00e3o confirmou presen\u00e7a");
       store.run("UPDATE squad_members SET paid_at=NULL,pay_cents=0 WHERE room_id=?",cur.id);
       store.run("UPDATE squad_rooms SET status='cancelled',registration_id=NULL,no_show_at=? WHERE id=?",iso(now),cur.id);
       out.push(cur.id);
@@ -629,13 +684,15 @@ function adminRefuse({roomId,registrationId},actor){
     if(!t||t.status!=="open")fail("O campeonato já começou: dá para recusar times só antes de iniciar.");
     if(reg&&!["pending","confirmed","review"].includes(reg.status))fail("Esse time já está fora do campeonato.");
     if(!reg&&r.status!=="open")fail("Essa sala já não está montando.");
-    const paid=Number(t.fee_cents)>0&&!config.simulatedPayments&&((reg&&reg.payment_id)||(r&&anyPaid(r.id)));
+    // Pago pela sala (carteira/Pix): volta para a carteira abaixo. Pago pelo checkout antigo: precisa de reembolso no MP.
+    const paid=Number(t.fee_cents)>0&&!config.simulatedPayments&&reg&&reg.payment_id;
     if(paid)fail("Inscrição paga: devolva o pagamento no Mercado Pago antes de recusar o time.");
     if(reg){
       store.run("UPDATE registrations SET status='cancelled' WHERE id=?",reg.id);
       store.audit("registration.refused_by_admin",reg.id,String(actor),"Recusado na conferência"+(r?" (sala "+r.id+")":""));
     }
     if(r){
+      refundRoom(r.id,"recusado pela organiza\u00e7\u00e3o");
       store.run("UPDATE squad_members SET paid_at=NULL,pay_cents=0 WHERE room_id=?",r.id);
       store.run("UPDATE squad_invites SET status='cancelled' WHERE room_id=? AND (status='pending' OR (status='expired' AND in_chat=1))",r.id);
       store.run("UPDATE squad_rooms SET status='cancelled',registration_id=NULL WHERE id=?",r.id);
@@ -716,6 +773,8 @@ function view(me,roomId,session=null,now=Date.now()){
     filled:tits.length,paid_cents:paidCents,
     ready:readyToPay(r,t),
     simulated:Boolean(config.simulatedPayments),
+    // Saldo da carteira de quem est\u00e1 vendo, para escolher entre carteira e Pix.
+    wallet:mine&&!mine.reserve&&Number(t.fee_cents)>0?{available:Math.max(0,require("./referrals").balance(String(me)).available)}:null,
     cancel_ms:r.captain_id===String(me)?cancelWindow(r,t,now):0,
     me:{id:String(me),captain:r.captain_id===String(me),member:Boolean(mine),reserve:Boolean(mine&&mine.reserve),
       paid:Boolean(mine&&mine.paid_at),owes:mine&&!mine.reserve?(owed.get(String(me))||0):0,
@@ -775,5 +834,5 @@ function roomsForTournament(tournamentId){
   return store.all("SELECT * FROM squad_rooms WHERE tournament_id=? AND status='open' ORDER BY id",Number(tournamentId));
 }
 
-module.exports={checkIn,checkinState,sweepNoShows,sendChat,CHECKIN_OPEN_MS,CHECKIN_CLOSE_MS,adminRefuse,cancelRegistration,cancelWindow,CANCEL_MS,chatInviteView,expireInvites,INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
+module.exports={payWithWallet,payWithPix,refundRoom,checkIn,checkinState,sweepNoShows,sendChat,CHECKIN_OPEN_MS,CHECKIN_CLOSE_MS,adminRefuse,cancelRegistration,cancelWindow,CANCEL_MS,chatInviteView,expireInvites,INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
   setPrize,setPayMode,pay,confirmFree,view,hidraCode,cupStarted,invitables,activeRoomFor,room,roomsForTournament,expireInvites,prizeCents};
