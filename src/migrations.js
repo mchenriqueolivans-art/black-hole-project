@@ -1274,6 +1274,12 @@ const MIGRATIONS=Object.freeze([
         UNIQUE(release_id,discord_id,place)
       );
       CREATE INDEX IF NOT EXISTS prize_payouts_user ON prize_payouts(discord_id,reverted_at);`)
+  },
+  {
+    version:59,
+    name:"regras_de_fase",
+    // Formatos novos (dono, 12 Dez 2026): Eliminat\u00f3ria BR guarda quantos passam por queda; Profissional, o corte.
+    up:db=>db.exec("ALTER TABLE tournaments ADD COLUMN stage_rules TEXT")
   }
 ]);
 

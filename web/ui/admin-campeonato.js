@@ -139,6 +139,9 @@
   var chosen=function(){return q('input[name="modalidade"]:checked');};
   var isBracket=function(){return fmtIn&&fmtIn.value==="mata-mata";};
   var isFlash=function(){var c=chosen();return !!c&&c.value==="relampago";};
+  var isElim=function(){var c=chosen();return !!c&&c.value==="br-eliminatoria";};
+  var isPro=function(){var c=chosen();return !!c&&c.value==="profissional";};
+  var advWrap=q("[data-camp-advance]"),proHint=q("[data-camp-pro]");
   var nRounds=function(){if(isFlash())return 1;var n=Number(rounds&&rounds.value)||0;return Math.max(1,Math.min(50,n));};
   form.classList.add("is-steps");
 
@@ -186,7 +189,11 @@
       var hide=isBracket()||isFlash();
       if(hide&&rounds&&!rounds.checkValidity())rounds.value="1";
       roundsWrap.hidden=hide;
+      if(isElim()&&rounds&&Number(rounds.value)<2)rounds.value="3";
+      rounds.min=isElim()?"2":"1";
     }
+    if(advWrap)advWrap.hidden=!isElim();
+    if(proHint)proHint.hidden=!isPro();
   }
 
   var pad=function(n){return String(n).padStart(2,"0");};
@@ -196,7 +203,7 @@
     return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());
   }
   function short(local){var m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local||"");return m?(+m[3])+" "+MONTHS[+m[2]-1]+" · "+m[4]+":"+m[5]:"Sem horário";}
-  var label=function(k,n){return n>1&&k===n?"Final":n===1?"Queda única":"Queda "+k;};
+  var label=function(k,n){if(isPro())return "Queda "+k;return n>1&&k===n?"Final":n===1?"Queda única":"Queda "+k;};
   function buildSched(){
     if(!sched)return;
     var n=nRounds(),rows=sched.querySelectorAll("[data-q]");
@@ -208,7 +215,7 @@
       sched.appendChild(row);
     }
     [].slice.call(sched.querySelectorAll("[data-q]")).forEach(function(r){
-      var k=Number(r.getAttribute("data-q"));r.querySelector("b").textContent=label(k,n);r.classList.toggle("is-final",n>1&&k===n);
+      var k=Number(r.getAttribute("data-q"));r.querySelector("b").textContent=label(k,n);r.classList.toggle("is-final",!isPro()&&n>1&&k===n);
     });
   }
   function buildReview(){
@@ -219,13 +226,14 @@
     var lines=[["Nome",get("title")],["Jogo",gameName],["Início",short(get("starts_at"))],
       ["Banner",bannerIn&&bannerIn.value?"Enviado":"Padrão do jogo"],
       ["Formato",fname+(isBracket()||isFlash()?"":" · "+nRounds()+(nRounds()===1?" queda":" quedas"))],
+      ["Fases",isElim()?(get("advance")?"Passam "+get("advance").split(/[\s,;]+/).filter(Boolean).join(", ")+" até a Final":"Passa a metade a cada queda até a Final"):isPro()?"Quedas por pontos · top 4 na chave (1º x 4º, 2º x 3º) · final":""],
       ["Times",get("capacity")+" vagas · "+get("team_size")+" por equipe"],
       ["Inscrição",Number(get("fee"))>0?"R$ "+Number(get("fee")).toFixed(2).replace(".",","):"Grátis"],
       ["Prêmios","1º "+get("first")+" · 2º "+get("second")+" · 3º "+get("third")+" · MVP "+get("mvp")]];
     if(!isBracket()){var qs=[];for(var i=1;i<=nRounds();i++)qs.push(label(i,nRounds())+" "+short(get("when_"+i))+(get("map_"+i)?" · "+get("map_"+i):""));lines.push(["Cronograma",qs.join("  |  ")]);}
     review.innerHTML="";
     var dl=document.createElement("dl");
-    lines.forEach(function(l){var dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=l[0];dd.textContent=l[1]||"—";dl.appendChild(dt);dl.appendChild(dd);});
+    lines.filter(function(l){return l[0]!=="Fases"||l[1];}).forEach(function(l){var dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=l[0];dd.textContent=l[1]||"—";dl.appendChild(dt);dl.appendChild(dd);});
     review.appendChild(dl);
   }
   function valid(n){

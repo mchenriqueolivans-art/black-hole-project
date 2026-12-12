@@ -233,6 +233,16 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         const relampago=form.get("modalidade")==="relampago"&&form.get("format")!=="mata-mata";
         if(relampago)form.set("rounds","1");
         const data=eventForm(form,sess);
+        // Eliminat\u00f3ria BR e Profissional (12 Dez): regras da fase conferidas ANTES de criar.
+        let stage=null;
+        if(data.category==="br-eliminatoria"){
+          if(data.rounds<2) throw new Error("Eliminat\u00f3ria precisa de pelo menos 2 quedas (a \u00faltima \u00e9 a Final).");
+          const adv=require("../formatos").parseAdvance(form.get("advance"),data.rounds);
+          stage=adv?{advance:adv}:{};
+        }else if(data.category==="profissional"){
+          if(data.capacity<4) throw new Error("Modo Profissional precisa de pelo menos 4 vagas (os 4 melhores v\u00e3o para a final).");
+          stage={cut:4};
+        }
         // Nova edição (P5): as regras de pontuação da base são lidas ANTES de criar e gravadas depois,
         // cada passo no seu try/catch. O redirect é o mesmo: uma falha nas regras não duplica o campeonato.
         let copy=null;
@@ -258,9 +268,12 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
           sched.push({round:i,when,map});
         }
         const event=store.createTournament(data);
+        if(stage)try{store.run("UPDATE tournaments SET stage_rules=? WHERE id=?",JSON.stringify(stage),event.id);}catch(error){console.error("[criar] regras da fase",error?.message);}
+        // No Profissional a final \u00e9 a chave; nos outros, a \u00faltima queda \u00e9 a Final.
+        const finalLabel=data.category!=="profissional"&&nRounds>1;
         if(event.format!=="mata-mata")for(const q of sched){
           // A \u00faltima \u00e9 sempre a Final (dono, 12 Dez): \u00e9 ali que se marca a data da final.
-          try{store.editRound(event.id,q.round,{label:q.round===nRounds&&nRounds>1?"Final":"Queda "+q.round,mapName:q.map||"Livre",status:"scheduled",scheduledAt:q.when},sess.userId);}
+          try{store.editRound(event.id,q.round,{label:finalLabel&&q.round===nRounds?"Final":"Queda "+q.round,mapName:q.map||"Livre",status:"scheduled",scheduledAt:q.when},sess.userId);}
           catch(error){console.error("[criar] cronograma",q.round,error?.message);}
         }
         if(relampago&&event.format!=="mata-mata"){

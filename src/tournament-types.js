@@ -9,6 +9,9 @@
 const BASE=Object.freeze({
   eliminatoria:{name:"Eliminatória",color:"#a78bfa",format:"mata-mata"},
   quedas:{name:"Por quedas",color:"#22d3ee",format:"quedas"},
+  // Formatos novos de battle royale (dono, 12 Dez 2026): jogam por quedas; o motor est\u00e1 em src/formatos.js.
+  "br-eliminatoria":{name:"Eliminat\u00f3ria BR",color:"#c084fc",format:"quedas"},
+  profissional:{name:"Profissional",color:"#fbbf24",format:"quedas"},
   relampago:{name:"Relâmpago",color:"#fb923c",format:null},
   liga:{name:"Liga",color:"#38bdf8",format:null},
   "contra-squad":{name:"Contra Squad",color:"#fb7185",format:"mata-mata"},
@@ -22,6 +25,8 @@ const GENRES=Object.freeze({
   br:[
     ["eliminatoria","Mata-mata até sobrar um squad","Monte seu time, combine o prêmio, paguem juntos e entrem na chave"],
     ["quedas","Todos na mesma sala, pontos por queda","Os squads jogam juntos as quedas e somam pontos por colocação e abates"],
+    ["br-eliminatoria","A cada queda os piores saem","Todos come\u00e7am na mesma sala; s\u00f3 os melhores de cada queda seguem at\u00e9 a Final"],
+    ["profissional","Semana de quedas e final sala contra sala","Pontos nas quedas da semana; os 4 melhores fazem semifinal e final"],
     ["relampago","Abre e fecha no mesmo dia","Inscrição rápida, jogo no mesmo dia"],
     ["liga","Várias semanas, pontos corridos","Um jogo por semana, quem somar mais pontos leva"],
     ["contra-squad","Squad contra squad em sala personalizada","Squad contra squad, quem perde sai"],
@@ -74,6 +79,8 @@ function checkFor(gameId,category,format){
 const ICONS=Object.freeze({
   eliminatoria:"M8 4h8v4a4 4 0 0 1-8 0zM6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3M12 12v4M8 20h8M10 16h4v4h-4z",
   quedas:"M4 11a8 8 0 0 1 16 0zM4 11l8 9 8-9M12 11v9",
+  "br-eliminatoria":"M3 5h6v4h6V5h6M9 9v6h6V9M12 15v5",
+  profissional:"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
   relampago:"M13 2L4 14h7l-1 8 9-12h-7z",
   liga:"M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
   "contra-squad":"M4 20L14 10M10 4l6 6M20 20L10 10M14 4l-6 6",

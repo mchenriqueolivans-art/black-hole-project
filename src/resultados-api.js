@@ -79,9 +79,12 @@ function nextRound(t){
 function teamsFor(key,tid){
   const t=tournamentFor(key,tid);
   const official=store.officialState(t.id);
+  const round=t.status==="closed"&&!official.published?nextRound(t):null;
+  // Eliminat\u00f3ria BR (12 Dez): s\u00f3 os times vivos jogam a queda da vez.
+  const list=round?require("./formatos").aliveTeams(t,round):store.registrations(t.id,true);
   return {campeonato:t.id,titulo:t.title,status:t.status,finalizado:Boolean(official.published),quedas:Number(t.rounds),
-    queda_da_vez:t.status==="closed"&&!official.published?nextRound(t):null,
-    times:store.registrations(t.id,true).map(r=>({inscricao:r.id,nome:r.team_name,
+    queda_da_vez:round,
+    times:list.map(r=>({inscricao:r.id,nome:r.team_name,
       jogadores:store.playersForRegistration(r.id).map(p=>({jogador:p.id,nick:p.game_name}))}))};
 }
 

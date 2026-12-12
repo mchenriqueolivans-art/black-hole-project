@@ -10,6 +10,14 @@ const store=require("./store");
 
 const fail=message=>{const error=new Error(message);error.expose=true;throw error;};
 function teams(tid){
+  // Profissional (12 Dez): a chave \u00e9 s\u00f3 dos 4 melhores das quedas, em ordem de pontos (1\u00ba x 4\u00ba, 2\u00ba x 3\u00ba).
+  const t=store.tournament(Number(tid));
+  const F=require("./formatos");
+  if(t&&F.kindOf(t)==="profissional"){
+    const ids=F.finalists(t);
+    const rows=store.all("SELECT id,team_name,captain_discord_id FROM registrations WHERE tournament_id=? AND status='confirmed'",Number(tid));
+    return ids.map(id=>rows.find(r=>r.id===id)).filter(Boolean);
+  }
   return store.all("SELECT id,team_name,captain_discord_id FROM registrations WHERE tournament_id=? AND status='confirmed' ORDER BY id",Number(tid));
 }
 function seedOrder(size){

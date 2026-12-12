@@ -473,7 +473,14 @@ function saveRound(tid,round,rows,actor) {
     const done=new Set(all('SELECT round_no FROM official_rounds WHERE tournament_id=?',tid).map(r=>r.round_no));
     let next=1;while(done.has(next)&&next<=t.rounds)next++;
     if(round!==next) throw new Error(next>t.rounds?'Todas as quedas já foram confirmadas.':`Lance primeiro a Queda ${next}.`);
-    const teams=registrations(tid,true);
+    // Eliminat\u00f3ria BR (12 Dez): s\u00f3 os times vivos jogam a queda; os eliminados n\u00e3o podem ter resultado.
+    const F=require('./formatos');
+    const teams=F.aliveTeams(t,round);
+    const aliveSet=new Set(teams.map(x=>x.id));
+    for(const r of (Array.isArray(rows)?rows:[])){
+      const filled=r&&r.placement!==null&&r.placement!==undefined&&r.placement!=='';
+      if(filled&&!aliveSet.has(Number(r.registrationId))){const reg=registration(Number(r.registrationId));throw new Error(reg&&reg.tournament_id===tid?`${reg.team_name} j\u00e1 foi eliminado e n\u00e3o joga a Queda ${round}.`:'Time n\u00e3o inscrito neste campeonato.');}
+    }
     // Modo teste (dono, 2026-12-02): dá para lançar as quedas com 1 equipe só.
     const minTeams=1; // dono (2026-12-02): o painel é do ADM; dá para lançar queda com 1 time só
     if(teams.length<minTeams) throw new Error(minTeams===1?'É preciso ter ao menos uma equipe confirmada.':'É preciso ter ao menos duas equipes confirmadas.');
@@ -501,6 +508,9 @@ function saveRound(tid,round,rows,actor) {
     // "já foi atribuída". Afasta as colocações atuais (placement é NOT NULL e >=1, por isso o
     // deslocamento e não NULL); todos os confirmados são regravados abaixo, no mesmo tx.
     run("UPDATE matches SET placement=placement+100000 WHERE tournament_id=? AND round_no=? AND registration_id IN (SELECT id FROM registrations WHERE tournament_id=? AND status='confirmed')",tid,round,tid);
+    // Eliminat\u00f3ria: resultado antigo de quem n\u00e3o joga mais esta queda (queda anterior corrigida) sai.
+    if(F.kindOf(t)==='eliminatoria')for(const x of all("SELECT registration_id FROM matches WHERE tournament_id=? AND round_no=?",tid,round))
+      if(!aliveSet.has(Number(x.registration_id))){run("DELETE FROM player_match_stats WHERE match_id IN (SELECT id FROM matches WHERE tournament_id=? AND round_no=? AND registration_id=?)",tid,round,x.registration_id);run("DELETE FROM matches WHERE tournament_id=? AND round_no=? AND registration_id=?",tid,round,x.registration_id);}
     for(const team of teams){
       const r=byId.get(team.id);
       result(tid,team.id,round,Number(r.placement),Number(r.kills),actor);
@@ -526,6 +536,11 @@ function finishTournament(tid,actor) {
     if(row('SELECT 1 FROM official_tournaments WHERE tournament_id=?',tid)) throw new Error('Este campeonato já foi finalizado.');
     const done=all('SELECT round_no FROM official_rounds WHERE tournament_id=? ORDER BY round_no',tid).map(r=>r.round_no);
     if(!done.length) throw new Error('Confirme pelo menos uma queda antes de finalizar.');
+    // Profissional (12 Dez): s\u00f3 finaliza com todas as quedas e a chave final decidida.
+    if(require('./formatos').kindOf(t)==='profissional'){
+      if(done.length<t.rounds) throw new Error('Publique todas as quedas: os 4 melhores ainda v\u00e3o para a chave final.');
+      if(!require('./brackets').build(tid).champion) throw new Error('Termine a chave final (semifinais e final) antes de finalizar.');
+    }
     const played=done.length;
     if(done.some((n,i)=>n!==i+1)) throw new Error('As quedas confirmadas precisam estar em sequência.');
     const loose=row('SELECT round_no FROM matches WHERE tournament_id=? AND round_no>? LIMIT 1',tid,played);
@@ -568,6 +583,7 @@ function result(tid,rid,round,placement,kills,actor,deaths=0,bonus=0,manualScore
     if(!t||!r||r.tournament_id!==tid||r.status!=="confirmed"||t.status==="cancelled") throw new Error("Equipe não confirmada ou campeonato indisponível.");
     round=integer(round,"Queda",1,t.rounds);
     checkEditable(tid,round);
+    if(require('./formatos').kindOf(t)==='eliminatoria'&&!require('./formatos').aliveIds(t,round).includes(r.id)) throw new Error(`${r.team_name} j\u00e1 foi eliminado e n\u00e3o joga esta queda.`);
     placement=integer(placement,"Colocação",1,t.capacity);
     kills=integer(kills,"Kills",0,999);
     deaths=integer(deaths,"Mortes",0,999);
@@ -642,7 +658,13 @@ function setPlayerResult(tid,rid,round,playerId,kills,deaths,actor,replaceTeam=f
     return {score,kills:sums.kills,deaths:sums.deaths};
   });
 }
+// Classifica\u00e7\u00e3o oficial: pontos somados, reordenada pelo formato (Eliminat\u00f3ria BR e Profissional, src/formatos.js).
 function standings(tid) {
+  const t=tournament(tid);
+  const rows=standingsByPoints(tid);
+  return t?require('./formatos').reorder(t,rows):rows;
+}
+function standingsByPoints(tid) {
   return all(`SELECT r.id registration_id,r.team_name,r.captain_name,
     COUNT(m.id) rounds_played,COALESCE(SUM(m.kills),0) kills,COALESCE(SUM(m.deaths),0) deaths,
     COALESCE(SUM(m.score),0) points,COALESCE(SUM(CASE WHEN m.placement=1 THEN 1 ELSE 0 END),0) wins,
@@ -1091,5 +1113,5 @@ function deleteTournament(tid,actor) {
 module.exports={deleteTournament,setTestMode,setRoomAccess,reopenTournament,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,statementCacheSize:()=>stmtCache.size,STMT_CACHE_MAX,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
-  placementPoints,result,standings,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,
+  placementPoints,result,standings,standingsByPoints,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,
   playerResults,playersForRegistration,playerRoundStats,setPlayerResult,scoreCsv,standingsCsv,roundsForTournament,editRound};

@@ -658,13 +658,17 @@ function adminScore(t,session,wantedRound=1,wantedSection="",msg=null){
   const roundPills=sec=>'<nav class="bh-adm-rounds" aria-label="Escolher a queda">'+roundSettings.map(item=>'<a href="'+here+'?secao='+sec+'&amp;queda='+item.round_no+'"'+(round===item.round_no?' aria-current="page"':"")+'>'+h(item.label)+(isOfficial(item.round_no)?'<span title="Queda confirmada">✓</span>':"")+'</a>').join("")+'</nav>';
   let content="";
 
+  let wantsBracket=false;
   if(section==="quedas"){
     // Lançamento em cartões de vidro (dono, 2026-12-03: "bonito e profissional, prático"): só a queda da vez,
     // um cartão por time (colocação, abates e kills de cada jogador) e a prévia dos pontos ao vivo.
-    const regs=store.registrations(t.id,true);
     const done=new Set(official.rounds.map(r=>r.round_no));
     let next=1;while(done.has(next)&&next<=t.rounds)next++;
     const allDone=next>t.rounds;
+    // Eliminat\u00f3ria BR (12 Dez): s\u00f3 os times vivos aparecem para lan\u00e7ar a queda da vez.
+    const F=require("../../src/formatos"),kind=F.kindOf(t);
+    const regs=allDone?store.registrations(t.id,true):F.aliveTeams(t,next);
+    const outN=kind==="eliminatoria"&&!allDone?store.registrations(t.id,true).length-regs.length:0;
     // Barra de progresso: quedas feitas (com nome), a da vez (com nome) e as próximas só como traço.
     const bar='<div class="bh-q-bar" aria-hidden="true">'+Array.from({length:t.rounds},(_,i)=>'<i data-state="'+(done.has(i+1)?"done":i+1===next?"now":"next")+'"></i>').join("")+'</div>';
     // Corrigir qualquer queda confirmada (P3): reabre e ela volta para o lançamento já preenchida.
@@ -733,14 +737,22 @@ function adminScore(t,session,wantedRound=1,wantedSection="",msg=null){
         +'</section>';
       main=nowCard+'<form class="bh-q-form" method="post" action="/admin/pontuacao/queda" '+scoreAttrs+'>'+hidden+'<input type="hidden" name="round" value="'+next+'">'
         +'<div class="bh-q-intro"><h2>'+h(meta.label)+'</h2><p>Coloque a colocação e os kills de cada time. Com os kills por jogador preenchidos, o total do time vira a soma. Enter passa para o próximo campo.</p>'+rulesLine
-        +(prev.size?'<p class="bh-adm-note">Correção: os números já lançados vêm preenchidos. Confira antes de salvar.</p>':"")+'</div>'
+        +(prev.size?'<p class="bh-adm-note">Correção: os números já lançados vêm preenchidos. Confira antes de salvar.</p>':"")
+        +(kind==="eliminatoria"?'<p class="bh-adm-note">Eliminat\u00f3ria: '+regs.length+(regs.length===1?' time joga':' times jogam')+' a '+h(meta.label)+(outN?' ('+outN+' j\u00e1 eliminado'+(outN===1?'':'s')+')':'')+(next<t.rounds?'. Depois dela, passam os '+F.advanceAfter(t,next,regs.length)+' melhores desta queda.':'. \u00c9 a Final: a coloca\u00e7\u00e3o dela decide o p\u00f3dio.')+'</p>':"")+'</div>'
         +'<div class="bh-q-list">'+cards+'</div>'
         +'<div class="bh-q-save"><p data-q-warn hidden>Duas equipes com a mesma colocação.</p><b class="bh-q-left" data-q-left aria-live="polite"></b><span>Ao salvar, a '+h(meta.label)+' é confirmada, vai para o placar e a próxima abre aqui.</span>'+c.button({label:"Salvar resultado",type:"submit"})+'</div></form>';
+    }else if(kind==="profissional"&&!official.published&&!require("../../src/brackets").build(t.id).champion){
+      // Profissional (12 Dez): quedas acabaram; os 4 melhores jogam a chave sala contra sala (1\u00ba x 4\u00ba, 2\u00ba x 3\u00ba).
+      main=panel("Final: os 4 melhores, sala contra sala",'<p class="bh-adm-empty">As quedas acabaram. Clique no time que venceu cada jogo: semifinais 1\u00ba x 4\u00ba e 2\u00ba x 3\u00ba; quem vence faz a final. Com o campe\u00e3o definido, publique o resultado aqui.</p>'
+        +require("./squad").adminBracket(t));
+      wantsBracket=true;
     }else{
       const published=Boolean(official.published);
+      if(kind==="profissional"&&!published)wantsBracket=true;
       main=panel("Todas as quedas confirmadas",published
         ?'<p class="bh-adm-state" data-on="1">Resultado final publicado.</p><p><a class="bh-adm-link" href="/torneio/'+t.id+'/resultado-final">Ver o resultado oficial</a></p>'
         :'<p class="bh-adm-empty">Confira a classificação abaixo e publique o resultado final.</p><form method="post" action="/admin/oficial" data-bh-confirm="O campeão e o pódio vão para o site. Para desfazer, use Mais opções no Resumo." data-bh-confirm-title="Publicar o resultado final?" data-bh-confirm-ok="Publicar resultado">'+hidden+'<input type="hidden" name="operation" value="publish-final"><input type="hidden" name="ack" value="yes">'+c.button({label:"Publicar resultado final",type:"submit"})+'</form>');
+      if(kind==="profissional"&&!published)main+=panel("Chave final",'<p class="bh-hint">Clique em outro time para corrigir um jogo.</p>'+require("./squad").adminBracket(t));
     }
     const ranking=store.standings(t.id);
     const medal=i=>i<3?' data-medal="'+(i+1)+'"':"";
@@ -882,7 +894,9 @@ function adminScore(t,session,wantedRound=1,wantedSection="",msg=null){
     +'<nav class="bh-adm-pills" aria-label="Quedas e placar">'+PILLS.map(([key,label])=>'<a href="'+here+(key==="quedas"?"":"?secao="+key)+'"'+(key===section?' aria-current="page"':"")+'>'+h(label)+'</a>').join("")+'</nav>';
   return shell(session,"events",{title:t.title,pageTitle:"Quedas · "+t.title,eyebrow:"Campeonato #"+t.id+" · Quedas e placar",
     lead:gameName(t)+" · "+fmtDayTime(t.starts_at),crumbs:[["Campeonatos","/admin/campeonatos"],[t.title,base],["Quedas e placar"]],
-    actions:headerActions(t,official),tabs,flash:flashHtml(msg,t),content,scripts:["scoreboard-client.js","ui/admin-quedas.js"]});
+    actions:headerActions(t,official),tabs,flash:flashHtml(msg,t),content,
+    ...(wantsBracket?{styles:["sala.css","chave-live.css"]}:{}),
+    scripts:["scoreboard-client.js","ui/admin-quedas.js"].concat(wantsBracket?["ui/chave.js"]:[])});
 }
 
 /**
@@ -1132,10 +1146,10 @@ function eventFields(v,{isNew=false,regLocked=false,maxRound=0}={}){
  */
 const CAMP_FORMATS=[
   {id:"quedas",genre:"br",category:"quedas",format:"quedas",name:"Battle Royale por Queda",text:"Todos na mesma sala. Pontos por coloca\u00e7\u00e3o e kills somados em cada queda.",icon:"M4 20V10M10 20V4M16 20v-7M22 20H2"},
-  {id:"br-eliminatoria",genre:"br",soon:true,name:"Battle Royale Eliminat\u00f3ria",text:"A cada queda os piores saem. Quem continua ganhando avan\u00e7a at\u00e9 a final.",icon:"M3 5h6v4h6V5h6M9 9v6h6V9M12 15v5"},
+  {id:"br-eliminatoria",genre:"br",category:"br-eliminatoria",format:"quedas",name:"Battle Royale Eliminat\u00f3ria",text:"A cada queda os piores saem. Quem continua ganhando avan\u00e7a at\u00e9 a final.",icon:"M3 5h6v4h6V5h6M9 9v6h6V9M12 15v5"},
   {id:"relampago",genre:"br",category:"relampago",format:"quedas",name:"Battle Royale Rel\u00e2mpago",text:"Uma queda s\u00f3. 1\u00ba, 2\u00ba e 3\u00ba ganham pela coloca\u00e7\u00e3o, sem pontua\u00e7\u00e3o.",icon:"M13 2 4 14h7l-1 8 9-12h-7z"},
   {id:"contra-squad",genre:"br",category:"contra-squad",format:"mata-mata",name:"Contra Squad",text:"Squad contra squad em chave. Quem ganha avan\u00e7a, quem perde sai.",icon:"M5 4l6 6M19 4l-6 6M5 20l6-6M19 20l-6-6"},
-  {id:"profissional",genre:"br",soon:true,name:"Modo Profissional",text:"Semana de quedas por pontos; os 4 melhores v\u00e3o para a final sala contra sala (1\u00ba x 4\u00ba, 2\u00ba x 3\u00ba).",icon:"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"},
+  {id:"profissional",genre:"br",category:"profissional",format:"quedas",name:"Modo Profissional",text:"Semana de quedas por pontos; os 4 melhores v\u00e3o para a final sala contra sala (1\u00ba x 4\u00ba, 2\u00ba x 3\u00ba).",icon:"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"},
   {id:"eliminatoria",genre:"fps",category:"eliminatoria",format:"mata-mata",name:"Mata-mata 5x5",text:"Chave de times. Quem ganha avan\u00e7a, quem perde sai.",icon:"M3 5h6v4h6V5h6M9 9v6h6V9M12 15v5"},
   {id:"duelo",genre:"fps",category:"duelo",format:"mata-mata",name:"Duelo 1x1",text:"Duelos individuais em chave. S\u00f3 a mira decide.",icon:"M5 4l6 6M19 4l-6 6M5 20l6-6M19 20l-6-6"},
 ];
@@ -1178,6 +1192,8 @@ function newCampFields(v){
       ${field("Jogadores por equipe",'<input class="bh-input" name="team_size" type="number" min="1" max="10" required'+val(v.size)+' data-camp-size>')}
       ${field("Vagas",'<input class="bh-input" name="capacity" type="number" min="2" max="512" required'+val(v.capacity)+'>')}
       ${fieldWrap("data-camp-rounds","Quedas",'<input class="bh-input" name="rounds" type="number" min="1" max="50" required'+val(v.rounds)+'>',"A \u00faltima \u00e9 sempre a Final.")}
+      ${fieldWrap("data-camp-advance hidden","Times que passam em cada queda",'<input class="bh-input" name="advance" maxlength="80" placeholder="Vazio: passa a metade" inputmode="numeric">',"Um n\u00famero por queda antes da Final, separados por v\u00edrgula. Ex.: 12 times e 3 quedas: 6,3 (6 passam da Queda 1, 3 da Queda 2).")}
+      <p class="bh-hint" data-camp-pro hidden>Modo Profissional: as quedas da semana somam pontos. Com todas publicadas, os 4 melhores v\u00e3o para a chave final: 1\u00ba x 4\u00ba e 2\u00ba x 3\u00ba; quem vence faz a final.</p>
       ${field("Inscri\u00e7\u00e3o (R$)",'<input class="bh-input" name="fee" type="number" min="0" max="100000" step="0.01" required'+val(v.fee)+'>',"R$ 0,00: gratuito. Acima de zero: fica como rascunho pago at\u00e9 o pagamento ser liberado.")}
       ${field("Exclusivo para guildas assinantes",`<select class="bh-input" name="exclusive_tier">${[["","N\u00e3o: aberto para todos"],["pro","Sim: s\u00f3 guildas do plano Pro"]].map(([m,l])=>opt(m,l,v.exclusive==="elite"?"pro":v.exclusive||"")).join("")}</select>`)}
       ${field("Regras de ve\u00edculos (opcional)",'<input class="bh-input" name="vehicle"'+val(v.vehicle)+'>')}

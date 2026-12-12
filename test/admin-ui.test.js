@@ -866,7 +866,19 @@ test("criar em telas: a \u00faltima queda \u00e9 a Final e o Rel\u00e2mpago tem 
   const sOrg=admin(org,"Org");
   const page=await (await get("/admin/campeonatos/novo",sOrg)).text();
   assert.ok(page.includes('name="modalidade" value="relampago"')&&page.includes('name="banner_mode"'),"cart\u00f5es de formato e banner");
-  assert.match(page,/value="profissional"[^>]*disabled/,"Profissional ainda em breve");
+  assert.doesNotMatch(page,/name="modalidade"[^>]*disabled/,"todos os formatos liberados");
+  // Eliminat\u00f3ria BR guarda quantos passam; n\u00famero errado n\u00e3o cria nada. Profissional nasce com o corte de 4.
+  const base0={csrf:sOrg.csrf,game:"free-fire",starts_at:"2027-10-02T20:00",mode:"squad",team_size:"4",capacity:"12",fee:"0",format:"quedas"};
+  await postForm("/admin/criar",sOrg,{...base0,title:"Copa Elim Ruim",category:"br-eliminatoria",modalidade:"br-eliminatoria",rounds:"3",advance:"6"});
+  assert.ok(!store.tournaments().some(x=>x.title==="Copa Elim Ruim"),"passam com n\u00famero faltando n\u00e3o cria");
+  let e=await postForm("/admin/criar",sOrg,{...base0,title:"Copa Elim",category:"br-eliminatoria",modalidade:"br-eliminatoria",rounds:"3",advance:"6,3",when_3:"2027-10-09T20:00"});
+  let eid=Number(/\/admin\/torneio\/(\d+)/.exec(e.headers.get("location"))[1]);
+  assert.deepEqual(JSON.parse(store.tournament(eid).stage_rules),{advance:[6,3]});
+  assert.equal(store.roundsForTournament(eid)[2].label,"Final");
+  e=await postForm("/admin/criar",sOrg,{...base0,title:"Copa Pro",category:"profissional",modalidade:"profissional",rounds:"2",when_2:"2027-10-09T20:00"});
+  eid=Number(/\/admin\/torneio\/(\d+)/.exec(e.headers.get("location"))[1]);
+  assert.deepEqual(JSON.parse(store.tournament(eid).stage_rules),{cut:4});
+  assert.equal(store.roundsForTournament(eid)[1].label,"Queda 2","no Profissional a final \u00e9 a chave");
   let r=await postForm("/admin/criar",sOrg,{csrf:sOrg.csrf,title:"Copa Final",game:"free-fire",starts_at:"2027-10-02T20:00",mode:"squad",team_size:"4",
     capacity:"8",fee:"0",category:"quedas",format:"quedas",modalidade:"quedas",rounds:"3",when_1:"2027-10-02T20:00",when_2:"2027-10-02T20:30",when_3:"2027-10-09T20:00"});
   let id=Number(/\/admin\/torneio\/(\d+)/.exec(r.headers.get("location"))[1]);
