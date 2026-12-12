@@ -16,7 +16,8 @@ test("entende perguntas reais, com gíria e erro de digitação",()=>{
     "fui banido injustamente":"ac.ban","o antcheat pega dma?":"ac.detecta","quando sai o hidra core":"core.baixar",
     "como inscrevo meu time no camp":"camp.inscrever","posso ter 2 guildas":"guilda.trocar","como faço pra cria uma guilda":"guilda.criar",
     "o camp é de graça?":"camp.custo","qual o link do site":"site.link","paguei o pix e nao liberou":"loja.pagamento",
-    "sou streamer quero parceria":"parceria","aparece windows protegeu o computador":"smartscreen","como fecho o ticket":"ticket.fechar",
+    "sou streamer quero parceria":"parceria","qual seu nome?":"bot.quem","quem é vc":"bot.quem","vc é um bot?":"bot.quem",
+    "como mudo meu nome":"conta.editar","qual seu site":"site.link","aparece windows protegeu o computador":"smartscreen","como fecho o ticket":"ticket.fechar",
   };
   for(const [m,esperado] of Object.entries(casos))assert.equal(topico(m),esperado,m);
 });

@@ -114,6 +114,8 @@ function entender(texto){
   for(const [ent,f] of IDX.ents)if(resto.includes(" "+f+" ")){if(!ents.includes(ent))ents.push(ent);resto=resto.replace(" "+f+" "," ");}
   const rz=tokens(norm).map(w=>corrigir(raiz(w)));
   if(/\b(o que|que) (e|eh|sao|seria|significa)\b/.test(norm))rz.push(raiz("oque")); // "o que e X" = pedido de explicacao
+  if(/\b(seu|teu) nome\b|\bquem (e|eh|seria|es) (voce|tu)\b|\b(voce|tu) (e|eh|es) (um |uma )?(bot|robo|humano|ia|pessoa)\b|\bse chama\b|\bse apresenta\b/.test(norm))
+    rz.push(raiz("identidade")); // "qual seu nome", "quem e voce" = quem e o bot
   // corrigida tambem conta para entidade ("otimisador")
   for(const [ent,f] of IDX.ents)if(!f.includes(" ")&&rz.includes(raiz(f))&&!ents.includes(ent))ents.push(ent);
   const pergunta=/\?/.test(texto)||/^(como|onde|quando|qual|quais|quanto|porque|por que|pq|o que|oq|da pra|posso|pode|tem|e se|existe|preciso)\b/.test(norm);

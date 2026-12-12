@@ -37,6 +37,13 @@ const TOPICOS=[
     resp:[`A **BLACK HOLE ESPORTS** \u00e9 uma comunidade de esports: cada jogador tem perfil, entra numa guilda e disputa campeonatos organizados por n\u00f3s. Tamb\u00e9m temos apps pr\u00f3prios: **HIDRA Optimizer**, **HIDRA Anti-Cheat** e **HIDRA CORE** (em desenvolvimento). Tudo em ${SITE}`,
       `Somos a **BLACK HOLE ESPORTS**: campeonatos, guildas e perfil de jogador no site (${SITE}), mais a linha de apps HIDRA (otimizador, anti-cheat e, em breve, o CORE de transmiss\u00e3o de tela).`],
     curta:`Comunidade de esports com campeonatos, guildas e os apps HIDRA. Tudo em ${SITE}`},
+  // Identidade do bot (dono, 2026-12-12): ele e o sistema de seguranca do Discord, ligado ao HIDRA, em nome do Studio BLACK HOLE.
+  {id:"bot.quem",ent:null,titulo:"Quem é o bot",
+    chave:["chama","bot","robo","assistente","identidade","apresenta"],apoio:["nome","sistema"],
+    exemplos:["qual seu nome","qual o seu nome","como você se chama","quem é você","você é um bot","você é humano ou robô","se apresenta"],
+    resp:["Sou o **HIDRA SECURITY**, o sistema de segurança deste Discord. Estou vinculado ao **HIDRA** e represento o **Studio BLACK HOLE**: cuido do atendimento nos tickets e respondo dúvidas sobre a BLACK HOLE e os apps HIDRA. Quando precisar, chamo a equipe.",
+      "Prazer, eu sou o **HIDRA SECURITY**: o sistema de segurança do Discord, ligado ao **HIDRA** e em nome do **Studio BLACK HOLE**. Atendo aqui nos tickets e, se for algo que só uma pessoa resolve, aviso a equipe."],
+    curta:"Sou o HIDRA SECURITY, sistema de segurança do Discord ligado ao HIDRA, do Studio BLACK HOLE."},
   {id:"conta.criar",ent:"conta",titulo:"Criar conta / entrar no site",
     chave:["conta","cadastro","cadastrar","login","logar","entrar","registrar"],apoio:["como","criar","senha","discord","site"],
     exemplos:["como crio minha conta","como fa\u00e7o login","preciso de senha","como me cadastro no site","n\u00e3o consigo entrar no site"],
