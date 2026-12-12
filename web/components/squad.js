@@ -172,7 +172,7 @@ function bracketPage(session,t,{canWatch,demo=false}){
   const mmPodium=isMM&&!demo?[bracket.champion,finalM&&finalM.winner&&finalM.a&&finalM.b?(finalM.winner===finalM.a.reg?finalM.b:finalM.a):null].filter(Boolean).map(x=>({name:x.name})):null;
   const who=i=>{const p=(mmPodium||podiumTeams)[i];return finished&&p?`<small class="bh-pod-who">${h(p.name)}</small>`:`<small class="bh-pod-who is-open">Em disputa</small>`;};
   const step=(pos,key,i)=>`<div class="bh-pod" data-p="${pos}"><div class="bh-pod-card"><span class="bh-pod-rank">${pos}\u00ba</span><span class="bh-pod-label">${pos}\u00ba lugar</span><b class="bh-pod-prize">${prize(key)}</b>${who(i)}</div><div class="bh-pod-base"><span>${pos}</span></div></div>`;
-  const mvpWho=data.summary.topKiller&&(finished||demo)?`<small class="bh-pod-who">${h(data.summary.topKiller.name)} \u00b7 ${h(data.summary.topKiller.team||"")} \u00b7 ${Number(data.summary.topKiller.kills)||0} kills</small>`:`<small class="bh-pod-who is-open">Quem mais matar no campeonato</small>`;
+  const mvpWho=data.summary.topKiller&&showQ&&(finished||demo)?`<small class="bh-pod-who">${h(data.summary.topKiller.name)} \u00b7 ${h(data.summary.topKiller.team||"")} \u00b7 ${Number(data.summary.topKiller.kills)||0} kills</small>`:`<small class="bh-pod-who is-open">Quem mais matar no campeonato</small>`;
   const premiacao=`<div class="bh-podium">
     <div class="bh-podium-glow" aria-hidden="true"></div>
     <img class="bh-podium-trophy" src="${h(assetUrl("images/campeonato-trofeu.webp"))}" alt="" width="640" height="700" loading="lazy">
@@ -182,9 +182,9 @@ function bracketPage(session,t,{canWatch,demo=false}){
   </div>`;
 
   // ---- TIMES ----
-  const tPlayers=tm=>tm.players.length?tm.players.map(p=>`<li><span>${h(String(p.name||"?").slice(0,1).toUpperCase())}</span><b>${h(p.name)}</b>${p.played?`<em>${Number(p.kills)||0} kills</em>`:""}</li>`).join(""):`<li class="is-empty">Elenco a confirmar</li>`;
+  const tPlayers=tm=>tm.players.length?tm.players.map(p=>`<li><span>${h(String(p.name||"?").slice(0,1).toUpperCase())}</span><b>${h(p.name)}</b>${showQ&&p.played?`<em>${Number(p.kills)||0} kills</em>`:""}</li>`).join(""):`<li class="is-empty">Elenco a confirmar</li>`;
   const teamCards=podiumTeams.map((tm,i)=>{const g=tm.guild||{},logo=g.logo_url?`<img src="${h(g.logo_url)}" alt="" loading="lazy" data-bh-img-fallback>`:`<span>${h(String(g.tag||tm.name||"?").slice(0,3).toUpperCase())}</span>`;
-    return `<article class="bh-tm${tm.id===myReg?" is-me":""}" style="--i:${i}"><header><div class="bh-tm-logo">${logo}</div><div class="bh-tm-name"><b>${h(tm.name)}</b><small>${g.tag?"["+h(g.tag)+"] \u00b7 ":""}${tm.players.length} ${tm.players.length===1?"jogador":"jogadores"}</small></div>${tm.id===myReg?'<em class="bh-tm-you">Seu time</em>':""}<div class="bh-tm-pts"><b>${Number(tm.points)||0}</b><small>pts</small></div></header><ul>${tPlayers(tm)}</ul></article>`;}).join("");
+    return `<article class="bh-tm${tm.id===myReg?" is-me":""}" style="--i:${i}"><header><div class="bh-tm-logo">${logo}</div><div class="bh-tm-name"><b>${h(tm.name)}</b><small>${g.tag?"["+h(g.tag)+"] \u00b7 ":""}${tm.players.length} ${tm.players.length===1?"jogador":"jogadores"}</small></div>${tm.id===myReg?'<em class="bh-tm-you">Seu time</em>':""}${showQ?`<div class="bh-tm-pts"><b>${Number(tm.points)||0}</b><small>pts</small></div>`:""}</header><ul>${tPlayers(tm)}</ul></article>`;}).join("");
   const times=podiumTeams.length?`<div class="bh-tms">${teamCards}</div>`:false?`<ul class="bh-live-teams">${confirmed.map(r=>`<li${r.id===myReg?' class="is-me"':""}><span class="bh-live-team-logo">${h(String(r.team_name||"?").slice(0,2).toUpperCase())}</span><div><b>${h(r.team_name)}</b><small>${r.players.length?h(r.players.map(p=>p.game_name).filter(Boolean).join(" · ")):"Elenco a confirmar"}</small></div></li>`).join("")}</ul>`
     :`<p class="bh-live-empty">Nenhum time confirmado ainda.</p>`;
 
