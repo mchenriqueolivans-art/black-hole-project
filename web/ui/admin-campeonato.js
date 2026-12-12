@@ -156,7 +156,7 @@
   /* ---- Banner: padrão do jogo ou enviado ---- */
   var img=q("[data-camp-banner-img]"),empty=q("[data-camp-banner-empty]"),up=q("[data-camp-banner-up]"),file=q("[data-camp-banner-file]"),msg=q("[data-camp-banner-msg]");
   var mode=function(){var r=q('input[name="banner_mode"]:checked');return r?r.value:"padrao";};
-  function showBanner(src){if(src){img.src=src;img.hidden=false;empty.hidden=true;}else{img.hidden=true;empty.hidden=false;}}
+  function showBanner(src){if(!img||!empty)return;if(src){img.src=src;img.hidden=false;empty.hidden=true;}else{img.hidden=true;empty.hidden=false;}}
   function applyBanner(){
     if(!banner)return;
     var own=mode()==="proprio";up.hidden=!own;

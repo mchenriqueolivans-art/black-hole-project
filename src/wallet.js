@@ -93,6 +93,9 @@ function revokeSpentDeposit(dep){
     const pays=store.all(`SELECT * FROM squad_payments WHERE discord_id=? AND status='approved' AND created_at>=COALESCE(?,created_at) ORDER BY id DESC`,String(dep.discord_id),dep.approved_at||null);
     for(const p of pays){
       if(referrals.balance(dep.discord_id).available>=0)break;
+      const room0=store.row("SELECT r.status,t.status tstatus FROM squad_rooms r JOIN tournaments t ON t.id=r.tournament_id WHERE r.id=?",p.room_id);
+      // Campeonato j\u00e1 fechado: o time joga, ent\u00e3o a d\u00edvida fica (saldo negativo) e o ADM revisa.
+      if(room0&&room0.status==="confirmed"&&room0.tstatus!=="open"){store.audit("squad.chargeback_after_close",p.room_id,p.discord_id,JSON.stringify({amount_cents:p.amount_cents,deposit:dep.id}));continue;}
       store.run("UPDATE squad_payments SET status='refunded',refunded_at=CURRENT_TIMESTAMP,refund_reason=? WHERE id=?","estorno do dep\u00f3sito #"+dep.id,p.id);
       store.run("UPDATE squad_members SET paid_at=NULL WHERE room_id=? AND discord_id=?",p.room_id,p.discord_id);
       const room=store.row("SELECT r.*,t.status tstatus FROM squad_rooms r JOIN tournaments t ON t.id=r.tournament_id WHERE r.id=?",p.room_id);

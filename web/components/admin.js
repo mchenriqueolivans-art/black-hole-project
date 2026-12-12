@@ -1181,7 +1181,6 @@ function newCampFields(v){
   return `<fieldset class="bh-adm-fset bh-cn-basic" data-camp-step="1"><legend>1. O b\u00e1sico</legend>
       ${field("Jogo",gameSelect(v.game||""))}
       <div class="bh-field bh-cn-banner" data-camp-banner data-arts="${h(JSON.stringify(arts))}" data-genres="${h(JSON.stringify(genres))}"><label>Banner</label>
-        <div class="bh-cn-banner-box"><img alt="" data-camp-banner-img hidden><span class="bh-cn-banner-empty" data-camp-banner-empty>Escolha o jogo para ver o banner padr\u00e3o do site</span></div>
         <div class="bh-cn-banner-opts" role="radiogroup" aria-label="Banner">
           <label><input type="radio" name="banner_mode" value="padrao" checked> Usar o padr\u00e3o do site</label>
           <label><input type="radio" name="banner_mode" value="proprio"> Enviar meu banner</label>
