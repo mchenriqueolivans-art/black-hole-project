@@ -112,6 +112,8 @@ async function route(req,res,u,current) {
   if(await cofreRoutes.handle(req,res,u,current)) return;
   // Hermes Optimizer: /hermes/entrar leva quem não está logado direto ao Discord (sem a tela de login) e volta.
   if(await hermesRoutes.handleMember(req,res,u,current)) return;
+  // HIDRA CORE: download pelo painel do bot (login + cargo de download).
+  if(await require("./routes/hidra-core").handle(req,res,u,current)) return;
   // robots.txt e sitemap.xml: abertos a todos, para o Google achar as páginas de vitrine (2026-12-06).
   if(seoRoutes.handle(req,res,u)) return;
   if(!current&&!(((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))||(method==="GET"&&visitorCanRead(u.pathname)))){

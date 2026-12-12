@@ -271,6 +271,46 @@ function hermesTestePanel(baseUrl,inst) {
     new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hermes:teste").setLabel("Baixar versão de teste").setEmoji("⬇️"));
   return {embeds:[embed],components:[row],allowedMentions:{parse:[]}};
 }
+// HIDRA CORE (dono, 2026-12-12): painel de download no canal do HIDRA CORE, só para o cargo de download.
+function hidraCorePanel(baseUrl,inf) {
+  const version=inf?.version?` · versão ${String(inf.version).slice(0,20)}`:"";
+  const embed=new EmbedBuilder().setColor(0xc0c0c0)
+    .setAuthor({name:"BLACK HOLE · HIDRA CORE"})
+    .setTitle("🐉 HIDRA CORE — transmitir tela e controlar PC")
+    .setDescription([
+      "Mostre sua tela com som e câmera, ou acesse o PC de outra pessoa pelo código (como o AnyDesk). Chat e envio de arquivos na sala.",
+      "",
+      "**1.** Clique em **Baixar HIDRA CORE** e entre com o seu Discord.",
+      "**2.** Abra o instalador. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.",
+      "**3.** Pronto: o app se **atualiza sozinho** quando sair versão nova.",
+    ].join("\n"))
+    .addFields(
+      {name:"💻 Sistema",value:"Windows 10 e 11 (64 bits)",inline:true},
+      {name:"🔐 Acesso",value:"Pede administrador para abrir",inline:true})
+    .setFooter({text:`HIDRA CORE${version}`});
+  const row=new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId("hidracore:baixar").setLabel("Baixar HIDRA CORE").setEmoji("⬇️"));
+  return {embeds:[embed],components:[row],allowedMentions:{parse:[]}};
+}
+async function syncHidraCorePanel() {
+  if(!config.hidraCoreChannel||!config.publicBaseUrl||!client.isReady()) return false;
+  const KEY="hidra_core_panel";
+  try {
+    const channel=await client.channels.fetch(config.hidraCoreChannel);
+    if(!channel?.isTextBased()) return false;
+    const payload=hidraCorePanel(config.publicBaseUrl,await require("./hidra-core").info());
+    let saved=null; try{saved=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",KEY)?.value||"null");}catch{/* vazio */}
+    if(saved?.channel===channel.id&&saved.message) {
+      const old=await channel.messages.fetch(saved.message).catch(()=>null);
+      if(old){await old.edit(payload);return true;}
+    }
+    const sent=await channel.send(payload);
+    store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,'sistema',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
+      KEY,JSON.stringify({channel:channel.id,message:sent.id}),Date.now());
+    return true;
+  } catch(error) { console.warn("[HIDRA-CORE] painel",error.message); return false; }
+}
 // Posta uma vez e depois só edita a mesma mensagem (id guardado em hidra_settings). Nunca lança.
 async function syncHermesTestePanel() {
   if(!config.hermesTesteChannel||!config.publicBaseUrl||!client.isReady()) return false;
@@ -493,6 +533,11 @@ async function handleButton(i) {
     return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar o Hidra AC.",components:[new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/hidra`).setLabel("Baixar Hidra AC").setEmoji("⬇️"))]});
   }
+  if(kind==="hidracore"&&raw==="baixar") {
+    if(!(await require("./hidra-acesso").podeBaixar(i.user.id))) return i.reply({...ephemeral,content:require("./hidra-core").SEM_ACESSO});
+    return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar o HIDRA CORE.",components:[new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/hidra-core/baixar`).setLabel("Baixar HIDRA CORE").setEmoji("⬇️"))]});
+  }
   if(kind==="hermes"&&raw==="teste") {
     if(!(await require("./hidra-acesso").podeBaixar(i.user.id))) return i.reply({...ephemeral,content:require("./hermes-teste").SEM_ACESSO});
     return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar a versão de teste do HIDRA Optimizer.",components:[new ActionRowBuilder().addComponents(
@@ -552,10 +597,10 @@ async function registerCommands(rest){
 async function startDiscord() {
   const rest=new REST({version:"10"}).setToken(config.botToken);
   await registerCommands(rest);
-  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();void require("./bot/tickets").syncPanel(bot,store,config);require("./bot/canais-ativos").iniciar(bot,config.guildId);});
+  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();void syncHidraCorePanel();void require("./bot/tickets").syncPanel(bot,store,config);require("./bot/canais-ativos").iniciar(bot,config.guildId);});
   require("./bot/atendimento").iniciar(client,config,store);
   await client.login(config.botToken);
   return client;
 }
 module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,sendHidraAlert,syncHidraDownloadPanel,
-  isOrganizer:admin,syncHermesTestePanel,_test:{hidraDownloadPanel,hermesTestePanel,buttons,handleButton,handleModal,handleCommand,registerCommands,perfilGlobal,guildCommands,commands}};
+  isOrganizer:admin,syncHermesTestePanel,syncHidraCorePanel,_test:{hidraDownloadPanel,hermesTestePanel,hidraCorePanel,buttons,handleButton,handleModal,handleCommand,registerCommands,perfilGlobal,guildCommands,commands}};

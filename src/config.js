@@ -38,6 +38,8 @@ const config = Object.freeze({
   // Hidra AC: canal público com o painel "Baixar Hidra AC" (o bot posta uma vez e depois só edita).
   hidraDownloadChannel: String(process.env.HIDRA_DOWNLOAD_CHANNEL_ID ?? "1577710665324433539").trim(),
   // Hermes Optimizer: canal do otimizador com o painel "Baixar versão de teste" (dono, 2026-12-03).
+  // HIDRA CORE (transmitir tela / controlar PC): painel de download do bot (dono, 2026-12-12).
+  hidraCoreChannel: String(process.env.HIDRA_CORE_CHANNEL_ID ?? "1581377460350615612").trim(),
   hermesTesteChannel: String(process.env.HERMES_TESTE_CHANNEL_ID ?? "1577781070810714362").trim(),
   // Servidor de suporte HIDRA (dono, 2026-12-12): painel de tickets com menu de seleção no canal abrir-ticket.
   // Os tickets abrem na mesma categoria do painel; o cargo da equipe de suporte vê e é marcado em cada ticket.
