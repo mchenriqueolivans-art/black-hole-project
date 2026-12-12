@@ -204,9 +204,16 @@ async function sendHidraAlert(alert) {
 // (texto, cor, banner e simbolo de cada app), com o botao de download embaixo. O botao continua passando pelo bot,
 // que confere o cargo antes de entregar o link (e o link ainda exige login no site).
 const SUPORTE_CONVITE="https://discord.gg/9KFCw6AUPw";
+// ?v=<hash do arquivo>: endereco novo quando a imagem muda. O Discord guarda a imagem (e a falha) por endereco;
+// sem isso, um banner que falhou uma vez nunca aparece (dono, 2026-12-12).
+const imgVersao=new Map();
+function imagemPainel(baseUrl,nome){
+  if(!imgVersao.has(nome)){let v="";try{v=require("node:crypto").createHash("sha1").update(require("node:fs").readFileSync(require("node:path").join(__dirname,"..","web","images",nome))).digest("hex").slice(0,10);}catch{/* sem arquivo: sem versao */}imgVersao.set(nome,v);}
+  const v=imgVersao.get(nome);return `${baseUrl}/images/${nome}${v?"?v="+v:""}`;
+}
 function painelApresentacao(baseUrl,{cor,titulo,descricao,campos,imagem,simbolo,versao,botao}) {
   const embed=new EmbedBuilder().setColor(cor).setTitle(titulo).setDescription(descricao).addFields(campos)
-    .setImage(`${baseUrl}/images/${imagem}`).setThumbnail(`${baseUrl}/images/${simbolo}`)
+    .setImage(imagemPainel(baseUrl,imagem)).setThumbnail(imagemPainel(baseUrl,simbolo))
     .setFooter({text:`BLACK HOLE • blackholecup.com.br${versao?` · versão ${String(versao).slice(0,20)}`:""}`});
   return {embeds:[embed],components:[new ActionRowBuilder().addComponents(botao)],allowedMentions:{parse:[]}};
 }

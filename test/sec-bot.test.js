@@ -195,7 +195,7 @@ test("Hidra AC: painel de download do Discord confere o cargo antes de dar o lin
   const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
   assert.equal(b.custom_id,"hidra:baixar","o botão passa pelo bot (confere o cargo), não é link direto");assert.equal(b.url,undefined);
   assert.equal(b.label,"Baixar Hidra AC");
-  assert.match(e.image.url,/painel-anticheat\.webp$/);assert.match(e.thumbnail.url,/painel-anticheat-simbolo\.webp$/);
+  assert.match(e.image.url,/painel-anticheat\.webp\?v=/);assert.match(e.thumbnail.url,/painel-anticheat-simbolo\.webp\?v=/);
   assert.match(e.footer.text,/1\.9\.0/);
   assert.deepEqual(p.allowedMentions,{parse:[]});
   const semInst=bot._test.hidraDownloadPanel("https://exemplo.test",null).embeds[0].toJSON();
@@ -218,7 +218,7 @@ test("Hermes teste: painel do canal do otimizador confere o cargo antes de dar o
   const p=bot._test.hermesTestePanel("https://exemplo.test",{version:"1.0.0"});
   const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
   assert.equal(b.custom_id,"hermes:teste");assert.equal(b.url,undefined,"botão comum: o bot confere o cargo");
-  assert.match(e.image.url,/painel-optimizer\.webp$/);assert.match(e.footer.text,/1\.0\.0/);
+  assert.match(e.image.url,/painel-optimizer\.webp\?v=/);assert.match(e.footer.text,/1\.0\.0/);
   assert.match(e.fields.map(f=>f.value).join(" "),/não altera nada/);
   assert.deepEqual(p.allowedMentions,{parse:[]});
   const acesso=require("../src/hidra-acesso");
@@ -253,7 +253,7 @@ test("paineis do Discord: banner e simbolo estao liberados no site (senao o Disc
   const fs=require("node:fs"),path=require("node:path");const src=fs.readFileSync(path.join(__dirname,"../src/static-assets.js"),"utf8");
   for(const p of [bot._test.hidraDownloadPanel("https://x",null),bot._test.hermesTestePanel("https://x",null),bot._test.hidraCorePanel("https://x",null)]){
     const e=p.embeds[0].toJSON();
-    for(const url of [e.image.url,e.thumbnail.url]){const f=url.replace("https://x/","");
+    for(const url of [e.image.url,e.thumbnail.url]){const f=url.replace("https://x/","").replace(/\?v=[0-9a-f]{10}$/,"");assert.match(url,/\?v=[0-9a-f]{10}$/,"imagem sem versao no endereco");
       assert.ok(src.includes(`"${f}"`),f+" fora da lista do site");assert.ok(fs.existsSync(path.join(__dirname,"../web",f)),f+" nao existe");}
   }
 });
