@@ -23,7 +23,9 @@ const GIRIAS={vc:"voce",vcs:"voces",tb:"tambem",tbm:"tambem",pq:"porque",q:"que"
   "anti-cheat":"anticheat","2":"duas","1":"um"};
 const PARADAS=new Set(("a o e de da do das dos um uma uns umas que em no na nos nas para por com como eu me meu minha "+
   "voce voces se isso esse essa este esta ele ela tem ter ja so mais muito pode posso consigo quero queria gostaria "+
-  "saber sobre ai la aqui entao mas ou tambem qual quais onde quando porque oi ola favor ajuda ajudar alguem bom boa").split(" "));
+  "saber sobre ai la aqui entao mas ou tambem qual quais onde quando porque oi ola favor ajuda ajudar alguem bom boa "+
+  // Cumprimento e vocativo nao sao assunto (dono, 2026-12-12): "salve" virava "saldo" no corretor e respondia da carteira.
+  "salve slv opa eai iai hey hello mano mana manin bro parca mn man fmz firmeza").split(" "));
 
 function semAcento(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
 function normalizar(txt){

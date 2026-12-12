@@ -172,3 +172,16 @@ test("d\u00favidas do site: guilda, campeonato, saque, dep\u00f3sito, perfil",()
   assert.match(responder("como depositar",{}).texto,/Carteira[\s\S]*Depositar[\s\S]*R\$ 5 a R\$ 1\.000/,"dep\u00f3sito aberto: caminho e limites");
   assert.doesNotMatch(responder("o que \u00e9 o hermes",{}).texto,/hermes/i);
 });
+
+test("cumprimento sozinho, mesmo depois do primeiro oi, nunca cai na busca (salve nao vira saldo)",()=>{
+  const ctx={};
+  assert.equal(responder("OI",ctx,{nome:"L4x"}).topico,null);
+  for(const m of ["SALVE","salve mano","eai","opa bro"]){
+    const r=responder(m,ctx,{nome:"L4x"});
+    assert.equal(r.topico,null,m);
+    assert.doesNotMatch(r.texto,/carteira|saldo/i,m);
+  }
+  assert.equal(responder("saldo",{}).topico,"cart.saldo");
+  assert.equal(responder("carteira",{}).topico,"cart.saldo");
+  assert.equal(responder("salve, quanto tenho de saldo?",{}).topico,"cart.saldo");
+});
