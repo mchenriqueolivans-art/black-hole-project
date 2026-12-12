@@ -363,6 +363,18 @@ const TOPICOS=[
     exemplos:["aparece o windows protegeu o computador","o antiv\u00edrus bloqueou","editor desconhecido"],
     resp:["O instalador ainda n\u00e3o tem assinatura digital, por isso o aviso. Clique em **Mais informa\u00e7\u00f5es** \u2192 **Executar assim mesmo**. O c\u00f3digo SHA-256 do arquivo fica na p\u00e1gina de download para voc\u00ea conferir."],
     curta:"Mais informa\u00e7\u00f5es \u2192 Executar assim mesmo (falta assinatura digital)."},
+  // Fazer parte da staff (dono, 2026-12-12): nao prometer vaga; a equipe responde no ticket.
+  {id:"bh.staff",ent:null,titulo:"Fazer parte da equipe/staff",
+    chave:["staff","vaga","vagas","trabalhar","moderador","moderar","candidatar","contratar","contratando","parte"],apoio:["equipe","black","hole","entrar","faco","ser","voces"],
+    exemplos:["como fa\u00e7o parte da equipe","quero ser staff","tem vaga na equipe","como trabalho com voc\u00eas","quero ser moderador"],
+    resp:["Se \u00e9 para entrar na **staff da BLACK HOLE**: conte aqui seu nick, idade e o que voc\u00ea sabe fazer (modera\u00e7\u00e3o, design, organiza\u00e7\u00e3o de campeonatos...). A equipe avalia e responde neste ticket.\nSe era para entrar no **time de uma guilda**: abra a p\u00e1gina do jogo no site, escolha a guilda e clique em **Desejo entrar**."],
+    curta:"Staff: nick, idade e o que sabe fazer aqui. Guilda: Desejo entrar na p\u00e1gina dela.",humano:true},
+  // Idade (dono, 2026-12-12): o site nao tem idade minima escrita; nao inventar regra.
+  {id:"regras.idade",ent:null,titulo:"Idade m\u00ednima",
+    chave:["idade","maior","menor","anos","18"],apoio:["precisa","tenho","ser","jogar","participar","campeonato"],
+    exemplos:["tenho que ser maior de idade","menor de idade pode jogar","qual a idade m\u00ednima","precisa ter 18 anos"],
+    resp:["As regras de cada campeonato ficam na p\u00e1gina dele (aba **Regras**). Se houver limite de idade, ele aparece l\u00e1. Para confirmar o seu caso, a equipe responde aqui."],
+    curta:"Veja a aba Regras do campeonato; a equipe confirma aqui.",humano:true},
   {id:"parceria",ent:null,titulo:"Parceria",
     chave:["parceria","parceiro","patrocinio","divulgacao","streamer","influencer","collab"],apoio:["quero","fazer","proposta"],
     exemplos:["quero fazer parceria","sou streamer e quero divulgar","tenho uma proposta de patroc\u00ednio"],

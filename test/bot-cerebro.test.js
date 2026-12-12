@@ -17,9 +17,16 @@ test("entende perguntas reais, com gíria e erro de digitação",()=>{
     "como inscrevo meu time no camp":"camp.inscrever","posso ter 2 guildas":"guilda.trocar","como faço pra cria uma guilda":"guilda.criar",
     "o camp é de graça?":"camp.custo","qual o link do site":"site.link","paguei o pix e nao liberou":"loja.pagamento",
     "sou streamer quero parceria":"parceria","qual seu nome?":"bot.quem","quem é vc":"bot.quem","vc é um bot?":"bot.quem",
-    "como mudo meu nome":"conta.editar","qual seu site":"site.link","aparece windows protegeu o computador":"smartscreen","como fecho o ticket":"ticket.fechar",
+    "como mudo meu nome":"conta.editar","como faço parte da equipe?":"bh.staff","tenho que ser maior de idade?":"regras.idade","qual seu site":"site.link","aparece windows protegeu o computador":"smartscreen","como fecho o ticket":"ticket.fechar",
   };
   for(const [m,esperado] of Object.entries(casos))assert.equal(topico(m),esperado,m);
+});
+
+test("reclamacao chama a equipe em vez de responder assunto errado",()=>{
+  for(const m of ["essa org é um lixo","nunca mais jogo esses campeonatos"]){
+    const r=responder(m,{},{nome:"Ana"});
+    assert.equal(r.topico,null,m);assert.ok(r.chamarEquipe,m);
+  }
 });
 
 test("lembra o assunto: pergunta curta herda o produto anterior",()=>{

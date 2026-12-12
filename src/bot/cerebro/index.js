@@ -86,7 +86,7 @@ function corrigir(r){
   if(r.length<4||IDX.palavras.includes(r))return r;
   if(corrCache.has(r))return corrCache.get(r);
   const max=r.length>=7?2:1;let melhor=r,md=max+1;
-  for(const w of IDX.palavras){if(w.length<3)continue;const d=distancia(r,w,max);if(d<md){md=d;melhor=w;}}
+  for(const w of IDX.palavras){if(w.length<4||w[0]!==r[0])continue;const d=distancia(r,w,max);if(d<md){md=d;melhor=w;}}
   if(corrCache.size>5000)corrCache.clear();
   corrCache.set(r,melhor);return melhor;
 }
@@ -99,6 +99,7 @@ const SOCIAL={
   naoResolvido:/\b(nao (resolv\w*|funcion\w*|deu certo|consegui|ajudou)|continua|ainda (nao|da|esta)|mesmo erro|nada mudou)\b/,
   humano:/\b(atendente|humano|pessoa de verdade|staff|moderador|adm|alguem da equipe|falar com (alguem|a equipe|um))\b/,
   ofensa:/\b(lixo|merda|porra|caralho|bosta|idiota|burro|inutil|fdp|vsf|krl)\b/,
+  reclamacao:/\b(lixo|uma bosta|uma merda|nunca mais|desisto|desistir|vou sair|nao (jogo|volto|participo) mais|pessim\w*|horrivel|vergonha|palhacada|marmelada|roubad\w*|esculhamba\w*|decepcion\w*)\b/,
   elogio:/\b(top|brabo|perfeito|otimo|excelente|show|massa|incrivel|muito bom)\b/,
   sim:/^(sim|isso|ok|okay|beleza|claro|pode ser|quero|exato|certo)\b/,
   nao:/^(nao|nada|nenhum|so isso|era so isso)\b/,
@@ -173,6 +174,8 @@ const FALAS={
   humano:["A equipe j\u00e1 foi avisada e responde aqui neste t\u00f3pico. Enquanto isso, pode adiantar o m\u00e1ximo de detalhes.",
     "Pode deixar: algu\u00e9m da equipe vai assumir aqui. J\u00e1 adianta o que aconteceu (print, conta, hor\u00e1rio) para agilizar."],
   ofensa:["Entendo a frustra\u00e7\u00e3o. Me diz exatamente o que aconteceu que eu ajudo ou chamo a equipe.","Vamos resolver isso. O que deu errado?"],
+  reclamacao:["Poxa, sinto muito por isso. Me conta o que aconteceu (qual campeonato e o que deu errado) que eu j\u00e1 chamei a equipe para olhar com voc\u00ea.",
+    "Entendo, e quero resolver. Me diga o campeonato e o que aconteceu; a equipe foi avisada e responde aqui."],
   elogio:["Valeu! Passo o recado para a equipe.","Opa, obrigado! Qualquer coisa, estou por aqui."],
   fora:["S\u00f3 consigo ajudar com a BLACK HOLE e os apps HIDRA (Optimizer, Anti-Cheat e CORE). Tem alguma d\u00favida sobre eles?",
     "Esse assunto foge do meu alcance: aqui eu cuido de campeonatos, guildas, site e apps HIDRA."],
@@ -260,7 +263,8 @@ function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
     return fim({texto:`${oi}${corpo}`,topico:"dados.ficha",confianca:"alta"});
   }
 
-  if(e.social.ofensa&&conf==="baixa")return fim({texto:escolher(FALAS.ofensa,ctx,"ofensa")});
+  if(e.social.ofensa&&conf==="baixa"&&!e.social.reclamacao)return fim({texto:escolher(FALAS.ofensa,ctx,"ofensa")});
+  if(e.social.reclamacao&&conf!=="alta"||e.social.reclamacao&&!e.pergunta){return fim({texto:escolher(FALAS.reclamacao,ctx,"recl"),chamar:true});}
   if(e.social.naoResolvido){chamar=true;return fim({texto:escolher(FALAS.naoResolvido,ctx,"nres"),chamar:true});}
   if(e.social.humano&&conf!=="alta"){chamar=true;return fim({texto:escolher(FALAS.humano,ctx,"hum"),chamar:true});}
   if(socialSo){
