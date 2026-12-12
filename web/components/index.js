@@ -131,8 +131,12 @@ function seoHead(description,seo){
   const img=seo.image?abs(assetUrl(seo.image.file)):"";
   const meta=(k,v,attr="property")=>v?`<meta ${attr}="${k}" content="${h(v)}">`:"";
   // JSON dentro de <script>: "<" vira \u003c para nenhum texto fechar a tag.
-  const ld=seo.jsonLd?`<script type="application/ld+json">${JSON.stringify(seo.jsonLd).replace(/</g,"\\u003c")}</script>`:"";
-  return (url?`<link rel="canonical" href="${h(url)}">`:"")
+  const ld=[seo.jsonLd,...(seo.jsonLdExtra||[])].filter(Boolean)
+    .map(d=>`<script type="application/ld+json">${JSON.stringify(d).replace(/</g,"\\u003c")}</script>`).join("");
+  // C\u00f3digo de verifica\u00e7\u00e3o do Google Search Console e do Bing (dono cola na Square). S\u00f3 letras, n\u00fameros, - e _.
+  const verify=(env,name)=>{const v=String(process.env[env]||"").trim();return /^[A-Za-z0-9_-]{10,100}$/.test(v)?`<meta name="${name}" content="${v}">`:"";};
+  return verify("GOOGLE_SITE_VERIFICATION","google-site-verification")+verify("BING_SITE_VERIFICATION","msvalidate.01")
+    +(url?`<link rel="canonical" href="${h(url)}">`:"")
     +meta("og:site_name","BLACK HOLE")+meta("og:locale","pt_BR")+meta("og:type","website")
     +meta("og:title",seo.title||"BLACK HOLE")+meta("og:description",description)+meta("og:url",url)
     +(img?meta("og:image",img)+meta("og:image:width",String(seo.image.w||""))+meta("og:image:height",String(seo.image.h||""))+meta("og:image:alt",seo.image.alt||""):"")

@@ -179,7 +179,13 @@ function adminPage(session,{q="",ok="",publicKey=""}={}){
  * redes sociais mostram. Texto honesto: só o que o app faz hoje (ver termsPage), sem número de FPS ([[nota-pc-honesta]]).
  * Mudou o app? Atualize aqui, nos termos e no banner da home (HERMES_POINTS em home.js).
  */
-const LANDING_DESCRIPTION="Otimizador de PC para jogos no Windows 10 e 11: diagnóstico do PC, Modo de Jogo e ajustes reversíveis para menos travadas e FPS mais estável.";
+const LANDING_DESCRIPTION="HIDRA Optimizer: otimizador de PC para jogos no Windows 10 e 11. Diagnóstico do PC, Modo de Jogo e ajustes reversíveis para menos travadas e FPS mais estável.";
+// Texto para quem busca "otimizador" no Google (dono, 12 Dez 2026). Honesto: só o que o app faz hoje, sem número de FPS.
+const SEO_TEXT=[
+  ["O que é um otimizador de PC para jogos?","É um programa que ajusta o Windows para o jogo ter prioridade: menos programas rodando por trás, plano de energia no máximo e serviços desnecessários fora do caminho durante a partida. O HIDRA Optimizer faz isso com a sua confirmação e anota cada ajuste para você desfazer quando quiser."],
+  ["Para quais jogos serve?","Para qualquer jogo de PC no Windows 10 ou 11: VALORANT, CS2, Fortnite, League of Legends, Warzone, Apex, Roblox, Minecraft e outros. O HIDRA ajusta o Windows, não o jogo, então não mexe em arquivo de jogo nem de anti-cheat."],
+  ["Otimizar o PC para jogar é seguro?","Com o HIDRA, sim: ele pede permissão antes de cada etapa, mostra o que vai fazer e guarda tudo para o Desfazer. Nada de “limpador milagroso” nem de apagar arquivo do sistema."]
+];
 const FEATURES=[
   ["Diagnóstico do PC","Lê o seu PC e aponta o que atrapalha o jogo: memória RAM em canal único ou sem XMP, driver de vídeo antigo, tela abaixo da taxa máxima, programas pesados que abrem com o Windows, aceleração do mouse e até a trava de FPS do VALORANT. Cada ponto vem com o passo a passo ou com o botão CORRIGIR."],
   ["Otimização em 2 etapas","Ajusta energia, serviços, prioridade dos jogos, inicialização e o timer do Windows. Antes de cada etapa o app diz quanto tempo leva e pede a sua confirmação. Cada etapa termina com um reinício, e no fim ele mostra o que fez."],
@@ -299,6 +305,12 @@ function landingPage(){
     <p class="bh-hx-mini">Já comprou? <a href="/otimizador/baixar">${hxSvg("down",15)} Baixar o HIDRA</a></p>
   </div></section>
 
+  <section class="bh-hx-sec" aria-labelledby="hx-seo"><div class="bh-wrap">
+    <span class="bh-hx-kicker">Otimizador de PC</span>
+    <h2 id="hx-seo">O otimizador de PC feito para quem joga</h2>
+    <div class="bh-hx-grid">${SEO_TEXT.map(([t,d])=>`<article class="bh-hx-card"><h3>${h(t)}</h3><p>${h(d)}</p></article>`).join("")}</div>
+  </div></section>
+
   <section class="bh-hx-sec" aria-labelledby="hx-faq"><div class="bh-wrap">
     <span class="bh-hx-kicker">Dúvidas</span>
     <h2 id="hx-faq">Perguntas frequentes</h2>
@@ -320,7 +332,9 @@ function landingPage(){
   const siteBase=String(require("../../src/config").config.publicBaseUrl||"").replace(/\/+$/,"");
   if(siteBase){jsonLd.url=siteBase+"/otimizador";jsonLd.image=siteBase+assetUrl(OG_IMAGE.file);jsonLd.downloadUrl=siteBase+"/otimizador/baixar";}
   return c.page({title:"HIDRA Optimizer",description:LANDING_DESCRIPTION,body,styles:["hermes.css"],
-    seo:{path:"/otimizador",title:"HIDRA Optimizer: otimizador de PC para jogos",image:OG_IMAGE,jsonLd}});
+    seo:{path:"/otimizador",title:"HIDRA Optimizer: otimizador de PC para jogos",image:OG_IMAGE,jsonLd,
+      // Perguntas no formato que o Google lê (pode mostrar direto na busca).
+      jsonLdExtra:[{"@context":"https://schema.org","@type":"FAQPage",mainEntity:[...SEO_TEXT,...FAQ].map(([q,a])=>({"@type":"Question",name:q,acceptedAnswer:{"@type":"Answer",text:a}}))}]}});
 }
 
 module.exports={connectPage,handoffPage,adminPage,downloadPage,termsPage,landingPage};
