@@ -14,6 +14,9 @@ test("o painel tem um menu com os 6 motivos pedidos",()=>{
   assert.equal(menu.custom_id,"ticket:abrir");
   assert.deepEqual(menu.options.map(o=>o.value),["suporte","feedback","bug","reembolso","duvidas","parceria"]);
   assert.deepEqual(p.allowedMentions,{parse:[]});
+  const com=tickets.panel("https://exemplo.test").embeds[0].toJSON();
+  assert.equal(com.image.url,"https://exemplo.test/images/suporte-banner.webp");
+  assert.ok(com.description.length<120,"painel enxuto");
 });
 
 test("nome do canal sem acento nem símbolo, e dono lido do tópico",()=>{

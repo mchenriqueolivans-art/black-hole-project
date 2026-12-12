@@ -39,16 +39,11 @@ function menuRow(){
     .setPlaceholder("Escolha o motivo do atendimento").setMinValues(1).setMaxValues(1)
     .addOptions(TIPOS.map(t=>({label:t.label,value:t.id,description:t.desc,emoji:t.emoji}))));
 }
-function panel(){
-  const embed=new EmbedBuilder().setColor(COR).setTitle("\u{1F3AB} Central de atendimento HIDRA")
-    .setDescription([
-      "Precisa falar com a equipe? Escolha o motivo no menu abaixo.",
-      "",
-      "Um **canal privado** é aberto só para você e o suporte. Você pode ter **1 ticket aberto** por vez.",
-      "",
-      TIPOS.map(t=>`${t.emoji} **${t.label}:** ${t.desc}`).join("\n")
-    ].join("\n"))
-    .setFooter({text:"BLACK HOLE • blackholecup.com.br"});
+// Dono, 2026-12-12: painel enxuto, só o banner do buraco negro com "SUPORTE", uma linha e o menu.
+function panel(baseUrl=""){
+  const embed=new EmbedBuilder().setColor(COR)
+    .setDescription("Escolha o motivo abaixo e um **canal privado** abre para você falar com a equipe.");
+  if(/^https:\/\//.test(baseUrl))embed.setImage(`${baseUrl}/images/suporte-banner.webp`);
   return {embeds:[embed],components:[menuRow()],allowedMentions:{parse:[]}};
 }
 function closeRow(){
@@ -117,7 +112,7 @@ async function syncPanel(client,store,cfg){
   try{
     const channel=await client.channels.fetch(cfg.ticketPanelChannel);
     if(!channel?.isTextBased())return false;
-    const payload=panel();
+    const payload=panel(cfg.publicBaseUrl);
     let saved=null;try{saved=JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",KEY)?.value||"null");}catch{/* vazio */}
     if(saved?.channel===channel.id&&saved.message){
       const old=await channel.messages.fetch(saved.message).catch(()=>null);
