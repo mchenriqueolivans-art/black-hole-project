@@ -119,4 +119,15 @@ function serveBanner(req,res,pathname,options={}){
   return serveImageFile(req,res,file,MAX_BYTES,headers,missing);
 }
 
-module.exports={isDiscordAttachment,refreshUrl,cacheTournamentBanner,cacheAll,start,serveBanner,PREFIX};
+/** Banner enviado no painel ao criar o campeonato: confere o arquivo e devolve o endere\u00e7o pr\u00f3prio. */
+function saveUploadedBanner(data,contentType,options={}){
+  const info=imageInfo(data,contentType,MAX_BYTES);
+  const dir=directoryFor(options);
+  fs.mkdirSync(dir,{recursive:true});
+  const name=`${Date.now()}-${crypto.createHash("sha256").update(data).digest("hex").slice(0,32)}.${info.extension}`;
+  const file=path.join(dir,name);
+  if(!fs.existsSync(file))fs.writeFileSync(file,data,{mode:0o600});
+  return (base()||"https://localhost")+PREFIX+name;
+}
+
+module.exports={saveUploadedBanner,isDiscordAttachment,refreshUrl,cacheTournamentBanner,cacheAll,start,serveBanner,PREFIX};

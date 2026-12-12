@@ -419,4 +419,4 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
     styles:[...(dialogs?["game.css","guildas.css"]:["game.css"])],
     scripts:[...(dialogs?["ui/guildas.js"]:[]),...(cups?["ui/jogo-tipos.js"]:[])]});
 }
-module.exports={gameArea};
+module.exports={gameArea,typeArt};

@@ -229,6 +229,9 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         return redirect(res,withOk("/admin/campeonatos",failed.length?"todos-jogos-parcial":"todos-jogos","&n="+made.length));
       }
       if(u.pathname==="/admin/criar") {
+        // Rel\u00e2mpago (dono, 12 Dez): uma queda s\u00f3; o p\u00f3dio sai da coloca\u00e7\u00e3o, sem kills nem tabela de pontos.
+        const relampago=form.get("modalidade")==="relampago"&&form.get("format")!=="mata-mata";
+        if(relampago)form.set("rounds","1");
         const data=eventForm(form,sess);
         // Nova edição (P5): as regras de pontuação da base são lidas ANTES de criar e gravadas depois,
         // cada passo no seu try/catch. O redirect é o mesmo: uma falha nas regras não duplica o campeonato.
@@ -256,8 +259,13 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
         }
         const event=store.createTournament(data);
         if(event.format!=="mata-mata")for(const q of sched){
-          try{store.editRound(event.id,q.round,{label:"Queda "+q.round,mapName:q.map||"Livre",status:"scheduled",scheduledAt:q.when},sess.userId);}
+          // A \u00faltima \u00e9 sempre a Final (dono, 12 Dez): \u00e9 ali que se marca a data da final.
+          try{store.editRound(event.id,q.round,{label:q.round===nRounds&&nRounds>1?"Final":"Queda "+q.round,mapName:q.map||"Livre",status:"scheduled",scheduledAt:q.when},sess.userId);}
           catch(error){console.error("[criar] cronograma",q.round,error?.message);}
+        }
+        if(relampago&&event.format!=="mata-mata"){
+          const places=Array.from({length:Math.min(100,Math.max(3,Number(event.capacity)||3))},(_,i)=>(i+1)+":"+(100-i)).join(",");
+          try{store.editScoring(event.id,{killPoints:0,deathPenalty:0,placements:places},sess.userId);}catch(error){console.error("[criar] rel\u00e2mpago",error?.message);}
         }
         if(copy){
           try{store.editScoring(event.id,copy,sess.userId);}catch(error){console.error("[nova edição] regras",error?.message);}
@@ -440,6 +448,20 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
 
   /** Trata /admin*. Retorna false quando nenhuma rota corresponde (o chamador responde 404). */
   async function handle(req,res,u,sess){
+    if(req.method==="POST"&&u.pathname==="/admin/campeonatos/banner"){
+      // Banner pr\u00f3prio na cria\u00e7\u00e3o (dono, 12 Dez): s\u00f3 PNG/JPEG/WebP de verdade, at\u00e9 8 MB, guardado no site.
+      const out=(code,body)=>send(res,code,JSON.stringify(body),"application/json; charset=utf-8");
+      try{
+        const {form:f,file}=await require("../guild-uploads").readImageForm(req,"banner",{maxImageBytes:8*1024*1024});
+        const presented=String(f.get("csrf")||"");
+        if(!/^[a-f0-9]{64}$/.test(presented)||!crypto.timingSafeEqual(Buffer.from(presented,"hex"),Buffer.from(sess.csrf,"hex")))return out(403,{ok:false,erro:"Sess\u00e3o expirada. Recarregue a p\u00e1gina."}),true;
+        if(!file)return out(400,{ok:false,erro:"Escolha uma imagem."}),true;
+        return out(200,{ok:true,url:require("../banner-cache").saveUploadedBanner(file.data,file.contentType)}),true;
+      }catch(error){
+        const status=error.statusCode||400;
+        return out(status,{ok:false,erro:status===413?"Imagem grande demais (m\u00e1ximo 8 MB).":status===415?"Use PNG, JPEG ou WebP.":String(error.message||"N\u00e3o deu para enviar.").slice(0,120)}),true;
+      }
+    }
     if(req.method==="POST"){await onPost(req,res,u,sess);return true;}
     if(req.method!=="GET")return false;
     if(u.pathname==="/admin"){send(res,200,adminDashboard(sess));return true;} // visão geral

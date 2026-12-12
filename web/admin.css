@@ -696,7 +696,7 @@
 @media (max-width:760px){.bh-sala-q{grid-template-columns:34px minmax(0,1fr) auto}.bh-sala-q-src{display:none}.bh-sala-q-act{grid-column:1/-1;justify-self:stretch}.bh-sala-q-act .bh-btn{width:100%}.bh-sala-prizes{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-sala-head{flex-direction:column;align-items:flex-start}}
 
 /* Criar campeonato em passos (12 Dez 2026). */
-.bh-camp-steps{list-style:none;margin:0 0 1rem;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4rem}
+.bh-camp-steps{list-style:none;margin:0 0 1rem;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4rem}
 .bh-camp-steps li{display:flex;align-items:center;gap:.5rem;padding:.6rem .7rem;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);cursor:pointer;color:#9d95b5;font-size:.82rem}
 .bh-camp-steps li span{display:grid;place-items:center;width:24px;height:24px;flex:none;border-radius:50%;background:rgba(255,255,255,.07);font-weight:900;font-size:.75rem}
 .bh-camp-steps li b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -710,7 +710,7 @@
 .bh-adm-sched-row b{align-self:center}.bh-adm-sched-row label{display:flex;flex-direction:column;gap:.25rem}.bh-adm-sched-row label span{font-size:.72rem;color:#9d95b5}
 .bh-adm-review dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:.45rem 1rem;margin:0 0 1rem;padding:1rem 1.1rem;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07)}
 .bh-adm-review dt{color:#9d95b5;font-size:.82rem}.bh-adm-review dd{margin:0;color:#fff;font-weight:600;overflow-wrap:anywhere}
-@media (max-width:760px){.bh-camp-steps{grid-template-columns:repeat(5,minmax(0,1fr))}.bh-camp-steps li b{display:none}.bh-camp-steps li{justify-content:center}.bh-adm-sched-row{grid-template-columns:1fr}.bh-adm-review dl{grid-template-columns:1fr}}
+@media (max-width:760px){.bh-camp-steps{grid-template-columns:repeat(6,minmax(0,1fr))}.bh-camp-steps li b{display:none}.bh-camp-steps li{justify-content:center}.bh-adm-sched-row{grid-template-columns:1fr}.bh-adm-review dl{grid-template-columns:1fr}}
 form.is-steps [data-camp-step][hidden],.bh-camp-stepbar [hidden]{display:none!important}
 .bh-camp-steps,.bh-camp-stepbar{grid-column:1/-1;width:100%}
 form.is-steps [data-camp-step="3"]>*,form.is-steps [data-camp-step="5"]>*{grid-column:1/-1}
@@ -734,3 +734,72 @@ form.is-steps [data-camp-step="3"]>*,form.is-steps [data-camp-step="5"]>*{grid-c
 .bh-prz-form .bh-field span{display:block;font-size:.8rem;color:#b9b2cc;margin-bottom:.3rem}
 .bh-prz-undo summary{cursor:pointer;color:#fca5a5;font-weight:700}
 .bh-prz-undo[open] .bh-prz-form{margin-top:.7rem}
+
+/* Campeonatos (dono, 12 Dez): menu deitado embaixo do cabeçalho do site; o conteúdo usa a largura toda. */
+@media (min-width:861px){
+  .bh-adm--camp .bh-adm-shell:not(.bh-adm-shell--full){grid-template-columns:minmax(0,1fr);width:min(110rem,100% - 2.5rem)}
+  .bh-adm--camp .bh-adm-side{position:static;display:flex;align-items:center;gap:1.25rem;padding:.55rem .7rem;border-radius:16px}
+  .bh-adm--camp .bh-adm-brand{display:flex;align-items:baseline;gap:.55rem;padding:0 1rem 0 .4rem;border-bottom:0;border-right:1px solid var(--adm-edge)}
+  .bh-adm--camp .bh-adm-nav{display:flex;gap:.3rem;flex:1}
+  .bh-adm--camp .bh-adm-nav a{padding:.55rem .9rem}
+  .bh-adm--camp .bh-adm-who{display:flex;align-items:baseline;gap:.5rem;padding:0 .4rem 0 1rem;border-top:0;border-left:1px solid var(--adm-edge);margin-left:auto}
+}
+.bh-cl{display:grid;gap:.9rem}
+.bh-cl-head{display:flex;align-items:center;gap:.6rem}
+.bh-cl-head h2{margin:0;font-size:1.15rem;font-weight:800}
+.bh-cl-head span{padding:.1rem .55rem;border-radius:99px;background:rgba(124,58,237,.3);font-size:.8rem;font-weight:800}
+.bh-cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1rem}
+.bh-cl-card{display:grid;grid-template-rows:auto 1fr;border-radius:18px;overflow:hidden;border:1px solid var(--adm-edge);background:var(--adm-panel)}
+.bh-cl-card[data-phase=live]{border-color:rgba(134,239,172,.35);box-shadow:0 0 30px -14px rgba(134,239,172,.6)}
+.bh-cl-art{position:relative;aspect-ratio:16/6;background:#0b0614}
+.bh-cl-art img{width:100%;height:100%;object-fit:cover;display:block;opacity:.85}
+.bh-cl-tag{position:absolute;left:.8rem;bottom:.7rem;padding:.25rem .6rem;border-radius:99px;background:rgba(0,0,0,.72);font-size:.75rem;font-weight:800;color:#c4b5fd}
+.bh-cl-card[data-phase=live] .bh-cl-tag{color:#86efac}
+.bh-cl-body{display:grid;gap:.55rem;padding:1rem 1.1rem 1.1rem}
+.bh-cl-body h3{margin:0;font-size:1.2rem;font-weight:800}
+.bh-cl-game,.bh-cl-k{margin:0;font-size:.78rem;color:var(--adm-mute)}
+.bh-cl-bar{-webkit-appearance:none;appearance:none;width:100%;height:6px;border:0;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.bh-cl-bar::-webkit-progress-bar{background:rgba(255,255,255,.08)}
+.bh-cl-bar::-webkit-progress-value{background:linear-gradient(90deg,#7c3aed,#a78bfa)}
+.bh-cl-bar::-moz-progress-bar{background:linear-gradient(90deg,#7c3aed,#a78bfa)}
+.bh-cl-facts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.45rem .8rem}
+.bh-cl-facts li{display:grid;gap:.05rem}
+.bh-cl-facts span{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--adm-mute)}
+.bh-cl-facts b{font-size:.9rem}
+.bh-cl-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.3rem}
+
+/* Criar em telas (12 Dez): banner, formato, premiação. */
+form.is-steps .bh-cn-basic,form.is-steps .bh-cf,form.is-steps .bh-pz,form.is-steps [data-camp-sched-step]{grid-template-columns:1fr}
+.bh-cn-banner-box{position:relative;aspect-ratio:16/5;max-height:240px;width:100%;border-radius:14px;overflow:hidden;border:1px solid var(--adm-edge);background:radial-gradient(40rem 14rem at 50% 120%,rgba(124,58,237,.25),transparent),#07040d;display:grid;place-items:center}
+.bh-cn-banner-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bh-cn-banner-empty{color:var(--adm-mute);font-size:.9rem}
+.bh-cn-banner-opts{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.7rem}
+.bh-cn-banner-opts label{display:flex;align-items:center;gap:.5rem;padding:.55rem .9rem;border-radius:99px;border:1px solid var(--adm-edge);cursor:pointer;font-weight:700;font-size:.9rem}
+.bh-cn-banner-opts label:has(input:checked){border-color:#a78bfa;background:rgba(124,58,237,.22)}
+.bh-cn-banner-up{margin-top:.6rem}
+.bh-cf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.8rem}
+.bh-cf-card{position:relative;display:grid;gap:.4rem;align-content:start;padding:1.1rem;border-radius:16px;border:1px solid var(--adm-edge);background:rgba(255,255,255,.02);cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.bh-cf-card[hidden]{display:none}
+.bh-cf-card input{position:absolute;opacity:0;pointer-events:none}
+.bh-cf-card:hover{border-color:rgba(167,139,250,.55);transform:translateY(-2px)}
+.bh-cf-card:has(input:checked){border-color:#a78bfa;background:linear-gradient(160deg,rgba(124,58,237,.3),rgba(124,58,237,.06));box-shadow:0 0 30px -12px rgba(139,92,246,.8)}
+.bh-cf-card:has(input:focus-visible){outline:2px solid #a78bfa;outline-offset:3px}
+.bh-cf-card.is-soon{cursor:not-allowed;opacity:.5}
+.bh-cf-card.is-soon:hover{transform:none;border-color:var(--adm-edge)}
+.bh-cf-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:rgba(124,58,237,.2);color:#c4b5fd}
+.bh-cf-card b{font-size:1.02rem}
+.bh-cf-card span:not(.bh-cf-ico){font-size:.86rem;color:#b9b2cc;line-height:1.4}
+.bh-cf-card em{position:absolute;top:.8rem;right:.8rem;font-style:normal;font-size:.7rem;font-weight:800;padding:.15rem .5rem;border-radius:99px;background:rgba(250,204,21,.15);color:#fde047}
+.bh-adm-sched-row.is-final{border-color:rgba(250,204,21,.45);background:linear-gradient(90deg,rgba(250,204,21,.1),transparent)}
+.bh-adm-sched-row.is-final b{color:#fde047}
+.bh-pz-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem}
+.bh-pz-card{--pz:#a78bfa;display:grid;justify-items:center;gap:.6rem;padding:1.3rem 1rem 1.1rem;border-radius:18px;border:1px solid color-mix(in srgb,var(--pz) 45%,transparent);
+  background:radial-gradient(18rem 9rem at 50% 0,color-mix(in srgb,var(--pz) 22%,transparent),transparent 70%),rgba(255,255,255,.02);text-align:center}
+.bh-pz-card.is-gold{--pz:#facc15}.bh-pz-card.is-silver{--pz:#cbd5e1}.bh-pz-card.is-bronze{--pz:#f59e0b}.bh-pz-card.is-mvp{--pz:#f472b6}
+.bh-pz-card.is-gold{transform:translateY(-6px);box-shadow:0 18px 40px -22px rgba(250,204,21,.7)}
+.bh-pz-medal{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;font-weight:900;font-size:1.35rem;color:#0b0614;
+  background:radial-gradient(circle at 35% 30%,#fff,var(--pz) 55%,color-mix(in srgb,var(--pz) 60%,#000));box-shadow:0 0 24px -6px var(--pz)}
+.bh-pz-label{font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--pz)}
+.bh-pz-card input{text-align:center;font-weight:800}
+.bh-pz-hint{margin-top:.4rem}
+@media (max-width:900px){.bh-pz-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-pz-card.is-gold{transform:none}}

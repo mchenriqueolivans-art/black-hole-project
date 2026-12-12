@@ -117,23 +117,29 @@
   rebuildTypes();applyType();applyFormat();applyMode(false);render();
 })();
 
-// Criar campeonato em passos (dono, 12 Dez 2026 — reforma do painel): Básico → Times e formato →
-// Cronograma (horário e mapa de cada queda) → Premiação → Revisar e criar. Um passo por vez; "Continuar"
-// só avança com os campos do passo válidos. Sem script, todos os passos aparecem juntos e o servidor valida.
+// Criar campeonato em telas (dono, 12 Dez 2026): O básico (jogo, banner, nome, início) → Formato (cartões)
+// → Times e regras → Cronograma (a última queda é a Final) → Premiação → Revisar e criar.
+// "Continuar" só avança com os campos do passo válidos. Sem script, tudo aparece junto e o servidor valida.
 (function(){
   "use strict";
   var form=document.querySelector("form[data-camp-new]");
   if(!form)return;
   var parts=[].slice.call(form.querySelectorAll("[data-camp-step]"));
   if(!parts.length)return;
-  var NAMES=["O básico","Times e formato","Cronograma","Premiação","Revisar e criar"];
+  var NAMES=["O básico","Formato","Times e regras","Cronograma","Premiação","Revisar e criar"];
   var MONTHS=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
-  var total=5,cur=1;
+  var total=6,cur=1;
   var q=function(sel){return form.querySelector(sel);};
   var roundsWrap=q("[data-camp-rounds]"),rounds=roundsWrap?roundsWrap.querySelector("input"):null;
   var starts=q('input[name="starts_at"]'),sched=q("[data-camp-sched]"),review=q("[data-camp-review]");
-  var isBracket=function(){return !!(roundsWrap&&roundsWrap.hidden);};
-  var nRounds=function(){var n=Number(rounds&&rounds.value)||0;return Math.max(1,Math.min(50,n));};
+  var game=form.elements.game,catIn=q('input[name="category"]'),fmtIn=q('input[name="format"]');
+  var banner=q("[data-camp-banner]"),bannerIn=q('input[name="banner"]');
+  var arts={},genres={};
+  try{arts=JSON.parse(banner.getAttribute("data-arts")||"{}");genres=JSON.parse(banner.getAttribute("data-genres")||"{}");}catch(e){}
+  var chosen=function(){return q('input[name="modalidade"]:checked');};
+  var isBracket=function(){return fmtIn&&fmtIn.value==="mata-mata";};
+  var isFlash=function(){var c=chosen();return !!c&&c.value==="relampago";};
+  var nRounds=function(){if(isFlash())return 1;var n=Number(rounds&&rounds.value)||0;return Math.max(1,Math.min(50,n));};
   form.classList.add("is-steps");
 
   var nav=document.createElement("ol");nav.className="bh-camp-steps";nav.setAttribute("aria-label","Passos para criar o campeonato");
@@ -144,6 +150,45 @@
   form.appendChild(bar);
   var back=bar.querySelector("[data-camp-back]"),next=bar.querySelector("[data-camp-next]");
 
+  /* ---- Banner: padrão do jogo ou enviado ---- */
+  var img=q("[data-camp-banner-img]"),empty=q("[data-camp-banner-empty]"),up=q("[data-camp-banner-up]"),file=q("[data-camp-banner-file]"),msg=q("[data-camp-banner-msg]");
+  var mode=function(){var r=q('input[name="banner_mode"]:checked');return r?r.value:"padrao";};
+  function showBanner(src){if(src){img.src=src;img.hidden=false;empty.hidden=true;}else{img.hidden=true;empty.hidden=false;}}
+  function applyBanner(){
+    if(!banner)return;
+    var own=mode()==="proprio";up.hidden=!own;
+    if(!own){bannerIn.value="";showBanner(game&&arts[game.value]||"");}
+    else showBanner(bannerIn.value||"");
+  }
+  if(file)file.addEventListener("change",function(){
+    var f=file.files&&file.files[0];if(!f)return;
+    if(f.size>8*1024*1024){msg.textContent="Imagem grande demais (máximo 8 MB).";file.value="";return;}
+    var fd=new FormData();fd.append("csrf",(form.elements.csrf||{}).value||"");fd.append("banner",f);
+    msg.textContent="Enviando…";next.disabled=true;
+    fetch("/admin/campeonatos/banner",{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(d){
+      if(d&&d.ok){bannerIn.value=d.url;showBanner(URL.createObjectURL(f));msg.textContent="Banner enviado.";}
+      else{msg.textContent=(d&&d.erro)||"Não deu para enviar.";file.value="";}
+    }).catch(function(){msg.textContent="Não deu para enviar. Tente de novo.";file.value="";}).then(function(){next.disabled=false;});
+  });
+
+  /* ---- Formato: cartões por estilo do jogo ---- */
+  function applyFormat(){
+    var g=game&&genres[game.value]||"br";
+    var cards=[].slice.call(form.querySelectorAll(".bh-cf-card"));
+    cards.forEach(function(c){c.hidden=c.getAttribute("data-genre")!==g;});
+    var c=chosen();
+    if(!c||c.closest(".bh-cf-card").hidden){
+      var first=cards.filter(function(x){return !x.hidden&&!x.querySelector("input").disabled;})[0];
+      if(first){first.querySelector("input").checked=true;c=chosen();}
+    }
+    if(c){catIn.value=c.getAttribute("data-category")||"";fmtIn.value=c.getAttribute("data-format")||"quedas";}
+    if(roundsWrap){
+      var hide=isBracket()||isFlash();
+      if(hide&&rounds&&!rounds.checkValidity())rounds.value="1";
+      roundsWrap.hidden=hide;
+    }
+  }
+
   var pad=function(n){return String(n).padStart(2,"0");};
   function plus(local,min){
     var m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local||"");if(!m)return "";
@@ -151,27 +196,33 @@
     return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());
   }
   function short(local){var m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local||"");return m?(+m[3])+" "+MONTHS[+m[2]-1]+" · "+m[4]+":"+m[5]:"Sem horário";}
+  var label=function(k,n){return n>1&&k===n?"Final":n===1?"Queda única":"Queda "+k;};
   function buildSched(){
     if(!sched)return;
     var n=nRounds(),rows=sched.querySelectorAll("[data-q]");
     for(var i=rows.length;i>n;i--)sched.removeChild(rows[i-1]);
     for(var k=rows.length+1;k<=n;k++){
       var row=document.createElement("div");row.className="bh-adm-sched-row";row.setAttribute("data-q",k);
-      row.innerHTML='<b>Queda '+k+'</b><label><span>Horário</span><input class="bh-input" type="datetime-local" name="when_'+k+'"></label><label><span>Mapa</span><input class="bh-input" name="map_'+k+'" maxlength="50" placeholder="Livre"></label>';
+      row.innerHTML='<b></b><label><span>Horário</span><input class="bh-input" type="datetime-local" name="when_'+k+'"></label><label><span>Mapa</span><input class="bh-input" name="map_'+k+'" maxlength="50" placeholder="Livre"></label>';
       var w=row.querySelector("input[type=datetime-local]");w.value=plus(starts&&starts.value,(k-1)*30);
       sched.appendChild(row);
     }
+    [].slice.call(sched.querySelectorAll("[data-q]")).forEach(function(r){
+      var k=Number(r.getAttribute("data-q"));r.querySelector("b").textContent=label(k,n);r.classList.toggle("is-final",n>1&&k===n);
+    });
   }
   function buildReview(){
     if(!review)return;
-    var get=function(n){var el=form.elements[n];return el?String(el.value||"").trim():"";};
-    var game=form.elements.game,gameName=game&&game.selectedIndex>=0?game.options[game.selectedIndex].textContent:"";
+    var get=function(n){var el=form.elements[n];return el&&el.value!=null?String(el.value).trim():"";};
+    var gameName=game&&game.selectedIndex>=0?game.options[game.selectedIndex].textContent:"";
+    var c=chosen(),fname=c?c.closest(".bh-cf-card").querySelector("b").textContent:"";
     var lines=[["Nome",get("title")],["Jogo",gameName],["Início",short(get("starts_at"))],
-      ["Formato",isBracket()?"Mata-mata":"Por quedas · "+nRounds()+(nRounds()===1?" queda":" quedas")],
+      ["Banner",bannerIn&&bannerIn.value?"Enviado":"Padrão do jogo"],
+      ["Formato",fname+(isBracket()||isFlash()?"":" · "+nRounds()+(nRounds()===1?" queda":" quedas"))],
       ["Times",get("capacity")+" vagas · "+get("team_size")+" por equipe"],
       ["Inscrição",Number(get("fee"))>0?"R$ "+Number(get("fee")).toFixed(2).replace(".",","):"Grátis"],
       ["Prêmios","1º "+get("first")+" · 2º "+get("second")+" · 3º "+get("third")+" · MVP "+get("mvp")]];
-    if(!isBracket()){var qs=[];for(var i=1;i<=nRounds();i++)qs.push("Q"+i+" "+short(get("when_"+i))+(get("map_"+i)?" · "+get("map_"+i):""));lines.push(["Cronograma",qs.join("  |  ")]);}
+    if(!isBracket()){var qs=[];for(var i=1;i<=nRounds();i++)qs.push(label(i,nRounds())+" "+short(get("when_"+i))+(get("map_"+i)?" · "+get("map_"+i):""));lines.push(["Cronograma",qs.join("  |  ")]);}
     review.innerHTML="";
     var dl=document.createElement("dl");
     lines.forEach(function(l){var dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=l[0];dd.textContent=l[1]||"—";dl.appendChild(dt);dl.appendChild(dd);});
@@ -179,16 +230,18 @@
   }
   function valid(n){
     var ok=true;
+    if(n===1&&banner&&mode()==="proprio"&&!bannerIn.value){msg.textContent="Envie a imagem ou escolha o banner padrão.";file.focus();return false;}
     parts.filter(function(p){return Number(p.getAttribute("data-camp-step"))===n;}).forEach(function(p){
-      [].slice.call(p.querySelectorAll("input,select,textarea")).forEach(function(el){if(ok&&!el.disabled&&el.offsetParent!==null&&!el.checkValidity()){el.reportValidity();ok=false;}});
+      [].slice.call(p.querySelectorAll("input,select,textarea")).forEach(function(el){if(ok&&!el.disabled&&el.type!=="file"&&el.offsetParent!==null&&!el.checkValidity()){el.reportValidity();ok=false;}});
     });
     return ok;
   }
   function show(n){
-    if(n===3&&isBracket())n=cur<3?4:2;
+    if(n===4&&isBracket())n=cur<4?5:3;
     cur=n;
-    if(n===3)buildSched();
-    if(n===5)buildReview();
+    if(n===2)applyFormat();
+    if(n===4)buildSched();
+    if(n===6)buildReview();
     parts.forEach(function(p){p.hidden=Number(p.getAttribute("data-camp-step"))!==n;});
     [].slice.call(nav.children).forEach(function(li,i){li.setAttribute("data-state",i+1<n?"done":i+1===n?"now":"next");if(i+1===n)li.setAttribute("aria-current","step");else li.removeAttribute("aria-current");});
     back.hidden=n===1;next.hidden=n===total;
@@ -198,9 +251,13 @@
   next.addEventListener("click",function(){if(valid(cur))show(cur+1);});
   back.addEventListener("click",function(){show(cur-1);});
   nav.addEventListener("click",function(e){var li=e.target.closest&&e.target.closest("li");if(!li)return;var n=[].indexOf.call(nav.children,li)+1;if(n<cur||valid(cur)&&n===cur+1)show(n);});
-  // Enter num campo avança em vez de criar antes da hora.
   form.addEventListener("keydown",function(e){if(e.key==="Enter"&&cur<total&&e.target.tagName==="INPUT"){e.preventDefault();if(valid(cur))show(cur+1);}});
-  // O cronograma acompanha a troca do início e do número de quedas.
-  if(rounds)rounds.addEventListener("change",function(){if(sched)buildSched();});
-  show(1);
+  form.addEventListener("change",function(e){
+    var t=e.target;
+    if(t===game){applyFormat();applyBanner();}
+    else if(t.name==="modalidade"){applyFormat();}
+    else if(t.name==="banner_mode")applyBanner();
+    else if(t===rounds&&sched)buildSched();
+  });
+  applyFormat();applyBanner();show(1);
 })();

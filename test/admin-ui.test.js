@@ -807,9 +807,10 @@ test("P5: Nova edição vem preenchida da base; base inválida ou de outro servi
     startsAt:"2027-09-03T00:00:00.000Z",mode:"squad",teamSize:4,capacity:8,feeCents:0,rounds:1});
   const elimHtml=await (await get("/admin/campeonatos/novo?base="+elim.id,sOrg)).text();
   // P6: cada tipo leva data-format (o script esconde o Formato da chave quando o tipo já decide).
-  const sel=elimHtml.match(/<option data-format="mata-mata" value="eliminatoria" selected>[^<]*<\/option>/g)||[];
+  // Telas (12 Dez): mata-mata de battle royale abre no cartão Contra Squad, um só marcado.
+  const sel=elimHtml.match(/name="modalidade"[^>]*checked/g)||[];
   assert.equal(sel.length,1,"um só tipo marcado");
-  assert.ok(sel[0].includes("até sobrar um squad"),"marcado no grupo do battle royale");
+  assert.match(sel[0],/value="contra-squad"/,"marcado no Contra Squad do battle royale");
   const other=store.createTournament({guildId:"9999999999999999999",ownerId:org,title:"Copa de Outro Servidor",gameId:"free-fire",format:"quedas",
     startsAt:"2027-09-03T00:00:00.000Z",mode:"squad",teamSize:4,capacity:8,feeCents:0,rounds:2});
   for(const q of ["abc","-1","0",String(other.id),"99999"]){
@@ -845,7 +846,7 @@ test("P5: Nova edição copia as regras de pontuação personalizadas e nasce co
 test("criar em passos grava o cronograma de cada queda e aparece na sala de controle (12 Dez)",async()=>{
   const sOrg=admin(org,"Org");
   const page=await (await get("/admin/campeonatos/novo",sOrg)).text();
-  for(const n of ["1","2","3","4","5"])assert.ok(page.includes('data-camp-step="'+n+'"'),"passo "+n);
+  for(const n of ["1","2","3","4","5","6"])assert.ok(page.includes('data-camp-step="'+n+'"'),"passo "+n);
   const bad=await postForm("/admin/criar",sOrg,{csrf:sOrg.csrf,title:"Copa Hor\u00e1rio Ruim",game:"free-fire",starts_at:"2027-10-02T20:00",mode:"squad",team_size:"4",
     capacity:"8",fee:"0",format:"quedas",rounds:"2",when_1:"amanh\u00e3"});
   assert.ok(!store.tournaments().some(t=>t.title==="Copa Hor\u00e1rio Ruim"),"hor\u00e1rio inv\u00e1lido n\u00e3o cria nada ("+bad.status+")");
@@ -861,6 +862,28 @@ test("criar em passos grava o cronograma de cada queda e aparece na sala de cont
   assert.match(resumo,/bh-sala--prize/,"cart\u00e3o da premia\u00e7\u00e3o");
 });
 
+test("criar em telas: a \u00faltima queda \u00e9 a Final e o Rel\u00e2mpago tem uma queda s\u00f3 sem kills (12 Dez)",async()=>{
+  const sOrg=admin(org,"Org");
+  const page=await (await get("/admin/campeonatos/novo",sOrg)).text();
+  assert.ok(page.includes('name="modalidade" value="relampago"')&&page.includes('name="banner_mode"'),"cart\u00f5es de formato e banner");
+  assert.match(page,/value="profissional"[^>]*disabled/,"Profissional ainda em breve");
+  let r=await postForm("/admin/criar",sOrg,{csrf:sOrg.csrf,title:"Copa Final",game:"free-fire",starts_at:"2027-10-02T20:00",mode:"squad",team_size:"4",
+    capacity:"8",fee:"0",category:"quedas",format:"quedas",modalidade:"quedas",rounds:"3",when_1:"2027-10-02T20:00",when_2:"2027-10-02T20:30",when_3:"2027-10-09T20:00"});
+  let id=Number(/\/admin\/torneio\/(\d+)/.exec(r.headers.get("location"))[1]);
+  assert.deepEqual(store.roundsForTournament(id).map(x=>x.label),["Queda 1","Queda 2","Final"]);
+  r=await postForm("/admin/criar",sOrg,{csrf:sOrg.csrf,title:"Copa Rel\u00e2mpago",game:"free-fire",starts_at:"2027-10-02T20:00",mode:"squad",team_size:"4",
+    capacity:"8",fee:"0",category:"relampago",format:"quedas",modalidade:"relampago",rounds:"5"});
+  id=Number(/\/admin\/torneio\/(\d+)/.exec(r.headers.get("location"))[1]);
+  const t=store.tournament(id);
+  assert.equal(t.rounds,1,"uma queda s\u00f3");assert.equal(t.category,"relampago");
+  const rules=require("../src/scoring").scoringRules(t);
+  assert.equal(rules.killPoints,0,"sem pontos por kill");
+  assert.ok(rules.placements[1]>rules.placements[2]&&rules.placements[2]>rules.placements[3],"coloca\u00e7\u00e3o decide");
+  // Banner: sem CSRF ou sem arquivo n\u00e3o grava nada.
+  const up=await fetch(base+"/admin/campeonatos/banner",{method:"POST",headers:{Cookie:sOrg.cookie,"Content-Type":"application/x-www-form-urlencoded"},body:"csrf=00"});
+  assert.equal(up.status,403);
+});
+
 /** Campos que o navegador enviaria do formulário (inputs com name e a opção marcada de cada select com name). */
 function formFields(html,action){
   const start=html.indexOf('action="'+action+'"');
@@ -869,7 +892,7 @@ function formFields(html,action){
   const out={};
   for(const m of body.matchAll(/<input\b[^>]*>/g)){
     const name=/\bname="([^"]*)"/.exec(m[0]);if(!name)continue;
-    if(/type="checkbox"/.test(m[0])&&!/\bchecked\b/.test(m[0]))continue;
+    if(/type="(?:checkbox|radio)"/.test(m[0])&&!/\bchecked\b/.test(m[0]))continue;
     const value=/\bvalue="([^"]*)"/.exec(m[0]);out[name[1]]=value?un(value[1]):"";
   }
   for(const m of body.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/g)){
@@ -883,9 +906,9 @@ function formFields(html,action){
 test("P6: Criar em blocos, com o script, data já preenchida e sem estilo inline",async()=>{
   const html=await (await get("/admin/campeonatos/novo",sOrg)).text();
   assert.ok(html.includes("ui/admin-campeonato.js"),"script do formulário");
-  assert.ok(html.includes("<legend>1. O básico</legend>")&&html.includes("<legend>2. Times e formato</legend>"),"blocos");
-  assert.ok(html.includes("<legend>4. Premia\u00e7\u00e3o</legend>")&&html.includes("Extras (opcional)"),"premia\u00e7\u00e3o virou um passo na cria\u00e7\u00e3o (12 Dez)");
-  assert.ok(html.includes("data-camp-form")&&html.includes("data-camp-summary")&&html.includes("data-camp-format")&&html.includes("data-camp-rounds"));
+  assert.ok(html.includes("<legend>1. O básico</legend>")&&html.includes("<legend>2. Formato</legend>"),"blocos");
+  assert.ok(html.includes("<legend>5. Premia\u00e7\u00e3o</legend>")&&html.includes("bh-pz-card is-gold"),"premia\u00e7\u00e3o em p\u00f3dio na cria\u00e7\u00e3o (12 Dez)");
+  assert.ok(html.includes("data-camp-form")&&html.includes("data-camp-summary")&&html.includes("name=\"modalidade\"")&&html.includes("data-camp-rounds"));
   assert.ok(!html.includes("/campeonato publicar"));
   assert.doesNotMatch(html,/ style="/,"sem inline (CSP)");
   const when=/name="starts_at" type="datetime-local" required value="(\d{4}-\d\d-\d\dT20:00)" min="\d{4}-\d\d-\d\dT\d\d:\d\d"/.exec(html);
@@ -893,7 +916,7 @@ test("P6: Criar em blocos, com o script, data já preenchida e sem estilo inline
   const at=Date.parse(when[1]+":00-03:00");
   assert.ok(at>Date.now()&&at<Date.now()+2*86400000,"é amanhã");
   assert.ok(html.includes("Ele nasce como rascunho"),"dica nova");
-  assert.ok(/<option data-genre="fps" value="valorant"/.test(html)&&/<optgroup data-genre="br"/.test(html),"jogo e tipo ligados pelo estilo");
+  assert.ok(/<option data-genre="fps" value="valorant"/.test(html)&&/class="bh-cf-card[^"]*" data-genre="br"/.test(html),"jogo e formato ligados pelo estilo");
   // Os names não mudaram: o formulário criado do jeito que o navegador envia passa no servidor.
   const fields={...formFields(html,"/admin/criar"),csrf:sOrg.csrf,title:"Copa Blocos",game:"free-fire"};
   const r=await postForm("/admin/criar",sOrg,fields);
@@ -984,7 +1007,7 @@ test("P7: erro de ação fica dentro do painel, com o motivo e o caminho de volt
   const html=await r.text();
   assert.ok(html.includes("Não deu para concluir"),"título do erro no painel");
   assert.ok(html.includes("Formato e quantidade de jogadores incompatíveis."),"motivo");
-  assert.ok(html.includes('class="bh-adm"')&&html.includes("bh-adm-side"),"com a moldura e o menu do painel");
+  assert.ok(/class="bh-adm[ "]/.test(html)&&html.includes("bh-adm-side"),"com a moldura e o menu do painel");
   assert.ok(html.includes('href="/admin/campeonatos/novo"'),"volta para o formulário");
   assert.ok(/<a[^>]*data-bh-back[^>]*>Voltar<\/a>/.test(html),"botão Voltar com histórico");
   assert.ok(html.includes("Nada foi alterado."),"diz que nada mudou");
