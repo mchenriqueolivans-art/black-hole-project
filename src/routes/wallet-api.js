@@ -28,7 +28,7 @@ const body=ctx=>ctx.body||{};
 const WALLET_ROUTES=[
   {method:"GET",pattern:/^\/api\/carteira$/,access:"member",run:safe(ctx=>wallet.summary(me(ctx)))},
   // Pix da parte da inscri\u00e7\u00e3o (dono, 12 Dez 2026): checkout do valor exato; ao cair, paga a parte sozinho.
-  {method:"POST",pattern:/^\/api\/salas\/([1-9]\d{0,9})\/pagar-pix$/,access:"member",write:true,run:safe(ctx=>require("../squads").payWithPix(me(ctx),Number(ctx.params[0])))},
+  {method:"POST",pattern:/^\/api\/salas\/([1-9]\d{0,9})\/pagar-pix$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),require("../squads").payWithPix(me(ctx),Number(ctx.params[0]))))},
   {method:"POST",pattern:/^\/api\/carteira\/deposito$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),wallet.startDeposit(me(ctx),body(ctx).valor)))},
   {method:"POST",pattern:/^\/api\/carteira\/saque\/(\d{1,12})\/cancelar$/,access:"member",write:true,run:safe(ctx=>wallet.cancelWithdrawal(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:/^\/api\/carteira\/saque$/,access:"member",write:true,run:safe(ctx=>(wallet.requireMove(me(ctx)),wallet.withdraw(me(ctx),{amount:body(ctx).valor,pixKey:body(ctx).chave})))}

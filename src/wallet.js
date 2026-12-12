@@ -87,6 +87,23 @@ function revokeSpentDeposit(dep){
     licensing.revokeForOrder(s.order_id,`estorno do depósito #${dep.id}`);
     revoked.push(Number(s.order_id));
   }
+  // Ainda negativo: inscri\u00e7\u00f5es de campeonato pagas depois desse dep\u00f3sito (12 Dez 2026) saem: a parte volta a
+  // ficar em aberto e, com as inscri\u00e7\u00f5es ainda abertas, o time sai da lista e volta a montar.
+  if(referrals.balance(dep.discord_id).available<0){
+    const pays=store.all(`SELECT * FROM squad_payments WHERE discord_id=? AND status='approved' AND created_at>=COALESCE(?,created_at) ORDER BY id DESC`,String(dep.discord_id),dep.approved_at||null);
+    for(const p of pays){
+      if(referrals.balance(dep.discord_id).available>=0)break;
+      store.run("UPDATE squad_payments SET status='refunded',refunded_at=CURRENT_TIMESTAMP,refund_reason=? WHERE id=?","estorno do dep\u00f3sito #"+dep.id,p.id);
+      store.run("UPDATE squad_members SET paid_at=NULL WHERE room_id=? AND discord_id=?",p.room_id,p.discord_id);
+      const room=store.row("SELECT r.*,t.status tstatus FROM squad_rooms r JOIN tournaments t ON t.id=r.tournament_id WHERE r.id=?",p.room_id);
+      if(room&&room.status==="confirmed"&&room.tstatus==="open"&&room.registration_id){
+        store.run("UPDATE registrations SET status='cancelled' WHERE id=? AND status IN ('pending','confirmed')",Number(room.registration_id));
+        store.run("UPDATE squad_rooms SET status='open',registration_id=NULL WHERE id=?",room.id);
+      }
+      store.audit("squad.payment_chargeback",p.room_id,p.discord_id,JSON.stringify({amount_cents:p.amount_cents,deposit:dep.id,room_status:room&&room.status,tournament_status:room&&room.tstatus}));
+      revoked.push("inscricao-"+p.id);
+    }
+  }
   // Ainda negativo: o Passe Elite comprado depois desse depósito também volta (o Elite some).
   if(referrals.balance(dep.discord_id).available<0){
     const e=store.row(`SELECT id FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at>=COALESCE(?,created_at) ORDER BY id DESC LIMIT 1`,String(dep.discord_id),dep.approved_at||null);

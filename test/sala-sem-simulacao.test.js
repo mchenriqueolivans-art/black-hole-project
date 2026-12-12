@@ -98,3 +98,21 @@ test("campeonato cancelado devolve; excluir com inscrição paga é recusado",()
   store.updateStatus(t.id,"cancelled","1");
   assert.equal(saldo(id),400,"cancelado devolve");
 });
+
+test("estorno do Pix da inscrição: a parte volta a ficar em aberto e o time sai da lista",()=>{
+  const id="950000000000000005";
+  community.syncDiscordProfile({id,username:"est",global_name:"Est"});
+  const t=cup("Copa Estorno",600);
+  const r=room(id,t.id,"Estorno");
+  squads.setPrize(id,r.id,"equal");
+  store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id) VALUES(?,?,?)",id,600,r.id);
+  const dep=store.row("SELECT * FROM wallet_deposits WHERE discord_id=? ORDER BY id DESC LIMIT 1",id);
+  const pay={id:555111,external_reference:"wc-dep-"+dep.id,transaction_amount:6,currency_id:"BRL",live_mode:config.mpCredentialMode==="production",collector_id:config.mpCollectorId||undefined};
+  wallet.applyVerifiedDeposit({...pay,status:"approved"});
+  assert.equal(store.row("SELECT status FROM registrations WHERE tournament_id=?",t.id).status,"confirmed");
+  wallet.applyVerifiedDeposit({...pay,status:"charged_back"});
+  assert.equal(saldo(id),0,"saldo não fica negativo");
+  assert.equal(store.row("SELECT status FROM registrations WHERE tournament_id=?",t.id).status,"cancelled","time sai da lista");
+  assert.equal(store.row("SELECT paid_at FROM squad_members WHERE room_id=? AND discord_id=?",r.id,id).paid_at,null,"parte em aberto");
+  assert.equal(store.row("SELECT status FROM squad_rooms WHERE id=?",r.id).status,"open","sala volta a montar");
+});

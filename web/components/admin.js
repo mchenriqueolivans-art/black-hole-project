@@ -851,11 +851,11 @@ function adminScore(t,session,wantedRound=1,wantedSection="",msg=null){
       +'<div class="bh-adm-cols bh-adm-cols--even">'
       +panel(roundSettings[round-1].label,'<p class="bh-adm-state" data-on="'+(roundOfficial?"1":"0")+'">'+(roundOfficial?"Confirmada. Edição bloqueada até reabrir.":"Ainda não oficial · classificação provisória")+'</p>'
         +(roundOfficial?form("reopen-round","Reabrir queda","danger",readonly):form("publish-round","Confirmar queda","",readonly)),
-        {hint:official.rounds.length+" de "+t.rounds+" quedas confirmadas.",actions:c.button({label:"Prévia",variant:"ghost",href:base+"/resultado-final?queda="+round})})
+        {hint:official.rounds.length+" de "+t.rounds+" quedas confirmadas."})
       +panel("Final geral",'<p class="bh-adm-state" data-on="'+(readonly?"1":"0")+'">'+(readonly?"Campeão oficial divulgado.":"Final ainda não confirmada")+'</p>'
         +(readonly?form("reopen-final","Reabrir final","danger",false):form("publish-final","Confirmar resultado final","",false))
         +(readonly?'<p class="bh-hint"><a class="bh-adm-link" href="/torneio/'+t.id+'/resultado-final">Ver classificação oficial pública</a></p>':""),
-        {hint:"Publica o pódio e trava as correções.",actions:c.button({label:"Prévia",variant:"ghost",href:base+"/resultado-final"})})
+        {hint:"Publica o pódio e trava as correções."})
       +'</div><p class="bh-hint">Segurança: com uma queda confirmada, editar seus resultados exige reabertura. Para mudar regras globais, reabra todas as quedas; para corrigir uma final, reabra primeiro a final. Alterações são auditadas.</p>';
   }
 
