@@ -21,7 +21,10 @@ const apiKey=()=>String(process.env.ASAAS_API_KEY||"").trim();
 const hookToken=()=>String(process.env.ASAAS_WEBHOOK_TOKEN||"").trim();
 const ORDER_REF=/^wc-order-(\d{1,15})$/;
 const SAQUE_REF=/^wc-saque-(\d{1,15})$/;
-const PAY_ID=/^pay_[A-Za-z0-9]{4,64}$/;
+// Id de cobran\u00e7a do Asaas: "pay_" + letras, n\u00fameros e _ ou - (12 Dez 2026: ids reais trazem "_").
+const PAY_ID=/^pay_[A-Za-z0-9_-]{4,64}$/;
+// Forma do valor sem o valor (para log): letra vira a, n\u00famero vira 9.
+const shape=v=>String(v||"").slice(0,40).replace(/[a-z]/g,"a").replace(/[A-Z]/g,"A").replace(/[0-9]/g,"9");
 const TRANSFER_ID=/^[A-Za-z0-9-]{8,64}$/;
 
 /** O que falta para o Asaas funcionar (lista vazia = pronto). */
@@ -98,7 +101,8 @@ async function checkoutOrderCard(product,orderRow,{discordId,name,cpf},opts={}){
   const url=String(pay?.invoiceUrl||"");
   let host="";try{host=new URL(url).hostname;}catch{}
   if(!PAY_ID.test(String(pay?.id||""))||!/^https:\/\//.test(url)||!(host==="asaas.com"||host.endsWith(".asaas.com")))
-    throw new AsaasError("Asaas devolveu uma cobrança inválida.");
+  {console.error("[Asaas] cobran\u00e7a com formato inesperado: id",shape(pay?.id),"host",host||"(sem link)");
+    throw new AsaasError("Asaas devolveu uma cobrança inválida.");}
   store.audit("asaas.cobranca.criada",Number(orderRow.id),String(discordId),String(pay.id));
   return {paymentId:String(pay.id),url};
 }

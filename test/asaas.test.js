@@ -170,3 +170,8 @@ test("conferência sozinha: pedido de cartão aberto que o Asaas diz pago vira l
   const again=await asaas.reconcile({opts:{fetcher}});
   assert.ok(!again.results.some(x=>x.kind==="code-issued"),"não repete");
 });
+
+test("pagamento: id do Asaas com _ ou - (formato real, 12 Dez 2026) é aceito",()=>{
+  const o=lic.createOrder(ana,"hidra-teste");
+  assert.equal(asaas.applyVerifiedPayment({id:"pay_0_7ab3cd9ef01gh2",status:"CONFIRMED",value:20,externalReference:"wc-order-"+o.id}).kind,"code-issued");
+});
