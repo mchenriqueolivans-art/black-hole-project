@@ -250,6 +250,8 @@ function createHttp() {
       if(await hidraRoutes.handleColabApi(req,res,u)) return;
       // Hermes Optimizer: o app troca o código do navegador por token e recibo (/api/hermes/*), sem cookie.
       if(await hermesRoutes.handleDevice(req,res,u)) return;
+      // API de resultados dos jogos (dono, 2026-12-12): o jogo publica a queda com a pr\u00f3pria chave, sem cookie.
+      if(await require("./routes/resultados-api").handle(req,res,u)) return;
     } catch(error) {
       console.error("[HTTP]",error.message);
       if(!res.headersSent) return errorPage(res,400,"Requisição inválida.");
@@ -294,6 +296,7 @@ function createHttp() {
     try{const n=require("./hidra-ac").auditMidnight();if(n)console.info("[HIDRA] auditoria zerada à meia-noite:",n);}catch(error){console.error("[HIDRA] auditoria:",error.message);}
     loginLimiter.sweep();
     writeLimiter.sweep();
+    require("./routes/resultados-api").sweep();
   },60000);
   clear.unref();
   // Backup automatico do SQLite (Fase 12), se configurado.

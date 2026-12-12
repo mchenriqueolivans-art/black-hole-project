@@ -714,3 +714,11 @@
 form.is-steps [data-camp-step][hidden],.bh-camp-stepbar [hidden]{display:none!important}
 .bh-camp-steps,.bh-camp-stepbar{grid-column:1/-1;width:100%}
 form.is-steps [data-camp-step="3"]>*,form.is-steps [data-camp-step="5"]>*{grid-column:1/-1}
+
+/* API dos jogos (12 Dez 2026). */
+.bh-api-token code{display:block;margin:.5rem 0;padding:.75rem .9rem;border-radius:10px;background:#05030a;border:1px solid rgba(167,139,250,.45);color:#e9e3ff;font-size:.9rem;overflow-wrap:anywhere;user-select:all}
+.bh-api-doc pre{margin:.4rem 0 .9rem;padding:.8rem 1rem;border-radius:12px;background:#05030a;border:1px solid rgba(255,255,255,.08);color:#d9ccff;font-size:.82rem;overflow-x:auto;white-space:pre}
+.bh-api-doc code,.bh-table code{padding:.05rem .35rem;border-radius:6px;background:rgba(255,255,255,.07);font-size:.85em}
+.bh-api-rules{margin:.4rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.4rem;color:#c9c3d8;font-size:.9rem}
+.bh-api-ok{color:#86efac;font-weight:800}.bh-api-no{color:#fca5a5;font-weight:800}
+.bh-table tr.is-off{opacity:.55}

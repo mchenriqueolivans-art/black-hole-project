@@ -66,8 +66,9 @@ const NAV_PAINEL=[
 const NAV_CAMP=[
   ["events","Campeonatos","/admin/campeonatos",ICONS.events],
   ["new","Novo campeonato","/admin/campeonatos/novo",ICONS.new],
+  ["api","API dos jogos","/admin/campeonatos/api",'<path d="M8 9 4 12l4 3"/><path d="m16 9 4 3-4 3"/><path d="m13.5 6-3 12"/>'],
 ];
-const isCampArea=active=>active==="events"||active==="new";
+const isCampArea=active=>active==="events"||active==="new"||active==="api";
 // Hidra AC é uma área própria, igual a Campeonatos (dono, 2026-12-02): menu lateral só dele.
 // Dono, 2026-12-03: o dia a dia (telas, alertas...) em destaque no topo; o que é configuração fica separado embaixo.
 const NAV_HIDRA=[

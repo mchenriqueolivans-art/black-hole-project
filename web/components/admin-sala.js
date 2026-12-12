@@ -24,6 +24,7 @@ function roundsTimeline(t,official){
   const metas=store.roundsForTournament(t.id);
   const done=new Map(official.rounds.map(r=>[Number(r.round_no),r]));
   const counts=new Map(store.all("SELECT round_no,COUNT(*) n,MAX(stats_source) src FROM matches WHERE tournament_id=? GROUP BY round_no",t.id).map(r=>[Number(r.round_no),r]));
+  const viaApi=require("../../src/resultados-api").apiOriginFor(t.id);
   const nextNo=(metas.find(r=>!done.has(Number(r.round_no)))||{}).round_no||0;
   const started=t.status==="closed",finished=Boolean(official.published);
   const cards=metas.map(r=>{
@@ -31,7 +32,7 @@ function roundsTimeline(t,official){
     const [state,label]=roundState(r,{official:Boolean(pub),launched:Boolean(m&&m.n),isNext:started&&no===nextNo});
     const when=r.scheduled_at?fmtRoundTime(r.scheduled_at):"Sem horário";
     const map=r.map_name&&r.map_name!=="Livre"?r.map_name:"Mapa livre";
-    const src=m&&m.n?SRC[m.src]||"Manual":"";
+    const src=m&&m.n?(viaApi.has(no)?"API do jogo":SRC[m.src]||"Manual"):"";
     let action="";
     if(finished)action=pub?c.button({label:"Ver placar",variant:"ghost",size:"sm",href:base+"?queda="+no}):"";
     else if(pub)action=c.button({label:"Ver ou corrigir",variant:"ghost",size:"sm",href:base+"?queda="+no});

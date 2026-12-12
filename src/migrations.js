@@ -1210,6 +1210,39 @@ const MIGRATIONS=Object.freeze([
     up:db=>db.exec(`UPDATE products SET name='HIDRA Optimizer'||substr(name,17) WHERE name LIKE 'Hermes Optimizer%';
       UPDATE products SET name='HIDRA MAX' WHERE slug='hermes-max';
       UPDATE products SET description=replace(description,'Hermes Optimizer','HIDRA Optimizer') WHERE slug LIKE 'hermes-%';`)
+  },
+  {
+    version:57,
+    name:"api_resultados_jogos",
+    // API de resultados (dono, 2026-12-12): cada jogo manda o resultado da queda com a pr\u00f3pria chave.
+    // S\u00f3 o hash da chave fica no banco; cada envio fica registrado (idempot\u00eancia por chave + id do envio).
+    up:db=>db.exec(`CREATE TABLE IF NOT EXISTS game_api_keys (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id TEXT NOT NULL,
+        label TEXT NOT NULL,
+        key_hash TEXT NOT NULL UNIQUE,
+        prefix TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_used_at TEXT,
+        revoked_at TEXT
+      );
+      CREATE TABLE IF NOT EXISTS api_submissions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        key_id INTEGER NOT NULL REFERENCES game_api_keys(id),
+        envio TEXT NOT NULL,
+        tournament_id INTEGER,
+        round_no INTEGER,
+        body_hash TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('published','rejected')),
+        http_status INTEGER NOT NULL,
+        response TEXT NOT NULL,
+        official_at TEXT,
+        ip TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(key_id,envio)
+      );
+      CREATE INDEX IF NOT EXISTS api_submissions_round ON api_submissions(tournament_id,round_no,status);`)
   }
 ]);
 

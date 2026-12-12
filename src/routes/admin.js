@@ -18,7 +18,7 @@ const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/comecar","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/pontuacao/cronograma","/admin/oficial",
-  "/admin/produto","/admin/produto/ativar","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
+  "/admin/produto","/admin/produto/ativar","/admin/api/chave","/admin/api/revogar","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -122,6 +122,14 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     const presented=form.get("csrf")||"";
     if(!/^[a-f0-9]{64}$/.test(presented)||!crypto.timingSafeEqual(Buffer.from(presented,"hex"),Buffer.from(sess.csrf,"hex"))) {
       return errorPage(res,403,"Token de formulário inválido ou sessão expirada.");
+    }
+    // API dos jogos (dono, 2026-12-12): a chave nova aparece uma vez, na pr\u00f3pria resposta (sem redirect).
+    if(u.pathname==="/admin/api/chave"||u.pathname==="/admin/api/revogar"){
+      const view=require("../../web/components/admin-api"),api=require("../resultados-api");
+      try{
+        if(u.pathname==="/admin/api/chave"){const token=api.createKey(form.get("game"),form.get("label"),sess.userId);return send(res,200,view.adminApiKeys(sess,{token}));}
+        api.revokeKey(Number(form.get("id")),sess.userId);return redirect(res,"/admin/campeonatos/api");
+      }catch(error){return send(res,400,view.adminApiKeys(sess,{error:String(error.message||error)}));}
     }
     // Ações da loja do Otimizador (Fase 10). Produto não tem "id" numérico na criação.
     if(u.pathname==="/admin/produto"){
@@ -430,6 +438,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(req.method!=="GET")return false;
     if(u.pathname==="/admin"){send(res,200,adminDashboard(sess));return true;} // visão geral
     if(u.pathname==="/admin/campeonatos"){send(res,200,adminTournaments(sess,u.searchParams.get("filtro")||"",okMsg(u)));return true;}
+    if(u.pathname==="/admin/campeonatos/api"){send(res,200,require("../../web/components/admin-api").adminApiKeys(sess));return true;}
     if(u.pathname==="/admin/campeonatos/novo"){
       // Nova edição (P5): ?base=id preenche com os dados de um campeonato deste servidor; base inválida = formulário vazio.
       const b=Number(u.searchParams.get("base"));
