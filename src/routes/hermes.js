@@ -147,7 +147,7 @@ async function downloadInstaller(req,res,session){
   if(req.method==="HEAD"){res.writeHead(200,headers({"Content-Type":"application/zip","Content-Length":String(p.size)}));res.end();return true;}
   if(!installerLimiter.hit("hermes-baixar:"+session.userId).ok){errorPage(res,429,"Muitos downloads seguidos. Espere um minuto.");return true;}
   require("../store").audit("hermes.instalador.download",String(session.userId),String(session.userId),p.version);
-  upd.stream(res,p,headers,"Hermes-Optimizer-"+p.version+".zip");
+  upd.stream(res,p,headers,"HIDRA-Optimizer-"+p.version+".zip");
   return true;
 }
 
