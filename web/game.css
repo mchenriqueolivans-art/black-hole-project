@@ -994,4 +994,4 @@
 .bh-game-module:nth-child(2)::after{animation-delay:-2s}
 .bh-game-module:hover::after{animation-duration:2s}
 @keyframes bh-gm-sweep{0%,35%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(300%) skewX(-14deg)}}
-@media(prefers-reduced-motion:reduce){.bh-game-module::after{animation:none;display:none}}
+/* Fica ligado mesmo com "animações do Windows" desativadas: é só uma faixa de luz lenta (dono pediu, 2026-12-11). */
