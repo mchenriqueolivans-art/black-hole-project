@@ -519,7 +519,7 @@ client.on(Events.InteractionCreate,async i=>{
   try {
     // Servidor de suporte HIDRA: só os componentes de ticket (menu e botão fechar) são atendidos lá.
     if(i.inGuild()&&config.supportGuildId&&i.guildId===config.supportGuildId&&String(i.customId||"").startsWith("ticket:")){
-      await require("./bot/tickets").handle(i,config);
+      await require("./bot/tickets").handle(i,config,store);
       return;
     }
     // Só o /perfil funciona fora do servidor (privado, grupos, app instalado na conta); o resto continua preso ao servidor.

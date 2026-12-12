@@ -3,9 +3,9 @@
  * Tickets do servidor de suporte HIDRA (dono, 2026-12-12).
  *
  * Painel no canal abrir-ticket com um menu de seleção (Suporte, Feedback, Bug, Reembolso, Dúvidas, Parceria).
- * Escolher abre um canal privado na mesma categoria do painel, visível só para quem abriu, o cargo de suporte e o bot.
- * Uma pessoa tem no máximo 1 ticket aberto. O tópico do canal guarda "ticket:<id do Discord>:<tipo>" (é como o bot
- * sabe de quem é o ticket, sem banco). Fechar: quem abriu, o cargo de suporte ou quem pode gerenciar canais.
+ * Escolher abre um TÓPICO PRIVADO no próprio canal do painel: só quem abriu, o bot e quem gerencia tópicos (suporte) veem.
+ * Uma pessoa tem no máximo 1 ticket aberto (registro em hidra_settings). Fechar: quem abriu ou o suporte; o tópico é
+ * arquivado e trancado (a conversa fica guardada).
  * Nada aqui lança para fora: um erro vira resposta efêmera.
  */
 const {EmbedBuilder,ActionRowBuilder,StringSelectMenuBuilder,ButtonBuilder,ButtonStyle,ChannelType,PermissionFlagsBits,MessageFlags}=require("discord.js");
@@ -42,7 +42,7 @@ function menuRow(){
 // Dono, 2026-12-12: painel enxuto, só o banner do buraco negro com "SUPORTE", uma linha e o menu.
 function panel(baseUrl=""){
   const embed=new EmbedBuilder().setColor(COR)
-    .setDescription("Escolha o motivo abaixo e um **canal privado** abre para você falar com a equipe.");
+    .setDescription("Escolha o motivo abaixo e um **t\u00f3pico privado** abre para voc\u00ea falar com a equipe.");
   if(/^https:\/\//.test(baseUrl))embed.setImage(`${baseUrl}/images/suporte-banner.webp`);
   return {embeds:[embed],components:[menuRow()],allowedMentions:{parse:[]}};
 }
@@ -51,57 +51,79 @@ function closeRow(){
     .setLabel("Fechar ticket").setEmoji("\u{1F512}"));
 }
 
-// Quem está com um ticket sendo criado agora: marcado antes do 1º await, para dois cliques rápidos não abrirem 2 canais.
-const criando=new Set();
-async function abrir(i,cfg){
-  const t=tipo(i.values?.[0]);
-  if(!t)return i.reply({...ephemeral,content:"Opção inválida."});
-  if(criando.has(i.user.id))return i.reply({...ephemeral,content:"Seu ticket já está sendo aberto. Aguarde um instante."});
-  criando.add(i.user.id);
-  try{return await abrirAgora(i,cfg,t);}finally{criando.delete(i.user.id);}
+// Registro dos tickets em hidra_settings: chave "ticket:<id do tópico>" -> {uid,tipo,open}. É como o bot sabe
+// de quem é cada tópico e se a pessoa já tem um aberto.
+const KEYP="ticket:";
+function salvar(store,threadId,data){
+  store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,'sistema',?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
+    KEYP+threadId,JSON.stringify(data),Date.now());
 }
-async function abrirAgora(i,cfg,t){
+function ler(store,threadId){try{return JSON.parse(store.row("SELECT value FROM hidra_settings WHERE key=?",KEYP+threadId)?.value||"null");}catch{return null;}}
+/** Tópico aberto da pessoa (confere no Discord; se sumiu ou foi arquivado, marca como fechado). */
+async function abertoDe(store,guild,uid){
+  const rows=store.all("SELECT key,value FROM hidra_settings WHERE key LIKE 'ticket:%'");
+  for(const r of rows){
+    let d=null;try{d=JSON.parse(r.value);}catch{continue;}
+    if(!d?.open||d.uid!==uid)continue;
+    const id=r.key.slice(KEYP.length);
+    const th=guild.channels.cache.get(id)||await guild.channels.fetch(id).catch(()=>null);
+    if(th&&!th.archived)return th;
+    salvar(store,id,{...d,open:false});
+  }
+  return null;
+}
+
+// Quem está com um ticket sendo criado agora: marcado antes do 1º await, para dois cliques rápidos não abrirem 2 tópicos.
+const criando=new Set();
+async function abrir(i,cfg,store){
+  const t=tipo(i.values?.[0]);
+  if(!t)return i.reply({...ephemeral,content:"Op\u00e7\u00e3o inv\u00e1lida."});
+  if(criando.has(i.user.id))return i.reply({...ephemeral,content:"Seu ticket j\u00e1 est\u00e1 sendo aberto. Aguarde um instante."});
+  criando.add(i.user.id);
+  try{return await abrirAgora(i,cfg,store,t);}finally{criando.delete(i.user.id);}
+}
+// Dono, 2026-12-12: cada ticket é um TÓPICO PRIVADO dentro do canal do painel (organizado, sem lotar a lista de canais).
+// Só a pessoa (adicionada), o bot e quem gerencia tópicos (suporte/ADM) veem. Fechar arquiva e tranca: a conversa fica guardada.
+async function abrirAgora(i,cfg,store,t){
   await i.deferReply({flags:MessageFlags.Ephemeral});
   // Volta o menu ao normal para a pessoa poder escolher de novo depois (o Discord deixa a opção marcada).
   i.message?.edit({components:[menuRow()]}).catch(()=>{});
   const guild=i.guild;
-  const aberto=guild.channels.cache.find(c=>owner(c.topic)===i.user.id);
-  if(aberto)return i.editReply({content:`Você já tem um ticket aberto: <#${aberto.id}>. Feche esse antes de abrir outro.`,allowedMentions:{parse:[]}});
+  const aberto=await abertoDe(store,guild,i.user.id);
+  if(aberto)return i.editReply({content:`Voc\u00ea j\u00e1 tem um ticket aberto: <#${aberto.id}>. Feche esse antes de abrir outro.`,allowedMentions:{parse:[]}});
   const staff=/^\d{16,22}$/.test(cfg.ticketStaffRole||"")&&guild.roles.cache.has(cfg.ticketStaffRole)?cfg.ticketStaffRole:"";
-  const ver=[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory,PermissionFlagsBits.AttachFiles,PermissionFlagsBits.EmbedLinks];
-  const overwrites=[
-    {id:guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},
-    {id:i.user.id,allow:ver},
-    {id:i.client.user.id,allow:[...ver,PermissionFlagsBits.ManageChannels]}
-  ];
-  if(staff)overwrites.push({id:staff,allow:ver});
-  const channel=await guild.channels.create({name:channelName(t.id,i.user.username),type:ChannelType.GuildText,
-    parent:i.channel?.parentId||null,topic:`ticket:${i.user.id}:${t.id}`,permissionOverwrites:overwrites,
-    reason:`Ticket de ${t.label} aberto por ${i.user.username}`});
-  const embed=new EmbedBuilder().setColor(COR).setTitle(`${t.emoji} Ticket • ${t.label}`)
-    .setDescription([`Olá <@${i.user.id}>! Seu atendimento foi aberto.`,"",t.dica,"","Quando terminar, clique em **Fechar ticket**."].join("\n"))
+  const thread=await i.channel.threads.create({name:channelName(t.id,i.user.username),type:ChannelType.PrivateThread,
+    invitable:false,autoArchiveDuration:10080,reason:`Ticket de ${t.label} aberto por ${i.user.username}`});
+  salvar(store,thread.id,{uid:i.user.id,tipo:t.id,open:true});
+  await thread.members.add(i.user.id).catch(e=>console.warn("[ticket] adicionar",e.message));
+  const embed=new EmbedBuilder().setColor(COR).setTitle(`${t.emoji} Ticket \u2022 ${t.label}`)
+    .setDescription([`Ol\u00e1 <@${i.user.id}>! Seu atendimento foi aberto.`,"",t.dica,"","Quando terminar, clique em **Fechar ticket**."].join("\n"))
     .setFooter({text:"HIDRA Suporte"}).setTimestamp(new Date());
-  await channel.send({content:`<@${i.user.id}>${staff?` <@&${staff}>`:""}`,embeds:[embed],components:[closeRow()],
+  // Marcar o cargo de suporte no tópico privado chama a equipe para dentro dele.
+  await thread.send({content:`<@${i.user.id}>${staff?` <@&${staff}>`:""}`,embeds:[embed],components:[closeRow()],
     allowedMentions:{users:[i.user.id],roles:staff?[staff]:[]}});
-  return i.editReply({content:`✅ Ticket aberto: <#${channel.id}>`,allowedMentions:{parse:[]}});
+  return i.editReply({content:`\u2705 Ticket aberto: <#${thread.id}>`,allowedMentions:{parse:[]}});
 }
 
-async function fechar(i,cfg){
-  const dono=owner(i.channel?.topic);
-  if(!dono)return i.reply({...ephemeral,content:"Este canal não é um ticket."});
+async function fechar(i,cfg,store){
+  const d=ler(store,i.channel?.id);
+  if(!d?.uid)return i.reply({...ephemeral,content:"Este t\u00f3pico n\u00e3o \u00e9 um ticket."});
   const m=i.member;
-  const pode=i.user.id===dono||(cfg.ticketStaffRole&&m?.roles?.cache?.has?.(cfg.ticketStaffRole))||Boolean(m?.permissions?.has?.(PermissionFlagsBits.ManageChannels));
-  if(!pode)return i.reply({...ephemeral,content:"Só quem abriu o ticket ou a equipe de suporte pode fechar."});
-  await i.reply({content:`\u{1F512} Ticket fechado por <@${i.user.id}>. Este canal será apagado em 5 segundos.`,allowedMentions:{parse:[]}});
-  const ch=i.channel;
-  setTimeout(()=>{ch.delete(`Ticket fechado por ${i.user.username}`).catch(e=>console.warn("[ticket] apagar",e.message));},5000).unref?.();
+  const pode=i.user.id===d.uid||(cfg.ticketStaffRole&&m?.roles?.cache?.has?.(cfg.ticketStaffRole))||Boolean(m?.permissions?.has?.(PermissionFlagsBits.ManageThreads));
+  if(!pode)return i.reply({...ephemeral,content:"S\u00f3 quem abriu o ticket ou a equipe de suporte pode fechar."});
+  salvar(store,i.channel.id,{...d,open:false,fechadoPor:i.user.id});
+  await i.reply({content:`\u{1F512} Ticket fechado por <@${i.user.id}>. A conversa fica guardada para a equipe.`,allowedMentions:{parse:[]}});
+  const th=i.channel;
+  try{await th.setLocked(true);await th.setArchived(true,`Ticket fechado por ${i.user.username}`);}
+  catch(e){console.warn("[ticket] arquivar",e.message);}
 }
 
 /** Trata os componentes "ticket:*". Devolve true quando era um ticket. */
-async function handle(i,cfg){
+async function handle(i,cfg,store){
   const id=String(i.customId||"");
-  if(id==="ticket:abrir"&&i.isStringSelectMenu?.()){await abrir(i,cfg);return true;}
-  if(id==="ticket:fechar"&&i.isButton?.()){await fechar(i,cfg);return true;}
+  if(id==="ticket:abrir"&&i.isStringSelectMenu?.()){await abrir(i,cfg,store);return true;}
+  if(id==="ticket:fechar"&&i.isButton?.()){await fechar(i,cfg,store);return true;}
   return false;
 }
 
