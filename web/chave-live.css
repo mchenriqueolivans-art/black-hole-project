@@ -208,3 +208,7 @@
 .bh-rg-link{display:inline-block;margin-top:14px;color:var(--k);font-weight:800;font-size:.86rem;text-decoration:none}
 .bh-rg-link:hover{text-decoration:underline}
 @media (max-width:760px){.bh-rg-grid{grid-template-columns:1fr}.bh-rg-score{padding:22px 20px}}
+
+/* Modo Profissional: chave final dentro da aba Quedas (12 Dez 2026). */
+.bh-ch--pro{margin-top:32px;padding-top:24px;border-top:1px solid rgba(167,139,250,.18)}
+.bh-ch-pro-title{margin:0 0 4px;font-size:1.25rem;color:#fde68a;letter-spacing:.02em}

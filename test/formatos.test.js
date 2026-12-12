@@ -74,6 +74,12 @@ test("Profissional: top 4 na chave 1º x 4º e 2º x 3º, só finaliza com campe
   brackets.setWinner(t.id,2,0,regs[3].id,org);
   const s=store.standings(t.id).map(x=>x.registration_id);
   assert.deepEqual(s.slice(0,4),[regs[3].id,regs[1].id,regs[0].id,regs[2].id],"campeão, vice, semifinalistas pelos pontos");
+  // P\u00e1gina p\u00fablica: a chave final aparece na aba Quedas, com o campe\u00e3o e o p\u00f3dio do formato.
+  const page=require("../web/components/squad").bracketPage(null,store.tournament(t.id),{canWatch:true});
+  const html=typeof page==="string"?page:page.body||JSON.stringify(page);
+  assert.ok(html.includes("Final: os 4 melhores das quedas"),"chave final na p\u00e1gina p\u00fablica");
+  assert.ok(html.includes("Campe\u00e3o desta edi\u00e7\u00e3o: <b>"+regs[3].team_name+"</b>"),"campe\u00e3o da chave");
+  assert.ok(html.includes("Semifinal")&&html.includes(">Final<"),"cronograma com semifinal e final");
   store.finishTournament(t.id,org);
   assert.ok(store.officialState(t.id).published);
 });

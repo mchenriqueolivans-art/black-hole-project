@@ -118,6 +118,8 @@ function bracketPage(session,t,{canWatch,demo=false}){
   const myReg=mine&&mine.registration_id;
   const admin=Boolean(session&&session.isAdmin);
   const isMM=t.format==="mata-mata";
+  const kind=require("../../src/formatos").kindOf(t),proKind=kind==="profissional";
+  let proBracket=null;
   const bracket=isMM?brackets.build(t.id):null;
   const confirmed=store.registrations(t.id,true);
   let teamsN=isMM?bracket.teams:confirmed.length;
@@ -147,6 +149,17 @@ function bracketPage(session,t,{canWatch,demo=false}){
     eventStatus=t.status==="closed"?"Encerrado":doneRounds.size?"Em andamento":"Inscrições";
     partidas="";
     rounds=[...Array(total)].map((_,i)=>({name:`Queda ${i+1}`,state:doneRounds.has(i+1)?"done":"next",text:doneRounds.has(i+1)?"Resultado registrado":"Ainda não jogada"}));
+    // Modo Profissional (dono, 12 Dez 2026): depois das quedas, os 4 melhores jogam a chave final (1\u00ba x 4\u00ba, 2\u00ba x 3\u00ba).
+    if(proKind&&!demo){
+      const fin=require("../../src/formatos").finalists(t);
+      if(fin.length){
+        proBracket=brackets.build(t.id);
+        partidas=`<section class="bh-ch bh-ch--pro" aria-label="Chave final"><h3 class="bh-ch-pro-title">Final: os 4 melhores das quedas</h3><p class="bh-ch-note">Semifinais 1\u00ba x 4\u00ba e 2\u00ba x 3\u00ba; quem vence faz a final.</p>${mirrored(t,proBracket,myReg,false)}</section>`;
+        for(const r of proBracket.rounds){const real=r.matches.filter(m=>m.a&&m.b&&!m.bye),d=real.filter(m=>m.winner).length;
+          rounds.push({name:r.name,state:real.length&&d===real.length?"done":d?"live":"next",text:real.length?`${d} de ${real.length} ${real.length===1?"partida decidida":"partidas decididas"}`:"Aguardando times"});}
+        if(!proBracket.champion&&t.status==="closed")eventStatus="Final em andamento";
+      }else rounds.push({name:"Final (top 4)",state:"next",text:"Os 4 melhores das quedas"});
+    }
   }
   // ---- QUEDAS (Queda 1, 2, 3\u2026 + Resultado Total; clique na guilda mostra as kills de cada jogador) ----
   const data=demo?require("../../src/cup-demo").demoData(t):require("../../src/cup-center").build(t.id);
@@ -164,10 +177,12 @@ function bracketPage(session,t,{canWatch,demo=false}){
   </ol>`;
 
   // ---- PREMIAÇÃO ----
-  const champ=isMM&&bracket.champion?`<p class="bh-live-champ">Campeão desta edição: <b>${h(bracket.champion.name)}</b></p>`:isMM?`<p class="bh-live-champ">Troféu em disputa. O campeão será revelado após a grande final.</p>`:"";
+  const champ=proBracket?(proBracket.champion?`<p class="bh-live-champ">Campe\u00e3o desta edi\u00e7\u00e3o: <b>${h(proBracket.champion.name)}</b></p>`:`<p class="bh-live-champ">Trof\u00e9u em disputa na chave final.</p>`):isMM&&bracket.champion?`<p class="bh-live-champ">Campeão desta edição: <b>${h(bracket.champion.name)}</b></p>`:isMM?`<p class="bh-live-champ">Troféu em disputa. O campeão será revelado após a grande final.</p>`:"";
   const prize=key=>h(prizeOk(t[key])?t[key]:"A definir");
-  const finished=demo||(isMM?Boolean(bracket.champion):t.status==="closed");
-  const podiumTeams=data.teams.filter(tm=>!tm.forming);
+  const finished=demo||(isMM?Boolean(bracket.champion):proKind?Boolean(proBracket&&proBracket.champion)||Boolean(store.officialState(t.id).published):t.status==="closed");
+  let podiumTeams=data.teams.filter(tm=>!tm.forming);
+  // Eliminat\u00f3ria BR e Profissional: o p\u00f3dio segue a classifica\u00e7\u00e3o do formato, n\u00e3o a soma de pontos.
+  if(kind&&!demo){const order=new Map(store.standings(t.id).map((r,i)=>[r.registration_id,i]));podiumTeams=podiumTeams.slice().sort((a,b)=>(order.get(a.id)??1e9)-(order.get(b.id)??1e9));}
   // Mata-mata: o p\u00f3dio sai da chave (campe\u00e3o e quem perdeu a final), n\u00e3o dos pontos.
   const finalM=isMM&&bracket.rounds.length?bracket.rounds[bracket.rounds.length-1].matches[0]:null;
   const mmPodium=isMM&&!demo?[bracket.champion,finalM&&finalM.winner&&finalM.a&&finalM.b?(finalM.winner===finalM.a.reg?finalM.b:finalM.a):null].filter(Boolean).map(x=>({name:x.name})):null;
