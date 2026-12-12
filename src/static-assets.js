@@ -219,6 +219,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/jogo-valorant.webp":"image/webp",
   "images/vct-champions-istanbul.jpg":"image/jpeg",
   "images/campeonato-banner.webp":"image/webp",
+  "images/campeonato-trofeu.webp":"image/webp",
   "images/jogo-superhero.webp":"image/webp",
   "images/jogo-gta-vi.webp":"image/webp",
   "images/jogo-free-fire.webp":"image/webp",

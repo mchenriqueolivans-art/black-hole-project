@@ -1,6 +1,15 @@
 /* Tela padrão do campeonato (12 Dez 2026): as abas trocam no lugar, sem descer a página (igual na guilda). */
 (function(){
   "use strict";
+  // Abertura: clique ou tecla pula; depois do fim sai da tela (n\u00e3o fica por cima de nada).
+  var intro=document.querySelector("[data-bh-intro]");
+  if(intro){
+    var gone=function(){if(intro.parentNode)intro.parentNode.removeChild(intro);};
+    intro.addEventListener("animationend",function(e){if(e.target===intro)gone();});
+    intro.addEventListener("click",function(){intro.classList.add("is-skip");setTimeout(gone,260);});
+    document.addEventListener("keydown",function(){if(intro.parentNode){intro.classList.add("is-skip");setTimeout(gone,260);}},{once:true});
+    setTimeout(gone,4000);
+  }
   var box=document.querySelector(".bh-live-sections");
   var nav=document.querySelector(".bh-live-nav");
   if(!box||!nav)return;

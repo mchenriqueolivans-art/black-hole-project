@@ -62,8 +62,8 @@ function empty(title,text){return `<div class="bh-cc-empty"><b>${h(title)}</b><p
 
 // embed (12 Dez 2026): dentro da aba Partidas da tela padr\u00e3o do campeonato. Sem arte, t\u00edtulo, bot\u00f5es e pr\u00eamios
 // (esses j\u00e1 est\u00e3o no topo e na aba Premia\u00e7\u00e3o); fica a classifica\u00e7\u00e3o por queda e o MVP.
-function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions="",embed=false}={}){
-  const d=center.build(tid),t=d.t,s=d.summary;
+function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions="",embed=false,data=null}={}){
+  const d=data||center.build(tid),t=d.t,s=d.summary;
   const mine=n0(myReg)||null,meId=String(me||"");
   const isMe=tm=>(mine!=null&&tm.id===mine)||(meId&&(tm.captainId===meId||tm.players.some(p=>p.discordId===meId)));
   const art=artFor(t.game_id);
@@ -72,14 +72,17 @@ function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions="",emb
   const allRows=d.teams.length
     ?d.teams.map((tm,i)=>row({pos:i+1,team:tm,kills:tm.kills,booyah:tm.wins,points:tm.points,players:tm.players.map(p=>({...p,kills:p.played?p.kills:null})),isMe:isMe(tm),group:"cc-all"})).join("")
     :"";
-  const views=[{id:"all",label:"Todas as quedas",body:allRows?`<div class="bh-cc-table">${allRows}</div>`:empty("Nenhum time inscrito ainda","A classificação aparece assim que os primeiros squads entrarem.")}]
+  let views=[{id:"all",label:embed?"Hist\u00f3rico geral":"Todas as quedas",body:allRows?`<div class="bh-cc-table">${allRows}</div>`:empty("Nenhum time inscrito ainda","A classificação aparece assim que os primeiros squads entrarem.")}]
     .concat(d.rounds.map(r=>({id:String(r.no),label:r.label,
       body:r.status!=="done"
         ?empty(r.status==="live"?"Queda em andamento":"Queda ainda não jogada",r.status==="live"?"O resultado aparece aqui assim que a organização homologar.":"Quando a queda for jogada e homologada, o resultado aparece aqui.")
         :`<div class="bh-cc-table">${r.rows.map((x,i)=>row({pos:i+1,team:x.team,kills:x.kills,booyah:x.placement===1?1:0,points:x.points,players:x.players,isMe:isMe(x.team),group:"cc-q"+r.no})).join("")}</div>`})));
 
-  const nav=`<nav class="bh-cc-q" role="tablist" aria-label="Escolher a queda">${views.map((v,i)=>`<button type="button" role="tab" data-cc-q="${v.id}" aria-selected="${i===0}">${h(v.label)}</button>`).join("")}</nav>`;
-  const panes=views.map((v,i)=>`<section class="bh-cc-view" data-cc-view="${v.id}"${i?" data-cc-hide":""} aria-label="${h(v.label)}">${v.body}</section>`).join("");
+  // Tela do campeonato: Queda 1, 2, 3\u2026 e o Hist\u00f3rico geral por \u00faltimo; abre na \u00faltima queda jogada.
+  let sel="all";
+  if(embed&&views.length>1){views=views.slice(1).concat(views[0]);const played=d.rounds.filter(r=>r.status==="done");sel=played.length?String(played[played.length-1].no):"all";}
+  const nav=`<nav class="bh-cc-q" role="tablist" aria-label="Escolher a queda">${views.map((v,i)=>`<button type="button" role="tab" data-cc-q="${v.id}" aria-selected="${v.id===sel}">${h(v.label)}</button>`).join("")}</nav>`;
+  const panes=views.map((v,i)=>`<section class="bh-cc-view" data-cc-view="${v.id}"${v.id===sel?"":" data-cc-hide"} aria-label="${h(v.label)}">${v.body}</section>`).join("");
 
   // Premiação: total + 1º/2º/3º (quem levou só depois de encerrar).
   const finished=s.roundsTotal>0&&s.roundsDone>=s.roundsTotal;
@@ -90,7 +93,7 @@ function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions="",emb
   const band=`<div class="bh-cc-prize"><div class="bh-cc-prize-total"><span>🏆 Premiação total</span><b>${h(total)}</b></div>${prizes.map(([label,v,k],i)=>`<div class="bh-cc-prize-item" data-p="${k}"><span>${label}</span><b>${h(prizeText(v))}</b><small>${finished&&podium[i]?h(podium[i].name):"Em disputa"}</small></div>`).join("")}</div>`;
 
   // MVP: o que mais matou em todas as quedas (padrão) ou na queda escolhida.
-  const mvpLine=(id,m)=>`<p class="bh-cc-mvp" data-cc-mvp="${id}"${id==="all"?"":" data-cc-hide"}><span class="bh-cc-mvp-tag">MVP</span>${m?`<b class="bh-cc-mvp-name">${h(m.name)}</b><span class="bh-cc-mvp-team">${h(m.team||"")}</span><b class="bh-cc-mvp-kills">${plural(m.kills,"kill","kills")}</b>`:`<span class="bh-cc-mvp-team">aparece quando as kills forem lançadas</span>`}</p>`;
+  const mvpLine=(id,m)=>`<p class="bh-cc-mvp" data-cc-mvp="${id}"${id===sel?"":" data-cc-hide"}><span class="bh-cc-mvp-tag">MVP</span>${m?`<b class="bh-cc-mvp-name">${h(m.name)}</b><span class="bh-cc-mvp-team">${h(m.team||"")}</span><b class="bh-cc-mvp-kills">${plural(m.kills,"kill","kills")}</b>`:`<span class="bh-cc-mvp-team">aparece quando as kills forem lançadas</span>`}</p>`;
   const top=s.topKiller;
   const mvps=mvpLine("all",top?{name:top.name,team:top.team,kills:top.kills}:null)+d.rounds.map(r=>mvpLine(String(r.no),r.mvp)).join("");
 

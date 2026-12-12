@@ -35,7 +35,7 @@ function createSquadPages({send,redirect,errorPage}){
     if(m){
       const t=store.tournamentInGuild(Number(m[1]),config.guildId);
       if(!t||t.status==="draft"){errorPage(res,404,"Campeonato não publicado.");return true;}
-      send(res,200,pages.bracketPage(session,t,{canWatch:canWatch(t,session)||Boolean(session&&squads.activeRoomFor(session.userId,t.id))}));
+      send(res,200,pages.bracketPage(session,t,{canWatch:canWatch(t,session)||Boolean(session&&squads.activeRoomFor(session.userId,t.id)),demo:require("../cup-demo").isDemo(t.id,u)}));
       return true;
     }
     return false;

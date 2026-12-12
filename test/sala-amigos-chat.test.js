@@ -190,16 +190,15 @@ test("chave mostra um time confirmado aguardando adversário",()=>{
   const r=room(captain,t.id,"Primeiro time");
   squads.setPrize(captain,r.id,"equal");squads.confirmFree(captain,r.id);
   const html=require("../web/components/squad").bracketPage({userId:captain,isAdmin:false},store.tournament(t.id),{canWatch:true});
-  assert.match(html,/Aguardando adversário/);
+  assert.match(html,/id="quedas"/,"aba Quedas no lugar de Partidas (dono, 12 Dez)");
   assert.match(html,/Primeiro time/);
   assert.doesNotMatch(html,/<span class="bh-ch-round is-gold">Campeão<\/span>/);
   assert.doesNotMatch(html,/aria-label="venceu"/);
-  assert.match(html,/href="#partidas"/);
+  assert.match(html,/href="#quedas"/);
   assert.match(html,/href="#cronograma"/);
   assert.match(html,/href="#times"/);
   assert.doesNotMatch(html,/href="#historico"/,"Histórico entrou em Partidas");
   assert.match(html,/href="#premiacao"/);
-  assert.match(html,/Nenhuma partida finalizada ainda/);
   assert.match(html,/Troféu em disputa/);
 });
 
@@ -214,12 +213,11 @@ test("central do mata-mata mostra confronto e histórico somente após resultado
   const before=page();
   assert.match(before,/Hidra Cup/);
   assert.match(before,/Leviatan/);
-  assert.match(before,/Resultado aguardando confirmação/);
+  assert.doesNotMatch(before,/Resultado aguardando confirmação/,"cartões de partida saíram (dono, 12 Dez)");
   assert.match(before,/data-pick=/,"controle da organização permanece na chave");
   const final=brackets.build(t.id).rounds.at(-1).matches[0];
   brackets.setWinner(t.id,final.round,final.slot,final.a.reg,"admin");
   const after=page();
-  assert.match(after,/Vencedor: Hidra Cup/);
+  assert.match(after,/data-p="1"><div class="bh-pod-card">[^]*?Hidra Cup/,"campeão no 1º lugar do pódio");
   assert.match(after,/Campeão desta edição/);
-  assert.doesNotMatch(after,/Nenhuma partida finalizada ainda/);
 });

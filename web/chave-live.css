@@ -61,7 +61,7 @@
 .bh-live-nav a:not(.is-room):not(.is-back)+a.is-back{margin-left:auto}
 /* Com o script, só a aba escolhida aparece; sem ele, todas aparecem em sequência. */
 .bh-live-sections[data-tab] .bh-live-section{display:none}
-.bh-live-sections[data-tab="partidas"] #partidas,.bh-live-sections[data-tab="cronograma"] #cronograma,.bh-live-sections[data-tab="premiacao"] #premiacao,.bh-live-sections[data-tab="times"] #times{display:block}
+.bh-live-sections[data-tab="quedas"] #quedas,.bh-live-sections[data-tab="cronograma"] #cronograma,.bh-live-sections[data-tab="premiacao"] #premiacao,.bh-live-sections[data-tab="times"] #times{display:block}
 .bh-live-nav a[aria-current="page"]{color:#fff;border-color:#ff4655}
 /* Banner do troféu: o desenho fica à direita, o texto à esquerda; título menor (dono, 12 Dez). */
 .bh-ch--live .bh-live-hero{height:clamp(360px,32vw,600px);background:#050507}
@@ -94,3 +94,87 @@
 @media(max-width:650px){.bh-live-plan li{grid-template-columns:1fr;gap:6px}.bh-live-nav a.is-room,.bh-live-nav a:not(.is-room):not(.is-back)+a.is-back{margin-left:0}}
 /* Texto do topo no meio da altura do banner (dono, 12 Dez). No celular segue embaixo. */
 @media(min-width:651px){.bh-ch--live .bh-live-hero-copy{inset:50% auto auto clamp(24px,5vw,88px);transform:translateY(-50%)}}
+
+/* Abertura do campeonato (12 Dez 2026): troféu no anel dourado, brilho e o nome ao lado, depois some. */
+.bh-intro{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,#17120a 0%,#07070a 55%,#030304 100%);cursor:pointer;animation:bh-intro-out .5s ease 2.4s forwards}
+.bh-intro.is-skip{animation:bh-intro-out .25s ease forwards}
+.bh-intro-in{display:flex;align-items:center;gap:clamp(24px,5vw,64px);padding:24px}
+.bh-intro-ring{position:relative;width:clamp(180px,26vw,300px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+  border:1px solid rgba(233,199,120,.55);box-shadow:0 0 0 14px rgba(233,199,120,.05),0 0 60px rgba(233,170,70,.35),inset 0 0 50px rgba(233,170,70,.18);
+  background:radial-gradient(circle,#1d160a 0%,#0b0906 70%);animation:bh-intro-ring .9s cubic-bezier(.2,.9,.25,1.2) both}
+.bh-intro-ring:before{content:"";position:absolute;inset:-18px;border-radius:50%;border:1px dashed rgba(233,199,120,.22);animation:bh-intro-spin 9s linear infinite}
+.bh-intro-halo{position:absolute;inset:18%;border-radius:50%;background:radial-gradient(circle,rgba(255,206,110,.55),transparent 70%);filter:blur(14px);animation:bh-intro-pulse 1.6s ease-in-out .5s infinite}
+.bh-intro-ring img{position:relative;width:68%;height:auto;filter:drop-shadow(0 0 18px rgba(255,190,80,.55));animation:bh-intro-trophy 1s cubic-bezier(.2,.9,.3,1) .25s both}
+.bh-intro-shine{position:absolute;inset:0;border-radius:50%;overflow:hidden;pointer-events:none}
+.bh-intro-shine:after{content:"";position:absolute;top:-20%;bottom:-20%;width:30%;left:-40%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,240,200,.55),transparent);animation:bh-intro-sweep 1.1s ease 1s both}
+.bh-intro-copy{display:flex;flex-direction:column;gap:8px;max-width:min(440px,60vw);animation:bh-intro-copy .8s ease .45s both}
+.bh-intro-kicker{font-size:.7rem;font-weight:900;letter-spacing:.24em;color:#e9c778;text-transform:uppercase}
+.bh-intro-copy strong{font-size:clamp(1.6rem,3.4vw,2.8rem);line-height:1.02;font-weight:950;letter-spacing:-.03em;text-transform:uppercase;color:#f8f5ee;text-shadow:0 0 24px rgba(233,199,120,.25)}
+.bh-intro-copy em{font-style:normal;color:#bdb6a8;font-size:.92rem}
+.bh-intro-load{display:block;height:2px;width:min(260px,50vw);background:rgba(255,255,255,.1);margin-top:14px;overflow:hidden}
+.bh-intro-load b{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff4655,#e9c778);transform-origin:left;animation:bh-intro-bar 1.7s ease .5s both}
+.bh-intro-copy small{font-size:.66rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#8f887c}
+@keyframes bh-intro-ring{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes bh-intro-trophy{from{opacity:0;transform:translateY(26px) scale(.85)}to{opacity:1;transform:none}}
+@keyframes bh-intro-copy{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@keyframes bh-intro-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes bh-intro-sweep{from{left:-40%}to{left:120%}}
+@keyframes bh-intro-pulse{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}
+@keyframes bh-intro-spin{to{transform:rotate(360deg)}}
+@keyframes bh-intro-out{to{opacity:0;visibility:hidden;pointer-events:none}}
+@media(max-width:650px){.bh-intro-in{flex-direction:column;text-align:center}.bh-intro-copy{align-items:center;max-width:90vw}}
+@media(prefers-reduced-motion:reduce){.bh-intro{animation-delay:1.2s}.bh-intro *,.bh-intro-ring:before{animation-duration:.01s!important;animation-delay:0s!important}}
+/* ===== Premiação em pódio (12 Dez 2026): troféu no centro, 1º mais alto, MVP em faixa ===== */
+.bh-podium{position:relative;padding:40px 0 10px;isolation:isolate}
+.bh-podium-glow{position:absolute;left:50%;top:0;width:min(720px,90vw);height:420px;transform:translateX(-50%);background:radial-gradient(ellipse at center,rgba(233,170,70,.22),transparent 65%);z-index:-1;animation:bh-intro-pulse 4s ease-in-out infinite}
+.bh-podium-trophy{display:block;width:clamp(150px,18vw,230px);height:auto;margin:0 auto -18px;filter:drop-shadow(0 0 30px rgba(255,190,80,.45));animation:bh-pod-float 5s ease-in-out infinite}
+.bh-podium-steps{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:14px;align-items:end;max-width:1040px;margin:0 auto}
+.bh-pod{display:flex;flex-direction:column;opacity:0;animation:bh-pod-in .7s cubic-bezier(.2,.9,.3,1) both}
+.bh-pod[data-p="1"]{animation-delay:.1s}.bh-pod[data-p="2"]{animation-delay:.25s}.bh-pod[data-p="3"]{animation-delay:.4s}
+.bh-pod-card{position:relative;padding:26px 24px 22px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(170deg,rgba(255,255,255,.06),rgba(255,255,255,.01));overflow:hidden;min-height:170px;display:flex;flex-direction:column;gap:8px}
+.bh-pod-card:after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);animation:bh-intro-sweep 4.5s ease-in-out 1.2s infinite}
+.bh-pod-rank{position:absolute;right:14px;top:-6px;font-size:5.5rem;font-weight:950;line-height:1;letter-spacing:-.06em;color:rgba(255,255,255,.05)}
+.bh-pod-label{font-size:.7rem;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#a6a2a1}
+.bh-pod-prize{font-size:clamp(1.1rem,1.9vw,1.6rem);line-height:1.15;letter-spacing:-.02em;font-weight:900;overflow-wrap:anywhere}
+.bh-pod-who{margin-top:auto;font-size:.78rem;font-weight:800;color:#e7e3e6}
+.bh-pod-who.is-open{color:#8f8a93;font-weight:600}
+.bh-pod-base{height:46px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.1);border-top:0;background:linear-gradient(180deg,rgba(255,255,255,.05),transparent)}
+.bh-pod-base span{font-size:1.4rem;font-weight:950;color:rgba(255,255,255,.35)}
+.bh-pod[data-p="1"] .bh-pod-card{min-height:230px;border-color:rgba(233,199,120,.6);background:radial-gradient(circle at 50% -10%,rgba(233,199,120,.28),transparent 60%),linear-gradient(170deg,rgba(233,199,120,.08),rgba(0,0,0,0));box-shadow:0 0 50px rgba(233,170,70,.18)}
+.bh-pod[data-p="1"] .bh-pod-prize{color:#f1cf7d;font-size:clamp(1.5rem,2.7vw,2.4rem);text-shadow:0 0 22px rgba(233,199,120,.35)}
+.bh-pod[data-p="1"] .bh-pod-base{height:76px;border-color:rgba(233,199,120,.35);background:linear-gradient(180deg,rgba(233,199,120,.18),transparent)}
+.bh-pod[data-p="1"] .bh-pod-base span{color:#e9c778}
+.bh-pod[data-p="2"] .bh-pod-card{border-color:rgba(200,208,220,.4)}.bh-pod[data-p="2"] .bh-pod-prize{color:#dfe5ee}
+.bh-pod[data-p="2"] .bh-pod-base{height:56px}
+.bh-pod[data-p="3"] .bh-pod-card{border-color:rgba(205,127,70,.45)}.bh-pod[data-p="3"] .bh-pod-prize{color:#e3a374}
+.bh-mvp{display:flex;align-items:center;gap:20px;max-width:1040px;margin:18px auto 0;padding:20px 24px;border:1px solid rgba(255,70,85,.4);background:linear-gradient(90deg,rgba(255,70,85,.14),rgba(255,70,85,.02) 60%);opacity:0;animation:bh-pod-in .7s ease .55s both}
+.bh-mvp>div{display:flex;flex-direction:column;gap:6px}
+.bh-mvp-tag{flex:none;display:grid;place-items:center;width:64px;height:64px;font-weight:950;letter-spacing:.06em;color:#fff;background:#ff4655;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.bh-podium .bh-live-champ{text-align:center;margin:22px 0 0;color:#bdb6a8}
+@keyframes bh-pod-in{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes bh-pod-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(max-width:760px){.bh-podium-steps{grid-template-columns:1fr;gap:10px}.bh-pod[data-p="1"]{order:-1}.bh-pod-base{display:none}.bh-pod-card,.bh-pod[data-p="1"] .bh-pod-card{min-height:0}}
+/* ===== Times: cartão da guilda com elenco ===== */
+.bh-tms{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.bh-tm{border:1px solid rgba(255,255,255,.12);background:linear-gradient(170deg,rgba(255,255,255,.045),rgba(255,255,255,.01));opacity:0;animation:bh-pod-in .6s ease both;animation-delay:calc(var(--i,0)*60ms);transition:border-color .2s,transform .2s}
+.bh-tm:hover{border-color:rgba(233,199,120,.5);transform:translateY(-3px)}
+.bh-tm.is-me{border-color:#e9c778;box-shadow:0 0 30px rgba(233,199,120,.15)}
+.bh-tm header{display:flex;align-items:center;gap:14px;padding:16px 18px;border-bottom:1px solid rgba(255,255,255,.08)}
+.bh-tm-logo{flex:none;width:52px;height:52px;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(233,199,120,.4);background:radial-gradient(circle,#2a2010,#0d0b08);font-weight:950;font-size:.9rem;color:#e9c778;letter-spacing:.04em}
+.bh-tm-logo img{width:100%;height:100%;object-fit:cover}
+.bh-tm-name{min-width:0;flex:1}.bh-tm-name b{display:block;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-tm-name small{color:#a6a2a1;font-size:.78rem}
+.bh-tm-you{font-style:normal;font-size:.62rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#0b0b0d;background:#e9c778;padding:4px 7px}
+.bh-tm-pts{text-align:right}.bh-tm-pts b{display:block;font-size:1.4rem;font-weight:950;line-height:1}.bh-tm-pts small{font-size:.62rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#8f8a93}
+.bh-tm ul{list-style:none;margin:0;padding:10px 18px 14px;display:grid;gap:6px}
+.bh-tm li{display:flex;align-items:center;gap:10px;font-size:.88rem}
+.bh-tm li>span{width:24px;height:24px;display:grid;place-items:center;font-size:.7rem;font-weight:900;background:rgba(255,255,255,.07);color:#cfcbd2}
+.bh-tm li b{flex:1;font-weight:700}
+.bh-tm li em{font-style:normal;font-size:.75rem;font-weight:800;color:#ff8a93}
+.bh-tm li.is-empty{color:#8f8a93}
+/* Chave do mata-mata só para a organização + aviso de demonstração */
+.bh-live-org{margin-top:28px;border:1px dashed rgba(233,199,120,.4);padding:14px 18px}
+.bh-live-org summary{cursor:pointer;font-weight:900;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:#e9c778}
+.bh-live-org-tip{color:#bdb6a8;font-size:.85rem}
+.bh-live-demo{display:inline-block;margin:0 0 18px;padding:8px 12px;border:1px solid rgba(255,70,85,.4);color:#ff8a93;font-size:.78rem;font-weight:800}
+@media(prefers-reduced-motion:reduce){.bh-pod,.bh-mvp,.bh-tm,.bh-podium-trophy,.bh-podium-glow,.bh-pod-card:after{animation:none!important;opacity:1}}
