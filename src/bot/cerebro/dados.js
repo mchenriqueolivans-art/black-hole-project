@@ -14,6 +14,7 @@ const semAcento=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLower
 const limpo=s=>String(s||"").replace(/[*_~`|>\\@#<[\]()]/g," ").replace(/[a-z]+:\/\/\S*|www\.\S*|discord\.gg\S*|\S+\.(?:com|net|gg|xyz|br|io|ly)\b\S*/gi,"")
   .replace(/\s+/g," ").trim().slice(0,40);
 const CACHE_MS=60_000;
+const chave=s=>" "+semAcento(s).replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()+" ";
 
 function nomeJogo(id){try{return require("../../games").findGame(id)?.name||"";}catch{return "";}}
 function dia(iso){try{return require("../../security").fmtDayTime(iso);}catch{return "";}}
@@ -32,7 +33,7 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
     lider:limpo(g.lider),membros:Number(g.membros)||0,link:`${SITE}/guilda/${Number(g.id)}`});
 
   /** Guildas citadas no texto: [TAG], "guilda X", "tag X" ou o nome inteiro da guilda. */
-  function guildas(texto,{maiusculas=false}={}){
+  function guildas(texto,{maiusculas=false,minNome=3}={}){
     const bruto=String(texto||""),norm=" "+semAcento(bruto).replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ")+" ";
     const tagsCitadas=new Set();
     for(const m of bruto.matchAll(/\[([^\]\s]{2,8})\]/g))tagsCitadas.add(semAcento(m[1]));
@@ -41,7 +42,7 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
     if(maiusculas)for(const m of bruto.matchAll(/\b([A-Z0-9]{2,6})\b/g))if(/[A-Z]/.test(m[1]))tagsCitadas.add(semAcento(m[1]));
     const achadas=[];
     for(const g of todasGuildas()){
-      const porNome=g._nome.length>=3&&norm.includes(" "+g._nome.replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()+" ");
+      const porNome=g._nome.length>=minNome&&norm.includes(" "+g._nome.replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()+" ");
       const porTag=tagsCitadas.has(g._tag);
       if(porNome||porTag)achadas.push({g,peso:porNome?2:1});
     }
@@ -60,22 +61,36 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
     return {tipo:"jogador",nome:limpo(u.display_name||u.username),guildas,nicks,
       link:handle?`${SITE}/@${handle}`:`${SITE}/perfil/${u.discord_id}`};
   }
-  /** Jogadores citados: <@id>, @nick, "jogador X", "perfil do X", "nick X". */
+  function idPorNome(n){
+    let id="";try{id=require("../../player-hub").byHandle(n)||"";}catch{}
+    if(!id)id=store.row(`SELECT discord_id FROM user_accounts WHERE username=? COLLATE NOCASE OR display_name=? COLLATE NOCASE
+      OR game_name=? COLLATE NOCASE LIMIT 1`,n,n,n)?.discord_id||"";
+    if(!id)id=store.row("SELECT discord_id FROM player_profiles WHERE nickname=? COLLATE NOCASE LIMIT 1",n)?.discord_id||"";
+    // nome com enfeite no Discord ("DABURA ⚡", "dabura.bh"): comeca com o nome (4+ letras)
+    if(!id&&n.length>=4){const p=n.replace(/[%_\\]/g,"\\$&")+"%";
+      id=store.row(`SELECT discord_id FROM user_accounts WHERE display_name LIKE ? ESCAPE '\\' OR username LIKE ? ESCAPE '\\'
+        OR game_name LIKE ? ESCAPE '\\' ORDER BY last_login_at DESC LIMIT 1`,p,p,p)?.discord_id||"";}
+    return id?String(id):"";
+  }
+  /**
+   * Jogadores citados: <@id>, @nick, "jogador X", "perfil do X", "nick X", "quem e o X" (fortes) e
+   * mensagem curta que e so um nome ("dabura") (fraco: so vale se a pergunta nao for de outro assunto).
+   */
   function jogadores(texto){
-    const bruto=String(texto||""),ids=new Set();
-    for(const m of bruto.matchAll(/<@!?(\d{16,22})>/g))ids.add(m[1]);
-    const nomes=new Set();
+    const bruto=String(texto||""),sa=semAcento(bruto),fortes=new Set(),nomes=new Set();
+    for(const m of bruto.matchAll(/<@!?(\d{16,22})>/g))fortes.add(m[1]);
     for(const m of bruto.matchAll(/(?:^|\s)@([A-Za-z0-9_.]{3,20})\b/g))nomes.add(m[1]);
-    for(const m of semAcento(bruto).matchAll(/\b(?:jogador|player|nick|nickname|perfil d[oae]|usuario|membro)\s+(?:chamado |que se chama )?["']?([a-z0-9_.]{3,24})/g))nomes.add(m[1]);
-    for(const n of nomes){
-      if(ids.size>=3)break;
-      let id="";try{id=require("../../player-hub").byHandle(n)||"";}catch{}
-      if(!id)id=store.row(`SELECT discord_id FROM user_accounts WHERE username=? COLLATE NOCASE OR display_name=? COLLATE NOCASE
-        OR game_name=? COLLATE NOCASE LIMIT 1`,n,n,n)?.discord_id||"";
-      if(!id)id=store.row("SELECT discord_id FROM player_profiles WHERE nickname=? COLLATE NOCASE LIMIT 1",n)?.discord_id||"";
-      if(id)ids.add(String(id));
+    for(const m of sa.matchAll(/\b(?:jogador|player|nick|nickname|perfil d[oae]|usuario|membro)\s+(?:chamado |que se chama )?["']?([a-z0-9_.]{3,24})/g))nomes.add(m[1]);
+    const NAO=/^(voce|vc|tu|o|a|lider|dono|donos|lideres|responsavel|bot|hidra|black|suporte|equipe|staff)$/;
+    for(const m of sa.matchAll(/\bquem (?:e|eh|seria|sao) (?:o |a |os |as )?([a-z0-9_.]{3,24})/g))if(!NAO.test(m[1]))nomes.add(m[1]);
+    for(const n of nomes){if(fortes.size>=3)break;const id=idPorNome(n);if(id)fortes.add(id);}
+    const fracos=new Set();
+    const palavras=sa.replace(/[^a-z0-9_. ]+/g," ").trim().split(/\s+/).filter(Boolean);
+    if(!fortes.size&&palavras.length&&palavras.length<=2&&palavras.join(" ").length<=24){
+      for(const n of [palavras.join(" "),...palavras])if(n.length>=3&&!NAO.test(n)){const id=idPorNome(n);if(id){fracos.add(id);break;}}
     }
-    return [...ids].slice(0,3).map(cartaoJogador).filter(Boolean);
+    return [...[...fortes].map(id=>({id,fraco:false})),...[...fracos].map(id=>({id,fraco:true}))].slice(0,3)
+      .map(x=>{const c=cartaoJogador(x.id);return c&&{...c,fraco:x.fraco};}).filter(Boolean);
   }
 
   /** Campeonatos com inscricao aberta ou em andamento (sem resultado oficial), so do servidor do site. */
@@ -90,7 +105,26 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
         aoVivo:t.status==="closed",vagas:`${Number(t.confirmadas)||0}/${Number(t.capacity)||0}`,link:`${SITE}/torneio/${Number(t.id)}`}));
   }
 
-  return {guildas,jogadores,campeonatos};
+  /** Campeonato citado pelo nome ("VCT CHAMPIONSHIP"): titulo inteiro no texto, ou o texto (4+ letras) dentro do titulo. */
+  let cacheT={em:0,lista:[]};
+  function campeonatosPorNome(texto){
+    if(agora()-cacheT.em>=CACHE_MS){
+      const lista=store.all(`SELECT t.id,t.title,t.game_id,t.starts_at,t.status,t.capacity,
+          (SELECT COUNT(*) FROM registrations r WHERE r.tournament_id=t.id AND r.status='confirmed') confirmadas,
+          EXISTS(SELECT 1 FROM official_tournaments o WHERE o.tournament_id=t.id) oficial
+        FROM tournaments t WHERE t.guild_id=? AND t.status IN ('open','closed') AND COALESCE(t.test_mode,0)=0
+        ORDER BY t.id DESC LIMIT 300`,String(guildId)).map(t=>({...t,_n:chave(t.title)}));
+      cacheT={em:agora(),lista};
+    }
+    const n=chave(texto);if(n.trim().length<4)return [];
+    const achados=cacheT.lista.filter(t=>t._n.trim().length>=4&&(n.includes(t._n)||t._n.includes(n)));
+    achados.sort((a,b)=>(b._n===n)-(a._n===n)||(a.oficial-b.oficial)||(b.id-a.id));
+    return achados.slice(0,3).map(t=>({id:t.id,titulo:limpo(t.title),jogo:nomeJogo(t.game_id),quando:dia(t.starts_at),
+      situacao:t.oficial?"encerrado":t.status==="closed"?"aoVivo":"aberto",vagas:`${Number(t.confirmadas)||0}/${Number(t.capacity)||0}`,
+      link:`${SITE}/torneio/${Number(t.id)}`}));
+  }
+
+  return {guildas,jogadores,campeonatos,campeonatosPorNome};
 }
 
 // -- Texto das respostas ------------------------------------------------------------------------------
@@ -114,4 +148,10 @@ function textoCampeonatos(lista){
   return partes.join("\n\n");
 }
 
-module.exports={criarConsulta,textoGuilda,textoJogador,textoCampeonatos};
+function textoCampeonato(t){
+  const sit={aoVivo:"🔴 Em andamento",aberto:"🟢 Inscrições abertas",encerrado:"🏁 Encerrado (resultado oficial na página)"}[t.situacao];
+  return `🏆 **${t.titulo}**${t.jogo?` · ${t.jogo}`:""}\n${sit}${t.quando?` · ${t.quando}`:""}`+
+    `${t.situacao==="encerrado"?"":` · vagas ${t.vagas}`}\n${t.link}`;
+}
+
+module.exports={criarConsulta,textoGuilda,textoJogador,textoCampeonatos,textoCampeonato};

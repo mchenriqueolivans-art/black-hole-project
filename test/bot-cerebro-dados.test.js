@@ -68,6 +68,26 @@ test("ficha de guilda e de jogador, sem expor Discord ID quando o jogador tem @"
   assert.match(m.texto,/Nova[\s\S]*líder/);
 });
 
+test("so o nome: campeonato, jogador e lider",()=>{
+  store.run("INSERT INTO user_accounts(discord_id,username,display_name) VALUES(?,?,?),(?,?,?)",
+    "6000000000000000003","dabura.bh","DABURA ⚡","6000000000000000004","fps","fps");
+  const vct=store.createTournament({guildId:"3333333333333333333",ownerId:org,title:"VCT Championship",gameId:"valorant",
+    startsAt:"2027-02-01T00:00:00.000Z",mode:"squad",teamSize:2,capacity:16,feeCents:0,rounds:2});
+  store.updateStatus(vct.id,"open",org);store.updateStatus(vct.id,"closed",org);
+  const d=criarConsulta(store,{guildId:"3333333333333333333"});
+  const q=m=>responder(m,{},{nome:"Ana",dados:d});
+  const c=q("VCT CHAMPIONSHIP");
+  assert.equal(c.topico,"dados.ficha");
+  assert.match(c.texto,/VCT Championship[\s\S]*Em andamento[\s\S]*\/torneio\//);
+  for(const m of ["quem é o dabura","dabura"]){
+    const x=q(m);
+    assert.match(x.texto,/DABURA \(DEFEAT\)\*\* é um dos líderes/,m);
+    assert.match(x.texto,/\*\*DABURA/,m);
+  }
+  assert.match(q("quem é o Zero?").texto,/\*\*Zero\*\*[\s\S]*Dark Knights/);
+  assert.equal(q("aumenta fps?").topico,"opt.fps"); // jogador chamado "fps" nao rouba a pergunta
+});
+
 test("nome de guilda nao vira link mascarado nem endereco na resposta do bot",()=>{
   store.run("INSERT INTO esports_guilds(owner_discord_id,name,tag,description,invite_hash,game_id) VALUES(?,?,?,?,?,?)",
     org,"[ganhe nitro](https://golpe.xyz/a) discord.gg/x","NTR","","h2","valorant");

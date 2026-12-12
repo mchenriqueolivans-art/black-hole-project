@@ -199,7 +199,7 @@ const FICHA=/\b(guilda\w*|time|equipe|tag|cla|clan|jogador\w*|player|perfil|nick
 function consultarDados(texto,e,dados){
   if(!dados)return null;
   const tentar=f=>{try{return f()||[];}catch(err){console.warn("[cerebro] dados:",err.message);return [];}};
-  const {textoGuilda,textoJogador,textoCampeonatos}=require("./dados");
+  const {textoGuilda,textoJogador,textoCampeonatos,textoCampeonato}=require("./dados");
   const fichas=opt=>[...tentar(()=>dados.guildas(texto,opt)).map(textoGuilda),...tentar(()=>dados.jogadores(texto)).map(textoJogador)];
   if(DENUNCIA.test(e.norm)||(DENUNCIA_CHEAT.test(e.norm)&&ALGUEM.test(e.norm))){
     const f=fichas({maiusculas:true});
@@ -211,10 +211,18 @@ function consultarDados(texto,e,dados){
     const lista=tentar(()=>dados.campeonatos());
     return {texto:textoCampeonatos(lista),topico:"dados.campeonatos"};
   }
-  if(FICHA.test(e.norm)||/<@!?\d{16,22}>|(?:^|\s)@[A-Za-z0-9_.]{3,20}|\[[^\]\s]{2,8}\]/.test(texto)){
-    const f=fichas();
-    if(f.length)return {fichas:f.join("\n\n")};
-  }
+  // Ficha: forte = citou de proposito (palavra "guilda/jogador", @, [TAG], "quem e o X", titulo de campeonato);
+  // fraca = mensagem que e so um nome ("dabura") ou nome de guilda solto: so vale se nao for outro assunto.
+  const explicito=FICHA.test(e.norm)||/<@!?\d{16,22}>|(?:^|\s)@[A-Za-z0-9_.]{3,20}|\[[^\]\s]{2,8}\]/.test(texto);
+  const camps=tentar(()=>dados.campeonatosPorNome?.(texto)).map(textoCampeonato);
+  const gs=tentar(()=>dados.guildas(texto,explicito?{}:{minNome:4})).map(textoGuilda);
+  const js=tentar(()=>dados.jogadores(texto));
+  const fortes=[...camps,...(explicito?gs:[]),...js.filter(j=>!j.fraco).map(textoJogador)];
+  const fracas=[...(explicito?[]:gs),...js.filter(j=>j.fraco).map(textoJogador)];
+  // Lideres da BLACK HOLE: diz quem sao antes da ficha.
+  const lider=/\b(dabura|defeat)\b/.test(e.norm)?"**DABURA (DEFEAT)** é um dos líderes da BLACK HOLE, junto com **L4**.":
+    /\bl4\b/.test(e.norm)?"**L4** é um dos líderes da BLACK HOLE, junto com **DABURA (DEFEAT)**.":"";
+  if(fortes.length||fracas.length||lider)return {fichas:fortes.join("\n\n"),fracas:fracas.join("\n\n"),lider};
   return null;
 }
 
@@ -242,11 +250,14 @@ function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
   const conf=top.s>=5.5&&top.chaves>=1?"alta":top.s>=3.6&&(top.chaves>=1||e.ents.length||ctx.ent)?"media":"baixa";
   const partes=[];let topico=null,chamar=false;
   const socialSo=conf==="baixa"&&!e.pergunta;
-  // Citou guilda/jogador que existe no site e a pergunta nao e um "como faco": responde com a ficha.
-  if(fichas&&(conf!=="alta"||!/\b(como|onde|posso|consigo|da para|preciso)\b/.test(e.norm))){
+  // Citou campeonato/guilda/jogador que existe no site e a pergunta nao e um "como faco": responde com a ficha.
+  const comoFaco=/\b(como|onde|posso|consigo|da para|preciso)\b/.test(e.norm);
+  const usar=[fichas&&(conf!=="alta"||!comoFaco)?fichas:"",vivo?.fracas&&conf!=="alta"?vivo.fracas:""].filter(Boolean).join("\n\n");
+  if(usar||(vivo?.lider&&!comoFaco)){
     const oi=e.social.saudacao&&!ctx.cumprimentou?escolher(FALAS.ola,ctx,"ola2")(n,p)+" ":"";
     ctx.ultimo="dados.ficha";
-    return fim({texto:`${oi}Encontrei no site:\n${fichas}`,topico:"dados.ficha",confianca:"alta"});
+    const corpo=[vivo?.lider||"",usar?`${vivo?.lider?"":"Encontrei no site:\n"}${usar}`:""].filter(Boolean).join("\n\n");
+    return fim({texto:`${oi}${corpo}`,topico:"dados.ficha",confianca:"alta"});
   }
 
   if(e.social.ofensa&&conf==="baixa")return fim({texto:escolher(FALAS.ofensa,ctx,"ofensa")});
