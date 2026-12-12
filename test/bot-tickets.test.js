@@ -61,6 +61,14 @@ test("quem já tem ticket aberto não abre outro",async()=>{
   assert.match(i.calls.at(-1).content,/<#777>/);
 });
 
+test("dois cliques ao mesmo tempo abrem só 1 canal",async()=>{
+  const {guild,created}=fakeGuild();
+  const a=fakeSelect(guild,"bug"),b=fakeSelect(guild,"suporte");
+  await Promise.all([abrir(a,CFG),abrir(b,CFG)]);
+  assert.equal(created.length,1);
+  assert.match(b.calls.at(-1).content,/sendo aberto/);
+});
+
 function fakeClose(userId,{role=false,manage=false}={}){
   const calls=[];let deleted=false;
   return {calls,get deleted(){return deleted;},user:{id:userId,username:"x"},

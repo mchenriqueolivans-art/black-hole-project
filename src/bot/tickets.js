@@ -56,9 +56,16 @@ function closeRow(){
     .setLabel("Fechar ticket").setEmoji("\u{1F512}"));
 }
 
+// Quem está com um ticket sendo criado agora: marcado antes do 1º await, para dois cliques rápidos não abrirem 2 canais.
+const criando=new Set();
 async function abrir(i,cfg){
   const t=tipo(i.values?.[0]);
   if(!t)return i.reply({...ephemeral,content:"Opção inválida."});
+  if(criando.has(i.user.id))return i.reply({...ephemeral,content:"Seu ticket já está sendo aberto. Aguarde um instante."});
+  criando.add(i.user.id);
+  try{return await abrirAgora(i,cfg,t);}finally{criando.delete(i.user.id);}
+}
+async function abrirAgora(i,cfg,t){
   await i.deferReply({flags:MessageFlags.Ephemeral});
   // Volta o menu ao normal para a pessoa poder escolher de novo depois (o Discord deixa a opção marcada).
   i.message?.edit({components:[menuRow()]}).catch(()=>{});
