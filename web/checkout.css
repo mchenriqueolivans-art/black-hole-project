@@ -451,3 +451,22 @@ body:has(.bh-co--tri) .bh-footer{display:none}
   .bh-co--tri .bh-ct-brand{grid-row:1;grid-column:1/-1;justify-self:start}
 }
 @media (max-width:900px){.bh-co--tri .bh-ct{grid-template-columns:minmax(0,1fr)}.bh-co--tri .bh-ct-sum{grid-column:auto}.bh-co--tri .bh-co-wrap{width:min(560px,calc(100% - 1.5rem))}}
+/* Formas de pagamento mais legíveis (dono, 2026-12-12): selo claro com o nome do meio, opção marcada em destaque,
+   CPF em fundo branco. Tira o brilho roxo que sobrava do tema antigo. */
+.bh-co--tri .bh-co-method,.bh-co--tri .bh-co-method.is-on,.bh-co--tri .bh-co-method:has(input:checked){box-shadow:none}
+.bh-co--tri .bh-co-method small{color:#b9d8cc}
+.bh-co--tri .bh-co-method b{color:#fff}
+.bh-ct-prov{display:inline-block;margin-right:.35rem;padding:.08rem .45rem;border-radius:.35rem;font-size:.66rem;font-weight:800;letter-spacing:.02em;
+  color:#022c22;background:#d1fae5;vertical-align:1px}
+.bh-co--tri .bh-co-method.is-off .bh-ct-prov{background:#2a3a33;color:#9fb8ae}
+.bh-co--tri .bh-co-method.is-on,.bh-co--tri .bh-co-method:has(input:checked){background:linear-gradient(90deg,rgba(16,185,129,.24),rgba(16,185,129,.08));
+  box-shadow:inset 3px 0 0 #34d399}
+.bh-co--tri .bh-co-method:has(input:checked) .bh-co-method-ico{background:#10b981;color:#022c22}
+.bh-co--tri .bh-ct-cpf{margin:0;padding:.75rem .85rem .8rem;background:rgba(16,185,129,.1);border-top:1px solid rgba(52,211,153,.25)}
+.bh-co--tri .bh-ct-cpf label{color:#fff;font-weight:700}
+.bh-co--tri .bh-ct-cpf input{background:#fff;color:#022c22;border:2px solid #34d399;font-weight:700;letter-spacing:.04em}
+.bh-co--tri .bh-ct-cpf input::placeholder{color:#7a9a8e;font-weight:500}
+.bh-co--tri .bh-ct-cpf input:focus-visible{outline:3px solid rgba(52,211,153,.45);outline-offset:1px}
+.bh-co--tri .bh-ct-cpf small{color:#b9d8cc}
+.bh-co--tri .bh-ct-cpf.is-bad input{border-color:#f87171;background:#fff5f5}
+.bh-co--tri .bh-ct-cpf.is-bad small{color:#fca5a5;font-weight:700}

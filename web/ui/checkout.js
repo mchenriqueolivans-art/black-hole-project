@@ -27,5 +27,30 @@
       }
     });
   });
-  form.addEventListener("submit",function(){btn.disabled=true;btn.classList.add("is-busy");});
+  // CPF do cartão Asaas (dono, 2026-12-12): máscara e conferência dos dígitos na hora, sem sair da página.
+  var cpfBox=root.querySelector("[data-co-cpf]"),cpfIn=cpfBox&&cpfBox.querySelector("input"),cpfMsg=cpfBox&&cpfBox.querySelector("small");
+  var cpfHelp=cpfMsg?cpfMsg.textContent:"";
+  function cpfOk(d){
+    if(!/^\d{11}$/.test(d)||/^(\d)\1{10}$/.test(d))return false;
+    function dv(n){var s=0;for(var i=0;i<n;i++)s+=Number(d[i])*(n+1-i);var r=(s*10)%11;return r===10?0:r;}
+    return dv(9)===Number(d[9])&&dv(10)===Number(d[10]);
+  }
+  function cpfShow(bad,text){if(!cpfBox)return;cpfBox.classList.toggle("is-bad",bad);if(cpfMsg)cpfMsg.textContent=text||cpfHelp;if(cpfIn)cpfIn.setAttribute("aria-invalid",bad?"true":"false");}
+  if(cpfIn){
+    cpfIn.addEventListener("input",function(){
+      var d=cpfIn.value.replace(/\D/g,"").slice(0,11),v=d;
+      if(d.length>9)v=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6,9)+"-"+d.slice(9);
+      else if(d.length>6)v=d.slice(0,3)+"."+d.slice(3,6)+"."+d.slice(6);
+      else if(d.length>3)v=d.slice(0,3)+"."+d.slice(3);
+      cpfIn.value=v;
+      if(d.length===11)cpfShow(!cpfOk(d),cpfOk(d)?"CPF conferido.":"Esse CPF não existe. Confira os números.");else cpfShow(false);
+    });
+  }
+  form.addEventListener("submit",function(e){
+    var m=root.querySelector('input[name="metodo"]:checked');
+    if(cpfIn&&m&&m.value==="cartao-asaas"&&!cpfOk(cpfIn.value.replace(/\D/g,""))){
+      e.preventDefault();cpfShow(true,"Esse CPF não existe. Confira os números.");cpfIn.focus();return;
+    }
+    btn.disabled=true;btn.classList.add("is-busy");
+  });
 })();
