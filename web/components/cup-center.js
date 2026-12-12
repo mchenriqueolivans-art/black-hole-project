@@ -51,11 +51,23 @@ function playersList(players){
 }
 
 /* Uma linha da tabela: <details> com o grupo da queda (um time aberto por vez). */
-function row({pos,team,kills,booyah,points,players,isMe,group}){
+function row({pos,team,kills,booyah,points,players,isMe,group,open=false}){
   const forming=team.forming?`<em class="bh-cc-forming" title="Time ainda montando a sala">Montando ${n0(team.filled)}/${n0(team.size)}</em>`:"";
-  return `<details class="bh-cc-row${isMe?" is-me":""}${team.forming?" is-forming":""}" name="${group}" data-cc-row>
-    <summary><b class="bh-cc-pos" data-rank="${pos<=3?pos:"n"}">${two(pos)}</b><span class="bh-cc-team"><b>${h(team.name)}</b>${isMe?'<em class="bh-cc-you">Seu time</em>':""}${forming}<i class="bh-cc-chev" aria-hidden="true"></i></span><span class="bh-cc-kills">${plural(kills,"kill","kills")}</span><span class="bh-cc-booyah">${n0(booyah)} booyah</span><b class="bh-cc-pts">${n0(points)}</b></summary>
-    <ul class="bh-cc-players">${playersList(players)}</ul></details>`;
+  const sum=`<b class="bh-cc-pos" data-rank="${pos<=3?pos:"n"}">${two(pos)}</b><span class="bh-cc-team"><b>${h(team.name)}</b>${isMe?'<em class="bh-cc-you">Seu time</em>':""}${forming}<i class="bh-cc-chev" aria-hidden="true"></i></span><span class="bh-cc-kills">${plural(kills,"kill","kills")}</span><span class="bh-cc-booyah">${n0(booyah)} booyah</span><b class="bh-cc-pts">${n0(points)}</b>`;
+  const cls=`bh-cc-row${isMe?" is-me":""}${team.forming?" is-forming":""}`,list=`<ul class="bh-cc-players">${playersList(players)}</ul>`;
+  // Tela do campeonato (dono, 12 Dez 2026): cada time \u00e9 um cart\u00e3o com os jogadores sempre \u00e0 mostra.
+  if(open)return `<article class="${cls} is-open"><div class="bh-cc-sum">${sum}</div>${list}</article>`;
+  return `<details class="${cls}" name="${group}" data-cc-row>
+    <summary>${sum}</summary>
+    ${list}</details>`;
+}
+
+// Cart\u00e3o do campe\u00e3o ao lado da tabela (dono, 12 Dez 2026): logo e nome da guilda que ficou em 1\u00ba naquela pontua\u00e7\u00e3o.
+function champCard(label,x){
+  if(!x)return "";
+  const tm=x.team,g=tm.guild||{},name=g.name||tm.name;
+  const logo=g.logo_url?`<img src="${h(g.logo_url)}" alt="" loading="lazy" data-bh-img-fallback>`:`<span>${h(String(g.tag||name||"?").slice(0,3).toUpperCase())}</span>`;
+  return `<aside class="bh-cc-champ"><i class="bh-cc-champ-glow" aria-hidden="true"></i><span class="bh-cc-champ-kicker">${h(label)}</span><div class="bh-cc-champ-logo">${logo}</div><b class="bh-cc-champ-name">${h(name)}</b>${g.tag?`<small class="bh-cc-champ-tag">[${h(g.tag)}]${g.name&&g.name!==tm.name?" \u00b7 "+h(tm.name):""}</small>`:""}<div class="bh-cc-champ-stats"><span><b>${n0(x.points)}</b>pts</span><span><b>${n0(x.kills)}</b>kills</span>${x.booyah!=null?`<span><b>${n0(x.booyah)}</b>${n0(x.booyah)===1?"booyah":"booyahs"}</span>`:""}</div></aside>`;
 }
 
 function empty(title,text){return `<div class="bh-cc-empty"><b>${h(title)}</b><p>${h(text)}</p></div>`;}
@@ -70,13 +82,15 @@ function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions="",emb
 
   // Todas as quedas: classificação geral (com os times ainda montando a sala no fim).
   const allRows=d.teams.length
-    ?d.teams.map((tm,i)=>row({pos:i+1,team:tm,kills:tm.kills,booyah:tm.wins,points:tm.points,players:tm.players.map(p=>({...p,kills:p.played?p.kills:null})),isMe:isMe(tm),group:"cc-all"})).join("")
+    ?d.teams.map((tm,i)=>row({pos:i+1,team:tm,kills:tm.kills,booyah:tm.wins,points:tm.points,players:tm.players.map(p=>({...p,kills:p.played?p.kills:null})),isMe:isMe(tm),group:"cc-all",open:embed})).join("")
     :"";
-  let views=[{id:"all",label:embed?"Resultado Total":"Todas as quedas",body:allRows?`<div class="bh-cc-table">${allRows}</div>`:empty("Nenhum time inscrito ainda","A classificação aparece assim que os primeiros squads entrarem.")}]
+  const split=(table,card)=>embed&&card?`<div class="bh-cc-split">${table}${card}</div>`:table;
+  const done=s.roundsTotal>0&&s.roundsDone>=s.roundsTotal,lead=d.teams.find(tm=>!tm.forming&&n0(tm.points)>0);
+  let views=[{id:"all",label:embed?"Resultado Total":"Todas as quedas",body:allRows?split(`<div class="bh-cc-table">${allRows}</div>`,lead?champCard(done?"Campe\u00e3o geral":"L\u00edder do Resultado Total",{team:lead,points:lead.points,kills:lead.kills,booyah:lead.wins}):""):empty("Nenhum time inscrito ainda","A classificação aparece assim que os primeiros squads entrarem.")}]
     .concat(d.rounds.map(r=>({id:String(r.no),label:r.label,
       body:r.status!=="done"
         ?empty(r.status==="live"?"Queda em andamento":"Queda ainda não jogada",r.status==="live"?"O resultado aparece aqui assim que a organização homologar.":"Quando a queda for jogada e homologada, o resultado aparece aqui.")
-        :`<div class="bh-cc-table">${r.rows.map((x,i)=>row({pos:i+1,team:x.team,kills:x.kills,booyah:x.placement===1?1:0,points:x.points,players:x.players,isMe:isMe(x.team),group:"cc-q"+r.no})).join("")}</div>`})));
+        :split(`<div class="bh-cc-table">${r.rows.map((x,i)=>row({pos:i+1,team:x.team,kills:x.kills,booyah:x.placement===1?1:0,points:x.points,players:x.players,isMe:isMe(x.team),group:"cc-q"+r.no,open:embed})).join("")}</div>`,r.rows[0]?champCard(`Campe\u00e3o ${r.no}\u00aa queda`,{...r.rows[0],booyah:r.rows[0].placement===1?1:0}):"")})));
 
   // Tela do campeonato: Queda 1, 2, 3\u2026 e o Resultado Total por \u00faltimo; abre na \u00faltima queda jogada.
   let sel="all";

@@ -127,3 +127,32 @@
   .bh-cc-prize-item b{font-size:1rem}
 }
 @media (prefers-reduced-motion:reduce){.bh-cc-status i,.bh-cc-prize-total b,.bh-cc-players li{animation:none}}
+
+/* Tela do campeonato (12 Dez 2026): cada time vira um cartão com os jogadores sempre abertos, separados por um respiro curto;
+   ao lado, o cartão do campeão daquela pontuação (logo + nome da guilda). */
+.bh-cc--embed .bh-cc-main{width:100%}
+.bh-cc-split{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:22px;align-items:start}
+.bh-cc--embed .bh-cc-table{background:none;border:0;padding:0;display:flex;flex-direction:column;gap:10px;box-shadow:none}
+.bh-cc-row.is-open{border:1px solid rgba(255,255,255,.07);border-radius:16px;background:#0a0711;overflow:hidden}
+.bh-cc-row.is-open:last-child{border-bottom:1px solid rgba(255,255,255,.07)}
+.bh-cc-row.is-open.is-me{border-color:rgba(167,139,250,.45)}
+.bh-cc-sum{display:grid;grid-template-columns:56px minmax(0,1.4fr) 90px 80px 90px;gap:12px;align-items:center;padding:12px 18px;background:rgba(255,255,255,.025)}
+.bh-cc-row.is-open.is-me .bh-cc-sum{background:linear-gradient(90deg,rgba(167,139,250,.2),transparent)}
+.bh-cc-row.is-open .bh-cc-chev{display:none}
+.bh-cc-row.is-open .bh-cc-players{margin:0;padding:4px 0 6px}
+.bh-cc-row.is-open .bh-cc-players li{background:none;padding:4px 18px;animation:none}
+.bh-cc-champ{position:sticky;top:96px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:28px 22px 24px;border-radius:22px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(250,204,21,.1),rgba(10,7,17,.9) 60%);border:1px solid rgba(250,204,21,.35);box-shadow:0 0 40px rgba(250,204,21,.12),inset 0 1px 0 rgba(255,255,255,.08);animation:bh-cc-in .35s ease both}
+.bh-cc-champ-glow{position:absolute;inset:-40% -20% auto;height:70%;background:radial-gradient(closest-side,rgba(250,204,21,.28),transparent);pointer-events:none}
+.bh-cc-champ-kicker{position:relative;font-size:.7rem;font-weight:900;letter-spacing:.22em;text-transform:uppercase;color:#facc15}
+.bh-cc-champ-logo{position:relative;width:108px;height:108px;border-radius:50%;display:grid;place-items:center;margin:6px 0 4px;background:radial-gradient(circle at 30% 25%,#3a2a06,#120c02);border:2px solid #facc15;box-shadow:0 0 0 6px rgba(250,204,21,.1),0 0 30px rgba(250,204,21,.35);overflow:hidden}
+.bh-cc-champ-logo img{width:100%;height:100%;object-fit:cover}
+.bh-cc-champ-logo span{font-size:1.9rem;font-weight:900;color:#ffe08a;letter-spacing:.02em}
+.bh-cc-champ-name{position:relative;font-size:1.35rem;font-weight:900;color:#fff;line-height:1.15}
+.bh-cc-champ-tag{position:relative;color:var(--cc-mute);font-size:.8rem}
+.bh-cc-champ-stats{position:relative;display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center}
+.bh-cc-champ-stats span{display:flex;flex-direction:column;min-width:62px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);font-size:.7rem;color:var(--cc-mute);text-transform:uppercase;letter-spacing:.08em}
+.bh-cc-champ-stats b{font-size:1.15rem;color:#fff;letter-spacing:0}
+@media (max-width:1000px){.bh-cc-split{grid-template-columns:1fr}.bh-cc-champ{position:relative;top:0;order:-1}}
+@media (max-width:640px){.bh-cc-sum{grid-template-columns:34px minmax(0,1fr) 66px 52px;gap:8px;padding:10px 12px}.bh-cc-sum .bh-cc-booyah{display:none}.bh-cc-row.is-open .bh-cc-players li{padding:4px 12px}}
+@media (prefers-reduced-motion:reduce){.bh-cc-champ{animation:none}}

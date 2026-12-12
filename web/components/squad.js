@@ -137,7 +137,8 @@ function bracketPage(session,t,{canWatch,demo=false}){
     const history=played.length?played.slice().reverse().map(m=>{const winner=m.winner===m.a.reg?m.a:m.b;return `<article class="bh-live-result"><span class="bh-live-result-round">${h(m.roundName)}</span><div class="bh-live-duel">${duel(m)}</div><strong>Vencedor: ${h(winner.name)}</strong></article>`;}).join(""):
       `<p class="bh-live-empty">Nenhuma partida finalizada ainda. Os resultados aparecerão aqui assim que a organização os registrar.</p>`;
     void matchCards;void history;
-    partidas=admin?`<details class="bh-live-org"><summary>Chave do mata-mata (s\u00f3 a organiza\u00e7\u00e3o v\u00ea)</summary><p class="bh-live-org-tip">Clique no time que venceu cada jogo para avan\u00e7ar a chave.</p>${mirrored(t,bracket,myReg,admin)}</details>`:"";
+    // A chave n\u00e3o \u00e9 mais operada aqui (dono, 12 Dez 2026): o acompanhamento fica na aba do campeonato.
+    partidas="";void mirrored;
     rounds=bracket.rounds.map(r=>{const real=r.matches.filter(m=>m.a&&m.b&&!m.bye),done=real.filter(m=>m.winner).length;
       return {name:r.name,state:real.length&&done===real.length?"done":done?"live":"next",text:real.length?`${done} de ${real.length} ${real.length===1?"partida decidida":"partidas decididas"}`:"Aguardando times"};});
   }else{
@@ -193,15 +194,16 @@ function bracketPage(session,t,{canWatch,demo=false}){
   const art=assetUrl("images/campeonato-banner.webp");
   const hero=`<div class="bh-live-hero">${art?`<img class="bh-live-art" src="${h(art)}" alt="" width="2048" height="875" fetchpriority="high" decoding="async">`:""}<div class="bh-live-hero-shade"></div><div class="bh-live-hero-copy"><span class="bh-live-eyebrow">${h(game?game.name:"Campeonato")} <i></i> ${h(eventStatus)}</span><h1>${h(t.title)}</h1><p>Acompanhe a chave, as partidas e a disputa pelo troféu.</p><div class="bh-live-meta"><span>${h(fmtDay(t.starts_at))}</span><span>${teamsN} ${teamsN===1?"time confirmado":"times confirmados"}</span><span>${isMM?"Mata-mata":"Por quedas"}</span></div></div></div>`;
   const tabs=`<nav class="bh-live-nav" aria-label="Seções do campeonato">
-    <a href="#quedas">Quedas</a><a href="#cronograma">Cronograma</a><a href="#premiacao">Premiação</a><a href="#times">Times</a>
+    <a href="#quedas">Quedas</a><a href="#cronograma">Cronograma</a><a href="#premiacao">Premiação</a><a href="#times">Times</a><a href="#regras">Regras</a>
     ${mine?`<a class="is-room" href="/sala/${Number(mine.id)}">Minha sala</a>`:""}
     ${game?`<a class="is-back" href="/jogo/${h(game.id)}/campeonatos">Voltar para ${h(game.name)}</a>`:`<a class="is-back" href="/torneio/${Number(t.id)}">Página do campeonato</a>`}
   </nav>`;
   const sections=`<div class="bh-live-sections">
-    <section class="bh-live-section" id="quedas">${head("01","CLASSIFICA\u00c7\u00c3O","Quedas","Resultado de cada queda e o resultado total. Clique na guilda para ver as kills de cada jogador.")}${demo?'<p class="bh-live-demo">Demonstra\u00e7\u00e3o com guildas fict\u00edcias. Nada disso est\u00e1 salvo.</p>':""}${quedas}</section>
+    <section class="bh-live-section" id="quedas">${head("01","CLASSIFICA\u00c7\u00c3O","Quedas","Resultado de cada queda e o resultado total, com as kills de cada jogador.")}${demo?'<p class="bh-live-demo">Demonstra\u00e7\u00e3o com guildas fict\u00edcias. Nada disso est\u00e1 salvo.</p>':""}${quedas}</section>
     <section class="bh-live-section" id="cronograma">${head("02","AGENDA","Cronograma","Quando começa e em que fase o campeonato está.")}${cronograma}</section>
     <section class="bh-live-section" id="premiacao">${head("03","CONQUISTA","Premiação","O que cada colocação leva para casa.")}${premiacao}</section>
     <section class="bh-live-section" id="times">${head("04","ELENCOS","Times",`${podiumTeams.length||teamsN} ${(podiumTeams.length||teamsN)===1?"time confirmado":"times confirmados"} neste campeonato.`)}${times}</section>
+    <section class="bh-live-section" id="regras">${head("05","REGULAMENTO","Regras","Como funciona a pontua\u00e7\u00e3o e o que vale neste campeonato.")}${require("./campeonato-regras").regras(t,{isMM:isMM&&!demo})}</section>
   </div>`;
   // Abertura (dono, 12 Dez 2026, na pegada da entrada do sipi): o trof\u00e9u surge num anel dourado com brilho,
   // o nome do campeonato ao lado e "Abrindo a chave"; some sozinha em ~2,4 s (clique pula).
@@ -211,7 +213,7 @@ function bracketPage(session,t,{canWatch,demo=false}){
   </div></div>`;
   const body=`${intro}<section class="bh-ch bh-ch--live" data-tournament="${Number(t.id)}"><div class="bh-live">${hero}<div class="bh-live-shell"><hr class="bh-live-divider">${tabs}${sections}</div></div></section>`;
   const styles=["sala.css","chave-live.css","cup-center.css"];
-  const scripts=["ui/campeonato-abas.js"].concat(admin&&isMM?["ui/chave.js"]:[]).concat(showQ?["ui/cup-center.js"]:[]);
+  const scripts=["ui/campeonato-abas.js"].concat(showQ?["ui/cup-center.js"]:[]);
   return c.page({title:"Campeonato · "+t.title,body,styles,scripts,motion:false});
 }
 function teamRow(team,match,myReg,admin){

@@ -30,7 +30,7 @@ function demoData(t){
       tm.kills+=kills;tm.points+=points;if(placement===1)tm.wins++;
       tm.players.forEach((p,pi)=>{p.kills+=ks[pi];p.played++;});
       return {team:tm,kills,placement,points,players:tm.players.map((p,pi)=>({name:p.name,discordId:"",kills:ks[pi]}))};
-    }).sort((a,b)=>a.placement-b.placement);
+    }).sort((a,b)=>b.points-a.points||a.placement-b.placement);
     const top=rows.flatMap(r=>r.players.map(p=>({...p,team:r.team.name}))).sort((a,b)=>b.kills-a.kills)[0];
     return {no:ri+1,label:`Queda ${ri+1}`,map:"Livre",status:"done",rows,mvp:{name:top.name,team:top.team,kills:top.kills}};
   });

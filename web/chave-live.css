@@ -178,3 +178,33 @@
 .bh-live-org-tip{color:#bdb6a8;font-size:.85rem}
 .bh-live-demo{display:inline-block;margin:0 0 18px;padding:8px 12px;border:1px solid rgba(255,70,85,.4);color:#ff8a93;font-size:.78rem;font-weight:800}
 @media(prefers-reduced-motion:reduce){.bh-pod,.bh-mvp,.bh-tm,.bh-podium-trophy,.bh-podium-glow,.bh-pod-card:after{animation:none!important;opacity:1}}
+
+/* Aba Regras (12 Dez 2026): pontuação em vidro no topo, regras em cartões. */
+.bh-live-sections[data-tab="regras"] #regras{display:block}
+.bh-rg{display:flex;flex-direction:column;gap:18px;margin-top:26px}
+.bh-rg-score{position:relative;padding:28px 30px;border-radius:24px;background:linear-gradient(135deg,rgba(255,255,255,.09),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+.bh-rg-score::before{content:"";position:absolute;inset:-60% 40% auto -10%;height:120%;background:radial-gradient(closest-side,rgba(255,104,116,.18),transparent);pointer-events:none}
+.bh-rg-kicker{position:relative;color:#ff6874;font-weight:900;font-size:.72rem;letter-spacing:.22em;text-transform:uppercase}
+.bh-rg-score h3{position:relative;font-size:clamp(1.3rem,2.2vw,1.8rem);margin:8px 0 6px;color:#fff}
+.bh-rg-score p{position:relative;color:#b9b3c9;margin:0 0 16px;max-width:62ch}
+.bh-rg-places{position:relative;display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 14px;padding:0}
+.bh-rg-places li{display:flex;flex-direction:column;align-items:center;min-width:64px;padding:10px 12px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1)}
+.bh-rg-places li b{font-size:1.05rem;color:#fff}.bh-rg-places li span{font-size:.75rem;color:#b9b3c9}
+.bh-rg-places li[data-p="1"]{border-color:rgba(250,204,21,.6);background:rgba(250,204,21,.1)}.bh-rg-places li[data-p="1"] b{color:#facc15}
+.bh-rg-places li[data-p="2"]{border-color:rgba(203,213,225,.5)}.bh-rg-places li[data-p="2"] b{color:#e2e8f0}
+.bh-rg-places li[data-p="3"]{border-color:rgba(217,119,6,.55)}.bh-rg-places li[data-p="3"] b{color:#f59e0b}
+.bh-rg-extra{position:relative;display:flex;flex-wrap:wrap;gap:8px 18px;color:#b9b3c9;font-size:.88rem}
+.bh-rg-extra b{color:#fff;margin-right:4px}
+.bh-rg-score small{position:relative;display:block;margin-top:14px;color:#7d7690;font-size:.78rem}
+.bh-rg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.bh-rg-card{position:relative;padding:22px 24px;border-radius:20px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-top:3px solid var(--k,#ff6874)}
+.bh-rg-card[data-k="otm"]{--k:#22c55e}.bh-rg-card[data-k="ac"]{--k:#ef4444}.bh-rg-card[data-k="cond"]{--k:#a78bfa}.bh-rg-card[data-k="camp"]{--k:#facc15}
+.bh-rg-card h3{margin:0 0 12px;font-size:1.1rem;color:#fff;text-transform:uppercase;letter-spacing:.04em}
+.bh-rg-card ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.bh-rg-card li{position:relative;padding-left:18px;color:#c9c3d8;font-size:.92rem;line-height:1.45}
+.bh-rg-card li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:2px;background:var(--k)}
+.bh-rg-card li b{color:#fff}
+.bh-rg-link{display:inline-block;margin-top:14px;color:var(--k);font-weight:800;font-size:.86rem;text-decoration:none}
+.bh-rg-link:hover{text-decoration:underline}
+@media (max-width:760px){.bh-rg-grid{grid-template-columns:1fr}.bh-rg-score{padding:22px 20px}}

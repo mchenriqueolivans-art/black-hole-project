@@ -214,7 +214,7 @@ test("central do mata-mata mostra confronto e histórico somente após resultado
   assert.match(before,/Hidra Cup/);
   assert.match(before,/Leviatan/);
   assert.doesNotMatch(before,/Resultado aguardando confirmação/,"cartões de partida saíram (dono, 12 Dez)");
-  assert.match(before,/data-pick=/,"controle da organização permanece na chave");
+  assert.doesNotMatch(before,/data-pick=|bh-live-org/,"a chave n\u00e3o \u00e9 operada nesta p\u00e1gina (dono, 12 Dez)");
   const final=brackets.build(t.id).rounds.at(-1).matches[0];
   brackets.setWinner(t.id,final.round,final.slot,final.a.reg,"admin");
   const after=page();
