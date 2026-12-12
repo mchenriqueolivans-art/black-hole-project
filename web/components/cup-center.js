@@ -70,6 +70,12 @@ function champCard(label,x){
   return `<aside class="bh-cc-champ"><i class="bh-cc-champ-glow" aria-hidden="true"></i><span class="bh-cc-champ-kicker">${h(label)}</span><div class="bh-cc-champ-logo">${logo}</div><b class="bh-cc-champ-name">${h(name)}</b>${g.tag?`<small class="bh-cc-champ-tag">[${h(g.tag)}]${g.name&&g.name!==tm.name?" \u00b7 "+h(tm.name):""}</small>`:""}<div class="bh-cc-champ-stats"><span><b>${n0(x.points)}</b>pts</span><span><b>${n0(x.kills)}</b>kills</span>${x.booyah!=null?`<span><b>${n0(x.booyah)}</b>${n0(x.booyah)===1?"booyah":"booyahs"}</span>`:""}</div></aside>`;
 }
 
+// Jogador destaque (MVP) embaixo do cart\u00e3o do campe\u00e3o, separado por uma linha (dono, 12 Dez 2026).
+function mvpCard(label,m){
+  const body=m?`<b class="bh-cc-mvpc-name">${h(m.name)}</b><small class="bh-cc-mvpc-team">${h(m.team||"")}</small><span class="bh-cc-mvpc-kills"><b>${n0(m.kills)}</b>${n0(m.kills)===1?"kill":"kills"}</span>`:`<small class="bh-cc-mvpc-team">Aparece quando as kills forem lan\u00e7adas.</small>`;
+  return `<div class="bh-cc-mvpc"><span class="bh-cc-mvpc-kicker">${h(label)}</span><div class="bh-cc-mvpc-badge" aria-hidden="true">MVP</div>${body}</div>`;
+}
+
 function empty(title,text){return `<div class="bh-cc-empty"><b>${h(title)}</b><p>${h(text)}</p></div>`;}
 
 // embed (12 Dez 2026): dentro da aba Partidas da tela padr\u00e3o do campeonato. Sem arte, t\u00edtulo, bot\u00f5es e pr\u00eamios
@@ -84,13 +90,13 @@ function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions="",emb
   const allRows=d.teams.length
     ?d.teams.map((tm,i)=>row({pos:i+1,team:tm,kills:tm.kills,booyah:tm.wins,points:tm.points,players:tm.players.map(p=>({...p,kills:p.played?p.kills:null})),isMe:isMe(tm),group:"cc-all",open:embed})).join("")
     :"";
-  const split=(table,card)=>embed&&card?`<div class="bh-cc-split">${table}${card}</div>`:table;
+  const split=(table,card,mvp)=>embed&&card?`<div class="bh-cc-split">${table}<div class="bh-cc-side">${card}<hr class="bh-cc-side-hr">${mvp}</div></div>`:table;
   const done=s.roundsTotal>0&&s.roundsDone>=s.roundsTotal,lead=d.teams.find(tm=>!tm.forming&&n0(tm.points)>0);
-  let views=[{id:"all",label:embed?"Resultado Total":"Todas as quedas",body:allRows?split(`<div class="bh-cc-table">${allRows}</div>`,lead?champCard(done?"Campe\u00e3o geral":"L\u00edder do Resultado Total",{team:lead,points:lead.points,kills:lead.kills,booyah:lead.wins}):""):empty("Nenhum time inscrito ainda","A classificação aparece assim que os primeiros squads entrarem.")}]
+  let views=[{id:"all",label:embed?"Resultado Total":"Todas as quedas",body:allRows?split(`<div class="bh-cc-table">${allRows}</div>`,lead?champCard(done?"Campe\u00e3o geral":"L\u00edder do Resultado Total",{team:lead,points:lead.points,kills:lead.kills,booyah:lead.wins}):"",mvpCard("Jogador destaque \u00b7 geral",s.topKiller)):empty("Nenhum time inscrito ainda","A classificação aparece assim que os primeiros squads entrarem.")}]
     .concat(d.rounds.map(r=>({id:String(r.no),label:r.label,
       body:r.status!=="done"
         ?empty(r.status==="live"?"Queda em andamento":"Queda ainda não jogada",r.status==="live"?"O resultado aparece aqui assim que a organização homologar.":"Quando a queda for jogada e homologada, o resultado aparece aqui.")
-        :split(`<div class="bh-cc-table">${r.rows.map((x,i)=>row({pos:i+1,team:x.team,kills:x.kills,booyah:x.placement===1?1:0,points:x.points,players:x.players,isMe:isMe(x.team),group:"cc-q"+r.no,open:embed})).join("")}</div>`,r.rows[0]?champCard(`Campe\u00e3o ${r.no}\u00aa queda`,{...r.rows[0],booyah:r.rows[0].placement===1?1:0}):"")})));
+        :split(`<div class="bh-cc-table">${r.rows.map((x,i)=>row({pos:i+1,team:x.team,kills:x.kills,booyah:x.placement===1?1:0,points:x.points,players:x.players,isMe:isMe(x.team),group:"cc-q"+r.no,open:embed})).join("")}</div>`,r.rows[0]?champCard(`Campe\u00e3o ${r.no}\u00aa queda`,{...r.rows[0],booyah:r.rows[0].placement===1?1:0}):"",mvpCard(`Jogador destaque \u00b7 ${r.no}\u00aa queda`,r.mvp))})));
 
   // Tela do campeonato: Queda 1, 2, 3\u2026 e o Resultado Total por \u00faltimo; abre na \u00faltima queda jogada.
   let sel="all";
@@ -112,7 +118,7 @@ function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions="",emb
   const mvps=mvpLine("all",top?{name:top.name,team:top.team,kills:top.kills}:null)+d.rounds.map(r=>mvpLine(String(r.no),r.mvp)).join("");
 
   const meta=`${formatTag}<span>${h(gameName)} · ${h(fmtDay(t.starts_at))} · ${plural(s.teams,"time","times")} · ${plural(s.roundsTotal,"queda","quedas")}</span>${statusChip(t,s)}`;
-  if(embed)return `<div class="bh-cc bh-cc--embed" data-cc><div class="bh-cc-main">${nav}${panes}<div class="bh-cc-award"><div class="bh-cc-mvps">${mvps}</div></div></div></div>`;
+  if(embed)return `<div class="bh-cc bh-cc--embed" data-cc><div class="bh-cc-main">${nav}${panes}</div></div>`;
   return `<div class="bh-cc" data-cc>
     ${art?`<div class="bh-cc-art" aria-hidden="true"><img src="${h(art)}" alt="" fetchpriority="high"></div>`:""}
     <div class="bh-cc-actions">${actions}</div>
