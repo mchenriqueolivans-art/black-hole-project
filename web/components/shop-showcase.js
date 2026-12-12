@@ -98,6 +98,7 @@ function hermesPane(session,{payOn,error,max=null,hhCode=""}){
         <p class="bh-st-paywith">${walletIcon} Carteira BLACK HOLE<span>·</span>${svg("pix",16)} Pix ${payOn?"":"em breve"}</p>
         ${hhCode&&session?`<p class="bh-st-hascode">Código <b>@${h(hhCode)}</b> aplicado no checkout</p>`:""}
         <div class="bh-st-actions">${actions}</div>
+        <a class="bh-st-terms" href="/otimizador">Ver a página do HIDRA Optimizer</a>
         <p class="bh-hx-safe">${svg("lock",15)} Ativação automática · 1 PC por licença</p>
         <a class="bh-st-terms" href="/otimizador/termos">Termos de uso e reembolso</a>
       </div>
