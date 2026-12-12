@@ -38,6 +38,23 @@ async function refreshUrl(url,{fetcher=fetch,token=config.botToken}={}){
   return fresh;
 }
 
+// Le o corpo contando os bytes: passou do limite, para na hora (o cabe\u00e7alho de tamanho pode mentir).
+async function readCapped(response){
+  if(!response.body||typeof response.body.getReader!=="function"){
+    const buf=Buffer.from(await response.arrayBuffer());
+    if(buf.length>MAX_BYTES)throw new Error("capa grande demais");
+    return buf;
+  }
+  const reader=response.body.getReader(),parts=[];let total=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    total+=value.length;
+    if(total>MAX_BYTES){try{await reader.cancel();}catch{}throw new Error("capa grande demais");}
+    parts.push(Buffer.from(value));
+  }
+  return Buffer.concat(parts,total);
+}
 async function download(url,{fetcher=fetch}={}){
   const response=await fetcher(url,{redirect:"error",signal:AbortSignal.timeout(20000)});
   if(!response.ok)throw new Error("imagem HTTP "+response.status);
@@ -45,7 +62,7 @@ async function download(url,{fetcher=fetch}={}){
   if(!type)throw new Error("a capa nao e PNG, JPEG ou WebP");
   const declared=Number(response.headers.get("content-length")||0);
   if(declared>MAX_BYTES)throw new Error("capa grande demais");
-  const data=Buffer.from(await response.arrayBuffer());
+  const data=await readCapped(response);
   const info=imageInfo(data,type,MAX_BYTES);
   return {data,extension:info.extension};
 }

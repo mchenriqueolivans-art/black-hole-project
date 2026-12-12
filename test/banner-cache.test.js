@@ -67,3 +67,15 @@ test("o site serve só arquivos guardados, sem query e sem sair da pasta",()=>{
   const r=res();capas.serveBanner({method:"GET",url:"/uploads/torneios/1-"+"a".repeat(32)+".png?x=1"},r,"/uploads/torneios/1-"+"a".repeat(32)+".png");
   assert.equal(r.status,404);
 });
+
+test("capa maior que o limite para de ler no meio, mesmo sem cabeçalho de tamanho",async()=>{
+  const t=torneio(OLD);let lidos=0;
+  const grande=async url=>{
+    if(String(url).includes("refresh-urls"))return {ok:true,status:200,json:async()=>({refreshed_urls:[{original:OLD,refreshed:FRESH}]})};
+    const chunk=new Uint8Array(1024*1024);
+    const body=new ReadableStream({pull(c){lidos++;c.enqueue(chunk);if(lidos>50)c.close();}});
+    return {ok:true,status:200,headers:new Map([["content-type","image/png"]]),body};
+  };
+  await assert.rejects(capas.cacheTournamentBanner(t,{fetcher:grande,token:"x".repeat(30),directory:path.join(temp,"torneios")}),/grande demais/);
+  assert.ok(lidos<=10,"parou perto de 8 MB");
+});
