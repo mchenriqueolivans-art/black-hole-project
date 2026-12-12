@@ -83,7 +83,10 @@
     // A órbita nasce no ponto mais à direita e se desenha em volta do buraco negro no começo da cena;
     // depois fica fraca, só como guia. Segue o centro do buraco negro (container.voidStage).
     if(ring){
-      var vs=hole&&hole.voidStage,hx=(vs?vs.x:.2)*W,hy=(vs?vs.y:.52)*H;
+      // O buraco negro é fixo na tela, mas o svg da órbita vive no quadro preso (pin), que sobe junto
+      // com a página quando a cena termina. Desconta a posição do pin para a órbita não sair do centro.
+      var vs=hole&&hole.voidStage,pr=pin.getBoundingClientRect(),hb=hole?hole.getBoundingClientRect():{left:0,top:0,width:W,height:H};
+      var hx=hb.left+(vs?vs.x:.2)*hb.width-pr.left,hy=hb.top+(vs?vs.y:.52)*hb.height-pr.top;
       var rx=wide?.43*W:.46*W,ry=wide?.22*H:.06*H,draw=ease(clamp(p/.26));
       ring.setAttribute("cx",hx.toFixed(1));ring.setAttribute("cy",hy.toFixed(1));
       ring.setAttribute("rx",rx.toFixed(1));ring.setAttribute("ry",ry.toFixed(1));

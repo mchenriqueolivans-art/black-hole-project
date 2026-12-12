@@ -59,7 +59,7 @@ test("só apaga depois de 7 dias, e o histórico continua para a guilda e para o
  const guildHistory=community.guildChampionships(guild.id).find(x=>Number(x.id)===t.id);
  assert.equal(guildHistory.result,"campeao");assert.equal(guildHistory.purged,true);
  const {guildPage}=require("../web/components/guilds");
- const page=guildPage(community.guild(guild.id),{userId:owner,csrf:"f".repeat(64)});
+ const page=guildPage(community.guild(guild.id),{userId:owner,csrf:"f".repeat(64)},{tab:"historico"});
  assert.ok(page.includes('data-bh-open="guild-hist-'+t.id+'"')&&page.includes("Top 10 guildas"),"histórico da guilda abre o ranking");
  assert.ok(!page.includes('href="/torneio/'+t.id+'"'),"sem link para o campeonato apagado");
  const {myAccount}=require("../web/components/account");

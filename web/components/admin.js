@@ -906,9 +906,9 @@ function statusControls(t,hidden,paidNotOpen,opts={}){
   }
   else if(started&&!finished&&bracket){
     // Mata-mata: sem quedas nem "Finalizar" (finishTournament exige quedas); o campeão sai da chave.
-    // Com 1 time só não há jogo (ele passaria direto e não é campeão): explica e mantém o Reabrir inscrições.
+    // Com 1 time a chave mostra quem está inscrito, mas ainda não há confronto nem campeão.
     const n=Number(ct.confirmed)||0,alone=n<2;
-    body=now("Agora · passo 2","Jogar a chave",alone?(n===0?"Nenhum time confirmado":"Só 1 time confirmado")+": a chave não tem jogo. Reabra as inscrições em Mais opções para entrar mais times."
+    body=now("Agora · passo 2","Jogar a chave",alone?(n===0?"Nenhum time confirmado: a chave aparece com o primeiro time.":"Só 1 time confirmado: a chave já mostra o time aguardando adversário.")+" Reabra as inscrições em Mais opções para entrar mais times."
       :"Clique no time que venceu cada jogo para a chave andar. O campeão aparece no fim da chave.",
       c.button({label:"Abrir a chave",href:"/torneio/"+t.id+"/chave"}))
       +more(statusForm("open","Reabrir inscrições","ghost"));

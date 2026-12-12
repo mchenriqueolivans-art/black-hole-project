@@ -40,7 +40,7 @@ function captainName(user) {
  * jogo (pode inscrever) e a guilda deste jogo em que é só membro (não pode).
  */
 function entryRole(userId,event) {
-  const mine=community.guildsFor(userId).filter(g=>g.game_id===event.game_id);
+  const mine=community.guildsForGame(userId,event.game_id);
   return {owned:mine.find(g=>g.owner_discord_id===userId)||null,memberOf:mine.find(g=>g.owner_discord_id!==userId)||null};
 }
 const LEADER_ONLY="Só o líder da guilda pode inscrever a equipe no campeonato.";
@@ -63,7 +63,7 @@ function pickedMembers(session,form,event,esportsGuildId) {
   if(!guild||guild.owner_discord_id!==session.userId) throw new Error("Só o líder da guilda escolhe os membros da equipe.");
   return ids.map(id=>{
     if(id===session.userId) throw new Error("Você já entra como capitão.");
-    if(!community.member(guild.id,id)) throw new Error("Um dos jogadores escolhidos não faz parte da sua guilda.");
+    if(!community.member(guild.id,id)||!community.memberGames(guild.id,id).includes(event.game_id)) throw new Error("Um dos jogadores escolhidos não faz parte da sua guilda ou do elenco deste jogo.");
     return {id,name:memberName(id,event.game_id)};
   });
 }

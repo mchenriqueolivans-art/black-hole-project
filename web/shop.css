@@ -481,3 +481,332 @@
 .bh-shop-app .bh-shop-window-bar img{display:block;width:1.5rem;height:1.5rem;object-fit:contain;border-radius:5px}
 @media (max-width:1250px) and (min-width:1100px){.bh-shop-app{grid-template-columns:minmax(0,1fr)}.bh-shop-app-art{max-width:26rem}}
 @media (max-width:699px){.bh-shop-app{grid-template-columns:minmax(0,1fr);padding:1.1rem}.bh-shop .bh-shop-app-copy h3{font-size:1.2rem}}
+
+/* ===== Loja · Pacotes e caixas (dono, 2026-12-07). Vitrine "Cartas altas" + abrir no estilo caixa no palco → roleta → resultado.
+   Prévia: abrir é só demonstração, sem cobrança. ===== */
+.bh-bxs{display:grid;gap:1rem}
+.bh-bxs-note{margin:0;font-size:.82rem;color:#a99fca}
+.bh-bxs-note span{display:inline-block;margin-right:.4rem;padding:.15rem .55rem;border-radius:999px;background:rgba(250,204,21,.14);color:#fde047;font-size:.68rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+.bh-bxs-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8rem;margin:0;padding:0;list-style:none}
+.bh-bx--comum{--c:#6b7280;--hi:#e5e7eb;--dk:#374151}
+.bh-bx--incomum{--c:#16a34a;--hi:#86efac;--dk:#14532d}
+.bh-bx--rara{--c:#2563eb;--hi:#93c5fd;--dk:#1e3a8a}
+.bh-bx--epica{--c:#9333ea;--hi:#e9d5ff;--dk:#4c1d95}
+.bh-bx--lendaria{--c:#d97706;--hi:#fde68a;--dk:#78350f}
+.bh-bx{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:.6rem;padding:1rem .9rem;border-radius:1.35rem;overflow:hidden;
+  border:1.5px solid var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 38%,transparent),var(--dk) 45%,#0b0716);
+  box-shadow:0 20px 50px -22px var(--c),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .25s ease,box-shadow .25s ease}
+.bh-bx::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(135deg,rgba(255,255,255,.04) 0 2px,transparent 2px 12px)}
+.bh-bx:hover{transform:translateY(-4px);box-shadow:0 28px 60px -20px var(--c),inset 0 1px 0 rgba(255,255,255,.3)}
+.bh-bx-top{display:flex;justify-content:space-between;align-items:center;width:100%}
+.bh-bx-tag{font-size:.66rem;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:var(--hi)}
+.bh-bx-top b{font-size:.85rem}
+.bh-bx-art{width:100%;display:grid;place-items:center;padding:.6rem 0 .2rem}
+.bh-bx-art .bh-cr{width:92%;animation:bh-bx-float 3.6s ease-in-out infinite}
+.bh-bx:nth-child(2) .bh-cr{animation-delay:-.7s}.bh-bx:nth-child(3) .bh-cr{animation-delay:-1.4s}.bh-bx:nth-child(4) .bh-cr{animation-delay:-2.1s}.bh-bx:nth-child(5) .bh-cr{animation-delay:-2.8s}
+@keyframes bh-bx-float{50%{transform:translateY(-6px)}}
+.bh .bh-bx h4{margin:0;font-size:1.08rem;font-weight:800}
+.bh-bx-odds{display:flex;flex-direction:column;gap:.3rem;width:100%;margin:0;padding:0;list-style:none}
+.bh-bx-odds li{display:flex;align-items:center;gap:.45rem;font-size:.78rem;color:#d6d0e8}
+.bh-bx-odds li::before{content:"";width:8px;height:8px;flex:none;border-radius:2px;background:var(--rc)}
+.bh-bx-odds li span{flex:1}
+.bh-bx-odds li b{color:#fff}
+.bh-bx-o-c,.bh-it-r-c{--rc:#60a5fa}.bh-bx-o-r,.bh-it-r-r{--rc:#a855f7}.bh-bx-o-e,.bh-it-r-e{--rc:#ec4899}.bh-bx-o-l,.bh-it-r-l{--rc:#ef4444}.bh-bx-o-x,.bh-it-r-x{--rc:#facc15}
+.bh-bx-best{margin:0;width:100%;font-size:.74rem;color:#a99fca}
+.bh-bx-best b{color:var(--hi)}
+.bh-bx-btn{width:100%;margin-top:auto;padding:.75rem;border:0;border-radius:.85rem;cursor:pointer;font:inherit;font-weight:900;font-size:.9rem;color:#0b0716;
+  background:linear-gradient(180deg,var(--hi),var(--c));box-shadow:0 10px 30px -12px var(--c);transition:filter .2s,transform .2s}
+.bh-bx-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.bh-bx-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (max-width:1100px){.bh-bxs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.bh-bxs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* maleta */
+.bh-cr{display:block;width:100%;height:auto;overflow:visible}
+.bh-cr-lid{transform-box:view-box;transform-origin:60px 96px;transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
+.bh-cr-light{opacity:0;transition:opacity .5s}
+/* itens */
+.bh-it{--v:#a78bfa;flex:none;display:flex;flex-direction:column;gap:2px;min-width:0}
+.bh-it--0{--v:#6d28d9}
+.bh-it--1{--v:#0ea5e9}
+.bh-it--2{--v:#a78bfa}
+.bh-it--3{--v:#67e8f9}
+.bh-it--4{--v:#f97316}
+.bh-it--5{--v:#7c3aed}
+.bh-it--6{--v:#f97316}
+.bh-it--7{--v:#a78bfa}
+.bh-it--8{--v:#22d3ee}
+.bh-it--9{--v:#a78bfa}
+.bh-it--10{--v:#ec4899}
+.bh-it--11{--v:#a78bfa}
+.bh-it--12{--v:#a78bfa}
+.bh-it--13{--v:#facc15}
+.bh-it-art{position:relative;display:grid;place-items:center;aspect-ratio:13/10;border-radius:8px;overflow:hidden;background:radial-gradient(70% 60% at 50% 95%,color-mix(in srgb,var(--rc) 30%,transparent),transparent),linear-gradient(180deg,#2a2440,#15111f);border-bottom:4px solid var(--rc)}
+.bh-it b{margin-top:4px;font-size:.74rem;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-it small{font-size:.7rem;color:#b8aed6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-it-bn{width:78%;height:40%;border-radius:6px;background:radial-gradient(circle at 30% 40%,#fff8 0 2px,transparent 3px),radial-gradient(circle at 70% 60%,#fff8 0 1.5px,transparent 3px),radial-gradient(60% 90% at 30% 50%,var(--v),transparent),linear-gradient(110deg,#0b0716,color-mix(in srgb,var(--v) 55%,transparent),#0b0716);box-shadow:0 6px 18px -6px var(--v)}
+.bh-it-fr{display:grid;place-items:center;width:46%;aspect-ratio:1;border-radius:50%;padding:4px;background:conic-gradient(var(--v),#fff,var(--v),#0b0716,var(--v));box-shadow:0 0 18px var(--v)}
+.bh-it-fr span{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#c4b5fd 0 22%,transparent 23%),radial-gradient(ellipse at 50% 100%,#c4b5fd 0 40%,transparent 41%),#1b1430}
+.bh-it-nm{font-weight:900;font-size:1.3rem;font-stretch:120%;background:linear-gradient(90deg,var(--v),#fff,var(--v));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 8px var(--v))}
+.bh-it-hm{position:relative;display:grid;place-items:center;width:50%}
+.bh-it-hm img{width:100%;height:auto;filter:drop-shadow(0 4px 12px #a78bfa)}
+.bh-it-hm em{position:absolute;bottom:-8px;padding:1px 6px;border-radius:5px;background:#7c3aed;color:#fff;font-style:normal;font-size:.6rem;font-weight:900;white-space:nowrap}
+.bh-it-r-x .bh-it-hm em{background:#facc15;color:#1a1203}
+/* tela da caixa (tela cheia) */
+.bh-cs{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:#fff;overflow:hidden}
+.bh-cs::backdrop{background:#05030a}
+.bh-cs-scene{--c:#7c3aed;--hi:#c4b5fd;position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;
+  background:radial-gradient(45% 50% at 50% 34%,color-mix(in srgb,var(--c) 45%,transparent),transparent 70%),linear-gradient(180deg,#0e0a1c,#05030a 75%)}
+.bh-cs-floor{position:absolute;left:-20%;right:-20%;top:26%;height:38%;pointer-events:none;
+  background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--c) 45%,transparent) 0 1px,transparent 1px 70px),repeating-linear-gradient(0deg,color-mix(in srgb,var(--c) 35%,transparent) 0 1px,transparent 1px 34px);
+  transform:perspective(380px) rotateX(58deg);transform-origin:bottom;-webkit-mask-image:linear-gradient(transparent,#000 60%);mask-image:linear-gradient(transparent,#000 60%)}
+.bh-cs-stars{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 12% 20%,#fff 0 1px,transparent 2px),radial-gradient(circle at 80% 12%,#fff 0 1px,transparent 2px),radial-gradient(circle at 65% 30%,#fff9 0 1px,transparent 2px),radial-gradient(circle at 30% 8%,#fff9 0 1px,transparent 2px),radial-gradient(circle at 90% 40%,#fff7 0 1px,transparent 2px)}
+.bh-cs-rays{position:absolute;left:50%;top:40%;width:900px;height:900px;margin:-450px 0 0 -450px;pointer-events:none;opacity:0;transition:opacity .6s;
+  background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--rc,#a78bfa) 40%,transparent) 0 6deg,transparent 6deg 22deg);-webkit-mask-image:radial-gradient(closest-side,#000,transparent);mask-image:radial-gradient(closest-side,#000,transparent);animation:bh-bx-spin 22s linear infinite}
+@keyframes bh-bx-spin{to{transform:rotate(360deg)}}
+.bh-cs-head{position:relative;text-align:center;padding:1.6rem 1rem 0}
+.bh .bh-cs-head h2{margin:0;font-size:clamp(1.6rem,3vw,2.3rem);font-weight:900;font-stretch:115%}
+.bh .bh-cs-head p{max-width:none;margin:.2rem auto 0;font-size:1.05rem;color:#d6d0e8}
+.bh-cs-head p b{color:#fff}
+.bh-cs-demo{position:absolute;top:1rem;left:1.2rem;padding:.25rem .6rem;border-radius:999px;background:rgba(250,204,21,.14);color:#fde047;font-size:.66rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+.bh-cs-stage{position:relative;flex:1 1 auto;min-height:0;display:flex;justify-content:center;align-items:flex-end;padding-bottom:1rem}
+.bh-cs-crate{position:relative;z-index:1;width:min(30rem,62vw,calc((100vh - 26rem) * 1.6));margin-bottom:1rem;transition:width .5s ease,opacity .5s}
+.bh-cs-crate[hidden]{display:none}
+.bh-cs-pad{position:absolute;bottom:.4rem;left:50%;width:min(34rem,70vw);height:4.2rem;transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--hi) 55%,transparent),transparent),radial-gradient(closest-side,#1b1430,#0b0716);box-shadow:0 0 60px var(--c)}
+.bh-cs-body{position:relative;flex:none;padding:0 2rem}
+.bh-cs-list{display:flex;flex-direction:column;gap:.8rem;max-width:72rem;margin:0 auto}
+.bh-cs-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem;padding:.5rem .2rem;border-bottom:1px solid rgba(255,255,255,.12);font-size:.84rem;color:#d6d0e8}
+.bh-cs-legend{display:flex;gap:.8rem}
+.bh-cs-lg{display:inline-flex;align-items:center;gap:.35rem;font-weight:800;font-size:.76rem}
+.bh-cs-lg::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--rc)}
+.bh-cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.4rem,1fr));gap:.8rem .7rem;max-height:calc(100vh - 32rem);min-height:7rem;overflow-y:auto}
+.bh-cs-grid .bh-it-art{aspect-ratio:13/9}
+/* roleta */
+.bh-cs-reel{position:relative;overflow:hidden;margin:0 -2rem;padding:1rem 0;background:linear-gradient(180deg,#0a0714,#120d22);border-block:1px solid rgba(255,255,255,.12)}
+.bh-cs-reel[hidden],.bh-cs-list[hidden]{display:none}
+.bh-cs-reel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#05030a,transparent 18%,transparent 82%,#05030a)}
+.bh-cs-track{display:flex;gap:12px;width:max-content;will-change:transform}
+.bh-cs-track.is-run{transition:transform 6s cubic-bezier(.12,.62,.14,1)}
+.bh-cs-track .bh-it{width:9.5rem}
+.bh-cs-track .bh-it-art{border-radius:4px}
+.bh-cs-mark{position:absolute;z-index:2;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#facc15;box-shadow:0 0 16px #facc15}
+.bh-cs-mark::before,.bh-cs-mark::after{content:"";position:absolute;left:-8px;border:9.5px solid transparent}
+.bh-cs-mark::before{top:0;border-top-color:#facc15}.bh-cs-mark::after{bottom:0;border-bottom-color:#facc15}
+/* resultado */
+.bh-cs-win{display:flex;flex-direction:column;align-items:center;gap:.4rem}
+.bh-cs-win[hidden]{display:none}
+.bh-cs-win-tile{width:15rem;animation:bh-cs-pop .5s cubic-bezier(.3,1.6,.5,1)}
+.bh-cs-win-tile .bh-it{width:100%;text-align:center}
+.bh-cs-win-tile .bh-it-art{box-shadow:0 0 0 2px var(--rc),0 0 60px var(--rc)}
+.bh-cs-win-tile .bh-it b{font-size:1.15rem}.bh-cs-win-tile .bh-it small{font-size:.95rem}
+.bh-cs-win-tile .bh-it-nm{font-size:2.4rem}
+.bh-cs-win-r{font-size:.78rem;font-weight:900;letter-spacing:.22em;text-transform:uppercase;color:var(--rc)}
+.bh-cs-win small{font-size:.78rem;color:#a99fca}
+@keyframes bh-cs-pop{from{transform:scale(.6) translateY(30px);opacity:0}}
+/* estados */
+.bh-cs-scene[data-state="spin"] .bh-cr-lid,.bh-cs-scene[data-state="won"] .bh-cr-lid{transform:translate(0,-26px) rotate(-12deg)}
+.bh-cs-scene[data-state="spin"] .bh-cr-light,.bh-cs-scene[data-state="won"] .bh-cr-light{opacity:.6}
+.bh-cs-scene[data-state="won"] .bh-cs-rays{opacity:.9}
+.bh-cs-scene[data-rar="c"]{--rc:#60a5fa}.bh-cs-scene[data-rar="r"]{--rc:#a855f7}.bh-cs-scene[data-rar="e"]{--rc:#ec4899}.bh-cs-scene[data-rar="l"]{--rc:#ef4444}.bh-cs-scene[data-rar="x"]{--rc:#facc15}
+.bh-cs-scene[data-state="won"] .bh-cs-body{flex:1 1 auto;display:grid;place-items:center}
+/* rodapé */
+.bh-cs-foot{position:relative;display:flex;justify-content:center;align-items:center;gap:1.4rem;margin-top:auto;padding:1rem;border-top:1px solid rgba(255,255,255,.1)}
+.bh-cs-open{display:flex;align-items:center;gap:.8rem;padding:.7rem 1.6rem;border:0;border-radius:.8rem;cursor:pointer;font:inherit;color:#fff;text-align:left;
+  background:linear-gradient(180deg,#8b5cf6,#6d28d9);box-shadow:0 10px 30px -10px #7c3aed;transition:filter .2s,opacity .2s}
+.bh-cs-open:hover{filter:brightness(1.1)}
+.bh-cs-open:disabled{opacity:.45;cursor:default;filter:none}
+.bh-cs-open>span:first-child{font-size:1.4rem}
+.bh-cs-open b{display:block;font-size:1.05rem}
+.bh-cs-open small{display:block;font-size:.72rem;color:#e9d5ff}
+.bh-cs-sep{width:1px;align-self:stretch;background:rgba(255,255,255,.15)}
+.bh-cs-close{padding:.6rem .4rem;border:0;background:none;color:#fff;font:inherit;font-weight:900;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.bh-cs-close:hover{color:#c4b5fd}
+@media (max-width:700px){.bh-cs-body{padding:0 1rem}.bh-cs-reel{margin:0 -1rem}.bh-cs-track .bh-it{width:7rem}}
+/* ---- buraco negro, efeitos e som (dono, 2026-12-07: "animação foda, som satisfatório") ---- */
+.bh-cs-snd{position:absolute;top:1rem;right:1.2rem;padding:.35rem .75rem;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(13,10,24,.7);color:#ddd6fe;font:inherit;font-size:.74rem;font-weight:800;cursor:pointer}
+.bh-cs-snd::before{content:"🔊 "}
+.bh-cs-snd[aria-pressed="false"]{color:#8b7fb0}.bh-cs-snd[aria-pressed="false"]::before{content:"🔇 "}
+.bh-cs-hole{position:absolute;left:50%;top:50%;z-index:0;width:min(26rem,60vw);aspect-ratio:1;transform:translate(-50%,-50%) scale(.2);opacity:0;pointer-events:none;transition:transform .9s cubic-bezier(.2,.9,.2,1),opacity .5s}
+.bh-cs-hole i{position:absolute;inset:0;border-radius:50%}
+.bh-cs-hole-glow{background:radial-gradient(closest-side,transparent 30%,color-mix(in srgb,var(--rc,var(--hi)) 55%,transparent) 45%,transparent 75%);filter:blur(10px)}
+.bh-cs-hole-disk{inset:8%!important;background:conic-gradient(from 0deg,transparent,var(--hi),#fff,var(--c),transparent 40%,var(--hi),#fff,transparent 70%,var(--c),transparent);
+  -webkit-mask:radial-gradient(closest-side,transparent 42%,#000 47%,#000 70%,transparent 100%);mask:radial-gradient(closest-side,transparent 42%,#000 47%,#000 70%,transparent 100%);
+  transform:rotateX(68deg);animation:bh-cs-whirl 1.6s linear infinite;filter:drop-shadow(0 0 14px var(--hi))}
+.bh-cs-hole-core{inset:33%!important;background:#000;box-shadow:0 0 0 2px color-mix(in srgb,var(--hi) 70%,transparent),0 0 40px 8px color-mix(in srgb,var(--c) 80%,transparent),inset 0 0 30px #000}
+.bh-cs-hole-ring{inset:26%!important;border:2px solid color-mix(in srgb,#fff 60%,transparent);-webkit-mask:linear-gradient(#000 0 45%,transparent 55%);mask:linear-gradient(#000 0 45%,transparent 55%);transform:rotate(-12deg) scaleY(.55)}
+@keyframes bh-cs-whirl{to{transform:rotateX(68deg) rotate(360deg)}}
+/* sucção */
+.bh-cs-scene[data-state="suck"] .bh-cs-hole{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.bh-cs-scene[data-state="suck"] .bh-cs-crate{animation:bh-cs-suck 1.25s cubic-bezier(.55,0,.8,.4) forwards}
+@keyframes bh-cs-suck{0%{transform:none}12%{transform:translateX(-6px) rotate(-3deg)}24%{transform:translateX(6px) rotate(3deg)}36%{transform:translateX(-4px) rotate(-2deg) scale(1.03)}
+  100%{transform:translateY(-40%) rotate(720deg) scale(0);filter:brightness(3) blur(2px);opacity:0}}
+.bh-cs-scene[data-state="suck"] .bh-cs-stars{animation:bh-cs-pull 1.25s ease-in forwards}
+@keyframes bh-cs-pull{to{transform:scale(.55);opacity:.2;filter:blur(1px)}}
+.bh-cs-scene[data-state="suck"] .bh-cs-pad{animation:bh-cs-padout 1s ease-in forwards}
+@keyframes bh-cs-padout{to{transform:translateX(-50%) scale(.3);opacity:0}}
+/* durante a roleta: buraco negro pequeno girando no lugar da maleta */
+.bh-cs-scene[data-state="spin"] .bh-cs-crate,.bh-cs-scene[data-state="won"] .bh-cs-crate{display:none}
+.bh-cs-scene[data-state="spin"] .bh-cs-pad,.bh-cs-scene[data-state="won"] .bh-cs-pad{opacity:0}
+.bh-cs-scene[data-state="spin"] .bh-cs-hole{opacity:1;transform:translate(-50%,-50%) scale(.62)}
+.bh-cs-scene[data-state="spin"] .bh-cs-hole-disk{animation-duration:.7s}
+.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:17rem}
+/* prêmio: implosão + flash + onda + faíscas */
+.bh-cs-scene[data-state="won"] .bh-cs-hole{display:none}
+.bh-cs-scene[data-state="won"] .bh-cs-stage{min-height:0;flex:0 0 0;padding:0}
+.bh-cs-fx{position:absolute;inset:0;z-index:3;pointer-events:none}
+.bh-cs-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#fff,color-mix(in srgb,var(--rc,#fff) 70%,transparent) 30%,transparent 65%);opacity:0}
+.bh-cs-wave{position:absolute;left:50%;top:50%;width:12rem;height:12rem;margin:-6rem 0 0 -6rem;border-radius:50%;border:6px solid var(--rc,#fff);opacity:0;box-shadow:0 0 30px var(--rc,#fff),inset 0 0 30px var(--rc,#fff)}
+.bh-cs-parts{position:absolute;left:50%;top:50%}
+.bh-cs-parts i{position:absolute;width:8px;height:8px;margin:-4px;border-radius:2px;background:var(--rc,#fff);box-shadow:0 0 10px var(--rc,#fff);opacity:0;transform:rotate(45deg) scale(var(--s,1))}
+.bh-cs-scene.is-fx .bh-cs-flash{animation:bh-cs-flash .7s ease-out}
+.bh-cs-scene.is-fx .bh-cs-wave{animation:bh-cs-wave 1s cubic-bezier(.1,.7,.3,1)}
+.bh-cs-scene.is-fx .bh-cs-wave--2{animation-delay:.15s}
+.bh-cs-scene.is-fx .bh-cs-parts i{animation:bh-cs-spark var(--t,1s) cubic-bezier(.1,.7,.3,1) forwards}
+@keyframes bh-cs-flash{0%{opacity:1}100%{opacity:0}}
+@keyframes bh-cs-wave{0%{opacity:1;transform:scale(.1)}100%{opacity:0;transform:scale(7)}}
+@keyframes bh-cs-spark{0%{opacity:1;transform:translate(0,0) rotate(45deg) scale(var(--s))}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(225deg) scale(0)}}
+.bh-cs-scene[data-state="won"] .bh-cs-win-tile{animation:bh-cs-born .7s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bh-cs-born{0%{transform:scale(0) rotate(-200deg);filter:brightness(4)}60%{filter:brightness(1.6)}100%{transform:none}}
+.bh-cs-scene[data-state="won"][data-rar="l"] .bh-cs-win-tile,.bh-cs-scene[data-state="won"][data-rar="x"] .bh-cs-win-tile{animation:bh-cs-born .9s cubic-bezier(.2,1.6,.4,1),bh-cs-float 3s 1s ease-in-out infinite}
+@keyframes bh-cs-float{50%{transform:translateY(-8px)}}
+.bh-cs-track .bh-it.is-win .bh-it-art{transition:box-shadow .3s}
+/* ---- Airdrop (dono, 2026-12-07): vitrine com a caixa escolhida em cima (o que pode vir + chances) e as 5 embaixo, sem preço ---- */
+.bh-ad{display:block;width:100%;height:auto;overflow:visible}
+.bh-ad-sway{transform-box:view-box;transform-origin:100px 20px;animation:bh-ad-sway 3s ease-in-out infinite}
+@keyframes bh-ad-sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.bh-ad-beacon{animation:bh-ad-blink 1.2s steps(2,jump-none) infinite}
+@keyframes bh-ad-blink{50%{opacity:.1}}
+.bh-adh{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);gap:1.6rem;align-items:center;padding:1.4rem 1.6rem;border-radius:1.5rem;
+  border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:radial-gradient(45% 70% at 22% 50%,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%),linear-gradient(180deg,#0b0818,#030207)}
+.bh-adh[hidden]{display:none}
+.bh-adh-art{max-width:22rem;justify-self:center;width:100%}
+.bh-adh-info{display:flex;flex-direction:column;gap:.7rem;min-width:0}
+.bh .bh-adh h4{margin:0;font-size:clamp(1.6rem,2.6vw,2.4rem);font-weight:900;font-stretch:118%;line-height:1}
+.bh-adh-odds{display:flex;flex-wrap:wrap;gap:.9rem}
+.bh-adh-odds b{color:#fff}
+.bh-adh-items{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.6rem}
+.bh-adh:not(.is-all) .bh-adh-it.is-extra{display:none}
+.bh-adh-all{align-self:flex-start;min-height:2.2rem;padding:0;border:0;background:none;color:var(--hi);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.bh-adh-all:hover{color:#fff}
+.bh-adh-all.is-none{color:#8b7fb0;text-decoration:none;cursor:default;font-weight:600;display:inline-flex;align-items:center}
+.bh-adh-all:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.bh-adh-it{position:relative}
+.bh-adh-it>em{position:absolute;top:.35rem;right:.35rem;padding:.05rem .4rem;border-radius:999px;background:rgba(5,3,10,.8);color:#fff;font-style:normal;font-size:.66rem;font-weight:900}
+.bh-adh-go{width:auto;align-self:flex-start;min-width:14rem;margin-top:.3rem}
+.bh-adts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8rem;margin:0;padding:0;list-style:none}
+.bh-adt{width:100%;display:flex;flex-direction:column;align-items:center;gap:.4rem;padding:.9rem .6rem 1rem;border-radius:1.2rem;cursor:pointer;font:inherit;color:#fff;
+  border:1.5px solid var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 40%,transparent),var(--dk) 55%,#0b0716);opacity:.7;transition:opacity .2s,transform .2s,box-shadow .2s}
+.bh-adt .bh-ad{width:min(9rem,90%)}
+.bh-adt b{font-size:.95rem;color:var(--hi)}
+.bh-adt:hover{opacity:1;transform:translateY(-3px)}
+.bh-adt[aria-pressed="true"]{opacity:1;box-shadow:0 0 0 2px var(--hi),0 18px 40px -16px var(--c)}
+.bh-adt:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.bh-cs-crate{width:min(20rem,50vw,calc(100vh - 31rem));margin-top:4.5rem}
+@media (max-width:900px){.bh-adh-items{grid-template-columns:repeat(3,minmax(0,1fr))}.bh-adh{grid-template-columns:1fr}.bh-adts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* itens de Aparência e vale nos tiles dos Airdrops (dono, 2026-12-08) */
+.bh-it-art{isolation:isolate}
+.bh-it-art>.bh-look-fundo{z-index:0}
+.bh-it-av{position:relative;display:inline-block;width:42%;aspect-ratio:1;border-radius:50%}
+.bh-it-av img{display:block;width:100%;height:100%;border-radius:50%;border:3px solid #a78bfa;background:#120d1f;object-fit:cover}
+.bh-it-nome{font-weight:900;font-size:1.25rem;font-stretch:120%;letter-spacing:.02em}
+.bh-it-vale{display:flex;flex-direction:column;align-items:center;justify-content:center;width:86%;height:58%;border-radius:8px;background:linear-gradient(135deg,#fde68a,#f59e0b);color:#1a1203;
+  -webkit-mask:radial-gradient(circle at 0 50%,transparent 7px,#000 8px),radial-gradient(circle at 100% 50%,transparent 7px,#000 8px);-webkit-mask-composite:source-in;mask:radial-gradient(circle at 0 50%,transparent 7px,#000 8px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 7px,#000 8px) right/51% 100% no-repeat;box-shadow:0 6px 18px -6px #f59e0b}
+.bh-it-vale small{font-size:.4rem;font-weight:900;letter-spacing:.02em;white-space:nowrap}
+.bh-it-vale b{font-size:1.1rem;line-height:1}
+.bh-it-ex{position:absolute;left:.3rem;bottom:.35rem;z-index:2;padding:.05rem .35rem;border-radius:4px;background:rgba(250,204,21,.92);color:#1a1203;font-size:.5rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.bh-cs-win-tile .bh-it-nome{font-size:2.4rem}
+
+/* Fontes dos Airdrops (dono, 2026-12-08, modelo 8): Audiowide nos títulos, Sora nos textos */
+@font-face{font-family:"BH Audiowide";src:url("/fonts/overlay/audiowide.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"BH Sora";src:url("/fonts/sora-latin.woff2") format("woff2");font-weight:100 800;font-display:swap}
+.bh-bxs,.bh-cs{font-family:"BH Sora",system-ui,sans-serif}
+.bh .bh-adh h4,.bh-adh .bh-bx-tag,.bh-adt b,.bh-adh-go,.bh-adh-odds b,.bh-adh-it em,.bh-adh .bh-it b,.bh .bh-cs-head h2,.bh-cs-open b,.bh-cs-win-r,.bh-cs-win-tile .bh-it b,.bh-adh-all{font-family:"BH Audiowide","BH Sora",system-ui,sans-serif;font-weight:400}
+.bh .bh-adh h4{font-size:clamp(1.8rem,2.8vw,2.6rem);font-stretch:normal;letter-spacing:.01em;line-height:1.05;background:linear-gradient(90deg,var(--hi),#fff,var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bh-adh .bh-bx-tag{letter-spacing:.3em}
+.bh-adh .bh-it b{font-size:.72rem}
+.bh-adh-odds b{font-weight:400}
+.bh-adt b{font-size:1rem}
+
+/* Airdrop em imagem (teste do cofre do ChatGPT). A cor da raridade vem de filtro sobre a arte dourada. */
+.bh-ad--img{position:relative;aspect-ratio:1}
+.bh-ad--img::before{content:"";position:absolute;inset:12% 8% 0;border-radius:50%;background:radial-gradient(closest-side,var(--c),transparent);opacity:.45;filter:blur(18px)}
+.bh-ad--img .bh-ad-sway{position:relative;display:block;transform-origin:50% 8%}
+.bh-ad--img img{display:block;width:100%;height:auto;filter:drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-bx--comum .bh-ad--img img{filter:grayscale(1) brightness(1.15) contrast(1.05) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-bx--incomum .bh-ad--img img{filter:hue-rotate(95deg) saturate(1.1) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-bx--rara .bh-ad--img img{filter:hue-rotate(185deg) saturate(1.2) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-bx--epica .bh-ad--img img{filter:hue-rotate(235deg) saturate(1.1) drop-shadow(0 0 10px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-cs-crate .bh-ad--img{width:78%;margin:2.5rem auto 0}
+.bh-ad--img picture{display:block}
+
+/* ===== Abertura do airdrop (dono, 2026-12-08): fundo "tempestade" em queda infinita + zoom no cofre + prêmio abrindo dentro do cofre ===== */
+.bh-cs-scene{isolation:isolate;background:#0b0716}
+.bh-cs-scene.bh-bx--comum{--c:#6b7280;--hi:#e5e7eb}.bh-cs-scene.bh-bx--incomum{--c:#16a34a;--hi:#86efac}.bh-cs-scene.bh-bx--rara{--c:#2563eb;--hi:#93c5fd}
+.bh-cs-scene.bh-bx--epica{--c:#9333ea;--hi:#e9d5ff}.bh-cs-scene.bh-bx--lendaria{--c:#d97706;--hi:#fde68a}
+.bh-fx{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bh-fx::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(180deg,transparent,rgba(5,3,10,.85) 30%,#05030a)}
+.bh-fx i{position:absolute;display:block}
+.bh-fx .bh-fx-sky{inset:0;background:radial-gradient(60% 45% at 50% 35%,color-mix(in srgb,var(--c) 22%,transparent),transparent 70%),linear-gradient(180deg,#0b0716,#1e1b4b 55%,#312e81)}
+.bh-fx .bh-fx-cl{top:100%;border-radius:50%;background:radial-gradient(closest-side,#4c1d95,#1e1b4b00);opacity:.9;filter:blur(16px);animation:bh-fx-up 3s linear infinite}
+.bh-fx .bh-fx-rain{top:100%;width:1px;height:70px;background:linear-gradient(#c4b5fdcc,transparent);animation:bh-fx-up .45s linear infinite}
+@keyframes bh-fx-up{to{transform:translateY(calc(-100vh - 100%))}}
+.bh-fx .bh-fx-flash{inset:0;background:#e9d5ff;opacity:0;animation:bh-fx-lt 4.2s linear infinite}
+.bh-fx .bh-fx-bolt{left:16%;top:0;width:140px;height:55%;background:linear-gradient(#fff,#c4b5fd);clip-path:polygon(55% 0,35% 42%,55% 42%,25% 100%,70% 34%,48% 34%,70% 0);filter:drop-shadow(0 0 12px #c4b5fd);opacity:0;animation:bh-fx-lt 4.2s linear infinite}
+@keyframes bh-fx-lt{0%,39%,47%,100%{opacity:0}40%{opacity:.85}41%{opacity:.1}43%{opacity:.7}46%{opacity:.05}}
+/* paraquedas e cofre em camadas (mesma imagem recortada) */
+.bh-ad--split .bh-ad-sway{position:relative}
+.bh-ad--split .bh-ad-top{display:block;-webkit-mask-image:linear-gradient(#000 45%,transparent 53%);mask-image:linear-gradient(#000 45%,transparent 53%);transform-origin:50% 45%}
+.bh-ad--split .bh-ad-bot{position:absolute;inset:0;display:block;-webkit-mask-image:linear-gradient(transparent 45%,#000 53%);mask-image:linear-gradient(transparent 45%,#000 53%);transform-origin:50% 74%}
+.bh-ad--split>i{position:absolute;display:block;pointer-events:none;opacity:0}
+/* caindo: sobe e desce de leve e o paraquedas tremula com o vento */
+.bh-cs-scene[data-state="idle"] .bh-ad--split{animation:bh-fall 2.6s ease-in-out infinite}
+@keyframes bh-fall{0%,100%{transform:translateY(-10px)}50%{transform:translateY(10px)}}
+.bh-cs-scene[data-state="idle"] .bh-ad--split .bh-ad-top{animation:bh-flut .18s ease-in-out infinite alternate}
+@keyframes bh-flut{to{transform:scale(1.015,.988)}}
+/* abrir (0,3 s): o airdrop inteiro (com paraquedas) vai para o centro e o volante começa a girar com a roleta */
+.bh-cs-scene[data-state="suck"] .bh-cs-crate{animation:bh-o-fade .3s ease-in forwards}
+@keyframes bh-o-fade{to{opacity:0;transform:scale(.96)}}
+.bh-cs-scene[data-state="spin"] .bh-cs-stage{min-height:19rem}
+
+.bh-cs-scene.is-fx .bh-cs-flash{animation-delay:0s}
+
+.bh-cs-scene[data-state="suck"] .bh-cs-stage{align-items:center}
+
+/* durante a roleta: o cofre fica no centro e o volante gira junto com a roleta (JS), brilhando mais quanto mais rápido */
+.bh-cs-sv{display:none;position:absolute;left:50%;top:50%;width:19rem;margin:-9.5rem 0 0 -9.5rem;pointer-events:none;--v:1}
+.bh-cs-sv-sw{position:relative;display:block;isolation:isolate;transform-origin:50% 8%;animation:bh-sv-sway 3s ease-in-out infinite}
+@keyframes bh-sv-sway{0%,100%{transform:rotate(-4deg) translateY(-6px)}50%{transform:rotate(4deg) translateY(6px)}}
+.bh-cs-sv-base{display:block}.bh-cs-sv-wheel{position:absolute;inset:0}
+.bh-cs-scene[data-state="spin"] .bh-cs-sv:not([hidden]){display:block;transform-origin:50.1% 75%;animation:bh-sv-in .45s cubic-bezier(.2,.8,.3,1) both}
+@keyframes bh-sv-in{from{transform:scale(.94);opacity:0}}
+/* prêmio caiu: zoom no cofre, treme e estoura */
+.bh-cs-reel{transition:opacity .35s}
+.bh-cs-scene.is-open .bh-cs-reel{opacity:0}
+.bh-cs-scene.is-open .bh-cs-sv:not([hidden]){animation:bh-sv-zoom 1.25s cubic-bezier(.4,0,.6,1) forwards}
+@keyframes bh-sv-zoom{0%{transform:none}55%{transform:translateY(-20%) scale(2.1)}62%{transform:translateY(-20%) scale(2.1) translateX(-1.5%)}66%{transform:translateY(-20%) scale(2.12) translateX(1.5%)}
+  70%{transform:translateY(-20%) scale(2.14) translateX(-2%);filter:brightness(1.6)}74%{transform:translateY(-20%) scale(2.16) translateX(2%)}80%{transform:translateY(-20%) scale(2.2);filter:brightness(2.4)}
+  100%{transform:translateY(-20%) scale(3.2);filter:brightness(7) blur(6px);opacity:0}}
+.bh-cs-scene.is-open .bh-cs-sv-ring{animation-duration:2s}
+.bh-cs-sv .bh-ad--img::before{display:none}
+.bh-cs-sv picture{display:block}.bh-cs-sv-wheel picture{transform-origin:50.1% 75%;clip-path:circle(17.8% at 50.1% 75%)}
+/* prêmio chegando: o volante gira devagar destrancando e o brilho cresce */
+.bh-cs-sv{--v:0}
+.bh-cs-sv-ring,.bh-cs-sv-glow,.bh-cs-sv img{transition:opacity 2.5s,filter 2.5s}
+.bh-cs-scene.is-unlock .bh-cs-sv{--v:.7}
+.bh-cs-scene.is-unlock .bh-cs-sv-wheel picture{animation:bh-sv-unlock 3s cubic-bezier(.5,0,.6,1) forwards}
+@keyframes bh-sv-unlock{to{transform:rotate(140deg)}}
+.bh-cs-scene.is-open .bh-cs-sv{--v:1}
+.bh-cs-scene.is-open .bh-cs-sv-wheel picture{animation:bh-sv-unlock2 1s .1s cubic-bezier(.5,0,.3,1) both}
+@keyframes bh-sv-unlock2{from{transform:rotate(140deg)}to{transform:rotate(420deg)}}
+/* cor da raridade também no cofre da roleta (antes ficava sempre dourado) */
+.bh-cs-sv{--tf:saturate(1)}
+.bh-cs-sv.bh-bx--comum{--tf:grayscale(1) brightness(1.15) contrast(1.05)}.bh-cs-sv.bh-bx--incomum{--tf:hue-rotate(95deg) saturate(1.1)}
+.bh-cs-sv.bh-bx--rara{--tf:hue-rotate(185deg) saturate(1.2)}.bh-cs-sv.bh-bx--epica{--tf:hue-rotate(235deg) saturate(1.1)}
+.bh-cs-sv .bh-ad--img img{filter:var(--tf) drop-shadow(0 0 8px var(--c)) drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+.bh-cs-scene.is-unlock .bh-cs-sv .bh-ad--img img{animation:bh-sv-pulse .7s ease-in-out infinite alternate}
+@keyframes bh-sv-pulse{from{filter:var(--tf) drop-shadow(0 0 6px var(--c)) brightness(1)}to{filter:var(--tf) drop-shadow(0 0 22px var(--hi)) brightness(1.25)}}
+.bh-cs-sv-ring,.bh-cs-sv-glow{position:absolute;left:50.1%;top:75%;border-radius:50%;pointer-events:none}
+.bh-cs-sv-glow{display:none}
+.bh-cs-sv-ring{width:22rem;height:22rem;margin:-11rem 0 0 -11rem;z-index:-1;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--hi) 75%,transparent) 0 3deg,transparent 3deg 18deg);-webkit-mask:radial-gradient(closest-side,transparent 38%,#000 46%,transparent 92%);mask:radial-gradient(closest-side,transparent 38%,#000 46%,transparent 92%);filter:blur(1.5px);animation:bh-sv-rot 9s linear infinite;opacity:var(--v)}
+@keyframes bh-sv-rot{to{transform:rotate(-360deg)}}

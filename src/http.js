@@ -80,7 +80,7 @@ function tooMany(res,limit,isApi,isGuildAjax=false){
 const VISITOR_PAGES=new Set(["/","/campeonatos","/loja","/guildas","/ranking"]);
 // /c/CODIGO: link de convite do programa de afiliados (só guarda o código num cookie e leva ao início).
 // /hh/CODIGO: link do afiliado HH (Hermes + Hidra): guarda o código para a loja preencher sozinha (2026-12-06).
-const VISITOR_PATTERNS=[/^\/c\/[A-Za-z0-9]{6}(?:\/qr\.(?:svg|png))?$/,/^\/hh\/@?[A-Za-z0-9_.]{3,20}$/,/^\/jogo\/[a-z0-9-]{1,40}(?:\/guildas)?$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png)|\/cartao\.png)?$/,/^\/torneio\/\d{1,15}$/,/^\/@[A-Za-z0-9_.]{3,20}(?:\/(?:ir\/[A-Za-z0-9]{1,12}|qr\.(?:svg|png)|cartao\.png))?$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/,/^\/overlay\/(?:divulgacao|cena)$/];
+const VISITOR_PATTERNS=[/^\/c\/[A-Za-z0-9]{6}(?:\/qr\.(?:svg|png))?$/,/^\/hh\/@?[A-Za-z0-9_.]{3,20}$/,/^\/jogo\/[a-z0-9-]{1,40}(?:\/(?:guildas|campeonatos))?$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png)|\/cartao\.png)?$/,/^\/torneio\/\d{1,15}$/,/^\/@[A-Za-z0-9_.]{3,20}(?:\/(?:ir\/[A-Za-z0-9]{1,12}|qr\.(?:svg|png)|cartao\.png))?$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/,/^\/overlay\/(?:divulgacao|cena)$/];
 const visitorCanRead=path=>VISITOR_PAGES.has(path)||VISITOR_PATTERNS.some(pattern=>pattern.test(path));
 async function route(req,res,u,current) {
   const method=req.method;
@@ -253,6 +253,8 @@ function createHttp() {
   let lastPurge=0;
   const clear=setInterval(()=>{
     store.expirePending();
+    // Sala do time: quem não confirmou presença até 5 min antes sai da chave (dono, 2026-12-10).
+    try{const gone=require("./squads").sweepNoShows();if(gone.length)console.info("[SALA] times sem presença removidos:",gone.join(", "));}catch(error){console.error("[SALA] presença:",error.message);}
     // Uma vez por hora: campeonatos encerrados há mais de 7 dias saem do banco (fica o registro leve).
     if(Date.now()-lastPurge>3600000){lastPurge=Date.now();try{const gone=store.purgeFinishedTournaments();if(gone.length)console.info("[ARQUIVO] campeonatos apagados:",gone.join(", "));}catch(error){console.error("[ARQUIVO]",error.message);}
       // Chat: mensagens com mais de 90 dias saem; convites de guilda vencidos e silêncios acabados também.

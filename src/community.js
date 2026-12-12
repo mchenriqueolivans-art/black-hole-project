@@ -380,6 +380,72 @@ function guildsFor(discordId) {
     FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id
     WHERE m.discord_id=? ORDER BY m.joined_at DESC`,discordId);
 }
+function guildGames(guildId){
+  return store.all("SELECT game_id FROM guild_games WHERE guild_id=? AND active=1 ORDER BY game_id",Number(guildId)).map(r=>r.game_id);
+}
+function guildsForGame(discordId,gameId){
+  const id=games.requireGame(gameId,{allowLegacy:true});
+  return guildsFor(discordId).filter(g=>store.row(`SELECT 1 x FROM guild_games gg
+    WHERE gg.guild_id=? AND gg.game_id=? AND gg.active=1 AND (?=1 OR EXISTS
+      (SELECT 1 FROM guild_member_games mg WHERE mg.guild_id=gg.guild_id AND mg.game_id=gg.game_id AND mg.discord_id=?))`,g.id,id,g.owner_discord_id===String(discordId)?1:0,String(discordId)));
+}
+function memberGames(guildId,userId){
+  return store.all("SELECT mg.game_id FROM guild_member_games mg JOIN guild_games gg ON gg.guild_id=mg.guild_id AND gg.game_id=mg.game_id WHERE mg.guild_id=? AND mg.discord_id=? AND gg.active=1 ORDER BY mg.game_id",Number(guildId),String(userId)).map(r=>r.game_id);
+}
+function setGuildGames(guildId,ownerId,gameIds){
+  const g=guild(guildId);
+  if(!g||g.owner_discord_id!==String(ownerId))throw new Error("Só o líder escolhe os jogos representados pela guilda.");
+  const selected=[...new Set((Array.isArray(gameIds)?gameIds:[]).map(id=>games.requireGame(id,{allowLegacy:id===g.game_id})))];
+  if(!selected.includes(g.game_id))throw new Error("Mantenha o jogo principal da guilda selecionado.");
+  if(selected.some(id=>GUILDS_SOON.has(id)))throw new Error("Esse jogo ainda não está disponível para guildas.");
+  return store.tx(()=>{
+    for(const id of selected){
+      if(store.row(`SELECT 1 x FROM guild_games gg JOIN esports_guilds other ON other.id=gg.guild_id
+        WHERE gg.game_id=? AND gg.active=1 AND gg.guild_id<>? AND other.tag=? COLLATE NOCASE`,id,g.id,g.tag))
+        throw new Error("Já existe outra guilda com esta TAG neste jogo.");
+      if(store.row(`SELECT 1 x FROM esports_guilds other JOIN guild_games gg ON gg.guild_id=other.id
+        WHERE other.owner_discord_id=? AND other.id<>? AND gg.game_id=? AND gg.active=1`,String(ownerId),g.id,id))
+        throw new Error("Você já lidera outra guilda neste jogo.");
+    }
+    const removing=guildGames(g.id).filter(id=>!selected.includes(id));
+    if(removing.length&&store.row(`SELECT 1 x FROM registrations r JOIN tournaments t ON t.id=r.tournament_id
+      WHERE r.esports_guild_id=? AND r.status IN ('pending','confirmed') AND t.status NOT IN ('finished','cancelled') LIMIT 1`,g.id))
+      throw new Error("Finalize as inscrições em andamento antes de remover um jogo da guilda.");
+    for(const id of selected){store.run("INSERT OR IGNORE INTO guild_games(guild_id,game_id) VALUES(?,?)",g.id,id);store.run("UPDATE guild_games SET active=1 WHERE guild_id=? AND game_id=?",g.id,id);}
+    store.run("UPDATE guild_games SET active=0 WHERE guild_id=? AND game_id<>?",g.id,g.game_id);
+    for(const id of selected)store.run("UPDATE guild_games SET active=1 WHERE guild_id=? AND game_id=?",g.id,id);
+    for(const id of selected)store.run("INSERT OR IGNORE INTO guild_member_games(guild_id,discord_id,game_id) VALUES(?,?,?)",g.id,g.owner_discord_id,id);
+    store.audit("esports.guild.games",g.id,String(ownerId),selected.join(","));
+    return selected;
+  });
+}
+function setGuildMemberGames(guildId,actorId,targetId,gameIds){
+  const g=guild(guildId);
+  if(!g)throw new Error("Guilda inexistente.");
+  if(!require("./guild-teams").canManage(g,actorId))throw new Error("Só o líder e os sublíderes organizam os jogos dos integrantes.");
+  targetId=String(targetId||"");
+  if(!member(g.id,targetId))throw new Error("Jogador não faz parte desta guilda.");
+  const selected=[...new Set((Array.isArray(gameIds)?gameIds:[]).map(id=>games.requireGame(id)))];
+  if(selected.some(id=>GUILDS_SOON.has(id)))throw new Error("Esse jogo ainda não está disponível para guildas.");
+  return store.tx(()=>{
+    for(const id of selected){
+      if(!guildGames(g.id).includes(id))throw new Error("Ative esse jogo nas configurações da guilda antes de escalar jogadores.");
+      if(store.row(`SELECT 1 x FROM esports_guild_members m JOIN guild_games gg ON gg.guild_id=m.guild_id
+        WHERE m.discord_id=? AND m.role='owner' AND m.guild_id<>? AND gg.game_id=? AND gg.active=1`,g.owner_discord_id,g.id,id))
+        throw new Error("O líder já possui outra guilda neste jogo.");
+      if(targetId!==g.owner_discord_id&&store.row(`SELECT 1 x FROM guild_member_games mg JOIN esports_guild_members m
+        ON m.guild_id=mg.guild_id AND m.discord_id=mg.discord_id
+        JOIN guild_games gg ON gg.guild_id=mg.guild_id AND gg.game_id=mg.game_id
+        WHERE mg.discord_id=? AND mg.guild_id<>? AND mg.game_id=? AND gg.active=1 AND m.role='member'`,targetId,g.id,id))
+        throw new Error("Este jogador já representa outra guilda neste jogo.");
+    }
+    store.run("DELETE FROM guild_member_games WHERE guild_id=? AND discord_id=?",g.id,targetId);
+    for(const id of selected)store.run("INSERT INTO guild_member_games(guild_id,discord_id,game_id) VALUES(?,?,?)",g.id,targetId,id);
+    for(const id of guildGames(g.id))store.run("INSERT OR IGNORE INTO guild_member_games(guild_id,discord_id,game_id) VALUES(?,?,?)",g.id,g.owner_discord_id,id);
+    store.audit("esports.guild.member.games",g.id,String(actorId),targetId+":"+selected.join(","));
+    return selected;
+  });
+}
 /**
  * Guildas de um jogo, da que mais venceu para a que menos venceu. "Vitórias" = quedas
  * vencidas em campeonatos homologados (arquivo leve). 'search' procura por nome ou TAG.
@@ -389,12 +455,12 @@ function guildsByGame(gameId,{search="",limit=48}={}){
   const term=semDirecao(search).replace(/[\u0000-\u001f]+/g," ").trim().slice(0,40);
   const like="%"+term.replace(/[\\%_]/g,ch=>"\\"+ch)+"%";
   const idTerm=/^#?\d{1,9}$/.test(term)?Number(term.replace("#","")):-1;
-  return store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,g.logo_url,g.owner_discord_id,
+  return store.all(`SELECT g.id,g.name,g.tag,gg.game_id,g.description,g.logo_url,g.owner_discord_id,
     a.display_name owner_name,
-    (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count,
-    (SELECT COALESCE(SUM(t.wins),0) FROM tournament_archive_teams t WHERE t.guild_id=g.id) wins
-    FROM esports_guilds g JOIN user_accounts a ON a.discord_id=g.owner_discord_id
-    WHERE g.game_id=? AND (?='' OR g.id=? OR g.name LIKE ? ESCAPE '\\' OR g.tag LIKE ? ESCAPE '\\')
+    (SELECT COUNT(*) FROM guild_member_games mg WHERE mg.guild_id=g.id AND mg.game_id=gg.game_id) member_count,
+    (SELECT COALESCE(SUM(t.wins),0) FROM tournament_archive_teams t JOIN tournament_archive ar ON ar.id=t.archive_id WHERE t.guild_id=g.id AND ar.game_id=gg.game_id) wins
+    FROM esports_guilds g JOIN guild_games gg ON gg.guild_id=g.id JOIN user_accounts a ON a.discord_id=g.owner_discord_id
+    WHERE gg.game_id=? AND gg.active=1 AND (?='' OR g.id=? OR g.name LIKE ? ESCAPE '\\' OR g.tag LIKE ? ESCAPE '\\')
     ORDER BY wins DESC,member_count DESC,g.id ASC LIMIT ?`,selected,term,idTerm,like,like,Math.min(48,Math.max(1,Number(limit)||48)));
 }
 /**
@@ -407,9 +473,9 @@ function guildsGroupedByGame({includeLegacy=false}={}){
   const ids=games.GAMES.map(game=>game.id);
   if(includeLegacy) ids.push(games.LEGACY.id);
   const grouped=Object.fromEntries(ids.map(id=>[id,[]]));
-  const rows=store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.description,g.logo_url,
-    (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count
-    FROM esports_guilds g ORDER BY member_count DESC,g.id DESC`);
+  const rows=store.all(`SELECT g.id,g.name,g.tag,gg.game_id,g.description,g.logo_url,
+    (SELECT COUNT(*) FROM guild_member_games mg WHERE mg.guild_id=g.id AND mg.game_id=gg.game_id) member_count
+    FROM esports_guilds g JOIN guild_games gg ON gg.guild_id=g.id AND gg.active=1 ORDER BY member_count DESC,g.id DESC`);
   for(const row of rows) if(Object.hasOwn(grouped,row.game_id)) grouped[row.game_id].push(row);
   return grouped;
 }
@@ -421,10 +487,35 @@ function featuredBhlMembers(){
   if(!guild)return [];
   return guildMembers(guild.id).slice(0,8);
 }
+// Foto e apelido do perfil competitivo em cada cartão. A escolha do perfil é feita aqui no JS: o SQLite do
+// Node 22.13 (o do servidor) não aceita a subconsulta correlacionada dentro do LEFT JOIN (2026-12-11).
+const ORDER_MEMBERS="CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 WHEN m.member_group='code_vibe' THEN 2 WHEN m.member_group='streamer' THEN 3 ELSE 4 END,a.display_name";
+function withProfile(rows,rank){
+  if(!rows.length)return rows;
+  const ids=[...new Set(rows.map(r=>r.discord_id))];
+  const all=store.all(`SELECT discord_id,game_id,nickname,photo_url FROM player_profiles WHERE discord_id IN (${ids.map(()=>"?").join(",")})`,...ids);
+  const by=new Map();for(const p of all){if(!by.has(p.discord_id))by.set(p.discord_id,[]);by.get(p.discord_id).push(p);}
+  return rows.map(r=>{
+    const list=(by.get(r.discord_id)||[]).slice().sort((x,y)=>rank(r,x)-rank(r,y)||String(x.game_id).localeCompare(String(y.game_id)));
+    const p=list[0];
+    return {...r,profile_nickname:p?p.nickname:null,profile_photo_url:p?p.photo_url:null,profile_game_id:p?p.game_id:null};
+  });
+}
 function guildMembers(guildId) {
-  return store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,m.member_group,a.discord_id,a.display_name,a.username,a.avatar_hash,a.game_name
+  const rows=store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,m.member_group,a.discord_id,a.display_name,a.username,a.avatar_hash,a.game_name,g.game_id guild_game_id
     FROM esports_guild_members m JOIN user_accounts a ON a.discord_id=m.discord_id
-    WHERE m.guild_id=? ORDER BY CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 WHEN m.member_group='code_vibe' THEN 2 WHEN m.member_group='streamer' THEN 3 ELSE 4 END,a.display_name`,guildId);
+    JOIN esports_guilds g ON g.id=m.guild_id
+    WHERE m.guild_id=? ORDER BY ${ORDER_MEMBERS}`,guildId);
+  const mine=new Set(store.all("SELECT discord_id||'|'||game_id k FROM guild_member_games WHERE guild_id=?",guildId).map(x=>x.k));
+  return withProfile(rows,(r,p)=>p.game_id===r.guild_game_id?0:mine.has(r.discord_id+"|"+p.game_id)?1:2).map(({guild_game_id,...r})=>r);
+}
+function guildMembersByGame(guildId,gameId){
+  const id=games.requireGame(gameId,{allowLegacy:true});
+  const rows=store.all(`SELECT m.role,m.joined_at,m.custom_role,m.is_staff,m.member_group,a.discord_id,a.display_name,a.username,a.avatar_hash
+    FROM guild_member_games mg JOIN esports_guild_members m ON m.guild_id=mg.guild_id AND m.discord_id=mg.discord_id
+    JOIN user_accounts a ON a.discord_id=m.discord_id
+    WHERE mg.guild_id=? AND mg.game_id=? ORDER BY CASE WHEN m.role='owner' THEN 0 WHEN m.is_staff=1 THEN 1 ELSE 2 END,a.display_name`,Number(guildId),id);
+  return withProfile(rows,(r,p)=>p.game_id===id?0:1);
 }
 function member(guildId,userId) {
   return store.row("SELECT role,custom_role,is_staff,member_group FROM esports_guild_members WHERE guild_id=? AND discord_id=?",Number(guildId),userId);
@@ -444,9 +535,11 @@ function guildLogo(g){
 const GUILDS_SOON=new Set(["gta-vi"]);
 // Regra do dono (2026-11-20, ajustada no mesmo dia): UMA guilda POR JOGO. O jogador pode ter
 // guilda em jogos diferentes; no mesmo jogo, sai da atual antes de entrar em outra ou criar.
-const inGuildOfGame=(discordId,gameId)=>store.row("SELECT COUNT(*) n FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id WHERE m.discord_id=? AND g.game_id=?",String(discordId),String(gameId)).n>0;
+const inGuildOfGame=(discordId,gameId)=>leadsGuildOfGame(discordId,gameId)||joinedGuildOfGame(discordId,gameId);
 // Regra do dono (2026-12-01, 23:30): em cada jogo a pessoa pode LIDERAR 1 guilda e PARTICIPAR de outra.
-const roleCount=(discordId,gameId,role)=>store.row("SELECT COUNT(*) n FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id WHERE m.discord_id=? AND g.game_id=? AND m.role=?",String(discordId),String(gameId),role).n;
+const roleCount=(discordId,gameId,role)=>role==="owner"
+  ?store.row("SELECT COUNT(*) n FROM esports_guild_members m JOIN guild_games gg ON gg.guild_id=m.guild_id WHERE m.discord_id=? AND gg.game_id=? AND gg.active=1 AND m.role='owner'",String(discordId),String(gameId)).n
+  :store.row("SELECT COUNT(*) n FROM guild_member_games mg JOIN esports_guild_members m ON m.guild_id=mg.guild_id AND m.discord_id=mg.discord_id JOIN guild_games gg ON gg.guild_id=mg.guild_id AND gg.game_id=mg.game_id WHERE mg.discord_id=? AND mg.game_id=? AND gg.active=1 AND m.role='member'",String(discordId),String(gameId)).n;
 const leadsGuildOfGame=(discordId,gameId)=>roleCount(discordId,gameId,"owner")>0;
 const joinedGuildOfGame=(discordId,gameId)=>roleCount(discordId,gameId,"member")>0;
 const LEAD_MESSAGE="Você já lidera uma guilda deste jogo. Em cada jogo dá para ter 1 guilda sua e participar de outra.";
@@ -606,6 +699,8 @@ function requestJoin(userId,guildId,values={}){
   userId=String(userId||"");
   if(!account(userId))throw new Error("Entre com Discord antes.");
   const nickname=requestText(semDirecao(values.nickname),32),playRole=requestText(semDirecao(values.playRole),32),schedule=requestText(semDirecao(values.schedule),60);
+  const whatsapp=String(values.whatsapp||"").replace(/\D/g,"");
+  if(whatsapp&&(!/^\d{10,15}$/.test(whatsapp)))throw new Error("Informe um WhatsApp válido com DDD.");
   const message=semDirecao(values.message).replace(/\r\n/g,"\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g," ").trim().slice(0,300);
   if(nickname.length<2)throw new Error("Informe seu apelido no jogo (2 a 32 caracteres).");
   return store.tx(()=>{
@@ -624,7 +719,7 @@ function requestJoin(userId,guildId,values={}){
       throw new Error("Seu pedido anterior não foi aceito. Você pode tentar de novo depois de "+JOIN_REQUEST_COOLDOWN_HOURS+" horas.");
     const pending=store.row("SELECT COUNT(*) n FROM esports_guild_join_requests r JOIN esports_guilds g ON g.id=r.guild_id WHERE r.discord_id=? AND r.status='pending'",userId).n;
     if(pending>=JOIN_REQUEST_LIMIT)throw new Error("Você já tem "+JOIN_REQUEST_LIMIT+" pedidos aguardando resposta. Cancele um deles para pedir em outra guilda.");
-    const inserted=store.run("INSERT INTO esports_guild_join_requests(guild_id,discord_id,nickname,play_role,schedule,message) VALUES(?,?,?,?,?,?)",g.id,userId,nickname,playRole,schedule,message);
+    const inserted=store.run("INSERT INTO esports_guild_join_requests(guild_id,discord_id,nickname,play_role,schedule,message,whatsapp) VALUES(?,?,?,?,?,?,?)",g.id,userId,nickname,playRole,schedule,message,whatsapp);
     store.audit("esports.guild.request.created",g.id,userId,"");
     return {id:Number(inserted.lastInsertRowid),guild:g};
   });
@@ -636,9 +731,16 @@ function myJoinRequest(guildId,userId){
 /** Pedidos pendentes, só para o líder, com os dados públicos de quem pediu. */
 function pendingJoinRequests(guildId,ownerId){
   const g=requireGuildOwner(guildId,ownerId);
-  return store.all(`SELECT r.id,r.discord_id,r.nickname,r.play_role,r.schedule,r.message,r.created_at,a.display_name,a.username,a.avatar_hash
+  return store.all(`SELECT r.id,r.discord_id,r.nickname,r.play_role,r.schedule,r.message,r.whatsapp,r.created_at,a.display_name,a.username,a.avatar_hash
     FROM esports_guild_join_requests r JOIN user_accounts a ON a.discord_id=r.discord_id
     WHERE r.guild_id=? AND r.status='pending' ORDER BY r.id LIMIT 100`,g.id);
+}
+/** Membros veem o resumo das candidaturas; o contato fica restrito ao líder. */
+function guildJoinNotifications(guildId,userId){
+  if(!member(Number(guildId),String(userId||"")))throw new Error("Apenas integrantes da guilda podem ver notificações.");
+  return store.all(`SELECT r.id,r.nickname,r.message,r.created_at,a.display_name,a.avatar_hash,r.discord_id
+    FROM esports_guild_join_requests r JOIN user_accounts a ON a.discord_id=r.discord_id
+    WHERE r.guild_id=? AND r.status='pending' ORDER BY r.id DESC LIMIT 100`,Number(guildId));
 }
 function cancelJoinRequest(guildId,userId){
   const done=store.run("UPDATE esports_guild_join_requests SET status='cancelled',decided_at=CURRENT_TIMESTAMP WHERE guild_id=? AND discord_id=? AND status='pending'",Number(guildId),String(userId||""));
@@ -818,16 +920,17 @@ function playerRanking({game="",limit=100}={}) {
  */
 function guildRanking({game="",limit=100}={}) {
   const gameId=typeof game==="string"&&/^[a-z0-9-]{1,40}$/.test(game)?game:"";
-  const rows=store.all(`SELECT g.id,g.name,g.tag,g.game_id,g.logo_url,a.display_name owner_name,
-      (SELECT COUNT(*) FROM esports_guild_members m WHERE m.guild_id=g.id) member_count,
+  const rows=store.all(`SELECT g.id,g.name,g.tag,CASE WHEN ?='' THEN g.game_id ELSE ? END game_id,g.logo_url,a.display_name owner_name,
+      (SELECT COUNT(*) FROM guild_member_games mg WHERE mg.guild_id=g.id AND (?='' OR mg.game_id=?)) member_count,
       COALESCE(s.wins,0) wins,COALESCE(s.titles,0) titles,COALESCE(s.kills,0) kills,COALESCE(s.tournaments,0) tournaments
     FROM esports_guilds g JOIN user_accounts a ON a.discord_id=g.owner_discord_id
     LEFT JOIN (SELECT t.guild_id,SUM(t.wins) wins,SUM(t.kills) kills,COUNT(DISTINCT t.archive_id) tournaments,
         SUM(CASE WHEN t.position=1 THEN 1 ELSE 0 END) titles
-      FROM tournament_archive_teams t WHERE t.guild_id IS NOT NULL GROUP BY t.guild_id) s ON s.guild_id=g.id
-    WHERE g.game_id<>'legacy' AND (?='' OR g.game_id=?)
+      FROM tournament_archive_teams t JOIN tournament_archive ar ON ar.id=t.archive_id
+      WHERE t.guild_id IS NOT NULL AND (?='' OR ar.game_id=?) GROUP BY t.guild_id) s ON s.guild_id=g.id
+    WHERE EXISTS (SELECT 1 FROM guild_games gg WHERE gg.guild_id=g.id AND gg.game_id<>'legacy' AND (?='' OR gg.game_id=?))
     ORDER BY (COALESCE(s.tournaments,0)>0) DESC,COALESCE(s.wins,0) DESC,COALESCE(s.titles,0) DESC,COALESCE(s.kills,0) DESC,g.id ASC
-    LIMIT ?`,gameId,gameId,Math.min(200,Math.max(1,Number(limit)||100)));
+    LIMIT ?`,gameId,gameId,gameId,gameId,gameId,gameId,gameId,gameId,Math.min(200,Math.max(1,Number(limit)||100)));
   return rows.map((row,index)=>({...row,rank:index+1,wins:Number(row.wins),titles:Number(row.titles),kills:Number(row.kills),tournaments:Number(row.tournaments)}));
 }
 function history(discordId,{publicOnly=false,limit=60}={}) {
@@ -912,10 +1015,11 @@ function competitiveRecordsFor(discordId){
 function guildChampionships(guildId){
   const g=guild(guildId);
   if(!g)return [];
-  const regs=store.all(`SELECT r.id registration_id,t.id,t.title,t.starts_at,t.banner_url,t.status
+  const regs=store.all(`SELECT r.id registration_id,t.id,t.title,t.game_id,t.starts_at,t.banner_url,t.status
     FROM registrations r JOIN tournaments t ON t.id=r.tournament_id
-    WHERE r.esports_guild_id=? AND r.status='confirmed' AND t.game_id=?
-    ORDER BY t.starts_at DESC,t.id DESC,r.id`,g.id,g.game_id);
+    WHERE r.esports_guild_id=? AND r.status='confirmed' AND EXISTS
+      (SELECT 1 FROM guild_games gg WHERE gg.guild_id=r.esports_guild_id AND gg.game_id=t.game_id)
+    ORDER BY t.starts_at DESC,t.id DESC,r.id`,g.id);
   const grouped=new Map();
   for(const reg of regs){
     let item=grouped.get(reg.id);
@@ -924,7 +1028,7 @@ function guildChampionships(guildId){
       const table=store.standings(reg.id);
       const hasResults=table.some(s=>Number(s.rounds_played)>0);
       const banner=typeof reg.banner_url==="string"&&/^https:\/\//i.test(reg.banner_url.trim())?reg.banner_url.trim():null;
-      item={id:reg.id,title:reg.title,starts_at:reg.starts_at,banner_url:banner,status:reg.status,
+      item={id:reg.id,title:reg.title,game_id:reg.game_id,starts_at:reg.starts_at,banner_url:banner,status:reg.status,
         totalTeams:table.length,official,placement:null,result:"pendente",table,hasResults};
       grouped.set(reg.id,item);
     }
@@ -934,11 +1038,13 @@ function guildChampionships(guildId){
   const list=[...grouped.values()].map(({table,hasResults,...item})=>({...item,
     result:item.placement===null?"pendente":item.placement===1?"campeao":"derrota"}));
   // Registro leve: marca os que têm ranking guardado e mantém os campeonatos já apagados.
+  const enabled=new Set(guildGames(g.id));
   for(const a of store.archivesForGuild(g.id)){
+    if(!enabled.has(a.game_id))continue;
     const live=list.find(x=>Number(x.id)===Number(a.tournament_id));
     if(live){live.archived=true;live.purged=Boolean(a.purged_at);continue;}
     const position=Number(a.team_position)||null;
-    list.push({id:a.tournament_id,title:a.title,starts_at:a.starts_at,banner_url:null,status:"archived",totalTeams:Number(a.total_teams),official:true,
+    list.push({id:a.tournament_id,title:a.title,game_id:a.game_id,starts_at:a.starts_at,banner_url:null,status:"archived",totalTeams:Number(a.total_teams),official:true,
       placement:position,result:position===null?"pendente":position===1?"campeao":"derrota",archived:true,purged:true});
   }
   list.sort((x,y)=>String(y.starts_at||"").localeCompare(String(x.starts_at||"")));
@@ -1032,6 +1138,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,inGuildOfGame,leadsGuildOfGame,joinedGuildOfGame,clearLookingForGuild,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  revokeAdminSessions,dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildMembers,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  revokeAdminSessions,dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,guildJoinNotifications,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildsForGame,guildGames,setGuildGames,memberGames,setGuildMemberGames,guildMembers,guildMembersByGame,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

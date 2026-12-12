@@ -134,7 +134,8 @@ function colabFail(res,error){
 }
 /** API do cofre colaborativo (/api/cofre/*): chave pessoal no Authorization, sem cookie. */
 async function handleColabApi(req,res,u){
-  if(u.pathname!=="/api/cofre/enviar"&&u.pathname!=="/api/cofre/consulta")return false;
+  if(u.pathname!=="/api/cofre/enviar"&&u.pathname!=="/api/cofre/consulta"&&u.pathname!=="/api/cofre/banco")return false;
+  if(u.pathname==="/api/cofre/banco"){json(res,404,{ok:false,erro:"nao_encontrado"});return true;}
   const C=require("../hidra-colab");
   try{
     const who=C.donoDaChave(req.headers.authorization);
@@ -158,6 +159,7 @@ async function handleColabApi(req,res,u){
 /** Página /hidra/cofre (só quem tem o cargo): enviar arquivos, ver os próprios envios e a chave da API. */
 async function handleColabPage(req,res,u,session){
   const p=u.pathname;
+  if(p==="/hidra/cofre/banco.json"){errorPage(res,404,"Página não encontrada.");return true;}
   const C=require("../hidra-colab");
   const view=require("../../web/components/hidra-colab");
   if(!session){
@@ -196,7 +198,7 @@ async function handleColabPage(req,res,u,session){
 /** /hidra e ações do jogador. O portão do site já exigiu sessão. */
 async function handleMember(req,res,u,session){
   const p=u.pathname;
-  if(p==="/hidra/cofre"||p==="/hidra/cofre/enviar"||p==="/hidra/cofre/chave")return handleColabPage(req,res,u,session);
+  if(p==="/hidra/cofre"||p==="/hidra/cofre/enviar"||p==="/hidra/cofre/chave"||p==="/hidra/cofre/banco.json")return handleColabPage(req,res,u,session);
   const oldLink=p==="/hidra/baixar"||p.startsWith("/hidra/baixar/");
   if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/arquivo"&&!oldLink)return false;
   if(p==="/hidra/codigo"||p==="/hidra/desconectar"){redirect(res,"/hidra");return true;}

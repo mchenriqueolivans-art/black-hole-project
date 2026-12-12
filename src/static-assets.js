@@ -15,8 +15,9 @@ const fs=require("node:fs");
 const path=require("node:path");
 const crypto=require("node:crypto");
 const zlib=require("node:zlib");
-const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8";
+const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8",HTML="text/html; charset=utf-8";
 const PUBLIC_FILES=Object.freeze({
+  "openai-business-profile-2a3c253d2554884e3c93017b638e6056568df00e0c728447b5e85abd2d5c49ca.html":HTML,
   "style.css":CSS,
   "landing.css":CSS,
   "login.css":CSS,
@@ -52,6 +53,12 @@ const PUBLIC_FILES=Object.freeze({
   "game.css":CSS,
   // Sala do time, popup de convite, bolha do chat e chave (2026-12-01).
   "sala.css":CSS,
+  "chave-live.css":CSS,
+  "sala-estilos.css":CSS, // Sala do time: topo do estilo 1 + faixa do estilo 4 (dono, 2026-12-10)
+  "fonts/sala/barlow-condensed-600.woff2":"font/woff2",
+  "fonts/sala/barlow-condensed-800i.woff2":"font/woff2",
+  "fonts/sala/big-shoulders-800.woff2":"font/woff2",
+  "fonts/sala/jetbrains-mono-500.woff2":"font/woff2",
   // Central do campeonato por quedas (dono, 2026-12-02).
   "cup-center.css":CSS,
   "ui/cup-center.js":JS,
@@ -69,6 +76,7 @@ const PUBLIC_FILES=Object.freeze({
   "fonts/overlay/bebas-neue.woff2":"font/woff2",
   "fonts/overlay/press-start-2p.woff2":"font/woff2",
   "fonts/overlay/audiowide.woff2":"font/woff2",
+  "fonts/sora-latin.woff2":"font/woff2", // Loja · Airdrops (dono, 2026-12-08: Audiowide + Sora)
   "fonts/overlay/playfair-display.woff2":"font/woff2",
   "fonts/overlay/permanent-marker.woff2":"font/woff2",
   "fonts/overlay/russo-one.woff2":"font/woff2",
@@ -120,8 +128,14 @@ const PUBLIC_FILES=Object.freeze({
   "ui/sala-nova.js":JS,
   "ui/chave.js":JS,
   "ui/jogo-tipos.js":JS,
+  "ui/caixas.js":JS, // Loja · Pacotes e caixas (demonstração, 2026-12-07)
   "login-gateway.css":CSS,
   "images/loja-singularidade.webp":"image/webp",
+  // Arte dos módulos Campeonatos e Guildas (mesma em todos os jogos; dono, 2026-12-11).
+  "images/modulo-campeonatos.webp":"image/webp",
+  "images/modulo-guildas.webp":"image/webp",
+  "images/modulo-campeonatos-p.webp":"image/webp",
+  "images/modulo-guildas-p.webp":"image/webp",
   "images/buraco-negro-roxo-poster.webp":"image/webp",
   "images/award-trophy.png":"image/png",
   // Logo do Hidra AC (anti-cheat), arte do dono (2026-12-02).
@@ -130,6 +144,8 @@ const PUBLIC_FILES=Object.freeze({
   "images/hidra-anticheater.webp":"image/webp",
   "images/hidra-emblema.webp":"image/webp",
   "images/hermes-logo.webp":"image/webp",
+  "images/airdrop-cofre.webp":"image/webp",
+  "images/airdrop-cofre.avif":"image/avif",
   "images/award-medal.png":"image/png",
   "images/player-award-mvp.png":"image/png",
   "images/player-award-sup.png":"image/png",
@@ -200,6 +216,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/tipo-valorant-treino.webp":"image/webp",
   "images/jogo-fate-trigger.webp":"image/webp",
   "images/jogo-valorant.webp":"image/webp",
+  "images/vct-champions-istanbul.jpg":"image/jpeg",
   "images/jogo-superhero.webp":"image/webp",
   "images/jogo-gta-vi.webp":"image/webp",
   "images/jogo-free-fire.webp":"image/webp",

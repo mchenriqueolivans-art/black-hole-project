@@ -138,6 +138,8 @@ const SOCIAL_ROUTES=[
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/confirmar$`),access:"member",write:true,run:safe(ctx=>squads.confirmFree(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/sair$`),access:"member",write:true,run:safe(ctx=>squads.leave(me(ctx),ctx.params[0]))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/cancelar-inscricao$`),access:"member",write:true,run:safe(ctx=>squads.cancelRegistration(me(ctx),ctx.params[0],{remove:body(ctx).excluir===true}))},
+  {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/presenca$`),access:"member",write:true,run:safe(ctx=>squads.checkIn(me(ctx),ctx.params[0]))},
+  {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/chat$`),access:"member",write:true,run:safe(ctx=>squads.sendChat(me(ctx),ctx.params[0],body(ctx).texto))},
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/remover$`),access:"member",write:true,run:safe(ctx=>squads.kick(me(ctx),ctx.params[0],String(body(ctx).id||"")))},
   // Código do Hidra AC do próprio jogador (campeonato começou): copiado sem aparecer na tela.
   {method:"POST",pattern:new RegExp(`^/api/salas/${ID}/hidra-codigo$`),access:"member",write:true,run:safe(ctx=>squads.hidraCode(me(ctx),ctx.params[0]))},

@@ -229,12 +229,16 @@ function typeArt(gameId,typeId,format){
 }
 function cupCard(t,{session,hot,loginHref}){
   const type=typeOf(t);
+  // A arte enviada para esta edição fica hospedada no próprio site: o link antigo do Discord expira.
+  const banner=Number(t.id)===45&&t.game_id==="valorant"?assetUrl("images/vct-champions-istanbul.jpg"):
+    typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim())?t.banner_url.trim():null;
+  const art=banner||assetUrl(typeArt(t.game_id,type.id,t.format));
   const {taken,capacity,full,pct}=cupSlots(t);
   const n=Math.max(1,Number(t.players_per_team)||1);
   const fee=cupFee(t);
   const action=cupAction(t,{session,loginHref,full});
   return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
-    <div class="bh-gt-card-art"><img src="${h(assetUrl(typeArt(t.game_id,type.id,t.format)))}" alt="" loading="lazy"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
+    <div class="bh-gt-card-art"><img src="${h(art)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
     <div class="bh-gt-card-body">
       <p class="bh-gt-card-kind">${h(type.name)}</p>
       <h3><a href="${cupHref(t)}">${h(t.title)}</a></h3>
@@ -268,18 +272,24 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   const allIcon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
   const types=market?"":[ALL,LIVE,...TYPES].map(x=>{
     const count=byType.get(x.id).length;
-    return `<li><a class="bh-gt-type${x===LIVE?" is-live":""}${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" title="${h(x.text)}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}?tipo=${h(x.id)}"${x.id===sel.id?' aria-current="true"':""}>
+    return `<li><a class="bh-gt-type${x===LIVE?" is-live":""}${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" title="${h(x.text)}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}/campeonatos?tipo=${h(x.id)}"${x.id===sel.id?' aria-current="true"':""}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${x===LIVE?liveIcon:x===ALL?allIcon:iconOf(x.id)}"/></svg><b>${h(x.name)}</b><em${count?"":' class="is-zero"'}>${count}</em></a></li>`;
   }).join("");
   // Contagem da próxima copa no pé da lateral (dono, 2026-12-02, modelo A4 do quadro).
   const upcoming=market?null:tournaments.filter(t=>t.status==="open"&&Date.parse(t.starts_at)>Date.now()).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
   // Nome comprido não quebra no meio da palavra ("SUPERH/ERO"): a letra diminui pela maior palavra.
   const nameFit=n=>{const w=Math.max(...String(n).split(/\s+/).map(x=>x.length));return w>10?"is-fit3":w>8?"is-fit2":w>6?"is-fit1":"";};
-  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><span class="bh-gx-next-k">Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b></a>`:"";
+  // Próxima copa (dono, 2026-12-07): cartão com a cor do jogo, ponto pulsando e o tempo em destaque.
+  // Próxima copa com a arte da própria copa ao fundo (dono, 2026-12-09, layout 1).
+  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><img class="bh-gx-next-art" src="${h(assetUrl(typeArt(upcoming.game_id,typeOf(upcoming).id,upcoming.format)))}" alt="" loading="lazy" decoding="async"><span class="bh-gx-next-k"><i aria-hidden="true"></i>Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><span class="bh-gx-next-l">começa em</span><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b><span class="bh-gx-next-go" aria-hidden="true">→</span></a>`:"";
+  // Lateral do jogo (dono, 2026-12-07, modelo 5.10): a capa do jogo num cartão inclinado com a etiqueta
+  // (nome + tipo) colada embaixo, flutuando e com um brilho passando. Nada de texto por cima da arte.
+  // Capa da lateral (dono, 2026-12-07, modelo 5.10 com a animação 3): cartão inclinado flutuando;
+  // clicar deixa em pé e clicar de novo volta a inclinar (ui/jogo-tipos.js guarda a escolha).
+  const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
   const side=`<aside class="bh-gx-side">
-    <div class="bh-gx-art"><img src="${art}" alt="" fetchpriority="high"><div class="bh-gx-name">
-      <nav class="bh-gt-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> ${h(game.name)}</nav>
-      <p class="bh-gx-kicker">${h(game.type)}</p><h1 class="${nameFit(game.name)}">${h(game.name)}</h1></div></div>
+<a class="bh-gx-back" href="/jogo/${h(game.id)}">← Voltar para ${h(game.name)}</a>
+${lateralTop}
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
       :`<p class="bh-gx-label">Campeonatos</p><ul class="bh-gt-types">${types}</ul>`}
     ${nextBox}
@@ -294,9 +304,10 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
     const empty=!tournaments.length
       ?`<div class="bh-gt-empty"><strong>Nenhum campeonato publicado</strong><p>${h(PITCH[game.id]||"O próximo campeonato será anunciado aqui.")} Assim que a organização publicar o próximo campeonato de ${h(game.name)}, ele aparece aqui.</p></div>`
       :`<div class="bh-gt-empty"><strong>Nenhum campeonato de ${h(sel.name)} agora</strong><p>Escolha outro tipo na lateral. Quando abrir um campeonato deste tipo, ele aparece aqui.</p></div>`;
+    // Código da sala (dono, 2026-12-09, layout 1): pílula fina centralizada no lugar da caixa grande.
     const codeBox=`<form class="bh-gt-code" data-gt-code>
-      <span class="bh-gt-code-text"><strong>Tem o código da sala do seu time?</strong><span>Cole o código que o seu capitão mandou</span></span>
-      <div><label class="bh-visually-hidden" for="gt-code">Código da sala</label><input id="gt-code" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
+      <span class="bh-gt-code-text"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l3 3M14.5 8.5l2 2"/></svg><strong>Código da sala</strong></span>
+      <div><label class="bh-visually-hidden" for="gt-code">Código da sala do seu time (o seu capitão manda)</label><input id="gt-code" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
       ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}</div>
       <p class="bh-gt-code-error" role="alert" hidden></p></form>`;
     main=`<div class="bh-gx-head"><p class="bh-gt-kicker${sel===LIVE?" is-live":""}">${h(sel.name)}</p><h2>${h(sel.text)}</h2><p class="bh-gt-lead">${h(sel.lead)}</p></div>
@@ -308,16 +319,34 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
     <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}><div class="bh-gx-fx" aria-hidden="true"><span></span><span></span><span></span></div><div class="bh-gx-in">${main}</div></div></section>`;
 }
 
+function gameChooser(game){
+  const base="/jogo/"+h(game.id);
+  // Arte própria de cada módulo, igual em todos os jogos (dono, 2026-12-11; geradas no ChatGPT, personagens originais).
+  const item=(label,description,href,icon,img)=>`<a class="bh-game-module" href="${href}">
+    <img class="bh-game-module-art" src="${h(assetUrl(img+".webp"))}" srcset="${h(assetUrl(img+"-p.webp"))} 480w, ${h(assetUrl(img+".webp"))} 800w" sizes="(max-width:719px) 50vw, 400px" alt="" width="800" height="1000" loading="eager" decoding="async"><span class="bh-game-module-shade" aria-hidden="true"></span>
+    <span class="bh-game-module-icon" aria-hidden="true">${icon}</span><span class="bh-game-module-copy"><strong>${label}</strong><small>${description}</small><span class="bh-game-module-go">Abrir módulo <i aria-hidden="true">→</i></span></span></a>`;
+  const trophy='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 3v4m-4 2h8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const people='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2H3Zm12-15a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5h-4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const body=`<div class="bh-game-choose"><div class="bh-wrap"><a class="bh-game-choose-back" href="/campeonatos">← Todos os jogos</a>
+    <header class="bh-game-choose-head"><h1 class="bh-visually-hidden">Escolha um módulo</h1><p>Escolha o que você quer abrir.</p></header>
+    <nav class="bh-game-modules" aria-label="Módulos de ${h(game.name)}">
+    ${item("CAMPEONATOS","Acompanhe e participe das competições",base+"/campeonatos",trophy,"images/modulo-campeonatos")}
+    ${item("GUILDAS","Encontre sua equipe e conheça a comunidade",base+"/guildas",people,"images/modulo-guildas")}
+    </nav></div></div>`;
+  return c.page({title:game.name+" · módulos",description:`Escolha campeonatos ou guildas de ${game.name}.`,body,styles:["game.css"]});
+}
+
 function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/campeonatos"})})}</div></section>`});
+  if(view==="chooser")return gameChooser(game);
 
   const market=MARKET.has(game.id);
   const tournaments=store.tournamentsByGame(game.id).filter(t=>t.status!=="draft"&&t.status!=="cancelled");
-  // Vitrine: só o top 3 (mais vitórias). As outras guildas aparecem pela pesquisa.
+  // Diretório do jogo: as guildas com mais vitórias vêm primeiro; a busca cobre o mesmo jogo.
   const query=String(guildSearch||"").replace(/\s+/g," ").trim().slice(0,40);
-  const guilds=query?community.guildsByGame(game.id,{search:query,limit:24}):community.guildsByGame(game.id,{limit:3});
+  const guilds=community.guildsByGame(game.id,{search:query,limit:48});
 
 
   // Criar/entrar abrem as janelas aqui mesmo (sem passar pela tela antiga /guildas).
@@ -325,23 +354,24 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   const soon=community.GUILDS_SOON.has(game.id);
   const guildsPage=view==="guildas";
   const guildsUrl="/jogo/"+game.id+"/guildas";
-  const loginHref="/entrar?next="+encodeURIComponent(guildsPage?guildsUrl:"/jogo/"+game.id);
+  const loginHref="/entrar?next="+encodeURIComponent(guildsPage?guildsUrl:"/jogo/"+game.id+"/campeonatos");
   const dialogs=session&&!soon?guildDialogs(session,game.id):"";
   // Criar guilda / Entrar com convite ficam no topo da página, no lugar do antigo "Guildas do jogo" (dono, 2026-11-20).
   // "Ver guilda" no lugar de "Criar guilda" (dono, 2026-12-02): vai para a guilda do jogador neste
   // jogo; sem guilda (ou sem login), para a lista de guildas do jogo, onde dá para criar uma.
   const myGuild=session&&!soon?require("../../src/social").guildOf(session.userId,game.id):null;
-  const guildActions=soon?"":c.button({label:"Ver guilda",variant:"ghost",size:"lg",href:myGuild?"/guilda/"+Number(myGuild.id):guildsUrl})+(session?c.button({label:"Entrar com convite",variant:"ghost",size:"lg",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"lg",href:loginHref}));
+  const inviteBtn=soon?"":session?c.button({label:"Entrar com convite",variant:"ghost",size:"lg",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"lg",href:loginHref});
+  const guildActions=soon?"":c.button({label:"Ver guilda",variant:"ghost",size:"lg",href:myGuild?"/guilda/"+Number(myGuild.id):guildsUrl})+inviteBtn;
   // Só o cabeçalho fica no vidro; os cartões das guildas ficam fora, logo abaixo.
   const guildas=`<section class="bh-ga-section" id="guildas"><div class="bh-wrap">
-    <div class="bh-ga-orgs-head"><h2>${query?"Guildas":"Top 3 guildas"} - ${h(game.tag)}</h2>
+    <div class="bh-ga-orgs-head"><h2>Guildas de ${h(game.name)}</h2>
       ${soon?'<span class="bh-ga-soon">Em breve</span>':`<form class="bh-ga-search" method="get" action="/jogo/${h(game.id)}/guildas" role="search">
         <label class="bh-visually-hidden" for="guild-search">Procurar guilda de ${h(game.name)}</label>
         <svg class="bh-ga-search-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
-        <input class="bh-ga-search-input" id="guild-search" name="guilda" type="search" maxlength="40" autocomplete="off" placeholder="Procurar guilda por nome ou TAG" value="${h(query)}">
+        <input class="bh-ga-search-input" id="guild-search" name="guilda" type="search" maxlength="40" autocomplete="off" placeholder="Nome ou TAG" value="${h(query)}">
         <button class="bh-ga-search-btn" type="submit">Buscar</button></form>`}</div>
-    ${query?`<p class="bh-ga-search-info">${guilds.length?`${guilds.length} ${guilds.length===1?"guilda encontrada":"guildas encontradas"} para “${h(query)}”.`:`Nenhuma guilda encontrada para “${h(query)}”.`} <a href="/jogo/${h(game.id)}/guildas">Ver o top 3</a></p>`:""}
-    ${guilds.length?`<ul class="bh-ga-org-grid">${guilds.map((g,i)=>guildCard(g,query?0:i+1)).join("")}</ul>`
+    ${query?`<p class="bh-ga-search-info">${guilds.length?`${guilds.length} ${guilds.length===1?"guilda encontrada":"guildas encontradas"} para “${h(query)}”.`:`Nenhuma guilda encontrada para “${h(query)}”.`} <a href="/jogo/${h(game.id)}/guildas">Ver todas</a></p>`:""}
+    ${guilds.length?`<ul class="bh-ga-org-grid">${guilds.map((g,i)=>guildCard(g,query?0:i<3?i+1:0)).join("")}</ul>`
       :query?""
       :soon?`<p class="bh-ga-empty">As guildas de ${h(game.name)} chegam em breve.</p>`
       :`<p class="bh-ga-empty">Nenhuma guilda ainda. Crie a primeira guilda de ${h(game.name)} e convide a sua equipe.</p>`}
@@ -351,30 +381,33 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   // Todos os jogos no mesmo layout (dono, 2026-12-02): GTA 6 mostra o mercado embaixo; Capa Hero
   // ganha o botão "Abrir jogo" no topo e os campeonatos como os outros.
   const cups=!market;
-  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions,market});
-  // Guildas em página própria (dono, 2026-12-01): /jogo/:id/guildas, aberta pelo botão "Ver guildas do jogo".
+  // Lateral dos campeonatos (dono, 2026-12-11): sem "Ver guilda"; só "Entrar com convite".
+  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions:inviteBtn,market});
+  // Guildas em página própria, selecionada como segundo módulo do jogo.
   if(guildsPage){
     // Cabeçalho compacto (dono, 2026-12-01: "letras grandes, mal feito"): capa pequena do
     // jogo, título em tamanho normal, contagem e os botões à direita.
     const art=c.GAME_ART[game.id];
     const cover=art?(art.thumb||art):null;
-    let total=0;try{total=community.guildsByGame(game.id,{limit:500}).length;}catch{total=0;}
+    let total=0;try{total=(community.guildsGroupedByGame()[game.id]||[]).length;}catch{total=guilds.length;}
     const btn=(label,attrs)=>session
       ?c.button({label,variant:label==="Criar guilda"?undefined:"ghost",data:attrs})
       :c.button({label,variant:label==="Criar guilda"?undefined:"ghost",href:loginHref});
     const actions=soon?"":btn("Criar guilda",{"bh-open":"guild-create"})+btn("Entrar com convite",{"bh-open":"guild-join"});
     const head=`<section class="bh-gg-top"><div class="bh-wrap">
-      <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(game.id)}">${h(game.name)}</a> <span aria-hidden="true">/</span> Guildas</nav>
+      <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/campeonatos">Jogos</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(game.id)}">${h(game.name)}</a> <span aria-hidden="true">/</span> Guildas</nav>
       <header class="bh-gg-head">
         ${cover?`<img class="bh-gg-cover" src="${h(assetUrl(cover.src))}" alt="" width="${cover.w}" height="${cover.h}">`:""}
-        <div class="bh-gg-title"><p class="bh-gg-kicker">${h(game.name)} · Guildas</p>
-          <h1>Guildas</h1>
-          <p class="bh-gg-sub">${soon?`As guildas de ${h(game.name)} chegam em breve.`:total?`${total} ${total===1?"guilda":"guildas"} neste jogo. As 3 com mais vitórias ficam em destaque.`:`Nenhuma guilda ainda. Crie a primeira e chame a sua equipe.`}</p></div>
+        <div class="bh-gg-title"><p class="bh-gg-kicker">Comunidade de ${h(game.name)}</p>
+          <h1>Guildas de ${h(game.name)}</h1>
+          <p class="bh-gg-sub">${soon?`As guildas de ${h(game.name)} chegam em breve.`:total?`${total} ${total===1?"guilda":"guildas"} neste jogo. Encontre sua equipe ou explore as organizações da comunidade.`:`Nenhuma guilda ainda. Crie a primeira e chame a sua equipe.`}</p></div>
         ${actions?`<div class="bh-gg-actions">${actions}</div>`:""}
       </header>
+      ${myGuild?`<a class="bh-gg-mine" href="/guilda/${Number(myGuild.id)}"><span>Sua guilda em ${h(game.name)}</span><strong>${h(myGuild.name)}</strong><span aria-hidden="true">Abrir ↗</span></a>`:""}
+      ${!query&&total>48?`<p class="bh-gg-limit">Mostrando as primeiras 48 guildas. Use a busca para encontrar outra pelo nome ou TAG.</p>`:""}
     </div></section>`;
     return c.page({title:"Guildas · "+game.name,description:`Guildas de ${game.name} na BLACK HOLE.`,
-      body:`<div class="bh-ga" data-game="${h(game.id)}">${head}${guildas}${dialogs}</div>`,
+      body:`<div class="bh-ga bh-ga-guild-view" data-game="${h(game.id)}">${head}${guildas}${dialogs}</div>`,
       styles:dialogs?["game.css","guildas.css"]:["game.css"],
       scripts:dialogs?["ui/guildas.js"]:[]});
   }

@@ -349,3 +349,6 @@
   .bh-hx{grid-template-columns:minmax(0,1fr)}
   .bh-hx-hud{grid-column:1;width:auto}
 }
+
+/* fim da página: espaço abaixo do FAQ onde o buraco negro vem para o meio com "Continue explorando" (2026-12-08) */
+.bh-home-end{height:100vh;height:100dvh}

@@ -53,7 +53,8 @@ function profileCard({account,avatar,guild,hub,editable,ownPublic}){
     :ownPublic?`<a class="bh-hx-setbtn" href="/minha-conta" title="Editar perfil">${SVG(I.edit,18)}<span>Editar perfil</span></a>`:"";
   // Aparência (Meu perfil › Aparência): fundo do cartão, moldura da foto e efeito do nome.
   const look=hub.look||{fundo:"padrao",moldura:"nenhuma",efeito:"padrao"};
-  return `<div class="bh-hx-card bh-ph-glass">
+  // Dono, 2026-12-08 (layout 1): botões saem da frente do fundo e vão para uma barra logo abaixo do banner.
+  return `<div class="bh-hx-top"><div class="bh-hx-card bh-ph-glass">
     <div class="bh-look-fundo" data-bh-vista data-fundo="${h(look.fundo)}" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="bh-hx-ava bh-look-ava" data-moldura="${h(look.moldura)}">${identity.singularityEmblem(account.discord_id)}<img src="${h(avatar)}" alt="Foto de ${h(account.display_name)}" width="96" height="96" referrerpolicy="no-referrer"></div>
     <div class="bh-hx-who">
@@ -61,10 +62,10 @@ function profileCard({account,avatar,guild,hub,editable,ownPublic}){
       <p class="bh-hx-meta">${hub.handle?`<a href="/@${h(hub.handle)}">@${h(hub.handle)}</a>`:""}${hub.handle&&since?" · ":""}${since?`desde ${h(since)}`:""}</p>
       <div class="bh-hx-tags">${guildRow}<div class="bh-hx-roles bh-fp-roles" data-fp-roles>${roleBadges(account)}</div></div>
     </div>
-    <div class="bh-hx-cta">
-      ${side}<button class="bh-hx-cardbtn" type="button" data-bh-open="cartao-jogador" data-ph-card-open>${SVG(I.card,18)}<span>Compartilhar cartão</span></button>
-    </div>
-  </div>`;
+  </div>
+  <div class="bh-hx-cta">
+    ${side}<button class="bh-hx-cardbtn" type="button" data-bh-open="cartao-jogador" data-ph-card-open>${SVG(I.card,18)}<span>Compartilhar cartão</span></button>
+  </div></div>`;
 }
 
 /** Ficha: idade, aparelho, país e estado (data-fp: Configurações atualiza sem recarregar). */

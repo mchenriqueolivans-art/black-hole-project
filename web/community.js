@@ -179,7 +179,7 @@ function freeRegistrationPage(event,session) {
   const readiness=siteRegistration.availableForFreeRegistration(event);
   const count=require("../src/store").counts(event.id);
   const available=Math.max(0,event.capacity-count.confirmed-count.pending);
-  const joined=community.guildsFor(session.userId).filter(g=>g.game_id===event.game_id);
+  const joined=community.guildsForGame(session.userId,event.game_id);
   const captain=siteRegistration.captainName(u);
   let content=`<div class="breadcrumb"><a href="/">Campeonatos</a> / <a href="/torneio/${event.id}">${h(event.title)}</a> / Inscrição</div>
     ${hero("Inscrição · "+event.title,"Identidade validada pelo Discord. Sua equipe entra diretamente na lista de participantes confirmados quando o campeonato é gratuito.")}

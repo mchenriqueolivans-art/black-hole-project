@@ -1,0 +1,53 @@
+/* Central do mata-mata: capa editorial e seções de campeonato. */
+.bh-ch--live{padding:0 0 90px;background:#08090f;color:#f8f7f5}
+.bh-live{max-width:1720px;margin:auto}
+.bh-live-hero{height:clamp(360px,38vw,540px);min-height:360px;position:relative;overflow:hidden;background:radial-gradient(circle at 70% 20%,#49302a,#111017 60%,#09090d)}
+.bh-live-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%}
+.bh-live-hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,8,13,.94) 0%,rgba(7,8,13,.78) 28%,rgba(7,8,13,.08) 76%),linear-gradient(0deg,#08090f,transparent 52%)}
+.bh-live-hero:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:linear-gradient(90deg,#ff4655 0 18%,#e9c778 18% 33%,transparent 33%)}
+.bh-live-hero-copy{position:absolute;inset:auto auto 50px clamp(24px,5vw,88px);z-index:1;max-width:760px}
+.bh-live-eyebrow{display:inline-flex;align-items:center;gap:10px;color:#f3cfcf;font-size:.75rem;font-weight:900;letter-spacing:.18em;text-transform:uppercase}
+.bh-live-eyebrow i{width:5px;height:5px;border-radius:50%;background:#ff4655;box-shadow:0 0 12px #ff4655}
+.bh-live-hero h1{font-size:clamp(2.7rem,6vw,6rem);line-height:.99;letter-spacing:-.055em;text-transform:uppercase;margin:18px 0;font-weight:950;max-width:760px;text-wrap:balance}
+.bh-live-hero-copy>p{font-size:clamp(.96rem,1.5vw,1.13rem);color:#e7dedc;max-width:490px;margin:0 0 24px}
+.bh-live-meta{display:flex;gap:8px;flex-wrap:wrap}
+.bh-live-meta span{border:1px solid rgba(255,255,255,.3);background:rgba(4,5,9,.46);backdrop-filter:blur(10px);padding:9px 14px;font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.bh-live-shell{padding:0 clamp(20px,5vw,88px)}
+.bh-live-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:18px 0}
+.bh-live-actions .bh-btn{min-height:39px;font-size:.8rem}
+.bh-live-nav{display:flex;gap:clamp(8px,3vw,48px);border-bottom:1px solid rgba(255,255,255,.17);overflow-x:auto;scrollbar-width:thin}
+.bh-live-nav a{flex:none;padding:15px 2px 17px;color:#aaa8ae;text-decoration:none;font-weight:900;font-size:.84rem;letter-spacing:.12em;text-transform:uppercase;border-bottom:3px solid transparent}
+.bh-live-nav a:hover,.bh-live-nav a:focus-visible{color:#fff;border-color:#ff4655}
+.bh-live-section{padding:46px 0 66px;scroll-margin-top:86px;border-bottom:1px solid rgba(255,255,255,.1)}
+.bh-live-section-head>span{color:#ff6874;font-weight:900;font-size:.72rem;letter-spacing:.22em}
+.bh-live-section-head h2{font-size:clamp(2.15rem,4vw,3.8rem);text-transform:uppercase;letter-spacing:-.05em;line-height:1;margin:10px 0}
+.bh-live-section-head p{color:#aaa8ae;margin:0 0 26px}
+.bh-live-match-grid,.bh-live-history{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.bh-live-match,.bh-live-result,.bh-live-empty{border:1px solid rgba(255,255,255,.15);background:linear-gradient(145deg,#191921,#0d0e14);padding:22px;min-height:126px}
+.bh-live-match{border-left:3px solid #ff4655}
+.bh-live-match-top{display:flex;justify-content:space-between;gap:12px;color:#bebac0;font-size:.75rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.bh-live-match-top em{font-style:normal;color:#ff727c}
+.bh-live-duel{display:flex;align-items:center;gap:16px;margin:25px 0 12px;font-size:clamp(1rem,2vw,1.45rem);font-weight:950;text-transform:uppercase;line-height:1.1}
+.bh-live-duel>span{min-width:0;overflow-wrap:anywhere}
+.bh-live-duel>b{flex:none;font-size:.69rem;color:#ff4655;letter-spacing:.16em}
+.bh-live-match p{color:#8e8d95;font-size:.78rem;margin:0}
+.bh-live-subtitle{margin:48px 0 16px;text-transform:uppercase;font-size:1rem;letter-spacing:.13em}
+.bh-ch--live .bh-ch-mirror{justify-content:flex-start;align-items:stretch;padding:6px 2px 22px;scrollbar-color:#ff4655 #181820}
+.bh-ch--live .bh-ch-final{background:linear-gradient(155deg,#33281d,#15131a 60%);border:1px solid #b89455;border-radius:6px;width:300px;justify-content:center}
+.bh-ch--live .bh-ch-round{color:#f0b1b5}
+.bh-ch--live .bh-ch-round.is-gold{color:#e8c780}
+.bh-ch--live .bh-ch-match{border-radius:4px;background:#191920}
+.bh-ch--live .bh-ch-team[data-pick]:hover,.bh-ch--live .bh-ch-team[data-pick]:focus{background:rgba(255,70,85,.2)}
+.bh-live-result{border-left:3px solid #c7a664}
+.bh-live-result-round{color:#d8b977;text-transform:uppercase;font-size:.72rem;font-weight:900;letter-spacing:.14em}
+.bh-live-result strong{color:#d6eccd;font-size:.85rem}
+.bh-live-empty{color:#b5b2b9;display:flex;align-items:center;margin:0}
+.bh-live-trophy{display:flex;align-items:center;gap:30px;padding:clamp(26px,5vw,56px);min-height:250px;border:1px solid rgba(225,188,111,.44);background:radial-gradient(circle at 18% 50%,rgba(199,155,67,.17),transparent 38%),linear-gradient(110deg,#1b191b,#0d0e13);position:relative;overflow:hidden}
+.bh-live-trophy:before,.bh-live-trophy:after{content:"";position:absolute;width:140px;height:2px;background:#d9b56e;transform:rotate(-45deg)}
+.bh-live-trophy:before{top:0;right:-30px}.bh-live-trophy:after{bottom:0;left:-30px}
+.bh-live-trophy-icon{color:#edc87c;font-size:clamp(5rem,10vw,10rem);line-height:1;text-shadow:0 0 40px rgba(221,171,79,.37)}
+.bh-live-trophy strong{display:block;font-size:clamp(1.8rem,3.4vw,3.3rem);line-height:1;text-transform:uppercase;letter-spacing:-.04em}
+.bh-live-trophy span{display:block;color:#bcb8b6;margin:12px 0 22px}
+.bh-live-trophy small{display:block;text-transform:uppercase;letter-spacing:.14em;color:#a6a2a1;font-weight:800}
+.bh-live-trophy small b{display:block;color:#e9c77e;letter-spacing:0;font-size:1.35rem;margin-top:6px}
+@media(max-width:650px){.bh-live-hero{height:420px}.bh-live-art{object-position:59% center}.bh-live-hero-shade{background:linear-gradient(0deg,#08090f 0%,rgba(7,8,13,.78) 43%,rgba(7,8,13,.15) 100%)}.bh-live-hero-copy{inset:auto 20px 31px}.bh-live-hero h1{font-size:clamp(2.7rem,13vw,4.5rem)}.bh-live-actions{justify-content:flex-start}.bh-live-section{padding:36px 0 50px}.bh-live-trophy{gap:12px}.bh-live-trophy-icon{font-size:4.5rem}}

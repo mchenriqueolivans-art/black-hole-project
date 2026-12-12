@@ -1107,6 +1107,101 @@ const MIGRATIONS=Object.freeze([
       db.prepare("INSERT OR IGNORE INTO products(slug,name,description,price_cents,active,category) VALUES(?,?,?,?,1,'otimizador')")
         .run("hermes-max","HERMES MAX","Hermes Optimizer vitalício: tudo liberado, pra sempre.",60000);
     }
+  },
+  {
+    version:51,
+    name:"afiliado_hermes_termos_e_preco_15_dias",
+    // 2026-12-07 (dono): o link de afiliado do Hermes só aparece depois de aceitar os termos (hh_terms_at)
+    // e o plano de 15 dias passa a custar R$ 21,90.
+    up:db=>{
+      db.exec("ALTER TABLE user_accounts ADD COLUMN hh_terms_at TEXT");
+      db.prepare("UPDATE products SET price_cents=2190 WHERE slug='hermes-15-dias'").run();
+    }
+  },
+  {
+    version:52,
+    name:"guild_join_request_whatsapp",
+    up:db=>db.exec("ALTER TABLE esports_guild_join_requests ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''")
+  },
+  {
+    version:53,
+    name:"guild_games_and_rosters",
+    up:db=>db.exec(`CREATE TABLE guild_games (
+      guild_id INTEGER NOT NULL REFERENCES esports_guilds(id) ON DELETE CASCADE,
+      game_id TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(guild_id,game_id)
+    );
+    CREATE INDEX guild_games_by_game ON guild_games(game_id,guild_id);
+    CREATE TABLE guild_member_games (
+      guild_id INTEGER NOT NULL,
+      discord_id TEXT NOT NULL,
+      game_id TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(guild_id,discord_id,game_id),
+      FOREIGN KEY(guild_id,discord_id) REFERENCES esports_guild_members(guild_id,discord_id) ON DELETE CASCADE,
+      FOREIGN KEY(guild_id,game_id) REFERENCES guild_games(guild_id,game_id) ON DELETE CASCADE
+    );
+    CREATE INDEX guild_member_games_by_game ON guild_member_games(guild_id,game_id,discord_id);
+    INSERT INTO guild_games(guild_id,game_id) SELECT id,game_id FROM esports_guilds;
+    INSERT INTO guild_member_games(guild_id,discord_id,game_id)
+      SELECT m.guild_id,m.discord_id,g.game_id FROM esports_guild_members m
+      JOIN esports_guilds g ON g.id=m.guild_id;
+    CREATE TRIGGER guild_game_primary_new AFTER INSERT ON esports_guilds
+      BEGIN INSERT OR IGNORE INTO guild_games(guild_id,game_id) VALUES(NEW.id,NEW.game_id); END;
+    CREATE TRIGGER guild_game_primary_changed AFTER UPDATE OF game_id ON esports_guilds
+      BEGIN
+        INSERT OR IGNORE INTO guild_games(guild_id,game_id) VALUES(NEW.id,NEW.game_id);
+        UPDATE guild_games SET active=1 WHERE guild_id=NEW.id AND game_id=NEW.game_id;
+        INSERT OR IGNORE INTO guild_member_games(guild_id,discord_id,game_id)
+          SELECT NEW.id,discord_id,NEW.game_id FROM esports_guild_members WHERE guild_id=NEW.id;
+      END;
+    CREATE TRIGGER guild_member_primary_new AFTER INSERT ON esports_guild_members
+      BEGIN INSERT OR IGNORE INTO guild_member_games(guild_id,discord_id,game_id)
+        SELECT NEW.guild_id,NEW.discord_id,game_id FROM esports_guilds WHERE id=NEW.guild_id; END;`)
+  },
+  {
+    version:54,
+    name:"sala_confirmar_presenca_e_chat_do_time",
+    // 2026-12-10 (dono): cada titular confirma presença de 30 a 5 min antes do horário; quem não confirmar sai da
+    // chave e a inscrição volta. tournaments.checkin=0 nos campeonatos que já passaram dessa janela (não pega ninguém
+    // de surpresa no dia do deploy). E o chat do time, que só aparece na sala.
+    up:db=>{
+      db.exec(`ALTER TABLE squad_members ADD COLUMN checkin_at TEXT;
+        ALTER TABLE squad_rooms ADD COLUMN no_show_at TEXT;
+        ALTER TABLE tournaments ADD COLUMN checkin INTEGER NOT NULL DEFAULT 1;
+        CREATE TABLE squad_messages (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          room_id INTEGER NOT NULL REFERENCES squad_rooms(id),
+          discord_id TEXT NOT NULL,
+          body TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX squad_messages_room ON squad_messages(room_id,id);`);
+      const soon=Date.now()+31*60*1000;
+      const off=db.prepare("UPDATE tournaments SET checkin=0 WHERE id=?");
+      for(const t of db.prepare("SELECT id,status,starts_at FROM tournaments").all()){
+        const raw=String(t.starts_at||"");
+        const at=Date.parse(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(raw)?raw+":00-03:00":raw);
+        if(t.status!=="open"&&t.status!=="draft"||!Number.isFinite(at)||at<=soon)off.run(t.id);
+      }
+    }
+  },
+  {
+    version:55,
+    name:"passe_elite",
+    // Passe Elite da temporada (dono, 2026-12-11): R$ 24,90 do saldo da carteira, uma vez por temporada.
+    // Conta como gasto no saldo (referrals.balance); estorno marca reverted_at e o Elite some.
+    up:db=>db.exec(`CREATE TABLE passe_elite (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        discord_id TEXT NOT NULL REFERENCES user_accounts(discord_id),
+        temporada TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reverted_at TEXT
+      );
+      CREATE UNIQUE INDEX passe_elite_unico ON passe_elite(discord_id,temporada) WHERE reverted_at IS NULL;`)
   }
 ]);
 

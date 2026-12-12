@@ -18,22 +18,22 @@ test.after(()=>{store.db.close();process.chdir(previousCwd);fs.rmSync(temporary,
 
 test("visitante pede entrada, líder vê o formulário e aceita",()=>{
  const {guild,owner}=fixture(),ana=user("Ana <Sniper>");
- assert.match(guildPage(guild,session(ana)),/data-bh-open="guild-request">Desejo entrar</);
- assert.match(guildPage(guild,null),/href="\/entrar\?next=%2Fguilda%2F\d+">Desejo entrar</);
- community.requestJoin(ana,guild.id,{nickname:"  Ana#BR1 ",playRole:"Sniper",schedule:"Noites",message:"Quero <jogar> com vocês"});
- const mine=guildPage(guild,session(ana));
+ assert.match(guildPage(guild,session(ana),{tab:"recrutamento"}),/name="whatsapp"/);
+ assert.match(guildPage(guild,null,{tab:"recrutamento"}),/href="\/entrar\?next=%2Fguilda%2F\d+%3Faba%3Drecrutamento">Desejo entrar</);
+ community.requestJoin(ana,guild.id,{nickname:"  Ana#BR1 ",playRole:"Sniper",schedule:"Noites",whatsapp:"+55 (11) 99999-9999",message:"Quero <jogar> com vocês"});
+ const mine=guildPage(guild,session(ana),{tab:"recrutamento"});
  assert.match(mine,/Pedido enviado/);assert.match(mine,/action="\/guildas\/pedido\/cancelar"/);
- assert.doesNotMatch(mine,/id="guild-request"/);
- const leader=guildPage(guild,session(owner));
+ assert.doesNotMatch(mine,/name="whatsapp"/);
+ const leader=guildPage(guild,session(owner),{tab:"notificacoes"});
  assert.match(leader,/<h2>Pedidos de entrada<\/h2><span class="bh-gu-count">1<\/span>/);
- assert.ok(leader.indexOf("Pedidos de entrada")>leader.indexOf("<h2>Membros</h2>"),"pedidos ficam abaixo dos membros");
+ assert.match(leader,/class="bh-guild-layout"/);
  assert.match(leader,/Ana &lt;Sniper&gt;/);assert.match(leader,/Ana#BR1/);assert.match(leader,/Quero &lt;jogar&gt; com vocês/);
  assert.doesNotMatch(leader,/<jogar>/);
  assert.match(leader,/name="decision" value="accept"/);assert.match(leader,/name="decision" value="reject"/);
- assert.ok(leader.includes('href="/perfil/'+ana+'" target="_blank" rel="noopener">Conhecer perfil'));
+ assert.match(leader,/https:\/\/wa\.me\/5511999999999/);
  assert.doesNotMatch(leader,/<style|\sstyle=|\sonclick=/i);
  // Visitante comum não enxerga pedidos de ninguém.
- assert.doesNotMatch(guildPage(guild,session(user())),/Pedidos de entrada|Ana#BR1/);
+ assert.doesNotMatch(guildPage(guild,session(user()),{tab:"notificacoes"}),/Pedidos de entrada|Ana#BR1/);
  const id=community.pendingJoinRequests(guild.id,owner)[0].id;
  assert.equal(community.decideJoinRequest(guild.id,owner,id,true).accepted,true);
  assert.ok(community.member(guild.id,ana));
@@ -51,6 +51,18 @@ test("recusa mantém fora, impõe espera e só o líder decide",()=>{
  assert.equal(community.decideJoinRequest(guild.id,owner,id,false).accepted,false);
  assert.equal(community.member(guild.id,bia),undefined);
  assert.throws(()=>community.requestJoin(bia,guild.id,{nickname:"Bia"}),/24 horas/);
+});
+test("integrante vê notificações de candidaturas sem acessar o WhatsApp; líder vê o contato",()=>{
+ const {guild,owner}=fixture(),member=user("Integrante"),visitor=user("Candidato");
+ store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",guild.id,member);
+ community.requestJoin(visitor,guild.id,{nickname:"Candidato",whatsapp:"5511999998888",message:"Quero jogar"});
+ const notice=guildPage(guild,session(member),{tab:"notificacoes"});
+ assert.match(notice,/Quero jogar/);
+ assert.match(notice,/>Notificação</);
+ assert.doesNotMatch(notice,/5511999998888|name="decision"/);
+ assert.doesNotMatch(guildPage(guild,session(member),{tab:"recrutamento"}),/Quero jogar/);
+ assert.match(guildPage(guild,session(owner),{tab:"notificacoes"}),/5511999998888/);
+ assert.throws(()=>community.guildJoinNotifications(guild.id,visitor),/Apenas integrantes/);
 });
 test("regras: uma guilda por jogador, apelido obrigatório, limite de pedidos e cancelamento",()=>{
  const a=fixture(),b=fixture(),c=fixture(),d=fixture(),caio=user();

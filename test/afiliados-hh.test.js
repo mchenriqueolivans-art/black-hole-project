@@ -65,11 +65,11 @@ test("compra com código: desconto por plano, comissão a liberar e +10 dias só
   const got=wallet.buyWithWallet(buyer,"hermes-30-dias",{allowed,code});
   assert.equal(got.amount,3286);assert.equal(got.discount,172);
   const [c1]=commissions(aff);
-  assert.deepEqual([c1.product,c1.paid_cents,c1.rate_pct,c1.amount_cents,c1.bonus_days,c1.status],["hermes",3286,30,985,10,"a_liberar"]);
+  assert.deepEqual([c1.product,c1.paid_cents,c1.rate_pct,c1.amount_cents,c1.bonus_days,c1.status],["hermes",3286,20,657,10,"a_liberar"]);
   assert.equal(store.row("SELECT affiliate_discord_id a,discount_cents d,price_cents p FROM orders WHERE id=?",c1.order_id).p,3286);
   wallet.buyWithWallet(buyer,"hermes-15-dias",{allowed,code});
   const c2=commissions(aff)[1];
-  assert.deepEqual([c2.paid_cents,c2.amount_cents,c2.bonus_days],[1678,503,0],"15 dias: 3%; sem bônus na 2ª compra");
+  assert.deepEqual([c2.paid_cents,c2.amount_cents,c2.bonus_days],[2125,425,0],"15 dias (R$ 21,90): 3%; sem bônus na 2ª compra");
   assert.equal(hh.quote(buyer,"hermes-1-ano",code).price,27990-2239,"1 ano: 8%");
   assert.equal(referrals.balance(aff).available,0,"a liberar não entra no saldo");
 });
@@ -91,7 +91,7 @@ test("próprio código não vale; código desconhecido compra sem desconto; sem 
   const got=wallet.buyWithWallet(guest,"hermes-30-dias",{allowed});
   assert.equal(got.amount,3458,"sem código, sem desconto");
   const [c]=commissions(inviter);
-  assert.deepEqual([c.paid_cents,c.amount_cents,c.bonus_days],[3458,1037,10]);
+  assert.deepEqual([c.paid_cents,c.amount_cents,c.bonus_days],[3458,691,10]);
   assert.equal(commissions(guest).length,0);
 });
 
@@ -107,15 +107,15 @@ test("liberação: depois de 7 dias cai no saldo e dá os 10 dias, uma vez só; 
   assert.equal(commissions(aff)[1].status,"cancelada","reembolso dentro dos 7 dias cancela");
   assert.equal(commissions(aff)[0].status,"a_liberar");
   let b=referrals.balance(aff);
-  assert.equal(b.pending,985);assert.equal(b.available,0);
+  assert.equal(b.pending,657);assert.equal(b.available,0);
   hh.settle(now+8*DAY);hh.settle(now+9*DAY);
   b=referrals.balance(aff);
   assert.equal(commissions(aff)[0].status,"liberada");
-  assert.equal(b.commissions,985);assert.equal(b.available,985);assert.equal(b.pending,0);
+  assert.equal(b.commissions,657);assert.equal(b.available,657);assert.equal(b.pending,0);
   const end=lic.licenseOf(aff,now).endsAt;
   assert.ok(Math.abs(end-(Date.now()+10*DAY))<120000,"10 dias de bônus contados da liberação, sem dobrar");
   const s=hh.summary(aff);
-  assert.deepEqual([s.code,s.sales,s.released,s.pending,s.bonusDays],[code,1,985,0,10]);
+  assert.deepEqual([s.code,s.sales,s.released,s.pending,s.bonusDays],[code,1,657,0,10]);
 });
 
 test("venda do Hidra registrada pela staff: 30% a liberar; cancelar só antes de liberar",()=>{
@@ -203,20 +203,21 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
   try{
     const aff=user("painel.top"),buyer=user();fund(buyer,10000);
     wallet.buyWithWallet(buyer,"hermes-30-dias",{allowed,code:hh.codeOf(aff)});
+    hh.acceptTerms(aff);
     const s=community.newSession(aff,false);
     const r=await fetch(base+"/afiliados",{headers:{Cookie:"winnerscup_session="+s.token}});
     assert.equal(r.status,200);
     const html=await r.text();
     assert.match(html,/<title>BLACK HOLE<\/title>/);
     assert.match(html,/<nav class="bh-aff-dock"/);
-    for(const id of ["painel","hh","convite","movimentacoes"]){
+    for(const id of ["painel","hh","convite","overlays","movimentacoes"]){
       assert.match(html,new RegExp(`href="#${id}"[^>]*data-aff-tab="${id}"`));
       assert.match(html,new RegExp(`<section class="bh-aff-panel" id="${id}"`));
     }
     assert.match(html,/\/hh\/painel\.top/);
     assert.match(html,/@painel\.top/);
-    assert.equal((html.match(/<summary>Como funciona<\/summary>/g)||[]).length,4);
-    assert.match(html,/R\$\s?9,85<\/span><span class="bh-aff-mask"[^>]*>R\$ ••••<\/span><\/span> a liberar/);
+    assert.equal((html.match(/class="bh-aff-howbtn" data-bh-open="aff-(?:hh-how|how-\d+)"/g)||[]).length,4,"Como funciona abre janela");
+    assert.match(html,/R\$\s?6,57<\/span><span class="bh-aff-mask"[^>]*>R\$ ••••<\/span><\/span> a liberar/);
     assert.match(html,/comprou o Hermes/);
     assert.doesNotMatch(html,/data-aff-tab="configurar"/,"Configurar saiu da dock");
     assert.match(html,/class="bh-aff-chart"/,"gráfico de ganhos no Painel");
@@ -246,7 +247,7 @@ test("revisão: comissão liberada volta se o depósito/compra for estornado dep
   const aff=user(),friend=user();fund(friend,10000);
   const got=wallet.buyWithWallet(friend,"hermes-30-dias",{allowed,code:hh.codeOf(aff)});
   releaseNow(aff);hh.settle();
-  assert.equal(referrals.balance(aff).available,985);
+  assert.equal(referrals.balance(aff).available,657);
   licensing.revokeForOrder(got.order,"estorno do depósito");
   const b=referrals.balance(aff);
   assert.equal(b.available,0,"a comissão sai do saldo");

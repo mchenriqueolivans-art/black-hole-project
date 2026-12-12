@@ -23,7 +23,7 @@ test.after(()=>{store.db.close();process.chdir(previousCwd);fs.rmSync(temporary,
 test("guilda nova continua em 'pedir para entrar' (nada muda para as guildas existentes)",()=>{
   const {guild}=fixture();
   assert.equal(community.joinMode(community.guild(guild.id)),"request");
-  assert.match(guildPage(community.guild(guild.id),session(user())),/Desejo entrar/);
+  assert.match(guildPage(community.guild(guild.id),session(user()),{tab:"recrutamento"}),/Enviar candidatura/);
 });
 
 test("só o líder muda o modo, e só para um dos três valores",()=>{
@@ -44,7 +44,7 @@ test("só o líder muda o modo, e só para um dos três valores",()=>{
 test("somente convite: sem botão de pedido, pedido recusado no servidor, convite continua valendo",()=>{
   const {guild,owner,invite}=fixture(),ana=user();
   community.setJoinMode(guild.id,owner,"invite");
-  const page=guildPage(community.guild(guild.id),session(ana));
+  const page=guildPage(community.guild(guild.id),session(ana),{tab:"recrutamento"});
   assert.match(page,/Entrada somente com convite/);
   assert.doesNotMatch(page,/id="guild-request"/);
   assert.doesNotMatch(page,/action="\/guildas\/entrar-aberta"/);
@@ -57,11 +57,10 @@ test("somente convite: sem botão de pedido, pedido recusado no servidor, convit
 test("pública: entra na hora, respeita uma guilda por jogo e o limite de vagas",()=>{
   const {guild,owner}=fixture(),bia=user();
   community.setJoinMode(guild.id,owner,"open");
-  const page=guildPage(community.guild(guild.id),session(bia));
+  const page=guildPage(community.guild(guild.id),session(bia),{tab:"recrutamento"});
   assert.match(page,/action="\/guildas\/entrar-aberta"/);
   assert.match(page,/Entrar na guilda/);
-  assert.match(page,/bh-gu-mode-badge--open">Pública/);
-  assert.match(guildPage(community.guild(guild.id),null),/href="\/entrar\?next=%2Fguilda%2F\d+">Entrar na guilda</);
+  assert.match(guildPage(community.guild(guild.id),null,{tab:"recrutamento"}),/href="\/entrar\?next=%2Fguilda%2F\d+%3Faba%3Drecrutamento">Entrar na guilda</);
   assert.throws(()=>community.requestJoin(bia,guild.id,{nickname:"Bia"}),/pública/);
   const r=community.joinOpen(bia,guild.id);
   assert.equal(r.already,false);
@@ -88,9 +87,9 @@ test("cabeçalho: aba atual destacada e 'Sair' só dentro do menu do perfil",()=
   const s={...session(id),avatar:""};
   const at=(path,sess)=>requestContext.run({session:sess,path},()=>c.header());
   const jogos=at("/jogo/valorant",s);
-  assert.match(jogos,/<a href="\/campeonatos" aria-current="page">Campeonatos<\/a>/,"página de um jogo acende Jogos");
+  assert.match(jogos,/<a href="\/campeonatos" aria-current="page">Jogos<\/a>/,"página de um jogo acende Jogos");
   assert.doesNotMatch(jogos,/<a href="\/ranking" aria-current/);
-  assert.match(at("/guilda/3",s),/<a href="\/campeonatos" aria-current="page">Campeonatos<\/a>/,"guilda fica dentro de Jogos");
+  assert.match(at("/guilda/3",s),/<a href="\/campeonatos" aria-current="page">Jogos<\/a>/,"guilda fica dentro de Jogos");
   assert.match(at("/ranking",s),/<a href="\/ranking" aria-current="page">Ranking<\/a>/);
   assert.match(at("/minha-conta",s),/<summary aria-current="page">/);
   // Sair não fica solto na barra: está no fim do menu do perfil, depois do separador.

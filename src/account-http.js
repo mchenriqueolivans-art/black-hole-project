@@ -146,7 +146,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const hubCountLimiter=createLimiter({limit:1,windowMs:1800000,maxKeys:50000});
   const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
     "/guildas/transferir","/guildas/excluir","/guildas/convite","/guildas/convite/criar",
-    "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/sair","/guildas/remover",
+    "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/membro/jogos","/guildas/jogos","/guildas/sair","/guildas/remover",
     "/guildas/pedido","/guildas/pedido/decidir","/guildas/pedido/cancelar","/guildas/entrada","/guildas/entrar-aberta",
     // Times, sublíderes, taxa e plano da guilda (dono, 2026-12-05).
     "/guildas/time/salvar","/guildas/time/excluir","/guildas/sublider","/guildas/taxa","/guildas/plano"]);
@@ -450,7 +450,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(method==="GET"&&publicGuild) {
       const g=community.guild(Number(publicGuild[1]));
       if(!g){errorPage(res,404,"Guilda inexistente.");return true;}
-      send(res,200,newGuilds.guildPage(g,getSession(req),{teamId:u.searchParams.get("time")}));return true;
+      send(res,200,newGuilds.guildPage(g,getSession(req),{teamId:u.searchParams.get("time"),tab:u.searchParams.get("aba"),selectedGame:u.searchParams.get("jogo")}));return true;
     }
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
@@ -460,7 +460,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
         "/jogador/solicitar","/jogador/aprovar","/jogador/rejeitar","/jogador/cancelar",
-        "/inscricao/confirmar","/inscricao/cancelar","/loja/comprar","/loja/carteira","/loja/afiliado","/afiliados/saque"].includes(path);
+        "/inscricao/confirmar","/inscricao/cancelar","/loja/comprar","/loja/carteira","/loja/afiliado","/afiliados/saque","/afiliados/hermes/aceitar"].includes(path);
     if(!isAccount)return false;
     const session=getSession(req);
     // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
@@ -489,17 +489,20 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path===SETTINGS){send(res,200,newAccount.settingsPage(session,{careerError:CAREER_ERRORS.get(String(u.searchParams.get("career_error")||""))||"",hubSaved:String(u.searchParams.get("salvo")||"").slice(0,20),hubError:flashText("links",u.searchParams.get("erro"))}));return true;}
       if(path===MISSOES){
         const ok=Number(u.searchParams.get("xp")||0);
-        const erros={feita:"Você já resgatou essa missão.",cedo:"Essa missão ainda não terminou."};
-        send(res,200,require("../web/components/missions-page").missionsPage(session,{flash:ok>0?`+${Math.min(ok,9999)} XP resgatados.`:"",error:erros[String(u.searchParams.get("erro")||"")]||""}));return true;
+        const erros={feita:"Você já resgatou essa missão.",cedo:"Essa missão ainda não terminou.",
+          saldo:"Saldo insuficiente para o Passe Elite. Deposite pela carteira e tente de novo.",elite:"Você já tem o Passe Elite desta temporada."};
+        const flash=u.searchParams.get("elite")==="1"?"Passe Elite liberado! Os prêmios dourados já são seus conforme o nível.":ok>0?`+${Math.min(ok,9999)} XP resgatados.`:"";
+        send(res,200,require("../web/components/missions-page").missionsPage(session,{flash,error:erros[String(u.searchParams.get("erro")||"")]||""}));return true;
       }
       if(path===APARENCIA){
-        const erros={medalhas:"Escolha no máximo 3 medalhas.",nivel:"Esse item ainda está trancado: ele libera no passe da temporada, em Missões."};
+        const erros={medalhas:"Escolha no máximo 3 medalhas.",nivel:"Esse item ainda está trancado: ele libera no passe da temporada, em Missões.",
+          elite:"Esse item é do Passe Elite da temporada: libere em Missões.",caixa:"Esse item só sai nos Airdrops da loja."};
         const erro=erros[String(u.searchParams.get("erro")||"")]||"";
         send(res,200,require("../web/components/appearance").appearancePage(session,{saved:u.searchParams.get("salvo")==="1",error:erro}));return true;
       }
       if(path==="/minhas-guildas") {send(res,200,newGuilds.myGuildsPage(session));return true;}
       if(path==="/afiliados") {
-        const flash=u.searchParams.get("saque")==="pedido"?"ok":"";
+        const flash=u.searchParams.get("saque")==="pedido"?"ok":u.searchParams.get("hermes")==="ok"?"hermes":"";
         const error=flashText("saque",u.searchParams.get("erro"));
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
       }
@@ -630,6 +633,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const missoes=require("./missions");
         try{
           const qual=String(form.get("missao")||"");
+          // Passe Elite (dono, 2026-12-11): compra com o saldo da carteira, pelo mesmo endereço.
+          if(qual==="elite"){
+            try{missoes.comprarElite(session.userId);redirect(res,MISSOES+"?elite=1");}
+            catch(error){if(error&&error.expose){redirect(res,MISSOES+"?erro="+(/Saldo/.test(String(error.message))?"saldo":"elite"));return true;}throw error;}
+            return true;
+          }
           const xp=qual==="todas"?missoes.resgatarTodas(session.userId):missoes.resgatar(session.userId,qual);
           if(json){const p=missoes.painel(session.userId);send(res,200,JSON.stringify({ok:true,xp,total:p.xp,nivel:p.nivel,prontas:p.prontas}),"application/json; charset=utf-8");}
           else redirect(res,MISSOES+"?xp="+xp);
@@ -647,7 +656,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           require("./player-hub").saveLook(session.userId,{fundo:form.get("fundo"),moldura:form.get("moldura"),efeito:form.get("efeito"),medalhas:form.getAll("medalha")});
           redirect(res,APARENCIA+"?salvo=1");
         }catch(error){
-          if(error&&error.expose){redirect(res,APARENCIA+"?erro="+(/nível/.test(String(error.message))?"nivel":"medalhas"));return true;}
+          if(error&&error.expose){const m=String(error.message);redirect(res,APARENCIA+"?erro="+(/Elite/.test(m)?"elite":/Airdrop/.test(m)?"caixa":/nível/.test(m)?"nivel":"medalhas"));return true;}
           throw error;
         }
         return true;
@@ -699,6 +708,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         redirect(res,"/minha-conta/configuracoes");return true;
       }
       // Programa de afiliados: pedido de saque via Pix (a organização paga e marca no painel).
+      // Afiliado do Hermes: aceite dos termos libera o código e o link (dono, 2026-12-07).
+      if(path==="/afiliados/hermes/aceitar") {
+        if(form.get("aceito")!=="sim"){redirect(res,"/afiliados#hh");return true;}
+        require("./afiliados-hh").acceptTerms(session.userId);
+        redirect(res,"/afiliados?hermes=ok#hh");return true;
+      }
       if(path==="/afiliados/saque") {
         try{referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}
         catch(error){redirect(res,"/afiliados?erro="+flashKey("saque",error));}
@@ -803,6 +818,16 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         community.setMemberRole(guildId,session.userId,form.get("target_id"),{customRole:form.get("custom_role"),isStaff:["1","true","on"].includes(flag)});
         guildDone(req,res,"/guilda/"+guildId);return true;
       }
+      if(path==="/guildas/membro/jogos"){
+        community.setGuildMemberGames(guildId,session.userId,form.get("target_id"),games.GAMES.filter(game=>form.get("game_"+game.id.replace(/-/g,"_"))==="1").map(game=>game.id));
+        guildDone(req,res,"/guilda/"+guildId+"?aba=jogos");return true;
+      }
+      if(path==="/guildas/jogos"){
+        const current=community.guild(guildId),chosen=games.GAMES.filter(game=>form.get("game_"+game.id.replace(/-/g,"_"))==="1").map(game=>game.id);
+        if(current?.game_id==="legacy"&&form.get("game_legacy")==="1")chosen.push("legacy");
+        community.setGuildGames(guildId,session.userId,chosen);
+        guildDone(req,res,"/guilda/"+guildId+"?aba=jogos");return true;
+      }
       if(path==="/guildas/editar") {
         const old=ownedGuild(guildId,session.userId);
         const values={name:form.get("name"),tag:form.get("tag"),description:form.get("description"),gameId:games.requireGame(form.get("game_id")||form.get("game"),{allowLegacy:old.game_id==="legacy"})};
@@ -843,18 +868,18 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Pedidos de entrada: o visitante pede, o líder decide, quem pediu pode cancelar.
       if(path==="/guildas/pedido") {
         community.requestJoin(session.userId,guildId,{nickname:form.get("nickname"),playRole:form.get("play_role"),
-          schedule:form.get("schedule"),message:form.get("message")});
-        guildDone(req,res,"/guilda/"+guildId);return true;
+          schedule:form.get("schedule"),message:form.get("message"),whatsapp:form.get("whatsapp")});
+        guildDone(req,res,"/guilda/"+guildId+"?aba=recrutamento");return true;
       }
       if(path==="/guildas/pedido/cancelar") {
         community.cancelJoinRequest(guildId,session.userId);
-        guildDone(req,res,"/guilda/"+guildId);return true;
+        guildDone(req,res,"/guilda/"+guildId+"?aba=recrutamento");return true;
       }
       if(path==="/guildas/pedido/decidir") {
         const decision=String(form.get("decision")||"");
         if(decision!=="accept"&&decision!=="reject")throw new Error("Decisão inválida.");
         community.decideJoinRequest(guildId,session.userId,form.get("request_id"),decision==="accept");
-        guildDone(req,res,"/guilda/"+guildId);return true;
+        guildDone(req,res,"/guilda/"+guildId+"?aba=notificacoes");return true;
       }
       if(path.startsWith("/guildas/time/")||path==="/guildas/sublider"||path==="/guildas/taxa"||path==="/guildas/plano"){
         const gt=require("./guild-teams"),gtUi=require("../web/components/guild-teams");

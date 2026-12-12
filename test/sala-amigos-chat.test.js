@@ -184,3 +184,40 @@ test("chave espelhada: BYE passa direto e vencedor avança",()=>{
   assert.equal(after.rounds[0].matches[real.slot].winner,real.a.reg);
   assert.ok(after.rounds[1].matches.some(m=>(m.a&&m.a.reg===real.a.reg)||(m.b&&m.b.reg===real.a.reg)));
 });
+
+test("chave mostra um time confirmado aguardando adversário",()=>{
+  const t=cup({fee:0,size:1,cap:8,format:"mata-mata"}),captain=user();
+  const r=room(captain,t.id,"Primeiro time");
+  squads.setPrize(captain,r.id,"equal");squads.confirmFree(captain,r.id);
+  const html=require("../web/components/squad").bracketPage({userId:captain,isAdmin:false},store.tournament(t.id),{canWatch:true});
+  assert.match(html,/Aguardando adversário/);
+  assert.match(html,/Primeiro time/);
+  assert.doesNotMatch(html,/<span class="bh-ch-round is-gold">Campeão<\/span>/);
+  assert.doesNotMatch(html,/aria-label="venceu"/);
+  assert.match(html,/href="#partidas"/);
+  assert.match(html,/href="#historico"/);
+  assert.match(html,/href="#trofeu"/);
+  assert.match(html,/Nenhuma partida finalizada ainda/);
+  assert.match(html,/Troféu em disputa/);
+});
+
+test("central do mata-mata mostra confronto e histórico somente após resultado real",()=>{
+  const t=cup({fee:0,size:1,cap:2,format:"mata-mata",game:"valorant"});
+  const a=user(),b=user();
+  for(const [captain,name] of [[a,"Hidra Cup"],[b,"Leviatan"]]){
+    const r=room(captain,t.id,name);
+    squads.setPrize(captain,r.id,"equal");squads.confirmFree(captain,r.id);
+  }
+  const page=()=>require("../web/components/squad").bracketPage({userId:a,isAdmin:true},store.tournament(t.id),{canWatch:true});
+  const before=page();
+  assert.match(before,/Hidra Cup/);
+  assert.match(before,/Leviatan/);
+  assert.match(before,/Resultado aguardando confirmação/);
+  assert.match(before,/data-pick=/,"controle da organização permanece na chave");
+  const final=brackets.build(t.id).rounds.at(-1).matches[0];
+  brackets.setWinner(t.id,final.round,final.slot,final.a.reg,"admin");
+  const after=page();
+  assert.match(after,/Vencedor: Hidra Cup/);
+  assert.match(after,/Campeão desta edição/);
+  assert.doesNotMatch(after,/Nenhuma partida finalizada ainda/);
+});

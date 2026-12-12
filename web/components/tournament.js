@@ -97,7 +97,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
   const room=session?require("../../src/squads").activeRoomFor(session.userId,t.id):null;
   const salaHref=room?"/sala/"+Number(room.id):"/sala/nova/"+t.id;
   const notLeader=false&&session&&!role.owned&&(canEnroll||canPay)
-    ?`<div class="bh-tn-cta">${role.memberOf?c.button({label:"Ver minha guilda",variant:"ghost",size:"lg",href:"/guilda/"+Number(role.memberOf.id)}):c.button({label:"Criar ou entrar em uma guilda",size:"lg",href:"/jogo/"+h(game?.id||"")})}<p class="bh-tn-note" role="note">${leaderNote}</p></div>`:"";
+    ?`<div class="bh-tn-cta">${role.memberOf?c.button({label:"Ver minha guilda",variant:"ghost",size:"lg",href:"/guilda/"+Number(role.memberOf.id)}):c.button({label:"Criar ou entrar em uma guilda",size:"lg",href:"/jogo/"+h(game?.id||"")+"/guildas"})}<p class="bh-tn-note" role="note">${leaderNote}</p></div>`:"";
   const chaveBtn=`<div class="bh-tn-cta">${c.button({label:t.format==="mata-mata"?"Ver a chave":"Ver a tabela de pontos",variant:"ghost",size:"lg",href:"/torneio/"+t.id+"/chave"})}</div>`;
   const cta=mine?myTeam+chaveBtn:notLeader?notLeader:canEnroll?`<div class="bh-tn-cta">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}</div>`
     :canPay?`<div class="bh-tn-cta">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}

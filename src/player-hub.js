@@ -38,10 +38,26 @@ const MAX_LINKS=6;
  * desbloquear depois.
  */
 const LOOK=Object.freeze({
-  fundo:Object.freeze([["padrao","Padrão"],["meteoros","Meteoros"],["cristais","Cristais"],["chuva","Chuva digital"],["orbita","Órbita"],["synthwave","Synthwave"]]),
-  moldura:Object.freeze([["nenhuma","Padrão"],["neon","Neon roxo"],["fogo","Fogo"],["gelo","Gelo"],["buraco","Buraco negro"]]),
-  efeito:Object.freeze([["padrao","Padrão"],["roxo","Gradiente roxo"],["fogo","Gradiente fogo"],["gelo","Gradiente gelo"],["brilho","Brilho"],["animado","Animado"]]),
+  fundo:Object.freeze([["padrao","Padrão"],["meteoros","Meteoros"],["cristais","Cristais"],["chuva","Chuva digital"],["orbita","Órbita"],["synthwave","Synthwave"],
+    ["aurora","Aurora cósmica"],["hiperespaco","Hiperespaço"],["supernova","Supernova"],["singularidade","Singularidade"],["ouro","Chuva de ouro"]]),
+  moldura:Object.freeze([["nenhuma","Padrão"],["neon","Neon roxo"],["fogo","Fogo"],["gelo","Gelo"],["buraco","Buraco negro"],
+    ["glitch","Glitch"],["anel","Anel orbital"],["diamante","Diamante"],["supernova","Supernova"],["coroa","Coroa lendária"]]),
+  efeito:Object.freeze([["padrao","Padrão"],["roxo","Gradiente roxo"],["fogo","Gradiente fogo"],["gelo","Gradiente gelo"],["brilho","Brilho"],["animado","Animado"],
+    ["neon","Neon pulsante"],["arcoiris","Arco-íris"],["galaxia","Galáxia"],["ouro","Ouro"]]),
 });
+/*
+ * Itens que SÓ saem nos Airdrops da loja (dono, 2026-12-08). Aparecem em Aparência com cadeado "Airdrop".
+ * Por enquanto ninguém tem: as caixas ainda são só demonstração, então ninguém consegue equipar.
+ * Quando as caixas virarem de verdade, temItemDeCaixa() passa a olhar o inventário da pessoa.
+ */
+const SO_CAIXA=Object.freeze({
+  fundo:Object.freeze(["aurora","hiperespaco","supernova","singularidade","ouro"]),
+  moldura:Object.freeze(["glitch","anel","diamante","supernova","coroa"]),
+  efeito:Object.freeze(["neon","arcoiris","galaxia","ouro"]),
+});
+const soCaixa=(campo,id)=>(SO_CAIXA[campo]||[]).includes(id);
+// eslint-disable-next-line no-unused-vars
+const temItemDeCaixa=(discordId,campo,id)=>false;
 const lookOf=v=>{
   const o=v&&typeof v==="object"?v:{};
   const pega=(k,def)=>LOOK[k].some(([id])=>id===o[k])?o[k]:def;
@@ -210,10 +226,15 @@ function saveLook(discordId,values={}){
   next.look=lookOf({fundo:values.fundo,moldura:values.moldura,efeito:values.efeito});
   // Itens do passe da temporada só depois do nível (src/missions.js). Carregado aqui para não dar ciclo.
   const missoes=require("./missions");
-  const nivel=missoes.nivelAtual(discordId);
+  const nivel=missoes.nivelAtual(discordId),temElite=missoes.elite(discordId);
+  const antes=lookOf(hub(discordId).look);
   for(const campo of ["fundo","moldura","efeito"]){
-    const pede=missoes.nivelPedido(campo,next.look[campo]);
-    if(pede>nivel)throw fail(`Esse item libera no nível ${pede} do passe da temporada.`);
+    // Quem já usava o item antes de ele virar prêmio do passe continua com ele (dono, 2026-12-11).
+    if(next.look[campo]===antes[campo])continue;
+    const pede=missoes.trava(discordId,campo,next.look[campo],{nivel,temElite});
+    if(pede==="elite")throw fail("Esse item é do Passe Elite da temporada.");
+    if(pede==="caixa")throw fail("Esse item só sai nos Airdrops da loja.");
+    if(pede)throw fail(`Esse item libera no nível ${pede} do passe da temporada.`);
   }
   if(values.medalhas!==undefined){
     const pedidas=[...new Set([].concat(values.medalhas).map(String))];
@@ -342,5 +363,5 @@ function careerOf(discordId){
 }
 function _resetRarity(){rarityCache={at:0,pct:{},total:0};}
 
-module.exports={FUNCOES,HORARIOS,ACCENTS,MAX_LINKS,LOOK,saveLook,RESERVED,ACHIEVEMENTS,hub,setHandle,saveHub,byHandle,linksOf,trackClick,trackView,stats,
+module.exports={FUNCOES,HORARIOS,ACCENTS,MAX_LINKS,LOOK,SO_CAIXA,soCaixa,temItemDeCaixa,saveLook,RESERVED,ACHIEVEMENTS,hub,setHandle,saveHub,byHandle,linksOf,trackClick,trackView,stats,
   achievementsFor,showcaseFor,careerOf,rarity,_resetRarity};

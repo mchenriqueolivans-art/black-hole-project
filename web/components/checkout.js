@@ -44,11 +44,18 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const short=Math.max(0,q.price-balance);
   const payOn=Boolean(config.paymentsEnabled);
   const csrf=`<input type="hidden" name="csrf" value="${h(session.csrf)}">`;
-  const hero=`<div class="bh-co-prod${isMax?" is-max":""}">
-      <img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64">
-      <div><span class="bh-co-kick">Hermes Optimizer</span><h2>${h(label(product))}${isMax?' <em>Vitalício</em>':""}</h2>
-        <p>${isMax?"Tudo liberado. Pra sempre.":"Acesso completo durante o período do plano."}</p></div>
-    </div>`;
+  // Layout 7 (dono, 2026-12-07; ainda usado na tela de compra confirmada): a arte do Hermes no topo do card, com o logo e o plano por cima.
+  const hero=`<div class="bh-co-prod bh-co-art${isMax?" is-max":""}">
+      <img class="bh-co-art-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731">
+      <div class="bh-co-art-in"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="60" height="60">
+        <div><span class="bh-co-kick">Hermes Optimizer AI</span><h2>${h(label(product))}${isMax?' <em>Vitalício</em>':""}</h2>
+        <p>${isMax?"Tudo liberado. Pra sempre.":"Acesso completo durante o período do plano."}</p></div></div>
+    </div>
+    <ul class="bh-co-feats">${INCLUDED.map(t=>`<li>${svg("check",14)}${h(t)}</li>`).join("")}</ul>`;
+  const howTo=`<div class="bh-co-howto"><span class="bh-co-howto-t">Como ativar</span><ol>
+      <li><em>1</em><b>Pague</b><small>Carteira, Pix ou cartão</small></li>
+      <li><em>2</em><b>Baixe o Hermes</b><small>link no fim da compra</small></li>
+      <li><em>3</em><b>Entre com o Discord</b><small>a licença ativa sozinha</small></li></ol></div>`;
   if(done){
     const body=`<main class="bh-co" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap is-done">
       ${steps(2)}
@@ -62,57 +69,70 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
     return c.page({title:"Compra confirmada",body,styles:["checkout.css"]});
   }
   const base30=plans.find(p=>p.slug==="hermes-30-dias");
-  const sub=p=>{if(p.slug==="hermes-max")return "Pra sempre";const m=MONTHS[p.slug]||1;if(m<1)return "Teste rápido";if(m===1)return "Mais escolhido";const save=base30?Math.round((1-p.price_cents/m/base30.price_cents)*100):0;return save>0?`Economize ${save}%`:"";};
-  const switcher=plans.length>1?`<nav class="bh-co-plans" aria-label="Trocar de plano">${plans.map(p=>`<a href="${h(planUrl(p.slug,q.code))}"${p.slug===product.slug?' aria-current="true"':""} class="${p.slug==="hermes-max"?"is-max":""}"><span>${h(label(p))}</span><b>${h(money(p.price_cents))}</b>${sub(p)?`<small>${h(sub(p))}</small>`:""}</a>`).join("")}</nav>`:"";
+  const sub=p=>{if(p.slug==="hermes-max")return "Vitalício";const m=MONTHS[p.slug]||1;if(m<1)return "Teste rápido";if(m===1)return "Mais escolhido";const save=base30?Math.round((1-p.price_cents/m/base30.price_cents)*100):0;return save>0?`Economize ${save}%`:"";};
+  const tagCls=p=>p.slug==="hermes-max"?"is-max":p.slug==="hermes-30-dias"?"is-top":/Econ/.test(sub(p))?"is-save":"";
+  // Preço de cada plano com o desconto à mostra (dono, 2026-12-08: "199 riscado 170"). Só descontos reais:
+  // planos longos contra o mesmo tempo no plano de 30 dias, e o código de afiliado aplicado (mesma conta do servidor).
+  const CODE_PCT=require("../../src/afiliados-hh").DISCOUNT_PCT;
+  const priceTag=p=>{
+    const price=Number(p.price_cents),m=MONTHS[p.slug]||0;
+    const ref=base30&&m>=3?Math.round(m*base30.price_cents):0;
+    const final=q.code?price-Math.floor(price*(CODE_PCT[p.slug]||0)/100):price;
+    const was=Math.max(ref,q.code?price:0);
+    return `<span class="bh-ct-price">${was>final?`<s>${h(money(was))}</s>`:""}<strong>${h(money(final))}</strong></span>`;
+  };
+  // Layout 9 "Três colunas" (dono, 2026-12-07): Plano | Pagamento + código | Resumo com o botão de pagar.
+  const planList=`<nav class="bh-ct-plans" aria-label="Escolha o plano">${plans.map(p=>`<a href="${h(planUrl(p.slug,q.code))}"${p.slug===product.slug?' aria-current="true"':""} class="${p.slug==="hermes-max"?"is-max":""}"><i class="bh-ct-dot" aria-hidden="true"></i><b>${h(p.slug==="hermes-max"?"Hermes MAX":label(p))}</b>${sub(p)?`<small class="${tagCls(p)}">${h(sub(p))}</small>`:""}${priceTag(p)}</a>`).join("")}</nav>`;
   const wallet=`<label class="bh-co-method is-on"><input type="radio" name="metodo" value="carteira" checked form="bh-co-pay">
-      <span class="bh-co-method-ico">${svg("wallet",22)}</span><span><b>Carteira BLACK HOLE</b><small>Saldo: <strong>${h(money(balance))}</strong></small></span><i class="bh-co-radio" aria-hidden="true"></i></label>`;
+      <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${svg("wallet",20)}</span><span><b>Saldo da carteira</b><small>Disponível: <strong>${h(money(balance))}</strong></small></span></label>`;
   const pix=`<label class="bh-co-method${payOn?"":" is-off"}"><input type="radio" name="metodo" value="pix"${payOn?"":" disabled"} form="bh-co-pay">
-      <span class="bh-co-method-ico">${svg("pix",22)}</span><span><b>Pix</b><small>${payOn?"Mercado Pago":"Em breve"}</small></span><i class="bh-co-radio" aria-hidden="true"></i></label>`;
-  const lack=short>0?`<div class="bh-co-lack" role="note"><span>Faltam <b>${h(money(short))}</b> na carteira.</span><button type="button" class="bh-co-dep" data-wallet-open>${svg("wallet",16)} Depositar</button></div>`:"";
-  const body=`<main class="bh-co" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
-    <header class="bh-co-head">
+      <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${svg("pix",20)}</span><span><b>Pix</b><small>${payOn?"Mercado Pago":"Em breve"}</small></span>${payOn?"":'<em class="bh-ct-soon">Em breve</em>'}</label>`;
+  const card=`<label class="bh-co-method${payOn?"":" is-off"}"><input type="radio" name="metodo" value="cartao"${payOn?"":" disabled"} form="bh-co-pay">
+      <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></span><span><b>Cartão de crédito</b><small>${payOn?"Mercado Pago · até 12x":"Em breve"}</small></span>${payOn?"":'<em class="bh-ct-soon">Em breve</em>'}</label>`;
+  const lack=short>0?`<div class="bh-co-lack" role="note"><span>Seu saldo não cobre a compra. Faltam <b>${h(money(short))}</b>.</span><button type="button" class="bh-co-dep" data-wallet-open>Depositar ${h(money(short))}</button></div>`:"";
+  const community=require("../../src/community");
+  const me=community.account(session.userId)||{};
+  const who=String(me.display_name||me.username||"Sua conta");
+  const avatar=community.avatarUrl(me);
+  const head=(n,t,extra="")=>`<h2 class="bh-ct-h"><em>${n}</em>${t}${extra?`<small>${extra}</small>`:""}</h2>`;
+  const body=`<main class="bh-co bh-co--tri" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
+    <header class="bh-ct-top">
       <a class="bh-co-back" href="/loja#destaque">${svg("back",18)} Voltar à loja</a>
-      <h1>Finalizar compra</h1>
-      ${steps(1)}
+      <span class="bh-ct-safe">${svg("lock",14)} Checkout seguro</span>
     </header>
+    <h1 class="bh-visually-hidden">Finalizar compra</h1>
     ${error?`<p class="bh-co-error" role="alert">${h(error)}</p>`:""}
-    <div class="bh-co-grid">
-      <div class="bh-co-main">
-        <section class="bh-co-card">
-          <h2 class="bh-co-title"><em>1</em> Seu plano</h2>
-          ${hero}
-          ${switcher}
-          <ul class="bh-co-incl">${INCLUDED.map(t=>`<li>${svg("check",16)}${h(t)}</li>`).join("")}</ul>
-        </section>
-        <section class="bh-co-card">
-          <h2 class="bh-co-title"><em>2</em> Forma de pagamento</h2>
-          <div class="bh-co-methods" role="radiogroup" aria-label="Forma de pagamento">${wallet}${pix}</div>
-        </section>
-      </div>
-      <aside class="bh-co-side">
-        <section class="bh-co-card bh-co-sum">
-          <h2 class="bh-co-title">Resumo</h2>
-          <form class="bh-co-code" method="get" action="/loja/checkout">
-            <input type="hidden" name="plano" value="${h(product.slug)}">
-            <label for="bh-co-code">${svg("tag",16)} Código de afiliado</label>
-            <div class="bh-co-code-row"><input id="bh-co-code" name="codigo" value="${h(q.code||q.typed||"")}" maxlength="21" autocomplete="off" placeholder="@código"><button type="submit">Aplicar</button></div>
-            ${q.error?`<small class="bh-co-code-err" role="alert">${h(q.error)}</small>`:q.code?`<small class="bh-co-code-ok">${svg("check",14)} Código @${h(q.code)} aplicado · ${q.discountPct}% de desconto</small>`:""}
-          </form>
-          <dl class="bh-co-lines">
-            <div><dt>${h(label(product))}</dt><dd>${h(money(q.base))}</dd></div>
-            ${q.discount?`<div class="is-off"><dt>Desconto do código</dt><dd>− ${h(money(q.discount))}</dd></div>`:""}
-            <div class="is-total"><dt>Total</dt><dd>${h(money(q.price))}</dd></div>
-          </dl>
-          ${lack}
-          <form id="bh-co-pay" method="post" action="/loja/carteira">
-            ${csrf}<input type="hidden" name="slug" value="${h(product.slug)}"><input type="hidden" name="codigo" value="${h(q.code||"")}"><input type="hidden" name="origem" value="checkout"><input type="hidden" name="pagamento" value="pix">
-            <button class="bh-co-pay" type="submit" data-co-submit${short>0?" disabled":""}>${svg("lock",18)} <span data-co-label>Pagar ${h(money(q.price))}</span></button>
-          </form>
-          <p class="bh-co-safe">${svg("bolt",14)} A licença entra na hora · 1 PC por licença</p>
-          <a class="bh-co-terms" href="/hermes/termos">Termos de uso e reembolso</a>
-        </section>
-      </aside>
+    <div class="bh-ct">
+      <section class="bh-ct-box" aria-label="Plano">${head(1,"Plano")}${planList}<div class="bh-ct-inc"><span>O que vem no plano</span><ul>${INCLUDED.map(t=>`<li>${svg("check",14)}${h(t)}</li>`).join("")}</ul></div></section>
+      <section class="bh-ct-box" aria-label="Pagamento">
+        ${head(2,"Pagamento")}
+        <div class="bh-ct-methods" role="radiogroup" aria-label="Forma de pagamento">${wallet}${pix}${card}</div>
+        ${lack}
+        ${head(3,"Código",'opcional')}
+        <form class="bh-ct-code" method="get" action="/loja/checkout">
+          <input type="hidden" name="plano" value="${h(product.slug)}">
+          <label class="bh-visually-hidden" for="bh-co-code">Código de afiliado</label>
+          <div class="bh-ct-code-row"><input id="bh-co-code" name="codigo" value="${h(q.code||q.typed||"")}" maxlength="21" autocomplete="off" placeholder="Código de afiliado"><button type="submit">Aplicar</button></div>
+          ${q.error?`<small class="bh-ct-err" role="alert">${h(q.error)}</small>`:q.code?`<small class="bh-ct-ok">${svg("check",14)} Código @${h(q.code)} aplicado · ${q.discountPct}% de desconto</small>`:""}
+        </form>
+      </section>
+      <section class="bh-ct-box bh-ct-sum" aria-label="Resumo do pedido">
+        <h2 class="bh-ct-h bh-ct-h--plain">Resumo do pedido</h2>
+        <div class="bh-ct-item"><img src="${assetUrl("images/home-hermes.webp")}" alt="" width="64" height="64"><span><b>Hermes Optimizer AI</b><small>${isMax?"HERMES MAX · vitalício":"Plano "+h(label(product))} · 1 PC</small></span><strong>${h(money(q.base))}</strong></div>
+        <dl class="bh-ct-lines">
+          <div><dt>Subtotal</dt><dd>${h(money(q.base))}</dd></div>
+          <div class="${q.discount?"is-off":""}"><dt>Desconto${q.discount?` do código (${q.discountPct}%)`:""}</dt><dd>${q.discount?"− "+h(money(q.discount)):"—"}</dd></div>
+          <div class="is-total"><dt>Total</dt><dd>${h(money(q.price))}</dd></div>
+        </dl>
+        <form id="bh-co-pay" method="post" action="/loja/carteira">
+          ${csrf}<input type="hidden" name="slug" value="${h(product.slug)}"><input type="hidden" name="codigo" value="${h(q.code||"")}"><input type="hidden" name="origem" value="checkout"><input type="hidden" name="pagamento" value="pix">
+          <button class="bh-co-pay" type="submit" data-co-submit${short>0?" disabled":""}>${svg("lock",18)} <span data-co-label>Pagar ${h(money(q.price))}</span></button>
+        </form>
+        <p class="bh-co-legal">Ao pagar você aceita os <a href="/hermes/termos">Termos de uso e reembolso</a>. 1 PC por licença. Ativação automática após o pagamento.</p>
+        <div class="bh-ct-who"><img src="${h(avatar)}" alt="" width="28" height="28" referrerpolicy="no-referrer"><span>Licença para <b>${h(who)}</b></span><small>via Discord</small></div>
+      </section>
     </div>
+    <ul class="bh-co-trust" role="list"><li>${svg("lock",14)} Pagamento seguro</li><li>${svg("bolt",14)} Licença na hora</li><li>↩ 7 dias para desistir</li><li>💬 Suporte no Discord</li></ul>
   </div></main>`;
   return c.page({title:"Finalizar compra",body,styles:["checkout.css"],scripts:["ui/checkout.js"]});
 }

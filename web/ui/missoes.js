@@ -47,8 +47,11 @@
       }else texto.append(" · você chegou ao topo do passe");
     }
     if(totalEl)totalEl.textContent=`${fmt(total)} XP`;
+    const temElite=raiz.dataset.elite==="1";
     raiz.querySelectorAll("[data-mv-nv]").forEach(li=>{
       const d=niveis.find(x=>String(x.n)===li.dataset.mvNv);if(!d)return;
+      // Trilha Elite: sem o passe, fica trancada (dono, 2026-12-11).
+      if(li.hasAttribute("data-mv-elite")&&!temElite)return;
       const ganho=total>=d.xp,proximo=e.prox&&e.prox.n===d.n;
       li.classList.toggle("is-ganho",ganho);li.classList.toggle("is-proximo",Boolean(proximo));li.classList.toggle("is-bloq",!ganho&&!proximo);
       const info=li.querySelector(".bh-mv-info");if(info)info.textContent=ganho?"Ganho":`faltam ${fmt(d.xp-total)} XP`;
@@ -58,9 +61,10 @@
   pintar(xp);
 
   // No celular os prêmios viram uma faixa que rola de lado: abre já no próximo prêmio.
-  const faixa=raiz.querySelector(".bh-mv-premios");
-  const proxEl=faixa&&faixa.querySelector(".is-proximo");
-  if(proxEl&&faixa.scrollWidth>faixa.clientWidth)faixa.scrollLeft=Math.max(0,proxEl.offsetLeft-faixa.clientWidth*.3);
+  // As duas trilhas rolam juntas de lado: abre já no próximo prêmio.
+  const faixa=raiz.querySelector("[data-mv-faixa]")||raiz.querySelector(".bh-mv-premios");
+  const proxEl=faixa&&faixa.querySelector(".bh-mv-premios .is-proximo");
+  if(proxEl&&faixa.scrollWidth>faixa.clientWidth)faixa.scrollLeft=Math.max(0,proxEl.offsetLeft-faixa.offsetLeft-faixa.clientWidth*.3);
 
   // Abas: uma lista por vez. Abre na primeira que tem missão pronta.
   const abasBox=raiz.querySelector("[data-mv-abas]");

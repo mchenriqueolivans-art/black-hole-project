@@ -97,6 +97,7 @@
  async function refresh(){
   // Se a configuração estava aberta, ela reabre na mesma aba depois de salvar.
   var openConfig=doc.querySelector("#guild-config[open]"),keepTab=openConfig&&(openConfig.dataset.tab||"identity");
+  var keepGames=Boolean(doc.querySelector("#guild-games-manage[open]"));
   var response=await fetch(location.pathname+location.search,{credentials:"same-origin",cache:"no-store",headers:{"X-Requested-With":"fetch"}});
   if(!response.ok||!(response.headers.get("content-type")||"").includes("text/html"))throw new Error("Os dados foram salvos. Atualize a página para vê-los.");
   var parsed=new DOMParser().parseFromString(await response.text(),"text/html"),fresh=parsed.querySelector("[data-guild-root]"),current=doc.querySelector("[data-guild-root]");
@@ -104,6 +105,7 @@
   closeDialogs();current.replaceWith(doc.importNode(fresh,true));
   if(parsed.title)doc.title=parsed.title;
   if(keepTab){var again=doc.getElementById("guild-config");if(again&&typeof again.showModal==="function"){again.showModal();showTab(again,keepTab);}}
+  if(keepGames){var gamesAgain=doc.getElementById("guild-games-manage");if(gamesAgain&&typeof gamesAgain.showModal==="function")gamesAgain.showModal();}
  }
  async function submit(form){
   if(form.dataset.busy==="1")return;

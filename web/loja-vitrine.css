@@ -534,3 +534,22 @@
   .bh-hx-buy.is-mk{grid-template-columns:minmax(0,1fr)}
   .is-mk .bh-lj-pay{padding:1rem;border-top:1px solid rgba(196,181,253,.3)}
 }
+/* Dono, 2026-12-08 ("não tá centralizado", "puta espaço vazio embaixo do Hidra"):
+   - o .bh-hx-head do perfil (player-hub.css) virava flex aqui e espalhava selo, título e frase lado a lado:
+     agora é uma coluna centralizada sobre as promessas;
+   - todos os destaques continuam com a mesma altura, mas a faixa de cima cresce e ocupa a sobra, sem buraco embaixo. */
+.bh-st .bh-hx-head{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;margin:0;text-align:center}
+.bh-st .bh-hx-head .bh-st-title{align-items:center}
+.bh-st .bh-hx-head .bh-st-title span::after{content:"";width:2.2em;height:1px;flex:none;margin-left:-.62em;background:linear-gradient(270deg,transparent,#a78bfa)}
+.bh-st .bh-hx-head .bh-st-sub{margin:4px 0 0;max-width:none}
+.bh-st .bh-hx-banner{align-content:center}
+@media (min-width:761px){
+  .bh-st-hero>.bh-st-pane.is-hermes{grid-template-rows:minmax(0,1fr) auto;align-content:stretch}
+  .bh-st-pane.is-hermes>.bh-hx-banner{height:100%}
+  .is-hidra .bh-hx-buy{align-items:center}
+}
+.bh-st .bh-hx-banner>.bh-hx-head{align-self:end}
+.bh-st .bh-hx-banner>.bh-hx-perks{align-self:start}
+@media (max-width:1180px){.bh-st .bh-hx-banner>.bh-hx-head,.bh-st .bh-hx-banner>.bh-hx-perks{align-self:auto}}
+@media (min-width:1181px){.bh-hx-banner.is-hidra .bh-hd-logo{width:clamp(240px,24vw,380px)}}
+@media (max-width:1180px){.bh-hx-banner.is-hidra .bh-hd-logo{justify-self:center}}
