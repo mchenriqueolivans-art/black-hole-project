@@ -62,9 +62,11 @@ function keyFrom(authorization){
 function tournamentFor(key,tid){
   const id=Number(tid);
   if(!Number.isSafeInteger(id)||id<1)throw new ApiError(400,"campeonato","Informe o número do campeonato.");
-  const t=store.tournament(id);
-  // Campeonato de outro jogo responde igual a inexistente: a chave não enxerga o que não é dela.
+  // S\u00f3 campeonatos deste servidor (revis\u00e3o de seguran\u00e7a, 12 Dez) e do mesmo jogo da chave;
+  // o resto responde igual a inexistente: a chave n\u00e3o enxerga o que n\u00e3o \u00e9 dela.
+  const t=store.tournamentInGuild(id,require("./config").config.guildId);
   if(!t||t.game_id!==key.game_id)throw new ApiError(404,"campeonato","Campeonato não encontrado para este jogo.");
+  if(t.format==="mata-mata")throw new ApiError(409,"mata_mata","Campeonato mata-mata n\u00e3o tem quedas: o resultado sai da chave no painel.");
   return t;
 }
 function nextRound(t){

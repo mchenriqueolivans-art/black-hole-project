@@ -118,3 +118,17 @@ test("chave revogada para de funcionar",async()=>{
   api.revokeKey(valKey.id,org);
   assert.equal((await fetch(base+"/api/v1/campeonatos/"+other.id+"/times",{headers:{Authorization:"Bearer "+valKey.token}})).status,401);
 });
+
+test("mata-mata e campeonato de outro servidor não aceitam envio",async()=>{
+  const mm=store.createTournament({guildId:"3333333333333333333",ownerId:org,title:"Copa MM",gameId:"free-fire",format:"mata-mata",
+    startsAt:"2027-02-01T00:00:00.000Z",mode:"squad",teamSize:2,capacity:8,feeCents:0,rounds:1});
+  store.run("UPDATE tournaments SET format='mata-mata' WHERE id=?",mm.id);
+  {
+    const r=await fetch(base+"/api/v1/campeonatos/"+mm.id+"/times",{headers:{Authorization:"Bearer "+ffKey.token}});
+    assert.equal(r.status,409);
+  }
+  const fora=store.createTournament({guildId:"9999999999999999999",ownerId:org,title:"Copa Fora",gameId:"free-fire",
+    startsAt:"2027-02-01T00:00:00.000Z",mode:"squad",teamSize:2,capacity:8,feeCents:0,rounds:1});
+  const r2=await fetch(base+"/api/v1/campeonatos/"+fora.id+"/times",{headers:{Authorization:"Bearer "+ffKey.token}});
+  assert.equal(r2.status,404,"outro servidor não aparece");
+});
