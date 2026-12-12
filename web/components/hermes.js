@@ -216,6 +216,8 @@ const PAINS=[
   ["PC no modo economia","Energia em modo equilibrado, prioridade baixa no jogo e timer do Windows sem ajuste."],
   ["Sem saber o que pesa","RAM sem XMP, tela abaixo da taxa máxima, driver velho. O Diagnóstico aponta tudo."]
 ];
+// Faixa verde passando no topo (dono, 12 Dez 2026).
+const TICKER=["O problema nunca foi seu computador, foram suas configura\u00e7\u00f5es","Jogando como um hacker nas partidas","Libere todo o seu potencial oculto","Seu computador merece aten\u00e7\u00e3o"];
 const HX_ICON={
   bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
@@ -255,7 +257,9 @@ function landingPage(){
       <p class="bh-hx-price">${ref>p.price_cents?`<s>${h(money(ref))}</s>`:""}<b>${h(money(p.price_cents))}</b>${per}</p>
       <a class="bh-hx-plan-btn" href="${buyUrl(p.slug)}">Comprar</a>
     </li>`;}).join("");
+  const tickRow=hidden=>`<div class="bh-hx-ticker-row"${hidden?' aria-hidden="true"':""}>${TICKER.map(t=>`<span>${h(t)}</span><i aria-hidden="true">\u25c6</i>`).join("")}</div>`;
   const body=`<div class="bh-hx">
+  <div class="bh-hx-ticker" role="marquee" aria-label="Destaques do HIDRA Optimizer"><div class="bh-hx-ticker-track">${tickRow(false)}${tickRow(true)}</div></div>
   <section class="bh-hx-hero" aria-label="HIDRA Optimizer">
     <div class="bh-hx-glow" aria-hidden="true"></div>
     <div class="bh-wrap bh-hx-hero-in">
@@ -333,6 +337,8 @@ function landingPage(){
   if(siteBase){jsonLd.url=siteBase+"/otimizador";jsonLd.image=siteBase+assetUrl(OG_IMAGE.file);jsonLd.downloadUrl=siteBase+"/otimizador/baixar";}
   return c.page({title:"HIDRA Optimizer",description:LANDING_DESCRIPTION,body,styles:["hermes.css"],
     seo:{path:"/otimizador",title:"HIDRA Optimizer: otimizador de PC para jogos",image:OG_IMAGE,jsonLd,
+      // Exce\u00e7\u00e3o \u00e0 aba "BLACK HOLE" autorizada pelo dono (12 Dez 2026), s\u00f3 nesta p\u00e1gina: o t\u00edtulo pesa no Google.
+      tabTitle:"HIDRA Optimizer \u2013 Otimizador de PC para jogos | BLACK HOLE",
       // Perguntas no formato que o Google lê (pode mostrar direto na busca).
       jsonLdExtra:[{"@context":"https://schema.org","@type":"FAQPage",mainEntity:[...SEO_TEXT,...FAQ].map(([q,a])=>({"@type":"Question",name:q,acceptedAnswer:{"@type":"Answer",text:a}}))}]}});
 }

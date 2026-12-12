@@ -221,3 +221,14 @@
   .bh-hx{padding-bottom:5rem}
   .bh-hx-ghost{width:100%;justify-content:center}
 }
+
+/* Faixa verde passando no topo do /otimizador (12 Dez 2026) */
+.bh-hx-ticker{background:var(--hx-neon,#00ff9c);color:#011a0f;overflow:hidden;white-space:nowrap;border-block:1px solid #00c776;box-shadow:0 0 28px rgba(0,255,156,.35)}
+.bh-hx-ticker-track{display:flex;width:max-content;animation:bh-hx-tick 38s linear infinite}
+.bh-hx-ticker:hover .bh-hx-ticker-track{animation-play-state:paused}
+.bh-hx-ticker-row{display:flex;align-items:center;flex-shrink:0}
+.bh-hx-ticker-row span{font-weight:900;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;padding:.7rem 1.6rem}
+.bh-hx-ticker-row i{font-style:normal;font-size:.6rem;opacity:.7}
+@keyframes bh-hx-tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.bh-hx-ticker-track{animation-duration:90s}}
+@media (max-width:640px){.bh-hx-ticker-row span{font-size:.72rem;padding:.6rem 1.1rem}.bh-hx-ticker-track{animation-duration:28s}}

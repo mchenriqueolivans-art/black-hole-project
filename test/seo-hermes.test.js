@@ -39,7 +39,7 @@ test("/otimizador abre para visitante, com h1, título da aba BLACK HOLE e sem t
   const res=await get("/otimizador");
   assert.equal(res.status,200);
   const html=await res.text();
-  assert.match(html,/<title>BLACK HOLE<\/title>/,"a aba continua BLACK HOLE (regra do dono)");
+  assert.match(html,/<title>HIDRA Optimizer \u2013 Otimizador de PC para jogos \| BLACK HOLE<\/title>/,"s\u00f3 o /otimizador tem t\u00edtulo pr\u00f3prio (dono, 12 Dez)");
   assert.match(html,/<h1 class="bh-hx-title"><span>HIDRA<\/span> <span>Optimizer<\/span><\/h1>/);
   assert.equal((html.match(/<h1\b/g)||[]).length,1,"um h1 só");
   assert.doesNotMatch(html,/bh-csrf|name="csrf"/,"página de visitante não leva token");
