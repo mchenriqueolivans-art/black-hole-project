@@ -272,4 +272,8 @@ function needGuildPage(t){
     text:`Para inscrever um time em ${name}, você precisa fazer parte de uma guilda desse jogo. Crie a sua ou entre em uma.`,
     action:c.button({label:"Criar ou entrar em uma guilda",href:"/jogo/"+t.game_id+"/guildas"})})}</div></section>`});
 }
-module.exports={newRoomPage,roomPage,bracketPage,needGuildPage};
+// Chave do mata-mata operada dentro do painel (dono, 12 Dez 2026: "nada ser\u00e1 feito pela chave" p\u00fablica).
+function adminBracket(t){
+  return `<section class="bh-ch bh-ch--admin" data-tournament="${Number(t.id)}">${mirrored(t,brackets.build(t.id),null,true)}</section>`;
+}
+module.exports={newRoomPage,roomPage,bracketPage,needGuildPage,adminBracket};

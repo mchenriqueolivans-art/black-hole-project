@@ -275,7 +275,7 @@ test("P1: mata-mata leva para a chave, sem tela de quedas",async()=>{
   assert.ok(!resumo.includes('href="/admin/torneio/'+t.id+'/pontuacao"'),"sem a tela de quedas");
   assert.ok(!resumo.includes('name="voltar" value="pontuacao"'),"iniciar não manda para as quedas");
   const score=await (await get("/admin/torneio/"+t.id+"/pontuacao",sOrg)).text();
-  assert.ok(score.includes("Abrir a chave"),"pontuação mostra o botão da chave");
+  assert.ok(score.includes("bh-ch--admin")&&score.includes("ui/chave.js"),"a chave \u00e9 operada dentro do painel (dono, 12 Dez)");
   assert.ok(!score.includes("bh-q-form"),"sem formulário de quedas");
   assert.equal((score.match(/<h1[ >]/g)||[]).length,1);
   assert.doesNotMatch(score,/ style="/);

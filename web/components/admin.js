@@ -481,7 +481,7 @@ function nextStepCell({t,ct,official,phase}){
     return btn(n>0?"Conferir "+n+(n===1?" time":" times"):"Conferir times","/admin/torneio/"+id+"#conferir-times");
   }
   if(phase==="live"){
-    if(isBracket(t))return btn("Abrir a chave","/torneio/"+id+"/chave");
+    if(isBracket(t))return btn("Abrir a chave","/admin/torneio/"+id+"/pontuacao");
     const k=nextRoundNo(t,official);
     return k<=Number(t.rounds)?btn("Lançar Queda "+k,"/admin/torneio/"+id+"/pontuacao?queda="+k):btn("Finalizar","/admin/torneio/"+id);
   }
@@ -607,9 +607,9 @@ function adminScore(t,session,wantedRound=1,wantedSection="",msg=null){
     return shell(session,"events",{title:t.title,pageTitle:"Chave · "+t.title,eyebrow:"Campeonato #"+t.id+" · Chave",
       lead:gameName(t)+" · "+fmtDayTime(t.starts_at),crumbs:[["Campeonatos","/admin/campeonatos"],[t.title,base],["Chave"]],
       actions:headerActions(t),tabs:tournamentTabs(t,"quedas",activeCount),flash:flashHtml(msg,t),
-      content:panel("Chave do campeonato",'<p class="bh-adm-empty">Este campeonato é mata-mata: não tem quedas. Os resultados são lançados na chave, clicando no time que venceu cada jogo.</p>'
+      content:panel("Chave do campeonato",'<p class="bh-adm-empty">Mata-mata: clique no time que venceu cada jogo para a chave andar. O campeão aparece no fim.</p>'
         +(t.status==="draft"?'<p class="bh-adm-empty">A chave aparece depois que você publicar o campeonato e os times se inscreverem.</p>'
-          :'<div class="bh-adm-form-actions">'+c.button({label:"Abrir a chave",href:"/torneio/"+t.id+"/chave"})+'</div>'))});
+          :require("./squad").adminBracket(t))),styles:["sala.css","chave-live.css"],scripts:t.status==="draft"?[]:["ui/chave.js"]});
   }
   const {scoringRules,formatPlacement}=require("../../src/scoring");
   const section=pickTab(SCORE_SECTIONS,wantedSection);
@@ -910,7 +910,7 @@ function statusControls(t,hidden,paidNotOpen,opts={}){
     const n=Number(ct.confirmed)||0,alone=n<2;
     body=now("Agora · passo 2","Jogar a chave",alone?(n===0?"Nenhum time confirmado: a chave aparece com o primeiro time.":"Só 1 time confirmado: a chave já mostra o time aguardando adversário.")+" Reabra as inscrições em Mais opções para entrar mais times."
       :"Clique no time que venceu cada jogo para a chave andar. O campeão aparece no fim da chave.",
-      c.button({label:"Abrir a chave",href:"/torneio/"+t.id+"/chave"}))
+      c.button({label:"Abrir a chave",href:"/admin/torneio/"+t.id+"/pontuacao"}))
       +more(statusForm("open","Reabrir inscrições","ghost"));
   }
   else if(started&&!finished){
