@@ -143,6 +143,13 @@ const PUBLIC_FILES=Object.freeze({
   "images/hidra-logo.webp":"image/webp",
   "images/hidra-logo-roxa.webp":"image/webp",
   "images/hidra-anticheater.webp":"image/webp",
+  // Paineis de download do Discord oficial (dono, 2026-12-12): banner e simbolo de cada app.
+  "images/painel-optimizer.webp":"image/webp",
+  "images/painel-optimizer-simbolo.webp":"image/webp",
+  "images/painel-anticheat.webp":"image/webp",
+  "images/painel-anticheat-simbolo.webp":"image/webp",
+  "images/painel-core.webp":"image/webp",
+  "images/painel-core-simbolo.webp":"image/webp",
   "images/hidra-emblema.webp":"image/webp",
   "images/hermes-logo.webp":"image/webp",
   "images/airdrop-cofre.webp":"image/webp",

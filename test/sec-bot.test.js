@@ -249,3 +249,11 @@ test("Hermes teste: índice dos pedaços só vale com todos os pedaços e o tama
     assert.equal(teste.installer(d),null,"nome de pedaço fora do padrão");
   }finally{fs.rmSync(d,{recursive:true,force:true});}
 });
+test("paineis do Discord: banner e simbolo estao liberados no site (senao o Discord nao mostra a imagem)",()=>{
+  const fs=require("node:fs"),path=require("node:path");const src=fs.readFileSync(path.join(__dirname,"../src/static-assets.js"),"utf8");
+  for(const p of [bot._test.hidraDownloadPanel("https://x",null),bot._test.hermesTestePanel("https://x",null),bot._test.hidraCorePanel("https://x",null)]){
+    const e=p.embeds[0].toJSON();
+    for(const url of [e.image.url,e.thumbnail.url]){const f=url.replace("https://x/","");
+      assert.ok(src.includes(`"${f}"`),f+" fora da lista do site");assert.ok(fs.existsSync(path.join(__dirname,"../web",f)),f+" nao existe");}
+  }
+});
