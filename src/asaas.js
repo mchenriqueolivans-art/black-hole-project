@@ -52,7 +52,8 @@ async function request(method,endpoint,body,{fetcher=fetch}={}){
   if(!response.ok){
     const code=String(data?.errors?.[0]?.code||"").slice(0,60);
     // Descrição do erro do Asaas (sem dados da pessoa: CPF/nome não aparecem nas mensagens de validação).
-    const desc=String(data?.errors?.[0]?.description||"").replace(/\d{11,14}/g,"***").slice(0,140);
+    // Sem dados pessoais: e-mails e qualquer sequência de números (CPF, telefone, conta, com ou sem pontuação) saem.
+    const desc=String(data?.errors?.[0]?.description||"").replace(/[^\s@]+@[^\s@]+/g,"[email]").replace(/[\d][\d.\-\/ ]{3,}[\d]/g,"***").slice(0,140);
     console.error("[Asaas]",method,endpoint.split("?")[0],"HTTP",response.status,code,desc);
     throw new AsaasError(`Falha no Asaas (HTTP ${response.status}${code?" "+code:""}).`,{status:response.status,uncertain:response.status>=500});
   }
