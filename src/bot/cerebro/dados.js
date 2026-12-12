@@ -10,7 +10,9 @@
 const {SITE}=require("./conhecimento");
 
 const semAcento=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
-const limpo=s=>String(s||"").replace(/[*_~`|>\\@#<]/g,"").replace(/\s+/g," ").trim().slice(0,40);
+// Nome vem do jogador: tira markdown, link mascarado [x](url), endereco (://, www., discord.gg) e mencao.
+const limpo=s=>String(s||"").replace(/[*_~`|>\\@#<[\]()]/g,"").replace(/[a-z]+:\/\/\S*|www\.\S*|discord\.gg\S*|\S+\.(?:com|net|gg|xyz|br|io|ly)\b\S*/gi,"")
+  .replace(/\s+/g," ").trim().slice(0,40);
 const CACHE_MS=60_000;
 
 function nomeJogo(id){try{return require("../../games").findGame(id)?.name||"";}catch{return "";}}

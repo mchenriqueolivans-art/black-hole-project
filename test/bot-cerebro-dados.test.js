@@ -68,6 +68,14 @@ test("ficha de guilda e de jogador, sem expor Discord ID quando o jogador tem @"
   assert.match(m.texto,/Nova[\s\S]*líder/);
 });
 
+test("nome de guilda nao vira link mascarado nem endereco na resposta do bot",()=>{
+  store.run("INSERT INTO esports_guilds(owner_discord_id,name,tag,description,invite_hash,game_id) VALUES(?,?,?,?,?,?)",
+    org,"[ganhe nitro](https://golpe.xyz/a) discord.gg/x","NTR","","h2","valorant");
+  const x=responder("quero denunciar a guilda [NTR]",{},{dados:criarConsulta(store,{guildId:"3333333333333333333"})});
+  assert.match(x.texto,/ganhe nitro/);
+  assert.doesNotMatch(x.texto,/golpe|discord\.gg|\]\(/);
+});
+
 test("sem dados (ou banco fora) o cerebro segue normal",()=>{
   assert.equal(responder("qual o link do site",{}, {dados:null}).topico,"site.link");
   const quebrado={guildas(){throw new Error("x");},jogadores(){throw new Error("x");},campeonatos(){throw new Error("x");}};
