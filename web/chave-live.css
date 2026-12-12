@@ -92,3 +92,5 @@
 .bh-live-teams small{display:block;color:#a6a2a1;margin-top:3px}
 .bh-cc--embed{background:none;padding:0}
 @media(max-width:650px){.bh-live-plan li{grid-template-columns:1fr;gap:6px}.bh-live-nav a.is-room,.bh-live-nav a:not(.is-room):not(.is-back)+a.is-back{margin-left:0}}
+/* Texto do topo no meio da altura do banner (dono, 12 Dez). No celular segue embaixo. */
+@media(min-width:651px){.bh-ch--live .bh-live-hero-copy{inset:50% auto auto clamp(24px,5vw,88px);transform:translateY(-50%)}}
