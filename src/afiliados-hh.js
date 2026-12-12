@@ -69,6 +69,11 @@ function cupomUsado(c,buyer){
 function usarCupom(code,buyerId,orderId){
   const c=cupomDe(code);if(!c)return false;
   if(cupomUsado(c,buyerId))throw new Error("Voc\u00ea j\u00e1 usou este cupom.");
+  // O pedido antigo deste cupom (aberto há mais de 1 h) é cancelado aqui, na mesma transação: o link dele
+  // não pode mais ser pago (confirmOrderPayment recusa pedido cancelado), então o cupom não vale duas vezes.
+  const old=store.row("SELECT value FROM hidra_settings WHERE key=?",chaveCupom(c,buyerId));
+  if(old&&Number(old.value)!==Number(orderId))
+    store.run("UPDATE orders SET status='cancelled' WHERE id=? AND status='pending'",Number(old.value));
   store.run(`INSERT INTO hidra_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)
     ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,chaveCupom(c,buyerId),String(orderId),String(buyerId),Date.now());
   return true;

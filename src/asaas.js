@@ -109,9 +109,9 @@ function tokenOk(header){
 }
 
 const PAID=new Set(["CONFIRMED","RECEIVED"]);
-// Auditoria 2026-12-12: CHARGEBACK_DISPUTE e AWAITING_CHARGEBACK_REVERSAL (disputa em andamento ou ganha) NÃO revogam:
-// a licença já caiu no CHARGEBACK_REQUESTED, e se a disputa for ganha o pagamento volta a RECEIVED (vai para o dono religar).
-const UNDO=new Set(["REFUNDED","REFUND_IN_PROGRESS","CHARGEBACK_REQUESTED"]);
+// Qualquer estado de estorno/contestação revoga (revokeForOrder não repete se já revogou). Se a disputa for
+// ganha, o pagamento volta a RECEIVED e o site avisa o dono para religar ("chargeback-revertido").
+const UNDO=new Set(["REFUNDED","REFUND_IN_PROGRESS","CHARGEBACK_REQUESTED","CHARGEBACK_DISPUTE","AWAITING_CHARGEBACK_REVERSAL"]);
 
 /** Aplica uma cobrança do Asaas JÁ conferida na API (nunca o corpo do webhook). */
 function applyVerifiedPayment(pay){

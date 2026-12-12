@@ -40,8 +40,12 @@ test("cupom: pedido cancelado devolve o cupom; pedido aberto ou pago segura",()=
   assert.throws(()=>hh.usarCupom(code,caio,o1.id),/já usou/);
   store.run("UPDATE orders SET status='cancelled' WHERE id=?",o1.id);
   assert.equal(hh.quote(caio,"hermes-30-dias",code).error,"","checkout que falhou devolve o cupom");
+  const o3=lic.createOrder(caio,"hermes-30-dias");
+  hh.usarCupom(code,caio,o3.id);
+  store.run("UPDATE orders SET created_at=datetime('now','-2 hours') WHERE id=?",o3.id);
   const o2=lic.createOrder(caio,"hermes-30-dias");
   hh.usarCupom(code,caio,o2.id);
+  assert.equal(lic.order(o3.id).status,"cancelled","o pedido velho do cupom não pode mais ser pago");
   store.run("UPDATE orders SET status='paid' WHERE id=?",o2.id);
   assert.match(hh.quote(caio,"hermes-30-dias",code).error,/já usou/,"pago gasta de vez");
 });
@@ -56,15 +60,13 @@ test("Cofre não recusa nem marca pago um saque que já foi para o Asaas",()=>{
   assert.equal(store.row("SELECT status FROM referral_withdrawals WHERE id=?",wid).status,"requested");
 });
 
-test("Asaas: disputa de estorno em andamento ou ganha não revoga; volta a RECEIVED avisa o dono",()=>{
+test("Asaas: qualquer estado de contestação revoga; volta a RECEIVED avisa o dono",()=>{
   const o=lic.createOrder(bia,"hermes-30-dias");
   lic.confirmOrderPayment(o.id,"asaas-pay_abc12345");
   const pay=status=>({id:"pay_abc12345",status,value:34.58,externalReference:"wc-order-"+o.id});
-  for(const s of ["CHARGEBACK_DISPUTE","AWAITING_CHARGEBACK_REVERSAL"]){
-    asaas.applyVerifiedPayment(pay(s));
-    assert.equal(lic.order(o.id).status,"paid",s);
-  }
-  asaas.applyVerifiedPayment(pay("CHARGEBACK_REQUESTED"));
+  asaas.applyVerifiedPayment(pay("CHARGEBACK_DISPUTE"));
+  assert.equal(lic.order(o.id).status,"refunded","sem ter visto o CHARGEBACK_REQUESTED, ainda revoga");
+  asaas.applyVerifiedPayment(pay("AWAITING_CHARGEBACK_REVERSAL"));
   assert.equal(lic.order(o.id).status,"refunded");
   const back=asaas.applyVerifiedPayment(pay("RECEIVED"));
   assert.equal(back.reason,"chargeback-revertido");
