@@ -14,6 +14,7 @@ const semAcento=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLower
 const limpo=s=>String(s||"").replace(/[*_~`|>\\@#<[\]()]/g," ").replace(/[a-z]+:\/\/\S*|www\.\S*|discord\.gg\S*|\S+\.(?:com|net|gg|xyz|br|io|ly)\b\S*/gi,"")
   .replace(/\s+/g," ").trim().slice(0,40);
 const CACHE_MS=60_000;
+const RESERVADOS=/(dabura|defeat|^l4|l4x|hidra|blackhole|suporte|admin|staff|moderador|organizacao|oficial)/;
 const chave=s=>" "+semAcento(s).replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()+" ";
 
 function nomeJogo(id){try{return require("../../games").findGame(id)?.name||"";}catch{return "";}}
@@ -62,6 +63,8 @@ function criarConsulta(store,{guildId="",agora=Date.now}={}){
       link:handle?`${SITE}/@${handle}`:`${SITE}/perfil/${u.discord_id}`};
   }
   function idPorNome(n){
+    // Nome de lider/staff nunca e buscado por nome: qualquer um poderia se chamar "DABURA" e virar ficha de lider.
+    if(RESERVADOS.test(semAcento(n).replace(/[^a-z0-9]+/g,"")))return "";
     let id="";try{id=require("../../player-hub").byHandle(n)||"";}catch{}
     if(!id)id=store.row(`SELECT discord_id FROM user_accounts WHERE username=? COLLATE NOCASE OR display_name=? COLLATE NOCASE
       OR game_name=? COLLATE NOCASE LIMIT 1`,n,n,n)?.discord_id||"";

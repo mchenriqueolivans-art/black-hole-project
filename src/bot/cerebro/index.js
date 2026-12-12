@@ -225,7 +225,9 @@ function consultarDados(texto,e,dados){
   // Lideres da BLACK HOLE: diz quem sao antes da ficha.
   const lider=/\b(dabura|defeat)\b/.test(e.norm)?"**DABURA (DEFEAT)** é um dos líderes da BLACK HOLE, junto com **L4**.":
     /\bl4\b/.test(e.norm)?"**L4** é um dos líderes da BLACK HOLE, junto com **DABURA (DEFEAT)**.":"";
-  if(fortes.length||fracas.length||lider)return {fichas:fortes.join("\n\n"),fracas:fracas.join("\n\n"),lider};
+  // Lider citado: so a frase fixa, sem ficha de quem tem nome parecido (evita alguem se passar pelo lider).
+  if(lider)return {fichas:camps.join("\n\n"),fracas:"",lider};
+  if(fortes.length||fracas.length)return {fichas:fortes.join("\n\n"),fracas:fracas.join("\n\n"),lider};
   return null;
 }
 
@@ -250,7 +252,9 @@ function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
     r[0]={...r[0],s:Math.max(r[0].s,6),chaves:Math.max(r[0].chaves,1)};
   }
   const top=r[0],seg=r[1];
-  const conf=top.s>=5.5&&top.chaves>=1?"alta":top.s>=3.6&&(top.chaves>=1||e.ents.length||ctx.ent)?"media":"baixa";
+  let conf=top.s>=5.5&&top.chaves>=1?"alta":top.s>=3.6&&(top.chaves>=1||e.ents.length||ctx.ent)?"media":"baixa";
+  // Uma palavra-chave so, no meio de varias palavras que o bot nao conhece: responde, mas sem "certeza" (vai pro caderno).
+  if(conf==="alta"&&top.chaves===1&&e.rz.filter(w=>!IDX.palavras.includes(w)).length>=2)conf="media";
   const partes=[];let topico=null,chamar=false;
   const socialSo=conf==="baixa"&&!e.pergunta;
   // Citou campeonato/guilda/jogador que existe no site e a pergunta nao e um "como faco": responde com a ficha.
@@ -264,8 +268,8 @@ function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
   }
 
   if(e.social.ofensa&&conf==="baixa"&&!e.social.reclamacao)return fim({texto:escolher(FALAS.ofensa,ctx,"ofensa")});
-  if(e.social.reclamacao&&conf!=="alta"||e.social.reclamacao&&!e.pergunta){return fim({texto:escolher(FALAS.reclamacao,ctx,"recl"),chamar:true});}
-  if(e.social.naoResolvido){chamar=true;return fim({texto:escolher(FALAS.naoResolvido,ctx,"nres"),chamar:true});}
+  if(e.social.reclamacao&&conf!=="alta"||e.social.reclamacao&&!e.pergunta){return fim({texto:escolher(FALAS.reclamacao,ctx,"recl"),chamar:true,motivo:"reclamacao"});}
+  if(e.social.naoResolvido){chamar=true;return fim({texto:escolher(FALAS.naoResolvido,ctx,"nres"),chamar:true,motivo:"nao_resolvido"});}
   if(e.social.humano&&conf!=="alta"){chamar=true;return fim({texto:escolher(FALAS.humano,ctx,"hum"),chamar:true});}
   if(socialSo){
     if(e.social.agradecimento||e.social.resolvido&&ctx.ultimo)return fim({texto:escolher(e.social.resolvido?FALAS.resolvido:FALAS.obrigado,ctx,"obg")});
@@ -278,14 +282,14 @@ function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
     if(e.rz.length<=1)return null; // "?", "hm", emoji: fica quieto
   }
   if(e.fora&&!(nossos&&conf==="alta"))return fim({texto:escolher(FALAS.fora,ctx,"fora")});
-  if(!conhecidas&&!e.ents.length&&!algumSocial)return fim({texto:escolher(FALAS.naoEntendi,ctx,"ne")});
+  if(!conhecidas&&!e.ents.length&&!algumSocial)return fim({texto:escolher(FALAS.naoEntendi,ctx,"ne"),motivo:"nao_entendi"});
 
   if(e.social.saudacao&&!ctx.cumprimentou)partes.push(escolher(FALAS.ola,ctx,"ola2")(n,p));
   if(conf==="baixa"){
     partes.push(escolher(FALAS.semCerteza,ctx,"sc"));chamar=true;
     const sug=r.filter(x=>x.s>=2&&x.chaves>=1).slice(0,2).map(x=>`\u2022 ${x.t.titulo}`);
     if(sug.length)partes.push(`Se for sobre um destes, me diga:\n${sug.join("\n")}`);
-    return fim({texto:partes.join(" "),chamar});
+    return fim({texto:partes.join(" "),chamar,motivo:"sem_certeza"});
   }
   topico=top.t;
   ctx.respondidos??=[];
@@ -305,7 +309,7 @@ function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
     if(e.ents.length)ctx.ent=e.ents[0];
     if(e.social.saudacao)ctx.cumprimentou=true;
     if(!("topico" in o))ctx.perguntouMais=false;
-    return {texto:o.texto,topico:o.topico||null,confianca:o.confianca||"social",chamarEquipe:Boolean(o.chamar)};
+    return {texto:o.texto,topico:o.topico||null,confianca:o.confianca||"social",chamarEquipe:Boolean(o.chamar),motivo:o.motivo||""};
   }
 }
 
@@ -326,7 +330,7 @@ function responderLote(texto,ctx={},opt={}){
   const partes=rs.map((r,i)=>i<rs.length-1?r.texto.replace(FIM,"").trim():r.texto);
   if(saudou){const n=opt.nome||"";partes[0]=(n?`Ol\u00e1, ${n}! `:"Ol\u00e1! ")+partes[0];ctx.cumprimentou=true;}
   return {texto:partes.join("\n\n"),topico:rs.map(r=>r.topico).filter(Boolean).join(",")||null,
-    confianca:rs[0].confianca,chamarEquipe:rs.some(r=>r.chamarEquipe)};
+    confianca:rs[0].confianca,chamarEquipe:rs.some(r=>r.chamarEquipe),motivo:(rs.find(r=>r.motivo)||{}).motivo||""};
 }
 
 module.exports={responder,responderLote,entender,_test:{normalizar,raiz,corrigir,distancia,pontuar,IDX,SITE}};

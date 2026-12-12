@@ -14,6 +14,7 @@
  */
 const {PermissionFlagsBits,MessageFlags}=require("discord.js");
 const cerebro=require("./cerebro");
+const registro=require("./cerebro/registro");
 
 const SILENCIO_HUMANO=20*60_000;
 const JUNTAR_MS=2500;
@@ -62,7 +63,11 @@ async function aoMensagem(m,cfg,store,{agora=Date.now,espera=JUNTAR_MS}={}){
   const s=estado(m.channel.id);
   if(!s.tipoLido){const t=registroDoTicket(store,m.channel.id);s.ctx.tipo=t.tipo||"";s.dono=t.uid||"";s.tipoLido=true;}
   // Quem abriu o ticket e sempre o cliente, mesmo sendo ADM (o dono do servidor testando, por exemplo).
-  if(m.author.id!==s.dono&&eEquipe(m.member,cfg)){s.humanoAt=agora();return false;}
+  if(m.author.id!==s.dono&&eEquipe(m.member,cfg)){
+    // Resposta da equipe logo depois de uma pergunta que o bot anotou: vira material para ensinar o bot.
+    if(s.anotada&&m.content&&registro.respostaDaEquipe(store,{id:s.anotada.id,em:s.anotada.em,texto:m.content,agora:agora()}))s.anotada.em=agora();
+    s.humanoAt=agora();return false;
+  }
   const marcou=Boolean(m.client?.user&&m.mentions?.users?.has?.(m.client.user.id));
   if(!marcou&&agora()-s.humanoAt<SILENCIO_HUMANO)return false;
   s.fila.push(m);
@@ -75,6 +80,8 @@ async function aoMensagem(m,cfg,store,{agora=Date.now,espera=JUNTAR_MS}={}){
   const nome=String(m.member?.displayName||m.author?.globalName||m.author?.username||"").replace(/[*_~`|>\\@#<]/g,"").slice(0,32);
   const r=cerebro.responderLote(texto,s.ctx,{nome,dados:consulta(store,cfg)});
   if(!r)return false;
+  const id=registro.anotar(store,{texto,r,tipo:s.ctx.tipo});
+  if(id)s.anotada={id,em:agora()};
   let conteudo=r.texto;const roles=[];
   if(r.chamarEquipe&&!s.chamou&&/^\d{16,22}$/.test(cfg.ticketStaffRole||"")){
     s.chamou=true;roles.push(cfg.ticketStaffRole);conteudo+=`\n<@&${cfg.ticketStaffRole}>`;

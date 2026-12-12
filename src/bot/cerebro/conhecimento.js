@@ -39,7 +39,7 @@ const TOPICOS=[
     curta:`Comunidade de esports com campeonatos, guildas e os apps HIDRA. Tudo em ${SITE}`},
   // Identidade do bot (dono, 2026-12-12): ele e o sistema de seguranca do Discord, ligado ao HIDRA, em nome do Studio BLACK HOLE.
   {id:"bot.quem",ent:null,titulo:"Quem é o bot",
-    chave:["chama","bot","robo","assistente","identidade","apresenta"],apoio:["nome","sistema"],
+    chave:["bot","robo","assistente","identidade","apresenta"],apoio:["nome","sistema"],
     exemplos:["qual seu nome","qual o seu nome","como você se chama","quem é você","você é um bot","você é humano ou robô","se apresenta"],
     resp:["Sou o **HIDRA SECURITY**, o sistema de segurança deste Discord. Estou vinculado ao **HIDRA** e represento o **Studio BLACK HOLE**: cuido do atendimento nos tickets e respondo dúvidas sobre a BLACK HOLE e os apps HIDRA. Quando precisar, chamo a equipe.",
       "Prazer, eu sou o **HIDRA SECURITY**: o sistema de segurança do Discord, ligado ao **HIDRA** e em nome do **Studio BLACK HOLE**. Atendo aqui nos tickets e, se for algo que só uma pessoa resolve, aviso a equipe."],
