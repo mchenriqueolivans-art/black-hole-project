@@ -624,3 +624,32 @@
 .bh-sala-advlabel span{font-size:.88rem}
 .bh-sala-advlabel b{color:#c4b5fd;font-size:1rem}
 .bh-sala-range{accent-color:#a78bfa}
+/* Inscrição (dono, 2026-12-11, layout 8): âmbar, três cards grandes, passo 2 de 2, sem × */
+.bh-sala-dialog.bh-sala-insc{border-color:rgba(251,191,36,.45);background:#14100a;gap:16px}
+.bh-sala-steps{display:flex;align-items:center;gap:8px;font-size:.78rem;font-weight:800;color:#a49cba}
+.bh-sala-step{display:flex;align-items:center;gap:6px}
+.bh-sala-step i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-style:normal;font-size:.7rem;background:rgba(255,255,255,.08)}
+.bh-sala-step.is-ok i{background:#4ade80;color:#052e16}
+.bh-sala-step.is-now{color:#fff}.bh-sala-step.is-now i{background:#f59e0b;color:#1a1200}
+.bh-sala-stepln{flex:1;height:2px;background:rgba(255,255,255,.12)}
+.bh-sala-insc-hd{display:flex;align-items:center;gap:12px}
+.bh-sala-insc-ic{font-size:1.8rem;line-height:1}
+.bh-sala-insc-hd b{display:block;font-size:1.25rem}
+.bh-sala-insc-hd small{color:#a49cba;font-size:.82rem}
+.bh-sala-insc-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bh-sala-insc-opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#fff;font:inherit;cursor:pointer;text-align:center}
+.bh-sala-insc-opt:hover{border-color:rgba(251,191,36,.45)}
+.bh-sala-insc-opt[aria-pressed="true"]{border:2px solid #f59e0b;background:rgba(245,158,11,.14);padding:15px 7px}
+.bh-sala-insc-opt:focus-visible{outline:2px solid #fcd34d;outline-offset:2px}
+.bh-sala-insc-oic{font-size:1.7rem;line-height:1.1}
+.bh-sala-insc-opt b{font-size:.95rem;margin-top:4px}
+.bh-sala-insc-opt strong{color:#fbbf24;font-size:1.15rem;font-weight:900}
+.bh-sala-insc-opt small{color:#a49cba;font-size:.72rem}
+.bh-sala-insc .bh-sala-vals[hidden]{display:none}
+.bh-sala-insc-foot{display:grid;grid-template-columns:auto 1fr;gap:10px}
+.bh-sala-insc-back,.bh-sala-insc-save{min-height:50px;border-radius:13px;font:inherit;font-weight:800;cursor:pointer}
+.bh-sala-insc-back{padding:0 20px;border:1px solid rgba(255,255,255,.16);background:none;color:#d9d2ee}
+.bh-sala-insc-save{border:0;background:#f59e0b;color:#1a1200;font-size:1rem}
+.bh-sala-insc-save:hover{background:#fbbf24}.bh-sala-insc-save:disabled{opacity:.6;cursor:wait}
+.bh-sala-insc-lock{margin:-6px 0 0;text-align:center;font-size:.75rem;color:#a49cba}
+@media(max-width:480px){.bh-sala-insc-opts{gap:6px}.bh-sala-insc-opt{padding:12px 4px}.bh-sala-insc-opt strong{font-size:1rem}}

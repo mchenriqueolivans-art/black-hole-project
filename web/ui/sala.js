@@ -371,7 +371,7 @@
     box.appendChild(p);
     // Inscrição
     var full=data.filled>=t.titulares;
-    var q=boxEl("Inscrição"+(t.fee_cents?" · "+money(t.fee_cents):""),cap&&open&&!anyPaid&&t.fee_cents>0?"Escolher":"",openValues);
+    var q=boxEl("Inscrição"+(t.fee_cents?" · "+money(t.fee_cents):""),cap&&open&&!anyPaid&&t.fee_cents>0?"Escolher":"",function(){openValues(false);});
     if(!t.fee_cents){q.appendChild(el("b","bh-sala-big","Grátis"));q.appendChild(el("span","bh-sala-muted",data.room.status==="confirmed"?"Inscrição confirmada ✓":"O capitão confirma quando o time estiver pronto"));}
     else if(!full){q.appendChild(el("b","bh-sala-big","Libera com "+t.titulares+" titulares"));var b0=el("span","bh-sala-progress is-pay");b0.appendChild(el("i"));q.appendChild(b0);q.appendChild(el("span","bh-sala-muted",data.room.pay_mode==="captain"?"O capitão paga tudo":data.room.pay_mode==="custom"?"Valores livres":money(Math.floor(t.fee_cents/t.titulares))+" para cada um"));}
     else{
@@ -580,8 +580,9 @@
     m.onclick=null;
     return card;
   }
-  function closeModal(){ui.modal.hidden=true;ui.modal.textContent="";}
-  document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&!ui.modal.hidden)closeModal();});
+  function closeModal(){ui.modal.hidden=true;ui.modal.textContent="";ui.modal.classList.remove("is-locked");}
+  // Janela travada (inscrição, dono 2026-12-11): sem ×, sem Esc; só sai pelos botões dela.
+  document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&!ui.modal.hidden&&!ui.modal.classList.contains("is-locked"))closeModal();});
   function openPrize(next){
     var t=data.tournament;
     var card=modal("Como dividir o prêmio?",(t.prize_cents?"Se vocês ganharem "+money(t.prize_cents):"Se vocês ganharem")+" · todos do time veem essa divisão");
@@ -646,7 +647,7 @@
     var save=btn("Salvar divisão","bh-sala-save");save.addEventListener("click",function(){
       save.disabled=true;api("POST","/api/salas/"+roomId+"/premio",{modo:mode,dono:pct}).then(function(){closeModal();return load();}).then(function(){
         // Sala nova (dono, 2026-12-11): depois de salvar o prêmio, já pergunta como pagar a inscrição.
-        if(next&&data&&data.me.captain&&data.room.status==="open"&&data.tournament.fee_cents>0&&!(data.paid_cents>0))openValues();
+        if(next&&data&&data.me.captain&&data.room.status==="open"&&data.tournament.fee_cents>0&&!(data.paid_cents>0))openValues(true);
       }).catch(function(e){save.disabled=false;fail(e);});
     });
     card.appendChild(save);
@@ -673,41 +674,58 @@
       card.appendChild(pay);
     }else card.appendChild(el("p","bh-sala-testnote","O pagamento dividido pelo site ainda não foi liberado. Nenhuma cobrança foi criada."));
   }
-  function openValues(){
+  function openValues(fromPrize){
+    // "Quem paga a inscrição?" (dono, 2026-12-11, layout 8): âmbar para não parecer o prêmio,
+    // três cards grandes, passo 2 de 2 quando vem da sala nova, e só fecha pelos botões.
     var t=data.tournament;
-    var card=modal("Como pagar a inscrição?",money(t.fee_cents)+" por time · só os titulares pagam");
+    var card=modal("Quem paga a inscrição?");
+    ui.modal.classList.add("is-locked");card.classList.add("bh-sala-insc");card.textContent="";
+    if(fromPrize){
+      var st=el("div","bh-sala-steps");var s1=el("span","bh-sala-step is-ok");s1.appendChild(el("i",null,"✓"));s1.appendChild(document.createTextNode("Prêmio"));
+      var s2=el("span","bh-sala-step is-now");s2.appendChild(el("i",null,"2"));s2.appendChild(document.createTextNode("Inscrição"));
+      st.appendChild(s1);st.appendChild(el("span","bh-sala-stepln"));st.appendChild(s2);card.appendChild(st);
+    }
+    var hd=el("div","bh-sala-insc-hd");hd.appendChild(el("span","bh-sala-insc-ic","🎟️"));
+    var hx=el("div");hx.appendChild(el("b",null,"Quem paga a inscrição?"));hx.appendChild(el("small",null,money(t.fee_cents)+" por time · antes do jogo · só os titulares pagam"));hd.appendChild(hx);card.appendChild(hd);
     var mode=data.room.pay_mode||"equal";
-    var opts=el("div","bh-sala-opts is-row");card.appendChild(opts);
+    var n=t.titulares,base=Math.floor(t.fee_cents/n),extra=t.fee_cents-base*n;
+    var opts=el("div","bh-sala-insc-opts");card.appendChild(opts);
     var vals=el("div","bh-sala-vals");card.appendChild(vals);
     var tits=data.slots.filter(function(s){return !s.reserve&&s.member;});
     var custom={};tits.forEach(function(s){custom[s.member.id]=s.member.owes;});
     var sum=el("p","bh-sala-muted");
     function draw(){
       opts.textContent="";
-      [["equal","Dividir igual"],["captain","Capitão paga tudo"],["custom","Valores livres"]].forEach(function(o){
-        var b=el("button","bh-sala-chip",o[1]);b.type="button";b.setAttribute("aria-pressed",mode===o[0]?"true":"false");b.addEventListener("click",function(){mode=o[0];draw();});opts.appendChild(b);
+      [["equal","🤝","Racha igual",money(base),"cada titular"],["captain","👑","Eu pago",money(t.fee_cents),"só o capitão"],["custom","✍️","Livre","—","você define"]].forEach(function(o){
+        var b=el("button","bh-sala-insc-opt");b.type="button";b.setAttribute("aria-pressed",mode===o[0]?"true":"false");
+        b.appendChild(el("span","bh-sala-insc-oic",o[1]));b.appendChild(el("b",null,o[2]));b.appendChild(el("strong",null,o[3]));b.appendChild(el("small",null,o[4]));
+        b.addEventListener("click",function(){mode=o[0];draw();});opts.appendChild(b);
       });
-      vals.textContent="";
-      var n=t.titulares,base=Math.floor(t.fee_cents/n),extra=t.fee_cents-base*n;
-      tits.forEach(function(s){
-        var m=s.member,row=el("label","bh-sala-prevrow");row.appendChild(face(m,"bh-sala-rowface"));row.appendChild(el("span",null,m.name));
-        if(mode==="custom"){var inp=el("input","bh-sala-money");inp.type="number";inp.min="0";inp.step="0.01";inp.value=(custom[m.id]/100).toFixed(2);inp.setAttribute("aria-label","Valor de "+m.name);
-          inp.addEventListener("input",function(){custom[m.id]=Math.round(Number(inp.value||0)*100);total();});row.appendChild(inp);}
-        else row.appendChild(el("b",null,money(mode==="captain"?(m.captain?t.fee_cents:0):base+(m.captain?extra:0))));
-        vals.appendChild(row);
-      });
-      vals.appendChild(sum);total();
+      vals.textContent="";vals.hidden=mode!=="custom";
+      if(mode==="custom"){
+        tits.forEach(function(s){
+          var m=s.member,row=el("label","bh-sala-prevrow");row.appendChild(face(m,"bh-sala-rowface"));row.appendChild(el("span",null,m.name));
+          var inp=el("input","bh-sala-money");inp.type="number";inp.min="0";inp.step="0.01";inp.value=(custom[m.id]/100).toFixed(2);inp.setAttribute("aria-label","Valor de "+m.name);
+          inp.addEventListener("input",function(){custom[m.id]=Math.round(Number(inp.value||0)*100);total();});row.appendChild(inp);vals.appendChild(row);
+        });
+        vals.appendChild(sum);total();
+      }
     }
     function total(){
-      if(mode!=="custom"){sum.textContent=money(t.fee_cents)+" ÷ "+t.titulares+" = "+money(Math.floor(t.fee_cents/t.titulares))+" cada"+(mode==="captain"?" (o capitão cobre tudo)":"");return;}
       var s=Object.keys(custom).reduce(function(a,k){return a+custom[k];},0);
       sum.textContent="Soma: "+money(s)+" de "+money(t.fee_cents)+(s===t.fee_cents?" ✓":" · precisa dar exatamente o valor");
     }
     draw();
-    var save=btn("Salvar valores","bh-sala-save");save.addEventListener("click",function(){
+    var foot=el("div","bh-sala-insc-foot");
+    var back=el("button","bh-sala-insc-back",fromPrize?"← Prêmio":"Cancelar");back.type="button";
+    back.addEventListener("click",function(){closeModal();if(fromPrize)openPrize(true);});
+    var save=el("button","bh-sala-insc-save",fromPrize?"Salvar e continuar":"Salvar");save.type="button";
+    save.addEventListener("click",function(){
       save.disabled=true;api("POST","/api/salas/"+roomId+"/pagamento-modo",{modo:mode,valores:custom}).then(function(){closeModal();load();}).catch(function(e){save.disabled=false;fail(e);});
     });
-    card.appendChild(save);
+    foot.appendChild(back);foot.appendChild(save);card.appendChild(foot);
+    card.appendChild(el("p","bh-sala-insc-lock","🔒 Essa janela só fecha pelos botões"));
+    save.focus();
   }
   var rename=root.querySelector("[data-sala-rename]");
   if(rename)rename.addEventListener("click",function(){
