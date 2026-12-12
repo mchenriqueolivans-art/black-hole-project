@@ -72,13 +72,13 @@ function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions="",emb
   const allRows=d.teams.length
     ?d.teams.map((tm,i)=>row({pos:i+1,team:tm,kills:tm.kills,booyah:tm.wins,points:tm.points,players:tm.players.map(p=>({...p,kills:p.played?p.kills:null})),isMe:isMe(tm),group:"cc-all"})).join("")
     :"";
-  let views=[{id:"all",label:embed?"Hist\u00f3rico geral":"Todas as quedas",body:allRows?`<div class="bh-cc-table">${allRows}</div>`:empty("Nenhum time inscrito ainda","A classificação aparece assim que os primeiros squads entrarem.")}]
+  let views=[{id:"all",label:embed?"Resultado Total":"Todas as quedas",body:allRows?`<div class="bh-cc-table">${allRows}</div>`:empty("Nenhum time inscrito ainda","A classificação aparece assim que os primeiros squads entrarem.")}]
     .concat(d.rounds.map(r=>({id:String(r.no),label:r.label,
       body:r.status!=="done"
         ?empty(r.status==="live"?"Queda em andamento":"Queda ainda não jogada",r.status==="live"?"O resultado aparece aqui assim que a organização homologar.":"Quando a queda for jogada e homologada, o resultado aparece aqui.")
         :`<div class="bh-cc-table">${r.rows.map((x,i)=>row({pos:i+1,team:x.team,kills:x.kills,booyah:x.placement===1?1:0,points:x.points,players:x.players,isMe:isMe(x.team),group:"cc-q"+r.no})).join("")}</div>`})));
 
-  // Tela do campeonato: Queda 1, 2, 3\u2026 e o Hist\u00f3rico geral por \u00faltimo; abre na \u00faltima queda jogada.
+  // Tela do campeonato: Queda 1, 2, 3\u2026 e o Resultado Total por \u00faltimo; abre na \u00faltima queda jogada.
   let sel="all";
   if(embed&&views.length>1){views=views.slice(1).concat(views[0]);const played=d.rounds.filter(r=>r.status==="done");sel=played.length?String(played[played.length-1].no):"all";}
   const nav=`<nav class="bh-cc-q" role="tablist" aria-label="Escolher a queda">${views.map((v,i)=>`<button type="button" role="tab" data-cc-q="${v.id}" aria-selected="${v.id===sel}">${h(v.label)}</button>`).join("")}</nav>`;

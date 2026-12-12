@@ -147,7 +147,7 @@ function bracketPage(session,t,{canWatch,demo=false}){
     partidas="";
     rounds=[...Array(total)].map((_,i)=>({name:`Queda ${i+1}`,state:doneRounds.has(i+1)?"done":"next",text:doneRounds.has(i+1)?"Resultado registrado":"Ainda não jogada"}));
   }
-  // ---- QUEDAS (Queda 1, 2, 3\u2026 + Hist\u00f3rico geral; clique na guilda mostra as kills de cada jogador) ----
+  // ---- QUEDAS (Queda 1, 2, 3\u2026 + Resultado Total; clique na guilda mostra as kills de cada jogador) ----
   const data=demo?require("../../src/cup-demo").demoData(t):require("../../src/cup-center").build(t.id);
   const showQ=canWatch||demo;
   const quedas=showQ
@@ -198,7 +198,7 @@ function bracketPage(session,t,{canWatch,demo=false}){
     ${game?`<a class="is-back" href="/jogo/${h(game.id)}/campeonatos">Voltar para ${h(game.name)}</a>`:`<a class="is-back" href="/torneio/${Number(t.id)}">Página do campeonato</a>`}
   </nav>`;
   const sections=`<div class="bh-live-sections">
-    <section class="bh-live-section" id="quedas">${head("01","CLASSIFICA\u00c7\u00c3O","Quedas","Resultado de cada queda e o hist\u00f3rico geral. Clique na guilda para ver as kills de cada jogador.")}${demo?'<p class="bh-live-demo">Demonstra\u00e7\u00e3o com guildas fict\u00edcias. Nada disso est\u00e1 salvo.</p>':""}${quedas}</section>
+    <section class="bh-live-section" id="quedas">${head("01","CLASSIFICA\u00c7\u00c3O","Quedas","Resultado de cada queda e o resultado total. Clique na guilda para ver as kills de cada jogador.")}${demo?'<p class="bh-live-demo">Demonstra\u00e7\u00e3o com guildas fict\u00edcias. Nada disso est\u00e1 salvo.</p>':""}${quedas}</section>
     <section class="bh-live-section" id="cronograma">${head("02","AGENDA","Cronograma","Quando começa e em que fase o campeonato está.")}${cronograma}</section>
     <section class="bh-live-section" id="premiacao">${head("03","CONQUISTA","Premiação","O que cada colocação leva para casa.")}${premiacao}</section>
     <section class="bh-live-section" id="times">${head("04","ELENCOS","Times",`${podiumTeams.length||teamsN} ${(podiumTeams.length||teamsN)===1?"time confirmado":"times confirmados"} neste campeonato.`)}${times}</section>

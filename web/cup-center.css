@@ -41,6 +41,9 @@
 .bh-cc-q button:hover{color:#fff}
 .bh-cc-q button[aria-selected=true]{background:#a78bfa;color:#0b0712}
 .bh-cc-q button:focus-visible{outline:2px solid #c4b5fd;outline-offset:1px}
+.bh-cc-q button[data-cc-q=all]{color:#f5c84b}
+.bh-cc-q button[data-cc-q=all]:hover{color:#ffe08a}
+.bh-cc-q button[data-cc-q=all][aria-selected=true]{background:linear-gradient(135deg,#ffe08a,#f5c84b 55%,#c9962a);color:#1a1205;box-shadow:0 0 18px rgba(245,200,75,.35)}
 .bh-cc:not(.is-js) .bh-cc-q{display:none}
 .bh-cc:not(.is-js) .bh-cc-view+.bh-cc-view{margin-top:14px}
 
