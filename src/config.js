@@ -39,6 +39,11 @@ const config = Object.freeze({
   hidraDownloadChannel: String(process.env.HIDRA_DOWNLOAD_CHANNEL_ID ?? "1577710665324433539").trim(),
   // Hermes Optimizer: canal do otimizador com o painel "Baixar versão de teste" (dono, 2026-12-03).
   hermesTesteChannel: String(process.env.HERMES_TESTE_CHANNEL_ID ?? "1577781070810714362").trim(),
+  // Servidor de suporte HIDRA (dono, 2026-12-12): painel de tickets com menu de seleção no canal abrir-ticket.
+  // Os tickets abrem na mesma categoria do painel; o cargo da equipe de suporte vê e é marcado em cada ticket.
+  supportGuildId: String(process.env.SUPPORT_GUILD_ID ?? "1577436376826253576").trim(),
+  ticketPanelChannel: String(process.env.TICKET_PANEL_CHANNEL_ID ?? "1577447738487083138").trim(),
+  ticketStaffRole: String(process.env.TICKET_STAFF_ROLE_ID ?? "1581181497107419226").trim(),
   // Canal do Discord que recebe os pedidos de afiliado do P3ninha (loja). O ID do
   // canal não é segredo; dá para trocar pela variável AFFILIATE_CHANNEL_ID.
   affiliateChannel: String(process.env.AFFILIATE_CHANNEL_ID || "1573092492323196928").trim(),

@@ -517,6 +517,11 @@ async function handleModal(i) {
 }
 client.on(Events.InteractionCreate,async i=>{
   try {
+    // Servidor de suporte HIDRA: só os componentes de ticket (menu e botão fechar) são atendidos lá.
+    if(i.inGuild()&&config.supportGuildId&&i.guildId===config.supportGuildId&&String(i.customId||"").startsWith("ticket:")){
+      await require("./bot/tickets").handle(i,config);
+      return;
+    }
     // Só o /perfil funciona fora do servidor (privado, grupos, app instalado na conta); o resto continua preso ao servidor.
     const anywhere=i.isChatInputCommand()&&i.commandName==="perfil";
     if(!anywhere&&(!i.inGuild()||i.guildId!==config.guildId)) return;
@@ -544,7 +549,7 @@ async function registerCommands(rest){
 async function startDiscord() {
   const rest=new REST({version:"10"}).setToken(config.botToken);
   await registerCommands(rest);
-  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();require("./bot/canais-ativos").iniciar(bot,config.guildId);});
+  client.once(Events.ClientReady,bot=>{console.info(`[Discord] ${bot.user.tag} conectado`);void syncHidraDownloadPanel();void syncHermesTestePanel();void require("./bot/tickets").syncPanel(bot,store,config);require("./bot/canais-ativos").iniciar(bot,config.guildId);});
   await client.login(config.botToken);
   return client;
 }
