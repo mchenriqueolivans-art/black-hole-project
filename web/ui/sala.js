@@ -582,7 +582,7 @@
   }
   function closeModal(){ui.modal.hidden=true;ui.modal.textContent="";}
   document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&!ui.modal.hidden)closeModal();});
-  function openPrize(){
+  function openPrize(next){
     var t=data.tournament;
     var card=modal("Como dividir o prêmio?",(t.prize_cents?"Se vocês ganharem "+money(t.prize_cents):"Se vocês ganharem")+" · todos do time veem essa divisão");
     var mode=data.room.prize_mode||"equal",pct=data.room.owner_pct||20;
@@ -644,7 +644,10 @@
     }
     draw();
     var save=btn("Salvar divisão","bh-sala-save");save.addEventListener("click",function(){
-      save.disabled=true;api("POST","/api/salas/"+roomId+"/premio",{modo:mode,dono:pct}).then(function(){closeModal();load();}).catch(function(e){save.disabled=false;fail(e);});
+      save.disabled=true;api("POST","/api/salas/"+roomId+"/premio",{modo:mode,dono:pct}).then(function(){closeModal();return load();}).then(function(){
+        // Sala nova (dono, 2026-12-11): depois de salvar o prêmio, já pergunta como pagar a inscrição.
+        if(next&&data&&data.me.captain&&data.room.status==="open"&&data.tournament.fee_cents>0&&!(data.paid_cents>0))openValues();
+      }).catch(function(e){save.disabled=false;fail(e);});
     });
     card.appendChild(save);
   }
@@ -733,7 +736,7 @@
   if(justCreated)try{history.replaceState(null,"",location.pathname+location.hash);}catch(_){}
   var askedPrize=false;
   var prevRender=render;
-  render=function(){prevRender();if(justCreated&&!askedPrize&&data&&data.me.captain&&data.room.status==="open"&&!data.room.prize_mode&&!(data.paid_cents>0)){askedPrize=true;openPrize();}};
+  render=function(){prevRender();if(justCreated&&!askedPrize&&data&&data.me.captain&&data.room.status==="open"&&!data.room.prize_mode&&!(data.paid_cents>0)){askedPrize=true;openPrize(true);}};
   start();
   document.addEventListener("visibilitychange",function(){if(!document.hidden)load();});
 })();
