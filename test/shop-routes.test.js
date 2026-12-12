@@ -66,7 +66,7 @@ test("vitrine nova: destaque troca de produto, Hermes com planos, programas por 
   assert.match(html,/data-st-pane="hermes"/);
   assert.doesNotMatch(html,/name="plano"|R\$ 34,58/,"a loja não mostra planos nem preço (dono, 6 Dez): isso é no checkout");
   assert.match(html,/class="bh-lj-hud"/,"vidro animado do Modo de Jogo");
-  assert.match(html,/href="\/loja\/checkout" data-st-next/,"botão leva ao checkout");
+  assert.match(html,/href="\/otimizador" data-st-next/,"botão abre a página do Optimizer");
   assert.match(html,/Pix em breve/,"com o Mercado Pago desligado, o botão diz a verdade");
   assert.match(html,/Diagnóstico do PC<\/b>/);
   assert.doesNotMatch(html,/Diagnóstico em PDF/);
