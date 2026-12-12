@@ -553,3 +553,7 @@
 @media (max-width:1180px){.bh-st .bh-hx-banner>.bh-hx-head,.bh-st .bh-hx-banner>.bh-hx-perks{align-self:auto}}
 @media (min-width:1181px){.bh-hx-banner.is-hidra .bh-hd-logo{width:clamp(240px,24vw,380px)}}
 @media (max-width:1180px){.bh-hx-banner.is-hidra .bh-hd-logo{justify-self:center}}
+.bh-aff-mini{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 16px;border-radius:14px;border:1px solid rgba(168,85,247,.45);background:linear-gradient(135deg,rgba(124,58,237,.35),rgba(10,6,20,.9));color:#fff;text-decoration:none}
+.bh-aff-mini b{display:block;font-size:14px;letter-spacing:.06em}
+.bh-aff-mini small{display:block;margin-top:2px;font-size:12px;color:#c4b5fd}
+.bh-aff-mini i{font-style:normal;font-size:20px;color:#e9d5ff}
