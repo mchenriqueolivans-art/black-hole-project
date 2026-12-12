@@ -8,9 +8,9 @@ const views=require("../../web/components/cofre");
 
 const COOKIE="bh_cofre";
 const EXTRA={"X-Robots-Tag":"noindex, nofollow, noarchive"};
-const OK=new Set(["senha-criada","aberto","saque-travado","saque-pago","saque-recusado","deposito-aceito","deposito-recusado","fechado","limpo"]);
+const OK=new Set(["senha-criada","aberto","saque-travado","saque-pago","saque-recusado","deposito-aceito","deposito-recusado","fechado","limpo","saque-asaas"]);
 const ERR=new Set(["senha","travado","resolvido","invalido","fraca","diferente","sem-senha","negado","csrf",
-  "hh-codigo","hh-venda","cancelado-jogador","sem-trava","ja-travado","estorno","saldo-negativo","mp-desligado","sem-pagamento","mp-erro","mp-recusado"]);
+  "hh-codigo","hh-venda","cancelado-jogador","sem-trava","ja-travado","estorno","saldo-negativo","mp-desligado","sem-pagamento","mp-erro","mp-recusado","asaas-desligado","asaas-ja-enviado","asaas-incerto","asaas-erro"]);
 
 function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
   const notFound=res=>errorPage(res,404,"Página não encontrada.");
@@ -75,6 +75,7 @@ function createCofreRoutes({send,redirect,errorPage,readBody,cookies}){
       }
       if(action==="/saque"){
         const what=String(form.get("acao")||"");
+        if(what==="asaas"){await cofre.payWithAsaas(current.userId,password,form.get("id"));back(res,"ok","saque-asaas");return true;}
         cofre.decideWithdrawal(current.userId,password,form.get("id"),what,reason);
         back(res,"ok",what==="iniciar"?"saque-travado":what==="pagar"?"saque-pago":"saque-recusado");return true;
       }

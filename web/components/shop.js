@@ -37,7 +37,7 @@ const HERMES_FEATURES=[
   ["Tudo reversível","O Desfazer volta cada ajuste para como estava."],
   ["Licença no Discord","Entra com a conta do Discord e ativa no seu PC."]
 ];
-const HERMES_TICKER=["Hermes Optimizer","Feito pela BLACK HOLE","Mais desempenho","Modo de Jogo","Diagnóstico do PC","Tudo reversível","Licença no Discord"];
+const HERMES_TICKER=["HIDRA Optimizer","Feito pela BLACK HOLE","Mais desempenho","Modo de Jogo","Diagnóstico do PC","Tudo reversível","Licença no Discord"];
 
 // Palco: um raio roxo elétrico flutua atrás (dono, 2026-12-03: no lugar da logo completa) e a janela de vidro do app mostra os três passos
 // acendendo em sequência (Preparar → Otimizar → Modo de Jogo).
@@ -55,7 +55,7 @@ function hermesStage(){
       <path class="bh-hm-bolt-arc a1" d="M30 40 l-14 8 l10 4 l-16 10"/><path class="bh-hm-bolt-arc a2" d="M96 110 l14 -6 l-8 -6 l16 -8"/><path class="bh-hm-bolt-arc a3" d="M20 120 l-10 10 l10 2 l-12 12"/>
     </svg>
     <div class="bh-shop-window bh-shop-window--hm">
-      <div class="bh-shop-window-bar"><img src="${icon}" alt="" width="96" height="96"><b>Hermes Optimizer</b><span><i></i><i></i><i></i></span></div>
+      <div class="bh-shop-window-bar"><img src="${icon}" alt="" width="96" height="96"><b>HIDRA Optimizer</b><span><i></i><i></i><i></i></span></div>
       <div class="bh-hm-body">
         <ol class="bh-hm-steps">${step(1,"Preparar","Limpa e organiza o Windows")}${step(2,"Otimizar","Ajustes de desempenho")}${step(3,"Modo de Jogo","Foco total no seu jogo")}</ol>
         <div class="bh-hm-perf"><span>Desempenho</span><b><i></i></b><small>antes e depois, medido</small></div>
@@ -66,7 +66,7 @@ function hermesStage(){
 }
 
 const PARTNERS=[
-  {id:"hermes",name:"Hermes Optimizer",titleA:"Hermes",titleB:"Optimizer",
+  {id:"hermes",name:"HIDRA Optimizer",titleA:"HIDRA",titleB:"Optimizer",
     lead:"O otimizador da BLACK HOLE: prepara o Windows, otimiza o PC e liga o Modo de Jogo em três passos, com tudo reversível.",
     ticker:HERMES_TICKER,features:HERMES_FEATURES,stage:hermesStage}
 ];
@@ -151,16 +151,16 @@ function appTile({variant,logo,kicker,name,desc,chips,tag,win}){
   </article></li>`;
 }
 function hermesWindow(){
-  return appWindow({icon:"images/hermes-icone.webp",iw:96,ih:96,name:"Hermes Optimizer",
+  return appWindow({icon:"images/hermes-icone.webp",iw:96,ih:96,name:"HIDRA Optimizer",
     steps:[["Preparar","Limpa e organiza o Windows"],["Otimizar","Ajustes de desempenho"],["Modo de Jogo","Foco total no seu jogo"]],
     meter:"Desempenho",meterNote:"antes e depois, medido",run:"Otimizar",state:"PC pronto para jogar"});
 }
 function appCard(){
   const tag=HERMES_VISIBLE?`<a class="bh-shop-soon bh-shop-soon--go" href="#hermes">Ver planos</a>`:`<span class="bh-shop-soon">Em breve</span>`;
-  return appTile({variant:"hermes",logo:{src:"images/hermes-icone.webp",w:96,h:96},kicker:"Otimizador de PC",name:"Hermes Optimizer",
+  return appTile({variant:"hermes",logo:{src:"images/hermes-icone.webp",w:96,h:96},kicker:"Otimizador de PC",name:"HIDRA Optimizer",
     desc:"Deixa o Windows pronto para o jogo em três passos, com tudo reversível no Desfazer.",
     chips:["Modo de Jogo","Desempenho medido","Diagnóstico em PDF"],tag,
-    win:{icon:"images/hermes-icone.webp",iw:96,ih:96,name:"Hermes Optimizer",
+    win:{icon:"images/hermes-icone.webp",iw:96,ih:96,name:"HIDRA Optimizer",
       steps:[["Preparar","Limpa e organiza o Windows"],["Otimizar","Ajustes de desempenho"],["Modo de Jogo","Foco total no seu jogo"]],
       meter:"Desempenho",meterNote:"antes e depois, medido",run:"Otimizar",state:"PC pronto para jogar"}});
 }
@@ -226,10 +226,10 @@ function hermesSection(session,products,{produto="",pagamento="",visible=HERMES_
       :"O pagamento pelo site abre quando o Mercado Pago for ativado. Nenhuma cobrança é feita agora.";
   return `<section class="bh-shop-section bh-hp" id="hermes">
     <div class="bh-shop-wrap">
-      <header class="bh-shop-head"><h2>Hermes Optimizer</h2><span class="bh-hp-tag">Assinatura</span></header>
+      <header class="bh-shop-head"><h2>HIDRA Optimizer</h2><span class="bh-hp-tag">Assinatura</span></header>
       <form class="bh-hp-form" method="post" action="/loja/comprar">
         ${session?`<input type="hidden" name="csrf" value="${h(session.csrf)}">`:""}
-        <div class="bh-hp-plans" role="radiogroup" aria-label="Plano do Hermes Optimizer">${plans.map(tile).join("")}</div>
+        <div class="bh-hp-plans" role="radiogroup" aria-label="Plano do HIDRA Optimizer">${plans.map(tile).join("")}</div>
         <div class="bh-hp-foot">
           <div class="bh-hp-methods" role="radiogroup" aria-label="Forma de pagamento">
             <label class="bh-hp-method"><input type="radio" name="pagamento" value="pix"${method==="pix"?" checked":""}><b>Pix</b><span>Aprova na hora</span></label>
@@ -265,7 +265,7 @@ function shopPage(session,{affiliateSent=false,error="",bought=false,hhCode=""}=
   // Vitrine nova (dono, 2026-12-03, layout "pg01"): destaque que troca de produto + todos os produtos (programas por último).
   const body=`<div class="bh-shop">
     ${affiliateSent?'<p class="bh-shop-flash" role="status">Pedido de afiliado enviado. A equipe vai entrar em contato.</p>':""}
-    ${bought?'<p class="bh-shop-flash" role="status">Compra feita com o saldo da carteira. Abra o Hermes Optimizer e entre com o seu Discord para ativar.</p>':""}
+    ${bought?'<p class="bh-shop-flash" role="status">Compra feita com o saldo da carteira. Abra o HIDRA Optimizer e entre com o seu Discord para ativar.</p>':""}
     ${require("./shop-showcase").showcase(session,products,{hermesVisible:HERMES_VISIBLE,error,hhCode})}
     <section class="bh-shop-section">
       <div class="bh-shop-wrap">

@@ -89,10 +89,10 @@ function hermesBanner({heading="h2",lazy=true,actions=null}={}){
       <span class="bh-hx-visor" aria-hidden="true"></span><span class="bh-hx-shade" aria-hidden="true"></span>
       <div class="bh-hx-copy">
         <span class="bh-hx-badge"><i aria-hidden="true"></i>Lançamento</span>
-        <${heading} class="bh-hx-title"><span>Hermes</span> <span>Optimizer</span></${heading}>
+        <${heading} class="bh-hx-title"><span>HIDRA</span> <span>Optimizer</span></${heading}>
         <p class="bh-hx-tag"><strong class="bh-hx-fps">+FPS</strong> estável, menos travadas e <em>ajustes reversíveis</em>.</p>
-        <p class="bh-hx-lead">Movimentos mais leves e fluidos, com foco em reduzir o atraso entre o seu comando e a imagem. O Hermes ajusta o Windows para jogo e busca deixar a mira e os disparos mais responsivos, e desfaz os ajustes com um clique.</p>
-        <div class="bh-row">${actions??`${c.button({label:"Conhecer o Hermes",size:"lg",href:"/hermes"})}${c.button({label:"Ver a loja",variant:"ghost",size:"lg",href:"/loja"})}`}</div>
+        <p class="bh-hx-lead">Movimentos mais leves e fluidos, com foco em reduzir o atraso entre o seu comando e a imagem. O HIDRA ajusta o Windows para jogo e busca deixar a mira e os disparos mais responsivos, e desfaz os ajustes com um clique.</p>
+        <div class="bh-row">${actions??`${c.button({label:"Conhecer o HIDRA",size:"lg",href:"/hermes"})}${c.button({label:"Ver a loja",variant:"ghost",size:"lg",href:"/loja"})}`}</div>
       </div>
       ${hermesHud()}
       <ul class="bh-hx-points">${HERMES_POINTS.map(([t,d,p],i)=>`<li class="bh-hx-point p${i+1}"><em class="bh-hx-n">0${i+1}</em><span class="bh-hx-ic">${ic(p)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span><i class="bh-hx-ok" aria-hidden="true">${ic("M5 12.5l4.5 4.5L19 7.5")}</i></li>`).join("")}</ul>
@@ -104,8 +104,8 @@ function hermesBanner({heading="h2",lazy=true,actions=null}={}){
 // buraco negro desliza para a esquerda e cada produto vira uma lua que ocupa o centro com o seu card.
 // O movimento é do ui/home-luas.js; sem JavaScript as duas fichas aparecem empilhadas e legíveis.
 const LUAS=[
-  {id:"hermes",n:"Capítulo 01",name:"Hermes Optimizer",title:'Hermes <span>Optimizer</span>',img:"images/hermes-logo.webp",
-    tag:"Lançamento",text:"<strong>+FPS estável</strong>, menos travadas e ajustes reversíveis.",cta:"Conhecer o Hermes",href:"/hermes"},
+  {id:"hermes",n:"Capítulo 01",name:"HIDRA Optimizer",title:'HIDRA <span>Optimizer</span>',img:"images/hermes-logo.webp",
+    tag:"Lançamento",text:"<strong>+FPS estável</strong>, menos travadas e ajustes reversíveis.",cta:"Conhecer o HIDRA",href:"/hermes"},
   {id:"hidra",n:"Capítulo 02",name:"Hidra AC",title:'Hidra <span>AC</span>',img:"images/hidra-emblema.webp",free:true,
     tag:"Grátis nos campeonatos",text:"Jogue contra quem joga limpo.",cta:"Como funciona",href:"/loja#hidra"}
 ];

@@ -55,9 +55,9 @@ async function checkout(tournament,registration) {
 // Loja do Otimizador (Fase 11): checkout de um pedido (order), não de inscrição.
 function buildOrderPreference(product,orderRow){
   return {idempotencyKey:`wc-order-pref-v1-${orderRow.id}`,body:{
-    items:[{id:`otimizador-${product.slug}`.slice(0,120),title:String(product.name).slice(0,150),
+    items:[{id:`otimizador-${product.slug}`.slice(0,120),title:String(product.name).replace(/^Hermes Optimizer/,"HIDRA Optimizer").slice(0,150),
       description:String(product.description||"Otimizador").slice(0,200),currency_id:"BRL",quantity:1,
-      unit_price:product.price_cents/100}],
+      unit_price:orderRow.price_cents/100}],
     external_reference:`wc-order-${orderRow.id}`,
     metadata:{order_id:String(orderRow.id),product:product.slug},
     notification_url:config.mpWebhookUrl || config.publicBaseUrl+"/webhooks/mercadopago",

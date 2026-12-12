@@ -55,6 +55,24 @@ const publicRoutes=createPublicRoutes({send,json,errorPage,redirect});
 const apiRoutes=createApiRoutes({json,readBody,getSession:req=>accountRoutes.getSession(req),limiter:writeLimiter});
 const squadPages=createSquadPages({send,redirect,errorPage});
 const onWebhook=createWebhookRoute({send,readBody,processMercadoPagoEvent});
+async function onAsaas(req,res,u){
+  const asaas=require("./asaas");
+  if(!asaas.ready())return send(res,503,"Asaas desligado.","text/plain");
+  if(!asaas.tokenOk(req.headers["asaas-access-token"]))return send(res,401,"Invalid webhook","text/plain");
+  let body;
+  try{body=JSON.parse(await readBody(req,64000));}catch{return send(res,400,"Bad request","text/plain");}
+  if(u.pathname==="/webhooks/asaas/saque")return json(res,200,asaas.validateWithdrawal(body));
+  send(res,200,"OK","text/plain");
+  if(!asaas.firstTime(body&&body.id))return;
+  queueMicrotask(async()=>{
+    try{
+      const result=await asaas.processEvent(body);
+      if(result&&result.order&&["code-issued","revoked","review"].includes(result.kind))
+        await require("./discord").notifyPayment(result).catch(()=>{});
+      if(result&&String(result.kind).startsWith("payout-"))console.info("[Asaas] saque",result.wid,result.kind);
+    }catch(error){console.error("[Asaas webhook]",String(error&&error.message||error).slice(0,160));}
+  });
+}
 const session=req=>accountRoutes.getSession(req);
 const cofreRoutes=createCofreRoutes({send,redirect,errorPage,readBody,cookies});
 // Overlay de divulgação para lives (2026-12-05): /overlay/divulgacao e /overlay/cena (OBS) e /overlay (gerador).
@@ -218,6 +236,8 @@ function createHttp() {
       // One allowlisted handler for all versioned public CSS/JS files.
       if(serveAsset(req,res,u.pathname,u.searchParams,send))return;
       if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);
+      // Asaas (2026-12-12): eventos de cobrança/transferência e a validação de saque. Token no cabeçalho asaas-access-token.
+      if(req.method==="POST"&&(u.pathname==="/webhooks/asaas"||u.pathname==="/webhooks/asaas/saque")) return await onAsaas(req,res,u);
       // Hidra AC (anti-cheat): o app do jogador fala com /api/ac/* por token de aparelho, sem cookie.
       if(await hidraRoutes.handleDevice(req,res,u)) return;
       // Cofre colaborativo do Hidra (dono, 2026-12-07): enviar e consultar arquivos com a chave pessoal, sem cookie.

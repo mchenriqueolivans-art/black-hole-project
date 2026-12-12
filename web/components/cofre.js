@@ -8,7 +8,8 @@ const cofre=require("../../src/cofre");
 const OK_TEXT={"senha-criada":"Senha do cofre criada. Agora abra o cofre com ela.","aberto":"Cofre aberto por 10 minutos.",
   "saque-travado":"Saque travado: o jogador não consegue mais cancelar. Agora faça o Pix para o CPF mostrado e depois clique em \"Já paguei o Pix\".",
   "saque-pago":"Saque marcado como pago.","saque-recusado":"Saque recusado. O valor voltou para o saldo da pessoa.",
-  "deposito-aceito":"Depósito aceito. O valor entrou no saldo da pessoa.","deposito-recusado":"Depósito recusado.","hidra-venda":"Venda do Hidra registrada. A comissão fica a liberar por 7 dias.","comissao-cancelada":"Comissão cancelada. Nada entra no saldo da pessoa.","limpo":"Registros limpos. Ficou só o que ainda espera decisão.","fechado":"Cofre fechado."};
+  "deposito-aceito":"Depósito aceito. O valor entrou no saldo da pessoa.","deposito-recusado":"Depósito recusado.","hidra-venda":"Venda do Hidra registrada. A comissão fica a liberar por 7 dias.","comissao-cancelada":"Comissão cancelada. Nada entra no saldo da pessoa.","limpo":"Registros limpos. Ficou só o que ainda espera decisão.","fechado":"Cofre fechado.",
+  "saque-asaas":"Enviado ao Asaas. Se o Asaas pedir, aprove a transferência no app dele (token). O saque fica \"pago\" sozinho quando o Pix cair."};
 const ERR_TEXT={senha:"Senha errada. Depois de 5 erros seguidos o cofre trava por 30 minutos.",travado:"Cofre travado por excesso de senhas erradas. Espere 30 minutos.",
   resolvido:"Esse pedido já tinha sido resolvido. Nada mudou.",invalido:"Pedido inválido. Nada mudou.",
   fraca:"Senha fraca: use pelo menos 10 caracteres, misturando letras, números e símbolos.",diferente:"As duas senhas não são iguais.",
@@ -24,7 +25,11 @@ const ERR_TEXT={senha:"Senha errada. Depois de 5 erros seguidos o cofre trava po
   "mp-desligado":"Aceitar depósito precisa do Mercado Pago ligado no site para conferir o Pix. Nada mudou.",
   "sem-pagamento":"Esse depósito não tem pagamento do Mercado Pago ligado. Não dá para aceitar; recuse se for o caso.",
   "mp-erro":"Não deu para consultar o Mercado Pago agora. Tente de novo em instantes. Nada mudou.",
-  "mp-recusado":"O Mercado Pago não mostra esse Pix como aprovado (ou o valor não confere). Nada entrou no saldo."};
+  "mp-recusado":"O Mercado Pago não mostra esse Pix como aprovado (ou o valor não confere). Nada entrou no saldo.",
+  "asaas-desligado":"O Asaas ainda não está ligado no site. Pague pelo app do banco.",
+  "asaas-ja-enviado":"Esse saque já foi enviado ao Asaas. Não pague de novo: confira no painel do Asaas.",
+  "asaas-incerto":"O Asaas não confirmou o envio. Confira no painel do Asaas ANTES de tentar de novo ou pagar na mão.",
+  "asaas-erro":"O Asaas recusou o envio. Nada saiu. Tente de novo ou pague pelo app do banco."};
 const flash=({ok,err})=>err?`<p class="bh-adm-flash bh-cofre-flash" data-tone="danger" role="alert">${h(ERR_TEXT[err]||"")}</p>`
   :ok?`<p class="bh-adm-flash bh-cofre-flash" role="status">${h(OK_TEXT[ok]||"")}</p>`:"";
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
@@ -95,6 +100,16 @@ function unlockPage(session,state={}){
 const W_LABEL={requested:"Aguardando você",paid:"Pago",rejected:"Recusado",cancelled:"Cancelado pelo jogador"};
 const D_LABEL={pending:"Esperando o Pix",approved:"Confirmado",review:"Em análise",refused:"Recusado",reversed:"Estornado"};
 
+const ASAAS_STATE={enviando:"Enviando ao Asaas",enviado:"Enviado ao Asaas: aguardando o Pix cair",incerto:"Asaas não confirmou: confira no painel do Asaas",pago:"Pago pelo Asaas"};
+function asaasButton(session,w){
+  const asaas=require("../../src/asaas");
+  if(!asaas.ready())return "";
+  const st=asaas.payoutState(w.id);
+  if(st)return `<div class="bh-hint">${h(ASAAS_STATE[st.state]||st.state)}${st.owner?" · recebedor: "+h(st.owner):""}</div>`;
+  return `<form method="post" action="${cofre.base()}/saque" class="bh-cofre-decide">${csrf(session)}<input type="hidden" name="id" value="${Number(w.id)}">
+    <input class="bh-input" name="senha" type="password" autocomplete="current-password" required maxlength="128" placeholder="Senha do cofre" aria-label="Senha do cofre">
+    <div class="bh-adm-inline">${btn("Pagar pelo Asaas",' name="acao" value="asaas"')}</div></form>`;
+}
 function decision(session,path,id,yes,no,yesLabel,noLabel){
   return `<form method="post" action="${cofre.base()}${path}" class="bh-cofre-decide">${csrf(session)}<input type="hidden" name="id" value="${Number(id)}">
     <input class="bh-input" name="senha" type="password" autocomplete="current-password" required maxlength="128" placeholder="Senha do cofre" aria-label="Senha do cofre">
@@ -119,7 +134,7 @@ function depositInfo(d){
 }
 function withdrawalActions(session,w){
   if(w.status!=="requested")return "";
-  return w.paying_at?decision(session,"/saque",w.id,"pagar","recusar","Já paguei o Pix","Recusar")
+  return w.paying_at?asaasButton(session,w)+decision(session,"/saque",w.id,"pagar","recusar","Já paguei o Pix","Recusar")
     :decision(session,"/saque",w.id,"iniciar","recusar","Vou pagar agora","Recusar");
 }
 const C_LABEL={a_liberar:"A liberar",liberada:"Liberada",cancelada:"Cancelada",estornada:"Estornada"};

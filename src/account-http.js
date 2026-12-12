@@ -27,6 +27,19 @@ const API="https://discord.com/api/v10";
 const SESSION_COOKIE="winnerscup_session",STATE_COOKIE="winnerscup_oauth";
 const validId=x=>/^\d{16,22}$/.test(String(x||""));
 const htmlType="text/html; charset=utf-8";
+/*
+ * Pagamento fora do site (2026-12-12): a CSP tem form-action 'self', e o Chrome bloqueia em silêncio o redirect
+ * de um formulário para outro domínio. Por isso a compra responde uma página curta que segue sozinha
+ * (meta refresh, que não é envio de formulário) e tem um link para clicar. Só aceita URL https já conferida.
+ */
+function payHandoff(send,res,url,where){
+  const {html:h}=require("./security");
+  const safe=h(String(url));
+  const body=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${safe}"><title>BLACK HOLE</title></head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#07050f;color:#e9e3ff;font:16px system-ui,sans-serif;text-align:center">
+<main><p>Indo para o ${h(where)}…</p><p><a href="${safe}" style="color:#c4b5fd">Clique aqui se não abrir sozinho</a></p></main></body></html>`;
+  send(res,200,body,htmlType,{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});
+}
 const UPLOAD_BUSY="Já há um envio de imagem em andamento. Aguarde terminar.";
 // Mensagens de erro do painel de carreira: a URL só carrega a chave, nunca o texto.
 // Map (e não objeto) para "constructor", "__proto__" etc. não acharem nada.
@@ -759,13 +772,32 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Compra do Otimizador (Fase 11): cria pedido + checkout do Mercado Pago.
       // Só funciona com pagamentos ligados (homologados); senão, bloqueia aqui.
       if(path==="/loja/comprar") {
-        if(!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
+        const viaAsaas=String(form.get("metodo")||"")==="cartao-asaas";
+        const asaas=require("./asaas");
+        if(viaAsaas&&!asaas.ready()) throw new Error("O cartão pelo Asaas ainda não está ligado. Nenhuma cobrança foi iniciada.");
+        if(viaAsaas&&!require("./referrals").validCpf(String(form.get("cpf")||"").replace(/\D/g,""))) throw new Error("Informe um CPF válido para pagar no cartão. Nenhuma cobrança foi iniciada.");
+        if(!viaAsaas&&!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
         if(newShop.isHermes(String(form.get("slug")||""))&&!newShop.HERMES_VISIBLE) throw new Error("O Hermes Optimizer ainda não está à venda. Nenhuma cobrança foi iniciada.");
-        const created=licensing.createOrder(session.userId,form.get("slug"));
+        // Código de afiliado/cupom (2026-12-12): mesmo cálculo da carteira; o desconto nunca vem do navegador.
+        const hh=require("./afiliados-hh");
+        const q=hh.quote(session.userId,String(form.get("slug")||""),String(form.get("codigo")||"").slice(0,40));
+        if(q.error) throw new Error(q.error);
+        const created=store.tx(()=>{
+          const o=licensing.createOrder(session.userId,form.get("slug"),{discountCents:q.discount,affiliateId:q.affiliate});
+          if(q.cupom)hh.usarCupom(q.code,session.userId,o.id); // cupom do suporte: 1 uso por conta
+          return o;
+        });
+        if(viaAsaas){
+          const who=community.account(session.userId)||{};
+          const card=await asaas.checkoutOrderCard(licensing.product(created.product_id),created,{discordId:session.userId,name:who.display_name||who.username,cpf:form.get("cpf")});
+          licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:card.url});
+          payHandoff(send,res,card.url,"Asaas");
+          return true;
+        }
         const mp=require("./mercadopago");
         const checkout=await mp.checkoutOrder(licensing.product(created.product_id),created);
         licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:checkout.url});
-        redirect(res,checkout.url);
+        payHandoff(send,res,checkout.url,"Mercado Pago");
         return true;
       }
       if(path==="/guildas/criar") {

@@ -177,6 +177,30 @@ function decideWithdrawal(actor,password,withdrawalId,action,reason=""){
   return result;
 }
 /*
+ * Saque pelo Asaas (dono, 2026-12-12): só depois de "Vou pagar agora". Reserva no banco ANTES de chamar o
+ * Asaas (clique duplo não manda 2 Pix); o webhook de validação do Asaas só aprova o que foi reservado aqui.
+ * O saque vira "pago" quando o Asaas avisa que a transferência caiu (TRANSFER_DONE).
+ */
+async function payWithAsaas(actor,password,withdrawalId,{asaas=require("./asaas"),fetcher}={}){
+  verify(actor,password);
+  if(!asaas.ready())fail("O Asaas ainda não está ligado.","asaas-desligado");
+  const wid=id(withdrawalId);
+  const w=store.tx(()=>{
+    const row=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
+    if(!row)fail("Saque não encontrado.","invalido");
+    if(row.status==="cancelled")fail("NÃO pague: o jogador cancelou esse saque.","cancelado-jogador");
+    if(row.status!=="requested")fail("Esse saque já foi resolvido.","resolvido");
+    if(!row.paying_at)fail("Clique em \"Vou pagar agora\" antes.","sem-trava");
+    const risk=payoutRisk(row.discord_id);
+    if(risk)fail(risk.message,risk.code);
+    asaas.reservePayout(row,actor);
+    return row;
+  });
+  const out=await asaas.sendPayout(w,actor,fetcher?{fetcher}:{});
+  store.audit("cofre.saque.asaas",null,actor,JSON.stringify({id:wid,quem:w.discord_id,valor:w.amount_cents,transferencia:out.tid}));
+  return out;
+}
+/*
  * Depósito em análise (segurança, 2026-12-06): aceitar só se o pagamento estiver APROVADO no Mercado
  * Pago na hora da decisão. Entra no saldo o menor valor entre o pago e o pedido, e o payment_id fica
  * gravado para um estorno futuro descontar de novo. Com o Mercado Pago desligado, aceitar não existe.
@@ -269,5 +293,5 @@ function cancelCommission(actor,password,commissionId){
   catch{fail("Essa comissão já foi liberada.","resolvido");}
 }
 
-module.exports={base,isCofrePath,allowed,hasPassword,canSetPassword,setPassword,verify,unlock,isUnlocked,lock,registerHidraSale,cancelCommission,reaisToCents,
+module.exports={payWithAsaas,base,isCofrePath,allowed,hasPassword,canSetPassword,setPassword,verify,unlock,isUnlocked,lock,registerHidraSale,cancelCommission,reaisToCents,
   decideWithdrawal,decideDeposit,payoutRisk,clearRecords,overview,hashPassword,matchesHash,UNLOCK_MS,money:referrals.money};

@@ -40,7 +40,7 @@ test("/hermes abre para visitante, com h1, título da aba BLACK HOLE e sem token
   assert.equal(res.status,200);
   const html=await res.text();
   assert.match(html,/<title>BLACK HOLE<\/title>/,"a aba continua BLACK HOLE (regra do dono)");
-  assert.match(html,/<h1 class="bh-hx-title"><span>Hermes<\/span> <span>Optimizer<\/span><\/h1>/);
+  assert.match(html,/<h1 class="bh-hx-title"><span>HIDRA<\/span> <span>Optimizer<\/span><\/h1>/);
   assert.equal((html.match(/<h1\b/g)||[]).length,1,"um h1 só");
   assert.doesNotMatch(html,/bh-csrf|name="csrf"/,"página de visitante não leva token");
   assert.match(html,/href="\/hermes\/baixar"/);

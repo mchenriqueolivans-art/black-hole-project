@@ -110,3 +110,11 @@ test("item 29: /admin/afiliados mostra o CPF mascarado (CPF inteiro só no Cofre
   assert.doesNotMatch(html,/52998224725/);
   assert.match(html,/529\.\*\*\*\.\*\*\*-25/);
 });
+
+test("compra direta: o Mercado Pago cobra o preço do PEDIDO (com desconto), não o da tabela",()=>{
+  const p=mp.buildOrderPreference({slug:"otimizador-pro",name:"Otimizador PRO",price_cents:1500},{id:9,price_cents:1425});
+  assert.equal(p.body.items[0].unit_price,14.25);
+  const o=lic.createOrder(ana,"otimizador-pro",{discountCents:75});
+  assert.equal(o.price_cents,1425);
+  assert.equal(lic.applyVerifiedOrderPayment(paid(o.id,"9001425",{transaction_amount:14.25})).kind,"code-issued");
+});

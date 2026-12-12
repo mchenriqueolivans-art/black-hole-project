@@ -222,6 +222,12 @@ function applyVerifiedOrderPayment(payment){
     if(o.payment_id&&o.payment_id!==paymentId){store.audit("order.payment.review",o.id,paymentId,"second-payment");return {kind:"review",reason:"second-payment",order:o};}
     // confirmOrderPayment é idempotente: webhook repetido não gera 2º código.
     const res=confirmOrderPayment(o.id,paymentId);
+    // Comissão do afiliado (2026-12-12): pedido pago por Pix/cartão também conta, igual à carteira.
+    if(res.generated){
+      try{const pr=store.row("SELECT slug FROM products WHERE id=?",o.product_id);
+        require("./afiliados-hh").recordSale(res.order,{buyerId:o.discord_id,affiliateId:o.affiliate_discord_id||null,slug:pr&&pr.slug});}
+      catch(e){store.audit("afiliado.comissao.erro",o.id,"system",String(e&&e.message||e).slice(0,120));}
+    }
     return res.generated
       ?{kind:"code-issued",order:res.order,code:res.code}
       :{kind:"unchanged",order:res.order};

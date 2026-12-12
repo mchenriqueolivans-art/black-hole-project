@@ -81,7 +81,7 @@ function hermesPane(session,{payOn,error,max=null,hhCode=""}){
       <img class="bh-hx-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" decoding="async">
       <div class="bh-hx-head">
         <span class="bh-st-kick">● Lançamento</span>
-        <h1 class="bh-st-title">Hermes <span>Optimizer</span></h1>
+        <h1 class="bh-st-title">HIDRA <span>Optimizer</span></h1>
         <p class="bh-st-sub">+FPS estável, menos travadas e ajustes reversíveis.</p>
       </div>
       <ul class="bh-hx-perks">${HERMES_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${svg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
@@ -94,7 +94,7 @@ function hermesPane(session,{payOn,error,max=null,hhCode=""}){
       </div>
       ${hud()}
       <div class="bh-hx-pay bh-lj-pay">
-        ${max?`<a class="bh-lj-max" href="/loja/checkout?plano=hermes-max"><span class="bh-lj-max-top"><b>HERMES MAX</b><em>Vitalício</em><i aria-hidden="true">→</i></span><span>Tudo liberado. Pra sempre.</span></a>`:""}
+        ${max?`<a class="bh-lj-max" href="/loja/checkout?plano=hermes-max"><span class="bh-lj-max-top"><b>HIDRA MAX</b><em>Vitalício</em><i aria-hidden="true">→</i></span><span>Tudo liberado. Pra sempre.</span></a>`:""}
         <p class="bh-st-paywith">${walletIcon} Carteira BLACK HOLE<span>·</span>${svg("pix",16)} Pix ${payOn?"":"em breve"}</p>
         ${hhCode&&session?`<p class="bh-st-hascode">Código <b>@${h(hhCode)}</b> aplicado no checkout</p>`:""}
         <div class="bh-st-actions">${actions}</div>
@@ -192,7 +192,7 @@ function adPane(){
   </div>`;
 }
 function switcher(show){
-  const items=[...(show.hermes?[["hermes",`<img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="44" height="44">`,"Hermes Optimizer","Otimizador"]]:[]),
+  const items=[...(show.hermes?[["hermes",`<img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="44" height="44">`,"HIDRA Optimizer","Otimizador"]]:[]),
     ["hidra",`<img src="${assetUrl("images/hidra-emblema.webp")}" alt="" width="44" height="44">`,"Hidra AC","Anti-cheat"],
     ["anuncie",`<span class="bh-st-switch-ico">${adSvg("megaphone",24)}</span>`,"Seu anúncio aqui","Espaço disponível"]];
   return `<div class="bh-st-switch" role="tablist" aria-label="Destaques da loja">${items.map(([id,pic,name,sub],i)=>`<button type="button" role="tab" data-st-show="${id}" aria-selected="${i===0}">${pic}<span><b>${h(name)}</b><small>${h(sub)}</small></span></button>`).join("")}</div>`;
@@ -216,7 +216,7 @@ function showcase(session,products,{hermesVisible=false,error="",hhCode=""}={}){
   const show={hermes:hermesVisible&&plans.length>0};
   const payOn=Boolean(config.paymentsEnabled);
   const panes=(show.hermes?hermesPane(session,{payOn,error,max,hhCode}):"")+hidraPane().replace(show.hermes?"":" hidden","")+adPane();
-  const progs=[...(show.hermes?[programCard("hermes","Hermes Optimizer","Otimizador de PC",`a partir de ${money(plans[0].price_cents)}`,"#destaque","images/hermes-logo.webp",440,440)]:[]),
+  const progs=[...(show.hermes?[programCard("hermes","HIDRA Optimizer","Otimizador de PC",`a partir de ${money(plans[0].price_cents)}`,"#destaque","images/hermes-logo.webp",440,440)]:[]),
     programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-anticheater.webp",620,620)];
   const total=GRID.length+progs.length,count=cat=>cat==="programas"?progs.length:GRID.filter(p=>p.cat===cat).length;
   const tabs=[["tudo","Todos",total],["roupas","Roupas",count("roupas")],["acessorios","Acessórios",count("acessorios")],["programas","Programas",count("programas")]];

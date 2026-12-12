@@ -327,3 +327,10 @@ body:has(.bh-co--tri) .bh-footer{display:none}
 .bh-co--tri .bh-ct-inc>span{font-size:.78rem;color:#b4accb}
 .bh-co--tri .bh-ct-inc li{font-size:.92rem;color:#f5f3ff}
 .bh-co--tri .bh-co-trust{font-size:.9rem;color:#b4accb}
+/* CPF do cartão pelo Asaas (2026-12-12): aparece só com essa opção marcada. */
+.bh-ct-cpf{display:grid;gap:.35rem;padding:.2rem .2rem .4rem}
+.bh-ct-cpf[hidden]{display:none}
+.bh-ct-cpf label{font-weight:600;font-size:.92rem}
+.bh-ct-cpf input{padding:.7rem .85rem;border-radius:.7rem;border:1.5px solid rgba(255,255,255,.16);background:rgba(10,7,20,.6);color:#fff;font:inherit}
+.bh-ct-cpf input:focus-visible{outline:2px solid #c4b5fd;outline-offset:1px}
+.bh-ct-cpf small{color:#a99bd0}

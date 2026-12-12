@@ -71,7 +71,7 @@ test("vitrine nova: destaque troca de produto, Hermes com planos, programas por 
   assert.match(html,/Diagnóstico do PC<\/b>/);
   assert.doesNotMatch(html,/Diagnóstico em PDF/);
   assert.match(html,/data-shop-filter="programas"/);
-  assert.ok(html.indexOf("<h3>Mochila</h3>")<html.indexOf("<h3>Hermes Optimizer</h3>"),"programas por último na grade");
+  assert.ok(html.indexOf("<h3>Mochila</h3>")<html.indexOf("<h3>HIDRA Optimizer</h3>"),"programas por último na grade");
   assert.doesNotMatch(html,/P3ninha|NoPing|nopi\.ng/i,"parceiros antigos saíram");
   assert.doesNotMatch(html,/\/resgatar/,"o site não oferece mais resgate de código");
   assert.doesNotMatch(html,/ style="/);
