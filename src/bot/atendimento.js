@@ -57,7 +57,7 @@ async function aoMensagem(m,cfg,store,{agora=Date.now,espera=JUNTAR_MS}={}){
   if(!s.tipoLido){s.ctx.tipo=tipoDoTicket(store,m.channel.id);s.tipoLido=true;}
   s.fila.push(m);
   clearTimeout(s.timer);s.libera?.(); // a espera anterior termina; quem responde e a mensagem mais nova
-  await new Promise(ok=>{s.libera=ok;s.timer=setTimeout(ok,espera);s.timer.unref?.();});
+  await new Promise(ok=>{s.libera=ok;s.timer=setTimeout(ok,espera);});
   if(s.fila[s.fila.length-1]!==m)return false; // uma mensagem mais nova vai responder por todas
   const lote=s.fila.splice(0);
   const texto=lote.map(x=>x.content||"").join("\n").trim();
