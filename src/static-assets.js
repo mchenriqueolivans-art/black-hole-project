@@ -274,6 +274,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/heroi-valorant.webp":"image/webp",
   "images/central-trofeu.webp":"image/webp", // banner da central do campeonato (2026-12-02)
   "images/card-trofeu.webp":"image/webp", // troféu do cartão na página do jogo (2026-12-02)
+  "images/suporte-banner.webp":"image/webp", // banner do painel de tickets no Discord de suporte (2026-12-12)
   "images/heroi-superhero.webp":"image/webp",
   "images/heroi-gta-vi.webp":"image/webp",
   "images/heroi-free-fire.webp":"image/webp",

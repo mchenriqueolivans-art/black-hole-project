@@ -41,9 +41,9 @@ function menuRow(){
 }
 // Dono, 2026-12-12: painel enxuto, só o banner do buraco negro com "SUPORTE", uma linha e o menu.
 function panel(baseUrl=""){
-  const embed=new EmbedBuilder().setColor(COR)
+  const embed=new EmbedBuilder().setColor(COR).setTitle("SUPORTE BLACK HOLE")
     .setDescription("Escolha o motivo abaixo e um **t\u00f3pico privado** abre para voc\u00ea falar com a equipe.");
-  if(/^https:\/\//.test(baseUrl))embed.setImage(`${baseUrl}/images/suporte-banner.webp`);
+  if(/^https:\/\//.test(baseUrl))embed.setImage(`${baseUrl}/images/suporte-banner.webp?v=2`);
   return {embeds:[embed],components:[menuRow()],allowedMentions:{parse:[]}};
 }
 function closeRow(){

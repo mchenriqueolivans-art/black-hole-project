@@ -24,8 +24,11 @@ test("o painel tem um menu com os 6 motivos pedidos e o banner",()=>{
   assert.deepEqual(menu.options.map(o=>o.value),["suporte","feedback","bug","reembolso","duvidas","parceria"]);
   assert.deepEqual(p.allowedMentions,{parse:[]});
   const com=tickets.panel("https://exemplo.test").embeds[0].toJSON();
-  assert.equal(com.image.url,"https://exemplo.test/images/suporte-banner.webp");
+  assert.equal(com.image.url,"https://exemplo.test/images/suporte-banner.webp?v=2");
   assert.ok(com.description.length<120,"painel enxuto");
+  assert.equal(com.title,"SUPORTE BLACK HOLE");
+  // O banner precisa estar na lista pública do site, senão o link cai no login e o Discord não mostra a imagem.
+  assert.match(require("node:fs").readFileSync(require.resolve("../src/static-assets"),"utf8"),/"images\/suporte-banner.webp":"image\/webp"/);
 });
 
 test("nome do tópico sem acento nem símbolo",()=>{
