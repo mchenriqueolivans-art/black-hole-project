@@ -91,17 +91,17 @@ internal static class V11Tests
         t.Eq(BanArt.Format(65), "01:05", "minuto");
         t.Eq(BanArt.Footer("HACKER"), "Motivo: HACKER · Para contestar, fale com a organização.", "rodape com motivo");
         t.Eq(BanArt.Footer(null), "Para contestar, fale com a organização.", "rodape sem motivo");
-        var img = new System.Drawing.SizeF(2000, 1126);
+        var img = new System.Drawing.SizeF(BanArt.ImageSize.Width, BanArt.ImageSize.Height);
         var c169 = BanArt.Contain(img, new System.Drawing.SizeF(1920, 1080));
-        t.True(Math.Abs(c169.Scale - 1080f / 1126f) < 1e-4 && Math.Abs(c169.OffsetY) < 0.01, "16:9: altura manda");
+        t.True(Math.Abs(c169.Scale - 1080f / img.Height) < 1e-4 && Math.Abs(c169.OffsetY) < 0.01, "16:9: altura manda");
         var c219 = BanArt.Contain(img, new System.Drawing.SizeF(2560, 1080));
         t.True(c219.OffsetX > 300 && Math.Abs(c219.OffsetY) < 0.01, "21:9: faixas pretas nas laterais");
         var c43 = BanArt.Contain(img, new System.Drawing.SizeF(1600, 1200));
         t.True(Math.Abs(c43.OffsetX) < 0.01 && c43.OffsetY > 140, "4:3: faixas em cima e embaixo");
         var d = BanArt.Map(BanArt.Digits, c43);
-        var s = 1600f / 2000f;
-        t.True(Math.Abs(d.X - 860 * s) < 0.01 && Math.Abs(d.Y - (c43.OffsetY + 914 * s)) < 0.01 && Math.Abs(d.Width - 280 * s) < 0.01, "cronometro mapeado pela escala do contain");
-        t.True(Math.Abs(BanArt.Digits.X + BanArt.Digits.Width / 2 - 1000) < 1 && Math.Abs(BanArt.Digits.Y + BanArt.Digits.Height / 2 - 947) < 1, "cronometro no lugar do cadeado (centro 1000,947)");
+        var s = 1600f / img.Width;
+        t.True(Math.Abs(d.X - BanArt.Digits.X * s) < 0.01 && Math.Abs(d.Y - (c43.OffsetY + BanArt.Digits.Y * s)) < 0.01 && Math.Abs(d.Width - BanArt.Digits.Width * s) < 0.01, "cronometro mapeado pela escala do contain");
+        t.True(BanArt.Digits.X == 796 && BanArt.Digits.Y > 715 && BanArt.Digits.Bottom < 900 - 40, "cronometro na coluna do texto, abaixo de \"Conta e PC bloqueados\" (arte 2026-12-12)");
         t.True(BanArt.SafetySeconds > BanArt.LockSeconds && BanArt.SafetySeconds <= 130, "liberacao garantida ate 130 s (v1.13: trava de 2 min)");
     }
 

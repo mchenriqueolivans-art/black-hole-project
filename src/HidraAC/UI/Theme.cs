@@ -71,7 +71,7 @@ internal static class Assets
         return Feather(raw);
     });
 
-    /// <summary>Logo da Hidra (escudo + 3 cabecas + "HIDRA SECURITY").</summary>
+    /// <summary>Logo da Hidra (dragao roxo sem fundo, 2026-12-12).</summary>
     public static Image Logo => LogoImage.Value;
 
     private static readonly Lazy<Bitmap> EmblemImage = new(() =>
@@ -88,11 +88,11 @@ internal static class Assets
         }
     });
 
-    /// <summary>Emblema sem texto (escudo + 3 cabecas, 880x700): o desenho grande do painel.</summary>
+    /// <summary>Emblema do painel (dragao roxo 512x512 desde 2026-12-12).</summary>
     public static Image Emblem => EmblemImage.Value;
 
     /// <summary>O emblema embutido e o novo (com os olhos medidos em <see cref="EyeGlow.EmblemEyes"/>)?</summary>
-    public static bool EmblemHasEyes => Emblem.Width == 880 && Emblem.Height == 700;
+    public static bool EmblemHasEyes => Emblem.Width == 512 && Emblem.Height == 512;
 
     private static readonly Lazy<Bitmap?> Icon256Image = new(() =>
     {

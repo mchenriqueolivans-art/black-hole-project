@@ -69,15 +69,14 @@ public static class BanArt
     /// <summary>Rede de seguranca: solta tudo 10 s depois do fim da trava mesmo que a tela esteja presa.</summary>
     public const int SafetySeconds = 130;
 
-    /// <summary>Tamanho da arte (arte nova do dono, 2026-12-04: hidra-ban-novo.jpg, 2000x1126).</summary>
-    public static readonly Size ImageSize = new(2000, 1126);
+    /// <summary>Tamanho da arte (logo nova roxa do dono, 2026-12-12: hidra-ac-banido.png, 1600x900).</summary>
+    public static readonly Size ImageSize = new(1600, 900);
 
     /// <summary>
-    /// Caixa do cronometro: no lugar do cadeado pequeno, entre as duas linhas roxas, logo abaixo de
-    /// "USO DE SOFTWARE NAO AUTORIZADO (CHEAT)" (centro em x 1000, y 947). A arte embutida ja vem sem o cadeado
-    /// (hidra-ban-novo-limpo.jpg), entao nada precisa ser apagado na hora.
+    /// Caixa do cronometro (arte de 2026-12-12): na coluna do texto, logo abaixo de "Conta e PC bloqueados nos
+    /// campeonatos BLACK HOLE" (texto comeca em x 796, termina em y ~715). A arte ja vem limpa.
     /// </summary>
-    public static readonly RectangleF Digits = new(860, 914, 280, 66);
+    public static readonly RectangleF Digits = new(796, 744, 215, 60);
 
     /// <summary>Area apagada na hora (vazia: a arte nova ja vem limpa).</summary>
     public static readonly RectangleF Cover = RectangleF.Empty;

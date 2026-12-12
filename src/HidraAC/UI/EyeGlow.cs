@@ -57,24 +57,22 @@ internal static class GlowArt
 /// </summary>
 internal static class EyeGlow
 {
-    /// <summary>Olhos na arte de 1254x1254 (hidra-logo-sem-fundo.png), em fracao da largura/altura.</summary>
+    /// <summary>Olho do dragao roxo (hidra-logo-sem-fundo.png, 512x512, logo nova de 2026-12-12), em fracao da arte.</summary>
     public static readonly PointF[] LogoEyes =
     {
-        new(580f / 1254, 277f / 1254), new(674f / 1254, 277f / 1254),
-        new(287f / 1254, 365f / 1254), new(959f / 1254, 354f / 1254),
+        new(123f / 512, 230f / 512),
     };
 
-    /// <summary>Raio do olho na logo (12 px em 1254), em fracao da largura.</summary>
-    public const float LogoEyeRadius = 12f / 1254;
+    /// <summary>Raio do olho na logo (7 px em 512), em fracao da largura.</summary>
+    public const float LogoEyeRadius = 7f / 512;
 
-    /// <summary>Olhos no emblema sem texto (hidra-emblema.png, 880x700), medidos na arte.</summary>
+    /// <summary>Olho no emblema do painel (desde 2026-12-12 e a mesma arte da logo, 512x512).</summary>
     public static readonly PointF[] EmblemEyes =
     {
-        new(395f / 880, 224f / 700), new(481f / 880, 228f / 700),
-        new(104f / 880, 320f / 700), new(769f / 880, 322f / 700),
+        new(123f / 512, 230f / 512),
     };
 
-    public const float EmblemEyeRadius = 11.5f / 880;
+    public const float EmblemEyeRadius = 7f / 512;
 
     /// <summary>Ate onde o brilho de um olho de raio r chega (para limitar o laco e as margens).</summary>
     public static float Reach(float r, bool streak) => Math.Max(r * 6.5f * 2.2f, streak ? r * 11f * 2.2f : 0f);

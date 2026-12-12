@@ -38,10 +38,10 @@ internal static class VisualTests
         t.False(SplashGate.ShouldShow(true, false, 5, true), "janela da frente cobre o monitor");
 
         t.Group("Visual novo: olhos e arte");
-        t.Eq(EyeGlow.LogoEyes.Length, 4, "4 olhos na logo");
-        t.Eq(EyeGlow.EmblemEyes.Length, 4, "4 olhos no emblema");
+        t.Eq(EyeGlow.LogoEyes.Length, 1, "1 olho no dragao da logo");
+        t.Eq(EyeGlow.EmblemEyes.Length, 1, "1 olho no dragao do emblema");
         t.True(EyeGlow.LogoEyes.Concat(EyeGlow.EmblemEyes).All(p => p.X is > 0 and < 1 && p.Y is > 0 and < 1), "olhos dentro da arte");
-        t.True(Math.Abs(EyeGlow.LogoEyes[0].X * 1254 - 580) < 0.5 && Math.Abs(EyeGlow.LogoEyes[3].Y * 1254 - 354) < 0.5, "olhos da logo nas medidas do dono");
+        t.True(Math.Abs(EyeGlow.LogoEyes[0].X * 512 - 123) < 0.5 && Math.Abs(EyeGlow.LogoEyes[0].Y * 512 - 230) < 0.5, "olho do dragao medido na arte (123,230 em 512)");
 
         using (var bmp = new Bitmap(80, 80, PixelFormat.Format32bppPArgb))
         {
@@ -66,7 +66,7 @@ internal static class VisualTests
         using (var r = new SplashRenderer(logo, 1f, new Size(1920, 1080)))
         using (var frame = new Bitmap(r.Size, r.Size, PixelFormat.Format32bppPArgb))
         {
-            t.True(Math.Abs(logo.Width - 1254) <= 2 && Math.Abs(logo.Height - 1254) <= 2, "logo nova 1254x1254 embutida");
+            t.True(logo.Width == 512 && logo.Height == 512, "logo roxa 512x512 embutida (2026-12-12)");
             r.Render(frame, SplashTimeline.At(SplashTimeline.EyesPeak));
             t.True(frame.GetPixel(0, 0).A == 0 && frame.GetPixel(r.Size - 1, r.Size - 1).A == 0 && frame.GetPixel(r.Size - 1, 0).A == 0, "cantos 100% transparentes (sem janela/borda)");
             var eye = r.Eyes(SplashTimeline.At(SplashTimeline.EyesPeak))[0];
