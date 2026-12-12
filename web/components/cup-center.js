@@ -60,7 +60,9 @@ function row({pos,team,kills,booyah,points,players,isMe,group}){
 
 function empty(title,text){return `<div class="bh-cc-empty"><b>${h(title)}</b><p>${h(text)}</p></div>`;}
 
-function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions=""}={}){
+// embed (12 Dez 2026): dentro da aba Partidas da tela padr\u00e3o do campeonato. Sem arte, t\u00edtulo, bot\u00f5es e pr\u00eamios
+// (esses j\u00e1 est\u00e3o no topo e na aba Premia\u00e7\u00e3o); fica a classifica\u00e7\u00e3o por queda e o MVP.
+function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions="",embed=false}={}){
   const d=center.build(tid),t=d.t,s=d.summary;
   const mine=n0(myReg)||null,meId=String(me||"");
   const isMe=tm=>(mine!=null&&tm.id===mine)||(meId&&(tm.captainId===meId||tm.players.some(p=>p.discordId===meId)));
@@ -93,6 +95,7 @@ function cupCenter(tid,{myReg=null,me="",gameName="",formatTag="",actions=""}={}
   const mvps=mvpLine("all",top?{name:top.name,team:top.team,kills:top.kills}:null)+d.rounds.map(r=>mvpLine(String(r.no),r.mvp)).join("");
 
   const meta=`${formatTag}<span>${h(gameName)} · ${h(fmtDay(t.starts_at))} · ${plural(s.teams,"time","times")} · ${plural(s.roundsTotal,"queda","quedas")}</span>${statusChip(t,s)}`;
+  if(embed)return `<div class="bh-cc bh-cc--embed" data-cc><div class="bh-cc-main">${nav}${panes}<div class="bh-cc-award"><div class="bh-cc-mvps">${mvps}</div></div></div></div>`;
   return `<div class="bh-cc" data-cc>
     ${art?`<div class="bh-cc-art" aria-hidden="true"><img src="${h(art)}" alt="" fetchpriority="high"></div>`:""}
     <div class="bh-cc-actions">${actions}</div>

@@ -127,6 +127,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/sala.js":JS,
   "ui/sala-nova.js":JS,
   "ui/chave.js":JS,
+  "ui/campeonato-abas.js":JS,
   "ui/jogo-tipos.js":JS,
   "ui/caixas.js":JS, // Loja · Pacotes e caixas (demonstração, 2026-12-07)
   "login-gateway.css":CSS,
@@ -217,6 +218,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/jogo-fate-trigger.webp":"image/webp",
   "images/jogo-valorant.webp":"image/webp",
   "images/vct-champions-istanbul.jpg":"image/jpeg",
+  "images/campeonato-banner.webp":"image/webp",
   "images/jogo-superhero.webp":"image/webp",
   "images/jogo-gta-vi.webp":"image/webp",
   "images/jogo-free-fire.webp":"image/webp",

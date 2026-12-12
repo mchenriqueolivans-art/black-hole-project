@@ -51,3 +51,44 @@
 .bh-live-trophy small{display:block;text-transform:uppercase;letter-spacing:.14em;color:#a6a2a1;font-weight:800}
 .bh-live-trophy small b{display:block;color:#e9c77e;letter-spacing:0;font-size:1.35rem;margin-top:6px}
 @media(max-width:650px){.bh-live-hero{height:420px}.bh-live-art{object-position:59% center}.bh-live-hero-shade{background:linear-gradient(0deg,#08090f 0%,rgba(7,8,13,.78) 43%,rgba(7,8,13,.15) 100%)}.bh-live-hero-copy{inset:auto 20px 31px}.bh-live-hero h1{font-size:clamp(2.7rem,13vw,4.5rem)}.bh-live-actions{justify-content:flex-start}.bh-live-section{padding:36px 0 50px}.bh-live-trophy{gap:12px}.bh-live-trophy-icon{font-size:4.5rem}}
+
+/* Tela padrão do campeonato (12 Dez 2026): linha divisória + barra deitada com todos os botões, uma aba por vez. */
+.bh-live-divider{border:0;height:1px;margin:28px 0 0;background:linear-gradient(90deg,rgba(255,255,255,.28),rgba(255,255,255,.08) 70%,transparent)}
+.bh-live-nav{position:sticky;top:3.75rem;z-index:5;background:rgba(8,9,15,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);align-items:center}
+.bh-live-nav a.is-room{margin-left:auto;color:#e9c778}
+.bh-live-nav a.is-room:hover,.bh-live-nav a.is-room:focus-visible{border-color:#e9c778;color:#ffe2a3}
+.bh-live-nav a.is-back{color:#cfcbd2}
+.bh-live-nav a:not(.is-room):not(.is-back)+a.is-back{margin-left:auto}
+/* Com o script, só a aba escolhida aparece; sem ele, todas aparecem em sequência. */
+.bh-live-sections[data-tab] .bh-live-section{display:none}
+.bh-live-sections[data-tab="partidas"] #partidas,.bh-live-sections[data-tab="cronograma"] #cronograma,.bh-live-sections[data-tab="premiacao"] #premiacao,.bh-live-sections[data-tab="times"] #times{display:block}
+.bh-live-nav a[aria-current="page"]{color:#fff;border-color:#ff4655}
+/* Banner do troféu: o desenho fica à direita, o texto à esquerda; título menor (dono, 12 Dez). */
+.bh-ch--live .bh-live-hero{height:clamp(360px,32vw,600px);background:#050507}
+.bh-ch--live .bh-live-art{object-position:72% 45%}
+.bh-ch--live .bh-live-hero-shade{background:linear-gradient(90deg,rgba(5,5,7,.85) 0%,rgba(5,5,7,.45) 32%,transparent 58%),linear-gradient(0deg,#08090f,transparent 40%)}
+.bh-ch--live .bh-live-hero h1{font-size:clamp(1.9rem,3.3vw,3.4rem);line-height:1.02;letter-spacing:-.03em;margin:14px 0;max-width:640px}
+.bh-live-sections .bh-live-section{border-bottom:0}
+.bh-live-plan{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.bh-live-plan li{display:grid;grid-template-columns:minmax(120px,1fr) 2fr auto;gap:16px;align-items:center;padding:18px 22px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.025)}
+.bh-live-plan li span{font-weight:900;text-transform:uppercase;letter-spacing:.08em;font-size:.82rem}
+.bh-live-plan li b{font-weight:700;color:#e7e3e6}
+.bh-live-plan li em{font-style:normal;font-size:.72rem;font-weight:900;text-transform:uppercase;letter-spacing:.1em;padding:6px 10px;border:1px solid rgba(255,255,255,.2);color:#bdb9c0}
+.bh-live-plan li[data-state="done"] em{color:#7ee2a8;border-color:rgba(126,226,168,.4)}
+.bh-live-plan li[data-state="live"] em{color:#ff8a93;border-color:rgba(255,70,85,.5)}
+.bh-live-champ{margin:0 0 18px;color:#d8d3d6}
+.bh-live-champ b{color:#e9c778}
+.bh-live-prizes{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.bh-live-prize{padding:24px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.01))}
+.bh-live-prize span{display:block;font-size:.75rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#a6a2a1}
+.bh-live-prize b{display:block;margin-top:10px;font-size:clamp(1.3rem,2.4vw,1.9rem);letter-spacing:-.02em}
+.bh-live-prize[data-p="1"]{border-color:rgba(233,199,120,.55);background:radial-gradient(circle at 20% 0,rgba(233,199,120,.16),transparent 60%)}
+.bh-live-prize[data-p="1"] b{color:#e9c778}
+.bh-live-teams{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.bh-live-teams li{display:flex;gap:14px;align-items:center;padding:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.025)}
+.bh-live-teams li.is-me{border-color:#e9c778}
+.bh-live-team-logo{flex:none;display:grid;place-items:center;width:44px;height:44px;background:#16151c;border:1px solid rgba(255,255,255,.18);font-weight:900}
+.bh-live-teams b{display:block}
+.bh-live-teams small{display:block;color:#a6a2a1;margin-top:3px}
+.bh-cc--embed{background:none;padding:0}
+@media(max-width:650px){.bh-live-plan li{grid-template-columns:1fr;gap:6px}.bh-live-nav a.is-room,.bh-live-nav a:not(.is-room):not(.is-back)+a.is-back{margin-left:0}}

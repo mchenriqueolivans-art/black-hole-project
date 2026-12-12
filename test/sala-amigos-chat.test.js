@@ -195,8 +195,10 @@ test("chave mostra um time confirmado aguardando adversário",()=>{
   assert.doesNotMatch(html,/<span class="bh-ch-round is-gold">Campeão<\/span>/);
   assert.doesNotMatch(html,/aria-label="venceu"/);
   assert.match(html,/href="#partidas"/);
-  assert.match(html,/href="#historico"/);
-  assert.match(html,/href="#trofeu"/);
+  assert.match(html,/href="#cronograma"/);
+  assert.match(html,/href="#times"/);
+  assert.doesNotMatch(html,/href="#historico"/,"Histórico entrou em Partidas");
+  assert.match(html,/href="#premiacao"/);
   assert.match(html,/Nenhuma partida finalizada ainda/);
   assert.match(html,/Troféu em disputa/);
 });
