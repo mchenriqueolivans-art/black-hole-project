@@ -75,7 +75,7 @@ function hermesPane(session,{payOn,error,max=null,hhCode=""}){
   const go="/loja/checkout";
   const actions=!session
     ?`<a class="bh-st-buy bh-st-next" href="${h("/entrar?next="+encodeURIComponent(go))}">Entrar com Discord para comprar</a>`
-    :`<a class="bh-st-buy bh-st-next" href="${go}" data-st-next>Ver planos e comprar <i aria-hidden="true">→</i></a>`;
+    :`<a class="bh-st-buy bh-st-next" href="/otimizador" data-st-next>ABRIR O OTIMIZADOR <i aria-hidden="true">→</i></a>`;
   return `<div class="bh-st-pane is-hermes" data-st-pane="hermes">
     <div class="bh-hx-banner">
       <img class="bh-hx-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" decoding="async">
@@ -98,7 +98,6 @@ function hermesPane(session,{payOn,error,max=null,hhCode=""}){
         <p class="bh-st-paywith">${walletIcon} Carteira BLACK HOLE<span>·</span>${svg("pix",16)} Pix ${payOn?"":"em breve"}</p>
         ${hhCode&&session?`<p class="bh-st-hascode">Código <b>@${h(hhCode)}</b> aplicado no checkout</p>`:""}
         <div class="bh-st-actions">${actions}</div>
-        <a class="bh-st-terms" href="/otimizador">Ver a página do HIDRA Optimizer</a>
         <p class="bh-hx-safe">${svg("lock",15)} Ativação automática · 1 PC por licença</p>
         <a class="bh-st-terms" href="/otimizador/termos">Termos de uso e reembolso</a>
       </div>
