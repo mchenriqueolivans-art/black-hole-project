@@ -195,11 +195,11 @@ test("Hidra AC: painel de download do Discord confere o cargo antes de dar o lin
   const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
   assert.equal(b.custom_id,"hidra:baixar","o botão passa pelo bot (confere o cargo), não é link direto");assert.equal(b.url,undefined);
   assert.equal(b.label,"Baixar Hidra AC");
-  assert.match(e.image.url,/hidra-anticheater\.webp$/);
+  assert.match(e.image.url,/painel-anticheat\.webp$/);assert.match(e.thumbnail.url,/painel-anticheat-simbolo\.webp$/);
   assert.match(e.footer.text,/1\.9\.0/);
   assert.deepEqual(p.allowedMentions,{parse:[]});
   const semInst=bot._test.hidraDownloadPanel("https://exemplo.test",null).embeds[0].toJSON();
-  assert.equal(semInst.footer.text,"Hidra AC");
+  assert.equal(semInst.footer.text,"BLACK HOLE • blackholecup.com.br");
 });
 test("Hidra AC: botão de download só entrega o link para quem tem o cargo",async()=>{
   const acesso=require("../src/hidra-acesso");
@@ -218,8 +218,8 @@ test("Hermes teste: painel do canal do otimizador confere o cargo antes de dar o
   const p=bot._test.hermesTestePanel("https://exemplo.test",{version:"1.0.0"});
   const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
   assert.equal(b.custom_id,"hermes:teste");assert.equal(b.url,undefined,"botão comum: o bot confere o cargo");
-  assert.match(e.image.url,/hermes-logo\.webp$/);assert.match(e.footer.text,/1\.0\.0/);
-  assert.match(e.description,/não altera nada/);
+  assert.match(e.image.url,/painel-optimizer\.webp$/);assert.match(e.footer.text,/1\.0\.0/);
+  assert.match(e.fields.map(f=>f.value).join(" "),/não altera nada/);
   assert.deepEqual(p.allowedMentions,{parse:[]});
   const acesso=require("../src/hidra-acesso");
   const clique=id=>{let resposta=null;return {i:{customId:"hermes:teste",guildId:"x",user:{id},reply:async r=>{resposta=r;}},get:()=>resposta};};

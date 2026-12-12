@@ -200,31 +200,28 @@ async function sendHidraAlert(alert) {
     return true;
   } catch(error) { sendHidraAlert.lastMention=mentionAt; console.warn("[Hidra] alerta no Discord",error.message); return false; }
 }
+// Paineis de download do Discord oficial (dono, 2026-12-12): mesmo visual das apresentacoes do Discord de suporte
+// (texto, cor, banner e simbolo de cada app), com o botao de download embaixo. O botao continua passando pelo bot,
+// que confere o cargo antes de entregar o link (e o link ainda exige login no site).
+const SUPORTE_CONVITE="https://discord.gg/9KFCw6AUPw";
+function painelApresentacao(baseUrl,{cor,titulo,descricao,campos,imagem,simbolo,versao,botao}) {
+  const embed=new EmbedBuilder().setColor(cor).setTitle(titulo).setDescription(descricao).addFields(campos)
+    .setImage(`${baseUrl}/images/${imagem}`).setThumbnail(`${baseUrl}/images/${simbolo}`)
+    .setFooter({text:`BLACK HOLE • blackholecup.com.br${versao?` · versão ${String(versao).slice(0,20)}`:""}`});
+  return {embeds:[embed],components:[new ActionRowBuilder().addComponents(botao)],allowedMentions:{parse:[]}};
+}
+const AJUDA=`Dúvidas? Abra um ticket no [Discord de suporte](${SUPORTE_CONVITE}).`;
 // Hidra AC: painel público de download. Só leva para a página /hidra do site (o arquivo exige login).
 function hidraDownloadPanel(baseUrl,inst) {
-  const page=`${baseUrl}/hidra`;
-  const version=inst?.version?` · versão ${String(inst.version).slice(0,20)}`:"";
-  const embed=new EmbedBuilder().setColor(0x8b5cf6)
-    .setAuthor({name:"BLACK HOLE · Anti-cheat oficial dos campeonatos"})
-    .setTitle("🐉 Hidra AC — baixe aqui").setURL(page)
-    .setDescription([
-      "Para jogar os campeonatos BLACK HOLE você precisa do **Hidra AC** aberto no PC.",
-      "",
-      "**1.** Clique em **Baixar Hidra AC** e entre com o seu Discord.",
-      "**2.** Instale e abra o app.",
-      "**3.** Na sala do campeonato, clique em **Copiar código** e cole no app.",
-    ].join("\n"))
-    .addFields(
-      {name:"💻 Sistema",value:"Windows 10 e 11 (64 bits)",inline:true},
-      {name:"🛡️ Seguro",value:"Não mexe no jogo",inline:true},
-      {name:"🔒 Download",value:"Só a organização (ADM e cargo liberado)",inline:true})
-    // Logo nova (dono, 2026-12-05): a mesma da página /hidra do site.
-    .setImage(`${baseUrl}/images/hidra-anticheater.webp`)
-    .setFooter({text:`Hidra AC${version}`});
-  const row=new ActionRowBuilder().addComponents(
+  return painelApresentacao(baseUrl,{cor:0x8b2cf5,titulo:"HIDRA Anti-Cheat",imagem:"painel-anticheat.webp",simbolo:"painel-anticheat-simbolo.webp",versao:inst?.version,
+    descricao:"O anti-cheat dos campeonatos da **BLACK HOLE**. Roda no seu PC durante as partidas e confere se está tudo limpo, para todo mundo jogar de igual para igual.",
+    campos:[
+      {name:"Como funciona",value:"• Instale, conecte o PC à sua conta com o código do site e deixe aberto durante o campeonato\n• Liga sozinho os serviços do Windows que a telagem exige\n• Tira prints da tela só com o jogo aberto\n• Procura programas de cheat conhecidos e sinais de limpeza de última hora\n• Se atualiza sozinho"},
+      {name:"O que ele não faz",value:"• Não lê a memória do jogo e não usa driver\n• Alerta não é banimento: a staff revisa antes de qualquer punição\n• Os prints ficam guardados por 7 dias"},
+      {name:"Regra",value:"Em campeonato com o HIDRA, o app fica aberto do começo ao fim da partida. Fechar no meio fica registrado."},
+      {name:"Baixar",value:"**1.** Clique em **Baixar Hidra AC** e entre com o seu Discord.\n**2.** Instale e abra o app.\n**3.** Na sala do campeonato, clique em **Copiar código** e cole no app.\nWindows 10 e 11 (64 bits). Download liberado para a organização (ADM e cargo liberado).\n"+AJUDA}],
     // Botão comum (não link): o bot confere o cargo antes de entregar o link (dono, 2026-12-02).
-    new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hidra:baixar").setLabel("Baixar Hidra AC").setEmoji("⬇️"));
-  return {embeds:[embed],components:[row],allowedMentions:{parse:[]}};
+    botao:new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hidra:baixar").setLabel("Baixar Hidra AC").setEmoji("⬇️")});
 }
 // Posta o painel uma vez e, nas próximas vezes, só edita a mesma mensagem (id guardado em hidra_settings).
 // Nunca lança: o bot não pode cair por causa do painel.
@@ -248,49 +245,27 @@ async function syncHidraDownloadPanel() {
     return true;
   } catch(error) { console.warn("[Hidra] painel de download",error.message); return false; }
 }
-// Hermes Optimizer (dono, 2026-12-03): painel da VERSÃO DE TESTE no canal do otimizador. Mesmo jeito do Hidra AC:
+// HIDRA Optimizer (dono, 2026-12-03): painel da VERSÃO DE TESTE no canal do otimizador. Mesmo jeito do Hidra AC:
 // botão comum, o bot confere o cargo de download e só então entrega o link (que ainda exige login no site).
 function hermesTestePanel(baseUrl,inst) {
-  const version=inst?.version?` · versão ${String(inst.version).slice(0,20)}`:"";
-  const embed=new EmbedBuilder().setColor(0x8b5cf6)
-    .setAuthor({name:"BLACK HOLE · HIDRA Optimizer"})
-    .setTitle("⚡ HIDRA Optimizer — versão de teste")
-    .setDescription([
-      "Versão para **conhecer o app**: mostra tudo do seu PC, mas **não altera nada** no Windows (modo teste).",
-      "",
-      "**1.** Clique em **Baixar versão de teste** e entre com o seu Discord.",
-      "**2.** Abra o arquivo baixado. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.",
-      "**3.** No app, clique em **Entrar com Discord** (precisa da liberação da organização).",
-    ].join("\n"))
-    .addFields(
-      {name:"💻 Sistema",value:"Windows 10 e 11 (64 bits)",inline:true},
-      {name:"🧪 Modo teste",value:"Não instala e não mexe no PC",inline:true})
-    .setImage(`${baseUrl}/images/hermes-logo.webp`)
-    .setFooter({text:`HIDRA Optimizer · teste${version}`});
-  const row=new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hermes:teste").setLabel("Baixar versão de teste").setEmoji("⬇️"));
-  return {embeds:[embed],components:[row],allowedMentions:{parse:[]}};
+  return painelApresentacao(baseUrl,{cor:0x00d68f,titulo:"HIDRA Optimizer",imagem:"painel-optimizer.webp",simbolo:"painel-optimizer-simbolo.webp",versao:inst?.version,
+    descricao:"O otimizador de Windows da **BLACK HOLE**. Deixa o PC mais leve para jogar e mostra o antes e depois com números reais do seu computador. Nada de nota inventada.",
+    campos:[
+      {name:"O que ele faz",value:"• **Dashboard em tempo real:** GPU, CPU, RAM, disco, temperatura e ping\n• **Otimização em 2 etapas**, com confirmação antes de cada mudança\n• **Diagnóstico** do PC com botão para corrigir o que encontrar\n• **Modo de Jogo:** prioridade para o jogo e menos coisa rodando por trás\n• **Relatório em PDF** do seu PC"},
+      {name:"Seguro",value:"• Tudo que ele muda pode ser desfeito\n• Se atualiza sozinho\n• Licença ligada à sua conta do Discord (1 PC)"},
+      {name:"Atenção",value:"É **proibido** usar o HIDRA Optimizer antes ou depois de campeonatos."},
+      {name:"Baixar a versão de teste",value:"A versão de teste mostra tudo do seu PC, mas **não altera nada** no Windows.\n**1.** Clique em **Baixar versão de teste** e entre com o seu Discord.\n**2.** Abra o arquivo. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.\n**3.** No app, clique em **Entrar com Discord** (precisa da liberação da organização).\n"+AJUDA}],
+    botao:new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hermes:teste").setLabel("Baixar versão de teste").setEmoji("⬇️")});
 }
 // HIDRA CORE (dono, 2026-12-12): painel de download no canal do HIDRA CORE, só para o cargo de download.
 function hidraCorePanel(baseUrl,inf) {
-  const version=inf?.version?` · versão ${String(inf.version).slice(0,20)}`:"";
-  const embed=new EmbedBuilder().setColor(0xc0c0c0)
-    .setAuthor({name:"BLACK HOLE · HIDRA CORE"})
-    .setTitle("🐉 HIDRA CORE — transmitir tela e controlar PC")
-    .setDescription([
-      "Mostre sua tela com som e câmera, ou acesse o PC de outra pessoa pelo código (como o AnyDesk). Chat e envio de arquivos na sala.",
-      "",
-      "**1.** Clique em **Baixar HIDRA CORE** e entre com o seu Discord.",
-      "**2.** Abra o instalador. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.",
-      "**3.** Pronto: o app se **atualiza sozinho** quando sair versão nova.",
-    ].join("\n"))
-    .addFields(
-      {name:"💻 Sistema",value:"Windows 10 e 11 (64 bits)",inline:true},
-      {name:"🔐 Acesso",value:"Pede administrador para abrir",inline:true})
-    .setFooter({text:`HIDRA CORE${version}`});
-  const row=new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId("hidracore:baixar").setLabel("Baixar HIDRA CORE").setEmoji("⬇️"));
-  return {embeds:[embed],components:[row],allowedMentions:{parse:[]}};
+  return painelApresentacao(baseUrl,{cor:0x111111,titulo:"HIDRA CORE",imagem:"painel-core.webp",simbolo:"painel-core-simbolo.webp",versao:inf?.version,
+    descricao:"Transmissão de tela e acesso remoto por código, feito pela **BLACK HOLE**. Leve e com qualidade ajustável.",
+    campos:[
+      {name:"Para que serve",value:"• Transmitir a sua tela (com som e câmera) para a staff, por exemplo na telagem do campeonato\n• Suporte remoto: a staff ajuda direto no seu PC\n• Conexão por código de acesso, com chat e envio de arquivos na sala"},
+      {name:"Você no controle",value:"• Ninguém entra sem você aceitar no seu PC\n• Você encerra a conexão quando quiser"},
+      {name:"Baixar",value:"**1.** Clique em **Baixar HIDRA CORE** e entre com o seu Discord.\n**2.** Abra o instalador. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.\n**3.** Pronto: o app se **atualiza sozinho** quando sair versão nova.\nWindows 10 e 11 (64 bits); pede administrador para abrir.\n"+AJUDA}],
+    botao:new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId("hidracore:baixar").setLabel("Baixar HIDRA CORE").setEmoji("⬇️")});
 }
 async function syncHidraCorePanel() {
   if(!config.hidraCoreChannel||!config.publicBaseUrl||!client.isReady()) return false;
