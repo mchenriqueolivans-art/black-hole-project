@@ -2,7 +2,7 @@
 // Cerebro do suporte (dono, 2026-12-12): entende, raciocina e responde so sobre a BLACK HOLE, dentro dos tickets.
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {responder}=require("../src/bot/cerebro");
+const {responder,responderLote}=require("../src/bot/cerebro");
 const {aoMensagem,_test:{naCategoria}}=require("../src/bot/atendimento");
 
 const topico=(msg,ctx={})=>responder(msg,ctx,{nome:"Ana"})?.topico??null;
@@ -184,4 +184,27 @@ test("cumprimento sozinho, mesmo depois do primeiro oi, nunca cai na busca (salv
   assert.equal(responder("saldo",{}).topico,"cart.saldo");
   assert.equal(responder("carteira",{}).topico,"cart.saldo");
   assert.equal(responder("salve, quanto tenho de saldo?",{}).topico,"cart.saldo");
+});
+
+test("cumprimento com erro e varias mensagens seguidas: responde o cumprimento, nao fica calado",()=>{
+  const ctx={};
+  responder("SALVE",ctx,{nome:"L4x"});responder("OI",ctx,{nome:"L4x"});
+  const r=responderLote("SALVGE\nSALVE\nLENDA",ctx,{nome:"L4x"});
+  assert.ok(r&&r.texto,"ficou calado");
+  assert.equal(r.topico,null);
+  assert.equal(responder("salvge",{},{nome:"Ana"}).topico,null);
+  assert.equal(responder("sala do campeonato",{}).topico===null,false); // "sala" nao vira cumprimento
+});
+
+test("conversa: papo comum tem resposta propria e nao vira outro assunto",()=>{
+  const casos={"tudo bem?":/tudo/i,"ta ai?":/aqui|online|presente/i,"kkkkk":/dúvida|precisar/i,"foi mal":/problema|tranquilo|stress/i,
+    "pera ai vou testar":/espero|pressa|testa/i,"quem te criou?":/Studio BLACK HOLE/,"vc é uma ia?":/Studio BLACK HOLE/,
+    "aff que saco":/resolver|chato|aconteceu/i,"valeu mano":/./,"tchau":/./};
+  for(const [m,re] of Object.entries(casos)){const r=responder(m,{},{nome:"Ana"});assert.equal(r.topico,null,m);assert.match(r.texto,re,m);}
+  assert.equal(responder("que saco, como faço pra sacar?",{}).topico,"cart.sacar");
+  assert.equal(responder("como crio uma guilda",{}).topico,"guilda.criar");
+  const r=responder("oi tudo bem? como baixo o hidra ac",{},{nome:"Ana"});
+  assert.equal(r.topico,"ac.instalar");assert.match(r.texto,/Tudo certo por aqui/);
+  const ctx={};const vistas=new Set();for(let i=0;i<3;i++)vistas.add(responder("tudo bem?",ctx,{nome:"Ana"}).texto);
+  assert.ok(vistas.size>=2,"varia a resposta");
 });

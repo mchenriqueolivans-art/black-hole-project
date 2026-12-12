@@ -25,7 +25,7 @@ const PARADAS=new Set(("a o e de da do das dos um uma uns umas que em no na nos 
   "voce voces se isso esse essa este esta ele ela tem ter ja so mais muito pode posso consigo quero queria gostaria "+
   "saber sobre ai la aqui entao mas ou tambem qual quais onde quando porque oi ola favor ajuda ajudar alguem bom boa "+
   // Cumprimento e vocativo nao sao assunto (dono, 2026-12-12): "salve" virava "saldo" no corretor e respondia da carteira.
-  "salve slv opa eai iai hey hello mano mana manin bro parca mn man fmz firmeza").split(" "));
+  "salve slv opa eai iai hey hello mano mana manin bro parca mn man fmz firmeza lenda mestre patrao guerreiro monstro craque").split(" "));
 
 function semAcento(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
 function normalizar(txt){
@@ -95,8 +95,17 @@ function corrigir(r){
 
 const SOCIAL={
   saudacao:/^(oi+|ola|opa|eai|e ai|salve|fala|hey|hello|bom dia|boa tarde|boa noite|boa madrugada|iai)\b/,
-  agradecimento:/\b(obrigad[oa]|valeu|agradec\w*|tamo junto|grato|grata|ajudou muito|vlw)\b/,
-  despedida:/\b(tchau|ate mais|ate logo|falou|flw|fui|abraco)\b/,
+  agradecimento:/\b(obrigad[oa]\w*|valeu|agradec\w*|tamo junto|grato|grata|ajudou muito|vlw|thanks|thank you|brigad\w*|gratidao)\b/,
+  despedida:/\b(tchau\w*|xau|ate mais|ate logo|ate amanha|ate depois|falou|flw|fui|abraco\w*|vou nessa|bye|boa noite pra (voce|vc|voces)|fica com deus)\b/,
+  // Conversa (dono, 2026-12-12: "aumente o banco de respostas de interacoes"): papo que nao e assunto do suporte.
+  tudoBem:/\b(tudo (bem|bom|certo|tranquilo|joia|em cima|ok|beleza)|como (vai|voce (esta|vai)|esta voce|anda)|de boa\?|suave\?|blz\?|beleza\?)/,
+  presenca:/\b(esta ai|estao ai|tem alguem|alguem (ai|on|online|ajuda)|esta (on|online|vivo|funcionando)|voce (esta )?funciona|responde (ai|por favor)|ninguem (vai )?responde)\b/,
+  risada:/^(k{2,}\w*|(ha){2,}\w*|(he){2,}\w*|(rs)+|kaka\w*|lol|lmao|asu\w*)$/,
+  desculpa:/\b(desculp\w*|foi mal|perdao|sorry|me perdoa)\b/,
+  espera:/\b(pera( ai)?|espera( ai)?|aguarda|um momento|so um (minuto|segundo)|ja volto|vou ver|vou testar|deixa eu ver|vou tentar|vou conferir)\b/,
+  criador:/\b(quem (te )?(criou|fez|programou|desenvolveu)|quem e (o )?seu (criador|dono|pai)|voce e (uma )?(ia|inteligencia artificial|chatgpt|robo|de verdade)|voce e inteligente)\b/,
+  frustracao:/\b(aff+|afe|que saco|pqp|nao aguento mais|cansei|estressad\w*|irritad\w*|raiva|chateado|triste)\b/,
+  entendi:/^(entendi|ah (esta|ok|sim|entendi)|saquei|ok|okay|blz|beleza|suave|show|fechou|tranquilo|de boa|perfeito|certo|hum+|aham|uhum|joia)$/,
   resolvido:/\b(resolv\w*|funcionou|deu certo|consegui|era isso|ajudou)\b/,
   naoResolvido:/\b(nao (resolv\w*|funcion\w*|deu certo|consegui|ajudou)|continua|ainda (nao|da|esta)|mesmo erro|nada mudou)\b/,
   humano:/\b(atendente|humano|pessoa de verdade|staff|moderador|adm|alguem da equipe|falar com (alguem|a equipe|um))\b/,
@@ -110,7 +119,9 @@ const SOCIAL={
 const FORA=/\b(receita|futebol|politica|clima|tempo amanha|piada|namorad\w*|tarefa|escola|bitcoin|cripto|filme|serie|musica|chatgpt)\b/;
 
 function entender(texto){
-  const norm=normalizar(texto);
+  let norm=normalizar(texto);
+  // Uma palavra so, quase "salve" (salvge, slave, salvee): e cumprimento com erro de digitacao.
+  if(/^[a-z]{4,7}$/.test(norm)&&norm!=="salve"&&distancia(norm,"salve",1)<=1)norm="salve";
   const social={};for(const [k,re] of Object.entries(SOCIAL))social[k]=re.test(norm);
   if(social.naoResolvido)social.resolvido=false;
   let resto=" "+norm+" ";const ents=[];
@@ -167,9 +178,24 @@ function periodo(agora){
 const FALAS={
   ola:[n=>`Ol\u00e1, ${n}!`,n=>`Oi, ${n}!`,n=>`Fala, ${n}!`,(n,p)=>`${p}, ${n}!`],
   olaSo:[n=>`Oi, ${n}! Me conta o que est\u00e1 acontecendo que eu j\u00e1 te ajudo.`,
-    (n,p)=>`${p}, ${n}! Pode mandar a sua d\u00favida.`,n=>`Fala, ${n}! No que posso ajudar?`],
-  obrigado:["Por nada! Precisando, \u00e9 s\u00f3 chamar.","Tamo junto! Se surgir mais alguma coisa, manda aqui.","Disponha! Se j\u00e1 resolveu, pode clicar em **Fechar ticket**."],
-  tchau:["At\u00e9 mais! Se precisar, abra um ticket de novo.","Falou! Quando quiser fechar, \u00e9 o bot\u00e3o **Fechar ticket**."],
+    (n,p)=>`${p}, ${n}! Pode mandar a sua d\u00favida.`,n=>`Fala, ${n}! No que posso ajudar?`,
+    n=>`Salve, ${n}! Manda a\u00ed o que voc\u00ea precisa.`,n=>`Opa, ${n}! T\u00f4 por aqui. Qual \u00e9 a d\u00favida?`,
+    (n,p)=>`${p}! Pode falar, ${n}: \u00e9 sobre campeonato, guilda, site ou algum app HIDRA?`],
+  tudoBem:[n=>`Tudo certo por aqui, ${n}! E com voc\u00ea? Me conta no que posso ajudar.`,n=>`Tudo tranquilo, ${n}! Qual \u00e9 a boa? Manda a d\u00favida.`,
+    n=>`Por aqui tudo em ordem, ${n}! Espero que a\u00ed tamb\u00e9m. No que posso ajudar?`],
+  presenca:["T\u00f4 aqui sim! Pode mandar a sua d\u00favida.","Estou online! Me conta o que precisa.","Presente! Manda a\u00ed que eu respondo na hora. Se for algo que s\u00f3 a equipe resolve, eu aviso ela."],
+  risada:["\ud83d\ude04 Precisando de algo, \u00e9 s\u00f3 mandar.","Haha! Se tiver alguma d\u00favida, t\u00f4 por aqui.","\ud83d\ude02 Manda a\u00ed se precisar de algo."],
+  desculpa:["Relaxa, sem problema nenhum! Pode mandar.","Tranquilo, t\u00e1 tudo certo! No que posso ajudar?","Sem stress! Manda a d\u00favida quando quiser."],
+  espera:["Fica \u00e0 vontade, eu espero aqui.","Beleza, sem pressa! Quando voltar \u00e9 s\u00f3 mandar.","Tranquilo! Testa a\u00ed e me conta o resultado."],
+  criador:["Sou o **HIDRA SECURITY**, um sistema autom\u00e1tico feito pelo **Studio BLACK HOLE**. Respondo com o que sei sobre a BLACK HOLE e os apps HIDRA, e chamo a equipe quando preciso.",
+    "Quem me fez foi o **Studio BLACK HOLE**. Sou um assistente autom\u00e1tico deste Discord: respondo o b\u00e1sico na hora e passo para a equipe o que precisa de gente."],
+  frustracao:["Calma, vamos resolver isso juntos. Me conta exatamente o que aconteceu?","Entendo, \u00e9 chato mesmo. Me diz o que est\u00e1 dando errado que eu ajudo ou chamo a equipe.",
+    "Respira que a gente resolve! O que aconteceu?"],
+  entendi:["Boa! Qualquer outra d\u00favida, \u00e9 s\u00f3 mandar.","Fechou! T\u00f4 por aqui se precisar.","Show! Se j\u00e1 resolveu, pode clicar em **Fechar ticket**.",""],
+  obrigado:["Por nada! Precisando, \u00e9 s\u00f3 chamar.","Tamo junto! Se surgir mais alguma coisa, manda aqui.","Disponha! Se j\u00e1 resolveu, pode clicar em **Fechar ticket**.",
+    "Imagina! Bom jogo a\u00ed.","Eu que agrade\u00e7o! Qualquer coisa, abre outro ticket.","Valeu voc\u00ea! Precisando, t\u00f4 aqui."],
+  tchau:["At\u00e9 mais! Se precisar, abra um ticket de novo.","Falou! Quando quiser fechar, \u00e9 o bot\u00e3o **Fechar ticket**.","Tchau! Bons jogos e at\u00e9 a pr\u00f3xima.",
+    "Valeu pela conversa! Pode fechar o ticket quando quiser.","Fica bem! Se precisar, a gente t\u00e1 aqui."],
   resolvido:["Boa! Se n\u00e3o tiver mais nada, pode clicar em **Fechar ticket**.","Que bom que deu certo! Pode fechar o ticket quando quiser."],
   naoResolvido:["Entendi, n\u00e3o resolveu. J\u00e1 deixei para a equipe: ela continua com voc\u00ea aqui. Se puder, mande um print do que aparece agora.",
     "Certo, ent\u00e3o precisa de algu\u00e9m da equipe. Eles respondem neste t\u00f3pico; um print ajuda a ir direto ao ponto."],
@@ -178,7 +204,7 @@ const FALAS={
   ofensa:["Entendo a frustra\u00e7\u00e3o. Me diz exatamente o que aconteceu que eu ajudo ou chamo a equipe.","Vamos resolver isso. O que deu errado?"],
   reclamacao:["Poxa, sinto muito por isso. Me conta o que aconteceu (qual campeonato e o que deu errado) que eu j\u00e1 chamei a equipe para olhar com voc\u00ea.",
     "Entendo, e quero resolver. Me diga o campeonato e o que aconteceu; a equipe foi avisada e responde aqui."],
-  elogio:["Valeu! Passo o recado para a equipe.","Opa, obrigado! Qualquer coisa, estou por aqui."],
+  elogio:["Valeu! Passo o recado para a equipe.","Opa, obrigado! Qualquer coisa, estou por aqui.","Que bom que curtiu! A equipe da BLACK HOLE agradece.","Tmj! Elogio sempre chega na equipe."],
   fora:["S\u00f3 consigo ajudar com a BLACK HOLE e os apps HIDRA (Optimizer, Anti-Cheat e CORE). Tem alguma d\u00favida sobre eles?",
     "Esse assunto foge do meu alcance: aqui eu cuido de campeonatos, guildas, site e apps HIDRA."],
   naoEntendi:["N\u00e3o entendi bem. Pode explicar com outras palavras? Ex.: qual app e o que aconteceu.","N\u00e3o peguei. Me conta de novo, com um pouco mais de detalhe?"],
@@ -273,6 +299,21 @@ function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
   if(e.social.reclamacao&&conf!=="alta"||e.social.reclamacao&&!e.pergunta){return fim({texto:escolher(FALAS.reclamacao,ctx,"recl"),chamar:true,motivo:"reclamacao"});}
   if(e.social.naoResolvido){chamar=true;return fim({texto:escolher(FALAS.naoResolvido,ctx,"nres"),chamar:true,motivo:"nao_resolvido"});}
   if(e.social.humano&&conf!=="alta"){chamar=true;return fim({texto:escolher(FALAS.humano,ctx,"hum"),chamar:true});}
+  // Pergunta sobre o proprio bot e desabafo ("que saco" nao e sacar dinheiro) valem mesmo com outra palavra-chave.
+  if(e.social.criador&&!fichas)return fim({texto:escolher(FALAS.criador,ctx,"criador")});
+  if(e.social.frustracao&&!e.social.ofensa&&!/\b(sacar|saque|saldo|pix)\b/.test(e.norm)&&e.rz.length<=3)
+    return fim({texto:escolher(FALAS.frustracao,ctx,"frustracao")});
+  // Conversa: sem assunto forte do suporte, responde o papo (nao chuta resposta de outro tema).
+  if(conf!=="alta"&&!fichas){
+    const so=k=>escolher(FALAS[k],ctx,k);
+    const oi=e.social.saudacao&&!ctx.cumprimentou?escolher(FALAS.ola,ctx,"ola2")(n,p)+" ":"";
+    if(e.social.presenca)return fim({texto:oi+so("presenca")});
+    if(e.social.tudoBem)return fim({texto:so("tudoBem")(n,p)});
+    if(e.social.desculpa)return fim({texto:so("desculpa")});
+    if(e.social.espera)return fim({texto:so("espera")});
+    if(e.social.risada)return fim({texto:so("risada")});
+    if(e.social.entendi&&!ctx.perguntouMais){const t=so("entendi");return t?fim({texto:t}):null;}
+  }
   if(socialSo){
     if(e.social.agradecimento||e.social.resolvido&&ctx.ultimo)return fim({texto:escolher(e.social.resolvido?FALAS.resolvido:FALAS.obrigado,ctx,"obg")});
     if(e.social.despedida)return fim({texto:escolher(FALAS.tchau,ctx,"tchau")});
@@ -287,6 +328,7 @@ function responder(texto,ctx={},{nome="",agora=new Date(),dados=null}={}){
   if(!conhecidas&&!e.ents.length&&!algumSocial)return fim({texto:escolher(FALAS.naoEntendi,ctx,"ne"),motivo:"nao_entendi"});
 
   if(e.social.saudacao&&!ctx.cumprimentou)partes.push(escolher(FALAS.ola,ctx,"ola2")(n,p));
+  if(e.social.tudoBem)partes.push("Tudo certo por aqui!");
   if(conf==="baixa"){
     partes.push(escolher(FALAS.semCerteza,ctx,"sc"));chamar=true;
     const sug=r.filter(x=>x.s>=2&&x.chaves>=1).slice(0,2).map(x=>`\u2022 ${x.t.titulo}`);
@@ -323,11 +365,17 @@ function responderLote(texto,ctx={},opt={}){
   const linhas=String(texto||"").split(/\n+/).map(x=>x.trim()).filter(Boolean);
   if(linhas.length<2)return responder(texto,ctx,opt);
   const comAssunto=linhas.filter(l=>{const e=entender(l);return !(e.rz.length===0||(Object.values(e.social).some(Boolean)&&!e.ents.length&&pontuar(e,ctx)[0].chaves===0));});
-  if(!comAssunto.length)return responder(linhas.join(" "),ctx,opt);
+  if(!comAssunto.length){ // so cumprimentos/palavras soltas ("SALVGE / SALVE / LENDA"): responde pelo cumprimento
+    const oi=linhas.find(l=>SOCIAL.saudacao.test(entender(l).norm));
+    // outra linha pede algo (atendente, reclamacao, obrigado...): responde o conjunto, nao so o "oi"
+    const pede=linhas.some(l=>l!==oi&&Object.entries(entender(l).social).some(([k,v])=>v&&!["saudacao","sim","nao"].includes(k)));
+    return responder(oi&&!pede?oi:linhas.join(" "),ctx,opt);
+  }
   const saudou=linhas.some(l=>SOCIAL.saudacao.test(normalizar(l)))&&!ctx.cumprimentou;
   const rs=[];
   for(const l of comAssunto){const r=responder(l,ctx,opt);if(r&&!rs.some(x=>x.topico&&x.topico===r.topico))rs.push(r);if(rs.length>=4)break;}
-  if(!rs.length)return null;
+  // So cumprimento + palavras soltas sem assunto ("SALVGE / SALVE / LENDA"): responde o cumprimento em vez de ficar calado.
+  if(!rs.length){const oi=linhas.find(l=>SOCIAL.saudacao.test(entender(l).norm));return oi?responder(oi,ctx,opt):null;}
   const FIM=/\n?(Mais alguma d\u00favida\?|Posso ajudar em mais alguma coisa\?)\s*$/;
   const partes=rs.map((r,i)=>i<rs.length-1?r.texto.replace(FIM,"").trim():r.texto);
   if(saudou){const n=opt.nome||"";partes[0]=(n?`Ol\u00e1, ${n}! `:"Ol\u00e1! ")+partes[0];ctx.cumprimentou=true;}
