@@ -987,3 +987,10 @@
   .bh-gx-side>.bh-lv{min-height:96px}
   .bh-gx-actions .bh-btn{min-height:34px}
 }
+/* Brilho passando no card do módulo, igual à carta da frente da lista de jogos (dono, 2026-12-11). */
+.bh-game-module::after{content:"";position:absolute;top:0;bottom:0;left:0;width:260%;z-index:1;pointer-events:none;
+  background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.26) 50%,transparent 62%);
+  transform:translateX(-80%);animation:bh-gm-sweep 4.2s ease-in-out infinite}
+.bh-game-module:nth-child(2)::after{animation-delay:-2.1s}
+@keyframes bh-gm-sweep{0%,55%{transform:translateX(-80%)}100%{transform:translateX(36.92%)}}
+@media(prefers-reduced-motion:reduce){.bh-game-module::after{animation:none;display:none}}
