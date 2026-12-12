@@ -1177,6 +1177,8 @@ function adminTournament(t,session,wantedTab="",msg=null){
     content=`${stats?`<div class="bh-adm-stats bh-flow-stats">${stats}</div>`:""}
     ${ct.review||ct.pending?`<p class="bh-adm-note">${ct.pending?Number(ct.pending)+" reserva(s) aguardando pagamento. ":""}${ct.review?Number(ct.review)+" pagamento(s) em revisão: veja em Financeiro.":""}</p>`:""}
     ${statusControls(t,hidden,paidNotOpen,{forming,official,ct,regs})}
+    ${isBracket(t)?"":require("./admin-sala").roundsTimeline(t,official)}
+    ${require("./admin-sala").prizeCard(t)}
     ${showRoom?roomForm(t,hidden):""}
     ${reviewTeams(t,hidden,regs)}
     ${tournamentExtras(t,hidden,official)}`;

@@ -674,3 +674,23 @@
 @media (max-width:520px){.bh-adm-todo li{flex-wrap:wrap}.bh-adm-go{margin-left:auto}}
 .bh-adm-allclear,.bh-adm-cols--dash .bh-adm-empty{max-width:none}
 .bh-adm-todo-note{flex:none;font-size:var(--bh-text-xs);color:var(--adm-mute)}
+
+/* Sala de controle (12 Dez 2026): linha do tempo das quedas e premiação no Resumo. */
+.bh-sala{margin-top:1rem;padding:1.15rem 1.25rem;border-radius:18px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08)}
+.bh-sala-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:.85rem}
+.bh-sala-head h3{margin:.2rem 0 0;font-size:1.1rem}
+.bh-sala-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem}
+.bh-sala-q{--q:#8b80a8;display:grid;grid-template-columns:42px minmax(0,1fr) 190px 150px 170px;align-items:center;gap:.9rem;padding:.7rem .9rem;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.06);border-left:3px solid var(--q,#4b4366)}
+.bh-sala-q[data-state="done"]{--q:#22c55e}.bh-sala-q[data-state="warn"]{--q:#f59e0b}.bh-sala-q[data-state="live"]{--q:#ef4444}.bh-sala-q[data-state="now"]{--q:#a78bfa;background:rgba(167,139,250,.08)}
+.bh-sala-q-no{font-weight:900;font-size:1.15rem;color:var(--q);font-variant-numeric:tabular-nums}
+.bh-sala-q-main{display:flex;flex-direction:column;min-width:0}.bh-sala-q-main b{color:#fff}.bh-sala-q-main small{color:#9d95b5;font-size:.8rem}
+.bh-sala-q-state{justify-self:start;padding:.25rem .6rem;border-radius:999px;font-size:.75rem;font-weight:800;color:var(--q);background:rgba(255,255,255,.05);border:1px solid currentColor}
+.bh-sala-q-src{color:#9d95b5;font-size:.8rem}
+.bh-sala-q-act{justify-self:end}
+.bh-sala-prizes{list-style:none;margin:0 0 .7rem;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
+.bh-sala-prizes li{display:flex;flex-direction:column;gap:.2rem;padding:.75rem .9rem;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.07)}
+.bh-sala-prizes li span{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9d95b5}
+.bh-sala-prizes li b{color:#fff;font-size:1.05rem}
+.bh-sala-prizes li[data-p="1"]{border-color:rgba(250,204,21,.45)}.bh-sala-prizes li[data-p="1"] b{color:#facc15}
+.bh-sala-prizes li[data-p="2"]{border-color:rgba(203,213,225,.35)}.bh-sala-prizes li[data-p="3"]{border-color:rgba(217,119,6,.4)}.bh-sala-prizes li[data-p="mvp"]{border-color:rgba(249,168,212,.35)}
+@media (max-width:760px){.bh-sala-q{grid-template-columns:34px minmax(0,1fr) auto}.bh-sala-q-src{display:none}.bh-sala-q-act{grid-column:1/-1;justify-self:stretch}.bh-sala-q-act .bh-btn{width:100%}.bh-sala-prizes{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-sala-head{flex-direction:column;align-items:flex-start}}
