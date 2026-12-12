@@ -12,6 +12,8 @@ const {startReconciliation}=require("./reconciliation");
 const {createBridgeClient}=require("./bridge");
 const server=createHttp();
 const bridge=config.paymentsEnabled&&config.mpBridgeBaseUrl?createBridgeClient({baseUrl:config.mpBridgeBaseUrl,token:config.mpBridgeToken}):null;
+// Asaas: conferência sozinha a cada 5 min (cartão da loja e saques), mesmo sem webhook (2026-12-12).
+const asaasRecon=require("./asaas").startReconcile(notifyPayment);
 const reconciliation=config.paymentsEnabled?startReconciliation({store,mp,bridge,notify:notifyPayment,processWebhook:processMercadoPagoEvent}):null;
 startDiscord().catch(error=>{
   console.error("[FATAL] Discord não iniciou:",error.message);

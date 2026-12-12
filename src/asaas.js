@@ -51,7 +51,9 @@ async function request(method,endpoint,body,{fetcher=fetch}={}){
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
     const code=String(data?.errors?.[0]?.code||"").slice(0,60);
-    console.error("[Asaas]",method,endpoint.split("?")[0],"HTTP",response.status,code);
+    // Descrição do erro do Asaas (sem dados da pessoa: CPF/nome não aparecem nas mensagens de validação).
+    const desc=String(data?.errors?.[0]?.description||"").replace(/\d{11,14}/g,"***").slice(0,140);
+    console.error("[Asaas]",method,endpoint.split("?")[0],"HTTP",response.status,code,desc);
     throw new AsaasError(`Falha no Asaas (HTTP ${response.status}${code?" "+code:""}).`,{status:response.status,uncertain:response.status>=500});
   }
   return data;
@@ -289,8 +291,62 @@ function firstTime(eventId){
   if(seen.size>2000)for(const k of [...seen.keys()].slice(0,1000))seen.delete(k);
   return true;
 }
+/*
+ * Conferência sozinha (2026-12-12): mesmo sem webhook (ou se um aviso se perder), o site pergunta ao Asaas
+ * a cada 5 minutos pelos pedidos de cartão abertos (3 dias) e pelos saques enviados; a cada hora, pelos pedidos
+ * pagos no cartão nos últimos 120 dias (estorno/contestação). Tudo lido na API oficial, nunca do navegador.
+ */
+async function reconcile({full=false,opts={}}={}){
+  if(!ready())return {skipped:true};
+  const out=[];
+  const pend=store.all(`SELECT id FROM orders WHERE status='pending' AND checkout_url LIKE 'https://%asaas.com/%'
+    AND created_at>datetime('now','-3 days') ORDER BY id DESC LIMIT 50`);
+  for(const o of pend){
+    try{
+      const r=await request("GET","/payments?externalReference=wc-order-"+Number(o.id)+"&limit=10",null,opts);
+      for(const pay of (r&&Array.isArray(r.data)?r.data:[]))if(PAID.has(pay.status))out.push(applyVerifiedPayment(pay));
+    }catch(e){console.error("[Asaas] conferir pedido",o.id,String(e&&e.message||e).slice(0,120));}
+  }
+  if(full){
+    const paid=store.all(`SELECT payment_id p FROM orders WHERE payment_id LIKE 'asaas-pay_%'
+      AND COALESCE(paid_at,created_at)>datetime('now','-120 days') ORDER BY id DESC LIMIT 200`);
+    for(const row of paid){
+      const id=String(row.p).slice(6);if(!PAY_ID.test(id))continue;
+      try{const pay=await request("GET","/payments/"+id,null,opts);if(UNDO.has(pay.status))out.push(applyVerifiedPayment(pay));}
+      catch(e){console.error("[Asaas] conferir pago",id,String(e&&e.message||e).slice(0,120));}
+    }
+  }
+  const sent=store.all("SELECT value FROM hidra_settings WHERE key LIKE 'asaas:saque:%'");
+  for(const s of sent){
+    let r;try{r=JSON.parse(s.value);}catch{continue;}
+    if(!r||r.state!=="enviado"||!r.tid||!TRANSFER_ID.test(String(r.tid)))continue;
+    try{const t=await request("GET","/transfers/"+String(r.tid),null,opts);if(["DONE","FAILED","CANCELLED"].includes(t.status))out.push(applyVerifiedTransfer(t));}
+    catch(e){console.error("[Asaas] conferir saque",r.wid,String(e&&e.message||e).slice(0,120));}
+  }
+  return {results:out.filter(Boolean)};
+}
+let timers=null;
+function startReconcile(notify){
+  if(timers)return timers;
+  let busy=false,n=0;
+  const tick=async()=>{
+    if(busy||!ready())return;busy=true;
+    try{
+      const {results=[]}=await reconcile({full:n++%12===0});
+      for(const r of results){
+        if(r.order&&["code-issued","revoked","review"].includes(r.kind)&&notify)await notify(r).catch(()=>{});
+        if(String(r.kind||"").startsWith("payout-"))console.info("[Asaas] saque",r.wid,r.kind);
+      }
+    }catch(e){console.error("[Asaas] conferência",String(e&&e.message||e).slice(0,160));}
+    finally{busy=false;}
+  };
+  const first=setTimeout(tick,20000);first.unref();
+  const t=setInterval(tick,5*60000);t.unref();
+  timers={stop(){clearTimeout(first);clearInterval(t);}};
+  return timers;
+}
 /** Falhou ao processar: esquece o evento para o reenvio do Asaas rodar de novo. */
 function forget(eventId){seen.delete(String(eventId||""));}
 
 module.exports={issues,ready,request,checkoutOrderCard,tokenOk,applyVerifiedPayment,reservePayout,sendPayout,payoutState,
-  validateWithdrawal,applyVerifiedTransfer,processEvent,firstTime,forget,AsaasError,_test:{today,cpfDigits,cents}};
+  validateWithdrawal,applyVerifiedTransfer,processEvent,firstTime,forget,reconcile,startReconcile,AsaasError,_test:{today,cpfDigits,cents}};

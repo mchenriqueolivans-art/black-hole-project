@@ -154,3 +154,19 @@ test("valida\u00e7\u00e3o fecha por padr\u00e3o: chave vazada n\u00e3o aproveita
   assert.equal(asaas.validateWithdrawal({type:"TRANSFER",transfer:{...base,id:"tr-0006-ffff",bankAccount:{cpfCnpj:"***.111.222-**"}}}).status,"REFUSED");
   assert.equal(asaas.validateWithdrawal({type:"TRANSFER",transfer:{...base,id:"tr-0006-ffff",operationType:"PIX",bankAccount:{cpfCnpj:"***.982.247-**"}}}).status,"APPROVED");
 });
+
+test("conferência sozinha: pedido de cartão aberto que o Asaas diz pago vira licença, sem webhook",async()=>{
+  ligar();
+  const o=lic.createOrder(ana,"hidra-teste");
+  lic.attachCheckout(o.id,{checkoutUrl:"https://www.asaas.com/i/abc123"});
+  const fetcher=async url=>{
+    if(String(url).includes("/payments?externalReference=wc-order-"+o.id))
+      return {ok:true,status:200,json:async()=>({data:[{id:"pay_rc12345678",status:"CONFIRMED",value:20,externalReference:"wc-order-"+o.id}]})};
+    return {ok:true,status:200,json:async()=>({data:[]})};
+  };
+  const r=await asaas.reconcile({opts:{fetcher}});
+  assert.ok(r.results.some(x=>x.kind==="code-issued"),"emitiu a licença");
+  assert.equal(lic.order(o.id).status,"paid");
+  const again=await asaas.reconcile({opts:{fetcher}});
+  assert.ok(!again.results.some(x=>x.kind==="code-issued"),"não repete");
+});
