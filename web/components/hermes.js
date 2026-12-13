@@ -12,7 +12,7 @@ const {html:h,fmtDayTime}=require("../../src/security");
 // Licença vitalícia (HERMES MAX) tem fim no ano 9999: mostra "pra sempre" em vez da data.
 const LIFETIME_FROM=Date.UTC(9999,0,1);
 const when=ms=>Number(ms)>=LIFETIME_FROM?"pra sempre":ms?fmtDayTime(new Date(Number(ms)).toISOString())||"—":"—";
-const BRAND=()=>({name:"HIDRA OPTIMIZER",href:"/otimizador",logo:assetUrl("images/hermes-logo.webp")});
+const BRAND=()=>({name:"HIDRA OPTIMIZER",href:"/otimizador",logo:assetUrl("images/hermes-logo.webp"),cta:{label:"Seja afiliado",href:"/otimizador/afiliados"}});
 const LOGO=()=>`<img class="bh-hm-logo" src="${assetUrl("images/hermes-logo.webp")}" alt="HIDRA Optimizer" width="220" height="220">`;
 const DISCORD='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18.2 18.2 0 0 0-5.5 0L8.7 3a19.6 19.6 0 0 0-4.9 1.5C.7 9 0 13.6.3 18.1a19.8 19.8 0 0 0 6 3l1.3-2.1c-.7-.3-1.4-.6-2-1l.5-.4a14 14 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.7 19.7 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7ZM8.5 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>';
 

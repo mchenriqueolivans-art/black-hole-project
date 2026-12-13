@@ -468,7 +468,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -518,6 +518,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const flash=u.searchParams.get("saque")==="pedido"?"ok":u.searchParams.get("hermes")==="ok"?"hermes":"";
         const error=flashText("saque",u.searchParams.get("erro"));
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
+      }
+      if(path==="/otimizador/afiliados") {
+        send(res,200,require("../web/components/referrals").referralsPage(session,{flash:u.searchParams.get("hermes")==="ok"?"hermes":"",only:"hh"}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       // Checkout (dono, 2026-12-06): a loja escolhe o plano e manda pra cá; pagar continua em /loja/carteira e /loja/comprar.
@@ -723,9 +726,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Programa de afiliados: pedido de saque via Pix (a organização paga e marca no painel).
       // Afiliado do Hermes: aceite dos termos libera o código e o link (dono, 2026-12-07).
       if(path==="/afiliados/hermes/aceitar") {
-        if(form.get("aceito")!=="sim"){redirect(res,"/afiliados#hh");return true;}
+        const solo=form.get("volta")==="hidra";
+        if(form.get("aceito")!=="sim"){redirect(res,solo?"/otimizador/afiliados":"/afiliados#hh");return true;}
         require("./afiliados-hh").acceptTerms(session.userId);
-        redirect(res,"/afiliados?hermes=ok#hh");return true;
+        redirect(res,solo?"/otimizador/afiliados?hermes=ok":"/afiliados?hermes=ok#hh");return true;
       }
       if(path==="/afiliados/saque") {
         try{require("./wallet").requireMove(session.userId);referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}

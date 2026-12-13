@@ -31,7 +31,9 @@ function badge(level,size=40,dim=false){
 }
 const pill=level=>`<span class="bh-aff-pill bh-aff-pill--${LEVELS[level].key}">${h(LEVELS[level].name)}</span>`;
 
-function referralsPage(session,{flash="",error=""}={}){
+// only:"hh" (dono, 13 Dez 2026): aba separada /otimizador/afiliados s\u00f3 com o HIDRA Optimizer, topo do HIDRA.
+function referralsPage(session,{flash="",error="",only=""}={}){
+  const solo=only==="hh";
   const d=referrals.dashboard(session.userId);
   const account=community.account(session.userId)||{};
   // Afiliados HH (Hermes + Hidra, 2026-12-06): código @discord, comissão a liberar e liberada.
@@ -190,7 +192,7 @@ function referralsPage(session,{flash="",error=""}={}){
         ${planRows}
       </section>
     </div>`;
-  infoBox("aff-termos","Termos do afiliado do HIDRA",`${qTermos}<form method="post" action="/afiliados/hermes/aceitar" class="bh-aff-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}">
+  infoBox("aff-termos","Termos do afiliado do HIDRA",`${qTermos}<form method="post" action="/afiliados/hermes/aceitar" class="bh-aff-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}">${solo?'<input type="hidden" name="volta" value="hidra">':""}
       <label class="bh-aff-check"><input type="checkbox" name="aceito" value="sim" required> Li e concordo com os termos</label>
       <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Agora não</button><button type="submit" class="bh-aff-cta">Aceitar e liberar meu link</button></div></form>`);
   // Overlays ganham uma aba própria, em destaque (dono, 2026-12-07).
@@ -238,7 +240,32 @@ function referralsPage(session,{flash="",error=""}={}){
         </section>
       </div>
 `;
-  const body=`<div class="bh-aff has-dock" data-aff>
+  const welcome=flash==="hermes"&&hhAccepted?`<dialog class="bh-modal bh-aff-welcome" id="aff-bemvindo" aria-labelledby="aff-bv-t" data-aff-welcome data-lenis-prevent>
+    <div class="bh-aff-bv">
+      <div class="bh-aff-bv-confete" aria-hidden="true">${"<i></i>".repeat(18)}</div>
+      <div class="bh-aff-bv-selo" aria-hidden="true"><span class="bh-aff-bv-anel"></span><span class="bh-aff-bv-anel is-2"></span><b>%</b></div>
+      <span class="bh-aff-eyebrow">HIDRA Optimizer</span>
+      <h2 id="aff-bv-t">Bem-vindo, ${h(String(account.display_name||account.username||"afiliado").split(/\s+/).slice(0,2).join(" "))}!</h2>
+      <span class="bh-aff-bv-sub">Agora você é afiliado</span>
+      <p>O seu código já está liberado. Cada venda com ele rende <b>${rate}%</b> para você.</p>
+      <span class="bh-aff-bv-code">@${h(hh.code)}</span>
+      <button type="button" class="bh-aff-cta" data-bh-close>Ver meu link</button>
+    </div>
+  </dialog>`:"";
+  const hhPanel=`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="aff-p2">
+${hhAccepted?hhFull:hhGate}
+    </section>`;
+  const body=solo?`<div class="bh-aff is-hidra" data-aff>
+  <div class="bh-aff-glow" aria-hidden="true"></div>
+  <div class="bh-wrap">
+    <header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Afiliados do HIDRA</h1></header>
+    ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
+    ${hhPanel}
+    <p class="bh-aff-solo-more"><a href="/afiliados">Saldo, saque e convites ficam em Meu perfil \u203a Afiliados</a></p>
+  </div>
+  ${infoDialogs.join("")}
+  ${welcome}
+</div>`:`<div class="bh-aff has-dock" data-aff>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
     <header class="bh-aff-head"><span class="bh-aff-eyebrow">Meu perfil</span><h1>Afiliados</h1></header>
@@ -283,9 +310,7 @@ function referralsPage(session,{flash="",error=""}={}){
       </section>
     </section>
 
-    <section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="aff-p2">
-${hhAccepted?hhFull:hhGate}
-    </section>
+    ${hhPanel}
 
     <section class="bh-aff-panel" id="overlays" data-aff-panel aria-label="Overlays">${overlaysPanel}</section>
 
@@ -309,18 +334,7 @@ ${hhAccepted?hhFull:hhGate}
   </div>
   ${dock}
   ${infoDialogs.join("")}
-  ${flash==="hermes"&&hhAccepted?`<dialog class="bh-modal bh-aff-welcome" id="aff-bemvindo" aria-labelledby="aff-bv-t" data-aff-welcome data-lenis-prevent>
-    <div class="bh-aff-bv">
-      <div class="bh-aff-bv-confete" aria-hidden="true">${"<i></i>".repeat(18)}</div>
-      <div class="bh-aff-bv-selo" aria-hidden="true"><span class="bh-aff-bv-anel"></span><span class="bh-aff-bv-anel is-2"></span><b>%</b></div>
-      <span class="bh-aff-eyebrow">HIDRA Optimizer</span>
-      <h2 id="aff-bv-t">Bem-vindo, ${h(String(account.display_name||account.username||"afiliado").split(/\s+/).slice(0,2).join(" "))}!</h2>
-      <span class="bh-aff-bv-sub">Agora você é afiliado</span>
-      <p>O seu código já está liberado. Cada venda com ele rende <b>${rate}%</b> para você.</p>
-      <span class="bh-aff-bv-code">@${h(hh.code)}</span>
-      <button type="button" class="bh-aff-cta" data-bh-close>Ver meu link</button>
-    </div>
-  </dialog>`:""}
+  ${welcome}
   <dialog class="bh-modal bh-aff-dialog bh-aff-qr" id="aff-qr" aria-labelledby="aff-qr-title" data-lenis-prevent>
     <div class="bh-aff-form">
       <h2 id="aff-qr-title">QR code do seu convite</h2>
@@ -343,6 +357,8 @@ ${hhAccepted?hhFull:hhGate}
     </form>
   </dialog>
 </div>`;
+  if(solo)return c.page({title:"Afiliados do HIDRA",description:"Seja afiliado do HIDRA Optimizer: ganhe comiss\u00e3o em cada venda feita com o seu c\u00f3digo.",body,styles:["referrals.css"],scripts:["ui/afiliados.js"],
+    brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:require("../../src/static-assets").assetUrl("images/hermes-logo.webp")}});
   return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css"],scripts:["ui/afiliados.js"]});
 }
 

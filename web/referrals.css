@@ -527,3 +527,11 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
   #painel .bh-aff-sic svg{width:19px;height:19px}
   #painel .bh-aff-card>.bh-aff-howbtn{margin-top:0}
 }
+/* Aba separada do HIDRA Optimizer (13 Dez 2026): verde do otimizador. */
+.bh-aff.is-hidra .bh-aff-glow{background:radial-gradient(60% 50% at 50% 0%,rgba(16,185,129,.22),transparent 70%)}
+.bh-aff.is-hidra .bh-aff-eyebrow{color:#34d399}
+.bh-aff.is-hidra .bh-aff-cta{background:#10b981;border-color:#10b981;color:#04130d}
+.bh-aff.is-hidra .bh-aff-cta:hover{background:#34d399}
+.bh-aff-solo-more{margin-top:var(--bh-space-5);text-align:center;font-size:.9rem}
+.bh-aff-solo-more a{color:rgba(255,255,255,.7)}
+.bh-aff.is-hidra .bh-aff-wallet{background:linear-gradient(140deg,rgba(5,150,105,.55),rgba(6,78,59,.5) 55%,rgba(2,20,14,.6));border-color:rgba(110,231,183,.35)}

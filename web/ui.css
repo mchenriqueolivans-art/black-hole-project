@@ -905,3 +905,14 @@ html.bh-lite *,html.bh-lite *::before,html.bh-lite *::after{-webkit-backdrop-fil
 .bh-esc-toast{position:fixed;left:50%;bottom:1.25rem;z-index:80;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);margin:0;
   padding:.7rem 1rem;border-radius:12px;font-size:.875rem;color:#fff;background:#14101f;border:1px solid rgba(196,181,253,.3);box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .bh-esc-toast[hidden]{display:none}
+/* Topo do otimizador: drag\00e3o no lugar do anel do BLACK HOLE (13 Dez 2026). */
+.bh-brand-img{width:30px;height:30px;object-fit:contain;flex:none}
+/* Bot\00e3o "Seja afiliado" em branco neon no topo do otimizador (13 Dez 2026). */
+.bh-hd-aff{display:inline-flex;align-items:center;margin-right:.6rem;padding:.42rem .95rem;border:1px solid #fff;border-radius:999px;
+  color:#fff;font-weight:800;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap;
+  text-shadow:0 0 6px rgba(255,255,255,.9),0 0 14px rgba(255,255,255,.55);
+  box-shadow:0 0 8px rgba(255,255,255,.55),0 0 22px rgba(255,255,255,.25),inset 0 0 10px rgba(255,255,255,.18);
+  animation:bh-hd-aff-neon 2.6s ease-in-out infinite;transition:background .2s,color .2s}
+.bh-hd-aff:hover,.bh-hd-aff:focus-visible{background:#fff;color:#050505;text-shadow:none}
+@keyframes bh-hd-aff-neon{50%{box-shadow:0 0 12px rgba(255,255,255,.8),0 0 32px rgba(255,255,255,.4),inset 0 0 12px rgba(255,255,255,.25)}}
+.bh-menu .bh-hd-aff{justify-content:center;margin:0 0 .4rem}
