@@ -332,9 +332,9 @@ ${hhAccepted?hhFull:hhGate}
   <div class="bh-wrap">
     ${hhAccepted?'<header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Afiliados do HIDRA</h1></header>':hidraHero('<button type="button" class="bh-aff-hero-btn" data-bh-open="aff-termos">Aceitar e virar afiliado</button>')}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
-    ${hhPanel}
+    ${hhAccepted?hhPanel:""}
     ${openTerms&&!hhAccepted?'<span hidden data-aff-autoopen="aff-termos"></span>':""}
-    <p class="bh-aff-solo-more"><a href="/afiliados">Saldo, saque e convites ficam em Meu perfil \u203a Afiliados</a></p>
+    ${hhAccepted?'<p class="bh-aff-solo-more"><a href="/afiliados">Saldo, saque e convites ficam em Meu perfil \u203a Afiliados</a></p>':""}
   </div>
   ${infoDialogs.join("")}
   ${welcome}
