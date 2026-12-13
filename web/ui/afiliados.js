@@ -76,9 +76,10 @@
     if(!input)return;
     btn.addEventListener("click",function(){
       var label=btn.querySelector("span");
+      var original=label?label.textContent:"Copiar";
       copyText(input.value,function(ok){
         if(!ok){input.focus();input.select();}
-        if(label){label.textContent=ok?"Copiado!":"Use Ctrl+C";setTimeout(function(){label.textContent="Copiar";},1800);}
+        if(label){label.textContent=ok?"Copiado!":"Use Ctrl+C";setTimeout(function(){label.textContent=original;},1800);}
       });
     });
   });

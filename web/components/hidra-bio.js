@@ -26,6 +26,8 @@ function hidraBioPage(session,{error="",saved=false}={}){
   const code=HH.summary(session.userId).code;
   const base=String(config.publicBaseUrl||"").replace(/\/+$/,"");
   const pageUrl=`${base}/@${hub.handle}`;
+  // Overlay das redes (dono, 13 Dez 2026): o QR leva à bio /@nick, com a frase fixa das redes.
+  const ovUrl=`${base}/overlay/divulgacao?u=${encodeURIComponent(hub.handle)}&t=${encodeURIComponent("Todas as minhas redes aqui")}`;
   const st=hub.handle?hubData.stats(session.userId,30):{clicks:{},total:0,views:0};
   const links=hubData.linksOf(account,hub);
   const dragon=assetUrl("images/hermes-logo.webp");
@@ -69,7 +71,7 @@ function hidraBioPage(session,{error="",saved=false}={}){
           ${hub.handle?`<div class="bh-hxb-live">
             <img src="/@${h(hub.handle)}/qr.svg" width="96" height="96" alt="QR Code da sua bio" loading="lazy">
             <div><div class="bh-aff-link"><input type="text" readonly value="${h(pageUrl)}" aria-label="Link da sua bio" id="hxb-url" data-aff-link><button type="button" class="bh-aff-copy" data-aff-copy="hxb-url">${copyIcon}<span>Copiar</span></button></div>
-              <div class="bh-hxb-btns"><a class="bh-hxb-btn" href="/@${h(hub.handle)}" target="_blank" rel="noopener">Ver minha bio</a><a class="bh-hxb-btn" href="/@${h(hub.handle)}/qr.png" download>Baixar QR</a><a class="bh-hxb-btn is-ov" href="/overlay">Overlay da live</a></div></div>
+              <div class="bh-hxb-btns"><a class="bh-hxb-btn" href="/@${h(hub.handle)}" target="_blank" rel="noopener">Ver minha bio</a><a class="bh-hxb-btn" href="/@${h(hub.handle)}/qr.png" download>Baixar QR</a><button type="button" class="bh-hxb-btn is-ov" data-aff-copy="hxb-ov"><span>Copiar link da overlay</span></button></div><input type="hidden" id="hxb-ov" value="${h(ovUrl)}"><small class="bh-hxb-hint">Overlay com o QR das suas redes para a live: no OBS, adicione uma Fonte de navegador (1920 × 1080) e cole o link.</small></div>
           </div>`:""}
         </section>
         <section class="bh-hxb-box">

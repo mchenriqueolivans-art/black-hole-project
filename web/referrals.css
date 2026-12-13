@@ -733,8 +733,8 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 @media (max-width:900px){.bh-hxb-grid{grid-template-columns:1fr}.bh-hxb-side{position:static;order:-1}.bh-hxb-phone-in{min-height:0}}
 @media (max-width:560px){.bh-hxb-nets{grid-template-columns:1fr}.bh-hxb-row{grid-template-columns:1fr}.bh-hxb-live{flex-direction:column;align-items:stretch}.bh-hxb-live img{align-self:center}}
 .bh-hxb-btns{display:flex;flex-wrap:wrap;gap:.5rem}
-.bh-aff .bh-hxb-btns a.bh-hxb-btn{display:inline-flex;align-items:center;justify-content:center;min-height:2.5rem;padding:0 1rem;border-radius:.7rem;font-weight:900;font-size:.85rem;text-decoration:none;
+.bh-aff .bh-hxb-btns .bh-hxb-btn{display:inline-flex;font:inherit;cursor:pointer;align-items:center;justify-content:center;min-height:2.5rem;padding:0 1rem;border-radius:.7rem;font-weight:900;font-size:.85rem;text-decoration:none;
   color:#04130d;-webkit-text-fill-color:#04130d;background:linear-gradient(135deg,#ffffff,#e5e7eb);border:1px solid #fff;transition:transform .15s,box-shadow .15s}
-.bh-aff .bh-hxb-btns a.bh-hxb-btn:hover{transform:translateY(-1px);box-shadow:0 0 24px -6px rgba(255,255,255,.6)}
-.bh-aff .bh-hxb-btns a.bh-hxb-btn.is-ov{background:#10b981;border-color:#10b981}
-.bh-aff .bh-hxb-btns a.bh-hxb-btn.is-ov:hover{background:#34d399;box-shadow:0 0 24px -6px rgba(52,211,153,.8)}
+.bh-aff .bh-hxb-btns .bh-hxb-btn:hover{transform:translateY(-1px);box-shadow:0 0 24px -6px rgba(255,255,255,.6)}
+.bh-aff .bh-hxb-btns .bh-hxb-btn.is-ov{background:#10b981;border-color:#10b981}
+.bh-aff .bh-hxb-btns .bh-hxb-btn.is-ov:hover{background:#34d399;box-shadow:0 0 24px -6px rgba(52,211,153,.8)}
