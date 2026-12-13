@@ -232,3 +232,10 @@
 @keyframes bh-hx-tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.bh-hx-ticker-track{animation-duration:90s}}
 @media (max-width:640px){.bh-hx-ticker-row span{font-size:.72rem;padding:.6rem 1.1rem}.bh-hx-ticker-track{animation-duration:28s}}
+/* "Seja afiliado" em branco neon ao lado de Ver planos (dono, 13 Dez 2026). */
+.bh-hx-aff{display:inline-flex;align-items:center;padding:1rem 1.3rem;border-radius:14px;border:1px solid #fff;color:#fff;font-weight:800;
+  text-decoration:none;white-space:nowrap;text-shadow:0 0 6px rgba(255,255,255,.9),0 0 14px rgba(255,255,255,.5);
+  box-shadow:0 0 10px rgba(255,255,255,.5),0 0 26px rgba(255,255,255,.22),inset 0 0 12px rgba(255,255,255,.16);
+  animation:bh-hx-aff-neon 2.6s ease-in-out infinite;transition:background .2s,color .2s}
+.bh-hx-aff:hover,.bh-hx-aff:focus-visible{background:#fff;color:#04130d;text-shadow:none}
+@keyframes bh-hx-aff-neon{50%{box-shadow:0 0 14px rgba(255,255,255,.8),0 0 36px rgba(255,255,255,.38),inset 0 0 14px rgba(255,255,255,.24)}}

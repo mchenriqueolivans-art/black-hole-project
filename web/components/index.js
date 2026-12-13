@@ -97,12 +97,10 @@ function navLinks({compact=false}={}){
 // brand (dono, 13 Dez 2026): p\u00e1ginas do otimizador mostram "HIDRA OPTIMIZER" no topo em vez de BLACK HOLE ESPORTS.
 function header(brand=null){
   const mark=brand&&brand.logo?`<img class="bh-brand-img" src="${h(brand.logo)}" alt="" width="30" height="30">`:'<span class="bh-mark" aria-hidden="true"></span>';
-  // Bot\u00e3o de afiliados em branco neon s\u00f3 nas p\u00e1ginas com brand.cta (otimizador, 13 Dez 2026).
-  const cta=brand&&brand.cta?`<a class="bh-hd-aff" href="${h(brand.cta.href)}">${h(brand.cta.label)}</a>`:"";
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">
     <a class="bh-brand" href="${h(brand&&brand.href||"/")}">${mark}${h(brand&&brand.name||config.subtitle||config.brand)}</a>
-    <nav class="bh-nav" aria-label="Principal">${cta}${navLinks()}</nav>
-    <details class="bh-menu"><summary aria-label="Abrir menu">Menu</summary><nav class="bh-nav" aria-label="Principal, versão compacta">${cta}${navLinks({compact:true})}</nav></details>
+    <nav class="bh-nav" aria-label="Principal">${navLinks()}</nav>
+    <details class="bh-menu"><summary aria-label="Abrir menu">Menu</summary><nav class="bh-nav" aria-label="Principal, versão compacta">${navLinks({compact:true})}</nav></details>
   </div></header>`;
 }
 function footer(){
