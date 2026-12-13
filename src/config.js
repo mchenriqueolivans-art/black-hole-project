@@ -41,12 +41,12 @@ const config = Object.freeze({
   // HIDRA CORE (transmitir tela / controlar PC): painel de download do bot (dono, 2026-12-12).
   hidraCoreChannel: String(process.env.HIDRA_CORE_CHANNEL_ID ?? "1581377460350615612").trim(),
   hermesTesteChannel: String(process.env.HERMES_TESTE_CHANNEL_ID ?? "1577781070810714362").trim(),
-  // Servidor de suporte HIDRA (dono, 2026-12-12): painel de tickets com menu de seleção no canal abrir-ticket.
+  // Tickets + cérebro no Discord OFICIAL (dono, 2026-12-13; antes ficavam no servidor de suporte HIDRA).
   // Os tickets abrem na mesma categoria do painel; o cargo da equipe de suporte vê e é marcado em cada ticket.
-  supportGuildId: String(process.env.SUPPORT_GUILD_ID ?? "1577436376826253576").trim(),
-  ticketPanelChannel: String(process.env.TICKET_PANEL_CHANNEL_ID ?? "1577447738487083138").trim(),
-  ticketStaffRole: String(process.env.TICKET_STAFF_ROLE_ID ?? "1581181497107419226").trim(),
-  ticketCategory: String(process.env.TICKET_CATEGORY_ID ?? "1577447545414881501").trim(),
+  supportGuildId: String(process.env.SUPPORT_GUILD_ID ?? process.env.DISCORD_GUILD_ID ?? "").trim(),
+  ticketPanelChannel: String(process.env.TICKET_PANEL_CHANNEL_ID ?? "1581526389050576937").trim(),
+  ticketStaffRole: String(process.env.TICKET_STAFF_ROLE_ID ?? "1544097511415877712").trim(),
+  ticketCategory: String(process.env.TICKET_CATEGORY_ID ?? "1581523732143538236").trim(),
   // Canal do Discord que recebe os pedidos de afiliado do P3ninha (loja). O ID do
   // canal não é segredo; dá para trocar pela variável AFFILIATE_CHANNEL_ID.
   affiliateChannel: String(process.env.AFFILIATE_CHANNEL_ID || "1573092492323196928").trim(),

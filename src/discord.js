@@ -217,7 +217,10 @@ function painelApresentacao(baseUrl,{cor,titulo,descricao,campos,imagem,simbolo,
     .setFooter({text:`BLACK HOLE • blackholecup.com.br${versao?` · versão ${String(versao).slice(0,20)}`:""}`});
   return {embeds:[embed],components:[new ActionRowBuilder().addComponents(botao)],allowedMentions:{parse:[]}};
 }
-const AJUDA=`Dúvidas? Abra um ticket no [Discord de suporte](${SUPORTE_CONVITE}).`;
+// Tickets agora no Discord oficial (dono, 2026-12-13): link direto para o canal de abrir ticket.
+const AJUDA=config.guildId&&config.ticketPanelChannel
+  ?`Dúvidas? Abra um ticket em <#${config.ticketPanelChannel}>.`
+  :`Dúvidas? Abra um ticket no [Discord de suporte](${SUPORTE_CONVITE}).`;
 // Hidra AC: painel público de download. Só leva para a página /hidra do site (o arquivo exige login).
 function hidraDownloadPanel(baseUrl,inst) {
   return painelApresentacao(baseUrl,{cor:0x8b2cf5,titulo:"HIDRA Anti-Cheat",imagem:"painel-anticheat.webp",simbolo:"painel-anticheat-simbolo.webp",versao:inst?.version,
