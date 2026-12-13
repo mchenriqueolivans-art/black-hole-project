@@ -910,3 +910,7 @@
   .bh-mv-trilhas .bh-mv-premios{display:grid;grid-auto-columns:42vw;overflow:visible;margin-inline:0;padding-inline:0}
 }
 @media (prefers-reduced-motion:reduce){.bh-mv-trilhas{scroll-behavior:auto}}
+
+/* Botao do HIDRA na bio do afiliado (dono, 13 Dez 2026): sempre verde, com o dragao sem inverter. */
+.bh-lp-btn.is-featured.is-hidra{background:linear-gradient(135deg,#10b981,#047857);color:#04130d;box-shadow:0 18px 40px -18px rgba(16,185,129,.9)}
+.bh-lp-btn.is-hidra img{filter:none}

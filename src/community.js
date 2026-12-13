@@ -218,6 +218,30 @@ function updateFicha(discordId,values={}){
   return account(discordId);
 }
 /**
+ * S\u00f3 as redes (aba "Crie sua bio" do afiliado HIDRA, dono 13 Dez 2026): troca socials e o link extra
+ * e mant\u00e9m o resto do perfil como est\u00e1. Valida tudo antes de gravar.
+ */
+function updateSocials(discordId,{socials:inSoc={},socialExtra:extraIn={}}={}){
+  const current=account(discordId);
+  if(!current) throw new Error("Conta nao encontrada.");
+  const fail=m=>{const e=new Error(m);e.expose=true;return e;};
+  const socials={};
+  for(const key of SOCIAL_KEYS){
+    const raw=String(inSoc&&inSoc[key]||"").trim();if(!raw)continue;
+    const url=httpsUrl(raw);if(!url)throw fail("O link do "+({youtube:"YouTube",tiktok:"TikTok",twitch:"Twitch",instagram:"Instagram",livepix:"LivePix",discord:"Discord"}[key]||key)+" precisa come\u00e7ar com https://");
+    socials[key]=url;
+  }
+  const extraUrl=httpsUrl(extraIn&&extraIn.url);
+  const extraName=String(extraIn&&extraIn.name||"").replace(/[\u0000-\u001f\u007f<>]+/g," ").replace(/\s+/g," ").trim().slice(0,24);
+  if(String(extraIn&&extraIn.url||"").trim()&&!extraUrl) throw fail("O link extra precisa come\u00e7ar com https://");
+  if(extraUrl&&!extraName) throw fail("D\u00ea um nome para o link extra.");
+  const profile=parseProfile(current.profile_json);
+  if(Object.keys(socials).length) profile.socials=socials; else delete profile.socials;
+  if(extraUrl&&extraName) profile.socialExtra={name:extraName,url:extraUrl}; else delete profile.socialExtra;
+  store.run("UPDATE user_accounts SET profile_json=? WHERE discord_id=?",JSON.stringify(profile),discordId);
+  return account(discordId);
+}
+/**
  * Concede/atualiza os títulos de uma conta (uso do ADM; viram tags/símbolos no perfil).
  * titles: array de {title, year?, icon?}. Lista vazia remove todos. Preserva idade e redes.
  */
@@ -1138,6 +1162,6 @@ function cancelPlayerClaim(userId,claimId) {
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
 module.exports={guildMemberLimit,inGuildOfGame,leadsGuildOfGame,joinedGuildOfGame,clearLookingForGuild,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
-  revokeAdminSessions,dropSession,editProfile,updateFicha,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,guildJoinNotifications,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildsForGame,guildGames,setGuildGames,memberGames,setGuildMemberGames,guildMembers,guildMembersByGame,member,createGuild,rotateInvite,joinGuild,leaveGuild,
+  revokeAdminSessions,dropSession,editProfile,updateFicha,updateSocials,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,guildJoinNotifications,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildsForGame,guildGames,setGuildGames,memberGames,setGuildMemberGames,guildMembers,guildMembersByGame,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

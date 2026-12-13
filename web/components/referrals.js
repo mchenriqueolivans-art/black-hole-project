@@ -312,6 +312,64 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
         </section>
       </div>
 `;
+  // Painel do afiliado HIDRA na aba pr\u00f3pria (dono, 13 Dez 2026): cart\u00e3o "HIDRA BANK" com o c\u00f3digo,
+  // painel de ganhos (gr\u00e1fico dos \u00faltimos 30 dias) e o atalho para "Crie sua bio".
+  const hxIc=p=>`<i class="bh-hxa-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${p}</svg></i>`;
+  const hxGoal=referrals.MIN_WITHDRAWAL_CENTS,hxHave=withdrawable;
+  const hxPct=Math.min(100,Math.round(hxHave*100/Math.max(1,hxGoal)));
+  const hxOk=hh.rows.filter(x=>x.product!=="hidra"&&x.status!=="cancelada"&&x.status!=="estornada");
+  const hxDays=Array.from({length:30},(_,i)=>new Date(Date.now()-(29-i)*864e5).toISOString().slice(0,10));
+  const hxByDay=Object.fromEntries(hxDays.map(d=>[d,0]));
+  for(const x of hxOk){const k=String(x.created_at||"").slice(0,10);if(k in hxByDay)hxByDay[k]+=Number(x.amount_cents)||0;}
+  const hxMax=Math.max(1,...Object.values(hxByDay));
+  const hxMonth=new Date().toISOString().slice(0,7);
+  const hxMonthSum=hxOk.filter(x=>String(x.created_at||"").slice(0,7)===hxMonth).reduce((n,x)=>n+(Number(x.amount_cents)||0),0);
+  const hx30=Object.values(hxByDay).reduce((n,v)=>n+v,0);
+  const hxChart=`<svg class="bh-hxa-chart" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Ganhos por dia nos \u00faltimos 30 dias"><defs><linearGradient id="hxa-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#047857"/></linearGradient></defs>${hxDays.map((d,i)=>{const v=hxByDay[d];const hgt=v?Math.max(4,Math.round(v/hxMax*84)):2;return `<rect x="${i*10+1.5}" y="${88-hgt}" width="7" height="${hgt}" rx="2" fill="${v?"url(#hxa-g)":"rgba(255,255,255,.08)"}"><title>${h(day(d))}: ${h(money(v))}</title></rect>`;}).join("")}</svg>`;
+  const holder=String(account.display_name||account.username||"Afiliado").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().slice(0,22);
+  const dragon=require("../../src/static-assets").assetUrl("images/hermes-logo.webp");
+  const hidraSolo=`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="hxa-code-t">
+    <div class="bh-hxa">
+      <div class="bh-hxa-left">
+        <div class="bh-hxa-card" aria-labelledby="hxa-code-t">
+          <div class="bh-hxa-card-top"><span class="bh-hxa-bank"><img src="${h(dragon)}" alt="" width="26" height="26">HIDRA BANK</span><span class="bh-hxa-tier">AFILIADO</span></div>
+          <div class="bh-hxa-card-mid"><span class="bh-hxa-chip" aria-hidden="true"><i></i><i></i><i></i></span><svg class="bh-hxa-nfc" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M8.5 7.5a6 6 0 0 1 0 9M12 5a9.5 9.5 0 0 1 0 14M15.5 2.5a13 13 0 0 1 0 19"/></svg></div>
+          <span class="bh-visually-hidden" id="hxa-code-t">Seu c\u00f3digo de afiliado</span>
+          <b class="bh-hxa-codebig">@${h(hh.code)}</b>
+          <div class="bh-hxa-card-bot"><span><small>TITULAR</small>${h(holder)}</span><span><small>COMISS\u00c3O</small>${rate}%</span><span class="bh-hxa-live"><i aria-hidden="true"></i>ATIVO</span></div>
+        </div>
+        ${copyBox("aff-hh-link",hhLink,"Seu link do HIDRA")}
+        <div class="bh-hxa-shares">
+          <a class="bh-aff-sh bh-aff-sh--wa" href="https://wa.me/?text=${encodeURIComponent(hhText)}" target="_blank" rel="noopener noreferrer" data-aff-wa="hh">${shareIcon.wa}WhatsApp</a>
+        </div>
+        <input type="hidden" value="${h(hhText)}" data-aff-text="hh">
+      </div>
+      <section class="bh-hxa-side" aria-label="Seus ganhos">
+        <div class="bh-hxa-dash">
+          <div class="bh-hxa-dash-top"><div><span>Total ganho</span><b>${cash(hh.released+hh.pending)}</b></div><div class="bh-hxa-dash-mini"><span>Este m\u00eas <b>${cash(hxMonthSum)}</b></span><span>30 dias <b>${cash(hx30)}</b></span></div></div>
+          ${hxChart}
+          <div class="bh-hxa-chart-axis" aria-hidden="true"><span>${h(day(hxDays[0]))}</span><span>hoje</span></div>
+        </div>
+        <div class="bh-hxa-stats">
+          <div>${hxIc('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L21 8H6"/>')}<span>Vendas</span><b>${hh.sales}</b></div>
+          <div>${hxIc('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span>A liberar</span><b>${cash(hh.pending)}</b></div>
+          <div>${hxIc('<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>')}<span>Liberado</span><b>${cash(hh.released)}</b></div>
+          <div>${hxIc('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>')}<span>Dias de HIDRA</span><b>+${hh.bonusDays}</b></div>
+        </div>
+        <div class="bh-hxa-goal">
+          <div class="bh-hxa-goal-top"><span>Saldo para sacar</span><b>${cash(hxHave)}</b></div>
+          <div class="bh-hxa-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${hxPct}" aria-label="Caminho at\u00e9 o saque"><i data-pct="${hxPct}"></i></div>
+          <div class="bh-hxa-goal-foot"><p>${hxHave>=hxGoal?"J\u00e1 d\u00e1 para sacar no Pix.":`Faltam ${h(money(hxGoal-hxHave))} para sacar (m\u00ednimo ${h(money(hxGoal))}).`}</p><a class="bh-hxa-btn" href="/afiliados">Sacar no Pix</a></div>
+        </div>
+      </section>
+    </div>
+    <a class="bh-hxa-bio" href="/otimizador/afiliados/bio">
+      <span class="bh-hxa-bio-ic" aria-hidden="true"><img src="${h(dragon)}" alt="" width="34" height="34"></span>
+      <span class="bh-hxa-bio-t"><b>CRIE SUA BIO</b><small>Um link s\u00f3 para a bio do Instagram, TikTok e Twitch, com o seu HIDRA em destaque no topo.</small></span>
+      <span class="bh-hxa-bio-go" aria-hidden="true">\u2192</span>
+    </a>
+    <p class="bh-hxa-foot"><button type="button" class="bh-aff-howbtn" data-bh-open="aff-hh-how"><span aria-hidden="true">?</span>Como funciona</button><a href="/otimizador/afiliados/termos">Termos do afiliado</a><a href="/afiliados">Hist\u00f3rico e saques em Meu perfil</a></p>
+  </section>`;
   const welcome=flash==="hermes"&&hhAccepted?`<dialog class="bh-modal bh-aff-welcome" id="aff-bemvindo" aria-labelledby="aff-bv-t" data-aff-welcome data-lenis-prevent>
     <div class="bh-aff-bv">
       <div class="bh-aff-bv-confete" aria-hidden="true">${"<i></i>".repeat(18)}</div>
@@ -332,9 +390,8 @@ ${hhAccepted?hhFull:hhGate}
   <div class="bh-wrap">
     ${hhAccepted?'<header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Afiliados do HIDRA</h1></header>':hidraHero('<button type="button" class="bh-aff-hero-btn" data-bh-open="aff-termos">Aceitar e virar afiliado</button>')}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
-    ${hhAccepted?hhPanel:""}
+    ${hhAccepted?hidraSolo:""}
     ${openTerms&&!hhAccepted?'<span hidden data-aff-autoopen="aff-termos"></span>':""}
-    ${hhAccepted?'<p class="bh-aff-solo-more"><a href="/afiliados">Saldo, saque e convites ficam em Meu perfil \u203a Afiliados</a></p>':""}
   </div>
   ${infoDialogs.join("")}
   ${welcome}

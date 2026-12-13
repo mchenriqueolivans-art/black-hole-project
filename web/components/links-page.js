@@ -17,7 +17,9 @@ const ICON={livepix:"broadcast.svg",twitch:"twitch-logo.svg",youtube:"youtube-lo
 
 function linksPage(account,{own=false}={}){
   const hub=hubData.hub(account.discord_id);
-  const links=hubData.linksOf(account,hub);
+  // Afiliado HIDRA (dono, 13 Dez 2026): o 1\u00ba bot\u00e3o \u00e9 sempre o link do HIDRA, em destaque.
+  const HH=require("../../src/afiliados-hh");
+  const links=[...(HH.termsAccepted(account.discord_id)?[{key:"hidra",label:"HIDRA Optimizer com desconto",net:"hidra",featured:true}]:[]),...hubData.linksOf(account,hub)];
   const roles=Array.isArray(account.profile&&account.profile.roles)?account.profile.roles:[];
   const guild=community.guildsFor(account.discord_id)[0]||null;
   const achievements=hubData.achievementsFor(account.discord_id);
@@ -29,8 +31,8 @@ function linksPage(account,{own=false}={}){
     roles.includes("pro")?'<span class="bh-lp-badge">Jogador pro</span>':"",
     roles.includes("lfg")&&!guild?'<span class="bh-lp-badge is-lfg">Procurando time</span>':"",
   ].join("");
-  const button=l=>`<li><a class="bh-lp-btn${l.featured?" is-featured":""}" href="/@${h(hub.handle)}/ir/${h(l.key)}" target="_blank" rel="noopener noreferrer">
-      <img src="${h(assetUrl("vendor/phosphor/"+(ICON[l.net]||ICON.link)))}" width="22" height="22" alt="" aria-hidden="true">
+  const button=l=>`<li><a class="bh-lp-btn${l.featured?" is-featured":""}${l.net==="hidra"?" is-hidra":""}" href="/@${h(hub.handle)}/ir/${h(l.key)}" target="_blank" rel="noopener noreferrer">
+      <img src="${h(l.net==="hidra"?assetUrl("images/hermes-logo.webp"):assetUrl("vendor/phosphor/"+(ICON[l.net]||ICON.link)))}" width="22" height="22" alt="" aria-hidden="true">
       <span>${h(l.label)}</span>${own&&st?`<small class="bh-lp-n" title="Cliques em 30 dias (só você vê)">${Number(st.clicks[l.key]||0)}</small>`:""}
       <span class="bh-visually-hidden">(abre em nova aba)</span></a></li>`;
   const ownerBar=own?`<div class="bh-lp-owner" role="note"><span>Só você vê: <b>${Number(st.views)}</b> ${st.views===1?"visita":"visitas"} e <b>${Number(st.total)}</b> ${st.total===1?"clique":"cliques"} nos últimos 30 dias.</span><a href="/minha-conta#links">Editar página</a></div>`:"";

@@ -424,7 +424,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       const kit=require("./http-kit");
       const who=kit.ipKey(kit.clientIp(req,config.trustProxy))||"x";
       if(atPage[2]){
-        const link=hubMod.linksOf(account).find(l=>l.key===atPage[2].toLowerCase());
+        const hhMod=require("./afiliados-hh");
+        const link=atPage[2].toLowerCase()==="hidra"&&hhMod.termsAccepted(id)?{key:"hidra",url:"/hh/"+hhMod.summary(id).code}
+          :hubMod.linksOf(account).find(l=>l.key===atPage[2].toLowerCase());
         if(!link){redirect(res,"/@"+handle);return true;}
         if(!own&&hubCountLimiter.hit("c|"+who+"|"+id+"|"+link.key).ok)hubMod.trackClick(id,link.key);
         redirect(res,link.url,{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});return true;
@@ -468,7 +470,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -520,6 +522,11 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const flash=u.searchParams.get("saque")==="pedido"?"ok":u.searchParams.get("hermes")==="ok"?"hermes":"";
         const error=flashText("saque",u.searchParams.get("erro"));
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
+      }
+      // Crie sua bio (dono, 13 Dez 2026): só para quem já aceitou os termos do afiliado HIDRA.
+      if(path==="/otimizador/afiliados/bio") {
+        if(!require("./afiliados-hh").termsAccepted(session.userId)){redirect(res,"/otimizador/afiliados?termos=1");return true;}
+        send(res,200,require("../web/components/hidra-bio").hidraBioPage(session,{saved:u.searchParams.get("salvo")==="1"}));return true;
       }
       if(path==="/otimizador/afiliados") {
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash:u.searchParams.get("hermes")==="ok"?"hermes":"",only:"hh",openTerms:u.searchParams.get("termos")==="1"}));return true;
@@ -727,6 +734,24 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       // Programa de afiliados: pedido de saque via Pix (a organização paga e marca no painel).
       // Afiliado do Hermes: aceite dos termos libera o código e o link (dono, 2026-12-07).
+      // Crie sua bio do afiliado HIDRA: redes, links extras, cor e o @ num formulário só.
+      // Cada parte valida antes de gravar; erro de validação volta para a tela com o aviso.
+      if(path==="/otimizador/afiliados/bio") {
+        if(!require("./afiliados-hh").termsAccepted(session.userId)){redirect(res,"/otimizador/afiliados?termos=1");return true;}
+        const hubMod=require("./player-hub");
+        try{
+          community.updateSocials(session.userId,{socials:Object.fromEntries(community.SOCIAL_KEYS.map(k=>[k,form.get("social_"+k)])),
+            socialExtra:{name:form.get("social_extra_name"),url:form.get("social_extra_url")}});
+          hubMod.saveHub(session.userId,{links:Array.from({length:hubMod.MAX_LINKS},(_,i)=>({t:form.get("link_t_"+(i+1))||"",u:form.get("link_u_"+(i+1))||""})),accent:form.get("accent")||"roxo"});
+          const want=String(form.get("handle")||"").trim().replace(/^@/,"").toLowerCase();
+          if(want&&want!==hubMod.hub(session.userId).handle)hubMod.setHandle(session.userId,want);
+          redirect(res,"/otimizador/afiliados/bio?salvo=1");
+        }catch(error){
+          if(error&&error.expose){send(res,400,require("../web/components/hidra-bio").hidraBioPage(session,{error:String(error.message)}));return true;}
+          throw error;
+        }
+        return true;
+      }
       if(path==="/afiliados/hermes/aceitar") {
         const solo=form.get("volta")==="hidra";
         if(form.get("aceito")!=="sim"){redirect(res,solo?"/otimizador/afiliados":"/afiliados#hh");return true;}
