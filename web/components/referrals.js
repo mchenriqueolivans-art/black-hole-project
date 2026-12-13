@@ -341,6 +341,7 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
         ${copyBox("aff-hh-link",hhLink,"Seu link do HIDRA")}
         <div class="bh-hxa-shares">
           <a class="bh-aff-sh bh-aff-sh--wa" href="https://wa.me/?text=${encodeURIComponent(hhText)}" target="_blank" rel="noopener noreferrer" data-aff-wa="hh">${shareIcon.wa}WhatsApp</a>
+          <a class="bh-aff-sh bh-hxa-logo" href="https://drive.google.com/drive/folders/1SEFodgAYCEy5Gw3J_CTG99UdUyHlcZV-?usp=sharing" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Baixar Logo HIDRA</a>
         </div>
         <input type="hidden" value="${h(hhText)}" data-aff-text="hh">
       </div>

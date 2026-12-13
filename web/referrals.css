@@ -749,3 +749,5 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-hxb-phone .bh-hxb-phone-in{background:radial-gradient(80% 50% at 50% 0%,color-mix(in srgb,var(--pv) 35%,transparent),transparent 70%),#040705;transition:background .3s}
 .bh-hxb-phone .bh-hxb-pv-ava{border-color:var(--pv2)}
 .bh-hxb-phone .bh-hxb-pv-list li:not(.is-hidra):not(.is-ghost){border-color:color-mix(in srgb,var(--pv2) 40%,transparent);background:color-mix(in srgb,var(--pv) 12%,transparent)}
+.bh-aff .bh-hxa-shares a.bh-hxa-logo{color:#04130d;-webkit-text-fill-color:#04130d;background:linear-gradient(135deg,#ffffff,#e5e7eb);border-color:#fff;box-shadow:0 0 24px -8px rgba(255,255,255,.5)}
+.bh-aff .bh-hxa-shares a.bh-hxa-logo:hover{box-shadow:0 0 30px -6px rgba(255,255,255,.75)}
