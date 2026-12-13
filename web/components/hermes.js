@@ -261,6 +261,8 @@ function landingPage(){
   const tickRow=hidden=>`<div class="bh-hx-ticker-row"${hidden?' aria-hidden="true"':""}>${TICKER.map(t=>`<span>${h(t)}</span><i aria-hidden="true">\u25c6</i>`).join("")}</div>`;
   const body=`<div class="bh-hx">
   <div class="bh-hx-ticker" role="marquee" aria-label="Destaques do HIDRA Optimizer"><div class="bh-hx-ticker-track">${tickRow(false)}${tickRow(true)}</div></div>
+  <div class="bh-dg" aria-hidden="true" data-v="${[["a",90],["b",45],["c",60]].flatMap(([l,n])=>Array.from({length:n},(_,i)=>assetUrl("images/dragao2/"+l+String(i).padStart(3,"0")+".webp").split("v=")[1])).join(",")}"><div class="bh-dg-ring"></div><img class="bh-dg-logo" src="${assetUrl("images/hermes-logo.webp")}" alt=""><canvas></canvas></div>
+  <div class="bh-dg-palco">
   <section class="bh-hx-hero" aria-label="HIDRA Optimizer">
     <div class="bh-hx-glow" aria-hidden="true"></div>
     <div class="bh-wrap bh-hx-hero-in">
@@ -281,6 +283,7 @@ function landingPage(){
       </div>
     </div>
   </section>
+  </div>
 
   <section class="bh-hx-sec" aria-labelledby="hx-dor"><div class="bh-wrap">
     <span class="bh-hx-kicker">O problema</span>
@@ -327,6 +330,7 @@ function landingPage(){
     <h2>Bora jogar sem travada?</h2>
     <p>Ative hoje e rode o Diagnóstico no seu PC em minutos.</p>
     ${buyBtn(" is-lg")}
+    <p class="bh-dg-credito">Dragão 3D: <a href="https://sketchfab.com/3d-models/chinese-dragon-a5ad5ec06f43461f95bb93e95fe7553b" target="_blank" rel="noopener">"Chinese dragon" por MAXDESIGN-3D</a> · CC BY 4.0 · repintado</p>
   </div></section>
   <div class="bh-hx-dock" aria-hidden="false">${buyBtn(" is-dock")}</div>
 </div>`;
@@ -336,7 +340,7 @@ function landingPage(){
   if(cheapest)jsonLd.offers={"@type":"Offer",price:(cheapest.price_cents/100).toFixed(2),priceCurrency:"BRL"};
   const siteBase=String(require("../../src/config").config.publicBaseUrl||"").replace(/\/+$/,"");
   if(siteBase){jsonLd.url=siteBase+"/otimizador";jsonLd.image=siteBase+assetUrl(OG_IMAGE.file);jsonLd.downloadUrl=siteBase+"/otimizador/baixar";}
-  return c.page({title:"HIDRA Optimizer",description:LANDING_DESCRIPTION,body,styles:["hermes.css"],brand:BRAND(),
+  return c.page({title:"HIDRA Optimizer",description:LANDING_DESCRIPTION,body,styles:["hermes.css"],scripts:["ui/dragao.js"],brand:BRAND(),
     seo:{path:"/otimizador",title:"HIDRA Optimizer: otimizador de PC para jogos",image:OG_IMAGE,jsonLd,
       // Exce\u00e7\u00e3o \u00e0 aba "BLACK HOLE" autorizada pelo dono (12 Dez 2026), s\u00f3 nesta p\u00e1gina: o t\u00edtulo pesa no Google.
       tabTitle:"HIDRA Optimizer \u2013 Otimizador de PC para jogos | BLACK HOLE",

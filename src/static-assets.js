@@ -17,6 +17,9 @@ const crypto=require("node:crypto");
 const zlib=require("node:zlib");
 const CSS="text/css; charset=utf-8",JS="text/javascript; charset=utf-8",HTML="text/html; charset=utf-8";
 const PUBLIC_FILES=Object.freeze({
+  // dragão 3D do /otimizador (quadros pré-renderizados, 13 Dez 2026)
+  ...Object.fromEntries([["a",90],["b",45],["c",60]].flatMap(([l,n])=>Array.from({length:n},(_,i)=>["images/dragao2/"+l+String(i).padStart(3,"0")+".webp","image/webp"]))),
+  "ui/dragao.js":JS,
   "openai-business-profile-2a3c253d2554884e3c93017b638e6056568df00e0c728447b5e85abd2d5c49ca.html":HTML,
   "style.css":CSS,
   "landing.css":CSS,
