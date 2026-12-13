@@ -31,8 +31,79 @@ function badge(level,size=40,dim=false){
 }
 const pill=level=>`<span class="bh-aff-pill bh-aff-pill--${LEVELS[level].key}">${h(LEVELS[level].name)}</span>`;
 
+/**
+ * Tela de entrada dos afiliados do HIDRA (dono, 13 Dez 2026): drag\u00e3o animado, gatilhos e o bot\u00e3o
+ * "Aceitar e virar afiliado". N\u00fameros reais da tabela de planos (regra: n\u00fameros honestos).
+ * cta = HTML do bot\u00e3o principal (abre os termos, ou leva ao login para o visitante).
+ */
+function hidraHero(cta){
+  const HH=require("../../src/afiliados-hh");
+  const {assetUrl}=require("../../src/static-assets");
+  const plans=HH.planTable();
+  const p30=plans.find(p=>p.slug==="hermes-30-dias")||plans[0];
+  const rate=p30?p30.rate:20;
+  const ex=p30?money(p30.commission*10):"";
+  const min=money(referrals.MIN_WITHDRAWAL_CENTS);
+  const ic=p=>`<i aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">${p}</svg></i>`;
+  const perk=(icon,t,s)=>`<li>${ic(icon)}<span><b>${t}</b><small>${s}</small></span></li>`;
+  return `<section class="bh-aff-hero" aria-labelledby="aff-hero-t">
+    <div class="bh-aff-hero-txt">
+      <span class="bh-aff-hero-tag">Programa de afiliados \u00b7 HIDRA Optimizer</span>
+      <h1 id="aff-hero-t">Seja afiliado e ganhe <em>${rate}% de comiss\u00e3o</em> s\u00f3 deixando o seu link na bio.</h1>
+      <p class="bh-aff-hero-lead">Sem pagar nada, sem estoque e sem vender cara a cara. O link trabalha 24 horas por dia: vendeu de madrugada, a comiss\u00e3o \u00e9 sua.</p>
+      <p class="bh-aff-hero-quote">O dinheiro e a oportunidade chegam quando voc\u00ea mais precisa. Aqui eles come\u00e7am com um link.</p>
+      <div class="bh-aff-hero-cta">${cta}<span class="bh-aff-hero-fast">Leva 1 minuto. Comece hoje.</span></div>
+      ${p30?`<p class="bh-aff-hero-ex">Exemplo: <b>10 vendas</b> do plano de 30 dias = <b>${h(ex)}</b> no seu saldo. <small>Exemplo de c\u00e1lculo, n\u00e3o \u00e9 promessa de ganho.</small></p>`:""}
+    </div>
+    <div class="bh-aff-hero-art" aria-hidden="true">
+      <span class="bh-aff-hero-ring"></span><span class="bh-aff-hero-ring is-2"></span>
+      <img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="360" height="360" decoding="async" fetchpriority="high">
+      <span class="bh-aff-hero-coin is-1">R$</span><span class="bh-aff-hero-coin is-2">%</span><span class="bh-aff-hero-coin is-3">Pix</span>
+    </div>
+    <ul class="bh-aff-hero-perks" role="list">
+      ${perk('<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',"R$ 0 para come\u00e7ar","Voc\u00ea n\u00e3o compra nada para ser afiliado.")}
+      ${perk('<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',rate+"% de cada venda","Sobre o valor pago, em todos os planos.")}
+      ${perk('<path d="M12 3l9 9-9 9-9-9z"/>',"Saque no Pix","Cai no seu saldo e voc\u00ea saca a partir de "+h(min)+".")}
+      ${perk('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',"O link vende dormindo","Vendeu \u00e0s 3 da manh\u00e3? A comiss\u00e3o \u00e9 sua.")}
+      ${perk('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',"C\u00f3digo com o seu nome","O c\u00f3digo \u00e9 o seu @. S\u00f3 voc\u00ea tem.")}
+      ${perk('<path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',"Quem compra ganha desconto","Indicar fica f\u00e1cil: todo mundo sai ganhando. E voc\u00ea ganha +"+HH.BONUS_DAYS+" dias de HIDRA.")}
+    </ul>
+    <div class="bh-aff-hero-who">
+      <div><b>Come\u00e7ando do zero?</b><span>Renda extra sem gastar nada. Mande o link no grupo da fam\u00edlia, no grupo do jogo, no status.</span></div>
+      <div><b>J\u00e1 tem p\u00fablico?</b><span>Live, canal, perfil grande: transforme seguidor em comiss\u00e3o com o QR na tela da live.</span></div>
+      <div><b>Gamer de qualquer lugar</b><span>Todo PC que trava no jogo \u00e9 uma venda esperando o seu link.</span></div>
+    </div>
+    <ol class="bh-aff-hero-steps">
+      <li><b>1</b><span>Aceite os termos</span></li>
+      <li><b>2</b><span>Coloque o link na bio</span></li>
+      <li><b>3</b><span>Receba ${rate}% no Pix</span></li>
+    </ol>
+  </section>`;
+}
+
+/** Termos completos do afiliado do HIDRA (dono, 13 Dez 2026): p\u00e1gina aberta, link no aceite. */
+const HIDRA_TERMS=[["Quem pode participar","Pessoa com 18 anos ou mais, com conta na BLACK HOLE (login pelo Discord) e CPF pr\u00f3prio para receber. Menor de 18 s\u00f3 com autoriza\u00e7\u00e3o do respons\u00e1vel legal, que responde pela conta. Uma pessoa, uma conta de afiliado."],["O que voc\u00ea \u00e9 (e o que n\u00e3o \u00e9)","Voc\u00ea divulga por conta pr\u00f3pria, como parceiro independente. N\u00e3o existe v\u00ednculo de emprego, sociedade, representa\u00e7\u00e3o comercial nem exclusividade. Voc\u00ea n\u00e3o fala em nome da BLACK HOLE e n\u00e3o pode assumir compromissos por ela."],["Como a comiss\u00e3o funciona","Voc\u00ea ganha o percentual mostrado na p\u00e1gina de afiliados sobre o valor efetivamente pago (j\u00e1 com o desconto do c\u00f3digo), s\u00f3 em compras feitas com o seu c\u00f3digo ou link. O percentual pode ser diferente por plano. Sem c\u00f3digo na compra, n\u00e3o h\u00e1 comiss\u00e3o, mesmo que a pessoa diga que veio por voc\u00ea."],["Prazo para liberar","Toda comiss\u00e3o fica \u201ca liberar\u201d por 7 dias (prazo de arrependimento da compra). Compra reembolsada, cancelada ou contestada nesse prazo n\u00e3o gera comiss\u00e3o. Se o pagamento for estornado depois (chargeback, Pix devolvido), a comiss\u00e3o j\u00e1 liberada \u00e9 descontada do seu saldo, que pode ficar negativo at\u00e9 ser compensado."],["Saque","O saque \u00e9 por Pix, s\u00f3 para o CPF ligado \u00e0 conta, a partir do valor m\u00ednimo mostrado na p\u00e1gina, em at\u00e9 PAYOUT. Impostos sobre o que voc\u00ea recebe s\u00e3o responsabilidade sua. Podemos pedir confirma\u00e7\u00e3o de identidade antes de pagar."],["\u00c9 proibido (cancela a comiss\u00e3o)","Comprar com o pr\u00f3prio c\u00f3digo ou para voc\u00ea mesmo; criar contas falsas ou usar contas de terceiros; combinar compra e devolu\u00e7\u00e3o; oferecer dinheiro de volta, sorteio ou parte da comiss\u00e3o para algu\u00e9m comprar; qualquer forma de enganar o sistema."],["Divulga\u00e7\u00e3o proibida","Spam (mensagem em massa, marca\u00e7\u00e3o em massa, grupos que n\u00e3o permitem); prometer o que o HIDRA n\u00e3o faz (ex.: \u201cdobra o FPS\u201d, \u201cnunca mais trava\u201d); falar que \u00e9 da equipe; divulgar junto com cheat, hack, pirataria ou conte\u00fado ilegal, adulto ou de \u00f3dio; an\u00fancio pago usando os nomes HIDRA ou BLACK HOLE (Google, Meta, etc.) sem autoriza\u00e7\u00e3o por escrito; criar site, perfil ou loja que pare\u00e7a oficial."],["Uso da marca","Voc\u00ea pode usar o nome HIDRA Optimizer, as imagens da p\u00e1gina oficial e o seu link para divulgar. N\u00e3o pode alterar a logo, registrar dom\u00ednio, perfil ou marca com esses nomes, nem dizer que \u00e9 parceiro oficial al\u00e9m de afiliado."],["Sem promessa de ganho","Os exemplos de ganho s\u00e3o c\u00e1lculos, n\u00e3o promessa. Quanto voc\u00ea ganha depende s\u00f3 das vendas feitas com o seu c\u00f3digo. Pode ser zero."],["Fraude e suspeita","Se houver suspeita de fraude, as comiss\u00f5es envolvidas ficam retidas at\u00e9 a an\u00e1lise. Fraude confirmada: perda das comiss\u00f5es ligadas a ela, sa\u00edda do programa e bloqueio da conta. Podemos cobrar valores pagos indevidamente."],["Mudan\u00e7as nas regras","Podemos mudar percentuais, descontos, b\u00f4nus e estas regras, avisando na p\u00e1gina de afiliados. Vendas j\u00e1 feitas seguem a regra da \u00e9poca. Continuar divulgando depois do aviso vale como aceite das regras novas."],["Sair ou encerrar","Voc\u00ea pode sair quando quiser. Podemos encerrar a sua participa\u00e7\u00e3o se estas regras forem quebradas, ou encerrar o programa para todos, avisando na p\u00e1gina. O saldo j\u00e1 liberado e leg\u00edtimo continua dispon\u00edvel para saque."],["Seus dados","O seu c\u00f3digo (o seu @) fica p\u00fablico no link. Usamos os seus dados de conta e CPF s\u00f3 para pagar, prevenir fraude e cumprir a lei (LGPD). N\u00e3o mostramos o nome de quem comprou al\u00e9m do apelido da conta."],["Responsabilidade","Voc\u00ea responde pelo que publica e pelos danos que a sua divulga\u00e7\u00e3o causar a terceiros ou \u00e0 BLACK HOLE. A BLACK HOLE n\u00e3o responde por perdas indiretas, lucro que voc\u00ea esperava ter, nem por falhas de plataformas de terceiros (Discord, Pix, redes sociais)."],["Lei aplic\u00e1vel","Estes termos seguem a lei brasileira. D\u00favidas: abra um ticket no Discord da BLACK HOLE."]];
+function hidraAffTerms(){
+  const items=HIDRA_TERMS.map(([t,x],i)=>`<li><h2>${i+1}. ${h(t)}</h2><p>${h(x.replace("PAYOUT",referrals.PAYOUT_DAYS))}</p></li>`).join("");
+  const body=`<div class="bh-aff is-hidra"><div class="bh-aff-glow" aria-hidden="true"></div><div class="bh-wrap bh-aff-tos">
+    <header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Termos do afiliado</h1><p>Vers\u00e3o de 13 Dez 2026. Ao aceitar na p\u00e1gina de afiliados, voc\u00ea concorda com tudo abaixo.</p></header>
+    <ol class="bh-aff-tos-list">${items}</ol>
+    <p class="bh-aff-solo-more"><a href="/otimizador/afiliados">Voltar para Afiliados do HIDRA</a></p></div></div>`;
+  return c.page({title:"Termos do afiliado do HIDRA",description:"Regras do programa de afiliados do HIDRA Optimizer.",body,styles:["referrals.css"],
+    brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:require("../../src/static-assets").assetUrl("images/hermes-logo.webp")}});
+}
+
+/** Visitante sem conta: a mesma tela de entrada; o bot\u00e3o leva ao login e volta para c\u00e1. */
+function hidraAffVisitor(){
+  const body=`<div class="bh-aff is-hidra"><div class="bh-aff-glow" aria-hidden="true"></div><div class="bh-wrap">
+    ${hidraHero('<a class="bh-aff-hero-btn" href="/entrar?next=%2Fotimizador%2Fafiliados%3Ftermos%3D1">Aceitar e virar afiliado</a>')}
+    <p class="bh-aff-solo-more">Para virar afiliado voc\u00ea entra com o Discord. \u00c9 de gra\u00e7a.</p></div></div>`;
+  return c.page({title:"Afiliados do HIDRA",description:"Seja afiliado do HIDRA Optimizer e ganhe 20% de comiss\u00e3o em cada venda feita com o seu link.",body,styles:["referrals.css"],
+    brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:require("../../src/static-assets").assetUrl("images/hermes-logo.webp")}});
+}
+
 // only:"hh" (dono, 13 Dez 2026): aba separada /otimizador/afiliados s\u00f3 com o HIDRA Optimizer, topo do HIDRA.
-function referralsPage(session,{flash="",error="",only=""}={}){
+function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   const solo=only==="hh";
   const d=referrals.dashboard(session.userId);
   const account=community.account(session.userId)||{};
@@ -173,7 +244,8 @@ function referralsPage(session,{flash="",error="",only=""}={}){
   const quandoHtml=`<p>A comissão entra como <b>a liberar</b> e fica 7 dias esperando, que é o prazo de arrependimento da compra.</p><p>Depois dos 7 dias ela cai no seu saldo e você pode sacar via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.</p><p>Se a compra for reembolsada nesse prazo, a comissão não entra.</p>`;
   const qQuando=ask("Quando recebo?","Quando a comissão cai no saldo",quandoHtml);
   const qComo=ask("Como divulgo?","Como divulgar o HIDRA",`<p>Depois de aceitar os termos você ganha um código (o seu @) e um link. Mande o link no WhatsApp, no Discord, na bio ou mostre o QR na live.</p><p>Quem entra pelo link já fica com o seu código guardado e ganha o desconto na compra.</p>`);
-  const qTermos=`<ul class="bh-aff-terms"><li>Você ganha ${rate}% do valor pago em cada compra do HIDRA feita com o seu código.</li><li>A comissão fica a liberar por 7 dias; compra reembolsada não gera comissão.</li><li>Não vale comprar com o próprio código nem criar contas falsas para gerar vendas: a comissão é cancelada.</li><li>Não prometa nada que o HIDRA não faz e não use spam ou anúncios enganosos.</li><li>A BLACK HOLE pode mudar os valores avisando antes; o que já foi vendido segue a regra da época.</li><li>O saque é via Pix (CPF da conta), a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</li></ul>`;
+  // Aceite (dono, 13 Dez 2026): o que atrai primeiro, o essencial curto e o resto em /otimizador/afiliados/termos.
+  const qTermos=`<p class="bh-aff-tos-win"><b>${rate}% de cada venda</b> \u00b7 saque no Pix \u00b7 sem pagar nada para entrar</p><ul class="bh-aff-terms"><li>Comiss\u00e3o s\u00f3 em compra feita com o seu c\u00f3digo; fica a liberar por 7 dias e sai se a compra for reembolsada ou estornada.</li><li>Proibido: comprar com o pr\u00f3prio c\u00f3digo, contas falsas, spam, prometer o que o HIDRA n\u00e3o faz e an\u00fancio pago com o nome HIDRA ou BLACK HOLE.</li><li>Fraude = perde a comiss\u00e3o e a conta. Exemplos de ganho n\u00e3o s\u00e3o promessa.</li><li>Saque por Pix no CPF da conta, a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}. Regras podem mudar com aviso.</li></ul><p class="bh-aff-tos-link"><a href="/otimizador/afiliados/termos" target="_blank" rel="noopener">Ler os termos completos</a></p>`;
   const hhGate=`<div class="bh-aff-grid">
       <section class="bh-aff-wallet bh-aff-join" aria-labelledby="aff-join-t">
         <span class="bh-aff-eyebrow">Programa de afiliados</span>
@@ -193,8 +265,8 @@ function referralsPage(session,{flash="",error="",only=""}={}){
       </section>
     </div>`;
   infoBox("aff-termos","Termos do afiliado do HIDRA",`${qTermos}<form method="post" action="/afiliados/hermes/aceitar" class="bh-aff-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}">${solo?'<input type="hidden" name="volta" value="hidra">':""}
-      <label class="bh-aff-check"><input type="checkbox" name="aceito" value="sim" required> Li e concordo com os termos</label>
-      <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Agora não</button><button type="submit" class="bh-aff-cta">Aceitar e liberar meu link</button></div></form>`);
+      <label class="bh-aff-check"><input type="checkbox" name="aceito" value="sim" required> Tenho 18 anos ou mais (ou autoriza\u00e7\u00e3o do respons\u00e1vel) e concordo com os termos</label>
+      <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Agora não</button><button type="submit" class="bh-aff-cta">Aceitar e virar afiliado</button></div></form>`);
   // Overlays ganham uma aba própria, em destaque (dono, 2026-12-07).
   const overlaysPanel=`<section class="bh-aff-card bh-aff-ovl" aria-labelledby="aff-ovl-t">
       <div class="bh-aff-ovl-head"><span class="bh-aff-eyebrow">Para a sua live</span><h2 id="aff-ovl-t">Overlays do OBS com o seu convite</h2>
@@ -258,9 +330,10 @@ ${hhAccepted?hhFull:hhGate}
   const body=solo?`<div class="bh-aff is-hidra" data-aff>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
-    <header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Afiliados do HIDRA</h1></header>
+    ${hhAccepted?'<header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Afiliados do HIDRA</h1></header>':hidraHero('<button type="button" class="bh-aff-hero-btn" data-bh-open="aff-termos">Aceitar e virar afiliado</button>')}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
     ${hhPanel}
+    ${openTerms&&!hhAccepted?'<span hidden data-aff-autoopen="aff-termos"></span>':""}
     <p class="bh-aff-solo-more"><a href="/afiliados">Saldo, saque e convites ficam em Meu perfil \u203a Afiliados</a></p>
   </div>
   ${infoDialogs.join("")}
@@ -362,4 +435,4 @@ ${hhAccepted?hhFull:hhGate}
   return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css"],scripts:["ui/afiliados.js"]});
 }
 
-module.exports={referralsPage,badge};
+module.exports={referralsPage,badge,hidraAffVisitor,hidraAffTerms};

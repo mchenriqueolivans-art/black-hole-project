@@ -468,7 +468,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -478,6 +478,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const session=getSession(req);
     // Vitrine aberta: o visitante vê a loja e a lista de guildas; agir pede login.
     if(!session&&method==="GET"&&path==="/guildas") {send(res,200,newGuilds.guildDirectory(null,u.searchParams.get("game")||""));return true;}
+    if(method==="GET"&&path==="/otimizador/afiliados/termos") {send(res,200,require("../web/components/referrals").hidraAffTerms());return true;}
+    if(!session&&method==="GET"&&path==="/otimizador/afiliados") {send(res,200,require("../web/components/referrals").hidraAffVisitor());return true;}
     if(!session&&method==="GET"&&path==="/loja") {send(res,200,newShop.shopPage(null,{}));return true;}
     // Código HH guardado pelo link /hh/… ou /c/… (afiliados, 2026-12-06): a loja preenche o campo.
     const hhRaw=require("./afiliados-hh").normalize(cookies(req).bh_hh||"");
@@ -520,7 +522,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
       }
       if(path==="/otimizador/afiliados") {
-        send(res,200,require("../web/components/referrals").referralsPage(session,{flash:u.searchParams.get("hermes")==="ok"?"hermes":"",only:"hh"}));return true;
+        send(res,200,require("../web/components/referrals").referralsPage(session,{flash:u.searchParams.get("hermes")==="ok"?"hermes":"",only:"hh",openTerms:u.searchParams.get("termos")==="1"}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       // Checkout (dono, 2026-12-06): a loja escolhe o plano e manda pra cá; pagar continua em /loja/carteira e /loja/comprar.

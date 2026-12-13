@@ -130,6 +130,9 @@
   var open=root.querySelector('[data-bh-open="aff-qr"]');
   if(qr&&open)open.addEventListener("click",function(){if(!qr.getAttribute("src"))qr.setAttribute("src",qr.getAttribute("data-src"));});
   // Boas-vindas do afiliado do Hermes (dono, 2026-12-07): abre sozinha depois de aceitar os termos.
+  // Volta do login pela tela de afiliados do HIDRA: os termos j\u00e1 abrem (13 Dez 2026).
+  var auto=document.querySelector("[data-aff-autoopen]"),autoDlg=auto&&document.getElementById(auto.getAttribute("data-aff-autoopen"));
+  if(autoDlg&&typeof autoDlg.showModal==="function"){try{autoDlg.showModal();}catch(e){}}
   var welcome=document.querySelector("[data-aff-welcome]");
   if(welcome&&typeof welcome.showModal==="function"){
     try{welcome.showModal();}catch(e){}
