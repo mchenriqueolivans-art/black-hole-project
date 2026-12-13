@@ -51,7 +51,8 @@ function playerProfile(discordId,{preview=false}={}){
   // "Editar perfil", que volta para Meu perfil (dono, 2026-11-24). Visitantes não veem.
   const own=!preview&&requestContext.current()?.session?.userId===account.discord_id;
   // DOAR (dono, 13 Dez 2026): s\u00f3 no perfil de outra pessoa; sem login, o bot\u00e3o leva para entrar.
-  const canDonate=!preview&&!own;
+  // Dono, 13 Dez: o pr\u00f3prio jogador tamb\u00e9m v\u00ea o DOAR (pr\u00e9via do cart\u00e3o, sem doar).
+  const canDonate=!preview;
   const logged=Boolean(requestContext.current()?.session?.userId);
   const donateBtn=canDonate?doar.button({logged,profileId:account.discord_id}):"";
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização do perfil — ainda não publicada</div>':""}
@@ -64,7 +65,7 @@ function playerProfile(discordId,{preview=false}={}){
   </div>
   ${ph.cardModal({own,profileId:account.discord_id})}
   ${identity.socialsModal(extras)}
-  ${canDonate&&logged?doar.modal({account,hub}):""}`;
+  ${canDonate&&logged?doar.modal({account,hub,own}):""}`;
   return c.page({title:account.display_name,description:`Perfil de ${account.display_name} na BLACK HOLE.`,body,
     styles:["pages.css","account.css","identity.css","player.css","player-hub.css","doar.css"],scripts:["ui/identity.js","ui/player.js","ui/player-hub.js","ui/doar.js"]});
 }

@@ -14,6 +14,7 @@
   function say(t,ok){msg.textContent=t;msg.classList.toggle("is-ok",!!ok);}
   dlg.querySelectorAll("[data-doar-via]").forEach(function(b){b.addEventListener("click",function(){
     var via=b.getAttribute("data-doar-via"),btns=dlg.querySelectorAll("[data-doar-via]");
+    if(dlg.hasAttribute("data-doar-own")){say("Pr\u00e9via do seu cart\u00e3o: quem visitar o seu perfil doa por aqui.",true);return;}
     if(!csrfMeta){location.href="/entrar";return;}
     btns.forEach(function(x){x.disabled=true;});say(via==="pix"?"Abrindo o Pix…":"Doando…",true);
     fetch("/api/doar/"+encodeURIComponent(to),{method:"POST",credentials:"same-origin",

@@ -16,6 +16,7 @@ const identity=require("./identity");
 const {localPlayerPhoto}=require("../../src/player-profile-uploads");
 const ph=require("./player-hub");
 const hp=require("./hole-profile");
+const doar=require("./doar");
 const hubData=require("../../src/player-hub");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
@@ -227,16 +228,17 @@ function myAccount(session,{preview=false,careerError="",hubSaved="",hubError=""
     ${firstVisit?'<p class="bh-visually-hidden" role="status">Dica: use o botão Configurações para finalizar o seu perfil.</p>':""}
     <div class="bh-wrap bh-dash-body bh-ph" id="visao-geral">
       ${hp.layout({account,avatar:community.avatarUrl(account),guild:guilds[0]||null,extras,hub,achievements,showcase,career,
-        gameProfiles,records:competitiveRecords,editable:true,session,
+        gameProfiles,records:competitiveRecords,editable:true,session,donateBtn:doar.button({logged:true,profileId:account.discord_id}),
         flash:hubError?`<p class="bh-ph-flash is-error" role="alert">${h(hubError)}</p>`:hubSaved?'<p class="bh-ph-flash" role="status">Salvo.</p>':"",
         highlights:extras.highlights,historyCount:championships.length,
         historyHtml:`<div class="bh-dash-hist">${championships.map(historyRow).join("")||emptyState("Seu próximo desafio está lá fora.","Você ainda não jogou um campeonato.",["Explorar campeonatos","/campeonatos"])}</div>`})}
     </div>
   </div>
   ${ph.cardModal({profileId:account.discord_id})}
+  ${doar.modal({account,hub,own:true})}
   ${identity.socialsModal(extras)}
   ${championships.map(ch=>historyModal(ch,account)).join("")}`;
-  return c.page({title:"Minha conta",body,styles:["account.css","identity.css","player.css","player-hub.css"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js","ui/player-hub.js"]});
+  return c.page({title:"Minha conta",body,styles:["account.css","identity.css","player.css","player-hub.css","doar.css"],scripts:["ui/identity.js","ui/config.js","ui/player.js","ui/career.js","ui/player-hub.js","ui/doar.js"]});
 }
 
 /**

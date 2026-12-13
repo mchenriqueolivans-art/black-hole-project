@@ -19,11 +19,11 @@ function button({logged,profileId}){
 }
 
 /** Janela: cartão HIDRA BANK de quem recebe + valor + DOAR COM saldo ou Pix. */
-function modal({account,hub}){
+function modal({account,hub,own=false}){
   const holder=String(account.display_name||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().slice(0,22)||"JOGADOR";
   const tag=hub&&hub.handle?"@"+hub.handle:holder;
   const vals=[5,10,20,50,100];
-  return `<dialog class="bh-modal bh-doar" id="doar-dlg" aria-labelledby="doar-t" data-doar="${h(account.discord_id)}">
+  return `<dialog class="bh-modal bh-doar" id="doar-dlg" aria-labelledby="doar-t" data-doar="${h(account.discord_id)}"${own?" data-doar-own":""}>
   <div class="bh-doar-in">
     <button type="button" class="bh-doar-x" data-bh-close aria-label="Fechar">×</button>
     <div class="bh-hxa-card">
@@ -40,6 +40,7 @@ function modal({account,hub}){
       <button type="button" class="is-pix" data-doar-via="pix">${ic("M12 2 22 12 12 22 2 12ZM8 12l4-4 4 4-4 4Z")}PIX</button>
     </div>
     <p class="bh-doar-msg" role="status" data-doar-msg></p>
+    ${own?'<p class="bh-doar-own">PR\u00c9VIA: \u00e9 assim que os visitantes veem o seu cart\u00e3o. O que doarem cai na sua carteira.</p>':""}
     <p class="bh-doar-note">Pix a partir de R$ ${doacoes.MIN_PIX_CENTS/100}: abre o QR Code e o copia e cola. O valor cai na carteira de quem recebe.</p>
   </div>
 </dialog>`;
