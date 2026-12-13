@@ -40,7 +40,7 @@ function hidraBioPage(session,{error="",saved=false}={}){
     return `<div class="bh-hxb-row"><input class="bh-input" name="link_t_${k}" maxlength="32" value="${h(l.t)}" placeholder="Nome (ex.: Meu canal na Kick)" aria-label="Nome do link ${k}"><input class="bh-input" name="link_u_${k}" type="url" inputmode="url" maxlength="300" value="${h(l.u)}" placeholder="https://..." aria-label="Endere\u00e7o do link ${k}"></div>`;}).join("");
   const swatches=hubData.ACCENTS.map(a=>`<label class="bh-hxb-swatch" data-accent="${a}"><input type="radio" name="accent" value="${a}"${hub.accent===a?" checked":""}><i aria-hidden="true"></i><span>${ACCENT_NAME[a]}</span></label>`).join("");
 
-  const preview=`<div class="bh-hxb-phone" aria-label="Pr\u00e9via da sua p\u00e1gina">
+  const preview=`<div class="bh-hxb-phone" data-accent="${h(hub.accent)}" data-hxb-phone aria-label="Pr\u00e9via da sua p\u00e1gina">
       <div class="bh-hxb-phone-in">
         <span class="bh-hxb-pv-ava">${avatar?`<img src="${h(avatar)}" alt="" width="64" height="64" referrerpolicy="no-referrer">`:""}</span>
         <b class="bh-hxb-pv-name">${h(account.display_name||"Voc\u00ea")}</b>

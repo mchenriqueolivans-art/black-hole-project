@@ -71,6 +71,9 @@
     // Sem PUBLIC_BASE_URL (teste local), o servidor manda só "/c/…": completa com o endereço aberto.
     if(input.value.charAt(0)==="/")input.value=location.origin+input.value;
   });
+  // Crie sua bio: a prévia do celular troca de cor junto com a escolha (antes de salvar).
+  var phone=root.querySelector("[data-hxb-phone]");
+  if(phone)[].forEach.call(root.querySelectorAll("input[name=accent]"),function(r){r.addEventListener("change",function(){if(r.checked)phone.setAttribute("data-accent",r.value);});});
   [].forEach.call(root.querySelectorAll("[data-aff-copy]"),function(btn){
     var input=document.getElementById(btn.getAttribute("data-aff-copy"));
     if(!input)return;

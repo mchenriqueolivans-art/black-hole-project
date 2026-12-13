@@ -738,3 +738,14 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-aff .bh-hxb-btns .bh-hxb-btn:hover{transform:translateY(-1px);box-shadow:0 0 24px -6px rgba(255,255,255,.6)}
 .bh-aff .bh-hxb-btns .bh-hxb-btn.is-ov{background:#10b981;border-color:#10b981}
 .bh-aff .bh-hxb-btns .bh-hxb-btn.is-ov:hover{background:#34d399;box-shadow:0 0 24px -6px rgba(52,211,153,.8)}
+/* Previa da bio na cor escolhida (mesmas cores da pagina /@nick em player-hub.css). */
+.bh-hxb-phone{--pv:#7c3aed;--pv2:#a78bfa}
+.bh-hxb-phone[data-accent="azul"]{--pv:#2563eb;--pv2:#60a5fa}
+.bh-hxb-phone[data-accent="rosa"]{--pv:#db2777;--pv2:#f472b6}
+.bh-hxb-phone[data-accent="verde"]{--pv:#16a34a;--pv2:#4ade80}
+.bh-hxb-phone[data-accent="laranja"]{--pv:#ea580c;--pv2:#fb923c}
+.bh-hxb-phone[data-accent="branco"]{--pv:#6d28d9;--pv2:#f5f3ff}
+.bh-hxb-phone{box-shadow:0 40px 80px -40px color-mix(in srgb,var(--pv) 80%,transparent);transition:box-shadow .3s}
+.bh-hxb-phone .bh-hxb-phone-in{background:radial-gradient(80% 50% at 50% 0%,color-mix(in srgb,var(--pv) 35%,transparent),transparent 70%),#040705;transition:background .3s}
+.bh-hxb-phone .bh-hxb-pv-ava{border-color:var(--pv2)}
+.bh-hxb-phone .bh-hxb-pv-list li:not(.is-hidra):not(.is-ghost){border-color:color-mix(in srgb,var(--pv2) 40%,transparent);background:color-mix(in srgb,var(--pv) 12%,transparent)}

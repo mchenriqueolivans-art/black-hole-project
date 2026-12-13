@@ -529,7 +529,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         send(res,200,require("../web/components/hidra-bio").hidraBioPage(session,{saved:u.searchParams.get("salvo")==="1"}));return true;
       }
       if(path==="/otimizador/afiliados") {
-        send(res,200,require("../web/components/referrals").referralsPage(session,{flash:u.searchParams.get("hermes")==="ok"?"hermes":"",only:"hh",openTerms:u.searchParams.get("termos")==="1"}));return true;
+        send(res,200,require("../web/components/referrals").referralsPage(session,{flash:u.searchParams.get("hermes")==="ok"?"hermes":u.searchParams.get("bio")==="ok"?"bio":"",only:"hh",openTerms:u.searchParams.get("termos")==="1"}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       // Checkout (dono, 2026-12-06): a loja escolhe o plano e manda pra cá; pagar continua em /loja/carteira e /loja/comprar.
@@ -745,7 +745,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           hubMod.saveHub(session.userId,{links:Array.from({length:hubMod.MAX_LINKS},(_,i)=>({t:form.get("link_t_"+(i+1))||"",u:form.get("link_u_"+(i+1))||""})),accent:form.get("accent")||"roxo"});
           const want=String(form.get("handle")||"").trim().replace(/^@/,"").toLowerCase();
           if(want&&want!==hubMod.hub(session.userId).handle)hubMod.setHandle(session.userId,want);
-          redirect(res,"/otimizador/afiliados/bio?salvo=1");
+          redirect(res,"/otimizador/afiliados?bio=ok");
         }catch(error){
           if(error&&error.expose){send(res,400,require("../web/components/hidra-bio").hidraBioPage(session,{error:String(error.message)}));return true;}
           throw error;
