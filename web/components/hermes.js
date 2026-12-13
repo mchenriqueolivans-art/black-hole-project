@@ -12,12 +12,13 @@ const {html:h,fmtDayTime}=require("../../src/security");
 // Licença vitalícia (HERMES MAX) tem fim no ano 9999: mostra "pra sempre" em vez da data.
 const LIFETIME_FROM=Date.UTC(9999,0,1);
 const when=ms=>Number(ms)>=LIFETIME_FROM?"pra sempre":ms?fmtDayTime(new Date(Number(ms)).toISOString())||"—":"—";
+const BRAND=()=>({name:"HIDRA OPTIMIZER",href:"/otimizador",logo:assetUrl("images/hermes-logo.webp")});
 const LOGO=()=>`<img class="bh-hm-logo" src="${assetUrl("images/hermes-logo.webp")}" alt="HIDRA Optimizer" width="220" height="220">`;
 const DISCORD='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18.2 18.2 0 0 0-5.5 0L8.7 3a19.6 19.6 0 0 0-4.9 1.5C.7 9 0 13.6.3 18.1a19.8 19.8 0 0 0 6 3l1.3-2.1c-.7-.3-1.4-.6-2-1l.5-.4a14 14 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.7 19.7 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7ZM8.5 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>';
 
 function shell(inner,title="Entrar no HIDRA Optimizer",head="",{wide=false,description="Login do HIDRA Optimizer com a conta do Discord.",seo={}}={}){
   const body=`<div class="bh-hm"><div class="bh-hm-glow" aria-hidden="true"></div><main class="bh-hm-wrap${wide?" is-wide":""}">${inner}</main></div>`;
-  return c.page({title,description,body,motion:false,styles:["hermes.css"],seo}).replace("</head>",head+"</head>");
+  return c.page({title,description,body,motion:false,styles:["hermes.css"],seo,brand:BRAND()}).replace("</head>",head+"</head>");
 }
 
 // Prévia de link das páginas públicas do Hermes (WhatsApp, Discord, Google). Arte do soldado + nome, 1200x630.
@@ -335,7 +336,7 @@ function landingPage(){
   if(cheapest)jsonLd.offers={"@type":"Offer",price:(cheapest.price_cents/100).toFixed(2),priceCurrency:"BRL"};
   const siteBase=String(require("../../src/config").config.publicBaseUrl||"").replace(/\/+$/,"");
   if(siteBase){jsonLd.url=siteBase+"/otimizador";jsonLd.image=siteBase+assetUrl(OG_IMAGE.file);jsonLd.downloadUrl=siteBase+"/otimizador/baixar";}
-  return c.page({title:"HIDRA Optimizer",description:LANDING_DESCRIPTION,body,styles:["hermes.css"],
+  return c.page({title:"HIDRA Optimizer",description:LANDING_DESCRIPTION,body,styles:["hermes.css"],brand:BRAND(),
     seo:{path:"/otimizador",title:"HIDRA Optimizer: otimizador de PC para jogos",image:OG_IMAGE,jsonLd,
       // Exce\u00e7\u00e3o \u00e0 aba "BLACK HOLE" autorizada pelo dono (12 Dez 2026), s\u00f3 nesta p\u00e1gina: o t\u00edtulo pesa no Google.
       tabTitle:"HIDRA Optimizer \u2013 Otimizador de PC para jogos | BLACK HOLE",

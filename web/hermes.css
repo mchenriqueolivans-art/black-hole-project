@@ -232,3 +232,6 @@
 @keyframes bh-hx-tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.bh-hx-ticker-track{animation-duration:90s}}
 @media (max-width:640px){.bh-hx-ticker-row span{font-size:.72rem;padding:.6rem 1.1rem}.bh-hx-ticker-track{animation-duration:28s}}
+
+/* Topo do otimizador: drag\00e3o no lugar do anel do BLACK HOLE (13 Dez 2026). */
+.bh-brand-img{width:30px;height:30px;object-fit:contain;flex:none}

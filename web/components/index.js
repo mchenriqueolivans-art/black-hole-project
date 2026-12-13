@@ -94,9 +94,11 @@ function navLinks({compact=false}={}){
   return items+`<details class="bh-account"><summary${accountOn?' aria-current="page"':""}>${session.avatar?`<img src="${h(session.avatar)}" alt="" width="22" height="22" referrerpolicy="no-referrer">`:""}<span>Meu perfil</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></summary>
     <div class="bh-account-menu">${eloCard}${link("Meu perfil","/minha-conta",profileOn,"bh-mi i-user")}${missoesLink}${guildLink}${affLink}${adminBlock}<div class="bh-account-sep" role="separator"></div>${logout}</div></details>`+wallet;
 }
-function header(){
+// brand (dono, 13 Dez 2026): p\u00e1ginas do otimizador mostram "HIDRA OPTIMIZER" no topo em vez de BLACK HOLE ESPORTS.
+function header(brand=null){
+  const mark=brand&&brand.logo?`<img class="bh-brand-img" src="${h(brand.logo)}" alt="" width="30" height="30">`:'<span class="bh-mark" aria-hidden="true"></span>';
   return `<header class="bh-header"><div class="bh-wrap bh-header-inner">
-    <a class="bh-brand" href="/"><span class="bh-mark" aria-hidden="true"></span>${h(config.subtitle||config.brand)}</a>
+    <a class="bh-brand" href="${h(brand&&brand.href||"/")}">${mark}${h(brand&&brand.name||config.subtitle||config.brand)}</a>
     <nav class="bh-nav" aria-label="Principal">${navLinks()}</nav>
     <details class="bh-menu"><summary aria-label="Abrir menu">Menu</summary><nav class="bh-nav" aria-label="Principal, versão compacta">${navLinks({compact:true})}</nav></details>
   </div></header>`;
@@ -142,7 +144,7 @@ function seoHead(description,seo){
     +(img?meta("og:image",img)+meta("og:image:width",String(seo.image.w||""))+meta("og:image:height",String(seo.image.h||""))+meta("og:image:alt",seo.image.alt||""):"")
     +meta("twitter:card",img?"summary_large_image":"summary","name")+ld;
 }
-function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null,seo={}}){
+function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null,seo={},brand=null}){
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;
   // O balão do chat não aparece na página inicial (dono, 2026-12-03); o popup de convite continua.
@@ -159,7 +161,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${modulePreloadLinks(modules)}
 </head><body class="bh"><a class="bh-skip" href="#conteudo">Pular para o conteúdo</a>
-${top==null?header():top}<main id="conteudo">${body}</main>${footer()}
+${top==null?header(brand):top}<main id="conteudo">${body}</main>${footer()}
 ${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;
 }
 /**
