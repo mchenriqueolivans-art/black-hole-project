@@ -261,7 +261,7 @@ function landingPage(){
   const tickRow=hidden=>`<div class="bh-hx-ticker-row"${hidden?' aria-hidden="true"':""}>${TICKER.map(t=>`<span>${h(t)}</span><i aria-hidden="true">\u25c6</i>`).join("")}</div>`;
   const body=`<div class="bh-hx">
   <div class="bh-hx-ticker" role="marquee" aria-label="Destaques do HIDRA Optimizer"><div class="bh-hx-ticker-track">${tickRow(false)}${tickRow(true)}</div></div>
-  <div class="bh-dg" aria-hidden="true" data-v="${[["a",90],["b",45],["c",60]].flatMap(([l,n])=>Array.from({length:n},(_,i)=>assetUrl("images/dragao2/"+l+String(i).padStart(3,"0")+".webp").split("v=")[1])).join(",")}"><div class="bh-dg-ring"></div><img class="bh-dg-logo" src="${assetUrl("images/hermes-logo.webp")}" alt=""><canvas></canvas></div>
+  <div class="bh-dg" aria-hidden="true" data-v="${[["a",90],["b",45],["c",60]].flatMap(([l,n])=>Array.from({length:n},(_,i)=>assetUrl("images/dragao2/"+l+String(i).padStart(3,"0")+".webp").split("v=")[1])).join(",")}"><canvas></canvas></div>
   <div class="bh-dg-palco">
   <section class="bh-hx-hero" aria-label="HIDRA Optimizer">
     <div class="bh-hx-glow" aria-hidden="true"></div>

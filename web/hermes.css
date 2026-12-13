@@ -246,7 +246,6 @@
 .bh-dg{display:none}
 .bh-hx.has-dragao .bh-dg{display:block;position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
 .bh-dg canvas{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 18px rgba(0,255,156,.3))}
-.bh-dg-ring,.bh-dg-logo{display:none}
 .bh-hx.has-dragao .bh-hx-art img{animation:none;transition:opacity .3s}
 .bh-hx.has-dragao .bh-hx-copy,.bh-hx.has-dragao .bh-hx-sec,.bh-hx.has-dragao .bh-hx-end,.bh-hx.has-dragao .bh-hx-ticker{position:relative;z-index:2}
 .bh-dg-credito{margin:1.4rem 0 0;font-size:.75rem;color:var(--hx-mute);opacity:.7}
