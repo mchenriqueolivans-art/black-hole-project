@@ -268,12 +268,20 @@ test("instalador do site: página e termos abertos a todos; o arquivo pede login
   assert.equal(anon.status,302,"sem login não baixa");
   assert.equal(anon.headers.get("location"),"/entrar/discord?next="+encodeURIComponent("/otimizador/baixar"));
 
+  // Venda: sem licença ativa o arquivo não sai e a página volta para a venda.
+  const lic=require("../src/hermes-licenca");const realLicense=lic.licenseOf;
   const who=signIn("6666666666666666666","Duda");
+  lic.licenseOf=()=>({active:false});
+  const semPlano=await fetch(base+"/hermes/baixar/arquivo",{headers:{Cookie:who.cookie},redirect:"manual"});
+  assert.equal(semPlano.status,302,"sem licença não baixa");assert.equal(semPlano.headers.get("location"),"/otimizador");
+  assert.doesNotMatch(await (await fetch(base+"/hermes/baixar",{headers:{Cookie:who.cookie}})).text(),/href="\/otimizador\/baixar\/arquivo"/);
+  lic.licenseOf=()=>({active:true});
   assert.match(await (await fetch(base+"/hermes/baixar",{headers:{Cookie:who.cookie}})).text(),/href="\/otimizador\/baixar\/arquivo"/);
   const got=await fetch(base+"/hermes/baixar/arquivo",{headers:{Cookie:who.cookie}});
   assert.equal(got.status,200);
   assert.match(got.headers.get("content-disposition"),/filename="HIDRA-Optimizer-1\.0\.7\.zip"/);
   assert.deepEqual(Buffer.from(await got.arrayBuffer()),whole,"mesmo arquivo da atualização automática");
   assert.equal((await fetch(base+"/hermes/baixar/arquivo",{method:"POST",headers:{Cookie:who.cookie}})).status,405);
+  lic.licenseOf=realLicense;
   fs.rmSync(dir,{recursive:true,force:true});
 });

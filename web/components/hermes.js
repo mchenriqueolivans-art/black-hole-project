@@ -29,11 +29,11 @@ const mb=bytes=>`${Math.round(Number(bytes)/1048576)} MB`;
  * /hermes/baixar — instalador oficial (3 Dez 2026). A página é aberta a todos; o arquivo (/otimizador/baixar/arquivo)
  * pede login com Discord. O arquivo é o mesmo pacote da atualização automática (BlackHole.exe na raiz).
  */
-function downloadPage({session=null,pkg=null}={}){
+function downloadPage({session=null,pkg=null,licensed=false}={}){
   const file=pkg?`<p class="bh-hm-ok">Versão ${h(pkg.version)} · ${h(mb(pkg.size))} · Windows 10 e 11 (64 bits)</p>`:"";
   const button=!pkg
     ?`<p class="bh-hm-flash" role="status">O instalador ainda não foi publicado. Volte em breve.</p>`
-    :session
+    :session&&licensed
       ?`<a class="bh-hm-btn" href="/otimizador/baixar/arquivo" download><span>⬇ Baixar o HIDRA Optimizer</span></a>`
       :`<a class="bh-hm-btn" href="/entrar/discord?next=${encodeURIComponent("/otimizador/baixar")}">${DISCORD}<span>Entrar com Discord para baixar</span></a>`;
   return shell(`<section class="bh-hm-card">${LOGO()}
