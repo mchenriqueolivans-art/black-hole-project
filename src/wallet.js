@@ -114,7 +114,8 @@ function revokeSpentDeposit(dep){
     for(const d of dons){
       if(referrals.balance(dep.discord_id).available>=0)break;
       store.run("UPDATE wallet_donations SET status='reversed',reversed_at=CURRENT_TIMESTAMP WHERE id=? AND status='approved'",d.id);
-      referrals.rejectOpenWithdrawals(d.to_id,"sistema:estorno","doa\u00e7\u00e3o #"+d.id+" estornada");
+      // S\u00f3 recusa os saques de quem recebeu se o saldo dele n\u00e3o cobre mais (sem isso, doar e estornar travava saques alheios).
+      if(referrals.balance(d.to_id).available<0)referrals.rejectOpenWithdrawals(d.to_id,"sistema:estorno","doa\u00e7\u00e3o #"+d.id+" estornada");
       store.audit("wallet.donation.reversed",d.id,dep.discord_id,JSON.stringify({to:d.to_id,amount_cents:d.amount_cents,deposit:dep.id}));
       revoked.push("doacao-"+d.id);
     }

@@ -45,3 +45,17 @@ test("doar por Pix: o depósito vira doação ao cair e o estorno desfaz",async(
   assert.equal(referrals.balance(b).available,0,"estorno tira a doação de quem recebeu");
   assert.equal(store.row("SELECT status FROM wallet_donations WHERE deposit_id=?",r.id).status,"reversed");
 });
+
+test("segurança: doação recebida na carência não é doada adiante; estorno só trava saque de quem ficou sem saldo",async()=>{
+  const a=user(),b=user(),c=user();
+  const r=await doacoes.startPix(a,b,"20",{mp:fakeMp});
+  wallet.applyVerifiedDeposit(pay(r.id,2000));
+  assert.throws(()=>doacoes.give(b,c,"5"),/Saldo insuficiente/,"b não repassa o que ainda está na carência");
+  // b tem saldo próprio já liberado e um saque aberto; o estorno da doação não pode recusar esse saque.
+  const own=await wallet.startDeposit(b,"50",{mp:fakeMp});
+  wallet.applyVerifiedDeposit(pay(own.id,5000));
+  store.run("UPDATE wallet_deposits SET approved_at=datetime('now','-30 days') WHERE id=?",own.id);
+  store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key,status) VALUES(?,?,?,'requested')",b,1000,"12345678909");
+  wallet.applyVerifiedDeposit(pay(r.id,2000,{status:"refunded"}));
+  assert.equal(store.row("SELECT status FROM referral_withdrawals WHERE discord_id=?",b).status,"requested");
+});
