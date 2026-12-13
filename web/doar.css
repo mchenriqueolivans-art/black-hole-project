@@ -1,0 +1,53 @@
+/* Doar (dono, 13 Dez 2026): cartao HIDRA BANK do jogador no meio da tela + DOAR COM saldo ou Pix. Cartao copiado de referrals.css. */
+.bh-hxa-card{position:relative;overflow:hidden;aspect-ratio:1.586/1;width:100%;max-width:480px;display:flex;flex-direction:column;justify-content:space-between;padding:1.4rem 1.5rem;border-radius:1.3rem;color:#ecfdf5;isolation:isolate;
+  background:radial-gradient(120% 140% at 100% 0%,rgba(52,211,153,.55),transparent 45%),radial-gradient(90% 120% at 0% 100%,rgba(4,120,87,.7),transparent 60%),linear-gradient(135deg,#0b3d2c 0%,#04170f 55%,#020a07 100%);
+  border:1px solid rgba(167,243,208,.28);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 40px 80px -40px rgba(16,185,129,.8),0 18px 40px -20px #000;transition:transform .35s ease,box-shadow .35s ease}
+.bh-hxa-card::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.5;background:repeating-linear-gradient(115deg,transparent 0 22px,rgba(167,243,208,.05) 22px 23px)}
+.bh-hxa-card::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:45%;z-index:1;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(255,255,255,.14),transparent);transform:skewX(-18deg);animation:bh-hxa-shine 6s ease-in-out infinite}
+@keyframes bh-hxa-shine{0%,60%{left:-60%}100%{left:130%}}
+.bh-hxa-card:hover{transform:translateY(-4px) rotateX(4deg) rotateY(-5deg);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 50px 90px -40px rgba(16,185,129,.95),0 24px 50px -20px #000}
+.bh-hxa-card-top{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.bh-hxa-bank{display:inline-flex;align-items:center;gap:.5rem;font-weight:900;letter-spacing:.14em;font-size:.9rem}
+.bh-hxa-bank img{filter:drop-shadow(0 0 8px rgba(52,211,153,.6))}
+.bh-hxa-tier{font-size:.66rem;font-weight:900;letter-spacing:.2em;padding:.25rem .6rem;border-radius:99px;border:1px solid rgba(167,243,208,.4);color:#a7f3d0}
+.bh-hxa-card-mid{display:flex;align-items:center;gap:.8rem}
+.bh-hxa-chip{position:relative;display:grid;grid-template-columns:1fr 1fr;width:2.9rem;height:2.15rem;border-radius:.45rem;overflow:hidden;
+  background:linear-gradient(135deg,#f5f5f4,#a8a29e 45%,#e7e5e4 60%,#78716c);box-shadow:0 0 0 1px rgba(0,0,0,.35) inset}
+.bh-hxa-chip i{border:1px solid rgba(0,0,0,.25)}
+.bh-hxa-chip i:nth-child(3){position:absolute;inset:30% 32%;border-radius:.2rem}
+.bh-hxa-nfc{color:rgba(236,253,245,.75);transform:rotate(0deg)}
+.bh-hxa-codebig{display:block;font:900 clamp(1.5rem,3.2vw,2.3rem)/1.05 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 24px rgba(52,211,153,.35);word-break:break-all}
+.bh-hxa-card-bot{display:flex;align-items:flex-end;gap:1.4rem}
+.bh-hxa-card-bot>span{display:flex;flex-direction:column;font-weight:800;font-size:.86rem;letter-spacing:.06em}
+.bh-hxa-card-bot small{font-size:.58rem;letter-spacing:.18em;color:rgba(167,243,208,.7);font-weight:800}
+.bh-hxa-card-bot .bh-hxa-live{margin-left:auto}
+.bh-hxa-live{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:.4rem;padding:.25rem .6rem;border-radius:99px;background:rgba(16,185,129,.2);border:1px solid rgba(52,211,153,.4);color:#a7f3d0;font-size:.66rem!important;letter-spacing:.14em}
+.bh-hxa-live i{width:.45rem;height:.45rem;border-radius:50%;background:#34d399;box-shadow:0 0 0 0 rgba(52,211,153,.7);animation:bh-hxa-pulse 1.8s ease-out infinite}
+@keyframes bh-hxa-pulse{to{box-shadow:0 0 0 .5rem rgba(52,211,153,0)}}
+.bh-doar-btn{display:inline-flex;align-items:center;gap:.5rem;padding:.7rem 1.2rem;border-radius:.9rem;border:1px solid rgba(52,211,153,.55);background:linear-gradient(135deg,#10b981,#047857);color:#04130d;font-weight:900;letter-spacing:.08em;cursor:pointer;text-decoration:none;box-shadow:0 10px 30px -12px rgba(16,185,129,.9);transition:transform .2s ease,box-shadow .2s ease}
+.bh-doar-btn:hover{transform:translateY(-2px);box-shadow:0 16px 36px -12px rgba(16,185,129,1)}
+.bh .bh-hx-cta a.bh-doar-btn{color:#04130d;-webkit-text-fill-color:#04130d}
+.bh-modal.bh-doar{padding:0;border:0;background:transparent;overflow:visible;width:min(30rem,calc(100vw - 1.5rem));max-width:none;color:#ecfdf5}
+.bh-modal.bh-doar::backdrop{background:rgba(2,8,6,.78);backdrop-filter:blur(8px)}
+.bh-doar-in{position:relative;display:flex;flex-direction:column;gap:1rem;padding:1.1rem;border-radius:1.5rem;background:rgba(4,12,9,.92);border:1px solid rgba(52,211,153,.25);box-shadow:0 40px 120px -30px rgba(16,185,129,.55)}
+.bh-doar-x{position:absolute;top:-.8rem;right:-.6rem;z-index:3;width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid rgba(167,243,208,.4);background:#04130d;color:#a7f3d0;font-size:1.3rem;line-height:1;cursor:pointer}
+.bh-doar .bh-hxa-card{max-width:none;animation:bh-doar-pop .45s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes bh-doar-pop{from{transform:scale(.85) translateY(20px);opacity:0}to{transform:none;opacity:1}}
+.bh-doar .bh-hxa-codebig{font-size:clamp(1.3rem,5vw,2rem)}
+.bh-doar-vals{display:flex;flex-wrap:wrap;gap:.45rem}
+.bh-doar-vals button{flex:1 1 0;min-width:3.6rem;padding:.55rem .4rem;border-radius:.7rem;border:1px solid rgba(52,211,153,.3);background:rgba(16,185,129,.08);color:#d1fae5;font-weight:800;cursor:pointer}
+.bh-doar-vals button.is-on,.bh-doar-vals button:hover{background:rgba(16,185,129,.28);border-color:#34d399;color:#fff}
+.bh-doar-val{display:flex;align-items:center;gap:.5rem;padding:.2rem .9rem;border-radius:.8rem;border:1px solid rgba(52,211,153,.35);background:#020a07}
+.bh-doar-val span{font-weight:900;color:#6ee7b7}
+.bh-doar-val input{flex:1;min-width:0;padding:.6rem 0;border:0;background:transparent;color:#fff;font:800 1.25rem/1 inherit;outline:none}
+.bh-doar-com{margin:0;text-align:center;font-size:.72rem;font-weight:900;letter-spacing:.28em;color:#6ee7b7}
+.bh-doar-ways{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.bh-doar-ways button{display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:.9rem .5rem;border-radius:1rem;font-weight:900;letter-spacing:.08em;font-size:.82rem;cursor:pointer;transition:transform .2s ease,filter .2s ease}
+.bh-doar-ways button:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.bh-doar-ways button:disabled{opacity:.55;cursor:wait;transform:none}
+.bh-doar-ways .is-saldo{border:1px solid rgba(255,255,255,.7);background:#f8fafc;color:#04130d}
+.bh-doar-ways .is-pix{border:1px solid #34d399;background:linear-gradient(135deg,#10b981,#047857);color:#04130d}
+.bh-doar-msg{margin:0;min-height:1.2em;text-align:center;font-size:.85rem;font-weight:700;color:#fca5a5}
+.bh-doar-msg.is-ok{color:#6ee7b7}
+.bh-doar-note{margin:0;text-align:center;font-size:.72rem;color:rgba(209,250,229,.55)}
+@media (max-width:560px){.bh-doar .bh-hxa-card{padding:1rem 1.1rem;border-radius:1rem}.bh-doar .bh-hxa-card-bot{gap:.9rem}.bh-doar .bh-hxa-card-bot>span{font-size:.74rem}}

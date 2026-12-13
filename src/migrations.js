@@ -1302,6 +1302,26 @@ const MIGRATIONS=Object.freeze([
       CREATE UNIQUE INDEX IF NOT EXISTS squad_payments_active ON squad_payments(room_id,discord_id) WHERE status='approved';
       CREATE INDEX IF NOT EXISTS squad_payments_user ON squad_payments(discord_id,status);
       ALTER TABLE wallet_deposits ADD COLUMN room_id INTEGER;`)
+  },
+  {
+    version:61,
+    name:"doacoes",
+    // Doar para um jogador (dono, 13 Dez 2026): bot\u00e3o DOAR no perfil, pelo saldo da carteira ou por Pix.
+    // Uma linha 'approved' sai do saldo de quem doa e entra no de quem recebe (com car\u00eancia para sacar).
+    // Pix: dep\u00f3sito com donate_to; ao cair, vira doa\u00e7\u00e3o sozinho. Estorno do dep\u00f3sito vira 'reversed'.
+    up:db=>db.exec(`CREATE TABLE IF NOT EXISTS wallet_donations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        from_id TEXT NOT NULL,
+        to_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        status TEXT NOT NULL DEFAULT 'approved' CHECK(status IN ('approved','reversed')),
+        deposit_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reversed_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS wallet_donations_from ON wallet_donations(from_id,status);
+      CREATE INDEX IF NOT EXISTS wallet_donations_to ON wallet_donations(to_id,status);
+      ALTER TABLE wallet_deposits ADD COLUMN donate_to TEXT;`)
   }
 ]);
 

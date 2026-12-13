@@ -184,9 +184,13 @@ function balance(discordId){
   const hh=hhMod.totals(discordId);
   // Pr\u00eamios de campeonato pagos pela carteira (dono, 2026-12-12): dinheiro da organiza\u00e7\u00e3o, sem car\u00eancia.
   const prizes=require("./premios").totalFor(discordId);
-  const available=earned+hh.released+prizes+deposits-requested-paid-spent;
-  const heldAll=held+heldHH+heldInvite;
-  return {earned,commissions:hh.released,prizes,pending:hh.pending,deposits,requested,paid,spent,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
+  // Doa\u00e7\u00f5es (dono, 13 Dez 2026): enviadas saem do saldo; recebidas entram e ficam na car\u00eancia para sacar.
+  const donatedOut=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE from_id=? AND status='approved'",discordId).v);
+  const donatedIn=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE to_id=? AND status='approved'",discordId).v);
+  const heldDon=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE to_id=? AND status='approved' AND created_at>datetime('now',?)",discordId,holdArg).v);
+  const available=earned+hh.released+prizes+deposits+donatedIn-requested-paid-spent-donatedOut;
+  const heldAll=held+heldHH+heldInvite+heldDon;
+  return {earned,commissions:hh.released,prizes,pending:hh.pending,deposits,donations:donatedIn,requested,paid,spent:spent+donatedOut,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
 }
 
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */

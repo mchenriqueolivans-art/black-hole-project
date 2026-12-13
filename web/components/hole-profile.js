@@ -40,7 +40,7 @@ function roleBadges(account){
 }
 
 /** Perfil no topo: faixa curta só com identidade (foto, nome, verificado, guilda, selos). */
-function profileCard({account,avatar,guild,hub,editable,ownPublic}){
+function profileCard({account,avatar,guild,hub,editable,ownPublic,donateBtn}){
   const since=identity.memberSince(account.created_at);
   const roles=Array.isArray(account.profile&&account.profile.roles)?account.profile.roles:[];
   const guildRow=guild
@@ -64,7 +64,7 @@ function profileCard({account,avatar,guild,hub,editable,ownPublic}){
     </div>
   </div>
   <div class="bh-hx-cta">
-    ${side}<button class="bh-hx-cardbtn" type="button" data-bh-open="cartao-jogador" data-ph-card-open>${SVG(I.card,18)}<span>Compartilhar cartão</span></button>
+    ${side}${donateBtn||""}<button class="bh-hx-cardbtn" type="button" data-bh-open="cartao-jogador" data-ph-card-open>${SVG(I.card,18)}<span>Compartilhar cartão</span></button>
   </div></div>`;
 }
 

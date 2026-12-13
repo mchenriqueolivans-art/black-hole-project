@@ -13,6 +13,7 @@ const identity=require("./identity");
 const requestContext=require("../../src/request-context");
 const ph=require("./player-hub");
 const hp=require("./hole-profile");
+const doar=require("./doar");
 const hubData=require("../../src/player-hub");
 
 function empty(title,text,link){
@@ -49,17 +50,22 @@ function playerProfile(discordId,{preview=false}={}){
   // O dono vendo o próprio perfil público (pelo olhinho "Ver como público") ganha o botão
   // "Editar perfil", que volta para Meu perfil (dono, 2026-11-24). Visitantes não veem.
   const own=!preview&&requestContext.current()?.session?.userId===account.discord_id;
+  // DOAR (dono, 13 Dez 2026): s\u00f3 no perfil de outra pessoa; sem login, o bot\u00e3o leva para entrar.
+  const canDonate=!preview&&!own;
+  const logged=Boolean(requestContext.current()?.session?.userId);
+  const donateBtn=canDonate?doar.button({logged,profileId:account.discord_id}):"";
   const body=`${preview?'<div class="bh-preview-flag">Pré-visualização do perfil — ainda não publicada</div>':""}
   <div class="bh-dash bh-dash--public bh-dash--hl">
     <div class="bh-dash-scene" aria-hidden="true"></div>
     <div class="bh-wrap bh-dash-body bh-ph">
       ${hp.layout({account,avatar,guild,extras,hub,achievements,showcase,career,gameProfiles,records:competitiveRecords,
-        editable:false,ownPublic:own,highlights:extras.highlights,historyHtml:historico,historyCount:null})}
+        editable:false,ownPublic:own,donateBtn,highlights:extras.highlights,historyHtml:historico,historyCount:null})}
     </div>
   </div>
   ${ph.cardModal({own,profileId:account.discord_id})}
-  ${identity.socialsModal(extras)}`;
+  ${identity.socialsModal(extras)}
+  ${canDonate&&logged?doar.modal({account,hub}):""}`;
   return c.page({title:account.display_name,description:`Perfil de ${account.display_name} na BLACK HOLE.`,body,
-    styles:["pages.css","account.css","identity.css","player.css","player-hub.css"],scripts:["ui/identity.js","ui/player.js","ui/player-hub.js"]});
+    styles:["pages.css","account.css","identity.css","player.css","player-hub.css","doar.css"],scripts:["ui/identity.js","ui/player.js","ui/player-hub.js","ui/doar.js"]});
 }
 module.exports={playerProfile};

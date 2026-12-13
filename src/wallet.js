@@ -50,21 +50,22 @@ function cents(amount){
 }
 
 /** Cria o pedido de depósito. Devolve {url} do checkout, ou {simulated:true} no teste local. */
-async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,minCents=MIN_DEPOSIT_CENTS}={}){
+async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,donateTo=null,minCents=MIN_DEPOSIT_CENTS}={}){
   const value=typeof amount==="number"?amount:cents(amount);
   if(!Number.isSafeInteger(value)||value<minCents)fail(`O depósito mínimo é ${referrals.money(minCents)}.`);
   if(value>MAX_DEPOSIT_CENTS)fail(`O depósito máximo é ${referrals.money(MAX_DEPOSIT_CENTS)} por vez.`);
   const open=Number(store.row("SELECT COUNT(*) n FROM wallet_deposits WHERE discord_id=? AND status='pending' AND created_at>=datetime('now','-1 hour')",discordId).n);
   if(open>=MAX_OPEN_DEPOSITS)fail("Você abriu muitos depósitos agora. Pague um deles ou espere um pouco.");
   const simulated=config.simulatedPayments&&!paymentReadiness().ready;
-  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id) VALUES(?,?,?)",discordId,value,roomId?Number(roomId):null).lastInsertRowid);
+  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id,donate_to) VALUES(?,?,?,?)",discordId,value,roomId?Number(roomId):null,donateTo?String(donateTo):null).lastInsertRowid);
   store.audit("wallet.deposit.created",null,discordId,JSON.stringify({id,amount_cents:value,simulated}));
   if(simulated){
     store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=?","sim-"+id,id);
     if(roomId)payRoomAfterDeposit({id,discord_id:discordId,room_id:Number(roomId)});
+    if(donateTo)donateAfterDeposit({id,discord_id:discordId,donate_to:String(donateTo),amount_cents:value});
     return {simulated:true,id};
   }
-  const dep={id,amount_cents:value,room_id:roomId?Number(roomId):null};
+  const dep={id,amount_cents:value,room_id:roomId?Number(roomId):null,donate_to:donateTo?String(donateTo):null};
   const checkout=await mp.checkoutDeposit(dep);
   store.run("UPDATE wallet_deposits SET preference_id=? WHERE id=?",checkout.preferenceId,id);
   return {url:checkout.url,id};
@@ -105,6 +106,17 @@ function revokeSpentDeposit(dep){
       }
       store.audit("squad.payment_chargeback",p.room_id,p.discord_id,JSON.stringify({amount_cents:p.amount_cents,deposit:dep.id,room_status:room&&room.status,tournament_status:room&&room.tstatus}));
       revoked.push("inscricao-"+p.id);
+    }
+  }
+  // Ainda negativo: doa\u00e7\u00f5es feitas depois desse dep\u00f3sito voltam (sai do saldo de quem recebeu).
+  if(referrals.balance(dep.discord_id).available<0){
+    const dons=store.all("SELECT id,to_id,amount_cents FROM wallet_donations WHERE from_id=? AND status='approved' AND created_at>=COALESCE(?,created_at) ORDER BY id DESC",String(dep.discord_id),dep.approved_at||null);
+    for(const d of dons){
+      if(referrals.balance(dep.discord_id).available>=0)break;
+      store.run("UPDATE wallet_donations SET status='reversed',reversed_at=CURRENT_TIMESTAMP WHERE id=? AND status='approved'",d.id);
+      referrals.rejectOpenWithdrawals(d.to_id,"sistema:estorno","doa\u00e7\u00e3o #"+d.id+" estornada");
+      store.audit("wallet.donation.reversed",d.id,dep.discord_id,JSON.stringify({to:d.to_id,amount_cents:d.amount_cents,deposit:dep.id}));
+      revoked.push("doacao-"+d.id);
     }
   }
   // Ainda negativo: o Passe Elite comprado depois desse depósito também volta (o Elite some).
@@ -171,6 +183,7 @@ function applyVerifiedDeposit(payment){
     if(done.changes){store.audit("wallet.deposit.approved",dep.id,dep.discord_id,JSON.stringify({payment_id:paymentId,amount_cents:dep.amount_cents}));
       try{referrals.syncPlayer(dep.discord_id);}catch(error){console.error("[afiliados] depósito",error?.message);}
       if(dep.room_id)payRoomAfterDeposit(dep);
+      if(dep.donate_to)donateAfterDeposit(dep);
       return {kind:"deposit-credited",deposit:dep.id};}
     return {kind:"unchanged"};
   }
@@ -187,7 +200,14 @@ function payRoomAfterDeposit(dep){
   catch(error){store.audit("wallet.deposit.room-kept",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
 }
 
-/** Valor do prêmio (texto livre "R$ 1.500,00") em centavos; sem número → null. */
+/** Pix da doa\u00e7\u00e3o caiu no saldo de quem doou: agora passa para quem recebe. Se n\u00e3o der, fica na carteira. */
+function donateAfterDeposit(dep){
+  try{const out=require("./doacoes").give(dep.discord_id,dep.donate_to,Number(dep.amount_cents),{depositId:dep.id});
+    store.audit("wallet.deposit.donated",dep.id,dep.discord_id,JSON.stringify({to:dep.donate_to,donation:out.id}));}
+  catch(error){store.audit("wallet.deposit.donation-kept",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
+}
+
+/** Valor do pr\u00eamio (texto livre "R$ 1.500,00") em centavos; sem número → null. */
 function prizeCents(text){
   const m=/(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?/.exec(String(text||""));
   if(!m||!/\d/.test(String(text||"")))return null;

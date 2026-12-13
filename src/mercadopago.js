@@ -78,13 +78,14 @@ async function checkoutOrder(product,orderRow){
 // Carteira (2026-12-03): depósito só por Pix (tira cartão e boleto; cartão tem estorno).
 function buildDepositPreference(dep){
   return {idempotencyKey:`wc-dep-pref-v1-${dep.id}`,body:{
-    items:[{id:`carteira-${dep.id}`,title:dep.room_id?"Inscrição de campeonato Black Hole":"Depósito na carteira Black Hole",description:"Saldo para campeonatos",currency_id:"BRL",quantity:1,
+    items:[{id:`carteira-${dep.id}`,title:dep.donate_to?"Doa\u00e7\u00e3o para jogador Black Hole":dep.room_id?"Inscri\u00e7\u00e3o de campeonato Black Hole":"Dep\u00f3sito na carteira Black Hole",description:"Saldo para campeonatos",currency_id:"BRL",quantity:1,
       unit_price:dep.amount_cents/100}],
     external_reference:`wc-dep-${dep.id}`,
     metadata:{deposit_id:String(dep.id)},
     payment_methods:{excluded_payment_types:[{id:"credit_card"},{id:"debit_card"},{id:"prepaid_card"},{id:"ticket"},{id:"atm"}],installments:1},
     notification_url:config.mpWebhookUrl || config.publicBaseUrl+"/webhooks/mercadopago",
-    back_urls:dep.room_id?{success:config.publicBaseUrl+"/sala/"+Number(dep.room_id),pending:config.publicBaseUrl+"/sala/"+Number(dep.room_id),failure:config.publicBaseUrl+"/sala/"+Number(dep.room_id)}
+    back_urls:dep.donate_to?{success:config.publicBaseUrl+"/perfil/"+encodeURIComponent(dep.donate_to)+"?doacao=ok",pending:config.publicBaseUrl+"/perfil/"+encodeURIComponent(dep.donate_to)+"?doacao=ok",failure:config.publicBaseUrl+"/perfil/"+encodeURIComponent(dep.donate_to)}
+      :dep.room_id?{success:config.publicBaseUrl+"/sala/"+Number(dep.room_id),pending:config.publicBaseUrl+"/sala/"+Number(dep.room_id),failure:config.publicBaseUrl+"/sala/"+Number(dep.room_id)}
       :{success:config.publicBaseUrl+"/?carteira=deposito",pending:config.publicBaseUrl+"/?carteira=deposito",failure:config.publicBaseUrl+"/?carteira=falha"},
     auto_return:"approved",statement_descriptor:"BLACK HOLE",
     expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:new Date(Date.now()+30*60000).toISOString()
