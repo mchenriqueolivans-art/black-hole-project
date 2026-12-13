@@ -42,7 +42,7 @@ function hidraHero(cta){
   const plans=HH.planTable();
   const p30=plans.find(p=>p.slug==="hermes-30-dias")||plans[0];
   const rate=p30?p30.rate:20;
-  const ex=p30?money(p30.commission*10):"";
+  const ex=p30?money(p30.commission*100):"";
   const min=money(referrals.MIN_WITHDRAWAL_CENTS);
   const ic=p=>`<i aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">${p}</svg></i>`;
   const perk=(icon,t,s)=>`<li>${ic(icon)}<span><b>${t}</b><small>${s}</small></span></li>`;
@@ -53,7 +53,7 @@ function hidraHero(cta){
       <p class="bh-aff-hero-lead">Sem pagar nada, sem estoque e sem vender cara a cara. O link trabalha 24 horas por dia: vendeu de madrugada, a comiss\u00e3o \u00e9 sua.</p>
       <p class="bh-aff-hero-quote">O dinheiro e a oportunidade chegam quando voc\u00ea mais precisa. Aqui eles come\u00e7am com um link.</p>
       <div class="bh-aff-hero-cta">${cta}<span class="bh-aff-hero-fast">Leva 1 minuto. Comece hoje.</span></div>
-      ${p30?`<p class="bh-aff-hero-ex">Exemplo: <b>10 vendas</b> do plano de 30 dias = <b>${h(ex)}</b> no seu saldo. <small>Exemplo de c\u00e1lculo, n\u00e3o \u00e9 promessa de ganho.</small></p>`:""}
+      ${p30?`<p class="bh-aff-hero-ex">Exemplo: <b>100 pessoas</b> compram o plano de 30 dias com o seu c\u00f3digo = <b>${h(ex)}</b> no seu saldo. <small>Exemplo de c\u00e1lculo, n\u00e3o \u00e9 promessa de ganho.</small></p>`:""}
     </div>
     <div class="bh-aff-hero-art" aria-hidden="true">
       <span class="bh-aff-hero-ring"></span><span class="bh-aff-hero-ring is-2"></span>
