@@ -58,7 +58,7 @@ test("launcher: navegador copiando o cabeçalho continua barrado",()=>com({LAUNC
 
 test("launcher: assinatura errada, de outra rota, velha ou com outra chave é barrada",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
   const p="/otimizador/baixar/arquivo";
-  for(const h of [cab("/hidra-core/baixar"),cab(p,{ts:Math.floor(Date.now()/1000)-600}),cab(p,{key:"z".repeat(40)}),"v1.1.2.3","lixo"]){
+  for(const h of [cab("/hidra-core/baixar"),cab(p,{ts:Math.floor(Date.now()/1000)-3600}),cab(p,{key:"z".repeat(40)}),"v1.1.2.3","lixo"]){
     const {done}=await run(req(p,{"x-blackhole-launcher":h}));
     assert.equal(done,true,h);
   }
@@ -104,4 +104,16 @@ test("launcher: versoes.json mostra a versão e o sha do instalador do launcher"
   const v=JSON.parse(res.body);
   assert.equal(v.launcher.version,"1.0.1");assert.equal(v.launcher.sha256,"a".repeat(64));assert.equal(v.launcher.sig,"A".repeat(86)+"==");
   assert.equal(typeof v.apps,"object");
+}));
+
+test("launcher: recusa diz o motivo (relógio, assinatura) e aceita relógio até 15 min fora",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
+  const p="/otimizador/baixar/arquivo";
+  const now=Math.floor(Date.now()/1000);
+  assert.equal(gate._test.doLauncher(req(p,{"x-blackhole-launcher":cab(p,{ts:now-600})}),p),true,"10 min atrasado passa");
+  const old=req(p,{"x-blackhole-launcher":cab(p,{ts:now-3600})});
+  const res=fakeRes();const heads={};res.writeHead=(c,h)=>{res.status=c;Object.assign(heads,h);};
+  const warn=console.warn;console.warn=()=>{};
+  await gate.handle(old,res,new URL("https://x"+p));
+  console.warn=warn;
+  assert.equal(res.status,403);assert.equal(heads["X-BlackHole-Motivo"],"relogio");
 }));

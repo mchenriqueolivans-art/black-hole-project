@@ -23,7 +23,7 @@ const {send,errorPage,headers,clientIp,ipKey,streamFiles}=require("./http-kit");
 const {createLimiter}=require("./rate-limit");
 
 const HEADER="x-blackhole-launcher";
-const JANELA=120; // segundos
+const JANELA=900; // segundos (15 min: relógio do PC um pouco errado não pode travar o download)
 // Rotas que entregam instalador (não as de atualização dos apps).
 const INSTALADORES=new Set(["/otimizador/baixar/arquivo","/hermes/baixar/arquivo","/otimizador/teste/baixar","/hermes/teste/baixar","/hidra-core/baixar","/hidra/arquivo"]);
 const usados=new Map(); // nonce -> expira (ms)
@@ -42,22 +42,25 @@ function iguais(a,b){
 function doNavegador(req){
   return Boolean(req.headers["sec-fetch-mode"]||req.headers["sec-fetch-site"]||req.headers["sec-fetch-dest"]);
 }
-/** true quando o pedido veio do launcher (assinatura certa, recente e não repetida). */
-function doLauncher(req,p,now=Date.now()){
-  if(doNavegador(req))return false;
+/** "" quando o pedido veio do launcher (assinatura certa, recente e não repetida); senão o motivo da recusa. */
+function motivoRecusa(req,p,now=Date.now()){
+  if(doNavegador(req))return "navegador";
   const key=chave();
-  if(!key)return false;
-  const m=/^v1\.(\d{9,11})\.([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/.exec(String(req.headers[HEADER]||""));
-  if(!m)return false;
+  if(!key)return "sem-chave";
+  const raw=String(req.headers[HEADER]||"");
+  if(!raw)return "sem-assinatura";
+  const m=/^v1\.(\d{9,11})\.([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/.exec(raw);
+  if(!m)return "formato";
   const [,ts,nonce,sig]=m;
-  if(Math.abs(now/1000-Number(ts))>JANELA)return false;
-  if(!iguais(sig,assinar(key,req.method,p,ts,nonce)))return false;
+  if(!iguais(sig,assinar(key,req.method,p,ts,nonce)))return "assinatura";
+  if(Math.abs(now/1000-Number(ts))>JANELA)return "relogio";
   for(const [n,exp] of usados)if(exp<now)usados.delete(n);
-  if(usados.has(nonce))return false;
+  if(usados.has(nonce))return "repetido";
   if(usados.size>20000)usados.clear();
   usados.set(nonce,now+JANELA*2000);
-  return true;
+  return "";
 }
+function doLauncher(req,p,now=Date.now()){return motivoRecusa(req,p,now)==="";}
 
 // ---- instalador do launcher (data/launcher/, fora do repositório) -----------------------------------------------
 // A Square aceita até 10 MB por arquivo: BLACK-HOLE-Setup.json {"version","size","parts":["BLACK-HOLE-Setup.exe.001",...]}
@@ -69,7 +72,7 @@ function setupFile(){
     if(fs.existsSync(index)){
       const m=JSON.parse(fs.readFileSync(index,"utf8"));
       const parts=Array.isArray(m.parts)?m.parts:[];
-      if(!parts.length||parts.length>64||!parts.every(n=>/^BLACK-HOLE-Setup\.exe\.\d{3}$/.test(String(n))))return null;
+      if(!parts.length||parts.length>64||!parts.every(n=>/^BLACK-HOLE-Setup(?:-\d{1,4}\.\d{1,4}\.\d{1,4})?\.exe\.\d{3}$/.test(String(n))))return null;
       const files=parts.map(n=>path.join(dir,n));
       if(!files.every(f=>fs.existsSync(f)))return null;
       const size=files.reduce((t,f)=>t+fs.statSync(f).size,0);
@@ -84,7 +87,7 @@ function setupFile(){
   }catch{return null;}
 }
 
-function paginaBaixeOLauncher(res,status,{bloqueado=false}={}){
+function paginaBaixeOLauncher(res,status,{bloqueado=false,motivo=""}={}){
   const c=require("../web/components");
   const {assetUrl}=require("./static-assets");
   const s=setupFile();
@@ -120,7 +123,7 @@ function paginaBaixeOLauncher(res,status,{bloqueado=false}={}){
   <p class="bhl-req">O launcher se atualiza sozinho. Os apps da BLACK HOLE só são instalados e abertos por ele.</p>
 </div>`;
   const html=c.page({title:"Launcher BLACK HOLE",description:"Baixe o launcher BLACK HOLE: HIDRA Optimizer, HIDRA CORE e HIDRA Ant Cheater num lugar só.",body,motion:false,styles:["launcher.css"]});
-  send(res,status,html);
+  send(res,status,html,undefined,motivo?{"X-BlackHole-Motivo":motivo}:{});
 }
 
 /*
@@ -169,8 +172,11 @@ async function handle(req,res,u){
     return true;
   }
   if(!ligado()||req.method!=="GET"||!INSTALADORES.has(p))return false;
-  if(doLauncher(req,p))return false; // segue para a rota de sempre (login, plano, cargo continuam valendo)
-  paginaBaixeOLauncher(res,403,{bloqueado:true});
+  const motivo=motivoRecusa(req,p);
+  if(!motivo)return false; // segue para a rota de sempre (login, plano, cargo continuam valendo)
+  // Pedido com cabeçalho do launcher e recusado: registra o motivo (sem dados da conta) e avisa o launcher.
+  if(req.headers[HEADER])console.warn("[LAUNCHER] download recusado:",motivo,p);
+  paginaBaixeOLauncher(res,403,{bloqueado:true,motivo});
   return true;
 }
 
