@@ -18,6 +18,7 @@ const {json,send,redirect,errorPage,readBody,clientIp,ipKey,headers,streamFiles}
 
 const pairLimiter=createLimiter({limit:10});        // por IP, por minuto
 const deviceLimiter=createLimiter({limit:120});     // por aparelho, por minuto
+const codeLimiter=createLimiter({limit:8});         // código do launcher: por conta, por minuto
 const DEVICE_ROUTES=new Set(["/api/ac/parear","/api/ac/politica","/api/ac/sinal","/api/ac/achados","/api/ac/print","/api/ac/sair","/api/ac/relatorio","/api/ac/arquivos","/api/ac/amostra","/api/ac/atualizacao"]);
 const ADMIN_ACTIONS=new Set(["/admin/hidra/limpar-jogador","/admin/hidra/regras/restaurar","/admin/hidra/pausar","/admin/hidra/limpar","/admin/hidra/assinatura","/admin/hidra/assinatura/remover","/admin/hidra/teclas","/admin/hidra/jogos","/admin/hidra/jogos/adicionar","/admin/hidra/jogos/remover","/admin/hidra/excecao","/admin/hidra/pc-teste","/admin/hidra/piloto","/admin/hidra/achado","/admin/hidra/comando","/admin/hidra/banir","/admin/hidra/desbanir","/admin/hidra/revogar","/admin/hidra/servidor","/admin/hidra/fila/liberar","/admin/hidra/veredito/limites","/admin/hidra/suspeito","/admin/hidra/teste-menu-todos","/admin/hidra/cofre/pedir","/admin/hidra/cofre/apagar","/admin/hidra/virustotal","/admin/hidra/cofre/familia"]);
 const ID=/^\d{16,22}$/;
@@ -206,8 +207,15 @@ async function handleMember(req,res,u,session){
   // Uma página só (dono, 2026-12-02): /hidra tem o botão Baixar, os passos e os PCs. Links antigos de download levam para ela.
   if(req.method==="GET"&&oldLink){redirect(res,"/hidra");return true;}
   if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/hidra"));return true;}
-  // Só quem tem o cargo do Discord baixa (dono, 2026-12-02).
-  if(!(await require("../hidra-acesso").podeBaixar(session.userId))){errorPage(res,403,"Você não tem acesso para baixar o Hidra AC.");return true;}
+  // Só quem tem o cargo do Discord baixa (dono, 2026-12-02). No launcher, o código da sala do campeonato também
+  // libera o arquivo (dono, 14 Dez): cabeçalho X-Hidra-Codigo, só desta conta, ainda válido; tentativas limitadas.
+  if(!(await require("../hidra-acesso").podeBaixar(session.userId))){
+    const raw=p==="/hidra/arquivo"?String(req.headers["x-hidra-codigo"]||""):"";
+    if(raw){
+      if(!codeLimiter.hit("u:"+session.userId).ok){send(res,429,"Muitas tentativas. Espere um minuto.",undefined,{"X-BlackHole-Motivo":"codigo-limite"});return true;}
+      if(!hidra.codeUnlocksDownload(session.userId,raw)){send(res,403,"Código inválido ou vencido.",undefined,{"X-BlackHole-Motivo":"codigo"});return true;}
+    }else{errorPage(res,403,"Você não tem acesso para baixar o Hidra AC.");return true;}
+  }
   if(req.method==="GET"&&p==="/hidra"){send(res,200,view.downloadPage({inst:installer(),ban:hidra.activeBan({discordId:session.userId}),colab:await require("../hidra-colab").pode(session.userId)}));return true;}
   // Download: só com login do Discord; cada download vai para a auditoria.
   if(p==="/hidra/arquivo"){

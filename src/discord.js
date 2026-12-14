@@ -235,7 +235,7 @@ function hidraDownloadPanel(baseUrl,inst) {
       {name:"Como funciona",value:"• Instale, conecte o PC à sua conta com o código do site e deixe aberto durante o campeonato\n• Liga sozinho os serviços do Windows que a telagem exige\n• Tira prints da tela só com o jogo aberto\n• Procura programas de cheat conhecidos e sinais de limpeza de última hora\n• Se atualiza sozinho"},
       {name:"O que ele não faz",value:"• Não lê a memória do jogo e não usa driver\n• Alerta não é banimento: a staff revisa antes de qualquer punição\n• Os prints ficam guardados por 7 dias"},
       {name:"Regra",value:"Em campeonato com o HIDRA, o app fica aberto do começo ao fim da partida. Fechar no meio fica registrado."},
-      {name:"Baixar",value:PASSOS_LAUNCHER("HIDRA Ant Cheater")+"Na sala do campeonato, clique em **Copiar código** e cole no app.\nWindows 10 e 11 (64 bits). Download liberado para a organização (ADM e cargo liberado).\n"+AJUDA}],
+      {name:"Baixar",value:"**1.** Clique em **Baixar o launcher BLACK HOLE** e instale.\n**2.** No launcher, entre com o seu Discord.\n**3.** Na sala do campeonato, clique em **Copiar código**.\n**4.** Na aba do **HIDRA Ant Cheater**, cole o código e clique em **LIBERAR**. O download começa na hora.\n**5.** Abra o app e cole o **mesmo código** para conectar o PC.\nO código vale 10 minutos. Windows 10 e 11 (64 bits).\n"+AJUDA}],
     botao:botaoLauncher(baseUrl)});
 }
 // Posta o painel uma vez e, nas próximas vezes, só edita a mesma mensagem (id guardado em hidra_settings).
@@ -517,10 +517,10 @@ ${config.publicBaseUrl}/torneio/${t.id}/pontuacao`});
 }
 async function handleButton(i) {
   const [kind,raw]=i.customId.split(":");
+  // Botões antigos (antes do launcher): qualquer pessoa recebe o link do launcher (dono, 14 Dez). Quem decide o
+  // download é o site dentro do launcher (plano no Optimizer, código da sala no Ant Cheater).
   if(kind==="hidra"&&raw==="baixar") {
-    const acesso=require("./hidra-acesso");
-    if(!(await acesso.podeBaixar(i.user.id))) return i.reply({...ephemeral,content:acesso.SEM_ACESSO});
-    return i.reply({...ephemeral,content:"✅ Acesso liberado. O Hidra AC é instalado pelo launcher BLACK HOLE.",components:[new ActionRowBuilder().addComponents(
+    return i.reply({...ephemeral,content:"O HIDRA Ant Cheater é instalado pelo launcher BLACK HOLE, com o código da sala do campeonato.",components:[new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/launcher`).setLabel("Baixar o launcher BLACK HOLE").setEmoji("⬇️"))]});
   }
   if(kind==="hidracore"&&raw==="baixar") {
@@ -528,8 +528,7 @@ async function handleButton(i) {
       new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/launcher`).setLabel("Baixar o launcher BLACK HOLE").setEmoji("⬇️"))]});
   }
   if(kind==="hermes"&&raw==="teste") {
-    if(!(await require("./hidra-acesso").podeBaixar(i.user.id))) return i.reply({...ephemeral,content:require("./hermes-teste").SEM_ACESSO});
-    return i.reply({...ephemeral,content:"✅ Acesso liberado. O HIDRA Optimizer é instalado pelo launcher BLACK HOLE.",components:[new ActionRowBuilder().addComponents(
+    return i.reply({...ephemeral,content:"O HIDRA Optimizer é instalado pelo launcher BLACK HOLE.",components:[new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/launcher`).setLabel("Baixar o launcher BLACK HOLE").setEmoji("⬇️"))]});
   }
   if(!["join","teams","ranking"].includes(kind)) return;

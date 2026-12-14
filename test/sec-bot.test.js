@@ -201,36 +201,27 @@ test("Hidra AC: painel de download do Discord confere o cargo antes de dar o lin
   const semInst=bot._test.hidraDownloadPanel("https://exemplo.test",null).embeds[0].toJSON();
   assert.equal(semInst.footer.text,"BLACK HOLE • blackholecup.com.br");
 });
-test("Hidra AC: botão de download só entrega o link para quem tem o cargo",async()=>{
+test("botões antigos de download: qualquer pessoa recebe só o link do launcher (dono, 14 Dez)",async()=>{
   const acesso=require("../src/hidra-acesso");
-  const clique=id=>{let resposta=null;return {i:{customId:"hidra:baixar",guildId:"x",user:{id},reply:async r=>{resposta=r;}},get:()=>resposta};};
   try{
-    acesso._teste.definir(()=>false);
-    let c=clique("1");await bot._test.handleButton(c.i);
-    assert.match(c.get().content,/não tem acesso para baixar/);
-    assert.equal(c.get().components,undefined,"sem cargo não recebe link");
-    acesso._teste.definir(()=>true);
-    c=clique("2");await bot._test.handleButton(c.i);
-    assert.match(c.get().components[0].toJSON().components[0].url,/\/launcher$/);
+    acesso._teste.definir(()=>false); // sem cargo
+    for(const customId of ["hidra:baixar","hermes:teste","hidracore:baixar"]){
+      let resposta=null;
+      await bot._test.handleButton({customId,guildId:"x",user:{id:"1"},reply:async r=>{resposta=r;}});
+      const links=resposta.components[0].toJSON().components;
+      assert.equal(links.length,1,customId);
+      assert.match(links[0].url,/\/launcher$/,customId);
+      assert.ok(resposta.flags,customId+": só a pessoa vê");
+    }
   }finally{acesso._teste.definir(null);}
 });
-test("Hermes teste: painel do canal do otimizador confere o cargo antes de dar o link",async()=>{
+test("Hermes teste: painel do canal do otimizador leva ao launcher",async()=>{
   const p=bot._test.hermesTestePanel("https://exemplo.test",{version:"1.0.0"});
   const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
   assert.equal(b.url,"https://exemplo.test/launcher");
   assert.match(e.image.url,/painel-optimizer\.webp\?v=/);assert.match(e.footer.text,/1\.0\.0/);
   assert.match(e.fields.map(f=>f.value).join(" "),/launcher BLACK HOLE/);
   assert.deepEqual(p.allowedMentions,{parse:[]});
-  const acesso=require("../src/hidra-acesso");
-  const clique=id=>{let resposta=null;return {i:{customId:"hermes:teste",guildId:"x",user:{id},reply:async r=>{resposta=r;}},get:()=>resposta};};
-  try{
-    acesso._teste.definir(()=>false);
-    let c=clique("1");await bot._test.handleButton(c.i);
-    assert.match(c.get().content,/não tem acesso/);assert.equal(c.get().components,undefined);
-    acesso._teste.definir(()=>true);
-    c=clique("2");await bot._test.handleButton(c.i);
-    assert.match(c.get().components[0].toJSON().components[0].url,/\/launcher$/);
-  }finally{acesso._teste.definir(null);}
 });
 test("Hermes teste: índice dos pedaços só vale com todos os pedaços e o tamanho certo",()=>{
   const fs=require("node:fs"),os=require("node:os"),path=require("node:path");

@@ -243,3 +243,60 @@ test("sem o cargo do Discord, /hidra e o arquivo dizem que não tem acesso",asyn
     assert.match(await r.text(),/não tem acesso para baixar o Hidra AC/);
   }
 });
+
+test("launcher: código da sala libera o arquivo para quem não tem cargo (só o próprio, válido e sem gastar)",async()=>{
+  const {installerDir}=require("../src/routes/hidra");
+  const dir=installerDir();fs.mkdirSync(dir,{recursive:true});
+  const whole=Buffer.alloc(500,7);
+  const up=require("../src/hidra-atualizacao");
+  const {publicKey,privateKey}=crypto.generateKeyPairSync("ec",{namedCurve:"P-256"});
+  up.setTestPublicKey(publicKey.export({type:"spki",format:"der"}).toString("base64"));
+  const index={version:"1.20.0",size:whole.length,sha256:crypto.createHash("sha256").update(whole).digest("hex"),parts:["HidraAC.exe.001"]};
+  index.sig=crypto.sign("sha256",Buffer.from(up.signedText(index)),{key:privateKey,dsaEncoding:"ieee-p1363"}).toString("base64");
+  fs.writeFileSync(path.join(dir,"HidraAC.exe.001"),whole);
+  fs.writeFileSync(path.join(dir,"HidraAC.json"),JSON.stringify(index));
+  const ac=require("../src/hidra-ac"),store=require("../src/store");
+  const sem=signIn(bloqueado,"SemCargo",false);
+  const outro="2222222222222222277";const sOutro=signIn(outro,"Outro",false);
+  const ban="2222222222222222288";
+  acesso._teste.definir(id=>![bloqueado,outro,ban].includes(id)); // nenhum dos três tem o cargo
+  const com=(who,code,url="/hidra/arquivo",method="GET")=>fetch(base+url,{method,redirect:"manual",headers:{Cookie:who.cookie,"X-Hidra-Codigo":code}});
+  try{
+    // Código de outra conta não serve.
+    const alheio=ac.createPairCode(ana).code;
+    let r=await com(sem,alheio);
+    assert.equal(r.status,403);assert.equal(r.headers.get("x-blackhole-motivo"),"codigo");
+    // Lixo e formato errado.
+    for(const lixo of ["AAAA-AAAA","x","' OR 1=1 --","A".repeat(500)]){
+      r=await com(sem,lixo);assert.equal(r.status,403,lixo);
+    }
+    // Código certo da própria conta: baixa, com espaço/traço/minúscula.
+    const meu=ac.createPairCode(bloqueado).code;
+    r=await com(sem,"  "+meu.toLowerCase()+" ");
+    assert.equal(r.status,200);
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(whole));
+    // Não gastou: o app ainda pareia com o mesmo código.
+    assert.equal(store.row("SELECT used_at FROM hidra_pair_codes WHERE discord_id=? ORDER BY created_at DESC LIMIT 1",bloqueado).used_at,null);
+    // O código não abre a página /hidra (só o arquivo do launcher).
+    r=await com(sem,meu,"/hidra");assert.equal(r.status,403);
+    // Sem login continua indo para o login.
+    r=await fetch(base+"/hidra/arquivo",{redirect:"manual",headers:{"X-Hidra-Codigo":meu}});
+    assert.equal(r.status,302);
+    // Vencido não serve.
+    store.run("UPDATE hidra_pair_codes SET expires_at=? WHERE discord_id=?",Date.now()-1,bloqueado);
+    r=await com(sem,meu);assert.equal(r.status,403);
+    // Usado (app já pareou) não serve.
+    const usado=ac.createPairCode(outro).code;
+    store.run("UPDATE hidra_pair_codes SET used_at=? WHERE discord_id=?",Date.now(),outro);
+    r=await com(sOutro,usado);assert.equal(r.status,403);
+    // Tentativas por conta: no limite vira 429.
+    let limite=false;
+    for(let i=0;i<12&&!limite;i++){r=await com(sOutro,"ZZZZ-ZZZZ");if(r.status===429)limite=true;}
+    assert.ok(limite,"tentativas demais travam por um minuto");
+    // Conta banida não baixa nem com código válido.
+    const sBan=signIn(ban,"Ban",false);
+    const codBan=ac.createPairCode(ban).code;
+    store.run("INSERT INTO hidra_bans(kind,discord_id,reason,created_by,created_at) VALUES('account',?,?,?,?)",ban,"teste",org,Date.now());
+    r=await com(sBan,codBan);assert.equal(r.status,403);
+  }finally{acesso._teste.definir(id=>id!==bloqueado);for(const f of ["HidraAC.exe.001","HidraAC.json"])fs.rmSync(path.join(dir,f));up.setTestPublicKey(null);}
+});

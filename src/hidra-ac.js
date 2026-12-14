@@ -364,6 +364,20 @@ function createPairCode(discordId,now=Date.now()){
   return {code:formatCode(code),expiresAt:now+CODE_MS};
 }
 
+/**
+ * Código da sala libera o download do anti-cheat no launcher (dono, 14 Dez 2026). Só vale o código desta conta,
+ * ainda não usado e dentro dos 10 min; não gasta o código (o app usa o mesmo para conectar). Conta banida: não.
+ */
+function codeUnlocksDownload(discordId,raw,now=Date.now()){
+  if(!ID.test(String(discordId||"")))return false;
+  const code=normalizeCode(raw);
+  if(!code)return false;
+  if(activeBan({discordId}))return false;
+  const row=store.row("SELECT 1 x FROM hidra_pair_codes WHERE code_hash=? AND discord_id=? AND used_at IS NULL AND expires_at>?",
+    sha256("code:"+code),String(discordId),now);
+  return Boolean(row);
+}
+
 /** POST /api/ac/parear: troca o código por um token de aparelho. */
 function pair(body,{ip="",now=Date.now()}={}){
   const code=normalizeCode(body?.code);
@@ -1662,7 +1676,7 @@ function purgeOld(now=Date.now()){
   return old.length;
 }
 
-module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,pair,authDevice,heartbeat,stop,addFindings,
+module.exports={HidraError,trustedPath,POLICY,policy,normalizeCode,versionAtLeast,createPairCode,codeUnlocksDownload,pair,authDevice,heartbeat,stop,addFindings,
   savePrint,printFile,readPrint,printsDir,accountName,devicesFor,revokeDevice,participants,liveBoard,findings,countOpenAlerts,decideFinding,requestCommand,menuTestAll,
   ban,liftBan,bans,activeBan,playerDetail,purgeOld,auditMidnight,lastMidnightBrt,isOnline,setNotifier,discordFail,discordDigest,NEVER_TRUSTED,MATCH_CODES,allGames,customGames,forgetCustomGames,gameNameOf,GAME_ID,isPaused,setPaused,pausedInfo,wipeCollected,wipePlayer,watchdog,officialBuilds,rememberBuilds,securityChecks,players,cleanPc,latestScreens,ONLINE_MS,PRINT_MAX_BYTES,
   startReview,stopReview,autoReview,AUTO_REVIEW_BY,reviewOf,inReview,scriptedShutdown,REVIEW_MS,REVIEW_COMMAND_MS,REVIEW_BAN_MS,JOURNAL_APP_VERSION,
