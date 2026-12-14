@@ -211,6 +211,12 @@ function imagemPainel(baseUrl,nome){
   if(!imgVersao.has(nome)){let v="";try{v=require("node:crypto").createHash("sha1").update(require("node:fs").readFileSync(require("node:path").join(__dirname,"..","web","images",nome))).digest("hex").slice(0,10);}catch{/* sem arquivo: sem versao */}imgVersao.set(nome,v);}
   const v=imgVersao.get(nome);return `${baseUrl}/images/${nome}${v?"?v="+v:""}`;
 }
+// Launcher obrigatório (dono, 14 Dez 2026): todo painel de download leva ao launcher BLACK HOLE (os apps só
+// baixam e abrem por ele). O site continua conferindo login, plano e cargo dentro do launcher.
+function botaoLauncher(baseUrl){
+  return new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${baseUrl}/launcher`).setLabel("Baixar o launcher BLACK HOLE").setEmoji("⬇️");
+}
+const PASSOS_LAUNCHER=(app)=>`**1.** Clique em **Baixar o launcher BLACK HOLE** e instale.\n**2.** No launcher, entre com o seu Discord.\n**3.** Abra a aba do **${app}** e clique em **BAIXAR**. Ele abre e se **atualiza sozinho** pelo launcher.\n`;
 function painelApresentacao(baseUrl,{cor,titulo,descricao,campos,imagem,simbolo,versao,botao}) {
   const embed=new EmbedBuilder().setColor(cor).setTitle(titulo).setDescription(descricao).addFields(campos)
     .setImage(imagemPainel(baseUrl,imagem)).setThumbnail(imagemPainel(baseUrl,simbolo))
@@ -229,9 +235,8 @@ function hidraDownloadPanel(baseUrl,inst) {
       {name:"Como funciona",value:"• Instale, conecte o PC à sua conta com o código do site e deixe aberto durante o campeonato\n• Liga sozinho os serviços do Windows que a telagem exige\n• Tira prints da tela só com o jogo aberto\n• Procura programas de cheat conhecidos e sinais de limpeza de última hora\n• Se atualiza sozinho"},
       {name:"O que ele não faz",value:"• Não lê a memória do jogo e não usa driver\n• Alerta não é banimento: a staff revisa antes de qualquer punição\n• Os prints ficam guardados por 7 dias"},
       {name:"Regra",value:"Em campeonato com o HIDRA, o app fica aberto do começo ao fim da partida. Fechar no meio fica registrado."},
-      {name:"Baixar",value:"**1.** Clique em **Baixar Hidra AC** e entre com o seu Discord.\n**2.** Instale e abra o app.\n**3.** Na sala do campeonato, clique em **Copiar código** e cole no app.\nWindows 10 e 11 (64 bits). Download liberado para a organização (ADM e cargo liberado).\n"+AJUDA}],
-    // Botão comum (não link): o bot confere o cargo antes de entregar o link (dono, 2026-12-02).
-    botao:new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hidra:baixar").setLabel("Baixar Hidra AC").setEmoji("⬇️")});
+      {name:"Baixar",value:PASSOS_LAUNCHER("HIDRA Ant Cheater")+"Na sala do campeonato, clique em **Copiar código** e cole no app.\nWindows 10 e 11 (64 bits). Download liberado para a organização (ADM e cargo liberado).\n"+AJUDA}],
+    botao:botaoLauncher(baseUrl)});
 }
 // Posta o painel uma vez e, nas próximas vezes, só edita a mesma mensagem (id guardado em hidra_settings).
 // Nunca lança: o bot não pode cair por causa do painel.
@@ -264,8 +269,8 @@ function hermesTestePanel(baseUrl,inst) {
       {name:"O que ele faz",value:"• **Dashboard em tempo real:** GPU, CPU, RAM, disco, temperatura e ping\n• **Otimização em 2 etapas**, com confirmação antes de cada mudança\n• **Diagnóstico** do PC com botão para corrigir o que encontrar\n• **Modo de Jogo:** prioridade para o jogo e menos coisa rodando por trás\n• **Relatório em PDF** do seu PC"},
       {name:"Seguro",value:"• Tudo que ele muda pode ser desfeito\n• Se atualiza sozinho\n• Licença ligada à sua conta do Discord (1 PC)"},
       {name:"Atenção",value:"É **proibido** usar o HIDRA Optimizer antes ou depois de campeonatos."},
-      {name:"Baixar a versão de teste",value:"A versão de teste mostra tudo do seu PC, mas **não altera nada** no Windows.\n**1.** Clique em **Baixar versão de teste** e entre com o seu Discord.\n**2.** Abra o arquivo. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.\n**3.** No app, clique em **Entrar com Discord** (precisa da liberação da organização).\n"+AJUDA}],
-    botao:new ButtonBuilder().setStyle(ButtonStyle.Primary).setCustomId("hermes:teste").setLabel("Baixar versão de teste").setEmoji("⬇️")});
+      {name:"Baixar",value:PASSOS_LAUNCHER("HIDRA Optimizer")+"Sem plano, o launcher mostra **ASSINAR** e libera o download quando o plano confirmar.\n"+AJUDA}],
+    botao:botaoLauncher(baseUrl)});
 }
 // HIDRA CORE (dono, 2026-12-12): painel de download no canal do HIDRA CORE, só para o cargo de download.
 function hidraCorePanel(baseUrl,inf) {
@@ -274,8 +279,8 @@ function hidraCorePanel(baseUrl,inf) {
     campos:[
       {name:"Para que serve",value:"• Transmitir a sua tela (com som e câmera) para a staff, por exemplo na telagem do campeonato\n• Suporte remoto: a staff ajuda direto no seu PC\n• Conexão por código de acesso, com chat e envio de arquivos na sala"},
       {name:"Você no controle",value:"• Ninguém entra sem você aceitar no seu PC\n• Você encerra a conexão quando quiser"},
-      {name:"Baixar",value:"**1.** Clique em **Baixar HIDRA CORE** e entre com o seu Discord.\n**2.** Abra o instalador. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.\n**3.** Pronto: o app se **atualiza sozinho** quando sair versão nova.\nWindows 10 e 11 (64 bits); pede administrador para abrir.\n"+AJUDA}],
-    botao:new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId("hidracore:baixar").setLabel("Baixar HIDRA CORE").setEmoji("⬇️")});
+      {name:"Baixar",value:PASSOS_LAUNCHER("HIDRA CORE")+"Windows 10 e 11 (64 bits); pede administrador para abrir.\n"+AJUDA}],
+    botao:botaoLauncher(baseUrl)});
 }
 async function syncHidraCorePanel() {
   if(!config.hidraCoreChannel||!config.publicBaseUrl||!client.isReady()) return false;
@@ -515,18 +520,18 @@ async function handleButton(i) {
   if(kind==="hidra"&&raw==="baixar") {
     const acesso=require("./hidra-acesso");
     if(!(await acesso.podeBaixar(i.user.id))) return i.reply({...ephemeral,content:acesso.SEM_ACESSO});
-    return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar o Hidra AC.",components:[new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/hidra`).setLabel("Baixar Hidra AC").setEmoji("⬇️"))]});
+    return i.reply({...ephemeral,content:"✅ Acesso liberado. O Hidra AC é instalado pelo launcher BLACK HOLE.",components:[new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/launcher`).setLabel("Baixar o launcher BLACK HOLE").setEmoji("⬇️"))]});
   }
   if(kind==="hidracore"&&raw==="baixar") {
     if(!(await require("./hidra-acesso").podeBaixar(i.user.id))) return i.reply({...ephemeral,content:require("./hidra-core").SEM_ACESSO});
-    return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar o HIDRA CORE.",components:[new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/hidra-core/baixar`).setLabel("Baixar HIDRA CORE").setEmoji("⬇️"))]});
+    return i.reply({...ephemeral,content:"✅ Acesso liberado. O HIDRA CORE é instalado pelo launcher BLACK HOLE.",components:[new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/launcher`).setLabel("Baixar o launcher BLACK HOLE").setEmoji("⬇️"))]});
   }
   if(kind==="hermes"&&raw==="teste") {
     if(!(await require("./hidra-acesso").podeBaixar(i.user.id))) return i.reply({...ephemeral,content:require("./hermes-teste").SEM_ACESSO});
-    return i.reply({...ephemeral,content:"✅ Acesso liberado. Clique abaixo para baixar a versão de teste do HIDRA Optimizer.",components:[new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/otimizador/teste/baixar`).setLabel("Baixar versão de teste").setEmoji("⬇️"))]});
+    return i.reply({...ephemeral,content:"✅ Acesso liberado. O HIDRA Optimizer é instalado pelo launcher BLACK HOLE.",components:[new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/launcher`).setLabel("Baixar o launcher BLACK HOLE").setEmoji("⬇️"))]});
   }
   if(!["join","teams","ranking"].includes(kind)) return;
   const t=store.tournamentInGuild(Number(raw),i.guildId);

@@ -39,6 +39,6 @@ test("hidra-core: recusa nome de pedaço estranho e corta download maior",async(
 test("hidra-core: painel do bot",()=>{
   const {_test}=require("../src/discord");
   const p=_test.hidraCorePanel("https://x",{version:"1.2.0"});
-  assert.equal(p.components[0].components[0].data.custom_id,"hidracore:baixar");
+  assert.equal(p.components[0].components[0].data.url,"https://x/launcher");
   assert.match(p.embeds[0].data.footer.text,/1\.2\.0/);
 });

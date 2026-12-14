@@ -193,8 +193,8 @@ test("(f) parseLocalDate recusa texto longo rápido e segue aceitando o formato 
 test("Hidra AC: painel de download do Discord confere o cargo antes de dar o link",()=>{
   const p=bot._test.hidraDownloadPanel("https://exemplo.test",{version:"1.9.0"});
   const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
-  assert.equal(b.custom_id,"hidra:baixar","o botão passa pelo bot (confere o cargo), não é link direto");assert.equal(b.url,undefined);
-  assert.equal(b.label,"Baixar Hidra AC");
+  // Launcher obrigatório (14 Dez 2026): o painel leva ao launcher; o site confere cargo dentro dele.
+  assert.equal(b.url,"https://exemplo.test/launcher");assert.equal(b.label,"Baixar o launcher BLACK HOLE");
   assert.match(e.image.url,/painel-anticheat\.webp\?v=/);assert.match(e.thumbnail.url,/painel-anticheat-simbolo\.webp\?v=/);
   assert.match(e.footer.text,/1\.9\.0/);
   assert.deepEqual(p.allowedMentions,{parse:[]});
@@ -211,15 +211,15 @@ test("Hidra AC: botão de download só entrega o link para quem tem o cargo",asy
     assert.equal(c.get().components,undefined,"sem cargo não recebe link");
     acesso._teste.definir(()=>true);
     c=clique("2");await bot._test.handleButton(c.i);
-    assert.match(c.get().components[0].toJSON().components[0].url,/\/hidra$/);
+    assert.match(c.get().components[0].toJSON().components[0].url,/\/launcher$/);
   }finally{acesso._teste.definir(null);}
 });
 test("Hermes teste: painel do canal do otimizador confere o cargo antes de dar o link",async()=>{
   const p=bot._test.hermesTestePanel("https://exemplo.test",{version:"1.0.0"});
   const e=p.embeds[0].toJSON(),b=p.components[0].toJSON().components[0];
-  assert.equal(b.custom_id,"hermes:teste");assert.equal(b.url,undefined,"botão comum: o bot confere o cargo");
+  assert.equal(b.url,"https://exemplo.test/launcher");
   assert.match(e.image.url,/painel-optimizer\.webp\?v=/);assert.match(e.footer.text,/1\.0\.0/);
-  assert.match(e.fields.map(f=>f.value).join(" "),/não altera nada/);
+  assert.match(e.fields.map(f=>f.value).join(" "),/launcher BLACK HOLE/);
   assert.deepEqual(p.allowedMentions,{parse:[]});
   const acesso=require("../src/hidra-acesso");
   const clique=id=>{let resposta=null;return {i:{customId:"hermes:teste",guildId:"x",user:{id},reply:async r=>{resposta=r;}},get:()=>resposta};};
@@ -229,7 +229,7 @@ test("Hermes teste: painel do canal do otimizador confere o cargo antes de dar o
     assert.match(c.get().content,/não tem acesso/);assert.equal(c.get().components,undefined);
     acesso._teste.definir(()=>true);
     c=clique("2");await bot._test.handleButton(c.i);
-    assert.match(c.get().components[0].toJSON().components[0].url,/\/otimizador\/teste\/baixar$/);
+    assert.match(c.get().components[0].toJSON().components[0].url,/\/launcher$/);
   }finally{acesso._teste.definir(null);}
 });
 test("Hermes teste: índice dos pedaços só vale com todos os pedaços e o tamanho certo",()=>{
