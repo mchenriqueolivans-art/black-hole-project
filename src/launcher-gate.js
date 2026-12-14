@@ -75,11 +75,12 @@ function setupFile(){
       const size=files.reduce((t,f)=>t+fs.statSync(f).size,0);
       const version=/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(String(m.version))?String(m.version):"";
       const sha256=/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):"";
-      return size===Number(m.size)&&size>0?{files,size,version,sha256}:null;
+      const sig=/^[A-Za-z0-9+/]{86}==$/.test(String(m.sig||""))?String(m.sig):""; // ECDSA P-256 (o launcher confere)
+      return size===Number(m.size)&&size>0?{files,size,version,sha256,sig}:null;
     }
     const file=path.join(dir,"BLACK-HOLE-Setup.exe");
     const st=fs.statSync(file);
-    return st.isFile()&&st.size>0?{files:[file],size:st.size,version:"",sha256:""}:null;
+    return st.isFile()&&st.size>0?{files:[file],size:st.size,version:"",sha256:"",sig:""}:null;
   }catch{return null;}
 }
 
@@ -102,7 +103,8 @@ function paginaBaixeOLauncher(res,status){
 async function versoes(){
   const out={launcher:null,apps:{}};
   const s=setupFile();
-  if(s&&s.version&&s.sha256)out.launcher={version:s.version,size:s.size,sha256:s.sha256,url:"/launcher/baixar"};
+  // Só oferece a versão assinada pelo dono (a chave privada fica no PC dele; o launcher confere com a pública).
+  if(s&&s.version&&s.sha256&&s.sig)out.launcher={version:s.version,size:s.size,sha256:s.sha256,sig:s.sig,url:"/launcher/baixar"};
   try{const p=require("./hermes-atualizacao").pkg();if(p?.version)out.apps.otimizador=String(p.version);}catch{}
   try{const i=await require("./hidra-core").info();if(i?.version)out.apps.core=String(i.version);}catch{}
   try{

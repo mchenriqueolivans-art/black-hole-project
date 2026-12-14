@@ -97,11 +97,11 @@ test("launcher: versoes.json mostra a versão e o sha do instalador do launcher"
   const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
   const base=fs.mkdtempSync(path.join(os.tmpdir(),"lv-")),dir=path.join(base,"launcher");fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir,"BLACK-HOLE-Setup.exe.001"),"abc");
-  fs.writeFileSync(path.join(dir,"BLACK-HOLE-Setup.json"),JSON.stringify({version:"1.0.1",size:3,sha256:"a".repeat(64),parts:["BLACK-HOLE-Setup.exe.001"]}));
+  fs.writeFileSync(path.join(dir,"BLACK-HOLE-Setup.json"),JSON.stringify({version:"1.0.1",size:3,sha256:"a".repeat(64),sig:"A".repeat(86)+"==",parts:["BLACK-HOLE-Setup.exe.001"]}));
   const old=process.env.DB_PATH;process.env.DB_PATH=path.join(base,"x.sqlite");
   const {res}=await run(req("/launcher/versoes.json"));
   if(old===undefined)delete process.env.DB_PATH;else process.env.DB_PATH=old;
   const v=JSON.parse(res.body);
-  assert.equal(v.launcher.version,"1.0.1");assert.equal(v.launcher.sha256,"a".repeat(64));
+  assert.equal(v.launcher.version,"1.0.1");assert.equal(v.launcher.sha256,"a".repeat(64));assert.equal(v.launcher.sig,"A".repeat(86)+"==");
   assert.equal(typeof v.apps,"object");
 }));
