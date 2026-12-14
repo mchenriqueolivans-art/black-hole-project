@@ -367,7 +367,10 @@
  *     [data-bh-off] (CSS em ui.css), então o hover/pausa próprios de cada tela seguem valendo.
  *  2. PC fraco (até 4 núcleos, até 4 GB, economia de dados ou quadros lentos medidos no
  *     próprio navegador) ganha html.bh-lite: o vidro perde só o desfoque do fundo, que é
- *     o efeito mais caro para a placa de vídeo. Cores, animações e funções ficam iguais.
+ *     o efeito mais caro para a placa de v\u00eddeo. Cores, anima\u00e7\u00f5es e fun\u00e7\u00f5es ficam iguais.
+ *  3. PC forte (dono, 14 Dez 2026: "se o PC for bom, arrocha no gr\u00e1fico"): 8+ n\u00facleos, 8 GB+, mouse e tela
+ *     grande ganham html.bh-max: buraco negro em resolu\u00e7\u00e3o cheia e mais part\u00edculas. Se a medi\u00e7\u00e3o de
+ *     quadros mostrar que n\u00e3o aguenta, o bh-max sai e o site lembra por 7 dias.
  */
 (function(){
   "use strict";
@@ -380,6 +383,12 @@
     if(saved&&Date.now()-Number(saved)<7*864e5)lite();
   }catch(e){}
   if((nav.hardwareConcurrency&&nav.hardwareConcurrency<=4)||(nav.deviceMemory&&nav.deviceMemory<=4)||(nav.connection&&nav.connection.saveData))lite();
+  // ---- 3. PC forte ------------------------------------------------------------
+  var MAXKEY="bh-max-off-v1",maxOff=false;
+  try{var off=localStorage.getItem(MAXKEY);maxOff=Boolean(off&&Date.now()-Number(off)<7*864e5);}catch(e){}
+  var fine=window.matchMedia&&window.matchMedia("(pointer:fine)").matches;
+  if(!maxOff&&!root.classList.contains("bh-lite")&&(nav.hardwareConcurrency||0)>=8&&(!nav.deviceMemory||nav.deviceMemory>=8)&&fine&&Math.min(screen.width,window.innerWidth)>=1024)
+    root.classList.add("bh-max");
   if(!root.classList.contains("bh-lite")&&window.requestAnimationFrame){
     // Mede ~2 s de quadros depois de a página assentar; abaixo de ~35 quadros/s liga a economia
     // e lembra por 7 dias. Aba escondida não conta (o navegador segura os quadros).
@@ -389,7 +398,9 @@
       if(prev){var d=t-prev;if(d<250){sum+=d;n++;}}
       prev=t;
       if(n<120)return requestAnimationFrame(step);
-      if(sum/n>28.5){lite();try{localStorage.setItem(KEY,String(Date.now()));}catch(e){}}
+      if(sum/n>28.5){root.classList.remove("bh-max");lite();try{localStorage.setItem(KEY,String(Date.now()));}catch(e){}}
+      // M\u00e1ximo que n\u00e3o segura ~50 quadros/s volta ao normal (na pr\u00f3xima p\u00e1gina) e lembra por 7 dias.
+      else if(sum/n>20&&root.classList.contains("bh-max")){try{localStorage.setItem(MAXKEY,String(Date.now()));}catch(e){}}
     };
     setTimeout(function(){requestAnimationFrame(step);},1500);
   }

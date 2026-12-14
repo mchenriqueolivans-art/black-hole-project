@@ -80,9 +80,17 @@ function hidraBioPage(session,{error="",saved=false}={}){
         </section>
         <section class="bh-hxb-box">
           <h2>Suas redes</h2>
+          ${(()=>{
+            // Pedido de jogador (dono, 14 Dez 2026): as redes j\u00e1 v\u00eam do perfil (s\u00e3o as mesmas). Se a pessoa j\u00e1 tem,
+            // mostra o que foi puxado e recolhe os campos em "Editar redes"; sem nenhuma, fica o formul\u00e1rio aberto.
+            const found=NETS.filter(([k])=>soc[k]).map(([,l])=>l).concat(ex.url?[ex.name||"Extra"]:[]);
+            return found.length?`<p class="bh-hxb-pulled"><b>Puxamos as redes do seu perfil.</b> ${found.map(x=>`<span>${h(x)}</span>`).join("")}<small>O que voc\u00ea mudar aqui muda no perfil tamb\u00e9m, e o HIDRA fica sempre no topo.</small></p>
+          <details class="bh-hxb-edit"><summary>Editar redes</summary>`:"";
+          })()}
           <div class="bh-hxb-nets">${nets}</div>
           <div class="bh-hxb-field"><label for="hxb-exn">Extra <small>Kick, X, site...</small></label><div class="bh-hxb-row"><input class="bh-input" id="hxb-exn" name="social_extra_name" maxlength="24" value="${h(ex.name||"")}" placeholder="Nome (ex.: Kick)"><input class="bh-input" name="social_extra_url" type="url" inputmode="url" maxlength="300" value="${h(ex.url||"")}" placeholder="https://..." aria-label="Link extra"></div></div>
           <small class="bh-hxb-hint">S\u00f3 links https. Deixe em branco para esconder a rede.</small>
+          ${NETS.some(([k])=>soc[k])||ex.url?"</details>":""}
         </section>
         <section class="bh-hxb-box">
           <h2>Links extras <small>at\u00e9 ${hubData.MAX_LINKS}</small></h2>

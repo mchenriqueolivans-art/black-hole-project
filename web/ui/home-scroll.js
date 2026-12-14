@@ -101,7 +101,9 @@
     // coberto. Só sorteia de novo quando muda o layout (quantidade diferente).
     if(parts.length&&dustWide===wide)return;
     dustWide=wide;
-    var n=wide?1300:480,i,u;
+    // Quantidade pelo n\u00edvel do PC (bh-lite / normal / bh-max, ver ui/interactions.js).
+    var lv=document.documentElement.classList.contains("bh-lite")?.55:document.documentElement.classList.contains("bh-max")?1.5:1;
+    var n=Math.round((wide?1300:480)*lv),i,u;
     parts=[];falls=[];
     for(i=0;i<n;i++){
       u=Math.pow(Math.random(),1.75);
@@ -109,7 +111,7 @@
       parts.push({a:Math.random()*TAU,r:r,w:.55/Math.pow(r,1.5),z:(Math.random()-.5)*.07,
         b:.3+Math.random()*.7,c:u<.2?0:u<.5?1:u<.8?2:3});
     }
-    for(i=0;i<(wide?170:70);i++)falls.push({g:Math.random()*TAU,d:Math.random(),z:Math.random()});
+    for(i=0;i<Math.round((wide?170:70)*lv);i++)falls.push({g:Math.random()*TAU,d:Math.random(),z:Math.random()});
   }
   function dustDraw(dt){
     dctx.setTransform(ddpr,0,0,ddpr,0,0);

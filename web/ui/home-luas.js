@@ -51,33 +51,47 @@
   }
   // Tela larga: posições no quadro de referência 1440 x 810 (o mesmo do layout aprovado).
   var WIDE={
-    // 3 cap\u00edtulos (dono, 14 Dez 2026): Optimizer, CORE e Clipador, um de cada vez no centro.
+    // 4 cap\u00edtulos (dono, 14 Dez 2026): Optimizer, Ant Cheater, CORE e Clipador, um de cada vez no centro.
     moons:[
-      {x:[[0,700],[.2,1080],[.38,1080],[.56,1330]],y:[[0,470],[.2,470],[.38,470],[.56,140]],s:[[0,50],[.2,190],[.38,190],[.56,50]]},
-      {x:[[0,420],[.38,420],[.56,1080],[.7,1080],[.88,1180]],y:[[0,690],[.38,690],[.56,470],[.7,470],[.88,110]],s:[[0,40],[.38,40],[.56,190],[.7,190],[.88,44]]},
-      {x:[[0,230],[.7,230],[.9,1080]],y:[[0,760],[.7,760],[.9,470]],s:[[0,32],[.7,32],[.9,190]]}
+      {x:[[0,700],[.14,1080],[.28,1080],[.42,1330]],y:[[0,470],[.14,470],[.28,470],[.42,140]],s:[[0,50],[.14,190],[.28,190],[.42,50]]},
+      {x:[[0,420],[.28,420],[.42,1080],[.52,1080],[.66,1180]],y:[[0,690],[.28,690],[.42,470],[.52,470],[.66,110]],s:[[0,40],[.28,40],[.42,190],[.52,190],[.66,44]]},
+      {x:[[0,250],[.52,250],[.66,1080],[.76,1080],[.9,1040]],y:[[0,750],[.52,750],[.66,470],[.76,470],[.9,80]],s:[[0,32],[.52,32],[.66,190],[.76,190],[.9,40]]},
+      {x:[[0,110],[.76,110],[.92,1080]],y:[[0,780],[.76,780],[.92,470]],s:[[0,28],[.76,28],[.92,190]]}
     ],
-    show:[[[.13,0],[.22,1],[.38,1],[.45,0]],[[.5,0],[.58,1],[.7,1],[.77,0]],[[.84,0],[.93,1]]]
+    show:[[[.08,0],[.15,1],[.28,1],[.34,0]],[[.37,0],[.43,1],[.52,1],[.58,0]],[[.61,0],[.67,1],[.76,1],[.82,0]],[[.87,0],[.94,1]]]
   };
   // Celular: frações da tela; a lua ativa fica no meio e o card logo abaixo.
   var NARROW={
     moons:[
-      {x:[[0,.78],[.2,.5],[.38,.5],[.56,.88]],y:[[0,.62],[.2,.34],[.38,.34],[.56,.16]],s:[[0,.14],[.2,.4],[.38,.4],[.56,.12]]},
-      {x:[[0,.2],[.38,.2],[.56,.5],[.7,.5],[.88,.12]],y:[[0,.8],[.38,.8],[.56,.34],[.7,.34],[.88,.14]],s:[[0,.12],[.38,.12],[.56,.4],[.7,.4],[.88,.1]]},
-      {x:[[0,.5],[.7,.5],[.9,.5]],y:[[0,.93],[.7,.93],[.9,.34]],s:[[0,.09],[.7,.09],[.9,.4]]}
+      {x:[[0,.78],[.14,.5],[.28,.5],[.42,.88]],y:[[0,.62],[.14,.34],[.28,.34],[.42,.16]],s:[[0,.14],[.14,.4],[.28,.4],[.42,.12]]},
+      {x:[[0,.2],[.28,.2],[.42,.5],[.52,.5],[.66,.12]],y:[[0,.8],[.28,.8],[.42,.34],[.52,.34],[.66,.14]],s:[[0,.12],[.28,.12],[.42,.4],[.52,.4],[.66,.1]]},
+      {x:[[0,.5],[.52,.5],[.66,.5],[.76,.5],[.9,.7]],y:[[0,.93],[.52,.93],[.66,.34],[.76,.34],[.9,.1]],s:[[0,.09],[.52,.09],[.66,.4],[.76,.4],[.9,.09]]},
+      {x:[[0,.82],[.76,.82],[.92,.5]],y:[[0,.93],[.76,.93],[.92,.34]],s:[[0,.08],[.76,.08],[.92,.4]]}
     ],
     show:WIDE.show
   };
 
   function st(el,k,v){var c=el.__bhSt||(el.__bhSt={});if(c[k]!==v){c[k]=v;el.style[k]=v;}}
+  // Medidas do layout (14 Dez): lidas só quando algo muda de tamanho (resize, load, fontes, ResizeObserver),
+  // não em todo quadro. O quadro só redesenha quando a rolagem, a tela ou o centro do buraco negro mudam.
+  var secTop=0,secH=0,cardW=[],cardH=[],lastKey=null;
+  function measure(){
+    secTop=sec.getBoundingClientRect().top+window.scrollY;secH=sec.offsetHeight;
+    for(var i=0;i<cards.length;i++){cardW[i]=cards[i].offsetWidth;cardH[i]=cards[i].offsetHeight;}
+    lastKey=null;
+  }
   function frame(){
     requestAnimationFrame(frame);
     var W=window.innerWidth,H=window.innerHeight||1;
-    var r=sec.getBoundingClientRect();
+    var top=secTop-window.scrollY,r={top:top,bottom:top+secH};
     if(r.bottom<-50||r.top>H+50)return;           // fora da tela: não faz nada
-    var span=sec.offsetHeight-H;
+    var span=secH-H;
     var p=span>0?clamp(-r.top/span):0;
     var wide=W>=900,T=wide?WIDE:NARROW;
+    var vs0=hole&&hole.voidStage;
+    var key=W+"|"+H+"|"+r.top.toFixed(2)+"|"+(vs0?(+vs0.x).toFixed(5)+","+(+vs0.y).toFixed(5):"-");
+    if(key===lastKey)return;                      // nada mudou desde o último quadro: o desenho seria o mesmo
+    lastKey=key;
     var kx=W/1440,ky=H/810,ks=Math.min(kx,ky),side=Math.min(W,H);
 
     // Cada lua deixa um rastro de luz pelo caminho que acabou de fazer.
@@ -124,7 +138,7 @@
 
       var o=K(T.show[i],p),card=cards[i];
       if(card){
-        var cw=card.offsetWidth,ch=card.offsetHeight,cx,cy;
+        var cw=cardW[i],ch=cardH[i],cx,cy;
         if(wide){cx=Math.max(16,x-s/2-56*ks-cw);cy=y-ch/2;}
         else{cx=(W-cw)/2;cy=Math.min(H-ch-16,y+s/2+20);}
         st(card,"transform","translate3d("+cx.toFixed(1)+"px,"+(cy+(1-o)*24).toFixed(1)+"px,0)");
@@ -150,5 +164,13 @@
     if(bar)st(bar,"transform","scaleY("+p.toFixed(4)+")");
   }
   sec.classList.add("is-on");
+  measure();
+  window.addEventListener("resize",measure);
+  window.addEventListener("load",measure);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(measure);
+  if(window.ResizeObserver){
+    var ro=new ResizeObserver(function(){measure();});
+    ro.observe(document.body);ro.observe(sec);cards.forEach(function(c){ro.observe(c);});
+  }
   requestAnimationFrame(frame);
 })();

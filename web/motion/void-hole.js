@@ -357,7 +357,7 @@ function mountGL(container){
   // 1920×977 a .8 ≈ 7 ms/quadro; a qualidade adaptativa baixa se a máquina sofrer.
   // Resolução interna em px do APARELHO (até 1,5x): em telas com escala 125–150% o
   // desenho sai nítido em vez de esticado. A qualidade adaptativa baixa se precisar.
-  let W=1,H=1,spot={cx:0,cy:0,R:1},scale=Math.min(window.devicePixelRatio||1,document.documentElement.classList.contains("bh-lite")?1:1.5);
+  let W=1,H=1,spot={cx:0,cy:0,R:1},scale=Math.min(window.devicePixelRatio||1,document.documentElement.classList.contains("bh-lite")?1:document.documentElement.classList.contains("bh-max")?2:1.5);
   let running=false,raf=0,last=0,clock=0,fade=0,frames=0,acc=0,dead=false;
   let boost=0,boostTarget=0,dive=null;
 
@@ -613,7 +613,8 @@ function mount2D(container){
   function seed(){
     const area=W*H;
     // densidade pelo tamanho do disco (não da tela): o anel fica contínuo em qualquer escala
-    const nDisk=Math.round(Math.min(3400,Math.max(1500,R*R*.5)));
+    const q=document.documentElement.classList.contains("bh-lite")?.6:document.documentElement.classList.contains("bh-max")?1.4:1;
+    const nDisk=Math.round(Math.min(3400,Math.max(1500,R*R*.5))*q);
     const nHalo=Math.round(nDisk*.5);
     const nStars=Math.round(Math.min(380,Math.max(120,area/5200)));
     disk=[];halo=[];stars=[];
@@ -640,7 +641,7 @@ function mount2D(container){
   function layout(){
     const rect=container.getBoundingClientRect();
     W=Math.max(1,rect.width);H=Math.max(1,rect.height);
-    dpr=Math.min(window.devicePixelRatio||1,document.documentElement.classList.contains("bh-lite")?1.25:1.75);
+    dpr=Math.min(window.devicePixelRatio||1,document.documentElement.classList.contains("bh-lite")?1.25:document.documentElement.classList.contains("bh-max")?2:1.75);
     const rw=Math.round(W*dpr),rh=Math.round(H*dpr);
     ({cx,cy,R}=place(container,rect));
     if(rw===lastW&&rh===lastH)return;   // mesmo tamanho: mantém canvas e partículas

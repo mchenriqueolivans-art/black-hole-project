@@ -106,10 +106,12 @@ function hermesBanner({heading="h2",lazy=true,actions=null}={}){
 const LUAS=[
   {id:"hermes",n:"Capítulo 01",name:"HIDRA Optimizer",title:'HIDRA <span>Optimizer</span>',img:"images/hermes-logo.webp",
     tag:"Lançamento",text:"<strong>+FPS estável</strong>, menos travadas e ajustes reversíveis.",cta:"Conhecer o HIDRA",href:"/otimizador"},
-  // Dono, 14 Dez 2026: sai o Anti Cheater (logo antiga); entram o HIDRA CORE e o Clipador (logo do HIDRA de cabe\u00e7a para baixo, azul, at\u00e9 ter a pr\u00f3pria).
-  {id:"core",n:"Capítulo 02",name:"HIDRA CORE",title:'HIDRA <span>CORE</span>',img:"images/painel-core-simbolo.webp",free:true,
+  // Dono, 14 Dez 2026: Anti Cheater com a logo nova (drag\u00e3o roxo); entram o HIDRA CORE e o Clipador (logo do HIDRA de cabe\u00e7a para baixo, azul, at\u00e9 ter a pr\u00f3pria).
+  {id:"hidra",n:"Cap\u00edtulo 02",name:"HIDRA Ant Cheater",title:'HIDRA <span>Ant Cheater</span>',img:"images/hidra-ac-dragao.webp",free:true,
+    tag:"Gr\u00e1tis nos campeonatos",text:"Jogue contra quem joga limpo.",cta:"Baixar pelo launcher",href:"/launcher"},
+  {id:"core",n:"Cap\u00edtulo 03",name:"HIDRA CORE",title:'HIDRA <span>CORE</span>',img:"images/painel-core-simbolo.webp",free:true,
     tag:"Transmiss\u00e3o de tela",text:"<strong>Sua tela ao vivo</strong> para a organiza\u00e7\u00e3o, leve e sem travar o jogo.",cta:"Baixar pelo launcher",href:"/launcher"},
-  {id:"clip",n:"Capítulo 03",name:"HIDRA Clipador",title:'HIDRA <span>Clipador</span>',img:"images/hermes-logo.webp",free:true,
+  {id:"clip",n:"Cap\u00edtulo 04",name:"HIDRA Clipador",title:'HIDRA <span>Clipador</span>',img:"images/hermes-logo.webp",free:true,
     tag:"Em breve",text:"<strong>Clipes da live</strong>: v\u00eddeos e momentos salvos na hora.",cta:"Em breve no launcher",href:"/launcher"}
 ];
 function luas(){
@@ -118,7 +120,7 @@ function luas(){
     <div class="bh-luas-list">${LUAS.map((l,i)=>`<div class="bh-luas-item bh-luas-item--${l.id}">
       <a class="bh-luas-moon" href="${l.href}" data-luas-moon="${i}" tabindex="-1" aria-hidden="true"><img src="${assetUrl(l.img)}" alt="" width="440" height="440" loading="lazy" decoding="async"></a>
       <article class="bh-luas-card${l.free?" is-free":""}" data-luas-card="${i}">
-        <span class="bh-luas-tag"><i aria-hidden="true"></i>${h(l.tag)}</span>
+        <span class="bh-luas-tags"><span class="bh-luas-tag"><i aria-hidden="true"></i>${h(l.tag)}</span>${l.free?'<span class="bh-luas-free">GR\u00c1TIS</span>':""}</span>
         <h3 class="bh-luas-title">${l.title}</h3>
         <p>${l.text}</p>
         <a class="bh-luas-btn" href="${l.href}">${h(l.cta)}</a>

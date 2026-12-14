@@ -138,6 +138,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/caixas.js":JS, // Loja · Pacotes e caixas (demonstração, 2026-12-07)
   "login-gateway.css":CSS,
   "images/loja-singularidade.webp":"image/webp",
+  "images/hidra-ac-dragao.webp":"image/webp",
   // Arte dos módulos Campeonatos e Guildas (mesma em todos os jogos; dono, 2026-12-11).
   "images/modulo-campeonatos.webp":"image/webp",
   "images/modulo-guildas.webp":"image/webp",
