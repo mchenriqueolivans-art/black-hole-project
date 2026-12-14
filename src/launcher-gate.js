@@ -19,7 +19,7 @@
 const crypto=require("node:crypto");
 const fs=require("node:fs");
 const path=require("node:path");
-const {send,errorPage,headers,clientIp,ipKey}=require("./http-kit");
+const {send,errorPage,headers,clientIp,ipKey,streamFiles}=require("./http-kit");
 const {createLimiter}=require("./rate-limit");
 
 const HEADER="x-blackhole-launcher";
@@ -59,11 +59,26 @@ function doLauncher(req,p,now=Date.now()){
   return true;
 }
 
-// ---- instalador do launcher (data/launcher/BLACK-HOLE-Setup.exe, fora do repositório) -------------------------
+// ---- instalador do launcher (data/launcher/, fora do repositório) -----------------------------------------------
+// A Square aceita até 10 MB por arquivo: BLACK-HOLE-Setup.json {"version","size","parts":["BLACK-HOLE-Setup.exe.001",...]}
+// + os pedaços; ou o BLACK-HOLE-Setup.exe inteiro. O índice só vale se todos os pedaços existem e a soma bate com "size".
 function setupFile(){
   const dir=path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"launcher");
-  const file=path.join(dir,"BLACK-HOLE-Setup.exe");
-  try{const st=fs.statSync(file);return st.isFile()&&st.size>0?{file,size:st.size}:null;}catch{return null;}
+  try{
+    const index=path.join(dir,"BLACK-HOLE-Setup.json");
+    if(fs.existsSync(index)){
+      const m=JSON.parse(fs.readFileSync(index,"utf8"));
+      const parts=Array.isArray(m.parts)?m.parts:[];
+      if(!parts.length||parts.length>64||!parts.every(n=>/^BLACK-HOLE-Setup\.exe\.\d{3}$/.test(String(n))))return null;
+      const files=parts.map(n=>path.join(dir,n));
+      if(!files.every(f=>fs.existsSync(f)))return null;
+      const size=files.reduce((t,f)=>t+fs.statSync(f).size,0);
+      return size===Number(m.size)&&size>0?{files,size}:null;
+    }
+    const file=path.join(dir,"BLACK-HOLE-Setup.exe");
+    const st=fs.statSync(file);
+    return st.isFile()&&st.size>0?{files:[file],size:st.size}:null;
+  }catch{return null;}
 }
 
 function paginaBaixeOLauncher(res,status){
@@ -93,7 +108,7 @@ async function handle(req,res,u){
     const ip=ipKey(clientIp(req,require("./config").trustProxy))||"x";
     if(!setupLimiter.hit("launcher-setup:"+ip).ok){errorPage(res,429,"Muitos downloads seguidos. Espere um minuto.");return true;}
     res.writeHead(200,h);
-    fs.createReadStream(s.file).on("error",()=>res.destroy()).pipe(res);
+    await streamFiles(res,s.files,"[LAUNCHER] download:");
     return true;
   }
   if(!ligado()||req.method!=="GET"||!INSTALADORES.has(p))return false;

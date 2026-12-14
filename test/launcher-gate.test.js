@@ -79,3 +79,16 @@ test("launcher: /launcher abre para todos e /launcher/baixar avisa quando não h
   if(old===undefined)delete process.env.DB_PATH;else process.env.DB_PATH=old;
   assert.equal(s.res.status,503);
 }));
+
+test("launcher: /launcher/baixar junta os pedaços em ordem",()=>com({LAUNCHER_OBRIGATORIO:"off"},async()=>{
+  const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
+  const base=fs.mkdtempSync(path.join(os.tmpdir(),"lg-")),dir=path.join(base,"launcher");fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir,"BLACK-HOLE-Setup.exe.001"),"abc");fs.writeFileSync(path.join(dir,"BLACK-HOLE-Setup.exe.002"),"de");
+  fs.writeFileSync(path.join(dir,"BLACK-HOLE-Setup.json"),JSON.stringify({version:"1.0.0",size:5,parts:["BLACK-HOLE-Setup.exe.001","BLACK-HOLE-Setup.exe.002"]}));
+  const old=process.env.DB_PATH;process.env.DB_PATH=path.join(base,"x.sqlite");
+  const {PassThrough}=require("node:stream");
+  const res=new PassThrough();let status=0,out="";res.writeHead=c=>{status=c;};res.on("data",c=>{out+=c;});
+  await gate.handle({method:"GET",headers:{},url:"/launcher/baixar",socket:{remoteAddress:"1.2.3.4"}},res,new URL("https://x/launcher/baixar"));
+  if(old===undefined)delete process.env.DB_PATH;else process.env.DB_PATH=old;
+  assert.equal(status,200);assert.equal(out,"abcde");
+}));
