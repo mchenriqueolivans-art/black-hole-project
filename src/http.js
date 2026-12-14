@@ -110,6 +110,8 @@ async function route(req,res,u,current) {
   const isGuildAjax=u.pathname.startsWith("/guildas/")&&String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
   // Cofre (endereço secreto): antes de tudo, para que visitante e conta sem permissão vejam o 404 comum.
   if(await cofreRoutes.handle(req,res,u,current)) return;
+  // Launcher obrigatório (13 Dez 2026): instalador dos apps só sai para o launcher; /launcher e /launcher/baixar.
+  if(await require("./launcher-gate").handle(req,res,u)) return;
   // Hermes Optimizer: /hermes/entrar leva quem não está logado direto ao Discord (sem a tela de login) e volta.
   if(await hermesRoutes.handleMember(req,res,u,current)) return;
   // HIDRA CORE: download pelo painel do bot (login + cargo de download).

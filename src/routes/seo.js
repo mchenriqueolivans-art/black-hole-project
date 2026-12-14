@@ -11,7 +11,7 @@ const {send}=require("../http-kit");
 
 const PUBLIC_PAGES=["/","/otimizador","/otimizador/baixar","/otimizador/termos","/campeonatos","/loja","/guildas","/ranking"];
 // Áreas de conta, ação e ferramenta: não servem ao Google (e quase todas pedem login).
-const DISALLOW=["/admin","/api/","/entrar","/minha-conta","/hermes/entrar","/hermes/baixar/arquivo","/hermes/teste/","/otimizador/entrar","/otimizador/baixar/arquivo","/otimizador/teste/","/overlay/","/c/"];
+const DISALLOW=["/admin","/api/","/entrar","/minha-conta","/hermes/entrar","/hermes/baixar/arquivo","/hermes/teste/","/otimizador/entrar","/otimizador/baixar/arquivo","/otimizador/teste/","/overlay/","/c/","/launcher/baixar"];
 const CACHE={"Cache-Control":"public, max-age=3600"};
 const base=()=>String(config.publicBaseUrl||"").replace(/\/+$/,"");
 const xml=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");

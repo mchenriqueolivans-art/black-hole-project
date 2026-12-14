@@ -1,0 +1,81 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert");
+const crypto=require("node:crypto");
+const gate=require("../src/launcher-gate");
+
+const KEY="k".repeat(40);
+function fakeRes(){
+  return {status:0,body:"",writeHead(c){this.status=c;},setHeader(){},end(b){if(b)this.body+=String(b);},write(b){this.body+=String(b);return true;}};
+}
+function req(p,h={},method="GET"){return {method,headers:h,url:p};}
+function cab(p,{ts=Math.floor(Date.now()/1000),nonce=crypto.randomBytes(16).toString("base64url"),key=KEY,method="GET"}={}){
+  return "v1."+ts+"."+nonce+"."+gate._test.assinar(key,method,p,ts,nonce);
+}
+async function run(r){const res=fakeRes();const done=await gate.handle(r,res,new URL("https://x"+r.url));return {done,res};}
+
+function com(env,fn){
+  const old={o:process.env.LAUNCHER_OBRIGATORIO,k:process.env.LAUNCHER_CHAVE};
+  Object.assign(process.env,env);
+  return Promise.resolve(fn()).finally(()=>{
+    if(old.o===undefined)delete process.env.LAUNCHER_OBRIGATORIO;else process.env.LAUNCHER_OBRIGATORIO=old.o;
+    if(old.k===undefined)delete process.env.LAUNCHER_CHAVE;else process.env.LAUNCHER_CHAVE=old.k;
+  });
+}
+
+test("launcher: desligado não muda nada",()=>com({LAUNCHER_OBRIGATORIO:"off",LAUNCHER_CHAVE:KEY},async()=>{
+  const {done}=await run(req("/otimizador/baixar/arquivo",{"sec-fetch-mode":"navigate"}));
+  assert.equal(done,false);
+}));
+
+test("launcher: ligado sem chave longa fica desligado",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:"curta"},async()=>{
+  assert.equal(gate._test.ligado(),false);
+}));
+
+test("launcher: navegador cai na página do launcher, em todos os instaladores",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
+  for(const p of gate.INSTALADORES){
+    const {done,res}=await run(req(p,{"sec-fetch-mode":"navigate","sec-fetch-site":"same-origin"}));
+    assert.equal(done,true,p);
+    assert.equal(res.status,403,p);
+    assert.match(res.body,/launcher BLACK HOLE/);
+  }
+}));
+
+test("launcher: pedido assinado passa (uma vez só) e segue para a rota de sempre",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
+  const p="/hidra-core/baixar";
+  const h={"x-blackhole-launcher":cab(p)};
+  assert.equal((await run(req(p,h))).done,false);
+  const again=await run(req(p,h));
+  assert.equal(again.done,true);
+  assert.equal(again.res.status,403);
+}));
+
+test("launcher: navegador copiando o cabeçalho continua barrado",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
+  const p="/otimizador/baixar/arquivo";
+  const {done}=await run(req(p,{"x-blackhole-launcher":cab(p),"sec-fetch-mode":"cors"}));
+  assert.equal(done,true);
+}));
+
+test("launcher: assinatura errada, de outra rota, velha ou com outra chave é barrada",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
+  const p="/otimizador/baixar/arquivo";
+  for(const h of [cab("/hidra-core/baixar"),cab(p,{ts:Math.floor(Date.now()/1000)-600}),cab(p,{key:"z".repeat(40)}),"v1.1.2.3","lixo"]){
+    const {done}=await run(req(p,{"x-blackhole-launcher":h}));
+    assert.equal(done,true,h);
+  }
+}));
+
+test("launcher: HEAD e rotas de atualização não passam pela trava",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
+  assert.equal((await run(req("/otimizador/baixar/arquivo",{},"HEAD"))).done,false);
+  assert.equal((await run(req("/api/hermes/atualizacao/baixar",{}))).done,false);
+  assert.equal((await run(req("/otimizador",{"sec-fetch-mode":"navigate"}))).done,false);
+}));
+
+test("launcher: /launcher abre para todos e /launcher/baixar avisa quando não há instalador",()=>com({LAUNCHER_OBRIGATORIO:"off"},async()=>{
+  const page=await run(req("/launcher"));
+  assert.equal(page.res.status,200);
+  assert.match(page.res.body,/Baixe pelo launcher BLACK HOLE/);
+  const old=process.env.DB_PATH;process.env.DB_PATH=require("node:path").join(require("node:os").tmpdir(),"nao-existe-"+Date.now(),"x.sqlite");
+  const s=await run(req("/launcher/baixar"));
+  if(old===undefined)delete process.env.DB_PATH;else process.env.DB_PATH=old;
+  assert.equal(s.res.status,503);
+}));
