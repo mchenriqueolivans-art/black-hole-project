@@ -210,8 +210,9 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
     const html=await r.text();
     assert.match(html,/<title>BLACK HOLE<\/title>/);
     assert.match(html,/<nav class="bh-aff-dock"/);
+    assert.match(html,/href="\/otimizador\/afiliados" class="bh-aff-tab" data-aff-go="hh"/,"aba HIDRA abre a página do HIDRA");
+    for(const id of ["painel","convite","overlays","movimentacoes"])assert.match(html,new RegExp(`href="#${id}"[^>]*data-aff-tab="${id}"`));
     for(const id of ["painel","hh","convite","overlays","movimentacoes"]){
-      assert.match(html,new RegExp(`href="#${id}"[^>]*data-aff-tab="${id}"`));
       assert.match(html,new RegExp(`<section class="bh-aff-panel" id="${id}"`));
     }
     assert.match(html,/\/hh\/painel\.top/);

@@ -22,6 +22,9 @@
     [].forEach.call(tabs,function(t){var on=t.getAttribute("data-aff-tab")===id;t.classList.toggle("is-on",on);if(on)t.setAttribute("aria-current","true");else t.removeAttribute("aria-current");});
     if(scroll)window.scrollTo(0,0);
   }
+  // Link antigo #hh: a aba HIDRA agora é a página /otimizador/afiliados (14 Dez 2026).
+  var go=root.querySelector("[data-aff-go=\"hh\"]");
+  if(go&&location.hash==="#hh"){location.replace(go.getAttribute("href"));return;}
   // #carteira fica dentro do Painel.
   function fromHash(){var h=location.hash.slice(1);return h==="carteira"?"painel":h;}
   show(fromHash(),false);
