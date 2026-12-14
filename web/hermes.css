@@ -191,7 +191,15 @@
 .bh-hx-plan.is-max{animation:bh-hx-brilho 2.6s ease-in-out infinite}
 @keyframes bh-hx-neve{to{transform:translateY(60px)}}
 @keyframes bh-hx-brilho{50%{box-shadow:0 0 30px rgba(220,38,38,.3),0 0 0 1px rgba(253,224,71,.45)}}
-@media (prefers-reduced-motion:reduce){.bh-hx-snow,.bh-hx-plan.is-max{animation:none}}
+/* botão do vitalício: linha neon dando voltas na borda (dono, 14 Dez) */
+@property --bh-hx-ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+.bh-hx-plan.is-max .bh-hx-plan-btn{position:relative;isolation:isolate;border-color:rgba(253,224,71,.25);box-shadow:0 0 18px rgba(253,224,71,.18)}
+.bh-hx-plan.is-max .bh-hx-plan-btn::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:2px;pointer-events:none;
+  background:conic-gradient(from var(--bh-hx-ang),transparent 0 62%,#22ff9c 74%,#fde68a 86%,#ff3b3b 94%,transparent 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  animation:bh-hx-volta 2.2s linear infinite}
+@keyframes bh-hx-volta{to{--bh-hx-ang:360deg}}
+@media (prefers-reduced-motion:reduce){.bh-hx-snow,.bh-hx-plan.is-max,.bh-hx-plan.is-max .bh-hx-plan-btn::before{animation:none}}
 
 /* passos */
 .bh-hx-steps{list-style:none;margin:0;padding:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));counter-reset:hx}
