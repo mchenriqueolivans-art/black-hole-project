@@ -1322,6 +1322,26 @@ const MIGRATIONS=Object.freeze([
       CREATE INDEX IF NOT EXISTS wallet_donations_from ON wallet_donations(from_id,status);
       CREATE INDEX IF NOT EXISTS wallet_donations_to ON wallet_donations(to_id,status);
       ALTER TABLE wallet_deposits ADD COLUMN donate_to TEXT;`)
+  },
+  {
+    version:62,
+    name:"telemetria_hidra",
+    // Telemetria do HIDRA Optimizer (dono, 14 Dez 2026): opcional no app; erros, mudan\u00e7as e resumo do PC.
+    // Fica 30 dias e s\u00f3 os 50 mais novos por PC (src/hermes-telemetria.js).
+    up:db=>db.exec(`CREATE TABLE IF NOT EXISTS hermes_telemetry (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        device_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        app_version TEXT NOT NULL DEFAULT '',
+        windows TEXT NOT NULL DEFAULT '',
+        cpu TEXT NOT NULL DEFAULT '',
+        errors_count INTEGER NOT NULL DEFAULT 0,
+        changes_count INTEGER NOT NULL DEFAULT 0,
+        payload TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_hermes_telemetry_device ON hermes_telemetry(device_id,created_at);
+      CREATE INDEX IF NOT EXISTS idx_hermes_telemetry_created ON hermes_telemetry(created_at);`)
   }
 ]);
 

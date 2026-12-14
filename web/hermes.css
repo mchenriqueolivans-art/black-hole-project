@@ -250,3 +250,11 @@
 .bh-hx.has-dragao .bh-hx-copy,.bh-hx.has-dragao .bh-hx-sec,.bh-hx.has-dragao .bh-hx-end,.bh-hx.has-dragao .bh-hx-ticker{position:relative;z-index:2}
 .bh-dg-credito{margin:1.4rem 0 0;font-size:.75rem;color:var(--hx-mute);opacity:.7}
 .bh-dg-credito a{color:inherit}
+/* Telemetria do HIDRA (painel, 14 Dez 2026) */
+.bh-hm-link{color:#c4b5fd;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.bh-hm-tel-info{display:grid;grid-template-columns:max-content 1fr;gap:.45rem 1.2rem;margin:0}
+.bh-hm-tel-info dt{color:var(--adm-mute,#a79fc4);font-size:.8rem}
+.bh-hm-tel-info dd{margin:0}
+.bh-hm-tel-err{margin:.5rem 0;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:.5rem .8rem}
+.bh-hm-tel-err summary{cursor:pointer;font-weight:700}
+.bh-hm-tel-err pre{white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto;font-size:.75rem;margin:.6rem 0 0}

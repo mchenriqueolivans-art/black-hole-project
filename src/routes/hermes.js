@@ -19,7 +19,8 @@ const RATE=Math.max(1,Number(process.env.HERMES_API_RATE)||20);
 const activateLimiter=createLimiter({limit:RATE});
 const renewLimiter=createLimiter({limit:RATE*3});
 const codeLimiter=createLimiter({limit:10});      // por conta, por minuto
-const API=new Set(["/api/hermes/ativar","/api/hermes/renovar","/api/hermes/sair","/api/hermes/atualizacao/baixar"]);
+const API=new Set(["/api/hermes/ativar","/api/hermes/renovar","/api/hermes/sair","/api/hermes/atualizacao/baixar","/api/hermes/telemetria"]);
+const telemetryLimiter=createLimiter({limit:process.env.HERMES_API_RATE?RATE:6}); // por IP, por minuto (o app manda no máximo de hora em hora)
 const upd=require("../hermes-atualizacao");
 const downloadLimiter=createLimiter({limit:5});   // por IP, por minuto: o pacote é grande
 const ADMIN_ACTIONS=new Set(["revogar","reativar","dias","tirar-dias","soltar-pc"]);
@@ -27,11 +28,11 @@ const PORT=/^\d{4,5}$/;
 const STATE=/^[A-Za-z0-9_-]{16,64}$/;
 const ID=/^\d{16,22}$/;
 
-async function readJson(req){
+async function readJson(req,max=16*1024){
   const type=String(req.headers["content-type"]||"").toLowerCase();
   if(!type.startsWith("application/json"))throw new lic.HermesError(415,"pedido_invalido","Envie JSON.");
   let raw;
-  try{raw=await readBody(req,16*1024);}catch{throw new lic.HermesError(413,"pedido_invalido","Envio grande demais.");}
+  try{raw=await readBody(req,max);}catch{throw new lic.HermesError(413,"pedido_invalido","Envio grande demais.");}
   try{const v=JSON.parse(raw||"{}");if(!v||typeof v!=="object"||Array.isArray(v))throw 0;return v;}
   catch{throw new lic.HermesError(400,"pedido_invalido","JSON inválido.");}
 }
@@ -52,10 +53,19 @@ async function handleDevice(req,res,u){
   try{
     if(req.method!=="POST")throw new lic.HermesError(405,"metodo","Use POST.");
     const download=u.pathname==="/api/hermes/atualizacao/baixar";
-    const limiter=u.pathname==="/api/hermes/ativar"?activateLimiter:download?downloadLimiter:renewLimiter;
+    const telemetry=u.pathname==="/api/hermes/telemetria";
+    const limiter=u.pathname==="/api/hermes/ativar"?activateLimiter:download?downloadLimiter:telemetry?telemetryLimiter:renewLimiter;
     const limit=limiter.hit("hermes:"+ipKey(ip));
     if(!limit.ok)throw new lic.HermesError(429,"muitas_tentativas","Muitas tentativas. Espere um minuto.");
-    const body=await readJson(req);
+    const body=await readJson(req,telemetry?160*1024:16*1024);
+    if(telemetry){
+      // Telemetria opcional (dono, 14 Dez): só o app com login e licença ativa deste PC.
+      const device=lic.authorizeDevice(req.headers.authorization,body);
+      const tel=require("../hermes-telemetria");
+      try{const r=tel.record(device,body,{version:String(body?.versao||"")});json(res,200,{ok:true,...r});}
+      catch(error){if(error instanceof tel.TelemetryError)throw new lic.HermesError(error.status,error.code,error.message);throw error;}
+      return true;
+    }
     if(u.pathname==="/api/hermes/ativar"){json(res,200,{ok:true,...lic.activate(body,{ip})});return true;}
     if(u.pathname==="/api/hermes/renovar"){
       const renewed=lic.renew(req.headers.authorization,body,{ip});
@@ -169,8 +179,15 @@ async function downloadInstaller(req,res,session){
 // ---- painel ----------------------------------------------------------------------------------------------
 async function handleAdmin(req,res,u,session){
   const p=u.pathname;
-  if(p!=="/admin/hermes"&&p!=="/admin/hermes/acao")return false;
+  if(p!=="/admin/hermes"&&p!=="/admin/hermes/acao"&&p!=="/admin/hermes/telemetria")return false;
   const view=require("../../web/components/hermes");
+  if(p==="/admin/hermes/telemetria"){
+    if(req.method!=="GET"){errorPage(res,405,"Método não permitido.");return true;}
+    const tel=require("../hermes-telemetria");
+    const id=u.searchParams.get("id");
+    if(id){const item=tel.adminGet(id);if(!item){errorPage(res,404,"Relatório não encontrado.");return true;}send(res,200,view.telemetryDetail(session,item));return true;}
+    send(res,200,view.telemetryList(session,tel.adminList()));return true;
+  }
   if(p==="/admin/hermes"&&req.method==="GET"){
     send(res,200,view.adminPage(session,{q:u.searchParams.get("q")||"",ok:u.searchParams.get("ok")||"",publicKey:lic.publicKeyBase64()}));return true;
   }

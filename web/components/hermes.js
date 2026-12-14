@@ -170,7 +170,8 @@ function adminPage(session,{q="",ok="",publicKey=""}={}){
   const content=`${keyNote}
     ${adm.panel("Licenças",adm.table("Licenças do HIDRA",'<th scope="col">Conta</th><th scope="col">Licença</th><th scope="col">PC ligado</th><th scope="col">Ações</th>',body,"Ninguém comprou ou entrou no HIDRA ainda.",4),
       {hint:"A licença vem das compras pagas na loja. Reembolso ou cancelamento derruba sozinho. Uma conta = um PC; o jogador troca sozinho 1 vez a cada 30 dias.",actions:search})}
-    ${adm.panel("Liberar sem compra",give,{hint:"Para testes, parceiros ou suporte. Soma aos dias que a conta já tem."})}`;
+    ${adm.panel("Liberar sem compra",give,{hint:"Para testes, parceiros ou suporte. Soma aos dias que a conta já tem."})}
+    ${adm.panel("Telemetria",'<p><a class="bh-hm-link" href="/admin/hermes/telemetria">Ver os relatórios enviados pelos apps</a></p>',{hint:"Só de quem ligou \"Ativar Telemetria\" nas Configurações do app. Fica 30 dias."})}`;
   return adm.shell(session,"hermes",{title:"HIDRA Optimizer",lead:"Quem pode usar o app e em qual PC.",content,
     flash:OK_TEXT[ok]?`<p class="bh-adm-flash" role="status">${h(OK_TEXT[ok])}</p>`:"",styles:["hermes.css"]});
 }
@@ -348,4 +349,44 @@ function landingPage(){
       jsonLdExtra:[{"@context":"https://schema.org","@type":"FAQPage",mainEntity:[...SEO_TEXT,...FAQ].map(([q,a])=>({"@type":"Question",name:q,acceptedAnswer:{"@type":"Answer",text:a}}))}]}});
 }
 
-module.exports={connectPage,handoffPage,adminPage,downloadPage,termsPage,landingPage};
+// ---- telemetria (dono, 14 Dez 2026) ------------------------------------------------------------------------
+// Tudo que veio do app passa por h() (o texto é do PC do jogador, nunca HTML).
+const whoName=r=>r.display_name||r.username||r.discord_id;
+function telemetryList(session,rows){
+  const adm=require("./admin");
+  const body=rows.map(r=>`<tr>
+    <td>${h(when(r.created_at))}</td>
+    <td><b>${h(whoName(r))}</b><small class="bh-hm-sub">${h(r.discord_id)}</small></td>
+    <td><b>${h(r.pc_label||"PC")}</b><small class="bh-hm-sub">${h(r.cpu||"")}</small><small class="bh-hm-sub">${h(r.windows||"")}</small></td>
+    <td>${r.app_version?"v"+h(r.app_version):"—"}</td>
+    <td>${Number(r.errors_count)?`<span class="bh-hm-pill" data-st="rev">${Number(r.errors_count)} erro(s)</span>`:'<span class="bh-hm-pill" data-st="on">sem erro</span>'}</td>
+    <td>${Number(r.changes_count)}</td>
+    <td><a class="bh-hm-link" href="/admin/hermes/telemetria?id=${Number(r.id)}">Abrir</a></td></tr>`).join("");
+  const content=adm.panel("Relatórios",adm.table("Telemetria do HIDRA",'<th scope="col">Quando</th><th scope="col">Conta</th><th scope="col">PC</th><th scope="col">Versão</th><th scope="col">Erros</th><th scope="col">Mudanças</th><th scope="col"></th>',
+    body,"Nenhum app mandou telemetria ainda.",7),{hint:"Só de quem ligou a telemetria no app (ligada à conta do Discord). O usuário do Windows, o nome do PC e os IDs da conta do Windows são apagados antes de enviar. Fica 30 dias.",
+    actions:'<a class="bh-hm-link" href="/admin/hermes">Voltar às licenças</a>'});
+  return adm.shell(session,"hermes",{title:"Telemetria do HIDRA",lead:"Erros e mudanças enviados pelos apps.",content,styles:["hermes.css"]});
+}
+function telemetryDetail(session,item){
+  const adm=require("./admin");
+  const d=item.data||{},r=d.resumo||{};
+  const info=`<dl class="bh-hm-tel-info">
+    <dt>Conta</dt><dd>${h(whoName(item))} <small>${h(item.discord_id)}</small></dd>
+    <dt>PC</dt><dd>${h(item.pc_label||"PC")}</dd>
+    <dt>Quando</dt><dd>${h(when(item.created_at))}</dd>
+    <dt>Versão do app</dt><dd>${h(item.app_version||"—")}</dd>
+    <dt>Windows</dt><dd>${h([r.windows,r.build].filter(Boolean).join(" · ")||"—")}</dd>
+    <dt>Processador</dt><dd>${h(r.cpu||"—")}</dd>
+    <dt>Placa de vídeo</dt><dd>${h((Array.isArray(r.gpu)?r.gpu:[]).join(" + ")||"—")}</dd>
+    <dt>Memória</dt><dd>${Number(r.ram_gb)?h(Number(r.ram_gb)+" GB"):"—"}</dd>
+    <dt>Idioma</dt><dd>${h(r.idioma||"—")}</dd></dl>`;
+  const errors=(Array.isArray(d.erros)?d.erros:[]).map((e,i)=>`<details class="bh-hm-tel-err"${i===0?" open":""}><summary>Erro ${i+1}</summary><pre>${h(e)}</pre></details>`).join("")||"<p>Nenhum erro neste envio.</p>";
+  const changes=(Array.isArray(d.mudancas)?d.mudancas:[]).map(m=>`<tr><td>${h(m.quando?when(Date.parse(m.quando)):"—")}</td><td><b>${h(m.titulo||m.acao)}</b><small class="bh-hm-sub">${h(m.acao)}</small></td>
+    <td>${h(m.tipo)}<small class="bh-hm-sub">${h(m.alvo)}</small></td><td>${h(m.status)}</td><td>${h(m.nota)}</td></tr>`).join("");
+  const content=`${adm.panel("Resumo",info,{actions:'<a class="bh-hm-link" href="/admin/hermes/telemetria">Voltar à lista</a>'})}
+    ${adm.panel("Erros",errors)}
+    ${adm.panel("Mudanças",adm.table("Mudanças no PC",'<th scope="col">Quando</th><th scope="col">O quê</th><th scope="col">Onde</th><th scope="col">Situação</th><th scope="col">Nota</th>',changes,"Nenhuma mudança neste envio.",5))}`;
+  return adm.shell(session,"hermes",{title:"Relatório de telemetria",lead:"O que o app deste PC mandou.",content,styles:["hermes.css"]});
+}
+
+module.exports={connectPage,handoffPage,adminPage,downloadPage,termsPage,landingPage,telemetryList,telemetryDetail};
