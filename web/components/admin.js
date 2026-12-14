@@ -84,7 +84,6 @@ const NAV_HIDRA=[
   ["hidra-cofre","Cofre de cheats","/admin/hidra?aba=cofre",'<rect x="4" y="5" width="16" height="15" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M12 9.5V8M12 17v-1.5M4 9h-1M4 16h-1"/>'],
   ["hidra-manual","Manual da staff","/admin/hidra?aba=manual",'<path d="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v12.5H7.5A2.5 2.5 0 0 1 5 17z"/><path d="M17 7h2v14H7.5"/><path d="M8.5 8.5h5M8.5 12h5"/>'],
   ["hidra-piloto","Piloto","/admin/hidra?aba=piloto",'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="m9 13 2 2 4-4"/>'],
-  ["hidra-conectar","Conectar PC (código)","/hidra",'<rect x="3.5" y="5" width="17" height="11" rx="1.5"/><path d="M9 20h6M12 16v4"/><path d="M9.5 10.5h5"/>'],
 ];
 function hidraBadges(){
   try{return {"hidra-alertas":require("../../src/hidra-ac").countOpenAlerts()};}catch{return {};}

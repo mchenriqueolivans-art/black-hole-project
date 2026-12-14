@@ -38,17 +38,9 @@ test.before(async()=>{
 test.after(()=>server.close());
 
 test("fluxo completo: código no site → app pareia, manda sinal, achado e print → staff vê e banir derruba o app",async()=>{
-  // Sem login, /hidra leva ao Discord.
-  const anon=await get("/hidra");
-  assert.equal(anon.status,302);
-  assert.match(anon.headers.get("location"),/^\/entrar/);
-  const page=await get("/hidra",sAna);
-  assert.equal(page.status,200);
-  const html=await page.text();
-  assert.match(html,/Hidra AC/);
-  assert.match(html,/prints da tela/i,"o jogador é avisado dos prints");
-  // O código sai do botão da sala (mesma função); a página não gera mais código.
-  assert.doesNotMatch(html,/\/hidra\/codigo/);
+  // Dono, 14 Dez 2026: a aba de download saiu do site; /hidra leva ao launcher (com ou sem login).
+  const anon=await get("/hidra");assert.equal(anon.status,302);assert.match(anon.headers.get("location"),/^\/entrar/);
+  {const r=await get("/hidra",sAna);assert.equal(r.status,302);assert.equal(r.headers.get("location"),"/launcher");}
   const code=require("../src/hidra-ac").createPairCode(ana).code;
 
   const paired=await api("/api/ac/parear",{code,hwid:{machine:hex("m1"),board:hex("b1"),disk:hex("d1")},device_name:"PC-ANA",app_version:"1.0.0",build_hash:hex("exe")});
@@ -118,7 +110,6 @@ test("fluxo completo: código no site → app pareia, manda sinal, achado e prin
   assert.equal(bannedBody.error,"banned");
   assert.equal(bannedBody.ban.reason,"Cheat Engine na final","o app recebe o motivo e o id para a tela de banimento");
   assert.ok(Number.isInteger(bannedBody.ban.id)&&/^\d{4}-/.test(bannedBody.ban.since));
-  assert.match(await (await get("/hidra",sAna)).text(),/banida do Hidra AC/);
   await form("/admin/hidra/desbanir",sOrg,{discord_id:ana});
   assert.equal((await api("/api/ac/sinal",{seq:4,boot_id:"boot-http-0001"},token)).status,200);
 
@@ -210,19 +201,13 @@ test("página única /hidra: botão Baixar com login, links antigos levam a ela 
   fs.writeFileSync(path.join(dir,"HidraAC.json"),JSON.stringify({...index,sig:"A".repeat(86)+"=="}));
   const warn=console.warn;console.warn=()=>{};
   try{
-    assert.doesNotMatch(await (await get("/hidra",sAna)).text(),/href="\/hidra\/arquivo"/,"assinatura errada: sem botão");
     assert.equal((await get("/hidra/arquivo",sAna)).status,503,"assinatura errada: não serve o arquivo");
   }finally{console.warn=warn;}
   fs.writeFileSync(path.join(dir,"HidraAC.json"),JSON.stringify(index));
   try{
-    const html=await (await get("/hidra",sAna)).text();
-    assert.match(html,/href="\/hidra\/arquivo"/,"botão de baixar");
-    assert.match(html,/Copiar código/,"explica que o código sai da sala");
-    assert.match(html,/prints da tela/,"avisa dos prints");
-    assert.doesNotMatch(html,/Seus PCs conectados/,"a página antiga saiu");
     for(const old of ["/hidra/baixar","/hidra/baixar/qualquer-coisa","/hidra/baixar/x/arquivo"]){
       const r=await get(old,sAna);
-      assert.equal(r.status,302);assert.equal(r.headers.get("location"),"/hidra","link antigo leva à página");
+      assert.equal(r.status,302);assert.equal(r.headers.get("location"),"/launcher","link antigo leva ao launcher");
     }
     const anon=await get("/hidra/arquivo");
     assert.equal(anon.status,302,"sem login vai para o login");
@@ -235,13 +220,14 @@ test("página única /hidra: botão Baixar com login, links antigos levam a ela 
   }finally{for(const f of ["HidraAC.exe.001","HidraAC.json"])fs.rmSync(path.join(dir,f));up.setTestPublicKey(null);}
 });
 
-test("sem o cargo do Discord, /hidra e o arquivo dizem que não tem acesso",async()=>{
+test("sem o cargo do Discord, o arquivo diz que não tem acesso; /hidra só aponta o launcher",async()=>{
   const sem=signIn(bloqueado,"SemCargo",false);
-  for(const url of ["/hidra","/hidra/arquivo"]){
-    const r=await get(url,sem);
-    assert.equal(r.status,403,url);
-    assert.match(await r.text(),/não tem acesso para baixar o Hidra AC/);
-  }
+  const r=await get("/hidra/arquivo",sem);
+  assert.equal(r.status,403);
+  assert.match(await r.text(),/não tem acesso para baixar o Hidra AC/);
+  const page=await get("/hidra",sem);
+  assert.equal(page.status,302);
+  assert.equal(page.headers.get("location"),"/launcher");
 });
 
 test("launcher: código da sala libera o arquivo para quem não tem cargo (só o próprio, válido e sem gastar)",async()=>{
@@ -278,7 +264,7 @@ test("launcher: código da sala libera o arquivo para quem não tem cargo (só o
     // Não gastou: o app ainda pareia com o mesmo código.
     assert.equal(store.row("SELECT used_at FROM hidra_pair_codes WHERE discord_id=? ORDER BY created_at DESC LIMIT 1",bloqueado).used_at,null);
     // O código não abre a página /hidra (só o arquivo do launcher).
-    r=await com(sem,meu,"/hidra");assert.equal(r.status,403);
+    r=await com(sem,meu,"/hidra");assert.equal(r.status,302);
     // Sem login continua indo para o login.
     r=await fetch(base+"/hidra/arquivo",{redirect:"manual",headers:{"X-Hidra-Codigo":meu}});
     assert.equal(r.status,302);

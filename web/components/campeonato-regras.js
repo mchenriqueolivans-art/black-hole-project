@@ -40,7 +40,7 @@ function regras(t,{isMM=false}={}){
       "Percebeu algo de cheater (mira grudando, ver através de parede, movimento impossível, dano estranho)? Mande print ou vídeo para a organização.",
       "Vale tudo o que você notar, mesmo que não tenha certeza. Quem decide é a staff.",
       "Fechar o anti-cheat no meio da queda é registrado."],
-      `<a class="bh-rg-link" href="/hidra">Regras completas do Anti-Cheat →</a>`)}
+      `<a class="bh-rg-link" href="/launcher">Baixar o Anti-Cheat pelo launcher \u2192</a>`)}
     ${card("cond","Regras de conduta",[
       "Respeito com todos: adversários, colegas e staff.",
       "Sem ofensa, preconceito, ameaça ou provocação pesada no chat, na call ou no Discord.",

@@ -106,8 +106,11 @@ function hermesBanner({heading="h2",lazy=true,actions=null}={}){
 const LUAS=[
   {id:"hermes",n:"Capítulo 01",name:"HIDRA Optimizer",title:'HIDRA <span>Optimizer</span>',img:"images/hermes-logo.webp",
     tag:"Lançamento",text:"<strong>+FPS estável</strong>, menos travadas e ajustes reversíveis.",cta:"Conhecer o HIDRA",href:"/otimizador"},
-  {id:"hidra",n:"Capítulo 02",name:"Hidra AC",title:'Hidra <span>AC</span>',img:"images/hidra-emblema.webp",free:true,
-    tag:"Grátis nos campeonatos",text:"Jogue contra quem joga limpo.",cta:"Como funciona",href:"/loja#hidra"}
+  // Dono, 14 Dez 2026: sai o Anti Cheater (logo antiga); entram o HIDRA CORE e o Clipador (logo do HIDRA de cabe\u00e7a para baixo, azul, at\u00e9 ter a pr\u00f3pria).
+  {id:"core",n:"Capítulo 02",name:"HIDRA CORE",title:'HIDRA <span>CORE</span>',img:"images/painel-core-simbolo.webp",free:true,
+    tag:"Transmiss\u00e3o de tela",text:"<strong>Sua tela ao vivo</strong> para a organiza\u00e7\u00e3o, leve e sem travar o jogo.",cta:"Baixar pelo launcher",href:"/launcher"},
+  {id:"clip",n:"Capítulo 03",name:"HIDRA Clipador",title:'HIDRA <span>Clipador</span>',img:"images/hermes-logo.webp",free:true,
+    tag:"Em breve",text:"<strong>Clipes da live</strong>: v\u00eddeos e momentos salvos na hora.",cta:"Em breve no launcher",href:"/launcher"}
 ];
 function luas(){
   return `<section class="bh-home-luas" id="produtos" data-scene="luas" data-luas aria-label="Produtos BLACK HOLE"><div class="bh-luas-pin">

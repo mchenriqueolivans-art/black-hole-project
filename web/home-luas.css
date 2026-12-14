@@ -34,7 +34,7 @@
 .bh-luas-cap,.bh-luas-link,.bh-luas-rail{display:none}
 
 /* Cena presa (com o script) */
-.bh-home.is-live .bh-home-luas.is-on{height:380vh;padding:0}
+.bh-home.is-live .bh-home-luas.is-on{height:540vh;padding:0}
 .bh-home.is-live .bh-home-luas.is-on .bh-luas-pin{position:sticky;top:0;height:100dvh;overflow:clip}
 .bh-home.is-live .bh-home-luas.is-on .bh-luas-list{display:block;width:auto}
 .bh-home.is-live .bh-home-luas.is-on .bh-luas-item{display:contents}
@@ -56,6 +56,12 @@
   border-radius:9px;background:#1f1a2b;z-index:4}
 .bh-luas-rail i{display:block;height:100%;border-radius:9px;background:var(--bh-violet-bright);transform-origin:50% 0;transform:scaleY(0)}
 @media (max-width:899px){
-  .bh-home.is-live .bh-home-luas.is-on{height:320vh}
+  .bh-home.is-live .bh-home-luas.is-on{height:460vh}
   .bh-home.is-live .bh-home-luas.is-on .bh-luas-rail{right:.6rem}
 }
+/* HIDRA CORE (dragao prata sem fundo) e Clipador (logo do HIDRA de cabeca para baixo, azul): dono, 14 Dez 2026. */
+.bh-luas-item--core .bh-luas-moon{background:radial-gradient(circle at 35% 30%,#3b3f4a,#0b0c10 70%);border-color:#d4d4d8;box-shadow:0 0 34px rgba(228,228,231,.55),inset -10px -14px 30px rgba(0,0,0,.6)}
+.bh-luas-item--core .bh-luas-moon img{object-fit:contain;padding:14%;filter:drop-shadow(0 0 10px rgba(255,255,255,.35))}
+.bh-luas-item--clip .bh-luas-moon{background:radial-gradient(circle at 35% 30%,#16325e,#050b18 70%);border-color:#60a5fa;box-shadow:0 0 34px rgba(96,165,250,.75),inset -10px -14px 30px rgba(0,0,0,.6)}
+.bh-luas-item--clip .bh-luas-moon img{transform:rotate(180deg);filter:hue-rotate(58deg) saturate(1.3)}
+.bh-luas-item--clip .bh-luas-tag{color:#93c5fd!important;border-color:rgba(96,165,250,.4)!important}

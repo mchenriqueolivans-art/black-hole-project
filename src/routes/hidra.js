@@ -202,23 +202,20 @@ async function handleMember(req,res,u,session){
   if(p==="/hidra/cofre"||p==="/hidra/cofre/enviar"||p==="/hidra/cofre/chave"||p==="/hidra/cofre/banco.json")return handleColabPage(req,res,u,session);
   const oldLink=p==="/hidra/baixar"||p.startsWith("/hidra/baixar/");
   if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/arquivo"&&!oldLink)return false;
-  if(p==="/hidra/codigo"||p==="/hidra/desconectar"){redirect(res,"/hidra");return true;}
-  const view=require("../../web/components/hidra");
-  // Uma página só (dono, 2026-12-02): /hidra tem o botão Baixar, os passos e os PCs. Links antigos de download levam para ela.
-  if(req.method==="GET"&&oldLink){redirect(res,"/hidra");return true;}
-  if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/hidra"));return true;}
+  // Dono, 14 Dez 2026: a aba de download saiu do site; /hidra e os links antigos levam ao launcher BLACK HOLE.
+  if(p!=="/hidra/arquivo"){redirect(res,"/launcher");return true;}
+  if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/launcher"));return true;}
   // Só quem tem o cargo do Discord baixa (dono, 2026-12-02). No launcher, o código da sala do campeonato também
   // libera o arquivo (dono, 14 Dez): cabeçalho X-Hidra-Codigo, só desta conta, ainda válido; tentativas limitadas.
   if(!(await require("../hidra-acesso").podeBaixar(session.userId))){
-    const raw=p==="/hidra/arquivo"?String(req.headers["x-hidra-codigo"]||""):"";
+    const raw=String(req.headers["x-hidra-codigo"]||"");
     if(raw){
       if(!codeLimiter.hit("u:"+session.userId).ok){send(res,429,"Muitas tentativas. Espere um minuto.",undefined,{"X-BlackHole-Motivo":"codigo-limite"});return true;}
       if(!hidra.codeUnlocksDownload(session.userId,raw)){send(res,403,"Código inválido ou vencido.",undefined,{"X-BlackHole-Motivo":"codigo"});return true;}
     }else{errorPage(res,403,"Você não tem acesso para baixar o Hidra AC.");return true;}
   }
-  if(req.method==="GET"&&p==="/hidra"){send(res,200,view.downloadPage({inst:installer(),ban:hidra.activeBan({discordId:session.userId}),colab:await require("../hidra-colab").pode(session.userId)}));return true;}
   // Download: só com login do Discord; cada download vai para a auditoria.
-  if(p==="/hidra/arquivo"){
+  {
     if(req.method!=="GET"){errorPage(res,405,"Método não permitido.");return true;}
     const inst=installer();
     if(!inst){errorPage(res,503,"O instalador ainda não foi publicado. Avise a organização.");return true;}
@@ -229,8 +226,6 @@ async function handleMember(req,res,u,session){
     streamFiles(res,inst.files,"[HIDRA] download:");
     return true;
   }
-  // /hidra/codigo e /hidra/desconectar saíram com a página antiga: o código vem da sala e o app tem "Desconectar este PC".
-  redirect(res,"/hidra");return true;
 }
 /*
  * Instalador publicado pela organização em data/hidra/ (fora do repositório). Duas formas:

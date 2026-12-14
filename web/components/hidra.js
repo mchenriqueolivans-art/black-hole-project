@@ -1,7 +1,6 @@
 "use strict";
 /*
  * Telas do Hidra Ant Cheater (Hidra AC), dono 2026-12-01.
- *  - downloadPage: /hidra — página única do jogador: baixar o app e os passos (o código sai da sala).
  *  - adminPage:  /admin/hidra — ao vivo (por campeonato), alertas e banidos.
  *  - adminPlayer:/admin/hidra/jogador/:id — aparelhos, achados, prints e banimento de uma conta.
  * Toda decisão é da staff: o app só relata (ver src/hidra-ac.js).
@@ -83,36 +82,7 @@ const STATUS_LABEL={protegido:"Protegido",servicos:"Serviços desligados",alerta
 const sev=s=>`<span class="bh-hd-sev" data-sev="${h(s)}">${h(SEV_LABEL[s]||s)}</span>`;
 const pill=st=>`<span class="bh-hd-pill" data-st="${h(st)}">${h(STATUS_LABEL[st]||st)}</span>`;
 
-// ---- painel de download (dono, 2026-12-02) ------------------------------------------------------
-// Página /hidra: logo, botão Baixar (/hidra/arquivo), passos. O código de pareamento sai da sala do campeonato.
-const LOGO=()=>`<img class="bh-dl-logo" src="${assetUrl("images/hidra-anticheater.webp")}" alt="Hidra Anti Cheater" width="620" height="620">`;
-const ICON_WIN='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.2 10.2 4v7.3H3V5.2Zm0 13.6 7.2 1.2v-7.2H3v6Zm8.1 1.4L21 21.6v-8.8h-9.9v7.4Zm0-16.4v7.5H21V2.4l-9.9 1.4Z"/></svg>';
-function downloadShell(inner){
-  const body=`<div class="bh-dl"><div class="bh-dl-glow" aria-hidden="true"></div><div class="bh-wrap bh-dl-wrap">${inner}</div></div>`;
-  return c.page({title:"Baixar Hidra AC",description:"Anti-cheat dos campeonatos BLACK HOLE.",body,styles:["hidra.css"]});
-}
-const STEPS=`<ol class="bh-dl-steps">
-  <li><span>1</span><div><b>Abra o instalador</b><small>Ele pede permissão de administrador. Se o Windows mostrar “O Windows protegeu o computador”, clique em <b>Mais informações</b> e em <b>Executar assim mesmo</b>.</small></div></li>
-  <li><span>2</span><div><b>Entre na sala do campeonato</b><small>Quando o campeonato começar, aparece no seu card o botão <b>Copiar código</b>. Só você vê.</small></div></li>
-  <li><span>3</span><div><b>Cole o código no app</b><small>Pronto: o Hidra AC fica perto do relógio do Windows e trabalha sozinho.</small></div></li>
-</ol>`;
-/** A única página do Hidra AC para o jogador (dono, 2026-12-02): baixar + passos. Exige login com Discord. */
-function downloadPage({inst=null,ban=null,colab=false}={}){
-  const ready=Boolean(inst);
-  const mb=ready?Math.round(inst.size/1048576):0;
-  return downloadShell(`<section class="bh-dl-card">${LOGO()}
-    <span class="bh-dl-eyebrow">Anti-cheat oficial dos campeonatos</span><h1>Hidra AC</h1>
-    <p class="bh-dl-lead">Deixe aberto durante as partidas. Ele confere o PC e mostra para a organização que você está jogando limpo.</p>
-    ${ban?`<p class="bh-dl-flash is-ban" role="alert">Esta conta está banida do Hidra AC. Motivo: ${h(ban.reason)}. Para contestar, fale com a organização.</p>`:""}
-    ${ready?`<a class="bh-dl-btn" href="/hidra/arquivo" download>${ICON_WIN}<span>Baixar para Windows<small>${inst.version?"Versão "+h(inst.version)+" · ":""}${mb} MB</small></span></a>`
-      :'<p class="bh-dl-flash" role="status">O instalador ainda não foi publicado. Volte daqui a pouco.</p>'}
-    <ul class="bh-dl-meta"><li>Windows 10 e 11 (64 bits)</li><li>Não mexe no jogo</li></ul>
-    ${STEPS}
-    <p class="bh-dl-note">Durante o campeonato o Hidra AC confere programas, serviços e aparelhos do PC e envia <b>prints da tela</b> para a organização (guardados por 7 dias). Não lê memória do jogo, arquivos pessoais, conversas nem senhas.</p>
-    ${colab?`<a class="bh-dl-note" href="/hidra/cofre"><b>Colaborador:</b> mandar arquivos para o cofre de cheats →</a>`:""}
-    ${ready&&inst.sha256?`<details class="bh-dl-sha"><summary>Conferir o arquivo (SHA-256)</summary><code>${h(inst.sha256)}</code></details>`:""}
-    </section>`);
-}
+// P\u00e1gina de download /hidra REMOVIDA (dono, 14 Dez 2026): o Hidra AC s\u00f3 \u00e9 baixado dentro do launcher BLACK HOLE.
 
 // ---- painel da staff --------------------------------------------------------------------------
 function adminKit(){return require("./admin");}
@@ -756,4 +726,4 @@ function telagemList(discordId){
 }
 const adminReport=(session,id)=>require("./hidra-telagem").reportPage(session,id);
 
-module.exports={downloadPage,adminPage,adminPlayer,adminReport,CODE_LABEL};
+module.exports={adminPage,adminPlayer,adminReport,CODE_LABEL};

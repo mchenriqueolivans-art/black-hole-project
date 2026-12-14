@@ -159,9 +159,9 @@
       title=L.gate.text||"Abra o Hidra AC no seu PC.";
       sub="Este campeonato exige o Hidra AC ligado. Assim que ele estiver pronto, a senha libera sozinha.";
       // Sem PC: o código para conectar está no card do jogador. App velho ou não oficial: baixar de novo em /hidra.
-      var go={desatualizado:"Baixar o Hidra AC","nao-oficial":"Baixar o Hidra AC"}[L.gate.reason];
+      var go={desatualizado:"Atualizar pelo launcher","nao-oficial":"Baixar pelo launcher"}[L.gate.reason];
       if(L.gate.reason==="sem-pc")sub="Use o botão \"Copiar código\" no seu card logo abaixo e cole no app. A senha libera sozinha.";
-      if(go){var a=el("a","bh-btn",go);a.href="/hidra";a.setAttribute("data-size","sm");actions.push(a);}
+      if(go){var a=el("a","bh-btn",go);a.href="/launcher";a.setAttribute("data-size","sm");actions.push(a);}
     }else if(L.password){
       state="ok";icon=ICON_KEY;pill=L.required?"Liberada · Hidra ligado":"Liberada";
       pass=lobbyShown?L.password:"••••••••";
