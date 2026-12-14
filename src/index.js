@@ -16,6 +16,8 @@ const bridge=config.paymentsEnabled&&config.mpBridgeBaseUrl?createBridgeClient({
 const asaasRecon=require("./asaas").startReconcile(notifyPayment);
 // Capas coladas como link do Discord expiram em ~24h: o site guarda uma c\u00f3pia (2026-12-12).
 require("./banner-cache").start();
+// Promoção de Natal do vitalício (14 Dez): quando acaba, o preço volta sozinho para o valor cheio.
+require("./promo-natal").iniciar(store);
 const reconciliation=config.paymentsEnabled?startReconciliation({store,mp,bridge,notify:notifyPayment,processWebhook:processMercadoPagoEvent}):null;
 startDiscord().catch(error=>{
   console.error("[FATAL] Discord não iniciou:",error.message);
