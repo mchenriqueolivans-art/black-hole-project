@@ -73,11 +73,13 @@ function setupFile(){
       const files=parts.map(n=>path.join(dir,n));
       if(!files.every(f=>fs.existsSync(f)))return null;
       const size=files.reduce((t,f)=>t+fs.statSync(f).size,0);
-      return size===Number(m.size)&&size>0?{files,size}:null;
+      const version=/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(String(m.version))?String(m.version):"";
+      const sha256=/^[a-f0-9]{64}$/.test(String(m.sha256))?String(m.sha256):"";
+      return size===Number(m.size)&&size>0?{files,size,version,sha256}:null;
     }
     const file=path.join(dir,"BLACK-HOLE-Setup.exe");
     const st=fs.statSync(file);
-    return st.isFile()&&st.size>0?{files:[file],size:st.size}:null;
+    return st.isFile()&&st.size>0?{files:[file],size:st.size,version:"",sha256:""}:null;
   }catch{return null;}
 }
 
@@ -92,8 +94,33 @@ function paginaBaixeOLauncher(res,status){
   send(res,status,pages.layout("Baixe pelo launcher BLACK HOLE",corpo));
 }
 
+/*
+ * /launcher/versoes.json (aberto): o launcher confere aqui se ele mesmo ou algum app tem versão nova.
+ * Só versões e o sha256 do instalador do launcher; nada de conta. O launcher se atualiza sozinho e atualiza o app
+ * antes de abrir (os apps também seguem com a atualização automática deles).
+ */
+async function versoes(){
+  const out={launcher:null,apps:{}};
+  const s=setupFile();
+  if(s&&s.version&&s.sha256)out.launcher={version:s.version,size:s.size,sha256:s.sha256,url:"/launcher/baixar"};
+  try{const p=require("./hermes-atualizacao").pkg();if(p?.version)out.apps.otimizador=String(p.version);}catch{}
+  try{const i=await require("./hidra-core").info();if(i?.version)out.apps.core=String(i.version);}catch{}
+  try{
+    const dir=path.join(path.dirname(path.resolve(process.env.DB_PATH||"./data/winnerscup.sqlite")),"hidra");
+    const i=require("./hidra-atualizacao").installer(dir);if(i?.version)out.apps.anticheat=String(i.version);
+  }catch{}
+  return out;
+}
+
 async function handle(req,res,u){
   const p=u.pathname;
+  if(p==="/launcher/versoes.json"){
+    if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
+    const body=JSON.stringify(await versoes());
+    res.writeHead(200,headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex"}));
+    res.end(req.method==="HEAD"?undefined:body);
+    return true;
+  }
   if(p==="/launcher"){
     if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
     paginaBaixeOLauncher(res,200);return true;
@@ -117,4 +144,4 @@ async function handle(req,res,u){
   return true;
 }
 
-module.exports={handle,INSTALADORES,_test:{assinar,doLauncher,ligado,usados}};
+module.exports={handle,INSTALADORES,versoes,_test:{assinar,doLauncher,ligado,usados}};
