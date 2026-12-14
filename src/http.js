@@ -118,6 +118,13 @@ async function route(req,res,u,current) {
   if(await require("./routes/hidra-core").handle(req,res,u,current)) return;
   // robots.txt e sitemap.xml: abertos a todos, para o Google achar as páginas de vitrine (2026-12-06).
   if(seoRoutes.handle(req,res,u)) return;
+  // Resumo da conta para o launcher (14 Dez 2026): só nome, foto e CSRF, em JSON. Fica antes do portão
+  // para responder 401 em JSON (não redirecionar). Não tem os efeitos da /minha-conta (dica de boas-vindas etc.).
+  if(u.pathname==="/conta/resumo.json"){
+    if(method!=="GET"&&method!=="HEAD")return json(res,405,{error:"method"},{Allow:"GET, HEAD"});
+    if(!current)return json(res,401,{error:"login"},{"Cache-Control":"no-store"});
+    return json(res,200,{user:{display_name:current.username,avatar_url:current.avatar},csrf:current.csrf},{"Cache-Control":"no-store"});
+  }
   if(!current&&!(((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))||(method==="GET"&&visitorCanRead(u.pathname)))){
     if(isGuildAjax)return json(res,401,{ok:false,error:"Sua sessão expirou. Entre com Discord novamente."});
     if(isApi)return json(res,401,{error:"authentication_required",message:"Entre com Discord para continuar."});

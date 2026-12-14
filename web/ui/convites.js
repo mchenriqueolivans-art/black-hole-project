@@ -1,17 +1,24 @@
 /*
  * Popup de convite de sala (dono, 2026-12-01): aparece em qualquer página para quem
  * está logado. 15 segundos para responder, botão Bloquear com confirmação.
- * Consulta /api/convites a cada 3 s só com a aba visível.
+ * Consulta /api/convites a cada 3 s só com a aba visível (14 Dez: o próximo pedido só sai 3 s depois
+ * da resposta do anterior — um por vez, nada de pedidos empilhados em rede lenta).
  */
 (function(){
   "use strict";
   var csrfMeta=document.querySelector('meta[name="bh-csrf"]');
   if(!csrfMeta||!window.fetch)return;
   var csrf=csrfMeta.getAttribute("content");
-  function api(method,url,body){
+  function api(method,url,body,limiteMs){
     var opt={method:method,headers:{"X-CSRF-Token":csrf,"Accept":"application/json"},credentials:"same-origin"};
     if(method!=="GET"){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body||{});}
-    return fetch(url,opt).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.message||"Falha");return j;});});
+    var ctl=null,t=null;
+    if(limiteMs&&window.AbortController){ctl=new AbortController();opt.signal=ctl.signal;t=setTimeout(function(){ctl.abort();},limiteMs);}
+    var p=fetch(url,opt).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.message||"Falha");return j;});});
+    if(!limiteMs)return p;
+    // tempo-limite (só na consulta): um pedido pendurado não pode travar a fila de consultas
+    var corte=new Promise(function(_,rej){setTimeout(function(){rej(new Error("tempo"));},limiteMs+500);});
+    return Promise.race([p,corte]).then(function(j){clearTimeout(t);return j;},function(e){clearTimeout(t);throw e;});
   }
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
   function money(c){return (Number(c||0)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
@@ -86,13 +93,18 @@
       ok.addEventListener("click",function(){answer("block");});
     });
   }
+  var emVoo=false,espera=null;
+  function agenda(){if(espera)clearTimeout(espera);espera=setTimeout(poll,3000);}
   function poll(){
-    if(document.hidden)return;
-    api("GET","/api/convites").then(function(r){
+    if(espera){clearTimeout(espera);espera=null;}
+    if(emVoo)return;                       // já tem um pedido em andamento: ele reagenda quando voltar
+    if(document.hidden)return;             // aba escondida: para; volta no visibilitychange
+    emVoo=true;
+    api("GET","/api/convites",null,10000).then(function(r){
       var next=(r.invites||[]).filter(function(i){return !handled[i.id]&&i.expires_in>800;})[0];
       if(next&&(!shown||shown.id!==next.id)&&!shown)render(next);
-    }).catch(function(){});
+    }).catch(function(){}).then(function(){emVoo=false;if(!document.hidden)agenda();});
   }
-  poll();setInterval(poll,3000);
+  poll();
   document.addEventListener("visibilitychange",poll);
 })();

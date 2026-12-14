@@ -7,13 +7,6 @@
 const c=require("./index");
 const {GAMES}=require("../../src/games");
 const store=require("../../src/store");
-const community=require("../../src/community");
-
-function gameStats(id){
-  const events=store.tournamentsByGame(id).filter(e=>e.status!=="draft"&&e.status!=="cancelled");
-  return {tournaments:events.length,guilds:community.guildsByGame(id).length,
-    open:events.filter(e=>e.status==="open").length};
-}
 
 const {assetUrl}=require("../../src/static-assets");
 // "TACTICAL FPS" -> "Tactical FPS".
@@ -26,12 +19,17 @@ const typeLabel=text=>{const t=String(text||"").toLowerCase().replace(/\bfps\b/g
  * mostra até ~3 cartas de cada lado; só as que ficam invisíveis ao abrir carregam tarde.
  */
 const RING_START=1,RING_VISIBLE=3;
+// A carta da roda tem no máximo 336 px de largura: em tela 1x a miniatura de 400 px (mesma arte, sem
+// recorte) já cobre; tela 1,25x ou mais continua pegando a capa inteira. Abaixo de 900 px vira grade
+// e a carta pode ter quase a largura da tela (100vw).
+const srcset=art=>art.thumb
+  ?` srcset="${assetUrl(art.thumb.src)} 400w, ${assetUrl(art.src)} ${art.w}w" sizes="(min-width:1400px) 372px, (min-width:1000px) 24vw, (min-width:900px) 240px, 100vw"`:"";
 function showcaseCard(game,stats,h,i){
   const art=c.GAME_ART[game.id];
   const load=i===RING_START?' fetchpriority="high"':Math.abs(i-RING_START)>RING_VISIBLE?' loading="lazy"':"";
   // Sem contadores na carta (decisão do dono, 19/11/2026): os números ficam na página do jogo.
   return `<a class="bh-gc${art?"":" bh-gc--mono"}" href="/jogo/${h(game.id)}" data-game="${h(game.id)}">
-    ${art?`<img class="bh-gc-art" src="${assetUrl(art.src)}" alt="" width="${art.w}" height="${art.h}"${load} decoding="async">`
+    ${art?`<img class="bh-gc-art" src="${assetUrl(art.src)}"${srcset(art)} alt="" width="${art.w}" height="${art.h}"${load} decoding="async">`
       :`<span class="bh-gc-cover" aria-hidden="true"><i></i><i></i><i></i><b>${h(game.tag)}</b></span>`}
     <span class="bh-gc-shade" aria-hidden="true"></span>
     <span class="bh-gc-top"><span class="bh-gc-type">${h(typeLabel(game.type))}</span><span class="bh-gc-tag">${h(game.tag)}</span></span>
@@ -49,12 +47,14 @@ function gamesPage(){
   const h=require("../../src/security").html;
   // Mais jogados primeiro, recalculado à meia-noite de Brasília (src/game-popularity.js).
   const GAMES=require("../../src/game-popularity").showcaseOrder();
+  // A carta só usa "tem campeonato aberto": uma consulta para todos os jogos (auditoria, 14 Dez 2026).
+  const open=store.openCountsByGame();
   const body=`<section class="bh-gs" data-games-ring><div class="bh-gs-pin"><div class="bh-wrap bh-gs-head">
       <h1>Onde você quer competir?</h1>
       <p>Cada jogo tem seus próprios campeonatos, guildas e equipes.</p></div>
     <div class="bh-gs-stage"><span class="bh-gs-glow" aria-hidden="true"></span><span class="bh-gs-floor" aria-hidden="true"></span>
       <div class="bh-wrap bh-gs-ring" data-ring>
-        ${GAMES.map((game,i)=>`<div class="bh-gs-slot" data-ring-card data-name="${h(game.name)}">${showcaseCard(game,gameStats(game.id),h,i)}</div>`).join("")}
+        ${GAMES.map((game,i)=>`<div class="bh-gs-slot" data-ring-card data-name="${h(game.name)}">${showcaseCard(game,{open:open[game.id]||0},h,i)}</div>`).join("")}
       </div></div>
     <div class="bh-gs-foot"><span class="bh-gs-count" data-ring-count aria-hidden="true">01 / ${String(GAMES.length).padStart(2,"0")}</span>
       <span class="bh-gs-title" data-ring-title aria-live="polite">${h(GAMES[Math.min(1,GAMES.length-1)].name)}</span>

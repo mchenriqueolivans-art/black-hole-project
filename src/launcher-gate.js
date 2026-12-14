@@ -96,10 +96,12 @@ function paginaBaixeOLauncher(res,status,{bloqueado=false,motivo=""}={}){
   const cta=s?`<a class="bhl-cta" href="/launcher/baixar" download>${icon}BAIXAR O LAUNCHER</a>
       <div class="bhl-meta">Windows 10 e 11 (64 bits)${s.version?` · versão ${s.version}`:""} · ${mb} · grátis</div>`
     :`<span class="bhl-cta off">EM BREVE</span><div class="bhl-meta">O launcher BLACK HOLE será liberado em breve.</div>`;
-  const app=(img,nome,txt)=>`<div class="bhl-app"><img src="${assetUrl("images/"+img)}" alt="" loading="lazy"><div><b>${nome}</b><span>${txt}</span></div></div>`;
+  // Símbolos aparecem com 58 px: versão de 128 px (mesma arte, só reduzida). Os de 256 seguem nos painéis do Discord.
+  const small=img=>{const f="images/"+img.replace(/\.webp$/,"-128.webp");try{return assetUrl(f);}catch{return assetUrl("images/"+img);}};
+  const app=(img,nome,txt)=>`<div class="bhl-app"><img src="${small(img)}" alt="" width="58" height="58" loading="lazy"><div><b>${nome}</b><span>${txt}</span></div></div>`;
   const body=`<div class="bhl">
   <section class="bhl-hero">
-    <img class="bhl-hero-img" src="${assetUrl("images/launcher-hero.webp")}" alt="">
+    <img class="bhl-hero-img" src="${assetUrl("images/launcher-hero.webp")}" alt="" width="1400" height="467" fetchpriority="high" decoding="async">
     <div class="bhl-hero-body">
       <span class="bhl-kicker">Launcher BLACK HOLE</span>
       <h1>Sua central de competição.</h1>

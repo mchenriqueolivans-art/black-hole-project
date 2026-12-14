@@ -80,17 +80,21 @@ test("assets usam hash do conteúdo e respeitam CSP e cache",async()=>{
   const {assetUrl}=require("../src/static-assets");
   const crypto=require("node:crypto");
   for(const name of ["style.css","landing.css","login.css","final.css","home-motion.js","scoreboard-client.js"]){
-    const expected=crypto.createHash("sha256")
-      .update(fs.readFileSync(path.join(__dirname,"..","web",name)))
-      .digest("hex").slice(0,16);
+    // CSS sai sem comentários (2026-12-14): o hash é do conteúdo SERVIDO, que no JS é o próprio arquivo.
+    const raw=fs.readFileSync(path.join(__dirname,"..","web",name));
     const route=assetUrl(name);
+    // Sem compressão: logo após o boot a 1ª resposta comprimida é a rápida, que sai com no-store de propósito.
+    const good=await realFetch(base+route,{redirect:"manual",headers:{"Accept-Encoding":"identity"}});
+    const served=Buffer.from(await good.clone().arrayBuffer());
+    if(name.endsWith(".js"))assert.ok(served.equals(raw),name);
+    else assert.equal(served.toString("utf8").replace(/\s+/g,""),raw.toString("utf8").replace(/\/\*[\s\S]*?\*\//g,"").replace(/\s+/g,""),name);
+    const expected=crypto.createHash("sha256").update(served).digest("hex").slice(0,16);
     assert.equal(route,"/"+name+"?v="+expected);
-    const good=await realFetch(base+route,{redirect:"manual"});
     assert.equal(good.status,200,name);
     assert.match(good.headers.get("cache-control"),/immutable/);
     assert.equal(good.headers.get("etag"),'"'+expected+'"');
   }
-  const unversioned=await realFetch(base+"/style.css");
+  const unversioned=await realFetch(base+"/style.css",{headers:{"Accept-Encoding":"identity"}});
   assert.equal(unversioned.status,200);
   assert.match(unversioned.headers.get("cache-control"),/must-revalidate/);
   assert.throws(()=>assetUrl("../../.env"),/não autorizado/);

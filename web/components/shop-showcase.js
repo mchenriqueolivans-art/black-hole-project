@@ -78,7 +78,7 @@ function hermesPane(session,{payOn,error,max=null,hhCode=""}){
     :`<a class="bh-st-buy bh-st-next" href="/otimizador" data-st-next>ABRIR O OTIMIZADOR <i aria-hidden="true">→</i></a>`;
   return `<div class="bh-st-pane is-hermes" data-st-pane="hermes">
     <div class="bh-hx-banner">
-      <img class="bh-hx-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" decoding="async">
+      <img class="bh-hx-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731" fetchpriority="high" decoding="async">
       <div class="bh-hx-head">
         <span class="bh-st-kick">● Lançamento</span>
         <h1 class="bh-st-title">HIDRA <span>Optimizer</span></h1>

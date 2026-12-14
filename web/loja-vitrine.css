@@ -557,3 +557,10 @@
 .bh-aff-mini b{display:block;font-size:14px;letter-spacing:.06em}
 .bh-aff-mini small{display:block;margin-top:2px;font-size:12px;color:#c4b5fd}
 .bh-aff-mini i{font-style:normal;font-size:20px;color:#e9d5ff}
+/* Cabeçalho do banner do HIDRA: as mesmas regras .bh-hx-head do player-hub.css (2026-12-14). A /loja não baixa mais o
+   player-hub.css (só o look.css), então elas vêm para cá, no fim, onde continuam valendo como antes. Conferido em test/css-recortes.test.js. */
+.bh-hx-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:var(--bh-space-5)}
+.bh-hx-head h2{margin:0;font-size:clamp(1.6rem,3.2vw,2.4rem);font-weight:800;font-stretch:118%;line-height:1;letter-spacing:.01em}
+.bh-hx-head h2 em{font-style:normal;background:linear-gradient(90deg,#c4b5fd,#8b5cf6 50%,#e9d5ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(139,92,246,.6))}
+@media (max-width:640px){.bh-hx-head{flex-wrap:wrap;align-items:flex-start}}
+@media (max-width:640px){.bh-hx-head h2{font-size:1.55rem}}

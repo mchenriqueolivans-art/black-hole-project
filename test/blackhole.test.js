@@ -36,7 +36,8 @@ test.after(()=>{server.close();require("../src/store").db.close();fs.rmSync(temp
 test("o módulo do buraco negro é servido como JavaScript, com cache imutável",async()=>{
   const url=assetUrl("motion/blackhole.js");
   assert.match(url,/^\/motion\/blackhole\.js\?v=[a-f0-9]{16}$/);
-  const r=await get(url);
+  // Sem compressão: logo após o boot a 1ª resposta comprimida é a rápida (brotli 5), que sai com no-store de propósito.
+  const r=await get(url,{"Accept-Encoding":"identity"});
   assert.equal(r.status,200);
   assert.match(r.headers.get("content-type"),/javascript/);
   assert.match(r.headers.get("cache-control"),/immutable/);

@@ -227,18 +227,34 @@ function typeArt(gameId,typeId,format){
   for(const id of tries){const own=`images/tipo-${gameId}-${id}.webp`;try{assetUrl(own);return own;}catch{}}
   return `images/jogo-${gameId}.webp`;
 }
+/** URL versionada de uma versão reduzida (mesma arte, só redimensionada); null se ela não estiver
+ *  registrada em PUBLIC_FILES, para a página nunca quebrar e cair na imagem original. */
+function tryAsset(file){try{return assetUrl(file);}catch{return null;}}
+/** <img> da arte do cartão de campeonato. Arte tipo-* local ganha a versão de 800 px no srcset
+ *  (a área com object-fit:cover pede ~515 px em tela 1x); tela 2x continua com a de 1200. */
+function cupArtImg(src,banner){
+  const lazy=`alt="" loading="lazy" referrerpolicy="no-referrer"`;
+  const small=!banner&&/^images\/tipo-[a-z0-9-]+\.webp$/.test(src)?tryAsset(src.replace(/\.webp$/,"-800.webp")):null;
+  if(!small)return `<img src="${h(banner||assetUrl(src))}" ${lazy}>`;
+  const big=assetUrl(src);
+  return `<img src="${h(small)}" srcset="${h(small)} 800w, ${h(big)} 1200w" sizes="(max-width:899px) 100vw, 520px" ${lazy} decoding="async">`;
+}
+/** Arte da caixa "Próxima copa" (~240 px): a mesma versão de 800 px que o cartão usa em tela 1x,
+ *  para a arte vir uma vez só do cache; sem ela registrada, a original. */
+function nextArtSrc(src){return (/^images\/tipo-[a-z0-9-]+\.webp$/.test(src)&&tryAsset(src.replace(/\.webp$/,"-800.webp")))||assetUrl(src);}
 function cupCard(t,{session,hot,loginHref}){
   const type=typeOf(t);
   // A arte enviada para esta edição fica hospedada no próprio site: o link antigo do Discord expira.
-  const banner=Number(t.id)===45&&t.game_id==="valorant"?assetUrl("images/vct-champions-istanbul.jpg"):
+  // Em webp (mesmo tamanho, 1194x670); sem ela registrada, continua o jpg.
+  const banner=Number(t.id)===45&&t.game_id==="valorant"?(tryAsset("images/vct-champions-istanbul.webp")||assetUrl("images/vct-champions-istanbul.jpg")):
     typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim())?t.banner_url.trim():null;
-  const art=banner||assetUrl(typeArt(t.game_id,type.id,t.format));
+  const artImg=cupArtImg(typeArt(t.game_id,type.id,t.format),banner);
   const {taken,capacity,full,pct}=cupSlots(t);
   const n=Math.max(1,Number(t.players_per_team)||1);
   const fee=cupFee(t);
   const action=cupAction(t,{session,loginHref,full});
   return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
-    <div class="bh-gt-card-art"><img src="${h(art)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
+    <div class="bh-gt-card-art">${artImg}<span class="bh-gt-tag"><i aria-hidden="true"></i>${h(type.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
     <div class="bh-gt-card-body">
       <p class="bh-gt-card-kind">${h(type.name)}</p>
       <h3><a href="${cupHref(t)}">${h(t.title)}</a></h3>
@@ -253,7 +269,13 @@ function cupCard(t,{session,hot,loginHref}){
  *  jogos"): lateral com a arte e o nome do jogo, os tipos de campeonato e os botões da guilda;
  *  à direita, os cards inteiros já na primeira tela. GTA 6 (mercado) usa a mesma casca. */
 function gameShell(game,tournaments,{session,requestedType,loginHref,guildActions,market=false}){
+  // Capa da lateral (a imagem principal): aparece com ~220 px no PC e 180 px no celular, então basta a
+  // miniatura de 400 px (tela 1x) ou a versão de 600 px (tela 2x/3x); mesma arte, só redimensionada.
   const art=h(assetUrl(`images/jogo-${game.id}.webp`));
+  const art600=tryAsset(`images/jogo-${game.id}-600.webp`),sideThumb=c.GAME_ART[game.id]&&c.GAME_ART[game.id].thumb;
+  const sideImg=art600
+    ?`<img src="${h(art600)}"${sideThumb?` srcset="${h(assetUrl(sideThumb.src))} 400w, ${h(art600)} 600w" sizes="(min-width:900px) 220px, 180px"`:""} alt="" fetchpriority="high">`
+    :`<img src="${art}" alt="" fetchpriority="high">`;
   const ext=EXTERNAL_GAME[game.id];
   const extBtn=ext?`<a class="bh-btn" data-variant="ghost" href="${h(ext.href)}" target="_blank" rel="noopener">${h(ext.label)} <i aria-hidden="true">↗</i></a>`:"";
   const TYPES=market?[]:typesFor(game.id);
@@ -281,12 +303,12 @@ function gameShell(game,tournaments,{session,requestedType,loginHref,guildAction
   const nameFit=n=>{const w=Math.max(...String(n).split(/\s+/).map(x=>x.length));return w>10?"is-fit3":w>8?"is-fit2":w>6?"is-fit1":"";};
   // Próxima copa (dono, 2026-12-07): cartão com a cor do jogo, ponto pulsando e o tempo em destaque.
   // Próxima copa com a arte da própria copa ao fundo (dono, 2026-12-09, layout 1).
-  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><img class="bh-gx-next-art" src="${h(assetUrl(typeArt(upcoming.game_id,typeOf(upcoming).id,upcoming.format)))}" alt="" loading="lazy" decoding="async"><span class="bh-gx-next-k"><i aria-hidden="true"></i>Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><span class="bh-gx-next-l">começa em</span><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b><span class="bh-gx-next-go" aria-hidden="true">→</span></a>`:"";
+  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><img class="bh-gx-next-art" src="${h(nextArtSrc(typeArt(upcoming.game_id,typeOf(upcoming).id,upcoming.format)))}" alt="" loading="lazy" decoding="async"><span class="bh-gx-next-k"><i aria-hidden="true"></i>Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><span class="bh-gx-next-l">começa em</span><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b><span class="bh-gx-next-go" aria-hidden="true">→</span></a>`:"";
   // Lateral do jogo (dono, 2026-12-07, modelo 5.10): a capa do jogo num cartão inclinado com a etiqueta
   // (nome + tipo) colada embaixo, flutuando e com um brilho passando. Nada de texto por cima da arte.
   // Capa da lateral (dono, 2026-12-07, modelo 5.10 com a animação 3): cartão inclinado flutuando;
   // clicar deixa em pé e clicar de novo volta a inclinar (ui/jogo-tipos.js guarda a escolha).
-  const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada"><img src="${art}" alt="" fetchpriority="high"><div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
+  const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada">${sideImg}<div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
   const side=`<aside class="bh-gx-side">
 <a class="bh-gx-back" href="/jogo/${h(game.id)}">← Voltar para ${h(game.name)}</a>
 ${lateralTop}
@@ -322,8 +344,9 @@ ${lateralTop}
 function gameChooser(game){
   const base="/jogo/"+h(game.id);
   // Arte própria de cada módulo, igual em todos os jogos (dono, 2026-12-11; geradas no ChatGPT, personagens originais).
+  // As duas artes são a imagem principal (mesmo tamanho; a medição apontou a de Guildas), então as duas pedem prioridade alta.
   const item=(label,description,href,icon,img)=>`<a class="bh-game-module" href="${href}">
-    <img class="bh-game-module-art" src="${h(assetUrl(img+".webp"))}" srcset="${h(assetUrl(img+"-p.webp"))} 480w, ${h(assetUrl(img+".webp"))} 800w" sizes="(max-width:719px) 50vw, 400px" alt="" width="800" height="1000" loading="eager" decoding="async"><span class="bh-game-module-shade" aria-hidden="true"></span>
+    <img class="bh-game-module-art" src="${h(assetUrl(img+".webp"))}" srcset="${h(assetUrl(img+"-p.webp"))} 480w, ${h(assetUrl(img+".webp"))} 800w" sizes="(max-width:719px) 50vw, 400px" alt="" width="800" height="1000" loading="eager" fetchpriority="high" decoding="async"><span class="bh-game-module-shade" aria-hidden="true"></span>
     <span class="bh-game-module-icon" aria-hidden="true">${icon}</span><span class="bh-game-module-copy"><strong>${label}</strong><small>${description}</small><span class="bh-game-module-go">Abrir módulo <i aria-hidden="true">→</i></span></span></a>`;
   const trophy='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 3v4m-4 2h8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const people='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2H3Zm12-15a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5h-4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -333,7 +356,7 @@ function gameChooser(game){
     ${item("CAMPEONATOS","Acompanhe e participe das competições",base+"/campeonatos",trophy,"images/modulo-campeonatos")}
     ${item("GUILDAS","Encontre sua equipe e conheça a comunidade",base+"/guildas",people,"images/modulo-guildas")}
     </nav></div></div>`;
-  return c.page({title:game.name+" · módulos",description:`Escolha campeonatos ou guildas de ${game.name}.`,body,styles:["game.css"]});
+  return c.page({title:game.name+" · módulos",description:`Escolha campeonatos ou guildas de ${game.name}.`,body,styles:["game-choose.css"]});
 }
 
 function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
@@ -344,11 +367,6 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
 
   const market=MARKET.has(game.id);
   const tournaments=store.tournamentsByGame(game.id).filter(t=>t.status!=="draft"&&t.status!=="cancelled");
-  // Diretório do jogo: as guildas com mais vitórias vêm primeiro; a busca cobre o mesmo jogo.
-  const query=String(guildSearch||"").replace(/\s+/g," ").trim().slice(0,40);
-  const guilds=community.guildsByGame(game.id,{search:query,limit:48});
-
-
   // Criar/entrar abrem as janelas aqui mesmo (sem passar pela tela antiga /guildas).
   const session=preview?null:(requestContext.current()?.session||null);
   const soon=community.GUILDS_SOON.has(game.id);
@@ -362,8 +380,20 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   const myGuild=session&&!soon?require("../../src/social").guildOf(session.userId,game.id):null;
   const inviteBtn=soon?"":session?c.button({label:"Entrar com convite",variant:"ghost",size:"lg",data:{"bh-open":"guild-join"}}):c.button({label:"Entrar com convite",variant:"ghost",size:"lg",href:loginHref});
   const guildActions=soon?"":c.button({label:"Ver guilda",variant:"ghost",size:"lg",href:myGuild?"/guilda/"+Number(myGuild.id):guildsUrl})+inviteBtn;
-  // Só o cabeçalho fica no vidro; os cartões das guildas ficam fora, logo abaixo.
-  const guildas=`<section class="bh-ga-section" id="guildas"><div class="bh-wrap">
+  // Jogos com campeonato usam o layout novo (tipos na lateral); mercado e jogo externo seguem como antes.
+  // Todos os jogos no mesmo layout (dono, 2026-12-02): GTA 6 mostra o mercado embaixo; Capa Hero
+  // ganha o botão "Abrir jogo" no topo e os campeonatos como os outros.
+  const cups=!market;
+  // Lateral dos campeonatos (dono, 2026-12-11): sem "Ver guilda"; só "Entrar com convite".
+  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions:inviteBtn,market});
+  // Guildas em página própria, selecionada como segundo módulo do jogo.
+  if(guildsPage){
+    // A lista de guildas só é montada aqui: a página de campeonatos não usa (auditoria, 14 Dez 2026).
+    // Diretório do jogo: as guildas com mais vitórias vêm primeiro; a busca cobre o mesmo jogo.
+    const query=String(guildSearch||"").replace(/\s+/g," ").trim().slice(0,40);
+    const guilds=community.guildsByGame(game.id,{search:query,limit:48});
+    // Só o cabeçalho fica no vidro; os cartões das guildas ficam fora, logo abaixo.
+    const guildas=`<section class="bh-ga-section" id="guildas"><div class="bh-wrap">
     <div class="bh-ga-orgs-head"><h2>Guildas de ${h(game.name)}</h2>
       ${soon?'<span class="bh-ga-soon">Em breve</span>':`<form class="bh-ga-search" method="get" action="/jogo/${h(game.id)}/guildas" role="search">
         <label class="bh-visually-hidden" for="guild-search">Procurar guilda de ${h(game.name)}</label>
@@ -376,20 +406,13 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
       :soon?`<p class="bh-ga-empty">As guildas de ${h(game.name)} chegam em breve.</p>`
       :`<p class="bh-ga-empty">Nenhuma guilda ainda. Crie a primeira guilda de ${h(game.name)} e convide a sua equipe.</p>`}
   </div></section>`;
-
-  // Jogos com campeonato usam o layout novo (tipos na lateral); mercado e jogo externo seguem como antes.
-  // Todos os jogos no mesmo layout (dono, 2026-12-02): GTA 6 mostra o mercado embaixo; Capa Hero
-  // ganha o botão "Abrir jogo" no topo e os campeonatos como os outros.
-  const cups=!market;
-  // Lateral dos campeonatos (dono, 2026-12-11): sem "Ver guilda"; só "Entrar com convite".
-  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions:inviteBtn,market});
-  // Guildas em página própria, selecionada como segundo módulo do jogo.
-  if(guildsPage){
     // Cabeçalho compacto (dono, 2026-12-01: "letras grandes, mal feito"): capa pequena do
     // jogo, título em tamanho normal, contagem e os botões à direita.
     const art=c.GAME_ART[game.id];
-    const cover=art?(art.thumb||art):null;
-    let total=0;try{total=(community.guildsGroupedByGame()[game.id]||[]).length;}catch{total=guilds.length;}
+    // A capa aparece com 56–74 px de largura: a versão de 224 px (mesma arte, só reduzida) cobre tela 3x.
+    const thumb=art?(art.thumb||art):null,small=art&&tryAsset(`images/jogo-${game.id}-cover.webp`);
+    const cover=small?{src:small,w:224,h:Math.round(224*art.h/art.w)}:thumb&&{src:assetUrl(thumb.src),w:thumb.w,h:thumb.h};
+    let total=0;try{total=community.guildCountByGame(game.id);}catch{total=guilds.length;}
     const btn=(label,attrs)=>session
       ?c.button({label,variant:label==="Criar guilda"?undefined:"ghost",data:attrs})
       :c.button({label,variant:label==="Criar guilda"?undefined:"ghost",href:loginHref});
@@ -397,7 +420,7 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
     const head=`<section class="bh-gg-top"><div class="bh-wrap">
       <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/campeonatos">Jogos</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(game.id)}">${h(game.name)}</a> <span aria-hidden="true">/</span> Guildas</nav>
       <header class="bh-gg-head">
-        ${cover?`<img class="bh-gg-cover" src="${h(assetUrl(cover.src))}" alt="" width="${cover.w}" height="${cover.h}">`:""}
+        ${cover?`<img class="bh-gg-cover" src="${h(cover.src)}" alt="" width="${cover.w}" height="${cover.h}">`:""}
         <div class="bh-gg-title"><p class="bh-gg-kicker">Comunidade de ${h(game.name)}</p>
           <h1>Guildas de ${h(game.name)}</h1>
           <p class="bh-gg-sub">${soon?`As guildas de ${h(game.name)} chegam em breve.`:total?`${total} ${total===1?"guilda":"guildas"} neste jogo. Encontre sua equipe ou explore as organizações da comunidade.`:`Nenhuma guilda ainda. Crie a primeira e chame a sua equipe.`}</p></div>

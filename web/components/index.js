@@ -149,7 +149,10 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
   const viewer=requestContext.current()?.session||null;
   // O balão do chat não aparece na página inicial (dono, 2026-12-03); o popup de convite continua.
   const semBalao=["/","/loja","/afiliados","/otimizador"].includes(requestContext.current()?.path);
-  if(viewer&&viewer.csrf){styles=[...styles,"social.css","carteira.css"];scripts=[...scripts.filter(x=>x!=="ui/chat.js"),"ui/convites.js","ui/carteira.js",...(semBalao?[]:["ui/chat.js"])];}
+  // social.css só estiliza o popup de convite e o chat, que o JS cria depois: vai no fim do <body> (não trava a
+  // primeira pintura). carteira.css fica no <head> porque a pílula da carteira já vem no cabeçalho.
+  const lateStyles=viewer&&viewer.csrf?["social.css"]:[];
+  if(viewer&&viewer.csrf){styles=[...styles,"carteira.css"];scripts=[...scripts.filter(x=>x!=="ui/chat.js"),"ui/convites.js","ui/carteira.js",...(semBalao?[]:["ui/chat.js"])];}
   const csrfMeta=viewer&&viewer.csrf?`<meta name="bh-csrf" content="${h(viewer.csrf)}"><meta name="bh-me" content="${h(viewer.userId)}">`:"";
   // GSAP + ScrollTrigger só servem às revelações [data-reveal]/[data-reveal-group]; o Lenis (rolagem suave) vai sempre.
   const needsReveal=reveal===undefined?/\bdata-reveal/.test(String(body)):Boolean(reveal);
@@ -162,7 +165,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${modulePreloadLinks(modules)}
 </head><body class="bh"><a class="bh-skip" href="#conteudo">Pular para o conteúdo</a>
 ${top==null?header(brand):top}<main id="conteudo">${body}</main>${footer()}
-${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;
+${lateStyles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;
 }
 /**
  * Hero com o buraco negro 3D ao fundo. Sem WebGL vira o fundo estático do CSS.

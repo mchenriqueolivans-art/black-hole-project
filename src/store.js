@@ -187,6 +187,11 @@ function tournamentsByGame(gameId,guildId=config.guildId){
   const id=games.requireGame(gameId,{allowLegacy:true});
   return all("SELECT * FROM tournaments WHERE guild_id=? AND game_id=? ORDER BY id DESC LIMIT 100",guildId,id);
 }
+/** Campeonatos com inscrição aberta por jogo, numa consulta só: {"fate-trigger":2,...} (vitrine /campeonatos). */
+function openCountsByGame(guildId=config.guildId){
+  return Object.fromEntries(all("SELECT game_id,COUNT(*) n FROM tournaments WHERE guild_id=? AND status='open' GROUP BY game_id",guildId)
+    .map(r=>[r.game_id,Number(r.n)]));
+}
 function createTournament(data) {
   const name = cleanName(data.title,80);
   const gameId=games.requireGame(data.gameId||"legacy",{allowLegacy:true});
@@ -1120,7 +1125,7 @@ function deleteTournament(tid,actor) {
   return {deleted:true,title:t.title};
 }
 
-module.exports={deleteTournament,setTestMode,setRoomAccess,reopenTournament,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,statementCacheSize:()=>stmtCache.size,STMT_CACHE_MAX,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+module.exports={deleteTournament,setTestMode,setRoomAccess,reopenTournament,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,statementCacheSize:()=>stmtCache.size,STMT_CACHE_MAX,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,openCountsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,standingsByPoints,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,

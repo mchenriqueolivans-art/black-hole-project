@@ -110,6 +110,7 @@ function hidraBioPage(session,{error="",saved=false}={}){
   </div>
 </div>`;
   return c.page({title:"Crie sua bio",description:"Sua p\u00e1gina de links com o HIDRA em destaque.",body,styles:["referrals.css"],scripts:["ui/afiliados.js"],
-    brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:assetUrl("images/hermes-logo.webp")}});
+    // Logo do cabeçalho (30 px) na versão de 96 px; sem ela registrada, a original.
+    brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:(()=>{try{return assetUrl("images/hermes-logo-96.webp");}catch{return assetUrl("images/hermes-logo.webp");}})()}});
 }
 module.exports={hidraBioPage};

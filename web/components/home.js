@@ -27,8 +27,9 @@ function membersBanner(){
   if(!members.length){
     return `<p class="bh-home-empty">Em breve, os integrantes da guilda BLACK HOLE aparecem aqui. Por enquanto, <a href="/campeonatos">conheça as guildas de cada jogo</a>.</p>`;
   }
+  // Foto do Discord em 128 px: aparece com 40 px (3,2x). O avatarUrl devolve 256.
   return `<div class="bh-home-members">${members.map(u=>`<a class="bh-home-member" href="/perfil/${h(u.discord_id)}">
-    <img loading="lazy" src="${h(community.avatarUrl(u))}" alt="Foto de ${h(u.display_name)}" referrerpolicy="no-referrer">
+    <img loading="lazy" src="${h(community.avatarUrl(u).replace(/\?size=256$/,"?size=128"))}" alt="Foto de ${h(u.display_name)}" referrerpolicy="no-referrer">
     <span class="bh-home-member-body"><span class="bh-home-member-name">${h(u.game_name||u.display_name)}</span>
       <span class="bh-home-member-role">${u.role==="owner"?"Liderança":"Integrante"}</span></span></a>`).join("")}</div>`;
 }

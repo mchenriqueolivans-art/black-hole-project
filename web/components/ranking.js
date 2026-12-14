@@ -16,6 +16,13 @@ const {verifiedBadge}=require("./identity");
 
 const {assetUrl}=require("../../src/static-assets");
 const num=value=>Number(value||0).toLocaleString("pt-BR");
+// Foto do Discord em 128 px: aparece com 44 px (2,9x, nítida até em tela 3x). O avatarUrl devolve 256.
+const avatar128=p=>community.avatarUrl(p).replace(/\?size=256$/,"?size=128");
+// O coverCard sai sempre com loading="lazy". Na roda, a carta da frente é a imagem principal da página:
+// pede prioridade alta; as duas vizinhas inclinadas também aparecem na primeira tela e só perdem o lazy.
+const LAZY_IMG=' loading="lazy" decoding="async"';
+const ringImg=(html,front,near)=>front?html.replace(LAZY_IMG,' fetchpriority="high" decoding="async"')
+  :near?html.replace(LAZY_IMG,' decoding="async"'):html;
 
 /*
  * Seletor de jogo em RODA (dono, 2026-11-24): as cartas da aba Jogos num arco em 3D, 3 à
@@ -29,9 +36,9 @@ function gameStage(kind,game){
   const link=id=>"/ranking?tipo="+kind+(id?"&jogo="+encodeURIComponent(id):"")+"#ranking-jogos";
   const start=Math.max(0,GAMES.findIndex(g=>g.id===game));
   const card=(g,i)=>{
-    const on=game===g.id;
-    return `<li class="bh-rk-slot${i===start?" is-front":""}"${c.gameSearchAttrs(g)} data-name="${h(g.name)}">${c.coverCard(g,{href:link(g.id),small:true,selected:on,intro:"",cta:on?"":"Ver ranking",
-      badge:on?'<span class="bh-gc-on"><span aria-hidden="true">✓</span> Selecionado</span>':""})}</li>`;
+    const on=game===g.id,d=(i-start+GAMES.length)%GAMES.length;
+    return `<li class="bh-rk-slot${i===start?" is-front":""}"${c.gameSearchAttrs(g)} data-name="${h(g.name)}">${ringImg(c.coverCard(g,{href:link(g.id),small:true,selected:on,intro:"",cta:on?"":"Ver ranking",
+      badge:on?'<span class="bh-gc-on"><span aria-hidden="true">✓</span> Selecionado</span>':""}),d===0,d===1||d===GAMES.length-1)}</li>`;
   };
   const arrow=(dir,label,d)=>`<button type="button" class="bh-rk-arrow" data-rk-${dir} aria-label="${label}" aria-controls="ranking-carrossel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg></button>`;
   const first=GAMES[start];
@@ -51,7 +58,7 @@ function playerRow(p){
   return `<li class="bh-rk-row${p.rank<=3&&p.tournaments>0?" bh-rk-row--top":""}" data-rank="${p.rank}">
     <span class="bh-rk-pos" aria-label="Posição ${p.rank}">${p.rank}</span>
     <a class="bh-rk-who" href="/perfil/${h(p.discord_id)}">
-      <img class="bh-rk-avatar" src="${h(community.avatarUrl(p))}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer">
+      <img class="bh-rk-avatar" src="${h(avatar128(p))}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer">
       <span class="bh-rk-name"><b>${h(p.display_name)}${verifiedBadge(p)}</b><small>@${h(p.username)}</small></span></a>
     ${tag}
     <span class="bh-rk-num"><b>${num(p.tournaments)}</b><small>campeonatos</small></span>

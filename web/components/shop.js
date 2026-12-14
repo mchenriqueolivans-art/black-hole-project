@@ -279,6 +279,6 @@ function shopPage(session,{affiliateSent=false,error="",bought=false,hhCode=""}=
       </div>
     </section>
   </div>`;
-  return c.page({title:"Loja",body,styles:["shop.css","loja-vitrine.css","player-hub.css"],scripts:["ui/cursor-fogo.js","ui/loja.js","ui/loja-vitrine.js","ui/caixas.js"]});
+  return c.page({title:"Loja",body,styles:["shop.css","loja-vitrine.css","look.css"],scripts:["ui/cursor-fogo.js","ui/loja.js","ui/loja-vitrine.js","ui/caixas.js"]});
 }
 module.exports={shopPage,merchCard,HERMES_SLUGS,HERMES_VISIBLE,hermesSection,isHermes};

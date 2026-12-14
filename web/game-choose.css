@@ -1,0 +1,52 @@
+/* GERADO por test/css-recortes.js a partir de game.css. Não editar à mão: mude game.css e rode o script. */
+.bh-game-choose{min-height:calc(100vh - 64px);padding:30px 0 76px;background:radial-gradient(70% 65% at 50% 12%,rgba(74,29,123,.23),transparent 72%),#050409;color:#fff}
+.bh-game-choose .bh-wrap{max-width:1080px}
+.bh-game-choose-back,.bh-gx-back{display:inline-flex;align-items:center;color:#b9a9d6;text-decoration:none;font-size:.82rem;font-weight:700}
+.bh-game-choose-back:hover,.bh-gx-back:hover{color:#fff}
+.bh-game-choose-head{text-align:center;margin:34px 0 30px}
+.bh-game-choose-head p{margin:0;color:#bdb3d2;font-size:1rem}
+.bh-game-modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:920px;margin:auto}
+.bh-game-module{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-width:0;min-height:430px;padding:24px;border:1px solid rgba(196,181,253,.3);border-radius:24px;overflow:hidden;background:#100a1b;color:#fff;text-decoration:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 32px 60px -42px #8b5cf6;transition:transform .25s,border-color .25s,box-shadow .25s}
+.bh-game-module:hover{transform:translateY(-5px);border-color:#c4b5fd;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 38px 70px -35px #8b5cf6}
+.bh-game-module:focus-visible{outline:2px solid #d8c7ff;outline-offset:4px}
+.bh-game-module-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;z-index:-2;opacity:.78;transition:transform .5s}
+.bh-game-module:nth-child(2) .bh-game-module-art{object-position:65% 28%;filter:saturate(.8)}
+.bh-game-module:hover .bh-game-module-art{transform:scale(1.04)}
+.bh-game-module-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(9,5,17,.2),rgba(9,5,17,.05) 32%,rgba(9,5,17,.9) 73%,#090511),linear-gradient(90deg,rgba(68,31,122,.23),transparent)}
+.bh-game-module-icon{display:grid;place-items:center;width:48px;height:48px;border:1px solid rgba(221,209,255,.42);border-radius:14px;background:rgba(18,11,34,.66);backdrop-filter:blur(12px);color:#e2d4ff}
+.bh-game-module-icon svg{width:26px;height:26px}
+.bh-game-module-copy{display:grid;gap:8px;max-width:31ch}
+.bh-game-module-copy strong{font-size:clamp(1.6rem,3vw,2.15rem);letter-spacing:.03em;line-height:1}
+.bh-game-module-copy small{color:#d1c7e6;font-size:.94rem;line-height:1.4}
+.bh-game-module-go{display:flex;align-items:center;justify-content:space-between;margin-top:15px;padding-top:15px;border-top:1px solid rgba(221,209,255,.24);font-size:.9rem;font-weight:700;color:#e2d4ff}
+.bh-game-module-go i{font-style:normal;font-size:1.25rem}
+.bh-gx-back{flex:none;margin:9px 20px 0}
+@media(max-width:719px){.bh-game-choose{padding:22px 0 50px}.bh-game-choose-head{margin:24px 0}.bh-game-modules{gap:12px}.bh-game-module{min-height:330px;padding:16px}.bh-game-module-icon{width:38px;height:38px}.bh-game-module-icon svg{width:21px;height:21px}.bh-game-module-copy strong{font-size:1.2rem}.bh-game-module-copy small{font-size:.78rem}.bh-game-module-go{font-size:.75rem}}
+@media(max-width:420px){.bh-game-modules{grid-template-columns:1fr}.bh-game-module{min-height:280px}.bh-game-module-art{object-position:center 40%}}
+@media(prefers-reduced-motion:reduce){.bh-game-module,.bh-game-module-art{transition:none}}
+.bh-game-choose{display:flex;flex-direction:column;min-height:calc(100svh - 64px);padding:22px 0 28px}
+.bh-game-choose>.bh-wrap{flex:1;display:flex;flex-direction:column;align-self:stretch}
+.bh-game-choose-back{align-self:flex-start}
+.bh-game-choose-head{align-self:center;width:100%}
+.bh-game-choose-head p{margin-inline:auto}
+.bh-game-choose-head{margin:clamp(8px,2.2vh,26px) 0 clamp(14px,2.6vh,28px)}
+.bh-game-modules{--card-w:min(400px,calc((100svh - 64px - 190px)*.8));grid-template-columns:repeat(2,var(--card-w));justify-content:center;gap:clamp(14px,1.6vw,24px);max-width:none;margin:auto;padding-bottom:clamp(0px,4vh,48px)}
+.bh-game-module{aspect-ratio:4/5;min-height:0;width:100%;padding:clamp(18px,1.8vw,26px)}
+.bh-game-module-art,.bh-game-module:nth-child(2) .bh-game-module-art{object-position:center 30%;filter:none;opacity:.92}
+.bh-game-module-shade{background:linear-gradient(180deg,rgba(9,5,17,.25),rgba(9,5,17,0) 26%,rgba(9,5,17,.55) 56%,rgba(9,5,17,.94) 78%,#090511)}
+@media (max-height:640px) and (min-width:720px){.bh-game-modules{--card-w:min(400px,calc((100svh - 64px - 150px)*.8))}}
+@media (max-width:719px){
+  .bh-game-modules{--card-w:auto;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .bh-game-module{aspect-ratio:3/4;padding:14px}
+}
+@media (max-width:420px){
+  .bh-game-modules{grid-template-columns:1fr;max-width:340px}
+  .bh-game-module{aspect-ratio:16/11}
+  .bh-game-module-art{object-position:center 35%}
+}
+.bh-game-module::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-70%;width:60%;z-index:3;pointer-events:none;
+  background:linear-gradient(100deg,transparent 0,rgba(255,255,255,.07) 30%,rgba(255,255,255,.38) 50%,rgba(255,255,255,.07) 70%,transparent 100%);
+  mix-blend-mode:screen;transform:translateX(0) skewX(-14deg);animation:bh-gm-sweep 4s ease-in-out infinite}
+.bh-game-module:nth-child(2)::after{animation-delay:-2s}
+.bh-game-module:hover::after{animation-duration:2s}
+@keyframes bh-gm-sweep{0%,35%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(300%) skewX(-14deg)}}

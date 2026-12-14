@@ -503,6 +503,12 @@ function guildsGroupedByGame({includeLegacy=false}={}){
   for(const row of rows) if(Object.hasOwn(grouped,row.game_id)) grouped[row.game_id].push(row);
   return grouped;
 }
+/** Quantas guildas ativas um jogo tem (o mesmo total da lista de guildsGroupedByGame, com 1 COUNT por índice). */
+function guildCountByGame(gameId){
+  const selected=games.requireGame(gameId,{allowLegacy:true});
+  return Number(store.row(`SELECT COUNT(*) n FROM guild_games gg JOIN esports_guilds g ON g.id=gg.guild_id
+    WHERE gg.game_id=? AND gg.active=1`,selected)?.n||0);
+}
 function featuredBhlMembers(){
   const guild=store.row(`SELECT id FROM esports_guilds
     WHERE lower(name) IN ('black hole','black hole esports')
@@ -926,9 +932,12 @@ function playerRanking({game="",limit=100}={}) {
   const gameId=typeof game==="string"&&/^[a-z0-9-]{1,40}$/.test(game)?game:"";
   const rows=store.all(`SELECT u.discord_id,u.username,u.display_name,u.avatar_hash,u.profile_json,u.created_at,
       COALESCE(s.kills,0) kills,COALESCE(s.tournaments,0) tournaments,COALESCE(s.titles,0) titles,
-      (SELECT g.id FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id WHERE m.discord_id=u.discord_id ORDER BY g.id LIMIT 1) guild_id,
-      (SELECT g.tag FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id WHERE m.discord_id=u.discord_id ORDER BY g.id LIMIT 1) guild_tag
+      gm.guild_id guild_id,gt.tag guild_tag
     FROM user_accounts u
+    -- Guilda mostrada = a de menor id (igual ao antigo ORDER BY g.id LIMIT 1), numa busca só (auditoria, 14 Dez 2026).
+    LEFT JOIN (SELECT m.discord_id,MIN(g.id) guild_id FROM esports_guild_members m JOIN esports_guilds g ON g.id=m.guild_id
+      GROUP BY m.discord_id) gm ON gm.discord_id=u.discord_id
+    LEFT JOIN esports_guilds gt ON gt.id=gm.guild_id
     LEFT JOIN (SELECT p.discord_id,SUM(p.kills) kills,COUNT(DISTINCT p.archive_id) tournaments,
         SUM(CASE WHEN p.team_position=1 THEN 1 ELSE 0 END) titles
       FROM tournament_archive_players p JOIN tournament_archive a ON a.id=p.archive_id
@@ -1164,4 +1173,4 @@ function cancelPlayerClaim(userId,claimId) {
 module.exports={guildMemberLimit,inGuildOfGame,leadsGuildOfGame,joinedGuildOfGame,clearLookingForGuild,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
   revokeAdminSessions,dropSession,editProfile,updateFicha,updateSocials,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,guildJoinNotifications,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildsForGame,guildGames,setGuildGames,memberGames,setGuildMemberGames,guildMembers,guildMembersByGame,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
-  history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};
+  history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,guildCountByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

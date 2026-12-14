@@ -171,6 +171,11 @@
   if(window.ResizeObserver){
     var ro=new ResizeObserver(function(){measure();});
     ro.observe(document.body);ro.observe(sec);cards.forEach(function(c){ro.observe(c);});
+    if(sec.previousElementSibling)ro.observe(sec.previousElementSibling);
+  }
+  // Mede de novo quando a seção entra na tela: cobre algo acima dela mudar de altura sem mudar o body.
+  if(window.IntersectionObserver){
+    new IntersectionObserver(function(es){for(var i=0;i<es.length;i++)if(es[i].isIntersecting){measure();break;}}).observe(sec);
   }
   requestAnimationFrame(frame);
 })();

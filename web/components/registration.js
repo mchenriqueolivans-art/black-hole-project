@@ -16,6 +16,8 @@ const siteRegistration=require("../../src/site-registration");
 const {html:h,money}=require("../../src/security");
 
 const csrf=s=>`<input type="hidden" name="csrf" value="${h(s.csrf)}">`;
+// Foto do Discord em 128 px: aparece com 44 px (2,9x). O avatarUrl devolve 256.
+const avatar128=u=>community.avatarUrl(u).replace(/\?size=256$/,"?size=128");
 const REG_STATES={confirmed:"Confirmada",pending:"Pagamento pendente",expired:"Expirada",review:"Em análise",refunded:"Estornada",cancelled:"Cancelada"};
 
 function registrationPage(event,session){
@@ -54,7 +56,7 @@ function registrationPage(event,session){
     // Líder de guilda: escolhe os membros que vão jogar.
     const members=community.guildMembersByGame(owned.id,event.game_id).filter(m=>m.discord_id!==session.userId);
     const cards=members.map(m=>`<label class="bh-rg-member"><input type="checkbox" name="members" value="${h(m.discord_id)}" data-reg-member>
-        <img src="${h(community.avatarUrl({discord_id:m.discord_id,avatar_hash:m.avatar_hash}))}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer">
+        <img src="${h(avatar128({discord_id:m.discord_id,avatar_hash:m.avatar_hash}))}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer">
         <span class="bh-rg-member-text"><b>${h(siteRegistration.memberName(m.discord_id,event.game_id))}</b><small>@${h(m.username)}${m.custom_role?" · "+h(m.custom_role):""}</small></span>
         <span class="bh-rg-check" aria-hidden="true"></span></label>`).join("");
     panel=`<form class="bh-rg-panel" method="post" action="/inscricao/confirmar" data-reg-form data-reg-max="${extra}">${csrf(session)}
@@ -65,7 +67,7 @@ function registrationPage(event,session){
       <div class="bh-field"><label for="reg-team">Nome da equipe</label>
         <input class="bh-input" id="reg-team" name="team_name" required minlength="2" maxlength="48" value="${h(owned.name)}"></div>
       <div class="bh-rg-members">
-        <div class="bh-rg-member is-captain"><img src="${h(community.avatarUrl(u))}" alt="" width="44" height="44" referrerpolicy="no-referrer">
+        <div class="bh-rg-member is-captain"><img src="${h(avatar128(u))}" alt="" width="44" height="44" referrerpolicy="no-referrer">
           <span class="bh-rg-member-text"><b>${h(captain)}</b><small>@${h(u.username)} · você</small></span><span class="bh-rg-tag">Capitão</span></div>
         ${extra>0?cards:""}
       </div>

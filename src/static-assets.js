@@ -43,6 +43,62 @@ const PUBLIC_FILES=Object.freeze({
   "checkout.css":CSS,
   "player.css":CSS,
   "player-hub.css":CSS,
+  // Recortes gerados por test/css-recortes.js (2026-12-14): a /loja baixa só os efeitos .bh-look-* do
+  // player-hub.css e a escolha do módulo em /jogo/:id só as regras dela do game.css. As folhas inteiras continuam.
+  "look.css":CSS,
+  "game-choose.css":CSS,
+  "images/hermes-logo-96.webp":"image/webp",
+  "images/jogo-capa-hero-600.webp":"image/webp",
+  "images/jogo-capa-hero-cover.webp":"image/webp",
+  "images/jogo-fate-trigger-600.webp":"image/webp",
+  "images/jogo-fate-trigger-cover.webp":"image/webp",
+  "images/jogo-fortnite-600.webp":"image/webp",
+  "images/jogo-fortnite-cover.webp":"image/webp",
+  "images/jogo-free-fire-600.webp":"image/webp",
+  "images/jogo-free-fire-cover.webp":"image/webp",
+  "images/jogo-gta-vi-600.webp":"image/webp",
+  "images/jogo-gta-vi-cover.webp":"image/webp",
+  "images/jogo-superhero-600.webp":"image/webp",
+  "images/jogo-superhero-cover.webp":"image/webp",
+  "images/jogo-valorant-600.webp":"image/webp",
+  "images/jogo-valorant-cover.webp":"image/webp",
+  "images/painel-anticheat-simbolo-128.webp":"image/webp",
+  "images/painel-core-simbolo-128.webp":"image/webp",
+  "images/painel-optimizer-simbolo-128.webp":"image/webp",
+  "images/tipo-fate-trigger-contra-squad-800.webp":"image/webp",
+  "images/tipo-fate-trigger-convite-800.webp":"image/webp",
+  "images/tipo-fate-trigger-eliminatoria-800.webp":"image/webp",
+  "images/tipo-fate-trigger-liga-800.webp":"image/webp",
+  "images/tipo-fate-trigger-quedas-800.webp":"image/webp",
+  "images/tipo-fate-trigger-relampago-800.webp":"image/webp",
+  "images/tipo-fate-trigger-treino-800.webp":"image/webp",
+  "images/tipo-fortnite-contra-squad-800.webp":"image/webp",
+  "images/tipo-fortnite-convite-800.webp":"image/webp",
+  "images/tipo-fortnite-eliminatoria-800.webp":"image/webp",
+  "images/tipo-fortnite-liga-800.webp":"image/webp",
+  "images/tipo-fortnite-quedas-800.webp":"image/webp",
+  "images/tipo-fortnite-relampago-800.webp":"image/webp",
+  "images/tipo-fortnite-treino-800.webp":"image/webp",
+  "images/tipo-free-fire-contra-squad-800.webp":"image/webp",
+  "images/tipo-free-fire-convite-800.webp":"image/webp",
+  "images/tipo-free-fire-eliminatoria-800.webp":"image/webp",
+  "images/tipo-free-fire-liga-800.webp":"image/webp",
+  "images/tipo-free-fire-quedas-800.webp":"image/webp",
+  "images/tipo-free-fire-relampago-800.webp":"image/webp",
+  "images/tipo-free-fire-treino-800.webp":"image/webp",
+  "images/tipo-superhero-contra-squad-800.webp":"image/webp",
+  "images/tipo-superhero-eliminatoria-800.webp":"image/webp",
+  "images/tipo-superhero-liga-800.webp":"image/webp",
+  "images/tipo-superhero-quedas-800.webp":"image/webp",
+  "images/tipo-superhero-relampago-800.webp":"image/webp",
+  "images/tipo-superhero-treino-800.webp":"image/webp",
+  "images/tipo-valorant-convite-800.webp":"image/webp",
+  "images/tipo-valorant-duelo-800.webp":"image/webp",
+  "images/tipo-valorant-eliminatoria-800.webp":"image/webp",
+  "images/tipo-valorant-liga-800.webp":"image/webp",
+  "images/tipo-valorant-relampago-800.webp":"image/webp",
+  "images/tipo-valorant-treino-800.webp":"image/webp",
+  "images/vct-champions-istanbul.webp":"image/webp",
   // Meu perfil › Aparência (2026-12-06).
   "ui/aparencia.js":JS,
   "ui/missoes.js":JS,
@@ -303,6 +359,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/heroi-superhero-m.webp":"image/webp",
   "images/heroi-gta-vi-m.webp":"image/webp",
   // Tela de login, variante em vídeo (buraco negro do Kairogen). Ver components/login.js.
+  // Vídeos e GIF continuam publicados (o GIF pode estar em posts do Discord), mas saem do disco, sem ficar na RAM.
   "media/blackhole-login.mp4":"video/mp4",
   "media/buraco-negro-roxo.webm":"video/webm",
   "media/buraco-negro-roxo.mp4":"video/mp4",
@@ -342,6 +399,18 @@ const PUBLIC_FILES=Object.freeze({
   "vendor/three.core.min.js":JS
 });
 const files=new Map();
+// Mídia grande (vídeo e GIF) não fica em memória: o hash sai do arquivo no boot e cada pedido lê do disco.
+// CSS, JS, SVG e as imagens pequenas continuam em memória (reescrita de ?v e compressão dependem disso).
+const FROM_DISK=new Set(["video/mp4","video/webm","image/gif"]);
+/*
+ * CSS sai sem comentários e sem o recuo do começo das linhas (2026-12-14): ~19% a menos em brotli. Os arquivos
+ * em web/ continuam comentados. Não mexe em espaço dentro da linha (quebraria "a :hover" e calc()) e a quebra de
+ * linha fica, então um seletor partido em duas linhas continua separado. Nenhum CSS tem "/*" dentro de texto ou
+ * url() (conferido em test/css-recortes.test.js).
+ */
+function stripCssComments(buffer){
+  return Buffer.from(buffer.toString("utf8").replace(/\/\*[\s\S]*?\*\//g,"").replace(/\n\s+/g,"\n").replace(/\n{2,}/g,"\n"));
+}
 // Dentro de um CSS, url("/fonts/x.woff2") vira url("/fonts/x.woff2?v=<hash>") para
 // que a fonte também tenha cache longo. Só arquivos da lista acima são reescritos.
 function versionCssUrls(buffer){
@@ -370,7 +439,7 @@ function load(file){
   const type=PUBLIC_FILES[file];
   let buffer=fs.readFileSync(path.join(__dirname,"..","web",file));
   const imports=[];
-  if(type===CSS)buffer=versionCssUrls(buffer);
+  if(type===CSS)buffer=stripCssComments(versionCssUrls(buffer));
   else if(type===JS){
     loading.add(file);
     const source=buffer.toString("utf8");
@@ -385,8 +454,10 @@ function load(file){
     loading.delete(file);
     if(rewritten!==source)buffer=Buffer.from(rewritten);
   }
+  const fromDisk=FROM_DISK.has(type);
   const entry={
-    type,content:buffer,imports,
+    type,content:fromDisk?null:buffer,imports,
+    ...(fromDisk?{file:path.join(__dirname,"..","web",file),size:buffer.length,mtimeMs:fs.statSync(path.join(__dirname,"..","web",file)).mtimeMs}:{}),
     // Hash do conteúdo JÁ reescrito: mudou um módulo importado, muda o hash de quem importa.
     revision:crypto.createHash("sha256").update(buffer).digest("hex").slice(0,16),
     // woff2 já é comprimido; arquivos minúsculos não compensam.
@@ -475,6 +546,7 @@ function serveAsset(req,res,pathname,searchParams,send){
     send(res,304,"",entry.type,headers);
     return true;
   }
+  if(!entry.content)return streamFromDisk(req,res,entry,headers,send);
   const encoding=entry.compressible?pickEncoding(req.headers["accept-encoding"]):null;
   if(entry.compressible)warmCompression();
   if(!encoding){
@@ -502,7 +574,49 @@ function serveAsset(req,res,pathname,searchParams,send){
     send(res,200,req.method==="HEAD"?"":entry.content,entry.type,headers);
     return true;
   }
+  // A compressão rápida é pior que a máxima: não pode ficar guardada por 1 ano no Cloudflare nem no navegador.
+  // Sem cache, o próximo pedido já pega a versão máxima, essa sim imutável.
+  headers["Cache-Control"]="no-store";
   send(res,200,req.method==="HEAD"?"":quick,entry.type,headers);
+  return true;
+}
+/*
+ * Vídeo/GIF trocado em disco sem reiniciar (file write na Square antes do restart): tamanho e hash do boot já
+ * não valem. Nesse intervalo a resposta sai sem Content-Length (chunked), sem ETag e com no-store, para os bytes
+ * novos não ficarem em cache imutável com o ?v antigo. Depois do restart tudo volta ao normal.
+ */
+function diskHeaders(entry,headers,stat){
+  if(stat&&stat.size===entry.size&&stat.mtimeMs===entry.mtimeMs)return {...headers,"Content-Length":String(entry.size)};
+  const changed={...headers,"Cache-Control":"no-store"};
+  delete changed.ETag;
+  return changed;
+}
+/** Vídeo/GIF: mesmos cabeçalhos de sempre (send), corpo lido do disco aos pedaços. */
+function streamFromDisk(req,res,entry,headers,send){
+  if(req.method==="HEAD"){
+    fs.stat(entry.file,(error,stat)=>{
+      if(error)return send(res,500,"",entry.type,{"Cache-Control":"no-store"});
+      send(res,200,"",entry.type,diskHeaders(entry,headers,stat));
+    });
+    return true;
+  }
+  const stream=fs.createReadStream(entry.file);
+  const fail=()=>{
+    if(res.headersSent)return res.destroy();
+    send(res,500,"",entry.type,{"Cache-Control":"no-store"});
+  };
+  stream.once("error",fail);
+  stream.once("open",fd=>{
+    // Confere o arquivo aberto (o mesmo que vai ser lido), não o caminho.
+    fs.fstat(fd,(error,stat)=>{
+      if(error){stream.destroy();return fail();}
+      // send() escreve os cabeçalhos (segurança inclusa) e chama end(""); esse end vira o envio do arquivo.
+      const end=res.end;
+      res.end=function(){res.end=end;stream.pipe(res);return res;};
+      send(res,200,"",entry.type,diskHeaders(entry,headers,stat));
+    });
+  });
+  res.once("close",()=>stream.destroy());
   return true;
 }
 module.exports={assetUrl,modulePreloads,serveAsset};

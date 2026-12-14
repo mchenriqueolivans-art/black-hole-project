@@ -72,20 +72,25 @@ test("JS versionado (inclusive o three.core) sai com Cache-Control immutable e b
     // 1ª resposta: nunca espera o brotli 11 — sai na hora (brotli rápido) e já correta.
     const first=await raw(assetUrl(file),{"Accept-Encoding":"br"});
     assert.equal(first.status,200,file);
-    assert.match(first.headers["cache-control"],/immutable/,file);
+    // A versão rápida (brotli 5) não pode ficar guardada: sai com no-store. A máxima sai imutável.
+    const max11=zlib.brotliCompressSync(zlib.brotliDecompressSync(first.body),{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:11,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:zlib.brotliDecompressSync(first.body).length}});
+    assert.equal(first.headers["cache-control"],first.body.length===max11.length?"public, max-age=31536000, immutable":"no-store",file);
     assert.equal(first.headers["content-encoding"],"br",file);
     const identity=Buffer.from(await (await get(assetUrl(file),{"Accept-Encoding":"identity"})).arrayBuffer());
     assert.ok(zlib.brotliDecompressSync(first.body).equals(identity),file);
     // Depois do preparo em segundo plano, passa a sair no brotli máximo (11).
     const max=zlib.brotliCompressSync(identity,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:11,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:identity.length}});
-    let body=first.body;
+    let body=first.body,last=first;
     for(let i=0;i<100&&body.length!==max.length;i++){
       await new Promise(r=>setTimeout(r,100));
-      body=(await raw(assetUrl(file),{"Accept-Encoding":"br"})).body;
+      last=await raw(assetUrl(file),{"Accept-Encoding":"br"});
+      body=last.body;
     }
+    assert.match(last.headers["cache-control"],/immutable/,file+" (brotli 11 com cache de 1 ano)");
     assert.ok(zlib.brotliDecompressSync(body).equals(identity),file);
     assert.equal(body.length,max.length,file+" em brotli 11");
   }
   // Sem ?v continua no-cache (revalida por ETag).
-  assert.match((await get("/vendor/three.core.min.js")).headers.get("cache-control"),/no-cache/);
+  // (sem compressão: a 1ª resposta comprimida logo após o boot é a rápida, que sai com no-store)
+  assert.match((await get("/vendor/three.core.min.js",{"Accept-Encoding":"identity"})).headers.get("cache-control"),/no-cache/);
 });
