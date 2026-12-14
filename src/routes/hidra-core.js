@@ -1,5 +1,6 @@
 "use strict";
-// HIDRA CORE (dono, 2026-12-12): /hidra-core/baixar — login com Discord + cargo de download. O link vem do painel
+// HIDRA CORE (dono, 2026-12-12): /hidra-core/baixar — login com Discord. Dono, 14 Dez 2026: liberado para
+// QUALQUER conta logada (sem cargo); o launcher obrigatório (src/launcher-gate.js) continua valendo. O link vem do painel
 // do bot; o arquivo vem do servidor do HIDRA CORE (ver src/hidra-core.js).
 const {redirect,errorPage,headers}=require("../http-kit");
 const {createLimiter}=require("../rate-limit");
@@ -13,7 +14,6 @@ async function handle(req,res,u,session){
   if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
   if(!session){redirect(res,"/entrar/discord?next="+encodeURIComponent(PATH));return true;}
   const userId=String(session.userId);
-  if(!(await require("../hidra-acesso").podeBaixar(userId))){errorPage(res,403,"Você não tem acesso para baixar o HIDRA CORE.");return true;}
   const inf=await core.info();
   if(!inf){errorPage(res,503,"O HIDRA CORE está fora do ar agora. Tente de novo em alguns minutos.");return true;}
   if(req.method==="HEAD"){res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Length":String(inf.size)}));res.end();return true;}

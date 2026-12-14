@@ -37,7 +37,7 @@ test("launcher: navegador cai na página do launcher, em todos os instaladores",
     const {done,res}=await run(req(p,{"sec-fetch-mode":"navigate","sec-fetch-site":"same-origin"}));
     assert.equal(done,true,p);
     assert.equal(res.status,403,p);
-    assert.match(res.body,/launcher BLACK HOLE/);
+    assert.match(res.body,/feito só pelo launcher/);
   }
 }));
 
@@ -73,7 +73,7 @@ test("launcher: HEAD e rotas de atualização não passam pela trava",()=>com({L
 test("launcher: /launcher abre para todos e /launcher/baixar avisa quando não há instalador",()=>com({LAUNCHER_OBRIGATORIO:"off"},async()=>{
   const page=await run(req("/launcher"));
   assert.equal(page.res.status,200);
-  assert.match(page.res.body,/Baixe pelo launcher BLACK HOLE/);
+  assert.match(page.res.body,/Sua central de competição/);
   const old=process.env.DB_PATH;process.env.DB_PATH=require("node:path").join(require("node:os").tmpdir(),"nao-existe-"+Date.now(),"x.sqlite");
   const s=await run(req("/launcher/baixar"));
   if(old===undefined)delete process.env.DB_PATH;else process.env.DB_PATH=old;

@@ -272,7 +272,7 @@ function hermesTestePanel(baseUrl,inst) {
       {name:"Baixar",value:PASSOS_LAUNCHER("HIDRA Optimizer")+"Sem plano, o launcher mostra **ASSINAR** e libera o download quando o plano confirmar.\n"+AJUDA}],
     botao:botaoLauncher(baseUrl)});
 }
-// HIDRA CORE (dono, 2026-12-12): painel de download no canal do HIDRA CORE, só para o cargo de download.
+// HIDRA CORE (dono, 2026-12-12): painel de download no canal do HIDRA CORE. Livre para qualquer conta (14 Dez).
 function hidraCorePanel(baseUrl,inf) {
   return painelApresentacao(baseUrl,{cor:0x111111,titulo:"HIDRA CORE",imagem:"painel-core.webp",simbolo:"painel-core-simbolo.webp",versao:inf?.version,
     descricao:"Transmissão de tela e acesso remoto por código, feito pela **BLACK HOLE**. Leve e com qualidade ajustável.",
@@ -524,8 +524,7 @@ async function handleButton(i) {
       new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/launcher`).setLabel("Baixar o launcher BLACK HOLE").setEmoji("⬇️"))]});
   }
   if(kind==="hidracore"&&raw==="baixar") {
-    if(!(await require("./hidra-acesso").podeBaixar(i.user.id))) return i.reply({...ephemeral,content:require("./hidra-core").SEM_ACESSO});
-    return i.reply({...ephemeral,content:"✅ Acesso liberado. O HIDRA CORE é instalado pelo launcher BLACK HOLE.",components:[new ActionRowBuilder().addComponents(
+    return i.reply({...ephemeral,content:"✅ O HIDRA CORE é instalado pelo launcher BLACK HOLE.",components:[new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${config.publicBaseUrl}/launcher`).setLabel("Baixar o launcher BLACK HOLE").setEmoji("⬇️"))]});
   }
   if(kind==="hermes"&&raw==="teste") {

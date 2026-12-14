@@ -84,15 +84,43 @@ function setupFile(){
   }catch{return null;}
 }
 
-function paginaBaixeOLauncher(res,status){
-  const pages=require("../web/views");
-  const tem=Boolean(setupFile());
-  const corpo=`<section class="panel centered"><h1>Baixe pelo launcher BLACK HOLE</h1>
-<p>O HIDRA Optimizer, o HIDRA CORE e o HIDRA Ant Cheater são instalados e abertos só pelo launcher BLACK HOLE.</p>
-<p>${tem?'<a class="button" href="/launcher/baixar">Baixar o launcher BLACK HOLE</a>':"O launcher BLACK HOLE será liberado em breve."}</p>
-<p>Depois de instalar, entre com seu Discord no launcher e clique em BAIXAR no app que você quer.</p>
-<p><a href="/">Voltar para o início</a></p></section>`;
-  send(res,status,pages.layout("Baixe pelo launcher BLACK HOLE",corpo));
+function paginaBaixeOLauncher(res,status,{bloqueado=false}={}){
+  const c=require("../web/components");
+  const {assetUrl}=require("./static-assets");
+  const s=setupFile();
+  const mb=s?(s.size/1048576).toFixed(0)+" MB":"";
+  const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>';
+  const cta=s?`<a class="bhl-cta" href="/launcher/baixar" download>${icon}BAIXAR O LAUNCHER</a>
+      <div class="bhl-meta">Windows 10 e 11 (64 bits)${s.version?` · versão ${s.version}`:""} · ${mb} · grátis</div>`
+    :`<span class="bhl-cta off">EM BREVE</span><div class="bhl-meta">O launcher BLACK HOLE será liberado em breve.</div>`;
+  const app=(img,nome,txt)=>`<div class="bhl-app"><img src="${assetUrl("images/"+img)}" alt="" loading="lazy"><div><b>${nome}</b><span>${txt}</span></div></div>`;
+  const body=`<div class="bhl">
+  <section class="bhl-hero">
+    <img class="bhl-hero-img" src="${assetUrl("images/launcher-hero.webp")}" alt="">
+    <div class="bhl-hero-body">
+      <span class="bhl-kicker">Launcher BLACK HOLE</span>
+      <h1>Sua central de competição.</h1>
+      <p>Os apps da BLACK HOLE são instalados, abertos e atualizados por aqui. Um download, tudo no mesmo lugar.</p>
+      ${cta}
+      ${bloqueado?`<p class="bhl-aviso">Esse download agora é feito só pelo launcher. Instale o launcher, entre com seu Discord e clique em <b>BAIXAR</b> no app.</p>`:""}
+    </div>
+  </section>
+  <h2>O que vem no launcher</h2>
+  <div class="bhl-apps">
+    ${app("painel-optimizer-simbolo.webp","HIDRA Optimizer","Windows pronto para jogar.")}
+    ${app("painel-core-simbolo.webp","HIDRA CORE","Transmissão de tela e acesso por código.")}
+    ${app("painel-anticheat-simbolo.webp","HIDRA Ant Cheater","O anti-cheat dos campeonatos.")}
+  </div>
+  <h2>Como funciona</h2>
+  <div class="bhl-steps">
+    <div class="bhl-step"><b>Baixe e instale</b><span>Clique em BAIXAR O LAUNCHER e abra o arquivo. Se o Windows avisar, clique em Mais informações → Executar assim mesmo.</span></div>
+    <div class="bhl-step"><b>Entre com o Discord</b><span>O login é o mesmo do site. Seu plano e seus cargos valem lá dentro.</span></div>
+    <div class="bhl-step"><b>Escolha o app</b><span>Clique em BAIXAR no app que você quer. Ele abre e se atualiza sempre pelo launcher.</span></div>
+  </div>
+  <p class="bhl-req">O launcher se atualiza sozinho. Os apps da BLACK HOLE só são instalados e abertos por ele.</p>
+</div>`;
+  const html=c.page({title:"Launcher BLACK HOLE",description:"Baixe o launcher BLACK HOLE: HIDRA Optimizer, HIDRA CORE e HIDRA Ant Cheater num lugar só.",body,motion:false,styles:["launcher.css"]});
+  send(res,status,html);
 }
 
 /*
@@ -142,7 +170,7 @@ async function handle(req,res,u){
   }
   if(!ligado()||req.method!=="GET"||!INSTALADORES.has(p))return false;
   if(doLauncher(req,p))return false; // segue para a rota de sempre (login, plano, cargo continuam valendo)
-  paginaBaixeOLauncher(res,403);
+  paginaBaixeOLauncher(res,403,{bloqueado:true});
   return true;
 }
 

@@ -72,6 +72,7 @@ const PUBLIC_FILES=Object.freeze({
   "hidra.css":CSS,
   // Hermes Optimizer: login do app e licenças (2026-12-03).
   "hermes.css":CSS,
+  "launcher.css":CSS,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
@@ -150,6 +151,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/hidra-anticheater.webp":"image/webp",
   // Paineis de download do Discord oficial (dono, 2026-12-12): banner e simbolo de cada app.
   "images/painel-optimizer.webp":"image/webp",
+  "images/launcher-hero.webp":"image/webp",
   "images/painel-optimizer-simbolo.webp":"image/webp",
   "images/painel-anticheat.webp":"image/webp",
   "images/painel-anticheat-simbolo.webp":"image/webp",
