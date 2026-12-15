@@ -196,3 +196,28 @@
   out.textContent="Aceitando: jogador recebe "+brl(player)+", o líder "+brl(leader)+" e a taxa da BLACK HOLE é "+brl(total-player-leader)+".";
  });
 })();
+/* Montar time (15 Dez): trocar o jogo ajusta as vagas e quem pode entrar. O servidor confere de novo ao salvar. */
+(function(){
+ "use strict";
+ function busyIn(o,game){var parts=String(o.getAttribute("data-busy")||"").split("|");for(var i=0;i<parts.length;i++){var k=parts[i].indexOf(":");if(k>0&&parts[i].slice(0,k)===game)return parts[i].slice(k+1);}return "";}
+ function apply(sel){
+  var form=sel.closest("form"),opt=sel.options[sel.selectedIndex];if(!form||!opt)return;
+  var game=sel.value,ns=Number(opt.getAttribute("data-starters"))||0,nr=Number(opt.getAttribute("data-reserves"))||0;
+  var label=form.querySelector("[data-team-format]");if(label)label.textContent=opt.getAttribute("data-label")||"";
+  form.querySelectorAll("[data-team-slot]").forEach(function(slot){
+   var s=slot.querySelector("select");if(!s)return;
+   var m=/^(starter|reserve)_(\d+)$/.exec(s.name||"");if(!m)return;
+   var show=Number(m[2])<=(m[1]==="starter"?ns:nr);
+   slot.hidden=!show;
+   if(!show)s.value="";
+   Array.prototype.forEach.call(s.options,function(o){
+    if(!o.value)return;
+    var plays=(" "+(o.getAttribute("data-games")||"")+" ").indexOf(" "+game+" ")>=0,other=busyIn(o,game),name=o.getAttribute("data-name")||o.textContent;
+    o.disabled=!plays||Boolean(other);
+    o.textContent=name+(other?" · no "+other:!plays?" · não joga esse jogo":"");
+    if(o.disabled&&o.selected)s.value="";
+   });
+  });
+ }
+ document.addEventListener("change",function(e){var t=e.target;if(t&&t.matches&&t.matches("[data-team-game]"))apply(t);});
+})();

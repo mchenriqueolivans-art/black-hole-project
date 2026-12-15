@@ -89,3 +89,33 @@ test("campeonato exclusivo Pro só aceita sala de quem está numa guilda Pro do 
   store.run("INSERT INTO guild_plans(guild_id,plan,renews_at) VALUES(?,?,?)",g.id,"pro",new Date(Date.now()+864e5).toISOString());
   assert.ok(squads.createRoom(owner,t.id,"Pro").id);
 });
+
+test("time por jogo (15 Dez): escolhe o jogo, vagas do jogo, 1 time por jogo e nome do jogo ao lado do time",()=>{
+ const community=require("../src/community"),gt=require("../src/guild-teams"),gtUi=require("../web/components/guild-teams");
+ const n=String(750000000000000000n+BigInt(Math.floor(Math.random()*1e6)));
+ const mk=i=>{const id=String(BigInt(n)+BigInt(i));community.syncDiscordProfile({id,username:"tj"+i,global_name:"TJ "+i});return id;};
+ const owner=mk(1),ana=mk(2),bia=mk(3);
+ const {guild:g,invite}=community.createGuild(owner,"Multi "+n.slice(-4),"M"+n.slice(-4),"x","valorant");
+ community.joinGuild(ana,invite);community.joinGuild(bia,community.createInvite(g.id,owner,{}).code);
+ community.setGuildGames(g.id,owner,["valorant","fortnite"]);
+ community.setGuildMemberGames(g.id,owner,ana,["valorant","fortnite"]);
+ assert.deepEqual(gt.teamGames(community.guild(g.id)),["valorant","fortnite"]);
+ // Fortnite: 4 titulares; Bia não joga Fortnite pela guilda
+ assert.throws(()=>gt.saveTeam(g.id,owner,{name:"FN",starters:[ana,bia],gameId:"fortnite"}),/não joga Fortnite/);
+ assert.throws(()=>gt.saveTeam(g.id,owner,{name:"X",starters:[ana],gameId:"free-fire"}),/jogos da guilda/);
+ const fn=gt.saveTeam(g.id,owner,{name:"FN Squad",starters:[ana],gameId:"fortnite"});
+ assert.equal(fn.game_id,"fortnite");assert.equal(fn.format.starters,4);
+ // Ana pode estar também num time de VALORANT, mas não em 2 de Fortnite
+ const va=gt.saveTeam(g.id,owner,{name:"VAL",starters:[ana,bia]});
+ assert.equal(va.game_id,"valorant");
+ assert.throws(()=>gt.saveTeam(g.id,owner,{name:"FN 2",starters:[ana],gameId:"fortnite"}),/já está no time FN Squad/);
+ // formulário lê o jogo
+ const form=new URLSearchParams({name:"Z",game:"fortnite",starter_1:owner,starter_5:ana});
+ const parsed=gtUi.teamFromForm(form,"valorant");
+ assert.equal(parsed.gameId,"fortnite");assert.deepEqual(parsed.starters,[owner],"Fortnite só lê 4 titulares");
+ // tela: campo Jogo e nome do jogo ao lado do time
+ const sess={userId:owner,csrf:"c".repeat(64)};
+ const page=require("../web/components/guilds").guildPage(community.guild(g.id),sess,{tab:"times"});
+ assert.match(page,/name="game" data-team-game/);assert.match(page,/Fortnite/);
+ assert.match(page,/class="bh-gl-tabgame">Fortnite</);
+});

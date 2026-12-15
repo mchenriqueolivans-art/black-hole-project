@@ -387,3 +387,8 @@
 .bh-loan.is-rentkind{border-color:rgba(250,204,21,.35)}
 .bh-myloans{display:flex;flex-direction:column;gap:8px;margin:0 0 1rem;padding:12px 14px;border-radius:14px}
 .bh-myloan{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;color:#d8cdee}
+/* Jogo do time (dono, 15 Dez): nome do jogo ao lado do time */
+.bh-gq-game,.bh-gl-teamgame{display:inline-flex;align-items:center;vertical-align:middle;margin-left:.5rem;padding:3px 10px;border-radius:999px;border:1px solid rgba(178,133,239,.45);background:rgba(126,62,219,.18);color:#d8c2ff;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1.3}
+.bh-gl-teamgame{font-size:.8rem;margin-left:.75rem;transform:translateY(-4px)}
+.bh-gl-tabgame{margin-left:.4rem;color:#a79cc0;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.bh-gq-gamefield select{font-weight:800}

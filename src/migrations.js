@@ -1385,6 +1385,18 @@ const MIGRATIONS=Object.freeze([
       CREATE INDEX IF NOT EXISTS guild_rent_to ON guild_rent_payments(to_id,status);
       -- Taxa de saque (dono, 15 Dez): o saldo perde amount_cents; o Pix vai com amount_cents - fee_cents. Saques antigos: 0.
       ALTER TABLE referral_withdrawals ADD COLUMN fee_cents INTEGER NOT NULL DEFAULT 0;`)
+  },
+  {
+    version:64,
+    name:"time_por_jogo",
+    // Time da guilda escolhe o jogo (dono, 15 Dez 2026): guilda com vários jogos monta times de cada um.
+    // Times antigos ficam no jogo principal da guilda. O jogador pode estar em 1 time por JOGO da guilda.
+    up:db=>db.exec(`ALTER TABLE guild_teams ADD COLUMN game_id TEXT;
+      UPDATE guild_teams SET game_id=(SELECT g.game_id FROM esports_guilds g WHERE g.id=guild_teams.guild_id);
+      ALTER TABLE guild_team_members ADD COLUMN game_id TEXT;
+      UPDATE guild_team_members SET game_id=(SELECT t.game_id FROM guild_teams t WHERE t.id=guild_team_members.team_id);
+      DROP INDEX IF EXISTS guild_team_one_per_player;
+      CREATE UNIQUE INDEX guild_team_one_per_player_game ON guild_team_members(guild_id,game_id,discord_id);`)
   }
 ]);
 

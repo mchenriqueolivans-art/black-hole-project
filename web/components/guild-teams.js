@@ -42,26 +42,41 @@ function teamCard(t,{manage=false}={}){
   const starters=t.starters.map(u=>person(u,{captain:u.discord_id===t.captain_id})).join("")+Array.from({length:Math.max(0,f.starters-t.starters.length)},()=>emptySeat("Titular")).join("");
   const reserves=t.reserves.map(u=>person(u,{slot:"reserve"})).join("")+Array.from({length:Math.max(0,f.reserves-t.reserves.length)},()=>emptySeat("Reserva")).join("");
   const status=t.complete?`<span class="bh-gq-status is-ok">● Pronto para se inscrever</span>`:`<span class="bh-gq-status is-wait">● Falta ${h(t.missing.join(" e "))}</span>`;
-  return `<article class="bh-gq-team bh-gu-glass"><header class="bh-gq-team-head"><div><h3>${h(t.name)}</h3>${status}</div>${manage?button("Editar time",{open:"guild-team-"+Number(t.id)}):""}</header>
+  return `<article class="bh-gq-team bh-gu-glass"><header class="bh-gq-team-head"><div><h3>${h(t.name)} <span class="bh-gq-game">${h(t.game_name)}</span></h3>${status}</div>${manage?button("Editar time",{open:"guild-team-"+Number(t.id)}):""}</header>
    <div class="bh-gq-lines"><div><p class="bh-gq-label">Titulares ${t.starters.length}/${f.starters}</p><ul class="bh-gq-row">${starters}</ul></div>
    <div><p class="bh-gq-label">Reservas ${t.reserves.length}/${f.reserves}</p><ul class="bh-gq-row">${reserves}</ul></div></div></article>`;
 }
 
-/** Formulário de time (novo ou edição). Cada vaga é um select com os integrantes. */
+/**
+ * Formulário de time (novo ou edição). Cada vaga é um select com os integrantes.
+ * Jogo (dono, 15 Dez): o líder escolhe para qual jogo da guilda é o time. Trocar o jogo ajusta na hora o número de
+ * vagas e quem pode entrar (ui/guildas.js); o servidor confere tudo de novo ao salvar.
+ */
 function teamDialog(g,session,members,t=null){
-  const f=gt.format(g.game_id);
+  const games=gt.teamGames(g);
+  const game=t?t.game_id:games[0];
+  const f=gt.format(game);
+  const maxS=Math.max(...games.map(x=>gt.format(x).starters)),maxR=Math.max(...games.map(x=>gt.format(x).reserves));
   const dialogId=t?"guild-team-"+Number(t.id):"guild-team-new";
-  const busy=new Map(gt.teams(g.id).filter(x=>!t||x.id!==t.id).flatMap(x=>[...x.starters,...x.reserves].map(u=>[u.discord_id,x.name])));
-  const pick=(name,label,current)=>`<label class="bh-gu-field"><span>${h(label)}</span><select class="bh-gu-input" name="${name}"><option value="">Vaga livre</option>${members.map(u=>{
-    const other=busy.get(u.discord_id);
-    return `<option value="${h(u.discord_id)}"${current===u.discord_id?" selected":""}${other?" disabled":""}>${h(u.display_name)}${other?" · no "+h(other):""}</option>`;}).join("")}</select></label>`;
+  const others=gt.teams(g.id).filter(x=>!t||x.id!==t.id);
+  const busyIn=(uid,gm)=>{const x=others.find(o=>o.game_id===gm&&[...o.starters,...o.reserves].some(u=>u.discord_id===uid));return x?x.name:"";};
+  const gamesOf=u=>u.discord_id===g.owner_discord_id?games:community.memberGames(g.id,u.discord_id);
+  const busyAttr=u=>games.map(gm=>{const n=busyIn(u.discord_id,gm);return n?gm+":"+n:"";}).filter(Boolean).join("|");
+  const pick=(name,label,current,hidden)=>`<label class="bh-gu-field"${hidden?" hidden":""} data-team-slot><span>${h(label)}</span><select class="bh-gu-input" name="${name}"><option value="">Vaga livre</option>${members.map(u=>{
+    const plays=gamesOf(u).includes(game),other=busyIn(u.discord_id,game);
+    return `<option value="${h(u.discord_id)}" data-games="${h(gamesOf(u).join(" "))}" data-busy="${h(busyAttr(u))}" data-name="${h(u.display_name)}"${current===u.discord_id?" selected":""}${other||!plays?" disabled":""}>${h(u.display_name)}${other?" · no "+h(other):!plays?" · não joga esse jogo":""}</option>`;}).join("")}</select></label>`;
   const s=t?t.starters.map(u=>u.discord_id):[],r=t?t.reserves.map(u=>u.discord_id):[];
-  const starters=Array.from({length:f.starters},(_,i)=>pick("starter_"+(i+1),"Titular "+(i+1),s[i]||(i===0&&!t&&!busy.has(session.userId)?session.userId:""))).join("");
-  const reserves=Array.from({length:f.reserves},(_,i)=>pick("reserve_"+(i+1),"Reserva "+(i+1),r[i]||"")).join("");
+  const meFirst=!t&&!busyIn(session.userId,game)&&gamesOf({discord_id:session.userId}).includes(game)?session.userId:"";
+  const starters=Array.from({length:maxS},(_,i)=>pick("starter_"+(i+1),"Titular "+(i+1),s[i]||(i===0?meFirst:""),i>=f.starters)).join("");
+  const reserves=Array.from({length:maxR},(_,i)=>pick("reserve_"+(i+1),"Reserva "+(i+1),r[i]||"",i>=f.reserves)).join("");
   const captainOptions=members.map(u=>`<option value="${h(u.discord_id)}"${(t?t.captain_id:session.userId)===u.discord_id?" selected":""}>${h(u.display_name)}</option>`).join("");
+  const gameName=x=>findGame(x,{includeLegacy:true})?.name||x;
+  const gameOptions=games.map(x=>`<option value="${h(x)}" data-starters="${gt.format(x).starters}" data-reserves="${gt.format(x).reserves}" data-label="${h(gameName(x)+": "+gt.formatLabel(x))}"${x===game?" selected":""}>${h(gameName(x))}</option>`).join("");
   const del=t?`<form method="post" action="/guildas/time/excluir" data-guild-form="refresh" data-bh-confirm="O time ${h(t.name)} deixa de existir. Os jogadores continuam na guilda." data-bh-confirm-title="Excluir time?" data-bh-confirm-ok="Excluir time">${csrf(session)}${guildId(g.id)}<input type="hidden" name="team_id" value="${Number(t.id)}">${button("Excluir time",{variant:"danger",type:"submit"})}${message()}</form>`:"";
-  return modal(dialogId,t?"Editar "+t.name:"Montar time",`<p class="bh-gu-muted">${h(findGame(g.game_id,{includeLegacy:true})?.name||"Jogo")}: ${h(gt.formatLabel(g.game_id))}. Cada jogador fica em um time da guilda. Para se inscrever, o time precisa dos titulares completos e de pelo menos 1 reserva.</p>
-  <form class="bh-gu-stack" method="post" action="/guildas/time/salvar" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}${t?`<input type="hidden" name="team_id" value="${Number(t.id)}">`:""}
+  return modal(dialogId,t?"Editar "+t.name:"Montar time",`
+  <form class="bh-gu-stack" method="post" action="/guildas/time/salvar" data-guild-form="refresh" data-team-form>${csrf(session)}${guildId(g.id)}${t?`<input type="hidden" name="team_id" value="${Number(t.id)}">`:""}
+   <p class="bh-gu-muted"><b data-team-format>${h(gameName(game))}: ${h(gt.formatLabel(game))}</b>. Cada jogador fica em um time por jogo da guilda. Para se inscrever, o time precisa dos titulares completos e de pelo menos 1 reserva.</p>
+   <label class="bh-gu-field bh-gq-gamefield"><span>Jogo do time</span><select class="bh-gu-input" name="game" data-team-game>${gameOptions}</select></label>
    <div class="bh-gu-two"><label class="bh-gu-field"><span>Nome do time</span><input class="bh-gu-input" name="name" required minlength="2" maxlength="24" value="${h(t?t.name:"")}" placeholder="Ex.: Squad Alpha"></label>
    <label class="bh-gu-field"><span>Capitão (um dos titulares)</span><select class="bh-gu-input" name="captain">${captainOptions}</select></label></div>
    <fieldset class="bh-gq-fset"><legend>Titulares</legend><div class="bh-gq-grid">${starters}</div></fieldset>
@@ -165,14 +180,14 @@ function guildTop(g,session,members,{preview=false,teamId=null,actions="",intro=
   </div>`;
   // centro: escalação
   let stage;
-  const tabs=list.length?`<nav class="bh-gl-tabs" aria-label="Times da guilda">${list.map(t=>`<a href="/guilda/${Number(g.id)}?aba=times&amp;time=${Number(t.id)}"${team&&t.id===team.id?' aria-current="true"':""}><i class="${t.complete?"is-ok":"is-wait"}"></i>${h(t.name)}</a>`).join("")}${manage?'<button type="button" data-bh-open="guild-team-new">+ Novo time</button>':""}</nav>`:"";
+  const tabs=list.length?`<nav class="bh-gl-tabs" aria-label="Times da guilda">${list.map(t=>`<a href="/guilda/${Number(g.id)}?aba=times&amp;time=${Number(t.id)}"${team&&t.id===team.id?' aria-current="true"':""}><i class="${t.complete?"is-ok":"is-wait"}"></i>${h(t.name)}<small class="bh-gl-tabgame">${h(t.game_name)}</small></a>`).join("")}${manage?'<button type="button" data-bh-open="guild-team-new">+ Novo time</button>':""}</nav>`:"";
   if(team){
     const f=team.format,rec=gt.record(hist,team.name);
     const starters=team.starters.map(u=>lineupPlayer(u,u.discord_id===team.captain_id?"Capitão":"Titular",u.discord_id===team.captain_id,"lg")).join("")+Array.from({length:Math.max(0,f.starters-team.starters.length)},()=>emptyPlayer("Titular","lg")).join("");
     const reserves=team.reserves.map(u=>lineupPlayer(u,"Reserva",false,"md")).join("")+Array.from({length:Math.max(0,f.reserves-team.reserves.length)},()=>emptyPlayer("Reserva","md")).join("");
     const recText=rec.played?`${rec.titles} ${rec.titles===1?"título":"títulos"} · ${rec.podiums} ${rec.podiums===1?"pódio":"pódios"}`:"Ainda sem campeonato";
-    const cta=team.complete?`<a class="bh-gu-btn bh-gu-btn--primary" href="/jogo/${h(g.game_id)}/campeonatos">Inscrever num campeonato</a>`:`<span class="bh-gu-btn" aria-disabled="true">Complete o time para se inscrever</span>`;
-    stage=`${tabs}<div class="bh-gl-team-title"><h2>${h(team.name)}</h2><p><b class="${team.complete?"is-ok":"is-wait"}">● ${team.complete?"Pronto para se inscrever":"Falta "+h(team.missing.join(" e "))}</b><span>${h(recText)}</span></p></div>
+    const cta=team.complete?`<a class="bh-gu-btn bh-gu-btn--primary" href="/jogo/${h(team.game_id)}/campeonatos">Inscrever num campeonato</a>`:`<span class="bh-gu-btn" aria-disabled="true">Complete o time para se inscrever</span>`;
+    stage=`${tabs}<div class="bh-gl-team-title"><h2>${h(team.name)}<span class="bh-gl-teamgame">${h(team.game_name)}</span></h2><p><b class="${team.complete?"is-ok":"is-wait"}">● ${team.complete?"Pronto para se inscrever":"Falta "+h(team.missing.join(" e "))}</b><span>${h(recText)}</span></p></div>
      <ul class="bh-gl-line">${starters}</ul><p class="bh-gl-divider"><span>Reservas</span></p><ul class="bh-gl-line">${reserves}</ul>
      ${isMember?`<div class="bh-gl-actions">${manage?`<button type="button" class="bh-gu-btn" data-bh-open="guild-team-${Number(team.id)}">Editar time</button>`:""}${cta}</div>`:""}`;
   }else{
@@ -230,13 +245,14 @@ function planPage(g,session){
 }
 
 /** Lê o formulário de time (starter_N / reserve_N) para gt.saveTeam. */
-function teamFromForm(form,gameId){
-  const f=gt.format(gameId),get=k=>String(form.get(k)||"").trim();
+function teamFromForm(form,defaultGame){
+  const get=k=>String(form.get(k)||"").trim();
+  const gameId=get("game")||defaultGame,f=gt.format(gameId);
   const starters=Array.from({length:f.starters},(_,i)=>get("starter_"+(i+1))).filter(Boolean);
   const reserves=Array.from({length:f.reserves},(_,i)=>get("reserve_"+(i+1))).filter(Boolean);
   const dup=[...starters,...reserves].find((x,i,a)=>a.indexOf(x)!==i);
   if(dup)throw new Error("O mesmo jogador foi escolhido em duas vagas.");
-  return {teamId:get("team_id")||null,name:form.get("name"),captainId:get("captain"),starters,reserves};
+  return {teamId:get("team_id")||null,name:form.get("name"),captainId:get("captain"),starters,reserves,gameId};
 }
 function splitFromForm(form){
   return Array.from({length:4},(_,i)=>({id:String(form.get("split_id_"+(i+1))||"").trim(),pct:String(form.get("split_pct_"+(i+1))||"").trim()}))

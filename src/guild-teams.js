@@ -75,11 +75,14 @@ function setVice(guildId,ownerId,targetId,on){
 }
 
 // ---- times ---------------------------------------------------------------------
-function teams(guildId){
+/** Jogos em que a guilda pode montar time (os jogos ativos; o principal primeiro). */
+function teamGames(g){const list=community.guildGames(g.id);return [g.game_id,...list.filter(x=>x!==g.game_id)].filter((x,i,a)=>x&&a.indexOf(x)===i);}
+function teams(guildId,gameId=null){
   const g=community.guild(guildId);if(!g)return [];
-  const f=format(g.game_id);
-  const list=store.all("SELECT id,name,captain_id,created_at FROM guild_teams WHERE guild_id=? ORDER BY id",g.id);
+  const list=store.all("SELECT id,name,captain_id,created_at,COALESCE(game_id,?) game_id FROM guild_teams WHERE guild_id=? ORDER BY id",g.game_id,g.id)
+    .filter(t=>!gameId||t.game_id===gameId);
   return list.map(t=>{
+    const f=format(t.game_id);
     const people=store.all(`SELECT tm.discord_id,tm.slot,tm.position,a.display_name,a.username,a.avatar_hash
       FROM guild_team_members tm
       JOIN esports_guild_members m ON m.guild_id=tm.guild_id AND m.discord_id=tm.discord_id
@@ -89,7 +92,7 @@ function teams(guildId){
     const missing=[];
     if(starters.length<f.starters)missing.push(`${f.starters-starters.length} ${f.starters-starters.length===1?"titular":"titulares"}`);
     if(reserves.length<1)missing.push("1 reserva");
-    return {...t,starters,reserves,format:f,complete:missing.length===0,missing};
+    return {...t,game_name:findGame(t.game_id,{includeLegacy:true})?.name||t.game_id,starters,reserves,format:f,complete:missing.length===0,missing};
   });
 }
 function teamOf(guildId,userId){
@@ -108,17 +111,27 @@ function idList(value){
  * Cria (sem teamId) ou atualiza um time. starters/reserves: listas de discord_id.
  * O time pode ficar incompleto (aparece "falta X"); só não passa do formato do jogo.
  */
-function saveTeam(guildId,userId,{teamId=null,name,captainId,starters=[],reserves=[]}={}){
+function saveTeam(guildId,userId,{teamId=null,name,captainId,starters=[],reserves=[],gameId=null}={}){
   return store.tx(()=>{
     const g=requireManager(guildId,userId);
-    const f=format(g.game_id);
+    const game=String(gameId||g.game_id);
+    if(!teamGames(g).includes(game))fail("Escolha um dos jogos da guilda.");
+    const f=format(game);
     const title=cleanTeamName(name);
     const s=idList(starters),r=idList(reserves);
     if(!s.length)fail("Escolha pelo menos um titular.");
-    if(s.length>f.starters)fail(`No ${findGame(g.game_id)?.name||"jogo"} o time tem ${f.starters} titulares.`);
-    if(r.length>f.reserves)fail(`No ${findGame(g.game_id)?.name||"jogo"} o time tem até ${f.reserves} ${f.reserves===1?"reserva":"reservas"}.`);
+    const gname=findGame(game,{includeLegacy:true})?.name||"jogo";
+    if(s.length>f.starters)fail(`No ${gname} o time tem ${f.starters} titulares.`);
+    if(r.length>f.reserves)fail(`No ${gname} o time tem até ${f.reserves} ${f.reserves===1?"reserva":"reservas"}.`);
     if(s.some(x=>r.includes(x)))fail("O mesmo jogador não pode ser titular e reserva.");
-    for(const p of [...s,...r])if(!community.member(g.id,p))fail("Só integrantes da guilda entram nos times.");
+    for(const p of [...s,...r]){
+      if(!community.member(g.id,p))fail("Só integrantes da guilda entram nos times.");
+      // Jogador entra no time de um jogo que ele representa pela guilda (o líder escolhe em Organizar jogos).
+      if(p!==g.owner_discord_id&&!community.memberGames(g.id,p).includes(game)){
+        const who=store.row("SELECT display_name FROM user_accounts WHERE discord_id=?",p);
+        fail(`${who?who.display_name:"Um jogador"} não joga ${gname} por esta guilda.`);
+      }
+    }
     const captain=id(captainId)||s[0];
     if(!s.includes(captain))fail("O capitão precisa ser um dos titulares.");
     let tid=null;
@@ -130,20 +143,20 @@ function saveTeam(guildId,userId,{teamId=null,name,captainId,starters=[],reserve
     const clash=store.row("SELECT id FROM guild_teams WHERE guild_id=? AND name=? COLLATE NOCASE AND id<>?",g.id,title,tid||0);
     if(clash)fail("A guilda já tem um time com esse nome.");
     for(const p of [...s,...r]){
-      const other=store.row("SELECT t.name FROM guild_team_members tm JOIN guild_teams t ON t.id=tm.team_id WHERE tm.guild_id=? AND tm.discord_id=? AND tm.team_id<>?",g.id,p,tid||0);
+      const other=store.row("SELECT t.name FROM guild_team_members tm JOIN guild_teams t ON t.id=tm.team_id WHERE tm.guild_id=? AND tm.discord_id=? AND COALESCE(tm.game_id,t.game_id)=? AND tm.team_id<>?",g.id,p,game,tid||0);
       if(other){
         const who=store.row("SELECT display_name FROM user_accounts WHERE discord_id=?",p);
-        fail(`${who?who.display_name:"Um jogador"} já está no time ${other.name}. Cada jogador fica em um time da guilda.`);
+        fail(`${who?who.display_name:"Um jogador"} já está no time ${other.name}. Cada jogador fica em um time por jogo da guilda.`);
       }
     }
     if(tid){
-      store.run("UPDATE guild_teams SET name=?,captain_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",title,captain,tid);
+      store.run("UPDATE guild_teams SET name=?,captain_id=?,game_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",title,captain,game,tid);
       store.run("DELETE FROM guild_team_members WHERE team_id=?",tid);
     }else{
-      tid=Number(store.run("INSERT INTO guild_teams(guild_id,name,captain_id,created_by) VALUES(?,?,?,?)",g.id,title,captain,String(userId)).lastInsertRowid);
+      tid=Number(store.run("INSERT INTO guild_teams(guild_id,name,captain_id,created_by,game_id) VALUES(?,?,?,?,?)",g.id,title,captain,String(userId),game).lastInsertRowid);
     }
-    s.forEach((p,i)=>store.run("INSERT INTO guild_team_members(team_id,guild_id,discord_id,slot,position) VALUES(?,?,?,'starter',?)",tid,g.id,p,i));
-    r.forEach((p,i)=>store.run("INSERT INTO guild_team_members(team_id,guild_id,discord_id,slot,position) VALUES(?,?,?,'reserve',?)",tid,g.id,p,i));
+    s.forEach((p,i)=>store.run("INSERT INTO guild_team_members(team_id,guild_id,discord_id,slot,position,game_id) VALUES(?,?,?,'starter',?,?)",tid,g.id,p,i,game));
+    r.forEach((p,i)=>store.run("INSERT INTO guild_team_members(team_id,guild_id,discord_id,slot,position,game_id) VALUES(?,?,?,'reserve',?,?)",tid,g.id,p,i,game));
     store.audit(teamId?"guild.team.edit":"guild.team.create",g.id,String(userId),title);
     return teams(g.id).find(t=>t.id===tid);
   });
@@ -300,5 +313,5 @@ function openExclusives(gameId,limit=3){
     FROM tournaments t WHERE t.game_id=? AND t.exclusive_tier<>'' AND t.status='open' ORDER BY t.starts_at LIMIT ?`,String(gameId),limit);
 }
 
-module.exports={history,record,achievements,openExclusives,FORMATS,FEE_MAX,MAX_VICES,PLANS,format,formatLabel,canManage,isVice,vices,setVice,teams,teamOf,saveTeam,deleteTeam,forgetMember,
+module.exports={teamGames,history,record,achievements,openExclusives,FORMATS,FEE_MAX,MAX_VICES,PLANS,format,formatLabel,canManage,isVice,vices,setVice,teams,teamOf,saveTeam,deleteTeam,forgetMember,
   fee,setFee,simulate,plan,canSubscribe,subscribe,tierName,qualifyingGuilds,exclusiveGate};
