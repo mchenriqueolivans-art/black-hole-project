@@ -265,6 +265,14 @@
   transition:transform .18s ease,box-shadow .18s ease}
 .bh-hx-cta a.bh-hx-aff:hover{transform:translateY(-2px);color:#04130d;box-shadow:0 16px 44px rgba(255,255,255,.4),0 0 26px rgba(255,255,255,.5)}
 .bh-hx-cta a.bh-hx-aff:focus-visible{outline:3px solid #34d399;outline-offset:3px}
+/* Linha neon branca rodando a borda do Seja afiliado (dono, 14 Dez 2026). */
+@property --bh-aff-spin{syntax:"<angle>";inherits:false;initial-value:0deg}
+.bh-hx-cta a.bh-hx-aff{position:relative;isolation:isolate}
+.bh-hx-cta a.bh-hx-aff::before{content:"";position:absolute;inset:-6px;border-radius:20px;padding:2.5px;pointer-events:none;
+  background:conic-gradient(from var(--bh-aff-spin),transparent 0deg,transparent 220deg,rgba(255,255,255,.25) 270deg,#fff 345deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px rgba(255,255,255,.8));animation:bh-aff-spin 2.6s linear infinite}
+@keyframes bh-aff-spin{to{--bh-aff-spin:360deg}}
 
 /* dragão 3D (teste local 13 Dez; só no computador): sai de frente do círculo e desce junto com a página.
    Fica ENTRE a arte do topo e o texto: passa por cima do círculo e por trás das letras e dos cartões. */
