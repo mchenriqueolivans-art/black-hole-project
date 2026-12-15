@@ -7,18 +7,38 @@ const social=require("../../src/social");
 const {findGame}=require("../../src/games");
 const {html:h,fmtDay}=require("../../src/security");
 
+const ICO={plus:'<path d="M12 5v14M5 12h14"/>',key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>'};
+const ico=(k,sz)=>`<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICO[k]}</svg>`;
+
+/** Entrada da aba (dono, 15 Dez): 2 módulos no meio — CRIAR GUILDA / MINHA GUILDA — e Entrar com convite embaixo. */
+function hub(session,mine){
+  const G=require("./guilds");
+  const minha=!mine.length
+    ?`<div class="lgh-card is-off"><span class="lgh-ico">${ico("shield",44)}</span><b>MINHA GUILDA</b><small>Você ainda não está em nenhuma guilda.</small></div>`
+    :mine.length===1
+      ?`<a class="lgh-card" href="/launcher/guilda?g=${Number(mine[0].id)}"><span class="lgh-ico">${community.guildLogo(mine[0])?`<img src="${h(community.guildLogo(mine[0]))}" alt="" referrerpolicy="no-referrer">`:ico("shield",44)}</span><b>MINHA GUILDA</b><small>${h(mine[0].name)} · guilda e chat</small></a>`
+      :`<div class="lgh-card lgh-card--list"><span class="lgh-ico">${ico("shield",44)}</span><b>MINHAS GUILDAS</b><div class="lgh-list">${mine.map(x=>{const xg=findGame(x.game_id,{includeLegacy:true});
+        return `<a href="/launcher/guilda?g=${Number(x.id)}">${h(x.name)}<small>${h(xg?xg.name:"")}</small></a>`;}).join("")}</div></div>`;
+  const body=`<div class="lgh" data-guild-root data-guild-page="mine">
+  <div class="lgh-in">
+    <span class="lg-eyebrow">BLACK HOLE · GUILDAS</span>
+    <h1 class="lgh-title">Guildas</h1>
+    <div class="lgh-grid">
+      <button type="button" class="lgh-card" data-bh-open="guild-create"><span class="lgh-ico">${ico("plus",44)}</span><b>CRIAR GUILDA</b><small>Monte o seu time: nome, tag e logo.</small></button>
+      ${minha}
+    </div>
+    <button type="button" class="lgh-join" data-bh-open="guild-join">${ico("key",20)}<span>Entrar com convite</span></button>
+  </div>
+  ${G.createDialog(session,"")+G.joinDialog(session)+G.photoDialog("create",session)}
+</div>`;
+  return c.page({title:"Guilda",bare:true,motion:false,styles:["guildas.css","launcher-guilda.css"],scripts:["ui/guildas.js"],body});
+}
+
 function launcherGuildPage(session,wanted){
   const mine=community.guildsFor(session.userId);
-  const g=mine.find(x=>Number(x.id)===Number(wanted))||mine[0]||null;
-  if(!g){
-    return c.page({title:"Guilda",bare:true,styles:["launcher-guilda.css"],motion:false,body:`<div class="lg lg-empty">
-  <div class="lg-empty-card">
-    <span class="lg-eyebrow">SUA GUILDA</span>
-    <h1>Você ainda não tem guilda</h1>
-    <p>Crie a sua ou entre numa com o convite do líder. Depois, a guilda e o chat dela aparecem aqui.</p>
-    <a class="lg-btn" href="/minhas-guildas">Criar ou entrar numa guilda</a>
-  </div></div>`});
-  }
+  const g=wanted?mine.find(x=>Number(x.id)===Number(wanted))||null:null;
+  if(!g)return hub(session,mine);
   const game=findGame(g.game_id,{includeLegacy:true})||{id:String(g.game_id||""),name:"Jogo"};
   const leader=g.role==="owner"||g.owner_discord_id===session.userId;
   const logo=community.guildLogo(g);
@@ -45,6 +65,7 @@ function launcherGuildPage(session,wanted){
     ${tabs}
     <h2 class="lg-h">Membros</h2>
     <ul class="lg-members">${members.map(m=>`<li>${av(m)}<i class="lg-dot" data-on="${m.online||m.id===String(session.userId)?1:0}"></i><span><b>${h(m.name)}</b><small>${h(m.role)}</small></span></li>`).join("")}</ul>
+    <a class="lg-manage" href="/launcher/guilda">← Voltar às guildas</a>
     <a class="lg-manage" href="/guilda/${Number(g.id)}">${leader?"Gerenciar guilda":"Página da guilda"} →</a>
   </aside>
   <section class="lg-chat" aria-label="Chat da guilda">

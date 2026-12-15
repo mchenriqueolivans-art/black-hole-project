@@ -61,3 +61,26 @@ body.bh .lg h2.lg-h{margin:4px 0 0;font-family:inherit;line-height:1.2;font-size
 .lg-empty-card p{color:#9d92b6;margin:0 0 18px}
 .lg-btn{display:inline-block;background:#8b4dff;color:#fff;font-weight:800;border-radius:12px;padding:12px 20px;text-decoration:none}
 @media(max-width:760px){.lg{grid-template-columns:1fr;grid-template-rows:auto 1fr}.lg-members{max-height:140px}}
+/* Entrada da aba: CRIAR GUILDA / MINHA GUILDA + Entrar com convite */
+.lgh{min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 40%,#2a1450 0%,#0b0714 55%,#06030b 100%)}
+.lgh-in{width:min(860px,100%);display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+body.bh .lgh .lgh-title{margin:0 0 6px;font-size:40px;line-height:1;color:#fff}
+.lgh-grid{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lgh-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:280px;padding:28px;border-radius:22px;
+  background:linear-gradient(180deg,#1a0e30,#0d0817);border:1px solid #6b2cf566;box-shadow:0 0 0 1px #8b4dff22 inset,0 18px 50px #0008;transition:transform .18s,border-color .18s,box-shadow .18s}
+.lgh-card:hover,.lgh-card:focus-visible{transform:translateY(-4px);border-color:#a970ff;box-shadow:0 0 34px #8b4dff55,0 18px 50px #0008}
+.lgh-card b{font-size:24px;font-weight:900;letter-spacing:.06em;color:#fff}
+.lgh-card small{font-size:14px;color:#a79cc0}
+.lgh-ico{width:96px;height:96px;border-radius:26px;display:grid;place-items:center;color:#d2b6ff;background:#8b4dff22;border:1px solid #8b4dff88;box-shadow:0 0 30px #8b4dff44;overflow:hidden}
+.lgh-ico img{width:100%;height:100%;object-fit:cover}
+.lgh-card.is-off{cursor:default;opacity:.6}
+.lgh-card.is-off:hover{transform:none;box-shadow:none;border-color:#6b2cf566}
+.lgh-card--list{cursor:default}
+.lgh-list{display:flex;flex-direction:column;gap:6px;width:100%}
+.lgh-list a{display:flex;justify-content:space-between;padding:9px 12px;border-radius:10px;border:1px solid #2a1c45;color:#fff;text-decoration:none;font-weight:700}
+.lgh-list a:hover{border-color:#a970ff;background:#8b4dff22}
+.lgh-list small{color:#8c80a8;font-weight:400}
+.lgh-join{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:18px;border-radius:16px;background:#facc15;color:#1a1200;font-weight:900;font-size:17px;transition:filter .15s,transform .15s}
+.lgh-join:hover{filter:brightness(1.08);transform:translateY(-2px)}
+.lg-side .lg-manage+.lg-manage{margin-top:-6px}
+@media(max-width:700px){.lgh-grid{grid-template-columns:1fr}}

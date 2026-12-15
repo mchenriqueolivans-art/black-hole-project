@@ -210,4 +210,4 @@ function myGuildsPage(session){
  </div>${createDialog(session,"")+joinDialog(session)+photoDialog("create",session)}</div>`;
  return c.page({title:"Minhas guildas",description:"As suas guildas na BLACK HOLE ESPORTS: 1 sua e 1 em que você participa, por jogo.",body,styles:["guildas.css"],scripts:["ui/guildas.js"]});
 }
-module.exports={guildDirectory,guildPage,guildDialogs,myGuildsPage};
+module.exports={guildDirectory,guildPage,guildDialogs,myGuildsPage,createDialog,joinDialog,photoDialog};
