@@ -347,3 +347,24 @@
 .bh-gl-chatbtn{margin-left:auto;border:1px solid #8b4dff;border-radius:10px;padding:.45rem .9rem;background:#8b4dff22;color:#e9dcff;font:inherit;font-size:.85rem;font-weight:800;cursor:pointer}
 .bh-gl-chatbtn:hover{background:#8b4dff;color:#fff}
 .bh-guild-nav a[aria-current="page"]{box-shadow:inset 0 -2px #a970ff,0 6px 20px -10px #a970ff}
+/* Cartão do jogador com menu (dono, 15 Dez): clicar abre Perfil / Denunciar / Pedir emprestado */
+.bh-player-card[data-menu]{cursor:pointer}
+.bh-player-card[data-menu]:hover{transform:translateY(-4px);filter:brightness(1.12)}
+.bh-player-card__hit{position:absolute;inset:0;z-index:5;border:0;background:transparent;cursor:pointer}
+.bh-player-card__hit:focus-visible{outline:3px solid #c9a8ff;outline-offset:-6px}
+.bh-pm{display:flex;flex-direction:column;gap:10px}
+.bh-pm-opt{display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;padding:14px 16px;border-radius:14px;border:1px solid rgba(178,133,239,.35);background:linear-gradient(95deg,rgba(126,62,219,.22),rgba(11,8,19,.6));color:#fff;font:inherit;cursor:pointer;text-decoration:none;transition:border-color .15s,background .15s}
+.bh-pm-opt b{font-size:1rem}
+.bh-pm-opt small{color:#a79cc0;font-size:.8rem}
+.bh-pm-opt:hover{border-color:#a970ff;background:linear-gradient(95deg,rgba(126,62,219,.45),rgba(11,8,19,.6))}
+.bh-pm-opt.is-danger{border-color:rgba(255,107,129,.4);background:linear-gradient(95deg,rgba(255,80,110,.14),rgba(11,8,19,.6))}
+.bh-pm-opt.is-danger:hover{border-color:#ff6b81}
+.bh-pm-opt.is-off{opacity:.55;cursor:default}
+.bh-loan p{margin:.2rem 0}
+.bh-loan-tag{font-weight:600;color:#c9a8ff;font-size:.85em}
+.bh-loan-msg{color:#d8cdee;font-style:italic}
+.bh-loan-st{font-weight:800;color:#facc15}
+.bh-loan.is-accepted .bh-loan-st{color:#2be07f}
+.bh-loan.is-declined .bh-loan-st{color:#ff6b81}
+.bh-loan .bh-gu-actions{margin-top:.6rem;display:flex;gap:.5rem}
+.bh-loan-sent{margin:0 0 1rem;padding:.8rem 1rem;border-radius:12px;border:1px solid #2be07f66;background:#2be07f14;color:#b9f5d6;font-weight:700}

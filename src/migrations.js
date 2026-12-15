@@ -1342,6 +1342,30 @@ const MIGRATIONS=Object.freeze([
       );
       CREATE INDEX IF NOT EXISTS idx_hermes_telemetry_device ON hermes_telemetry(device_id,created_at);
       CREATE INDEX IF NOT EXISTS idx_hermes_telemetry_created ON hermes_telemetry(created_at);`)
+  },
+  {
+    version:63,
+    name:"emprestimo_de_jogador",
+    // Pedir jogador emprestado (dono, 15 Dez 2026): quem pede preenche time, prazo e mensagem; a guilda do jogador
+    // v\u00ea em Notifica\u00e7\u00e3o e o l\u00edder (ou subl\u00edder) aceita ou recusa. N\u00e3o move ningu\u00e9m de guilda sozinho.
+    up:db=>db.exec(`CREATE TABLE IF NOT EXISTS guild_loan_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id INTEGER NOT NULL,
+        player_id TEXT NOT NULL,
+        requester_id TEXT NOT NULL,
+        requester_guild_id INTEGER,
+        team_id INTEGER,
+        team_label TEXT NOT NULL DEFAULT '',
+        duration INTEGER NOT NULL,
+        unit TEXT NOT NULL CHECK(unit IN ('h','d')),
+        message TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined','cancelled')),
+        created_at INTEGER NOT NULL,
+        decided_by TEXT,
+        decided_at INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS idx_guild_loans_guild ON guild_loan_requests(guild_id,status,created_at);
+      CREATE INDEX IF NOT EXISTS idx_guild_loans_requester ON guild_loan_requests(requester_id,status);`)
   }
 ]);
 

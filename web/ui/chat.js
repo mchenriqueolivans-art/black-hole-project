@@ -180,7 +180,7 @@
   function drawChat(){
     state.menu=null;
     var tg=state.target,guild=tg.kind==="guild";
-    var head=el("div","bh-chat-convhead");
+    var head=el("div","bh-chat-convhead"+(guild?" is-guild":""));
 
     head.appendChild(guild?guildAvatar(tg.guild,"sm"):avatar(tg.person,"sm"));
     var title=el("span","bh-chat-name");head.appendChild(title);

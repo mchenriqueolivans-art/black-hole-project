@@ -162,7 +162,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/membro/jogos","/guildas/jogos","/guildas/sair","/guildas/remover",
     "/guildas/pedido","/guildas/pedido/decidir","/guildas/pedido/cancelar","/guildas/entrada","/guildas/entrar-aberta",
     // Times, sublíderes, taxa e plano da guilda (dono, 2026-12-05).
-    "/guildas/time/salvar","/guildas/time/excluir","/guildas/sublider","/guildas/taxa","/guildas/plano"]);
+    "/guildas/time/salvar","/guildas/time/excluir","/guildas/sublider","/guildas/taxa","/guildas/plano",
+    // Pedir jogador emprestado (dono, 15 Dez).
+    "/guildas/emprestimo","/guildas/emprestimo/decidir"]);
   const wantsJson=req=>String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
   const guildJson=(res,status,data)=>send(res,status,JSON.stringify(data),"application/json; charset=utf-8");
   const guildError=(req,res,status,message)=>wantsJson(req)?guildJson(res,status,{ok:false,error:message}):errorPage(res,status,message);
@@ -465,7 +467,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     if(method==="GET"&&publicGuild) {
       const g=community.guild(Number(publicGuild[1]));
       if(!g){errorPage(res,404,"Guilda inexistente.");return true;}
-      send(res,200,newGuilds.guildPage(g,getSession(req),{teamId:u.searchParams.get("time"),tab:u.searchParams.get("aba"),selectedGame:u.searchParams.get("jogo")}));return true;
+      send(res,200,newGuilds.guildPage(g,getSession(req),{teamId:u.searchParams.get("time"),tab:u.searchParams.get("aba"),selectedGame:u.searchParams.get("jogo"),loanSent:u.searchParams.get("emprestimo")==="enviado"}));return true;
     }
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
@@ -952,6 +954,17 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const decision=String(form.get("decision")||"");
         if(decision!=="accept"&&decision!=="reject")throw new Error("Decisão inválida.");
         community.decideJoinRequest(guildId,session.userId,form.get("request_id"),decision==="accept");
+        guildDone(req,res,"/guilda/"+guildId+"?aba=notificacoes");return true;
+      }
+      if(path==="/guildas/emprestimo") {
+        require("./guild-loans").request(session.userId,guildId,form.get("player_id"),{teamId:form.get("team_id"),
+          duration:form.get("duration"),unit:form.get("unit"),message:form.get("message")});
+        guildDone(req,res,"/guilda/"+guildId+"?emprestimo=enviado");return true;
+      }
+      if(path==="/guildas/emprestimo/decidir") {
+        const decision=String(form.get("decision")||"");
+        if(decision!=="accept"&&decision!=="reject")throw new Error("Decisão inválida.");
+        require("./guild-loans").decide(guildId,session.userId,form.get("loan_id"),decision==="accept");
         guildDone(req,res,"/guilda/"+guildId+"?aba=notificacoes");return true;
       }
       if(path.startsWith("/guildas/time/")||path==="/guildas/sublider"||path==="/guildas/taxa"||path==="/guildas/plano"){
