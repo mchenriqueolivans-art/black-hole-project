@@ -14,15 +14,18 @@
   function say(t,ok){msg.textContent=t;msg.classList.toggle("is-ok",!!ok);}
   dlg.querySelectorAll("[data-doar-via]").forEach(function(b){b.addEventListener("click",function(){
     var via=b.getAttribute("data-doar-via"),btns=dlg.querySelectorAll("[data-doar-via]");
-    if(dlg.hasAttribute("data-doar-own")){say("Pr\u00e9via do seu cart\u00e3o: quem visitar o seu perfil doa por aqui.",true);return;}
+    var own=dlg.hasAttribute("data-doar-own");
+    // No pr\u00f3prio cart\u00e3o (dono, 14 Dez 2026): SALDO segue pr\u00e9via (n\u00e3o d\u00e1 para doar a si mesmo); PIX vira dep\u00f3sito real na pr\u00f3pria carteira.
+    if(own&&via!=="pix"){say("Pr\u00e9via do seu cart\u00e3o: quem visitar o seu perfil doa por aqui.",true);return;}
     if(!csrfMeta){location.href="/entrar";return;}
     btns.forEach(function(x){x.disabled=true;});say(via==="pix"?"Abrindo o Pix…":"Doando…",true);
-    fetch("/api/doar/"+encodeURIComponent(to),{method:"POST",credentials:"same-origin",
+    fetch(own?"/api/carteira/deposito":"/api/doar/"+encodeURIComponent(to),{method:"POST",credentials:"same-origin",
       headers:{"Accept":"application/json","Content-Type":"application/json","X-CSRF-Token":csrfMeta.getAttribute("content")},
       body:JSON.stringify({valor:input.value,via:via})})
     .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok)throw new Error(j.message||"Não deu certo. Tente de novo.");return j;});})
     .then(function(j){
       if(j.url){location.href=j.url;return;}
+      if(own){say("Dep\u00f3sito de "+brl(input.value)+" feito na sua carteira.",true);return;}
       say("Doação de "+brl(input.value)+" enviada. Valeu!",true);
     })
     .catch(function(e){say(e.message||"Não deu certo.",false);})

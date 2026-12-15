@@ -40,7 +40,7 @@ function modal({account,hub,own=false}){
       <button type="button" class="is-pix" data-doar-via="pix">${ic("M12 2 22 12 12 22 2 12ZM8 12l4-4 4 4-4 4Z")}PIX</button>
     </div>
     <p class="bh-doar-msg" role="status" data-doar-msg></p>
-    ${own?'<p class="bh-doar-own">PR\u00c9VIA: \u00e9 assim que os visitantes veem o seu cart\u00e3o. O que doarem cai na sua carteira.</p>':""}
+    ${own?'<p class="bh-doar-own">PR\u00c9VIA: \u00e9 assim que os visitantes veem o seu cart\u00e3o. O que doarem cai na sua carteira. No seu cart\u00e3o, o PIX abre um dep\u00f3sito de verdade para a sua pr\u00f3pria carteira.</p>':""}
     <p class="bh-doar-note">Pix a partir de R$ ${doacoes.MIN_PIX_CENTS/100}: abre o QR Code e o copia e cola. O valor cai na carteira de quem recebe.</p>
   </div>
 </dialog>`;
