@@ -122,3 +122,7 @@
 .bh-chat-mini[data-variant="bad"]:hover{background:#b91c1c}
 .bh-chat-mini[data-variant="ok"]:disabled,.bh-chat-mini[data-variant="bad"]:disabled{opacity:.5}
 .bh-chat-list>.bh-chat-input{flex:none;width:100%}
+
+/* Link clicável no chat (15 Dez) */
+.bh-chat-link{color:#c9a8ff;text-decoration:underline;word-break:break-all}
+.bh-chat-link:hover{color:#fff}

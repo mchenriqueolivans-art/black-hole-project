@@ -259,7 +259,7 @@
               b.appendChild(el("small","bh-chat-invite-state",{pending:"aguardando resposta",accepted:"aceito ✓",declined:"recusado",expired:"vencido",cancelled:"não vale mais"}[sq.status]||""));
             }
           }else{
-            var txt=el("span",null,m.body);if(m.kind==="removed")txt.className="bh-chat-removed";b.appendChild(txt);
+            var txt=el("span");if(m.kind==="removed"){txt.className="bh-chat-removed";txt.textContent=m.body;}else linkify(txt,m.body);b.appendChild(txt);
           }
           if(!m.mine&&m.kind!=="removed"&&m.kind!=="squad_invite"){
             var flag=el("button","bh-chat-flag","⚑");flag.type="button";flag.title="Denunciar mensagem";flag.setAttribute("aria-label","Denunciar mensagem");
@@ -287,10 +287,31 @@
     });
     input.focus();
   }
+  // Links na mensagem viram clicáveis (dono, 15 Dez). Só http/https; abre em outra aba, sem passar quem clicou.
+  function linkify(node,text){
+    var re=/\bhttps?:\/\/[^\s<>"]+/gi,i=0,m;text=String(text||"");
+    while((m=re.exec(text))){
+      var url=m[0].replace(/[.,!?;:)\]]+$/,"");
+      if(m.index>i)node.appendChild(document.createTextNode(text.slice(i,m.index)));
+      var a=el("a","bh-chat-link",url);a.href=url;a.target="_blank";a.rel="noopener noreferrer nofollow";node.appendChild(a);
+      i=m.index+url.length;re.lastIndex=i;
+    }
+    if(i<text.length)node.appendChild(document.createTextNode(text.slice(i)));
+  }
   function alertErr(e){window.alert(e.message||"Não foi possível concluir.");}
   function toggle(){
     win.hidden=!win.hidden;bubble.setAttribute("aria-expanded",win.hidden?"false":"true");
     if(!win.hidden){draw();}else{stopPoll();summary();}
   }
   bubble.addEventListener("click",toggle);
+  document.addEventListener("click",function(ev){
+    var t=ev.target&&ev.target.closest&&ev.target.closest("[data-bh-open-chat]");if(!t)return;
+    ev.preventDefault();var gid=Number(t.getAttribute("data-bh-open-chat"));
+    if(win.hidden){win.hidden=false;bubble.setAttribute("aria-expanded","true");}
+    state.tab="guilds";state.view="list";stopPoll();draw();
+    api("GET",base+"/conversas").then(function(r){
+      var g=(r.guilds||[]).filter(function(x){return x.id===gid;})[0];
+      if(g){stopPoll();state.view="chat";state.target={kind:"guild",id:"g"+g.id,guild:g};draw();}
+    }).catch(function(){});
+  });
 })();

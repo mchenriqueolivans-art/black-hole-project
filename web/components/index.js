@@ -148,7 +148,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;
   // O balão do chat não aparece na página inicial (dono, 2026-12-03); o popup de convite continua.
-  const semBalao=bare||["/","/loja","/afiliados","/otimizador"].includes(requestContext.current()?.path);
+  const semBalao=["/","/loja","/afiliados","/otimizador"].includes(requestContext.current()?.path);
   // social.css só estiliza o popup de convite e o chat, que o JS cria depois: vai no fim do <body> (não trava a
   // primeira pintura). carteira.css fica no <head> porque a pílula da carteira já vem no cabeçalho.
   const lateStyles=viewer&&viewer.csrf?["social.css"]:[];
