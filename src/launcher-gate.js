@@ -118,10 +118,46 @@ function paginaBaixeOLauncher(res,status,{bloqueado=false,motivo=""}={}){
   </div>
   <h2>Como funciona</h2>
   <div class="bhl-steps">
-    <div class="bhl-step"><b>Baixe e instale</b><span>Clique em BAIXAR O LAUNCHER e abra o arquivo. Se o Windows avisar, clique em Mais informações → Executar assim mesmo.</span></div>
+    <div class="bhl-step"><b>Baixe e instale</b><span>Clique em BAIXAR O LAUNCHER e abra o arquivo. Se o Windows avisar, veja o <a href="#aviso-windows">passo a passo abaixo</a>.</span></div>
     <div class="bhl-step"><b>Entre com o Discord</b><span>O login é o mesmo do site. Seu plano e seus cargos valem lá dentro.</span></div>
     <div class="bhl-step"><b>Escolha o app</b><span>Clique em BAIXAR no app que você quer. Ele abre e se atualiza sempre pelo launcher.</span></div>
   </div>
+  <h2 id="aviso-windows">O Windows mostrou um aviso? É normal</h2>
+  <div class="bhl-why">
+    <p>O launcher ainda não tem o <b>certificado digital da Microsoft</b>, a "licença" que faz o Windows reconhecer quem criou o programa. Ele está a caminho. Até lá, o Windows mostra a tela azul <b>"O Windows protegeu o computador"</b> porque não conhece o editor, <b>não porque achou vírus</b>.</p>
+    <p class="bhl-why-sub">Para instalar, são só dois cliques:</p>
+  </div>
+  <div class="bhl-tuto">
+    <figure class="bhl-shot">
+      <div class="bhl-ss">
+        <div class="bhl-ss-x">✕</div>
+        <div class="bhl-ss-t">O Windows protegeu o computador</div>
+        <p>O Microsoft Defender SmartScreen impediu que um aplicativo desconhecido fosse iniciado. A execução desse aplicativo pode colocar seu computador em risco.</p>
+        <span class="bhl-ss-link bhl-hl">Mais informações<svg class="bhl-cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l13 7-6 1.6L9.5 18z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
+        <div class="bhl-ss-btns"><span class="bhl-ss-b">Não executar</span></div>
+      </div>
+      <figcaption><b>1</b> Clique em <b>Mais informações</b></figcaption>
+    </figure>
+    <figure class="bhl-shot">
+      <div class="bhl-ss">
+        <div class="bhl-ss-x">✕</div>
+        <div class="bhl-ss-t">O Windows protegeu o computador</div>
+        <p>O Microsoft Defender SmartScreen impediu que um aplicativo desconhecido fosse iniciado.</p>
+        <p class="bhl-ss-info">Aplicativo: BLACK-HOLE-Setup.exe<br>Editor: Editor desconhecido</p>
+        <div class="bhl-ss-btns"><span class="bhl-ss-b bhl-hl">Executar assim mesmo<svg class="bhl-cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l13 7-6 1.6L9.5 18z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg></span><span class="bhl-ss-b">Não executar</span></div>
+      </div>
+      <figcaption><b>2</b> Clique em <b>Executar assim mesmo</b></figcaption>
+    </figure>
+    <figure class="bhl-shot bhl-shot-ok">
+      <div class="bhl-ok">
+        <div class="bhl-ok-ic">✓</div>
+        <b>Pronto!</b>
+        <span>O instalador abre. Depois é só entrar com o Discord e clicar em BAIXAR no app.</span>
+      </div>
+      <figcaption><b>3</b> Instale e entre com o Discord</figcaption>
+    </figure>
+  </div>
+  <p class="bhl-nav">Se o <b>navegador</b> avisar que o arquivo "não é baixado com frequência", clique em <b>Manter</b> (Chrome) ou em <b>⋯ → Manter</b> (Edge). É o mesmo motivo: falta do certificado.</p>
   <p class="bhl-req">O launcher se atualiza sozinho. Os apps da BLACK HOLE só são instalados e abertos por ele.</p>
 </div>`;
   const html=c.page({title:"Launcher BLACK HOLE",description:"Baixe o launcher BLACK HOLE: HIDRA Optimizer, HIDRA CORE e HIDRA Ant Cheater num lugar só.",body,motion:false,styles:["launcher.css"]});
