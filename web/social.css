@@ -132,3 +132,7 @@
 .bh-chat-acts{display:flex;align-items:center;gap:6px}
 .bh-chat-backbtn{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:0;background:#8b4dff26;color:#e9dcff;cursor:pointer;transition:background .15s}
 .bh-chat-backbtn:hover{background:#8b4dff;color:#fff}
+
+/* Nome da guilda no topo da conversa (dono, 15 Dez): sem "#geral", nome em destaque + tag */
+.bh-chat-gname{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:900;letter-spacing:.01em;background:linear-gradient(90deg,#fff,#d2b6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bh-chat-gtag{font-size:10px;font-weight:800;letter-spacing:.08em;padding:2px 6px;border-radius:6px;border:1px solid #8b4dff99;background:#8b4dff22;color:#d2b6ff;-webkit-text-fill-color:#d2b6ff}

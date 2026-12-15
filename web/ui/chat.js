@@ -185,7 +185,7 @@
     head.appendChild(guild?guildAvatar(tg.guild,"sm"):avatar(tg.person,"sm"));
     var title=el("span","bh-chat-name");head.appendChild(title);
     if(guild){
-      title.appendChild(el("b",null,"#geral · "+tg.guild.name));
+      var gn=el("b","bh-chat-gname",tg.guild.name);if(tg.guild.tag)gn.appendChild(el("span","bh-chat-gtag",tg.guild.tag));title.appendChild(gn);
       title.appendChild(el("small",null,tg.guild.gameName+" · "+tg.guild.online+" online de "+tg.guild.members));
     }else{
       var more=el("details","bh-chat-more");var sum=el("summary",null,"⋯");sum.setAttribute("aria-label","Mais opções");more.appendChild(sum);
