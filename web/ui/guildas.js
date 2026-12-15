@@ -182,3 +182,17 @@
  if(initialCode&&join){var inviteInput=join.querySelector("[data-guild-invite-code]");inviteInput.value=codeOf(initialCode);join.showModal();peek(inviteInput.closest("form"));}
  var ready=doc.querySelector("[data-guild-invite-output]:not([hidden])");if(ready){var inviteDialog=ready.closest("dialog");if(inviteDialog&&!inviteDialog.open)inviteDialog.showModal();}
 })();
+/* Alugar membro (15 Dez): mostra na hora quanto vai para o jogador e para o líder. */
+(function(){
+ "use strict";
+ function brl(c){return (c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
+ document.addEventListener("input",function(e){
+  var input=e.target;if(!input||!input.matches||!input.matches("[data-rent-price]"))return;
+  var out=input.closest("form").querySelector("[data-rent-split]");if(!out)return;
+  var raw=String(input.value||"").trim().replace(/^R\$\s*/i,"").replace(/\./g,"").replace(",",".");
+  var pct=Number(input.getAttribute("data-pct"))||90;
+  if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(raw)){out.textContent="Digite o valor em reais, por exemplo 50 ou 49,90.";return;}
+  var total=Math.round(Number(raw)*100),player=Math.floor(total*pct/100);
+  out.textContent="Aceitando: jogador recebe "+brl(player)+" e o líder "+brl(total-player)+".";
+ });
+})();

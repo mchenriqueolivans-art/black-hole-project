@@ -1359,13 +1359,30 @@ const MIGRATIONS=Object.freeze([
         duration INTEGER NOT NULL,
         unit TEXT NOT NULL CHECK(unit IN ('h','d')),
         message TEXT NOT NULL DEFAULT '',
-        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined','cancelled')),
+        kind TEXT NOT NULL DEFAULT 'loan' CHECK(kind IN ('loan','rent')),
+        price_cents INTEGER NOT NULL DEFAULT 0 CHECK(price_cents>=0),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined','cancelled','expired')),
         created_at INTEGER NOT NULL,
         decided_by TEXT,
         decided_at INTEGER
       );
       CREATE INDEX IF NOT EXISTS idx_guild_loans_guild ON guild_loan_requests(guild_id,status,created_at);
-      CREATE INDEX IF NOT EXISTS idx_guild_loans_requester ON guild_loan_requests(requester_id,status);`)
+      CREATE INDEX IF NOT EXISTS idx_guild_loans_requester ON guild_loan_requests(requester_id,status);
+      -- Alugar membro (dono, 15 Dez): ao aceitar, o valor sai do saldo de quem alugou e entra 90% no do jogador e 10% no do l\u00edder.
+      -- Uma linha por recebedor; recebido fica na car\u00eancia para sacar (como doa\u00e7\u00e3o). Estorno do dep\u00f3sito vira 'reversed'.
+      CREATE TABLE IF NOT EXISTS guild_rent_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        loan_id INTEGER NOT NULL,
+        from_id TEXT NOT NULL,
+        to_id TEXT NOT NULL,
+        role TEXT NOT NULL CHECK(role IN ('player','leader')),
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        status TEXT NOT NULL DEFAULT 'approved' CHECK(status IN ('approved','reversed')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reversed_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS guild_rent_from ON guild_rent_payments(from_id,status);
+      CREATE INDEX IF NOT EXISTS guild_rent_to ON guild_rent_payments(to_id,status);`)
   }
 ]);
 

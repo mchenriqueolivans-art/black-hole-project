@@ -368,3 +368,22 @@
 .bh-loan.is-declined .bh-loan-st{color:#ff6b81}
 .bh-loan .bh-gu-actions{margin-top:.6rem;display:flex;gap:.5rem}
 .bh-loan-sent{margin:0 0 1rem;padding:.8rem 1rem;border-radius:12px;border:1px solid #2be07f66;background:#2be07f14;color:#b9f5d6;font-weight:700}
+/* Escolha Pedir emprestado / Alugar membro (dono, 15 Dez) */
+.bh-lp{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:560px){.bh-lp{grid-template-columns:1fr}}
+.bh-lp-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:190px;padding:22px 16px;border-radius:18px;border:1px solid rgba(178,133,239,.45);background:radial-gradient(120% 90% at 50% 0%,rgba(140,70,240,.35),rgba(11,8,19,.85));color:#fff;font:inherit;text-align:center;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
+.bh-lp-card b{font-size:1.15rem;letter-spacing:.04em}
+.bh-lp-card small{color:#b9add3;font-size:.82rem;line-height:1.35}
+.bh-lp-ico{font-size:2rem}
+.bh-lp-card:hover,.bh-lp-card:focus-visible{transform:translateY(-3px);border-color:#b07cff;box-shadow:0 0 28px rgba(150,80,255,.45)}
+.bh-lp-card.is-rent{border-color:rgba(250,204,21,.5);background:radial-gradient(120% 90% at 50% 0%,rgba(250,204,21,.22),rgba(11,8,19,.88))}
+.bh-lp-card.is-rent:hover,.bh-lp-card.is-rent:focus-visible{border-color:#facc15;box-shadow:0 0 28px rgba(250,204,21,.35)}
+.bh-rent-wallet{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:12px;border:1px solid rgba(250,204,21,.35);background:rgba(250,204,21,.08)}
+.bh-rent-wallet b{color:#facc15;font-size:1.1rem}
+.bh-rent-split{margin:-4px 0 0;color:#2be07f;font-weight:700;font-size:.88rem}
+.bh-loan-rent{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:#e9dcff}
+.bh-loan-rent span{padding:2px 8px;border-radius:999px;background:#facc15;color:#111;font-weight:900;font-size:.72rem;letter-spacing:.06em}
+.bh-loan-rent b{color:#facc15}
+.bh-loan.is-rentkind{border-color:rgba(250,204,21,.35)}
+.bh-myloans{display:flex;flex-direction:column;gap:8px;margin:0 0 1rem;padding:12px 14px;border-radius:14px}
+.bh-myloan{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;color:#d8cdee}

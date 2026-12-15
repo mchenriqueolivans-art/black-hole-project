@@ -164,7 +164,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // Times, sublíderes, taxa e plano da guilda (dono, 2026-12-05).
     "/guildas/time/salvar","/guildas/time/excluir","/guildas/sublider","/guildas/taxa","/guildas/plano",
     // Pedir jogador emprestado (dono, 15 Dez).
-    "/guildas/emprestimo","/guildas/emprestimo/decidir"]);
+    "/guildas/emprestimo","/guildas/emprestimo/decidir","/guildas/emprestimo/cancelar"]);
   const wantsJson=req=>String(req.headers["x-requested-with"]||"").toLowerCase()==="fetch";
   const guildJson=(res,status,data)=>send(res,status,JSON.stringify(data),"application/json; charset=utf-8");
   const guildError=(req,res,status,message)=>wantsJson(req)?guildJson(res,status,{ok:false,error:message}):errorPage(res,status,message);
@@ -958,8 +958,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       }
       if(path==="/guildas/emprestimo") {
         require("./guild-loans").request(session.userId,guildId,form.get("player_id"),{teamId:form.get("team_id"),
-          duration:form.get("duration"),unit:form.get("unit"),message:form.get("message")});
+          duration:form.get("duration"),unit:form.get("unit"),message:form.get("message"),kind:form.get("kind"),price:form.get("price")});
         guildDone(req,res,"/guilda/"+guildId+"?emprestimo=enviado");return true;
+      }
+      if(path==="/guildas/emprestimo/cancelar") {
+        require("./guild-loans").cancel(session.userId,form.get("loan_id"));
+        guildDone(req,res,"/guilda/"+guildId);return true;
       }
       if(path==="/guildas/emprestimo/decidir") {
         const decision=String(form.get("decision")||"");

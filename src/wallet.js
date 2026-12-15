@@ -120,6 +120,10 @@ function revokeSpentDeposit(dep){
       revoked.push("doacao-"+d.id);
     }
   }
+  // Ainda negativo: aluguel de membro (15 Dez 2026). Pedido esperando resposta \u00e9 cancelado; aceito volta (sai de
+  // quem recebeu, como na doa\u00e7\u00e3o) e o saque aberto de quem ficou sem saldo \u00e9 recusado.
+  if(referrals.balance(dep.discord_id).available<0)
+    for(const r of require("./guild-loans").reverseForChargeback(dep,()=>referrals.balance(dep.discord_id).available>=0))revoked.push("aluguel-"+r);
   // Ainda negativo: o Passe Elite comprado depois desse depósito também volta (o Elite some).
   if(referrals.balance(dep.discord_id).available<0){
     const e=store.row(`SELECT id FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at>=COALESCE(?,created_at) ORDER BY id DESC LIMIT 1`,String(dep.discord_id),dep.approved_at||null);

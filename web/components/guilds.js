@@ -124,41 +124,64 @@ function playerMenus(g,session,members,role){
  const loans=require("../../src/guild-loans");
  const myTeams=session&&!role?loans.requesterTeams(session.userId):[];
  const inGuild=session?community.guildsFor(session.userId).length>0:false;
+ const money=require("../../src/referrals").money;
+ const balance=session&&!role&&inGuild?require("../../src/referrals").balance(session.userId).available:0;
  return members.map(u=>{
   const nick=u.profile_nickname||u.display_name,id=h(u.discord_id),self=session&&session.userId===u.discord_id;
   const loanBtn=self||role?"":!session?`<a class="bh-pm-opt" href="/entrar?next=${encodeURIComponent("/guilda/"+Number(g.id))}"><b>Pedir jogador emprestado</b><small>Entre na sua conta para pedir</small></a>`
    :!inGuild?`<span class="bh-pm-opt is-off"><b>Pedir jogador emprestado</b><small>Você precisa estar numa guilda</small></span>`
-   :`<button type="button" class="bh-pm-opt" data-bh-open="loan-${id}"><b>Pedir jogador emprestado</b><small>Para o seu time, por horas ou dias</small></button>`;
+   :`<button type="button" class="bh-pm-opt" data-bh-open="pick-${id}"><b>Pedir jogador emprestado</b><small>Emprestado ou alugado, para o seu time</small></button>`;
   const menu=modal(`pm-${id}`,nick,`<div class="bh-pm">
    <a class="bh-pm-opt" href="/perfil/${id}"><b>Abrir perfil profissional</b><small>Carreira, jogos e conquistas</small></a>
    ${self?"":`<a class="bh-pm-opt is-danger" href="${DISCORD_BLACK_HOLE}" target="_blank" rel="noopener noreferrer"><b>Denunciar jogador</b><small>Abre o Discord da BLACK HOLE para falar com a equipe</small></a>`}
    ${loanBtn}</div>`);
   if(!session||role||self||!inGuild)return menu;
   const teamOpts=myTeams.map(t=>`<option value="${Number(t.id)}">${h(t.name)} · [${h(t.tag)}] ${h(t.guildName)}</option>`).join("");
-  const form=modal(`loan-${id}`,`Pedir ${nick} emprestado`,`<form class="bh-gu-stack" method="post" action="/guildas/emprestimo" data-guild-form="navigate">${csrf(session)}${guildId(g.id)}<input type="hidden" name="player_id" value="${id}">
-   <p class="bh-gu-muted">O pedido vai para a guilda <b>${h(g.name)}</b>. O líder ou um sublíder aceita ou recusa, e todos da guilda veem.</p>
-   <label class="bh-gu-field"><span>Para qual time</span><select class="bh-gu-input" name="team_id">${teamOpts}<option value=""${teamOpts?"":" selected"}>Outro / explico na mensagem</option></select></label>
+  const common=`<label class="bh-gu-field"><span>Para qual time</span><select class="bh-gu-input" name="team_id">${teamOpts}<option value=""${teamOpts?"":" selected"}>Outro / explico na mensagem</option></select></label>
    <div class="bh-gu-two"><label class="bh-gu-field"><span>Por quanto tempo</span><input class="bh-gu-input" name="duration" type="number" min="1" max="72" value="1" required inputmode="numeric"></label>
    <label class="bh-gu-field"><span>Em</span><select class="bh-gu-input" name="unit"><option value="h">horas (até 72)</option><option value="d" selected>dias (até 30)</option></select></label></div>
-   <label class="bh-gu-field"><span>Mensagem</span><textarea class="bh-gu-input" name="message" rows="3" maxlength="300" placeholder="Para qual campeonato ou treino, posição, horário…"></textarea></label>
-   ${message()}<div class="bh-gu-actions">${button("Cancelar",{extra:" data-bh-close"})}${button("Enviar pedido",{variant:"primary",type:"submit"})}</div></form>`);
-  return menu+form;
+   <label class="bh-gu-field"><span>Mensagem</span><textarea class="bh-gu-input" name="message" rows="3" maxlength="300" placeholder="Para qual campeonato ou treino, posição, horário…"></textarea></label>`;
+  const head=kind=>`<form class="bh-gu-stack" method="post" action="/guildas/emprestimo" data-guild-form="navigate">${csrf(session)}${guildId(g.id)}<input type="hidden" name="player_id" value="${id}"><input type="hidden" name="kind" value="${kind}">`;
+  const foot=label=>`${message()}<div class="bh-gu-actions">${button("Cancelar",{extra:" data-bh-close"})}${button(label,{variant:"primary",type:"submit"})}</div></form>`;
+  // Escolha (dono, 15 Dez): PEDIR EMPRESTADO (de graça) ou ALUGAR MEMBRO (paga com o saldo; 90% jogador, 10% líder).
+  const pick=modal(`pick-${id}`,`Quero ${nick} no meu time`,`<div class="bh-lp">
+   <button type="button" class="bh-lp-card" data-bh-open="loan-${id}"><span class="bh-lp-ico" aria-hidden="true">🤝</span><b>PEDIR EMPRESTADO</b><small>Sem custo. A guilda empresta se quiser.</small></button>
+   <button type="button" class="bh-lp-card is-rent" data-bh-open="rent-${id}"><span class="bh-lp-ico" aria-hidden="true">💰</span><b>ALUGAR MEMBRO</b><small>Você oferece um valor do saldo da carteira. ${loans.PLAYER_PCT}% vai para o jogador e ${100-loans.PLAYER_PCT}% para o líder.</small></button></div>`);
+  const loanForm=modal(`loan-${id}`,`Pedir ${nick} emprestado`,`${head("loan")}
+   <p class="bh-gu-muted">O pedido vai para a guilda <b>${h(g.name)}</b>. O líder ou um sublíder aceita ou recusa, e todos da guilda veem.</p>
+   ${common}${foot("Enviar pedido")}`);
+  const rentForm=modal(`rent-${id}`,`Alugar ${nick}`,`${head("rent")}
+   <p class="bh-gu-muted">A proposta vai para a guilda <b>${h(g.name)}</b>. O valor fica <b>reservado</b> no seu saldo até o líder responder. Recusou, você cancelou ou passaram 7 dias sem resposta: volta inteiro para você.</p>
+   <div class="bh-rent-wallet"><span>Seu saldo</span><b>${h(money(balance))}</b></div>
+   <label class="bh-gu-field"><span>Valor da proposta (R$)</span><input class="bh-gu-input" name="price" required inputmode="decimal" placeholder="Ex.: 50 ou 49,90" maxlength="9" data-rent-price data-pct="${loans.PLAYER_PCT}"></label>
+   <p class="bh-rent-split" data-rent-split>Aceitando, ${h(nick)} recebe ${loans.PLAYER_PCT}% e o líder ${100-loans.PLAYER_PCT}%.</p>
+   ${common}${foot("Enviar proposta")}`);
+  return menu+pick+loanForm+rentForm;
  }).join("");
 }
 function loanNotices(g,session){
  const loans=require("../../src/guild-loans"),list=session?loans.forGuild(g.id,session.userId):[];
  if(!list.length)return "";
  const can=require("../../src/guild-teams").canManage(g,session.userId);
- const st={pending:"Esperando resposta",accepted:"Aceito",declined:"Recusado",cancelled:"Cancelado"};
- return `<section class="bh-gu-section">${heading("Pedidos de empréstimo",list.filter(r=>r.status==="pending").length)}<div class="bh-guild-notices">${list.map(r=>{
+ const st={pending:"Esperando resposta",accepted:"Aceito",declined:"Recusado",cancelled:"Cancelado",expired:"Venceu sem resposta"};
+ const money=require("../../src/referrals").money;
+ return `<section class="bh-gu-section">${heading("Pedidos de empréstimo e aluguel",list.filter(r=>r.status==="pending").length)}<div class="bh-guild-notices">${list.map(r=>{
   const when=new Date(Number(r.created_at)).toISOString();
-  return `<article class="bh-guild-notice bh-gu-glass bh-loan is-${h(r.status)}"><img src="${h(community.avatarUrl({discord_id:r.requester_id,avatar_hash:r.requester_avatar}))}" alt="" loading="lazy" referrerpolicy="no-referrer"><div>
+  return `<article class="bh-guild-notice bh-gu-glass bh-loan is-${h(r.status)}${r.kind==="rent"?" is-rentkind":""}"><img src="${h(community.avatarUrl({discord_id:r.requester_id,avatar_hash:r.requester_avatar}))}" alt="" loading="lazy" referrerpolicy="no-referrer"><div>
    <strong>${h(r.requester_name||"Jogador")}${r.requester_tag?` <span class="bh-loan-tag">[${h(r.requester_tag)}] ${h(r.requester_guild||"")}</span>`:""}</strong>
-   <p>Quer <b>${h(r.player_name||"um jogador")}</b> emprestado${r.team_label?` para o time <b>${h(r.team_label)}</b>`:""} por <b>${Number(r.duration)} ${r.unit==="h"?(Number(r.duration)===1?"hora":"horas"):(Number(r.duration)===1?"dia":"dias")}</b>.</p>
+   ${r.kind==="rent"?`<p class="bh-loan-rent"><span>ALUGUEL</span> <b>${h(money(r.price_cents))}</b> · jogador ${h(money(loans.split(Number(r.price_cents)).player))} · líder ${h(money(loans.split(Number(r.price_cents)).leader))}</p>`:""}
+   <p>Quer <b>${h(r.player_name||"um jogador")}</b> ${r.kind==="rent"?"alugado":"emprestado"}${r.team_label?` para o time <b>${h(r.team_label)}</b>`:""} por <b>${Number(r.duration)} ${r.unit==="h"?(Number(r.duration)===1?"hora":"horas"):(Number(r.duration)===1?"dia":"dias")}</b>.</p>
    ${r.message?`<p class="bh-loan-msg">“${h(r.message)}”</p>`:""}
    <small>${h(fmtDay(when))} · <span class="bh-loan-st">${st[r.status]||""}</span></small>
-   ${can&&r.status==="pending"?`<div class="bh-gu-actions">${["accept","reject"].map(d=>`<form method="post" action="/guildas/emprestimo/decidir" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}<input type="hidden" name="loan_id" value="${Number(r.id)}"><input type="hidden" name="decision" value="${d}">${button(d==="accept"?"Aceitar":"Recusar",{variant:d==="accept"?"primary":"danger",type:"submit"})}${message()}</form>`).join("")}</div>`:""}
+   ${can&&r.status==="pending"?`<div class="bh-gu-actions">${["accept","reject"].map(d=>`<form method="post" action="/guildas/emprestimo/decidir" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}<input type="hidden" name="loan_id" value="${Number(r.id)}"><input type="hidden" name="decision" value="${d}">${button(d==="accept"?(r.kind==="rent"?"Aceitar e receber":"Aceitar"):"Recusar",{variant:d==="accept"?"primary":"danger",type:"submit"})}${message()}</form>`).join("")}</div>`:""}
   </div></article>`;}).join("")}</div></section>`;
+}
+/** Pedidos de quem está vendo a guilda (de fora): status e Cancelar enquanto espera. */
+function myLoans(g,session){
+ const loans=require("../../src/guild-loans"),money=require("../../src/referrals").money;
+ const list=loans.mineFor(g.id,session.userId).filter(r=>r.status==="pending");
+ if(!list.length)return "";
+ return `<section class="bh-myloans bh-gu-glass"><b>Seus pedidos para esta guilda</b>${list.map(r=>`<div class="bh-myloan"><span>${r.kind==="rent"?`Aluguel de ${h(money(r.price_cents))} (reservado no seu saldo)`:"Empréstimo"} · esperando resposta</span><form method="post" action="/guildas/emprestimo/cancelar" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}<input type="hidden" name="loan_id" value="${Number(r.id)}">${button("Cancelar pedido",{type:"submit"})}${message()}</form></div>`).join("")}</section>`;
 }
 function guildPage(g,session,{preview=false,invite=null,teamId=null,tab=null,selectedGame=null,loanSent=false}={}){
  const members=community.guildMembers(g.id),role=session?community.member(g.id,session.userId):null,owner=Boolean(session&&session.userId===g.owner_discord_id),game=findGame(g.game_id,{includeLegacy:true});
@@ -189,7 +212,7 @@ function guildPage(g,session,{preview=false,invite=null,teamId=null,tab=null,sel
  const leave=role&&!owner?`<section class="bh-gu-section bh-gu-leave"><form method="post" action="/guildas/sair" data-guild-form="navigate" data-bh-confirm="Você deixa de fazer parte da guilda. Para voltar, vai precisar entrar de novo." data-bh-confirm-title="Sair da guilda?" data-bh-confirm-ok="Sair da guilda">${csrf(session)}${guildId(g.id)}${button("Sair da guilda",{variant:"danger",type:"submit"})}${message()}</form></section>`:"";
  const body=`<div class="bh-guilds" data-guild-root data-guild-page="guild">${preview?'<p class="bh-gu-preview-flag">Pré-visualização local da guilda</p>':""}<div class="bh-gu-wrap">
    <nav class="bh-gu-crumb" aria-label="Navegação"><a href="/campeonatos">Jogos</a><span aria-hidden="true">/</span>${game&&game.id!=="legacy"?`<a href="/jogo/${h(game.id)}/guildas">${h(game.name)}</a>`:`<a href="/guildas">Guildas</a>`}<span aria-hidden="true">/</span><span>${h(g.name)}</span></nav>
-   ${top.header}<div class="bh-guild-layout"><aside class="bh-guild-nav"><span>GUILDA</span><nav aria-label="Áreas da guilda">${nav}</nav></aside><main class="bh-guild-content">${loanSent&&session?`<p class="bh-loan-sent" role="status">Pedido de empréstimo enviado. A guilda ${h(g.name)} vai ver em Notificação e o líder responde.</p>`:""}${content}${leave}</main></div></div>
+   ${top.header}<div class="bh-guild-layout"><aside class="bh-guild-nav"><span>GUILDA</span><nav aria-label="Áreas da guilda">${nav}</nav></aside><main class="bh-guild-content">${loanSent&&session?`<p class="bh-loan-sent" role="status">Pedido enviado. A guilda ${h(g.name)} vai ver em Notificação e o líder responde.</p>`:""}${session&&!role&&!preview?myLoans(g,session):""}${content}${leave}</main></div></div>
    ${owner?`${configDialog(g,session,members)}${inviteDialog(g,session,invite)}${photoDialog("edit",session,g)}${requests.dialogs}`:""}${manager?modal("guild-games-manage","Organizar jogos",gamesManagement(g,session,members),true):""}${teamsBlock.dialogs}${preview?"":playerMenus(g,session,members,role)}</div>`;
  return c.page({title:g.name,body,styles:["guildas.css","guild-times.css"],scripts:["ui/guildas.js"]});
 }

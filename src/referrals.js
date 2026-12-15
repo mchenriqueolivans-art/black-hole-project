@@ -188,9 +188,12 @@ function balance(discordId){
   const donatedOut=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE from_id=? AND status='approved'",discordId).v);
   const donatedIn=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE to_id=? AND status='approved'",discordId).v);
   const heldDon=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE to_id=? AND status='approved' AND created_at>datetime('now',?)",discordId,holdArg).v);
-  const available=earned+hh.released+prizes+deposits+donatedIn-requested-paid-spent-donatedOut;
-  const heldAll=held+heldHH+heldInvite+heldDon;
-  return {earned,commissions:hh.released,prizes,pending:hh.pending,deposits,donations:donatedIn,requested,paid,spent:spent+donatedOut,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
+  // Alugar membro (dono, 15 Dez 2026): pedido esperando resposta fica reservado; aceito sai de quem alugou e entra
+  // 90% no jogador e 10% no l\u00edder, com a mesma car\u00eancia das doa\u00e7\u00f5es para sacar.
+  const rent=require("./guild-loans").walletTotals(discordId,holdArg);
+  const available=earned+hh.released+prizes+deposits+donatedIn+rent.in-requested-paid-spent-donatedOut-rent.out-rent.reserved;
+  const heldAll=held+heldHH+heldInvite+heldDon+rent.held;
+  return {earned,commissions:hh.released,prizes,pending:hh.pending,deposits,donations:donatedIn,rentIn:rent.in,rentReserved:rent.reserved,requested,paid,spent:spent+donatedOut+rent.out,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
 }
 
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */
