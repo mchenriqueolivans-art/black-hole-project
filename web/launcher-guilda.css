@@ -1,0 +1,63 @@
+/* Aba GUILDA do launcher (dono, 15 Dez 2026): tela cheia, só guilda + chat. */
+html,body.bh{height:100%;overflow:hidden;background:#06030b}
+body.bh>main{height:100%}
+.bh-skip{display:none}
+.lg{height:100vh;display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px;box-sizing:border-box;color:#e9e3f7}
+.lg-side{display:flex;flex-direction:column;gap:14px;min-height:0;border:1px solid #22163a;border-radius:16px;padding:18px;background:linear-gradient(180deg,#140b25,#0b0714)}
+.lg-id{display:flex;gap:14px;align-items:center}
+.lg-logo{width:64px;height:64px;flex:none;border-radius:16px;overflow:hidden;display:grid;place-items:center;background:#22163a;border:1px solid #6b2cf566;box-shadow:0 0 24px #8b4dff44}
+.lg-logo img{width:100%;height:100%;object-fit:cover}
+.lg-logo b{color:#c9a8ff;font-weight:900}
+.lg-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;color:#c9a8ff;border:1px solid #6b2cf566;border-radius:6px;padding:1px 6px}
+body.bh .lg .lg-id h1{font-family:inherit;margin:4px 0 2px;font-size:22px;line-height:1.1;font-weight:900;color:#fff}
+.lg-game{font-size:13px;color:#9d92b6}
+.lg-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
+.lg-stats div{background:#0d0817;border:1px solid #20162f;border-radius:10px;padding:8px 10px}
+.lg-stats dt{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7d7298}
+.lg-stats dd{margin:2px 0 0;font-weight:800;color:#fff}
+.lg-stats .lg-on{color:#2be07f}
+.lg-tabs{display:flex;flex-direction:column;gap:6px}
+.lg-tab{display:grid;grid-template-columns:28px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:7px 10px;border-radius:10px;border:1px solid #20162f;color:#d8cdee;text-decoration:none}
+.lg-tab img{grid-row:span 2;width:28px;height:28px;border-radius:8px;object-fit:cover}
+.lg-tab small{color:#7d7298;font-size:11px}
+.lg-tab.is-on{border-color:#8b4dff;background:#8b4dff22}
+body.bh .lg h2.lg-h{margin:4px 0 0;font-family:inherit;line-height:1.2;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7d7298}
+.lg-members{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:4px}
+.lg-members li{position:relative;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px}
+.lg-members li:hover{background:#ffffff08}
+.lg-members span b{display:block;font-size:13.5px;color:#fff}
+.lg-members span small{font-size:11.5px;color:#8c80a8}
+.lg-dot{position:absolute;left:34px;top:32px;width:10px;height:10px;border-radius:50%;background:#4a4160;border:2px solid #0b0714}
+.lg-dot[data-on="1"]{background:#2be07f}
+.lg-av{width:34px;height:34px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#2a1748;color:#c9a8ff;font-weight:800}
+.lg-av img{width:100%;height:100%;object-fit:cover}
+.lg-manage{font-size:13px;color:#c9a8ff;text-decoration:none}
+.lg-manage:hover{color:#fff}
+.lg-chat{display:flex;flex-direction:column;min-height:0;border:1px solid #22163a;border-radius:16px;background:#0b0714;overflow:hidden}
+.lg-chat-head{display:flex;align-items:baseline;gap:12px;padding:16px 20px;border-bottom:1px solid #1b1229;background:linear-gradient(90deg,#1a0e30,#0b0714)}
+.lg-chat-head b{font-size:18px;color:#fff}
+.lg-chat-head span{font-size:13px;color:#9d92b6}
+.lg-msgs{flex:1;min-height:0;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.lg-hint{margin:auto;text-align:center;color:#7d7298}
+.lg-msg{display:flex;gap:10px;align-items:flex-end;max-width:78%}
+.lg-msg.is-mine{align-self:flex-end;flex-direction:row-reverse}
+.lg-bub{background:#1a1030;border:1px solid #2a1c45;border-radius:14px 14px 14px 4px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+.lg-msg.is-mine .lg-bub{background:#6b2cf5;border-color:#8b4dff;border-radius:14px 14px 4px 14px}
+.lg-bub b{font-size:12px;color:#c9a8ff}
+.lg-bub span{font-size:14px;line-height:1.45;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+.lg-bub small{align-self:flex-end;font-size:10.5px;color:#ffffff88}
+.lg-removed{font-style:italic;color:#9d92b6!important}
+.lg-form{display:flex;gap:10px;padding:14px 20px;border-top:1px solid #1b1229}
+.lg-form input{flex:1;background:#120a20;border:1px solid #2a1c45;border-radius:12px;padding:12px 14px;color:#fff;font:inherit;font-size:14px;outline:none}
+.lg-form input:focus{border-color:#8b4dff;box-shadow:0 0 0 3px #8b4dff33}
+.lg-form button{border:0;border-radius:12px;padding:0 22px;background:#8b4dff;color:#fff;font-weight:800;cursor:pointer}
+.lg-form button:hover{background:#a070ff}
+.lg-form button:disabled{opacity:.6}
+.lg-ttl{margin:0;padding:0 20px 10px;font-size:11px;color:#6c6285}
+.lg-empty{display:grid;place-items:center;grid-template-columns:1fr}
+.lg-empty-card{max-width:460px;text-align:center;border:1px solid #22163a;border-radius:18px;padding:32px;background:linear-gradient(180deg,#140b25,#0b0714)}
+.lg-eyebrow{font-size:11px;letter-spacing:.14em;color:#c9a8ff}
+.lg-empty-card h1{margin:10px 0;color:#fff;font-size:24px}
+.lg-empty-card p{color:#9d92b6;margin:0 0 18px}
+.lg-btn{display:inline-block;background:#8b4dff;color:#fff;font-weight:800;border-radius:12px;padding:12px 20px;text-decoration:none}
+@media(max-width:760px){.lg{grid-template-columns:1fr;grid-template-rows:auto 1fr}.lg-members{max-height:140px}}

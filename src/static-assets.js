@@ -129,6 +129,7 @@ const PUBLIC_FILES=Object.freeze({
   // Hermes Optimizer: login do app e licenças (2026-12-03).
   "hermes.css":CSS,
   "launcher.css":CSS,
+  "launcher-guilda.css":CSS,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
@@ -182,6 +183,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/carteira.js":JS,
   "ui/cofre.js":JS,
   "ui/chat.js":JS,
+  "ui/launcher-guilda.js":JS,
   // Cofre colaborativo do Hidra (/hidra/cofre), dono 2026-12-07.
   "ui/cofre-colab.js":JS,
   "ui/admin-quedas.js":JS, // prévia dos pontos em Quedas e placar (2026-12-03)

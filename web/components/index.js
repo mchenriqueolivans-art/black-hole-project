@@ -144,11 +144,11 @@ function seoHead(description,seo){
     +(img?meta("og:image",img)+meta("og:image:width",String(seo.image.w||""))+meta("og:image:height",String(seo.image.h||""))+meta("og:image:alt",seo.image.alt||""):"")
     +meta("twitter:card",img?"summary_large_image":"summary","name")+ld;
 }
-function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null,seo={},brand=null}){
+function page({title,description="",body,motion=true,reveal,scripts=[],modules=[],styles=[],top=null,seo={},brand=null,bare=false}){
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;
   // O balão do chat não aparece na página inicial (dono, 2026-12-03); o popup de convite continua.
-  const semBalao=["/","/loja","/afiliados","/otimizador"].includes(requestContext.current()?.path);
+  const semBalao=bare||["/","/loja","/afiliados","/otimizador"].includes(requestContext.current()?.path);
   // social.css só estiliza o popup de convite e o chat, que o JS cria depois: vai no fim do <body> (não trava a
   // primeira pintura). carteira.css fica no <head> porque a pílula da carteira já vem no cabeçalho.
   const lateStyles=viewer&&viewer.csrf?["social.css"]:[];
@@ -164,7 +164,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
 <link rel="preload" href="${assetUrl("fonts/archivo-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetUrl("tokens.css")}"><link rel="stylesheet" href="${assetUrl("ui.css")}">${styles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${modulePreloadLinks(modules)}
 </head><body class="bh"><a class="bh-skip" href="#conteudo">Pular para o conteúdo</a>
-${top==null?header(brand):top}<main id="conteudo">${body}</main>${footer()}
+${bare?"":top==null?header(brand):top}<main id="conteudo">${body}</main>${bare?"":footer()}
 ${lateStyles.map(s=>`<link rel="stylesheet" href="${assetUrl(s)}">`).join("")}${[...libs,"ui/interactions.js",...scripts].map(script).join("")}${modules.map(moduleScript).join("")}</body></html>`;
 }
 /**
