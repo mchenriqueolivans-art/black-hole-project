@@ -196,6 +196,16 @@ function balance(discordId){
   return {earned,commissions:hh.released,prizes,pending:hh.pending,deposits,donations:donatedIn,rentIn:rent.in,rentReserved:rent.reserved,requested,paid,spent:spent+donatedOut+rent.out,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
 }
 
+/**
+ * Recebido de outro jogador ainda na carência (doação e aluguel de membro): não paga doação nem aluguel adiante,
+ * senão o estorno do depósito de origem não seguiria a corrente. Um lugar só para todas as travas usarem.
+ */
+function heldIncoming(discordId){
+  const id=String(discordId),hold=`-${holdDays()} days`;
+  const q=t=>Number(store.row(`SELECT COALESCE(SUM(amount_cents),0) v FROM ${t} WHERE to_id=? AND status='approved' AND created_at>datetime('now',?)`,id,hold).v);
+  return q("wallet_donations")+q("guild_rent_payments");
+}
+
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */
 function dashboard(discordId){
   syncInvitees(discordId);syncPlayer(discordId);
@@ -300,6 +310,6 @@ function decideWithdrawal(id,status,actor){
   store.audit("referral.withdrawal."+status,null,actor,JSON.stringify({id:Number(id)}));
 }
 
-module.exports={LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,playerElo,approvedDeposits,
+module.exports={heldIncoming,LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,playerElo,approvedDeposits,
   money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
   syncPlayer,syncTournament,syncInvitees,balance,holdDays,dashboard,requestWithdrawal,cancelWithdrawal,startPayout,rejectOpenWithdrawals,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};

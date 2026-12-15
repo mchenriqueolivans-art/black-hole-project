@@ -74,9 +74,7 @@ function request(requesterId,guildId,playerId,{teamId,duration,unit,message,kind
   return store.tx(()=>{
     if(kind==="rent"){
       // Como na doação: valor recebido ainda na carência não paga aluguel (o estorno não seguiria a corrente).
-      const hold=`-${require("./referrals").holdDays()} days`;
-      const heldIn=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE to_id=? AND status='approved' AND created_at>datetime('now',?)",requesterId,hold).v)
-        +Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM guild_rent_payments WHERE to_id=? AND status='approved' AND created_at>datetime('now',?)",requesterId,hold).v);
+      const heldIn=require("./referrals").heldIncoming(requesterId);
       if(require("./referrals").balance(requesterId).available-heldIn<priceCents)
         fail(`Saldo insuficiente para oferecer ${money(priceCents)}. Deposite pela carteira e tente de novo.`);
     }

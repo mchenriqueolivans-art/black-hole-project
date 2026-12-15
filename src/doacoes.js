@@ -38,7 +38,7 @@ function give(fromId,toId,value,{depositId=null}={}){
       if(n>=MAX_PER_HOUR)fail("Você fez muitas doações agora. Espere um pouco.");
     }
     // Seguran\u00e7a: doa\u00e7\u00e3o recebida ainda na car\u00eancia n\u00e3o pode ser doada adiante (o estorno n\u00e3o seguiria a corrente).
-    const heldIn=Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_donations WHERE to_id=? AND status='approved' AND created_at>datetime('now',?)",String(fromId),`-${referrals.holdDays()} days`).v);
+    const heldIn=referrals.heldIncoming(fromId);
     if(referrals.balance(String(fromId)).available-heldIn<v)
       fail(`Saldo insuficiente para doar ${referrals.money(v)}. Doe por Pix ou deposite na carteira.`);
     const id=Number(store.run("INSERT INTO wallet_donations(from_id,to_id,amount_cents,deposit_id) VALUES(?,?,?,?)",String(fromId),to,v,depositId).lastInsertRowid);

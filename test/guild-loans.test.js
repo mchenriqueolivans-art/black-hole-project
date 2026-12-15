@@ -95,3 +95,12 @@ test("alugar membro: reserva o valor, divide 90/10 ao aceitar e devolve ao recus
  assert.equal(avail(bob),10000);
  assert.throws(()=>loans.decide(g.id,owner,e.id,true),/venceu/);
 });
+
+test("aluguel recebido na carência não pode ser doado adiante",()=>{
+ const {g,owner}=guild(),ana=user("Ana2");join(g,owner,ana);
+ const bob=guild().owner;
+ store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at) VALUES(?,?,'approved',datetime('now','-30 days'))",bob,10000);
+ const r=loans.request(bob,g.id,ana,{kind:"rent",price:"50",duration:1,unit:"d",message:"campeonato"});
+ loans.decide(g.id,owner,r.id,true);
+ assert.throws(()=>require("../src/doacoes").give(ana,bob,1000),/Saldo insuficiente/);
+});
