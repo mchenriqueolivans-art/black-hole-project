@@ -666,7 +666,12 @@ function peekInvite(code){
 // Regra do dono (2026-12-05): cada guilda tem até 12 integrantes, em todos os jogos.
 const GUILD_MEMBER_LIMIT=12;
 const GUILD_MEMBER_LIMITS=Object.freeze({});
-function guildMemberLimit(gameId){return GUILD_MEMBER_LIMITS[gameId]||GUILD_MEMBER_LIMIT;}
+// Plano Pro pago em dia (15 Dez 2026): a guilda tem o dobro de vagas.
+function guildProActive(guildId){
+  if(!guildId)return false;
+  return Boolean(store.row("SELECT 1 x FROM guild_plans WHERE guild_id=? AND plan IN ('pro','elite') AND renews_at>?",Number(guildId),new Date().toISOString()));
+}
+function guildMemberLimit(gameId,guildId=null){const base=GUILD_MEMBER_LIMITS[gameId]||GUILD_MEMBER_LIMIT;return guildProActive(guildId)?base*2:base;}
 function joinByInvite(userId,code){const joined=joinByInviteRecord(userId,code);clearLookingForGuild(userId);return joined;}
 function joinByInviteRecord(userId,code){
   if(!account(userId))throw new Error("Entre com Discord antes.");
@@ -678,7 +683,7 @@ function joinByInviteRecord(userId,code){
     // Vale para novas entradas: quem já estava em mais de uma não é removido.
     if(joinedGuildOfGame(userId,g.game_id))
       throw new Error(JOIN_MESSAGE);
-    const limit=guildMemberLimit(g.game_id);
+    const limit=guildMemberLimit(g.game_id,g.id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)
       throw new Error(`Guilda atingiu seu limite de ${limit} membros.`);
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,userId);
@@ -710,7 +715,7 @@ function joinOpen(userId,guildId){
     if(joinMode(g)!=="open")throw new Error("Esta guilda não é pública. Use um convite ou peça para entrar.");
     if(member(g.id,userId))return {guild:g,already:true};
     if(joinedGuildOfGame(userId,g.game_id))throw new Error(JOIN_MESSAGE);
-    const limit=guildMemberLimit(g.game_id);
+    const limit=guildMemberLimit(g.game_id,g.id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error("Esta guilda está com todas as vagas preenchidas.");
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,userId);
     // Quem entrou não deixa pedido esquecido na fila do líder.
@@ -741,7 +746,7 @@ function requestJoin(userId,guildId,values={}){
     if(mode==="invite")throw new Error("Esta guilda aceita novos membros somente por convite.");
     if(mode==="open")throw new Error("Esta guilda é pública: use o botão “Entrar na guilda”.");
     if(joinedGuildOfGame(userId,g.game_id))throw new Error(JOIN_MESSAGE);
-    const limit=guildMemberLimit(g.game_id);
+    const limit=guildMemberLimit(g.game_id,g.id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error("Esta guilda está com todas as vagas preenchidas.");
     if(store.row("SELECT 1 x FROM esports_guild_join_requests WHERE guild_id=? AND discord_id=? AND status='pending'",g.id,userId))
       throw new Error("Você já enviou um pedido para esta guilda. Aguarde a resposta do líder.");
@@ -788,7 +793,7 @@ function decideJoinRequest(guildId,ownerId,requestId,accept){
     const close=status=>store.run("UPDATE esports_guild_join_requests SET status=?,decided_at=CURRENT_TIMESTAMP,decided_by=? WHERE id=?",status,ownerId,id);
     if(!accept){close("rejected");store.audit("esports.guild.request.rejected",g.id,ownerId,request.discord_id);return {accepted:false,userId:request.discord_id};}
     if(joinedGuildOfGame(request.discord_id,g.game_id)){close("cancelled");return {accepted:false,userId:request.discord_id,gone:true};}
-    const limit=guildMemberLimit(g.game_id);
+    const limit=guildMemberLimit(g.game_id,g.id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)throw new Error(`Guilda atingiu seu limite de ${limit} membros.`);
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,request.discord_id);
     close("accepted");
@@ -870,7 +875,7 @@ function editGuild(guildId,ownerId,values) {
       games.requireGame(gameId);
       if(store.row("SELECT 1 FROM registrations WHERE esports_guild_id=? LIMIT 1",g.id))
         throw new Error("Uma guilda com inscrições vinculadas não pode mudar de jogo.");
-      const limit=guildMemberLimit(gameId);
+      const limit=guildMemberLimit(gameId,g.id);
       if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>limit)
         throw new Error(`Esta guilda tem mais membros que o limite de ${limit} do novo jogo.`);
       // Uma guilda por jogo: ninguém daqui (líder incluído) pode já estar em outra guilda do jogo novo.
@@ -1170,7 +1175,7 @@ function cancelPlayerClaim(userId,claimId) {
     WHERE id=? AND discord_id=? AND status='pending'`,Number(claimId),userId);
   if(!r.changes)throw new Error("Solicitacao nao encontrada.");
 }
-module.exports={guildMemberLimit,inGuildOfGame,leadsGuildOfGame,joinedGuildOfGame,clearLookingForGuild,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
+module.exports={guildMemberLimit,guildProActive,inGuildOfGame,leadsGuildOfGame,joinedGuildOfGame,clearLookingForGuild,account,avatarUrl,syncDiscordProfile,oauthBegin,oauthConsume,oauthFinish,newSession,getSession,
   revokeAdminSessions,dropSession,editProfile,updateFicha,updateSocials,claimWelcomeHint,playerRanking,guildRanking,adminSetTitles,adminSetVerified,verifiedAccounts,searchAccounts,GUILDS_SOON,SETUP_KEYS,JOIN_MODES,joinMode,setJoinMode,joinOpen,requestJoin,myJoinRequest,pendingJoinRequests,guildJoinNotifications,cancelJoinRequest,decideJoinRequest,SOCIAL_KEYS,MAX_HIGHLIGHTS,sanitizeHighlights,guild,guildLogo,guildsFor,guildsForGame,guildGames,setGuildGames,memberGames,setGuildMemberGames,guildMembers,guildMembersByGame,member,createGuild,rotateInvite,joinGuild,leaveGuild,
   createInvite,peekInvite,joinByInvite,revokeInvite,listInvites,setMemberRole,
   history,championshipsFor,competitiveRecordsFor,guildChampionships,registrationsFor,guildsByGame,guildsGroupedByGame,guildCountByGame,featuredBhlMembers,removeMember,editGuild,transferGuild,disbandGuild,myPlayerClaims,captainPendingClaims,requestPlayerClaim,decidePlayerClaim,cancelPlayerClaim};

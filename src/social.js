@@ -447,7 +447,7 @@ function inviteToGuild(me,gameOrGuild,target,now=Date.now()){
   const g=inviterGuild(me,game);
   if(!g)fail("Só o líder ou a staff da guilda podem convidar.");
   if(community.joinedGuildOfGame(other,game))fail("Esse jogador já participa de uma guilda deste jogo.");
-  const limit=community.guildMemberLimit(game);
+  const limit=community.guildMemberLimit(game,g.id);
   if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)fail(`A guilda já tem o limite de ${limit} membros.`);
   store.run("UPDATE chat_guild_invites SET status='expired' WHERE guild_id=? AND to_id=? AND status='pending' AND created_at<=?",g.id,other,now-INVITE_TTL);
   if(store.row("SELECT 1 FROM chat_guild_invites WHERE guild_id=? AND to_id=? AND status='pending'",g.id,other))fail("Você já mandou um convite para ele. Aguarde a resposta.");
@@ -481,7 +481,7 @@ function answerGuildInvite(me,inviteId,accept,now=Date.now()){
     const inviter=g&&community.member(g.id,i.from_id);
     if(!g||!inviter||!(inviter.role==="owner"||Number(inviter.is_staff)===1)||isBlocked(me,i.from_id)){close("cancelled");return {gone:true};}
     if(community.joinedGuildOfGame(String(me),g.game_id))fail("Você já participa de uma guilda deste jogo. Saia dela para entrar em outra.");
-    const limit=community.guildMemberLimit(g.game_id);
+    const limit=community.guildMemberLimit(g.game_id,g.id);
     if(store.row("SELECT COUNT(*) n FROM esports_guild_members WHERE guild_id=?",g.id).n>=limit)fail(`A guilda já tem o limite de ${limit} membros.`);
     store.run("INSERT INTO esports_guild_members(guild_id,discord_id,role) VALUES(?,?,'member')",g.id,String(me));
     close("accepted");

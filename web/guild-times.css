@@ -392,3 +392,9 @@
 .bh-gl-teamgame{font-size:.8rem;margin-left:.75rem;transform:translateY(-4px)}
 .bh-gl-tabgame{margin-left:.4rem;color:#a79cc0;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .bh-gq-gamefield select{font-weight:800}
+
+/* Pagamento do Pro (15 Dez) */
+.bh-gq-pay{display:grid;gap:12px;width:100%}
+.bh-gq-pay form{display:grid;gap:6px}
+.bh-gq-pay .bh-gu-btn{width:100%;justify-content:center}
+.bh-gq-paystate{color:#d8c2ff;font-size:.85rem}

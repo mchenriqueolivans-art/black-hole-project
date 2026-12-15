@@ -1397,6 +1397,26 @@ const MIGRATIONS=Object.freeze([
       UPDATE guild_team_members SET game_id=(SELECT t.game_id FROM guild_teams t WHERE t.id=guild_team_members.team_id);
       DROP INDEX IF EXISTS guild_team_one_per_player;
       CREATE UNIQUE INDEX guild_team_one_per_player_game ON guild_team_members(guild_id,game_id,discord_id);`)
+  },
+  {
+    version:65,
+    name:"plano_pro_pago",
+    // Plano Pro da guilda pago de verdade (dono, 15 Dez 2026): carteira ou Pix, 30 dias por pagamento.
+    up:db=>db.exec(`CREATE TABLE guild_plan_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        plan TEXT NOT NULL DEFAULT 'pro',
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        days INTEGER NOT NULL DEFAULT 30,
+        deposit_id INTEGER,
+        status TEXT NOT NULL DEFAULT 'approved' CHECK(status IN ('approved','reversed')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reversed_at TEXT
+      );
+      CREATE INDEX guild_plan_payments_user ON guild_plan_payments(discord_id,status);
+      CREATE INDEX guild_plan_payments_guild ON guild_plan_payments(guild_id,status);
+      ALTER TABLE wallet_deposits ADD COLUMN plan_guild_id INTEGER;`)
   }
 ]);
 

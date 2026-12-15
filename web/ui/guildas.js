@@ -136,6 +136,11 @@
     if(mode==="join")await celebrateJoin(form);
     else{closeDialogs();toast("Salvo ✓");}
     location.assign(destination.pathname+destination.search);
+   }else if(mode==="pix"){
+    // Pix do Pro (15 Dez): só segue para o checkout do Mercado Pago; teste local já cai pago.
+    var u=null;try{u=result.url?new URL(result.url):null;}catch(_){}
+    if(u&&u.protocol==="https:"&&/(^|\.)mercadopago\.com(\.br)?$/.test(u.hostname)){location.href=u.href;return;}
+    await refresh();toast("Pago ✓");
    }else{await refresh();toast("Salvo ✓");}
   }catch(error){message(form,error.message);toast(error.message,"error");}
   finally{form.dataset.busy="0";buttons.forEach(function(b){b.disabled=false;});}

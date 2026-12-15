@@ -228,8 +228,11 @@ function shareModal(account){
 const SEAL=(()=>{const p=[];for(let i=0;i<24;i++){const r=i%2?9.1:11,a=Math.PI*i/12-Math.PI/2;p.push((12+r*Math.cos(a)).toFixed(2)+","+(12+r*Math.sin(a)).toFixed(2));}return p.join(" ");})();
 function verifiedBadge(account){
   const p=account&&account.profile&&typeof account.profile==="object"?account.profile:{};
-  if(p.verified!==true)return "";
-  return `<span class="bh-id-verified" role="img" aria-label="Perfil verificado" title="Perfil verificado"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><polygon class="bh-id-verified-seal" points="${SEAL}"/><path class="bh-id-verified-check" d="M7.6 12.3l3 3 5.8-6.2"/></svg></span>`;
+  // Líder de guilda com o Pro pago em dia também tem o selo (dono, 15 Dez 2026).
+  const pro=p.verified!==true&&Boolean(account&&account.discord_id)&&require("../../src/guild-teams").proLeader(account.discord_id);
+  if(p.verified!==true&&!pro)return "";
+  const tip=pro?"Verificado · líder de guilda Pro":"Perfil verificado";
+  return `<span class="bh-id-verified" role="img" aria-label="${tip}" title="${tip}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><polygon class="bh-id-verified-seal" points="${SEAL}"/><path class="bh-id-verified-check" d="M7.6 12.3l3 3 5.8-6.2"/></svg></span>`;
 }
 // Setup do jogador: tipos de equipamento, na ordem em que aparecem, com ícone de traço.
 const SETUP_ITEMS=[

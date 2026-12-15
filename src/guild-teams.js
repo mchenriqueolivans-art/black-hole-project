@@ -240,11 +240,67 @@ function plan(guildId){
   const p=expired?planById.livre:planById[normalTier(row.plan)]||planById.livre;
   return {...p,renews_at:expired?null:row.renews_at,simulated:Boolean(row.simulated),active:true};
 }
+/*
+ * Plano Pro pago (dono, 15 Dez 2026): o líder paga com o saldo da carteira (ou Pix, que cai na carteira e paga
+ * sozinho). Cada pagamento soma 30 dias a partir do vencimento atual. Benefícios: campeonatos exclusivos,
+ * selo Pro na guilda, o dobro de vagas e o selo de verificado no perfil do líder enquanto estiver em dia.
+ * Preço em GUILD_PRO_PRICE_CENTS (R$ 1 a R$ 1.000); padrão R$ 29,90.
+ */
+const PRO_DAYS=30;
+function proPriceCents(){
+  const n=Number(String(process.env.GUILD_PRO_PRICE_CENTS??"").trim());
+  return Number.isInteger(n)&&n>=100&&n<=100000?n:2990;
+}
+function payPro(guildId,ownerId,{depositId=null}={}){
+  const referrals=require("./referrals");
+  return store.tx(()=>{
+    const g=requireOwner(guildId,ownerId);
+    const price=proPriceCents();
+    const bal=referrals.balance(String(ownerId));
+    if(bal.available<price)fail(`Saldo insuficiente: o Pro custa ${referrals.money(price)} por mês. Pague com Pix ou deposite pela carteira.`);
+    const cur=store.row("SELECT plan,renews_at FROM guild_plans WHERE guild_id=?",g.id);
+    const curEnd=cur&&normalTier(cur.plan)==="pro"&&cur.renews_at?new Date(cur.renews_at).getTime():0;
+    const from=Math.max(Date.now(),Number.isFinite(curEnd)?curEnd:0);
+    const renews=new Date(from+PRO_DAYS*864e5).toISOString();
+    const pid=Number(store.run("INSERT INTO guild_plan_payments(guild_id,discord_id,plan,amount_cents,days,deposit_id) VALUES(?,?,'pro',?,?,?)",g.id,String(ownerId),price,PRO_DAYS,depositId?Number(depositId):null).lastInsertRowid);
+    store.run(`INSERT INTO guild_plans(guild_id,plan,renews_at,simulated,updated_by,updated_at) VALUES(?,'pro',?,0,?,CURRENT_TIMESTAMP)
+      ON CONFLICT(guild_id) DO UPDATE SET plan='pro',renews_at=excluded.renews_at,simulated=0,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP`,g.id,renews,String(ownerId));
+    store.audit("guild.plan.paid",g.id,String(ownerId),JSON.stringify({payment:pid,amount_cents:price,renews_at:renews,deposit:depositId||null}));
+    return {payment:pid,amount:price,renews_at:renews,plan:plan(g.id)};
+  });
+}
+/** Pagamentos do Pro de quem ficou sem saldo por estorno de Pix: voltam e tiram os dias. */
+function reverseProForChargeback(dep,enough){
+  const out=[];
+  const rows=store.all("SELECT * FROM guild_plan_payments WHERE discord_id=? AND status='approved' AND created_at>=COALESCE(?,created_at) ORDER BY id DESC",String(dep.discord_id),dep.approved_at||null);
+  for(const r of rows){
+    if(enough())break;
+    store.run("UPDATE guild_plan_payments SET status='reversed',reversed_at=CURRENT_TIMESTAMP WHERE id=? AND status='approved'",r.id);
+    const cur=store.row("SELECT renews_at FROM guild_plans WHERE guild_id=?",r.guild_id);
+    if(cur&&cur.renews_at){
+      const end=new Date(new Date(cur.renews_at).getTime()-Number(r.days)*864e5);
+      store.run("UPDATE guild_plans SET renews_at=?,updated_at=CURRENT_TIMESTAMP WHERE guild_id=?",end.toISOString(),r.guild_id);
+    }
+    store.audit("guild.plan.reversed",r.guild_id,r.discord_id,JSON.stringify({payment:r.id,deposit:dep.id}));
+    out.push(r.id);
+  }
+  return out;
+}
+function proSpentCents(discordId){return Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM guild_plan_payments WHERE discord_id=? AND status='approved'",String(discordId)).v);}
+/** Líder de guilda com o Pro pago em dia: ganha o selo de verificado no perfil. */
+function proLeader(discordId){
+  if(!discordId)return false;
+  return Boolean(store.row(`SELECT 1 x FROM guild_plans p JOIN esports_guilds g ON g.id=p.guild_id
+    WHERE g.owner_discord_id=? AND p.plan IN ('pro','elite') AND p.simulated=0 AND p.renews_at>? LIMIT 1`,String(discordId),new Date().toISOString()));
+}
 function canSubscribe(){return Boolean(config.simulatedPayments);}
 function subscribe(guildId,ownerId,planId){
   const g=requireOwner(guildId,ownerId);
   const p=planById[String(planId||"")];
   if(!p)fail("Plano inválido.");
+  // Livre: não corta o Pro já pago (os dias pagos continuam até vencer).
+  if(p.id==="livre"&&store.row("SELECT 1 x FROM guild_plans WHERE guild_id=? AND plan IN ('pro','elite') AND simulated=0 AND renews_at>?",g.id,new Date().toISOString()))
+    fail("O Pro já pago vale até o vencimento e não renova sozinho. Nada a cancelar.");
   if(p.id!=="livre"&&!canSubscribe())fail("A assinatura abre quando o pagamento for ligado. Nenhuma cobrança foi feita.");
   const renews=p.id==="livre"?null:new Date(Date.now()+30*864e5).toISOString();
   store.run(`INSERT INTO guild_plans(guild_id,plan,renews_at,simulated,updated_by,updated_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)
@@ -313,5 +369,5 @@ function openExclusives(gameId,limit=3){
     FROM tournaments t WHERE t.game_id=? AND t.exclusive_tier<>'' AND t.status='open' ORDER BY t.starts_at LIMIT ?`,String(gameId),limit);
 }
 
-module.exports={teamGames,history,record,achievements,openExclusives,FORMATS,FEE_MAX,MAX_VICES,PLANS,format,formatLabel,canManage,isVice,vices,setVice,teams,teamOf,saveTeam,deleteTeam,forgetMember,
+module.exports={teamGames,payPro,proPriceCents,proLeader,proSpentCents,reverseProForChargeback,PRO_DAYS,history,record,achievements,openExclusives,FORMATS,FEE_MAX,MAX_VICES,PLANS,format,formatLabel,canManage,isVice,vices,setVice,teams,teamOf,saveTeam,deleteTeam,forgetMember,
   fee,setFee,simulate,plan,canSubscribe,subscribe,tierName,qualifyingGuilds,exclusiveGate};

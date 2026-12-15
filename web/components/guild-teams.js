@@ -209,24 +209,35 @@ function guildTop(g,session,members,{preview=false,teamId=null,actions="",intro=
 // ---- página dos planos -------------------------------------------------------------
 const PLAN_COPY={
   livre:{price:"R$ 0",lead:"Para montar a guilda e jogar os campeonatos abertos.",items:["Até 12 integrantes","Times dentro da guilda","Taxa da guilda","Campeonatos abertos da BLACK HOLE"]},
-  pro:{price:"[R$ VALOR]",lead:"Para guildas que querem disputar prêmios maiores todo mês.",items:["Tudo do Livre","Campeonatos exclusivos Pro, só entre guildas assinantes, com premiação maior","Inscrição antecipada nos abertos","Selo Pro na página da guilda","Estatísticas por time e por jogador"]}
+  pro:{price:"",lead:"Para guildas que querem disputar prêmios maiores todo mês.",items:["Tudo do Livre","Campeonatos exclusivos Pro, só entre guildas assinantes","Selo de verificado no perfil do líder","Selo Pro na página da guilda","O dobro de vagas: até 24 integrantes","30 dias por pagamento, sem renovação automática"]}
 };
 function exclusiveTournaments(gameId){
   return store.all("SELECT id,title,starts_at,exclusive_tier,capacity,status,(SELECT COUNT(*) FROM registrations r WHERE r.tournament_id=t.id AND r.status IN ('pending','confirmed')) taken FROM tournaments t WHERE game_id=? AND exclusive_tier<>'' AND status IN ('open','closed') ORDER BY starts_at LIMIT 12",gameId);
 }
 function planPage(g,session){
   const owner=Boolean(session&&session.userId===g.owner_discord_id);
-  const current=gt.plan(g.id),canSub=gt.canSubscribe();
+  const current=gt.plan(g.id),canSub=false;
+  const price=gt.proPriceCents();
+  const bal=owner?require("../../src/referrals").balance(String(session.userId)).available:0;
+  const pixOk=owner&&require("../../src/wallet").canMove(String(session.userId));
   const game=findGame(g.game_id,{includeLegacy:true});
   const card=p=>{
     const copy=PLAN_COPY[p.id],isCurrent=current.id===p.id,hi=p.id==="pro";
     let action;
-    if(isCurrent)action=`<span class="bh-gu-btn bh-gq-current" aria-current="true">Plano atual</span>`;
+    if(p.id==="pro"&&owner){
+      // Pagar (ou renovar: soma 30 dias ao vencimento). Saldo paga na hora; Pix cai na carteira e paga sozinho.
+      const enough=bal>=price;
+      action=`<div class="bh-gq-pay">${isCurrent?`<span class="bh-gq-paystate">Ativo até <b>${h(fmtDay(current.renews_at))}</b></span>`:""}
+       <form method="post" action="/guildas/plano/pagar" data-guild-form="refresh" data-bh-confirm="${h(money(price))} saem do seu saldo agora e a guilda ganha 30 dias de Pro${isCurrent?" a mais":""}." data-bh-confirm-title="${isCurrent?"Renovar":"Assinar"} o Pro?" data-bh-confirm-ok="Pagar ${h(money(price))}">${csrf(session)}${guildId(g.id)}<button type="submit" class="bh-gu-btn bh-gu-btn--primary"${enough?"":" disabled"}>${isCurrent?"Renovar":"Assinar"} com o saldo</button>
+       <span class="bh-gu-note">${enough?"Seu saldo: "+h(money(bal)):"Saldo "+h(money(bal))+" · falta "+h(money(price-bal))}</span>${message()}</form>
+       ${pixOk?`<form method="post" action="/guildas/plano/pix" data-guild-form="pix">${csrf(session)}${guildId(g.id)}<button type="submit" class="bh-gu-btn">Pagar com Pix</button><span class="bh-gu-note">Abre o Mercado Pago com ${h(money(price))}; ao cair, o Pro liga sozinho.</span>${message()}</form>`:""}</div>`;
+    }
+    else if(isCurrent)action=`<span class="bh-gu-btn bh-gq-current" aria-current="true">Plano atual</span>`;
     else if(!owner)action=`<span class="bh-gu-note">Só o líder assina o plano da guilda.</span>`;
     else if(p.id!=="livre"&&!canSub)action=`<span class="bh-gu-btn" aria-disabled="true">Em breve</span>`;
     else action=`<form method="post" action="/guildas/plano" data-guild-form="refresh">${csrf(session)}${guildId(g.id)}<input type="hidden" name="plan" value="${h(p.id)}">${button(p.id==="livre"?"Voltar para o Livre":"Assinar "+p.name+(canSub?" (teste)":""),{type:"submit",variant:hi?"primary":""})}${message()}</form>`;
     return `<article class="bh-gq-pcard bh-gu-glass${hi?" is-hi":""}${isCurrent?" is-current":""}">${hi?'<span class="bh-gq-ribbon">Mais escolhido</span>':""}
-     <h2>${h(p.name)}</h2><p class="bh-gu-muted">${h(copy.lead)}</p><p class="bh-gq-price"><strong>${h(copy.price)}</strong>${p.id==="livre"?"":"<span>/ mês</span>"}</p>${action}
+     <h2>${h(p.name)}</h2><p class="bh-gu-muted">${h(copy.lead)}</p><p class="bh-gq-price"><strong>${h(p.id==="pro"?money(price):copy.price)}</strong>${p.id==="livre"?"":"<span>/ mês</span>"}</p>${action}
      <ul>${copy.items.map(i=>`<li>${h(i)}</li>`).join("")}</ul></article>`;
   };
   const ex=exclusiveTournaments(g.game_id);
@@ -235,10 +246,10 @@ function planPage(g,session){
     return `<li class="bh-gu-glass"><span class="bh-gq-plan bh-gq-plan--pro">${h(need.name)}</span><a href="/torneio/${Number(t.id)}"><strong>${h(t.title)}</strong></a><span class="bh-gu-note">${h(fmtDay(t.starts_at))} · ${Number(t.taken)} de ${Number(t.capacity)} vagas</span><span class="bh-gq-ex-state ${ok?"is-ok":"is-lock"}">${ok?"Liberado para a sua guilda":"Precisa do plano "+h(need.name)}</span></li>`;}).join("")}</ul>`:'<p class="bh-gu-muted">Nenhum campeonato exclusivo aberto neste jogo agora.</p>';
   const body=`<div class="bh-guilds" data-guild-root data-guild-page="plans"><div class="bh-gu-wrap">
    <nav class="bh-gu-crumb" aria-label="Navegação"><a href="/guildas">Guildas</a><span aria-hidden="true">/</span><a href="/guilda/${Number(g.id)}">${h(g.name)}</a><span aria-hidden="true">/</span><span>Plano</span></nav>
-   <header class="bh-gq-phead"><span class="bh-gu-eyebrow">Plano mensal da guilda</span><h1>Jogue por prêmios maiores</h1><p class="bh-gu-muted">A guilda assina por mês e libera campeonatos exclusivos, só entre guildas assinantes, com premiação mais alta. ${h(g.name)} está no plano <strong>${h(current.name)}</strong>${current.renews_at?" até "+h(fmtDay(current.renews_at)):""}.</p>
-   ${canSub?'<p class="bh-gq-testflag">Teste local: a assinatura é simulada e não cobra nada.</p>':""}</header>
+   <header class="bh-gq-phead"><span class="bh-gu-eyebrow">Plano mensal da guilda</span><h1>Plano Pro da guilda</h1><p class="bh-gu-muted">A guilda assina por mês e libera campeonatos exclusivos, só entre guildas assinantes, com premiação mais alta. ${h(g.name)} está no plano <strong>${h(current.name)}</strong>${current.renews_at?" até "+h(fmtDay(current.renews_at)):""}.</p>
+</header>
    <div class="bh-gq-plans">${gt.PLANS.map(card).join("")}</div>
-   <section class="bh-gq-how bh-gu-glass"><div><h3>Prêmio que cresce</h3><p>[X]% de cada assinatura vai para a premiação dos exclusivos. Quanto mais guildas, maior o prêmio.</p></div><div><h3>Prêmio mínimo garantido</h3><p>Cada campeonato exclusivo já abre com um valor mínimo anunciado, mesmo no primeiro mês.</p></div><div><h3>Jogo limpo</h3><p>Hidra AC obrigatório e resultado homologado pela organização.</p></div></section>
+   <section class="bh-gq-how bh-gu-glass"><div><h3>Selo de verificado</h3><p>Enquanto o Pro estiver em dia, o líder ganha o selo de verificado no perfil, no ranking e no cartão.</p></div><div><h3>Sem cobrança automática</h3><p>Cada pagamento vale 30 dias. Renovar antes soma ao vencimento: você não perde nenhum dia.</p></div><div><h3>Jogo limpo</h3><p>Hidra AC obrigatório e resultado homologado pela organização.</p></div></section>
    <section class="bh-gu-section"><div class="bh-gu-section-head"><h2>Campeonatos exclusivos de ${h(game?.name||"")}</h2></div>${exList}</section>
   </div></div>`;
   return c.page({title:"Plano · "+g.name,body,styles:["guildas.css","guild-times.css"],scripts:["ui/guildas.js"]});

@@ -157,7 +157,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
   const previewLimiter=createLimiter({limit:60});
   // Página de links: cada pessoa conta 1 visita / 1 clique por link a cada 30 min.
   const hubCountLimiter=createLimiter({limit:1,windowMs:1800000,maxKeys:50000});
-  const guildPosts=new Set(["/guildas/criar","/guildas/entrar","/guildas/logo","/guildas/editar",
+  const guildPosts=new Set(["/guildas/criar","/guildas/plano/pagar","/guildas/plano/pix","/guildas/entrar","/guildas/logo","/guildas/editar",
     "/guildas/transferir","/guildas/excluir","/guildas/convite","/guildas/convite/criar",
     "/guildas/convite/revogar","/guildas/membro/cargo","/guildas/membro/jogos","/guildas/jogos","/guildas/sair","/guildas/remover",
     "/guildas/pedido","/guildas/pedido/decidir","/guildas/pedido/cancelar","/guildas/entrada","/guildas/entrar-aberta",
@@ -971,7 +971,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         require("./guild-loans").decide(guildId,session.userId,form.get("loan_id"),decision==="accept");
         guildDone(req,res,"/guilda/"+guildId+"?aba=notificacoes");return true;
       }
-      if(path.startsWith("/guildas/time/")||path==="/guildas/sublider"||path==="/guildas/taxa"||path==="/guildas/plano"){
+      if(path.startsWith("/guildas/time/")||path==="/guildas/sublider"||path==="/guildas/taxa"||path==="/guildas/plano"||path==="/guildas/plano/pagar"||path==="/guildas/plano/pix"){
         const gt=require("./guild-teams"),gtUi=require("../web/components/guild-teams");
         const g=community.guild(guildId);
         if(!g){const e=new Error("Guilda inexistente.");e.statusCode=404;throw e;}
@@ -979,6 +979,14 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         else if(path==="/guildas/time/excluir")gt.deleteTeam(g.id,session.userId,form.get("team_id"));
         else if(path==="/guildas/sublider")gt.setVice(g.id,session.userId,form.get("target_id"),form.get("on")==="1");
         else if(path==="/guildas/taxa")gt.setFee(g.id,session.userId,form.get("fee_pct"),gtUi.splitFromForm(form));
+        // Pro pago (15 Dez 2026): saldo da carteira na hora, ou Pix que cai na carteira e paga sozinho.
+        else if(path==="/guildas/plano/pagar"){require("./wallet").requireMove(session.userId);gt.payPro(g.id,session.userId);guildDone(req,res,"/guilda/"+g.id+"/plano");return true;}
+        else if(path==="/guildas/plano/pix"){
+          require("./wallet").requireMove(session.userId);
+          if(g.owner_discord_id!==String(session.userId))throw new Error("Só o líder paga o plano da guilda.");
+          const out=await require("./wallet").startDeposit(String(session.userId),gt.proPriceCents(),{planGuildId:g.id,minCents:100});
+          guildDone(req,res,"/guilda/"+g.id+"/plano",out.url?{url:out.url}:{});return true;
+        }
         else if(path==="/guildas/plano"){gt.subscribe(g.id,session.userId,form.get("plan"));guildDone(req,res,"/guilda/"+g.id+"/plano");return true;}
         guildDone(req,res,"/guilda/"+g.id);return true;
       }

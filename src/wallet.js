@@ -50,19 +50,20 @@ function cents(amount){
 }
 
 /** Cria o pedido de depósito. Devolve {url} do checkout, ou {simulated:true} no teste local. */
-async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,donateTo=null,minCents=MIN_DEPOSIT_CENTS}={}){
+async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,donateTo=null,planGuildId=null,minCents=MIN_DEPOSIT_CENTS}={}){
   const value=typeof amount==="number"?amount:cents(amount);
   if(!Number.isSafeInteger(value)||value<minCents)fail(`O depósito mínimo é ${referrals.money(minCents)}.`);
   if(value>MAX_DEPOSIT_CENTS)fail(`O depósito máximo é ${referrals.money(MAX_DEPOSIT_CENTS)} por vez.`);
   const open=Number(store.row("SELECT COUNT(*) n FROM wallet_deposits WHERE discord_id=? AND status='pending' AND created_at>=datetime('now','-1 hour')",discordId).n);
   if(open>=MAX_OPEN_DEPOSITS)fail("Você abriu muitos depósitos agora. Pague um deles ou espere um pouco.");
   const simulated=config.simulatedPayments&&!paymentReadiness().ready;
-  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id,donate_to) VALUES(?,?,?,?)",discordId,value,roomId?Number(roomId):null,donateTo?String(donateTo):null).lastInsertRowid);
+  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id,donate_to,plan_guild_id) VALUES(?,?,?,?,?)",discordId,value,roomId?Number(roomId):null,donateTo?String(donateTo):null,planGuildId?Number(planGuildId):null).lastInsertRowid);
   store.audit("wallet.deposit.created",null,discordId,JSON.stringify({id,amount_cents:value,simulated}));
   if(simulated){
     store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=?","sim-"+id,id);
     if(roomId)payRoomAfterDeposit({id,discord_id:discordId,room_id:Number(roomId)});
     if(donateTo)donateAfterDeposit({id,discord_id:discordId,donate_to:String(donateTo),amount_cents:value});
+    if(planGuildId)payPlanAfterDeposit({id,discord_id:discordId,plan_guild_id:Number(planGuildId)});
     return {simulated:true,id};
   }
   const dep={id,amount_cents:value,room_id:roomId?Number(roomId):null,donate_to:donateTo?String(donateTo):null};
@@ -124,6 +125,9 @@ function revokeSpentDeposit(dep){
   // quem recebeu, como na doa\u00e7\u00e3o) e o saque aberto de quem ficou sem saldo \u00e9 recusado.
   if(referrals.balance(dep.discord_id).available<0)
     for(const r of require("./guild-loans").reverseForChargeback(dep,()=>referrals.balance(dep.discord_id).available>=0))revoked.push("aluguel-"+r);
+  // Ainda negativo: plano Pro da guilda pago depois desse depósito volta e perde os dias.
+  if(referrals.balance(dep.discord_id).available<0)
+    for(const r of require("./guild-teams").reverseProForChargeback(dep,()=>referrals.balance(dep.discord_id).available>=0))revoked.push("plano-"+r);
   // Ainda negativo: o Passe Elite comprado depois desse depósito também volta (o Elite some).
   if(referrals.balance(dep.discord_id).available<0){
     const e=store.row(`SELECT id FROM passe_elite WHERE discord_id=? AND reverted_at IS NULL AND created_at>=COALESCE(?,created_at) ORDER BY id DESC LIMIT 1`,String(dep.discord_id),dep.approved_at||null);
@@ -189,6 +193,7 @@ function applyVerifiedDeposit(payment){
       try{referrals.syncPlayer(dep.discord_id);}catch(error){console.error("[afiliados] depósito",error?.message);}
       if(dep.room_id)payRoomAfterDeposit(dep);
       if(dep.donate_to)donateAfterDeposit(dep);
+      if(dep.plan_guild_id)payPlanAfterDeposit(dep);
       return {kind:"deposit-credited",deposit:dep.id};}
     return {kind:"unchanged"};
   }
@@ -203,6 +208,13 @@ function payRoomAfterDeposit(dep){
   try{const out=require("./squads").payWithWallet(dep.discord_id,dep.room_id,{depositId:dep.id});
     store.audit("wallet.deposit.room-paid",dep.id,dep.discord_id,JSON.stringify({room:dep.room_id,status:out.status}));}
   catch(error){store.audit("wallet.deposit.room-kept",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
+}
+
+/** Pix do plano Pro da guilda (15 Dez 2026): caiu no saldo; agora paga o Pro. Se não der, fica na carteira. */
+function payPlanAfterDeposit(dep){
+  try{const out=require("./guild-teams").payPro(dep.plan_guild_id,dep.discord_id,{depositId:dep.id});
+    store.audit("wallet.deposit.plan-paid",dep.id,dep.discord_id,JSON.stringify({guild:dep.plan_guild_id,payment:out.payment}));}
+  catch(error){store.audit("wallet.deposit.plan-kept",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
 }
 
 /** Pix da doa\u00e7\u00e3o caiu no saldo de quem doou: agora passa para quem recebe. Se n\u00e3o der, fica na carteira. */
