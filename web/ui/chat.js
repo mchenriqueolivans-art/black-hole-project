@@ -81,7 +81,15 @@
       tabs.appendChild(b);
     });
     var x=el("button","bh-chat-x","×");x.type="button";x.setAttribute("aria-label","Fechar chat");x.addEventListener("click",toggle);
-    var top=el("div","bh-chat-head");top.appendChild(el("b",null,"Chat"));top.appendChild(x);
+    var top=el("div","bh-chat-head");top.appendChild(el("b",null,"Chat"));
+    // Voltar (dono, 15 Dez): botão com a seta "<" ao lado do X, só dentro de uma conversa ou da busca.
+    var acts=el("span","bh-chat-acts");
+    if(state.view!=="list"){
+      var bk=el("button","bh-chat-backbtn");bk.type="button";bk.setAttribute("aria-label","Voltar");bk.title="Voltar";
+      bk.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+      bk.addEventListener("click",function(){state.view="list";draw();});acts.appendChild(bk);
+    }
+    acts.appendChild(x);top.appendChild(acts);
     var wrap=el("div");wrap.appendChild(top);wrap.appendChild(tabs);return wrap;
   }
   function draw(){
@@ -145,7 +153,7 @@
   }
   function drawAdd(){
     var box=el("div","bh-chat-list");win.appendChild(box);
-    var back=el("button","bh-chat-back","Voltar para amigos");back.type="button";back.addEventListener("click",function(){state.view="list";draw();});box.appendChild(back);
+
     box.appendChild(el("b",null,"Adicionar amigo"));
     box.appendChild(el("p","bh-chat-empty","Busque pelo nick ou ID de qualquer jogo, ou pelo nome da conta. O amigo vale para todos os jogos."));
     var input=el("input","bh-chat-input");input.type="search";input.maxLength=40;input.placeholder="Nick, ID do jogo ou nome";input.setAttribute("aria-label","Nick, ID do jogo ou nome");
@@ -173,7 +181,7 @@
     state.menu=null;
     var tg=state.target,guild=tg.kind==="guild";
     var head=el("div","bh-chat-convhead");
-    var back=el("button","bh-chat-back","Conversas");back.type="button";back.setAttribute("aria-label","Voltar para as conversas");back.addEventListener("click",function(){state.view="list";draw();});head.appendChild(back);
+
     head.appendChild(guild?guildAvatar(tg.guild,"sm"):avatar(tg.person,"sm"));
     var title=el("span","bh-chat-name");head.appendChild(title);
     if(guild){

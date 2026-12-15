@@ -127,3 +127,8 @@
 /* Link clicável no chat (15 Dez) */
 .bh-chat-link{color:#c9a8ff;text-decoration:underline;word-break:break-all}
 .bh-chat-link:hover{color:#fff}
+
+/* Voltar do chat: seta "<" ao lado do X (dono, 15 Dez) */
+.bh-chat-acts{display:flex;align-items:center;gap:6px}
+.bh-chat-backbtn{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:0;background:#8b4dff26;color:#e9dcff;cursor:pointer;transition:background .15s}
+.bh-chat-backbtn:hover{background:#8b4dff;color:#fff}
