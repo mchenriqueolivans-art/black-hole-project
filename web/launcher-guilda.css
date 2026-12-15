@@ -1,8 +1,8 @@
 /* Aba GUILDA do launcher (dono, 15 Dez 2026): tela cheia, só guilda + chat. */
-html,body.bh{height:100%;overflow:hidden;background:#06030b}
-body.bh>main{height:100%}
-.bh-skip{display:none}
-.lg{height:100vh;display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px;box-sizing:border-box;color:#e9e3f7}
+html:has(.lg-full),html:has(.lg-full) body.bh{height:100%;overflow:hidden;background:#06030b}
+html:has(.lg-full) body.bh>main{height:100%}
+html:has(.lg-full) .bh-skip{display:none}
+.lg-full{height:100vh;display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px;box-sizing:border-box;color:#e9e3f7}
 .lg-side{display:flex;flex-direction:column;gap:14px;min-height:0;border:1px solid #22163a;border-radius:16px;padding:18px;background:linear-gradient(180deg,#140b25,#0b0714)}
 .lg-id{display:flex;gap:14px;align-items:center}
 .lg-logo{width:64px;height:64px;flex:none;border-radius:16px;overflow:hidden;display:grid;place-items:center;background:#22163a;border:1px solid #6b2cf566;box-shadow:0 0 24px #8b4dff44}
@@ -84,3 +84,7 @@ body.bh .lgh .lgh-title{margin:0 0 6px;font-size:40px;line-height:1;color:#fff}
 .lgh-join:hover{filter:brightness(1.08);transform:translateY(-2px)}
 .lg-side .lg-manage+.lg-manage{margin-top:-6px}
 @media(max-width:700px){.lgh-grid{grid-template-columns:1fr}}
+
+/* Chat como aba da página da guilda */
+.lg.lg--tab{display:block;height:auto;padding:0;color:#e9e3f7}
+.lg--tab .lg-chat{height:min(68vh,640px);box-shadow:0 0 0 1px #8b4dff22 inset,0 0 40px #8b4dff1f}

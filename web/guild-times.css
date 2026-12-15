@@ -339,3 +339,11 @@
 @media(max-width:800px){.bh-guild-nav{padding:0 0 .55rem}.bh-guild-nav nav{flex-wrap:nowrap}.bh-guild-content{padding-top:1.3rem}}
 @media(max-width:540px){.bh-guild-layout{margin-top:1rem}.bh-guild-nav{padding:0 0 .4rem}.bh-guild-nav a{padding:.6rem .75rem;font-size:.72rem}}
 @media(max-width:540px){.bh-gl-hero .bh-gl-title h1{font-size:clamp(1.5rem,6.2vw,2rem)}}
+/* Cabeçalho do elenco (dono, 15 Dez): contagem, quem está online e atalho pro chat. */
+.bh-gl-rosterhead{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:0 0 1rem;padding:.8rem 1rem;border:1px solid rgba(178,133,239,.23);border-radius:14px;background:linear-gradient(95deg,rgba(41,25,64,.6),rgba(11,8,19,.9))}
+.bh-gl-rosterhead b{font-size:.8rem;letter-spacing:.18em;text-transform:uppercase;color:#fff}
+.bh-gl-rosterhead span{font-size:.85rem;color:#a79cc0}
+.bh-gl-rosterhead .is-on{color:#2be07f}
+.bh-gl-rosterhead a{margin-left:auto;font-size:.85rem;font-weight:800;color:#c9a8ff}
+.bh-gl-rosterhead a:hover{color:#fff}
+.bh-guild-nav a[aria-current="page"]{box-shadow:inset 0 -2px #a970ff,0 6px 20px -10px #a970ff}

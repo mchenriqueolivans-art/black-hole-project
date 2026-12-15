@@ -17,9 +17,9 @@ function hub(session,mine){
   const minha=!mine.length
     ?`<div class="lgh-card is-off"><span class="lgh-ico">${ico("shield",44)}</span><b>MINHA GUILDA</b><small>Você ainda não está em nenhuma guilda.</small></div>`
     :mine.length===1
-      ?`<a class="lgh-card" href="/launcher/guilda?g=${Number(mine[0].id)}"><span class="lgh-ico">${community.guildLogo(mine[0])?`<img src="${h(community.guildLogo(mine[0]))}" alt="" referrerpolicy="no-referrer">`:ico("shield",44)}</span><b>MINHA GUILDA</b><small>${h(mine[0].name)} · guilda e chat</small></a>`
+      ?`<a class="lgh-card" href="/guilda/${Number(mine[0].id)}"><span class="lgh-ico">${community.guildLogo(mine[0])?`<img src="${h(community.guildLogo(mine[0]))}" alt="" referrerpolicy="no-referrer">`:ico("shield",44)}</span><b>MINHA GUILDA</b><small>${h(mine[0].name)} · membros, chat, times e mais</small></a>`
       :`<div class="lgh-card lgh-card--list"><span class="lgh-ico">${ico("shield",44)}</span><b>MINHAS GUILDAS</b><div class="lgh-list">${mine.map(x=>{const xg=findGame(x.game_id,{includeLegacy:true});
-        return `<a href="/launcher/guilda?g=${Number(x.id)}">${h(x.name)}<small>${h(xg?xg.name:"")}</small></a>`;}).join("")}</div></div>`;
+        return `<a href="/guilda/${Number(x.id)}">${h(x.name)}<small>${h(xg?xg.name:"")}</small></a>`;}).join("")}</div></div>`;
   const body=`<div class="lgh" data-guild-root data-guild-page="mine">
   <div class="lgh-in">
     <span class="lg-eyebrow">BLACK HOLE · GUILDAS</span>
@@ -50,7 +50,7 @@ function launcherGuildPage(session,wanted){
   const tabs=mine.length>1?`<nav class="lg-tabs" aria-label="Suas guildas">${mine.map(x=>{
     const xg=findGame(x.game_id,{includeLegacy:true});const xl=community.guildLogo(x);
     return `<a class="lg-tab${x.id===g.id?" is-on":""}" href="/launcher/guilda?g=${Number(x.id)}">${xl?`<img src="${h(xl)}" alt="" referrerpolicy="no-referrer">`:""}<span>${h(x.name)}</span><small>${h(xg?xg.name:"")}</small></a>`;}).join("")}</nav>`:"";
-  const body=`<div class="lg" data-guild="${Number(g.id)}" data-me="${h(session.userId)}">
+  const body=`<div class="lg lg-full" data-guild="${Number(g.id)}" data-me="${h(session.userId)}">
   <aside class="lg-side">
     <div class="lg-id">
       <span class="lg-logo">${logo?`<img src="${h(logo)}" alt="" referrerpolicy="no-referrer">`:`<b>${h(String(g.tag||"").slice(0,4))}</b>`}</span>
