@@ -237,6 +237,13 @@ function validCpf(value){
 const fmtCpf=d=>`${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6,9)}-${d.slice(9)}`;
 const maskCpf=d=>d?`${d.slice(0,3)}.***.***-${d.slice(9)}`:"";
 function boundCpf(discordId){const r=store.row("SELECT cpf FROM account_pix_cpf WHERE discord_id=?",String(discordId));return r?r.cpf:"";}
+/*
+ * Taxa de saque (dono, 15 Dez 2026): 5% de cada saque fica com a BLACK HOLE. SAQUE_TAXA_PCT troca sem deploy (0 a 20).
+ * O saldo perde o valor pedido; o Pix vai com o valor pedido menos a taxa (payoutCents). Saques antigos têm taxa 0.
+ */
+function withdrawalFeePct(){const raw=String(process.env.SAQUE_TAXA_PCT??"").trim();const n=Number(raw);return raw!==""&&Number.isFinite(n)&&n>=0&&n<=20?n:5;}
+const withdrawalFee=cents=>Math.round(Number(cents)*withdrawalFeePct()/100);
+const payoutCents=w=>Number(w.amount_cents)-Number(w.fee_cents||0);
 /** Pedido de saque via Pix (CPF): um pedido aberto por vez, mínimo de R$ 10, até o saldo. */
 function requestWithdrawal(discordId,{amount,pixKey}){
   const reais=String(amount??"").trim().replace(",",".");
@@ -261,8 +268,9 @@ function requestWithdrawal(discordId,{amount,pixKey}){
       store.run("INSERT INTO account_pix_cpf(discord_id,cpf) VALUES(?,?)",String(discordId),cpf);
       store.audit("account.cpf.bound",null,discordId,maskCpf(cpf));
     }
-    const id=Number(store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,pix_key) VALUES(?,?,?)",discordId,cents,fmtCpf(cpf)).lastInsertRowid);
-    store.audit("referral.withdrawal.requested",null,discordId,JSON.stringify({id,amount_cents:cents}));
+    const fee=withdrawalFee(cents);
+    const id=Number(store.run("INSERT INTO referral_withdrawals(discord_id,amount_cents,fee_cents,pix_key) VALUES(?,?,?,?)",discordId,cents,fee,fmtCpf(cpf)).lastInsertRowid);
+    store.audit("referral.withdrawal.requested",null,discordId,JSON.stringify({id,amount_cents:cents,fee_cents:fee}));
     return id;
   });
 }
@@ -310,6 +318,6 @@ function decideWithdrawal(id,status,actor){
   store.audit("referral.withdrawal."+status,null,actor,JSON.stringify({id:Number(id)}));
 }
 
-module.exports={heldIncoming,LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,playerElo,approvedDeposits,
+module.exports={heldIncoming,withdrawalFeePct,withdrawalFee,payoutCents,LEVELS,PLAYER_STEPS,AFFILIATE_STEPS,AFFILIATE_REWARD,PLAYER_REWARD,DEPOSIT_TRIGGER_CENTS,MIN_WITHDRAWAL_CENTS,PAYOUT_DAYS,entrySpent,playerElo,approvedDeposits,
   money,levelFor,inviteCode,validCode,ownerOfCode,attachReferral,tournamentsPlayed,activeInvitees,playerLevel,affiliateLevel,
   syncPlayer,syncTournament,syncInvitees,balance,holdDays,dashboard,requestWithdrawal,cancelWithdrawal,startPayout,rejectOpenWithdrawals,validCpf,maskCpf,boundCpf,withdrawalQueue,decideWithdrawal};

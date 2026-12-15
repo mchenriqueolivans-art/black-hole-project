@@ -1375,14 +1375,16 @@ const MIGRATIONS=Object.freeze([
         loan_id INTEGER NOT NULL,
         from_id TEXT NOT NULL,
         to_id TEXT NOT NULL,
-        role TEXT NOT NULL CHECK(role IN ('player','leader')),
+        role TEXT NOT NULL CHECK(role IN ('player','leader','platform')),
         amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
         status TEXT NOT NULL DEFAULT 'approved' CHECK(status IN ('approved','reversed')),
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         reversed_at TEXT
       );
       CREATE INDEX IF NOT EXISTS guild_rent_from ON guild_rent_payments(from_id,status);
-      CREATE INDEX IF NOT EXISTS guild_rent_to ON guild_rent_payments(to_id,status);`)
+      CREATE INDEX IF NOT EXISTS guild_rent_to ON guild_rent_payments(to_id,status);
+      -- Taxa de saque (dono, 15 Dez): o saldo perde amount_cents; o Pix vai com amount_cents - fee_cents. Saques antigos: 0.
+      ALTER TABLE referral_withdrawals ADD COLUMN fee_cents INTEGER NOT NULL DEFAULT 0;`)
   }
 ]);
 

@@ -190,9 +190,9 @@
   var input=e.target;if(!input||!input.matches||!input.matches("[data-rent-price]"))return;
   var out=input.closest("form").querySelector("[data-rent-split]");if(!out)return;
   var raw=String(input.value||"").trim().replace(/^R\$\s*/i,"").replace(/\./g,"").replace(",",".");
-  var pct=Number(input.getAttribute("data-pct"))||90;
+  var pct=Number(input.getAttribute("data-pct"))||88,lpct=Number(input.getAttribute("data-lpct"))||10;
   if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(raw)){out.textContent="Digite o valor em reais, por exemplo 50 ou 49,90.";return;}
-  var total=Math.round(Number(raw)*100),player=Math.floor(total*pct/100);
-  out.textContent="Aceitando: jogador recebe "+brl(player)+" e o líder "+brl(total-player)+".";
+  var total=Math.round(Number(raw)*100),player=Math.floor(total*pct/100),leader=Math.floor(total*lpct/100);
+  out.textContent="Aceitando: jogador recebe "+brl(player)+", o líder "+brl(leader)+" e a taxa da BLACK HOLE é "+brl(total-player-leader)+".";
  });
 })();

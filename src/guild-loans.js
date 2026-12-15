@@ -1,8 +1,8 @@
 "use strict";
 // Pedir jogador emprestado e Alugar membro (dono, 15 Dez 2026).
 // Alugar: quem pede oferece um valor do saldo da carteira. O valor fica reservado enquanto a guilda não responde;
-// recusado, cancelado ou vencido (7 dias) volta sozinho. Aceito: sai do saldo e entra 90% no do jogador e 10% no do
-// líder da guilda, com a mesma carência das doações para sacar.
+// recusado, cancelado ou vencido (7 dias) volta sozinho. Aceito: sai do saldo e entra 88% no do jogador, 10% no do
+// líder da guilda e 2% fica com a BLACK HOLE (dono, 15 Dez); recebido tem a mesma carência das doações para sacar.
 // Quem pede: logado, fora da guilda do jogador e dentro de alguma guilda. Escolhe para qual time (da guilda dele),
 // por quantas horas ou dias e escreve uma mensagem. A guilda do jogador vê o pedido em Notificação; o líder ou um
 // sublíder aceita ou recusa. Aceitar só registra a combinação: ninguém muda de guilda nem de time sozinho.
@@ -13,9 +13,11 @@ const gt=require("./guild-teams");
 const MAX_PENDING=5;          // pedidos esperando resposta, por pessoa
 const MAX_HOURS=72,MAX_DAYS=30;
 const MIN_RENT_CENTS=500,MAX_RENT_CENTS=100000; // R$ 5 a R$ 1.000 por aluguel
-const PLAYER_PCT=90;                           // jogador 90%, líder 10%
+const PLAYER_PCT=88,LEADER_PCT=10,PLATFORM_PCT=2; // jogador 88%, líder 10%, BLACK HOLE 2% (dono, 15 Dez)
+const PLATFORM_ID="blackhole";                 // recebedor da parte da BLACK HOLE (não é conta de jogador)
 const EXPIRE_MS=7*86400000;                    // pedido sem resposta vence em 7 dias
-const split=price=>{const player=Math.floor(price*PLAYER_PCT/100);return {player,leader:price-player};};
+// Arredondamento: jogador e líder para baixo; os centavos que sobram ficam na parte da BLACK HOLE.
+const split=price=>{const player=Math.floor(price*PLAYER_PCT/100),leader=Math.floor(price*LEADER_PCT/100);return {player,leader,platform:price-player-leader};};
 const money=c=>require("./referrals").money(c);
 
 /** Vence pedidos sem resposta há 7 dias (o valor reservado de um aluguel volta para o saldo). */
@@ -122,6 +124,7 @@ function decide(guildId,userId,loanId,accept){
       // O valor estava reservado; ao virar 'accepted' sai da reserva e passa a sair do saldo pelas linhas abaixo.
       store.run("INSERT INTO guild_rent_payments(loan_id,from_id,to_id,role,amount_cents) VALUES(?,?,?,?,?)",r.id,r.requester_id,r.player_id,"player",s.player);
       store.run("INSERT INTO guild_rent_payments(loan_id,from_id,to_id,role,amount_cents) VALUES(?,?,?,?,?)",r.id,r.requester_id,String(g.owner_discord_id),"leader",s.leader);
+      if(s.platform>0)store.run("INSERT INTO guild_rent_payments(loan_id,from_id,to_id,role,amount_cents) VALUES(?,?,?,?,?)",r.id,r.requester_id,PLATFORM_ID,"platform",s.platform);
       store.audit("guild.rent.paid",r.id,r.requester_id,JSON.stringify({player:r.player_id,leader:g.owner_discord_id,...s}));
     }
     store.audit((r.kind==="rent"?"guild.rent.":"guild.loan.")+(accept?"accept":"decline"),g.id,String(userId),r.requester_id);
@@ -162,4 +165,4 @@ function reverseForChargeback(dep,enough=()=>false){
   return out;
 }
 
-module.exports={request,forGuild,pendingCount,decide,cancel,mineFor,requesterTeams,walletTotals,settle,split,reverseForChargeback,MAX_HOURS,MAX_DAYS,MIN_RENT_CENTS,MAX_RENT_CENTS,PLAYER_PCT};
+module.exports={request,forGuild,pendingCount,decide,cancel,mineFor,requesterTeams,walletTotals,settle,split,reverseForChargeback,MAX_HOURS,MAX_DAYS,MIN_RENT_CENTS,MAX_RENT_CENTS,PLAYER_PCT,LEADER_PCT,PLATFORM_PCT,PLATFORM_ID};

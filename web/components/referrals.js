@@ -416,7 +416,7 @@ ${hhAccepted?hhFull:hhGate}
           <span class="bh-aff-bank-name">${h(String(account.display_name||account.username||"").toUpperCase())}</span>
           ${d.balance.pending?`<span class="bh-aff-wallet-sub"><span class="bh-aff-pending">${cash(d.balance.pending,"+ ")} a liberar</span></span>`:""}
           <div class="bh-aff-wallet-actions">
-            ${open?`<span class="bh-aff-wait">Saque de ${cash(open.amount_cents)} em andamento</span>`
+            ${open?`<span class="bh-aff-wait">Saque de ${cash(open.amount_cents)} em andamento${Number(open.fee_cents)>0?` (Pix de ${cash(referrals.payoutCents(open))})`:""}</span>`
               :`<button type="button" class="bh-aff-cta" data-bh-open="aff-saque"${minOk?"":" disabled"}>Sacar via Pix</button>`}
             <a class="bh-aff-ghost" href="#movimentacoes" data-aff-tab-link="movimentacoes">Histórico</a></div>
           ${!open&&!minOk?`<span class="bh-aff-wallet-note">Saque a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}.</span>`:""}
@@ -481,6 +481,7 @@ ${hhAccepted?hhFull:hhGate}
       <input type="hidden" name="csrf" value="${h(session.csrf)}">
       <h2 id="aff-saque-title">Sacar via Pix</h2>
       <p>Disponível: <b>${h(money(withdrawable))}</b>. A organização paga em até ${h(referrals.PAYOUT_DAYS)}.</p>
+      ${referrals.withdrawalFeePct()?`<p>Taxa de saque: <b>${h(String(referrals.withdrawalFeePct()).replace(".",","))}%</b> do valor pedido. Ex.: pedindo R$ 100,00, cai ${h(money(10000-referrals.withdrawalFee(10000)))} no seu Pix.</p>`:""}
       ${holdNote}
       <label for="aff-amount">Valor (R$)</label>
       <input class="bh-input" id="aff-amount" name="amount" inputmode="decimal" required pattern="\\d{1,6}([.,]\\d{1,2})?" value="${h(String(Math.floor(withdrawable/100)))}">

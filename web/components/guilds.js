@@ -146,15 +146,15 @@ function playerMenus(g,session,members,role){
   // Escolha (dono, 15 Dez): PEDIR EMPRESTADO (de graça) ou ALUGAR MEMBRO (paga com o saldo; 90% jogador, 10% líder).
   const pick=modal(`pick-${id}`,`Quero ${nick} no meu time`,`<div class="bh-lp">
    <button type="button" class="bh-lp-card" data-bh-open="loan-${id}"><span class="bh-lp-ico" aria-hidden="true">🤝</span><b>PEDIR EMPRESTADO</b><small>Sem custo. A guilda empresta se quiser.</small></button>
-   <button type="button" class="bh-lp-card is-rent" data-bh-open="rent-${id}"><span class="bh-lp-ico" aria-hidden="true">💰</span><b>ALUGAR MEMBRO</b><small>Você oferece um valor do saldo da carteira. ${loans.PLAYER_PCT}% vai para o jogador e ${100-loans.PLAYER_PCT}% para o líder.</small></button></div>`);
+   <button type="button" class="bh-lp-card is-rent" data-bh-open="rent-${id}"><span class="bh-lp-ico" aria-hidden="true">💰</span><b>ALUGAR MEMBRO</b><small>Você oferece um valor do saldo da carteira. ${loans.PLAYER_PCT}% vai para o jogador, ${loans.LEADER_PCT}% para o líder e ${loans.PLATFORM_PCT}% é a taxa da BLACK HOLE.</small></button></div>`);
   const loanForm=modal(`loan-${id}`,`Pedir ${nick} emprestado`,`${head("loan")}
    <p class="bh-gu-muted">O pedido vai para a guilda <b>${h(g.name)}</b>. O líder ou um sublíder aceita ou recusa, e todos da guilda veem.</p>
    ${common}${foot("Enviar pedido")}`);
   const rentForm=modal(`rent-${id}`,`Alugar ${nick}`,`${head("rent")}
    <p class="bh-gu-muted">A proposta vai para a guilda <b>${h(g.name)}</b>. O valor fica <b>reservado</b> no seu saldo até o líder responder. Recusou, você cancelou ou passaram 7 dias sem resposta: volta inteiro para você.</p>
    <div class="bh-rent-wallet"><span>Seu saldo</span><b>${h(money(balance))}</b></div>
-   <label class="bh-gu-field"><span>Valor da proposta (R$)</span><input class="bh-gu-input" name="price" required inputmode="decimal" placeholder="Ex.: 50 ou 49,90" maxlength="9" data-rent-price data-pct="${loans.PLAYER_PCT}"></label>
-   <p class="bh-rent-split" data-rent-split>Aceitando, ${h(nick)} recebe ${loans.PLAYER_PCT}% e o líder ${100-loans.PLAYER_PCT}%.</p>
+   <label class="bh-gu-field"><span>Valor da proposta (R$)</span><input class="bh-gu-input" name="price" required inputmode="decimal" placeholder="Ex.: 50 ou 49,90" maxlength="9" data-rent-price data-pct="${loans.PLAYER_PCT}" data-lpct="${loans.LEADER_PCT}"></label>
+   <p class="bh-rent-split" data-rent-split>Aceitando, ${h(nick)} recebe ${loans.PLAYER_PCT}%, o líder ${loans.LEADER_PCT}% e a BLACK HOLE ${loans.PLATFORM_PCT}% de taxa.</p>
    ${common}${foot("Enviar proposta")}`);
   return menu+pick+loanForm+rentForm;
  }).join("");
@@ -169,7 +169,7 @@ function loanNotices(g,session){
   const when=new Date(Number(r.created_at)).toISOString();
   return `<article class="bh-guild-notice bh-gu-glass bh-loan is-${h(r.status)}${r.kind==="rent"?" is-rentkind":""}"><img src="${h(community.avatarUrl({discord_id:r.requester_id,avatar_hash:r.requester_avatar}))}" alt="" loading="lazy" referrerpolicy="no-referrer"><div>
    <strong>${h(r.requester_name||"Jogador")}${r.requester_tag?` <span class="bh-loan-tag">[${h(r.requester_tag)}] ${h(r.requester_guild||"")}</span>`:""}</strong>
-   ${r.kind==="rent"?`<p class="bh-loan-rent"><span>ALUGUEL</span> <b>${h(money(r.price_cents))}</b> · jogador ${h(money(loans.split(Number(r.price_cents)).player))} · líder ${h(money(loans.split(Number(r.price_cents)).leader))}</p>`:""}
+   ${r.kind==="rent"?`<p class="bh-loan-rent"><span>ALUGUEL</span> <b>${h(money(r.price_cents))}</b> · jogador ${h(money(loans.split(Number(r.price_cents)).player))} · líder ${h(money(loans.split(Number(r.price_cents)).leader))} · taxa BLACK HOLE ${h(money(loans.split(Number(r.price_cents)).platform))}</p>`:""}
    <p>Quer <b>${h(r.player_name||"um jogador")}</b> ${r.kind==="rent"?"alugado":"emprestado"}${r.team_label?` para o time <b>${h(r.team_label)}</b>`:""} por <b>${Number(r.duration)} ${r.unit==="h"?(Number(r.duration)===1?"hora":"horas"):(Number(r.duration)===1?"dia":"dias")}</b>.</p>
    ${r.message?`<p class="bh-loan-msg">“${h(r.message)}”</p>`:""}
    <small>${h(fmtDay(when))} · <span class="bh-loan-st">${st[r.status]||""}</span></small>

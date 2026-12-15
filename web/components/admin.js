@@ -1453,9 +1453,9 @@ function adminReferrals(session){
   const label={requested:"Aguardando pagamento",paid:"Pago",rejected:"Recusado",cancelled:"Cancelado pelo jogador"};
   // Pagar/recusar saiu daqui (dono, 2026-12-03): dinheiro só se decide no Cofre (endereço secreto + senha).
   const rows=list.map(w=>`<tr><td><a class="bh-adm-link" href="/perfil/${h(w.discord_id)}">${h(w.display_name||w.discord_id)}</a><div class="bh-hint">@${h(w.username||"")}</div></td>
-    <td class="is-num">${h(referrals.money(w.amount_cents))}</td><td><code>${h(require("../../src/wallet").maskPix(w.pix_key))}</code></td><td>${h(String(w.created_at||"").slice(0,16).replace("T"," "))}</td>
+    <td class="is-num">${h(referrals.money(referrals.payoutCents(w)))}${Number(w.fee_cents)>0?`<div class="bh-hint">pedido ${h(referrals.money(w.amount_cents))} · taxa ${h(referrals.money(w.fee_cents))}</div>`:""}</td><td><code>${h(require("../../src/wallet").maskPix(w.pix_key))}</code></td><td>${h(String(w.created_at||"").slice(0,16).replace("T"," "))}</td>
     <td>${h(label[w.status]||w.status)}</td></tr>`).join("");
-  const total=open.reduce((sum,w)=>sum+Number(w.amount_cents),0);
+  const total=open.reduce((sum,w)=>sum+referrals.payoutCents(w),0);
   const content=`<div class="bh-adm-stats">${stat(open.length,"saques aguardando",open.length?"warn":"")}${stat(referrals.money(total),"a pagar")}</div>
     ${panel("Saques via Pix",table("Saques",'<th>Jogador</th><th>Valor</th><th>Chave Pix</th><th>Pedido em</th><th>Situação</th>',rows,"Nenhum saque pedido ainda.",5),
       {hint:`Só leitura. Pagar ou recusar um saque é feito no Cofre, o painel privado do dono (endereço secreto e senha própria). Prazo de pagamento: ${referrals.PAYOUT_DAYS}.`,flush:true})}`;

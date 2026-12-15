@@ -157,7 +157,7 @@ function hhPanel(session,list){
 }
 function dashboard(session,data,state={}){
   const wRows=data.withdrawals.map(w=>`<tr${w.status==="requested"?' data-open="1"':""}><td>${who(w)}</td>
-    <td class="is-num"><b>${h(money(w.amount_cents))}</b></td>
+    <td class="is-num"><b>${h(money(require("../../src/referrals").payoutCents(w)))}</b>${Number(w.fee_cents)>0?`<div class="bh-hint">Pix a pagar. Pedido ${h(money(w.amount_cents))} · taxa ${h(money(w.fee_cents))}</div>`:""}</td>
     <td><code>${h(pixShown(w))}</code>${w.status==="requested"&&!w.paying_at?`<div class="bh-hint">O CPF inteiro aparece depois de "Vou pagar agora".</div>`:""}${Number(w.recent_deposits)>0&&w.status==="requested"?`<div class="bh-cofre-warn">Depositou ${h(money(w.recent_deposits))} nos últimos 7 dias. Confira antes de pagar.</div>`:""}${w.risk?`<div class="bh-cofre-warn" role="alert">${h(w.risk)}</div>`:""}</td>
     <td>${when(w.created_at)}</td><td>${h(w.status==="requested"&&w.paying_at?"Em pagamento (travado)":W_LABEL[w.status]||w.status)}${w.status==="requested"&&w.paying_at?`<div class="bh-hint">${when(w.paying_at)}</div>`:w.decided_at?`<div class="bh-hint">${when(w.decided_at)}</div>`:""}</td>
     <td>${withdrawalActions(session,w)}</td></tr>`).join("");
@@ -167,7 +167,7 @@ function dashboard(session,data,state={}){
     <td>${d.status==="review"?decision(session,"/deposito",d.id,"aceitar","recusar","Aceitar","Recusar")
       :d.status==="pending"?decision(session,"/deposito",d.id,"","recusar","","Cancelar"):""}</td></tr>`).join("");
   const logRows=data.log.map(l=>`<tr><td>${when(l.created_at)}</td><td>${h(l.event.replace(/^cofre\.|^wallet\./,""))}</td><td>${h(l.actor||"")}</td><td><small>${h(String(l.metadata||"").slice(0,140))}</small></td></tr>`).join("");
-  const content=`<div class="bh-adm-stats">${stat(data.openCount,"saques esperando você",data.openCount?"warn":"")}${stat(money(data.openTotal),"a pagar")}
+  const content=`<div class="bh-adm-stats">${stat(data.openCount,"saques esperando você",data.openCount?"warn":"")}${stat(money(data.openTotal),"a pagar")}${stat(money(data.feesTotal||0),"taxas da BLACK HOLE")}
       ${stat(data.reviewCount,"depósitos em análise",data.reviewCount?"warn":"")}${stat(money(data.depositedToday),"depositado nas últimas 24 h")}</div>
     ${panel("Saques",table("Saques",'<th>Jogador</th><th>Valor</th><th>Pix (CPF)</th><th>Pedido em</th><th>Situação</th><th>Decisão</th>',wRows,"Nenhum saque pedido ainda.",6),
       {hint:"1) Clique em \"Vou pagar agora\": o saque trava, o jogador não cancela mais e o CPF aparece. 2) Faça o Pix pelo app do banco. 3) Clique em \"Já paguei o Pix\". Recusar devolve o valor ao saldo da pessoa. Cada decisão pede a senha do cofre.",flush:true})}

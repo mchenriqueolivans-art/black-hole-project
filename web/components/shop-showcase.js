@@ -127,7 +127,7 @@ const HIDRA_STEPS=[
 const hidraSvg=name=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HIDRA_ICON[name]}</svg>`;
 function hidraPane(){
   return `<div class="bh-st-pane is-hermes is-hidra" data-st-pane="hidra" hidden>
-    <a class="bh-aff-mini" href="/afiliados#hh"><span><b>GANHE DINHEIRO COM HIDRA</b><small>50% da comissão · 100% sua, sem taxas</small></span><i aria-hidden="true">→</i></a>
+    <a class="bh-aff-mini" href="/afiliados#hh"><span><b>GANHE DINHEIRO COM HIDRA</b><small>50% da comissão · 100% sua</small></span><i aria-hidden="true">→</i></a>
     <div class="bh-hx-banner is-hidra">
       <div class="bh-hx-head">
         <span class="bh-st-kick">● Nos campeonatos</span>

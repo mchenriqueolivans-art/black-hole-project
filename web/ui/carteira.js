@@ -108,6 +108,7 @@
       var sub=el("span","bh-wallet-sub");sub.appendChild(el("span","bh-wallet-res",st[0]));sub.appendChild(el("span",null," · "+day(w.created_at)+(w.pix_key?" · "+w.pix_key:"")));mid.appendChild(sub);
       var right=el("span","bh-wallet-right");
       right.appendChild(el("b","bh-wallet-val "+(w.status==="paid"||w.status==="requested"?"is-minus":"is-zero"),"− "+brl(w.amount_cents)));
+      if(Number(w.fee_cents)>0)right.appendChild(el("small","bh-wallet-fee","Pix de "+brl(w.amount_cents-w.fee_cents)+" · taxa "+brl(w.fee_cents)));
       // Depois que a organização começa a pagar (saque travado), não dá mais para cancelar.
       if(w.status==="requested"&&!w.paying)right.appendChild(cancelBtn(w,"bh-wallet-cancel"+(state.confirm===w.id?" is-confirm":"")));
       row.appendChild(ic);row.appendChild(mid);row.appendChild(right);list.appendChild(row);
@@ -144,7 +145,7 @@
   function renderWithdraw(d){
     if(d&&d.pendingWithdrawal){
       var p=el("div","bh-wallet-pending");
-      p.appendChild(el("b",null,"Saque de "+brl(d.pendingWithdrawal.amount_cents)+" em andamento"));
+      p.appendChild(el("b",null,"Saque de "+brl(d.pendingWithdrawal.amount_cents)+" em andamento"+(Number(d.pendingWithdrawal.fee_cents)>0?" (Pix de "+brl(d.pendingWithdrawal.amount_cents-d.pendingWithdrawal.fee_cents)+")":"")));
       p.appendChild(el("span",null,d.pendingWithdrawal.paying?"A organização já está pagando o seu Pix. Agora não dá mais para cancelar."
         :"A organização paga em até "+(d.payoutDays||"3 dias úteis")+". Mudou de ideia? Cancele logo abaixo e o valor volta para o saldo."));
       box.appendChild(p);return;
@@ -165,6 +166,17 @@
     var all=el("button","bh-wallet-all","Tudo");all.type="button";
     all.addEventListener("click",function(){if(d)v.value=((d.withdrawable!=null?d.withdrawable:d.available)/100).toFixed(2).replace(".",",");});
     row.appendChild(v);row.appendChild(all);val.appendChild(row);box.appendChild(val);
+    // Taxa de saque (dono, 15 Dez): mostra antes de pedir quanto cai no Pix.
+    var pct=d&&d.withdrawalFeePct!=null?Number(d.withdrawalFeePct):5;
+    var fee=el("p","bh-wallet-feeline",pct?"Taxa de saque de "+String(pct).replace(".",",")+"%. Digite o valor para ver quanto cai no seu Pix.":"");
+    v.addEventListener("input",function(){
+      var raw=String(v.value||"").trim().replace(/^R\$\s*/i,"").replace(/\./g,"").replace(",",".");
+      if(!pct)return;
+      if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(raw)){fee.textContent="Taxa de saque de "+String(pct).replace(".",",")+"%.";return;}
+      var c=Math.round(Number(raw)*100),t=Math.round(c*pct/100);
+      fee.textContent="Cai no seu Pix: "+brl(c-t)+" (taxa de "+String(pct).replace(".",",")+"% = "+brl(t)+").";
+    });
+    if(pct)box.appendChild(fee);
     var btn=el("button","bh-wallet-go is-saq","Pedir saque");btn.type="button";btn.disabled=state.busy;
     btn.addEventListener("click",function(){
       state.busy=true;btn.disabled=true;

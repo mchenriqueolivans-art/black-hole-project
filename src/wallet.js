@@ -267,12 +267,12 @@ function matches(discordId,limit=40){
 /** Tudo o que a janela da carteira mostra. */
 function summary(discordId){
   const b=referrals.balance(discordId);
-  const open=store.row("SELECT amount_cents,created_at,paying_at FROM referral_withdrawals WHERE discord_id=? AND status='requested' ORDER BY id DESC LIMIT 1",discordId)||null;
-  const pending=open&&{amount_cents:open.amount_cents,created_at:open.created_at,paying:Boolean(open.paying_at)};
+  const open=store.row("SELECT amount_cents,fee_cents,created_at,paying_at FROM referral_withdrawals WHERE discord_id=? AND status='requested' ORDER BY id DESC LIMIT 1",discordId)||null;
+  const pending=open&&{amount_cents:open.amount_cents,fee_cents:Number(open.fee_cents||0),created_at:open.created_at,paying:Boolean(open.paying_at)};
   return {canMove:canMove(discordId),available:b.available,withdrawable:b.withdrawable,holdDays:referrals.holdDays(),pendingWithdrawal:pending,cpf:referrals.maskCpf(referrals.boundCpf(discordId)),
-    minDeposit:MIN_DEPOSIT_CENTS,maxDeposit:MAX_DEPOSIT_CENTS,minWithdrawal:referrals.MIN_WITHDRAWAL_CENTS,payoutDays:referrals.PAYOUT_DAYS,
+    minDeposit:MIN_DEPOSIT_CENTS,maxDeposit:MAX_DEPOSIT_CENTS,minWithdrawal:referrals.MIN_WITHDRAWAL_CENTS,withdrawalFeePct:referrals.withdrawalFeePct(),payoutDays:referrals.PAYOUT_DAYS,
     matches:matches(discordId),
-    withdrawals:store.all("SELECT id,amount_cents,pix_key,status,created_at,decided_at,paying_at FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId)
+    withdrawals:store.all("SELECT id,amount_cents,fee_cents,pix_key,status,created_at,decided_at,paying_at FROM referral_withdrawals WHERE discord_id=? ORDER BY id DESC LIMIT 30",discordId)
       .map(({paying_at,...w})=>({...w,paying:Boolean(paying_at),pix_key:maskPix(w.pix_key)}))};
 }
 

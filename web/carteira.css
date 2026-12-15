@@ -166,3 +166,7 @@ html.bh-lite .bh-wallet{background:linear-gradient(160deg,#1e1236,#0c0818 45%,#0
 .bh-wallet-top .bh-wt-txt small{font-size:.56rem}
 .bh-wallet-top .bh-wt-txt [data-wallet-pill]{font-size:.78rem}
 .bh-wallet-top .bh-wallet-pill-eye{width:14px;height:14px}
+
+/* Taxa de saque (15 Dez) */
+.bh-wallet-feeline{margin:2px 0 8px;color:#2be07f;font-size:.8rem;font-weight:700;line-height:1.35}
+.bh-wallet-fee{display:block;color:#a79cc0;font-size:.7rem;font-weight:600}

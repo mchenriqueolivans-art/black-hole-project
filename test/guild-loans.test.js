@@ -47,7 +47,7 @@ test("pedido de empréstimo: valida, aparece em Notificação para os membros e 
  assert.ok(community.member(g.id,ana));
 });
 
-test("alugar membro: reserva o valor, divide 90/10 ao aceitar e devolve ao recusar ou cancelar",()=>{
+test("alugar membro: reserva o valor, divide 88/10/2 ao aceitar e devolve ao recusar ou cancelar",()=>{
  const referrals=require("../src/referrals");
  const {g,owner}=guild(),ana=user("Ana");join(g,owner,ana);
  const other=guild(),bob=other.owner;
@@ -77,7 +77,8 @@ test("alugar membro: reserva o valor, divide 90/10 ao aceitar e devolve ao recus
  // aceito: sai 50, jogador 45, líder 5 (na carência para sacar)
  const a=loans.request(bob,g.id,ana,{kind:"rent",price:"50,00",duration:2,unit:"d",message:"campeonato"});
  loans.decide(g.id,owner,a.id,true);
- assert.equal(avail(bob),5000);assert.equal(avail(ana),4500);assert.equal(avail(owner),500);
+ assert.equal(avail(bob),5000);assert.equal(avail(ana),4400);assert.equal(avail(owner),500);
+ assert.equal(Number(store.row("SELECT amount_cents v FROM guild_rent_payments WHERE loan_id=? AND role='platform'",a.id).v),100,"2% da BLACK HOLE");
  assert.equal(referrals.balance(ana).withdrawable,0,"recebido fica na carência");
  assert.throws(()=>loans.decide(g.id,owner,a.id,true),/já foi respondido/);
  // dinheiro recebido na carência não paga outro aluguel

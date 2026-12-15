@@ -174,7 +174,7 @@ function reservePayout(w,actor){
   if(setting(resKey(w.id)))throw Object.assign(new Error("Esse saque já foi enviado ao Asaas."),{code:"asaas-ja-enviado",expose:true});
   const cpf=cpfDigits(w.pix_key);
   if(cpf.length!==11)throw Object.assign(new Error("Saque sem CPF válido."),{code:"invalido",expose:true});
-  putSetting(resKey(w.id),{wid:Number(w.id),cents:Number(w.amount_cents),cpf,state:"enviando",at:Date.now()},actor);
+  putSetting(resKey(w.id),{wid:Number(w.id),cents:require("./referrals").payoutCents(w),cpf,state:"enviando",at:Date.now()},actor);
 }
 async function sendPayout(w,actor,opts={}){
   const r=setting(resKey(w.id));
@@ -235,7 +235,7 @@ function validateWithdrawal(body){
   if(!key&&!sameCpf(doc,r.cpf))return refuse("CPF diferente (ou ausente) no saque #"+wid);
   if(doc&&!sameCpf(doc,r.cpf))return refuse("CPF do recebedor diferente no saque #"+wid);
   const w=store.row("SELECT * FROM referral_withdrawals WHERE id=?",wid);
-  if(!w||w.status!=="requested"||!w.paying_at||Number(w.amount_cents)!==r.cents)return refuse("Saque #"+wid+" não está travado no Cofre");
+  if(!w||w.status!=="requested"||!w.paying_at||require("./referrals").payoutCents(w)!==r.cents)return refuse("Saque #"+wid+" não está travado no Cofre");
   putSetting(resKey(wid),{...r,approved:tid},"asaas");
   store.audit("asaas.validacao.aprovada",null,"asaas",JSON.stringify({id:wid,transferencia:tid}));
   return {status:"APPROVED"};

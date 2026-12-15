@@ -270,7 +270,9 @@ function overview(){
   // Saque aberto: avisa na linha se a conta tem estorno ou o saldo ficou negativo (o Cofre recusa pagar).
   for(const w of open){const risk=payoutRisk(w.discord_id);w.risk=risk?risk.message:"";}
   return {withdrawals,deposits,log,commissions:require("./afiliados-hh").staffList(),
-    openCount:open.length,openTotal:open.reduce((s,w)=>s+Number(w.amount_cents),0),
+    openCount:open.length,openTotal:open.reduce((s,w)=>s+referrals.payoutCents(w),0),
+    // Taxas da BLACK HOLE (15 Dez): 5% dos saques pagos + 2% dos aluguéis de membro aceitos.
+    feesTotal:Number(store.row("SELECT COALESCE(SUM(fee_cents),0) v FROM referral_withdrawals WHERE status='paid'").v)+Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM guild_rent_payments WHERE role='platform' AND status='approved'").v),
     reviewCount:deposits.filter(d=>d.status==="review").length,
     depositedToday:Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM wallet_deposits WHERE status='approved' AND approved_at>=datetime('now','-1 day')").v)};
 }
