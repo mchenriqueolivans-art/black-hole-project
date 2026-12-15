@@ -65,8 +65,8 @@ function launcherGuildPage(session,wanted){
     ${tabs}
     <h2 class="lg-h">Membros</h2>
     <ul class="lg-members">${members.map(m=>`<li>${av(m)}<i class="lg-dot" data-on="${m.online||m.id===String(session.userId)?1:0}"></i><span><b>${h(m.name)}</b><small>${h(m.role)}</small></span></li>`).join("")}</ul>
-    <a class="lg-manage" href="/launcher/guilda">← Voltar às guildas</a>
-    <a class="lg-manage" href="/guilda/${Number(g.id)}">${leader?"Gerenciar guilda":"Página da guilda"} →</a>
+    <a class="lg-manage" href="/launcher/guilda">Voltar às guildas</a>
+    <a class="lg-manage" href="/guilda/${Number(g.id)}">${leader?"Gerenciar guilda":"Página da guilda"}</a>
   </aside>
   <section class="lg-chat" aria-label="Chat da guilda">
     <header class="lg-chat-head"><b># geral</b><span>${h(g.name)} · ${online} online de ${members.length}</span></header>

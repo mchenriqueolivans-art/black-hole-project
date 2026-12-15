@@ -68,7 +68,8 @@
 .bh-chat-mini{flex:none;padding:6px 10px;border-radius:9px;border:0;background:var(--bh-violet);color:#fff;font:inherit;font-size:.75rem;font-weight:800;cursor:pointer}
 .bh-chat-mini[data-variant="ghost"]{background:transparent;border:1px solid var(--bh-line-strong)}
 .bh-chat-mini:disabled{opacity:.6;cursor:default;background:transparent;border:1px solid var(--bh-line-strong)}
-.bh-chat-back{align-self:flex-start;background:none;border:0;color:var(--bh-violet-bright);font:inherit;font-weight:800;cursor:pointer;padding:4px}
+.bh-chat-back{align-self:center;flex:none;background:#8b4dff22;border:1px solid #8b4dff99;border-radius:9px;color:#e9dcff;font:inherit;font-size:12px;font-weight:800;cursor:pointer;padding:6px 10px}
+.bh-chat-back:hover{background:#8b4dff;color:#fff}
 .bh-chat-input{flex:1;min-height:40px;border-radius:12px;border:1px solid var(--bh-line-strong);background:rgba(255,255,255,.05);color:#fff;font:inherit;padding:0 12px}
 .bh-chat-input:focus{outline:2px solid var(--bh-violet-bright);outline-offset:0}
 .bh-chat-results{display:flex;flex-direction:column;gap:2px;margin-top:6px}

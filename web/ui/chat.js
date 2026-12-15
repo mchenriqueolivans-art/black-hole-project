@@ -145,7 +145,7 @@
   }
   function drawAdd(){
     var box=el("div","bh-chat-list");win.appendChild(box);
-    var back=el("button","bh-chat-back","← Amigos");back.type="button";back.addEventListener("click",function(){state.view="list";draw();});box.appendChild(back);
+    var back=el("button","bh-chat-back","Voltar para amigos");back.type="button";back.addEventListener("click",function(){state.view="list";draw();});box.appendChild(back);
     box.appendChild(el("b",null,"Adicionar amigo"));
     box.appendChild(el("p","bh-chat-empty","Busque pelo nick ou ID de qualquer jogo, ou pelo nome da conta. O amigo vale para todos os jogos."));
     var input=el("input","bh-chat-input");input.type="search";input.maxLength=40;input.placeholder="Nick, ID do jogo ou nome";input.setAttribute("aria-label","Nick, ID do jogo ou nome");
@@ -173,7 +173,7 @@
     state.menu=null;
     var tg=state.target,guild=tg.kind==="guild";
     var head=el("div","bh-chat-convhead");
-    var back=el("button","bh-chat-back","←");back.type="button";back.setAttribute("aria-label","Voltar");back.addEventListener("click",function(){state.view="list";draw();});head.appendChild(back);
+    var back=el("button","bh-chat-back","Conversas");back.type="button";back.setAttribute("aria-label","Voltar para as conversas");back.addEventListener("click",function(){state.view="list";draw();});head.appendChild(back);
     head.appendChild(guild?guildAvatar(tg.guild,"sm"):avatar(tg.person,"sm"));
     var title=el("span","bh-chat-name");head.appendChild(title);
     if(guild){
