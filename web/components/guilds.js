@@ -199,7 +199,7 @@ function guildPage(g,session,{preview=false,invite=null,teamId=null,tab=null,sel
  const notifyCount=(requests?.count||0)+(role&&session&&!preview?require("../../src/guild-loans").pendingCount(g.id,session.userId):0);
  const nav=validTabs.map(key=>`<a href="/guilda/${Number(g.id)}?aba=${key}"${active===key?' aria-current="page"':""}><span class="bh-guild-nav-icon" aria-hidden="true">${navIcons[key]}</span><span>${{membros:"MEMBROS",jogos:"JOGOS",times:"TIMES",conquistas:"CONQUISTAS",historico:"HISTÓRICO",notificacoes:"Notificação",recrutamento:"RECRUTAMENTO"}[key]}</span>${key==="notificacoes"&&notifyCount?`<b>${notifyCount}</b>`:""}</a>`).join("");
  const online=members.filter(u=>require("../../src/social").isOnline(u.discord_id)||(session&&u.discord_id===session.userId)).length;
- const rosterHead=`<div class="bh-gl-rosterhead"><b>Elenco</b><span>${members.length} ${members.length===1?"membro":"membros"}</span><span class="is-on">● ${online} online</span>${role&&session?`<button type="button" class="bh-gl-chatbtn" data-bh-open-chat="${Number(g.id)}">💬 Abrir o chat da guilda</button>`:""}</div>`;
+ const rosterHead=`<div class="bh-gl-rosterhead"><b>Elenco</b><span>${members.length} ${members.length===1?"membro":"membros"}</span><span class="is-on">● ${online} online</span></div>`; // sem botão de chat aqui: a bolinha do canto já abre (dono, 15 Dez)
  const roster=rosterHead+`<section class="bh-gl-roster" id="elenco"><div class="bh-gu-members" data-guild-members="all">${members.map(u=>memberCard(u,g.tag,true)).join("")}</div></section>`;
  const enabledGames=community.guildGames(g.id).filter(id=>findGame(id));
  const currentGame=enabledGames.includes(selectedGame)?selectedGame:enabledGames[0]||"";
