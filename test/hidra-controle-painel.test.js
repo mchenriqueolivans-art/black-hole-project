@@ -39,9 +39,9 @@ const T1=cup(DONO,"Copa do Dono"),T2=cup(OUTRO,"Copa do Outro");
 const SALA=team(T1.id,"Time A",[J1,J2]);
 team(T2.id,"Time B",[FORA]);
 
-test("produto da assinatura existe (30 dias) e o preço está cadastrado",()=>{
+test("produto da assinatura existe (semanal, R$ 34,10) e o preço está cadastrado",()=>{
   const p=store.row("SELECT * FROM products WHERE slug=?",P.SLUG);
-  assert.ok(p&&p.active===1&&p.price_cents>0);
+  assert.ok(p&&p.active===1&&p.price_cents===3410);
 });
 
 test("sem cargo nem assinatura: sem acesso; assinatura em dia: só os campeonatos dele; cargo: todos",async()=>{
@@ -49,7 +49,7 @@ test("sem cargo nem assinatura: sem acesso; assinatura em dia: só os campeonato
   pagar(DONO,new Date(Date.now()-5*86400000).toISOString().slice(0,19).replace("T"," "));
   const acc=await P.acesso(DONO);
   assert.equal(acc.ok,true);assert.equal(acc.staff,false);
-  assert.ok(acc.ate>Date.now()+24*86400000&&acc.ate<Date.now()+26*86400000,"30 dias a partir do pagamento");
+  assert.ok(acc.ate>Date.now()+1*86400000&&acc.ate<Date.now()+3*86400000,"7 dias a partir do pagamento");
   assert.deepEqual(P.campeonatos(acc,DONO).map(t=>t.id),[T1.id]);
   assert.throws(()=>P.campeonato(acc,DONO,T2.id),/não é seu/);
   const st=await P.acesso(STAFF);
@@ -57,13 +57,13 @@ test("sem cargo nem assinatura: sem acesso; assinatura em dia: só os campeonato
   assert.ok(P.campeonatos(st,STAFF).some(t=>t.id===T2.id));
 });
 
-test("assinatura vencida não entra; dois pagamentos somam 60 dias",async()=>{
+test("assinatura vencida não entra; dois pagamentos somam 14 dias",async()=>{
   pagar(OUTRO,"2020-01-01 10:00:00");
   assert.equal((await P.acesso(OUTRO)).ok,false);
   const now=Date.now(),hoje=new Date(now).toISOString().slice(0,19).replace("T"," ");
   pagar(OUTRO,hoje);pagar(OUTRO,hoje);
   const a=await P.acesso(OUTRO);
-  assert.ok(a.ate>now+59*86400000,"60 dias encadeados");
+  assert.ok(a.ate>now+13*86400000,"14 dias encadeados");
 });
 
 test("lista do campeonato: jogadores da sala com time e código; nome não vira HTML na tela",async()=>{

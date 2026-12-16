@@ -135,7 +135,7 @@ function semAcessoPage(session,{product,banido=false}){
       <li>${ico("users",18)}Nomes do Discord de cada jogador</li>
     </ul>
     ${banido?'<p class="hc-flash is-bad">Esta conta está banida do Hidra e não pode usar o painel.</p>'
-      :product&&product.active?`<a class="hc-buy" href="/loja/checkout?plano=${h(product.slug)}">Assinar Hidra Controle · ${h(price)} / 30 dias</a>
+      :product&&product.active?`<a class="hc-buy" href="/loja/checkout?plano=${h(product.slug)}">Assinar Hidra Controle · ${h(price)} / semana</a>
     <p class="hc-note">A compra abre no seu navegador. Assim que o pagamento confirmar, esta tela vira o painel.</p>`:'<p class="hc-note">A assinatura ainda não está à venda. Fale com a organização.</p>'}
     <p class="hc-note">Já é da organização? O acesso vem pelo cargo no Discord da BLACK HOLE.</p>
   </div>

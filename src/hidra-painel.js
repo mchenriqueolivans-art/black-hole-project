@@ -6,7 +6,7 @@
  * Quem entra:
  *  - quem tem o cargo do Discord HIDRA_CONTROLE_ROLE_ID (padrão 1578908108766322848) e a organização (ADMIN_IDS):
  *    vê todos os campeonatos;
- *  - quem tem a assinatura "hidra-controle-30-dias" paga e em dia: vê só os campeonatos que ele criou.
+ *  - quem tem a assinatura "hidra-controle-7-dias" paga e em dia: vê só os campeonatos que ele criou.
  *
  * O que dá para fazer (sempre só no campeonato escolhido):
  *  - acompanhar ao vivo (PCs conectados, alertas, sem sinal) e a lista de jogadores com o código de cada um;
@@ -18,8 +18,8 @@ const store=require("./store");
 const {config}=require("./config");
 const hidra=require("./hidra-ac");
 
-const SLUG="hidra-controle-30-dias";
-const DAYS=30;
+const SLUG="hidra-controle-7-dias";
+const DAYS=7;
 const DAY=86400000;
 const ID=/^\d{16,22}$/;
 const cargo=()=>String(process.env.HIDRA_CONTROLE_ROLE_ID??"1578908108766322848").trim();
@@ -58,7 +58,7 @@ async function temCargo(discordId){
 }
 
 const paidMs=v=>{const t=Date.parse(String(v||"").replace(" ","T")+(/Z$|[+-]\d\d:?\d\d$/.test(String(v||""))?"":"Z"));return Number.isFinite(t)?t:0;};
-/** Até quando a assinatura vale (ms; 0 = sem assinatura). Cada pagamento soma 30 dias, encadeados. */
+/** Até quando a assinatura vale (ms; 0 = sem assinatura). Cada pagamento soma 7 dias (semanal), encadeados. */
 function assinaturaAte(discordId){
   const rows=store.all(`SELECT o.paid_at FROM orders o JOIN products p ON p.id=o.product_id
       WHERE o.discord_id=? AND p.slug=? AND o.status='paid' AND o.paid_at IS NOT NULL ORDER BY o.paid_at`,String(discordId),SLUG);

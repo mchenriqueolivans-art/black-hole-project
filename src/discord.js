@@ -343,7 +343,7 @@ async function notifyPayment(result) {
       // Hidra Controle (16 Dez 2026): a assinatura do painel tem a própria mensagem.
       const ctl=String(store.row("SELECT slug FROM products WHERE id=?",o.product_id)?.slug||"").startsWith("hidra-controle-");
       try { await (await client.users.fetch(o.discord_id)).send({
-        content:ctl?`✅ Pagamento aprovado! Seu **Hidra Controle** (pedido #${o.id}) está liberado por 30 dias: abra a aba Hidra Controle no launcher BLACK HOLE.`
+        content:ctl?`✅ Pagamento aprovado! Seu **Hidra Controle** (pedido #${o.id}) está liberado por 7 dias: abra a aba Hidra Controle no launcher BLACK HOLE.`
           :`✅ Pagamento aprovado! Seu pedido #${o.id} do **Otimizador** foi confirmado. A organização entra em contato para a entrega.`}); }
       catch { /* DM fechada: o pedido segue confirmado no painel */ }
       await logToStaff(ctl?`🛡️ Hidra Controle vendido • pedido #${o.id} • pagamento confirmado.`:`🛒 Otimizador vendido • pedido #${o.id} • pagamento confirmado.`);

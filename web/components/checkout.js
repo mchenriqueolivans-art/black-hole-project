@@ -68,7 +68,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
       <section class="bh-co-card bh-co-ok" role="status">
         <span class="bh-co-ok-ico">${svg("check",34)}</span>
         <h1>Compra confirmada</h1>
-        ${ctl?`<p>O Hidra Controle já está liberado na sua conta por 30 dias. Abra a aba Hidra Controle no launcher BLACK HOLE.</p>
+        ${ctl?`<p>O Hidra Controle já está liberado na sua conta por 7 dias (semanal). Abra a aba Hidra Controle no launcher BLACK HOLE.</p>
         <div class="bh-co-ok-actions"><a class="bh-co-pay" href="/hidra/controle">${svg("check")} Abrir o Hidra Controle</a><a class="bh-co-ghost" href="/loja">Voltar à loja</a></div>`
         :`<p>O ${h(isMax?"HIDRA MAX":"plano "+label(product))} já está na sua conta. Abra o HIDRA Optimizer e entre com o seu Discord: a ativação é automática.</p>
         <div class="bh-co-ok-actions"><a class="bh-co-pay" href="/otimizador/baixar">${svg("down")} Baixar o HIDRA</a><a class="bh-co-ghost" href="/loja">Voltar à loja</a></div>`}
@@ -77,7 +77,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
     return c.page({title:"Compra confirmada",body,styles:["checkout.css"]});
   }
   const base30=plans.find(p=>p.slug==="hermes-30-dias");
-  const sub=p=>{if(isControle(p.slug))return "30 dias";if(p.slug==="hermes-max")return "Vitalício";const m=MONTHS[p.slug]||1;if(m<1)return "Teste rápido";if(m===1)return "Mais escolhido";const save=base30?Math.round((1-p.price_cents/m/base30.price_cents)*100):0;return save>0?`Economize ${save}%`:"";};
+  const sub=p=>{if(isControle(p.slug))return "Semanal";if(p.slug==="hermes-max")return "Vitalício";const m=MONTHS[p.slug]||1;if(m<1)return "Teste rápido";if(m===1)return "Mais escolhido";const save=base30?Math.round((1-p.price_cents/m/base30.price_cents)*100):0;return save>0?`Economize ${save}%`:"";};
   const tagCls=p=>p.slug==="hermes-max"?"is-max":p.slug==="hermes-30-dias"?"is-top":/Econ/.test(sub(p))?"is-save":"";
   // Preço de cada plano com o desconto à mostra (dono, 2026-12-08: "199 riscado 170"). Só descontos reais:
   // planos longos contra o mesmo tempo no plano de 30 dias, e o código de afiliado aplicado (mesma conta do servidor).
@@ -135,7 +135,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
       </section>
       <section class="bh-ct-box bh-ct-sum" aria-label="Resumo do pedido">
         <h2 class="bh-ct-h bh-ct-h--plain">Resumo do pedido</h2>
-        <div class="bh-ct-item"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64"><span><b>${h(brandName)}</b><small>${ctl?"Assinatura · 30 dias":isMax?"HIDRA MAX · vitalício":"Plano "+h(label(product))+" · 1 PC"}</small></span><strong>${h(money(q.base))}</strong></div>
+        <div class="bh-ct-item"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64"><span><b>${h(brandName)}</b><small>${ctl?"Assinatura semanal · 7 dias":isMax?"HIDRA MAX · vitalício":"Plano "+h(label(product))+" · 1 PC"}</small></span><strong>${h(money(q.base))}</strong></div>
         <dl class="bh-ct-lines">
           <div><dt>Subtotal</dt><dd>${h(money(q.base))}</dd></div>
           <div class="${q.discount?"is-off":""}"><dt>Desconto${q.discount?` do código (${q.discountPct}%)`:""}</dt><dd>${q.discount?"− "+h(money(q.discount)):"—"}</dd></div>
@@ -145,7 +145,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
           ${csrf}<input type="hidden" name="slug" value="${h(product.slug)}"><input type="hidden" name="codigo" value="${h(q.code||"")}"><input type="hidden" name="origem" value="checkout"><input type="hidden" name="pagamento" value="pix">
           <button class="bh-co-pay" type="submit" data-co-submit data-wallet-label="Pagar ${h(money(q.price))}"${short>0?" data-wallet-off":""}${short>0&&!pixFirst?" disabled":""}>${svg("lock",18)} <span data-co-label>${pixFirst?"Continuar no Mercado Pago":"Pagar "+h(money(q.price))}</span></button>
         </form>
-        <p class="bh-co-legal">Ao pagar você aceita os <a href="/otimizador/termos">Termos de uso e reembolso</a>. ${ctl?"Acesso por 30 dias, liberado na hora após o pagamento.":"1 PC por licença. Ativação automática após o pagamento."}</p>
+        <p class="bh-co-legal">Ao pagar você aceita os <a href="/otimizador/termos">Termos de uso e reembolso</a>. ${ctl?"Acesso por 7 dias, liberado na hora após o pagamento.":"1 PC por licença. Ativação automática após o pagamento."}</p>
         <div class="bh-ct-who"><img src="${h(avatar)}" alt="" width="28" height="28" referrerpolicy="no-referrer"><span>${ctl?"Acesso para":"Licença para"} <b>${h(who)}</b></span><small>via Discord</small></div>
       </section>
     </div>
