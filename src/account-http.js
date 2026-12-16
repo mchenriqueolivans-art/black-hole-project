@@ -427,7 +427,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       const who=kit.ipKey(kit.clientIp(req,config.trustProxy))||"x";
       if(atPage[2]){
         const hhMod=require("./afiliados-hh");
-        const link=atPage[2].toLowerCase()==="hidra"&&hhMod.termsAccepted(id)?{key:"hidra",url:"/hh/"+hhMod.summary(id).code}
+        const ir=atPage[2].toLowerCase();
+        // Os 2 bot\u00f5es do afiliado (16 Dez 2026): mesmo c\u00f3digo, um leva ao Optimizer e o outro ao Security.
+        const link=(ir==="hidra"||ir==="security")&&hhMod.termsAccepted(id)?{key:ir,url:"/hh/"+hhMod.summary(id).code+(ir==="security"?"?ir=security":"")}
           :hubMod.linksOf(account).find(l=>l.key===atPage[2].toLowerCase());
         if(!link){redirect(res,"/@"+handle);return true;}
         if(!own&&hubCountLimiter.hit("c|"+who+"|"+id+"|"+link.key).ok)hubMod.trackClick(id,link.key);

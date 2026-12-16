@@ -98,3 +98,7 @@ main.bh-sec>p.bh-sec-aviso{max-width:none;width:100%}
 .bh-sec-toc ol{columns:2;gap:2rem;padding-left:1.2rem;margin:1.2rem 0 0;color:var(--sv-2)}
 .bh-sec-toc a{color:var(--sv-2);text-decoration:none}.bh-sec-toc a:hover{color:#fff;text-decoration:underline}
 @media (max-width:640px){.bh-sec-toc ol{columns:1}}
+.bh-sec-mylink-acts{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.4rem}
+.bh-sec-back{display:inline-flex;align-items:center;gap:.45rem;margin:0 0 1rem;padding:.45rem .95rem .45rem .7rem;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#e4e4e7;font-weight:800;font-size:.85rem;text-decoration:none}
+.bh-sec-back span{font-size:1.25rem;line-height:1;margin-top:-2px}
+.bh-sec-back:hover{background:rgba(255,255,255,.09);color:#fff}

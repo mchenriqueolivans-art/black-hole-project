@@ -914,3 +914,6 @@
 /* Botao do HIDRA na bio do afiliado (dono, 13 Dez 2026): sempre verde, com o dragao sem inverter. */
 .bh-lp-btn.is-featured.is-hidra{background:linear-gradient(135deg,#10b981,#047857);color:#04130d;box-shadow:0 18px 40px -18px rgba(16,185,129,.9)}
 .bh-lp-btn.is-hidra img{filter:none}
+/* 2º botão do afiliado: HIDRA Security em roxo (16 Dez 2026) */
+.bh-lp-btn.is-featured.is-sec{background:linear-gradient(135deg,#8b5cf6,#5b21b6);color:#fff;box-shadow:0 18px 40px -18px rgba(139,92,246,.9)}
+.bh-lp-btn.is-sec img{filter:none}

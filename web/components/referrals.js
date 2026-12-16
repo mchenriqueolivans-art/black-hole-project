@@ -105,7 +105,8 @@ function hidraAffVisitor(){
 
 // only:"hh" (dono, 13 Dez 2026): aba separada /otimizador/afiliados s\u00f3 com o HIDRA Optimizer, topo do HIDRA.
 function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
-  const solo=only==="hh";
+  // only:"sec" (dono, 16 Dez 2026): a mesma tela do HIDRA Optimizer para o HIDRA Security, em roxo, com o link ?ir=security.
+  const sec=only==="sec",solo=only==="hh"||sec;
   const d=referrals.dashboard(session.userId);
   const account=community.account(session.userId)||{};
   // Afiliados HH (Hermes + Hidra, 2026-12-06): código @discord, comissão a liberar e liberada.
@@ -199,8 +200,8 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
     // Overlays da live (OBS): telas e cartão com o QR do convite.
     live:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m10 8 4 2-4 2z" fill="currentColor"/></svg>'};
 
-  const hhLink=`${base}/hh/${hh.code}`;
-  const hhText=`Uso o HIDRA Optimizer no meu PC. Com o meu código ${hh.code} você ganha desconto: ${hhLink}`;
+  const hhLink=`${base}/hh/${hh.code}${sec?"?ir=security":""}`;
+  const hhText=sec?`Anti-cheat para o seu campeonato: HIDRA Security. Com o meu código ${hh.code} você ganha desconto: ${hhLink}`:`Uso o HIDRA Optimizer no meu PC. Com o meu código ${hh.code} você ganha desconto: ${hhLink}`;
   const cpf=referrals.boundCpf(session.userId);
   const cpfMasked=cpf?`${cpf.slice(0,3)}.***.***-${cpf.slice(9)}`:"";
   // "Como funciona" e as dúvidas abrem uma janela na frente da tela; fecha no X ou clicando fora (dono, 2026-12-07).
@@ -331,7 +332,7 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   const hx30=Object.values(hxByDay).reduce((n,v)=>n+v,0);
   const hxChart=`<svg class="bh-hxa-chart" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Ganhos por dia nos \u00faltimos 30 dias"><defs><linearGradient id="hxa-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#047857"/></linearGradient></defs>${hxDays.map((d,i)=>{const v=hxByDay[d];const hgt=v?Math.max(4,Math.round(v/hxMax*84)):2;return `<rect x="${i*10+1.5}" y="${88-hgt}" width="7" height="${hgt}" rx="2" fill="${v?"url(#hxa-g)":"rgba(255,255,255,.08)"}"><title>${h(day(d))}: ${h(money(v))}</title></rect>`;}).join("")}</svg>`;
   const holder=String(account.display_name||account.username||"Afiliado").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().slice(0,22);
-  const dragon=require("../../src/static-assets").assetUrl("images/hermes-logo.webp");
+  const dragon=require("../../src/static-assets").assetUrl(sec?"images/hidra-ac-dragao.webp":"images/hermes-logo.webp");
   const hidraSolo=`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="hxa-code-t">
     <div class="bh-hxa">
       <div class="bh-hxa-left">
@@ -370,7 +371,7 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
     </div>
     <a class="bh-hxa-bio" href="/otimizador/afiliados/bio">
       <span class="bh-hxa-bio-ic" aria-hidden="true"><img src="${h(dragon)}" alt="" width="34" height="34"></span>
-      <span class="bh-hxa-bio-t"><b>CRIE SUA BIO</b><small>Um link s\u00f3 para a bio do Instagram, TikTok e Twitch, com o seu HIDRA em destaque no topo.</small></span>
+      <span class="bh-hxa-bio-t"><b>CRIE SUA BIO</b><small>Um link s\u00f3 para a bio do Instagram, TikTok e Twitch, com o HIDRA Optimizer e o HIDRA Security em destaque no topo.</small></span>
       <span class="bh-hxa-bio-go" aria-hidden="true">\u2192</span>
     </a>
     <p class="bh-hxa-foot"><button type="button" class="bh-aff-howbtn" data-bh-open="aff-hh-how"><span aria-hidden="true">?</span>Como funciona</button><a href="/otimizador/afiliados/termos">Termos do afiliado</a><a href="/afiliados">Hist\u00f3rico e saques em Meu perfil</a></p>
@@ -390,10 +391,12 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   const hhPanel=`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="aff-p2">
 ${hhAccepted?hhFull:hhGate}
     </section>`;
-  const body=solo?`<div class="bh-aff is-hidra" data-aff>
+  const back=`<a class="bh-aff-back" href="/afiliados"><span aria-hidden="true">\u2039</span>Afiliados</a>`;
+  const body=solo?`<div class="bh-aff is-hidra${sec?" is-sec":""}" data-aff>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
-    ${hhAccepted?'<header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Afiliados do HIDRA</h1></header>':hidraHero('<button type="button" class="bh-aff-hero-btn" data-bh-open="aff-termos">Aceitar e virar afiliado</button>')}
+    ${back}
+    ${hhAccepted?(sec?'<header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Security</span><h1>Afiliados do HIDRA Security</h1></header>':'<header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Afiliados do HIDRA</h1></header>'):hidraHero('<button type="button" class="bh-aff-hero-btn" data-bh-open="aff-termos">Aceitar e virar afiliado</button>')}
     ${solo&&!hhAccepted?`${require("./aff-perks").perksHtml({rate:"at\u00e9 20%",tone:"verde"})}`:""}
     ${flash==="bio"&&hhAccepted?'<p class="bh-aff-flash" role="status">Bio salva. J\u00e1 est\u00e1 no ar.</p>':""}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
@@ -495,6 +498,7 @@ ${hhAccepted?hhFull:hhGate}
     </form>
   </dialog>
 </div>`;
+  if(sec)return c.page({title:"Afiliados do HIDRA Security",description:"Seja afiliado do HIDRA Security: ganhe comiss\u00e3o em cada venda feita com o seu c\u00f3digo.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"]});
   if(solo)return c.page({title:"Afiliados do HIDRA",description:"Seja afiliado do HIDRA Optimizer: ganhe comiss\u00e3o em cada venda feita com o seu c\u00f3digo.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"],
     brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:require("../../src/static-assets").assetUrl("images/hermes-logo.webp")}});
   return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"]});

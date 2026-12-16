@@ -278,3 +278,15 @@ test("cupom do suporte MENDINGODOSUPORTE2027: 5%, sem comiss\u00e3o de c\u00f3di
   assert.equal(hh.quote(outro,"hermes-30-dias","MENDINGODOSUPORTE2027").price,3286,"outra conta ainda pode usar");
   assert.equal(hh.quote(outro,"hermes-30-dias","MENDINGODOSUPORTE202").error,"C\u00f3digo n\u00e3o encontrado.","cupom pela metade n\u00e3o vale");
 });
+
+test("bio do afiliado: os 2 botões no topo (Optimizer e Security), com o mesmo código",()=>{
+  const a=user("biodois");
+  const lp=require("../web/components/links-page");
+  const before=lp.linksPage(community.account(a));
+  assert.ok(!before.includes("/ir/security"),"sem os termos, sem botões");
+  hh.acceptTerms(a);
+  const html=lp.linksPage(community.account(a));
+  const i1=html.indexOf("/ir/hidra"),i2=html.indexOf("/ir/security");
+  assert.ok(i1>0&&i2>i1,"Optimizer primeiro, Security logo depois");
+  assert.ok(html.includes("HIDRA Security com desconto")&&html.includes("is-sec"));
+});

@@ -2,7 +2,7 @@
 /*
  * Aba "Crie sua bio" do afiliado HIDRA (dono, 13 Dez 2026): /otimizador/afiliados/bio.
  * Edita a mesma p\u00e1gina de links /@nick do perfil (endere\u00e7o, redes, links extras e cor), no verde do
- * HIDRA, com uma pr\u00e9via de celular. Para quem aceitou os termos, o 1\u00ba bot\u00e3o da p\u00e1gina \u00e9 sempre o
+ * HIDRA, com uma pr\u00e9via de celular. Para quem aceitou os termos, os 2 primeiros bot\u00f5es (Optimizer e Security, 16 Dez) s\u00e3o sempre o
  * link de afiliado do HIDRA, em destaque (links-page.js). Salva em POST /otimizador/afiliados/bio.
  */
 const c=require("./index");
@@ -47,6 +47,7 @@ function hidraBioPage(session,{error="",saved=false}={}){
         <span class="bh-hxb-pv-handle">@${h(hub.handle)}</span>
         <ul class="bh-hxb-pv-list" role="list">
           <li class="is-hidra"><img src="${h(dragon)}" alt="" width="20" height="20">HIDRA Optimizer com desconto</li>
+          <li class="is-hidra is-sec"><img src="${h(assetUrl("images/hidra-ac-dragao.webp"))}" alt="" width="20" height="20">HIDRA Security com desconto</li>
           ${links.slice(0,6).map(l=>`<li>${h(l.label)}</li>`).join("")}
           ${links.length?"":'<li class="is-ghost">Suas redes aparecem aqui</li>'}
         </ul>
@@ -58,7 +59,7 @@ function hidraBioPage(session,{error="",saved=false}={}){
   <div class="bh-wrap">
     <p class="bh-hxb-back"><a href="/otimizador/afiliados">\u2190 Afiliados do HIDRA</a></p>
     <header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Crie sua bio</h1>
-      <p class="bh-hxb-lead">Um link s\u00f3 para a bio do Instagram, TikTok e Twitch. O <b>1\u00ba bot\u00e3o \u00e9 sempre o seu link do HIDRA</b>, em destaque: quem clica j\u00e1 compra com o seu c\u00f3digo.</p></header>
+      <p class="bh-hxb-lead">Um link s\u00f3 para a bio do Instagram, TikTok e Twitch. Os <b>2 primeiros bot\u00f5es s\u00e3o sempre os seus links do HIDRA Optimizer e do HIDRA Security</b>, em destaque: quem clica j\u00e1 compra com o seu c\u00f3digo, e a comiss\u00e3o vale para os dois.</p></header>
     ${saved?'<p class="bh-aff-flash" role="status">Bio salva. J\u00e1 est\u00e1 no ar.</p>':""}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
     <div class="bh-hxb-grid">
@@ -75,8 +76,9 @@ function hidraBioPage(session,{error="",saved=false}={}){
           </div>`:""}
         </section>
         <section class="bh-hxb-box">
-          <h2>Link do HIDRA <span class="bh-hxb-tag">fixo no topo</span></h2>
+          <h2>Links do HIDRA <span class="bh-hxb-tag">fixo no topo</span></h2>
           <div class="bh-hxb-fixed"><img src="${h(dragon)}" alt="" width="28" height="28"><span><b>HIDRA Optimizer com desconto</b><small>${h(base)}/hh/${h(code)}</small></span></div>
+          <div class="bh-hxb-fixed is-sec"><img src="${h(assetUrl("images/hidra-ac-dragao.webp"))}" alt="" width="28" height="28"><span><b>HIDRA Security com desconto</b><small>${h(base)}/hh/${h(code)}?ir=security</small></span></div>
         </section>
         <section class="bh-hxb-box">
           <h2>Suas redes</h2>
@@ -104,7 +106,7 @@ function hidraBioPage(session,{error="",saved=false}={}){
       </form>
       <aside class="bh-hxb-side">
         ${preview}
-        ${hub.handle?`<div class="bh-hxb-stats"><div><b>${n(st.views)}</b><span>visitas</span></div><div><b>${n(st.total)}</b><span>cliques</span></div><div><b>${n(st.clicks.hidra)}</b><span>no HIDRA</span></div><p>\u00daltimos 30 dias. S\u00f3 voc\u00ea v\u00ea.</p></div>`:""}
+        ${hub.handle?`<div class="bh-hxb-stats"><div><b>${n(st.views)}</b><span>visitas</span></div><div><b>${n(st.total)}</b><span>cliques</span></div><div><b>${n(Number(st.clicks.hidra||0)+Number(st.clicks.security||0))}</b><span>no HIDRA</span></div><p>\u00daltimos 30 dias. S\u00f3 voc\u00ea v\u00ea.</p></div>`:""}
       </aside>
     </div>
   </div>

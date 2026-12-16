@@ -76,7 +76,7 @@ function affiliatesPage(session){
   if(session){
     if(hh.termsAccepted(session.userId)){
       const code=hh.codeOf(session.userId),link=`${base}/hh/${code}?ir=security`;
-      mine=`<div class="bh-sec-mylink"><span>Seu link do HIDRA Security</span><input readonly value="${h(link)}" aria-label="Seu link"><small>O mesmo c\u00f3digo do Optimizer: <b>${h(code)}</b>. Quem compra com ele ganha desconto e voc\u00ea ganha a comiss\u00e3o.</small><a class="bh-sec-ghost" href="/afiliados#hh">Ver minhas comiss\u00f5es</a></div>`;
+      mine=`<div class="bh-sec-mylink"><span>Seu link do HIDRA Security</span><input readonly value="${h(link)}" aria-label="Seu link"><small>O mesmo c\u00f3digo do Optimizer: <b>${h(code)}</b>. Um cadastro s\u00f3 e a comiss\u00e3o vale para os dois: quem compra o Optimizer ou o Security com ele ganha desconto e voc\u00ea ganha a comiss\u00e3o.</small><span class="bh-sec-mylink-acts"><a class="bh-sec-buy" href="/otimizador/afiliados/bio">Crie sua bio</a><a class="bh-sec-ghost" href="/afiliados#hh">Ver minhas comiss\u00f5es</a></span></div>`;
     }else mine=`<a class="bh-sec-buy is-main" href="#termos">Ler os termos e virar afiliado</a>`;
   }else mine=`<a class="bh-sec-buy is-main" href="/entrar?next=${encodeURIComponent("/security/afiliados")}">Entrar com Discord para pegar meu link</a> <a class="bh-sec-ghost" href="#termos">Ler os termos</a>`;
   // Termos antes do link (dono, 16 Dez 2026, "termos para nos proteger"): o aceite grava data, conta e auditoria (afiliados-hh.acceptTerms).
@@ -94,6 +94,7 @@ function affiliatesPage(session){
       :`<p class="bh-sec-note">Entre com o Discord para aceitar os termos e pegar o seu link.</p>`}
   </section>`;
   const body=`<main class="bh-sec">
+  ${session?'<a class="bh-sec-back" href="/afiliados"><span aria-hidden="true">\u2039</span>Afiliados</a>':""}
   <section class="bh-sec-hero is-aff"><div class="bh-sec-copy">
     <span class="bh-sec-kicker">Afiliados \u00b7 HIDRA Security</span>
     <h1>Ganhe com o <em>HIDRA Security</em></h1>

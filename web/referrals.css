@@ -757,3 +757,11 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-hxb-edit>summary{cursor:pointer;margin-bottom:.6rem;color:#6ee7b7;font-weight:800}
 /* 6 abas no celular (dono, 16 Dez 2026: + HIDRA Security): letra menor e nome quebrando em 2 linhas. */
 @media (max-width:520px){.bh-aff-dock .bh-aff-tab{min-width:0;flex:1 1 0;padding:8px 2px;font-size:.58rem;letter-spacing:-.01em}.bh-aff-dock .bh-aff-tab span{text-align:center;line-height:1.15;overflow-wrap:anywhere}}
+/* Voltar para /afiliados (dono, 16 Dez 2026) e a tela do HIDRA Security em roxo (mesma do Optimizer). */
+.bh-aff-back{display:inline-flex;align-items:center;gap:.45rem;margin:0 0 1rem;padding:.45rem .95rem .45rem .7rem;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#e4e4e7;font-weight:800;font-size:.85rem;text-decoration:none}
+.bh-aff-back span{font-size:1.25rem;line-height:1;margin-top:-2px}
+.bh-aff-back:hover{background:rgba(255,255,255,.09);color:#fff}
+.bh-aff-back:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
+.bh-aff.is-sec .bh-wrap{filter:hue-rotate(112deg)}
+.bh-aff.is-sec img{filter:hue-rotate(-112deg)}
+.bh-aff.is-sec .bh-aff-glow{filter:hue-rotate(112deg)}
