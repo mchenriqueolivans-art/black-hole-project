@@ -203,6 +203,13 @@ async function handleControle(req,res,u,session){
   const view=require("../../web/components/hidra-painel");
   if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/hidra/controle"));return true;}
   const acc=await P.acesso(session.userId);
+  // Pergunta do launcher (16 Dez 2026), igual à do Optimizer: 200 = tem o painel; sem acesso volta para a venda.
+  // Sem acesso, o launcher mostra a tela dele (modelo padrão), não a página do site.
+  if(u.pathname==="/hidra/controle/acesso"){
+    if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
+    if(!acc.ok){redirect(res,"/security#planos");return true;}
+    send(res,200,"ok",undefined,{"Cache-Control":"no-store"});return true;
+  }
   if(!acc.ok){
     if(req.method!=="GET"||u.pathname!=="/hidra/controle"){errorPage(res,403,"Você não tem acesso ao Hidra Controle.");return true;}
 
@@ -286,7 +293,7 @@ async function usarCodigo(userId,raw){
 /** /hidra e ações do jogador. O portão do site já exigiu sessão. */
 async function handleMember(req,res,u,session){
   const p=u.pathname;
-  if(p==="/hidra/controle"||p==="/hidra/controle/acao"||p.startsWith("/hidra/controle/tela/"))return handleControle(req,res,u,session);
+  if(p==="/hidra/controle"||p==="/hidra/controle/acao"||p==="/hidra/controle/acesso"||p.startsWith("/hidra/controle/tela/"))return handleControle(req,res,u,session);
   // Launcher com o anti-cheat já instalado (16 Dez 2026): só ativa o código do campeonato, sem baixar de novo.
   // Cabeçalho próprio (navegador de outro site não consegue mandar sem CORS) e nunca pedido de outro site.
   if(p==="/hidra/ativar-codigo"){

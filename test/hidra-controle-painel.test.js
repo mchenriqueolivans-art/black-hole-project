@@ -153,3 +153,18 @@ test("telas: depois de 24 h da entrada ou com o jogador banido do campeonato, o 
   assert.equal(P.telaPermitida(DONO,ok),false);
   P.desbanir(DONO,sala,J2);
 });
+
+test("launcher pergunta o acesso: 200 com o painel, sem acesso vai para a venda, sem login para o /entrar",async()=>{
+  const {handleMember}=require("../src/routes/hidra");
+  const call=async(session,method="HEAD")=>{
+    const res={status:0,headers:{},writeHead(c,h){this.status=c;Object.assign(this.headers,h||{});},setHeader(k,v){this.headers[k]=v;},end(){},getHeader(k){return this.headers[k];}};
+    const req={method,headers:{},url:"/hidra/controle/acesso",socket:{}};
+    await handleMember(req,res,new URL("http://x/hidra/controle/acesso"),session);
+    return res;
+  };
+  assert.equal((await call({userId:DONO,csrf:"a".repeat(64)})).status,200);
+  const r=await call({userId:J1,csrf:"a".repeat(64)});
+  assert.equal(r.status,302);assert.match(String(r.headers.Location||r.headers.location),/\/security/);
+  const n=await call(null);
+  assert.equal(n.status,302);assert.match(String(n.headers.Location||n.headers.location),/\/entrar/);
+});
