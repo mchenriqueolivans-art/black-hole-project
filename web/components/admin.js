@@ -59,6 +59,8 @@ const NAV_PAINEL=[
   ["home","Administração","/admin",ICONS.home],
   ["shop","Loja","/admin/loja",ICONS.shop],
   ["hermes","Optimizer","/admin/hermes",'<path d="M13 3 5 13.5h6L10.5 21 19 10h-6z"/>'],
+  // HIDRA Security (dono, 16 Dez 2026): quem tem o Hidra Controle e dias grátis, igual ao Optimizer.
+  ["security","Security","/admin/security",'<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z"/>'],
   ["verified","Verificados","/admin/verificados",ICONS.verified],
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
   ["reports","Denúncias","/admin/denuncias",'<path d="M5 21V4.5"/><path d="M5 5h11.5l-2 3.8 2 3.7H5"/>'],

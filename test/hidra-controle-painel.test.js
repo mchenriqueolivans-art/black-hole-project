@@ -168,3 +168,26 @@ test("launcher pergunta o acesso: 200 com o painel, sem acesso vai para a venda,
   const n=await call(null);
   assert.equal(n.status,302);assert.match(String(n.headers.Location||n.headers.location),/\/entrar/);
 });
+
+test("dias grátis do HIDRA Security (painel da organização): libera, soma, tira e aparece na lista",async()=>{
+  const C="960000000000000021";
+  community.syncDiscordProfile({id:C,username:"cortesia",global_name:"Conta <i>Cortesia</i>"});
+  assert.equal((await P.acesso(C)).ok,false);
+  const now=Date.now();
+  const ate=P.darDias(C,7,STAFF,now);
+  assert.ok(Math.abs(ate-(now+7*86400000))<1000);
+  assert.equal((await P.acesso(C)).ok,true);
+  assert.ok(P.darDias(C,3,STAFF,now)>=ate+3*86400000-1000,"soma ao que já tem");
+  assert.throws(()=>P.darDias(C,0,STAFF),/1 a 3650/);
+  assert.throws(()=>P.darDias("abc",5,STAFF),/inválido/);
+  const linha=P.contasAdmin({q:"cortesia"}).find(r=>r.id===C);
+  assert.ok(linha&&linha.ativo&&linha.cortesia>now);
+  const html=require("../web/components/admin-security").page({userId:STAFF,csrf:"a".repeat(64),isAdmin:true},{q:"cortesia"});
+  assert.match(html,/Liberar dias grátis/);assert.match(html,/960000000000000021/);
+  assert.doesNotMatch(html,/<i>Cortesia<\/i>/,"nome escapado");
+  P.tirarDias(C,STAFF);
+  assert.equal((await P.acesso(C)).ok,false);
+  // Quem comprou o vitalício não recebe dias (já é pra sempre).
+  pagar(C,P.SLUG_VIDA,sql(now));
+  assert.throws(()=>P.darDias(C,7,STAFF),/vitalício/);
+});

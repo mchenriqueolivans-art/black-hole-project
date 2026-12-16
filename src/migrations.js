@@ -1487,6 +1487,17 @@ const MIGRATIONS=Object.freeze([
         motivo TEXT NOT NULL DEFAULT '',
         PRIMARY KEY(sala_id,discord_id)
       );`)
+  },
+  {
+    version:69,
+    name:"hidra_controle_cortesia",
+    // Dias gr\u00e1tis do HIDRA Security dados pela organiza\u00e7\u00e3o (dono, 16 Dez 2026: "igual otimizador").
+    up:db=>db.exec(`CREATE TABLE hidra_controle_cortesia (
+        discord_id TEXT PRIMARY KEY,
+        ate INTEGER NOT NULL,
+        dado_por TEXT NOT NULL,
+        atualizado_em INTEGER NOT NULL
+      );`)
   }
 ]);
 

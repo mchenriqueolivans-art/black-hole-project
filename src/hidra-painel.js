@@ -73,7 +73,49 @@ function assinaturaAte(discordId){
   for(const r of rows){const t=paidMs(r.paid_at);if(t)end=Math.max(end,t)+DAYS*DAY;}
   // Vital\u00edcio (dono, 16 Dez 2026): uma compra paga libera para sempre.
   if(store.row(`SELECT 1 x FROM orders o JOIN products p ON p.id=o.product_id WHERE o.discord_id=? AND p.slug=? AND o.status='paid'`,String(discordId),SLUG_VIDA))return VIDA;
-  return end;
+  // Dias grátis dados pela organização (/admin/security): somam com o que a conta já tem.
+  return Math.max(end,cortesiaAte(discordId));
+}
+const cortesiaAte=id=>Number(store.row("SELECT ate FROM hidra_controle_cortesia WHERE discord_id=?",String(id))?.ate||0);
+
+// ---- dias grátis (painel da organização, igual ao Optimizer) ------------------------------------------------
+/** Soma dias ao acesso da conta (a partir de hoje ou do fim do que ela já tem). */
+function darDias(discordId,dias,actor,now=Date.now()){
+  const id=String(discordId||""),n=Math.trunc(Number(dias));
+  if(!ID.test(id))fail("ID do Discord inválido.");
+  if(!(n>=1&&n<=3650))fail("Escolha de 1 a 3650 dias.");
+  const atual=assinaturaAte(id);
+  if(atual>=VIDA)fail("Essa conta já tem o vitalício.");
+  const ate=Math.max(atual,now)+n*DAY;
+  store.run(`INSERT INTO hidra_controle_cortesia(discord_id,ate,dado_por,atualizado_em) VALUES(?,?,?,?)
+    ON CONFLICT(discord_id) DO UPDATE SET ate=excluded.ate,dado_por=excluded.dado_por,atualizado_em=excluded.atualizado_em`,id,ate,String(actor||""),now);
+  store.audit("hidra.controle.dias",id,String(actor||"staff"),JSON.stringify({dias:n,ate}));
+  return ate;
+}
+/** Tira só os dias dados pela organização (o que a conta comprou continua). */
+function tirarDias(discordId,actor){
+  const id=String(discordId||"");
+  if(!ID.test(id))fail("ID do Discord inválido.");
+  store.run("DELETE FROM hidra_controle_cortesia WHERE discord_id=?",id);
+  store.audit("hidra.controle.tirar-dias",id,String(actor||"staff"),"");
+  return true;
+}
+/** Contas com compra paga ou dias dados, para o painel da organização. */
+function contasAdmin({q="",now=Date.now()}={}){
+  const ids=new Set([
+    ...store.all(`SELECT DISTINCT o.discord_id id FROM orders o JOIN products p ON p.id=o.product_id WHERE p.slug IN (?,?) AND o.status='paid'`,SLUG,SLUG_VIDA).map(r=>String(r.id)),
+    ...store.all("SELECT discord_id id FROM hidra_controle_cortesia").map(r=>String(r.id))]);
+  const term=String(q||"").trim().toLowerCase();
+  const out=[];
+  for(const id of ids){
+    const acc=store.row("SELECT * FROM user_accounts WHERE discord_id=?",id);
+    const nome=acc?.display_name||acc?.username||"Conta do Discord",usuario=acc?.username||"";
+    if(term&&!id.includes(term)&&!nome.toLowerCase().includes(term)&&!usuario.toLowerCase().includes(term))continue;
+    const ate=assinaturaAte(id);
+    out.push({id,nome,usuario,avatar:acc?require("./community").avatarUrl(acc):"",ate,ativo:ate>now,vitalicio:ate>=VIDA,cortesia:cortesiaAte(id)});
+  }
+  out.sort((a,b)=>Number(b.ativo)-Number(a.ativo)||b.ate-a.ate);
+  return out;
 }
 /** {ok, staff, ate}: staff = cargo/organização (todos os campeonatos); senão a assinatura em dia (só os dele). */
 async function acesso(discordId,now=Date.now()){
@@ -282,6 +324,7 @@ function desbanir(by,sala,discordId){
 }
 
 module.exports={SLUG,SLUG_VIDA,SLUGS,DAYS,CODIGO_MS,cargo,PainelError,temCargo,assinaturaAte,acesso,donoAtivo,
+  darDias,tirarDias,contasAdmin,
   salaAtiva,criarSala,encerrarSala,gerarCodigo,codigoNaTela,contagemCodigos,resgatarCodigo,normalizeCode,
   jogadores,resumo,telas,telaPermitida,banir,desbanir,banido,
   _teste:{cargo(fn){testeCargo=fn;cache.clear();},limpar(){ultimo.clear();}}};
