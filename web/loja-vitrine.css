@@ -564,3 +564,6 @@
 .bh-hx-head h2 em{font-style:normal;background:linear-gradient(90deg,#c4b5fd,#8b5cf6 50%,#e9d5ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(139,92,246,.6))}
 @media (max-width:640px){.bh-hx-head{flex-wrap:wrap;align-items:flex-start}}
 @media (max-width:640px){.bh-hx-head h2{font-size:1.55rem}}
+/* Botão da aba do HIDRA em verde (dono, 16 Dez 2026). */
+.bh-st-pane.is-hermes .bh-st-buy.bh-st-next{background:linear-gradient(135deg,#059669,#10b981 55%,#34d399);color:#03140c;box-shadow:0 12px 34px rgba(16,185,129,.45)}
+.bh-st-pane.is-hermes .bh-st-buy.bh-st-next:hover{box-shadow:0 16px 40px rgba(16,185,129,.6)}
