@@ -225,7 +225,7 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   // Aba HIDRA (dono, 14 Dez 2026): abre a página do HIDRA em /otimizador/afiliados em vez do painel simples.
   // Dono, 16 Dez 2026: "HIDRA Otimizador" para diferenciar do HIDRA Security (link para a p\u00e1gina roxa).
   const TABS=[["painel","Painel"],["hh","HIDRA Otimizador"],["sec","HIDRA Security"],["convite","Convite"],["movimentacoes","Movimentações"],["overlays","Overlays"]];
-  const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label],i)=>`<a href="${id==="hh"?"/otimizador/afiliados":id==="sec"?"/security/afiliados":"#"+id}" class="bh-aff-tab${i===0?" is-on":""}${id==="sec"?" is-sec":""}" ${id==="hh"||id==="sec"?`data-aff-go="${id}"`:`data-aff-tab="${id}"`}${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span></a>`).join("")}</nav>`;
+  const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label],i)=>`<a href="#${id}" class="bh-aff-tab${i===0?" is-on":""}${id==="sec"?" is-sec":""}" data-aff-tab="${id}"${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span></a>`).join("")}</nav>`;
 
   const parts=[["hh","HIDRA",hh.released],["conv","Convite",d.balance.earned],["wait","A liberar",hh.pending]];
   const total=parts.reduce((n,p)=>n+p[2],0);
@@ -333,7 +333,7 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   const hxChart=`<svg class="bh-hxa-chart" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Ganhos por dia nos \u00faltimos 30 dias"><defs><linearGradient id="hxa-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#047857"/></linearGradient></defs>${hxDays.map((d,i)=>{const v=hxByDay[d];const hgt=v?Math.max(4,Math.round(v/hxMax*84)):2;return `<rect x="${i*10+1.5}" y="${88-hgt}" width="7" height="${hgt}" rx="2" fill="${v?"url(#hxa-g)":"rgba(255,255,255,.08)"}"><title>${h(day(d))}: ${h(money(v))}</title></rect>`;}).join("")}</svg>`;
   const holder=String(account.display_name||account.username||"Afiliado").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().slice(0,22);
   const dragon=require("../../src/static-assets").assetUrl(sec?"images/hidra-ac-dragao.webp":"images/hermes-logo.webp");
-  const hidraSolo=`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="hxa-code-t">
+  const mkSolo=(hhLink,hhText,dragon)=>`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="hxa-code-t">
     <div class="bh-hxa">
       <div class="bh-hxa-left">
         <div class="bh-hxa-card" aria-labelledby="hxa-code-t">
@@ -376,6 +376,7 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
     </a>
     <p class="bh-hxa-foot"><button type="button" class="bh-aff-howbtn" data-bh-open="aff-hh-how"><span aria-hidden="true">?</span>Como funciona</button><a href="/otimizador/afiliados/termos">Termos do afiliado</a><a href="/afiliados">Hist\u00f3rico e saques em Meu perfil</a></p>
   </section>`;
+  const hidraSolo=mkSolo(hhLink,hhText,dragon);
   const welcome=flash==="hermes"&&hhAccepted?`<dialog class="bh-modal bh-aff-welcome" id="aff-bemvindo" aria-labelledby="aff-bv-t" data-aff-welcome data-lenis-prevent>
     <div class="bh-aff-bv">
       <div class="bh-aff-bv-confete" aria-hidden="true">${"<i></i>".repeat(18)}</div>
@@ -391,6 +392,25 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   const hhPanel=`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="aff-p2">
 ${hhAccepted?hhFull:hhGate}
     </section>`;
+  // Dono, 16 Dez 2026: tudo na mesma p\u00e1gina; HIDRA Otimizador e HIDRA Security viram abas da barra lateral.
+  const hidraTabs=()=>{
+    const {assetUrl}=require("../../src/static-assets");
+    const lO=`${base}/hh/${hh.code}`,lS=lO+"?ir=security";
+    const tO=`Uso o HIDRA Optimizer no meu PC. Com o meu c\u00f3digo ${hh.code} voc\u00ea ganha desconto: ${lO}`;
+    const tS=`Anti-cheat para o seu campeonato: HIDRA Security. Com o meu c\u00f3digo ${hh.code} voc\u00ea ganha desconto: ${lS}`;
+    const join='<button type="button" class="bh-aff-hero-btn" data-bh-open="aff-termos">Aceitar e virar afiliado</button>';
+    const perks=tone=>require("./aff-perks").perksHtml({rate:"at\u00e9 20%",tone});
+    const opt=hhAccepted?mkSolo(lO,tO,assetUrl("images/hermes-logo.webp")).replace('class="bh-aff-panel"','class="bh-aff-panel bh-aff-hx"')
+      :`<section class="bh-aff-panel bh-aff-hx" id="hh" data-aff-panel aria-label="HIDRA Otimizador">${hidraHero(join)}${perks("verde")}</section>`;
+    const secHtml=hhAccepted?mkSolo(lS,tS,assetUrl("images/hidra-ac-dragao.webp"))
+      .replace('class="bh-aff-panel" id="hh"','class="bh-aff-panel bh-aff-hx bh-aff-secp" id="sec"').split("hxa-code-t").join("hxa-code-ts")
+      .split("aff-hh-link").join("aff-sec-link").split('data-aff-text="hh"').join('data-aff-text="sec"').split('data-aff-wa="hh"').join('data-aff-wa="sec"')
+      .split('id="hxa-g"').join('id="hxa-gs"').split("url(#hxa-g)").join("url(#hxa-gs)")
+      :`<section class="bh-aff-panel bh-aff-secp" id="sec" data-aff-panel aria-label="HIDRA Security">
+      <div class="bh-aff-secpitch"><img src="${h(assetUrl("images/hidra-ac-dragao.webp"))}" alt="" width="120" height="120"><div><span class="bh-aff-eyebrow">HIDRA Security</span><h2>Venda o anti-cheat para organizadores de campeonato</h2><p>O mesmo c\u00f3digo do HIDRA Optimizer. Quem compra ganha 5% de desconto e voc\u00ea ganha at\u00e9 20%.</p>${join}<a class="bh-aff-ghost" href="/security">Ver a p\u00e1gina do Security</a></div></div>
+      ${perks("roxo")}</section>`;
+    return opt+secHtml;
+  };
   const back=`<a class="bh-aff-back" href="/afiliados"><span aria-hidden="true">\u2039</span>Voltar para Afiliados</a>`;
   const body=solo?`<div class="bh-aff is-hidra${sec?" is-sec":""}" data-aff>
   <div class="bh-aff-glow" aria-hidden="true"></div>
@@ -450,7 +470,7 @@ ${hhAccepted?hhFull:hhGate}
       </section>
     </section>
 
-    ${hhPanel}
+    ${hidraTabs()}
 
     <section class="bh-aff-panel" id="overlays" data-aff-panel aria-label="Overlays">${overlaysPanel}</section>
 

@@ -773,3 +773,26 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-aff-back:hover{background:#e9e9ef;color:#0b0b0f;transform:translateY(-1px)}
 .bh-aff .bh-aff-back,.bh-sec .bh-aff-back,a.bh-aff-back{color:#0b0b0f;-webkit-text-fill-color:#0b0b0f}
 .bh-aff a.bh-aff-back:hover,.bh-sec a.bh-aff-back:hover{color:#0b0b0f;-webkit-text-fill-color:#0b0b0f}
+/* Dono, 16 Dez 2026: tudo em /afiliados. HIDRA Otimizador e HIDRA Security viram abas; barra lateral \u00e0 esquerda. */
+.bh-aff-hx .bh-aff-eyebrow{color:#34d399}
+.bh-aff-hx .bh-aff-cta{background:#10b981;border-color:#10b981;color:#04130d}
+.bh-aff-hx .bh-aff-cta:hover{background:#34d399}
+.bh-aff-hx .bh-aff-wallet{background:linear-gradient(140deg,rgba(5,150,105,.55),rgba(6,78,59,.5) 55%,rgba(2,20,14,.6));border-color:rgba(110,231,183,.35)}
+.bh-aff-hx .bh-aff-link input{color:#a7f3d0}
+.bh-aff-hx .bh-aff-copy{background:#10b981;color:#04130d}
+.bh-aff-hx .bh-aff-copy:hover{background:#34d399}
+.bh-aff-hx .bh-aff-howbtn{border-color:rgba(52,211,153,.35);background:rgba(16,185,129,.1)}
+.bh-aff-hx .bh-aff-howbtn:hover{background:rgba(16,185,129,.25);border-color:#34d399}
+.bh-aff-hx .bh-aff-howbtn>span{background:rgba(52,211,153,.3)}
+.bh-aff-secp>.bh-hxa,.bh-aff-secp>.bh-hxa-bio,.bh-aff-secp>.bh-hxa-foot,.bh-aff-secp>.bh-aff-perks{filter:hue-rotate(112deg)}
+.bh-aff-secp>.bh-hxa img,.bh-aff-secp>.bh-hxa-bio img{filter:hue-rotate(-112deg)}
+.bh-aff-secpitch{display:flex;gap:1.4rem;align-items:center;padding:1.6rem;border-radius:22px;border:1px solid rgba(167,139,250,.3);background:radial-gradient(80% 120% at 0% 0%,rgba(139,92,246,.25),transparent 70%),#0e0a1a}
+.bh-aff-secpitch h2{margin:.3rem 0 .5rem;font-size:clamp(1.3rem,2.4vw,1.8rem)}
+.bh-aff-secpitch p{margin:0 0 1rem;color:#c4b5fd}
+.bh-aff-secpitch .bh-aff-ghost{margin-left:.6rem}
+@media (max-width:700px){.bh-aff-secpitch{flex-direction:column;align-items:flex-start}}
+@media (min-width:1000px){
+  body .bh-aff.has-dock .bh-aff-dock{left:max(18px,calc((100vw - 1120px)/2 - 240px));top:96px;bottom:auto;transform:none;flex-direction:column;align-items:stretch;width:210px;gap:4px;padding:10px;border-radius:22px}
+  body .bh-aff.has-dock .bh-aff-tab{flex-direction:row;justify-content:flex-start;gap:.7rem;min-width:0;width:100%;padding:12px 14px;font-size:.88rem;text-align:left}
+  body .bh-aff.has-dock>.bh-wrap{padding-left:0;margin-left:max(250px,calc((100vw - 1120px)/2));width:min(1120px,calc(100vw - 280px));max-width:none}
+}

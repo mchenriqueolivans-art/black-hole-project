@@ -202,6 +202,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/hidra-ac-dragao.webp":"image/webp",
   "security.css":CSS,
   "aff-perks.css":CSS,
+  "pay-handoff.css":CSS,
   // Arte dos módulos Campeonatos e Guildas (mesma em todos os jogos; dono, 2026-12-11).
   "images/modulo-campeonatos.webp":"image/webp",
   "images/modulo-guildas.webp":"image/webp",

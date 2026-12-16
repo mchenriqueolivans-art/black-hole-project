@@ -210,14 +210,17 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
     const html=await r.text();
     assert.match(html,/<title>BLACK HOLE<\/title>/);
     assert.match(html,/<nav class="bh-aff-dock"/);
-    assert.match(html,/href="\/otimizador\/afiliados" class="bh-aff-tab" data-aff-go="hh"/,"aba HIDRA abre a página do HIDRA");
+    // Dono, 16 Dez 2026: HIDRA Otimizador e HIDRA Security viram abas da pr\u00f3pria /afiliados.
+    assert.match(html,/href="#hh" class="bh-aff-tab" data-aff-tab="hh"/,"aba HIDRA Otimizador fica na mesma p\u00e1gina");
+    assert.match(html,/href="#sec" class="bh-aff-tab is-sec" data-aff-tab="sec"/,"aba HIDRA Security fica na mesma p\u00e1gina");
+    assert.match(html,/class="bh-aff-panel bh-aff-hx bh-aff-secp" id="sec" data-aff-panel/,"painel do HIDRA Security existe");
     for(const id of ["painel","convite","overlays","movimentacoes"])assert.match(html,new RegExp(`href="#${id}"[^>]*data-aff-tab="${id}"`));
     for(const id of ["painel","hh","convite","overlays","movimentacoes"]){
-      assert.match(html,new RegExp(`<section class="bh-aff-panel" id="${id}"`));
+      assert.match(html,new RegExp(`<section class="bh-aff-panel(?: bh-aff-hx)?" id="${id}"`));
     }
     assert.match(html,/\/hh\/painel\.top/);
     assert.match(html,/@painel\.top/);
-    assert.equal((html.match(/class="bh-aff-howbtn" data-bh-open="aff-(?:hh-how|how-\d+)"/g)||[]).length,4,"Como funciona abre janela");
+    assert.equal((html.match(/class="bh-aff-howbtn" data-bh-open="aff-(?:hh-how|how-\d+)"/g)||[]).length,5,"Como funciona abre janela (a aba do Security tamb\u00e9m tem)");
     assert.match(html,/R\$\s?6,57<\/span><span class="bh-aff-mask"[^>]*>R\$ ••••<\/span><\/span> a liberar/);
     assert.match(html,/comprou o HIDRA/);
     assert.doesNotMatch(html,/data-aff-tab="configurar"/,"Configurar saiu da dock");

@@ -35,9 +35,8 @@ const htmlType="text/html; charset=utf-8";
 function payHandoff(send,res,url,where){
   const {html:h}=require("./security");
   const safe=h(String(url));
-  const body=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${safe}"><title>BLACK HOLE</title></head>
-<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#07050f;color:#e9e3ff;font:16px system-ui,sans-serif;text-align:center">
-<main><p>Indo para o ${h(where)}…</p><p><a href="${safe}" style="color:#c4b5fd">Clique aqui se não abrir sozinho</a></p></main></body></html>`;
+  const body=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${safe}"><title>BLACK HOLE</title><link rel="stylesheet" href="${h(require("./static-assets").assetUrl("pay-handoff.css"))}"></head>
+<body><main><span class="bh-ph-spin" aria-hidden="true"></span><p>Indo para o ${h(where)}…</p><p><a href="${safe}">Clique aqui se não abrir sozinho</a></p></main></body></html>`;
   send(res,200,body,htmlType,{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});
 }
 const UPLOAD_BUSY="Já há um envio de imagem em andamento. Aguarde terminar.";
@@ -535,6 +534,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         send(res,200,require("../web/components/hidra-bio").hidraBioPage(session,{saved:u.searchParams.get("salvo")==="1"}));return true;
       }
       if(path==="/otimizador/afiliados") {
+        // Dono, 16 Dez 2026: quem j\u00e1 \u00e9 afiliado usa tudo em /afiliados (aba HIDRA Otimizador).
+        if(!u.search&&require("./afiliados-hh").termsAccepted(session.userId)){redirect(res,"/afiliados#hh");return true;}
         send(res,200,require("../web/components/referrals").referralsPage(session,{flash:u.searchParams.get("hermes")==="ok"?"hermes":u.searchParams.get("bio")==="ok"?"bio":"",only:"hh",openTerms:u.searchParams.get("termos")==="1"}));return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
@@ -765,7 +766,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const solo=form.get("volta")==="hidra",sec=form.get("volta")==="security";
         if(form.get("aceito")!=="sim"){redirect(res,sec?"/security/afiliados":solo?"/otimizador/afiliados":"/afiliados#hh");return true;}
         require("./afiliados-hh").acceptTerms(session.userId);
-        redirect(res,sec?"/security/afiliados?ok=1":solo?"/otimizador/afiliados?hermes=ok":"/afiliados?hermes=ok#hh");return true;
+        redirect(res,sec?"/afiliados#sec":solo?"/otimizador/afiliados?hermes=ok":"/afiliados?hermes=ok#hh");return true;
       }
       if(path==="/afiliados/saque") {
         try{require("./wallet").requireMove(session.userId);referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}

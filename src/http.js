@@ -118,7 +118,7 @@ async function route(req,res,u,current) {
   if((method==="GET"||method==="HEAD")&&(u.pathname==="/security"||u.pathname==="/security/afiliados")){
     const sec=require("../web/components/security");
     // Quem j\u00e1 \u00e9 afiliado v\u00ea a mesma tela do Optimizer (cart\u00e3o, link, ganhos), em roxo (dono, 16 Dez 2026).
-    if(u.pathname==="/security/afiliados"&&current&&require("./afiliados-hh").termsAccepted(current.userId))return send(res,200,require("../web/components/referrals").referralsPage(current,{only:"sec"}));
+    if(u.pathname==="/security/afiliados"&&current&&require("./afiliados-hh").termsAccepted(current.userId)){res.writeHead(302,{Location:"/afiliados#sec"});return res.end();}
     return send(res,200,u.pathname==="/security"?sec.landingPage():sec.affiliatesPage(current));}
   // Termos de Uso e Privacidade do HIDRA Security (botão TERMOS do launcher, 16 Dez 2026), aberto a visitantes.
   if((method==="GET"||method==="HEAD")&&u.pathname==="/hidra/termos")return send(res,200,require("../web/components/security-termos").termsPage());
