@@ -524,9 +524,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Aba GUILDA do launcher (15 Dez 2026): só a guilda e o chat dela, sem o topo do site.
       if(path==="/launcher/guilda") {send(res,200,require("../web/components/launcher-guilda").launcherGuildPage(session,u.searchParams.get("g")));return true;}
       if(path==="/afiliados") {
-        const flash=u.searchParams.get("saque")==="pedido"?"ok":u.searchParams.get("hermes")==="ok"?"hermes":"";
-        const error=flashText("saque",u.searchParams.get("erro"));
-        send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error}));return true;
+        const q=u.searchParams;
+        const flash=q.get("saque")==="pedido"?"ok":q.get("hermes")==="ok"?"hermes":q.get("bio")==="ok"?"bio":"";
+        const error=flashText("saque",q.get("erro"));
+        send(res,200,require("../web/components/referrals").referralsPage(session,{flash,error,openTerms:q.get("termos")==="1"}));return true;
       }
       // Crie sua bio (dono, 13 Dez 2026): só para quem já aceitou os termos do afiliado HIDRA.
       if(path==="/otimizador/afiliados/bio") {
@@ -534,9 +535,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         send(res,200,require("../web/components/hidra-bio").hidraBioPage(session,{saved:u.searchParams.get("salvo")==="1"}));return true;
       }
       if(path==="/otimizador/afiliados") {
-        // Dono, 16 Dez 2026: quem j\u00e1 \u00e9 afiliado usa tudo em /afiliados (aba HIDRA Otimizador).
-        if(!u.search&&require("./afiliados-hh").termsAccepted(session.userId)){redirect(res,"/afiliados#hh");return true;}
-        send(res,200,require("../web/components/referrals").referralsPage(session,{flash:u.searchParams.get("hermes")==="ok"?"hermes":u.searchParams.get("bio")==="ok"?"bio":"",only:"hh",openTerms:u.searchParams.get("termos")==="1"}));return true;
+        // Dono, 16 Dez 2026: tudo em /afiliados (aba HIDRA Otimizador); o endere\u00e7o antigo s\u00f3 leva para l\u00e1.
+        const q=u.searchParams;
+        const keep=q.get("termos")==="1"?"?termos=1":q.get("hermes")==="ok"?"?hermes=ok":q.get("bio")==="ok"?"?bio=ok":"";
+        redirect(res,"/afiliados"+keep+"#hh");return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       // Checkout (dono, 2026-12-06): a loja escolhe o plano e manda pra cá; pagar continua em /loja/carteira e /loja/comprar.
@@ -763,10 +765,10 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         return true;
       }
       if(path==="/afiliados/hermes/aceitar") {
-        const solo=form.get("volta")==="hidra",sec=form.get("volta")==="security";
-        if(form.get("aceito")!=="sim"){redirect(res,sec?"/security/afiliados":solo?"/otimizador/afiliados":"/afiliados#hh");return true;}
+        const sec=form.get("volta")==="security";
+        if(form.get("aceito")!=="sim"){redirect(res,sec?"/security/afiliados":"/afiliados#hh");return true;}
         require("./afiliados-hh").acceptTerms(session.userId);
-        redirect(res,sec?"/afiliados#sec":solo?"/otimizador/afiliados?hermes=ok":"/afiliados?hermes=ok#hh");return true;
+        redirect(res,sec?"/afiliados#sec":"/afiliados?hermes=ok#hh");return true;
       }
       if(path==="/afiliados/saque") {
         try{require("./wallet").requireMove(session.userId);referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}

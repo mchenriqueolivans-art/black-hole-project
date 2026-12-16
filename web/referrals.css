@@ -230,10 +230,7 @@
 .bh-aff-how p{margin:.6rem 0 0;color:var(--bh-violet-mute);font-size:.88rem;line-height:1.5}
 .bh-aff-stats--4{grid-template-columns:repeat(2,minmax(0,1fr))}
 .bh-aff-pending{color:#c4b5fd}
-.bh-aff-codebig{display:block;margin:.7rem 0 .2rem;font-size:clamp(1.7rem,1.2rem + 1.8vw,2.4rem);font-weight:900;font-stretch:112%;line-height:1.1;word-break:break-all}
-.bh-aff-code .bh-aff-link{margin-top:1rem}
-.bh-aff-code .bh-aff-shares{margin-top:.8rem}
-.bh-aff-direct{display:grid;gap:.5rem;margin-top:1rem}
+
 .bh-aff-config{display:grid;gap:1rem;max-width:40rem}
 .bh-aff-config h2{margin:0}
 .bh-aff-set{display:grid;gap:.35rem}
@@ -248,7 +245,7 @@
 }
 @media (prefers-reduced-motion:reduce){.bh-aff-tab{transition:none}}
 .bh-aff-config h2{font-size:1.25rem;font-stretch:normal;line-height:1.2}
-.bh-aff-codebig{font-size:clamp(1.4rem,1.1rem + 1.2vw,2rem);word-break:normal;overflow-wrap:anywhere}
+
 .bh-aff-panel>*,.bh-aff-grid>*{min-width:0}
 /* O balão do chat sobe para não cobrir a dock. */
 body:has(.bh-aff-dock) .bh-chat-bubble{bottom:calc(5.6rem + env(safe-area-inset-bottom))}
@@ -405,17 +402,7 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-aff-terms li+li{margin-top:.35rem}
 .bh-aff-check{display:flex;align-items:center;gap:.6rem;font-weight:700;cursor:pointer}
 .bh-aff-check input{width:1.1rem;height:1.1rem;accent-color:#8b5cf6}
-.bh-aff-join{display:flex;flex-direction:column;gap:.9rem}
-.bh-aff-join-title{margin:0;font-size:clamp(1.3rem,1rem + 1vw,1.65rem);line-height:1.15}
-.bh-aff-join-lead{margin:0;color:#e9e4ff;font-size:.92rem;line-height:1.5}
-.bh-aff-join .bh-aff-cta{align-self:flex-start}
-.bh-aff-asks{display:flex;flex-wrap:wrap;gap:.45rem}
-.bh-aff-perklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1.4rem;margin:0 0 1rem;padding:0;list-style:none}
-.bh-aff-perklist li{display:flex;align-items:center;gap:.75rem}
-.bh-aff-perklist span{display:flex;flex-direction:column}
-.bh-aff-perklist b{font-size:.9rem}
-.bh-aff-perklist small{font-size:.74rem;color:var(--bh-violet-mute)}
-.bh-aff-perklist .bh-aff-sic{font-style:normal;font-weight:900;font-size:.9rem}
+
 .bh-aff-sic.is-a{--c:#4ade80}.bh-aff-sic.is-b{--c:#a78bfa}.bh-aff-sic.is-c{--c:#facc15}.bh-aff-sic.is-d{--c:#67e8f9}
 /* Overlays */
 .bh-aff-ovl{display:flex;flex-direction:column;gap:1.2rem}
@@ -433,17 +420,17 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 /* Movimentações: exemplos */
 .bh-aff-list--example .bh-aff-row{opacity:.55;position:relative}
 .bh-aff-extag{position:absolute;right:.6rem;top:.35rem;font-style:normal;font-size:.58rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#a78bfa}
-@media (max-width:860px){.bh-aff-ovl-list,.bh-aff-perklist{grid-template-columns:1fr}}
+@media (max-width:860px){.bh-aff-ovl-list{grid-template-columns:1fr}}
 @media (max-width:760px){.bh-aff-tab span{font-size:.6rem}}
 .bh-modal.bh-aff-info{padding:0;border-radius:1.25rem;border:1px solid rgba(167,139,250,.35);color:#fff;
   background:linear-gradient(160deg,#1d1238,#0d0a18 60%);box-shadow:0 40px 100px -30px rgba(124,58,237,.6)}
 .bh-aff-info .bh-aff-form{padding:1.5rem 1.6rem 1.6rem}
 .bh-aff-info h2,.bh .bh-aff-info h2{margin:0 0 .8rem;font-size:1.3rem;line-height:1.2;font-stretch:normal}
 .bh-aff-info .bh-aff-x{top:-.2rem;right:-.3rem}
-.bh-aff .bh-aff-join-title,.bh .bh-aff-join-title{font-size:clamp(1.3rem,1rem + .9vw,1.6rem);font-stretch:normal;line-height:1.2}
+
 .bh-aff a.bh-aff-cta{color:#1a0f33;text-decoration:none}
 .bh-aff-feed>.bh-aff-howbtn{margin:.8rem 1.3rem 1rem}
-.bh-aff-asks .bh-aff-howbtn{margin:0}
+
 /* 2026-12-07 (dono): Como funciona com respiro, FAQ dentro da janela, cartão do convite sem esticar, R$ centralizado. */
 .bh-aff-card>.bh-aff-howbtn,.bh-aff-stats+.bh-aff-howbtn{margin-top:1.1rem}
 .bh-aff-leg>.bh-aff-depico{display:grid;place-items:center;line-height:1;text-align:center;font-size:.58rem}
@@ -760,19 +747,9 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-hxb-pv-list li.is-hidra.is-sec{border-color:#a78bfa;background:linear-gradient(135deg,#8b5cf6,#5b21b6);color:#fff;box-shadow:0 0 24px -6px rgba(167,139,250,.8)}
 .bh-hxb-fixed.is-sec{margin-top:.5rem;border-color:rgba(167,139,250,.5);background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(91,33,182,.12))}
 /* Voltar para /afiliados (dono, 16 Dez 2026) e a tela do HIDRA Security em roxo (mesma do Optimizer). */
-.bh-aff-back{display:inline-flex;align-items:center;gap:.45rem;margin:0 0 1rem;padding:.45rem .95rem .45rem .7rem;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#e4e4e7;font-weight:800;font-size:.85rem;text-decoration:none}
-.bh-aff-back span{font-size:1.25rem;line-height:1;margin-top:-2px}
-.bh-aff-back:hover{background:rgba(255,255,255,.09);color:#fff}
-.bh-aff-back:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
-.bh-aff.is-sec .bh-wrap{filter:hue-rotate(112deg)}
-.bh-aff.is-sec img{filter:hue-rotate(-112deg)}
-.bh-aff.is-sec .bh-aff-glow{filter:hue-rotate(112deg)}
+
 /* Voltar como bot\u00e3o de verdade (dono, 16 Dez 2026: "nem bot\u00e3o isso \u00e9"). */
-.bh-aff-back{min-height:44px;padding:.6rem 1.3rem .6rem 1rem;border:0;background:#fff;color:#0b0b0f;font-size:.95rem;font-weight:900;box-shadow:0 8px 26px rgba(255,255,255,.18)}
-.bh-aff-back span{font-size:1.5rem}
-.bh-aff-back:hover{background:#e9e9ef;color:#0b0b0f;transform:translateY(-1px)}
-.bh-aff .bh-aff-back,.bh-sec .bh-aff-back,a.bh-aff-back{color:#0b0b0f;-webkit-text-fill-color:#0b0b0f}
-.bh-aff a.bh-aff-back:hover,.bh-sec a.bh-aff-back:hover{color:#0b0b0f;-webkit-text-fill-color:#0b0b0f}
+
 /* Dono, 16 Dez 2026: tudo em /afiliados. HIDRA Otimizador e HIDRA Security viram abas da barra de baixo. */
 .bh-aff-hx .bh-aff-eyebrow{color:#34d399}
 .bh-aff-hx .bh-aff-cta{background:#10b981;border-color:#10b981;color:#04130d}

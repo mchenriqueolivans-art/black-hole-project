@@ -103,10 +103,8 @@ function hidraAffVisitor(){
     brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:require("../../src/static-assets").assetUrl("images/hermes-logo.webp")}});
 }
 
-// only:"hh" (dono, 13 Dez 2026): aba separada /otimizador/afiliados s\u00f3 com o HIDRA Optimizer, topo do HIDRA.
-function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
-  // only:"sec" (dono, 16 Dez 2026): a mesma tela do HIDRA Optimizer para o HIDRA Security, em roxo, com o link ?ir=security.
-  const sec=only==="sec",solo=only==="hh"||sec;
+// Tudo numa p\u00e1gina s\u00f3 (dono, 16 Dez 2026): HIDRA Otimizador e HIDRA Security s\u00e3o abas de /afiliados.
+function referralsPage(session,{flash="",error="",openTerms=false}={}){
   const d=referrals.dashboard(session.userId);
   const account=community.account(session.userId)||{};
   // Afiliados HH (Hermes + Hidra, 2026-12-06): código @discord, comissão a liberar e liberada.
@@ -200,8 +198,8 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
     // Overlays da live (OBS): telas e cartão com o QR do convite.
     live:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m10 8 4 2-4 2z" fill="currentColor"/></svg>'};
 
-  const hhLink=`${base}/hh/${hh.code}${sec?"?ir=security":""}`;
-  const hhText=sec?`Anti-cheat para o seu campeonato: HIDRA Security. Com o meu código ${hh.code} você ganha desconto: ${hhLink}`:`Uso o HIDRA Optimizer no meu PC. Com o meu código ${hh.code} você ganha desconto: ${hhLink}`;
+  const hhLink=`${base}/hh/${hh.code}`;
+  const hhText=`Uso o HIDRA Optimizer no meu PC. Com o meu código ${hh.code} você ganha desconto: ${hhLink}`;
   const cpf=referrals.boundCpf(session.userId);
   const cpfMasked=cpf?`${cpf.slice(0,3)}.***.***-${cpf.slice(9)}`:"";
   // "Como funciona" e as dúvidas abrem uma janela na frente da tela; fecha no X ou clicando fora (dono, 2026-12-07).
@@ -245,31 +243,10 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   const rate=p15?p15.rate:20;
   const planRows=`<table class="bh-aff-plans"><thead><tr><th>Plano</th><th>Preço</th><th>Com o seu código</th><th>Você ganha</th></tr></thead><tbody>${plans.map(x=>`<tr><th>${h(x.name)}</th><td>${h(money(x.price))}</td><td>${h(money(x.paid))}</td><td><b>${h(money(x.commission))}</b></td></tr>`).join("")}</tbody></table>`;
   const ganhoHtml=`<p>Você ganha <b>${rate}% do valor pago</b> em cada compra feita com o seu código. Quem compra com o código ganha um desconto, e os ${rate}% são sobre o valor já com desconto.</p>${planRows}<p>Na 1ª compra de cada pessoa você ganha também <b>+${HH.BONUS_DAYS} dias de HIDRA</b>.</p>`;
-  const qGanho=ask("Quanto eu ganho?","Quanto você ganha por venda",ganhoHtml);
   const quandoHtml=`<p>A comissão entra como <b>a liberar</b> e fica 7 dias esperando, que é o prazo de arrependimento da compra.</p><p>Depois dos 7 dias ela cai no seu saldo e você pode sacar via Pix a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}, pago em até ${h(referrals.PAYOUT_DAYS)}.</p><p>Se a compra for reembolsada nesse prazo, a comissão não entra.</p>`;
-  const qQuando=ask("Quando recebo?","Quando a comissão cai no saldo",quandoHtml);
-  const qComo=ask("Como divulgo?","Como divulgar o HIDRA",`<p>Depois de aceitar os termos você ganha um código (o seu @) e um link. Mande o link no WhatsApp, no Discord, na bio ou mostre o QR na live.</p><p>Quem entra pelo link já fica com o seu código guardado e ganha o desconto na compra.</p>`);
   // Aceite (dono, 13 Dez 2026): o que atrai primeiro, o essencial curto e o resto em /otimizador/afiliados/termos.
   const qTermos=`<p class="bh-aff-tos-win"><b>${rate}% de cada venda</b> \u00b7 saque no Pix \u00b7 sem pagar nada para entrar</p><ul class="bh-aff-terms"><li>Comiss\u00e3o s\u00f3 em compra feita com o seu c\u00f3digo; fica a liberar por 7 dias e sai se a compra for reembolsada ou estornada.</li><li>Proibido: comprar com o pr\u00f3prio c\u00f3digo, contas falsas, spam, prometer o que o HIDRA n\u00e3o faz e an\u00fancio pago com o nome HIDRA ou BLACK HOLE.</li><li>Fraude = perde a comiss\u00e3o e a conta. Exemplos de ganho n\u00e3o s\u00e3o promessa.</li><li>Saque por Pix no CPF da conta, a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}. Regras podem mudar com aviso.</li></ul><p class="bh-aff-tos-link"><a href="/otimizador/afiliados/termos" target="_blank" rel="noopener">Ler os termos completos</a></p>`;
-  const hhGate=`<div class="bh-aff-grid">
-      <section class="bh-aff-wallet bh-aff-join" aria-labelledby="aff-join-t">
-        <span class="bh-aff-eyebrow">Programa de afiliados</span>
-        <h2 class="bh-aff-join-title" id="aff-join-t">Quero me tornar afiliado do HIDRA Optimizer</h2>
-        <p class="bh-aff-join-lead">Ganhe <b>${rate}%</b> de cada venda feita com o seu código. ${p15?`O plano de 15 dias custa <b>${h(money(p15.price))}</b>: cada venda dele rende <b>${h(money(p15.commission))}</b> para você.`:""}</p>
-        <button type="button" class="bh-aff-cta" data-bh-open="aff-termos">Quero ser afiliado</button>
-        <div class="bh-aff-asks">${qGanho}${qQuando}${qComo}</div>
-      </section>
-      <section class="bh-aff-card bh-aff-perks" aria-label="O que você ganha">
-        <ul class="bh-aff-perklist" role="list">
-          <li><i class="bh-aff-sic is-a" aria-hidden="true">%</i><span><b>${rate}% de cada venda</b><small>sobre o valor pago, em todos os planos do HIDRA</small></span></li>
-          <li><i class="bh-aff-sic is-b" aria-hidden="true">↓</i><span><b>Desconto para quem compra</b><small>quem usa o seu código paga menos</small></span></li>
-          <li><i class="bh-aff-sic is-c" aria-hidden="true">+</i><span><b>+${HH.BONUS_DAYS} dias de HIDRA para você</b><small>na 1ª compra de cada pessoa</small></span></li>
-          <li><i class="bh-aff-sic is-d" aria-hidden="true">₱</i><span><b>Saque via Pix</b><small>a partir de ${h(money(referrals.MIN_WITHDRAWAL_CENTS))}</small></span></li>
-        </ul>
-        ${planRows}
-      </section>
-    </div>`;
-  infoBox("aff-termos","Termos do afiliado do HIDRA",`${qTermos}<form method="post" action="/afiliados/hermes/aceitar" class="bh-aff-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}">${solo?'<input type="hidden" name="volta" value="hidra">':""}
+  infoBox("aff-termos","Termos do afiliado do HIDRA",`${qTermos}<form method="post" action="/afiliados/hermes/aceitar" class="bh-aff-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}">
       <label class="bh-aff-check"><input type="checkbox" name="aceito" value="sim" required> Tenho 18 anos ou mais (ou autoriza\u00e7\u00e3o do respons\u00e1vel) e concordo com os termos</label>
       <div class="bh-aff-form-actions"><button type="button" class="bh-aff-ghost" data-bh-close>Agora não</button><button type="submit" class="bh-aff-cta">Aceitar e virar afiliado</button></div></form>`);
   // Overlays ganham uma aba própria, em destaque (dono, 2026-12-07).
@@ -284,39 +261,13 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
       </ul>
       ${ask("Como coloco no OBS?","Como colocar no OBS",`<p>Abra <b>Overlays</b>, escolha o modelo e copie o link. No OBS, adicione uma fonte <b>Navegador</b> e cole o link.</p><p>O overlay já vem com o seu convite e o seu código; não precisa digitar nada.</p>`)}
     </section>`;
-  const hhFull=`      <div class="bh-aff-grid">
-        <section class="bh-aff-wallet bh-aff-code" aria-labelledby="aff-p2">
-          <span class="bh-aff-eyebrow" id="aff-p2">Seu código · HIDRA</span>
-          <b class="bh-aff-codebig">@${h(hh.code)}</b>
-          <span class="bh-aff-wallet-sub">quem compra com ele ganha desconto</span>
-          ${copyBox("aff-hh-link",hhLink,"Seu link do HIDRA")}
-          <div class="bh-aff-shares">
-            <a class="bh-aff-sh bh-aff-sh--wa" href="https://wa.me/?text=${encodeURIComponent(hhText)}" target="_blank" rel="noopener noreferrer" data-aff-wa="hh">${shareIcon.wa}WhatsApp</a>
-            <button type="button" class="bh-aff-sh" data-aff-msg="hh">${shareIcon.msg}<span>Copiar mensagem</span></button>
-            <a class="bh-aff-sh" href="/overlay">${shareIcon.live}Overlays</a>
-          </div>
-          <input type="hidden" value="${h(hhText)}" data-aff-text="hh">
-        </section>
-        <section class="bh-aff-card" aria-label="Seus números">
-          <div class="bh-aff-stats bh-aff-stats--4">
-            <div><span>Vendas</span><b>${hh.sales}</b></div>
-            <div><span>Comissão</span><b>${cash(hh.released)}</b></div>
-            <div><span>A liberar</span><b>${cash(hh.pending)}</b></div>
-            <div><span>Dias de HIDRA</span><b>+${hh.bonusDays}</b></div>
-          </div>
-          <div class="bh-aff-direct">
-            <span class="bh-aff-eyebrow">Links diretos</span>
-            ${copyBox("aff-hh-hermes",hhLink,"Link do HIDRA")}
-          </div>
-          <button type="button" class="bh-aff-howbtn" data-bh-open="${infoBox("aff-hh-how","Como funciona",`<p>Compartilhe o link ou o código. Quem compra o HIDRA com ele ganha desconto e você ganha comissão em toda compra.</p>
+  // Janela "Como funciona" do painel HIDRA BANK.
+  infoBox("aff-hh-how","Como funciona",`<p>Compartilhe o link ou o código. Quem compra o HIDRA com ele ganha desconto e você ganha comissão em toda compra.</p>
             <div class="bh-aff-faq">
               <details open><summary>Quanto eu ganho?</summary>${ganhoHtml}</details>
               <details><summary>Quando recebo?</summary>${quandoHtml}</details>
               <details><summary>Minha mensagem</summary><textarea class="bh-input" id="aff-msg" rows="3" maxlength="300" aria-label="Mensagem padrão do HIDRA" data-aff-default-msg="hh">${h(hhText)}</textarea><p>Fica salva neste aparelho. O link entra sozinho.</p></details>
-            </div>`)}"><span aria-hidden="true">?</span>Como funciona</button>
-        </section>
-      </div>
-`;
+            </div>`);
   // Painel do afiliado HIDRA na aba pr\u00f3pria (dono, 13 Dez 2026): cart\u00e3o "HIDRA BANK" com o c\u00f3digo,
   // painel de ganhos (gr\u00e1fico dos \u00faltimos 30 dias) e o atalho para "Crie sua bio".
   const hxIc=p=>`<i class="bh-hxa-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${p}</svg></i>`;
@@ -332,7 +283,6 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   const hx30=Object.values(hxByDay).reduce((n,v)=>n+v,0);
   const hxChart=`<svg class="bh-hxa-chart" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Ganhos por dia nos \u00faltimos 30 dias"><defs><linearGradient id="hxa-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#047857"/></linearGradient></defs>${hxDays.map((d,i)=>{const v=hxByDay[d];const hgt=v?Math.max(4,Math.round(v/hxMax*84)):2;return `<rect x="${i*10+1.5}" y="${88-hgt}" width="7" height="${hgt}" rx="2" fill="${v?"url(#hxa-g)":"rgba(255,255,255,.08)"}"><title>${h(day(d))}: ${h(money(v))}</title></rect>`;}).join("")}</svg>`;
   const holder=String(account.display_name||account.username||"Afiliado").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().slice(0,22);
-  const dragon=require("../../src/static-assets").assetUrl(sec?"images/hidra-ac-dragao.webp":"images/hermes-logo.webp");
   const mkSolo=(hhLink,hhText,dragon)=>`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="hxa-code-t">
     <div class="bh-hxa">
       <div class="bh-hxa-left">
@@ -376,7 +326,6 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
     </a>
     <p class="bh-hxa-foot"><button type="button" class="bh-aff-howbtn" data-bh-open="aff-hh-how"><span aria-hidden="true">?</span>Como funciona</button><a href="/otimizador/afiliados/termos">Termos do afiliado</a><a href="/afiliados">Hist\u00f3rico e saques em Meu perfil</a></p>
   </section>`;
-  const hidraSolo=mkSolo(hhLink,hhText,dragon);
   const welcome=flash==="hermes"&&hhAccepted?`<dialog class="bh-modal bh-aff-welcome" id="aff-bemvindo" aria-labelledby="aff-bv-t" data-aff-welcome data-lenis-prevent>
     <div class="bh-aff-bv">
       <div class="bh-aff-bv-confete" aria-hidden="true">${"<i></i>".repeat(18)}</div>
@@ -389,9 +338,6 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
       <button type="button" class="bh-aff-cta" data-bh-close>Ver meu link</button>
     </div>
   </dialog>`:"";
-  const hhPanel=`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="aff-p2">
-${hhAccepted?hhFull:hhGate}
-    </section>`;
   // Dono, 16 Dez 2026: tudo na mesma p\u00e1gina; HIDRA Otimizador e HIDRA Security viram abas da barra lateral.
   const hidraTabs=()=>{
     const {assetUrl}=require("../../src/static-assets");
@@ -411,26 +357,14 @@ ${hhAccepted?hhFull:hhGate}
       ${perks("roxo")}</section>`;
     return opt+secHtml;
   };
-  const back=`<a class="bh-aff-back" href="/afiliados"><span aria-hidden="true">\u2039</span>Voltar para Afiliados</a>`;
-  const body=solo?`<div class="bh-aff is-hidra${sec?" is-sec":""}" data-aff>
-  <div class="bh-aff-glow" aria-hidden="true"></div>
-  <div class="bh-wrap">
-    ${back}
-    ${hhAccepted?(sec?'<header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Security</span><h1>Afiliados do HIDRA Security</h1></header>':'<header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Afiliados do HIDRA</h1></header>'):hidraHero('<button type="button" class="bh-aff-hero-btn" data-bh-open="aff-termos">Aceitar e virar afiliado</button>')}
-    ${solo&&!hhAccepted?`${require("./aff-perks").perksHtml({rate:"at\u00e9 20%",tone:"verde"})}`:""}
-    ${flash==="bio"&&hhAccepted?'<p class="bh-aff-flash" role="status">Bio salva. J\u00e1 est\u00e1 no ar.</p>':""}
-    ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
-    ${hhAccepted?hidraSolo:""}
-    ${openTerms&&!hhAccepted?'<span hidden data-aff-autoopen="aff-termos"></span>':""}
-  </div>
-  ${infoDialogs.join("")}
-  ${welcome}
-</div>`:`<div class="bh-aff has-dock" data-aff>
+  const body=`<div class="bh-aff has-dock" data-aff>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
     <header class="bh-aff-head"><span class="bh-aff-eyebrow">Meu perfil</span><h1>Afiliados</h1></header>
     ${flash==="ok"?`<p class="bh-aff-flash" role="status">Saque pedido. A organização paga via Pix em até ${h(referrals.PAYOUT_DAYS)}.</p>`:""}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
+    ${flash==="bio"&&hhAccepted?'<p class="bh-aff-flash" role="status">Bio salva. J\u00e1 est\u00e1 no ar.</p>':""}
+    ${openTerms&&!hhAccepted?'<span hidden data-aff-autoopen="aff-termos"></span>':""}
 
     <section class="bh-aff-panel" id="painel" data-aff-panel aria-labelledby="aff-p1">
       <h2 class="bh-visually-hidden" id="aff-p1">Painel</h2>
@@ -518,9 +452,6 @@ ${hhAccepted?hhFull:hhGate}
     </form>
   </dialog>
 </div>`;
-  if(sec)return c.page({title:"Afiliados do HIDRA Security",description:"Seja afiliado do HIDRA Security: ganhe comiss\u00e3o em cada venda feita com o seu c\u00f3digo.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"]});
-  if(solo)return c.page({title:"Afiliados do HIDRA",description:"Seja afiliado do HIDRA Optimizer: ganhe comiss\u00e3o em cada venda feita com o seu c\u00f3digo.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"],
-    brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:require("../../src/static-assets").assetUrl("images/hermes-logo.webp")}});
   return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"]});
 }
 
