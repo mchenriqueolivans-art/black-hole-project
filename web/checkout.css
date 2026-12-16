@@ -470,3 +470,7 @@ body:has(.bh-co--tri) .bh-footer{display:none}
 .bh-co--tri .bh-ct-cpf small{color:#b9d8cc}
 .bh-co--tri .bh-ct-cpf.is-bad input{border-color:#f87171;background:#fff5f5}
 .bh-co--tri .bh-ct-cpf.is-bad small{color:#fca5a5;font-weight:700}
+/* HIDRA Security (dono, 16 Dez 2026): o mesmo checkout em roxo. Gira o verde para roxo e devolve as imagens. */
+.bh-co.is-sec .bh-co-wrap{filter:hue-rotate(112deg)}
+.bh-co.is-sec .bh-co-wrap img{filter:hue-rotate(-112deg)}
+.bh-co.is-sec .bh-co-sky{background:radial-gradient(45% 55% at 85% 10%,rgba(139,92,246,.24),transparent 70%),radial-gradient(40% 50% at 5% 95%,rgba(109,40,217,.16),transparent 70%),#07050c}

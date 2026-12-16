@@ -11,12 +11,22 @@ const FIM=(()=>{const t=Date.parse(process.env.PROMO_NATAL_FIM||"");return Numbe
 const ativa=(agora=Date.now())=>agora<FIM;
 function fimCurto(){const d=new Date(FIM-1);const b=new Date(d.getTime()-3*3600e3);return `${b.getUTCDate()} ${["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][b.getUTCMonth()]}`;}
 // Cartão do vitalício: valor cheio riscado só enquanto a promoção vale e o preço é o da promoção.
-function riscado(p,agora=Date.now()){return p?.slug===SLUG&&ativa(agora)&&Number(p.price_cents)===PRECO_PROMO?PRECO_CHEIO:0;}
+// HIDRA Security vital\u00edcio (dono, 16 Dez 2026): R$ 300 com R$ 700 riscado, mesmo fim; depois volta sozinho para R$ 700.
+const SEC={slug:"hidra-controle-vitalicio",promo:30000,cheio:70000};
+function riscado(p,agora=Date.now()){
+  if(!ativa(agora)||!p)return 0;
+  if(p.slug===SLUG&&Number(p.price_cents)===PRECO_PROMO)return PRECO_CHEIO;
+  if(p.slug===SEC.slug&&Number(p.price_cents)===SEC.promo)return SEC.cheio;
+  return 0;
+}
 function encerrarSeAcabou(store,agora=Date.now()){
   if(ativa(agora))return false;
   try{
     const r=store.run("UPDATE products SET price_cents=? WHERE slug=? AND price_cents=?",PRECO_CHEIO,SLUG,PRECO_PROMO);
+    const s=store.run("UPDATE products SET price_cents=? WHERE slug=? AND price_cents=?",SEC.cheio,SEC.slug,SEC.promo);
+    if(s.changes)store.audit?.("product.promo_natal_fim",SEC.slug,"sistema",JSON.stringify({de:SEC.promo,para:SEC.cheio}));
     if(r.changes){store.audit?.("product.promo_natal_fim",SLUG,"sistema",JSON.stringify({de:PRECO_PROMO,para:PRECO_CHEIO}));console.info("[PROMO] promoção acabou: HIDRA MAX voltou para R$ 830");return true;}
+    if(s.changes)return true;
   }catch(e){console.warn("[PROMO] fim da promoção",e.message);}
   return false;
 }
@@ -30,4 +40,4 @@ function aplicarPromo(store,agora=Date.now()){
   return false;
 }
 function iniciar(store){aplicarPromo(store);encerrarSeAcabou(store);const t=setInterval(()=>encerrarSeAcabou(store),10*60*1000);t.unref?.();return t;}
-module.exports={ativa,riscado,aplicarPromo,encerrarSeAcabou,iniciar,fimCurto,PRECO_PROMO,PRECO_CHEIO,FIM};
+module.exports={SEC,ativa,riscado,aplicarPromo,encerrarSeAcabou,iniciar,fimCurto,PRECO_PROMO,PRECO_CHEIO,FIM};

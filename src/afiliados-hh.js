@@ -39,9 +39,9 @@ function ownerOf(code){
 }
 
 // Regras de dinheiro (dono, 2026-12-06). Desconto para quem compra com código; comissão sobre o valor PAGO.
-const DISCOUNT_PCT=Object.freeze({"hermes-15-dias":3,"hermes-30-dias":5,"hermes-3-meses":8,"hermes-6-meses":8,"hermes-1-ano":8,"hermes-max":5});
+const DISCOUNT_PCT=Object.freeze({"hermes-15-dias":3,"hermes-30-dias":5,"hermes-3-meses":8,"hermes-6-meses":8,"hermes-1-ano":8,"hermes-max":5,"hidra-controle-7-dias":5,"hidra-controle-vitalicio":5});
 // 2026-12-07 (dono): 20% de cada venda dos planos do Hermes vão para o afiliado. HERMES MAX e Hidra seguem como estavam.
-const RATE_PCT=Object.freeze({"hermes-15-dias":20,"hermes-30-dias":20,"hermes-3-meses":20,"hermes-6-meses":20,"hermes-1-ano":20,"hermes-max":15,hidra:30});
+const RATE_PCT=Object.freeze({"hermes-15-dias":20,"hermes-30-dias":20,"hermes-3-meses":20,"hermes-6-meses":20,"hermes-1-ano":20,"hermes-max":15,hidra:30,"hidra-controle-7-dias":20,"hidra-controle-vitalicio":15});
 const BONUS_DAYS=10;
 const DAY=86400000;
 const HOLD_MS=7*DAY; // os 7 dias de arrependimento (REFUND_WINDOW do Hermes)
@@ -117,9 +117,13 @@ function recordSale(order,{buyerId,affiliateId=null,slug,now=Date.now()}){
   if(!rate||!aff)return null;
   const paid=Number(order.price_cents);
   // Afiliado com licença vitalícia não ganha dias (e a tela não promete o que não entra).
-  const lifetime=require("./hermes-licenca").licenseOf(aff,now).endsAt>=require("./hermes-licenca").LIFETIME_END;
+  // HIDRA Security (16 Dez 2026): comiss\u00e3o igual \u00e0 do Optimizer, registrada como venda "hidra" e sem dias de b\u00f4nus do Optimizer.
+  const sec=String(slug||"").startsWith("hidra-controle-");
+  const lifetime=sec||require("./hermes-licenca").licenseOf(aff,now).endsAt>=require("./hermes-licenca").LIFETIME_END;
   const first=!lifetime&&!store.row("SELECT 1 FROM affiliate_commissions WHERE discord_id=? AND buyer_discord_id=? AND status NOT IN ('cancelada','estornada')",aff,String(buyerId));
-  const r=store.run(`INSERT INTO affiliate_commissions(discord_id,buyer_discord_id,product,order_id,paid_cents,rate_pct,amount_cents,bonus_days,release_at)
+  const r=sec?store.run(`INSERT INTO affiliate_commissions(discord_id,buyer_discord_id,buyer_label,product,order_id,paid_cents,rate_pct,amount_cents,bonus_days,release_at)
+    VALUES(?,?,'HIDRA Security','hidra',?,?,?,?,0,?)`,aff,String(buyerId),order.id,paid,rate,pct(paid,rate),now+HOLD_MS)
+    :store.run(`INSERT INTO affiliate_commissions(discord_id,buyer_discord_id,product,order_id,paid_cents,rate_pct,amount_cents,bonus_days,release_at)
     VALUES(?,?,'hermes',?,?,?,?,?,?)`,aff,String(buyerId),order.id,paid,rate,pct(paid,rate),first?BONUS_DAYS:0,now+HOLD_MS);
   store.audit("afiliado.comissao",order.id,aff,JSON.stringify({comprador:String(buyerId),pago:paid,taxa:rate}));
   return Number(r.lastInsertRowid);

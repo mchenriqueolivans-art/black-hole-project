@@ -1,0 +1,47 @@
+/* HIDRA Security (dono, 16 Dez 2026): pagina de venda e de afiliados em roxo e preto. */
+.bh-sec{--sv:#8b5cf6;--sv-2:#a78bfa;--sv-3:#c4b5fd;--sv-deep:#5b21b6;max-width:1120px;margin:0 auto;padding:clamp(1.2rem,4vw,3rem) 1.1rem 4rem;color:#ede9fe}
+.bh-sec h2{font-size:clamp(1.4rem,3vw,2rem);font-weight:900;margin:0 0 1rem;letter-spacing:-.01em}
+.bh-sec-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:2rem;align-items:center;padding:clamp(1.2rem,4vw,2.5rem);border-radius:24px;border:1px solid rgba(167,139,250,.22);
+  background:radial-gradient(60% 80% at 85% 30%,rgba(139,92,246,.22),transparent 70%),linear-gradient(160deg,#110a22,#07050d)}
+.bh-sec-kicker{display:inline-block;padding:.35rem .8rem;border-radius:99px;border:1px solid rgba(167,139,250,.4);background:rgba(139,92,246,.12);color:var(--sv-3);font-size:.72rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+.bh-sec-hero h1{margin:.8rem 0 .6rem;font-size:clamp(2.4rem,7vw,4.6rem);font-weight:900;line-height:.95;letter-spacing:-.02em}
+.bh-sec-hero h1 em{font-style:normal;background:linear-gradient(135deg,var(--sv-3),var(--sv));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bh-sec-lead{color:#c9c2e0;font-size:1.02rem;line-height:1.6;max-width:36rem}
+.bh-sec-cta{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.2rem}
+.bh-sec-buy,.bh-sec-ghost{display:inline-flex;align-items:center;justify-content:center;min-height:3.1rem;padding:0 1.4rem;border-radius:14px;font-weight:900;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease}
+.bh-sec-buy{background:linear-gradient(135deg,var(--sv-deep),var(--sv) 55%,var(--sv-2));color:#fff;box-shadow:0 12px 34px rgba(139,92,246,.45)}
+.bh-sec-buy:hover,.bh-sec-ghost:hover{transform:translateY(-2px)}
+.bh-sec-ghost{border:1px solid rgba(167,139,250,.4);color:#ede9fe;background:rgba(255,255,255,.03)}
+.bh-sec-buy:focus-visible,.bh-sec-ghost:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.bh-sec-art{display:flex;justify-content:center}
+.bh-sec-art img{width:min(360px,80%);height:auto;filter:drop-shadow(0 0 50px rgba(139,92,246,.5))}
+.bh-sec-feats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin:1.4rem 0 2.4rem}
+.bh-sec-feat{display:flex;gap:.7rem;padding:1rem;border-radius:16px;border:1px solid rgba(167,139,250,.18);background:#0c0817}
+.bh-sec-feat svg{flex:none;color:var(--sv-2)}
+.bh-sec-feat b{display:block;font-size:.95rem}
+.bh-sec-feat small{color:#a59fc0;font-size:.8rem;line-height:1.4}
+.bh-sec-how ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;list-style:none;margin:0 0 2.4rem;padding:0;counter-reset:s}
+.bh-sec-how li{counter-increment:s;padding:1.1rem;border-radius:16px;border:1px solid rgba(167,139,250,.18);background:#0c0817}
+.bh-sec-how li::before{content:counter(s);display:grid;place-items:center;width:2rem;height:2rem;margin-bottom:.6rem;border-radius:50%;background:var(--sv);color:#fff;font-weight:900}
+.bh-sec-how b{display:block}.bh-sec-how span{color:#a59fc0;font-size:.85rem}
+.bh-sec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.bh-sec-plan{display:flex;flex-direction:column;gap:.6rem;padding:1.4rem;border-radius:20px;border:1px solid rgba(167,139,250,.22);background:#0c0817}
+.bh-sec-plan.is-vida{border-color:rgba(196,181,253,.6);background:radial-gradient(80% 90% at 80% 0%,rgba(139,92,246,.25),transparent 70%),#100a1f;box-shadow:0 0 40px rgba(139,92,246,.2)}
+.bh-sec-tag{align-self:flex-start;padding:.3rem .7rem;border-radius:99px;background:rgba(139,92,246,.18);color:var(--sv-3);font-size:.72rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.bh-sec-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem;margin:0}
+.bh-sec-price s{color:#8d86a6;font-size:1.05rem}
+.bh-sec-price b{font-size:2.3rem;font-weight:900}
+.bh-sec-price small{flex-basis:100%;color:#a59fc0}
+.bh-sec-until{margin:0;color:#f0abfc;font-size:.8rem;font-weight:800}
+.bh-sec-plan .bh-sec-buy{margin-top:auto}
+.bh-sec-mylink{display:grid;gap:.5rem;margin-top:1.2rem;max-width:34rem}
+.bh-sec-mylink span{font-weight:900}
+.bh-sec-mylink input{padding:.8rem 1rem;border-radius:12px;border:1px solid rgba(167,139,250,.35);background:#0c0817;color:#fff;font:inherit}
+.bh-sec-mylink small{color:#a59fc0}
+.bh-sec-mylink .bh-sec-ghost{justify-self:start}
+.bh-sec-hero .bh-sec-buy.is-main{margin-top:1rem}
+.bh-sec-table{width:100%;border-collapse:collapse;border-radius:16px;overflow:hidden;background:#0c0817}
+.bh-sec-table th,.bh-sec-table td{padding:.85rem 1rem;text-align:left;border-bottom:1px solid rgba(167,139,250,.14)}
+.bh-sec-table th{color:var(--sv-3);font-size:.78rem;text-transform:uppercase;letter-spacing:.08em}
+.bh-sec-note{color:#a59fc0;font-size:.85rem}
+@media (max-width:860px){.bh-sec-hero{grid-template-columns:1fr}.bh-sec-art{order:-1}.bh-sec-art img{width:min(220px,60%)}.bh-sec-feats{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-sec-how ol,.bh-sec-grid{grid-template-columns:1fr}.bh-sec-table th:nth-child(3),.bh-sec-table td:nth-child(3){display:none}}

@@ -1,0 +1,81 @@
+"use strict";
+/*
+ * HIDRA Security (dono, 16 Dez 2026): p\u00e1gina de venda pr\u00f3pria (/security), igual \u00e0 do Optimizer, em roxo,
+ * e p\u00e1gina de afiliados separada (/security/afiliados). O produto \u00e9 o painel Hidra Controle: quem compra
+ * usa o anti-cheat no pr\u00f3prio campeonato, de qualquer jogo. Planos: semanal e vital\u00edcio (promo\u00e7\u00e3o com o
+ * valor cheio riscado, src/promo-natal.js). Comiss\u00e3o igual \u00e0 do Optimizer (src/afiliados-hh.js).
+ */
+const c=require("./index");
+const {assetUrl}=require("../../src/static-assets");
+const {html:h,money}=require("../../src/security");
+const store=require("../../src/store");
+
+const SLUGS=["hidra-controle-7-dias","hidra-controle-vitalicio"];
+const plans=()=>SLUGS.map(s=>store.row("SELECT slug,name,price_cents FROM products WHERE slug=? AND active=1",s)).filter(Boolean);
+const buy=s=>"/loja/checkout?plano="+encodeURIComponent(s);
+const ic=d=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const FEATS=[
+  ["M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z","Ao vivo","Telas, alertas e quem ficou sem sinal no seu campeonato."],
+  ["M4 4h16v16H4zM9 9h6v6H9z","PC verificado","Arquivos e programas suspeitos aparecem na hora."],
+  ["M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5Z","Banir do campeonato","Com motivo, s\u00f3 no seu campeonato."],
+  ["M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z","C\u00f3digos por jogador","Veja quem pegou o c\u00f3digo e libere um por um."]
+];
+function planCard(p){
+  const vida=p.slug==="hidra-controle-vitalicio";
+  const cheio=require("../../src/promo-natal").riscado(p);
+  return `<article class="bh-sec-plan${vida?" is-vida":""}">
+    <span class="bh-sec-tag">${vida?(cheio?"Vital\u00edcio \u00b7 Promo\u00e7\u00e3o":"Vital\u00edcio"):"Semanal"}</span>
+    <p class="bh-sec-price">${cheio?`<s>${h(money(cheio))}</s>`:""}<b>${h(money(p.price_cents))}</b><small>${vida?"pague uma vez, use para sempre":"a cada 7 dias"}</small></p>
+    ${cheio?`<p class="bh-sec-until">Promo\u00e7\u00e3o at\u00e9 ${h(require("../../src/promo-natal").fimCurto())}</p>`:""}
+    <a class="bh-sec-buy" href="${h(buy(p.slug))}">Comprar ${vida?"vital\u00edcio":"semanal"}</a>
+  </article>`;
+}
+function landingPage(){
+  const ps=plans();
+  const logo=assetUrl("images/hidra-ac-dragao.webp");
+  const body=`<main class="bh-sec">
+  <section class="bh-sec-hero">
+    <div class="bh-sec-copy">
+      <span class="bh-sec-kicker">Anti-cheat para o seu campeonato</span>
+      <h1>HIDRA <em>Security</em></h1>
+      <p class="bh-sec-lead">Jogue contra quem joga limpo. Use o anti-cheat da BLACK HOLE no seu pr\u00f3prio campeonato, de qualquer jogo, e acompanhe tudo pelo launcher.</p>
+      <div class="bh-sec-cta"><a class="bh-sec-buy is-main" href="#planos">Ver planos</a><a class="bh-sec-ghost" href="/security/afiliados">Seja afiliado</a></div>
+    </div>
+    <div class="bh-sec-art"><img src="${h(logo)}" alt="Drag\u00e3o do HIDRA Security" width="360" height="360"></div>
+  </section>
+  <section class="bh-sec-feats" aria-label="O que vem">${FEATS.map(([d,t,x])=>`<div class="bh-sec-feat">${ic(d)}<span><b>${h(t)}</b><small>${h(x)}</small></span></div>`).join("")}</section>
+  <section class="bh-sec-how"><h2>Como funciona</h2><ol>
+    <li><b>Compre um plano</b><span>Semanal ou vital\u00edcio, com saldo, Pix ou cart\u00e3o.</span></li>
+    <li><b>Abra a aba Hidra Controle</b><span>No launcher BLACK HOLE, entre com o seu Discord.</span></li>
+    <li><b>Escolha o campeonato</b><span>Acompanhe ao vivo, libere c\u00f3digos e bana quem trapacear.</span></li>
+  </ol></section>
+  <section class="bh-sec-plans" id="planos"><h2>Planos</h2><div class="bh-sec-grid">${ps.map(planCard).join("")||"<p>Planos em breve.</p>"}</div></section>
+</main>`;
+  return c.page({title:"HIDRA Security",description:"Anti-cheat da BLACK HOLE para o seu campeonato: ao vivo, PC verificado, c\u00f3digos por jogador e banimento no campeonato.",body,styles:["security.css"]});
+}
+function affiliatesPage(session){
+  const hh=require("../../src/afiliados-hh");
+  const rows=plans().map(p=>{const off=Math.floor(p.price_cents*(hh.DISCOUNT_PCT[p.slug]||0)/100),paid=p.price_cents-off,rate=hh.RATE_PCT[p.slug]||0;
+    return {name:p.slug==="hidra-controle-vitalicio"?"Vital\u00edcio":"Semanal",paid,rate,ganho:Math.floor(paid*rate/100),off:hh.DISCOUNT_PCT[p.slug]||0};});
+  const base=String(require("../../src/config").config.publicBaseUrl||"").replace(/\/+$/,"");
+  let mine="";
+  if(session){
+    if(hh.termsAccepted(session.userId)){
+      const code=hh.codeOf(session.userId),link=`${base}/hh/${code}?ir=security`;
+      mine=`<div class="bh-sec-mylink"><span>Seu link do HIDRA Security</span><input readonly value="${h(link)}" aria-label="Seu link"><small>O mesmo c\u00f3digo do Optimizer: <b>${h(code)}</b>. Quem compra com ele ganha desconto e voc\u00ea ganha a comiss\u00e3o.</small><a class="bh-sec-ghost" href="/afiliados#hh">Ver minhas comiss\u00f5es</a></div>`;
+    }else mine=`<a class="bh-sec-buy is-main" href="/otimizador/afiliados?termos=1">Aceitar os termos e pegar meu link</a>`;
+  }else mine=`<a class="bh-sec-buy is-main" href="/entrar?next=${encodeURIComponent("/security/afiliados")}">Entrar com Discord para pegar meu link</a>`;
+  const body=`<main class="bh-sec">
+  <section class="bh-sec-hero is-aff"><div class="bh-sec-copy">
+    <span class="bh-sec-kicker">Afiliados \u00b7 HIDRA Security</span>
+    <h1>Ganhe com o <em>HIDRA Security</em></h1>
+    <p class="bh-sec-lead">Indique o anti-cheat para organiza\u00e7\u00f5es e donos de campeonato. Cada venda com o seu link vira comiss\u00e3o na sua carteira, liberada em 7 dias.</p>
+    ${mine}
+  </div><div class="bh-sec-art"><img src="${h(assetUrl("images/hidra-ac-dragao.webp"))}" alt="" width="300" height="300"></div></section>
+  <section class="bh-sec-plans"><h2>Quanto voc\u00ea ganha</h2><table class="bh-sec-table"><thead><tr><th>Plano</th><th>Cliente paga</th><th>Desconto do cliente</th><th>Sua comiss\u00e3o</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${h(r.name)}</td><td>${h(money(r.paid))}</td><td>${r.off}%</td><td><b>${h(money(r.ganho))}</b> (${r.rate}%)</td></tr>`).join("")}
+  </tbody></table><p class="bh-sec-note">Comiss\u00e3o igual \u00e0 do HIDRA Optimizer. Compra reembolsada ou cancelada n\u00e3o gera comiss\u00e3o.</p></section>
+</main>`;
+  return c.page({title:"Afiliados do HIDRA Security",description:"Seja afiliado do HIDRA Security e ganhe comiss\u00e3o em cada venda feita com o seu link.",body,styles:["security.css"]});
+}
+module.exports={landingPage,affiliatesPage};

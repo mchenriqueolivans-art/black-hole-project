@@ -20,6 +20,7 @@ const hidra=require("./hidra-ac");
 
 const SLUG="hidra-controle-7-dias";
 const DAYS=7;
+const SLUG_VIDA="hidra-controle-vitalicio",VIDA=Date.parse("2999-12-31T00:00:00Z");
 const DAY=86400000;
 const ID=/^\d{16,22}$/;
 const cargo=()=>String(process.env.HIDRA_CONTROLE_ROLE_ID??"1578908108766322848").trim();
@@ -64,6 +65,8 @@ function assinaturaAte(discordId){
       WHERE o.discord_id=? AND p.slug=? AND o.status='paid' AND o.paid_at IS NOT NULL ORDER BY o.paid_at`,String(discordId),SLUG);
   let end=0;
   for(const r of rows){const t=paidMs(r.paid_at);if(t)end=Math.max(end,t)+DAYS*DAY;}
+  // Vital\u00edcio (dono, 16 Dez 2026): uma compra paga libera para sempre.
+  if(store.row(`SELECT 1 x FROM orders o JOIN products p ON p.id=o.product_id WHERE o.discord_id=? AND p.slug=? AND o.status='paid'`,String(discordId),SLUG_VIDA))return VIDA;
   return end;
 }
 /** {ok, staff, ate}: staff = cargo/organização (todos os campeonatos); senão a assinatura em dia (só os dele). */

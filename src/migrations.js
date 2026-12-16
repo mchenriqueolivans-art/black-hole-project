@@ -1445,6 +1445,14 @@ const MIGRATIONS=Object.freeze([
         lifted_at INTEGER
       );
       CREATE INDEX hidra_controle_bans_t ON hidra_controle_bans(tournament_id,discord_id);`)
+  },
+  {
+    version:67,
+    name:"hidra_security_vitalicio",
+    // HIDRA Security (dono, 16 Dez 2026): o Hidra Controle passa a ser vendido tamb\u00e9m vital\u00edcio. R$ 300 na promo\u00e7\u00e3o
+    // (valor cheio R$ 700 riscado; volta sozinho para R$ 700 no fim, src/promo-natal.js).
+    up:db=>db.exec(`INSERT OR IGNORE INTO products(slug,name,description,price_cents,active,category)
+        VALUES('hidra-controle-vitalicio','Hidra Controle \u00b7 Vital\u00edcio','Painel do anti-cheat para o respons\u00e1vel pelo campeonato, para sempre: ao vivo, jogadores, c\u00f3digos e banimento no campeonato.',30000,1,'hidra');`)
   }
 ]);
 

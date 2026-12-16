@@ -134,7 +134,7 @@ function hidraPane(){
         <p class="bh-st-sub">Jogue contra quem joga limpo.</p>
       </div>
       <ul class="bh-hx-perks">${HIDRA_PERKS.map(([icon,t,d])=>`<li><span class="bh-hx-ico">${hidraSvg(icon)}</span><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ul>
-      <img class="bh-hd-logo" src="${assetUrl("images/hidra-anticheater.webp")}" alt="Hidra Anti Cheater" width="620" height="620" loading="lazy" decoding="async">
+      <img class="bh-hd-logo is-dragao" src="${assetUrl("images/hidra-ac-dragao.webp")}" alt="HIDRA Security" width="440" height="440" loading="lazy" decoding="async">
     </div>
     <div class="bh-hx-buy">
       <div class="bh-hx-choose">
@@ -142,6 +142,7 @@ function hidraPane(){
         <ol class="bh-hd-steps">${HIDRA_STEPS.map(([t,d],i)=>`<li><em>${i+1}</em><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ol>
       </div>
       <div class="bh-hx-pay">
+        <a class="bh-st-buy bh-hd-sec" href="/security">Obter HIDRA Security <i aria-hidden="true">\u2192</i></a>
         <details class="bh-hd-hire" data-hd-hire><summary>Contrate-nos</summary>
           <div class="bh-hd-pop" role="dialog" aria-label="Contratar o Hidra">
             <p class="bh-hd-pop-head"><b>Hidra no seu campeonato</b><small>Fale com a gente por onde preferir</small></p>
@@ -216,7 +217,7 @@ function showcase(session,products,{hermesVisible=false,error="",hhCode=""}={}){
   const payOn=Boolean(config.paymentsEnabled);
   const panes=(show.hermes?hermesPane(session,{payOn,error,max,hhCode}):"")+hidraPane().replace(show.hermes?"":" hidden","")+adPane();
   const progs=[...(show.hermes?[programCard("hermes","HIDRA Optimizer","Otimizador de PC",`a partir de ${money(plans[0].price_cents)}`,"#destaque","images/hermes-logo.webp",440,440)]:[]),
-    programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-anticheater.webp",620,620)];
+    programCard("hidra","Hidra AC","Anti-cheat dos campeonatos","Grátis nos campeonatos","#destaque","images/hidra-ac-dragao.webp",440,440)];
   const total=GRID.length+progs.length,count=cat=>cat==="programas"?progs.length:GRID.filter(p=>p.cat===cat).length;
   const tabs=[["tudo","Todos",total],["roupas","Roupas",count("roupas")],["acessorios","Acessórios",count("acessorios")],["programas","Programas",count("programas")]];
   return `<section class="bh-st" id="destaque" data-st>

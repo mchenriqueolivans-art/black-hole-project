@@ -542,7 +542,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const licensing=require("./licensing");
         // Hidra Controle (16 Dez 2026): plano próprio, sem misturar com os planos do Optimizer.
         const wantCtl=require("../web/components/checkout").isControle(u.searchParams.get("plano"));
-        const plans=wantCtl?[licensing.product(String(u.searchParams.get("plano")))].filter(p=>p&&p.active)
+        const plans=wantCtl?["hidra-controle-7-dias","hidra-controle-vitalicio"].map(s=>licensing.product(s)).filter(p=>p&&p.active)
           :require("../web/components/checkout").ORDER.map(s=>licensing.product(s)).filter(p=>p&&p.active);
         const product=plans.find(p=>p.slug===String(u.searchParams.get("plano")||""))||plans.find(p=>p.slug==="hermes-30-dias")||plans[0];
         if(!product||(!wantCtl&&!newShop.HERMES_VISIBLE)){redirect(res,wantCtl?"/hidra/controle":"/loja");return true;}
