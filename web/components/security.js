@@ -59,7 +59,7 @@ function landingPage({bare=false,aviso=""}={}){
   <section class="bh-sec-how"><h2>Pronto em 3 passos</h2><ol>
     <li><b>Escolha o plano</b><span>Semanal para testar ou vital\u00edcio para nunca mais pagar.</span></li>
     <li><b>Abra a aba Hidra Controle</b><span>No launcher BLACK HOLE, entre com o seu Discord.</span></li>
-    <li><b>Proteja o campeonato</b><span>Libere os c\u00f3digos dos jogadores e acompanhe tudo ao vivo.</span></li>
+    <li><b>Proteja o campeonato</b><span>Escreva o nome, gere o c\u00f3digo de cada jogador e acompanhe tudo ao vivo.</span></li>
   </ol></section>
   <section class="bh-sec-plans" id="planos"><h2>Escolha como proteger</h2><div class="bh-sec-grid">${ps.map(p=>planCard(p,ps)).join("")||"<p>Planos em breve.</p>"}</div></section>
   <section class="bh-sec-final"><h2>Seu campeonato merece jogo limpo.</h2><a class="bh-sec-buy is-main" href="#planos">Proteger meu campeonato agora</a></section>
@@ -76,8 +76,20 @@ function affiliatesPage(session){
     if(hh.termsAccepted(session.userId)){
       const code=hh.codeOf(session.userId),link=`${base}/hh/${code}?ir=security`;
       mine=`<div class="bh-sec-mylink"><span>Seu link do HIDRA Security</span><input readonly value="${h(link)}" aria-label="Seu link"><small>O mesmo c\u00f3digo do Optimizer: <b>${h(code)}</b>. Quem compra com ele ganha desconto e voc\u00ea ganha a comiss\u00e3o.</small><a class="bh-sec-ghost" href="/afiliados#hh">Ver minhas comiss\u00f5es</a></div>`;
-    }else mine=`<a class="bh-sec-buy is-main" href="/otimizador/afiliados?termos=1">Aceitar os termos e pegar meu link</a>`;
-  }else mine=`<a class="bh-sec-buy is-main" href="/entrar?next=${encodeURIComponent("/security/afiliados")}">Entrar com Discord para pegar meu link</a>`;
+    }else mine=`<a class="bh-sec-buy is-main" href="#termos">Ler os termos e virar afiliado</a>`;
+  }else mine=`<a class="bh-sec-buy is-main" href="/entrar?next=${encodeURIComponent("/security/afiliados")}">Entrar com Discord para pegar meu link</a> <a class="bh-sec-ghost" href="#termos">Ler os termos</a>`;
+  // Termos antes do link (dono, 16 Dez 2026, "termos para nos proteger"): o aceite grava data, conta e auditoria (afiliados-hh.acceptTerms).
+  const accepted=Boolean(session)&&hh.termsAccepted(session.userId);
+  const TERMS=require("./referrals").HIDRA_TERMS;
+  const termos=`<section class="bh-sec-terms" id="termos"><h2>Termos do afiliado</h2>
+    <p class="bh-sec-note">Estes termos valem para o HIDRA Optimizer e para o HIDRA Security. Onde diz \u201cHIDRA\u201d, vale para os dois.</p>
+    <div class="bh-sec-terms-box" tabindex="0" aria-label="Termos do afiliado">${TERMS.map(([t,x],i)=>`<p><b>${i+1}. ${h(t)}</b> ${h(x.replace("PAYOUT",require("../../src/referrals").PAYOUT_DAYS))}</p>`).join("")}</div>
+    ${accepted?'<p class="bh-sec-ok">\u2713 Voc\u00ea j\u00e1 aceitou estes termos. O aceite fica registrado na sua conta.</p>'
+      :session?`<form method="post" action="/afiliados/hermes/aceitar" class="bh-sec-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}"><input type="hidden" name="volta" value="security">
+        <label><input type="checkbox" name="aceito" value="sim" required> Tenho 18 anos ou mais (ou autoriza\u00e7\u00e3o do respons\u00e1vel) e concordo com os termos</label>
+        <button type="submit" class="bh-sec-buy">Aceitar e virar afiliado</button></form>`
+      :`<p class="bh-sec-note">Entre com o Discord para aceitar os termos e pegar o seu link.</p>`}
+  </section>`;
   const body=`<main class="bh-sec">
   <section class="bh-sec-hero is-aff"><div class="bh-sec-copy">
     <span class="bh-sec-kicker">Afiliados \u00b7 HIDRA Security</span>
@@ -88,6 +100,7 @@ function affiliatesPage(session){
   <section class="bh-sec-plans"><h2>Quanto voc\u00ea ganha</h2><table class="bh-sec-table"><thead><tr><th>Plano</th><th>Cliente paga</th><th>Desconto do cliente</th><th>Sua comiss\u00e3o</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${h(r.name)}</td><td>${h(money(r.paid))}</td><td>${r.off}%</td><td><b>${h(money(r.ganho))}</b> (${r.rate}%)</td></tr>`).join("")}
   </tbody></table><p class="bh-sec-note">Comiss\u00e3o igual \u00e0 do HIDRA Optimizer. Compra reembolsada ou cancelada n\u00e3o gera comiss\u00e3o.</p></section>
+  ${termos}
 </main>`;
   return c.page({title:"Afiliados do HIDRA Security",description:"Seja afiliado do HIDRA Security e ganhe comiss\u00e3o em cada venda feita com o seu link.",body,styles:["security.css"]});
 }

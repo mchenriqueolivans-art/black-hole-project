@@ -46,7 +46,7 @@
 .bh-sec-note{color:#a59fc0;font-size:.85rem}
 @media (max-width:860px){.bh-sec-hero{grid-template-columns:1fr}.bh-sec-art{order:-1}.bh-sec-art img{width:min(220px,60%)}.bh-sec-feats{grid-template-columns:repeat(2,minmax(0,1fr))}.bh-sec-how ol,.bh-sec-grid{grid-template-columns:1fr}.bh-sec-table th:nth-child(3),.bh-sec-table td:nth-child(3){display:none}}
 .bh-sec.is-bare{padding-top:28px}
-.bh-sec-aviso{max-width:1100px;margin:0 auto 18px;padding:12px 16px;border-radius:12px;border:1px solid #9a5cff66;background:#1a1030;color:#e6dcff;font-weight:700}
+.bh-sec-aviso{display:block;width:100%;max-width:none;box-sizing:border-box;text-align:center;margin:0 0 18px;padding:12px 16px;border-radius:12px;border:1px solid #9a5cff66;background:#1a1030;color:#e6dcff;font-weight:700}
 /* Seja afiliado branco com a linha neon rodando a borda, igual ao do HIDRA Optimizer (dono, 16 Dez 2026). */
 @property --bh-sec-spin{syntax:"<angle>";inherits:false;initial-value:0deg}
 .bh-sec-aff{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:3.1rem;padding:0 1.4rem;border-radius:14px;text-decoration:none;font-weight:900;text-transform:uppercase;
@@ -76,3 +76,12 @@
 .bh-sec-payback{margin:0;padding:.6rem .8rem;border-radius:12px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.3);color:#a7f3d0;font-size:.85rem;font-weight:700}
 .bh-sec-plan.is-vida .bh-sec-buy{box-shadow:0 0 22px rgba(139,92,246,.7),0 12px 34px rgba(139,92,246,.45)}
 @media (max-width:860px){.bh-sec-plan.is-vida{transform:none;margin-top:.8rem}}
+/* Termos do afiliado (dono, 16 Dez 2026). */
+.bh-sec-terms{margin-top:2.4rem}
+.bh-sec-terms-box{max-height:22rem;overflow:auto;padding:1.1rem 1.2rem;border-radius:16px;border:1px solid rgba(167,139,250,.22);background:#0c0817;color:#c9c2e0;font-size:.88rem;line-height:1.55}
+.bh-sec-terms-box p{margin:0 0 .7rem}.bh-sec-terms-box b{color:#fff}
+.bh-sec-terms-box:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
+.bh-sec-accept{display:grid;gap:.8rem;margin-top:1rem;justify-items:start}
+.bh-sec-accept label{display:flex;gap:.6rem;align-items:flex-start;color:#ede9fe;font-weight:700}
+.bh-sec-accept input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:#8b5cf6;margin-top:.15rem}
+.bh-sec-ok{margin-top:1rem;padding:.8rem 1rem;border-radius:12px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.35);color:#a7f3d0;font-weight:800}

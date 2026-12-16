@@ -760,8 +760,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         return true;
       }
       if(path==="/afiliados/hermes/aceitar") {
-        const solo=form.get("volta")==="hidra";
-        if(form.get("aceito")!=="sim"){redirect(res,solo?"/otimizador/afiliados":"/afiliados#hh");return true;}
+        const solo=form.get("volta")==="hidra",sec=form.get("volta")==="security";
+        if(form.get("aceito")!=="sim"){redirect(res,sec?"/security/afiliados":solo?"/otimizador/afiliados":"/afiliados#hh");return true;}
         require("./afiliados-hh").acceptTerms(session.userId);
         redirect(res,solo?"/otimizador/afiliados?hermes=ok":"/afiliados?hermes=ok#hh");return true;
       }

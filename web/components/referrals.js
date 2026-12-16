@@ -496,4 +496,4 @@ ${hhAccepted?hhFull:hhGate}
   return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css"],scripts:["ui/afiliados.js"]});
 }
 
-module.exports={referralsPage,badge,hidraAffVisitor,hidraAffTerms};
+module.exports={referralsPage,badge,hidraAffVisitor,hidraAffTerms,HIDRA_TERMS};
