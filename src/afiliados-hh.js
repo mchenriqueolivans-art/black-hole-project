@@ -136,6 +136,8 @@ function recordSale(order,{buyerId,affiliateId=null,slug,now=Date.now()}){
  */
 /** Aceite dos termos de afiliado do Hermes (dono, 2026-12-07): só depois disso a aba mostra o código e o link. */
 function termsAccepted(discordId){return Boolean(store.row("SELECT hh_terms_at t FROM user_accounts WHERE discord_id=?",String(discordId))?.t);}
+/** Quando a conta aceitou (texto SQLite em UTC) ou "" (dono, 16 Dez 2026: mostrar a data do aceite). */
+function termsAcceptedAt(discordId){return String(store.row("SELECT hh_terms_at t FROM user_accounts WHERE discord_id=?",String(discordId))?.t||"");}
 function acceptTerms(discordId){
   const done=store.run("UPDATE user_accounts SET hh_terms_at=CURRENT_TIMESTAMP WHERE discord_id=? AND hh_terms_at IS NULL",String(discordId));
   if(done.changes)store.audit("afiliado.hermes.termos",null,String(discordId),"aceitou");
@@ -223,4 +225,4 @@ function staffList(){
     WHERE c.product='hidra' OR c.status='a_liberar' ORDER BY c.id DESC LIMIT 60`);
 }
 
-module.exports={usarCupom,CUPONS,termsAccepted,acceptTerms,planTable,normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};
+module.exports={termsAcceptedAt,usarCupom,CUPONS,termsAccepted,acceptTerms,planTable,normalize,codeOf,ownerOf,quote,recordSale,beneficiary,settle,recordHidraSale,cancel,totals,summary,staffList,DISCOUNT_PCT,RATE_PCT,BONUS_DAYS,HOLD_MS};

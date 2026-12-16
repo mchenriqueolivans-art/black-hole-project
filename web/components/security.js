@@ -80,12 +80,14 @@ function affiliatesPage(session){
     }else mine=`<a class="bh-sec-buy is-main" href="#termos">Ler os termos e virar afiliado</a>`;
   }else mine=`<a class="bh-sec-buy is-main" href="/entrar?next=${encodeURIComponent("/security/afiliados")}">Entrar com Discord para pegar meu link</a> <a class="bh-sec-ghost" href="#termos">Ler os termos</a>`;
   // Termos antes do link (dono, 16 Dez 2026, "termos para nos proteger"): o aceite grava data, conta e auditoria (afiliados-hh.acceptTerms).
-  const accepted=Boolean(session)&&hh.termsAccepted(session.userId);
+  const acceptedAt=session?hh.termsAcceptedAt(session.userId):"";
+  const accepted=Boolean(acceptedAt);
+  const quando=accepted?require("../../src/security").fmtDayTime(acceptedAt.replace(" ","T")+(/Z|[+-]\d\d:?\d\d$/.test(acceptedAt)?"":"Z")):"";
   const TERMS=require("./referrals").HIDRA_TERMS;
   const termos=`<section class="bh-sec-terms" id="termos"><h2>Termos do afiliado</h2>
     <p class="bh-sec-note">Estes termos valem para o HIDRA Optimizer e para o HIDRA Security. Onde diz \u201cHIDRA\u201d, vale para os dois.</p>
     <div class="bh-sec-terms-box" tabindex="0" aria-label="Termos do afiliado">${TERMS.map(([t,x],i)=>`<p><b>${i+1}. ${h(t)}</b> ${h(x.replace("PAYOUT",require("../../src/referrals").PAYOUT_DAYS))}</p>`).join("")}</div>
-    ${accepted?'<p class="bh-sec-ok">\u2713 Voc\u00ea j\u00e1 aceitou estes termos. O aceite fica registrado na sua conta.</p>'
+    ${accepted?`<p class="bh-sec-ok">\u2713 Esta conta aceitou estes termos${quando?" em "+h(quando):""}. O aceite vale para o HIDRA Optimizer e o HIDRA Security e fica registrado.</p>`
       :session?`<form method="post" action="/afiliados/hermes/aceitar" class="bh-sec-accept"><input type="hidden" name="csrf" value="${h(session.csrf)}"><input type="hidden" name="volta" value="security">
         <label><input type="checkbox" name="aceito" value="sim" required> Tenho 18 anos ou mais (ou autoriza\u00e7\u00e3o do respons\u00e1vel) e concordo com os termos</label>
         <button type="submit" class="bh-sec-buy">Aceitar e virar afiliado</button></form>`
