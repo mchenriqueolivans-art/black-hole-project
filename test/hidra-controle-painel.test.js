@@ -140,3 +140,16 @@ test("termos: página com os pontos que protegem (prints, coleta, LGPD, organiza
   for(const k of ["prints da sua tela","LGPD","art. 18","não são da BLACK HOLE","como está","Menores de idade","engenharia reversa","Banimento do HIDRA",t.VERSAO])
     assert.ok(html.includes(k),k);
 });
+
+test("telas: depois de 24 h da entrada ou com o jogador banido do campeonato, o organizador não vê mais",()=>{
+  const sala=P.salaAtiva(DONO);
+  const m=store.row("SELECT entrou_em FROM hidra_controle_membros WHERE sala_id=? AND discord_id=?",sala.id,J2);
+  const dev=store.row("SELECT id FROM hidra_devices WHERE discord_id=?",J2).id;
+  const tarde=Number(store.run("INSERT INTO hidra_prints(device_id,discord_id,file,bytes,reason,created_at) VALUES(?,?,?,?,?,?)",dev,J2,"c.jpg",10,"teste",Number(m.entrou_em)+25*3600000).lastInsertRowid);
+  assert.equal(P.telaPermitida(DONO,tarde),false);
+  const ok=store.row("SELECT id FROM hidra_prints WHERE file='b.jpg'").id;
+  assert.equal(P.telaPermitida(DONO,ok),true);
+  P.banir(DONO,sala,J2,"teste de ban");
+  assert.equal(P.telaPermitida(DONO,ok),false);
+  P.desbanir(DONO,sala,J2);
+});

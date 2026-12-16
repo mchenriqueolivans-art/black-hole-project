@@ -28,6 +28,7 @@ const CODE_ALPHABET="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // o mesmo do launcher e 
 const CODIGO_MS=30*60*1000;  // o responsável manda pelo Discord: 30 min para o jogador usar
 const CODIGOS_POR_HORA=120;  // por responsável
 const PAREAR_MS=30*60*1000;  // depois de ativar no launcher: tempo para baixar, instalar e conectar o app
+const VER_MS=24*60*60*1000;   // o organizador vê telas e alertas do jogador por até 24 h depois que ele entrou
 const REPETIR_MS=30*60*1000; // o mesmo jogador pode repetir o código (download caiu) por este tempo
 
 class PainelError extends Error{constructor(status,message){super(message);this.status=status;}}
@@ -230,7 +231,7 @@ function resumo(sala,now=Date.now()){
   const entrou=new Map(ativos.map(m=>[String(m.discord_id),Number(m.entrou_em)]));
   const devices=devicesDe(ids,now);
   // Só alertas vistos depois que o jogador entrou neste campeonato (como as telas).
-  const alertas=ids.size?hidra.findings({status:"open",limit:1000,ids}).filter(f=>ids.has(String(f.discord_id))&&Number(f.last_seen)>=entrou.get(String(f.discord_id))):[];
+  const alertas=ids.size?hidra.findings({status:"open",limit:1000,ids}).filter(f=>ids.has(String(f.discord_id))&&naJanela(f.last_seen,entrou.get(String(f.discord_id)))):[];
   return {
     aoVivo:devices.filter(d=>d.online).length,
     semSinal:devices.filter(d=>!d.online).length,
@@ -241,11 +242,13 @@ function resumo(sala,now=Date.now()){
     listaAlertas:alertas.slice(0,60).map(f=>({id:f.id,discord_id:f.discord_id,name:f.name,severity:f.severity,title:f.label||f.code||"Alerta",last_seen:f.last_seen,device_name:f.device_name}))
   };
 }
-/** Telas: o último print de cada PC dos jogadores, só os tirados depois que ele entrou neste campeonato. */
+/** Na janela do campeonato: depois que entrou e até 24 h depois (revisão de segurança, 16 Dez). */
+const naJanela=(t,entrou)=>Number(t)>=Number(entrou)&&Number(t)<=Number(entrou)+VER_MS;
+/** Telas: o último print de cada PC dos jogadores não banidos, só os tirados na janela do campeonato. */
 function telas(sala,now=Date.now()){
-  const entrou=new Map(membros(sala).map(m=>[String(m.discord_id),Number(m.entrou_em)]));
+  const entrou=new Map(membros(sala).filter(m=>!m.banido_em).map(m=>[String(m.discord_id),Number(m.entrou_em)]));
   if(!entrou.size)return [];
-  return hidra.latestScreens({now,ids:new Set(entrou.keys())}).filter(r=>entrou.has(String(r.discord_id))&&Number(r.created_at)>=entrou.get(String(r.discord_id)));
+  return hidra.latestScreens({now,ids:new Set(entrou.keys())}).filter(r=>entrou.has(String(r.discord_id))&&naJanela(r.created_at,entrou.get(String(r.discord_id))));
 }
 /** O print pode ser aberto por este responsável? (jogador do campeonato aberto dele, print depois que entrou.) */
 function telaPermitida(ownerId,printId){
@@ -253,8 +256,8 @@ function telaPermitida(ownerId,printId){
   if(!sala)return false;
   const row=store.row("SELECT p.created_at,d.discord_id FROM hidra_prints p JOIN hidra_devices d ON d.id=p.device_id WHERE p.id=?",Number(printId));
   if(!row)return false;
-  const m=store.row("SELECT entrou_em FROM hidra_controle_membros WHERE sala_id=? AND discord_id=?",sala.id,String(row.discord_id));
-  return Boolean(m&&Number(row.created_at)>=Number(m.entrou_em));
+  const m=store.row("SELECT entrou_em FROM hidra_controle_membros WHERE sala_id=? AND discord_id=? AND banido_em IS NULL",sala.id,String(row.discord_id));
+  return Boolean(m&&naJanela(row.created_at,m.entrou_em));
 }
 
 // ---- banir do campeonato --------------------------------------------------------------------------

@@ -71,7 +71,7 @@ function termsPage(){
 
     <section id="quem-ve"><h2>6. Quem vê os seus dados</h2><ul>
       <li><b>Equipe da BLACK HOLE</b> responsável pelo anti-cheat. Cada vez que alguém abre um print ou relatório, fica registrado.</li>
-      <li><b>O organizador do campeonato</b> em que você entrou com código: vê seu nome do Discord, se o anti-cheat está ligado, os alertas e os prints tirados <b>depois que você entrou</b> no campeonato dele. Ele não vê seus relatórios de arquivos nem seus dados de outros campeonatos.</li>
+      <li><b>O organizador do campeonato</b> em que você entrou com código: vê seu nome do Discord, se o anti-cheat está ligado, os alertas e os prints tirados <b>depois que você entrou</b> no campeonato dele, por até <b>24 horas</b>. Ele não vê seus relatórios de arquivos nem seus dados de outros campeonatos.</li>
       <li>Autoridades, quando a lei ou um juiz mandar.</li>
     </ul></section>
 

@@ -108,7 +108,7 @@ function telasTab(list){
       <figcaption><b>${h(t.name)}</b>${pill(t.online?["Ao vivo","ok"]:["Fora do ar","off"])}<small>${h(when(t.created_at))}${t.device_name?" · "+h(t.device_name):""}</small></figcaption>
     </figure>`).join(""):'<p class="hc-empty">Nenhuma tela ainda. Elas aparecem quando os jogadores conectam o HIDRA Security.</p>';
   return `<h1 class="hc-h1">Telas</h1><div class="hc-shots">${cards}</div>
-  <p class="hc-note">A última tela de cada PC, só de quem entrou no seu campeonato e só depois que entrou. Atualiza sozinho a cada 20 segundos.</p>`;
+  <p class="hc-note">A última tela de cada PC, só de quem entrou no seu campeonato, a partir da entrada e por até 24 horas. Atualiza sozinho a cada 20 segundos.</p>`;
 }
 
 function jogadoresTab(session,list){
