@@ -796,3 +796,9 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
   body .bh-aff.has-dock .bh-aff-tab{flex-direction:row;justify-content:flex-start;gap:.7rem;min-width:0;width:100%;padding:12px 14px;font-size:.88rem;text-align:left}
   body .bh-aff.has-dock>.bh-wrap{padding-left:0;margin-left:max(250px,calc((100vw - 1120px)/2));width:min(1120px,calc(100vw - 280px));max-width:none}
 }
+/* Barra lateral (dono, 16 Dez 2026): alta até o WhatsApp, espaço entre os botões e mais estreita. */
+@media (min-width:1000px){
+  body .bh-aff.has-dock .bh-aff-dock{width:186px;height:min(560px,calc(100vh - 130px));justify-content:space-evenly;gap:10px;padding:14px 10px;left:max(18px,calc((100vw - 1120px)/2 - 214px))}
+  body .bh-aff.has-dock .bh-aff-tab{padding:13px 12px;font-size:.84rem;gap:.6rem}
+  body .bh-aff.has-dock>.bh-wrap{margin-left:max(226px,calc((100vw - 1120px)/2));width:min(1120px,calc(100vw - 252px))}
+}

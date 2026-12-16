@@ -35,10 +35,16 @@ function planCard(p,ps=[]){
     <a class="bh-sec-buy" href="${h(buy(p.slug))}">Comprar ${vida?"vital\u00edcio":"semanal"}</a>
   </article>`;
 }
+// Faixa roxa correndo abaixo do topo, igual \u00e0 verde do HIDRA Optimizer (dono, 16 Dez 2026).
+const TICKER=["Jogo limpo vende campeonato","Trapaceiro n\u00e3o passa","Seu campeonato protegido de verdade","Anti-cheat para qualquer jogo"];
+const tickRow=hidden=>`<div class="bh-sec-ticker-row"${hidden?' aria-hidden="true"':""}>${TICKER.map(t=>`<span>${h(t)}</span><i aria-hidden="true">\u25c6</i>`).join("")}</div>`;
+const ticker=()=>`<div class="bh-sec-ticker" role="marquee" aria-label="Destaques do HIDRA Security"><div class="bh-sec-ticker-track">${tickRow(false)}${tickRow(true)}</div></div>`;
+// Topo com a marca do produto, como no Optimizer.
+const BRAND=()=>({name:"HIDRA SECURITY",href:"/security",logo:require("../../src/static-assets").assetUrl("images/hidra-ac-dragao.webp")});
 function landingPage({bare=false,aviso=""}={}){
   const ps=plans();
   const logo=assetUrl("images/hidra-ac-dragao.webp");
-  const body=`<main class="bh-sec${bare?" is-bare":""}">
+  const body=`${bare?"":ticker()}<main class="bh-sec${bare?" is-bare":""}">
   ${aviso?`<p class="bh-sec-aviso" role="status">${h(aviso)}</p>`:""}
   <section class="bh-sec-hero">
     <div class="bh-sec-copy">
@@ -65,7 +71,7 @@ function landingPage({bare=false,aviso=""}={}){
   <section class="bh-sec-final"><h2>Seu campeonato merece jogo limpo.</h2><a class="bh-sec-buy is-main" href="#planos">Proteger meu campeonato agora</a></section>
   <p class="bh-sec-note"><a href="/hidra/termos">Termos de Uso e Pol\u00edtica de Privacidade do HIDRA Security</a></p>
 </main>`;
-  return c.page({title:"HIDRA Security",bare,motion:bare?false:undefined,description:"Anti-cheat da BLACK HOLE para o seu campeonato: ao vivo, PC verificado, c\u00f3digos por jogador e banimento no campeonato.",body,styles:["security.css"]});
+  return c.page({title:"HIDRA Security",bare,brand:BRAND(),motion:bare?false:undefined,description:"Anti-cheat da BLACK HOLE para o seu campeonato: ao vivo, PC verificado, c\u00f3digos por jogador e banimento no campeonato.",body,styles:["security.css"]});
 }
 function affiliatesPage(session){
   const hh=require("../../src/afiliados-hh");
@@ -93,7 +99,7 @@ function affiliatesPage(session){
         <button type="submit" class="bh-sec-buy">Aceitar e virar afiliado</button></form>`
       :`<p class="bh-sec-note">Entre com o Discord para aceitar os termos e pegar o seu link.</p>`}
   </section>`;
-  const body=`<main class="bh-sec">
+  const body=`${ticker()}<main class="bh-sec">
   ${session?'<a class="bh-sec-back" href="/afiliados"><span aria-hidden="true">\u2039</span>Voltar para Afiliados</a>':""}
   <section class="bh-sec-hero is-aff"><div class="bh-sec-copy">
     <span class="bh-sec-kicker">Afiliados \u00b7 HIDRA Security</span>
@@ -107,6 +113,6 @@ function affiliatesPage(session){
   ${require("./aff-perks").perksHtml({rate:"at\u00e9 20%"})}
   ${termos}
 </main>`;
-  return c.page({title:"Afiliados do HIDRA Security",description:"Seja afiliado do HIDRA Security e ganhe comiss\u00e3o em cada venda feita com o seu link.",body,styles:["security.css","aff-perks.css"]});
+  return c.page({title:"Afiliados do HIDRA Security",brand:BRAND(),description:"Seja afiliado do HIDRA Security e ganhe comiss\u00e3o em cada venda feita com o seu link.",body,styles:["security.css","aff-perks.css"]});
 }
 module.exports={landingPage,affiliatesPage};
