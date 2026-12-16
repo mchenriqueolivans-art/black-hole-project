@@ -94,7 +94,7 @@ function affiliatesPage(session){
       :`<p class="bh-sec-note">Entre com o Discord para aceitar os termos e pegar o seu link.</p>`}
   </section>`;
   const body=`<main class="bh-sec">
-  ${session?'<a class="bh-sec-back" href="/afiliados"><span aria-hidden="true">\u2039</span>Afiliados</a>':""}
+  ${session?'<a class="bh-sec-back" href="/afiliados"><span aria-hidden="true">\u2039</span>Voltar para Afiliados</a>':""}
   <section class="bh-sec-hero is-aff"><div class="bh-sec-copy">
     <span class="bh-sec-kicker">Afiliados \u00b7 HIDRA Security</span>
     <h1>Ganhe com o <em>HIDRA Security</em></h1>

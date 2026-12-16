@@ -391,7 +391,7 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   const hhPanel=`<section class="bh-aff-panel" id="hh" data-aff-panel aria-labelledby="aff-p2">
 ${hhAccepted?hhFull:hhGate}
     </section>`;
-  const back=`<a class="bh-aff-back" href="/afiliados"><span aria-hidden="true">\u2039</span>Afiliados</a>`;
+  const back=`<a class="bh-aff-back" href="/afiliados"><span aria-hidden="true">\u2039</span>Voltar para Afiliados</a>`;
   const body=solo?`<div class="bh-aff is-hidra${sec?" is-sec":""}" data-aff>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
