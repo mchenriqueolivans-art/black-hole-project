@@ -89,7 +89,7 @@ function hidraAffTerms(){
     <header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Termos do afiliado</h1><p>Vers\u00e3o de 13 Dez 2026. Ao aceitar na p\u00e1gina de afiliados, voc\u00ea concorda com tudo abaixo.</p></header>
     <ol class="bh-aff-tos-list">${items}</ol>
     <p class="bh-aff-solo-more"><a href="/otimizador/afiliados">Voltar para Afiliados do HIDRA</a></p></div></div>`;
-  return c.page({title:"Termos do afiliado do HIDRA",description:"Regras do programa de afiliados do HIDRA Optimizer.",body,styles:["referrals.css"],
+  return c.page({title:"Termos do afiliado do HIDRA",description:"Regras do programa de afiliados do HIDRA Optimizer.",body,styles:["referrals.css","aff-perks.css"],
     brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:require("../../src/static-assets").assetUrl("images/hermes-logo.webp")}});
 }
 
@@ -97,8 +97,9 @@ function hidraAffTerms(){
 function hidraAffVisitor(){
   const body=`<div class="bh-aff is-hidra"><div class="bh-aff-glow" aria-hidden="true"></div><div class="bh-wrap">
     ${hidraHero('<a class="bh-aff-hero-btn" href="/entrar?next=%2Fotimizador%2Fafiliados%3Ftermos%3D1">Aceitar e virar afiliado</a>')}
+    ${require("./aff-perks").perksHtml({rate:"at\u00e9 20%",tone:"verde"})}
     <p class="bh-aff-solo-more">Para virar afiliado voc\u00ea entra com o Discord. \u00c9 de gra\u00e7a.</p></div></div>`;
-  return c.page({title:"Afiliados do HIDRA",description:"Seja afiliado do HIDRA Optimizer e ganhe 20% de comiss\u00e3o em cada venda feita com o seu link.",body,styles:["referrals.css"],
+  return c.page({title:"Afiliados do HIDRA",description:"Seja afiliado do HIDRA Optimizer e ganhe 20% de comiss\u00e3o em cada venda feita com o seu link.",body,styles:["referrals.css","aff-perks.css"],
     brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:require("../../src/static-assets").assetUrl("images/hermes-logo.webp")}});
 }
 
@@ -391,6 +392,7 @@ ${hhAccepted?hhFull:hhGate}
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
     ${hhAccepted?'<header class="bh-aff-head"><span class="bh-aff-eyebrow">HIDRA Optimizer</span><h1>Afiliados do HIDRA</h1></header>':hidraHero('<button type="button" class="bh-aff-hero-btn" data-bh-open="aff-termos">Aceitar e virar afiliado</button>')}
+    ${solo?`${require("./aff-perks").perksHtml({rate:"at\u00e9 20%",tone:"verde"})}`:""}
     ${flash==="bio"&&hhAccepted?'<p class="bh-aff-flash" role="status">Bio salva. J\u00e1 est\u00e1 no ar.</p>':""}
     ${error?`<p class="bh-aff-flash is-error" role="alert">${h(error)}</p>`:""}
     ${hhAccepted?hidraSolo:""}
@@ -491,9 +493,9 @@ ${hhAccepted?hhFull:hhGate}
     </form>
   </dialog>
 </div>`;
-  if(solo)return c.page({title:"Afiliados do HIDRA",description:"Seja afiliado do HIDRA Optimizer: ganhe comiss\u00e3o em cada venda feita com o seu c\u00f3digo.",body,styles:["referrals.css"],scripts:["ui/afiliados.js"],
+  if(solo)return c.page({title:"Afiliados do HIDRA",description:"Seja afiliado do HIDRA Optimizer: ganhe comiss\u00e3o em cada venda feita com o seu c\u00f3digo.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"],
     brand:{name:"HIDRA OPTIMIZER",href:"/otimizador",logo:require("../../src/static-assets").assetUrl("images/hermes-logo.webp")}});
-  return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css"],scripts:["ui/afiliados.js"]});
+  return c.page({title:"Afiliados",description:"O seu programa de afiliados na BLACK HOLE ESPORTS.",body,styles:["referrals.css","aff-perks.css"],scripts:["ui/afiliados.js"]});
 }
 
 module.exports={referralsPage,badge,hidraAffVisitor,hidraAffTerms,HIDRA_TERMS};

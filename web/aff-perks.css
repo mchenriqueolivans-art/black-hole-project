@@ -1,0 +1,14 @@
+/* Cart\u00f5es "por que ser afiliado" (dono, 16 Dez 2026), estilo vidro escuro. */
+.bh-perks{--perk:#c4b5fd;display:grid;gap:14px;margin:2rem 0}
+.bh-perks.is-verde{--perk:#6ee7b7}
+.bh-perks-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.bh-perks-low{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.bh-perk{padding:1.5rem 1.6rem;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,#141418,#0e0e11);text-align:left}
+.bh-perk b{display:flex;align-items:center;gap:.6rem;color:#fff;font-size:1.05rem;font-weight:800;margin:1.1rem 0 .55rem}
+.bh-perk p{margin:0;color:#a1a1aa;font-size:.95rem;line-height:1.6}
+.bh-perk-ic{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--perk)}
+.bh-perk.is-row{padding:1.2rem 1.5rem}
+.bh-perk.is-row b{margin:0 0 .45rem}
+.bh-perk.is-row .bh-perk-ic{width:auto;height:auto;border:0;background:none}
+.bh-perk.is-row .bh-perk-ic svg{width:18px;height:18px}
+@media (max-width:860px){.bh-perks-top,.bh-perks-low{grid-template-columns:1fr}}

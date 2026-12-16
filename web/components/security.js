@@ -101,7 +101,8 @@ function affiliatesPage(session){
     ${rows.map(r=>`<tr><td>${h(r.name)}</td><td>${h(money(r.paid))}</td><td>${r.off}%</td><td><b>${h(money(r.ganho))}</b> (${r.rate}%)</td></tr>`).join("")}
   </tbody></table><p class="bh-sec-note">Comiss\u00e3o igual \u00e0 do HIDRA Optimizer. Compra reembolsada ou cancelada n\u00e3o gera comiss\u00e3o.</p></section>
   ${termos}
+  ${require("./aff-perks").perksHtml({rate:"at\u00e9 20%"})}
 </main>`;
-  return c.page({title:"Afiliados do HIDRA Security",description:"Seja afiliado do HIDRA Security e ganhe comiss\u00e3o em cada venda feita com o seu link.",body,styles:["security.css"]});
+  return c.page({title:"Afiliados do HIDRA Security",description:"Seja afiliado do HIDRA Security e ganhe comiss\u00e3o em cada venda feita com o seu link.",body,styles:["security.css","aff-perks.css"]});
 }
 module.exports={landingPage,affiliatesPage};
