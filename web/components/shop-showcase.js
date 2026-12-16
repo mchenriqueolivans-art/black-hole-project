@@ -127,7 +127,6 @@ const HIDRA_STEPS=[
 const hidraSvg=name=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HIDRA_ICON[name]}</svg>`;
 function hidraPane(){
   return `<div class="bh-st-pane is-hermes is-hidra" data-st-pane="hidra" hidden>
-    <a class="bh-aff-mini" href="/afiliados#hh"><span><b>GANHE DINHEIRO COM HIDRA</b><small>50% da comissão · 100% sua</small></span><i aria-hidden="true">→</i></a>
     <div class="bh-hx-banner is-hidra">
       <div class="bh-hx-head">
         <span class="bh-st-kick">● Nos campeonatos</span>
@@ -143,7 +142,6 @@ function hidraPane(){
         <ol class="bh-hd-steps">${HIDRA_STEPS.map(([t,d],i)=>`<li><em>${i+1}</em><span><b>${h(t)}</b><small>${h(d)}</small></span></li>`).join("")}</ol>
       </div>
       <div class="bh-hx-pay">
-        <span class="bh-st-buy is-off bh-hd-lock" tabindex="0" aria-disabled="true" title="Apenas em campeonatos">🔒 <em class="is-def">Download bloqueado</em><em class="is-hover">Apenas em campeonatos</em></span>
         <details class="bh-hd-hire" data-hd-hire><summary>Contrate-nos</summary>
           <div class="bh-hd-pop" role="dialog" aria-label="Contratar o Hidra">
             <p class="bh-hd-pop-head"><b>Hidra no seu campeonato</b><small>Fale com a gente por onde preferir</small></p>
