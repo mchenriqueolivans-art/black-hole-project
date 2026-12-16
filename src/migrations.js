@@ -1417,6 +1417,34 @@ const MIGRATIONS=Object.freeze([
       CREATE INDEX guild_plan_payments_user ON guild_plan_payments(discord_id,status);
       CREATE INDEX guild_plan_payments_guild ON guild_plan_payments(guild_id,status);
       ALTER TABLE wallet_deposits ADD COLUMN plan_guild_id INTEGER;`)
+  },
+  {
+    version:66,
+    name:"hidra_controle",
+    // Hidra Controle (dono, 16 Dez 2026): painel do responsável pelo campeonato, aberto na 4ª aba do launcher.
+    // Assinatura de 30 dias (preço provisório até o dono confirmar), liberação do código por jogador e
+    // banimento SÓ do campeonato (o banimento geral do Hidra continua só no /admin/hidra).
+    up:db=>db.exec(`INSERT OR IGNORE INTO products(slug,name,description,price_cents,active,category)
+        VALUES('hidra-controle-30-dias','Hidra Controle · 30 dias','Painel do anti-cheat para o responsável pelo campeonato: ao vivo, jogadores, códigos e banimento no campeonato.',4990,1,'hidra');
+      ALTER TABLE tournaments ADD COLUMN hidra_liberacao_manual INTEGER NOT NULL DEFAULT 0;
+      CREATE TABLE hidra_controle_liberados (
+        tournament_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        liberado_por TEXT NOT NULL,
+        liberado_em INTEGER NOT NULL,
+        PRIMARY KEY(tournament_id,discord_id)
+      );
+      CREATE TABLE hidra_controle_bans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tournament_id INTEGER NOT NULL,
+        discord_id TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        lifted_by TEXT,
+        lifted_at INTEGER
+      );
+      CREATE INDEX hidra_controle_bans_t ON hidra_controle_bans(tournament_id,discord_id);`)
   }
 ]);
 

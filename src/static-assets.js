@@ -130,6 +130,9 @@ const PUBLIC_FILES=Object.freeze({
   "hermes.css":CSS,
   "launcher.css":CSS,
   "launcher-guilda.css":CSS,
+  // Hidra Controle (painel do responsável pelo campeonato, 16 Dez 2026).
+  "hidra-painel.css":CSS,
+  "ui/hidra-controle-vivo.js":JS,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,

@@ -195,10 +195,65 @@ async function handleColabPage(req,res,u,session){
   errorPage(res,404,"Página não encontrada.");return true;
 }
 
+// ---- Hidra Controle (painel do responsável pelo campeonato, 16 Dez 2026) ---------------------------
+const controleLimiter=createLimiter({limit:40}); // ações por conta, por minuto
+const CONTROLE_TABS=new Set(["ao-vivo","jogadores","alertas","banidos"]);
+async function handleControle(req,res,u,session){
+  const P=require("../hidra-painel");
+  const view=require("../../web/components/hidra-painel");
+  if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/hidra/controle"));return true;}
+  const acc=await P.acesso(session.userId);
+  if(!acc.ok){
+    if(req.method!=="GET"){errorPage(res,403,"Você não tem acesso ao Hidra Controle.");return true;}
+    send(res,200,view.semAcessoPage(session,{product:require("../licensing").product(P.SLUG),banido:Boolean(acc.banido)}),undefined,{"Cache-Control":"no-store"});return true;
+  }
+  if(req.method==="GET"&&u.pathname==="/hidra/controle"){
+    const cups=P.campeonatos(acc,session.userId);
+    const wanted=Number(u.searchParams.get("t"));
+    let t=null;
+    try{t=wanted?P.campeonato(acc,session.userId,wanted):null;}catch{t=null;}
+    if(!t&&cups.length)t=cups[0];
+    const tab=CONTROLE_TABS.has(u.searchParams.get("aba"))?u.searchParams.get("aba"):"ao-vivo";
+    const ok=String(u.searchParams.get("ok")||""),erro=String(u.searchParams.get("erro")||"").slice(0,200);
+    const flash=erro?{text:erro,bad:true}:ok?{text:ok.slice(0,120)}:null;
+    send(res,200,view.painelPage(session,{acc,cups,t,tab,flash,
+      resumo:t&&(tab==="ao-vivo"||tab==="alertas")?P.resumo(t.id):null,
+      jogadores:t&&(tab==="jogadores"||tab==="banidos")?P.jogadores(t.id):[]}),undefined,{"Cache-Control":"no-store"});
+    return true;
+  }
+  if(req.method!=="POST"||u.pathname!=="/hidra/controle/acao"){errorPage(res,405,"Método não permitido.");return true;}
+  const form=new URLSearchParams(await readBody(req,4000));
+  if(!sameCsrf(form.get("csrf"),session.csrf)||req.headers["sec-fetch-site"]==="cross-site"){errorPage(res,403,"Sessão expirada. Recarregue a página.");return true;}
+  const tab=CONTROLE_TABS.has(form.get("aba"))?form.get("aba"):"jogadores";
+  const tid=Number(form.get("t"));
+  const back=q=>redirect(res,`/hidra/controle?t=${Number.isSafeInteger(tid)?tid:""}&aba=${tab}&${q}`);
+  try{
+    if(!controleLimiter.hit("c:"+session.userId).ok)throw new P.PainelError(429,"Muitas ações em pouco tempo. Espere um minuto.");
+    const t=P.campeonato(acc,session.userId,tid);
+    const who=String(form.get("jogador")||"");
+    const acao=String(form.get("acao")||"");
+    let msg="";
+    if(acao==="manual-on"){P.modoManual(session.userId,t,true);msg="Liberação manual ligada.";}
+    else if(acao==="manual-off"){P.modoManual(session.userId,t,false);msg="Liberação manual desligada: todos pegam o código.";}
+    else if(acao==="liberar"){P.liberar(session.userId,t,who);msg="Código liberado.";}
+    else if(acao==="liberar-todos"){msg=`${P.liberarTodos(session.userId,t)} jogador(es) liberado(s).`;}
+    else if(acao==="bloquear"){P.bloquear(session.userId,t,who);msg="Código bloqueado.";}
+    else if(acao==="banir"){P.banir(session.userId,t,who,form.get("motivo"));msg="Jogador banido do campeonato.";}
+    else if(acao==="desbanir"){P.desbanir(session.userId,t,who);msg="Banimento tirado.";}
+    else throw new P.PainelError(400,"Ação inválida.");
+    back("ok="+encodeURIComponent(msg));
+  }catch(error){
+    if(!(error instanceof require("../hidra-painel").PainelError))console.warn("[Hidra Controle]",error.message);
+    back("erro="+encodeURIComponent(error instanceof require("../hidra-painel").PainelError?error.message:"Não deu certo. Tente de novo."));
+  }
+  return true;
+}
+
 // ---- página do jogador --------------------------------------------------------------------------
 /** /hidra e ações do jogador. O portão do site já exigiu sessão. */
 async function handleMember(req,res,u,session){
   const p=u.pathname;
+  if(p==="/hidra/controle"||p==="/hidra/controle/acao")return handleControle(req,res,u,session);
   if(p==="/hidra/cofre"||p==="/hidra/cofre/enviar"||p==="/hidra/cofre/chave"||p==="/hidra/cofre/banco.json")return handleColabPage(req,res,u,session);
   const oldLink=p==="/hidra/baixar"||p.startsWith("/hidra/baixar/");
   if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/arquivo"&&!oldLink)return false;

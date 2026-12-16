@@ -24,7 +24,7 @@ const ICON={
   down:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'
 };
 const svg=(n,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
-const INCLUDED=["Diagnóstico completo do PC","Modo de Jogo","Relatório real do que foi feito","Desfazer: os ajustes do Windows voltam","Ativação automática · 1 PC por licença"];
+const INCLUDED_OPT=["Diagnóstico completo do PC","Modo de Jogo","Relatório real do que foi feito","Desfazer: os ajustes do Windows voltam","Ativação automática · 1 PC por licença"];
 
 function steps(at){
   return `<ol class="bh-co-steps" aria-label="Etapas">${["Plano","Pagamento","Ativação"].map((t,i)=>`<li class="${i<at?"is-done":i===at?"is-on":""}"${i===at?' aria-current="step"':""}><em>${i<at?svg("check",14):i+1}</em>${t}</li>`).join("")}</ol>`;
@@ -38,8 +38,14 @@ const planUrl=(slug,code)=>"/loja/checkout?plano="+encodeURIComponent(slug)+(cod
  * @param quote    afiliados-hh.quote(...) do código digitado
  * @param balance  saldo disponível em centavos
  */
+// Hidra Controle (dono, 16 Dez 2026): mesmo checkout, com os textos do painel do campeonato.
+const CONTROLE_INCLUDED=["Ao vivo: telas, alertas e sem sinal do seu campeonato","Códigos: veja quem pegou e libere um por um","Banir do campeonato, com motivo","Aba Hidra Controle no launcher, sem login toda hora"];
+const isControle=slug=>String(slug||"").startsWith("hidra-controle-");
 function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=false}){
   const isMax=product.slug==="hermes-max";
+  const ctl=isControle(product.slug);
+  const INCLUDED=ctl?CONTROLE_INCLUDED:INCLUDED_OPT;
+  const brandName=ctl?"Hidra Controle":"HIDRA Optimizer";
   const q=quote||{base:product.price_cents,price:product.price_cents,discount:0,discountPct:0,code:"",error:""};
   const short=Math.max(0,q.price-balance);
   const payOn=Boolean(config.paymentsEnabled);
@@ -62,14 +68,16 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
       <section class="bh-co-card bh-co-ok" role="status">
         <span class="bh-co-ok-ico">${svg("check",34)}</span>
         <h1>Compra confirmada</h1>
-        <p>O ${h(isMax?"HIDRA MAX":"plano "+label(product))} já está na sua conta. Abra o HIDRA Optimizer e entre com o seu Discord: a ativação é automática.</p>
-        <div class="bh-co-ok-actions"><a class="bh-co-pay" href="/otimizador/baixar">${svg("down")} Baixar o HIDRA</a><a class="bh-co-ghost" href="/loja">Voltar à loja</a></div>
+        ${ctl?`<p>O Hidra Controle já está liberado na sua conta por 30 dias. Abra a aba Hidra Controle no launcher BLACK HOLE.</p>
+        <div class="bh-co-ok-actions"><a class="bh-co-pay" href="/hidra/controle">${svg("check")} Abrir o Hidra Controle</a><a class="bh-co-ghost" href="/loja">Voltar à loja</a></div>`
+        :`<p>O ${h(isMax?"HIDRA MAX":"plano "+label(product))} já está na sua conta. Abra o HIDRA Optimizer e entre com o seu Discord: a ativação é automática.</p>
+        <div class="bh-co-ok-actions"><a class="bh-co-pay" href="/otimizador/baixar">${svg("down")} Baixar o HIDRA</a><a class="bh-co-ghost" href="/loja">Voltar à loja</a></div>`}
       </section>
     </div></main>`;
     return c.page({title:"Compra confirmada",body,styles:["checkout.css"]});
   }
   const base30=plans.find(p=>p.slug==="hermes-30-dias");
-  const sub=p=>{if(p.slug==="hermes-max")return "Vitalício";const m=MONTHS[p.slug]||1;if(m<1)return "Teste rápido";if(m===1)return "Mais escolhido";const save=base30?Math.round((1-p.price_cents/m/base30.price_cents)*100):0;return save>0?`Economize ${save}%`:"";};
+  const sub=p=>{if(isControle(p.slug))return "30 dias";if(p.slug==="hermes-max")return "Vitalício";const m=MONTHS[p.slug]||1;if(m<1)return "Teste rápido";if(m===1)return "Mais escolhido";const save=base30?Math.round((1-p.price_cents/m/base30.price_cents)*100):0;return save>0?`Economize ${save}%`:"";};
   const tagCls=p=>p.slug==="hermes-max"?"is-max":p.slug==="hermes-30-dias"?"is-top":/Econ/.test(sub(p))?"is-save":"";
   // Preço de cada plano com o desconto à mostra (dono, 2026-12-08: "199 riscado 170"). Só descontos reais:
   // planos longos contra o mesmo tempo no plano de 30 dias, e o código de afiliado aplicado (mesma conta do servidor).
@@ -106,7 +114,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const body=`<main class="bh-co bh-co--tri" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
     <header class="bh-ct-top">
       <a class="bh-co-back" href="/loja#destaque">${svg("back",16)} Voltar à loja</a>
-      <span class="bh-ct-brand"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="34" height="34"><span><small>HIDRA Optimizer</small><b>Finalizar compra</b></span></span>
+      <span class="bh-ct-brand"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="34" height="34"><span><small>${h(brandName)}</small><b>Finalizar compra</b></span></span>
       <span class="bh-ct-safe">${svg("lock",14)} Checkout seguro</span>
     </header>
     <h1 class="bh-visually-hidden">Finalizar compra</h1>
@@ -127,7 +135,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
       </section>
       <section class="bh-ct-box bh-ct-sum" aria-label="Resumo do pedido">
         <h2 class="bh-ct-h bh-ct-h--plain">Resumo do pedido</h2>
-        <div class="bh-ct-item"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64"><span><b>HIDRA Optimizer</b><small>${isMax?"HIDRA MAX · vitalício":"Plano "+h(label(product))} · 1 PC</small></span><strong>${h(money(q.base))}</strong></div>
+        <div class="bh-ct-item"><img src="${assetUrl("images/hermes-logo.webp")}" alt="" width="64" height="64"><span><b>${h(brandName)}</b><small>${ctl?"Assinatura · 30 dias":isMax?"HIDRA MAX · vitalício":"Plano "+h(label(product))+" · 1 PC"}</small></span><strong>${h(money(q.base))}</strong></div>
         <dl class="bh-ct-lines">
           <div><dt>Subtotal</dt><dd>${h(money(q.base))}</dd></div>
           <div class="${q.discount?"is-off":""}"><dt>Desconto${q.discount?` do código (${q.discountPct}%)`:""}</dt><dd>${q.discount?"− "+h(money(q.discount)):"—"}</dd></div>
@@ -137,12 +145,12 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
           ${csrf}<input type="hidden" name="slug" value="${h(product.slug)}"><input type="hidden" name="codigo" value="${h(q.code||"")}"><input type="hidden" name="origem" value="checkout"><input type="hidden" name="pagamento" value="pix">
           <button class="bh-co-pay" type="submit" data-co-submit data-wallet-label="Pagar ${h(money(q.price))}"${short>0?" data-wallet-off":""}${short>0&&!pixFirst?" disabled":""}>${svg("lock",18)} <span data-co-label>${pixFirst?"Continuar no Mercado Pago":"Pagar "+h(money(q.price))}</span></button>
         </form>
-        <p class="bh-co-legal">Ao pagar você aceita os <a href="/otimizador/termos">Termos de uso e reembolso</a>. 1 PC por licença. Ativação automática após o pagamento.</p>
-        <div class="bh-ct-who"><img src="${h(avatar)}" alt="" width="28" height="28" referrerpolicy="no-referrer"><span>Licença para <b>${h(who)}</b></span><small>via Discord</small></div>
+        <p class="bh-co-legal">Ao pagar você aceita os <a href="/otimizador/termos">Termos de uso e reembolso</a>. ${ctl?"Acesso por 30 dias, liberado na hora após o pagamento.":"1 PC por licença. Ativação automática após o pagamento."}</p>
+        <div class="bh-ct-who"><img src="${h(avatar)}" alt="" width="28" height="28" referrerpolicy="no-referrer"><span>${ctl?"Acesso para":"Licença para"} <b>${h(who)}</b></span><small>via Discord</small></div>
       </section>
     </div>
     <ul class="bh-co-trust" role="list"><li>${svg("lock",14)} Pagamento seguro</li><li>${svg("bolt",14)} Licença na hora</li><li>↩ 7 dias para desistir</li><li>💬 Suporte no Discord</li></ul>
   </div></main>`;
   return c.page({title:"Finalizar compra",body,styles:["checkout.css"],scripts:["ui/checkout.js"]});
 }
-module.exports={checkoutPage,ORDER};
+module.exports={isControle,checkoutPage,ORDER};
