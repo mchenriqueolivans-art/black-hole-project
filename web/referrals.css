@@ -802,3 +802,9 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
   body .bh-aff.has-dock .bh-aff-tab{padding:13px 12px;font-size:.84rem;gap:.6rem}
   body .bh-aff.has-dock>.bh-wrap{margin-left:max(226px,calc((100vw - 1120px)/2));width:min(1120px,calc(100vw - 252px))}
 }
+/* Sem o título em cima no computador: o cartão fica na mesma linha da barra lateral (dono, 16 Dez 2026). */
+@media (min-width:1000px){
+  body .bh-aff.has-dock>.bh-wrap>.bh-aff-head{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+@media (min-width:1000px){body .bh-aff.has-dock .bh-aff-dock{top:106px}}
+@media (min-width:1000px){body .bh-aff.has-dock>.bh-wrap{justify-content:flex-start}}

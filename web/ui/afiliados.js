@@ -28,6 +28,8 @@
   // #carteira fica dentro do Painel.
   function fromHash(){var h=location.hash.slice(1);return h==="carteira"?"painel":h;}
   show(fromHash(),false);
+  // Abrir /afiliados#sec n\u00e3o desce a p\u00e1gina at\u00e9 o painel: fica no topo (dono, 16 Dez 2026).
+  if(location.hash){window.scrollTo(0,0);requestAnimationFrame(function(){window.scrollTo(0,0);});}
   [].forEach.call(root.querySelectorAll("[data-aff-tab],[data-aff-tab-link]"),function(t){
     t.addEventListener("click",function(ev){
       ev.preventDefault();

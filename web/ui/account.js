@@ -45,7 +45,7 @@
     // Preserva os comandos nativos de abrir em outra aba/janela.
     if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
     const link=event.target.closest('a[href^="#"]');
-    if(!link)return;
+    if(!link||link.hasAttribute("data-aff-tab")||link.hasAttribute("data-aff-tab-link"))return;
     const id=link.getAttribute("href").slice(1);
     const target=document.getElementById(id);
     if(!target||!root.contains(target))return;

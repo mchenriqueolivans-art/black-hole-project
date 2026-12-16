@@ -40,6 +40,8 @@
     document.addEventListener("click",function(event){
       var link=event.target.closest&&event.target.closest('a[href^="#"]');
       if(!link||link.getAttribute("href").length<2)return;
+      // Abas da p\u00e1gina (ex.: barra de /afiliados) trocam o painel sem rolar (dono, 16 Dez 2026).
+      if(link.hasAttribute("data-aff-tab")||link.hasAttribute("data-aff-tab-link"))return;
       var target=document.querySelector(link.getAttribute("href"));
       if(!target)return;
       event.preventDefault();
