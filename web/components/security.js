@@ -63,6 +63,7 @@ function landingPage({bare=false,aviso=""}={}){
   </ol></section>
   <section class="bh-sec-plans" id="planos"><h2>Escolha como proteger</h2><div class="bh-sec-grid">${ps.map(p=>planCard(p,ps)).join("")||"<p>Planos em breve.</p>"}</div></section>
   <section class="bh-sec-final"><h2>Seu campeonato merece jogo limpo.</h2><a class="bh-sec-buy is-main" href="#planos">Proteger meu campeonato agora</a></section>
+  <p class="bh-sec-note"><a href="/hidra/termos">Termos de Uso e Pol\u00edtica de Privacidade do HIDRA Security</a></p>
 </main>`;
   return c.page({title:"HIDRA Security",bare,motion:bare?false:undefined,description:"Anti-cheat da BLACK HOLE para o seu campeonato: ao vivo, PC verificado, c\u00f3digos por jogador e banimento no campeonato.",body,styles:["security.css"]});
 }
@@ -100,8 +101,8 @@ function affiliatesPage(session){
   <section class="bh-sec-plans"><h2>Quanto voc\u00ea ganha</h2><table class="bh-sec-table"><thead><tr><th>Plano</th><th>Cliente paga</th><th>Desconto do cliente</th><th>Sua comiss\u00e3o</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${h(r.name)}</td><td>${h(money(r.paid))}</td><td>${r.off}%</td><td><b>${h(money(r.ganho))}</b> (${r.rate}%)</td></tr>`).join("")}
   </tbody></table><p class="bh-sec-note">Comiss\u00e3o igual \u00e0 do HIDRA Optimizer. Compra reembolsada ou cancelada n\u00e3o gera comiss\u00e3o.</p></section>
-  ${termos}
   ${require("./aff-perks").perksHtml({rate:"at\u00e9 20%"})}
+  ${termos}
 </main>`;
   return c.page({title:"Afiliados do HIDRA Security",description:"Seja afiliado do HIDRA Security e ganhe comiss\u00e3o em cada venda feita com o seu link.",body,styles:["security.css","aff-perks.css"]});
 }

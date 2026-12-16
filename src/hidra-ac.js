@@ -1459,13 +1459,16 @@ function savePrint(device,buffer,{reason="periodico",note="",monitors=0,hidden=0
   return {id:Number(info.lastInsertRowid)};
 }
 /** Parede de telas: o último print de cada PC ativo (mais recente primeiro). */
-function latestScreens({tournamentId=null,now=Date.now()}={}){
+// ids: só estas contas, filtradas no SQL antes do LIMIT (Hidra Controle, 16 Dez 2026).
+const idsSql=(col,ids)=>ids?` AND ${col} IN (SELECT value FROM json_each(?))`:"";
+const idsArg=ids=>ids?[JSON.stringify([...ids].map(String))]:[];
+function latestScreens({tournamentId=null,now=Date.now(),ids=null}={}){
   const only=tournamentId?new Set(participants(tournamentId)):null;
   return store.all(`SELECT p.id,p.reason,p.game_id,p.created_at,p.note,p.monitors,p.hidden_windows,d.id device_id,d.discord_id,d.device_name,d.last_seen,d.stopped_at,d.revoked_at,d.command,
         a.display_name,a.username
       FROM hidra_prints p JOIN hidra_devices d ON d.id=p.device_id LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
-      WHERE p.id IN (SELECT MAX(id) FROM hidra_prints GROUP BY device_id) AND d.revoked_at IS NULL
-      ORDER BY p.created_at DESC LIMIT 200`)
+      WHERE p.id IN (SELECT MAX(id) FROM hidra_prints GROUP BY device_id) AND d.revoked_at IS NULL${idsSql("d.discord_id",ids)}
+      ORDER BY p.created_at DESC LIMIT 200`,...idsArg(ids))
     .filter(r=>!only||only.has(String(r.discord_id)))
     .map(r=>({...r,name:r.display_name||r.username||"Jogador",online:isOnline(r,now)}));
 }
@@ -1511,14 +1514,14 @@ function participants(tournamentId){
   return [...ids];
 }
 /** Visão "Ao vivo": um item por aparelho ativo, com situação e alertas abertos. */
-function liveBoard({tournamentId=null,now=Date.now()}={}){
+function liveBoard({tournamentId=null,now=Date.now(),ids=null}={}){
   const only=tournamentId?new Set(participants(tournamentId)):null;
   const rows=store.all(`SELECT d.*,a.display_name,a.username,
       (SELECT COUNT(*) FROM hidra_findings f WHERE f.device_id=d.id AND f.status='open' AND f.severity IN ('medium','high')) open_alerts,
       (SELECT MAX(CASE f.severity WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END) FROM hidra_findings f WHERE f.device_id=d.id AND f.status='open') worst,
       (SELECT id FROM hidra_prints p WHERE p.device_id=d.id ORDER BY p.id DESC LIMIT 1) last_print
     FROM hidra_devices d LEFT JOIN user_accounts a ON a.discord_id=d.discord_id
-    WHERE d.revoked_at IS NULL ORDER BY d.last_seen DESC NULLS LAST LIMIT 500`);
+    WHERE d.revoked_at IS NULL${idsSql("d.discord_id",ids)} ORDER BY d.last_seen DESC NULLS LAST LIMIT 500`,...idsArg(ids));
   const devices=rows.filter(d=>!only||only.has(String(d.discord_id))).map(d=>{
     let services=[];try{services=JSON.parse(d.services_json||"[]");}catch{services=[];}
     const servicesOff=services.filter(s=>!s.running).map(s=>s.name);
@@ -1539,8 +1542,9 @@ function liveBoard({tournamentId=null,now=Date.now()}={}){
   const missing=only?[...only].filter(id=>!devices.some(d=>d.discord_id===id)).map(id=>({discord_id:id,name:accountName(id)})):[];
   return {devices,missing};
 }
-function findings({status="open",discordId=null,limit=200}={}){
+function findings({status="open",discordId=null,limit=200,ids=null}={}){
   const where=[],args=[];
+  if(ids){where.push("f.discord_id IN (SELECT value FROM json_each(?))");args.push(...idsArg(ids));}
   if(status!=="all"){where.push("f.status=?");args.push(status);}
   if(discordId){where.push("f.discord_id=?");args.push(String(discordId));}
   if(status==="open"&&!discordId)where.push("f.severity IN ('medium','high')");

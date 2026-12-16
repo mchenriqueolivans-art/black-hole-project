@@ -99,7 +99,7 @@ function tooMany(res,limit,isApi,isGuildAjax=false){
  * homologados. Uma escrita recusada nunca vira ação para repetir após login.
  */
 // Páginas que o visitante pode ler sem conta. Só leitura (GET/HEAD); nada aqui muda estado.
-const VISITOR_PAGES=new Set(["/","/campeonatos","/loja","/guildas","/ranking","/otimizador/afiliados","/otimizador/afiliados/termos","/security","/security/afiliados"]);
+const VISITOR_PAGES=new Set(["/","/campeonatos","/loja","/guildas","/ranking","/otimizador/afiliados","/otimizador/afiliados/termos","/security","/security/afiliados","/hidra/termos"]);
 // /c/CODIGO: link de convite do programa de afiliados (só guarda o código num cookie e leva ao início).
 // /hh/CODIGO: link do afiliado HH (Hermes + Hidra): guarda o código para a loja preencher sozinha (2026-12-06).
 const VISITOR_PATTERNS=[/^\/c\/[A-Za-z0-9]{6}(?:\/qr\.(?:svg|png))?$/,/^\/hh\/@?[A-Za-z0-9_.]{3,20}$/,/^\/jogo\/[a-z0-9-]{1,40}(?:\/(?:guildas|campeonatos))?$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png)|\/cartao\.png)?$/,/^\/torneio\/\d{1,15}$/,/^\/@[A-Za-z0-9_.]{3,20}(?:\/(?:ir\/[A-Za-z0-9]{1,12}|qr\.(?:svg|png)|cartao\.png))?$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/,/^\/overlay\/(?:divulgacao|cena)$/];
@@ -118,6 +118,8 @@ async function route(req,res,u,current) {
   if((method==="GET"||method==="HEAD")&&(u.pathname==="/security"||u.pathname==="/security/afiliados")){
     const sec=require("../web/components/security");
     return send(res,200,u.pathname==="/security"?sec.landingPage():sec.affiliatesPage(current));}
+  // Termos de Uso e Privacidade do HIDRA Security (botão TERMOS do launcher, 16 Dez 2026), aberto a visitantes.
+  if((method==="GET"||method==="HEAD")&&u.pathname==="/hidra/termos")return send(res,200,require("../web/components/security-termos").termsPage());
   // HIDRA CORE: download pelo painel do bot (login + cargo de download).
   if(await require("./routes/hidra-core").handle(req,res,u,current)) return;
   // robots.txt e sitemap.xml: abertos a todos, para o Google achar as páginas de vitrine (2026-12-06).

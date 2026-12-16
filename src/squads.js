@@ -811,8 +811,6 @@ function hidraCode(me,roomId,now=Date.now()){
   if(!memberOf(r.id,me))fail("Só quem está neste time pode pegar o código.",403);
   const t=store.tournament(r.tournament_id);
   if(!cupStarted(t,now))fail("O código do anti-cheat libera quando o campeonato começar.");
-  // Hidra Controle (dono, 16 Dez 2026): banido do campeonato não pega; liberação manual exige o ok do responsável.
-  try{require("./hidra-painel").checarCodigo(t.id,String(me));}catch(e){fail(e.message,e.status||403);}
   const {code,expiresAt}=require("./hidra-ac").createPairCode(String(me),now);
   return {code,expires_in:Math.max(0,expiresAt-now)};
 }

@@ -197,63 +197,108 @@ async function handleColabPage(req,res,u,session){
 
 // ---- Hidra Controle (painel do responsável pelo campeonato, 16 Dez 2026) ---------------------------
 const controleLimiter=createLimiter({limit:40}); // ações por conta, por minuto
-const CONTROLE_TABS=new Set(["ao-vivo","jogadores","alertas","banidos"]);
+const CONTROLE_TABS=new Set(["ao-vivo","telas","jogadores","alertas","banidos"]);
 async function handleControle(req,res,u,session){
   const P=require("../hidra-painel");
   const view=require("../../web/components/hidra-painel");
   if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/hidra/controle"));return true;}
   const acc=await P.acesso(session.userId);
   if(!acc.ok){
-    if(req.method!=="GET"){errorPage(res,403,"Você não tem acesso ao Hidra Controle.");return true;}
-    send(res,200,view.semAcessoPage(session,{product:require("../licensing").product(P.SLUG),banido:Boolean(acc.banido)}),undefined,{"Cache-Control":"no-store"});return true;
+    if(req.method!=="GET"||u.pathname!=="/hidra/controle"){errorPage(res,403,"Você não tem acesso ao Hidra Controle.");return true;}
+
+    send(res,200,view.semAcessoPage(session,{banido:Boolean(acc.banido)}),undefined,{"Cache-Control":"no-store"});return true;
+  }
+  // Tela de um jogador do campeonato aberto (só prints tirados depois que ele entrou com o código).
+  const shot=/^\/hidra\/controle\/tela\/(\d{1,12})$/.exec(u.pathname);
+  if(shot&&req.method==="GET"){
+    const file=P.telaPermitida(session.userId,Number(shot[1]))?hidra.readPrint(Number(shot[1])):null;
+    if(!file){errorPage(res,404,"Tela não encontrada.");return true;}
+    auditView(session,"hidra.controle.tela",file.row.discord_id,file.row.id);
+    res.writeHead(200,headers({"Content-Type":"image/jpeg","Cache-Control":"private, no-store","Content-Length":String(file.data.length)}));
+    res.end(file.data);return true;
   }
   if(req.method==="GET"&&u.pathname==="/hidra/controle"){
-    const cups=P.campeonatos(acc,session.userId);
-    const wanted=Number(u.searchParams.get("t"));
-    let t=null;
-    try{t=wanted?P.campeonato(acc,session.userId,wanted):null;}catch{t=null;}
-    if(!t&&cups.length)t=cups[0];
+    const sala=P.salaAtiva(session.userId);
     const tab=CONTROLE_TABS.has(u.searchParams.get("aba"))?u.searchParams.get("aba"):"ao-vivo";
     const ok=String(u.searchParams.get("ok")||""),erro=String(u.searchParams.get("erro")||"").slice(0,200);
     const flash=erro?{text:erro,bad:true}:ok?{text:ok.slice(0,120)}:null;
-    send(res,200,view.painelPage(session,{acc,cups,t,tab,flash,
-      resumo:t&&(tab==="ao-vivo"||tab==="alertas")?P.resumo(t.id):null,
-      jogadores:t&&(tab==="jogadores"||tab==="banidos")?P.jogadores(t.id):[]}),undefined,{"Cache-Control":"no-store"});
+    send(res,200,view.painelPage(session,{acc,sala,tab,flash,
+      codigo:sala?P.codigoNaTela(session.userId,sala):null,
+      contagem:sala?P.contagemCodigos(sala):null,
+      resumo:sala&&(tab==="ao-vivo"||tab==="alertas")?P.resumo(sala):null,
+      telas:sala&&tab==="telas"?P.telas(sala):[],
+      jogadores:sala&&(tab==="jogadores"||tab==="banidos")?P.jogadores(sala):[]}),undefined,{"Cache-Control":"no-store"});
     return true;
   }
   if(req.method!=="POST"||u.pathname!=="/hidra/controle/acao"){errorPage(res,405,"Método não permitido.");return true;}
   const form=new URLSearchParams(await readBody(req,4000));
   if(!sameCsrf(form.get("csrf"),session.csrf)||req.headers["sec-fetch-site"]==="cross-site"){errorPage(res,403,"Sessão expirada. Recarregue a página.");return true;}
-  const tab=CONTROLE_TABS.has(form.get("aba"))?form.get("aba"):"jogadores";
-  const tid=Number(form.get("t"));
-  const back=q=>redirect(res,`/hidra/controle?t=${Number.isSafeInteger(tid)?tid:""}&aba=${tab}&${q}`);
+  const tab=CONTROLE_TABS.has(form.get("aba"))?form.get("aba"):"ao-vivo";
+  const back=q=>redirect(res,`/hidra/controle?aba=${tab}&${q}`);
   try{
     if(!controleLimiter.hit("c:"+session.userId).ok)throw new P.PainelError(429,"Muitas ações em pouco tempo. Espere um minuto.");
-    const t=P.campeonato(acc,session.userId,tid);
-    const who=String(form.get("jogador")||"");
     const acao=String(form.get("acao")||"");
     let msg="";
-    if(acao==="manual-on"){P.modoManual(session.userId,t,true);msg="Liberação manual ligada.";}
-    else if(acao==="manual-off"){P.modoManual(session.userId,t,false);msg="Liberação manual desligada: todos pegam o código.";}
-    else if(acao==="liberar"){P.liberar(session.userId,t,who);msg="Código liberado.";}
-    else if(acao==="liberar-todos"){msg=`${P.liberarTodos(session.userId,t)} jogador(es) liberado(s).`;}
-    else if(acao==="bloquear"){P.bloquear(session.userId,t,who);msg="Código bloqueado.";}
-    else if(acao==="banir"){P.banir(session.userId,t,who,form.get("motivo"));msg="Jogador banido do campeonato.";}
-    else if(acao==="desbanir"){P.desbanir(session.userId,t,who);msg="Banimento tirado.";}
-    else throw new P.PainelError(400,"Ação inválida.");
+    if(acao==="criar"){P.criarSala(session.userId,form.get("nome"));msg="Campeonato criado. Gere um código para cada jogador.";}
+    else{
+      const sala=P.salaAtiva(session.userId);
+      if(!sala)throw new P.PainelError(400,"Crie o campeonato primeiro (nome no topo do menu).");
+      const who=String(form.get("jogador")||"");
+      if(acao==="codigo"){P.gerarCodigo(session.userId,sala);msg="Código gerado. Mande para o jogador.";}
+      else if(acao==="encerrar"){P.encerrarSala(session.userId,sala);msg="Campeonato encerrado.";}
+      else if(acao==="banir"){P.banir(session.userId,sala,who,form.get("motivo"));msg="Jogador banido do campeonato.";}
+      else if(acao==="desbanir"){P.desbanir(session.userId,sala,who);msg="Banimento tirado.";}
+      else throw new P.PainelError(400,"Ação inválida.");
+    }
     back("ok="+encodeURIComponent(msg));
   }catch(error){
-    if(!(error instanceof require("../hidra-painel").PainelError))console.warn("[Hidra Controle]",error.message);
-    back("erro="+encodeURIComponent(error instanceof require("../hidra-painel").PainelError?error.message:"Não deu certo. Tente de novo."));
+    const known=error instanceof P.PainelError;
+    if(!known)console.warn("[Hidra Controle]",error.message);
+    back("erro="+encodeURIComponent(known?error.message:"Não deu certo. Tente de novo."));
   }
   return true;
+}
+
+/**
+ * Código do campeonato no launcher (16 Dez 2026). Primeiro o código de pareamento da própria conta (sala do time
+ * no site, que já conecta o app); senão, um código do Hidra Controle: liga o jogador ao campeonato e devolve um
+ * código novo de conectar o app, só dele (cabeçalho X-Hidra-Parear para o launcher mostrar).
+ * Devolve {motivo:""|texto, parear:""|"ABCD-EFGH"}.
+ */
+async function usarCodigo(userId,raw){
+  const aceite=()=>require("../store").audit("hidra.termos.aceite",String(userId),String(userId),require("../../web/components/security-termos").VERSAO);
+  if(hidra.codeUnlocksDownload(userId,raw)){aceite();return {motivo:"",parear:""};}
+  const P=require("../hidra-painel");
+  try{
+    const r=await P.resgatarCodigo(userId,raw);
+    if(!r)return {motivo:"Código inválido ou vencido.",parear:""};
+    // Aceite dos termos: o launcher mostra "Ao clicar em LIBERAR/ATIVAR você aceita os Termos" ao lado do botão.
+    aceite();
+    return {motivo:"",parear:r.parear};
+  }catch(error){
+    if(error instanceof P.PainelError)return {motivo:error.message,parear:""};
+    console.warn("[Hidra Controle] código:",error.message);
+    return {motivo:"Não deu para conferir o código agora. Tente de novo.",parear:""};
+  }
 }
 
 // ---- página do jogador --------------------------------------------------------------------------
 /** /hidra e ações do jogador. O portão do site já exigiu sessão. */
 async function handleMember(req,res,u,session){
   const p=u.pathname;
-  if(p==="/hidra/controle"||p==="/hidra/controle/acao")return handleControle(req,res,u,session);
+  if(p==="/hidra/controle"||p==="/hidra/controle/acao"||p.startsWith("/hidra/controle/tela/"))return handleControle(req,res,u,session);
+  // Launcher com o anti-cheat já instalado (16 Dez 2026): só ativa o código do campeonato, sem baixar de novo.
+  // Cabeçalho próprio (navegador de outro site não consegue mandar sem CORS) e nunca pedido de outro site.
+  if(p==="/hidra/ativar-codigo"){
+    if(req.method!=="POST"){errorPage(res,405,"Método não permitido.");return true;}
+    if(!session){send(res,401,"Entre com o Discord.",undefined,{"X-BlackHole-Motivo":"login"});return true;}
+    const raw=String(req.headers["x-hidra-codigo"]||"");
+    if(!raw||req.headers["sec-fetch-site"]==="cross-site"){send(res,400,"Código ausente.",undefined,{"X-BlackHole-Motivo":"codigo"});return true;}
+    if(!codeLimiter.hit("u:"+session.userId).ok){send(res,429,"Muitas tentativas. Espere um minuto.",undefined,{"X-BlackHole-Motivo":"codigo-limite"});return true;}
+    const {motivo,parear}=await usarCodigo(session.userId,raw);
+    if(motivo){send(res,403,motivo,undefined,{"X-BlackHole-Motivo":"codigo","X-BlackHole-Mensagem":encodeURIComponent(motivo)});return true;}
+    send(res,200,"ok",undefined,{"Cache-Control":"no-store",...(parear?{"X-Hidra-Parear":parear}:{})});return true;
+  }
   if(p==="/hidra/cofre"||p==="/hidra/cofre/enviar"||p==="/hidra/cofre/chave"||p==="/hidra/cofre/banco.json")return handleColabPage(req,res,u,session);
   const oldLink=p==="/hidra/baixar"||p.startsWith("/hidra/baixar/");
   if(p!=="/hidra"&&p!=="/hidra/codigo"&&p!=="/hidra/desconectar"&&p!=="/hidra/arquivo"&&!oldLink)return false;
@@ -262,12 +307,17 @@ async function handleMember(req,res,u,session){
   if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/launcher"));return true;}
   // Só quem tem o cargo do Discord baixa (dono, 2026-12-02). No launcher, o código da sala do campeonato também
   // libera o arquivo (dono, 14 Dez): cabeçalho X-Hidra-Codigo, só desta conta, ainda válido; tentativas limitadas.
-  if(!(await require("../hidra-acesso").podeBaixar(session.userId))){
+  // Código do Hidra Controle (16 Dez 2026): mesmo para quem tem o cargo, o código liga a conta ao campeonato.
+  let parear="";
+  {
     const raw=String(req.headers["x-hidra-codigo"]||"");
+    const podeBaixar=await require("../hidra-acesso").podeBaixar(session.userId);
     if(raw){
       if(!codeLimiter.hit("u:"+session.userId).ok){send(res,429,"Muitas tentativas. Espere um minuto.",undefined,{"X-BlackHole-Motivo":"codigo-limite"});return true;}
-      if(!hidra.codeUnlocksDownload(session.userId,raw)){send(res,403,"Código inválido ou vencido.",undefined,{"X-BlackHole-Motivo":"codigo"});return true;}
-    }else{errorPage(res,403,"Você não tem acesso para baixar o Hidra AC.");return true;}
+      const r=await usarCodigo(session.userId,raw);
+      const motivo=r.motivo;parear=r.parear;
+      if(motivo&&!podeBaixar){send(res,403,motivo,undefined,{"X-BlackHole-Motivo":"codigo","X-BlackHole-Mensagem":encodeURIComponent(motivo)});return true;}
+    }else if(!podeBaixar){errorPage(res,403,"Você não tem acesso para baixar o Hidra AC.");return true;}
   }
   // Download: só com login do Discord; cada download vai para a auditoria.
   {
@@ -276,6 +326,7 @@ async function handleMember(req,res,u,session){
     if(!inst){errorPage(res,503,"O instalador ainda não foi publicado. Avise a organização.");return true;}
     require("../store").audit("hidra.download",session.userId,session.userId,inst.version||"");
     res.writeHead(200,headers({"Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="HidraAC.exe"',
+      ...(parear?{"X-Hidra-Parear":parear}:{}),
       "Content-Length":String(inst.size),"Cache-Control":"no-store","X-Robots-Tag":"noindex"}));
     // Um arquivo só ou os pedaços em ordem, um depois do outro (a hospedagem aceita até 10 MB por arquivo).
     streamFiles(res,inst.files,"[HIDRA] download:");

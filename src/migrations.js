@@ -1453,6 +1453,40 @@ const MIGRATIONS=Object.freeze([
     // (valor cheio R$ 700 riscado; volta sozinho para R$ 700 no fim, src/promo-natal.js).
     up:db=>db.exec(`INSERT OR IGNORE INTO products(slug,name,description,price_cents,active,category)
         VALUES('hidra-controle-vitalicio','Hidra Controle \u00b7 Vital\u00edcio','Painel do anti-cheat para o respons\u00e1vel pelo campeonato, para sempre: ao vivo, jogadores, c\u00f3digos e banimento no campeonato.',30000,1,'hidra');`)
+  },
+  {
+    version:68,
+    name:"hidra_controle_salas",
+    // Hidra Controle sem os campeonatos do site (dono, 16 Dez 2026): o respons\u00e1vel cria o campeonato dele no painel
+    // e gera um c\u00f3digo por jogador (uso \u00fanico). Quem usa o c\u00f3digo no launcher entra no campeonato.
+    up:db=>db.exec(`CREATE TABLE hidra_controle_salas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id TEXT NOT NULL,
+        nome TEXT NOT NULL,
+        criada_em INTEGER NOT NULL,
+        encerrada_em INTEGER
+      );
+      CREATE INDEX hidra_controle_salas_owner ON hidra_controle_salas(owner_id,encerrada_em);
+      CREATE TABLE hidra_controle_codigos (
+        code_hash TEXT PRIMARY KEY,
+        sala_id INTEGER NOT NULL REFERENCES hidra_controle_salas(id) ON DELETE CASCADE,
+        criado_por TEXT NOT NULL,
+        criado_em INTEGER NOT NULL,
+        expira_em INTEGER NOT NULL,
+        usado_por TEXT,
+        usado_em INTEGER
+      );
+      CREATE INDEX hidra_controle_codigos_sala ON hidra_controle_codigos(sala_id);
+      CREATE INDEX hidra_controle_codigos_por ON hidra_controle_codigos(criado_por,criado_em);
+      CREATE TABLE hidra_controle_membros (
+        sala_id INTEGER NOT NULL REFERENCES hidra_controle_salas(id) ON DELETE CASCADE,
+        discord_id TEXT NOT NULL,
+        entrou_em INTEGER NOT NULL,
+        banido_em INTEGER,
+        banido_por TEXT,
+        motivo TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY(sala_id,discord_id)
+      );`)
   }
 ]);
 

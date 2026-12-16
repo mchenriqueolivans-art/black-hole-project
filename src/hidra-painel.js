@@ -3,17 +3,16 @@
  * Hidra Controle (dono, 16 Dez 2026): painel do anti-cheat para o responsável pelo campeonato, aberto na 4ª aba
  * do launcher (/hidra/controle). Sem o login de 30 min do /admin: vale a sessão normal do site (14 dias).
  *
- * Quem entra:
- *  - quem tem o cargo do Discord HIDRA_CONTROLE_ROLE_ID (padrão 1578908108766322848) e a organização (ADMIN_IDS):
- *    vê todos os campeonatos;
- *  - quem tem a assinatura "hidra-controle-7-dias" paga e em dia: vê só os campeonatos que ele criou.
+ * Não depende dos campeonatos do site (dono, 16 Dez): o responsável escreve o nome do campeonato dele no topo do
+ * painel e gera, na hora, um código para cada jogador (uso único, vale 30 min). O jogador cola o código no launcher
+ * (HIDRA SECURITY): baixa o anti-cheat (ou só ativa, se já tem) e o launcher mostra um código novo, só dele, para
+ * conectar o PC no app. Nesse momento ele aparece no painel. Quem entra no painel: cargo HIDRA_CONTROLE_ROLE_ID (padrão 1578908108766322848), a
+ * organização (ADMIN_IDS) ou quem paga a assinatura (semanal ou vitalícia). Cada um vê só o campeonato dele.
  *
- * O que dá para fazer (sempre só no campeonato escolhido):
- *  - acompanhar ao vivo (PCs conectados, alertas, sem sinal) e a lista de jogadores com o código de cada um;
- *  - liberação manual dos códigos: ligada, cada jogador só pega o código na sala depois de liberado;
- *  - banir do campeonato: o jogador não pega mais código NESTE campeonato. O banimento geral do Hidra (todos os
- *    campeonatos, PC e conta) continua só no /admin/hidra, com a organização.
+ * Banir aqui vale só para este campeonato (o jogador não pega mais código dele). O banimento geral do Hidra
+ * (todos os campeonatos, PC e conta) continua só no /admin/hidra, com a organização.
  */
+const crypto=require("node:crypto");
 const store=require("./store");
 const {config}=require("./config");
 const hidra=require("./hidra-ac");
@@ -21,9 +20,15 @@ const hidra=require("./hidra-ac");
 const SLUG="hidra-controle-7-dias";
 const DAYS=7;
 const SLUG_VIDA="hidra-controle-vitalicio",VIDA=Date.parse("2999-12-31T00:00:00Z");
+const SLUGS=Object.freeze([SLUG,SLUG_VIDA]);
 const DAY=86400000;
 const ID=/^\d{16,22}$/;
 const cargo=()=>String(process.env.HIDRA_CONTROLE_ROLE_ID??"1578908108766322848").trim();
+const CODE_ALPHABET="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // o mesmo do launcher e do app (sem 0/O/1/I/L)
+const CODIGO_MS=30*60*1000;  // o responsável manda pelo Discord: 30 min para o jogador usar
+const CODIGOS_POR_HORA=120;  // por responsável
+const PAREAR_MS=30*60*1000;  // depois de ativar no launcher: tempo para baixar, instalar e conectar o app
+const REPETIR_MS=30*60*1000; // o mesmo jogador pode repetir o código (download caiu) por este tempo
 
 class PainelError extends Error{constructor(status,message){super(message);this.status=status;}}
 const fail=(msg,status=400)=>{throw new PainelError(status,msg);};
@@ -79,68 +84,153 @@ async function acesso(discordId,now=Date.now()){
   return {ok:staff||ate>now,staff,ate};
 }
 
-// ---- campeonatos ----------------------------------------------------------------------------------
-const COLS="id,title,status,starts_at,game_id,owner_id,hidra_liberacao_manual,require_hidra";
-function campeonatos(acc,discordId){
-  if(!acc?.ok)return [];
-  return acc.staff
-    ?store.all(`SELECT ${COLS} FROM tournaments WHERE status!='cancelled' ORDER BY id DESC LIMIT 40`)
-    :store.all(`SELECT ${COLS} FROM tournaments WHERE status!='cancelled' AND owner_id=? ORDER BY id DESC LIMIT 40`,String(discordId));
+// ---- campeonato (sala) do responsável -------------------------------------------------------------
+const clean=(v,max)=>String(v||"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
+const hashCodigo=code=>crypto.createHash("sha256").update("controle:"+code).digest("hex");
+function normalizeCode(raw){
+  const code=String(raw||"").toUpperCase().replace(/[\s-]/g,"");
+  if(code.length!==8)return null;
+  for(const ch of code)if(!CODE_ALPHABET.includes(ch))return null;
+  return code;
 }
-/** O campeonato, se esta pessoa pode vê-lo; senão erro 403/404 (nunca mostra campeonato de outro dono). */
-function campeonato(acc,discordId,tournamentId){
-  const t=store.row(`SELECT ${COLS} FROM tournaments WHERE id=?`,Number(tournamentId));
-  if(!t||t.status==="cancelled")fail("Campeonato não encontrado.",404);
-  if(!acc?.ok||(!acc.staff&&String(t.owner_id)!==String(discordId)))fail("Este campeonato não é seu.",403);
-  return t;
+const fmt=code=>code.slice(0,4)+"-"+code.slice(4);
+
+/** O campeonato aberto do responsável (um por vez), ou null. */
+function salaAtiva(ownerId){
+  return store.row("SELECT * FROM hidra_controle_salas WHERE owner_id=? AND encerrada_em IS NULL ORDER BY id DESC LIMIT 1",String(ownerId))||null;
+}
+function criarSala(ownerId,nome,now=Date.now()){
+  const n=clean(nome,60);
+  if(n.length<3)fail("Escreva o nome do campeonato (pelo menos 3 letras).");
+  let id=0;
+  store.tx(()=>{
+    // Um campeonato aberto por vez: o anterior é encerrado (os códigos dele param de valer).
+    store.run("UPDATE hidra_controle_salas SET encerrada_em=? WHERE owner_id=? AND encerrada_em IS NULL",now,String(ownerId));
+    id=Number(store.run("INSERT INTO hidra_controle_salas(owner_id,nome,criada_em) VALUES(?,?,?)",String(ownerId),n,now).lastInsertRowid);
+  });
+  store.audit("hidra.controle.sala",id,String(ownerId),n);
+  return store.row("SELECT * FROM hidra_controle_salas WHERE id=?",id);
+}
+function encerrarSala(ownerId,sala,now=Date.now()){
+  store.run("UPDATE hidra_controle_salas SET encerrada_em=? WHERE id=? AND owner_id=? AND encerrada_em IS NULL",now,sala.id,String(ownerId));
+  store.audit("hidra.controle.encerrar",sala.id,String(ownerId),sala.nome);
 }
 
-// ---- jogadores ------------------------------------------------------------------------------------
-/** Contas do campeonato: inscritos (capitão, jogadores, guilda) + quem está nas salas dos times. */
-function contas(tournamentId){
-  const ids=new Set(hidra.participants(tournamentId));
-  for(const m of store.all(`SELECT m.discord_id FROM squad_members m JOIN squad_rooms r ON r.id=m.room_id
-      WHERE r.tournament_id=? AND r.status!='cancelled'`,Number(tournamentId)))if(ID.test(String(m.discord_id)))ids.add(String(m.discord_id));
-  return ids;
+// Último código gerado por responsável, para mostrar depois do redirect (só na memória: nunca no endereço nem no banco).
+const ultimo=new Map(); // ownerId -> {salaId, code, ate}
+function gerarCodigo(ownerId,sala,now=Date.now()){
+  const n=store.row("SELECT COUNT(*) n FROM hidra_controle_codigos WHERE criado_por=? AND criado_em>?",String(ownerId),now-3600000).n;
+  if(n>=CODIGOS_POR_HORA)fail("Você gerou muitos códigos na última hora. Espere um pouco.",429);
+  let code="";
+  for(let tries=0;tries<5;tries++){
+    code="";for(const b of crypto.randomBytes(8))code+=CODE_ALPHABET[b%CODE_ALPHABET.length];
+    const ok=store.run("INSERT OR IGNORE INTO hidra_controle_codigos(code_hash,sala_id,criado_por,criado_em,expira_em) VALUES(?,?,?,?,?)",
+      hashCodigo(code),sala.id,String(ownerId),now,now+CODIGO_MS).changes;
+    if(ok)break;
+    code="";
+  }
+  if(!code)fail("Não deu para gerar o código. Tente de novo.",500);
+  ultimo.set(String(ownerId),{salaId:sala.id,code:fmt(code),ate:now+CODIGO_MS});
+  store.audit("hidra.controle.codigo",sala.id,String(ownerId),"gerado");
+  return {code:fmt(code),expiresAt:now+CODIGO_MS};
 }
-function banCampeonato(tournamentId,discordId){
-  return store.row("SELECT * FROM hidra_controle_bans WHERE tournament_id=? AND discord_id=? AND lifted_at IS NULL ORDER BY id DESC LIMIT 1",
-    Number(tournamentId),String(discordId))||null;
+function codigoNaTela(ownerId,sala,now=Date.now()){
+  const u=ultimo.get(String(ownerId));
+  if(!u||u.salaId!==sala.id||u.ate<=now)return null;
+  const row=store.row("SELECT usado_por FROM hidra_controle_codigos WHERE code_hash=?",hashCodigo(normalizeCode(u.code)));
+  return {code:u.code,ate:u.ate,usado:Boolean(row&&row.usado_por)};
 }
-function liberado(tournamentId,discordId){
-  return Boolean(store.row("SELECT 1 x FROM hidra_controle_liberados WHERE tournament_id=? AND discord_id=?",Number(tournamentId),String(discordId)));
+function contagemCodigos(sala,now=Date.now()){
+  return store.row(`SELECT SUM(CASE WHEN usado_por IS NULL AND expira_em>? THEN 1 ELSE 0 END) abertos,
+      SUM(CASE WHEN usado_por IS NOT NULL THEN 1 ELSE 0 END) usados FROM hidra_controle_codigos WHERE sala_id=?`,now,sala.id)||{abertos:0,usados:0};
 }
-/** Lista do painel: um item por jogador, com time, código, PC e alertas. */
-function jogadores(tournamentId,now=Date.now()){
-  const t=store.row("SELECT id,hidra_liberacao_manual FROM tournaments WHERE id=?",Number(tournamentId));
-  if(!t)return [];
-  const ids=contas(t.id);
-  const salas=new Map(store.all(`SELECT m.discord_id,r.name FROM squad_members m JOIN squad_rooms r ON r.id=m.room_id
-      WHERE r.tournament_id=? AND r.status!='cancelled'`,t.id).map(x=>[String(x.discord_id),x.name]));
-  const board=hidra.liveBoard({tournamentId:t.id,now});
+
+/** O dono do campeonato ainda tem o painel (organização, cargo ou assinatura em dia)? */
+async function donoAtivo(ownerId,now=Date.now()){
+  const id=String(ownerId||"");
+  if(config.adminIds.has(id)||assinaturaAte(id)>now)return true;
+  return temCargo(id);
+}
+
+/**
+ * O jogador usou no launcher um código gerado no painel: entra no campeonato e ganha um código NOVO, só dele, para
+ * conectar o app (o launcher mostra e copia). O código do painel nunca conecta o app: o organizador e quem viu a
+ * mensagem no Discord sabem ele, e poderiam ligar outro PC "limpo" na conta do jogador (revisão de segurança, 16 Dez).
+ * Uso único: só o primeiro jogador. O mesmo jogador pode repetir por 30 min (download caiu) e ganha outro código.
+ * Devolve {sala, parear:"ABCD-EFGH"} ou lança PainelError. Código que não é do painel: null (o chamador tenta os outros).
+ */
+async function resgatarCodigo(discordId,raw,now=Date.now()){
+  const id=String(discordId||"");
+  const code=normalizeCode(raw);
+  if(!ID.test(id)||!code)return null;
+  const row=store.row("SELECT * FROM hidra_controle_codigos WHERE code_hash=?",hashCodigo(code));
+  if(!row)return null;
+  const repetindo=row.usado_por===id&&Number(row.usado_em)>now-REPETIR_MS;
+  if(row.usado_por&&!repetindo)fail("Esse código já foi usado. Peça um código novo ao organizador do campeonato.",403);
+  if(!row.usado_por&&row.expira_em<=now)fail("Esse código venceu. Peça um código novo ao organizador do campeonato.",403);
+  const sala=store.row("SELECT * FROM hidra_controle_salas WHERE id=?",row.sala_id);
+  if(id===String(sala&&sala.owner_id))fail("Esse código é para os jogadores. Mande para quem vai jogar o campeonato.",403);
+  // Tudo que pode mudar é conferido de novo dentro da transação (depois do await).
+  const conferir=()=>{
+    const s=store.row("SELECT * FROM hidra_controle_salas WHERE id=?",row.sala_id);
+    if(!s||s.encerrada_em)fail("Esse campeonato foi encerrado pelo organizador.",403);
+    if(hidra.activeBan({discordId:id}))fail("Sua conta está banida do Hidra. Fale com a organização para contestar.",403);
+    if(banido(s.id,id))fail("Você foi banido deste campeonato pelo organizador.",403);
+    return s;
+  };
+  conferir();
+  if(!(await donoAtivo(sala.owner_id,now)))fail("O painel do organizador deste campeonato não está ativo. Fale com ele.",403);
+  let parear="";
+  store.tx(()=>{
+    conferir();
+    if(!repetindo){
+      const took=store.run("UPDATE hidra_controle_codigos SET usado_por=?,usado_em=? WHERE code_hash=? AND usado_por IS NULL",id,now,row.code_hash).changes;
+      if(!took)fail("Esse código já foi usado. Peça um código novo ao organizador do campeonato.",403);
+      store.run(`INSERT INTO hidra_controle_membros(sala_id,discord_id,entrou_em) VALUES(?,?,?)
+        ON CONFLICT(sala_id,discord_id) DO UPDATE SET entrou_em=excluded.entrou_em`,sala.id,id,now);
+    }
+    // Código de conectar o app: novo, aleatório, só o jogador vê (o anterior que não foi usado deixa de valer).
+    for(const b of crypto.randomBytes(8))parear+=CODE_ALPHABET[b%CODE_ALPHABET.length];
+    store.run("UPDATE hidra_pair_codes SET used_at=? WHERE discord_id=? AND used_at IS NULL",now,id);
+    store.run("INSERT INTO hidra_pair_codes(code_hash,discord_id,expires_at,created_at) VALUES(?,?,?,?)",
+      crypto.createHash("sha256").update("code:"+parear).digest("hex"),id,now+PAREAR_MS,now);
+  });
+  if(!repetindo)store.audit("hidra.controle.entrou",sala.id,id,sala.nome);
+  return {sala,parear:fmt(parear)};
+}
+
+// ---- jogadores do campeonato ----------------------------------------------------------------------
+function banido(salaId,discordId){
+  return Boolean(store.row("SELECT 1 x FROM hidra_controle_membros WHERE sala_id=? AND discord_id=? AND banido_em IS NOT NULL",Number(salaId),String(discordId)));
+}
+function membros(sala){
+  return store.all("SELECT * FROM hidra_controle_membros WHERE sala_id=? ORDER BY entrou_em",sala.id);
+}
+function devicesDe(ids,now){
+  if(!ids.size)return [];
+  return hidra.liveBoard({now,ids}).devices.filter(d=>ids.has(String(d.discord_id)));
+}
+/** Lista do painel: um item por jogador que ativou um código deste campeonato. */
+function jogadores(sala,now=Date.now()){
+  const ms=membros(sala);
+  const ids=new Set(ms.map(m=>String(m.discord_id)));
   const pcs=new Map();
-  for(const d of board.devices)if(!pcs.has(String(d.discord_id)))pcs.set(String(d.discord_id),d);
-  const manual=Number(t.hidra_liberacao_manual)===1;
-  return [...ids].map(id=>{
-    const code=store.row("SELECT created_at,used_at,expires_at FROM hidra_pair_codes WHERE discord_id=? ORDER BY created_at DESC LIMIT 1",id);
-    const pc=pcs.get(id)||null;
-    const ban=banCampeonato(t.id,id);
-    const geral=hidra.activeBan({discordId:id});
-    // Código: "conectado" quando o PC já está pareado; "pegou" quando pegou o código há pouco (últimas 12 h).
-    const recente=code&&now-Number(code.created_at)<12*3600000;
-    const codigo=pc?"conectado":recente?(Number(code.expires_at)>now&&!code.used_at?"pegou":"vencido"):"nao-pegou";
-    return {discord_id:id,name:hidra.accountName(id),time:salas.get(id)||"",
-      liberado:!manual||liberado(t.id,id),manual,banido:Boolean(ban),motivo:ban?.reason||"",banGeral:Boolean(geral),
-      codigo,codigoEm:code?Number(code.created_at):null,
-      pc:pc?{status:pc.status,online:pc.online,last_seen:pc.last_seen,game_id:pc.game_id,alerts:pc.open_alerts}:null};
-  }).sort((a,b)=>String(a.time).localeCompare(String(b.time),"pt-BR")||String(a.name).localeCompare(String(b.name),"pt-BR"));
+  for(const d of devicesDe(ids,now))if(!pcs.has(String(d.discord_id)))pcs.set(String(d.discord_id),d);
+  return ms.map(m=>{
+    const pc=pcs.get(String(m.discord_id))||null;
+    return {discord_id:String(m.discord_id),name:hidra.accountName(m.discord_id),entrou:Number(m.entrou_em),
+      banido:Boolean(m.banido_em),motivo:m.motivo||"",banGeral:Boolean(hidra.activeBan({discordId:m.discord_id})),
+      pc:pc?{status:pc.status,online:pc.online,last_seen:pc.last_seen,alerts:pc.open_alerts,device_name:pc.device_name}:null};
+  }).sort((a,b)=>Number(b.banido)-Number(a.banido)||Number(Boolean(b.pc&&b.pc.online))-Number(Boolean(a.pc&&a.pc.online))||String(a.name).localeCompare(String(b.name),"pt-BR"));
 }
-/** Resumo "Ao vivo" do campeonato: telas ao vivo, alertas esperando revisão e sem sinal. */
-function resumo(tournamentId,now=Date.now()){
-  const ids=contas(tournamentId);
-  const board=hidra.liveBoard({tournamentId,now});
-  const devices=board.devices.filter(d=>ids.has(String(d.discord_id)));
-  const alertas=hidra.findings({status:"open",limit:5000}).filter(f=>ids.has(String(f.discord_id)));
+/** Resumo "Ao vivo": telas ao vivo, alertas esperando revisão e sem sinal. */
+function resumo(sala,now=Date.now()){
+  const ativos=membros(sala).filter(m=>!m.banido_em);
+  const ids=new Set(ativos.map(m=>String(m.discord_id)));
+  const entrou=new Map(ativos.map(m=>[String(m.discord_id),Number(m.entrou_em)]));
+  const devices=devicesDe(ids,now);
+  // Só alertas vistos depois que o jogador entrou neste campeonato (como as telas).
+  const alertas=ids.size?hidra.findings({status:"open",limit:1000,ids}).filter(f=>ids.has(String(f.discord_id))&&Number(f.last_seen)>=entrou.get(String(f.discord_id))):[];
   return {
     aoVivo:devices.filter(d=>d.online).length,
     semSinal:devices.filter(d=>!d.online).length,
@@ -151,73 +241,44 @@ function resumo(tournamentId,now=Date.now()){
     listaAlertas:alertas.slice(0,60).map(f=>({id:f.id,discord_id:f.discord_id,name:f.name,severity:f.severity,title:f.label||f.code||"Alerta",last_seen:f.last_seen,device_name:f.device_name}))
   };
 }
+/** Telas: o último print de cada PC dos jogadores, só os tirados depois que ele entrou neste campeonato. */
+function telas(sala,now=Date.now()){
+  const entrou=new Map(membros(sala).map(m=>[String(m.discord_id),Number(m.entrou_em)]));
+  if(!entrou.size)return [];
+  return hidra.latestScreens({now,ids:new Set(entrou.keys())}).filter(r=>entrou.has(String(r.discord_id))&&Number(r.created_at)>=entrou.get(String(r.discord_id)));
+}
+/** O print pode ser aberto por este responsável? (jogador do campeonato aberto dele, print depois que entrou.) */
+function telaPermitida(ownerId,printId){
+  const sala=salaAtiva(ownerId);
+  if(!sala)return false;
+  const row=store.row("SELECT p.created_at,d.discord_id FROM hidra_prints p JOIN hidra_devices d ON d.id=p.device_id WHERE p.id=?",Number(printId));
+  if(!row)return false;
+  const m=store.row("SELECT entrou_em FROM hidra_controle_membros WHERE sala_id=? AND discord_id=?",sala.id,String(row.discord_id));
+  return Boolean(m&&Number(row.created_at)>=Number(m.entrou_em));
+}
 
-// ---- ações ----------------------------------------------------------------------------------------
-function jogadorDoCampeonato(t,discordId){
+// ---- banir do campeonato --------------------------------------------------------------------------
+function membro(sala,discordId){
   const id=String(discordId||"");
-  if(!ID.test(id)||!contas(t.id).has(id))fail("Esse jogador não está neste campeonato.");
+  if(!ID.test(id)||!store.row("SELECT 1 x FROM hidra_controle_membros WHERE sala_id=? AND discord_id=?",sala.id,id))fail("Esse jogador não está neste campeonato.");
   return id;
 }
-function modoManual(by,t,ligar){
-  store.run("UPDATE tournaments SET hidra_liberacao_manual=? WHERE id=?",ligar?1:0,t.id);
-  store.audit("hidra.controle.manual",t.id,String(by),ligar?"ligada":"desligada");
-}
-function liberar(by,t,discordId,now=Date.now()){
-  const id=jogadorDoCampeonato(t,discordId);
-  store.run("INSERT OR IGNORE INTO hidra_controle_liberados(tournament_id,discord_id,liberado_por,liberado_em) VALUES(?,?,?,?)",t.id,id,String(by),now);
-  store.audit("hidra.controle.liberar",t.id,String(by),id);
-}
-function liberarTodos(by,t,now=Date.now()){
-  let n=0;
-  store.tx(()=>{for(const id of contas(t.id))n+=store.run("INSERT OR IGNORE INTO hidra_controle_liberados(tournament_id,discord_id,liberado_por,liberado_em) VALUES(?,?,?,?)",t.id,id,String(by),now).changes;});
-  store.audit("hidra.controle.liberar-todos",t.id,String(by),String(n));
-  return n;
-}
-function bloquear(by,t,discordId){
-  const id=jogadorDoCampeonato(t,discordId);
-  store.run("DELETE FROM hidra_controle_liberados WHERE tournament_id=? AND discord_id=?",t.id,id);
-  store.audit("hidra.controle.bloquear",t.id,String(by),id);
-}
-function banir(by,t,discordId,reason,now=Date.now()){
-  const id=jogadorDoCampeonato(t,discordId);
-  const why=String(reason||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,200);
+function banir(by,sala,discordId,reason,now=Date.now()){
+  const id=membro(sala,discordId);
+  const why=clean(reason,200);
   if(why.length<3)fail("Escreva o motivo do banimento (pelo menos 3 letras).");
-  if(id===String(by))fail("Você não pode banir a si mesmo.");
-  if(banCampeonato(t.id,id))fail("Esse jogador já está banido deste campeonato.");
-  store.tx(()=>{
-    store.run("INSERT INTO hidra_controle_bans(tournament_id,discord_id,reason,created_by,created_at) VALUES(?,?,?,?,?)",t.id,id,why,String(by),now);
-    store.run("DELETE FROM hidra_controle_liberados WHERE tournament_id=? AND discord_id=?",t.id,id);
-  });
-  store.audit("hidra.controle.banir",t.id,String(by),JSON.stringify({jogador:id,motivo:why}));
+  if(banido(sala.id,id))fail("Esse jogador já está banido deste campeonato.");
+  store.run("UPDATE hidra_controle_membros SET banido_em=?,banido_por=?,motivo=? WHERE sala_id=? AND discord_id=?",now,String(by),why,sala.id,id);
+  store.audit("hidra.controle.banir",sala.id,String(by),JSON.stringify({jogador:id,motivo:why}));
 }
-function desbanir(by,t,discordId,now=Date.now()){
-  const id=jogadorDoCampeonato(t,discordId);
-  const r=store.run("UPDATE hidra_controle_bans SET lifted_by=?,lifted_at=? WHERE tournament_id=? AND discord_id=? AND lifted_at IS NULL",String(by),now,t.id,id);
-  if(!r.changes)fail("Esse jogador não está banido deste campeonato.");
-  store.audit("hidra.controle.desbanir",t.id,String(by),id);
+function desbanir(by,sala,discordId){
+  const id=membro(sala,discordId);
+  if(!banido(sala.id,id))fail("Esse jogador não está banido deste campeonato.");
+  store.run("UPDATE hidra_controle_membros SET banido_em=NULL,banido_por=NULL,motivo='' WHERE sala_id=? AND discord_id=?",sala.id,id);
+  store.audit("hidra.controle.desbanir",sala.id,String(by),id);
 }
 
-/**
- * Portão do código da sala (squads.hidraCode): banido do campeonato não pega; com a liberação manual ligada,
- * só quem o responsável liberou.
- */
-/** O dono do campeonato ainda manda no painel? (organização, assinatura em dia ou cargo já conferido.) */
-function donoAtivo(ownerId,now=Date.now()){
-  const id=String(ownerId||"");
-  if(config.adminIds.has(id)||assinaturaAte(id)>now)return true;
-  const c=cache.get(id);
-  return Boolean(c&&c.ok);
-}
-function checarCodigo(tournamentId,discordId,now=Date.now()){
-  const t=store.row("SELECT id,owner_id,hidra_liberacao_manual FROM tournaments WHERE id=?",Number(tournamentId));
-  if(!t)return;
-  // Assinatura vencida ou estornada: ninguém mais abre o painel, então nada do painel trava os jogadores.
-  if(!donoAtivo(t.owner_id,now))return;
-  if(banCampeonato(t.id,discordId))fail("Você foi banido deste campeonato pelo responsável. Fale com a organização para contestar.",403);
-  if(Number(t.hidra_liberacao_manual)===1&&!liberado(t.id,discordId))
-    fail("Aguarde: o responsável pelo campeonato ainda não liberou o seu código do anti-cheat.",403);
-}
-
-module.exports={SLUG,DAYS,cargo,PainelError,temCargo,assinaturaAte,acesso,campeonatos,campeonato,contas,jogadores,resumo,
-  modoManual,liberar,liberarTodos,bloquear,banir,desbanir,banCampeonato,checarCodigo,
-  _teste:{cargo(fn){testeCargo=fn;cache.clear();}}};
+module.exports={SLUG,SLUG_VIDA,SLUGS,DAYS,CODIGO_MS,cargo,PainelError,temCargo,assinaturaAte,acesso,donoAtivo,
+  salaAtiva,criarSala,encerrarSala,gerarCodigo,codigoNaTela,contagemCodigos,resgatarCodigo,normalizeCode,
+  jogadores,resumo,telas,telaPermitida,banir,desbanir,banido,
+  _teste:{cargo(fn){testeCargo=fn;cache.clear();},limpar(){ultimo.clear();}}};

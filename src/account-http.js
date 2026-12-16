@@ -763,7 +763,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const solo=form.get("volta")==="hidra",sec=form.get("volta")==="security";
         if(form.get("aceito")!=="sim"){redirect(res,sec?"/security/afiliados":solo?"/otimizador/afiliados":"/afiliados#hh");return true;}
         require("./afiliados-hh").acceptTerms(session.userId);
-        redirect(res,solo?"/otimizador/afiliados?hermes=ok":"/afiliados?hermes=ok#hh");return true;
+        redirect(res,sec?"/security/afiliados?ok=1":solo?"/otimizador/afiliados?hermes=ok":"/afiliados?hermes=ok#hh");return true;
       }
       if(path==="/afiliados/saque") {
         try{require("./wallet").requireMove(session.userId);referrals.requestWithdrawal(session.userId,{amount:form.get("amount"),pixKey:form.get("pix_key")});redirect(res,"/afiliados?saque=pedido");}
@@ -798,7 +798,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Pagar com a carteira (dono, 2026-12-03): o plano do Hermes sai do saldo, sem Mercado Pago.
       if(path==="/loja/carteira") {
         try{
-          require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>(newShop.isHermes(slug)&&newShop.HERMES_VISIBLE)||slug===require("./hidra-painel").SLUG,code:String(form.get("codigo")||"").slice(0,40)});
+          require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>(newShop.isHermes(slug)&&newShop.HERMES_VISIBLE)||require("./hidra-painel").SLUGS.includes(slug),code:String(form.get("codigo")||"").slice(0,40)});
           const back=form.get("origem")==="checkout"?"/loja/checkout?plano="+encodeURIComponent(String(form.get("slug")||""))+(form.get("codigo")?"&codigo="+encodeURIComponent(String(form.get("codigo")).slice(0,40)):""):"";
           redirect(res,back?back+"&compra=ok":"/loja?compra=carteira#destaque");
         }catch(error){
@@ -817,7 +817,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         if(!viaAsaas&&!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
         // Auditoria 2026-12-12: esta rota só vende o otimizador (planos hermes-*); outros itens não passam por aqui.
         // Hidra Controle (16 Dez 2026) também passa por aqui (assinatura de 30 dias do painel do campeonato).
-        const isCtl=String(form.get("slug")||"")===require("./hidra-painel").SLUG;
+        // Semanal e vitalício (16 Dez 2026).
+        const isCtl=require("./hidra-painel").SLUGS.includes(String(form.get("slug")||""));
         if(!isCtl&&!newShop.isHermes(String(form.get("slug")||""))) throw new Error("Produto indisponível. Nenhuma cobrança foi iniciada.");
         if(newShop.isHermes(String(form.get("slug")||""))&&!newShop.HERMES_VISIBLE) throw new Error("O Hermes Optimizer ainda não está à venda. Nenhuma cobrança foi iniciada.");
         // Código de afiliado/cupom (2026-12-12): mesmo cálculo da carteira; o desconto nunca vem do navegador.
