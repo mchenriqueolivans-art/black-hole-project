@@ -773,7 +773,7 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-aff-back:hover{background:#e9e9ef;color:#0b0b0f;transform:translateY(-1px)}
 .bh-aff .bh-aff-back,.bh-sec .bh-aff-back,a.bh-aff-back{color:#0b0b0f;-webkit-text-fill-color:#0b0b0f}
 .bh-aff a.bh-aff-back:hover,.bh-sec a.bh-aff-back:hover{color:#0b0b0f;-webkit-text-fill-color:#0b0b0f}
-/* Dono, 16 Dez 2026: tudo em /afiliados. HIDRA Otimizador e HIDRA Security viram abas; barra lateral \u00e0 esquerda. */
+/* Dono, 16 Dez 2026: tudo em /afiliados. HIDRA Otimizador e HIDRA Security viram abas da barra de baixo. */
 .bh-aff-hx .bh-aff-eyebrow{color:#34d399}
 .bh-aff-hx .bh-aff-cta{background:#10b981;border-color:#10b981;color:#04130d}
 .bh-aff-hx .bh-aff-cta:hover{background:#34d399}
@@ -791,20 +791,4 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-aff-secpitch p{margin:0 0 1rem;color:#c4b5fd}
 .bh-aff-secpitch .bh-aff-ghost{margin-left:.6rem}
 @media (max-width:700px){.bh-aff-secpitch{flex-direction:column;align-items:flex-start}}
-@media (min-width:1000px){
-  body .bh-aff.has-dock .bh-aff-dock{left:max(18px,calc((100vw - 1120px)/2 - 240px));top:96px;bottom:auto;transform:none;flex-direction:column;align-items:stretch;width:210px;gap:4px;padding:10px;border-radius:22px}
-  body .bh-aff.has-dock .bh-aff-tab{flex-direction:row;justify-content:flex-start;gap:.7rem;min-width:0;width:100%;padding:12px 14px;font-size:.88rem;text-align:left}
-  body .bh-aff.has-dock>.bh-wrap{padding-left:0;margin-left:max(250px,calc((100vw - 1120px)/2));width:min(1120px,calc(100vw - 280px));max-width:none}
-}
-/* Barra lateral (dono, 16 Dez 2026): alta até o WhatsApp, espaço entre os botões e mais estreita. */
-@media (min-width:1000px){
-  body .bh-aff.has-dock .bh-aff-dock{width:186px;height:min(560px,calc(100vh - 130px));justify-content:space-evenly;gap:10px;padding:14px 10px;left:max(18px,calc((100vw - 1120px)/2 - 214px))}
-  body .bh-aff.has-dock .bh-aff-tab{padding:13px 12px;font-size:.84rem;gap:.6rem}
-  body .bh-aff.has-dock>.bh-wrap{margin-left:max(226px,calc((100vw - 1120px)/2));width:min(1120px,calc(100vw - 252px))}
-}
 /* Sem o título em cima no computador: o cartão fica na mesma linha da barra lateral (dono, 16 Dez 2026). */
-@media (min-width:1000px){
-  body .bh-aff.has-dock>.bh-wrap>.bh-aff-head{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-}
-@media (min-width:1000px){body .bh-aff.has-dock .bh-aff-dock{top:106px}}
-@media (min-width:1000px){body .bh-aff.has-dock>.bh-wrap{justify-content:flex-start}}
