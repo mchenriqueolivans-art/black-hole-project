@@ -217,12 +217,14 @@ function referralsPage(session,{flash="",error="",only="",openTerms=false}={}){
   const dockIcon={
     painel:'<path d="M3 13h8V3H3zM13 21h8v-8h-8zM13 3v6h8V3zM3 21h8v-4H3z"/>',
     hh:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    sec:'<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
     convite:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
     overlays:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m10 8 4 2-4 2z"/>',
     movimentacoes:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'};
   // Aba HIDRA (dono, 14 Dez 2026): abre a página do HIDRA em /otimizador/afiliados em vez do painel simples.
-  const TABS=[["painel","Painel"],["hh","HIDRA"],["convite","Convite"],["movimentacoes","Movimentações"],["overlays","Overlays"]];
-  const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label],i)=>`<a href="${id==="hh"?"/otimizador/afiliados":"#"+id}" class="bh-aff-tab${i===0?" is-on":""}" ${id==="hh"?"data-aff-go=\"hh\"":`data-aff-tab="${id}"`}${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span></a>`).join("")}</nav>`;
+  // Dono, 16 Dez 2026: "HIDRA Otimizador" para diferenciar do HIDRA Security (link para a p\u00e1gina roxa).
+  const TABS=[["painel","Painel"],["hh","HIDRA Otimizador"],["sec","HIDRA Security"],["convite","Convite"],["movimentacoes","Movimentações"],["overlays","Overlays"]];
+  const dock=`<nav class="bh-aff-dock" aria-label="Seções de afiliados">${TABS.map(([id,label],i)=>`<a href="${id==="hh"?"/otimizador/afiliados":id==="sec"?"/security/afiliados":"#"+id}" class="bh-aff-tab${i===0?" is-on":""}${id==="sec"?" is-sec":""}" ${id==="hh"||id==="sec"?`data-aff-go="${id}"`:`data-aff-tab="${id}"`}${i===0?' aria-current="true"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${dockIcon[id]}</svg><span>${h(label)}</span></a>`).join("")}</nav>`;
 
   const parts=[["hh","HIDRA",hh.released],["conv","Convite",d.balance.earned],["wait","A liberar",hh.pending]];
   const total=parts.reduce((n,p)=>n+p[2],0);

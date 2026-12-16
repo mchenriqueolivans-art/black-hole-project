@@ -755,3 +755,5 @@ body:has(.bh-aff-dock) .bh-footer{display:none}
 .bh-hxb-pulled span{padding:.15rem .55rem;border-radius:99px;background:rgba(16,185,129,.2);color:#a7f3d0;font-weight:800;font-size:.75rem}
 .bh-hxb-pulled small{flex-basis:100%;color:rgba(209,250,229,.65)}
 .bh-hxb-edit>summary{cursor:pointer;margin-bottom:.6rem;color:#6ee7b7;font-weight:800}
+/* 6 abas no celular (dono, 16 Dez 2026: + HIDRA Security): letra menor e nome quebrando em 2 linhas. */
+@media (max-width:520px){.bh-aff-dock .bh-aff-tab{min-width:0;flex:1 1 0;padding:8px 2px;font-size:.58rem;letter-spacing:-.01em}.bh-aff-dock .bh-aff-tab span{text-align:center;line-height:1.15;overflow-wrap:anywhere}}
