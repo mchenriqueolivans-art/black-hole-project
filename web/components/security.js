@@ -18,7 +18,7 @@ const FEATS=[
   ["M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z","Ao vivo","Telas, alertas e quem ficou sem sinal no seu campeonato."],
   ["M4 4h16v16H4zM9 9h6v6H9z","PC verificado","Arquivos e programas suspeitos aparecem na hora."],
   ["M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5Z","Banir do campeonato","Com motivo, s\u00f3 no seu campeonato."],
-  ["M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z","C\u00f3digos por jogador","Veja quem pegou o c\u00f3digo e libere um por um."]
+  ["M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z","C\u00f3digos por jogador","Gere na hora um c\u00f3digo para cada jogador e veja quem entrou."]
 ];
 function planCard(p){
   const vida=p.slug==="hidra-controle-vitalicio";
@@ -30,28 +30,36 @@ function planCard(p){
     <a class="bh-sec-buy" href="${h(buy(p.slug))}">Comprar ${vida?"vital\u00edcio":"semanal"}</a>
   </article>`;
 }
-function landingPage(){
+function landingPage({bare=false,aviso=""}={}){
   const ps=plans();
   const logo=assetUrl("images/hidra-ac-dragao.webp");
-  const body=`<main class="bh-sec">
+  const body=`<main class="bh-sec${bare?" is-bare":""}">
+  ${aviso?`<p class="bh-sec-aviso" role="status">${h(aviso)}</p>`:""}
   <section class="bh-sec-hero">
     <div class="bh-sec-copy">
       <span class="bh-sec-kicker">Anti-cheat para o seu campeonato</span>
-      <h1>HIDRA <em>Security</em></h1>
-      <p class="bh-sec-lead">Jogue contra quem joga limpo. Use o anti-cheat da BLACK HOLE no seu pr\u00f3prio campeonato, de qualquer jogo, e acompanhe tudo pelo launcher.</p>
-      <div class="bh-sec-cta"><a class="bh-sec-buy is-main" href="#planos">Ver planos</a><a class="bh-sec-ghost" href="/security/afiliados">Seja afiliado</a></div>
+      <h1>Proteja o seu <em>campeonato</em></h1>
+      <p class="bh-sec-lead"><b>Um trapaceiro estraga o campeonato inteiro.</b> Os times param de confiar, os jogadores somem e o seu nome vai junto. Com o <b>HIDRA Security</b> voc\u00ea usa o mesmo anti-cheat das copas da BLACK HOLE no <b>seu</b> campeonato, de qualquer jogo.</p>
+      <div class="bh-sec-cta"><a class="bh-sec-buy is-main" href="#planos">Proteger meu campeonato</a><a class="bh-sec-aff" href="/security/afiliados">Seja afiliado</a></div>
+      <ul class="bh-sec-proof" role="list"><li>Qualquer jogo</li><li>Painel no launcher</li><li>Pix, saldo ou cart\u00e3o</li></ul>
     </div>
     <div class="bh-sec-art"><img src="${h(logo)}" alt="Drag\u00e3o do HIDRA Security" width="360" height="360"></div>
   </section>
   <section class="bh-sec-feats" aria-label="O que vem">${FEATS.map(([d,t,x])=>`<div class="bh-sec-feat">${ic(d)}<span><b>${h(t)}</b><small>${h(x)}</small></span></div>`).join("")}</section>
-  <section class="bh-sec-how"><h2>Como funciona</h2><ol>
-    <li><b>Compre um plano</b><span>Semanal ou vital\u00edcio, com saldo, Pix ou cart\u00e3o.</span></li>
+  <section class="bh-sec-why"><h2>Jogo limpo vende campeonato</h2><div class="bh-sec-why-grid">
+    <div><b>Mais inscri\u00e7\u00f5es</b><span>Time bom quer jogar onde n\u00e3o tem trapa\u00e7a. Mostre que o seu campeonato \u00e9 protegido.</span></div>
+    <div><b>Voc\u00ea no controle</b><span>Veja ao vivo quem est\u00e1 conectado, quem ficou sem sinal e o que o HIDRA encontrou no PC de cada um.</span></div>
+    <div><b>Decis\u00e3o r\u00e1pida</b><span>Achou trapa\u00e7a? Bana do seu campeonato na hora, com o motivo registrado.</span></div>
+  </div></section>
+  <section class="bh-sec-how"><h2>Pronto em 3 passos</h2><ol>
+    <li><b>Escolha o plano</b><span>Semanal para testar ou vital\u00edcio para nunca mais pagar.</span></li>
     <li><b>Abra a aba Hidra Controle</b><span>No launcher BLACK HOLE, entre com o seu Discord.</span></li>
-    <li><b>Escolha o campeonato</b><span>Acompanhe ao vivo, libere c\u00f3digos e bana quem trapacear.</span></li>
+    <li><b>Proteja o campeonato</b><span>Libere os c\u00f3digos dos jogadores e acompanhe tudo ao vivo.</span></li>
   </ol></section>
-  <section class="bh-sec-plans" id="planos"><h2>Planos</h2><div class="bh-sec-grid">${ps.map(planCard).join("")||"<p>Planos em breve.</p>"}</div></section>
+  <section class="bh-sec-plans" id="planos"><h2>Escolha como proteger</h2><div class="bh-sec-grid">${ps.map(planCard).join("")||"<p>Planos em breve.</p>"}</div></section>
+  <section class="bh-sec-final"><h2>Seu campeonato merece jogo limpo.</h2><a class="bh-sec-buy is-main" href="#planos">Proteger meu campeonato agora</a></section>
 </main>`;
-  return c.page({title:"HIDRA Security",description:"Anti-cheat da BLACK HOLE para o seu campeonato: ao vivo, PC verificado, c\u00f3digos por jogador e banimento no campeonato.",body,styles:["security.css"]});
+  return c.page({title:"HIDRA Security",bare,motion:bare?false:undefined,description:"Anti-cheat da BLACK HOLE para o seu campeonato: ao vivo, PC verificado, c\u00f3digos por jogador e banimento no campeonato.",body,styles:["security.css"]});
 }
 function affiliatesPage(session){
   const hh=require("../../src/afiliados-hh");
