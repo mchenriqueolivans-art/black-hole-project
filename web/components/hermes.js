@@ -255,14 +255,14 @@ function landingPage(){
     const m=HX_MONTHS[p.slug]||0,top=p.slug==="hermes-30-dias",max=p.slug==="hermes-max";
     const promo=require("../../src/promo-natal"),cheio=promo.riscado(p);
     const ref=cheio||(base&&m>=3?Math.round(m*base.price_cents):0),save=ref>p.price_cents?Math.round((1-p.price_cents/ref)*100):0;
-    const tag=max?(cheio?"Vitalício · Natal":"Vitalício"):top?"Mais escolhido":save>0?`Economize ${save}%`:m<1?"Para testar":"";
+    const tag=max?(cheio?"Vitalício · Promoção":"Vitalício"):top?"Mais escolhido":save>0?`Economize ${save}%`:m<1?"Para testar":"";
     const per=m>=1?`<small>${h(money(Math.round(p.price_cents/m)))}/mês</small>`:"";
     return `<li class="bh-hx-plan${top?" is-top":""}${max?" is-max":""}">
       ${tag?`<span class="bh-hx-tag">${h(tag)}</span>`:""}
       <h3>${h(hxName(p))}</h3>
       <p class="bh-hx-price">${ref>p.price_cents?`<s>${h(money(ref))}</s>`:""}<b>${h(money(p.price_cents))}</b>${per}</p>
       ${max?`<p class="bh-hx-bonus"><b>+100 ajustes manuais</b> de bônus: a gente acessa e configura o seu PC na mão.</p>`:""}
-      ${cheio?`<div class="bh-hx-xmas" aria-label="Black Friday: promoção de Natal até ${h(promo.fimCurto())}"><i class="bh-hx-snow" aria-hidden="true"></i><span>Black Friday</span><b>Promoção de Natal</b><small>de ${h(money(cheio))} por ${h(money(p.price_cents))} · até ${h(promo.fimCurto())}</small></div>`:""}
+      ${cheio?`<div class="bh-hx-xmas" aria-label="Promoção até ${h(promo.fimCurto())}"><i class="bh-hx-snow" aria-hidden="true"></i><span>Promoção</span><b>Preço especial</b><small>de ${h(money(cheio))} por ${h(money(p.price_cents))} · até ${h(promo.fimCurto())}</small></div>`:""}
       <a class="bh-hx-plan-btn" href="${buyUrl(p.slug)}">Comprar</a>
     </li>`;}).join("");
   const tickRow=hidden=>`<div class="bh-hx-ticker-row"${hidden?' aria-hidden="true"':""}>${TICKER.map(t=>`<span>${h(t)}</span><i aria-hidden="true">\u25c6</i>`).join("")}</div>`;

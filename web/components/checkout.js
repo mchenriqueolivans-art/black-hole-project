@@ -76,7 +76,8 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const CODE_PCT=require("../../src/afiliados-hh").DISCOUNT_PCT;
   const priceTag=p=>{
     const price=Number(p.price_cents),m=MONTHS[p.slug]||0;
-    const ref=base30&&m>=3?Math.round(m*base30.price_cents):0;
+    // HIDRA MAX em promoção: o valor cheio (que volta sozinho no fim) aparece riscado (dono, 16 Dez 2026).
+    const ref=require("../../src/promo-natal").riscado(p)||(base30&&m>=3?Math.round(m*base30.price_cents):0);
     const final=q.code?price-Math.floor(price*(CODE_PCT[p.slug]||0)/100):price;
     const was=Math.max(ref,q.code?price:0);
     return `<span class="bh-ct-price">${was>final?`<s>${h(money(was))}</s>`:""}<strong>${h(money(final))}</strong></span>`;
