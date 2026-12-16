@@ -20,13 +20,18 @@ const FEATS=[
   ["M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5Z","Banir do campeonato","Com motivo, s\u00f3 no seu campeonato."],
   ["M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z","C\u00f3digos por jogador","Gere na hora um c\u00f3digo para cada jogador e veja quem entrou."]
 ];
-function planCard(p){
+function planCard(p,ps=[]){
   const vida=p.slug==="hidra-controle-vitalicio";
   const cheio=require("../../src/promo-natal").riscado(p);
+  // Destaque honesto (dono, 16 Dez 2026, "capricha"): sem "mais comprado" inventado; s\u00f3 a conta real de quando o vital\u00edcio se paga.
+  const sem=ps.find(x=>x.slug==="hidra-controle-7-dias");
+  const pagaEm=vida&&sem&&sem.price_cents>0?Math.ceil(p.price_cents/sem.price_cents):0;
   return `<article class="bh-sec-plan${vida?" is-vida":""}">
+    ${vida?'<span class="bh-sec-ribbon">\u2605 RECOMENDADO</span>':""}
     <span class="bh-sec-tag">${vida?(cheio?"Vital\u00edcio \u00b7 Promo\u00e7\u00e3o":"Vital\u00edcio"):"Semanal"}</span>
     <p class="bh-sec-price">${cheio?`<s>${h(money(cheio))}</s>`:""}<b>${h(money(p.price_cents))}</b><small>${vida?"pague uma vez, use para sempre":"a cada 7 dias"}</small></p>
     ${cheio?`<p class="bh-sec-until">Promo\u00e7\u00e3o at\u00e9 ${h(require("../../src/promo-natal").fimCurto())}</p>`:""}
+    ${pagaEm?`<p class="bh-sec-payback">Se paga em ${pagaEm} semanas. Depois disso, \u00e9 de gra\u00e7a para sempre.</p>`:""}
     <a class="bh-sec-buy" href="${h(buy(p.slug))}">Comprar ${vida?"vital\u00edcio":"semanal"}</a>
   </article>`;
 }
@@ -56,7 +61,7 @@ function landingPage({bare=false,aviso=""}={}){
     <li><b>Abra a aba Hidra Controle</b><span>No launcher BLACK HOLE, entre com o seu Discord.</span></li>
     <li><b>Proteja o campeonato</b><span>Libere os c\u00f3digos dos jogadores e acompanhe tudo ao vivo.</span></li>
   </ol></section>
-  <section class="bh-sec-plans" id="planos"><h2>Escolha como proteger</h2><div class="bh-sec-grid">${ps.map(planCard).join("")||"<p>Planos em breve.</p>"}</div></section>
+  <section class="bh-sec-plans" id="planos"><h2>Escolha como proteger</h2><div class="bh-sec-grid">${ps.map(p=>planCard(p,ps)).join("")||"<p>Planos em breve.</p>"}</div></section>
   <section class="bh-sec-final"><h2>Seu campeonato merece jogo limpo.</h2><a class="bh-sec-buy is-main" href="#planos">Proteger meu campeonato agora</a></section>
 </main>`;
   return c.page({title:"HIDRA Security",bare,motion:bare?false:undefined,description:"Anti-cheat da BLACK HOLE para o seu campeonato: ao vivo, PC verificado, c\u00f3digos por jogador e banimento no campeonato.",body,styles:["security.css"]});

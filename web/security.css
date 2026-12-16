@@ -69,3 +69,10 @@
 .bh-sec-final{margin-top:2.6rem;padding:2rem;border-radius:22px;text-align:center;border:1px solid rgba(167,139,250,.3);background:radial-gradient(70% 120% at 50% 0%,rgba(139,92,246,.28),transparent 70%),#0c0817}
 .bh-sec-final h2{margin-bottom:1.1rem}
 @media (max-width:860px){.bh-sec-why-grid{grid-template-columns:1fr}}
+/* Destaque do vital\u00edcio (dono, 16 Dez 2026). */
+.bh-sec-plan{position:relative}
+.bh-sec-plan.is-vida{transform:translateY(-6px);border:2px solid transparent;background:linear-gradient(#100a1f,#100a1f) padding-box,linear-gradient(135deg,#c4b5fd,#8b5cf6,#34d399) border-box;box-shadow:0 0 0 1px rgba(196,181,253,.2),0 20px 60px rgba(139,92,246,.35)}
+.bh-sec-ribbon{position:absolute;top:-14px;right:20px;padding:.4rem .9rem;border-radius:99px;background:linear-gradient(135deg,#059669,#10b981 55%,#34d399);color:#03140c;font-size:.72rem;font-weight:900;letter-spacing:.12em;box-shadow:0 0 18px rgba(52,211,153,.7),0 0 38px rgba(16,185,129,.4)}
+.bh-sec-payback{margin:0;padding:.6rem .8rem;border-radius:12px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.3);color:#a7f3d0;font-size:.85rem;font-weight:700}
+.bh-sec-plan.is-vida .bh-sec-buy{box-shadow:0 0 22px rgba(139,92,246,.7),0 12px 34px rgba(139,92,246,.45)}
+@media (max-width:860px){.bh-sec-plan.is-vida{transform:none;margin-top:.8rem}}
