@@ -1090,6 +1090,11 @@ function saveDiscordState(ok,now){
       JSON.stringify({at:now,why:require("./config").config.hidraChannel?"o Discord recusou ou está fora do ar":"canal do Hidra não configurado (HIDRA_CHANNEL_ID)"}),now);
   }catch(error){console.error("[HIDRA] estado do Discord:",error.message);}
 }
+// Jogador que entrou por campeonato de organizador (Hidra Controle): o aviso diz qual e de quem (dono, 17 Dez 2026).
+function origemCampo(discordId){
+  try{const o=require("./hidra-painel").origens().get(String(discordId));return o?[["Campeonato (Hidra Controle)",o.nome+" · organizador: "+o.dono]]:[];}
+  catch{return [];}
+}
 function notifyStaff(device,list,now){
   if(!list.length)return;
   if(now-(lastNotified.get(device.id)||0)<NOTIFY_GAP_MS)return;
@@ -1101,6 +1106,7 @@ function notifyStaff(device,list,now){
   const alert={title:"Hidra AC · "+(grave?"alerta grave":"alerta na partida")+": "+accountName(device.discord_id),
     url:base?base+"/admin/hidra/jogador/"+device.discord_id:"",mention:grave,
     fields:[["PC",device.device_name||"PC"],["Jogo aberto",gameNameOf(game)||"nenhum"],
+      ...origemCampo(device.discord_id),
       ...list.slice(0,5).map(f=>[f.label||f.code,f.detail||f.code])]};
   const send=notifier||require("./discord").sendHidraAlert;
   // Dashboard em imagem (encontrado + desabilitado); sem desenho (ou demorou), o aviso sai só em texto.
@@ -1504,6 +1510,8 @@ function revokeDevice(discordId,deviceId,{by=discordId,now=Date.now()}={}){
 const SEV_RANK={info:0,low:1,medium:2,high:3};
 /** Contas que jogam um campeonato: capitães, jogadores vinculados e membros da guilda inscrita. */
 function participants(tournamentId){
+  // Número negativo = campeonato de organizador do Hidra Controle (dono, 17 Dez 2026): quem entrou com os códigos dele.
+  if(Number(tournamentId)<0)return require("./hidra-painel").membrosSala(-Number(tournamentId));
   const ids=new Set();
   const regs=store.all("SELECT id,captain_discord_id,esports_guild_id FROM registrations WHERE tournament_id=? AND status IN ('pending','confirmed')",Number(tournamentId));
   for(const r of regs){

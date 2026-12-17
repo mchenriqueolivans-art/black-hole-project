@@ -191,3 +191,40 @@ test("dias grátis do HIDRA Security (painel da organização): libera, soma, ti
   pagar(C,P.SLUG_VIDA,sql(now));
   assert.throws(()=>P.darDias(C,7,STAFF),/vitalício/);
 });
+
+test("painel principal da BLACK HOLE acompanha os campeonatos dos organizadores (filtro, selo, lista e aviso)",async()=>{
+  const sala=P.criarSala(OUTRO,"Copa <b>Org</b>");
+  const {code}=P.gerarCodigo(OUTRO,sala);
+  await P.resgatarCodigo(J2,code);
+  // Filtro: id negativo = campeonato do organizador; os participantes são quem entrou com os códigos dele.
+  assert.deepEqual(hidra.participants(-sala.id),[J2]);
+  const lista=P.salasStaff();
+  const s=lista.find(x=>x.id===sala.id);
+  assert.ok(s,"o campeonato aparece na lista da staff");
+  assert.equal(s.dono,"Outro");assert.equal(s.jogadores,1);assert.equal(s.codigos,1);
+  assert.equal(P.origens().get(J2).nome,"Copa <b>Org</b>");
+  // Telas e páginas: o nome do campeonato não vira HTML.
+  const adm={userId:STAFF,isAdmin:true,user:{id:STAFF,username:"staff"},csrf:"x"};
+  const page=require("../web/components/hidra").adminPage(adm,{tournamentId:-sala.id});
+  assert.match(page,/Organizadores \(Hidra Controle\)/);
+  assert.match(page,new RegExp(`value="${-sala.id}" selected`));
+  assert.ok(!page.includes("<b>Org</b>"),"nome escapado no filtro");
+  // Aviso grave no Discord da staff diz de qual campeonato e organizador o jogador veio.
+  const sent=[];hidra.setNotifier(a=>{sent.push(a);return true;});
+  try{
+    const {code:pc}=hidra.createPairCode(J2);
+    const hx=s=>require("node:crypto").createHash("sha256").update(s).digest("hex");
+    const r=hidra.pair({code:pc,hwid:{machine:hx("m-org"),board:hx("b-org"),disk:hx("d-org")},device_name:"PC Org",app_version:"99.0.0",build_hash:hx("exe")});
+    const dev=hidra.authDevice("Bearer "+r.token);
+    hidra.addFindings(dev,{findings:[{code:"DRIVER_MATCH",severity:"high",label:"Driver do Cheat Engine",detail:"dbk64.sys"}]});
+    await new Promise(res=>setImmediate(res));
+    assert.equal(sent.length,1);
+    assert.ok(sent[0].fields.some(([k,v])=>k==="Campeonato (Hidra Controle)"&&v==="Copa <b>Org</b> · organizador: Outro"));
+  }finally{hidra.setNotifier(null);}
+  const players=require("../web/components/hidra").adminPage(adm,{tab:"jogadores"});
+  assert.ok(players.includes("Copa &lt;b&gt;Org&lt;/b&gt; · Outro"),"selo de origem no jogador");
+  const sec=require("../web/components/admin-security").page(adm,{});
+  assert.match(sec,/Campeonatos dos organizadores/);
+  assert.match(sec,new RegExp(`/admin/hidra\\?torneio=${-sala.id}`));
+  assert.ok(!sec.includes("<b>Org</b>"));
+});

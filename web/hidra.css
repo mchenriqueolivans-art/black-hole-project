@@ -701,6 +701,9 @@ tr[data-sev="medium"]>td{background:rgba(251,146,60,.06)}
 .bh-adm .bh-hd-pl-tag{flex:none;font-size:.7rem;font-weight:700;color:rgb(var(--t));padding:.05rem .45rem;border-radius:6px;background:rgba(var(--t),.12)}
 .bh-adm .bh-hd-pl-tag[data-tone="sus"]{--t:250,204,21}
 .bh-adm .bh-hd-pl-tag[data-tone="high"]{--t:251,113,133}
+/* Selo "veio do campeonato do organizador" (Hidra Controle, 17 Dez 2026). */
+.bh-adm .bh-hd-org{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;flex:none;font-size:.7rem;font-weight:600;color:#c4b5fd;padding:.05rem .45rem;border-radius:6px;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.28)}
+.bh-adm .bh-hd-screen-info .bh-hd-org{max-width:12rem}
 .bh-adm .bh-hd-pl-who small{font-size:.78rem;color:#8f89a8;overflow-wrap:anywhere}
 .bh-adm .bh-hd-pl-id{white-space:nowrap}
 .bh-adm .bh-hd-pl-on{color:#34d399}

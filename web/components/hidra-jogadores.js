@@ -42,6 +42,8 @@ function playersTab(session,q,back,{st="",now=Date.now()}={}){
   q=String(q||"").trim().slice(0,60);
   st=PL_FILTERS[st]?st:"";
   const all=hidra.players({q,now,limit:0}); // tudo: os contadores e filtros contam todo mundo; só a lista é cortada
+  // Selo de origem (dono, 17 Dez 2026): quem entrou pelo campeonato de um organizador do Hidra Controle.
+  let org=new Map();try{org=require("../../src/hidra-painel").origens();}catch{/* sem origem: sem o selo */}
   let verdicts=new Map();try{verdicts=require("../../src/hidra-veredito").verdicts({now});}catch{/* sem veredito: sem o selo */}
   const verdictOf=p=>verdicts.get(String(p.discord_id));
   const is={
@@ -79,7 +81,7 @@ function playersTab(session,q,back,{st="",now=Date.now()}={}){
     const alerts=Number(p.alerts)>0?`<span class="bh-hd-pl-alert">${plural(p.alerts,"alerta","alertas")}</span>`:"";
     return `<li><a class="bh-hd-pl" data-tone="${tone}" href="${h(profile)}">
       <span class="bh-hd-pl-av" aria-hidden="true">${h(initialOf(p.name))}<i class="bh-hd-dot" data-on="${p.online?"1":"0"}"></i></span>
-      <span class="bh-hd-pl-who"><span class="bh-hd-pl-line"><b class="bh-hd-pl-name">${h(p.name)}</b>${badge}</span>
+      <span class="bh-hd-pl-who"><span class="bh-hd-pl-line"><b class="bh-hd-pl-name">${h(p.name)}</b>${badge}${org.has(id)?`<span class="bh-hd-org" title="Entrou pelo campeonato do organizador">${h(org.get(id).nome)} · ${h(org.get(id).dono)}</span>`:""}</span>
         <small>${p.online?'<span class="bh-hd-pl-on">Conectado agora</span>':"Visto "+h(when(p.last_seen))} · <span class="bh-hd-pl-id">ID ${h(id)}</span></small></span>
       ${facts?`<span class="bh-hd-pl-facts">${facts}</span>`:""}${alerts}<span class="bh-hd-pl-go" aria-hidden="true">${ARROW}</span></a></li>`;
   }).join("");

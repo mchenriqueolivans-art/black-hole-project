@@ -100,6 +100,35 @@ function tirarDias(discordId,actor){
   store.audit("hidra.controle.tirar-dias",id,String(actor||"staff"),"");
   return true;
 }
+// ---- visão da BLACK HOLE (painel principal do Hidra AC e /admin/security, dono 17 Dez 2026) --------------------
+const nomeConta=id=>{const a=store.row("SELECT display_name,username FROM user_accounts WHERE discord_id=?",String(id));return a?.display_name||a?.username||"Conta do Discord";};
+/** Campeonatos dos organizadores: abertos e os encerrados nos últimos 3 dias, com números para a staff. */
+function salasStaff(now=Date.now()){
+  return store.all(`SELECT s.*,
+      (SELECT COUNT(*) FROM hidra_controle_membros m WHERE m.sala_id=s.id) jogadores,
+      (SELECT COUNT(*) FROM hidra_controle_membros m WHERE m.sala_id=s.id AND m.banido_em IS NOT NULL) banidos,
+      (SELECT COUNT(*) FROM hidra_controle_codigos c WHERE c.sala_id=s.id) codigos
+    FROM hidra_controle_salas s WHERE s.encerrada_em IS NULL OR s.encerrada_em>? ORDER BY s.encerrada_em IS NOT NULL,s.id DESC LIMIT 100`,now-3*DAY)
+    .map(s=>{
+      const ids=membrosSala(s.id);
+      const alertas=ids.length?Number(store.row(`SELECT COUNT(*) n FROM hidra_findings f JOIN hidra_devices d ON d.id=f.device_id
+        WHERE f.status='open' AND f.severity IN ('medium','high') AND d.discord_id IN (SELECT value FROM json_each(?))`,JSON.stringify(ids))?.n||0):0;
+      return {id:s.id,nome:s.nome,owner_id:s.owner_id,dono:nomeConta(s.owner_id),criada_em:s.criada_em,encerrada_em:s.encerrada_em,
+        jogadores:Number(s.jogadores),banidos:Number(s.banidos),codigos:Number(s.codigos),alertas};
+    });
+}
+/** IDs do Discord de quem entrou no campeonato do organizador (para o filtro do painel principal). */
+function membrosSala(salaId){
+  return store.all("SELECT discord_id FROM hidra_controle_membros WHERE sala_id=?",Number(salaId)).map(r=>String(r.discord_id));
+}
+/** De onde veio cada jogador: o campeonato de organizador mais recente em que entrou. Map id → {sala,nome,dono}. */
+function origens(){
+  const out=new Map();
+  for(const r of store.all(`SELECT m.discord_id,s.id sala,s.nome,s.owner_id FROM hidra_controle_membros m JOIN hidra_controle_salas s ON s.id=m.sala_id
+      ORDER BY m.entrou_em DESC`))
+    if(!out.has(String(r.discord_id)))out.set(String(r.discord_id),{sala:r.sala,nome:r.nome,dono:nomeConta(r.owner_id)});
+  return out;
+}
 /** Contas com compra paga ou dias dados, para o painel da organização. */
 function contasAdmin({q="",now=Date.now()}={}){
   const ids=new Set([
@@ -324,7 +353,7 @@ function desbanir(by,sala,discordId){
 }
 
 module.exports={SLUG,SLUG_VIDA,SLUGS,DAYS,CODIGO_MS,cargo,PainelError,temCargo,assinaturaAte,acesso,donoAtivo,
-  darDias,tirarDias,contasAdmin,
+  darDias,tirarDias,contasAdmin,salasStaff,membrosSala,origens,
   salaAtiva,criarSala,encerrarSala,gerarCodigo,codigoNaTela,contagemCodigos,resgatarCodigo,normalizeCode,
   jogadores,resumo,telas,telaPermitida,banir,desbanir,banido,
   _teste:{cargo(fn){testeCargo=fn;cache.clear();},limpar(){ultimo.clear();}}};

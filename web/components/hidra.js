@@ -129,13 +129,27 @@ function learnForm(session,f,back){
 
 /** Filtro de campeonato do Ao vivo: no canto direito do topo (dono, 2026-12-04). */
 const LIVE_ICON='<svg class="bh-hd-onair" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="24" cy="24" r="6.5"/><path class="w1" d="M15.5 15.5a12 12 0 0 0 0 17M32.5 15.5a12 12 0 0 1 0 17"/><path class="w2" d="M9.5 9.5a20.5 20.5 0 0 0 0 29M38.5 9.5a20.5 20.5 0 0 1 0 29"/></svg>';
-function liveFilter(tournamentId){
+/*
+ * Opções do filtro de campeonato: os do site e, separados, os campeonatos dos organizadores do Hidra Controle
+ * (dono, 17 Dez 2026: "os dados... enviados pro nosso painel principal pra nos acompanhar"). Organizador = id negativo.
+ */
+function salasOrg(){try{return require("../../src/hidra-painel").salasStaff();}catch{return [];}}
+function eventOptions(tournamentId,{status=true}={}){
   const events=store.tournaments().filter(t=>t.status==="open"||t.status==="closed").slice(0,40);
+  if(tournamentId>0&&!events.some(t=>Number(t.id)===tournamentId)){const t=store.tournament(tournamentId);events.unshift({id:tournamentId,title:t?.title||"Campeonato "+tournamentId});}
+  const salas=salasOrg();
+  const site=events.map(t=>`<option value="${Number(t.id)}"${Number(t.id)===tournamentId?" selected":""}>${h(t.title)}${status&&t.status==="closed"?" · em andamento":""}</option>`).join("");
+  const org=salas.map(s=>`<option value="${-Number(s.id)}"${-Number(s.id)===tournamentId?" selected":""}>${h(s.nome)} · ${h(s.dono)}${s.encerrada_em?" · encerrado":""}</option>`).join("");
+  if(!site&&!org)return "";
+  return (site?`<optgroup label="Campeonatos do site">${site}</optgroup>`:"")+(org?`<optgroup label="Organizadores (Hidra Controle)">${org}</optgroup>`:"");
+}
+function liveFilter(tournamentId){
+  const opts=eventOptions(tournamentId);
   const picker=`<form method="get" action="/admin/hidra" class="bh-hd-filter"><label for="hd-t" class="bh-visually-hidden">Campeonato</label>
     <select class="bh-input" id="hd-t" name="torneio" data-hidra-autosubmit aria-label="Campeonato"><option value="">Todos os campeonatos</option>
-    ${events.map(t=>`<option value="${Number(t.id)}"${Number(t.id)===tournamentId?" selected":""}>${h(t.title)}${t.status==="closed"?" · em andamento":""}</option>`).join("")}</select>
+    ${opts}</select>
     <noscript><button class="bh-btn" type="submit">Filtrar</button></noscript></form>`;
-  return events.length?picker:"";
+  return opts?picker:"";
 }
 
 function liveTab(session,tournamentId,back,{target="",done=""}={}){
@@ -181,6 +195,7 @@ const OFF_ICON='<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stro
 function screensTab(session,tournamentId,back,demo=0){
   const now=Date.now();
   const list=demo?fakeScreens(demo,now):hidra.latestScreens({tournamentId,now});
+  let org=new Map();try{org=require("../../src/hidra-painel").origens();}catch{/* sem origem: sem o selo */}
   // Parede de câmeras (dono, 2026-12-03): clique abre em tela cheia (ui/hidra-painel.js); os prints trocam sozinhos.
   const cards=list.map((p,i)=>`<li class="bh-hd-screen" data-on="${p.online?"1":"0"}" data-shot="${Number(p.id)}" data-player="${h(p.discord_id)}" style="--i:${i}">
       <a href="${p.fake?"#":"/admin/hidra/print/"+Number(p.id)}" target="_blank" rel="noopener" class="bh-hd-screen-img" data-hd-open aria-label="Ver a tela de ${h(p.name)} em tela cheia"><img src="${p.fake?h(p.src):"/admin/hidra/print/"+Number(p.id)}" alt="Tela de ${h(p.name)}" loading="lazy" width="480" height="270">
@@ -188,6 +203,7 @@ function screensTab(session,tournamentId,back,demo=0){
         ${p.note==="tela-preta"?'<span class="bh-hd-screen-note">O jogo bloqueou a captura (tela preta)</span>':""}${p.hidden_windows>0?`<span class="bh-hd-screen-note">${Number(p.hidden_windows)} janela(s) escondida(s) do print</span>`:""}</a>
       <div class="bh-hd-screen-info"><span class="bh-hd-dot" data-on="${p.online?"1":"0"}" aria-hidden="true"></span>
         <a href="${p.fake?"/admin/hidra?aba=telas&amp;teste=48":"/admin/hidra/jogador/"+h(p.discord_id)}"><b>${h(p.name)}</b></a>
+        ${org.has(String(p.discord_id))?`<span class="bh-hd-org" title="Entrou pelo campeonato do organizador">${h(org.get(String(p.discord_id)).nome)} · ${h(org.get(String(p.discord_id)).dono)}</span>`:""}
         <small>${h(ago(p.created_at,now))} · ${h(REASON_LABEL[p.reason]||p.reason)}${p.game_id?" · "+h(gameName(p.game_id)):p.game_label?" · "+h(p.game_label):""}${p.monitors>1?` · ${Number(p.monitors)} monitores na imagem`:""}</small></div>
       ${p.online?"":'<small class="bh-hd-sub">Sem sinal</small>'}
     </li>`).join("");
@@ -430,16 +446,15 @@ function alertsTab(session,{tournamentId=null,q="",grav="",jogo="",ver="",now=Da
   // Filtros: jogos que aparecem nos alertas abertos, campeonatos abertos/em andamento e busca por nome ou ID.
   const games=[...new Set(all.map(f=>f.game_id).filter(Boolean))].map(id=>({id,name:gameName(id)})).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
   if(jogo&&!games.some(g=>g.id===jogo))games.unshift({id:jogo,name:gameName(jogo)});
-  const events=store.tournaments().filter(t=>t.status==="open"||t.status==="closed").slice(0,40);
-  if(tournamentId&&!events.some(t=>Number(t.id)===tournamentId)){const t=store.tournament(tournamentId);events.unshift({id:tournamentId,title:t?.title||"Campeonato "+tournamentId});}
+  const evOpts=eventOptions(tournamentId,{status:false});
   const bar=`<form method="get" action="/admin/hidra" class="bh-hd-albar" role="search" aria-label="Filtrar alertas">
       <input type="hidden" name="aba" value="alertas">${grav?`<input type="hidden" name="grav" value="${h(grav)}">`:""}
       <label for="hd-al-q" class="bh-visually-hidden">Buscar jogador</label>
       <input class="bh-input bh-hd-albar-q" id="hd-al-q" type="search" name="q" value="${h(q)}" maxlength="40" placeholder="Buscar jogador por nome ou ID" autocomplete="off">
       <label for="hd-al-j" class="bh-visually-hidden">Jogo</label>
       <select class="bh-input" id="hd-al-j" name="jogo" data-hd-autosend><option value="">Todos os jogos</option>${games.map(g=>`<option value="${h(g.id)}"${g.id===jogo?" selected":""}>${h(g.name)}</option>`).join("")}</select>
-      ${events.length?`<label for="hd-al-t" class="bh-visually-hidden">Campeonato</label>
-      <select class="bh-input" id="hd-al-t" name="torneio" data-hd-autosend><option value="">Todos os campeonatos</option>${events.map(t=>`<option value="${Number(t.id)}"${Number(t.id)===tournamentId?" selected":""}>${h(t.title)}</option>`).join("")}</select>`:""}
+      ${evOpts?`<label for="hd-al-t" class="bh-visually-hidden">Campeonato</label>
+      <select class="bh-input" id="hd-al-t" name="torneio" data-hd-autosend><option value="">Todos os campeonatos</option>${evOpts}</select>`:""}
       <button class="bh-btn bh-hd-albar-go" type="submit" data-variant="ghost" data-size="sm">Filtrar</button>
       ${filtered?`<a class="bh-hd-albar-clear" href="/admin/hidra?aba=alertas">Limpar filtros</a>`:""}
     </form>`;
