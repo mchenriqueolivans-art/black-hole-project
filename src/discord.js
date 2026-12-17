@@ -175,6 +175,32 @@ async function sendAffiliateApplication(message,channelId) {
   try { await channel.send({embeds:[embed],allowedMentions:{parse:[]}}); }
   catch(error) { console.warn("[Afiliado] envio",error.message); throw new Error("O bot não conseguiu publicar no canal de afiliados."); }
 }
+// Novo afiliado (dono, 17 Dez 2026): aviso no canal de afiliados quando a pessoa aceita os termos (Optimizer e
+// Security usam o mesmo cadastro). Marca a pessoa só como texto, sem notificar ninguém. Nunca lança.
+async function notifyNewAffiliate(discordId) {
+  if(!config.affiliateChannel || !client.isReady() || !/^\d{16,22}$/.test(String(discordId))) return false;
+  try {
+    const store=require("./store");
+    const acc=store.row("SELECT * FROM user_accounts WHERE discord_id=?",String(discordId));
+    const code=require("./afiliados-hh").codeOf(discordId);
+    const total=store.row("SELECT COUNT(*) n FROM user_accounts WHERE hh_terms_at IS NOT NULL")?.n||0;
+    const channel=await client.channels.fetch(config.affiliateChannel);
+    if(!channel?.isTextBased()) return false;
+    const base=String(config.publicBaseUrl||"https://blackholecup.com.br").replace(/\/$/,"");
+    const embed=new EmbedBuilder().setColor(0x39ff88).setTitle("🤝 Novo afiliado!")
+      .setDescription(`<@${discordId}> agora é afiliado do **HIDRA Optimizer** e do **HIDRA Security**.`)
+      .addFields(
+        {name:"Nome",value:safe(acc?.display_name||acc?.username||"Conta do Discord").slice(0,100)||"—",inline:true},
+        {name:"Código",value:"`"+discordText(String(code||"—")).slice(0,40)+"`",inline:true},
+        {name:"Afiliados no total",value:String(total),inline:true},
+        {name:"Link",value:`${base}/hh/${encodeURIComponent(String(code||""))}`})
+      .setFooter({text:"BLACK HOLE · Afiliados"}).setTimestamp(new Date());
+    const avatar=acc?require("./community").avatarUrl(acc):"";
+    if(/^https:\/\//.test(avatar)) embed.setThumbnail(avatar);
+    await channel.send({embeds:[embed],allowedMentions:{parse:[]}});
+    return true;
+  } catch(error) { console.warn("[Afiliado novo]",error.message); return false; }
+}
 // Hidra AC: alerta grave no canal da staff. Nunca lança (o app do jogador não pode falhar por isso).
 // Auditoria 2026-12-06: título e campos levam texto do PC do jogador (nome do PC, detalhe do achado) e passam por
 // discordText (sem link mascarado nem markdown). A menção ao cargo sai no máximo 1 vez a cada 10 min (todos os PCs
@@ -593,5 +619,5 @@ async function startDiscord() {
   await client.login(config.botToken);
   return client;
 }
-module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,sendHidraAlert,syncHidraDownloadPanel,
+module.exports={client,startDiscord,refreshAnnouncement,notifyPayment,eventEmbed,sendAffiliateApplication,notifyNewAffiliate,sendHidraAlert,syncHidraDownloadPanel,
   isOrganizer:admin,syncHermesTestePanel,syncHidraCorePanel,_test:{hidraDownloadPanel,hermesTestePanel,hidraCorePanel,buttons,handleButton,handleModal,handleCommand,registerCommands,perfilGlobal,guildCommands,commands}};

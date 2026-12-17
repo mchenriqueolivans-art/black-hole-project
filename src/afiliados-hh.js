@@ -140,7 +140,11 @@ function termsAccepted(discordId){return Boolean(store.row("SELECT hh_terms_at t
 function termsAcceptedAt(discordId){return String(store.row("SELECT hh_terms_at t FROM user_accounts WHERE discord_id=?",String(discordId))?.t||"");}
 function acceptTerms(discordId){
   const done=store.run("UPDATE user_accounts SET hh_terms_at=CURRENT_TIMESTAMP WHERE discord_id=? AND hh_terms_at IS NULL",String(discordId));
-  if(done.changes)store.audit("afiliado.hermes.termos",null,String(discordId),"aceitou");
+  if(done.changes){
+    store.audit("afiliado.hermes.termos",null,String(discordId),"aceitou");
+    // Novo afiliado no canal de afiliados do Discord (dono, 17 Dez 2026). Nunca trava o aceite.
+    try{require("./discord").notifyNewAffiliate(String(discordId)).catch(()=>{});}catch{}
+  }
   return termsAccepted(discordId);
 }
 /** Planos do Hermes com preço, preço com código e o que o afiliado ganha (para a aba explicar). */
