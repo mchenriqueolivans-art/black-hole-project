@@ -213,6 +213,25 @@ const POLICY=Object.freeze({
       sig("gameguardian","GameGuardian","high"),sig("game guardian","GameGuardian","high"),
       sig("sbgamehacker","SB Game Hacker","high"),sig("gamecih","GameCIH","high"),sig("luckypatcher","Lucky Patcher","medium"),
       sig("il2cppdumper","Il2CppDumper (extrai o código do jogo)","high"),
+      // 2026-12-16 (dono): ferramentas de DUMP (tiram o mapa de memória do jogo para montar cheat; achado um mapa do Free
+      // Fire feito com o Il2CppInspector) e os tipos de cheat que o dono pediu para cobrir. Só nomes específicos.
+      sig("il2cppinspector","Il2CppInspector (extrai o código do jogo)","high"),sig("il2cpp dumper","Il2CppDumper (extrai o código do jogo)","high"),
+      sig("zygisk-il2cpp","Zygisk Il2CppDumper (extrai o código do jogo)","high"),sig("ffmod","Projeto de mod de Free Fire","high"),
+      sig("ghidra","Ghidra (engenharia reversa)","medium"),sig("apktool","Apktool (desmonta/remonta APK)","medium"),
+      sig("jadx","jadx (abre o código de APK)","low"),sig("bstweaker","BlueStacks Tweaker (root no emulador)","medium"),
+      sig("bluestacks tweaker","BlueStacks Tweaker (root no emulador)","medium"),
+      sig("aimlegit","Aim legit","high"),sig("aim legit","Aim legit","high"),sig("legitbot","Legitbot","high"),
+      sig("aimmagnet","Aim magnet","high"),sig("aim magnet","Aim magnet","high"),sig("magnetaim","Aim magnet","high"),
+      sig("bulletmagnet","Bala magnética","high"),sig("bullet magnet","Bala magnética","high"),
+      sig("magicbullet","Magic bullet","high"),sig("magic bullet","Magic bullet","high"),
+      sig("ghosthack","Ghost hack","high"),sig("ghost hack","Ghost hack","high"),
+      sig("jetpackinfinito","Jetpack infinito","high"),sig("jetpack infinito","Jetpack infinito","high"),
+      sig("infinitejetpack","Jetpack infinito","high"),sig("infinite jetpack","Jetpack infinito","high"),
+      sig("keycrack","Key de cheat crackeada","high"),sig("key crack","Key de cheat crackeada","high"),
+      sig("crackedkey","Key de cheat crackeada","high"),sig("infinitekey","Key infinita de cheat","high"),
+      sig("infinite key","Key infinita de cheat","high"),sig("keyinfinita","Key infinita de cheat","high"),
+      sig("key infinita","Key infinita de cheat","high"),sig("headtrick","Head trick (Free Fire)","high"),
+      sig("head trick","Head trick (Free Fire)","high"),sig("speedhack","Speedhack","high"),
       // Cheats pagos e mod menus de PC muito conhecidos.
       sig("neverlose","Neverlose","high"),sig("aimware","Aimware","high"),sig("onetap","Onetap","high"),
       sig("memesense","Memesense","high"),sig("nixware","Nixware","high"),sig("interium","Interium","high"),
@@ -244,7 +263,15 @@ const POLICY=Object.freeze({
       sig("gameguardian","GameGuardian","high"),sig("game guardian","GameGuardian","high"),
       sig("neverlose","Neverlose","high"),sig("aimware","Aimware","high"),sig("kiddion","Kiddion's Modest Menu","high"),
       sig("unknowncheats","Fórum UnknownCheats aberto","medium"),sig("fling trainer","FLiNG Trainer","medium"),
-      sig("pcileech","PCILeech (DMA)","high"),sig("memprocfs","MemProcFS (DMA)","high")
+      sig("pcileech","PCILeech (DMA)","high"),sig("memprocfs","MemProcFS (DMA)","high"),
+      // 2026-12-16 (dono): dump e tipos de cheat pedidos.
+      sig("il2cppinspector","Il2CppInspector (extrai o código do jogo)","high"),sig("il2cppdumper","Il2CppDumper (extrai o código do jogo)","high"),
+      sig("bluestacks tweaker","BlueStacks Tweaker (root no emulador)","medium"),
+      sig("aim legit","Aim legit","high"),sig("legitbot","Legitbot","high"),sig("aim magnet","Aim magnet","high"),
+      sig("bullet magnet","Bala magnética","high"),sig("magic bullet","Magic bullet","high"),sig("ghost hack","Ghost hack","high"),
+      sig("jetpack infinito","Jetpack infinito","high"),sig("infinite jetpack","Jetpack infinito","high"),
+      sig("key crack","Key de cheat crackeada","high"),sig("infinite key","Key infinita de cheat","high"),
+      sig("key infinita","Key infinita de cheat","high"),sig("head trick","Head trick (Free Fire)","high"),sig("speedhack","Speedhack","high")
     ],
     // Drivers: LOLDrivers (Apache-2.0) + pesquisa 4.1. Legítimos comuns ficam em "low".
     drivers:[
@@ -290,7 +317,11 @@ const POLICY=Object.freeze({
       ...["cheat","cheats","cheater","cheaters","xiter","xiters","xitado","xiado","xiater","xiterzinho","hack","hacks","hacker",
         "hackers","hackeado","aimbot","wallhack","triggerbot","injector","injetor","inject","spoofer","bypass","modmenu",
         "mod menu","norecoil","no recoil","aimlock","aim lock","antiban","anti ban","holograma","hitbox","regedit ff","painel ff",
-        "silent aim","silentaim","unlocker","loader cheat","external cheat"]
+        "silent aim","silentaim","unlocker","loader cheat","external cheat",
+        // 2026-12-16 (dono): mapa de memória/dump e os tipos de cheat pedidos.
+        "il2cpp","il2cppdumper","il2cppinspector","ffmod","aimlegit","aim legit","legitbot","aimmagnet","aim magnet",
+        "magicbullet","magic bullet","bullet magnet","ghosthack","ghost hack","jetpack infinito","infinite jetpack",
+        "keycrack","key crack","infinite key","key infinita","headtrick","head trick","speedhack"]
         .map(w=>sig(w,"Arquivo com nome de cheat","medium"))
     ],
     // v1.19: datas de compilacao das familias de cheat. A lista fixa e vazia; as familias vem do cofre
