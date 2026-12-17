@@ -357,7 +357,8 @@ function referralsPage(session,{flash="",error="",openTerms=false}={}){
       ${perks("roxo")}</section>`;
     return opt+secHtml;
   };
-  const body=`<div class="bh-aff has-dock" data-aff>
+  // Quem ainda n\u00e3o aceitou os termos abre direto no convite do HIDRA (dono, 16 Dez 2026).
+  const body=`<div class="bh-aff has-dock" data-aff${hhAccepted?"":' data-aff-start="hh"'}>
   <div class="bh-aff-glow" aria-hidden="true"></div>
   <div class="bh-wrap">
     <header class="bh-aff-head"><span class="bh-aff-eyebrow">Meu perfil</span><h1>Afiliados</h1></header>

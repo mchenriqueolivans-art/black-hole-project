@@ -17,7 +17,8 @@
   var ids=[].map.call(panels,function(p){return p.id;});
   root.classList.add("is-tabbed");
   function show(id,scroll){
-    if(ids.indexOf(id)<0)id=ids.indexOf("painel")<0?ids[0]:"painel";
+    var start=root.getAttribute("data-aff-start")||"painel";
+    if(ids.indexOf(id)<0)id=ids.indexOf(start)>=0?start:ids.indexOf("painel")<0?ids[0]:"painel";
     [].forEach.call(panels,function(p){p.hidden=p.id!==id;});
     [].forEach.call(tabs,function(t){var on=t.getAttribute("data-aff-tab")===id;t.classList.toggle("is-on",on);if(on)t.setAttribute("aria-current","true");else t.removeAttribute("aria-current");});
     if(scroll)window.scrollTo(0,0);

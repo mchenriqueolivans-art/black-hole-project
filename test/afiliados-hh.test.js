@@ -203,8 +203,11 @@ test("/afiliados: dock com 4 seções, código HH, a liberar e Como funciona",as
   try{
     const aff=user("painel.top"),buyer=user();fund(buyer,10000);
     wallet.buyWithWallet(buyer,"hermes-30-dias",{allowed,code:hh.codeOf(aff)});
-    hh.acceptTerms(aff);
     const s=community.newSession(aff,false);
+    // Dono, 16 Dez 2026: quem ainda n\u00e3o aceitou abre direto no convite do HIDRA.
+    const antes=await (await fetch(base+"/afiliados",{headers:{Cookie:"winnerscup_session="+s.token}})).text();
+    assert.match(antes,/data-aff data-aff-start="hh"/,"sem aceite, abre no convite do HIDRA");
+    hh.acceptTerms(aff);
     const r=await fetch(base+"/afiliados",{headers:{Cookie:"winnerscup_session="+s.token}});
     assert.equal(r.status,200);
     const html=await r.text();
