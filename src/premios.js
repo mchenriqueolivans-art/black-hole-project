@@ -138,4 +138,4 @@ function revert(tid,actor,password,reason,{guildId}={}){
 const totalFor=discordId=>Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM prize_payouts WHERE discord_id=? AND reverted_at IS NULL",String(discordId)).v);
 const paidFor=(discordId,tid)=>Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM prize_payouts WHERE discord_id=? AND tournament_id=? AND reverted_at IS NULL",String(discordId),Number(tid)).v);
 
-module.exports={plan,status,release,revert,totalFor,paidFor,splitCents};
+module.exports={plan,status,release,revert,totalFor,paidFor,splitCents,teamShares};

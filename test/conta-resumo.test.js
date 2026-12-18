@@ -57,7 +57,7 @@ test("com sessão: só nome, foto e CSRF, no-store, sem consumir a dica de boas-
   assert.match(res.headers.get("content-type"),/application\/json/);
   assert.equal(res.headers.get("set-cookie"),null);
   const body=await res.json();
-  assert.deepEqual(Object.keys(body).sort(),["criou","csrf","sala","user"]);
+  assert.deepEqual(Object.keys(body).sort(),["ativo","criou","csrf","sala","user"]);
   assert.equal(body.sala,null); // sem campeonato ativo, o launcher não mostra o troféu da sala
   assert.equal(body.criou,false); // sem campeonato criado, o PAINEL HIDRA CONTROLE fica bloqueado no launcher
   assert.deepEqual(Object.keys(body.user).sort(),["avatar_url","display_name"]);
@@ -85,6 +85,20 @@ test("criou: libera o PAINEL HIDRA CONTROLE só depois de a conta criar um campe
   const tid=Number(store.run("INSERT INTO tournaments(guild_id,owner_id,title,starts_at,mode,players_per_team,capacity,fee_cents,rounds) VALUES('server',?,'Copa Ana','2026-12-30T20:00:00Z','squad',4,12,0,3)",ana).lastInsertRowid);
   store.run("INSERT INTO campeonato_jogador(tournament_id,owner_id,order_id,criado_em) VALUES(?,?,?,?)",tid,ana,987654,Date.now());
   assert.equal(await ler(),true);
+  store.run("UPDATE tournaments SET status='cancelled' WHERE id=?",tid);
+  assert.equal(await ler(),false);
+});
+
+test("ativo: trava CRIAR CAMPEONATO só com campeonato publicado e em andamento",async()=>{
+  const ler=async()=>(await (await get("/conta/resumo.json",sAna.cookie)).json()).ativo;
+  assert.equal(await ler(),false);
+  const tid=Number(store.run("INSERT INTO tournaments(guild_id,owner_id,title,starts_at,mode,players_per_team,capacity,fee_cents,rounds,status) VALUES('server',?,'Copa Ana 2','2026-12-30T20:00:00Z','squad',4,12,0,3,'draft')",ana).lastInsertRowid);
+  store.run("INSERT INTO campeonato_jogador(tournament_id,owner_id,order_id,criado_em) VALUES(?,?,?,?)",tid,ana,987655,Date.now());
+  assert.equal(await ler(),false); // rascunho ainda não trava
+  for(const st of ["open","closed"]){store.run("UPDATE tournaments SET status=? WHERE id=?",st,tid);assert.equal(await ler(),true);}
+  store.run("INSERT INTO official_tournaments(tournament_id,published_at,published_by) VALUES(?,?,?)",tid,new Date().toISOString(),ana);
+  assert.equal(await ler(),false); // pódio publicado = encerrado, libera criar outro
+  store.run("DELETE FROM official_tournaments WHERE tournament_id=?",tid);
   store.run("UPDATE tournaments SET status='cancelled' WHERE id=?",tid);
   assert.equal(await ler(),false);
 });

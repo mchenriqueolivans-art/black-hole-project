@@ -188,8 +188,11 @@ function cartaoJogo(g){
 
 const MEDALHAS=[["first","1º lugar","gold","1"],["second","2º lugar","silver","2"],["third","3º lugar","bronze","3"],["mvp","MVP","mvp","★"]];
 function premios(){
-  return `<div class="cr-prizes">${MEDALHAS.map(([name,label,k,sym])=>`<label class="cr-prize is-${k}"><span class="cr-prize-top"><span class="cr-medal">${sym}</span><b>${label}</b></span>
-    <input class="cr-input" name="${name}" maxlength="90" placeholder="${name==="first"?"Obrigatório. Ex.: R$ 100":"Opcional. Ex.: skin"}" autocomplete="off" aria-label="Prêmio do ${label}"${name==="first"?" required":""}></label>`).join("")}</div>`;
+  // Dinheiro e item separados (dono, 18 Dez 2026): o dinheiro é pago pelo caixa; o item, por fora. Pode ter os dois.
+  return `<div class="cr-prizes">${MEDALHAS.map(([name,label,k,sym])=>`<div class="cr-prize is-${k}" role="group" aria-label="Prêmio do ${label}"><span class="cr-prize-top"><span class="cr-medal">${sym}</span><b>${label}</b></span>
+    <label class="cr-prize-rs"><span aria-hidden="true">R$</span><input class="cr-input" name="${name}_rs" inputmode="decimal" maxlength="12" placeholder="${name==="first"?"100":"0"}" autocomplete="off" aria-label="Dinheiro do ${label} em reais"></label>
+    <input class="cr-input" name="${name}" maxlength="90" placeholder="+ item (opcional). Ex.: skin" autocomplete="off" aria-label="Item do ${label}"></div>`).join("")}</div>
+    <p class="cr-prize-note">Dinheiro: só o número, e ele sai do caixa do campeonato para o saldo de quem ganhar. Item (skin, diamantes...) você entrega por fora. O 1º lugar precisa de um dos dois.</p>`;
 }
 
 /** Aba Campeonato: passos de 1 a 6. */

@@ -474,3 +474,4 @@ body:has(.bh-co--tri) .bh-footer{display:none}
 .bh-co.is-sec .bh-co-wrap{filter:hue-rotate(112deg)}
 .bh-co.is-sec .bh-co-wrap img{filter:hue-rotate(-112deg)}
 .bh-co.is-sec .bh-co-sky{background:radial-gradient(45% 55% at 85% 10%,rgba(139,92,246,.24),transparent 70%),radial-gradient(40% 50% at 5% 95%,rgba(109,40,217,.16),transparent 70%),#07050c}
+.bh-co-error.bh-co-okmsg{border-color:rgba(59,214,113,.45);background:rgba(8,60,30,.35);color:#bbf7d0}

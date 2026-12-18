@@ -19,7 +19,16 @@ const view=require("../../web/components/criar");
 const PLANOS=["hidra-controle-7-dias","hidra-controle-vitalicio"];
 const MEU_RE=/^\/criar\/meu\/(\d{1,9})$/;
 
-const isCriarPath=path=>path==="/criar"||path==="/criar/publicar"||path==="/criar/chave"||path==="/criar/queda"||MEU_RE.test(path);
+// Pix do prêmio do campeonato (dono, 18 Dez 2026): /loja/premio/:id abre no navegador (o launcher manda /loja para fora).
+const PREMIO_RE=/^\/loja\/premio\/(\d{1,9})$/;
+const isCriarPath=path=>path==="/criar"||path==="/criar/publicar"||path==="/criar/chave"||path==="/criar/queda"||MEU_RE.test(path)||PREMIO_RE.test(path);
+function paginaPremio(session,id,extra={}){
+  const PC=require("../painel-campeonato");
+  let t;
+  try{t=PC.dono(session.userId,id);}catch{return null;}
+  const caixa=require("../camp-pagamentos").caixa(require("../store").tournament(t.id));
+  return require("../../web/components/checkout").premioPixPage(session,{t,caixa,...extra});
+}
 
 async function dados(session,extra={}){
   const userId=session.userId;
@@ -45,6 +54,12 @@ function paginaMeu(session,id,extra={}){
 /** GET. Devolve true quando atendeu. */
 async function get(res,path,u,session,{send,errorPage}){
   res.setHeader("Cache-Control","no-store");
+  const pm=PREMIO_RE.exec(path);
+  if(pm){
+    const html=paginaPremio(session,Number(pm[1]),{ok:u.searchParams.get("ok")==="1"});
+    if(!html){errorPage(res,404,"Campeonato não encontrado.");return true;}
+    send(res,200,html);return true;
+  }
   if(path==="/criar"){
     const aba=u.searchParams.get("aba")==="anticheat"?"anticheat":"campeonato";
     const ok="";
@@ -66,9 +81,29 @@ async function get(res,path,u,session,{send,errorPage}){
 }
 
 /** POST (CSRF já conferido). Devolve true quando atendeu. */
-async function post(res,path,form,session,{send,redirect}){
+async function post(res,path,form,session,{send,redirect,payHandoff=null}){
   res.setHeader("Cache-Control","no-store");
   const userId=session.userId;
+  const pm=PREMIO_RE.exec(path);
+  if(pm){
+    const id=Number(pm[1]);
+    try{
+      const out=await require("../camp-pagamentos").iniciarPix(userId,id,String(form.get("valor")||""));
+      // A CSP (form-action 'self') bloqueia o redirect do formulário para fora: página de passagem, como a loja.
+      if(out&&out.url){
+        if(!/^https:\/\/[^\s"'<>]+$/i.test(String(out.url)))throw new Error("Endereço do pagamento inválido.");
+        if(payHandoff)payHandoff(out.url,"Mercado Pago");else redirect(res,out.url);
+        return true;
+      }
+      redirect(res,`/loja/premio/${id}?ok=1`);return true;
+    }catch(error){
+      const known=error&&(error.expose||error instanceof require("../painel-campeonato").PainelCampError||error instanceof require("../camp-pagamentos").CampPagError);
+      if(!known)console.error("[premio-pix]",String(error&&error.message||error).slice(0,200));
+      const html=paginaPremio(session,id,{error:known?String(error.message).slice(0,200):"O Pix não abriu agora. Tente de novo em instantes."});
+      if(!html){send(res,404,"Campeonato não encontrado.");return true;}
+      send(res,200,html);return true;
+    }
+  }
   if(path==="/criar"){
     try{
       const r=C.criar(userId,form,{acesso:await P.acesso(userId)});

@@ -1525,6 +1525,39 @@ const MIGRATIONS=Object.freeze([
         criado_em INTEGER NOT NULL
       );
       CREATE INDEX campeonato_jogador_owner ON campeonato_jogador(owner_id,criado_em);`)
+  },
+  {
+    version:71,
+    name:"camp_dinheiro",
+    // Pagamentos do campeonato do jogador (dono, 18 Dez 2026). O caixa do prêmio = inscrições pagas + o que o
+    // organizador põe do bolso (SÓ Pix: wallet_deposits.camp_id). Cada linha move dinheiro de from_id para to_id:
+    // 'fundo' (organizador -> caixa), 'premio' (caixa -> jogador), 'sobra' (caixa -> organizador),
+    // 'taxa' (devolve o R$ 1,00 ao apagar). Revertida = reverted_at. premio4 = prêmio do 4º lugar.
+    up:db=>db.exec(`ALTER TABLE wallet_deposits ADD COLUMN camp_id INTEGER;
+      ALTER TABLE campeonato_jogador ADD COLUMN premio4 TEXT;
+      ALTER TABLE campeonato_jogador ADD COLUMN premios_json TEXT;
+      ALTER TABLE campeonato_jogador ADD COLUMN pagar_com TEXT;
+      CREATE TABLE camp_dinheiro (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tournament_id INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('fundo','premio','sobra','taxa')),
+        from_id TEXT,
+        to_id TEXT,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        place TEXT,
+        registration_id INTEGER,
+        deposit_id INTEGER,
+        actor TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reverted_at TEXT
+      );
+      CREATE INDEX camp_dinheiro_t ON camp_dinheiro(tournament_id,kind);
+      CREATE INDEX camp_dinheiro_to ON camp_dinheiro(to_id);
+      CREATE INDEX camp_dinheiro_from ON camp_dinheiro(from_id);
+      CREATE UNIQUE INDEX camp_dinheiro_premio ON camp_dinheiro(tournament_id,place,to_id) WHERE kind='premio' AND reverted_at IS NULL;
+      CREATE UNIQUE INDEX camp_dinheiro_sobra ON camp_dinheiro(tournament_id) WHERE kind='sobra' AND reverted_at IS NULL;
+      CREATE UNIQUE INDEX camp_dinheiro_taxa ON camp_dinheiro(tournament_id) WHERE kind='taxa';
+      CREATE UNIQUE INDEX camp_dinheiro_dep ON camp_dinheiro(deposit_id) WHERE deposit_id IS NOT NULL;`)
   }
 ]);
 

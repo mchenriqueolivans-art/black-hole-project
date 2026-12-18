@@ -135,7 +135,9 @@ const PUBLIC_FILES=Object.freeze({
   "launcher-guilda.css":CSS,
   // Hidra Controle (painel do responsável pelo campeonato, 16 Dez 2026).
   "hidra-painel.css":CSS,
+  "painel-campeonato.css":CSS,
   "ui/hidra-controle-vivo.js":JS,
+  "ui/painel-campeonato.js":JS,
   // Criar campeonato pelo jogador (17 Dez 2026).
   "criar.css":CSS,
   "ui/criar.js":JS,

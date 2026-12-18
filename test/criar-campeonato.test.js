@@ -273,7 +273,10 @@ test("campeonato anda sozinho: começa na hora, abre a queda do dia, espera o di
   assert.throws(()=>C.lancarQueda(eva,id,new URLSearchParams({round:"3",["pos_"+a.id]:"1",["pos_"+b.id]:"2"})),/ainda não começou/,"queda que não está ao vivo não é lançada");
   assert.equal(auto.passo(id,ms(d2)+1000),"queda:3");
   C.lancarQueda(eva,id,new URLSearchParams({round:"3",["pos_"+a.id]:"1",["pos_"+b.id]:"2"}));
-  assert.ok(store.officialState(id).published,"a última queda encerra e publica o pódio");
+  assert.ok(!store.officialState(id).published,"a última queda espera o organizador finalizar");
+  assert.equal(auto.passo(id,Date.now()+60000),"","antes de 24 h o relógio não finaliza");
+  assert.equal(auto.passo(id,Date.now()+25*3600*1000),"encerrou","esqueceu: 24 h depois o relógio finaliza");
+  assert.ok(store.officialState(id).published);
   const page=await (await get("/criar/meu/"+id,s)).text();
   assert.match(page,/Campeonato encerrado/);
   assert.ok(!store.all(`SELECT c.tournament_id id FROM campeonato_jogador c JOIN tournaments t ON t.id=c.tournament_id

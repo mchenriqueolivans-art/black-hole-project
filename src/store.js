@@ -523,7 +523,9 @@ function saveRound(tid,round,rows,actor) {
       if(!aliveSet.has(Number(x.registration_id))){run("DELETE FROM player_match_stats WHERE match_id IN (SELECT id FROM matches WHERE tournament_id=? AND round_no=? AND registration_id=?)",tid,round,x.registration_id);run("DELETE FROM matches WHERE tournament_id=? AND round_no=? AND registration_id=?",tid,round,x.registration_id);}
     for(const team of teams){
       const r=byId.get(team.id);
-      result(tid,team.id,round,Number(r.placement),Number(r.kills),actor);
+      // Painel do campeonato (18 Dez 2026): ajuste (+/-) e pontos manuais por time; sem eles, igual a antes.
+      const manual=r.manualScore===undefined||r.manualScore===null||r.manualScore===''?null:r.manualScore;
+      result(tid,team.id,round,Number(r.placement),Number(r.kills),actor,0,r.bonus===undefined||r.bonus===''?0:r.bonus,manual,manual===null?'':String(r.note||'Pontos manuais do organizador'));
       for(const p of (Array.isArray(r.players)?r.players:[]).filter(p=>p&&p.kills!==""&&p.kills!=null))
         setPlayerResult(tid,team.id,round,Number(p.playerId),Number(p.kills),0,actor,true);
     }

@@ -14,6 +14,7 @@
     var a=document.activeElement;
     if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
     if(document.querySelector("details[open]"))return;
+    if(document.querySelector("dialog[open]"))return;
     location.reload();
   },20000);
 })();

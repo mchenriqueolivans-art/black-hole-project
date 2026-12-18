@@ -26,6 +26,7 @@ function avisar(id,error){
   if(avisados.size>500)avisados.delete(avisados.keys().next().value);
   console.error("[auto] encerrar",id,String(error&&error.message||error).slice(0,200));
 }
+const FINALIZA_SOZINHO_MS=24*3600*1000;
 /** Um passo de um campeonato. Devolve o que fez ("iniciou", "queda:N", "encerrou") ou "" quando nada mudou. */
 function passo(id,agora=Date.now()){
   let t=store.tournament(Number(id));
@@ -47,6 +48,13 @@ function passo(id,agora=Date.now()){
   let next=1;while(done.has(next)&&next<=t.rounds)next++;
   const kind=F.kindOf(t);
   const bateuMeta=kind==="matchpoint"&&done.size>0&&F.matchPointReached(t).size>0;
+  if(next>t.rounds&&!bateuMeta){
+    // Todas as quedas lançadas (dono, 18 Dez 2026): quem finaliza é o organizador, no botão "Finalizar campeonato"
+    // da última queda. Esqueceu? 24 h depois da última queda o relógio finaliza, para os prêmios não ficarem presos.
+    const ult=store.row("SELECT MAX(published_at) v FROM official_rounds WHERE tournament_id=?",t.id);
+    const desde=ult&&ult.v?Date.parse(String(ult.v).replace(" ","T")+"Z"):NaN;
+    if(!(Number.isFinite(desde)&&agora-desde>=FINALIZA_SOZINHO_MS))return feito||"";
+  }
   if(next>t.rounds||bateuMeta){
     // Queda com resultado lançado e ainda não confirmado, ou chave final do Profissional: espera.
     try{store.finishTournament(t.id,ATOR);return "encerrou";}

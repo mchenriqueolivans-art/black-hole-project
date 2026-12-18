@@ -754,3 +754,8 @@ html:not(.js) .cr-gcar-arrow{display:none}
 
 /* "Como funciona" do formato: fundo mais preto (dono, 18 Dez) */
 .cr-fmt-step .cr-fmt-info,.cr-fmt-info{background:linear-gradient(155deg,rgba(255,255,255,.05) 0%,rgba(255,255,255,0) 45%),rgba(4,3,2,.88)}
+/* Prêmio: dinheiro (R$) + item opcional (dono, 18 Dez 2026) */
+.cr-prize-rs{position:relative;display:block}
+.cr-prize-rs span{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-weight:900;font-size:.82rem;color:currentColor;pointer-events:none}
+.cr-prize .cr-prize-rs .cr-input{padding-left:40px;font-weight:800;font-size:1rem;color:#fff}
+.cr-prize-note{margin:10px 0 0;color:var(--muted,#a99fbd);font-size:.8rem}

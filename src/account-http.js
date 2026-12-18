@@ -605,7 +605,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // Salvou algo do perfil ou da guilda: o cartão em imagem é redesenhado no próximo pedido.
     playerCard.forget(session.userId);
     try {
-      if(require("./routes/criar").isCriarPath(path)){await require("./routes/criar").post(res,path,form,session,{send,redirect});return true;}
+      if(require("./routes/criar").isCriarPath(path)){await require("./routes/criar").post(res,path,form,session,{send,redirect,payHandoff:(url,where)=>payHandoff(send,res,url,where)});return true;}
       const guildId=Number(form.get("guild_id")||form.get("id"));
       if(path==="/inscricao/confirmar") {
         const result=await siteRegistration.enroll(session,form);

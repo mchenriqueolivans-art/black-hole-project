@@ -193,9 +193,12 @@ function balance(discordId){
   // Alugar membro (dono, 15 Dez 2026): pedido esperando resposta fica reservado; aceito sai de quem alugou e entra
   // 90% no jogador e 10% no l\u00edder, com a mesma car\u00eancia das doa\u00e7\u00f5es para sacar.
   const rent=require("./guild-loans").walletTotals(discordId,holdArg);
-  const available=earned+hh.released+prizes+deposits+donatedIn+rent.in-requested-paid-spent-donatedOut-rent.out-rent.reserved;
-  const heldAll=held+heldHH+heldInvite+heldDon+rent.held;
-  return {earned,commissions:hh.released,prizes,pending:hh.pending,deposits,donations:donatedIn,rentIn:rent.in,rentReserved:rent.reserved,requested,paid,spent:spent+donatedOut+rent.out,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
+  // Campeonato do jogador (dono, 18 Dez 2026): prêmio e sobra recebidos entram (na carência, como doação: o caixa
+  // vem de Pix de outros jogadores); o Pix que o organizador pôs no prêmio sai; a taxa devolvida entra sem carência.
+  const camp=campTotals(discordId,holdArg);
+  const available=earned+hh.released+prizes+camp.in+deposits+donatedIn+rent.in-requested-paid-spent-donatedOut-rent.out-rent.reserved-camp.out;
+  const heldAll=held+heldHH+heldInvite+heldDon+rent.held+camp.held;
+  return {earned,commissions:hh.released,prizes:prizes+camp.prizes,campOut:camp.out,pending:hh.pending,deposits,donations:donatedIn,rentIn:rent.in,rentReserved:rent.reserved,requested,paid,spent:spent+donatedOut+rent.out,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
 }
 
 /**
@@ -205,7 +208,18 @@ function balance(discordId){
 function heldIncoming(discordId){
   const id=String(discordId),hold=`-${holdDays()} days`;
   const q=t=>Number(store.row(`SELECT COALESCE(SUM(amount_cents),0) v FROM ${t} WHERE to_id=? AND status='approved' AND created_at>datetime('now',?)`,id,hold).v);
-  return q("wallet_donations")+q("guild_rent_payments");
+  return q("wallet_donations")+q("guild_rent_payments")+campTotals(id,hold).held;
+}
+/** Dinheiro do campeonato do jogador (tabela camp_dinheiro; antes da migração 71 tudo é 0). */
+function campTotals(discordId,holdArg){
+  const id=String(discordId);
+  if(!store.row("SELECT 1 x FROM sqlite_master WHERE type='table' AND name='camp_dinheiro'"))return {in:0,out:0,held:0,prizes:0};
+  const v=(sql,...a)=>Number(store.row(sql,...a).v);
+  const inn=v("SELECT COALESCE(SUM(amount_cents),0) v FROM camp_dinheiro WHERE to_id=? AND reverted_at IS NULL",id);
+  const out=v("SELECT COALESCE(SUM(amount_cents),0) v FROM camp_dinheiro WHERE from_id=? AND reverted_at IS NULL",id);
+  const held=v("SELECT COALESCE(SUM(amount_cents),0) v FROM camp_dinheiro WHERE to_id=? AND reverted_at IS NULL AND kind IN ('premio','sobra') AND created_at>datetime('now',?)",id,holdArg);
+  const prizes=v("SELECT COALESCE(SUM(amount_cents),0) v FROM camp_dinheiro WHERE to_id=? AND reverted_at IS NULL AND kind='premio'",id);
+  return {in:inn,out,held,prizes};
 }
 
 /** Tudo o que a aba Afiliados mostra. Antes, confere os níveis dos convidados. */

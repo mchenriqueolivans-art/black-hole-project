@@ -124,7 +124,6 @@ function produto(){return require("./licensing").product(SLUG);}
 
 // ---- validação ----------------------------------------------------------------------------------------
 const limpa=(v,max)=>String(v==null?"":v).replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
-const premio=v=>limpa(v,90)||"A definir";
 const DATA=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/;
 
 /** Dias do cronograma: o 1º é o início do campeonato; os outros vêm em ordem e depois dele. */
@@ -208,7 +207,11 @@ function validar(form,agora=Date.now()){
   if(bad)fail(bad);
   const pontuacao=chave==="quedas"?lerPontuacao(form):null;
   // Premiação (dono, 18 Dez 2026): o 1º lugar é obrigatório; 2º, 3º e MVP ficam "A definir" se vazios.
-  if(!limpa(form.get("first"),90))fail("Você esqueceu de preencher a premiação do 1º lugar.");
+  // Prêmio em dois campos: dinheiro (R$, só número) e item (texto). Ver camp-pagamentos.lerPremio.
+  const CP=require("./camp-pagamentos");
+  const ler=(k,label)=>{try{return CP.lerPremio(form,k,label);}catch(e){if(e instanceof CP.CampPagError)fail(e.message);throw e;}};
+  const pr={"1":ler("first","1º lugar"),"2":ler("second","2º lugar"),"3":ler("third","3º lugar"),mvp:ler("mvp","MVP")};
+  if(!pr["1"].text)fail("Você esqueceu de preencher a premiação do 1º lugar.");
   const dias=lerDias(form,agora);
   const quedasDia=chave==="quedas"?quedasPorDia(form,dias,rounds,!formato.matchpoint):null;
   const anticheat=String(form.get("anticheat")||"sem")==="com";
@@ -220,10 +223,10 @@ function validar(form,agora=Date.now()){
   return {
     tournament:{guildId:config.guildId,gameId,title,startsAt:dias[0].iso,mode:modo.mode,teamSize:modo.size,capacity,
       feeCents:reais(form.get("fee")),rounds,vehicle:"Livre",
-      first:premio(form.get("first")),second:premio(form.get("second")),third:premio(form.get("third")),mvp:premio(form.get("mvp")),
+      first:pr["1"].text,second:pr["2"].text||"A definir",third:pr["3"].text||"A definir",mvp:pr.mvp.text||"A definir",
       banner:banner||null,format:chave,category:formato.categoria,exclusiveTier:""},
     regras:{pontuacao,matchPoint},
-    extra:{organizadorPct:Number(pctRaw),formato:formato.id,dias:dias.map(d=>d.s),quedasDia,autoInicio:1,anticheat,resultado,apiUrl:resultado==="api"?apiUrl:""}
+    extra:{premios:Object.fromEntries(Object.entries(pr).map(([k,v])=>[k,{c:v.cents||0,i:v.item}])),organizadorPct:Number(pctRaw),formato:formato.id,dias:dias.map(d=>d.s),quedasDia,autoInicio:1,anticheat,resultado,apiUrl:resultado==="api"?apiUrl:""}
   };
 }
 
@@ -257,9 +260,9 @@ function criar(userId,form,{acesso=null,agora=Date.now()}={}){
       const k=rapi().createKey(v.tournament.gameId,v.tournament.title,"jogador:"+userId,t.id);
       token=k.token;keyId=k.id;
     }
-    store.run(`INSERT INTO campeonato_jogador(tournament_id,owner_id,order_id,formato,dias_json,auto_inicio,anticheat,sala_id,resultado,api_key_id,organizador_pct,api_url,criado_em)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,t.id,String(userId),order,v.extra.formato,JSON.stringify(v.extra.dias),v.extra.autoInicio,
-      v.extra.anticheat?1:0,sala?sala.id:null,v.extra.resultado,keyId,v.extra.organizadorPct,v.extra.apiUrl||null,agora);
+    store.run(`INSERT INTO campeonato_jogador(tournament_id,owner_id,order_id,formato,dias_json,auto_inicio,anticheat,sala_id,resultado,api_key_id,organizador_pct,api_url,criado_em,premios_json)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,t.id,String(userId),order,v.extra.formato,JSON.stringify(v.extra.dias),v.extra.autoInicio,
+      v.extra.anticheat?1:0,sala?sala.id:null,v.extra.resultado,keyId,v.extra.organizadorPct,v.extra.apiUrl||null,agora,JSON.stringify(v.extra.premios));
     store.audit("campeonato.jogador.criado",t.id,String(userId),JSON.stringify({order,formato:v.extra.formato,anticheat:v.extra.anticheat,resultado:v.extra.resultado}));
   });
   return {tournament:t,token,sala};
@@ -267,7 +270,7 @@ function criar(userId,form,{acesso=null,agora=Date.now()}={}){
 
 // ---- meus campeonatos ---------------------------------------------------------------------------------------
 function meus(userId){
-  return store.all(`SELECT t.*,c.formato,c.dias_json,c.auto_inicio,c.anticheat,c.sala_id,c.resultado,c.api_url,
+  return store.all(`SELECT t.*,c.formato,c.dias_json,c.auto_inicio,c.anticheat,c.sala_id,c.resultado,c.api_url,c.premio4,c.organizador_pct,
       c.api_key_id
     FROM campeonato_jogador c JOIN tournaments t ON t.id=c.tournament_id
     WHERE c.owner_id=? ORDER BY t.id DESC LIMIT 50`,String(userId));
@@ -342,7 +345,8 @@ function lancarQueda(userId,id,form){
   const s=quedas(t);
   if(!s.vez||s.encerrado)fail("Todas as quedas já foram lançadas.");
   if(Number(form.get("round"))!==s.vez.round_no)fail("A queda da vez mudou. Abra a página de novo.");
-  if(s.vez.status!=="live")fail("A Queda "+s.vez.round_no+" ainda não começou: ela abre sozinha no horário do dia dela.");
+  // "finished" sem estar homologada = queda reaberta para correção no painel (dono, 18 Dez 2026): lança de novo.
+  if(s.vez.status!=="live"&&s.vez.status!=="finished")fail("A Queda "+s.vez.round_no+" ainda não começou: ela abre sozinha no horário do dia dela, ou comece agora no painel.");
   const rows=s.times.map(x=>({registrationId:x.id,placement:String(form.get("pos_"+x.id)||"").trim(),kills:String(form.get("kills_"+x.id)||"").trim()||"0"}));
   const falta=rows.find(r=>!r.placement);
   if(falta)fail("Falta a colocação de "+((s.times.find(x=>x.id===falta.registrationId)||{}).team_name||"um time")+".");
