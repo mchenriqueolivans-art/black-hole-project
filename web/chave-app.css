@@ -1,0 +1,7 @@
+/*
+ * Tela do campeonato aberta pelo troféu do launcher (dono, 18 Dez 2026): sem o topo e o rodapé do site (os links
+ * deles iam para abas que o launcher não abre ali) e a barra das abas presa no alto da janela.
+ */
+.bh-header,.bh-footer,body>header,body>footer{display:none!important}
+.bh-ch--live.is-app .bh-live-nav{top:0}
+.bh-ch--live.is-app .bh-live-hero{height:clamp(220px,34vh,360px)}

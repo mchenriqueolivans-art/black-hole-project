@@ -146,3 +146,58 @@ body:has(.bh-sala.is-lobby) .bh-chat-bubble,body:has(.bh-sala.is-lobby) .bh-chat
 .bh-sala.is-lobby .bh-sala-hero-line{display:none!important}
 /* gaveta do chat mais para baixo: não encosta nos botões de minimizar/fechar do launcher */
 .bh-sala.is-lobby .bh-sala-side{top:58px;bottom:16px;right:12px;height:auto;border:1px solid var(--v-line);border-radius:14px}
+
+/* ---- Sala de espera, rodada 18 Dez 2026 (dono: "faz todas") ---- */
+/* barra "3/4 titulares" numa linha só, sem caixinhas em volta do número e da frase */
+.bh-sala.is-lobby .bh-sala-banner.is-progress>b,.bh-sala.is-lobby .bh-sala-banner.is-progress>.bh-sala-muted{border:0!important;background:none!important;padding:0!important}
+.bh-sala.is-lobby .bh-sala-banner.is-progress>b{white-space:nowrap;letter-spacing:.04em}
+/* vagas livres: losango com brilho suave; a próxima vaga de titular em vermelho */
+@keyframes bhLobPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,70,85,0)}50%{box-shadow:0 0 18px 2px rgba(255,70,85,.38)}}
+.bh-sala.is-lobby .bh-sala-slot.is-invite .bh-sala-ring{animation:bhLobPulse 2.4s ease-in-out infinite}
+.bh-sala.is-lobby .bh-sala-slot.is-next{box-shadow:inset 0 0 0 1px rgba(255,70,85,.55)}
+.bh-sala.is-lobby .bh-sala-slot.is-next::before{background:var(--v-red)}
+.bh-sala.is-lobby .bh-sala-slot.is-next .bh-sala-ring{border-color:var(--v-red);background:rgba(255,70,85,.12)}
+.bh-sala.is-lobby .bh-sala-slot.is-next .bh-sala-muted{color:var(--v-ice)}
+.bh-sala.is-lobby .bh-sala-opt{position:absolute;top:clamp(14px,2.4vh,22px);left:50%;transform:translateX(-50%);padding:3px 8px;border:1px solid var(--v-line);color:var(--v-dim);font-size:.62rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){.bh-sala.is-lobby .bh-sala-slot.is-invite .bh-sala-ring{animation:none}}
+/* Confirmar desligado: escuro, borda vermelha e cadeado (o que falta segue escrito embaixo) */
+.bh-sala.is-lobby .bh-sala-go:disabled{background:#14090c;color:rgba(236,232,225,.72);outline:1px solid rgba(255,70,85,.45);cursor:not-allowed;display:inline-flex;align-items:center;justify-content:center;gap:12px}
+.bh-sala.is-lobby .bh-sala-go:disabled::before{content:"";width:18px;height:18px;flex:none;background:var(--v-red);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z'/%3E%3C/svg%3E") center/contain no-repeat}
+.bh-sala.is-lobby .bh-lob-why{color:rgba(255,120,130,.85)}
+/* chave: olho e copiar da mesma altura, alinhados; "Copiado!" ao copiar */
+.bh-sala.is-lobby .bh-sala-codebox{align-items:center;gap:2px;padding:3px 3px 3px 14px!important;min-height:36px;box-sizing:border-box}
+.bh-sala.is-lobby .bh-sala-codebox button{width:30px;height:30px;margin:0;padding:0;border:0;border-radius:0;line-height:1;font-size:.9rem;background:rgba(255,255,255,.06);color:var(--v-ice);display:grid;place-items:center;align-self:center}
+.bh-sala.is-lobby .bh-sala-codebox button:hover{background:rgba(255,70,85,.25)}
+.bh-sala.is-lobby .bh-sala-codebox button.is-ok{width:auto;padding:0 10px;font-size:.72rem;font-weight:800;letter-spacing:.06em;background:rgba(59,224,200,.16);color:var(--v-ok)}
+/* × de tirar jogador: só aparece ao passar o mouse no cartão (no toque fica sempre) */
+.bh-sala.is-lobby .bh-sala-kick{opacity:0;transition:opacity .15s ease}
+.bh-sala.is-lobby .bh-sala-slot:hover .bh-sala-kick,.bh-sala.is-lobby .bh-sala-slot:focus-within .bh-sala-kick{opacity:1}
+@media (hover:none){.bh-sala.is-lobby .bh-sala-kick{opacity:1}}
+/* ---- Cartões no estilo do exemplo do dono (18 Dez 2026): arte, nível, faixa PRONTO, vagas finas ---- */
+/* leveza: o desfoque por trás dos 5 cartões não aparece no lobby (fundo é opaco) e custa GPU */
+.bh-sala.is-lobby .bh-sala-slot{-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate}
+.bh-sala.is-lobby .bh-sala-slot>*:not(.bh-lob-art){z-index:1}
+.bh-sala.is-lobby .bh-sala-slot>:is(.bh-sala-face,.bh-sala-slot-name,.bh-sala-tags,.bh-lob-ready,.bh-sala-muted,.bh-sala-ring,.bh-sala-hidra){position:relative}
+/* foto competitiva do perfil ocupando o cartão */
+.bh-sala.is-lobby .bh-sala-slot>.bh-lob-art{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.bh-sala.is-lobby .bh-sala-slot.has-art::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(10,17,24,.55) 0%,rgba(10,17,24,0) 26%,rgba(10,17,24,0) 52%,rgba(10,17,24,.92) 78%,rgba(10,17,24,.98) 100%)}
+.bh-sala.is-lobby .bh-sala-slot.is-me.has-art::after{background:linear-gradient(180deg,rgba(120,20,32,.5) 0%,rgba(255,70,85,.08) 30%,rgba(60,10,18,.15) 52%,rgba(60,10,18,.9) 78%,#2a0e14 100%)}
+.bh-sala.is-lobby .bh-sala-slot.has-art{justify-content:flex-end}
+.bh-sala.is-lobby .bh-sala-slot.has-art .bh-sala-face{display:none}
+/* nível no topo, num losango pequeno */
+.bh-sala.is-lobby .bh-lob-lvl{position:absolute;top:clamp(36px,5.4vh,52px);left:50%;transform:translateX(-50%);min-width:44px;padding:3px 10px;
+  border:1px solid rgba(236,232,225,.35);background:rgba(10,17,24,.85);color:var(--v-ice);font-size:.72rem;font-weight:800;letter-spacing:.08em;text-align:center;
+  clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%)}
+.bh-sala.is-lobby .bh-sala-slot.is-me .bh-lob-lvl{border-color:var(--v-gold);color:var(--v-gold)}
+/* faixa PRONTO: linha fina verde com a palavra em cima, no lugar do selo "Aceitou" */
+.bh-sala.is-lobby .bh-lob-ready{align-self:stretch;margin:0 -12px;padding-bottom:5px;border-bottom:2px solid var(--v-ok);color:var(--v-ok);
+  font-size:.74rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;text-align:center}
+.bh-sala.is-lobby .bh-sala-tags:empty{display:none}
+/* vagas vazias finas: só o contorno e o "+"; o texto aparece ao passar o mouse (a próxima vaga segue em destaque) */
+.bh-sala.is-lobby .bh-sala-slot.is-empty{background:linear-gradient(180deg,rgba(15,25,35,.55),rgba(10,17,24,.35));box-shadow:inset 0 0 0 1px rgba(236,232,225,.14)}
+.bh-sala.is-lobby .bh-sala-slot.is-empty .bh-sala-slot-name{font-size:.8rem;letter-spacing:.12em;color:var(--v-dim)}
+.bh-sala.is-lobby .bh-sala-slot.is-empty .bh-sala-muted{opacity:0;transform:translateY(4px);transition:opacity .15s ease,transform .15s ease}
+.bh-sala.is-lobby .bh-sala-slot.is-empty:hover .bh-sala-muted,.bh-sala.is-lobby .bh-sala-slot.is-empty:focus-visible .bh-sala-muted,.bh-sala.is-lobby .bh-sala-slot.is-next .bh-sala-muted{opacity:1;transform:none}
+.bh-sala.is-lobby .bh-sala-slot.is-next .bh-sala-slot-name{color:var(--v-ice)}
+@media (hover:none){.bh-sala.is-lobby .bh-sala-slot.is-empty .bh-sala-muted{opacity:1;transform:none}}

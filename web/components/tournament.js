@@ -24,6 +24,8 @@ const REG_STATES={confirmed:"Confirmada",pending:"Pagamento pendente",review:"Em
 function canWatch(t,session){
   if(!session)return false;
   if(session.isAdmin)return true;
+  // Quem criou o campeonato (organizador, tela CRIAR) acompanha as quedas e o painel (18 Dez 2026).
+  if(t.owner_id&&String(t.owner_id)===String(session.userId))return true;
   return Boolean(store.row(`SELECT 1 x FROM registrations r LEFT JOIN players p ON p.registration_id=r.id
     WHERE r.tournament_id=? AND r.status IN ('pending','confirmed') AND (r.captain_discord_id=? OR p.discord_id=?
       OR EXISTS(SELECT 1 FROM esports_guild_members m WHERE m.guild_id=r.esports_guild_id AND m.discord_id=?)) LIMIT 1`,t.id,session.userId,session.userId,session.userId));

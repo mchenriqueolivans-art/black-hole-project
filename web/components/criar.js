@@ -61,99 +61,249 @@ ENTREGUE
 1) o código que lê os times e envia o resultado ao fim de cada queda; 2) o tratamento de falha de rede e de 4xx/5xx; 3) como testar sem publicar de verdade (rode só o GET primeiro).`;
 }
 const baseUrl=()=>(config.publicBaseUrl||"https://blackholecup.com.br").replace(/\/+$/,"");
+// Ícone de cada estilo (traço 24x24, dourado), para bater o olho e entender sem ler (dono, 18 Dez 2026).
+const ICO_FMT=Object.freeze({
+  vence:"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
+  pontos:"M4 20h16M7 16v-4M12 16V8M17 16V5",
+  eliminacao:"M3 5h18M6 10h12M9 15h6M11 20h2",
+  matchpoint:"M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z",
+  chave:"M3 4h5v4H3zM3 16h5v4H3zM8 6h3v12H8M11 12h4M15 10h6v4h-6z",
+  liga:"M4 6h16v14H4zM4 10h16M10 10v10M4 15h16",
+  relampago:"M13 2L4 14h7l-1 8 9-12h-7z",
+  duelo:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v4M12 13v4M7 12h4M13 12h4"
+});
+const icoFmt=(id,s=26)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${ICO_FMT[id]||ICO_FMT.chave}"/></svg>`;
+// Ilustrações douradas do passo Formato (dono, 18 Dez 2026): desenho próprio em SVG, sem imagem baixada.
+// Todas usam o degradê #crGold (definido uma vez no passo 2) e o mesmo quadro 120x80.
+const SVG_DEFS=`<svg class="cr-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="crGold" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="80"><stop offset="0" stop-color="#fff1c2"/><stop offset=".45" stop-color="#e8b84e"/><stop offset="1" stop-color="#8a5a14"/></linearGradient>
+  <linearGradient id="crGoldSoft" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="80"><stop offset="0" stop-color="#e8b84e" stop-opacity=".55"/><stop offset="1" stop-color="#8a5a14" stop-opacity=".15"/></linearGradient>
+</defs></svg>`;
+const ART_TXT='font-family="Orbitron,Archivo,sans-serif" font-weight="900" text-anchor="middle" fill="#1a1206"';
+const louro=`<path d="M38 70C25 61 22 44 30 30" fill="none" stroke="url(#crGold)" stroke-width="2.2" stroke-linecap="round"/>${[[31,62,-50],[27,53,-30],[26,44,-12],[28,36,8]].map(([x,y,r])=>`<ellipse cx="${x}" cy="${y}" rx="3.2" ry="6.5" transform="rotate(${r} ${x} ${y})"/>`).join("")}`;
+const ARTE=Object.freeze({
+  vence:`<g fill="url(#crGold)"><path d="M46 10h28v18a14 14 0 0 1-28 0z"/><path d="M46 14h-7a7 7 0 0 0 7 11M74 14h7a7 7 0 0 1-7 11" fill="none" stroke="url(#crGold)" stroke-width="3"/><rect x="57" y="42" width="6" height="10"/><rect x="49" y="52" width="22" height="5" rx="1.5"/><rect x="45" y="58" width="30" height="8" rx="2"/>${louro}<g transform="translate(120 0) scale(-1 1)">${louro}</g></g>`,
+  pontos:`<g fill="url(#crGold)"><rect x="46" y="18" width="28" height="54" rx="2"/><rect x="16" y="34" width="29" height="38" rx="2"/><rect x="75" y="44" width="29" height="28" rx="2"/></g><text x="60" y="44" font-size="20" ${ART_TXT}>1</text><text x="30.5" y="58" font-size="15" ${ART_TXT}>2</text><text x="89.5" y="64" font-size="15" ${ART_TXT}>3</text>`,
+  eliminacao:`<g fill="url(#crGold)"><path d="M20 10h80l-6 11H26z"/><path d="M31 25h58l-6 11H37z"/><path d="M42 40h36l-6 11H48z"/><path d="M52 55h16l-4 8h-8z"/></g><path d="M60 64v10M55 69l5 5 5-5" fill="none" stroke="url(#crGold)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+  matchpoint:`<g fill="none" stroke="url(#crGold)" stroke-width="4"><circle cx="60" cy="40" r="31"/><circle cx="60" cy="40" r="20"/></g><circle cx="60" cy="40" r="10" fill="url(#crGold)"/><path d="M60 2v12M60 66v12M22 40h12M86 40h12" stroke="url(#crGold)" stroke-width="3" stroke-linecap="round"/>`,
+  chave:`<g fill="url(#crGold)"><rect x="10" y="8" width="24" height="10" rx="2"/><rect x="10" y="26" width="24" height="10" rx="2"/><rect x="10" y="44" width="24" height="10" rx="2"/><rect x="10" y="62" width="24" height="10" rx="2"/><rect x="50" y="17" width="24" height="10" rx="2"/><rect x="50" y="53" width="24" height="10" rx="2"/><path d="M92 34l4 6 5-9 5 9 4-6-2 13H94z"/></g><path d="M34 13h8v18h-8M42 22h8M34 49h8v18h-8M42 58h8M74 22h8v36h-8M82 40h8" fill="none" stroke="url(#crGold)" stroke-width="2.4"/>`,
+  liga:`<g fill="url(#crGoldSoft)" stroke="url(#crGold)" stroke-width="1.5"><rect x="14" y="8" width="92" height="18" rx="4"/><rect x="14" y="31" width="92" height="18" rx="4"/><rect x="14" y="54" width="92" height="18" rx="4"/></g><g fill="url(#crGold)"><path d="M22 21l2-7 3 3 3-5 3 5 3-3 2 7z"/><path d="M22 44l2-7 3 3 3-5 3 5 3-3 2 7z" opacity=".75"/><path d="M22 67l2-7 3 3 3-5 3 5 3-3 2 7z" opacity=".55"/></g><g font-family="Orbitron,Archivo,sans-serif" font-weight="800" fill="#f6dc93" font-size="8"><text x="46" y="20">#1</text><text x="46" y="43">#2</text><text x="46" y="66">#3</text><text x="99" y="20" text-anchor="end">320</text><text x="99" y="43" text-anchor="end">280</text><text x="99" y="66" text-anchor="end">240</text></g>`,
+  relampago:`<circle cx="60" cy="40" r="32" fill="url(#crGoldSoft)"/><path d="M68 4L36 44h20l-6 32 34-44H64z" fill="url(#crGold)"/>`,
+  duelo:`<g stroke="url(#crGold)" stroke-linecap="round"><path d="M38 60L86 10M82 60L34 10" stroke-width="6"/><path d="M30 50l16 16M90 50L74 66" stroke-width="5"/><path d="M26 72l7-7M94 72l-7-7" stroke-width="8"/></g>`
+});
+const arte=(id,cls="cr-fmt-art")=>`<svg class="${cls}" viewBox="0 0 120 80" aria-hidden="true" focusable="false">${ARTE[id]||ARTE.chave}</svg>`;
+// Arte dos dois modos, maior e apagando para a esquerda.
+const ARTE_MOD=Object.freeze({
+  svs:`<g fill="url(#crGold)"><path d="M28 10l20 7v17c0 17-9 28-20 34-11-6-20-17-20-34V17z"/><path d="M92 10l20 7v17c0 17-9 28-20 34-11-6-20-17-20-34V17z"/></g><text x="60" y="47" font-size="16" font-family="Orbitron,Archivo,sans-serif" font-weight="900" text-anchor="middle" fill="url(#crGold)">VS</text><path d="M28 18l13 4.5v11c0 11-6 18.5-13 22.5-7-4-13-11.5-13-22.5v-11zM92 18l13 4.5v11c0 11-6 18.5-13 22.5-7-4-13-11.5-13-22.5v-11z" fill="none" stroke="#1a1206" stroke-opacity=".55" stroke-width="2"/><path d="M28 30l2.4 4.9 5.4.8-3.9 3.8.9 5.3-4.8-2.5-4.8 2.5.9-5.3-3.9-3.8 5.4-.8zM92 30l2.4 4.9 5.4.8-3.9 3.8.9 5.3-4.8-2.5-4.8 2.5.9-5.3-3.9-3.8 5.4-.8z" fill="#1a1206" fill-opacity=".6"/>`,
+  br:`<path d="M8 36a32 26 0 0 1 64 0c-5-4-11-4-16 0-5-4-11-4-16 0-5-4-11-4-16 0-5-4-11-4-16 0z" fill="url(#crGold)"/><path d="M9 36l31 30M24 36l16 30M40 36v30M56 36L40 66M71 36L40 66" stroke="url(#crGold)" stroke-width="1.2"/><circle cx="40" cy="66" r="3.5" fill="url(#crGold)"/><path d="M40 69v8" stroke="url(#crGold)" stroke-width="3" stroke-linecap="round"/><path d="M84 18l28-6 5 1-4 3-28 6-7 5h-3l3-6zM96 15l-6-7h4l9 5M98 20l-2 7h3l5-8" fill="url(#crGold)"/>`
+});
+// Os três passos curtos do "Como funciona" de cada estilo, com ícone.
+const PASSO_ICO=Object.freeze({
+  quedas:"M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+  soma:"M4 20h16M7 16v-4M12 16V8M17 16V5",
+  coroa:"M3 18l2-10 5 4 2-7 2 7 5-4 2 10z",
+  meta:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  corte:"M3 5h18M6 10h12M9 15h6M11 20h2",
+  vs:"M4 6l4 12 4-12M20 7c-1-1-2-1-4-1-2 0-3 1-3 3s6 2 6 5-1 3-3 3c-2 0-3 0-4-1",
+  sobe:"M12 20V5M6 11l6-6 6 6",
+  raio:"M13 2L4 14h7l-1 8 9-12h-7z",
+  topo:"M7 4h10v5a5 5 0 0 1-10 0zM8 21h8M12 17v4"
+});
+const PASSOS=Object.freeze({
+  vence:[["quedas","Jogue a queda"],["topo","Fique em 1º"],["coroa","Leve o título"]],
+  pontos:[["quedas","Jogue as quedas"],["soma","Some os pontos"],["coroa","Maior pontuação vence"]],
+  eliminacao:[["quedas","Jogue a queda"],["corte","Últimos saem"],["coroa","Último de pé vence"]],
+  matchpoint:[["quedas","Jogue as quedas"],["meta","Chegue à meta"],["coroa","Primeiro na meta vence"]],
+  chave:[["vs","Confronto"],["sobe","Quem vence avança"],["coroa","Vença a final"]],
+  liga:[["quedas","Dispute as rodadas"],["soma","Some os pontos"],["coroa","Lidere a tabela"]],
+  relampago:[["raio","Jogos rápidos"],["sobe","Quem vence avança"],["coroa","Vença a final"]],
+  duelo:[["vs","1 contra 1"],["sobe","Quem vence avança"],["coroa","Vença a final"]]
+});
+const icoPasso=id=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${PASSO_ICO[id]}"/></svg>`;
+const passosHtml=id=>(PASSOS[id]||[]).map(([ic,t],i)=>`${i?'<i class="cr-flow-seta" aria-hidden="true">&rarr;</i>':""}<span class="cr-flow-p"><span class="cr-flow-ico">${icoPasso(ic)}</span><small>${h(t)}</small></span>`).join("");
 function cartaoFormato(f){
-  return `<label class="cr-card cr-fmt" data-formato="${h(f.id)}"${f.solo?' data-solo="1"':""}${f.quedas?` data-quedas="${f.rounds}"`:""}>
+  return `<label class="cr-card cr-fmt" data-formato="${h(f.id)}" data-mods="${h(f.mods.join(" "))}" data-generos="${h(f.generos.join(" "))}"${f.solo?' data-solo="1"':""}${f.quedas?` data-quedas="${f.rounds}"`:""}${f.matchpoint?' data-matchpoint="1"':""}${f.chave==="quedas"?' data-pontua="1"':f.chave==null?' data-chave-auto="1"':""} data-rounds="${Number(f.rounds)||1}">
     <input type="radio" name="formato" value="${h(f.id)}" required>
-    <span class="cr-card-in"><b>${h(f.nome)}</b><small>${h(f.resumo)}</small>
-      <details class="cr-more"><summary>Como funciona</summary><ol>${f.como.map(x=>`<li>${h(x)}</li>`).join("")}</ol></details>
-    </span></label>`;
+    <span class="cr-card-in"><span class="cr-fmt-pic">${arte(f.id)}</span><span class="cr-fmt-ico" hidden>${icoFmt(f.id)}</span><span class="cr-fmt-txt"><b><i class="cr-dot" aria-hidden="true"></i>${h(f.nome)}</b><small>${h(f.resumo)}</small></span><em class="cr-fmt-rec" hidden>Recomendado</em></span>
+    <template data-fmt-como>${passosHtml(f.id)}</template><template data-fmt-nota>${h(f.exemplo||"")}</template></label>`;
 }
-function cartaoModo(m){
-  return `<label class="cr-card cr-modo" data-modo="${h(m.id)}" data-vagas="${m.vagas}" data-unidade="${h(m.unidade)}" data-size="${m.size}">
-    <input type="radio" name="modo" value="${h(m.id)}" required>
-    <span class="cr-card-in"><b>${h(m.nome)}</b><small>${h(m.texto)}</small></span></label>`;
+// Passo 2 começa aqui: Squad vs Squad (confronto direto) ou Battle Royale (todos na mesma partida).
+function modulos(){
+  return `<div class="cr-mods" role="radiogroup" aria-label="Modo">
+    <label class="cr-card cr-mod" data-modulo="svs"><input type="radio" name="modulo" value="svs" required>
+      <span class="cr-card-in"><i class="cr-dot" aria-hidden="true"></i><span class="cr-mod-txt"><b>Squad vs Squad</b><small>Confronto direto entre times.</small></span><svg class="cr-mod-art" viewBox="0 0 120 80" aria-hidden="true" focusable="false">${ARTE_MOD.svs}</svg></span></label>
+    <label class="cr-card cr-mod" data-modulo="br"><input type="radio" name="modulo" value="br" required>
+      <span class="cr-card-in"><i class="cr-dot" aria-hidden="true"></i><span class="cr-mod-txt"><b>Battle Royale</b><small>Todos na mesma partida, pontos por colocação e abates.</small><i data-mod-off hidden>Não existe neste jogo.</i></span><svg class="cr-mod-art" viewBox="0 0 120 80" aria-hidden="true" focusable="false">${ARTE_MOD.br}</svg></span></label>
+  </div>`;
+}
+function tamanhos(){
+  return `<div class="cr-sizes" data-sizes hidden><span class="cr-label"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg><span data-sizes-label>Tamanho da equipe</span></span>
+    <div class="cr-chips">${C.MODOS.map(m=>`<label class="cr-chip cr-modo" data-modo="${h(m.id)}" data-vagas="${m.vagas}" data-unidade="${h(m.unidade)}" data-size="${m.size}"><input type="radio" name="modo" value="${h(m.id)}" required><span data-svs="${m.size}x${m.size}" data-br="${h(m.size>3?"Squad "+m.size:m.nome)}">${h(m.nome)}</span></label>`).join("")}</div><small class="cr-total" data-total hidden></small></div>`;
+}
+// Passo Pontuação (dono, 18 Dez 2026): Padrão Black Hole marcado; Só colocação, Kill Race ou tabela própria.
+// Mesmo visual do Formato: cartão preto com ilustração dourada e bolinha; embaixo, o painel da tabela de pontos.
+const ARTE_PT=Object.freeze({
+  ff:`<circle cx="52" cy="44" r="25" fill="url(#crGold)"/><circle cx="52" cy="44" r="18" fill="none" stroke="#1a1206" stroke-opacity=".45" stroke-width="2"/><path d="M40 8l12 14 12-14" fill="none" stroke="url(#crGold)" stroke-width="6" stroke-linejoin="round"/><text x="52" y="52" font-size="22" ${ART_TXT}>1</text><g fill="none" stroke="url(#crGold)" stroke-width="3" stroke-linecap="round"><circle cx="94" cy="56" r="11"/><path d="M94 40v8M94 64v8M78 56h8M102 56h8"/></g>`,
+  colocacao:ARTE.pontos,
+  kill:`<g fill="none" stroke="url(#crGold)" stroke-width="4" stroke-linecap="round"><circle cx="50" cy="40" r="26"/><circle cx="50" cy="40" r="11"/><path d="M50 4v14M50 62v14M14 40h14M72 40h14"/></g><text x="98" y="34" font-size="18" font-family="Orbitron,Archivo,sans-serif" font-weight="900" text-anchor="middle" fill="url(#crGold)">+1</text>`,
+  personalizada:`<g stroke="url(#crGold)" stroke-width="4" stroke-linecap="round"><path d="M30 10v60M60 10v60M90 10v60"/></g><g fill="url(#crGold)" stroke="#1a1206" stroke-width="2"><rect x="21" y="42" width="18" height="12" rx="4"/><rect x="51" y="18" width="18" height="12" rx="4"/><rect x="81" y="52" width="18" height="12" rx="4"/></g>`
+});
+const MIRA=`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>`;
+// Painel da tabela em grupos com nome (dono, 18 Dez 2026): Ponto de vitória (1º), Colocação do time (2º em
+// diante) e Abate. edit=true troca os números por casinhas para a pontuação personalizada.
+function gruposPontos(tabela,abate,edit){
+  // Tabela no estilo das ligas: duas colunas, 1º a 12º, linhas alternadas, "VITÓRIA!" no 1º (dono, 18 Dez 2026).
+  const pts=pos=>Number(tabela[pos]||0);
+  const val=pos=>edit?`<input type="number" min="0" max="1000" value="${pts(pos)}" data-pos="${pos}" aria-label="Pontos do ${pos}º lugar" inputmode="numeric" disabled>`:`<b>${pts(pos)}</b>`;
+  const rows=Array.from({length:12},(_,i)=>i+1).map(pos=>`<li${pos===1?' class="is-vit"':""}><span>${pos===1?"VITÓRIA!":pos+"º lugar"}</span><em>${val(pos)}<small>PTS</small></em></li>`).join("");
+  const ab=edit?`<input type="number" name="pontos_abate" min="0" max="100" value="${abate}" aria-label="Pontos por abate" inputmode="numeric" disabled>`:`<b>${abate?"+"+abate:"0"}</b>`;
+  return `<ol class="cr-ptl">${rows}</ol>
+    <div class="cr-ptp-abate${abate||edit?"":" is-zero"}">${MIRA}<span class="cr-ptg-t">Abate</span>${ab}<small>${abate||edit?"PTS por abate":"não vale"}</small></div>`;
+}
+function painelPontos(p){
+  if(p.id==="kill")return `<div class="cr-ptp"><div class="cr-ptp-grupos"><p class="cr-ptp-vazio"><b>Colocação não vale ponto.</b>Só os abates contam: quem mais elimina, mais pontua.</p><div class="cr-ptp-abate">${MIRA}<span class="cr-ptg-t">Abate</span><b>+${p.abate}</b><small>PTS por abate</small></div></div></div>`;
+  return `<div class="cr-ptp"><div class="cr-ptp-grupos">${gruposPontos(p.tabela,p.abate,false)}</div></div>`;
+}
+function pontuacao(){
+  const ff=Object.entries(C.TABELA_FF).map(([p,v])=>`${p}:${v}`).join("\n");
+  return `<div class="cr-pontua" data-pontua-box>
+    <div class="cr-pts">${C.PONTUACOES.map(p=>`<label class="cr-card cr-pt" data-pt="${h(p.id)}"><input type="radio" name="pontuacao" value="${h(p.id)}"${p.id==="ff"?" checked":""} required>
+      <span class="cr-card-in"><span class="cr-fmt-pic">${`<svg class="cr-fmt-art" viewBox="0 0 120 80" aria-hidden="true" focusable="false">${ARTE_PT[p.id]||""}</svg>`}</span><span class="cr-fmt-txt"><b><i class="cr-dot" aria-hidden="true"></i>${h(p.nome)}</b><small>${h(p.resumo)}</small></span>${p.id==="ff"?'<em class="cr-fmt-rec">Padrão</em>':""}</span>
+      ${p.tabela?`<template data-pt-tabela>${painelPontos(p)}</template>`:""}</label>`).join("")}</div>
+    <div class="cr-pt-ver" data-pt-ver></div>
+    <div class="cr-pt-custom" data-pt-custom hidden>
+      <div class="cr-ptp"><div class="cr-ptp-grupos is-edit">${gruposPontos(Object.fromEntries(Array.from({length:12},(_,i)=>[i+1,C.TABELA_FF[i+1]||0])),1,true)}</div></div>
+      <input type="hidden" name="tabela" value="${h(ff)}" disabled>
+    </div>
+  </div>
+  <p class="cr-help cr-pt-sem" data-pt-sem hidden>Este estilo é decidido no confronto: quem vence avança. Não precisa de tabela de pontos.</p>`;
 }
 function cartaoJogo(g){
   const art=c.GAME_ART&&c.GAME_ART[g.id],th=art&&(art.thumb||art);
   const src=assetUrl(th?th.src:"images/jogo-"+g.id+".webp");
   return `<label class="cr-card cr-game" data-game="${h(g.id)}" data-nome="${h(g.name)}" data-genero="${h(types.genreOf(g.id))}">
     <input type="radio" name="game" value="${h(g.id)}" required>
-    <span class="cr-card-in"><img src="${h(src)}" alt="" width="84" height="84" loading="lazy"><b>${h(g.name)}</b></span></label>`;
+    <span class="cr-card-in"><img src="${h(src)}" alt="" loading="lazy" decoding="async"><span class="cr-game-shade" aria-hidden="true"></span><b>${h(g.name)}</b></span></label>`;
 }
 
 const MEDALHAS=[["first","1º lugar","gold","1"],["second","2º lugar","silver","2"],["third","3º lugar","bronze","3"],["mvp","MVP","mvp","★"]];
 function premios(){
-  return `<div class="cr-prizes">${MEDALHAS.map(([name,label,k,sym])=>`<label class="cr-prize is-${k}"><span class="cr-medal">${sym}</span><b>${label}</b>
-    <input class="cr-input" name="${name}" maxlength="90" placeholder="A definir" autocomplete="off"></label>`).join("")}</div>`;
+  return `<div class="cr-prizes">${MEDALHAS.map(([name,label,k,sym])=>`<label class="cr-prize is-${k}"><span class="cr-prize-top"><span class="cr-medal">${sym}</span><b>${label}</b></span>
+    <input class="cr-input" name="${name}" maxlength="90" placeholder="${name==="first"?"Obrigatório. Ex.: R$ 100":"Opcional. Ex.: skin"}" autocomplete="off" aria-label="Prêmio do ${label}"${name==="first"?" required":""}></label>`).join("")}</div>`;
 }
 
 /** Aba Campeonato: passos de 1 a 6. */
 function abaCampeonato(ac){
-  const gamesList=games.GAMES;
+  // Carrossel (dono, 18 Dez 2026): cartões com a arte do jogo, os 4 principais primeiro; a fila anda de lado
+  // um cartão por vez, pelas setas ou sozinha a cada 5 s, igual à vitrine da aba Jogos.
+  const PRIMEIROS=["fate-trigger","valorant","gta-vi","fortnite"];
+  const gamesList=[...games.GAMES].sort((a,b)=>{const ia=PRIMEIROS.indexOf(a.id),ib=PRIMEIROS.indexOf(b.id);return (ia<0?99:ia)-(ib<0?99:ib);});
   return `<section class="cr-pane" data-pane="campeonato" id="campeonato">
-  <ol class="cr-steps" data-steps aria-label="Passos"><li data-go="1">Básico</li><li data-go="2">Formato</li><li data-go="3">Times</li><li data-go="4">Prêmios</li><li data-go="5">Cronograma</li><li data-go="6">Resultados</li><li data-go="7">Anti-cheat</li></ol>
+  <ol class="cr-steps" data-steps aria-label="Passos"><li data-go="1">Básico</li><li data-go="2">Formato</li><li data-go="3">Disputa</li><li data-go="4">Pontuação</li><li data-go="5">Prêmios</li><li data-go="6">Cronograma</li><li data-go="7">Resultados</li><li data-go="8">Anti-cheat</li></ol>
 
+  ${SVG_DEFS}
   <fieldset class="cr-step" data-step="1"><legend><em>1</em> O básico</legend>
     <label class="cr-label" for="cr-title">Nome do campeonato</label>
-    <input class="cr-input" id="cr-title" name="title" required minlength="3" maxlength="80" placeholder="Ex.: VOID CUP · Abertura" autocomplete="off">
-    <span class="cr-label">Jogo</span>
-    <div class="cr-grid cr-games">${gamesList.map(cartaoJogo).join("")}</div>
-    <span class="cr-label">Banner</span>
-    <div class="cr-banner">
-      <label class="cr-pick"><input type="radio" name="banner_modo" value="oficial" checked><span>Arte oficial do jogo <small>(recomendado)</small></span></label>
-      <label class="cr-pick"><input type="radio" name="banner_modo" value="meu"><span>Meu banner <small>(link HTTPS)</small></span></label>
-      <input class="cr-input" name="banner" type="url" maxlength="1000" placeholder="https://..." data-banner-url hidden>
+    <input class="cr-input" id="cr-title" name="title" required minlength="3" maxlength="80" placeholder="Ex.: VOID CUP · Abertura" autocomplete="off" autofocus>
+    <span class="cr-label cr-label-jogo">SELECIONE O JOGO:</span>
+    <div class="cr-gcar" data-gcar>
+      <button type="button" class="cr-gcar-arrow" data-gcar-dir="-1" aria-label="Jogos anteriores">&#8249;</button>
+      <div class="cr-gcar-view"><div class="cr-games cr-gcar-track" data-gcar-track>${gamesList.map(cartaoJogo).join("")}</div></div>
+      <button type="button" class="cr-gcar-arrow" data-gcar-dir="1" aria-label="Mais jogos">&#8250;</button>
     </div>
-    <div class="cr-preview" data-preview aria-live="polite"><div class="cr-prev-art" data-prev-art></div><div class="cr-prev-body"><small data-prev-formato>DUELO 1X1</small><b data-prev-title>Nome do campeonato</b><span data-prev-info>Escolha o jogo</span></div></div>
-    <div class="cr-nav"><span></span><button type="button" class="cr-btn" data-next>Continuar</button></div>
+    <div class="cr-fim">
+      <div class="cr-fim-campos"><span class="cr-label">Banner</span>
+      <div class="cr-banner">
+        <label class="cr-pick"><input type="radio" name="banner_modo" value="oficial" checked><span>Arte oficial do jogo <small>(recomendado)</small></span></label>
+        <label class="cr-pick"><input type="radio" name="banner_modo" value="meu"><span>Meu banner <small>(link HTTPS)</small></span></label>
+        <input class="cr-input" name="banner" type="url" maxlength="1000" placeholder="https://..." data-banner-url hidden>
+      </div></div>
+      <div class="cr-nav"><span></span><button type="button" class="cr-btn" data-next>Continuar</button></div>
+    </div>
   </fieldset>
 
   <fieldset class="cr-step" data-step="2"><legend><em>2</em> Como o campeonato funciona</legend>
-    <p class="cr-help">Escolha o formato. Toque em <b>Como funciona</b> se tiver dúvida: está explicado em linguagem simples.</p>
-    <div class="cr-grid cr-fmts" data-genero="br">${C.FORMATOS_BR.map(cartaoFormato).join("")}</div>
-    <div class="cr-grid cr-fmts" data-genero="fps">${C.FORMATOS_FPS.map(cartaoFormato).join("")}</div>
-    <div class="cr-quedas" data-quedas-box hidden><label class="cr-label" for="cr-rounds">Quantas quedas (partidas)?</label>
-      <input class="cr-input cr-short" id="cr-rounds" name="rounds" type="number" min="1" max="20" value="3"></div>
-    <div class="cr-nav"><button type="button" class="cr-btn is-ghost" data-prev>Voltar</button><button type="button" class="cr-btn" data-next>Continuar</button></div>
-  </fieldset>
-
-  <fieldset class="cr-step" data-step="3"><legend><em>3</em> Quem joga</legend>
-    <div class="cr-grid cr-modos">${C.MODOS.map(cartaoModo).join("")}</div>
-    <label class="cr-label" for="cr-capacity" data-vagas-label>Vagas</label>
-    <input class="cr-input cr-short" id="cr-capacity" name="capacity" type="number" min="2" max="${C.MAX_VAGAS}" value="16" required>
-    <p class="cr-help" data-vagas-help>Solo: vagas de jogadores. Duo em diante: vagas de times.</p>
-    <div class="cr-nav"><button type="button" class="cr-btn is-ghost" data-prev>Voltar</button><button type="button" class="cr-btn" data-next>Continuar</button></div>
-  </fieldset>
-
-  <fieldset class="cr-step" data-step="4"><legend><em>4</em> Inscrição e premiação</legend>
-    <div class="cr-money"><div class="cr-money-in">
-    <label class="cr-label" for="cr-fee">Valor da inscrição (R$)</label>
-    <input class="cr-input cr-short" id="cr-fee" name="fee" type="number" min="0" max="10000" step="0.01" value="0" inputmode="decimal">
-    <p class="cr-help">Coloque 0 para inscrição grátis.</p>
-      <div><label class="cr-label" for="cr-pct">Porcentagem do organizador (%)</label>
-        <input class="cr-input cr-short" id="cr-pct" name="organizador_pct" type="number" min="0" max="100" step="1" value="10" inputmode="numeric">
-        <p class="cr-help">Quanto você fica do total arrecadado com as inscrições. O resto vai para a premiação.</p></div>
+    ${modulos()}
+    <div class="cr-estilos" data-estilos hidden><span class="cr-sec">Formato de disputa</span>
+      <div class="cr-gcar cr-fcar" data-fcar>
+        <button type="button" class="cr-gcar-arrow" data-gcar-dir="-1" aria-label="Estilos anteriores">&#8249;</button>
+        <div class="cr-gcar-view"><div class="cr-fmts cr-gcar-track" data-gcar-track>${C.FORMATOS.map(cartaoFormato).join("")}</div></div>
+        <button type="button" class="cr-gcar-arrow" data-gcar-dir="1" aria-label="Mais estilos">&#8250;</button>
+      </div>
+      <div class="cr-fmt-info" data-fmt-info hidden aria-live="polite">
+        <div class="cr-fi-txt"><span class="cr-fmt-info-ico" data-fmt-info-ico></span><div><b>Como funciona: <span data-fmt-info-nome></span></b><small data-fmt-info-resumo></small></div></div>
+        <div class="cr-flow" data-fmt-info-como></div>
+        <p class="cr-fi-nota"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span data-fmt-info-nota></span></p>
+      </div>
     </div>
-      <div class="cr-calc" data-calc aria-live="polite"><span class="cr-k">SOMA DAS INSCRIÇÕES</span>
-        <div class="cr-calc-line"><span data-calc-conta>16 vagas × R$ 0,00</span><b data-calc-total>R$ 0,00</b></div>
-        <div class="cr-calc-line is-me"><span data-calc-pct>Você fica com 10%</span><b data-calc-org>R$ 0,00</b></div>
-        <div class="cr-calc-line"><span>Sobra para a premiação</span><b data-calc-premio>R$ 0,00</b></div></div>
+    <div class="cr-nav"><button type="button" class="cr-btn is-ghost" data-prev>Voltar</button><button type="button" class="cr-btn" data-next>Continuar</button></div>
+  </fieldset>
+
+  <fieldset class="cr-step" data-step="3"><legend><em>3</em> Configuração da disputa</legend>
+    <div class="cr-opts" data-opts hidden>
+    ${tamanhos()}
+    <div class="cr-vagas" data-vagas-box><label class="cr-label" for="cr-capacity"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg><span data-vagas-label>Vagas</span></label>
+      <div class="cr-num"><button type="button" class="cr-num-b" data-num="-1" aria-label="Menos vagas">&minus;</button><input class="cr-input cr-short" id="cr-capacity" name="capacity" type="number" min="2" max="${C.MAX_VAGAS}" value="16" required inputmode="numeric"><button type="button" class="cr-num-b" data-num="1" aria-label="Mais vagas">+</button></div><small class="cr-num-u" data-vagas-unit>times</small>
+      <p class="cr-help" data-vagas-help>Solo: vagas de jogadores. Duo em diante: vagas de times.</p></div>
     </div>
-    <span class="cr-label">Premiação</span>${premios()}
     <div class="cr-nav"><button type="button" class="cr-btn is-ghost" data-prev>Voltar</button><button type="button" class="cr-btn" data-next>Continuar</button></div>
   </fieldset>
 
-  <fieldset class="cr-step" data-step="5"><legend><em>5</em> Cronograma</legend>
-    <p class="cr-help">O primeiro dia é o início do campeonato. Horário de Brasília.</p>
-    <ol class="cr-days" data-days>
-      <li class="cr-day"><span class="cr-day-n">Dia 1 · início</span><div class="cr-when"><input class="cr-input cr-d" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-d required><input class="cr-input cr-t" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" data-t required><input type="hidden" name="dia" data-dia></div><div class="cr-chips"><button type="button" data-qd="0">Hoje</button><button type="button" data-qd="1">Amanhã</button><button type="button" data-qd="sab">Sábado</button><button type="button" data-qd="dom">Domingo</button><i></i><button type="button" data-qt="18:00">18:00</button><button type="button" data-qt="19:00">19:00</button><button type="button" data-qt="20:00">20:00</button><button type="button" data-qt="21:00">21:00</button><button type="button" data-qt="22:00">22:00</button></div></li>
-    </ol>
-    <button type="button" class="cr-btn is-ghost" data-add-day>${ico("plus",16)} Adicionar mais um dia</button>
-    <label class="cr-check"><input type="checkbox" name="auto_inicio" value="1" checked><span><b>Começar sozinho na hora marcada</b><small>Sem precisar abrir nada no horário.</small></span></label>
+  <fieldset class="cr-step" data-step="4"><legend><em>4</em> Pontuação</legend>
+    ${pontuacao()}
+    <div class="cr-opts cr-opts-quedas">
+    <div class="cr-quedas" data-quedas-box hidden><label class="cr-label" for="cr-rounds"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Quedas</label>
+      <div class="cr-num"><button type="button" class="cr-num-b" data-num="-1" aria-label="Menos quedas">&minus;</button><input class="cr-input cr-short" id="cr-rounds" name="rounds" type="number" min="1" max="20" value="3" inputmode="numeric"><button type="button" class="cr-num-b" data-num="1" aria-label="Mais quedas">+</button></div><small class="cr-num-u">partidas</small></div>
+    <div class="cr-meta" data-meta-box hidden><label class="cr-label" for="cr-meta"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>Meta</label>
+      <div class="cr-num"><button type="button" class="cr-num-b" data-num="-5" aria-label="Menos pontos">&minus;</button><input class="cr-input cr-short" id="cr-meta" name="match_pontos" type="number" min="10" max="1000" value="80" inputmode="numeric" disabled><button type="button" class="cr-num-b" data-num="5" aria-label="Mais pontos">+</button></div><small class="cr-num-u">pontos</small></div>
+    </div>
     <div class="cr-nav"><button type="button" class="cr-btn is-ghost" data-prev>Voltar</button><button type="button" class="cr-btn" data-next>Continuar</button></div>
   </fieldset>
 
-  <fieldset class="cr-step" data-step="6"><legend><em>6</em> Como entram os resultados</legend>
+  <fieldset class="cr-step" data-step="5"><legend><em>5</em> Inscrição e premiação</legend>
+    <div class="cr-money">
+      <div class="cr-pay">
+        <div class="cr-payb"><label class="cr-payb-t" for="cr-fee"><span class="cr-payb-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v4c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 10v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4M4 14v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4"/></svg></span>Valor da inscrição</label>
+          <div class="cr-money-field"><input class="cr-input" id="cr-fee" name="fee" type="number" min="0" max="10000" step="0.01" value="0" inputmode="decimal"><span>R$</span></div>
+          <p class="cr-payb-h"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.01"/></svg>Coloque 0 para inscrição grátis.</p></div>
+        <div class="cr-payb"><label class="cr-payb-t" for="cr-pct"><span class="cr-payb-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 5L5 19M7.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM16.5 18a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg></span>Porcentagem do organizador</label>
+          <div class="cr-money-field"><input class="cr-input" id="cr-pct" name="organizador_pct" type="number" min="0" max="100" step="1" value="10" inputmode="numeric"><span>%</span></div>
+          <p class="cr-payb-h"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.01"/></svg>Quanto você fica do total arrecadado. O resto vai para a premiação.</p></div>
+      </div>
+      <div class="cr-calc" data-calc aria-live="polite">
+        <span class="cr-calc-t"><span class="cr-payb-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 20v-6M12 20V9M19 20V4"/></svg></span>Soma das inscrições</span>
+        <div class="cr-calc-line"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg><span data-calc-conta>16 vagas × R$ 0,00</span><b data-calc-total>R$ 0,00</b></div>
+        <div class="cr-calc-line is-me"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-3-6.7M21 5l-9 9-3-3"/></svg><span data-calc-pct>Você fica com 10%</span><b data-calc-org>R$ 0,00</b></div>
+        <div class="cr-calc-line is-prize"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9c-2-4-6-4-6-1.5S9 9 12 9zM12 9c2-4 6-4 6-1.5S15 9 12 9z"/></svg><span>Sobra para a premiação</span><b data-calc-premio>R$ 0,00</b></div></div>
+    </div>
+    <span class="cr-sec">Premiação</span>${premios()}
+    <div class="cr-nav"><button type="button" class="cr-btn is-ghost" data-prev>Voltar</button><button type="button" class="cr-btn" data-next>Continuar</button></div>
+  </fieldset>
+
+  <fieldset class="cr-step" data-step="6"><legend><em>6</em> Cronograma</legend>
+    <div class="cr-crono">
+      <div class="cr-crono-top"><span class="cr-crono-t"><span class="cr-payb-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg></span>Dias do campeonato</span>
+        <small>Horário de Brasília. O Dia 1 é o início.</small><span class="cr-crono-soma" data-crono-soma hidden></span></div>
+      <div class="cr-crono-atalhos" data-atalhos><span>Atalhos <em data-atalho-dia>· Dia 1</em></span>
+        <button type="button" data-qd="0">Hoje</button><button type="button" data-qd="1">Amanhã</button><button type="button" data-qd="sab">Sábado</button><button type="button" data-qd="dom">Domingo</button><i></i>
+        <button type="button" data-qt="18:00">18:00</button><button type="button" data-qt="19:00">19:00</button><button type="button" data-qt="20:00">20:00</button><button type="button" data-qt="21:00">21:00</button><button type="button" data-qt="22:00">22:00</button></div>
+      <ol class="cr-days" data-days>
+        <li class="cr-day is-sel"><span class="cr-day-dot">1</span><div class="cr-day-card"><span class="cr-day-n">Dia 1 · início</span><div class="cr-when"><input class="cr-input cr-d" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-d required aria-label="Data do Dia 1"><input class="cr-input cr-t" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" data-t required aria-label="Hora do Dia 1"><input type="hidden" name="dia" data-dia></div><div class="cr-day-q" data-day-q><button type="button" class="cr-num-b" data-dq="-1" aria-label="Menos quedas neste dia">&minus;</button><b data-dq-n>3</b><button type="button" class="cr-num-b" data-dq="1" aria-label="Mais quedas neste dia">+</button><small>quedas</small><input type="hidden" name="dia_quedas" data-dq-v value="3"></div><button type="button" class="cr-x" aria-label="Tirar este dia" hidden>×</button></div></li>
+      </ol>
+      <button type="button" class="cr-day-add" data-add-day><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg> Adicionar dia</button>
+    </div>
+    <input type="hidden" name="auto_inicio" value="1">
+    <div class="cr-auto"><div class="cr-auto-h"><span class="cr-payb-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><div><b>O campeonato anda sozinho</b><small>Você não precisa abrir nada no horário.</small></div></div>
+      <ol class="cr-auto-p">
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4l14 8-14 8z"/></svg></span><div><b>Começa na hora</b><small>No horário do Dia 1 as inscrições fecham e a Queda 1 abre.</small></div></li>
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></span><div><b>Queda fecha com o resultado</b><small>Pela API o jogo envia sozinho. No manual você lança tudo numa tela só.</small></div></li>
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/></svg></span><div><b>Próxima abre sozinha</b><small>Mesmo dia: na hora. Dia seguinte: no horário daquele dia.</small></div></li>
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></span><div><b>Pódio no fim</b><small>Na última queda o campeonato encerra e o ranking final é publicado.</small></div></li>
+      </ol></div>
+    <div class="cr-nav"><button type="button" class="cr-btn is-ghost" data-prev>Voltar</button><button type="button" class="cr-btn" data-next>Continuar</button></div>
+  </fieldset>
+
+  <fieldset class="cr-step" data-step="7"><legend><em>7</em> Como entram os resultados</legend>
     <div class="cr-grid cr-two">
       <label class="cr-card cr-res"><input type="radio" name="resultado" value="manual" checked>
         <span class="cr-card-in"><i>${ico("hand",26)}</i><b>Manual</b><small>Você lança o resultado de cada partida. Simples e sem código.</small></span></label>
@@ -161,9 +311,18 @@ function abaCampeonato(ac){
         <span class="cr-card-in"><i>${ico("plug",26)}</i><b>Automático com API</b><small>O seu jogo manda os resultados sozinho. O campeonato anda sem você.</small></span></label>
     </div>
     <div class="cr-api" data-api hidden>
-      <p class="cr-help">Depois de criar, você recebe o <b>token</b> e o <b>prompt pronto</b>: é só colar na IA ou no jogo. Pré-visualização:</p>
-      <textarea class="cr-code" readonly rows="10" data-prompt>${h(promptApi({base:baseUrl()}))}</textarea>
-      <button type="button" class="cr-btn is-ghost" data-copy="[data-prompt]">${ico("copy",16)} Copiar prompt</button>
+      <button type="button" class="cr-apicopy" data-copy="[data-prompt]">
+        <span class="cr-payb-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></span>
+        <span class="cr-apicopy-t"><b>Como gerar uma API do seu jogo</b><small>Clique para copiar o prompt pronto. Cole numa IA ou mande para quem faz o jogo.</small></span>
+        <span class="cr-apicopy-st" data-copy-st><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span>Copiar</span></span>
+      </button>
+      <textarea class="cr-code" readonly hidden tabindex="-1" aria-hidden="true" data-prompt>${h(promptApi({base:baseUrl()}))}</textarea>
+      <ol class="cr-auto-p cr-api-mods">
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg></span><div><b>1. Copie o prompt</b><small>No botão acima. Ele explica tudo o que o jogo precisa fazer.</small></div></li>
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 8V4M8 4h8M5 8h14v11H5zM9 13h.01M15 13h.01M9 17h6"/></svg></span><div><b>2. Cole na IA</b><small>ChatGPT, Claude ou o dev do jogo escreve o código que envia o resultado.</small></div></li>
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 7a4 4 0 1 1-3.5 6L4 20.5V17h3v-3h3l1.5-1.5A4 4 0 0 1 15 7zM17 9h.01"/></svg></span><div><b>3. Coloque o token</b><small>Ao criar o campeonato você recebe a chave secreta. Ela aparece uma vez só.</small></div></li>
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg></span><div><b>4. Pronto</b><small>No fim de cada queda o jogo envia, o ranking atualiza e a próxima queda abre.</small></div></li>
+      </ol>
       <label class="cr-label" for="cr-api-url">API do seu jogo <small>(opcional, para ler o histórico depois)</small></label>
       <input class="cr-input" id="cr-api-url" name="api_url" type="url" maxlength="300" placeholder="https://api.meujogo.com/partidas">
     </div>
@@ -181,13 +340,16 @@ function passoAnticheat({acesso,planos,aviso}){
   const status=tem?`<p class="cr-ok">${ico("check",16)} ${acesso.staff?"Acesso da organização":vida?"HIDRA Security vitalício ativo":"HIDRA Security ativo até "+h(fmtDayTime(new Date(Number(acesso.ate)).toISOString()))}</p>`:"";
   const [sem,vit]=planos;
   const preco=p=>p?money(p.price_cents):"";
-  const card=(p,tipo)=>p?`<div class="cr-plan${tipo==="vit"?" is-best":""}">
-      ${tipo==="vit"?'<span class="cr-tag">RECOMENDADO</span>':""}
-      <b>${tipo==="vit"?"Vitalício":"Semanal"}</b>
-      ${tipo==="vit"&&Number(p.price_cents)===30000?'<s>R$ 700,00</s>':""}
-      <strong>${h(preco(p))}</strong><small>${tipo==="vit"?"pague uma vez, use para sempre":"a cada 7 dias, bom para campeonato semanal"}</small>
-      <a class="cr-btn cr-buy" href="/loja/checkout?plano=${encodeURIComponent(p.slug)}" target="_blank" rel="noopener">Assinar ${tipo==="vit"?"vitalício":"semanal"}</a></div>`:"";
-  return `<fieldset class="cr-step" data-step="7"><legend><em>7</em> Anti-cheat</legend>
+  // Planos como escolha (dono, 18 Dez 2026): o semanal já vem marcado e um botão só leva ao plano escolhido.
+  const card=(p,tipo)=>p?`<label class="cr-plan${tipo==="vit"?" is-best":""}">
+      <input type="radio" name="plano_ac" value="${h(p.slug)}" data-href="/loja/checkout?plano=${encodeURIComponent(p.slug)}" data-nome="${tipo==="vit"?"vitalício":"semanal"}" data-preco="${h(preco(p))}"${tipo==="vit"?"":" checked"}>
+      ${tipo==="vit"?'<span class="cr-tag">MELHOR CUSTO</span>':'<span class="cr-tag is-pop">MAIS ESCOLHIDO</span>'}
+      <span class="cr-plan-top"><i class="cr-dot"></i><b>${tipo==="vit"?"Vitalício":"Semanal"}</b></span>
+      <span class="cr-plan-preco">${tipo==="vit"&&Number(p.price_cents)===30000?'<s>R$ 700,00</s>':""}<strong>${h(preco(p))}</strong></span>
+      <small>${tipo==="vit"?"Pague uma vez e use para sempre, em todos os campeonatos.":"A cada 7 dias. Ideal para o campeonato da semana."}</small></label>`:"";
+  const primeiro=sem||vit;
+  const cta=primeiro?`<a class="cr-btn cr-buy cr-plan-go" data-plan-go href="/loja/checkout?plano=${encodeURIComponent(primeiro.slug)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-plan-go-t>Assinar ${sem?"semanal":"vitalício"} · ${h(preco(primeiro))}</span></a>`:"";
+  return `<fieldset class="cr-step" data-step="8"><legend><em>8</em> Anti-cheat</legend>
     <p class="cr-q">Deseja iniciar o campeonato com ou sem o anti-cheat?</p>
     <p class="cr-help">Os jogadores baixam o anti-cheat <b>de graça</b>. Quem assina é você, o organizador: é o painel que mostra as telas ao vivo, libera o código de cada jogador e bane quem trapacear.</p>
     ${aviso?`<p class="cr-warn">${h(aviso)}</p>`:""}
@@ -198,10 +360,15 @@ function passoAnticheat({acesso,planos,aviso}){
         <span class="cr-card-in"><i>${ico("shield",26)}</i><b>Com HIDRA Security</b><small>O mesmo anti-cheat das copas da BLACK HOLE, em qualquer jogo.</small></span></label>
     </div>
     <div class="cr-ac-more" data-ac-more hidden>
-      <ul class="cr-list"><li><b>Ao vivo:</b> telas, alertas e quem ficou sem sinal.</li><li><b>PC verificado:</b> programas suspeitos aparecem na hora.</li><li><b>Códigos por jogador:</b> um código para cada um, uso único.</li><li><b>Banir do campeonato:</b> com motivo registrado.</li></ul>
+      <ol class="cr-auto-p cr-ac-mods">
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></span><div><b>Ao vivo</b><small>Telas, alertas e quem ficou sem sinal.</small></div></li>
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg></span><div><b>PC verificado</b><small>Programas suspeitos aparecem na hora.</small></div></li>
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 7a4 4 0 1 1-3.5 6L4 20.5V17h3v-3h3l1.5-1.5A4 4 0 0 1 15 7zM17 9h.01"/></svg></span><div><b>Código por jogador</b><small>Um código para cada um, de uso único.</small></div></li>
+        <li><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.7 5.7l12.6 12.6"/></svg></span><div><b>Banir do campeonato</b><small>Com o motivo registrado.</small></div></li>
+      </ol>
       ${status}
-      ${tem?"":`<div class="cr-plans">${card(sem,"sem")}${card(vit,"vit")}</div>
-        <p class="cr-help">Depois de pagar, <a href="/criar">atualize esta tela</a>: o seu rascunho fica guardado neste navegador.</p>`}
+      ${tem?"":`<div class="cr-plans" data-plans>${card(sem,"sem")}${card(vit,"vit")}</div>
+        <div class="cr-plan-bar">${cta}<p class="cr-help">Pagamento seguro na loja. Depois de pagar, <a href="/criar">atualize esta tela</a>: o seu rascunho fica guardado.</p></div>`}
       <p class="cr-help">Com o plano ativo, o campeonato já nasce ligado ao seu painel <b>Hidra Controle</b> (aba no launcher).</p>
     </div>
     <div class="cr-nav"><button type="button" class="cr-btn is-ghost" data-prev>Voltar</button><span></span></div>
@@ -244,7 +411,7 @@ function criarPage(session,{credito=null,saldo=0,acesso=null,erro="",ok="",aba="
       <button type="button" class="cr-tab${aba==="campeonato"?" is-on":""}" data-tab="campeonato">${ico("trophy",18)}<span>Campeonato</span></button>
       <button type="button" class="cr-tab${aba==="anticheat"?" is-on":""}" data-tab="anticheat">${ico("shield",18)}<span>Anti-cheat</span></button>
     </nav>
-    <div class="cr-summary" aria-live="polite"><span class="cr-k">RESUMO</span><ul data-summary><li class="is-empty">Preencha os passos ao lado.</li></ul></div>
+    <div class="cr-summary" aria-live="polite"><div class="cr-preview" data-preview><div class="cr-prev-art" data-prev-art></div><div class="cr-prev-body"><small data-prev-formato>DUELO 1X1</small><b data-prev-title>Nome do campeonato</b><span data-prev-info>Escolha o jogo</span></div></div><span class="cr-k">RESUMO</span><ul data-summary><li class="is-empty">Preencha os passos ao lado.</li></ul></div>
     ${meusLista(lista)}
   </aside>
   <main class="cr-main">
@@ -263,7 +430,47 @@ function criarPage(session,{credito=null,saldo=0,acesso=null,erro="",ok="",aba="
 }
 
 /** Depois de criar (e na lista): estado, publicar, anti-cheat, token e prompt da API. */
-function meuPage(session,t,{token="",erro="",ok="",eventos=[]}={}){
+/**
+ * Andamento do campeonato criado (dono, 18 Dez 2026): quedas por dia com o estado de cada uma e, com o
+ * campeonato rolando, o lançamento rápido da queda da vez (colocação e abates de todos os times de uma vez).
+ */
+function andamento(session,t,s){
+  if(!s||t.format==="mata-mata")return "";
+  const hora=x=>{const m=/T(\d\d:\d\d)/.exec(String(x||""));return m?m[1]:"";};
+  const diaDe=x=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(x||""));return m?Number(m[3])+" "+["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][Number(m[2])-1]:"";};
+  // Quedas publicadas de verdade (a API pode publicar fora de ordem).
+  const feitas=new Set((s.feitasNos||[]).map(Number));
+  const grupos=[];
+  for(const r of s.lista){
+    const k=String(r.scheduled_at||"").slice(0,16);
+    let g=grupos[grupos.length-1];
+    if(!g||g.k!==k){g={k,itens:[]};grupos.push(g);}
+    g.itens.push(r);
+  }
+  const estado=r=>feitas.has(r.round_no)?["is-done","Publicada"]:r.status==="live"?["is-live","Ao vivo"]:["","Aguardando"];
+  const dias=grupos.map((g,i)=>`<li class="cr-and-dia"><div class="cr-and-h"><span class="cr-pub-n">${String(i+1).padStart(2,"0")}</span><b>${i===0?"Dia 1 · início":"Dia "+(i+1)}</b><small>${h(diaDe(g.k))}${hora(g.k)?" · "+h(hora(g.k)):""}</small></div>
+    <ol class="cr-and-q">${g.itens.map(r=>{const [c,l]=estado(r);return `<li class="${c}"><b>${h(r.label||"Queda "+r.round_no)}</b><small>${l}</small></li>`;}).join("")}</ol></li>`).join("");
+  const api=t.resultado==="api";
+  let topo;
+  if(s.encerrado)topo=`<p class="cr-and-st is-done">${ico("check",16)} Campeonato encerrado. O pódio está publicado.</p>`;
+  else if(t.status==="draft")topo=`<p class="cr-and-st">Publique para abrir as inscrições. Depois disso, tudo anda sozinho no horário.</p>`;
+  else if(t.status==="open")topo=`<p class="cr-and-st">Na hora do Dia 1 as inscrições fecham e a Queda 1 abre sozinha. Precisa de pelo menos 1 time confirmado.</p>`;
+  else topo=`<p class="cr-and-st is-live"><i></i> Ao vivo · ${s.feitas} de ${s.total} quedas publicadas</p>`;
+  let lanca="";
+  if(t.status==="closed"&&s.vez&&!s.encerrado){
+    const n=s.times.length;
+    lanca=s.vez.status!=="live"?`<p class="cr-help">A ${h(s.vez.label||"próxima queda")} abre sozinha ${s.vez.scheduled_at?"em "+h(diaDe(s.vez.scheduled_at))+" às "+h(hora(s.vez.scheduled_at)):"em instantes"}.</p>`
+    :n?`<form method="post" action="/criar/queda" class="cr-lanca">${hidden(session)}<input type="hidden" name="id" value="${Number(t.id)}"><input type="hidden" name="round" value="${Number(s.vez.round_no)}">
+      <div class="cr-lanca-h"><b>Lançar ${h(s.vez.label||"Queda "+s.vez.round_no)}</b><small>${api?"O seu jogo envia sozinho pela API. Use aqui só se a API falhar.":"Digite a colocação e os abates de cada time e publique. A próxima queda abre sozinha."}</small></div>
+      <div class="cr-lanca-t"><span>Time</span><span>Colocação</span><span>Abates</span></div>
+      ${s.times.map(x=>`<div class="cr-lanca-r"><b>${h(x.team_name)}</b><input class="cr-input" name="pos_${Number(x.id)}" type="number" min="1" max="${n}" inputmode="numeric" placeholder="1 a ${n}" required><input class="cr-input" name="kills_${Number(x.id)}" type="number" min="0" max="999" inputmode="numeric" placeholder="0"></div>`).join("")}
+      <button class="cr-btn" type="submit">Publicar ${h(s.vez.label||"queda")}</button></form>`
+    :`<p class="cr-help">Nenhum time confirmado nesta queda.</p>`;
+  }
+  return `<section class="cr-pub-card cr-and" id="quedas"><h2 class="cr-h2">Andamento</h2>${topo}<ol class="cr-and-dias">${dias}</ol>${lanca}</section>`;
+}
+
+function meuPage(session,t,{token="",erro="",ok="",eventos=[],quedas=null}={}){
   const dias=(()=>{try{return JSON.parse(t.dias_json||"[]");}catch{return [];}})();
   const aberto=t.status==="open";
   const publicar=t.status==="draft"?`<form method="post" action="/criar/publicar" class="cr-inline">${hidden(session)}<input type="hidden" name="id" value="${Number(t.id)}"><button class="cr-btn is-big" type="submit">Publicar e abrir inscrições</button></form>
@@ -286,7 +493,7 @@ function meuPage(session,t,{token="",erro="",ok="",eventos=[]}={}){
   const dd=dias.map(curto).filter(Boolean);
   const jogo=(games.findGame(t.game_id)||{}).name||"";
   const modo=C.MODOS.find(m=>m.mode===t.mode&&m.size===Number(t.players_per_team))||C.MODOS.find(m=>m.mode===t.mode)||{nome:"",unidade:"vagas"};
-  const fmt=[...C.FORMATOS_BR,...C.FORMATOS_FPS].find(f=>f.id===t.formato)||{nome:"",resumo:""};
+  const fmt=C.FORMATOS.find(f=>f.id===t.formato)||{nome:"",resumo:""};
   const rascunho=t.status==="draft";
   const chip=x=>`<span class="cr-pub-chip">${h(x)}</span>`;
   const chips=[dd[0]?dd[0].dia:"",Number(t.capacity)+" "+modo.unidade,modo.nome,fmt.nome].filter(Boolean).map(chip).join("");
@@ -328,7 +535,7 @@ function meuPage(session,t,{token="",erro="",ok="",eventos=[]}={}){
             <section class="cr-pub-card"><h2 class="cr-h2">Cronograma</h2><ol class="cr-pub-days">${crono}</ol></section>
             <section class="cr-pub-card"><h2 class="cr-h2">Como vai ser</h2><ul class="cr-pub-rules">${regras}</ul>${fmt.resumo?`<p class="cr-help">${h(fmt.resumo)}</p>`:""}</section>
           </div>
-          ${ac}${api}
+          ${andamento(session,t,quedas)}${ac}${api}
         </div>
         <aside class="cr-pub-side">
           <div class="cr-pub-card is-cta">

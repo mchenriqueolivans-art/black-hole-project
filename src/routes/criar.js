@@ -7,6 +7,7 @@
  *   POST /criar            -> cria (gasta o crédito de R$ 1,00)
  *   POST /criar/publicar   -> abre as inscrições
  *   POST /criar/chave      -> gera outra chave da API
+ *   POST /criar/queda      -> lançamento rápido da queda da vez (colocação e abates de cada time)
  * A taxa é paga em /loja/carteira ou /loja/comprar com origem=criar (account-http.js), como o Hidra Controle.
  */
 const C=require("../criar-campeonato");
@@ -18,7 +19,7 @@ const view=require("../../web/components/criar");
 const PLANOS=["hidra-controle-7-dias","hidra-controle-vitalicio"];
 const MEU_RE=/^\/criar\/meu\/(\d{1,9})$/;
 
-const isCriarPath=path=>path==="/criar"||path==="/criar/publicar"||path==="/criar/chave"||MEU_RE.test(path);
+const isCriarPath=path=>path==="/criar"||path==="/criar/publicar"||path==="/criar/chave"||path==="/criar/queda"||MEU_RE.test(path);
 
 async function dados(session,extra={}){
   const userId=session.userId;
@@ -36,7 +37,9 @@ const mensagem=error=>{
 function paginaMeu(session,id,extra={}){
   const t=C.meu(session.userId,id);
   if(!t)return null;
-  return view.meuPage(session,t,{...extra,eventos:t.resultado==="api"?C.envios(t.id):[]});
+  let quedas=null;
+  try{quedas=C.quedas(t);}catch(error){console.error("[criar] quedas",String(error&&error.message||error).slice(0,200));}
+  return view.meuPage(session,t,{...extra,quedas,eventos:t.resultado==="api"?C.envios(t.id):[]});
 }
 
 /** GET. Devolve true quando atendeu. */
@@ -51,7 +54,10 @@ async function get(res,path,u,session,{send,errorPage}){
   }
   const m=MEU_RE.exec(path);
   if(m){
-    const html=paginaMeu(session,Number(m[1]),{ok:u.searchParams.get("publicado")==="1"?"Campeonato publicado: as inscrições estão abertas.":""});
+    const n=Number(u.searchParams.get("queda"))||0;
+    const adiou=Number(u.searchParams.get("adiou"))||0;
+    const ok=u.searchParams.get("publicado")==="1"?"Campeonato publicado: as inscrições estão abertas."+(adiou>0&&adiou<=99999?" O horário do Dia 1 já tinha passado, então todos os dias foram adiados "+adiou+" min.":""):n>0&&n<=50?"Queda "+n+" lançada e publicada no ranking.":"";
+    const html=paginaMeu(session,Number(m[1]),{ok});
     if(!html){errorPage(res,404,"Campeonato não encontrado.");return true;}
     send(res,200,html);
     return true;
@@ -76,10 +82,21 @@ async function post(res,path,form,session,{send,redirect}){
   if(path==="/criar/publicar"){
     const id=Number(form.get("id"));
     try{
-      C.publicar(userId,id);
-      redirect(res,"/criar/meu/"+id+"?publicado=1");
+      const pub=C.publicar(userId,id);
+      redirect(res,"/criar/meu/"+id+"?publicado=1"+(pub&&pub.adiouMin?"&adiou="+Math.min(99999,Number(pub.adiouMin)||0):""));
     }catch(error){
       const html=paginaMeu(session,id,{erro:error instanceof C.CriarError?error.message:String(error&&error.message||"Não foi possível publicar agora.").slice(0,200)});
+      send(res,html?422:404,html||view.criarPage(session,await dados(session,{erro:"Campeonato não encontrado."})));
+    }
+    return true;
+  }
+  if(path==="/criar/queda"){
+    const id=Number(form.get("id"));
+    try{
+      const n=C.lancarQueda(userId,id,form);
+      redirect(res,"/criar/meu/"+id+"?queda="+n+"#quedas");
+    }catch(error){
+      const html=paginaMeu(session,id,{erro:mensagem(error)});
       send(res,html?422:404,html||view.criarPage(session,await dados(session,{erro:"Campeonato não encontrado."})));
     }
     return true;

@@ -49,7 +49,8 @@ test("a tela /criar pede login e abre para quem entrou, com as duas abas",async(
   assert.equal(r.status,200);
   const html=await r.text();
   assert.match(html,/Criar campeonato/);assert.match(html,/data-tab="anticheat"/);assert.match(html,/Anti-cheat/);
-  assert.match(html,/Quem vencer, venceu/);assert.match(html,/Por pontuação/);assert.match(html,/Duelo 1x1/);
+  assert.match(html,/Partida Única/);assert.match(html,/Série por Pontos/);assert.match(html,/Duelo 1x1/);
+  assert.match(html,/Squad vs Squad/);assert.match(html,/Battle Royale/);assert.match(html,/name="modo" value="squad5"/);assert.doesNotMatch(html,/Quem joga<\/legend>/);
   assert.match(html,/Pague a taxa para criar/,"sem crédito o botão final fica travado");
   assert.match(html,/name="csrf"/);
 });
@@ -100,7 +101,17 @@ test("validação: nome, banner, datas e formato errados são recusados sem gast
     [{dia:[futuro(5),futuro(4)]},/em ordem/],
     [{dia:["2020-01-01T12:00"]},/futuro/],
     [{formato:"duelo",game:"free-fire"},/formato/],
+    [{modulo:"br",formato:"chave"},/não existe em Battle Royale/],
+    [{modulo:"svs",formato:"eliminacao"},/não existe em Squad vs Squad/],
+    [{modulo:"svs",formato:"chave",modo:"solo"},/2x2 a 5x5/],
+    [{modulo:"xx"},/Squad vs Squad ou Battle Royale/],
+    [{formato:"matchpoint",match_pontos:"5"},/Match Point/],
+    [{modulo:"svs",formato:"matchpoint"},/não existe em Squad vs Squad/],
+    [{pontuacao:"xx"},/pontuação/],
+    [{pontuacao:"personalizada",tabela:"1-12",pontos_abate:"1"},/Pontuação personalizada/],
+    [{pontuacao:"personalizada",tabela:"1:12",pontos_abate:"500"},/abate/],
     [{formato:"vence",modo:"solo",capacity:"1"},/Vagas/],
+    [{first:"   "},/premiação do 1º lugar/],
     [{fee:"abc"},/inscrição inválido/]
   ]){
     const r=await post("/criar",campos(extra),sBia);
@@ -190,4 +201,102 @@ test("porcentagem do organizador: 0 a 100, guardada com o campeonato",async()=>{
   const ok=await post("/criar",campos({organizador_pct:"15",fee:"5"}),s);
   assert.equal(ok.status,200);
   assert.equal(store.row("SELECT organizador_pct p FROM campeonato_jogador WHERE owner_id=?",eva).p,15);
+});
+
+test("pontuação e Match Point (dono, 18 Dez 2026): gravados no campeonato e usados pelo motor de pontos",async()=>{
+  const scoring=require("../src/scoring"),F=require("../src/formatos");
+  const quem="2222222222222227705";const s=signIn(quem,"Caio Pontos");
+  const criarCom=async extra=>{pagarTaxa(quem);const r=await post("/criar",campos(extra),s);assert.equal(r.status,200,JSON.stringify(extra));
+    const row=store.row("SELECT tournament_id FROM campeonato_jogador WHERE owner_id=? ORDER BY tournament_id DESC LIMIT 1",quem);
+    return store.row("SELECT * FROM tournaments WHERE id=?",row.tournament_id);};
+  // padrão Free Fire: 1º 12, 3º 8, 10º 1, 11º 0, +1 por abate
+  const ff=await criarCom({});
+  const rf=scoring.scoringRules(ff);
+  assert.equal(rf.placements[1],12);assert.equal(rf.placements[3],8);assert.equal(rf.placements[10],1);assert.equal(rf.placements[11]||0,0);assert.equal(rf.killPoints,1);
+  assert.equal(F.kindOf(ff),null,"série por pontos não é match point");
+  // kill race: só abate conta
+  const kr=await criarCom({pontuacao:"kill",title:"Copa Kill Race"});
+  assert.equal(scoring.computeScore(kr,{placement:1,kills:7}).score,7);
+  // personalizada
+  const pz=await criarCom({pontuacao:"personalizada",tabela:"1:20\n2:10",pontos_abate:"2",title:"Copa Própria"});
+  assert.equal(scoring.computeScore(pz,{placement:2,kills:3}).score,16);
+  // match point: meta gravada e reconhecida
+  const mp=await criarCom({formato:"matchpoint",modulo:"br",match_pontos:"80",title:"Copa Match Point"});
+  assert.equal(F.matchPointOf(mp),80);assert.equal(F.kindOf(mp),"matchpoint");
+  assert.ok(Number(mp.rounds)>=10,"match point não tem limite curto de quedas");
+  // mata-mata não tem tabela de pontos
+  const mm=await criarCom({formato:"chave",modulo:"svs",modo:"squad4",title:"Copa Chave"});
+  assert.notEqual(scoring.scoringRules(mm).placements[3],8,"a tabela do passo Pontuação não é aplicada no mata-mata");
+});
+
+test("cronograma: quedas de cada dia precisam somar o total (dono, 18 Dez 2026)",()=>{
+  const f=x=>new URLSearchParams(x);
+  const dias=[{s:"a"},{s:"b"}];
+  assert.deepEqual(C.quedasPorDia(f(""),dias,3,true),[2,1],"sem escolha divide igual");
+  assert.deepEqual(C.quedasPorDia(f("dia_quedas=1&dia_quedas=2"),dias,3,true),[1,2]);
+  assert.throws(()=>C.quedasPorDia(f("dia_quedas=2&dia_quedas=2"),dias,3,true),/somam 4/);
+  assert.throws(()=>C.quedasPorDia(f("dia_quedas=0&dia_quedas=3"),dias,3,true),/de 1 a 20/);
+  assert.throws(()=>C.quedasPorDia(f(""),[{},{},{}],2,true),/mais dias do que quedas/);
+  assert.deepEqual(C.quedasPorDia(f(""),dias,20,false),[10,10],"Match Point divide o limite");
+});
+
+test("campeonato anda sozinho: começa na hora, abre a queda do dia, espera o dia seguinte e encerra no fim",async()=>{
+  const eva="2222222222222227706",s=signIn(eva,"Eva Auto");pagarTaxa(eva);
+  const auto=require("../src/campeonato-auto");
+  const d1=futuro(3),d2=futuro(4),ms=x=>auto.msDe(x);
+  let r=await post("/criar",campos({title:"Copa Auto",dia:[d1,d2],dia_quedas:["2","2"]}),s);
+  assert.equal(r.status,400);assert.match(await r.text(),/somam 4/);
+  r=await post("/criar",campos({title:"Copa Auto",dia:[d1,d2],dia_quedas:["2","1"],auto_inicio:"0"}),s);
+  assert.equal(r.status,200);
+  const row=store.row("SELECT * FROM campeonato_jogador WHERE owner_id=?",eva),id=row.tournament_id;
+  assert.equal(row.auto_inicio,1,"quem cria pelo jogador sempre anda sozinho");
+  assert.deepEqual(store.all("SELECT scheduled_at s FROM round_settings WHERE tournament_id=? ORDER BY round_no",id).map(x=>x.s),[d1,d1,d2]);
+  assert.equal(auto.passo(id,ms(d1)+1000),"","rascunho não começa");
+  C.publicar(eva,id);
+  assert.equal(auto.passo(id,ms(d1)-60000),"","antes da hora nada muda");
+  assert.equal(auto.passo(id,ms(d1)+1000),"","sem time confirmado não começa");
+  const [a,b]=["5900000000000000001","5900000000000000002"].map((d,i)=>store.register({tournamentId:id,discordId:d,teamName:"Auto "+(i+1),captain:"Cap "+(i+1),players:"Cap "+(i+1)}).registration);
+  assert.equal(auto.passo(id,ms(d1)+1000),"iniciou,queda:1");
+  assert.equal(store.tournament(id).status,"closed");
+  assert.equal(auto.passo(id,ms(d1)+2000),"","a queda ao vivo espera o resultado");
+  // Só o dono lança; colocação faltando é recusada.
+  r=await post("/criar/queda",{id:String(id),round:"1",["pos_"+a.id]:"1",["pos_"+b.id]:"2"},sBia);
+  assert.equal(r.status,404);
+  r=await post("/criar/queda",{id:String(id),round:"1",["pos_"+a.id]:"1"},s);
+  assert.equal(r.status,422);assert.match(await r.text(),/Falta a colocação de Auto 2/);
+  r=await post("/criar/queda",{id:String(id),round:"1",["pos_"+a.id]:"1",["kills_"+a.id]:"5",["pos_"+b.id]:"2"},s);
+  assert.equal(r.status,302);assert.match(r.headers.get("location"),/queda=1/);
+  assert.equal(store.officialState(id).rounds.length,1);
+  assert.equal(auto.passo(id,ms(d1)+3000),"queda:2","mesmo dia: a próxima abre na hora");
+  C.lancarQueda(eva,id,new URLSearchParams({round:"2",["pos_"+a.id]:"2",["pos_"+b.id]:"1"}));
+  assert.equal(auto.passo(id,ms(d1)+4000),"","a queda do Dia 2 espera o horário dele");
+  assert.throws(()=>C.lancarQueda(eva,id,new URLSearchParams({round:"3",["pos_"+a.id]:"1",["pos_"+b.id]:"2"})),/ainda não começou/,"queda que não está ao vivo não é lançada");
+  assert.equal(auto.passo(id,ms(d2)+1000),"queda:3");
+  C.lancarQueda(eva,id,new URLSearchParams({round:"3",["pos_"+a.id]:"1",["pos_"+b.id]:"2"}));
+  assert.ok(store.officialState(id).published,"a última queda encerra e publica o pódio");
+  const page=await (await get("/criar/meu/"+id,s)).text();
+  assert.match(page,/Campeonato encerrado/);
+  assert.ok(!store.all(`SELECT c.tournament_id id FROM campeonato_jogador c JOIN tournaments t ON t.id=c.tournament_id
+    WHERE c.auto_inicio=1 AND t.status IN ('open','closed') AND NOT EXISTS(SELECT 1 FROM official_tournaments o WHERE o.tournament_id=t.id)`).some(x=>x.id===id),"encerrado sai da volta do relógio");
+});
+
+test("publicar depois do horário do Dia 1 adia todos os dias pelo mesmo tanto (rodada de segurança, 18 Dez 2026)",async()=>{
+  const ivo="2222222222222227707",s=signIn(ivo,"Ivo Tarde");pagarTaxa(ivo);
+  const d1=futuro(3),d2=futuro(4);
+  const r=await post("/criar",campos({title:"Copa Tarde",dia:[d1,d2],dia_quedas:["2","1"]}),s);
+  assert.equal(r.status,200);
+  const id=store.row("SELECT * FROM campeonato_jogador WHERE owner_id=?",ivo).tournament_id;
+  // Simula o dono publicando 2 h depois do horário que escolheu.
+  const atraso=Date.parse(store.tournament(id).starts_at)-(Date.now()-2*3600000);
+  const menos=x=>new Date(Date.parse(x+":00-03:00")-atraso-3*3600000).toISOString().slice(0,16);
+  store.run("UPDATE tournaments SET starts_at=? WHERE id=?",new Date(Date.now()-2*3600000).toISOString(),id);
+  for(const x of store.all("SELECT round_no,scheduled_at FROM round_settings WHERE tournament_id=?",id))
+    store.run("UPDATE round_settings SET scheduled_at=? WHERE tournament_id=? AND round_no=?",menos(x.scheduled_at),id,x.round_no);
+  const antes=store.all("SELECT scheduled_at s FROM round_settings WHERE tournament_id=? ORDER BY round_no",id).map(x=>Date.parse(x.s+":00-03:00"));
+  const out=C.publicar(ivo,id);
+  assert.ok(out.adiouMin>=120,"adiou pelo menos as 2 h de atraso");
+  const inicio=Date.parse(store.tournament(id).starts_at);
+  assert.ok(inicio>=Date.now()+9*60000,"Dia 1 fica para daqui a ~10 min");
+  const depois=store.all("SELECT scheduled_at s FROM round_settings WHERE tournament_id=? ORDER BY round_no",id).map(x=>Date.parse(x.s+":00-03:00"));
+  assert.deepEqual(depois.map((x,i)=>x-antes[i]),antes.map(()=>out.adiouMin*60000),"todos os dias andam o mesmo tanto");
 });

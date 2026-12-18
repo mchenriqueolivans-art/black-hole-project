@@ -13,8 +13,25 @@
  */
 const store=require("./store");
 
-const kindOf=t=>t&&t.category==="br-eliminatoria"?"eliminatoria":t&&t.category==="profissional"?"profissional":null;
 function rulesOf(t){try{const r=JSON.parse(t&&t.stage_rules||"{}");return r&&typeof r==="object"?r:{};}catch{return {};}}
+/*
+ * Match Point (dono, 18 Dez 2026): campeonato por quedas sem número fixo de quedas; vence quem chegar primeiro aos
+ * pontos (stage_rules.matchPoint). Na classificação, quem já chegou fica na frente, pela queda em que chegou
+ * (mais cedo primeiro) e, na mesma queda, por mais pontos; o resto segue pelos pontos.
+ */
+const matchPointOf=t=>{const n=Number(rulesOf(t).matchPoint);return Number.isInteger(n)&&n>0?n:0;};
+const kindOf=t=>t&&t.category==="br-eliminatoria"?"eliminatoria":t&&t.category==="profissional"?"profissional":t&&matchPointOf(t)?"matchpoint":null;
+/** Match Point: queda em que cada time chegou aos pontos (Map registration_id -> nº da queda). */
+function matchPointReached(t){
+  const alvo=matchPointOf(t),soma=new Map(),chegou=new Map();
+  if(!alvo)return chegou;
+  for(let r=1;r<=Number(t.rounds);r++)
+    for(const x of roundOrder(t.id,r)){
+      const v=(soma.get(x.registration_id)||0)+Number(x.score||0);soma.set(x.registration_id,v);
+      if(v>=alvo&&!chegou.has(x.registration_id))chegou.set(x.registration_id,r);
+    }
+  return chegou;
+}
 
 /** Confere e normaliza "8,4,2" (quantos passam depois de cada queda, menos a última). Vazio = metade. */
 function parseAdvance(text,rounds){
@@ -73,6 +90,14 @@ function finalists(t){
 function reorder(t,rows){
   const kind=kindOf(t);
   if(!kind)return rows;
+  if(kind==="matchpoint"){
+    const chegou=matchPointReached(t),pts=new Map(rows.map(r=>[r.registration_id,Number(r.points||0)]));
+    return [...rows].sort((a,b)=>{
+      const ra=chegou.get(a.registration_id),rb=chegou.get(b.registration_id);
+      if(ra&&rb)return ra-rb||(pts.get(b.registration_id)-pts.get(a.registration_id));
+      if(ra)return -1;if(rb)return 1;return 0;
+    });
+  }
   if(kind==="eliminatoria"){
     // Última queda jogada por cada time e a posição dele nela.
     const last=new Map(),pos=new Map();
@@ -96,4 +121,4 @@ function reorder(t,rows){
   return [...rows].sort((a,b2)=>at(a.registration_id)-at(b2.registration_id));
 }
 
-module.exports={kindOf,rulesOf,parseAdvance,advanceAfter,aliveIds,aliveTeams,groupDone,finalists,reorder,roundOrder};
+module.exports={kindOf,rulesOf,matchPointOf,matchPointReached,parseAdvance,advanceAfter,aliveIds,aliveTeams,groupDone,finalists,reorder,roundOrder};

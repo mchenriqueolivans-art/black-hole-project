@@ -30,6 +30,13 @@ function createSquadPages({send,redirect,errorPage}){
       if(!session){redirect(res,"/entrar?next=%2Flauncher%2Fsala");return true;}
       const ativa=require("../sala-ativa").salaAtiva(session.userId);
       if(!ativa){send(res,200,pages.semSalaPage(session));return true;}
+      // Troféu do launcher (dono, 18 Dez 2026): com o time confirmado e o campeonato já começado, abre direto a
+      // chave/painel do campeonato; a sala continua em "Minha sala" (?ver=sala).
+      if(u.searchParams.get("ver")!=="sala"){
+        const room=store.row("SELECT status FROM squad_rooms WHERE id=?",ativa.roomId),t=store.tournament(ativa.tournamentId);
+        const comecou=t&&(t.status==="closed"||Date.parse(t.starts_at)<=Date.now());
+        if(room&&room.status==="confirmed"&&comecou){redirect(res,"/torneio/"+Number(ativa.tournamentId)+"/chave");return true;}
+      }
       try{send(res,200,pages.roomPage(session,ativa.roomId,{lobby:true}));}
       catch(error){if(error.expose)send(res,200,pages.semSalaPage(session));else throw error;}
       return true;
@@ -45,7 +52,7 @@ function createSquadPages({send,redirect,errorPage}){
     if(m){
       const t=store.tournamentInGuild(Number(m[1]),config.guildId);
       if(!t||t.status==="draft"){errorPage(res,404,"Campeonato não publicado.");return true;}
-      send(res,200,pages.bracketPage(session,t,{canWatch:canWatch(t,session)||Boolean(session&&squads.activeRoomFor(session.userId,t.id)),demo:require("../cup-demo").isDemo(t.id,u)}));
+      send(res,200,pages.bracketPage(session,t,{canWatch:canWatch(t,session)||Boolean(session&&squads.activeRoomFor(session.userId,t.id)),demo:require("../cup-demo").isDemo(t.id,u),app:require("../launcher-gate").doApp(req)}));
       return true;
     }
     return false;

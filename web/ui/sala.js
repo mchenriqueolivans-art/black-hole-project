@@ -220,8 +220,8 @@
     if(data.filled<n){
       b.classList.add("is-progress");
       var bar=el("span","bh-sala-progress");var fill=el("i");fill.style.width=(data.filled/n*100)+"%";bar.appendChild(fill);
-      b.appendChild(bar);b.appendChild(el("b",null,data.filled+" de "+n));
-      b.appendChild(el("span","bh-sala-muted",data.room.status==="locked"?"· o campeonato começou: o time está travado":pend?"· "+pend+(pend===1?" convite esperando resposta":" convites esperando resposta")+" · quem aceitar primeiro entra":"· chame o seu squad pelo painel ao lado"));
+      b.appendChild(bar);b.appendChild(el("b",null,data.filled+"/"+n+(n===1?" titular":" titulares")));
+      b.appendChild(el("span","bh-sala-muted",data.room.status==="locked"?"· o campeonato começou: o time está travado":pend?"· "+pend+(pend===1?" convite esperando resposta":" convites esperando resposta")+" · quem aceitar primeiro entra":data.me.captain?"· clique numa vaga livre para chamar o seu squad":"· copie o código e mande para o seu squad"));
       return;
     }
     if(!data.room.prize_mode){b.classList.add("is-progress");b.appendChild(el("b",null,"Squad completo!"));b.appendChild(el("span","bh-sala-muted",data.me.captain?"· agora escolha como dividir o prêmio":"· esperando o capitão escolher a divisão do prêmio"));return;}
@@ -259,8 +259,14 @@
     }
     return box;
   }
+  var slotsKey="";
   function renderSlots(){
-    var box=ui.slots;box.textContent="";
+    var box=ui.slots;
+    // Otimização (dono, 18 Dez 2026): a sala recarrega a cada 2 s; as vagas só são refeitas quando mudam
+    // (sem refazer as fotos e sem piscar).
+    var key=JSON.stringify([data.slots,data.pending,data.room.status,data.room.prize_mode,data.me.id,data.me.captain,data.me.hidra,data.me.hidra_ready,data.checkin&&data.checkin.phase,data.tournament.fee_cents]);
+    if(key===slotsKey&&box.firstChild)return;
+    slotsKey=key;box.textContent="";
     var waiting=data.pending.slice();
     data.slots.forEach(function(s,i){
       var m=s.member;
@@ -268,6 +274,9 @@
       if(!m){
         var w=!s.reserve&&waiting.length?waiting.shift():null;
         card.classList.add(w?"is-waiting":"is-empty");
+        // Sala de espera (dono, 18 Dez 2026): a próxima vaga de titular fica em destaque; a reserva é opcional.
+        if(!w&&!s.reserve&&!box.querySelector(".is-next"))card.classList.add("is-next");
+        if(!w&&s.reserve)card.appendChild(el("span","bh-sala-opt","Opcional"));
         var ring=el("span","bh-sala-ring",w?"⏳":"+");card.appendChild(ring);
         card.appendChild(el("b","bh-sala-slot-name",w?"Aguardando":s.label));
         // Vaga livre com a sala montando o time: o quadrado inteiro convida (dono, 2026-12-03).
@@ -287,13 +296,21 @@
       card.appendChild(el("span","bh-sala-role",m.captain?"Capitão 👑":s.reserve?"Reserva":"Titular"));
       if(m.id===data.me.id)card.appendChild(el("span","bh-sala-you","Você"));
       if(data.me.captain&&!m.captain&&!m.paid&&data.room.status==="open"){
-        var x=el("button","bh-sala-kick","×");x.type="button";x.setAttribute("aria-label","Remover "+m.name);
+        var x=el("button","bh-sala-kick","×");x.type="button";x.setAttribute("aria-label","Tirar "+m.name+" do time");x.title="Tirar do time";
         x.addEventListener("click",function(){ask("Remover "+m.name+" da sala?",{title:"Remover jogador",ok:"Remover"}).then(function(yes){if(yes)api("POST","/api/salas/"+roomId+"/remover",{id:m.id}).then(load).then(loadList).catch(fail);});});
         card.appendChild(x);
       }
+      var lobby=root.classList.contains("is-lobby");
+      if(lobby&&m.photo){
+        // Foto competitiva do perfil como arte do cartão (já chega reduzida a 512 px no envio).
+        var art=el("img","bh-lob-art");art.src=m.photo;art.alt="";art.decoding="async";art.width=270;art.height=520;
+        card.classList.add("has-art");card.appendChild(art);
+      }
+      if(lobby&&m.nivel)card.appendChild(el("span","bh-lob-lvl",String(m.nivel)));
       card.appendChild(face(m,"bh-sala-face"));
+      if(lobby){var rd=el("span","bh-lob-ready","Pronto");card.appendChild(rd);}
       card.appendChild(el("b","bh-sala-slot-name",m.name));
-      var tags=el("span","bh-sala-tags");tags.appendChild(tag("✓ Aceitou","ok"));
+      var tags=el("span","bh-sala-tags");if(!lobby)tags.appendChild(tag("✓ Aceitou","ok"));
       if(!s.reserve&&data.tournament.fee_cents>0&&data.room.prize_mode)tags.appendChild(m.paid?tag("✓ Pagou","ok"):tag("⏳ "+money(m.owes),"wait"));
       // Confirmar presença (dono, 2026-12-10): com a janela aberta, cada titular mostra se já confirmou.
       if(!s.reserve&&data.checkin&&data.checkin.phase!=="soon")tags.appendChild(m.checkin||data.checkin.phase==="done"?tag("✓ Presente","ok"):tag("Falta confirmar","wait"));
@@ -404,7 +421,7 @@
     var b;
     if(data.no_show){b=btn("Fora da chave","bh-sala-go");b.disabled=true;c.appendChild(b);return;}
     if(data.room.status==="confirmed"){b=el("a","bh-btn bh-sala-go",root.classList.contains("is-lobby")?"ABRIR CAMPEONATO":"Ver a chave →");b.href="/torneio/"+t.id+"/chave";c.appendChild(b);return;}
-    if(data.filled<t.titulares){b=btn("Faltam "+(t.titulares-data.filled)+(t.titulares-data.filled===1?" titular":" titulares"),"bh-sala-go");b.disabled=true;}
+    if(data.filled<t.titulares){b=btn(t.titulares-data.filled===1?"Falta 1 titular":"Faltam "+(t.titulares-data.filled)+" titulares","bh-sala-go");b.disabled=true;}
     else if(!data.room.prize_mode){b=btn(cap?"Escolher a divisão do prêmio":"Esperando o capitão escolher o prêmio","bh-sala-go");if(cap)b.addEventListener("click",openPrize);else b.disabled=true;}
     else if(!t.fee_cents){b=btn(cap?"Confirmar inscrição":"Esperando o capitão confirmar","bh-sala-go");if(cap)b.addEventListener("click",function(){b.disabled=true;api("POST","/api/salas/"+roomId+"/confirmar").then(load).catch(function(e){b.disabled=false;fail(e);});});else b.disabled=true;}
     else if(data.me.reserve){b=btn("Reserva não paga a inscrição","bh-sala-go");b.disabled=true;}
@@ -786,7 +803,9 @@
   if(copy)copy.addEventListener("click",function(){
     var code=copy.getAttribute("data-sala-copy");
     // O código nunca aparece na tela (streamer em live): só vai para a área de transferência.
-    var done=function(){toast("Código copiado! Cole para o seu squad entrar pelo “Tenho código”.");};
+    var done=function(){toast("Código copiado! Cole para o seu squad entrar pelo “Tenho código”.");
+      clearTimeout(copy._t);copy.classList.add("is-ok");copy.textContent="Copiado!";
+      copy._t=setTimeout(function(){copy.classList.remove("is-ok");copy.textContent="⧉";},1800);};
     var fail=function(){toast("Não deu para copiar. Tente de novo.");};
     if(navigator.clipboard)navigator.clipboard.writeText(code).then(done,fail);else fail();
   });

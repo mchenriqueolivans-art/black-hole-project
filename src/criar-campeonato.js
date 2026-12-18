@@ -39,43 +39,76 @@ const MODOS=Object.freeze([
 ]);
 const modoPorId=id=>MODOS.find(m=>m.id===id)||null;
 
-// ---- formatos explicados para quem nunca montou um campeonato ----------------------------------------------
+// ---- formatos (dono, 18 Dez 2026) ----------------------------------------------------------------------
 /*
- * Cada formato aponta para um tipo que já existe no jogo (tournament-types) e traz um texto simples, em 3 linhas.
- * "rounds" é o número de quedas padrão (só vale em Por quedas); "solo" trava o modo em Solo (duelo 1x1).
+ * O passo 2 abre com o modo: Squad vs Squad (confronto direto, 2x2 a 5x5) ou Battle Royale (todos na mesma
+ * partida). Depois vem o estilo. Cada estilo aponta para um tipo que já existe no jogo (tournament-types) e diz
+ * em que modo aparece (mods) e em que estilo de jogo existe (generos): "por quedas" só existe em battle royale.
+ * As funções do battle royale (Partida Única, Série por Pontos, Liga) aparecem também no Squad vs Squad.
+ * "rounds" = quedas/rodadas padrão (só vale com quedas:true); "solo" trava em 1x1; "exemplo" vai no painel.
  */
-const FORMATOS_BR=Object.freeze([
-  {id:"vence",nome:"Quem vencer, venceu",categoria:"quedas",chave:"quedas",rounds:1,
-    resumo:"Uma partida só. Quem ganhar é o campeão.",
-    como:["Todo mundo joga a mesma partida.","O primeiro lugar da partida leva o campeonato.","É o jeito mais simples de começar."]},
-  {id:"pontos",nome:"Por pontuação",categoria:"quedas",chave:"quedas",rounds:3,quedas:true,
-    resumo:"Várias partidas somando pontos. Quem somar mais, vence.",
-    como:["Cada partida (queda) dá pontos pela colocação e pelos abates.","Os pontos de todas as quedas se somam.","Quem terminar com mais pontos é o campeão."]},
-  {id:"eliminacao",nome:"Os piores saem a cada queda",categoria:"br-eliminatoria",chave:"quedas",rounds:3,quedas:true,
-    resumo:"A cada queda os últimos colocados são eliminados.",
-    como:["Todos começam na mesma sala.","Depois de cada queda, os piores saem.","Os melhores seguem até a final."]},
-  {id:"chave",nome:"Mata-mata de squads",categoria:"eliminatoria",chave:"mata-mata",rounds:1,
+const FORMATOS=Object.freeze([
+  {id:"vence",nome:"Partida Única",categoria:"quedas",chave:"quedas",rounds:1,mods:["br","svs"],generos:["br"],
+    resumo:"Uma partida decide o título.",
+    como:["Todos os inscritos jogam a mesma partida.","O 1º colocado é o campeão.","Ideal para eventos rápidos."],
+    exemplo:"16 squads na mesma sala: quem terminar em 1º leva."},
+  {id:"pontos",nome:"Série por Pontos",categoria:"quedas",chave:"quedas",rounds:3,quedas:true,mods:["br","svs"],generos:["br"],
+    resumo:"Várias quedas somando colocação e abates.",
+    como:["Cada queda vale pontos por colocação e abates.","Os pontos de todas as quedas se somam.","Maior pontuação no fim é campeã."],
+    exemplo:"3 quedas: a soma dos pontos define o pódio."},
+  {id:"eliminacao",nome:"Eliminação por Queda",categoria:"br-eliminatoria",chave:"quedas",rounds:3,quedas:true,mods:["br"],generos:["br"],
+    resumo:"A cada queda, os últimos colocados saem.",
+    como:["Todos começam na mesma sala.","Depois de cada queda, os piores são eliminados.","Os melhores disputam a final."],
+    exemplo:"16 squads → 8 → 4 na final."},
+  {id:"matchpoint",nome:"Match Point",categoria:"quedas",chave:"quedas",rounds:20,matchpoint:true,mods:["br"],generos:["br"],
+    resumo:"Vence quem chegar primeiro aos pontos.",
+    como:["Não tem número fixo de quedas.","As quedas vão somando pontos.","Quem chegar primeiro à meta é o campeão."],
+    exemplo:"Meta de 80 pontos: o primeiro squad a chegar leva o título."},
+  {id:"chave",nome:"Eliminação Direta",categoria:"eliminatoria",chave:"mata-mata",rounds:1,mods:["svs"],generos:["br","fps"],
     resumo:"Chave de confrontos: quem perde, sai.",
-    como:["Os times se enfrentam em duplas de confronto.","Quem perde está fora, quem ganha avança.","O último time de pé é o campeão."]},
-  {id:"liga",nome:"Liga, pontos corridos",categoria:"liga",chave:null,rounds:4,quedas:true,
-    resumo:"Vários jogos ao longo dos dias. Vitória vale ponto.",
-    como:["Cada dia tem um jogo, por vários dias.","Cada resultado soma pontos na tabela.","Quem estiver no topo no fim é o campeão."]}
-]);
-const FORMATOS_FPS=Object.freeze([
-  {id:"chave",nome:"Mata-mata em chave",categoria:"eliminatoria",chave:"mata-mata",rounds:1,
-    resumo:"Times se enfrentam em chave: quem perde, sai.",
-    como:["Cada confronto é um time contra outro (4x4 ou 5x5).","Quem perde está fora, quem ganha avança.","O último time de pé é o campeão."]},
-  {id:"duelo",nome:"Duelo 1x1",categoria:"duelo",chave:"mata-mata",rounds:1,solo:true,
+    como:["Os times se enfrentam um contra um na chave.","Quem perde está fora, quem vence avança.","O último invicto é o campeão."],
+    exemplo:"8 times: quartas, semifinal e final."},
+  {id:"liga",nome:"Liga · Pontos Corridos",categoria:"liga",chave:null,rounds:4,quedas:true,mods:["svs","br"],generos:["br","fps"],
+    resumo:"Rodadas ao longo dos dias, com tabela.",
+    como:["Uma rodada por dia, por vários dias.","Cada resultado soma pontos na tabela.","Quem liderar no fim é o campeão."],
+    exemplo:"4 rodadas: o líder da tabela vence."},
+  {id:"relampago",nome:"Copa Relâmpago",categoria:"relampago",chave:"mata-mata",rounds:1,mods:["svs"],generos:["br","fps"],
+    resumo:"Inscrição, chave e final no mesmo dia.",
+    como:["Inscrições rápidas.","Todos os confrontos acontecem no mesmo dia.","Ótimo para movimentar a comunidade."],
+    exemplo:"Abre às 19h, final antes da meia-noite."},
+  {id:"duelo",nome:"Duelo 1x1",categoria:"duelo",chave:"mata-mata",rounds:1,solo:true,mods:["svs"],generos:["fps"],
     resumo:"Jogador contra jogador. Só a mira decide.",
-    como:["Cada confronto é um contra um.","Quem perde sai da chave.","O último jogador é o campeão."]},
-  {id:"relampago",nome:"Relâmpago, tudo no mesmo dia",categoria:"relampago",chave:null,rounds:1,
-    resumo:"Abre, joga e fecha no mesmo dia.",
-    como:["Inscrição rápida.","Todos os confrontos acontecem no mesmo dia.","Ótimo para testar com a galera."]},
-  {id:"liga",nome:"Liga, todos contra todos",categoria:"liga",chave:null,rounds:4,quedas:true,
-    resumo:"Um confronto por dia, vitória vale ponto.",
-    como:["Cada time enfrenta os outros ao longo dos dias.","Vitória soma pontos na tabela.","Quem somar mais leva."]}
+    como:["Cada confronto é um contra um.","Quem perde sai da chave.","O último jogador é o campeão."],
+    exemplo:"16 jogadores → 8 → 4 → 2 → campeão."}
 ]);
-const formatosDe=gameId=>types.genreOf(gameId)==="fps"?FORMATOS_FPS:FORMATOS_BR;
+const MODULOS=Object.freeze(["svs","br"]);
+/*
+ * Pontuação das quedas (dono, 18 Dez 2026): passo próprio depois do Formato. "ff" é o padrão (tabela da LBFF/FFWS:
+ * 12-9-8-7-6-5-4-3-2-1, 11º em diante 0, +1 por abate). Grava em tournaments.scoring_rules/kills_multiplier, que o
+ * motor de pontos (src/scoring.js) já usa. Só vale para estilos por quedas; mata-mata não tem pontuação.
+ */
+const TABELA_FF=Object.freeze({1:12,2:9,3:8,4:7,5:6,6:5,7:4,8:3,9:2,10:1});
+const PONTUACOES=Object.freeze([
+  {id:"ff",nome:"Padrão Black Hole",resumo:"Pontos por colocação + 1 ponto por abate.",tabela:TABELA_FF,abate:1},
+  {id:"colocacao",nome:"Só colocação",resumo:"Só a posição conta. Abate não vale ponto.",tabela:TABELA_FF,abate:0},
+  {id:"kill",nome:"Kill Race",resumo:"Só abates contam: 1 ponto por abate.",tabela:{1:0},abate:1},
+  {id:"personalizada",nome:"Personalizada",resumo:"Você define os pontos de cada posição e do abate.",tabela:null,abate:null}
+]);
+const pontuacaoPorId=id=>PONTUACOES.find(p=>p.id===id)||null;
+function lerPontuacao(form){
+  const p=pontuacaoPorId(String(form.get("pontuacao")||"ff"));
+  if(!p)fail("Escolha a pontuação.");
+  if(p.id!=="personalizada")return {id:p.id,tabela:p.tabela,abate:p.abate};
+  const scoring=require("./scoring");
+  let tabela;
+  try{tabela=scoring.parsePlacement(String(form.get("tabela")||""));}catch(e){fail("Pontuação personalizada: "+e.message);}
+  const abate=Number(form.get("pontos_abate")||"0");
+  if(!Number.isInteger(abate)||abate<0||abate>100)fail("Pontos por abate: de 0 a 100.");
+  return {id:p.id,tabela,abate};
+}
+const formatosDe=gameId=>FORMATOS.filter(f=>f.generos.includes(types.genreOf(gameId)));
+const FORMATOS_BR=Object.freeze(FORMATOS.filter(f=>f.generos.includes("br")));
+const FORMATOS_FPS=Object.freeze(FORMATOS.filter(f=>f.generos.includes("fps")));
 const formatoPorId=(gameId,id)=>formatosDe(gameId).find(f=>f.id===id)||null;
 
 // ---- crédito de R$ 1,00 -----------------------------------------------------------------------------
@@ -113,6 +146,25 @@ function lerDias(form,agora=Date.now()){
   return out;
 }
 
+/**
+ * Quedas de cada dia (dono, 18 Dez 2026). `escolhe`: o organizador diz quantas quedas tem cada dia e a soma
+ * precisa bater com o total. Sem escolha (Match Point, ou formulário antigo), divide igual: os primeiros dias
+ * ficam com a sobra.
+ */
+function quedasPorDia(form,dias,rounds,escolhe){
+  const n=dias.length;
+  const raw=form.getAll("dia_quedas").map(x=>String(x).trim());
+  if(escolhe&&n>rounds)fail("Tem mais dias do que quedas: tire um dia ou aumente as quedas.");
+  if(escolhe&&n>1&&raw.length===n&&raw.every(Boolean)){
+    const q=raw.map(Number);
+    if(q.some(x=>!Number.isInteger(x)||x<1||x>20))fail("Quedas por dia: de 1 a 20 em cada dia.");
+    const soma=q.reduce((a,b)=>a+b,0);
+    if(soma!==rounds)fail("As quedas dos dias somam "+soma+", mas o campeonato tem "+rounds+". Ajuste no cronograma.");
+    return q;
+  }
+  return dias.map((_,i)=>Math.floor(rounds/n)+(i<rounds%n?1:0));
+}
+
 function reais(v){
   const s=String(v==null||v===""?"0":v).replace(",",".");
   if(!/^\d+(?:\.\d{1,2})?$/.test(s))fail("Valor da inscrição inválido. Use reais com até 2 casas decimais.");
@@ -131,19 +183,34 @@ function validar(form,agora=Date.now()){
   const modo=modoPorId(String(form.get("modo")||""));
   if(!modo)fail("Escolha se é Solo, Duo, Trio ou Squad.");
   if(formato.solo&&modo.id!=="solo")fail(formato.nome+" é só Solo (1x1).");
+  // Modo do passo 2 (Squad vs Squad ou Battle Royale). Sem o campo (formulário antigo), vale o do estilo.
+  const modulo=String(form.get("modulo")||"");
+  if(modulo){
+    if(!MODULOS.includes(modulo))fail("Escolha Squad vs Squad ou Battle Royale.");
+    if(!formato.mods.includes(modulo))fail(formato.nome+" não existe em "+(modulo==="svs"?"Squad vs Squad":"Battle Royale")+".");
+    if(modulo==="svs"&&!formato.solo&&modo.size<2)fail("Squad vs Squad é de 2x2 a 5x5.");
+  }
   const capacity=Number(form.get("capacity"));
   if(!Number.isInteger(capacity)||capacity<2||capacity>MAX_VAGAS)fail("Vagas: escolha de 2 a "+MAX_VAGAS+".");
-  let rounds=formato.rounds;
+  let rounds=formato.rounds,matchPoint=0;
+  if(formato.matchpoint){
+    matchPoint=Number(form.get("match_pontos")||"80");
+    if(!Number.isInteger(matchPoint)||matchPoint<10||matchPoint>1000)fail("Match Point: a meta vai de 10 a 1000 pontos.");
+  }
   if(formato.quedas){
     rounds=Number(form.get("rounds")||formato.rounds);
     if(!Number.isInteger(rounds)||rounds<1||rounds>20)fail("Quedas: escolha de 1 a 20.");
   }
   const banner=limpa(form.get("banner"),1000);
   if(banner&&!/^https:\/\//i.test(banner))fail("O banner precisa ser um link HTTPS.");
-  const chave=formato.chave||(types.genreOf(gameId)==="fps"?"mata-mata":"quedas");
+  const chave=formato.chave||(types.genreOf(gameId)==="fps"||modulo==="svs"?"mata-mata":"quedas");
   const bad=types.checkFor(gameId,formato.categoria,chave);
   if(bad)fail(bad);
+  const pontuacao=chave==="quedas"?lerPontuacao(form):null;
+  // Premiação (dono, 18 Dez 2026): o 1º lugar é obrigatório; 2º, 3º e MVP ficam "A definir" se vazios.
+  if(!limpa(form.get("first"),90))fail("Você esqueceu de preencher a premiação do 1º lugar.");
   const dias=lerDias(form,agora);
+  const quedasDia=chave==="quedas"?quedasPorDia(form,dias,rounds,!formato.matchpoint):null;
   const anticheat=String(form.get("anticheat")||"sem")==="com";
   const pctRaw=String(form.get("organizador_pct")||"0").trim();
   if(!/^\d{1,3}$/.test(pctRaw)||Number(pctRaw)>100)fail("A porcentagem do organizador vai de 0 a 100.");
@@ -155,7 +222,8 @@ function validar(form,agora=Date.now()){
       feeCents:reais(form.get("fee")),rounds,vehicle:"Livre",
       first:premio(form.get("first")),second:premio(form.get("second")),third:premio(form.get("third")),mvp:premio(form.get("mvp")),
       banner:banner||null,format:chave,category:formato.categoria,exclusiveTier:""},
-    extra:{organizadorPct:Number(pctRaw),formato:formato.id,dias:dias.map(d=>d.s),autoInicio:form.get("auto_inicio")==="0"?0:1,anticheat,resultado,apiUrl:resultado==="api"?apiUrl:""}
+    regras:{pontuacao,matchPoint},
+    extra:{organizadorPct:Number(pctRaw),formato:formato.id,dias:dias.map(d=>d.s),quedasDia,autoInicio:1,anticheat,resultado,apiUrl:resultado==="api"?apiUrl:""}
   };
 }
 
@@ -174,6 +242,14 @@ function criar(userId,form,{acesso=null,agora=Date.now()}={}){
     const order=creditoLivre(userId);
     if(!order)fail("Falta pagar a taxa de R$ 1,00 para criar o campeonato.",402);
     t=store.createTournament({...v.tournament,ownerId:String(userId)});
+    if(v.regras.pontuacao)store.run("UPDATE tournaments SET kills_multiplier=?,scoring_rules=? WHERE id=?",v.regras.pontuacao.abate,JSON.stringify(v.regras.pontuacao.tabela),t.id);
+    if(v.regras.matchPoint)store.run("UPDATE tournaments SET stage_rules=? WHERE id=?",JSON.stringify({matchPoint:v.regras.matchPoint}),t.id);
+    // Cada queda nasce com o horário do dia dela: é o que o modo automático usa para abrir a queda da vez.
+    if(v.extra.quedasDia){
+      let n=0;
+      v.extra.quedasDia.forEach((q,i)=>{for(let k=0;k<q&&n<Number(t.rounds);k++){n++;
+        store.run("INSERT INTO round_settings(tournament_id,round_no,label,map_name,status,scheduled_at) VALUES(?,?,?,?,'scheduled',?)",t.id,n,"Queda "+n,"Livre",v.extra.dias[i]);}});
+    }
     if(v.extra.anticheat)sala=require("./hidra-painel").criarSala(userId,v.tournament.title,agora);
     let keyId=null;
     if(v.extra.resultado==="api"){
@@ -204,7 +280,23 @@ function publicar(userId,id){
   const t=meu(userId,id);
   if(!t)fail("Campeonato não encontrado.",404);
   if(t.status!=="draft")fail("Este campeonato já foi publicado.");
-  return store.updateStatus(Number(id),"open",String(userId));
+  // Publicou depois do horário do Dia 1 (ou em cima): sem isso o primeiro time confirmado já daria a largada.
+  // Empurra o Dia 1 para daqui a 10 min e os outros dias pelo mesmo tanto (dono escolhe o resto do jeito que estava).
+  const agora=Date.now(),inicio=Date.parse(t.starts_at),minimo=agora+10*60000;
+  let adiouMin=0;
+  if(Number.isFinite(inicio)&&inicio<minimo){
+    const delta=Math.ceil((minimo-inicio)/60000)*60000;adiouMin=delta/60000;
+    const brt=ms=>new Date(ms-3*3600000).toISOString().slice(0,16);
+    store.tx(()=>{
+      store.run("UPDATE tournaments SET starts_at=? WHERE id=?",new Date(inicio+delta).toISOString(),Number(id));
+      for(const r of store.all("SELECT round_no,scheduled_at FROM round_settings WHERE tournament_id=?",Number(id))){
+        const ms=Date.parse(String(r.scheduled_at||"")+":00-03:00");
+        if(Number.isFinite(ms))store.run("UPDATE round_settings SET scheduled_at=? WHERE tournament_id=? AND round_no=?",brt(ms+delta),Number(id),r.round_no);
+      }
+    });
+  }
+  const out=store.updateStatus(Number(id),"open",String(userId));
+  return adiouMin?Object.assign({},out,{adiouMin}):out;
 }
 /** Gera outra chave (a anterior deixa de valer). Só o dono, só em campeonato no modo API. */
 function girarToken(userId,id){
@@ -228,5 +320,38 @@ function envios(tournamentId,limit=20){
     Number(tournamentId),Math.max(1,Math.min(100,Number(limit)||20)));
 }
 
-module.exports={SLUG,MODOS,modoPorId,formatosDe,formatoPorId,FORMATOS_BR,FORMATOS_FPS,MAX_DIAS,MAX_VAGAS,CriarError,
-  creditoLivre,produto,validar,criar,meus,meu,publicar,girarToken,envios};
+// ---- painel do organizador: queda da vez e lançamento rápido (modo manual) ---------------------------------
+/** Situação das quedas para a página do campeonato: dias, queda da vez e times que jogam. */
+function quedas(t){
+  const F=require("./formatos");
+  const full=store.tournament(Number(t.id));
+  const lista=store.roundsForTournament(full.id);
+  const off=store.officialState(full.id);
+  const done=new Set(off.rounds.map(r=>r.round_no));
+  let next=1;while(done.has(next)&&next<=full.rounds)next++;
+  const vez=next<=full.rounds?lista[next-1]:null;
+  return {status:full.status,total:Number(full.rounds),feitas:done.size,feitasNos:[...done],lista,vez,
+    times:vez&&full.status==="closed"&&full.format!=="mata-mata"?F.aliveTeams(full,next):[],
+    encerrado:Boolean(off.published)};
+}
+/** Lançamento rápido do organizador: colocação e abates de cada time da queda da vez, de uma vez só. */
+function lancarQueda(userId,id,form){
+  const t=meu(userId,id);
+  if(!t)fail("Campeonato não encontrado.",404);
+  if(t.status!=="closed")fail("A queda só pode ser lançada depois que o campeonato começa.");
+  const s=quedas(t);
+  if(!s.vez||s.encerrado)fail("Todas as quedas já foram lançadas.");
+  if(Number(form.get("round"))!==s.vez.round_no)fail("A queda da vez mudou. Abra a página de novo.");
+  if(s.vez.status!=="live")fail("A Queda "+s.vez.round_no+" ainda não começou: ela abre sozinha no horário do dia dela.");
+  const rows=s.times.map(x=>({registrationId:x.id,placement:String(form.get("pos_"+x.id)||"").trim(),kills:String(form.get("kills_"+x.id)||"").trim()||"0"}));
+  const falta=rows.find(r=>!r.placement);
+  if(falta)fail("Falta a colocação de "+((s.times.find(x=>x.id===falta.registrationId)||{}).team_name||"um time")+".");
+  try{store.saveRound(Number(id),s.vez.round_no,rows,"jogador:"+userId);}
+  catch(error){fail(String(error&&error.message||"Não foi possível lançar a queda.").slice(0,200));}
+  // Na hora: abre a próxima queda (ou encerra) sem esperar a volta do relógio.
+  try{require("./campeonato-auto").passo(Number(id));}catch{/* o relógio faz na próxima volta */}
+  return s.vez.round_no;
+}
+
+module.exports={SLUG,MODOS,modoPorId,formatosDe,formatoPorId,FORMATOS,MODULOS,PONTUACOES,TABELA_FF,FORMATOS_BR,FORMATOS_FPS,MAX_DIAS,MAX_VAGAS,CriarError,
+  creditoLivre,produto,validar,criar,meus,meu,publicar,girarToken,envios,quedas,lancarQueda,quedasPorDia};

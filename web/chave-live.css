@@ -61,7 +61,8 @@
 .bh-live-nav a:not(.is-room):not(.is-back)+a.is-back{margin-left:auto}
 /* Com o script, só a aba escolhida aparece; sem ele, todas aparecem em sequência. */
 .bh-live-sections[data-tab] .bh-live-section{display:none}
-.bh-live-sections[data-tab="quedas"] #quedas,.bh-live-sections[data-tab="cronograma"] #cronograma,.bh-live-sections[data-tab="premiacao"] #premiacao,.bh-live-sections[data-tab="times"] #times{display:block}
+.bh-live-sections[data-tab="quedas"] #quedas,.bh-live-sections[data-tab="cronograma"] #cronograma,.bh-live-sections[data-tab="premiacao"] #premiacao,.bh-live-sections[data-tab="times"] #times,
+.bh-live-sections[data-tab="painel"] #painel{display:block}
 .bh-live-nav a[aria-current="page"]{color:#fff;border-color:#ff4655}
 /* Banner do troféu: o desenho fica à direita, o texto à esquerda; título menor (dono, 12 Dez). */
 .bh-ch--live .bh-live-hero{height:clamp(360px,32vw,600px);background:#050507}

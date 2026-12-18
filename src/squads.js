@@ -26,6 +26,21 @@ const INVITE_MS=15*1000;
 const COOLDOWN_MS=30*1000;
 const CODE_ALPHABET="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ID=/^\d{16,22}$/;
+// Sala de espera (dono, 18 Dez 2026): foto competitiva do perfil (por jogo) e nível no cartão.
+// O nível custa caro (painel de missões inteiro), então fica guardado 60 s, com teto de 500 pessoas.
+const NIVEL_MS=60*1000,NIVEL_MAX=500,nivelCache=new Map();
+function nivelDe(id){
+  const hit=nivelCache.get(id),now=Date.now();
+  if(hit&&now-hit.at<NIVEL_MS)return hit.n;
+  let n=1;try{n=require("./missions").nivelAtual(id)||1;}catch{n=1;}
+  nivelCache.delete(id);nivelCache.set(id,{n,at:now});
+  if(nivelCache.size>NIVEL_MAX)nivelCache.delete(nivelCache.keys().next().value);
+  return n;
+}
+function fotoDe(id,gameId){
+  const r=store.row("SELECT photo_url FROM player_profiles WHERE discord_id=? AND game_id=?",String(id),String(gameId));
+  return require("./player-profile-uploads").localPlayerPhoto(r&&r.photo_url)||null;
+}
 const fail=(message,status=400)=>{const error=new Error(message);error.expose=true;error.status=status;throw error;};
 const sqlTime=s=>s?Date.parse(String(s).replace(" ","T")+"Z"):0;
 
@@ -770,6 +785,7 @@ function view(me,roomId,session=null,now=Date.now()){
       member:m?{...social.person(m.discord_id,t.game_id),captain:m.discord_id===r.captain_id,paid:Boolean(m.paid_at),
         owes:reserve?0:(owed.get(m.discord_id)||0),prize:reserve?null:split.perPlayer(m.discord_id),prize_pct:reserve?0:split.pct(m.discord_id),
         checkin:Boolean(m.checkin_at),
+        photo:fotoDe(m.discord_id,t.game_id),nivel:nivelDe(String(m.discord_id)),
         ...(started?{hidra_on:hidraOn(m.discord_id)}:{})}:null});
   }
   const pending=store.all("SELECT id,to_id,expires_at FROM squad_invites WHERE room_id=? AND status='pending' ORDER BY id",r.id)

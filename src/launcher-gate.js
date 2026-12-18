@@ -257,4 +257,6 @@ async function handle(req,res,u){
   return true;
 }
 
-module.exports={handle,INSTALADORES,versoes,soNoLauncher,_test:{assinar,doLauncher,ligado,usados,marcaApp,marcaValida}};
+/** Pedido feito de dentro do launcher (cookie bh_app válido). Só muda o visual; não dá acesso a nada. */
+function doApp(req){try{return marcaValida(cookies(req)[APP_COOKIE]);}catch{return false;}}
+module.exports={handle,INSTALADORES,versoes,soNoLauncher,doApp,_test:{assinar,doLauncher,ligado,usados,marcaApp,marcaValida}};
