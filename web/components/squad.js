@@ -36,9 +36,10 @@ function avatarHtml(p,cls="bh-sala-av"){
 function newRoomPage(session,t){
   const game=games.findGame(t.game_id);
   const saved=squads.savedTeam(session.userId,t.game_id);
+  const doGuilda=squads.guildTeamsFor(session.userId,t.game_id);
   const art=game?assetUrl(GAME_ART(game.id)):"";
   const card=(kind,icon,title,text,inner,on=false)=>`<form class="bh-sn-card${on?" is-on":""}${game&&ENTRY_ART.has(game.id)?" has-photo":""}" data-kind="${kind}" data-sn-form="${kind}">
-    ${game?`<img class="bh-sn-art" src="${h(assetUrl(entryArt(game.id,kind)))}" alt="" aria-hidden="true">`:""}
+    ${game?`<img class="bh-sn-art" src="${h(assetUrl(entryArt(game.id,kind==="guilda"?"salvo":kind)))}" alt="" aria-hidden="true">`:""}
     <span class="bh-sn-icon" aria-hidden="true">${icon}</span>
     <strong class="bh-sn-title">${h(title)}</strong>
     <span class="bh-sn-text">${h(text)}</span>
@@ -52,10 +53,14 @@ function newRoomPage(session,t){
       <nav class="bh-ga-crumb" aria-label="Você está em"><a href="/campeonatos">Campeonatos</a> <span aria-hidden="true">/</span> <a href="/jogo/${h(t.game_id)}">${h(game?game.name:"Jogo")}</a> <span aria-hidden="true">/</span> Inscrição</nav>
       <header class="bh-sn-head">${formatTag(t)}<h1>Como você vai entrar?</h1><p>${h(t.title)} · ${h(cupLine(t))}</p></header>
       <div class="bh-sn-grid">
-        ${card("criar","+","Criar sala","Você é o capitão. Abre a sala e chama o time.",`<label class="bh-visually-hidden" for="sn-nome">Nome do time</label>
+        ${card("criar","+","Criar um time","Você é o capitão. Dá o nome e chama o time.",`<label class="bh-visually-hidden" for="sn-nome">Nome do time</label>
           <input class="bh-sn-input" id="sn-nome" name="nome" maxlength="32" placeholder="Nome do time" autocomplete="off">
-          <button class="bh-btn" type="submit">Abrir sala</button>`,true)}
-        ${card("salvo","↺","Time salvo",saved?"Os jogadores do seu último time recebem o convite na hora.":"Você ainda não tem time salvo neste jogo.",savedInner)}
+          <button class="bh-btn" type="submit">Criar time</button>`,true)}
+        ${card("guilda","⛨","Usar um time da minha guilda",doGuilda.length?"Escolha o time. Os jogadores dele recebem o convite na hora.":"Você ainda não tem time numa guilda deste jogo.",
+          doGuilda.length?`<label class="bh-visually-hidden" for="sn-guilda">Time da guilda</label>
+          <select class="bh-sn-input bh-sn-select" id="sn-guilda" name="time_guilda">${doGuilda.map(x=>`<option value="${x.id}">${h(x.name)} · ${h(x.guild)} (${x.count} ${x.count===1?"jogador":"jogadores"})</option>`).join("")}</select>
+          <button class="bh-btn" type="submit" data-variant="ghost">Usar este time</button>`
+          :`<a class="bh-btn" data-variant="ghost" href="/minhas-guildas">Montar time na guilda</a>`)}
         ${card("codigo","#","Tenho código","Seu capitão já abriu a sala? Cole o código.",`<label class="bh-visually-hidden" for="sn-codigo">Código da sala</label>
           <span class="bh-sn-code"><input class="bh-sn-input" id="sn-codigo" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"><button class="bh-btn" type="submit" data-variant="gold">Entrar</button></span>`)}
       </div>
@@ -66,7 +71,7 @@ function newRoomPage(session,t){
 }
 
 /** Passos 2 a 6: esqueleto da sala; o conteúdo vem do script (atualiza sozinho). */
-function roomPage(session,roomId){
+function roomPage(session,roomId,{lobby=false}={}){
   const v=squads.view(session.userId,roomId,session);
   const t=store.tournament(v.tournament.id);
   const game=games.findGame(t.game_id);
@@ -75,7 +80,8 @@ function roomPage(session,roomId){
   // chamar jogadores fixo à direita. O código vem oculto (olhinho mostra; copiar funciona oculto).
   const code=String(v.room.code||"");
   const masked=code?code.replace(/^(\w+-).*/,"$1")+"•".repeat(Math.max(4,code.length-3)):"";
-  const body=`<div class="bh-sala is-sd" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-chat-game="${h(t.game_id)}" data-chat-name="${h(game?game.name:"este jogo")}" data-captain="${v.me.captain?"1":"0"}">
+  const fundo=lobby&&game?`<img class="bh-lob-bg" src="${h(assetUrl(GAME_ART(game.id)))}" alt="" aria-hidden="true">`:"";
+  const body=`${fundo}<div class="bh-sala is-sd${lobby?" is-lobby":""}" data-room="${Number(v.room.id)}" data-game="${h(t.game_id)}" data-chat-game="${h(t.game_id)}" data-chat-name="${h(game?game.name:"este jogo")}" data-captain="${v.me.captain?"1":"0"}">
     <section class="bh-sala-top">
       <div class="bh-sala-top-copy"><span class="bh-sala-hero-line">${formatTag(t)}<span>${h(t.title)} · ${h(cupLine(t))}</span></span>
         <h1>Time <span class="bh-sala-h1-sep" aria-hidden="true">·</span> <span data-sala-name>${h(v.room.name)}</span>${v.me.captain&&v.room.status==="open"?` <button class="bh-sala-rename" type="button" data-sala-rename aria-label="Mudar o nome do time" title="Mudar o nome do time">✎</button>`:""}</h1></div>
@@ -101,7 +107,13 @@ function roomPage(session,roomId){
     <aside class="bh-sala-side" data-sala-side hidden></aside>
     <div class="bh-sala-modal" data-sala-modal hidden></div>
   </div>`;
-  return c.page({title:"Sala · "+v.room.name,body,styles:["sala.css","sala-estilos.css"],scripts:["ui/sala.js"],motion:false});
+  return c.page({title:"Sala · "+v.room.name,body,styles:lobby?["sala.css","sala-estilos.css","sala-lobby.css"]:["sala.css","sala-estilos.css"],scripts:["ui/sala.js"],motion:false});
+}
+/** Launcher sem campeonato ativo (o troféu some sozinho; isto só aparece se a pessoa chegar aqui de outro jeito). */
+function semSalaPage(session){
+  const body=`<section class="bh-lob-vazio"><h1>Nenhum campeonato ativo</h1><p>Quando você se inscrever num campeonato, a sala de espera do seu time aparece aqui.</p>
+    <a class="bh-btn" href="/campeonatos">Ver campeonatos</a></section>`;
+  return c.page({title:"Sala de espera",body,styles:["sala.css","sala-lobby.css"],motion:false});
 }
 
 /*
@@ -291,4 +303,4 @@ function needGuildPage(t){
 function adminBracket(t){
   return `<section class="bh-ch bh-ch--admin" data-tournament="${Number(t.id)}">${mirrored(t,brackets.build(t.id),null,true)}</section>`;
 }
-module.exports={newRoomPage,roomPage,bracketPage,needGuildPage,adminBracket};
+module.exports={newRoomPage,roomPage,semSalaPage,bracketPage,needGuildPage,adminBracket};

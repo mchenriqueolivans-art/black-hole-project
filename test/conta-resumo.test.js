@@ -57,7 +57,8 @@ test("com sessão: só nome, foto e CSRF, no-store, sem consumir a dica de boas-
   assert.match(res.headers.get("content-type"),/application\/json/);
   assert.equal(res.headers.get("set-cookie"),null);
   const body=await res.json();
-  assert.deepEqual(Object.keys(body).sort(),["csrf","user"]);
+  assert.deepEqual(Object.keys(body).sort(),["csrf","sala","user"]);
+  assert.equal(body.sala,null); // sem campeonato ativo, o launcher não mostra o troféu da sala
   assert.deepEqual(Object.keys(body.user).sort(),["avatar_url","display_name"]);
   assert.equal(body.user.display_name,"Ana Void");
   assert.equal(typeof body.user.avatar_url,"string");

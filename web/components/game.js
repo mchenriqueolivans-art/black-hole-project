@@ -207,7 +207,13 @@ function cupSlots(t){
 /** Para onde o nome do campeonato leva: ao vivo vai para a chave; o resto, para a página. */
 function cupHref(t){return isLive(t)?`/torneio/${Number(t.id)}/chave`:`/torneio/${Number(t.id)}`;}
 function cupFee(t){return Number(t.fee_cents)>0?money(t.fee_cents).replace(",00","")+" por time":"Grátis";}
-function cupAction(t,{session,loginHref,full}){
+// Ver chave ao lado do botão de se inscrever (dono, 17 Dez 2026): a chave é pública, qualquer um vê.
+const withChave=(t,btn)=>`<span class="bh-gt-ctas">${btn}<a class="bh-btn bh-gt-cta" data-variant="ghost" href="/torneio/${Number(t.id)}/chave">Ver chave</a></span>`;
+function cupAction(t,o){
+  const t2=t,btn=cupActionBtn(t,o);
+  return t2.status==="open"?withChave(t2,btn):btn;
+}
+function cupActionBtn(t,{session,loginHref,full}){
   const room=myRoom(t);
   // "closed" = iniciado pelo ADM (em andamento): quem tem sala vai para ela; os outros acompanham.
   if(t.status==="closed"&&room)return `<a class="bh-btn bh-gt-cta" href="/sala/${Number(room.id)}">Abrir minha sala</a>`;

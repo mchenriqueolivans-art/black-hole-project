@@ -995,3 +995,6 @@
 .bh-game-module:hover::after{animation-duration:2s}
 @keyframes bh-gm-sweep{0%,35%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(300%) skewX(-14deg)}}
 /* Fica ligado mesmo com "animações do Windows" desativadas: é só uma faixa de luz lenta (dono pediu, 2026-12-11). */
+/* Ver chave ao lado do inscrever (dono, 17 Dez 2026) */
+.bh-gt-ctas{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bh-ga .bh-gt-ctas .bh-gt-cta[data-variant="ghost"]{--btn-bg:transparent;--btn-fg:#fff;--btn-line:rgba(255,255,255,.3)}

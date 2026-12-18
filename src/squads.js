@@ -145,6 +145,32 @@ function savedTeam(me,gameId){
   const ids=members(last.id).map(m=>m.discord_id).filter(id=>id!==String(me));
   return {name:last.name,members:ids.map(id=>social.person(id,gameId))};
 }
+/**
+ * Times da guilda (dono, 17 Dez 2026): na inscrição, "Usar um time da minha guilda" lista os times das guildas da
+ * pessoa neste jogo. Pode usar quem está no time ou quem monta os times (líder e sublíderes).
+ */
+function guildTeamsFor(me,gameId){
+  const gt=require("./guild-teams"),community=require("./community");
+  const out=[];
+  for(const g of community.guildsForGame(String(me),gameId)){
+    const manager=gt.canManage(g,String(me));
+    for(const t of gt.teams(g.id,gameId)){
+      const ids=[...t.starters,...t.reserves].map(p=>String(p.discord_id));
+      if(!manager&&!ids.includes(String(me)))continue;
+      out.push({id:Number(t.id),name:t.name,guild:g.name,ids,count:ids.length});
+    }
+  }
+  return out;
+}
+function createFromGuildTeam(me,tournamentId,teamId){
+  const t=openTournament(tournamentId);
+  const team=guildTeamsFor(me,t.game_id).find(x=>x.id===Number(teamId));
+  if(!team)fail("Esse time não é de uma guilda sua neste jogo.");
+  const r=createRoom(me,t.id,teamNameTaken(t,team.name)?"":team.name);
+  const others=team.ids.filter(id=>id!==String(me));
+  const sent=others.length?invite(me,r.id,others):[];
+  return {room:r,invites:sent};
+}
 function createFromSaved(me,tournamentId){
   const t=openTournament(tournamentId);
   const saved=savedTeam(me,t.game_id);
@@ -834,5 +860,5 @@ function roomsForTournament(tournamentId){
   return store.all("SELECT * FROM squad_rooms WHERE tournament_id=? AND status='open' ORDER BY id",Number(tournamentId));
 }
 
-module.exports={payWithWallet,payWithPix,refundRoom,checkIn,checkinState,sweepNoShows,sendChat,CHECKIN_OPEN_MS,CHECKIN_CLOSE_MS,adminRefuse,cancelRegistration,cancelWindow,CANCEL_MS,chatInviteView,expireInvites,INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
+module.exports={guildTeamsFor,createFromGuildTeam,payWithWallet,payWithPix,refundRoom,checkIn,checkinState,sweepNoShows,sendChat,CHECKIN_OPEN_MS,CHECKIN_CLOSE_MS,adminRefuse,cancelRegistration,cancelWindow,CANCEL_MS,chatInviteView,expireInvites,INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
   setPrize,setPayMode,pay,confirmFree,view,hidraCode,cupStarted,invitables,activeRoomFor,room,roomsForTournament,expireInvites,prizeCents};

@@ -19,7 +19,7 @@
 const crypto=require("node:crypto");
 const fs=require("node:fs");
 const path=require("node:path");
-const {send,errorPage,headers,clientIp,ipKey,streamFiles}=require("./http-kit");
+const {send,errorPage,headers,clientIp,ipKey,streamFiles,cookie,cookies}=require("./http-kit");
 const {createLimiter}=require("./rate-limit");
 
 const HEADER="x-blackhole-launcher";
@@ -62,6 +62,39 @@ function motivoRecusa(req,p,now=Date.now()){
 }
 function doLauncher(req,p,now=Date.now()){return motivoRecusa(req,p,now)==="";}
 
+/*
+ * Telas só do launcher (dono, 17 Dez 2026): "Criar campeonato" (/criar) e a aba GUILDA (/launcher/guilda) abrem
+ * só dentro do launcher. Link direto no navegador cai na página do launcher.
+ * O navegador do launcher (WebView2) manda Sec-Fetch-* como qualquer Chromium, então aqui vale só a assinatura
+ * (o launcher assina a abertura da página com a mesma chave). Assinatura boa = cookie bh_app (30 dias, HMAC da
+ * chave), que cobre os redirecionamentos e os envios de formulário seguintes. O cookie fica só no launcher:
+ * o Chrome/Edge da pessoa não tem.
+ */
+const APP_COOKIE="bh_app";
+const APP_DIAS=30;
+const soNoLauncher=p=>p==="/criar"||p.startsWith("/criar/")||p==="/launcher/guilda"||p==="/launcher/sala";
+function assinaturaPagina(req,p,now=Date.now()){
+  const key=chave(),raw=String(req.headers[HEADER]||"");
+  const m=/^v1\.(\d{9,11})\.([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/.exec(raw);
+  if(!key||!m)return false;
+  const [,ts,nonce,sig]=m;
+  if(!iguais(sig,assinar(key,req.method,p,ts,nonce))||Math.abs(now/1000-Number(ts))>JANELA)return false;
+  for(const [n,exp] of usados)if(exp<now)usados.delete(n);
+  if(usados.has(nonce))return false;
+  usados.set(nonce,now+JANELA*2000);
+  return true;
+}
+function marcaApp(now=Date.now()){
+  const ts=String(Math.floor(now/1000));
+  return ts+"."+crypto.createHmac("sha256",chave()).update("app|"+ts).digest("base64url");
+}
+function marcaValida(v,now=Date.now()){
+  const m=/^(\d{9,11})\.([A-Za-z0-9_-]{43})$/.exec(String(v||""));
+  if(!m||!chave())return false;
+  const idade=now/1000-Number(m[1]);
+  return idade>=-JANELA&&idade<=APP_DIAS*86400&&iguais(m[2],crypto.createHmac("sha256",chave()).update("app|"+m[1]).digest("base64url"));
+}
+
 // ---- instalador do launcher (data/launcher/, fora do repositório) -----------------------------------------------
 // A Square aceita até 10 MB por arquivo: BLACK-HOLE-Setup.json {"version","size","parts":["BLACK-HOLE-Setup.exe.001",...]}
 // + os pedaços; ou o BLACK-HOLE-Setup.exe inteiro. O índice só vale se todos os pedaços existem e a soma bate com "size".
@@ -87,7 +120,7 @@ function setupFile(){
   }catch{return null;}
 }
 
-function paginaBaixeOLauncher(res,status,{bloqueado=false,motivo=""}={}){
+function paginaBaixeOLauncher(res,status,{bloqueado=false,motivo="",texto=""}={}){
   const c=require("../web/components");
   const {assetUrl}=require("./static-assets");
   const s=setupFile();
@@ -107,7 +140,7 @@ function paginaBaixeOLauncher(res,status,{bloqueado=false,motivo=""}={}){
       <h1>Sua central de competição.</h1>
       <p>Os apps da BLACK HOLE são instalados, abertos e atualizados por aqui. Um download, tudo no mesmo lugar.</p>
       ${cta}
-      ${bloqueado?`<p class="bhl-aviso">Esse download agora é feito só pelo launcher. Instale o launcher, entre com seu Discord e clique em <b>BAIXAR</b> no app.</p>`:""}
+      ${texto?`<p class="bhl-aviso">${texto}</p>`:bloqueado?`<p class="bhl-aviso">Esse download agora é feito só pelo launcher. Instale o launcher, entre com seu Discord e clique em <b>BAIXAR</b> no app.</p>`:""}
     </div>
   </section>
   <h2>O que vem no launcher</h2>
@@ -209,6 +242,12 @@ async function handle(req,res,u){
     await streamFiles(res,s.files,"[LAUNCHER] download:");
     return true;
   }
+  if(ligado()&&soNoLauncher(p)){
+    if(assinaturaPagina(req,p)){res.setHeader("Set-Cookie",cookie(APP_COOKIE,marcaApp(),APP_DIAS*86400));return false;}
+    if(marcaValida(cookies(req)[APP_COOKIE]))return false;
+    paginaBaixeOLauncher(res,403,{bloqueado:true,motivo:"so-no-launcher",texto:"Essa tela abre só dentro do launcher BLACK HOLE. Instale o launcher, entre com seu Discord e abra por lá."});
+    return true;
+  }
   if(!ligado()||req.method!=="GET"||!INSTALADORES.has(p))return false;
   const motivo=motivoRecusa(req,p);
   if(!motivo)return false; // segue para a rota de sempre (login, plano, cargo continuam valendo)
@@ -218,4 +257,4 @@ async function handle(req,res,u){
   return true;
 }
 
-module.exports={handle,INSTALADORES,versoes,_test:{assinar,doLauncher,ligado,usados}};
+module.exports={handle,INSTALADORES,versoes,soNoLauncher,_test:{assinar,doLauncher,ligado,usados,marcaApp,marcaValida}};

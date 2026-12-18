@@ -117,3 +117,42 @@ test("launcher: recusa diz o motivo (relógio, assinatura) e aceita relógio at�
   console.warn=warn;
   assert.equal(res.status,403);assert.equal(heads["X-BlackHole-Motivo"],"relogio");
 }));
+
+test("só no launcher: /criar e /launcher/guilda pelo navegador caem na página do launcher",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
+  for(const p of ["/criar","/criar/meu/5","/launcher/guilda","/launcher/sala"]){
+    const {done,res}=await run(req(p,{"sec-fetch-mode":"navigate","sec-fetch-site":"none"}));
+    assert.equal(done,true,p);assert.equal(res.status,403,p);
+    assert.match(res.body,/abre só dentro do launcher/,p);
+  }
+  // POST direto (sem o launcher) também é barrado.
+  const {done}=await run(req("/criar",{"sec-fetch-mode":"navigate"},"POST"));
+  assert.equal(done,true);
+}));
+
+test("só no launcher: assinatura do launcher passa mesmo com Sec-Fetch e deixa o cookie bh_app",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
+  const set=[];const res=fakeRes();res.setHeader=(k,v)=>set.push([k,v]);
+  const r=req("/criar",{"sec-fetch-mode":"navigate","x-blackhole-launcher":cab("/criar")});
+  assert.equal(await gate.handle(r,res,new URL("https://x/criar")),false);
+  const ck=set.find(([k])=>k==="Set-Cookie");assert.ok(ck);assert.match(String(ck[1]),/^bh_app=/);
+  // Com o cookie, o redirecionamento e o envio do formulário seguem (sem cabeçalho).
+  const val=String(ck[1]).split(";")[0].slice("bh_app=".length);
+  const {done}=await run(req("/criar/meu/7",{"sec-fetch-mode":"navigate",cookie:"bh_app="+val}));
+  assert.equal(done,false);
+  const post=await run(req("/criar",{"sec-fetch-mode":"navigate",cookie:"bh_app="+val},"POST"));
+  assert.equal(post.done,false);
+}));
+
+test("só no launcher: assinatura de outra página, repetida ou cookie forjado não passam",()=>com({LAUNCHER_OBRIGATORIO:"on",LAUNCHER_CHAVE:KEY},async()=>{
+  assert.equal((await run(req("/criar",{"x-blackhole-launcher":cab("/hidra-core/baixar")}))).done,true);
+  const h=cab("/criar");
+  assert.equal((await run(req("/criar",{"x-blackhole-launcher":h}))).done,false);
+  assert.equal((await run(req("/criar",{"x-blackhole-launcher":h}))).done,true);
+  const ts=Math.floor(Date.now()/1000);
+  assert.equal((await run(req("/criar",{cookie:"bh_app="+ts+"."+"A".repeat(43)}))).done,true);
+  const velho=gate._test.marcaApp(Date.now()-31*86400*1000);
+  assert.equal(gate._test.marcaValida(velho),false);
+}));
+
+test("só no launcher: com a trava desligada, /criar abre normal",()=>com({LAUNCHER_OBRIGATORIO:"off",LAUNCHER_CHAVE:KEY},async()=>{
+  assert.equal((await run(req("/criar",{"sec-fetch-mode":"navigate"}))).done,false);
+}));

@@ -20,6 +20,8 @@
   // Modelo "Equilibrado" (dono, 2026-12-03): o painel de chamar fica sempre aberto à direita.
   var fixedSide=root.classList.contains("is-sd");
   if(!fixedSide)try{sideClosed=localStorage.getItem("bh-sala-side")==="fechado";}catch(_){}
+  // Sala de espera do launcher: sem lista na lateral; o painel de convite/chat abre como gaveta quando chamado.
+  if(root.classList.contains("is-lobby"))sideClosed=true;
 
   function api(method,url,body){
     var opt={method:method,credentials:"same-origin",headers:{"Accept":"application/json","X-CSRF-Token":csrf}};
@@ -307,6 +309,15 @@
       if(m.id===data.me.id&&data.me.hidra&&data.me.hidra_ready)card.appendChild(hidraButton());
       box.appendChild(card);
     });
+    // Sala de espera do launcher (dono, 17 Dez 2026): você no meio, igual ao lobby dos jogos.
+    if(root.classList.contains("is-lobby")){
+      var cards=Array.prototype.slice.call(box.children),me=box.querySelector(".is-me");
+      if(me&&cards.length>2){
+        var rest=cards.filter(function(x){return x!==me;}),mid=Math.floor(cards.length/2);
+        rest.splice(mid,0,me);rest.forEach(function(x){box.appendChild(x);});
+      }
+      Array.prototype.forEach.call(box.children,function(x,i){x.style.setProperty("--i",String(i-Math.floor(box.children.length/2)));});
+    }
   }
   function hidraButton(){
     var wrap=el("span","bh-sala-hidra");
@@ -392,7 +403,7 @@
     var t=data.tournament,cap=data.me.captain;
     var b;
     if(data.no_show){b=btn("Fora da chave","bh-sala-go");b.disabled=true;c.appendChild(b);return;}
-    if(data.room.status==="confirmed"){b=el("a","bh-btn bh-sala-go","Ver a chave →");b.href="/torneio/"+t.id+"/chave";c.appendChild(b);return;}
+    if(data.room.status==="confirmed"){b=el("a","bh-btn bh-sala-go",root.classList.contains("is-lobby")?"ABRIR CAMPEONATO":"Ver a chave →");b.href="/torneio/"+t.id+"/chave";c.appendChild(b);return;}
     if(data.filled<t.titulares){b=btn("Faltam "+(t.titulares-data.filled)+(t.titulares-data.filled===1?" titular":" titulares"),"bh-sala-go");b.disabled=true;}
     else if(!data.room.prize_mode){b=btn(cap?"Escolher a divisão do prêmio":"Esperando o capitão escolher o prêmio","bh-sala-go");if(cap)b.addEventListener("click",openPrize);else b.disabled=true;}
     else if(!t.fee_cents){b=btn(cap?"Confirmar inscrição":"Esperando o capitão confirmar","bh-sala-go");if(cap)b.addEventListener("click",function(){b.disabled=true;api("POST","/api/salas/"+roomId+"/confirmar").then(load).catch(function(e){b.disabled=false;fail(e);});});else b.disabled=true;}
@@ -400,6 +411,28 @@
     else if(!data.me.paid&&data.me.owes>0){b=btn("Pagar minha parte · "+money(data.me.owes),"bh-sala-go");b.addEventListener("click",openPay);}
     else{var left=data.slots.filter(function(s){return !s.reserve&&s.member&&!s.member.paid&&s.member.owes>0;}).length;b=btn("⏳ Esperando "+left+(left===1?" pagamento":" pagamentos")+" para entrar na chave","bh-sala-go");b.disabled=true;}
     c.appendChild(b);
+    if(root.classList.contains("is-lobby"))lobbyCta(c,b);
+  }
+  /* Sala de espera do launcher (dono, 17 Dez 2026): o botão é sempre "Confirmar inscrição" (o que falta vai na
+     linha de baixo), vira "Abrir campeonato" depois de confirmado, e ao lado fica "Ver chave" (a chave é pública). */
+  function lobbyCta(c,b){
+    var t=data.tournament,wrap=el("div","bh-lob-ctas");
+    var confirmed=data.room.status==="confirmed";
+    var paying=/^Pagar /.test(b.textContent);
+    var motivo="";
+    if(!confirmed&&!paying){motivo=b.textContent;if(b.disabled||!/^Confirmar/.test(motivo))b.textContent="Confirmar inscrição";if(/^Confirmar/.test(motivo))motivo="";}
+    c.textContent="";
+    // Esquerda: ABRIR CHAT (vira FECHAR CHAT); meio: o botão principal; direita: VER CHAVE (dono, 17 Dez 2026).
+    var aberto=!sideClosed&&sideTab==="chat";
+    var cb=el("button","bh-btn bh-lob-side bh-lob-chat",aberto?"Fechar chat":"Abrir chat");cb.type="button";cb.setAttribute("data-lob-chat","");
+    cb.setAttribute("aria-pressed",aberto?"true":"false");
+    cb.addEventListener("click",function(){if(!sideClosed&&sideTab==="chat"){closeLobbySide();return;}sideTab="chat";sideClosed=false;render();renderSide();});
+    wrap.appendChild(cb);wrap.appendChild(b);
+    var ch=el("a","bh-btn bh-lob-side bh-lob-chave",confirmed?"Ver chave":"Ver chave");ch.href="/torneio/"+t.id+"/chave";
+    if(confirmed)ch.hidden=true; // confirmado: o botão do meio já é ABRIR CAMPEONATO (vai para a chave)
+    wrap.appendChild(ch);
+    c.appendChild(wrap);
+    if(motivo)c.appendChild(el("span","bh-lob-why",motivo));
   }
   function renderFoot(){
     var f=ui.foot;f.textContent="";
@@ -419,6 +452,11 @@
 
   // ---- painel de convite (capitão) ----
   function openSide(){sideClosed=false;try{localStorage.setItem("bh-sala-side","aberto");}catch(_){}render();renderSide();}
+  function closeLobbySide(){if(sideClosed)return;sideClosed=true;render();renderSide();}
+  if(root.classList.contains("is-lobby")){
+    document.addEventListener("keydown",function(e){if(e.key==="Escape")closeLobbySide();});
+    document.addEventListener("mousedown",function(e){if(sideClosed||!ui.side||ui.side.contains(e.target)||e.target.closest(".bh-sala-slot.is-invite,[data-lob-chat],.bh-sala-modal,.bh-inv-toast"))return;closeLobbySide();});
+  }
   function renderSide(){
     var s=ui.side;if(!data||s.hidden)return;
     s.textContent="";sideDraw=null;
@@ -440,6 +478,9 @@
       stabs.appendChild(b);
     });
     s.appendChild(stabs);
+    // Sala de espera: gaveta com X para fechar (e fecha ao clicar fora ou no Esc).
+    if(root.classList.contains("is-lobby")){var x=el("button","bh-lob-close","×");x.type="button";x.setAttribute("aria-label","Fechar");x.title="Fechar";
+      x.addEventListener("click",closeLobbySide);s.appendChild(x);}
     if(sideTab==="chat"){buildChat(s);renderChat();return;}
     var head=el("div","bh-sala-side-head");head.appendChild(el("b",null,"Chamar jogadores"));
     var add=btn(list.adding?"← Voltar":"+ Adicionar amigo","bh-sala-mini","ghost");

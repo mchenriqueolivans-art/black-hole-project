@@ -666,3 +666,6 @@
 .bh-sala-payic{font-size:1.6rem;line-height:1}
 .bh-sala-paynote{margin:14px 0 0;font-size:.82rem;text-align:center}
 @media (max-width:560px){.bh-sala-paywho{grid-template-columns:1fr}}
+
+.bh-sn-select{appearance:auto;cursor:pointer}
+.bh-sn-select option{background:#120d1d;color:#fff}

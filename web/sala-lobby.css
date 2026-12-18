@@ -1,0 +1,148 @@
+/*
+ * Sala de espera do launcher (dono, 17 Dez 2026): a mesma sala do time num layout de lobby de jogo, nas cores do
+ * lobby do VALORANT (azul-petróleo escuro, vermelho #ff4655, branco gelo e verde-água no "pronto").
+ * Responsivo: tudo cabe na altura da janela (topo / vagas / botão em grade), as vagas crescem e encolhem com a
+ * tela (clamp + vh/vw) e o botão nunca passa por cima das vagas. Sem listas nas laterais.
+ */
+.bh-sala.is-lobby,.bh-lob-vazio{
+  --v-bg:#0f1923;--v-card:#1b2631;--v-card2:#111a23;--v-line:rgba(236,232,225,.14);
+  --v-red:#ff4655;--v-ice:#ece8e1;--v-dim:#8b97a3;--v-ok:#3be0c8;--v-gold:#f0c766}
+body{background:#0f1923;overflow:hidden}
+.bh-header,.bh-footer,body>header,body>footer{display:none!important}
+.bh-lob-bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;opacity:.07;filter:grayscale(.6) blur(3px);z-index:0;pointer-events:none}
+
+/* ---- esqueleto: topo / meio, sempre dentro da janela ---- */
+.bh-sala.is-lobby,.bh-sala.is-lobby.has-side,.bh-sala.is-lobby.has-rail{
+  position:relative;z-index:1;display:grid!important;grid-template-columns:none!important;grid-template-rows:auto minmax(0,1fr);
+  height:100vh;height:100dvh;min-height:0;overflow:hidden;
+  padding:clamp(12px,2.4vh,28px) clamp(14px,3vw,48px) clamp(12px,2.6vh,30px);color:var(--v-ice);
+  background:
+    linear-gradient(135deg,transparent 0 22%,rgba(255,70,85,.20) 22% 22.6%,transparent 22.6%),
+    linear-gradient(225deg,transparent 0 22%,rgba(255,70,85,.20) 22% 22.6%,transparent 22.6%),
+    linear-gradient(135deg,transparent 0 48%,rgba(255,70,85,.08) 48% 66%,transparent 66%),
+    linear-gradient(225deg,transparent 0 48%,rgba(255,70,85,.08) 48% 66%,transparent 66%),
+    radial-gradient(ellipse 60% 55% at 50% 60%,rgba(255,70,85,.16),transparent 70%),
+    linear-gradient(180deg,rgba(15,25,35,.6),rgba(10,17,24,.95))}
+
+/* ---- topo ---- */
+.bh-sala.is-lobby .bh-sala-top{display:grid;justify-items:center;text-align:center;gap:clamp(6px,1.2vh,12px);background:none;border:0;padding:0;margin:0}
+.bh-sala.is-lobby .bh-sala-top-copy{display:grid;justify-items:center;gap:clamp(4px,.8vh,8px)}
+.bh-sala.is-lobby .bh-sala-hero-line{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;color:var(--v-dim);font-size:clamp(.66rem,.8vw,.8rem);letter-spacing:.12em;text-transform:uppercase}
+.bh-sala.is-lobby .bh-sala-tag{background:transparent;border:1px solid var(--v-red);color:var(--v-ice);border-radius:0}
+.bh-sala.is-lobby .bh-sala-tag i{background:var(--v-red)}
+.bh-sala.is-lobby h1{margin:0;font-size:clamp(1.5rem,4.4vh,2.8rem);line-height:1;text-transform:uppercase;letter-spacing:.02em;color:var(--v-ice)}
+.bh-sala.is-lobby .bh-sala-h1-sep{color:var(--v-red)}
+.bh-sala.is-lobby .bh-sala-rename{color:var(--v-dim)}
+.bh-sala.is-lobby .bh-sala-top-actions{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px}
+.bh-sala.is-lobby .bh-sala-top-actions .bh-btn{border-radius:0;background:rgba(15,25,35,.7);border:1px solid var(--v-line);color:var(--v-ice);min-height:36px;font-size:.76rem;letter-spacing:.08em}
+.bh-sala.is-lobby .bh-sala-top-actions .bh-btn:hover{border-color:var(--v-red)}
+.bh-sala.is-lobby .bh-sala-codebox{border-radius:0!important;border:1px solid var(--v-line)!important;background:rgba(15,25,35,.7)!important;color:var(--v-ice)}
+.bh-sala.is-lobby .bh-sala-codebox b{color:var(--v-ice)}
+
+/* ---- meio: aviso, vagas e botão em linhas separadas ---- */
+.bh-sala.is-lobby .bh-sala-main,.bh-sala.is-lobby.has-side .bh-sala-main,.bh-sala.is-lobby.has-rail .bh-sala-main{
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(10px,2.2vh,26px);min-height:0;
+  width:min(100%,1240px);margin:0 auto;padding:clamp(10px,2vh,24px) 0 0!important}
+.bh-sala.is-lobby .bh-sala-boxes{display:none}
+.bh-sala.is-lobby .bh-sala-banner{margin:0;max-width:820px;width:100%;justify-self:center}
+.bh-sala.is-lobby .bh-sala-banner>*{border-radius:0!important;background:rgba(15,25,35,.75)!important;border:1px solid var(--v-line)!important;box-shadow:none!important;color:var(--v-ice)}
+.bh-sala.is-lobby .bh-sala-banner i,.bh-sala.is-lobby .bh-sala-banner [class*="bar"] i{background:var(--v-red)!important}
+
+/* vagas em escada; a altura vem do espaço que sobra na janela */
+.bh-sala.is-lobby .bh-sala-slots,.bh-sala.is-lobby.is-sd .bh-sala-slots{display:flex!important;justify-content:center;align-items:flex-start;gap:clamp(8px,1.2vw,18px);min-height:0;height:100%}
+.bh-sala.is-lobby .bh-sala-slot{
+  --i:0;--a:max(var(--i),calc(var(--i)*-1));--step:clamp(10px,3vh,30px);
+  flex:0 1 clamp(120px,15vw,215px);min-width:0;height:calc(100% - var(--step)*var(--a) - var(--step));margin-top:calc(var(--step)*var(--a));
+  max-height:520px;min-height:200px;
+  border-radius:0;border:0;clip-path:polygon(0 0,100% 0,100% 88%,50% 100%,0 88%);
+  background:linear-gradient(180deg,var(--v-card) 0%,var(--v-card2) 100%);box-shadow:inset 0 0 0 1px var(--v-line);
+  justify-content:center;gap:clamp(6px,1.2vh,12px);padding:clamp(28px,5vh,44px) 12px clamp(30px,6vh,56px);transition:transform .2s ease}
+.bh-sala.is-lobby .bh-sala-slot::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:rgba(236,232,225,.25)}
+.bh-sala.is-lobby .bh-sala-slot .bh-sala-role{color:var(--v-dim);letter-spacing:.14em}
+.bh-sala.is-lobby .bh-sala-slot-name{font-size:clamp(.85rem,1.05vw,1.05rem);letter-spacing:.03em;color:var(--v-ice);overflow-wrap:anywhere}
+.bh-sala.is-lobby .bh-sala-muted{color:var(--v-dim)}
+.bh-sala.is-lobby .bh-sala-face{width:clamp(58px,min(7vw,11vh),104px);height:clamp(58px,min(7vw,11vh),104px)}
+.bh-sala.is-lobby .bh-sala-pill{border-radius:0}
+.bh-sala.is-lobby .bh-sala-pill[data-kind="ok"]{background:rgba(59,224,200,.08);border-color:rgba(59,224,200,.5);color:var(--v-ok)}
+.bh-sala.is-lobby .bh-sala-kick{border-radius:0;background:rgba(10,17,24,.8);border:1px solid var(--v-line);color:var(--v-ice)}
+.bh-sala.is-lobby .bh-sala-kick:hover{border-color:var(--v-red);color:var(--v-red)}
+.bh-sala.is-lobby .bh-sala-you{border-radius:0;background:var(--v-ice);color:var(--v-bg)}
+/* vaga livre: "+" no losango */
+.bh-sala.is-lobby .bh-sala-slot.is-empty .bh-sala-ring{width:42px;height:42px;border-radius:0;transform:rotate(45deg);display:grid;place-items:center;border:1px solid rgba(236,232,225,.35);background:rgba(10,17,24,.85);font-size:0;margin-bottom:8px}
+.bh-sala.is-lobby .bh-sala-slot.is-empty .bh-sala-ring::after{content:"+";transform:rotate(-45deg);font-size:1.4rem;color:var(--v-ice)}
+.bh-sala.is-lobby .bh-sala-slot.is-invite{cursor:pointer}
+.bh-sala.is-lobby .bh-sala-slot.is-invite:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1px rgba(255,70,85,.7)}
+.bh-sala.is-lobby .bh-sala-slot.is-invite:hover .bh-sala-ring{border-color:var(--v-red)}
+/* você: no meio, mais alta, vermelha */
+.bh-sala.is-lobby .bh-sala-slot.is-me{flex-basis:clamp(150px,19vw,270px);height:100%;margin-top:0;max-height:580px;
+  background:linear-gradient(180deg,rgba(255,70,85,.55) 0%,rgba(120,28,38,.92) 58%,#2a0e14 100%);box-shadow:inset 0 0 0 1px rgba(255,70,85,.75),0 0 60px rgba(255,70,85,.22)}
+.bh-sala.is-lobby .bh-sala-slot.is-me::before{height:4px;background:var(--v-ice)}
+.bh-sala.is-lobby .bh-sala-slot.is-me .bh-sala-role{color:rgba(236,232,225,.8)}
+.bh-sala.is-lobby .bh-sala-slot.is-me .bh-sala-face{width:clamp(74px,min(9vw,14vh),136px);height:clamp(74px,min(9vw,14vh),136px)}
+.bh-sala.is-lobby .bh-sala-slot.is-me .bh-sala-slot-name{color:var(--v-gold);font-size:clamp(.95rem,1.25vw,1.2rem)}
+
+/* botão embaixo, no meio */
+.bh-sala.is-lobby .bh-sala-bottom{display:grid;justify-items:center;gap:8px}
+.bh-sala.is-lobby .bh-sala-cta{display:flex;justify-content:center;width:100%}
+.bh-sala.is-lobby .bh-sala-go,.bh-sala.is-lobby.is-sd .bh-sala-go{
+  width:auto;min-width:clamp(220px,22vw,320px);min-height:clamp(44px,6vh,58px);padding:0 34px;border-radius:0;border:0;
+  background:var(--v-red);color:var(--v-ice);font-weight:900;font-size:clamp(1rem,1.4vw,1.3rem);letter-spacing:.06em;text-transform:uppercase;
+  outline:1px solid rgba(236,232,225,.6);outline-offset:4px;box-shadow:0 0 34px rgba(255,70,85,.35);clip-path:none}
+.bh-sala.is-lobby .bh-sala-go:not(:disabled):hover{background:#ff5a67;box-shadow:0 0 46px rgba(255,70,85,.55);padding-right:34px}
+.bh-sala.is-lobby .bh-sala-go:disabled{background:#1b2631;color:var(--v-dim);outline-color:var(--v-line);box-shadow:none}
+.bh-sala.is-lobby .bh-sala-foot{display:flex;justify-content:center;width:100%}
+.bh-sala.is-lobby .bh-sala-foot .is-danger{color:var(--v-dim);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase}
+.bh-sala.is-lobby .bh-sala-foot .is-danger:hover{color:var(--v-red)}
+
+/* painel de convite/chat: gaveta por cima, só quando chamado (sem barra fixa na lateral) */
+.bh-sala.is-lobby .bh-sala-side{position:fixed;top:0;right:0;bottom:0;width:min(360px,92vw);z-index:30;background:#0f1923;border-left:1px solid var(--v-line);box-shadow:-20px 0 50px rgba(0,0,0,.6)}
+.bh-sala.is-lobby.has-rail .bh-sala-side{display:none}
+
+/* janela baixa (notebook) e estreita */
+@media (max-height:700px){.bh-sala.is-lobby .bh-sala-hero-line{display:none}.bh-sala.is-lobby .bh-sala-slot .bh-sala-role{font-size:.62rem}}
+@media (max-width:900px){
+  body{overflow:auto}
+  .bh-sala.is-lobby,.bh-sala.is-lobby.has-side,.bh-sala.is-lobby.has-rail{height:auto;min-height:100dvh;overflow:visible}
+  .bh-sala.is-lobby .bh-sala-slots,.bh-sala.is-lobby.is-sd .bh-sala-slots{flex-wrap:wrap;height:auto}
+  .bh-sala.is-lobby .bh-sala-slot,.bh-sala.is-lobby .bh-sala-slot.is-me{flex:0 0 calc(50% - 10px);height:250px;margin-top:0}
+  .bh-sala.is-lobby .bh-sala-slot.is-me{order:-1;flex-basis:100%}
+}
+@media (prefers-reduced-motion:reduce){.bh-sala.is-lobby .bh-sala-slot{transition:none}}
+
+/* sem campeonato ativo */
+.bh-lob-vazio{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:var(--v-bg);color:var(--v-ice)}
+.bh-lob-vazio h1{margin:0;font-size:clamp(1.6rem,3vw,2.4rem);text-transform:uppercase}
+.bh-lob-vazio p{margin:0;color:var(--v-dim);max-width:440px}
+.bh-lob-vazio .bh-btn{border-radius:0;background:var(--v-red);color:var(--v-ice)}
+.bh-sala.is-lobby .bh-sala-top,.bh-sala.is-lobby .bh-sala-bottom{grid-template-columns:minmax(0,1fr)!important;width:100%}
+.bh-sala.is-lobby .bh-sala-top-copy,.bh-sala.is-lobby .bh-sala-top-actions{grid-column:1!important;grid-row:auto!important;justify-self:center}
+/* Confirmar inscrição + Ver chave lado a lado; o que falta numa linha embaixo */
+.bh-sala.is-lobby .bh-sala-cta{flex-direction:column;align-items:center;gap:8px}
+.bh-lob-ctas{display:flex;justify-content:center;align-items:center;gap:clamp(10px,1.2vw,16px);flex-wrap:wrap}
+.bh-sala.is-lobby .bh-lob-chave{min-height:clamp(44px,6vh,58px);padding:0 26px;border-radius:0;background:rgba(15,25,35,.85);border:1px solid rgba(236,232,225,.45);
+  color:var(--v-ice);font-weight:800;font-size:clamp(.85rem,1.1vw,1.05rem);letter-spacing:.08em;text-transform:uppercase;display:inline-flex;align-items:center}
+.bh-sala.is-lobby .bh-lob-chave:hover{border-color:var(--v-red);color:#fff}
+.bh-lob-why{color:var(--v-dim);font-size:.78rem;letter-spacing:.1em;text-transform:uppercase}
+/* gaveta: X para fechar; a alça antiga some */
+.bh-sala.is-lobby .bh-sala-side .bh-sala-handle{display:none}
+.bh-sala.is-lobby .bh-sala-side{padding-top:14px}
+.bh-lob-close{position:absolute;top:10px;right:10px;width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(236,232,225,.25);background:rgba(10,17,24,.9);color:#ece8e1;font-size:1.3rem;line-height:1;cursor:pointer;z-index:2}
+.bh-lob-close:hover{border-color:#ff4655;color:#ff4655}
+.bh-sala.is-lobby .bh-sala-sidetabs{padding-right:46px}
+/* linha de botões: ABRIR CHAT | botão principal (sempre no centro exato) | VER CHAVE */
+.bh-sala.is-lobby .bh-lob-ctas{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(10px,1.2vw,16px);width:min(100%,900px);margin:0 auto}
+.bh-sala.is-lobby .bh-lob-ctas>.bh-lob-chat{grid-column:1;justify-self:end}
+.bh-sala.is-lobby .bh-lob-ctas>.bh-sala-go{grid-column:2}
+.bh-sala.is-lobby .bh-lob-ctas>.bh-lob-chave{grid-column:3;justify-self:start}
+.bh-sala.is-lobby .bh-lob-side{min-height:clamp(44px,6vh,58px);min-width:clamp(140px,12vw,180px);justify-content:center;padding:0 22px;border-radius:0;background:rgba(15,25,35,.85);border:1px solid rgba(236,232,225,.45);
+  color:var(--v-ice);font-weight:800;font-size:clamp(.85rem,1.1vw,1.05rem);letter-spacing:.08em;text-transform:uppercase;display:inline-flex;align-items:center}
+.bh-sala.is-lobby .bh-lob-side:hover{border-color:var(--v-red);color:#fff}
+.bh-sala.is-lobby .bh-lob-chat[aria-pressed="true"]{border-color:var(--v-red);background:rgba(255,70,85,.14)}
+.bh-sala.is-lobby .bh-lob-why,.bh-sala.is-lobby .bh-sala-foot{text-align:center;justify-content:center;width:100%}
+/* nesta aba o chat do time fica no ABRIR CHAT: some o balão roxo do chat geral */
+body:has(.bh-sala.is-lobby) .bh-chat-bubble,body:has(.bh-sala.is-lobby) .bh-chat-win{display:none!important}
+@media (max-width:700px){.bh-sala.is-lobby .bh-lob-ctas{grid-template-columns:1fr 1fr}.bh-sala.is-lobby .bh-lob-ctas>.bh-sala-go{grid-column:1/-1;grid-row:1}.bh-sala.is-lobby .bh-lob-ctas>.bh-lob-chat{grid-column:1;justify-self:stretch}.bh-sala.is-lobby .bh-lob-ctas>.bh-lob-chave{grid-column:2;justify-self:stretch}}
+/* topo limpo (dono, 17 Dez 2026): sem a linha de formato/data/vagas, só o nome do time */
+.bh-sala.is-lobby .bh-sala-hero-line{display:none!important}
+/* gaveta do chat mais para baixo: não encosta nos botões de minimizar/fechar do launcher */
+.bh-sala.is-lobby .bh-sala-side{top:58px;bottom:16px;right:12px;height:auto;border:1px solid var(--v-line);border-radius:14px}

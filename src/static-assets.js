@@ -114,7 +114,8 @@ const PUBLIC_FILES=Object.freeze({
   // Sala do time, popup de convite, bolha do chat e chave (2026-12-01).
   "sala.css":CSS,
   "chave-live.css":CSS,
-  "sala-estilos.css":CSS, // Sala do time: topo do estilo 1 + faixa do estilo 4 (dono, 2026-12-10)
+  "sala-estilos.css":CSS,"sala-lobby.css":CSS, // sala de espera do launcher (dono, 17 Dez 2026)
+   // Sala do time: topo do estilo 1 + faixa do estilo 4 (dono, 2026-12-10)
   "fonts/sala/barlow-condensed-600.woff2":"font/woff2",
   "fonts/sala/barlow-condensed-800i.woff2":"font/woff2",
   "fonts/sala/big-shoulders-800.woff2":"font/woff2",
@@ -133,6 +134,9 @@ const PUBLIC_FILES=Object.freeze({
   // Hidra Controle (painel do responsável pelo campeonato, 16 Dez 2026).
   "hidra-painel.css":CSS,
   "ui/hidra-controle-vivo.js":JS,
+  // Criar campeonato pelo jogador (17 Dez 2026).
+  "criar.css":CSS,
+  "ui/criar.js":JS,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,

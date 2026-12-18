@@ -24,6 +24,16 @@ function createSquadPages({send,redirect,errorPage}){
       send(res,200,pages.newRoomPage(session,t));
       return true;
     }
+    // Sala de espera do launcher (dono, 17 Dez 2026): a mesma sala, no layout de lobby (5 vagas e ABRIR CAMPEONATO).
+    // Só abre dentro do launcher (src/launcher-gate.js).
+    if(path==="/launcher/sala"){
+      if(!session){redirect(res,"/entrar?next=%2Flauncher%2Fsala");return true;}
+      const ativa=require("../sala-ativa").salaAtiva(session.userId);
+      if(!ativa){send(res,200,pages.semSalaPage(session));return true;}
+      try{send(res,200,pages.roomPage(session,ativa.roomId,{lobby:true}));}
+      catch(error){if(error.expose)send(res,200,pages.semSalaPage(session));else throw error;}
+      return true;
+    }
     m=/^\/sala\/(\d{1,15})$/.exec(path);
     if(m){
       if(!session){redirect(res,"/entrar?next="+encodeURIComponent(path));return true;}

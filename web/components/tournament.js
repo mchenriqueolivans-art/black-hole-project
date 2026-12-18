@@ -99,8 +99,9 @@ function tournamentPage(id,{preview=false,tab=""}={}){
   const notLeader=false&&session&&!role.owned&&(canEnroll||canPay)
     ?`<div class="bh-tn-cta">${role.memberOf?c.button({label:"Ver minha guilda",variant:"ghost",size:"lg",href:"/guilda/"+Number(role.memberOf.id)}):c.button({label:"Criar ou entrar em uma guilda",size:"lg",href:"/jogo/"+h(game?.id||"")+"/guildas"})}<p class="bh-tn-note" role="note">${leaderNote}</p></div>`:"";
   const chaveBtn=`<div class="bh-tn-cta">${c.button({label:t.format==="mata-mata"?"Ver a chave":"Ver a tabela de pontos",variant:"ghost",size:"lg",href:"/torneio/"+t.id+"/chave"})}</div>`;
-  const cta=mine?myTeam+chaveBtn:notLeader?notLeader:canEnroll?`<div class="bh-tn-cta">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}</div>`
-    :canPay?`<div class="bh-tn-cta">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}
+  const verChave=c.button({label:"Ver chave",variant:"ghost",size:"lg",href:"/torneio/"+t.id+"/chave"}); // ao lado do inscrever (dono, 17 Dez 2026)
+  const cta=mine?myTeam+chaveBtn:notLeader?notLeader:canEnroll?`<div class="bh-tn-cta"><span class="bh-tn-ctas">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}${verChave}</span></div>`
+    :canPay?`<div class="bh-tn-cta"><span class="bh-tn-ctas">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}${verChave}</span>
         <p class="bh-tn-note" role="note">Monte a sala, chame o squad e cada um paga a sua parte de ${h(money(t.fee_cents))}.</p></div>`
     :paySoon?`<div class="bh-tn-cta">${c.button({label:"Inscrições pagas em breve",size:"lg",disabled:true})}
         <p class="bh-tn-note" role="note">As inscrições pagas abrem quando o Mercado Pago for ativado. Valor: ${h(money(t.fee_cents))}. Nenhuma cobrança é feita agora.</p></div>`

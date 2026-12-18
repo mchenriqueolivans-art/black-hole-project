@@ -123,6 +123,7 @@ const SOCIAL_ROUTES=[
   {method:"POST",pattern:/^\/api\/salas$/,access:"member",write:true,run:safe(ctx=>{
     const b=body(ctx);
     if(b.salvo===true){const r=squads.createFromSaved(me(ctx),b.torneio);return {room_id:r.room.id,invites:r.invites};}
+    if(b.time_guilda!=null){const r=squads.createFromGuildTeam(me(ctx),b.torneio,b.time_guilda);return {room_id:r.room.id,invites:r.invites};}
     return {room_id:squads.createRoom(me(ctx),b.torneio,b.nome).id};
   })},
   {method:"POST",pattern:/^\/api\/salas\/entrar$/,access:"member",write:true,run:safe(joinWithCode)},

@@ -20,13 +20,14 @@ const sha=s=>crypto.createHash("sha256").update(String(s)).digest("hex");
 const TOKEN_RE=/^bhr_[A-Za-z0-9_-]{43}$/;
 const ENVIO_RE=/^[A-Za-z0-9_.:-]{6,64}$/;
 
-function createKey(gameId,label,actor){
+/** tournamentId (opcional): chave presa a UM campeonato (campeonato criado pelo jogador, 17 Dez 2026). Sem ele, vale o jogo todo. */
+function createKey(gameId,label,actor,tournamentId=null){
   const games=require("./games");
   const game=games.findGame(String(gameId||""));
   if(!game)throw new Error("Escolha um jogo.");
   const name=String(label||"").trim().slice(0,60)||game.name;
   const token="bhr_"+crypto.randomBytes(32).toString("base64url");
-  const r=store.db.prepare("INSERT INTO game_api_keys(game_id,label,key_hash,prefix,created_by) VALUES(?,?,?,?,?)").run(game.id,name,sha(token),token.slice(0,12),String(actor));
+  const r=store.db.prepare("INSERT INTO game_api_keys(game_id,label,key_hash,prefix,created_by,tournament_id) VALUES(?,?,?,?,?,?)").run(game.id,name,sha(token),token.slice(0,12),String(actor),tournamentId==null?null:Number(tournamentId));
   store.audit("api.key.created",Number(r.lastInsertRowid),actor,JSON.stringify({game:game.id,label:name}));
   return {id:Number(r.lastInsertRowid),token,game:game.id,label:name};
 }
@@ -66,6 +67,8 @@ function tournamentFor(key,tid){
   // o resto responde igual a inexistente: a chave n\u00e3o enxerga o que n\u00e3o \u00e9 dela.
   const t=store.tournamentInGuild(id,require("./config").config.guildId);
   if(!t||t.game_id!==key.game_id)throw new ApiError(404,"campeonato","Campeonato não encontrado para este jogo.");
+  // Chave de jogador: só o campeonato dela (mesma resposta de inexistente para os outros).
+  if(key.tournament_id!=null&&Number(key.tournament_id)!==t.id)throw new ApiError(404,"campeonato","Campeonato não encontrado para este jogo.");
   if(t.format==="mata-mata")throw new ApiError(409,"mata_mata","Campeonato mata-mata n\u00e3o tem quedas: o resultado sai da chave no painel.");
   return t;
 }

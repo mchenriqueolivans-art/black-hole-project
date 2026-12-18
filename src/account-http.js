@@ -473,7 +473,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||require("./routes/criar").isCriarPath(path)||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -541,6 +541,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         redirect(res,"/afiliados"+keep+"#hh");return true;
       }
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
+      // Criar campeonato pelo jogador (dono, 17 Dez 2026).
+      if(await require("./routes/criar").get(res,path,u,session,{send,errorPage}))return true;
       // Checkout (dono, 2026-12-06): a loja escolhe o plano e manda pra cá; pagar continua em /loja/carteira e /loja/comprar.
       if(path==="/loja/checkout") {
         const hh=require("./afiliados-hh");
@@ -603,6 +605,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     // Salvou algo do perfil ou da guilda: o cartão em imagem é redesenhado no próximo pedido.
     playerCard.forget(session.userId);
     try {
+      if(require("./routes/criar").isCriarPath(path)){await require("./routes/criar").post(res,path,form,session,{send,redirect});return true;}
       const guildId=Number(form.get("guild_id")||form.get("id"));
       if(path==="/inscricao/confirmar") {
         const result=await siteRegistration.enroll(session,form);
@@ -803,11 +806,13 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       // Pagar com a carteira (dono, 2026-12-03): o plano do Hermes sai do saldo, sem Mercado Pago.
       if(path==="/loja/carteira") {
         try{
-          require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>(newShop.isHermes(slug)&&newShop.HERMES_VISIBLE)||require("./hidra-painel").SLUGS.includes(slug),code:String(form.get("codigo")||"").slice(0,40)});
+          require("./wallet").buyWithWallet(session.userId,form.get("slug"),{allowed:slug=>(newShop.isHermes(slug)&&newShop.HERMES_VISIBLE)||require("./hidra-painel").SLUGS.includes(slug)||slug===require("./criar-campeonato").SLUG,code:String(form.get("codigo")||"").slice(0,40)});
           const back=form.get("origem")==="checkout"?"/loja/checkout?plano="+encodeURIComponent(String(form.get("slug")||""))+(form.get("codigo")?"&codigo="+encodeURIComponent(String(form.get("codigo")).slice(0,40)):""):"";
+          if(form.get("origem")==="criar"){redirect(res,"/criar?pago=1");return true;}
           redirect(res,back?back+"&compra=ok":"/loja?compra=carteira#destaque");
         }catch(error){
           const back=form.get("origem")==="checkout"?"/loja/checkout?plano="+encodeURIComponent(String(form.get("slug")||""))+(form.get("codigo")?"&codigo="+encodeURIComponent(String(form.get("codigo")).slice(0,40)):""):"";
+          if(form.get("origem")==="criar"){redirect(res,"/criar?erro=pagamento");return true;}
           redirect(res,back?back+"&erro="+flashKey("loja",error):"/loja?erro="+flashKey("loja",error)+"#destaque");
         }
         return true;
@@ -823,7 +828,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         // Auditoria 2026-12-12: esta rota só vende o otimizador (planos hermes-*); outros itens não passam por aqui.
         // Hidra Controle (16 Dez 2026) também passa por aqui (assinatura de 30 dias do painel do campeonato).
         // Semanal e vitalício (16 Dez 2026).
-        const isCtl=require("./hidra-painel").SLUGS.includes(String(form.get("slug")||""));
+        const isCtl=require("./hidra-painel").SLUGS.includes(String(form.get("slug")||""))||String(form.get("slug")||"")===require("./criar-campeonato").SLUG;
         if(!isCtl&&!newShop.isHermes(String(form.get("slug")||""))) throw new Error("Produto indisponível. Nenhuma cobrança foi iniciada.");
         if(newShop.isHermes(String(form.get("slug")||""))&&!newShop.HERMES_VISIBLE) throw new Error("O Hermes Optimizer ainda não está à venda. Nenhuma cobrança foi iniciada.");
         // Código de afiliado/cupom (2026-12-12): mesmo cálculo da carteira; o desconto nunca vem do navegador.

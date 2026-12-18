@@ -131,7 +131,8 @@ async function route(req,res,u,current) {
   if(u.pathname==="/conta/resumo.json"){
     if(method!=="GET"&&method!=="HEAD")return json(res,405,{error:"method"},{Allow:"GET, HEAD"});
     if(!current)return json(res,401,{error:"login"},{"Cache-Control":"no-store"});
-    return json(res,200,{user:{display_name:current.username,avatar_url:current.avatar},csrf:current.csrf},{"Cache-Control":"no-store"});
+    const sala=require("./sala-ativa").salaAtiva(current.userId);
+    return json(res,200,{user:{display_name:current.username,avatar_url:current.avatar},csrf:current.csrf,sala:sala?{url:"/launcher/sala",titulo:sala.titulo}:null},{"Cache-Control":"no-store"});
   }
   if(!current&&!(((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))||(method==="GET"&&visitorCanRead(u.pathname)))){
     if(isGuildAjax)return json(res,401,{ok:false,error:"Sua sessão expirou. Entre com Discord novamente."});
