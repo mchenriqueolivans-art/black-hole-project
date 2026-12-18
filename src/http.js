@@ -132,7 +132,9 @@ async function route(req,res,u,current) {
     if(method!=="GET"&&method!=="HEAD")return json(res,405,{error:"method"},{Allow:"GET, HEAD"});
     if(!current)return json(res,401,{error:"login"},{"Cache-Control":"no-store"});
     const sala=require("./sala-ativa").salaAtiva(current.userId);
-    return json(res,200,{user:{display_name:current.username,avatar_url:current.avatar},csrf:current.csrf,sala:sala?{url:"/launcher/sala",titulo:sala.titulo}:null},{"Cache-Control":"no-store"});
+    // criou (dono, 18 Dez 2026): o botão PAINEL HIDRA CONTROLE do launcher fica bloqueado até a conta criar um campeonato.
+    const criou=Boolean(store.row(`SELECT 1 x FROM campeonato_jogador c JOIN tournaments t ON t.id=c.tournament_id WHERE c.owner_id=? AND t.status<>'cancelled' LIMIT 1`,String(current.userId)));
+    return json(res,200,{user:{display_name:current.username,avatar_url:current.avatar},csrf:current.csrf,sala:sala?{url:"/launcher/sala",titulo:sala.titulo}:null,criou},{"Cache-Control":"no-store"});
   }
   if(!current&&!(((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))||(method==="GET"&&visitorCanRead(u.pathname)))){
     if(isGuildAjax)return json(res,401,{ok:false,error:"Sua sessão expirou. Entre com Discord novamente."});

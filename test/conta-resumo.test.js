@@ -57,8 +57,9 @@ test("com sessão: só nome, foto e CSRF, no-store, sem consumir a dica de boas-
   assert.match(res.headers.get("content-type"),/application\/json/);
   assert.equal(res.headers.get("set-cookie"),null);
   const body=await res.json();
-  assert.deepEqual(Object.keys(body).sort(),["csrf","sala","user"]);
+  assert.deepEqual(Object.keys(body).sort(),["criou","csrf","sala","user"]);
   assert.equal(body.sala,null); // sem campeonato ativo, o launcher não mostra o troféu da sala
+  assert.equal(body.criou,false); // sem campeonato criado, o PAINEL HIDRA CONTROLE fica bloqueado no launcher
   assert.deepEqual(Object.keys(body.user).sort(),["avatar_url","display_name"]);
   assert.equal(body.user.display_name,"Ana Void");
   assert.equal(typeof body.user.avatar_url,"string");
@@ -76,4 +77,14 @@ test("só leitura: POST recebe 405",async()=>{
   const res=await get("/conta/resumo.json",sAna.cookie,"POST");
   assert.equal(res.status,405);
   assert.equal(res.headers.get("allow"),"GET, HEAD");
+});
+
+test("criou: libera o PAINEL HIDRA CONTROLE só depois de a conta criar um campeonato (cancelado não conta)",async()=>{
+  const ler=async()=>(await (await get("/conta/resumo.json",sAna.cookie)).json()).criou;
+  assert.equal(await ler(),false);
+  const tid=Number(store.run("INSERT INTO tournaments(guild_id,owner_id,title,starts_at,mode,players_per_team,capacity,fee_cents,rounds) VALUES('server',?,'Copa Ana','2026-12-30T20:00:00Z','squad',4,12,0,3)",ana).lastInsertRowid);
+  store.run("INSERT INTO campeonato_jogador(tournament_id,owner_id,order_id,criado_em) VALUES(?,?,?,?)",tid,ana,987654,Date.now());
+  assert.equal(await ler(),true);
+  store.run("UPDATE tournaments SET status='cancelled' WHERE id=?",tid);
+  assert.equal(await ler(),false);
 });
