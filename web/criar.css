@@ -835,3 +835,6 @@ html:not(.js) .cr-gcar-arrow{display:none}
 .cr-pro-glass b{font-size:1.05rem;letter-spacing:.06em;text-transform:uppercase;color:var(--violet2)}
 .cr-pro-glass span{margin:0;color:#f3eee6;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:.86rem}
 .cr-pro-glass small{color:var(--dim);font-size:.85rem}
+/* "Pagar com Pix": botão branco, letra preta (dono, 19 Dez 2026) */
+.cr-paywall .cr-btn.is-ghost{background:#fff;border-color:#fff;color:#0a0806;font-size:1.05rem;padding:14px 26px}
+.cr-paywall .cr-btn.is-ghost:hover{background:#ecebe8;border-color:#ecebe8;color:#000}
