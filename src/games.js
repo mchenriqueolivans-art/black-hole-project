@@ -15,14 +15,20 @@ const GAMES=Object.freeze([
     intro:"Caia na ilha com o seu squad. Booyah é de quem fica de pé."}),
   Object.freeze({id:"fortnite",name:"Fortnite",tag:"FN",type:"BATTLE ROYALE",
     intro:"Construa, dispute e seja o último de pé."}),
-  // Capa Hero: Battle Royale (adicionado em 2026-11-23). Tema preto + roxo premium escuro.
-  Object.freeze({id:"capa-hero",name:"Capa Hero",tag:"CH",type:"BATTLE ROYALE",
+  // El Rush (dono, 2026-12-19: "agora vamos promover o El Rush"): battle royale brasileiro, tema preto + amarelo.
+  Object.freeze({id:"el-rush",name:"El Rush",tag:"ER",type:"BATTLE ROYALE",
+    intro:"Battle royale brasileiro em terceira pessoa. Caia na ilha e seja o último de pé."})
+]);
+// Saíram da lista de jogos (Capa Hero, dono, 2026-12-19). Não aparecem em listas nem formulários,
+// mas campeonatos, guildas e registros antigos com esse jogo continuam abrindo com o nome certo.
+const RETIRED=Object.freeze([
+  Object.freeze({id:"capa-hero",name:"Capa Hero",tag:"CH",type:"BATTLE ROYALE",retired:true,
     intro:"Vista a capa, use seus poderes e seja o último herói de pé na ilha."})
 ]);
 const LEGACY=Object.freeze({id:"legacy",name:"Jogo não definido",tag:"—",type:"ARQUIVO",intro:"Aguardando classificação"});
 // Sem protótipo e com Object.hasOwn (auditoria, 2026-12-06): "constructor", "__proto__" e
 // "toString" não são jogo (antes achavam a função Object e a guilda caía em "legacy").
-const byId=Object.freeze(Object.assign(Object.create(null),Object.fromEntries(GAMES.map(game=>[game.id,game]))));
+const byId=Object.freeze(Object.assign(Object.create(null),Object.fromEntries([...GAMES,...RETIRED].map(game=>[game.id,game]))));
 function findGame(input,{includeLegacy=false}={}){
   const id=String(input||"").trim().toLowerCase();
   if(Object.hasOwn(byId,id))return byId[id];
@@ -30,7 +36,8 @@ function findGame(input,{includeLegacy=false}={}){
 }
 function requireGame(input,{allowLegacy=false}={}){
   const game=findGame(input,{includeLegacy:allowLegacy});
-  if(!game)throw new Error("Selecione um jogo válido: "+GAMES.map(g=>g.name).join(", ")+".");
+  // Jogo que saiu da lista só vale onde o registro antigo já existe (mesma regra do "legacy").
+  if(!game||(game.retired&&!allowLegacy))throw new Error("Selecione um jogo válido: "+GAMES.map(g=>g.name).join(", ")+".");
   return game.id;
 }
 function options(selected="",{includeLegacy=false}={}){

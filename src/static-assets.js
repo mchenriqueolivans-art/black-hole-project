@@ -50,6 +50,18 @@ const PUBLIC_FILES=Object.freeze({
   "images/hermes-logo-96.webp":"image/webp",
   "images/campeonato-trofeu-anim.webp":"image/webp", // troféu girando do PAINEL (dono, 18 Dez 2026; 160 px, 60 quadros)
   "images/jogo-capa-hero-600.webp":"image/webp",
+  "images/jogo-el-rush-600.webp":"image/webp",
+  "images/jogo-el-rush-banner.webp":"image/webp",
+  "images/crie-hero.webp":"image/webp",
+  "images/gloria-trofeu.webp":"image/webp",
+  "images/gloria-trofeu-900.webp":"image/webp",
+  "images/crie-hero-1100.webp":"image/webp",
+  "images/jogo-el-rush-banner-800.webp":"image/webp",
+  "images/jogo-el-rush-cover.webp":"image/webp",
+  "images/jogo-el-rush.webp":"image/webp",
+  "images/jogo-el-rush-chip.webp":"image/webp",
+  "images/jogo-el-rush-thumb.webp":"image/webp",
+  "images/heroi-el-rush.webp":"image/webp",
   "images/jogo-capa-hero-cover.webp":"image/webp",
   "images/jogo-fate-trigger-600.webp":"image/webp",
   "images/jogo-fate-trigger-cover.webp":"image/webp",
@@ -140,6 +152,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/painel-campeonato.js":JS,
   // Criar campeonato pelo jogador (17 Dez 2026).
   "criar.css":CSS,
+  "crie.css":CSS,
   "ui/criar.js":JS,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,

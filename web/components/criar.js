@@ -187,11 +187,11 @@ function pontuacao(){
   </div>
   <p class="cr-help cr-pt-sem" data-pt-sem hidden>Este estilo é decidido no confronto: quem vence avança. Não precisa de tabela de pontos.</p>`;
 }
-function cartaoJogo(g){
+function cartaoJogo(g,marcado=false){
   const art=c.GAME_ART&&c.GAME_ART[g.id],th=art&&(art.thumb||art);
   const src=assetUrl(th?th.src:"images/jogo-"+g.id+".webp");
   return `<label class="cr-card cr-game" data-game="${h(g.id)}" data-nome="${h(g.name)}" data-genero="${h(types.genreOf(g.id))}">
-    <input type="radio" name="game" value="${h(g.id)}" required>
+    <input type="radio" name="game" value="${h(g.id)}" required${marcado?" checked":""}>
     <span class="cr-card-in"><img src="${h(src)}" alt="" loading="lazy" decoding="async"><span class="cr-game-shade" aria-hidden="true"></span><b>${h(g.name)}</b></span></label>`;
 }
 
@@ -209,7 +209,8 @@ function abaCampeonato(ac){
   // Carrossel (dono, 18 Dez 2026): cartões com a arte do jogo, os 4 principais primeiro; a fila anda de lado
   // um cartão por vez, pelas setas ou sozinha a cada 5 s, igual à vitrine da aba Jogos.
   const PRIMEIROS=["fate-trigger","valorant","gta-vi","fortnite"];
-  const gamesList=[...games.GAMES].sort((a,b)=>{const ia=PRIMEIROS.indexOf(a.id),ib=PRIMEIROS.indexOf(b.id);return (ia<0?99:ia)-(ib<0?99:ib);});
+  const so=ac&&ac.soJogo?games.findGame(ac.soJogo):null;
+  const gamesList=so?[so]:[...games.GAMES].sort((a,b)=>{const ia=PRIMEIROS.indexOf(a.id),ib=PRIMEIROS.indexOf(b.id);return (ia<0?99:ia)-(ib<0?99:ib);});
   return `<section class="cr-pane" data-pane="campeonato" id="campeonato">
   <ol class="cr-steps" data-steps aria-label="Passos"><li data-go="1">Básico</li><li data-go="2">Formato</li><li data-go="3">Disputa</li><li data-go="4">Pontuação</li><li data-go="5">Prêmios</li><li data-go="6">Cronograma</li><li data-go="7">Resultados</li><li data-go="8">Anti-cheat</li></ol>
 
@@ -220,7 +221,7 @@ function abaCampeonato(ac){
     <span class="cr-label cr-label-jogo">SELECIONE O JOGO:</span>
     <div class="cr-gcar" data-gcar>
       <button type="button" class="cr-gcar-arrow" data-gcar-dir="-1" aria-label="Jogos anteriores">&#8249;</button>
-      <div class="cr-gcar-view"><div class="cr-games cr-gcar-track" data-gcar-track>${gamesList.map(cartaoJogo).join("")}</div></div>
+      <div class="cr-gcar-view"><div class="cr-games cr-gcar-track" data-gcar-track>${gamesList.map(g=>cartaoJogo(g,Boolean(so))).join("")}</div></div>
       <button type="button" class="cr-gcar-arrow" data-gcar-dir="1" aria-label="Mais jogos">&#8250;</button>
     </div>
     <div class="cr-fim">
@@ -415,7 +416,7 @@ function meusLista(lista){
 }
 
 /** Página principal. */
-function criarPage(session,{credito=null,saldo=0,acesso=null,erro="",ok="",aba="campeonato",lista=[],planos=[null,null],avisoAc=""}={}){
+function criarPage(session,{credito=null,saldo=0,acesso=null,erro="",ok="",aba="campeonato",lista=[],planos=[null,null],avisoAc="",soJogo=""}={}){
   const preco=Number((C.produto()||{}).price_cents||100);
   // Sem a taxa paga: só o cartão de pagamento, sem a barra do lado (ela aparece depois de pagar; dono, 19 Dez 2026).
   const aside=credito?`<aside class="cr-side">
@@ -435,7 +436,7 @@ function criarPage(session,{credito=null,saldo=0,acesso=null,erro="",ok="",aba="
     ${credito?"":paywall(session,{preco,saldo})}
     <form method="post" action="/criar" class="cr-form${credito?"":" is-locked"}" data-form data-credito="${credito?"1":"0"}" data-aba="${h(credito?aba:"campeonato")}" novalidate>
       ${hidden(session)}
-      ${abaCampeonato({acesso,planos,aviso:avisoAc})}
+      ${abaCampeonato({acesso,planos,aviso:avisoAc,soJogo})}
       ${abaPainel({lista,acesso,aba})}
       <div class="cr-final"><div class="cr-final-sum" data-final-sum></div>
         <button class="cr-btn is-big" type="submit"${credito?"":" disabled"} data-submit>${credito?"Criar campeonato":"Pague a taxa para criar"}</button></div>

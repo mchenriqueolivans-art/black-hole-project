@@ -120,7 +120,7 @@ test("visitante recebe menu com Entrar; membro e organização mantêm navegaç�
 
 test("jogos, guildas e campeonatos saem filtrados por jogo e sem rascunhos",async()=>{
   const games=(await (await get("/api/games",sAna)).json()).games;
-  assert.deepEqual(games.map(g=>g.id),["fate-trigger","valorant","superhero","gta-vi","free-fire","fortnite","capa-hero"]);
+  assert.deepEqual(games.map(g=>g.id),["fate-trigger","valorant","superhero","gta-vi","free-fire","fortnite","el-rush"]);
   assert.deepEqual(games.map(g=>[g.tournaments,g.guilds]),[[0,0],[1,1],[0,1],[0,0],[0,0],[0,0],[0,0]]);
 
   const valorant=await (await get("/api/games/valorant",sAna)).json();

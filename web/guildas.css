@@ -299,7 +299,7 @@ button.bh-gu-history-row{appearance:none;width:100%;border:0;color:inherit;font:
 .bh-myg-ring::-webkit-scrollbar{display:none}
 .bh-myg-slot{--gc:167,139,250;scroll-snap-align:center;min-width:0;display:flex}
 .bh-myg-slot[data-game="fate-trigger"]{--gc:236,236,246}.bh-myg-slot[data-game="valorant"]{--gc:255,84,98}.bh-myg-slot[data-game="superhero"]{--gc:34,211,238}
-.bh-myg-slot[data-game="gta-vi"]{--gc:255,112,176}.bh-myg-slot[data-game="free-fire"]{--gc:255,150,40}.bh-myg-slot[data-game="fortnite"]{--gc:72,170,255}.bh-myg-slot[data-game="capa-hero"]{--gc:139,92,246}
+.bh-myg-slot[data-game="gta-vi"]{--gc:255,112,176}.bh-myg-slot[data-game="free-fire"]{--gc:255,150,40}.bh-myg-slot[data-game="fortnite"]{--gc:72,170,255}.bh-myg-slot[data-game="capa-hero"]{--gc:139,92,246}.bh-myg-slot[data-game="el-rush"]{--gc:250,204,21}
 .bh-myg-card{width:100%;height:max-content;align-self:flex-start;display:flex;flex-direction:column;border-radius:1.5rem;overflow:hidden;background:#0d0a18;border:1px solid rgba(var(--gc),.35);
   box-shadow:0 40px 80px -40px rgba(0,0,0,.95);transition:border-color .5s ease,box-shadow .5s ease,filter .5s ease}
 .bh-myg-card .bh-gc--sm{height:15rem;border:0;border-radius:0;box-shadow:none}

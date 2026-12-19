@@ -89,7 +89,7 @@ a.bh-rk-tag:hover{border-color:rgba(214,201,255,.8);color:var(--bh-white)}
 
 /* ---------- topo: título, troca, busca e a roda de jogos (dono, 2026-11-24) ---------- */
 .bh-rk[data-game="fate-trigger"]{--rk-c:236,236,246}.bh-rk[data-game="valorant"]{--rk-c:255,84,98}.bh-rk[data-game="superhero"]{--rk-c:34,211,238}
-.bh-rk[data-game="gta-vi"]{--rk-c:255,112,176}.bh-rk[data-game="free-fire"]{--rk-c:255,150,40}.bh-rk[data-game="fortnite"]{--rk-c:72,170,255}.bh-rk[data-game="capa-hero"]{--rk-c:139,92,246}
+.bh-rk[data-game="gta-vi"]{--rk-c:255,112,176}.bh-rk[data-game="free-fire"]{--rk-c:255,150,40}.bh-rk[data-game="fortnite"]{--rk-c:72,170,255}.bh-rk[data-game="capa-hero"]{--rk-c:139,92,246}.bh-rk[data-game="el-rush"]{--rk-c:250,204,21}
 .bh-rk-hero{scroll-margin-top:4.5rem;display:grid;grid-template-columns:minmax(0,24rem) minmax(0,1fr);align-items:center;gap:clamp(1.5rem,4vw,3.5rem)}
 .bh-rk-intro h1{margin:.45rem 0 .55rem;font-stretch:var(--bh-display-stretch);font-size:clamp(2rem,1.3rem + 2.2vw,3.1rem);line-height:1;color:var(--bh-white)}
 .bh-rk-intro>p{margin:0 0 1.1rem;color:var(--bh-violet-soft);font-size:.92rem;line-height:1.5}

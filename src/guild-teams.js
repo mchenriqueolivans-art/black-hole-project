@@ -24,6 +24,7 @@ const FORMATS=Object.freeze({
   valorant:{starters:5,reserves:2},
   superhero:{starters:4,reserves:1},
   "capa-hero":{starters:4,reserves:1},
+  "el-rush":{starters:4,reserves:1},
   fortnite:{starters:4,reserves:1},
   "fate-trigger":{starters:4,reserves:1},
   "gta-vi":{starters:4,reserves:1}

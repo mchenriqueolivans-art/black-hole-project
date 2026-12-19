@@ -319,4 +319,22 @@ test("Pagar com Pix: o CRIAR leva a uma página da loja que faz o pagamento de v
   assert.match(pg,/name="origem" value="criar"/);assert.match(pg,/name="csrf"/);assert.match(pg,/Pagar R\$\s?1,00 com Pix/);
   pagarTaxa(zeca);
   assert.match(await (await get("/loja/pix-criar",s)).text(),/Taxa já paga/,"com a taxa paga não cobra de novo");
+
+test("El Rush cria sem a taxa de R$ 1,00 (dono, 19 Dez 2026); os outros jogos continuam pagando",async()=>{
+  const cid="2222222222222227799",sCid=signIn(cid,"Cid ElRush");
+  const pagou=await post("/criar",campos({title:"Copa sem taxa FF"}),sCid);
+  assert.equal(pagou.status,402,"Free Fire ainda pede a taxa");
+  const r=await post("/criar",campos({title:"Copa El Rush",game:"el-rush"}),sCid);
+  assert.equal(r.status,200);
+  const row=store.row("SELECT * FROM campeonato_jogador WHERE owner_id=?",cid);
+  assert.ok(row,"criou o campeonato");
+  assert.equal(row.order_id,-Number(row.tournament_id),"sem pedido: o lugar do pedido fica com o -id do campeonato");
+  assert.equal(C.creditoLivre(cid),null,"não existe crédito pago nem gasto");
+  const tela=await(await get("/crie-seu-campeonato",sCid)).text();
+  assert.match(tela,/Grátis para criar/);assert.doesNotMatch(tela,/R\$ 1,00 para criar/);
+  assert.match(tela,/href="\/criar\?jogo=el-rush"/);
+  const form=await(await get("/criar?jogo=el-rush",sCid)).text();
+  assert.match(form,/data-credito="1"/,"o formulário do El Rush não fica travado no pagamento");
+  assert.match(form,/value="el-rush" required checked/);
+  assert.doesNotMatch(form,/value="free-fire"/,"pelo site só aparece o El Rush");
 });

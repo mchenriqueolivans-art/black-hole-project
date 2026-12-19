@@ -222,6 +222,8 @@ const GAME_ART={"fate-trigger":{src:"images/jogo-fate-trigger.webp",w:760,h:1072
   // oficial da temporada na loja da Epic (cdn2.unrealengine.com). Baixadas em 2026-11-23.
   "free-fire":{src:"images/jogo-free-fire.webp",w:764,h:1020,thumb:{src:"images/jogo-free-fire-thumb.webp",w:400,h:534}},
   fortnite:{src:"images/jogo-fortnite.webp",w:900,h:1200,thumb:{src:"images/jogo-fortnite-thumb.webp",w:400,h:533}},
+  // El Rush: arte oficial do topo de elrush.com.br (paraquedas), recorte vertical (2026-12-19).
+  "el-rush":{src:"images/jogo-el-rush.webp",w:1000,h:1339,thumb:{src:"images/jogo-el-rush-thumb.webp",w:400,h:536}},
   // Capa Hero: logo oficial (o dono enviou em 2026-11-23).
   "capa-hero":{src:"images/jogo-capa-hero.webp",w:1000,h:1339,thumb:{src:"images/jogo-capa-hero-thumb.webp",w:400,h:536}}};
 function gameCard(game,{tournaments=0,guilds=0}={}){

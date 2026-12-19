@@ -122,6 +122,11 @@ function creditoLivre(discordId){
   return r?Number(r.id):null;
 }
 function produto(){return require("./licensing").product(SLUG);}
+// Jogos que criam campeonato sem a taxa de R$ 1,00 (dono, 19 Dez 2026: "tire essa taxa no El Rush").
+// Sem pedido pago, campeonato_jogador.order_id recebe -id do campeonato: único, nunca bate com um pedido
+// de verdade (que é positivo), então não aparece em estorno nem devolve taxa ao apagar.
+const GRATIS=new Set(["el-rush"]);
+const gratis=gameId=>GRATIS.has(String(gameId||""));
 
 // ---- validação ----------------------------------------------------------------------------------------
 const limpa=(v,max)=>String(v==null?"":v).replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
@@ -249,8 +254,9 @@ function criar(userId,form,{acesso=null,agora=Date.now()}={}){
   let token=null,sala=null,t=null;
   store.tx(()=>{
     umAtivoSo(userId);
-    const order=creditoLivre(userId);
-    if(!order)fail("Falta pagar a taxa de R$ 1,00 para criar o campeonato.",402);
+    const semTaxa=gratis(v.tournament.gameId);
+    const order=semTaxa?null:creditoLivre(userId);
+    if(!semTaxa&&!order)fail("Falta pagar a taxa de R$ 1,00 para criar o campeonato.",402);
     t=store.createTournament({...v.tournament,ownerId:String(userId)});
     if(v.regras.pontuacao)store.run("UPDATE tournaments SET kills_multiplier=?,scoring_rules=? WHERE id=?",v.regras.pontuacao.abate,JSON.stringify(v.regras.pontuacao.tabela),t.id);
     if(v.regras.matchPoint)store.run("UPDATE tournaments SET stage_rules=? WHERE id=?",JSON.stringify({matchPoint:v.regras.matchPoint}),t.id);
@@ -268,9 +274,9 @@ function criar(userId,form,{acesso=null,agora=Date.now()}={}){
       token=k.token;keyId=k.id;
     }
     store.run(`INSERT INTO campeonato_jogador(tournament_id,owner_id,order_id,formato,dias_json,auto_inicio,anticheat,sala_id,resultado,api_key_id,organizador_pct,api_url,criado_em,premios_json)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,t.id,String(userId),order,v.extra.formato,JSON.stringify(v.extra.dias),v.extra.autoInicio,
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,t.id,String(userId),semTaxa?-Number(t.id):order,v.extra.formato,JSON.stringify(v.extra.dias),v.extra.autoInicio,
       v.extra.anticheat?1:0,sala?sala.id:null,v.extra.resultado,keyId,v.extra.organizadorPct,v.extra.apiUrl||null,agora,JSON.stringify(v.extra.premios));
-    store.audit("campeonato.jogador.criado",t.id,String(userId),JSON.stringify({order,formato:v.extra.formato,anticheat:v.extra.anticheat,resultado:v.extra.resultado}));
+    store.audit("campeonato.jogador.criado",t.id,String(userId),JSON.stringify({order:semTaxa?"gratis":order,formato:v.extra.formato,anticheat:v.extra.anticheat,resultado:v.extra.resultado}));
   });
   return {tournament:t,token,sala};
 }
@@ -381,4 +387,4 @@ function lancarQueda(userId,id,form){
 }
 
 module.exports={premioPagavel,SLUG,MODOS,modoPorId,formatosDe,formatoPorId,FORMATOS,MODULOS,PONTUACOES,TABELA_FF,FORMATOS_BR,FORMATOS_FPS,MAX_DIAS,MAX_VAGAS,CriarError,
-  creditoLivre,produto,validar,criar,meus,meu,publicar,girarToken,envios,quedas,lancarQueda,quedasPorDia};
+  creditoLivre,produto,gratis,validar,criar,meus,meu,publicar,girarToken,envios,quedas,lancarQueda,quedasPorDia};

@@ -3,9 +3,9 @@
   "use strict";
   document.querySelectorAll(".bh-gt-bar i[data-pct]").forEach(function(i){i.style.width=Math.max(0,Math.min(100,Number(i.getAttribute("data-pct"))||0))+"%";});
   // Contagem da próxima copa na lateral: "2d 05:41:12", a cada segundo.
-  var clock=document.querySelector(".bh-gx-next [data-start]");
+  var clock=document.querySelector(".bh-gx-next [data-start],[data-gn-clock]");
   if(clock){
-    var start=Date.parse(clock.getAttribute("data-start"));
+    var start=Date.parse(clock.getAttribute("data-start")||clock.getAttribute("data-gn-clock"));
     var pad=function(n){return(n<10?"0":"")+n;};
     var tick=function(){
       var s=Math.floor((start-Date.now())/1000);if(!(s>0)){clock.textContent="começando";return;}

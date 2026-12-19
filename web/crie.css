@@ -1,0 +1,54 @@
+/* "Crie seu campeonato" no site (dono, 19 Dez 2026): igual à aba CRIAR do launcher. */
+.bh-cs{position:relative;isolation:isolate;overflow:hidden;min-height:calc(100vh - 3.75rem);display:flex;align-items:center;background:#05040a;color:#fff}
+.bh-cs-bg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:right center}
+.bh-cs-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#05040a 0,rgba(5,4,10,.92) 30%,rgba(5,4,10,.35) 60%,transparent)}
+.bh-cs-in{width:min(1240px,100% - 2.5rem);margin:0 auto;padding:4rem 0 3rem}
+.bh-cs-in>*:not(.bh-cs-steps){max-width:720px}
+.bh-cs-k{display:flex;align-items:center;gap:.8rem;margin:0 0 1.2rem;font-size:.95rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.bh-cs-k b{color:#f0a3a9}
+.bh-cs-k i{width:7px;height:7px;border-radius:50%;background:#e5484d}
+.bh-cs h1{margin:0;font-size:clamp(2.8rem,1.4rem + 5vw,5.6rem);font-weight:900;line-height:.98;letter-spacing:.01em;text-transform:uppercase}
+.bh-cs-lead{margin:1.5rem 0 0;font-size:1.15rem;line-height:1.6;color:rgba(243,238,255,.85)}
+.bh-cs-chips{list-style:none;display:flex;flex-wrap:wrap;gap:.7rem;margin:1.8rem 0 0;padding:0}
+.bh-cs-chips li{display:inline-flex;align-items:center;gap:.55rem;padding:.65rem 1.1rem;border-radius:999px;border:1px solid rgba(232,194,106,.6);font-size:.84rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+.bh-cs-chips svg{color:#e8c26a}
+.bh-cs-actions{display:flex;flex-wrap:wrap;gap:1rem;margin-top:2.2rem}
+.bh-cs-btn{display:inline-flex;align-items:center;justify-content:center;padding:1.15rem 2.4rem;border-radius:12px;background:linear-gradient(180deg,#f5d58a,#e8b44c 55%,#c98d2c);color:#1a1206;font-size:1.12rem;font-weight:900;letter-spacing:.03em;text-transform:uppercase;text-decoration:none;box-shadow:0 0 30px rgba(232,180,76,.45);transition:transform .2s ease,box-shadow .2s ease}
+.bh-cs-btn:hover{transform:translateY(-2px);box-shadow:0 0 42px rgba(232,180,76,.65)}
+.bh-cs-btn.is-off{filter:grayscale(.7);opacity:.6;box-shadow:none;cursor:not-allowed}
+.bh-cs-btn2{display:inline-flex;align-items:center;gap:.6rem;padding:1.05rem 2rem;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(20,18,30,.85);color:#e8c26a;font-size:1rem;font-weight:900;letter-spacing:.03em;text-transform:uppercase;text-decoration:none}
+.bh-cs-btn2:hover{border-color:rgba(232,194,106,.6)}
+.bh-cs-btn2.is-lock{opacity:.55;cursor:not-allowed}
+.bh-cs-note{margin:1.1rem 0 0;font-size:.95rem;color:rgba(243,238,255,.75)}
+.bh-cs-note+.bh-cs-note{margin-top:.35rem}
+.bh-cs-note.is-gold{font-size:.85rem;color:#c9a35c}
+.bh-cs-steps{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2rem;margin:4rem 0 0;padding:0 0 1.2rem;max-width:960px;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#e5484d,#e8a15b 50%,#e8c26a) 1}
+.bh-cs-steps li{display:flex;align-items:center;gap:1rem}
+.bh-cs-steps b{font-size:2rem;font-weight:900}
+.bh-cs-steps li:nth-child(1) b{color:#e5484d}.bh-cs-steps li:nth-child(2) b{color:#e8a15b}.bh-cs-steps li:nth-child(3) b{color:#e8c26a}
+.bh-cs-steps span{display:grid;font-size:.88rem;color:#9c95b0}
+.bh-cs-steps strong{font-size:.95rem;font-weight:900;color:#fff;text-transform:uppercase}
+@media (max-width:899px){
+  .bh-cs-bg{opacity:.35;object-position:70% center}
+  .bh-cs-shade{background:linear-gradient(0deg,#05040a 10%,rgba(5,4,10,.6))}
+  .bh-cs-steps{grid-template-columns:1fr;gap:1rem}
+  .bh-cs-btn,.bh-cs-btn2{width:100%;justify-content:center}
+}
+/* Ajuste de tamanho (dono, 19 Dez 2026: "letras grandes"). */
+.bh-cs{min-height:min(640px,calc(100vh - 3.75rem))}
+.bh-cs-in{padding:3rem 0 2.5rem}
+.bh-cs-in>*:not(.bh-cs-steps){max-width:560px}
+.bh-cs-k{font-size:.78rem;margin-bottom:.8rem}
+.bh-cs h1{font-size:clamp(1.9rem,1.3rem + 1.8vw,2.8rem);line-height:1.05}
+.bh-cs-lead{margin-top:1rem;font-size:.98rem}
+.bh-cs-chips{margin-top:1.3rem;gap:.5rem}
+.bh-cs-chips li{padding:.45rem .85rem;font-size:.72rem}
+.bh-cs-actions{margin-top:1.6rem;gap:.7rem}
+.bh-cs-btn{padding:.85rem 1.6rem;font-size:.92rem;border-radius:10px}
+.bh-cs-btn2{padding:.8rem 1.3rem;font-size:.82rem;border-radius:10px}
+.bh-cs-note{font-size:.84rem;margin-top:.9rem}
+.bh-cs-note.is-gold{font-size:.78rem}
+.bh-cs-steps{margin-top:2.6rem;gap:1.5rem;max-width:820px}
+.bh-cs-steps b{font-size:1.4rem}
+.bh-cs-steps strong{font-size:.82rem}
+.bh-cs-steps span{font-size:.78rem}

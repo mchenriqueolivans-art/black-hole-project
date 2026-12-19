@@ -17,11 +17,13 @@ const referrals=require("../referrals");
 const view=require("../../web/components/criar");
 
 const PLANOS=["hidra-controle-7-dias","hidra-controle-vitalicio"];
+// Único jogo com criação de campeonato aberta pelo site (dono, 19 Dez 2026); no launcher, todos.
+const SITE_JOGO="el-rush";
 const MEU_RE=/^\/criar\/meu\/(\d{1,9})$/;
 
 // Pix do prêmio do campeonato (dono, 18 Dez 2026): /loja/premio/:id abre no navegador (o launcher manda /loja para fora).
 const PREMIO_RE=/^\/loja\/premio\/(\d{1,9})$/;
-const isCriarPath=path=>path==="/criar"||path==="/criar/publicar"||path==="/criar/cancelar"||path==="/criar/chave"||path==="/criar/queda"||MEU_RE.test(path)||PREMIO_RE.test(path);
+const isCriarPath=path=>path==="/criar"||path==="/crie-seu-campeonato"||path==="/criar/publicar"||path==="/criar/cancelar"||path==="/criar/chave"||path==="/criar/queda"||MEU_RE.test(path)||PREMIO_RE.test(path);
 function paginaPremio(session,id,extra={}){
   const PC=require("../painel-campeonato");
   let t;
@@ -60,11 +62,23 @@ async function get(res,path,u,session,{send,errorPage}){
     if(!html){errorPage(res,404,"Campeonato não encontrado.");return true;}
     send(res,200,html);return true;
   }
+  // Tela de entrada no site (dono, 19 Dez 2026): igual à aba CRIAR do launcher; pelo site só o El Rush.
+  if(path==="/crie-seu-campeonato"){
+    const store=require("../store");
+    const criou=Boolean(store.row(`SELECT 1 x FROM campeonato_jogador c JOIN tournaments t ON t.id=c.tournament_id WHERE c.owner_id=? AND t.status<>'cancelled' LIMIT 1`,String(session.userId)));
+    let ativo=false;try{ativo=require("../painel-campeonato").temAtivo(session.userId);}catch{ativo=false;}
+    const preco=Number((C.produto()||{}).price_cents||100);
+    send(res,200,require("../../web/components/crie").crieSeuCampeonatoPage({preco,criou,ativo,jogo:require("../games").findGame(SITE_JOGO),gratis:C.gratis(SITE_JOGO)}));
+    return true;
+  }
   if(path==="/criar"){
     const aba=u.searchParams.get("aba")==="anticheat"?"anticheat":"campeonato";
     const ok="";
     const erro=u.searchParams.get("erro")?"Não foi possível pagar a taxa agora. Confira o seu saldo e tente de novo.":"";
-    send(res,200,view.criarPage(session,await dados(session,{aba,ok,erro})));
+    // ?jogo=el-rush (vindo do site): o formulário mostra só esse jogo, já escolhido.
+    const soJogo=u.searchParams.get("jogo")===SITE_JOGO?SITE_JOGO:"";
+    const livre=soJogo&&C.gratis(soJogo)?{credito:"gratis"}:{};
+    send(res,200,view.criarPage(session,await dados(session,{aba,ok,erro,soJogo,...livre})));
     return true;
   }
   const m=MEU_RE.exec(path);

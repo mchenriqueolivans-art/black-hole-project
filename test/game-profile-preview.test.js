@@ -55,7 +55,7 @@ test("área de jogo mostra o jogo certo, com campeonato real e sem lista de joga
   const ft=await (await get("/jogo/fate-trigger/campeonatos",sOrg)).text();
   assert.doesNotMatch(ft,/Copa VLR/);
   assert.doesNotMatch(ft,/AnaVLR/);
-  assert.match(ft,/Nenhum campeonato publicado/);
+  assert.match(ft,/Ainda não tem campeonato de Fate Trigger/);
   // Jogo inexistente degrada com elegância.
   assert.equal((await get("/jogo/xadrez",sOrg)).status,404);
 });
@@ -118,13 +118,12 @@ test("ADM iniciou (inscrições fechadas): some a contagem e aparece Em andament
   assert.match(before,/Inscrever meu time|Abrir minha sala|Entrar para inscrever|Vagas esgotadas/,"aberto: dá para se inscrever");
   store.updateStatus(tourId,"closed",org);
   const game=await (await get("/jogo/valorant/campeonatos")).text();
-  // Página do jogo no modelo da lateral (dono, 2026-12-02): o ao vivo aparece na categoria "Ao vivo".
-  assert.match(game,/class="bh-gt-type is-on[^"]*"[^>]*data-type="todos"/,"abre na aba Todos");
+  // Página refeita (dono, 19 Dez 2026): filtros em chips, abre em Todos; o ao vivo tem chip próprio.
+  assert.match(game,/class="bh-gn-chip is-on" href="\/jogo\/valorant\/campeonatos\?tipo=todos"/,"abre em Todos");
   const aoVivo=await (await get("/jogo/valorant/campeonatos?tipo=ao-vivo")).text();
-  assert.match(aoVivo,/class="bh-gt-kicker is-live">Ao vivo</,"categoria ao vivo");
+  assert.match(aoVivo,/class="bh-gn-chip is-live is-on" href="[^"]*tipo=ao-vivo"/,"chip ao vivo");
   assert.match(game,/● Em andamento/);
   // Ao vivo: a categoria "Ao vivo" e o botão levam para a chave espelhada (dono, 2026-12-02).
-  assert.match(game,/data-type="ao-vivo"/);
   assert.match(game,new RegExp(`href="/torneio/${tourId}/chave">Acompanhar ao vivo`));
   const live=await get("/torneio/"+tourId);
   assert.equal(live.status,302);assert.match(live.headers.get("location"),/\/chave$/);

@@ -68,7 +68,8 @@ test("/jogo/:id: módulos com prioridade alta e CSS próprio da escolha",async()
 
 test("/jogo/:id/campeonatos e /guildas: capa lateral e capa pequena usam as versões reduzidas",async()=>{
   const side=await page("/jogo/valorant/campeonatos");
-  assert.match(side,/<img src="\/images\/jogo-valorant-600\.webp\?v=[^"]+" srcset="\/images\/jogo-valorant-thumb\.webp\?v=[^"]+ 400w, \/images\/jogo-valorant-600\.webp\?v=[^"]+ 600w" sizes="\(min-width:900px\) 220px, 180px" alt="" fetchpriority="high">/);
+  // Página refeita (19 Dez 2026): o topo usa a arte do herói recortada, com prioridade alta.
+  assert.match(side,/<img class="bh-gn-side is-cut" src="\/images\/heroi-valorant\.webp\?v=[^"]+" alt="" fetchpriority="high"/);
   // Cartão do campeonato: arte de 800 px em tela 1x, a de 1200 continua no srcset para tela 2x.
   assert.match(side,/<img src="\/images\/tipo-valorant-[a-z-]+-800\.webp\?v=[^"]+" srcset="[^"]+-800\.webp\?v=[^"]+ 800w, [^"]+ 1200w" sizes="\(max-width:899px\) 100vw, 520px"/);
   // Caixa "Próxima copa": mesma arte de 800 px do cartão (uma vez só no cache), nunca a de 1200.

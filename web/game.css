@@ -39,6 +39,10 @@
   --ga-rgb:62,166,255;--ga-bright-rgb:116,191,255;--ga-light-rgb:190,224,255;--ga-deep-rgb:14,56,120;
   --ga-line:rgba(116,191,255,.18)}
 /* Capa Hero: preto puro + roxo premium (profundo, encorpado) — pedido do dono, 2026-11-23. */
+.bh-ga[data-game="el-rush"]{--ga-accent:#facc15;--ga-accent-hover:#fde047;--ga-bright:#fde047;--ga-on:#0a0800;
+  --ga-soft:#fff8db;--ga-mute:#c9b878;
+  --ga-rgb:250,204,21;--ga-bright-rgb:253,224,71;--ga-light-rgb:254,240,138;--ga-deep-rgb:66,52,4;
+  --ga-line:rgba(250,204,21,.22)}
 .bh-ga[data-game="capa-hero"]{--ga-accent:#8b5cf6;--ga-accent-hover:#a78bfa;--ga-bright:#a78bfa;--ga-on:#0a0514;
   --ga-soft:#ece7ff;--ga-mute:#9b8fc7;
   --ga-rgb:139,92,246;--ga-bright-rgb:167,139,250;--ga-light-rgb:214,201,255;--ga-deep-rgb:49,16,92;
@@ -998,3 +1002,198 @@
 /* Ver chave ao lado do inscrever (dono, 17 Dez 2026) */
 .bh-gt-ctas{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .bh-ga .bh-gt-ctas .bh-gt-cta[data-variant="ghost"]{--btn-bg:transparent;--btn-fg:#fff;--btn-line:rgba(255,255,255,.3)}
+
+/* ===== Campeonatos do jogo, refeito do zero (dono, 19 Dez 2026) =====
+   Faixa larga com a arte do jogo, filtros em fileira, cartões grandes. Fundo preto; a cor do
+   jogo (--ga-*) só nos detalhes. Sem lateral fixa e sem grade no chão. */
+.bh-gn{background:#000;padding-bottom:4rem}
+.bh-gn-hero{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(340px,46vh,460px);display:flex;align-items:flex-end;border-bottom:1px solid var(--ga-line)}
+.bh-gn-bg{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:60% 18%}
+.bh-gn-side{position:absolute;z-index:-2;right:4%;bottom:0;height:115%;width:auto;max-width:55%;object-fit:contain;object-position:right bottom}
+.bh-gn-side:not(.is-cut){right:0;height:100%;max-width:62%;object-fit:cover;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40%);mask-image:linear-gradient(90deg,transparent,#000 40%)}
+.bh-gn-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#000 0,rgba(0,0,0,.88) 34%,rgba(0,0,0,.25) 70%,rgba(0,0,0,.1)),linear-gradient(0deg,#000 0,transparent 45%)}
+.bh-gn-hero-in{width:min(1240px,100% - 2.5rem);margin:0 auto;padding:2.5rem 0 2.25rem}
+.bh-gn-hero-in>*{max-width:600px}
+.bh-gn-back{display:inline-flex;align-items:center;gap:.4rem;margin-bottom:1.4rem;padding:.4rem .85rem;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;font-size:.82rem;font-weight:700;text-decoration:none}
+.bh-gn-back:hover{border-color:var(--ga-accent)}
+.bh-gn-kicker{margin:0 0 .4rem;color:var(--ga-bright);font-size:.74rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+.bh-gn h1{margin:0;font-size:clamp(2rem,1.2rem + 2.6vw,3.2rem);font-weight:800;letter-spacing:-.03em;line-height:1.02;color:#fff}
+.bh-gn-lead{margin:.7rem 0 0;color:rgba(255,255,255,.78);font-size:1rem;line-height:1.5}
+.bh-gn-stats{list-style:none;display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 0;padding:0}
+.bh-gn-stats li{padding:.3rem .7rem;border-radius:999px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.85);font-size:.82rem}
+.bh-gn-stats b{color:var(--ga-bright)}
+.bh-gn-stats .is-live b{color:#f87171}
+.bh-gn-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.6rem;margin-top:1.4rem}
+.bh-gn .bh-gn-main-btn{--btn-bg:var(--ga-accent);--btn-fg:var(--ga-on);--btn-line:var(--ga-accent);min-height:46px;padding-inline:1.4rem;font-weight:800}
+.bh-gn .bh-gn-main-btn:hover{--btn-bg:var(--ga-accent-hover)}
+.bh-gn-code{position:relative}
+.bh-gn-code summary{list-style:none;cursor:pointer;min-height:46px;display:inline-flex;align-items:center}
+.bh-gn-code summary::-webkit-details-marker{display:none}
+.bh-gn-code[open] summary{border-color:var(--ga-accent)}
+.bh-gn-code-form{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem;width:min(380px,calc(100vw - 2.5rem))}
+.bh-gn-code-form input{flex:1;min-width:0;min-height:44px;padding:0 .9rem;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.6);color:#fff;font:inherit;font-weight:800;letter-spacing:.1em}
+.bh-gn-code-form input:focus{outline:2px solid var(--ga-accent);outline-offset:1px}
+.bh-gn .bh-gn-code-form .bh-btn{--btn-bg:var(--ga-accent);--btn-fg:var(--ga-on);--btn-line:var(--ga-accent);min-height:44px}
+.bh-gn-next{position:absolute;right:max(1.25rem,calc((100% - 1240px)/2));bottom:2.25rem;display:grid;gap:.15rem;min-width:220px;padding:.9rem 1.1rem;border-radius:16px;border:1px solid var(--ga-line);background:rgba(0,0,0,.7);backdrop-filter:blur(8px);color:#fff;text-decoration:none}
+.bh-gn-next span{color:var(--ga-bright);font-size:.7rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.bh-gn-next b{font-size:.98rem}
+.bh-gn-next em{font-style:normal;font-variant-numeric:tabular-nums;font-size:1.35rem;font-weight:800;color:var(--ga-bright)}
+.bh-gn-next:hover{border-color:var(--ga-accent)}
+.bh-gn-body{width:min(1240px,100% - 2.5rem);margin:0 auto;padding-top:2rem}
+.bh-gn-h2{margin:0 0 1rem;font-size:1.4rem}
+.bh-gn-chips{display:flex;gap:.5rem;overflow-x:auto;padding-bottom:.3rem;margin-bottom:1.5rem;scrollbar-width:none}
+.bh-gn-chip{flex:none;display:inline-flex;align-items:center;gap:.45rem;padding:.5rem 1rem;border-radius:999px;border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.82);font-size:.88rem;font-weight:700;text-decoration:none}
+.bh-gn-chip em{font-style:normal;font-size:.76rem;color:rgba(255,255,255,.55)}
+.bh-gn-chip:hover{border-color:rgba(255,255,255,.35);color:#fff}
+.bh-gn-chip.is-on{background:var(--ga-accent);border-color:var(--ga-accent);color:var(--ga-on)}
+.bh-gn-chip.is-on em{color:inherit;opacity:.7}
+.bh-gn-chip.is-live:not(.is-on) em{color:#f87171}
+.bh-gn .bh-gn-cards{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:20px}
+.bh-gn .bh-gt-card{min-height:440px;border-color:var(--ga-line)}
+.bh-gn .bh-gt-card .bh-gt-card-kind{color:var(--ga-bright)}
+.bh-ga .bh-gn .bh-gt-card .bh-gt-cta{--btn-bg:var(--ga-accent);--btn-fg:var(--ga-on);--btn-line:var(--ga-accent)}
+.bh-ga .bh-gn .bh-gt-card .bh-gt-cta[data-variant="ghost"]{--btn-bg:transparent;--btn-fg:#fff;--btn-line:var(--bh-line-strong)}
+.bh-gn-empty{display:grid;justify-items:center;gap:.8rem;max-width:560px;margin:2.5rem auto 0;padding:2.5rem 1.5rem;text-align:center;border:1px dashed rgba(255,255,255,.14);border-radius:20px}
+.bh-gn-empty svg{color:var(--ga-bright)}
+.bh-gn-empty h2{margin:0;font-size:1.35rem}
+.bh-gn-empty p{margin:0;color:rgba(255,255,255,.7);line-height:1.55}
+.bh-gn-empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem;margin-top:.6rem}
+.bh-gn .bh-gn-empty-actions .bh-btn:not([data-variant]){--btn-bg:var(--ga-accent);--btn-fg:var(--ga-on);--btn-line:var(--ga-accent)}
+@media (max-width:899px){
+  .bh-gn-hero{min-height:0}
+  .bh-gn-hero-in{padding:1.5rem 0 1.75rem}
+  .bh-gn-shade{background:linear-gradient(0deg,#000 0,rgba(0,0,0,.82) 55%,rgba(0,0,0,.35))}
+  .bh-gn-side{max-width:80%;opacity:.45}
+  .bh-gn-next{position:static;margin:0 1.25rem 1.5rem}
+  .bh-gn-hero{flex-direction:column;align-items:stretch;justify-content:flex-end}
+}
+.bh-gn-side.is-cut{right:max(260px,22%);height:112%;bottom:-6%}
+@media (max-width:899px){.bh-gn-side.is-cut{right:0;height:100%;bottom:0}}
+
+/* ===== Vitrine do jogo (dono, 19 Dez 2026, só El Rush): números, Top 4 guildas e "A glória não se ganha" ===== */
+.bh-sc-in{width:min(1240px,100% - 2.5rem);margin:0 auto}
+.bh-sc-stats{background:#0b0b0c;border-bottom:1px solid rgba(255,255,255,.08)}
+.bh-sc-stats .bh-sc-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.bh-sc-stat,.bh-sc-cta{display:flex;align-items:center;gap:1rem;padding:1.6rem 1.5rem;border-left:1px solid rgba(255,255,255,.08)}
+.bh-sc-stat:first-child{border-left:0;padding-left:0}
+.bh-sc-stat svg{flex:none;color:var(--ga-accent)}
+.bh-sc-stat b{font-size:clamp(2.2rem,1.6rem + 1.6vw,3rem);font-weight:500;letter-spacing:-.04em;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+.bh-sc-stat span{font-size:.68rem;font-weight:600;letter-spacing:.16em;line-height:1.55;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.bh-sc-dot{flex:none;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,var(--ga-accent) 0 30%,rgba(var(--ga-rgb),.18) 32%)}
+.bh-sc-cta{justify-content:space-between;color:#fff;text-decoration:none;font-size:1rem;line-height:1.4}
+.bh-sc-cta em{font-style:normal;color:var(--ga-accent)}
+.bh-sc-cta i{font-style:normal;font-size:1.4rem;color:var(--ga-accent);transition:transform .25s ease}
+.bh-sc-cta:hover i{transform:translate(3px,-3px)}
+.bh-sc-sec{padding:4.5rem 0 1rem}
+.bh-sc-cups{padding-top:3rem}
+.bh-sc-k{margin:0 0 .9rem;font-size:.78rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--ga-accent)}
+.bh-sc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.5rem;flex-wrap:wrap;margin-bottom:2rem}
+.bh-sc-head h2{margin:0;font-size:clamp(1.6rem,1.1rem + 1.6vw,2.4rem);letter-spacing:-.03em;color:#fff}
+.bh-sc-head h2 em,.bh-sc-copy h2 em{font-style:normal;color:var(--ga-accent)}
+.bh-sc-all{color:rgba(255,255,255,.7);font-size:.9rem;text-decoration:none}
+.bh-sc-all:hover{color:#fff}
+.bh-sc-all i{font-style:normal;margin-left:.5rem;color:var(--ga-accent)}
+.bh-sc-guilds{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.bh-sc-guild{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;min-height:275px;padding:1.4rem 1.4rem 1.3rem;border:1px solid rgba(255,255,255,.1);border-radius:4px;color:#fff;text-decoration:none;
+  background:radial-gradient(70% 60% at 50% 45%,rgba(var(--ga-rgb),.14),transparent 70%),repeating-linear-gradient(135deg,transparent 0 46px,rgba(255,255,255,.035) 46px 47px),#121213;transition:border-color .25s ease,transform .25s ease}
+.bh-sc-guild:hover{border-color:rgba(var(--ga-rgb),.6);transform:translateY(-3px)}
+.bh-sc-guild small{font-size:.68rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.bh-sc-mark{margin:auto 0;align-self:center;font-size:clamp(3.2rem,2rem + 3vw,5rem);font-weight:900;font-style:italic;letter-spacing:-.06em;line-height:1;color:var(--ga-accent);text-shadow:0 0 40px rgba(var(--ga-rgb),.35)}
+.bh-sc-logo{margin:auto 0;align-self:center;width:96px;height:96px;border-radius:18px;object-fit:cover;box-shadow:0 0 40px rgba(var(--ga-rgb),.3)}
+.bh-sc-guild.is-free .bh-sc-mark{color:rgba(255,255,255,.22);text-shadow:none}
+.bh-sc-sub{font-size:.66rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.bh-sc-name{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-top:.5rem;font-size:1.05rem;font-weight:800;text-transform:uppercase;letter-spacing:.01em}
+.bh-sc-name i{font-style:normal;color:rgba(255,255,255,.6)}
+@media (max-width:999px){
+  .bh-sc-stats .bh-sc-in{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bh-sc-stat,.bh-sc-cta{padding:1.2rem .8rem;border-left:0;border-top:1px solid rgba(255,255,255,.08)}
+  .bh-sc-guilds{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:520px){
+  .bh-sc-stat b{font-size:2rem}
+  .bh-sc-guild{min-height:220px;padding:1rem}
+  .bh-sc-guilds{gap:12px}
+  .bh-sc-name{font-size:.88rem}
+}
+
+/* Ajuste de tamanho (dono, 19 Dez 2026: "letras grandes"): tudo mais contido. */
+.bh-gn h1{font-size:clamp(1.7rem,1.2rem + 1.4vw,2.4rem)}
+.bh-gn-lead{font-size:.95rem}
+.bh-gn-hero{min-height:clamp(300px,38vh,380px)}
+.bh-sc-stats .bh-sc-in[data-n="1"]{grid-template-columns:1fr}
+.bh-sc-stats .bh-sc-in[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bh-sc-stat b{font-size:clamp(1.6rem,1.3rem + .8vw,2rem)}
+.bh-sc-stat{padding:1.1rem 1.5rem}
+.bh-sc-sec{padding:3rem 0 .5rem}
+.bh-sc-k{margin-bottom:.5rem;font-size:.7rem}
+.bh-sc-head{margin-bottom:1.2rem}
+.bh-sc-head h2{font-size:clamp(1.2rem,1rem + .6vw,1.5rem)}
+.bh-sc-guild{min-height:210px;padding:1.1rem}
+.bh-sc-mark{font-size:clamp(2.4rem,1.8rem + 1.6vw,3.4rem)}
+.bh-sc-logo{width:76px;height:76px}
+.bh-sc-name{font-size:.92rem}
+.bh-sc-none{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.1rem 1.4rem;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#0d0d0e}
+.bh-sc-none p{margin:0;color:rgba(255,255,255,.7);font-size:.92rem}
+
+/* "A glória não se ganha" no modelo do dono (19 Dez 2026): texto à esquerda, taça com os holofotes à direita. */
+.bh-sc-glory{position:relative;isolation:isolate;overflow:hidden;margin-top:3rem;min-height:520px;display:flex;align-items:center;background:#0e0d0c;border-top:1px solid rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.06)}
+.bh-sc-glory>.bh-sc-in{position:relative;z-index:1}
+.bh-sc-copy{max-width:540px;padding:4.5rem 0}
+.bh-sc-glory .bh-sc-k{margin-bottom:2rem;font-size:.8rem;letter-spacing:.24em;color:#e0b85c}
+.bh-sc-copy h2{margin:0;font-size:clamp(1.9rem,1.3rem + 1.6vw,2.7rem);font-weight:700;font-stretch:100%;letter-spacing:-.01em;line-height:1.12;text-transform:uppercase;color:#f4f1ea}
+.bh-sc-copy h2 em{font-style:normal;color:#e6c57d}
+.bh-sc-copy>p:not(.bh-sc-k){max-width:32rem;margin:2.4rem 0 0;font-size:.98rem;font-weight:300;line-height:1.9;color:#b9b3a6}
+.bh-sc-btn{display:inline-flex;align-items:center;gap:2.2rem;margin-top:2.6rem;padding:1.3rem 1.7rem;border-radius:3px;background:linear-gradient(90deg,#e9d394,#c99a45 60%,#b8862f);color:#1c1508;font-size:.82rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;box-shadow:0 8px 28px rgba(201,154,69,.22);transition:filter .2s ease,transform .2s ease}
+.bh-sc-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.bh-sc-btn i{font-style:normal;font-size:1.1rem}
+.bh-sc-checks{list-style:none;display:flex;flex-wrap:wrap;gap:1.8rem;margin:1.5rem 0 0;padding:0;font-size:.78rem;font-weight:300;color:#9d978b}
+.bh-sc-checks li::before{content:"\2713";margin-right:.55rem;color:#e0b85c}
+.bh-sc-art{position:absolute;z-index:0;top:0;right:0;bottom:0;width:62%;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%);mask-image:linear-gradient(90deg,transparent 0,#000 30%)}
+.bh-sc-art img{width:100%;height:100%;object-fit:cover;object-position:center}
+.bh-sc-art small{position:absolute;left:0;right:0;bottom:1.6rem;padding-left:18%;text-align:center;font-size:.7rem;font-weight:600;letter-spacing:.34em;text-transform:uppercase;color:#e0b85c}
+@media (max-width:999px){
+  .bh-sc-glory{flex-direction:column;align-items:stretch}
+  .bh-sc-copy{padding:3rem 0 1rem}
+  .bh-sc-art{position:relative;width:100%;height:320px;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 25%);mask-image:linear-gradient(180deg,transparent 0,#000 25%)}
+  .bh-sc-art small{padding-left:0}
+}
+
+/* "O palco é seu" (dono, 19 Dez 2026): campeonatos Em breve + criados, abaixo da glória. */
+.bh-pl{padding:4.5rem 0 4rem;background:#0b0a09}
+.bh-pl>.bh-sc-in>input{position:absolute;opacity:0;pointer-events:none}
+.bh-pl-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.5rem;flex-wrap:wrap;margin-bottom:1.8rem}
+.bh-pl-k{display:flex;align-items:center;gap:.9rem;margin:0 0 .7rem;font-size:.78rem;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:#e0b85c}
+.bh-pl-k::before{content:"";width:2rem;height:1px;background:#e0b85c}
+.bh-pl h2{margin:0;font-size:clamp(2rem,1.4rem + 1.8vw,3rem);font-weight:800;font-stretch:100%;letter-spacing:-.02em;line-height:1;text-transform:uppercase;color:#f4f1ea}
+.bh-pl-chips{display:flex;gap:.55rem;flex-wrap:wrap}
+.bh-pl-chips label{padding:.6rem 1.1rem;border:1px solid rgba(255,255,255,.12);border-radius:3px;background:#121110;color:#cfc8ba;font-size:.88rem;font-weight:600;cursor:pointer;transition:border-color .2s ease,color .2s ease}
+.bh-pl-chips label:hover{border-color:rgba(224,184,92,.5)}
+.bh-pl:has(#bh-pl-todos:checked) label[for=bh-pl-todos],.bh-pl:has(#bh-pl-breve:checked) label[for=bh-pl-breve],.bh-pl:has(#bh-pl-criados:checked) label[for=bh-pl-criados]{border-color:#c99a45;background:#2a2114;color:#f1d48f}
+.bh-pl:has(#bh-pl-todos:focus-visible) label[for=bh-pl-todos],.bh-pl:has(#bh-pl-breve:focus-visible) label[for=bh-pl-breve],.bh-pl:has(#bh-pl-criados:focus-visible) label[for=bh-pl-criados]{outline:2px solid #e0b85c;outline-offset:2px}
+.bh-pl:has(#bh-pl-breve:checked) .bh-pl-criados,.bh-pl:has(#bh-pl-criados:checked) .bh-pl-breve{display:none}
+.bh-pl-criados{margin-top:2.6rem}
+.bh-pl:has(#bh-pl-criados:checked) .bh-pl-criados{margin-top:0}
+.bh-pl-sub{margin:0 0 1.1rem;font-size:.78rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#9d978b}
+.bh-pl-grid{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.3rem;margin:0;padding:0}
+.bh-pl-card{display:flex;flex-direction:column;height:100%;overflow:hidden;border:1px solid rgba(255,255,255,.09);border-radius:6px;background:#121110}
+.bh-pl-art{position:relative;height:206px;overflow:hidden;background:#050505;border-bottom:1px solid rgba(255,255,255,.06)}
+.bh-pl-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bh-pl-card.is-trofeu .bh-pl-art img{object-position:62% 40%}
+.bh-pl-card.is-hidra .bh-pl-art img{left:auto;width:62%;object-position:80% 30%}
+.bh-pl-card.is-gold .bh-pl-art{background:radial-gradient(60% 90% at 55% 50%,rgba(201,154,69,.42),transparent 70%),repeating-linear-gradient(120deg,transparent 0 90px,rgba(224,184,92,.14) 90px 91px),#0b0a09}
+.bh-pl-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,5,5,.88) 0,rgba(5,5,5,.35) 55%,transparent)}
+.bh-pl-tag,.bh-pl-st{position:absolute;z-index:1;top:.95rem;padding:.3rem .6rem;border:1px solid rgba(224,184,92,.6);border-radius:3px;background:rgba(0,0,0,.6);color:#f1d48f;font-size:.74rem;font-weight:700;letter-spacing:.06em}
+.bh-pl-tag{left:.95rem}
+.bh-pl-st{right:.95rem;border-color:rgba(255,255,255,.25);color:#f4f1ea}
+.bh-pl-art strong{position:absolute;z-index:1;left:1.4rem;right:1.4rem;bottom:1.2rem;font-size:clamp(1.5rem,1.1rem + 1vw,2.1rem);font-weight:800;font-stretch:100%;letter-spacing:-.02em;line-height:1;text-transform:uppercase;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bh-pl-body{display:flex;flex-direction:column;flex:1;padding:1.3rem 1.4rem 1.4rem}
+.bh-pl-body h3{margin:0;font-size:1.1rem;font-weight:700;color:#f4f1ea}
+.bh-pl-body p{margin:.45rem 0 1.3rem;font-size:.92rem;color:#a8a194}
+.bh-pl-btn{margin-top:auto;display:block;padding:.85rem;border:1px solid rgba(224,184,92,.4);border-radius:3px;text-align:center;font-weight:700;font-size:.95rem;color:#f1d48f;text-decoration:none;transition:background .2s ease}
+.bh-pl-btn:hover{background:#2a2114}
+.bh-pl-btn.is-off{border-color:rgba(255,255,255,.1);color:#8d877c;cursor:default}
+.bh-pl-btn.is-off:hover{background:none}
+@media (max-width:999px){.bh-pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.bh-pl-grid{grid-template-columns:1fr}.bh-pl-head{align-items:flex-start}}
+
+.bh-gn:has(.bh-pl){padding-bottom:0}

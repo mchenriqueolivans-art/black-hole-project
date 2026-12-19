@@ -33,6 +33,7 @@ const HERO_ART={
   "free-fire":{src:"images/heroi-free-fire.webp",w:1500,h:1020}, // arte oficial da Garena (página de personagens), com cenário
   fortnite:{src:"images/heroi-fortnite.webp",w:1200,h:1600}, // arte oficial vertical da temporada (Epic Games), com o logo inteiro
   "gta-vi":{src:"images/heroi-gta-vi.webp",w:1960,h:1440,m:{src:"images/heroi-gta-vi-m.webp",w:1497,h:1100,mq:"(max-width:599px)"}}, // arte oficial "Jason and Lucia Rooftop" (Rockstar), com o cenário à esquerda para cobrir o lado todo
+  "el-rush":{src:"images/heroi-el-rush.webp",w:1195,h:1600}, // arte oficial do topo de elrush.com.br (paraquedas), 2026-12-19
   "capa-hero":{src:"images/heroi-capa-hero.webp",w:1200,h:1607} // herói techwear roxo (splash estilo select), gerado a pedido do dono (2026-11-23)
 };
 // Pano de fundo da abertura: arte oficial do jogo, bem escura e tingida pela cor do
@@ -46,12 +47,15 @@ const PITCH={
   superhero:"Paraquedas, carros e a ilha inteira em disputa. Entre com a sua equipe.",
   "free-fire":"Squad fechado, queda rápida e zona apertando. Garanta a vaga da sua guilda.",
   fortnite:"Construção, rotação e mira no fim de jogo. Entre com a sua equipe.",
+  "el-rush":"Terceira pessoa, queda rápida e a ilha inteira em disputa. Entre com a sua equipe.",
   "capa-hero":"Capas, poderes e a ilha inteira em disputa. Entre com a sua equipe de heróis."
 };
 // Jogos em que o painel é o mercado de itens, não o campeonato.
 const MARKET=new Set(["gta-vi"]);
 // Jogo cujo botão principal abre o site oficial do jogo em vez da seção de campeonato (dono, 2026-11-23).
-const EXTERNAL_GAME={"capa-hero":{label:"Abrir jogo",href:"https://capaherooficial.com.br/loja#comunidade"}};
+const EXTERNAL_GAME={"capa-hero":{label:"Abrir jogo",href:"https://capaherooficial.com.br/loja#comunidade"},
+  // El Rush (dono, 2026-12-19): o botão baixa o launcher oficial do jogo.
+  "el-rush":{label:"Baixar o jogo",href:"https://cdn-elrush.ingame.com.br/launcher/EL-RUSH-Launcher.exe"}};
 // Cada cartão tem uma mini cena animada só em CSS (formas abstratas, sem preços nem
 // itens inventados: o mercado ainda é anúncio, não há sistema por trás).
 const MARKET_TILES=[
@@ -271,80 +275,143 @@ function cupCard(t,{session,hot,loginHref}){
       ${action}
     </div></article></li>`;
 }
-/** Página do jogo no modelo A2 do quadro (dono, 2026-12-02: "vamos usar esse modelo para todos os
- *  jogos"): lateral com a arte e o nome do jogo, os tipos de campeonato e os botões da guilda;
- *  à direita, os cards inteiros já na primeira tela. GTA 6 (mercado) usa a mesma casca. */
-function gameShell(game,tournaments,{session,requestedType,loginHref,guildActions,market=false}){
-  // Capa da lateral (a imagem principal): aparece com ~220 px no PC e 180 px no celular, então basta a
-  // miniatura de 400 px (tela 1x) ou a versão de 600 px (tela 2x/3x); mesma arte, só redimensionada.
-  const art=h(assetUrl(`images/jogo-${game.id}.webp`));
-  const art600=tryAsset(`images/jogo-${game.id}-600.webp`),sideThumb=c.GAME_ART[game.id]&&c.GAME_ART[game.id].thumb;
-  const sideImg=art600
-    ?`<img src="${h(art600)}"${sideThumb?` srcset="${h(assetUrl(sideThumb.src))} 400w, ${h(art600)} 600w" sizes="(min-width:900px) 220px, 180px"`:""} alt="" fetchpriority="high">`
-    :`<img src="${art}" alt="" fetchpriority="high">`;
+// Vitrine de jogo (dono, 19 Dez 2026, só El Rush): no lugar da caixa vazia, faixa de números, Top 4 guildas
+// e a chamada "A glória não se ganha" com o botão Crie Seu Campeonato (a criação pelo site é só do El Rush).
+const SHOWCASE=new Set(["el-rush"]);
+function showcase(game,tournaments,cardsHtml){
+  const open=tournaments.filter(t=>t.status==="open").length;
+  let guildTotal=0;try{guildTotal=community.guildCountByGame(game.id);}catch{guildTotal=0;}
+  let top=[];try{top=community.guildsByGame(game.id,{search:"",limit:4});}catch{top=[];}
+  const two=n=>String(n).padStart(2,"0");
+  const ico={
+    trophy:'<path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 3v4m-4 2h8"/>',
+    people:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m0-15a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5"/>'};
+  const svg=p=>`<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${p}</svg>`;
+  // Só números de verdade (dono, 19 Dez 2026: zeros não dizem nada); sem nenhum, a faixa some.
+  const cells=[tournaments.length?`<div class="bh-sc-stat">${svg(ico.trophy)}<b>${two(tournaments.length)}</b><span>Campeonatos<br>publicados</span></div>`:"",
+    open?`<div class="bh-sc-stat"><i class="bh-sc-dot" aria-hidden="true"></i><b>${two(open)}</b><span>Com inscrições<br>abertas</span></div>`:"",
+    guildTotal?`<div class="bh-sc-stat">${svg(ico.people)}<b>${two(guildTotal)}</b><span>Guildas no<br>${h(game.name)}</span></div>`:""].filter(Boolean);
+  const stats=cells.length?`<div class="bh-sc-stats"><div class="bh-sc-in" data-n="${cells.length}">${cells.join("")}</div></div>`:"";
+  const slots=top.map((g,i)=>{
+    const logo=community.guildLogo(g),tag=String(g.tag||g.name||"").slice(0,4).toUpperCase(),wins=Number(g.wins||0);
+    return `<li><a class="bh-sc-guild" href="/guilda/${Number(g.id)}"><small>${two(i+1)} / Top ${i+1}</small>
+      ${logo?`<img class="bh-sc-logo" src="${h(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<strong class="bh-sc-mark">${h(tag)}</strong>`}
+      <span class="bh-sc-sub">${wins.toLocaleString("pt-BR")} ${wins===1?"vitória":"vitórias"}</span><span class="bh-sc-name">${h(g.name)} <i aria-hidden="true">↗</i></span></a></li>`;
+  }).join("");
+  const guilds=`<section class="bh-sc-sec"><div class="bh-sc-in">
+    <div class="bh-sc-head"><div><p class="bh-sc-k">Top 4 guildas</p><h2>As melhores de ${h(game.name)}</h2></div>
+      ${top.length?`<a class="bh-sc-all" href="/jogo/${h(game.id)}/guildas">Ver todas <i aria-hidden="true">↗</i></a>`:""}</div>
+    ${top.length?`<ol class="bh-sc-guilds">${slots}</ol>`
+      :`<div class="bh-sc-none"><p>Nenhuma guilda de ${h(game.name)} ainda. Crie a primeira e apareça aqui.</p><a class="bh-sc-all" href="/jogo/${h(game.id)}/guildas">Criar guilda <i aria-hidden="true">↗</i></a></div>`}
+  </div></section>`;
+  const glory=`<section class="bh-sc-glory"><div class="bh-sc-in">
+    <div class="bh-sc-copy"><p class="bh-sc-k">01 / Onde as lendas nascem</p>
+      <h2>A glória não se ganha.<br><em>Se conquista.</em></h2>
+      <p>Monte o seu campeonato de ${h(game.name)}, chame as guildas e entre na disputa. Cada queda é uma chance de escrever o seu nome na história.</p>
+      <a class="bh-sc-btn" href="/crie-seu-campeonato">Crie seu campeonato <i aria-hidden="true">↗</i></a>
+      <ul class="bh-sc-checks"><li>Regulamento claro</li><li>Resultados oficiais</li></ul></div>
+  </div>
+  <div class="bh-sc-art" aria-hidden="true"><img src="${h(assetUrl("images/gloria-trofeu-900.webp"))}" srcset="${h(assetUrl("images/gloria-trofeu-900.webp"))} 900w, ${h(assetUrl("images/gloria-trofeu.webp"))} 1600w" sizes="(max-width:999px) 100vw, 60vw" alt="" loading="lazy" decoding="async"><small>Forjado para os melhores.</small></div>
+  </section>`;
+  return `${stats}${guilds}${glory}${palco(game,tournaments)}`;
+}
+// "O palco é seu" (dono, 19 Dez 2026): embaixo da glória, os 3 campeonatos-modelo ficam como Em breve
+// e os campeonatos criados de verdade entram numa fileira logo abaixo. Filtro só com CSS (rádio + :has).
+const MODO_NOME={1:"Solo",2:"Duo",3:"Trio",4:"Squad",5:"Equipes de 5"};
+function palco(game,tournaments){
+  const gname=h(game.name);
+  const breve=[
+    {t:"Black Hole Championship",sub:"Battle Royale • Squad",art:`<img src="${h(assetUrl("images/gloria-trofeu-900.webp"))}" alt="" loading="lazy" decoding="async">`,cls:"is-trofeu"},
+    {t:"Gold Battle Cup",sub:"Battle Royale • Squad",art:"",cls:"is-gold"},
+    {t:"Hidra Championship",sub:"Battle Royale • Squad",art:`<img src="${h(assetUrl("images/crie-hero-1100.webp"))}" alt="" loading="lazy" decoding="async">`,cls:"is-hidra"}];
+  const card=({t,sub,art,cls,href,status})=>`<li><article class="bh-pl-card ${cls||""}">
+    <div class="bh-pl-art">${art}<span class="bh-pl-tag">${gname}</span>${status?`<span class="bh-pl-st">${h(status)}</span>`:""}<strong>${h(t)}</strong></div>
+    <div class="bh-pl-body"><h3>${h(t)}</h3><p>${h(sub)}</p>
+      ${href?`<a class="bh-pl-btn" href="${href}">Ver campeonato</a>`:`<span class="bh-pl-btn is-off" aria-disabled="true">Em breve</span>`}</div></article></li>`;
+  const reais=tournaments.map(t=>{
+    const n=Math.max(1,Number(t.players_per_team)||1);
+    const banner=typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim())?t.banner_url.trim():assetUrl("images/jogo-el-rush-banner-800.webp");
+    return card({t:t.title,sub:`${typeOf(t).name} • ${MODO_NOME[n]||"Equipes de "+n}`,href:cupHref(t),cls:"is-real",
+      status:isLive(t)?"Em andamento":t.status==="open"?"Inscrições abertas":"",
+      art:`<img src="${h(banner)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`});
+  }).join("");
+  return `<section class="bh-pl" aria-labelledby="bh-pl-h"><div class="bh-sc-in">
+    <input type="radio" name="bh-pl-f" id="bh-pl-todos" checked><input type="radio" name="bh-pl-f" id="bh-pl-breve"><input type="radio" name="bh-pl-f" id="bh-pl-criados">
+    <div class="bh-pl-head"><div><p class="bh-pl-k">Campeonatos</p><h2 id="bh-pl-h">O palco é seu.</h2></div>
+      <div class="bh-pl-chips"><label for="bh-pl-todos">Todos</label><label for="bh-pl-breve">Em breve</label><label for="bh-pl-criados">Criados</label></div></div>
+    <div class="bh-pl-breve"><ul class="bh-pl-grid">${breve.map(card).join("")}</ul></div>
+    <div class="bh-pl-criados"><p class="bh-pl-sub">Criados pela comunidade</p>
+      ${reais?`<ul class="bh-pl-grid">${reais}</ul>`
+        :`<div class="bh-sc-none"><p>Nenhum campeonato de ${gname} criado ainda. Crie o primeiro e ele aparece aqui.</p><a class="bh-sc-all" href="/crie-seu-campeonato">Crie seu campeonato <i aria-hidden="true">↗</i></a></div>`}</div>
+  </div></section>`;
+}
+
+/** Página de campeonatos do jogo, refeita do zero (dono, 19 Dez 2026: "refazendo do zero limpo").
+ *  Faixa larga no topo com a arte do jogo e as ações principais (baixar o jogo, código da sala),
+ *  filtros em fileira só com os tipos que têm campeonato, cartões grandes e uma tela vazia útil.
+ *  Sem lateral fixa, sem grade no chão: fundo preto e a cor do jogo só nos detalhes. */
+function gameShell(game,tournaments,{session,requestedType,loginHref,market=false}){
+  const banner=tryAsset(`images/jogo-${game.id}-banner.webp`),banner800=tryAsset(`images/jogo-${game.id}-banner-800.webp`);
+  const heroArt=HERO_ART[game.id];
+  const art=banner
+    ?`<img class="bh-gn-bg" src="${h(banner800||banner)}"${banner800?` srcset="${h(banner800)} 800w, ${h(banner)} 1600w" sizes="100vw"`:""} alt="" fetchpriority="high" decoding="async">`
+    :heroArt?`<img class="bh-gn-side${heroArt.cut?" is-cut":""}" src="${h(assetUrl(heroArt.src))}" alt="" fetchpriority="high" decoding="async">`
+    :`<img class="bh-gn-bg" src="${h(assetUrl(`images/jogo-${game.id}.webp`))}" alt="" fetchpriority="high" decoding="async">`;
   const ext=EXTERNAL_GAME[game.id];
-  const extBtn=ext?`<a class="bh-btn" data-variant="ghost" href="${h(ext.href)}" target="_blank" rel="noopener">${h(ext.label)} <i aria-hidden="true">↗</i></a>`:"";
   const TYPES=market?[]:typesFor(game.id);
-  // Campeonatos ao vivo saem do tipo e vão para a categoria "Ao vivo" (dono, 2026-12-02).
-  const LIVE={id:"ao-vivo",name:"Ao vivo",text:"Campeonatos acontecendo agora",lead:"Acompanhe a chave e os pontos de cada queda em tempo real"};
-  // "Todos" abre por padrão (dono, 2026-12-02): ao vivo primeiro, depois as inscrições abertas e o resto.
-  const ALL={id:"todos",name:"Todos",text:`Campeonatos de ${game.name}`,lead:"Ao vivo, inscrições abertas e os próximos, tudo num lugar só"};
+  const LIVE={id:"ao-vivo",name:"Ao vivo"};
+  const ALL={id:"todos",name:"Todos"};
   const byType=new Map([[ALL.id,[]],[LIVE.id,[]],...TYPES.map(x=>[x.id,[]])]);
   if(!market)for(const t of tournaments){byType.get(isLive(t)?LIVE.id:typeOf(t).id).push(t);byType.get(ALL.id).push(t);}
   const rank=t=>isLive(t)?0:t.status==="open"?1:t.status==="closed"?2:3;
   const byDate=(a,b)=>rank(a)-rank(b)||(rank(a)===3?String(b.starts_at).localeCompare(String(a.starts_at)):String(a.starts_at).localeCompare(String(b.starts_at)));
   for(const list of byType.values())list.sort(byDate);
   const asked=requestedType===LIVE.id?LIVE:requestedType===ALL.id?ALL:findType(requestedType,game.id);
-  const sel=market?null:asked||ALL;
-  const liveIcon="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2";
-  const allIcon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
-  const types=market?"":[ALL,LIVE,...TYPES].map(x=>{
-    const count=byType.get(x.id).length;
-    return `<li><a class="bh-gt-type${x===LIVE?" is-live":""}${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" title="${h(x.text)}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}/campeonatos?tipo=${h(x.id)}"${x.id===sel.id?' aria-current="true"':""}>
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${x===LIVE?liveIcon:x===ALL?allIcon:iconOf(x.id)}"/></svg><b>${h(x.name)}</b><em${count?"":' class="is-zero"'}>${count}</em></a></li>`;
-  }).join("");
-  // Contagem da próxima copa no pé da lateral (dono, 2026-12-02, modelo A4 do quadro).
+  const sel=market?null:(asked&&byType.get(asked.id).length?asked:ALL);
   const upcoming=market?null:tournaments.filter(t=>t.status==="open"&&Date.parse(t.starts_at)>Date.now()).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
-  // Nome comprido não quebra no meio da palavra ("SUPERH/ERO"): a letra diminui pela maior palavra.
-  const nameFit=n=>{const w=Math.max(...String(n).split(/\s+/).map(x=>x.length));return w>10?"is-fit3":w>8?"is-fit2":w>6?"is-fit1":"";};
-  // Próxima copa (dono, 2026-12-07): cartão com a cor do jogo, ponto pulsando e o tempo em destaque.
-  // Próxima copa com a arte da própria copa ao fundo (dono, 2026-12-09, layout 1).
-  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><img class="bh-gx-next-art" src="${h(nextArtSrc(typeArt(upcoming.game_id,typeOf(upcoming).id,upcoming.format)))}" alt="" loading="lazy" decoding="async"><span class="bh-gx-next-k"><i aria-hidden="true"></i>Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><span class="bh-gx-next-l">começa em</span><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b><span class="bh-gx-next-go" aria-hidden="true">→</span></a>`:"";
-  // Lateral do jogo (dono, 2026-12-07, modelo 5.10): a capa do jogo num cartão inclinado com a etiqueta
-  // (nome + tipo) colada embaixo, flutuando e com um brilho passando. Nada de texto por cima da arte.
-  // Capa da lateral (dono, 2026-12-07, modelo 5.10 com a animação 3): cartão inclinado flutuando;
-  // clicar deixa em pé e clicar de novo volta a inclinar (ui/jogo-tipos.js guarda a escolha).
-  const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada">${sideImg}<div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
-  const side=`<aside class="bh-gx-side">
-<a class="bh-gx-back" href="/jogo/${h(game.id)}">← Voltar para ${h(game.name)}</a>
-${lateralTop}
-    ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
-      :`<p class="bh-gx-label">Campeonatos</p><ul class="bh-gt-types">${types}</ul>`}
-    ${nextBox}
-    ${guildActions||extBtn?`<div class="bh-gx-actions">${extBtn}${guildActions}</div>`:""}
-  </aside>`;
+  const live=market?0:byType.get(LIVE.id).length,open=market?0:tournaments.filter(t=>t.status==="open").length;
+  // Ações do topo: baixar o jogo (quando há link oficial) e o código da sala, que abre ali mesmo.
+  const codeForm=`<details class="bh-gn-code"><summary class="bh-btn" data-variant="ghost">Tenho um código</summary>
+    <form class="bh-gn-code-form" data-gt-code><label class="bh-visually-hidden" for="gt-code">Código da sala do seu time (o seu capitão manda)</label>
+    <input id="gt-code" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
+    ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}
+    <p class="bh-gt-code-error" role="alert" hidden></p></form></details>`;
+  const actions=`${ext?`<a class="bh-btn bh-gn-main-btn" href="${h(ext.href)}" target="_blank" rel="noopener">${h(ext.label)}</a>`:""}${market?"":codeForm}`;
+  const stats=market?"":[live?`<li class="is-live"><b>${live}</b> ao vivo</li>`:"",open?`<li><b>${open}</b> com inscrição aberta</li>`:""].join("");
+  const next=upcoming?`<a class="bh-gn-next" href="${cupHref(upcoming)}"><span>Próxima copa</span><b>${h(upcoming.title)}</b><em data-gn-clock="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</em></a>`:"";
+  const hero=`<header class="bh-gn-hero">${art}<span class="bh-gn-shade" aria-hidden="true"></span>
+    <div class="bh-gn-hero-in">
+      <a class="bh-gn-back" href="/jogo/${h(game.id)}">Voltar para ${h(game.name)}</a>
+      <p class="bh-gn-kicker">${h(sentence(game.type))}</p>
+      <h1>${market?h(game.name):`Campeonatos de ${h(game.name)}`}</h1>
+      <p class="bh-gn-lead">${h(PITCH[game.id]||game.intro)}</p>
+      ${stats?`<ul class="bh-gn-stats">${stats}</ul>`:""}
+      <div class="bh-gn-actions">${actions}</div>
+    </div>${next}</header>`;
   let main;
   if(market){
-    main=`<div class="bh-gx-head"><p class="bh-gt-kicker">Mercado · Em breve</p><h2>Troca, leilão e mercado de itens</h2></div>${marketPanel(game)}`;
+    main=`<div class="bh-gn-body"><h2 class="bh-gn-h2">Troca, leilão e mercado de itens</h2>${marketPanel(game)}</div>`;
+  }else if(SHOWCASE.has(game.id)){
+    const chips=[ALL,LIVE,...TYPES].filter(x=>byType.get(x.id).length).map(x=>`<a class="bh-gn-chip${x===LIVE?" is-live":""}${x.id===sel.id?" is-on":""}" href="/jogo/${h(game.id)}/campeonatos?tipo=${h(x.id)}"${x.id===sel.id?' aria-current="true"':""}>${h(x.name)} <em>${byType.get(x.id).length}</em></a>`).join("");
+    const list=byType.get(sel.id),hot=list.find(t=>t.status==="open");
+    const cardsHtml=tournaments.length?`<nav class="bh-gn-chips" aria-label="Tipo de campeonato">${chips}</nav><ul class="bh-gt-cards bh-gn-cards">${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>`:"";
+    main=showcase(game,tournaments,cardsHtml);
+  }else if(!tournaments.length){
+    // Tela vazia útil: diz o que acontece e dá o próximo passo, sem contadores zerados.
+    main=`<div class="bh-gn-body"><div class="bh-gn-empty">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 3v4m-4 2h8"/></svg>
+      <h2>Ainda não tem campeonato de ${h(game.name)}</h2>
+      <p>Quando a organização publicar o primeiro, ele aparece aqui com data, vagas e prêmio. Enquanto isso, monte a sua equipe.</p>
+      <div class="bh-gn-empty-actions"><a class="bh-btn" href="/jogo/${h(game.id)}/guildas">Ver guildas de ${h(game.name)}</a>${ext?`<a class="bh-btn" data-variant="ghost" href="${h(ext.href)}" target="_blank" rel="noopener">${h(ext.label)}</a>`:""}</div>
+    </div></div>`;
   }else{
-    const list=byType.get(sel.id);
-    const hot=list.find(t=>t.status==="open");
-    const empty=!tournaments.length
-      ?`<div class="bh-gt-empty"><strong>Nenhum campeonato publicado</strong><p>${h(PITCH[game.id]||"O próximo campeonato será anunciado aqui.")} Assim que a organização publicar o próximo campeonato de ${h(game.name)}, ele aparece aqui.</p></div>`
-      :`<div class="bh-gt-empty"><strong>Nenhum campeonato de ${h(sel.name)} agora</strong><p>Escolha outro tipo na lateral. Quando abrir um campeonato deste tipo, ele aparece aqui.</p></div>`;
-    // Código da sala (dono, 2026-12-09, layout 1): pílula fina centralizada no lugar da caixa grande.
-    const codeBox=`<form class="bh-gt-code" data-gt-code>
-      <span class="bh-gt-code-text"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l3 3M14.5 8.5l2 2"/></svg><strong>Código da sala</strong></span>
-      <div><label class="bh-visually-hidden" for="gt-code">Código da sala do seu time (o seu capitão manda)</label><input id="gt-code" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
-      ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}</div>
-      <p class="bh-gt-code-error" role="alert" hidden></p></form>`;
-    main=`<div class="bh-gx-head"><p class="bh-gt-kicker${sel===LIVE?" is-live":""}">${h(sel.name)}</p><h2>${h(sel.text)}</h2><p class="bh-gt-lead">${h(sel.lead)}</p></div>
-      ${list.length?`<ul class="bh-gt-cards" data-gx-cards>${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>
-      <button class="bh-gx-more" type="button" data-gx-more hidden aria-label="Ver mais campeonatos"><span>Ver mais campeonatos</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button>`:empty}
-      <div class="bh-gx-foot">${codeBox}</div>`;
+    // Filtros só com os tipos que têm campeonato; um tipo vazio não aparece.
+    const chips=[ALL,LIVE,...TYPES].filter(x=>byType.get(x.id).length).map(x=>`<a class="bh-gn-chip${x===LIVE?" is-live":""}${x.id===sel.id?" is-on":""}" href="/jogo/${h(game.id)}/campeonatos?tipo=${h(x.id)}"${x.id===sel.id?' aria-current="true"':""}>${h(x.name)} <em>${byType.get(x.id).length}</em></a>`).join("");
+    const list=byType.get(sel.id),hot=list.find(t=>t.status==="open");
+    main=`<div class="bh-gn-body"><nav class="bh-gn-chips" aria-label="Tipo de campeonato">${chips}</nav>
+      <ul class="bh-gt-cards bh-gn-cards">${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul></div>`;
   }
-  return `<section class="bh-gx" id="campeonatos">${side}
-    <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}><div class="bh-gx-fx" aria-hidden="true"><span></span><span></span><span></span></div><div class="bh-gx-in">${main}</div></div></section>`;
+  return `<section class="bh-gn" id="campeonatos">${hero}${main}</section>`;
 }
 
 function gameChooser(game){
@@ -391,7 +458,7 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   // ganha o botão "Abrir jogo" no topo e os campeonatos como os outros.
   const cups=!market;
   // Lateral dos campeonatos (dono, 2026-12-11): sem "Ver guilda"; só "Entrar com convite".
-  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,guildActions:inviteBtn,market});
+  const top=gameShell(game,tournaments,{session,requestedType:type,loginHref,market});
   // Guildas em página própria, selecionada como segundo módulo do jogo.
   if(guildsPage){
     // A lista de guildas só é montada aqui: a página de campeonatos não usa (auditoria, 14 Dez 2026).
