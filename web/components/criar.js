@@ -406,7 +406,7 @@ function paywall(session,{preco,saldo}){
   const pay=(path,label,cls="")=>`<form method="post" action="${path}" class="cr-inline">${hidden(session)}<input type="hidden" name="slug" value="${h(C.SLUG)}"><input type="hidden" name="origem" value="criar"><button class="cr-btn${cls}" type="submit">${h(label)}</button></form>`;
   const semSaldo=saldo<preco;
   return `<div class="cr-lock cr-paywall" data-paywall>${ico("lock",34)}<b>Bloqueado</b><span>Pague ${h(money(preco))} para liberar a criação do campeonato.<br>Um pagamento, um campeonato. Seu saldo: ${h(money(saldo))}.</span>
-    <div class="cr-fee-act">${semSaldo?`<a class="cr-btn" href="?carteira=abrir">Adicionar saldo</a>`:pay("/loja/carteira","Pagar "+money(preco)+" com a carteira")}${config.paymentsEnabled?pay("/loja/comprar","Pagar com Pix"," is-ghost"):""}</div>
+    <div class="cr-fee-act">${semSaldo?`<a class="cr-btn" href="?carteira=abrir">Adicionar saldo</a>`:pay("/loja/carteira","Pagar "+money(preco)+" com a carteira")}${config.paymentsEnabled?`<a class="cr-btn is-ghost" href="/loja/pix-criar">Pagar com Pix</a>`:""}</div>
     <div class="cr-pro-glass"><b>Desbloqueie seu campeonato PRO · Premium</b><span>E acrescente a sua maior segurança: o HIDRA ANT CHEATER.</span><small>Seu campeonato profissional, promovido e seguro.</small></div></div>`;
 }
 function meusLista(lista){
@@ -562,4 +562,19 @@ function meuPage(session,t,{token="",erro="",ok="",eventos=[],quedas=null}={}){
   </div>`;  return c.page({title:t.title,bare:true,motion:false,styles:["criar.css"],scripts:["ui/criar.js"],body});
 }
 
-module.exports={criarPage,meuPage,promptApi};
+/**
+ * Pagar a taxa do CRIAR com Pix (dono, 19 Dez 2026: "o botão do Pix tá bugado"). O launcher abre a loja no navegador
+ * da pessoa só como link, sem os dados do formulário; por isso o botão do CRIAR é um link para cá e o pagamento de
+ * verdade (POST com csrf para /loja/comprar) sai desta página, já no navegador.
+ */
+function pixCriarPage(session,{preco,pago=false,ligado=true}){
+  const corpo=pago
+    ?`${ico("check",34)}<b>Taxa já paga</b><span>Volte ao launcher e abra a aba CRIAR: a criação do campeonato já está liberada.</span>`
+    :!ligado
+    ?`${ico("lock",34)}<b>Pix indisponível</b><span>O Pix está desligado agora. No launcher, pague com o saldo da carteira.</span>`
+    :`${ico("lock",34)}<b>Pagar a taxa com Pix</b><span>Taxa para liberar a criação de 1 campeonato: <b>${h(money(preco))}</b>.<br>Depois de pagar, volte ao launcher e abra a aba CRIAR de novo.</span>
+      <form method="post" action="/loja/comprar" class="cr-inline">${hidden(session)}<input type="hidden" name="slug" value="${h(C.SLUG)}"><input type="hidden" name="origem" value="criar"><button class="cr-btn is-ghost" type="submit">Pagar ${h(money(preco))} com Pix</button></form>`;
+  const body=`<div class="cr is-locked cr-pix"><main class="cr-main"><div class="cr-lock cr-paywall">${corpo}</div></main></div>`;
+  return c.page({title:"Pagar com Pix",bare:true,motion:false,styles:["criar.css"],body});
+}
+module.exports={criarPage,meuPage,promptApi,pixCriarPage};

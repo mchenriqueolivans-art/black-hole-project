@@ -305,3 +305,18 @@ test("publicar depois do horário do Dia 1 adia todos os dias pelo mesmo tanto (
   const depois=store.all("SELECT scheduled_at s FROM round_settings WHERE tournament_id=? ORDER BY round_no",id).map(x=>Date.parse(x.s+":00-03:00"));
   assert.deepEqual(depois.map((x,i)=>x-antes[i]),antes.map(()=>out.adiouMin*60000),"todos os dias andam o mesmo tanto");
 });
+
+test("Pagar com Pix: o CRIAR leva a uma página da loja que faz o pagamento de verdade (dono, 19 Dez 2026)",async()=>{
+  // No launcher o botão é um link: a loja abre no navegador da pessoa, que não leva os dados de um formulário.
+  const fonte=fs.readFileSync(path.join(__dirname,"../web/components/criar.js"),"utf8");
+  assert.match(fonte,/<a class="cr-btn is-ghost" href="\/loja\/pix-criar">Pagar com Pix<\/a>/);
+  assert.doesNotMatch(fonte,/pay\("\/loja\/comprar"/,"o CRIAR não posta mais direto para /loja/comprar");
+  const zeca="2222222222222227790",s=signIn(zeca,"Zeca Pix");
+  assert.equal((await get("/loja/pix-criar")).status,302,"sem conta, vai para o login");
+  assert.match(await (await get("/loja/pix-criar",s)).text(),/Pix indisponível/,"com o Pix desligado não oferece pagar");
+  const pg=require("../web/components/criar").pixCriarPage({csrf:"x".repeat(32)},{preco:100,ligado:true});
+  assert.match(pg,/action="\/loja\/comprar"/);assert.match(pg,/name="slug" value="campeonato-1-real"/);
+  assert.match(pg,/name="origem" value="criar"/);assert.match(pg,/name="csrf"/);assert.match(pg,/Pagar R\$\s?1,00 com Pix/);
+  pagarTaxa(zeca);
+  assert.match(await (await get("/loja/pix-criar",s)).text(),/Taxa já paga/,"com a taxa paga não cobra de novo");
+});

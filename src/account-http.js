@@ -475,7 +475,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||require("./routes/criar").isCriarPath(path)||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||path==="/loja/pix-criar"||require("./routes/criar").isCriarPath(path)||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -545,6 +545,12 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       // Criar campeonato pelo jogador (dono, 17 Dez 2026).
       if(await require("./routes/criar").get(res,path,u,session,{send,errorPage}))return true;
+      // Taxa do CRIAR com Pix (dono, 19 Dez 2026): o launcher abre esta página no navegador; o POST sai daqui.
+      if(path==="/loja/pix-criar") {
+        const C=require("./criar-campeonato");
+        send(res,200,require("../web/components/criar").pixCriarPage(session,{preco:Number((C.produto()||{}).price_cents||100),pago:Boolean(C.creditoLivre(session.userId)),ligado:config.paymentsEnabled}));
+        return true;
+      }
       // Checkout (dono, 2026-12-06): a loja escolhe o plano e manda pra cá; pagar continua em /loja/carteira e /loja/comprar.
       if(path==="/loja/checkout") {
         const hh=require("./afiliados-hh");
