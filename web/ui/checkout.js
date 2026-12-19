@@ -39,6 +39,24 @@
       try{var url=new URL(location.href);url.searchParams.set("regiao",go);history.replaceState(null,"",url);}catch(_){}
     });
   });
+  // Passo a passo (dono, 2026-12-19): 1 Plano, 2 Pagamento, 3 Resumo. Um passo por vez, sem recarregar.
+  var steps=root.querySelectorAll("[data-co-step]");
+  if(steps.length){
+    root.classList.add("is-steps");
+    [].forEach.call(root.querySelectorAll(".bh-dp-steps,.bh-dp-nav,.bh-dp-paywith"),function(el){el.hidden=false;});
+    var payWith=root.querySelector("[data-co-paywith]");
+    var show=function(n,scroll){
+      n=Math.min(3,Math.max(1,Number(n)||1));
+      [].forEach.call(steps,function(p){p.classList.toggle("is-active",Number(p.getAttribute("data-co-step"))===n);});
+      [].forEach.call(root.querySelectorAll("[data-co-mark]"),function(m){var k=Number(m.getAttribute("data-co-mark"));m.classList.toggle("is-on",k===n);m.classList.toggle("is-done",k<n);});
+      if(payWith){var on=root.querySelector(".bh-ct-methods:not([hidden]) input:checked"),lab=on&&on.closest(".bh-co-method"),b=lab&&lab.querySelector("b");payWith.textContent=b?b.textContent:"\u2014";}
+      try{var url=new URL(location.href);url.searchParams.set("passo",String(n));history.replaceState(null,"",url);}catch(_){}
+      if(scroll)window.scrollTo(0,0);
+    };
+    [].forEach.call(root.querySelectorAll("[data-co-to]"),function(b){b.addEventListener("click",function(){show(b.getAttribute("data-co-to"),true);});});
+    var first=1;try{first=new URL(location.href).searchParams.get("passo")||1;}catch(_){}
+    show(first,false);
+  }
   // CPF do cartão Asaas (dono, 2026-12-12): máscara e conferência dos dígitos na hora, sem sair da página.
   var cpfBox=root.querySelector("[data-co-cpf]"),cpfIn=cpfBox&&cpfBox.querySelector("input"),cpfMsg=cpfBox&&cpfBox.querySelector("small");
   var cpfHelp=cpfMsg?cpfMsg.textContent:"";

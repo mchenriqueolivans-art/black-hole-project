@@ -100,7 +100,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   // Pix é o padrão quando o Mercado Pago está ligado (dono, 2026-12-12); sem ele, a carteira.
   const pixFirst=Boolean(payOn)&&!intl;
   const wallet=`<label class="bh-co-method${pixFirst||intl?"":" is-on"}"><input type="radio" name="metodo" value="carteira"${pixFirst||intl?"":" checked"} form="bh-co-pay">
-      <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${svg("wallet",20)}</span><span><b>Saldo da carteira</b><small>Disponível: <strong>${h(money(balance))}</strong></small></span></label>`;
+      <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${svg("wallet",20)}</span><span><b>Saldo da carteira</b><small>Disponível: <strong>${h(money(balance))}</strong>${short>0?" \u00b7 saldo insuficiente":""}</small></span></label>`;
   const pix=`<label class="bh-co-method${payOn?(intl?"":" is-on"):" is-off"}"><input type="radio" name="metodo" value="pix"${payOn?(intl?"":" checked"):" disabled"} form="bh-co-pay">
       <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${svg("pix",20)}</span><span><b>Pix</b><small>${payOn?'<span class="bh-ct-prov">Mercado Pago</span>':"Em breve"}</small></span>${payOn?"":'<em class="bh-ct-soon">Em breve</em>'}</label>`;
   const card=`<label class="bh-co-method${payOn?"":" is-off"}"><input type="radio" name="metodo" value="cartao"${payOn?"":" disabled"} form="bh-co-pay">
@@ -115,9 +115,9 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const globe='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5s1.3-6.9 3.9-9.5z"/></svg>';
   const cardStripe=stripeOn?`<label class="bh-co-method${intl?" is-on":""}"><input type="radio" name="metodo" value="cartao-stripe"${intl?" checked":""} form="bh-co-pay">
       <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${globe}</span><span><b>Credit or debit card</b><small><span class="bh-ct-prov">Stripe</span> Pay in your own currency</small></span></label>`:"";
-  const regUrl=r=>h(planUrl(product.slug,q.code)+"&regiao="+r);
+  const regUrl=r=>h(planUrl(product.slug,q.code)+"&regiao="+r+"&passo=2");
   const regionNav=stripeOn?`<nav class="bh-ct-region" aria-label="Onde voc\u00ea mora \u00b7 Where do you live">
-      <a href="${regUrl("br")}" data-co-go="br"${intl?"":' aria-current="true"'}><span class="bh-ct-flag" aria-hidden="true">BR</span><span><b>Brasil</b><small>Pix, cart\u00e3o ou carteira</small></span></a>
+      <a href="${regUrl("br")}" data-co-go="br"${intl?"":' aria-current="true"'}><span class="bh-ct-flag is-br" aria-hidden="true"><svg viewBox="0 0 28 20" width="22" height="16"><rect width="28" height="20" rx="3" fill="#009c3b"/><path d="M14 3 25 10 14 17 3 10z" fill="#ffdf00"/><circle cx="14" cy="10" r="4.2" fill="#002776"/><path d="M9.9 9.2c2.6-.6 5.6-.2 8 1.3" stroke="#fff" stroke-width=".9" fill="none"/></svg></span><span><b>Brasil</b><small>Pix, cart\u00e3o ou carteira</small></span></a>
       <a href="${regUrl("int")}" data-co-go="int"${intl?' aria-current="true"':""}><span class="bh-ct-flag" aria-hidden="true">${globe}</span><span><b>International</b><small>Fora do Brasil \u00b7 outside Brazil</small></span></a>
     </nav>`:"";
   const intlBox=stripeOn?`<div class="bh-ct-methods" role="radiogroup" aria-label="Payment method" data-co-region="int" lang="en"${intl?"":" hidden"}>${cardStripe}</div>
@@ -128,45 +128,57 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const who=String(me.display_name||me.username||"Sua conta");
   const avatar=community.avatarUrl(me);
   const head=(n,t,extra="")=>`<h2 class="bh-ct-h"><em>${n}</em>${t}${extra?`<small>${extra}</small>`:""}</h2>`;
-  const body=`<main class="bh-co bh-co--tri${ctl?" is-sec":""}" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
-    <header class="bh-ct-top">
-      <a class="bh-co-back" href="${ctl?"/security":"/loja#destaque"}">${svg("back",16)} Voltar à loja</a>
-      <span class="bh-ct-brand"><img src="${assetUrl(ctl?"images/hidra-ac-dragao.webp":"images/hidra-logo-pb.webp")}" alt="" width="34" height="34"><span><small>${h(brandName)}</small><b>Finalizar compra</b></span></span>
-      <span class="bh-ct-safe">${svg("lock",14)} Checkout seguro</span>
+  // Passo a passo (dono, 2026-12-19: "e se fosse passo a passo?"): 1 Plano, 2 Pagamento, 3 Resumo. O servidor manda tudo;
+  // ui/checkout.js mostra um passo por vez. Sem JS a p\u00e1gina continua inteira em duas colunas.
+  const stepBar=`<ol class="bh-dp-steps" hidden>${["Plano","Pagamento","Resumo"].map((t,i)=>`<li data-co-mark="${i+1}"><button type="button" data-co-to="${i+1}"><em>${i+1}</em>${t}</button></li>`).join("")}</ol>`;
+  // Layout "duas colunas" (dono, 2026-12-19: "assim n\u00e3o fica mais clean?"): escolher plano + pagar \u00e0 esquerda,
+  // resumo com o c\u00f3digo e o bot\u00e3o \u00e0 direita. As etiquetas de desconto e o pre\u00e7o riscado continuam.
+  const planCard=p=>{const max=p.slug==="hermes-max";return `<a href="${h(planUrl(p.slug,q.code))}"${p.slug===product.slug?' aria-current="true"':""} class="bh-dp-plan${max?" is-max":""}"><i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-dp-name"><b>${h(max?"HIDRA MAX":label(p))}</b>${sub(p)?`<small class="${tagCls(p)}">${h(max?"Licen\u00e7a vital\u00edcia":sub(p))}</small>`:""}</span>${priceTag(p)}</a>`;};
+  const brandLogo=assetUrl(ctl?"images/hidra-ac-dragao.webp":"images/hidra-logo-pb.webp");
+  const body=`<main class="bh-co bh-co--tri bh-co--duo${ctl?" is-sec":""}" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
+    <header class="bh-dp-top">
+      <a class="bh-dp-brand" href="${ctl?"/security":"/loja#destaque"}" title="Voltar \u00e0 loja"><img src="${brandLogo}" alt="" width="40" height="40"><b>${h(brandName)}</b></a>
+      <h1>Finalizar compra</h1>
+      <span class="bh-ct-safe">${svg("lock",16)} Checkout seguro</span>
     </header>
-    <h1 class="bh-visually-hidden">Finalizar compra</h1>
     ${error?`<p class="bh-co-error" role="alert">${h(error)}</p>`:""}
-    <div class="bh-ct">
-      <section class="bh-ct-box" aria-label="Plano">${head(1,"Plano")}${planList}<div class="bh-ct-inc"><span>O que vem no plano</span><ul>${INCLUDED.map(t=>`<li>${svg("check",14)}${h(t)}</li>`).join("")}</ul></div></section>
-      <section class="bh-ct-box" aria-label="Pagamento">
-        ${head(2,"Pagamento")}
-        ${regionNav}<div class="bh-ct-methods" role="radiogroup" aria-label="Forma de pagamento" data-co-region="br"${intl?" hidden":""}>${wallet}${pix}${card}${cardAsaas}</div>
-        ${intlBox}${lack}
-        ${head(3,"Código",'opcional')}
-        <form class="bh-ct-code" method="get" action="/loja/checkout">
-          <input type="hidden" name="plano" value="${h(product.slug)}"><input type="hidden" name="regiao" value="${intl?"int":"br"}" data-co-reg>
-          <label class="bh-visually-hidden" for="bh-co-code">Código de afiliado</label>
-          <div class="bh-ct-code-row"><input id="bh-co-code" name="codigo" value="${h(q.code||q.typed||"")}" maxlength="21" autocomplete="off" placeholder="Código de afiliado ou cupom"><button type="submit">Aplicar</button></div>
-          ${q.error?`<small class="bh-ct-err" role="alert">${h(q.error)}</small>`:q.code?`<small class="bh-ct-ok">${svg("check",14)} ${q.cupom?"Cupom "+h(q.code):"Código @"+h(q.code)} aplicado · ${q.discountPct}% de desconto</small>`:""}
-        </form>
+    ${stepBar}
+    <div class="bh-dp">
+      <section class="bh-dp-main" data-co-step="1" aria-label="Plano">
+        <div class="bh-dp-h"><h2>Escolha seu plano</h2><p>Selecione o per\u00edodo da sua licen\u00e7a</p></div>
+        <nav class="bh-dp-plans" aria-label="Escolha o plano">${plans.map(planCard).join("")}</nav>
+        <div class="bh-dp-nav" hidden><button type="button" class="bh-dp-next" data-co-to="2">Continuar</button></div>
+        <hr class="bh-dp-sep">
       </section>
-      <section class="bh-ct-box bh-ct-sum" aria-label="Resumo do pedido">
-        <h2 class="bh-ct-h bh-ct-h--plain">Resumo do pedido</h2>
-        <div class="bh-ct-item"><img src="${assetUrl(ctl?"images/hidra-ac-dragao.webp":"images/hidra-logo-pb.webp")}" alt="" width="64" height="64"><span><b>${h(brandName)}</b><small>${vida?"Vital\u00edcio \u00b7 para sempre":ctl?"Assinatura semanal · 7 dias":isMax?"HIDRA MAX · vitalício":"Plano "+h(label(product))+" · 1 PC"}</small></span><strong>${h(money(q.base))}</strong></div>
+      <section class="bh-dp-main" data-co-step="2" aria-label="Pagamento">
+        <div class="bh-dp-payhead"><div class="bh-dp-h"><h2>Forma de pagamento</h2><p>Escolha como deseja pagar</p></div>${regionNav}</div>
+        <div class="bh-ct-methods bh-dp-methods" role="radiogroup" aria-label="Forma de pagamento" data-co-region="br"${intl?" hidden":""}>${pix}${card}${wallet}${cardAsaas}</div>
+        ${intlBox}
+        <div class="bh-dp-nav" hidden><button type="button" class="bh-dp-back" data-co-to="1">Voltar</button><button type="button" class="bh-dp-next" data-co-to="3">Continuar</button></div>
+      </section>
+      <aside class="bh-ct-sum bh-dp-sum" data-co-step="3" aria-label="Resumo do pedido">
+        <h2>Resumo do pedido</h2>
+        <p class="bh-dp-paywith" hidden><span>Pagamento</span><b data-co-paywith></b><button type="button" data-co-to="2">Alterar</button></p>
+        <div class="bh-ct-item"><img src="${brandLogo}" alt="" width="64" height="64"><span><b>${h(brandName)}</b><small>${vida?"Vital\u00edcio \u00b7 para sempre":ctl?"Assinatura semanal \u00b7 7 dias":isMax?"HIDRA MAX \u00b7 vital\u00edcio":h(label(product))+" \u00b7 1 PC"}</small></span></div>
         <dl class="bh-ct-lines">
           <div><dt>Subtotal</dt><dd>${h(money(q.base))}</dd></div>
-          <div class="${q.discount?"is-off":""}"><dt>Desconto${q.discount?` do código (${q.discountPct}%)`:""}</dt><dd>${q.discount?"− "+h(money(q.discount)):"—"}</dd></div>
-          <div class="is-total"><dt>Total</dt><dd>${h(money(q.price))}</dd></div>
+          ${q.discount?`<div class="is-off"><dt>Desconto do c\u00f3digo (${q.discountPct}%)</dt><dd>\u2212 ${h(money(q.discount))}</dd></div>`:""}
         </dl>
+        <form class="bh-ct-code" method="get" action="/loja/checkout">
+          <input type="hidden" name="plano" value="${h(product.slug)}"><input type="hidden" name="regiao" value="${intl?"int":"br"}" data-co-reg><input type="hidden" name="passo" value="3">
+          <label class="bh-visually-hidden" for="bh-co-code">C\u00f3digo de afiliado ou cupom</label>
+          <div class="bh-ct-code-row"><input id="bh-co-code" name="codigo" value="${h(q.code||q.typed||"")}" maxlength="21" autocomplete="off" placeholder="C\u00f3digo de afiliado ou cupom"><button type="submit"${q.code?' class="is-ok" aria-label="C\u00f3digo aplicado"':""}>${q.code?svg("check",18):"Aplicar"}</button></div>
+          ${q.error?`<small class="bh-ct-err" role="alert">${h(q.error)}</small>`:q.code?`<small class="bh-ct-ok">${svg("check",14)} ${q.cupom?"Cupom aplicado":"C\u00f3digo @"+h(q.code)+" aplicado"} \u00b7 ${q.discountPct}% OFF</small>`:""}
+        </form>
+        <div class="bh-dp-total"><span>Total</span><strong>${h(money(q.price))}</strong></div>
         <form id="bh-co-pay" method="post" action="${pixFirst||intl?"/loja/comprar":"/loja/carteira"}">
           ${csrf}<input type="hidden" name="slug" value="${h(product.slug)}"><input type="hidden" name="codigo" value="${h(q.code||"")}"><input type="hidden" name="origem" value="checkout"><input type="hidden" name="pagamento" value="pix">
-          <button class="bh-co-pay" type="submit" data-co-submit data-wallet-label="Pagar ${h(money(q.price))}"${short>0?" data-wallet-off":""}${short>0&&!pixFirst&&!intl?" disabled":""}>${svg("lock",18)} <span data-co-label>${intl?"Continue to Stripe":pixFirst?"Continuar no Mercado Pago":"Pagar "+h(money(q.price))}</span></button>
+          <button class="bh-co-pay" type="submit" data-co-submit data-wallet-label="Pagar ${h(money(q.price))}"${short>0?" data-wallet-off":""}${short>0&&!pixFirst&&!intl?" disabled":""}><span data-co-label>${intl?"Continue to Stripe":pixFirst?"Continuar no Mercado Pago":"Pagar "+h(money(q.price))}</span></button>
         </form>
-        <p class="bh-co-legal">Ao pagar você aceita os <a href="/otimizador/termos">Termos de uso e reembolso</a>. ${ctl?"Acesso por 7 dias, liberado na hora após o pagamento.":"1 PC por licença. Ativação automática após o pagamento."}</p>
-        <div class="bh-ct-who"><img src="${h(avatar)}" alt="" width="28" height="28" referrerpolicy="no-referrer"><span>${ctl?"Acesso para":"Licença para"} <b>${h(who)}</b></span><small>via Discord</small></div>
-      </section>
+        <p class="bh-co-legal bh-dp-legal">${svg("lock",16)}<span>Pagamento seguro. Ao pagar, voc\u00ea aceita os <a href="/otimizador/termos">Termos de uso e reembolso</a>. ${ctl?"Acesso liberado na hora ap\u00f3s o pagamento.":"1 PC por licen\u00e7a."}</span></p>
+      </aside>
     </div>
-    <ul class="bh-co-trust" role="list"><li>${svg("lock",14)} Pagamento seguro</li><li>${svg("bolt",14)} Licença na hora</li><li>↩ 7 dias para desistir</li><li>💬 Suporte no Discord</li></ul>
+    <ul class="bh-co-trust bh-dp-trust" role="list"><li><a href="${ctl?"/security":"/loja#destaque"}">${svg("back",14)} Voltar \u00e0 loja</a></li><li>${svg("lock",14)} Pagamento seguro</li><li>${svg("bolt",14)} Licen\u00e7a na hora</li><li>\u21a9 7 dias para desistir</li><li>\ud83d\udcac Suporte no Discord</li></ul>
   </div></main>`;
   return c.page({title:"Finalizar compra",body,styles:["checkout.css"],scripts:["ui/checkout.js"]});
 }
