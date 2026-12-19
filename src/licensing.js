@@ -166,7 +166,8 @@ function revokeForOrder(orderId,reason="refund"){
     store.run(`UPDATE camp_dinheiro SET reverted_at=CURRENT_TIMESTAMP WHERE kind='taxa' AND reverted_at IS NULL
       AND tournament_id IN (SELECT tournament_id FROM campeonato_jogador WHERE order_id=?)`,o.id);
     const changed=store.run("UPDATE license_codes SET status='revoked' WHERE order_id=? AND status!='revoked'",o.id).changes;
-    if(changed) store.audit("license.revoked",o.id,"system",String(reason).slice(0,80));
+    // Pedido que estava pago tamb\u00e9m registra (a staff pode ter devolvido s\u00f3 o pedido): a confer\u00eancia do Stripe l\u00ea este registro.
+    if(changed||o.status!=="refunded") store.audit("license.revoked",o.id,"system",String(reason).slice(0,80));
     return changed>0;
   });
 }

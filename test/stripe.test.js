@@ -147,3 +147,41 @@ test("evento repetido roda uma vez s\u00f3",()=>{
   stripe.forget("evt_repetido0001");
   assert.equal(stripe.firstTime("evt_repetido0001"),true);
 });
+
+// Rodada de testes de pagamento (2026-12-19): licen\u00e7a devolvida pela staff n\u00e3o cai de novo na confer\u00eancia
+// de hora em hora, mas um estorno NOVO (maior) ainda derruba.
+test("confer\u00eancia: respeita a licen\u00e7a devolvida pela staff e ainda pega estorno novo",async()=>{
+  ligar();
+  const o=lic.createOrder(bia,"hidra-stripe");
+  stripe.applyVerifiedSession(session(o,{payment_intent:"pi_DEVOLVIDA12345"}));
+  let refunded=1000;
+  const fetcher=async url=>({ok:true,status:200,json:async()=>url.includes("/payment_intents/pi_DEVOLVIDA12345")
+    ?{id:"pi_DEVOLVIDA12345",latest_charge:{id:"ch_DEVOLVIDA12345",payment_intent:"pi_DEVOLVIDA12345",refunded:false,amount_refunded:refunded,disputed:false}}
+    :{id:"x"}});
+  await stripe.reconcile({full:true,opts:{fetcher}});
+  assert.equal(lic.order(o.id).status,"refunded","estorno parcial derruba");
+  store.run("UPDATE orders SET status='paid' WHERE id=?",o.id); // staff devolve
+  await stripe.reconcile({full:true,opts:{fetcher}});
+  assert.equal(lic.order(o.id).status,"paid","mesmo estorno n\u00e3o derruba de novo");
+  refunded=2990;
+  await stripe.reconcile({full:true,opts:{fetcher}});
+  assert.equal(lic.order(o.id).status,"refunded","estorno novo derruba");
+});
+
+test("confer\u00eancia: devolvida duas vezes s\u00f3 cai de novo com estorno maior",async()=>{
+  ligar();
+  const o=lic.createOrder(bia,"hidra-stripe");
+  stripe.applyVerifiedSession(session(o,{payment_intent:"pi_DUASVEZES12345"}));
+  let refunded=500;
+  const fetcher=async url=>({ok:true,status:200,json:async()=>url.includes("/payment_intents/pi_DUASVEZES12345")
+    ?{id:"pi_DUASVEZES12345",latest_charge:{id:"ch_DUASVEZES12345",payment_intent:"pi_DUASVEZES12345",refunded:false,amount_refunded:refunded,disputed:false}}
+    :{id:"x"}});
+  await stripe.reconcile({full:true,opts:{fetcher}});
+  store.run("UPDATE orders SET status='paid' WHERE id=?",o.id);
+  refunded=900;
+  await stripe.reconcile({full:true,opts:{fetcher}});
+  assert.equal(lic.order(o.id).status,"refunded");
+  store.run("UPDATE orders SET status='paid' WHERE id=?",o.id); // staff devolve de novo
+  await stripe.reconcile({full:true,opts:{fetcher}});
+  assert.equal(lic.order(o.id).status,"paid","n\u00e3o fica derrubando a cada hora");
+});

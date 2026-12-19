@@ -168,7 +168,9 @@ function applyVerifiedCharge(ch,{disputeStatus=""}={}){
   }
   const undo=ch.refunded===true||Number(ch.amount_refunded)>0||ch.disputed===true;
   if(!undo)return {kind:"unchanged",order:o};
-  const why=ch.disputed?"stripe:contestacao":"stripe:estorno";
+  // O estado da cobran\u00e7a vai junto (valor estornado e se h\u00e1 contesta\u00e7\u00e3o): a confer\u00eancia de hora em hora usa
+  // isso para n\u00e3o derrubar de novo uma licen\u00e7a devolvida pela staff, mas ainda derrubar se vier estorno/contesta\u00e7\u00e3o NOVA.
+  const why=(ch.disputed?"stripe:contestacao":"stripe:estorno")+":"+Math.max(0,Math.trunc(Number(ch.amount_refunded)||0))+":"+(ch.disputed?1:0);
   const revoked=licensing.revokeForOrder(o.id,why);
   return {kind:revoked?"revoked":"unchanged",order:licensing.order(o.id)};
 }
@@ -217,6 +219,15 @@ function forget(eventId){seen.delete(String(eventId||""));}
  * Confer\u00eancia sozinha: mesmo sem aviso, a cada 5 minutos o site pergunta ao Stripe pelos pedidos de cart\u00e3o
  * internacional abertos (3 dias); a cada hora, pelos pagos nos \u00faltimos 120 dias (estorno/contesta\u00e7\u00e3o).
  */
+// Pedido pago de novo depois de o Stripe derrub\u00e1-lo = a staff devolveu (disputa ganha, estorno de cortesia). A cobran\u00e7a
+// continua marcada como contestada/estornada; s\u00f3 derruba de novo se o estado piorou desde a \u00faltima revoga\u00e7\u00e3o
+// (mais valor estornado ou contesta\u00e7\u00e3o nova). Rodada de testes de pagamento, 2026-12-19.
+function alreadyHandled(orderId,ch){
+  const last=store.row("SELECT metadata FROM audit_logs WHERE event='license.revoked' AND entity_id=? AND metadata LIKE 'stripe:%' ORDER BY id DESC LIMIT 1",Number(orderId));
+  const m=last&&/^stripe:[a-z]+:(\d+):([01])$/.exec(String(last.metadata||""));
+  if(!m)return false;
+  return Math.trunc(Number(ch.amount_refunded)||0)<=Number(m[1])&&(ch.disputed?1:0)<=Number(m[2]);
+}
 async function reconcile({full=false,opts={}}={}){
   if(!ready())return {skipped:true};
   const out=[];
@@ -229,19 +240,14 @@ async function reconcile({full=false,opts={}}={}){
     catch(e){console.error("[Stripe] conferir pedido",o.id,String(e&&e.message||e).slice(0,120));}
   }
   if(full){
-    // Pedido que j\u00e1 foi derrubado uma vez pelo Stripe e est\u00e1 pago de novo foi devolvido pela staff (disputa
-    // ganha, estorno de cortesia): a cobran\u00e7a continua marcada como contestada/estornada e a confer\u00eancia o
-    // derrubaria de novo a cada hora (rodada de testes de pagamento, 2026-12-19). Um aviso novo do Stripe ainda revoga.
-    const paid=store.all(`SELECT payment_id p FROM orders WHERE payment_id LIKE 'stripe-pi_%' AND status='paid'
-      AND COALESCE(paid_at,created_at)>datetime('now','-120 days')
-      AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.event='license.revoked' AND a.entity_id=orders.id AND a.metadata LIKE 'stripe:%')
-      ORDER BY id DESC LIMIT 200`);
+    const paid=store.all(`SELECT id,payment_id p FROM orders WHERE payment_id LIKE 'stripe-pi_%' AND status='paid'
+      AND COALESCE(paid_at,created_at)>datetime('now','-120 days') ORDER BY id DESC LIMIT 200`);
     for(const row of paid){
       const pi=String(row.p).slice(7);if(!PI_ID.test(pi))continue;
       try{
         const p=await request("GET","/payment_intents/"+pi+"?expand[]=latest_charge",null,opts);
         const ch=p&&typeof p.latest_charge==="object"?p.latest_charge:null;
-        if(ch&&(ch.refunded||Number(ch.amount_refunded)>0||ch.disputed))out.push(applyVerifiedCharge(ch));
+        if(ch&&(ch.refunded||Number(ch.amount_refunded)>0||ch.disputed)&&!alreadyHandled(row.id,ch))out.push(applyVerifiedCharge(ch));
       }catch(e){console.error("[Stripe] conferir pago",pi,String(e&&e.message||e).slice(0,120));}
     }
   }
