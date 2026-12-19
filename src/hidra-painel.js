@@ -301,6 +301,15 @@ function codigoDoTime(sala,roomId,now=Date.now()){
   store.run("INSERT OR IGNORE INTO hidra_time_codigos(code_hash,sala_id,room_id,criado_em) VALUES(?,?,?,?)",hashCodigo("time:"+code),Number(sala.id),Number(roomId),now);
   return fmt(code);
 }
+/** Código do launcher colado no app do anti-cheat? Diz de onde ele é, para o erro explicar ("time" ou "organizador"). */
+function tipoDoCodigo(raw){
+  const code=normalizeCode(raw);
+  if(!code)return null;
+  tabelasDoTime();
+  if(store.row("SELECT 1 x FROM hidra_time_codigos WHERE code_hash=?",hashCodigo("time:"+code)))return "time";
+  if(store.row("SELECT 1 x FROM hidra_controle_codigos WHERE code_hash=?",hashCodigo(code)))return "organizador";
+  return null;
+}
 async function resgatarDoTime(id,code,now){
   tabelasDoTime();
   const row=store.row("SELECT * FROM hidra_time_codigos WHERE code_hash=?",hashCodigo("time:"+code));
@@ -415,6 +424,6 @@ function desbanir(by,sala,discordId){
 
 module.exports={SLUG,SLUG_VIDA,SLUGS,DAYS,CODIGO_MS,cargo,PainelError,temCargo,assinaturaAte,acesso,donoAtivo,
   darDias,tirarDias,contasAdmin,salasStaff,membrosSala,origens,
-  salaAtiva,criarSala,encerrarSala,gerarCodigo,codigoNaTela,contagemCodigos,resgatarCodigo,normalizeCode,codigoDoTime,
+  salaAtiva,criarSala,encerrarSala,gerarCodigo,codigoNaTela,contagemCodigos,resgatarCodigo,normalizeCode,codigoDoTime,tipoDoCodigo,
   jogadores,resumo,telas,telaPermitida,banir,desbanir,banido,
   _teste:{cargo(fn){testeCargo=fn;cache.clear();},limpar(){ultimo.clear();}}};

@@ -649,6 +649,11 @@ test("código do anti-cheat por time: o mesmo para o time todo, só do time, só
   assert.ok(u1.parear&&u2.parear&&u1.parear!==u2.parear);
   await assert.rejects(P.resgatarCodigo(ids[2],ca),/outro time/);
   assert.equal(store.row("SELECT COUNT(*) n FROM hidra_controle_membros WHERE sala_id=?",sala.id).n,2);
+  // Colado direto no app do anti-cheat, o código do time explica que é do launcher (o app mostra essa mensagem).
+  const H=require("../src/hidra-ac");
+  const hw={machine:"a".repeat(64),board:"b".repeat(64),disk:"c".repeat(64)};
+  assert.throws(()=>H.pair({code:ca,app_version:"9.9.9",hwid:hw}),e=>e.code==="launcher_code"&&/código do time/.test(e.message)&&/launcher, em HIDRA SECURITY/.test(e.message));
+  assert.throws(()=>H.pair({code:"ZZZZ-ZZZZ",app_version:"9.9.9",hwid:hw}),e=>e.code==="invalid_code");
   // O dono do campeonato não está no time: não usa. Sala do anti-cheat encerrada: o código para de valer.
   await assert.rejects(P.resgatarCodigo(s.id,ca),/outro time/);
   store.run("UPDATE hidra_controle_salas SET encerrada_em=1 WHERE id=?",sala.id);

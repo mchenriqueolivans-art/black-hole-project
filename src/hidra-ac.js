@@ -409,6 +409,11 @@ function codeUnlocksDownload(discordId,raw,now=Date.now()){
   return Boolean(row);
 }
 
+/** Código do launcher colado direto no app: o erro diz onde colar (o app mostra a mensagem do site). */
+const LAUNCHER_CODE_MSG={
+  time:"Esse é o código do time. Cole no launcher, em HIDRA SECURITY, e clique em ATIVAR.",
+  organizador:"Esse código é do launcher. Cole no launcher, em HIDRA SECURITY, e clique em ATIVAR.",
+};
 /** POST /api/ac/parear: troca o código por um token de aparelho. */
 function pair(body,{ip="",now=Date.now()}={}){
   const code=normalizeCode(body?.code);
@@ -419,6 +424,11 @@ function pair(body,{ip="",now=Date.now()}={}){
   if(!hw.machine)throw new HidraError(400,"invalid_hwid","Não foi possível identificar este PC. Abra o Hidra AC como administrador.");
   const paired=store.tx(()=>{
     const row=store.row("SELECT * FROM hidra_pair_codes WHERE code_hash=?",sha256("code:"+code));
+    if(!row){
+      // Código do time (Sala de Espera) ou do organizador colado direto no app: ele só vale no launcher.
+      let tipo=null;try{tipo=require("./hidra-painel").tipoDoCodigo(code);}catch{}
+      if(tipo)throw new HidraError(400,"launcher_code",LAUNCHER_CODE_MSG[tipo]);
+    }
     if(!row||row.used_at||row.expires_at<now)throw new HidraError(400,"invalid_code","Código inválido ou vencido. Gere outro no site.");
     store.run("UPDATE hidra_pair_codes SET used_at=? WHERE code_hash=?",now,row.code_hash);
     const ban=activeBan({discordId:row.discord_id,hw});
