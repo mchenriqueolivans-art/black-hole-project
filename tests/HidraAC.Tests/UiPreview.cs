@@ -101,7 +101,7 @@ internal static class UiPreview
         Save(form, dir, "painel-11-corrigir-falhou-100.png");
 
         form.ApplyStatus(new AgentStatus(AgentPhase.NeedCode, null, false, false, AgentStates.Stopped, null, ok,
-            "Código não encontrado ou já usado. Peça um novo na sala.", true));
+            "Esse é o código do time. Cole no launcher, em HIDRA SECURITY, e clique em ATIVAR.", true));
         Save(form, dir, "painel-12-codigo-com-erro-100.png");
 
         RenderSplash(dir);

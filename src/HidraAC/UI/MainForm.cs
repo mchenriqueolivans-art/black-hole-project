@@ -439,7 +439,7 @@ internal sealed class MainForm : Form
         PaintEmblem(g, emblem, new Look("", "", Theme.Text, Theme.Accent, 0.8f, 0.75f, 0.2f, 3.0, GlowTint.Purple, ' ', Theme.Ok));
 
         Draw.Text(g, "Conecte este PC", Theme.Display(D(26)), Theme.SilverLight, R(20, 226, LW - 40, 36), StringAlignment.Center);
-        Draw.Text(g, "Cole o código da sala do campeonato", Theme.Body(D(13)), Theme.Muted, R(20, 262, LW - 40, 22), StringAlignment.Center);
+        Draw.Text(g, "Cole o código que o launcher te deu", Theme.Body(D(13)), Theme.Muted, R(20, 262, LW - 40, 22), StringAlignment.Center);
 
         var box = FieldBox;
         using (var path = Draw.RoundRect(box, D(14)))
@@ -456,14 +456,14 @@ internal sealed class MainForm : Form
         }
         else if (_codeFromClipboard)
         {
-            // Codigo veio do "Copiar codigo" da sala: selo verde.
-            Draw.Text(g, "✓  Código copiado na sala detectado", Theme.Body(D(12), FontStyle.Bold), Theme.Ok, R(20, 430, LW - 40, 20), StringAlignment.Center);
+            // Codigo veio do "Copiar" do launcher (HIDRA SECURITY): selo verde.
+            Draw.Text(g, "✓  Código do launcher detectado", Theme.Body(D(12), FontStyle.Bold), Theme.Ok, R(20, 430, LW - 40, 20), StringAlignment.Center);
         }
         else
         {
-            // Dica de onde pegar o codigo (o botao da sala em roxo).
+            // Dica de onde pegar o codigo (o botao do launcher em roxo).
             var hintFont = Theme.Body(D(12));
-            const string a = "Na sala do campeonato, clique em ", b = "Copiar código";
+            const string a = "No launcher, em HIDRA SECURITY, clique em ", b = "Copiar";
             using var fmt = (StringFormat)StringFormat.GenericTypographic.Clone();
             fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
             var wa = g.MeasureString(a, hintFont, PointF.Empty, fmt).Width;
@@ -818,12 +818,12 @@ internal sealed class MainForm : Form
         }
     }
 
-    // ------------------------------------------------------------------ codigo copiado na sala
+    // ------------------------------------------------------------------ codigo copiado no launcher
 
     private bool _fillingFromClipboard;
 
     /// <summary>
-    /// O jogador clica em "Copiar codigo" na sala do campeonato e abre o app: se a area de transferencia tem so
+    /// O jogador clica em "Copiar" no launcher (HIDRA SECURITY) e abre o app: se a area de transferencia tem so
     /// um codigo valido, o campo ja vem preenchido e o botao vira "Conectar com o código copiado". Nunca conecta
     /// sozinho (o jogador confirma com um clique) e so le a area de transferencia com a janela em primeiro plano
     /// na tela do codigo, com o campo vazio ou ja preenchido por ela.

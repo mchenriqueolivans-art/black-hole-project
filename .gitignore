@@ -7,3 +7,4 @@ dist/
 build.log
 tests.log
 .commit-msg.txt
+dist-*/

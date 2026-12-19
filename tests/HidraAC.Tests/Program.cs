@@ -281,7 +281,7 @@ RoundTrip<PrintResponse>("""{"ok":true,"id":123}""", exact: true, "print (respos
 RoundTrip<ExitRequest>("""{"boot_id":"b"}""", exact: true, "sair (pedido)");
 RoundTrip<ErrorResponse>("""{"ok":false,"error":"invalid_code","message":"texto para a pessoa"}""", exact: true, "erro");
 var err = new ApiResult<PairResponse> { Status = 400, Error = "invalid_code" };
-t.Eq(ErrorText.For(err), "Código inválido ou vencido. Gere outro no site.", "mensagem de codigo invalido");
+t.Eq(ErrorText.For(err), "Código inválido ou vencido. Pegue outro no launcher, em HIDRA SECURITY.", "mensagem de codigo invalido");
 t.Eq(ErrorText.For(new ApiResult<PairResponse> { Status = 403, Error = "banned", Message = "Banido até 10 Dez" }), "Banido até 10 Dez", "usa a mensagem do servidor");
 t.True(ErrorText.For(new ApiResult<PairResponse> { Status = 0 }).StartsWith("Sem conexão"), "rede");
 t.True(new ApiResult<HeartbeatResponse> { Status = 409 }.Stale, "409 = stale");

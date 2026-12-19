@@ -240,14 +240,15 @@ public static class ErrorText
         if (!string.IsNullOrWhiteSpace(r.Message)) return r.Message!;
         return r.Error switch
         {
-            "invalid_code" => "Código inválido ou vencido. Gere outro no site.",
+            "invalid_code" => "Código inválido ou vencido. Pegue outro no launcher, em HIDRA SECURITY.",
+            "launcher_code" => "Esse código é do launcher. Cole no launcher, em HIDRA SECURITY, e clique em ATIVAR.",
             "banned" => "Esta conta ou este PC está banido dos campeonatos.",
             "outdated" => "Seu Hidra AC está desatualizado. Baixe a versão nova no site.",
             "rate_limited" => "Muitas tentativas. Espere um minuto e tente de novo.",
-            "revoked" => "Este PC foi desconectado. Gere um código novo no site.",
+            "revoked" => "Este PC foi desconectado. Pegue um código novo no launcher, em HIDRA SECURITY.",
             _ => r.Status switch
             {
-                400 => "Código inválido ou vencido. Gere outro no site.",
+                400 => "Código inválido ou vencido. Pegue outro no launcher, em HIDRA SECURITY.",
                 429 => "Muitas tentativas. Espere um minuto e tente de novo.",
                 _ => $"Algo deu errado no servidor (código {r.Status}). Tente de novo.",
             },
