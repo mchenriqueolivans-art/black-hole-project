@@ -48,7 +48,9 @@ test("a tela /criar pede login e abre para quem entrou, com as duas abas",async(
   const r=await get("/criar",sAna);
   assert.equal(r.status,200);
   const html=await r.text();
-  assert.match(html,/Criar campeonato/);assert.match(html,/data-tab="anticheat"/);assert.match(html,/Anti-cheat/);
+  // Sem a taxa paga: só o cartão de pagar com o vidro do PRO, sem a barra do lado (dono, 19 Dez 2026).
+  assert.match(html,/class="cr is-locked"/);assert.doesNotMatch(html,/<aside class="cr-side"/);assert.doesNotMatch(html,/data-tab="anticheat"/);
+  assert.match(html,/cr-pro-glass/);assert.match(html,/HIDRA ANT CHEATER/);
   assert.match(html,/Partida Única/);assert.match(html,/Série por Pontos/);assert.match(html,/Duelo 1x1/);
   assert.match(html,/Squad vs Squad/);assert.match(html,/Battle Royale/);assert.match(html,/name="modo" value="squad5"/);assert.doesNotMatch(html,/Quem joga<\/legend>/);
   assert.match(html,/Pague a taxa para criar/,"sem crédito o botão final fica travado");

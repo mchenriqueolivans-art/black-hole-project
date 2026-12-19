@@ -380,7 +380,7 @@ function passoAnticheat({acesso,planos,aviso}){
       </ol>
       ${status}
       ${tem?"":`<div class="cr-plans" data-plans>${card(sem,"sem")}${card(vit,"vit")}</div>
-        <div class="cr-plan-bar">${cta}<p class="cr-help">Pagamento seguro na loja. Depois de pagar, <a href="/criar">atualize esta tela</a>: o seu rascunho fica guardado.</p></div>`}
+        <div class="cr-plan-bar">${cta}<p class="cr-help">Pagamento seguro na loja. Depois de pagar, <a href="/criar">atualize esta tela</a>: o que você preencheu fica guardado enquanto esta janela estiver aberta.</p></div>`}
       <p class="cr-help">Com o plano ativo, o campeonato já nasce ligado ao seu painel <b>Hidra Controle</b> (aba no launcher).</p>
     </div>
     <div class="cr-nav"><button type="button" class="cr-btn is-ghost" data-prev>Voltar</button><span></span></div>
@@ -406,7 +406,8 @@ function paywall(session,{preco,saldo}){
   const pay=(path,label,cls="")=>`<form method="post" action="${path}" class="cr-inline">${hidden(session)}<input type="hidden" name="slug" value="${h(C.SLUG)}"><input type="hidden" name="origem" value="criar"><button class="cr-btn${cls}" type="submit">${h(label)}</button></form>`;
   const semSaldo=saldo<preco;
   return `<div class="cr-lock cr-paywall" data-paywall>${ico("lock",34)}<b>Bloqueado</b><span>Pague ${h(money(preco))} para liberar a criação do campeonato.<br>Um pagamento, um campeonato. Seu saldo: ${h(money(saldo))}.</span>
-    <div class="cr-fee-act">${semSaldo?`<a class="cr-btn" href="?carteira=abrir">Adicionar saldo</a>`:pay("/loja/carteira","Pagar "+money(preco)+" com a carteira")}${config.paymentsEnabled?pay("/loja/comprar","Pagar com Pix"," is-ghost"):""}</div></div>`;
+    <div class="cr-fee-act">${semSaldo?`<a class="cr-btn" href="?carteira=abrir">Adicionar saldo</a>`:pay("/loja/carteira","Pagar "+money(preco)+" com a carteira")}${config.paymentsEnabled?pay("/loja/comprar","Pagar com Pix"," is-ghost"):""}</div>
+    <div class="cr-pro-glass"><b>Desbloqueie seu campeonato PRO · Premium</b><span>E acrescente a sua maior segurança: o HIDRA ANT CHEATER.</span><small>Seu campeonato profissional, promovido e seguro.</small></div></div>`;
 }
 function meusLista(lista){
   if(!lista.length)return "";
@@ -416,8 +417,8 @@ function meusLista(lista){
 /** Página principal. */
 function criarPage(session,{credito=null,saldo=0,acesso=null,erro="",ok="",aba="campeonato",lista=[],planos=[null,null],avisoAc=""}={}){
   const preco=Number((C.produto()||{}).price_cents||100);
-  const body=`<div class="cr">
-  <aside class="cr-side">
+  // Sem a taxa paga: só o cartão de pagamento, sem a barra do lado (ela aparece depois de pagar; dono, 19 Dez 2026).
+  const aside=credito?`<aside class="cr-side">
     <div class="cr-brand">${ico("trophy",30)}<div><small>BLACK HOLE</small><b>Criar campeonato</b></div></div>
     <nav class="cr-tabs" aria-label="Seções">
       <button type="button" class="cr-tab${aba==="campeonato"?" is-on":""}" data-tab="campeonato">${ico("trophy",18)}<span>Campeonato</span></button>
@@ -425,12 +426,14 @@ function criarPage(session,{credito=null,saldo=0,acesso=null,erro="",ok="",aba="
     </nav>
     <div class="cr-summary" aria-live="polite"><div class="cr-preview" data-preview><div class="cr-prev-art" data-prev-art></div><div class="cr-prev-body"><small data-prev-formato>DUELO 1X1</small><b data-prev-title>Nome do campeonato</b><span data-prev-info>Escolha o jogo</span></div></div><span class="cr-k">RESUMO</span><ul data-summary><li class="is-empty">Preencha os passos ao lado.</li></ul></div>
     ${meusLista(lista)}
-  </aside>
+  </aside>`:"";
+  const body=`<div class="cr${credito?"":" is-locked"}">
+  ${aside}
   <main class="cr-main">
     ${erro?`<p class="cr-flash is-bad" role="alert">${h(erro)}</p>`:ok?`<p class="cr-flash" role="status">${h(ok)}</p>`:""}
     ${taxa({credito,preco})}
     ${credito?"":paywall(session,{preco,saldo})}
-    <form method="post" action="/criar" class="cr-form${credito?"":" is-locked"}" data-form data-credito="${credito?"1":"0"}" data-aba="${h(aba)}" novalidate>
+    <form method="post" action="/criar" class="cr-form${credito?"":" is-locked"}" data-form data-credito="${credito?"1":"0"}" data-aba="${h(credito?aba:"campeonato")}" novalidate>
       ${hidden(session)}
       ${abaCampeonato({acesso,planos,aviso:avisoAc})}
       ${abaPainel({lista,acesso,aba})}

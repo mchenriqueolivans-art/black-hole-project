@@ -825,3 +825,13 @@ html:not(.js) .cr-gcar-arrow{display:none}
 @media (max-height:820px){.cr-p1 h1{font-size:clamp(2rem,4.4vw,4rem)}}
 .cr-p1 h1{font-size:clamp(2.2rem,4.6vw,5.2rem);overflow-wrap:normal;word-break:normal;hyphens:none;text-wrap:balance}
 @media (max-height:820px){.cr-p1 h1{font-size:clamp(2rem,4vw,4rem)}}
+/* sem a taxa paga: só o cartão de pagar, sem a barra do lado (dono, 19 Dez 2026) */
+.cr.is-locked{grid-template-columns:minmax(0,1fr)}
+.cr.is-locked .cr-main{max-width:1180px}
+/* vidro embaixo do cartão de pagar: o que o campeonato PRO traz */
+.cr-pro-glass{display:grid;gap:6px;justify-items:center;margin-top:34px;padding:20px 28px;max-width:640px;width:100%;
+  border:1px solid rgba(232,184,78,.38);border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 18px 40px rgba(0,0,0,.45)}
+.cr-pro-glass b{font-size:1.05rem;letter-spacing:.06em;text-transform:uppercase;color:var(--violet2)}
+.cr-pro-glass span{margin:0;color:#f3eee6;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:.86rem}
+.cr-pro-glass small{color:var(--dim);font-size:.85rem}

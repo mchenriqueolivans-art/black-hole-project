@@ -4,10 +4,13 @@
 // inteira, só que com todos os passos de uma vez; o servidor valida tudo de novo.
 (function(){
   document.documentElement.classList.add("js");
-  var KEY="bh-criar-rascunho-v1";
+  // Rascunho só enquanto a janela está aberta (dono, 19 Dez 2026: "fica com os dados do último campeonato, melhor
+  // não ter"). O guardado antigo, que ficava para sempre, é apagado.
+  var KEY="bh-criar-rascunho-v2";
+  try{window.localStorage.removeItem("bh-criar-rascunho-v1");}catch(e){}
   var q=function(s,r){return (r||document).querySelector(s);};
   var qa=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
-  function store(){try{return window.localStorage;}catch(e){return null;}}
+  function store(){try{return window.sessionStorage;}catch(e){return null;}}
 
   // Painelzinho no meio da tela com botão de fechar (dono, 18 Dez 2026): o erro do horário fica explicado.
   function painel(titulo,msg,field){
@@ -575,7 +578,9 @@
 
   // ---- ligar tudo ----
 
-  restore();
+  // Sem a taxa paga a tela começa limpa; com ela, volta o que foi preenchido nesta janela.
+  if(form.getAttribute("data-credito")==="1")restore();
+  else{var s1=store();if(s1)try{s1.removeItem(KEY);}catch(e){}}
   gameRadios.forEach(function(r){r.addEventListener("change",function(){applyGame();refresh();save();});});
   if(capacity)capacity.addEventListener("input",totalJogadores);
 
