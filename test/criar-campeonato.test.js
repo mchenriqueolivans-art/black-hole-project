@@ -319,6 +319,7 @@ test("Pagar com Pix: o CRIAR leva a uma página da loja que faz o pagamento de v
   assert.match(pg,/name="origem" value="criar"/);assert.match(pg,/name="csrf"/);assert.match(pg,/Pagar R\$\s?1,00 com Pix/);
   pagarTaxa(zeca);
   assert.match(await (await get("/loja/pix-criar",s)).text(),/Taxa já paga/,"com a taxa paga não cobra de novo");
+});
 
 test("El Rush cria sem a taxa de R$ 1,00 (dono, 19 Dez 2026); os outros jogos continuam pagando",async()=>{
   const cid="2222222222222227799",sCid=signIn(cid,"Cid ElRush");
