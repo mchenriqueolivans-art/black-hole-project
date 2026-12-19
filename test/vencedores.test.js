@@ -87,6 +87,19 @@ test("campeonato terminado: campeão, pódio e jogadores; modo teste e cancelado
   assert.equal(j.vencedores.mvp.nome,"Cap Bravo");assert.equal(j.vencedores.mvp.kills,9);assert.equal(j.vencedores.mvp.time,"Bravo");
 });
 
+test("só campeonato real vira banner: do site com 2 times não entra; foto só do perfil do jogador",async()=>{
+  // Campeonato do site (não é de jogador) com 2 times, mais novo que o último: não toma o lugar (dono, 19 Dez 2026).
+  const antes=(await ler()).j.vencedores;
+  const t=999001;
+  store.run("INSERT INTO tournament_archive(tournament_id,game_id,title,starts_at,finished_at,total_teams,champion_team) VALUES(?,?,?,?,?,?,?)",
+    t,"valorant","Copa de Dois","2099-01-01T00:00:00Z","2099-01-02T00:00:00Z",2,"Dupla");
+  const {j}=await ler();
+  assert.notEqual(j.vencedores&&j.vencedores.id,Number(t),"2 times: continua o banner anterior");
+  assert.equal(j.vencedores&&j.vencedores.id,antes&&antes.id,"fica o último campeão de verdade");
+  // Jogador sem foto de perfil: sem foto (nada de avatar do Discord ampliado).
+  assert.ok(antes.campeao.jogadores.every(p=>p.foto===null||String(p.foto).startsWith("/launcher/foto/")),"só foto do perfil");
+});
+
 test("apagar o campeonato depois de começar fecha os times e as inscrições, e ele não vira vencedor",async()=>{
   const s=signIn("2222222222222227703","Org Apaga");
   const id=await campeonato(s,"Copa Apagada");

@@ -7,7 +7,9 @@
  *  - campeonato por pontos/quedas: o registro leve gravado quando o pódio sai (tournament_archive), que continua
  *    existindo depois que o campeonato completo é apagado;
  *  - mata-mata: a chave com campeão (não passa pelo pódio oficial).
- * Campeonato em modo teste e cancelado não entram. Só dados que já são públicos na página do campeonato.
+ * Só campeonato de verdade (dono, 19 Dez 2026: "só quando alguém ganha um campeonato real, e fica até alguém ganhar
+ * outro"): sem modo teste, não cancelado e com pelo menos 4 times. Sem nenhum, o launcher mostra o banner normal.
+ * Só dados que já são públicos na página do campeonato.
  * MVP é honesto: só aparece quando houve abates lançados (quem mais matou). Sem abates, o destaque vai para o time.
  */
 const store=require("./store");
@@ -46,9 +48,10 @@ function fotoDe(discordId,gameId){
     const r=store.row("SELECT photo_url FROM player_profiles WHERE discord_id=? AND game_id=?",String(discordId),String(gameId));
     const local=require("./player-profile-uploads").localPlayerPhoto(r&&r.photo_url);
     if(local)return paraLauncher(local);
-  }catch{/* segue para o avatar */}
-  // Avatar padrão do Discord (o logo) fica de fora: o card mostra as iniciais.
-  try{const C=require("./community");const a=C.account(String(discordId));const u=a?C.avatarUrl(a)||null:null;return u&&!/\/embed\/avatars\//.test(u)?u:null;}catch{return null;}
+  }catch{/* sem foto de perfil */}
+  // Só a foto do perfil de jogador (o cartão do jogo). O avatar do Discord ficava ampliado e borrado no card
+  // (dono, 19 Dez 2026): sem foto de perfil, o card mostra as iniciais.
+  return null;
 }
 function nivelDe(discordId){
   if(!ID.test(String(discordId||"")))return null;
@@ -67,16 +70,15 @@ function jogador({discordId,nome,gameId,guildaTime,kills,capitao}){
 }
 
 /**
- * Campeonato criado por jogador só vira "último campeão" na tela inicial do launcher de todos com pelo menos 4 times
- * (rodada de testes, 19 Dez 2026: R$ 1,00 e 1 time punham qualquer título lá).
+ * Só vira "último campeão" na tela inicial do launcher de todos um campeonato com pelo menos 4 times (rodada de
+ * testes, 19 Dez 2026: 1 ou 2 times punham qualquer título lá). Vale para todo campeonato, do site ou de jogador.
  */
-const MIN_EQUIPES_JOGADOR=4;
-const doJogador=id=>{try{return Boolean(store.row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=?",Number(id)));}catch{return false;}};
+const MIN_EQUIPES=4;
 /** Campeonato por pontos com o pódio publicado (registro leve). */
 function doArquivo(){
   const a=store.row(`SELECT a.* FROM tournament_archive a LEFT JOIN tournaments t ON t.id=a.tournament_id
     WHERE COALESCE(t.test_mode,0)=0 AND COALESCE(t.status,'closed')<>'cancelled' AND a.champion_team<>''
-      AND (COALESCE(a.total_teams,0)>=${MIN_EQUIPES_JOGADOR} OR NOT EXISTS(SELECT 1 FROM campeonato_jogador c WHERE c.tournament_id=a.tournament_id))
+      AND COALESCE(a.total_teams,0)>=${MIN_EQUIPES}
     ORDER BY a.finished_at DESC,a.id DESC LIMIT 1`);
   if(!a)return null;
   const times=store.all("SELECT position,team_name,guild_id,points,kills FROM tournament_archive_teams WHERE archive_id=? ORDER BY position LIMIT 3",a.id);
@@ -96,16 +98,15 @@ function doArquivo(){
   };
 }
 
-/** Mata-mata com campeão na chave (últimos 60 dias). */
+/** Mata-mata com campeão na chave (o mais recente; fica até sair outro campeão). */
 function daChave(){
-  const desde=new Date(Date.now()-60*86400000).toISOString();
   const lista=store.all(`SELECT * FROM tournaments WHERE status='closed' AND format='mata-mata' AND COALESCE(test_mode,0)=0
-    AND starts_at>=? ORDER BY starts_at DESC LIMIT 20`,desde);
+    ORDER BY starts_at DESC LIMIT 20`);
   const B=require("./brackets");
   for(const t of lista){
     let b=null;try{b=B.build(t.id);}catch{b=null;}
     if(!b||!b.champion)continue;
-    if(doJogador(t.id)&&Number(b.teams)<MIN_EQUIPES_JOGADOR)continue;
+    if(Number(b.teams)<MIN_EQUIPES)continue;
     const regs=store.all("SELECT id,team_name,esports_guild_id,captain_discord_id FROM registrations WHERE tournament_id=? AND status='confirmed'",t.id);
     const reg=id=>regs.find(r=>Number(r.id)===Number(id))||null;
     const camp=reg(b.champion.reg);
@@ -162,7 +163,7 @@ async function fotoJpg(pathname){
   while(fotos.size>80)fotos.delete(fotos.keys().next().value);
   return out;
 }
-/** Troca o endereço da foto do site pelo JPG do launcher (o avatar do Discord já é PNG e fica como está). */
+/** Troca o endereço da foto do site pelo JPG do launcher (outro endereço fica como está). */
 function paraLauncher(url){
   const m=/^\/uploads\/jogadores\/(\d{16,22}-[a-f0-9]{32})\.(png|jpg|webp)$/.exec(String(url||""));
   return m?"/launcher/foto/"+m[1]+".jpg":url;
