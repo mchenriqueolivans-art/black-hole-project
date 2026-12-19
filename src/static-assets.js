@@ -233,6 +233,7 @@ const PUBLIC_FILES=Object.freeze({
   "images/painel-core-simbolo.webp":"image/webp",
   "images/hidra-emblema.webp":"image/webp",
   "images/hermes-logo.webp":"image/webp",
+  "images/hidra-logo-pb.webp":"image/webp",
   "images/airdrop-cofre.webp":"image/webp",
   "images/airdrop-cofre.avif":"image/avif",
   "images/award-medal.png":"image/png",

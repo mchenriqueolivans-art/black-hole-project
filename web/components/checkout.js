@@ -54,7 +54,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   // Layout 7 (dono, 2026-12-07; ainda usado na tela de compra confirmada): a arte do Hermes no topo do card, com o logo e o plano por cima.
   const hero=`<div class="bh-co-prod bh-co-art${isMax?" is-max":""}">
       <img class="bh-co-art-bg" src="${assetUrl("images/home-hermes.webp")}" alt="" width="1600" height="731">
-      <div class="bh-co-art-in"><img src="${assetUrl(ctl?"images/hidra-ac-dragao.webp":"images/hermes-logo.webp")}" alt="" width="60" height="60">
+      <div class="bh-co-art-in"><img src="${assetUrl(ctl?"images/hidra-ac-dragao.webp":"images/hidra-logo-pb.webp")}" alt="" width="60" height="60">
         <div><span class="bh-co-kick">HIDRA Optimizer</span><h2>${h(label(product))}${isMax?' <em>Vitalício</em>':""}</h2>
         <p>${isMax?"Tudo liberado. Pra sempre.":"Acesso completo durante o período do plano."}</p></div></div>
     </div>
@@ -131,7 +131,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const body=`<main class="bh-co bh-co--tri${ctl?" is-sec":""}" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
     <header class="bh-ct-top">
       <a class="bh-co-back" href="${ctl?"/security":"/loja#destaque"}">${svg("back",16)} Voltar à loja</a>
-      <span class="bh-ct-brand"><img src="${assetUrl(ctl?"images/hidra-ac-dragao.webp":"images/hermes-logo.webp")}" alt="" width="34" height="34"><span><small>${h(brandName)}</small><b>Finalizar compra</b></span></span>
+      <span class="bh-ct-brand"><img src="${assetUrl(ctl?"images/hidra-ac-dragao.webp":"images/hidra-logo-pb.webp")}" alt="" width="34" height="34"><span><small>${h(brandName)}</small><b>Finalizar compra</b></span></span>
       <span class="bh-ct-safe">${svg("lock",14)} Checkout seguro</span>
     </header>
     <h1 class="bh-visually-hidden">Finalizar compra</h1>
@@ -152,7 +152,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
       </section>
       <section class="bh-ct-box bh-ct-sum" aria-label="Resumo do pedido">
         <h2 class="bh-ct-h bh-ct-h--plain">Resumo do pedido</h2>
-        <div class="bh-ct-item"><img src="${assetUrl(ctl?"images/hidra-ac-dragao.webp":"images/hermes-logo.webp")}" alt="" width="64" height="64"><span><b>${h(brandName)}</b><small>${vida?"Vital\u00edcio \u00b7 para sempre":ctl?"Assinatura semanal · 7 dias":isMax?"HIDRA MAX · vitalício":"Plano "+h(label(product))+" · 1 PC"}</small></span><strong>${h(money(q.base))}</strong></div>
+        <div class="bh-ct-item"><img src="${assetUrl(ctl?"images/hidra-ac-dragao.webp":"images/hidra-logo-pb.webp")}" alt="" width="64" height="64"><span><b>${h(brandName)}</b><small>${vida?"Vital\u00edcio \u00b7 para sempre":ctl?"Assinatura semanal · 7 dias":isMax?"HIDRA MAX · vitalício":"Plano "+h(label(product))+" · 1 PC"}</small></span><strong>${h(money(q.base))}</strong></div>
         <dl class="bh-ct-lines">
           <div><dt>Subtotal</dt><dd>${h(money(q.base))}</dd></div>
           <div class="${q.discount?"is-off":""}"><dt>Desconto${q.discount?` do código (${q.discountPct}%)`:""}</dt><dd>${q.discount?"− "+h(money(q.discount)):"—"}</dd></div>
