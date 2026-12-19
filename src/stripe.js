@@ -13,8 +13,10 @@ const store=require("./store");
 const {config}=require("./config");
 
 const API="https://api.stripe.com/v1";
-const key=()=>String(process.env.STRIPE_SECRET_KEY||"").trim();
-const hookSecret=()=>String(process.env.STRIPE_WEBHOOK_SECRET||"").trim();
+// Tira espa\u00e7os e aspas coladas por engano no painel da Square (dono, 2026-12-19).
+const envClean=n=>String(process.env[n]||"").trim().replace(/^(["'])(.*)\1$/s,"$2").trim();
+const key=()=>envClean("STRIPE_SECRET_KEY");
+const hookSecret=()=>envClean("STRIPE_WEBHOOK_SECRET");
 const ORDER_REF=/^wc-order-(\d{1,15})$/;
 const SESSION_ID=/^cs_(live|test)_[A-Za-z0-9]{8,200}$/;
 const PI_ID=/^pi_[A-Za-z0-9]{8,64}$/;
@@ -26,7 +28,7 @@ const TOLERANCE_S=300;
 /** O que falta para o Stripe funcionar (lista vazia = pronto). */
 function issues(){
   const out=[];
-  if(process.env.STRIPE_ENABLED!=="true")out.push("STRIPE_ENABLED n\u00e3o est\u00e1 ativo.");
+  if(envClean("STRIPE_ENABLED").toLowerCase()!=="true")out.push("STRIPE_ENABLED n\u00e3o est\u00e1 ativo.");
   if(!/^(sk|rk)_(live|test)_[A-Za-z0-9]{10,}$/.test(key()))out.push("STRIPE_SECRET_KEY ausente ou inv\u00e1lida.");
   if(!/^whsec_[A-Za-z0-9+/=]{16,}$/.test(hookSecret()))out.push("STRIPE_WEBHOOK_SECRET ausente (whsec_...).");
   if(!/^https:\/\//.test(config.publicBaseUrl||""))out.push("PUBLIC_BASE_URL HTTPS ausente.");
@@ -243,6 +245,8 @@ async function reconcile({full=false,opts={}}={}){
 let timers=null;
 function startReconcile(notify){
   if(timers)return timers;
+  // S\u00f3 diz O QUE falta, nunca o valor (dono, 2026-12-19).
+  if(envClean("STRIPE_ENABLED")||key()||hookSecret())console.log(ready()?"[Stripe] ligado ("+(testMode()?"teste":"produ\u00e7\u00e3o")+").":"[Stripe] desligado: "+issues().join(" "));
   let busy=false,n=0;
   const tick=async()=>{
     if(busy||!ready())return;busy=true;
