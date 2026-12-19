@@ -492,3 +492,4 @@ body:has(.bh-co--tri) .bh-footer{display:none}
 .bh-co--tri .bh-ct-region a[aria-current]{border:1px solid var(--em);background:linear-gradient(90deg,rgba(16,185,129,.16),rgba(16,185,129,.04));box-shadow:0 0 0 1px rgba(16,185,129,.35)}
 .bh-co--tri .bh-ct-flag{background:rgba(16,185,129,.12);color:var(--em-2)}
 .bh-co--tri .bh-ct-region a[aria-current] .bh-ct-flag{background:#10b981;color:#022c22}
+.bh-co-error.bh-co-okmsg{border-color:rgba(59,214,113,.45);background:rgba(8,60,30,.35);color:#bbf7d0}

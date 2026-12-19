@@ -20,6 +20,8 @@ require("./stripe").startReconcile(notifyPayment);
 require("./banner-cache").start();
 // Promoção de Natal do vitalício (14 Dez): quando acaba, o preço volta sozinho para o valor cheio.
 require("./promo-natal").iniciar(store);
+// Campeonato criado pelo jogador anda sozinho: começa na hora, abre a queda da vez e encerra no fim (18 Dez).
+require("./campeonato-auto").iniciar();
 const reconciliation=config.paymentsEnabled?startReconciliation({store,mp,bridge,notify:notifyPayment,processWebhook:processMercadoPagoEvent}):null;
 startDiscord().catch(error=>{
   console.error("[FATAL] Discord não iniciou:",error.message);

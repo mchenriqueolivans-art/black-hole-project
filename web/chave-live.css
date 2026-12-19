@@ -61,7 +61,8 @@
 .bh-live-nav a:not(.is-room):not(.is-back)+a.is-back{margin-left:auto}
 /* Com o script, só a aba escolhida aparece; sem ele, todas aparecem em sequência. */
 .bh-live-sections[data-tab] .bh-live-section{display:none}
-.bh-live-sections[data-tab="quedas"] #quedas,.bh-live-sections[data-tab="cronograma"] #cronograma,.bh-live-sections[data-tab="premiacao"] #premiacao,.bh-live-sections[data-tab="times"] #times{display:block}
+.bh-live-sections[data-tab="quedas"] #quedas,.bh-live-sections[data-tab="cronograma"] #cronograma,.bh-live-sections[data-tab="premiacao"] #premiacao,.bh-live-sections[data-tab="times"] #times,
+.bh-live-sections[data-tab="painel"] #painel{display:block}
 .bh-live-nav a[aria-current="page"]{color:#fff;border-color:#ff4655}
 /* Banner do troféu: o desenho fica à direita, o texto à esquerda; título menor (dono, 12 Dez). */
 .bh-ch--live .bh-live-hero{height:clamp(360px,32vw,600px);background:#050507}
@@ -212,3 +213,6 @@
 /* Modo Profissional: chave final dentro da aba Quedas (12 Dez 2026). */
 .bh-ch--pro{margin-top:32px;padding-top:24px;border-top:1px solid rgba(167,139,250,.18)}
 .bh-ch-pro-title{margin:0 0 4px;font-size:1.25rem;color:#fde68a;letter-spacing:.02em}
+
+/* Cascata sem estilo inline (a CSP bloqueia style=""; rodada de testes, 19 Dez 2026). */
+.bh-tm:nth-child(2){--i:1}.bh-tm:nth-child(3){--i:2}.bh-tm:nth-child(4){--i:3}.bh-tm:nth-child(5){--i:4}.bh-tm:nth-child(6){--i:5}.bh-tm:nth-child(7){--i:6}.bh-tm:nth-child(8){--i:7}.bh-tm:nth-child(9){--i:8}.bh-tm:nth-child(10){--i:9}.bh-tm:nth-child(11){--i:10}.bh-tm:nth-child(12){--i:11}.bh-tm:nth-child(13){--i:12}.bh-tm:nth-child(14){--i:13}.bh-tm:nth-child(15){--i:14}.bh-tm:nth-child(16){--i:15}.bh-tm:nth-child(17){--i:16}.bh-tm:nth-child(18){--i:17}.bh-tm:nth-child(19){--i:18}.bh-tm:nth-child(20){--i:19}.bh-tm:nth-child(21){--i:20}.bh-tm:nth-child(22){--i:21}.bh-tm:nth-child(23){--i:22}.bh-tm:nth-child(24){--i:23}

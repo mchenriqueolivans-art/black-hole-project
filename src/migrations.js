@@ -1498,6 +1498,66 @@ const MIGRATIONS=Object.freeze([
         dado_por TEXT NOT NULL,
         atualizado_em INTEGER NOT NULL
       );`)
+  },
+  {
+    version:70,
+    name:"campeonato_do_jogador",
+    // Criar campeonato pelo jogador (dono, 17 Dez 2026): custa R$ 1,00 (produto campeonato-1-real, pago pela carteira
+    // ou Pix) e cada pagamento vale UM campeonato (order_id UNIQUE = o crédito só é gasto uma vez). Os dados que o
+    // campeonato do site não tem ficam aqui: dias extras, anti-cheat e modo de resultado (manual ou API). No modo API
+    // vale a API de resultados que já existia (game_api_keys): a chave do jogador é presa a UM campeonato (tournament_id).
+    up:db=>db.exec(`ALTER TABLE game_api_keys ADD COLUMN tournament_id INTEGER;
+      INSERT OR IGNORE INTO products(slug,name,description,price_cents,active,category)
+        VALUES('campeonato-1-real','Criar campeonato','Taxa para criar um campeonato na BLACK HOLE: um pagamento, um campeonato.',100,1,'campeonato');
+      CREATE TABLE campeonato_jogador (
+        tournament_id INTEGER PRIMARY KEY REFERENCES tournaments(id) ON DELETE CASCADE,
+        owner_id TEXT NOT NULL,
+        order_id INTEGER NOT NULL UNIQUE,
+        formato TEXT NOT NULL DEFAULT '',
+        dias_json TEXT NOT NULL DEFAULT '[]',
+        auto_inicio INTEGER NOT NULL DEFAULT 1,
+        anticheat INTEGER NOT NULL DEFAULT 0,
+        sala_id INTEGER,
+        resultado TEXT NOT NULL DEFAULT 'manual',
+        api_key_id INTEGER,
+        organizador_pct INTEGER NOT NULL DEFAULT 0,
+        api_url TEXT,
+        criado_em INTEGER NOT NULL
+      );
+      CREATE INDEX campeonato_jogador_owner ON campeonato_jogador(owner_id,criado_em);`)
+  },
+  {
+    version:71,
+    name:"camp_dinheiro",
+    // Pagamentos do campeonato do jogador (dono, 18 Dez 2026). O caixa do prêmio = inscrições pagas + o que o
+    // organizador põe do bolso (SÓ Pix: wallet_deposits.camp_id). Cada linha move dinheiro de from_id para to_id:
+    // 'fundo' (organizador -> caixa), 'premio' (caixa -> jogador), 'sobra' (caixa -> organizador),
+    // 'taxa' (devolve o R$ 1,00 ao apagar). Revertida = reverted_at. premio4 = prêmio do 4º lugar.
+    up:db=>db.exec(`ALTER TABLE wallet_deposits ADD COLUMN camp_id INTEGER;
+      ALTER TABLE campeonato_jogador ADD COLUMN premio4 TEXT;
+      ALTER TABLE campeonato_jogador ADD COLUMN premios_json TEXT;
+      ALTER TABLE campeonato_jogador ADD COLUMN pagar_com TEXT;
+      CREATE TABLE camp_dinheiro (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tournament_id INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('fundo','premio','sobra','taxa')),
+        from_id TEXT,
+        to_id TEXT,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        place TEXT,
+        registration_id INTEGER,
+        deposit_id INTEGER,
+        actor TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        reverted_at TEXT
+      );
+      CREATE INDEX camp_dinheiro_t ON camp_dinheiro(tournament_id,kind);
+      CREATE INDEX camp_dinheiro_to ON camp_dinheiro(to_id);
+      CREATE INDEX camp_dinheiro_from ON camp_dinheiro(from_id);
+      CREATE UNIQUE INDEX camp_dinheiro_premio ON camp_dinheiro(tournament_id,place,to_id) WHERE kind='premio' AND reverted_at IS NULL;
+      CREATE UNIQUE INDEX camp_dinheiro_sobra ON camp_dinheiro(tournament_id) WHERE kind='sobra' AND reverted_at IS NULL;
+      CREATE UNIQUE INDEX camp_dinheiro_taxa ON camp_dinheiro(tournament_id) WHERE kind='taxa';
+      CREATE UNIQUE INDEX camp_dinheiro_dep ON camp_dinheiro(deposit_id) WHERE deposit_id IS NOT NULL;`)
   }
 ]);
 

@@ -119,3 +119,37 @@ test("time por jogo (15 Dez): escolhe o jogo, vagas do jogo, 1 time por jogo e n
  assert.match(page,/name="game" data-team-game/);assert.match(page,/Fortnite/);
  assert.match(page,/class="bh-gl-tabgame">Fortnite</);
 });
+
+test("inscrição com time da guilda: lista só os times da pessoa, abre a sala com o nome e convida o resto",()=>{
+  const {g,owner,ids}=guildWith(5);
+  for(const id of ids)store.run("INSERT OR IGNORE INTO guild_member_games(guild_id,game_id,discord_id) VALUES(?,?,?)",g.id,"free-fire",id);
+  gt.saveTeam(g.id,owner,{name:"Alpha GT",captainId:owner,starters:ids.slice(0,4),reserves:[ids[4]]});
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:"org",title:"Copa Guilda GT",startsAt:new Date(Date.now()+7*864e5).toISOString(),
+    mode:"squad",teamSize:4,capacity:16,feeCents:0,rounds:1,vehicle:"Livre",first:"A",second:"B",mvp:"C",banner:null});
+  store.updateStatus(t.id,"open","org");
+  const lista=squads.guildTeamsFor(owner,"free-fire");
+  assert.deepEqual(lista.map(x=>x.name),["Alpha GT"]);
+  assert.equal(squads.guildTeamsFor(user(),"free-fire").length,0);
+  assert.throws(()=>squads.createFromGuildTeam(user(),t.id,lista[0].id),/não é de uma guilda sua/);
+  const r=squads.createFromGuildTeam(owner,t.id,lista[0].id);
+  assert.equal(r.room.name,"Alpha GT");
+  const enviados=Array.isArray(r.invites)?r.invites:r.invites.sent;
+  assert.equal(enviados.length,4); // 3 titulares + 1 reserva
+});
+
+test("time da guilda de outro jogo e incompleto (dono, 18 Dez 2026): aparece e abre a sala, o resto entra por convite",()=>{
+  const {g,owner,ids}=guildWith(3);
+  for(const id of ids)store.run("INSERT OR IGNORE INTO guild_member_games(guild_id,game_id,discord_id) VALUES(?,?,?)",g.id,"free-fire",id);
+  gt.saveTeam(g.id,owner,{name:"Solo GT",captainId:owner,starters:[ids[0]],reserves:[]});
+  const t=store.createTournament({guildId:config.guildId,gameId:"fortnite",ownerId:"org",title:"Copa Outro Jogo",startsAt:new Date(Date.now()+7*864e5).toISOString(),
+    mode:"squad",teamSize:4,capacity:16,feeCents:0,rounds:1,vehicle:"Livre",first:"A",second:"B",mvp:"C",banner:null});
+  store.updateStatus(t.id,"open","org");
+  const lista=squads.guildTeamsFor(owner,"fortnite");
+  const solo=lista.find(x=>x.name==="Solo GT");
+  assert.ok(solo,"time de Free Fire aparece no campeonato de Fortnite");
+  assert.equal(solo.sameGame,false);
+  const r=squads.createFromGuildTeam(owner,t.id,solo.id);
+  assert.equal(r.room.name,"Solo GT");
+  const sent=squads.invite(owner,r.room.id,[ids[1]]);
+  assert.equal(sent.sent.length,1,"colega da guilda de outro jogo pode ser chamado");
+});

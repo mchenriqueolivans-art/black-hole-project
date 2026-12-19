@@ -666,3 +666,26 @@
 .bh-sala-payic{font-size:1.6rem;line-height:1}
 .bh-sala-paynote{margin:14px 0 0;font-size:.82rem;text-align:center}
 @media (max-width:560px){.bh-sala-paywho{grid-template-columns:1fr}}
+
+.bh-sn-select{appearance:auto;cursor:pointer}
+.bh-sn-select option{background:#120d1d;color:#fff}
+/* Aviso "Todos pagaram!" com o quadro de presença: o quadro desce para a largura toda (rodada 19 Dez 2026: o texto ficava numa coluna de 68px). */
+.bh-sala-banner{flex-wrap:wrap}
+.bh-sala-banner>.bh-sala-ck{flex:1 1 100%;margin-top:4px}
+.bh-sala-banner-txt{min-width:220px}
+
+/* Código do anti-cheat do time (19 Dez 2026): borrado, só o botão de copiar. */
+.bh-sala-ac{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;border-radius:12px;border:1px solid rgba(167,139,250,.28);background:rgba(76,29,149,.18)}
+.bh-sala-ac-k{font-size:12px;color:#c4b5fd;font-weight:600;white-space:nowrap}
+.bh-sala-ac-code{flex:1;min-width:0;font:600 14px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#ede9fe;filter:blur(6px);user-select:none;-webkit-user-select:none;pointer-events:none;overflow:hidden;white-space:nowrap}
+.bh-sala-ac-copy{flex:none;padding:6px 12px;border-radius:9px;border:1px solid rgba(196,181,253,.5);background:#7c3aed;color:#fff;font-weight:700;font-size:12px;cursor:pointer}
+.bh-sala-ac-copy:hover{background:#8b5cf6}
+.bh-sala-ac-copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* "Como você vai entrar?": os 3 cartões com títulos na mesma altura (rodada de testes, 19 Dez 2026). */
+.bh-sn-grid{align-items:stretch}
+.bh-sn-title{min-height:2.3em;display:flex;align-items:flex-end}
+.bh-sn-head p{max-width:none;text-wrap:balance}
+/* Aviso do site no chat do time (presença; rodada de testes, 19 Dez 2026). */
+.bh-sala-msg.is-sys{border:1px solid rgba(167,139,250,.55);background:rgba(124,58,237,.18)}
+.bh-sala-msg.is-sys b{color:#c4b5fd}

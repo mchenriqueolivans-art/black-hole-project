@@ -227,7 +227,11 @@
 
   // Volta do Mercado Pago: /?carteira=deposito (pago ou pendente) ou /?carteira=falha.
   var q=new URLSearchParams(location.search).get("carteira");
-  if(q){
+  // ?carteira=abrir (botão "Adicionar saldo" do Criar campeonato, 19 Dez 2026): só abre a janela.
+  if(q==="abrir"){
+    if(history.replaceState){var u0=new URL(location.href);u0.searchParams.delete("carteira");history.replaceState(null,"",u0.pathname+u0.search+u0.hash);}
+    open(null);
+  }else if(q){
     state.note=q==="falha"?"O pagamento não foi concluído. Nenhum valor entrou na carteira.":"Recebemos o seu Pix. O saldo aparece aqui assim que o pagamento for confirmado.";
     state.noteKind=q==="falha"?"err":"ok";
     if(history.replaceState){var u=new URL(location.href);u.searchParams.delete("carteira");history.replaceState(null,"",u.pathname+u.search+u.hash);}

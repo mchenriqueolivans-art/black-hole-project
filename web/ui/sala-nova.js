@@ -1,4 +1,4 @@
-/* Passo 1 da inscrição: Criar sala, Time salvo ou Tenho código (2026-12-01). */
+/* Passo 1 da inscrição: Criar um time, Usar um time da minha guilda ou Tenho código (dono, 17 Dez 2026). */
 (function(){
   "use strict";
   var root=document.querySelector(".bh-sn[data-tournament]");
@@ -17,6 +17,7 @@
       var kind=form.getAttribute("data-sn-form"),btn=form.querySelector("button[type=submit]");
       if(btn)btn.disabled=true;
       var req=kind==="codigo"?api("/api/salas/entrar",{codigo:(form.querySelector("input").value||"").trim().toUpperCase()})
+        :kind==="guilda"?api("/api/salas",{torneio:tid,time_guilda:Number(form.querySelector("select").value)})
         :api("/api/salas",{torneio:tid,nome:kind==="criar"?form.querySelector("input").value:"",salvo:kind==="salvo"});
       req.then(function(r){location.href="/sala/"+r.room_id+"?novo=1";})
         .catch(function(e){error.textContent=e.message;error.hidden=false;if(btn)btn.disabled=false;});

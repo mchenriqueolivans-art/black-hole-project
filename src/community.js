@@ -1007,14 +1007,21 @@ function championshipsFor(discordId){
     WHERE r.status='confirmed' AND (r.captain_discord_id=? OR p.id IS NOT NULL)`,id,id);
   const out=[];
   for(const reg of regs){
-    const t=store.row("SELECT id,title,starts_at,banner_url,status,game_id FROM tournaments WHERE id=?",reg.tournament_id);
+    const t=store.row("SELECT id,title,starts_at,banner_url,status,game_id,format FROM tournaments WHERE id=?",reg.tournament_id);
     if(!t) continue;
     const official=!!store.row("SELECT 1 FROM official_tournaments WHERE tournament_id=?",t.id);
     const table=store.standings(t.id);
     const totalTeams=table.length;
     const idx=table.findIndex(s=>Number(s.registration_id)===Number(reg.registration_id));
     const hasResults=table.some(s=>Number(s.rounds_played)>0);
-    const placement=(official&&hasResults&&idx>=0)?idx+1:null;
+    let placement=(official&&hasResults&&idx>=0)?idx+1:null;
+    // Mata-mata: a colocação vem da chave (campeão 1º, quem perdeu a final 2º, o resto caiu antes).
+    if(official&&t.format==="mata-mata")try{
+      const b=require("./brackets").build(t.id);
+      const fin=b.rounds&&b.rounds.length?b.rounds[b.rounds.length-1].matches[0]:null;
+      const me=Number(reg.registration_id);
+      placement=b.champion&&Number(b.champion.reg)===me?1:fin&&[fin.a&&fin.a.reg,fin.b&&fin.b.reg].map(Number).includes(me)?2:3;
+    }catch{/* segue sem colocação */}
     const banner=(typeof t.banner_url==="string"&&/^https:\/\//i.test(t.banner_url.trim()))?t.banner_url.trim():null;
     out.push({
       id:t.id,title:t.title,starts_at:t.starts_at,banner_url:banner,status:t.status,game_id:t.game_id,

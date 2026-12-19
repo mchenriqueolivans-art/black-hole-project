@@ -24,9 +24,43 @@ const REG_STATES={confirmed:"Confirmada",pending:"Pagamento pendente",review:"Em
 function canWatch(t,session){
   if(!session)return false;
   if(session.isAdmin)return true;
+  // Quem criou o campeonato (organizador, tela CRIAR) acompanha as quedas e o painel (18 Dez 2026).
+  if(t.owner_id&&String(t.owner_id)===String(session.userId))return true;
   return Boolean(store.row(`SELECT 1 x FROM registrations r LEFT JOIN players p ON p.registration_id=r.id
     WHERE r.tournament_id=? AND r.status IN ('pending','confirmed') AND (r.captain_discord_id=? OR p.discord_id=?
       OR EXISTS(SELECT 1 FROM esports_guild_members m WHERE m.guild_id=r.esports_guild_id AND m.discord_id=?)) LIMIT 1`,t.id,session.userId,session.userId,session.userId));
+}
+/**
+ * Regulamento na página (rodada de testes, 19 Dez 2026): quem entra vê antes como os pontos são contados, a ordem
+ * de desempate e quem organiza. Mata-mata: só quem organiza e que o vencedor do jogo avança.
+ */
+function regrasBox(t){
+  let linhas="";
+  if(t.format==="mata-mata"){
+    linhas=`<div><dt>Formato</dt><dd>Mata-mata: quem vence o jogo avança. A chave é sorteada quando o campeonato começa.</dd></div>`;
+  }else{
+    try{
+      const S=require("../../src/scoring");
+      const r=S.scoringRules(t);
+      const tabela=Object.entries(r.placements||{}).map(([p,v])=>[Number(p),Number(v)]).filter(([p])=>p>0).sort((a,b)=>a[0]-b[0]);
+      const txt=tabela.slice(0,12).map(([p,v])=>`${p}º ${v}`).join(" · ")+(tabela.length>12?" · …":"");
+      linhas=`<div><dt>Pontos por colocação</dt><dd>${h(txt||"Definidos pela organização")}</dd></div>
+        <div><dt>Por abate</dt><dd>${Number(r.killPoints)||0} ponto${Number(r.killPoints)===1?"":"s"}</dd></div>
+        <div><dt>Desempate</dt><dd>Pontos, vitórias, abates, melhor colocação na última queda, menos mortes.</dd></div>
+        <div><dt>W.O.</dt><dd>Time que não joga a queda fica com 0 ponto, depois do último que jogou.</dd></div>`;
+    }catch{linhas="";}
+  }
+  let org="";
+  try{
+    const cj=store.row("SELECT owner_id FROM campeonato_jogador WHERE tournament_id=?",t.id);
+    if(cj){
+      const nome=require("../../src/social").displayName(cj.owner_id,t.game_id);
+      const n=Number(store.row("SELECT COUNT(*) n FROM campeonato_jogador c JOIN tournaments x ON x.id=c.tournament_id WHERE c.owner_id=? AND x.status!='draft'",cj.owner_id).n);
+      org=`<div><dt>Organizado por</dt><dd>${h(nome)}<small>${n} campeonato${n===1?"":"s"} no site</small></dd></div>`;
+    }
+  }catch{org="";}
+  if(!linhas&&!org)return "";
+  return `<section class="bh-tn-box" aria-label="Regras"><h2>Regras</h2><dl class="bh-tn-facts bh-tn-facts--rules">${org}${linhas}</dl></section>`;
 }
 function tournamentPage(id,{preview=false,tab=""}={}){
   const t=store.tournament(Number(id));
@@ -99,8 +133,9 @@ function tournamentPage(id,{preview=false,tab=""}={}){
   const notLeader=false&&session&&!role.owned&&(canEnroll||canPay)
     ?`<div class="bh-tn-cta">${role.memberOf?c.button({label:"Ver minha guilda",variant:"ghost",size:"lg",href:"/guilda/"+Number(role.memberOf.id)}):c.button({label:"Criar ou entrar em uma guilda",size:"lg",href:"/jogo/"+h(game?.id||"")+"/guildas"})}<p class="bh-tn-note" role="note">${leaderNote}</p></div>`:"";
   const chaveBtn=`<div class="bh-tn-cta">${c.button({label:t.format==="mata-mata"?"Ver a chave":"Ver a tabela de pontos",variant:"ghost",size:"lg",href:"/torneio/"+t.id+"/chave"})}</div>`;
-  const cta=mine?myTeam+chaveBtn:notLeader?notLeader:canEnroll?`<div class="bh-tn-cta">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}</div>`
-    :canPay?`<div class="bh-tn-cta">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}
+  const verChave=c.button({label:"Ver chave",variant:"ghost",size:"lg",href:"/torneio/"+t.id+"/chave"}); // ao lado do inscrever (dono, 17 Dez 2026)
+  const cta=mine?myTeam+chaveBtn:notLeader?notLeader:canEnroll?`<div class="bh-tn-cta"><span class="bh-tn-ctas">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}${verChave}</span></div>`
+    :canPay?`<div class="bh-tn-cta"><span class="bh-tn-ctas">${c.button({label:room?"Abrir minha sala":"Inscrever minha equipe",size:"lg",href:salaHref})}${verChave}</span>
         <p class="bh-tn-note" role="note">Monte a sala, chame o squad e cada um paga a sua parte de ${h(money(t.fee_cents))}.</p></div>`
     :paySoon?`<div class="bh-tn-cta">${c.button({label:"Inscrições pagas em breve",size:"lg",disabled:true})}
         <p class="bh-tn-note" role="note">As inscrições pagas abrem quando o Mercado Pago for ativado. Valor: ${h(money(t.fee_cents))}. Nenhuma cobrança é feita agora.</p></div>`
@@ -226,6 +261,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
           <div><dt>2º lugar</dt><dd>${h(t.prize_second)}</dd></div>
           <div><dt>MVP</dt><dd>${h(t.prize_mvp)}</dd></div>
         </dl></section>
+      ${regrasBox(t)}
     </div>
   </div></section>
   ${inside?`<section class="bh-sc-section" id="arena"><div class="bh-wrap">${tabsNav}${arena}</div></section>`:locked}</div>`;

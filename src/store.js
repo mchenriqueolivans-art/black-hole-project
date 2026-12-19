@@ -312,11 +312,38 @@ function updateStatus(id,status,actor) {
       const loose=row("SELECT s.round_no,s.label FROM round_settings s WHERE s.tournament_id=? AND s.status='live' AND EXISTS(SELECT 1 FROM matches m WHERE m.tournament_id=s.tournament_id AND m.round_no=s.round_no) ORDER BY s.round_no LIMIT 1",id);
       if(loose) throw new Error((loose.label||"Queda "+loose.round_no)+" está ao vivo e já tem resultados lançados. Apague esses resultados em Lançar quedas antes de reabrir as inscrições.");
     }
+    // Campeonato do CRIAR com prêmio ou sobra já paga não cancela: devolver as inscrições criaria dinheiro do nada
+    // (rodada 19 Dez 2026). E cancelado, o Pix que o organizador pôs no prêmio volta para o saldo dele.
+    const temCaixa=status==="cancelled"&&row("SELECT 1 x FROM sqlite_master WHERE type='table' AND name='camp_dinheiro'");
+    if(temCaixa&&row("SELECT 1 x FROM camp_dinheiro WHERE tournament_id=? AND kind IN ('premio','sobra') AND reverted_at IS NULL LIMIT 1",id))
+      throw new Error("Este campeonato já pagou prêmio: ele não pode ser cancelado. Fale com o suporte.");
     run("UPDATE tournaments SET status=? WHERE id=?",status,id);
+    if(temCaixa)run("UPDATE camp_dinheiro SET reverted_at=CURRENT_TIMESTAMP WHERE tournament_id=? AND kind='fundo' AND reverted_at IS NULL",id);
     // Cancelado: as partes pagas pela carteira/Pix voltam para a carteira de cada jogador (12 Dez 2026).
     if(status==="cancelled")for(const p of all("SELECT * FROM squad_payments WHERE tournament_id=? AND status='approved'",id)){
       run("UPDATE squad_payments SET status='refunded',refunded_at=CURRENT_TIMESTAMP,refund_reason=? WHERE id=?","campeonato cancelado",p.id);
       audit("squad.payment_refunded",p.room_id,p.discord_id,JSON.stringify({amount_cents:p.amount_cents,reason:"campeonato cancelado"}));
+    }
+    // Cancelado (dono, 19 Dez 2026): os times e as inscrições também fecham. Antes ficavam "confirmados" dentro de um
+    // campeonato cancelado (visto no campeonato 50, apagado depois de começar).
+    if(status==="cancelled"){
+      run("UPDATE squad_rooms SET status='cancelled' WHERE tournament_id=? AND status IN ('open','confirmed')",id);
+      run("UPDATE registrations SET status='cancelled' WHERE tournament_id=? AND status IN ('pending','confirmed')",id);
+    }
+    // Inscrições fecharam (iniciar, relógio, queda lançada): sala que não virou time devolve o que cada um pagou para a
+    // carteira (rodada de testes, 19 Dez 2026). Antes o dinheiro ficava preso e entrava na sobra do organizador.
+    if(t.status==="open"&&status==="closed"){
+      const rooms=all("SELECT id FROM squad_rooms WHERE tournament_id=? AND status='open'",id);
+      for(const r of rooms){
+        for(const p of all("SELECT * FROM squad_payments WHERE room_id=? AND status='approved'",r.id)){
+          run("UPDATE squad_payments SET status='refunded',refunded_at=CURRENT_TIMESTAMP,refund_reason=? WHERE id=?","inscrições fecharam sem o time completo",p.id);
+          audit("squad.payment_refunded",p.room_id,p.discord_id,JSON.stringify({amount_cents:p.amount_cents,reason:"inscrições fecharam sem o time completo"}));
+        }
+        // A sala continua "montando" (o ADM ainda pode confirmá-la com as inscrições fechadas: decisão do dono);
+        // só o dinheiro volta e ninguém fica marcado como pago.
+        run("UPDATE squad_members SET paid_at=NULL,pay_cents=0 WHERE room_id=?",r.id);
+        audit("squad.room_refunded",r.id,actor,"inscrições fecharam sem o time completo");
+      }
     }
     // Reabrir as inscrições depois de "Começar" uma queda: a queda não fica presa "Ao vivo"
     // (o mesmo que o reinício do zero faz em reopenTournament).
@@ -356,6 +383,16 @@ function register(data) {
     if(!t || t.status!=="open") throw new Error("Inscrições fechadas ou campeonato indisponível.");
     const old=activeRegistration(t.id,data.discordId);
     if(old) return {registration:old,tournament:t,already:true};
+    // Campeonato do CRIAR (rodada de testes, 19 Dez 2026): reserva nova depois do horário de início, ou de quem o
+    // organizador já recusou, segurava a largada para sempre (o relógio espera as reservas pendentes).
+    let doCriar=false;
+    try{doCriar=Boolean(row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=?",t.id));}catch{doCriar=false;} // banco sem a tabela (testes antigos)
+    if(doCriar){
+      if(Date.parse(t.starts_at)<=Date.now()) throw new Error("O horário de início já passou: as inscrições deste campeonato fecharam.");
+      if(row(`SELECT 1 x FROM audit_logs a JOIN registrations r ON r.id=a.entity_id
+        WHERE a.event='registration.refused_by_admin' AND r.tournament_id=? AND r.captain_discord_id=? LIMIT 1`,t.id,String(data.discordId)))
+        throw new Error("A organização recusou a sua inscrição neste campeonato.");
+    }
     const n=row("SELECT COUNT(*) n FROM registrations WHERE tournament_id=? AND status IN ('pending','confirmed')",t.id).n;
     if(n>=t.capacity) throw new Error("Vagas esgotadas, incluindo reservas de pagamento.");
     const teamName=cleanName(data.teamName,48);
@@ -523,7 +560,9 @@ function saveRound(tid,round,rows,actor) {
       if(!aliveSet.has(Number(x.registration_id))){run("DELETE FROM player_match_stats WHERE match_id IN (SELECT id FROM matches WHERE tournament_id=? AND round_no=? AND registration_id=?)",tid,round,x.registration_id);run("DELETE FROM matches WHERE tournament_id=? AND round_no=? AND registration_id=?",tid,round,x.registration_id);}
     for(const team of teams){
       const r=byId.get(team.id);
-      result(tid,team.id,round,Number(r.placement),Number(r.kills),actor);
+      // Painel do campeonato (18 Dez 2026): ajuste (+/-) e pontos manuais por time; sem eles, igual a antes.
+      const manual=r.manualScore===undefined||r.manualScore===null||r.manualScore===''?null:r.manualScore;
+      result(tid,team.id,round,Number(r.placement),Number(r.kills),actor,0,r.bonus===undefined||r.bonus===''?0:r.bonus,manual,manual===null?'':String(r.note||'Pontos manuais do organizador'));
       for(const p of (Array.isArray(r.players)?r.players:[]).filter(p=>p&&p.kills!==""&&p.kills!=null))
         setPlayerResult(tid,team.id,round,Number(p.playerId),Number(p.kills),0,actor,true);
     }
@@ -680,10 +719,11 @@ function standingsByPoints(tid) {
     COALESCE(SUM(m.score),0) points,COALESCE(SUM(CASE WHEN m.placement=1 THEN 1 ELSE 0 END),0) wins,
     MIN(m.placement) best_placement,
     ROUND(AVG(m.placement),2) average_placement,
-    COALESCE(SUM(m.bonus),0) bonuses
+    COALESCE(SUM(m.bonus),0) bonuses,
+    (SELECT m2.placement FROM matches m2 WHERE m2.registration_id=r.id AND m2.round_no=(SELECT MAX(m3.round_no) FROM matches m3 WHERE m3.tournament_id=r.tournament_id)) last_placement
     FROM registrations r LEFT JOIN matches m ON m.registration_id=r.id
     WHERE r.tournament_id=? AND r.status='confirmed'
-    GROUP BY r.id ORDER BY points DESC,wins DESC,kills DESC,deaths ASC,r.created_at ASC`,tid);
+    GROUP BY r.id ORDER BY points DESC,wins DESC,kills DESC,COALESCE(last_placement,9999) ASC,deaths ASC,r.id ASC`,tid);
 }
 function roundReport(tid,round) {
   const t=tournament(tid);
@@ -755,6 +795,22 @@ function publishFinal(tid,actor) {
     audit('official.final.published',tid,actor,JSON.stringify({winner:report.rows[0].team_name}));
     archiveTournamentNow(tid);
     return finalReport(tid);
+  });
+}
+/**
+ * Final do mata-mata decidida (rodada de testes, 19 Dez 2026): vira resultado oficial, como o pódio das quedas.
+ * Antes o campeão ficava "pendente" no perfil. Não arquiva pela tabela de pontos (no mata-mata ela não diz nada).
+ */
+function publishBracket(tid,actor){
+  return tx(()=>{
+    const t=tournament(tid);
+    if(!t||t.status!=='closed') throw new Error('Campeonato indisponível.');
+    if(row('SELECT 1 FROM official_tournaments WHERE tournament_id=?',tid)) throw new Error('Final já homologada.');
+    const b=require('./brackets').build(tid);
+    if(!b.champion) throw new Error('A final ainda não foi decidida.');
+    run('INSERT INTO official_tournaments(tournament_id,published_by) VALUES(?,?)',tid,String(actor));
+    audit('official.final.published',tid,actor,JSON.stringify({winner:b.champion.name,formato:'mata-mata'}));
+    return true;
   });
 }
 function reopenFinal(tid,actor) {
@@ -1068,7 +1124,25 @@ function purgeFinishedTournaments(now=Date.now()) {
     const paid=row(`SELECT 1 x FROM registrations r WHERE r.tournament_id=? AND (r.payment_id IS NOT NULL
       OR EXISTS(SELECT 1 FROM payment_events e WHERE e.registration_id=r.id)) LIMIT 1`,tid);
     if(paid) continue;
-    tx(()=>{
+    // Campeonato de jogador com dinheiro ainda no caixa (inscrições ou fundo sem pagar): não apaga (rodada 19 Dez 2026).
+    let doCriar=false;
+    try{doCriar=Boolean(row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=?",tid));}catch{doCriar=false;}
+    if(doCriar){
+      try{const t=tournament(tid);if(t&&require("./camp-pagamentos").caixa(t).saldo>0)continue;}catch{continue;}
+    }
+    // Campeonato com salas, pagamentos da carteira ou caixa do prêmio: só arquiva (o rastro do dinheiro fica e as
+    // ligações do banco não deixariam apagar; rodada 19 Dez 2026: o erro parava a limpeza de todos os outros).
+    const preso=["squad_rooms","squad_payments","camp_dinheiro","campeonato_jogador","bracket_matches"].some(tb=>{
+      try{return Boolean(row(`SELECT 1 x FROM ${tb} WHERE tournament_id=? LIMIT 1`,tid));}catch{return false;}
+    });
+    if(preso){
+      try{
+        // Mata-mata não tem tabela de pontos: o registro leve sairia com o campeão errado.
+        if(tournament(tid)?.format!=='mata-mata'&&!row('SELECT 1 FROM tournament_archive WHERE tournament_id=?',tid)) archiveTournamentNow(tid);
+      }catch(error){console.error("[limpeza] arquivar",tid,String(error&&error.message||error).slice(0,160));}
+      continue;
+    }
+    try{tx(()=>{
       if(!row('SELECT 1 FROM tournament_archive WHERE tournament_id=?',tid)) archiveTournamentNow(tid);
       run('UPDATE tournament_archive SET purged_at=CURRENT_TIMESTAMP WHERE tournament_id=?',tid);
       run('DELETE FROM player_match_stats WHERE match_id IN (SELECT id FROM matches WHERE tournament_id=?)',tid);
@@ -1081,7 +1155,7 @@ function purgeFinishedTournaments(now=Date.now()) {
       run('DELETE FROM official_tournaments WHERE tournament_id=?',tid);
       run('DELETE FROM tournaments WHERE id=?',tid);
       audit('tournament.purged',tid,'system','Encerrado há mais de '+ARCHIVE_RETENTION_DAYS+' dias; registro leve mantido.');
-    });
+    });}catch(error){console.error("[limpeza] campeonato",tid,String(error&&error.message||error).slice(0,160));continue;}
     purged.push(tid);
   }
   return purged;
@@ -1101,6 +1175,8 @@ function deleteTournament(tid,actor) {
   // Inscri\u00e7\u00e3o paga pela carteira/Pix (12 Dez 2026): exclus\u00e3o apagaria o rastro do dinheiro. Cancelar devolve.
   if(row("SELECT 1 x FROM squad_payments WHERE tournament_id=? AND status='approved' LIMIT 1",t.id))
     throw new Error("Este campeonato tem inscri\u00e7\u00e3o paga pela carteira. Cancele o campeonato: o valor volta para a carteira de cada jogador.");
+  if(row("SELECT 1 x FROM sqlite_master WHERE type='table' AND name='camp_dinheiro'")&&row("SELECT 1 x FROM camp_dinheiro WHERE tournament_id=? LIMIT 1",t.id))
+    throw new Error("Este campeonato tem dinheiro no caixa do prêmio (taxa, Pix ou prêmio pago) e não pode ser excluído. Cancele o campeonato.");
   const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").map(x=>x.name);
   const cols=new Map(tables.map(name=>[name,all(`PRAGMA table_info("${name}")`).map(c=>c.name)]));
   const ids=(sql)=>all(sql,t.id).map(x=>x.id);
@@ -1125,7 +1201,7 @@ function deleteTournament(tid,actor) {
   return {deleted:true,title:t.title};
 }
 
-module.exports={deleteTournament,setTestMode,setRoomAccess,reopenTournament,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,statementCacheSize:()=>stmtCache.size,STMT_CACHE_MAX,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,openCountsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
+module.exports={publishBracket,deleteTournament,setTestMode,setRoomAccess,reopenTournament,archiveTournament,removeArchive,archiveFor,archivesForAccount,archivesForGuild,retentionDeadline,purgeFinishedTournaments,ARCHIVE_RETENTION_DAYS,db,row,all,run,tx,audit,statementCacheSize:()=>stmtCache.size,STMT_CACHE_MAX,officialState,roundReport,finalReport,publishRound,reopenRound,saveRound,finishTournament,publishFinal,reopenFinal,tournament,tournamentInGuild,tournaments,tournamentsByGame,openCountsByGame,createTournament,editTournament,editRoster,updateStatus,setAnnouncement,
   registration,activeRegistration,registrations,counts,expirePending,register,openGuildEntry,checkoutSaved,cancelUnpaid,cancelFreeRegistration,requirePaidTournamentOpen,
   webhookEvent,enqueueWebhook,claimWebhook,completeWebhook,failWebhook,recoverStaleWebhooks,webhooksDue,
   placementPoints,result,standings,standingsByPoints,sales,applyVerifiedPayment,applyVerifiedOrder,financialEvents,financialSummary,financialCsv,csvRows,editScoring,rules,match,matchResults,deleteResult,

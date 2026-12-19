@@ -44,26 +44,32 @@ function requireMove(discordId){if(!canMove(discordId))fail("Depósito e saque a
 
 function fail(message,status=400){const e=new Error(message);e.expose=true;e.status=status;throw e;}
 function cents(amount){
-  const reais=String(amount??"").trim().replace(/^R\$\s*/i,"").replace(/\./g,"").replace(",",".");
+  // "10.50" é dez e cinquenta (rodada 19 Dez 2026: virava R$ 1.050,00). Ponto só é milhar com vírgula no valor
+  // ("1.000,50") ou em grupos de 3 ("1.000", "12.500"); sem vírgula, ponto com 1 ou 2 casas no fim é centavo.
+  let v=String(amount??"").trim().replace(/^R\$\s*/i,"").replace(/\s+/g,"");
+  if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");
+  else if(/^\d{1,3}(?:\.\d{3})+$/.test(v))v=v.replace(/\./g,"");
+  const reais=v;
   if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(reais))fail("Valor inválido. Use reais, por exemplo 25 ou 25,50.");
   return Math.round(Number(reais)*100);
 }
 
 /** Cria o pedido de depósito. Devolve {url} do checkout, ou {simulated:true} no teste local. */
-async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,donateTo=null,planGuildId=null,minCents=MIN_DEPOSIT_CENTS}={}){
+async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,donateTo=null,planGuildId=null,campId=null,minCents=MIN_DEPOSIT_CENTS}={}){
   const value=typeof amount==="number"?amount:cents(amount);
   if(!Number.isSafeInteger(value)||value<minCents)fail(`O depósito mínimo é ${referrals.money(minCents)}.`);
   if(value>MAX_DEPOSIT_CENTS)fail(`O depósito máximo é ${referrals.money(MAX_DEPOSIT_CENTS)} por vez.`);
   const open=Number(store.row("SELECT COUNT(*) n FROM wallet_deposits WHERE discord_id=? AND status='pending' AND created_at>=datetime('now','-1 hour')",discordId).n);
   if(open>=MAX_OPEN_DEPOSITS)fail("Você abriu muitos depósitos agora. Pague um deles ou espere um pouco.");
   const simulated=config.simulatedPayments&&!paymentReadiness().ready;
-  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id,donate_to,plan_guild_id) VALUES(?,?,?,?,?)",discordId,value,roomId?Number(roomId):null,donateTo?String(donateTo):null,planGuildId?Number(planGuildId):null).lastInsertRowid);
+  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id,donate_to,plan_guild_id,camp_id) VALUES(?,?,?,?,?,?)",discordId,value,roomId?Number(roomId):null,donateTo?String(donateTo):null,planGuildId?Number(planGuildId):null,campId?Number(campId):null).lastInsertRowid);
   store.audit("wallet.deposit.created",null,discordId,JSON.stringify({id,amount_cents:value,simulated}));
   if(simulated){
     store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=?","sim-"+id,id);
     if(roomId)payRoomAfterDeposit({id,discord_id:discordId,room_id:Number(roomId)});
     if(donateTo)donateAfterDeposit({id,discord_id:discordId,donate_to:String(donateTo),amount_cents:value});
     if(planGuildId)payPlanAfterDeposit({id,discord_id:discordId,plan_guild_id:Number(planGuildId)});
+    if(campId)fundCampAfterDeposit({id,discord_id:discordId,camp_id:Number(campId),amount_cents:value});
     return {simulated:true,id};
   }
   const dep={id,amount_cents:value,room_id:roomId?Number(roomId):null,donate_to:donateTo?String(donateTo):null};
@@ -163,6 +169,8 @@ function applyVerifiedDeposit(payment){
         const gone=store.run("DELETE FROM referral_rewards WHERE kind='deposit' AND source_discord_id=?",String(dep.discord_id));
         if(gone.changes)store.audit("referral.deposit-reward.reverted",dep.id,dep.discord_id,"estorno do depósito");
       }
+      // Pix do prêmio do campeonato estornado: sai do caixa se nenhum prêmio foi pago ainda (senão vira dívida).
+      if(dep.camp_id)try{require("./camp-pagamentos").estornoFundo(dep);}catch(error){store.audit("camp.fundo.estorno-falhou",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
       return {rejected,revoked:revokeSpentDeposit(dep)};
     });
     if(out===null)return {kind:"unchanged"};
@@ -194,6 +202,7 @@ function applyVerifiedDeposit(payment){
       if(dep.room_id)payRoomAfterDeposit(dep);
       if(dep.donate_to)donateAfterDeposit(dep);
       if(dep.plan_guild_id)payPlanAfterDeposit(dep);
+      if(dep.camp_id)fundCampAfterDeposit(dep);
       return {kind:"deposit-credited",deposit:dep.id};}
     return {kind:"unchanged"};
   }
@@ -215,6 +224,12 @@ function payPlanAfterDeposit(dep){
   try{const out=require("./guild-teams").payPro(dep.plan_guild_id,dep.discord_id,{depositId:dep.id});
     store.audit("wallet.deposit.plan-paid",dep.id,dep.discord_id,JSON.stringify({guild:dep.plan_guild_id,payment:out.payment}));}
   catch(error){store.audit("wallet.deposit.plan-kept",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
+}
+
+/** Pix do prêmio do campeonato (dono, 18 Dez 2026): caiu no saldo do organizador; agora vai para o caixa do prêmio. */
+function fundCampAfterDeposit(dep){
+  try{require("./camp-pagamentos").fundoDoDeposito(dep);store.audit("wallet.deposit.camp-funded",dep.id,dep.discord_id,String(dep.camp_id));}
+  catch(error){store.audit("wallet.deposit.camp-kept",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
 }
 
 /** Pix da doa\u00e7\u00e3o caiu no saldo de quem doou: agora passa para quem recebe. Se n\u00e3o der, fica na carteira. */

@@ -1,0 +1,331 @@
+/* Campeonato criado no CRIAR, dentro do Painel Hidra Controle (dono, 18 Dez 2026). Roxo do painel + dourado nas ações. */
+.hc{--pc-gold:#e8b84e;--pc-gold2:#b7832c}
+/* Menu: cartão do campeonato + troca Campeonato / Anti-cheat */
+.pc-side{display:grid;gap:8px;text-decoration:none;color:var(--hc-text);justify-items:start}
+.pc-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#0a0613;border:1px solid var(--hc-line)}
+.pc-switch a{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 6px;border-radius:10px;color:var(--hc-dim);text-decoration:none;font-weight:800;font-size:.84rem}
+.pc-switch a:hover{color:#fff}
+.pc-switch a.is-on{background:#1c1130;color:#fff;box-shadow:inset 0 0 0 1px var(--hc-violet),0 0 16px #9a5cff33}
+.pc-navlock{margin-left:auto;color:var(--hc-dim);display:inline-flex}
+/* Cabeçalho das telas */
+.pc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+.pc-head .hc-h1{margin:0}
+.pc-sub{margin:6px 0 0;color:var(--hc-dim);font-size:.86rem;max-width:720px}
+.pc-k{display:inline-flex;align-items:center;gap:6px;font-size:.68rem;letter-spacing:.2em;font-weight:900;color:var(--pc-gold)}
+.hc-btn.is-gold{background:linear-gradient(180deg,#f6dc93,#d9a441 55%,#b7832c);color:#1a1206;border:0;font-weight:900;box-shadow:0 0 22px #e8b84e44;text-decoration:none;display:inline-block}
+.hc-btn.is-gold:hover{box-shadow:0 0 34px #f2c76099}
+.hc-main a.hc-btn.is-gold{color:#1a1206}
+.hc-main a.hc-btn.is-ghost{color:var(--hc-text);text-decoration:none;display:inline-block}
+/* Próximo passo */
+.pc-next{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:18px 20px;border-radius:16px;border:1px solid #e8b84e55;background:linear-gradient(90deg,#1c1408,#0f0a1a 60%);margin:0 0 18px}
+.pc-next>svg{color:var(--pc-gold)}
+.pc-next b{display:block;font-size:1.05rem}
+.pc-next small{display:block;color:var(--hc-dim);margin-top:3px;font-size:.82rem}
+.pc-next form{margin:0}
+.pc-next.is-live{border-color:#ff4d6d77;background:linear-gradient(90deg,#24090f,#0f0a1a 60%)}
+.pc-next.is-live>svg{color:var(--hc-bad)}
+.pc-next.is-done{border-color:#3bd67155;background:linear-gradient(90deg,#08190f,#0f0a1a 60%)}
+.pc-next.is-done>svg{color:var(--hc-ok)}
+.pc-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pc-stats{margin-bottom:18px}
+.pc-stats .hc-stat b{font-size:1.3rem}
+.pc-stats a.hc-stat:hover{border-color:var(--hc-violet)}
+/* Cartões */
+.pc-card{padding:18px 20px;border-radius:16px;border:1px solid var(--hc-line);background:var(--hc-card);margin:0 0 18px}
+.pc-card .hc-h2{margin:0 0 14px}
+.pc-card-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.pc-card-h a{font-size:.82rem;font-weight:800}
+.pc-top{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pc-top li{display:grid;grid-template-columns:44px 1fr auto 80px;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:#140d22}
+.pc-top b{text-align:right}
+.pc-pos{font-weight:900;color:var(--pc-gold)}
+.pc-end{margin-top:6px}
+.pc-check{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:.88rem}
+.pc-warn{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:12px;border:1px solid #f5b94255;background:#f5b9421a;color:#ffe2a6;font-weight:700;font-size:.88rem;margin:0 0 14px}
+.pc-warn.is-info{border-color:#5cb6ff55;background:#5cb6ff14;color:#cfe8ff}
+.pc-warn form{margin:0}
+.pc-save{display:flex;justify-content:flex-end;margin-top:14px}
+.pc-save .hc-btn{padding:12px 22px;font-size:.9rem}
+.pc-empty{padding:6px 0}
+/* Pontuação: abas das quedas */
+.pc-qtabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.pc-qtab{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;border:1px solid var(--hc-line);background:var(--hc-card);color:var(--hc-text)!important;text-decoration:none;font-weight:800;font-size:.86rem}
+.pc-qtab:hover{border-color:var(--hc-violet)}
+.pc-qtab.is-on{background:#1c1130;border-color:var(--hc-violet);box-shadow:0 0 14px #9a5cff33}
+.pc-qm{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--hc-line);font-style:normal}
+.pc-qm.is-ok{background:#3bd67133;border-color:#3bd67199;color:var(--hc-ok)}
+.pc-qm.is-live{background:var(--hc-bad);border-color:var(--hc-bad);box-shadow:0 0 0 3px #ff4d6d33}
+.pc-qm.is-next{border-color:var(--pc-gold);background:#e8b84e33}
+.pc-qhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.pc-qhead .hc-h2{margin:0 0 2px}
+/* Tabelas */
+.pc-scroll{overflow-x:auto}
+.pc-table{width:100%;border-collapse:separate;border-spacing:0 6px}
+.pc-table th{text-align:left;font-size:.7rem;letter-spacing:.12em;font-weight:900;color:var(--hc-dim);text-transform:uppercase;padding:0 12px 2px}
+.pc-table td{padding:8px 12px;background:#140d22;vertical-align:middle}
+.pc-table td:first-child{border-radius:10px 0 0 10px}
+.pc-table td:last-child{border-radius:0 10px 10px 0}
+.pc-table .pc-c{text-align:center}
+.pc-table .pc-r{text-align:right}
+.pc-total{font-weight:900;color:#fff;font-size:1.02rem}
+.pc-edit td{padding:6px 10px}
+.pc-edit td:first-child{min-width:170px}
+.pc-edit .pc-num{max-width:110px;margin:0 auto;display:block}
+.pc-num{width:100%;text-align:center;box-sizing:border-box}
+.pc-num:disabled,.pc-table input:disabled{opacity:.75;cursor:not-allowed}
+.hc-input.is-bad{border-color:var(--hc-bad);box-shadow:0 0 0 3px #ff4d6d33}
+.pc-pts-in{font-weight:900}
+.pc-pts-in::placeholder{color:#c9b6ff;opacity:1}
+.pc-pts-in.is-manual{border-color:var(--pc-gold);color:#f6dc93}
+.pc-cronos tr.is-lock td{opacity:.6}
+/* Recusar na aba Times (rodada de testes, 19 Dez 2026): abria dentro da linha e desmontava a tabela. Agora é um
+   painel no meio da tela, por cima, e a tabela não mexe. */
+.pc-times .hc-ban form{position:fixed;left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(360px,92vw);z-index:120;box-shadow:0 0 0 100vmax rgba(0,0,0,.6),0 24px 60px #000}
+.pc-times table{table-layout:fixed}
+.pc-switch svg{flex:none;width:14px;height:14px}
+.hc-stat b{white-space:nowrap;font-size:clamp(1.1rem,1.4vw,1.6rem)}
+.pc-cronos .hc-input{width:100%;box-sizing:border-box}
+/* Configurar */
+.pc-field{display:grid;gap:6px;font-size:.8rem;font-weight:800;color:var(--hc-dim);margin-bottom:14px}
+.pc-prizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.pc-lbl{display:block;font-size:.8rem;font-weight:800;color:var(--hc-dim);margin-bottom:8px}
+.pc-pts{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.pc-pt{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;font-weight:800}
+.pc-pt.is-wide{grid-template-columns:auto 120px;justify-content:start;margin-top:14px}
+/* Chave */
+.pc-bracket{display:flex;gap:28px;overflow-x:auto;padding:6px 0 16px}
+.pc-col{display:flex;flex-direction:column;justify-content:space-around;gap:16px;min-width:210px}
+.pc-match{display:grid;gap:4px;padding:10px;border-radius:12px;border:1px solid var(--hc-line);background:var(--hc-card)}
+.pc-inline{margin:0}
+.pc-team{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:9px;border:1px solid var(--hc-line);background:#140d22;color:var(--hc-text);font:inherit;font-weight:800;cursor:pointer}
+span.pc-team{cursor:default}
+button.pc-team:hover{border-color:var(--pc-gold)}
+.pc-team.is-win{border-color:var(--pc-gold);background:#2a1d08;color:#f6dc93}
+.pc-team.is-empty{color:var(--hc-dim);font-weight:600}
+.pc-clear{background:none;border:0;color:var(--hc-dim);font:inherit;font-size:.74rem;cursor:pointer;padding:4px 0 0;text-decoration:underline}
+/* Anti-cheat sem o plano / ligar */
+.pc-ac{max-width:620px;margin:30px auto 0;text-align:center;display:grid;gap:14px;justify-items:center}
+.pc-ac-ico{display:grid;place-items:center;width:84px;height:84px;border-radius:24px;background:#9a5cff1f;color:var(--hc-violet);box-shadow:0 0 40px #9a5cff33}
+.pc-ac .hc-h1{margin:0;justify-content:center}
+.pc-ac p{margin:0;color:var(--hc-dim)}
+.pc-ac-list{list-style:none;padding:0;margin:6px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;width:100%}
+.pc-ac-list li{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:14px;border:1px solid var(--hc-line);background:var(--hc-card)}
+.pc-ac-list svg{color:var(--hc-violet);flex:0 0 auto}
+.pc-ac-list b{display:block}.pc-ac-list span{font-size:.8rem;color:var(--hc-dim)}
+.pc-ac-buy{display:flex;gap:10px;justify-content:center}
+.pc-ac-buy .hc-btn{padding:12px 22px;font-size:.9rem}
+.pc-ac form{margin:0}
+.pc-ac form .hc-btn{padding:12px 22px;font-size:.9rem}
+/* Erro: painel no meio da tela */
+.pc-dlg{border:1px solid #ff4d6d77;background:#14070d;color:#fff;border-radius:18px;padding:22px 24px;max-width:430px;width:calc(100% - 40px);box-shadow:0 24px 60px #000d;font-family:Archivo,system-ui,sans-serif;position:fixed;inset:0;margin:auto;height:fit-content;z-index:50}
+.pc-dlg::backdrop{background:#000b}
+.pc-dlg b{display:block;font-size:1.1rem;color:#ff8fa3}
+.pc-dlg p{margin:10px 0 18px;color:#f3e9ee;line-height:1.5}
+.pc-dlg form{display:flex;justify-content:flex-end;margin:0}
+.hc-main a{color:#c9a7ff}
+/* Gerenciar (Início): cada botão abre a confirmação no lugar */
+.pc-acts-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.pc-act{border:1px solid var(--hc-line);border-radius:14px;background:#120b1f}
+.pc-act[open]{border-color:var(--hc-violet)}
+.pc-act summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:14px 16px}
+.pc-act summary::-webkit-details-marker{display:none}
+.pc-act summary>svg{color:var(--pc-gold)}
+.pc-act summary b{display:block;font-size:.95rem}
+.pc-act summary small{display:block;color:var(--hc-dim);font-size:.78rem;margin-top:2px}
+.pc-act summary:hover b{color:#fff}
+.pc-act.is-danger summary>svg{color:var(--hc-bad)}
+.pc-act.is-danger[open]{border-color:#ff4d6d77}
+.pc-act-in{padding:0 16px 16px}
+.pc-act-in form{display:grid;gap:4px;justify-items:start}
+.pc-act-in .pc-field{width:100%;margin-bottom:6px}
+/* Pagamentos */
+.pc-moneys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.pc-money{display:grid;gap:4px;padding:14px 16px;border-radius:14px;border:1px solid var(--hc-line);background:#140d22}
+.pc-money>svg{color:var(--pc-gold)}
+.pc-money span{color:var(--hc-dim);font-size:.78rem;font-weight:800}
+.pc-money b{font-size:1.35rem}
+.pc-money small{color:var(--hc-dim);font-size:.74rem}
+.pc-money.is-ok{border-color:#3bd67155}
+.pc-money.is-ok b{color:var(--hc-ok)}
+.pc-money.is-bad{border-color:#ff4d6d77}
+.pc-money.is-bad b{color:var(--hc-bad)}
+.pc-pix{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.hc-main .pc-pix a.hc-btn{display:inline-flex;align-items:center;gap:8px}
+.pc-pix small{color:var(--hc-dim);font-size:.78rem}
+.pc-pays .hc-ban form,.pc-pay form{position:static;width:auto;min-width:260px;margin-top:8px;box-shadow:none;border-color:#e8b84e66;background:#140f06}
+.pc-radios{display:flex;gap:6px 18px;flex-wrap:wrap;margin-bottom:8px}
+.pc-radios .pc-check{margin:4px 0}
+@media (max-width:1000px){.pc-acts-grid{grid-template-columns:1fr}.pc-moneys{grid-template-columns:repeat(2,minmax(0,1fr))}.pc-next{grid-template-columns:1fr}.pc-ac-list{grid-template-columns:1fr}.pc-prizes{grid-template-columns:1fr}}
+
+/* ---- Pagamentos v2 (dono, 18 Dez 2026) ---- */
+.pp.is-blur{filter:blur(6px) saturate(.7);pointer-events:none;user-select:none}
+.pp-cash .pc-card-h{align-items:center}
+.pp-forma{display:flex;align-items:center;gap:12px;padding:6px 8px 6px 12px;border-radius:999px;border:1px solid var(--hc-line);background:#120b1f;font-size:.8rem;color:var(--hc-dim)}
+.pp-forma span{display:inline-flex;align-items:center;gap:6px}.pp-forma svg{color:var(--pc-gold)}.pp-forma b{color:#fff}
+.pp-forma a{padding:5px 12px;border-radius:999px;background:#1c1130;color:#fff;font-weight:800;text-decoration:none}
+.pp-forma a:hover{box-shadow:inset 0 0 0 1px var(--hc-violet)}
+.pp-eq{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;margin:4px 0 14px}
+.pp-eq>i{align-self:center;font-style:normal;font-weight:900;font-size:1.3rem;color:var(--hc-dim)}
+.pp-t{flex:1 1 150px;display:grid;gap:3px;padding:14px 16px;border-radius:14px;background:#140d22;border:1px solid var(--hc-line)}
+.pp-t span{font-size:.74rem;font-weight:800;color:var(--hc-dim);letter-spacing:.04em}
+.pp-t b{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.pp-t small{font-size:.72rem;color:var(--hc-dim)}
+.pp-t.is-out b{color:#d9c8ff}
+.pp-t.is-box{flex:1.3 1 190px;background:linear-gradient(160deg,#1f1708,#140d22 70%);border-color:#e8b84e55}
+.pp-t.is-box b{font-size:1.7rem;color:var(--pc-gold)}
+.pp-t.is-box.is-bad{border-color:#ff4d6d66}
+.pp-side{display:flex;align-items:center;gap:8px;margin:-4px 0 12px;color:var(--hc-dim);font-size:.82rem}.pp-side b{color:#fff}
+.pp-bar{margin:0 0 14px}
+.pp-bar-h{display:flex;justify-content:space-between;gap:10px;font-size:.84rem;color:var(--hc-dim);margin-bottom:8px}
+.pp-bar-h b{color:#fff}.pp-bar-h .is-bad{color:var(--hc-bad);font-weight:900}.pp-bar-h .is-ok{color:var(--hc-ok);font-weight:900}
+.pp-track{height:10px;border-radius:999px;background:#0a0613;border:1px solid var(--hc-line);overflow:hidden}
+.pp-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#b7832c,#f6dc93);box-shadow:0 0 16px #e8b84e66;transition:width .5s}
+.pp-w0{width:0%}.pp-w5{width:5%}.pp-w10{width:10%}.pp-w15{width:15%}.pp-w20{width:20%}.pp-w25{width:25%}.pp-w30{width:30%}.pp-w35{width:35%}.pp-w40{width:40%}.pp-w45{width:45%}.pp-w50{width:50%}.pp-w55{width:55%}.pp-w60{width:60%}.pp-w65{width:65%}.pp-w70{width:70%}.pp-w75{width:75%}.pp-w80{width:80%}.pp-w85{width:85%}.pp-w90{width:90%}.pp-w95{width:95%}.pp-w100{width:100%}
+.pp-srcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.pp-src{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;border:1px dashed #e8b84e55;background:#140f06}
+.pp-src>span{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center}
+.pp-src>span svg{grid-row:span 2;color:var(--pc-gold)}
+.pp-src small{color:var(--hc-dim);font-size:.75rem}
+.pp-src-f{display:flex;gap:8px;margin:0}.pp-src-f .hc-input{width:110px}
+/* Pódio */
+.pp-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pp-row{display:grid;grid-template-columns:46px minmax(160px,1.1fr) minmax(140px,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border-radius:14px;background:#140d22;border:1px solid var(--hc-line);position:relative}
+.pp-row::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--m);opacity:.85}
+.pp-row{--m:#a89cc4}.pp-row.is-gold{--m:#f5c542}.pp-row.is-silver{--m:#dfe5f2}.pp-row.is-bronze{--m:#f0963a}.pp-row.is-mvp{--m:#ff6fb5}
+.pp-row.is-paid{background:linear-gradient(90deg,#0b1d12,#140d22 60%);border-color:#3bd67144}
+.pp-medal{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:900;color:#1a1206;background:radial-gradient(circle at 35% 30%,#fffc,var(--m) 62%);box-shadow:0 0 14px color-mix(in srgb,var(--m) 40%,transparent)}
+.pp-main{display:grid;gap:2px;color:var(--hc-text)}
+.pp-place{font-size:.72rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--hc-dim)}
+.pp-val{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pp-val b{font-size:1.2rem;color:#fff;font-variant-numeric:tabular-nums}
+.pp-item{display:inline-flex;padding:3px 10px;border-radius:999px;background:#ffffff10;border:1px solid #ffffff1c;color:#e9e2ff;font-size:.78rem;font-weight:700}
+.pp-who{display:inline-flex;align-items:center;gap:6px;color:#fff;font-weight:800;font-size:.9rem}
+.pp-who svg{color:var(--pc-gold)}.pp-who.is-dim{color:var(--hc-dim);font-weight:600;font-size:.82rem}
+.pp-act{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.pp-hint{color:var(--hc-dim);font-size:.72rem}
+.pp-wait{display:inline-flex;align-items:center;gap:6px;color:var(--hc-dim);font-size:.8rem;font-weight:700;text-decoration:none}
+.pp-wait.is-bad{color:var(--hc-bad)}a.pp-wait{color:var(--pc-gold)}
+.pp-pay summary{list-style:none;cursor:pointer}.pp-pay summary::-webkit-details-marker{display:none}
+.pp-pay[open]{grid-column:1/-1}
+.pp-pay-in{position:absolute;right:12px;top:calc(100% + 6px);z-index:15;width:min(360px,80vw);padding:14px;border-radius:14px;border:1px solid #e8b84e66;background:#140f06;box-shadow:0 18px 40px #000c;color:var(--hc-text)}
+.pp-pay-in p{margin:0 0 8px;font-size:.84rem}
+/* Como funciona */
+.pp-how ol{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pp-how li{display:flex;gap:10px;padding:12px 14px;border-radius:14px;background:#120b1f;border:1px solid var(--hc-line);opacity:.65}
+.pp-how li.is-on{opacity:1;border-color:#e8b84e66}
+.pp-how em{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;background:#1c1130;color:var(--pc-gold)}
+.pp-how li.is-on em{background:var(--pc-gold);color:#1a1206}
+.pp-how b{display:block;font-size:.88rem}.pp-how small{display:block;color:var(--hc-dim);font-size:.76rem;margin-top:2px}
+/* Barra lateral de vidro: como pagar os vencedores */
+.pp-sheet{position:fixed;inset:0;z-index:60;display:none}
+.pp-sheet.is-open,.pp-sheet:target{display:block}
+.pp-sheet-bg{position:absolute;inset:0;background:radial-gradient(circle at 70% 40%,#9a5cff22,#05020acc 60%);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.pp-glass{position:absolute;top:14px;right:14px;bottom:14px;width:min(460px,calc(100vw - 28px));overflow:auto;padding:26px 24px;border-radius:22px;
+  border:1px solid #ffffff26;background:linear-gradient(160deg,#ffffff1c,#ffffff08 35%,#ffffff03 60%),#140b24b3;
+  -webkit-backdrop-filter:blur(22px) saturate(1.3);backdrop-filter:blur(22px) saturate(1.3);
+  box-shadow:inset 0 1px 0 #ffffff33,0 30px 80px #000c,0 0 60px #9a5cff22;animation:pp-in .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes pp-in{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pp-glass{animation:none}}
+.pp-glass h2{margin:10px 0 6px;font-size:1.45rem;line-height:1.15}
+.pp-glass>p{margin:0 0 16px;color:var(--hc-dim);font-size:.84rem}.pp-glass>p b{color:#fff}
+.pp-opts{display:grid;gap:10px}
+.pp-opt{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px 16px;border-radius:16px;cursor:pointer;
+  border:1px solid #ffffff1f;background:linear-gradient(160deg,#ffffff12,#ffffff04);transition:border-color .15s,background .15s,transform .15s}
+.pp-opt:hover{border-color:#ffffff40;transform:translateY(-1px)}
+.pp-opt input{position:absolute;opacity:0;pointer-events:none}
+.pp-opt:has(input:checked){border-color:var(--pc-gold);background:linear-gradient(160deg,#e8b84e26,#e8b84e08);box-shadow:0 0 0 1px #e8b84e55,0 0 26px #e8b84e22}
+.pp-opt:has(input:focus-visible){outline:2px solid var(--pc-gold);outline-offset:2px}
+.pp-opt-ico{display:inline-flex;align-items:center;gap:4px;padding:10px;border-radius:12px;background:#0a0613aa;color:var(--pc-gold)}
+.pp-opt-ico i{font-style:normal;font-weight:900;font-size:.8rem;color:var(--hc-dim)}
+.pp-opt-tx b{display:block;font-size:.98rem}
+.pp-opt-tx small{display:block;color:#cfc4e8;font-size:.78rem;margin-top:2px}
+.pp-opt-tx em{display:block;margin-top:6px;font-style:normal;font-size:.74rem;font-weight:800;color:var(--pc-gold)}
+.pp-opt-dot{width:20px;height:20px;border-radius:50%;border:2px solid #ffffff55}
+.pp-opt:has(input:checked) .pp-opt-dot{border-color:var(--pc-gold);background:radial-gradient(circle,var(--pc-gold) 45%,transparent 50%)}
+.pp-sheet-note{margin:14px 0;color:var(--hc-dim);font-size:.78rem}
+.pp-sheet-btns{display:flex;gap:10px}.pp-sheet-btns .hc-btn{flex:1;text-align:center}
+@media (max-width:1000px){.pp-row{grid-template-columns:40px 1fr;}.pp-who,.pp-act{grid-column:2}.pp-act{justify-content:flex-start}.pp-how ol{grid-template-columns:1fr}}
+/* Configurar: prêmio em dinheiro + item, uma linha por colocação */
+.pc-prows{display:grid;gap:8px;margin:-6px 0 10px}
+.pc-prow{--m:#a89cc4;display:grid;grid-template-columns:130px minmax(120px,170px) 1fr auto;gap:10px;align-items:center;padding:8px 10px 8px 14px;border-radius:12px;background:#140d22;border:1px solid var(--hc-line);position:relative}
+.pc-prow::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--m)}
+.pc-prow.is-gold{--m:#f5c542}.pc-prow.is-silver{--m:#dfe5f2}.pc-prow.is-bronze{--m:#f0963a}.pc-prow.is-mvp{--m:#ff6fb5}
+.pc-prow>b{color:var(--m);font-size:.86rem}.pc-prow>b small{display:block;color:var(--hc-dim);font-weight:600;font-size:.7rem}
+.pc-rs{position:relative;display:block}
+.pc-rs span{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-weight:900;font-size:.8rem;color:var(--pc-gold);pointer-events:none}
+.pc-rs .hc-input{padding-left:38px;font-weight:800;width:100%}
+.pc-rs .hc-input[readonly]{opacity:.6}
+.pc-prow-tag{padding:3px 10px;border-radius:999px;background:#3bd67122;color:var(--hc-ok);font-size:.72rem;font-weight:900}
+@media (max-width:1000px){.pc-prow{grid-template-columns:1fr 1fr}.pc-prow>b{grid-column:1/-1}}
+/* Barra de vidro: o botão Continuar fica sempre à vista; só a lista de opções rola (dono, 18 Dez 2026). */
+.pp-glass{display:flex;flex-direction:column;overflow:hidden;padding-bottom:18px}
+.pp-glass>form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;margin:0}
+.pp-glass .pp-opts{flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 6px 2px 2px;margin:0 -6px 0 -2px;scrollbar-width:thin;scrollbar-color:#ffffff33 transparent}
+.pp-glass .pp-sheet-note{flex:none;margin:12px 0 10px}
+.pp-glass .pp-sheet-btns{flex:none;padding-top:12px;border-top:1px solid #ffffff1a}
+.pp-glass .pp-sheet-btns .hc-btn{padding:13px 16px;font-size:.95rem}
+@media (max-height:760px){.pp-glass h2{font-size:1.2rem;margin:6px 0 4px}.pp-opt{padding:11px 14px;gap:12px}.pp-opt-tx small{font-size:.74rem}.pp-opt-tx em{margin-top:4px}.pp-glass>p{margin-bottom:10px}}
+/* A bolha do chat tapava o botão: some enquanto a barra está aberta. */
+body:has(.pp-sheet.is-open) .bh-chat-bubble,body:has(.pp-sheet:target) .bh-chat-bubble{display:none}
+/* Menu: aba travada depois de finalizar */
+.hc-nav.is-locked{opacity:.45;cursor:not-allowed}
+.hc-nav.is-locked .pc-navlock{margin-left:auto}
+/* Pontuação: Finalizar campeonato na última queda */
+.pc-fin{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;margin:0 0 18px;padding:18px 20px;border-radius:16px;border:1px solid #e8b84e77;background:linear-gradient(90deg,#241a07,#0f0a1a 70%);box-shadow:0 0 30px #e8b84e1f}
+.pc-fin>svg{color:var(--pc-gold)}
+.pc-fin b{display:block;font-size:1.05rem}.pc-fin small{display:block;color:var(--hc-dim);font-size:.82rem;margin-top:3px}
+.pc-fin-f{display:flex;align-items:center;gap:14px;margin:0;flex-wrap:wrap;justify-content:flex-end}
+.pc-fin-f .pc-check{margin:0}
+.pc-fin-f .hc-btn{padding:13px 22px;font-size:.95rem}
+.pc-fin.is-wait{border-color:var(--hc-line);background:#120b1f;box-shadow:none}
+.pc-fin.is-wait>svg{color:var(--hc-dim)}
+@media (max-width:1000px){.pc-fin{grid-template-columns:auto 1fr}.pc-fin-f,.pc-fin>.hc-btn{grid-column:1/-1;justify-content:flex-start}}
+/* Aviso de escolher a forma de pagar (informativo, não é erro) */
+.pc-dlg.is-info{border-color:#a86bff88;background:linear-gradient(160deg,#1d1233,#0f0a1a);box-shadow:0 24px 60px #000d,0 0 40px #8b5cf62e}
+.pc-dlg.is-info b{color:#fff;font-size:1.2rem}
+.pc-dlg.is-info p{margin:10px 0 12px}
+.pc-dlg .pc-dlg-tag{display:block;margin:0 0 18px;padding:9px 12px;border-radius:12px;background:#12301f;border:1px solid #3ddc8466;color:#7af0ad;font-weight:700;font-size:.85rem}
+/* As 4 formas cabem na tela sem rolar (dono, 18 Dez 2026): cartões baixos, ícone em coluna fixa. */
+.pp-glass{padding:22px 22px 16px}
+.pp-glass h2{font-size:1.3rem;margin:8px 0 4px}
+.pp-glass>p{margin:0 0 12px}
+.pp-glass .pp-opts{gap:8px;overflow-y:auto}
+.pp-opt{grid-template-columns:58px 1fr auto;gap:12px;padding:10px 14px;border-radius:14px}
+.pp-opt-ico{justify-content:center;gap:2px;padding:9px 4px;border-radius:10px}
+.pp-opt-ico i{font-size:.7rem}
+.pp-opt-tx b{font-size:.94rem}
+.pp-opt-tx small{font-size:.76rem;line-height:1.3;margin-top:1px}
+.pp-opt-tx em{margin-top:3px;font-size:.72rem}
+.pp-opt-dot{width:18px;height:18px}
+.pp-glass .pp-sheet-note{margin:10px 0 8px;font-size:.74rem}
+.pp-glass .pp-sheet-btns{padding-top:10px}
+@media (max-height:760px){.pp-glass{padding-top:16px}.pp-glass h2{font-size:1.15rem}.pp-opt{padding:8px 12px}.pp-opt-tx small{font-size:.72rem}}
+/* "Pagando com": neon branco rodando na borda para não passar batido (dono, 18 Dez 2026). */
+@property --pp-ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes pp-gira{to{--pp-ang:360deg}}
+.pp-forma{position:relative;isolation:isolate;border-color:transparent;font-size:.86rem;padding:7px 8px 7px 14px;box-shadow:0 0 22px #ffffff33}
+.pp-forma::before{content:"";position:absolute;inset:-2px;z-index:-1;border-radius:inherit;padding:2px;
+  background:conic-gradient(from var(--pp-ang),#ffffff33 0deg,#ffffff33 200deg,#fff 300deg,#fff 330deg,#ffffff33 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 12px #ffffffcc);animation:pp-gira 2.4s linear infinite}
+.hc-main .pp-forma a{background:#16a34a;color:#fff;text-shadow:0 1px 2px #0006;box-shadow:0 0 12px #22c55e66}
+.hc-main .pp-forma a:hover{background:#15803d;color:#fff;box-shadow:0 0 18px #3ddc84aa}
+/* Gira sempre, mesmo com as animações do Windows desligadas (pedido do dono): é só a borda, sem movimento de tela. */
+/* Final da chave: escolhe o time + Conferi (rodada 19 Dez 2026). */
+.pc-match.is-final{border-color:rgba(246,220,147,.45)}
+.pc-final-pick{display:grid;gap:4px}
+.pc-final-pick .pc-team{display:flex;gap:8px;align-items:center}
+.pc-final-pick input{accent-color:#e7b94c}
+.pc-final-f .pc-check{font-size:.8rem;margin:8px 0}
+.pc-final-f .hc-btn{width:100%}
+
+/* Nome longo do campeonato não vaza do cartão lateral (rodada de testes, 19 Dez 2026). */
+.pc-side .hc-camp-name{justify-self:stretch;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-side{min-width:0}
+/* W.O. na queda (rodada de testes, 19 Dez 2026). */
+.pc-wo{display:inline-grid;place-items:center;cursor:pointer}
+.pc-wo input{width:18px;height:18px;accent-color:#ff4d6d;cursor:pointer}
+.pc-edit tr.is-wo td{opacity:.55}
+.pc-edit tr.is-wo td:last-child{opacity:1}
+.pc-motivo{display:block;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.76rem;color:#ff8fa3}
+.pc-times .hc-ban textarea{width:100%;box-sizing:border-box;resize:vertical}

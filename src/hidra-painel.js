@@ -176,8 +176,12 @@ function criarSala(ownerId,nome,now=Date.now()){
   if(n.length<3)fail("Escreva o nome do campeonato (pelo menos 3 letras).");
   let id=0;
   store.tx(()=>{
-    // Um campeonato aberto por vez: o anterior é encerrado (os códigos dele param de valer).
-    store.run("UPDATE hidra_controle_salas SET encerrada_em=? WHERE owner_id=? AND encerrada_em IS NULL",now,String(ownerId));
+    // Um campeonato aberto por vez: o anterior é encerrado (os códigos dele param de valer). A sala de um campeonato
+    // criado no CRIAR que ainda está rodando fica (rodada de testes, 19 Dez 2026: ela era encerrada e o anti-cheat travava).
+    store.run(`UPDATE hidra_controle_salas SET encerrada_em=? WHERE owner_id=? AND encerrada_em IS NULL
+      AND id NOT IN (SELECT c.sala_id FROM campeonato_jogador c JOIN tournaments t ON t.id=c.tournament_id
+        WHERE c.owner_id=? AND c.sala_id IS NOT NULL AND t.status IN ('draft','open','closed')
+          AND NOT EXISTS(SELECT 1 FROM official_tournaments o WHERE o.tournament_id=t.id))`,now,String(ownerId),String(ownerId));
     id=Number(store.run("INSERT INTO hidra_controle_salas(owner_id,nome,criada_em) VALUES(?,?,?)",String(ownerId),n,now).lastInsertRowid);
   });
   store.audit("hidra.controle.sala",id,String(ownerId),n);
@@ -236,7 +240,7 @@ async function resgatarCodigo(discordId,raw,now=Date.now()){
   const code=normalizeCode(raw);
   if(!ID.test(id)||!code)return null;
   const row=store.row("SELECT * FROM hidra_controle_codigos WHERE code_hash=?",hashCodigo(code));
-  if(!row)return null;
+  if(!row)return resgatarDoTime(id,code,now);
   const repetindo=row.usado_por===id&&Number(row.usado_em)>now-REPETIR_MS;
   if(row.usado_por&&!repetindo)fail("Esse código já foi usado. Peça um código novo ao organizador do campeonato.",403);
   if(!row.usado_por&&row.expira_em<=now)fail("Esse código venceu. Peça um código novo ao organizador do campeonato.",403);
@@ -268,6 +272,63 @@ async function resgatarCodigo(discordId,raw,now=Date.now()){
       crypto.createHash("sha256").update("code:"+parear).digest("hex"),id,now+PAREAR_MS,now);
   });
   if(!repetindo)store.audit("hidra.controle.entrou",sala.id,id,sala.nome);
+  return {sala,parear:fmt(parear)};
+}
+
+// ---- código do TIME na Sala de Espera (dono, 19 Dez 2026) ----------------------------------------------
+// "Cada time terá o seu na Sala de Espera... oculto, com botão de copiar... vale apenas pro campeonato gerado" e
+// "cada equipe poderá ver o mesmo código". Um código por time, igual para todos do time, só do campeonato do CRIAR
+// com anti-cheat ligado. Só quem está no time consegue usar; cada um ganha o seu código de conectar o app.
+// O código vem de uma chave do servidor (HMAC): o banco guarda só o hash.
+let tabelasTime=false;
+function tabelasDoTime(){
+  if(tabelasTime)return;
+  store.db.exec(`CREATE TABLE IF NOT EXISTS hidra_time_codigos(code_hash TEXT PRIMARY KEY,sala_id INTEGER NOT NULL,room_id INTEGER NOT NULL,criado_em INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS hidra_time_segredo(k INTEGER PRIMARY KEY CHECK(k=1),v TEXT NOT NULL);`);
+  tabelasTime=true;
+}
+function segredoTime(){
+  tabelasDoTime();
+  if(process.env.HIDRA_TIME_SECRET&&process.env.HIDRA_TIME_SECRET.length>=32)return process.env.HIDRA_TIME_SECRET;
+  store.run("INSERT OR IGNORE INTO hidra_time_segredo(k,v) VALUES(1,?)",crypto.randomBytes(32).toString("hex"));
+  return store.row("SELECT v FROM hidra_time_segredo WHERE k=1").v;
+}
+/** O código do time nesta sala do anti-cheat ("ABCD-EFGH"). Sempre o mesmo para o mesmo time. */
+function codigoDoTime(sala,roomId,now=Date.now()){
+  if(!sala||sala.encerrada_em)return null;
+  const mac=crypto.createHmac("sha256",segredoTime()).update("time:"+Number(sala.id)+":"+Number(roomId)).digest();
+  let code="";for(let i=0;i<8;i++)code+=CODE_ALPHABET[mac[i]%CODE_ALPHABET.length];
+  store.run("INSERT OR IGNORE INTO hidra_time_codigos(code_hash,sala_id,room_id,criado_em) VALUES(?,?,?,?)",hashCodigo("time:"+code),Number(sala.id),Number(roomId),now);
+  return fmt(code);
+}
+async function resgatarDoTime(id,code,now){
+  tabelasDoTime();
+  const row=store.row("SELECT * FROM hidra_time_codigos WHERE code_hash=?",hashCodigo("time:"+code));
+  if(!row)return null;
+  const doTime=()=>Boolean(store.row(`SELECT 1 x FROM squad_members m JOIN squad_rooms r ON r.id=m.room_id
+    WHERE m.room_id=? AND m.discord_id=? AND r.status='confirmed'`,Number(row.room_id),id));
+  if(!doTime())fail("Esse código é de outro time. Use o código da Sala de Espera do seu time.",403);
+  const conferir=()=>{
+    const s=store.row("SELECT * FROM hidra_controle_salas WHERE id=?",row.sala_id);
+    if(!s||s.encerrada_em)fail("Esse campeonato foi encerrado pelo organizador.",403);
+    if(hidra.activeBan({discordId:id}))fail("Sua conta está banida do Hidra. Fale com a organização para contestar.",403);
+    if(banido(s.id,id))fail("Você foi banido deste campeonato pelo organizador.",403);
+    if(!doTime())fail("Você não está mais neste time.",403);
+    return s;
+  };
+  const sala=conferir();
+  if(!(await donoAtivo(sala.owner_id,now)))fail("O painel do organizador deste campeonato não está ativo. Fale com ele.",403);
+  let parear="",novo=false;
+  store.tx(()=>{
+    conferir();
+    novo=!store.row("SELECT 1 x FROM hidra_controle_membros WHERE sala_id=? AND discord_id=?",sala.id,id);
+    if(novo)store.run("INSERT INTO hidra_controle_membros(sala_id,discord_id,entrou_em) VALUES(?,?,?)",sala.id,id,now);
+    for(const b of crypto.randomBytes(8))parear+=CODE_ALPHABET[b%CODE_ALPHABET.length];
+    store.run("UPDATE hidra_pair_codes SET used_at=? WHERE discord_id=? AND used_at IS NULL",now,id);
+    store.run("INSERT INTO hidra_pair_codes(code_hash,discord_id,expires_at,created_at) VALUES(?,?,?,?)",
+      crypto.createHash("sha256").update("code:"+parear).digest("hex"),id,now+PAREAR_MS,now);
+  });
+  if(novo)store.audit("hidra.controle.entrou",sala.id,id,sala.nome+" (código do time)");
   return {sala,parear:fmt(parear)};
 }
 
@@ -354,6 +415,6 @@ function desbanir(by,sala,discordId){
 
 module.exports={SLUG,SLUG_VIDA,SLUGS,DAYS,CODIGO_MS,cargo,PainelError,temCargo,assinaturaAte,acesso,donoAtivo,
   darDias,tirarDias,contasAdmin,salasStaff,membrosSala,origens,
-  salaAtiva,criarSala,encerrarSala,gerarCodigo,codigoNaTela,contagemCodigos,resgatarCodigo,normalizeCode,
+  salaAtiva,criarSala,encerrarSala,gerarCodigo,codigoNaTela,contagemCodigos,resgatarCodigo,normalizeCode,codigoDoTime,
   jogadores,resumo,telas,telaPermitida,banir,desbanir,banido,
   _teste:{cargo(fn){testeCargo=fn;cache.clear();},limpar(){ultimo.clear();}}};

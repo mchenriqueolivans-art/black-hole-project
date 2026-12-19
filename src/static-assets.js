@@ -48,6 +48,7 @@ const PUBLIC_FILES=Object.freeze({
   "look.css":CSS,
   "game-choose.css":CSS,
   "images/hermes-logo-96.webp":"image/webp",
+  "images/campeonato-trofeu-anim.webp":"image/webp", // troféu girando do PAINEL (dono, 18 Dez 2026; 160 px, 60 quadros)
   "images/jogo-capa-hero-600.webp":"image/webp",
   "images/jogo-capa-hero-cover.webp":"image/webp",
   "images/jogo-fate-trigger-600.webp":"image/webp",
@@ -114,7 +115,9 @@ const PUBLIC_FILES=Object.freeze({
   // Sala do time, popup de convite, bolha do chat e chave (2026-12-01).
   "sala.css":CSS,
   "chave-live.css":CSS,
-  "sala-estilos.css":CSS, // Sala do time: topo do estilo 1 + faixa do estilo 4 (dono, 2026-12-10)
+  "sala-estilos.css":CSS,"sala-lobby.css":CSS, // sala de espera do launcher (dono, 17 Dez 2026)
+  "campeonato-painel.css":CSS,"chave-app.css":CSS, // aba PAINEL e a chave aberta pelo troféu do launcher (dono, 18 Dez 2026)
+   // Sala do time: topo do estilo 1 + faixa do estilo 4 (dono, 2026-12-10)
   "fonts/sala/barlow-condensed-600.woff2":"font/woff2",
   "fonts/sala/barlow-condensed-800i.woff2":"font/woff2",
   "fonts/sala/big-shoulders-800.woff2":"font/woff2",
@@ -132,7 +135,12 @@ const PUBLIC_FILES=Object.freeze({
   "launcher-guilda.css":CSS,
   // Hidra Controle (painel do responsável pelo campeonato, 16 Dez 2026).
   "hidra-painel.css":CSS,
+  "painel-campeonato.css":CSS,
   "ui/hidra-controle-vivo.js":JS,
+  "ui/painel-campeonato.js":JS,
+  // Criar campeonato pelo jogador (17 Dez 2026).
+  "criar.css":CSS,
+  "ui/criar.js":JS,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
@@ -192,6 +200,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/admin-quedas.js":JS, // prévia dos pontos em Quedas e placar (2026-12-03)
   "ui/admin-campeonato.js":JS, // Criar/Editar campeonato: campos que combinam e resumo ao vivo (P6)
   "ui/sala.js":JS,
+  "ui/sala-org.js":JS,
   "ui/sala-nova.js":JS,
   "ui/chave.js":JS,
   "ui/campeonato-abas.js":JS,

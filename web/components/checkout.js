@@ -180,4 +180,41 @@ function buyerRegion(chosen,country,acceptLang){
   if(!lang)return "br";
   return /^pt\b/.test(lang)?"br":"int";
 }
-module.exports={isControle,checkoutPage,ORDER,buyerRegion};
+/**
+ * Pix do prêmio do campeonato (dono, 18 Dez 2026): o organizador põe dinheiro do bolso no caixa do prêmio.
+ * Abre no navegador (o launcher manda /loja para fora). Só Pix; o valor entra no caixa quando o Mercado Pago aprova.
+ */
+function premioPixPage(session,{t,caixa,error="",ok=false}){
+  const csrf=`<input type="hidden" name="csrf" value="${h(session.csrf)}">`;
+  const cx=caixa;
+  const sugestao=cx.falta?(cx.falta/100).toFixed(2).replace(".",","):"";
+  const body=`<main class="bh-co" data-co><div class="bh-co-sky" aria-hidden="true"></div><div class="bh-co-wrap">
+    <header class="bh-ct-top">
+      <a class="bh-co-back" href="/hidra/controle?aba=pagamentos">Voltar ao painel</a>
+      <span class="bh-ct-brand"><img src="${assetUrl("images/hidra-ac-dragao.webp")}" alt="" width="34" height="34"><span><small>Prêmio do campeonato</small><b>${h(t.title)}</b></span></span>
+      <span class="bh-ct-safe">${svg("lock",14)} Pix seguro</span>
+    </header>
+    <h1 class="bh-visually-hidden">Colocar dinheiro no prêmio</h1>
+    ${error?`<p class="bh-co-error" role="alert">${h(error)}</p>`:""}
+    ${ok?`<p class="bh-co-error bh-co-okmsg" role="status">Pix registrado. Assim que for aprovado, o valor entra no caixa do prêmio.</p>`:""}
+    <section class="bh-ct-box bh-ct-sum" aria-label="Caixa do prêmio">
+      <h2 class="bh-ct-h bh-ct-h--plain">Caixa do prêmio</h2>
+      <dl class="bh-ct-lines">
+        <div><dt>Das inscrições</dt><dd>${h(money(cx.inscricoes))}</dd></div>
+        <div><dt>Do seu bolso (Pix)</dt><dd>${h(money(cx.fundos))}</dd></div>
+        <div><dt>Prêmios em dinheiro</dt><dd>${h(money(cx.totalPremios))}</dd></div>
+        <div class="is-total"><dt>${cx.falta?"Falta":"No caixa"}</dt><dd>${h(money(cx.falta||cx.saldo))}</dd></div>
+      </dl>
+      <form method="post" action="/loja/premio/${Number(t.id)}">
+        ${csrf}
+        <label class="bh-ct-h bh-ct-h--plain" for="bh-pp-valor">Quanto colocar (R$)</label>
+        <div class="bh-ct-code-row"><input id="bh-pp-valor" name="valor" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="Ex.: 50,00" value="${h(sugestao)}" required></div>
+        <button class="bh-co-pay" type="submit">${svg("pix",18)} Pagar com Pix</button>
+      </form>
+      <p class="bh-co-legal">De ${h(money(cx.pix.min))} a ${h(money(cx.pix.max))} por Pix. O valor vai direto para o caixa deste campeonato e paga os vencedores quando você liberar cada prêmio. Se o campeonato for apagado antes, ele volta para o seu saldo.</p>
+    </section>
+  </div></main>`;
+  return c.page({title:"Prêmio do campeonato",body,styles:["checkout.css"]});
+}
+
+module.exports={isControle,checkoutPage,premioPixPage,ORDER,buyerRegion};

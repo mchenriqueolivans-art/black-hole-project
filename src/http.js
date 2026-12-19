@@ -149,10 +149,27 @@ async function route(req,res,u,current) {
   if(seoRoutes.handle(req,res,u)) return;
   // Resumo da conta para o launcher (14 Dez 2026): só nome, foto e CSRF, em JSON. Fica antes do portão
   // para responder 401 em JSON (não redirecionar). Não tem os efeitos da /minha-conta (dica de boas-vindas etc.).
+  // Vencedores do último campeonato (dono, 19 Dez 2026): a tela inicial do launcher mostra o campeão, o time, o pódio
+  // e o MVP. Aberto a visitantes (é o mesmo que a página pública do campeonato mostra); null quando ainda não há campeão.
+  if(u.pathname==="/launcher/vencedores.json"){
+    if(method!=="GET"&&method!=="HEAD")return json(res,405,{error:"method"},{Allow:"GET, HEAD"});
+    return json(res,200,{vencedores:require("./vencedores").ultimo()},{"Cache-Control":"public, max-age=60"});
+  }
+  if((method==="GET"||method==="HEAD")&&u.pathname.startsWith("/launcher/foto/")){
+    const jpg=await require("./vencedores").fotoJpg(u.pathname);
+    if(!jpg){res.writeHead(404,{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"});return res.end("Foto não encontrada.");}
+    res.writeHead(200,{"Content-Type":"image/jpeg","Content-Length":jpg.length,"Cache-Control":"public, max-age=86400","X-Content-Type-Options":"nosniff"});
+    return res.end(method==="HEAD"?undefined:jpg);
+  }
   if(u.pathname==="/conta/resumo.json"){
     if(method!=="GET"&&method!=="HEAD")return json(res,405,{error:"method"},{Allow:"GET, HEAD"});
     if(!current)return json(res,401,{error:"login"},{"Cache-Control":"no-store"});
-    return json(res,200,{user:{display_name:current.username,avatar_url:current.avatar},csrf:current.csrf},{"Cache-Control":"no-store"});
+    const sala=require("./sala-ativa").salaAtiva(current.userId);
+    // criou (dono, 18 Dez 2026): o botão PAINEL HIDRA CONTROLE do launcher fica bloqueado até a conta criar um campeonato.
+    const criou=Boolean(store.row(`SELECT 1 x FROM campeonato_jogador c JOIN tournaments t ON t.id=c.tournament_id WHERE c.owner_id=? AND t.status<>'cancelled' LIMIT 1`,String(current.userId)));
+    // ativo (dono, 18 Dez 2026): campeonato publicado e não encerrado/cancelado -> o launcher trava CRIAR CAMPEONATO e libera o painel.
+    const ativo=require("./painel-campeonato").temAtivo(current.userId);
+    return json(res,200,{user:{display_name:current.username,avatar_url:current.avatar},csrf:current.csrf,sala:sala?{url:"/launcher/sala",titulo:sala.titulo}:null,criou,ativo},{"Cache-Control":"no-store"});
   }
   if(!current&&!(((method==="GET"||method==="HEAD")&&LOGIN_PATHS.has(u.pathname))||(method==="GET"&&visitorCanRead(u.pathname)))){
     if(isGuildAjax)return json(res,401,{ok:false,error:"Sua sessão expirou. Entre com Discord novamente."});

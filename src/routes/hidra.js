@@ -198,19 +198,38 @@ async function handleColabPage(req,res,u,session){
 // ---- Hidra Controle (painel do responsável pelo campeonato, 16 Dez 2026) ---------------------------
 const controleLimiter=createLimiter({limit:40}); // ações por conta, por minuto
 const CONTROLE_TABS=new Set(["ao-vivo","telas","jogadores","alertas","banidos"]);
+// Abas do campeonato criado no CRIAR (dono, 18 Dez 2026): src/painel-campeonato.js.
+const CAMP_TABS=new Set(["resumo","pontuacao","chave","cronograma","times","pagamentos","config"]);
+// Nomes antigos das abas (antes da reorganização de 18 Dez 2026) caem na aba nova.
+const CAMP_ALIAS={resultados:"pontuacao",dados:"config"};
+const campTab=v=>{v=String(v||"");v=CAMP_ALIAS[v]||v;return CAMP_TABS.has(v)?v:"";};
+/**
+ * Mensagem do painel depois de uma ação (?ok= / ?erro=): assinada com o CSRF da sessão, para um link montado
+ * por outra pessoa não abrir um aviso falso dentro do painel (revisão, 18 Dez 2026).
+ */
+const flashSig=(csrf,kind,text)=>crypto.createHmac("sha256",String(csrf||"")).update(kind+"\n"+text).digest("base64url").slice(0,22);
+function flashOk(csrf,kind,text,sig){
+  const a=Buffer.from(flashSig(csrf,kind,text)),b=Buffer.from(String(sig||""));
+  return a.length===b.length&&crypto.timingSafeEqual(a,b);
+}
+/** Queda pedida na Pontuação: "geral" ou 1..99. */
+const quedaPedida=v=>{v=String(v||"");return v==="geral"?"geral":/^\d{1,2}$/.test(v)&&Number(v)>=1?Number(v):"";};
 async function handleControle(req,res,u,session){
   const P=require("../hidra-painel");
   const view=require("../../web/components/hidra-painel");
   if(!session){redirect(res,"/entrar?next="+encodeURIComponent("/hidra/controle"));return true;}
   const acc=await P.acesso(session.userId);
+  // Quem criou um campeonato entra no painel para gerenciar ele, com ou sem o plano (o anti-cheat continua do plano).
+  const PC=require("../painel-campeonato");
+  const campRow=PC.atual(session.userId);
   // Pergunta do launcher (16 Dez 2026), igual à do Optimizer: 200 = tem o painel; sem acesso volta para a venda.
   // Sem acesso, o launcher mostra a tela dele (modelo padrão), não a página do site.
   if(u.pathname==="/hidra/controle/acesso"){
     if(req.method!=="GET"&&req.method!=="HEAD"){errorPage(res,405,"Método não permitido.");return true;}
-    if(!acc.ok){redirect(res,"/security#planos");return true;}
+    if(!acc.ok&&!campRow){redirect(res,"/security#planos");return true;}
     send(res,200,"ok",undefined,{"Cache-Control":"no-store"});return true;
   }
-  if(!acc.ok){
+  if(!acc.ok&&!campRow){
     if(req.method!=="GET"||u.pathname!=="/hidra/controle"){errorPage(res,403,"Você não tem acesso ao Hidra Controle.");return true;}
 
     send(res,200,view.semAcessoPage(session,{banido:Boolean(acc.banido)}),undefined,{"Cache-Control":"no-store"});return true;
@@ -218,6 +237,7 @@ async function handleControle(req,res,u,session){
   // Tela de um jogador do campeonato aberto (só prints tirados depois que ele entrou com o código).
   const shot=/^\/hidra\/controle\/tela\/(\d{1,12})$/.exec(u.pathname);
   if(shot&&req.method==="GET"){
+    if(!acc.ok){errorPage(res,403,"Você não tem acesso ao Hidra Controle.");return true;}
     const file=P.telaPermitida(session.userId,Number(shot[1]))?hidra.readPrint(Number(shot[1])):null;
     if(!file){errorPage(res,404,"Tela não encontrada.");return true;}
     auditView(session,"hidra.controle.tela",file.row.discord_id,file.row.id);
@@ -225,30 +245,59 @@ async function handleControle(req,res,u,session){
     res.end(file.data);return true;
   }
   if(req.method==="GET"&&u.pathname==="/hidra/controle"){
-    const sala=P.salaAtiva(session.userId);
-    const tab=CONTROLE_TABS.has(u.searchParams.get("aba"))?u.searchParams.get("aba"):"ao-vivo";
-    const ok=String(u.searchParams.get("ok")||""),erro=String(u.searchParams.get("erro")||"").slice(0,200);
-    const flash=erro?{text:erro,bad:true}:ok?{text:ok.slice(0,120)}:null;
-    send(res,200,view.painelPage(session,{acc,sala,tab,flash,
+    // Com campeonato do CRIAR, o anti-cheat é a sala DELE (nunca a de um campeonato antigo).
+    const sala=!acc.ok?null:campRow?PC.salaDe(session.userId,campRow):P.salaAtiva(session.userId);
+    let camp=null;
+    if(campRow){try{camp=PC.situacao(campRow);}catch(error){console.error("[painel-camp]",String(error&&error.message||error).slice(0,200));}}
+    const pedida=String(u.searchParams.get("aba")||"");
+    let tab=CONTROLE_TABS.has(pedida)?pedida:camp&&campTab(pedida)?campTab(pedida):camp?"resumo":"ao-vivo";
+    // Finalizado: do campeonato, só a aba Pagamentos (dono, 18 Dez 2026).
+    if(camp&&camp.fase==="encerrado"&&!CONTROLE_TABS.has(tab))tab="pagamentos";
+    let extra={};
+    if(camp&&tab==="pontuacao"){
+      const q=quedaPedida(u.searchParams.get("q"))||require("../../web/components/painel-campeonato").quedaPadrao(camp);
+      try{extra=q==="geral"?{q,geral:PC.geral(camp.t)}:{q,quadro:PC.quadro(camp.t,q)};}
+      catch(error){console.error("[painel-camp] pontuacao",String(error&&error.message||error).slice(0,200));extra={q:"geral",geral:{rounds:0,rows:[]}};}
+    }
+    const ok=String(u.searchParams.get("ok")||""),erro=String(u.searchParams.get("erro")||""),sig=u.searchParams.get("s");
+    const flash=erro&&flashOk(session.csrf,"erro",erro,sig)?{text:erro.slice(0,200),bad:true}:ok&&flashOk(session.csrf,"ok",ok,sig)?{text:ok.slice(0,160)}:null;
+    send(res,200,view.painelPage(session,{acc,sala,tab,flash,camp,extra,
       codigo:sala?P.codigoNaTela(session.userId,sala):null,
       contagem:sala?P.contagemCodigos(sala):null,
-      resumo:sala&&(tab==="ao-vivo"||tab==="alertas")?P.resumo(sala):null,
+      resumo:acc.ok&&sala&&(tab==="ao-vivo"||tab==="alertas")?P.resumo(sala):null,
       telas:sala&&tab==="telas"?P.telas(sala):[],
       jogadores:sala&&(tab==="jogadores"||tab==="banidos")?P.jogadores(sala):[]}),undefined,{"Cache-Control":"no-store"});
     return true;
   }
   if(req.method!=="POST"||u.pathname!=="/hidra/controle/acao"){errorPage(res,405,"Método não permitido.");return true;}
-  const form=new URLSearchParams(await readBody(req,4000));
+  // Lançar queda e cronograma mandam um campo por time/queda: cabe em 24 KB.
+  const form=new URLSearchParams(await readBody(req,24000));
   if(!sameCsrf(form.get("csrf"),session.csrf)||req.headers["sec-fetch-site"]==="cross-site"){errorPage(res,403,"Sessão expirada. Recarregue a página.");return true;}
-  const tab=CONTROLE_TABS.has(form.get("aba"))?form.get("aba"):"ao-vivo";
-  const back=q=>redirect(res,`/hidra/controle?aba=${tab}&${q}`);
+  const tab=CONTROLE_TABS.has(form.get("aba"))?form.get("aba"):campTab(form.get("aba"))||(campRow?"resumo":"ao-vivo");
+  let qBack=tab==="pontuacao"&&quedaPedida(form.get("q"))?"&q="+quedaPedida(form.get("q")):"";
+  let abaBack=tab;
+  const back=(kind,text)=>redirect(res,`/hidra/controle?aba=${abaBack}${qBack}&${kind}=${encodeURIComponent(text)}&s=${flashSig(session.csrf,kind,text)}`);
   try{
     if(!controleLimiter.hit("c:"+session.userId).ok)throw new P.PainelError(429,"Muitas ações em pouco tempo. Espere um minuto.");
     const acao=String(form.get("acao")||"");
     let msg="";
-    if(acao==="criar"){P.criarSala(session.userId,form.get("nome"));msg="Campeonato criado. Gere um código para cada jogador.";}
+    if(acao.startsWith("camp-")){
+      // Ligar o anti-cheat num campeonato criado sem ele: precisa do plano.
+      if(acao==="camp-anticheat"){if(!acc.ok)throw new P.PainelError(403,"O anti-cheat precisa do HIDRA Security.");msg=PC.ligarAnticheat(session.userId,Number(form.get("id")));}
+      else msg=PC.executar(session.userId,acao.slice(5),form);
+      // Lançou uma queda nova: abre a próxima, sem precisar clicar. Na última, fica nela (tem o Finalizar).
+      if(acao==="camp-lancar"&&/ lançada\./.test(msg)){
+        const n=Number(form.get("round")),tt=require("../store").tournament(Number(form.get("id")));
+        if(tt&&Number.isInteger(n)&&n<Number(tt.rounds))qBack="&q="+(n+1);
+      }
+      if(acao==="camp-encerrar"){abaBack="pagamentos";qBack="";}
+    }
+    else if(!acc.ok)throw new P.PainelError(403,"O anti-cheat precisa do HIDRA Security.");
+    // Com campeonato do CRIAR no painel, a sala do anti-cheat é a dele: não cria outra nem encerra por fora.
+    else if(campRow&&(acao==="criar"||acao==="encerrar"))throw new P.PainelError(400,"Este anti-cheat é do seu campeonato: ele não é criado nem encerrado por aqui.");
+    else if(acao==="criar"){P.criarSala(session.userId,form.get("nome"));msg="Campeonato criado. Gere um código para cada jogador.";}
     else{
-      const sala=P.salaAtiva(session.userId);
+      const sala=campRow?PC.salaDe(session.userId,campRow):P.salaAtiva(session.userId);
       if(!sala)throw new P.PainelError(400,"Crie o campeonato primeiro (nome no topo do menu).");
       const who=String(form.get("jogador")||"");
       if(acao==="codigo"){P.gerarCodigo(session.userId,sala);msg="Código gerado. Mande para o jogador.";}
@@ -257,11 +306,11 @@ async function handleControle(req,res,u,session){
       else if(acao==="desbanir"){P.desbanir(session.userId,sala,who);msg="Banimento tirado.";}
       else throw new P.PainelError(400,"Ação inválida.");
     }
-    back("ok="+encodeURIComponent(msg));
+    back("ok",msg);
   }catch(error){
-    const known=error instanceof P.PainelError;
+    const known=error instanceof P.PainelError||error instanceof require("../painel-campeonato").PainelCampError||error instanceof require("../camp-pagamentos").CampPagError;
     if(!known)console.warn("[Hidra Controle]",error.message);
-    back("erro="+encodeURIComponent(known?error.message:"Não deu certo. Tente de novo."));
+    back("erro",known?error.message:"Não deu certo. Tente de novo.");
   }
   return true;
 }

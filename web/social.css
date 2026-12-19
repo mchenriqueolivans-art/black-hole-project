@@ -142,3 +142,10 @@
 .bh-chat-convhead.is-guild .bh-chat-av{width:52px;height:52px;font-size:15px}
 .bh-chat-convhead.is-guild .bh-chat-name{align-items:center}
 .bh-chat-convhead.is-guild .bh-chat-gname{justify-content:center;font-size:17px}
+
+/* Telas do organizador (rodada de testes, 19 Dez 2026): em 1280x720 o balão do chat cobria Continuar, Cancelar
+   campeonato, Salvar e a coluna de pontos. Ele fica menor e as telas ganham folga embaixo e à direita. */
+.bh:has(.cr) .bh-chat-bubble,.bh:has(.hc-main) .bh-chat-bubble{width:50px;height:50px;font-size:1.3rem;right:16px;bottom:16px}
+.bh:has(.cr) .cr-final{padding-right:84px}
+.bh:has(.hc-main) .hc-main{padding-bottom:84px}
+.bh:has(.cr) .cr{padding-bottom:72px}
