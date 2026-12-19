@@ -41,7 +41,7 @@ const planUrl=(slug,code)=>"/loja/checkout?plano="+encodeURIComponent(slug)+(cod
 // Hidra Controle (dono, 16 Dez 2026): mesmo checkout, com os textos do painel do campeonato.
 const CONTROLE_INCLUDED=["Ao vivo: telas, alertas e sem sinal do seu campeonato","Códigos: veja quem pegou e libere um por um","Banir do campeonato, com motivo","Aba Hidra Controle no launcher, sem login toda hora"];
 const isControle=slug=>String(slug||"").startsWith("hidra-controle-");
-function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=false}){
+function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=false,region="br"}){
   const isMax=product.slug==="hermes-max";
   const ctl=isControle(product.slug);
   const INCLUDED=ctl?CONTROLE_INCLUDED:INCLUDED_OPT;
@@ -93,24 +93,36 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   };
   // Layout 9 "Três colunas" (dono, 2026-12-07): Plano | Pagamento + código | Resumo com o botão de pagar.
   const planList=`<nav class="bh-ct-plans" aria-label="Escolha o plano">${plans.map(p=>`<a href="${h(planUrl(p.slug,q.code))}"${p.slug===product.slug?' aria-current="true"':""} class="${p.slug==="hermes-max"?"is-max":""}"><i class="bh-ct-dot" aria-hidden="true"></i><b>${h(p.slug==="hermes-max"?"HIDRA MAX":label(p))}</b>${sub(p)?`<small class="${tagCls(p)}">${h(sub(p))}</small>`:""}${priceTag(p)}</a>`).join("")}</nav>`;
+  // Brasil x Internacional (dono, 2026-12-19: "cart\u00f5es demais"): uma chave no topo do pagamento. Quem \u00e9 de fora
+  // (pa\u00eds da Cloudflare ou idioma do navegador) j\u00e1 cai no Internacional, em ingl\u00eas, com o cart\u00e3o do Stripe.
+  const stripeOn=require("../../src/stripe").ready();
+  const intl=stripeOn&&region==="int";
   // Pix é o padrão quando o Mercado Pago está ligado (dono, 2026-12-12); sem ele, a carteira.
-  const pixFirst=Boolean(payOn);
-  const wallet=`<label class="bh-co-method${pixFirst?"":" is-on"}"><input type="radio" name="metodo" value="carteira"${pixFirst?"":" checked"} form="bh-co-pay">
+  const pixFirst=Boolean(payOn)&&!intl;
+  const wallet=`<label class="bh-co-method${pixFirst||intl?"":" is-on"}"><input type="radio" name="metodo" value="carteira"${pixFirst||intl?"":" checked"} form="bh-co-pay">
       <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${svg("wallet",20)}</span><span><b>Saldo da carteira</b><small>Disponível: <strong>${h(money(balance))}</strong></small></span></label>`;
-  const pix=`<label class="bh-co-method${payOn?" is-on":" is-off"}"><input type="radio" name="metodo" value="pix"${payOn?" checked":" disabled"} form="bh-co-pay">
+  const pix=`<label class="bh-co-method${payOn?(intl?"":" is-on"):" is-off"}"><input type="radio" name="metodo" value="pix"${payOn?(intl?"":" checked"):" disabled"} form="bh-co-pay">
       <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${svg("pix",20)}</span><span><b>Pix</b><small>${payOn?'<span class="bh-ct-prov">Mercado Pago</span>':"Em breve"}</small></span>${payOn?"":'<em class="bh-ct-soon">Em breve</em>'}</label>`;
   const card=`<label class="bh-co-method${payOn?"":" is-off"}"><input type="radio" name="metodo" value="cartao"${payOn?"":" disabled"} form="bh-co-pay">
       <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></span><span><b>Cartão de crédito</b><small>${payOn?'<span class="bh-ct-prov">Mercado Pago</span> até 12x':"Em breve"}</small></span>${payOn?"":'<em class="bh-ct-soon">Em breve</em>'}</label>`;
   // Cartão pelo Asaas (dono, 2026-12-12): só compra do HIDRA; paga na página do Asaas, que pede o CPF de quem compra.
-  const asaasOn=require("../../src/asaas").ready();
+  // Fora da tela desde 2026-12-19 (dono: "cart\u00f5es demais"); o c\u00f3digo fica. Para voltar: ASAAS_CHECKOUT=true na Square.
+  const asaasOn=process.env.ASAAS_CHECKOUT==="true"&&require("../../src/asaas").ready();
   const cardAsaas=asaasOn?`<label class="bh-co-method"><input type="radio" name="metodo" value="cartao-asaas" form="bh-co-pay">
       <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></span><span><b>Cartão de crédito ou débito</b><small><span class="bh-ct-prov">Asaas</span> crédito ou débito · página segura</small></span></label>
       <div class="bh-ct-cpf" data-co-cpf hidden><label for="bh-co-cpf">CPF de quem paga</label><input id="bh-co-cpf" name="cpf" form="bh-co-pay" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00"><small>O Asaas exige o CPF para cobrar no cartão.</small></div>`:"";
   // Cart\u00e3o internacional pelo Stripe (dono, 2026-12-19): quem compra de fora paga na pr\u00f3pria moeda, sem CPF.
-  const stripeOn=require("../../src/stripe").ready();
-  const cardStripe=stripeOn?`<label class="bh-co-method"><input type="radio" name="metodo" value="cartao-stripe" form="bh-co-pay">
-      <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5s1.3-6.9 3.9-9.5z"/></svg></span><span><b>Cart\u00e3o internacional</b><small><span class="bh-ct-prov">Stripe</span> International card \u00b7 pague na sua moeda</small></span></label>`:"";
-  const lack=short>0?`<div class="bh-co-lack" role="note"${pixFirst?" hidden":""}><span>Seu saldo não cobre a compra. Faltam <b>${h(money(short))}</b>.</span><button type="button" class="bh-co-dep" data-wallet-open>Depositar ${h(money(short))}</button></div>`:"";
+  const globe='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5s1.3-6.9 3.9-9.5z"/></svg>';
+  const cardStripe=stripeOn?`<label class="bh-co-method${intl?" is-on":""}"><input type="radio" name="metodo" value="cartao-stripe"${intl?" checked":""} form="bh-co-pay">
+      <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico">${globe}</span><span><b>Credit or debit card</b><small><span class="bh-ct-prov">Stripe</span> Pay in your own currency</small></span></label>`:"";
+  const regUrl=r=>h(planUrl(product.slug,q.code)+"&regiao="+r);
+  const regionNav=stripeOn?`<nav class="bh-ct-region" aria-label="Onde voc\u00ea mora \u00b7 Where do you live">
+      <a href="${regUrl("br")}" data-co-go="br"${intl?"":' aria-current="true"'}><span class="bh-ct-flag" aria-hidden="true">BR</span><span><b>Brasil</b><small>Pix, cart\u00e3o ou carteira</small></span></a>
+      <a href="${regUrl("int")}" data-co-go="int"${intl?' aria-current="true"':""}><span class="bh-ct-flag" aria-hidden="true">${globe}</span><span><b>International</b><small>Fora do Brasil \u00b7 outside Brazil</small></span></a>
+    </nav>`:"";
+  const intlBox=stripeOn?`<div class="bh-ct-methods" role="radiogroup" aria-label="Payment method" data-co-region="int" lang="en"${intl?"":" hidden"}>${cardStripe}</div>
+      <p class="bh-ct-intl" data-co-region="int" lang="en"${intl?"":" hidden"}>Prices are in Brazilian reais (BRL). Stripe shows the total in your currency, with Apple Pay and Google Pay when available.</p>`:"";
+  const lack=short>0?`<div class="bh-co-lack" role="note"${pixFirst||intl?" hidden":""}><span>Seu saldo não cobre a compra. Faltam <b>${h(money(short))}</b>.</span><button type="button" class="bh-co-dep" data-wallet-open>Depositar ${h(money(short))}</button></div>`:"";
   const community=require("../../src/community");
   const me=community.account(session.userId)||{};
   const who=String(me.display_name||me.username||"Sua conta");
@@ -128,11 +140,11 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
       <section class="bh-ct-box" aria-label="Plano">${head(1,"Plano")}${planList}<div class="bh-ct-inc"><span>O que vem no plano</span><ul>${INCLUDED.map(t=>`<li>${svg("check",14)}${h(t)}</li>`).join("")}</ul></div></section>
       <section class="bh-ct-box" aria-label="Pagamento">
         ${head(2,"Pagamento")}
-        <div class="bh-ct-methods" role="radiogroup" aria-label="Forma de pagamento">${wallet}${pix}${card}${cardAsaas}${cardStripe}</div>
-        ${lack}
+        ${regionNav}<div class="bh-ct-methods" role="radiogroup" aria-label="Forma de pagamento" data-co-region="br"${intl?" hidden":""}>${wallet}${pix}${card}${cardAsaas}</div>
+        ${intlBox}${lack}
         ${head(3,"Código",'opcional')}
         <form class="bh-ct-code" method="get" action="/loja/checkout">
-          <input type="hidden" name="plano" value="${h(product.slug)}">
+          <input type="hidden" name="plano" value="${h(product.slug)}"><input type="hidden" name="regiao" value="${intl?"int":"br"}" data-co-reg>
           <label class="bh-visually-hidden" for="bh-co-code">Código de afiliado</label>
           <div class="bh-ct-code-row"><input id="bh-co-code" name="codigo" value="${h(q.code||q.typed||"")}" maxlength="21" autocomplete="off" placeholder="Código de afiliado ou cupom"><button type="submit">Aplicar</button></div>
           ${q.error?`<small class="bh-ct-err" role="alert">${h(q.error)}</small>`:q.code?`<small class="bh-ct-ok">${svg("check",14)} ${q.cupom?"Cupom "+h(q.code):"Código @"+h(q.code)} aplicado · ${q.discountPct}% de desconto</small>`:""}
@@ -146,9 +158,9 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
           <div class="${q.discount?"is-off":""}"><dt>Desconto${q.discount?` do código (${q.discountPct}%)`:""}</dt><dd>${q.discount?"− "+h(money(q.discount)):"—"}</dd></div>
           <div class="is-total"><dt>Total</dt><dd>${h(money(q.price))}</dd></div>
         </dl>
-        <form id="bh-co-pay" method="post" action="${pixFirst?"/loja/comprar":"/loja/carteira"}">
+        <form id="bh-co-pay" method="post" action="${pixFirst||intl?"/loja/comprar":"/loja/carteira"}">
           ${csrf}<input type="hidden" name="slug" value="${h(product.slug)}"><input type="hidden" name="codigo" value="${h(q.code||"")}"><input type="hidden" name="origem" value="checkout"><input type="hidden" name="pagamento" value="pix">
-          <button class="bh-co-pay" type="submit" data-co-submit data-wallet-label="Pagar ${h(money(q.price))}"${short>0?" data-wallet-off":""}${short>0&&!pixFirst?" disabled":""}>${svg("lock",18)} <span data-co-label>${pixFirst?"Continuar no Mercado Pago":"Pagar "+h(money(q.price))}</span></button>
+          <button class="bh-co-pay" type="submit" data-co-submit data-wallet-label="Pagar ${h(money(q.price))}"${short>0?" data-wallet-off":""}${short>0&&!pixFirst&&!intl?" disabled":""}>${svg("lock",18)} <span data-co-label>${intl?"Continue to Stripe":pixFirst?"Continuar no Mercado Pago":"Pagar "+h(money(q.price))}</span></button>
         </form>
         <p class="bh-co-legal">Ao pagar você aceita os <a href="/otimizador/termos">Termos de uso e reembolso</a>. ${ctl?"Acesso por 7 dias, liberado na hora após o pagamento.":"1 PC por licença. Ativação automática após o pagamento."}</p>
         <div class="bh-ct-who"><img src="${h(avatar)}" alt="" width="28" height="28" referrerpolicy="no-referrer"><span>${ctl?"Acesso para":"Licença para"} <b>${h(who)}</b></span><small>via Discord</small></div>
@@ -158,4 +170,14 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   </div></main>`;
   return c.page({title:"Finalizar compra",body,styles:["checkout.css"],scripts:["ui/checkout.js"]});
 }
-module.exports={isControle,checkoutPage,ORDER};
+// Quem \u00e9 de fora (dono, 2026-12-19: "identificar se o navegador \u00e9 gringo"). A escolha na tela vence; depois o pa\u00eds
+// que a Cloudflare manda (CF-IPCountry); sem ele (local, ou XX/T1 = desconhecido/Tor), o 1\u00ba idioma do navegador.
+function buyerRegion(chosen,country,acceptLang){
+  if(chosen==="br"||chosen==="int")return chosen;
+  const cc=String(country||"").trim().toUpperCase();
+  if(/^[A-Z]{2}$/.test(cc)&&cc!=="XX"&&cc!=="T1")return cc==="BR"?"br":"int";
+  const lang=String(acceptLang||"").trim().toLowerCase();
+  if(!lang)return "br";
+  return /^pt\b/.test(lang)?"br":"int";
+}
+module.exports={isControle,checkoutPage,ORDER,buyerRegion};

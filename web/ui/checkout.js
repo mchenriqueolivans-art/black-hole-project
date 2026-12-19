@@ -18,13 +18,25 @@
       if(cpf){cpf.hidden=r.value!=="cartao-asaas";if(cpfIn)cpfIn.required=r.value==="cartao-asaas";}
       if(r.value==="pix"||r.value==="cartao"||r.value==="cartao-asaas"||r.value==="cartao-stripe"){
         form.action="/loja/comprar";btn.disabled=false;
-        if(label)label.textContent=r.value==="cartao-asaas"?"Continuar no Asaas":r.value==="cartao-stripe"?"Continuar no Stripe":"Continuar no Mercado Pago";
+        if(label)label.textContent=r.value==="cartao-asaas"?"Continuar no Asaas":r.value==="cartao-stripe"?"Continue to Stripe":"Continuar no Mercado Pago";
         if(lack)lack.hidden=true;
       }else{
         form.action="/loja/carteira";btn.disabled=walletOff;
         if(label)label.textContent=walletLabel;
         if(lack)lack.hidden=false;
       }
+    });
+  });
+  // Chave Brasil x International (dono, 2026-12-19): troca na hora, sem recarregar; sem JS os links recarregam a p\u00e1gina.
+  [].forEach.call(root.querySelectorAll("[data-co-go]"),function(a){
+    a.addEventListener("click",function(e){
+      e.preventDefault();var go=a.getAttribute("data-co-go");
+      [].forEach.call(root.querySelectorAll("[data-co-go]"),function(o){if(o===a)o.setAttribute("aria-current","true");else o.removeAttribute("aria-current");});
+      [].forEach.call(root.querySelectorAll("[data-co-region]"),function(g){g.hidden=g.getAttribute("data-co-region")!==go;});
+      var reg=root.querySelector("[data-co-reg]");if(reg)reg.value=go;
+      var box=root.querySelector('.bh-ct-methods[data-co-region="'+go+'"]'),pick=box&&(box.querySelector("input:checked")||box.querySelector('input[value="pix"]:not([disabled])')||box.querySelector("input:not([disabled])"));
+      if(pick){pick.checked=true;pick.dispatchEvent(new Event("change"));}
+      try{var url=new URL(location.href);url.searchParams.set("regiao",go);history.replaceState(null,"",url);}catch(_){}
     });
   });
   // CPF do cartão Asaas (dono, 2026-12-12): máscara e conferência dos dígitos na hora, sem sair da página.

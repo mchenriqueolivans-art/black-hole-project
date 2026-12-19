@@ -554,7 +554,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const typed=u.searchParams.has("codigo")?String(u.searchParams.get("codigo")||"").slice(0,40):hhCode;
         const quote={...hh.quote(session.userId,product.slug,typed),typed};
         const balance=require("./referrals").balance(session.userId).available;
-        send(res,200,require("../web/components/checkout").checkoutPage(session,{product,plans,quote,balance,error:flashText("loja",u.searchParams.get("erro")),done:u.searchParams.get("compra")==="ok"}));return true;
+        // Brasil x Internacional (dono, 2026-12-19): ?regiao= vence; sen\u00e3o o pa\u00eds da Cloudflare; sem ele, o idioma do navegador.
+        const region=require("../web/components/checkout").buyerRegion(u.searchParams.get("regiao"),req.headers["cf-ipcountry"],req.headers["accept-language"]);
+        send(res,200,require("../web/components/checkout").checkoutPage(session,{product,plans,quote,balance,error:flashText("loja",u.searchParams.get("erro")),region,done:u.searchParams.get("compra")==="ok"}));return true;
       }
       if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:flashText("loja",u.searchParams.get("erro")),bought:u.searchParams.get("compra")==="carteira",hhCode}));return true;}
     }
