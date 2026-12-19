@@ -99,6 +99,10 @@ function createOrder(discordId,slug,{discountCents=0,affiliateId=null}={}){
   if(!community.account(discordId)) throw new Error("Entre com Discord antes de comprar.");
   const p=product(slug);
   if(!p||!p.active) throw new Error("Produto indisponível.");
+  // Rodada de testes de pagamento (2026-12-19): quem j\u00e1 tem um plano vital\u00edcio n\u00e3o paga de novo por nada.
+  const owns=s=>Boolean(store.row("SELECT 1 FROM orders o JOIN products p ON p.id=o.product_id WHERE o.discord_id=? AND o.status='paid' AND p.slug=? LIMIT 1",String(discordId),s));
+  if((p.slug==="hidra-controle-vitalicio"&&owns(p.slug))||(/^hermes-/.test(p.slug)&&owns("hermes-max")))
+    throw new Error("Voc\u00ea j\u00e1 tem o plano vital\u00edcio: n\u00e3o precisa comprar de novo. Nenhuma cobran\u00e7a foi feita.");
   const discount=Number.isSafeInteger(discountCents)&&discountCents>0&&discountCents<p.price_cents?discountCents:0;
   const r=store.run("INSERT INTO orders(product_id,discord_id,status,price_cents,discount_cents,affiliate_discord_id) VALUES(?,?, 'pending', ?,?,?)",
     p.id,String(discordId),p.price_cents-discount,discount,affiliateId?String(affiliateId):null);

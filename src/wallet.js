@@ -329,6 +329,9 @@ function buyWithWallet(discordId,slug,{allowed=()=>true,code=""}={}){
     if(q.error)fail(q.error);
     if(referrals.balance(discordId).available<q.price)
       fail(`Saldo insuficiente: este plano custa ${referrals.money(q.price)}. Deposite pela carteira e tente de novo.`);
+    // Clique duplo, duas abas ou formul\u00e1rio reenviado (2026-12-19): a mesma compra pela carteira em 30 s n\u00e3o desconta de novo.
+    if(store.row("SELECT 1 FROM orders WHERE discord_id=? AND product_id=? AND status='paid' AND payment_id LIKE 'carteira-%' AND paid_at>=datetime('now','-30 seconds') LIMIT 1",String(discordId),product.id))
+      fail("Esta compra j\u00e1 foi feita agora h\u00e1 pouco. Confira seus planos antes de comprar de novo.");
     const order=licensing.createOrder(discordId,product.slug,{discountCents:q.discount,affiliateId:q.affiliate});
     if(q.cupom)hh.usarCupom(q.code,discordId,order.id); // cupom do suporte: 1 uso por conta
     const spend=Number(store.run("INSERT INTO wallet_spends(discord_id,amount_cents,order_id) VALUES(?,?,?)",String(discordId),order.price_cents,order.id).lastInsertRowid);

@@ -22,7 +22,7 @@ require("./banner-cache").start();
 require("./promo-natal").iniciar(store);
 // Campeonato criado pelo jogador anda sozinho: começa na hora, abre a queda da vez e encerra no fim (18 Dez).
 require("./campeonato-auto").iniciar();
-const reconciliation=config.paymentsEnabled?startReconciliation({store,mp,bridge,notify:notifyPayment,processWebhook:processMercadoPagoEvent}):null;
+const reconciliation=config.paymentsEnabled?startReconciliation({store,mp,bridge,notify:notifyPayment,processWebhook:processMercadoPagoEvent,licensing:require("./licensing")}):null;
 startDiscord().catch(error=>{
   console.error("[FATAL] Discord não iniciou:",error.message);
   server.close();store.db.close();process.exitCode=1;

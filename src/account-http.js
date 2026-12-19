@@ -65,6 +65,8 @@ const FLASH_ERRORS={
     ["saldo","Saldo insuficiente para este plano. Deposite pela carteira e tente de novo."],
     ["codigo-seu","Este código é seu: use o código de outra pessoa ou deixe o campo vazio."],
     ["codigo","Código de afiliado não encontrado. Confira ou deixe o campo vazio."],
+    ["vitalicio","Você já tem o plano vitalício: não precisa comprar de novo. Nenhuma cobrança foi feita."],
+    ["repetida","Esta compra já foi feita agora há pouco. Confira seus planos antes de comprar de novo."],
     ["falha","Não foi possível pagar com a carteira. Tente de novo."]
   ]),
   saque:new Map([
@@ -93,7 +95,7 @@ const FLASH_ERRORS={
 };
 // Mensagem conhecida dos módulos -> chave. Erro fora da lista vira "falha" e fica no log do servidor.
 const FLASH_MATCH={
-  loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"],[/^Este código é seu/,"codigo-seu"],[/^Código não encontrado/,"codigo"]],
+  loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"],[/^Este código é seu/,"codigo-seu"],[/^Código não encontrado/,"codigo"],[/^Voc\u00ea já tem o plano vitalício/,"vitalicio"],[/^Esta compra já foi feita agora/,"repetida"]],
   saque:[[/^Valor inválido/,"valor"],[/^O saque mínimo/,"minimo"],[/^Informe um CPF válido/,"cpf"],
     [/^Sua conta já está ligada ao CPF/,"cpf-ligado"],[/^Esse CPF já está ligado a outra conta/,"cpf-outra-conta"],
     [/^Você já tem um saque em andamento/,"em-andamento"],[/^O valor é maior que o seu saldo/,"saldo"],

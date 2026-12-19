@@ -376,7 +376,7 @@ async function notifyPayment(result) {
     } else if(result.kind==="revoked") {
       await logToStaff(`⚠️ Otimizador: pedido #${o.id} estornado, código revogado.`);
     } else if(result.kind==="review") {
-      await logToStaff(`⚠️ Otimizador: pedido #${o.id} em revisão (${result.reason||""}). Checar no Mercado Pago.`);
+      await logToStaff(`⚠️ Otimizador: pedido #${o.id} em revisão (${result.reason||""}). Checar no ${String(o.payment_id||"").startsWith("stripe-")||String(o.checkout_url||"").startsWith("https://checkout.stripe.com/")?"Stripe":"Mercado Pago"}.`);
     }
     return;
   }

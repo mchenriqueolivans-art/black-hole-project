@@ -229,8 +229,13 @@ async function reconcile({full=false,opts={}}={}){
     catch(e){console.error("[Stripe] conferir pedido",o.id,String(e&&e.message||e).slice(0,120));}
   }
   if(full){
+    // Pedido que j\u00e1 foi derrubado uma vez pelo Stripe e est\u00e1 pago de novo foi devolvido pela staff (disputa
+    // ganha, estorno de cortesia): a cobran\u00e7a continua marcada como contestada/estornada e a confer\u00eancia o
+    // derrubaria de novo a cada hora (rodada de testes de pagamento, 2026-12-19). Um aviso novo do Stripe ainda revoga.
     const paid=store.all(`SELECT payment_id p FROM orders WHERE payment_id LIKE 'stripe-pi_%' AND status='paid'
-      AND COALESCE(paid_at,created_at)>datetime('now','-120 days') ORDER BY id DESC LIMIT 200`);
+      AND COALESCE(paid_at,created_at)>datetime('now','-120 days')
+      AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.event='license.revoked' AND a.entity_id=orders.id AND a.metadata LIKE 'stripe:%')
+      ORDER BY id DESC LIMIT 200`);
     for(const row of paid){
       const pi=String(row.p).slice(7);if(!PI_ID.test(pi))continue;
       try{
