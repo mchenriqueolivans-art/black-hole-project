@@ -29,7 +29,15 @@ function teams(tid){
   }
   const list=store.all("SELECT id,team_name,captain_discord_id FROM registrations WHERE tournament_id=? AND status='confirmed' ORDER BY id",Number(tid));
   if(t&&t.status==="closed"&&list.length){
-    store.tx(()=>{list.forEach((r,i)=>store.run("INSERT OR IGNORE INTO bracket_seeds(tournament_id,seed,registration_id) VALUES(?,?,?)",Number(tid),i+1,r.id));});
+    // Sorteio na hora de começar (rodada de testes, 19 Dez 2026): na ordem de inscrição os primeiros a entrar
+    // ganhavam sempre o BYE. Antes de começar a prévia segue a inscrição; ao começar a ordem é sorteada e congelada.
+    const crypto=require("crypto");
+    const sorteada=list.slice();
+    for(let i=sorteada.length-1;i>0;i--){const j=crypto.randomInt(i+1);[sorteada[i],sorteada[j]]=[sorteada[j],sorteada[i]];}
+    store.tx(()=>{sorteada.forEach((r,i)=>store.run("INSERT OR IGNORE INTO bracket_seeds(tournament_id,seed,registration_id) VALUES(?,?,?)",Number(tid),i+1,r.id));});
+    const gravadas=store.all("SELECT registration_id id FROM bracket_seeds WHERE tournament_id=? ORDER BY seed",Number(tid));
+    const rows=new Map(store.all("SELECT id,team_name,captain_discord_id FROM registrations WHERE tournament_id=?",Number(tid)).map(r=>[r.id,r]));
+    return gravadas.map(x=>rows.get(x.id)).filter(Boolean);
   }
   return list;
 }

@@ -99,17 +99,21 @@ function editavel(t,n){
   return {ok:true,lancada:false};
 }
 /** Tabela de uma queda para a tela Pontuação: times que jogam e o que já foi lançado. */
+// W.O. (rodada de testes, 19 Dez 2026): o time que não jogou a queda fica com 0 ponto, sem colocação inventada
+// (vai depois do último que jogou) e aparece como W.O.
+const WO_NOTA="W.O. (não jogou)";
 function quadro(t,n){
   const full=store.tournament(t.id);
   n=Math.max(1,Math.min(Number(full.rounds)||1,Number(n)||1));
   const meta=store.roundsForTournament(full.id)[n-1];
   const ed=editavel(full,n);
   const times=full.status==="draft"||ehChave(full)?[]:F.aliveTeams(full,n);
-  const ms=new Map(store.all("SELECT registration_id,placement,kills,bonus,manual_score,score FROM matches WHERE tournament_id=? AND round_no=?",full.id,n).map(m=>[Number(m.registration_id),m]));
+  const ms=new Map(store.all("SELECT registration_id,placement,kills,bonus,manual_score,score,note FROM matches WHERE tournament_id=? AND round_no=?",full.id,n).map(m=>[Number(m.registration_id),m]));
   return {n,meta,editavel:ed,lancada:store.officialState(full.id).rounds.some(r=>r.round_no===n),
     times:times.map(x=>{const m=ms.get(Number(x.id));return {id:Number(x.id),team_name:x.team_name,
       placement:m?Number(m.placement):null,kills:m?Number(m.kills):null,bonus:m?Number(m.bonus):0,
-      manual:m&&m.manual_score!==null&&m.manual_score!==undefined?Number(m.manual_score):null,score:m?Number(m.score):null};})};
+      manual:m&&m.manual_score!==null&&m.manual_score!==undefined?Number(m.manual_score):null,score:m?Number(m.score):null,
+      wo:!!(m&&m.note===WO_NOTA)};})};
 }
 /** Classificação geral com os pontos de cada queda. */
 function geral(t){
@@ -128,7 +132,7 @@ function situacao(t){
   try{const S=require("./scoring");const r=S.scoringRules(full);regras={...r,texto:S.formatPlacement(r.placements)};}catch{regras=null;}
   return {t:{...t,...full},fase:fase(full),counts:c,quedas,chave,
     tabela:ehChave(full)?[]:store.standings(full.id),
-    times:store.registrations(full.id),
+    times:(()=>{const fora=desclassificados(full.id);return store.registrations(full.id).map(r=>fora.has(Number(r.id))?{...r,status:"desclassificado",motivo:fora.get(Number(r.id))}:r);})(),
     regras:regras,
     podioRecente:Boolean(store.officialState(full.id).published)&&podioRecente(full),
     caixa:(()=>{try{return CP().caixa(full);}catch(error){console.error("[painel-camp] caixa",String(error&&error.message||error).slice(0,200));return null;}})(),
@@ -197,12 +201,17 @@ function salvarQueda(userId,id,form){
   const times=F.aliveTeams(t,n);
   if(!times.length)fail("Nenhum time confirmado joga esta queda.");
   const usada=new Map(),rows=[];
+  const wo=times.filter(x=>form.get("wo_"+x.id)==="1");
+  const jogaram=times.length-wo.length;
+  if(!jogaram)fail("Pelo menos um time precisa ter jogado a queda. Se ninguém jogou, deixe a queda para outro horário no Cronograma.");
+  wo.forEach((x,i)=>rows.push({registrationId:x.id,placement:jogaram+1+i,kills:0,bonus:0,manualScore:0,note:WO_NOTA}));
   for(const x of times){
+    if(wo.includes(x))continue;
     const nome=x.team_name;
     const pos=String(form.get("pos_"+x.id)||"").trim();
     if(!pos)fail("Falta a colocação de "+nome+".");
-    const p=inteiro(pos,1,times.length);
-    if(p===null)fail("Colocação de "+nome+": use um número de 1 a "+times.length+".");
+    const p=inteiro(pos,1,jogaram);
+    if(p===null)fail("Colocação de "+nome+": use um número de 1 a "+jogaram+(wo.length?" (os times com W.O. ficam depois)":"")+".");
     if(usada.has(p))fail(usada.get(p)+" e "+nome+" ficaram em "+p+"º. Cada colocação só aparece uma vez.");
     usada.set(p,nome);
     const k=inteiro(String(form.get("kills_"+x.id)||"").trim()||"0",0,999);
@@ -252,6 +261,13 @@ function encerrar(userId,id,form){
   return "Campeonato finalizado. O pódio foi publicado: agora é só pagar os vencedores.";
 }
 /** Regras de pontos. Depois de quedas lançadas, recalcula todas elas (menos nos formatos em que a queda decide quem segue). */
+function valeDinheiro(t){
+  if(Number(t.fee_cents)>0)return true;
+  try{
+    const cj=store.row("SELECT * FROM campeonato_jogador WHERE tournament_id=?",t.id);
+    return Object.values(CP().premiosDe(t,cj)).some(p=>p&&Number(p.cents)>0);
+  }catch{return false;}
+}
 function regras(userId,id,form){
   const t=dono(userId,id);
   if(ehChave(t))fail("Mata-mata não tem pontuação: quem vence o jogo avança.");
@@ -259,6 +275,8 @@ function regras(userId,id,form){
   if(CP().algumPago(t.id))fail(PAGO);
   const feitas=store.officialState(t.id).rounds.map(r=>r.round_no);
   if(feitas.length&&ordemImporta(t))fail("Neste formato a pontuação trava depois da primeira queda, porque ela decide quem segue.");
+  // Vale dinheiro (inscrição paga ou prêmio em R$): trocar a tabela no meio invertia o líder (rodada de testes, 19 Dez 2026).
+  if(feitas.length&&valeDinheiro(t))fail("Este campeonato vale dinheiro: a pontuação trava depois da primeira queda, para ninguém mudar o líder no meio.");
   const linhas=[];
   for(let i=1;i<=100;i++){
     if(!form.has("p_"+i))break;
@@ -376,6 +394,38 @@ function recusarTime(userId,id,regId){
   try{require("./squads").adminRefuse({registrationId:reg.id},ator(userId));}
   catch(error){fail(String(error&&error.message||"Não foi possível recusar agora.").slice(0,200));}
   return "Time recusado.";
+}
+/**
+ * Desclassificar (rodada de testes, 19 Dez 2026): depois de começar, um time pego em teaming ou cheat sai da
+ * classificação, da chave (perde por W.O.) e do pódio. Sem devolução da inscrição. Só antes do pódio e de qualquer
+ * prêmio pago; motivo obrigatório (fica registrado na auditoria e na aba Times).
+ */
+let tabelaDesc=false;
+function desclassificados(tid){
+  if(!tabelaDesc){store.db.exec("CREATE TABLE IF NOT EXISTS camp_desclassificados(tournament_id INTEGER NOT NULL,registration_id INTEGER NOT NULL,motivo TEXT NOT NULL,actor TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(tournament_id,registration_id))");tabelaDesc=true;}
+  return new Map(store.all("SELECT registration_id,motivo FROM camp_desclassificados WHERE tournament_id=?",Number(tid)).map(r=>[Number(r.registration_id),r.motivo]));
+}
+function desclassificar(userId,id,form){
+  const t=dono(userId,id);
+  if(t.status==="open")fail("O campeonato ainda não começou: use Recusar (o time recebe o que pagou de volta).");
+  if(t.status!=="closed")fail("Este campeonato não está em andamento.");
+  if(store.officialState(t.id).published)fail("O pódio já saiu: desclassificar só enquanto o campeonato está rolando.");
+  if(CP().algumPago(t.id))fail(PAGO);
+  const reg=store.row("SELECT id,team_name,status FROM registrations WHERE id=? AND tournament_id=?",Number(form.get("inscricao"))||0,t.id);
+  if(!reg)fail("Time não encontrado neste campeonato.");
+  if(reg.status!=="confirmed")fail("Esse time já está fora do campeonato.");
+  const motivo=String(form.get("motivo")||"").replace(/\s+/g," ").trim();
+  if(motivo.length<6)fail("Escreva o motivo da desclassificação (pelo menos 6 letras). Ele fica registrado.");
+  if(motivo.length>300)fail("Motivo longo demais (máximo 300 letras).");
+  if(form.get("ack")!=="yes")fail("Marque \"Confirmo a desclassificação\": o time sai do campeonato e não recebe a inscrição de volta.");
+  desclassificados(t.id);
+  store.tx(()=>{
+    store.run("UPDATE registrations SET status='cancelled' WHERE id=?",reg.id);
+    store.run("UPDATE squad_rooms SET status='cancelled' WHERE registration_id=? AND tournament_id=?",reg.id,t.id);
+    store.run("INSERT OR REPLACE INTO camp_desclassificados(tournament_id,registration_id,motivo,actor,created_at) VALUES(?,?,?,?,?)",t.id,reg.id,motivo,ator(userId),Date.now());
+    store.audit("campeonato.time.desclassificado",reg.id,ator(userId),JSON.stringify({tournament:t.id,time:reg.team_name,motivo}));
+  });
+  return reg.team_name+" foi desclassificado. Ele saiu da classificação e da chave.";
 }
 /** Chave (mata-mata e a final do Profissional): marcar ou limpar o vencedor de um jogo. */
 function vencedor(userId,id,form){
@@ -605,7 +655,7 @@ function receberSobra(userId,id,form){
 const ACOES={publicar:(u,id,f)=>publicar(u,id),iniciar:(u,id,f)=>iniciar(u,id),"comecar-queda":(u,id,f)=>comecarQueda(u,id,f.get("round")),
   lancar:(u,id,f)=>salvarQueda(u,id,f),encerrar:(u,id,f)=>encerrar(u,id,f),
   regras:(u,id,f)=>regras(u,id,f),cronograma:(u,id,f)=>cronograma(u,id,f),dados:(u,id,f)=>dados(u,id,f),
-  "recusar-time":(u,id,f)=>recusarTime(u,id,f.get("inscricao")),vencedor:(u,id,f)=>vencedor(u,id,f),
+  "recusar-time":(u,id,f)=>recusarTime(u,id,f.get("inscricao")),"desclassificar":(u,id,f)=>desclassificar(u,id,f),vencedor:(u,id,f)=>vencedor(u,id,f),
   reabrir:(u,id,f)=>reabrir(u,id,f),"cancelar-queda":(u,id,f)=>cancelarQueda(u,id,f),apagar:(u,id,f)=>apagar(u,id,f),
   banner:(u,id,f)=>banner(u,id,f),modo:(u,id,f)=>modoJogo(u,id,f),
   liberar:(u,id,f)=>liberarPremio(u,id,f),sobra:(u,id,f)=>receberSobra(u,id,f),forma:(u,id,f)=>formaPagar(u,id,f),saldo:(u,id,f)=>usarSaldo(u,id,f)};

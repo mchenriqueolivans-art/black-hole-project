@@ -209,7 +209,7 @@ function chave(t,b,data,{myReg=null}={}){
   const premio=t.prize_first&&t.prize_first!=="A definir"?`<small>${h(t.prize_first)}</small>`:"";
   const win=`<div class="bh-vb-col is-win"><header><b>Campeão</b><small>${c?"Decidido":"Em disputa"}</small></header><div class="bh-vb-list"><div class="bh-vb-pair is-solo">
     <div class="bh-vb-winner${c?" is-on":""}"><img src="${h(assetUrl("images/campeonato-trofeu-anim.webp"))}" alt="" width="160" height="160" loading="lazy" decoding="async">
-      <span>Winner</span><b>${c?h(c.name):"A definir"}</b>${premio}</div></div></div></div>`;
+      <span>Campeão</span><b>${c?h(c.name):"A definir"}</b>${premio}</div></div></div></div>`;
   return `<div class="bh-vb"><div class="bh-vb-scroll"><div class="bh-vb-grid">${cols}${win}</div></div></div>`;
 }
 

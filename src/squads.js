@@ -718,6 +718,29 @@ function checkIn(me,roomId,now=Date.now()){
     return checkinState(room(r.id),t,now);
   });
 }
+/**
+ * Aviso de presença (rodada de testes, 19 Dez 2026): times saíam por falta de check-in sem aviso nenhum. Quando a
+ * janela abre, o chat do time recebe um aviso do BLACK HOLE; 10 min antes de fechar, outro com quem ainda falta.
+ * Uma vez cada (squad_avisos).
+ */
+let tabelaAvisos=false;
+function avisoUmaVez(roomId,kind,body,now){
+  if(!tabelaAvisos){store.db.exec("CREATE TABLE IF NOT EXISTS squad_avisos(room_id INTEGER NOT NULL,kind TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(room_id,kind))");tabelaAvisos=true;}
+  const novo=store.run("INSERT OR IGNORE INTO squad_avisos(room_id,kind,created_at) VALUES(?,?,?)",Number(roomId),kind,now).changes;
+  if(novo)store.run("INSERT INTO squad_messages(room_id,discord_id,body,created_at) VALUES(?,?,?,?)",Number(roomId),SISTEMA,body,now);
+  return Boolean(novo);
+}
+const horaBR=ms=>new Date(ms).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"});
+function avisarPresenca(r,st,now){
+  if(!st||st.all)return;
+  const fecha=Date.parse(st.closes_at);
+  if(st.phase==="open"){
+    avisoUmaVez(r.id,"checkin-abriu","A confirmação de presença abriu. Cada titular precisa clicar em Confirmar presença aqui na sala até "+horaBR(fecha)+". Se faltar alguém, o time sai do campeonato e a inscrição volta.",now);
+    const falta=st.players.filter(p=>!p.ok).map(p=>p.name);
+    if(fecha-now<=10*60000&&falta.length)
+      avisoUmaVez(r.id,"checkin-10min","Faltam 10 minutos para fechar a presença. Ainda falta confirmar: "+falta.join(", ")+".",now);
+  }
+}
 /** Janela fechou e falta alguém: o time sai da chave e a inscrição volta. Roda a cada minuto e ao abrir a sala. */
 function sweepNoShows(now=Date.now()){
   const out=[];
@@ -726,6 +749,7 @@ function sweepNoShows(now=Date.now()){
   for(const r of rows){
     const t=store.tournament(r.tournament_id);
     const st=checkinState(r,t,now);
+    try{avisarPresenca(r,st,now);}catch(error){console.error("[SALA] aviso de presença:",String(error&&error.message||error).slice(0,200));}
     if(!st||st.phase!=="closed")continue;
     store.tx(()=>{
       const cur=room(r.id);
@@ -748,9 +772,11 @@ function sweepNoShows(now=Date.now()){
 
 // ---- chat do time (dono, 2026-12-10): só os jogadores da sala veem e escrevem -------------------------
 const CHAT_MAX=300;
+const SISTEMA="sistema"; // mensagem do site no chat do time (nunca um id do Discord: esses são só números)
 function chatList(r,t,me){
   return store.all("SELECT id,discord_id,body,created_at FROM (SELECT * FROM squad_messages WHERE room_id=? ORDER BY id DESC LIMIT 60) ORDER BY id",r.id)
-    .map(x=>({id:x.id,who:social.displayName(x.discord_id,t.game_id),mine:x.discord_id===String(me),text:x.body,at:x.created_at}));
+    .map(x=>x.discord_id===SISTEMA?{id:x.id,who:"BLACK HOLE",mine:false,system:true,text:x.body,at:x.created_at}
+      :{id:x.id,who:social.displayName(x.discord_id,t.game_id),mine:x.discord_id===String(me),text:x.body,at:x.created_at});
 }
 function sendChat(me,roomId,text,now=Date.now()){
   const r=room(roomId);

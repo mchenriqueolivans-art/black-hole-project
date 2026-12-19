@@ -63,7 +63,11 @@ function build(tid){
       byRound:Object.fromEntries(Object.entries(byRound).map(([k,m])=>[k,{placement:num(m.placement),kills:num(m.kills),deaths:num(m.deaths),bonus:num(m.bonus),points:num(m.score)}])),
       points,kills,deaths,wins,best,avg,played:list.length,players:roster};
   });
-  teams.sort((a,b)=>b.points-a.points||b.wins-a.wins||b.kills-a.kills||a.deaths-b.deaths||a.id-b.id);
+  // Desempate (rodada de testes, 19 Dez 2026): pontos, vitórias, abates, melhor colocação na ÚLTIMA queda
+  // jogada, menos mortes. Nunca a ordem de inscrição.
+  const ultima=Math.max(0,...teams.flatMap(tm=>Object.keys(tm.byRound).map(Number)));
+  const naUltima=tm=>(tm.byRound[ultima]&&tm.byRound[ultima].placement)||9999;
+  teams.sort((a,b)=>b.points-a.points||b.wins-a.wins||b.kills-a.kills||naUltima(a)-naUltima(b)||a.deaths-b.deaths||a.id-b.id);
   teams.forEach((tm,i)=>{tm.rank=i+1;});
   const teamById=new Map(teams.map(tm=>[tm.id,tm]));
 
@@ -107,7 +111,12 @@ function build(tid){
   guilds.forEach((g,i)=>{g.rank=i+1;});
 
   const killers=allPlayers.filter(p=>p.played>0).map(p=>({...p,team:(teamById.get(p.registrationId)||{}).name||""}))
-    .sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths||String(a.name).localeCompare(String(b.name)));
+    // MVP empatado (rodada de testes, 19 Dez 2026): menos mortes, depois o time mais bem colocado, depois mais
+    // abates na última queda. O nome só decide se tudo isso empatar.
+    .sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths
+      ||((teamById.get(a.registrationId)||{}).rank||9999)-((teamById.get(b.registrationId)||{}).rank||9999)
+      ||(((b.byRound||{})[ultima]||{}).kills||0)-(((a.byRound||{})[ultima]||{}).kills||0)
+      ||String(a.name).localeCompare(String(b.name)));
 
   const done=rounds.filter(r=>r.status==="done").length;
   return {t,rounds,teams,guilds,killers,

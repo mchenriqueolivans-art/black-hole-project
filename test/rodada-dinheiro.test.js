@@ -363,3 +363,87 @@ test("chat da sala: link estranho recusado, palavrão mascarado, silenciado não
   store.run("INSERT INTO chat_mutes(discord_id,until,muted_by,created_at) VALUES(?,?,?,?)",cap,t+3600000,"teste",t);
   assert.throws(()=>squads.sendChat(cap,room.id,"oi",t+=1000),/silenciado/);
 });
+
+test("queda com W.O.: quem não jogou fica com 0 ponto, depois do último; colocações vão só até quem jogou",()=>{
+  const dono=conta("2222222222222226901","Org WO");
+  const id=criar(dono,{first:"Skin",second:"Emote"});C.publicar(dono,id);
+  const regs=[0,1,2].map(i=>store.register({tournamentId:id,discordId:String(5850000000000000000n+BigInt(i)),teamName:"WO "+i,captain:"Cap "+i,players:"Cap "+i}).registration);
+  regs.forEach(r=>store.run("UPDATE registrations SET status='confirmed' WHERE id=?",r.id));
+  const [a,b,c]=regs.map(r=>r.id);
+  // Colocação 3 recusada: só 2 jogaram.
+  assert.throws(()=>PC.salvarQueda(dono,id,new URLSearchParams({round:"1",["pos_"+a]:"3",["pos_"+b]:"1",["wo_"+c]:"1"})),/de 1 a 2/);
+  PC.salvarQueda(dono,id,new URLSearchParams({round:"1",["pos_"+a]:"1",["pos_"+b]:"2",["kills_"+a]:"4",["wo_"+c]:"1"}));
+  const m=store.row("SELECT placement,score,note FROM matches WHERE tournament_id=? AND round_no=1 AND registration_id=?",id,c);
+  assert.equal(m.placement,3);assert.equal(m.score,0);assert.match(m.note,/W\.O\./);
+  assert.equal(PC.quadro(store.tournament(id),1).times.find(x=>x.id===c).wo,true);
+  // Ninguém jogou: recusado.
+  assert.throws(()=>PC.salvarQueda(dono,id,new URLSearchParams({round:"2",["wo_"+a]:"1",["wo_"+b]:"1",["wo_"+c]:"1"})),/Pelo menos um time/);
+});
+
+test("desclassificar: só com o campeonato rolando, com motivo e confirmação; o time sai da classificação sem devolução",()=>{
+  const dono=conta("2222222222222226911","Org Desc");
+  const id=criar(dono,{first:"Skin",second:"Emote"});C.publicar(dono,id);
+  const regs=[0,1].map(i=>store.register({tournamentId:id,discordId:String(5851000000000000000n+BigInt(i)),teamName:"DQ "+i,captain:"Cap "+i,players:"Cap "+i}).registration);
+  regs.forEach(r=>store.run("UPDATE registrations SET status='confirmed' WHERE id=?",r.id));
+  const alvo=regs[1].id;
+  assert.throws(()=>PC.executar(dono,"desclassificar",new URLSearchParams({id:String(id),inscricao:String(alvo),motivo:"teaming na queda 1",ack:"yes"})),/ainda não começou/);
+  PC.salvarQueda(dono,id,new URLSearchParams({round:"1",["pos_"+regs[0].id]:"2",["pos_"+alvo]:"1"}));
+  assert.throws(()=>PC.executar(dono,"desclassificar",new URLSearchParams({id:String(id),inscricao:String(alvo),motivo:"x",ack:"yes"})),/motivo/);
+  assert.throws(()=>PC.executar(dono,"desclassificar",new URLSearchParams({id:String(id),inscricao:String(alvo),motivo:"teaming na queda 1"})),/Confirmo/);
+  PC.executar(dono,"desclassificar",new URLSearchParams({id:String(id),inscricao:String(alvo),motivo:"teaming na queda 1",ack:"yes"}));
+  assert.equal(store.row("SELECT status FROM registrations WHERE id=?",alvo).status,"cancelled");
+  assert.deepEqual(store.standings(id).map(r=>r.registration_id),[regs[0].id],"some da classificação");
+  assert.equal(PC.situacao(store.tournament(id)).times.find(r=>r.id===alvo).status,"desclassificado");
+});
+
+test("vale dinheiro: a tabela de pontos trava depois da primeira queda; sem dinheiro continua livre",()=>{
+  const dono=conta("2222222222222226921","Org Trava");
+  const id=criar(dono);C.publicar(dono,id); // R$ 100 / R$ 50
+  const r=store.register({tournamentId:id,discordId:"5852000000000000001",teamName:"Trava",captain:"Cap",players:"Cap"}).registration;
+  store.run("UPDATE registrations SET status='confirmed' WHERE id=?",r.id);
+  PC.salvarQueda(dono,id,new URLSearchParams({round:"1",["pos_"+r.id]:"1"}));
+  assert.throws(()=>PC.executar(dono,"regras",new URLSearchParams({id:String(id),p_1:"50",abate:"2"})),/vale dinheiro/);
+});
+
+test("desempate: empatados em pontos, vitórias e abates, ganha quem foi melhor na última queda (não quem se inscreveu antes)",()=>{
+  const dono=conta("2222222222222226931","Org Empate");
+  const id=criar(dono,{first:"Skin",second:"Emote"});C.publicar(dono,id);
+  const regs=[0,1,2].map(i=>store.register({tournamentId:id,discordId:String(5853000000000000000n+BigInt(i)),teamName:"E"+i,captain:"Cap "+i,players:"Cap "+i}).registration);
+  regs.forEach(r=>store.run("UPDATE registrations SET status='confirmed' WHERE id=?",r.id));
+  const [a,b,c]=regs.map(r=>r.id);
+  // Pontos manuais iguais para A e B nas duas quedas; na última, B ficou à frente de A.
+  PC.salvarQueda(dono,id,new URLSearchParams({round:"1",["pos_"+a]:"2",["pos_"+b]:"3",["pos_"+c]:"1",["pontos_"+a]:"10",["pontos_"+b]:"10"}));
+  PC.salvarQueda(dono,id,new URLSearchParams({round:"2",["pos_"+a]:"3",["pos_"+b]:"2",["pos_"+c]:"1",["pontos_"+a]:"10",["pontos_"+b]:"10"}));
+  const ordem=store.standings(id).map(r=>r.registration_id);
+  assert.ok(ordem.indexOf(b)<ordem.indexOf(a),"B (2º na última queda) passa A (inscrito antes)");
+});
+
+test("presença: o chat do time recebe o aviso quando a confirmação abre e 10 min antes de fechar, uma vez cada",()=>{
+  const dono=conta("2222222222222226941","Org Presenca");
+  const id=criar(dono,{first:"Skin",second:"Emote"});C.publicar(dono,id);
+  const cap=conta("2222222222222226942","Cap Presenca");
+  store.run("UPDATE tournaments SET checkin=1 WHERE id=?",id);
+  const t=store.tournament(id);
+  const reg=store.register({tournamentId:id,discordId:cap,teamName:"Presenca",captain:"Cap",players:"Cap"}).registration;
+  store.run("UPDATE registrations SET status='confirmed',created_at='2020-01-01 00:00:00' WHERE id=?",reg.id);
+  const room=Number(store.run("INSERT INTO squad_rooms(tournament_id,captain_id,name,code,status,registration_id) VALUES(?,?,?,?,?,?)",id,cap,"Presenca","PRES"+id,"confirmed",reg.id).lastInsertRowid);
+  store.run("INSERT INTO squad_members(room_id,discord_id,slot) VALUES(?,?,1)",room,cap);
+  const inicio=Date.parse(t.starts_at);
+  const st=squads.checkinState(squads.room?squads.room(room):store.row("SELECT * FROM squad_rooms WHERE id=?",room),t,inicio-20*60000);
+  assert.ok(st&&st.phase==="open","janela aberta 20 min antes");
+  squads.sweepNoShows(inicio-20*60000);squads.sweepNoShows(inicio-19*60000);
+  squads.sweepNoShows(inicio-14*60000);squads.sweepNoShows(inicio-13*60000);
+  const msgs=store.all("SELECT body FROM squad_messages WHERE room_id=? AND discord_id='sistema' ORDER BY id",room).map(x=>x.body);
+  assert.equal(msgs.length,2);
+  assert.match(msgs[0],/confirmação de presença abriu/);assert.match(msgs[1],/Faltam 10 minutos.*Cap/);
+});
+
+test("página do campeonato mostra as regras: pontos, desempate, W.O. e quem organiza",()=>{
+  const dono=conta("2222222222222226951","Org Regras");
+  const id=criar(dono,{first:"Skin",second:"Emote"});C.publicar(dono,id);
+  const html=require("../web/components/tournament").tournamentPage(id);
+  const txt=String(html&&html.body||html);
+  assert.match(txt,/aria-label="Regras"/);
+  assert.match(txt,/Organizado por/);assert.match(txt,/Org Regras/);
+  assert.match(txt,/melhor colocação na última queda/);assert.match(txt,/W\.O\./);
+});

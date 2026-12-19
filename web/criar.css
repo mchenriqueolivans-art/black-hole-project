@@ -781,7 +781,7 @@ html:not(.js) .cr-gcar-arrow{display:none}
 .cr-p1-prize .cr-medal{flex:none;width:34px;height:34px;font-size:.95rem}
 .cr-p1-prize span:last-child{min-width:0}
 .cr-p1-prize b{display:block;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase}
-.cr-p1-prize em{display:block;font-style:normal;font-weight:800;color:#fff;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-p1-prize em{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-style:normal;font-weight:800;color:#fff;font-size:.95rem;white-space:normal;overflow:hidden;overflow-wrap:anywhere}
 .cr-p1-prize.is-gold b{color:#f5c542}.cr-p1-prize.is-gold .cr-medal{background:radial-gradient(circle at 35% 30%,#fff3b0,#f5c542 60%,#b98a12)}
 .cr-p1-prize.is-silver b{color:#dfe5f2}.cr-p1-prize.is-silver .cr-medal{background:radial-gradient(circle at 35% 30%,#fff,#cfd6e6 60%,#8e97ab)}
 .cr-p1-prize.is-bronze b{color:#f0963a}.cr-p1-prize.is-bronze .cr-medal{background:radial-gradient(circle at 35% 30%,#ffe0b8,#f0963a 60%,#a85d12)}

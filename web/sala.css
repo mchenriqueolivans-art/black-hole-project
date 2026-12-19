@@ -681,3 +681,11 @@
 .bh-sala-ac-copy{flex:none;padding:6px 12px;border-radius:9px;border:1px solid rgba(196,181,253,.5);background:#7c3aed;color:#fff;font-weight:700;font-size:12px;cursor:pointer}
 .bh-sala-ac-copy:hover{background:#8b5cf6}
 .bh-sala-ac-copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* "Como você vai entrar?": os 3 cartões com títulos na mesma altura (rodada de testes, 19 Dez 2026). */
+.bh-sn-grid{align-items:stretch}
+.bh-sn-title{min-height:2.3em;display:flex;align-items:flex-end}
+.bh-sn-head p{max-width:none;text-wrap:balance}
+/* Aviso do site no chat do time (presença; rodada de testes, 19 Dez 2026). */
+.bh-sala-msg.is-sys{border:1px solid rgba(167,139,250,.55);background:rgba(124,58,237,.18)}
+.bh-sala-msg.is-sys b{color:#c4b5fd}

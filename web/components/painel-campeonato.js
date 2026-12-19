@@ -165,11 +165,12 @@ function tabelaQueda(session,s,qd){
   if(!qd.times.length)return `<section class="pc-card">${head}<p class="hc-empty">Nenhum time confirmado ainda. Quando os times se inscreverem, eles aparecem aqui para você lançar os pontos.</p></section>`;
   const r=s.regras||{placements:{},killPoints:1};
   const tr=qd.times.map(x=>{const id=Number(x.id),dis=ed.ok?"":" disabled";
-    return `<tr data-pc-row><td class="hc-name">${h(x.team_name)}</td>
+    return `<tr data-pc-row${x.wo?' class="is-wo"':""}><td class="hc-name">${h(x.team_name)}</td>
       <td><label class="hc-sr" for="p${id}">Colocação de ${h(x.team_name)}</label><input class="hc-input pc-num" id="p${id}" name="pos_${id}" type="number" min="1" max="${qd.times.length}" inputmode="numeric" value="${x.placement===null?"":Number(x.placement)}" placeholder="—" data-pc-pos data-nome="${h(x.team_name)}"${dis}></td>
       <td><label class="hc-sr" for="k${id}">Abates de ${h(x.team_name)}</label><input class="hc-input pc-num" id="k${id}" name="kills_${id}" type="number" min="0" max="999" inputmode="numeric" value="${x.kills===null?"":Number(x.kills)}" placeholder="0" data-pc-kills${dis}></td>
       <td><label class="hc-sr" for="a${id}">Bônus ou punição de ${h(x.team_name)}</label><input class="hc-input pc-num" id="a${id}" name="ajuste_${id}" type="number" min="-1000" max="1000" inputmode="numeric" value="${x.bonus?Number(x.bonus):""}" placeholder="0" data-pc-bonus${dis}></td>
       <td><label class="hc-sr" for="m${id}">Pontos de ${h(x.team_name)}</label><input class="hc-input pc-num pc-pts-in" id="m${id}" name="pontos_${id}" type="number" min="-10000" max="100000" inputmode="numeric" value="${x.manual===null?"":Number(x.manual)}" placeholder="${x.score===null?"auto":Number(x.score)}" data-pc-manual${dis}></td>
+      <td class="pc-c"><label class="pc-wo"><input type="checkbox" name="wo_${id}" value="1" data-pc-wo${x.wo?" checked":""}${dis}><span class="hc-sr">${h(x.team_name)} não jogou (W.O.)</span></label></td>
     </tr>`;}).join("");
   const aviso=!ed.ok?`<div class="pc-warn">${h(ed.motivo||"Esta queda não pode ser lançada agora.")}</div>`
     :s.t.status==="open"?`<div class="pc-warn is-info">As inscrições estão abertas. Ao lançar, elas fecham e o campeonato começa.</div>`
@@ -188,7 +189,7 @@ function tabelaQueda(session,s,qd){
       ${form(session,s,"encerrar","pagamentos",`<label class="pc-check"><input type="checkbox" name="ack" value="yes" required> Conferi a classificação</label>`+btn("Finalizar campeonato","is-gold"),"pc-fin-f")}</div>`;
   const cancelar=ed.ok&&qd.lancada&&n===ultima?`<details class="hc-end pc-end"><summary>Cancelar esta queda para refazer</summary>
     ${form(session,s,"cancelar-queda","pontuacao",`<p class="hc-note">O resultado dela sai e a classificação recalcula. Depois você lança de novo.</p><label class="pc-check"><input type="checkbox" name="ack" value="yes"> Cancelar a ${h(meta.label||"Queda "+n)}</label>`+btn("Cancelar "+(meta.label||"Queda "+n),"is-danger"),"",{round:n,q:n})}</details>`:"";
-  const tabela=`<div class="pc-scroll"><table class="pc-table pc-edit"><thead><tr><th>Time</th><th class="pc-c">Colocação</th><th class="pc-c">Abates</th><th class="pc-c" title="Pontos a mais (bônus) ou a menos (punição, com -)">Bônus / Punição</th><th class="pc-c">Pontos</th></tr></thead><tbody>${tr}</tbody></table></div>
+  const tabela=`<div class="pc-scroll"><table class="pc-table pc-edit"><thead><tr><th>Time</th><th class="pc-c">Colocação</th><th class="pc-c">Abates</th><th class="pc-c" title="Pontos a mais (bônus) ou a menos (punição, com -)">Bônus / Punição</th><th class="pc-c">Pontos</th><th class="pc-c" title="O time não jogou esta queda: fica com 0 ponto, depois do último que jogou">W.O.</th></tr></thead><tbody>${tr}</tbody></table></div>
     <p class="hc-note"><b>Bônus / Punição</b>: pontos a mais ou a menos, só deste time nesta queda. Ex.: <b>5</b> dá 5 pontos de bônus; <b>-10</b> tira 10 pontos (punição por regra quebrada). Deixe vazio se não tiver.</p>
     <p class="hc-note"><b>Pontos</b> calcula sozinho: colocação + abates × ${Number(r.killPoints)} + bônus/punição. Quer outro total? Escreva nele, e ele vale no lugar do cálculo.</p>`;
   return `<section class="pc-card">${head}${aviso}${ed.ok?form(session,s,"lancar","pontuacao",tabela+`<div class="pc-save">${btn(label,"is-gold")}</div>`,"",{round:n,q:n},
@@ -252,15 +253,22 @@ function cronograma(session,s){
 }
 
 function times(session,s){
-  const ST={confirmed:["Confirmado","ok"],pending:["Pagando","warn"],expired:["Reserva venceu","off"],review:["Em análise","warn"],refunded:["Devolvido","off"],cancelled:["Cancelado","off"]};
+  const ST={confirmed:["Confirmado","ok"],pending:["Pagando","warn"],expired:["Reserva venceu","off"],review:["Em análise","warn"],refunded:["Devolvido","off"],cancelled:["Cancelado","off"],desclassificado:["Desclassificado","bad"]};
   const pode=s.t.status==="open";
+  // Desclassificar (rodada de testes, 19 Dez 2026): com o campeonato rolando, antes do pódio e de pagar prêmio.
+  const podeDesc=s.t.status==="closed"&&s.fase!=="encerrado"&&!(s.caixa&&s.caixa.algumPago);
   const rows=s.times.map(r=>{
     const [tt,tk]=ST[r.status]||[r.status,"off"];
     const rec=pode&&(r.status==="confirmed"||r.status==="pending")?`<details class="hc-ban"><summary class="hc-btn is-danger">Recusar</summary>
-      ${form(session,s,"recusar-time","times",`<p class="hc-note">O time sai do campeonato e o que ele pagou volta para a carteira de quem pagou.</p>`+btn("Recusar "+r.team_name,"is-danger")+`<button type="button" class="hc-btn" data-pc-fechar>Fechar</button>`,"",{inscricao:Number(r.id)})}</details>`:"";
-    return `<tr><td class="hc-name">${h(r.team_name)}</td><td class="hc-dim">${h(r.captain_name||"")}</td><td class="pc-c hc-dim">${(r.players||[]).length}</td><td class="pc-c">${pill(tt,tk)}</td><td class="pc-r">${rec}</td></tr>`;}).join("");
+      ${form(session,s,"recusar-time","times",`<p class="hc-note">O time sai do campeonato e o que ele pagou volta para a carteira de quem pagou.</p>`+btn("Recusar "+r.team_name,"is-danger")+`<button type="button" class="hc-btn" data-pc-fechar>Fechar</button>`,"",{inscricao:Number(r.id)})}</details>`
+      :podeDesc&&r.status==="confirmed"?`<details class="hc-ban"><summary class="hc-btn is-danger">Desclassificar</summary>
+      ${form(session,s,"desclassificar","times",`<p class="hc-note">Para teaming, cheat ou regra quebrada. O time sai da classificação e da chave e <b>não recebe a inscrição de volta</b>.</p>
+        <label class="hc-label" for="dm${Number(r.id)}">Motivo (fica registrado)</label><textarea class="hc-input" id="dm${Number(r.id)}" name="motivo" rows="3" minlength="6" maxlength="300" required placeholder="Ex.: teaming com o time X na Queda 2, provado no vídeo."></textarea>
+        <label class="pc-check"><input type="checkbox" name="ack" value="yes" required> Confirmo a desclassificação</label>`+btn("Desclassificar "+r.team_name,"is-danger")+`<button type="button" class="hc-btn" data-pc-fechar>Fechar</button>`,"",{inscricao:Number(r.id)})}</details>`:"";
+    const motivo=r.motivo?`<small class="hc-dim pc-motivo" title="${h(r.motivo)}">${h(r.motivo)}</small>`:"";
+    return `<tr><td class="hc-name">${h(r.team_name)}${motivo}</td><td class="hc-dim">${h(r.captain_name||"")}</td><td class="pc-c hc-dim">${(r.players||[]).length}</td><td class="pc-c">${pill(tt,tk)}</td><td class="pc-r">${rec}</td></tr>`;}).join("");
   const conf=s.times.filter(r=>r.status==="confirmed").length;
-  return cabeca(s,"Times",`${conf} confirmado(s) de ${Number(s.t.capacity)} vagas. ${pode?"Dá para recusar um time até o campeonato começar.":"Depois que o campeonato começa, os times ficam travados."}`)+
+  return cabeca(s,"Times",`${conf} confirmado(s) de ${Number(s.t.capacity)} vagas. ${pode?"Dá para recusar um time até o campeonato começar.":podeDesc?"O campeonato começou: um time pego em teaming ou cheat pode ser desclassificado (sem devolução).":"Depois que o campeonato começa, os times ficam travados."}`)+
     `<section class="pc-card">${rows?`<div class="pc-scroll"><table class="pc-table pc-times"><thead><tr><th>Time</th><th>Capitão</th><th class="pc-c">Jogadores</th><th class="pc-c">Situação</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       :'<p class="hc-empty">Nenhum time inscrito ainda. Divulgue a página do campeonato para os times se inscreverem.</p>'}</section>`;
 }

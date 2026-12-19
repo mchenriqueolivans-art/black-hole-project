@@ -606,7 +606,7 @@
     chat.stick=false;chat.shown=last;L.textContent="";
     if(!msgs.length){L.appendChild(el("p","bh-sala-muted","Nenhuma mensagem ainda. Combinem a estratégia por aqui."));return;}
     msgs.forEach(function(m){
-      var row=el("div","bh-sala-msg"+(m.mine?" is-mine":""));
+      var row=el("div","bh-sala-msg"+(m.mine?" is-mine":"")+(m.system?" is-sys":""));
       var top=el("span","bh-sala-msg-top");top.appendChild(el("b",null,m.mine?"Você":m.who));
       var d=new Date(m.at);top.appendChild(el("small",null,d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})));
       row.appendChild(top);row.appendChild(el("span","bh-sala-msg-text",m.text));L.appendChild(row);

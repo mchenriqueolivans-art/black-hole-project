@@ -533,3 +533,7 @@
 .bh-tn-ok[data-state="pending"] .bh-tn-ok-text small,.bh-tn-ok[data-state="pending"] .bh-tn-ok-kicker{color:#fde68a}
 @media (max-width:640px){.bh-tn-ok{flex-basis:100%}}
 .bh-tn-ctas{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+/* Regras na página do campeonato (rodada de testes, 19 Dez 2026). */
+.bh-tn-facts--rules{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));row-gap:14px}
+.bh-tn-facts--rules dd{font-size:.92rem;line-height:1.4}
+.bh-tn-facts--rules dd small{display:block;color:rgba(214,200,255,.6);font-size:.78rem}

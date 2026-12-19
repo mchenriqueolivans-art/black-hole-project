@@ -719,10 +719,11 @@ function standingsByPoints(tid) {
     COALESCE(SUM(m.score),0) points,COALESCE(SUM(CASE WHEN m.placement=1 THEN 1 ELSE 0 END),0) wins,
     MIN(m.placement) best_placement,
     ROUND(AVG(m.placement),2) average_placement,
-    COALESCE(SUM(m.bonus),0) bonuses
+    COALESCE(SUM(m.bonus),0) bonuses,
+    (SELECT m2.placement FROM matches m2 WHERE m2.registration_id=r.id AND m2.round_no=(SELECT MAX(m3.round_no) FROM matches m3 WHERE m3.tournament_id=r.tournament_id)) last_placement
     FROM registrations r LEFT JOIN matches m ON m.registration_id=r.id
     WHERE r.tournament_id=? AND r.status='confirmed'
-    GROUP BY r.id ORDER BY points DESC,wins DESC,kills DESC,deaths ASC,r.created_at ASC`,tid);
+    GROUP BY r.id ORDER BY points DESC,wins DESC,kills DESC,COALESCE(last_placement,9999) ASC,deaths ASC,r.id ASC`,tid);
 }
 function roundReport(tid,round) {
   const t=tournament(tid);

@@ -85,7 +85,7 @@ test("segurança: outra conta não mexe no campeonato, e sem CSRF nada acontece"
 
 test("fluxo completo: lançar já começa, pontos manuais, corrigir qualquer queda, regras recalculam, encerrar",async()=>{
   const s=signIn("2222222222222228805","Leo Organiza");
-  const id=await criar(s,{title:"Copa Completa"});
+  const id=await criar(s,{title:"Copa Completa",first:"Skin lendária",second:"Emote raro"});
   const lanca=(fields)=>acao(s,{acao:"camp-lancar",id:String(id),aba:"pontuacao",...fields});
   // Rascunho: a Pontuação explica e oferece publicar (nunca tela vazia).
   let html=await (await get("/hidra/controle?aba=pontuacao",s)).text();

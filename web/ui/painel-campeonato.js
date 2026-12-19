@@ -38,9 +38,16 @@
     var k=Number(f.getAttribute("data-k"))||0,total=Number(f.getAttribute("data-total"))||0;
     var rows=[].slice.call(f.querySelectorAll("[data-pc-row]"));
     var num=function(el){var v=el.value.trim();return v===""?0:(Number(v)||0);};
+    // W.O.: o time sem jogo não tem colocação; as colocações vão de 1 até os que jogaram.
+    var ehWo=function(r){var w=r.querySelector("[data-pc-wo]");return !!(w&&w.checked);};
+    var jogaram=function(){return rows.filter(function(r){return !ehWo(r);}).length;};
     function calc(){
+      rows.forEach(function(r){
+        var w=ehWo(r);r.classList.toggle("is-wo",w);
+        [].forEach.call(r.querySelectorAll("[data-pc-pos],[data-pc-kills],[data-pc-bonus],[data-pc-manual]"),function(el){el.disabled=w;});
+      });
       var vistos={};
-      rows.forEach(function(r){var v=r.querySelector("[data-pc-pos]").value.trim();if(v!=="")vistos[v]=(vistos[v]||0)+1;});
+      rows.forEach(function(r){if(ehWo(r))return;var v=r.querySelector("[data-pc-pos]").value.trim();if(v!=="")vistos[v]=(vistos[v]||0)+1;});
       rows.forEach(function(r){
         var pos=r.querySelector("[data-pc-pos]"),m=r.querySelector("[data-pc-manual]"),v=pos.value.trim();
         pos.classList.toggle("is-bad",v!==""&&vistos[v]>1);
@@ -52,10 +59,13 @@
     calc();
     f.addEventListener("submit",function(e){
       var vistos={};
+      var jog=jogaram();
+      if(!jog){e.preventDefault();painel("Pelo menos um time precisa ter jogado a queda.",null);return;}
       for(var i=0;i<rows.length;i++){
+        if(ehWo(rows[i]))continue;
         var pos=rows[i].querySelector("[data-pc-pos]"),v=pos.value.trim(),nome=pos.getAttribute("data-nome")||"um time",n=Number(v);
         var erro=v===""?"Falta a colocação de "+nome+"."
-          :!(Math.floor(n)===n&&n>=1&&n<=total)?"Colocação de "+nome+": use um número de 1 a "+total+"."
+          :!(Math.floor(n)===n&&n>=1&&n<=jog)?"Colocação de "+nome+": use um número de 1 a "+jog+(jog<total?" (os times com W.O. ficam depois)":"")+"."
           :vistos[v]?vistos[v]+" e "+nome+" ficaram em "+v+"º. Cada colocação só aparece uma vez.":"";
         if(erro){e.preventDefault();painel(erro,pos);return;}
         vistos[v]=nome;

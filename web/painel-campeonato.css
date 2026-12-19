@@ -318,3 +318,14 @@ body:has(.pp-sheet.is-open) .bh-chat-bubble,body:has(.pp-sheet:target) .bh-chat-
 .pc-final-pick input{accent-color:#e7b94c}
 .pc-final-f .pc-check{font-size:.8rem;margin:8px 0}
 .pc-final-f .hc-btn{width:100%}
+
+/* Nome longo do campeonato não vaza do cartão lateral (rodada de testes, 19 Dez 2026). */
+.pc-side .hc-camp-name{justify-self:stretch;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-side{min-width:0}
+/* W.O. na queda (rodada de testes, 19 Dez 2026). */
+.pc-wo{display:inline-grid;place-items:center;cursor:pointer}
+.pc-wo input{width:18px;height:18px;accent-color:#ff4d6d;cursor:pointer}
+.pc-edit tr.is-wo td{opacity:.55}
+.pc-edit tr.is-wo td:last-child{opacity:1}
+.pc-motivo{display:block;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.76rem;color:#ff8fa3}
+.pc-times .hc-ban textarea{width:100%;box-sizing:border-box;resize:vertical}

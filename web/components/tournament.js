@@ -30,6 +30,38 @@ function canWatch(t,session){
     WHERE r.tournament_id=? AND r.status IN ('pending','confirmed') AND (r.captain_discord_id=? OR p.discord_id=?
       OR EXISTS(SELECT 1 FROM esports_guild_members m WHERE m.guild_id=r.esports_guild_id AND m.discord_id=?)) LIMIT 1`,t.id,session.userId,session.userId,session.userId));
 }
+/**
+ * Regulamento na página (rodada de testes, 19 Dez 2026): quem entra vê antes como os pontos são contados, a ordem
+ * de desempate e quem organiza. Mata-mata: só quem organiza e que o vencedor do jogo avança.
+ */
+function regrasBox(t){
+  let linhas="";
+  if(t.format==="mata-mata"){
+    linhas=`<div><dt>Formato</dt><dd>Mata-mata: quem vence o jogo avança. A chave é sorteada quando o campeonato começa.</dd></div>`;
+  }else{
+    try{
+      const S=require("../../src/scoring");
+      const r=S.scoringRules(t);
+      const tabela=Object.entries(r.placements||{}).map(([p,v])=>[Number(p),Number(v)]).filter(([p])=>p>0).sort((a,b)=>a[0]-b[0]);
+      const txt=tabela.slice(0,12).map(([p,v])=>`${p}º ${v}`).join(" · ")+(tabela.length>12?" · …":"");
+      linhas=`<div><dt>Pontos por colocação</dt><dd>${h(txt||"Definidos pela organização")}</dd></div>
+        <div><dt>Por abate</dt><dd>${Number(r.killPoints)||0} ponto${Number(r.killPoints)===1?"":"s"}</dd></div>
+        <div><dt>Desempate</dt><dd>Pontos, vitórias, abates, melhor colocação na última queda, menos mortes.</dd></div>
+        <div><dt>W.O.</dt><dd>Time que não joga a queda fica com 0 ponto, depois do último que jogou.</dd></div>`;
+    }catch{linhas="";}
+  }
+  let org="";
+  try{
+    const cj=store.row("SELECT owner_id FROM campeonato_jogador WHERE tournament_id=?",t.id);
+    if(cj){
+      const nome=require("../../src/social").displayName(cj.owner_id,t.game_id);
+      const n=Number(store.row("SELECT COUNT(*) n FROM campeonato_jogador c JOIN tournaments x ON x.id=c.tournament_id WHERE c.owner_id=? AND x.status!='draft'",cj.owner_id).n);
+      org=`<div><dt>Organizado por</dt><dd>${h(nome)}<small>${n} campeonato${n===1?"":"s"} no site</small></dd></div>`;
+    }
+  }catch{org="";}
+  if(!linhas&&!org)return "";
+  return `<section class="bh-tn-box" aria-label="Regras"><h2>Regras</h2><dl class="bh-tn-facts bh-tn-facts--rules">${org}${linhas}</dl></section>`;
+}
 function tournamentPage(id,{preview=false,tab=""}={}){
   const t=store.tournament(Number(id));
   if(!t||t.status==="draft")return c.page({title:"Campeonato",body:`<section class="bh-section"><div class="bh-wrap">${
@@ -229,6 +261,7 @@ function tournamentPage(id,{preview=false,tab=""}={}){
           <div><dt>2º lugar</dt><dd>${h(t.prize_second)}</dd></div>
           <div><dt>MVP</dt><dd>${h(t.prize_mvp)}</dd></div>
         </dl></section>
+      ${regrasBox(t)}
     </div>
   </div></section>
   ${inside?`<section class="bh-sc-section" id="arena"><div class="bh-wrap">${tabsNav}${arena}</div></section>`:locked}</div>`;

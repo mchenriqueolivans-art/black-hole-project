@@ -454,14 +454,14 @@ function andamento(session,t,s){
   const feitas=new Set((s.feitasNos||[]).map(Number));
   const grupos=[];
   for(const r of s.lista){
-    const k=String(r.scheduled_at||"").slice(0,16);
+    const k=String(r.scheduled_at||"").slice(0,10);
     let g=grupos[grupos.length-1];
     if(!g||g.k!==k){g={k,itens:[]};grupos.push(g);}
     g.itens.push(r);
   }
   const estado=r=>feitas.has(r.round_no)?["is-done","Publicada"]:r.status==="live"?["is-live","Ao vivo"]:["","Aguardando"];
-  const dias=grupos.map((g,i)=>`<li class="cr-and-dia"><div class="cr-and-h"><span class="cr-pub-n">${String(i+1).padStart(2,"0")}</span><b>${i===0?"Dia 1 · início":"Dia "+(i+1)}</b><small>${h(diaDe(g.k))}${hora(g.k)?" · "+h(hora(g.k)):""}</small></div>
-    <ol class="cr-and-q">${g.itens.map(r=>{const [c,l]=estado(r);return `<li class="${c}"><b>${h(r.label||"Queda "+r.round_no)}</b><small>${l}</small></li>`;}).join("")}</ol></li>`).join("");
+  const dias=grupos.map((g,i)=>`<li class="cr-and-dia"><div class="cr-and-h"><span class="cr-pub-n">${String(i+1).padStart(2,"0")}</span><b>${i===0?"Dia 1 · início":"Dia "+(i+1)}</b><small>${h(diaDe(g.k))}${hora(g.itens[0].scheduled_at)?" · "+h(hora(g.itens[0].scheduled_at)):""}</small></div>
+    <ol class="cr-and-q">${g.itens.map(r=>{const [c,l]=estado(r);return `<li class="${c}"><b>${h(r.label||"Queda "+r.round_no)}</b><small>${hora(r.scheduled_at)?h(hora(r.scheduled_at))+" · ":""}${l}</small></li>`;}).join("")}</ol></li>`).join("");
   const api=t.resultado==="api";
   let topo;
   if(s.encerrado)topo=`<p class="cr-and-st is-done">${ico("check",16)} Campeonato encerrado. O pódio está publicado.</p>`;
@@ -510,7 +510,7 @@ function meuPage(session,t,{token="",erro="",ok="",eventos=[],quedas=null}={}){
   const chip=x=>`<span class="cr-pub-chip">${h(x)}</span>`;
   const chips=[dd[0]?dd[0].dia:"",Number(t.capacity)+" "+modo.unidade,modo.nome,fmt.nome].filter(Boolean).map(chip).join("");
   const premios=[["1º lugar","gold","1",t.prize_first],["2º lugar","silver","2",t.prize_second],["3º lugar","bronze","3",t.prize_third],["MVP","mvp","★",t.prize_mvp]]
-    .map(([l,k,s,v])=>`<li class="cr-p1-prize is-${k}"><span class="cr-medal">${s}</span><span><b>${l}</b><em>${h(v||"A definir")}</em></span></li>`).join("");
+    .map(([l,k,s,v])=>`<li class="cr-p1-prize is-${k}"><span class="cr-medal">${s}</span><span><b>${l}</b><em title="${h(v||"A definir")}">${h(v||"A definir")}</em></span></li>`).join("");
   // Cronograma: cabe na faixa (até 4 dias à vista; o resto vira "+N dias").
   const MAX_DIAS=4;
   const crono=dd.length?dd.slice(0,MAX_DIAS).map((d,i)=>`<li><span class="cr-pub-n">${String(i+1).padStart(2,"0")}</span><div><b>${i===0?"Início":"Dia "+(i+1)}</b><small>${h(d.dia)} · ${h(d.hora)}</small></div></li>`).join("")
