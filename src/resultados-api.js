@@ -128,12 +128,19 @@ function submit(key,raw,ip){
   const envio=String(body.envio||"");
   if(!ENVIO_RE.test(envio))throw new ApiError(422,"envio","\"envio\" é obrigatório: um id único deste envio (6 a 64 letras, números, _ . : -).");
   const prev=store.row("SELECT * FROM api_submissions WHERE key_id=? AND envio=?",key.id,envio);
-  if(prev){
+  // Envio já PUBLICADO: devolve o mesmo recibo. Envio RECUSADO não mudou nada: o mesmo envio pode ser mandado de novo
+  // (rodada de testes, 19 Dez 2026: o manual manda esperar e reenviar no "409 nao_iniciado", e o reenvio nunca publicava).
+  if(prev&&prev.status==="published"){
     if(prev.body_hash!==bodyHash)throw new ApiError(409,"envio_repetido","Este \"envio\" já foi usado com outro conteúdo. Use um id novo.");
+    // A organização cancelou essa queda depois: o recibo antigo diria "publicado" para uma queda vazia (rodada 19 Dez).
+    if(prev.round_no!=null&&!store.row("SELECT 1 x FROM official_rounds WHERE tournament_id=? AND round_no=?",prev.tournament_id,prev.round_no))
+      throw new ApiError(409,"envio_reaberto","A organização reabriu esta queda. Mande o resultado de novo com um \"envio\" novo.");
     return {status:prev.http_status,body:{...JSON.parse(prev.response),repetido:true}};
   }
   const record=(status,http,response,t,round,officialAt=null)=>{
-    store.db.prepare("INSERT INTO api_submissions(key_id,envio,tournament_id,round_no,body_hash,status,http_status,response,official_at,ip) VALUES(?,?,?,?,?,?,?,?,?,?)")
+    store.db.prepare(`INSERT INTO api_submissions(key_id,envio,tournament_id,round_no,body_hash,status,http_status,response,official_at,ip) VALUES(?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(key_id,envio) DO UPDATE SET tournament_id=excluded.tournament_id,round_no=excluded.round_no,body_hash=excluded.body_hash,status=excluded.status,
+      http_status=excluded.http_status,response=excluded.response,official_at=excluded.official_at,ip=excluded.ip,created_at=CURRENT_TIMESTAMP`)
       .run(key.id,envio,t||null,round||null,bodyHash,status,http,JSON.stringify(response),officialAt,String(ip||"").slice(0,64));
     store.db.prepare("UPDATE game_api_keys SET last_used_at=CURRENT_TIMESTAMP WHERE id=?").run(key.id);
   };
@@ -145,6 +152,10 @@ function submit(key,raw,ip){
     if(t.status!=="closed")throw new ApiError(409,"nao_iniciado","O campeonato ainda não foi iniciado pela organização.");
     if(store.officialState(t.id).published)throw new ApiError(409,"finalizado","O campeonato já foi finalizado.");
     if(round>t.rounds)throw new ApiError(422,"queda",`Este campeonato tem ${t.rounds} quedas.`);
+    // Match Point com a meta batida: o campeonato está esperando o organizador finalizar (rodada 19 Dez 2026).
+    const F=require("./formatos");
+    if(F.kindOf(t)==="matchpoint"&&store.officialState(t.id).rounds.length&&F.matchPointReached(t).size>0)
+      throw new ApiError(409,"meta_batida","Um time já bateu a meta de pontos: a organização finaliza o campeonato. Nenhuma queda nova entra.");
     const next=nextRound(t);
     if(round!==next)throw new ApiError(409,"queda_fora_de_ordem",next?`A queda da vez é a ${next}. Quedas já publicadas só mudam se a organização reabrir.`:"Todas as quedas já foram publicadas.");
     const rows=rowsFrom(body);

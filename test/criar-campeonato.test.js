@@ -69,7 +69,7 @@ test("com a taxa paga cria como rascunho e o crédito é gasto uma vez só",asyn
   const r=await post("/criar",campos(),sAna);
   assert.equal(r.status,200);
   const html=await r.text();
-  assert.match(html,/Copa dos Players/);assert.match(html,/Publicar e abrir inscrições/);
+  assert.match(html,/Copa dos Players/);assert.match(html,/PUBLICAR CAMPEONATO/);
   const row=store.row("SELECT * FROM campeonato_jogador WHERE owner_id=?",ana);
   assert.equal(row.order_id,order);assert.equal(row.formato,"pontos");assert.equal(JSON.parse(row.dias_json).length,2);
   const t=store.row("SELECT * FROM tournaments WHERE id=?",row.tournament_id);
@@ -138,7 +138,7 @@ test("anti-cheat: com o HIDRA Security ativo o campeonato nasce ligado a uma sal
   assert.equal(r.status,200);
   const row=store.row("SELECT * FROM campeonato_jogador WHERE owner_id=?",dani);
   assert.equal(row.anticheat,1);assert.ok(row.sala_id,"sala criada no painel");
-  assert.match(await r.text(),/Anti-cheat ligado/);
+  assert.match(await r.text(),/Anti-cheat<\/span><b>HIDRA Security/);
 });
 
 test("solo = 16 vagas de jogador; valorant só mata-mata/duelo e duelo trava em solo",async()=>{

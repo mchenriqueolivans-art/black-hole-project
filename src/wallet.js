@@ -44,7 +44,12 @@ function requireMove(discordId){if(!canMove(discordId))fail("Depósito e saque a
 
 function fail(message,status=400){const e=new Error(message);e.expose=true;e.status=status;throw e;}
 function cents(amount){
-  const reais=String(amount??"").trim().replace(/^R\$\s*/i,"").replace(/\./g,"").replace(",",".");
+  // "10.50" é dez e cinquenta (rodada 19 Dez 2026: virava R$ 1.050,00). Ponto só é milhar com vírgula no valor
+  // ("1.000,50") ou em grupos de 3 ("1.000", "12.500"); sem vírgula, ponto com 1 ou 2 casas no fim é centavo.
+  let v=String(amount??"").trim().replace(/^R\$\s*/i,"").replace(/\s+/g,"");
+  if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");
+  else if(/^\d{1,3}(?:\.\d{3})+$/.test(v))v=v.replace(/\./g,"");
+  const reais=v;
   if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(reais))fail("Valor inválido. Use reais, por exemplo 25 ou 25,50.");
   return Math.round(Number(reais)*100);
 }

@@ -15,7 +15,10 @@ const {publicScore}=require("../../web/components/score");
 function createPublicRoutes({send,json,errorPage,redirect}){
   const published=id=>{
     const t=store.tournamentInGuild(Number(id),config.guildId);
-    return t&&t.status!=="draft"?t:null;
+    if(!t||t.status==="draft")return null;
+    // Campeonato de jogador apagado no painel some do site (dono, 19 Dez 2026: "apagado no app n apaga no site").
+    if(t.status==="cancelled"){try{if(store.row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=?",t.id))return null;}catch{/* sem a tabela */}}
+    return t;
   };
   /** Retorna true quando a rota foi tratada. */
   function handle(req,res,u){
@@ -87,7 +90,7 @@ function createPublicRoutes({send,json,errorPage,redirect}){
     const publicMatch=/^\/torneio\/(\d+)$/.exec(path);
     if(publicMatch){
       const t=published(publicMatch[1]);
-      if(!t){errorPage(res,404,"Campeonato não publicado.");return true;}
+      if(!t){errorPage(res,404,"Campeonato não encontrado. Ele pode ter sido apagado pelo organizador.");return true;}
       // Antes de começar, o campeonato vive no card da página do jogo (dono, 2026-12-01: "essa aba
       // não era pra ter mais, manter o padrão do Free Fire"). Quem já tem sala vai para a sala.
       // Em andamento e encerrado continuam aqui (arena, quedas e resultado).

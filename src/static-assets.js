@@ -200,6 +200,7 @@ const PUBLIC_FILES=Object.freeze({
   "ui/admin-quedas.js":JS, // prévia dos pontos em Quedas e placar (2026-12-03)
   "ui/admin-campeonato.js":JS, // Criar/Editar campeonato: campos que combinam e resumo ao vivo (P6)
   "ui/sala.js":JS,
+  "ui/sala-org.js":JS,
   "ui/sala-nova.js":JS,
   "ui/chave.js":JS,
   "ui/campeonato-abas.js":JS,

@@ -113,6 +113,12 @@ function busyElsewhere(me,tournamentId){
   return Boolean(store.row(`SELECT 1 FROM registrations r LEFT JOIN players p ON p.registration_id=r.id
     WHERE r.tournament_id=? AND r.status IN ('pending','confirmed') AND (r.captain_discord_id=? OR p.discord_id=?) LIMIT 1`,Number(tournamentId),String(me),String(me)));
 }
+/** Quem criou o campeonato no CRIAR não joga nele (rodada de testes, 19 Dez 2026: lançava o próprio resultado). */
+function organiza(me,tournamentId){
+  try{return Boolean(store.row("SELECT 1 x FROM campeonato_jogador WHERE tournament_id=? AND owner_id=?",Number(tournamentId),String(me)));}
+  catch{return false;} // banco sem a tabela (testes antigos)
+}
+const ORGANIZA="Você organiza este campeonato e não pode jogar nele.";
 function openTournament(tournamentId){
   const t=store.tournamentInGuild(Number(tournamentId),config.guildId);
   if(!t||t.status==="draft"||t.status==="cancelled")fail("Campeonato não disponível.",404);
@@ -138,6 +144,7 @@ function createRoom(me,tournamentId,name){
     require("./guild-teams").exclusiveGate(me,t);
     // Guilda NÃO é obrigatória para inscrever time (dono, 2026-12-01, 22:34): quem clica em
     // Inscrever vai direto para Criar sala / Time salvo / Tenho código.
+    if(organiza(me,t.id))fail(ORGANIZA);
     if(busyElsewhere(me,t.id))fail("Você já está em uma sala ou equipe deste campeonato.");
     const taken=store.row("SELECT COUNT(*) n FROM registrations WHERE tournament_id=? AND status IN ('pending','confirmed')",t.id).n;
     if(taken>=t.capacity)fail("Todas as vagas deste campeonato já foram preenchidas.");
@@ -164,18 +171,20 @@ function savedTeam(me,gameId){
  * Times da guilda (dono, 17 Dez 2026): na inscrição, "Usar um time da minha guilda" lista os times das guildas da
  * pessoa neste jogo. Pode usar quem está no time ou quem monta os times (líder e sublíderes).
  */
+// Times das guildas da pessoa (dono, 18 Dez 2026): qualquer time dela, de qualquer jogo e mesmo incompleto (até com
+// 1 jogador). Os do jogo do campeonato vêm primeiro; quem falta entra por convite na sala durante o campeonato.
 function guildTeamsFor(me,gameId){
   const gt=require("./guild-teams"),community=require("./community");
   const out=[];
-  for(const g of community.guildsForGame(String(me),gameId)){
+  for(const g of community.guildsFor(String(me))){
     const manager=gt.canManage(g,String(me));
-    for(const t of gt.teams(g.id,gameId)){
+    for(const t of gt.teams(g.id)){
       const ids=[...t.starters,...t.reserves].map(p=>String(p.discord_id));
-      if(!manager&&!ids.includes(String(me)))continue;
-      out.push({id:Number(t.id),name:t.name,guild:g.name,ids,count:ids.length});
+      if(!manager&&!ids.includes(String(me))&&String(t.captain_id)!==String(me))continue;
+      out.push({id:Number(t.id),name:t.name,guild:g.name,ids,count:ids.length,game:t.game_id,gameName:t.game_name,sameGame:t.game_id===gameId});
     }
   }
-  return out;
+  return out.sort((a,b)=>Number(b.sameGame)-Number(a.sameGame));
 }
 function createFromGuildTeam(me,tournamentId,teamId){
   const t=openTournament(tournamentId);
@@ -202,10 +211,15 @@ function joinByCode(me,code){
     if(memberOf(r.id,me))return r;
     const t=openTournament(r.tournament_id);
     if(social.isBlocked(me,r.captain_id))fail("Não foi possível entrar nesta sala.");
+    if(organiza(me,t.id))fail(ORGANIZA);
+    if(store.row("SELECT 1 x FROM audit_logs WHERE event='squad.kicked' AND entity_id=? AND actor=? LIMIT 1",Number(r.id),String(me))
+      &&!store.row("SELECT 1 x FROM squad_invites WHERE room_id=? AND to_id=? AND status='pending'",r.id,String(me)))
+      fail("O capitão tirou você desta sala. Para voltar, peça a ele um convite.");
     if(busyElsewhere(me,t.id))fail("Você já está em uma sala ou equipe deste campeonato.");
-    if(anyPaid(r.id))fail("Esta sala já começou o pagamento e não aceita mais jogadores.");
     const free=freeSlot(r,t);
     if(!free)fail("Esta sala já está cheia.");
+    // Pagamento começado (rodada 19 Dez 2026): ainda entra quem ocupa a vaga de um titular que saiu; reserva, não.
+    if(anyPaid(r.id)&&free.reserve)fail("Esta sala já começou o pagamento e não tem vaga de titular.");
     store.run("INSERT INTO squad_members(room_id,discord_id,slot,reserve) VALUES(?,?,?,?)",r.id,String(me),free.slot,free.reserve);
     store.run("UPDATE squad_invites SET status='accepted' WHERE room_id=? AND to_id=? AND (status='pending' OR (status='expired' AND in_chat=1))",r.id,String(me));
     afterJoin(r,t);
@@ -214,6 +228,13 @@ function joinByCode(me,code){
 }
 const anyPaid=roomId=>Boolean(store.row("SELECT 1 FROM squad_members WHERE room_id=? AND paid_at IS NOT NULL",Number(roomId)));
 function afterJoin(r,t){
+  // Valores livres com pagamento começado: quem entra fica com a parte que falta para fechar a inscrição.
+  const sala=room(r.id);
+  if(sala&&sala.pay_mode==="custom"){
+    const fee=Number(t.fee_cents)||0;
+    const outros=store.row("SELECT COALESCE(SUM(pay_cents),0) v FROM squad_members WHERE room_id=? AND reserve=0 AND pay_cents>0",r.id).v;
+    store.run("UPDATE squad_members SET pay_cents=? WHERE room_id=? AND reserve=0 AND paid_at IS NULL AND pay_cents=0",Math.max(0,fee-Number(outros)),r.id);
+  }
   // Titulares e reserva cheios: os convites que sobraram são cancelados.
   if(!freeSlot(r,t))store.run("UPDATE squad_invites SET status='cancelled' WHERE room_id=? AND (status='pending' OR (status='expired' AND in_chat=1))",r.id);
 }
@@ -248,7 +269,9 @@ function chatInviteView(me,inviteId){
 function canInvite(me,other,gameId){
   if(social.areFriends(gameId,me,other))return true;
   const g=social.guildOf(me,gameId);
-  return Boolean(g&&community.member(g.id,other));
+  if(g&&community.member(g.id,other))return true;
+  // Colega de guilda em outro jogo (dono, 18 Dez 2026): o time da guilda pode jogar campeonato de outro jogo.
+  return community.guildsFor(String(me)).some(x=>community.member(x.id,other));
 }
 function invite(me,roomId,targets,now=Date.now()){
   return store.tx(()=>{
@@ -257,7 +280,7 @@ function invite(me,roomId,targets,now=Date.now()){
     if(!r||r.status!=="open")fail("Sala não encontrada ou já fechada.",404);
     if(r.captain_id!==String(me))fail("Só o capitão chama jogadores.",403);
     const t=openTournament(r.tournament_id);
-    if(anyPaid(r.id))fail("O pagamento já começou: a escalação está fechada.");
+    if(anyPaid(r.id)&&!(freeSlot(r,t)&&!freeSlot(r,t).reserve))fail("O pagamento já começou: só dá para chamar alguém para a vaga de um titular que saiu.");
     const ids=[...new Set((Array.isArray(targets)?targets:[]).map(String))].slice(0,20);
     if(!ids.length)fail("Escolha pelo menos um jogador.");
     const sent=[],skipped=[];
@@ -268,6 +291,7 @@ function invite(me,roomId,targets,now=Date.now()){
       if(memberOf(r.id,other)){skip("já está na sala");continue;}
       if(social.isBlocked(me,other)){skip("indisponível");continue;}
       if(!canInvite(me,other,t.game_id)){skip("não é seu amigo nem da sua guilda neste jogo");continue;}
+      if(organiza(other,t.id)){skip("organiza este campeonato");continue;}
       if(busyElsewhere(other,t.id)){skip("já está em outro time deste campeonato");continue;}
       if(store.row("SELECT 1 FROM squad_invites WHERE room_id=? AND to_id=? AND status='pending'",r.id,other)){skip("convite já enviado");continue;}
       // Regra do dono: a mesma pessoa só pode ser chamada de novo depois de 30 s (não aparece na tela).
@@ -280,7 +304,7 @@ function invite(me,roomId,targets,now=Date.now()){
   });
 }
 function prizeCents(t){
-  const m=/(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?/.exec(String(t.prize_first||""));
+  const m=/(\d{1,3}(?:\.\d{3})+(?!\d)|\d+)(?:[,.](\d{1,2})(?!\d))?/.exec(String(t.prize_first||""));
   if(!m||!/R\$|\d/.test(String(t.prize_first||"")))return null;
   const cents=Number(m[1].replace(/\./g,""))*100+Number((m[2]||"0").padEnd(2,"0"));
   return cents>0?cents:null;
@@ -317,9 +341,10 @@ function respond(me,inviteId,action,now=Date.now()){
     const r=room(inv.room_id);
     if(!r||r.status!=="open"){store.run("UPDATE squad_invites SET status='cancelled' WHERE id=?",inv.id);fail("Esta sala já fechou.");}
     const t=openTournament(r.tournament_id);
+    if(organiza(me,t.id)){store.run("UPDATE squad_invites SET status='cancelled' WHERE id=?",inv.id);fail(ORGANIZA);}
     if(busyElsewhere(me,t.id)){store.run("UPDATE squad_invites SET status='cancelled' WHERE id=?",inv.id);fail("Você já está em outro time deste campeonato.");}
     const free=freeSlot(r,t);
-    if(!free||anyPaid(r.id)){store.run("UPDATE squad_invites SET status='cancelled' WHERE id=?",inv.id);fail("A sala completou antes de você aceitar.");}
+    if(!free||(anyPaid(r.id)&&free.reserve)){store.run("UPDATE squad_invites SET status='cancelled' WHERE id=?",inv.id);fail("A sala completou antes de você aceitar.");}
     store.run("INSERT INTO squad_members(room_id,discord_id,slot,reserve) VALUES(?,?,?,?)",r.id,String(me),free.slot,free.reserve);
     store.run("UPDATE squad_invites SET status='accepted' WHERE id=?",inv.id);
     afterJoin(r,t);
@@ -334,14 +359,16 @@ function leave(me,roomId){
     if(store.tournament(r.tournament_id)?.status!=="open")fail("O campeonato já começou: o time está travado e não pode ser alterado.");
     const m=memberOf(r.id,me);
     if(!m)fail("Você não está nesta sala.");
-    if(m.paid_at)fail("Você já pagou a sua parte: fale com o capitão ou com a organização.");
+    if(m.paid_at&&r.captain_id!==String(me))fail("Você já pagou a sua parte: fale com o capitão ou com a organização.");
     if(r.captain_id===String(me)){
-      if(anyPaid(r.id))fail("Alguém já pagou: a sala não pode ser desfeita pelo site.");
+      // Com pagamento: desfaz e devolve cada parte para a carteira de quem pagou (rodada 19 Dez 2026: a sala travava).
+      if(anyPaid(r.id)){refundRoom(r.id,"o capitão desfez a sala");store.run("UPDATE squad_members SET paid_at=NULL WHERE room_id=?",r.id);}
       store.run("UPDATE squad_rooms SET status='cancelled' WHERE id=?",r.id);
       store.run("UPDATE squad_invites SET status='cancelled' WHERE room_id=? AND (status='pending' OR (status='expired' AND in_chat=1))",r.id);
       return {status:"cancelled"};
     }
     store.run("DELETE FROM squad_members WHERE room_id=? AND discord_id=?",r.id,String(me));
+    resetCustom(r);
     return {status:"left"};
   });
 }
@@ -357,8 +384,19 @@ function kick(me,roomId,other){
     if(!m)fail("Jogador não está na sala.");
     if(m.paid_at)fail("Este jogador já pagou e não pode ser removido pelo site.");
     store.run("DELETE FROM squad_members WHERE room_id=? AND discord_id=?",r.id,String(other));
+    // Quem o capitão tirou não volta sozinho pelo código da sala (rodada 19 Dez 2026); só se ele convidar de novo.
+    store.audit("squad.kicked",r.id,String(other),JSON.stringify({by:String(me)}));
+    resetCustom(r);
     return {status:"removed"};
   });
+}
+/** Valores livres valem só para quem os combinou: saiu alguém, volta a dividir igual (rodada 19 Dez 2026: o capitão
+ * combinava R$ 0,01 para ele e R$ 9,99 para um "laranja", tirava o laranja e confirmava o time pagando 1 centavo). */
+function resetCustom(r){
+  if(r.pay_mode!=="custom")return;
+  if(anyPaid(r.id))return;
+  store.run("UPDATE squad_rooms SET pay_mode='equal' WHERE id=?",r.id);
+  store.run("UPDATE squad_members SET pay_cents=0 WHERE room_id=? AND paid_at IS NULL",r.id);
 }
 function rename(me,roomId,name){
   const r=room(roomId);
@@ -548,6 +586,21 @@ function adminConfirm(roomId,actor){
     }
   });
 }
+/**
+ * Nomes da escalação sempre válidos e diferentes (rodada de testes, 19 Dez 2026): dois "Gabriel" ou um nome de 1 letra
+ * travavam a inscrição em "Jogadores repetidos" / "Nome deve ter entre 2 e 40", com o dinheiro de quem pagou preso.
+ */
+function nomesUnicos(lista){
+  const usados=new Set();
+  return lista.map(({id,nome})=>{
+    let n=String(nome||"").normalize("NFKC").replace(/[,\r\n\u0000-\u001f\u007f]+/g," ").replace(/\s+/g," ").trim().slice(0,34);
+    if(n.length<2)n=(n||"Jogador")+" #"+String(id).slice(-4);
+    let final=n,i=2;
+    while(usados.has(final.toLocaleLowerCase("pt-BR")))final=n.slice(0,34)+" ("+(i++)+")";
+    usados.add(final.toLocaleLowerCase("pt-BR"));
+    return final;
+  });
+}
 function tryConfirm(roomId,force=false){
   const r=room(roomId);
   const t=store.tournament(r.tournament_id);
@@ -556,7 +609,10 @@ function tryConfirm(roomId,force=false){
   const tits=members(r.id).filter(m=>!m.reserve);
   if(!tits.length)fail("A sala não tem jogadores.");
   if(!force&&Number(t.fee_cents)>0&&tits.some(m=>(owed.get(m.discord_id)||0)>0&&!m.paid_at))return {confirmed:false};
-  const names=tits.map(m=>social.displayName(m.discord_id,t.game_id).replace(/[,\r\n]+/g," ").slice(0,40));
+  // As partes somadas precisam fechar a inscrição inteira (valores livres não confirmam time com menos).
+  if(!force&&Number(t.fee_cents)>0&&tits.reduce((a,m)=>a+(Number(owed.get(m.discord_id))||0),0)<Number(t.fee_cents))return {confirmed:false};
+  if(!force&&Number(t.fee_cents)>0&&!config.simulatedPayments&&Number(store.row("SELECT COALESCE(SUM(amount_cents),0) v FROM squad_payments WHERE room_id=? AND status='approved'",r.id).v)<Number(t.fee_cents))return {confirmed:false};
+  const names=nomesUnicos(tits.map(m=>({id:m.discord_id,nome:social.displayName(m.discord_id,t.game_id)})));
   const captainIndex=tits.findIndex(m=>m.discord_id===r.captain_id);
   const ordered=[tits[captainIndex],...tits.filter((_,i)=>i!==captainIndex)];
   const roster=[names[captainIndex],...names.filter((_,i)=>i!==captainIndex)];
@@ -705,7 +761,13 @@ function sendChat(me,roomId,text,now=Date.now()){
   if(body.length>CHAT_MAX)fail("Mensagem muito longa (máximo "+CHAT_MAX+" caracteres).");
   const last=store.row("SELECT created_at FROM squad_messages WHERE room_id=? AND discord_id=? ORDER BY id DESC LIMIT 1",r.id,String(me));
   if(last&&now-Number(last.created_at)<700)fail("Calma: espere um instante para mandar outra.",429);
-  store.run("INSERT INTO squad_messages(room_id,discord_id,body,created_at) VALUES(?,?,?,?)",r.id,String(me),body,now);
+  // As mesmas regras do chat geral (rodada de testes, 19 Dez 2026): silenciado não fala, link só dos sites
+  // conhecidos, palavrão vira asterisco e no máximo 30 mensagens por minuto.
+  if(social.mutedUntil(me,now))fail("Você está silenciado no chat pela moderação.",403);
+  try{social.checkLinks(body);}catch(error){fail(String(error&&error.message||"Link não permitido."));}
+  const porMinuto=store.row("SELECT COUNT(*) n FROM squad_messages WHERE discord_id=? AND created_at>?",String(me),now-60000).n;
+  if(porMinuto>=30)fail("Muitas mensagens seguidas. Espere um minuto.",429);
+  store.run("INSERT INTO squad_messages(room_id,discord_id,body,created_at) VALUES(?,?,?,?)",r.id,String(me),social.maskWords(body),now);
   return {ok:true};
 }
 
@@ -807,7 +869,16 @@ function view(me,roomId,session=null,now=Date.now()){
     }
   }
   const paidCents=tits.reduce((s,m)=>s+(m.paid_at?(owed.get(m.discord_id)||0):0),0);
-  return {
+  // Código do anti-cheat do time (dono, 19 Dez 2026): só para quem está no time inscrito, num campeonato do CRIAR
+  // com o anti-cheat ligado. Todos do time veem o mesmo; a tela mostra borrado, só com o botão de copiar.
+  let anticheat=null;
+  if(mine&&r.status==="confirmed"&&t.status!=="cancelled")try{
+    const cj=store.row("SELECT owner_id,anticheat,sala_id FROM campeonato_jogador WHERE tournament_id=?",t.id);
+    const sala=cj&&require("./painel-campeonato").salaDe(cj.owner_id,cj);
+    const code=sala?require("./hidra-painel").codigoDoTime(sala,r.id,now):null;
+    if(code)anticheat={code};
+  }catch(error){console.error("[SALA] código do anti-cheat:",String(error&&error.message||error).slice(0,160));}
+  return {anticheat,
     room:{id:r.id,name:r.name,code:r.code,status:r.status==="open"&&t&&t.status!=="open"?"locked":r.status,captain_id:r.captain_id,prize_mode:r.prize_mode,owner_pct:r.owner_pct,pay_mode:r.pay_mode,registration_id:r.registration_id},
     tournament:{id:t.id,title:t.title,starts_at:t.starts_at,game_id:t.game_id,fee_cents:Number(t.fee_cents)||0,format:t.format||"quedas",
       titulares:n,reserve:hasReserve(t),prize_first:t.prize_first,prize_cents:prizeCents(t),status:t.status},
@@ -876,5 +947,5 @@ function roomsForTournament(tournamentId){
   return store.all("SELECT * FROM squad_rooms WHERE tournament_id=? AND status='open' ORDER BY id",Number(tournamentId));
 }
 
-module.exports={guildTeamsFor,createFromGuildTeam,payWithWallet,payWithPix,refundRoom,checkIn,checkinState,sweepNoShows,sendChat,CHECKIN_OPEN_MS,CHECKIN_CLOSE_MS,adminRefuse,cancelRegistration,cancelWindow,CANCEL_MS,chatInviteView,expireInvites,INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
+module.exports={tryConfirm,nomesUnicos,guildTeamsFor,createFromGuildTeam,payWithWallet,payWithPix,refundRoom,checkIn,checkinState,sweepNoShows,sendChat,CHECKIN_OPEN_MS,CHECKIN_CLOSE_MS,adminRefuse,cancelRegistration,cancelWindow,CANCEL_MS,chatInviteView,expireInvites,INVITE_MS,COOLDOWN_MS,adminConfirm,createRoom,createFromSaved,savedTeam,joinByCode,invite,pendingInvites,respond,leave,kick,rename,
   setPrize,setPayMode,pay,confirmFree,view,hidraCode,cupStarted,invitables,activeRoomFor,room,roomsForTournament,expireInvites,prizeCents};

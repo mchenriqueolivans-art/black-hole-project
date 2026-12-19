@@ -231,6 +231,10 @@ test("mata-mata: marcar vencedores na chave; a final decidida encerra e libera c
   assert.equal(PC.temAtivo(s.id),true);
   const final=B.build(id).rounds[1].matches[0];
   r=await acao(s,{acao:"camp-vencedor",id:String(id),aba:"chave",rodada:"2",jogo:"0",vencedor:String(final.b.reg)});
+  assert.match(msg(r).erro,/Conferi o vencedor/,"a final só decide com a confirmação");
+  assert.equal(PC.temAtivo(s.id),true);
+  assert.match(await (await get("/hidra/controle?aba=chave",s)).text(),/Decidir a final/);
+  r=await acao(s,{acao:"camp-vencedor",id:String(id),aba:"chave",rodada:"2",jogo:"0",vencedor:String(final.b.reg),ack:"yes"});
   assert.match(msg(r).ok,/é o campeão/);
   assert.equal(PC.temAtivo(s.id),false,"final decidida: campeonato encerrado");
   const html=await (await get("/hidra/controle?aba=chave",s)).text();
@@ -251,6 +255,18 @@ test("anti-cheat: com o plano, um campeonato criado sem ele liga o anti-cheat pe
   assert.equal(row.anticheat,1);assert.ok(row.sala_id);
   html=await (await get("/hidra/controle?aba=ao-vivo",s)).text();
   assert.match(html,/Gerar código/);
+  // Rodada de testes (19 Dez 2026): criar/encerrar sala por fora não trava o anti-cheat do campeonato.
+  let x=await post("/hidra/controle/acao",{acao:"encerrar",aba:"ao-vivo"},s);
+  assert.match(msg(x).erro,/é do seu campeonato/);
+  x=await post("/hidra/controle/acao",{acao:"criar",aba:"ao-vivo",nome:"Outra sala"},s);
+  assert.match(msg(x).erro,/é do seu campeonato/);
+  require("../src/hidra-painel").criarSala(s.id,"Sala avulsa antiga");
+  assert.ok(PC.salaDe(s.id,PC.atual(s.id)),"a sala do campeonato continua aberta");
+  // Se a sala fechou mesmo assim, ligar de novo cria outra.
+  store.run("UPDATE hidra_controle_salas SET encerrada_em=1 WHERE id=?",row.sala_id);
+  x=await acao(s,{acao:"camp-anticheat",id:String(id),aba:"resumo"});
+  assert.match(msg(x).ok,/Anti-cheat ligado/);
+  assert.notEqual(store.row("SELECT sala_id FROM campeonato_jogador WHERE tournament_id=?",id).sala_id,row.sala_id);
 });
 
 test("revisão: aviso falso por link não aparece; o prazo de 48 h conta do primeiro pódio; abates por jogador ficam",async()=>{
@@ -297,12 +313,15 @@ test("revisão: campeonato novo não herda a sala de anti-cheat do antigo; crono
   assert.match(msg(r).ok,/Anti-cheat ligado/);
   assert.notEqual(store.row("SELECT sala_id FROM campeonato_jogador WHERE tournament_id=?",id2).sala_id,sala1);
   C.publicar(s.id,id2);
-  const novo=futuro(6);
+  // Queda 1 depois da Queda 2: recusado (as quedas ficam em ordem; rodada 19 Dez 2026).
+  r=await acao(s,{acao:"camp-cronograma",id:String(id2),aba:"cronograma",when_1:futuro(30)});
+  assert.match(msg(r).erro,/em ordem/);
+  const novo=futuro(2);
   r=await acao(s,{acao:"camp-cronograma",id:String(id2),aba:"cronograma",when_1:novo});
   assert.equal(msg(r).ok,"Cronograma salvo.");
   assert.equal(new Date(Date.parse(store.tournament(id2).starts_at)-3*3600000).toISOString().slice(0,16),novo,"o início acompanha a Queda 1");
   r=await acao(s,{acao:"camp-cronograma",id:String(id2),aba:"cronograma",when_1:"2020-01-01T10:00"});
-  assert.match(msg(r).erro,/precisa ficar no futuro/);
+  assert.match(msg(r).erro,/ainda não passaram|precisa ficar no futuro/);
 });
 
 test("pagamentos: caixa = inscrições + Pix do bolso; liberar cada prêmio no saldo; resultado trava; sobra para o organizador",async()=>{
@@ -454,6 +473,11 @@ test("início: reabrir inscrições com data nova, cancelar queda para refazer, 
   r=await acao(s,{acao:"camp-apagar",id:String(id),aba:"resumo",confirma:"APAGAR"});
   assert.equal(msg(r).ok,"","apagar de novo não faz nada");
   assert.equal(referrals.balance(s.id).available,antes+100,"a taxa volta uma vez só");
+  // Apagado no painel some do site (dono, 19 Dez 2026).
+  assert.equal((await get("/torneio/"+id)).status,404,"a página do campeonato some");
+  assert.equal((await get("/criar/meu/"+id,s)).status,404,"a prévia do organizador some");
+  const criarHtml=await (await get("/criar",s)).text();
+  assert.doesNotMatch(criarHtml,new RegExp("/criar/meu/"+id+"\""),"sai da lista Seus campeonatos");
 });
 
 test("pagamentos: Pix do bolso estornado sai do caixa; apagar devolve o Pix do bolso ao organizador",async()=>{
@@ -579,4 +603,54 @@ test("forma de pagar não escolhida: o painel marca o redirecionamento e Pagamen
   assert.match(msg(r).ok,/Forma de pagar/);
   html=await (await get("/hidra/controle?aba=resumo",s)).text();
   assert.doesNotMatch(html,/data-pc-forma=/,"escolheu: não redireciona mais");
+});
+
+test("prévia do rascunho: PUBLICAR e CANCELAR CAMPEONATO; cancelar só no rascunho",async()=>{
+  const s=signIn("2222222222222228873","Rui Previa");
+  const id=await criar(s,{title:"Copa Previa"});
+  let html=await (await get("/criar/meu/"+id,s)).text();
+  assert.match(html,/PUBLICAR CAMPEONATO/);assert.match(html,/CANCELAR CAMPEONATO/);assert.match(html,/Cronograma/);
+  let r=await post("/criar/cancelar",{id:String(id),confirma:"APAGAR"},s);
+  assert.equal(r.status,200);assert.match(await r.text(),/Campeonato cancelado/);
+  assert.equal(store.tournament(id).status,"cancelled");
+  const id2=await criar(s,{title:"Copa Previa 2"});
+  C.publicar(s.id,id2);
+  r=await post("/criar/cancelar",{id:String(id2),confirma:"APAGAR"},s);
+  assert.equal(r.status,422);assert.match(await r.text(),/enquanto o campeonato é rascunho/);
+  assert.equal(store.tournament(id2).status,"open");
+});
+
+test("código do anti-cheat por time: o mesmo para o time todo, só do time, só deste campeonato",async()=>{
+  const s=signIn("2222222222222228815","Org Codigo Time");
+  const o=licensing.createOrder(s.id,"hidra-controle-7-dias");licensing.confirmOrderPayment(o.id,"teste-ct-"+o.id);
+  const id=await criar(s,{title:"Copa Código do Time"});
+  let r=await acao(s,{acao:"camp-anticheat",id:String(id),aba:"resumo"});
+  assert.match(msg(r).ok,/Anti-cheat ligado/);
+  const P=require("../src/hidra-painel"),Q=require("../src/squads");
+  const cj=store.row("SELECT sala_id FROM campeonato_jogador WHERE tournament_id=?",id);
+  const sala=store.row("SELECT * FROM hidra_controle_salas WHERE id=?",cj.sala_id);
+  const sala1=(nome,cap,amigo,st="confirmed")=>{
+    const rid=store.run("INSERT INTO squad_rooms(tournament_id,captain_id,name,code,status) VALUES(?,?,?,?,?)",id,cap,nome,"T"+nome.toUpperCase().slice(0,7),st).lastInsertRowid;
+    store.run("INSERT INTO squad_members(room_id,discord_id,slot) VALUES(?,?,1),(?,?,2)",rid,cap,rid,amigo);
+    return Number(rid);
+  };
+  const ids=["5811111111111111101","5811111111111111102","5811111111111111103","5811111111111111104"];
+  ids.forEach((x,i)=>signIn(x,"Jogador "+i));
+  const ra=sala1("Alfa",ids[0],ids[1]),rb=sala1("Bravo",ids[2],ids[3]);
+  const ca=P.codigoDoTime(sala,ra),cb=P.codigoDoTime(sala,rb);
+  assert.match(ca,/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal(P.codigoDoTime(sala,ra),ca,"sempre o mesmo para o time");
+  assert.notEqual(ca,cb,"cada time tem o seu");
+  // A sala de espera manda o código para quem é do time; quem é de fora não vê.
+  assert.equal(Q.view(ids[1],ra).anticheat.code,ca);
+  assert.equal(Q.view(ids[0],ra).anticheat.code,ca);
+  // Usar: os dois do time entram, cada um com o próprio código de conectar; outro time não usa o código.
+  const u1=await P.resgatarCodigo(ids[0],ca),u2=await P.resgatarCodigo(ids[1],ca.replace("-",""));
+  assert.ok(u1.parear&&u2.parear&&u1.parear!==u2.parear);
+  await assert.rejects(P.resgatarCodigo(ids[2],ca),/outro time/);
+  assert.equal(store.row("SELECT COUNT(*) n FROM hidra_controle_membros WHERE sala_id=?",sala.id).n,2);
+  // O dono do campeonato não está no time: não usa. Sala do anti-cheat encerrada: o código para de valer.
+  await assert.rejects(P.resgatarCodigo(s.id,ca),/outro time/);
+  store.run("UPDATE hidra_controle_salas SET encerrada_em=1 WHERE id=?",sala.id);
+  await assert.rejects(P.resgatarCodigo(ids[0],ca),/encerrado/);
 });

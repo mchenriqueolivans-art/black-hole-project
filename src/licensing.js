@@ -158,6 +158,9 @@ function revokeForOrder(orderId,reason="refund"){
     store.run("UPDATE orders SET status='refunded' WHERE id=?",o.id);
     // Pago com a carteira: o estorno devolve o valor ao saldo (dono, 2026-12-03).
     store.run("UPDATE wallet_spends SET reverted_at=CURRENT_TIMESTAMP WHERE order_id=? AND reverted_at IS NULL",o.id);
+    // Taxa de criação já devolvida na carteira (campeonato apagado) e o Pix dela estornado: a devolução sai (19 Dez 2026).
+    store.run(`UPDATE camp_dinheiro SET reverted_at=CURRENT_TIMESTAMP WHERE kind='taxa' AND reverted_at IS NULL
+      AND tournament_id IN (SELECT tournament_id FROM campeonato_jogador WHERE order_id=?)`,o.id);
     const changed=store.run("UPDATE license_codes SET status='revoked' WHERE order_id=? AND status!='revoked'",o.id).changes;
     if(changed) store.audit("license.revoked",o.id,"system",String(reason).slice(0,80));
     return changed>0;

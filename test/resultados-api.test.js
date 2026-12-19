@@ -89,18 +89,18 @@ test("publica sozinho, idempotente, recusa erro e fora de ordem",async()=>{
   assert.equal(r.status,422);assert.equal((await r.clone().json()).erro,"dados");
   // JSON quebrado.
   assert.equal((await post(ffKey.token,null,"{oops")).status,400);
-  // Certo: publica.
-  r=await post(ffKey.token,body("envio-q1-ok",1));
+  // Certo: publica. É o MESMO envio recusado antes de iniciar (o manual manda esperar e reenviar; rodada 19 Dez 2026).
+  r=await post(ffKey.token,body("envio-antes-1",1));
   const j=await r.json();
   assert.equal(r.status,200,JSON.stringify(j));assert.equal(j.publicado,true);
   assert.deepEqual(store.officialState(t.id).rounds.map(x=>x.round_no),[1],"queda 1 publicada");
   const m=store.row("SELECT kills,placement FROM matches WHERE tournament_id=? AND registration_id=? AND round_no=1",t.id,teamA.id);
   assert.equal(m.kills,7);assert.equal(m.placement,1);
   // Mesmo envio de novo: mesmo recibo, nada muda.
-  r=await post(ffKey.token,body("envio-q1-ok",1));
+  r=await post(ffKey.token,body("envio-antes-1",1));
   assert.equal(r.status,200);assert.equal((await r.json()).repetido,true);
   // Mesmo id, outro conteúdo: 409.
-  r=await post(ffKey.token,body("envio-q1-ok",1,{extra:1}));
+  r=await post(ffKey.token,body("envio-antes-1",1,{extra:1}));
   assert.equal(r.status,409);
   // Queda já publicada não muda pela API.
   r=await post(ffKey.token,body("envio-q1-de-novo",1));

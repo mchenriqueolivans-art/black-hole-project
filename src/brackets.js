@@ -18,7 +18,26 @@ function teams(tid){
     const rows=store.all("SELECT id,team_name,captain_discord_id FROM registrations WHERE tournament_id=? AND status='confirmed'",Number(tid));
     return ids.map(id=>rows.find(r=>r.id===id)).filter(Boolean);
   }
-  return store.all("SELECT id,team_name,captain_discord_id FROM registrations WHERE tournament_id=? AND status='confirmed' ORDER BY id",Number(tid));
+  // Chave congelada no início (rodada de testes, 19 Dez 2026): um time que sai ou entra depois de começar remontava a
+  // chave inteira (resultados sumiam e os confrontos mudavam). Depois de começar, a ordem é a gravada; quem não está
+  // mais confirmado continua no lugar e perde por W.O.
+  sementes();
+  const fixas=store.all("SELECT registration_id id FROM bracket_seeds WHERE tournament_id=? ORDER BY seed",Number(tid));
+  if(fixas.length){
+    const rows=new Map(store.all("SELECT id,team_name,captain_discord_id,status FROM registrations WHERE tournament_id=?",Number(tid)).map(r=>[r.id,r]));
+    return fixas.map(x=>rows.get(x.id)).filter(Boolean).map(r=>({...r,wo:r.status!=="confirmed"}));
+  }
+  const list=store.all("SELECT id,team_name,captain_discord_id FROM registrations WHERE tournament_id=? AND status='confirmed' ORDER BY id",Number(tid));
+  if(t&&t.status==="closed"&&list.length){
+    store.tx(()=>{list.forEach((r,i)=>store.run("INSERT OR IGNORE INTO bracket_seeds(tournament_id,seed,registration_id) VALUES(?,?,?)",Number(tid),i+1,r.id));});
+  }
+  return list;
+}
+let tabela=false;
+function sementes(){
+  if(tabela)return;
+  store.db.exec("CREATE TABLE IF NOT EXISTS bracket_seeds(tournament_id INTEGER NOT NULL,seed INTEGER NOT NULL,registration_id INTEGER NOT NULL,PRIMARY KEY(tournament_id,seed))");
+  tabela=true;
 }
 function seedOrder(size){
   // 1 contra o último, 2 contra o penúltimo... distribuído para os melhores só se cruzarem no fim.
@@ -34,8 +53,8 @@ function build(tid){
   const list=teams(tid);
   const size=Math.max(2,2**Math.ceil(Math.log2(Math.max(2,list.length))));
   const bySeed=new Map(list.map((t,i)=>[i+1,t]));
-  const saved=new Map(store.all("SELECT round,slot,winner_reg FROM bracket_matches WHERE tournament_id=?",Number(tid)).map(m=>[m.round+":"+m.slot,m.winner_reg]));
-  const team=id=>{const t=list.find(x=>x.id===id);return t?{reg:t.id,name:t.team_name,captain:t.captain_discord_id}:null;};
+  const saved=new Map(store.all("SELECT round,slot,a_reg,b_reg,winner_reg FROM bracket_matches WHERE tournament_id=?",Number(tid)).map(m=>[m.round+":"+m.slot,m]));
+  const team=id=>{const t=list.find(x=>x.id===id);return t?{reg:t.id,name:t.team_name,captain:t.captain_discord_id,...(t.wo?{wo:true}:{})}:null;};
   const rounds=[];
   const seeds=seedOrder(size);
   let current=[];
@@ -48,8 +67,14 @@ function build(tid){
     for(let s=0;s<current.length;s++){
       const m=current[s];
       m.round=r;m.slot=s;
-      const stored=saved.get(r+":"+s);
-      if(stored&&((m.a&&m.a.reg===stored)||(m.b&&m.b.reg===stored)))m.winner=stored;
+      const row=saved.get(r+":"+s),stored=row&&row.winner_reg;
+      // O resultado gravado só vale para o MESMO confronto (sem "fantasma" de um jogo que mudou; rodada 19 Dez 2026).
+      const mesmoPar=row&&(row.a_reg==null||(m.a&&m.b&&[row.a_reg,row.b_reg].sort().join()===[m.a.reg,m.b.reg].sort().join()));
+      if(stored&&mesmoPar&&((m.a&&m.a.reg===stored)||(m.b&&m.b.reg===stored)))m.winner=stored;
+      else if(m.a&&m.b&&Boolean(m.a.wo)!==Boolean(m.b.wo)){   // saiu depois de começar: perde por W.O.
+        m.winner=m.a.wo?m.b.reg:m.a.reg;m.wo=true;
+        if(current.length>1)m.bye=true;                      // na final o campeão vale (a final teve os dois times)
+      }
       else if(m.a&&!m.b&&r===1)m.winner=m.a.reg,m.bye=true;
       else if(m.b&&!m.a&&r===1)m.winner=m.b.reg,m.bye=true;
       else m.winner=null;
@@ -79,13 +104,19 @@ function setWinner(tid,round,slot,regId,actor){
       ON CONFLICT(tournament_id,round,slot) DO UPDATE SET a_reg=excluded.a_reg,b_reg=excluded.b_reg,winner_reg=excluded.winner_reg,decided_by=excluded.decided_by,decided_at=excluded.decided_at`,
       Number(tid),m.round,m.slot,m.a.reg,m.b.reg,reg,String(actor||""));
     // Trocar o vencedor apaga os jogos seguintes que dependiam do resultado antigo.
-    if(m.winner&&m.winner!==reg)store.run("DELETE FROM bracket_matches WHERE tournament_id=? AND round>? AND (a_reg=? OR b_reg=?)",Number(tid),m.round,m.winner,m.winner);
+    if(m.winner&&m.winner!==reg)apagarCaminho(tid,m.round,m.slot);
     store.audit("bracket.winner",Number(tid),String(actor||""),`${m.round}:${m.slot}:${reg}`);
     return build(tid);
   });
 }
+/** Apaga só os jogos que dependiam deste: a mesma posição subindo a chave (o outro lado da chave fica). */
+function apagarCaminho(tid,round,slot){
+  let s=Number(slot);
+  for(let r=Number(round)+1;r<=12;r++){s=Math.floor(s/2);store.run("DELETE FROM bracket_matches WHERE tournament_id=? AND round=? AND slot=?",Number(tid),r,s);}
+}
 function clearWinner(tid,round,slot,actor){
-  store.run("DELETE FROM bracket_matches WHERE tournament_id=? AND round>=? AND (round>? OR slot=?)",Number(tid),Number(round),Number(round),Number(slot));
+  store.run("DELETE FROM bracket_matches WHERE tournament_id=? AND round=? AND slot=?",Number(tid),Number(round),Number(slot));
+  apagarCaminho(tid,round,slot);
   store.audit("bracket.cleared",Number(tid),String(actor||""),`${round}:${slot}`);
   return build(tid);
 }

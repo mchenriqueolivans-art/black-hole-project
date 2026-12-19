@@ -78,8 +78,12 @@
 .pc-pts-in::placeholder{color:#c9b6ff;opacity:1}
 .pc-pts-in.is-manual{border-color:var(--pc-gold);color:#f6dc93}
 .pc-cronos tr.is-lock td{opacity:.6}
-/* Recusar dentro da tabela: abre embaixo, no fluxo (o rolar da tabela cortava a caixa flutuante). */
-.pc-times .hc-ban form{position:static;width:auto;min-width:240px;margin-top:8px;box-shadow:none}
+/* Recusar na aba Times (rodada de testes, 19 Dez 2026): abria dentro da linha e desmontava a tabela. Agora é um
+   painel no meio da tela, por cima, e a tabela não mexe. */
+.pc-times .hc-ban form{position:fixed;left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(360px,92vw);z-index:120;box-shadow:0 0 0 100vmax rgba(0,0,0,.6),0 24px 60px #000}
+.pc-times table{table-layout:fixed}
+.pc-switch svg{flex:none;width:14px;height:14px}
+.hc-stat b{white-space:nowrap;font-size:clamp(1.1rem,1.4vw,1.6rem)}
 .pc-cronos .hc-input{width:100%;box-sizing:border-box}
 /* Configurar */
 .pc-field{display:grid;gap:6px;font-size:.8rem;font-weight:800;color:var(--hc-dim);margin-bottom:14px}
@@ -307,3 +311,10 @@ body:has(.pp-sheet.is-open) .bh-chat-bubble,body:has(.pp-sheet:target) .bh-chat-
 .hc-main .pp-forma a{background:#16a34a;color:#fff;text-shadow:0 1px 2px #0006;box-shadow:0 0 12px #22c55e66}
 .hc-main .pp-forma a:hover{background:#15803d;color:#fff;box-shadow:0 0 18px #3ddc84aa}
 /* Gira sempre, mesmo com as animações do Windows desligadas (pedido do dono): é só a borda, sem movimento de tela. */
+/* Final da chave: escolhe o time + Conferi (rodada 19 Dez 2026). */
+.pc-match.is-final{border-color:rgba(246,220,147,.45)}
+.pc-final-pick{display:grid;gap:4px}
+.pc-final-pick .pc-team{display:flex;gap:8px;align-items:center}
+.pc-final-pick input{accent-color:#e7b94c}
+.pc-final-f .pc-check{font-size:.8rem;margin:8px 0}
+.pc-final-f .hc-btn{width:100%}

@@ -18,6 +18,13 @@ function salaAtiva(userId,now=Date.now()){
     try{acabou=Boolean(require("./brackets").build(x.tid).champion);}catch(_){acabou=false;}
     if(!acabou)return {roomId:Number(x.room_id),tournamentId:Number(x.tid),titulo:String(x.title||"")};
   }
+  // Organizador (dono, 18 Dez 2026): publicou o campeonato, o troféu aparece para ele também. A sala dele é a do
+  // campeonato inteiro: os times que entram, os que já confirmaram e as vagas livres.
+  try{
+    const PC=require("./painel-campeonato");
+    const t=require("./criar-campeonato").meus(userId).find(x=>(x.status==="open"||x.status==="closed")&&!PC.encerrado(x));
+    if(t)return {organizador:true,tournamentId:Number(t.id),titulo:String(t.title||"")};
+  }catch(_){}
   return null;
 }
 module.exports={salaAtiva,DIAS};

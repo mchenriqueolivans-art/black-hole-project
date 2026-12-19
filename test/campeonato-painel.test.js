@@ -160,3 +160,26 @@ test("troféu do launcher: campeonato começado com o time confirmado abre a cha
   assert.match(site,/href="\/sala\/\d+">Minha sala/);
   assert.ok(!gate.doApp({headers:{cookie:"bh_app=123."+crypto.randomBytes(32).toString("base64url")}}),"cookie falso não vale");
 });
+
+test("organizador (dono, 18 Dez 2026): publicou, o troféu aparece e a sala mostra os times e as vagas livres",async()=>{
+  const dono="8700000000000000011",cap="8700000000000000012";
+  for(const id of [dono,cap])community.syncDiscordProfile({id,username:"u"+id.slice(-2),global_name:"Jogador "+id.slice(-2)});
+  const t=store.createTournament({guildId:config.guildId,gameId:"free-fire",ownerId:dono,title:"Copa do Organizador",startsAt:new Date(Date.now()+86400000).toISOString(),
+    mode:"squad",teamSize:2,capacity:4,feeCents:0,rounds:3});
+  store.run("INSERT INTO campeonato_jogador(tournament_id,owner_id,order_id,criado_em) VALUES(?,?,?,?)",t.id,dono,"teste-org-"+t.id,Date.now());
+  const sa=require("../src/sala-ativa");
+  assert.equal(sa.salaAtiva(dono),null,"rascunho ainda não tem sala");
+  store.updateStatus(t.id,"open",dono);
+  assert.deepEqual(sa.salaAtiva(dono),{organizador:true,tournamentId:t.id,titulo:"Copa do Organizador"});
+  squads.createRoom(cap,t.id,"Void Squad");
+  const s=community.newSession(dono,false);
+  const resumo=await (await fetch(base+"/conta/resumo.json",{headers:{Cookie:"winnerscup_session="+s.token}})).json();
+  assert.equal(resumo.sala.url,"/launcher/sala");
+  const r=await fetch(base+"/launcher/sala",{redirect:"manual",headers:{Cookie:"winnerscup_session="+s.token+"; bh_app="+gate._test.marcaApp(),"sec-fetch-mode":"navigate"}});
+  assert.equal(r.status,200);
+  const html=await r.text();
+  assert.match(html,/Sala de espera · você organiza/);
+  assert.match(html,/Void Squad/);assert.match(html,/Montando o time/);
+  assert.equal((html.match(/is-free/g)||[]).length,3,"4 vagas, 1 time montando, 3 livres");
+  assert.match(html,/\/torneio\/\d+" readonly/);
+});

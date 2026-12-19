@@ -311,7 +311,7 @@
       if(lobby){var rd=el("span","bh-lob-ready","Pronto");card.appendChild(rd);}
       card.appendChild(el("b","bh-sala-slot-name",m.name));
       var tags=el("span","bh-sala-tags");if(!lobby)tags.appendChild(tag("✓ Aceitou","ok"));
-      if(!s.reserve&&data.tournament.fee_cents>0&&data.room.prize_mode)tags.appendChild(m.paid?tag("✓ Pagou","ok"):tag("⏳ "+money(m.owes),"wait"));
+      if(!s.reserve&&data.tournament.fee_cents>0&&data.room.prize_mode&&data.room.status!=="confirmed")tags.appendChild(m.paid?tag("✓ Pagou","ok"):tag("⏳ "+money(m.owes),"wait"));
       // Confirmar presença (dono, 2026-12-10): com a janela aberta, cada titular mostra se já confirmou.
       if(!s.reserve&&data.checkin&&data.checkin.phase!=="soon")tags.appendChild(m.checkin||data.checkin.phase==="done"?tag("✓ Presente","ok"):tag("Falta confirmar","wait"));
       // Campeonato começou: selo do Hidra AC em cada jogador (ligado / desligado), para o time ver quem falta.
@@ -408,6 +408,21 @@
       var missing=data.slots.filter(function(s){return !s.reserve&&s.member&&!s.member.paid&&s.member.owes>0;}).map(function(s){return s.member.name;});
       q.appendChild(el("span","bh-sala-muted",data.room.status==="confirmed"?"Inscrição completa ✓":missing.length?"Falta: "+missing.join(", "):"Tudo pago"));
     }
+    // Código do anti-cheat do time (dono, 19 Dez 2026): um cantinho na caixa da inscrição. Borrado, só com o botão
+    // de copiar; todos do time veem o mesmo. Vale só para este campeonato.
+    if(data.anticheat&&data.anticheat.code){
+      var ac=el("div","bh-sala-ac");
+      ac.appendChild(el("span","bh-sala-ac-k","Código do anti-cheat"));
+      var cod=el("span","bh-sala-ac-code",data.anticheat.code);cod.setAttribute("aria-hidden","true");ac.appendChild(cod);
+      var cp=el("button","bh-sala-ac-copy","Copiar");cp.type="button";cp.title="Copia o código do anti-cheat deste campeonato. Cole no launcher BLACK HOLE.";
+      cp.addEventListener("click",function(){
+        var code=data.anticheat&&data.anticheat.code;if(!code)return;
+        if(!navigator.clipboard||!navigator.clipboard.writeText){toast("Seu navegador não deixou copiar.",true);return;}
+        navigator.clipboard.writeText(code).then(function(){cp.textContent="Copiado!";toast("Código do anti-cheat copiado. Cole no launcher BLACK HOLE, na página do Hidra AC.");setTimeout(function(){cp.textContent="Copiar";},3000);},
+          function(){toast("Seu navegador não deixou copiar.",true);});
+      });
+      ac.appendChild(cp);q.appendChild(ac);
+    }
     box.appendChild(q);
     // O que aconteceu
     var f=boxEl("O que aconteceu");
@@ -457,11 +472,12 @@
     // abre no meio da tela (renderBanner).
     if(data.room.status!=="open")return;
     var cap=data.me.captain;
-    if(cap&&data.paid_cents>0)return;
     if(!cap&&data.me.paid)return;
     var a=el("button","bh-sala-link is-danger",cap?"Excluir time":"Sair da sala");a.type="button";
+    // Com pagamento começado o capitão ainda desfaz o time: cada parte paga volta para a carteira (rodada 19 Dez 2026).
+    var devolve=cap&&data.paid_cents>0?" O que já foi pago volta para a carteira de cada um.":"";
     a.addEventListener("click",function(){
-      ask(cap?"Todos saem e os convites são cancelados.":"Você sai do time e libera a vaga.",{title:cap?"Excluir o time?":"Sair da sala?",ok:cap?"Excluir time":"Sair",cancel:"Voltar"}).then(function(yes){if(!yes)return;
+      ask(cap?"Todos saem e os convites são cancelados."+devolve:"Você sai do time e libera a vaga.",{title:cap?"Excluir o time?":"Sair da sala?",ok:cap?"Excluir time":"Sair",cancel:"Voltar"}).then(function(yes){if(!yes)return;
       api("POST","/api/salas/"+roomId+"/sair").then(function(){location.href="/jogo/"+game;}).catch(fail);});
     });
     f.appendChild(a);

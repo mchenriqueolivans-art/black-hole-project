@@ -25,6 +25,15 @@ const ico=(k,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="n
 const hidden=(session)=>`<input type="hidden" name="csrf" value="${h(session.csrf)}">`;
 
 /** Prompt pronto para o jogador colar na IA (ou ler): usa a API de resultados da BLACK HOLE (a mesma dos campeonatos oficiais). */
+/** Situação do campeonato em português (nunca a palavra do banco, em inglês). */
+function statusPt(t){
+  const st=String(t&&t.status||"");
+  if(st==="draft")return "Rascunho";
+  if(st==="open")return "Inscrições abertas";
+  if(st==="cancelled")return "Cancelado";
+  let fim=false;try{fim=Boolean(require("../../src/painel-campeonato").encerrado(t));}catch{fim=false;}
+  return fim?"Encerrado":"Em andamento";
+}
 function promptApi({base,token,jogo="o meu jogo",nome="o meu campeonato",id}){
   const tk=token||"SUA_CHAVE_AQUI",cid=id||"ID_DO_CAMPEONATO";
   return `Você é um(a) desenvolvedor(a) sênior. Quero que ${jogo} envie sozinho os resultados de ${nome} para a plataforma BLACK HOLE, queda por queda, sem ninguém digitar nada.
@@ -397,11 +406,11 @@ function paywall(session,{preco,saldo}){
   const pay=(path,label,cls="")=>`<form method="post" action="${path}" class="cr-inline">${hidden(session)}<input type="hidden" name="slug" value="${h(C.SLUG)}"><input type="hidden" name="origem" value="criar"><button class="cr-btn${cls}" type="submit">${h(label)}</button></form>`;
   const semSaldo=saldo<preco;
   return `<div class="cr-lock cr-paywall" data-paywall>${ico("lock",34)}<b>Bloqueado</b><span>Pague ${h(money(preco))} para liberar a criação do campeonato.<br>Um pagamento, um campeonato. Seu saldo: ${h(money(saldo))}.</span>
-    <div class="cr-fee-act">${semSaldo?`<a class="cr-btn" href="/minha-conta/carteira">Adicionar saldo</a>`:pay("/loja/carteira","Pagar "+money(preco)+" com a carteira")}${config.paymentsEnabled?pay("/loja/comprar","Pagar com Pix"," is-ghost"):""}</div></div>`;
+    <div class="cr-fee-act">${semSaldo?`<a class="cr-btn" href="?carteira=abrir">Adicionar saldo</a>`:pay("/loja/carteira","Pagar "+money(preco)+" com a carteira")}${config.paymentsEnabled?pay("/loja/comprar","Pagar com Pix"," is-ghost"):""}</div></div>`;
 }
 function meusLista(lista){
   if(!lista.length)return "";
-  return `<div class="cr-mine"><span class="cr-k">SEUS CAMPEONATOS</span><ul>${lista.slice(0,5).map(t=>`<li><a href="/criar/meu/${Number(t.id)}">${h(t.title)}</a><small>${t.status==="draft"?"Rascunho":t.status==="open"?"Inscrições abertas":h(t.status)}</small></li>`).join("")}</ul></div>`;
+  return `<div class="cr-mine"><span class="cr-k">SEUS CAMPEONATOS</span><ul>${lista.slice(0,5).map(t=>`<li><a href="/criar/meu/${Number(t.id)}">${h(t.title)}</a><small>${t.status==="draft"?"Rascunho":t.status==="open"?"Inscrições abertas":statusPt(t)}</small></li>`).join("")}</ul></div>`;
 }
 
 /** Página principal. */
@@ -478,7 +487,7 @@ function meuPage(session,t,{token="",erro="",ok="",eventos=[],quedas=null}={}){
   const aberto=t.status==="open";
   const publicar=t.status==="draft"?`<form method="post" action="/criar/publicar" class="cr-inline">${hidden(session)}<input type="hidden" name="id" value="${Number(t.id)}"><button class="cr-btn is-big" type="submit">Publicar e abrir inscrições</button></form>
     <p class="cr-help">Enquanto for rascunho, ninguém vê o campeonato.</p>`
-    :`<p class="cr-ok">${ico("check",16)} ${aberto?"Inscrições abertas":h(t.status)}. <a href="/torneio/${Number(t.id)}">Ver a página do campeonato</a></p>
+    :`<p class="cr-ok">${ico("check",16)} ${aberto?"Inscrições abertas":statusPt(t)}. <a href="/torneio/${Number(t.id)}">Ver a página do campeonato</a></p>
     <a class="cr-btn is-big" href="/criar">← Voltar ao painel</a>`;
   const api=t.resultado==="api"?`<section class="cr-card-box"><h2 class="cr-h2">Resultados automáticos (API)</h2>
     ${token?`<p class="cr-warn">Este é o seu token. <b>Ele aparece só agora</b>: copie e guarde. Se perder, gere outro (o antigo para de valer).</p>
@@ -501,56 +510,52 @@ function meuPage(session,t,{token="",erro="",ok="",eventos=[],quedas=null}={}){
   const chip=x=>`<span class="cr-pub-chip">${h(x)}</span>`;
   const chips=[dd[0]?dd[0].dia:"",Number(t.capacity)+" "+modo.unidade,modo.nome,fmt.nome].filter(Boolean).map(chip).join("");
   const premios=[["1º lugar","gold","1",t.prize_first],["2º lugar","silver","2",t.prize_second],["3º lugar","bronze","3",t.prize_third],["MVP","mvp","★",t.prize_mvp]]
-    .map(([l,k,s,v])=>`<li class="cr-pub-prize cr-prize is-${k}"><span class="cr-medal">${s}</span><b>${l}</b><em>${h(v||"A definir")}</em></li>`).join("");
-  const crono=dd.length?dd.map((d,i)=>`<li><span class="cr-pub-n">${String(i+1).padStart(2,"0")}</span><div><b>${i===0?"Início":"Dia "+(i+1)}</b><small>${h(d.dia)} · ${h(d.hora)}</small></div></li>`).join("")
+    .map(([l,k,s,v])=>`<li class="cr-p1-prize is-${k}"><span class="cr-medal">${s}</span><span><b>${l}</b><em>${h(v||"A definir")}</em></span></li>`).join("");
+  // Cronograma: cabe na faixa (até 4 dias à vista; o resto vira "+N dias").
+  const MAX_DIAS=4;
+  const crono=dd.length?dd.slice(0,MAX_DIAS).map((d,i)=>`<li><span class="cr-pub-n">${String(i+1).padStart(2,"0")}</span><div><b>${i===0?"Início":"Dia "+(i+1)}</b><small>${h(d.dia)} · ${h(d.hora)}</small></div></li>`).join("")
+      +(dd.length>MAX_DIAS?`<li class="is-mais"><small>+ ${dd.length-MAX_DIAS} dia(s)</small></li>`:"")
     :`<li><div><b>A definir</b></div></li>`;
   const regras=[
     ["Inscrição",Number(t.fee_cents)>0?money(t.fee_cents):"Grátis"],
+    ["Quedas",String(Number(t.rounds)||"—")],
     ["Formato",fmt.nome||"—"],
     ["Resultados",t.resultado==="api"?"Automático (API)":"Manual"],
-    ["Anti-cheat",t.anticheat?"HIDRA Security ligado":"Sem anti-cheat"],
-    ["Começa sozinho",Number(t.auto_inicio)?"Sim, na hora marcada":"Não"],
+    ["Anti-cheat",t.anticheat?"HIDRA Security":"Sem anti-cheat"],
+    ["Começa sozinho",Number(t.auto_inicio)?"Sim":"Não"],
   ].map(([k,v])=>`<li><span>${h(k)}</span><b>${h(v)}</b></li>`).join("");
+  // Rascunho (dono, 18 Dez 2026): PUBLICAR CAMPEONATO em destaque e CANCELAR CAMPEONATO com confirmação.
   const acao=rascunho?`<form method="post" action="/criar/publicar">${hidden(session)}<input type="hidden" name="id" value="${Number(t.id)}">
-      <button class="cr-btn cr-pub-go" type="submit">Publicar e abrir inscrições</button></form>
-      <p class="cr-help">Enquanto for rascunho, só você vê esta prévia. Depois de publicar, as inscrições abrem na hora.</p>`
-    :`<p class="cr-ok">${ico("check",16)} ${aberto?"Inscrições abertas":h(t.status)}</p>
+      <button class="cr-btn cr-pub-go cr-p1-go" type="submit">PUBLICAR CAMPEONATO</button></form>
+      <p class="cr-help">Só você vê esta prévia. Ao publicar, as inscrições abrem na hora.</p>
+      <details class="cr-p1-cancel"><summary>CANCELAR CAMPEONATO</summary>
+        <div class="cr-p1-cancel-box"><b>Cancelar este campeonato?</b><small>Ele some e a taxa de criação volta para o seu saldo.</small>
+        <form method="post" action="/criar/cancelar">${hidden(session)}<input type="hidden" name="id" value="${Number(t.id)}"><input type="hidden" name="confirma" value="APAGAR">
+        <button class="cr-btn cr-p1-cancel-yes" type="submit">Sim, cancelar</button></form></div></details>`
+    :`<p class="cr-ok">${ico("check",16)} ${aberto?"Inscrições abertas":statusPt(t)}</p>
       <a class="cr-btn cr-pub-go" href="/torneio/${Number(t.id)}">Ver a página do campeonato</a>`;
+  const extras=rascunho?api:andamento(session,t,quedas)+ac+api; // rascunho: uma tela só, sem rolagem (dono, 18 Dez 2026)
+  // Prévia numa tela só (dono, 18 Dez 2026): arte e título em cima; premiação, cronograma, regras e publicar na faixa de baixo.
   const body=`<div class="cr cr-pub">
-    <section class="cr-pub-hero">
+    <section class="cr-p1">
       <img class="cr-pub-art" src="${h(assetUrl("images/campeonato-banner.webp"))}" alt="" width="2048" height="875" fetchpriority="high">
       <div class="cr-pub-shade"></div>
-      <div class="cr-pub-copy">
-        <a class="cr-pub-back" href="/criar">Voltar ao painel</a>
-        <p class="cr-pub-kick">${h(jogo.toUpperCase())}<i></i>${rascunho?"PRÉVIA · RASCUNHO":"INSCRIÇÕES ABERTAS"}</p>
+      <header class="cr-p1-top"><a class="cr-pub-back" href="/criar">Voltar ao painel</a>
+        ${erro?`<p class="cr-p1-flash is-bad" role="alert">${h(erro)}</p>`:ok?`<p class="cr-p1-flash" role="status">${ico("check",16)} ${h(ok)}</p>`:""}</header>
+      <div class="cr-p1-hero">
+        <p class="cr-pub-kick">${h(jogo.toUpperCase())}<i></i>${rascunho?"PRÉVIA · RASCUNHO":statusPt(t).toUpperCase()}</p>
         <h1>${h(t.title)}</h1>
-        <p class="cr-pub-lead">${rascunho?"É assim que os jogadores vão ver o seu campeonato.":"Seu campeonato está no ar. Acompanhe as inscrições."}</p>
+        <p class="cr-pub-lead">${rascunho?"É assim que os jogadores vão ver o seu campeonato.":t.status==="open"?"Seu campeonato está no ar. Acompanhe as inscrições.":t.status==="closed"?"Seu campeonato está rolando. Acompanhe as quedas no painel.":"Este campeonato já terminou."}</p>
         <div class="cr-pub-chips">${chips}</div>
       </div>
-      <div class="cr-pub-line"><span></span></div>
-    </section>
-    <div class="cr-pub-body">
-      ${erro?`<p class="cr-flash is-bad" role="alert">${h(erro)}</p>`:ok?`<p class="cr-flash" role="status">${h(ok)}</p>`:""}
-      <div class="cr-pub-grid">
-        <div class="cr-pub-main">
-          <section class="cr-pub-card"><h2 class="cr-h2">Premiação</h2><ul class="cr-pub-prizes">${premios}</ul></section>
-          <div class="cr-pub-two">
-            <section class="cr-pub-card"><h2 class="cr-h2">Cronograma</h2><ol class="cr-pub-days">${crono}</ol></section>
-            <section class="cr-pub-card"><h2 class="cr-h2">Como vai ser</h2><ul class="cr-pub-rules">${regras}</ul>${fmt.resumo?`<p class="cr-help">${h(fmt.resumo)}</p>`:""}</section>
-          </div>
-          ${andamento(session,t,quedas)}${ac}${api}
-        </div>
-        <aside class="cr-pub-side">
-          <div class="cr-pub-card is-cta">
-            <span class="cr-k">${rascunho?"PRONTO PARA PUBLICAR?":"PUBLICADO"}</span>
-            <b class="cr-pub-big">${h(t.title)}</b>
-            <small class="cr-help">${h(jogo)} · ${Number(t.capacity)} ${h(modo.unidade)}${dd[0]?" · "+h(dd[0].dia):""}</small>
-            ${acao}
-            <a class="cr-btn is-ghost" href="/criar">Voltar ao painel</a>
-          </div>
-        </aside>
+      <div class="cr-p1-band">
+        <section class="cr-p1-card"><h2 class="cr-p1-h">Premiação</h2><ul class="cr-p1-prizes">${premios}</ul></section>
+        <section class="cr-p1-card"><h2 class="cr-p1-h">Cronograma</h2><ol class="cr-pub-days">${crono}</ol></section>
+        <section class="cr-p1-card"><h2 class="cr-p1-h">Como vai ser</h2><ul class="cr-pub-rules">${regras}</ul></section>
+        <aside class="cr-p1-card is-cta"><span class="cr-k">${rascunho?"PRONTO PARA PUBLICAR?":"PUBLICADO"}</span>${acao}</aside>
       </div>
-    </div>
+    </section>
+    ${extras?`<div class="cr-pub-body"><div class="cr-pub-main">${extras}</div></div>`:""}
   </div>`;  return c.page({title:t.title,bare:true,motion:false,styles:["criar.css"],scripts:["ui/criar.js"],body});
 }
 

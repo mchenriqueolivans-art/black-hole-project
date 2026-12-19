@@ -71,10 +71,15 @@ function proximoPasso(session,s){
     const campeao=ehChave(t)?(s.chave&&s.chave.champion?s.chave.champion.name:""):(s.tabela[0]?s.tabela[0].team_name:"");
     return card("trophy"," is-done","Campeonato encerrado"+(campeao?": "+h(campeao)+" é o campeão":""),"O resultado final está publicado na página do campeonato.","");
   }
-  if(s.fase==="inscricoes")return card("play","","Começa sozinho "+h(quandoIso(t.starts_at)),
-    ehChave(t)?"Quer começar antes? Precisa de pelo menos 1 time confirmado. As inscrições fecham na hora.":"Quer começar antes? Inicie agora ou lance os pontos da Queda 1 direto na Pontuação: as inscrições fecham na hora.",
+  if(s.fase==="inscricoes")return card("play","","Começa sozinho "+h(quandoIso(t.starts_at))+" (com 2 times ou mais)",
+    ehChave(t)?"Quer começar antes? Precisa de pelo menos 2 times confirmados. As inscrições fecham na hora.":"Quer começar antes, ou com 1 time só? Inicie agora ou lance os pontos da Queda 1 direto na Pontuação: as inscrições fecham na hora.",
     form(session,s,"iniciar","resumo",btn("Iniciar campeonato agora","is-gold")));
   if(ehChave(t))return card("bracket","","Marque o vencedor de cada jogo na chave","Quem vence avança. Ao marcar o vencedor da final, o campeonato termina.",`<a class="hc-btn is-gold" href="${link("chave")}">Abrir a chave</a>`);
+  if(s.metaBatida){
+    const ult=s.lancadas.length?Math.max(...s.lancadas):1;
+    return card("trophy","",h(s.tabela[0]?s.tabela[0].team_name:"Um time")+" bateu a meta de pontos","Confira a classificação e finalize: o pódio sai e os pagamentos abrem. Errou um número? Corrija a última queda antes. Se esquecer, finaliza sozinho 24 h depois da última queda.",
+      `<a class="hc-btn is-gold" href="${link("pontuacao","&q="+ult)}">Finalizar campeonato</a>`);
+  }
   if(q&&q.vez){
     const v=q.vez,n=Number(v.round_no);
     if(v.status==="live"||v.status==="finished")return card("play"," is-live",h(v.label)+" está ao vivo","Quando a queda terminar, lance a colocação e os abates de cada time.",`<a class="hc-btn is-gold" href="${link("pontuacao","&q="+n)}">Lançar pontos da ${h(v.label)}</a>`);
@@ -173,8 +178,11 @@ function tabelaQueda(session,s,qd){
   const ultima=s.lancadas.length?Math.max(...s.lancadas):0;
   const lista=(s.quedas&&s.quedas.lista)||[];
   const derradeira=lista.length?Math.max(...lista.map(m=>Number(m.round_no))):Number(s.t.rounds);
-  const finalizar=s.fase==="encerrado"||ehChave(s.t)||n!==derradeira?""
+  const metaAqui=s.metaBatida&&qd.lancada&&n===ultima;
+  const finalizar=s.fase==="encerrado"||ehChave(s.t)||(n!==derradeira&&!metaAqui)?""
     :s.chave?`<div class="pc-fin is-wait">${ico("bracket",22)}<div><b>Última queda</b><small>Depois dela vem a Chave final: o pódio sai lá.</small></div><a class="hc-btn is-ghost" href="${link("chave")}">Ir para a Chave final</a></div>`
+    :metaAqui&&n!==derradeira?`<div class="pc-fin">${ico("trophy",26)}<div><b>Meta de pontos batida</b><small>As quedas que faltam saem. Finalizar publica o pódio; depois disso só a aba Pagamentos fica aberta.</small></div>
+      ${form(session,s,"encerrar","pagamentos",`<label class="pc-check"><input type="checkbox" name="ack" value="yes" required> Conferi a classificação</label>`+btn("Finalizar campeonato","is-gold"),"pc-fin-f")}</div>`
     :!qd.lancada?`<div class="pc-fin is-wait">${ico("trophy",22)}<div><b>Esta é a última queda</b><small>Lance os pontos dela e o botão <b>Finalizar campeonato</b> aparece aqui.</small></div></div>`
     :`<div class="pc-fin">${ico("trophy",26)}<div><b>Todas as quedas lançadas</b><small>Finalizar publica o pódio. Depois disso o campeonato não muda mais: só a aba Pagamentos fica aberta.</small></div>
       ${form(session,s,"encerrar","pagamentos",`<label class="pc-check"><input type="checkbox" name="ack" value="yes" required> Conferi a classificação</label>`+btn("Finalizar campeonato","is-gold"),"pc-fin-f")}</div>`;
@@ -199,7 +207,17 @@ function chave(session,s){
   if(!b||!b.rounds||!b.teams)return cabeca(s,ehChave(s.t)?"Chave":"Chave final")+`<p class="hc-empty">${ehChave(s.t)?"A chave aparece quando houver times confirmados.":"A chave final aparece depois da última queda: os 4 melhores jogam 1º x 4º e 2º x 3º, depois a final."}</p>`;
   // Mata-mata: dá para corrigir até depois da final (não há pódio oficial). Chave final do Profissional: até 48 h depois do pódio.
   const pode=s.t.status==="closed"&&(ehChave(s.t)||s.fase!=="encerrado"||s.podioRecente);
+  const ultimaRodada=b.rounds.length?Number(b.rounds[b.rounds.length-1].round):0;
+  // A final encerra o campeonato: escolhe o time e marca "Conferi" (rodada de testes, 19 Dez 2026).
+  const decidirFinal=m=>form(session,s,"vencedor","chave",
+    `<div class="pc-final-pick">${[m.a,m.b].map(x=>`<label class="pc-team${m.winner===x.reg?" is-win":""}"><input type="radio" name="vencedor" value="${Number(x.reg)}" required${m.winner===x.reg?" checked":""}> ${h(x.name)}</label>`).join("")}</div>
+     <label class="pc-check"><input type="checkbox" name="ack" value="yes" required> Conferi o vencedor: a final encerra o campeonato</label>${btn(m.winner?"Trocar o campeão":"Decidir a final","is-gold")}`,
+    "pc-final-f",{rodada:Number(m.round),jogo:Number(m.slot)});
   const col=b.rounds.map(r=>`<div class="pc-col"><span class="pc-k">${h(r.name)}</span>${r.matches.map(m=>{
+    if(pode&&Number(m.round)===ultimaRodada&&m.a&&m.b&&!m.bye){
+      const limparF=m.winner?form(session,s,"vencedor","chave",`<button type="submit" class="pc-clear">Apagar resultado</button>`,"pc-inline",{rodada:Number(m.round),jogo:Number(m.slot),limpar:1}):"";
+      return `<div class="pc-match is-final">${decidirFinal(m)}${limparF}</div>`;
+    }
     const lado=x=>{
       if(!x)return `<span class="pc-team is-empty">${m.bye&&r.round===1?"Passa direto":"A definir"}</span>`;
       const win=m.winner===x.reg;
@@ -211,7 +229,7 @@ function chave(session,s){
   const sub=pode?"Clique no time que venceu cada jogo. Trocar ou apagar um vencedor apaga também os resultados das rodadas seguintes."
     :s.fase==="encerrado"?"Pódio publicado: a chave ficou definitiva.":"A chave libera quando o campeonato começar.";
   return cabeca(s,ehChave(s.t)?"Chave":"Chave final",sub)+
-    (b.champion?`<div class="pc-next is-done">${ico("trophy",26)}<div><b>${h(b.champion.name)} é o campeão</b><small>${pode?"Errou? Clique no outro time da final"+(ehChave(s.t)?"":" (até 48 h depois do pódio)")+".":"O resultado está publicado na página do campeonato."}</small></div></div>`:"")+
+    (b.champion?`<div class="pc-next is-done">${ico("trophy",26)}<div><b>${h(b.champion.name)} é o campeão</b><small>${pode?"Errou? Escolha o outro time da final e confirme"+(ehChave(s.t)?"":" (até 48 h depois do pódio)")+".":"O resultado está publicado na página do campeonato."}</small></div></div>`:"")+
     `<div class="pc-bracket">${col}</div>`;
 }
 
@@ -239,7 +257,7 @@ function times(session,s){
   const rows=s.times.map(r=>{
     const [tt,tk]=ST[r.status]||[r.status,"off"];
     const rec=pode&&(r.status==="confirmed"||r.status==="pending")?`<details class="hc-ban"><summary class="hc-btn is-danger">Recusar</summary>
-      ${form(session,s,"recusar-time","times",`<p class="hc-note">O time sai do campeonato e o que ele pagou volta para a carteira de quem pagou.</p>`+btn("Recusar "+r.team_name,"is-danger"),"",{inscricao:Number(r.id)})}</details>`:"";
+      ${form(session,s,"recusar-time","times",`<p class="hc-note">O time sai do campeonato e o que ele pagou volta para a carteira de quem pagou.</p>`+btn("Recusar "+r.team_name,"is-danger")+`<button type="button" class="hc-btn" data-pc-fechar>Fechar</button>`,"",{inscricao:Number(r.id)})}</details>`:"";
     return `<tr><td class="hc-name">${h(r.team_name)}</td><td class="hc-dim">${h(r.captain_name||"")}</td><td class="pc-c hc-dim">${(r.players||[]).length}</td><td class="pc-c">${pill(tt,tk)}</td><td class="pc-r">${rec}</td></tr>`;}).join("");
   const conf=s.times.filter(r=>r.status==="confirmed").length;
   return cabeca(s,"Times",`${conf} confirmado(s) de ${Number(s.t.capacity)} vagas. ${pode?"Dá para recusar um time até o campeonato começar.":"Depois que o campeonato começa, os times ficam travados."}`)+

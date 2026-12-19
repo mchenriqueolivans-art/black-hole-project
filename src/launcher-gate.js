@@ -73,17 +73,20 @@ function doLauncher(req,p,now=Date.now()){return motivoRecusa(req,p,now)==="";}
 const APP_COOKIE="bh_app";
 const APP_DIAS=30;
 const soNoLauncher=p=>p==="/criar"||p.startsWith("/criar/")||p==="/launcher/guilda"||p==="/launcher/sala";
-function assinaturaPagina(req,p,now=Date.now()){
+/** "" = assinatura boa; "relogio" = assinatura do launcher certa, mas a hora do PC está errada; "assinatura" = o resto. */
+function motivoPagina(req,p,now=Date.now()){
   const key=chave(),raw=String(req.headers[HEADER]||"");
   const m=/^v1\.(\d{9,11})\.([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/.exec(raw);
-  if(!key||!m)return false;
+  if(!key||!m)return "assinatura";
   const [,ts,nonce,sig]=m;
-  if(!iguais(sig,assinar(key,req.method,p,ts,nonce))||Math.abs(now/1000-Number(ts))>JANELA)return false;
+  if(!iguais(sig,assinar(key,req.method,p,ts,nonce)))return "assinatura";
+  if(Math.abs(now/1000-Number(ts))>JANELA)return "relogio";
   for(const [n,exp] of usados)if(exp<now)usados.delete(n);
-  if(usados.has(nonce))return false;
+  if(usados.has(nonce))return "assinatura";
   usados.set(nonce,now+JANELA*2000);
-  return true;
+  return "";
 }
+function assinaturaPagina(req,p,now=Date.now()){return motivoPagina(req,p,now)==="";}
 function marcaApp(now=Date.now()){
   const ts=String(Math.floor(now/1000));
   return ts+"."+crypto.createHmac("sha256",chave()).update("app|"+ts).digest("base64url");
@@ -243,8 +246,11 @@ async function handle(req,res,u){
     return true;
   }
   if(ligado()&&soNoLauncher(p)){
-    if(assinaturaPagina(req,p)){res.setHeader("Set-Cookie",cookie(APP_COOKIE,marcaApp(),APP_DIAS*86400));return false;}
+    const mp=motivoPagina(req,p);
+    if(!mp){res.setHeader("Set-Cookie",cookie(APP_COOKIE,marcaApp(),APP_DIAS*86400));return false;}
     if(marcaValida(cookies(req)[APP_COOKIE]))return false;
+    // Relógio do PC errado (rodada de testes, 19 Dez 2026): quem já está no launcher não recebe "instale o launcher".
+    if(mp==="relogio"){paginaBaixeOLauncher(res,403,{bloqueado:true,motivo:"relogio",texto:"O relógio do Windows está errado, por isso esta tela não abriu. Acerte em Configurações > Hora e idioma > Definir hora automaticamente e abra de novo."});return true;}
     paginaBaixeOLauncher(res,403,{bloqueado:true,motivo:"so-no-launcher",texto:"Essa tela abre só dentro do launcher BLACK HOLE. Instale o launcher, entre com seu Discord e abra por lá."});
     return true;
   }

@@ -38,7 +38,8 @@ const textoVazio=t=>{const x=String(t||"").trim();return !x||x==="-"||/^a defini
  * "1000 diamantes" é item, não R$ 1.000. Só "100", "100,00", "R$ 100" ou "100 reais" sozinhos contam como dinheiro.
  */
 const MAX_PREMIO=10000000;
-const SO_DINHEIRO=/^\s*(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:reais)?\s*$/i;
+// "R$ 10.50" também é dez e cinquenta (rodada 19 Dez 2026); "1.000" continua mil.
+const SO_DINHEIRO=/^\s*(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*(?:reais)?\s*$/i;
 function centsDe(txt){
   const m=SO_DINHEIRO.exec(String(txt||""));
   if(!m)return null;
@@ -100,6 +101,16 @@ function vencedores(t){
     ["1","2","3","4"].forEach((k,i)=>{const r=rows[i]?reg(rows[i].registration_id):null;out[k]=r?{registrationId:r.id,team:r.team_name}:{why:"Nenhum time nesta colocação."};});
   }
   let top=null;try{top=require("./cup-center").build(t.id).summary.topKiller;}catch{top=null;}
+  // SOLO com resultado lançado no painel (só abates do time, que é o próprio jogador): o MVP é quem mais matou,
+  // se ninguém empatar (rodada de testes, 19 Dez 2026: antes o MVP em dinheiro nunca era pago e virava sobra).
+  if(!top&&Number(t.players_per_team)===1&&(t.format||"quedas")!=="mata-mata"){
+    const rows=store.standings(t.id).filter(s=>Number(s.rounds_played)>0).sort((a,b)=>Number(b.kills)-Number(a.kills));
+    if(rows[0]&&Number(rows[0].kills)>0){
+      if(rows[1]&&Number(rows[1].kills)===Number(rows[0].kills)){out.mvp={why:"Empate em abates: o MVP não tem como ser decidido."};return out;}
+      const r=store.row("SELECT id,team_name,captain_discord_id discord_id FROM registrations WHERE id=?",Number(rows[0].registration_id));
+      if(r&&validId(r.discord_id))top={discordId:r.discord_id,name:r.team_name,team:r.team_name,registrationId:r.id};
+    }
+  }
   if(!top)out.mvp={why:"Sem abates registrados."};
   else if(!validId(top.discordId))out.mvp={why:`${top.name}: sem conta do Discord ligada.`};
   else out.mvp={discordId:String(top.discordId),name:top.name,team:top.team,registrationId:top.registrationId||null};
@@ -122,7 +133,9 @@ const formaDe=cj=>FORMAS[cj&&cj.pagar_com]?String(cj.pagar_com):null;
 /** Tudo o que a aba Pagamentos mostra. Não grava nada. */
 function caixa(t){
   const cj=campRow(t.id)||{};
-  const inscricoes=sum("SELECT COALESCE(SUM(amount_cents),0) v FROM squad_payments WHERE tournament_id=? AND status='approved'",t.id);
+  // Só o que entrou de verdade: pagamento de sala que virou time (sala aberta devolve ao fechar as inscrições).
+  const inscricoes=sum(`SELECT COALESCE(SUM(p.amount_cents),0) v FROM squad_payments p LEFT JOIN squad_rooms r ON r.id=p.room_id
+    WHERE p.tournament_id=? AND p.status='approved' AND (r.id IS NULL OR r.status='confirmed')`,t.id);
   const fundos=sum("SELECT COALESCE(SUM(amount_cents),0) v FROM camp_dinheiro WHERE tournament_id=? AND kind='fundo' AND reverted_at IS NULL",t.id);
   const pagos=sum("SELECT COALESCE(SUM(amount_cents),0) v FROM camp_dinheiro WHERE tournament_id=? AND kind IN ('premio','sobra') AND reverted_at IS NULL",t.id);
   const total=inscricoes+fundos;
@@ -209,7 +222,10 @@ function liberar(userId,id,place,ack){
   const t=PC().dono(userId,id);
   if(!PLACE_KEYS.includes(String(place)))fail("Colocação inválida.");
   if(ack!=="yes")fail("Marque a confirmação: o pagamento cai no saldo dos jogadores e não volta.");
-  return store.tx(()=>{
+  return store.tx(()=>pagarNoCaixa(t,place,String(userId),{exigeForma:true}));
+}
+/** Paga uma colocação com o dinheiro do caixa (organizador no painel, ou o relógio quando ele some). */
+function pagarNoCaixa(t,place,actor,{exigeForma=false}={}){
     const c=caixa(store.tournament(t.id));
     if(c.cancelado)fail("Campeonato cancelado.");
     if(!c.fim)fail("O pagamento libera quando o pódio sair.");
@@ -218,7 +234,7 @@ function liberar(userId,id,place,ack){
     if(p.status==="fora")fail(`${p.label}: prêmio escrito, entregue por fora.`);
     if(p.status==="pago")fail(`${p.label}: já foi pago.`);
     if(p.status==="sem-time")fail(`${p.label}: ${p.why}`);
-    if(!c.forma)fail("Escolha antes como vai pagar os vencedores.");
+    if(exigeForma&&!c.forma)fail("Escolha antes como vai pagar os vencedores.");
     if(p.cents>c.paraPremios)fail(`Falta ${money(p.cents-c.paraPremios)} no caixa para pagar o ${p.label}.${c.podePix?" Coloque o valor por Pix aqui em cima.":c.usaInscricoes?" As inscrições não cobrem: troque a forma de pagar para incluir Pix.":""}`);
     const w=vencedores(t)[p.place];
     let lista;
@@ -231,10 +247,41 @@ function liberar(userId,id,place,ack){
     }
     for(const x of lista)
       store.run("INSERT INTO camp_dinheiro(tournament_id,kind,to_id,amount_cents,place,registration_id,actor) VALUES(?,?,?,?,?,?,?)",
-        t.id,"premio",String(x.discordId),x.amount,p.place,w.registrationId||null,String(userId));
-    store.audit("camp.premio.liberado",t.id,String(userId),JSON.stringify({place:p.place,amount_cents:p.cents,jogadores:lista.length}));
+        t.id,"premio",String(x.discordId),x.amount,p.place,w.registrationId||null,String(actor));
+    store.audit("camp.premio.liberado",t.id,String(actor),JSON.stringify({place:p.place,amount_cents:p.cents,jogadores:lista.length}));
     return {label:p.label,amount:p.cents,count:lista.length,quem:p.quem};
-  });
+}
+
+/**
+ * Organizador sumiu depois do pódio (dono, 19 Dez 2026): "se o Organizador sumir e ele tiver pago o valor, ae sim pode
+ * enviar pra carteira de cada jogador. Como eu so autorizo o pagamento dias depois e interessante."
+ * 3 dias depois do pódio, cada prêmio em dinheiro que o caixa cobre cai sozinho no saldo dos vencedores.
+ * O saque continua só com a liberação do dono. A sobra do organizador não sai sozinha.
+ */
+const PAGA_SOZINHO_MS=3*24*3600*1000;
+function fimEm(t){
+  const r=store.row("SELECT MIN(created_at) at FROM audit_logs WHERE event='official.final.published' AND entity_id=?",Number(t.id));
+  let raw=r&&r.at?String(r.at):"";
+  if(!raw&&t.format==="mata-mata"){const b=store.row("SELECT MAX(decided_at) at FROM bracket_matches WHERE tournament_id=?",t.id);raw=b&&b.at?String(b.at):"";}
+  const at=Date.parse(raw.replace(" ","T")+(/Z$|[+-]\d\d:?\d\d$/.test(raw)?"":"Z"));
+  return Number.isFinite(at)?at:NaN;
+}
+function pagarAtrasados(agora=Date.now()){
+  const feitos=[];
+  const lista=store.all(`SELECT t.* FROM campeonato_jogador c JOIN tournaments t ON t.id=c.tournament_id WHERE t.status='closed'`);
+  for(const t of lista){
+    try{
+      const c=caixa(t);
+      if(!c.fim||c.aPagar<=0)continue;
+      const em=fimEm(t);
+      if(!(Number.isFinite(em)&&agora-em>=PAGA_SOZINHO_MS))continue;
+      for(const p of c.premios.filter(x=>x.status==="pendente"&&x.cents>0&&x.quem)){
+        try{store.tx(()=>pagarNoCaixa(t,p.place,"auto"));feitos.push({id:t.id,place:p.place,amount:p.cents});}
+        catch(error){/* o caixa não cobre este prêmio: fica para o organizador */}
+      }
+    }catch(error){console.error("[auto] prêmio atrasado",t.id,String(error&&error.message||error).slice(0,160));}
+  }
+  return feitos;
 }
 
 /** Escolhe (ou troca) a forma de pagar os vencedores. Só antes do primeiro pagamento. */
@@ -301,11 +348,18 @@ function devolverAoApagar(t,userId){
   const cj=campRow(t.id);
   let taxa=0;
   if(cj&&!store.row("SELECT 1 x FROM camp_dinheiro WHERE tournament_id=? AND kind='taxa'",t.id)){
-    const o=store.row("SELECT price_cents FROM orders WHERE id=? AND status='paid'",cj.order_id);
+    const o=store.row("SELECT id,price_cents FROM orders WHERE id=? AND status='paid'",cj.order_id);
     taxa=o?Math.max(0,Number(o.price_cents)||0):0;
-    if(taxa>0)store.run("INSERT INTO camp_dinheiro(tournament_id,kind,to_id,amount_cents,actor) VALUES(?,?,?,?,?)",t.id,"taxa",String(userId),taxa,String(userId));
+    // Paga com a carteira: desfaz o próprio gasto e o pedido fica estornado. Assim um estorno do depósito depois
+    // não devolve a mesma taxa de novo (rodada 19 Dez 2026: a taxa voltava duas vezes).
+    const gasto=o&&store.row("SELECT id FROM wallet_spends WHERE order_id=? AND reverted_at IS NULL",o.id);
+    if(gasto){
+      store.run("UPDATE wallet_spends SET reverted_at=CURRENT_TIMESTAMP WHERE id=?",gasto.id);
+      store.run("UPDATE orders SET status='refunded' WHERE id=? AND status='paid'",o.id);
+      store.run("INSERT INTO camp_dinheiro(tournament_id,kind,to_id,amount_cents,actor,reverted_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)",t.id,"taxa",String(userId),taxa,String(userId));
+    }else if(taxa>0)store.run("INSERT INTO camp_dinheiro(tournament_id,kind,to_id,amount_cents,actor) VALUES(?,?,?,?,?)",t.id,"taxa",String(userId),taxa,String(userId));
   }
   return {fundos,taxa};
 }
 
-module.exports={CampPagError,FORMAS,escolherForma,usarSaldo,lerPremio,premiosDe,textoPremio,centsDe,caixa,vencedores,algumPago,iniciarPix,fundoDoDeposito,estornoFundo,liberar,receberSobra,devolverAoApagar,PLACES,money};
+module.exports={pagarAtrasados,PAGA_SOZINHO_MS,fimEm,CampPagError,FORMAS,escolherForma,usarSaldo,lerPremio,premiosDe,textoPremio,centsDe,caixa,vencedores,algumPago,iniciarPix,fundoDoDeposito,estornoFundo,liberar,receberSobra,devolverAoApagar,PLACES,money};

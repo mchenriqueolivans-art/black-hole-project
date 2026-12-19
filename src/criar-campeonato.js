@@ -68,7 +68,8 @@ const FORMATOS=Object.freeze([
     resumo:"Chave de confrontos: quem perde, sai.",
     como:["Os times se enfrentam um contra um na chave.","Quem perde está fora, quem vence avança.","O último invicto é o campeão."],
     exemplo:"8 times: quartas, semifinal e final."},
-  {id:"liga",nome:"Liga · Pontos Corridos",categoria:"liga",chave:null,rounds:4,quedas:true,mods:["svs","br"],generos:["br","fps"],
+  {id:"liga",nome:"Liga · Pontos Corridos",categoria:"liga",chave:null,rounds:4,quedas:true,mods:["br"],generos:["br"],
+    // Só battle royale por enquanto (rodada 19 Dez 2026): em jogo de tiro e Squad vs Squad virava uma chave comum.
     resumo:"Rodadas ao longo dos dias, com tabela.",
     como:["Uma rodada por dia, por vários dias.","Cada resultado soma pontos na tabela.","Quem liderar no fim é o campeão."],
     exemplo:"4 rodadas: o líder da tabela vence."},
@@ -142,6 +143,8 @@ function lerDias(form,agora=Date.now()){
     out.push({s,ms,iso});
   }
   if(out[0].ms<agora+10*60000)fail("O início precisa ser daqui a pelo menos 10 minutos.");
+  // Teto de 1 ano (rodada 19 Dez 2026: o ano 9999 criava um campeonato que nunca começava e travava criar outro).
+  if(out[out.length-1].ms>agora+365*86400000)fail("O cronograma vai no máximo até 1 ano a partir de hoje.");
   return out;
 }
 
@@ -218,8 +221,11 @@ function validar(form,agora=Date.now()){
   const pctRaw=String(form.get("organizador_pct")||"0").trim();
   if(!/^\d{1,3}$/.test(pctRaw)||Number(pctRaw)>100)fail("A porcentagem do organizador vai de 0 a 100.");
   const resultado=String(form.get("resultado")||"manual")==="api"?"api":"manual";
+  // A API publica quedas; mata-mata não tem queda (rodada 19 Dez 2026: recebia chave e manual que nunca serviam).
+  if(resultado==="api"&&chave==="mata-mata")fail("Mata-mata não recebe resultado pela API: o vencedor de cada jogo é marcado na chave do painel. Escolha resultado manual.");
   const apiUrl=limpa(form.get("api_url"),300);
   if(apiUrl&&!/^https:\/\//i.test(apiUrl))fail("O endereço da API precisa ser HTTPS.");
+  premioPagavel({chave,resultado,tamanho:modo.size},pr);
   return {
     tournament:{guildId:config.guildId,gameId,title,startsAt:dias[0].iso,mode:modo.mode,teamSize:modo.size,capacity,
       feeCents:reais(form.get("fee")),rounds,vehicle:"Livre",
@@ -242,6 +248,7 @@ function criar(userId,form,{acesso=null,agora=Date.now()}={}){
   if(v.extra.anticheat&&!(acesso&&acesso.ok))fail("Para usar o anti-cheat, assine o HIDRA Security na aba Anti-cheat. Nenhum campeonato foi criado.",402);
   let token=null,sala=null,t=null;
   store.tx(()=>{
+    umAtivoSo(userId);
     const order=creditoLivre(userId);
     if(!order)fail("Falta pagar a taxa de R$ 1,00 para criar o campeonato.",402);
     t=store.createTournament({...v.tournament,ownerId:String(userId)});
@@ -278,11 +285,27 @@ function meus(userId){
 function meu(userId,id){
   return meus(userId).find(x=>Number(x.id)===Number(id))||null;
 }
+/**
+ * Prêmio em dinheiro que o site nunca teria como pagar vira sobra do organizador (rodada de testes, 19 Dez 2026).
+ * Mata-mata não tem 3º/4º lugar nem abates; MVP em dinheiro precisa de abates por jogador (API ou SOLO).
+ */
+function premioPagavel({chave,resultado,tamanho},pr){
+  const c=k=>Number(pr[k]&&pr[k].cents||0)>0;
+  if(chave==="mata-mata"&&(c("3")||c("4")))fail("Mata-mata não tem disputa de 3º lugar: deixe o dinheiro do 3º em branco (pode pôr um item).");
+  if(chave==="mata-mata"&&c("mvp"))fail("Mata-mata não conta abates: o MVP não pode ter prêmio em dinheiro (pode pôr um item).");
+  if(c("mvp")&&resultado!=="api"&&Number(tamanho)>1)fail("MVP em dinheiro precisa dos abates de cada jogador: use o resultado pela API ou deixe o dinheiro do MVP em branco.");
+}
+/** Um campeonato rodando por vez, conferido no servidor (rodada 19 Dez 2026: antes só o botão do launcher travava). */
+function umAtivoSo(userId){
+  if(require("./painel-campeonato").temAtivo(userId))
+    fail("Você já tem um campeonato em andamento. Quando ele terminar, você cria outro.",409);
+}
 /** Abre as inscrições (só o dono). As regras de campeonato pago continuam as do store. */
 function publicar(userId,id){
   const t=meu(userId,id);
   if(!t)fail("Campeonato não encontrado.",404);
   if(t.status!=="draft")fail("Este campeonato já foi publicado.");
+  umAtivoSo(userId);
   // Publicou depois do horário do Dia 1 (ou em cima): sem isso o primeiro time confirmado já daria a largada.
   // Empurra o Dia 1 para daqui a 10 min e os outros dias pelo mesmo tanto (dono escolhe o resto do jeito que estava).
   const agora=Date.now(),inicio=Date.parse(t.starts_at),minimo=agora+10*60000;
@@ -357,5 +380,5 @@ function lancarQueda(userId,id,form){
   return s.vez.round_no;
 }
 
-module.exports={SLUG,MODOS,modoPorId,formatosDe,formatoPorId,FORMATOS,MODULOS,PONTUACOES,TABELA_FF,FORMATOS_BR,FORMATOS_FPS,MAX_DIAS,MAX_VAGAS,CriarError,
+module.exports={premioPagavel,SLUG,MODOS,modoPorId,formatosDe,formatoPorId,FORMATOS,MODULOS,PONTUACOES,TABELA_FF,FORMATOS_BR,FORMATOS_FPS,MAX_DIAS,MAX_VAGAS,CriarError,
   creditoLivre,produto,validar,criar,meus,meu,publicar,girarToken,envios,quedas,lancarQueda,quedasPorDia};

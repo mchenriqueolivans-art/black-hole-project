@@ -21,7 +21,7 @@ const MEU_RE=/^\/criar\/meu\/(\d{1,9})$/;
 
 // Pix do prêmio do campeonato (dono, 18 Dez 2026): /loja/premio/:id abre no navegador (o launcher manda /loja para fora).
 const PREMIO_RE=/^\/loja\/premio\/(\d{1,9})$/;
-const isCriarPath=path=>path==="/criar"||path==="/criar/publicar"||path==="/criar/chave"||path==="/criar/queda"||MEU_RE.test(path)||PREMIO_RE.test(path);
+const isCriarPath=path=>path==="/criar"||path==="/criar/publicar"||path==="/criar/cancelar"||path==="/criar/chave"||path==="/criar/queda"||MEU_RE.test(path)||PREMIO_RE.test(path);
 function paginaPremio(session,id,extra={}){
   const PC=require("../painel-campeonato");
   let t;
@@ -35,7 +35,7 @@ async function dados(session,extra={}){
   const planos=PLANOS.map(s=>licensing.product(s)).map(p=>p&&p.active?p:null);
   let saldo=0;
   try{saldo=Number(referrals.balance(userId).available)||0;}catch{/* carteira indisponível: mostra R$ 0 */}
-  return {credito:C.creditoLivre(userId),saldo,acesso:await P.acesso(userId),lista:C.meus(userId),planos,...extra};
+  return {credito:C.creditoLivre(userId),saldo,acesso:await P.acesso(userId),lista:C.meus(userId).filter(t=>t.status!=="cancelled"),planos,...extra};
 }
 const mensagem=error=>{
   if(error instanceof C.CriarError)return error.message;
@@ -45,7 +45,7 @@ const mensagem=error=>{
 
 function paginaMeu(session,id,extra={}){
   const t=C.meu(session.userId,id);
-  if(!t)return null;
+  if(!t||t.status==="cancelled")return null;   // apagado no painel: não aparece mais em lugar nenhum
   let quedas=null;
   try{quedas=C.quedas(t);}catch(error){console.error("[criar] quedas",String(error&&error.message||error).slice(0,200));}
   return view.meuPage(session,t,{...extra,quedas,eventos:t.resultado==="api"?C.envios(t.id):[]});
@@ -122,6 +122,23 @@ async function post(res,path,form,session,{send,redirect,payHandoff=null}){
     }catch(error){
       const html=paginaMeu(session,id,{erro:error instanceof C.CriarError?error.message:String(error&&error.message||"Não foi possível publicar agora.").slice(0,200)});
       send(res,html?422:404,html||view.criarPage(session,await dados(session,{erro:"Campeonato não encontrado."})));
+    }
+    return true;
+  }
+  // Cancelar o rascunho na prévia (dono, 18 Dez 2026): mesma regra do "Apagar campeonato" do painel (devolve a taxa).
+  if(path==="/criar/cancelar"){
+    const id=Number(form.get("id"));
+    const t=C.meu(userId,id);
+    if(!t||t.status!=="draft"){
+      const html=paginaMeu(session,id,{erro:"Só dá para cancelar aqui enquanto o campeonato é rascunho. Depois de publicado, use o Painel Hidra Controle."});
+      send(res,html?422:404,html||view.criarPage(session,await dados(session,{erro:"Campeonato não encontrado."})));
+      return true;
+    }
+    try{
+      const msg=require("../painel-campeonato").executar(userId,"apagar",form);
+      send(res,200,view.criarPage(session,await dados(session,{ok:msg.replace("Campeonato apagado.","Campeonato cancelado.").replace(" As inscrições pagas voltaram para a carteira de cada jogador.",""),aba:"campeonato"})));
+    }catch(error){
+      send(res,422,paginaMeu(session,id,{erro:mensagem(error)}));
     }
     return true;
   }

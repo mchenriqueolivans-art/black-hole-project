@@ -137,7 +137,8 @@ function situacao(t){
     temResultado:Boolean(store.row("SELECT 1 x FROM matches WHERE tournament_id=? LIMIT 1",full.id)||store.row("SELECT 1 x FROM bracket_matches WHERE tournament_id=? LIMIT 1",full.id)),
     regrasTrava:ehChave(full)?"Mata-mata não tem pontuação: quem vence o jogo avança.":encerrado(full)?"Campeonato encerrado: a pontuação não muda mais."
       :store.officialState(full.id).rounds.length&&ordemImporta(full)?"Neste formato a pontuação trava depois da primeira queda, porque ela decide quem segue.":"",
-    lancadas:ehChave(full)?[]:store.officialState(full.id).rounds.map(r=>r.round_no).sort((a,b)=>a-b)};
+    lancadas:ehChave(full)?[]:store.officialState(full.id).rounds.map(r=>r.round_no).sort((a,b)=>a-b),
+    metaBatida:(()=>{try{return !ehChave(full)&&F.kindOf(full)==="matchpoint"&&store.officialState(full.id).rounds.length>0&&F.matchPointReached(full).size>0;}catch{return false;}})()};
 }
 /** Resultado de uma queda já lançada (tabela por time). */
 function queda(userId,id,round){
@@ -156,6 +157,7 @@ function iniciar(userId,id){
   try{store.expirePending();}catch{/* segue */}
   const c=store.counts(t.id);
   if(!(c.confirmed>=1))fail("Precisa de pelo menos 1 time confirmado para começar.");
+  if(ehChave(t)&&c.confirmed<2)fail("O mata-mata precisa de pelo menos 2 times confirmados para ter um jogo.");
   if(c.pending>0)fail("Tem time no meio do pagamento. Espere ele confirmar ou a reserva vencer (alguns minutos).");
   store.updateStatus(t.id,"closed",ator(userId));
   try{require("./campeonato-auto").passo(t.id);}catch{/* o relógio faz na próxima volta */}
@@ -222,6 +224,8 @@ function salvarQueda(userId,id,form){
     rows.push(row);
   }
   const off=store.officialState(t.id);
+  if(!off.rounds.some(r=>r.round_no===n)&&!off.published&&F.kindOf(t)==="matchpoint"&&off.rounds.length&&F.matchPointReached(t).size>0)
+    fail("Um time já bateu a meta de pontos: confira a classificação e finalize o campeonato (ou corrija a última queda).");
   try{
     store.tx(()=>{
       if(t.status==="open")store.updateStatus(t.id,"closed",ator(userId));
@@ -290,14 +294,30 @@ function cronograma(userId,id,form){
       const scheduledAt=form.has("when_"+n)?String(form.get("when_"+n)||"").trim():(meta.scheduled_at||"");
       if(same(label,meta.label)&&same(mapName,meta.map_name||"Livre")&&same(scheduledAt,meta.scheduled_at||""))continue;
       // Queda 1 com as inscrições abertas: é o início do campeonato (o relógio fecha as inscrições nessa hora).
-      if(n===1&&t.status==="open"&&scheduledAt&&!same(scheduledAt,meta.scheduled_at||"")){
+      // Data nova no passado não entra (rodada 19 Dez 2026: aceitava queda marcada para ontem).
+      if(scheduledAt&&!same(scheduledAt,meta.scheduled_at||"")){
+        const d=quandoValido(scheduledAt);
+        if(!d)fail(meta.label+": data e hora inválidas.");
+        if(d.getTime()<=Date.now())fail(meta.label+": escolha uma data e hora que ainda não passaram.");
+      }
+      // Rascunho também: a Queda 1 é o início (antes, no rascunho, mudar a Queda 1 não movia o início).
+      if(n===1&&(t.status==="open"||t.status==="draft")&&scheduledAt&&!same(scheduledAt,meta.scheduled_at||"")){
         const d=quandoValido(scheduledAt);
         if(!d)fail(meta.label+": data e hora inválidas.");
         if(d.getTime()<=Date.now())fail("A Queda 1 é o início do campeonato: com as inscrições abertas, ela precisa ficar no futuro.");
+        cabePresenca(t,d);
         store.run("UPDATE tournaments SET starts_at=? WHERE id=?",d.toISOString(),t.id);
       }
       try{store.editRound(t.id,n,{label,mapName,status:meta.status,scheduledAt},ator(userId));mudou++;}
       catch(error){fail(meta.label+": "+String(error&&error.message||"dado inválido").slice(0,160));}
+    }
+    // As quedas ficam em ordem: a Queda 3 não pode vir antes da Queda 2.
+    let antes=null;
+    for(const r of store.roundsForTournament(t.id)){
+      const d=r.scheduled_at?quandoValido(String(r.scheduled_at)):null;
+      if(!d)continue;
+      if(antes&&d.getTime()<antes.at)fail(`${r.label||"Queda "+r.round_no} ficou antes de ${antes.label}: as quedas precisam estar em ordem.`);
+      antes={at:d.getTime(),label:r.label||"Queda "+r.round_no};
     }
   });
   return mudou?"Cronograma salvo.":"Nada mudou no cronograma.";
@@ -315,6 +335,16 @@ function dados(userId,id,form){
   const p={first:pr["1"].text,second:pr["2"].text||"A definir",third:pr["3"].text||"A definir",mvp:pr.mvp.text||"A definir"};
   const quarto=pr["4"].text;
   const premiosJson=JSON.stringify(Object.fromEntries(Object.entries(pr).map(([k,v])=>[k,{c:v.cents||0,i:v.item}])));
+  {const cjx=store.row("SELECT resultado FROM campeonato_jogador WHERE tournament_id=?",t.id)||{};
+   const novos=Object.entries(pr).filter(([k,v])=>Number(v.cents||0)>Number((CP().premiosDe(t,store.row("SELECT * FROM campeonato_jogador WHERE tournament_id=?",t.id))[k]||{}).cents||0));
+   if(novos.length)require("./criar-campeonato").premioPagavel({chave:ehChave(t)?"mata-mata":"quedas",resultado:cjx.resultado,tamanho:t.players_per_team},Object.fromEntries(novos));}
+  // Com inscrição paga, o prêmio em dinheiro anunciado só pode subir (rodada 19 Dez 2026: o organizador baixava o
+  // prêmio depois de receber e ficava com o caixa como sobra).
+  if(store.row("SELECT 1 x FROM squad_payments WHERE tournament_id=? AND status='approved' LIMIT 1",t.id)){
+    const antes=CP().premiosDe(t,store.row("SELECT * FROM campeonato_jogador WHERE tournament_id=?",t.id));
+    for(const [k,label] of CP().PLACES)if(Number(pr[k]&&pr[k].cents||0)<Number(antes[k]&&antes[k].cents||0))
+      fail(`Já tem time que pagou a inscrição: o prêmio em dinheiro do ${label} só pode aumentar.`);
+  }
   // Prêmio já pago não muda mais o dinheiro (o valor pago é o que valia na hora).
   if(CP().algumPago(t.id)){
     const pagos=new Set(store.all("SELECT DISTINCT place FROM camp_dinheiro WHERE tournament_id=? AND kind='premio' AND reverted_at IS NULL",t.id).map(r=>r.place));
@@ -327,6 +357,7 @@ function dados(userId,id,form){
     inicio=quandoValido(String(form.get("inicio")).trim());
     if(!inicio)fail("Data e hora do início inválidas.");
     if(inicio.getTime()<=Date.now())fail("O início precisa ficar no futuro.");
+    cabePresenca(t,inicio);
   }
   store.tx(()=>{
     store.run("UPDATE tournaments SET title=?,prize_first=?,prize_second=?,prize_third=?,prize_mvp=? WHERE id=?",title,p.first,p.second,p.third,p.mvp,t.id);
@@ -358,6 +389,10 @@ function vencedor(userId,id,form){
   const B=require("./brackets");
   const round=Number(form.get("rodada")),slot=Number(form.get("jogo"));
   if(!Number.isInteger(round)||round<1||!Number.isInteger(slot)||slot<0)fail("Jogo inválido.");
+  // A final encerra o campeonato: um clique errado não pode decidir (rodada de testes, 19 Dez 2026).
+  const rodadas=(B.build(t.id).rounds||[]);
+  const ehFinal=rodadas.length&&round===Number(rodadas[rodadas.length-1].round);
+  if(ehFinal&&form.get("limpar")!=="1"&&form.get("ack")!=="yes")fail("Marque \"Conferi o vencedor\" para decidir a final: ela encerra o campeonato.");
   try{
     store.tx(()=>{
       // Até 48 h depois do pódio dá para trocar o vencedor da final: o pódio volta a ser provisório e sai de novo.
@@ -371,14 +406,17 @@ function vencedor(userId,id,form){
     try{store.finishTournament(t.id,ator(userId));return "Final decidida: "+b.champion.name+" é o campeão. O pódio foi publicado.";}
     catch(error){return "Vencedor salvo. "+String(error&&error.message||"").slice(0,160);}
   }
-  return b.champion?"Final decidida: "+b.champion.name+" é o campeão.":form.get("limpar")==="1"?"Resultado do jogo apagado.":"Vencedor salvo.";
+  if(b.champion)try{store.publishBracket(t.id,ator(userId));}catch(error){console.error("[painel] final do mata-mata:",String(error&&error.message||error).slice(0,160));}
+  return b.champion?"Final decidida: "+b.champion.name+" é o campeão. O resultado oficial foi publicado.":form.get("limpar")==="1"?"Resultado do jogo apagado.":"Vencedor salvo.";
 }
 
 /** Liga o anti-cheat num campeonato criado sem ele (quem chama confere o plano). Usa a sala do Hidra Controle. */
 function ligarAnticheat(userId,id){
   const t=dono(userId,id);
   naoEncerrado(t);
-  if(t.anticheat&&t.sala_id)return "O anti-cheat já está ligado neste campeonato.";
+  // Ligado de verdade só se a sala dele ainda está aberta; se ela foi encerrada, liga de novo com uma sala nova
+  // (rodada de testes, 19 Dez 2026: a sala encerrada deixava o anti-cheat preso, sem código).
+  if(salaDe(userId,t))return "O anti-cheat já está ligado neste campeonato.";
   const P=require("./hidra-painel");
   // Sempre uma sala nova para este campeonato (a de um campeonato antigo não serve; criarSala encerra as velhas).
   const sala=P.criarSala(userId,t.title);
@@ -396,7 +434,8 @@ const quandoValido=v=>{
   const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(v||""));
   if(!m)return null;
   const d=new Date(v+":00-03:00");
-  return Number.isFinite(d.getTime())&&new Date(d.getTime()-3*3600000).toISOString().slice(0,16)===v?d:null;
+  if(!Number.isFinite(d.getTime())||d.getTime()>Date.now()+365*86400000)return null; // no máximo 1 ano à frente
+  return new Date(d.getTime()-3*3600000).toISOString().slice(0,16)===v?d:null;
 };
 
 function publicar(userId,id){
@@ -407,6 +446,17 @@ function publicar(userId,id){
 
 // ---- Início: reabrir, cancelar queda, apagar (dono, 18 Dez 2026) ----------------------------------------
 const localMs=v=>{const d=quandoValido(v);return d?d.getTime():NaN;};
+/**
+ * Com confirmação de presença e times já inscritos, o novo início precisa deixar a janela de presença (30 min) inteira
+ * (rodada de testes, 19 Dez 2026): antes, adiantar para daqui a 2 min tirava TODOS os times por "não confirmou presença".
+ */
+function cabePresenca(t,quando){
+  if(Number(t.checkin)!==1)return;
+  if(!store.row("SELECT 1 x FROM squad_rooms WHERE tournament_id=? AND status='confirmed' LIMIT 1",t.id))return;
+  const min=require("./squads").CHECKIN_OPEN_MS+5*60000;
+  if(quando.getTime()<Date.now()+min)
+    fail(`Com times inscritos, o início precisa ficar a pelo menos ${Math.round(min/60000)} minutos daqui, para eles confirmarem presença. Para começar agora, use Iniciar campeonato.`);
+}
 const msLocal=ms=>new Date(ms-3*3600000).toISOString().slice(0,16);
 /**
  * Reabre as inscrições (ou só adia o início, com elas abertas) para uma data nova. Só antes de qualquer resultado.
@@ -420,10 +470,15 @@ function reabrir(userId,id,form){
   const d=quandoValido(String(form.get("inicio")||"").trim());
   if(!d)fail("Escolha a nova data e hora de início.");
   if(d.getTime()<=Date.now()+60000)fail("A nova data de início precisa ficar no futuro.");
+  cabePresenca(t,d);
   if(store.officialState(t.id).rounds.length)fail("Já tem queda lançada. Cancele as quedas lançadas antes de reabrir as inscrições.");
   if(store.row("SELECT 1 x FROM matches WHERE tournament_id=? LIMIT 1",t.id)||store.row("SELECT 1 x FROM bracket_matches WHERE tournament_id=? LIMIT 1",t.id))
     fail("Já tem resultado salvo. Cancele a queda (ou apague o jogo na chave) antes de reabrir as inscrições.");
-  const antes=Date.parse(t.starts_at),delta=Number.isFinite(antes)?d.getTime()-antes:0;
+  // O cronograma anda a partir da Queda 1 quando ela tem horário (rodada 19 Dez 2026: andava a partir do início e a
+  // Queda 1 ficava horas depois do novo início, se ela tinha sido mudada no Cronograma).
+  const q1=store.roundsForTournament(t.id)[0];
+  const baseQ1=q1&&q1.scheduled_at?localMs(String(q1.scheduled_at)):NaN;
+  const antes=Number.isFinite(baseQ1)?baseQ1:Date.parse(t.starts_at),delta=Number.isFinite(antes)?d.getTime()-antes:0;
   const anda=v=>{const ms=localMs(String(v||""));return Number.isFinite(ms)?msLocal(ms+delta):v;};
   store.tx(()=>{
     if(t.status==="closed")store.updateStatus(t.id,"open",ator(userId));
@@ -434,7 +489,9 @@ function reabrir(userId,id,form){
     if(delta&&Array.isArray(dias)&&dias.length)store.run("UPDATE campeonato_jogador SET dias_json=? WHERE tournament_id=?",JSON.stringify(dias.map(anda)),t.id);
   });
   store.audit("campeonato.jogador.reabrir",t.id,ator(userId),d.toISOString());
-  const quando=msLocal(d.getTime()).replace(/^(\d{4})-(\d\d)-(\d\d)T/,"$3/$2 às ");
+  const MES=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+  const ml=msLocal(d.getTime());
+  const quando=Number(ml.slice(8,10))+" "+MES[Number(ml.slice(5,7))-1]+" · "+ml.slice(11,16);
   return (t.status==="closed"?"Inscrições reabertas":"Inscrições continuam abertas")+" até "+quando+". O cronograma andou junto.";
 }
 /**
@@ -459,9 +516,9 @@ function cancelarQueda(userId,id,form){
   if(!feitas.includes(n)){
     const solto=store.row("SELECT 1 x FROM matches WHERE tournament_id=? AND round_no=? LIMIT 1",t.id,n);
     if(meta.status!=="live"&&meta.status!=="finished"&&!solto)fail(meta.label+" ainda não foi jogada.");
-    store.tx(limpaResultado);
+    store.tx(()=>{limpaResultado();store.run("UPDATE round_settings SET scheduled_at=NULL WHERE tournament_id=? AND round_no=?",t.id,n);});
     store.audit("campeonato.jogador.queda-cancelada",t.id,ator(userId),String(n));
-    return meta.label+" cancelada: voltou para Agendada.";
+    return meta.label+" cancelada e parada: marque um horário novo no Cronograma ou lance o resultado em Pontuação.";
   }
   if(n!==ultima)fail("Cancele primeiro a Queda "+ultima+": é a última lançada.");
   if(chaveComecou(t))fail("A chave final já começou: as quedas travaram.");

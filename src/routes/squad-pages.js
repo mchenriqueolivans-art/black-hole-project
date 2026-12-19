@@ -30,6 +30,12 @@ function createSquadPages({send,redirect,errorPage}){
       if(!session){redirect(res,"/entrar?next=%2Flauncher%2Fsala");return true;}
       const ativa=require("../sala-ativa").salaAtiva(session.userId);
       if(!ativa){send(res,200,pages.semSalaPage(session));return true;}
+      if(ativa.organizador){
+        const t=store.tournament(ativa.tournamentId);
+        if(!t){send(res,200,pages.semSalaPage(session));return true;}
+        send(res,200,pages.salaOrgPage(session,t,(config.publicBaseUrl||"https://blackholecup.com.br")+"/torneio/"+Number(t.id)));
+        return true;
+      }
       // Troféu do launcher (dono, 18 Dez 2026): com o time confirmado e o campeonato já começado, abre direto a
       // chave/painel do campeonato; a sala continua em "Minha sala" (?ver=sala).
       if(u.searchParams.get("ver")!=="sala"){

@@ -201,3 +201,37 @@ body:has(.bh-sala.is-lobby) .bh-chat-bubble,body:has(.bh-sala.is-lobby) .bh-chat
 .bh-sala.is-lobby .bh-sala-slot.is-empty:hover .bh-sala-muted,.bh-sala.is-lobby .bh-sala-slot.is-empty:focus-visible .bh-sala-muted,.bh-sala.is-lobby .bh-sala-slot.is-next .bh-sala-muted{opacity:1;transform:none}
 .bh-sala.is-lobby .bh-sala-slot.is-next .bh-sala-slot-name{color:var(--v-ice)}
 @media (hover:none){.bh-sala.is-lobby .bh-sala-slot.is-empty .bh-sala-muted{opacity:1;transform:none}}
+
+/* ---- sala do organizador (dono, 18 Dez 2026) ---- */
+.bh-org{--v-red:#ff4655;--v-ice:#ece8e1;--v-dim:#8b97a3;--v-ok:#3be0c8;--v-gold:#f0c766;--v-line:rgba(236,232,225,.14);
+  position:relative;z-index:1;height:100vh;height:100dvh;overflow:auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:clamp(10px,2vh,20px);
+  padding:clamp(14px,3vh,34px) clamp(14px,3vw,48px);color:var(--v-ice);
+  background:radial-gradient(ellipse 60% 55% at 50% 55%,rgba(255,70,85,.14),transparent 70%),linear-gradient(180deg,rgba(15,25,35,.6),rgba(10,17,24,.95))}
+.bh-org-top{display:grid;justify-items:center;text-align:center;gap:6px}
+.bh-org-kick{color:var(--v-red);font-size:.74rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.bh-org-top h1{margin:0;font-size:clamp(1.6rem,5vh,3rem);line-height:1;text-transform:uppercase;letter-spacing:.02em}
+.bh-org-top p{margin:0;color:var(--v-dim);font-size:.86rem}
+.bh-org-stats{display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
+.bh-org-stats span{display:grid;justify-items:center;min-width:150px;padding:10px 18px;border:1px solid var(--v-line);background:rgba(15,25,35,.7);color:var(--v-dim);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+.bh-org-stats b{color:var(--v-ice);font-size:1.25rem;letter-spacing:0;text-transform:none}
+.bh-org-slots{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;align-content:start;min-height:0;overflow:auto}
+.bh-org-slot{display:grid;gap:4px;padding:16px 16px 14px;border:1px solid var(--v-line);border-top:3px solid var(--v-line);background:rgba(27,38,49,.82)}
+.bh-org-slot b{font-size:1rem;text-transform:uppercase;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-org-slot small{color:var(--v-dim);font-size:.78rem}
+.bh-org-slot span{justify-self:start;margin-top:6px;padding:3px 9px;font-size:.66rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border:1px solid currentColor}
+.bh-org-slot.is-ok{border-top-color:var(--v-ok)}.bh-org-slot.is-ok span{color:var(--v-ok)}
+.bh-org-slot.is-wait{border-top-color:var(--v-gold)}.bh-org-slot.is-wait span{color:var(--v-gold)}
+.bh-org-slot.is-build{border-top-color:var(--v-red)}.bh-org-slot.is-build span{color:var(--v-red)}
+.bh-org-slot.is-free{background:rgba(17,26,35,.55);border-style:dashed}.bh-org-slot.is-free b{color:var(--v-dim)}.bh-org-slot.is-free span{color:var(--v-dim)}
+.bh-org-foot{display:flex;justify-content:center;align-items:flex-end;flex-wrap:wrap;gap:12px}
+.bh-org-link{display:grid;gap:6px;color:var(--v-dim);font-size:.8rem}
+.bh-org-copy{display:flex}
+.bh-org-copy input{width:min(420px,60vw);padding:0 12px;min-height:42px;border:1px solid var(--v-line);border-right:0;background:rgba(15,25,35,.85);color:var(--v-ice);font:inherit;font-size:.84rem}
+.bh-org .bh-btn{border-radius:0;min-height:42px;letter-spacing:.06em}
+.bh-org-copy .bh-btn{background:var(--v-red);border-color:var(--v-red);color:#fff}
+.bh-org-help{margin:0;text-align:center;color:var(--v-dim);font-size:.76rem}
+
+/* Time confirmado (dono, 18 Dez 2026): o aviso do jogo some da grade e as vagas perdiam a linha alta (cartão espremido
+   e o nível em cima do PRONTO). Linhas fixas: vagas sempre na do meio, botão sempre embaixo. */
+.bh-sala.is-lobby .bh-sala-main>.bh-sala-slots{grid-row:2}
+.bh-sala.is-lobby .bh-sala-main>.bh-sala-bottom{grid-row:3}

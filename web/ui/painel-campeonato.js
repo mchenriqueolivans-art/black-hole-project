@@ -14,6 +14,17 @@
     if(d.showModal)d.showModal();else d.setAttribute("open","");
     if(campo)d.addEventListener("close",function fim(){d.removeEventListener("close",fim);campo.classList.add("is-bad");campo.focus();});
   }
+  // Painel de recusar time (19 Dez 2026): "Fechar", Esc ou clique fora fecham sem recusar.
+  document.addEventListener("click",function(e){
+    var f=e.target.closest&&e.target.closest("[data-pc-fechar]");
+    if(f){var d0=f.closest("details");if(d0)d0.open=false;return;}
+    var aberto=document.querySelector(".pc-times details.hc-ban[open]");
+    if(aberto&&!aberto.contains(e.target))aberto.open=false;
+  });
+  document.addEventListener("keydown",function(e){
+    if(e.key!=="Escape")return;
+    var aberto=document.querySelector(".pc-times details.hc-ban[open]");if(aberto)aberto.open=false;
+  });
   // Erro que veio do servidor: o painel já está na página; abre com o fundo escuro.
   if(document.querySelector("dialog[data-pc-erro][open]"))painel("",null);
   // A mensagem não volta a cada recarga (Ao vivo recarrega sozinho): tira ok/erro do endereço.

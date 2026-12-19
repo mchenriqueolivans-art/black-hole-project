@@ -293,6 +293,8 @@ async function handleControle(req,res,u,session){
       if(acao==="camp-encerrar"){abaBack="pagamentos";qBack="";}
     }
     else if(!acc.ok)throw new P.PainelError(403,"O anti-cheat precisa do HIDRA Security.");
+    // Com campeonato do CRIAR no painel, a sala do anti-cheat é a dele: não cria outra nem encerra por fora.
+    else if(campRow&&(acao==="criar"||acao==="encerrar"))throw new P.PainelError(400,"Este anti-cheat é do seu campeonato: ele não é criado nem encerrado por aqui.");
     else if(acao==="criar"){P.criarSala(session.userId,form.get("nome"));msg="Campeonato criado. Gere um código para cada jogador.";}
     else{
       const sala=campRow?PC.salaDe(session.userId,campRow):P.salaAtiva(session.userId);
