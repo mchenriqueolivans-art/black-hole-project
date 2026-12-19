@@ -16,9 +16,9 @@
       [].forEach.call(root.querySelectorAll(".bh-co-method"),function(m){m.classList.toggle("is-on",m.contains(r));});
       var lack=root.querySelector(".bh-co-lack"),cpf=root.querySelector("[data-co-cpf]"),cpfIn=cpf&&cpf.querySelector("input");
       if(cpf){cpf.hidden=r.value!=="cartao-asaas";if(cpfIn)cpfIn.required=r.value==="cartao-asaas";}
-      if(r.value==="pix"||r.value==="cartao"||r.value==="cartao-asaas"){
+      if(r.value==="pix"||r.value==="cartao"||r.value==="cartao-asaas"||r.value==="cartao-stripe"){
         form.action="/loja/comprar";btn.disabled=false;
-        if(label)label.textContent=r.value==="cartao-asaas"?"Continuar no Asaas":"Continuar no Mercado Pago";
+        if(label)label.textContent=r.value==="cartao-asaas"?"Continuar no Asaas":r.value==="cartao-stripe"?"Continuar no Stripe":"Continuar no Mercado Pago";
         if(lack)lack.hidden=true;
       }else{
         form.action="/loja/carteira";btn.disabled=walletOff;

@@ -819,7 +819,11 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const asaas=require("./asaas");
         if(viaAsaas&&!asaas.ready()) throw new Error("O cartão pelo Asaas ainda não está ligado. Nenhuma cobrança foi iniciada.");
         if(viaAsaas&&!require("./referrals").validCpf(String(form.get("cpf")||"").replace(/\D/g,""))) throw new Error("Informe um CPF válido para pagar no cartão. Nenhuma cobrança foi iniciada.");
-        if(!viaAsaas&&!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
+        // Stripe (2026-12-19): cart\u00e3o internacional, paga na p\u00e1gina do Stripe (moeda local de quem compra).
+        const viaStripe=String(form.get("metodo")||"")==="cartao-stripe";
+        const stripe=require("./stripe");
+        if(viaStripe&&!stripe.ready()) throw new Error("O cart\u00e3o internacional ainda n\u00e3o est\u00e1 ligado. Nenhuma cobran\u00e7a foi iniciada.");
+        if(!viaAsaas&&!viaStripe&&!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
         // Auditoria 2026-12-12: esta rota só vende o otimizador (planos hermes-*); outros itens não passam por aqui.
         // Hidra Controle (16 Dez 2026) também passa por aqui (assinatura de 30 dias do painel do campeonato).
         // Semanal e vitalício (16 Dez 2026).
@@ -844,6 +848,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           catch(error){dropOrder();throw error;}
           licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:card.url});
           payHandoff(send,res,card.url,"Asaas");
+          return true;
+        }
+        if(viaStripe){
+          const back="/loja/checkout?plano="+encodeURIComponent(String(form.get("slug")||""))+(form.get("codigo")?"&codigo="+encodeURIComponent(String(form.get("codigo")).slice(0,40)):"");
+          let card;
+          try{card=await stripe.checkoutOrderCard(licensing.product(created.product_id),created,{discordId:session.userId,backUrl:back});}
+          catch(error){dropOrder();throw error;}
+          licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:card.url});
+          payHandoff(send,res,card.url,"Stripe");
           return true;
         }
         const mp=require("./mercadopago");

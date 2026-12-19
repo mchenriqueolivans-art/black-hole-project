@@ -77,6 +77,27 @@ async function onAsaas(req,res,u){
     require("./discord").notifyPayment(result).catch(()=>{});
   if(result&&String(result.kind).startsWith("payout-"))console.info("[Asaas] saque",result.wid,result.kind);
 }
+// Stripe (2026-12-19): aviso assinado (Stripe-Signature); o site confere o pagamento na API antes de mexer no pedido.
+async function onStripe(req,res){
+  const stripe=require("./stripe");
+  if(!stripe.ready())return send(res,503,"Stripe desligado.","text/plain");
+  let raw;
+  try{raw=await readBody(req,256000);}catch{return send(res,400,"Bad request","text/plain");}
+  if(!stripe.signatureOk(req.headers["stripe-signature"],raw))return send(res,400,"Invalid signature","text/plain");
+  let ev;
+  try{ev=JSON.parse(raw);}catch{return send(res,400,"Bad request","text/plain");}
+  if(!stripe.firstTime(ev&&ev.id))return send(res,200,"OK","text/plain");
+  let result;
+  try{result=await stripe.processEvent(ev);}
+  catch(error){
+    stripe.forget(ev&&ev.id);
+    console.error("[Stripe webhook]",String(error&&error.message||error).slice(0,160));
+    return send(res,503,"Retry","text/plain");
+  }
+  send(res,200,"OK","text/plain");
+  if(result&&result.order&&["code-issued","revoked","review"].includes(result.kind))
+    require("./discord").notifyPayment(result).catch(()=>{});
+}
 const session=req=>accountRoutes.getSession(req);
 const cofreRoutes=createCofreRoutes({send,redirect,errorPage,readBody,cookies});
 // Overlay de divulgação para lives (2026-12-05): /overlay/divulgacao e /overlay/cena (OBS) e /overlay (gerador).
@@ -264,6 +285,7 @@ function createHttp() {
       if(req.method==="POST"&&u.pathname==="/webhooks/mercadopago") return await onWebhook(req,res,u);
       // Asaas (2026-12-12): eventos de cobrança/transferência e a validação de saque. Token no cabeçalho asaas-access-token.
       if(req.method==="POST"&&(u.pathname==="/webhooks/asaas"||u.pathname==="/webhooks/asaas/saque")) return await onAsaas(req,res,u);
+      if(req.method==="POST"&&u.pathname==="/webhooks/stripe") return await onStripe(req,res);
       // Hidra AC (anti-cheat): o app do jogador fala com /api/ac/* por token de aparelho, sem cookie.
       if(await hidraRoutes.handleDevice(req,res,u)) return;
       // Cofre colaborativo do Hidra (dono, 2026-12-07): enviar e consultar arquivos com a chave pessoal, sem cookie.

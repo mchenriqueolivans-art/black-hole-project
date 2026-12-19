@@ -106,6 +106,10 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
   const cardAsaas=asaasOn?`<label class="bh-co-method"><input type="radio" name="metodo" value="cartao-asaas" form="bh-co-pay">
       <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></span><span><b>Cartão de crédito ou débito</b><small><span class="bh-ct-prov">Asaas</span> crédito ou débito · página segura</small></span></label>
       <div class="bh-ct-cpf" data-co-cpf hidden><label for="bh-co-cpf">CPF de quem paga</label><input id="bh-co-cpf" name="cpf" form="bh-co-pay" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00"><small>O Asaas exige o CPF para cobrar no cartão.</small></div>`:"";
+  // Cart\u00e3o internacional pelo Stripe (dono, 2026-12-19): quem compra de fora paga na pr\u00f3pria moeda, sem CPF.
+  const stripeOn=require("../../src/stripe").ready();
+  const cardStripe=stripeOn?`<label class="bh-co-method"><input type="radio" name="metodo" value="cartao-stripe" form="bh-co-pay">
+      <i class="bh-ct-dot" aria-hidden="true"></i><span class="bh-co-method-ico"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5s1.3-6.9 3.9-9.5z"/></svg></span><span><b>Cart\u00e3o internacional</b><small><span class="bh-ct-prov">Stripe</span> International card \u00b7 pague na sua moeda</small></span></label>`:"";
   const lack=short>0?`<div class="bh-co-lack" role="note"${pixFirst?" hidden":""}><span>Seu saldo não cobre a compra. Faltam <b>${h(money(short))}</b>.</span><button type="button" class="bh-co-dep" data-wallet-open>Depositar ${h(money(short))}</button></div>`:"";
   const community=require("../../src/community");
   const me=community.account(session.userId)||{};
@@ -124,7 +128,7 @@ function checkoutPage(session,{product,plans=[],quote,balance=0,error="",done=fa
       <section class="bh-ct-box" aria-label="Plano">${head(1,"Plano")}${planList}<div class="bh-ct-inc"><span>O que vem no plano</span><ul>${INCLUDED.map(t=>`<li>${svg("check",14)}${h(t)}</li>`).join("")}</ul></div></section>
       <section class="bh-ct-box" aria-label="Pagamento">
         ${head(2,"Pagamento")}
-        <div class="bh-ct-methods" role="radiogroup" aria-label="Forma de pagamento">${wallet}${pix}${card}${cardAsaas}</div>
+        <div class="bh-ct-methods" role="radiogroup" aria-label="Forma de pagamento">${wallet}${pix}${card}${cardAsaas}${cardStripe}</div>
         ${lack}
         ${head(3,"Código",'opcional')}
         <form class="bh-ct-code" method="get" action="/loja/checkout">

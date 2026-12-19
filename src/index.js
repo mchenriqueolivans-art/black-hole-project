@@ -14,6 +14,8 @@ const server=createHttp();
 const bridge=config.paymentsEnabled&&config.mpBridgeBaseUrl?createBridgeClient({baseUrl:config.mpBridgeBaseUrl,token:config.mpBridgeToken}):null;
 // Asaas: conferência sozinha a cada 5 min (cartão da loja e saques), mesmo sem webhook (2026-12-12).
 const asaasRecon=require("./asaas").startReconcile(notifyPayment);
+// Stripe (cart\u00e3o internacional, 2026-12-19): mesma confer\u00eancia sozinha a cada 5 min.
+require("./stripe").startReconcile(notifyPayment);
 // Capas coladas como link do Discord expiram em ~24h: o site guarda uma c\u00f3pia (2026-12-12).
 require("./banner-cache").start();
 // Promoção de Natal do vitalício (14 Dez): quando acaba, o preço volta sozinho para o valor cheio.
