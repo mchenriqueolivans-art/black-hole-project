@@ -65,6 +65,8 @@ const FLASH_ERRORS={
     ["saldo","Saldo insuficiente para este plano. Deposite pela carteira e tente de novo."],
     ["codigo-seu","Este código é seu: use o código de outra pessoa ou deixe o campo vazio."],
     ["codigo","Código de afiliado não encontrado. Confira ou deixe o campo vazio."],
+    ["vitalicio","Você já tem o plano vitalício: não precisa comprar de novo. Nenhuma cobrança foi feita."],
+    ["repetida","Esta compra já foi feita agora há pouco. Confira seus planos antes de comprar de novo."],
     ["falha","Não foi possível pagar com a carteira. Tente de novo."]
   ]),
   saque:new Map([
@@ -93,7 +95,7 @@ const FLASH_ERRORS={
 };
 // Mensagem conhecida dos módulos -> chave. Erro fora da lista vira "falha" e fica no log do servidor.
 const FLASH_MATCH={
-  loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"],[/^Este código é seu/,"codigo-seu"],[/^Código não encontrado/,"codigo"]],
+  loja:[[/^Produto indisponível/,"produto"],[/^Saldo insuficiente/,"saldo"],[/^Este código é seu/,"codigo-seu"],[/^Código não encontrado/,"codigo"],[/^Voc\u00ea já tem o plano vitalício/,"vitalicio"],[/^Esta compra já foi feita agora/,"repetida"]],
   saque:[[/^Valor inválido/,"valor"],[/^O saque mínimo/,"minimo"],[/^Informe um CPF válido/,"cpf"],
     [/^Sua conta já está ligada ao CPF/,"cpf-ligado"],[/^Esse CPF já está ligado a outra conta/,"cpf-outra-conta"],
     [/^Você já tem um saque em andamento/,"em-andamento"],[/^O valor é maior que o seu saldo/,"saldo"],
@@ -556,7 +558,9 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const typed=u.searchParams.has("codigo")?String(u.searchParams.get("codigo")||"").slice(0,40):hhCode;
         const quote={...hh.quote(session.userId,product.slug,typed),typed};
         const balance=require("./referrals").balance(session.userId).available;
-        send(res,200,require("../web/components/checkout").checkoutPage(session,{product,plans,quote,balance,error:flashText("loja",u.searchParams.get("erro")),done:u.searchParams.get("compra")==="ok"}));return true;
+        // Brasil x Internacional (dono, 2026-12-19): ?regiao= vence; sen\u00e3o o pa\u00eds da Cloudflare; sem ele, o idioma do navegador.
+        const region=require("../web/components/checkout").buyerRegion(u.searchParams.get("regiao"),req.headers["cf-ipcountry"],req.headers["accept-language"]);
+        send(res,200,require("../web/components/checkout").checkoutPage(session,{product,plans,quote,balance,error:flashText("loja",u.searchParams.get("erro")),region,done:u.searchParams.get("compra")==="ok"}));return true;
       }
       if(path==="/loja") {send(res,200,newShop.shopPage(session,{affiliateSent:u.searchParams.get("afiliado")==="enviado",error:flashText("loja",u.searchParams.get("erro")),bought:u.searchParams.get("compra")==="carteira",hhCode}));return true;}
     }
@@ -824,7 +828,11 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
         const asaas=require("./asaas");
         if(viaAsaas&&!asaas.ready()) throw new Error("O cartão pelo Asaas ainda não está ligado. Nenhuma cobrança foi iniciada.");
         if(viaAsaas&&!require("./referrals").validCpf(String(form.get("cpf")||"").replace(/\D/g,""))) throw new Error("Informe um CPF válido para pagar no cartão. Nenhuma cobrança foi iniciada.");
-        if(!viaAsaas&&!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
+        // Stripe (2026-12-19): cart\u00e3o internacional, paga na p\u00e1gina do Stripe (moeda local de quem compra).
+        const viaStripe=String(form.get("metodo")||"")==="cartao-stripe";
+        const stripe=require("./stripe");
+        if(viaStripe&&!stripe.ready()) throw new Error("O cart\u00e3o internacional ainda n\u00e3o est\u00e1 ligado. Nenhuma cobran\u00e7a foi iniciada.");
+        if(!viaAsaas&&!viaStripe&&!config.paymentsEnabled) throw new Error("A compra abre quando o Mercado Pago for ativado. Nenhuma cobrança foi iniciada.");
         // Auditoria 2026-12-12: esta rota só vende o otimizador (planos hermes-*); outros itens não passam por aqui.
         // Hidra Controle (16 Dez 2026) também passa por aqui (assinatura de 30 dias do painel do campeonato).
         // Semanal e vitalício (16 Dez 2026).
@@ -849,6 +857,15 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
           catch(error){dropOrder();throw error;}
           licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:card.url});
           payHandoff(send,res,card.url,"Asaas");
+          return true;
+        }
+        if(viaStripe){
+          const back="/loja/checkout?plano="+encodeURIComponent(String(form.get("slug")||""))+(form.get("codigo")?"&codigo="+encodeURIComponent(String(form.get("codigo")).slice(0,40)):"");
+          let card;
+          try{card=await stripe.checkoutOrderCard(licensing.product(created.product_id),created,{discordId:session.userId,backUrl:back});}
+          catch(error){dropOrder();throw error;}
+          licensing.attachCheckout(created.id,{paymentId:null,checkoutUrl:card.url});
+          payHandoff(send,res,card.url,"Stripe");
           return true;
         }
         const mp=require("./mercadopago");

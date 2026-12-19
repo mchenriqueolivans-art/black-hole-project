@@ -26,7 +26,7 @@ function createPublicRoutes({send,json,errorPage,redirect}){
     const path=u.pathname;
     if(path.startsWith("/pagamento/")){
       send(res,200,pages.message("Pagamento recebido para análise",
-        "Confira o Discord. A vaga só estará confirmada quando o Mercado Pago aprovar a cobrança e nosso sistema validar a transação."));
+        "Confira o Discord: avisamos lá assim que o pagamento for confirmado. A compra (ou a vaga no campeonato) só vale depois que a cobrança for aprovada e o nosso sistema validar a transação."));
       return true;
     }
     if(path==="/api/public/tournaments"){

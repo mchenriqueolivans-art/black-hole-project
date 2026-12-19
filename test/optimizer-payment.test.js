@@ -90,3 +90,39 @@ test("inscrição continua indo pelo fluxo antigo (não vira pedido)",async()=>{
   const viaStore=store.applyVerifiedPayment({external_reference:"wc-reg-123",status:"approved"});
   assert.equal(viaStore.kind,"review","store trata referência de inscrição (inexistente -> review)");
 });
+
+// Rodada de testes de pagamento (2026-12-19): webhook morto não pode deixar pedido pago sem licença.
+test("conferência de pedidos do MP libera a licença quando o webhook se perdeu",async()=>{
+  const {reconcileMpOrders}=require("../src/reconciliation");
+  const o=lic.createOrder(ana,"otimizador-pro");
+  store.run("UPDATE orders SET checkout_url=? WHERE id=?","https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=x",o.id);
+  const outro=lic.createOrder(ana,"otimizador-pro"); // sem link do MP (Stripe/carteira): não é consultado
+  const asked=[];
+  const mp={
+    async searchByReference(ref){asked.push(ref);return ref===lic.ORDER_REF(o.id)?[{id:"pay-"+o.id+"-a",status:"approved"},{id:"x",status:"pending"}]:[];},
+    async payment(id){return paid(o.id);}
+  };
+  const avisos=[];
+  const r1=await reconcileMpOrders({store,mp,licensing:lic,notify:async res=>avisos.push(res.kind)});
+  assert.equal(r1.issued,1);
+  assert.deepEqual(asked,[lic.ORDER_REF(o.id)]);
+  assert.equal(lic.order(o.id).status,"paid");
+  assert.equal(lic.order(outro.id).status,"pending");
+  assert.deepEqual(avisos,["code-issued"]);
+  const r2=await reconcileMpOrders({store,mp,licensing:lic,notify:async res=>avisos.push(res.kind)});
+  assert.equal(r2.orders,0,"pedido pago sai da fila");
+  assert.equal(store.row("SELECT COUNT(*) n FROM license_codes WHERE order_id=?",o.id).n,1);
+});
+
+test("quem já tem o HIDRA MAX não cria pedido de outro plano do HIDRA (nenhuma cobrança)",()=>{
+  const bia="4444444444444444444";
+  community.syncDiscordProfile({id:bia,username:"bia",global_name:"Bia",avatar:null});
+  if(!lic.product("hermes-max"))lic.createProduct({slug:"hermes-max",name:"HIDRA MAX",priceCents:38000});
+  if(!lic.product("hermes-15-dias"))lic.createProduct({slug:"hermes-15-dias",name:"15 dias",priceCents:2190});
+  lic.createOrder(bia,"hermes-15-dias"); // antes do vitalício: pode
+  const max=lic.createOrder(bia,"hermes-max");
+  lic.confirmOrderPayment(max.id,"pay-max-bia");
+  assert.throws(()=>lic.createOrder(bia,"hermes-max"),/já tem o plano vitalício/);
+  assert.throws(()=>lic.createOrder(bia,"hermes-15-dias"),/já tem o plano vitalício/);
+  assert.ok(lic.createOrder(bia,"otimizador-pro"),"outros produtos seguem normais");
+});

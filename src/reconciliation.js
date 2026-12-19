@@ -141,7 +141,38 @@ async function drainBridge({bridge,store,processWebhook,limit=25}) {
   }
   return summary;
 }
-function startReconciliation({store,mp,bridge=null,notify,processWebhook,intervalMs=5*60*1000}) {
+// Pedidos do HIDRA pagos pelo Mercado Pago (2026-12-19, rodada de testes de pagamento): se o webhook
+// do pagamento morrer (API do MP fora por mais de 1 h), o pedido ficava pendente para sempre, pago e
+// sem licen\u00e7a. A cada ciclo, confere no MP os pedidos pendentes do \u00faltimo dia que t\u00eam link do MP.
+async function reconcileMpOrders({store,mp,licensing,notify=async()=>{},limit=25}) {
+  const summary={orders:0,payments:0,issued:0,errors:0};
+  if(!licensing||typeof licensing.applyVerifiedOrderPayment!=="function") return summary;
+  const pend=store.all(`SELECT id FROM orders WHERE status='pending' AND checkout_url LIKE 'https://%mercadopago.com%'
+    AND created_at>=datetime('now','-1 day') ORDER BY id DESC LIMIT ?`,Math.max(1,Math.min(100,Number(limit)||25)));
+  for(const o of pend) {
+    summary.orders++;
+    try {
+      const matches=await mp.searchByReference("wc-order-"+Number(o.id));
+      for(const candidate of matches) {
+        if(!["approved","refunded","charged_back"].includes(candidate.status)) continue;
+        const payment=await mp.payment(candidate.id);
+        const result=licensing.applyVerifiedOrderPayment(payment);
+        summary.payments++;
+        // S\u00f3 avisa quando a licen\u00e7a sai agora: um pedido em revis\u00e3o continua pendente e voltaria
+        // a cada ciclo (a revis\u00e3o j\u00e1 fica na auditoria pelo licensing).
+        if(result&&result.kind==="code-issued") {
+          summary.issued++;
+          try {await notify(result);} catch(_) {}
+        }
+      }
+    } catch(error) {
+      summary.errors++;
+      store.audit?.("reconciliation.order.error",o.id,"system",String(error.message||error).slice(0,500));
+    }
+  }
+  return summary;
+}
+function startReconciliation({store,mp,bridge=null,notify,processWebhook,licensing=null,intervalMs=5*60*1000}) {
   const reconciler=createReconciler({store,mp,notify});
   let stopped=false,cycleRunning=false;
   async function cycle() {
@@ -155,6 +186,8 @@ function startReconciliation({store,mp,bridge=null,notify,processWebhook,interva
       }
       for(const event of store.webhooksDue(Date.now(),25)) await processWebhook(event.id);
       await reconciler.run();
+      try {await reconcileMpOrders({store,mp,licensing,notify});}
+      catch(error){console.error("[reconciliation orders]",String(error.message||error).slice(0,160));}
     } finally {cycleRunning=false;}
   }
   const first=setTimeout(()=>cycle().catch(error=>console.error("[reconciliation]",error.message)),15000);
@@ -164,4 +197,4 @@ function startReconciliation({store,mp,bridge=null,notify,processWebhook,interva
   return {run:reconciler.run,stop(){stopped=true;clearTimeout(first);clearInterval(timer);}};
 }
 
-module.exports={createReconciler,drainBridge,startReconciliation};
+module.exports={createReconciler,drainBridge,startReconciliation,reconcileMpOrders};

@@ -106,7 +106,7 @@ async function order(id) {
   return request("GET","/v1/orders/"+resourceId("order",id));
 }
 async function searchByReference(ref) {
-  if(!/^wc-reg-\d+$/.test(ref)) throw new Error("Referência inválida.");
+  if(!/^wc-(?:reg|order)-\d+$/.test(ref)) throw new Error("Referência inválida.");
   const q=new URLSearchParams({external_reference:ref,limit:"25",sort:"date_created",criteria:"desc"});
   const data=await request("GET","/v1/payments/search?"+q);
   return Array.isArray(data.results)?data.results:[];
