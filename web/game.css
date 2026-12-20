@@ -1202,7 +1202,7 @@
 .bh-gx-side .bh-gx-label{margin-top:10px}
 @media (min-width:900px){
   .bh-gx-side>.bh-lv{flex:none;min-height:0;padding:12px 0 8px}
-  .bh-gx-side .bh-lv-unit{height:clamp(140px,calc(100vh - 44rem),270px);max-height:none}
+  .bh-gx-side .bh-lv-unit{height:clamp(150px,calc(100vh - 41rem),280px);max-height:none}
   .bh-gx-side .bh-gx-actions{margin-top:auto}
 }
 /* Filtros "Modo ▾ / Quando ▾ / Preço ▾" (layout 6 do quadro) */
@@ -1250,3 +1250,16 @@
 .bh-gf-bar .bh-gt-code.is-bar .bh-gt-code-error{position:absolute;right:12px;top:calc(100% + 6px)}
 .bh-gf-bar .bh-gf-total{margin-left:4px}
 @media (max-width:1200px){.bh-gf-bar .bh-gt-code.is-bar{margin-left:0;width:100%}.bh-gf-bar .bh-gt-code.is-bar div{flex:1}.bh-gf-bar .bh-gt-code.is-bar input{flex:1;width:auto}}
+/* Próximo campeonato, modelo 3 (dono, 20 Dez 2026): cartão pequeno com miniatura, sem foto de fundo */
+.bh-gx-nx{display:flex;align-items:center;gap:10px;margin:12px 14px 0;padding:8px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:#120e1d;color:#fff;text-decoration:none;transition:border-color .2s,background .2s}
+.bh-gx-nx:hover{border-color:color-mix(in srgb,var(--ga-accent) 60%,transparent);background:#171127}
+.bh-gx-nx:focus-visible{outline:2px solid var(--ga-accent);outline-offset:2px}
+.bh-gx-nx>img{flex:none;width:46px;height:46px;border-radius:9px;object-fit:cover;object-position:60% 30%}
+.bh-gx-nx-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.bh-gx-nx-k{display:flex;align-items:center;gap:6px;font-size:.56rem;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--ga-accent)}
+.bh-gx-nx-k i{width:6px;height:6px;border-radius:50%;background:var(--ga-accent);box-shadow:0 0 0 0 var(--ga-accent);animation:bh-next-pulso 1.6s ease-out infinite}
+.bh-gx-nx-tx b{font-size:.84rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bh-gx-nx-c{font-size:.76rem;font-weight:800;color:color-mix(in srgb,var(--ga-accent) 75%,#fff);font-variant-numeric:tabular-nums}
+.bh-gx-nx-go{flex:none;color:#a49cba;transition:transform .2s,color .2s}
+.bh-gx-nx:hover .bh-gx-nx-go{transform:translateX(2px);color:#fff}
+@media(prefers-reduced-motion:reduce){.bh-gx-nx-k i{animation:none}}
