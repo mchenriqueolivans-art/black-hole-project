@@ -143,3 +143,62 @@ test("fila Squad (4 jogadores): monta com 4, acha outro squad de 4 e o lobby mos
   assert.equal(pv.partida(m.id).status,"liberada");
   assert.equal(bal(t1[0]),1000);
 });
+
+test("squad: o capitão troca Duo→Trio→Squad sem desfazer; menor só se couber; quem não é capitão não troca",()=>{
+  const [a,b]=[user(),user()];
+  const s=pv.montarSquad(a,{gameId:"el-rush",porTime:2,valor:"5"});pv.entrarSquad(b,s.codigo);
+  assert.throws(()=>pv.mudarSquad(b,{porTime:3}),/capitão/);
+  assert.equal(pv.mudarSquad(a,{porTime:3}).por_time,3);
+  assert.equal(pv.mudarSquad(a,{porTime:4,valor:"10"}).valor_cents,1000);
+  assert.throws(()=>pv.mudarSquad(a,{porTime:1}),/já tem 2/);
+  assert.equal(pv.mudarSquad(a,{porTime:2}).por_time,2);
+  assert.equal(pv.procurar(a,s.id).status,"procurando");
+  assert.throws(()=>pv.mudarSquad(a,{porTime:3}),/Cancele a busca/);
+  pv.pararBusca(a);pv.sairSquad(a);
+});
+
+test("chamar amigo: monta o squad, o convite aparece em /api/convites e aceitar entra no squad",()=>{
+  const social=require("../src/social");
+  const [a,b,c,x]=[user(),user(),user(),user()];
+  social.requestFriend(a,null,b);social.answerFriend(b,null,a,true);
+  social.requestFriend(a,null,c);social.answerFriend(c,null,a,true);
+  assert.throws(()=>pv.convidar(a,x,{gameId:"el-rush",porTime:2,valor:"5"}),/amigo/,"só amigo");
+  assert.throws(()=>pv.convidar(a,b,{gameId:"el-rush",porTime:1,valor:"5"}),/X1/);
+  const r=pv.convidar(a,b,{gameId:"el-rush",porTime:2,valor:"5"});
+  assert.equal(r.fila.por_time,2);
+  assert.throws(()=>pv.convidar(a,b,{gameId:"el-rush"}),/já chamou/);
+  assert.throws(()=>pv.convidar(a,c,{gameId:"el-rush"}),/vaga/,"Duo: uma vaga só, já tem um chamado");
+  const inv=pv.convitesPara(b);
+  assert.equal(inv.length,1);assert.equal(inv[0].kind,"valendo");assert.equal(inv[0].modo,"Duo");assert.equal(inv[0].premio,1000);
+  assert.deepEqual(pv.pendentesDoSquad(r.fila.id),[b]);
+  const ok=pv.responderConvite(b,inv[0].id,"accept");
+  assert.equal(ok.url,"/jogo/el-rush/valendo");
+  assert.equal(pv.verFila(pv.filaDe(a),a).membros.length,2);
+  assert.throws(()=>pv.responderConvite(b,inv[0].id,"accept"),/não está mais/);
+  // Trio: chama o segundo amigo, que recusa; o convite vencido some
+  pv.mudarSquad(a,{porTime:3});
+  const r2=pv.convidar(a,c,{gameId:"el-rush"});
+  assert.equal(pv.responderConvite(c,r2.id,"decline").status,"declined");
+  const r3=pv.convidar(a,c,{gameId:"el-rush"},Date.now());
+  assert.equal(pv.convitesPara(c,Date.now()+pv.CONVITE_MS+1).length,0,"15 s depois o convite vence");
+  assert.throws(()=>pv.responderConvite(c,r3.id,"accept",Date.now()+pv.CONVITE_MS+1),/tempo/);
+  pv.sairSquad(a);
+  assert.equal(pv.convitesPara(c).length,0);
+});
+
+test("sala por código e tela de salas: entra pelo PV-XXXXXX; lobby em tela cheia sem cabeçalho nem rodapé",()=>{
+  const view=require("../web/components/valendo");
+  const [a,b]=[user(),user()];
+  const p=pv.criarSala(a,{gameId:"el-rush",porTime:2,valor:"3",senha:"abc123"});
+  assert.equal(pv.partidaPorCodigo(p.codigo.toLowerCase()).id,p.id);
+  assert.throws(()=>pv.partidaPorCodigo("PV-NADA00"),/não encontrada/);
+  const salas=view.hubPage({userId:b,name:"B",csrf:"x"},"el-rush",{saldo:2000,modo:"sala",filtro:"2"});
+  assert.match(salas,/Salas personalizadas/);assert.match(salas,new RegExp(`href="/valendo/${p.id}"`));
+  assert.match(salas,/id="pv-criar"/);
+  assert.doesNotMatch(salas,/bh-footer|class="bh-header/,"sem cabeçalho e rodapé do site");
+  const lob=view.hubPage({userId:b,name:"B",csrf:"x"},"el-rush",{saldo:2000,modo:"3"});
+  assert.match(lob,/data-pv-open="pv-amigos"/,"o + abre a lista de amigos");
+  assert.match(lob,/Código da equipe/);
+  assert.doesNotMatch(lob,/bh-pv-flash/,"aviso não fica no meio da tela");
+  pv.sair(a,p.id);
+});

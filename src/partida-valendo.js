@@ -211,6 +211,7 @@ function sairSquad(userId){
     if(f.capitao_id===String(userId)){
       store.run("UPDATE pv_fila SET status='saiu' WHERE id=?",f.id);
       store.audit("valendo.fila.desfez",f.id,String(userId),"");
+      store.run("UPDATE pv_convites SET status='cancelled' WHERE fila_id=? AND status='pending'",f.id);
     }else{
       store.run("DELETE FROM pv_fila_membros WHERE fila_id=? AND discord_id=?",f.id,String(userId));
       if(f.status==="procurando")store.run("UPDATE pv_fila SET status='montando',procurando_em=NULL WHERE id=?",f.id);
@@ -233,6 +234,110 @@ function procurar(userId,filaId){
     return casar(f.id);
   });
 }
+/**
+ * Trocar o modo ou o valor com o squad já montado (dono, 20 Dez 2026): o capitão passa de Duo para Trio ou
+ * Squad sem desfazer o time. Para um modo menor, só se todo mundo couber. Procurando: cancela a busca antes.
+ */
+function mudarSquad(userId,{porTime,valor}={}){
+  return store.tx(()=>{
+    const f=filaDe(userId);
+    if(!f)fail("Você não está num squad.",404);
+    if(f.capitao_id!==String(userId))fail("Só o capitão muda o modo e o valor.",403);
+    if(f.status!=="montando")fail("Cancele a busca para mudar o modo ou o valor.",409);
+    const n=porTime==null||porTime===""?f.por_time:Number(porTime);
+    const v=valor==null||valor===""?f.valor_cents:cents(valor);
+    if(![1,2,3,4].includes(n))fail("Escolha X1, Duo, Trio ou Squad.");
+    if(!VALORES_FILA.includes(v))fail("Escolha um dos valores da fila.");
+    const ms=membros(f.id).length;
+    if(n<ms)fail(`O squad já tem ${ms} jogadores. Para ${NOME_FILA[n]}, alguém precisa sair antes.`,409);
+    store.run("UPDATE pv_fila SET por_time=?,valor_cents=? WHERE id=?",n,v,f.id);
+    if(n<=ms)store.run("UPDATE pv_convites SET status='cancelled' WHERE fila_id=? AND status='pending'",f.id);
+    store.audit("valendo.fila.mudou",f.id,String(userId),JSON.stringify({por_time:n,valor_cents:v}));
+    return fila(f.id);
+  });
+}
+
+/* ---------------- convite de amigo para o squad (popup de 15 s em qualquer página) ---------------- */
+const CONVITE_MS=15*1000;
+function expiraConvites(now=Date.now()){store.run("UPDATE pv_convites SET status='expired' WHERE status='pending' AND expires_at<=?",now);}
+/** Chama um amigo para o squad. Sem squad ainda, monta um com o modo e o valor escolhidos. */
+function convidar(userId,paraId,{gameId,porTime,valor}={},now=Date.now()){
+  const social=require("./social");
+  const para=String(paraId||"");
+  if(!/^\d{16,22}$/.test(para)||para===String(userId))fail("Jogador inválido.");
+  if(!social.areFriends(null,userId,para))fail("Só dá para chamar quem é seu amigo. Adicione primeiro.",403);
+  if(social.isBlocked(userId,para))fail("Não foi possível chamar este jogador.",403);
+  return store.tx(()=>{
+    expiraConvites(now);
+    let f=filaDe(userId);
+    if(!f){
+      const n=Number(porTime);
+      if(n===1)fail("No X1 você joga sozinho. Escolha Duo, Trio ou Squad para chamar alguém.");
+      f=montarSquad(userId,{gameId,porTime:n,valor});
+    }
+    if(f.capitao_id!==String(userId))fail("Só o capitão chama gente para o squad.",403);
+    if(f.status!=="montando")fail("Cancele a busca para chamar mais alguém.",409);
+    const ms=membros(f.id);
+    if(ms.some(m=>m.discord_id===para))fail("Esse jogador já está no seu squad.");
+    const pend=store.all("SELECT to_id FROM pv_convites WHERE fila_id=? AND status='pending'",f.id);
+    if(pend.some(c=>c.to_id===para))fail("Você já chamou esse jogador. Espere ele responder.");
+    if(ms.length+pend.length>=f.por_time)fail("Não tem vaga livre no squad. Mude para um modo maior para chamar mais gente.",409);
+    const id=Number(store.run("INSERT INTO pv_convites(fila_id,from_id,to_id,expires_at) VALUES(?,?,?,?)",f.id,String(userId),para,now+CONVITE_MS).lastInsertRowid);
+    store.audit("valendo.convite",f.id,String(userId),JSON.stringify({para}));
+    try{require("./realtime").publish([para],{type:"convite"});}catch{}
+    return {id,fila:fila(f.id),para:pessoa(para,f.game_id)};
+  });
+}
+/** Convites de squad esperando resposta (o popup de convites do site mostra junto com os de sala). */
+function convitesPara(userId,now=Date.now()){
+  expiraConvites(now);
+  const social=require("./social");
+  return store.all(`SELECT c.id,c.from_id,c.expires_at,f.id fila_id,f.game_id,f.por_time,f.valor_cents FROM pv_convites c JOIN pv_fila f ON f.id=c.fila_id
+      WHERE c.to_id=? AND c.status='pending' AND f.status='montando' ORDER BY c.id`,String(userId))
+    .filter(c=>!social.isBlocked(userId,c.from_id)).map(c=>{
+      const n=membros(c.fila_id).length;
+      let game="El Rush";try{game=require("./games").findGame(c.game_id)?.name||game;}catch{}
+      return {kind:"valendo",id:c.id,expires_in:Math.max(0,c.expires_at-now),from:pessoa(c.from_id,c.game_id),game,
+        modo:NOME_FILA[c.por_time],por_time:c.por_time,valor:c.valor_cents,premio:c.valor_cents*2,filled:n,
+        url:"/jogo/"+c.game_id+"/valendo"};
+    });
+}
+function pendentesDoSquad(filaId,now=Date.now()){
+  expiraConvites(now);
+  return store.all("SELECT to_id FROM pv_convites WHERE fila_id=? AND status='pending'",Number(filaId)).map(c=>c.to_id);
+}
+function responderConvite(userId,conviteId,acao,now=Date.now()){
+  return store.tx(()=>{
+    expiraConvites(now);
+    const c=store.row("SELECT * FROM pv_convites WHERE id=? AND to_id=?",Number(conviteId),String(userId));
+    if(!c)fail("Convite não encontrado.",404);
+    if(acao==="block"){
+      store.run("UPDATE pv_convites SET status='blocked' WHERE id=?",c.id);
+      require("./social").block(userId,c.from_id);
+      return {status:"blocked"};
+    }
+    if(c.status!=="pending")fail(c.status==="expired"?"O tempo do convite acabou.":"Este convite não está mais disponível.");
+    if(acao!=="accept"){store.run("UPDATE pv_convites SET status='declined' WHERE id=?",c.id);return {status:"declined"};}
+    const f=fila(c.fila_id);
+    if(!f||f.status!=="montando"){store.run("UPDATE pv_convites SET status='cancelled' WHERE id=?",c.id);fail("Esse squad não está mais montando.");}
+    const meu=filaDe(userId);
+    if(meu&&meu.id!==f.id&&membros(meu.id).length===1&&meu.capitao_id===String(userId)&&meu.status==="montando"){
+      // Estava sozinho no próprio squad: desfaz e entra no do amigo.
+      store.run("UPDATE pv_fila SET status='saiu' WHERE id=?",meu.id);
+    }
+    store.run("UPDATE pv_convites SET status='accepted' WHERE id=?",c.id);
+    entrarSquad(userId,f.codigo);
+    return {status:"accepted",url:"/jogo/"+f.game_id+"/valendo"};
+  });
+}
+function partidaPorCodigo(cod){
+  const c=clean(cod,12).toUpperCase();
+  const p=c?store.row("SELECT * FROM pv_partidas WHERE codigo=?",c):null;
+  if(!p||p.origem!=="sala")fail("Sala não encontrada. Confira o código.",404);
+  if(p.status!=="aberta")fail("Essa sala não está mais aberta.",409);
+  return p;
+}
+
 function pararBusca(userId){
   const f=filaDe(userId);
   if(!f||f.capitao_id!==String(userId))fail("Só o capitão do squad para a busca.",403);
@@ -404,6 +509,6 @@ function minhas(userId,limit=10){
     ORDER BY p.id DESC LIMIT ?`,String(userId),limit).map(p=>ver(p,userId));
 }
 
-module.exports={JOGOS,MIN_CENTS,MAX_CENTS,VALORES_FILA,PRAZO_PAGAR_MIN,NOME_FORMATO,NOME_FILA,ValendoError,cents,
+module.exports={mudarSquad,convidar,convitesPara,pendentesDoSquad,responderConvite,partidaPorCodigo,CONVITE_MS,JOGOS,MIN_CENTS,MAX_CENTS,VALORES_FILA,PRAZO_PAGAR_MIN,NOME_FORMATO,NOME_FILA,ValendoError,cents,
   walletTotals,partida,ativaDe,filaDe,criarSala,entrar,sair,cancelar,montarSquad,entrarSquad,sairSquad,procurar,pararBusca,
   pagar,pagarDoDeposito,expirar,reportar,decidir,definirSenha,paraStaff,pendentesStaff,ver,verFila,abertas,minhas,fila};

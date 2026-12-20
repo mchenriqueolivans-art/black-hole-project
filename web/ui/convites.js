@@ -24,6 +24,8 @@
   function money(c){return (Number(c||0)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
   var MODE={equal:"Igual",captain:"Tudo pro capitão",advanced:"Avançada"};
   var shown=null,timer=null,handled={};
+  // Convite de sala e de squad da Partida Valendo têm ids de tabelas diferentes: a chave leva o tipo.
+  function key(inv){return (inv.kind||"sala")+":"+inv.id;}
 
   function close(){if(shown){shown.root.remove();shown=null;}if(timer){clearInterval(timer);timer=null;}}
   function toast(text){
@@ -40,18 +42,29 @@
     if(inv.from.avatar){var img=el("img");img.src=inv.from.avatar;img.alt="";img.referrerPolicy="no-referrer";face.appendChild(img);}else face.textContent=(inv.from.name||"?").charAt(0);
     top.appendChild(blockBtn);top.appendChild(face);
     var body=el("div","bh-inv-body");
-    body.appendChild(el("span","bh-inv-kicker","Convite de squad"));
-    body.appendChild(el("strong","bh-inv-title",(inv.from.name||"Alguém")+" quer você no time"));
-    var date=new Date(inv.tournament.starts_at);
-    body.appendChild(el("span","bh-inv-sub",inv.team+" · "+inv.tournament.title+(isNaN(date)?"":" · "+date.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"})+" "+date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}))));
+    var pv=inv.kind==="valendo";
+    body.appendChild(el("span","bh-inv-kicker",pv?"Partida Valendo":"Convite de squad"));
+    body.appendChild(el("strong","bh-inv-title",(inv.from.name||"Alguém")+(pv?" te chamou para o squad":" quer você no time")));
+    if(pv)body.appendChild(el("span","bh-inv-sub",inv.game+" · "+inv.modo+" · "+money(inv.valor)+" por jogador, pago quando acharem partida"));
+    else{
+      var date=new Date(inv.tournament.starts_at);
+      body.appendChild(el("span","bh-inv-sub",inv.team+" · "+inv.tournament.title+(isNaN(date)?"":" · "+date.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"})+" "+date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}))));
+    }
     var mid=el("div","bh-inv-mid");
     var ring=el("span","bh-inv-ring");var ringIn=el("span","bh-inv-ring-in");var secs=el("b",null,"15");ringIn.appendChild(secs);ringIn.appendChild(el("small",null,"segundos"));ring.appendChild(ringIn);
     var facts=el("dl","bh-inv-facts");
     function fact(k,v,cls){var d=el("div");d.appendChild(el("dt",null,k));d.appendChild(el("dd",cls||null,v));facts.appendChild(d);}
-    fact("Você paga",inv.you_pay?money(inv.you_pay):"Grátis");
-    if(inv.prize)fact("Se ganharem",inv.your_prize!=null?money(inv.your_prize):money(inv.prize),"is-ok");
-    fact("Divisão",MODE[inv.prize_mode]||"Igual");
-    fact("Squad",inv.filled+" de "+inv.titulares);
+    if(pv){
+      fact("Você paga",money(inv.valor));
+      fact("Se ganharem",money(inv.premio),"is-ok");
+      fact("Modo",inv.modo);
+      fact("Squad",inv.filled+" de "+inv.por_time);
+    }else{
+      fact("Você paga",inv.you_pay?money(inv.you_pay):"Grátis");
+      if(inv.prize)fact("Se ganharem",inv.your_prize!=null?money(inv.your_prize):money(inv.prize),"is-ok");
+      fact("Divisão",MODE[inv.prize_mode]||"Igual");
+      fact("Squad",inv.filled+" de "+inv.titulares);
+    }
     mid.appendChild(ring);mid.appendChild(facts);body.appendChild(mid);
     var row=el("div","bh-inv-actions");
     var no=el("button","bh-btn","Recusar");no.type="button";no.setAttribute("data-variant","ghost");
@@ -59,21 +72,22 @@
     row.appendChild(no);row.appendChild(yes);body.appendChild(row);
     var bar=el("div","bh-inv-bar");var fill=el("i");bar.appendChild(fill);body.appendChild(bar);
     card.appendChild(top);card.appendChild(body);root.appendChild(card);document.body.appendChild(root);
-    shown={id:inv.id,root:root};
+    shown={id:key(inv),root:root};
     var end=Date.now()+inv.expires_in;
     function tick(){
       var left=Math.max(0,end-Date.now());var pct=left/15000;
       secs.textContent=String(Math.ceil(left/1000));
       ring.style.setProperty("--p",(pct*100).toFixed(1)+"%");
       fill.style.width=(pct*100).toFixed(1)+"%";
-      if(left<=0){handled[inv.id]=1;close();toast("O tempo do convite acabou.");}
+      if(left<=0){handled[key(inv)]=1;close();toast("O tempo do convite acabou.");}
     }
     tick();timer=setInterval(tick,200);
     function answer(action){
-      handled[inv.id]=1;yes.disabled=no.disabled=true;
-      api("POST","/api/convites/"+inv.id,{acao:action}).then(function(r){
+      handled[key(inv)]=1;yes.disabled=no.disabled=true;
+      api("POST",(pv?"/api/convites-valendo/":"/api/convites/")+inv.id,{acao:action}).then(function(r){
         close();
-        if(action==="accept"&&r.room_id)location.href="/sala/"+r.room_id;
+        if(action==="accept"&&r.url)location.href=r.url;
+        else if(action==="accept"&&r.room_id)location.href="/sala/"+r.room_id;
         else if(action==="block")toast("Jogador bloqueado.");
       }).catch(function(e){close();toast(e.message);});
     }
@@ -101,8 +115,8 @@
     if(document.hidden)return;             // aba escondida: para; volta no visibilitychange
     emVoo=true;
     api("GET","/api/convites",null,10000).then(function(r){
-      var next=(r.invites||[]).filter(function(i){return !handled[i.id]&&i.expires_in>800;})[0];
-      if(next&&(!shown||shown.id!==next.id)&&!shown)render(next);
+      var next=(r.invites||[]).filter(function(i){return !handled[key(i)]&&i.expires_in>800;})[0];
+      if(next&&!shown)render(next);
     }).catch(function(){}).then(function(){emVoo=false;if(!document.hidden)agenda();});
   }
   poll();

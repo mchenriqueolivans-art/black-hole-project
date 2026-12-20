@@ -29,6 +29,7 @@ function safe(fn){
   };
 }
 const body=ctx=>ctx.body||{};
+const valendoConvites=id=>{try{return require("../partida-valendo").convitesPara(id);}catch(error){console.error("[convites-valendo]",String(error&&error.message||error).slice(0,200));return [];}};
 const me=ctx=>ctx.session.userId;
 
 /*
@@ -117,7 +118,9 @@ const SOCIAL_ROUTES=[
   {method:"DELETE",pattern:new RegExp(`^/api/bloqueios/${USER}$`),access:"member",write:true,run:safe(ctx=>({blocked:!social.unblock(me(ctx),ctx.params[0])}))},
   {method:"GET",pattern:/^\/api\/bloqueios$/,access:"member",run:safe(ctx=>({blocked:social.blockedList(me(ctx))}))},
   // Popup de convite (15 s): consultado de poucos em poucos segundos em qualquer página.
-  {method:"GET",pattern:/^\/api\/convites$/,access:"member",run:safe(ctx=>({invites:squads.pendingInvites(me(ctx))}))},
+  // Junto vêm os convites de squad da Partida Valendo (dono, 20 Dez 2026), com kind:"valendo".
+  {method:"GET",pattern:/^\/api\/convites$/,access:"member",run:safe(ctx=>({invites:[...squads.pendingInvites(me(ctx)),...valendoConvites(me(ctx))]}))},
+  {method:"POST",pattern:new RegExp(`^/api/convites-valendo/${ID}$`),access:"member",write:true,run:safe(ctx=>require("../partida-valendo").responderConvite(me(ctx),ctx.params[0],String(body(ctx).acao||"")))},
   {method:"POST",pattern:new RegExp(`^/api/convites/${ID}$`),access:"member",write:true,run:safe(ctx=>squads.respond(me(ctx),ctx.params[0],String(body(ctx).acao||"")))},
   // Sala do time
   {method:"POST",pattern:/^\/api\/salas$/,access:"member",write:true,run:safe(ctx=>{

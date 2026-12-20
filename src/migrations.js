@@ -1640,6 +1640,17 @@ const MIGRATIONS=Object.freeze([
         entrou_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY(fila_id,discord_id)
       );
+      CREATE TABLE pv_convites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        fila_id INTEGER NOT NULL REFERENCES pv_fila(id),
+        from_id TEXT NOT NULL,
+        to_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined','expired','cancelled','blocked')),
+        expires_at INTEGER NOT NULL,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX pv_convites_para ON pv_convites(to_id,status);
+      CREATE INDEX pv_convites_fila ON pv_convites(fila_id,status);
       ALTER TABLE wallet_deposits ADD COLUMN valendo_id INTEGER;
       ALTER TABLE wallet_deposits ADD COLUMN valendo_lado INTEGER;`)
   }
