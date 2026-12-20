@@ -1566,6 +1566,8 @@ const MIGRATIONS=Object.freeze([
     // da sala do jogo) ou fila de x1/duo/trio. Cada jogador paga a parte (carteira ou Pix); quando todos pagam, a senha
     // aparece. Os capitães informam quem ganhou; se discordarem, a staff decide. Sem taxa: o vencedor leva tudo.
     // pv_jogadores.pago_cents sai do saldo enquanto devolvido_em IS NULL; pv_premios entra no saldo do vencedor.
+    // Sala personalizada (20 Dez 2026): nome, Battle Royale (vários times) ou Clash (2 times, rodadas), opções da partida,
+    // espectadores e o dono aperta JOGAR para liberar a senha. lado = número do time (1..48).
     up:db=>db.exec(`CREATE TABLE pv_partidas (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         game_id TEXT NOT NULL,
@@ -1577,9 +1579,14 @@ const MIGRATIONS=Object.freeze([
         senha TEXT,
         sala_jogo TEXT,
         status TEXT NOT NULL DEFAULT 'aberta' CHECK(status IN ('aberta','pagando','liberada','resultado','disputa','finalizada','cancelada')),
+        nome TEXT,
+        modo_jogo TEXT CHECK(modo_jogo IN ('br','clash')),
+        times INTEGER NOT NULL DEFAULT 2 CHECK(times BETWEEN 2 AND 48),
+        rodadas INTEGER CHECK(rodadas BETWEEN 1 AND 13),
+        opcoes TEXT NOT NULL DEFAULT '',
         prazo_pagar TEXT,
         liberada_em TEXT,
-        vencedor INTEGER CHECK(vencedor IN (1,2)),
+        vencedor INTEGER CHECK(vencedor BETWEEN 1 AND 48),
         decidido_por TEXT,
         motivo TEXT,
         criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1590,7 +1597,7 @@ const MIGRATIONS=Object.freeze([
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
         discord_id TEXT NOT NULL,
-        lado INTEGER NOT NULL CHECK(lado IN (1,2)),
+        lado INTEGER NOT NULL CHECK(lado BETWEEN 1 AND 48),
         capitao INTEGER NOT NULL DEFAULT 0,
         pago_cents INTEGER NOT NULL DEFAULT 0,
         pago_em TEXT,
@@ -1604,9 +1611,9 @@ const MIGRATIONS=Object.freeze([
       CREATE TABLE pv_resultados (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
-        lado INTEGER NOT NULL CHECK(lado IN (1,2)),
+        lado INTEGER NOT NULL CHECK(lado BETWEEN 1 AND 48),
         discord_id TEXT NOT NULL,
-        vencedor INTEGER NOT NULL CHECK(vencedor IN (1,2)),
+        vencedor INTEGER NOT NULL CHECK(vencedor BETWEEN 1 AND 48),
         prova TEXT,
         criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
@@ -1640,9 +1647,16 @@ const MIGRATIONS=Object.freeze([
         entrou_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY(fila_id,discord_id)
       );
+      CREATE TABLE pv_espectadores (
+        partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
+        discord_id TEXT NOT NULL,
+        entrou_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(partida_id,discord_id)
+      );
       CREATE TABLE pv_convites (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        fila_id INTEGER NOT NULL REFERENCES pv_fila(id),
+        fila_id INTEGER REFERENCES pv_fila(id),
+        partida_id INTEGER REFERENCES pv_partidas(id),
         from_id TEXT NOT NULL,
         to_id TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined','expired','cancelled','blocked')),
@@ -1651,6 +1665,7 @@ const MIGRATIONS=Object.freeze([
       );
       CREATE INDEX pv_convites_para ON pv_convites(to_id,status);
       CREATE INDEX pv_convites_fila ON pv_convites(fila_id,status);
+      CREATE INDEX pv_convites_partida ON pv_convites(partida_id,status);
       ALTER TABLE wallet_deposits ADD COLUMN valendo_id INTEGER;
       ALTER TABLE wallet_deposits ADD COLUMN valendo_lado INTEGER;`)
   }

@@ -14,7 +14,8 @@ const HUB_RE=/^\/jogo\/([a-z0-9-]{2,30})\/valendo$/;
 const PARTIDA_RE=/^\/valendo\/(\d{1,9})$/;
 const POSTS=new Set(["/valendo/criar","/valendo/entrar","/valendo/pagar","/valendo/pix","/valendo/sair","/valendo/resultado",
   "/valendo/squad","/valendo/squad/entrar","/valendo/squad/sair","/valendo/procurar","/valendo/parar",
-  "/valendo/mudar","/valendo/convidar","/valendo/amigo","/valendo/codigo"]);
+  "/valendo/mudar","/valendo/convidar","/valendo/amigo","/valendo/codigo",
+  "/valendo/iniciar","/valendo/trocar","/valendo/remover","/valendo/lider","/valendo/editar","/valendo/cancelar","/valendo/assistir","/valendo/assistir/sair","/valendo/sala/convidar"]);
 const isPath=path=>HUB_RE.test(path)||PARTIDA_RE.test(path)||POSTS.has(path);
 
 const saldoDe=id=>{try{return Number(require("../referrals").balance(String(id)).available)||0;}catch{return 0;}};
@@ -40,11 +41,12 @@ async function get(res,path,u,session,{send,errorPage}){
   }
   const m=PARTIDA_RE.exec(path);
   if(m){
+    const abrir=["amigos","editar","resultado"].includes(u.searchParams.get("abrir"))?u.searchParams.get("abrir"):"";
     pv.expirar();
     const p=pv.partida(Number(m[1]));
     if(!p){errorPage(res,404,"Partida não encontrada.");return true;}
     res.setHeader("Cache-Control","no-store");
-    send(res,200,view.partidaPage(session,pv.ver(p,session.userId),{saldo:saldoDe(session.userId),ok:String(u.searchParams.get("ok")||"").slice(0,200),erro:String(u.searchParams.get("erro")||"").slice(0,200)}));
+    send(res,200,view.partidaPage(session,pv.ver(p,session.userId),{saldo:saldoDe(session.userId),ok:String(u.searchParams.get("ok")||"").slice(0,200),erro:String(u.searchParams.get("erro")||"").slice(0,200),abrir}));
     return true;
   }
   return false;
@@ -58,8 +60,9 @@ async function post(res,path,form,session,{redirect,payHandoff}){
   const back=pid=>"/valendo/"+Number(pid);
   try{
     if(path==="/valendo/criar"){
-      const p=pv.criarSala(me,{gameId:jogo,porTime:form.get("por_time"),valor:form.get("valor"),senha:form.get("senha"),salaJogo:form.get("sala")});
-      redirect(res,back(p.id)+q("Sala criada e a sua parte paga. Mande o link desta página para quem vai jogar."));return true;
+      const p=pv.criarSala(me,{gameId:jogo,nome:form.get("nome"),senha:form.get("senha"),modoJogo:form.get("modo_jogo"),porTime:form.get("por_time"),
+        jogadores:form.get("jogadores"),rodadas:form.get("rodadas"),opcoes:form.getAll("opcoes"),valor:form.get("valor"),salaJogo:form.get("sala")});
+      redirect(res,back(p.id)+q("Sala criada e a sua parte paga. Chame a galera em Convidar amigos."));return true;
     }
     if(path==="/valendo/entrar"){const p=pv.entrar(me,id,form.get("lado"));redirect(res,back(p.id)+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Você entrou e a sua parte está paga."));return true;}
     if(path==="/valendo/pagar"){const p=pv.pagar(me,id);redirect(res,(p.status==="pagando"?"/jogo/"+p.game_id+"/valendo":back(p.id))+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Pago. Esperando os outros jogadores."));return true;}
@@ -71,7 +74,7 @@ async function post(res,path,form,session,{redirect,payHandoff}){
       if(out.simulated){const now=pv.partida(p.id);redirect(res,(now&&now.status==="pagando"?"/jogo/"+now.game_id+"/valendo":back(p.id))+q("Pix confirmado (teste)."));return true;}
       payHandoff(out.url,"pagamento com Pix");return true;
     }
-    if(path==="/valendo/sair"){const p=pv.sair(me,id);redirect(res,(p.status==="cancelada"?back(p.id):hub)+q("Pronto. O que você pagou voltou para a carteira."));return true;}
+    if(path==="/valendo/sair"){const p=pv.sair(me,id);redirect(res,(p.origem==="sala"?hub+"?modo=sala&":p.status==="cancelada"?back(p.id)+"?":hub+"?")+"ok="+encodeURIComponent("Pronto. O que você pagou voltou para a carteira."));return true;}
     if(path==="/valendo/resultado"){const p=pv.reportar(me,id,form.get("vencedor"),form.get("prova"));
       redirect(res,back(p.id)+q(p.status==="finalizada"?"Resultado confirmado. O prêmio já caiu na carteira de quem ganhou.":p.status==="disputa"?"Os capitães discordaram. A staff vai decidir.":"Resultado enviado. Esperando o outro capitão."));return true;}
     if(path==="/valendo/squad"){const f=pv.montarSquad(me,{gameId:jogo,porTime:form.get("por_time"),valor:form.get("valor")});
@@ -82,13 +85,25 @@ async function post(res,path,form,session,{redirect,payHandoff}){
       redirect(res,hub+q("Chamamos "+r.para.name+". Quando aceitar, o cartão aparece aqui."));return true;}
     if(path==="/valendo/amigo"){const r=require("../social").requestFriend(me,null,String(form.get("alvo")||"").slice(0,40));
       redirect(res,hubModo+(hubModo.includes("?")?"&":"?")+"abrir=amigos&ok="+encodeURIComponent(r.status==="friend"?r.friend.name+" já é seu amigo. Agora é só chamar.":"Pedido de amizade enviado para "+r.friend.name+". Quando aceitar, aparece aqui."));return true;}
+    // Sala personalizada: dono aperta JOGAR, troca de vaga, passa liderança, remove, edita, cancela; espectadores; convite.
+    if(path==="/valendo/iniciar"){pv.iniciar(me,id);redirect(res,back(id)+q("Valendo! A senha da sala apareceu para todos."));return true;}
+    if(path==="/valendo/trocar"){pv.trocar(me,id,form.get("lado"));redirect(res,back(id));return true;}
+    if(path==="/valendo/remover"){pv.remover(me,id,form.get("alvo"));redirect(res,back(id)+q("Jogador removido. O que ele pagou voltou para a carteira dele."));return true;}
+    if(path==="/valendo/lider"){pv.passarLideranca(me,id,form.get("alvo"));redirect(res,back(id)+q("Liderança passada."));return true;}
+    if(path==="/valendo/editar"){pv.editarSala(me,id,{nome:form.get("nome"),senha:form.get("senha"),salaJogo:form.get("sala"),jogadores:form.get("jogadores"),
+        rodadas:form.get("rodadas"),opcoes:form.getAll("opcoes")});redirect(res,back(id)+q("Sala atualizada."));return true;}
+    if(path==="/valendo/cancelar"){pv.cancelarSala(me,id);redirect(res,hub+"?modo=sala&ok="+encodeURIComponent("Sala cancelada. Todos receberam de volta."));return true;}
+    if(path==="/valendo/assistir"){pv.assistir(me,id);redirect(res,back(id)+q("Você está assistindo. A senha aparece quando o dono apertar JOGAR."));return true;}
+    if(path==="/valendo/assistir/sair"){pv.pararDeAssistir(me,id);redirect(res,hub+"?modo=sala");return true;}
+    if(path==="/valendo/sala/convidar"){const r=pv.convidarSala(me,id,form.get("para"));redirect(res,back(id)+q("Chamamos "+r.para.name+". O convite aparece para ele por 15 segundos."));return true;}
     if(path==="/valendo/codigo"){const p=pv.partidaPorCodigo(form.get("codigo"));redirect(res,back(p.id));return true;}
     if(path==="/valendo/squad/entrar"){pv.entrarSquad(me,form.get("codigo"));redirect(res,hub+q("Você entrou no squad."));return true;}
     if(path==="/valendo/squad/sair"){pv.sairSquad(me);redirect(res,hub+q("Você saiu do squad."));return true;}
     if(path==="/valendo/procurar"){const f=pv.procurar(me,id);redirect(res,hub+q(f&&f.status==="achou"?"Partida encontrada!":"Procurando adversário…"));return true;}
     if(path==="/valendo/parar"){pv.pararBusca(me);redirect(res,hub+q("Busca parada."));return true;}
   }catch(error){
-    const where=path==="/valendo/criar"?hub+"?modo=sala&abrir=criar":path==="/valendo/codigo"?hub+"?modo=sala"
+    const where=path==="/valendo/criar"?hub+"?modo=sala&abrir=criar":path==="/valendo/editar"?back(id)+"?abrir=editar"
+      :path==="/valendo/sala/convidar"?back(id)+"?abrir=amigos":path==="/valendo/codigo"?hub+"?modo=sala"
       :path==="/valendo/amigo"||path==="/valendo/convidar"?hubModo+(hubModo.includes("?")?"&":"?")+"abrir=amigos"
       :path==="/valendo/squad"?hubModo:path.startsWith("/valendo/squad")||["/valendo/procurar","/valendo/parar","/valendo/mudar"].includes(path)||!id?hub:back(id);
     redirect(res,where+(where.includes("?")?"&":"?")+"erro="+encodeURIComponent(msg(error)));return true;

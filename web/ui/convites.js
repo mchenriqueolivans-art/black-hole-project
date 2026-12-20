@@ -44,8 +44,8 @@
     var body=el("div","bh-inv-body");
     var pv=inv.kind==="valendo";
     body.appendChild(el("span","bh-inv-kicker",pv?"Partida Valendo":"Convite de squad"));
-    body.appendChild(el("strong","bh-inv-title",(inv.from.name||"Alguém")+(pv?" te chamou para o squad":" quer você no time")));
-    if(pv)body.appendChild(el("span","bh-inv-sub",inv.game+" · "+inv.modo+" · "+money(inv.valor)+" por jogador, pago quando acharem partida"));
+    body.appendChild(el("strong","bh-inv-title",pv?inv.titulo:(inv.from.name||"Alguém")+" quer você no time"));
+    if(pv)body.appendChild(el("span","bh-inv-sub",inv.sub));
     else{
       var date=new Date(inv.tournament.starts_at);
       body.appendChild(el("span","bh-inv-sub",inv.team+" · "+inv.tournament.title+(isNaN(date)?"":" · "+date.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"})+" "+date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}))));
@@ -54,12 +54,8 @@
     var ring=el("span","bh-inv-ring");var ringIn=el("span","bh-inv-ring-in");var secs=el("b",null,"15");ringIn.appendChild(secs);ringIn.appendChild(el("small",null,"segundos"));ring.appendChild(ringIn);
     var facts=el("dl","bh-inv-facts");
     function fact(k,v,cls){var d=el("div");d.appendChild(el("dt",null,k));d.appendChild(el("dd",cls||null,v));facts.appendChild(d);}
-    if(pv){
-      fact("Você paga",money(inv.valor));
-      fact("Se ganharem",money(inv.premio),"is-ok");
-      fact("Modo",inv.modo);
-      fact("Squad",inv.filled+" de "+inv.por_time);
-    }else{
+    if(pv)(inv.facts||[]).forEach(function(f){fact(f[0],f[1],f[2]);});
+    else{
       fact("Você paga",inv.you_pay?money(inv.you_pay):"Grátis");
       if(inv.prize)fact("Se ganharem",inv.your_prize!=null?money(inv.your_prize):money(inv.prize),"is-ok");
       fact("Divisão",MODE[inv.prize_mode]||"Igual");

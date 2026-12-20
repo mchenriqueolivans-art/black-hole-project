@@ -94,60 +94,185 @@ function devolveTodos(pid){
   store.run("UPDATE pv_jogadores SET devolvido_em=CURRENT_TIMESTAMP WHERE partida_id=? AND pago_em IS NOT NULL AND devolvido_em IS NULL",Number(pid));
 }
 
-/* ---------------- sala criada por jogador ---------------- */
-function criarSala(userId,{gameId,porTime,valor,senha,salaJogo=""}={},{depositoId=null}={}){
+/* ---------------- sala personalizada (criada por jogador) ----------------
+ * Dono, 20 Dez 2026: no jeito da sala personalizada do jogo. Nome, senha opcional (vazia: a API cria quando todos
+ * pagarem), Battle Royale (8 a 48 jogadores em times de 1, 2 ou 4) ou Clash (2 times, 1 a 13 rodadas para vencer),
+ * opções da partida. Cada um paga a parte ao escolher a vaga; o dono aperta JOGAR e a senha aparece. */
+const MODOS_JOGO={br:"Battle Royale",clash:"Clash"};
+const EQUIPES={1:"Solo",2:"Duo",3:"Trio",4:"Squad"};
+const QTD_BR=Object.freeze([8,16,24,32,40,48]);
+const OPCOES={construcao:"Construção infinita",municao:"Munição infinita",dinheiro:"Dinheiro 99.999",competitivo:"Modo competitivo"};
+const OPCOES_DO={br:["construcao","municao","competitivo"],clash:["construcao","municao","dinheiro","competitivo"]};
+const MAX_ESPECTADORES=16;
+const lista=v=>Array.isArray(v)?v:String(v??"").split(",");
+function configSala({nome,senha,modoJogo="clash",porTime,jogadores:qtd,rodadas=1,opcoes=[]}={},{criando=true,atual=null}={}){
+  const modo=String(modoJogo||"clash");
+  if(!MODOS_JOGO[modo])fail("Escolha Battle Royale ou Clash.");
+  const n=Number(porTime);
+  if(![1,2,3,4].includes(n))fail("Escolha Solo, Duo ou Squad.");
+  const nm=clean(nome,20);
+  if(nm&&nm.length<3)fail("O nome da sala precisa ter de 3 a 20 letras.");
+  const pass=clean(senha,24);
+  if(pass&&pass.length<3)fail("A senha precisa ter pelo menos 3 caracteres (ou deixe vazia).");
+  let times=2,rod=null;
+  if(modo==="br"){
+    const q=Number(qtd)||16;
+    if(!QTD_BR.includes(q))fail("Escolha 8, 16, 24, 32, 40 ou 48 jogadores.");
+    if(q%n)fail("A quantidade de jogadores precisa dividir certinho nos times.");
+    times=q/n;
+    if(times<2)fail("O Battle Royale precisa de pelo menos 2 times.");
+  }else{
+    rod=Number(rodadas)||1;
+    if(!(rod>=1&&rod<=13))fail("Rodadas para vencer: de 1 a 13.");
+  }
+  const ops=[...new Set(lista(opcoes).map(o=>String(o).trim()).filter(o=>OPCOES_DO[modo].includes(o)))];
+  return {nome:nm||(atual&&atual.nome)||null,senha:pass||null,modo,porTime:n,times,rodadas:rod,opcoes:ops.join(",")};
+}
+function criarSala(userId,dados={},{depositoId=null}={}){
+  const {gameId,valor,salaJogo=""}=dados;
   checaJogo(gameId);
-  const n=Number(porTime),v=cents(valor),pass=clean(senha,24),sala=clean(salaJogo,32);
-  if(![1,2,3,4].includes(n))fail("Escolha de 1x1 a 4x4.");
+  const v=cents(valor);
   checaValor(v);
-  if(pass.length<3)fail("Coloque a senha da sala do jogo (pelo menos 3 caracteres). Ela só aparece quando todos pagarem.");
+  const cfg=configSala(dados);
+  const sala=clean(salaJogo,32);
   return store.tx(()=>{
     livre(userId);
     const pay=cobra(userId,v,{depositoId});
-    const id=Number(store.run("INSERT INTO pv_partidas(game_id,origem,criador_id,por_time,valor_cents,codigo,senha,sala_jogo) VALUES(?,?,?,?,?,?,?,?)",
-      String(gameId),"sala",String(userId),n,v,codigo("PV"),pass,sala||null).lastInsertRowid);
+    const cod=codigo("PV");
+    const id=Number(store.run(`INSERT INTO pv_partidas(game_id,origem,criador_id,por_time,valor_cents,codigo,senha,sala_jogo,nome,modo_jogo,times,rodadas,opcoes)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,String(gameId),"sala",String(userId),cfg.porTime,v,cod,cfg.senha,sala||null,
+      cfg.nome||("Sala "+cod.slice(3)),cfg.modo,cfg.times,cfg.rodadas,cfg.opcoes).lastInsertRowid);
     store.run("INSERT INTO pv_jogadores(partida_id,discord_id,lado,capitao,pago_cents,pago_em,deposito_id) VALUES(?,?,1,1,?,CURRENT_TIMESTAMP,?)",id,String(userId),pay.pago_cents,pay.deposito_id);
-    store.audit("valendo.sala.criada",id,String(userId),JSON.stringify({por_time:n,valor_cents:v}));
+    store.audit("valendo.sala.criada",id,String(userId),JSON.stringify({modo:cfg.modo,por_time:cfg.porTime,times:cfg.times,valor_cents:v}));
     return partida(id);
   });
 }
+const salaAberta=pid=>{
+  expirar();
+  const p=partida(pid);
+  if(!p||p.origem!=="sala")fail("Sala não encontrada.",404);
+  if(p.status!=="aberta")fail("Essa sala já começou ou foi encerrada.",409);
+  return p;
+};
+const doDono=(p,userId)=>{if(p.criador_id!==String(userId))fail("Só o dono da sala faz isso.",403);};
+const naSala=(pid,userId)=>store.row("SELECT * FROM pv_jogadores WHERE partida_id=? AND discord_id=? AND saiu_em IS NULL",Number(pid),String(userId))||null;
+function passaCapitao(pid,lado){
+  if(store.row("SELECT 1 FROM pv_jogadores WHERE partida_id=? AND lado=? AND saiu_em IS NULL AND capitao=1",pid,lado))return;
+  const prox=store.row("SELECT id FROM pv_jogadores WHERE partida_id=? AND lado=? AND saiu_em IS NULL ORDER BY id LIMIT 1",pid,lado);
+  if(prox)store.run("UPDATE pv_jogadores SET capitao=1 WHERE id=?",prox.id);
+}
 
-/** Entrar num lado da sala e pagar a parte. */
+/** Entrar numa vaga livre (um time) e pagar a parte. */
 function entrar(userId,partidaId,lado,{depositoId=null}={}){
   return store.tx(()=>{
-    expirar();
-    const p=partida(partidaId);
-    if(!p||p.origem!=="sala")fail("Partida não encontrada.",404);
-    if(p.status!=="aberta")fail("Essa sala não está mais aceitando jogadores.",409);
-    const l=Number(lado);if(![1,2].includes(l))fail("Escolha um dos lados.");
+    const p=salaAberta(partidaId);
+    const l=Number(lado);if(!(Number.isInteger(l)&&l>=1&&l<=p.times))fail("Escolha uma vaga livre.");
     livre(userId);
-    const lista=jogadores(p.id);
-    const noLado=lista.filter(j=>j.lado===l);
-    if(noLado.length>=p.por_time)fail("Esse lado já está completo. Escolha o outro.",409);
+    const noLado=jogadores(p.id).filter(j=>j.lado===l);
+    if(noLado.length>=p.por_time)fail("Esse time já está completo. Escolha outra vaga.",409);
     const pay=cobra(userId,p.valor_cents,{depositoId});
     store.run("INSERT INTO pv_jogadores(partida_id,discord_id,lado,capitao,pago_cents,pago_em,deposito_id) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP,?)",
       p.id,String(userId),l,noLado.length?0:1,pay.pago_cents,pay.deposito_id);
+    store.run("DELETE FROM pv_espectadores WHERE partida_id=? AND discord_id=?",p.id,String(userId));
     store.audit("valendo.sala.entrou",p.id,String(userId),JSON.stringify({lado:l}));
-    if(lista.length+1>=p.por_time*2)liberar(p.id);
     return partida(p.id);
   });
 }
+/** Já está na sala: clicar numa vaga livre troca de lugar (sem pagar de novo). */
+function trocar(userId,partidaId,lado){
+  return store.tx(()=>{
+    const p=salaAberta(partidaId);
+    const eu=naSala(p.id,userId);if(!eu)fail("Você não está nessa sala.",403);
+    const l=Number(lado);if(!(Number.isInteger(l)&&l>=1&&l<=p.times))fail("Escolha uma vaga livre.");
+    if(l===eu.lado)return partida(p.id);
+    if(jogadores(p.id).filter(j=>j.lado===l).length>=p.por_time)fail("Esse time já está completo.",409);
+    store.run("UPDATE pv_jogadores SET lado=?,capitao=0 WHERE id=?",l,eu.id);
+    passaCapitao(p.id,eu.lado);passaCapitao(p.id,l);
+    store.audit("valendo.sala.trocou",p.id,String(userId),JSON.stringify({de:eu.lado,para:l}));
+    return partida(p.id);
+  });
+}
+/** Dono pode começar: Clash com os 2 times completos; Battle Royale com pelo menos 2 times com gente. */
+function podeIniciar(p,js=jogadores(p.id)){
+  if(p.origem!=="sala"||p.status!=="aberta")return false;
+  const ocupados=new Set(js.map(j=>j.lado));
+  if(p.modo_jogo==="br")return ocupados.size>=2;
+  return js.length>=p.por_time*p.times;
+}
+function iniciar(userId,partidaId){
+  return store.tx(()=>{
+    const p=salaAberta(partidaId);doDono(p,userId);
+    if(!podeIniciar(p))fail(p.modo_jogo==="br"?"Faltam jogadores: o Battle Royale precisa de pelo menos 2 times com gente.":"Faltam jogadores: os dois times precisam estar completos.",409);
+    liberar(p.id);
+    store.audit("valendo.sala.jogar",p.id,String(userId),"");
+    return partida(p.id);
+  });
+}
+function passarLideranca(userId,partidaId,alvoId){
+  return store.tx(()=>{
+    const p=salaAberta(partidaId);doDono(p,userId);
+    if(!naSala(p.id,alvoId)||String(alvoId)===String(userId))fail("Escolha um jogador da sala.");
+    store.run("UPDATE pv_partidas SET criador_id=? WHERE id=?",String(alvoId),p.id);
+    store.audit("valendo.sala.lider",p.id,String(userId),JSON.stringify({para:String(alvoId)}));
+    return partida(p.id);
+  });
+}
+function remover(userId,partidaId,alvoId){
+  return store.tx(()=>{
+    const p=salaAberta(partidaId);doDono(p,userId);
+    const j=naSala(p.id,alvoId);
+    if(!j||String(alvoId)===String(userId))fail("Escolha um jogador da sala.");
+    store.run("UPDATE pv_jogadores SET saiu_em=CURRENT_TIMESTAMP,devolvido_em=CASE WHEN pago_em IS NOT NULL THEN CURRENT_TIMESTAMP END WHERE id=?",j.id);
+    passaCapitao(p.id,j.lado);
+    store.audit("valendo.sala.removeu",p.id,String(userId),JSON.stringify({alvo:String(alvoId)}));
+    return partida(p.id);
+  });
+}
+/** Editar a sala antes de começar: nome, senha, ID no jogo, opções, rodadas e quantidade (sem tirar ninguém). */
+function editarSala(userId,partidaId,dados={}){
+  return store.tx(()=>{
+    const p=salaAberta(partidaId);doDono(p,userId);
+    const cfg=configSala({nome:dados.nome,senha:dados.senha,modoJogo:p.modo_jogo||"clash",porTime:p.por_time,
+      jogadores:dados.jogadores??p.times*p.por_time,rodadas:dados.rodadas??p.rodadas,opcoes:dados.opcoes??p.opcoes},{criando:false,atual:p});
+    const maior=sum("SELECT COALESCE(MAX(lado),0) v FROM pv_jogadores WHERE partida_id=? AND saiu_em IS NULL",p.id);
+    if(cfg.times<maior)fail(`O time ${String(maior).padStart(2,"0")} tem gente. Para diminuir, peça para trocarem de vaga antes.`,409);
+    store.run("UPDATE pv_partidas SET nome=?,senha=?,sala_jogo=?,times=?,rodadas=?,opcoes=? WHERE id=?",
+      cfg.nome,cfg.senha,clean(dados.salaJogo,32)||null,cfg.times,cfg.rodadas,cfg.opcoes,p.id);
+    store.audit("valendo.sala.editada",p.id,String(userId),"");
+    return partida(p.id);
+  });
+}
+function cancelarSala(userId,partidaId){
+  return store.tx(()=>{const p=salaAberta(partidaId);doDono(p,userId);cancelar(p.id,String(userId),"O dono cancelou a sala. Todos receberam de volta.");return partida(p.id);});
+}
+/* espectadores: entram de graça, só para assistir (veem a senha quando a partida começa) */
+const espectadores=pid=>store.all("SELECT * FROM pv_espectadores WHERE partida_id=? ORDER BY entrou_em,rowid",Number(pid));
+function assistir(userId,partidaId){
+  return store.tx(()=>{
+    const p=salaAberta(partidaId);
+    if(naSala(p.id,userId))fail("Você já está jogando nessa sala.");
+    if(espectadores(p.id).some(e=>e.discord_id===String(userId)))return partida(p.id);
+    if(espectadores(p.id).length>=MAX_ESPECTADORES)fail("As vagas de espectador acabaram.",409);
+    store.run("INSERT INTO pv_espectadores(partida_id,discord_id) VALUES(?,?)",p.id,String(userId));
+    return partida(p.id);
+  });
+}
+function pararDeAssistir(userId,partidaId){store.run("DELETE FROM pv_espectadores WHERE partida_id=? AND discord_id=?",Number(partidaId),String(userId));return partida(partidaId);}
 
-/** Sair antes de completar: a parte volta. Quem criou sair cancela a sala e devolve para todos. */
+/** Sair antes de começar: a parte volta. O dono saindo passa a liderança para quem entrou primeiro (sozinho, cancela). */
 function sair(userId,partidaId){
   return store.tx(()=>{
     const p=partida(partidaId);
     if(!p)fail("Partida não encontrada.",404);
-    const eu=store.row("SELECT * FROM pv_jogadores WHERE partida_id=? AND discord_id=? AND saiu_em IS NULL",p.id,String(userId));
+    const eu=naSala(p.id,userId);
     if(!eu)fail("Você não está nessa partida.",403);
     if(p.status==="pagando"){cancelar(p.id,String(userId),"Um jogador saiu antes de todos pagarem.");return partida(p.id);}
     if(p.status!=="aberta")fail("A partida já começou: não dá mais para sair. Se algo deu errado, informe o resultado ou chame a staff.",409);
-    if(p.criador_id===String(userId)){cancelar(p.id,String(userId),"Quem criou a sala cancelou.");return partida(p.id);}
+    const outros=jogadores(p.id).filter(j=>j.discord_id!==String(userId));
+    if(p.criador_id===String(userId)&&!outros.length){cancelar(p.id,String(userId),"O dono saiu e a sala ficou vazia.");return partida(p.id);}
     store.run("UPDATE pv_jogadores SET saiu_em=CURRENT_TIMESTAMP,devolvido_em=CASE WHEN pago_em IS NOT NULL THEN CURRENT_TIMESTAMP END WHERE id=?",eu.id);
-    if(eu.capitao){
-      const prox=store.row("SELECT id FROM pv_jogadores WHERE partida_id=? AND lado=? AND saiu_em IS NULL ORDER BY id LIMIT 1",p.id,eu.lado);
-      if(prox)store.run("UPDATE pv_jogadores SET capitao=1 WHERE id=?",prox.id);
-    }
+    passaCapitao(p.id,eu.lado);
+    if(p.criador_id===String(userId))store.run("UPDATE pv_partidas SET criador_id=? WHERE id=?",outros.sort((a,b)=>a.id-b.id)[0].discord_id,p.id);
     store.audit("valendo.saiu",p.id,String(userId),"");
     return partida(p.id);
   });
@@ -292,15 +417,29 @@ function convidar(userId,paraId,{gameId,porTime,valor}={},now=Date.now()){
 function convitesPara(userId,now=Date.now()){
   expiraConvites(now);
   const social=require("./social");
-  return store.all(`SELECT c.id,c.from_id,c.expires_at,f.id fila_id,f.game_id,f.por_time,f.valor_cents FROM pv_convites c JOIN pv_fila f ON f.id=c.fila_id
+  const nomeJogo=g=>{try{return require("./games").findGame(g)?.name||"El Rush";}catch{return "El Rush";}};
+  const reais=c=>money(c);
+  const squads=store.all(`SELECT c.id,c.from_id,c.expires_at,f.id fila_id,f.game_id,f.por_time,f.valor_cents FROM pv_convites c JOIN pv_fila f ON f.id=c.fila_id
       WHERE c.to_id=? AND c.status='pending' AND f.status='montando' ORDER BY c.id`,String(userId))
     .filter(c=>!social.isBlocked(userId,c.from_id)).map(c=>{
-      const n=membros(c.fila_id).length;
-      let game="El Rush";try{game=require("./games").findGame(c.game_id)?.name||game;}catch{}
-      return {kind:"valendo",id:c.id,expires_in:Math.max(0,c.expires_at-now),from:pessoa(c.from_id,c.game_id),game,
+      const n=membros(c.fila_id).length,from=pessoa(c.from_id,c.game_id);
+      return {kind:"valendo",id:c.id,expires_in:Math.max(0,c.expires_at-now),from,game:nomeJogo(c.game_id),
         modo:NOME_FILA[c.por_time],por_time:c.por_time,valor:c.valor_cents,premio:c.valor_cents*2,filled:n,
+        titulo:from.name+" te chamou para o squad",sub:`${nomeJogo(c.game_id)} · ${NOME_FILA[c.por_time]} · ${reais(c.valor_cents)} por jogador, pago quando acharem partida`,
+        facts:[["Você paga",reais(c.valor_cents)],["Se ganharem",reais(c.valor_cents*2),"is-ok"],["Modo",NOME_FILA[c.por_time]],["Squad",n+" de "+c.por_time]],
         url:"/jogo/"+c.game_id+"/valendo"};
     });
+  const salas=store.all(`SELECT c.id cid,c.from_id,c.expires_at,p.id pid,p.game_id,p.nome,p.modo_jogo,p.por_time,p.valor_cents,p.times
+      FROM pv_convites c JOIN pv_partidas p ON p.id=c.partida_id WHERE c.to_id=? AND c.status='pending' AND p.status='aberta' ORDER BY c.id`,String(userId))
+    .filter(c=>!social.isBlocked(userId,c.from_id)).map(c=>{
+      const from=pessoa(c.from_id,c.game_id),n=jogadores(c.pid).length;
+      const modo=(MODOS_JOGO[c.modo_jogo]||"Sala")+" "+(EQUIPES[c.por_time]||"");
+      return {kind:"valendo",id:c.cid,expires_in:Math.max(0,c.expires_at-now),from,
+        titulo:from.name+" te chamou para a sala "+(c.nome||""),sub:`${nomeJogo(c.game_id)} · ${modo} · ${reais(c.valor_cents)} por jogador, pago ao escolher a vaga`,
+        facts:[["Você paga",reais(c.valor_cents)],["Se ganharem",reais(c.valor_cents*c.times),"is-ok"],["Modo",modo],["Jogadores",n+" de "+c.por_time*c.times]],
+        url:"/valendo/"+c.pid,filled:n};
+    });
+  return [...squads,...salas];
 }
 function pendentesDoSquad(filaId,now=Date.now()){
   expiraConvites(now);
@@ -318,6 +457,12 @@ function responderConvite(userId,conviteId,acao,now=Date.now()){
     }
     if(c.status!=="pending")fail(c.status==="expired"?"O tempo do convite acabou.":"Este convite não está mais disponível.");
     if(acao!=="accept"){store.run("UPDATE pv_convites SET status='declined' WHERE id=?",c.id);return {status:"declined"};}
+    if(c.partida_id){
+      const p=partida(c.partida_id);
+      if(!p||p.status!=="aberta"){store.run("UPDATE pv_convites SET status='cancelled' WHERE id=?",c.id);fail("Essa sala já começou ou foi encerrada.");}
+      store.run("UPDATE pv_convites SET status='accepted' WHERE id=?",c.id);
+      return {status:"accepted",url:"/valendo/"+p.id};
+    }
     const f=fila(c.fila_id);
     if(!f||f.status!=="montando"){store.run("UPDATE pv_convites SET status='cancelled' WHERE id=?",c.id);fail("Esse squad não está mais montando.");}
     const meu=filaDe(userId);
@@ -411,19 +556,21 @@ function reportar(userId,partidaId,vencedor,prova=""){
     const p=partida(partidaId);
     if(!p)fail("Partida não encontrada.",404);
     if(!["liberada","resultado"].includes(p.status))fail(p.status==="disputa"?"Os capitães discordaram: a staff vai decidir.":"Essa partida não está esperando resultado.",409);
-    const eu=store.row("SELECT * FROM pv_jogadores WHERE partida_id=? AND discord_id=? AND saiu_em IS NULL",p.id,String(userId));
+    const eu=naSala(p.id,userId);
     if(!eu||!eu.capitao)fail("Só o capitão de cada time informa o resultado.",403);
-    const v=Number(vencedor);if(![1,2].includes(v))fail("Diga qual time ganhou.");
+    const ocupados=[...new Set(jogadores(p.id).map(j=>j.lado))];
+    const v=Number(vencedor);if(!ocupados.includes(v))fail("Diga qual time ganhou.");
     const link=clean(prova,300);
     if(link&&!/^https:\/\/\S+$/i.test(link))fail("O link do print precisa começar com https://");
     if(store.row("SELECT 1 FROM pv_resultados WHERE partida_id=? AND lado=?",p.id,eu.lado))
       store.run("UPDATE pv_resultados SET vencedor=?,prova=?,discord_id=?,criado_em=CURRENT_TIMESTAMP WHERE partida_id=? AND lado=?",v,link||null,String(userId),p.id,eu.lado);
     else store.run("INSERT INTO pv_resultados(partida_id,lado,discord_id,vencedor,prova) VALUES(?,?,?,?,?)",p.id,eu.lado,String(userId),v,link||null);
     store.audit("valendo.resultado",p.id,String(userId),JSON.stringify({lado:eu.lado,vencedor:v}));
+    // Todos os capitães precisam concordar; qualquer diferença vai para a staff.
     const rs=store.all("SELECT * FROM pv_resultados WHERE partida_id=?",p.id);
-    if(rs.length<2){store.run("UPDATE pv_partidas SET status='resultado' WHERE id=?",p.id);return partida(p.id);}
-    if(rs[0].vencedor===rs[1].vencedor)pagarVencedor(p.id,rs[0].vencedor,"capitaes");
-    else{store.run("UPDATE pv_partidas SET status='disputa' WHERE id=?",p.id);store.audit("valendo.disputa",p.id,null,"");}
+    if(new Set(rs.map(r=>r.vencedor)).size>1){store.run("UPDATE pv_partidas SET status='disputa' WHERE id=?",p.id);store.audit("valendo.disputa",p.id,null,"");return partida(p.id);}
+    if(ocupados.every(l=>rs.some(r=>r.lado===l)))pagarVencedor(p.id,v,"capitaes");
+    else store.run("UPDATE pv_partidas SET status='resultado' WHERE id=?",p.id);
     return partida(p.id);
   });
 }
@@ -446,8 +593,9 @@ function decidir(adminId,partidaId,acao,motivo=""){
     const p=partida(partidaId);
     if(!p)fail("Partida não encontrada.",404);
     if(acao==="cancelar"){cancelar(p.id,"staff:"+adminId,clean(motivo,160)||"Cancelada pela staff. Todos receberam de volta.");return partida(p.id);}
-    const lado=acao==="lado1"?1:acao==="lado2"?2:0;
-    if(!lado)fail("Ação inválida.");
+    const m=/^lado(\d{1,2})$/.exec(String(acao||""));
+    const lado=m?Number(m[1]):0;
+    if(!lado||!jogadores(p.id).some(j=>j.lado===lado))fail("Ação inválida.");
     if(!["liberada","resultado","disputa"].includes(p.status))fail("Essa partida não está esperando resultado.",409);
     pagarVencedor(p.id,lado,"staff:"+adminId);
     return partida(p.id);
@@ -472,22 +620,37 @@ const pendentesStaff=()=>{try{return sum("SELECT COUNT(*) v FROM pv_partidas WHE
 
 /* ---------------- telas ---------------- */
 function pessoa(id,gameId){try{return require("./social").person(id,gameId);}catch{return {id,name:"Jogador"};}}
-/** Partida pronta para a tela. A senha só vai para quem joga (ou staff) depois que todos pagaram. */
+/** Partida pronta para a tela. A senha só vai para quem joga ou assiste (ou staff) depois que o dono aperta JOGAR
+ *  (na fila: depois que todos pagaram). O dono vê a senha que ele mesmo digitou. */
 function ver(p,viewerId,{staff=false}={}){
   if(!p)return null;
   const js=jogadores(p.id);
-  const eu=viewerId?js.find(j=>j.discord_id===String(viewerId))||null:null;
+  const me=viewerId?String(viewerId):"";
+  const eu=me?js.find(j=>j.discord_id===me)||null:null;
+  const esp=espectadores(p.id);
+  const souEsp=Boolean(me&&esp.some(e=>e.discord_id===me));
   const rs=store.all("SELECT * FROM pv_resultados WHERE partida_id=?",p.id);
   const liberada=["liberada","resultado","disputa","finalizada"].includes(p.status);
-  const lado=l=>({lado:l,jogadores:js.filter(j=>j.lado===l).map(j=>({...pessoa(j.discord_id,p.game_id),id:j.discord_id,capitao:Boolean(j.capitao),pago:Boolean(j.pago_em)&&!j.devolvido_em})),
+  const times=p.times||2;
+  const lado=l=>({lado:l,jogadores:js.filter(j=>j.lado===l).map(j=>({...pessoa(j.discord_id,p.game_id),id:j.discord_id,capitao:Boolean(j.capitao),
+      dono:p.origem==="sala"&&j.discord_id===p.criador_id,pago:Boolean(j.pago_em)&&!j.devolvido_em})),
     vagas:p.por_time-js.filter(j=>j.lado===l).length,resultado:(rs.find(r=>r.lado===l)||null)});
-  const pote=p.valor_cents*p.por_time*2;
+  const cheio=p.valor_cents*p.por_time*times;
+  const pote=p.origem==="sala"?p.valor_cents*js.length:cheio;
+  const dono=Boolean(me)&&p.origem==="sala"&&p.criador_id===me;
+  const veSenha=staff||((eu||souEsp)&&liberada)||(dono&&p.status!=="cancelada");
+  const ops=String(p.opcoes||"").split(",").filter(o=>OPCOES[o]);
   return {id:p.id,codigo:p.codigo,origem:p.origem,game:p.game_id,status:p.status,porTime:p.por_time,formato:NOME_FORMATO[p.por_time],
-    valor:p.valor_cents,pote,premioPorJogador:Math.floor(pote/p.por_time),criador:p.criador_id,
+    nome:p.nome||(p.origem==="fila"?"Partida "+NOME_FILA[p.por_time]:"Sala"),modoJogo:p.modo_jogo||null,
+    modoNome:p.modo_jogo?MODOS_JOGO[p.modo_jogo]+" · "+(EQUIPES[p.por_time]||NOME_FORMATO[p.por_time]):"Fila · "+NOME_FORMATO[p.por_time],
+    times,rodadas:p.rodadas||null,opcoes:ops,opcoesNomes:ops.map(o=>OPCOES[o]),
+    valor:p.valor_cents,pote,poteCheio:cheio,premioPorJogador:Math.floor(pote/p.por_time),criador:p.criador_id,
     prazo:p.prazo_pagar?Date.parse(p.prazo_pagar.replace(" ","T")+"Z"):null,vencedor:p.vencedor,motivo:p.motivo,
-    lados:[lado(1),lado(2)],
-    senha:liberada&&(eu||staff)?p.senha:null,salaJogo:liberada&&(eu||staff)?p.sala_jogo:null,semSenha:liberada&&!p.senha,
-    eu:eu?{lado:eu.lado,capitao:Boolean(eu.capitao),pago:Boolean(eu.pago_em)&&!eu.devolvido_em,criador:p.criador_id===String(viewerId),
+    lados:Array.from({length:times},(_,i)=>lado(i+1)),jogadoresN:js.length,vagasTotal:p.por_time*times,
+    espectadores:esp.map(e=>({...pessoa(e.discord_id,p.game_id),id:e.discord_id})),maxEspectadores:MAX_ESPECTADORES,souEspectador:souEsp,
+    podeIniciar:podeIniciar(p,js),dono,
+    senha:veSenha?p.senha:null,salaJogo:veSenha?p.sala_jogo:null,temSenha:Boolean(p.senha),semSenha:liberada&&!p.senha,
+    eu:eu?{lado:eu.lado,capitao:Boolean(eu.capitao),pago:Boolean(eu.pago_em)&&!eu.devolvido_em,criador:dono,
       reportei:rs.find(r=>r.lado===eu.lado)||null}:null,
     resultados:rs,criadoEm:p.criado_em};
 }
@@ -504,11 +667,30 @@ function abertas(gameId,limit=30){
   expirar();
   return store.all("SELECT * FROM pv_partidas WHERE game_id=? AND origem='sala' AND status='aberta' ORDER BY id DESC LIMIT ?",String(gameId),limit).map(p=>ver(p,null));
 }
+/** Chamar um amigo para a sala: o popup de 15 s leva para a sala (ele escolhe a vaga e paga lá). */
+function convidarSala(userId,partidaId,paraId,now=Date.now()){
+  const social=require("./social");
+  const para=String(paraId||"");
+  if(!/^\d{16,22}$/.test(para)||para===String(userId))fail("Jogador inválido.");
+  if(!social.areFriends(null,userId,para))fail("Só dá para chamar quem é seu amigo. Adicione primeiro.",403);
+  if(social.isBlocked(userId,para))fail("Não foi possível chamar este jogador.",403);
+  return store.tx(()=>{
+    expiraConvites(now);
+    const p=salaAberta(partidaId);
+    if(!naSala(p.id,userId))fail("Entre na sala para chamar amigos.",403);
+    if(naSala(p.id,para))fail("Esse jogador já está na sala.");
+    if(store.row("SELECT 1 FROM pv_convites WHERE partida_id=? AND to_id=? AND status='pending'",p.id,para))fail("Você já chamou esse jogador. Espere ele responder.");
+    const id=Number(store.run("INSERT INTO pv_convites(partida_id,from_id,to_id,expires_at) VALUES(?,?,?,?)",p.id,String(userId),para,now+CONVITE_MS).lastInsertRowid);
+    store.audit("valendo.sala.convite",p.id,String(userId),JSON.stringify({para}));
+    try{require("./realtime").publish([para],{type:"convite"});}catch{}
+    return {id,para:pessoa(para,p.game_id)};
+  });
+}
 function minhas(userId,limit=10){
   return store.all(`SELECT p.* FROM pv_partidas p JOIN pv_jogadores j ON j.partida_id=p.id WHERE j.discord_id=? AND p.status IN ('finalizada','cancelada')
     ORDER BY p.id DESC LIMIT ?`,String(userId),limit).map(p=>ver(p,userId));
 }
 
-module.exports={mudarSquad,convidar,convitesPara,pendentesDoSquad,responderConvite,partidaPorCodigo,CONVITE_MS,JOGOS,MIN_CENTS,MAX_CENTS,VALORES_FILA,PRAZO_PAGAR_MIN,NOME_FORMATO,NOME_FILA,ValendoError,cents,
+module.exports={configSala,trocar,iniciar,podeIniciar,passarLideranca,remover,editarSala,cancelarSala,assistir,pararDeAssistir,convidarSala,MODOS_JOGO,EQUIPES,QTD_BR,OPCOES,OPCOES_DO,MAX_ESPECTADORES,mudarSquad,convidar,convitesPara,pendentesDoSquad,responderConvite,partidaPorCodigo,CONVITE_MS,JOGOS,MIN_CENTS,MAX_CENTS,VALORES_FILA,PRAZO_PAGAR_MIN,NOME_FORMATO,NOME_FILA,ValendoError,cents,
   walletTotals,partida,ativaDe,filaDe,criarSala,entrar,sair,cancelar,montarSquad,entrarSquad,sairSquad,procurar,pararBusca,
   pagar,pagarDoDeposito,expirar,reportar,decidir,definirSenha,paraStaff,pendentesStaff,ver,verFila,abertas,minhas,fila};

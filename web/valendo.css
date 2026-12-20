@@ -253,7 +253,7 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 .bh-lob-toast.is-in.is-out{opacity:1;transform:none}
 .bh-lob-dlg-note{margin:0 0 12px;padding:10px 12px;border:1px solid rgba(251,113,133,.5);background:rgba(251,113,133,.08);font-size:.86rem;color:#fecdd3}
 /* o balão do chat vai para a esquerda aqui (o canto direito tem o Valor e o Criar sala) */
-@media (min-width:861px){body:has(.bh-lob,.bh-salas) .bh-chat-bubble{right:auto;left:24px}body:has(.bh-lob,.bh-salas) .bh-chat-win{right:auto;left:24px}}
+@media (min-width:861px){body:has(.bh-lob,.bh-salas,.bh-sala) .bh-chat-bubble{right:auto;left:24px}body:has(.bh-lob,.bh-salas,.bh-sala) .bh-chat-win{right:auto;left:24px}}
 .bh-lob-frs{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;max-height:340px;overflow:auto}
 .bh-lob-fr{display:flex;align-items:center;gap:12px;padding:8px 10px;background:#1a150e;border:1px solid rgba(255,255,255,.08)}
 .bh-lob-fr[hidden]{display:none}
@@ -306,9 +306,9 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
   .bh-lob-play span{font-size:2.8rem}
 }
 /* ---------------- Salas personalizadas (dono, 20 Dez 2026: no jeito da tela de salas do jogo) ---------------- */
-.bh-salas{position:relative;isolation:isolate;min-height:100svh;padding:28px 40px 28px;color:#fff;display:flex;flex-direction:column}
-.bh-salas-bg{position:absolute;inset:0;z-index:-1;background:#0a0908}
-.bh-salas-bg:after{content:"";position:absolute;inset:0;background:url(/images/valendo-lobby-bg.webp) center/cover;opacity:.12}
+/* fundo preto liso (dono, 20 Dez 2026: sem a foto borrada) */
+.bh-salas,.bh-sala{position:relative;isolation:isolate;min-height:100svh;padding:28px 40px 28px;color:#fff;display:flex;flex-direction:column;background:#050505}
+body:has(.bh-salas,.bh-sala){background:#050505}
 .bh-salas-top{display:flex;align-items:center;gap:18px;margin-bottom:22px}
 .bh-salas-top h1{margin:0;font-family:var(--cd);font-weight:900;font-style:italic;font-size:2.6rem;line-height:1;text-transform:uppercase}
 .bh-salas-top>span{color:#a49c8b;font-size:1.05rem}
@@ -317,19 +317,19 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 .bh-salas-grid>*{min-width:0}
 .bh-salas-grid{flex:1;display:grid;grid-template-columns:minmax(220px,340px) 1fr minmax(300px,520px);gap:26px;align-items:start}
 .bh-salas-side{display:grid;gap:8px}
-.bh .bh-salas-f{display:flex;align-items:center;justify-content:space-between;padding:22px 22px;background:#141210;color:#fff;text-decoration:none;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.5rem;text-transform:uppercase;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
-.bh .bh-salas-f b{font-size:1.05rem}
-.bh .bh-salas-f:hover{background:#1f1b15}
-.bh .bh-salas-f.is-on{background:var(--y);color:#111}
+.bh a.bh-salas-f{display:flex;align-items:center;justify-content:space-between;padding:22px 22px;background:#141210;color:#fff;text-decoration:none;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.5rem;text-transform:uppercase;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.bh a.bh-salas-f b{font-size:1.05rem}
+.bh a.bh-salas-f:hover{background:#1f1b15}
+.bh a.bh-salas-f.is-on{background:var(--y);color:#111}
 .bh-salas-head{display:flex;align-items:center;gap:14px;margin-bottom:12px}
 .bh-salas-head h2{margin:0;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.9rem;text-transform:uppercase}
 .bh-salas-head>span{color:#a49c8b}
-.bh .bh-salas-btn{margin-left:auto;padding:16px 20px;background:#1a1714;color:#fff;text-decoration:none;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.3rem;letter-spacing:.06em;text-transform:uppercase;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
-.bh .bh-salas-btn:hover{background:#26211b}
+.bh a.bh-salas-btn{margin-left:auto;padding:16px 20px;background:#1a1714;color:#fff;text-decoration:none;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.3rem;letter-spacing:.06em;text-transform:uppercase;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.bh a.bh-salas-btn:hover{background:#26211b}
 .bh-salas-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .bh-salas-empty{padding:120px 0;text-align:center;color:#cfc6b8;font-size:1.1rem}
 .bh-salas-row{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:16px;padding:14px 16px;background:#141210;border:1px solid rgba(255,255,255,.06)}
-.bh-salas-fmt{padding:8px 12px;background:var(--y);color:#111;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.35rem}
+.bh-salas-fmt{min-width:64px;text-align:center;padding:8px 10px;background:var(--y);color:#111;font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.35rem}
 .bh-salas-m{display:flex;flex-direction:column;min-width:0}
 .bh-salas-m b{font-family:var(--cd);font-weight:900;font-style:italic;font-size:1.5rem;text-transform:uppercase}
 .bh-salas-m b small{font-family:system-ui,sans-serif;font-style:normal;font-weight:600;font-size:.8rem;text-transform:none;color:#a49c8b}
@@ -374,9 +374,9 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 @media (max-width:1100px){
   .bh-salas{padding:18px 14px}
   .bh-salas-grid{grid-template-columns:1fr;gap:14px}
-  .bh-salas-side{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-  .bh .bh-salas-f{padding:10px 4px;font-size:1rem;flex-direction:column;gap:2px}
-  .bh .bh-salas-btn{padding:10px 12px;font-size:1.05rem}
+  .bh-salas-side{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .bh a.bh-salas-f{padding:10px 4px;font-size:1rem;flex-direction:column;gap:2px}
+  .bh a.bh-salas-btn{padding:10px 12px;font-size:1.05rem}
   .bh-salas{padding-bottom:96px}
   .bh-salas-top h1{font-size:1.8rem}
   .bh-salas-top>span{display:none}
@@ -387,4 +387,179 @@ button.bh-lob-card:focus-visible{outline:2px solid var(--y);outline-offset:3px}
   .bh-salas-criar{order:-1;min-height:84px}
   .bh-salas-criar b{font-size:2.3rem}
   .bh-salas-2{grid-template-columns:1fr}
+}
+/* ---------------- Criar/Editar sala (dono, 20 Dez 2026: no jeito do Criar sala do jogo; só fecha no X) ---------------- */
+.bh-lob-dlg.is-sala{width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 32px);padding:22px 26px 26px;background:#0d0d0d;border:0;border-left:4px solid var(--y)}
+.bh-cs-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.bh .bh-cs-head h2{flex:1;padding:0}
+.bh-cs-wallet{padding:10px 14px;background:#1b1b1b;font-weight:800;font-size:.82rem;letter-spacing:.04em;color:#bdbdbd;text-transform:uppercase}
+.bh-cs-wallet b{color:var(--y);margin-left:6px}
+.bh-cs-head form{margin:0}
+.bh-cs-x{width:64px;height:64px;border:0;background:#ecebe6;color:#111;font-size:2rem;font-weight:300;cursor:pointer;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.bh-cs-x:hover{background:var(--y)}
+.bh-cs{display:grid;gap:12px}
+.bh-cs fieldset{margin:0;padding:0;border:0;min-width:0}
+.bh-cs legend,.bh-cs-f>small{display:block;margin-bottom:7px;font-family:var(--cd);font-weight:700;font-size:.95rem;letter-spacing:.14em;text-transform:uppercase;color:#9a9a9a}
+.bh-cs-f>small i{font-style:normal;letter-spacing:.02em;text-transform:none}
+.bh-cs-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bh-cs-f input{width:100%;min-height:52px;padding:0 16px;background:#080808;border:1px solid rgba(255,255,255,.14);color:#fff;font:inherit;font-size:1rem;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+.bh-cs-f input:focus{outline:none;border-color:var(--y)}
+.bh-cs-pass{position:relative;display:block}
+.bh-cs-pass input{padding-right:52px}
+.bh-cs-pass button{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;border:0;background:none;cursor:pointer}
+.bh-cs-pass svg{width:22px;height:22px;fill:#bdbdbd}
+.bh-cs-pass button[aria-pressed=true] svg{fill:var(--y)}
+.bh-cs-seg{display:grid;gap:0;padding:4px;background:#0a0a0a}
+.bh-cs-seg.n2{grid-template-columns:repeat(2,1fr)}.bh-cs-seg.n3{grid-template-columns:repeat(3,1fr)}.bh-cs-seg.n6{grid-template-columns:repeat(6,1fr)}
+.bh-cs-seg.n7{grid-template-columns:repeat(7,1fr)}
+.bh-cs-seg.is-ops{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.bh-cs-seg.is-teams{grid-template-columns:1fr;gap:4px}
+.bh-cs-opt{position:relative;display:block}
+.bh-cs-opt input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
+.bh-cs-opt span{display:grid;place-items:center;min-height:54px;padding:6px 8px;text-align:center;font-family:var(--cd);font-weight:800;font-size:1.2rem;letter-spacing:.04em;text-transform:uppercase;color:#a3a3a3;line-height:1.05}
+.bh-cs-seg.is-ops .bh-cs-opt span{font-size:1rem;min-height:58px}
+.bh-cs-seg.is-teams .bh-cs-opt span{place-items:center start;text-align:left;min-height:52px;padding:6px 14px;background:#141414;text-transform:none;font-size:1.1rem}
+.bh-cs-opt:hover span{color:#fff}
+.bh-cs-opt input:checked+span{background:var(--y);color:#111}
+.bh-cs-opt input:focus-visible+span{outline:2px solid #fff;outline-offset:-2px}
+.bh-cs-opt.is-off{opacity:.3}.bh-cs-opt.is-off input{cursor:not-allowed}
+/* Battle Royale mostra a quantidade; Clash mostra as rodadas e o Dinheiro 99.999 */
+.bh-cs:has(input[name=modo_jogo][value=br]:checked) .is-clash,.bh-cs:has(input[name=modo_jogo][value=clash]:checked) .is-br{display:none}
+.bh .bh-cs-resumo{margin:0;padding:16px 18px;background:#161616;font-weight:700;font-size:1.02rem;color:#eee}
+.bh .bh-cs-fixo{margin:0;padding:12px 14px;background:#161616;font-family:var(--cd);font-weight:800;font-style:italic;font-size:1.25rem;text-transform:uppercase}
+.bh-cs-fixo small{font-family:system-ui,sans-serif;font-style:normal;font-weight:600;font-size:.78rem;text-transform:none;color:#9a9a9a}
+.bh-salas-criar.is-in{flex-direction:row;gap:14px}
+.bh-cs-cost{padding:4px 10px;background:#111;color:var(--y);font-family:var(--cd);font-weight:900;font-size:1.2rem;letter-spacing:.02em}
+.bh-salas-criar:disabled{filter:grayscale(1) brightness(.6);cursor:not-allowed}
+.bh .bh-cs-cancel{margin:14px 0 0;text-align:center}
+.bh-cs-cancel button{border:0;background:none;color:#fb7185;font-family:var(--cd);font-weight:800;font-size:1.1rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:underline;cursor:pointer}
+.bh-cs-pay{display:grid;gap:10px}
+.bh-cs-pay form{margin:0;display:grid}
+.bh-cs-pay .bh-salas-criar.is-in{flex-direction:column;gap:2px}
+.bh-cs-pay .bh-sala-act{text-align:center;min-height:60px}
+@media (max-width:640px){
+  .bh-cs-2{grid-template-columns:1fr}
+  .bh-cs-seg.n6{grid-template-columns:repeat(3,1fr)}
+  .bh-cs-opt span{min-height:50px;font-size:1rem}
+  .bh-cs-x{width:48px;height:48px;font-size:1.6rem}
+  .bh-cs-wallet{display:none}
+}
+/* ---------------- a sala criada (dono, 20 Dez 2026: no jeito da sala do jogo) ---------------- */
+.bh-sala{--cd:"BH Barlow C","Archivo Narrow",system-ui,sans-serif;--y:#facc15;padding:22px 40px 26px}
+.bh-sala-top{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+.bh-sala-top>small{font-family:var(--cd);font-weight:700;font-size:1.05rem;letter-spacing:.18em;text-transform:uppercase;color:#9a9a9a}
+.bh .bh-sala-top h1{margin:0;font-family:var(--cd);font-weight:900;font-style:italic;font-size:2.6rem;line-height:1;text-transform:uppercase;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-sala-mode{padding:8px 12px;background:#1c1c1c;font-family:var(--cd);font-weight:800;font-size:1.1rem;letter-spacing:.08em;text-transform:uppercase}
+.bh-sala-st{padding:8px 12px;font-family:var(--cd);font-weight:800;font-size:1rem;letter-spacing:.08em;text-transform:uppercase;background:#1c1c1c;color:var(--y)}
+.bh-sala-st.is-finalizada{background:#14532d;color:#bbf7d0}.bh-sala-st.is-cancelada,.bh-sala-st.is-disputa{background:#4c0519;color:#fecdd3}
+.bh-sala-top .bh-salas-x{margin-left:auto}
+.bh-sala-grid{flex:1;display:grid;grid-template-columns:minmax(280px,380px) 1fr minmax(280px,420px);gap:24px;align-items:stretch}
+.bh-sala-grid>*{min-width:0}
+.bh-sala-left{display:flex;flex-direction:column;gap:10px}
+.bh-sala-card{display:grid;gap:8px;padding:18px;background:#111;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.bh-sala-kv{display:grid;grid-template-columns:70px 1fr auto;align-items:center;gap:8px;min-height:52px}
+.bh-sala-kv:has(>button+button){grid-template-columns:70px 1fr auto auto}
+.bh-sala-kv>span{font-family:var(--cd);font-weight:700;font-size:1rem;letter-spacing:.16em;text-transform:uppercase;color:#9a9a9a}
+.bh-sala-kv>b{font-family:var(--cd);font-weight:800;font-size:1.6rem;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-sala-kv>b.is-dim{grid-column:2/-1;font-family:system-ui,sans-serif;font-weight:600;font-size:.85rem;letter-spacing:0;color:#9a9a9a}
+.bh-sala-kv button{min-height:48px;padding:0 14px;border:0;background:#1d1d1d;color:#fff;font-family:var(--cd);font-weight:800;font-size:1.1rem;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+.bh-sala-kv button:hover{background:#2a2a2a}
+.bh-sala-invite{min-height:84px;border:0;background:#ecebe6;color:#111;font-family:var(--cd);font-weight:800;font-size:1.3rem;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.bh-sala-invite:hover{background:var(--y)}
+.bh-sala-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bh-sala-stats>div{padding:16px;background:#111;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.bh-sala-stats small{display:block;font-family:var(--cd);font-weight:700;font-size:.95rem;letter-spacing:.14em;text-transform:uppercase;color:#9a9a9a}
+.bh-sala-stats b{font-family:var(--cd);font-weight:900;font-size:2.1rem;line-height:1.1}
+.bh .bh-sala-note{margin:0;color:#b5b5b5;font-size:.95rem}
+.bh .bh-sala-note.is-bad{color:#fda4af}
+.bh-sala-actions{margin-top:auto;display:grid;gap:8px;padding-top:14px}
+.bh-sala-actions form{margin:0;display:grid}
+.bh-sala-act{min-height:66px;padding:0 20px;border:0;background:#1a1a1a;color:#fff;text-align:left;font-family:var(--cd);font-weight:800;font-size:1.55rem;text-transform:uppercase;cursor:pointer;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.bh-sala-act:hover{background:#242424}
+.bh-sala-act.is-danger{color:#f87171}
+.bh-sala-act:focus-visible,.bh-sala-free:focus-visible,.bh-sala-invite:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+/* times */
+.bh-sala-times{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-content:start}
+.bh-sala-times.is-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bh-sala-time{--tc:#3b82f6;padding:12px;background:#111;border-top:4px solid var(--tc);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start}
+.bh-sala-time.c1{--tc:#3b82f6}.bh-sala-time.c2{--tc:#f59e0b}.bh-sala-time.c3{--tc:#34d399}.bh-sala-time.c4{--tc:#f43f5e}
+.bh-sala-time.c5{--tc:#a855f7}.bh-sala-time.c6{--tc:#fb923c}.bh-sala-time.c7{--tc:#22d3ee}.bh-sala-time.c8{--tc:#f472b6}
+.bh-sala-times.is-2 .bh-sala-time.c2{--tc:#ef4444}
+.bh-sala-time>header{display:flex;align-items:center;gap:10px;min-height:42px}
+.bh-sala-num{display:grid;place-items:center;min-width:36px;height:34px;padding:0 6px;background:var(--tc);color:#fff;font-family:var(--cd);font-weight:900;font-size:1.15rem}
+.bh-sala-time>header>b{font-family:var(--cd);font-weight:900;font-size:1.6rem;text-transform:uppercase}
+.bh-sala-time>header>i{margin-left:auto;white-space:nowrap;font-style:normal;font-family:var(--cd);font-weight:800;font-size:1.35rem;color:#bdbdbd}
+.bh-sala-time.is-win{box-shadow:inset 0 0 0 2px var(--y)}
+.bh em.bh-sala-tag{flex:none;padding:3px 7px;background:#2a2a2a;color:#eee;font-family:var(--cd);font-style:normal;font-weight:800;font-size:.95rem;letter-spacing:.06em;text-transform:uppercase}
+.bh em.bh-sala-tag.is-y{background:var(--y);color:#111}.bh em.bh-sala-tag.is-w{background:#f5f5f5;color:#111}
+.bh em.bh-sala-tag.is-ok{background:#166534;color:#dcfce7}.bh em.bh-sala-tag.is-bad{background:#9f1239;color:#ffe4e6}
+.bh-sala-pl{display:flex;align-items:center;gap:10px;min-height:62px;padding:6px 10px;background:#1c1a14;border-left:4px solid var(--y)}
+.bh-sala-pl.is-me{background:#2a2614}
+.bh-sala-pl .bh-pv-av{width:46px;height:46px;border-radius:0;flex:none}
+.bh-sala-pl b{flex:1;min-width:0;font-family:var(--cd);font-weight:800;font-size:1.45rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh-sala-tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.bh-sala-pl.is-menu{position:relative;display:block;padding:0;background:none;border:0;min-height:0}
+.bh-sala-pl.is-menu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:62px;padding:6px 10px;background:#1c1a14;border-left:4px solid #555}
+.bh-sala-pl.is-menu>summary::-webkit-details-marker{display:none}
+.bh-sala-pl.is-menu>summary:hover,.bh-sala-pl.is-menu[open]>summary{background:#26231a;border-left-color:var(--y)}
+.bh-sala-plm{position:absolute;z-index:6;left:0;right:0;top:calc(100% + 4px);padding:6px;background:#161616;border:1px solid rgba(250,204,21,.5);box-shadow:0 16px 40px rgba(0,0,0,.6);display:grid;gap:4px}
+.bh-sala-plm form{margin:0;display:grid}
+.bh-sala-plm button{min-height:44px;padding:0 12px;border:0;background:#1f1f1f;color:#fff;text-align:left;font-family:var(--cd);font-weight:800;font-size:1.15rem;text-transform:uppercase;cursor:pointer}
+.bh-sala-plm button:hover{background:#2b2b2b}
+.bh-sala-plm button.is-danger{color:#f87171}
+.bh-sala-time form{margin:0;display:grid}
+.bh-sala-free{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:62px;padding:0 14px;border:1px solid rgba(255,255,255,.22);background:#0a0a0a;color:#a3a3a3;text-align:left;font:inherit;cursor:pointer}
+.bh-sala-free span{font-family:var(--cd);font-weight:800;font-size:1.3rem}
+.bh-sala-free small{font-weight:700;font-size:.78rem;color:var(--y);opacity:0;transition:opacity .15s}
+.bh-sala-free:hover{border-color:var(--tc);color:#fff}
+.bh-sala-free:hover small,.bh-sala-free:focus-visible small{opacity:1}
+.bh-sala-free.is-static{cursor:default}
+.bh-sala-times:not(.is-2) .bh-sala-pl b{font-size:1.1rem}
+.bh-sala-times:not(.is-2) .bh-sala-pl,.bh-sala-times:not(.is-2) .bh-sala-pl.is-menu>summary{flex-wrap:wrap;row-gap:4px;padding:6px 8px}
+.bh-sala-times:not(.is-2) .bh-sala-pl .bh-pv-av{width:34px;height:34px}
+.bh-sala-times:not(.is-2) .bh-sala-tags{flex-basis:100%;justify-content:flex-start}
+.bh-sala-times:not(.is-2) em.bh-sala-tag{font-size:.8rem}
+.bh-sala-times:not(.is-2) .bh-sala-free span{font-size:1.1rem}
+.bh-sala-times:not(.is-2) .bh-sala-free small{display:none}
+/* direita: espectadores e JOGAR */
+.bh-sala-right{display:flex;flex-direction:column;gap:14px}
+.bh-sala-esp{flex:1;display:flex;flex-direction:column;padding:20px;background:#111;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.bh .bh-sala-esp h2{display:flex;align-items:baseline;margin:0 0 12px;font-family:var(--cd);font-weight:900;font-size:2rem;text-transform:uppercase}
+.bh-sala-esp h2 span{margin-left:auto;font-weight:700;font-size:1.2rem;color:#9a9a9a}
+.bh-sala-esp ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;align-content:start}
+.bh-sala-esp li{display:flex;align-items:center;gap:8px;min-height:56px;padding:6px 10px;background:#1a1a1a}
+.bh-sala-esp li b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--cd);font-weight:800;font-size:1.15rem}
+.bh-sala-esp li:has(form){padding:0;background:none}
+.bh-sala-esp li form{margin:0;width:100%;display:grid}
+.bh-sala-watch{min-height:76px;border:1px solid rgba(255,255,255,.3);background:#0a0a0a;color:#bdbdbd;text-align:left;padding:0 16px;font-family:var(--cd);font-weight:800;font-size:1.3rem;cursor:pointer}
+.bh-sala-watch:hover{border-color:var(--y);color:#fff}
+.bh-sala-esp .bh-pv-av{width:36px;height:36px}
+.bh .bh-sala-esp>p{margin:auto 0 0;padding-top:16px;color:#a3a3a3;font-size:.95rem}
+.bh-sala-right form{margin:0;display:grid}
+.bh-sala-play{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:110px;padding:10px;border:0;background:linear-gradient(180deg,var(--y),#eab308);color:#111;cursor:pointer;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);font:inherit;text-align:center}
+.bh-sala-play b{font-family:var(--cd);font-weight:900;font-style:italic;font-size:3.1rem;line-height:1;text-transform:uppercase}
+.bh-sala-play small{font-family:var(--cd);font-weight:800;font-size:1.05rem;letter-spacing:.12em;text-transform:uppercase}
+.bh-sala-play:hover:not(:disabled){filter:brightness(1.06)}
+.bh-sala-play:disabled,.bh-sala-play.is-wait{background:#1d1d1d;color:#d4d4d4;cursor:default}
+.bh-sala-play:disabled b,.bh-sala-play.is-wait b{color:#d4d4d4}
+.bh-sala-play.is-ok b{color:#4ade80}.bh-sala-play.is-bad b{color:#fb7185}.bh-sala-play.is-live b{color:var(--y)}
+.bh-sala-right .bh-sala-act{min-height:60px;text-align:center}
+@media (max-width:1180px){
+  .bh-sala{padding:16px 14px 96px}
+  .bh-sala-grid{grid-template-columns:1fr;gap:16px}
+  .bh-sala-times{order:-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bh-sala-right{order:-1}
+  .bh-sala-top{flex-wrap:wrap;gap:8px}
+  .bh .bh-sala-top h1{font-size:1.8rem;max-width:60vw}
+  .bh-sala-top>small{display:none}
+  .bh-sala-esp{min-height:0}
+  .bh-sala-act{min-height:60px;font-size:1.25rem}
+  .bh-sala-actions{margin-top:6px}
+}
+.bh .bh-sala-note.is-money{color:#e5e5e5;font-size:1rem}
+.bh-sala-note.is-money b{color:var(--y);font-family:var(--cd);font-weight:900;font-size:1.3rem}
+@media (max-width:640px){
+  .bh-sala-times.is-2{grid-template-columns:1fr}
+  .bh-sala-times:not(.is-2){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bh-sala-play b{font-size:2.4rem}
 }

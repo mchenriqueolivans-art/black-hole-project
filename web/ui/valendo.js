@@ -29,11 +29,34 @@
     up();setInterval(up,1000);
   }
   document.querySelectorAll("[data-pv-copy]").forEach(function(b){
+    var rot=b.textContent;
     b.addEventListener("click",function(){
-      var t=b.getAttribute("data-pv-copy");
-      var done=function(){b.textContent="Copiado!";setTimeout(function(){b.textContent="Copiar";},1800);};
+      var t=b.getAttribute("data-pv-copy"),link=b.getAttribute("data-pv-copy-link");
+      if(link)t+=" "+location.origin+link;   // convite: texto + link completo da sala
+      var done=function(){b.textContent="Copiado!";setTimeout(function(){b.textContent=rot;},1800);};
       if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,function(){});
     });
+  });
+  // Olho da senha: mostra/esconde o que foi digitado.
+  document.querySelectorAll("[data-pv-eye]").forEach(function(b){
+    var inp=b.parentNode.querySelector("input");if(!inp)return;
+    b.addEventListener("click",function(){var on=inp.type==="password";inp.type=on?"text":"password";b.setAttribute("aria-pressed",on?"true":"false");b.setAttribute("aria-label",on?"Esconder senha":"Mostrar senha");});
+  });
+  // Resumo do Criar sala: "Battle Royale Solo · 16 jogadores · cada um por si".
+  function reais(c){var r=(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});return r.replace(",00","");}
+  document.querySelectorAll("[data-pv-resumo]").forEach(function(f){
+    var out=f.querySelector("[data-pv-resumo-out]"),custo=f.querySelector("[data-pv-custo]");if(!out)return;
+    var EQ={"1":"Solo","2":"Duo","3":"Trio","4":"Squad"};
+    var val=function(n){var x=f.querySelector('input[name="'+n+'"]:checked');return x?x.value:"";};
+    var upd=function(){
+      var modo=val("modo_jogo")||"br",n=Number(val("por_time")||1),q=Number(val("jogadores")||16),r=Number(val("rodadas")||1);
+      var vi=f.querySelector("[data-pv-valor]"),c=Math.round(Number(String(vi?vi.value:"5").replace(",","."))*100)||0;
+      out.textContent=modo==="br"
+        ?"Battle Royale "+EQ[n]+" · "+q+" jogadores · "+(n===1?"cada um por si":(q/n)+" times de "+n)+" · "+reais(c)+" por jogador · prêmio até "+reais(c*q)
+        :"Clash "+EQ[n]+" · 2 times de "+n+" · vence quem ganhar "+r+" rodada"+(r>1?"s":"")+" · "+reais(c)+" por jogador · prêmio "+reais(c*n*2);
+      if(custo)custo.textContent=reais(c);
+    };
+    f.addEventListener("change",upd);f.addEventListener("input",upd);upd();
   });
   // Código da equipe: escondido por padrão.
   document.querySelectorAll("[data-pv-reveal]").forEach(function(b){
@@ -51,8 +74,19 @@
   document.querySelectorAll("[data-pv-open]").forEach(function(b){
     b.addEventListener("click",function(){abre(document.getElementById(b.getAttribute("data-pv-open")));});
   });
+  // Vaga livre de quem ainda não está na sala: abre a janela de pagar já com o time escolhido.
+  document.querySelectorAll("[data-pv-entrar]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var d=document.getElementById("pv-entrar");if(!d)return;
+      d.querySelectorAll("[data-pv-lado-in]").forEach(function(i){i.value=b.getAttribute("data-pv-entrar");});
+      var nm=d.querySelector("[data-pv-lado-nome]");if(nm)nm.textContent=b.getAttribute("data-pv-entrar-nome")||"time";
+      abre(d);
+    });
+  });
   document.querySelectorAll("dialog").forEach(function(d){
-    d.addEventListener("click",function(e){if(e.target===d)d.close();});   // clicar fora fecha
+    // data-pv-lock (Criar/Editar sala): só fecha no X — nem clicando fora, nem no Esc.
+    if(d.hasAttribute("data-pv-lock"))d.addEventListener("cancel",function(e){e.preventDefault();});
+    else d.addEventListener("click",function(e){if(e.target===d)d.close();});   // clicar fora fecha
     if(d.hasAttribute("data-pv-start-open")){
       // Aviso que veio junto (erro ao criar, pedido de amizade): vai para dentro da janela, senão fica atrás do fundo escuro.
       var t=document.querySelector("[data-pv-toast]");

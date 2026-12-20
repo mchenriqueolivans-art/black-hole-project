@@ -1486,18 +1486,20 @@ function adminReports(session){
 function adminValendo(session,{ok=false,erro=""}={}){
   const pv=require("../../src/partida-valendo");
   const list=pv.paraStaff();
-  const L=["","Time A","Time B"];
+  const L=l=>"Time "+String(l).padStart(2,"0");
   const reais=c=>money(c).replace(",00","");
   const ST={liberada:"Jogando / sem resultado",resultado:"Um capitão respondeu",disputa:"Disputa"};
   const nomes=lado=>lado.jogadores.map(j=>h(j.name)+(j.capitao?" (cap.)":"")).join(", ")||"—";
   const cards=list.map(v=>{
-    const res=v.resultados.map(r=>`${L[r.lado]} disse: <b>${L[r.vencedor]}</b>${r.prova?` · <a href="${h(r.prova)}" target="_blank" rel="noopener noreferrer">print</a>`:""}`).join("<br>")||"Nenhum capitão respondeu ainda.";
+    const res=v.resultados.map(r=>`${L(r.lado)} disse: <b>${L(r.vencedor)}</b>${r.prova?` · <a href="${h(r.prova)}" target="_blank" rel="noopener noreferrer">print</a>`:""}`).join("<br>")||"Nenhum capitão respondeu ainda.";
     const act=(acao,label,variant)=>`<form method="post" action="/admin/valendo/decidir">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><input type="hidden" name="acao" value="${acao}"><button class="bh-btn" data-variant="${variant}" type="submit">${label}</button></form>`;
     const senha=v.semSenha?`<form method="post" action="/admin/valendo/senha" class="bh-adm-actions">${csrf(session)}<input type="hidden" name="id" value="${v.id}">
         <input name="senha" required minlength="3" maxlength="24" placeholder="Senha da sala"><input name="sala" maxlength="32" placeholder="ID da sala (opcional)"><button class="bh-btn" type="submit">Liberar senha</button></form>`:"";
-    return `<li class="bh-adm-report"><div class="bh-adm-report-head"><span><b>${h(v.codigo)}</b> <small>· ${h(v.formato)} · ${h(reais(v.valor))} por jogador · prêmio ${h(reais(v.pote))}</small></span><small>${h(ST[v.status]||v.status)}${v.origem==="fila"?" · fila":" · sala"}</small></div>
-      <p class="bh-hint">Time A: ${nomes(v.lados[0])}<br>Time B: ${nomes(v.lados[1])}</p><p class="bh-hint">${res}</p>${senha}
-      <div class="bh-adm-actions">${act("lado1","Time A ganhou","gold")}${act("lado2","Time B ganhou","gold")}${act("cancelar","Cancelar e devolver","danger")}</div></li>`;}).join("");
+    // Sala de Battle Royale pode ter muitos times: a staff mostra só os times com gente.
+    const comGente=v.lados.filter(l=>l.jogadores.length);
+    return `<li class="bh-adm-report"><div class="bh-adm-report-head"><span><b>${h(v.codigo)}</b> <small>· ${h(v.nome)} · ${h(v.modoNome)} · ${h(reais(v.valor))} por jogador · prêmio ${h(reais(v.pote))}</small></span><small>${h(ST[v.status]||v.status)}${v.origem==="fila"?" · fila":" · sala"}</small></div>
+      <p class="bh-hint">${comGente.map(l=>`${L(l.lado)}: ${nomes(l)}`).join("<br>")}</p><p class="bh-hint">${res}</p>${senha}
+      <div class="bh-adm-actions">${comGente.map(l=>act("lado"+l.lado,L(l.lado)+" ganhou","gold")).join("")}${act("cancelar","Cancelar e devolver","danger")}</div></li>`;}).join("");
   const msg=erro?`<p class="bh-adm-empty" role="alert">${h(erro)}</p>`:ok?'<p class="bh-adm-empty" role="status">Feito.</p>':"";
   const content=panel("Partidas valendo",msg+(list.length?`<ul class="bh-adm-reports">${cards}</ul>`:'<p class="bh-adm-empty">Nenhuma partida esperando a staff.</p>'),
     {hint:"Vencedor: o prêmio cai na hora na carteira do time (dividido igual). Cancelar devolve a parte de todos. Partidas da fila sem senha aparecem aqui até a API de salas estar ligada."});
