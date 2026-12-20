@@ -1225,3 +1225,22 @@
 .bh-gf-total a{color:#c4b5fd;font-weight:800}
 .bh-gt-empty a{color:#c4b5fd;font-weight:800}
 @media (max-width:899px){.bh-gf-total{width:100%;margin-left:0}.bh-gf-menu{min-width:210px}}
+/* Grátis como botão (dono, 20 Dez 2026) */
+.bh-gx-free{display:flex;align-items:center;gap:11px;margin:2px 14px 0;padding:11px 14px;border-radius:13px;border:1px solid rgba(52,211,153,.4);background:rgba(52,211,153,.08);color:#d1fae5;text-decoration:none;font-weight:900;font-size:.9rem;transition:background .2s,border-color .2s,transform .15s}
+.bh-gx-free svg{flex:none;color:#34d399}
+.bh-gx-free small{display:block;margin-top:2px;font-size:.72rem;font-weight:600;color:#9ae6c8}
+.bh-gx-free:hover{background:rgba(52,211,153,.16);border-color:#34d399}
+.bh-gx-free:active{transform:scale(.98)}
+.bh-gx-free.is-on{background:#10b981;border-color:#10b981;color:#03140d;box-shadow:0 8px 24px -8px rgba(16,185,129,.7)}
+.bh-gx-free.is-on svg{color:#03140d}.bh-gx-free.is-on small{color:#064e3b}
+.bh-gx-free:focus-visible{outline:2px solid #6ee7b7;outline-offset:2px}
+/* Código da sala na primeira tela, na fileira dos filtros */
+.bh-gf-bar .bh-gt-code.is-bar{margin-left:auto;position:relative;flex-wrap:nowrap;padding:4px 4px 4px 14px;border-radius:999px;gap:10px;background:rgba(10,8,18,.92);border-color:rgba(250,204,21,.45)}
+.bh-gf-bar .bh-gt-code.is-bar .bh-gt-code-text{flex:none;flex-direction:row;align-items:center;gap:7px;color:#facc15}
+.bh-gf-bar .bh-gt-code.is-bar strong{font-size:.84rem;color:#fff;white-space:nowrap}
+.bh-gf-bar .bh-gt-code.is-bar div{flex:none;max-width:none;gap:6px}
+.bh-gf-bar .bh-gt-code.is-bar input{width:170px;flex:none;min-height:34px;border-radius:999px;font-size:.82rem;letter-spacing:.12em;padding:0 12px}
+.bh-ga .bh-gf-bar .bh-gt-code.is-bar .bh-btn{min-height:34px;border-radius:999px;padding:0 16px}
+.bh-gf-bar .bh-gt-code.is-bar .bh-gt-code-error{position:absolute;right:12px;top:calc(100% + 6px)}
+.bh-gf-bar .bh-gf-total{margin-left:4px}
+@media (max-width:1200px){.bh-gf-bar .bh-gt-code.is-bar{margin-left:0;width:100%}.bh-gf-bar .bh-gt-code.is-bar div{flex:1}.bh-gf-bar .bh-gt-code.is-bar input{flex:1;width:auto}}

@@ -400,7 +400,12 @@ function gameShellAntigo(game,tournaments,{session,requestedType,filtros={},logi
   const groups=market?"":`<p class="bh-gx-label">Quando</p><ul class="bh-gt-types">${
       item(base,nada,ICON.todos,"Todos",tournaments.length,false,"todos")+item(with_({quando:quando==="ao-vivo"?"":"ao-vivo"}),quando==="ao-vivo",ICON["ao-vivo"],"Ao vivo agora",count({quando:"ao-vivo"}),true,"ao-vivo")}</ul>
     <p class="bh-gx-label">Modo</p><ul class="bh-gt-types">${FAMS.map(f=>item(with_({modo:modo===f.id?"":f.id,tipo:""}),modo===f.id,iconOf(f.icon),f.name,count({modo:f.id}),false,f.id)).join("")}</ul>
-    <p class="bh-gx-label">Preço</p><ul class="bh-gt-types">${item(with_({preco:preco==="gratis"?"":"gratis"}),preco==="gratis",ICON.gratis,"Grátis",count({preco:"gratis"}),false,"gratis")}</ul>`;
+    <p class="bh-gx-label">Preço</p>${(()=>{
+      // Grátis vira um botão (dono, 20 Dez 2026): aperta e mostra só os grátis; aperta de novo e volta tudo.
+      const on=preco==="gratis",n=count({preco:"gratis"});
+      return `<a class="bh-gx-free${on?" is-on":""}" data-type="gratis" role="button" aria-pressed="${on?"true":"false"}" href="${with_({preco:on?"":"gratis"})}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${on?"M5 12l5 5L20 7":ICON.gratis}"/></svg>
+        <span>${on?"Mostrando só os grátis":"Ver só os grátis"}<small>${on?"Toque de novo para ver todos":n+(n===1?" campeonato sem custo":" campeonatos sem custo")}</small></span></a>`;})()}`;
   // Nome comprido não quebra no meio da palavra ("SUPERH/ERO"): a letra diminui pela maior palavra.
   const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada">${sideImg}<div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
   const side=`<aside class="bh-gx-side">
@@ -420,21 +425,21 @@ ${lateralTop}
     const modoOpts=fam
       ?opt(with_({tipo:""}),!tipo,"Todos de "+fam.name,count({modo:fam.id}))+fam.tipos.map(x=>opt(with_({tipo:x.id}),tipo===x.id,x.name,count({modo:fam.id,tipo:x.id}))).join("")
       :opt(with_({modo:"",tipo:""}),!modo,"Todos os modos",tournaments.length)+FAMS.map(f=>opt(with_({modo:f.id,tipo:""}),false,f.name,count({modo:f.id}))).join("");
+    // Código da sala na primeira tela, ao lado dos filtros (dono, 20 Dez 2026).
+    const CODEBOX=`<form class="bh-gt-code is-bar" data-gt-code>
+      <span class="bh-gt-code-text"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l3 3M14.5 8.5l2 2"/></svg><strong>Código da sala</strong></span>
+      <div><label class="bh-visually-hidden" for="gt-code">Código da sala do seu time (o seu capitão manda)</label><input id="gt-code" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
+      ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}</div>
+      <p class="bh-gt-code-error" role="alert" hidden></p></form>`;
     const QD=[["","Qualquer dia"],["ao-vivo","Ao vivo agora"],["hoje","Hoje"],["semana","Próximos 7 dias"]];
     const PR=[["","Todos"],["gratis","Grátis"],["pago","Pagos"]];
     const bar=`<div class="bh-gf-bar">${dd("modo","Modo",sub?sub.name:"Todos",modoOpts)}${
       dd("quando","Quando",QD.find(x=>x[0]===quando)[1],QD.map(([v,n])=>opt(with_({quando:v}),quando===v,n,null)).join(""))}${
       dd("preco","Preço",PR.find(x=>x[0]===preco)[1],PR.map(([v,n])=>opt(with_({preco:v}),preco===v,n,null)).join(""))}
-      <span class="bh-gf-total">${list.length} ${list.length===1?"campeonato":"campeonatos"}${nada?"":` · <a href="${base}">Limpar filtros</a>`}</span></div>`;
+      <span class="bh-gf-total">${list.length} ${list.length===1?"campeonato":"campeonatos"}${nada?"":` · <a href="${base}">Limpar filtros</a>`}</span>${CODEBOX}</div>`;
     const empty=!tournaments.length
       ?`<div class="bh-gt-empty"><strong>Nenhum campeonato publicado</strong><p>${h(PITCH[game.id]||"O próximo campeonato será anunciado aqui.")} Assim que a organização publicar o próximo campeonato de ${h(game.name)}, ele aparece aqui.</p></div>`
       :`<div class="bh-gt-empty"><strong>Nenhum campeonato com esses filtros</strong><p>Troque o modo, o dia ou o preço. <a href="${base}">Ver todos os campeonatos</a></p></div>`;
-    // Código da sala (dono, 2026-12-09, layout 1): pílula fina centralizada no lugar da caixa grande.
-    const codeBox=`<form class="bh-gt-code" data-gt-code>
-      <span class="bh-gt-code-text"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l3 3M14.5 8.5l2 2"/></svg><strong>Código da sala</strong></span>
-      <div><label class="bh-visually-hidden" for="gt-code">Código da sala do seu time (o seu capitão manda)</label><input id="gt-code" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
-      ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}</div>
-      <p class="bh-gt-code-error" role="alert" hidden></p></form>`;
     const kick=quando==="ao-vivo"?"Ao vivo":fam?fam.name+(sub?" · "+sub.name:""):"Todos";
     const title=fam?`${fam.name} · ${game.name}`:`Campeonatos de ${game.name}`;
     const lead=fam?fam.lead:"Ao vivo, inscrições abertas e os próximos, tudo num lugar só";
@@ -442,7 +447,7 @@ ${lateralTop}
       ${bar}
       ${list.length?`<ul class="bh-gt-cards" data-gx-cards>${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>
       <button class="bh-gx-more" type="button" data-gx-more hidden aria-label="Ver mais campeonatos"><span>Ver mais campeonatos</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button>`:empty}
-      <div class="bh-gx-foot">${codeBox}</div>`;
+`;
   }
   return `<section class="bh-gx" id="campeonatos">${side}
     <div class="bh-gx-main"${fam?` data-type="${h(fam.id)}"`:""}><div class="bh-gx-fx" aria-hidden="true"><span></span><span></span><span></span></div><div class="bh-gx-in">${main}</div></div></section>`;
