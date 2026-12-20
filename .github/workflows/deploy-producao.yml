@@ -93,7 +93,7 @@ jobs:
 
       - name: Instalar a CLI da Square Cloud
         if: steps.chk.outputs.ready == 'true'
-        uses: squarecloudofc/github-action@ebbabbef08476af5b876e8151b9037ad9b01e14f # v2.2.1
+        uses: squarecloudofc/github-action@6d74b3aa1252cfa7b7b9192b0032c76efe46a1ec # v2.2.2
         with:
           token: ${{ secrets.SQUARECLOUD_API_KEY }}
           install-only: true
