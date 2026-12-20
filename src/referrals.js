@@ -196,9 +196,11 @@ function balance(discordId){
   // Campeonato do jogador (dono, 18 Dez 2026): prêmio e sobra recebidos entram (na carência, como doação: o caixa
   // vem de Pix de outros jogadores); o Pix que o organizador pôs no prêmio sai; a taxa devolvida entra sem carência.
   const camp=campTotals(discordId,holdArg);
-  const available=earned+hh.released+prizes+camp.in+deposits+donatedIn+rent.in-requested-paid-spent-donatedOut-rent.out-rent.reserved-camp.out;
-  const heldAll=held+heldHH+heldInvite+heldDon+rent.held+camp.held;
-  return {earned,commissions:hh.released,prizes:prizes+camp.prizes,campOut:camp.out,pending:hh.pending,deposits,donations:donatedIn,rentIn:rent.in,rentReserved:rent.reserved,requested,paid,spent:spent+donatedOut+rent.out,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
+  // Partida Valendo (dono, 20 Dez 2026): a parte paga sai; o prêmio de quem ganhou entra na carência (veio de Pix de outros).
+  const pv=require("./partida-valendo").walletTotals(discordId,holdArg);
+  const available=earned+hh.released+prizes+camp.in+pv.in+deposits+donatedIn+rent.in-requested-paid-spent-donatedOut-rent.out-rent.reserved-camp.out-pv.out;
+  const heldAll=held+heldHH+heldInvite+heldDon+rent.held+camp.held+pv.held;
+  return {earned,commissions:hh.released,prizes:prizes+camp.prizes+pv.in,campOut:camp.out,valendoOut:pv.out,pending:hh.pending,deposits,donations:donatedIn,rentIn:rent.in,rentReserved:rent.reserved,requested,paid,spent:spent+donatedOut+rent.out+pv.out,held:heldAll,available,withdrawable:Math.max(0,available-heldAll)};
 }
 
 /**

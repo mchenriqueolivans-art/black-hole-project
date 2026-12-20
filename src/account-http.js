@@ -475,7 +475,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     const siteSignup=/^\/inscricao\/(\d+)$/.exec(path);
     const isGuildPost=guildPosts.has(path);
     const isPlayerProfilePost=path==="/perfil/jogo";
-    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||path==="/loja/pix-criar"||require("./routes/criar").isCriarPath(path)||
+    const isAccount=isGuildPost||Boolean(siteSignup)||path==="/minha-conta"||path===SETTINGS||path===SETTINGS_ACCENT||path===APARENCIA||path===MISSOES||path==="/minhas-guildas"||path==="/launcher/guilda"||path==="/afiliados"||path==="/otimizador/afiliados"||path==="/otimizador/afiliados/termos"||path==="/otimizador/afiliados/bio"||path==="/guildas"||path==="/loja"||path==="/loja/checkout"||path==="/loja/pix-criar"||require("./routes/criar").isCriarPath(path)||require("./routes/valendo").isPath(path)||
       ["/perfil/editar","/perfil/ficha","/perfil/handle","/perfil/links","/perfil/hub","/perfil/jogo","/perfil/jogo/remover","/guildas/criar","/guildas/entrar",
         "/guildas/convite","/guildas/sair","/guildas/remover",
         "/guildas/editar","/guildas/transferir","/guildas/excluir",
@@ -545,6 +545,8 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
       if(path==="/guildas") {send(res,200,newGuilds.guildDirectory(session,u.searchParams.get("game")||""));return true;}
       // Criar campeonato pelo jogador (dono, 17 Dez 2026).
       if(await require("./routes/criar").get(res,path,u,session,{send,errorPage}))return true;
+      // Partida Valendo do El Rush (dono, 20 Dez 2026).
+      if(await require("./routes/valendo").get(res,path,u,session,{send,errorPage}))return true;
       // Taxa do CRIAR com Pix (dono, 19 Dez 2026): o launcher abre esta página no navegador; o POST sai daqui.
       if(path==="/loja/pix-criar") {
         const C=require("./criar-campeonato");
@@ -616,6 +618,7 @@ function createAccountRoutes({send,redirect,errorPage,readBody,cookies,cookie,re
     playerCard.forget(session.userId);
     try {
       if(require("./routes/criar").isCriarPath(path)){await require("./routes/criar").post(res,path,form,session,{send,redirect,payHandoff:(url,where)=>payHandoff(send,res,url,where)});return true;}
+      if(require("./routes/valendo").isPath(path)){if(await require("./routes/valendo").post(res,path,form,session,{redirect,payHandoff:(url,where)=>payHandoff(send,res,url,where)}))return true;}
       const guildId=Number(form.get("guild_id")||form.get("id"));
       if(path==="/inscricao/confirmar") {
         const result=await siteRegistration.enroll(session,form);

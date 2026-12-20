@@ -152,8 +152,10 @@ const PUBLIC_FILES=Object.freeze({
   "ui/painel-campeonato.js":JS,
   // Criar campeonato pelo jogador (17 Dez 2026).
   "criar.css":CSS,
+  "valendo.css":CSS,
   "crie.css":CSS,
   "ui/criar.js":JS,
+  "ui/valendo.js":JS,
   // Overlay de divulgação para lives (OBS) e o gerador do link (2026-12-05).
   "overlay.css":CSS,
   "ui/overlay.js":JS,
@@ -228,6 +230,8 @@ const PUBLIC_FILES=Object.freeze({
   // Arte dos módulos Campeonatos e Guildas (mesma em todos os jogos; dono, 2026-12-11).
   "images/modulo-campeonatos.webp":"image/webp",
   "images/modulo-guildas.webp":"image/webp",
+  "images/modulo-valendo.webp":"image/webp",
+  "images/modulo-valendo-p.webp":"image/webp",
   "images/modulo-campeonatos-p.webp":"image/webp",
   "images/modulo-guildas-p.webp":"image/webp",
   "images/buraco-negro-roxo-poster.webp":"image/webp",

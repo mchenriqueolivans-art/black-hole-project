@@ -64,6 +64,7 @@ const NAV_PAINEL=[
   ["verified","Verificados","/admin/verificados",ICONS.verified],
   ["referrals","Afiliados","/admin/afiliados",ICONS.referrals],
   ["reports","Denúncias","/admin/denuncias",'<path d="M5 21V4.5"/><path d="M5 5h11.5l-2 3.8 2 3.7H5"/>'],
+  ["valendo","Partidas valendo","/admin/valendo",'<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>'],
 ];
 const NAV_CAMP=[
   ["events","Campeonatos","/admin/campeonatos",ICONS.events],
@@ -112,7 +113,7 @@ function shell(session,active,{title,titleIcon="",head=true,lead="",eyebrow,crum
   const sideClosed=hidraArea&&side&&require("../../src/request-context").current()?.hdSide==="fechado";
   if(eyebrow==null)eyebrow=camp?"Campeonatos · organização":hidraArea?"Hidra AC · anti-cheat":"Painel da organização";
   // Contadores no menu do Hidra (alertas abertos) para a staff ver de longe.
-  const badge=hidraArea?hidraBadges():(!camp?(()=>{try{return {reports:require("../../src/social").countOpenReports()};}catch{return {};}})():{});
+  const badge=hidraArea?hidraBadges():(!camp?(()=>{try{return {reports:require("../../src/social").countOpenReports(),valendo:require("../../src/partida-valendo").pendentesStaff()};}catch{return {};}})():{});
   // Cofre (dono, 2026-12-03): só quem pode abrir o cofre vê o item; o endereço secreto não aparece para mais ninguém.
   let painel=NAV_PAINEL;
   if(!camp&&!hidraArea){try{const cofre=require("../../src/cofre");if(cofre.base()&&cofre.allowed(session&&session.userId))painel=[...NAV_PAINEL,["cofre","Cofre",cofre.base(),ICONS.cofre]];}catch{/* sem cofre */}}
@@ -1481,4 +1482,26 @@ function adminReports(session){
   return shell(session,"reports",{title:"Denúncias do chat",pageTitle:"Denúncias · Painel",crumbs:[["Administração","/admin"],["Denúncias"]],
     lead:"Mensagens que os jogadores denunciaram nas conversas privadas e nos canais das guildas.",content});
 }
-module.exports={shell,panel,stat,table,csrf,tabsNav,flashHtml,flashText,adminErrorScreen,adminReports,adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminReferrals};
+/** Partida Valendo (dono, 20 Dez 2026): disputas, resultados pela metade e senha da sala da fila. */
+function adminValendo(session,{ok=false,erro=""}={}){
+  const pv=require("../../src/partida-valendo");
+  const list=pv.paraStaff();
+  const L=["","Time A","Time B"];
+  const reais=c=>money(c).replace(",00","");
+  const ST={liberada:"Jogando / sem resultado",resultado:"Um capitão respondeu",disputa:"Disputa"};
+  const nomes=lado=>lado.jogadores.map(j=>h(j.name)+(j.capitao?" (cap.)":"")).join(", ")||"—";
+  const cards=list.map(v=>{
+    const res=v.resultados.map(r=>`${L[r.lado]} disse: <b>${L[r.vencedor]}</b>${r.prova?` · <a href="${h(r.prova)}" target="_blank" rel="noopener noreferrer">print</a>`:""}`).join("<br>")||"Nenhum capitão respondeu ainda.";
+    const act=(acao,label,variant)=>`<form method="post" action="/admin/valendo/decidir">${csrf(session)}<input type="hidden" name="id" value="${v.id}"><input type="hidden" name="acao" value="${acao}"><button class="bh-btn" data-variant="${variant}" type="submit">${label}</button></form>`;
+    const senha=v.semSenha?`<form method="post" action="/admin/valendo/senha" class="bh-adm-actions">${csrf(session)}<input type="hidden" name="id" value="${v.id}">
+        <input name="senha" required minlength="3" maxlength="24" placeholder="Senha da sala"><input name="sala" maxlength="32" placeholder="ID da sala (opcional)"><button class="bh-btn" type="submit">Liberar senha</button></form>`:"";
+    return `<li class="bh-adm-report"><div class="bh-adm-report-head"><span><b>${h(v.codigo)}</b> <small>· ${h(v.formato)} · ${h(reais(v.valor))} por jogador · prêmio ${h(reais(v.pote))}</small></span><small>${h(ST[v.status]||v.status)}${v.origem==="fila"?" · fila":" · sala"}</small></div>
+      <p class="bh-hint">Time A: ${nomes(v.lados[0])}<br>Time B: ${nomes(v.lados[1])}</p><p class="bh-hint">${res}</p>${senha}
+      <div class="bh-adm-actions">${act("lado1","Time A ganhou","gold")}${act("lado2","Time B ganhou","gold")}${act("cancelar","Cancelar e devolver","danger")}</div></li>`;}).join("");
+  const msg=erro?`<p class="bh-adm-empty" role="alert">${h(erro)}</p>`:ok?'<p class="bh-adm-empty" role="status">Feito.</p>':"";
+  const content=panel("Partidas valendo",msg+(list.length?`<ul class="bh-adm-reports">${cards}</ul>`:'<p class="bh-adm-empty">Nenhuma partida esperando a staff.</p>'),
+    {hint:"Vencedor: o prêmio cai na hora na carteira do time (dividido igual). Cancelar devolve a parte de todos. Partidas da fila sem senha aparecem aqui até a API de salas estar ligada."});
+  return shell(session,"valendo",{title:"Partidas valendo",pageTitle:"Partidas valendo · Painel",crumbs:[["Administração","/admin"],["Partidas valendo"]],
+    lead:"Disputas entre capitães, partidas sem resultado e salas da fila esperando a senha.",content});
+}
+module.exports={adminValendo,shell,panel,stat,table,csrf,tabsNav,flashHtml,flashText,adminErrorScreen,adminReports,adminDashboard,adminTournaments,adminTournamentNew,adminTournament,adminScore,adminShop,adminVerified,adminReferrals};

@@ -55,14 +55,14 @@ function cents(amount){
 }
 
 /** Cria o pedido de depósito. Devolve {url} do checkout, ou {simulated:true} no teste local. */
-async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,donateTo=null,planGuildId=null,campId=null,minCents=MIN_DEPOSIT_CENTS}={}){
+async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId=null,donateTo=null,planGuildId=null,campId=null,valendoId=null,valendoLado=null,minCents=MIN_DEPOSIT_CENTS}={}){
   const value=typeof amount==="number"?amount:cents(amount);
   if(!Number.isSafeInteger(value)||value<minCents)fail(`O depósito mínimo é ${referrals.money(minCents)}.`);
   if(value>MAX_DEPOSIT_CENTS)fail(`O depósito máximo é ${referrals.money(MAX_DEPOSIT_CENTS)} por vez.`);
   const open=Number(store.row("SELECT COUNT(*) n FROM wallet_deposits WHERE discord_id=? AND status='pending' AND created_at>=datetime('now','-1 hour')",discordId).n);
   if(open>=MAX_OPEN_DEPOSITS)fail("Você abriu muitos depósitos agora. Pague um deles ou espere um pouco.");
   const simulated=config.simulatedPayments&&!paymentReadiness().ready;
-  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id,donate_to,plan_guild_id,camp_id) VALUES(?,?,?,?,?,?)",discordId,value,roomId?Number(roomId):null,donateTo?String(donateTo):null,planGuildId?Number(planGuildId):null,campId?Number(campId):null).lastInsertRowid);
+  const id=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,room_id,donate_to,plan_guild_id,camp_id,valendo_id,valendo_lado) VALUES(?,?,?,?,?,?,?,?)",discordId,value,roomId?Number(roomId):null,donateTo?String(donateTo):null,planGuildId?Number(planGuildId):null,campId?Number(campId):null,valendoId?Number(valendoId):null,valendoLado?Number(valendoLado):null).lastInsertRowid);
   store.audit("wallet.deposit.created",null,discordId,JSON.stringify({id,amount_cents:value,simulated}));
   if(simulated){
     store.run("UPDATE wallet_deposits SET status='approved',payment_id=?,approved_at=CURRENT_TIMESTAMP WHERE id=?","sim-"+id,id);
@@ -70,6 +70,7 @@ async function startDeposit(discordId,amount,{mp=require("./mercadopago"),roomId
     if(donateTo)donateAfterDeposit({id,discord_id:discordId,donate_to:String(donateTo),amount_cents:value});
     if(planGuildId)payPlanAfterDeposit({id,discord_id:discordId,plan_guild_id:Number(planGuildId)});
     if(campId)fundCampAfterDeposit({id,discord_id:discordId,camp_id:Number(campId),amount_cents:value});
+    if(valendoId)payValendoAfterDeposit({id,discord_id:discordId,valendo_id:Number(valendoId),valendo_lado:Number(valendoLado)||1});
     return {simulated:true,id};
   }
   const dep={id,amount_cents:value,room_id:roomId?Number(roomId):null,donate_to:donateTo?String(donateTo):null};
@@ -125,6 +126,16 @@ function revokeSpentDeposit(dep){
       if(referrals.balance(d.to_id).available<0)referrals.rejectOpenWithdrawals(d.to_id,"sistema:estorno","doa\u00e7\u00e3o #"+d.id+" estornada");
       store.audit("wallet.donation.reversed",d.id,dep.discord_id,JSON.stringify({to:d.to_id,amount_cents:d.amount_cents,deposit:dep.id}));
       revoked.push("doacao-"+d.id);
+    }
+  }
+  // Ainda negativo: parte paga numa Partida Valendo que ainda não começou volta (sai da sala ou cancela a da fila).
+  if(referrals.balance(dep.discord_id).available<0){
+    const pv=require("./partida-valendo");
+    const pays=store.all(`SELECT j.partida_id FROM pv_jogadores j JOIN pv_partidas p ON p.id=j.partida_id WHERE j.discord_id=? AND j.pago_em IS NOT NULL
+      AND j.devolvido_em IS NULL AND j.saiu_em IS NULL AND p.status IN ('aberta','pagando') AND j.pago_em>=COALESCE(?,j.pago_em) ORDER BY j.id DESC`,String(dep.discord_id),dep.approved_at||null);
+    for(const x of pays){
+      if(referrals.balance(dep.discord_id).available>=0)break;
+      try{pv.sair(dep.discord_id,x.partida_id);revoked.push("valendo-"+x.partida_id);}catch(error){store.audit("valendo.chargeback_kept",x.partida_id,dep.discord_id,String(error&&error.message||"").slice(0,120));}
     }
   }
   // Ainda negativo: aluguel de membro (15 Dez 2026). Pedido esperando resposta \u00e9 cancelado; aceito volta (sai de
@@ -203,6 +214,7 @@ function applyVerifiedDeposit(payment){
       if(dep.donate_to)donateAfterDeposit(dep);
       if(dep.plan_guild_id)payPlanAfterDeposit(dep);
       if(dep.camp_id)fundCampAfterDeposit(dep);
+      if(dep.valendo_id)payValendoAfterDeposit(dep);
       return {kind:"deposit-credited",deposit:dep.id};}
     return {kind:"unchanged"};
   }
@@ -230,6 +242,12 @@ function payPlanAfterDeposit(dep){
 function fundCampAfterDeposit(dep){
   try{require("./camp-pagamentos").fundoDoDeposito(dep);store.audit("wallet.deposit.camp-funded",dep.id,dep.discord_id,String(dep.camp_id));}
   catch(error){store.audit("wallet.deposit.camp-kept",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
+}
+
+/** Pix da parte na Partida Valendo (dono, 20 Dez 2026): caiu no saldo; entra na sala ou paga a parte. Se não der, fica na carteira. */
+function payValendoAfterDeposit(dep){
+  try{require("./partida-valendo").pagarDoDeposito(dep);store.audit("wallet.deposit.valendo-paid",dep.id,dep.discord_id,String(dep.valendo_id));}
+  catch(error){store.audit("wallet.deposit.valendo-kept",dep.id,dep.discord_id,String(error&&error.message||"").slice(0,160));}
 }
 
 /** Pix da doa\u00e7\u00e3o caiu no saldo de quem doou: agora passa para quem recebe. Se n\u00e3o der, fica na carteira. */

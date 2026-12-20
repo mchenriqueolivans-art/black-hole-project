@@ -1,0 +1,82 @@
+"use strict";
+/*
+ * Rotas da Partida Valendo (dono, 20 Dez 2026). Ficam atrás do login da conta: account-http.js exige sessão e confere
+ * o CSRF antes de chamar o POST daqui.
+ *   GET  /jogo/:jogo/valendo   criar sala, procurar partida, salas abertas
+ *   GET  /valendo/:id          a partida (lados, pagar, senha, resultado)
+ *   POST /valendo/criar | entrar | pagar | pix | sair | resultado | squad | squad/entrar | squad/sair | procurar | parar
+ */
+const pv=require("../partida-valendo");
+const view=require("../../web/components/valendo");
+
+const HUB_RE=/^\/jogo\/([a-z0-9-]{2,30})\/valendo$/;
+const PARTIDA_RE=/^\/valendo\/(\d{1,9})$/;
+const POSTS=new Set(["/valendo/criar","/valendo/entrar","/valendo/pagar","/valendo/pix","/valendo/sair","/valendo/resultado",
+  "/valendo/squad","/valendo/squad/entrar","/valendo/squad/sair","/valendo/procurar","/valendo/parar"]);
+const isPath=path=>HUB_RE.test(path)||PARTIDA_RE.test(path)||POSTS.has(path);
+
+const saldoDe=id=>{try{return Number(require("../referrals").balance(String(id)).available)||0;}catch{return 0;}};
+const msg=error=>{
+  if(error&&error.expose)return String(error.message);
+  console.error("[valendo]",String(error&&error.message||error).slice(0,200));
+  return "Não foi possível concluir agora. Tente de novo em instantes.";
+};
+const q=(ok,erro)=>(ok?"?ok="+encodeURIComponent(ok):"")+(erro?(ok?"&":"?")+"erro="+encodeURIComponent(erro):"");
+
+async function get(res,path,u,session,{send,errorPage}){
+  const hub=HUB_RE.exec(path);
+  if(hub){
+    if(!pv.JOGOS.has(hub[1])){errorPage(res,404,"Partida Valendo ainda não existe nesse jogo.");return true;}
+    res.setHeader("Cache-Control","no-store");
+    send(res,200,view.hubPage(session,hub[1],{saldo:saldoDe(session.userId),ok:String(u.searchParams.get("ok")||"").slice(0,200),erro:String(u.searchParams.get("erro")||"").slice(0,200)}));
+    return true;
+  }
+  const m=PARTIDA_RE.exec(path);
+  if(m){
+    pv.expirar();
+    const p=pv.partida(Number(m[1]));
+    if(!p){errorPage(res,404,"Partida não encontrada.");return true;}
+    res.setHeader("Cache-Control","no-store");
+    send(res,200,view.partidaPage(session,pv.ver(p,session.userId),{saldo:saldoDe(session.userId),ok:String(u.searchParams.get("ok")||"").slice(0,200),erro:String(u.searchParams.get("erro")||"").slice(0,200)}));
+    return true;
+  }
+  return false;
+}
+
+async function post(res,path,form,session,{redirect,payHandoff}){
+  const me=session.userId,id=Number(form.get("id"));
+  const jogo=String(form.get("jogo")||"el-rush");
+  const hub="/jogo/"+(pv.JOGOS.has(jogo)?jogo:"el-rush")+"/valendo";
+  const back=pid=>"/valendo/"+Number(pid);
+  try{
+    if(path==="/valendo/criar"){
+      const p=pv.criarSala(me,{gameId:jogo,porTime:form.get("por_time"),valor:form.get("valor"),senha:form.get("senha"),salaJogo:form.get("sala")});
+      redirect(res,back(p.id)+q("Sala criada e a sua parte paga. Mande o link desta página para quem vai jogar."));return true;
+    }
+    if(path==="/valendo/entrar"){const p=pv.entrar(me,id,form.get("lado"));redirect(res,back(p.id)+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Você entrou e a sua parte está paga."));return true;}
+    if(path==="/valendo/pagar"){const p=pv.pagar(me,id);redirect(res,back(p.id)+q(p.status==="liberada"?"Todos pagaram! A senha está liberada.":"Pago. Esperando os outros jogadores."));return true;}
+    if(path==="/valendo/pix"){
+      const p=pv.partida(id);
+      if(!p)throw Object.assign(new Error("Partida não encontrada."),{expose:true});
+      const lado=Number(form.get("lado"))||null;
+      const out=await require("../wallet").startDeposit(me,p.valor_cents,{valendoId:p.id,valendoLado:lado,minCents:Math.min(500,p.valor_cents)});
+      if(out.simulated){redirect(res,back(p.id)+q("Pix confirmado (teste)."));return true;}
+      payHandoff(out.url,"pagamento com Pix");return true;
+    }
+    if(path==="/valendo/sair"){const p=pv.sair(me,id);redirect(res,(p.status==="cancelada"?back(p.id):hub)+q("Pronto. O que você pagou voltou para a carteira."));return true;}
+    if(path==="/valendo/resultado"){const p=pv.reportar(me,id,form.get("vencedor"),form.get("prova"));
+      redirect(res,back(p.id)+q(p.status==="finalizada"?"Resultado confirmado. O prêmio já caiu na carteira de quem ganhou.":p.status==="disputa"?"Os capitães discordaram. A staff vai decidir.":"Resultado enviado. Esperando o outro capitão."));return true;}
+    if(path==="/valendo/squad"){const f=pv.montarSquad(me,{gameId:jogo,porTime:form.get("por_time"),valor:form.get("valor")});
+      redirect(res,hub+q(f.status==="procurando"?"Procurando adversário…":f.status==="achou"?"Partida encontrada!":"Squad criado. Mande o código "+f.codigo+" para o seu time."));return true;}
+    if(path==="/valendo/squad/entrar"){pv.entrarSquad(me,form.get("codigo"));redirect(res,hub+q("Você entrou no squad."));return true;}
+    if(path==="/valendo/squad/sair"){pv.sairSquad(me);redirect(res,hub+q("Você saiu do squad."));return true;}
+    if(path==="/valendo/procurar"){const f=pv.procurar(me,id);redirect(res,hub+q(f&&f.status==="achou"?"Partida encontrada!":"Procurando adversário…"));return true;}
+    if(path==="/valendo/parar"){pv.pararBusca(me);redirect(res,hub+q("Busca parada."));return true;}
+  }catch(error){
+    const where=path==="/valendo/criar"||path.startsWith("/valendo/squad")||path==="/valendo/procurar"||path==="/valendo/parar"||!id?hub:back(id);
+    redirect(res,where+q("",msg(error)));return true;
+  }
+  return false;
+}
+
+module.exports={isPath,get,post};

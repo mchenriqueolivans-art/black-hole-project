@@ -18,7 +18,7 @@ const licensing=require("../licensing");
 
 const ACTIONS=new Set(["/admin/status","/admin/teste","/admin/sala-jogo","/admin/reabrir","/admin/resultado","/admin/cancelar-inscricao","/admin/criar","/admin/editar","/admin/escalacao",
   "/admin/pontuacao/regras","/admin/excluir","/admin/salas/confirmar","/admin/times/recusar","/admin/pontuacao/resultado","/admin/pontuacao/queda","/admin/pontuacao/comecar","/admin/finalizar","/admin/pontuacao/apagar","/admin/pontuacao/jogador","/admin/pontuacao/partida","/admin/pontuacao/cronograma","/admin/oficial",
-  "/admin/produto","/admin/produto/ativar","/admin/api/chave","/admin/api/revogar","/admin/premio/liberar","/admin/premio/reverter","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar"]);
+  "/admin/produto","/admin/produto/ativar","/admin/api/chave","/admin/api/revogar","/admin/premio/liberar","/admin/premio/reverter","/admin/verificado","/admin/denuncias/decidir","/admin/denuncias/liberar","/admin/valendo/decidir","/admin/valendo/senha"]);
 
 function eventForm(form,sess){
   const mode=form.get("mode");
@@ -145,6 +145,15 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
       if(!Number.isSafeInteger(pid)||pid<1) return fail(res,400,"Produto inválido.",sess,backFor(u.pathname,0,form));
       licensing.setProductActive(pid,form.get("active")==="1",sess.userId);
       return redirect(res,"/admin/loja");
+    }
+    // Partida Valendo (dono, 20 Dez 2026): a staff decide disputas e coloca a senha da sala da fila.
+    if(u.pathname==="/admin/valendo/decidir"||u.pathname==="/admin/valendo/senha"){
+      const pv=require("../partida-valendo"),pid=Number(form.get("id"));
+      try{
+        if(u.pathname==="/admin/valendo/decidir")pv.decidir(sess.userId,pid,String(form.get("acao")||""),String(form.get("motivo")||""));
+        else pv.definirSenha(sess.userId,pid,form.get("senha"),form.get("sala"));
+      }catch(error){return redirect(res,"/admin/valendo?erro="+encodeURIComponent(String(error&&error.message||error).slice(0,160)));}
+      return redirect(res,"/admin/valendo?ok=1");
     }
     // Saque (pagar/recusar) saiu do painel (dono, 2026-12-03): só no Cofre, com senha própria.
     // Denúncias do chat (dono, 2026-12-01): descartar, remover a mensagem ou silenciar quem abusou.
@@ -491,6 +500,7 @@ function createAdminRoutes({send,redirect,errorPage,readBody,refreshAnnouncement
     if(u.pathname==="/admin/verificados"){send(res,200,adminVerified(sess,u.searchParams.get("q")||""));return true;}
     if(u.pathname==="/admin/afiliados"){send(res,200,require("../../web/components/admin").adminReferrals(sess));return true;}
     if(u.pathname==="/admin/denuncias"){send(res,200,require("../../web/components/admin").adminReports(sess));return true;}
+    if(u.pathname==="/admin/valendo"){send(res,200,require("../../web/components/admin").adminValendo(sess,{ok:u.searchParams.get("ok")==="1",erro:String(u.searchParams.get("erro")||"").slice(0,200)}));return true;}
     // Referência interna do design system (Fase 4).
     if(u.pathname==="/admin/ui"){send(res,200,uiGallery());return true;}
     for(const [pattern,render] of GET_BY_TOURNAMENT){

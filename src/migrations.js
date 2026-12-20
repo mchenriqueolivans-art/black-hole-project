@@ -1558,6 +1558,90 @@ const MIGRATIONS=Object.freeze([
       CREATE UNIQUE INDEX camp_dinheiro_sobra ON camp_dinheiro(tournament_id) WHERE kind='sobra' AND reverted_at IS NULL;
       CREATE UNIQUE INDEX camp_dinheiro_taxa ON camp_dinheiro(tournament_id) WHERE kind='taxa';
       CREATE UNIQUE INDEX camp_dinheiro_dep ON camp_dinheiro(deposit_id) WHERE deposit_id IS NOT NULL;`)
+  },
+  {
+    version:72,
+    name:"partida_valendo",
+    // Partida Valendo (dono, 20 Dez 2026), só no El Rush por enquanto: sala criada por um jogador (valor, NxN e a senha
+    // da sala do jogo) ou fila de x1/duo/trio. Cada jogador paga a parte (carteira ou Pix); quando todos pagam, a senha
+    // aparece. Os capitães informam quem ganhou; se discordarem, a staff decide. Sem taxa: o vencedor leva tudo.
+    // pv_jogadores.pago_cents sai do saldo enquanto devolvido_em IS NULL; pv_premios entra no saldo do vencedor.
+    up:db=>db.exec(`CREATE TABLE pv_partidas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id TEXT NOT NULL,
+        origem TEXT NOT NULL CHECK(origem IN ('sala','fila')),
+        criador_id TEXT,
+        por_time INTEGER NOT NULL CHECK(por_time BETWEEN 1 AND 4),
+        valor_cents INTEGER NOT NULL CHECK(valor_cents>0),
+        codigo TEXT NOT NULL UNIQUE,
+        senha TEXT,
+        sala_jogo TEXT,
+        status TEXT NOT NULL DEFAULT 'aberta' CHECK(status IN ('aberta','pagando','liberada','resultado','disputa','finalizada','cancelada')),
+        prazo_pagar TEXT,
+        liberada_em TEXT,
+        vencedor INTEGER CHECK(vencedor IN (1,2)),
+        decidido_por TEXT,
+        motivo TEXT,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        finalizada_em TEXT
+      );
+      CREATE INDEX pv_partidas_status ON pv_partidas(game_id,status);
+      CREATE TABLE pv_jogadores (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
+        discord_id TEXT NOT NULL,
+        lado INTEGER NOT NULL CHECK(lado IN (1,2)),
+        capitao INTEGER NOT NULL DEFAULT 0,
+        pago_cents INTEGER NOT NULL DEFAULT 0,
+        pago_em TEXT,
+        deposito_id INTEGER,
+        devolvido_em TEXT,
+        entrou_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        saiu_em TEXT
+      );
+      CREATE UNIQUE INDEX pv_jogadores_um ON pv_jogadores(partida_id,discord_id) WHERE saiu_em IS NULL;
+      CREATE INDEX pv_jogadores_conta ON pv_jogadores(discord_id);
+      CREATE TABLE pv_resultados (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
+        lado INTEGER NOT NULL CHECK(lado IN (1,2)),
+        discord_id TEXT NOT NULL,
+        vencedor INTEGER NOT NULL CHECK(vencedor IN (1,2)),
+        prova TEXT,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE UNIQUE INDEX pv_resultados_lado ON pv_resultados(partida_id,lado);
+      CREATE TABLE pv_premios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partida_id INTEGER NOT NULL REFERENCES pv_partidas(id),
+        discord_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        revertido_em TEXT
+      );
+      CREATE UNIQUE INDEX pv_premios_um ON pv_premios(partida_id,discord_id) WHERE revertido_em IS NULL;
+      CREATE INDEX pv_premios_conta ON pv_premios(discord_id);
+      CREATE TABLE pv_fila (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id TEXT NOT NULL,
+        por_time INTEGER NOT NULL CHECK(por_time BETWEEN 1 AND 3),
+        valor_cents INTEGER NOT NULL CHECK(valor_cents>0),
+        codigo TEXT NOT NULL UNIQUE,
+        capitao_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'montando' CHECK(status IN ('montando','procurando','achou','saiu')),
+        partida_id INTEGER,
+        procurando_em TEXT,
+        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX pv_fila_busca ON pv_fila(game_id,por_time,valor_cents,status);
+      CREATE TABLE pv_fila_membros (
+        fila_id INTEGER NOT NULL REFERENCES pv_fila(id),
+        discord_id TEXT NOT NULL,
+        entrou_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(fila_id,discord_id)
+      );
+      ALTER TABLE wallet_deposits ADD COLUMN valendo_id INTEGER;
+      ALTER TABLE wallet_deposits ADD COLUMN valendo_lado INTEGER;`)
   }
 ]);
 

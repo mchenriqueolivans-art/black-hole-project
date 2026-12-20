@@ -534,11 +534,15 @@ function gameChooser(game){
     <span class="bh-game-module-icon" aria-hidden="true">${icon}</span><span class="bh-game-module-copy"><strong>${label}</strong><small>${description}</small><span class="bh-game-module-go">Abrir módulo <i aria-hidden="true">→</i></span></span></a>`;
   const trophy='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 3v4m-4 2h8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const people='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2H3Zm12-15a3 3 0 0 1 0 6m2 4a5 5 0 0 1 4 5h-4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // Partida Valendo (dono, 20 Dez 2026): terceiro card, só nos jogos que têm (por enquanto o El Rush).
+  const valendo=require("../../src/partida-valendo").JOGOS.has(game.id);
+  const swords='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l-2 2 2 2M3 21l3-3"/></svg>';
   const body=`<div class="bh-game-choose"><div class="bh-wrap"><a class="bh-game-choose-back" href="/campeonatos">← Todos os jogos</a>
     <header class="bh-game-choose-head"><h1 class="bh-visually-hidden">Escolha um módulo</h1><p>Escolha o que você quer abrir.</p></header>
-    <nav class="bh-game-modules" aria-label="Módulos de ${h(game.name)}">
+    <nav class="bh-game-modules${valendo?" is-3":""}" aria-label="Módulos de ${h(game.name)}">
     ${item("CAMPEONATOS","Acompanhe e participe das competições",base+"/campeonatos",trophy,"images/modulo-campeonatos")}
     ${item("GUILDAS","Encontre sua equipe e conheça a comunidade",base+"/guildas",people,"images/modulo-guildas")}
+    ${valendo?item("PARTIDA VALENDO","Crie sua sala ou procure partida valendo",base+"/valendo",swords,"images/modulo-valendo"):""}
     </nav></div></div>`;
   return c.page({title:game.name+" · módulos",description:`Escolha campeonatos ou guildas de ${game.name}.`,body,styles:["game-choose.css"]});
 }

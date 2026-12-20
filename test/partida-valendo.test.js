@@ -1,0 +1,113 @@
+"use strict";
+// Partida Valendo do El Rush (dono, 20 Dez 2026): sala com senha, fila x1/duo/trio, todos pagam, capitães informam, staff decide.
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const os=require("node:os");
+const path=require("node:path");
+process.env.DB_PATH=path.join(fs.mkdtempSync(path.join(os.tmpdir(),"bh-pv-")),"t.sqlite");
+process.env.MP_PAYMENTS_ENABLED="false";process.env.BIND_HOST="127.0.0.1";process.env.PORT="0";
+const store=require("../src/store");
+const community=require("../src/community");
+const referrals=require("../src/referrals");
+const pv=require("../src/partida-valendo");
+
+let n=0;
+function user(saldo=2000){
+  const id=String(960000000000000000n+BigInt(++n));community.syncDiscordProfile({id,username:"pv"+n,global_name:"Rush "+n});
+  if(saldo)store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,created_at,approved_at) VALUES(?,?,'approved',datetime('now','-30 days'),datetime('now','-30 days'))",id,saldo);
+  return id;
+}
+const bal=id=>referrals.balance(id).available;
+
+test("sala 2x2: a parte sai na hora, a senha só aparece quando todos pagam e o vencedor leva tudo",()=>{
+  const [a,b,c,d,x]=[user(),user(),user(),user(),user()];
+  const p=pv.criarSala(a,{gameId:"el-rush",porTime:2,valor:"5",senha:"rush123",salaJogo:"845120"});
+  assert.equal(p.status,"aberta");assert.equal(bal(a),1500);
+  pv.entrar(b,p.id,1);pv.entrar(c,p.id,2);
+  assert.equal(pv.ver(pv.partida(p.id),a).senha,null,"ainda falta um: sem senha");
+  assert.throws(()=>pv.entrar(x,p.id,1),/completo/);
+  const full=pv.entrar(d,p.id,2);
+  assert.equal(full.status,"liberada");
+  assert.equal(pv.ver(full,c).senha,"rush123");assert.equal(pv.ver(full,c).salaJogo,"845120");
+  assert.equal(pv.ver(full,x).senha,null,"quem não joga não vê a senha");
+  assert.throws(()=>pv.reportar(b,p.id,1),/capitão/,"só capitão informa");
+  pv.reportar(a,p.id,1);
+  const fim=pv.reportar(c,p.id,1);
+  assert.equal(fim.status,"finalizada");
+  assert.equal(bal(a),2500);assert.equal(bal(b),2500,"o pote de R$ 20 vai dividido para o time A");
+  assert.equal(bal(c),1500);assert.equal(bal(d),1500);
+  assert.equal(referrals.balance(a).withdrawable,1500,"o prêmio fica na carência para sacar");
+});
+
+test("sem saldo não entra; sair antes devolve; quem criou cancelar devolve para todos",()=>{
+  const [a,b,pobre]=[user(),user(),user(100)];
+  const p=pv.criarSala(a,{gameId:"el-rush",porTime:2,valor:"3",senha:"abc"});
+  assert.throws(()=>pv.entrar(pobre,p.id,2),/Saldo insuficiente/);
+  pv.entrar(b,p.id,2);assert.equal(bal(b),1700);
+  pv.sair(b,p.id);assert.equal(bal(b),2000,"saiu e recebeu de volta");
+  pv.entrar(b,p.id,2);
+  const c=pv.sair(a,p.id);
+  assert.equal(c.status,"cancelada");assert.equal(bal(a),2000);assert.equal(bal(b),2000);
+  assert.throws(()=>pv.criarSala(a,{gameId:"free-fire",porTime:1,valor:"5",senha:"abc"}),/não existe nesse jogo/);
+  assert.throws(()=>pv.criarSala(a,{gameId:"el-rush",porTime:1,valor:"0,50",senha:"abc"}),/mínimo/);
+});
+
+test("capitães discordam: vai para a staff, que decide ou cancela",()=>{
+  const [a,b]=[user(),user()];
+  const p=pv.criarSala(a,{gameId:"el-rush",porTime:1,valor:"10",senha:"xyz"});
+  pv.entrar(b,p.id,2);
+  pv.reportar(a,p.id,1);
+  assert.equal(pv.reportar(b,p.id,2).status,"disputa");
+  assert.ok(pv.pendentesStaff()>=1);
+  assert.equal(pv.decidir("staff1",p.id,"lado2").status,"finalizada");
+  assert.equal(bal(b),3000);assert.equal(bal(a),1000);
+  const [c,d]=[user(),user()];
+  const q=pv.criarSala(c,{gameId:"el-rush",porTime:1,valor:"10",senha:"xyz"});pv.entrar(d,q.id,2);
+  assert.equal(pv.decidir("staff1",q.id,"cancelar").status,"cancelada");
+  assert.equal(bal(c),2000);assert.equal(bal(d),2000);
+});
+
+test("fila: duo precisa do squad completo, acha outro duo igual e tem 5 minutos para todos pagarem",()=>{
+  const [a,b,c,d,e]=[user(),user(),user(),user(),user()];
+  const s1=pv.montarSquad(a,{gameId:"el-rush",porTime:2,valor:"5"});
+  assert.throws(()=>pv.procurar(a,s1.id),/Falta 1/);
+  pv.entrarSquad(b,s1.codigo);
+  assert.equal(pv.procurar(a,s1.id).status,"procurando");
+  const s2=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"10"});pv.entrarSquad(d,s2.codigo);
+  assert.equal(pv.procurar(c,s2.id).status,"procurando","valor diferente não casa");
+  pv.sairSquad(c);
+  const s3=pv.montarSquad(c,{gameId:"el-rush",porTime:2,valor:"5"});pv.entrarSquad(e,s3.codigo);
+  assert.equal(pv.procurar(c,s3.id).status,"achou");
+  const m=pv.ativaDe(a);
+  assert.equal(m.status,"pagando");assert.equal(m.origem,"fila");
+  for(const id of [a,b,c])pv.pagar(id,m.id);
+  assert.equal(pv.partida(m.id).status,"pagando");
+  const lib=pv.pagar(e,m.id);
+  assert.equal(lib.status,"liberada");
+  assert.equal(pv.ver(lib,a).semSenha,true,"sem API, a senha espera a staff");
+  pv.definirSenha("staff1",m.id,"fila777","123");
+  assert.equal(pv.ver(pv.partida(m.id),e).senha,"fila777");
+});
+
+test("fila: quem não paga no prazo cancela e devolve para quem pagou; o squad volta a montar",()=>{
+  const [a,b]=[user(),user()];
+  const s1=pv.montarSquad(a,{gameId:"el-rush",porTime:1,valor:"2"});
+  const s2=pv.montarSquad(b,{gameId:"el-rush",porTime:1,valor:"2"});
+  assert.equal(pv.fila(s2.id).status,"achou");
+  const m=pv.ativaDe(a);pv.pagar(a,m.id);assert.equal(bal(a),1800);
+  store.run("UPDATE pv_partidas SET prazo_pagar=datetime('now','-1 minutes') WHERE id=?",m.id);
+  pv.expirar(true);
+  assert.equal(pv.partida(m.id).status,"cancelada");
+  assert.equal(bal(a),2000);
+  assert.equal(pv.fila(s1.id).status,"montando");
+});
+
+test("Pix da parte: o depósito cai e já entra na sala",()=>{
+  const [a,b]=[user(),user(0)];
+  const p=pv.criarSala(a,{gameId:"el-rush",porTime:1,valor:"5",senha:"pix123"});
+  const dep=Number(store.run("INSERT INTO wallet_deposits(discord_id,amount_cents,status,approved_at,valendo_id,valendo_lado) VALUES(?,500,'approved',CURRENT_TIMESTAMP,?,2)",b,p.id).lastInsertRowid);
+  pv.pagarDoDeposito(store.row("SELECT * FROM wallet_deposits WHERE id=?",dep));
+  const v=pv.ver(pv.partida(p.id),b);
+  assert.equal(v.status,"liberada");assert.equal(v.eu.lado,2);assert.equal(bal(b),0);
+});
