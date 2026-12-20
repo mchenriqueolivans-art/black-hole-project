@@ -397,21 +397,21 @@ function gameShellAntigo(game,tournaments,{session,requestedType,filtros={},logi
   const item=(href,on,icon,name,n,live,id)=>`<li><a class="bh-gt-type${live?" is-live":""}${on?" is-on":""}${n?"":" is-empty"}" data-type="${h(id)}" href="${href}"${on?' aria-current="true"':""}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${icon}"/></svg><b>${h(name)}</b><em${n?"":' class="is-zero"'}>${n}</em></a></li>`;
   const nada=!modo&&!quando&&!preco;
+  // Lateral (dono, 20 Dez 2026): cada item é uma aba só; apertar um mostra aquilo e desmarca os outros.
   const groups=market?"":`<p class="bh-gx-label">Quando</p><ul class="bh-gt-types">${
-      item(base,nada,ICON.todos,"Todos",tournaments.length,false,"todos")+item(with_({quando:quando==="ao-vivo"?"":"ao-vivo"}),quando==="ao-vivo",ICON["ao-vivo"],"Ao vivo agora",count({quando:"ao-vivo"}),true,"ao-vivo")}</ul>
-    <p class="bh-gx-label">Modo</p><ul class="bh-gt-types">${FAMS.map(f=>item(with_({modo:modo===f.id?"":f.id,tipo:""}),modo===f.id,iconOf(f.icon),f.name,count({modo:f.id}),false,f.id)).join("")}</ul>
-    <p class="bh-gx-label">Preço</p>${(()=>{
-      // Grátis vira um botão (dono, 20 Dez 2026): aperta e mostra só os grátis; aperta de novo e volta tudo.
-      const on=preco==="gratis",n=count({preco:"gratis"});
-      return `<a class="bh-gx-free${on?" is-on":""}" data-type="gratis" role="button" aria-pressed="${on?"true":"false"}" href="${with_({preco:on?"":"gratis"})}">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${on?"M5 12l5 5L20 7":ICON.gratis}"/></svg>
-        <span>${on?"Mostrando só os grátis":"Ver só os grátis"}<small>${on?"Toque de novo para ver todos":n+(n===1?" campeonato sem custo":" campeonatos sem custo")}</small></span></a>`;})()}`;
+      item(base,nada,ICON.todos,"Todos",tournaments.length,false,"todos")+item(url({quando:"ao-vivo"}),quando==="ao-vivo"&&!modo&&!preco,ICON["ao-vivo"],"Ao vivo agora",count({quando:"ao-vivo"}),true,"ao-vivo")}</ul>
+    <p class="bh-gx-label">Modo</p><ul class="bh-gt-types">${FAMS.map(f=>item(url({modo:f.id}),modo===f.id&&!quando&&!preco,iconOf(f.icon),f.name,count({modo:f.id}),false,f.id)).join("")}</ul>
+    <p class="bh-gx-label">Preço</p><ul class="bh-gt-types">${item(url({preco:"gratis"}),preco==="gratis"&&!modo&&!quando,ICON.gratis,"Grátis",count({preco:"gratis"}),false,"gratis")}</ul>`;
+  // Banner do próximo campeonato logo abaixo da lateral (dono, 20 Dez 2026), com a arte da copa e a contagem.
+  const upcoming=market?null:tournaments.filter(t=>t.status==="open"&&Date.parse(t.starts_at)>Date.now()).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
+  const nextBox=upcoming?(()=>{const v=vitrineOf(upcoming);return `<a class="bh-gx-next is-banner" href="${cupHref(upcoming)}"><img class="bh-gx-next-art" src="${h(nextArtSrc(typeArt(upcoming.game_id,typeOf(upcoming).id,upcoming.format)))}" alt="" loading="lazy" decoding="async"><span class="bh-gx-next-k"><i aria-hidden="true"></i>Próximo campeonato</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><span class="bh-gx-next-m">${h(v.familia.name)} · ${h(v.tipo.name)} · ${h(cupFee(upcoming))}</span><span class="bh-gx-next-l">começa em</span><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b><span class="bh-gx-next-go" aria-hidden="true">→</span></a>`;})():"";
   // Nome comprido não quebra no meio da palavra ("SUPERH/ERO"): a letra diminui pela maior palavra.
   const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada">${sideImg}<div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
   const side=`<aside class="bh-gx-side">
 <a class="bh-gx-back" href="/jogo/${h(game.id)}">← Voltar para ${h(game.name)}</a>
 ${lateralTop}
     ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`:groups}
+    ${nextBox}
     ${guildActions||extBtn?`<div class="bh-gx-actions">${extBtn}${guildActions}</div>`:""}
   </aside>`;
   let main;
@@ -440,9 +440,9 @@ ${lateralTop}
     const empty=!tournaments.length
       ?`<div class="bh-gt-empty"><strong>Nenhum campeonato publicado</strong><p>${h(PITCH[game.id]||"O próximo campeonato será anunciado aqui.")} Assim que a organização publicar o próximo campeonato de ${h(game.name)}, ele aparece aqui.</p></div>`
       :`<div class="bh-gt-empty"><strong>Nenhum campeonato com esses filtros</strong><p>Troque o modo, o dia ou o preço. <a href="${base}">Ver todos os campeonatos</a></p></div>`;
-    const kick=quando==="ao-vivo"?"Ao vivo":fam?fam.name+(sub?" · "+sub.name:""):"Todos";
-    const title=fam?`${fam.name} · ${game.name}`:`Campeonatos de ${game.name}`;
-    const lead=fam?fam.lead:"Ao vivo, inscrições abertas e os próximos, tudo num lugar só";
+    const kick=quando==="ao-vivo"?"Ao vivo":fam?fam.name+(sub?" · "+sub.name:""):preco==="gratis"?"Grátis":"Todos";
+    const title=fam?`${fam.name} · ${game.name}`:preco==="gratis"?`Campeonatos grátis de ${game.name}`:`Campeonatos de ${game.name}`;
+    const lead=fam?fam.lead:preco==="gratis"?"Sem custo de inscrição: é só montar o time e entrar":"Ao vivo, inscrições abertas e os próximos, tudo num lugar só";
     main=`<div class="bh-gx-head"><p class="bh-gt-kicker${quando==="ao-vivo"?" is-live":""}">${h(kick)}</p><h2>${h(title)}</h2><p class="bh-gt-lead">${h(lead)}</p></div>
       ${bar}
       ${list.length?`<ul class="bh-gt-cards" data-gx-cards>${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>
