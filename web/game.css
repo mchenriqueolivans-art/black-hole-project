@@ -1197,3 +1197,31 @@
 @media (max-width:640px){.bh-pl-grid{grid-template-columns:1fr}.bh-pl-head{align-items:flex-start}}
 
 .bh-gn:has(.bh-pl){padding-bottom:0}
+/* Campeonatos (dono, 20 Dez 2026): lateral em grupos (Quando / Modo / Preço) e capa do jogo do mesmo
+   tamanho em todos os jogos (só depende da altura da tela, não de quantos itens a lateral tem). */
+.bh-gx-side .bh-gx-label{margin-top:10px}
+@media (min-width:900px){
+  .bh-gx-side>.bh-lv{flex:none;min-height:0;padding:12px 0 8px}
+  .bh-gx-side .bh-lv-unit{height:clamp(150px,calc(100vh - 37rem),280px);max-height:none}
+  .bh-gx-side .bh-gx-actions{margin-top:auto}
+}
+/* Filtros "Modo ▾ / Quando ▾ / Preço ▾" (layout 6 do quadro) */
+.bh-gf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0 4px}
+.bh-gf-dd{position:relative}
+.bh-gf-dd>summary{list-style:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:11px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#cfc6e6;font-size:.86rem;font-weight:700;cursor:pointer;user-select:none;transition:border-color .2s,background .2s}
+.bh-gf-dd>summary::-webkit-details-marker{display:none}
+.bh-gf-dd>summary b{color:#fff;font-weight:900}
+.bh-gf-dd>summary svg{transition:transform .2s;opacity:.8}
+.bh-gf-dd>summary:hover,.bh-gf-dd[open]>summary{border-color:rgba(167,139,250,.6);background:rgba(124,58,237,.14)}
+.bh-gf-dd[open]>summary svg{transform:rotate(180deg)}
+.bh-gf-dd>summary:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+.bh-gf-menu{position:absolute;z-index:30;top:calc(100% + 6px);left:0;min-width:260px;padding:6px;border-radius:13px;background:#171223;border:1px solid rgba(167,139,250,.35);box-shadow:0 22px 50px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:2px}
+.bh-gf-opt{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;color:#e9e4f7;text-decoration:none;font-size:.88rem;font-weight:800}
+.bh-gf-opt:hover,.bh-gf-opt:focus-visible{background:rgba(255,255,255,.06);outline:none}
+.bh-gf-opt.is-on{background:rgba(124,58,237,.22);color:#fff}
+.bh-gf-opt em{margin-left:auto;min-width:22px;height:20px;padding:0 6px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:.7rem;background:rgba(255,255,255,.07);color:#a49cba}
+.bh-gf-opt.is-on em{background:#a78bfa;color:#120e1d}
+.bh-gf-total{margin-left:auto;font-size:.82rem;color:#a49cba}
+.bh-gf-total a{color:#c4b5fd;font-weight:800}
+.bh-gt-empty a{color:#c4b5fd;font-weight:800}
+@media (max-width:899px){.bh-gf-total{width:100%;margin-left:0}.bh-gf-menu{min-width:210px}}

@@ -44,6 +44,13 @@
       if(next&&next.scrollIntoView)next.scrollIntoView({behavior:"smooth",block:"start"});
     });
   }
+  // Menus Modo ▾ / Quando ▾ / Preço ▾: abrir um fecha os outros; clicar fora ou Esc fecha (dono, 20 Dez 2026).
+  var dds=document.querySelectorAll("[data-gf-dd]");
+  if(dds.length){
+    dds.forEach(function(d){d.addEventListener("toggle",function(){if(d.open)dds.forEach(function(o){if(o!==d)o.open=false;});});});
+    document.addEventListener("click",function(e){dds.forEach(function(d){if(d.open&&!d.contains(e.target))d.open=false;});});
+    document.addEventListener("keydown",function(e){if(e.key==="Escape")dds.forEach(function(d){if(d.open){d.open=false;d.querySelector("summary").focus();}});});
+  }
   var form=document.querySelector("[data-gt-code]");
   var csrfMeta=document.querySelector('meta[name="bh-csrf"]');
   if(!form||!csrfMeta)return;

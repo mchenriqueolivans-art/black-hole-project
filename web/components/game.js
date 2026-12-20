@@ -22,7 +22,7 @@ const community=require("../../src/community");
 const requestContext=require("../../src/request-context");
 const {guildDialogs}=require("./guilds");
 const {html:h,fmtDay,fmtDayTime}=require("../../src/security");
-const {typesFor,findType,typeOf,iconOf,menuFor,menuTypeOf}=require("../../src/tournament-types");
+const {typesFor,findType,typeOf,iconOf,familiasFor,vitrineOf}=require("../../src/tournament-types");
 const {assetUrl}=require("../../src/static-assets");
 
 // cut:true = imagem recortada, sem fundo (não recebe a máscara que funde no preto).
@@ -254,8 +254,8 @@ function cupArtImg(src,banner){
 function nextArtSrc(src){return (/^images\/tipo-[a-z0-9-]+\.webp$/.test(src)&&tryAsset(src.replace(/\.webp$/,"-800.webp")))||assetUrl(src);}
 function cupCard(t,{session,hot,loginHref}){
   const type=typeOf(t);
-  // Nome do modo no cartão: no El Rush só Contra Squad ou Battle Royale (dono, 20 Dez 2026).
-  const label=menuTypeOf(t);
+  // No cartão: o modo grande na etiqueta e o tipo embaixo (dono, 20 Dez 2026).
+  const vt=vitrineOf(t);
   // A arte enviada para esta edição fica hospedada no próprio site: o link antigo do Discord expira.
   // Em webp (mesmo tamanho, 1194x670); sem ela registrada, continua o jpg.
   const banner=Number(t.id)===45&&t.game_id==="valorant"?(tryAsset("images/vct-champions-istanbul.webp")||assetUrl("images/vct-champions-istanbul.jpg")):
@@ -266,9 +266,9 @@ function cupCard(t,{session,hot,loginHref}){
   const fee=cupFee(t);
   const action=cupAction(t,{session,loginHref,full});
   return `<li><article class="bh-gt-card${hot?" is-hot":""}" data-type="${h(type.id)}">
-    <div class="bh-gt-card-art">${artImg}<span class="bh-gt-tag"><i aria-hidden="true"></i>${h(label.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
+    <div class="bh-gt-card-art">${artImg}<span class="bh-gt-tag"><i aria-hidden="true"></i>${h(vt.familia.name)}</span>${t.exclusive_tier?`<span class="bh-gt-excl" title="Só guildas com plano Pro">Pro</span>`:""}</div>
     <div class="bh-gt-card-body">
-      <p class="bh-gt-card-kind">${h(label.name)}</p>
+      <p class="bh-gt-card-kind">${h(vt.tipo.name)}</p>
       <h3><a href="${cupHref(t)}">${h(t.title)}</a></h3>
       <p class="bh-gt-when">${isLive(t)?`<b class="bh-gt-live">● Em andamento</b>`:h(fmtDayTime(t.starts_at))}</p>
       <p class="bh-gt-info">${n>1?`Time de ${n} + 1 reserva`:"Solo"} · ${h(fee)}${t.prize_first&&t.prize_first!=="A definir"?` · 1º ${h(t.prize_first)}`:""}</p>
@@ -350,7 +350,7 @@ function palco(game,tournaments){
 
 // Página antiga de campeonatos: continua em todos os jogos menos o El Rush (dono, 19 Dez 2026:
 // "falei pra mudar aquela aba apenas no el rush").
-function gameShellAntigo(game,tournaments,{session,requestedType,loginHref,guildActions,market=false}){
+function gameShellAntigo(game,tournaments,{session,requestedType,filtros={},loginHref,guildActions,market=false}){
   // Capa da lateral (a imagem principal): aparece com ~220 px no PC e 180 px no celular, então basta a
   // miniatura de 400 px (tela 1x) ou a versão de 600 px (tela 2x/3x); mesma arte, só redimensionada.
   const art=h(assetUrl(`images/jogo-${game.id}.webp`));
@@ -360,67 +360,92 @@ function gameShellAntigo(game,tournaments,{session,requestedType,loginHref,guild
     :`<img src="${art}" alt="" fetchpriority="high">`;
   const ext=EXTERNAL_GAME[game.id];
   const extBtn=ext?`<a class="bh-btn" data-variant="ghost" href="${h(ext.href)}" target="_blank" rel="noopener">${h(ext.label)} <i aria-hidden="true">↗</i></a>`:"";
-  const TYPES=market?[]:menuFor(game.id);
-  // Campeonatos ao vivo saem do tipo e vão para a categoria "Ao vivo" (dono, 2026-12-02).
-  const LIVE={id:"ao-vivo",name:"Ao vivo",text:"Campeonatos acontecendo agora",lead:"Acompanhe a chave e os pontos de cada queda em tempo real"};
-  // "Todos" abre por padrão (dono, 2026-12-02): ao vivo primeiro, depois as inscrições abertas e o resto.
-  const ALL={id:"todos",name:"Todos",text:`Campeonatos de ${game.name}`,lead:"Ao vivo, inscrições abertas e os próximos, tudo num lugar só"};
-  const byType=new Map([[ALL.id,[]],[LIVE.id,[]],...TYPES.map(x=>[x.id,[]])]);
-  if(!market)for(const t of tournaments){byType.get(isLive(t)?LIVE.id:menuTypeOf(t).id).push(t);byType.get(ALL.id).push(t);}
+  // Filtros da página (dono, 20 Dez 2026, lateral do layout 3 + filtros do layout 6 do quadro):
+  // modo grande na lateral (Contra Squad / Battle Royale), e "Modo ▾" abre os tipos daquele modo.
+  const FAMS=market?[]:familiasFor(game.id);
+  const pick=(v,ok)=>ok.includes(v)?v:"";
+  let modo=String(filtros.modo||""),tipo=String(filtros.tipo||requestedType||""),quando=String(filtros.quando||""),preco=String(filtros.preco||"");
+  // Links antigos (?tipo=ao-vivo, ?tipo=quedas...) continuam funcionando.
+  if(!filtros.modo&&tipo){
+    if(tipo==="ao-vivo"){quando="ao-vivo";tipo="";}
+    else if(tipo==="todos"){tipo="";}
+    else if(FAMS.some(f=>f.id===tipo)){modo=tipo;tipo="";}
+    else{const v=vitrineOf({game_id:game.id,category:tipo,format:(findType(tipo,game.id)||{}).format||null});modo=v.familia.id;tipo=v.tipo.id;}
+  }
+  const fam=FAMS.find(f=>f.id===modo)||null;
+  if(!fam){modo="";tipo="";}
+  if(fam&&!fam.tipos.some(x=>x.id===tipo))tipo="";
+  quando=pick(quando,["ao-vivo","hoje","semana"]);preco=pick(preco,["gratis","pago"]);
+  const sub=fam&&tipo?fam.tipos.find(x=>x.id===tipo):null;
+  const now=Date.now(),dayKey=ms=>new Date(ms-3*3600000).toISOString().slice(0,10);
+  const okQuando=(t,q)=>!q||(q==="ao-vivo"?isLive(t):q==="hoje"?(isLive(t)||dayKey(Date.parse(t.starts_at))===dayKey(now)):
+    (isLive(t)||(Date.parse(t.starts_at)>=now-3600000&&Date.parse(t.starts_at)<=now+7*86400000)));
+  const okPreco=(t,p)=>!p||(p==="gratis"?!(Number(t.fee_cents)>0):Number(t.fee_cents)>0);
+  const vit=new Map(tournaments.map(t=>[t,vitrineOf(t)]));
+  const match=(t,o)=>(!o.modo||vit.get(t).familia.id===o.modo)&&(!o.tipo||vit.get(t).tipo.id===o.tipo)&&okQuando(t,o.quando)&&okPreco(t,o.preco);
+  const cur={modo,tipo,quando,preco};
   const rank=t=>isLive(t)?0:t.status==="open"?1:t.status==="closed"?2:3;
   const byDate=(a,b)=>rank(a)-rank(b)||(rank(a)===3?String(b.starts_at).localeCompare(String(a.starts_at)):String(a.starts_at).localeCompare(String(b.starts_at)));
-  for(const list of byType.values())list.sort(byDate);
-  const asked=requestedType===LIVE.id?LIVE:requestedType===ALL.id?ALL:TYPES.find(x=>x.id===requestedType)||null;
-  const sel=market?null:asked||ALL;
-  const liveIcon="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2";
-  const allIcon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
-  const types=market?"":[ALL,LIVE,...TYPES].map(x=>{
-    const count=byType.get(x.id).length;
-    return `<li><a class="bh-gt-type${x===LIVE?" is-live":""}${x.id===sel.id?" is-on":""}${count?"":" is-empty"}" title="${h(x.text)}" data-type="${h(x.id)}" href="/jogo/${h(game.id)}/campeonatos?tipo=${h(x.id)}"${x.id===sel.id?' aria-current="true"':""}>
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${x===LIVE?liveIcon:x===ALL?allIcon:iconOf(x.id)}"/></svg><b>${h(x.name)}</b><em${count?"":' class="is-zero"'}>${count}</em></a></li>`;
-  }).join("");
-  // Contagem da próxima copa no pé da lateral (dono, 2026-12-02, modelo A4 do quadro).
-  const upcoming=market?null:tournaments.filter(t=>t.status==="open"&&Date.parse(t.starts_at)>Date.now()).sort((a,b)=>String(a.starts_at).localeCompare(String(b.starts_at)))[0]||null;
+  const list=market?[]:tournaments.filter(t=>match(t,cur)).sort(byDate);
+  const count=o=>tournaments.filter(t=>match(t,{modo:"",tipo:"",quando:"",preco:"",...o})).length;
+  const base="/jogo/"+h(game.id)+"/campeonatos";
+  const url=o=>{const q=new URLSearchParams();for(const k of ["modo","tipo","quando","preco"]){const v=o[k];if(v)q.set(k,v);}const x=q.toString();return base+(x?"?"+h(x):"");};
+  const with_=o=>url({...cur,...o});
+  const ICON={todos:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    "ao-vivo":"M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2",
+    gratis:"M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"};
+  const item=(href,on,icon,name,n,live,id)=>`<li><a class="bh-gt-type${live?" is-live":""}${on?" is-on":""}${n?"":" is-empty"}" data-type="${h(id)}" href="${href}"${on?' aria-current="true"':""}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${icon}"/></svg><b>${h(name)}</b><em${n?"":' class="is-zero"'}>${n}</em></a></li>`;
+  const nada=!modo&&!quando&&!preco;
+  const groups=market?"":`<p class="bh-gx-label">Quando</p><ul class="bh-gt-types">${
+      item(base,nada,ICON.todos,"Todos",tournaments.length,false,"todos")+item(with_({quando:quando==="ao-vivo"?"":"ao-vivo"}),quando==="ao-vivo",ICON["ao-vivo"],"Ao vivo agora",count({quando:"ao-vivo"}),true,"ao-vivo")}</ul>
+    <p class="bh-gx-label">Modo</p><ul class="bh-gt-types">${FAMS.map(f=>item(with_({modo:modo===f.id?"":f.id,tipo:""}),modo===f.id,iconOf(f.icon),f.name,count({modo:f.id}),false,f.id)).join("")}</ul>
+    <p class="bh-gx-label">Preço</p><ul class="bh-gt-types">${item(with_({preco:preco==="gratis"?"":"gratis"}),preco==="gratis",ICON.gratis,"Grátis",count({preco:"gratis"}),false,"gratis")}</ul>`;
   // Nome comprido não quebra no meio da palavra ("SUPERH/ERO"): a letra diminui pela maior palavra.
-  const nameFit=n=>{const w=Math.max(...String(n).split(/\s+/).map(x=>x.length));return w>10?"is-fit3":w>8?"is-fit2":w>6?"is-fit1":"";};
-  // Próxima copa (dono, 2026-12-07): cartão com a cor do jogo, ponto pulsando e o tempo em destaque.
-  // Próxima copa com a arte da própria copa ao fundo (dono, 2026-12-09, layout 1).
-  const nextBox=upcoming?`<a class="bh-gx-next" href="${cupHref(upcoming)}"><img class="bh-gx-next-art" src="${h(nextArtSrc(typeArt(upcoming.game_id,typeOf(upcoming).id,upcoming.format)))}" alt="" loading="lazy" decoding="async"><span class="bh-gx-next-k"><i aria-hidden="true"></i>Próxima copa</span><b class="bh-gx-next-t">${h(upcoming.title)}</b><span class="bh-gx-next-l">começa em</span><b class="bh-gx-next-c" data-start="${h(upcoming.starts_at)}">${h(clockLeft(upcoming.starts_at))}</b><span class="bh-gx-next-go" aria-hidden="true">→</span></a>`:"";
-  // Lateral do jogo (dono, 2026-12-07, modelo 5.10): a capa do jogo num cartão inclinado com a etiqueta
-  // (nome + tipo) colada embaixo, flutuando e com um brilho passando. Nada de texto por cima da arte.
-  // Capa da lateral (dono, 2026-12-07, modelo 5.10 com a animação 3): cartão inclinado flutuando;
-  // clicar deixa em pé e clicar de novo volta a inclinar (ui/jogo-tipos.js guarda a escolha).
   const lateralTop=`<div class="bh-lv" data-lv><div class="bh-lv-unit" role="button" tabindex="0" aria-pressed="false" aria-label="Deixar a capa em pé ou inclinada">${sideImg}<div class="bh-lv-tag"><h1>${h(game.name)}</h1><span>${h(String(game.type).split(" ")[0])}</span></div><i class="bh-lv-shine" aria-hidden="true"></i></div></div>`;
   const side=`<aside class="bh-gx-side">
 <a class="bh-gx-back" href="/jogo/${h(game.id)}">← Voltar para ${h(game.name)}</a>
 ${lateralTop}
-    ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`
-      :`<p class="bh-gx-label">Campeonatos</p><ul class="bh-gt-types">${types}</ul>`}
-    ${nextBox}
+    ${market?`<p class="bh-gx-note">${h(game.name)} ainda não tem campeonatos. Aqui vai ficar o mercado de itens entre jogadores.</p>`:groups}
     ${guildActions||extBtn?`<div class="bh-gx-actions">${extBtn}${guildActions}</div>`:""}
   </aside>`;
   let main;
   if(market){
     main=`<div class="bh-gx-head"><p class="bh-gt-kicker">Mercado · Em breve</p><h2>Troca, leilão e mercado de itens</h2></div>${marketPanel(game)}`;
   }else{
-    const list=byType.get(sel.id);
     const hot=list.find(t=>t.status==="open");
+    // Menus "Modo ▾", "Quando ▾" e "Preço ▾" (layout 6): abrem com <details>, sem JS; ui/jogo-tipos.js fecha ao clicar fora.
+    const opt=(href,on,name,n)=>`<a class="bh-gf-opt${on?" is-on":""}" href="${href}"${on?' aria-current="true"':""}><span>${h(name)}</span>${n==null?"":`<em>${n}</em>`}</a>`;
+    const dd=(id,label,value,opts)=>`<details class="bh-gf-dd" data-gf-dd><summary><span>${h(label)}:</span> <b>${h(value)}</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></summary><div class="bh-gf-menu" role="list">${opts}</div></details>`;
+    const modoOpts=fam
+      ?opt(with_({tipo:""}),!tipo,"Todos de "+fam.name,count({modo:fam.id}))+fam.tipos.map(x=>opt(with_({tipo:x.id}),tipo===x.id,x.name,count({modo:fam.id,tipo:x.id}))).join("")
+      :opt(with_({modo:"",tipo:""}),!modo,"Todos os modos",tournaments.length)+FAMS.map(f=>opt(with_({modo:f.id,tipo:""}),false,f.name,count({modo:f.id}))).join("");
+    const QD=[["","Qualquer dia"],["ao-vivo","Ao vivo agora"],["hoje","Hoje"],["semana","Próximos 7 dias"]];
+    const PR=[["","Todos"],["gratis","Grátis"],["pago","Pagos"]];
+    const bar=`<div class="bh-gf-bar">${dd("modo","Modo",sub?sub.name:"Todos",modoOpts)}${
+      dd("quando","Quando",QD.find(x=>x[0]===quando)[1],QD.map(([v,n])=>opt(with_({quando:v}),quando===v,n,null)).join(""))}${
+      dd("preco","Preço",PR.find(x=>x[0]===preco)[1],PR.map(([v,n])=>opt(with_({preco:v}),preco===v,n,null)).join(""))}
+      <span class="bh-gf-total">${list.length} ${list.length===1?"campeonato":"campeonatos"}${nada?"":` · <a href="${base}">Limpar filtros</a>`}</span></div>`;
     const empty=!tournaments.length
       ?`<div class="bh-gt-empty"><strong>Nenhum campeonato publicado</strong><p>${h(PITCH[game.id]||"O próximo campeonato será anunciado aqui.")} Assim que a organização publicar o próximo campeonato de ${h(game.name)}, ele aparece aqui.</p></div>`
-      :`<div class="bh-gt-empty"><strong>Nenhum campeonato de ${h(sel.name)} agora</strong><p>Escolha outro tipo na lateral. Quando abrir um campeonato deste tipo, ele aparece aqui.</p></div>`;
+      :`<div class="bh-gt-empty"><strong>Nenhum campeonato com esses filtros</strong><p>Troque o modo, o dia ou o preço. <a href="${base}">Ver todos os campeonatos</a></p></div>`;
     // Código da sala (dono, 2026-12-09, layout 1): pílula fina centralizada no lugar da caixa grande.
     const codeBox=`<form class="bh-gt-code" data-gt-code>
       <span class="bh-gt-code-text"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l3 3M14.5 8.5l2 2"/></svg><strong>Código da sala</strong></span>
       <div><label class="bh-visually-hidden" for="gt-code">Código da sala do seu time (o seu capitão manda)</label><input id="gt-code" name="codigo" maxlength="11" placeholder="BH-7K2Q9XMA" autocomplete="off" spellcheck="false"${session?"":" disabled"}>
       ${session?'<button class="bh-btn" type="submit">Entrar</button>':`<a class="bh-btn" href="${h(loginHref)}">Entrar</a>`}</div>
       <p class="bh-gt-code-error" role="alert" hidden></p></form>`;
-    main=`<div class="bh-gx-head"><p class="bh-gt-kicker${sel===LIVE?" is-live":""}">${h(sel.name)}</p><h2>${h(sel.text)}</h2><p class="bh-gt-lead">${h(sel.lead)}</p></div>
+    const kick=quando==="ao-vivo"?"Ao vivo":fam?fam.name+(sub?" · "+sub.name:""):"Todos";
+    const title=fam?`${fam.name} · ${game.name}`:`Campeonatos de ${game.name}`;
+    const lead=fam?fam.lead:"Ao vivo, inscrições abertas e os próximos, tudo num lugar só";
+    main=`<div class="bh-gx-head"><p class="bh-gt-kicker${quando==="ao-vivo"?" is-live":""}">${h(kick)}</p><h2>${h(title)}</h2><p class="bh-gt-lead">${h(lead)}</p></div>
+      ${bar}
       ${list.length?`<ul class="bh-gt-cards" data-gx-cards>${list.map(t=>cupCard(t,{session,hot:t===hot,loginHref})).join("")}</ul>
       <button class="bh-gx-more" type="button" data-gx-more hidden aria-label="Ver mais campeonatos"><span>Ver mais campeonatos</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button>`:empty}
       <div class="bh-gx-foot">${codeBox}</div>`;
   }
   return `<section class="bh-gx" id="campeonatos">${side}
-    <div class="bh-gx-main"${sel?` data-type="${h(sel.id)}"`:""}><div class="bh-gx-fx" aria-hidden="true"><span></span><span></span><span></span></div><div class="bh-gx-in">${main}</div></div></section>`;
+    <div class="bh-gx-main"${fam?` data-type="${h(fam.id)}"`:""}><div class="bh-gx-fx" aria-hidden="true"><span></span><span></span><span></span></div><div class="bh-gx-in">${main}</div></div></section>`;
 }
 
 
@@ -510,7 +535,7 @@ function gameChooser(game){
   return c.page({title:game.name+" · módulos",description:`Escolha campeonatos ou guildas de ${game.name}.`,body,styles:["game-choose.css"]});
 }
 
-function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
+function gameArea(gameId,{preview=false,guildSearch="",type="",view="",filtros={}}={}){
   const game=findGame(gameId);
   if(!game)return c.page({title:"Jogo",body:`<section class="bh-section"><div class="bh-wrap">${
     c.emptyState({title:"Jogo não encontrado",text:"Escolha um dos jogos da BLACK HOLE.",action:c.button({label:"Ver jogos",variant:"gold",href:"/campeonatos"})})}</div></section>`});
@@ -538,7 +563,7 @@ function gameArea(gameId,{preview=false,guildSearch="",type="",view=""}={}){
   // Lateral dos campeonatos (dono, 2026-12-11): sem "Ver guilda"; só "Entrar com convite".
   // El Rush volta à página de campeonatos igual à dos outros jogos, só com Contra Squad e Battle Royale
   // (dono, 20 Dez 2026). A página nova (gameShell) fica guardada, sem uso por enquanto.
-  const top=gameShellAntigo(game,tournaments,{session,requestedType:type,loginHref,guildActions:inviteBtn,market});
+  const top=gameShellAntigo(game,tournaments,{session,requestedType:type,filtros,loginHref,guildActions:inviteBtn,market});
   // Guildas em página própria, selecionada como segundo módulo do jogo.
   if(guildsPage){
     // A lista de guildas só é montada aqui: a página de campeonatos não usa (auditoria, 14 Dez 2026).

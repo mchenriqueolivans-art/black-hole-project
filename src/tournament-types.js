@@ -60,23 +60,47 @@ function typeOf(t){
     ||(t&&t.format==="mata-mata"?list[0]:list.find(x=>x.format==="quedas"||x.id==="liga"))
     ||list[0];
 }
-// Menu de campeonatos do El Rush só com dois modos (dono, 20 Dez 2026: "apenas com os modo contra squad
-// e battle royale"). Só a vitrine muda: criar e validar campeonato continuam com os tipos de battle royale.
-// Cada campeonato cai no modo pelo jeito de jogar: chave mata-mata = Contra Squad; o resto = Battle Royale.
-const MENU=Object.freeze({
-  "el-rush":Object.freeze([
-    Object.freeze({id:"contra-squad",...BASE["contra-squad"],text:"Squad contra squad em sala personalizada",lead:"Squad contra squad, quem perde sai"}),
-    Object.freeze({id:"battle-royale",name:"Battle Royale",color:BASE.quedas.color,format:"quedas",icon:"quedas",text:"Todos os squads na mesma ilha",lead:"Os squads jogam juntos as quedas e somam pontos por colocação e abates"})
+// Modos da página de campeonatos (dono, 20 Dez 2026): a lateral mostra só os modos grandes e o
+// filtro "Modo ▾" abre os tipos daquele modo. Criar e validar campeonato continuam com os tipos de
+// sempre; isto só decide em que modo/tipo cada campeonato aparece na vitrine.
+//   Contra Squad: Eliminatória, Profissional, Liga, Treino grátis, Convite
+//   Battle Royale: Eliminatória, Por quedas, Profissional, Treino grátis, Convite
+const SUB=Object.freeze({eliminatoria:"Eliminatória",profissional:"Profissional",liga:"Liga",treino:"Treino grátis",
+  convite:"Convite",quedas:"Por quedas",duelo:"Duelo 1x1"});
+const fam=(id,name,text,lead,icon,subs)=>Object.freeze({id,name,text,lead,icon,
+  tipos:Object.freeze(subs.map(x=>Object.freeze({id:x,name:SUB[x]})))});
+const FAMILIAS=Object.freeze({
+  br:Object.freeze([
+    fam("contra-squad","Contra Squad","Seu time contra outro time","Squad contra squad em sala personalizada. Quem perde sai.","contra-squad",
+      ["eliminatoria","profissional","liga","treino","convite"]),
+    fam("battle-royale","Battle Royale","Todos na mesma ilha","Todos os squads na mesma sala, pontos por colocação e abates.","quedas",
+      ["eliminatoria","quedas","profissional","treino","convite"])
+  ]),
+  fps:Object.freeze([
+    fam("5x5","5x5","Time contra time","Confrontos 5x5 em chave. Quem perde sai.","eliminatoria",
+      ["eliminatoria","liga","duelo","treino","convite"])
   ])
 });
-/** Tipos do menu lateral da página do jogo (o El Rush tem os seus; os outros usam os tipos do jogo). */
-const menuFor=gameId=>MENU[gameId]||typesFor(gameId);
-/** Em qual item do menu um campeonato aparece. */
-function menuTypeOf(t){
-  const list=MENU[t&&t.game_id];
-  if(!list)return typeOf(t);
-  const base=typeOf(t);
-  return list.find(x=>x.id===base.id)||((t&&t.format==="mata-mata")||base.format==="mata-mata"?list[0]:list[1]);
+/** Modos grandes do jogo (lateral). */
+const familiasFor=gameId=>FAMILIAS[genreOf(gameId)]||FAMILIAS.br;
+/** Modo grande e tipo de um campeonato na vitrine: {familia, tipo}. */
+function vitrineOf(t){
+  const list=familiasFor(t&&t.game_id);
+  const cat=String((t&&t.category)||typeOf(t).id),fmt=t&&t.format;
+  if(list.length===1){
+    const f=list[0];
+    return {familia:f,tipo:f.tipos.find(x=>x.id===cat)||f.tipos[0]};
+  }
+  const [cs,br]=list;
+  const mata=fmt==="mata-mata";
+  let f,sub;
+  if(cat==="eliminatoria"||cat==="contra-squad"||cat==="liga"){f=cs;sub=cat==="liga"?"liga":"eliminatoria";}
+  else if(cat==="br-eliminatoria"){f=br;sub="eliminatoria";}
+  else if(cat==="quedas"){f=br;sub="quedas";}
+  else if(cat==="relampago"){f=mata?cs:br;sub=mata?"eliminatoria":"quedas";}
+  else if(cat==="profissional"||cat==="treino"||cat==="convite"){f=mata?cs:br;sub=cat;}
+  else{f=mata?cs:br;sub=mata?"eliminatoria":"quedas";}
+  return {familia:f,tipo:f.tipos.find(x=>x.id===sub)||f.tipos[0]};
 }
 /** Erro em texto se o tipo/formato não servem para o jogo; null se está tudo certo. */
 function checkFor(gameId,category,format){
@@ -107,4 +131,4 @@ const ICONS=Object.freeze({
   convite:"M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 0 0-4V4H3zM14 4v12"
 });
 const iconOf=id=>ICONS[id==="battle-royale"?"quedas":id]||ICONS.eliminatoria;
-module.exports={menuFor,menuTypeOf,TYPES,typesFor,findType,typeOf,checkFor,genreOf,iconOf};
+module.exports={familiasFor,vitrineOf,TYPES,typesFor,findType,typeOf,checkFor,genreOf,iconOf};

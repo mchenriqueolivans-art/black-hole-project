@@ -56,7 +56,7 @@ function createPublicRoutes({send,json,errorPage,redirect}){
       if(oldType!=null){redirect(res,"/jogo/"+gameRoute[1]+"/campeonatos?tipo="+encodeURIComponent(oldType.slice(0,40)));return true;}
       send(res,200,gameArea(gameRoute[1],{view:"chooser"}));return true;}
     const cupsRoute=/^\/jogo\/([a-z0-9-]{1,40})\/campeonatos$/.exec(path);
-    if(cupsRoute&&games.findGame(cupsRoute[1])){send(res,200,gameArea(cupsRoute[1],{type:u.searchParams.get("tipo")||""}));return true;}
+    if(cupsRoute&&games.findGame(cupsRoute[1])){const q=u.searchParams;send(res,200,gameArea(cupsRoute[1],{type:q.get("tipo")||"",filtros:{modo:q.get("modo")||"",tipo:q.get("tipo")||"",quando:q.get("quando")||"",preco:q.get("preco")||""}}));return true;}
     const guildsRoute=/^\/jogo\/([a-z0-9-]{1,40})\/guildas$/.exec(path);
     if(guildsRoute&&guildsRoute[1]!=="legacy"&&games.findGame(guildsRoute[1])){send(res,200,gameArea(guildsRoute[1],{view:"guildas",guildSearch:u.searchParams.get("guilda")||""}));return true;}
     const apiOfficial=/^\/api\/public\/tournaments\/(\d+)\/results$/.exec(path);
