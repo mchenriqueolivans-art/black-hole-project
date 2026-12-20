@@ -42,13 +42,13 @@ test.after(()=>{server.close();store.db.close();fs.rmSync(temp,{recursive:true,f
 test("o protótipo /admin/preview/home foi apagado (dono, 2026-12-05); a home pública usa o visual novo",async()=>{
   assert.equal((await get("/admin/preview/home",sOrg)).status,404,"rota de protótipo não existe mais");
   // Após a troca da Fase 7, a home pública ("/") tem o buraco negro, mas SEM a tarja de preview.
-  const real=await (await get("/",sMember)).text();
+  const real=await (await get("/inicio",sMember)).text();
   assert.match(real,/data-void-hole/,"a home publicada agora é a nova");
   assert.doesNotMatch(real,/ainda não publicada/,"sem a tarja de preview na home pública");
 });
 
 test("a home mostra os jogos e a cena 3D",async()=>{
-  const html=await (await get("/",sOrg)).text();
+  const html=await (await get("/inicio",sOrg)).text();
   assert.match(html,/Boas-Vindas/);
   assert.match(html,/data-void-hole[^>]*data-home-hole/,"buraco negro VOID conduzido pela rolagem");
   assert.match(html,/type="module"[^>]*void-hole/);
@@ -82,4 +82,17 @@ test("a home respeita a CSP: sem estilo nem script inline",async()=>{
   assert.doesNotMatch(html,/ style="/,"sem estilo inline");
   assert.doesNotMatch(html,/ on[a-z]+="/,"sem manipulador inline");
   assert.doesNotMatch(res.headers.get("content-security-policy"),/unsafe-inline/);
+});
+
+test("início estático (dono, 20 Dez 2026): / leve, sem cena nem bibliotecas; Quero conhecer abre /inicio em nova guia",async()=>{
+  const res=await get("/");
+  assert.equal(res.status,200,"visitante vê o início");
+  const html=await res.text();
+  assert.match(html,/<html lang="pt-BR" class="bh-lite">/,"modo economia sempre");
+  assert.match(html,/href="\/inicio" target="_blank" rel="noopener"[^>]*>Quero conhecer/);
+  assert.match(html,/inicio-void\.webp/);assert.match(html,/fetchpriority="high"/);
+  assert.doesNotMatch(html,/data-void-hole|home-scroll|void-hole\.js|gsap|lenis|type="module"/,"nada de cena, rolagem animada ou bibliotecas");
+  assert.doesNotMatch(html,/ style="/,"CSP: sem estilo inline");
+  assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
+  assert.equal((await get("/inicio")).status,200,"a página completa também é aberta ao visitante");
 });

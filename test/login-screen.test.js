@@ -201,8 +201,8 @@ test("rotas de entrada mostram a tela sem iniciar OAuth e o botão leva ao Disco
 });
 
 test("a home autenticada continua com a mesma cena após recriar o login",async()=>{
-  const response=await get("/",sMember);
-  assert.equal(response.status,200,"membro autenticado acessa a home");
+  const response=await get("/inicio",sMember);
+  assert.equal(response.status,200,"membro autenticado acessa a home completa");
   const home=await response.text();
   assert.match(home,/data-void-hole[^>]*data-home-hole/,"a home monta o buraco negro VOID fixo, conduzido pela rolagem");
   assert.doesNotMatch(home,/data-bh-overlay/,"home sem overlay");

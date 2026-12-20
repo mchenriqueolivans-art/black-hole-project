@@ -18,7 +18,7 @@ const {servePlayerProfilePhoto}=require("./player-profile-uploads");
 const store=require("./store");
 const mp=require("./mercadopago");
 const pages=require("../web/views");
-const {home}=require("../web/components/home");
+const {home,homeEstatica}=require("../web/components/home");
 const {gamesPage}=require("../web/components/games");
 const {refreshAnnouncement,notifyPayment}=require("./discord");
 const {createWebhookProcessor}=require("./webhook-processor");
@@ -120,7 +120,7 @@ function tooMany(res,limit,isApi,isGuildAjax=false){
  * homologados. Uma escrita recusada nunca vira ação para repetir após login.
  */
 // Páginas que o visitante pode ler sem conta. Só leitura (GET/HEAD); nada aqui muda estado.
-const VISITOR_PAGES=new Set(["/","/campeonatos","/loja","/guildas","/ranking","/otimizador/afiliados","/otimizador/afiliados/termos","/security","/security/afiliados","/hidra/termos"]);
+const VISITOR_PAGES=new Set(["/inicio","/","/campeonatos","/loja","/guildas","/ranking","/otimizador/afiliados","/otimizador/afiliados/termos","/security","/security/afiliados","/hidra/termos"]);
 // /c/CODIGO: link de convite do programa de afiliados (só guarda o código num cookie e leva ao início).
 // /hh/CODIGO: link do afiliado HH (Hermes + Hidra): guarda o código para a loja preencher sozinha (2026-12-06).
 const VISITOR_PATTERNS=[/^\/c\/[A-Za-z0-9]{6}(?:\/qr\.(?:svg|png))?$/,/^\/hh\/@?[A-Za-z0-9_.]{3,20}$/,/^\/jogo\/[a-z0-9-]{1,40}(?:\/(?:guildas|campeonatos))?$/,/^\/guilda\/\d{1,15}$/,/^\/perfil\/\d{16,22}(?:\/qr\.(?:svg|png)|\/cartao\.png)?$/,/^\/torneio\/\d{1,15}$/,/^\/@[A-Za-z0-9_.]{3,20}(?:\/(?:ir\/[A-Za-z0-9]{1,12}|qr\.(?:svg|png)|cartao\.png))?$/,/^\/uploads\/guildas\/[A-Za-z0-9._-]{1,120}$/,/^\/overlay\/(?:divulgacao|cena)$/];
@@ -180,7 +180,9 @@ async function route(req,res,u,current) {
     return redirect(res,login+(next?"?next="+encodeURIComponent(next):""));
   }
   // Fase 7: a home publica agora usa o visual novo (design system + buraco negro 3D).
-  if(method==="GET"&&u.pathname==="/") return send(res,200,home());
+  // Início estático e leve; a página completa (buraco negro conduzido pela rolagem) fica em /inicio (dono, 20 Dez 2026).
+  if(method==="GET"&&u.pathname==="/") return send(res,200,homeEstatica());
+  if(method==="GET"&&u.pathname==="/inicio") return send(res,200,home());
   if(method==="GET"&&u.pathname==="/campeonatos") return send(res,200,gamesPage());
   // Link de convite do programa de afiliados: guarda o código por 30 dias e leva ao início.
   // Só vale para quem ainda vai criar a conta (ver o login em account-http.js).

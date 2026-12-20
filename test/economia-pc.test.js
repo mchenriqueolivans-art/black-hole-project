@@ -26,3 +26,13 @@ test("o laço da página inicial só escreve estilo quando o valor muda",()=>{
   const loop=js.slice(js.indexOf("function frame(now)"),js.indexOf("Títulos [data-chars]"));
   assert.doesNotMatch(loop,/\.style\.[a-zA-Z]+=/,"nada de escrita direta dentro do laço");
 });
+
+test("modo economia para todos (dono, 20 Dez 2026): bh-lite em toda página e nada de gráfico maior (bh-max)",()=>{
+  const page=read("components/index.js");
+  assert.match(page,/<html lang="pt-BR" class="bh-lite">/);
+  for(const f of ["ui/interactions.js","motion/void-hole.js","ui/home-scroll.js","motion/blackhole.js","motion/void-intro.js"]){
+    const js=read(f);
+    assert.doesNotMatch(js.replace(/\/\*[\s\S]*?\*\//g,"").replace(/\/\/.*$/gm,""),/classList\.(add|contains)\("bh-max"\)/,f+" não liga o modo de gráfico maior");
+  }
+  assert.doesNotMatch(read("ui/interactions.js"),/hardwareConcurrency/,"não mede mais o computador");
+});

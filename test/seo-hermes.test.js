@@ -138,7 +138,9 @@ test("QR e links das lives levam o Hermes à página /hermes",()=>{
 });
 
 test("a home leva ao /hermes e /hermes/ com barra redireciona sem repassar a query",async()=>{
-  const home=await (await get("/")).text();
+  // A página de início completa (/inicio, aberta pelo "Quero conhecer" da tela estática) leva ao Hermes.
+  assert.match(await (await get("/")).text(),/href="\/inicio"/,"a tela estática leva à página completa");
+  const home=await (await get("/inicio")).text();
   assert.match(home,/href="\/otimizador"/,"link interno para a página do Hermes");
   const r=await get("/hermes/?x=1");
   assert.equal(r.status,301);

@@ -24,7 +24,7 @@ const uid=prefix=>`${prefix}-${++serial}`;
 // Abas do menu e quais caminhos acendem cada uma. Página de jogo, guilda e campeonato
 // ficam dentro de "Jogos"; resgatar código fica dentro de "Loja".
 const NAV=[
-  {label:"Início",url:"/",match:p=>p==="/"},
+  {label:"Início",url:"/",match:p=>p==="/"||p==="/inicio"},
   {label:"Loja",url:"/loja",match:p=>/^\/loja(\/|$)/.test(p)},
   {label:"Jogos",url:"/campeonatos",match:p=>/^\/(campeonatos|jogos|jogo|guildas?|torneio)(\/|$)/.test(p)},
   {label:"Ranking",url:"/ranking",match:p=>p==="/ranking"},
@@ -148,7 +148,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
   // Com sessão: o popup de convite de sala (15 s) fica atento em qualquer página do site.
   const viewer=requestContext.current()?.session||null;
   // O balão do chat não aparece na página inicial (dono, 2026-12-03); o popup de convite continua.
-  const semBalao=["/","/loja","/afiliados","/otimizador"].includes(requestContext.current()?.path);
+  const semBalao=["/","/inicio","/loja","/afiliados","/otimizador"].includes(requestContext.current()?.path);
   // social.css só estiliza o popup de convite e o chat, que o JS cria depois: vai no fim do <body> (não trava a
   // primeira pintura). carteira.css fica no <head> porque a pílula da carteira já vem no cabeçalho.
   const lateStyles=viewer&&viewer.csrf?["social.css"]:[];
@@ -157,7 +157,7 @@ function page({title,description="",body,motion=true,reveal,scripts=[],modules=[
   // GSAP + ScrollTrigger só servem às revelações [data-reveal]/[data-reveal-group]; o Lenis (rolagem suave) vai sempre.
   const needsReveal=reveal===undefined?/\bdata-reveal/.test(String(body)):Boolean(reveal);
   const libs=motion?[...(needsReveal?["vendor/gsap.min.js","vendor/ScrollTrigger.min.js"]:[]),"vendor/lenis.min.js","motion/core.js"]:[];
-  return `<!doctype html><html lang="pt-BR"><head>
+  return `<!doctype html><html lang="pt-BR" class="bh-lite"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#000000">${csrfMeta}${description?`<meta name="description" content="${h(description)}">`:""}${seoHead(description,seo)}
 <title>${h(seo.tabTitle||"BLACK HOLE")}</title><link rel="icon" type="image/png" sizes="64x64" href="${assetUrl("images/icone-blackhole-64.png")}"><link rel="icon" type="image/png" sizes="192x192" href="${assetUrl("images/icone-blackhole-192.png")}"><link rel="apple-touch-icon" href="${assetUrl("images/icone-blackhole-192.png")}">

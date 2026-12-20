@@ -93,7 +93,7 @@
   var TONES=["255,255,255","226,216,255","178,150,255","132,78,240"];
   function dustBuild(){
     if(!dctx)return;
-    ddpr=Math.min(window.devicePixelRatio||1,document.documentElement.classList.contains("bh-lite")?1.25:2);
+    ddpr=Math.min(window.devicePixelRatio||1,1.25);   // modo economia sempre (dono, 20 Dez 2026)
     dw=dust.clientWidth||1;dh=dust.clientHeight||1;
     dust.width=Math.round(dw*ddpr);dust.height=Math.round(dh*ddpr);
     // As partículas guardam só raio/ângulo (em unidades da sombra) e são
@@ -101,8 +101,8 @@
     // coberto. Só sorteia de novo quando muda o layout (quantidade diferente).
     if(parts.length&&dustWide===wide)return;
     dustWide=wide;
-    // Quantidade pelo n\u00edvel do PC (bh-lite / normal / bh-max, ver ui/interactions.js).
-    var lv=document.documentElement.classList.contains("bh-lite")?.55:document.documentElement.classList.contains("bh-max")?1.5:1;
+    // Modo economia sempre (dono, 20 Dez 2026): a quantidade leve vale para todo computador.
+    var lv=.55;
     var n=Math.round((wide?1300:480)*lv),i,u;
     parts=[];falls=[];
     for(i=0;i<n;i++){

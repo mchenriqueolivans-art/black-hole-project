@@ -102,7 +102,7 @@ test("assets usam hash do conteúdo e respeitam CSP e cache",async()=>{
   const visitorHome=await realFetch(base+"/",{redirect:"manual"});
   assert.equal(visitorHome.status,200);
   const authenticated=await login(memberId,false);
-  const homepage=await realFetch(base+"/",{headers:{Cookie:authenticated.cookie}});
+  const homepage=await realFetch(base+"/inicio",{headers:{Cookie:authenticated.cookie}});
   const html=await homepage.text();
   assert.ok(html.includes(assetUrl("tokens.css")));
   assert.ok(html.includes(assetUrl("ui.css")));
@@ -567,7 +567,8 @@ test("universos filtram campeonatos e guildas sem misturar jogos",async()=>{
   const sh=await realFetch(base+"/jogo/superhero",{headers:{Cookie:b.cookie}});
   assert.equal(sh.status,200);
   assert.doesNotMatch(await sh.text(),/Valorant Exclusivo|Fate Trigger Exclusivo/);
-  const home=await realFetch(base+"/",{headers:{Cookie:a.cookie}});
+  // A página de início completa fica em /inicio; "/" é a tela estática (dono, 20 Dez 2026).
+  const home=await realFetch(base+"/inicio",{headers:{Cookie:a.cookie}});
   const page=await home.text();
   // Os cards dos jogos saíram da home e ficam na página /jogos.
   const jogos=await (await realFetch(base+"/campeonatos",{headers:{Cookie:a.cookie}})).text();

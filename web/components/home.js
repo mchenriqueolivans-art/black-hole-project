@@ -204,4 +204,28 @@ function home({preview=false}={}){
   return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
     body,styles:["home.css","home-luas.css"],scripts:["ui/home-scroll.js","ui/home-luas.js"],modules:["motion/void-hole.js"]});
 }
-module.exports={home,hermesBanner};
+/**
+ * Tela de início ESTÁTICA (dono, 20 Dez 2026): "/" abre leve em qualquer computador — uma imagem fixa do buraco
+ * negro (32 KB, gerada da própria cena), o título e os botões, sem canvas, sem rolagem animada e sem bibliotecas de
+ * animação. "Quero conhecer" abre a página de início completa (/inicio) numa nova guia.
+ * Medidas: imagem em WebP com tamanho certo para cada tela (1280/1920 e uma em pé para celular), prioridade alta só
+ * nela, largura/altura fixas (nada pula ao carregar), nenhum script além do básico do site e cabe numa tela só.
+ */
+function homeEstatica(){
+  const quero=`<a class="bh-btn" data-size="lg" href="/inicio" target="_blank" rel="noopener" aria-label="Quero conhecer (abre em nova guia)">Quero conhecer <span aria-hidden="true">↗</span></a>`;
+  const body=`<section class="bh-ini">
+    <picture class="bh-ini-bg"><source media="(max-width:760px) and (orientation:portrait)" srcset="${assetUrl("images/inicio-void-m.webp")}" width="720" height="1280">
+      <img src="${assetUrl("images/inicio-void.webp")}" srcset="${assetUrl("images/inicio-void-1280.webp")} 1280w, ${assetUrl("images/inicio-void.webp")} 1920w" sizes="100vw"
+        width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture>
+    <div class="bh-wrap bh-ini-copy">
+      <h1>Boas-Vindas ao VOID</h1>
+      <p class="bh-ini-lead">Comunidade, guildas e campeonatos de esports sob uma só identidade.</p>
+      <div class="bh-row">${quero}${c.button({label:"Explorar os jogos",variant:"ghost",size:"lg",href:"/campeonatos"})}</div>
+      <small class="bh-ini-hint">“Quero conhecer” abre a página completa numa nova guia.</small>
+    </div>
+    <nav class="bh-wrap bh-ini-find" aria-label="O que você encontra aqui"><ul>${FIND.map(f=>`<li><a href="${h(f.href)}"><strong>${h(f.title)}</strong><span>${h(f.text)}</span></a></li>`).join("")}</ul></nav>
+  </section>`;
+  return c.page({title:"Boas-Vindas ao VOID",description:"BLACK HOLE ESPORTS — comunidade, guildas e campeonatos de esports.",
+    body,styles:["inicio.css"],motion:false,reveal:false});
+}
+module.exports={home,homeEstatica,hermesBanner};

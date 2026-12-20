@@ -141,7 +141,7 @@ test("campo numérico anuncia oito dígitos e abre teclado de números",()=>{
 
 test("página montada por page() tem só um h1, idioma, viewport e carrega tokens antes de ui",()=>{
   const html=requestContext.run({session:null},()=>c.page({title:"Teste",body:"<h1>Único</h1><p>corpo</p>"}));
-  assert.match(html,/<html lang="pt-BR">/);
+  assert.match(html,/<html lang="pt-BR" class="bh-lite">/,"modo economia sempre (dono, 20 Dez 2026)");
   assert.match(html,/name="viewport"/);
   assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
   assert.ok(html.indexOf("tokens.css")<html.indexOf("ui.css"));

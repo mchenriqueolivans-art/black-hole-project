@@ -365,45 +365,18 @@
  *  1. Animação infinita (brilhos, giros, pulsos) que saiu da tela fica parada e volta
  *     do mesmo ponto quando a pessoa rola até ela. Quem pausa é o atributo
  *     [data-bh-off] (CSS em ui.css), então o hover/pausa próprios de cada tela seguem valendo.
- *  2. PC fraco (até 4 núcleos, até 4 GB, economia de dados ou quadros lentos medidos no
- *     próprio navegador) ganha html.bh-lite: o vidro perde só o desfoque do fundo, que é
- *     o efeito mais caro para a placa de v\u00eddeo. Cores, anima\u00e7\u00f5es e fun\u00e7\u00f5es ficam iguais.
- *  3. PC forte (dono, 14 Dez 2026: "se o PC for bom, arrocha no gr\u00e1fico"): 8+ n\u00facleos, 8 GB+, mouse e tela
- *     grande ganham html.bh-max: buraco negro em resolu\u00e7\u00e3o cheia e mais part\u00edculas. Se a medi\u00e7\u00e3o de
- *     quadros mostrar que n\u00e3o aguenta, o bh-max sai e o site lembra por 7 dias.
+ *  2. Modo economia SEMPRE (dono, 20 Dez 2026: "funcionasse para todos computadores sem exceção" e "remover tudo
+ *     relacionado a gráficos maiores"): html.bh-lite vem do servidor em toda página. O vidro perde o desfoque do
+ *     fundo e os efeitos (buraco negro, partículas) usam resolução e quantidade leves. Não existe mais o
+ *     "PC forte" (bh-max) nem a medição de quadros.
  */
 (function(){
   "use strict";
   var root=document.documentElement;
-  // ---- 2. PC fraco ----------------------------------------------------------
-  var KEY="bh-lite-v1",nav=navigator;
-  function lite(){root.classList.add("bh-lite");}
-  try{
-    var saved=localStorage.getItem(KEY);
-    if(saved&&Date.now()-Number(saved)<7*864e5)lite();
-  }catch(e){}
-  if((nav.hardwareConcurrency&&nav.hardwareConcurrency<=4)||(nav.deviceMemory&&nav.deviceMemory<=4)||(nav.connection&&nav.connection.saveData))lite();
-  // ---- 3. PC forte ------------------------------------------------------------
-  var MAXKEY="bh-max-off-v1",maxOff=false;
-  try{var off=localStorage.getItem(MAXKEY);maxOff=Boolean(off&&Date.now()-Number(off)<7*864e5);}catch(e){}
-  var fine=window.matchMedia&&window.matchMedia("(pointer:fine)").matches;
-  if(!maxOff&&!root.classList.contains("bh-lite")&&(nav.hardwareConcurrency||0)>=8&&(!nav.deviceMemory||nav.deviceMemory>=8)&&fine&&Math.min(screen.width,window.innerWidth)>=1024)
-    root.classList.add("bh-max");
-  if(!root.classList.contains("bh-lite")&&window.requestAnimationFrame){
-    // Mede ~2 s de quadros depois de a página assentar; abaixo de ~35 quadros/s liga a economia
-    // e lembra por 7 dias. Aba escondida não conta (o navegador segura os quadros).
-    var n=0,sum=0,prev=0;
-    var step=function(t){
-      if(document.hidden){prev=0;return requestAnimationFrame(step);}
-      if(prev){var d=t-prev;if(d<250){sum+=d;n++;}}
-      prev=t;
-      if(n<120)return requestAnimationFrame(step);
-      if(sum/n>28.5){root.classList.remove("bh-max");lite();try{localStorage.setItem(KEY,String(Date.now()));}catch(e){}}
-      // M\u00e1ximo que n\u00e3o segura ~50 quadros/s volta ao normal (na pr\u00f3xima p\u00e1gina) e lembra por 7 dias.
-      else if(sum/n>20&&root.classList.contains("bh-max")){try{localStorage.setItem(MAXKEY,String(Date.now()));}catch(e){}}
-    };
-    setTimeout(function(){requestAnimationFrame(step);},1500);
-  }
+  // ---- 2. modo economia sempre --------------------------------------------
+  root.classList.add("bh-lite");
+  root.classList.remove("bh-max");
+  try{localStorage.removeItem("bh-lite-v1");localStorage.removeItem("bh-max-off-v1");}catch(e){}
   // ---- 1. animação infinita fora da tela -----------------------------------
   if(!("IntersectionObserver" in window)||typeof document.getAnimations!=="function")return;
   var watched=typeof WeakSet==="function"?new WeakSet():null;
